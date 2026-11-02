@@ -120,8 +120,8 @@ void main() {
       '[apply]',
       '[flush5]',
       '[navcams]',
-      // Mover::UpdateAll (0x7dba80) between NavCam::UpdateAll and the
-      // triggers.
+      // Mover::UpdateAll between NavCam::UpdateAll and the triggers (see
+      // formats/telltale/engine-api/frame.md, "The frame").
       '[movers]',
       '[triggers]',
       '[periodics]',

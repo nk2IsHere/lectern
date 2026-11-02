@@ -8,7 +8,7 @@ extension _BindingApply on SceneBinding {
     Map<String, AgentState> states,
     int Function(String agent)? versionOf,
   ) {
-    // forEach: no MapEntry per agent per binding (perf4).
+    // forEach: no MapEntry per agent per binding.
     states.forEach((agent, state) {
       final a = _agent(agent);
       if (a == null) {
@@ -37,7 +37,7 @@ extension _BindingApply on SceneBinding {
           return;
         }
         // An unchanged value on a node still holding the last write is
-        // skipped (perf spec R3 A3).
+        // skipped.
         final w = _writes[n];
         if (w != null && w.holds(v) && n.localTransform == w.written) return;
         _writeJoint(a, n, a.scales[joint]!, w, v);
@@ -48,11 +48,12 @@ extension _BindingApply on SceneBinding {
   void _applyPlacements(Map<String, AgentState> states) {
     // Every agent's node takes its placement from the world model each
     // frame (one node per agent: chore movers, AgentSetPos, the path mover,
-    // NavCams all write it; 0x7daf10 for the Mover), scale kept; unchanged
+    // NavCams all write it; see formats/telltale/chore-values.md, "The
+    // Mover"), scale kept; unchanged
     // placements are skipped.
     if (_localOf case final localOf?) {
       // The agents a chore moves, made only when an agent has no anchor
-      // (perf4: the walks below without a MapEntry per node; the last
+      // (the walks below without a MapEntry per node; the last
       // placement and the node's matrix written in place while the node
       // holds the one this binding gave it).
       Set<String>? moved;
@@ -167,7 +168,7 @@ extension _BindingApply on SceneBinding {
       // it names shows, the agent's other mesh nodes hide.
       // "D3D Mesh" (the render object's mesh) against the scene's own
       // value: unchanged (or the key removed) → the meshes as loaded; a stem
-      // the agent has → that mesh alone (a prompt icon's key mesh, SP4f);
+      // the agent has → that mesh alone (a prompt icon's key mesh);
       // empty → none of them (Reticle.lua's cursor mode blanks the
       // face-button icons with AgentSetProperty(agent, "D3D Mesh", "")).
       final cur = SceneBinding._meshStem(props(agent, 'D3D Mesh'));
@@ -202,9 +203,7 @@ extension _BindingApply on SceneBinding {
       // - Visible" keys, which the mesh keys above apply, so a chore's
       // transient key (adv_magnusCourtyard_locateMagnusWithAmulet hides
       // Jesse's head, face and mouths for the first-person amulet view)
-      // wins over the shape while it plays, as in the exe. Until 2026-10-22
-      // the binding re-derived the shape's mesh itself after the keys, and
-      // the spoken shape's inner mouth box drew in front of that camera.
+      // wins over the shape while it plays, as in the exe.
     }
   }
 

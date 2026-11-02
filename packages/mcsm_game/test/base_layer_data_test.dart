@@ -16,8 +16,8 @@ final episodePath =
 /// as the debug menu enters TownFairDestroyed (Ep101's chickens: `Walk
 /// Animation - Idle` skM0_idle_chickenStandA.anm, `- Idle Face`
 /// chicken_face_default.anm), each chicken's idle and face loop their clips
-/// on the chicken (0x6dd5e6, 0x6dd9fa) at −1000 / −1001, bound to its
-/// scene; nothing is logged for them.
+/// on the chicken at −1000 / −1001, bound to its scene; nothing is logged for
+/// them (see formats/telltale/chore.md, "Animations owned by props").
 void main() {
   test(
     'TownFairDestroyed: the chickens\' idle and face clips play on them',
@@ -31,8 +31,8 @@ void main() {
         chicken = s.scenes.scene('adv_townFairDestroyed')?.active ?? false
             ? s.scenes.findAgent('Chicken01')
             : null;
-        // Its layers play while it is shown (0x6dd3be; the scene starts it
-        // hidden and shows it a few frames in, as the exe's debug start does).
+        // Its layers play while it is shown (the scene starts it hidden and
+        // shows it a few frames in, as the exe's debug start does).
         if (chicken != null && !chicken.hidden) break;
       }
       expect(chicken, isNotNull);

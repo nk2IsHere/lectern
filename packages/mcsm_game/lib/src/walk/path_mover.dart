@@ -1,8 +1,8 @@
-// The PathMover and PathTo (REPORT-freewalk Q2, REPORT-api-rest D6):
-// PathTo 0x9c83d0 builds a path on the agent's walk boxes and plays a
-// looping path controller; Update 0x9c7bc0 (a Periodic, frame step 19)
-// advances along it at the walk clip's speed and places and faces the agent
-// (0x9c7410); arrival kills the controller, releasing its waiters.
+// The PathMover and PathTo: PathTo builds a path on the agent's walk boxes
+// and plays a looping path controller; Update (a Periodic, frame step 19)
+// advances along it at the walk clip's speed and places and faces the agent;
+// arrival kills the controller, releasing its waiters (see
+// formats/telltale/engine-api/walking.md, "Pathing").
 import 'dart:math' as math;
 
 import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
@@ -54,7 +54,7 @@ class PathMover {
     c?.kill();
   }
 
-  /// PathTo (0x9c83d0): the controller, or null.
+  /// PathTo: the controller, or null.
   Controller? pathTo(Vec target) {
     stop();
     max = _num('Max Path Length', 1000);
@@ -90,7 +90,7 @@ class PathMover {
     _placeAndFace(dt);
   }
 
-  /// 0x9c7410: at the path's point, facing its direction by a slerp of
+  /// At the path's point, facing its direction by a slerp of
   /// `min(dt · Turn Dampen, 1)`; written absolutely.
   void _placeAndFace(double dt) {
     final p = path!;
@@ -115,7 +115,7 @@ class PathMover {
 Quat yawQuat(double yaw) =>
     Quat(0, f32(libm.sin(yaw / 2)), 0, f32(libm.cos(yaw / 2)));
 
-/// Shortest-arc slerp (0x675830).
+/// Shortest-arc slerp.
 Quat slerp(Quat a, Quat b, double t) {
   var c = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
   final sign = c < 0 ? -1.0 : 1.0;

@@ -3,7 +3,7 @@ import 'package:test/test.dart';
 import 'support/floor.dart';
 import 'support/session_fixture.dart';
 
-/// The walk-box bindings (REPORT-api-rest D6, REPORT-freewalk Q1).
+/// The walk-box bindings.
 void main() {
   late SessionFixture f;
   setUp(

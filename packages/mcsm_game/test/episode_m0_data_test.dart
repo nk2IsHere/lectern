@@ -13,11 +13,10 @@ final episodePath =
     Platform.environment['MCSM_EP101_SLICE'] ??
     mcsmPath('converted/s1/slices/ep101');
 
-/// Episode M0a acceptance (docs/superpowers/plans/2026-10-13-episode-m0a-
-/// data-identity.md Task 8): from the treehouse seed, the golden route, the
-/// ForestStage route (signpost 5 by the reticle) and the autopilot play on
-/// through ForestStage to SceneOpen(adv_wilderness), on unpatched data,
-/// with each scene reading its own agents.
+/// From the treehouse seed, the golden route, the ForestStage route
+/// (signpost 5 by the reticle) and the autopilot play on through ForestStage
+/// to SceneOpen(adv_wilderness), on unpatched data, with each scene reading
+/// its own agents.
 void main() {
   // The episode's golden route (scene-relative steps): the treehouse's,
   // then signpost 5 by the reticle in ForestStage.
@@ -92,10 +91,9 @@ void main() {
         isEmpty,
       );
       // The chore engine's data problems: only these known ones.
-      // - the UI clips: open since SP4;
+      // - the UI clips;
       // - the crowd idles the Lua remaps onto agents at run time (the
-      //   announcer, generic fans), which the slicer can't bind:
-      //   ForestStage polish (REPORT-episode).
+      //   announcer, generic fans), which the slicer can't bind.
       final known = {
         'no clip jesse_face_moodHappyA.anm for skM1_genericMale',
         for (final c in [
@@ -110,8 +108,7 @@ void main() {
         ])
           'no clip $c.anm for skM1_announcerB',
         // The crowd idle managers' mood chores on the generic fans (idles
-        // of non-character agents with a WalkAnimator play since 0x6e0bd0
-        // was followed).
+        // of non-character agents with a WalkAnimator play).
         for (final c in [
           'jesse_face_moodConfusedA',
           'jesse_face_moodSternA',
@@ -134,8 +131,8 @@ void main() {
             'ui_notification_background',
         'no lipsync 367345745 for skM5_reuben',
         // ForestStage's crowd chores aim Maya's, Aiden's and Gill's look-ats
-        // at Lydia, whom the scene doesn't have: the axes hold (0x8299b0),
-        // as in the exe.
+        // at Lydia, whom the scene doesn't have: the axes hold, as in the exe
+        // (see formats/telltale/chore-mixing.md, "Solve").
         for (final a in ['Maya', 'Aiden', 'Gill'])
           'look-at target Lydia of $a not found: its axes hold',
       };

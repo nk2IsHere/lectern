@@ -1,6 +1,5 @@
 // Platform, render, text, sound, input and boot-time calls whose PC retail
-// effect on the logic is fixed or nil (REPORT-api-engine §D, §F;
-// REPORT-engine Q8; REPORT-api-dialog §D).
+// effect on the logic is fixed or nil.
 import 'dart:convert';
 
 import 'package:mcsm_look/mcsm_look.dart' show Text2Params, layoutText;
@@ -20,10 +19,12 @@ void bindMiscApi(LuaContext ctx) {
     return 1;
   });
 
-  // Style (REPORT-style Q3): 0x78beb0 sets every index persistent;
-  // 0x78bee0 one (1-based); 0x78bf30 manual control, which also makes all
-  // persistent.
-  // CursorHide(b) (REPORT-input): only the cursor's drawing (+0xd).
+  // Style: StyleIdleUsePersistentBehavior sets every index persistent,
+  // StyleIdleSetPersistentBehavior one (1-based), and
+  // StyleIdleSetManualControl manual control, which also makes all
+  // persistent (see formats/telltale/engine-api/walking.md, "Persistence
+  // and apply").
+  // CursorHide(b): only the cursor's drawing (+0xd).
   b('CursorHide', (L) {
     s.controls.cursorHidden = L.arg(1) != null && L.arg(1) != false;
     L.setTop(0);
@@ -85,12 +86,12 @@ void bindMiscApi(LuaContext ctx) {
       return L.getTop();
     });
   }
-  // RandomSeed (0x74e880): the number truncated to 64 bits (x87 fistp
-  // with chop; out of range gives 0x8000000000000000), its low 32 bits
-  // kept; 0 there seeds from time(NULL) (_time32, 0xb53949), so 2^32 does
-  // too. Then Seed(n, 0, 0, 0) and srand(n). The time is never 0, so the
-  // exe can't seed the all-zero state that sticks the generator at 0.
-  // [ORACLE 2026-10-31, docs/formats/lua-runtime.md]
+  // RandomSeed: the number truncated to 64 bits (x87 fistp with chop; out
+  // of range gives 0x8000000000000000), its low 32 bits kept; 0 there seeds
+  // from time(NULL), so 2^32 does too. Then Seed(n, 0, 0, 0) and srand(n).
+  // The time is never 0, so the exe can't seed the all-zero state that
+  // sticks the generator at 0 (see formats/telltale/lua-runtime.md,
+  // "Seeding") [ORACLE harness RandomSeed(0)].
   b('RandomSeed', (L) {
     final v = L.toNumber(1) ?? 0;
     final n =
@@ -150,7 +151,7 @@ void bindMiscApi(LuaContext ctx) {
     }
   });
 
-  // TextGetExtents (0x732f00 → 0x6d2670): (min, max) of the agent's laid-out
+  // TextGetExtents: (min, max) of the agent's laid-out
   // text, × Non-Proportional · Text Scale (/ PPWU for WorldXYZ); the layout
   // resolves a pending dialog text synchronously. Zeros without a text
   // object or font (the exe's fallback).
@@ -188,11 +189,11 @@ void bindMiscApi(LuaContext ctx) {
   for (final n in ['TextGetWidth', 'TextGetHeight', 'TextGetLineHeight']) {
     constant(n, 0.0);
   }
-  // TextGetNumLines(agent [, text]) (0x732af0): the Text2 object's laid-out
-  // lines summed over its pages (0x6d1f80 → 0x6d4c00: each 24-byte page's
-  // 36-byte line records), or those of [text] laid out in its place
-  // (0x6d2bb0 → 0x6d5680); 0 without a text object or font. Credits.lua
-  // scrolls the closing credits by it.
+  // TextGetNumLines(agent [, text]): the Text2 object's laid-out lines
+  // summed over its pages, or those of [text] laid out in its place; 0
+  // without a text object or font. Credits.lua scrolls the closing credits
+  // by it (see formats/telltale/engine-api/frame.md, "Boot-time and
+  // platform calls (PC retail)").
   b('TextGetNumLines', (L) {
     final a = ctx.toAgent(L.arg(1));
     final given = L.getTop() >= 2 ? L.toStr(2) : null;
@@ -227,8 +228,9 @@ void bindMiscApi(LuaContext ctx) {
   constant('TextGetNumPages', 1.0);
   // No SoundData one-shots are in the slice: nothing loads.
   constant('SoundPlay', null);
-  // SoundPlayEventByName(name [, volume = 1 [, f = 0 [, agent]]]) (0x774540,
-  // through 0x773d10 → 0x773b20): plays the FMOD event "event:" .. name
+  // SoundPlayEventByName(name [, volume = 1 [, f = 0 [, agent]]]) (see
+  // formats/telltale/engine-api/scenes.md, "SoundPlayEventByName"): plays
+  // the FMOD event "event:" .. name
   // (BadlandsTownExcavated.lua's VR overlay sounds, "/107/107 SFX/…") at the
   // volume, from the agent when given, else owned by the topmost shown
   // scene. The exe returns the event's playback controller; ours returns

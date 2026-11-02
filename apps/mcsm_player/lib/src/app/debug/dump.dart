@@ -1,5 +1,4 @@
-// The debug dump (docs/superpowers/specs/2026-10-13-player-debug-tools-design.md
-// R8): the game's state as JSON, written with a screenshot and the route
+// The debug dump: the game's state as JSON, written with a screenshot and the route
 // that reproduces it.
 import 'dart:convert';
 import 'dart:io';

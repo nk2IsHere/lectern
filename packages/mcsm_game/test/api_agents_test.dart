@@ -101,9 +101,9 @@ void main() {
 
   // GameDialog's SetParentPosition: AgentRestore(parent, 1), then
   // AgentSetPos(parent, pos + subtitle height). RestoreAgent processes the
-  // Location Info callbacks inside the call (PropProcessCallbacks(set, 1),
-  // 0x49cc0a), so nothing re-applies the scene position after the Lua's
-  // move (the dialog sat on the subtitle line).
+  // Location Info callbacks inside the call (see formats/telltale/engine-api/
+  // properties.md, "Key callbacks and flushes"), so nothing re-applies the
+  // scene position after the Lua's move.
   test('AgentRestore(a, 1) then AgentSetPos: the move survives the frame', () {
     f.run('''
       local h = AgentFind("Panel")
@@ -147,7 +147,7 @@ void main() {
       CameraPop(AgentFind("cam1"))
       rec(SceneGetCamera("a"))
     ''');
-    // An empty layer fires nothing (0x49ae5d).
+    // An empty layer fires nothing.
     expect(f.out, ['cam cam1', 'cam cam2', 'cam cam1', 'nil']);
   });
 

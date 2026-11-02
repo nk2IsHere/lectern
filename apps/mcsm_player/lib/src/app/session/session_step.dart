@@ -96,7 +96,7 @@ extension _SessionStep on Session {
       // Awaited by the next step; a sim crash before then must not be an
       // uncaught error (the zone would end the app): the step shows it.
       // Asked before this frame's particles step (they post nothing to the
-      // game), so the sim's tick starts as soon as the hosts synced (perf4).
+      // game), so the sim's tick starts as soon as the hosts synced.
       (_next = sim.frame(dt, drawRequest, trace: traceDraw)).ignore();
     }
     final sw = Stopwatch()..start();

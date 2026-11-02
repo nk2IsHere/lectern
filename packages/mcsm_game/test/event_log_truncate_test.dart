@@ -9,8 +9,8 @@ void main() {
 
   // EventLog_TruncateAtSave / _TruncateEpisode (EventLog.lua), run by a
   // death's checkpoint reload: DeleteAllEventsAfterEvent(estore, event,
-  // value[, bool]) (0x7788b0) truncates the on-disk store and returns
-  // nothing (lua_settop 0).
+  // value[, bool]) truncates the on-disk store and returns nothing (see
+  // formats/telltale/engine-api/saves.md, "Event logs").
   test('DeleteAllEventsAfterEvent is bound and returns nothing', () {
     f.run('''
       rec(select("#", DeleteAllEventsAfterEvent("x.estore", "Save Serial", 3)))

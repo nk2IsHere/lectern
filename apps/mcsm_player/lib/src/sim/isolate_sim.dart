@@ -1,4 +1,4 @@
-// The game simulation on its own isolate (perf plan C2, stage C2-2): the
+// The game simulation on its own isolate: the
 // SimHost runs there; the player's UI isolate sends input and frame
 // requests and receives each frame's snapshot, so the game's tick overlaps
 // the UI's paint (real time runs one frame ahead, `pipelined`).
@@ -288,7 +288,7 @@ class IsolateSim implements SimClient {
               draw: held ? null : host.draw(req),
             );
             // The audio bridge once the frame is on its way: the player's
-            // next request doesn't wait for it (perf4).
+            // next request doesn't wait for it.
             if (!held) afterReply = host.updateBridge;
           case 'present':
             final (req, trace) = arg! as (DrawRequest, bool);

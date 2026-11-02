@@ -111,8 +111,9 @@ void main() {
     },
   );
 
-  // WalkBoxesDisableAreaAroundAgent / EnableAreaAroundAgent (0x72f130,
-  // 0x72f530 → 0x6c12e0): tris overlapping the agent's box in its frame.
+  // WalkBoxesDisableAreaAroundAgent / EnableAreaAroundAgent: tris
+  // overlapping the agent's box in its frame (see formats/telltale/
+  // engine-api/walking.md, "Disabling the area around an agent").
   test('setArea disables the tris a placed box overlaps, and enables them', () {
     // A small box over tri 1's corner (1.8, 0, 0.2), placed by a translation.
     wb.setArea(

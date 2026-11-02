@@ -1,4 +1,4 @@
-/// The player's hosts of 3D scenes (episode M0 R4/R5): one per scene,
+/// The player's hosts of 3D scenes: one per scene,
 /// loaded once — ahead of time on the game's `ScenePreload`, else when the
 /// game opens the scene — current while the game shows it, disposed once
 /// its scene is gone.

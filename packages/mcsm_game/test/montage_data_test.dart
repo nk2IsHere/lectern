@@ -8,8 +8,8 @@ import 'package:test/test.dart';
 
 import 'support/slice.dart';
 
-/// research/2026-10-13/REPORT-sp4f-montage.md: the montage played with input
-/// (the autopilot mashes, finishes and answers the QTEs) to the slice's end.
+/// The treehouse montage played with input (the autopilot mashes, finishes
+/// and answers the QTEs) to the slice's end.
 void main() {
   final route = File(
     '${Directory.current.path}/../../apps/mcsm_player/tool/routes/adv_forestTreehouse.json',
@@ -32,11 +32,11 @@ void main() {
         )
         .map((l) => (l['t'] as num).toDouble())
         .firstOrNull;
-    // The overlay's prompts along the way (REPORT-sp4f-montage Q4).
+    // The overlay's prompts along the way.
     final labels = <String>{};
     var progress = 0.0, emphasis = false;
     // Jesse's WalkAnimator idles during the beats (the push-ups pose him
-    // through `Walk Animation - Idle`: REPORT-montage-bugs bug 2).
+    // through `Walk Animation - Idle`).
     final idles = <String>{};
     while (s.sliceEnded == null && s.runtime.time < 640) {
       script.beforeTick();

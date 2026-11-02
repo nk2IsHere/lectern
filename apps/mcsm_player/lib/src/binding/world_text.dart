@@ -12,7 +12,7 @@ import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:vector_math/vector_math.dart';
 
 /// World-space Text2 agents (module_text2.prop in the game's non-UI scenes;
-/// research/2026-10-13/REPORT-text2-render.md): each frame the agent's keys,
+/// see formats/telltale/visual/text.md): each frame the agent's keys,
 /// its resolved dialog text and world transform; a changed layout or
 /// placement rebuilds its glyph meshes. The UI scenes' texts stay with the
 /// overlay.
@@ -27,7 +27,7 @@ class WorldTextBinding {
     this.ui = false,
   }) : _agents = agents;
 
-  /// A UI scene's texts (REPORT-ui-from-assets P2), else a 3D scene's.
+  /// A UI scene's texts, else a 3D scene's.
   /// Screen orientation (0) is drawn through the scene's camera in both.
   final bool ui;
 
@@ -171,7 +171,8 @@ class WorldTextBinding {
     final color = v.vec4('Text Color', Vector4(1, 1, 1, 1));
     final alphaMul = v.number('Text Alpha Multiply', 1);
     // The background box draws on empty text when it has a minimum size, and
-    // whatever the text alpha (0x6d444a–0x6d44ef).
+    // whatever the text alpha (see formats/telltale/visual/text.md, "Draw
+    // state").
     final background = v('Text Background') == true;
     final minW = v.number('Text Min Width', 0) * 100;
     final minH = v.number('Text Min Height', 0) * 100;
@@ -194,12 +195,9 @@ class WorldTextBinding {
       w.draw.update(visible: false, exposure: 1, alphaMultiply: alphaMul);
       return;
     }
-    // Screen (0) is drawn in any scene, as the exe's layout does (0x6d3f1d:
-    // the anchor through the scene's camera): Ep104's item-placement
-    // tooltips (`ui_crafting_promptLookAt`, "Look At <item>") are Screen
-    // texts on agents of a 3D scene. Until 2026-10-24 only UI scenes drew
-    // them, so the cottage basement's hopper showed four empty grey boxes
-    // (run 20261024-201458 dump 10).
+    // Screen (0) is drawn in any scene, as the exe's layout does (the anchor
+    // through the scene's camera): Ep104's item-placement tooltips are
+    // Screen texts on agents of a 3D scene.
     final screen = orientation == 0;
     if (orientation != 2 && !screen) {
       _report(
@@ -223,7 +221,7 @@ class WorldTextBinding {
       );
     });
     if (font == null) return;
-    // The key setters (REPORT-text2-render §1).
+    // The key setters.
     var shadowHeight = v.number('Text Shadow Height', 0);
     if (shadowHeight < 0.1) shadowHeight = 0;
     final hAlign = v.enumOf('Text Alignment Horizontal', 1);
@@ -240,7 +238,7 @@ class WorldTextBinding {
       imageColor: v.vec4('Text Image Color', Vector4(1, 1, 1, 1)),
       imageScale: v.number('Text Image Scale', 1),
     );
-    // The WorldXYZ transform (0x6d3c80): Text Offset (+ the Selectable
+    // The WorldXYZ transform: Text Offset (+ the Selectable
     // extents snap for any vertical alignment), rotated, unscaled; the mesh
     // scaled by Non-Proportional · Text Scale / Pixels Per World Unit.
     final off = v.vec3('Text Offset', Vector3.zero());
@@ -255,7 +253,8 @@ class WorldTextBinding {
     final np = v.vec3('Text Scale Non-Proportional', Vector3(1, 1, 1));
     final Matrix4 model;
     if (screen) {
-      // Screen (0x6d3f1d–0x6d4416): the anchor projected through the scene
+      // Screen (see formats/telltale/visual/text.md, "Screen text
+      // (orientation 0)"): the anchor projected through the scene
       // camera, the text drawn by an ortho camera over the reference screen
       // (scaled by Text Scale · Non-Proportional, no z-test). A plane parallel
       // to the image plane at the anchor's view depth d, at 2·d·tan(fov/2) /
@@ -313,8 +312,8 @@ class WorldTextBinding {
         ..scaleByVector3(Vector3(np.x * s, np.y * s, np.z * s));
     }
     final maxLines = v.number('Text Max Lines To Display', 0).toInt();
-    // The playback (REPORT-text2-render §6.4): a subtitle's text shows as
-    // much of its page as its line has played (0x6d1e20, 0x6d45ef).
+    // The playback: a subtitle's text shows as much of its page as its line
+    // has played (see formats/telltale/visual/text.md, "Playback").
     final line = _game.textLineOf(a);
     final playback = textPlayback(v.number('Text Percent To Display', 1), line);
     final speed = v.number('Text Playback Speed', 5);
@@ -366,7 +365,7 @@ class WorldTextBinding {
 
     // The page and the quads shown follow the layout's page table: when
     // only they may have moved, the last layout tells (re-laid out when the
-    // page changes, as 0x6d2760 does).
+    // page changes, as the exe does).
     TextLayout layoutPage(int p) => layoutText(
       text,
       font,
@@ -433,7 +432,7 @@ class WorldTextBinding {
       );
     }
     if (background) {
-      // Background Color with alpha × Background Alpha Multiply (0x9bee79).
+      // Background Color with alpha × Background Alpha Multiply.
       final bg = v.vec4('Text Background Color', Vector4(0, 0, 0, 1));
       w.draw.setBoxColor(
         Vector4(
@@ -445,10 +444,9 @@ class WorldTextBinding {
         look?.exposure ?? 1,
       );
     }
-    // Text2's layer is its own "Text Render Layer" (RenderObject_Text2's key
-    // callback 0x6d3a28 → 0x6bc170 sets the render object's layer, +0x20);
-    // it doesn't read "Render Layer". The closing credits' text (10) drew
-    // under the mine layers (7) at 0.
+    // Text2's layer is its own "Text Render Layer" (its key callback sets the
+    // render object's layer, +0x20); it doesn't read "Render Layer", so the
+    // closing credits' text (10) draws over the mine layers (7).
     w.draw
       ..layer = v.number('Text Render Layer', 0).toInt()
       ..update(

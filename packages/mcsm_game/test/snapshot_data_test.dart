@@ -12,9 +12,8 @@ import 'package:test/test.dart';
 import '../tool/snap_diff.dart';
 import 'support/slice.dart';
 
-/// docs/superpowers/specs/2026-10-29-state-snapshots-design.md R4: a game
-/// restored from a snapshot plays on exactly as the game it was taken from.
-/// A field a codec misses shows here as a different log, placement or
+/// A game restored from a snapshot plays on exactly as the game it was taken
+/// from. A field a codec misses shows here as a different log, placement or
 /// re-snapshot.
 void main() {
   const script = '''[

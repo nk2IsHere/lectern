@@ -1,5 +1,4 @@
-// Scene, agent-lookup and script-loading bindings (REPORT-engine Q5,
-// REPORT-api-engine §A/§B).
+// Scene, agent-lookup and script-loading bindings.
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
@@ -31,7 +30,7 @@ void bindSceneApi(LuaContext ctx) {
   }
 
   // ScenePreload(scene, timeNeeded, sceneNeeded, block) (Preload.lua
-  // Preload_Scene; episode M0 R5): the scene is queued for the player's
+  // Preload_Scene): the scene is queued for the player's
   // host to load ahead of its open, and its entry dialog's chores
   // (`Scene - Dialog` / `Scene - Dialog Node`) go to the preloader.
   b('ScenePreload', (L) {
@@ -58,14 +57,11 @@ void bindSceneApi(LuaContext ctx) {
     p.dialog(d, n, child);
     return 0;
   });
-  // SoundStartMusicDriftForSceneChange(scene) (0x773a80 → 0x7935f0): the
-  // scene's music track drifts (+0x3c) until the scene is gone.
-  // The scene is any scene argument (Game.lua's EndScene passes the scene
-  // object SceneFind returned); a name-only lookup missed it, so no scene's
-  // music ever drifted: at every scene change from a dialog end the track
-  // paused the moment its scene was hidden, an abrupt cut with no fade
-  // (Ep104 run 20261025-082517 dump 10, SorenCourtyard104Destroyed →
-  // VillagePyramidBeacon).
+  // SoundStartMusicDriftForSceneChange(scene): the scene's music track
+  // drifts (+0x3c) until the scene is gone. The scene is any scene argument:
+  // Game.lua's EndScene passes the scene object SceneFind returned, so a
+  // name-only lookup would let no music drift across a dialog's scene change
+  // (see formats/telltale/sound-runtime.md, "Pause").
   b('SoundStartMusicDriftForSceneChange', (L) {
     final scene = ctx.toScene(L.arg(1));
     L.setTop(0);
@@ -89,8 +85,7 @@ void bindSceneApi(LuaContext ctx) {
     if (name is String) s.scenes.remove(name);
     return 0;
   });
-  // SceneFind (0x73b8c0): the Handle<Scene> (loaded; need not be active),
-  // or nil (REPORT-api-rest A).
+  // SceneFind: the Handle<Scene> (loaded; need not be active), or nil.
   b('SceneFind', (L) {
     final v = L.arg(1);
     final sc = v is String ? s.scenes.scene(v) : ctx.toScene(v);
@@ -121,8 +116,8 @@ void bindSceneApi(LuaContext ctx) {
     final t = LuaTable();
     final active = s.scenes.active;
     for (var i = 0; i < active.length; i++) {
-      // Without `true` the exe repeats the head's name (SceneGetActiveSceneNames
-      // 0x73b0a0; REPORT-engine Q5).
+      // Without `true` the exe repeats the head's name (see formats/telltale/
+      // engine-api/scenes.md, "Open, add and remove").
       t.setInt(i + 1, luaString((withExt ? active[i] : active[0]).name));
     }
     L.push(t);

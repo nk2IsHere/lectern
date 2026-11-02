@@ -1,5 +1,5 @@
 // The Dlg* bindings over the flow executor, Game Logic and RulesExecute
-// (REPORT-api-dialog §A, §B, §D; REPORT-rules Q2, Q3, Q6; REPORT-engine Q2).
+// (see formats/telltale/engine-api/dialog.md and dialog-choices.md).
 import 'package:mcsm_flow/mcsm_flow.dart' hide f32;
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_snap/mcsm_snap.dart';
@@ -50,7 +50,8 @@ void bindDialogApi(LuaContext ctx) {
 
   String nodeIdText(int id) => 'dlg_id: ${u64Decimal(id)}';
 
-  /// The node table (0x70bf90): "Node ID", "NodeID", "Dlog" and "Type" (a
+  /// The node table (see formats/telltale/engine-api/dialog.md, "Dialog
+  /// bindings"): "Node ID", "NodeID", "Dlog" and "Type" (a
   /// Symbol of the class name).
   LuaTable nodeTable(FlowDoc d, int nodeId) {
     final id = nodeIdText(nodeId);
@@ -121,7 +122,7 @@ void bindDialogApi(LuaContext ctx) {
     return 0;
   });
   // Preload.lua's Preload_Dialog: the node chain's chores are parsed ahead
-  // on the job pool (perf spec R4); unknown dialogs or nodes do nothing.
+  // on the job pool; unknown dialogs or nodes do nothing.
   b('DlgPreload', (L) {
     final p = s.preloader;
     if (p == null) {
@@ -203,11 +204,10 @@ void bindDialogApi(LuaContext ctx) {
     if (op == null || op.flags & 1 == 0 || user == null) {
       // A Choices child shipped without user props reads the Choice class
       // defaults (module_dlgProps_Choice.prop → dialog_choice.prop), so
-      // GameDialog's "Choice - Index" is 0 and the round builds. S1 has one:
-      // env_wildernessMine b1dbcd3130cfacc1, the contextual 4th choice whose
-      // text sits on its Conditional's cases. [INFERRED from the original
-      // showing that 4-choice round (user recollection) and the footage
-      // passing it; 0x710960 as traced returns nothing here, open.]
+      // GameDialog's "Choice - Index" is 0 and the round builds, as the
+      // shipped game offers that round; the exe's code as traced returns
+      // nothing here, so the mechanism is open [INF] (see formats/telltale/
+      // engine-api/dialog.md, "User props of an object").
       if (node != null || child?.kind != ChildKind.choice) return 0;
       final v = s.runtime.props.resource(kChoiceClassProps)?.get(key);
       L.push(v == null ? null : ctx.objects.pushTyped(v.type, v.value));
@@ -230,7 +230,7 @@ void bindDialogApi(LuaContext ctx) {
     L.push(null);
     return 1;
   });
-  // DlgExchangeGetChore(dlg, node) (0x710de0): the node's chore by name
+  // DlgExchangeGetChore(dlg, node): the node's chore by name
   // (the Chore's mName, its file name) when the node is an Exchange
   // (dynamic cast) whose chore handle loads; else nil. SceneLoader.lua
   // sums ChoreGetLength over a node chain's exchanges with it.
@@ -268,9 +268,9 @@ void bindDialogApi(LuaContext ctx) {
     L.push(nodeTable(r.dlg, r.nodeId));
     return 1;
   });
-  // DlgCollectNodesOfType(dlg, start, type, update) (0x70fa90): the
-  // evaluation without stopping; a list of node tables in visit order, or
-  // nil (REPORT-dlgnodes Q1).
+  // DlgCollectNodesOfType(dlg, start, type, update): the evaluation without
+  // stopping; a list of node tables in visit order, or nil (see formats/
+  // telltale/dialog-choices.md, "Evaluation runs (modes 2 and 3)").
   b('DlgCollectNodesOfType', (L) {
     final d = dlgOf(L.arg(1));
     final start = startOf(L.arg(2));
@@ -291,9 +291,10 @@ void bindDialogApi(LuaContext ctx) {
     L.push(t);
     return 1;
   });
-  // DlgNodeGetChildNodes(dlg, node [, visibleOnly]) (0x70df80): the node's
-  // children as node tables (1..n, PreChoice, PostChoice), or nil
-  // (REPORT-dlgnodes Q2). ToolDialog's VisibleChildren / reticle verbs.
+  // DlgNodeGetChildNodes(dlg, node [, visibleOnly]): the node's children as
+  // node tables (1..n, PreChoice, PostChoice), or nil (see formats/telltale/
+  // dialog-choices.md, "Child nodes and choice display props");
+  // ToolDialog's VisibleChildren / reticle verbs.
   b('DlgNodeGetChildNodes', (L) {
     final d = dlgOf(L.arg(1));
     final start = startOf(L.arg(2));
@@ -319,9 +320,10 @@ void bindDialogApi(LuaContext ctx) {
     L.push(t);
     return 1;
   });
-  // DlgChoicesGetDisplayProps(dlg, choicesNode) (0x7119a0): per included
-  // choice, "dlg_id: <id>" → its presentation keys (module_dlg_choice_
-  // presentation.prop), typed; nil when none (REPORT-dlgnodes Q3).
+  // DlgChoicesGetDisplayProps(dlg, choicesNode): per included choice,
+  // "dlg_id: <id>" → its presentation keys (module_dlg_choice_
+  // presentation.prop), typed; nil when none (see formats/telltale/
+  // dialog-choices.md, "Child nodes and choice display props").
   b('DlgChoicesGetDisplayProps', (L) {
     final d = dlgOf(L.arg(1));
     final start = startOf(L.arg(2));

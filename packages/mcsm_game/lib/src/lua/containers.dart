@@ -1,6 +1,6 @@
 // Container values (DCArray, List, Set, Map) as Lua sees them: a new
-// ScriptObject table over the value in place (REPORT-engine Q4 rule 12,
-// REPORT-api-engine §E).
+// ScriptObject table over the value in place (see
+// formats/telltale/engine-api/frame.md, "Containers").
 import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet;
 
 /// The template arguments of [type] (`Map<String,int,less<String>>` →
@@ -69,8 +69,8 @@ Object? defaultPropValue(String type) {
 }
 
 /// `less<T>` for Set elements and Map keys: Strings byte-wise then by length
-/// (0x9c5850), numbers numerically, Symbols by CRC (INFERRED); null when the
-/// type has no order we model.
+/// (formats "Containers"), numbers numerically, Symbols by CRC [INF]; null
+/// when the type has no order we model.
 int? containerCompare(Object? a, Object? b) {
   if (a is String && b is String) return a.compareTo(b);
   if (a is num && b is num) return a.compareTo(b);

@@ -13,7 +13,7 @@ final _slice =
     Platform.environment['MCSM_SLICE'] ??
     mcsmPath('converted/s1/slices/adv_forestTreehouse');
 
-/// docs/superpowers/specs/2026-10-13-player-debug-tools-design.md R8.
+/// The debug dump: the game's state as JSON, with its route.
 void main() {
   test('the state dump: time, scenes, playing chores, agents, camera, log', () {
     final g = GameSession(_slice, log: (_) {}, timeSeed: fixedTimeSeed)

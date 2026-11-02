@@ -8,7 +8,7 @@ import 'support/slice.dart';
 
 /// The treehouse free walk, played through the engine's own input path:
 /// walking, the reticle on the chests and their verb icons, the trapdoor's
-/// reveal and use, cs_letsRoll and cs_forestWalk (REPORT-freewalk Q7).
+/// reveal and use, cs_letsRoll and cs_forestWalk.
 void main() {
   /// Free walk begins once the dialog ends (f ≈ 4777); [script] starts at
   /// frame 4900 (t ≈ 163.3 s at 1/30).

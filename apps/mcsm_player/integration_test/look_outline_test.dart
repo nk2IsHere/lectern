@@ -25,8 +25,8 @@ final slice =
     Platform.environment['MCSM_SLICE'] ??
     mcsmPath('converted/s1/slices/adv_forestTreehouse');
 
-/// The outline hull end to end (research/2026-10-11/sp3g/REPORT-outline.txt
-/// §2.4, §5), in the macOS app:
+/// The outline hull end to end (see formats/telltale/visual/post.md, "Toon
+/// outline"), in the macOS app:
 /// `flutter test integration_test/look_outline_test.dart -d macos`.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();

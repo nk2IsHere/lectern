@@ -13,7 +13,7 @@ import 'package:vector_math/vector_math.dart';
 /// The slice's particle emitters (agents with `module_particleemitter.prop`)
 /// driven from the game: each frame's values (runtime, scene keys, props),
 /// the agent's world transform, the emitter update and bucket simulation on
-/// the raw frame dt ([step], REPORT-particles §4), then the fill toward the
+/// the raw frame dt ([step]), then the fill toward the
 /// rendered camera ([apply]). An emitter whose agent isn't alive (its scene
 /// closed) neither spawns nor draws.
 class ParticleBinding {
@@ -55,12 +55,11 @@ class ParticleBinding {
         );
       }
       if (props.contains('module_vfx_group.prop')) {
-        // The agent's VFX group (component 0x817cb0, set up by 0x8181b0):
-        // one emitter per `VFX Properties` entry, each reading that prop
-        // file's own keys (0x7f3f10 is given the file's handle, not the
-        // agent's set) and placed by the agent's node; the group's
-        // `Emitters - Enabled` and `Emitters - Effect Scale` are pushed
-        // into every emitter (0x817c30 → 0x7f12d0, 0x817c70 → 0x7efab0).
+        // The agent's VFX group: one emitter per `VFX Properties` entry,
+        // each reading that prop file's own keys (not the agent's set) and
+        // placed by the agent's node; the group's `Emitters - Enabled` and
+        // `Emitters - Effect Scale` are pushed into every emitter (see
+        // formats/telltale/visual/particles.md, "VFX groups").
         final list = _Values(rt, a.name, a)('VFX Properties');
         var i = 0;
         for (final h in list is List ? list : const <Object?>[]) {
@@ -145,23 +144,22 @@ class ParticleBinding {
       filter: texture == null ? null : _filterOf(slice, texture),
       softDepth: params.softDepthTest,
     );
-    // Ruling (REPORT-particles §5 target 8, cross-bucket order not
-    // traced): particles draw after the scene's blended meshes, sprite
+    // Cross-bucket order not traced [INF]: particles draw after the scene's
+    // blended meshes, sprite
     // buckets (the smoke) before streaks (the flame), as the footage.
     draw.node.renderOrder = params.geometry == ParticleGeometry.streak ? 2 : 1;
     scene.add(draw.node);
-    // Not in the glow mask (REPORT-particles §3.1).
+    // Not in the glow mask.
     look?.glow?.blended.add(draw.material);
     return _Emitter(agent.name, agent, values, emitter, draw, fx: fx);
   }
 
   /// A VFX group emitter's params: the prop file's keys (its parents
   /// merged), with Enabled and Effect Scale the group's. The emitter's own
-  /// callbacks set both from the file when it is made (0x7f5445's
-  /// 0x42c6a0), then the group's callbacks, registered on the agent after
-  /// the `VFX Properties` one that made the emitters, set them again
-  /// (0x8181b0's 0x42c6a0); nothing writes the file's keys later, so the
-  /// group's values are the ones in force.
+  /// callbacks set both from the file when it is made, then the group's
+  /// callbacks, registered on the agent after the `VFX Properties` one that
+  /// made the emitters, set them again; nothing writes the file's keys
+  /// later, so the group's values are the ones in force.
   static EmitterParams _vfxParams(
     Map<String, Object?> fx,
     Object? Function(String key) group,
@@ -254,13 +252,11 @@ class ParticleBinding {
 
   /// The emitter's world for this frame's update: an agent attached to a
   /// bone of another one sits where its parent's root is now, but at last
-  /// frame's place relative to that root. The emitter update (0x7f1bd0) reads the
+  /// frame's place relative to that root: the emitter update reads the
   /// agent node's world before the frame's skeleton poses reach the bone
-  /// nodes, while the roots have moved already [ORACLE 2026-10-31, Wine
-  /// oracle + gdb on 0x7f1bd0, Ep106 swamp tilingStageFour 4.91–5.41 s:
-  /// obj_swordDiamondJesse's emitter world has the hand's height of the
-  /// frame before and Jesse's run of this frame; its streaks hang where the
-  /// blade was during the fast swing]. Particles draw with this world too.
+  /// nodes, while the roots have moved already (see
+  /// formats/telltale/visual/particles.md, "The emitter's world lags the
+  /// bones by one frame"). Particles draw with this world too.
   static Matrix4 _emitterWorld(_Emitter e, AgentWorld world) {
     final now = world.worldOf(e.agent);
     final li = world.parentOf(e.agent);
@@ -298,10 +294,8 @@ class ParticleBinding {
     for (final e in _emitters) {
       // A VFX group's emitters draw only while their agent is shown: an
       // AgentHide of the agent takes its particles off the screen [ORACLE
-      // 2026-10-31, Wine oracle, Ep106 swamp: obj_swordDiamondJesse
-      // detached with Emitters - Enabled true, its streaks on the blade
-      // until AgentHide(true), none in the frames after]. For an emitter
-      // agent [values] are its own keys, as before.
+      // ep106 swamp obj_swordDiamondJesse]. For an emitter agent [values]
+      // are its own keys.
       final visible =
           cam != null && _alive(e) && e.values('Runtime: Visible') != false;
       if (!visible) {

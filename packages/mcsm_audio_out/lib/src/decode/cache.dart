@@ -6,8 +6,8 @@ import 'package:mcsm_audio/mcsm_audio.dart';
 
 import 'native.dart';
 
-/// The process-wide decoded-audio cache (native/mixer/src/decode/cache.rs; spec
-/// 2026-10-15-audio-preload-design.md): whole-file decodes of in-memory bank
+/// The process-wide decoded-audio cache (native/mixer/src/decode/cache.rs):
+/// whole-file decodes of in-memory bank
 /// waveforms and voice lines, in native memory, decoded on low-priority
 /// native threads. Every isolate sees the same cache: the sim asks for what
 /// is coming ([want]); the render isolate plays it ([CachedPcmSource]).

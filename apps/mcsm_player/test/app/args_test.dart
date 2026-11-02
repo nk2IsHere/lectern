@@ -172,7 +172,7 @@ void main() {
     }
   });
 
-  // Episode M0 R8: where a run starts — the prologue (a new game) or the
+  // Where a run starts — the prologue (a new game) or the
   // treehouse seed; unset, the session decides from the slice.
   test('start: episode or treehouse; unset is null; others are errors', () {
     expect(PlayerArgs.parse(['--slice=/s']).start, isNull);
@@ -233,7 +233,7 @@ void main() {
     }
   });
 
-  // Save/load spec R2–R4.
+  // Starts and the user store.
   test('start: continue; saves: real time uses <data>/saves/default, '
       'captures none, --saves=off none, --saves=<dir> that dir; --load', () {
     expect(

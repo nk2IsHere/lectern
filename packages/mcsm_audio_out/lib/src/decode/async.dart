@@ -7,7 +7,7 @@ import 'package:mcsm_audio/mcsm_audio.dart';
 import 'native.dart';
 
 /// A waveform FMOD keeps in memory, decoded whole on the native worker
-/// thread (research/2026-10-13/REPORT-audio-loading.md §4): until [ready]
+/// thread: until [ready]
 /// the engine starts its instruments late (FMOD 1.06's rule). [channels],
 /// [sampleRate] and [frames] are the bank's until the decode lands.
 class AsyncPcmSource implements LoadingPcmSource {

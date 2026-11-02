@@ -1,6 +1,6 @@
-// The event-log API (docs/formats/engine-api.md "Event logs"): Lua's
-// events, the named logs over stores, and the queries and truncation the
-// save and choice scripts (NamedEventLog.lua, SaveLoad.lua, ChoiceStats.lua,
+// The event-log API (formats/telltale/engine-api/saves.md, "Event logs"): Lua's
+// events, the named logs over stores, and the queries and truncation the save
+// and choice scripts (NamedEventLog.lua, SaveLoad.lua, ChoiceStats.lua,
 // Menu_EpisodeSelect.lua) make.
 import 'package:mcsm_lua/mcsm_lua.dart';
 
@@ -33,16 +33,16 @@ void bindEventLogApi(LuaContext ctx) {
     return logs.store(f);
   }
 
-  /// A Lua value as the logger stores it (0x775860, 0x7782c7): a number,
-  /// or a string that converts to one, is a double; anything else is its
-  /// Symbol (LuaToSymbol 0x515240: strings by their text, nil → 0).
+  /// A Lua value as the logger stores it: a number, or a string that
+  /// converts to one, is a double; anything else is its Symbol (LuaToSymbol:
+  /// strings by their text, nil → 0).
   LoggedValue value(LuaThread L, int i) {
     final n = L.toNumber(i);
     if (n != null) return LoggedValue.number(n);
     return LoggedValue.symbol(o.symbols.luaToSymbol(L.arg(i)));
   }
 
-  // CreateEventLogEvent(tag, value[, bTime]) (0x775860): one event, the
+  // CreateEventLogEvent(tag, value[, bTime]): one event, the
   // tag the key; with a third true argument "Time" too. No results.
   b('CreateEventLogEvent', (L) {
     final key = o.symbols.luaToSymbol(L.arg(1));
@@ -53,7 +53,7 @@ void bindEventLogApi(LuaContext ctx) {
     return 0;
   });
 
-  // EventLogActive(name) (0x775cf0).
+  // EventLogActive(name).
   b('EventLogActive', (L) {
     final name = (L.toStr(1) ?? '').toLowerCase();
     L.setTop(0);
@@ -61,7 +61,7 @@ void bindEventLogApi(LuaContext ctx) {
     return 1;
   });
 
-  // EventLogCreate(name, tags, resource, pageSize) (0x777620): a log over
+  // EventLogCreate(name, tags, resource, pageSize): a log over
   // the store at the resource, keeping the tags' keys. NamedEventLog.lua checks
   // EventLogActive first.
   b('EventLogCreate', (L) {
@@ -85,14 +85,14 @@ void bindEventLogApi(LuaContext ctx) {
     return 0;
   });
 
-  // EventLogRemove(name) (0x775eb0): the log goes; its store stays.
+  // EventLogRemove(name): the log goes; its store stays.
   b('EventLogRemove', (L) {
     logs.logs.remove((L.toStr(1) ?? '').toLowerCase());
     L.setTop(0);
     return 0;
   });
 
-  // EventLogAddTags(name, tags, uploadTags) (0x776950).
+  // EventLogAddTags(name, tags, uploadTags).
   b('EventLogAddTags', (L) {
     final log = logs.logs[(L.toStr(1) ?? '').toLowerCase()];
     final t = L.arg(2);
@@ -105,7 +105,7 @@ void bindEventLogApi(LuaContext ctx) {
     return 0;
   });
 
-  // QueryEventLog(store, {{tag=, data=}, …}) (0x777f00): a new table of
+  // QueryEventLog(store, {{tag=, data=}, …}): a new table of
   // {id, tag (the CRC as "%llu"), data} per match (QueryEventLog's loop,
   // EventLogger.query); empty when the store doesn't exist. A data Symbol
   // comes back as a Symbol (PushTypedValue), a number as a number.
@@ -158,7 +158,7 @@ void bindEventLogApi(LuaContext ctx) {
     return 1;
   });
 
-  // DeleteAllEventsAfterEvent(store, tag, value[, inclusive]) (0x7788b0):
+  // DeleteAllEventsAfterEvent(store, tag, value[, inclusive]):
   // EventStore.deleteAfter; lua_settop 0.
   b('DeleteAllEventsAfterEvent', (L) {
     final store = storeOf(L.arg(1));
@@ -170,7 +170,7 @@ void bindEventLogApi(LuaContext ctx) {
     return 0;
   });
 
-  // ForceEventLogFlushPage(name) (0x776250): writes the log's open page to
+  // ForceEventLogFlushPage(name): writes the log's open page to
   // disk; the stores here are whole, so nothing changes.
   b('ForceEventLogFlushPage', (L) {
     L.setTop(0);

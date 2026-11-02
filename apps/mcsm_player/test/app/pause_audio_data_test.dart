@@ -18,7 +18,7 @@ class _Recorder implements AudioSink {
   void command(AudioCommand c, {double? at}) => log.add((at, c));
 }
 
-/// research/2026-10-13/REPORT-pause-audio.md on the real pause menu: the
+/// The pause audio on the real pause menu: the
 /// treehouse music pauses under it (time scale 0, hidden), the menu's own
 /// music plays, and closing resumes the treehouse music in place.
 void main() {

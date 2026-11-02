@@ -1,8 +1,8 @@
-// The input path (REPORT-input): input maps loaded from the slice, their
-// activation (InputMapper::SetActive 0x570450; the pending list merged at
-// dispatch 0x57475e), the event queue with the platform remap (enqueue
-// 0x56f820, remap 0x56ffd0) and the event's mapping lookup (HandleEvent
-// 0x5742a0). The session dispatches at frame step 6 (`input_dispatch.dart`).
+// The input path (see formats/telltale/engine-api/input.md): input maps
+// loaded from the slice, their activation (InputMapper::SetActive; the
+// pending list merged at dispatch), the event queue with the platform remap
+// and the event's mapping lookup (HandleEvent). The session dispatches at
+// frame step 6 (`input_dispatch.dart`).
 import 'dart:convert';
 import 'dart:io';
 
@@ -49,11 +49,11 @@ class InputMapping {
   final int controller;
 
   /// The resolved Lua function; null means "look it up at the next match"
-  /// (a nil global stores LUA_REFNIL = 0, REPORT-input Q3).
+  /// (a nil global stores LUA_REFNIL = 0).
   Object? cached;
 }
 
-/// The platform remap (0x56faa0): each platform code fans out, in order.
+/// The platform remap: each platform code fans out, in order.
 const platformRemap = <int, List<int>>{
   0x1080: [0x330, 0x300],
   0x1081: [0x331, 0x301],
@@ -75,10 +75,10 @@ const platformRemap = <int, List<int>>{
   0x110f: [0x20d],
 };
 
-/// The abstract codes the remap posts (its target bitset, 0x56f6a0).
+/// The abstract codes the remap posts (its target bitset).
 final remapTargets = {for (final l in platformRemap.values) ...l};
 
-/// `InputPlatformSupportsEvent` (0x759470): a remap target is supported —
+/// `InputPlatformSupportsEvent`: a remap target is supported —
 /// the pad's buttons 0x200–0x20f only with a pad found, touch gestures
 /// 0x500–0x519 never; any other code only if it is a stick or the trigger
 /// (with a pad) or the mouse move.
@@ -105,7 +105,7 @@ class InputMappers {
   /// Activated since the last dispatch; merged at its tail.
   final pending = <String>[];
 
-  /// The queued events (RawEvent array `[0xdd8ca4]`).
+  /// The queued events (the exe's RawEvent array).
   final queue = <InputEvent>[];
 
   final _maps = <String, List<InputMapping>>{};

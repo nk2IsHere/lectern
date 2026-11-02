@@ -64,7 +64,7 @@ class FrameExtractor {
   Map<String, AgentState> _sentStates = const {};
   final _texts = <int, String>{};
 
-  /// Each agent's pose-store slot names (`s:`, `a:`), made once (perf4: two
+  /// Each agent's pose-store slot names (`s:`, `a:`), made once (not two
   /// strings per agent per frame).
   final _slotNames = <String, (String, String)>{};
   final _worldSlotNames = <String, String>{},
@@ -197,7 +197,7 @@ class FrameExtractor {
     final changed = <String, AgentState>{};
     var orderChanged = rt.states.length != _order.length;
     var i = 0;
-    // forEach: no MapEntry per agent (perf4).
+    // forEach: no MapEntry per agent.
     final order0 = _order, sent = _sentStates, packer0 = _packer;
     rt.states.forEach((key, value) {
       if (!orderChanged && order0[i] != key) orderChanged = true;
@@ -248,7 +248,7 @@ class FrameExtractor {
       };
     }
 
-    // The list that only grows: no copy of every view per frame (perf4).
+    // The list that only grows: no copy of every view per frame.
     final views = rt.propertyAgentList;
     final newViews = views.length == _propertyAgentsSent
         ? const <String>[]
@@ -267,7 +267,7 @@ class FrameExtractor {
     _cursorSets.clear();
 
     // Placement: anchors of every live agent (the first of a name), only
-    // the changed ones as values (perf4).
+    // the changed ones as values.
     var world = rt.world.takeDelta(
       visitAnchors: (visit) {
         for (final a in game.scenes.liveAgents) {

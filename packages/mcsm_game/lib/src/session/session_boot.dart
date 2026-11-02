@@ -25,8 +25,9 @@ extension GameSessionBoot on GameSession {
     if (!_closed) lua.sm.walk(dt);
   }
 
-  /// `GameEngine::Initialize`'s Lua (0x40817c, 0x4081f5):
-  /// `ScriptManager_Init(0, 1)` (`_engine.lua`), then `_project.lua` once.
+  /// `GameEngine::Initialize`'s Lua: `ScriptManager_Init(0, 1)`
+  /// (`_engine.lua`), then `_project.lua` once (see formats/telltale/
+  /// engine-api/frame.md, "Boot and resets").
   void initEngine() {
     resourceSets; // the slice's set gate, before anything loads
     _init(system: false, engine: true, loaded: false);
@@ -41,15 +42,13 @@ extension GameSessionBoot on GameSession {
     preloader?.warm();
   }
 
-  /// `ScriptManager_Shutdown` (0x518130): input maps off, the engine's Lua
-  /// refs dropped, every thread killed, the state closed.
+  /// `ScriptManager_Shutdown`: input maps off, the engine's Lua refs
+  /// dropped, every thread killed, the state closed.
   ///
-  /// Input maps: its DoString("InputMapperDeactivateAll()") turns off the
-  /// active list only (0x7593a0), then 0x5700b0 unrefs the handler tables
-  /// (InputMapperAddHandler, unused by S1) of the active and pending maps.
-  /// Pending maps stay pending into the next state, with no cached
-  /// handlers (activation dropped them, 0x570450, and a pending map is
-  /// never dispatched), so their names resolve in the new state.
+  /// Input maps: only the active list is turned off and the handler tables
+  /// unref'd; pending maps stay pending into the next state with no cached
+  /// handlers, so their names resolve in the new state (see formats/
+  /// telltale/engine-api/input.md, "Across a Lua reset").
   void _shutdown() {
     lua.sm.doString('InputMapperDeactivateAll()');
     input.dropHandlers();
@@ -73,7 +72,7 @@ extension GameSessionBoot on GameSession {
     return v is String ? v : fallback;
   }
 
-  /// `ScriptManager_Init(system, engine)` (0x51bfd0): a new state with the
+  /// `ScriptManager_Init(system, engine)`: a new state with the
   /// globals `loaded` and `sceneOpenedFromTool`, then pref "Engine Script"
   /// (`RunScriptFile`) and pref "LUA System File" (`ttDoSystemFile`), each
   /// skipped when empty or missing.
@@ -103,41 +102,42 @@ extension GameSessionBoot on GameSession {
     }
   }
 
-  /// `ResetGame` (0x55ba10): a request, processed at frame step 10.
+  /// `ResetGame`: a request, processed at frame step 10.
   void requestResetGame(String script, List<int> sets) {
     _resetRequest = (script, sets);
     _loadRequest = null;
   }
 
-  /// `LoadGame` (0x55b800): a request on the same slot, processed at frame
-  /// step 10.
+  /// `LoadGame`: a request on the same slot, processed at frame step 10
+  /// (see formats/telltale/engine-api/saves.md, "Loading").
   void requestLoadGame(String bundle) {
     _loadRequest = bundle.toLowerCase();
     _resetRequest = null;
   }
 
-  /// SaveLoadManager::Update (0x55e260): dialogs stopped (and their runtime
+  /// SaveLoadManager::Update: dialogs stopped (and their runtime
   /// state reset), scenes removed, Lua shut down, the runtime property sets
   /// cleared, every controller killed, the bootable sets switched, then the
   /// script pending (`loaded` false) for step 11 of this frame. A LoadGame
   /// request switches to the save's sets, restores its runtime sets and
-  /// pends its script with `loaded` true (0x55e815–0x55f1c1).
+  /// pends its script with `loaded` true (see formats/telltale/engine-api/
+  /// saves.md, "Loading").
   void _processResetGame() {
     final load = _loadRequest;
     if (load != null) {
       _loadRequest = null;
-      // 0x55e29a: a bundle that won't load drops the request, nothing else.
+      // A bundle that won't load drops the request, nothing else.
       if (!resources.bundles.containsKey(load)) return;
       _teardown();
-      // The load path (0x55e815): the bundle's default.save, else every
-      // enabled bootable set goes and nothing runs (0x55e89d).
+      // The load path: the bundle's default.save, else every enabled
+      // bootable set goes and nothing runs.
       final save = resources.saveGames[load];
       if (save == null) {
         log('ScriptError: LoadGame: $load has no default.save');
         _switchSets(const {});
         return;
       }
-      // "Load Game PatchSet" (0x55ec50): the saved sets that exist.
+      // "Load Game PatchSet": the saved sets that exist.
       final requested = <ResourceSet>{};
       for (final name in save.resourceSets) {
         final set = resourceSets.bySymbol(symbolOfLua(name));
@@ -180,7 +180,7 @@ extension GameSessionBoot on GameSession {
     if (r.$1.toLowerCase().endsWith('.lua')) loadScript(r.$1, loaded: false);
   }
 
-  /// SaveLoadManager::Update's common part (0x55e2f2–0x55e354): dialogs
+  /// SaveLoadManager::Update's common part: dialogs
   /// stopped (and their runtime state reset), scenes removed, Lua shut
   /// down, the runtime property sets cleared, every controller killed.
   void _teardown() {
@@ -199,7 +199,7 @@ extension GameSessionBoot on GameSession {
     }
   }
 
-  /// The set diff (0x55e382–0x55e5c1, 0x55e090): A, the enabled bootable
+  /// The set diff: A, the enabled bootable
   /// sets not [requested], disabled; C, the requested sets not enabled,
   /// enabled. The exe's std::set address order is replaced by name order.
   void _switchSets(Set<ResourceSet> requested) {
@@ -219,7 +219,7 @@ extension GameSessionBoot on GameSession {
     }
   }
 
-  /// The slice entry (REPORT-boot Q7.4): the prologue's exit state — prefs,
+  /// The slice entry: the prologue's exit state — prefs,
   /// the save slot (male Jesse), the logic it wrote — then [script] pending
   /// as `Game_EndScene` leaves it. Call after [initEngine].
   void seedSliceEntry({String script = 'ForestTreehouse.lua'}) {
@@ -265,7 +265,7 @@ extension GameSessionBoot on GameSession {
     }
 
     write(prefs, 'Current SubProject', episodeSet);
-    // A store from disk keeps the slot it already has (save/load spec R2).
+    // A store from disk keeps the slot it already has.
     if (!prefs.ownKeys.contains(symbolOfLua('Saved Game Bundle'))) {
       write(prefs, 'Saved Game Bundle', 'saveslot1.bundle');
     }
@@ -283,13 +283,11 @@ extension GameSessionBoot on GameSession {
   /// episode of a session) leaves for the menus: ConnectedContentManager_
   /// Update (offline: fixDLC, DLCStatus_Refresh: each DLC's Installed =
   /// ResourceSetExists of its Install Name, Available/Purchased by the
-  /// platform branch; SavePrefs) and LocalContentManager_Update. The port
-  /// has no title screen, so a session's boot runs these in its system
-  /// state; without them every episode but the first read as not
-  /// installed, and Episode Select couldn't start one (user report,
-  /// 2026-10-27). UserManager_LogIn is left out: it needs unbound network
-  /// sign-in calls, and user.prop already reads as the exe's (Licensed,
-  /// not a TT user).
+  /// platform branch; SavePrefs) and LocalContentManager_Update. With no
+  /// title screen, a session's boot runs these in its system state, or
+  /// every episode but the first would read as not installed.
+  /// UserManager_LogIn is left out: it needs unbound network sign-in calls,
+  /// and user.prop already reads as the exe's (Licensed, not a TT user).
   void _titleContentUpdate() {
     lua.sm.doString('''
       require("ConnectedContentManager.lua")
@@ -300,19 +298,17 @@ extension GameSessionBoot on GameSession {
     ''');
   }
 
-  /// A new game of [episodeSet] as the menu starts it (episode M0 R8):
-  /// `Menu_StartEpisode` → `SubProject_StartEpisode` → `SubProject_Switch`
-  /// with the set's "Episode - First Script" → `ResetGame` of that script.
-  /// Only the menu's state is seeded; the episode's own Lua makes the rest.
+  /// A new game of [episodeSet] as the menu starts it: `Menu_StartEpisode`
+  /// → `SubProject_StartEpisode` → `SubProject_Switch` with the set's
+  /// "Episode - First Script" → `ResetGame` of that script. Only the menu's
+  /// state is seeded; the episode's own Lua makes the rest.
   ///
   /// Before the reset, the menu's own steps run in a system script state
   /// ([_menuStartEpisode]): the save slot's event log starts and logs
-  /// "Begin Episode" (the Ep101 choices Ep102 reads are logged into it),
-  /// and for a later episode [choices] picks the earlier episodes' choices:
-  /// `random` (the menu's Generated Choices ID, RandomInt(1, 2)), `A` or
-  /// `B` (that ID set first: generatedLog10<n>A/B.estore), or `save` (no
-  /// randomising: the slot's own log). Returns what the game will read:
-  /// `A`, `B`, `save`, or null for Ep101.
+  /// "Begin Episode", and for a later episode [choices] picks the earlier
+  /// episodes' choices: `random` (the menu's Generated Choices ID), `A` or
+  /// `B` (generatedLog10<n>A/B.estore), or `save` (the slot's own log).
+  /// Returns what the game will read: `A`, `B`, `save`, or null for Ep101.
   String? bootEpisode(String episodeSet, {String choices = 'random'}) {
     initEngine();
     _seedMenuState(episodeSet);
@@ -441,7 +437,7 @@ extension GameSessionBoot on GameSession {
     return used;
   }
 
-  /// Continue as the main menu does (save/load spec R2): the menu's state
+  /// Continue as the main menu does: the menu's state
   /// where the store lacks it; then, in a script state as the menu's own
   /// (ScriptManager_Init(1,1): the system scripts), Menu_Main's require of
   /// SaveLoad.lua and its Continue, `SaveLoad_AutoLoad()` on the current
@@ -480,7 +476,7 @@ extension GameSessionBoot on GameSession {
   /// A game save of this moment into [store] as [bundle] (the exe's
   /// SaveGameToBundle: default.save, the moved agents, the runtime sets),
   /// for a debug save to fall back on when its route no longer replays
-  /// (save/load spec R4). The live store is left as it was.
+  /// The live store is left as it was.
   void saveMoment(UserStore store, {String bundle = '_mcsm_moment.bundle'}) {
     resources.bundles[bundle] = {};
     resources.resourceLocations[bundle] = '<user>';
@@ -494,7 +490,7 @@ extension GameSessionBoot on GameSession {
     }
   }
 
-  /// Boots into the store's [bundle] as LoadGame does (0x718a90): the
+  /// Boots into the store's [bundle] as LoadGame does: the
   /// menu's state, then the load request, processed next frame — the saved
   /// script reruns loaded with its logic, locations and resource sets.
   /// False (and a new game) when the store has no such save.

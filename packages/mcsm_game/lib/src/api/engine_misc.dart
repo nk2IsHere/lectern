@@ -1,8 +1,7 @@
-// Engine functions Ep101's Lua references that the earlier sets left out:
-// random numbers, text agent keys, render queries, a mesh's diffuse texture,
-// scene and container removals, Lua-side chore edits, the event-log end path,
-// property key removal, device → viewport coordinates
-// (research/2026-10-14/misc; registrations at 0xc1xxxx push name, function).
+// Engine functions Ep101's Lua references beyond the other sets: random
+// numbers, text agent keys, render queries, a mesh's diffuse texture, scene
+// and container removals, Lua-side chore edits, the event-log end path,
+// property key removal, device → viewport coordinates.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -18,15 +17,15 @@ import '../util/math3d.dart';
 import 'chores.dart' show choreFileOf;
 import 'math.dart';
 
-// The session id `[0xdd3ce0]`: `_time64(NULL)` once at engine init
-// (0x407ec3–0x407ee0), formatted base 10 by `GetSessionEventLogName`
-// (GameSession.sessionIdValue).
+// The session id is `_time64(NULL)` once at engine init, formatted base 10
+// by `GetSessionEventLogName` (GameSession.sessionIdValue; see
+// formats/telltale/engine-api/saves.md, "Lua calls").
 
-// `RenderSetFeatureEnabled`'s explicit settings (the feature table
-// `[0xdec370]`: bit set +0x8; GameSession.renderFeatureMap). Nothing in the
-// port reads them yet.
+// `RenderSetFeatureEnabled`'s explicit settings (GameSession's
+// display.renderFeatureMap). Nothing reads them yet.
 
-/// The feature names at `[0xdec370]+0x10` in index order (0x46d32e–0x46d44a).
+/// The render feature names in index order (see formats/telltale/visual/
+/// post.md, "Lua API").
 const renderFeatureNames = [
   'normalmap',
   'shadows',
@@ -52,9 +51,10 @@ void bindEngineMiscApi(LuaContext ctx) {
   int toInt(LuaThread L, int i) =>
       numberToInt(L.toNumber(i) ?? 0, ctx.vm.profile);
 
-  // --- Random (the engine RNG [0xdd58e8], shared with math.random) ---------
-  // RandomFloat(lo, hi) (0x74e900): lo + (hi − lo) · u32 · 2⁻³², the u32
-  // read unsigned (fild, + 2³² if negative), stored as a float.
+  // --- Random (the engine RNG, shared with math.random) ---------------------
+  // RandomFloat(lo, hi): lo + (hi − lo) · u32 · 2⁻³², the u32 read unsigned,
+  // stored as a float (see formats/telltale/lua-runtime.md, "The engine
+  // generator").
   b('RandomFloat', (L) {
     final lo = f32(L.toNumber(1) ?? 0);
     final hi = f32(L.toNumber(2) ?? 0);
@@ -63,7 +63,7 @@ void bindEngineMiscApi(LuaContext ctx) {
     L.push(f32((hi - lo) * u + lo));
     return 1;
   });
-  // RandomInt(a, b) (0x74fec0): both truncated (_ftol2), swapped if a > b;
+  // RandomInt(a, b): both truncated (_ftol2), swapped if a > b;
   // lo + u32 mod (hi − lo + 1), unsigned.
   b('RandomInt', (L) {
     var lo = toInt(L, 1);
@@ -78,8 +78,8 @@ void bindEngineMiscApi(LuaContext ctx) {
   });
 
   // --- Text agents: keys on the agent's props X, created if missing --------
-  // (SetKeyValue<T>(…, create = 1), 0x40ba70/0x4097b0/0x733010 → GetKeyInfo
-  // mode 2 + KeyInfo::SetValue; X's write target is R.)
+  // (SetKeyValue with create; X's write target is R; see formats/telltale/
+  // visual/text.md, "Text agent calls".)
   void textKey(
     String name,
     String key,
@@ -96,9 +96,9 @@ void bindEngineMiscApi(LuaContext ctx) {
     });
   }
 
-  // TextSet(a, s) (0x730170): a string or number, else "".
+  // TextSet(a, s): a string or number, else "".
   textKey('TextSet', 'Text String', (L) => L.toStr(2) ?? '', 'String');
-  // TextSetScale / TextSetWidth (0x730bc0 / 0x730cb0): a float.
+  // TextSetScale / TextSetWidth: a float.
   textKey(
     'TextSetScale',
     'Text Scale',
@@ -111,7 +111,7 @@ void bindEngineMiscApi(LuaContext ctx) {
     (L) => f32(L.toNumber(2) ?? 0),
     'float',
   );
-  // TextSetHorizAlign / TextSetVertAlign (0x730da0 / 0x730ec0): truncated;
+  // TextSetHorizAlign / TextSetVertAlign: truncated;
   // 1, 2, 3 kept, anything else 0.
   for (final (name, key, type) in [
     (
@@ -132,8 +132,9 @@ void bindEngineMiscApi(LuaContext ctx) {
   }
 
   // --- Render queries -------------------------------------------------------
-  // RenderSetFeatureEnabled(name, on) (0x72d0d0): one of the 11 feature
-  // Symbols (0x46d1e0); an unknown name only sets the ScriptError channel.
+  // RenderSetFeatureEnabled(name, on): one of the 11 feature Symbols; an
+  // unknown name only sets the ScriptError channel (see formats/telltale/
+  // visual/post.md, "Lua API").
   b('RenderSetFeatureEnabled', (L) {
     final crc = symbolOfLua(L.toStr(1) ?? '');
     final on = truthy(L.arg(2));
@@ -143,9 +144,8 @@ void bindEngineMiscApi(LuaContext ctx) {
     }
     return 0;
   });
-  // RenderGetQualityLevels() (0x72cf90): {1, …, n}, n = 9 with render cap
-  // bit 6 of [0xdd9060] (shader model 3 vertex and pixel shaders and ≥ 4
-  // render targets, 0x47e3ce–0x47e3f1), else 6. Desktop GPUs have it.
+  // RenderGetQualityLevels(): {1, …, n}, n = 9 with the render caps of
+  // shader model 3 and four render targets, else 6. Desktop GPUs have them.
   b('RenderGetQualityLevels', (L) {
     L.setTop(0);
     final t = LuaTable();
@@ -155,24 +155,24 @@ void bindEngineMiscApi(LuaContext ctx) {
     L.push(t);
     return 1;
   });
-  // RenderSetCurQualityLevel(n) (0x72d080): the level is ftol(n) < 7 ? 1 : 0
-  // (0x46d120; a change rebuilds the render targets and post table,
-  // 0x66c930). Project.lua passes the prefs' "Render Quality" once per
-  // process; `--render-quality` pins the value Lua passes.
+  // RenderSetCurQualityLevel(n): the level is ftol(n) < 7 ? 1 : 0.
+  // Project.lua passes the prefs' "Render Quality" once per process;
+  // `--render-quality` pins the value Lua passes.
   b('RenderSetCurQualityLevel', (L) {
     final v = L.arg(1);
     L.setTop(0);
     s.setRenderQuality(s.display.renderQualityPin ?? (v is num ? v : 0));
     return 0;
   });
-  // RenderGetCurQualityLevel() (0x72d010): 9 at level 0, else 1.
+  // RenderGetCurQualityLevel(): 9 at level 0, else 1.
   b('RenderGetCurQualityLevel', (L) {
     L.setTop(0);
     L.push(s.display.renderQuality == 0 ? 9.0 : 1.0);
     return 1;
   });
-  // RenderGetDeviceResolution() (0x72d340): the device size [0xdd3d60] as a
-  // {x, y} table (0x511bc0): the window's back buffer, around the screen.
+  // RenderGetDeviceResolution(): the device size as an {x, y} table: the
+  // window's back buffer, around the screen (see formats/telltale/visual/
+  // post.md, "Render area").
   b('RenderGetDeviceResolution', (L) {
     L.setTop(0);
     L.push(
@@ -182,11 +182,10 @@ void bindEngineMiscApi(LuaContext ctx) {
     );
     return 1;
   });
-  // DeviceToViewport(v) (0x74f5a0): window-normalised → render-area
-  // normalised: p = trunc(window size · v) (0x654b10), minus the render
-  // area's offset ((device − screen) / 2, 0x489820), over the render area
-  // size (0x4897b0); z 0. The window is the device in the port (the exe's
-  // windowed client area is its back buffer).
+  // DeviceToViewport(v): window-normalised → render-area normalised:
+  // p = trunc(window size · v), minus the render area's offset
+  // ((device − screen) / 2), over the render area size; z 0. The window is
+  // the device here, as the exe's windowed client area is its back buffer.
   b('DeviceToViewport', (L) {
     final v = L.arg(1);
     double x = 0, y = 0;
@@ -210,10 +209,10 @@ void bindEngineMiscApi(LuaContext ctx) {
     return 1;
   });
 
-  // --- MeshGetDiffuseTexture(mesh) (0x72b010) -------------------------------
-  // The first triangle set's slot-0 texture: mTextures[0][set0.mTxIndex[0]]
-  // ([mesh+0xd8] + 0x40·[[mesh+0xc8]+4]; same layout at 0x73a13c); nil for a
-  // missing mesh or a negative index.
+  // --- MeshGetDiffuseTexture(mesh) -------------------------------------------
+  // The first triangle set's slot-0 texture, mTextures[0][set0.mTxIndex[0]];
+  // nil for a missing mesh or a negative index (see formats/telltale/
+  // engine-api/frame.md, "Resource handles from Lua values").
   b('MeshGetDiffuseTexture', (L) {
     final mesh = _meshFileOf(ctx, L.arg(1));
     L.setTop(0);
@@ -224,10 +223,11 @@ void bindEngineMiscApi(LuaContext ctx) {
     return 1;
   });
 
-  // --- SceneDeleteAgent(scene, name) (0x73b3f0) ------------------------------
+  // --- SceneDeleteAgent(scene, name) -----------------------------------------
   // A string or number name (an agent table is "", which matches nothing);
-  // the AgentInfo by name Symbol (0x498990); its agent destroyed and the info
-  // removed at once.
+  // the AgentInfo by name Symbol; its agent destroyed and the info removed
+  // at once (see formats/telltale/engine-api/scenes.md, "Open, add and
+  // remove").
   b('SceneDeleteAgent', (L) {
     final scene = ctx.toScene(L.arg(1));
     final crc = symbolOfLua(L.toStr(2) ?? '');
@@ -240,7 +240,7 @@ void bindEngineMiscApi(LuaContext ctx) {
     return 0;
   });
 
-  // --- PropertyGetKeyPropertySet(set, key) (0x74af70 → 0x42a9c0) -----------
+  // --- PropertyGetKeyPropertySet(set, key) ----------------------------------
   b('PropertyGetKeyPropertySet', (L) {
     final set = ctx.toPropSet(L.arg(1));
     final crc = o.symbols.luaToSymbol(L.arg(2));
@@ -250,7 +250,8 @@ void bindEngineMiscApi(LuaContext ctx) {
     return 1;
   });
 
-  // --- ContainerRemoveElement(c, k [, set]) (0x6f93d0) -----------------------
+  // --- ContainerRemoveElement(c, k [, set]) (see formats/telltale/
+  // engine-api/frame.md, "Containers") ---------------------------------------
   b('ContainerRemoveElement', (L) {
     final n = L.getTop();
     if (n == 3) {
@@ -287,8 +288,8 @@ void bindEngineMiscApi(LuaContext ctx) {
     return f == null ? null : s.slice.chore(f);
   }
 
-  // ChoreSetLength(chore, len) (0x76c9f0 → Chore::SetLength 0x6ebb00):
-  // true when the chore loaded.
+  // ChoreSetLength(chore, len): Chore::SetLength; true when the chore
+  // loaded (see formats/telltale/chore.md, "Lua-side chore edits").
   b('ChoreSetLength', (L) {
     final c = choreOf(L.arg(1));
     final len = f32(L.toNumber(2) ?? 0);
@@ -297,8 +298,8 @@ void bindEngineMiscApi(LuaContext ctx) {
     L.push(c != null);
     return 1;
   });
-  // ChoreRemoveAgent(chore, name) (0x76db90): the agent by name Symbol
-  // (0x6eb6c0) removed (0x6ec300; its resources stay); true when removed.
+  // ChoreRemoveAgent(chore, name): the agent by name Symbol removed (its
+  // resources stay); true when removed.
   b('ChoreRemoveAgent', (L) {
     final c = choreOf(L.arg(1));
     final name = L.toStr(2) ?? '';
@@ -309,7 +310,7 @@ void bindEngineMiscApi(LuaContext ctx) {
     return 1;
   });
   // ChoreAddAttachmentKey(chore, agent, time, attachTo, node [, tangent
-  // [, transient [, pos, quat]]]) (0x76f230): a "Scene: Location Info" key on
+  // [, transient [, pos, quat]]]): a "Scene: Location Info" key on
   // the agent's properties resource (the resource named after it; none →
   // nothing). The value is created as a property (kind 5, 0x500000; transient
   // 0x100000 or persistent 0x80000). The key's transform: pos/quat when
@@ -323,7 +324,7 @@ void bindEngineMiscApi(LuaContext ctx) {
     final time = f32(L.toNumber(3) ?? 0);
     final attachTo = L.toStr(4) ?? '';
     final node = L.toStr(5) ?? '';
-    // LuaToTangentMode (0x515310): 0..3 → 1..4; else 0 (AddSample: 2).
+    // LuaToTangentMode: 0..3 → 1..4; else 0 (AddSample: 2).
     var tangent = 1;
     if (n > 5) {
       final t = L.toNumber(6);
@@ -388,8 +389,7 @@ void bindEngineMiscApi(LuaContext ctx) {
   });
 
   // --- Event logs (the end-of-episode path) ----------------------------------
-  // GetSessionEventLogName(name) (0x776630 → 0x4fb4f0): name .. "_" .. the
-  // session id in base 10.
+  // GetSessionEventLogName(name): name .. "_" .. the session id in base 10.
   b('GetSessionEventLogName', (L) {
     final name = L.toStr(1) ?? '';
     L.setTop(0);
@@ -398,21 +398,21 @@ void bindEngineMiscApi(LuaContext ctx) {
     L.push('${name}_${s.sessionIdValue ??= s.time()}');
     return 1;
   });
-  // ProcessLogsForUpload(b) (0x775a00 → 0x57b940): true when an enabled
-  // manager with the upload service up queued a log; the port has no
-  // upload service, so false.
+  // ProcessLogsForUpload(b): true when an enabled manager with the upload
+  // service up queued a log; there is no upload service here, so false.
   b('ProcessLogsForUpload', (L) {
     L.setTop(0);
     L.push(false);
     return 1;
   });
 
-  // --- AgentRemovePropertyKeyValues(a, setA [, setB]) (0x784420) -------------
-  // The keys of setB (setA unless exactly three arguments; with parents,
-  // 0x429a30) that setA has are removed from the agent's props, i.e. its
-  // runtime set R (RemoveKey 0x42c200 follows X's write target), so the
-  // scene and class values show again. Extra arguments (Light Color, …) are
-  // ignored. Nothing when setA is the agent's own props.
+  // --- AgentRemovePropertyKeyValues(a, setA [, setB]) -----------------------
+  // The keys of setB (setA unless exactly three arguments; with parents)
+  // that setA has are removed from the agent's props, i.e. its runtime set
+  // R (RemoveKey follows X's write target), so the scene and class values
+  // show again. Extra arguments (Light Color, …) are ignored. Nothing when
+  // setA is the agent's own props (see formats/telltale/engine-api/
+  // properties.md, "PropertyRemove").
   b('AgentRemovePropertyKeyValues', (L) {
     final n = L.getTop();
     final a = ctx.toAgent(L.arg(1));
@@ -432,7 +432,7 @@ void bindEngineMiscApi(LuaContext ctx) {
 List<double> _v(Vec v) => [v.x, v.y, v.z];
 List<double> _q(Quat q) => [q.x, q.y, q.z, q.w];
 
-/// `PropertySet::GetKeyPropertySet` (0x42a9c0): the first parent (in order)
+/// `PropertySet::GetKeyPropertySet`: the first parent (in order)
 /// that has [crc] — itself when none of its parents does, else that
 /// parent's own answer — and [set] only when no parent has the key.
 PropSet? keyPropertySet(PropSet set, int crc, [Set<PropSet>? seen]) {
@@ -445,12 +445,11 @@ PropSet? keyPropertySet(PropSet set, int crc, [Set<PropSet>? seen]) {
   return set.own(crc) != null ? set : null;
 }
 
-/// A container's `RemoveElement(i)` (vtable +0x48): a DCArray (0x40b520)
-/// shifts down from i and drops its last element, so i ≥ size − 1 drops the
-/// last (i < 0 shifts from below the storage, taken as element 0); a List
-/// (0x7644d0) erases the i-th node, the first for i < 0 and nothing for
-/// i ≥ size (erasing the end, UB); a Set or Map (0x5d70c0, 0xa00010)
-/// erases the i-th entry, nothing out of range.
+/// A container's `RemoveElement(i)` (vtable +0x48): a DCArray shifts down
+/// from i and drops its last element, so i ≥ size − 1 drops the last (i < 0
+/// is taken as element 0); a List erases the i-th node, the first for i < 0
+/// and nothing for i ≥ size; a Set or Map erases the i-th entry, nothing
+/// out of range.
 void containerRemoveAt(ContainerRef c, int i) {
   final e = c.entries;
   if (e.isEmpty) return;
@@ -464,7 +463,7 @@ void containerRemoveAt(ContainerRef c, int i) {
   c.mutated();
 }
 
-/// `LuaToHandle<D3DMesh>` (0x72a7f0): a handle table's file, or a name with
+/// `LuaToHandle<D3DMesh>`: a handle table's file, or a name with
 /// `.d3dmesh` set when it has no extension.
 String? _meshFileOf(LuaContext ctx, Object? v) {
   final h = ctx.objects.handleOf(v);

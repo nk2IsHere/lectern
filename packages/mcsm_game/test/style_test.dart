@@ -140,9 +140,9 @@ void _styleSlice(SliceFixture fx) {
   );
 }
 
-/// The Style component (REPORT-style): a chore's style values turn the
-/// idles on and pick the guide's idle; its end turns them off; the next
-/// style chore replays the persisted values.
+/// The Style component: a chore's style values turn the idles on and pick
+/// the guide's idle; its end turns them off; the next style chore replays the
+/// persisted values.
 void main() {
   late SessionFixture f;
   setUp(() {

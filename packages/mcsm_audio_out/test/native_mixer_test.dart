@@ -59,7 +59,9 @@ List<(int, AudioCommand)> script(
       ));
     }
     if (k % 3 == 0) out.add((t + 19200, SetVolume(k, 0.5)));
-    // A zero volume, dropped on a one-shot with < 0.5 s left (0x9e234b).
+    // A zero volume, dropped on a one-shot with < 0.5 s left (see
+    // formats/telltale/sound-runtime.md, "A zero volume near the end is
+    // dropped").
     if (k % 4 == 1) out.add((t + 60000, SetVolume(k, 0)));
     if (k % 7 == 0) {
       out.add((t + 24000, SetPaused(k, true)));

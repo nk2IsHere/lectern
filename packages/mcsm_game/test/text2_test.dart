@@ -59,9 +59,9 @@ void _textSlice(SliceFixture fx) {
   });
 }
 
-/// The Text2 source string (REPORT-text2): a node name evaluates the agent's
-/// own dialog to its first visible Text node; the dialog text wins over
-/// "Text String", which shows when there is none.
+/// The Text2 source string: a node name evaluates the agent's own dialog to
+/// its first visible Text node; the dialog text wins over "Text String",
+/// which shows when there is none.
 void main() {
   late SessionFixture f;
   setUp(() {
@@ -104,8 +104,8 @@ void main() {
     expect(text(), 'Use WASD');
   });
 
-  // TextGetExtents (0x732f00 → 0x6d2670) measures the agent's text in its
-  // font: Notification.lua widens its background by right.x / 1000.
+  // TextGetExtents measures the agent's text in its font: Notification.lua
+  // widens its background by right.x / 1000.
   test('TextGetExtents: the laid-out box in the agent\'s font', () {
     final g = SessionFixture(
       prepare: (fx) {
@@ -157,8 +157,8 @@ void main() {
     expect(g.out, ['${f32s(e.minX)} ${f32s(e.maxX)}']);
   });
 
-  // TextGetNumLines (0x732af0 → 0x6d4c00): the laid-out lines over every
-  // page; with a string, that string's lines (0x6d5680); 0 without a font.
+  // TextGetNumLines: the laid-out lines over every page; with a string, that
+  // string's lines; 0 without a font.
   test('TextGetNumLines: the laid-out lines in the agent\'s font', () {
     final g = SessionFixture(
       prepare: (fx) {

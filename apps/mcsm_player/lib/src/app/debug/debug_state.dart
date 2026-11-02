@@ -1,5 +1,4 @@
-// The debug panel's model (docs/superpowers/specs/
-// 2026-10-13-player-debug-tools-design.md R2, R3, R9): pause, step and speed
+// The debug panel's model: pause, step and speed
 // over the exe's frame dt, per-frame timings folded into graph groups, and
 // the tracer's ring of log lines.
 import 'dart:collection';
@@ -42,10 +41,9 @@ PlayerKey? playerKeyOf(LogicalKeyboardKey key, {bool panelOpen = true}) {
     LogicalKeyboardKey.digit7,
     LogicalKeyboardKey.digit8,
   ];
-  // The speed keys only while the panel is open: in play a finger slipping
-  // from W/A/S/D onto 3 or 4 set the game to 3–4× without a word (run
-  // 20261027-213511); with the panel closed digits go to the game, which
-  // binds none (as the exe).
+  // The speed keys only while the panel is open, so a finger slipping from
+  // W/A/S/D onto a digit can't change speed in play; with the panel closed
+  // digits go to the game, which binds none (as the exe).
   final i = panelOpen ? digits.indexOf(key) : -1;
   return i < 0 ? null : PlayerKey.speed(i + 1.0);
 }

@@ -12,8 +12,8 @@ void main() {
   );
   tearDown(() => f.close());
 
-  // PlayAnimation (0x77a8c0): a fresh controller of the animation's length,
-  // priority (default 0); nil for a missing agent or animation.
+  // PlayAnimation: a fresh controller of the animation's length, priority
+  // (default 0); nil for a missing agent or animation.
   test('PlayAnimation plays an animation on a new controller', () {
     f.run('''
       keep = PlayAnimation("Other", "spin")
@@ -26,8 +26,8 @@ void main() {
     expect(f.out, ['2 0 true nil nil', '7', 'true']);
   });
 
-  // AgentSetWorldPosFromLogicalScreenPos (0x77fc40 → 0x5f8b20): the world
-  // point at the screen position and view depth (< 0.001: the agent's own).
+  // AgentSetWorldPosFromLogicalScreenPos: the world point at the screen
+  // position and view depth (< 0.001: the agent's own).
   test('screen position setters invert the projection', () {
     f.run('''
       CameraPush("cam1"); PropertyCreate(AgentGetRuntimeProperties("cam1"), "Field of View", "float", 60)

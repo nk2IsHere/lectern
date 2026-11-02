@@ -3,8 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:mcsm_game/mcsm_game.dart' show PadState;
 import 'package:mcsm_pad/mcsm_pad.dart';
 
-/// A Flutter key as the Windows virtual-key code the exe posts (REPORT-input
-/// Q2: the engine code is the VK): letters and digits as ASCII upper case,
+/// A Flutter key as the Windows virtual-key code the exe posts (the engine
+/// code is the VK): letters and digits as ASCII upper case,
 /// arrows 0x25–0x28, Enter, Esc, Space, Shift (either), Tab, F1–F12, '.';
 /// null for keys S1's maps don't use.
 int? vkOf(LogicalKeyboardKey k) {
@@ -117,7 +117,8 @@ class ButtonTracker {
   }
 }
 
-/// The VK a button code stands for (0x838a20's inverse): VK_LBUTTON 1,
+/// The VK a button code stands for (see formats/telltale/engine-api/input.md,
+/// "Input codes"): VK_LBUTTON 1,
 /// VK_RBUTTON 2, VK_MBUTTON 4 — what `InputPCIsVKeyPressed` reads.
 int vkOfButton(int code) => switch (code) {
   0x1080 => 1,
@@ -136,10 +137,8 @@ int? wheelCode(double dy) => dy < 0
 
 /// A trackpad's (or Magic Mouse's) scroll as wheel notches. macOS hands
 /// Flutter those gestures as pan/zoom events, never as PointerScrollEvent,
-/// so a two-finger scroll posted nothing: Ep108's arena inventory ("Use the
-/// scroll wheel or arrow keys to select an item") didn't move (run
-/// 20261101-195923 dump 6; no route of any run holds a 0x321/0x322). The
-/// exe only knows WM_MOUSEWHEEL, one code per message; here every [step]
+/// so a two-finger scroll would post nothing (Ep108's arena inventory
+/// scrolls by wheel or arrow keys). The exe only knows WM_MOUSEWHEEL, one code per message; here every [step]
 /// logical pixels of scroll travel (the pan's negated delta, so a scroll the
 /// OS reads as "up" is up) post one wheel code.
 class TrackpadWheel {
@@ -165,11 +164,12 @@ class TrackpadWheel {
   }
 }
 
-/// The exe's frame dt (0x5ab110): 0 for a gap above 5 s, at most 0.1.
+/// The exe's frame dt: 0 for a gap above 5 s, at most 0.1 (see
+/// formats/telltale/engine-api/frame.md, "The frame dt").
 double frameDt(double wall) => wall > 5 ? 0 : (wall > 0.1 ? 0.1 : wall);
 
-/// A host pad reading as the engine's pad (docs/formats/engine-api.md "Game
-/// pads"): every pad SDL supports (Xbox, PlayStation, Switch, generic)
+/// A host pad reading as the engine's pad (see
+/// formats/telltale/engine-api/input.md, "Game pads"): every pad SDL supports (Xbox, PlayStation, Switch, generic)
 /// by button position onto the game's Xbox layout — the bottom face button
 /// is A, the right one B, the left X, the top Y. The reading's first ten
 /// buttons are in that order already. The pad always counts as an Xbox pad

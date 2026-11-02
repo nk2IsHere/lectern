@@ -3,8 +3,8 @@ import 'package:test/test.dart';
 import 'support/floor.dart';
 import 'support/session_fixture.dart';
 
-/// The PathMover and PathTo (REPORT-freewalk Q2, REPORT-api-rest D6). The
-/// fixture's Hero has no WalkAnimator, so its speed is the exe's 1.0 m/s.
+/// The PathMover and PathTo. The fixture's Hero has no WalkAnimator, so its
+/// speed is the exe's 1.0 m/s.
 void main() {
   late SessionFixture f;
   setUp(() {

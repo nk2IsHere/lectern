@@ -118,11 +118,11 @@ void main() {
     expect(identical(t['mRot'], rec.rotation), isFalse);
   });
 
-  // all_dlg_state.prop is a runtime set like the agents' (0x55a720 →
-  // 0x55d910, +0x4 bit 4), so a save keeps the dialogs' execution counts,
-  // died flags and sequence states and LoadGame restores them: Ep104's maze
-  // vines climb on the second use after a Continue from the checkpoint the
-  // first use reached.
+  // all_dlg_state.prop is a runtime set like the agents' (+0x4 bit 4), so a
+  // save keeps the dialogs' execution counts, died flags and sequence states
+  // and LoadGame restores them: Ep104's maze vines climb on the second use
+  // after a Continue from the checkpoint the first use reached (see
+  // formats/telltale/dialog-choices.md, "`all_dlg_state.prop`").
   test('the dialog state is saved with the game and LoadGame restores it', () {
     final s = f.session;
     s.loadScript('level.lua');

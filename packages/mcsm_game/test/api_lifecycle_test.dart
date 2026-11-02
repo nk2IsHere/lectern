@@ -18,7 +18,7 @@ void main() {
     f.tick(2);
     f.run('rec(IsScriptObject(keep), IsScriptObject(c), AgentIsValid(keep))');
     // The chore goes with Hero, its agent (the AnimationManager's
-    // destruction kills its controllers, 0x95f260).
+    // destruction kills its controllers).
     expect(f.out, ['true true false false true nil', 'false false nil']);
   });
 
@@ -90,9 +90,11 @@ void main() {
     expect(f.out, ['true 1', 'false']);
   });
 
-  // CreateAgents binds the agents there are at Play (0x7df780): an agent
-  // made later under a chore agent's name doesn't have the chore in its
-  // AnimationManager (Ep101 petraStruggle and the struggle UI scene).
+  // CreateAgents binds the agents there are at Play: an agent made later
+  // under a chore agent's name doesn't have the chore in its
+  // AnimationManager (Ep101 petraStruggle and the struggle UI scene; see
+  // formats/telltale/engine-api/combat.md, "A chore dies with any agent it
+  // plays on").
   test('a chore lives on when an agent made after its play goes', () {
     f.run('AgentDestroy(AgentFind("Hero"))');
     f.tick();

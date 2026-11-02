@@ -58,7 +58,7 @@ class OverlayMark {
   final ({double left, double top, double right, double bottom})? box;
 }
 
-/// A struggle or QTE prompt (REPORT-sp4f-montage Q4): a visible key mesh
+/// A struggle or QTE prompt: a visible key mesh
 /// of ui_struggle / ui_action (or an in-world `ui_actionInWorld_*` icon)
 /// with the key it shows; [progress] the mash fill, [emphasis] the
 /// finishing move.

@@ -12,10 +12,10 @@ final episodePath =
     Platform.environment['MCSM_EP101_SLICE'] ??
     mcsmPath('converted/s1/slices/ep101');
 
-/// Episode M4 (REPORT-episode Q5): the chase scenes play on S1's own logic
-/// with the group's route (apps/mcsm_player/tool/routes/ep101_chase.json)
-/// and the autopilot — TownFairDestroyed from its debug-menu entry through
-/// WildernessTile to SceneOpen(adv_theNetherArrival), with no death.
+/// The chase scenes play on S1's own logic with the group's route
+/// (apps/mcsm_player/tool/routes/ep101_chase.json) and the autopilot —
+/// TownFairDestroyed from its debug-menu entry through WildernessTile to
+/// SceneOpen(adv_theNetherArrival), with no death.
 void main() {
   final route = File(
     '${Directory.current.path}/../../apps/mcsm_player/tool/routes/'

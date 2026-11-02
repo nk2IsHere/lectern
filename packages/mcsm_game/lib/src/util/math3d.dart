@@ -1,5 +1,6 @@
-// The engine's vector and quaternion math (REPORT-api-rest B): float32 with
-// the exe's operation order, the eps rule, its Euler convention.
+// The engine's vector and quaternion math (see formats/telltale/engine-api/
+// agents.md, "Transforms and math"): float32 with the exe's operation order,
+// the eps rule, its Euler convention.
 import 'dart:math' as math;
 
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
@@ -8,7 +9,7 @@ import 'package:mcsm_math/libm.dart' as libm;
 /// `1e-20` as the exe's float constant (0x1e3ce508).
 final double _eps = f32(1e-20);
 
-/// rad → deg (0xc4aa00) and deg → rad (0xc33c6c), as float32.
+/// rad → deg and deg → rad, the exe's float32 constants.
 const double radToDeg = 57.2957763671875;
 final double degToRad = f32(0.0174532924);
 
@@ -92,7 +93,7 @@ final class Quat {
     return Quat(_mul(x, inv), _mul(y, inv), _mul(z, inv), _mul(w, inv));
   }
 
-  /// `rotate(q, v)` (0x675a00): `t = 2·(q.xyz × v)`, `v + q.w·t + q.xyz × t`;
+  /// `rotate(q, v)`: `t = 2·(q.xyz × v)`, `v + q.w·t + q.xyz × t`;
   /// q isn't normalised.
   Vec rotate(Vec v) {
     final tx = _mul(_sub(_mul(y, v.z), _mul(z, v.y)), 2);
@@ -105,7 +106,7 @@ final class Quat {
     );
   }
 
-  /// `Quaternion::SetEuler(X, Y, Z)` (0x675c90), radians: qY ⊗ qZ ⊗ qX,
+  /// `Quaternion::SetEuler(X, Y, Z)`, radians: qY ⊗ qZ ⊗ qX,
   /// float half-angle sines and cosines, double products, then normalised.
   factory Quat.fromEuler(double bx, double hy, double az) {
     double c(double a) => f32(libm.cos(f32(a * 0.5)));
@@ -124,7 +125,7 @@ final class Quat {
     ).normalized();
   }
 
-  /// `Quaternion::GetEuler` (0x676030) → (X, Y, Z) radians, with the 0.499
+  /// `Quaternion::GetEuler` → (X, Y, Z) radians, with the 0.499
   /// pole test and +π/2 attitude at both poles.
   (double, double, double) toEuler() {
     final ww = _mul(w, w), xx = _mul(x, x), yy = _mul(y, y), zz = _mul(z, z);

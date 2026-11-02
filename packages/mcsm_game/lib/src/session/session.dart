@@ -1,6 +1,6 @@
 // The game session: a slice, its runtime, the dialog manager, the scenes and
-// the Lua state the game scripts run in, with LoadScript's reset (REPORT-engine
-// Q5 "LoadScript", ScriptManager_Init 0x51bfd0).
+// the Lua state the game scripts run in, with LoadScript's reset (see
+// formats/telltale/engine-api/frame.md, "Boot and resets").
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -81,8 +81,9 @@ part 'session_types.dart';
 part 'session_wiring.dart';
 
 /// The engine's five init chunks, each `luaL_loadstring` + pcall at every
-/// reset [EXE 0x51c9af–0x51ca0f; REPORT-boot]. Engine behaviour reproduced
-/// as text, like the exe's message strings (the typos are the exe's).
+/// reset (see formats/telltale/engine-api/frame.md, "Boot and resets").
+/// Engine behaviour reproduced as text, like the exe's message strings (the
+/// typos are the exe's).
 const _initChunks = [
   '_ttbCollectGlobals = true;',
   'function ttSetErrorOnGlobalCreation() _ttbCollectGlobals = false; end',
@@ -178,8 +179,9 @@ class GameSession implements SceneHooks {
   /// [fixedTimeSeed], a recorded route its header's.
   final int? timeSeed;
 
-  /// The engine RNG (`[0xdd58e8]`): `math.random` and `RandomSeed`; it
-  /// outlives LoadScript's Lua states.
+  /// The engine RNG: `math.random` and `RandomSeed`; it outlives LoadScript's
+  /// Lua states (see formats/telltale/lua-runtime.md, "The engine
+  /// generator").
   final rng = LuaRng();
 
   /// Called with every new Lua state, after the engine bindings and before
@@ -218,8 +220,8 @@ class GameSession implements SceneHooks {
   /// route_bench's `MCSM_TRACE_QTE` finds QuickTimeEvent.lua's PlayerSucks).
   void Function(LuaThread L)? onFrameTime;
 
-  /// Enqueue (0x56f820): platform codes fan out through the remap; nothing
-  /// is queued while the gate is closed.
+  /// Enqueue: platform codes fan out through the remap; nothing is queued
+  /// while the gate is closed (see formats/telltale/engine-api/input.md).
   void post(InputEvent e) {
     onPost?.call(e);
     _post(e);
@@ -245,7 +247,7 @@ class GameSession implements SceneHooks {
     if (controls.focused) input.queue.add(e);
   }
 
-  // --- Walk boxes (REPORT-freewalk Q1) ------------------------------------
+  // --- Walk boxes ------------------------------------------------------------
   final _walkBoxes = <String, WalkBoxes?>{};
   Map<String, File>? _wboxFiles;
 
@@ -259,30 +261,32 @@ class GameSession implements SceneHooks {
   };
 
   /// Each agent's PathMover, made by the first PathAgent* call that needs
-  /// one (get-or-create 0x7256e0); updated in the Periodic step.
+  /// one; updated in the Periodic step (see formats/telltale/engine-api/
+  /// walking.md, "Pathing").
   final pathMovers = <GameAgent, PathMover>{};
 
   /// Periodics made at run time by bindings (the physics movers of
-  /// api/combat.dart), newest first: the Periodic list prepends (0x642730).
-  /// Each returns false to leave the list.
+  /// api/combat.dart), newest first: the Periodic list prepends. Each returns
+  /// false to leave the list (see formats/telltale/engine-api/frame.md, "The
+  /// frame").
   final periodics = <bool Function()>[];
 
   /// WalkAnimators, made at agent setup for module_walk_animator agents.
   final walkAnimators = <GameAgent, WalkAnimator>{};
 
-  /// Triggers (0x6d76a0), made at agent setup for agents whose props
-  /// inherit module_trigger; in creation order.
+  /// Triggers, made at agent setup for agents whose props inherit
+  /// module_trigger; in creation order.
   final triggers = <Trigger>[];
 
   /// The triggers' placement epoch: agents' placed boxes are computed once
   /// per value (bumped at the step and whenever a trigger runs Lua).
   int placeStamp = 0;
 
-  /// NavCams (0x8163f0), made at agent setup for agents whose props inherit
+  /// NavCams, made at agent setup for agents whose props inherit
   /// module_nav_cam and module_camera; in creation order.
   final navCams = <GameAgent, NavCam>{};
 
-  /// Text agents' dialog text (module_text2.prop; REPORT-text2).
+  /// Text agents' dialog text (module_text2.prop).
   final texts = <GameAgent, AgentText>{};
 
   final _textureOverrides = <GameAgent, TextureOverrides>{};
@@ -292,7 +296,7 @@ class GameSession implements SceneHooks {
   final _fonts = <String, TextFont?>{};
   final _textureSizes = <String, (double, double)?>{};
 
-  /// The Style component of each styled agent (REPORT-style).
+  /// The Style component of each styled agent.
   StyleSystem get style => snapStyle ??= StyleSystem(this);
 
   /// [style] once made.
@@ -358,7 +362,7 @@ class GameSession implements SceneHooks {
   }();
 
   /// `SaveLoadPreSave`/`PostSave` depth and the `SetSaveFinishedCallback`
-  /// code (`[0xd98e54]`).
+  /// code (see formats/telltale/engine-api/saves.md, "Script helpers").
   int saveDepth = 0;
   String saveFinished = '';
 
@@ -399,7 +403,7 @@ class GameSession implements SceneHooks {
   );
 
   /// The prefs (`ttcache:prefs.prop`, `GetPreferences`): local writes over
-  /// `project.prop` and its `project_*.prop` parents (REPORT-boot Q4).
+  /// `project.prop` and its `project_*.prop` parents.
   PropSet get prefs => snapPrefs ??= () {
     final p =
         runtime.props.create('prefs.prop') ??
@@ -416,21 +420,23 @@ class GameSession implements SceneHooks {
   /// (it re-applies their `Runtime: Visible`).
   final visibilityChanged = <String>{};
 
-  /// Scenes `ScenePreload` asked for (episode M0 R5), in request order: the
+  /// Scenes `ScenePreload` asked for, in request order: the
   /// player drains them to build each scene's host ahead of its open.
   final preloadRequests = <String>[];
 
   /// Scenes whose music drifts across the scene change
-  /// (`SoundStartMusicDriftForSceneChange`, the music track's +0x3c,
-  /// REPORT-pause-audio §1): a non-bottom track keeps playing instead of
-  /// pausing. Cleared when the scene closes.
+  /// (`SoundStartMusicDriftForSceneChange`, the music track's +0x3c): a
+  /// non-bottom track keeps playing instead of pausing. Cleared when the
+  /// scene closes.
   final musicDrift = <String>{};
 
-  /// The script RunScriptFile last ran to the end (`[0xd89518]`).
+  /// The script RunScriptFile last ran to the end (see formats/telltale/
+  /// engine-api/saves.md, "What a save holds").
   String currentScript = '';
 
-  /// A pending `LoadGame` (0x55b800): the bundle (request +0x1c); it and
-  /// `ResetGame` share the request, last wins.
+  /// A pending `LoadGame`: the bundle (request +0x1c); it and `ResetGame`
+  /// share the request, last wins (see formats/telltale/engine-api/saves.md,
+  /// "Save and load").
   String? _loadRequest;
 
   /// A pending `ResetGame` (last wins): the script and the set Symbols.
@@ -443,15 +449,14 @@ class GameSession implements SceneHooks {
   /// True between a ResetGame's teardown and its script's reset (step 11).
   bool get luaClosed => _closed;
 
-  /// `SetDoPostUpdateScriptCall` (`[0xe02d51]`).
+  /// `SetDoPostUpdateScriptCall`: the frame runs `EnginePostUpdate` (see
+  /// formats/telltale/engine-api/frame.md, "The frame").
   bool postUpdate = false;
-
-  /// Agents created at run time, set up at frame step 9.
 
   /// The chore file each played root controller plays (`ControllerGetChore`):
   /// Lua's, and the engine's own (style idles, base layers, the WalkAnimator,
-  /// the IdleManager), which the exe names too [ORACLE 2026-10-31, Wine
-  /// oracle: `jesse_face_default.chore`, `adv_jesseRunNoMove.chore`].
+  /// the IdleManager), which the exe names too [ORACLE
+  /// `jesse_face_default.chore`, `adv_jesseRunNoMove.chore`].
   final choreOf = SnapWeakMap<Controller, String>('chore');
 
   /// Controllers started by `PlayAnimation`, advanced with the others.
@@ -514,16 +519,8 @@ class GameSession implements SceneHooks {
   /// state again.
   final luaStates = <WeakReference<LuaContext>>[];
 
-  /// A debug menu button pressed as DebugMenu_OnPressButton does: the
-  /// menu's state, then in a system script state (the menu's, run until
-  /// its logic scene is open) its
-  /// [command] by DoString (ExecuteCommand), `Callback_DebugMenuLoadScript`
-  /// (GameOverrides: "Script - Previous" = DebugMenu), and LoadScript of
-  /// [script].
   /// (agent>target) pairs whose Location Info target was missing, logged once.
   final _missingAttach = <String>{};
-
-  // --- Snapshots (spec 2026-10-29-state-snapshots) ------------------------
 
   // --- SceneHooks -------------------------------------------------------------
 
@@ -539,7 +536,8 @@ class GameSession implements SceneHooks {
     'Walk Animation - Eyes': -548,
   };
 
-  /// The loaded save's locations go in first (0x4eed25 → 0x55c170).
+  /// The loaded save's locations go in first (see formats/telltale/
+  /// engine-api/saves.md, "Loading").
   @override
   void setupFlush() {
     applySavedLocations(this);
@@ -549,13 +547,15 @@ class GameSession implements SceneHooks {
   final _cameraPushed = SnapWeakMap<GameAgent, bool>('cameraPushed');
   static final _cameraPushKey = symbolOfLua('Camera Push');
 
-  /// `WalkAnimatorUsePrioritiesVer2` (0x74ea10, Project.lua:52): base
-  /// layers then play eyes at −548 and the idle face at −1001.
+  /// `WalkAnimatorUsePrioritiesVer2` (Project.lua calls it at boot): base
+  /// layers then play eyes at −548 and the idle face at −1001 (see
+  /// formats/telltale/engine-api/walking.md, "Base layers").
   bool walkPrioritiesVer2 = false;
 
   /// The WalkAnimator's three layer controllers in its own order (Eyes
   /// +0x18, Idle +0x10, Idle Face +0x14): how SetVisible stops and plays
-  /// them (0x6dc613–0x6dc62b, 0x6dc66f–0x6dc687).
+  /// them (see formats/telltale/engine-api/walking.md, "The hide is a stop,
+  /// the show a resume").
   static const _layerOrder = [
     'Walk Animation - Eyes',
     'Walk Animation - Idle',
@@ -603,7 +603,7 @@ class GameSession implements SceneHooks {
   }
 
   /// The scene a SceneOpen named that the slice lacks: the slice's end
-  /// (REPORT-sp4f-montage Q6; the exe would load it). Null while playing.
+  /// (the exe would load it). Null while playing.
   String? sliceEnded;
 
   @override

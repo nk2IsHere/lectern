@@ -1,5 +1,4 @@
-// The real-time player's host (docs/superpowers/specs/2026-10-13-player-debug-
-// tools-design.md R7): opens the session, fast-forwards to --start-at, and
+// The real-time player's host: opens the session, fast-forwards to --start-at, and
 // rebuilds it for "Restart at" — the debug state (speed, tracer) outlives
 // the sessions.
 import 'dart:async';
@@ -145,8 +144,7 @@ class _PlayerHostState extends State<PlayerHost> {
     }
     // --start-at without a route plays the golden route through the free
     // walks.
-    // --load: a debug save — its run's start, replayed to its time (save/
-    // load spec R4).
+    // --load: a debug save — its run's start, replayed to its time.
     if (a.load case final dir?) {
       final save = DebugSave(
         dir,

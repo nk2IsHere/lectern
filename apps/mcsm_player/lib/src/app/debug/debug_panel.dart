@@ -1,5 +1,4 @@
-// The F1 debug panel (docs/superpowers/specs/2026-10-13-player-debug-tools-
-// design.md): pause/step/speed, dump + screenshot, skip forward / restart
+// The F1 debug panel: pause/step/speed, dump + screenshot, skip forward / restart
 // at a target, the frame graph and the tracer.
 import 'dart:math' as math;
 
@@ -64,7 +63,7 @@ class DebugPanel extends StatefulWidget {
   /// Back to the launcher (new game, saves, the game's debug menu).
   final VoidCallback? onLauncher;
 
-  /// Debug saves of recent runs, newest first (save/load spec R4–R5).
+  /// Debug saves of recent runs, newest first.
   final List<DebugSave> debugSaves;
 
   /// The store's game saves: (bundle, its script and checkpoint).
@@ -538,7 +537,7 @@ class _DebugPanelState extends State<DebugPanel> {
     );
   }
 
-  /// Saves (save/load spec R5): save here, continue, the debug saves of
+  /// Saves: save here, continue, the debug saves of
   /// recent runs and the store's game saves.
   Widget _saves(TextStyle small, bool busy) => _Section(
     'Saves',

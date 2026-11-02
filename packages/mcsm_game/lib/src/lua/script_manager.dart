@@ -1,5 +1,5 @@
-// The ScriptManager (0x51d0d0, walk 0x6f6030, resume 0x512220; REPORT-engine
-// Q1, Q2, Q6, Q7).
+// The ScriptManager: script threads, their walk and waits (see
+// formats/telltale/engine-api/frame.md, "Script threads and waits").
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -28,10 +28,10 @@ class ScriptManager {
   ScriptThread? _head, _tail;
   final _byCo = <LuaThread, ScriptThread>{};
 
-  /// The thread being resumed (`[0xdd3d34]`), restored after each resume.
+  /// The thread being resumed, restored after each resume.
   ScriptThread? current;
 
-  /// The handles' shared empty metatable (`[0xdaa564]`).
+  /// The handles' shared empty metatable.
   final handleMeta = LuaTable();
 
   /// A snapshot of the thread list, its index by coroutine, and the
@@ -80,7 +80,7 @@ class ScriptManager {
     return t != null && !t.finished;
   }
 
-  /// `ThreadStart` / 0x512ab0: a new thread at the tail, resumed now
+  /// `ThreadStart`: a new thread at the tail, resumed now
   /// (nested). Null when [fn] isn't a function. [results] receives the
   /// values it returned or yielded.
   ScriptThread? start(
@@ -158,7 +158,7 @@ class ScriptManager {
     t.handle.setInt(2, null);
   }
 
-  /// The walk (0x6f6030): `next` is taken before each update; a finished
+  /// The walk: `next` is taken before each update; a finished
   /// thread is destroyed right after its visit.
   void walk(double dt) {
     var cur = _head;
@@ -170,13 +170,13 @@ class ScriptManager {
     }
   }
 
-  /// 0x6f5c40: one wait branch, then a resume in the same visit when nothing
-  /// blocks.
+  /// A thread's visit: one wait branch, then a resume in the same visit when
+  /// nothing blocks.
   void _update(ScriptThread t, double dt) {
     if (t.finished) return;
     final f = t.flags;
     if (f & ScriptThread.waitObject != 0) {
-      // No wait objects in SP4 (network, platform waits).
+      // No wait objects are modelled (network, platform waits).
     } else if (f & ScriptThread.sleepWait != 0) {
       // The timer and the frame dt are floats.
       t.timer = f32(t.timer - f32(dt));
@@ -196,10 +196,10 @@ class ScriptManager {
     }
   }
 
-  /// `Yield` (0x72fa00): no flag; a no-op outside a ScriptThread.
+  /// `Yield`: no flag; a no-op outside a ScriptThread.
   int yieldPlain(LuaThread L) => threadOf(L) == null ? 0 : L.yield(0);
 
-  /// `Sleep(s)` (0x72fbe0): the frame dt counts it down; a no-op outside a
+  /// `Sleep(s)`: the frame dt counts it down; a no-op outside a
   /// ScriptThread.
   int yieldSleep(LuaThread L, double seconds) {
     final t = threadOf(L);
@@ -209,7 +209,7 @@ class ScriptManager {
     return L.yield(0);
   }
 
-  /// `WaitForNextFrame` (0x72fb30); outside a ScriptThread a (silent)
+  /// `WaitForNextFrame`; outside a ScriptThread a (silent)
   /// ScriptError, no yield.
   int yieldNextFrame(LuaThread L) {
     final t = threadOf(L);
@@ -222,7 +222,7 @@ class ScriptManager {
     return L.yield(0);
   }
 
-  /// `WaitForCallbacks` (0x72fa80): released after the next flush.
+  /// `WaitForCallbacks`: released after the next flush.
   int yieldCallbacks(LuaThread L) {
     final t = threadOf(L);
     if (t == null) {
@@ -284,7 +284,7 @@ class ScriptManager {
     current = null;
   }
 
-  /// `DoString` (0x517390): compiled with the text as chunk name; `FAILED`
+  /// `DoString`: compiled with the text as chunk name; `FAILED`
   /// on a compile error; else run as a thread whose returned or first
   /// yielded values come back as strings, the thread then killed if there
   /// were any.

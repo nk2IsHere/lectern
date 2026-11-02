@@ -17,13 +17,12 @@ bool _plays(GameSession g, String chore) => g.runtime.engine.playing.any(
       c.controller.active && c.data.name.toLowerCase() == chore.toLowerCase(),
 );
 
-/// A WalkAnimator's base layers follow its agent's visibility (Agent::
-/// SetVisible 0x4edb90 → 0x6dc5c0; the key callback skips a hidden agent at
-/// 0x6dd3be). The exe at Ep105's "New World" debug start (harness,
-/// 2026-10-28): group_mobs is hidden and its idle adv_newWorld_mobsFall
+/// A WalkAnimator's base layers follow its agent's visibility (see
+/// formats/telltale/engine-api/walking.md, "Hidden agents"): at Ep105's "New
+/// World" debug start group_mobs is hidden and its idle adv_newWorld_mobsFall
 /// doesn't play; AgentHide(false) starts it, AgentHide(true) stops it. The
 /// idle keys the mobs-falling emitter (a mob-death poof each time its Play
-/// turns on), which the port played through the whole scene.
+/// turns on) [ORACLE ep105 New World].
 void main() {
   test('a hidden agent plays no WalkAnimator idle until shown', () {
     final log = <String>[];

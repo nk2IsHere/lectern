@@ -19,8 +19,8 @@ void main() {
       for (var i = 0; i < 200; i++) {
         s.tick();
       }
-      // ui_action: QTE_UI_Init's SceneAdd at agent setup (qte_montage;
-      // REPORT-sp4f-montage Q2), in the slice since 4f.
+      // ui_action: QTE_UI_Init's SceneAdd at agent setup (qte_montage), in
+      // the slice.
       expect(s.scenes.active.map((x) => x.name), {
         'adv_forestTreehouse.scene',
         'logic.scene',
@@ -29,7 +29,7 @@ void main() {
         'ui_dialog.scene',
         'ui_inventory.scene',
         'ui_subtitle.scene',
-        // Reticle.lua's Callback_OnGameSceneOpen adds it (REPORT-input).
+        // Reticle.lua's Callback_OnGameSceneOpen adds it.
         'ui_reticle.scene',
       });
       // ForestTreehouse() starts the scene's dialog.

@@ -1,5 +1,4 @@
-// Saves in the player (docs/superpowers/specs/2026-10-14-save-load-
-// design.md R2–R5): how a run boots (a new game, the slice seed, or the
+// Saves in the player: how a run boots (a new game, the slice seed, or the
 // store's checkpoint as the main menu's Continue), the store snapshot a run
 // records so a replay reopens it, and the debug saves — a run's route to a
 // moment, loaded by replaying it from the run's start.
@@ -39,7 +38,7 @@ String snapshotStore(String live, {required String root}) {
 /// Boots [g] as a run's start says ([bootStart], mcsm_game).
 void bootRun(GameSession g, Map<String, Object?> start) => bootStart(g, start);
 
-/// A debug save (spec R4): a run's route to a moment.
+/// A debug save: a run's route to a moment.
 class DebugSave {
   DebugSave(this.dir, this.json);
   final String dir;

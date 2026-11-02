@@ -3,11 +3,12 @@ import 'package:test/test.dart';
 
 import 'support/session_fixture.dart';
 
-/// FindNode (0x690710) compares each joint's Symbol with the name's, so a
-/// slice skeleton's joints (stored as 16-hex Symbols) are found by their
-/// names in any case; the node it returns is the live bone, as posed now.
-/// `PlayAnimation` (0x77a8c0) adds its clip to the agent's
-/// AnimationManager, so the clip poses the agent.
+/// FindNode compares each joint's Symbol with the name's, so a slice
+/// skeleton's joints (stored as 16-hex Symbols) are found by their names in
+/// any case; the node it returns is the live bone, as posed now (see
+/// formats/telltale/engine-api/walking.md, "The look-at node").
+/// `PlayAnimation` adds its clip to the agent's AnimationManager, so the
+/// clip poses the agent.
 void main() {
   late SessionFixture f;
   setUp(

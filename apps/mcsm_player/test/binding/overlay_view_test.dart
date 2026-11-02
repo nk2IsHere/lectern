@@ -91,7 +91,7 @@ void main() {
     },
   );
 
-  // REPORT-ui-traces (d): a Size² quad in window (device) pixels, top-left
+  // A Size² quad in window (device) pixels, top-left
   // at (mouse x + Offset X, mouse y − Offset Y); not scaled by the viewport.
   test('the cursor quad: device pixels, offset from the mouse', () {
     const look = CursorLook(

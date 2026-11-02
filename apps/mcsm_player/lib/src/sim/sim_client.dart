@@ -1,4 +1,4 @@
-// The player's handle on the game simulation (perf plan C2): the same calls
+// The player's handle on the game simulation: the same calls
 // whether the SimHost runs in this isolate (inline: capture, headless, the
 // --sim=inline fallback) or on its own (real time).
 import 'dart:async';

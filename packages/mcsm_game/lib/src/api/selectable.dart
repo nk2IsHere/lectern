@@ -1,4 +1,5 @@
-// The Selectable box and the queries built on it (REPORT-api-rest D3/D4):
+// The Selectable box and the queries built on it (see formats/telltale/
+// engine-api/agents.md, "Screen, picking and the Selectable box"):
 // selection centre and corners, on-screen, pixel scale, screen distance,
 // box collision and containment, and picking.
 import 'dart:math' as math;
@@ -66,7 +67,7 @@ Vec boxCorner((Vec, Vec) box, int n) {
   );
 }
 
-/// The box centre `(max + min) · 0.5` (0x786920's order).
+/// The box centre `(max + min) · 0.5`, in the exe's order.
 Vec boxCentre((Vec, Vec) box) => (box.$2 + box.$1).scale(0.5);
 
 /// The 8 corners placed in the agent's world transform (rotation +
@@ -149,7 +150,8 @@ bool _obbOverlap(_Obb a, _Obb b) {
 }
 
 /// Whether [a]'s box [ba] and [c]'s box [bc] overlap in their world
-/// transforms (0x9b9330: a sphere reject, then the separating axes).
+/// transforms: a sphere reject, then the separating axes (see formats/
+/// telltale/engine-api/walking.md, "Triggers").
 /// [stamp]: the caller's placement epoch (the triggers' step, bumped
 /// whenever Lua ran): an agent's placed box is computed once per stamp.
 bool boxesOverlap(
@@ -168,9 +170,9 @@ bool boxesOverlap(
   final d = math.sqrt(dx * dx + dy * dy + dz * dz);
   final r = pa.radius + pc.radius;
   if (d > r + 1e-2 + 1e-4 * (pa.scale + pc.scale + r)) return false;
-  // Each placed box's oriented box made once per stamp (perf4: a trigger
-  // tests every Selectable of its scene each frame; a recap has several
-  // scenes' agents).
+  // Each placed box's oriented box made once per stamp: a trigger tests
+  // every Selectable of its scene each frame, and a recap has several
+  // scenes' agents.
   return _obbOverlap(
     pa.obb ??= _obb(pa.world, ba),
     pc.obb ??= _obb(pc.world, bc),
@@ -309,7 +311,7 @@ void bindSelectableApi(LuaContext ctx) {
     return 1;
   });
 
-  // AgentGetPixelScale (0x785450 → 0x5f9380): 0.2 · z · tan(½ · FOV ·
+  // AgentGetPixelScale: 0.2 · z · tan(½ · FOV ·
   // 0.75π/180 · aspect), z the agent's camera-space depth; aspect is the
   // camera's "Aspect Ratio" when > 0, else W/H. 1 without agent or camera.
   b('AgentGetPixelScale', (L) {
@@ -330,7 +332,7 @@ void bindSelectableApi(LuaContext ctx) {
     return 1;
   });
 
-  // AgentDistanceToScreenPos (0x785b30): the least 2D distance from pos to
+  // AgentDistanceToScreenPos: the least 2D distance from pos to
   // the 12 projected box edges; +inf with no agent, camera or Selectable.
   b('AgentDistanceToScreenPos', (L) {
     final a = ctx.toAgent(L.arg(1));
@@ -357,7 +359,7 @@ void bindSelectableApi(LuaContext ctx) {
     return 1;
   });
 
-  // AgentCollide (0x77d3d0) / AgentContaining (0x77d8a0): both boxes in
+  // AgentCollide / AgentContaining: both boxes in
   // their world transforms; false when either agent or box is missing.
   bool boxes(
     LuaThread L,
@@ -438,8 +440,8 @@ void bindSelectableApi(LuaContext ctx) {
   bindPick('AgentAtScreenPos', pixels: true);
   bindPick('AgentAtLogicalScreenPos', pixels: false);
 
-  // The selectable agents of a scene (0x73e230): "Game Selectable" ones,
-  // newest first (the Selectable list's order); in camera (0x73e9d0) also
+  // The selectable agents of a scene: "Game Selectable" ones, newest first
+  // (the Selectable list's order); in camera also
   // visible and in the frustum, none without a camera.
   bool selectable(GameAgent a) =>
       selectableBox(s, a) != null &&
@@ -477,7 +479,7 @@ void bindSelectableApi(LuaContext ctx) {
           a,
     ]);
   });
-  // IsAgentAtLogicalScreenPos(agent, pos) (0x77cee0): the agent's own hit
+  // IsAgentAtLogicalScreenPos(agent, pos): the agent's own hit
   // test at pos through its scene's camera.
   b('IsAgentAtLogicalScreenPos', (L) {
     final a = ctx.toAgent(L.arg(1));
@@ -501,7 +503,8 @@ void bindSelectableApi(LuaContext ctx) {
     L.push(rayBox(a, box, cp, dir) != null);
     return 1;
   });
-  // RulesAddAgentSelectionFilter (0x728920): a no-op in retail.
+  // RulesAddAgentSelectionFilter: a no-op in retail (see formats/telltale/
+  // engine-api/agents.md, "Picking").
   b('RulesAddAgentSelectionFilter', (L) {
     L.setTop(0);
     return 0;

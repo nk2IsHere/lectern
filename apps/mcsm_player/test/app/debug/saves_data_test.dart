@@ -15,7 +15,7 @@ final _slice =
     Platform.environment['MCSM_EP101_SLICE'] ??
     mcsmPath('converted/s1/slices/ep101');
 
-/// Save/load spec R3–R4: a run continued from a checkpoint on disk, saved
+/// A run continued from a checkpoint on disk, saved
 /// mid-way (its route to that moment), loads back from its store snapshot
 /// to the same frame, time and agents.
 void main() {

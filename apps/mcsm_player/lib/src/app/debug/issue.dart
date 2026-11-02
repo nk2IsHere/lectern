@@ -1,5 +1,4 @@
-// The review's data (docs/superpowers/specs/2026-10-21-frame-history-review-design.md):
-// the frame ring's indexing, the marks drawn on a frame and the issue written
+// The review's data: the frame ring's indexing, the marks drawn on a frame and the issue written
 // with a dump. Plain Dart, so its rules are tested without a GPU.
 
 /// The slots of a fixed-size ring, newest first: [push] takes the next slot
@@ -53,7 +52,7 @@ class HistoryMeta {
 
   /// What the 3D frame was drawn with (the camera, the scene's fog), kept
   /// so a marked one-off frame can be told apart afterwards (a wrong camera
-  /// or fog for one frame; run 20261022-115412 dump 11's all-fog frame).
+  /// or fog for one frame).
   final Map<String, Object?>? render;
 }
 

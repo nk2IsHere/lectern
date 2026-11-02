@@ -1,7 +1,7 @@
 @Tags(['slicedata'])
 library;
 
-// The sim on its own isolate (perf plan C2-2): frames, the view's replica,
+// The sim on its own isolate: frames, the view's replica,
 // and every command the player sends — fast-forward, panel info, the run's
 // route, F12 dump, F5 save, close.
 import 'dart:io';

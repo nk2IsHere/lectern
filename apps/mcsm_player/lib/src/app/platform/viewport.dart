@@ -3,7 +3,8 @@ import 'dart:ui';
 import 'package:mcsm_game/mcsm_game.dart' show exeScreen, exeScreenOffset;
 
 /// The screen the game draws on inside a window of [size] logical pixels at
-/// [pixelRatio] (`exeScreen`, 0x489720): the window in device pixels is the
+/// [pixelRatio] (`exeScreen`; see formats/telltale/visual/post.md, "Render
+/// area"): the window in device pixels is the
 /// device; with the force flag a device 0.01 or more off [aspect] gets the
 /// largest centred area of that aspect, with black bars around it. S1's
 /// menus set the window's own aspect and fill it; its episodes set 16:9

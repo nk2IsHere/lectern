@@ -10,7 +10,7 @@ extension GameSessionChores on GameSession {
     return !identical(cut, d) && cut.name.startsWith('(') ? cut.name : file;
   }
 
-  /// `PlayAnimation` (0x77a8c0): a fresh controller of [anm]'s length on
+  /// `PlayAnimation`: a fresh controller of [anm]'s length on
   /// [a]'s AnimationManager — the skeleton's clip, else the prop clip; null
   /// when the slice has neither. The clip poses the agent (a clip layer).
   Controller? playAnimation(
@@ -30,10 +30,9 @@ extension GameSessionChores on GameSession {
     final c = Controller(length: clip.length, priority: priority, looping: loop)
       ..play();
     animations.add(c);
-    // Into the agent's own AnimationManager (0x61f790 on agent+0x50), linked
-    // with the Mover (0x95fae0, flags −1), as a base layer is: the clip
-    // poses the agent (it only ran a clock: QuickTimeEvent_UI's paused
-    // arrow curve stayed straight).
+    // Into the agent's own AnimationManager, linked with the Mover, as a base
+    // layer is, so the clip poses the agent (see formats/telltale/engine-api/
+    // saves.md, "PlayAnimation").
     runtime.engine.playClip(a.name, name, c, mover: true);
     return c;
   }
@@ -44,13 +43,13 @@ extension GameSessionChores on GameSession {
     Map<String, String> remap = const {},
   }) {
     // A master cut (ControllerGetChore's answer, GameDialog's cross-fade
-    // clone) plays itself, which is what its file plays (0x6ec000: a cut's
-    // master cut is the cut), so it plays as its file.
+    // clone) plays itself, which is what its file plays (a cut's master cut
+    // is the cut; see formats/telltale/chore.md, "Master cuts"), so it plays
+    // as its file.
     file = slice.masterCutOwner(file) ?? file;
     if (slice.chore(file) == null) {
-      // Named once: a chore Lua builds by name that the slice lacks played
-      // nothing in silence (Ep104's crafting slot chores, built by
-      // string.format, until the 2026-10-24 reslice).
+      // Named once: a chore Lua builds by name that the slice lacks would
+      // otherwise play nothing in silence.
       if (_missingChores.add(file.toLowerCase())) {
         runtime.log.add(runtime.time, 'warning', {
           'what': 'chore $file not in the slice',
@@ -65,10 +64,10 @@ extension GameSessionChores on GameSession {
     return c;
   }
 
-  /// The scene's "Chore" camera layer (REPORT-property-restore Q7): pushed
-  /// by each playing chore that has the scene agent (`ChoreAgentInst::Init`
-  /// 0x7df780 → 0x49b2e0, refcounted) and popped at its end (0x7de9d0 →
-  /// 0x49b5c0); it sits in front of the Lua camera layer.
+  /// The scene's "Chore" camera layer: pushed by each playing chore that has
+  /// the scene agent (refcounted) and popped at its end; it sits in front of
+  /// the Lua camera layer (see formats/telltale/engine-api/scenes.md, "The
+  /// Chore camera layer").
   bool choreLayer(GameScene s) {
     // Cached until a chore starts or stops (the chores' data is fixed).
     final e = runtime.engine;
@@ -79,7 +78,7 @@ extension GameSessionChores on GameSession {
     final scene = s.name.toLowerCase();
     // The chore agent instanced on the scene agent pushes the layer, also
     // when it names another scene: CreateAgents binds an unknown
-    // `<name>.scene` to the bottom scene's agent (0x7dd88c), e.g. Ep102's
+    // `<name>.scene` to the bottom scene's agent, e.g. Ep102's
     // magnusVillage/magnusCourtyard netherAxel chores played in
     // adv_theNetherTransition, which name `adv_magnusCourtyard.scene`.
     final on = e.playing.any(
@@ -91,14 +90,12 @@ extension GameSessionChores on GameSession {
     return on;
   }
 
-  /// 0x960164–0x96026f: R's Location Info := R's attachment with the
-  /// agent's node-local transform. The attachment is R's own (with its
-  /// scene-props parent: 0x4d6b80 on agent +0xac), not the shown value: an
-  /// attach another playing chore holds in E isn't kept, though the node's
-  /// local transform is relative to it then [ORACLE 2026-10-30, Wine oracle:
-  /// Ep106 CreepyMansionInterior, cam_cutscene; the port took E's attach to
-  /// Jesse into R and the dialog shots' absolute camera keys played
-  /// relative to Jesse for the rest of the scene].
+  /// R's Location Info := R's attachment with the agent's node-local
+  /// transform. The attachment is R's own (with its scene-props parent), not
+  /// the shown value: an attach another playing chore holds in E isn't kept
+  /// (see formats/telltale/engine-api/properties.md, "A transient Location
+  /// Info value first captures the agent's placement") [ORACLE ep106
+  /// CreepyMansionInterior cam_cutscene].
   void _captureLocation(String name) {
     final a = scenes.findAgent(name);
     if (a == null || !a.alive) return;
@@ -120,22 +117,12 @@ extension GameSessionChores on GameSession {
     });
   }
 
-  /// The controllers in the agent [name]'s AnimationManager. `Chore::Play`
-  /// adds the chore's own (root) controller to each agent of the chore it
-  /// plays (the master cut), a resource-less agent's too [ORACLE
-  /// 2026-10-27, AgentGetControllers]; nested chores' controllers are not
-  /// added, and the clips played on the agent by their own controllers
-  /// (PlayAnimation, a WalkAnimator's forward clip, an animation base
-  /// layer) are [ORACLE 2026-10-31, Wine oracle: Ep106 swamp freerun and
-  /// Ep101 treehouse montage — Jesse, the rig group, the camera and the
-  /// zombies list the freerun's one controller and no nested chore's; the
-  /// −549 forward clips, controllers with no chore, are there]. Ours: the
-  /// playing root chores with an agent instance on [name], in play order,
-  /// then its clips [INFERRED order; the exe's is a std::set's]. With
-  /// [agent], only the chores that found that agent when they were played:
-  /// CreateAgents binds the agents that exist then (0x7df780), so an agent
-  /// made later under a chore agent's name (a UI scene a struggle adds
-  /// during its cutscene) has no controller of that chore in its manager.
+  /// The controllers in the agent [name]'s AnimationManager: each playing
+  /// root chore with an agent instance on [name], in play order, then the
+  /// clips played on it by their own controllers; nested chores' are not
+  /// there [ORACLE ep106 swamp freerun] (order [INF]: the exe's is a set's).
+  /// With [agent], only the chores that found that agent when played: an
+  /// agent made later under a chore agent's name has none of them.
   /// [clips]: false leaves the clips out (they go by agent name only, and
   /// an agent's destruction ends its base layers and WalkAnimator itself).
   List<Controller> agentControllers(
@@ -171,14 +158,10 @@ extension GameSessionChores on GameSession {
       if (!seen && cam == null) continue;
       if (seen && identical(cam, _lastCamera[sc])) {
         // The scene's "Active Camera" key callbacks run on every change of
-        // the value (0x49b52c–0x49b583), so a camera the change callbacks
-        // last heard about from a layer add at a chore's play (the killed
-        // chore's key gone from E, the new one's E key still R's) is
-        // followed by the callbacks for the camera the chore's first value
-        // brings back, though the drawn camera is the same as before
-        // [ORACLE 2026-10-30, Wine oracle: Ep105 cs_theInn_16 killed and
-        // cs_theInn_17 played, the lens is applied and the FOV is 28.558
-        // five frames later].
+        // the value, so a camera the change callbacks last heard about from
+        // a layer add at a chore's play is followed by the callbacks for the
+        // camera the chore's first value brings back, though the drawn
+        // camera is the same [ORACLE ep105 cs_theInn_17].
         final called = _lastCalledCamera[sc];
         if (cam != null &&
             _lastCalledCamera.containsKey(sc) &&
@@ -192,7 +175,7 @@ extension GameSessionChores on GameSession {
   }
 
   /// A popped "Chore" layer that held the current camera: the render of
-  /// this frame is skipped (0x49b7c3: the skip counter = max(1, …)). The
+  /// this frame is skipped (the skip counter = max(1, …)). The
   /// pop comes with the chore's +0x90 removal, so a chore killed late in
   /// the frame (a dialog node ending its move chore at step 19) skips the
   /// same frame's render: [_checkLayerPops] runs again before the draw.
@@ -210,9 +193,6 @@ extension GameSessionChores on GameSession {
     }
   }
 
-  /// `Scene_OnCameraChanged` (0x49adb0): the cache is recomputed; with a
-  /// camera, the scene's change callbacks run as main pcalls with its name
-  /// (resolved at fire time; empty names skipped).
   /// The scene's camera-change callbacks with its current camera (the
   /// "Active Camera" key callbacks a "Chore" layer add fires).
   void _cameraCallbacks(GameScene scene) {
@@ -227,6 +207,9 @@ extension GameSessionChores on GameSession {
     }
   }
 
+  /// `Scene_OnCameraChanged`: the cache is recomputed; with a camera, the
+  /// scene's change callbacks run as main pcalls with its name (resolved at
+  /// fire time; empty names skipped).
   void cameraChanged(GameScene scene) {
     scene.clearCameraCache();
     final cam = scene.camera;
@@ -246,17 +229,11 @@ extension GameSessionChores on GameSession {
   }
 
   /// The chores' texture-instance values onto the agents' texture
-  /// instances, as the render object's update 0x6a7c00 does in the same
-  /// AnimationManager pass (0x95f49c, 0x96066b): a texture value (kind
-  /// 0x16, slot +0x34) mixed at weight ≥ 0.5 (0x6af7c0) that names a
-  /// texture other than the instance's current one loads it by name and
-  /// swaps it in (0x6a8298–0x6a8387: 0x536150, 0x6a0870, the swap
-  /// ShaderOverrideTexture and `<stem> - Texture` end in); a visibility
-  /// value (0x17, +0x38) at weight ≥ 0.5 sets the hidden byte +0x24 to its
-  /// negation (0x6a83e7–0x6a8441). Nothing restores them when the chore
-  /// ends (a mix of weight 0 leaves the instance as it is): PAMA's screen
-  /// keeps its last face. Ep107/108 PAMA's faces, the account-linking
-  /// pointer.
+  /// instances, as the render object's update does: a texture value mixed at
+  /// weight ≥ 0.5 that names another texture swaps it in; a visibility value
+  /// at weight ≥ 0.5 sets the hidden flag to its negation. Nothing restores
+  /// them when the chore ends, so PAMA's screen keeps its last face (see
+  /// formats/telltale/visual/materials.md, "T3Texture chore resources").
   void _applyChoreTextures() {
     final values = runtime.engine.textureValues;
     if (values.isEmpty) return;
@@ -288,10 +265,6 @@ extension GameSessionChores on GameSession {
     });
   }
 
-  /// The "Chore" layer's camera: what the scene agent's "Active Camera"
-  /// (`<chore>:<camera>`) names (0x49fb20, the text after ':'), while the
-  /// layer exists; an empty value or an unknown camera clears it, and the
-  /// Lua layer shows.
   (Vec, Quat)? _posedNode(GameAgent a, int node) {
     final m = runtime.world.jointLocal(a.name, hex64(node));
     if (m == null) return null;
@@ -300,6 +273,9 @@ extension GameSessionChores on GameSession {
     return (Vec(t.x, t.y, t.z), Quat(q.x, q.y, q.z, q.w));
   }
 
+  /// The "Chore" layer's camera: what the scene agent's "Active Camera"
+  /// (`<chore>:<camera>`) names, the text after ':', while the layer exists;
+  /// an empty value or an unknown camera clears it, and the Lua layer shows.
   GameAgent? _choreCamera(GameScene s) {
     if (!choreLayer(s)) return null;
     // Memoized while the scene's agents (made or destroyed: liveVersion)

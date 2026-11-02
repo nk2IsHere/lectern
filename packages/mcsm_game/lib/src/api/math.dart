@@ -1,4 +1,5 @@
-// Vector and quaternion bindings (REPORT-api-rest B).
+// Vector and quaternion bindings (see formats/telltale/engine-api/agents.md,
+// "Transforms and math").
 import 'dart:math' as math;
 
 import 'package:mcsm_lua/mcsm_lua.dart';
@@ -7,7 +8,7 @@ import 'package:mcsm_math/libm.dart' as libm;
 import '../lua/objects.dart';
 import '../util/math3d.dart';
 
-/// `LuaToVector3` (0x518100 → 0x5158a0): a Vector3 userdata; a string or
+/// `LuaToVector3`: a Vector3 userdata; a string or
 /// number parsed as "x,y,z"; a table's x, y, z (missing → 0); anything else
 /// null (callers use the origin).
 Vec? luaToVec(LuaObjects o, Object? v) {
@@ -27,7 +28,7 @@ Vec? luaToVec(LuaObjects o, Object? v) {
   return null;
 }
 
-/// `LuaToQuaternion` (0x5153e0): a table's x, y, z, w (missing → 0, not
+/// `LuaToQuaternion`: a table's x, y, z, w (missing → 0, not
 /// normalised), a string "x,y,z,w"; else null (callers use the identity).
 Quat? luaToQuat(LuaObjects o, Object? v) {
   if (v is String) {
@@ -152,7 +153,7 @@ void bindMathApi(
       case 0:
         return pushQ(L, Quat.identity);
       case 1:
-        // A look rotation (0x677d10); a degenerate direction gives the
+        // A look rotation; a degenerate direction gives the
         // identity (the exe pushes uninitialised stack).
         final d = vec(L, 1).normalized();
         final len = d.length;

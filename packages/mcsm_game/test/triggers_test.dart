@@ -36,8 +36,8 @@ void _triggerSlice(SliceFixture fx) {
   });
 }
 
-/// Triggers (REPORT-freewalk Q6b): frame step 18 tests each trigger's box
-/// against its target's and calls Enter/Exit as new threads.
+/// Triggers: frame step 18 tests each trigger's box against its target's and
+/// calls Enter/Exit as new threads.
 void main() {
   late SessionFixture f;
   setUp(() {

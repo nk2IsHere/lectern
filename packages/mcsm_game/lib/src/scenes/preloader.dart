@@ -1,8 +1,7 @@
-// The preloader (docs/superpowers/specs/2026-10-13-performance-design.md R4
-// B-c): it feeds the slice's job pool from S1's own preload signals, so the
-// chores and clips a frame asks for are already parsed. Loading never
-// changes the game's logic: the synchronous getters serve the same data,
-// and a miss still loads in place (a counted hitch).
+// The preloader: it feeds the slice's job pool from S1's own preload signals,
+// so the chores and clips a frame asks for are already parsed. Loading never
+// changes the game's logic: the synchronous getters serve the same data, and a
+// miss still loads in place (a counted hitch).
 import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
@@ -53,17 +52,17 @@ class Preloader {
 
   /// The sound resources (kind soundEvent or languageRes) of the chores it
   /// reaches: S1's preload package queues their sound event data and opens
-  /// their voice lines too (`QueueSoundEventDataForPreload` 0x523060, the
-  /// SoundData pump 0x79f150; research/2026-10-13/REPORT-audio-loading.md
-  /// §2). A chore reached again asks again (the audio cache is scene
-  /// scoped). Null: no audio preload.
+  /// their voice lines too (`QueueSoundEventDataForPreload` and the
+  /// SoundData pump; see formats/telltale/sound-runtime.md, "Preloading").
+  /// A chore reached again asks again (the audio cache is scene scoped).
+  /// Null: no audio preload.
   void Function(ResourceData r)? onAudio;
 
   /// `DlgPreload` (Preload.lua `Preload_Dialog`): the chores of the node
   /// chain from [node] (or [child]), at most [limit] nodes along `next` and
   /// child links. The exe walks "Preload - Seconds of Content" (default 5);
   /// chore lengths aren't known before loading, so a node count stands in
-  /// (INFERRED; it only affects what is loaded early).
+  /// ([INF]; it only affects what is loaded early).
   void dialog(
     FlowDoc doc,
     FlowNode? node,
@@ -98,9 +97,9 @@ class Preloader {
         if (!c.link.isNull) queue.add(c.link.id);
       }
       // A jump by name within the dialog continues at its target
-      // (`DlgNodeJump::GetTarget` 0x635440, class 1): the content after it
-      // is the target's (whether the exe's preload walk follows jumps is
-      // INFERRED; a cutscene's exchanges are often chained by jumps).
+      // (`DlgNodeJump::GetTarget`, class 1): the content after it is the
+      // target's (whether the exe's preload walk follows jumps is [INF]; a
+      // cutscene's exchanges are often chained by jumps).
       if (n case JumpNode(
         targetClass: 1,
         :final jumpToDlg,
@@ -123,21 +122,17 @@ class Preloader {
     }
   }
 
-  /// The dialog lookahead (perf: hitches at cuts): each time a running
+  /// The dialog lookahead, against hitches at cuts: each time a running
   /// dialog instance [id] moves to a new [node], the chores of every branch
   /// ahead of it (next links, choice outcomes, conditional cases, sequence
-  /// and parallel elements, jumps by name), the nearest first, as
-  /// [dialog] walks them for `DlgPreload`. S1's own DlgPreload calls only
-  /// reach the chain where a script asks; this keeps the chores of the
-  /// shots after the current one parsed whichever way the dialog goes.
-  ///
-  /// Within [lookAheadBytes]; past it, the farther chores wait for a later
-  /// node. A choice's outcomes not taken are freed again ([choiceTaken]).
+  /// and parallel elements, jumps by name), the nearest first, as [dialog]
+  /// walks them for `DlgPreload`; S1's own DlgPreload calls only reach the
+  /// chain where a script asks. Within [lookAheadBytes]; a choice's outcomes
+  /// not taken are freed again ([choiceTaken]).
   ///
   /// A [node] inside a child chain (a case, a choice, a sequence element)
   /// also reaches what follows its owners: when the chain ends, the owner
-  /// moves on to its `next` (a cutscene's last case runs into a Wait and a
-  /// Jump to the QTE's timer, Ep102 cs_arrival → timer_runJesseRun).
+  /// moves on to its `next` (Ep102 cs_arrival → timer_runJesseRun).
   void lookAhead(int id, FlowDoc doc, FlowNode node, {int limit = 32}) {
     final want = <String>{};
     var bytes = 0;
@@ -188,7 +183,7 @@ class Preloader {
       slice
           .agentValuesOnWorker(agents, const [
             ...Runtime.baseLayerKeys,
-            // The walk animator's forward, synced at its setup (0x6ddbb0).
+            // The walk animator's forward, synced at its setup.
             'Walk Animation - Forward',
           ])
           ?.then((values) {
@@ -427,7 +422,7 @@ class Preloader {
   }
 
   /// A chore's contents: its nested chores and its agents' clips (the
-  /// engine's resolution: the agent's skeleton stem, 0x7e04f6 area).
+  /// engine's resolution: the agent's skeleton stem).
   ///
   /// [pin]: the chore was played, or a signal other than the lookahead
   /// reached it ([pinned]); its nested chores are then never freed.
@@ -591,8 +586,8 @@ class Preloader {
                 ? slice.prefetchClip(stem, file, priority: priority)
                 : slice.prefetchPropClip(file, priority: priority),
           );
-        // A voice line's lip-sync clip (resource mFlags & 0x402 skip it,
-        // 0x627054).
+        // A voice line's lip-sync clip (resource mFlags & 0x402 skip it; see
+        // formats/telltale/chore-mixing.md, "Voice lines").
         case ResourceKind.languageRes when stem != null:
           if (r.flags & 0x402 != 0) break;
           final line = slice.line(r.nameCrc);

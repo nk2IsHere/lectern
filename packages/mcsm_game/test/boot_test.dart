@@ -212,8 +212,9 @@ void main() {
       local t = ResourceAchiveFind("*.ttarch2"); rec(type(t), ResourceArchiveIsActive("a.ttarch2"))
       local n = ResourceLocationGetNames("<Project>", "*.prop"); rec(#n, n[1])
     ''');
-    // IsRunningGog/IsRunningSteam: the GOG install's Galaxy.dll loads
-    // (0x834e3c), so both are true [ORACLE 2026-10-27].
+    // IsRunningGog/IsRunningSteam: the GOG install's Galaxy.dll loads, so
+    // both are true (see formats/telltale/engine-api/frame.md, "PC retail
+    // answers").
     expect(out.skip(2), [
       'true false false true true false',
       'true true false string',
@@ -223,8 +224,8 @@ void main() {
     ]);
   });
 
-  // 0x719710 / 0x719880 / 0x719840: settop(0), then Platform_PC vfunc +0x4c
-  // / +0xc / +0xc, both 0xa05c40 `xor al, al` → one boolean false.
+  // Each returns one boolean false (see formats/telltale/engine-api/
+  // frame.md, "PC retail answers").
   test('PC: not age restricted, no system or title update required', () {
     s.initEngine();
     s.runMain('''
@@ -235,10 +236,11 @@ void main() {
     expect(log.where((l) => l.contains('not implemented')), isEmpty);
   });
 
-  // Create 0x747030: an existing (or unnamed) resource sets the console
-  // channel to "ScriptError" and prints nothing [0x747221, 0x74757b];
-  // ResourceSetEnabled 0x7415b0: an unknown set writes its name to the
-  // console with no channel [0x74161a]. Neither raises; both return false.
+  // Create on an existing (or unnamed) resource sets the console channel to
+  // "ScriptError" and prints nothing; ResourceSetEnabled on an unknown set
+  // writes its name to the console with no channel. Neither raises; both
+  // return false (see formats/telltale/engine-api/saves.md, "Script
+  // helpers", and frame.md, "Resource sets").
   test(
     'Create of an existing resource and an unknown set are quiet falses',
     () {
@@ -252,8 +254,9 @@ void main() {
     },
   );
 
-  // 0x748ac0: recursive unless a third argument is given and false (nil
-  // counts as false); IsMyParent 0x428c30 is true for the set itself.
+  // Recursive unless a third argument is given and false (nil counts as
+  // false); IsMyParent is true for the set itself (see formats/telltale/
+  // engine-api/properties.md, "Property sets").
   test('PropertyHasGlobal recurses by default; a set has itself', () {
     s.initEngine();
     s.runMain('''

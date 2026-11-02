@@ -22,8 +22,7 @@ typedef PropertyLookup = Object? Function(String agent, String key);
 /// agent mover, `Runtime: Visible`, `Mesh <stem> - Visible` and the mouth
 /// meshes. Values arrive in the
 /// Telltale/glTF frame and are mirrored into flutter_scene's
-/// (F = diag(1, 1, −1): t → (x, y, −z), q → (−x, −y, z, w);
-/// research/2026-10-10/REPORT-flutter-scene-2f.md §5).
+/// (F = diag(1, 1, −1): t → (x, y, −z), q → (−x, −y, z, w)).
 class SceneBinding {
   /// [agents] are all the scene's agent names: an agent's subtree ends where
   /// another agent (an attached camera or prop) begins.
@@ -96,7 +95,7 @@ class SceneBinding {
   final _logged = <String>{};
 
   /// Each agent's local transform from the runtime's world model (the Mover
-  /// anchor, 0x7daf10), in the Telltale frame.
+  /// anchor), in the Telltale frame.
   final JointValue Function(String agent)? _localOf;
 
   /// The placement the game holds for an agent (null: never placed, so the
@@ -203,10 +202,9 @@ class SceneBinding {
   /// translation with it. Read back from the node's matrix every frame, it
   /// grew with any rotation off unit length: compose scales the rotation
   /// part by |q|², decompose returns that as scale, and the next frame
-  /// composed again on top. A QTE's in-world arrow, re-attached by
-  /// QuickTimeEvent_UI.lua every frame with |q|² ≈ 1.00004, reached a
-  /// scale of ~10⁹ and drew screen-sized flickering triangles (Ep105
-  /// skylandThroneRoomNight, run 20261027-213511 dump 25).
+  /// composed again on top: an agent re-attached every frame with
+  /// |q|² slightly above 1 (a QTE's in-world arrow) would grow without
+  /// bound.
   final _ownScale = Expando<Vector3>('agent node scale');
   Vector3 _scaleOf(Node n) => _ownScale[n] ??= () {
     final s = Vector3.zero();
@@ -296,12 +294,11 @@ class SceneBinding {
     _applyShares(touched, props);
   }
 
-  /// `Render Share Skeleton With Agent` (callback 0x69bce0 keeps the name at
-  /// render object +0x370): the render object draws with the named agent's
-  /// SkeletonInstance instead of its own (0x6a84a0: the agent by name,
-  /// 0x4ec9d0, then its SkeletonInstance component; none → its own), so the
-  /// crowd (Ep101 fans, Ep103 endermen, the Ep104 spiders' children) shows
-  /// that agent's pose at its own placement. Sharer (lower-cased) → source.
+  /// `Render Share Skeleton With Agent`: the render object draws with the
+  /// named agent's SkeletonInstance instead of its own (none → its own), so
+  /// a crowd shows that agent's pose at its own placement (see
+  /// formats/telltale/scene.md, "Render Share Skeleton With Agent").
+  /// Sharer (lower-cased) → source.
   final _shareSource = <String, String>{};
   bool _shareScanned = false;
 
@@ -332,7 +329,7 @@ class SceneBinding {
     n.visible = v && (!a.drawables.contains(n) || a.visible);
   }
 
-  /// Render Axis × Global Scale (0x674320: world = T + R·(scale ⊙ c)): the
+  /// Render Axis × Global Scale (world = T + R·(scale ⊙ c)): the
   /// agent's own direct child nodes (not attached agents) are scaled about
   /// its origin, from their unscaled transforms.
   void applyRenderScales(Iterable<String> agents, PropertyLookup props) {
@@ -350,19 +347,18 @@ class SceneBinding {
     }
   }
 
-  /// Agents drawn camera facing (`Camera Facing`, RenderObject_Mesh +0x337,
-  /// setter 0x69bb10) with their `Camera Facing Type` (+0x338, 0x69bb20).
+  /// Agents drawn camera facing (`Camera Facing`, RenderObject_Mesh +0x337)
+  /// with their `Camera Facing Type` (+0x338).
   final _facing = <String, int>{};
 
   /// Agents drawn camera facing (lower-cased names; tests).
   Iterable<String> get cameraFacing => _facing.keys;
 
-  /// `Camera Facing` (the mesh draw builder, 0x6ac6ca–0x6ac7d0): the render
-  /// object's world matrix becomes Scale · R · T(node world position), the
-  /// node's own rotation dropped. Type 0 (the only one Ep101 uses) is
-  /// R = q_cam · q(180° about Y) (0x674b00; the constant at 0xdd4d78 is
-  /// axis (0, 1, 0), angle π, built at 0xc00cc0), q_cam the view camera's
-  /// world rotation (Camera +0x9c, 0x683e70). In flutter_scene's frame
+  /// `Camera Facing` (see formats/telltale/visual/materials.md, "Camera
+  /// Facing"): the render object's world matrix becomes
+  /// Scale · R · T(node world position), the node's own rotation dropped.
+  /// Type 0 is R = q_cam · q(180° about Y), q_cam the view camera's world
+  /// rotation. In flutter_scene's frame
   /// (F = diag(1, 1, −1), which commutes with diag(−1, 1, −1)) that is the
   /// camera's rotation times diag(−1, 1, −1): the mesh's local X and Z are
   /// the camera's −X and −Z. The agent node (and agents attached to it) keep

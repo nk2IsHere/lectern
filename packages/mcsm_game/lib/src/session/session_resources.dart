@@ -42,8 +42,9 @@ extension GameSessionResources on GameSession {
     return name == null ? null : walkBoxesNamed(name);
   }
 
-  /// The walk boxes [a] paths on (0x724ae0): its "Walk Animator - Walk
-  /// Boxes" if that loads, else its scene's.
+  /// The walk boxes [a] paths on: its "Walk Animator - Walk Boxes" if that
+  /// loads, else its scene's (see formats/telltale/engine-api/walking.md,
+  /// "Walk boxes").
   String? walkBoxesNameOf(GameAgent a) {
     final own = GameSession._handleFile(
       propsOf(a).get(symbolOfLua('Walk Animator - Walk Boxes'))?.value,
@@ -177,7 +178,7 @@ extension GameSessionResources on GameSession {
       return runtime.props.resource(name) == null ? null : name;
     }
     if (lower.endsWith('.chore')) {
-      // A master cut is embedded: no name of its own [ORACLE 2026-10-31].
+      // A master cut is embedded: no name of its own [ORACLE].
       if (slice.masterCutOwner(name) != null) return null;
       return slice.chore(name) == null ? null : name;
     }
@@ -193,8 +194,9 @@ extension GameSessionResources on GameSession {
       return luaHost.readResource(name) == null ? null : name;
     }
     // Any other file the slice holds: a skeleton, mesh, texture or clip
-    // named by a property handle. ResourceGetName (0x744440) loads the
-    // handle's object and returns its name; Mouth.lua builds its mouth keys
+    // named by a property handle. ResourceGetName loads the handle's object
+    // and returns its name (see formats/telltale/engine-api/frame.md,
+    // "ResourceGetName"); Mouth.lua builds its mouth keys
     // from the "Skeleton File" handle's name, MeshRandomizer.lua and
     // BlockBuilding.lua read "D3D Mesh List" names, Crafting.lua a texture's.
     return slice.fileNamed(name);
@@ -215,7 +217,7 @@ class SessionResources {
   void snapStoreBundle(Map<String, PropSet> m) =>
       _storeBundleSizes[m] = m.length;
 
-  /// Each bundle's `default.save` (SaveGame, 0x55c660), by bundle.
+  /// Each bundle's `default.save` (SaveGame), by bundle.
   final saveGames = <String, SaveGame>{};
 
   /// The location `Create` put a resource in (`logical:<User>/x` →
@@ -226,7 +228,8 @@ class SessionResources {
   final bundleChildren = <String, Set<String>>{};
 
   /// The loaded save's agent locations not yet applied (request +0x28):
-  /// agent setup applies and drops them (0x55c170).
+  /// agent setup applies and drops them (see formats/telltale/engine-api/
+  /// saves.md, "Loading").
   final pendingLocations = <SavedLocation>[];
 
   /// Runtime sets SaveGame marked unsaveable (PropertySet +0x4 bit 9):

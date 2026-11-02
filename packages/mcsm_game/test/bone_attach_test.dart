@@ -7,9 +7,9 @@ import 'package:test/test.dart';
 import 'support/session_fixture.dart';
 
 /// An agent attached to a skeleton node follows that node: the attachment
-/// re-parents the agent's node under the bone (0x6d8de0 → 0x68c380;
-/// docs/formats/narrative.md, Location Info). The node stands where the
-/// skeleton is posed now (the chore engine's pose; rest without one).
+/// re-parents the agent's node under the bone (see formats/telltale/
+/// scene.md, "One attach channel"). The node stands where the skeleton is
+/// posed now (the chore engine's pose; rest without one).
 void main() {
   late SessionFixture f;
   setUp(

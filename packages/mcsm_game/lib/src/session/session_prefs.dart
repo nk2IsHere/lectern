@@ -45,12 +45,13 @@ extension GameSessionPrefs on GameSession {
   /// The prefs key S1 keeps the setting in.
   static final renderQualityKey = symbolOfLua('Render Quality');
 
-  /// `RenderSetCurQualityLevel(value)` (0x72d080): ftol(value) < 7 → 1.
+  /// `RenderSetCurQualityLevel(value)`: ftol(value) < 7 → 1 (see
+  /// formats/telltale/visual/post.md, "Lua API").
   void setRenderQuality(num value) {
     display.renderQuality = renderQualityLevelOf(value);
   }
 
-  /// The level a prefs-scale value selects (0x72d098–0x72d0ac).
+  /// The level a prefs-scale value selects.
   static int renderQualityLevelOf(num value) =>
       (value.isFinite ? value.truncate() : 0) < 7 ? 1 : 0;
 
@@ -60,15 +61,14 @@ extension GameSessionPrefs on GameSession {
     _ => 7,
   };
 
-  /// The prefs keys of the final anti-aliasing (docs/formats/visual.md
-  /// "Anti-aliasing"): `FX anti-aliasing` (default true in
-  /// project_gamewindow.prop; the Graphics menu's "aa" toggle; setter
-  /// 0x47f600 → `[0xdd3d74]`) and `FX anti-aliasing Type` (default 0;
-  /// 0x47f610 → `[0xdd3d78]`).
+  /// The prefs keys of the final anti-aliasing: `FX anti-aliasing` (default
+  /// true in project_gamewindow.prop; the Graphics menu's "aa" toggle) and
+  /// `FX anti-aliasing Type` (default 0); see formats/telltale/visual/
+  /// post.md, "The final pass is chosen from the prefs".
   static final fxAntiAliasingKey = symbolOfLua('FX anti-aliasing');
   static final fxAntiAliasingTypeKey = symbolOfLua('FX anti-aliasing Type');
 
-  /// The frame's final anti-aliasing as 0x66c8f0 picks its post entry:
+  /// The frame's final anti-aliasing as the exe picks its post entry:
   /// with the prefs' `FX anti-aliasing` on, SMAA (entry 0x11) at level 0
   /// with type 0, else FXAA (0x12); off, a plain copy (0x13).
   FinalAntiAliasing get finalAntiAliasing => finalAntiAliasingFor(
@@ -99,9 +99,10 @@ extension GameSessionPrefs on GameSession {
     setRenderQuality(value);
   }
 
-  /// `SavePrefs()` (0x743c10 → 0x408260): writes `prefs.prop` to the user
-  /// store; true (the in-memory store keeps it). The debug god mode's own
-  /// write of "Enable God Mode" is left out while it is on.
+  /// `SavePrefs()` (see formats/telltale/visual/post.md, "No menu control in
+  /// S1"): writes `prefs.prop` to the store; true (the in-memory store keeps
+  /// it). The debug god mode's own write of "Enable God Mode" is left out
+  /// while it is on.
   bool savePrefs() {
     store?.save(this, 'prefs.prop');
     return true;

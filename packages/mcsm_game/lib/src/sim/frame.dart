@@ -28,9 +28,10 @@ int sceneRenderLayer(SliceIndex slice, String scene) =>
       _ => 0,
     };
 
-/// The exe's scene draw order (the frame render 0x482ba0): the active
-/// scenes that aren't hidden, by Scene Render Layer, then render priority,
-/// then activation (their order in [active]). Indices into [active].
+/// The exe's scene draw order (see formats/telltale/engine-api/scenes.md,
+/// "Drawing"): the active scenes that aren't hidden, by Scene Render Layer,
+/// then render priority, then activation (their order in [active]). Indices
+/// into [active].
 List<int> sceneDrawOrder(
   SliceIndex slice,
   List<({String name, bool hidden, int renderPriority})> active,

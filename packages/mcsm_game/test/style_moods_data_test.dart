@@ -20,11 +20,11 @@ const _browLeft = 'bac69b30b7c577b6';
 /// its moods sit in the nested `env_wildernessMine_bridgeEscapeFalling2`
 /// (Petra FearX from 29.58 s); a master cut such as the scene's opening
 /// `(9-4 ) env_wildernessMine_cs_tunnelPassage_33.chore` plays the nested
-/// original holding them. AddAnimation registers them all (0x95fef1–
-/// 0x95ff81 over the agent instance's mixers, which carry a nested mixer's
-/// flags, 0x7e09a5–0x7e09b6), so the guide's idle drives the face. Footage
-/// `ep101-gamezard-1975-2050s.mp4` at 66 s ("Art direction by"): Petra
-/// falls with her mouth open and brows up, not the NormalA face.
+/// original holding them. AddAnimation registers them all over the agent
+/// instance's mixers (see formats/telltale/engine-api/walking.md,
+/// "Registration"), so the guide's idle drives the face: Petra falls with her
+/// mouth open and brows up, not the NormalA face [FOOTAGE ep101 opening
+/// credits, "Art direction by"].
 void main() {
   final skip = File('$episodePath/manifest.json').existsSync()
       ? false

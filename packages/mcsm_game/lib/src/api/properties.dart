@@ -1,4 +1,4 @@
-// Property bindings (REPORT-engine Q4; REPORT-api-engine §E containers).
+// Property and container bindings.
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
@@ -93,8 +93,9 @@ void bindPropertyApi(LuaContext ctx) {
   b('PropertyHasGlobal', (L) {
     final set = ctx.toPropSet(L.arg(1));
     final parent = ctx.toPropSet(L.arg(2));
-    // 0x748ac0: recursive unless a third argument is given and false (nil
-    // counts as false) → IsMyParent 0x428c30, true for the set itself.
+    // Recursive unless a third argument is given and false (nil counts as
+    // false); true for the set itself (see formats/telltale/engine-api/
+    // properties.md, "Property sets").
     final recursive =
         L.getTop() <= 2 || (L.arg(3) != null && L.arg(3) != false);
     L.push(
@@ -141,8 +142,9 @@ void bindPropertyApi(LuaContext ctx) {
     if (set != null && fn != null) set.removeKeyCallback(key(L, 2), fn);
     return 0;
   });
-  // PropertyHasKeyCallback(set, key [, fn]) (0x749c00): with two
-  // arguments, whether the key has any callback.
+  // PropertyHasKeyCallback(set, key [, fn]): with two arguments, whether the
+  // key has any callback (see formats/telltale/engine-api/properties.md,
+  // "Key callbacks and flushes").
   b('PropertyHasKeyCallback', (L) {
     final set = ctx.toPropSet(L.arg(1));
     if (L.getTop() <= 2) {
@@ -156,7 +158,7 @@ void bindPropertyApi(LuaContext ctx) {
     return 1;
   });
 
-  // --- REPORT-api-rest C1 ---------------------------------------------
+  // --- Local keys, globals and removal ---------------------------------
 
   b('PropertyIsLocal', (L) {
     final set = ctx.toPropSet(L.arg(1));
@@ -174,7 +176,7 @@ void bindPropertyApi(LuaContext ctx) {
       L.push(false);
       return 1;
     }
-    // MakeKeyLocal (0x42d6b0) in the write target: nothing if it holds the
+    // MakeKeyLocal in the write target: nothing if it holds the
     // key already; else a copy, or for an embedded set an inheriting one.
     final target = set.endTarget;
     final cur = set.get(k)!;
@@ -251,7 +253,7 @@ void bindPropertyApi(LuaContext ctx) {
     return 1;
   });
 
-  // --- Containers (0x6f8860, 0x6f8980, 0x6f9390, 0x6f97d0) -------------
+  // --- Containers (see formats/telltale/engine-api/frame.md, "Containers") -
 
   ContainerRef? container(Object? v) {
     final o = ctx.objects.cache.objectOf(v);
@@ -297,7 +299,7 @@ void bindPropertyApi(LuaContext ctx) {
     L.setTop(0);
     return 0;
   });
-  // 0x6f8c90: an array's name is "%d" of the index (no bounds check); a
+  // An array's name is "%d" of the index (no bounds check); a
   // Map's is the i-th key (i ≤ 0 → the first; out of range → "").
   b('ContainerGetElementName', (L) {
     final c = container(L.arg(1));
@@ -335,7 +337,8 @@ Object? _deepCopy(Object? v) => switch (v) {
   _ => v,
 };
 
-/// `PropSet_Import` (0x42d9a0): [src]'s own keys created or overwritten in
+/// `PropSet_Import` (see formats/telltale/engine-api/properties.md,
+/// "Property sets"): [src]'s own keys created or overwritten in
 /// [dst] (with a [filter], only keys it has); with [parents], each parent's
 /// keys added where [dst] lacks them, then the parent itself (only the
 /// [filter] when given).

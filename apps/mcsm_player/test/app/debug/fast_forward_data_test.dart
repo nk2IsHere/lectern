@@ -28,7 +28,7 @@ const _walk = '''[
   {"at": 186.8, "key": "0x1080"}
 ]''';
 
-/// docs/superpowers/specs/2026-10-13-player-debug-tools-design.md R6.
+/// Fast-forward to a target along the slice's own logic.
 void main() {
   final skip = File('$_slice/manifest.json').existsSync()
       ? false
@@ -46,7 +46,7 @@ void main() {
       'cs_forestWalk_7',
     );
     expect(FastForwardTarget.parse('line:SOLD OUT').line, 'SOLD OUT');
-    // Episode M0 R8: a scene's entry, as the episode reaches it.
+    // A scene's entry, as the episode reaches it.
     expect(
       FastForwardTarget.parse('scene:adv_forestStage').scene,
       'adv_forestStage',

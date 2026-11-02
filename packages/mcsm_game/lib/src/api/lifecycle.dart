@@ -1,4 +1,4 @@
-// Agent creation, destruction and liveness (REPORT-api-rest A).
+// Agent creation, destruction and liveness.
 import 'package:mcsm_chore/mcsm_chore.dart' show lowerName;
 import 'package:mcsm_lua/mcsm_lua.dart';
 
@@ -62,7 +62,7 @@ void bindLifecycleApi(LuaContext ctx) {
     return 0;
   });
 
-  // AgentCreate (0x77b740): optionals by position (3..7 arguments), pos and
+  // AgentCreate: optionals by position (3..7 arguments), pos and
   // rot only from Vector3 userdata (rot in degrees), the bottom scene by
   // default, transient by default; setup runs before it returns.
   b('AgentCreate', (L) {
@@ -157,7 +157,7 @@ void bindLifecycleApi(LuaContext ctx) {
 
   // AgentDuplicate(newName, src [, b3 children, b4 keep parent, b5 scene
   // keys, b6 all class props, b7 template [, scene [, renamer]]])
-  // (0x77c5b0 → Scene::DuplicateAgent 0x4a4790; REPORT-agent-duplicate).
+  // (see formats/telltale/engine-api/agents.md, "AgentDuplicate").
   b('AgentDuplicate', (L) {
     final n = L.getTop();
     final name = L.toStr(1) ?? '';
@@ -201,8 +201,8 @@ void bindLifecycleApi(LuaContext ctx) {
   });
 }
 
-/// One agent of Scene::DuplicateAgent (0x4a4790), then its root-attached
-/// children (0x4a55f1), newest first, under the copy's root.
+/// One agent of Scene::DuplicateAgent, then its root-attached children,
+/// newest first, under the copy's root.
 GameAgent? _duplicate(
   LuaContext ctx,
   GameAgent src, {
@@ -219,7 +219,7 @@ GameAgent? _duplicate(
   final s = ctx.session;
   bool live(String n) => s.scenes.findAgent(n)?.alive ?? false;
   // The name: as given; else the renamer's (not made unique); else
-  // "<base>_<src>", then numbered (0x497ea0).
+  // "<base>_<src>", then numbered.
   var newName = name;
   if (newName.isEmpty && renamer != null) {
     final r = s.lua.sm.pcallMain(renamer, [src.name]);
@@ -237,7 +237,7 @@ GameAgent? _duplicate(
     return null;
   }
   // The class props: src's scene-prop parents minus flag 0x10000, by
-  // unsigned Symbol (0x430fc0); the first, else all with b6.
+  // unsigned Symbol; the first, else all with b6.
   s.propsOf(src);
   final sceneSet = s.runtime.agentSceneSet(src.name, entry: src.data);
   int unsigned(int x) => x ^ (1 << 63);
@@ -296,9 +296,9 @@ GameAgent? _duplicate(
     'type': 'bool',
     'value': startVisible,
   };
-  // Step 7 (0x4a53e3–0x4a54ed): the Location Info is read back and its
-  // attachment rewritten — with a parent node, its owner (the new parent)
-  // and the node's Symbol (a root's: the agent name's, INFERRED); without,
+  // The Location Info is read back and its attachment rewritten — with a
+  // parent node, its owner (the new parent) and the node's Symbol (a root's:
+  // the agent name's, [INF]); without,
   // unattached — the transform kept. A copied child of S1's menu clones
   // hangs under the copy, not under the template's parent.
   keys[hex64(symbolOfLua('Scene: Location Info'))] = {

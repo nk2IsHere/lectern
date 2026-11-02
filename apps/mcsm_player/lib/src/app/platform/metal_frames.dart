@@ -1,40 +1,20 @@
 // Frames in flight on macOS: the player's frames wait for the GPU.
 //
-// Each Flutter frame is composited into the window by the raster thread
-// (Impeller), which writes the frame's vertices and uniforms (text glyph
-// quads, image rects, solid fills) into a ring of four arenas (Impeller's
-// HostBuffer, kHostBufferArenaSize = 4) and reuses an arena four frames later
-// without waiting for the GPU. On iOS the CAMetalLayer's few drawables hold
-// the raster thread back; on macOS nothing does: the embedder's present
-// (FlutterSurfaceManager presentSurfaces) waits only until a command buffer
-// is *scheduled*, and the window's IOSurfaces come from a pool that grows.
-// The player puts heavy GPU work on the same queue from the UI thread (the
-// 3D scene through flutter_gpu) and, when the GPU fell behind, kept
-// producing a frame per display refresh (flutter_scene's pacing re-presents
-// the last image), so composites queued up behind the scene work more than
-// four deep. A queued composite then read the arena of a later one: glyph
-// quads and image rects drawn with other vertices, uniforms and colours.
-// That is the 2026-11-01 report: white horizontally streaked triangles (the
-// glyph atlas stretched over wrong vertices) fanning from a window corner,
-// dotted slivers across the frame, the F3 event text garbled, the F1
-// panel's text violet and its graph a white block, for one frame or a run
-// of frames under GPU load. Never in the F7 ring or an F12 dump: those copy
-// or re-render our own image, before Flutter composites it.
+// The raster thread writes each composite's vertices and uniforms into a
+// ring of four arenas (Impeller's HostBuffer) and reuses an arena four
+// frames later without waiting for the GPU. On iOS the CAMetalLayer's few
+// drawables hold it back; on macOS nothing does, so when the 3D scene's GPU
+// work falls behind, composites queue more than four deep and one reads a
+// later one's arena: streaked triangles, garbled text, a wrong-coloured
+// panel for a frame or a run of frames.
 //
-// The limiter bounds that queue as the drawables do on iOS. At the start of
-// each frame it commits an empty command buffer (a marker) on the engine's
-// own Metal queue (FlutterViewController.engine.renderer.commandQueue, the
-// queue Impeller and flutter_gpu use) and waits until the marker committed
-// two frames before has completed (at most 250 ms: it polls, so a queue
-// that stops draining can't hang the main thread). Flutter's layer-tree pipeline holds two
-// frames, so when UI frame k starts, frame k − 2 has been rasterized and its
-// composite committed: marker k − 2 completes only after composite k − 4,
-// whose arena raster frame k reuses. The wait is the GPU backlog beyond that
-// (none while the GPU keeps up: the 3D scene's own pacing already lets two
-// of its frames be in flight).
+// The limiter bounds that queue as the drawables do on iOS: each frame it
+// commits an empty marker command buffer on the engine's own Metal queue
+// and waits (polling, at most 250 ms) until the marker of two frames before
+// has completed. With Flutter's two-frame pipeline that is composite k − 4,
+// whose arena frame k reuses; the wait is only the GPU backlog beyond it.
 //
-// Plain dart:ffi on the Objective-C runtime (objc.dart): no engine change,
-// the stock engine and every mcsm engine release behave the same.
+// Plain dart:ffi on the Objective-C runtime (objc.dart): no engine change.
 // `MCSM_GPU_FRAME_GATE=off`: no limiter (to show the race).
 import 'dart:ffi';
 import 'dart:io';

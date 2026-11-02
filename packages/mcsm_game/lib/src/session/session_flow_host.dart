@@ -1,5 +1,5 @@
-// The dialog executor's engine side over a GameSession (FlowHost;
-// docs/formats/dialog-runtime.md, REPORT-executor, REPORT-api-dialog).
+// The dialog executor's engine side over a GameSession (FlowHost; see
+// formats/telltale/dialog-runtime.md).
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -20,10 +20,11 @@ class ExchangeController implements FlowController {
   @override
   bool get finished => controller.finished;
 
-  /// Stop, then Kill (0x96e5f0). The exe's Stop runs only +0x94 and the
-  /// Kill its end callbacks, then +0x90 (the removal); the port removes at
-  /// the stop, before the end callbacks, as it always has: nothing seen
-  /// depends on it, the event log's order within the frame does.
+  /// Stop, then Kill. The exe's Stop runs only +0x94 and the Kill its end
+  /// callbacks, then +0x90 (the removal); this removes at the stop, before
+  /// the end callbacks: nothing seen depends on it, and the event log's
+  /// order within the frame does (see formats/telltale/dialog-runtime.md,
+  /// "Exchange").
   @override
   void stopAndKill() {
     controller
@@ -77,16 +78,15 @@ class SessionFlowHost implements FlowHost {
     // A chore the exe can't load (a class it has no description for) goes
     // the null-chore way: Ep107 portalNetwork_16's exchange plays an
     // unnamed chore at 9900 for two frames and none of its two recorded
-    // lines [ORACLE 2026-10-27, frames 4172 → 4174].
+    // lines [ORACLE ep107 env_labMesaUnderground cs_portalNetwork].
     if (file != null && session.slice.exeCannotLoad(file)) {
       if (!node.entries.any((e) => e.type == 1)) return null;
       return _generatedChore(node, choreFailed: true);
     }
     if (node.chore.isNull || file == null || file.isEmpty) {
-      // The exe sets the node done (status 3, 0x96e1e3) before it looks for
-      // a chore, and builds an "Exchange-generated chore" only from the
-      // exchange's lines (0x96ddc0 returns nothing without one): an empty
-      // exchange plays nothing and is done at once.
+      // The exe sets the node done (status 3) before it looks for a chore,
+      // and builds an "Exchange-generated chore" only from the exchange's
+      // lines: an empty exchange plays nothing and is done at once.
       if (!node.entries.any((e) => e.type == 1)) return null;
       return _generatedChore(node);
     }
@@ -95,16 +95,12 @@ class SessionFlowHost implements FlowHost {
   }
 
   /// An exchange with lines and no chore: the exe builds an "Exchange-
-  /// generated chore" (0x96ddc0) and plays it at 9900 (controller flag
-  /// 0x400000, 0x96e425). The S1 ones a named start reaches (Ep101's
-  /// amb_callReuben and logic_checkPreCrafting, Ep106's IVOR "Hoo. Hoooo."
-  /// in env_creepyMansionExterior cs_toTheWindow) have lines with no voice
-  /// and no lipsync, and for those the chore is empty: the exe starts an
-  /// unnamed chore at 9900, shows no subtitle and kills it two frames
-  /// later, when its length-0 controller has finished and the exchange is
-  /// done [ORACLE 2026-10-27, frames 763 → 765]. A line with a recording
-  /// (only in unreached chains, Ep104 env_forestChasm) would need the
-  /// generator's resource step traced (0x7c9140 per line), so it is named.
+  /// generated chore" and plays it at 9900 (controller flag 0x400000). The
+  /// S1 ones a named start reaches have lines with no voice and no lipsync,
+  /// so the chore is empty: an unnamed chore at 9900, no subtitle, killed
+  /// two frames later (see formats/telltale/dialog-runtime.md, "Chore-less
+  /// exchanges with lines in S1"). A line with a recording would need the
+  /// generator's resource step, so it is named.
   static const generatedChoreName = 'Exchange-generated chore';
 
   FlowController? _generatedChore(
@@ -133,9 +129,9 @@ class SessionFlowHost implements FlowHost {
     return c == null ? null : ExchangeController(c);
   }
 
-  /// A Chore node (0x969730): looping per `mLooping` (controller flag
-  /// 0x40); a chore with `mFlags & 2` fades in over 0.25 s (0x6eb480),
-  /// otherwise it plays at once.
+  /// A Chore node: looping per `mLooping` (controller flag 0x40); a chore
+  /// with `mFlags & 2` fades in over 0.25 s, otherwise it plays at once
+  /// (see formats/telltale/dialog-runtime.md, "Chore").
   @override
   FlowController? playChore(ChoreNode node, int priority) {
     final file = node.chore.file;
@@ -173,8 +169,9 @@ class SessionFlowHost implements FlowHost {
   void callFunction(Object function, List<Object?> args) => session.lua.sm
       .start(function, [for (final a in args) a is int ? a.toDouble() : a]);
 
-  /// 0x9708c0: `_ENV` = `{self = nil}` whose metatable sends `__index` and
-  /// `__newindex` to the globals; started as a ScriptThread.
+  /// A Script node: `_ENV` = `{self = nil}` whose metatable sends `__index`
+  /// and `__newindex` to the globals; started as a ScriptThread (see
+  /// formats/telltale/dialog-runtime.md, "Script").
   @override
   FlowThread startScript(String text) {
     final lua = session.lua;

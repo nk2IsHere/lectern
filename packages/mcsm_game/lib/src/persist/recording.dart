@@ -1,8 +1,7 @@
-// Per-frame input recordings and their exact replay (docs/superpowers/specs/
-// 2026-10-13-player-debug-tools-design.md R4–R5): every frame's dt, the
-// input gate, the host cursor, the held keys and the events the host posted
-// before it. Given the same slice and time seed, replaying them drives the
-// game's own logic to the same state.
+// Per-frame input recordings and their exact replay (formats/port/route.md):
+// every frame's dt, the input gate, the host cursor, the held keys and the
+// events the host posted before it. Given the same slice and time seed,
+// replaying them drives the game's own logic to the same state.
 import 'dart:convert';
 import 'dart:io';
 
@@ -57,7 +56,7 @@ int routeLineHash(int hash, String line) {
 
 /// The time() seed of every deterministic run that has no route to take
 /// one from (captures, headless tools, tests, new-game corpus recordings):
-/// 1793318400, 2026-10-30 00:00:00 UTC. Never 0: the exe's time() is never
+/// 1793318400. Never 0: the exe's time() is never
 /// 0, and seeding 0 leaves the engine RNG in its all-zero state, stuck at 0
 /// (lua-runtime.md "The all-zero state"). Live runs seed from the wall
 /// clock as the exe does; a recording keeps its run's seed in its header.
@@ -136,7 +135,7 @@ class InputRecorder {
   final int seed;
   final String? slice;
 
-  /// How the run started (save/load spec R3): `kind` (`episode`,
+  /// How the run started: `kind` (`episode`,
   /// `continue`, `treehouse`) and `store`, the user-store snapshot it
   /// booted from.
   final Map<String, Object?>? start;
@@ -315,7 +314,7 @@ class InputReplay {
   final double t0;
   final int frame0;
 
-  /// The recorded run's start (save/load spec R3); null for older routes.
+  /// The recorded run's start; null for older routes.
   final Map<String, Object?>? start;
 
   /// The device the recorded run booted with (1920×1080 for older routes):
@@ -329,7 +328,7 @@ class InputReplay {
   int _next = 0;
 
   /// A verification aid for routes recorded before choices waited for the
-  /// running line (fix-lines, 2026-10-23). `MCSM_ROUTE_HOLD_CHOICES=<the
+  /// running line. `MCSM_ROUTE_HOLD_CHOICES=<the
   /// recorded run's events.jsonl>` turns it on: when the recording's clock
   /// passes the time the recorded run took its n-th dialog choice (clicked
   /// or timed out) and this run hasn't taken it yet, the replay holds (the

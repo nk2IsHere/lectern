@@ -1,5 +1,4 @@
-// Fast-forward (docs/superpowers/specs/2026-10-13-player-debug-tools-design.md
-// R6): the game's own logic, headless at full speed, to a target — no
+// Fast-forward: the game's own logic, headless at full speed, to a target — no
 // render, no audio, no particles, no look.
 import 'dart:math' as math;
 
@@ -20,7 +19,7 @@ class FastForwardTarget {
     return switch (kind) {
       'chore' => FastForwardTarget._(chore: v),
       'line' => FastForwardTarget._(line: v),
-      // A scene's entry (episode M0 R8): its SceneOpen as the run reaches
+      // A scene's entry: its SceneOpen as the run reaches
       // it, deterministic along the route.
       'scene' => FastForwardTarget._(scene: v),
       't' => FastForwardTarget._(

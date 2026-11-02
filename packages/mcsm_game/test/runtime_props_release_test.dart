@@ -3,12 +3,13 @@ import 'package:test/test.dart';
 
 import 'support/session_fixture.dart';
 
-/// 0x497100 (after Agent::Destroy, on scene close, Scene_RemoveAll and the
-/// deferred deletes): a transient agent's, or an "Exclude From Save Games"
-/// scene's agent's, runtime props R are cleared — keys and key callbacks —
-/// so an agent re-created later starts from its scene data (the ui_overlay
-/// fade left black by ui_overlay_fadeOut clears at the scene change).
-/// Other agents keep R across the close.
+/// After Agent::Destroy, on scene close, Scene_RemoveAll and the deferred
+/// deletes, a transient agent's, or an "Exclude From Save Games" scene's
+/// agent's, runtime props R are cleared — keys and key callbacks — so an
+/// agent re-created later starts from its scene data (the ui_overlay fade
+/// left black by ui_overlay_fadeOut clears at the scene change). Other
+/// agents keep R across the close (see formats/telltale/engine-api/
+/// properties.md, "Property sets").
 void main() {
   late SessionFixture f;
   setUp(() => f = SessionFixture());

@@ -1,5 +1,4 @@
-// The review (F7; docs/superpowers/specs/2026-10-21-frame-history-review-design.md
-// R2): scrub the frame history while the game is paused, mark what's wrong on
+// The review (F7): scrub the frame history while the game is paused, mark what's wrong on
 // the frames (point, arrow, pen, box) with a note, and save it as an issue.
 import 'dart:isolate';
 import 'dart:math' as math;

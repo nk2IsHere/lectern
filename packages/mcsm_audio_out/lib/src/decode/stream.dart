@@ -7,8 +7,7 @@ import 'package:mcsm_audio/mcsm_audio.dart';
 
 import 'native.dart';
 
-/// A waveform FMOD streams (WAIB loading mode 2; research/2026-10-13/
-/// REPORT-audio-loading.md §4), decoded incrementally by the native feeder:
+/// A waveform FMOD streams (WAIB loading mode 2), decoded incrementally by the native feeder:
 /// opening decodes only a head, and reads copy decoded frames (silence where
 /// the feeder hasn't reached yet). Each concurrent reader position gets its
 /// own native stream, as FMOD opens one per playing instrument.

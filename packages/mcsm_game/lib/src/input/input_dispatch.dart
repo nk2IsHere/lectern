@@ -1,5 +1,5 @@
-// Input dispatch at frame step 6 (0x5746a0, REPORT-input Q3) and
-// InputMapper::HandleEvent (0x5742a0).
+// Input dispatch at frame step 6 and InputMapper::HandleEvent (see
+// formats/telltale/engine-api/input.md, "Dispatch").
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart' show luaString;
@@ -11,21 +11,18 @@ import 'input.dart';
 /// gate, the pending merge (a targeted roll-on per merged map), the rollover
 /// pick, then every queued event head → tail over the active maps.
 ///
-/// Nothing runs while no Lua state is open. In the exe a ResetGame's
-/// teardown (step 10, SaveLoadManager::Update 0x55e260 → ScriptManager_
-/// Shutdown 0x518130) and its script's reset (step 11) share a frame, so no
-/// dispatch ever falls between them; the port's menu boot (bootEpisode)
-/// tears down before its first frame, which stands for the rest of the
-/// menu's frame whose dispatch already ran. The queue waits, and the maps
-/// still pending (InputMapperDeactivateAll 0x7593a0 turns off the active
-/// list only) merge at the first dispatch after the reset, their handlers
-/// looked up in the new state (a lookup on the closed one would cache its
-/// functions past the reset).
+/// Nothing runs while no Lua state is open: in the exe a ResetGame's
+/// teardown and its script's reset share a frame, so no dispatch falls
+/// between them (bootEpisode tears down before its first frame, standing for
+/// the rest of the menu's frame). The queue waits; maps still pending merge
+/// at the first dispatch after the reset, their handlers looked up in the
+/// new state (see formats/telltale/engine-api/input.md, "Across a Lua
+/// reset").
 void dispatchInput(GameSession s) {
   if (s.luaClosed) return;
   final input = s.input;
   final c = s.controls;
-  // Step 1: the pad poll (0x576370), before the cursor resample and the
+  // Step 1: the pad poll, before the cursor resample and the
   // gate (a closed gate drops what it posts, its last values still move on).
   if (c.pad case final pad?) c.padPoll.poll(s, pad);
   final host = c.hostCursor;
@@ -71,7 +68,7 @@ void dispatchInput(GameSession s) {
     while (at != null) {
       _handle(s, at, e);
       final idx = input.active.indexOf(at);
-      // A map deactivated during its own walk nulls `next` (0x65d4a0).
+      // A map deactivated during its own walk nulls `next`.
       if (idx < 0 || idx + 1 >= input.active.length) break;
       at = input.active[idx + 1];
     }

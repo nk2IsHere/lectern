@@ -1,8 +1,9 @@
-// The Text2 component's source string (research/2026-10-13/REPORT-text2.md):
-// a text agent shows the first visible Text node a mode-3 evaluation reaches
-// from its "Text Dialog 2.0 Node Name" in its own "Text Dialog 2.0 File",
-// else its "Text String". Resolution is lazy (0x9ba7c0): a File or Node Name
-// change only marks it dirty; the layout (drawing, TextGetExtents) resolves.
+// The Text2 component's source string (see formats/telltale/engine-api/
+// dialog.md, "Text agents' strings"): a text agent shows the first visible
+// Text node a mode-3 evaluation reaches from its "Text Dialog 2.0 Node Name"
+// in its own "Text Dialog 2.0 File", else its "Text String". Resolution is
+// lazy: a File or Node Name change only marks it dirty; the layout
+// (drawing, TextGetExtents) resolves.
 import 'package:mcsm_flow/mcsm_flow.dart' show DlgStartName, TextNode;
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
 import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet;
@@ -20,10 +21,10 @@ final _node = symbolOfLua('Text Dialog 2.0 Node Name');
 /// dirty +0xd8).
 class AgentText {
   AgentText(this.s, this.agent) {
-    // 0x6d2550 / 0x6d2b40: a changed value marks the dialog text dirty.
+    // A changed value marks the dialog text dirty.
     s.onKey(agent, _file, snapKey(this));
     s.onKey(agent, _node, snapKey(this));
-    // Registration pushes the current values in (0x42c6a0).
+    // Registration pushes the current values in.
     _changed();
   }
 
@@ -75,7 +76,7 @@ class AgentText {
     dirty = true;
   }
 
-  /// 0x9ba7c0: re-resolve when dirty; null file, an unloaded dialog or an
+  /// Re-resolve when dirty; null file, an unloaded dialog or an
   /// empty name keep "" (no evaluation). The evaluation (one context id,
   /// mode 3, first visible Text node) runs from the first node of that name.
   void resolve() {
@@ -100,7 +101,7 @@ class AgentText {
     resolved = luaString(s.slice.lineById(node.langId)?.text ?? '');
   }
 
-  /// The source string (0x9baa17): the dialog text when non-empty, else
+  /// The source string: the dialog text when non-empty, else
   /// "Text String".
   String get text {
     if (resolved.isNotEmpty) return resolved;
@@ -112,7 +113,7 @@ class AgentText {
 }
 
 /// The playback fraction a Text2 agent linked to a subtitle line shows
-/// (0x6d1e20, the branch for Percent To Display ≥ 1): with the linked
+/// (formats/telltale/visual/text.md, "Playback", Percent To Display ≥ 1): with the linked
 /// resource controller's length over 0.75 s, `time / (length − 0.75)`
 /// saturated, else 1 (float32 as the exe). Null without a link; the draw
 /// then takes Percent To Display alone (`textPlayback`, mcsm_look).

@@ -30,8 +30,9 @@ void main() {
   );
   tearDown(() => f.close());
 
-  // PropertyGetKeys (PropSet_GetKeys 0x429a30): Symbols in ascending CRC
-  // order, the parents' keys included (REPORT-engine Q3, REPORT-api-rest C1).
+  // PropertyGetKeys: Symbols in ascending CRC order, the parents' keys
+  // included (see formats/telltale/engine-api/properties.md, "Property
+  // sets").
   test(
     'PropertyGetKeys lists own and inherited keys in ascending CRC order',
     () {

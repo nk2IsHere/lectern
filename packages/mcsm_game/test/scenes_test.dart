@@ -288,8 +288,8 @@ void main() {
     expect(s.preloadRequests, ['b.scene']);
   });
 
-  // R6: SoundStartMusicDriftForSceneChange (0x773a80 → 0x7935f0) flags the
-  // scene's music to drift; the flag goes with the scene.
+  // SoundStartMusicDriftForSceneChange flags the scene's music to drift; the
+  // flag goes with the scene.
   test(
     'SoundStartMusicDriftForSceneChange flags the scene until it closes',
     () {

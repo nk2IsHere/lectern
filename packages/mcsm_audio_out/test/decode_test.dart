@@ -26,7 +26,7 @@ void main() {
         }
       }
       // About 1105 samples of MP3 codec delay, then the line's own lead-in
-      // (REPORT-audio "Voice timing"; 1141–1583 on the 4 files it checked).
+      // (1141–1583 on four files checked).
       expect(first, inInclusiveRange(1105, 4410));
     },
     skip: skip,

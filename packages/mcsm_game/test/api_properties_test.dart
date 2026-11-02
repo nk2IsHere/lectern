@@ -292,7 +292,7 @@ void main() {
     f.close();
     f = SessionFixture(time: () => 1793417331);
     // Six `math.random(1, 65536) - 1` after each seed, as the exe gave them
-    // (Wine oracle, data/evidence/seed1/oracle/s1.txt; time() was 1793417331).
+    // with time() at 1793417331 [ORACLE harness].
     String draws(String seed) {
       f.out.clear();
       f.run(
@@ -329,7 +329,8 @@ void main() {
     }
 
     // Project.lua's RandomSeed(0) at clock 0: the exe's draws after
-    // RandomSeed(1793318400) [ORACLE 2026-10-31], not seed 0's all zeros.
+    // RandomSeed(1793318400) [ORACLE harness], not seed 0's all
+    // zeros.
     expect(draws('0'), '52702 18258 17220 18525 30631 12147');
   });
 
@@ -463,10 +464,11 @@ void main() {
     },
   );
 
-  // PushTypedValue (0x518af0, the AnimOrChore branch 0x519136): the value
-  // reaches Lua as the handle table of its chore (+0x4) when that loads,
-  // else of its animation (+0x0), else nil — never a generic "T3 Object".
-  // Widget.Show plays "Widget - Chore Show" through ChorePlay with it.
+  // PushTypedValue's AnimOrChore branch: the value reaches Lua as the handle
+  // table of its chore (+0x4) when that loads, else of its animation (+0x0),
+  // else nil — never a generic "T3 Object". Widget.Show plays "Widget -
+  // Chore Show" through ChorePlay with it (see formats/telltale/engine-api/
+  // frame.md, "AnimOrChore").
   test(
     'an AnimOrChore reads as its chore\'s handle, else its animation\'s',
     () {

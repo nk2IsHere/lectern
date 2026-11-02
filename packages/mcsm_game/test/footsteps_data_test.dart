@@ -11,11 +11,12 @@ final _ep102 =
     Platform.environment['MCSM_EP102_SLICE'] ??
     mcsmPath('converted/s1/slices/ep102');
 
-/// Footsteps2 (0x804b10 → 0x804940 → 0x8046a0) against the exe [ORACLE,
-/// VM 3, 2026-10-19]: the Magnus courtyard opening entered from the debug
-/// menu plays Griefer5's default bank `FS_Stone_Walk_multi_03`
+/// Footsteps2 against the exe (see formats/telltale/sound-runtime.md,
+/// "Footsteps (Footsteps2)"): the Magnus courtyard opening entered from the
+/// debug menu plays Griefer5's default bank `FS_Stone_Walk_multi_03`
 /// (83b86f0ae664d249) at volume 0.5 every 0.2 s, heels alternating;
-/// Griefer6/7/11 step too but their banks are empty, so nothing plays.
+/// Griefer6/7/11 step too but their banks are empty, so nothing plays
+/// [ORACLE ep102 MagnusCourtyard opening].
 void main() {
   test('Magnus courtyard opening: Griefer5 steps every 0.2 s with its bank, '
       'empty banks play nothing', () {

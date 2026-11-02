@@ -1,5 +1,6 @@
-// The engine's event logs (docs/formats/engine-api.md "Event logs"; the
-// `.estore` format in metastream-and-files.md "Event stores"): the logger
+// The engine's event logs (formats/telltale/engine-api/saves.md, "Event
+// logs"; the `.estore` format in formats/telltale/archives.md, "Event
+// stores"): the logger
 // that events from Lua (`CreateEventLogEvent`) and the dialog executor
 // ("Executing Dialog Node") pass through, the named logs Lua creates over
 // event stores (`EventLogCreate`), and the stores themselves — the save
@@ -14,8 +15,9 @@ import 'package:mcsm_snap/mcsm_snap.dart';
 
 import '../lua/objects.dart' show hex64, symbolOfLua;
 
-/// A logged value [EXE 0x9322e0, 0x932340, 0x932310]: a Symbol (Lua
-/// strings are logged as the Symbol of their text), an int64, or a double.
+/// A logged value: a Symbol (Lua strings are logged as the Symbol of their
+/// text), an int64, or a double (see formats/telltale/archives.md, "Event
+/// stores").
 final class LoggedValue {
   const LoggedValue.symbol(int crc) : kind = 0, value = crc;
   const LoggedValue.integer(int v) : kind = 1, value = v;
@@ -23,7 +25,7 @@ final class LoggedValue {
   final int kind;
   final Object value;
 
-  /// The query and truncation compare (0x932370): the same kind and value.
+  /// The query and truncation compare: the same kind and value.
   bool sameAs(LoggedValue o) => kind == o.kind && value == o.value;
 
   Map<String, Object?> toJson() => switch (kind) {
@@ -101,9 +103,9 @@ class EventStore {
   int lastEventId = 0;
   final events = <LoggedEvent>[];
 
-  /// `DeleteAllEventsAfterEvent` (0x7788b0): the first event (store order)
-  /// whose [key] holds [value] gives the id; events from that id
-  /// ([inclusive]) or the next one are deleted (0x622d40, to 0xffffffff).
+  /// `DeleteAllEventsAfterEvent`: the first event (store order) whose [key]
+  /// holds [value] gives the id; events from that id ([inclusive]) or the
+  /// next one are deleted, to 0xffffffff.
   /// Not found is id 0xffffffff, so a non-inclusive cut from 0 deletes
   /// every event and an inclusive one deletes none.
   void deleteAfter(int key, LoggedValue value, {bool inclusive = false}) {
@@ -155,7 +157,7 @@ class EventStore {
 }
 
 /// A named log over a store (`EventLogCreate`): it keeps the data of every
-/// event whose keys meet its tags (0x831530 → 0x6e2700, 0x624260).
+/// event whose keys meet its tags.
 class NamedEventLog {
   NamedEventLog(this.name, this.store, this.tags);
   final String name;
@@ -163,18 +165,18 @@ class NamedEventLog {
   final Set<int> tags;
 }
 
-/// An event between its begin (0x5ecac0) and end (0x5ecb90).
+/// An event between its begin and end.
 class _Pending {
   _Pending(this.parent);
   final _Pending? parent;
   final data = <(int, List<LoggedValue>)>[];
 
-  /// Each active log's id for this event, given once (0x5ec970: the
-  /// enclosing open event is numbered first).
+  /// Each active log's id for this event, given once (the enclosing open
+  /// event is numbered first).
   Map<NamedEventLog, int>? ids;
 }
 
-/// `EventLogger` (0xe00610): the open events, the logs (creation order) and
+/// `EventLogger`: the open events, the logs (creation order) and
 /// the stores, by lower-case file name.
 class EventLogger {
   EventLogger({this.sliceRoot});
@@ -284,10 +286,10 @@ class EventLogger {
   /// The user-made stores (for the user store's save).
   Iterable<EventStore> get stores => _stores.values.whereType<EventStore>();
 
-  /// `BeginEvent` (0x5ecac0).
+  /// `BeginEvent`.
   void begin() => _open = _Pending(_open);
 
-  /// `AddData` (0x5ecde0) on the open event.
+  /// `AddData` on the open event.
   void add(int key, LoggedValue value) {
     final e = _open;
     if (e == null) return;
@@ -300,7 +302,7 @@ class EventLogger {
     e.data.add((key, [value]));
   }
 
-  /// `EndEvent` (0x5ecb90): an event with data gets "EventFrame" = [frame],
+  /// `EndEvent`: an event with data gets "EventFrame" = [frame],
   /// is numbered (its open parents first), and goes to every log, which
   /// stores the keys its tags name.
   void end({required int frame}) {
@@ -332,7 +334,7 @@ class EventLogger {
     };
   }
 
-  /// One event of a single key (`CreateEventLogEvent`, 0x775860): [value];
+  /// One event of a single key (`CreateEventLogEvent`): [value];
   /// with [time], "Time" = [clock] too.
   void event(int key, LoggedValue value, {required int frame, double? time}) {
     begin();
@@ -341,7 +343,7 @@ class EventLogger {
     end(frame: frame);
   }
 
-  /// `QueryEventLog` (0x777f00): for each event of [store] in order, each
+  /// `QueryEventLog`: for each event of [store] in order, each
   /// query (a std::map: sorted, one per (tag, data)) whose tag the event
   /// holds and whose data, when given, equals the value: `(id, tag, value)`.
   List<(int, int, LoggedValue)> query(
@@ -358,7 +360,7 @@ class EventLogger {
         qs.add(q);
       }
     }
-    // Map order [INF: the comparator 0x7791b0 isn't traced]: tag, then no
+    // Map order [INF: the comparator isn't traced]: tag, then no
     // data first, then by kind and value.
     int cmpValue(LoggedValue? a, LoggedValue? b) {
       if (a == null || b == null) return a == null ? (b == null ? 0 : -1) : 1;

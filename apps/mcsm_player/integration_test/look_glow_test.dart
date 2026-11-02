@@ -17,8 +17,7 @@ bool gpuAvailable() {
   }
 }
 
-/// TtGlow end to end on research/2026-10-11/sp3g/REPORT-glow.txt §6.2's
-/// 64×32 cases, in the macOS app:
+/// TtGlow end to end on 64×32 reference cases, in the macOS app:
 /// `flutter test integration_test/look_glow_test.dart -d macos`.
 /// Unlit quads give the display colour C byte for byte; the pass gets each
 /// quad's g.

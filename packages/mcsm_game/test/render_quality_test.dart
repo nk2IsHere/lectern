@@ -1,9 +1,9 @@
-// Render Quality (docs/formats/visual.md "Render Quality"): S1 keeps it in
-// the prefs ("Render Quality", 1–9, 7 in project_settings.prop); Project.lua
-// passes it to RenderSetCurQualityLevel once per process, which picks the
-// exe's level (ftol(n) < 7 → 1, else 0). The player's control writes the
-// pref, saves the prefs (SavePrefs) and applies the level; --render-quality
-// pins the value without touching the prefs.
+// Render Quality (formats/telltale/visual/post.md, "Render Quality"): S1
+// keeps it in the prefs ("Render Quality", 1–9, 7 in project_settings.prop);
+// Project.lua passes it to RenderSetCurQualityLevel once per process, which
+// picks the exe's level (ftol(n) < 7 → 1, else 0). The player's control
+// writes the pref, saves the prefs (SavePrefs) and applies the level;
+// --render-quality pins the value without touching the prefs.
 import 'dart:convert';
 import 'dart:io';
 

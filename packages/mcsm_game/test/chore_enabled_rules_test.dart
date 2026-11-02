@@ -1,7 +1,7 @@
 // Chores' enabled rules in the session: a resource's `Chore Resource- Enabled
-// Rule` and an agent's `mAgentEnabledRule` test as the dialog rules do
-// (Rule::TestConditions 0x845c40) when the chore plays (AddResources
-// 0x6ed262, CreateAgents 0x7dd646); false skips them (0x6ed7bf).
+// Rule` and an agent's `mAgentEnabledRule` test as the dialog rules do when
+// the chore plays; false skips them (see formats/telltale/chore.md, "Runtime
+// basics").
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_chore/testing.dart';
 import 'package:test/test.dart';

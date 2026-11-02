@@ -1,10 +1,10 @@
-// Saving and loading as S1 does it (SaveLoadManager.cpp): SaveGameToBundle
-// → SaveGame (0x55c660) and its per-set job (0x55bd20); LoadGame (0x718a90
-// → 0x55b800), processed by SaveLoadManager::Update (0x55e260, session
-// _processResetGame); the loaded agents' locations (0x55c170); NewGame; and
-// the user-store calls the SaveLoad, SaveBundles, Death and EventLog scripts
-// make. The user store is in memory (session.bundles, saveGames): `Save`
-// writes nothing, as for the prefs.
+// Saving and loading as S1 does it (SaveLoadManager.cpp; see
+// formats/telltale/engine-api/saves.md, "Save and load"): SaveGameToBundle →
+// SaveGame and its per-set job; LoadGame, processed by SaveLoadManager::Update
+// (session _processResetGame); the loaded agents' locations; NewGame; and the
+// user-store calls the SaveLoad, SaveBundles, Death and EventLog scripts make.
+// The user store is in memory (session.bundles, saveGames): `Save` writes
+// nothing, as for the prefs.
 import 'package:mcsm_flow/mcsm_flow.dart' show SequenceElemState, SequenceState;
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
@@ -86,8 +86,8 @@ PropSet _clone(GameSession s, String name, PropSet set) {
   return c;
 }
 
-/// The dialogs' global runtime set (`all_dlg_state.prop`, docs/formats
-/// dialog-runtime.md).
+/// The dialogs' global runtime set (`all_dlg_state.prop`; see
+/// formats/telltale/dialog-choices.md, "`all_dlg_state.prop`").
 const dlgStateName = 'all_dlg_state.prop';
 final _execKey = symbolOfLua('id_execution_count_map');
 // The exe keys the died flags and each sequence field by
@@ -181,7 +181,8 @@ void _restoreDlgState(GameSession s, PropSet src) {
 }
 
 /// The runtime set's resource name, `"<agent>:<scene>" Runtime Properties`
-/// [EXE 0x4985e0], from the store's `agent-runtime:<agent>[:<scene>]`.
+/// (see formats/telltale/engine-api/properties.md, "Property sets"), from
+/// the store's `agent-runtime:<agent>[:<scene>]`.
 String runtimeSetName(GameSession s, PropSet set) {
   final q = set.name.substring('agent-runtime:'.length);
   final at = q.indexOf(':');
@@ -195,7 +196,7 @@ String runtimeSetName(GameSession s, PropSet set) {
 }
 
 /// The live agent a Location Info attaches to and the node, or null when it
-/// attaches to nothing live (0x6d8de0).
+/// attaches to nothing live.
 (GameAgent, String)? _resolve(GameSession s, LocationInfo? li) {
   if (li == null || !li.attached) return null;
   final a = s.scenes.findAgent(li.agent);
@@ -203,8 +204,8 @@ String runtimeSetName(GameSession s, PropSet set) {
 }
 
 /// The scene's scene agent has "Exclude From Save Games" (Scene +0x94 bit
-/// 0, the scene member registered under that name at 0x4a012b; INFERRED:
-/// set from the scene agent's props, which `ui_scene.prop` gives).
+/// 0; [INF]: set from the scene agent's props, which `ui_scene.prop`
+/// gives).
 bool _excluded(GameSession s, GameScene scene) {
   final lower = scene.name.toLowerCase();
   final agent = scene.agents
@@ -213,8 +214,8 @@ bool _excluded(GameSession s, GameScene scene) {
   return agent != null && s.propsOf(agent).get(_excludeKey)?.value == true;
 }
 
-/// `SaveGame` (0x55c660) into [bundle] (lower-case, in the store): a save
-/// (PreSave inline … PostSave 0x55bb40) that fills the bundle's
+/// `SaveGame` into [bundle] (lower-case, in the store): a save (PreSave
+/// inline … PostSave) that fills the bundle's
 /// `default.save` and copies the runtime sets into the bundle.
 void saveGameToBundle(LuaContext ctx, String bundle) {
   final s = ctx.session;
@@ -226,13 +227,13 @@ void saveGameToBundle(LuaContext ctx, String bundle) {
     ..locations.clear()
     ..runtimeSets.clear()
     ..resourceSets.clear();
-  // The enabled bootable sets but the Writeback Cache (0x55c8c0).
+  // The enabled bootable sets but the Writeback Cache.
   for (final set in s.resourceSets.all) {
     if (set.enabled && set.bootable && set.name != 'Writeback Cache') {
       save.resourceSets.add(set.name);
     }
   }
-  // The agents (0x55ca5c–0x55d751): those of an excluded scene or
+  // The agents: those of an excluded scene or
   // "Scene: Transient" mark their runtime set unsaveable; the others with
   // an AgentInfo whose node moved off their Location Info get a record.
   for (final scene in s.scenes.active) {
@@ -262,8 +263,7 @@ void saveGameToBundle(LuaContext ctx, String bundle) {
       final at = _resolve(s, rli);
       var position = [...a.position], rotation = [...a.rotation];
       // A Location Info local to the scene file's AgentInfo that now
-      // attaches elsewhere: the runtime Location Info's transform
-      // (0x55d5f5–0x55d70a).
+      // attaches elsewhere: the runtime Location Info's transform.
       final sli = LocationInfo.parse(
         s.runtime.agentSceneSet(a.name, entry: a.data).own(_locationKey)?.value,
       );
@@ -292,7 +292,7 @@ void saveGameToBundle(LuaContext ctx, String bundle) {
   for (final k in entries.keys) {
     byCrc.putIfAbsent(symbolOfLua(k), () => k);
   }
-  // The job over every runtime-created set (0x55bd20): saveable, with own
+  // The job over every runtime-created set: saveable, with own
   // keys, and not just a "Runtime: Visible" equal to the start visibility;
   // copied into the bundle and listed in default.save.
   for (final set in [...s.runtime.props.sets]) {
@@ -315,8 +315,8 @@ void saveGameToBundle(LuaContext ctx, String bundle) {
     byCrc[crc] = name;
     save.runtimeSets[name] = set.name;
   }
-  // The dialogs' runtime set (0x55a720 → 0x55d910 makes `all_dlg_state.prop`
-  // in the same runtime location with the same +0x4 bit 4 the job tests):
+  // The dialogs' runtime set (`all_dlg_state.prop`, in the same runtime
+  // location with the same +0x4 bit 4 the job tests):
   // execution counts, died flags and sequence states are saved too, so a
   // loaded checkpoint resumes a Sequence where it was (Ep104's maze vines:
   // the second use climbs).
@@ -328,15 +328,15 @@ void saveGameToBundle(LuaContext ctx, String bundle) {
     byCrc[crc] = dlgStateName;
     save.runtimeSets[dlgStateName] = dlgStateName;
   }
-  // PostSave (0x55bb40).
+  // PostSave.
   if (s.saveDepth > 0 && --s.saveDepth == 0 && s.saveFinished.isNotEmpty) {
     ctx.sm.doString(s.saveFinished);
   }
 }
 
-/// The load path's restore (0x55ee1e–0x55f1b8): the save's agent locations
-/// replace the pending ones; each saved runtime set still in the bundle
-/// replaces its live set's own keys (0x55d910, 0x42e8e0, the meta copy).
+/// The load path's restore: the save's agent locations replace the pending
+/// ones; each saved runtime set still in the bundle replaces its live set's
+/// own keys (the meta copy).
 void restoreSaveGame(GameSession s, String bundle, SaveGame save) {
   s.resources.pendingLocations
     ..clear()
@@ -361,7 +361,7 @@ void restoreSaveGame(GameSession s, String bundle, SaveGame save) {
   }
 }
 
-/// 0x55c170, at the end of agent setup: each pending location (last
+/// At the end of agent setup: each pending location (last
 /// first) whose agent lives is written as the agent's runtime "Scene:
 /// Location Info" (the flush then moves the node) and dropped. The value
 /// is the record's copy (the exe's record and property value are separate
@@ -393,7 +393,7 @@ void bindSaveLoadApi(LuaContext ctx) {
   final o = ctx.objects;
   final b = ctx.api.bind;
 
-  /// A `.bundle` argument (0x7171e0): a handle's file or a name, the
+  /// A `.bundle` argument: a handle's file or a name, the
   /// extension added when missing; lower-case.
   String bundleArg(Object? v) {
     final h = o.handleOf(v);
@@ -411,7 +411,7 @@ void bindSaveLoadApi(LuaContext ctx) {
     return null;
   }
 
-  // --- SaveGameToBundle (0x718960): false when the bundle won't load -------
+  // --- SaveGameToBundle: false when the bundle won't load -----------------
   b('SaveGameToBundle', (L) {
     final bundle = bundleArg(L.arg(1));
     L.setTop(0);
@@ -421,8 +421,8 @@ void bindSaveLoadApi(LuaContext ctx) {
     return 1;
   });
 
-  // --- LoadGame (0x718a90): the render-skip counter to 3 and the request
-  // (0x55b800); nothing returned -------------------------------------------
+  // --- LoadGame: the render-skip counter to 3 and the request; nothing
+  // returned -----------------------------------------------------------------
   b('LoadGame', (L) {
     final v = L.arg(1);
     final empty = v == null || (v is String && v.isEmpty);
@@ -435,7 +435,7 @@ void bindSaveLoadApi(LuaContext ctx) {
     return 0;
   });
 
-  // --- NewGame (0x718b60): ResetGame with the enabled bootable sets ------
+  // --- NewGame: ResetGame with the enabled bootable sets -----------------
   b('NewGame', (L) {
     final script = L.arg(1) is String ? L.arg(1) as String : '';
     L.setTop(0);
@@ -447,7 +447,7 @@ void bindSaveLoadApi(LuaContext ctx) {
   });
 
   // --- Bundles ------------------------------------------------------------
-  // BundleGetResources(bundle [, type]) (0x717b50): a table of the
+  // BundleGetResources(bundle [, type]): a table of the
   // resources' Symbols in Symbol order (std::set), filtered by type; empty
   // when the bundle won't load.
   b('BundleGetResources', (L) {
@@ -487,7 +487,7 @@ void bindSaveLoadApi(LuaContext ctx) {
     L.push(t);
     return 1;
   });
-  // BundleRemoveResource(bundle, name) (0x7178e0): a boolean.
+  // BundleRemoveResource(bundle, name): a boolean.
   b('BundleRemoveResource', (L) {
     final bundle = bundleArg(L.arg(1));
     final crc = o.symbols.luaToSymbol(L.arg(2));
@@ -518,7 +518,7 @@ void bindSaveLoadApi(LuaContext ctx) {
   });
 
   // --- Resources ----------------------------------------------------------
-  // ResourceCopy(src, dst) (0x745570): the resource's data at the address;
+  // ResourceCopy(src, dst): the resource's data at the address;
   // a boolean.
   b('ResourceCopy', (L) {
     final src = fileArg(L.arg(1));
@@ -557,7 +557,7 @@ void bindSaveLoadApi(LuaContext ctx) {
     L.push(true);
     return 1;
   });
-  // ResourceDelete(res) (0x743ff0): a boolean; a resource that isn't there
+  // ResourceDelete(res): a boolean; a resource that isn't there
   // is a ScriptError and false.
   b('ResourceDelete', (L) {
     final f = fileArg(L.arg(1));
@@ -578,7 +578,7 @@ void bindSaveLoadApi(LuaContext ctx) {
     L.push(known);
     return 1;
   });
-  // Unload(res) (0x743dc0): drops the loaded copy; the store is the copy,
+  // Unload(res): drops the loaded copy; the store is the copy,
   // so only a missing resource matters (a ScriptError). Nothing returned.
   b('Unload', (L) {
     final f = fileArg(L.arg(1));
@@ -588,7 +588,7 @@ void bindSaveLoadApi(LuaContext ctx) {
     }
     return 0;
   });
-  // ResourceGetNames(mask) (0x746720): every location's names matching the
+  // ResourceGetNames(mask): every location's names matching the
   // mask (a std::set, byte order).
   b('ResourceGetNames', (L) {
     final mask = fileMask(L.toStr(1) ?? '*');
@@ -610,14 +610,14 @@ void bindSaveLoadApi(LuaContext ctx) {
   });
 
   // --- Symbols ------------------------------------------------------------
-  // SymbolToString (0x750100): the retail build keeps no names — an empty
+  // SymbolToString: the retail build keeps no names — an empty
   // string, always.
   b('SymbolToString', (L) {
     L.setTop(0);
     L.push('');
     return 1;
   });
-  // SymbolToCRC (0x750180): the CRC64 as an unsigned decimal string.
+  // SymbolToCRC: the CRC64 as an unsigned decimal string.
   b('SymbolToCRC', (L) {
     final crc = o.symbols.luaToSymbol(L.arg(1));
     L.setTop(0);
@@ -625,8 +625,8 @@ void bindSaveLoadApi(LuaContext ctx) {
     return 1;
   });
 
-  // --- ScriptManagerGetCurrentScriptName (0x74ffb0): `[0xd89518]` pushed
-  // over the arguments (they stay) -------------------------------------------
+  // --- ScriptManagerGetCurrentScriptName: the current script pushed over the
+  // arguments (they stay) ----------------------------------------------------
   b('ScriptManagerGetCurrentScriptName', (L) {
     L.push(s.currentScript);
     return L.getTop();

@@ -24,8 +24,9 @@ extension _SessionApply on Session {
 
   /// Applies each active UI host and each other drawn 3D host (its binding
   /// and look, its own camera) and orders the draws as the exe's frame loop
-  /// does (0x482ba0: by Scene Render Layer, then render priority, then
-  /// activation; hidden scenes are skipped).
+  /// does (by Scene Render Layer, then render priority, then activation;
+  /// hidden scenes are skipped; see formats/telltale/engine-api/scenes.md,
+  /// "Drawing").
   void _applyUi() {
     final rt = runtime;
     final draws = <(int, int, int, Scene, Camera, LookBinding?)>[];
@@ -75,13 +76,13 @@ extension _SessionApply on Session {
     _uiDraws = [for (final d in draws) (d.$4, d.$5, d.$6)];
   }
 
-  /// The frame's final anti-aliasing (docs/formats/visual.md
-  /// "Anti-aliasing"): the game's choice (0x66c8f0: SMAA at the top render
+  /// The frame's final anti-aliasing (see formats/telltale/visual/post.md,
+  /// "Anti-aliasing"): the game's choice (SMAA at the top render
   /// quality level with the prefs' "FX anti-aliasing" on, FXAA below it,
   /// none with it off) or `--aa`. The exe runs it once, on the back buffer,
   /// after the last scene of the first unbroken run (in draw order) of
-  /// scenes that take it (0x482dd3, 0x4854ac: a scene runs it when the next
-  /// one does not take it), so the scenes drawn after it (the UI) are not
+  /// scenes that take it (a scene runs it when the next one does not take
+  /// it), so the scenes drawn after it (the UI) are not
   /// anti-aliased. Our scenes draw as separate layers, so each scene of
   /// that run gets the pass on its own layer.
   void _assignAntiAliasing(bool shownHasCamera) {

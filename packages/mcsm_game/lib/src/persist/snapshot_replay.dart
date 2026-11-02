@@ -1,5 +1,5 @@
-// A route replay that starts from a snapshot when one fits (spec 2026-10-29-
-// state-snapshots, R3), and a headless replay's own snapshot writing.
+// A route replay that starts from a snapshot when one fits, and a headless
+// replay's own snapshot writing.
 import 'package:mcsm_snap/mcsm_snap.dart';
 
 import '../session/session.dart';

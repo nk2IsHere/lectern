@@ -1,6 +1,5 @@
-// The user store on disk (docs/superpowers/specs/2026-10-14-save-load-
-// design.md R1): what S1 keeps in its <User> location — save bundles (their
-// entries and default.save), the prefs and other saved .prop resources —
+// The user store on disk: what S1 keeps in its <User> location — save bundles
+// (their entries and default.save), the prefs and other saved .prop resources —
 // read when a session opens and written by the exe's `Save(resource)`. The
 // content is the exe's; the container is our typed JSON (the slice's
 // `.prop.json` shape for property sets).

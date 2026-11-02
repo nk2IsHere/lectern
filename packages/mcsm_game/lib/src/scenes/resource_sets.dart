@@ -1,4 +1,4 @@
-// Resource sets as the boot sees them (REPORT-boot Q2): the slice's
+// Resource sets as the boot sees them: the slice's
 // `resource_sets.json` (every description, its mode, priority, location,
 // files, and whether this boot enables it).
 import 'dart:convert';

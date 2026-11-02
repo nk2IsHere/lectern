@@ -3,8 +3,9 @@ part of 'session.dart';
 /// The session's input state: the input gate, cursor 0 and its prop, the
 /// rollover, the host's held keys and its game pad.
 class SessionInput {
-  /// The input gate `[0xdd3d3f]`: closed until the host has focus; while
-  /// closed nothing is queued and dispatch drops the queue.
+  /// The input gate: closed until the host has focus; while closed nothing
+  /// is queued and dispatch drops the queue (see formats/telltale/
+  /// engine-api/input.md, "The gate").
   bool focused = false;
 
   /// Cursor 0, normalized render-area coordinates (top-left origin).
@@ -19,7 +20,7 @@ class SessionInput {
   /// Cursor 0's prop, as `CursorSet` named it (null: none set yet).
   PropSet? cursorProps;
 
-  /// How cursor 0 draws (REPORT-ui-traces (d)): its prop's "Cursor
+  /// How cursor 0 draws: its prop's "Cursor
   /// Texture" (51c25e409538692a, the texture's stem), Size, Offset X/Y and
   /// Color, read live (the parents are cursor.prop and module_cursor.prop).
   /// Null without a prop or texture.
@@ -48,7 +49,8 @@ class SessionInput {
     );
   }
 
-  /// The rollover agent `[0xdd8ca8]`.
+  /// The rollover agent (see formats/telltale/engine-api/input.md,
+  /// "Cursor").
   GameAgent? rollover;
 
   /// The host's held keys, by Windows VK (`InputPCIsVKeyPressed`).

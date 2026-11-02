@@ -1,4 +1,4 @@
-// Walk boxes and pathing (REPORT-api-rest D6, REPORT-freewalk Q1/Q2).
+// Walk boxes and pathing (see formats/telltale/engine-api/walking.md).
 
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_math/libm.dart' as libm;
@@ -36,9 +36,9 @@ void bindPathingApi(LuaContext ctx) {
     return 1;
   }
 
-  // WalkBoxesPosOnWalkBoxes(pos, radius [, wbox [, height = −1]])
-  // (0x72e9d0): always a Vector3; with two arguments the bottom scene's
-  // boxes; arg 3 counts even when nil; no boxes → (0,0,0).
+  // WalkBoxesPosOnWalkBoxes(pos, radius [, wbox [, height = −1]]): always a
+  // Vector3; with two arguments the bottom scene's boxes; arg 3 counts even
+  // when nil; no boxes → (0,0,0).
   b('WalkBoxesPosOnWalkBoxes', (L) {
     final n = L.getTop();
     final pos = luaToVec(o, L.arg(1)) ?? Vec.zero;
@@ -52,7 +52,8 @@ void bindPathingApi(LuaContext ctx) {
     L.setTop(0);
     return pushVec(L, wb?.position(pos, r, height: height) ?? Vec.zero);
   });
-  // WalkBoxesValidatePosition(wb, pos) (0x72ee40).
+  // The walk-box and pathing calls below: see formats/telltale/engine-api/
+  // walking.md, "Walk-box and pathing calls".
   b('WalkBoxesValidatePosition', (L) {
     final wb = boxesArg(L.arg(1));
     final pos = luaToVec(o, L.arg(2)) ?? Vec.zero;
@@ -60,7 +61,7 @@ void bindPathingApi(LuaContext ctx) {
     L.push(wb != null && wb.validate(pos));
     return 1;
   });
-  // WalkBoxesDisableTri(wb, i [, disable = true]) (0x72ecc0), 0-based.
+  // WalkBoxesDisableTri(wb, i [, disable = true]), 0-based.
   b('WalkBoxesDisableTri', (L) {
     final n = L.getTop();
     final wb = boxesArg(L.arg(1));
@@ -70,13 +71,13 @@ void bindPathingApi(LuaContext ctx) {
     wb?.disableTri(i, on);
     return 0;
   });
-  // WalkBoxesDisableAreaAroundAgent(wb, agent [, pad]) (0x72f130): the
-  // tris under the agent's Selectable box, grown on every side by pad (a
-  // number for all axes, or a vector per axis), in the agent's world frame
-  // (rotation and position), are script-disabled (0x6c12e0, flag 0). No
-  // Selectable, no agent or no boxes: nothing.
-  // WalkBoxesEnableAreaAroundAgent(wb, agent) (0x72f530): the same sweep
-  // over the unpadded box, enabling (flag 1).
+  // WalkBoxesDisableAreaAroundAgent(wb, agent [, pad]): the tris under the
+  // agent's Selectable box, grown on every side by pad (a number for all
+  // axes, or a vector per axis), in the agent's world frame (rotation and
+  // position), are script-disabled (flag 0). No Selectable, no agent or no
+  // boxes: nothing.
+  // WalkBoxesEnableAreaAroundAgent(wb, agent): the same sweep over the
+  // unpadded box, enabling (flag 1).
   void area(LuaThread L, {required bool disable}) {
     final n = L.getTop();
     final wb = boxesArg(L.arg(1));
@@ -114,7 +115,7 @@ void bindPathingApi(LuaContext ctx) {
     wb?.enableAll();
     return 0;
   });
-  // PathAgentGetWalkBoxes(a) (0x727fe0): the handle, or nil.
+  // PathAgentGetWalkBoxes(a): the handle, or nil.
   b('PathAgentGetWalkBoxes', (L) {
     final a = ctx.toAgent(L.arg(1));
     L.setTop(0);
@@ -124,7 +125,7 @@ void bindPathingApi(LuaContext ctx) {
     );
     return 1;
   });
-  // SceneSetWalkBoxes(scene, wbox) (0x73cb70): writes the scene agent's
+  // SceneSetWalkBoxes(scene, wbox): writes the scene agent's
   // "Walk Boxes" (its key callback sets the scene's boxes).
   b('SceneSetWalkBoxes', (L) {
     final scene = L.arg(1) is String
@@ -148,7 +149,7 @@ void bindPathingApi(LuaContext ctx) {
     return a == null ? null : s.pathMover(a);
   }
 
-  // PathAgentTo(a, pos) (0x7257f0): the path controller's table, or nil.
+  // PathAgentTo(a, pos): the path controller's table, or nil.
   b('PathAgentTo', (L) {
     final m = mover(L);
     final pos = luaToVec(o, L.arg(2)) ?? Vec.zero;
@@ -157,7 +158,7 @@ void bindPathingApi(LuaContext ctx) {
     L.push(c == null ? null : ctx.controllerTable(c));
     return 1;
   });
-  // PathAgentToAndWait (0x725970): waits on the controller's end (arrival,
+  // PathAgentToAndWait: waits on the controller's end (arrival,
   // Stop or a new PathTo kill it).
   b('PathAgentToAndWait', (L) {
     final m = mover(L);
@@ -178,7 +179,7 @@ void bindPathingApi(LuaContext ctx) {
     m?.stop();
     return 0;
   });
-  // PathAgentSetSpeedScale (0x7276c0): ignored when 0.
+  // PathAgentSetSpeedScale: ignored when 0.
   b('PathAgentSetSpeedScale', (L) {
     final m = mover(L);
     final v = L.toNumber(2) ?? 0;
@@ -192,7 +193,7 @@ void bindPathingApi(LuaContext ctx) {
     L.push(m?.scale ?? 0.0);
     return 1;
   });
-  // PathAgentSetMaxPathLength (0x727f00): the prop, read at the next PathTo.
+  // PathAgentSetMaxPathLength: the prop, read at the next PathTo.
   b('PathAgentSetMaxPathLength', (L) {
     final a = ctx.toAgent(L.arg(1));
     final v = L.toNumber(2) ?? 0;
@@ -202,7 +203,7 @@ void bindPathingApi(LuaContext ctx) {
     }
     return 0;
   });
-  // PathAgentFacePos (0x725c60): instantly, in the agent's horizontal plane.
+  // PathAgentFacePos: instantly, in the agent's horizontal plane.
   b('PathAgentFacePos', (L) {
     final a = ctx.toAgent(L.arg(1));
     final pos = luaToVec(o, L.arg(2)) ?? Vec.zero;
@@ -214,7 +215,7 @@ void bindPathingApi(LuaContext ctx) {
     setWorld(a, p, q * yawQuat(libm.atan2(l.x, l.z)));
     return 0;
   });
-  // PathAgentGetUsePosition(a, target) (0x727790).
+  // PathAgentGetUsePosition(a, target).
   b('PathAgentGetUsePosition', (L) {
     final a = ctx.toAgent(L.arg(1)), t = ctx.toAgent(L.arg(2));
     L.setTop(0);
@@ -237,7 +238,7 @@ void bindPathingApi(LuaContext ctx) {
     final n = w.length == 0 ? w : w.scale(1 / w.length);
     return pushVec(L, tp + n.scale(f32(radius(a) + radius(t))));
   });
-  // PathAgentDoesPathReachDestination (0x728160) and the path queries.
+  // PathAgentDoesPathReachDestination and the path queries.
   b('PathAgentDoesPathReachDestination', (L) {
     final m = mover(L);
     L.setTop(0);
@@ -267,7 +268,7 @@ void bindPathingApi(LuaContext ctx) {
     return 1;
   });
 
-  // --- The WalkAnimator's bindings (REPORT-freewalk Q4) -------------------
+  // --- The WalkAnimator's bindings ---------------------------------------
   b('AgentGetForwardAnimVelocity', (L) {
     final a = ctx.toAgent(L.arg(1));
     L.setTop(0);

@@ -1,8 +1,7 @@
-// Poses in native memory both isolates address (spec
-// 2026-10-21-zero-copy-poses-design): the sim writes each packed pose into a
-// block it owns, the snapshot names the block (address and length, plain
-// ints), the UI reads it in place, and the block comes back to the sim once
-// the UI has released the frame that stopped using it. One writer at a time
+// Poses in native memory both isolates address: the sim writes each packed
+// pose into a block it owns, the snapshot names the block (address and
+// length, plain ints), the UI reads it in place, and the block comes back to
+// the sim once the UI has released the frame that stopped using it. One writer at a time
 // per block; the handover is the snapshot's message, the return is the UI's
 // ReleaseOp in its next request (message passing orders both).
 import 'dart:ffi';

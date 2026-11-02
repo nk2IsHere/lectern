@@ -10,7 +10,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 
 final slice = mcsmPath('converted/s1/slices/adv_forestTreehouse');
 
-/// Streamed waveforms (REPORT-audio-loading §4): open decodes only a head;
+/// Streamed waveforms: open decodes only a head;
 /// the feeder decodes ahead; reads match the whole-file decode.
 void main() {
   final skip = Directory(slice).existsSync() ? false : 'no slice';

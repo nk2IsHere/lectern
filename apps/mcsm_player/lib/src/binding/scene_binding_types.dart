@@ -19,7 +19,7 @@ class _AgentNodes {
   final meshKeys = <(Node, String, String)>[];
 
   /// The agent's mesh nodes by lower-cased mesh stem (`<agent>/<stem>`), and
-  /// whether it has alternates its "D3D Mesh" switches between (SP4f).
+  /// whether it has alternates its "D3D Mesh" switches between.
   final meshByStem = <String, Node>{};
   bool hasAltMeshes = false;
 

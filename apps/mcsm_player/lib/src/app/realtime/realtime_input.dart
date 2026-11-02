@@ -9,7 +9,7 @@ const _cursorChannel = MethodChannel('mcsm/cursor');
 
 extension _PlayerInput on _PlayerAppState {
   /// F1 (panel), F5 (debug save), F6 (frame recorder) and F12 (dump)
-  /// belong to the player (debug tools spec R10).
+  /// belong to the player.
   bool _debugKey(KeyEvent e) {
     final k = debugKeyOf(e.logicalKey);
     if (k == null) return false;

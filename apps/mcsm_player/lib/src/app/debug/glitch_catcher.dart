@@ -3,7 +3,7 @@
 // was drawn, with the UI scenes blended over it) is read back and compared
 // with the frames shown before and after it. A frame with a bright patch
 // that neither neighbour has, while the neighbours agree with each other, is
-// a one-frame artefact (the white triangles of 2026-11-01): the three frames
+// a one-frame artefact (such as GPU-race triangles): the three frames
 // and a mask of the flagged pixels go to `<run>/caught/`, one line each in
 // `caught.jsonl`. F12 and F7 re-render or scrub what the game state gives;
 // this keeps what was actually drawn, GPU races included.

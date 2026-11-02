@@ -59,7 +59,7 @@ class _ScenePainter extends CustomPainter {
     lap('paint.sceneUpdate');
     final ratio =
         WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio;
-    // The game's screen (0x489720), with black bars around it.
+    // The game's screen, with black bars around it.
     final vp = viewportOf(size);
     canvas.drawRect(
       Offset.zero & size,

@@ -1,5 +1,5 @@
-// `mcsm_player --gpu-bench`: what one Flutter GPU draw costs on the UI thread
-// (perf phase D, docs/superpowers/plans/2026-10-15-perf-d-draw-cost.md).
+// `mcsm_player --gpu-bench`: what one Flutter GPU draw costs on the UI
+// thread.
 // Synthetic draws into a small offscreen target, timed on the CPU: the base
 // cost of a draw, of each binding the engine re-sends at every draw, of each
 // bind call, and of a pipeline switch. Prints a table and exits.

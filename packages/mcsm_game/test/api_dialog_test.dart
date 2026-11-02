@@ -249,8 +249,9 @@ void main() {
   // A Choices child shipped without user props (env_wildernessMine
   // b1dbcd3130cfacc1, whose text sits on its Conditional's cases) reads the
   // Choice class defaults, so GameDialog's InRange("Choice - Index") gets 0
-  // and builds the round [INFERRED from the original's 4-choice round and
-  // the footage; contradicts 0x710960, open]. Nodes stay at 0 values.
+  // and builds the round [INF from the original's 4-choice round and the
+  // footage; see formats/telltale/engine-api/dialog.md, "User props of an
+  // object"]. Nodes stay at 0 values.
   test(
     'DlgGetObjUserPropsValue: a prop-less choice reads the Choice defaults',
     () {
@@ -288,9 +289,10 @@ void main() {
     },
   );
 
-  // REPORT-dlgnodes Q2 (0x70df80): a node's children as node tables, keyed
-  // 1..n (PreChoice/PostChoice by name), visible ones only on request; nil
-  // for a child start or no children.
+  // A node's children as node tables, keyed 1..n (PreChoice/PostChoice by
+  // name), visible ones only on request; nil for a child start or no
+  // children (see formats/telltale/dialog-choices.md, "Child nodes and
+  // choice display props").
   test('DlgNodeGetChildNodes: the children as node tables, else nil', () {
     f.run('''
       local t = DlgNodeGetChildNodes("t", "dlg_id: 21", true)
@@ -305,9 +307,9 @@ void main() {
     expect(f.out, ['2 dlg_id: 80 dlg_id: 81 true t.dlog', '2 nil nil nil']);
   });
 
-  // Q3 (0x7119a0): per linked, visible choice whose chain reaches an
-  // Exchange, Logic or Choices node (class-flag bit 0), the presentation
-  // keys of the choice and the nodes it passes, typed; nil when none.
+  // Per linked, visible choice whose chain reaches an Exchange, Logic or
+  // Choices node (class-flag bit 0), the presentation keys of the choice and
+  // the nodes it passes, typed; nil when none.
   test('DlgChoicesGetDisplayProps: the choices\' presentation props by id', () {
     f.run('''
       local p = DlgChoicesGetDisplayProps("t", "dlg_id: 21")
@@ -335,9 +337,9 @@ void main() {
       expect(f.log, isEmpty);
       // Choice 81 links to a Text node (class-flag word 0x54, bit 0 clear)
       // that leads nowhere: registration's Evaluation A finds no bit-0 node,
-      // so the exe doesn't register it [EXE 0x7c0e05] (as
-      // DlgChoicesGetDisplayProps leaves it out above). Before fix-ep108 the
-      // port registered every visible choice and listed it with no text.
+      // so the exe doesn't register it (see formats/telltale/
+      // dialog-choices.md, "Evaluation A"), as DlgChoicesGetDisplayProps
+      // leaves it out above.
       expect(f.out, ['1 dlg_id: 80 Hello there Pick {Sad}me t.dlog number']);
     },
   );

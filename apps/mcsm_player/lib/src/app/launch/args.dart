@@ -90,25 +90,26 @@ class PlayerArgs {
   final bool autopilotPad;
 
   /// `--pad=on|off`: read the host's game pads (SDL) and hand them to the
-  /// game as the exe's DirectInput pad (docs/formats/engine-api.md "Game
-  /// pads"). On by default, off by default for an unattended run
-  /// (`--background=on`), which must not take the user's pad.
+  /// game as the exe's DirectInput pad (see
+  /// formats/telltale/engine-api/input.md, "Game pads"). On by default, off
+  /// for an unattended run (`--background=on`), which must not take the
+  /// pad of whoever plays.
   final bool pad;
 
   /// `--render-quality=<1-9>`: the value S1's Project.lua passes to
   /// `RenderSetCurQualityLevel` in place of the prefs' "Render Quality"
-  /// (7–9 the top level, 1–6 the lower one; docs/formats/visual.md "Render
-  /// Quality"), without touching the prefs. Null: the prefs decide (the
+  /// (7–9 the top level, 1–6 the lower one; see
+  /// formats/telltale/visual/post.md, "Render Quality"), without touching the prefs. Null: the prefs decide (the
   /// store's value, else 7), so captures without a store draw the top level.
   final int? renderQuality;
 
   /// `--aa=game|smaa|fxaa|off`: the frame's final anti-aliasing in place of
   /// the game's choice (the prefs' "FX anti-aliasing" and the render quality
-  /// level, 0x66c8f0; docs/formats/visual.md "Anti-aliasing"). Null (game):
+  /// level; see formats/telltale/visual/post.md, "Anti-aliasing"). Null (game):
   /// the game decides — SMAA at the top level, as the shipped PC game.
   final String? aa;
 
-  /// `--mixer=native|dart` (spec 2026-10-16-native-mixer-design.md): the
+  /// `--mixer=native|dart`: the
   /// audio renders in the native mixer (default: off the Dart heap, in the
   /// output device's callback in real time) or in mcsm_audio's Dart engine
   /// (the reference). Both render the same bits.
@@ -133,10 +134,9 @@ class PlayerArgs {
   final bool sharedTargets;
 
   /// The glow mask as the exe draws it, over the frame's depth prepass with
-  /// only the glow items (`--glow-mask=prepass`, the default since
-  /// 2026-10-24 on the user's word; macOS, where the occlusion pass draws the
-  /// prepass), or every opaque item into the mask's own depth (`own`, the
-  /// port's earlier mask; mcsm_look_scene TtGlow.maskOverPrepass).
+  /// only the glow items (`--glow-mask=prepass`, the default; macOS, where
+  /// the occlusion pass draws the prepass), or every opaque item into the
+  /// mask's own depth (`own`; mcsm_look_scene TtGlow.maskOverPrepass).
   final bool glowMaskOverPrepass;
 
   /// Retained draws for the shadow occlusion pass (`--retained=on`, the
@@ -147,7 +147,7 @@ class PlayerArgs {
 
   /// `--gc=paced` (the default): the Dart VM runs no idle-time collections
   /// (frames run at its normal thresholds; idle time is let through only
-  /// while GPU memory awaiting finalization grows: gc_pacing.dart, perf4);
+  /// while GPU memory awaiting finalization grows: gc_pacing.dart);
   /// `--gc=vm` leaves it to the VM's own policy.
   final bool gcPaced;
 
@@ -170,13 +170,12 @@ class PlayerArgs {
   /// (measuring the audio path in an unattended run without sound).
   final bool audioMuted;
 
-  /// `--preload=on|off` (spec 2026-10-15-audio-preload-design.md): real
-  /// time decodes the audio the game's preload signals reach ahead of play
-  /// into a scene-scoped cache (on, the default); off plays as before
-  /// (decodes at first play). Captures never preload.
+  /// `--preload=on|off`: real time decodes the audio the game's preload
+  /// signals reach ahead of play into a scene-scoped cache (on, the
+  /// default); off decodes at first play. Captures never preload.
   final bool preload;
 
-  /// `--snapshots=on|off|read|write` (spec 2026-10-29-state-snapshots):
+  /// `--snapshots=on|off|read|write`:
   /// [snapshotRead] — a `--start-at=t:` along a recording starts from the
   /// latest of its run's snapshots before the target instead of the
   /// route's start; [snapshotWrite] — a recording run writes the game's
@@ -188,7 +187,7 @@ class PlayerArgs {
   /// Whether `--snapshots` was given (a capture writes only then).
   final bool snapshotWriteAsked;
 
-  /// `--sim` (perf plan C2): where the game simulation runs — `isolate`
+  /// `--sim`: where the game simulation runs — `isolate`
   /// (its own isolate, real time's default: its tick overlaps the paint) or
   /// `inline` (this isolate, a capture's default and the fallback).
   final String sim;
@@ -223,15 +222,15 @@ class PlayerArgs {
 
   /// `--dump-at=<t>`: the sim writes an F12-like dump (state and route, no
   /// screenshot) under the run directory at the frame that reaches t, e.g.
-  /// to check a route's replay against a user's dump (real time).
+  /// to check a route's replay against a reported dump (real time).
   final double? dumpAt;
 
-  /// The user store on disk (`--saves`, save/load spec R1): real time
+  /// The user store on disk (`--saves`): real time
   /// defaults to `<data>/saves/default`, captures to none; `off` is none
   /// (the store lives in memory).
   final String? saves;
 
-  /// A debug save to open (`--load=<runs/…/saves/n>`, spec R4): its run's
+  /// A debug save to open (`--load=<runs/…/saves/n>`): its run's
   /// start, fast-forwarded to its time along its route.
   final String? load;
 
@@ -248,13 +247,13 @@ class PlayerArgs {
       input == null;
 
   /// How the UI draws (`--ui`): `assets` (the UI scenes' own meshes,
-  /// REPORT-ui-from-assets) or `overlay` (the placeholder 2D overlay);
+  /// or `overlay` (the placeholder 2D overlay);
   /// null: assets when the slice has UI scenes' .fscene files.
   final String? ui;
 
   /// Where the game starts (`--start`): `episode` (a new game: the
-  /// prologue, episode M0 R8), `continue` (the store's latest save, as the
-  /// main menu's Continue; save/load spec R2) or `treehouse` (the slice
+  /// prologue), `continue` (the store's latest save, as the
+  /// main menu's Continue) or `treehouse` (the slice
   /// seed); null: an episode slice starts the episode, others the
   /// treehouse.
   final String? start;
@@ -286,10 +285,10 @@ class PlayerArgs {
 
   /// A debug view instead of the runtime's camera: eye and target in the
   /// Telltale world frame, vertical field of view in degrees (e.g. a sun
-  /// check, plan 3g Task 6); null: the scene's cameras.
+  /// check); null: the scene's cameras.
   final ({List<double> eye, List<double> target, double fovDegrees})? camera;
 
-  /// The glow render feature (REPORT-glow §3.2: feature 4, on on PC);
+  /// The glow render feature (feature 4, on on PC);
   /// `--glow=off` for comparisons.
   final bool glow;
 
@@ -304,7 +303,7 @@ class PlayerArgs {
   final int? seed;
 
   /// Fast-forward to this target before playing (`chore:<name>`,
-  /// `line:<text>`, `t:<seconds>`; debug tools spec R6–R7).
+  /// `line:<text>`, `t:<seconds>`).
   final String? startAt;
 
   /// The input that reaches [startAt]: a recording (`.jsonl`, a run's
@@ -312,7 +311,7 @@ class PlayerArgs {
   final String? route;
 
   /// `--profile=<dir>`: per-frame phase timings and a summary
-  /// (debug/profiler.dart; perf spec R2).
+  /// (debug/profiler.dart).
   final String? profile;
 
   /// `--background=on` (tool/run.sh): an unattended run; the window never

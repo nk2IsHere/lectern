@@ -1,7 +1,8 @@
 part of 'session.dart';
 
 extension GameSessionFrame on GameSession {
-  /// The trigger update (0x6d83a0, frame step 18, after the NavCams).
+  /// The trigger update (frame step 18, after the NavCams; see formats/
+  /// telltale/engine-api/frame.md, "The frame").
   void updateTriggers() {
     placeStamp++;
     for (final t in [...triggers]) {
@@ -9,7 +10,7 @@ extension GameSessionFrame on GameSession {
     }
   }
 
-  /// NavCam::UpdateAll (0x815a70, frame step 18): an active NavCam (the
+  /// NavCam::UpdateAll (frame step 18): an active NavCam (the
   /// scene camera, or "Always Active") updates; an inactive one pauses and,
   /// with "Reset on Activate", snaps when it next updates.
   void updateNavCams() {
@@ -72,8 +73,8 @@ extension GameSessionFrame on GameSession {
     onPhase?.call(p);
   }
 
-  /// One frame (0x655f90; REPORT-engine Q1). [step] replaces the frame's
-  /// dt.
+  /// One frame (see formats/telltale/engine-api/frame.md, "The frame").
+  /// [step] replaces the frame's dt.
   void tick([double? step]) {
     if (step != null) dt = step;
     onTick?.call(dt);
@@ -111,10 +112,10 @@ extension GameSessionFrame on GameSession {
     _step('scenes');
     scenes.process(dt);
     _step('agentSetup');
-    // Step 9's 0x4ee940 (0x6561d0): agents still queued, i.e. made while
-    // the last queued agent of an activation's pass was set up; returns at
-    // once on an empty queue (agents made outside a pass are set up inside
-    // AgentCreate).
+    // Step 9's agent setup: agents still queued, i.e. made while the last
+    // queued agent of an activation's pass was set up; returns at once on an
+    // empty queue (agents made outside a pass are set up inside AgentCreate;
+    // see formats/telltale/engine-api/scenes.md, "Agent setup order").
     scenes.runSetup();
     _step('saveLoad');
     _processResetGame();
@@ -134,7 +135,7 @@ extension GameSessionFrame on GameSession {
     _checkCameras();
     _step('navcams');
     updateNavCams();
-    // Mover::UpdateAll (0x7dba80) between the NavCams and the triggers:
+    // Mover::UpdateAll between the NavCams and the triggers:
     // the nodes hold this frame's chore placement for everything after
     // (triggers, dialogs, WalkAnimators, EnginePostUpdate's cut detector).
     _step('movers');
@@ -162,7 +163,7 @@ extension GameSessionFrame on GameSession {
     dlg.update();
     if (preloader case final p?) _lookAhead(p);
     runtime.idle.step(dt);
-    // WalkAnimator::UpdateAll (step 20, 0x6dc1c0).
+    // WalkAnimator::UpdateAll (step 20).
     for (final wa in [...walkAnimators.values]) {
       if (!wa.agent.alive) {
         walkAnimators.remove(wa.agent)?.dispose();
@@ -179,8 +180,8 @@ extension GameSessionFrame on GameSession {
     flush();
     _step('render');
     runtime.finishWorld();
-    // The layout of drawn texts resolves pending dialog text (0x9bc0e0;
-    // the per-frame caller is INFERRED): shown agents of shown UI scenes.
+    // The layout of drawn texts resolves pending dialog text (the per-frame
+    // caller is [INF]): shown agents of shown UI scenes.
     for (final t in [...texts.values]) {
       final a = t.agent;
       if (t.dirty &&
@@ -207,7 +208,7 @@ extension GameSessionFrame on GameSession {
   int _creationRank(String agent) =>
       scenes.findAgent(agent)?.serial ?? 0x7fffffff;
 
-  /// A property-callback flush (0x42d460): Lua callbacks run as new threads
+  /// A property-callback flush: Lua callbacks run as new threads
   /// with the key Symbol and the value re-read now.
   void flush() => runtime.props.flush(runKeyCallback);
 

@@ -115,8 +115,8 @@ class PlayerApp extends StatefulWidget {
   final DebugState debug;
 
   /// "Restart at": a new session along a route to [target] (PlayerHost);
-  /// with a `start`, a new session that starts so (the panel's Continue,
-  /// save/load spec R5) and no target.
+  /// with a `start`, a new session that starts so (the panel's Continue)
+  /// and no target.
   final void Function(
     String? target,
     ({
@@ -146,7 +146,7 @@ class _PlayerAppState extends State<PlayerApp>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final Ticker _ticker;
 
-  /// The VM's collections at its normal thresholds only (perf4).
+  /// The VM's collections at its normal thresholds only.
   late final _gc = GcPacing(
     enabled: widget.gcPaced,
     pressure: () => GpuMemory.totalBytes,
@@ -234,7 +234,7 @@ class _PlayerAppState extends State<PlayerApp>
     _panelSet(() {});
   }
 
-  // --- Saves (save/load spec R4–R5) ------------------------------------------
+  // --- Saves ----------------------------------------------------------------
   String? _lastSave;
 
   /// The panel's save lists, rescanned at most every 2 s.
@@ -429,7 +429,7 @@ class _PlayerAppState extends State<PlayerApp>
     s.sim.post(FocusOp(_windowFocused || s.sim.scripted));
   }
 
-  /// The input gate follows the window's focus (REPORT-input headline 8).
+  /// The input gate follows the window's focus.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _windowFocused = state == AppLifecycleState.resumed;
@@ -442,7 +442,7 @@ class _PlayerAppState extends State<PlayerApp>
   /// the input gate regardless).
   bool _windowFocused = true;
 
-  // --- Input: Flutter events → the exe's engine events (REPORT-input Q2) ---
+  // --- Input: Flutter events → the exe's engine events ---
   Size _size = Size.zero;
 
   /// The device size the game was last told (WindowOp).
@@ -475,12 +475,8 @@ class _PlayerAppState extends State<PlayerApp>
       setState(() => _showLog = !_showLog);
       return KeyEventResult.handled;
     }
-    // P, [ and 1–8 belong to the player (no S1 input map binds them); the
-    // speed keys only while the panel is open. Bare digits had set the game
-    // to 2–5× in play: a finger slipping from W/A/S/D onto 3 or 4 sped
-    // scenes up three- and fourfold until 1 was pressed (run
-    // 20261027-213511: route dt 3× the frame's from 4660.6 to 4669 s, 5×
-    // from 1935 s, 3–4× from 5851 s; the user's "incredibly sped up" scenes).
+    // P, [ and 1–8 are the player's (no S1 input map binds them). Speed keys
+    // work only while the panel is open, so a stray digit can't change speed.
     if (playerKeyOf(e.logicalKey, panelOpen: _panel) case final k?) {
       if (e is KeyDownEvent || (k.step && e is KeyRepeatEvent)) {
         if (k.speed case final v?) {
@@ -500,7 +496,7 @@ class _PlayerAppState extends State<PlayerApp>
       'kind': e.runtimeType.toString(),
     });
     if (vk == null) return KeyEventResult.ignored;
-    // Auto-repeat is dropped (0x9f1b72).
+    // Auto-repeat is dropped, as the exe's window procedure does.
     if (e is KeyDownEvent) {
       sim
         ..post(KeyOp(vk, true))
@@ -542,8 +538,8 @@ class _PlayerAppState extends State<PlayerApp>
     _lastUs = us;
     if (last != null) _gaps.add((us - last) / 1000);
     final wall = frameDt(last == null ? 0 : (us - last) / 1e6);
-    // The exe's frame dt from the wall clock (0x5ab110); the audio follows
-    // the game, never the other way round (REPORT-engine).
+    // The exe's frame dt from the wall clock; the audio follows the game,
+    // never the other way round.
     final audible = s.audioTime;
     final dt = wall;
     final until = widget.until;
@@ -570,7 +566,7 @@ class _PlayerAppState extends State<PlayerApp>
         await s.step(gameDt);
       } catch (e) {
         if (!mounted) return;
-        // The sim died (perf spec R5 C-f): its error shows, the panel stays
+        // The sim died: its error shows, the panel stays
         // live (restart from it).
         _simError = s.simError ?? '$e';
         widget.log?.call('sim stopped: $_simError');

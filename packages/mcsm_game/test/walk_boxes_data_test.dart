@@ -9,8 +9,8 @@ import 'package:test/test.dart';
 
 import 'support/slice.dart';
 
-/// The treehouse walk box against the research's model of the exe's code
-/// (REPORT-freewalk Q1; sp4e/A/wbox_ref.py, example_paths.txt).
+/// The treehouse walk box against a model of the exe's code (see
+/// formats/telltale/engine-api/walking.md, "Walk boxes").
 void main() {
   final f = File('$slicePath/json/wbox/adv_forestTreeHouse.wbox.json');
   final skip = f.existsSync() ? false : 'no walk box at ${f.path}';

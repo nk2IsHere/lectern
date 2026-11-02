@@ -1,8 +1,8 @@
 // Footsteps2: the engine module that plays a character's footsteps from its
-// feet (docs/formats/audio.md "Footsteps"). Made at agent setup for agents
-// whose props inherit module_footsteps2.prop (0x805810, AgentModules_Setup
-// 0x56ea89, just before the WalkAnimator); a Periodic, so it updates in the
-// frame's Periodic step, newest first (Update 0x804fb0).
+// feet (see formats/telltale/sound-runtime.md, "Footsteps (Footsteps2)").
+// Made at agent setup for agents whose props inherit module_footsteps2.prop
+// (AgentModules_Setup, just before the WalkAnimator); a Periodic, so it
+// updates in the frame's Periodic step, newest first.
 import 'package:mcsm_runtime/mcsm_runtime.dart' show FootstepSound;
 import 'package:mcsm_snap/mcsm_snap.dart';
 
@@ -11,19 +11,19 @@ import '../scenes/scenes.dart';
 import '../session/session.dart';
 import '../util/math3d.dart' show Vec;
 
-/// One foot (0x804b10's monitor: the foot node and whether it is down).
+/// One foot (a monitor: the foot node and whether it is down).
 class _Foot {
   _Foot(this.node);
 
   /// The foot node's Symbol (a skeleton joint of the agent).
   final String node;
 
-  /// A new monitor starts down (0x8050fd), so a foot first has to rise
+  /// A new monitor starts down, so a foot first has to rise
   /// above the max height.
   bool down = true;
 }
 
-/// One agent's Footsteps2 (object of 0x90 bytes, ctor 0x8051f0).
+/// One agent's Footsteps2 (an object of 0x90 bytes).
 class Footsteps2 {
   Footsteps2(this.session, this.agent);
 
@@ -73,19 +73,19 @@ class Footsteps2 {
     _ => '',
   };
 
-  /// The Periodic update (0x804fb0: each monitor, 0x804b10). False once the
-  /// agent is gone (the module goes with it).
+  /// The Periodic update: each monitor. False once the agent is gone (the
+  /// module goes with it).
   bool update() {
     if (!agent.alive) return false;
     _syncFeet();
     if (_feet.isEmpty) return true;
-    // 0x804b4b: nothing while the frame's dt × the agent's scene time scale
+    // Nothing while the frame's dt × the agent's scene time scale
     // (agent +0x54 → +0x20) is below 1e-6 (a paused scene).
     if (session.dt * agent.scene.timeScale < 1e-6) return true;
     final minH = _float(_minHeight, 0.05), maxH = _float(_maxHeight, 0.075);
     for (final f in _feet) {
       // The foot's height in the agent's frame: its world position taken
-      // into the agent node's world transform (0x4ebdf0), i.e. the joint's
+      // into the agent node's world transform, i.e. the joint's
       // position under the agent root, from the last drawn pose.
       final m = session.runtime.world.jointLocal(agent.name, f.node);
       if (m == null) continue;
@@ -100,8 +100,8 @@ class Footsteps2 {
     return true;
   }
 
-  /// Foot Nodes' key callback (0x804fe0): the monitors are rebuilt, each
-  /// down, for the nodes the agent has (0x4eeed0).
+  /// Foot Nodes' key callback: the monitors are rebuilt, each down, for the
+  /// nodes the agent has.
   void _syncFeet() {
     final v = _get(_footNodes);
     final nodes = [for (final e in (v is List ? v : const [])) _sym(e)];
@@ -116,11 +116,10 @@ class Footsteps2 {
     }
   }
 
-  /// The footstep material under the agent (0x804940): the scene's
-  /// `Footstep Walk Boxes` (scene +0x138, 0x805bd0); when the nearest-point
-  /// query from the agent's world position (0x4eba70; 0x6c50b0 with radius
-  /// 0.1 and height −1) lands exactly on a tri, the material of the tri
-  /// FindTri (0x6c56a0) gives there; else 1 (the default).
+  /// The footstep material under the agent: the scene's `Footstep Walk
+  /// Boxes` (scene +0x138); when the nearest-point query from the agent's
+  /// world position (radius 0.1, height −1) lands exactly on a tri, the
+  /// material of the tri FindTri gives there; else 1 (the default).
   int _material() {
     final name = GameSession.handleFile(
       session.agentProps(agent.scene.name).get(_footstepBoxes)?.value,
@@ -135,10 +134,9 @@ class Footsteps2 {
 
   static final _footstepBoxes = symbolOfLua('Footstep Walk Boxes');
 
-  /// 0x804940 → 0x8046a0: the selected bank when the bank map has it, else
-  /// the default bank; with a material other than 1 the bank's `mMaterialMap`
-  /// entry for it, else (material 1, or none in the map) the bank's own
-  /// event. Ep105–108 scenes carry footstep walk boxes and banks with
+  /// The selected bank when the bank map has it, else the default bank;
+  /// with a material other than 1 the bank's `mMaterialMap` entry for it,
+  /// else (material 1, or none in the map) the bank's own event. Ep105–108 scenes carry footstep walk boxes and banks with
   /// material entries (Ep107's lab: glass, material 17 → `fs_glass_Jesse`).
   void _play(_Foot f) {
     final selected = _sym(_get(_selected));

@@ -1,4 +1,5 @@
-// Agent transforms and attachments (REPORT-api-rest B). Setters write the
+// Agent transforms and attachments (see formats/telltale/engine-api/
+// agents.md, "Transforms and math"). Setters write the
 // node at once and no property; getters read the world through the parents.
 // A bone-node parent places the child at that bone as posed now
 // (GameAgent.world); a node argument (FindNode) reads the bones as posed.
@@ -19,11 +20,11 @@ import 'math.dart';
 final _location = symbolOfLua('Scene: Location Info');
 
 /// The agent's skeleton node [name] (its name or Symbol, as FindNode
-/// 0x690710 compares joint Symbols) in the agent's space as posed now
-/// (joints the pose lacks at rest), or null without a skeleton or such a
-/// joint. The node FindNode returns is the joint's live node (+0x60), so
-/// its transform is the animated one (docs/formats/visual.md, sample
-/// point; [ORACLE] Maya's wrist_R moves with her animation).
+/// compares joint Symbols) in the agent's space as posed now (joints the
+/// pose lacks at rest), or null without a skeleton or such a joint. The
+/// node FindNode returns is the joint's live node (+0x60), so its transform
+/// is the animated one (see formats/telltale/engine-api/walking.md, "The
+/// look-at node") [ORACLE Maya's wrist_R moves with her animation].
 (Vec, Quat)? _findNode(GameSession s, GameAgent a, String name) {
   if (name.isEmpty || a.data.skeleton == null) return null;
   final m = s.runtime.world.jointLocal(a.name, name);
@@ -33,7 +34,7 @@ final _location = symbolOfLua('Scene: Location Info');
   return (Vec(t.x, t.y, t.z), Quat(q.x, q.y, q.z, q.w));
 }
 
-/// A node's offset from [a]'s root (FindNode 0x690710: the bones as posed,
+/// A node's offset from [a]'s root (FindNode: the bones as posed,
 /// then the additional nodes), or null.
 Vec? nodeOffset(GameSession s, GameAgent a, String name) =>
     _findNode(s, a, name)?.$1 ?? a.additionalNodes[name.toLowerCase()];
@@ -76,12 +77,12 @@ void bindTransformApi(LuaContext ctx) {
     if (a == null) return pushV(L, null);
     final (wp, wq) = a.world;
     if (node.isEmpty) return pushV(L, wp);
-    // FindNode (0x690710): the bones, then the additional nodes.
+    // FindNode: the bones, then the additional nodes.
     final r = nodeOffset(s, a, node);
     if (r == null) s.log('ScriptError: AgentGetWorldPos: no node $node');
     return pushV(L, r == null ? null : wp + wq.rotate(r));
   });
-  // AgentDistanceToAgent (0x7856e0): both agents' world positions (each
+  // AgentDistanceToAgent: both agents' world positions (each
   // node's world transform brought up to date first), then sqrtss of
   // (dy² + dx²) + dz² of the first minus the second, in float32; 0 when
   // either agent is missing. Ep103's CombatCreeperAI.lua is the caller.
@@ -173,7 +174,7 @@ void bindTransformApi(LuaContext ctx) {
     final (wp, wq) = a.world;
     return pushV(L, wq.conj.rotate(vec(L, 2) - wp));
   });
-  // AgentRotateToLocal (0x7874b0): conj(worldQuat)·v.
+  // AgentRotateToLocal: conj(worldQuat)·v.
   b('AgentRotateToLocal', (L) {
     final a = agent(L);
     if (a == null) return pushV(L, null);
@@ -222,9 +223,9 @@ void bindTransformApi(LuaContext ctx) {
     L.push(f32(-f32(libm.asin(n.y)) * radToDeg));
     return 2;
   });
-  // AgentGetLookAtPosition (0x756800): "Look-at Target Node Name", else
-  // nil; a skeleton, else nil; the node found or created
-  // (FindOrCreateAdditionalNode 0x6916a0) → its world position.
+  // AgentGetLookAtPosition: "Look-at Target Node Name", else nil; a
+  // skeleton, else nil; the node found or created
+  // (FindOrCreateAdditionalNode) → its world position.
   b('AgentGetLookAtPosition', (L) {
     final a = agent(L);
     if (a == null) return pushV(L, null);
@@ -253,7 +254,8 @@ void bindTransformApi(LuaContext ctx) {
     return 1;
   });
 
-  // --- Attachments (0x4ed470): through the runtime Location Info ---------
+  // --- Attachments: through the runtime Location Info (see formats/telltale/
+  // scene.md, "One attach channel") -----------------------------------------
 
   void attach(GameAgent child, GameAgent? parent, int node, bool keepWorld) {
     final rt = s.runtime.agentRuntimeSet(child.name, entry: child.data);
@@ -264,8 +266,8 @@ void bindTransformApi(LuaContext ctx) {
       // Kept in world space under the new frame: the node's when attached to
       // a node. WeaponRanged.lua attaches a hit arrow to the target's "root"
       // bone, reads its place there back and clamps it; measured against the
-      // agent's own frame the arrow kept a position that, under the bone,
-      // floated beside the witch (Ep104 run 20261024-201458 dump 5).
+      // agent's own frame the arrow would float beside the target under the
+      // bone.
       final (cp, cq) = child.world;
       final pw = parent?.nodeFrame(node) ?? (Vec.zero, Quat.identity);
       pos = pw.$2.conj.rotate(cp - pw.$1);
@@ -288,7 +290,7 @@ void bindTransformApi(LuaContext ctx) {
         'mTrans': [pos.x, pos.y, pos.z],
       },
     });
-    // The Location Info key callback (0x4ebfa0) re-parents the node now;
+    // The Location Info key callback re-parents the node now;
     // the agent props' pending callback runs here too, so a later flush
     // doesn't re-apply this transform over Lua's next moves.
     child
@@ -297,15 +299,14 @@ void bindTransformApi(LuaContext ctx) {
       ..localQuat = quat;
     s.runtime.props.flushSet(rt, s.runKeyCallback);
     s.runtime.props.flushKey(s.propsOf(child), _location, s.runKeyCallback);
-    // 0x4ed470 moves the node itself, so the world model (the port's
-    // mirror of the node tree) records the attachment now, also for an
+    // AgentAttach moves the node itself, so the world model (our mirror of
+    // the node tree) records the attachment now, also for an
     // agent not set up yet, whose Location Info key has no callback: a
     // target GenerateLookAtTargets makes and attaches inside its owner's
     // setup is set up only at the end of the pass (SceneManager.setUp), and
     // the owner's face chore holds it at face height from the first frame
-    // [ORACLE 2026-11-02, Wine oracle, ep107d: Ep107 Town Excavated Dawn's
-    // first active frame has every obj_lookAtTownsperson<n> at (0, 1.7979,
-    // 1.5) under its owner].
+    // [ORACLE ep107 Town Excavated Dawn: the first active frame has every
+    // obj_lookAtTownsperson<n> at (0, 1.7979, 1.5) under its owner].
     if (LocationInfo.parse(rt.get(_location)?.value) case final li?) {
       s.runtime.world.noteLocation(
         child.name,
@@ -369,8 +370,8 @@ void bindTransformApi(LuaContext ctx) {
         if (c.alive) c,
       // A skeletal agent's root bone nodes hang under its node, owned by the
       // agent, attached at creation (so last, the list being newest-first).
-      // INFERRED (REPORT-api-rest open 6): the shipped QuickTimeEvent_UI
-      // does ipairs(AgentGetChildren(<skinned arrow>)) with no nil check.
+      // [INF] The shipped QuickTimeEvent_UI does
+      // ipairs(AgentGetChildren(<skinned arrow>)) with no nil check.
       if (a != null) ...List.filled(rootJoints(a), a),
     ];
     if (kids.isEmpty) {
@@ -384,9 +385,10 @@ void bindTransformApi(LuaContext ctx) {
     L.push(t);
     return 1;
   });
-  // AgentGetAttachments (0x77f1e0): the attached agents breadth-first, as
-  // a table — empty without attachments (0x77f310 creates it whatever the
-  // walk found); nil only without an agent.
+  // AgentGetAttachments: the attached agents breadth-first, as a table,
+  // empty without attachments (the table is made whatever the walk found);
+  // nil only without an agent (see formats/telltale/engine-api/agents.md,
+  // "Other agent calls").
   b('AgentGetAttachments', (L) {
     final a = agent(L);
     L.setTop(0);
@@ -408,7 +410,8 @@ void bindTransformApi(LuaContext ctx) {
     return 1;
   });
 
-  // --- Scene AgentInfo bindings (0x73e380, 0x73b000, 0x73bbf0) ------------
+  // --- Scene AgentInfo bindings (see formats/telltale/engine-api/scenes.md,
+  // "Open, add and remove") -------------------------------------------------
 
   b('SceneCaptureAgentInfo', (L) {
     final a = ctx.toAgent(L.arg(2));

@@ -19,7 +19,7 @@ bool gpuAvailable() {
 
 int byte(double v) => (v.clamp(0.0, 1.0) * 255).round();
 
-/// The scene post keys on the GPU (research/2026-10-14/postfx): FX Color in
+/// The scene post keys on the GPU: FX Color in
 /// TtMesh (VAR_COLOR_CORRECTION) and the FX_PostColor pass, against
 /// mcsm_look's maths, in the macOS app:
 /// `flutter test integration_test/look_post_fx_test.dart -d macos`.

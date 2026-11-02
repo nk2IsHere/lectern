@@ -55,7 +55,7 @@ class _SessionNodes implements AgentNodes {
     final a = _live(agent);
     if (a == null) return null;
     // Straight from the node's lists (the same values localPos/localQuat
-    // wrap; perf4: two fewer objects per read).
+    // wrap; two fewer objects per read).
     final p = a.position, q = a.rotation;
     return JointValue(
       Quaternion(q[0], q[1], q[2], q[3]),
@@ -73,7 +73,8 @@ class _SessionNodes implements AgentNodes {
   }
 }
 
-/// How the PC cursor draws (REPORT-ui-traces (d)): a [size]² window-pixel
+/// How the PC cursor draws (see formats/telltale/engine-api/input.md,
+/// "Cursor"): a [size]² window-pixel
 /// quad whose top-left is (mouse x + [offsetX], mouse y − [offsetY]),
 /// tinted by [color] (RGBA), no depth, after every scene.
 class CursorLook {
@@ -92,8 +93,8 @@ class CursorLook {
   final List<double> color;
 }
 
-/// One agent's slot-0 texture instances as the Shader* calls left them
-/// (docs/formats/visual.md: 0x7386d0, 0x73a7c0, 0x73a950, 0x7383c0): an
+/// One agent's slot-0 texture instances as the Shader* calls left them (see
+/// formats/telltale/visual/materials.md, "Shader texture overrides"): an
 /// instance is known by its own (original) texture stem.
 class TextureOverrides {
   final _by = <String, String>{};

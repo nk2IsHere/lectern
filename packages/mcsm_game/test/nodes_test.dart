@@ -65,12 +65,13 @@ void main() {
     expect(f.out, ['2 3 4']);
   });
 
-  // The scene's "Chore" camera layer (REPORT-property-restore Q7): pushed
-  // while a chore with the scene agent plays, in front of the Lua layer; its
-  // camera is what "Active Camera" ("<chore>:<cam>") names. Its add, at the
-  // play, fires the camera-change callbacks with the current camera (the
-  // second "changed cam1"). When the layer goes while it held the current
-  // camera, that frame's render is skipped.
+  // The scene's "Chore" camera layer: pushed while a chore with the scene
+  // agent plays, in front of the Lua layer; its camera is what "Active
+  // Camera" ("<chore>:<cam>") names. Its add, at the play, fires the
+  // camera-change callbacks with the current camera (the second "changed
+  // cam1"). When the layer goes while it held the current camera, that
+  // frame's render is skipped (see formats/telltale/engine-api/scenes.md,
+  // "The Chore camera layer").
   test(
     'a scene chore\'s Active Camera outranks the Lua layer while it plays; its end skips one render',
     () {
@@ -100,8 +101,8 @@ void main() {
     },
   );
 
-  // 0x49b7c3: the skip comes with the layer's removal, wherever in the
-  // frame the chore goes (a dialog node ending it after the camera step).
+  // The skip comes with the layer's removal, wherever in the frame the chore
+  // goes (a dialog node ending it after the camera step).
   test(
     'a chore camera killed late in the frame skips that frame\'s render',
     () {
@@ -133,8 +134,9 @@ void main() {
     expect(f.out, ['cam1']);
   });
 
-  // A camera's "Camera Push" key (0x5f8300): true pushes it on its scene's
-  // layer (0x49bd20 → Push), false pops it (0x49bda0) — at setup too.
+  // A camera's "Camera Push" key: true pushes it on its scene's layer, false
+  // pops it — at setup too (see formats/telltale/engine-api/dialog.md, "UI
+  // cameras").
   test('"Camera Push" pushes a camera at setup and pops it when cleared', () {
     f.run('function ui_test() end SceneAdd("ui_test")');
     f.tick();
@@ -156,9 +158,9 @@ void main() {
     expect(f.out, ['nil']);
   });
 
-  // An empty value clears the "Chore" layer's camera (0x49fb20): the Lua
-  // layer shows while the chore still plays, and its later end skips no
-  // render (the layer no longer held the current camera).
+  // An empty value clears the "Chore" layer's camera: the Lua layer shows
+  // while the chore still plays, and its later end skips no render (the
+  // layer no longer held the current camera).
   test(
     'an empty Active Camera falls back to the Lua layer; the log follows',
     () {

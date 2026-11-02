@@ -1,8 +1,7 @@
 import 'package:hooks/hooks.dart';
 import 'package:mcsm_cargo/mcsm_cargo.dart';
 
-/// Builds the package's native library (native/mixer, Rust:
-/// docs/memory/decision-native-rust.md): the minimp3 + stb_vorbis decoders
+/// Builds the package's native library (native/mixer, Rust): the minimp3 + stb_vorbis decoders
 /// (vendored C its build.rs compiles), the decoded-audio cache, background
 /// decodes and streams, and the native mixer. Both binding files
 /// (src/decode/native.dart, src/mixer/native.dart) resolve against it.

@@ -2,7 +2,7 @@
 // tool): every draw of one frame in n (default 300) as a JSON line — the
 // pass, the item and its agent, the geometry, the material, its textures
 // and constant block — so what could share an instanced draw can be counted
-// offline (data/work/coordinator/agents/perf3/census.py). It installs a
+// offline. It installs a
 // flutter_scene DrawRecorder for the whole frame (P35 keeps it across the
 // render graph's passes); draws outside an encoder's context (fullscreen
 // passes, the glow mask) carry the last context seen and are marked.

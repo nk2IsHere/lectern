@@ -1,4 +1,4 @@
-// Engine objects in Lua (REPORT-engine Q3, Q4): cached ScriptObject tables,
+// Engine objects in Lua: cached ScriptObject tables,
 // Symbol and Vector3 userdata, and typed property values.
 import 'dart:convert';
 import 'dart:typed_data';
@@ -10,7 +10,8 @@ import 'package:mcsm_lua/mcsm_lua.dart';
 import 'containers.dart';
 
 /// Enum types Lua may write by value name, their names in value order
-/// from 1: `NavCam::EnumMode` (0x5cec32).
+/// from 1: `NavCam::EnumMode` (see formats/telltale/engine-api/walking.md,
+/// "NavCams").
 const enumNames = <String, List<String>>{
   'NavCam::EnumMode': [
     'eNone',
@@ -37,7 +38,8 @@ final List<int> _crcTable = List<int>.generate(256, (i) {
 }, growable: false);
 
 /// CRC-64 continued over [s]'s bytes (code units 0–255), ASCII-lowercased
-/// (0x64a620; `Symbol::Concat` 0x43a710 continues from [crc]).
+/// as the exe's Symbols; `Symbol::Concat` continues from [crc] (see
+/// formats/telltale/archives.md, "TTA4 table").
 int crcContinue(int crc, String s) {
   for (var i = 0; i < s.length; i++) {
     var b = s.codeUnitAt(i) & 0xFF;
@@ -118,7 +120,7 @@ class SymbolType {
 
   LuaUserdata push(int crc) => LuaUserdata(SymbolValue(crc))..metatable = meta;
 
-  /// `LuaToSymbol` (0x515240): a string or number → its Symbol; a Symbol →
+  /// `LuaToSymbol`: a string or number → its Symbol; a Symbol →
   /// itself; anything else → the empty Symbol.
   int luaToSymbol(Object? v) => switch (v) {
     String s => symbolOfLua(s),
@@ -247,7 +249,7 @@ class VectorType {
 
 // --- Object tables -----------------------------------------------------------
 
-/// One Lua table per engine object (map 0xdd5944): `{__ScriptObject = ud}`,
+/// One Lua table per engine object: `{__ScriptObject = ud}`,
 /// identity-stable until the object dies.
 class ObjectCache {
   final _tables = Map<Object, LuaTable>.identity();
@@ -269,7 +271,7 @@ class ObjectCache {
     return t;
   });
 
-  /// `LuaToScriptObject` (0x514e90): a table's `__ScriptObject` (rawget).
+  /// `LuaToScriptObject`: a table's `__ScriptObject` (rawget).
   Object? objectOf(Object? v) {
     if (v is! LuaTable) return null;
     final ud = v.get('__ScriptObject');
@@ -340,8 +342,8 @@ int cAtoi(String s) {
 // --- The object layer -----------------------------------------------------------
 
 /// Engine objects in one VM: the cache, Symbol and Vector3 types, handle
-/// tables and typed values (`PushTypedValue` 0x518af0, `LuaToTypedValue`
-/// 0x5196e0).
+/// tables and typed values (`PushTypedValue`, `LuaToTypedValue`; see
+/// formats/telltale/engine-api/frame.md, "Objects in Lua").
 class LuaObjects {
   LuaObjects(this.vm, {String Function(int id)? langText})
     : _langText = langText ?? ((id) => '$id') {
@@ -418,11 +420,11 @@ class LuaObjects {
   /// Called with a description when a value doesn't have its type's shape.
   void Function(String)? onBadValue;
 
-  /// `LuaToTypedValue`'s HOI case (0x519e18): a handle table whose object
+  /// `LuaToTypedValue`'s HOI case: a handle table whose object
   /// has [type] → a copy of that object as a typed value (from the session).
   Object? Function(String type, Object? lua)? copyObject;
 
-  /// ContainerMetaTable (REPORT-container §1): `__index`, a no-op
+  /// ContainerMetaTable (formats "Containers"): `__index`, a no-op
   /// `__newindex`, `__tostring`. Made at first use; the Lua objects made
   /// with it are [containerMetaObjects] (a snapshot names them so).
   LuaTable get containerMeta => _containerMetaMade ??= () {
@@ -549,7 +551,7 @@ class LuaObjects {
       );
   }
 
-  /// `c:insert` (0x51a6f0 → 0x6f8f80): a Map takes (key, value), others
+  /// `c:insert`: a Map takes (key, value), others
   /// (value); no value is the default element; a failed value conversion
   /// inserts nothing; the element at the old size comes back if the size
   /// grew, else nil.
@@ -592,7 +594,7 @@ class LuaObjects {
     return 1;
   }
 
-  /// `c:iterator()` (0x51aa40, step 0x51a860): a closure yielding the
+  /// `c:iterator()`: a closure yielding the
   /// element, or (key, value) for a Map, advancing before it returns.
   /// Arrays and Sets go by index (the size re-read each step); a List stays
   /// at its end once past it; a Map follows its current entry.
@@ -624,11 +626,11 @@ class LuaObjects {
 
   Object? _pushTyped(String type, Object? json) {
     if (json == null) return null;
-    // AnimOrChore (PushTypedValue 0x519136–0x519295): the handle table of
-    // mhChore (+0x4) when its object loads, else of mhAnim (+0x0) when it
-    // loads, else nil — so an empty value is nil (REPORT-freewalk Q4:
-    // Navigate's empty "Player - Run Anim" write is then a no-op) and a
-    // widget's "Widget - Chore Show" reaches ChorePlay as the chore.
+    // AnimOrChore (formats/telltale/engine-api/frame.md, "AnimOrChore"): the
+    // handle table of mhChore (+0x4) when its object loads, else of mhAnim
+    // (+0x0) when it loads, else nil — so an empty value is nil (Navigate's
+    // empty "Player - Run Anim" write is then a no-op) and a widget's
+    // "Widget - Chore Show" reaches ChorePlay as the chore.
     if (type == 'AnimOrChore' && json is Map) {
       HandleRef? loaded(Object? h) {
         final (crc, file) = switch (h) {
@@ -786,7 +788,7 @@ class LuaObjects {
         if (type.startsWith('Handle<')) {
           return (true, {r'$handle': hex64(symbolOfLua(s)), 'file': s});
         }
-        // AnimOrChore FromString (op 0xa = 0x6e1d00 → 0x6e1ad0): both
+        // AnimOrChore FromString (formats "AnimOrChore"): both
         // handles cleared, then the name's extension picks the slot — a
         // `.chore` sets mhChore, an `.anm` mhAnim; any other name (or "")
         // leaves the value empty, still a success. Chase.lua switches the
@@ -870,7 +872,7 @@ class LuaObjects {
   }
 }
 
-/// A container iterator's state (`c:iterator()`'s closure, 0x51a860): the
+/// A container iterator's state (`c:iterator()`'s closure): the
 /// next index, whether a List is past its end, a Map's current entry.
 class ContainerIterator {
   ContainerIterator(this.objects, this.c);

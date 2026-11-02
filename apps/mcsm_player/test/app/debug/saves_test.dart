@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_player/src/app/debug/saves.dart';
 
-/// docs/superpowers/specs/2026-10-14-save-load-design.md R3–R5.
+/// How a run boots, its store snapshot and the debug saves.
 void main() {
   late Directory tmp;
   setUp(() => tmp = Directory.systemTemp.createTempSync('mcsm_saves'));

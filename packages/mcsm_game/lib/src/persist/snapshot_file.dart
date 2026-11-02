@@ -1,4 +1,4 @@
-// Game-state snapshots on disk (spec 2026-10-29-state-snapshots, R2–R3):
+// Game-state snapshots on disk (formats/port/snapshot.md):
 // `runs/<stamp>/snapshots/<frames>.snap` holds one JSON header line, then the
 // zlib-compressed body ([GameSessionSnapshots.writeSnapshot]). A snapshot
 // belongs to a route when the hash of the route's header and first frames
@@ -211,7 +211,7 @@ Future<int> writeSnapshotFile(
   }, debugName: 'mcsm snapshot write');
 }
 
-/// When a playing session takes its snapshots (spec R2): at the first frame
+/// When a playing session takes its snapshots: at the first frame
 /// after a scene open (at most one per [sceneGap] seconds of game time), and
 /// every [every] seconds otherwise, at a frame whose draw is held anyway
 /// (RenderDelay) when one comes within [wait] seconds.
@@ -254,7 +254,7 @@ class SnapshotSchedule {
   }
 }
 
-/// Deletes the snapshots in [dir] a run no longer needs (spec R2): every one
+/// Deletes the snapshots in [dir] a run no longer needs: every one
 /// from the last [recent] seconds of game time before [now] stays, and
 /// before that the latest of each [span] seconds. Returns the deleted.
 List<String> pruneSnapshots(

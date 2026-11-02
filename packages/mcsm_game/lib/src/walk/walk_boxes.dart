@@ -1,16 +1,16 @@
-// Walk boxes (class WalkBoxes) and their queries, as GameApp.exe runs them
-// (REPORT-freewalk Q1): closest-in-tri 0x6c1c60, FindTri 0x6c56a0, nearest
-// and the down-ray 0x6c50b0/0x6c4bd0, the path build 0x6c65b0 (portal A*
-// with equal-f nodes dropped, then a line-of-sight prune, not a funnel) and
-// SampleAtDist 0x6e8ed0. Positions are world space.
+// Walk boxes (class WalkBoxes) and their queries, as GameApp.exe runs them:
+// closest-in-tri, FindTri, nearest and the down-ray, the path build (portal
+// A* with equal-f nodes dropped, then a line-of-sight prune, not a funnel)
+// and SampleAtDist (see formats/telltale/engine-api/walking.md, "Walk-box
+// queries"). Positions are world space.
 import 'dart:math' as math;
 
 import 'package:mcsm_snap/mcsm_snap.dart';
 
 import '../util/math3d.dart' show Quat, Vec;
 
-const _epsIn = 1e-5; // 0xc46dac
-const _slopeMax = 0.009999; // 0xc4c0e0
+const _epsIn = 1e-5; // a float constant of the exe
+const _slopeMax = 0.009999; // a float constant of the exe
 
 double _dot(Vec a, Vec b) => a.x * b.x + a.y * b.y + a.z * b.z;
 Vec _sub(Vec a, Vec b) => Vec(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -27,7 +27,7 @@ Vec _segClosest(Vec a, Vec b, Vec p) {
   return _add(a, _mul(d, t));
 }
 
-/// 0x9b7490: the point on [a0, a1] closest to the segment [b0, b1].
+/// The point on [a0, a1] closest to the segment [b0, b1].
 Vec _segSegClosestOnFirst(Vec a0, Vec a1, Vec b0, Vec b1) {
   final d1 = _sub(a1, a0), d2 = _sub(b1, b0), c = _cross(d1, d2);
   final cc = _dot(c, c), r = _sub(b0, a0);
@@ -85,7 +85,7 @@ class WalkPath {
   /// The tris the path crosses.
   Set<int> get tris => {for (final s in segments) s.$3};
 
-  /// SampleAtDist (0x6e8ed0): along the segments, clamped; past the end the
+  /// SampleAtDist: along the segments, clamped; past the end the
   /// last point.
   Vec sample(double d) {
     if (segments.isEmpty) return end;
@@ -135,13 +135,13 @@ class WalkBoxes {
 
   int get vertCount => _v.length;
 
-  /// Tri [i]'s footstep material (Footsteps2 reads it, 0x804ab1).
+  /// Tri [i]'s footstep material (Footsteps2 reads it).
   int triMaterial(int i) => _t[i].material;
   Vec vert(int i) => _v[i];
 
   /// Loads the typed record (`root` of `json/wbox/<name>.json`): the stored
   /// normals, corner offsets and scales and edge adjacency are the engine's
-  /// own fixup output (REPORT-freewalk Q1); quads split into two tris; the
+  /// own fixup output; quads split into two tris; the
   /// degenerate flag 0x40 is set as the load does (dot ≥ 0.99999).
   static WalkBoxes? load(Map json) {
     try {
@@ -197,7 +197,7 @@ class WalkBoxes {
 
   bool _usable(int i) => _t[i].flags & 0x60 == 0;
 
-  /// 0x6c1c60: (inside or found, the point).
+  /// The closest point in a tri: (inside or found, the point).
   (bool, Vec?) closestInTri(int i, Vec p, double r, {bool insideOnly = false}) {
     final t = _t[i];
     if (t.flags & 0x40 != 0) return (false, null);
@@ -225,7 +225,7 @@ class WalkBoxes {
     return (true, best);
   }
 
-  /// FindTri (0x6c56a0): the tri containing [p] (disabled ones included),
+  /// FindTri: the tri containing [p] (disabled ones included),
   /// the nearest by projection distance; −1 for none.
   int findTri(Vec p) {
     var best = -1;
@@ -242,7 +242,7 @@ class WalkBoxes {
     return best;
   }
 
-  /// 0x6c50b0 with height −1: the nearest point on a usable tri (vertical
+  /// The position query with height −1: the nearest point on a usable tri (vertical
   /// projection); (exact, point) — the point starts as [p].
   (bool, Vec) nearest(Vec p, double r, {bool includeDisabled = false}) {
     var best = p;
@@ -264,7 +264,7 @@ class WalkBoxes {
     return (false, best);
   }
 
-  /// 0x6c4bd0: a ray down from `p + (0, h, 0)` (radius 0): (exact, point).
+  /// The down-ray from `p + (0, h, 0)` (radius 0): (exact, point).
   /// Tri 0 seeds the best without the disabled check.
   (bool, Vec) downRay(Vec p, double h, {bool includeDisabled = false}) {
     final o = Vec(p.x, p.y + h, p.z);
@@ -298,7 +298,7 @@ class WalkBoxes {
     return (false, best);
   }
 
-  /// 0x6c4bd0 in general: a ray from [o] along [dir] (radius [r]). Each tri's
+  /// The down-ray in general: a ray from [o] along [dir] (radius [r]). Each tri's
   /// plane hit `o − dir·(n·(o − v0))/(n·dir)` ((0,0,0) when n·dir is 0) is
   /// clamped into the tri; with [height] −1 the 3D distance clamp→hit ranks
   /// them, else the xz one, skipping tris with `height < |o.y − height −
@@ -349,7 +349,7 @@ class WalkBoxes {
     return (false, best);
   }
 
-  /// The position query 0x6c50b0: the down-ray with [height] ≠ −1, else the
+  /// The position query: the down-ray with [height] ≠ −1, else the
   /// nearest point; null without tris.
   Vec? position(Vec p, double r, {double height = -1}) {
     if (_t.isEmpty) return null;
@@ -365,7 +365,7 @@ class WalkBoxes {
     return (_add(a, _mul(u, r)), _sub(b, _mul(u, r)));
   }
 
-  /// The path build (0x6c65b0): null when no path.
+  /// The path build: null when no path.
   WalkPath? path(Vec start, Vec end, {double r = 0, bool noFallback = false}) {
     for (final t in _t) {
       t.flags &= ~0x10;
@@ -386,7 +386,7 @@ class WalkBoxes {
     final visited = <int>{};
     final open = <_Node>[];
     void push(_Node n) {
-      // std::set keyed by f: an equal f is dropped (0x6c8b90).
+      // std::set keyed by f: an equal f is dropped.
       if (open.any((o) => o.f == n.f)) return;
       open.add(n);
       open.sort((a, b) => a.f.compareTo(b.f));
@@ -439,7 +439,7 @@ class WalkBoxes {
     return null;
   }
 
-  /// 0x6c47b0: 0 none crossed, 1 clear, 2 blocked.
+  /// The line-of-sight test: 0 none crossed, 1 clear, 2 blocked.
   int _los(Vec from, Vec to, _Node? node, double r, _Node? stop) {
     var dx = to.x - from.x, dz = to.z - from.z;
     final l = math.sqrt(dx * dx + dz * dz);
@@ -468,7 +468,7 @@ class WalkBoxes {
     return res;
   }
 
-  /// 0x6c5770: (the next node, the waypoint).
+  /// The prune's step: (the next node, the waypoint).
   (_Node?, Vec) _step(Vec from, Vec start, _Node node, double r) {
     var e = node.parent;
     var out = e?.x;
@@ -525,10 +525,10 @@ class WalkBoxes {
     }
   }
 
-  /// WalkBoxesDisableAreaAroundAgent / EnableAreaAroundAgent's sweep
-  /// (0x6c12e0): each tri whose corners, taken into the box's frame
-  /// (conj(q)·(v − t), 0x675a00), overlap the box [lo]..[hi] (0x6bb060) is
-  /// script-disabled (flag 0x20) or enabled again.
+  /// WalkBoxesDisableAreaAroundAgent / EnableAreaAroundAgent's sweep: each
+  /// tri whose corners, taken into the box's frame (conj(q)·(v − t)),
+  /// overlap the box [lo]..[hi] is script-disabled (flag 0x20) or enabled
+  /// again.
   void setArea(Vec lo, Vec hi, Quat q, Vec t, {required bool disable}) {
     final inv = q.conj;
     for (final tri in _t) {
@@ -549,9 +549,8 @@ class WalkBoxes {
 
 /// Whether triangle [c] (three points) overlaps the box [lo]..[hi]: the
 /// separating-axis test over the box faces, the triangle's plane and the
-/// nine edge cross products (Akenine-Möller). The exe's 0x6bb060 starts
-/// from outcodes; the answer is the same but for touching contacts
-/// [INFERRED].
+/// nine edge cross products (Akenine-Möller). The exe's test starts from
+/// outcodes; the answer is the same but for touching contacts [INF].
 bool _triBoxOverlap(List<Vec> c, Vec lo, Vec hi) {
   final centre = Vec((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2);
   final h = [(hi.x - lo.x) / 2, (hi.y - lo.y) / 2, (hi.z - lo.z) / 2];

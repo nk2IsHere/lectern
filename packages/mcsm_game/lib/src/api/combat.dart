@@ -1,9 +1,8 @@
-// The Ep101 combat and movement bindings (research/2026-10-14/combat):
-// facing and turning, the physics movers (Physics*), ControllerFadeIn, the
-// cursor hit test, blocking keys, an agent's controllers, the walk-box click
-// ray and the camera's screen → world point. Addresses are S1 GOG
-// GameApp.exe; each binding returns `lua_gettop` after `settop(0)` and its
-// pushes.
+// The combat and movement bindings: facing and turning, the physics movers
+// (Physics*), ControllerFadeIn, the cursor hit test, blocking keys, an
+// agent's controllers, the walk-box click ray and the camera's screen → world
+// point (see formats/telltale/engine-api/combat.md). Each binding returns
+// `lua_gettop` after `settop(0)` and its pushes.
 import 'dart:math' as math;
 
 import 'package:mcsm_chore/mcsm_chore.dart' show Control, Trs;
@@ -22,12 +21,12 @@ import 'selectable.dart' show rayBox, selectableBox;
 
 bool _truthy(Object? v) => v != null && v != false;
 
-// --- Node::FacePoint (0x6b1c80) and Quaternion::SetDirection (0x677d10) ---
+// --- Node::FacePoint and Quaternion::SetDirection ---
 
-/// SetDirection (0x677d10) on an identity quaternion: |dir| (x² + y², + z²)
-/// must lie in [0.99999899, 1.00000095] (the float constants 0xc43f98,
-/// 0xc46db0), else the identity stays; then SetEuler(−asinf(y),
-/// (float)atan2(x, z), 0).
+/// SetDirection on an identity quaternion: |dir| (x² + y², + z²) must lie
+/// in [0.99999899, 1.00000095] (two float constants), else the identity
+/// stays; then SetEuler(−asinf(y), (float)atan2(x, z), 0) (see
+/// formats/telltale/engine-api/combat.md, "Facing and turning").
 Quat setDirection(Vec d) {
   final len = f32(
     math.sqrt(f32(f32(f32(d.x * d.x) + f32(d.y * d.y)) + f32(d.z * d.z))),
@@ -40,7 +39,7 @@ Quat setDirection(Vec d) {
   return Quat.fromEuler(pitch, yaw, 0);
 }
 
-/// Node::FacePoint (0x6b1c80): [target] (world) into the parent's frame
+/// Node::FacePoint: [target] (world) into the parent's frame
 /// (`conj(parentQ)·(target − parentPos)`), minus the local position,
 /// normalised with the eps rule (a zero vector stays zero, so the result is
 /// the identity), becomes the **local** rotation through SetDirection — a
@@ -57,11 +56,11 @@ void facePoint(GameAgent a, Vec target) {
   );
 }
 
-// --- The physics movers (0x642730 ctor, 0x6431f0 MoveTo, 0x642fd0 Update) ---
+// --- The physics movers (constructor, MoveTo, Update) ---
 
-/// One agent's physics object: an ObjData on its node (type 0x644640, the
-/// name Symbol at 0xdd47e8 that other ObjData lookups use too) and a
-/// Periodic. Field offsets are the exe's.
+/// One agent's physics object: an ObjData on its node and a Periodic (see
+/// formats/telltale/engine-api/combat.md, "Physics movers"). Field offsets
+/// are the exe's.
 class PhysicsMover {
   PhysicsMover._(this.agent);
   final GameAgent agent;
@@ -118,14 +117,13 @@ class PhysicsMover {
   int mode = 0;
   bool _dead = false;
 
-  /// Update (0x642fd0), a Periodic: the elapsed time is `(GetTotalTime −
+  /// Update, a Periodic: the elapsed time is `(GetTotalTime −
   /// last) × S` (S the agent's scene time scale, agent+0x54 → +0x20). A To*
   /// move whose elapsed time reaches the duration is done **without** a last
   /// position write (it stops one step short of the target); otherwise the
   /// position `start + (v·t + ½·a·t·t)` is written to the node's **local**
   /// position (when +0x80). A done mover stays, firing the done-moving
-  /// callbacks at the end of every update (0x6431cf–0x6431e4), until
-  /// stopped or replaced.
+  /// callbacks at the end of every update, until stopped or replaced.
   bool update(GameSession s) {
     if (_dead) return false;
     if (!agent.alive) {
@@ -159,8 +157,8 @@ class PhysicsMover {
   }
 }
 
-/// The global moving list (`DCArray<Ptr<Agent>>` 0xdd8cc0) and each agent's
-/// mover, per session (it survives LoadScript, like the exe's globals).
+/// The global moving list (a `DCArray<Ptr<Agent>>`) and each agent's mover,
+/// per session (it survives LoadScript, like the exe's globals).
 class PhysicsWorld {
   PhysicsWorld._(this.s);
   final GameSession s;
@@ -180,15 +178,15 @@ class PhysicsWorld {
 
   final movers = <GameAgent, PhysicsMover>{};
 
-  /// The done-moving callbacks (the global Callbacks at 0xdd8cbc): Lua
-  /// function names, appended by `PhysicsSetDoneMovingCallback` without a
-  /// duplicate check (AddCallback 0x6326a0) and never removed.
+  /// The done-moving callbacks (one global Callbacks list): Lua function
+  /// names, appended by `PhysicsSetDoneMovingCallback` without a duplicate
+  /// check and never removed.
   final doneCallbacks = <String>[];
 
-  /// 0x642c70: Callbacks::Call (0x6323c0) in insertion order with the
-  /// agent's name; each is a LUAFunction call (0x442940 → 0x512b40), a new
-  /// main-state thread resumed at once, so the callback may Yield
-  /// (CombatGhastAI.lua's CombatGhast_FireballFinishedMoving does).
+  /// Callbacks::Call in insertion order with the agent's name; each is a
+  /// LUAFunction call, a new main-state thread resumed at once, so the
+  /// callback may Yield (CombatGhastAI.lua's
+  /// CombatGhast_FireballFinishedMoving does).
   void fireDone(GameAgent a) {
     for (final name in [...doneCallbacks]) {
       final fn = s.lua.vm.globals.get(name);
@@ -196,9 +194,8 @@ class PhysicsWorld {
     }
   }
 
-  /// StopMovingAgent (0x642cd0): an agent in the moving list loses its
-  /// mover (its done-moving callbacks first when [fireDone], 0x642d5c) and
-  /// leaves the list.
+  /// StopMovingAgent: an agent in the moving list loses its mover (its
+  /// done-moving callbacks first when [fireDone]) and leaves the list.
   void stop(GameAgent a, {bool fireDone = false}) {
     final m = movers.remove(a);
     if (m == null) return;
@@ -206,7 +203,7 @@ class PhysicsWorld {
     m._dead = true;
   }
 
-  /// MoveTo (0x6431f0): always stops the agent first; at the target (its
+  /// MoveTo: always stops the agent first; at the target (its
   /// local position within 1e-8²) nothing more. Else a new mover: start at
   /// the node's **local** position (the target is taken in the same frame),
   /// `v = Δ·((1/T)·|Δ|/|Δ|)`; with [gravity] `a.y = −9.8` and `v.y = Δy/T −
@@ -224,7 +221,7 @@ class PhysicsWorld {
         dz = f32(p.z - target.z);
     final d2 = f32(f32(f32(dy * dy) + f32(dx * dx)) + f32(dz * dz));
     stop(a);
-    if (9.99999993922529e-09 > d2) return null; // f32(1e-8), 0xc3cf30
+    if (9.99999993922529e-09 > d2) return null; // f32(1e-8)
     final m = PhysicsMover._(a)
       ..start = p
       ..pos = p
@@ -249,7 +246,7 @@ class PhysicsWorld {
     return m;
   }
 
-  /// MoveToBySpeed (0x643760): `T = |pos − target| / speed`; a zero distance
+  /// MoveToBySpeed: `T = |pos − target| / speed`; a zero distance
   /// does nothing at all (no stop).
   void moveToBySpeed(
     GameAgent a,
@@ -284,7 +281,7 @@ void bindCombatApi(LuaContext ctx) {
     return 1;
   }
 
-  /// LuaToVector2 (0x517fd0): a Vector's x, y; a table's x, y fields.
+  /// LuaToVector2: a Vector's x, y; a table's x, y fields.
   (double, double) vector2(Object? v) {
     final u = o.vectors.of(v);
     if (u != null) return (u[0].toDouble(), u[1].toDouble());
@@ -299,8 +296,8 @@ void bindCombatApi(LuaContext ctx) {
     return (0, 0);
   }
 
-  // AgentFacePos(agent, pos) (0x783af0 → Node::FacePoint 0x6b1c80): the
-  // full look at pos, written now; nothing without an agent.
+  // AgentFacePos(agent, pos) (Node::FacePoint): the full look at pos,
+  // written now; nothing without an agent.
   b('AgentFacePos', (L) {
     final a = ctx.toAgent(L.arg(1));
     final pos = luaToVec(o, L.arg(2)) ?? Vec.zero;
@@ -309,7 +306,7 @@ void bindCombatApi(LuaContext ctx) {
     return 0;
   });
 
-  // PathAgentFaceAgent(a, target) (0x726130): target's world position in
+  // PathAgentFaceAgent(a, target): target's world position in
   // a's frame, its local y zeroed, back to world, then FacePoint — a level
   // look in a's own plane. Nothing unless both agents exist.
   b('PathAgentFaceAgent', (L) {
@@ -322,7 +319,7 @@ void bindCombatApi(LuaContext ctx) {
     return 0;
   });
 
-  // AgentTurnTowards(agent, degPerSec, pos) (0x787e90) → done: one frame's
+  // AgentTurnTowards(agent, degPerSec, pos) → done: one frame's
   // turn about the agent's local up. The step is `deg·0.0174532924 ×
   // frame dt` (unscaled); the angle is atan2(x, z) of pos in the agent's
   // frame. Within one step it turns the whole angle and returns true; else
@@ -357,9 +354,9 @@ void bindCombatApi(LuaContext ctx) {
 
   final physics = physicsOf(s);
 
-  // PhysicsMoveAgentToByTime(agent, pos, time, applyToNode, gravity)
-  // (0x71e490 → 0x6431f0) and ...BySpeed(agent, pos, speed, …) (0x71e5c0
-  // → 0x643760): numbers as float, flags by lua_toboolean; nothing returned.
+  // PhysicsMoveAgentToByTime(agent, pos, time, applyToNode, gravity) and
+  // ...BySpeed(agent, pos, speed, …): numbers as float, flags by
+  // lua_toboolean; nothing returned.
   for (final bySpeed in [false, true]) {
     b(bySpeed ? 'PhysicsMoveAgentToBySpeed' : 'PhysicsMoveAgentToByTime', (L) {
       final a = ctx.toAgent(L.arg(1));
@@ -377,7 +374,7 @@ void bindCombatApi(LuaContext ctx) {
     });
   }
 
-  // PhysicsSetDoneMovingCallback(name) (0x71e310): lua_tolstring of arg 1
+  // PhysicsSetDoneMovingCallback(name): lua_tolstring of arg 1
   // ("" when not a string) appended to the done-moving callbacks.
   b('PhysicsSetDoneMovingCallback', (L) {
     final name = L.toStr(1) ?? '';
@@ -386,7 +383,7 @@ void bindCombatApi(LuaContext ctx) {
     return 0;
   });
 
-  // PhysicsStopMovingAgent(agent [, fireDone]) (0x71f940 → 0x642cd0):
+  // PhysicsStopMovingAgent(agent [, fireDone]):
   // arg 2 only with 2+ arguments.
   b('PhysicsStopMovingAgent', (L) {
     final n = L.getTop();
@@ -397,7 +394,7 @@ void bindCombatApi(LuaContext ctx) {
     return 0;
   });
 
-  // ControllerFadeIn(c, t [, eased]) (0x74b9d0 → 0x5fd080): with t > 0 and
+  // ControllerFadeIn(c, t [, eased]): with t > 0 and
   // a non-zero effective contribution (+0x1c, own × the parents'), the
   // contribution restarts at 0 and fades back to it over t; at 0 it is set
   // to 0 and any fade cancelled. Then, whatever t, the controller is
@@ -425,10 +422,9 @@ void bindCombatApi(LuaContext ctx) {
     return 0;
   });
 
-  // AgentIsUnderCursor(agent) (0x77ce00 → 0x655430 → 0x6551f0): the
-  // agent's Selectable (from the global list) hit-tested at cursor 0's
-  // pixel through its scene's camera (0x81af90). No hidden, scene or
-  // occlusion test. No agent, Selectable or camera → false.
+  // AgentIsUnderCursor(agent): the agent's Selectable (from the global
+  // list) hit-tested at cursor 0's pixel through its scene's camera. No
+  // hidden, scene or occlusion test. No agent, Selectable or camera → false.
   b('AgentIsUnderCursor', (L) {
     final a = ctx.toAgent(L.arg(1));
     L.setTop(0);
@@ -448,9 +444,8 @@ void bindCombatApi(LuaContext ctx) {
     return 1;
   });
 
-  // ChoreGetBlockingKeysTable(chore, agentName) (0x76d640): the chore's
-  // agent (none → nil), its resource "<agent> blocking" (0x6f4e50, by
-  // Symbol among all the chore's resources; the exe creates an empty one
+  // ChoreGetBlockingKeysTable(chore, agentName): the chore's agent (none →
+  // nil), its resource "<agent> blocking" (by Symbol among all the chore's resources; the exe creates an empty one
   // when missing, which yields nil here too), and for each value of kind 4
   // that is a KeyframedValue<Transform> one table of 9 numbers per key —
   // time, tangent mode, translation xyz, rotation xyzw — at 1-based
@@ -480,7 +475,7 @@ void bindCombatApi(LuaContext ctx) {
     var pushed = 0;
     if (res != null) {
       // Plain controls in their order, then the walk paths (their order
-      // among the controls isn't kept) [INFERRED].
+      // among the controls isn't kept) [INF].
       final values = <Control>[
         for (final c in res.controls.values)
           if (c.kind == 4 && c.type == 'Transform') c,
@@ -515,20 +510,14 @@ void bindCombatApi(LuaContext ctx) {
     return pushed;
   });
 
-  // AgentGetControllers(agent) (0x7888f0): the controllers in the agent's
+  // AgentGetControllers(agent): the controllers in the agent's
   // AnimationManager (a std::set, so pointer order) as a 1-based table; {}
   // without an agent or manager. Chore::Play adds the chore's own controller
-  // to each chore agent's manager (AddAnimation, once per chore agent), a
-  // resource-less agent's too [ORACLE 2026-10-27, VM 1: Ep108's
-  // adv_arenaLavaRace_action_triggerChoreJumpIntoHole.chore, agents qte
-  // (one resource) and trigger_choreFreerun_tunnelTwoIntoTheHole (none):
-  // AgentGetControllers of either returns exactly the ChorePlay controller].
-  // Nested chores' controllers are not in it; the clips played on the agent
-  // by their own controllers (PlayAnimation, the WalkAnimator's forward
-  // clip) are [ORACLE 2026-10-31, Wine oracle: Ep106 swamp, Ep101 treehouse
-  // montage]. Ours: GameSession.agentControllers [INFERRED order]. The lava
-  // race's cs_outOfRunway kills the trigger's controllers this way to stop
-  // the trigger chore (it re-ran the dialog from the chore's QTE keys).
+  // to each chore agent's manager, a resource-less agent's too; nested
+  // chores' controllers are not in it, clips played by their own controllers
+  // (PlayAnimation, the WalkAnimator's forward clip) are (see
+  // formats/telltale/engine-api/combat.md, "AgentGetControllers"). Ours:
+  // GameSession.agentControllers [INF order].
   b('AgentGetControllers', (L) {
     final a = ctx.toAgent(L.arg(1));
     L.setTop(0);
@@ -543,12 +532,12 @@ void bindCombatApi(LuaContext ctx) {
     return 1;
   });
 
-  // WalkBoxesGetClickPos([wbox | _, scene]) (0x72e500): one argument → that
-  // walk box and the bottom scene; two → arg 1 ignored, the scene's own
-  // walk boxes; else the bottom scene's. A ray from the scene camera's
-  // world position through cursor 0's pixel (0x5f9d10 → 0x5f9040,
-  // normalised) onto the boxes (0x6c4bd0, radius 0, height −1); (0, 0, 0)
-  // when they hold no tris. No walk boxes or scene → nil.
+  // WalkBoxesGetClickPos([wbox | _, scene]): one argument → that walk box
+  // and the bottom scene; two → arg 1 ignored, the scene's own walk boxes;
+  // else the bottom scene's. A ray from the scene camera's world position
+  // through cursor 0's pixel (normalised) onto the boxes (radius 0, height
+  // −1); (0, 0, 0) when they hold no tris. No walk boxes or scene → nil (see
+  // formats/telltale/engine-api/walking.md, "Click position").
   b('WalkBoxesGetClickPos', (L) {
     final n = L.getTop();
     final GameScene? scene;
@@ -584,8 +573,7 @@ void bindCombatApi(LuaContext ctx) {
     return pushVec(L, wb.ray(cp, dir)?.$2 ?? Vec.zero);
   });
 
-  // CameraGetWorldPosFromLogicalScreenPos(cam, pos, depth) (0x7738d0 →
-  // 0x5f8b20): depth (arg 3) raised to the near clip when below it, then
+  // CameraGetWorldPosFromLogicalScreenPos(cam, pos, depth): depth (arg 3) raised to the near clip when below it, then
   // the camera-space point `(depth/f)·(W/2 − W·x, H/2 − H·y)`, depth placed
   // in the world. No agent or no Camera → (0, 0, 0).
   b('CameraGetWorldPosFromLogicalScreenPos', (L) {
@@ -611,7 +599,7 @@ void bindCombatApi(LuaContext ctx) {
   });
 }
 
-/// The scene's walk boxes (its scene agent's "Walk Boxes", 0x724ae0).
+/// The scene's walk boxes (its scene agent's "Walk Boxes").
 String? _sceneBoxes(GameSession s, GameScene scene) {
   final v = s.agentProps(scene.name).get(symbolOfLua('Walk Boxes'))?.value;
   final name = switch (v) {

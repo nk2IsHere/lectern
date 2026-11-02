@@ -1,5 +1,5 @@
-// An input autopilot for the game's blocking interactive beats
-// (research/2026-10-13/REPORT-sp4f-montage.md): it reads S1's own struggle and
+// An input autopilot for the game's blocking interactive beats: it reads
+// S1's own struggle and
 // QTE state (Struggle.lua, ButtonMash.lua, QuickTimeEvent.lua keep it in agent
 // properties) and posts the presses a player would — mashing, the finishing
 // move, each prompted QTE key or agent. A debugging aid for fast-forward and
@@ -17,7 +17,7 @@ import 'pad.dart';
 const _vkQ = 0x51, _vkE = 0x45, _vkW = 0x57, _vkA = 0x41, _vkS = 0x53;
 const _vkD = 0x44;
 
-/// The left mouse button's platform code (0x56faa0 remap).
+/// The left mouse button's platform code (before the platform remap).
 const _lmb = 0x1080;
 
 class Autopilot {
@@ -45,8 +45,7 @@ class Autopilot {
   /// (its UI plays meanwhile, as for a player). S1's prompt windows can be
   /// short: Ep108 arenaWalls `amb_finishMevia` shows its "a" prompt six
   /// times for 0.08–0.27 s each, chore windows go down to 0.12 s (Ep102
-  /// `timer_catchGhast_1`); the 0.3 s of SP4f missed all six (run
-  /// 20261101-195923, 8710.7–8712.9 s).
+  /// `timer_catchGhast_1`), so a 0.3 s interval misses them.
   final double mashInterval, qteInterval, reaction;
 
   /// When each QTE agent's current prompt was first seen showing. Kept
@@ -154,12 +153,10 @@ class Autopilot {
   void _beforeTick() {
     final s = session;
     // The autopilot plays as a player at the keyboard: the input gate stays
-    // open while it runs. The frame step drops every queued event and merges
-    // no newly activated map while the window has no focus (0x5746a0), so
-    // with the window in the background its presses were lost: Ep108
-    // arenaSpleef `amb_dodgeMeatBomb` (run 20261101-195923 dump 4, the window
-    // unfocused 557.5–561.6 s) took its three A presses and failed the QTE,
-    // QuickTimeEvent.imap still pending. The route records the open gate.
+    // open while it runs. With the window unfocused the dispatch drops
+    // every queued event and merges no newly activated map (see
+    // formats/telltale/engine-api/input.md, "The gate"), so a background
+    // window would lose its presses. The route records the open gate.
     s.controls.focused = true;
     for (final e in _release) {
       s.controls.keysDown.remove(e.code);
@@ -283,7 +280,7 @@ class Autopilot {
     _ => null,
   };
 
-  /// QuickTimeEvent.imap on PC (REPORT-sp4f-montage Q2): W/A/S/D take
+  /// QuickTimeEvent.imap on PC: W/A/S/D take
   /// up/left/down/right and, without alt keys, y/x/a/b; with alt keys x/y
   /// match only Q and a/b only E.
   static int? _keyFor(String action, bool alt) => switch (action) {

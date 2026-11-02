@@ -10,7 +10,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'support/slice.dart';
 
-/// SP3f's accepted D1 run (the baseline event log).
+/// The accepted D1 run (the baseline event log).
 final _baseline =
     Platform.environment['MCSM_D1_BASELINE'] ??
     mcsmPath('reports/3g/accept/events.jsonl');

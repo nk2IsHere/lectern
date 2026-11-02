@@ -1,5 +1,4 @@
-// The frame history (docs/superpowers/specs/2026-10-21-frame-history-review-design.md
-// R1): the last few seconds of shown frames, each the 3D image with the UI
+// The frame history: the last few seconds of shown frames, each the 3D image with the UI
 // scenes drawn over it, downscaled on the GPU into a ring the review (F7)
 // scrubs. Nothing is read back while playing.
 import 'dart:typed_data';

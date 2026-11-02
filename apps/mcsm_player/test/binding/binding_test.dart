@@ -178,8 +178,8 @@ void main() {
       );
     });
 
-    // perf spec R3 A3: unchanged joints aren't rewritten, but a node changed
-    // elsewhere since the last write gets the value again (Review Focus 5).
+    // Unchanged joints aren't rewritten, but a node changed elsewhere since
+    // the last write gets the value again.
     test('an unchanged joint value is not rewritten; a node changed '
         'elsewhere is restored', () {
       final s = binding([]);
@@ -615,8 +615,7 @@ void main() {
     // A struggle's mash button: its prop's A mesh plus the key meshes a
     // chore's "D3D Mesh" switches to, each a prefab node with children (the
     // .fscene's alternates load hidden). Back on the prop's mesh, only it
-    // shows again — not every alternate (2026-10-24, run 20261024-172955
-    // d6/d7: the A prompt after a keyboard struggle drew all of them).
+    // shows again — not every alternate.
     test('back from an alternate D3D Mesh, only the loaded mesh shows', () {
       Node prefab(String name, {bool visible = true}) => Node(name: name)
         ..visible = visible

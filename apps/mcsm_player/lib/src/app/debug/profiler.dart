@@ -1,5 +1,4 @@
-// The player's per-frame profiler (docs/superpowers/specs/2026-10-13-
-// performance-design.md R2): `--profile=<dir>` writes frames.jsonl (one
+// The player's per-frame profiler: `--profile=<dir>` writes frames.jsonl (one
 // object per frame: t, dt, rss every 30 frames, each timed section in ms),
 // timings.jsonl (Flutter FrameTiming), and, on close,
 // summary.txt (p50/p95/max per section over the acceptance stretches).

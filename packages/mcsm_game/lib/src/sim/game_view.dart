@@ -58,7 +58,7 @@ class GameView {
   /// from the sim.
   int renderQuality = 0, renderQualityPref = 7;
 
-  /// The frame's final anti-aliasing (prefs and level, 0x66c8f0).
+  /// The frame's final anti-aliasing (from the prefs and the level).
   FinalAntiAliasing antiAliasing = FinalAntiAliasing.smaa;
   ({double x, double y}) cursor = (x: 0, y: 0);
   bool cursorHidden = false;

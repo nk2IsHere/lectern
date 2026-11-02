@@ -12,7 +12,7 @@ import '../../binding/scene_binding.dart';
 import '../../binding/world_text.dart';
 import '../launch/args.dart';
 
-/// One 3D scene in the player (episode M0 R4): its own flutter_scene
+/// One 3D scene in the player: its own flutter_scene
 /// [Scene], the `.fscene` root, and the look, binding, particles and world
 /// text built from that scene's agents. An episode slice has one per 3D
 /// scene; a single-scene slice has one for its main scene, built from every
@@ -43,7 +43,8 @@ class SceneHost {
   final bool _sliceFxAntiAliasing, _sliceAfterEffects;
 
   /// Whether this scene takes the frame's anti-aliasing (its render
-  /// record's +0x25, 0x48297e–0x4829a6): a camera and After Effects
+  /// record's +0x25; see formats/telltale/visual/post.md, "Anti-aliasing"):
+  /// a camera and After Effects
   /// Enabled, or the scene key "FX anti-aliasing".
   bool takesAntiAliasing({required bool hasCamera}) {
     final sc = look?.frame.scene;
@@ -311,20 +312,16 @@ class SceneHost {
     final runtime = game.runtime;
     final slice = runtime.slice;
     // GPU pacing re-presents a view's previous image while earlier frames are
-    // in flight. A capture renders every shot (0: a UI scene drawn only at
-    // shots showed the first shot's state in every later one). In real time
+    // in flight. A capture renders every shot (a UI scene drawn only at shots
+    // would show the first shot's state in every later one). In real time
     // the 3D host and every UI scene share one in-flight count; at 1 the 3D
-    // view repeated its last image on 54 % of frames (animation and camera
-    // visibly stepping at a fraction of the frame rate).
+    // view would repeat its last image on about half the frames.
     // Depth as S1 rasterizes it: the standard mapping (near 0, far 1) of the
-    // camera's own clip planes (0x5f4320), into a 24-bit depth buffer. A
-    // float buffer holds [0.5, 1) — everything past twice the near plane — in
-    // steps of 2^-24, the D24 step, so it keeps what the exe keeps and drops
-    // what it drops. flutter_scene's defaults (reversed float depth, a near
-    // plane fitted to the content each frame) resolve surfaces far closer
-    // together: two meshes' coplanar block faces, whose depths differ only by
-    // their transforms' rounding, flickered against each other (the Nether's
-    // lava walls and netherrack, Ep102 run 20261017-144809 dumps 8, 9, 11, 14).
+    // camera's own clip planes into a 24-bit depth buffer. A float buffer
+    // holds [0.5, 1) in steps of 2^-24, the D24 step, so it keeps what the
+    // exe keeps and drops what it drops; flutter_scene's defaults (reversed
+    // float depth, a fitted near plane) would resolve coplanar block faces
+    // that the exe merges, and they would flicker.
     final threeD = slice.sceneList.any(
       (s) => s.kind == '3d' && s.name.toLowerCase() == sceneFile.toLowerCase(),
     );
@@ -349,7 +346,7 @@ class SceneHost {
           ]
         : slice.agents.toList();
     // Their manifest entries decoded on a worker (they stay bytes until
-    // read; perf4), not in this frame.
+    // read), not in this frame.
     await slice.prefetchAgentJson(entries, spawn: true);
     SliceAgent? entryOf(String agent) =>
         episode ? slice.agent(agent, scene: sceneFile) : null;
@@ -468,7 +465,7 @@ class SceneHost {
         root,
         frame,
         // Only the first scene record gets the GBuffer/glow/post chain; UI
-        // scenes take the simple path (REPORT-ui-traces (b)).
+        // scenes take the simple path.
         scene: a.glow && !sceneFile.toLowerCase().startsWith('ui_')
             ? scene
             : null,
@@ -627,7 +624,7 @@ const _framesInFlight = 2;
 /// An agent's property version: the latest change in its property sets and
 /// their parents (the props X, whose parents hold the transient props E and
 /// everything below, as `Runtime.properties` reads them). The look and the
-/// binding re-read an agent only when it moved (perf spec R3). [entry]: the
+/// binding re-read an agent only when it moved. [entry]: the
 /// agent's own (episode).
 int propertyVersion(Runtime rt, String agent, [SliceAgent? entry]) =>
     rt.agentSet(agent, entry: entry).deepVersion;

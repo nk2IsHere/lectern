@@ -1,4 +1,4 @@
-// Agent and camera bindings (REPORT-api-engine §A, §B, §D).
+// Agent and camera bindings.
 
 import '../lua/objects.dart';
 import '../scenes/scenes.dart';
@@ -64,7 +64,8 @@ void bindAgentApi(LuaContext ctx) {
     );
     return 1;
   });
-  // The agent chain (REPORT-api-rest A): S = the scene file's AgentInfo
+  // The agent chain (see formats/telltale/engine-api/properties.md, "The
+  // agent chain"): S = the scene file's AgentInfo
   // props, its direct parents the class props, E = the transient props.
   b('AgentGetSceneProperties', (L) {
     final a = ctx.toAgent(L.arg(1));
@@ -167,7 +168,7 @@ void bindAgentApi(LuaContext ctx) {
 
   void hide(GameAgent a, bool h, bool recursive) {
     if (a.hidden != h) {
-      // Agent::SetVisible at once (0x7838fa), with its WalkAnimator's base
+      // Agent::SetVisible at once, with its WalkAnimator's base
       // layers (GameSession.setVisible), then "Runtime: Visible" into R.
       s.setVisible(a, !h);
       s.runtime
@@ -193,8 +194,9 @@ void bindAgentApi(LuaContext ctx) {
     return 1;
   });
 
-  /// `Scene::RestoreAgent` (0x49ca00): mask bit 1 the scene's Location Info
-  /// and transform, bit 2 its start visibility.
+  /// `Scene::RestoreAgent`: mask bit 1 the scene's Location Info and
+  /// transform, bit 2 its start visibility (see formats/telltale/engine-api/
+  /// combat.md, "Struggles, QTEs and the end of a slice").
   void restore(GameAgent a, int mask) {
     final rt = s.runtime.agentRuntimeSet(a.name, entry: a.data);
     if (mask & 1 != 0) {
@@ -217,8 +219,8 @@ void bindAgentApi(LuaContext ctx) {
     if (a != null) restore(a, mask);
     return 0;
   });
-  // `Scene::RestoreAllAgents(0x0fffffff)` (0x73b000 → 0x49ccd0): every agent
-  // of the scene, as AgentRestore with no mask (REPORT-sp4f-montage Q3).
+  // `Scene::RestoreAllAgents(0x0fffffff)`: every agent of the scene, as
+  // AgentRestore with no mask.
   b('SceneRestoreAllAgents', (L) {
     final sc = ctx.toScene(L.arg(1));
     L.setTop(0);
@@ -229,7 +231,8 @@ void bindAgentApi(LuaContext ctx) {
     return 0;
   });
 
-  // --- The scene camera layer (0x49b8c0, 0x49b9e0, 0x49be60) -------------
+  // --- The scene camera layer (see formats/telltale/engine-api/scenes.md,
+  // "Cameras") ---------------------------------------------------------------
 
   GameAgent? camera(Object? v) {
     final a = ctx.toAgent(v);
@@ -249,7 +252,8 @@ void bindAgentApi(LuaContext ctx) {
   b('CameraActivate', (L) {
     final cam = camera(L.arg(1));
     if (cam == null) return 0;
-    // The binding raises the render-skip counter to 1 (0x7724bb).
+    // The binding raises the render-skip counter to 1 (see formats/telltale/
+    // engine-api/scenes.md, "Cameras").
     s.render.hold(1);
     final layer = cam.scene.cameraLayer;
     if (layer.length == 1 && identical(layer.first, cam)) return 0;

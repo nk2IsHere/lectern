@@ -15,17 +15,13 @@ import 'render_isolate.dart';
 /// stall that drains it plays silence until 50 ms are queued again).
 ///
 /// The game doesn't follow the audio: GameApp.exe steps its frames on the
-/// wall clock (0x5ab110) and FMOD plays on its own thread
-/// (REPORT-engine). A command is heard [ring] frames after the audio
-/// position it was issued at: the exe never sets FMOD's DSP buffer, so
-/// 1.06's default ring of 4 × 1024 frames at 48 kHz sits between a command
-/// and the ear (O). The render-ahead stays inside that ring, so commands land
-/// sample-exact.
-///
-/// With the native mixer ([start]'s `native`, spec 2026-10-16-native-mixer-
-/// design.md) the mix renders in the output device's own callback, outside
-/// the Dart heap: no isolate stall can starve it, and commands still land
-/// [ring] frames after the audio position they were issued at.
+/// wall clock and FMOD plays on its own thread. A command is heard [ring]
+/// frames after the audio position it was issued at: FMOD 1.06's default
+/// ring of 4 × 1024 frames at 48 kHz (see formats/telltale/sound-runtime.md,
+/// "Latency"). The render-ahead stays inside that ring, so commands land
+/// sample-exact. With the native mixer ([start]'s `native`) the mix renders
+/// in the output device's own callback, outside the Dart heap: no isolate
+/// stall can starve it.
 class AudioOutput implements AudioSink {
   AudioOutput._(this._push, this._renderer, this.lead, this.block)
     : _native = null;

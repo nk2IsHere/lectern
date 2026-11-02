@@ -1,4 +1,4 @@
-// Chore and PlaybackController bindings (REPORT-api-engine §C).
+// Chore and PlaybackController bindings.
 import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_snap/mcsm_snap.dart';
@@ -30,8 +30,9 @@ void bindChoreApi(LuaContext ctx) {
   final s = ctx.session;
   final b = ctx.api.bind;
 
-  /// 0x76bd30's arguments: the default priority only when nargs == 1; the
-  /// remap pairs at 3, 5, … while i < nargs.
+  /// ChorePlay's arguments: the default priority only when nargs == 1; the
+  /// remap pairs at 3, 5, … while i < nargs (see formats/telltale/
+  /// engine-api/scenes.md, "Start, end, kill and stop").
   Controller? play(LuaThread L) {
     final n = L.getTop();
     final file = choreFileOf(ctx, L.arg(1));
@@ -48,7 +49,8 @@ void bindChoreApi(LuaContext ctx) {
   }
 
   // PlayAnimation(agent, anim [, prio = 0 [, loop = false [, b5]]])
-  // (0x77a8c0): optionals only if present, prio truncated; the controller
+  // (see formats/telltale/engine-api/saves.md, "PlayAnimation"): optionals
+  // only if present, prio truncated; the controller
   // table, or nil for a missing agent or animation.
   b('PlayAnimation', (L) {
     final n = L.getTop();
@@ -119,15 +121,10 @@ void bindChoreApi(LuaContext ctx) {
     });
   }
 
-  // ControllerGetChore (0x74dee0): the chore object Chore::Play put on the
-  // controller, which is the file's master cut when it has one (0x6eda60 →
-  // 0x6ec000): an embedded chore ResourceGetName can't name, whose
-  // ChoreGetBaseChore is the file [ORACLE 2026-10-31, Wine oracle: Ep106
-  // freerun_tilingStageOne's controller: name nil, base the file, length
-  // and agents the cut's]. So it isn't equal to the file's own handle (a
-  // scrubber's "Chore Scrubber - Chore" of a chore with a cut, e.g. the
-  // treehouse's punchThatTree_2). Every chore the engine plays has one
-  // (style idles, base layers, the WalkAnimator's), not only Lua's.
+  // ControllerGetChore: the chore object Chore::Play put on the controller,
+  // the file's master cut when it has one, so not equal to the file's own
+  // handle; every chore the engine plays has one, not only Lua's (see
+  // formats/telltale/engine-api/combat.md, "ControllerGetChore").
   getter('ControllerGetChore', (c) {
     final f = s.choreOf[c];
     if (f == null) return null;
@@ -165,7 +162,7 @@ void bindChoreApi(LuaContext ctx) {
   setter('ControllerSetTime', (L, c) => c.setTime(L.toNumber(2) ?? 0));
   setter(
     'ControllerSetTimePercent',
-    // length × p in float32 (0x74cd60 → 0x5fca50: mulss).
+    // length × p in float32 (mulss).
     (L, c) => c.setTime(f32(f32(L.toNumber(2) ?? 0) * f32(c.length))),
   );
   setter('ControllerSetTimeScale', (L, c) {

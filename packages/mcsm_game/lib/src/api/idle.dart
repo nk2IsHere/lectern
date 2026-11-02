@@ -1,4 +1,4 @@
-// Idle slot defaults (REPORT-api-engine §F; REPORT-executor Q6).
+// Idle slot defaults.
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import '../session/session.dart';

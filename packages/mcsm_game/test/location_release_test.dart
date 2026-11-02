@@ -1,8 +1,8 @@
 // A chore's transient `Scene: Location Info` (an attach for the cut) released
-// at the chore's end: the Location Info callback (0x4ebfa0) runs with the
-// fallback (the stored value, else the scene file's) and the node snaps to
-// that placement; no world transform is kept [ORACLE 2026-10-18: Ep102
-// NetherTransition obj_medallionOrder and Axel's releases from the cart].
+// at the chore's end: the Location Info callback runs with the fallback (the
+// stored value, else the scene file's) and the node snaps to that placement;
+// no world transform is kept (see formats/telltale/engine-api/agents.md, "A
+// released transient attach snaps to the fallback's placement").
 import 'package:mcsm_chore/testing.dart';
 import 'package:test/test.dart';
 
@@ -45,11 +45,11 @@ void main() {
     expect([after.x, after.y, after.z], isNot([1.0, 2.0, 8.0]));
   });
 
-  // AddAnimation (0x960164–0x96026f): a chore's transient Location Info
-  // value, when the chore plays, first sets R to the agent's placement then;
-  // the held E key leaving at the chore's end puts the node back there
-  // [ORACLE 2026-10-29, Wine oracle + gdb: Ep101 WildernessTile's
-  // portal-room chore and Jesse].
+  // A chore's transient Location Info value, when the chore plays, first sets
+  // R to the agent's placement then; the held E key leaving at the chore's
+  // end puts the node back there (see formats/telltale/engine-api/
+  // properties.md, "A transient Location Info value first captures the
+  // agent's placement into R").
   test(
     'a transient Location Info value captures the placement at the play',
     () {
@@ -94,10 +94,8 @@ void main() {
   // The capture keeps R's own attachment, not the shown one: while another
   // chore holds an attach in E, the node's local transform is relative to
   // that parent, but R keeps its own (here none), so when every chore is
-  // gone the node is at that local transform unattached [ORACLE 2026-10-30,
-  // Wine oracle: Ep106 CreepyMansionInterior's cam_cutscene, attached to
-  // Jesse by bg_creepyMansionInterior_csTorqueDawgDies_linearBlocker04 when
-  // torqueDawgDies_11 plays].
+  // gone the node is at that local transform unattached [ORACLE ep106
+  // CreepyMansionInterior cam_cutscene in torqueDawgDies_11].
   test('the capture keeps R\'s attachment, not one another chore holds', () {
     Map<String, Object?> attachChore(
       String name,
@@ -150,12 +148,11 @@ void main() {
     expect([w.x, w.y, w.z], [0.0, 0.0, 5.0]);
   });
 
-  // 0x95f5f0 on the controller's +0x90 list: a chore's held transient keys
-  // leave E when its controller goes (a natural end at frame step 2), and
-  // their callbacks run at the next flush, before the frame's scripts and
-  // chore values, not at the frame-step-16 apply [ORACLE 2026-10-30, Wine
-  // oracle: Ep101 treehouse montage, Jesse at the stone-punching blocks'
-  // origin at exe frame 1844, the frame resourceMontage_1 starts].
+  // A chore's held transient keys leave E when its controller goes (a natural
+  // end at frame step 2), and their callbacks run at the next flush, before
+  // the frame's scripts and chore values (see formats/telltale/engine-api/
+  // properties.md, "The key leaves E when the controller goes") [ORACLE
+  // ep101 treehouse montage resourceMontage_1].
   test(
     'a chore that ends lets its held keys go before the frame\'s scripts',
     () {
@@ -198,15 +195,11 @@ void main() {
     },
   );
 
-  // AddAnimation's MakeKeyLocal (0x42d6b0 at 0x960157): when a chore plays,
-  // each transient value's key becomes E's own at once, with the value it
-  // inherits from R before the capture writes R; its key callbacks run at
-  // the next flush with that value, unchanged or not [ORACLE 2026-10-30,
-  // Wine oracle: PropertyIsLocal on AgentGetTransientProperties is true
-  // right after ChorePlay returns; Ep102 MagnusInterior's griefers get
-  // their "Runtime: Visible" callbacks (true, unchanged) at the next flush
-  // after cs_magnusFight_1 is played; in the Ep106 swamp Jesse's Location
-  // Info callback puts him at R's pre-play value].
+  // When a chore plays, each transient value's key becomes E's own at once,
+  // with the value it inherits from R before the capture writes R; its key
+  // callbacks run at the next flush with that value, unchanged or not (see
+  // formats/telltale/engine-api/properties.md, "A played chore's transient
+  // keys become E's own at once").
   test('a played chore makes its transient keys local in E at once', () {
     final f = SessionFixture(
       prepare: (fx) => fx.chore(
@@ -252,12 +245,12 @@ void main() {
     // first value at the frame's flush #5.
     expect(f.out.sublist(2), ['cb true', 'cb false']);
   });
-  // ControllerStop (0x5fc310) deactivates without the +0x90 list, so the
-  // chore keeps its place in the AnimationManager: its held transient keys
-  // stay local in E, mirroring R while it gives nothing, a second chore's
-  // kill leaves them there, ControllerPlay resumes it, and only its kill
-  // lets them go [ORACLE 2026-10-30, Wine oracle: Ep106 swamp,
-  // freerun_tilingStageOne_1 on Jesse stopped, played, killed].
+  // ControllerStop deactivates without dropping the keys, so the chore keeps
+  // its place in the AnimationManager: its held transient keys stay local in
+  // E, mirroring R while it gives nothing, a second chore's kill leaves them
+  // there, ControllerPlay resumes it, and only its kill lets them go (see
+  // formats/telltale/engine-api/properties.md, "ControllerStop keeps the
+  // keys").
   test('a stopped chore keeps its held keys until it is killed', () {
     Map<String, Object?> attachChore(String name, String res) => chore(
       name,
@@ -320,12 +313,11 @@ void main() {
       'killed later false none',
     ]);
   });
-  // 0x7deb10 on the chore controller's +0x94 list runs at every activation:
-  // a ControllerStop'd chore played again writes its ChoreAgent attachments
-  // anew, a Pause + Play of a playing one doesn't [ORACLE 2026-10-30, Wine
-  // oracle, Ep101 Town Fair: skM1_idle_otisHoldsAxe, obj_axeStoneA back on
-  // Otis's wrist_R the frame after ControllerPlay; detached again while it
-  // plays, it stays detached through ControllerPause + ControllerPlay].
+  // Every activation re-applies the chore's ChoreAgent attachments: a
+  // ControllerStop'd chore played again writes them anew, a Pause + Play of a
+  // playing one doesn't (see formats/telltale/engine-api/properties.md, "The
+  // resume re-applies ChoreAgent attachments") [ORACLE ep101 Town Fair
+  // skM1_idle_otisHoldsAxe].
   test('a resumed chore re-applies its ChoreAgent attachment', () {
     final f = SessionFixture(
       prepare: (fx) => fx.chore(

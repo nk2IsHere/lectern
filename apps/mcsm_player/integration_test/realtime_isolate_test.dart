@@ -28,7 +28,7 @@ bool gpuAvailable() {
   }
 }
 
-/// Presses [key] on the player's window, as the user would with the window
+/// Presses [key] on the player's window, as a player would with the window
 /// in front. The test can't keep the OS focus on a shared machine: with
 /// another app in front the window goes inactive, and Flutter's
 /// FocusManager then parks the primary focus on its root scope until the
@@ -81,19 +81,17 @@ Future<void> waitUntil(
   }
 }
 
-/// Real time with the game on its own isolate (perf plan C2-2), in the
-/// macOS app: `flutter test integration_test/realtime_isolate_test.dart -d
-/// macos` (unattended with tools/toolchain/env.sh's MCSM_BACKGROUND=1). The
+/// Real time with the game on its own isolate, in the macOS app:
+/// `flutter test integration_test/realtime_isolate_test.dart -d macos`
+/// (unattended with tools/toolchain/env.sh's MCSM_BACKGROUND=1). The
 /// player's own keys reach the sim (F1 panel, F12 dump, F5 save), an input
 /// is shown one frame later than in one isolate (the pipelining), and a
 /// crash on the sim shows its error with the panel still live.
 ///
-/// The gate runs it under heavy.sh (nice 15) beside other agents' jobs. Its
-/// second session's load used to wait past 120 s there ("timed out waiting
-/// for the session", 2026-10-30/31): the texture mip chains and the .fscene
-/// parse ran on utility-QoS threads, which in a niced process rank below
-/// every other niced job (mcsm_jobs `processNiced`, flutter_scene P22b).
-/// Window focus never mattered: an unattended window never activates.
+/// It runs niced beside other jobs, so the loads' worker threads must not
+/// drop to utility QoS (mcsm_jobs `processNiced`, flutter_scene P22b) or
+/// the second session's load waits past the timeout. An unattended window
+/// never activates.
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
@@ -196,8 +194,7 @@ void main() {
     );
 
     // The god mode switch takes at once, paused or not: the panel shows
-    // what was asked until the sim's next frame echoes the game's value
-    // (it used to show the view's old value, for good while paused).
+    // what was asked until the sim's next frame echoes the game's value.
     DebugPanel panel() => tester.widget<DebugPanel>(find.byType(DebugPanel));
     panel().onPause(true);
     await tester.pump(const Duration(milliseconds: 100));
@@ -299,9 +296,8 @@ void main() {
       seconds: 120,
     );
     final s = tester.widget<PlayerApp>(find.byType(PlayerApp)).session;
-    // Long enough that music streams are open (their feeder thread freed
-    // memory of the old render arena after the engine's teardown:
-    // 2026-10-17's crash, before the arena went).
+    // Long enough that music streams are open, so the engine's teardown
+    // runs with their feeder thread live.
     await until(() => s.runtime.time > 25, 'game time 25 s', seconds: 120);
     await pressKey(tester, LogicalKeyboardKey.f1);
     await until(

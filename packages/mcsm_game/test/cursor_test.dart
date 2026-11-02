@@ -37,9 +37,9 @@ Map<String, Object?> _texture(String? file) => {
   'value': {r'$handle': '2', 'file': ?file},
 };
 
-/// The PC cursor (REPORT-ui-traces (d)): an engine overlay drawn from the
-/// cursor prop `CursorSet` names — its "Cursor Texture" (51c25e409538692a),
-/// Size, Offset X/Y and Color, inherited from cursor.prop/module_cursor.prop.
+/// The PC cursor: an engine overlay drawn from the cursor prop `CursorSet`
+/// names — its "Cursor Texture" (51c25e409538692a), Size, Offset X/Y and
+/// Color, inherited from cursor.prop/module_cursor.prop.
 void main() {
   late SessionFixture f;
   setUp(() {

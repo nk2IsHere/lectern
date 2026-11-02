@@ -50,9 +50,9 @@ Iterable<ResourceBinding> _bindings(ChoreInst i) sync* {
   }
 }
 
-/// Chore resources' and agents' enabled rules (AddResources 0x6ed1a0 at
-/// 0x6ed262 → 0x853bb0/0x854b60 → 0x8459b0 → Rule::TestConditions
-/// 0x845c40; false skips the resource, 0x6ed7bf).
+/// Chore resources' and agents' enabled rules: tested as the dialog rules
+/// are; false skips the resource (see formats/telltale/chore.md, "Runtime
+/// basics").
 void main() {
   final skip = File('$ep101/manifest.json').existsSync()
       ? false

@@ -206,8 +206,8 @@ void main() {
           true,
           [1.0, 0.5, 0.0, 0.0],
         ]);
-        // AnimOrChore FromString (0x6e1ad0): the extension picks the slot,
-        // anything else empties the value (Chase.lua's running idles).
+        // AnimOrChore FromString: the extension picks the slot, anything
+        // else empties the value (Chase.lua's running idles).
         const none = {r'$handle': '0000000000000000'};
         Map<String, Object?> h(String f) => {
           r'$handle': hex64(symbolOfLua(f)),

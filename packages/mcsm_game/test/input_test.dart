@@ -22,9 +22,9 @@ Map<String, Object?> _imap(String name, List<(int, int, String)> m) => {
   },
 };
 
-/// The exe's input path (REPORT-input Q3): dispatch at frame step 6 with
-/// the cursor resample, the gate, the pending merge, rollover and the event
-/// loop; HandleEvent starts one thread per matching mapping.
+/// The exe's input path: dispatch at frame step 6 with the cursor resample,
+/// the gate, the pending merge, rollover and the event loop; HandleEvent
+/// starts one thread per matching mapping.
 void main() {
   late SessionFixture f;
   setUp(() {
@@ -189,7 +189,7 @@ void main() {
   );
 
   // The exe's warp moves the OS pointer, so the next resample reads the
-  // warped position (REPORT-input Q4): a still host cursor keeps it.
+  // warped position: a still host cursor keeps it.
   test(
     'a Lua cursor warp survives the next dispatch while the host cursor is still',
     () {

@@ -1,5 +1,5 @@
-// Game-state snapshots (spec docs/superpowers/specs/2026-10-29-state-
-// snapshots-design.md): the session's whole state between frames, written
+// Game-state snapshots (formats/port/snapshot.md): the session's whole
+// state between frames, written
 // by the codecs of every package (Lua, chores, runtime, dialogs, game) and
 // read into a fresh session built the same way (constructor only, no boot).
 import 'dart:typed_data';
@@ -145,8 +145,9 @@ LuaSnapState _luaState(LuaContext c) => LuaSnapState(c.vm, [
 
 /// The writer's Lua env: the current state, and the session's closed ones
 /// still in memory, so a snapshot that reaches one of their objects fails
-/// (nothing of a closed state may outlive it: ScriptManager_Shutdown
-/// 0x518130 drops the engine's refs before lua_close).
+/// (nothing of a closed state may outlive it: ScriptManager_Shutdown drops
+/// the engine's refs before lua_close; see formats/telltale/engine-api/
+/// scenes.md, "LoadScript and resets").
 LuaSnapEnv _luaWriterEnv(GameSession g) => LuaSnapEnv.writer(
   _luaState(g.lua),
   closed: [

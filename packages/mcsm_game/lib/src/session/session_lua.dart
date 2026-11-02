@@ -77,7 +77,8 @@ class LuaContext {
     bindEngineMiscApi(this);
     bindEventLogApi(this);
     bindSaveLoadApi(this);
-    // ScriptManager_Init's five init chunks (0x51c9af–0x51ca0f).
+    // ScriptManager_Init's five init chunks (see formats/telltale/
+    // engine-api/frame.md, "Boot and resets").
     for (final chunk in _initChunks) {
       sm.pcallMain(
         vm.load(Uint8List.fromList(latin1.encode(chunk)), chunk),
@@ -168,7 +169,8 @@ class LuaContext {
   LuaTable propSetTable(PropSet set) => objects.handleTable(setRef(set));
 
   /// A handle table's object copied as a typed value of [type]: a
-  /// PropertySet's own keys and resource parents (0x519e18).
+  /// PropertySet's own keys and resource parents (see formats/telltale/
+  /// engine-api/frame.md, "Typed values").
   Object? _copyObject(String type, Object? lua) {
     if (type != 'PropertySet' || lua is! LuaTable) return null;
     final set = toPropSet(lua);
@@ -211,7 +213,7 @@ class LuaContext {
         return set;
       }();
 
-  /// `LuaToHandle<PropertySet>` (0x6f9a00): a handle table (no type check),
+  /// `LuaToHandle<PropertySet>`: a handle table (no type check),
   /// a resource name with `.prop` set when it has no extension, or a Symbol
   /// by CRC; agents and anything else are no set.
   PropSet? toPropSet(Object? v) {
@@ -290,9 +292,8 @@ class LuaContext {
   }
 
   // A dialog the scripts name that the slice lacks, logged once each: a
-  // slicer gap (the install has every dialog the shipped scripts run;
-  // Credits.lua's "ui_credits" .. episodeNumber went unsliced until
-  // fix-ep108). episode_check counts these lines as broken.
+  // slicer gap (the install has every dialog the shipped scripts run).
+  // episode_check counts these lines as broken.
   final _missingDlgs = <String>{};
   FlowDoc? _missingDlg(String? file) {
     if (file != null &&
@@ -303,8 +304,9 @@ class LuaContext {
     return null;
   }
 
-  /// 0x517d50: a string or number (`dlg_id: N`, a GUID, a name), or a
-  /// Symbol.
+  /// A dialog start from Lua: a string or number (`dlg_id: N`, a GUID, a
+  /// name), or a Symbol (see formats/telltale/engine-api/dialog.md, "Dialog
+  /// bindings").
   DlgStart? dlgStartOf(Object? v) {
     if (objects.symbols.isSymbol(v)) {
       return DlgStartName(objects.symbols.luaToSymbol(v));
@@ -343,7 +345,7 @@ class LuaContext {
     return null;
   }
 
-  /// `RunScriptFile` (0x514810): the script on the main state (a pcall);
+  /// `RunScriptFile`: the script on the main state (a pcall);
   /// then a global `OnSetupAgent` joins the agent-setup callbacks and
   /// `ttSetErrorOnGlobalCreation()` runs. False when the script isn't there
   /// or doesn't load.
@@ -367,8 +369,9 @@ class LuaContext {
       session.log('ScriptError: ${e.message}');
       ok = false;
     }
-    // A script that ran to the end is the current one ([0xd89518],
-    // 0x5149aa): SaveGame stores it, LoadGame runs it again.
+    // A script that ran to the end is the current one: SaveGame stores it,
+    // LoadGame runs it again (see formats/telltale/engine-api/saves.md,
+    // "What a save holds").
     if (ok) session.currentScript = name;
     final setup = vm.globals.get('OnSetupAgent');
     if (setup is LuaFunction) agentSetupCallbacks.add(setup);

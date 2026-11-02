@@ -11,14 +11,14 @@ import 'scene_binding.dart';
 const cameraNear = CameraView.defaultNear, cameraFar = CameraView.defaultFar;
 
 /// The exe's projection angle per degree of `Field of View × Field of View
-/// Scale` (0x5f4320: × π/240 = 0.0130899698, a vertical angle;
-/// research/2026-10-11/sp3f/REPORT-camera-fov.md §1.2).
+/// Scale` (× π/240 = 0.0130899698, a vertical angle; see
+/// formats/telltale/visual/frame.md, "Cameras").
 const fovRadiansPerDegree = math.pi / 240;
 
 /// A flutter_scene camera for [view]: the camera agent's world transform (it
 /// looks along local −Z, +Y up) and the director's FoV × scale, rendered as
 /// the exe does: a vertical angle of FoV × π/240, between the camera's own
-/// clip planes (0x5f4320). Null when the agent has no node.
+/// clip planes. Null when the agent has no node.
 PerspectiveCamera? sceneCamera(SceneBinding binding, CameraView view) {
   final node = binding.agentNode(view.agent);
   if (node == null) return null;

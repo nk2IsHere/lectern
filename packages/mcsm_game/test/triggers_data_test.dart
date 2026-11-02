@@ -7,9 +7,9 @@ import 'package:test/test.dart';
 
 import 'support/slice.dart';
 
-/// The treehouse's two triggers (REPORT-freewalk Q6b): Jesse overlaps both
-/// from a few frames into the scene; at free walk the camera trigger has
-/// pushed cam_nav_treeHouse and the chore trigger's depth thread runs.
+/// The treehouse's two triggers: Jesse overlaps both from a few frames into
+/// the scene; at free walk the camera trigger has pushed cam_nav_treeHouse
+/// and the chore trigger's depth thread runs.
 void main() {
   test('both treehouse triggers enter early; free walk on the nav camera', () {
     final out = <String>[];

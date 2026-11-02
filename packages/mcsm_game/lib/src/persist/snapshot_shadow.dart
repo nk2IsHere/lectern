@@ -1,4 +1,4 @@
-// The snapshot shadow (spec 2026-10-29-state-snapshots, R5): a real-time
+// The snapshot shadow: a real-time
 // run's snapshots are written by a second game in its own process
 // (apps/mcsm_shadow) that replays the run's recording as it is
 // made. A replay of a route is exact (what dump replays rely on), so its

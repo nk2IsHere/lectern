@@ -1,4 +1,4 @@
-// Frame and time bindings (REPORT-engine Q1, REPORT-api-engine §D).
+// Frame and time bindings (see formats/telltale/engine-api/frame.md).
 import '../session/session.dart';
 
 /// `GetFrameNumber`/`EngineGetFrameNumber`, `GetTotalTime`,

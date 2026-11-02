@@ -1,4 +1,4 @@
-// Subtitle bindings (REPORT-api-dialog §C).
+// Subtitle bindings (see formats/telltale/engine-api/dialog.md, "Subtitles").
 import 'package:mcsm_flow/mcsm_flow.dart' show stripDirections;
 import 'package:mcsm_lua/mcsm_lua.dart';
 
@@ -41,7 +41,7 @@ void bindSubtitleApi(LuaContext ctx) {
     return s;
   }
 
-  // 0x72b1f0: the subtitle's +0x28, nil when missing or −1.
+  // The subtitle's +0x28, nil when missing or −1.
   b('SubtitleGetDlgInstanceID', (L) {
     final s = sub(L);
     final id = s?.dialogInstance ?? -1;
@@ -54,7 +54,7 @@ void bindSubtitleApi(LuaContext ctx) {
     L.push(luaString(s == null ? '' : stripDirections(s.text)));
     return 1;
   });
-  // The speaker prefix through prefs "Agent Map" (REPORT-api-dialog §C),
+  // The speaker prefix through prefs "Agent Map",
   // else the prefix itself.
   b('SubtitleGetAgentName', (L) {
     final s = sub(L);
@@ -68,11 +68,10 @@ void bindSubtitleApi(LuaContext ctx) {
     L.push(id == null ? '' : '$id');
     return 1;
   });
-  // SubtitleBindDisplayAgent(id, agent) (0x72c900 → 0x6da180): with both
-  // found, the agent's text links the subtitle's resource controller
-  // (Text +0xb0, 0x6dad20), whose time and length then pace its playback
-  // (0x6d1e20, [textLineProgress]). SubtitleUnbindDisplayAgent (0x72c9f0)
-  // clears the link, whichever line it held.
+  // SubtitleBindDisplayAgent(id, agent): with both found, the agent's text
+  // links the subtitle's resource controller (Text +0xb0), whose time and
+  // length then pace its playback ([textLineProgress]).
+  // SubtitleUnbindDisplayAgent clears the link, whichever line it held.
   void link(LuaThread L, {required bool bind}) {
     final agent = ctx.toAgent(L.arg(2));
     final s = sub(L);

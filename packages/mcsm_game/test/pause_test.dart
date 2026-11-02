@@ -2,10 +2,11 @@ import 'package:test/test.dart';
 
 import 'support/session_fixture.dart';
 
-/// Scene time scale (REPORT-pause): `Chore::Play` binds the controller's
-/// root to its first agent's scene (AddAnimation 0x95fae0); the scene
-/// agent's "Scene Time Scale" (Lua's SceneSetTimeScale) reaches the scene at
-/// the property flush (0x494be0) and scales its controllers.
+/// Scene time scale: `Chore::Play` binds the controller's root to its first
+/// agent's scene (AddAnimation); the scene agent's "Scene Time Scale" (Lua's
+/// SceneSetTimeScale) reaches the scene at the property flush and scales its
+/// controllers (see formats/telltale/engine-api/scenes.md, "Scene time
+/// scale").
 void main() {
   late SessionFixture f;
   setUp(() => f = SessionFixture());

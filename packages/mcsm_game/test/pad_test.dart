@@ -20,8 +20,8 @@ Map<String, Object?> _imap(String name, List<(int, int, String)> m) => {
   },
 };
 
-/// The exe's pad poll (0x576370) and the pad bindings
-/// (docs/formats/engine-api.md "Game pads").
+/// The exe's pad poll and the pad bindings (see formats/telltale/engine-api/
+/// input.md, "Game pads").
 void main() {
   late SessionFixture f;
   setUp(() {

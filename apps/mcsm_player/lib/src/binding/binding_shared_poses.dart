@@ -8,9 +8,9 @@ extension _BindingSharedPoses on SceneBinding {
   /// yet: the agent shares a skeleton (`Render Share Skeleton With Agent`)
   /// whose source has a node and pairs here, and its properties didn't
   /// change since the last apply (so its share can't change in this one).
-  /// Its own pose isn't written there (perf4: ~60 % of TownFairHall's joint
-  /// writes were crowd joints the copy then replaced, each with a new
-  /// matrix); the copy leaves the same values either way.
+  /// Its own pose isn't written there (most of a crowd scene's joint writes
+  /// would be replaced by the copy); the copy leaves the same values either
+  /// way.
   Set<Node> _settledShareCover(
     String agent,
     _AgentNodes a,
@@ -40,23 +40,15 @@ extension _BindingSharedPoses on SceneBinding {
 
   static final _shareScratch = Matrix4.zero();
 
-  /// Each sharer's mesh is skinned by the source's skeleton instance, as
-  /// 0x6a8910 does: the mesh's bone palette (0x69ff30, entries of 0x38
-  /// bytes: bone Symbol, box, sphere, vertex count; no bind matrix) finds
-  /// each bone in the source's skeleton by Symbol (0x68d8d0), so a vertex
-  /// moves by the source joint's world times the inverse of the source
-  /// skeleton's rest, at the sharer's own placement. Our rigs skin with the
-  /// sharer's own inverse binds (its skeleton's rest), so each sharer joint
-  /// takes the source joint's transform times R_src⁻¹ · R_sharer (local:
-  /// C_parent⁻¹ · L_src · C): the same skinning matrices. With equal rests
-  /// that is the source's local itself. Ep104's crowd at the beacon shares
-  /// generic skeletons with Gill (GenericMale01), Aiden (GenericMale03) and
-  /// Maya (GenericFemale04), whose eye and lid joints sit 6 cm higher than
-  /// the generics': copied as locals, their lids closed over the eyes and
-  /// the pupils sank behind the face (run 20261025-082517 dumps 13, 14).
-  /// The root joints keep the sharer's own render scale. A source without a
-  /// node here (not in this scene) or without a skeleton leaves the sharer
-  /// on its own pose, as 0x6a84a0 falls back.
+  /// Each sharer's mesh is skinned by the source's skeleton instance, with
+  /// no bind matrix: a vertex moves by the source joint's world times the
+  /// inverse of the source skeleton's rest (see formats/telltale/scene.md,
+  /// "Render Share Skeleton With Agent"). Our rigs skin with the sharer's
+  /// own inverse binds, so each sharer joint takes the source joint's
+  /// transform times R_src⁻¹ · R_sharer (local: C_parent⁻¹ · L_src · C): the
+  /// same skinning matrices, and the source's local itself when the rests
+  /// are equal. The root joints keep the sharer's render scale; a source
+  /// with no node here or no skeleton leaves the sharer on its own pose.
   void _copySharedPoses() {
     for (final MapEntry(key: sharer, value: source) in _shareSource.entries) {
       final a = _agent(sharer), s = _agent(source);

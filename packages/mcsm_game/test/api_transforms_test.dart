@@ -90,7 +90,7 @@ void main() {
     },
   );
 
-  // AgentRotateToLocal (0x7874b0): conj(worldQuat)·v; nil without an agent.
+  // AgentRotateToLocal: conj(worldQuat)·v; nil without an agent.
   test('AgentRotateToLocal rotates a world vector into the agent frame', () {
     f.run('''
       AgentSetRot("Hero", Vector(0, 90, 0))
@@ -102,8 +102,8 @@ void main() {
     expect(f.out, ['1000 0 0 nil']);
   });
 
-  // 0x77f1e0: a table for any agent (empty without attachments: menu
-  // widgets ipairs it unguarded); nil only without an agent.
+  // A table for any agent (empty without attachments: menu widgets ipairs it
+  // unguarded); nil only without an agent.
   test(
     'AgentGetAttachments: an empty table without attachments, nil without an agent',
     () {

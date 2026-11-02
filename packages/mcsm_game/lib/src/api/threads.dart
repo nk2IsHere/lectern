@@ -1,4 +1,5 @@
-// Thread and wait bindings (REPORT-engine Q2).
+// Thread and wait bindings (see formats/telltale/engine-api/frame.md,
+// "Script threads and waits").
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/script_manager.dart';
@@ -30,7 +31,7 @@ void bindThreadApi(
   });
   b('WaitForNextFrame', sm.yieldNextFrame);
   b('WaitForCallbacks', sm.yieldCallbacks);
-  // DoString (0x753220): ScriptManager.doString's strings, one per value.
+  // DoString: ScriptManager.doString's strings, one per value.
   b('DoString', (L) {
     final text = L.toStr(1) ?? '';
     L.setTop(0);

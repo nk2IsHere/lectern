@@ -310,7 +310,7 @@ void main() {
   });
 
   // The chore's own controller, once per chore agent (Chore::Play's
-  // AddAnimation) [ORACLE 2026-10-27].
+  // AddAnimation) [ORACLE harness].
   test('AgentGetControllers lists the playing chores the agent is in', () {
     run('''
       rec(#AgentGetControllers("Hero"))
@@ -323,7 +323,7 @@ void main() {
   });
 
   // Only root controllers: a nested chore's controller isn't in its agents'
-  // managers [ORACLE 2026-10-31, Wine oracle: Ep106 swamp freerun].
+  // managers [ORACLE ep106 swamp freerun].
   test('AgentGetControllers leaves nested chores out', () {
     run('''
       local c = ChorePlay("cut")
@@ -334,7 +334,7 @@ void main() {
   });
 
   // ControllerGetChore answers the master cut the file plays: unnamed, its
-  // base the file, its length and agents its own [ORACLE 2026-10-31].
+  // base the file, its length and agents its own [ORACLE harness].
   test('ControllerGetChore answers the master cut', () {
     run('''
       local c = ChorePlay("cut")

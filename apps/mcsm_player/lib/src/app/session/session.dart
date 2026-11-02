@@ -35,7 +35,7 @@ part 'session_hosts.dart';
 part 'session_step.dart';
 
 /// A loaded slice, the game simulation running S1's Lua on it ([sim]), the
-/// player's view of the game ([view], perf plan C2) and the binding between
+/// player's view of the game ([view]) and the binding between
 /// them. Both modes step it.
 class Session {
   Session._(this.sim, this.view, this._args, this._blank, this._log)
@@ -49,7 +49,7 @@ class Session {
   /// Whether the slice is an episode's (a host per 3D scene).
   bool get episode => view.slice.isEpisode;
 
-  /// The 3D scenes' hosts (episode M0 R4): the current one is rendered.
+  /// The 3D scenes' hosts: the current one is rendered.
   late final hosts = SceneHosts<SceneHost>(
     load: _loadHost,
     dispose: (h) => h.dispose(),
@@ -122,8 +122,7 @@ class Session {
     if (uiAssets) await _syncUi();
   }
 
-  /// Whether the UI scenes draw from their own assets (REPORT-ui-from-assets
-  /// P1): `--ui=assets`, by default when the slice has UI .fscene files.
+  /// Whether the UI scenes draw from their own assets: `--ui=assets`, by default when the slice has UI .fscene files.
   late final bool uiAssets =
       _args.ui != 'overlay' &&
       view.slice.sceneList.any((s) => s.kind == 'ui' && s.fscene != null);
@@ -135,9 +134,8 @@ class Session {
   final _uiLoading = <String, Future<SceneHost>>{};
 
   /// Loads and warms up the host of every UI scene the slice has, before
-  /// play (real time, the user's decision of 2026-10-16): a UI scene the
-  /// game opened for the first time loaded in that frame's tick (ui_action
-  /// 180–290 ms, ui_credits ~400 ms, the pause menu, the popups mid-play).
+  /// play (real time): a UI scene the game opened for the first time would
+  /// load in that frame's tick (a few hundred ms for the bigger ones).
   /// The episode slice holds the UI scenes its resource sets mount, so
   /// each is one the episode can open. Parsing runs on worker isolates
   /// ([loadSlice]), a few hosts at a time; the GPU side and the warm-up
@@ -308,7 +306,7 @@ class Session {
   void Function(String section, double ms)? onTiming;
 
   /// Fast-forwards the game's logic to [target] along [route] or the
-  /// script (debug tools spec R6); the audio bridge and particles resume
+  /// script; the audio bridge and particles resume
   /// from the state it reaches.
   Future<FastForwardResult> fastForward(
     FastForwardTarget target, {
@@ -338,8 +336,9 @@ class Session {
   /// of [camera]'s view over [viewport] are skipped).
   void beforeRender({Camera? camera, Size? viewport}) {
     if (!drawScene) return;
-    // The frame's render-to-texture targets first (0x4852ed: before the
-    // scene's own views), seeing this tick's state; the window's aspect is
+    // The frame's render-to-texture targets first (before the scene's own
+    // views; see formats/telltale/visual/materials.md, "Render to texture and
+    // camera Exclude Agents"), seeing this tick's state; the window's aspect is
     // the frame viewport's.
     if (viewport != null && viewport.width > 0 && viewport.height > 0) {
       look?.renderTextures(
@@ -408,7 +407,7 @@ class Session {
       noRoute: noRoute,
       start: start,
       // A `t:` fast-forward that follows starts from a snapshot when one
-      // fits (state snapshots spec R3).
+      // fits.
       restoreAt: startAt == null ? null : FastForwardTarget.parse(startAt).time,
     );
     // The game simulation: on its own isolate (real time; its tick overlaps
@@ -476,14 +475,14 @@ class Session {
   final Runtime runtime;
 
   /// A game session runs until `--until`, the window closes, or the game
-  /// opens a scene the slice lacks (its end; REPORT-sp4f-montage Q6).
+  /// opens a scene the slice lacks (its end).
   bool get finished => view.sliceEnded != null;
 
   /// `--camera`'s debug view, rendered instead of the runtime's camera.
   Camera? debugCamera;
 
   /// Real time across isolates: the sim computes the next frame while this
-  /// one is drawn (perf spec R5 C-e).
+  /// one is drawn.
   bool pipelined = false;
 
   /// The frame requested ahead (pipelined).
@@ -531,7 +530,7 @@ class Session {
     // The game's scene changes reach the hosts before anything draws.
     if (episode) await syncHosts();
     final sw = Stopwatch()..start();
-    // On the raw frame dt, paused or not (REPORT-particles §4).
+    // On the raw frame dt, paused or not.
     particles?.step(dt);
     for (final h in _over3d) {
       h.particles.step(dt);
@@ -565,7 +564,7 @@ class Session {
   bool traceDraw = false;
 
   /// Seconds the real-time runtime should be at: the audible time when audio
-  /// plays (spec "Data flow per frame"), else null (wall clock).
+  /// plays, else null (wall clock).
   double? get audioTime => output?.clock.now();
 
   Future<void> close() async {
@@ -624,8 +623,8 @@ class Session {
       onUiRendered?.call(scene, i);
     }
     final drawn = showCursor && !view.cursorHidden;
-    // With the UI's assets the cursor is S1's own texture (REPORT-ui-traces
-    // (d)); the placeholder ring otherwise.
+    // With the UI's assets the cursor is S1's own texture; the placeholder
+    // ring otherwise.
     final look = uiAssets ? view.cursorLook : null;
     paintOverlay(
       canvas,
@@ -697,10 +696,10 @@ class Session {
     final camera =
         debugCamera ?? (camView == null ? null : sceneCamera(binding, camView));
     // The game's own render skip (RenderDelay, a popped "Chore" camera
-    // layer: REPORT-property-restore Q7) keeps the previous frame; a host
+    // layer) keeps the previous frame; a host
     // is shown only once applied. A hidden scene (SceneHide: the pause
     // menu, EndScene's black-out) only isn't drawn:
-    // the UI scenes still render over a cleared frame (REPORT-ui-traces (b)).
+    // the UI scenes still render over a cleared frame.
     var shown = view.rendered && (!episode || host.applied);
     drawScene = !(episode && view.shownHidden);
     host.applied = true;

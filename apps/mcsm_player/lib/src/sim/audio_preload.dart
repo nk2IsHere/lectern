@@ -1,5 +1,4 @@
-// The sim's audio preload (docs/superpowers/specs/2026-10-15-audio-preload-
-// design.md): what the game's own preload signals reach — DlgPreload's and
+// The sim's audio preload: what the game's own preload signals reach — DlgPreload's and
 // ScenePreload's node chains, played chores and their nested chores — and the
 // scene's sound modules are asked of the process-wide decoded-audio cache
 // (mcsm_audio_out PcmCache), which decodes them on native threads. The render

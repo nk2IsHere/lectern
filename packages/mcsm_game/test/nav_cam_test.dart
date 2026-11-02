@@ -115,8 +115,8 @@ void _navSlice(SliceFixture fx) {
   );
 }
 
-/// NavCams (REPORT-freewalk Q6): frame step 18 drives cameras made from
-/// module_nav_cam + module_camera props along their animation.
+/// NavCams: frame step 18 drives cameras made from module_nav_cam +
+/// module_camera props along their animation.
 void main() {
   late SessionFixture f;
   setUp(() => f = SessionFixture(prepare: _navSlice));

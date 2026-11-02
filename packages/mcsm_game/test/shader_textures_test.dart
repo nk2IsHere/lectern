@@ -4,11 +4,12 @@ import 'package:test/test.dart';
 
 import 'support/session_fixture.dart';
 
-/// ShaderOverrideTexture (0x7386d0), ShaderOverrideAllTextures (0x73a7c0),
-/// ShaderRestoreAllTextures (0x73a950), ShaderHideTexture (0x7383c0): one
-/// agent's slot-0 texture instances, keyed by their own (original) texture
-/// (docs/formats/visual.md). Button.lua swaps a button's texture per
-/// platform; Inventory.lua puts each item's icon on its slot.
+/// ShaderOverrideTexture, ShaderOverrideAllTextures,
+/// ShaderRestoreAllTextures, ShaderHideTexture: one agent's slot-0 texture
+/// instances, keyed by their own (original) texture (see formats/telltale/
+/// visual/materials.md, "Shader texture overrides"). Button.lua swaps a
+/// button's texture per platform; Inventory.lua puts each item's icon on its
+/// slot.
 void main() {
   late SessionFixture f;
   setUp(() => f = SessionFixture());
@@ -47,8 +48,8 @@ void main() {
 
   test('a chore T3Texture value swaps the instance and the swap stays', () {
     // Ep107 PAMA's faces (obj_screenBadlandsTown_<mood>.chore): one
-    // T3Texture resource whose kind-0x16 value names the texture to swap in
-    // (0x6a71a0, 0x6a7c00); nothing restores it when the chore ends.
+    // T3Texture resource whose kind-0x16 value names the texture to swap in;
+    // nothing restores it when the chore ends.
     final g = SessionFixture(
       prepare: (fx) => fx.chore(
         'face.chore',

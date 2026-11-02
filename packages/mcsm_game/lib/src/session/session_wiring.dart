@@ -4,12 +4,7 @@ part of 'session.dart';
 // and the callbacks that tie chores, dialogs and attachments to the session.
 extension _GameSessionWiring on GameSession {
   void _wire(String slicePath, bool preload) {
-    luaHost = SliceLuaHost(
-      slicePath,
-      log: log,
-      time: time,
-      clock: () => clock,
-    );
+    luaHost = SliceLuaHost(slicePath, log: log, time: time, clock: () => clock);
     final api = File('$slicePath/engine_api.json');
     engineNames = api.existsSync()
         ? (jsonDecode(api.readAsStringSync()) as List).cast<String>()
@@ -21,18 +16,19 @@ extension _GameSessionWiring on GameSession {
     // Names resolve to the live agents ([SliceIndex.liveAgent]): the world's
     // Location Info scan re-reads every agent only when they change.
     runtime.liveVersion = () => scenes.liveVersion;
-    // The Mover's dtS: the frame dt × the agent's scene time scale (0x7daf10).
+    // The Mover's dtS: the frame dt × the agent's scene time scale (see
+    // formats/telltale/chore-values.md, "The Mover").
     runtime.world.timeScaleOf = (a) =>
         scenes.findAgent(a)?.scene.timeScale ?? 1;
     // The procedural look-ats aim from the world model; "cam" is the bottom
-    // scene's camera (0x826e7d–0x826ec8).
+    // scene's camera (see formats/telltale/chore-mixing.md, "Settings").
     runtime.solveLookAtsFromWorld(() => scenes.bottomScene?.camera?.name);
     dialogs = DialogLibrary(slicePath);
-    // The user's store (save/load spec R1), before anything reads it.
+    // The save store, before anything reads it.
     store?.load(this);
     // The window sizes in the prefs are the device's.
     _writeDevicePrefs();
-    // Preloading (perf spec R4): chores and clips parse on worker isolates
+    // Preloading: chores and clips parse on worker isolates
     // ahead of use, fed by DlgPreload, played chores' contents and a warm
     // of the slice's dialogs. Opt-in: headless runs load as before.
     if (preload) {
@@ -43,8 +39,8 @@ extension _GameSessionWiring on GameSession {
       );
       // No background warm in play (budget 0): one parser's garbage alone
       // costs more frame time through the shared GC than its loads save;
-      // S1's own preload signals cover what play needs (perf-b-walk-nowarm:
-      // gaps > 33 ms 31 → 9). The warm is for a future loading screen.
+      // S1's own preload signals cover what play needs (measured: far fewer
+      // gaps over 33 ms). The warm is for a future loading screen.
       final p = preloader = Preloader(slice, () => dialogs.all, budgetBytes: 0);
       // Children keep their parent's priority: a warm stays background.
       slice.onPrefetched = (kind, name, chore, priority) {
@@ -62,15 +58,16 @@ extension _GameSessionWiring on GameSession {
       }
       ..onNodeEventEnd = () => events.end(frame: frame);
     // Chores' enabled rules (`Chore Resource- Enabled Rule`,
-    // `mAgentEnabledRule`) test as the dialog rules do (Rule::TestConditions
-    // 0x845c40, from AddResources 0x6ed262 / CreateAgents 0x7dd646).
+    // `mAgentEnabledRule`) test as the dialog rules do (see
+    // formats/telltale/chore.md, "Runtime basics", enabled rules).
     final enabledRules = Expando<FlowRule>('chore enabled rule');
-    // CreateAgents' `.scene` / audio-interface fallback (0x7dd88c) reads
-    // the bottom scene when a chore plays.
+    // CreateAgents' `.scene` / audio-interface fallback reads the bottom
+    // scene when a chore plays (see formats/telltale/chore.md, "Runtime
+    // basics").
     runtime.engine.bottomScene = () => scenes.bottomScene?.name;
     runtime.engine.ruleTest = (m) =>
         dlg.rules.test(enabledRules[m] ??= FlowRule.fromMirror(m));
-    // The event log's player choices (SP3's D1 format): Choices nodes with an
+    // The event log's player choices (the D1 format): Choices nodes with an
     // input choice; the default is the one keyed "Choice - Default".
     dlg.onChoicesRegistered.add((id, reg) {
       if (!reg.choices.any((c) => c.conditions.hasInput)) return;
@@ -103,18 +100,14 @@ extension _GameSessionWiring on GameSession {
       (fn, id) => lua.sm.start(fn, [id.toDouble()]),
       dialogInstance: () => dlg.lastExchangeInstance ?? -1,
     );
-    // AnimationManager::AddAnimation (0x95fae0, at 0x960164–0x96026f): for
-    // a transient (0x100000) "Scene: Location Info" value it registers, the
-    // agent's runtime props R first take the agent's current placement — R's
-    // own attachment with the node's local transform (node +0x1c, 0x6d8ce0;
-    // Get/SetKeyValue 0x4d6b80/0x4d6b00, create 1). So when the chore goes
-    // and the held E key leaves (its callbacks fire), the node is put back
-    // where it was at the play, unless something wrote R since [ORACLE
-    // 2026-10-29, Wine oracle + gdb on 0x4ebfa0: Ep101 WildernessTile's
-    // portal-room chore writes Jesse's R as (−0.523, −40.010, 42.650), his
-    // pose when it starts; its end leaves him there. Ep105's crown: its
-    // clip's persistent detach rewrites R, so the end still sends it to the
-    // scene origin].
+    // AddAnimation: for a transient "Scene: Location Info" value it
+    // registers, the agent's runtime props R first take the agent's current
+    // placement (R's own attachment with the node's local transform). So
+    // when the chore goes and the held E key leaves, the node is put back
+    // where it was at the play, unless something wrote R since (see
+    // formats/telltale/engine-api/properties.md, "A transient Location Info
+    // value first captures the agent's placement into R") [ORACLE ep101
+    // WildernessTile env_wildernessTile_cs_portalRoom_1].
     runtime.chorePlayed.add((_, inst) {
       void visit(ChoreInst i) {
         for (final ai in i.agents) {
@@ -151,23 +144,22 @@ extension _GameSessionWiring on GameSession {
     });
     runtime.chorePlayed.add((_, inst) => subtitles.chorePlayed(inst));
     runtime.chorePlayed.add((_, inst) => style.chorePlayed(inst));
-    // ChoreAgentInst at play (0x7deb10): an agent with an absoluteNode mixer
-    // marks its WalkAnimator chore-moved (0x6db490); the WalkAnimator's update
-    // clears it, so only the play frame's jump is masked and the chore's
-    // blocking then drives the walk clip as measured motion. 0x7deb10 runs
-    // again when a stopped chore is resumed (+0x94 on its reactivation).
+    // ChoreAgentInst at play: an agent with an absoluteNode mixer marks its
+    // WalkAnimator chore-moved; the WalkAnimator's update clears it, so only
+    // the play frame's jump is masked and the chore's blocking then drives
+    // the walk clip as measured motion. The same hook runs again when a
+    // stopped chore is resumed (see formats/telltale/engine-api/
+    // properties.md, "The resume re-applies ChoreAgent attachments").
     runtime.chorePlayed.add((_, inst) => _markChoreMoved(inst));
     runtime.engine.rootResumed.add(_markChoreMoved);
     // A chore with an agent instance on a scene's agent adds that scene's
-    // "Chore" camera layer when it is played (CreateAgents 0x7df780 →
-    // 0x49b2e0, a new layer or another reference to it); the add then fires
-    // the scene agent's "Active Camera" key callbacks (0x49b52c–0x49b583),
-    // which run the scene's camera-change callbacks with the current
-    // camera, unchanged or not [EXE; ORACLE 2026-10-24: a free-walk use's
-    // chore start calls CameraLensInternal_OnCameraActivate(cam_nav_…) in
-    // that frame]. CameraLens.lua's RenderDelay(1) then keeps that frame
-    // from being drawn: the frame where PathAgentFacePos has turned Jesse
-    // but the use chore's placement and camera only come next frame.
+    // "Chore" camera layer when it is played (a new layer or another
+    // reference to it); the add fires the scene agent's "Active Camera" key
+    // callbacks, which run the scene's camera-change callbacks with the
+    // current camera, unchanged or not. CameraLens.lua's RenderDelay(1) then
+    // keeps the use frame of a free-walk use from being drawn (see
+    // formats/telltale/engine-api/scenes.md, "The Chore camera layer")
+    // [ORACLE ep101 treehouse chest].
     runtime.chorePlayed.add((_, inst) {
       for (final sc in [...scenes.active]) {
         if (GameSession._bindsAgent(inst, sc.name.toLowerCase(), 0)) {
@@ -175,8 +167,9 @@ extension _GameSessionWiring on GameSession {
         }
       }
     });
-    // AddAnimation (0x95fae0) per found chore agent in chore order: the
-    // first one binds an unbound root to its scene (REPORT-pause Q2). Found
+    // AddAnimation per found chore agent in chore order: the first one
+    // binds an unbound root to its scene (see formats/telltale/engine-api/
+    // scenes.md, "Start, end, kill and stop"). Found
     // after the remap: a menu's clone chore follows the clone's scene, not
     // the template scene's (the pause menu's list buttons).
     runtime.chorePlayed.add((_, inst) {
@@ -204,7 +197,8 @@ extension _GameSessionWiring on GameSession {
     }
     runtime.engine.events.listen(subtitles.onEvent);
     // A chore's attachment writes the agent's Location Info, whose engine
-    // callback (0x4ebfa0) re-parents the node and sets its local transform.
+    // callback re-parents the node and sets its local transform (see
+    // formats/telltale/scene.md, "One attach channel").
     runtime.engine.attachments.listen((e) {
       final a = scenes.findAgent(e.agent);
       if (a == null) return;
@@ -223,7 +217,7 @@ extension _GameSessionWiring on GameSession {
       runtime.world.noteLocation(a.name, info);
     });
     scenes = SceneManager(slice, this);
-    // Agents are (name, scene) (episode M0 R2): a name resolves to the live
+    // Agents are (name, scene): a name resolves to the live
     // agent's own entry first.
     slice.liveAgent = (n) => scenes.findAgent(n)?.data;
     // The scenes report each change, so names may be cached per epoch.

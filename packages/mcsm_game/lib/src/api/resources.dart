@@ -1,11 +1,10 @@
-// Resource and file-name bindings (REPORT-api-engine §E; REPORT-api-dialog
-// §D).
+// Resource and file-name bindings.
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
 import '../session/session.dart';
 
-/// `String_SetExtension` (0x436370): [ext] without a leading '.' replaces
+/// `String_SetExtension`: [ext] without a leading '.' replaces
 /// everything after the last '.', or is appended.
 String setExtension(String name, String ext) {
   final e = ext.startsWith('.') ? ext.substring(1) : ext;
@@ -33,8 +32,8 @@ void bindResourceApi(LuaContext ctx) {
   }
 
   // An existing or unnamed resource only sets the console channel to
-  // "ScriptError" and prints nothing [0x747221, 0x74757b]; the result is
-  // false, with no script error (Create 0x747030).
+  // "ScriptError" and prints nothing; the result is false, with no script
+  // error (see formats/telltale/engine-api/saves.md, "Script helpers").
   b('Create', (L) {
     final path = L.toStr(1);
     L.setTop(0);

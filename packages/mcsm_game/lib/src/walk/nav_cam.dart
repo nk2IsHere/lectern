@@ -1,9 +1,9 @@
-// The NavCam (MCD 0x772200; REPORT-freewalk Q6): made at agent setup for
-// cameras whose props inherit module_nav_cam and module_camera (0x8163f0).
-// NavCam::UpdateAll (0x815a70, frame step 18) moves each active one along
-// its "NavCam - Animation": Time mode plays it at "Animation Time", Track
-// mode solves the time that best centres the target (0x8106e0); the pose is
-// damped toward the animation's transform at that time (0x8115f0).
+// The NavCam: made at agent setup for cameras whose props inherit
+// module_nav_cam and module_camera. NavCam::UpdateAll (frame step 18) moves
+// each active one along its "NavCam - Animation": Time mode plays it at
+// "Animation Time", Track mode solves the time that best centres the target;
+// the pose is damped toward the animation's transform at that time (see
+// formats/telltale/engine-api/walking.md, "NavCams").
 import 'dart:math' as math;
 
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
@@ -19,7 +19,7 @@ import '../session/session.dart';
 import '../util/math3d.dart';
 import 'path_mover.dart' show slerp;
 
-/// `NavCam::EnumMode` (0x5cec32), 1-based.
+/// `NavCam::EnumMode`, 1-based.
 final navCamModes = enumNames['NavCam::EnumMode']!;
 
 const _track = 4, _time = 5;
@@ -202,7 +202,7 @@ class NavCam {
     return base + wq.rotate(o);
   }
 
-  /// Update (0x8115f0).
+  /// Update.
   void update(double frameDt) {
     if (_bool('NavCam - Locked', false)) return;
     final m = mode;
@@ -269,7 +269,7 @@ class NavCam {
     return sp.x < h || sp.x > 1 - h || sp.y < v || sp.y > 1 - v;
   }
 
-  /// The track solver (0x8106e0): sample the animation every 0.1 s, keep
+  /// The track solver: sample the animation every 0.1 s, keep
   /// the time whose camera has the target nearest its view axis (anywhere,
   /// and inside the frustum), then refine around the inside best with a
   /// tenth of the step while it stays above 1e-4.

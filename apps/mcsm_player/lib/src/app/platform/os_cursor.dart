@@ -3,7 +3,7 @@
 /// The game draws S1's own cursor, so the game area asks for no OS cursor
 /// (`SystemMouseCursors.none`). On macOS that only swaps in a blank cursor
 /// image: the system still owns a cursor there, and "shake to locate" draws
-/// it enlarged when the user flings the mouse. So while the pointer is over
+/// it enlarged when the mouse is flung. So while the pointer is over
 /// the game area the runner also hides the cursor itself (NSCursor
 /// hide/unhide, "mcsm/cursor" `setHidden`), and shows it again when the
 /// pointer leaves (the F1 panel, the window's edge) or the F7 review takes

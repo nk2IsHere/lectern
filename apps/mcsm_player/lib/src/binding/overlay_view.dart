@@ -48,7 +48,7 @@ Color _color(List<double>? c, Color fallback) => c == null
 /// widgets-in-canvas (spec "Overlay model"): the fade, the reticle's marks,
 /// each text (buttons on a backing, the rollover highlighted), the dialog
 /// timer bar, "Paused" and the session cursor. [meshes]: the UI scenes'
-/// own meshes are drawn (REPORT-ui-from-assets P1), so the stand-ins for
+/// own meshes are drawn, so the stand-ins for
 /// them (reticle marks, prompts, text backings, the timer bar) are not.
 void paintOverlay(
   Canvas canvas,
@@ -196,7 +196,7 @@ void _paintReticle(
   }
 }
 
-/// Struggle and QTE prompts (REPORT-sp4f-montage Q4; placeholder art): a key
+/// Struggle and QTE prompts (placeholder art): a key
 /// cap with the key, the mash fill under it, the finishing move in amber.
 void _paintPrompts(
   Canvas canvas,
@@ -254,7 +254,7 @@ void _paintPrompts(
   }
 }
 
-/// The PC cursor's quad in [vp] (REPORT-ui-traces (d)): [CursorLook.size]²
+/// The PC cursor's quad in [vp]: [CursorLook.size]²
 /// window pixels with its top-left at (mouse x + Offset X, mouse y −
 /// Offset Y). Window pixels are device pixels, so the logical rect divides
 /// by [devicePixelRatio]; the viewport's scale (the 16:9 letterbox) doesn't

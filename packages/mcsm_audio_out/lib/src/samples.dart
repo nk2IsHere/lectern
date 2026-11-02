@@ -119,7 +119,8 @@ class SliceSamples {
     final path = '$slice/audio/voice/$file';
     if (!(streaming && cached)) return _load(path);
     // A voice line never starts half-loaded (the exe's programmer sound
-    // waits on NOTREADY, 0x9d9d90): preloaded it is there; else it decodes
+    // waits on NOTREADY; see formats/telltale/sound-runtime.md, "Voice"):
+    // preloaded it is there; else it decodes
     // now, as the uncached path does.
     return _cache.putIfAbsent(path, () {
       final sw = Stopwatch()..start();

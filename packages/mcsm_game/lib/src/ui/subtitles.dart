@@ -1,6 +1,6 @@
 // Subtitles: one per LanguageRes resource of a playing chore, with Lua
-// callbacks on its active window (REPORT-api-dialog §C; Subtitle 0x6d9600,
-// Update 0x6d9fe0, ClearController 0x6da4d0).
+// callbacks on its active window (see formats/telltale/engine-api/dialog.md,
+// "Subtitles").
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_flow/mcsm_flow.dart' show stripDirections;
 import 'package:mcsm_snap/mcsm_snap.dart';
@@ -19,14 +19,12 @@ class Subtitle {
   final Controller root;
   final VoiceLine? line;
 
-  /// The controller's "dialog_instance" (subtitle +0x28, 0x6daa64): the
-  /// dialog instance whose Exchange or Chore node played the chore
-  /// (`DlgManager+0x40` while the LanguageRes was added, 0x626ef0), else −1.
-  /// GameDialog.lua's ActivateChoice waits for the current subtitle when it
-  /// is the running dialog's, so a choice lets the line finish [EXE; ORACLE
-  /// 2026-10-23: Ep102 cs_mapActivated, SubtitleGetDlgInstanceID = the
-  /// dialog's id]. (The old Dialog System's `[0xdd5b10]` path, 0x62f6c9,
-  /// never runs in S1.)
+  /// The controller's "dialog_instance" (subtitle +0x28): the dialog
+  /// instance whose Exchange or Chore node played the chore, else −1
+  /// (formats "The dialog instance of a line"). GameDialog.lua's
+  /// ActivateChoice waits for the current subtitle when it is the running
+  /// dialog's, so a choice lets the line finish [ORACLE ep102
+  /// cs_mapActivated].
   final int dialogInstance;
 
   /// The resource's window is active (contribution > 0), and was at the
@@ -41,7 +39,7 @@ class Subtitle {
   String get text => line?.text ?? '';
   String get speaker => line?.speaker ?? '';
 
-  /// 0x6d9710: "Hide Subtitles" (4), or "Is Silent" (0x10) on a chore that
+  /// "Hide Subtitles" (4), or "Is Silent" (0x10) on a chore that
   /// isn't Exchange-generated (S1 plays none).
   bool get hidden {
     final f = line?.flags ?? 0;
@@ -104,7 +102,7 @@ class SubtitleManager {
   void Function() snapDied(Subtitle s) =>
       snapFn(() => _died(s), 'game.subtitleDied', [this, s]);
 
-  /// `Chore::Play` → LanguageRes AddToChoreInst (0x62f640): a subtitle per
+  /// `Chore::Play` → LanguageRes AddToChoreInst: a subtitle per
   /// LanguageRes resource, ids from 1 skipping live ones.
   void chorePlayed(ChoreInst inst) {
     final dialog = _dialogInstance();
@@ -120,7 +118,7 @@ class SubtitleManager {
       byId[s.id] = s;
       _order.insert(0, s);
       _byBinding[b] = s;
-      // ClearController on the controller's death (+0x90, 0x6d93f0).
+      // ClearController on the controller's death (+0x90).
       inst.controller.onFinished.add(snapDied(s));
     }
   }
@@ -175,7 +173,7 @@ class SubtitleManager {
     _byBinding.remove(s.binding);
   }
 
-  /// 0x6d9ed0: only when no speaker is active and the subtitle isn't hidden.
+  /// Only when no speaker is active and the subtitle isn't hidden.
   void _beginSequence(Subtitle s) {
     if (_speakers.isEmpty && !s.hidden) _call(onBeginSequence, s);
     _speakers.add(s.speaker);

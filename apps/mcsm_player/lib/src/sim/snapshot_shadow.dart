@@ -1,5 +1,5 @@
 // The player's side of the snapshot shadow (mcsm_game
-// lib/src/snapshot_shadow.dart, spec 2026-10-29-state-snapshots R5): a
+// lib/src/persist/snapshot_shadow.dart): a
 // separate process that replays this run's recording as it is made and
 // writes the run's snapshots, so the playing game never stops for one and
 // the shadow's collections stay out of the player's isolate group. Its

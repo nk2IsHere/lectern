@@ -7,8 +7,8 @@ import 'package:test/test.dart';
 import 'support/floor.dart';
 import 'support/session_fixture.dart';
 
-/// The WalkAnimator (REPORT-freewalk Q4, Q5): it measures the agent's
-/// motion and drives its forward clip to match; it owns the LookHere node.
+/// The WalkAnimator: it measures the agent's motion and drives its forward
+/// clip to match; it owns the LookHere node.
 void main() {
   late SessionFixture f;
   setUp(
@@ -82,9 +82,9 @@ void main() {
     },
   );
 
-  // [ORACLE 2026-10-31, Wine oracle, Ep101 Backstage free walk, frame by
-  // frame]: at rest the forward is Stopped (0x6dbfef), each moving frame
-  // Paused (0x6dbc21 → 0x5fc2f0), a fade-out leaves it as it was.
+  // At rest the forward is Stopped, each moving frame Paused; a fade-out
+  // leaves it as it was (see formats/telltale/engine-api/walking.md, "The
+  // forward's controller state") [ORACLE ep101 Backstage free walk].
   test('the forward\'s controller: stopped at rest, paused while moving', () {
     String flags() => 'ControllerIsPlaying(fwd), ControllerIsPaused(fwd)';
     f.run('fwd = AgentGetWalkAnimatorForwardController("Runner")');
@@ -116,13 +116,13 @@ void main() {
     expect(f.out, ['true']);
   });
 
-  // A chore-valued forward (0x6ddbb0 chore branch; Petra's
-  // skM1_move_petraWalkHoldPickAxe.chore in env_forestStage_cs_competition_21):
-  // the new controller (looping, the chore's length, priority [0xd892dc])
-  // plays the chore by Chore::Play with the WalkAnimator's remap; the
+  // A chore-valued forward (Petra's skM1_move_petraWalkHoldPickAxe.chore in
+  // env_forestStage_cs_competition_21): the new controller (looping, the
+  // chore's length) plays the chore with the WalkAnimator's remap; the
   // velocity is the relativeNode mixer of the chore agent named as the
-  // owner (0x7dcd30 → +0x60 → Symbol relativeNode 0xdf8c98); contribution
-  // 0 until the owner moves, then the chore cycles with the measured speed.
+  // owner; contribution 0 until the owner moves, then the chore cycles with
+  // the measured speed (see formats/telltale/engine-api/walking.md, "A
+  // chore-valued forward").
   test('a chore-valued forward plays the chore as the forward controller and '
       'cycles it while the agent moves', () {
     f.fx
@@ -195,11 +195,10 @@ void main() {
       'rec(${r('ControllerGetContribution(fwd)')}, ${r('ControllerGetTime(fwd)')})',
     );
     // 3 × 1/30: the measured step is the scripted one only. The forward's
-    // controller is paused (Update's 0x5fc2f0) and a paused controller's
-    // relativeNode doesn't reach the Mover, so the chore never pushes the
-    // agent itself [ORACLE 2026-10-24: Ep103 SorenInterior, Jesse's
-    // skM1_move_jesseWalkHoldAmulet.chore forward: W held moves her at
-    // exactly the clip's 2.717 m/s and she stops the frame it is released].
+    // controller is paused and a paused controller's relativeNode doesn't
+    // reach the Mover, so the chore never pushes the agent itself: W held
+    // moves Jesse at exactly the clip's 2.717 m/s [ORACLE ep103 SorenInterior
+    // skM1_move_jesseWalkHoldAmulet.chore].
     expect(f.out.last, '1000 100');
     // The chore's resource follows the forward controller's time (the
     // chores evaluate ahead of WalkAnimator::UpdateAll, so the frame's
@@ -257,7 +256,8 @@ void main() {
 
   // After WalkAnimatorUsePrioritiesVer2 (Project.lua:52): eyes −548, idle
   // −1000 with a random time scale in the Idle Scale Range and a random
-  // start when Idle Force Start < 0 (0x6dd513).
+  // start when Idle Force Start < 0 (see formats/telltale/lua-runtime.md,
+  // "The engine's second generator").
   test('base layers after Ver2: eyes -548; the idle randomised', () {
     f.run(
       'WalkAnimatorUsePrioritiesVer2(1, 2); function b() end SceneOpen("b")',
@@ -272,10 +272,10 @@ void main() {
     expect(idle.timeScale, inInclusiveRange(0.85, 1.15));
     expect(idle.timeScale, isNot(1.0));
   });
-  // The WalkAnimator's key callbacks (0x6dd2d0 Idle, 0x6dd780 Idle Face,
-  // 0x6de120 Eyes; REPORT-montage-bugs bug 2): a new value kills the old
-  // layer and plays the new one at the key's priority, with no fade; the
-  // same value is left alone. The push-ups set Jesse's idle this way.
+  // The WalkAnimator's Idle, Idle Face and Eyes key callbacks: a new value
+  // kills the old layer and plays the new one at the key's priority, with no
+  // fade; the same value is left alone. The push-ups set Jesse's idle this
+  // way (see formats/telltale/engine-api/walking.md, "Base layers").
   test('a new Walk Animation - Idle replaces the idle layer; the same one '
       'is kept', () {
     f.run('function a() end SceneOpen("a")');
@@ -305,12 +305,11 @@ void main() {
     expect(identical(w.baseLayers[key], now), isTrue);
   });
 
-  // Agent::SetVisible → 0x6dc5c0: hidden, the three layers are Stopped
-  // (0x5fc310), not removed; shown, the key callbacks fire (a same-file
-  // layer is left alone) and each layer is Played (0x5fc2d0), resuming
-  // from its time [ORACLE 2026-10-30, Wine oracle, Ep101 Town Fair: Axel's
-  // idle is the same controller through AgentHide true/false, not playing
-  // while hidden, its time held, the show's frame fresh].
+  // Agent::SetVisible: hidden, the three layers are Stopped, not removed;
+  // shown, the key callbacks fire (a same-file layer is left alone) and each
+  // layer is Played, resuming from its time (see
+  // formats/telltale/engine-api/walking.md, "Hidden agents") [ORACLE ep101
+  // Town Fair Axel's idle through AgentHide].
   test('a hidden agent\'s layers stop and the show resumes the same ones', () {
     f.run('function a() end SceneOpen("a")');
     f.tick(3);
@@ -349,9 +348,10 @@ void main() {
     expect(idle.controller.timeScale, scale);
   });
 
-  // The Idle key callback (0x6dd2d0) on a hidden agent: a new value kills
-  // the stopped layer (0x6dd398) and skips the play (0x6dd3be); the show's
-  // callbacks play the new one.
+  // The Idle key callback on a hidden agent: a new value kills the stopped
+  // layer and skips the play; the show's callbacks play the new one (see
+  // formats/telltale/engine-api/walking.md, "The hide is a stop, the show a
+  // resume").
   test('a layer changed while hidden is replaced at the show', () {
     f.run('function a() end SceneOpen("a")');
     f.tick(3);
@@ -377,9 +377,9 @@ void main() {
     expect(now.controller.active, isTrue);
   });
 
-  // R7 (REPORT-base-layer-remap): the WalkAnimator's chores play with the
-  // owner's Idle Agent Remap (then default → owner), so a generic NPC's
-  // face chore addressing `Generic` drives the owner.
+  // The WalkAnimator's chores play with the owner's Idle Agent Remap (then
+  // default → owner), so a generic NPC's face chore addressing `Generic`
+  // drives the owner.
   test('a base layer addresses its owner through Idle Agent Remap', () {
     f.fx.chore(
       'generic_idle.chore',
@@ -433,10 +433,10 @@ void main() {
   });
 
   // An animation-valued key (the Ep101 animals' and monsters' idles and
-  // faces: 0x6dd5e6, 0x6dd9fa, 0x6de3aa): the clip loops on the owner by
-  // its own controller, at −1000 / −1001 / (Ver2) −548; AddAnimation binds
-  // it to the owner's scene (0x95fb2b). A new value replaces it; the same
-  // one keeps it.
+  // faces): the clip loops on the owner by its own controller, at −1000 /
+  // −1001 / (Ver2) −548; AddAnimation binds it to the owner's scene. A new
+  // value replaces it; the same one keeps it (see formats/telltale/chore.md,
+  // "Animations owned by props").
   test('an animation-valued base layer plays its clip on the owner', () {
     f.fx.clip('stand', x: 2, length: 2);
     f.fx.clip('face', joints: [1], length: 3);
@@ -518,9 +518,10 @@ void main() {
     );
   });
 
-  // AgentModules_Setup (0x56e950) → 0x6e0bd0: a WalkAnimator for any agent
-  // whose props inherit module_walk_animator.prop — no kind or skeleton
-  // test — and SetAgent (0x6dfca0) registers the idle/face/eyes keys.
+  // Agent setup's module pass makes a WalkAnimator for any agent whose props
+  // inherit module_walk_animator.prop — no kind or skeleton test — and
+  // SetAgent registers the idle/face/eyes keys (see
+  // formats/telltale/engine-api/walking.md, "The walk animator").
   test('base layers follow the WalkAnimator, not the agent kind: a mesh '
       'agent plays its idle; a character without the module does not', () {
     f.tick();

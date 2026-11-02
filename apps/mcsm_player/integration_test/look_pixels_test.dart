@@ -269,7 +269,7 @@ void main() {
   });
 
   // GameApp.exe blends in display (gamma) space: Gamma Correct is false and
-  // the back buffer holds gamma values (SrcAlpha/InvSrcAlpha, 0x4f67a0). The
+  // the back buffer holds gamma values (SrcAlpha/InvSrcAlpha). The
   // block-break crack (alpha 0.7, dark) over a mid-grey block.
   testWidgets('alpha blending happens in display space (the crack overlay)', (
     tester,

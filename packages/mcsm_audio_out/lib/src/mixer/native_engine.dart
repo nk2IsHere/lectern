@@ -85,8 +85,7 @@ class NativeMixerPort {
   int get consumedFrames => mixConsumed(_e);
 }
 
-/// The native mixer as an [AudioRenderer] (spec 2026-10-16-native-mixer-
-/// design.md): mcsm_audio's [AudioEngine], ported to Rust, rendering the
+/// The native mixer as an [AudioRenderer]: mcsm_audio's [AudioEngine], ported to Rust, rendering the
 /// same bits. In lockstep ([realtime] false) [render] runs on the caller's
 /// thread and every sample is decoded before its start is posted; in real
 /// time [startDevice] renders in the output device's callback.

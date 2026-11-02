@@ -7,14 +7,13 @@ void main() {
   setUp(() => f = SessionFixture());
   tearDown(() => f.close());
 
-  // Scene_Activate ends with agent setup 0x4ee940: setup callbacks, the
-  // Location Info attach, then a full property flush (REPORT-engine Q5,
-  // REPORT-api-rest A).
-  // The flushes between the processor and the walk are each activation's
-  // (0x4ee940 ends in 0x42d460); SaveLoadManager and the ScriptManager
-  // reach none. So a WaitForCallbacks in an open's code is released in the
-  // same frame only by a later activation in that pass (an add); otherwise
-  // FLUSH #3 releases it in the next frame's walk.
+  // Scene activation ends with agent setup: setup callbacks, the Location
+  // Info attach, then a full property flush. The flushes between the
+  // processor and the walk are each activation's; SaveLoadManager and the
+  // ScriptManager reach none. So a WaitForCallbacks in an open's code is
+  // released in the same frame only by a later activation in that pass (an
+  // add); otherwise FLUSH #3 releases it in the next frame's walk (see
+  // formats/telltale/engine-api/frame.md, "Script threads and waits").
   test(
     'WaitForCallbacks in scene code: an add’s activation flush releases it this frame',
     () {

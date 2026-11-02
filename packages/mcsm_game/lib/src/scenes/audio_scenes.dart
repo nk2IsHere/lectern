@@ -1,10 +1,10 @@
-// The game's scenes for the audio bridge (REPORT-pause-audio), shared by
+// The game's scenes for the audio bridge, shared by
 // the player, its snapshot shadow and the tools.
 import 'package:mcsm_audio/mcsm_audio.dart' show AudioScenes;
 
 import '../session/session.dart';
 
-/// The game's scenes for the audio bridge's pause rules (REPORT-pause-audio).
+/// The game's scenes for the audio bridge's pause rules.
 class GameAudioScenes implements AudioScenes {
   GameAudioScenes(this.game);
   final GameSession game;

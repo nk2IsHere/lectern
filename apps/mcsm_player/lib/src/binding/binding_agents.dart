@@ -4,9 +4,8 @@ part of 'scene_binding.dart';
 
 extension _BindingAgents on SceneBinding {
   _AgentNodes? _agent(String name) {
-    // A hit without putIfAbsent's capturing closure (perf4: every binding,
-    // the UI hosts' too, looks every agent of the game's states up each
-    // frame).
+    // A hit without putIfAbsent's capturing closure: every binding, the UI
+    // hosts' too, looks every agent of the game's states up each frame.
     final key = lowerName(name);
     final hit = _agents[key];
     if (hit != null || _agents.containsKey(key)) return hit;
@@ -36,8 +35,7 @@ extension _BindingAgents on SceneBinding {
           // As loaded: the prop's mesh shows, the alternates are hidden. A
           // mesh node from a prefab has children, so it isn't one of the
           // drawables below; without this, going back to the loaded meshes
-          // showed every alternate at once (a struggle's A prompt after a
-          // keyboard struggle drew all ten key and button meshes, 2026-10-24).
+          // would show every alternate at once.
           a.loaded[c] = c.visible;
           if (c.getComponents<ForeignComponent>().any(
             (f) => f.spec.type == 'telltale.altMesh',
@@ -72,20 +70,21 @@ extension _BindingAgents on SceneBinding {
     return a;
   }
 
-  /// `Scene: Location Info`'s handler (0x4ebfa0): the node moves under the
+  /// `Scene: Location Info`'s handler: the node moves under the
   /// target agent's root (node [LocationInfo.rootNode] or the agent's own
   /// Symbol) or the joint whose name or Symbol is the node, else under the
   /// scene root when unattached; its local transform becomes the info's
   /// (mirrored) and the Mover restarts there. A target agent that isn't
-  /// there detaches the node to the scene root (0x6d8de0 returns no node,
-  /// 0x4ebfa0 → 0x6b1fd0); one live in another scene host is left alone.
+  /// there detaches the node to the scene root; one live in another scene
+  /// host is left alone (see formats/telltale/scene.md, "One attach
+  /// channel").
   bool _reparent(String agent, _AgentNodes a, LocationInfo li) {
     Node target;
     if (!li.attached) {
       target = root;
     } else if (_agent(li.agent) case final t?) {
-      // 0x6d8de0: the agent's root node, replaced by the skeleton bone whose
-      // Symbol is the node (0x68d8d0) when there is one; a node the skeleton
+      // The agent's root node, replaced by the skeleton bone whose Symbol is
+      // the node when there is one; a node the skeleton
       // lacks keeps the root (the mine-cart riders: their carts' skeleton
       // has no bone of the authored seat Symbol).
       target = t.node;

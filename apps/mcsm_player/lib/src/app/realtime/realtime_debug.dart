@@ -258,7 +258,7 @@ extension _PlayerDebugActions on _PlayerAppState {
 
   /// Writes the issue: the F12 dump (state, route, the first marked frame
   /// as its screenshot), then its frames, `issue.json` and the README's
-  /// replay lines (spec R3).
+  /// replay lines.
   Future<String?> _saveIssue(
     Issue issue,
     Map<String, Uint8List> files,

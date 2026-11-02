@@ -1,7 +1,7 @@
 @Tags(['slicedata'])
 library;
 
-// The player's sim (perf plan C2): a SimHost stepped as Session steps it —
+// The player's sim: a SimHost stepped as Session steps it —
 // tick, the view's apply, the bridge, the draw answers — keeps the player's
 // GameView a mirror of the game, and the view's reads reach the game as
 // touches (one isolate).

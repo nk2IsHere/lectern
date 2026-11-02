@@ -1,7 +1,7 @@
-// The game pad as the exe reads it (docs/formats/engine-api.md "Game
-// pads"): the host's pad state in the shape of DirectInput's DIJOYSTATE2
-// for an Xbox 360 pad (the device the exe's enumeration 0x576f20 takes),
-// and the poll 0x576370 that turns its changes into engine input events at
+// The game pad as the exe reads it (see formats/telltale/engine-api/
+// input.md, "Game pads"): the host's pad state in the shape of DirectInput's
+// DIJOYSTATE2 for an Xbox 360 pad (the device the exe's enumeration takes),
+// and the poll that turns its changes into engine input events at
 // the start of each input dispatch. How the host reads the pad (a
 // cross-platform library in the player) is not the exe's; what the engine
 // does with the state is.
@@ -164,8 +164,8 @@ class PadState {
   String toString() => 'PadState(${toJson()})';
 }
 
-/// The poll's own state (the exe's statics around 0xdf8ea8–0xdf8fc4 and
-/// 0xd99170–0xd9918c) and the engine's joystick settings.
+/// The poll's own state (the exe's statics; see formats/telltale/engine-api/
+/// input.md, "The poll") and the engine's joystick settings.
 class PadPoll {
   /// A snapshot of the poll's state.
   void snapWrite(SnapWriter w) {
@@ -220,46 +220,45 @@ class PadPoll {
     _postedY = r.f64();
   }
 
-  /// "Joystick enabled" `[0xd99178]` (initially 1): the left stick posts
+  /// "Joystick enabled" (initially 1): the left stick posts
   /// 0x400; off, it drives a virtual cursor instead (`InputEnableJoystick`).
   bool enabled = true;
 
-  /// The dead zones `[0xd9917c]`, `[0xd99180]`: 9000/32767 (data). Their
-  /// setter 0x576140 has no caller and `InputSetJoystickDeadzone` does
-  /// nothing, so they never change.
+  /// The dead zones: 9000/32767 (data). Their setter has no caller and
+  /// `InputSetJoystickDeadzone` does nothing, so they never change.
   static final deadZoneLeft = f32(0.27466657757759094);
   static final deadZoneRight = f32(0.27466657757759094);
 
-  /// A pad was found (`[0xdf8fa2]`): `InputHasJoystick`, the pad codes of
+  /// A pad was found: `InputHasJoystick`, the pad codes of
   /// `InputPlatformSupportsEvent`. The exe finds its pad once, at boot; here
   /// it is set when the host first reports one and stays set.
   bool found = false;
 
-  /// The found pad is an Xbox pad (`[0xdf8fa0]`): `IsJoystickXbox`.
+  /// The found pad is an Xbox pad: `IsJoystickXbox`.
   bool xbox = false;
 
   // The previous poll's values.
-  final _buttons = List<bool>.filled(0x42, false); // [0xdf8eb8 + n]
-  int _pov = 0; // [0xdf8ea8]: 0 in the BSS, so a first poll releases "up"
-  double _trigger = 0; // [0xdf8fb4]
-  double _lx = 0, _ly = 0, _rx = 0, _ry = 0; // [0xdf8fa4] … [0xdf8fb0]
-  double _lastA = -1; // [0xd9918c]
+  final _buttons = List<bool>.filled(0x42, false);
+  int _pov = 0; // 0 in the BSS, so a first poll releases "up"
+  double _trigger = 0;
+  double _lx = 0, _ly = 0, _rx = 0, _ry = 0;
+  double _lastA = -1;
 
   // The virtual cursor of a disabled joystick (pixels) and its limits
-  // (`InputSetCursorLimits` 0x6fa6e0 → 0x5760e0).
-  double cursorX = 640, cursorY = 480; // [0xd99170], [0xd99174]
+  // (`InputSetCursorLimits`).
+  double cursorX = 640, cursorY = 480;
   double minX = 0, minY = 0, maxX = 1280, maxY = 960;
-  double _postedX = 0, _postedY = 0; // [0xdf8fc0], [0xdf8fc4]
+  double _postedX = 0, _postedY = 0;
 
-  static final _inv255 = f32(0.003921568859368563); // [0xc64e60]
-  static final _doubleTime = f32(0.35); // [0xc414d8]
+  static final _inv255 = f32(0.003921568859368563);
+  static final _doubleTime = f32(0.35);
 
-  /// An axis as the poll reads it (0x5764bc): the top byte, × 1/255 − 0.5,
+  /// An axis as the poll reads it: the top byte, × 1/255 − 0.5,
   /// × [scale] (2, or −2 for the trigger), in float32.
   static double axis(int raw, double scale) =>
       f32(f32(f32((raw >> 8) * _inv255) - 0.5) * scale);
 
-  /// The per-axis dead zone (0x5765c8): outside ±dz rescaled to reach ±1 at
+  /// The per-axis dead zone: outside ±dz rescaled to reach ±1 at
   /// the end, inside 0.
   static double dead(double v, double dz) {
     if (v > dz) return f32(f32(v - dz) / f32(1 - dz));
@@ -267,7 +266,7 @@ class PadPoll {
     return 0;
   }
 
-  /// The poll 0x576370 over [pad]: the events it posts, in its order, into
+  /// The poll over [pad]: the events it posts, in its order, into
   /// [s] (through the platform remap and the gate, as the exe's enqueue).
   void poll(GameSession s, PadState pad) {
     final lx = dead(axis(pad.lx, 2), deadZoneLeft);
@@ -308,11 +307,11 @@ class PadPoll {
         s.postEngine(InputEvent(0x310, 0, x: x, y: y));
       }
     }
-    // The buttons, in the XUSB order the poll walks (0x576a36).
+    // The buttons, in the XUSB order the poll walks.
     for (final (n, code) in _xboxButtons) {
       _button(s, n, code, n < 32 && pad.pressed(n));
     }
-    // The hat (0x576b14): each direction a button of its own.
+    // The hat: each direction a button of its own.
     if (pad.pov != _pov) {
       bool up(int p) => p == 0 || p == 4500 || p == 31500;
       bool down(int p) => p == 18000 || p == 13500 || p == 22500;
@@ -349,7 +348,7 @@ class PadPoll {
     (0x41, 0x1107),
   ];
 
-  /// One button (0x5761b0): a change posts its code, Begin when pressed and
+  /// One button: a change posts its code, Begin when pressed and
   /// End when released, at cursor 0 with the agent under it. A press of A
   /// within 0.35 s of the last one posts "mouse double left" (0x304, End)
   /// instead.
@@ -358,7 +357,7 @@ class PadPoll {
     _buttons[n] = down;
     if (code == 0x1100 && down) {
       final now = f32(s.clock);
-      // 0x57621e: `comiss` against 0.35 ([0xc414d8]).
+      // `comiss` against 0.35: equal counts as a double press.
       if (f32(now - _lastA) <= _doubleTime) {
         _lastA = -1;
         _post(s, 0x304, 1);

@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_player/src/app/debug/debug_state.dart';
 
-/// docs/superpowers/specs/2026-10-13-player-debug-tools-design.md R2, R3, R9.
+/// The debug panel's model: pause, step, speed, timings and the tracer.
 void main() {
   test('speed scales the clamped frame dt (the exe\'s global time scale)', () {
     final d = DebugState()..speed = 4;

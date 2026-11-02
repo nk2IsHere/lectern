@@ -1,4 +1,5 @@
-// A ScriptThread (0x38 bytes, vtable 0xc4d4d4; REPORT-engine Q2).
+// A ScriptThread (see formats/telltale/engine-api/frame.md, "Script threads
+// and waits").
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 /// One engine-managed coroutine: its wait flags, timers and handle.

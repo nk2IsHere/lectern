@@ -1,8 +1,8 @@
-// The WalkAnimator (MCD 0x4f05c0; REPORT-freewalk Q4): made for agents whose
-// props inherit module_walk_animator; it measures the agent's motion each
-// frame (frame step 20, 0x6dc1c0 → 0x6db930) and drives its forward clip to
-// match — it never moves the agent. It also makes the agent's LookHere
-// node (0x6dfa80).
+// The WalkAnimator: made for agents whose props inherit
+// module_walk_animator; it measures the agent's motion each frame (frame step
+// 20) and drives its forward clip to match — it never moves the agent. It
+// also makes the agent's LookHere node (see formats/telltale/engine-api/
+// walking.md, "The walk animator").
 import 'dart:math' as math;
 
 import 'package:mcsm_chore/mcsm_chore.dart' show ChoreInst, Controller;
@@ -79,7 +79,7 @@ class WalkAnimator {
     _ => d,
   };
 
-  /// "Look-at Target Node Position" (0x6dfa80): the named node made on the
+  /// "Look-at Target Node Position": the named node made on the
   /// root at that position (skeletal agents only).
   void _makeLookHere() {
     if (agent.data.skeleton == null) return;
@@ -92,16 +92,16 @@ class WalkAnimator {
     agent.additionalNodes[name.toLowerCase()] = Vec(c(0), c(1), c(2));
   }
 
-  /// "Walk Animation - Forward" changed (0x6ddbb0): an equal value with a
-  /// controller returns; otherwise the old controller is killed and, for a
-  /// non-empty value, a new one made: looping (0x40), at [walkPriority]
-  /// ([0xd892dc]), the AnimOrChore's length (0x6e1750). The animation is
-  /// tried first: linked on the owner without the Mover (flags −3); else
-  /// the chore plays by `Chore::Play` (0x6eda60) on that controller with
-  /// the WalkAnimator's remap (this+0xc0). Contribution 0 once the
-  /// velocity source is found (0x6de0dd). The controller is never played
+  /// "Walk Animation - Forward" changed: an equal value with a controller
+  /// returns; otherwise the old controller is killed and, for a non-empty
+  /// value, a new one made: looping (0x40), at [walkPriority], the
+  /// AnimOrChore's length. The animation is tried first: linked on the owner
+  /// without the Mover (flags −3); else the chore plays by `Chore::Play` on
+  /// that controller with the WalkAnimator's remap (this+0xc0). Contribution
+  /// 0 once the velocity source is found. The controller is never played
   /// here (Chore::Play doesn't play it either): it stays inactive until
-  /// [update] pauses it on the first moving frame.
+  /// [update] pauses it on the first moving frame (see formats/telltale/
+  /// engine-api/walking.md, "A chore-valued forward").
   void _syncForward() {
     final value = _key('Walk Animation - Forward');
     final anm = Runtime.baseLayerAnim(value);
@@ -154,8 +154,8 @@ class WalkAnimator {
   }
 
   /// The forward's `relativeNode` at its current time: the clip's, or the
-  /// chore's mixer for the chore agent named as the owner (0x7dcd30;
-  /// 0x6db7c0 forces the controller's contribution to 1 while reading).
+  /// chore's mixer for the chore agent named as the owner (the controller's
+  /// contribution forced to 1 while reading).
   Vec? _clipVelocity() {
     final f = forward;
     if (f == null) return null;
@@ -174,7 +174,7 @@ class WalkAnimator {
     return _clipVelocity()?.z;
   }
 
-  /// `AgentGetForwardAnimVelocity` (0x6db7c0): |relativeNode| × "Walk Speed
+  /// `AgentGetForwardAnimVelocity`: |relativeNode| × "Walk Speed
   /// Scale".
   double get forwardAnimVelocity {
     _syncForward();
@@ -182,16 +182,14 @@ class WalkAnimator {
     return v == null ? 0 : f32(v.length * _num('Walk Speed Scale', 1));
   }
 
-  /// Update (0x6db930), frame step 20. The forward's controller follows
-  /// the motion: each moving frame Pauses it (0x6dbc21 → 0x5fc2f0: active,
-  /// paused and fresh, so UpdateAll never advances it and the animator sets
-  /// its time), a fade-out leaves its state alone, and at rest (or when a
-  /// chore moved the agent) it gets SetTime(0) and Stop (0x6dbfe7, 0x6dbfef
-  /// → 0x5fc310: inactive, not paused), its contribution kept. So
-  /// `ControllerIsPlaying` is false and `ControllerIsPaused` false while
-  /// the agent stands, both true while it walks [ORACLE 2026-10-31, Wine
-  /// oracle, Ep101 "Backstage" free walk: Jesse's forward clip (priority
-  /// −549) standing false/false, holding W true/true].
+  /// Update, frame step 20. The forward's controller follows the motion:
+  /// each moving frame Pauses it (active, paused and fresh, so UpdateAll
+  /// never advances it and the animator sets its time), a fade-out leaves
+  /// its state alone, and at rest (or when a chore moved the agent) it gets
+  /// SetTime(0) and Stop (inactive, not paused), its contribution kept. So
+  /// `ControllerIsPlaying` and `ControllerIsPaused` are false while the
+  /// agent stands, both true while it walks [ORACLE ep101 Backstage free
+  /// walk].
   void update(double frameDt) {
     _syncForward();
     final dtS = frameDt * agent.scene.timeScale;

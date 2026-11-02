@@ -6,8 +6,7 @@ import 'package:test/test.dart';
 
 import 'support/slice.dart';
 
-/// docs/superpowers/specs/2026-10-13-player-debug-tools-design.md R4–R5: a
-/// run recorded frame by frame replays exactly from a fresh boot.
+/// A run recorded frame by frame replays exactly from a fresh boot.
 void main() {
   const script = '''[
     {"at": 163.5, "aim": "obj_chestForestStageTreehouseB"},

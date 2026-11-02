@@ -109,8 +109,8 @@ void main() {
     },
   );
 
-  // CameraGetScreenPosFromWorldPos (0x7724d0, REPORT-api-rest): the same
-  // projection as CameraGetLogicalScreenPos, but nil without a Camera.
+  // CameraGetScreenPosFromWorldPos: the same projection as
+  // CameraGetLogicalScreenPos, but nil without a Camera.
   test('CameraGetScreenPosFromWorldPos projects like the logical one, nil '
       'without a camera', () {
     run('''

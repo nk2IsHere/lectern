@@ -1,4 +1,4 @@
-// The rest of the engine API the treehouse path calls (REPORT-api-rest C, D):
+// The rest of the engine API the treehouse path calls:
 // the render-skip counter, saves and bundles, event logs, symbol and type
 // helpers, chore lengths, dialog helpers, pathing without walk boxes, and the
 // PC platform's fixed answers.
@@ -34,7 +34,8 @@ void bindRestApi(LuaContext ctx) {
     return 0;
   });
 
-  // --- The render-skip counter (0x72d630, 0x72cd90; D0 3) ------------------
+  // --- The render-skip counter (see formats/telltale/engine-api/saves.md,
+  // "The render-skip counter") ------------------------------------------------
   b('RenderDelay', (L) {
     final n = (L.toNumber(1) ?? 0).truncate();
     L.setTop(0);
@@ -47,7 +48,7 @@ void bindRestApi(LuaContext ctx) {
     return 1;
   });
 
-  // --- Saves (C6, C8) ---------------------------------------------------------
+  // --- Saves -----------------------------------------------------------------
   b('SaveLoadPreSave', (L) {
     s.saveDepth++;
     L.setTop(0);
@@ -102,7 +103,7 @@ void bindRestApi(LuaContext ctx) {
     return 1;
   });
 
-  // --- Symbols and types (C5) -------------------------------------------------
+  // --- Symbols and types -----------------------------------------------------
   b('CRCToSymbol', (L) {
     final text = (L.toStr(1) ?? '').trimLeft();
     L.setTop(0);
@@ -149,7 +150,7 @@ void bindRestApi(LuaContext ctx) {
     return 1;
   });
 
-  // --- Chores and controllers (C3) ------------------------------------------
+  // --- Chores and controllers ----------------------------------------------
   b('ChoreGetLength', (L) {
     final file = choreFileOf(ctx, L.arg(1));
     L.setTop(0);
@@ -166,7 +167,8 @@ void bindRestApi(LuaContext ctx) {
         return 1;
       }
       // The master cut is the chore itself unless a resource embeds one; a
-      // master cut's base chore is its file (0x770610) [ORACLE 2026-10-31].
+      // master cut's base chore is its file [ORACLE ep106
+      // freerun_tilingStageOne].
       final cutName = name == 'ChoreGetMasterCut'
           ? d.masterCut.$1.name
           : s.slice.masterCutOwner(file!) ?? file;
@@ -175,7 +177,9 @@ void bindRestApi(LuaContext ctx) {
       return 1;
     });
   }
-  // 0x76ced0 (REPORT-sp4f-montage Q3): the chore agent's property resource
+  // ChoreGetPropertyKeysAsStrings (see formats/telltale/engine-api/
+  // combat.md, "Struggles, QTEs and the end of a slice"): the chore agent's
+  // property resource
   // (the resource named like the agent), the first control named
   // [propertyName]; per key its time, tangent mode and value as a string, at
   // 3i+1…3i+3; nil without keys, agent, resource or control.
@@ -214,7 +218,7 @@ void bindRestApi(LuaContext ctx) {
     var i = 1;
     for (final k in keys) {
       final v = switch (k.value) {
-        // INFERRED: the bool MetaOperation 0x17 text (the Lua compares
+        // [INF] the bool MetaOperation 0x17 text (the Lua compares
         // "True"/"False").
         final bool b => b ? 'True' : 'False',
         final int n => '$n',
@@ -247,7 +251,7 @@ void bindRestApi(LuaContext ctx) {
     return 0;
   });
 
-  // --- Dialog helpers (C4) ----------------------------------------------------
+  // --- Dialog helpers --------------------------------------------------------
   final dlgOf = ctx.dlgOf;
   b('DlgGetTextNodeText', (L) {
     final d = dlgOf(L.arg(1));
@@ -322,7 +326,7 @@ void bindRestApi(LuaContext ctx) {
     return 1;
   });
 
-  // --- Input (D1) ---------------------------------------------------------------
+  // --- Input (see formats/telltale/engine-api/input.md) ------------------
   b('InputMapperIsActive', (L) {
     final h = o.handleOf(L.arg(1));
     final n = h?.file ?? L.toStr(1) ?? '';
@@ -330,7 +334,7 @@ void bindRestApi(LuaContext ctx) {
     L.push(s.input.isActive(n.toLowerCase().endsWith('.imap') ? n : '$n.imap'));
     return 1;
   });
-  // InputMapperQueueEvent(code, type [, agent [, n]]) (0x75a640): queued
+  // InputMapperQueueEvent(code, type [, agent [, n]]): queued
   // only for 1 ≤ code ≤ 0x402, at cursor 0, controller 4.
   b('InputMapperQueueEvent', (L) {
     final n = L.getTop();
@@ -352,7 +356,7 @@ void bindRestApi(LuaContext ctx) {
     }
     return 0;
   });
-  // InputMapperClear (0x759bd0): every mapping destroyed; state unchanged.
+  // InputMapperClear: every mapping destroyed; state unchanged.
   b('InputMapperClear', (L) {
     final h = o.handleOf(L.arg(1));
     final m = h?.file ?? L.toStr(1) ?? '';
@@ -360,14 +364,14 @@ void bindRestApi(LuaContext ctx) {
     s.input.clear(m);
     return 0;
   });
-  // InputPCIsVKeyPressed (0x759040): the host's key state for the VK.
+  // InputPCIsVKeyPressed: the host's key state for the VK.
   b('InputPCIsVKeyPressed', (L) {
     final vk = (L.toNumber(1) ?? 0).truncate();
     L.setTop(0);
     L.push(s.controls.keysDown.contains(vk));
     return 1;
   });
-  // InputPlatformSupportsEvent (0x759470): a code the PC remap posts (its
+  // InputPlatformSupportsEvent: a code the PC remap posts (its
   // target bitset) is supported, the pad's buttons only with a pad found
   // and touch gestures never; outside the set the sticks and the trigger go
   // with the pad, and the mouse move is always supported.
@@ -378,23 +382,22 @@ void bindRestApi(LuaContext ctx) {
     return 1;
   });
   constant('InputPCMouseButtonsAreSwapped', false);
-  // --- Game pads (docs/formats/engine-api.md "Game pads") ------------------
-  // IsJoystickXbox (0x759010 → 0x576010): a pad found whose name marks it an
-  // Xbox pad.
+  // --- Game pads (see formats/telltale/engine-api/input.md, "Game pads") ---
+  // IsJoystickXbox: a pad found whose name marks it an Xbox pad.
   b('IsJoystickXbox', (L) {
     L.setTop(0);
     L.push(s.controls.padPoll.found && s.controls.padPoll.xbox);
     return 1;
   });
-  // InputHasJoystick (0x759210 → Platform_PC +0x98 = 0x5a6560): a pad found.
+  // InputHasJoystick (Platform_PC +0x98): a pad found.
   b('InputHasJoystick', (L) {
     L.setTop(0);
     L.push(s.controls.padPoll.found);
     return 1;
   });
-  // InputSupportsJoystick (0x759250): true on PC.
+  // InputSupportsJoystick: true on PC.
   constant('InputSupportsJoystick', true);
-  // InputEnableJoystick(b) (0x6fa190 → 0x576120): the poll's left stick
+  // InputEnableJoystick(b): the poll's left stick
   // posts 0x400 (on) or moves its own cursor (off). No results.
   b('InputEnableJoystick', (L) {
     final on = L.getTop() >= 1 && L.arg(1) != null && L.arg(1) != false;
@@ -402,21 +405,20 @@ void bindRestApi(LuaContext ctx) {
     s.controls.padPoll.enabled = on;
     return 0;
   });
-  // InputIsJoystickEnabled (0x6fa1d0 → 0x576130).
+  // InputIsJoystickEnabled: the flag InputEnableJoystick sets.
   b('InputIsJoystickEnabled', (L) {
     L.setTop(0);
     L.push(s.controls.padPoll.enabled);
     return 1;
   });
-  // InputSetJoystickDeadzone (0x6fa200) and InputSetVibration (0x759120)
-  // read their arguments and do nothing on PC: the dead zones stay at the
-  // data's 9000/32767 and the pad never rumbles.
+  // InputSetJoystickDeadzone and InputSetVibration read their arguments and
+  // do nothing on PC: the dead zones stay at the data's 9000/32767 and the
+  // pad never rumbles.
   noop('InputSetJoystickDeadzone');
   noop('InputSetVibration');
-  // InputSetCursorLimits(minX, minY, maxX, maxY) (0x6fa6e0 → 0x5760e0): the
-  // disabled joystick's cursor limits, each clamped to 0…1 and scaled by a
-  // size 0x47f7f0 returns (the render size: INFERRED; no S1 script calls
-  // it).
+  // InputSetCursorLimits(minX, minY, maxX, maxY): the disabled joystick's
+  // cursor limits, each clamped to 0…1 and scaled by the render size [INF];
+  // no S1 script calls it.
   b('InputSetCursorLimits', (L) {
     double n(int i) => f32((L.toNumber(i) ?? 0).clamp(0.0, 1.0));
     final (w, h) = (
@@ -432,10 +434,10 @@ void bindRestApi(LuaContext ctx) {
     return 0;
   });
 
-  // --- Screen: the render area inside the device (exeScreen, 0x489720) ------
-  // RenderGetScreenResolution (0x72d2d0) and GetDeviceDimensions (0x74fa30)
-  // read it through 0x4897b0; RenderGetAspectRatio (0x72d3b0 → 0x489ae0) is
-  // its width / height (x87, then the Lua float).
+  // --- Screen: the render area inside the device (exeScreen; see formats/
+  // telltale/visual/post.md, "Render area") ----------------------------------
+  // RenderGetScreenResolution and GetDeviceDimensions read it;
+  // RenderGetAspectRatio is its width / height (x87, then the Lua float).
   b('RenderGetScreenResolution', (L) {
     L.setTop(0);
     L.push(
@@ -466,7 +468,7 @@ void bindRestApi(LuaContext ctx) {
     L.push(o.vectors.push(0, 0, 0));
     return 1;
   });
-  // --- Cursor 0 (REPORT-api-rest D2, REPORT-input Q4) --------------------
+  // --- Cursor 0 (see formats/telltale/engine-api/input.md, "Cursor") ------
   b('CursorGetPos', (L) {
     L.setTop(0);
     L.push(
@@ -474,7 +476,7 @@ void bindRestApi(LuaContext ctx) {
     );
     return 1;
   });
-  // Cursor::SetPos 0x566ee0: stored now (CursorGetPos sees it at once); the
+  // Cursor::SetPos: stored now (CursorGetPos sees it at once); the
   // host warps its pointer.
   void setCursor(double x, double y) {
     s.controls.cursor = (x: x, y: y);
@@ -489,21 +491,21 @@ void bindRestApi(LuaContext ctx) {
     setCursor(v.x, v.y);
     return 0;
   });
-  // (trunc(w·0.5), trunc(h·0.5)) of the render rect (0x766450).
+  // (trunc(w·0.5), trunc(h·0.5)) of the render rect.
   b('CursorSetAtScreenCenter', (L) {
     L.setTop(0);
     final w = s.display.renderWidth, h = s.display.renderHeight;
     setCursor((w * 0.5).truncate() / w, (h * 0.5).truncate() / h);
     return 0;
   });
-  // CursorGetAgent (0x7674b0): the pick at cursor 0, selectable-only.
+  // CursorGetAgent: the pick at cursor 0, selectable-only.
   b('CursorGetAgent', (L) {
     L.setTop(0);
     final a = s.pick(s.controls.cursor.x, s.controls.cursor.y);
     L.push(a == null ? null : ctx.agentTable(a));
     return 1;
   });
-  // RolloverResetStatus (0x73f200): the rollover agent dropped, no roll-off.
+  // RolloverResetStatus: the rollover agent dropped, no roll-off.
   b('RolloverResetStatus', (L) {
     L.setTop(0);
     s.controls.rollover = null;
@@ -515,15 +517,15 @@ void bindRestApi(LuaContext ctx) {
     return 1;
   });
 
-  // --- NavCams (REPORT-freewalk Q6) --------------------------------------
+  // --- NavCams (see formats/telltale/engine-api/walking.md, "NavCams") ----
 
   /// A property write as Lua's (key callbacks included).
   void navKey(GameAgent cam, String key, Object? luaValue) =>
       o.properties?.set(ctx.agentPropsRef(cam.name), key, luaValue);
 
-  // CameraSettle(cam [, b = true]) (0x7728c0): arg 2 only when there are
-  // exactly two; the NavCam's snap flag = b, and with b an update now
-  // (0x815a50). No NavCam: nothing.
+  // CameraSettle(cam [, b = true]): arg 2 only when there are exactly two;
+  // the NavCam's snap flag = b, and with b an update now. No NavCam:
+  // nothing.
   b('CameraSettle', (L) {
     final n = L.getTop();
     final a = ctx.toAgent(L.arg(1));
@@ -536,7 +538,7 @@ void bindRestApi(LuaContext ctx) {
     }
     return 0;
   });
-  // CameraGetSettled(cam) (0x7736a0): true without a NavCam.
+  // CameraGetSettled(cam): true without a NavCam.
   b('CameraGetSettled', (L) {
     final a = ctx.toAgent(L.arg(1));
     L.setTop(0);
@@ -544,7 +546,7 @@ void bindRestApi(LuaContext ctx) {
     L.push(nc == null || !nc.unsettled);
     return 1;
   });
-  // CameraSetNavTarget(cam, agent) (0x772c70): "NavCam - Target Agent" =
+  // CameraSetNavTarget(cam, agent): "NavCam - Target Agent" =
   // the agent's name; either missing → nothing.
   b('CameraSetNavTarget', (L) {
     final cam = ctx.toAgent(L.arg(1)), t = ctx.toAgent(L.arg(2));
@@ -552,8 +554,8 @@ void bindRestApi(LuaContext ctx) {
     if (cam != null && t != null) navKey(cam, 'NavCam - Target Agent', t.name);
     return 0;
   });
-  // CameraSetNavTargetOffset / CameraSetNavHome(cam, x, y, z) (0x772d70 /
-  // 0x772e90): three numbers → "NavCam - Target Offset" / "Home Position".
+  // CameraSetNavTargetOffset / CameraSetNavHome(cam, x, y, z): three numbers
+  // → "NavCam - Target Offset" / "Home Position".
   for (final (name, key) in [
     ('CameraSetNavTargetOffset', 'NavCam - Target Offset'),
     ('CameraSetNavHome', 'NavCam - Home Position'),
@@ -566,7 +568,7 @@ void bindRestApi(LuaContext ctx) {
       return 0;
     });
   }
-  // CameraSetNavMode(cam, name) (0x772fb0): eNone … eAnimation_Pos_
+  // CameraSetNavMode(cam, name): eNone … eAnimation_Pos_
   // ProceduralLookAt → "NavCam - Mode".
   b('CameraSetNavMode', (L) {
     final cam = ctx.toAgent(L.arg(1));
@@ -576,7 +578,7 @@ void bindRestApi(LuaContext ctx) {
     if (cam != null && i >= 0 && i < 6) navKey(cam, 'NavCam - Mode', mode);
     return 0;
   });
-  // CameraSetNavResetOnActivate(cam, b) (0x7734b0).
+  // CameraSetNavResetOnActivate(cam, b): "NavCam - Reset on Activate".
   b('CameraSetNavResetOnActivate', (L) {
     final cam = ctx.toAgent(L.arg(1));
     final on = L.arg(2) != null && L.arg(2) != false;
@@ -584,7 +586,7 @@ void bindRestApi(LuaContext ctx) {
     if (cam != null) navKey(cam, 'NavCam - Reset on Activate', on);
     return 0;
   });
-  // CameraSetNavChore(cam, chore) (0x773590): LuaToHandle<Chore> →
+  // CameraSetNavChore(cam, chore): LuaToHandle<Chore> →
   // "NavCam - Animation".
   b('CameraSetNavChore', (L) {
     final cam = ctx.toAgent(L.arg(1));
@@ -600,7 +602,7 @@ void bindRestApi(LuaContext ctx) {
     return 0;
   });
 
-  // CameraGetFOV (0x7729c0): the Camera's FOV × FOV scale (the fields the
+  // CameraGetFOV: the Camera's FOV × FOV scale (the fields the
   // "Field of View" / "Field of View Scale" keys feed); 0 without a camera.
   b('CameraGetFOV', (L) {
     final a = ctx.toAgent(L.arg(1));
@@ -608,7 +610,7 @@ void bindRestApi(LuaContext ctx) {
     L.push(a == null || !a.isCamera ? 0.0 : cameraFov(s, a));
     return 1;
   });
-  // --- Screen projection (D4: no agent → nil; no scene camera → zero) -----
+  // --- Screen projection (no agent → nil; no scene camera → zero) ---------
   int pushScreen(LuaThread L, Object? a, Vec? r) {
     L.push(a == null ? null : o.vectors.push(r?.x ?? 0, r?.y ?? 0, r?.z ?? 0));
     return 1;
@@ -633,7 +635,7 @@ void bindRestApi(LuaContext ctx) {
       a == null ? null : worldToScreen(s, cam, a.world.$1),
     );
   });
-  // ScreenToViewport (0x74f7c0): the window point to render-area coordinates,
+  // ScreenToViewport: the window point to render-area coordinates,
   // through whole pixels; our coordinates already are the render area.
   b('ScreenToViewport', (L) {
     final v = luaToVec(o, L.arg(1)) ?? Vec.zero;
@@ -655,8 +657,8 @@ void bindRestApi(LuaContext ctx) {
     );
   });
 
-  // CameraGetScreenPosFromWorldPos(cam, worldPos) (0x7724d0): the same
-  // projection (0x5f87a0), but no Camera → a silent error and nil
+  // CameraGetScreenPosFromWorldPos(cam, worldPos): the same projection, but
+  // no Camera → a silent error and nil
   // (ReticleSelection's occlusion test, AutoFocuser, ClickText).
   b('CameraGetScreenPosFromWorldPos', (L) {
     final cam = ctx.toAgent(L.arg(1));
@@ -673,12 +675,12 @@ void bindRestApi(LuaContext ctx) {
     );
   });
 
-  // AgentSetWorldPosFromLogicalScreenPos(a, pos [, depth [, camAgent]])
-  // (0x77fc40 → 0x5f8b20) and AgentSetWorldPosFromScreenPos(a, pos [, depth])
-  // (0x781b50, the scene camera): the world point at the screen position and
-  // view depth — below 0.001 the agent's own, then at least the near clip
-  // ("Clip Plane - Near", INFERRED) — written to the node now. No agent or
-  // camera: nothing.
+  // AgentSetWorldPosFromLogicalScreenPos(a, pos [, depth [, camAgent]]) and
+  // AgentSetWorldPosFromScreenPos(a, pos [, depth]) (the scene camera): the
+  // world point at the screen position and view depth — below 0.001 the
+  // agent's own, then at least the near clip ("Clip Plane - Near", [INF]) —
+  // written to the node now. No agent or camera: nothing (see formats/
+  // telltale/engine-api/agents.md, "Screen projection").
   void setFromScreen(LuaThread L, {required bool logical}) {
     final n = L.getTop();
     final a = ctx.toAgent(L.arg(1));
@@ -716,14 +718,14 @@ void bindRestApi(LuaContext ctx) {
   // ResourceSetNonPurgable: only gates Unload (no unloading modelled).
   noop('ResourceSetNonPurgable');
 
-  // --- Platform, network, engine (D7, C7) ----------------------------------
-  // PlatformIsConnectedToInternet stays false on purpose (user, 2026-10-27).
-  // The exe resolves www.google.com (Platform_PC +4, 0x5a6100) and online it
-  // shows the stats cube at an episode's end; the port shows the offline
-  // popup until we run our own stats servers. See docs/mods/README.md.
+  // --- Platform, network, engine --------------------------------------------
+  // PlatformIsConnectedToInternet stays false on purpose: the exe resolves
+  // www.google.com and online shows the stats cube at an episode's end; the
+  // port shows the offline popup (see quirk Q-ui-stats-offline and formats/
+  // telltale/engine-api/frame.md, "PC retail answers").
   for (final n in [
     'PlatformIsConnectedToInternet',
-    // 0x71a530, a license-server check: offline as above.
+    // A license-server check: offline as above.
     'PlatformIsConnectedToLicenseServer',
     'PlatformVideoRecordingReady',
     'IsEditorMode',
@@ -733,7 +735,7 @@ void bindRestApi(LuaContext ctx) {
     constant(n, false);
   }
   constant('ResourceGetURLAsLocal', null);
-  // SavePrefs() (0x743c10 → 0x408260): writes the prefs (ttcache:prefs.prop)
+  // SavePrefs(): writes the prefs (ttcache:prefs.prop)
   // and returns whether it did; Settings_Commit (the options menus) calls it.
   b('SavePrefs', (L) {
     L.setTop(0);
@@ -787,11 +789,10 @@ double cameraFov(GameSession s, GameAgent cam) {
 }
 
 /// A camera's clip planes: "Clip Plane - Near" and "Clip Plane - Far" feed
-/// Camera +0x174 and +0x178 (setters 0x5f38d0 and 0x5f3930, registered at
-/// 0x5fa58d and 0x5fa5f9), which the projection 0x5f4320 uses. The defaults
-/// are module_camera's as Project.lua sets them (0.25, 600); TownFair's
-/// cameras set far 750, which reaches its skydome (radius 300 × Render
-/// Global Scale 2.5).
+/// Camera +0x174 and +0x178, which the projection uses. The defaults are
+/// module_camera's as Project.lua sets them (0.25, 600); TownFair's cameras
+/// set far 750 to reach its skydome (see formats/telltale/visual/frame.md,
+/// "Clip planes").
 ({double near, double far}) cameraClipPlanes(GameSession s, GameAgent cam) {
   final p = s.propsOf(cam);
   double value(String k, double d) {
@@ -805,7 +806,7 @@ double cameraFov(GameSession s, GameAgent cam) {
   );
 }
 
-/// Camera::WorldToScreen (0x5f8430): (sx, sy, z), normalized render-area
+/// Camera::WorldToScreen: (sx, sy, z), normalized render-area
 /// coordinates and view depth; null without a camera.
 Vec? worldToScreen(GameSession s, GameAgent? cam, Vec p) {
   if (cam == null || !cam.isCamera) return null;

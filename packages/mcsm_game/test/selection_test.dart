@@ -2,9 +2,8 @@ import 'package:test/test.dart';
 
 import 'support/session_fixture.dart';
 
-/// Visibility and the selection list (REPORT-api-engine A, REPORT-freewalk
-/// Q5): "Runtime: Visible" runs SetVisible; the pick and the listings walk
-/// the Selectable agents.
+/// Visibility and the selection list: "Runtime: Visible" runs SetVisible;
+/// the pick and the listings walk the Selectable agents.
 void main() {
   late SessionFixture f;
   setUp(() => f = SessionFixture());

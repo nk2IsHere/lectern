@@ -1,5 +1,5 @@
-// The zero-copy pose store (spec 2026-10-21-zero-copy-poses-design): a
-// block comes back only after the UI released the frame that replaced it.
+// The zero-copy pose store: a block comes back only after the UI released
+// the frame that replaced it.
 import 'package:mcsm_chore/mcsm_chore.dart' show JointValue;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';

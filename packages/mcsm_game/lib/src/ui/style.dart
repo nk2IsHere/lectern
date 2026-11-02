@@ -1,10 +1,11 @@
-// The Style component (REPORT-style): characters (props inheriting
-// module_style.prop) play their style guide's idle chores — a mood (index 1,
-// the face guide) and a body idle (index 2) — as looping chores at −600,
-// over the base layers. A chore's style values (flag 0x1000) turn the idles
-// on when it plays (Style::AddController 0x7ffb40) and off when it is
-// removed (0x800ab0); with persistent behaviour (S1's boot) the values stay
-// in the runtime props and the next style chore replays them.
+// The Style component (see formats/telltale/engine-api/walking.md, "Style
+// idles"): characters (props inheriting module_style.prop) play their style
+// guide's idle chores — a mood (index 1, the face guide) and a body idle
+// (index 2) — as looping chores at −600, over the base layers. A chore's
+// style values (flag 0x1000) turn the idles on when it plays
+// (Style::AddController) and off when it is removed; with persistent
+// behaviour (S1's boot) the values stay in the runtime props and the next
+// style chore replays them.
 import 'dart:convert';
 import 'dart:io';
 
@@ -26,13 +27,13 @@ const _idlesOnKey = 'Style Idles On';
 /// overrides are 0 (instant).
 const _transitionTime = 0.2;
 
-/// A style idle's priority (`[0xc2d438]`); a face change plays one over
+/// A style idle's priority; a face change plays one over
 /// the live previous while it fades in, then drops back to this.
 const _basePriority = -600;
 
 /// The session's Style state: the persistent-behaviour flags
-/// (`StyleIdleUsePersistentBehavior`, `[0xe0fcdc..e0]`), manual control
-/// (`[0xe0fce1]`) and each styled agent's component.
+/// (`StyleIdleUsePersistentBehavior`), manual control and each styled
+/// agent's component.
 class StyleSystem {
   StyleSystem(this.s);
   final GameSession s;
@@ -58,22 +59,18 @@ class StyleSystem {
   final agents = <GameAgent, AgentStyle>{};
   final _guides = <String, Map<String, Object?>?>{};
 
-  /// `Style::SetupAgent` 0x803640.
+  /// `Style::SetupAgent`.
   void setUpAgent(GameAgent a) {
     final style = s.runtime.props.resource('module_style.prop');
     if (style == null || !s.propsOf(a).isOrInherits(style)) return;
     agents[a] ??= AgentStyle(this, a);
   }
 
-  /// AnimationManager::AddAnimation's 0x1000 values (0x95fef1–0x95ff81):
-  /// each styled agent of [inst] registers its chore's style keys with the
-  /// playing chore's controller; the controller's removal (+0x90)
-  /// unregisters them. AddAnimation reads the agent instance's per-name
-  /// mixers (+0x60, 0x7de43c), and a nested chore's mixers enter them as
-  /// values (0x6ee2fb → 0x7df970) whose new mixer takes the value's flags
-  /// but 0x4000 (0x7e09a5–0x7e09b6): style keys in a nested chore (a
-  /// master cut's original, `bridgeEscapeFalling2` in the mine's
-  /// `cs_bridgeEscape_26`) register like the chore's own.
+  /// AnimationManager::AddAnimation's 0x1000 values: each styled agent of
+  /// [inst] registers its chore's style keys with the playing chore's
+  /// controller; the controller's removal (+0x90) unregisters them. Style
+  /// keys in a nested chore (a master cut's original) register like the
+  /// chore's own (see formats "Registration").
   void chorePlayed(ChoreInst inst) {
     final c = inst.controller;
     for (final ai in inst.agents) {
@@ -85,14 +82,11 @@ class StyleSystem {
         if (st.add(c, name)) added = true;
       }
       if (added) {
-        // The controller's removal (+0x90) unregisters: a kill or the end.
-        // [ORACLE 2026-10-23: Ep103 TheEndMansion, use_axelAndOlivia — its
-        // bg_theEndMansion_axelAndOlivia_keepAlive chore owns Olivia's
-        // style idles and is stopped and killed when the dialog exits
-        // (0x96e5f0); in the exe her −600 body and mood idles end there and
-        // the walk idle shows.] A bare ControllerStop runs no +0x90 list
-        // and leaves the chore registered [ORACLE 2026-10-30, its transient
-        // keys; INFERRED for its style keys].
+        // The controller's removal (+0x90) unregisters: a kill or the end
+        // [ORACLE ep103 TheEndMansion use_axelAndOlivia]. A bare
+        // ControllerStop runs no +0x90 list and leaves the chore registered
+        // [ORACLE ep103 transient keys after ControllerStop; INF for its
+        // style keys].
         c.onFinished.add(AgentStyle.snapRemove(st, c));
         c.onRemoved.add(AgentStyle.snapRemove(st, c));
       }
@@ -100,8 +94,7 @@ class StyleSystem {
   }
 
   /// The 0x1000 value names that reach [ai]'s mixers: its instanced
-  /// resources' (enabled ones only: a skipped resource adds no values,
-  /// 0x6ed7bf) and, through each nested chore's one agent, theirs. One per
+  /// resources' (enabled ones only: a skipped resource adds no values) and, through each nested chore's one agent, theirs. One per
   /// name: the agent instance has one mixer per name.
   static Set<String> _styleKeys(ChoreAgentInst ai) {
     final out = <String>{};
@@ -138,7 +131,7 @@ class StyleSystem {
 /// One slot's playing idle (`PaletteClassStatus`), with the stack under it:
 /// the previous idles still fading out (+0x34), which go when its fade
 /// completes or the slot stops (Idles On false kills the slot now and the
-/// base layers show, REPORT-style §2).
+/// base layers show).
 class _Status {
   _Status(this.className, this.group, this.handle, [this.below = const []]);
   final String? className, group;
@@ -184,8 +177,7 @@ void registerStyleSnap(SnapRegistry reg) => reg.codec<_Status>(
 /// One agent's Style.
 class AgentStyle {
   AgentStyle(this.sys, this.agent) {
-    // Persistent behaviour registers the callbacks at agent setup
-    // (0x8037cf–0x803e37).
+    // Persistent behaviour registers the callbacks at agent setup.
     _listen(_idlesOnKey, 0, 0);
     for (var i = 1; i <= 5; i++) {
       _listen(_idleKey(i), 1, i);
@@ -275,7 +267,7 @@ class AgentStyle {
   /// The agent's destruction: its idles stop and its callbacks go (the
   /// props set outlives the agent).
   void dispose() {
-    // The destruction removes the agent's controllers (0x95f260): each
+    // The destruction removes the agent's controllers: each
     // owner's removal runs first, so an owned idle turns "Style Idles On"
     // off in the runtime props, which outlive the agent.
     for (final c in {..._idleOwner, ..._guideOwner}.nonNulls) {
@@ -308,7 +300,7 @@ class AgentStyle {
   };
   bool get _idlesOn => _value(_idlesOnKey) == true;
 
-  /// The runtime write of "Style Idles On" (0x4024b0 mode 1).
+  /// The runtime write of "Style Idles On" (to the runtime props).
   void _setIdlesOn(bool on) {
     if (sys.manual) return;
     s.runtime
@@ -316,7 +308,7 @@ class AgentStyle {
         .setLocal(symbolOfLua(_idlesOnKey), 'bool', on);
   }
 
-  /// `Style::AddController` 0x7ffb40 for [key]; true when registered.
+  /// `Style::AddController` for [key]; true when registered.
   bool add(Controller c, String key) {
     for (var i = 1; i <= 5; i++) {
       if (key == _idleKey(i)) {
@@ -334,8 +326,8 @@ class AgentStyle {
     return false;
   }
 
-  /// `Style::RemoveController` 0x800ab0: an owned idle slot turns the idles
-  /// off (its status id is −1 in S1, INFERRED); the owners clear.
+  /// `Style::RemoveController`: an owned idle slot turns the idles off (its
+  /// status id is −1 in S1 [INF]); the owners clear.
   void remove(Controller c) {
     if (_disposed) return;
     for (var i = 0; i < 5; i++) {
@@ -347,7 +339,7 @@ class AgentStyle {
     }
   }
 
-  /// The "Style Idles On" callback 0x802810.
+  /// The "Style Idles On" callback.
   void _idlesChanged() {
     if (_idlesOn) {
       _reapplyAll();
@@ -358,7 +350,7 @@ class AgentStyle {
     }
   }
 
-  /// `ReapplyAll` 0x7ff660.
+  /// `ReapplyAll`.
   void _reapplyAll() {
     for (var i = 1; i <= 5; i++) {
       if (sys.persistent[i - 1]) _apply(i);
@@ -372,7 +364,7 @@ class AgentStyle {
     st?.killAll();
   }
 
-  /// `Style::ApplyIdle(i)` 0x7feff0 → 0x61a2d0.
+  /// `Style::ApplyIdle(i)`.
   void _apply(int i) {
     if (!_idlesOn) return;
     final guideName = _str(_guideKey(i));
@@ -411,7 +403,7 @@ class AgentStyle {
         !prev.controller.finished) {
       return;
     }
-    // Priority (0x61ab22–0x61ab96): −600, the face slot one over a live
+    // Priority: −600, the face slot one over a live
     // previous; Fix Pop demotes the body slot's previous to −601.
     final live = prev != null && !prev.controller.finished;
     var priority = _basePriority;
@@ -433,7 +425,7 @@ class AgentStyle {
       _slots[i - 1] = _Status(className, groupName, h);
       return;
     }
-    // A change crossfades (0x619b60): the group's override, else the
+    // A change crossfades: the group's override, else the
     // transition time; an instant class changes at once.
     final override = switch (group?['mIdleTransitionTimeOverride']) {
       final num v when v >= 0 => v.toDouble(),
@@ -449,16 +441,12 @@ class AgentStyle {
       ...prev.below,
       prev.controller,
     ]);
-    // The new idle takes the previous one's time (SetTime 0x5fc7b0 with
-    // the previous status's controller +0x18, 0x619f76–0x619f93), so the
-    // two loops cross-fade in step [ORACLE 2026-10-24, Ep102 SorenInterior
-    // cs_potionOfSwiftness_3: Gabriel's WorryA starts at SurpriseA's
-    // 0.768].
+    // The new idle takes the previous one's time, so the two loops
+    // cross-fade in step [ORACLE ep102 SorenInterior cs_potionOfSwiftness_3].
     h.controller.setTime(prev.controller.time);
     h.controller.fadeIn(fade);
-    // The fade's end (0x6172f0): the new idle goes back to −600
-    // ([0xc2d438] → +0x40, SetPriority 0x5fc660), then the ones under it
-    // go [ORACLE: WorryA −599 → −600 the frame SurpriseA ends].
+    // The fade's end: the new idle goes back to −600, then the ones under it
+    // go (see formats "Persistence and apply").
     h.controller.onFadeDone.add(snapFadeDone(h, st));
   }
 

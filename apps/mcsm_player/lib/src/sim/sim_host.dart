@@ -1,4 +1,4 @@
-// The game simulation (perf plan C2): the GameSession running S1's Lua on the
+// The game simulation: the GameSession running S1's Lua on the
 // slice, its input (script, route, recorder, autopilot) and its audio bridge.
 // The player's UI side reads it only through FrameSnapshot / DrawFrame
 // (mcsm_game's sim boundary); in real time it runs on its own isolate.
@@ -38,8 +38,7 @@ typedef SimStart = ({
   bool noRoute,
   Map<String, Object?>? start,
   // A `t:` fast-forward target that follows the open: the route's latest
-  // snapshot before it is restored instead of booting (state snapshots
-  // spec R3).
+  // snapshot before it is restored instead of booting.
   double? restoreAt,
 });
 
@@ -139,12 +138,12 @@ class SimHost {
       }
     }
     // os.time: the run's time() seed plus the game clock's whole seconds,
-    // so a recording replays the same random numbers (debug tools spec R4).
+    // so a recording replays the same random numbers.
     final seed = runTimeSeed(a, replay);
-    // How the run starts (save/load spec R3). A replayed route's start
-    // reopens its store snapshot read-only; a live start plays on the user
-    // store (--saves) and records a snapshot of it for its replays; a route
-    // from before starts were recorded keeps the store in memory.
+    // How the run starts. A replayed route's start reopens its store
+    // snapshot read-only; a live start plays on the user store (--saves) and
+    // records a snapshot of it for its replays; a route from before starts
+    // were recorded keeps the store in memory.
     var runStart = start?.start ?? replay?.start;
     final replayed = runStart?['store'] != null;
     final UserStore? store;
@@ -179,7 +178,7 @@ class SimHost {
         },
         time: () => seed + game.clock.floor(),
         dt: 1 / 60,
-        // Real time preloads on worker isolates (perf spec R4); captures
+        // Real time preloads on worker isolates; captures
         // keep the synchronous loads.
         preload: a.capture == null,
       );
@@ -187,7 +186,7 @@ class SimHost {
 
     var game = make();
     // A `t:` target along a recording: its run's latest snapshot before
-    // the target, when one fits the route (state snapshots spec R3); the
+    // the target, when one fits the route; the
     // fast-forward plays the route on from there.
     final registry = snapshotRegistry();
     GameSnapshot? restored;
@@ -226,7 +225,7 @@ class SimHost {
     final extractor = FrameExtractor(game, shareLog: shareLog);
     // Boot after the assignment: RandomSeed reads os.time (the closure
     // above) during boot. An episode slice starts a new game (the
-    // prologue, episode M0 R8) unless --start says otherwise.
+    // prologue) unless --start says otherwise.
     final kind =
         runStart?['kind'] as String? ??
         (game.slice.isEpisode ? 'episode' : 'treehouse');
@@ -339,8 +338,7 @@ class SimHost {
       if (a.capture != null) {
         final AudioRenderer engine;
         if (a.mixer == 'native') {
-          // The native mixer (spec 2026-10-16-native-mixer-design.md): the
-          // same bits as the Dart engine.
+          // The native mixer: the same bits as the Dart engine.
           engine = NativeAudioEngine(audio, slice: a.slice);
           engine.problems.forEach(warn);
         } else {
@@ -584,7 +582,7 @@ class SimHost {
     snapshotIfDue();
   }
 
-  // State snapshots (spec 2026-10-29-state-snapshots): the registry with
+  // State snapshots: the registry with
   // the bridge's codecs, a restored game's unread tail (the bridge's
   // state), and where and when this run writes its own.
   late SnapRegistry _registry;
@@ -667,9 +665,8 @@ class SimHost {
   DrawFrame draw(DrawRequest req) =>
       extractor.extractDraw(req, timings: _takeTimings());
 
-  /// Fast-forwards the game's logic to [target] along [route] or the script
-  /// (debug tools spec R6); the audio bridge resumes from the state it
-  /// reaches.
+  /// Fast-forwards the game's logic to [target] along [route] or the
+  /// script; the audio bridge resumes from the state it reaches.
   Future<FastForwardResult> fastForward(
     FastForwardTarget target, {
     void Function(double time)? onProgress,

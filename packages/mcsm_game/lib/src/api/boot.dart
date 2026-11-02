@@ -1,5 +1,5 @@
-// The boot path's engine calls (REPORT-boot): resource sets, prefs, save
-// bundles, the PC retail platform, the resource cache, ResetGame.
+// The boot path's engine calls: resource sets, prefs, save bundles, the PC
+// retail platform, the resource cache, ResetGame.
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
@@ -26,7 +26,7 @@ void bindBootApi(LuaContext ctx) {
     return 1;
   });
 
-  // --- Platform (Q5) ------------------------------------------------------
+  // --- Platform -----------------------------------------------------------
   constant('IsEnginePC', true);
   for (final n in [
     'IsEngineMac',
@@ -48,23 +48,18 @@ void bindBootApi(LuaContext ctx) {
     constant(n, false);
   }
   constant('PlatformIsUserSignedIn', true);
-  // IsRunningGog → the Galaxy flag [0xe10a71] (0x74e600); IsRunningSteam →
-  // that flag or the Steam one [0xe06a30] (0x74e5c0). The flag is set when
-  // LoadLibrary("Galaxy.dll") succeeds (0x834e3c), and the GOG install the
-  // port slices ships Galaxy.dll: both are true [ORACLE 2026-10-27, VM 1].
-  // With them DLCStatus_Refresh takes its Steam branch (Episode 6–8
-  // available, not purchased), IsPlatformTTG is false (the main menu's TTG
-  // Account button) and Menu_Main adds no store ("Episodes") button.
+  // The GOG install ships Galaxy.dll, so IsRunningGog and IsRunningSteam are
+  // both true: DLCStatus_Refresh takes its Steam branch, IsPlatformTTG is
+  // false and Menu_Main adds no store button (see formats/telltale/
+  // engine-api/frame.md, "PC retail answers") [ORACLE VM 1].
   constant('IsRunningGog', true);
   constant('IsRunningSteam', true);
-  // settop(0), then Platform_PC vfunc +0x18, 0x894280 `mov al, 1`
-  // [0x719690]: the main menu's Save Files button (Menu_Main.lua).
+  // True on PC: the main menu's Save Files button (Menu_Main.lua; see
+  // formats/telltale/engine-api/frame.md, "PC retail answers").
   constant('PlatformIsUserSpaceAvailable', true);
-  // settop(0), then Platform_PC vfunc +0x4c (age restricted) or +0xc (system
-  // and title update required), both 0xa05c40 `xor al, al` [0x719710,
-  // 0x719880, 0x719840].
-  // PlatformIsDiscBootGame: Platform_PC +0x148, also 0xa05c40 [0x719ec0]
-  // (MenuUtils_PlatformIsDiscBuild, Episode Select).
+  // Always false on PC (PlatformIsDiscBootGame feeds
+  // MenuUtils_PlatformIsDiscBuild and Episode Select; see formats/telltale/
+  // engine-api/frame.md, "PC retail answers").
   for (final n in [
     'PlatformIsDiscBootGame',
     'PlatformIsAgeRestricted',
@@ -74,7 +69,7 @@ void bindBootApi(LuaContext ctx) {
     constant(n, false);
   }
   constant('FileGetHomeDirectory', '');
-  // A string from Platform_PC slot 0 (exact text INFERRED).
+  // A string from Platform_PC slot 0 (exact text [INF]).
   constant('PlatformGetDeviceModel', 'PC');
   b('LangSetCurLanguage', (L) {
     s.language = (L.toStr(1) ?? '').toLowerCase();
@@ -92,9 +87,9 @@ void bindBootApi(LuaContext ctx) {
     L.push(ctx.objects.symbols.push(symbolOfLua(v)));
     return 1;
   });
-  // RenderAfterEffectsOnOff (0x72d4a0) and RenderSetFXShadowsRenderingQuality
-  // (0x72d470) read their argument and do nothing in the PC exe, though
-  // Project.lua calls both by Render Quality.
+  // RenderAfterEffectsOnOff and RenderSetFXShadowsRenderingQuality read their
+  // argument and do nothing in the PC exe, though Project.lua calls both by
+  // Render Quality (see formats/telltale/visual/post.md, "Where S1 keeps it").
   for (final n in [
     'ScriptEnumSetValues',
     'RenderAfterEffectsOnOff',
@@ -110,8 +105,8 @@ void bindBootApi(LuaContext ctx) {
   }
 
   // CursorSet(name): cursor 0 draws from the prop `<name>.prop`
-  // (REPORT-ui-traces (d); Cursor_Highlight swaps cursor_default /
-  // cursor_highlight on button hover). An unknown prop leaves it as is.
+  // (Cursor_Highlight swaps cursor_default / cursor_highlight on button
+  // hover). An unknown prop leaves it as is.
   b('CursorSet', (L) {
     final name = L.toStr(1);
     L.setTop(0);
@@ -123,7 +118,7 @@ void bindBootApi(LuaContext ctx) {
     return 0;
   });
 
-  // --- The resource cache (Q3): no logic effect --------------------------
+  // --- The resource cache: no logic effect -------------------------------
   b('ResourceAchiveFind', (L) {
     L.setTop(0);
     L.push(LuaTable());
@@ -151,14 +146,15 @@ void bindBootApi(LuaContext ctx) {
     return 1;
   });
 
-  // --- Resource sets (Q2) ----------------------------------------------------
+  // --- Resource sets ---------------------------------------------------------
   int sym(LuaThread L, int i) => ctx.objects.symbols.luaToSymbol(L.arg(i));
   b('ResourceSetExists', (L) {
     L.push(sets.bySymbol(sym(L, 1)) != null);
     return 1;
   });
-  // An unknown set only writes its name to the console with no channel
-  // [0x74161a] and returns false: no script error.
+  // An unknown set only writes its name to the console and returns false:
+  // no script error (see formats/telltale/engine-api/frame.md, "Resource
+  // sets").
   b('ResourceSetEnabled', (L) {
     final set = sets.bySymbol(sym(L, 1));
     L.setTop(0);
@@ -224,8 +220,8 @@ void bindBootApi(LuaContext ctx) {
     L.push(set == null ? null : ctx.propSetTable(set));
     return 1;
   });
-  // PropertyGetKeys (PropSet_GetKeys 0x429a30): ascending CRC order, the
-  // parents' keys included (INFERRED, REPORT-engine Q3).
+  // PropertyGetKeys: ascending CRC order, the parents' keys included [INF]
+  // (see formats/telltale/engine-api/properties.md, "Property sets").
   b('PropertyGetKeys', (L) {
     final set = ctx.toPropSet(L.arg(1));
     L.setTop(0);
@@ -238,18 +234,18 @@ void bindBootApi(LuaContext ctx) {
     return 1;
   });
 
-  // RenderSetAspectRatio(number) (0x72d3f0 → 0x489a90): the screen's aspect
-  // ([0xdd90b8], float32); a change resets the device, whose screen then
-  // follows it (0x489720). Episodes set 16:9, the menus the window's.
+  // RenderSetAspectRatio(number): the screen's aspect (float32); a change
+  // resets the device, whose screen then follows it. Episodes set 16:9, the
+  // menus the window's (see formats/telltale/visual/post.md, "Render area").
   b('RenderSetAspectRatio', (L) {
     final v = L.toNumber(1) ?? 0;
     L.setTop(0);
     s.display.renderAspect = f32(v.toDouble());
     return 0;
   });
-  // RenderForce_16_by_9_AspectRatio(bool) (0x72d280): the argument is read
-  // and ignored: the force flag goes on ([0xdd3d8c] = 1, 0x489ac0) and the
-  // aspect to 16:9 ([0xc33bb0]).
+  // RenderForce_16_by_9_AspectRatio(bool): the argument is read and ignored:
+  // the force flag goes on and the aspect to 16:9 (see formats/telltale/
+  // visual/post.md, "Render area").
   b('RenderForce_16_by_9_AspectRatio', (L) {
     L.setTop(0);
     s
@@ -258,7 +254,8 @@ void bindBootApi(LuaContext ctx) {
     return 0;
   });
 
-  // --- ResetGame (0x718290 → 0x55ba10) ------------------------------------
+  // --- ResetGame: a request processed later in the frame (see
+  // formats/telltale/engine-api/frame.md, "Boot and resets").
   b('ResetGame', (L) {
     final script = L.arg(1) is String ? L.arg(1) as String : '';
     final names = <int>[];

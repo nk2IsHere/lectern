@@ -4,7 +4,7 @@ import 'package:test/test.dart';
 
 import 'support/session_fixture.dart';
 
-/// research/2026-10-13/REPORT-sp4f-montage.md Q3.
+/// ChoreGetPropertyKeysAsStrings and the montage's other engine calls.
 void main() {
   late SessionFixture f;
   setUp(() {

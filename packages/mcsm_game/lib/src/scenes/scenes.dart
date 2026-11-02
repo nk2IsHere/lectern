@@ -1,6 +1,5 @@
 // Scenes: the single pending open, the add and remove queues, activation and
-// close (REPORT-engine Q5; processor 0x4a3590, Scene_Activate 0x4a32a0,
-// Scene_RemoveAll 0x49bf00).
+// close (see formats/telltale/engine-api/scenes.md, "Scenes").
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show ChoreHandle;
 import 'package:mcsm_snap/mcsm_snap.dart';
@@ -19,8 +18,9 @@ class GameAgent {
   final GameScene scene;
 
   /// Creation order across scenes: the AnimationManager the agent's setup
-  /// creates joins the engine's global list at its tail (0x95f1b0), and
-  /// the chore-value apply walks that list from the head (0x960530).
+  /// creates joins the engine's global list at its tail, and the
+  /// chore-value apply walks that list from the head (see formats/telltale/
+  /// engine-api/properties.md, "Order of the agents").
   int serial = nextSerial++;
 
   /// The next agent's [serial] (process-wide; snapshots carry it).
@@ -97,21 +97,22 @@ class GameAgent {
   List<double> rotation;
 
   /// The node it is attached to: [parent]'s root, or its node [parentNode]
-  /// (a Symbol; 0 = the root). Children are newest-first (0x6b23d9).
+  /// (a Symbol; 0 = the root). Children are newest-first.
   GameAgent? parent;
   int parentNode = 0;
   final children = <GameAgent>[];
 
   /// The line a Text2 agent shows as a subtitle (Text +0xb0): the
-  /// subtitle's resource controller, set by `SubtitleBindDisplayAgent`
-  /// (0x72c900 → 0x6da180 → 0x6dad20), cleared by the unbind. Its time and
+  /// subtitle's resource controller, set by `SubtitleBindDisplayAgent`,
+  /// cleared by the unbind (see formats/telltale/engine-api/dialog.md,
+  /// "Subtitles"). Its time and
   /// length pace the text's playback ([textLineProgress]).
   ResourceBinding? textLine;
 
   /// `AgentAddOnDestroyCallback` functions (agent +0x24).
   final destroyCallbacks = <Object>[];
 
-  /// Skeleton "additional nodes" (FindOrCreateAdditionalNode 0x6916a0) by
+  /// Skeleton "additional nodes" (FindOrCreateAdditionalNode) by
   /// lower-cased name: positions local to the agent's root (LookHere).
   final additionalNodes = <String, Vec>{};
 
@@ -121,10 +122,10 @@ class GameAgent {
   set localPos(Vec v) => position = [v.x, v.y, v.z];
   set localQuat(Quat q) => rotation = [q.x, q.y, q.z, q.w];
 
-  /// The world transform: `P.pos + rotate(P.quat, local)`, `P.quat ⊗
-  /// local` (0x4866c0). Under a node of the parent (a bone) P is that node:
-  /// the attachment re-parents the node under the bone (0x6d8de0 →
-  /// 0x68c380), so it follows the bone's current pose (the scene's
+  /// The world transform: `P.pos + rotate(P.quat, local)`, `P.quat ⊗ local`.
+  /// Under a node of the parent (a bone) P is that node: the attachment
+  /// re-parents the node under the bone (see formats/telltale/ scene.md, "One
+  /// attach channel"), so it follows the bone's current pose (the scene's
   /// [GameScene.nodeOf]; the parent's root without one).
   (Vec, Quat) get world {
     final f = parentFrame;
@@ -155,8 +156,8 @@ class GameAgent {
     return p == null || !p.alive ? null : p.nodeFrame(parentNode);
   }
 
-  /// `Node::AttachTo` (0x6b1ff0): out of the old parent's list, at the head
-  /// of the new one's.
+  /// `Node::AttachTo`: out of the old parent's list, at the head of the new
+  /// one's.
   void attachTo(GameAgent? p, {int node = 0}) {
     parent?.children.remove(this);
     parent = p;
@@ -196,7 +197,7 @@ class GameScene {
   GameScene(this.name, this.renderPriority, List<SliceAgent> agentData)
     : _agentData = agentData;
 
-  /// [agentData] made by [init] when first read (perf4: the scene's manifest
+  /// [agentData] made by [init] when first read (perf: the scene's manifest
   /// entries decode then; an episode's scenes are all made at the start).
   GameScene.deferred(
     this.name,
@@ -265,7 +266,7 @@ class GameScene {
     _camera = r.ref<GameAgent?>();
   }
 
-  /// `Scene::GetCamera` (0x499cf0): the cached current camera while alive,
+  /// `Scene::GetCamera`: the cached current camera while alive,
   /// else the first live layer top (dead fronts pruned), cached.
   /// The camera a chore's "Active Camera" names on this scene, if any: it
   /// outranks the Lua camera layer (the session resolves it).
@@ -286,7 +287,7 @@ class GameScene {
     return _camera = cameraLayer.isEmpty ? null : cameraLayer.first;
   }
 
-  /// Drops the cached camera (`Scene_OnCameraChanged` 0x49adb0).
+  /// Drops the cached camera (`Scene_OnCameraChanged`).
   void clearCameraCache() => _camera = null;
 
   @override
@@ -298,13 +299,13 @@ abstract interface class SceneHooks {
   /// A SceneOpen ([open]) or SceneAdd of a scene the slice doesn't have.
   void sceneMissing(String name, {required bool open});
 
-  /// `DlgExecutor_StopAll` (0x7c9d00): every dialog, no finish callbacks.
+  /// `DlgExecutor_StopAll`: every dialog, no finish callbacks.
   void stopAllDialogs();
 
-  /// Agent init (0x4ec500): the agent exists, before its scene activates.
+  /// Agent init: the agent exists, before its scene activates.
   void initAgent(GameAgent a);
 
-  /// Agent setup (0x4ee940): the agent-setup callbacks, main pcalls.
+  /// Agent setup: the agent-setup callbacks, main pcalls.
   void setUpAgent(GameAgent a);
 
   /// The live camera agent [s]'s runtime "Active Camera" names, or null.
@@ -314,19 +315,19 @@ abstract interface class SceneHooks {
   /// (the chore engine's last pose), or null.
   (Vec, Quat)? posedNode(GameAgent a, int node);
 
-  /// The full property flush that ends agent setup (0x4ee940 → 0x42d460).
+  /// The full property flush that ends agent setup.
   void setupFlush();
 
-  /// `Agent::Destroy` (0x4ee7e0): the destroy callbacks with the live
-  /// table, then the table loses `__ScriptObject` and `mProps`.
+  /// `Agent::Destroy`: the destroy callbacks with the live table, then the
+  /// table loses `__ScriptObject` and `mProps`.
   void destroyAgent(GameAgent a);
 
   /// Whether [s]'s scene agent has "Exclude From Save Games" (Scene +0x94
   /// bit 0), read before its close destroys the scene agent.
   bool sceneExcluded(GameScene s);
 
-  /// 0x497100, after [a]'s destroy: its runtime props cleared when it is
-  /// transient or its scene [excluded].
+  /// After [a]'s destroy: its runtime props cleared when it is transient or
+  /// its scene [excluded].
   void releaseRuntimeProps(GameAgent a, {required bool excluded});
 
   /// A scene closed (its agents destroyed): the property flush that follows.
@@ -349,7 +350,7 @@ String sceneFileName(String name) {
   return '${dot < 0 ? name : name.substring(0, dot)}.scene';
 }
 
-/// The code string of `SceneOpen`/`SceneAdd` (0x73ccc0): [nargs] is the
+/// The code string of `SceneOpen`/`SceneAdd`: [nargs] is the
 /// call's argument count, [fn] and [arg] its 2nd and 3rd arguments (a
 /// string-convertible [arg] as its string, else null). With ≤ 1 argument
 /// the open calls `<name>()` and the add runs nothing.
@@ -434,7 +435,7 @@ class SceneManager {
 
   Iterable<GameScene> get scenes => _scenes.values;
 
-  /// `Agent::Find` (0x4ec9d0): every live agent of every scene; the first
+  /// `Agent::Find`: every live agent of every scene; the first
   /// created wins a name clash.
   /// The live agents attached to [a] in the scene data.
   Iterable<GameAgent> attachedTo(GameAgent a) => [
@@ -458,7 +459,7 @@ class SceneManager {
   int opens = 0;
 
   /// Bumped whenever an agent is created or destroyed (a replica re-reads
-  /// [liveAgents] then, perf plan C2).
+  /// [liveAgents] then).
   int liveVersion = 0;
 
   /// Called after each change of the live agents by name (an agent created,
@@ -551,7 +552,7 @@ class SceneManager {
     return null;
   }
 
-  /// `AgentDestroy` (0x496c70): queued unless already queued.
+  /// `AgentDestroy`: queued unless already queued.
   void queueDestroy(GameAgent a) {
     if (!a.alive || a.scene.destroyQueue.contains(a)) return;
     a.scene.destroyQueue.add(a);
@@ -569,9 +570,8 @@ class SceneManager {
     return a;
   }
 
-  /// `SceneDeleteAgent` (0x73b3f0): the deferred-delete flush's steps
-  /// (0x49a041–0x49a082) at once — [info]'s live agent destroyed, the info
-  /// removed from [s].
+  /// `SceneDeleteAgent`: the deferred-delete flush's steps at once — [info]'s
+  /// live agent destroyed, the info removed from [s].
   void deleteNow(GameScene s, SliceAgent info) {
     final live = s.agents.where((a) => identical(a.data, info)).firstOrNull;
     if (live == null) {
@@ -599,7 +599,7 @@ class SceneManager {
     if (removeInfo) a.scene.agentData.remove(a.data);
   }
 
-  /// Frame step 8 (0x4a3590).
+  /// The scene processor's frame step.
   void process(double dt) {
     for (final s in active) {
       s.time += dt * s.timeScale;
@@ -647,7 +647,7 @@ class SceneManager {
   }
 
   /// `Scene_RemoveAll`: every dialog stopped, every scene closed (the
-  /// order of the two is INFERRED).
+  /// order of the two is [INF]).
   void removeAll() {
     hooks.stopAllDialogs();
     for (final s in [...active]) {
@@ -655,8 +655,8 @@ class SceneManager {
     }
   }
 
-  /// `Scene_Activate` (0x4a32a0): the agents created (init 0x4ec500), the
-  /// scene inserted by render priority, then agent setup 0x4ee940.
+  /// `Scene_Activate`: the agents created (and initialised), the scene
+  /// inserted by render priority, then agent setup.
   void _activate(GameScene s) {
     final created = [for (final d in s.agentData) GameAgent(d, s)];
     liveVersion++;
@@ -675,16 +675,14 @@ class SceneManager {
     setUp(created);
   }
 
-  /// Agent setup (0x4ee940) for [agents]: queued behind any agents still
-  /// waiting (the queue 0xdd5464, appended by the agent constructor
-  /// 0x4ecbb0 at 0x4ecc99–0x4eccca), then the pass runs ([runSetup]) unless
-  /// one is running: a nested call (Lua `AgentCreate` inside a setup
-  /// callback, e.g. GenerateLookAtTargets making `obj_lookAt<Name>`)
-  /// returns at once on the busy flag 0xdf5170 (0x4ee96b), and the pass
-  /// that is running sets the new agent up after the agents queued before
-  /// it [ORACLE 2026-11-02, Wine oracle, ep107d: Ep107 Town Excavated Dawn
-  /// sets up its scene agents in file order (Townsperson01, 03, 04, 02, …)
-  /// and every `obj_lookAt<Name>(Eyes)` after the last of them].
+  /// Agent setup for [agents]: queued behind any agents still waiting (one
+  /// queue, appended by the agent constructor), then the pass runs
+  /// ([runSetup]) unless one is running: a nested call (Lua `AgentCreate`
+  /// inside a setup callback, e.g. GenerateLookAtTargets making
+  /// `obj_lookAt<Name>`) returns at once on the busy flag, and the running
+  /// pass sets the new agent up after the agents queued before it (see
+  /// formats/telltale/engine-api/scenes.md, "Agent setup order") [ORACLE
+  /// ep107 TownExcavatedDawn].
   void setUp(List<GameAgent> agents) {
     if (agents.isEmpty) return;
     _setupQueue.addAll(agents);
@@ -692,18 +690,17 @@ class SceneManager {
     runSetup();
   }
 
-  /// Agents created but not set up yet, in creation order (0xdd5464).
+  /// Agents created but not set up yet, in creation order.
   final _setupQueue = <GameAgent>[];
   bool _settingUp = false;
 
-  /// The setup pass (0x4ee940) over the queue: per agent (0x4ee9c6–
-  /// 0x4eeb1c) the setup callbacks, then the attach to the agent its
-  /// Location Info names (scene data's `attachAgent`); then a full property
-  /// flush (0x42d460). The loop reads an agent's successor before setting
-  /// it up (0x4ee9c6), so agents created while the last queued one is set
-  /// up stay queued for the next pass: the frame's own call (0x6561d0,
-  /// the session's `agentSetup` step) or the next activation's. Empty
-  /// queue: nothing, no flush (0x4ee980).
+  /// The setup pass over the queue: per agent the setup callbacks, then the
+  /// attach to the agent its Location Info names (scene data's
+  /// `attachAgent`); then a full property flush. The loop reads an agent's
+  /// successor before setting it up, so agents created while the last
+  /// queued one is set up stay queued for the next pass: the frame's own
+  /// call (the session's `agentSetup` step) or the next activation's. Empty
+  /// queue: nothing, no flush.
   void runSetup() {
     if (_setupQueue.isEmpty || _settingUp) return;
     _settingUp = true;
@@ -729,15 +726,15 @@ class SceneManager {
     hooks.setupFlush();
   }
 
-  /// `Scene_Close` (0x49bb10): every agent destroyed (transient AgentInfos
-  /// dropped), then the property flush.
+  /// `Scene_Close`: every agent destroyed (transient AgentInfos dropped),
+  /// then the property flush.
   void _close(GameScene s) {
     s.cameraCallbacks.clear();
     s.cameraLayer.clear();
     s.clearCameraCache();
     s.destroyQueue.clear();
-    // The flag lives on the Scene (0x4a012b), so it outlives the scene agent
-    // the loop destroys first.
+    // The flag lives on the Scene, so it outlives the scene agent the loop
+    // destroys first.
     final excluded = hooks.sceneExcluded(s);
     for (final a in [...s.agents]) {
       _destroy(a, removeInfo: false, excluded: excluded);

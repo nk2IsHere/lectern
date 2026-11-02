@@ -1,8 +1,8 @@
-// Triggers (`.?AVTrigger@@`, ctor 0x6d75b0; REPORT-freewalk Q6b): made at
-// agent setup for agents whose props inherit module_trigger. Each frame
-// (step 18, 0x6d83a0, in creation order) a trigger tests its Selectable box
-// against its target's (0x6d7d90) and calls its Enter/Exit callbacks as new
-// threads (0x6d79b0) when the target comes in or goes out.
+// Triggers (`.?AVTrigger@@`): made at agent setup for agents whose props
+// inherit module_trigger. Each frame (step 18, in creation order) a trigger
+// tests its Selectable box against its target's and calls its Enter/Exit
+// callbacks as new threads when the target comes in or goes out (see
+// formats/telltale/engine-api/walking.md, "Triggers").
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../api/selectable.dart' show boxesOverlap, selectableBox;
@@ -32,7 +32,7 @@ class Trigger {
 
   bool get enabled => s.propsOf(agent).get(_enabled)?.value != false;
 
-  /// One update (0x6d83a0's body).
+  /// One update.
   void update() {
     if (!enabled) return;
     final box = selectableBox(s, agent);
@@ -56,7 +56,7 @@ class Trigger {
     if (selectableBox(s, t) case final tb?) _test(box, t, tb, named: true);
   }
 
-  /// 0x6d7d90: the list is updated, then the callback runs.
+  /// The list is updated, then the callback runs.
   void _test(
     (Vec, Vec) box,
     GameAgent target,
@@ -76,7 +76,7 @@ class Trigger {
     }
   }
 
-  /// 0x6d79b0: a named global function as a new thread — `fn(trigger)` for
+  /// A named global function as a new thread — `fn(trigger)` for
   /// a named target, `fn(target, trigger)` for any Selectable; an empty name
   /// calls `<target>Entered<trigger>()` / `<target>Exited<trigger>()`.
   void _call(bool enter, GameAgent target, bool named) {
