@@ -82,7 +82,7 @@ void main() {
     expect(k.damping, 12.5);
   });
 
-  test('lookRotation (0x677d10): yaw atan2(x, z), pitch −asin(y), no roll; '
+  test('lookRotation: yaw atan2(x, z), pitch −asin(y), no roll; '
       'off-unit directions are refused', () {
     expectQ(PathBlockingControl.lookRotation([1, 0, 0])!, [0, s45, 0, s45]);
     final r3 = 1 / math.sqrt(3);
@@ -176,7 +176,7 @@ void main() {
     expect(path().evaluate(0, node: null, previous: null, dt: 0), isNull);
   });
 
-  test('a focus agent turns the walker toward it (0x84ee80); its key\'s '
+  test('a focus agent turns the walker toward it; its key\'s '
       'damping applies', () {
     final p = path(keys: const [(-1, 'Jesse', 30, 1)]);
     final v = p.evaluate(

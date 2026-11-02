@@ -179,7 +179,7 @@ void main() {
     expect(c.agents[2].attachment, isNull);
   });
 
-  group('Transform controls (0x5bdde0, REPORT-transform-values.md §1)', () {
+  group('Transform controls', () {
     Control transformControl(List<Map<String, Object?>> samples) =>
         Control.fromKeyframed(kv('Transform', 'absoluteNode', samples));
     Map<String, Object?> trs(List<double> t, List<double> q) => {

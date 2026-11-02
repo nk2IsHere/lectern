@@ -139,7 +139,7 @@ void main() {
     expectJoint(pose['tail']!, [0, 0, 0, 1], [0, 0, -0.6]);
   });
 
-  test('the group mask applies at the joint written (0x843600)', () {
+  test('the group mask applies at the joint written', () {
     final (pose, _) = play([
       anm(groups: [('AG_ArmRight', 1)]),
     ]);
@@ -172,7 +172,7 @@ void main() {
     expectJoint(pose['arm_L']!, [0, s22, 0, c22], [0.2, 0.1, 0]);
   });
 
-  test('a mirrored SkeletonPose maps its bones the same way (0x83c200)', () {
+  test('a mirrored SkeletonPose maps its bones the same way', () {
     final (pose, problems) = play([
       resource(
         resName: symbolOf('Jesse'),

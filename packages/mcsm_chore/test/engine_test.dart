@@ -69,8 +69,7 @@ void main() {
   });
 
   test('the frame after a chore ends, its layer drops and the uncovered '
-      'joints hold their last value (SklNode::Update 0x68cf70: w = 0 holds; '
-      'REPORT-property-restore Q6b)', () {
+      'joints hold their last value (SklNode::Update: w = 0 holds)', () {
     fx
       ..clip('a', x: 3)
       ..chore(

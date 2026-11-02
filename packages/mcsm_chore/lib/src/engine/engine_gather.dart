@@ -246,7 +246,7 @@ extension _ChoreGather on ChoreEngine {
               spec.targetAgent.isNotEmpty) {
             problems.add(
               'look-at on ${ai.sceneAgent}: Rotate Host Node without Use '
-              'Private Node (the host joint value, 0x829775) is not '
+              'Private Node (the host joint value) is not '
               'supported; only its axis chores play',
             );
           }

@@ -104,7 +104,7 @@ void main() {
   }, skip: skip);
 
   test('a Loco resource\'s path is keyed in its chore\'s time, not the '
-      'resource\'s (hence 0x84edd0\'s parent controller)', () {
+      'resource\'s (hence the parent controller)', () {
     final c = ChoreData.load(
       '$ep101/json/chore/env_wilderness_cs_skeletonArrow_1.chore.json',
     );

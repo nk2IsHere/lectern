@@ -129,7 +129,7 @@ void main() {
     expect(head.translation.z, closeTo(0.25, 1e-6));
   });
 
-  test('bones the skeleton lacks are skipped (0x83c37c)', () {
+  test('bones the skeleton lacks are skipped', () {
     fx.chore(
       'c.chore',
       chore(

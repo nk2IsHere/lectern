@@ -133,7 +133,7 @@ void main() {
     expectPose(p, 1, c.$1, c.$2);
   });
 
-  test('rotations are normalised on output (0x83c310)', () {
+  test('rotations are normalised on output', () {
     final p = SkeletonPoseControl.fromJson(
       skeletonPose(
         ['head'],

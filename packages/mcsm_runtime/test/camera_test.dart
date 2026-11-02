@@ -165,8 +165,8 @@ void main() {
       expect(rt.camera.update()!.fovDegrees, 20);
     });
 
-    test('the view carries the camera\'s clip planes (Camera +0x174/+0x178, '
-        '0x5f4320), module_camera\'s 0.25/600 by default', () {
+    test('the view carries the camera\'s clip planes, '
+        'module_camera\'s 0.25/600 by default', () {
       sliceWithCameras();
       final rt = Runtime(SliceIndex(fx.path));
       rt.properties('adv_x.scene')['Active Camera'] = 'cam_plain';

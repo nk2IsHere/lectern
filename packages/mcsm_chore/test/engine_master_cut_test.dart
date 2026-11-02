@@ -7,7 +7,7 @@ import 'support/engine_fixture.dart';
 void main() {
   useSliceFixture();
 
-  group('master cuts (Chore::Play 0x6eda60 → GetMasterCut 0x6ec000)', () {
+  group('master cuts (Chore::Play → GetMasterCut)', () {
     // The file's own top level: Reuben visible true, 2 s. The embedded master
     // cut (resource flags 0x5000): Reuben visible false, 3 s.
     Map<String, Object?> top({bool enabled = true, bool embed = true}) => chore(
@@ -81,8 +81,7 @@ void main() {
       expect(e.problems.where((p) => p.contains('master cut')), isNotEmpty);
     });
 
-    test('a nested chore plays its own top level, not its master cut '
-        '(0x6ede50)', () {
+    test('a nested chore plays its own top level, not its master cut', () {
       fx.chore('c.chore', top());
       fx.chore(
         'outer.chore',

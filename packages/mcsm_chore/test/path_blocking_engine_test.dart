@@ -103,7 +103,7 @@ void main() {
   });
 
   test('it mixes apart from absoluteNode: the two meet at the chore\'s '
-      'priority as a weighted mean (0x7da8a6), whatever their resource '
+      'priority as a weighted mean, whatever their resource '
       'priorities', () {
     fx.chore(
       'c.chore',

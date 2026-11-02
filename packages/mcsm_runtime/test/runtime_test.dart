@@ -150,7 +150,7 @@ void main() {
     // it gives nothing E holds R's live value; the key leaves E (firing the
     // callbacks) only with the chore.
     test('a transient value with no keys holds an E key mirroring R until its '
-        'chore ends (0x95fae0, 0x95ed30)', () async {
+        'chore ends', () async {
       fx.chore(
         'empty.chore',
         chore(
@@ -188,7 +188,7 @@ void main() {
     // use_chestA_1's flint and steel (REPORT-montage-bugs bug 3): the clip's
     // persistent hide equals the transient one, and still reaches R.
     test('a persistent value under an equal transient one still lands in R '
-        '(0x95ed30 compares against the destination)', () async {
+        '(the apply compares against the destination)', () async {
       fx.chore(
         'flint.chore',
         chore(
@@ -272,7 +272,7 @@ void main() {
     );
 
     test(
-      'a direct write is overwritten while a chore still animates the key (AnimationManager 0x95ed30)',
+      'a direct write is overwritten while a chore still animates the key (AnimationManager)',
       () async {
         fx.chore(
           'vis.chore',

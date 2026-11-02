@@ -160,7 +160,7 @@ void main() {
     expect((s.mover!.translation.x, s.moverWeight), (4.0, 0.5));
   });
 
-  group('clip movers (0x7df970 → 0x95fae0 → Mover; filter 0x569bc7)', () {
+  group('clip movers (into the Mover)', () {
     Map<String, Object?> lunge({int flags = 0x4090000}) => {
       'values': [
         {

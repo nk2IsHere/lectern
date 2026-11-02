@@ -53,7 +53,7 @@ void main() {
     i.update();
   }
 
-  group('resource time, contribution and additive (0x7de590)', () {
+  group('resource time, contribution and additive', () {
     test('Time × resLength through SetTime: a sawtooth loops', () {
       final i = started(
         data([
@@ -74,7 +74,7 @@ void main() {
       expect(b.time, closeTo(1, 1e-9));
     });
 
-    test('over the length clamps, under 0 wraps (0x5fc7b0)', () {
+    test('over the length clamps, under 0 wraps', () {
       final i = started(
         data([
           anim(time: [sample(0, -0.25), sample(4, 2.0)]),
@@ -86,16 +86,13 @@ void main() {
       expect(i.bindings.single.time, 2);
     });
 
-    test(
-      'no Time curve: time-synced to the chore, with no clamp (0x5fc440)',
-      () {
-        final i = started(data([anim(resLength: 2)]));
-        at(i, 3.25);
-        expect(i.bindings.single.time, 3.25);
-      },
-    );
+    test('no Time curve: time-synced to the chore, with no clamp', () {
+      final i = started(data([anim(resLength: 2)]));
+      at(i, 3.25);
+      expect(i.bindings.single.time, 3.25);
+    });
 
-    test('empty Time holds at 0; empty contribution mutes (0x5bd1d0)', () {
+    test('empty Time holds at 0; empty contribution mutes', () {
       final i = started(
         data([
           resource(
@@ -137,7 +134,7 @@ void main() {
     );
   });
 
-  group('instancing per agent (0x6ed1a0, 0x7dd560)', () {
+  group('instancing per agent', () {
     test('disabled resources and resources no agent lists get no binding', () {
       final i = ChoreInst(
         data(
@@ -281,7 +278,7 @@ void main() {
     });
 
     test('a missing `*.scene` or audio-interface agent falls back to the '
-        'bottom scene\'s (0x7dd88c–0x7de0df)', () {
+        'bottom scene\'s', () {
       final d = data(
         [anim()],
         agents: [
@@ -344,7 +341,7 @@ void main() {
     });
   });
 
-  group('nested chores (0x6ede50)', () {
+  group('nested chores', () {
     final inner = chore(
       'inner.chore',
       2,
@@ -541,7 +538,7 @@ void main() {
     expect(i.problems.single, contains('gone.chore'));
   });
 
-  group('attachments (ChoreAgent::Attachment, 0x7deb10)', () {
+  group('attachments (ChoreAgent::Attachment)', () {
     ChoreInst build(String to) {
       final nested = ChoreData.fromJson(
         chore(
@@ -613,7 +610,7 @@ void main() {
         .firstWhere((ai) => ai.agent.name == 'prop_mgm');
 
     test('mAttachTo resolves through the remap chain to a scene agent '
-        '(Resolve 0x7dce00); the node is the Symbol of mAttachToNode', () {
+        '(Resolve); the node is the Symbol of mAttachToNode', () {
       final a = prop(build('MinecraftGM'));
       expect(a.sceneAgent, 'sword');
       expect(a.attach!.agent, 'Jesse');
@@ -621,7 +618,7 @@ void main() {
       expect(a.attach!.translation, [0.1, 0.2, 0.3]);
     });
 
-    test('a target with no scene agent writes nothing (0x7dedba)', () {
+    test('a target with no scene agent writes nothing', () {
       expect(prop(build('Nobody')).attach, isNull);
     });
 

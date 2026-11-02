@@ -84,8 +84,8 @@ void main() {
   ];
 
   group('Sequence', () {
-    test('eOne plays an element once (remaining = the enum value − 1, dec '
-        'eax at 0x9712e2); repeat-final repeats the last forever', () {
+    test('eOne plays an element once (remaining = the enum value − 1); '
+        'repeat-final repeats the last forever', () {
       final d = seqDoc(lifetime: 3, [elemC(0x51, 10, 2), elemC(0x52, 20, 2)]);
       expect(visits(d, 6), ['10', '20', '20', '20', '20', '20']);
       final s = m.state.sequences[2]!;
@@ -489,7 +489,7 @@ void main() {
 
   group('DlgManager+0x40', () {
     test('holds the instance only while an Exchange or Chore node plays its '
-        'chore (0x96e258/0x96e34d, 0x96991c/0x9699d2), so its lines are '
+        'chore, so its lines are '
         "tagged with the dialog's id", () {
       host.manager = m;
       final id = start(

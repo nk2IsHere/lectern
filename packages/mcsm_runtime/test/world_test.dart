@@ -41,8 +41,8 @@ void main() {
 
   Object? noProps(String a, String k) => null;
 
-  test('a partial mover moves the anchor toward the target each frame '
-      '(0x7daf10): halfway, then halfway again', () {
+  test('a partial mover moves the anchor toward the target each frame: '
+      'halfway, then halfway again', () {
     final w = AgentWorld(SliceIndex(fx.path));
     w.update({'sword': mover(Vector3(4, 0, 4), 0.5)}, noProps);
     expect(w.local('sword').translation.storage, [2.0, 0.0, 4.5]);
@@ -337,7 +337,7 @@ void main() {
 
   test('an attach to an agent that doesn\'t exist (a chore\'s "Maya" in a '
       'scene without her) detaches the node to the scene root with the '
-      'info\'s transform (0x4ebfa0 → 0x6b1fd0)', () {
+      'info\'s transform', () {
     final w = AgentWorld(SliceIndex(fx.path));
     Object? Function(String, String) at(String to) =>
         (a, k) => a == 'sword' && k == 'Scene: Location Info'

@@ -81,38 +81,35 @@ void main() {
   });
 
   group('values route by kind (mFlags top byte)', () {
-    test(
-      'kind-7 absoluteNode on an animation never moves the agent (0x7dfa8d)',
-      () {
-        fx
-          ..clip('a', x: 1)
-          ..chore(
+    test('kind-7 absoluteNode on an animation never moves the agent', () {
+      fx
+        ..clip('a', x: 1)
+        ..chore(
+          'c.chore',
+          chore(
             'c.chore',
-            chore(
-              'c.chore',
-              4,
-              [
-                resource(
-                  file: 'a.anm',
-                  typeCrc: TypeCrc.animation,
-                  resLength: 4,
-                  values: [
-                    kv('Transform', 'absoluteNode', [
-                      sample(0, trs(9, 9, 9)),
-                    ], flags: 0x7090000),
-                  ],
-                ),
-              ],
-              [
-                ('Jesse', [0]),
-              ],
-            ),
-          );
-        expect(playTo(engine(), 'c.chore', 0.5)['Jesse']!.mover, isNull);
-      },
-    );
+            4,
+            [
+              resource(
+                file: 'a.anm',
+                typeCrc: TypeCrc.animation,
+                resLength: 4,
+                values: [
+                  kv('Transform', 'absoluteNode', [
+                    sample(0, trs(9, 9, 9)),
+                  ], flags: 0x7090000),
+                ],
+              ),
+            ],
+            [
+              ('Jesse', [0]),
+            ],
+          ),
+        );
+      expect(playTo(engine(), 'c.chore', 0.5)['Jesse']!.mover, isNull);
+    });
 
-    test('a disabled value (flag 0x1) is parked (0x6b3710)', () {
+    test('a disabled value (flag 0x1) is parked', () {
       fx.chore(
         'c.chore',
         chore(

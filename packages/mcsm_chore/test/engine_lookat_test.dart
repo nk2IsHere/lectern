@@ -233,8 +233,7 @@ void main() {
       );
     });
 
-    test('a Rotate Host Node look-at that fails to solve posts identity '
-        '(0x82959f)', () {
+    test('a Rotate Host Node look-at that fails to solve posts identity', () {
       setUpLookAt(rotateHost: true);
       Vector3? input = Vector3(-1, 0, 1);
       final e = engine()..lookAtInput = (_, _) => input;
@@ -246,7 +245,7 @@ void main() {
       expect(s.pose['head']!.rotation.y, closeTo(0, 1e-9));
     });
 
-    test('the private rotation is qY(yaw)·qX(−pitch) (SetEuler 0x675c90)', () {
+    test('the private rotation is qY(yaw)·qX(−pitch) (SetEuler)', () {
       final q = lookAtHostRotation(const LookAtSolution(0, 0, 90, 0, 1, 0));
       expect(q[1], closeTo(math.sqrt1_2, 1e-7));
       expect(q[3], closeTo(math.sqrt1_2, 1e-7));

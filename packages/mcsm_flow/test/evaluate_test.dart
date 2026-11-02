@@ -32,7 +32,7 @@ void main() {
     m = DlgManager(host);
   });
 
-  group('strip (0x64a840)', () {
+  group('strip', () {
     test("removes directions with the dossier's example", () {
       expect(
         stripDirections(

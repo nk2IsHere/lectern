@@ -35,7 +35,7 @@ void main() {
     expect(trans(v)[0], closeTo(1, 1e-6));
   });
 
-  test('a key gap of at most 1e-4 s holds the earlier key (0x5bce40: the '
+  test('a key gap of at most 1e-4 s holds the earlier key (the '
       'key\'s 1/(next - time) is 0): getOnHorse_20\'s 0.0999 ms fade', () {
     final f = Curve<double>([
       const Key(0, 0.0, 2),

@@ -10,7 +10,7 @@ import 'support/engine_fixture.dart';
 void main() {
   useSliceFixture();
 
-  group('targeted blocking (BlockingValue 0x9e5110, REPORT-blocking-movers)', () {
+  group('targeted blocking (BlockingValue)', () {
     Map<String, Object?> trs(List<double> q, List<double> t) => {
       'mRot': q,
       'mTrans': t,
@@ -160,7 +160,7 @@ void main() {
       expectTrs(moverAt(0.25), yaw90, [3, 2, 3]);
     });
 
-    test('an attach node the parent has no bone of is its root (0x6d8de0): '
+    test('an attach node the parent has no bone of is its root: '
         'the gate symbol is crc64(parent + parent), so T applies under the '
         'names the mine-cart riders\' resources carry', () {
       fx.json('manifest.json', {
@@ -218,8 +218,8 @@ void main() {
       expectTrs(playTo(e, 'c.chore', 0.25)['Reuben']!.mover!, id, [0, 0, 2]);
     });
 
-    test('the gate tests the parent node\'s live local transform (0x9e4e90 '
-        'node+0x1c/+0x2c): a parent the scene puts at the identity but a '
+    test('the gate tests the parent node\'s live local transform: '
+        'a parent the scene puts at the identity but a '
         'chore moved is a parent, and one moved back to the identity is '
         'none', () {
       // templeHubNight: `dummy_shelterAttachments` sits at the identity in

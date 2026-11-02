@@ -94,29 +94,31 @@ void main() {
     expect(r.rotation.z, closeTo(q.z, 1e-6));
   });
 
-  test('a zero rotation leaves the mixer as identity, its translation kept '
-      '(0x9ed610; ORACLE 2026-10-18)', () {
-    for (final w in [1.0, 0.5]) {
-      final r = mixValues(
-        [
-          MixEntry(
-            JointValue(Quaternion(0, 0, 0, 0), Vector3(1, 2, 3)),
-            weight: w,
-          ),
-        ],
-        JointValue.identity(),
-        const JointOps(),
-      );
-      expect(
-        [r.rotation.x, r.rotation.y, r.rotation.z, r.rotation.w],
-        [0, 0, 0, 1],
-      );
-      expect(r.translation.x, isNot(isNaN));
-    }
-  });
+  test(
+    'a zero rotation leaves the mixer as identity, its translation kept',
+    () {
+      for (final w in [1.0, 0.5]) {
+        final r = mixValues(
+          [
+            MixEntry(
+              JointValue(Quaternion(0, 0, 0, 0), Vector3(1, 2, 3)),
+              weight: w,
+            ),
+          ],
+          JointValue.identity(),
+          const JointOps(),
+        );
+        expect(
+          [r.rotation.x, r.rotation.y, r.rotation.z, r.rotation.w],
+          [0, 0, 0, 1],
+        );
+        expect(r.translation.x, isNot(isNaN));
+      }
+    },
+  );
 
-  test('an additive zero rotation adds no rotation at any weight (0x83c310; '
-      'cam_camCutscene_driveSlow_add, ORACLE 2026-11-01)', () {
+  test('an additive zero rotation adds no rotation at any weight '
+      '(cam_camCutscene_driveSlow_add)', () {
     final q = Quaternion.axisAngle(Vector3(0, 1, 0), 0.47);
     for (final w in [1.0, 0.6]) {
       final r = mixValues(
@@ -237,8 +239,7 @@ void main() {
     });
 
     test('a nested mixer\'s mask reaches the outer mixer\'s lower additive '
-        'layers: out.additiveMix = Π group minima (REPORT-transform-values, '
-        '0x9ed2d0)', () {
+        'layers: out.additiveMix = Π group minima', () {
       final blocker = mixParts([
         e(0, priority: 5, additiveMix: 0, additive: true),
       ], const FloatOps());
@@ -289,7 +290,7 @@ void main() {
     });
 
     test('a fading nested chore masks the lower additive layers at its '
-        'resource controller\'s contribution (0x9ed610 w = mask · '
+        'resource controller\'s contribution (w = mask · '
         'contribution · wParent): Gabriel\'s look-at shows through the '
         'fading sword lunge', () {
       final lunge = mixParts([e(3, priority: 5)], const FloatOps());
@@ -323,7 +324,7 @@ void main() {
     });
   });
 
-  group('strings and bools (0x92c5d0 / 0x9253d0)', () {
+  group('strings and bools', () {
     String pick(List<MixEntry<String>> es) =>
         mixValues(es, 'base', const StepOps<String>());
 
@@ -383,7 +384,7 @@ void main() {
     });
   });
 
-  group('handles (AnimationMixer<Handle<T>>, 0x8f16b0)', () {
+  group('handles (AnimationMixer<Handle<T>>)', () {
     String pick(List<MixEntry<String>> es) =>
         mixValues(es, 'base', const StepOps<String>(topGroup: true));
 
@@ -415,7 +416,7 @@ void main() {
     });
   });
 
-  group('Location Info (AnimationMixer<LocationInfo>, 0x92d470)', () {
+  group('Location Info (AnimationMixer<LocationInfo>)', () {
     Object? pick(List<MixEntry<Object?>> es) =>
         mixParts(es, const LocationOps()).main;
 

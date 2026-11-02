@@ -134,7 +134,7 @@ void main() {
     expect((stops, c.time, c.active), (1, 0.0, false));
   });
 
-  group('setTime follows SetTime (0x5fc7b0)', () {
+  group('setTime follows SetTime', () {
     double set(double t, {double length = 2, bool looping = false}) =>
         (Controller(length: length, looping: looping)..setTime(t)).time;
 
@@ -166,44 +166,38 @@ void main() {
   });
 
   group('review fixes', () {
-    test(
-      'end-pause: onEnded fires the update after, and it keeps playing (0x5fdc74)',
-      () {
-        final log = <String>[];
-        final c = Controller(length: 1, endPause: true)
-          ..onEnded.add(() => log.add('ended'))
-          ..onStopped.add(() => log.add('stopped'))
-          ..play();
-        c
-          ..advance(0)
-          ..advance(2);
-        expect((c.paused, c.ended), (true, true));
-        expect(log, isEmpty);
-        c.advance(0.1);
-        expect((c.ended, c.active, c.time), (false, true, 1.0));
-        expect(log, ['ended']);
-        expect(c.contribution, 1.0);
-      },
-    );
+    test('end-pause: onEnded fires the update after, and it keeps playing', () {
+      final log = <String>[];
+      final c = Controller(length: 1, endPause: true)
+        ..onEnded.add(() => log.add('ended'))
+        ..onStopped.add(() => log.add('stopped'))
+        ..play();
+      c
+        ..advance(0)
+        ..advance(2);
+      expect((c.paused, c.ended), (true, true));
+      expect(log, isEmpty);
+      c.advance(0.1);
+      expect((c.ended, c.active, c.time), (false, true, 1.0));
+      expect(log, ['ended']);
+      expect(c.contribution, 1.0);
+    });
 
-    test(
-      'a paused or manual controller does not fade (0x5fd7aa before 0x5fd878)',
-      () {
-        final c = Controller(length: 4)..play();
-        c
-          ..advance(0)
-          ..fadeTo(0, 1)
-          ..paused = true
-          ..advance(0.5);
-        expect(c.ownContribution, 1.0);
-        c
-          ..paused = false
-          ..advance(0.5);
-        expect(c.ownContribution, closeTo(0.5, 1e-12));
-      },
-    );
+    test('a paused or manual controller does not fade', () {
+      final c = Controller(length: 4)..play();
+      c
+        ..advance(0)
+        ..fadeTo(0, 1)
+        ..paused = true
+        ..advance(0.5);
+      expect(c.ownContribution, 1.0);
+      c
+        ..paused = false
+        ..advance(0.5);
+      expect(c.ownContribution, closeTo(0.5, 1e-12));
+    });
 
-    test('fadeIn unpauses and skips the next advance (0x5fd080)', () {
+    test('fadeIn unpauses and skips the next advance', () {
       final c = Controller(length: 4)..play();
       c
         ..advance(0)
@@ -217,7 +211,7 @@ void main() {
       expect(c.ownContribution, closeTo(0.5, 1e-12));
     });
 
-    test('fadeIn restarts the weight at 0 and fades to 1 (0x5fd0b0)', () {
+    test('fadeIn restarts the weight at 0 and fades to 1', () {
       final c = Controller(length: 4)..play();
       c.advance(0);
       expect(c.ownContribution, 1);
@@ -400,7 +394,7 @@ void main() {
   });
 
   test('sound volume: own × the parent\'s, through the whole tree, also for '
-      'a child added later (0x5fc8e0, 0x5fc5c0, 0x5fe162)', () {
+      'a child added later', () {
     final root = Controller(length: 2)..play();
     final rc = Controller(length: 1, manualTime: true, parent: root)..play();
     expect((root.soundVolume, rc.soundVolume), (1.0, 1.0));
