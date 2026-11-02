@@ -9,23 +9,32 @@ use crate::input::{falloff_table, Light, LitLight, Materials};
 use crate::scene::{Scene, SystemFrame};
 use crate::solve::DirTable;
 
-/// A light as the caller passes it (`Light`'s C layout): kind 1 = point,
-/// 2 = directional.
+/// A light as the caller passes it: kind 0 = spot, 1 = point, 2 =
+/// directional. `shadowed`: a directional light that casts shadows gets its
+/// per-cluster visibility from `GEVS` each frame (the update's 0x140b160b0);
+/// spot and point shadows (the GPU duster pass) are not modelled yet.
 #[repr(C)]
 pub struct EnlLight {
     pub kind: u32,
-    pub per_cluster_vis: u32,
+    pub shadowed: u32,
     pub pos_or_dir: [f32; 3],
     pub colour: [f32; 4],
     pub r0: f32,
     pub radius: f32,
     pub falloff_exponent: f32,
+    /// Spot only: direction and the full outer/inner cone angles (radians).
+    pub spot_dir: [f32; 3],
+    pub outer: f32,
+    pub inner: f32,
 }
 
 /// The scene and the per-system inputs the next frame uses.
 pub struct EnlScene {
     scene: Scene,
     lights: Vec<Vec<Light>>,
+    shadowed: Vec<Vec<bool>>,
+    vis: Vec<Vec<Vec<u8>>>,
+    vis_cache: Vec<crate::vis::VisCache>,
     albedo: Vec<Vec<u8>>,
     emissive: Vec<Vec<u8>>,
 }
@@ -49,7 +58,15 @@ pub unsafe extern "C" fn mcsm_enl_scene_new(enl: *const u8, enl_len: usize, dirs
     let albedo = data.systems.iter().map(|s| [0xba, 0xba, 0xba, 0xff].repeat(s.iw.clusters())).collect();
     let emissive = data.systems.iter().map(|s| vec![0u8; 8 * s.iw.clusters()]).collect();
     let n = data.systems.len();
-    Box::into_raw(Box::new(EnlScene { scene: Scene::with_threads(data, dirs, threads as usize), lights: vec![Vec::new(); n], albedo, emissive }))
+    Box::into_raw(Box::new(EnlScene {
+        scene: Scene::with_threads(data, dirs, threads as usize),
+        lights: vec![Vec::new(); n],
+        shadowed: vec![Vec::new(); n],
+        vis: vec![Vec::new(); n],
+        vis_cache: (0..n).map(|_| Default::default()).collect(),
+        albedo,
+        emissive,
+    }))
 }
 
 /// # Safety
@@ -96,15 +113,31 @@ pub unsafe extern "C" fn mcsm_enl_system_info(s: *const EnlScene, i: u32, out: *
 pub unsafe extern "C" fn mcsm_enl_set_lights(s: *mut EnlScene, i: u32, lights: *const EnlLight, n: u32) {
     // SAFETY: live scene, n readable lights.
     let (s, ls) = unsafe { (&mut *s, if n == 0 { &[][..] } else { std::slice::from_raw_parts(lights, n as usize) }) };
-    let Some(dst) = s.lights.get_mut(i as usize) else { return };
-    dst.clear();
+    let i = i as usize;
+    if i >= s.lights.len() {
+        return;
+    }
+    s.lights[i].clear();
+    s.shadowed[i].clear();
     for l in ls {
         let p = l.pos_or_dir;
-        match l.kind {
-            1 => dst.push(Light::Point { pos: p, colour: l.colour, r0: l.r0, radius: l.radius, falloff: falloff_table(l.falloff_exponent) }),
-            2 => dst.push(Light::Directional { dir: p, colour: l.colour, per_cluster_vis: l.per_cluster_vis != 0 }),
-            _ => {}
-        }
+        let light = match l.kind {
+            0 => Light::Spot {
+                pos: p,
+                dir: l.spot_dir,
+                colour: l.colour,
+                r0: l.r0,
+                radius: l.radius,
+                outer: l.outer,
+                inner: l.inner,
+                falloff: falloff_table(l.falloff_exponent),
+            },
+            1 => Light::Point { pos: p, colour: l.colour, r0: l.r0, radius: l.radius, falloff: falloff_table(l.falloff_exponent) },
+            2 => Light::Directional { dir: p, colour: l.colour, per_cluster_vis: true },
+            _ => continue,
+        };
+        s.lights[i].push(light);
+        s.shadowed[i].push(l.kind == 2 && l.shadowed != 0);
     }
 }
 
@@ -134,9 +167,24 @@ pub unsafe extern "C" fn mcsm_enl_set_materials(s: *mut EnlScene, i: u32, albedo
 pub unsafe extern "C" fn mcsm_enl_frame(s: *mut EnlScene) {
     // SAFETY: live scene.
     let s = unsafe { &mut *s };
+    for i in 0..s.lights.len() {
+        let sys = &s.scene.data.systems[i];
+        let c = sys.iw.clusters();
+        s.vis[i].resize(s.lights[i].len(), Vec::new());
+        for (j, l) in s.lights[i].iter().enumerate() {
+            if let (true, Light::Directional { dir, .. }) = (s.shadowed[i][j], l) {
+                s.vis[i][j].resize(c, 0);
+                crate::vis::directional_visibility(&sys.vis, c, *dir, &mut s.vis_cache[i], &mut s.vis[i][j]);
+            }
+        }
+    }
     let frames: Vec<SystemFrame> = (0..s.lights.len())
         .map(|i| SystemFrame {
-            lights: s.lights[i].iter().map(|l| LitLight { light: l, vis: None }).collect(),
+            lights: s.lights[i]
+                .iter()
+                .enumerate()
+                .map(|(j, l)| LitLight { light: l, vis: if s.shadowed[i][j] { Some(s.vis[i][j].as_slice()) } else { None } })
+                .collect(),
             materials: Materials { albedo: &s.albedo[i], emissive: &s.emissive[i] },
         })
         .collect();

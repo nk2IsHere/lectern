@@ -20,9 +20,11 @@ class EnlightenSystemInfo {
 }
 
 /// A light as the input job takes it: a point light (position, inner
-/// radius, radius, `EnvLight - Distance Falloff`) or a directional one
-/// (direction as stored, pointing away from the light). Colours are linear
-/// (intensity × Enlighten intensity × colour^2.2, w = 1).
+/// radius, radius, `EnvLight - Distance Falloff`), a spot (also direction
+/// and full outer/inner cone angles in radians) or a directional one
+/// (direction as stored, pointing away from the light; [shadowed] lights get
+/// their per-cluster visibility from the precomputed data). Colours are
+/// linear (intensity × Enlighten intensity × colour^2.2, w = 1).
 class EnlightenLight {
   const EnlightenLight.point(
     this.position,
@@ -30,23 +32,45 @@ class EnlightenLight {
     this.innerRadius = 0,
     required this.radius,
     this.falloffExponent = 2,
-  }) : directional = false,
-       perClusterVisibility = false;
+  }) : kind = 1,
+       shadowed = false,
+       spotDirection = const [0, 0, 0],
+       outerAngle = 0,
+       innerAngle = 0;
+  const EnlightenLight.spot(
+    this.position,
+    this.spotDirection,
+    this.colour, {
+    this.innerRadius = 0,
+    required this.radius,
+    required this.outerAngle,
+    required this.innerAngle,
+    this.falloffExponent = 2,
+  }) : kind = 0,
+       shadowed = false;
   const EnlightenLight.directional(
     this.position,
     this.colour, {
-    this.perClusterVisibility = true,
-  }) : directional = true,
+    this.shadowed = false,
+  }) : kind = 2,
        innerRadius = 0,
        radius = 0,
-       falloffExponent = 0;
-  final bool directional;
+       falloffExponent = 0,
+       spotDirection = const [0, 0, 0],
+       outerAngle = 0,
+       innerAngle = 0;
+
+  /// 0 spot, 1 point, 2 directional (the SDK's light types).
+  final int kind;
   final List<double> position;
   final List<double> colour;
   final double innerRadius;
   final double radius;
   final double falloffExponent;
-  final bool perClusterVisibility;
+  final bool shadowed;
+  final List<double> spotDirection;
+  final double outerAngle;
+  final double innerAngle;
 }
 
 /// A scene's Enlighten systems and their per-frame state.
@@ -91,8 +115,8 @@ class EnlightenScene {
     for (var i = 0; i < lights.length; i++) {
       final l = lights[i];
       final d = p[i];
-      d.kind = l.directional ? 2 : 1;
-      d.perClusterVis = l.perClusterVisibility ? 1 : 0;
+      d.kind = l.kind;
+      d.shadowed = l.shadowed ? 1 : 0;
       for (var k = 0; k < 3; k++) {
         d.posOrDir[k] = l.position[k];
       }
@@ -102,6 +126,11 @@ class EnlightenScene {
       d.r0 = l.innerRadius;
       d.radius = l.radius;
       d.falloffExponent = l.falloffExponent;
+      for (var k = 0; k < 3; k++) {
+        d.spotDir[k] = l.spotDirection[k];
+      }
+      d.outer = l.outerAngle;
+      d.inner = l.innerAngle;
     }
     n.setLights(_p, system, p, lights.length);
   });

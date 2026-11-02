@@ -30,7 +30,7 @@ void main() {
           const EnlightenLight.directional(
             [-0.5143, -0.569, -0.6417],
             [1.2, 0.9747, 0.6878, 1.0],
-            perClusterVisibility: false,
+            shadowed: true,
           ),
         ]);
       }

@@ -8,6 +8,7 @@ use mcsm_enlighten::input::{falloff_table, Light, LitLight, Materials};
 use mcsm_enlighten::scene::{Scene, SystemFrame};
 use mcsm_enlighten::solve::DirTable;
 use mcsm_enlighten::testdata::{enl, exe, oracle};
+use mcsm_enlighten::vis::{directional_visibility, VisCache};
 mod common;
 
 fn floats(b: &[u8]) -> Vec<[f32; 4]> {
@@ -22,8 +23,7 @@ fn decode(b: &[u8]) -> Vec<[f32; 3]> {
     }).collect()
 }
 
-#[test]
-fn rivaltown_convergence_matches_oracle() {
+fn chain(own_visibility: bool) {
     let (Some(f), Some(x)) = (enl("adv_rivalTown"), exe()) else { return };
     let Some(_) = oracle("B", "light_f8_0_0.bin") else { return };
     let mut sc = Scene::new(EnlightenData::parse(&f).unwrap(), DirTable::from_exe(&x).unwrap());
@@ -41,7 +41,16 @@ fn rivaltown_convergence_matches_oracle() {
             for i in 0.. {
                 let Some(b) = oracle("B", &format!("light_f{fr}_{k}_{i}.bin")) else { break };
                 l.push(Light::from_sdk(&b, Some(falloff_table(2.0))).unwrap());
-                v.push(oracle("B", &format!("vis_f{fr}_{k}_{i}.bin")));
+                let dumped = oracle("B", &format!("vis_f{fr}_{k}_{i}.bin"));
+                v.push(match (own_visibility, &dumped, l.last().unwrap()) {
+                    (true, Some(_), Light::Directional { dir, .. }) => {
+                        let s = &sc.data.systems[k];
+                        let mut out = vec![0u8; s.iw.clusters()];
+                        directional_visibility(&s.vis, s.iw.clusters(), *dir, &mut VisCache::default(), &mut out);
+                        Some(out)
+                    }
+                    _ => dumped,
+                });
             }
             lights.push(l);
             vis.push(v);
@@ -78,4 +87,16 @@ fn rivaltown_convergence_matches_oracle() {
             assert!(bad == 0 && dm <= 3, "B f{fr} sys{k}");
         }
     }
+}
+
+#[test]
+fn rivaltown_convergence_matches_oracle() {
+    chain(false);
+}
+
+/// The same with the sun's visibility computed from GEVS (T3: only the
+/// lights' structs and the materials come from the oracle).
+#[test]
+fn rivaltown_convergence_own_visibility() {
+    chain(true);
 }

@@ -286,7 +286,11 @@ The probe set job asks for L1 (4 coefficients) in fp32. `GESH`: +8 N segments, +
 
 ### Directional visibility [EXE 0x140b160b0 → 0x140b252a0; EMU]
 
-For a shadowed directional light the update computes one byte per cluster from `GEVS` and the light direction (a decompressed-tile cache over the precomputed directions, blended by the direction's weights); the emulator reproduces the oracle's bytes for every Rival Town cluster. Not ported yet: the port takes the bytes as an input.
+For a shadowed directional light the update computes one byte per cluster from `GEVS` and the light's +0x10 vector (negated, normalised):
+- Grid: `GEVS` +0x38 = rows (27); +0x40 u16 first direction of each row, +0xc0 u16 directions per row (1, 7, 13, … 53 … 1; 875 in all). Row t = acos(y)·(rows − 1)/π, ring position u = atan2(z, −x)/(2π) + 0.5 × the row's count; the two rows around t and the two ring neighbours in each (wrapping) give four directions with bilinear weights, truncated ×255 into bytes, the first set to 255 minus the other three.
+- Tiles: directions come in tiles of +0x34 (4); tile t's data runs from `GEVS` + +0x2c + offset[t] (u32 offsets at +0x24; the last ends at +0x28), run-length coded (a byte c ≤ 0x7f copies c bytes, c > 0x7f repeats the next byte c − 0x80 times). Per direction ⌈clusters/4⌉ bytes of 2-bit levels (+0x1c kind 4).
+- Cluster byte = Σ level × weight / 3.
+The port (`src/vis.rs`) gives the oracle's bytes exactly for every Rival Town cluster at the frames dumped; spot and point shadows come from the GPU duster pass and are not modelled.
 
 ### Acceptance (port vs oracle) [ORACLE]
 
@@ -296,7 +300,9 @@ For a shadowed directional light the update computes one byte per cluster from `
 | input lighting (lights, visibility, materials, bounce of frame N−1 → incident, ILB) | within 4e-4 relative (the exe's 12-bit reciprocal for the group average) for the sun, the sun at 0.5 and a point light added |
 | solve (ILB → RGBM) | systems 0 and 1 byte-equal; the 392×374 system ±1 in 1–4 bytes |
 | bounce (RGBM → bounce buffer) | within 2.2e-7 relative |
-| chain over the 8 frames after the sun's Enlighten Intensity 1 → 0.5 (our own bounce) | every frame within 1 RGBM step, mean irradiance converging 0.0602 → 0.0478 with the exe's |
+| directional visibility (GEVS → bytes) | byte-equal, all three systems, four frames |
+| chain over the 8 frames after the sun's Enlighten Intensity 1 → 0.5 (our own bounce, and our own visibility) | every frame within 1 RGBM step, mean irradiance converging 0.0602 → 0.0478 with the exe's |
+| spot light (rivalTown D) | input lighting within 3e-4 relative; the exe's falloff tables equal ours |
 | probes (adv_caveWonders, emulator) | bit-equal |
 
 The dumps of the biggest system's output are sometimes taken while its job still runs (directional slice still zero, the bounce not yet updated); the tests skip those frames.

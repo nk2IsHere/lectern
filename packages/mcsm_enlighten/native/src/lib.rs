@@ -15,3 +15,4 @@ pub mod input;
 pub mod scene;
 pub mod ffi;
 pub mod probes;
+pub mod vis;

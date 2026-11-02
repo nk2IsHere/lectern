@@ -10,7 +10,7 @@ final class NativeEnlLight extends ffi.Struct {
   @ffi.Uint32()
   external int kind;
   @ffi.Uint32()
-  external int perClusterVis;
+  external int shadowed;
   @ffi.Array(3)
   external ffi.Array<ffi.Float> posOrDir;
   @ffi.Array(4)
@@ -21,6 +21,12 @@ final class NativeEnlLight extends ffi.Struct {
   external double radius;
   @ffi.Float()
   external double falloffExponent;
+  @ffi.Array(3)
+  external ffi.Array<ffi.Float> spotDir;
+  @ffi.Float()
+  external double outer;
+  @ffi.Float()
+  external double inner;
 }
 
 @ffi.Native<
