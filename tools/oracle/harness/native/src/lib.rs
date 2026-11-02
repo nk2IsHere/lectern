@@ -13,6 +13,7 @@ mod commands;
 mod d3d;
 mod events;
 mod exe;
+mod exe_data;
 mod game;
 mod input;
 mod log;
@@ -44,7 +45,10 @@ fn init() {
                 game::install();
                 events::install();
             }
-            Err(e) => log::line(&format!("exe hooks off: {e}")),
+            Err(e) => {
+                log::line(&format!("exe hooks off: {e}"));
+                exe::set_off_reason(e);
+            }
         }
         wine::install();
         game::start_watchdog();

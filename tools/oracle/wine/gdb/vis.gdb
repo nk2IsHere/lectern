@@ -33,17 +33,17 @@ define msvc_str
 end
 
 set $vis_frames = 600
-set $f0 = *(unsigned int *)0xdd3ce8
+set $f0 = *(unsigned int *){{frame_counter}}
 
 # AgentHide's hidden test [vm/visah.cdb]
-break *0x7838e9
+break *{{agent_hide_test}}
 commands
   silent
-  printf "AH frame=%u hide=%u hidden=%u ", *(unsigned int *)0xdd3ce8, $ebx & 0xff, *(unsigned char *)($ecx + 0xb0)
+  printf "AH frame=%u hide=%u hidden=%u ", *(unsigned int *){{frame_counter}}, $ebx & 0xff, *(unsigned char *)($ecx + 0xb0)
   set $agent = $ecx + 0x28
   msvc_str $agent
   printf "\n"
-  if *(unsigned int *)0xdd3ce8 - $f0 > $vis_frames
+  if *(unsigned int *){{frame_counter}} - $f0 > $vis_frames
     delete
     detach
     quit
@@ -52,10 +52,10 @@ commands
 end
 
 # Agent::SetVisible [vm/vissv.cdb]: this = ecx, the bool at [esp+4]
-break *0x4edb90
+break *{{agent_set_visible}}
 commands
   silent
-  printf "SV frame=%u vis=%u ", *(unsigned int *)0xdd3ce8, *(unsigned char *)($esp + 4)
+  printf "SV frame=%u vis=%u ", *(unsigned int *){{frame_counter}}, *(unsigned char *)($esp + 4)
   set $agent = $ecx + 0x28
   msvc_str $agent
   printf " STK %08x", *(unsigned int *)(unsigned int)$esp
@@ -67,7 +67,7 @@ commands
     set $t2 = $t2 + 1
   end
   printf "\n"
-  if *(unsigned int *)0xdd3ce8 - $f0 > $vis_frames
+  if *(unsigned int *){{frame_counter}} - $f0 > $vis_frames
     delete
     detach
     quit

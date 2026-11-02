@@ -311,16 +311,12 @@ pub fn after_present() {
     IN_RENDER.store(false, Ordering::SeqCst);
 }
 
-/// The renderer object [EXE 0x1410e2cf0: the render thread's r14, the main
-/// loop's job sync 0x140189e90].
-const RENDERER: usize = 0x1_410e_2cf0;
-
 /// The id (+0xa4, one per game frame, counting up) of the render frame the
 /// render thread took last (renderer +0x418 [EXE 0x14018b666]; 0 while it
 /// renders the last one again), for frames.jsonl. Not a proof of the image:
 /// it can name the new render frame on a Present of the previous image.
 fn current_render_frame_id() -> Option<u32> {
-    let r = exe::read_u64(RENDERER).filter(|&r| r != 0)? as usize;
+    let r = exe::read_u64(exe::a().renderer).filter(|&r| r != 0)? as usize;
     let rf = exe::read_u64(r + 0x418).filter(|&rf| rf != 0)? as usize;
     exe::read_u32(rf + 0xa4)
 }
@@ -396,9 +392,9 @@ pub fn on_present(sc: *mut std::ffi::c_void) {
                 let mut line = json!({
                     "frame": r.frame,
                     "render_frame": rendering,
-                    "time": exe::read_f32(exe::TOTAL_TIME),
-                    "dt": exe::read_f32(exe::FRAME_DT),
-                    "fixed_dt": exe::read_f32(exe::FIXED_DT),
+                    "time": exe::read_f32(exe::a().total_time),
+                    "dt": exe::read_f32(exe::a().frame_dt),
+                    "fixed_dt": exe::read_f32(exe::a().fixed_dt),
                 });
                 if let Some(m) = r.meta {
                     line["meta"] = m;

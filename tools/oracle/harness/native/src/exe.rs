@@ -1,9 +1,10 @@
-//! Traced addresses in S1 GOG GameApp.exe (101 2015-RC 2016.05.17) loaded at
-//! its preferred base 0x400000 (the VM copy has ASLR cleared, vm/noaslr.ps1),
-//! and thin wrappers to call into it. Sources: docs/formats/engine-api.md,
-//! research/2026-10-12/sp4d/REPORT-engine.md and names.tsv, REPORT-input.md.
+//! S1 GameApp.exe: the addresses the harness uses, read from the exe data
+//! file that matches the loaded module (`exe_data`), and thin wrappers to
+//! read, write and call into it. The facts behind them are in
+//! docs/formats/engine-api.md.
 
 use std::ffi::{c_char, c_int, c_void};
+use std::sync::OnceLock;
 
 use windows::Win32::System::Diagnostics::Debug::{ReadProcessMemory, WriteProcessMemory};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -12,54 +13,160 @@ use windows::Win32::System::Memory::{
 };
 use windows::Win32::System::Threading::GetCurrentProcess;
 
-/// `lua_State*` of the main state (0x5119d0 returns it); replaced on every
-/// ResetGame / LoadScript (ScriptManager_Init 0x51bfd0).
-pub const MAIN_STATE: usize = 0xdf5598;
-/// The coroutine being resumed by the engine, 0 outside script threads.
-pub const CUR_COROUTINE: usize = 0xdd3d34;
-/// Frame counter, incremented by the frame tick 0x5ab110.
-pub const FRAME_COUNTER: usize = 0xdd3ce8;
-/// This frame's dt (float), written only by the tick.
-pub const FRAME_DT: usize = 0xdd3cec;
-/// Total game time (float; CreateEventLogEvent's "Time").
-pub const TOTAL_TIME: usize = 0xdd3cf8;
-/// Fixed dt (float): when > 0 the tick uses it instead of the wall time
-/// [EXE 0x5ab335], also over the "window inactive → 0" test.
-pub const FIXED_DT: usize = 0xdd3d00;
-/// Input gate (byte): set by window activation; enqueue drops events while 0.
-pub const INPUT_GATE: usize = 0xdd3d3f;
+use crate::exe_data::{self, ExeData};
 
-/// The frame (cdecl, no arguments, returns a bool in al), called by the main
-/// loop 0x443bf0 at 0x443c4c and by 0x4439a0.
-pub const FRAME_FN: usize = 0x655f90;
-/// The message pump (PeekMessage loop), called once per main-loop turn after
-/// the frame [EXE 0x443e04].
-pub const PUMP_FN: usize = 0x4438c0;
+include!(concat!(env!("OUT_DIR"), "/exes.rs"));
 
-/// Expected first bytes at the hook sites, checked before patching.
-const FRAME_FN_BYTES: [u8; 10] = [0x55, 0x8b, 0xec, 0x6a, 0xff, 0x68, 0x03, 0x45, 0xbb, 0x00];
-const PUMP_FN_BYTES: [u8; 6] = [0x55, 0x8b, 0xec, 0x83, 0xec, 0x1c];
+/// The addresses the harness uses, from the matching exe data file
+/// (`exe_data`); all zero until [`check`] has found one, so reads before
+/// that (or without one) fail instead of touching the exe.
+pub struct Addrs {
+    pub main_state: usize,
+    pub cur_coroutine: usize,
+    pub frame_counter: usize,
+    pub frame_dt: usize,
+    pub total_time: usize,
+    pub fixed_dt: usize,
+    pub input_gate: usize,
+    pub frame_fn: usize,
+    pub pump_fn: usize,
+    pub lua_gettop: usize,
+    pub lua_settop: usize,
+    pub lua_type: usize,
+    pub lua_tolstring: usize,
+    pub lua_getfield: usize,
+    pub lua_setfield: usize,
+    pub lua_pushlstring: usize,
+    pub lua_pcallk: usize,
+    pub lual_loadbufferx: usize,
+    pub input_enqueue: usize,
+    pub agent_set_visible: usize,
+    pub chore_play: usize,
+    pub controller_stop: usize,
+    pub controller_kill: usize,
+    pub get_event_by_id_call: usize,
+    pub stop_channel: usize,
+    pub stop_channel_ring_out: usize,
+    pub fmod_event_start: usize,
+    pub fmod_event_stop: usize,
+    pub fmod_event_set_volume: usize,
+    pub fmod_event_set_paused: usize,
+    pub pad_device: usize,
+    pub pad_xbox: usize,
+    pub pad_logitech: usize,
+    pub pad_found: usize,
+}
 
-/// Checks that this is the traced exe at its preferred base, so the hooks
-/// land where the disassembly says.
+impl Addrs {
+    const NONE: Addrs = Addrs {
+        main_state: 0,
+        cur_coroutine: 0,
+        frame_counter: 0,
+        frame_dt: 0,
+        total_time: 0,
+        fixed_dt: 0,
+        input_gate: 0,
+        frame_fn: 0,
+        pump_fn: 0,
+        lua_gettop: 0,
+        lua_settop: 0,
+        lua_type: 0,
+        lua_tolstring: 0,
+        lua_getfield: 0,
+        lua_setfield: 0,
+        lua_pushlstring: 0,
+        lua_pcallk: 0,
+        lual_loadbufferx: 0,
+        input_enqueue: 0,
+        agent_set_visible: 0,
+        chore_play: 0,
+        controller_stop: 0,
+        controller_kill: 0,
+        get_event_by_id_call: 0,
+        stop_channel: 0,
+        stop_channel_ring_out: 0,
+        fmod_event_start: 0,
+        fmod_event_stop: 0,
+        fmod_event_set_volume: 0,
+        fmod_event_set_paused: 0,
+        pad_device: 0,
+        pad_xbox: 0,
+        pad_logitech: 0,
+        pad_found: 0,
+    };
+
+    fn from(d: &ExeData) -> Result<Addrs, String> {
+        Ok(Addrs {
+            main_state: d.addr("main_state")?,
+            cur_coroutine: d.addr("cur_coroutine")?,
+            frame_counter: d.addr("frame_counter")?,
+            frame_dt: d.addr("frame_dt")?,
+            total_time: d.addr("total_time")?,
+            fixed_dt: d.addr("fixed_dt")?,
+            input_gate: d.addr("input_gate")?,
+            frame_fn: d.addr("frame_fn")?,
+            pump_fn: d.addr("pump_fn")?,
+            lua_gettop: d.addr("lua_gettop")?,
+            lua_settop: d.addr("lua_settop")?,
+            lua_type: d.addr("lua_type")?,
+            lua_tolstring: d.addr("lua_tolstring")?,
+            lua_getfield: d.addr("lua_getfield")?,
+            lua_setfield: d.addr("lua_setfield")?,
+            lua_pushlstring: d.addr("lua_pushlstring")?,
+            lua_pcallk: d.addr("lua_pcallk")?,
+            lual_loadbufferx: d.addr("lual_loadbufferx")?,
+            input_enqueue: d.addr("input_enqueue")?,
+            agent_set_visible: d.addr("agent_set_visible")?,
+            chore_play: d.addr("chore_play")?,
+            controller_stop: d.addr("controller_stop")?,
+            controller_kill: d.addr("controller_kill")?,
+            get_event_by_id_call: d.addr("get_event_by_id_call")?,
+            stop_channel: d.addr("stop_channel")?,
+            stop_channel_ring_out: d.addr("stop_channel_ring_out")?,
+            fmod_event_start: d.addr("fmod_event_start")?,
+            fmod_event_stop: d.addr("fmod_event_stop")?,
+            fmod_event_set_volume: d.addr("fmod_event_set_volume")?,
+            fmod_event_set_paused: d.addr("fmod_event_set_paused")?,
+            pad_device: d.addr("pad_device")?,
+            pad_xbox: d.addr("pad_xbox")?,
+            pad_logitech: d.addr("pad_logitech")?,
+            pad_found: d.addr("pad_found")?,
+        })
+    }
+}
+
+static ADDRS: OnceLock<Addrs> = OnceLock::new();
+static OFF_REASON: OnceLock<String> = OnceLock::new();
+
+/// Why the hooks are off (no matching data file, unexpected bytes), for the
+/// answer to a main-thread command.
+pub fn off_reason() -> &'static str {
+    OFF_REASON.get().map_or("see harness.log", String::as_str)
+}
+
+pub fn set_off_reason(e: String) {
+    let _ = OFF_REASON.set(e);
+}
+
+/// This exe's addresses (all zero when no data file matched).
+pub fn a() -> &'static Addrs {
+    ADDRS.get().unwrap_or(&Addrs::NONE)
+}
+
+/// Finds this exe's data file by the loaded module's identity, checks the
+/// hook sites' bytes and makes the addresses live; an error says why the
+/// hooks stay off.
 pub fn check() -> Result<(), String> {
     // SAFETY: GetModuleHandleW(None) returns the exe's own module handle.
     let base = unsafe { GetModuleHandleW(None) }
         .map_err(|e| e.to_string())?
         .0 as usize;
-    if base != 0x400000 {
-        return Err(format!(
-            "GameApp.exe loaded at {base:#x}, not 0x400000 (ASLR not cleared?)"
-        ));
-    }
-    let f = read(FRAME_FN, FRAME_FN_BYTES.len()).ok_or("frame fn unreadable")?;
-    if f != FRAME_FN_BYTES {
-        return Err(format!("unexpected bytes at frame fn: {f:02x?}"));
-    }
-    let p = read(PUMP_FN, PUMP_FN_BYTES.len()).ok_or("pump fn unreadable")?;
-    if p != PUMP_FN_BYTES {
-        return Err(format!("unexpected bytes at pump fn: {p:02x?}"));
-    }
+    let found = exe_data::identify(base, read)?;
+    let data = exe_data::select(EXES, &found, "GameApp.exe")?;
+    exe_data::check_sites(&data, &["frame_fn", "pump_fn"], read)?;
+    let addrs = Addrs::from(&data)?;
+    let _ = ADDRS.set(addrs);
+    crate::log::line(&format!("exe data {}", data.id));
     Ok(())
 }
 
@@ -137,7 +244,7 @@ pub fn write_f32(addr: usize, v: f32) -> bool {
 }
 
 pub fn frame() -> u32 {
-    read_u32(FRAME_COUNTER).unwrap_or(0)
+    read_u32(a().frame_counter).unwrap_or(0)
 }
 
 /// An MSVC 2010 `std::string` at `p` (16-byte buffer or pointer, size +0x10,
@@ -164,34 +271,34 @@ pub const LUA_TTABLE: c_int = 5;
 pub const LUA_TFUNCTION: c_int = 6;
 
 macro_rules! exe_fn {
-    ($(#[$m:meta])* $name:ident @ $addr:literal : fn($($a:ident: $t:ty),*) $(-> $r:ty)?) => {
+    ($(#[$m:meta])* $name:ident : fn($($a:ident: $t:ty),*) $(-> $r:ty)?) => {
         $(#[$m])*
         /// # Safety
         /// Calls into GameApp.exe; only on the main thread with a live state.
         pub unsafe fn $name($($a: $t),*) $(-> $r)? {
-            // SAFETY: the address is the traced cdecl function with this signature.
-            let a: usize = $addr;
-            // SAFETY: as above.
-            let f: unsafe extern "C" fn($($t),*) $(-> $r)? = unsafe { std::mem::transmute::<usize, unsafe extern "C" fn($($t),*) $(-> $r)?>(a) };
+            let addr: usize = a().$name;
+            // SAFETY: the data file's traced cdecl function with this signature;
+            // only called from the hooks, which exist only once `check` found it.
+            let f: unsafe extern "C" fn($($t),*) $(-> $r)? = unsafe { std::mem::transmute::<usize, unsafe extern "C" fn($($t),*) $(-> $r)?>(addr) };
             // SAFETY: the caller upholds the function's contract.
             unsafe { f($($a),*) }
         }
     };
 }
 
-exe_fn!(lua_gettop @ 0xa0b860: fn(l: LuaState) -> c_int);
-exe_fn!(lua_settop @ 0xa0b880: fn(l: LuaState, idx: c_int));
-exe_fn!(lua_type @ 0xa0bbd0: fn(l: LuaState, idx: c_int) -> c_int);
-exe_fn!(lua_tolstring @ 0xa0c310: fn(l: LuaState, idx: c_int, len: *mut usize) -> *const c_char);
-exe_fn!(lua_getfield @ 0xa0ca20: fn(l: LuaState, idx: c_int, k: *const c_char));
-exe_fn!(lua_setfield @ 0xa0ceb0: fn(l: LuaState, idx: c_int, k: *const c_char));
-exe_fn!(lua_pushlstring @ 0xa0c740: fn(l: LuaState, s: *const c_char, len: usize) -> *const c_char);
-exe_fn!(lua_pcallk @ 0xa0d3b0: fn(l: LuaState, nargs: c_int, nresults: c_int, errfunc: c_int, ctx: c_int, k: *const c_void) -> c_int);
-exe_fn!(lual_loadbufferx @ 0xa0ebb0: fn(l: LuaState, buf: *const c_char, size: usize, name: *const c_char, mode: *const c_char) -> c_int);
+exe_fn!(lua_gettop: fn(l: LuaState) -> c_int);
+exe_fn!(lua_settop: fn(l: LuaState, idx: c_int));
+exe_fn!(lua_type: fn(l: LuaState, idx: c_int) -> c_int);
+exe_fn!(lua_tolstring: fn(l: LuaState, idx: c_int, len: *mut usize) -> *const c_char);
+exe_fn!(lua_getfield: fn(l: LuaState, idx: c_int, k: *const c_char));
+exe_fn!(lua_setfield: fn(l: LuaState, idx: c_int, k: *const c_char));
+exe_fn!(lua_pushlstring: fn(l: LuaState, s: *const c_char, len: usize) -> *const c_char);
+exe_fn!(lua_pcallk: fn(l: LuaState, nargs: c_int, nresults: c_int, errfunc: c_int, ctx: c_int, k: *const c_void) -> c_int);
+exe_fn!(lual_loadbufferx: fn(l: LuaState, buf: *const c_char, size: usize, name: *const c_char, mode: *const c_char) -> c_int);
 
 exe_fn!(
     /// Input enqueue 0x56f820 (cdecl: code, type, x, y, agent*, controller, targets)
     /// as the WndProc 0x9f1b50 calls it; the last argument is a
     /// by-value one-dword target list the callee destroys (0 = none).
-    input_enqueue @ 0x56f820: fn(code: u32, kind: u32, x: f32, y: f32, agent: usize, controller: i32, targets: usize)
+    input_enqueue: fn(code: u32, kind: u32, x: f32, y: f32, agent: usize, controller: i32, targets: usize)
 );

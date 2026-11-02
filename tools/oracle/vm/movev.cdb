@@ -1,5 +1,0 @@
-.logopen /a C:\mcsm\oracle\movev.log
-bp0 user32!PeekMessageW "$$>< C:\\mcsm\\oracle\\ctl.cdb"
-bp1 0x69e510 "$$>< C:\\mcsm\\oracle\\mv.cdb"
-.echo ARMED
-g

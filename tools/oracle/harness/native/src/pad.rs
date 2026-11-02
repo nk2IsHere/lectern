@@ -20,13 +20,6 @@ use serde_json::{json, Value};
 use crate::commands::Reply;
 use crate::exe;
 
-/// The device pointer the poll reads [EXE 0x57639e].
-const DEVICE: usize = 0xdf8f9c;
-/// Found an Xbox pad / the Logitech layout / found [EXE 0x577264–0x577271].
-const XBOX: usize = 0xdf8fa0;
-const LOGITECH: usize = 0xdf8fa1;
-const FOUND: usize = 0xdf8fa2;
-
 /// sizeof(DIJOYSTATE2): what the poll asks for (push 0x110).
 const STATE_SIZE: usize = 0x110;
 
@@ -99,7 +92,7 @@ pub fn pad(req: &Value, r: Reply) {
         Err(p) => p.into_inner(),
     };
     let attach = req.get("attach").and_then(Value::as_bool).unwrap_or(false);
-    let fresh = exe::read_u32(DEVICE) != Some(device() as u32);
+    let fresh = exe::read_u32(exe::a().pad_device) != Some(device() as u32);
     if attach && fresh {
         *s = [0; STATE_SIZE];
         for at in [0x0, 0x4, 0x8, 0xc, 0x10, 0x14] {
@@ -129,15 +122,17 @@ pub fn pad(req: &Value, r: Reply) {
     let state = *s;
     drop(s);
     if attach {
-        let ok = exe::write(LOGITECH, &[0])
-            && exe::write(XBOX, &[1])
-            && exe::write(FOUND, &[1])
-            && exe::write(DEVICE, &(device() as u32).to_le_bytes());
+        let ok = exe::write(exe::a().pad_logitech, &[0])
+            && exe::write(exe::a().pad_xbox, &[1])
+            && exe::write(exe::a().pad_found, &[1])
+            && exe::write(exe::a().pad_device, &(device() as u32).to_le_bytes());
         if !ok {
             return r.err("pad: attach write failed");
         }
     }
-    if req.get("detach").and_then(Value::as_bool).unwrap_or(false) && !exe::write(DEVICE, &[0; 4]) {
+    if req.get("detach").and_then(Value::as_bool).unwrap_or(false)
+        && !exe::write(exe::a().pad_device, &[0; 4])
+    {
         return r.err("pad: detach write failed");
     }
     let u =
@@ -146,8 +141,8 @@ pub fn pad(req: &Value, r: Reply) {
         .filter(|i| state[0x30 + i] & 0x80 != 0)
         .fold(0u32, |m, i| m | 1 << i);
     r.ok(json!({
-        "device": exe::read_u32(DEVICE),
-        "found": exe::read(FOUND, 1).map(|b| b[0]),
+        "device": exe::read_u32(exe::a().pad_device),
+        "found": exe::read(exe::a().pad_found, 1).map(|b| b[0]),
         "lx": u(0x0), "ly": u(0x4), "z": u(0x8), "rx": u(0xc), "ry": u(0x10),
         "pov": u(0x20) as i32, "buttons": mask,
     }));

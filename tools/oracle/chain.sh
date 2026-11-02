@@ -11,11 +11,11 @@
 . "$(dirname "$0")/_vm.sh"
 D=$(cd "$(dirname "$0")" && pwd)
 t=$(mktemp -d)
-dtcmd=""; [ -n "$DT" ] && dtcmd="ed 0xdd3d00 $(python3 -c "import struct,sys; print(struct.pack('>f', float(sys.argv[1])).hex())" "$DT")\n"
+dtcmd=""; [ -n "$DT" ] && dtcmd="ed {{fixed_dt}} $(python3 -c "import struct,sys; print(struct.pack('>f', float(sys.argv[1])).hex())" "$DT")\n"
 printf ".logopen C:\\\\mcsm\\\\oracle\\\\chain.log\n${dtcmd}" > $t/chain.cdb
 [ -n "$EXTRA" ] && cat "$EXTRA" >> $t/chain.cdb
 printf 'r $t11=%s\n' "${AGENT2:-0}" >> $t/chain.cdb
-printf 'r $t10=%s\nr $t15=0\nbp0 user32!PeekMessageW ".if (dwo(0xdd3ce8) == @$t15) { gc } .else { r $t15=dwo(0xdd3ce8); $$>< C:\\\\mcsm\\\\oracle\\\\ctl.cdb }"\n.echo ARMED\ng\n' "$1" >> $t/chain.cdb
+printf 'r $t10=%s\nr $t15=0\nbp0 user32!PeekMessageW ".if (dwo({{frame_counter}}) == @$t15) { gc } .else { r $t15=dwo({{frame_counter}}); $$>< C:\\\\mcsm\\\\oracle\\\\ctl.cdb }"\n.echo ARMED\ng\n' "$1" >> $t/chain.cdb
 "$D/put.sh" $t/chain.cdb; rm -rf $t
 "$D/vm.sh" "'C:\mcsm\oracle\chain.cdb' | Set-Content C:\mcsm\oracle\cdbscript.txt; Remove-Item C:\mcsm\oracle\chain.log -EA SilentlyContinue; schtasks /run /tn oracle-cdb | Out-Null; Start-Sleep 5; Copy-Item C:\mcsm\oracle\ctl_chain.cdb C:\mcsm\oracle\ctl.tmp -Force; for(\$i=0;\$i -lt 40;\$i++){ try { [IO.File]::Replace('C:\mcsm\oracle\ctl.tmp','C:\mcsm\oracle\ctl.cdb',[NullString]::Value); break } catch { Start-Sleep -m 50 } }; Get-Content C:\mcsm\oracle\cdb.out -Tail 1"
 "$D/do.sh" "$2"

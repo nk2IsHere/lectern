@@ -103,14 +103,14 @@ pub static COMMANDS: &[Command] = &[
     Command { name: "pause", on: On::Main, help: "holds the game before its next frame; -> frame", run: game::pause },
     Command { name: "resume", on: On::Main, help: "{dt?} lets frames run again (dt sets the fixed dt; 0 = wall clock)", run: game::resume },
     Command { name: "step", on: On::Main, help: "{n=1, dt?} runs n frames (at the fixed dt if given) and holds; answers after the n-th frame (and its capture) is done", run: game::step },
-    Command { name: "dt", on: On::Main, help: "{value} sets the fixed frame dt (float at 0x1410b4634; 0 = wall clock); -> the old value", run: game::set_dt },
+    Command { name: "dt", on: On::Main, help: "{value} sets the fixed frame dt (0 = wall clock); -> the old value", run: game::set_dt },
     Command { name: "wait", on: On::Main, help: "{lua?, frames?, timeout=60} answers once the Lua expression is truthy (checked after each frame) or n frames ran; error on timeout (wall seconds)", run: game::wait },
     Command { name: "capture", on: On::Main, help: "{dir, every=1, count?, prefix=\"f\", append=false, meta?, renders=2} saves the back buffer at Present as <dir>/<prefix><frame>.png (+ frames.jsonl, with meta = the values of that Lua run at each saved frame); count ends it; the image is the renders-th Present begun after the frame (2: the first can still show the previous frame)", run: capture::start },
     Command { name: "capture.stop", on: On::Main, help: "stops a capture; -> frames written", run: capture::stop },
     Command { name: "capture.flush", on: On::Main, help: "answers when every queued PNG is on disk", run: capture::flush },
     Command { name: "shot", on: On::Main, help: "{path} saves the next presented frame; answers when the PNG is written (the game must be running or stepping)", run: capture::shot },
     Command { name: "input", on: On::Main, help: "{key|code, action=press|down|up, x?, y?} queues an input event the way the window's handlers do (keys by VK through the exe's VK map, mouse left 0x1080 / right 0x1081, code = a raw input code)", run: input::input },
-    Command { name: "gate", on: On::Main, help: "{open?: bool} reads or sets the input gate (window-active flag 0x1410b4599; closed = key input dropped)", run: input::gate },
+    Command { name: "gate", on: On::Main, help: "{open?: bool} reads or sets the input gate (the window-active flag; closed = key input dropped)", run: input::gate },
     Command { name: "seed", on: On::Any, help: "{value?} pins the clock seed RandomSeed(0) uses at every boot (0 = time() again); -> pinned, last seed used, the Lua generator's state", run: seed::seed },
     Command { name: "rng", on: On::Any, help: "{trace?: bool, clear?: bool} counts the engine generators' draws by (generator, caller) while tracing; -> the counts and the Lua/engine generators' states", run: seed::rng },
     Command { name: "fmod", on: On::Main, help: "{on?: bool} hooks the exe's FMOD Studio imports for `sound` events (getEventByID names the GUID; start/stop), or unhooks them; off by default (on from the launch they shifted a load-timing race in the treasure room)", run: events::fmod },
@@ -135,8 +135,10 @@ pub fn dispatch(req: Value, reply: Reply) {
         On::Any => (c.run)(&req, reply),
         On::Main => {
             if !game::hooked() {
-                return reply
-                    .err("exe hooks are off (see harness.log): main-thread commands can't run");
+                return reply.err(format!(
+                    "exe hooks are off ({}): main-thread commands can't run",
+                    exe::off_reason()
+                ));
             }
             game::queue(c.run, req, reply);
         }
@@ -154,10 +156,10 @@ fn help(_: &Value, r: Reply) {
 fn status(_: &Value, r: Reply) {
     r.ok(json!({
         "frame": exe::frame(),
-        "time": exe::read_f32(exe::TOTAL_TIME),
-        "dt": exe::read_f32(exe::FRAME_DT),
-        "fixed_dt": exe::read_f32(exe::FIXED_DT),
-        "gate": exe::read(exe::INPUT_GATE, 1).map(|b| b[0] != 0),
+        "time": exe::read_f32(exe::a().total_time),
+        "dt": exe::read_f32(exe::a().frame_dt),
+        "fixed_dt": exe::read_f32(exe::a().fixed_dt),
+        "gate": exe::read(exe::a().input_gate, 1).map(|b| b[0] != 0),
         "season": 2,
         "hooked": game::hooked(),
         "paused": game::paused(),

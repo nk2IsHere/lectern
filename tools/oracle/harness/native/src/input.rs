@@ -52,7 +52,7 @@ fn code_of(name: &str) -> Option<u32> {
 }
 
 fn gate_open() -> bool {
-    exe::read(exe::INPUT_GATE, 1)
+    exe::read(exe::a().input_gate, 1)
         .map(|b| b[0] != 0)
         .unwrap_or(false)
 }
@@ -86,7 +86,7 @@ pub fn input(req: &Value, r: Reply) {
 
 pub fn gate(req: &Value, r: Reply) {
     if let Some(open) = req.get("open").and_then(Value::as_bool) {
-        if !exe::write(exe::INPUT_GATE, &[open as u8]) {
+        if !exe::write(exe::a().input_gate, &[open as u8]) {
             return r.err("gate: write failed");
         }
     }

@@ -107,10 +107,17 @@ connects straight to 127.0.0.1:7879 when it runs on the workstation.
 C: drive instead of the VM. Port 7879 (`MCSM_HARNESS_PORT`) keeps it apart
 from anything on 7878.
 
+`deploy.sh` replaces the DLL every instance loads at its next start. To try a
+harness build without that, make a folder of links to the install's files
+beside the test `d3d9.dll` and start with `MCSM_WINE_GAME=<folder>
+wine-oracle.sh start` (a copy of `wine-oracle.sh` in your own directory,
+`MCSM_WINE_DIR` and `MCSM_WINE_INSTANCE` set as the lock gave them).
+
 ## Why DXVK has another name
 
 The game loads d3d9 twice: the import (our proxy, from its folder) and
-`LoadLibrary("d3d9.dll")` for D3D9Ex [EXE 0x47cc40]. Once any other module
+`LoadLibrary("d3d9.dll")` for D3D9Ex (docs/formats/telltale/engine-api/frame.md
+"The main loop and the render thread"). Once any other module
 called `d3d9.dll` is loaded (DXVK in system32, or apitrace's real DLL), Wine
 answers that LoadLibrary with it, and the game talks to DXVK past the harness
 (seen 2026-10-29: `Found C:\windows\system32\d3d9.dll for d3d9.dll`). So the
@@ -135,11 +142,13 @@ on the game's Windows pid, runs `gdb -batch -ex 'set architecture i386' -ex
 'target remote …' -x <script>` and logs to `logs/gdb-<name>.log`; after the
 timeout gdb gets SIGINT, which stops the game and runs the rest of the script
 (delete the breakpoints, detach).
-- `gdb/vis.gdb` = `vm/vis.cdb`: breakpoints on Agent::SetVisible 0x4edb90 and
-  AgentHide's test 0x7838e9, printing the agent name (MSVC string at
-  ecx+0x28), the value at [esp+4], the ebp return chain; e.g.
-  `SV frame=1009 vis=0 "obj_bannerGabrielForestTreehouseA03" STK 0048a9c4 006323ee 0042c884 0042c936 0042d499 …`
-  (0x42d499 is the flush 0x42d460, as in the VM log).
+- `gdb/vis.gdb` = `vm/vis.cdb`: breakpoints on Agent::SetVisible and
+  AgentHide's hidden test, printing the agent name (MSVC string at
+  ecx+0x28), the value at [esp+4] and the ebp return chain (a return address
+  in the property flush, as in the VM log).
+- The scripts name exe addresses as `{{name}}` (S1's data file in
+  `../harness/exes/`); `gdb.sh` and `deploy.sh` expand them with
+  `../exe_names.py` on the way up.
 - `gdb/rq.gdb` = `vm/rq.cdb`: the Render Quality block, memory only.
 - `gdb/hang.gdb`: every thread's backtrace and the main thread's registers.
 - gdb notes: registers are 32-bit (`$ecx`, `$esp`); cast before arithmetic
@@ -194,8 +203,8 @@ Set them in front of `wine-oracle.sh start`.
 **Hangs.** The client's hang check works as with the VM (`GAME HUNG at frame
 N … run recover`, exit 3). `recover` (or `wine-oracle.sh recover`) saves a
 backtrace of every thread to `logs/hang-<time>.txt` (hang.gdb through
-winedbg; a Lua `while true do end` shows the main thread inside the Lua VM
-around 0xa15ec6), kills the game by PID and starts it: ~15 s in all, the
+winedbg; a Lua `while true do end` shows the main thread inside the Lua VM),
+kills the game by PID and starts it: ~15 s in all, the
 restart itself 1.3–2 s. `bt` takes the backtrace without restarting.
 
 ## Safety

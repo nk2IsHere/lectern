@@ -1,6 +1,0 @@
-.logopen /a C:\mcsm\oracle\sph11.log
-r $t9=0
-bp0 user32!PeekMessageW "$$>< C:\\mcsm\\oracle\\ctl.cdb"
-bp1 0x6acb9c "$$>< C:\\mcsm\\oracle\\sph.cdb"
-.echo ARMED
-g

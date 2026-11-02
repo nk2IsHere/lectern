@@ -8,6 +8,11 @@ The files and event symbols are in [audio.md](audio.md); FMOD's own behaviour is
 - `SoundPlayEventByName` is 0x774540 → 0x773d10 → 0x773b20. [EXE 0x774540, 0x773d10, 0x773b20]
 - The channel play path calls FMOD's `getEventByID` at 0x9d9cb0 (channel = edi − 0xd4; createInstance's out = channel + 0xd8). [EXE 0x9d9cb0]
 - The exe's FMOD Studio calls go through its import thunks at 0xb4da…; `EventInstance::setVolume` is 0xb4dab8 and `EventInstance::start` is 0xb4db36. [EXE 0xb4dab8, 0xb4db36]
+- The other thunks: `EventInstance::stop` 0xb4dac4 (mode 0 allow fade-out, 1 immediate), `setPaused` 0xb4dabe, `set3DAttributes` 0xb4daa6, `getParameter` 0xb4dad6, `ParameterInstance::setValue` 0xb4dad0, `EventDescription::createInstance` 0xb4db3c, `System::getBus` 0xb4db54, `Bus::setFaderLevel` 0xb4db5a, `Bus::setMute` 0xb4db60, and the low-level `System::playSound` 0xb4d9e0 and `System::createSound` 0xb4d902. [EXE 0xb4dac4, 0xb4dabe, 0xb4daa6, 0xb4dad6, 0xb4dad0, 0xb4db3c, 0xb4db54, 0xb4db5a, 0xb4db60, 0xb4d9e0, 0xb4d902]
+- A channel's instance is at +0xd8; `EventChannel::Play` (0x9dab80) holds the channel in edi and its Stop (0x9d99a0) in esi when they call the thunks. [EXE 0x9dab80, 0x9d99a0]
+- `StopChannel` (0x9e20b0, audio thread) takes a message whose first dword is the channel handle. [EXE 0x9e20b0]
+  At its ring-out decision (0x9e210b) esi is the channel, bl the ring-out flag, `[ebp+8]` the position (float bits) when not looping, `[esi+0x40]` the resync tolerance, `[esi+0x158]` a dialog channel's sound length and `[esi+0x18]` the state. [EXE 0x9e210b]
+  A ring-out skips `Stop(false)`, so no FMOD stop follows it.
 
 ## Chore sounds [EXE]
 

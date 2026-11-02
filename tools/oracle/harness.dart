@@ -60,7 +60,7 @@ usage: dart tools/oracle/harness.dart [--vm=N | --oracle=wine] [--season=2] [--p
   debug-start <project> <button>        what the debug menu does: switch project if needed, then press the button (text or index)
   events [seconds] [out.jsonl]          stream events (visible, chore_start, sound) for a while
   fetch <vm-dir> <local-dir>            copy a VM directory to the Mac (scp through the workstation)
-  <any DLL command> [key=value...]      e.g. trace, mem.read addr=0xdd3ce8 len=4, events.log path=C:/x.jsonl
+  <any DLL command> [key=value...]      e.g. trace, mem.read addr=<hex> len=4, events.log path=C:/x.jsonl
   run <script>                          a file of these commands (one per line, # comments, `sleep <s>`, `echo <text>`,
                                         \${NAME} from the environment; `<command> > file` saves its result)
 ''';

@@ -1,9 +1,0 @@
-.logopen /a C:\mcsm\oracle\locinfo.log
-r $t5=0
-r $t7=0
-r $t9=0
-bp0 user32!PeekMessageW "$$>< C:\\mcsm\\oracle\\ctl.cdb"
-bp1 0x9e5426 "$$>< C:\\mcsm\\oracle\\bv3.cdb"
-bp2 0x4ebfa0 "$$>< C:\\mcsm\\oracle\\loc.cdb"
-.echo ARMED
-g

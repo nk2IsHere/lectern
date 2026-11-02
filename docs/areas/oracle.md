@@ -12,12 +12,19 @@ Use it only when the question is what the shipped game does and our data and cod
 - `tools/oracle/harness.dart` — the client; `harness_compare.dart` compares an exe state with a player dump's `state.json`.
 - `tools/oracle/harness/` — S1's Rust `d3d9.dll` proxy, its scripts (`scripts/*.txt`) and `README.md` (the full command reference).
 - `tools/oracle/harness/season2/` — S2's Rust `d3d11.dll` proxy (same protocol).
+- `tools/oracle/harness/exes/<exe>-<TimeDateStamp>-<SizeOfImage>.json` — the per-exe data files: every address the proxies hook, call or read, and the bytes expected at the hook sites, by name; `tools/oracle/exe_names.py` expands the `{{name}}` placeholders of the cdb and gdb scripts from them.
 - `tools/oracle/wine/` — deploy, start, stop, status, recover, gdb and apitrace helpers, `README.md`; `wine/season2/` for S2.
 - `tools/oracle/machine_config.dart`, `tools/toolchain/private_env.sh` — read `MCSM_WS_HOST`, `MCSM_WS_ROOT` and the VM settings from the environment or `private/config/`.
 - `tools/oracle/*.sh`, `tools/oracle/vm/` — the older cdb-based VM tools, kept for tie-breakers in a Windows VM.
 - `research/2026-10-10/sp3d/oracle/` and `research/2026-10-18/session-oracle/` — the FMOD oracle (the game's FMOD 1.06 in a CrossOver bottle, see [audio](audio.md)).
 
 ## How it works
+
+### Exe data
+
+- The proxies hold no exe addresses: they embed `harness/exes/*.json` at build time and pick the file whose exe name, TimeDateStamp and SizeOfImage match the loaded module's PE header; its `base` must be the image base and the hook sites must hold its `bytes`.
+- With no match the proxy hooks nothing and answers main-thread commands with the identity it found and the file name it expects.
+- A new exe build gets its own file: copy one, re-trace each address, rebuild; the facts behind every value stay in `docs/formats/` with their tags.
 
 ### S1 (the Wine oracle)
 
@@ -60,7 +67,8 @@ Use it only when the question is what the shipped game does and our data and cod
 
 ## How to check it
 
-- After a harness change: a treehouse debug start, a choice and an event stream, compared with the previous run's state and frames (two runs of one moment are identical).
+- After a harness change: a treehouse debug start, a choice and an event stream, compared with the previous run's state and frames (two runs of one moment are identical apart from the launch's frame count, total time, heap pointers and the order of the scenes open at start).
+- Try a harness build from a folder of links to the install with the test DLL (`MCSM_WINE_GAME`, see `tools/oracle/wine/README.md`), never by replacing the shared DLL while other instances may start.
 - `tools/oracle/wine/parity/` holds the VM-to-Wine parity cases.
 
 ## Open items

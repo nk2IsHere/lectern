@@ -320,9 +320,9 @@ pub fn on_present(dev: *mut std::ffi::c_void) {
                 top = top.max(r.min_seq);
                 let mut line = json!({
                     "frame": r.frame,
-                    "time": exe::read_f32(exe::TOTAL_TIME),
-                    "dt": exe::read_f32(exe::FRAME_DT),
-                    "fixed_dt": exe::read_f32(exe::FIXED_DT),
+                    "time": exe::read_f32(exe::a().total_time),
+                    "dt": exe::read_f32(exe::a().frame_dt),
+                    "fixed_dt": exe::read_f32(exe::a().fixed_dt),
                 });
                 if let Some(m) = r.meta {
                     line["meta"] = m;

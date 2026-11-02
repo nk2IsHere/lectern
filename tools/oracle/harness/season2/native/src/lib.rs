@@ -14,6 +14,8 @@ mod commands;
 mod d3d;
 mod events;
 mod exe;
+#[path = "../../../native/src/exe_data.rs"]
+mod exe_data;
 mod game;
 mod input;
 #[path = "../../../native/src/log.rs"]
@@ -56,7 +58,10 @@ fn init() {
                 seed::install();
                 seed::install_step();
             }
-            Err(e) => log::line(&format!("exe hooks off: {e}")),
+            Err(e) => {
+                log::line(&format!("exe hooks off: {e}"));
+                exe::set_off_reason(e);
+            }
         }
         game::start_watchdog();
         server::start();

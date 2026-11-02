@@ -1,6 +1,6 @@
 .logopen /a C:\mcsm\oracle\vis.log
 bp0 user32!PeekMessageW "$$>< C:\\mcsm\\oracle\\ctl.cdb"
-bp1 0x7838e9 "$$>< C:\\mcsm\\oracle\\visah.cdb"
-bp2 0x4edb90 "$$>< C:\\mcsm\\oracle\\vissv.cdb"
+bp1 {{agent_hide_test}} "$$>< C:\\mcsm\\oracle\\visah.cdb"
+bp2 {{agent_set_visible}} "$$>< C:\\mcsm\\oracle\\vissv.cdb"
 .echo ARMED
 g

@@ -45,7 +45,7 @@ pub fn emit(mut ev: Value) {
         return;
     }
     ev["frame"] = json!(exe::frame());
-    ev["t"] = json!(exe::read_f32(exe::TOTAL_TIME));
+    ev["t"] = json!(exe::read_f32(exe::a().total_time));
     let text = ev.to_string();
     let mut s = sinks();
     let line = format!("{{\"ev\":{text}}}");
@@ -358,31 +358,45 @@ unsafe extern "cdecl" fn on_stop_channel(regs: *mut Registers, how: usize) {
 }
 
 pub fn install() {
-    let hooks: [(usize, ilhook::x86::JmpBackRoutine, &str); 3] = [
-        (0x4edb90, on_set_visible, "Agent::SetVisible"),
-        (0x6eda60, on_chore_play, "Chore::Play"),
-        (0x9d9cb0, on_get_event, "getEventByID call"),
-    ];
-    let hooks = hooks.into_iter().map(|(a, f, w)| (a, f, w, 0usize)).chain([
+    let a = exe::a();
+    let hooks: [(usize, ilhook::x86::JmpBackRoutine, &str, usize); 11] = [
+        (a.agent_set_visible, on_set_visible, "Agent::SetVisible", 0),
+        (a.chore_play, on_chore_play, "Chore::Play", 0),
+        (a.get_event_by_id_call, on_get_event, "getEventByID call", 0),
         (
-            0x5fc310usize,
-            on_ctrl_stop as ilhook::x86::JmpBackRoutine,
+            a.controller_stop,
+            on_ctrl_stop,
             "PlaybackController::Stop",
-            0usize,
+            0,
         ),
-        (0x5fd710, on_ctrl_stop, "PlaybackController::Kill", 1),
-        (0xb4db36, on_fmod, "EventInstance::start thunk", 0),
-        (0xb4dac4, on_fmod, "EventInstance::stop thunk", 1),
-        (0xb4dab8, on_fmod, "EventInstance::setVolume thunk", 2),
-        (0xb4dabe, on_fmod, "EventInstance::setPaused thunk", 3),
-        (0x9e20b0, on_stop_channel, "StopChannel", 0),
         (
-            0x9e210b,
+            a.controller_kill,
+            on_ctrl_stop,
+            "PlaybackController::Kill",
+            1,
+        ),
+        (a.fmod_event_start, on_fmod, "EventInstance::start thunk", 0),
+        (a.fmod_event_stop, on_fmod, "EventInstance::stop thunk", 1),
+        (
+            a.fmod_event_set_volume,
+            on_fmod,
+            "EventInstance::setVolume thunk",
+            2,
+        ),
+        (
+            a.fmod_event_set_paused,
+            on_fmod,
+            "EventInstance::setPaused thunk",
+            3,
+        ),
+        (a.stop_channel, on_stop_channel, "StopChannel", 0),
+        (
+            a.stop_channel_ring_out,
             on_stop_channel,
             "StopChannel ring-out decision",
             1,
         ),
-    ]);
+    ];
     for (addr, f, what, user) in hooks {
         // SAFETY: each address is a traced instruction boundary (a function
         // entry or a call instruction) on the main thread's code, hooked

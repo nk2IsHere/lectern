@@ -169,7 +169,7 @@ pub fn install() {
     // prologues; hooking happens on the main thread before the main loop runs.
     let pump = unsafe {
         Hooker::new(
-            exe::PUMP_FN,
+            exe::a().pump_fn,
             HookType::JmpBack(on_pump),
             CallbackOption::None,
             0,
@@ -180,7 +180,7 @@ pub fn install() {
     // SAFETY: as above; FrameFn is cdecl with no arguments (retn 0).
     let frame = unsafe {
         Hooker::new(
-            exe::FRAME_FN,
+            exe::a().frame_fn,
             HookType::Retn(0, on_frame),
             CallbackOption::None,
             0,
@@ -194,7 +194,11 @@ pub fn install() {
             std::mem::forget(p);
             std::mem::forget(f);
             HOOKED.store(true, Ordering::SeqCst);
-            log::line("hooked pump 0x4438c0 and frame 0x655f90");
+            log::line(&format!(
+                "hooked pump {:#x} and frame {:#x}",
+                exe::a().pump_fn,
+                exe::a().frame_fn
+            ));
         }
         (p, f) => log::line(&format!(
             "hooking failed: pump {:?} frame {:?}",
@@ -269,9 +273,9 @@ fn after_frame() {
 pub fn frame_info() -> Value {
     json!({
         "frame": exe::frame(),
-        "time": exe::read_f32(exe::TOTAL_TIME),
-        "dt": exe::read_f32(exe::FRAME_DT),
-        "fixed_dt": exe::read_f32(exe::FIXED_DT),
+        "time": exe::read_f32(exe::a().total_time),
+        "dt": exe::read_f32(exe::a().frame_dt),
+        "fixed_dt": exe::read_f32(exe::a().fixed_dt),
     })
 }
 
@@ -297,7 +301,7 @@ pub fn resume(req: &Value, r: Reply) {
     match dt_arg(req) {
         Err(e) => return r.err(e),
         Ok(Some(dt)) => {
-            exe::write_f32(exe::FIXED_DT, dt);
+            exe::write_f32(exe::a().fixed_dt, dt);
         }
         Ok(None) => {}
     }
@@ -316,7 +320,7 @@ pub fn step(req: &Value, r: Reply) {
     match dt_arg(req) {
         Err(e) => return r.err(e),
         Ok(Some(dt)) => {
-            exe::write_f32(exe::FIXED_DT, dt);
+            exe::write_f32(exe::a().fixed_dt, dt);
         }
         Ok(None) => {}
     }
@@ -334,8 +338,8 @@ pub fn set_dt(req: &Value, r: Reply) {
     let Some(v) = req.get("value").and_then(Value::as_f64) else {
         return r.err("dt: value");
     };
-    let old = exe::read_f32(exe::FIXED_DT);
-    if exe::write_f32(exe::FIXED_DT, v as f32) {
+    let old = exe::read_f32(exe::a().fixed_dt);
+    if exe::write_f32(exe::a().fixed_dt, v as f32) {
         r.ok(json!({"old": old, "new": v as f32}))
     } else {
         r.err("dt: write failed")

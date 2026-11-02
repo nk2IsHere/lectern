@@ -22,6 +22,8 @@ Addresses were read from the exe's disassembly with `research/2026-10-12/sp4/fun
   | io, os, debug | stock |
 
   - Base therefore has no `loadstring` or `unpack` of its own; the environment patches add them.
+- The C API's entry points (cdecl): `lua_gettop` 0xa0b860, `lua_settop` 0xa0b880, `lua_type` 0xa0bbd0, `lua_tolstring` 0xa0c310, `lua_pushlstring` 0xa0c740, `lua_getfield` 0xa0ca20, `lua_setfield` 0xa0ceb0, `lua_pcallk` 0xa0d3b0, `luaL_loadbufferx` 0xa0ebb0. [EXE 0xa0b860, 0xa0b880, 0xa0bbd0, 0xa0c310, 0xa0c740, 0xa0ca20, 0xa0ceb0, 0xa0d3b0, 0xa0ebb0]
+- A Lua busy loop (`while true do end`) shows the main thread inside the VM around 0xa15ec6. [ORACLE harness hang backtrace]
 
 ### Number conversions [EXE]
 

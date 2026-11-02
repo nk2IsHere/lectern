@@ -21,13 +21,6 @@ use serde_json::{json, Value};
 use crate::commands::Reply;
 use crate::{exe, log};
 
-/// The Lua generator's state (four u32 words, xorshift128) [EXE 0x1404c11eb].
-pub const LUA_RNG: usize = 0x1_410b_cc28;
-/// Seed(rng, a, b, c, d) [EXE 0x14032be70].
-const SEED_FN: usize = 0x1_4032_be70;
-/// The return address of RandomSeed's Seed call [EXE 0x1404c11f4].
-const FROM_RANDOM_SEED: u64 = 0x1_404c_11f9;
-
 static PINNED: AtomicU32 = AtomicU32::new(0);
 static LAST: AtomicU32 = AtomicU32::new(0);
 
@@ -38,11 +31,14 @@ static LAST: AtomicU32 = AtomicU32::new(0);
 /// two global draws (0x14056d0cf). With a pinned seed they get
 /// `mix(pinned, n)` instead, n counting such seedings since launch, so
 /// particles (and audio randoms) repeat from launch to launch too.
-const QPC_SITES: [(u64, &str); 3] = [
-    (0x1_405c_72d0, "emitter"),
-    (0x1_4062_91fc, "emitter2"),
-    (0x1_4056_d121, "audio"),
-];
+fn qpc_sites() -> [(u64, &'static str); 3] {
+    let a = exe::a();
+    [
+        (a.qpc_seed_emitter_return as u64, "emitter"),
+        (a.qpc_seed_emitter2_return as u64, "emitter2"),
+        (a.qpc_seed_audio_return as u64, "audio"),
+    ]
+}
 
 static QPC_SEQ: AtomicU32 = AtomicU32::new(0);
 
@@ -65,7 +61,7 @@ unsafe extern "win64" fn on_seed(regs: *mut Registers, _: usize) {
             (*regs).get_stack(0),
         )
     };
-    if let Some((_, what)) = QPC_SITES.iter().find(|(r, _)| *r == ret) {
+    if let Some((_, what)) = qpc_sites().into_iter().find(|(r, _)| *r == ret) {
         let pinned = PINNED.load(Ordering::SeqCst);
         if pinned == 0 {
             return;
@@ -73,7 +69,7 @@ unsafe extern "win64" fn on_seed(regs: *mut Registers, _: usize) {
         // SAFETY: as above; the callers keep the object in rbx / rdi
         // (callee-saved, untouched by the leaf Seed).
         let (rbx, rdi) = unsafe { ((*regs).rbx as usize, (*regs).rdi as usize) };
-        let from_clock = match *what {
+        let from_clock = match what {
             "emitter" => exe::read_u32(rbx + 0x34) == Some(0),
             "emitter2" => exe::read_u32(rdi + 0x3b8) == Some(0),
             _ => true,
@@ -85,13 +81,13 @@ unsafe extern "win64" fn on_seed(regs: *mut Registers, _: usize) {
         // SAFETY: as above; ilhook writes the register block back on return.
         unsafe {
             (*regs).rdx = mix(pinned, 2 * n) as u64;
-            if *what == "audio" {
+            if what == "audio" {
                 (*regs).r8 = mix(pinned, 2 * n + 1) as u64;
             }
         }
         return;
     }
-    if rng != LUA_RNG || ret != FROM_RANDOM_SEED {
+    if rng != exe::a().lua_rng || ret != exe::a().random_seed_return as u64 {
         return;
     }
     let pinned = PINNED.load(Ordering::SeqCst);
@@ -138,7 +134,7 @@ pub fn install() {
     // entry point runs; its only internal jump targets lie past the moved bytes.
     match unsafe {
         Hooker::new(
-            SEED_FN,
+            exe::a().rng_seed_fn,
             HookType::JmpBack(on_seed),
             CallbackOption::None,
             0,
@@ -148,7 +144,7 @@ pub fn install() {
     } {
         Ok(h) => {
             std::mem::forget(h);
-            log::line(&format!("seed hook at {SEED_FN:#x}"));
+            log::line(&format!("seed hook at {:#x}", exe::a().rng_seed_fn));
         }
         Err(e) => log::line(&format!("seed hook failed: {e:?}")),
     }
@@ -160,20 +156,13 @@ pub fn seed(req: &Value, r: Reply) {
     if let Some(v) = req.get("value").and_then(Value::as_u64) {
         PINNED.store(v as u32, Ordering::SeqCst);
     }
-    let state = exe::read(LUA_RNG, 16).map(|b| {
+    let state = exe::read(exe::a().lua_rng, 16).map(|b| {
         b.chunks(4)
             .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
             .collect::<Vec<_>>()
     });
     r.ok(json!({"pinned": PINNED.load(Ordering::SeqCst), "last": LAST.load(Ordering::SeqCst), "state": state, "clock_seeds_replaced": QPC_SEQ.load(Ordering::SeqCst)}));
 }
-
-/// Step(rng) 0x14032bf10, the xorshift128 draw every engine generator uses
-/// (707 call sites: the Lua generator, the global one at 0x141028928 that
-/// nothing seeds, and per-object ones) [EXE].
-const STEP_FN: usize = 0x1_4032_bf10;
-/// The global engine generator (never seeded: Marsaglia's default state).
-pub const ENGINE_RNG: usize = 0x1_4102_8928;
 
 static TRACING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -205,7 +194,7 @@ pub fn install_step() {
     // hooked from DllMain before the exe's entry point runs.
     match unsafe {
         Hooker::new(
-            STEP_FN,
+            exe::a().rng_step_fn,
             HookType::JmpBack(on_step),
             CallbackOption::None,
             0,
@@ -215,7 +204,7 @@ pub fn install_step() {
     } {
         Ok(h) => {
             std::mem::forget(h);
-            log::line(&format!("rng step hook at {STEP_FN:#x}"));
+            log::line(&format!("rng step hook at {:#x}", exe::a().rng_step_fn));
         }
         Err(e) => log::line(&format!("rng step hook failed: {e:?}")),
     }
@@ -231,10 +220,15 @@ pub fn rng(req: &Value, r: Reply) {
     if let Some(on) = req.get("trace").and_then(Value::as_bool) {
         TRACING.store(on, Ordering::SeqCst);
     }
-    let name = |g: usize| match g {
-        LUA_RNG => "lua".to_string(),
-        ENGINE_RNG => "engine".to_string(),
-        _ => format!("{g:#x}"),
+    let a = exe::a();
+    let name = |g: usize| {
+        if g == a.lua_rng {
+            "lua".to_string()
+        } else if g == a.engine_rng {
+            "engine".to_string()
+        } else {
+            format!("{g:#x}")
+        }
     };
     let mut rows: Vec<Value> = draws()
         .iter()
@@ -253,5 +247,5 @@ pub fn rng(req: &Value, r: Reply) {
                 .collect::<Vec<_>>()
         })
     };
-    r.ok(json!({"tracing": TRACING.load(Ordering::SeqCst), "lua": state(LUA_RNG), "engine": state(ENGINE_RNG), "draws": rows}))
+    r.ok(json!({"tracing": TRACING.load(Ordering::SeqCst), "lua": state(exe::a().lua_rng), "engine": state(exe::a().engine_rng), "draws": rows}))
 }

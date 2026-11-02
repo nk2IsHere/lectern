@@ -25,7 +25,9 @@ Dispatch is step 6 of the frame (see [frame](frame.md) "The frame").
 
 ## Input codes [EXE]
 
-- Keys are their Windows VK codes; auto-repeat is dropped.
+- Keys are their Windows VK codes; auto-repeat is dropped. [EXE 0x838a20]
+- The WndProc (0x9f1b50) queues them through the enqueue 0x56f820 (cdecl: code, type, x, y, agent*, controller −1, targets); the last argument is a by-value one-dword target list the callee destroys (0 = none). [EXE 0x9f1b50, 0x56f820]
+- `InputMapperQueueEvent` (0x75a640: code, type, agent) queues at cursor 0 with controller 4, where the window's path gives −1. [EXE 0x75a640]
 - The left mouse button posts platform code 0x1080 and the right 0x1081, which the enqueue remap fans out to 0x330 then 0x300 (0x331 then 0x301).
 - The middle button posts 0x302.
 - The wheel posts 0x321 up and 0x322 down, with type 1 only; WM_MOUSEWHEEL posts one per notch.
@@ -95,6 +97,8 @@ What the engine does with a pad; how a host reads the pad is outside the exe.
 - The exe uses DirectInput 8 only and enumerates devices once at boot; there is no hot-plug.
 - It takes the first game controller whose product name has "XBOX 360 For Windows" or "XUSB Gamepad" (Xbox), or that is a gamepad-type device (or "Logitech").
 - `[0xdf8fa2]` is found, `[0xdf8fa0]` Xbox, and `[0xdf8fa1]` the Logitech button order. [EXE 0xdf8fa2, 0xdf8fa0, 0xdf8fa1]
+  The enumeration sets them at 0x577264–0x577271. [EXE 0x577264–0x577271]
+- The poll reads the device pointer `[0xdf8f9c]` and returns at once while it is null, as with no pad; of the device it calls only `Acquire` (vtable +0x1c), `GetDeviceState` (+0x24, 0x110 bytes) and `Poll` (+0x64). [EXE 0xdf8f9c, 0x57639e]
 - The PC build ships only Xbox button art. [LOCAL]
 
 ### The poll [EXE 0x576370]

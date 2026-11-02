@@ -1,4 +1,0 @@
-.printf "FS tick=%d tt=%08x%08x node=%p pos=", dwo(0x7ffe0320), dwo(0xdd3cfc), dwo(0xdd3cf8), @esi-0x4c
-df @esi L3
-.if (dwo(poi(@ecx+0xc)+0x3c) >= 0x10) { da poi(poi(@ecx+0xc)+0x28) } .else { da poi(@ecx+0xc)+0x28 }
-gc

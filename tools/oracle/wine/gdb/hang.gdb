@@ -7,7 +7,7 @@ set pagination off
 set confirm off
 set displaced-stepping off
 echo FRAME\n
-x/1uw 0xdd3ce8
+x/1uw {{frame_counter}}
 echo THREADS\n
 info threads
 echo BACKTRACES\n

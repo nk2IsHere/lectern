@@ -58,6 +58,7 @@ Animation (control curves): i32 ver(4); Flags; Symbol; f32 length; f32 additiveM
   GetMasterCut returns the first resource with 0x4000, else the chore itself.
   A cut chore (`mFlags & 0x40`) redirects to its owner.
 - Every engine and Lua play path passes 0 for the bypass argument.
+- `Chore::Play` is thiscall: ecx is the Chore, whose `mName` is the MSVC string at +0 (as `DlgExchangeGetChore` reads it), and the stack holds the out ChoreInst, the priority, the remap and the controller, then more. [EXE 0x6eda8f, 0x710f3f]
 - The master cut usually nests the original as a 0x2000 resource with a `Time` remap, e.g. `(Post Ratings) env_forestTreehouse_cs_treeHouse_1.chore` (17.95 s, the original at 4.5–17.95). [LOCAL]
 - Nested instancing (0x6ede50) does not substitute master cuts.
 - 428 of S1's chores have a master cut. [LOCAL]

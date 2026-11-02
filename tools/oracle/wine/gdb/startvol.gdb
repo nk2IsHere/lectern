@@ -13,10 +13,10 @@ handle SIGPIPE nostop noprint pass
 handle SIGQUIT nostop noprint pass
 handle SIGTRAP stop print
 set $n = 0
-break *0xb4dab8
+break *{{fmod_event_set_volume}}
 commands
   silent
-  printf "VOL frame=%u inst=%08x v=%f ret=%08x\n", *(unsigned int *)0xdd3ce8, *(unsigned int *)((unsigned int)$esp+4), *(float *)((unsigned int)$esp+8), *(unsigned int *)(unsigned int)$esp
+  printf "VOL frame=%u inst=%08x v=%f ret=%08x\n", *(unsigned int *){{frame_counter}}, *(unsigned int *)((unsigned int)$esp+4), *(float *)((unsigned int)$esp+8), *(unsigned int *)(unsigned int)$esp
   set $n = $n + 1
   if $n > 6000
     delete
@@ -25,10 +25,10 @@ commands
   end
   continue
 end
-break *0xb4db36
+break *{{fmod_event_start}}
 commands
   silent
-  printf "START frame=%u inst=%08x ret=%08x\n", *(unsigned int *)0xdd3ce8, *(unsigned int *)((unsigned int)$esp+4), *(unsigned int *)(unsigned int)$esp
+  printf "START frame=%u inst=%08x ret=%08x\n", *(unsigned int *){{frame_counter}}, *(unsigned int *)((unsigned int)$esp+4), *(unsigned int *)(unsigned int)$esp
   set $n = $n + 1
   continue
 end

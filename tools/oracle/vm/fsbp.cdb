@@ -1,3 +1,0 @@
-.printf "FB tick=%d sel=%08x%08x mat=%d def=%08x%08x sel20=%08x%08x nbanks=%d ", dwo(0x7ffe0320), dwo(poi(@esp+8)+4), dwo(poi(@esp+8)), dwo(@esp+0xc), dwo(@ecx+0x3c), dwo(@ecx+0x38), dwo(@ecx+0x24), dwo(@ecx+0x20), dwo(@ecx+0x74)
-.if (dwo(poi(@ecx+0xc)+0x3c) >= 0x10) { da poi(poi(@ecx+0xc)+0x28) } .else { da poi(@ecx+0xc)+0x28 }
-gc

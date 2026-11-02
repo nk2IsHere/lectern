@@ -1,2 +1,0 @@
-.if (@$t12 > 0) { r $t12=@$t12-1; .printf "F %d\n", dwo(0x7ffe0320); .printf "W1 par=%p\n", poi(0x047a1e08+0x64); df 0x047a1e08+0x1c L7; .printf "W2 par=%p\n", poi(0x047ab408+0x64); df 0x047ab408+0x1c L7; .if (@$t10 != 0) { r $t18=@$t10; .for (r $t19=0; (@$t19 < 4) & (@$t18 != 0); r $t19=@$t19+1) { .printf "P%d %p\n", @$t19, @$t18; df @$t18+0x1c L7; r $t18=poi(@$t18+0x64) } } }
-gc

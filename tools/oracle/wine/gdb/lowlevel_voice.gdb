@@ -30,10 +30,10 @@ define chain
   end
   printf "\n"
 end
-break *0x6278a0
+break *{{voice_dialog_event}}
 commands
   silent
-  printf "EVENTBRANCH frame=%u", *(unsigned int *)0xdd3ce8
+  printf "EVENTBRANCH frame=%u", *(unsigned int *){{frame_counter}}
   chain
   set $n = $n + 1
   if $n > 400
@@ -43,34 +43,34 @@ commands
   end
   continue
 end
-break *0x627988
+break *{{voice_low_level}}
 commands
   silent
-  printf "FALLBACK frame=%u", *(unsigned int *)0xdd3ce8
+  printf "FALLBACK frame=%u", *(unsigned int *){{frame_counter}}
   chain
   set $n = $n + 1
   continue
 end
-break *0xb4d9e0
+break *{{fmod_system_play_sound}}
 commands
   silent
-  printf "PLAYSOUND frame=%u ret=%08x sys=%08x sound=%08x group=%08x paused=%u", *(unsigned int *)0xdd3ce8, *(unsigned int *)(unsigned int)$esp, *(unsigned int *)((unsigned int)$esp+4), *(unsigned int *)((unsigned int)$esp+8), *(unsigned int *)((unsigned int)$esp+12), *(unsigned char *)((unsigned int)$esp+16)
+  printf "PLAYSOUND frame=%u ret=%08x sys=%08x sound=%08x group=%08x paused=%u", *(unsigned int *){{frame_counter}}, *(unsigned int *)(unsigned int)$esp, *(unsigned int *)((unsigned int)$esp+4), *(unsigned int *)((unsigned int)$esp+8), *(unsigned int *)((unsigned int)$esp+12), *(unsigned char *)((unsigned int)$esp+16)
   chain
   set $n = $n + 1
   continue
 end
-break *0xb4d902
+break *{{fmod_system_create_sound}}
 commands
   silent
-  printf "CREATESOUND frame=%u ret=%08x mode=%08x", *(unsigned int *)0xdd3ce8, *(unsigned int *)(unsigned int)$esp, *(unsigned int *)((unsigned int)$esp+12)
+  printf "CREATESOUND frame=%u ret=%08x mode=%08x", *(unsigned int *){{frame_counter}}, *(unsigned int *)(unsigned int)$esp, *(unsigned int *)((unsigned int)$esp+12)
   chain
   set $n = $n + 1
   continue
 end
-break *0x9e06de
+break *{{voice_group_record}}
 commands
   silent
-  printf "GROUPREC frame=%u chan=%08x sym=%08x%08x chansym=%08x%08x\n", *(unsigned int *)0xdd3ce8, *(unsigned int *)($esi+0xd4), *(unsigned int *)($edi+0x14), *(unsigned int *)($edi+0x10), *(unsigned int *)($esi+0x5c), *(unsigned int *)($esi+0x58)
+  printf "GROUPREC frame=%u chan=%08x sym=%08x%08x chansym=%08x%08x\n", *(unsigned int *){{frame_counter}}, *(unsigned int *)($esi+0xd4), *(unsigned int *)($edi+0x14), *(unsigned int *)($edi+0x10), *(unsigned int *)($esi+0x5c), *(unsigned int *)($esi+0x58)
   continue
 end
 echo ARMED\n

@@ -15,7 +15,7 @@ const OVERLAY_LUA: &str = include_str!("harness_s2.lua");
 const KEY: &[u8] = b"mcsm.harness\0";
 
 fn state() -> Result<LuaState, String> {
-    let l = exe::read_u64(exe::MAIN_STATE).unwrap_or(0) as usize;
+    let l = exe::read_u64(exe::a().main_state).unwrap_or(0) as usize;
     if l == 0 {
         return Err("no Lua state yet".into());
     }

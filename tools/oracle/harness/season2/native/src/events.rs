@@ -45,7 +45,7 @@ pub fn emit(mut ev: Value) {
         return;
     }
     ev["frame"] = json!(exe::frame());
-    ev["t"] = json!(exe::read_f32(exe::TOTAL_TIME));
+    ev["t"] = json!(exe::read_f32(exe::a().total_time));
     let text = ev.to_string();
     let mut s = sinks();
     let line = format!("{{\"ev\":{text}}}");
@@ -186,10 +186,21 @@ unsafe extern "win64" fn on_ctrl_stop(regs: *mut Registers, how: usize) {
 }
 
 pub fn install() {
+    let a = exe::a();
     let hooks: [(usize, ilhook::x64::JmpBackRoutine, &str, usize); 3] = [
-        (0x1_4048_e2e0, on_chore_play, "Chore::Play", 0),
-        (0x1_4012_4570, on_ctrl_stop, "PlaybackController::Stop", 0),
-        (0x1_4012_4de0, on_ctrl_stop, "PlaybackController::Kill", 1),
+        (a.chore_play, on_chore_play, "Chore::Play", 0),
+        (
+            a.controller_stop,
+            on_ctrl_stop,
+            "PlaybackController::Stop",
+            0,
+        ),
+        (
+            a.controller_kill,
+            on_ctrl_stop,
+            "PlaybackController::Kill",
+            1,
+        ),
     ];
     for (addr, f, what, user) in hooks {
         // SAFETY: each address is a traced function entry on the game's own
@@ -221,11 +232,6 @@ pub fn install() {
 // description by its GUID, createInstance hands that on to the instance,
 // and start/stop give `sound` events with the GUID, as S1's `sound` event
 // (whose GUIDs the slices' bank models name). [EXE: IAT slots below]
-
-const IAT_GET_EVENT_BY_ID: usize = 0x1_40c0_a018;
-const IAT_CREATE_INSTANCE: usize = 0x1_40c0_9f88;
-const IAT_START: usize = 0x1_40c0_9fb8;
-const IAT_STOP: usize = 0x1_40c0_9fc0;
 
 static ORIG_GET_EVENT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 static ORIG_CREATE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -322,17 +328,17 @@ unsafe extern "system" fn fmod_stop(inst: usize, mode: u32) -> i32 {
 pub fn fmod(req: &Value, r: Reply) {
     let slots = [
         (
-            IAT_GET_EVENT_BY_ID,
+            exe::a().iat_get_event_by_id,
             fmod_get_event_by_id as usize,
             &ORIG_GET_EVENT,
         ),
         (
-            IAT_CREATE_INSTANCE,
+            exe::a().iat_create_instance,
             fmod_create_instance as usize,
             &ORIG_CREATE,
         ),
-        (IAT_START, fmod_start as usize, &ORIG_START),
-        (IAT_STOP, fmod_stop as usize, &ORIG_STOP),
+        (exe::a().iat_start, fmod_start as usize, &ORIG_START),
+        (exe::a().iat_stop, fmod_stop as usize, &ORIG_STOP),
     ];
     if let Some(on) = req.get("on").and_then(Value::as_bool) {
         for (slot, new, orig) in slots {

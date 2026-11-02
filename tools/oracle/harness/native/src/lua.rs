@@ -12,11 +12,11 @@ const HARNESS_LUA: &str = include_str!("harness.lua");
 const KEY: &[u8] = b"mcsm.harness\0";
 
 fn state() -> Result<LuaState, String> {
-    let l = exe::read_u32(exe::MAIN_STATE).unwrap_or(0) as usize;
+    let l = exe::read_u32(exe::a().main_state).unwrap_or(0) as usize;
     if l == 0 {
         return Err("no Lua state yet".into());
     }
-    if exe::read_u32(exe::CUR_COROUTINE).unwrap_or(0) != 0 {
+    if exe::read_u32(exe::a().cur_coroutine).unwrap_or(0) != 0 {
         return Err("a script thread is being resumed (not between frames?)".into());
     }
     Ok(l as LuaState)

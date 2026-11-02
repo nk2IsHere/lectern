@@ -3,6 +3,12 @@
 How S1's engine runs its Lua: the binding conventions, the frame, script threads and waits, the objects and containers Lua sees, the boot and resets, and the boot-time and platform calls.
 The Lua VM itself (numbers, stdlib patches, the RNG, `require`) is in [lua-runtime](../lua-runtime.md); the dialog executor is in [dialog-runtime](../dialog-runtime.md); properties are in [properties](properties.md).
 
+## The binary [LOCAL]
+
+- S1's GOG `GameApp.exe` (101 2015-RC 2016.05.17) is a PE32 with TimeDateStamp 0x573b5b3d and SizeOfImage 0xbb3000, preferred base 0x400000.
+- Its code (`.text`) runs from 0x401000 to 0xc282cc.
+- The oracle's copy has ASLR cleared, so it loads at 0x400000 and the traced addresses are its run-time addresses.
+
 ## Binding conventions [EXE]
 
 - Every one of the **1,263** registered names is an ordinary global; scripts wrap and reassign them.
@@ -56,11 +62,13 @@ The Lua VM itself (numbers, stdlib patches, the RNG, `require`) is in [lua-runti
 - The engine time scale is set by the global `SetTimeScale` (0x74fe40); no S1 script calls it, so it is 1.
 - The dt is 0 while the platform object 0xdd3cc4's +0x64 test is true.
 - A one-frame override (0xd892a4) and a fixed dt (0xdd3d00) exist, but nothing writes them.
+- When the fixed dt is above 0 the tick uses it instead of the wall time, also past the window-inactive test that would make the dt 0. [EXE 0x5ab322–0x5ab342, 0x5ab335]
 - So a load or any long frame shows in the next frame's dt as it is; the exe hides nothing behind a held frame.
 
 ### The main loop and the render thread [EXE 0x443bf0, 0x443c4c–0x443c62, 0x443e04, 0x443e4a, 0x6563c2–0x6563f6, 0x47cc40, 0x47d7de–0x47d807]
 
 - Each turn of the main loop 0x443bf0 runs the frame 0x655f90, then the message pump 0x4438c0 (PeekMessage).
+- The frame is cdecl with no arguments and returns its bool in al; 0x4439a0 calls it too. [EXE 0x4439a0]
 - The frame returns true while its window exists; **false sets `[0xdd3cbe]` and the loop ends**, and the game quits cleanly.
 - Drawing happens on **a separate render thread**, which presents on its own clock, so presents are not one per game frame.
 - Under WARP at 1024×768 the render thread presents about 16 times a second, also while the main thread runs no frames.
@@ -71,6 +79,7 @@ The Lua VM itself (numbers, stdlib patches, the RNG, `require`) is in [lua-runti
 ## Script threads and waits [EXE 0x51d0d0, 0x6f6030]
 
 - **ScriptThreads** are a list in creation order.
+- The coroutine the engine is resuming is `[0xdd3d34]`, 0 outside script threads. [EXE 0xdd3d34]
 - `ThreadStart(fn, …)` appends one and resumes it at once (nested); it returns a handle table (`{co, ud}` with a shared empty metatable).
 - **The walk** takes `next` before each visit, so a thread started during the walk is visited in the same pass unless it was started by the tail.
 - A finished thread is unlinked right after its visit.
@@ -173,6 +182,7 @@ The Lua VM itself (numbers, stdlib patches, the RNG, `require`) is in [lua-runti
 - **Process start:** a prefs set (`ttcache:prefs.prop`, what `GetPreferences` returns) over `project.prop` and its `project_*.prop` parents. [INF]
 - The resource descriptions run and every constant set is enabled (DebugMenu included, so the Lua `IsDebugBuild()` is true in the GOG build).
 - `ScriptManager_Init(0, 1)` runs `_engine.lua`; then `_project.lua` runs **once per process**.
+- The main state's `lua_State*` is `[0xdf5598]` (0x5119d0 returns it); `ScriptManager_Init` (0x51bfd0) replaces it at every reset. [EXE 0xdf5598, 0x5119d0, 0x51bfd0]
 - The first `LoadScript` is the hard-coded `_boot.lua`.
 - **Every reset** (`LoadScript`, `ResetGame`) runs `ScriptManager_Init(1, 1)`: shutdown, a new state with five init chunks (`_ttbCollectGlobals`, `ttSetErrorOnGlobalCreation`, `ttDoSystemFile`, `math.log10`, …), the globals `loaded` and `sceneOpenedFromTool`, pref "Engine Script" (`_engine.lua`), pref "LUA System File" through `ttDoSystemFile` (`_system.lua`), then `RunScriptFile(script)`.
 - `RunScriptFile` appends a global `OnSetupAgent` to the agent-setup callbacks.

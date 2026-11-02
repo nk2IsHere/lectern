@@ -17,7 +17,7 @@ handle SIGPIPE nostop noprint pass
 handle SIGQUIT nostop noprint pass
 handle SIGTRAP stop print
 set $hits = 0
-break *0x4ebfa0
+break *{{location_info_callback}}
 commands
   silent
   set $nm = (char *)($ecx + 0x28)
@@ -27,11 +27,11 @@ commands
   if $_streq($nm, "Jesse")
     set $hits = $hits + 1
     set $li = *(unsigned int *)($esp + 4)
-    printf "LI frame=%u ret=%08x li=%08x", *(unsigned int *)0xdd3ce8, *(unsigned int *)$esp, $li
+    printf "LI frame=%u ret=%08x li=%08x", *(unsigned int *){{frame_counter}}, *(unsigned int *)$esp, $li
     set $i = 0
     while $i < 160
       set $w = *(unsigned int *)($esp + $i * 4)
-      if $w > 0x401000 && $w < 0xc00000
+      if $w > {{text_start}} && $w < {{text_end}}
         printf " +%x:%08x", $i * 4, $w
       end
       set $i = $i + 1

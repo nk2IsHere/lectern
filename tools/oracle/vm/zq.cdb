@@ -1,8 +1,0 @@
-.logopen /a C:\mcsm\oracle\zq.log
-r $t3=0
-r $t5=0
-r $t7=0
-bp0 user32!PeekMessageW "$$>< C:\\mcsm\\oracle\\ctl.cdb"
-bp1 0x9e5426 "$$>< C:\\mcsm\\oracle\\bv4.cdb"
-.echo ARMED
-g

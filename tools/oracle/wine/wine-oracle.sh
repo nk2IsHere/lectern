@@ -76,7 +76,9 @@ if [[ -n ${MCSM_WINE_RENDERDOC:-} ]]; then
 fi
 export DXVK_LOG_LEVEL=${DXVK_LOG_LEVEL:-warn}
 export DXVK_LOG_PATH=$LOGS
-GAME=$WINEPREFIX/drive_c/mcsm/oracle/s1
+# MCSM_WINE_GAME: another game folder (e.g. links to the install's files beside
+# a test build of the harness DLL), so a test never replaces the shared DLL.
+GAME=${MCSM_WINE_GAME:-$WINEPREFIX/drive_c/mcsm/oracle/s1}
 XVFB=$A/tools/xvfb/usr/bin/Xvfb
 mkdir -p "$RUNDIR" "$LOGS"
 SHARED=$A/prefix/drive_c/mcsm/oracle/s1   # the one game install (instance 1's)

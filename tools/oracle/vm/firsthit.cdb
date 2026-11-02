@@ -1,8 +1,0 @@
-.logopen /a C:\mcsm\oracle\firsthit.log
-r $t10=0
-r $t11=0
-r $t12=0
-bp0 user32!PeekMessageW "$$>< C:\\mcsm\\oracle\\ctl.cdb"
-bp2 0x4ebfa0 "$$>< C:\\mcsm\\oracle\\locfh.cdb"
-.echo ARMED
-g

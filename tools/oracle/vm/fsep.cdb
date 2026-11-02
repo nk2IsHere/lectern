@@ -1,3 +1,0 @@
-.printf "FE tick=%d tt=%08x ev=%08x%08x vol=%08x mat=%d ", dwo(0x7ffe0320), dwo(0xdd3cf8), dwo(@ebp-0x18), dwo(@ebp-0x1c), dwo(@esi+0x18), dwo(@ebp+0x10)
-.if (dwo(poi(@esi+0xc)+0x3c) >= 0x10) { da poi(poi(@esi+0xc)+0x28) } .else { da poi(@esi+0xc)+0x28 }
-gc

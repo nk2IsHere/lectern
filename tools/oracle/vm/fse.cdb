@@ -1,5 +1,0 @@
-.logopen /a C:\mcsm\oracle\fse.log
-bp0 user32!PeekMessageW "$$>< C:\\mcsm\\oracle\\ctl.cdb"
-bp1 0x8047ac "$$>< C:\\mcsm\\oracle\\fsep.cdb"
-.echo ARMED
-g

@@ -6,20 +6,20 @@
 set pagination off
 set confirm off
 echo LEVEL\n
-x/2xw *(unsigned int *)0xdec370 + 0x68
+x/2xw *(unsigned int *){{render_settings}} + 0x68
 echo MASKS\n
-x/3xw *(unsigned int *)0xdec370
+x/3xw *(unsigned int *){{render_settings}}
 echo PLATMASKS\n
-x/14xw *(unsigned int *)0xdec370 + 0x70
+x/14xw *(unsigned int *){{render_settings}} + 0x70
 echo CAPS\n
-x/1xw 0xdd9060
+x/1xw {{render_caps}}
 echo AA\n
-x/4xb 0xdd3d74
-x/2xw 0xdd3d78
+x/4xb {{render_aa}}
+x/2xw {{render_aa_size}}
 echo RT\n
-x/160xw 0xe1fbe0
+x/160xw {{render_targets}}
 echo POSTSRC\n
-x/4xw 0xe04bd4
+x/4xw {{render_post_source}}
 echo DETACH\n
 detach
 quit
