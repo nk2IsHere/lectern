@@ -287,4 +287,66 @@ extension GameSessionChores on GameSession {
       }
     });
   }
+
+  /// The "Chore" layer's camera: what the scene agent's "Active Camera"
+  /// (`<chore>:<camera>`) names (0x49fb20, the text after ':'), while the
+  /// layer exists; an empty value or an unknown camera clears it, and the
+  /// Lua layer shows.
+  (Vec, Quat)? _posedNode(GameAgent a, int node) {
+    final m = runtime.world.jointLocal(a.name, hex64(node));
+    if (m == null) return null;
+    final t = m.getTranslation();
+    final q = Quaternion.fromRotation(m.getRotation())..normalize();
+    return (Vec(t.x, t.y, t.z), Quat(q.x, q.y, q.z, q.w));
+  }
+
+  GameAgent? _choreCamera(GameScene s) {
+    if (!choreLayer(s)) return null;
+    // Memoized while the scene's agents (made or destroyed: liveVersion)
+    // and the scene agent's Active Camera value (a write replaces the
+    // PropValue) are the same: the look-at asks once per look-at a frame,
+    // and each answer scanned the scene's agents twice (perf).
+    final live = scenes.liveVersion;
+    final memo = _choreCameraMemo[s];
+    final GameAgent? sceneAgent;
+    if (memo != null && memo.live == live) {
+      sceneAgent = memo.sceneAgent;
+    } else {
+      final scene = s.name.toLowerCase();
+      sceneAgent = s.agents
+          .where((a) => a.alive && a.nameLower == scene)
+          .firstOrNull;
+    }
+    if (sceneAgent == null) {
+      _choreCameraMemo[s] = (
+        live: live,
+        sceneAgent: null,
+        value: null,
+        camera: null,
+      );
+      return null;
+    }
+    final value = propsOf(sceneAgent).get(GameSession._activeCameraKey);
+    if (memo != null &&
+        memo.live == live &&
+        identical(memo.sceneAgent, sceneAgent) &&
+        identical(memo.value, value)) {
+      return memo.camera;
+    }
+    final name = cameraAgentName(value?.value);
+    GameAgent? camera;
+    if (name != null) {
+      final lower = name.toLowerCase();
+      camera = s.agents
+          .where((a) => a.alive && a.isCamera && a.nameLower == lower)
+          .firstOrNull;
+    }
+    _choreCameraMemo[s] = (
+      live: live,
+      sceneAgent: sceneAgent,
+      value: value,
+      camera: camera,
+    );
+    return camera;
+  }
 }

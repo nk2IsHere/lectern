@@ -1,0 +1,237 @@
+part of 'session.dart';
+
+// The constructor's wiring: the runtime, the dialog manager, the scenes
+// and the callbacks that tie chores, dialogs and attachments to the session.
+extension _GameSessionWiring on GameSession {
+  void _wire(String slicePath, bool preload) {
+    luaHost = SliceLuaHost(
+      slicePath,
+      log: log,
+      time: time,
+      clock: () => clock,
+    );
+    final api = File('$slicePath/engine_api.json');
+    engineNames = api.existsSync()
+        ? (jsonDecode(api.readAsStringSync()) as List).cast<String>()
+        : const [];
+    runtime = Runtime(slice, nodes: _SessionNodes(this))
+      ..camera.logChanges = false;
+    // Attachment targets are the live scenes' agents (AgentDuplicate's too).
+    runtime.world.agentExists = (a) => scenes.findAgent(a) != null;
+    // Names resolve to the live agents ([SliceIndex.liveAgent]): the world's
+    // Location Info scan re-reads every agent only when they change.
+    runtime.liveVersion = () => scenes.liveVersion;
+    // The Mover's dtS: the frame dt × the agent's scene time scale (0x7daf10).
+    runtime.world.timeScaleOf = (a) =>
+        scenes.findAgent(a)?.scene.timeScale ?? 1;
+    // The procedural look-ats aim from the world model; "cam" is the bottom
+    // scene's camera (0x826e7d–0x826ec8).
+    runtime.solveLookAtsFromWorld(() => scenes.bottomScene?.camera?.name);
+    dialogs = DialogLibrary(slicePath);
+    // The user's store (save/load spec R1), before anything reads it.
+    store?.load(this);
+    // The window sizes in the prefs are the device's.
+    _writeDevicePrefs();
+    // Preloading (perf spec R4): chores and clips parse on worker isolates
+    // ahead of use, fed by DlgPreload, played chores' contents and a warm
+    // of the slice's dialogs. Opt-in: headless runs load as before.
+    if (preload) {
+      slice.jobs = JobPool(
+        workers: 4,
+        backgroundWorkers: 1,
+        onStats: (st) => onJobStats?.call(st),
+      );
+      // No background warm in play (budget 0): one parser's garbage alone
+      // costs more frame time through the shared GC than its loads save;
+      // S1's own preload signals cover what play needs (perf-b-walk-nowarm:
+      // gaps > 33 ms 31 → 9). The warm is for a future loading screen.
+      final p = preloader = Preloader(slice, () => dialogs.all, budgetBytes: 0);
+      // Children keep their parent's priority: a warm stays background.
+      slice.onPrefetched = (kind, name, chore, priority) {
+        // What a lookahead-only chore chains can be freed with it.
+        if (chore != null) {
+          p.chore(chore, priority: priority, pin: p.pinned(name));
+        }
+      };
+    }
+    dlg = DlgManager(SessionFlowHost(this))
+      ..onNodeEventBegin = (id) {
+        events
+          ..begin()
+          ..add(GameSession._executingDialogNode, LoggedValue.symbol(id));
+      }
+      ..onNodeEventEnd = () => events.end(frame: frame);
+    // Chores' enabled rules (`Chore Resource- Enabled Rule`,
+    // `mAgentEnabledRule`) test as the dialog rules do (Rule::TestConditions
+    // 0x845c40, from AddResources 0x6ed262 / CreateAgents 0x7dd646).
+    final enabledRules = Expando<FlowRule>('chore enabled rule');
+    // CreateAgents' `.scene` / audio-interface fallback (0x7dd88c) reads
+    // the bottom scene when a chore plays.
+    runtime.engine.bottomScene = () => scenes.bottomScene?.name;
+    runtime.engine.ruleTest = (m) =>
+        dlg.rules.test(enabledRules[m] ??= FlowRule.fromMirror(m));
+    // The event log's player choices (SP3's D1 format): Choices nodes with an
+    // input choice; the default is the one keyed "Choice - Default".
+    dlg.onChoicesRegistered.add((id, reg) {
+      if (!reg.choices.any((c) => c.conditions.hasInput)) return;
+      runtime.log.add(runtime.time, 'choices', {
+        'instance': id,
+        'choices': [
+          for (final (i, c) in reg.choices.indexed)
+            {
+              'index': i,
+              'lineId': _displayTextId(c),
+              'text': switch (_displayTextId(c)) {
+                final int t => slice.lineById(t)?.text,
+                null => null,
+              },
+              if (_isDefault(c.child)) 'default': true,
+            },
+        ],
+      });
+    });
+    dlg.onChoiceTaken.add((id, reg, i) {
+      if (!reg.choices.any((c) => c.conditions.hasInput)) return;
+      runtime.log.add(runtime.time, 'choice', {
+        'instance': id,
+        'index': i,
+        if (_isDefault(reg.choices[i].child)) 'default': true,
+      });
+    });
+    subtitles = SubtitleManager(
+      slice,
+      (fn, id) => lua.sm.start(fn, [id.toDouble()]),
+      dialogInstance: () => dlg.lastExchangeInstance ?? -1,
+    );
+    // AnimationManager::AddAnimation (0x95fae0, at 0x960164–0x96026f): for
+    // a transient (0x100000) "Scene: Location Info" value it registers, the
+    // agent's runtime props R first take the agent's current placement — R's
+    // own attachment with the node's local transform (node +0x1c, 0x6d8ce0;
+    // Get/SetKeyValue 0x4d6b80/0x4d6b00, create 1). So when the chore goes
+    // and the held E key leaves (its callbacks fire), the node is put back
+    // where it was at the play, unless something wrote R since [ORACLE
+    // 2026-10-29, Wine oracle + gdb on 0x4ebfa0: Ep101 WildernessTile's
+    // portal-room chore writes Jesse's R as (−0.523, −40.010, 42.650), his
+    // pose when it starts; its end leaves him there. Ep105's crown: its
+    // clip's persistent detach rewrites R, so the end still sends it to the
+    // scene origin].
+    runtime.chorePlayed.add((_, inst) {
+      void visit(ChoreInst i) {
+        for (final ai in i.agents) {
+          final keys = runtime.engine.transientKeysOf(ai);
+          if (keys.contains('Scene: Location Info') ||
+              keys.contains(GameSession._locationKeyHex)) {
+            _captureLocation(ai.sceneAgent);
+          }
+          for (final rb in ai.bindings) {
+            if (rb.nested case final n?) visit(n);
+          }
+        }
+      }
+
+      visit(inst);
+    });
+    // Every root chore names its chore for ControllerGetChore, the engine's
+    // own plays too.
+    runtime.chorePlayed.add((file, inst) => choreOf[inst.controller] ??= file);
+    // The agents each chore (and nested chore) found when it was played.
+    runtime.chorePlayed.add((_, inst) {
+      void visit(ChoreInst i) {
+        _playedOn[i.controller] = [
+          for (final ai in i.agents) ?scenes.findAgent(ai.sceneAgent),
+        ];
+        for (final ai in i.agents) {
+          for (final rb in ai.bindings) {
+            if (rb.nested case final n?) visit(n);
+          }
+        }
+      }
+
+      visit(inst);
+    });
+    runtime.chorePlayed.add((_, inst) => subtitles.chorePlayed(inst));
+    runtime.chorePlayed.add((_, inst) => style.chorePlayed(inst));
+    // ChoreAgentInst at play (0x7deb10): an agent with an absoluteNode mixer
+    // marks its WalkAnimator chore-moved (0x6db490); the WalkAnimator's update
+    // clears it, so only the play frame's jump is masked and the chore's
+    // blocking then drives the walk clip as measured motion. 0x7deb10 runs
+    // again when a stopped chore is resumed (+0x94 on its reactivation).
+    runtime.chorePlayed.add((_, inst) => _markChoreMoved(inst));
+    runtime.engine.rootResumed.add(_markChoreMoved);
+    // A chore with an agent instance on a scene's agent adds that scene's
+    // "Chore" camera layer when it is played (CreateAgents 0x7df780 →
+    // 0x49b2e0, a new layer or another reference to it); the add then fires
+    // the scene agent's "Active Camera" key callbacks (0x49b52c–0x49b583),
+    // which run the scene's camera-change callbacks with the current
+    // camera, unchanged or not [EXE; ORACLE 2026-10-24: a free-walk use's
+    // chore start calls CameraLensInternal_OnCameraActivate(cam_nav_…) in
+    // that frame]. CameraLens.lua's RenderDelay(1) then keeps that frame
+    // from being drawn: the frame where PathAgentFacePos has turned Jesse
+    // but the use chore's placement and camera only come next frame.
+    runtime.chorePlayed.add((_, inst) {
+      for (final sc in [...scenes.active]) {
+        if (GameSession._bindsAgent(inst, sc.name.toLowerCase(), 0)) {
+          _cameraCallbacks(sc);
+        }
+      }
+    });
+    // AddAnimation (0x95fae0) per found chore agent in chore order: the
+    // first one binds an unbound root to its scene (REPORT-pause Q2). Found
+    // after the remap: a menu's clone chore follows the clone's scene, not
+    // the template scene's (the pause menu's list buttons).
+    runtime.chorePlayed.add((_, inst) {
+      final root = inst.controller.root;
+      if (root.sceneTimeScale != null) return;
+      for (final ai in inst.agents) {
+        final a = scenes.findAgent(ai.sceneAgent);
+        if (a == null || !a.alive) continue;
+        root.sceneTimeScale = GameSession.sceneScaleOf(a.scene);
+        return;
+      }
+    });
+    // Last, and best-effort: a played chore's contents are preloaded.
+    if (preloader case final p?) {
+      runtime.chorePlayed.add((_, inst) => p.chore(inst.data));
+      // The outcomes a choice didn't take are freed again.
+      dlg.onChoiceTaken.add(
+        (id, reg, i) => p.choiceTaken(id, reg.dlg, [
+          for (final c in reg.choices) c.child,
+        ], i),
+      );
+      // A Logic node that names a node of its dialog (a death or QTE
+      // outcome the scripts run by name later) preloads that node.
+      dlg.onLogicRan.add(p.logicRan);
+    }
+    runtime.engine.events.listen(subtitles.onEvent);
+    // A chore's attachment writes the agent's Location Info, whose engine
+    // callback (0x4ebfa0) re-parents the node and sets its local transform.
+    runtime.engine.attachments.listen((e) {
+      final a = scenes.findAgent(e.agent);
+      if (a == null) return;
+      final info = e.info;
+      final p = info.attached ? scenes.findAgent(info.agent) : null;
+      a
+        ..attachTo(
+          p,
+          node: info.node == LocationInfo.rootNode
+              ? 0
+              : int.parse(info.node.substring(0, 8), radix: 16) << 32 |
+                    int.parse(info.node.substring(8), radix: 16),
+        )
+        ..position = [...info.translation]
+        ..rotation = [...info.rotation];
+      runtime.world.noteLocation(a.name, info);
+    });
+    scenes = SceneManager(slice, this);
+    // Agents are (name, scene) (episode M0 R2): a name resolves to the live
+    // agent's own entry first.
+    slice.liveAgent = (n) => scenes.findAgent(n)?.data;
+    // The scenes report each change, so names may be cached per epoch.
+    slice.liveAgentReportsChanges = true;
+    scenes.onLiveChanged = slice.liveAgentsChanged;
+    lua = _newLua();
+    // What construction made (the user store's bundles among the named
+    // sets' children): a snapshot's reader makes the same.
+    runtime.props.snapMarkBase();
+  }
+}

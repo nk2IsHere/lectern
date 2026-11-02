@@ -1,0 +1,147 @@
+part of 'session.dart';
+
+// The prefs the session writes itself: the debug god mode, Render Quality,
+// the final anti-aliasing and the device's window sizes.
+extension GameSessionPrefs on GameSession {
+  void _applyGodMode() {
+    final crc = symbolOfLua('Enable God Mode');
+    if (prefs.has(crc)) {
+      lua.writeProp(prefs, crc, godMode);
+    } else {
+      prefs.setLocal(crc, 'bool', godMode);
+    }
+    _godWasOn = godMode;
+    if (!godMode) return;
+    if (!identical(_godLua, lua)) {
+      _godLua = lua;
+      _godFn = lua.sm
+          .pcallMain(
+            lua.vm.load(
+              utf8.encode('''
+                return function(name)
+                  local a = AgentFind(name)
+                  if a then
+                    a.bCombatPostHitInvincibility = true
+                    a.combatHitTime = GetTotalTime()
+                  end
+                end
+              '''),
+              '=godmode',
+            ),
+            const [],
+          )
+          .firstOrNull;
+    }
+    final player = symbolOfLua('Combat Player - Hurt Box Agent');
+    for (final scene in scenes.active) {
+      for (final a in scene.agents) {
+        if (a.alive && propsOf(a).has(player)) {
+          lua.sm.pcallMain(_godFn, [a.name]);
+        }
+      }
+    }
+  }
+
+  /// The prefs key S1 keeps the setting in.
+  static final renderQualityKey = symbolOfLua('Render Quality');
+
+  /// `RenderSetCurQualityLevel(value)` (0x72d080): ftol(value) < 7 → 1.
+  void setRenderQuality(num value) {
+    renderQuality = renderQualityLevelOf(value);
+  }
+
+  /// The level a prefs-scale value selects (0x72d098–0x72d0ac).
+  static int renderQualityLevelOf(num value) =>
+      (value.isFinite ? value.truncate() : 0) < 7 ? 1 : 0;
+
+  /// The prefs' Render Quality (the parent's 7 unless the store holds one).
+  int get renderQualityPref => switch (prefs.get(renderQualityKey)?.value) {
+    final num n => n.toInt(),
+    _ => 7,
+  };
+
+  /// The prefs keys of the final anti-aliasing (docs/formats/visual.md
+  /// "Anti-aliasing"): `FX anti-aliasing` (default true in
+  /// project_gamewindow.prop; the Graphics menu's "aa" toggle; setter
+  /// 0x47f600 → `[0xdd3d74]`) and `FX anti-aliasing Type` (default 0;
+  /// 0x47f610 → `[0xdd3d78]`).
+  static final fxAntiAliasingKey = symbolOfLua('FX anti-aliasing');
+  static final fxAntiAliasingTypeKey = symbolOfLua('FX anti-aliasing Type');
+
+  /// The frame's final anti-aliasing as 0x66c8f0 picks its post entry:
+  /// with the prefs' `FX anti-aliasing` on, SMAA (entry 0x11) at level 0
+  /// with type 0, else FXAA (0x12); off, a plain copy (0x13).
+  FinalAntiAliasing get finalAntiAliasing => finalAntiAliasingFor(
+    prefOn: switch (prefs.get(fxAntiAliasingKey)?.value) {
+      final bool b => b,
+      _ => true,
+    },
+    type: switch (prefs.get(fxAntiAliasingTypeKey)?.value) {
+      final num n => n.toInt(),
+      _ => 0,
+    },
+    level: renderQuality,
+  );
+
+  /// The player's Render Quality control (S1 has none in its menus; S2's
+  /// graphics menu writes the same pref, saves the prefs and applies the
+  /// level at once): writes [value] to the prefs as a local key, saves
+  /// them to the user store (`SavePrefs`; nothing without a writable
+  /// store) and applies the level now. Clears [renderQualityPin].
+  void changeRenderQuality(int value) {
+    if (prefs.has(renderQualityKey)) {
+      lua.writeProp(prefs, renderQualityKey, value.toDouble());
+    } else {
+      prefs.setLocal(renderQualityKey, 'int32', value);
+    }
+    savePrefs();
+    renderQualityPin = null;
+    setRenderQuality(value);
+  }
+
+  /// `SavePrefs()` (0x743c10 → 0x408260): writes `prefs.prop` to the user
+  /// store; true (the in-memory store keeps it). The debug god mode's own
+  /// write of "Enable God Mode" is left out while it is on.
+  bool savePrefs() {
+    store?.save(this, 'prefs.prop');
+    return true;
+  }
+
+  /// The player's Render Quality control (the F1 panel): [changeRenderQuality]
+  /// as a host change the input recorder keeps.
+  void hostRenderQuality(int value) {
+    changeRenderQuality(value);
+    onHostChange?.call(HostChange.renderQuality(value));
+  }
+
+  /// The host's window, in pixels: the device, and the prefs' "Window
+  /// Size" and "Fullscreen Size" (the exe creates its window from them, so
+  /// they always agree; Menu_Main_Start and AspectRatio.lua's prefs
+  /// callback set the menus' aspect from them).
+  void setDevice(int width, int height) {
+    if (width <= 0 || height <= 0) return;
+    deviceWidth = width;
+    deviceHeight = height;
+    _writeDevicePrefs();
+  }
+
+  static final _windowSizeKeys = [
+    symbolOfLua('Window Size'),
+    symbolOfLua('Fullscreen Size'),
+  ];
+
+  void _writeDevicePrefs() {
+    final v = [deviceWidth.toDouble(), deviceHeight.toDouble()];
+    for (final k in _windowSizeKeys) {
+      final cur = prefs.get(k);
+      if (cur == null) continue;
+      if (cur.value case [
+        final num x,
+        final num y,
+      ] when x == v[0] && y == v[1]) {
+        continue;
+      }
+      prefs.set(k, v);
+    }
+  }
+}
