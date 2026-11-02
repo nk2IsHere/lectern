@@ -65,8 +65,8 @@ Uint8List walkCells(List<List<double>> wx, List<List<int>> nb) {
 }
 
 void main() {
-  test('inside a tetrahedron: barycentric weights and the weighted SH '
-      '(0x6cc200)', () {
+  test('inside a tetrahedron: barycentric weights and the weighted '
+      'SH', () {
     final ps = ProbeSet.fromBytes(unitTetra(), 1, 4);
     final s = ps.sample(Vector3(0.25, 0.25, 0.25));
     expect(s.cell, 0);
@@ -84,7 +84,7 @@ void main() {
   // all-non-negative or a step back to the cell just left), and the
   // accumulation skips only negative weights.
   test('a sliver cell: the walk stops on the step back with its raw '
-      'weights; only the negative weight is dropped (0x6cc888, 0x6ccaca)', () {
+      'weights; only the negative weight is dropped', () {
     final ps = ProbeSet.fromBytes(
       walkCells(
         [
@@ -111,7 +111,7 @@ void main() {
   });
 
   test('a walk that cycles runs T steps and ends in the next cell with the '
-      'last evaluated cell\'s weights (0x6cc89f, 0x6cc8ad)', () {
+      'last evaluated cell\'s weights', () {
     // 0 → 1 → 2 → 0 → … never steps straight back.
     final ps = ProbeSet.fromBytes(
       walkCells(
@@ -137,7 +137,7 @@ void main() {
   });
 
   test('inner weights are float32 in the exe\'s order: '
-      '(M1·dy + M0·dx) + M2·dz, w3 = ((1 − w0) − w1) − w2 (0x6cc792)', () {
+      '(M1·dy + M0·dx) + M2·dz, w3 = ((1 − w0) − w1) − w2', () {
     // Weights (0.4, 0.2, 0.4) as floats: in doubles w3 = −1.5e-8 and the
     // walk would step out of the cell; in float32 w3 = +3e-8 and it stays.
     final ps = ProbeSet.fromBytes(
@@ -155,8 +155,8 @@ void main() {
     expect(s.weights[3], 2.9802322387695312e-08);
   });
 
-  test('LightEnv constants: luminance, saturation, tint, intensity '
-      '(0x98207b)', () {
+  test('LightEnv constants: luminance, saturation, tint, '
+      'intensity', () {
     final c = lightEnvConstants(
       [Vector3(0.2, 0.4, 0.1), for (var k = 1; k < 9; k++) Vector3.zero()],
       intensity: 0.5,

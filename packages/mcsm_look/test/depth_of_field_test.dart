@@ -33,7 +33,7 @@ void main() {
     expect(f(ae: true, cam: off, scene: _keys()), isNotNull);
   });
 
-  test('planes, scales and radii as 0x659af9–0x659e04 compute them', () {
+  test('planes, scales and radii as the view\'s DOF block computes them', () {
     final p = dofFor(
       afterEffects: true,
       camera: _keys(nearMax: 1.5),
@@ -83,7 +83,7 @@ void main() {
   });
 
   test('Render Quality levels: constants and target sizes as the exe\'s RT '
-      'records (0x983230, read at both levels with the oracle)', () {
+      'records (read at both levels with the oracle)', () {
     expect(DofParams.resolutionFractionAt(0), 1);
     expect(DofParams.resolutionFractionAt(1), 0.5);
     expect(DofParams.farResolutionFractionAt(1), 1);

@@ -139,8 +139,8 @@ void main() {
   });
 
   test('alpha modes 5 (add) and 8 (alpha add) draw on the alpha path with '
-      'one blend state; mode 5 has VAR_ALPHA only when alpha is forced '
-      '(0x4f6360, 0x4f6f90)', () {
+      'one blend state; mode 5 has VAR_ALPHA only when alpha is '
+      'forced', () {
     final m = read({
       'materials': [
         material('s.d3dmesh#0', alphaMode: 5),
@@ -179,8 +179,8 @@ void main() {
   });
 
   test('the draw\'s alpha mode: the instance\'s Alpha Mode key, then '
-      '0x4f6360 (forced: −1/0 → 1, 5 → 8), then the eTxNoAlpha demotion '
-      '(0x6a1fa0–0x6a2107)', () {
+      'the forced map (−1/0 → 1, 5 → 8), then the eTxNoAlpha '
+      'demotion', () {
     File(
       '${dir.path}/textures/opaque.json',
     ).writeAsStringSync(jsonEncode({'name': 'opaque.d3dtx', 'alphaMode': 0}));
@@ -393,7 +393,7 @@ void main() {
     expect(n.specularColor.x, 0.5);
   });
 
-  test('outline constants and the hull mark (REPORT-outline §2.3, §4.1)', () {
+  test('outline constants and the hull mark', () {
     final m = read({
       'materials': [
         material(

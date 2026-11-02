@@ -5,7 +5,7 @@ import 'package:vector_math/vector_math.dart';
 import 'lighting_test.dart' show light;
 
 void main() {
-  test('the band fit matches specfit.py (0x668ce0 → 0x668ba0)', () {
+  test('the band fit matches the reference fit', () {
     void check(double p, double a, double b, double t) {
       final f = specularBand(p);
       expect(f.a, closeTo(a, 1e-5), reason: 'A, P=$p');

@@ -52,7 +52,7 @@ void main() {
   }
 
   test('a filmic RGB curve meets its pivot value at the cutoff and reaches '
-      '1 at the white point, both signs (0x9f2880)', () {
+      '1 at the white point, both signs', () {
     for (final negative in [false, true]) {
       final c = FilmicCurve.fromKeys(
         black: 0.02,
@@ -187,7 +187,7 @@ void main() {
   });
 
   test('the colour plane: off → 0; the scene\'s keys; an enabled camera '
-      'override wins (0x493be0/0x493c00/0x493c20)', () {
+      'override wins', () {
     final off = _scene({});
     expect(colorPlane(off), Vector4.zero());
     final night = _scene({
@@ -233,7 +233,7 @@ void main() {
   });
 
   test('slot lanes carry final.a × fade × diffuse intensity, zero when the '
-      'slot is unlit (0x98125f, 0x981572)', () {
+      'slot is unlit', () {
     final key = light('key', at: Vector3(1, 0, 0))..colorCorrection = 0.5;
     final off = light('off', at: Vector3(2, 0, 0))..colorCorrection = 1;
     final p = packLighting(
@@ -249,7 +249,7 @@ void main() {
   });
 
   test('material constants: Render Color Correction is the ambient alpha; '
-      'Render FX Color Enabled false drops the plane (0x6abf40)', () {
+      'Render FX Color Enabled false drops the plane', () {
     Map<String, Vector4> params(Map<String, Object?> keys) => materialParams(
       family: Family.vertexLit,
       alphaTest: false,

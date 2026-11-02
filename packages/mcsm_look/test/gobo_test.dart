@@ -46,8 +46,8 @@ TtLight gobo({int type = 5, bool on = true, String? texture = 'g.d3dtx'}) =>
 
 void main() {
   goboColorTests();
-  test('a projector pass needs a type 5/6 light that is on with a texture '
-      '(0x682f50, 0x6827f1)', () {
+  test('a projector pass needs a type 5/6 light that is on with a '
+      'texture', () {
     expect(goboDrawn(gobo()), isTrue);
     expect(goboDrawn(gobo(type: 6)), isTrue);
     expect(goboDrawn(gobo(on: false)), isFalse);
@@ -59,7 +59,7 @@ void main() {
     expect(goboTextureMatrix(GoboTextureKeys()), [0.5, 0, 0, 0.5, 0.5, 0.5]);
   });
 
-  test('translate and scale apply in NDC before the UV map (0x67c620)', () {
+  test('translate and scale apply in NDC before the UV map', () {
     final m = goboTextureMatrix(
       GoboTextureKeys(translate: Vector2(0.2, -0.4), scale: Vector2(2, 3)),
     );

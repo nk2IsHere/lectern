@@ -128,7 +128,7 @@ void main() {
   });
 
   test('the LightEnv node matches a joint by name or by its Symbol '
-      '(SkeletonInstance joint Symbols, 0x690710)', () {
+      '(SkeletonInstance joint Symbols)', () {
     expect(isLightEnvNode('65d5ebe568bb61ab', 'head'), isTrue);
     expect(isLightEnvNode('Head', 'head'), isTrue);
     expect(isLightEnvNode('65d5ebe568bb61ab', '65d5ebe568bb61ab'), isTrue);

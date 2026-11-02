@@ -83,7 +83,7 @@ void main() {
     // A cascade ending before the cell's min has no quad there.
     expect(g.cellOn(i, 0, lo - 0.1), isFalse);
   });
-  test('a caster\'s swept planes are the exe\'s (0x9f4af0)', () {
+  test('a caster\'s swept planes are the exe\'s', () {
     // One call's inputs and output in the Ep106 swamp [ORACLE ep106 swamp
     // shadow tiles]: the view corners, L (travel, view space), ext, and the
     // 6 planes (n, d) the exe stored, in its order.

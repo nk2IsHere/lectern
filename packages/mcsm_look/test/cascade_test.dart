@@ -34,7 +34,7 @@ Matrix4 viewProj(Vector3 eye, double near, double far) {
 }
 
 void main() {
-  test('cascade splits (0x681250): practical split with λ = 0.4, the next '
+  test('cascade splits: practical split with λ = 0.4, the next '
       'cascade overlapping by 0.5 %, ending at min(far, Max Distance)', () {
     final s = cascadeSplits(0.1, 600, 100, 2);
     expect(s, hasLength(2));
@@ -53,7 +53,7 @@ void main() {
   });
 
   test('cascadeNearFar: the depth range of the part of a box inside the x, y '
-      'window (0x9882a0, ComputeNearAndFar)', () {
+      'window (ComputeNearAndFar)', () {
     List<Vector3> box(Vector3 mn, Vector3 mx) => [
       for (var i = 0; i < 8; i++)
         Vector3(

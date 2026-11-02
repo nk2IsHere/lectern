@@ -36,7 +36,7 @@ void main() {
     'assets/materials/tt_outline_blend.fmat',
   ];
 
-  test('the three outline materials (REPORT-outline §4.3) parse and '
+  test('the three outline materials parse and '
       'validate, and differ only in their header', () {
     String body(String f) {
       final s = File(f).readAsStringSync();
@@ -54,7 +54,7 @@ void main() {
   });
 
   test('TtMeshAdd (alpha modes 5 and 8) is TtMeshBlend with additive '
-      'blending (SRCALPHA/ONE, 0x4f6c04) and alpha 1 without VAR_ALPHA', () {
+      'blending (SRCALPHA/ONE) and alpha 1 without VAR_ALPHA', () {
     final blend = File(
       'assets/materials/tt_mesh_blend.fmat',
     ).readAsStringSync();

@@ -57,7 +57,7 @@ void main() {
 
   test('the light NDC keeps flutter_scene\'s camera orientation (det > 0), '
       'so back-face culling keeps the light-facing faces: the exe\'s '
-      'first-depth map (0x674820, 0x672880; REPORT-pig-shadow §1.2–1.6)', () {
+      'first-depth map', () {
     final corners = box(Vector3(-0.5, 0.05, -0.5), Vector3(0.5, 0.55, 0.5));
     for (final travel in [
       Vector3(-0.5411474, -0.2558964, 0.8010471), // the treehouse light
@@ -115,7 +115,7 @@ void main() {
 }
 
 void boundsTests() {
-  test('caster bounds (sp3e3 Q1): palette spheres with verts > 0 through the '
+  test('caster bounds: palette spheres with verts > 0 through the '
       'agent-root skinning matrices, centre ± radius; the exe corner order; '
       'mesh bounds from the GLB extras', () {
     final entries = [
@@ -147,7 +147,7 @@ void boundsTests() {
     expect(c[7], Vector3(1, 2, 0)); // c0 − c7 is the local XY diagonal
   });
 
-  test('render scale (sp3e3 Q1, 0x674320): Render Axis Scale × Render '
+  test('render scale: Render Axis Scale × Render '
       'Global Scale, each defaulting to 1', () {
     Object? v(String agent, String key) => switch ((agent, key)) {
       ('shears', 'Render Axis Scale') => [0.5, 0.5, 0.55],

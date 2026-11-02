@@ -87,7 +87,7 @@ void materialParamsTests() {
   });
 
   test('Fog Mesh Color only while the override differs from the scene fog; '
-      'mesh fog off zeroes the colour (0x6abee7, 0x6ac5e6–0x6ac68b)', () {
+      'mesh fog off zeroes the colour', () {
     Map<String, Vector4> params(
       Map<String, Object?> keys, {
       bool sceneOn = true,
@@ -141,7 +141,7 @@ void materialParamsTests() {
   });
 
   test('misc.w is VAR_ALPHA; Constant Alpha × Multiply in [0, 1) forces '
-      'alpha (0x6a1cd2–0x6a1d15)', () {
+      'alpha', () {
     AgentLook agent(Object? alpha, [Object? multiply]) => AgentLook.read(
       'A',
       (a, k) => switch (k) {
@@ -175,7 +175,7 @@ void materialParamsTests() {
   });
 
   test('texture instance keys: Alpha Mode, Alpha, Alpha Ref, Glow Intensity '
-      'and Light Intensity (0x697a60; 0x6a1fa0..0x6a2558)', () {
+      'and Light Intensity', () {
     final agent = AgentLook.read(
       'obj_spotlightCone',
       (a, k) => switch (k) {
@@ -217,7 +217,7 @@ void materialParamsTests() {
   });
 
   test('uv_xform: the diffuse texture\'s Move U/V and Scale U/V keys '
-      '(0x697a60; fx_blockBreak\'s crack stage)', () {
+      '(fx_blockBreak\'s crack stage)', () {
     Map<String, Vector4> params(AgentLook agent, String? texture) =>
         materialParams(
           family: Family.vertexLit,

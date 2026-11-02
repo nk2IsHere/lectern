@@ -48,7 +48,7 @@ void main() {
   });
 
   test('final colour = lerp(dark, colour, dimmer) × intensity; a = colour '
-      'correction (0x6bc670)', () {
+      'correction', () {
     final l = light(
       'l',
       color: Vector4(1, 0.5, 0, 1),
@@ -117,7 +117,7 @@ void main() {
     expect(o.sh[0].x, greaterThan(0));
   });
 
-  test('a directional light folds with the exact constants (0x9f3070)', () {
+  test('a directional light folds with the exact constants', () {
     final d = light('d', type: 0, wrap: 0)..direction = Vector3(0, 1, 0);
     final o = lightObject(
       lights: [d],
@@ -192,7 +192,7 @@ void main() {
     }
   });
 
-  test('mergeSphere: 0x999ff0 (empty, contained, grown)', () {
+  test('mergeSphere: empty, contained, grown', () {
     final c = Vector3.zero();
     var r = mergeSphere(c, 0, Vector3(1, 2, 3), 4);
     expect((c, r), (Vector3(1, 2, 3), 4.0));
@@ -249,7 +249,7 @@ void main() {
     expect(mean.sh[0].x, closeTo(-1, 1e-6));
   });
 
-  test('Light Wrap Around keeps at least −0.99999899 (setter 0x6bce70): '
+  test('Light Wrap Around keeps at least −0.99999899 (its setter): '
       'the Witherstorm body lights author −50', () {
     TtLight light(double w) =>
         lightFromKeys('l', (k) => k == 'Light Wrap Around' ? w : null);
