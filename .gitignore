@@ -1,5 +1,5 @@
-s1/
-s2/
+/s1/
+/s2/
 .dart_tool/
 build/
 __pycache__/
