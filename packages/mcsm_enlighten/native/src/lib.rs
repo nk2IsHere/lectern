@@ -13,3 +13,4 @@ pub mod testdata;
 pub mod bounce;
 pub mod input;
 pub mod scene;
+pub mod ffi;
