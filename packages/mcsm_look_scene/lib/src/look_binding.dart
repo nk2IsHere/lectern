@@ -128,6 +128,10 @@ class _Draw {
   gpu.SamplerOptions? diffuseSampler;
   String? shownTexture;
 
+  /// The set's outline hull material, when the hull reads the diffuse
+  /// alpha (VAR_ALPHA or ALPHA_TEST): it samples the texture the set shows.
+  PreprocessedMaterial? hull;
+
   /// The texture stem the Shader* calls put on this set (null: its own).
   String? overrideTexture;
 
@@ -283,10 +287,15 @@ class _KeptMid {
 }
 
 class _Outline {
-  _Outline(this.agent, this.material, this.tt, this.prim);
+  _Outline(this.agent, this.material, this.tt, this.prim, {this.set});
   final String agent;
   final PreprocessedMaterial material;
   final TtMaterial tt;
+
+  /// Its set's draw, when the hull reads the diffuse alpha: the hull takes
+  /// the set's sTextureMatrix (the VS's c12/c13) and texture.
+  final _Draw? set;
+  final uvXform = Vector4(1, 1, 0, 0), uvRot = Vector4(1, 0, 0, 1);
 
   /// The hull's primitive: hidden while the outline isn't drawn (perf: its
   /// vertex stage then collapses every vertex behind the camera, so it drew
@@ -1000,6 +1009,8 @@ class LookBinding {
           (layered[agent] ??= []).add(n);
           n.renderOrder = frame.agent(agent).renderLayer.toDouble();
         }
+        // This mesh's set draws by material name: a hull follows its set.
+        final setDraws = <String, _Draw>{};
         for (final prim in prims) {
           final dn = drawNode[prim] ?? n;
           final old = prim.material;
@@ -1018,7 +1029,28 @@ class LookBinding {
               blend: tt.blend,
               doubleSided: tt.flags & 0x10 != 0,
             );
-            if (tt.alphaTest && old is PhysicallyBasedMaterial) {
+            // A hull whose program reads the diffuse alpha (the set's
+            // feature mask, REPORT-outline §2.2: ALPHA_TEST kills by it,
+            // VAR_ALPHA writes it) samples what its set shows, through the
+            // set's texture matrix: the exe binds the set's diffuse to s0
+            // with its sampler and c12/c13 = the mesh draw's c25/c26 [ORACLE
+            // 2026-11-02, Wine apitrace of Ep108 arena walls'
+            // cs_slimeTNTTrap_1 at 2.133 s, ep108c]. Taken as alpha 1, the
+            // slime wall's grey hull hid Mevia behind it (run
+            // 20261101-195923 dump 21).
+            final readsAlpha =
+                modeAlphaTests(tt.alphaMode) || modeHasVarAlpha(tt.alphaMode);
+            final set = readsAlpha
+                ? setDraws[old.name.substring(0, old.name.length - 5)]
+                : null;
+            if (set != null && set.diffuseMap != null) {
+              m.parameters.setTexture(
+                'diffuse_map',
+                set.diffuseMap!,
+                sampler: set.diffuseSampler,
+              );
+              set.hull = m;
+            } else if (readsAlpha && old is PhysicallyBasedMaterial) {
               final src = old.baseColorTexture;
               final t = src?.sampledTexture;
               if (src != null && t != null) {
@@ -1043,7 +1075,7 @@ class LookBinding {
             // targeted (outlined) zombie took a dark band along its arm and
             // body from its own hull, popping as the target changed.
             prim.castsShadow = false;
-            outlines.add(_Outline(agent, m, tt, prim));
+            outlines.add(_Outline(agent, m, tt, prim, set: set));
             final look = frame.agent(agent);
             if (!tt.blend) {
               receiving.add((
@@ -1166,6 +1198,7 @@ class LookBinding {
                 ..prim = prim;
           o.draws.add(draw);
           o.bound.draws.add(draw);
+          setDraws[old.name] = draw;
           if (kind == DrawBlend.opaque) {
             receiving.add((agent, m, tt, look, group));
           }
@@ -1598,6 +1631,11 @@ class LookBinding {
           t,
           sampler: d.diffuseSampler,
         );
+        d.hull?.parameters.setTexture(
+          'diffuse_map',
+          t,
+          sampler: d.diffuseSampler,
+        );
       }
       return;
     }
@@ -1630,6 +1668,11 @@ class LookBinding {
         return;
       }
       d.material.parameters.setTexture(
+        'diffuse_map',
+        t,
+        sampler: d.diffuseSampler,
+      );
+      d.hull?.parameters.setTexture(
         'diffuse_map',
         t,
         sampler: d.diffuseSampler,
@@ -2815,6 +2858,18 @@ class LookBinding {
       }
       if (!shown) continue;
       setOutlineCamera(o.material, camera, _aspect);
+      // The set's texture matrix (its Move/Scale/Rotate keys move it
+      // without a constants rebuild).
+      if (o.set case final d?) {
+        if (d.statics['uv_xform'] case final uv? when uv != o.uvXform) {
+          o.uvXform.setFrom(uv);
+          o.material.parameters.setVec4('uv_xform', o.uvXform);
+        }
+        if (d.statics['uv_rot'] case final rot? when rot != o.uvRot) {
+          o.uvRot.setFrom(rot);
+          o.material.parameters.setVec4('uv_rot', o.uvRot);
+        }
+      }
       final plane = colorPlaneNow;
       // The alpha mode comes from the texture instance's keys, which can
       // move under the same look (LookFrame.refresh).

@@ -24,7 +24,7 @@ material {
     { type: vec4, name: proj, default: [1, 1, 0.25, 600] },
     // x: HDR lightmap scale (unused), y: alpha ref, z: vertex alpha
     { type: vec4, name: lm, default: [1, 0.5, 1, 0] },
-    // x: unused, y: exposure 2^Exposure, z: fog on
+    // x: unused, y: exposure 2^Exposure, z: fog on, w: VAR_ALPHA (the set's mode)
     { type: vec4, name: misc, default: [1, 1, 0, 0] },
     { type: vec4, name: fog_color, default: [0, 0, 0, 0] },
     // x: near, y: 1/max(far − near, 1e-6)
@@ -36,6 +36,10 @@ material {
     { type: vec4, name: shadow_color, default: [0, 0, 0, 0] },
     // FX Color (VAR_COLOR_CORRECTION, PS 4005/4007): sColorPlaneColor, 0 = off
     { type: vec4, name: color_plane, default: [0, 0, 0, 0] },
+    // The set's sTextureMatrix (the hull VS's c12/c13, the mesh's c25/c26):
+    // uv_rot's 2×2, then uv_xform's scale and offset, as tt_mesh.
+    { type: vec4, name: uv_xform, default: [1, 1, 0, 0] },
+    { type: vec4, name: uv_rot, default: [1, 0, 0, 1] },
     { type: sampler2d, name: diffuse_map, hint: default_white },
     // the filtered shadow occlusion buffer (alpha), screen-sized (TtShadows)
     { type: sampler2d, name: tt_occlusion, hint: default_black },
@@ -102,12 +106,21 @@ fragment {
   }
 
   // PS 4000/4001/4003/4004: the silhouette colour, VAR_SHADOW's lerp toward the invert
-  // colour, VAR_FOG (per-vertex amount), VAR_COLOR_CORRECTION, × exposure, max 0; alpha 1;
+  // colour, VAR_FOG (per-vertex amount), VAR_COLOR_CORRECTION, × exposure, max 0; alpha 1
+  // without VAR_ALPHA;
   // ALPHA_TEST kills
-  // where diffuse.a × vertex alpha ≤ the alpha ref.
+  // where diffuse.a × vertex alpha ≤ the alpha ref. VAR_ALPHA (misc.w) writes
+  // that product as the alpha: the program has the set's feature mask
+  // (REPORT-outline §2.2), so a blended set's hull reads its diffuse alpha
+  // (ps `oC0.w = tex.a × v1.x`, v1.x = sVertexAlpha × COLOR0.w) [ORACLE
+  // 2026-11-02, Wine apitrace, ep108c: Ep108 arena walls' slime wall].
   void Surface(inout MaterialInputs material) {
-    if (material_params.outline_on.y > 0.5 &&
-        texture(diffuse_map, GetUV0()).a * material_params.lm.z <= material_params.lm.y) {
+    vec2 uv0 = GetUV0();
+    vec4 ur = material_params.uv_rot;
+    vec2 uv = vec2(uv0.x * ur.x + uv0.y * ur.z, uv0.x * ur.y + uv0.y * ur.w) *
+                  material_params.uv_xform.xy + material_params.uv_xform.zw;
+    float a = texture(diffuse_map, uv).a * GetVertexColor().a * material_params.lm.z;
+    if (material_params.outline_on.y > 0.5 && a <= material_params.lm.y) {
       discard;
     }
     vec3 c = mix(material_params.sil_invert.rgb, material_params.sil_color.rgb,
@@ -117,7 +130,7 @@ fragment {
     vec4 plane = material_params.color_plane;
     c += plane.a * (dot(c, vec3(0.3, 0.59, 0.11)) * plane.rgb - c);
     c = max(c * material_params.misc.y, vec3(0.0));
-    material.base_color = vec4(max(c, vec3(0.0)), 1.0);
+    material.base_color = vec4(max(c, vec3(0.0)), material_params.misc.w > 0.5 ? a : 1.0);
     PrepareMaterial(material);
   }
 }
