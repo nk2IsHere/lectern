@@ -233,7 +233,7 @@ The SDK calls are standard Enlighten 3 ones; names come from the exe's own error
 
 ## The per-frame maths (agent s2h2, 2026-11-02)
 
-How the jobs compute, traced from the code the shipped data runs (coverage of every system of the 30 files in the emulator) and checked against the oracle's whole-state dumps of adv_rivalTown (`research/2026-11-02/s2h2/oracle/state.gdb`, evidence `data/evidence/s2h2/oracle/{A,B,C,D,P0,P1}`). The port, `packages/mcsm_enlighten` (Rust crate `native/`), reproduces it in plain IEEE single precision (docs/memory/feedback-middleware-math.md): the exe's few `rcpps`/`rsqrtps` estimates (RGBM encode, the bounce weight sum, the incident average, the light falloff) are exact divisions and square roots there, which is why port and exe differ by an RGBM step in a handful of bytes.
+How the jobs compute, traced from the code the shipped data runs (coverage of every system of the 30 files in the emulator) and checked against the oracle's whole-state dumps of adv_rivalTown (`research/2026-11-02/s2h2/oracle/state.gdb`, evidence `data/evidence/s2h2/oracle/{A,B,C,D,P0}`). The port, `packages/mcsm_enlighten` (Rust crate `native/`), reproduces it in plain IEEE single precision (docs/memory/feedback-middleware-math.md): the exe's few `rcpps`/`rsqrtps` estimates (RGBM encode, the bounce weight sum, the incident average, the light falloff) are exact divisions and square roots there, which is why port and exe differ by an RGBM step in a handful of bytes.
 
 ### Buffers [EXE 0x140b13c20, 0x140b13e80, 0x1401e8050; ORACLE]
 
