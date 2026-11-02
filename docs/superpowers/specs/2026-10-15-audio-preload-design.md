@@ -25,7 +25,7 @@ Rulings:
 
 - **Cache:** process-wide, in the native mixer crate (`packages/mcsm_audio_out/native/mixer/src/decode/`: `cache.rs`, `jobs.rs`, `stream.rs`, `codec.rs` over the vendored minimp3 and stb_vorbis), keyed by path, decoded on background threads at low priority; Dart's view is `lib/src/decode/` (`PcmCache`, `CachedPcmSource`).
   No PCM is on the Dart heap and no isolate message carries audio.
-- **Signals:** the `Preloader` reports each reached chore's sound resources (`onAudio`); `SimAudioPreload` resolves them as the bridge does, and `AudioPrefetch` (`packages/mcsm_audio/lib/src/prefetch.dart`) turns an event into its in-memory waveform files (singles, multis, scatterers, nested events) and a line into its voice file.
+- **Signals:** the `Preloader` reports each reached chore's sound resources (`onAudio`); `SimAudioPreload` resolves them as the bridge does, and `AudioPrefetch` (`packages/mcsm_audio/lib/src/engine/prefetch.dart`) turns an event into its in-memory waveform files (singles, multis, scatterers, nested events) and a line into its voice file.
   At `ScenePreload` and at each change of the shown 3D scene, the scene's sound modules (emitters, music, ambience) ask for their events.
 - **Scene scope:** a change of the first active 3D scene is the cache's generation change; entries nobody holds and nobody wanted since the previous change are dropped.
 - **Binding:** the thread that posts a start binds the event's reachable waveforms and waits for a voice line before posting (native mixer record, R4).
@@ -36,4 +36,4 @@ Rulings:
 - docs/areas/audio.md
 - docs/formats/telltale/audio.md, docs/formats/telltale/sound-runtime.md, docs/formats/telltale/fmod-bank.md, docs/formats/telltale/fmod-runtime.md
 - docs/superpowers/specs/2026-10-16-native-mixer-design.md, docs/superpowers/specs/2026-10-13-performance-design.md
-- Code: `packages/mcsm_game/lib/src/preloader.dart`, `packages/mcsm_audio/lib/src/prefetch.dart`, `packages/mcsm_audio_out/native/mixer/src/decode/`
+- Code: `packages/mcsm_game/lib/src/preloader.dart`, `packages/mcsm_audio/lib/src/engine/prefetch.dart`, `packages/mcsm_audio_out/native/mixer/src/decode/`

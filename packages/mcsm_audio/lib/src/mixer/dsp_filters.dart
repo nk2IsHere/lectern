@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../engine/libm.dart' as libm;
 import 'biquad.dart';
 import 'dsp.dart';
 import 'spatial.dart';
-import '../libm.dart' as libm;
 
 /// FMOD_DSP_TYPE_LOWPASS (3): cutoff Hz (0), resonance (1). A 4th-order
 /// Butterworth: two RBJ biquads, each Q × resonance (O: exact to 16-bit).

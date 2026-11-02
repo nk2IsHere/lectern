@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../engine/libm.dart' as libm;
 import 'dsp.dart';
-import '../libm.dart' as libm;
 
 /// FMOD_DSP_TYPE_COMPRESSOR (18): threshold dB (0), ratio (1), attack ms (2),
 /// release ms (3), make-up gain dB (4), sidechain (5, data: enable).

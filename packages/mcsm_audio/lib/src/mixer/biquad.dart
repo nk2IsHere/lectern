@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
+import '../engine/libm.dart' as libm;
 import 'dsp.dart';
-import '../libm.dart' as libm;
 
 /// An RBJ biquad (direct form I) with stereo state.
 class Biquad {

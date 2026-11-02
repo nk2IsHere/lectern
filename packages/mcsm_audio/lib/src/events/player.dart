@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
+import '../engine/pcm_source.dart';
 import '../mixer/snapshot.dart';
-import '../pcm_source.dart';
 import 'instance.dart';
 import 'model.dart';
 import 'rng.dart';

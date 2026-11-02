@@ -1,4 +1,4 @@
-import 'events/model.dart';
+import '../events/model.dart';
 
 /// The decoded files an event or a voice line will need, asked for ahead of
 /// play (docs/superpowers/specs/2026-10-15-audio-preload-design.md). The

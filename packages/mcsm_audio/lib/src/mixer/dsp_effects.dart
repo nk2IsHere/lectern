@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../engine/libm.dart' as libm;
 import 'biquad.dart';
 import 'dsp.dart';
-import '../libm.dart' as libm;
 
 /// FMOD_DSP_TYPE_HIGHPASS (5): cutoff Hz (0), resonance (1). One RBJ
 /// high-pass biquad with Q = resonance (O: an impulse matches to 16-bit at

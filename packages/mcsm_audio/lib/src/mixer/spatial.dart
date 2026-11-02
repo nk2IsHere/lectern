@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
-import '../libm.dart' as libm;
+import '../engine/libm.dart' as libm;
 
 /// FMOD 1.06's 3D panning on a stereo output, as the PAN DSP (27) in
 /// surround mode does it with a 3D pan blend (docs/formats/fmod-bank.md

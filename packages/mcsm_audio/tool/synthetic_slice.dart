@@ -4,7 +4,7 @@
 /// a 3D panner and distance, and a mixer graph with buses, a return, a
 /// sidechain and every DSP type; the waveforms and voice lines are raw
 /// 48 kHz float32 files (`.f32`, read as they are by tool/native_parity.dart).
-/// The waveforms use lib/src/libm.dart's `sin`, so every platform writes the
+/// The waveforms use mcsm_math's libm `sin`, so every platform writes the
 /// same files and the session's render has one checksum everywhere
 /// (.github/workflows/native.yml).
 ///
@@ -17,7 +17,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_audio/src/libm.dart' as libm;
+import 'package:mcsm_audio/src/engine/libm.dart' as libm;
 
 import '../test/support/event_json.dart';
 

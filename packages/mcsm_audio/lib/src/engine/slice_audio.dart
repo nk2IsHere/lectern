@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'events/model.dart';
-import 'events/player.dart';
-import 'mixer/graph.dart';
+import '../events/model.dart';
+import '../events/player.dart';
+import '../mixer/graph.dart';
 
 /// A slice's converted audio (`<slice>/audio/`): its banks, the strings
 /// bank's names (GUID → path), and the Master Bank mixer.

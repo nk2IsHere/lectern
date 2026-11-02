@@ -2,18 +2,17 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_snap/mcsm_snap.dart';
 
-import 'package:mcsm_runtime/mcsm_runtime.dart';
-
-import '../engine.dart';
+import '../engine/engine.dart';
+import '../engine/libm.dart' as libm;
 import '../events/model.dart';
-import '../libm.dart' as libm;
 
-part 'bridge_types.dart';
 part 'bridge_chores.dart';
 part 'bridge_sources.dart';
 part 'bridge_space.dart';
+part 'bridge_types.dart';
 
 /// The host's scenes, for the pause rules (research/2026-10-13/
 /// REPORT-pause-audio.md): an agent's scene, a scene's time scale and the

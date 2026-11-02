@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:mcsm_audio/src/engine/pcm_source.dart';
 import 'package:mcsm_audio/src/events/voice.dart';
-import 'package:mcsm_audio/src/pcm_source.dart';
 import 'package:test/test.dart';
 
 void main() {

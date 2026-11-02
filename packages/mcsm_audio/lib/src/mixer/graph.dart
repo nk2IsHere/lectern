@@ -1,12 +1,12 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../engine/libm.dart' as libm;
 import '../events/model.dart';
 import 'dsp.dart';
 import 'dsp_dynamics.dart';
 import 'snapshot.dart';
 import 'strip.dart';
-import '../libm.dart' as libm;
 
 /// The Master Bank mixer (events.json `mixer`): buses with their effect
 /// chains, sends into returns, sidechain taps into compressors, snapshots

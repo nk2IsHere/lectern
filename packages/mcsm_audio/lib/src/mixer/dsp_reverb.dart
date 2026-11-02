@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../engine/libm.dart' as libm;
 import 'dsp.dart';
-import '../libm.dart' as libm;
 
 /// FMOD_DSP_TYPE_SFXREVERB (19), I3DL2-style: decay ms (0), early delay ms
 /// (1), late delay ms (2), HF reference Hz (3), HF decay ratio % (4),

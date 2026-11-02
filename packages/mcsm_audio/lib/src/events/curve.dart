@@ -1,4 +1,4 @@
-import '../libm.dart' as libm;
+import '../engine/libm.dart' as libm;
 
 /// An automation curve (CURV): points sorted by x; ends hold. A point's shape
 /// s bends the segment it starts: y0 + (y1 − y0)·(e^(k·s·t) − 1)/(e^(k·s) − 1)

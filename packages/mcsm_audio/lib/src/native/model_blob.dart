@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../engine/slice_audio.dart';
 import '../events/curve.dart';
 import '../events/model.dart';
 import '../mixer/dsp_reverb.dart';
-import '../slice_audio.dart';
 
 /// The slice's audio model for the native mixer (mcsm_audio_out
 /// `native/mixer`, src/model.rs reads it): the banks as this package parsed

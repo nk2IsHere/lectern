@@ -1,5 +1,5 @@
 import 'dart:typed_data';
-import '../libm.dart' as libm;
+import '../engine/libm.dart' as libm;
 
 /// The mixer rate.
 const mixRate = 48000;

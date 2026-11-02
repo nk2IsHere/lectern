@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import '../pcm_source.dart';
+import '../engine/pcm_source.dart';
 
 /// Reads [source] at a fractional frame position with linear interpolation
 /// (FMOD's default resampler) into stereo frames; mono plays dual-mono.
