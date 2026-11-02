@@ -35,11 +35,17 @@ pub enum Light {
     /// already pointing away from the light), linear colour (+0x20) and the
     /// flag word at +0x30 (all ones: the visibility is one byte per cluster).
     Directional { dir: [f32; 3], colour: [f32; 4], per_cluster_vis: bool },
+    /// SDK type 0 (Telltale spot): position (+0x10), direction (+0x20),
+    /// colour (+0x30), inner radius (+0x40), radius (+0x44), the full outer
+    /// and inner cone angles in radians (+0x48, +0x4c), falloff table
+    /// (+0x50).
+    Spot { pos: [f32; 3], dir: [f32; 3], colour: [f32; 4], r0: f32, radius: f32, outer: f32, inner: f32, falloff: [f32; 16] },
 }
 
 impl Light {
-    /// From the 0x40-byte SDK struct (as the oracle dumps it); `falloff` is
-    /// the table its +0x38 pointer points at (point lights).
+    /// From the SDK struct (0x40 bytes, 0x60 for a spot, as the oracle
+    /// dumps it); `falloff` is the table its pointer points at (point +0x38,
+    /// spot +0x50).
     pub fn from_sdk(b: &[u8], falloff: Option<[f32; 16]>) -> Option<Light> {
         let f = |o: usize| f32_at(b, o);
         match u32_at(b, 0) {
@@ -48,6 +54,16 @@ impl Light {
                 colour: [f(0x20), f(0x24), f(0x28), f(0x2c)],
                 r0: f(0x30),
                 radius: f(0x34),
+                falloff: falloff?,
+            }),
+            0 if b.len() >= 0x50 => Some(Light::Spot {
+                pos: [f(0x10), f(0x14), f(0x18)],
+                dir: [f(0x20), f(0x24), f(0x28)],
+                colour: [f(0x30), f(0x34), f(0x38), f(0x3c)],
+                r0: f(0x40),
+                radius: f(0x44),
+                outer: f(0x48),
+                inner: f(0x4c),
                 falloff: falloff?,
             }),
             2 => Some(Light::Directional {
@@ -86,6 +102,76 @@ pub fn falloff_table(exponent: f32) -> [f32; 16] {
 pub struct LitLight<'a> {
     pub light: &'a Light,
     pub vis: Option<&'a [u8]>,
+}
+
+/// A spot light as the input job prepares it (0x1401ebef0): the distance
+/// falloff as a point light's, and a 33-entry table of the cone (entry 0
+/// zero, entry i the value at cos = outer + (i − 1)·step, step = (1 −
+/// outer)/31: ((x − outer)/(inner − outer))² inside the inner cone's edge,
+/// else 1), indexed without interpolation.
+struct SpotPrep {
+    k: f32,
+    table: [[f32; 2]; 17],
+    cone: [f32; 33],
+    inv_step: f32,
+    bias: f32,
+}
+
+fn prep_spot(r0: f32, radius: f32, outer: f32, inner: f32, falloff: &[f32; 16]) -> SpotPrep {
+    let co = libm::cosf(outer * 0.5);
+    let ci = libm::cosf(inner * 0.5);
+    let step = crate::sse::max((1.0 - co) * (1.0 / 31.0), 0.001);
+    let inv_range = 1.0 / crate::sse::max(ci - co, 0.001);
+    let inv_step = 1.0 / step;
+    let mut cone = [0f32; 33];
+    let mut x = co;
+    for c in cone.iter_mut().skip(1) {
+        *c = if x < ci {
+            let t = (-co + x) * inv_range;
+            t * t
+        } else {
+            1.0
+        };
+        x += step;
+    }
+    let mut table = [[0f32; 2]; 17];
+    for i in 0..15 {
+        table[i] = [falloff[i], falloff[i + 1]];
+    }
+    table[15] = [falloff[15], falloff[15]];
+    table[16] = [falloff[15], falloff[15]];
+    SpotPrep { k: if radius > r0 { 1.0 / (radius - r0) } else { 1.0 }, table, cone, inv_step, bias: inv_step * -co + 1.0 }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn eval_spot(l: &LitLight, pos: &[f32; 3], dir: &[f32; 3], colour: &[f32; 4], r0: f32, sp: &SpotPrep, g: &Group, acc: &mut [f32; 4]) {
+    let nib = match l.vis {
+        Some(v) => v.get(g.index >> 1).copied().unwrap_or(0xff) >> (4 * (g.index & 1)),
+        None => 0xff,
+    };
+    let sd = [dir[0] * sp.inv_step, dir[1] * sp.inv_step, dir[2] * sp.inv_step];
+    let mut lane = [0f32; 4];
+    for p in 0..4 {
+        let dx = g.x[p] - pos[0];
+        let dy = g.y[p] - pos[1];
+        let dz = g.z[p] - pos[2];
+        let d2 = (dy * dy + dx * dx) + dz * dz;
+        let inv = 1.0 / d2.sqrt();
+        let a = ((sd[1] * dy + sd[0] * dx) + sd[2] * dz) * inv + sp.bias;
+        let ai = crate::sse::min(32.0, crate::sse::max(0.0, a)) as i32;
+        let cone = sp.cone[ai.clamp(0, 32) as usize];
+        let u = crate::sse::max(0.0, inv * d2 - r0) * sp.k;
+        let f = crate::sse::max(crate::sse::min(FALLOFF_B / (u * u + FALLOFF_A), 16.0), 0.0);
+        let i = (f as i32).clamp(0, 16) as usize;
+        let t = sp.table[i];
+        let fall = (t[1] - t[0]) * (f - i as f32) + t[0];
+        let ndl = crate::sse::max(((g.n[1] * dy + g.n[0] * dx) + g.n[2] * dz) * inv, 0.0);
+        lane[p] = if nib & (1 << p) != 0 { ndl * cone * fall } else { 0.0 };
+    }
+    let s = lanes_sum_quarter(lane);
+    for c in 0..4 {
+        acc[c] += s * colour[c];
+    }
 }
 
 fn lanes_sum_quarter(v: [f32; 4]) -> f32 {
@@ -178,6 +264,13 @@ pub fn direct_input_lighting(iw: &InputWorkspace, lights: &[LitLight], incident:
             _ => None,
         })
         .collect();
+    let spots: Vec<Option<SpotPrep>> = lights
+        .iter()
+        .map(|l| match l.light {
+            Light::Spot { r0, radius, outer, inner, falloff, .. } => Some(prep_spot(*r0, *radius, *outer, *inner, falloff)),
+            _ => None,
+        })
+        .collect();
     let only_dir = lights.iter().all(|l| matches!(l.light, Light::Directional { .. }));
     for (c, out) in incident.iter_mut().enumerate().take(c_count) {
         let bx = o_boxes + 32 * c;
@@ -230,6 +323,12 @@ pub fn direct_input_lighting(iw: &InputWorkspace, lights: &[LitLight], incident:
             for (l, p) in lights.iter().zip(&prepared) {
                 if let (Light::Point { pos, colour, r0, .. }, Some((k, t))) = (l.light, p) {
                     eval_point(l, pos, colour, *r0, *k, t, &g, &mut a);
+                }
+            }
+            // spot lights last (0x1401f7380 after the point lights' 0x1401f3d90)
+            for (l, sp) in lights.iter().zip(&spots) {
+                if let (Light::Spot { pos, dir, colour, r0, .. }, Some(sp)) = (l.light, sp) {
+                    eval_spot(l, pos, dir, colour, *r0, sp, &g, &mut a);
                 }
             }
             for i in 0..4 {

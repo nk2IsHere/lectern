@@ -14,3 +14,4 @@ pub mod bounce;
 pub mod input;
 pub mod scene;
 pub mod ffi;
+pub mod probes;
