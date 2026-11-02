@@ -4,8 +4,8 @@ part of 'mixer.dart';
 /// A mixer's output before it meets a base value: the shown layers' value
 /// normalised to [coverage] (= 1 − what's left for the layers below), and the
 /// accumulated additive delta. A nested mixer enters its parent as [entries]
-/// (REPORT-chore-nesting.md §1: nested per-name mixers are entries of the
-/// parent's mixers under the resource controller).
+/// (nested per-name mixers are entries of the parent's mixers under the
+/// resource controller).
 class MixParts<T> {
   MixParts._(
     this.hasMain,
@@ -22,9 +22,8 @@ class MixParts<T> {
   double coverage;
 
   /// What this mixer leaves of the additive layers below it, the product of
-  /// its groups' masks (out.additiveMix = grpAddMin · remAdd,
-  /// REPORT-transform-values): as an outer entry it masks the outer mixer's
-  /// lower additive layers too.
+  /// its groups' masks (out.additiveMix = grpAddMin · remAdd): as an outer
+  /// entry it masks the outer mixer's lower additive layers too.
   double additiveMix;
 
   T? get main => _main;
@@ -82,16 +81,15 @@ class MixParts<T> {
   }
 }
 
-/// Mixes one value's entries (§6, PROVEN for floats at 0x926aa0; INFERRED for
-/// other types):
+/// Mixes one value's entries (traced for floats, [INF] for other types; see
+/// formats/telltale/chore-mixing.md, "Priority mixers and bone groups"):
 /// - entries under 1e-5 weight are dropped; the rest group by priority, highest
-///   first, ties in insertion order (0x6b3680);
+///   first, ties in insertion order;
 /// - a group is Σ(wᵢ/Σw)·vᵢ with weight W = min(1, max wᵢ); groups are taken
 ///   highest first until the running maximum weight exceeds 0.99999, then
 ///   combined bottom-up: the lowest group is the base and each higher group
-///   lerps in by W / maxW; the output weight (coverage) is maxW (combine
-///   0x9ed2d0, REPORT-transform-values §3). A chore faded to w scales its
-///   output, not its groups' relative weights;
+///   lerps in by W / maxW; the output weight (coverage) is maxW. A chore
+///   faded to w scales its output, not its groups' relative weights;
 /// - additive entries add aᵢ·wᵢ·remA, where each group scales remA for the
 ///   groups below it by min(1 − (1 − additiveMixᵢ)·wᵢ).
 MixParts<T> mixParts<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
@@ -172,8 +170,8 @@ MixParts<T> mixPartsGeneral<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
   // The priority groups as [start, end) runs of [sorted].
   final n = sorted.length;
   // The groups, highest first, until the running maximum weight is full
-  // (AnimationMixer 0x9ed610's stop test); each a normalised weighted sum
-  // at its largest weight (blendGroup 0x9ecb30).
+  // (the AnimationMixer's stop test); each a normalised weighted sum at its
+  // largest weight (blendGroup).
   final shown = <(T, double)>[];
   var maxW = 0.0;
   for (var start = 0, end = 0; start < n; start = end) {
@@ -208,7 +206,7 @@ MixParts<T> mixPartsGeneral<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
     maxW = math.max(maxW, w);
     if (maxW > 0.99999) break;
   }
-  // combine (0x9ed2d0): the lowest group is the base; each higher group
+  // combine: the lowest group is the base; each higher group
   // lerps in by its weight / the maximum; the output weight is the maximum.
   T? mixed;
   if (shown.isNotEmpty) {
@@ -251,14 +249,14 @@ MixParts<T> mixPartsGeneral<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
   );
 }
 
-/// The String/bool mixer (0x92c5d0 / 0x9253d0): per priority group the last
+/// The String/bool mixer: per priority group the last
 /// kept entry's value at the group's largest weight; additive values never
 /// show; a group above 0.99999 stops the walk. The pick is the highest group
 /// whose weight is at least half the largest, else the lowest group walked.
 MixParts<T> _stepParts<T>(List<MixEntry<T>> sorted, MixOps<T> ops) {
   final top = ops is StepOps<T> && ops.topGroup;
   // The groups (value, weight) in scratch arrays, and no closure or
-  // iterator (perf4: this ran per stepped key per layer each frame).
+  // iterator (perf: this runs per stepped key per layer each frame).
   var gv = _stepValues, gw = _stepWeights;
   var n = 0;
   T? value;
@@ -339,8 +337,8 @@ T finishMix<T>(MixParts<T> parts, T base, MixOps<T> ops) {
 }
 
 /// [finishMix] without the additive part: the blended absolute value (what
-/// SklNode::Update stores as "current" before the additive layer, 0x68cd07;
-/// the look-at's stage 0 reads it).
+/// SklNode::Update stores as "current" before the additive layer; the
+/// look-at's stage 0 reads it).
 T finishMain<T>(MixParts<T> parts, T base, MixOps<T> ops) {
   if (ops.stepped) return parts.hasMain ? parts._main as T : base;
   if (!parts.hasMain) return base;

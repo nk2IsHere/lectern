@@ -147,11 +147,10 @@ void main() {
       expect(i.bindings.map((b) => b.index), [1]);
     });
 
-    // AddResources (0x6ed1a0 at 0x6ed262 → 0x853bb0/0x854b60): a resource
-    // whose `Chore Resource- Enabled Rule` isn't empty (0x8459b0) and tests
-    // false (Rule::TestConditions 0x845c40) is skipped (0x6ed7bf);
-    // CreateAgents (0x7dd560, 0x7dd646–0x7dd665) does the same for an
-    // agent's mAgentEnabledRule. Nested instances use their root's test.
+    // A resource whose `Chore Resource- Enabled Rule` isn't empty and tests
+    // false is skipped, and an agent's mAgentEnabledRule likewise; nested
+    // instances use their root's test (see formats/telltale/chore.md,
+    // "Runtime basics").
     group('enabled rules', () {
       final told = rule([('logic_game', 'aa1d549e1dba68cc', 'bool', false)]);
       Map<String, Object?> gated(Map<String, Object?> r) => resource(

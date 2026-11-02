@@ -7,7 +7,8 @@ import '../mix/path_blocking.dart';
 import 'curve.dart';
 import 'symbol.dart';
 
-/// Handle type CRCs of chore resources (docs/formats/narrative.md "Chore").
+/// Handle type CRCs of chore resources (see formats/telltale/chore.md,
+/// "Resource kinds").
 abstract final class TypeCrc {
   static const animation = '774cfa08ca715d06';
   static const chore = '72b05ee52ab65857';
@@ -31,8 +32,8 @@ enum ResourceKind {
   /// `mbIsAgentResource` with flags 0x10: the `absoluteNode` mover track.
   blocking,
 
-  /// `mbIsAgentResource` with flags 0x800 (`<agent> path blocking`, built
-  /// at 0x6f5160): a walk path ([ResourceData.paths]) at priority 90000.
+  /// `mbIsAgentResource` with flags 0x800 (`<agent> path blocking`): a walk
+  /// path ([ResourceData.paths]) at priority 90000.
   pathBlocking,
   other,
 }
@@ -89,8 +90,8 @@ class Control {
   /// The value name's Symbol (16 hex), whether or not [name] is resolved.
   final String crc;
 
-  /// The value's `mFlags`: the top byte is its kind, 0x10000 additive
-  /// (research/2026-10-10/sp3/REPORT-mouth-mixing.md §6).
+  /// The value's `mFlags`: the top byte is its kind, 0x10000 additive (see
+  /// formats/telltale/chore-values.md, "Value kinds").
   final int flags;
 
   bool get additive => flags & 0x10000 != 0;
@@ -99,7 +100,8 @@ class Control {
   /// 5 property, 7 targeted `absoluteNode` (never reaches agents), 33+ audio.
   int get kind => (flags >>> 24) & 0xFF;
 
-  /// Flag 0x1: parked by the mixer (0x6b3710).
+  /// Flag 0x1: parked by the mixer (see formats/telltale/chore-mixing.md,
+  /// "The list order of a mixer").
   bool get disabled => flags & 0x1 != 0;
 
   late final List<Curve<double>>? _translation = type != 'Transform'
@@ -134,15 +136,9 @@ class Control {
         ];
 
   /// Whether this is a vector-valued control (Color, Vector2/3/4): float
-  /// channels, each sampled and mixed by the float rules. The exe
-  /// interpolates `KeyframedValue<Vector3>` between keys as it does floats
-  /// and a Transform's translation: Ep106 `obj_paintingRabbit`'s `Render
-  /// Axis Scale` (keys 2 → 1 over 2.679–5.672 s of
-  /// env_creepyMansionInterior_branches_working_cs_Enter_10) reads 1.99009,
-  /// 1.74335, 1.51306, 1.24987, 1.14130 at the moments where its
-  /// `absoluteNode` translation has gone the same fraction of its way
-  /// [ORACLE 2026-11-01, Wine oracle, ep106c]. Until then the port stepped
-  /// every non-float, non-Color value, so the painting stayed at scale 2.
+  /// channels, each sampled and mixed by the float rules, as the exe
+  /// interpolates `KeyframedValue<Vector3>` [ORACLE ep106
+  /// obj_paintingRabbit Render Axis Scale].
   bool get isColor => _colors != null;
 
   /// A vector control at [t] (Color: [r, g, b, a]; Vector3: [x, y, z]), each
@@ -153,12 +149,12 @@ class Control {
     return [for (final c in cs) c.evalFloat(t)];
   }
 
-  /// A Transform control at [t] (`KeyframedValue<Transform>`, 0x5bdde0):
-  /// ends hold; a linear segment (lo linear, hi stepped or linear) lerps
-  /// translation and slerps rotation (not renormalised); a stepped lo holds;
-  /// anything else is uniform Catmull-Rom, with translation by the float rules
-  /// and rotation by the nlerp pyramid. Null when empty
-  /// (REPORT-transform-values.md §1).
+  /// A Transform control at [t] (`KeyframedValue<Transform>`): ends hold; a
+  /// linear segment (lo linear, hi stepped or linear) lerps translation and
+  /// slerps rotation (not renormalised); a stepped lo holds; anything else is
+  /// uniform Catmull-Rom, translation by the float rules and rotation by the
+  /// nlerp pyramid. Null when empty (see formats/telltale/chore-values.md,
+  /// "`KeyframedValue<Transform>`").
   Trs? transformAt(double t) {
     final tc = _translation;
     if (tc == null || values.isEmpty) return null;
@@ -170,8 +166,8 @@ class Control {
     if (lo >= keys.length - 1) return Trs(rot(lo), translation);
     final hi = lo + 1;
     final span = keys[hi].time - keys[lo].time;
-    // A gap of at most 1e-4 s holds the earlier key (0x7d4ba8 computes its
-    // 1/(next − time) as 0, as for floats).
+    // A gap of at most 1e-4 s holds the earlier key (its 1/(next − time) is
+    // taken as 0, as for floats).
     final u = (span <= keyGapEpsilon ? 0.0 : (t - keys[lo].time) / span).clamp(
       0.0,
       1.0,
@@ -222,11 +218,7 @@ class Control {
   /// A LocationInfo control at [t]: between two keys on the same agent and
   /// node the local transform is interpolated by the Transform rules
   /// ([transformAt]); across an attachment change, and outside the keys, it
-  /// steps [ORACLE 2026-10-24, harness, Ep102 ForestTile
-  /// `env_forestTile_cs_Enter_60`: obj_bowA's local rotation eases 7.5,
-  /// 7.3, 6.6, 5.3, 3.5, 1.2, 0 degrees a frame (1/60 s) into the flat key
-  /// at 5.096 on Jesse's wrist_R; the port had held the 4.953 key and
-  /// jumped 48 degrees at 5.096 (run 20261022-111436 dump 3)].
+  /// steps [ORACLE ep102 ForestTile env_forestTile_cs_Enter_60].
   Object? locationAt(double t) {
     final lc = _locationTransforms;
     final keys = values.keys;
@@ -296,16 +288,16 @@ class ResourceData {
   final Map<String, double> groupInclude;
   final Map<String, Control> controls;
 
-  /// [controls]' values in order, for the per-frame walks (perf4: iterating
-  /// the map's values allocated an iterable and an iterator each time).
+  /// [controls]' values in order, for the per-frame walks (perf: iterating
+  /// the map's values allocates an iterable and an iterator each time).
   late final List<Control> controlList = controls.values.toList(
     growable: false,
   );
 
   /// The control animation's `SkeletonPoseValue`s (kind 8): per-bone poses
-  /// that enter the agent's skeleton pose mixer at this resource's priority
-  /// (0x7df970 → 0x690db0). Kept apart from [controls] (not keyframed; every
-  /// S1 one is named `SkeletonPose`).
+  /// that enter the agent's skeleton pose mixer at this resource's priority.
+  /// Kept apart from [controls] (not keyframed; every S1 one is named
+  /// `SkeletonPose`).
   final List<SkeletonPoseControl> poses;
 
   /// The control animation's `CompressedPathBlockingValue`s (kind 4,
@@ -313,8 +305,7 @@ class ResourceData {
   /// blocking agent resources (mFlags 0x800, named `<agent> path blocking`)
   /// and on chore resources embedding an empty `<chore>_<agent>_Loco.chore`
   /// (mFlags 0, an empty `Time` track). They reach the agent's Mover
-  /// through their own per-name mixer (0x7df970 → 0x7da840; REPORT-
-  /// compressed-path-blocking §3). Kept apart from [controls] (not plain
+  /// through their own per-name mixer. Kept apart from [controls] (not plain
   /// keyframed values).
   final List<PathBlockingControl> paths;
 
@@ -326,25 +317,25 @@ class ResourceData {
   final List<String> propertyParents;
 
   /// The control animation's kind-7 `absoluteNode`: the targeted-blocking
-  /// frame T that wraps this resource's non-additive clip movers (T ∘ clip,
-  /// BlockingValue 0x9e5110; research/2026-10-11/sp3f REPORT-blocking-movers).
-  /// Kept apart from [controls], where it would collide with a kind-4
-  /// `absoluteNode` by name.
+  /// frame T that wraps this resource's non-additive clip movers (T ∘ clip;
+  /// see formats/telltale/chore-values.md, "Clip movers and targeted
+  /// blocking"). Kept apart from [controls], where it would collide with a
+  /// kind-4 `absoluteNode` by name.
   final Control? targetedBlocking;
 
   /// `Chore Resource- Targeted Blocking Agent Names` (a0cdef2c704c1f56): a
   /// stepped u64 track; T applies only where it equals the agent's parent
-  /// symbol (0x9e4e90).
+  /// symbol.
   final Control? targetingNames;
 
   /// `mBlocks` as (mStartTime, mEndTime) in chore time: when a sound resource
-  /// triggers (REPORT-bridge.md §2).
+  /// triggers.
   final List<(double, double)> blocks;
 
-  /// Each control value's `GetMaxTime` (vtable slot 3): a keyframed value's
-  /// last sample time, 0 without samples (0x5bcf30, 0x5bee80 — also a
-  /// CompressedPathBlockingValue's base samples); a SkeletonPoseValue 0
-  /// (0xa05cd0). (Values the mirror keys by name collapse to one.)
+  /// Each control value's `GetMaxTime`: a keyframed value's last sample time,
+  /// 0 without samples (also a CompressedPathBlockingValue's base samples); a
+  /// SkeletonPoseValue 0 (see formats/telltale/chore.md, "Chore length").
+  /// (Values the mirror keys by name collapse to one.)
   Iterable<double> get valueMaxTimes sync* {
     double last(Control c) => c.values.isEmpty ? 0 : c.values.keys.last.time;
     for (final c in controls.values) {
@@ -359,9 +350,10 @@ class ResourceData {
     }
   }
 
-  /// `KeyframedValue<T>::AddSample` (0x769fb0) on the control value named
-  /// [name] (found by Symbol, any type; 0x568c80), created as a [type]
-  /// value with [newFlags] when missing (`ChoreAddAttachmentKey`). The key
+  /// `KeyframedValue<T>::AddSample` on the control value named [name] (found
+  /// by Symbol, any type), created as a [type] value with [newFlags] when
+  /// missing (`ChoreAddAttachmentKey`; see formats/telltale/chore-values.md,
+  /// "Adding samples"). The key
   /// goes in time order; tangent 0 becomes 2. Equal times keep insertion
   /// order (the exe's insertion sort below 33 samples; above, std::sort).
   void addSample(
@@ -397,10 +389,10 @@ class ResourceData {
   }
 
   /// `Chore Resource- Enabled Rule` (`eb5c378a30aab3cc`), the `Rule`'s typed
-  /// mirror, when it isn't empty: AddResources (0x6ed1a0 at 0x6ed262 →
-  /// 0x853bb0/0x854b60) skips the resource at instancing when
-  /// `Rule::TestConditions` (0x845c40) is false (0x6ed7bf). Null for an
-  /// empty rule (0x8459b0: conditions and actions deep-empty), never tested.
+  /// mirror, when it isn't empty: AddResources skips the resource at
+  /// instancing when `Rule::TestConditions` is false. Null for an empty rule
+  /// (conditions and actions deep-empty), never tested (see
+  /// formats/telltale/chore.md, "Runtime basics").
   late final Map<String, Object?>? enabledRule = nonEmptyRule(
     properties['Chore Resource- Enabled Rule'] ??
         properties['eb5c378a30aab3cc'],
@@ -425,13 +417,13 @@ class AgentData {
   final String name;
   final List<int> resources;
 
-  /// `mAgentEnabledRule` (the `Rule`'s typed mirror) when it isn't empty
-  /// (0x8459b0): CreateAgents (0x7dd560, 0x7dd646–0x7dd665) instances the
-  /// agent only when `Rule::TestConditions` (0x845c40) is true.
+  /// `mAgentEnabledRule` (the `Rule`'s typed mirror) when it isn't empty:
+  /// CreateAgents instances the agent only when `Rule::TestConditions` is
+  /// true.
   final Map<String, Object?>? enabledRule;
 
-  /// `mFlags`: 4 keeps the agent without a scene match (0x7de0fe); 2 exempts
-  /// its non-skeletal values from resource-group includes (0x7e04fe).
+  /// `mFlags`: 4 keeps the agent without a scene match; 2 exempts its
+  /// non-skeletal values from resource-group includes.
   final int flags;
 
   /// The agent's `mAttachment`, when `mbDoAttach` is set.
@@ -469,7 +461,7 @@ class Attachment {
 List<double> _doubles(Object? v) =>
     (v as List).cast<num>().map((x) => x.toDouble()).toList();
 
-/// A chore from the slice's typed JSON (SP2a mirror).
+/// A chore from the slice's typed JSON mirror.
 class ChoreData {
   ChoreData._(this.name, this.flags, this.length, this.resources, this.agents)
     : fileLength = length {
@@ -485,8 +477,8 @@ class ChoreData {
   /// resource with mFlags & 0x1000 whose mResName is [crc]. Master cuts
   /// reference sibling cuts this way (mFlags 0x2000, no file, no embedded
   /// chore). The exe registers named embedded chores in the object cache by
-  /// mResName at load [EXE 0x854f57–0x854fea]; that the master cut's handle
-  /// resolves through it is INFERRED (REPORT-montage-bugs S1).
+  /// mResName at load; that the master cut's handle resolves through it is
+  /// [INF] (see formats/telltale/chore.md, "Master cuts").
   ChoreData? cutNamed(String crc) {
     var root = this;
     for (var o = owner; o != null; o = o.owner) {
@@ -505,7 +497,7 @@ class ChoreData {
     return search(root);
   }
 
-  /// Chore `mFlags & 8`: hold the last frame at the end (REPORT-chores §1).
+  /// Chore `mFlags & 8`: hold the last frame at the end.
   bool get endPause => flags & 8 != 0;
 
   /// Whether an agent of this chore, or of a chore its resources embed
@@ -540,12 +532,11 @@ class ChoreData {
     return out;
   }
 
-  /// `Chore::GetMasterCut` (0x6ec000), which `Chore::Play` runs: the first
-  /// resource with mFlags & 0x4000 (master cut; mbEnabled is not tested) —
-  /// its embedded chore — else this chore. A cut chore (mFlags & 0x40) would
-  /// redirect to its owner; a file's root chore plays as itself
-  /// (research/2026-10-11/sp3f/REPORT-opening.md §3). The String is a
-  /// problem when a 0x4000 resource has no embedded chore.
+  /// `Chore::GetMasterCut`, which `Chore::Play` runs: the first resource with
+  /// mFlags & 0x4000 (master cut; mbEnabled is not tested) — its embedded
+  /// chore — else this chore. A cut chore (mFlags & 0x40) would redirect to
+  /// its owner; a file's root chore plays as itself. The String is a problem
+  /// when a 0x4000 resource has no embedded chore.
   (ChoreData, String?) get masterCut {
     for (final r in resources) {
       if (r.flags & 0x4000 == 0) continue;
@@ -569,7 +560,7 @@ class ChoreData {
   final List<ResourceData> resources;
   final List<AgentData> agents;
 
-  /// `Chore::GetComputedLength` (0x6eba10): the latest of every enabled
+  /// `Chore::GetComputedLength`: the latest of every enabled
   /// resource's last block end (`mBlocks` +0x94, only the last block) and
   /// its control values' max times ([ResourceData.valueMaxTimes]), from 0.
   double get computedLength {
@@ -586,7 +577,7 @@ class ChoreData {
     return len;
   }
 
-  /// `Chore::SetLength` (0x6ebb00, `ChoreSetLength`): [len] > 0 is the
+  /// `Chore::SetLength` (`ChoreSetLength`): [len] > 0 is the
   /// length; −2 the computed length; any other value (≤ 0, NaN) the larger
   /// of the old and the computed length.
   void setLength(double len) {
@@ -601,7 +592,7 @@ class ChoreData {
     if (old > computed) length = old;
   }
 
-  /// `Chore::FindAgent` (0x6eb6c0): the index of the agent whose name
+  /// `Chore::FindAgent`: the index of the agent whose name
   /// Symbol is [name]'s (case-insensitive), or −1.
   int findAgent(String name) {
     final crc = symbolKey(name);
@@ -611,9 +602,8 @@ class ChoreData {
     return -1;
   }
 
-  /// The first resource whose `mResName` is [name]'s Symbol (0x6eb8b0): an
-  /// agent's properties resource is named after the agent
-  /// (`ChoreAgent` 0x6f4b60).
+  /// The first resource whose `mResName` is [name]'s Symbol: an agent's
+  /// properties resource is named after the agent (`ChoreAgent`).
   ResourceData? resourceNamed(String name) {
     final crc = symbolOf(name);
     for (final r in resources) {
@@ -623,9 +613,8 @@ class ChoreData {
   }
 
   /// A chore with no agents and no resources, built at run time (a dialog
-  /// Exchange's generated chore, 0x96ddc0: `Chore` ctor 0x6ecb10, then
-  /// `SetLength(100)` and `SetLength(-1)` (the computed length, 0 with no
-  /// resources)).
+  /// Exchange's generated chore: the `Chore` ctor, then `SetLength(100)` and
+  /// `SetLength(-1)`, the computed length, 0 with no resources).
   factory ChoreData.empty(String name) => ChoreData._(name, 0, 0, [], []);
 
   /// Loads a chore JSON; a missing or malformed file is a [FormatException]
@@ -675,8 +664,8 @@ class ChoreData {
   }
 }
 
-/// [rule] (a `Rule`'s typed mirror) unless it is empty as 0x8459b0 tests
-/// it: its conditions and actions both deep-empty (no items in the group or
+/// [rule] (a `Rule`'s typed mirror) unless it is empty as the exe tests it:
+/// its conditions and actions both deep-empty (no items in the group or
 /// any nested group). Null for an empty rule or a non-Rule value.
 Map<String, Object?>? nonEmptyRule(Object? rule) {
   if (rule is! Map<String, Object?> || rule[r'$type'] != 'Rule') return null;

@@ -6,8 +6,7 @@ import '../clip/quat.dart';
 import '../model/model.dart';
 
 /// One `CompressedPathBlockingValue::CompressedPathInfoKey` sample: whom the
-/// walker faces from [time] on, and how fast it turns
-/// (research/2026-10-14/REPORT-compressed-path-blocking.md §1).
+/// walker faces from [time] on, and how fast it turns.
 class PathInfoKey {
   const PathInfoKey({
     required this.time,
@@ -21,7 +20,7 @@ class PathInfoKey {
   final double time;
 
   /// `mTangentMode` (0 is taken as 2 when the exe builds its two-key
-  /// interpolator, 0x850258).
+  /// interpolator).
   final int tangent;
 
   /// `mFocusAgentName` / `mFocusAgentBoneName`: names, or 16 hex when the
@@ -29,31 +28,31 @@ class PathInfoKey {
   /// key has none (168/168).
   final String? focusAgent, focusBone;
 
-  /// `mFocusAgentOffset`, in the focus node's frame (0x84f0fd).
+  /// `mFocusAgentOffset`, in the focus node's frame.
   final List<double> focusOffset;
 
   /// `mfDampingFactor` (per second; 12.5 on every S1 key and the default
-  /// when there are none, 0xc42ee4).
+  /// when there are none).
   final double damping;
 }
 
-/// The world a path value reads while it evaluates (0x84f9b0, 0x84ee80): the
-/// receiving agent's node and Mover, and focus agents. [ChoreEngine.pathWorld]
+/// The world a path value reads while it evaluates: the receiving agent's
+/// node and Mover, and focus agents. [ChoreEngine.pathWorld]
 /// supplies it; without one the engine assumes unparented agents and tracks
 /// the Mover rotation itself.
 abstract interface class PathWorld {
   /// [agent]'s node as (local, world) when the value evaluates (last
   /// frame's: the Mover writes this frame's after the mix); null when the
-  /// scene has no such agent or it has no node (0x84fa0f: no output).
+  /// scene has no such agent or it has no node (then no output).
   (PathTransform, PathTransform)? node(String agent);
 
   /// The rotation [agent]'s Mover holds after its last absolute mix
-  /// (Mover+0x30, 0x8500af); null: none yet.
+  /// (Mover+0x30); null: none yet.
   List<double>? moverRotation(String agent);
 
   /// The world transform of [agent]'s node, or of its [bone] (a name or
-  /// Symbol) when that is given and found (0x84ef57, 0x84f1aa); null when
-  /// the scene has no such agent.
+  /// Symbol) when that is given and found; null when the scene has no such
+  /// agent.
   PathTransform? focus(String agent, String? bone);
 }
 
@@ -64,8 +63,8 @@ typedef PathTransform = ({List<double> rotation, List<double> translation});
 /// the chore editor's walk path (`pathDistanceNode`, kind 4, flags
 /// 0x4080100). It is a `KeyframedValue<Transform>` (the path, baked at
 /// 30 fps) that faces the agent along the path (or toward a focus agent)
-/// with a damped turn (`ComputeValue` 0x84f9b0, vtable 0xc43cbc slot 8;
-/// research/2026-10-14/REPORT-compressed-path-blocking.md §2).
+/// with a damped turn (see formats/telltale/chore-values.md,
+/// "`CompressedPathBlockingValue`").
 class PathBlockingControl {
   PathBlockingControl(this.path, this.keys, this.agent);
 
@@ -122,22 +121,22 @@ class PathBlockingControl {
   int get kind => path.kind;
   bool get disabled => path.disabled;
 
-  /// No path samples: the value writes nothing (0x84f9df).
+  /// No path samples: the value writes nothing.
   bool get isEmpty => path.values.isEmpty;
 
-  /// The Telltale damping default (0xc42ee4).
+  /// The Telltale damping default.
   static const defaultDamping = 12.5;
 
-  /// The value at [t] (0x84f9b0), or null when it writes nothing (no path
-  /// samples; [node] null):
-  /// - (Q, T) = the path at [t] (0x5bdde0);
+  /// The value at [t], or null when it writes nothing (no path samples;
+  /// [node] null):
+  /// - (Q, T) = the path at [t];
   /// - Q' = the facing at [t] from Q's forward (+Z) and the info keys
   ///   ([facing]), with their damping D;
   /// - T += Q'·(conj(Qw)·(Tl − Tw)) for the agent's node (local, world)
   ///   [node] (0 for an unparented node);
   /// - Q = normalise(slerp([previous], Q', f)), f = [dt]·D, or 1 when that
-  ///   exceeds 1 (0x8500eb..0x8501c9). [previous] is the Mover's rotation
-  ///   after its last absolute mix; [dt] the frame's (0xdd3cec).
+  ///   exceeds 1. [previous] is the Mover's rotation after its last
+  ///   absolute mix; [dt] the frame's.
   PathTransform? evaluate(
     double t, {
     required (PathTransform, PathTransform)? node,
@@ -150,7 +149,7 @@ class PathBlockingControl {
     if (base == null) return null;
     final forward = qrotate(base.rotation, const [0, 0, 1]);
     final (q, damping) = facing(t, base.translation, forward, focus: focus);
-    // The parent correction (0x84fd77..0x84ff5f): only its translation
+    // The parent correction: only its translation
     // survives; its rotation is overwritten by the damped facing.
     final (local, world) = node;
     final wq = world.rotation;
@@ -170,15 +169,14 @@ class PathBlockingControl {
     );
   }
 
-  /// Q' and its damping at [t] for a walker at [position] heading [forward]
-  /// (0x84f6b0):
+  /// Q' and its damping at [t] for a walker at [position] heading [forward]:
   /// - no info keys: lookRotation([forward]) (not normalised first), 12.5;
   /// - otherwise the key at or before [t] (the first before them all, the
   ///   last after) gives the damping. Before the first key, at or after
   ///   the last, or when the next key is within 1e-6 s or faces within
   ///   0.001 per component, it faces as that key alone; else the two keys'
   ///   facings interpolate as a two-key `KeyframedValue<Quaternion>`
-  ///   (0x84b750, never reached by S1 data).
+  ///   (never reached by S1 data).
   (List<double>, double) facing(
     double t,
     List<double> position,
@@ -191,7 +189,7 @@ class PathBlockingControl {
         defaultDamping,
       );
     }
-    // 0x84af80: the last key at or before t, else the first.
+    // The last key at or before t, else the first.
     var lo = 0;
     for (var i = 1; i < keys.length && keys[i].time <= t; i++) {
       lo = i;
@@ -214,7 +212,7 @@ class PathBlockingControl {
     return (_twoKeys(k0, q0, k1, q1, t), k0.damping);
   }
 
-  /// One key's facing (0x84ee80): toward the focus agent's node (or bone)
+  /// One key's facing: toward the focus agent's node (or bone)
   /// ∘ offset when it resolves, else along [forward] (normalised).
   List<double> _focusRotation(
     PathInfoKey k,
@@ -234,12 +232,10 @@ class PathBlockingControl {
     return lookRotation(dir) ?? const [0, 0, 0, 1];
   }
 
-  /// A fresh two-sample `KeyframedValue<Quaternion>` (0x84c0d0, samples by
-  /// 0x850240, evaluated at weight 1 by 0x84b750). INFERRED to follow the
-  /// `KeyframedValue<Transform>` rotation rules (0x84b750 has their
-  /// structure: 0x675b10 for linear, 0x677420 with reflected or mode-4/3
-  /// ends): a mode-2 lo with a mode-1/2 hi slerps, a mode-1 lo holds,
-  /// anything else is a Catmull-Rom.
+  /// A fresh two-sample `KeyframedValue<Quaternion>`, evaluated at weight 1.
+  /// [INF] It follows the `KeyframedValue<Transform>` rotation rules: a
+  /// mode-2 lo with a mode-1/2 hi slerps, a mode-1 lo holds, anything else
+  /// is a Catmull-Rom.
   static List<double> _twoKeys(
     PathInfoKey k0,
     List<double> q0,
@@ -263,8 +259,8 @@ class PathBlockingControl {
     return [v[0] * s, v[1] * s, v[2] * s];
   }
 
-  /// The rotation that faces +Z along [dir] (0x677d10): yaw = atan2(x, z),
-  /// pitch = −asin(y), no roll, as qY(yaw)·qX(pitch) normalised (0x675c90).
+  /// The rotation that faces +Z along [dir]: yaw = atan2(x, z),
+  /// pitch = −asin(y), no roll, as qY(yaw)·qX(pitch) normalised.
   /// Null when |dir| is outside [0.999999, 1.00000095] (the exe then leaves
   /// its output unwritten).
   static List<double>? lookRotation(List<double> dir) {

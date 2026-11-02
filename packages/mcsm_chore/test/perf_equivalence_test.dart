@@ -338,7 +338,7 @@ void _choreNames() {
   });
 }
 
-/// The mixer as it was before the perf pass (mixer.dart, 2026-10-14):
+/// The straightforward mixer, before its allocation-free rewrite:
 /// the reference [mixParts] must match.
 _Mix _referenceMix<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
   if (entries.length == 1 && entries[0].weight >= 1e-5) {

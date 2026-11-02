@@ -1,5 +1,5 @@
 // Property sets with parents, local overrides and deferred key callbacks
-// (REPORT-engine Q1e, Q4; KeyInfo::SetValue 0x42d160, flush 0x42d460).
+// (see formats/telltale/engine-api/properties.md).
 import 'dart:collection';
 import 'dart:typed_data';
 
@@ -16,7 +16,8 @@ part 'prop_value.dart';
 part 'property_store_snap.dart';
 
 /// Every property set by name, the pending-callback queue and the flush
-/// counter (`[0xdd97bc]`).
+/// counter (see formats/telltale/engine-api/properties.md, "Key callbacks
+/// and flushes").
 class PropertyStore {
   PropertyStore({Map<String, Object?>? Function(String file)? loadRecord})
     : _load = loadRecord ?? ((_) => null);
@@ -25,7 +26,7 @@ class PropertyStore {
   final _sets = <String, PropSet?>{};
   int _ids = 0;
 
-  // --- Replication (perf plan C2) -------------------------------------------
+  // --- Replication ----------------------------------------------------------
   bool _tracking = false;
   final _dirty = <PropSet>[];
 
@@ -141,8 +142,8 @@ class PropertyStore {
   /// [structClock]'s changes that can move another set's values: on a set
   /// some set inherits from. A change on a set nothing inherits from moves
   /// only that set's values, and the set waits in [takeStructLeaves]
-  /// instead (perf4: building a new agent's set, which every new view
-  /// does, made the world rescan every agent's Location Info).
+  /// instead (perf: building a new agent's set, which every new view
+  /// does, would make the world rescan every agent's Location Info).
   int sharedStructClock = 0;
   final _structLeaves = Set<PropSet>.identity();
 
@@ -167,7 +168,7 @@ class PropertyStore {
   /// Per watched key Symbol: bumped by every write or removal of that key
   /// in any set. With [structClock] unchanged, a set's resolved value of a
   /// watched key is the same as when both clocks last read the same
-  /// (the world's Location Info scan, the exe's key callback 0x4ebfa0).
+  /// (the world's Location Info scan, as the exe's key callback).
   final _watched = <int, KeyClock>{};
 
   /// Starts counting writes of [crc] ([keyClock]) and recording the sets
@@ -243,8 +244,8 @@ class PropertyStore {
     s.flags = (rec['flags'] as num?)?.toInt() ?? 0;
     fill(s, rec);
     // An embedded set's parent handle without a name is an anonymous handle
-    // (PropertySet::GetHandle 0x428f20): the inheriting copy of the parent
-    // prop's embedded set for the same key (MakeKeyLocal's pattern, INFERRED).
+    // (PropertySet::GetHandle): the inheriting copy of the parent prop's
+    // embedded set for the same key (MakeKeyLocal's pattern) [INF].
     for (final k in s.ownKeys) {
       final v = s.own(k)!;
       if (v.type != 'PropertySet' || v.value is! Map) continue;
@@ -326,7 +327,7 @@ class PropertyStore {
     if (_queued.add(s)) _pending.add(s);
   }
 
-  /// The flush (0x42d460): the counter advances; each queued set runs its
+  /// The flush: the counter advances; each queued set runs its
   /// dirty records' callbacks in insertion order, up to 10 rounds while
   /// re-dirtied; sets queued meanwhile run in this flush. [run] gets the set,
   /// the key and the callback.
@@ -366,9 +367,8 @@ class PropertyStore {
 
   /// `PropProcessCallbacks(set, 1)`: [flushSet] for [s] and every set that
   /// inherits from it, so a key written into a parent runs its children's
-  /// callbacks now (Scene::RestoreAgent's Location Info at 0x49cc0a reaches
-  /// the agent props' handler 0x4ebfa0 inside the call; INFERRED reading of
-  /// flag 1).
+  /// callbacks now (Scene::RestoreAgent's Location Info reaches the agent
+  /// props' handler inside the call) [INF reading of flag 1].
   void flushTree(
     PropSet s,
     void Function(PropSet set, int key, Object fn) run,

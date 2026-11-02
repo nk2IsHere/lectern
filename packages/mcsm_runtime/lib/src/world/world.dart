@@ -25,7 +25,7 @@ class MapAgentNodes implements AgentNodes {
   void removeAnchor(String agent) => _anchors.remove(lowerName(agent));
 }
 
-/// A sim world's changes for a replica (perf plan C2): attachments, poses
+/// A sim world's changes for a replica: attachments, poses
 /// and anchors by lower-cased agent name (null: gone).
 /// One agent's anchor for [AgentWorld.takeDelta]'s `visitAnchors`: its name,
 /// translation and rotation.
@@ -68,9 +68,9 @@ final class WorldDelta {
 typedef PropertyRead = Object? Function(String agent, String key);
 
 /// Each agent's placement as GameApp.exe keeps it, in the Telltale frame:
-/// the Mover anchor (the node's local transform in its parent's space,
-/// 0x7daf10), its parent (the scene's `Scene: Location Info`, then runtime
-/// attachments, 0x4ebfa0) and, for skeletal agents, the joint chain of the
+/// the Mover anchor (the node's local transform in its parent's space), its
+/// parent (the scene's `Scene: Location Info`, then runtime attachments)
+/// and, for skeletal agents, the joint chain of the
 /// last pose. The binding renders [local]; look-at reads [worldOf].
 class AgentWorld {
   AgentWorld(this.slice, {AgentNodes? nodes})
@@ -88,8 +88,8 @@ class AgentWorld {
   /// game session answers from its live scenes).
   late bool Function(String agent) agentExists = (a) => slice.agent(a) != null;
 
-  /// The agent's scene time scale (the Mover's dtS factor `[agent+0x54]+0x20`,
-  /// 0x7daf10; default 1; the game session answers from its scenes).
+  /// The agent's scene time scale (the Mover's dtS factor `[agent+0x54]+0x20`;
+  /// default 1; the game session answers from its scenes).
   double Function(String agent) timeScaleOf = (_) => 1;
 
   /// A snapshot of the world: attachments, last poses, the Movers' own
@@ -168,7 +168,7 @@ class AgentWorld {
     );
   }
 
-  // --- Replication (perf plan C2) -------------------------------------------
+  // --- Replication ----------------------------------------------------------
   final _sentLocation = <String, LocationInfo?>{};
   final _sentPoses = <String, Map<String, JointValue>>{};
   final _sentAbsolute = <String, Map<String, JointValue>>{};
@@ -181,7 +181,7 @@ class AgentWorld {
   ) {
     final out = <String, V?>{};
     // forEach, and the removed keys collected only when there are any
-    // (perf4: a MapEntry per agent and a copy of the keys each frame).
+    // (perf: no MapEntry per agent or copy of the keys each frame).
     now.forEach((key, value) {
       if (sent.containsKey(key) && same(sent[key] as V, value)) return;
       out[key] = value;
@@ -203,7 +203,7 @@ class AgentWorld {
   ///
   /// [visitAnchors] instead of [anchors]: calls its argument with each
   /// agent's name and anchor values (translation x, y, z; rotation x, y, z,
-  /// w), and only changed anchors become values (perf4: the same delta
+  /// w), and only changed anchors become values (perf: the same delta
   /// without a JointValue and two map entries per agent per frame).
   WorldDelta takeDelta({
     Map<String, JointValue?> anchors = const {},
@@ -328,7 +328,7 @@ class AgentWorld {
   /// Each agent's pose of the frame (the chore engine's [ChoreEngine.
   /// evaluatePoses], after [update] placed the nodes).
   void recordPoses(Map<String, AgentState> states) {
-    // forEach: no MapEntry per agent (perf4).
+    // forEach: no MapEntry per agent (perf).
     states.forEach((agent, s) {
       final key = lowerName(agent);
       _poses[key] = s.pose;
@@ -348,7 +348,7 @@ class AgentWorld {
   }
 
   /// A host applied [info] to [agent]'s node itself (its Location Info key
-  /// callback, 0x4ebfa0, ran): recorded as the current attachment so
+  /// callback ran): recorded as the current attachment so
   /// [update] doesn't apply the same info again over later moves.
 
   void noteLocation(String agent, LocationInfo info) {
@@ -396,7 +396,8 @@ class AgentWorld {
   /// last wrote (Mover+0x10). Absent while the node is the anchor.
   final _movers = <String, _MoverState>{};
 
-  /// This frame's Movers (0x7daf10): the relativeNode velocity integrated
+  /// This frame's Movers (see formats/telltale/chore-values.md, "The
+  /// Mover"): the relativeNode velocity integrated
   /// over [dt]; a re-base when something else moved the node since the
   /// Mover last wrote it (step 2); lerp/slerp toward the absolute mix by
   /// its weight, then its additive part, kept as the anchor (step 3); then
@@ -431,8 +432,8 @@ class AgentWorld {
     // then reads the same value against the same attachment unless the key
     // was written in its property chain ([written]) or its attachment was
     // recorded or forgotten here: only those and agents new to the scan are
-    // read (the exe applies a change in the key's callback, 0x4ebfa0,
-    // instead of polling). Agents don't affect each other's result.
+    // read (the exe applies a change in the key's callback instead of
+    // polling). Agents don't affect each other's result.
     final stamp = scanStamp?.call();
     final full =
         stamp == null ||
@@ -453,9 +454,10 @@ class AgentWorld {
       (_scanKeys[lowerName(agent)] ??= []).add(agent);
       var li = LocationInfo.parse(props(agent, 'Scene: Location Info'));
       if (li == null) return;
-      // An attachment agent that doesn't exist: 0x6d8de0 finds no node and
-      // 0x4ebfa0 detaches the node to the scene root (0x6b1fd0) with the
-      // info's transform.
+      // An attachment agent that doesn't exist: no node is found and the
+      // key callback detaches the node to the scene root with the info's
+      // transform (see formats/telltale/engine-api/properties.md, "Engine
+      // key callbacks from agent setup").
       if (li.attached && !agentExists(li.agent)) li = li.detached;
       final key = lowerName(agent);
       final was = _location.containsKey(key)
@@ -496,7 +498,7 @@ class AgentWorld {
       // An append-only list (Runtime.propertyAgentList): since the last
       // full pass every entry before [_viewedRead] is in [scanned] unless a
       // rescan took it out ([_rescanned]), so only those and the new
-      // entries can scan (perf4: thousands of views in an episode, walked
+      // entries can scan (perf: thousands of views in an episode, walked
       // twice a frame). Each agent's scan is its own, so the order doesn't
       // matter.
       final viewed = propertyAgents;
@@ -607,7 +609,7 @@ class AgentWorld {
     }
   }
 
-  /// Mover+0x10 against the node (0x7daf10 step 2): rotations exactly,
+  /// Mover+0x10 against the node (the Mover's step 2): rotations exactly,
   /// translations within |Δt|² < 1e-8.
   static bool _same(JointValue a, JointValue b) {
     final p = a.rotation, q = b.rotation;
@@ -704,7 +706,7 @@ class AgentWorld {
   static Matrix4 _matrix(JointValue v) =>
       Matrix4.compose(v.translation, v.rotation, Vector3(1, 1, 1));
 
-  /// Lerp translation, shortest-arc slerp rotation (0x675b10).
+  /// Lerp translation, shortest-arc slerp rotation (`Quaternion::Slerp`).
   static JointValue blend(JointValue a, JointValue b, double w) {
     final qa = a.rotation, qb = b.rotation;
     var c = qa.x * qb.x + qa.y * qb.y + qa.z * qb.z + qa.w * qb.w;

@@ -1,11 +1,11 @@
-// The director's-comments stripper (0x4375e0 → 0x64a840): "First Line" and
-// SubtitleGetText (REPORT-api-dialog §A).
+// The director's-comments stripper of "First Line" and SubtitleGetText (see
+// formats/telltale/engine-api/dialog.md, "Dialog bindings").
 
 /// `StripPairs([, ])`, then `StripPairs({, })`, then a trim of " \t\r\n".
 String stripDirections(String s) =>
     _trim(_stripPairs(_stripPairs(s, '[', ']'), '{', '}'));
 
-/// 0x434c70 with collapse: each `open…close` pair goes, with the spaces
+/// `StripPairs` with collapse: each `open…close` pair goes, with the spaces
 /// around it beyond one (none kept after a full stop).
 String _stripPairs(String s, String open, String close) {
   while (true) {

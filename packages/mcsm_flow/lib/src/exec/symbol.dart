@@ -1,7 +1,7 @@
 // Telltale Symbols: CRC-64/ECMA-182 (poly 0x42F0E1EBA9EA3693, init 0,
-// MSB-first, no final xor) of the ASCII-lowercased bytes (0x64a620,
-// REPORT-rules). The same as mcsm_chore's symbolOf, kept here so this package
-// depends on nothing of ours.
+// MSB-first, no final xor) of the ASCII-lowercased bytes (see
+// formats/telltale/archives.md, "TTA4 table"). The same as mcsm_chore's
+// symbolOf, kept here so this package depends on nothing of ours.
 import 'dart:convert';
 
 const int _poly = 0x42F0E1EBA9EA3693;

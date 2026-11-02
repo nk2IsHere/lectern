@@ -8,7 +8,7 @@ import 'package:test/test.dart';
 /// Walk paths (`CompressedPathBlockingValue`) in the engine: their own
 /// per-name mixer, which meets `absoluteNode` in the Mover at the chore's
 /// priority; evaluated at the owning chore's time; damped from the Mover's
-/// rotation. Expected values from research/2026-10-14/cpbv/ref.py.
+/// rotation. Expected values from an independent Python reference.
 void main() {
   late SliceFixture fx;
   setUp(() => fx = SliceFixture());
@@ -55,7 +55,7 @@ void main() {
     final e = ChoreEngine(SliceIndex(fx.path))..pathWorld = world;
     e.play(c);
     late Map<String, AgentState> s;
-    // The first step after play only starts the controller (0x5fdc61).
+    // The first step after play only starts the controller.
     for (var i = 0; i <= frames; i++) {
       e.advance(1 / 30);
       s = e.evaluate();

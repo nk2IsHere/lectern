@@ -1,4 +1,4 @@
-// Property sets in the typed mirror's shape (docs/formats/flow.md).
+// Property sets in the typed mirror's shape (docs/formats/port/flow.md).
 
 import 'ids.dart';
 

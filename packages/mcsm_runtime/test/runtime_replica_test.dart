@@ -1,4 +1,4 @@
-// A replica Runtime (perf plan C2): the UI isolate's copy of the sim's
+// A replica Runtime: the UI isolate's copy of the sim's
 // properties, fed by the sim store's deltas. Reads that would have made
 // views or agent sets in the sim are reported as touches, in order.
 import 'package:mcsm_chore/testing.dart';

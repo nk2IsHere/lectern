@@ -94,9 +94,9 @@ void main() {
     },
   );
 
-  // GetKeyInfo(flags 2) (0x42b150) finds the key in the set's own keys
-  // along the write targets, else creates it fresh in the last target
-  // (0x42af50); KeyInfo::SetValue (0x42d160) guards only an existing value.
+  // GetKeyInfo(flags 2) finds the key in the set's own keys along the write
+  // targets, else creates it fresh in the last target; KeyInfo::SetValue
+  // guards only an existing value.
   test('a write equal to an inherited value creates the local key and calls '
       'back; a second equal write is silent', () {
     final agent = store.agent('Reuben')..addParent(store.resource('mid.prop')!);
@@ -207,7 +207,7 @@ void main() {
         expect(calls, ['cb agent:hero 1000=7']);
         expect(agent.remove(kA), isTrue);
         expect(agent.get(kA)!.value, 1);
-        // PropertyRemove is RemoveKey (0x42c200) on the target: the agent's
+        // PropertyRemove is RemoveKey on the target: the agent's
         // key callbacks run with the inherited value (a dlog's
         // `PropertyRemove(AgentGetProperties(x), kIdleAnim)` restores the
         // class idle through the WalkAnimator's callback).
@@ -238,7 +238,7 @@ void main() {
     },
   );
 
-  // perf spec R3: change-only consumers (the look, the binding) key their
+  // Perf: change-only consumers (the look, the binding) key their
   // caches on these versions.
   group('versions', () {
     test('own writes, removals and parent changes bump; parents propagate; '
@@ -361,7 +361,7 @@ void main() {
     });
   });
 
-  // perf C1: lookups and versions walk the parents without allocating; a
+  // perf: lookups and versions walk the parents without allocating; a
   // parent cycle still terminates and finds keys anywhere on it.
   test('a parent cycle: get finds keys on it and misses terminate', () {
     final s = PropertyStore();

@@ -1,4 +1,5 @@
-// The executor's command queue (0x7cf200; REPORT-executor Q1–Q3).
+// The executor's command queue (see formats/telltale/dialog-runtime.md,
+// "Commands").
 import '../model/flow.dart';
 
 /// Command types: their priority and the executor flag that runs them.

@@ -2,7 +2,7 @@ import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_chore/testing.dart';
 import 'package:test/test.dart';
 
-/// T3Texture chore resources (kinds 0x10–0x1f, 0x6a71a0): PAMA's faces (on
+/// T3Texture chore resources (kinds 0x10–0x1f): PAMA's faces (on
 /// the fixture's skeleton-less Reuben).
 void main() {
   late SliceFixture fx;

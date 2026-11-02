@@ -56,7 +56,7 @@ void main() {
       rules.test(rule(conditions: grp(1, items, op: op)));
 
   // The dialog converter's mirror reading (dlog_flow.dart), for Rules the
-  // chore engine hands over (enabled rules, 0x845c40).
+  // chore engine hands over (enabled rules).
   test('FlowRule.fromMirror reads a typed-mirror Rule', () {
     final r = FlowRule.fromMirror(_mirrorRule('Reuben', kC.crc, 'bool', true));
     expect(

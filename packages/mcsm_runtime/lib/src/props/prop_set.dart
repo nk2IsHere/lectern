@@ -68,8 +68,8 @@ class PropSet {
   }
 
   /// The latest change here or in any ancestor: parents are shared .prop
-  /// sets, so a write to one changes every set that inherits it (perf spec
-  /// R3, the look's and the binding's change-only caches).
+  /// sets, so a write to one changes every set that inherits it (perf: the
+  /// look's and the binding's change-only caches).
   int get deepVersion {
     if (parents.isEmpty) return version;
     if (_deepClean || _deepAt == store.clock) return _deepMemo;
@@ -83,12 +83,13 @@ class PropSet {
   static int _cuts = 0;
 
   // Parent walks mark sets with the walk's epoch instead of collecting them
-  // in a Set: lookups run thousands of times a frame (perf C1).
+  // in a Set: lookups run thousands of times a frame (perf).
   static int _epoch = 0;
   int _visit = 0;
 
   /// Where writes go when this set doesn't hold the key itself (+0x4c): an
-  /// agent's props write into its runtime props (REPORT-api-rest A).
+  /// agent's props write into its runtime props (see
+  /// formats/telltale/engine-api/properties.md, "The agent chain").
   PropSet? get writeTarget => _writeTarget;
   set writeTarget(PropSet? t) {
     _writeTarget = t;
@@ -98,8 +99,8 @@ class PropSet {
 
   PropSet? _writeTarget;
 
-  // --- Replication (perf plan C2): a tracked store's changes since the last
-  // delta, coalesced per set and key. ---------------------------------------
+  // --- Replication: a tracked store's changes since the last delta,
+  // coalesced per set and key. ----------------------------------------------
   bool _queued = false, _sent = false, _all = false, _struct = false;
   Set<int>? _dirtyKeys;
 
@@ -190,18 +191,18 @@ class PropSet {
 
   /// `KeyInfo_SetValue` on a fresh key in the write target: no equality
   /// guard, so the key callbacks are queued even for an unchanged value
-  /// (`PropertyMakeLocal`, 0x42d6b0).
+  /// (`PropertyMakeLocal`).
   void forceLocal(int crc, String type, Object? value) =>
       _target(crc)._writeLocal(crc, type, value);
 
-  /// Drops every key-callback record (`PropertyClearKeys`, 0x42fbc0).
+  /// Drops every key-callback record (`PropertyClearKeys`).
   void clearRecords() {
     snapDirty = true;
     _records.clear();
   }
 
   /// The keys here, and with [parents] in the parents too, unique, in
-  /// unsigned CRC order (`PropSet_GetKeys` 0x429a30).
+  /// unsigned CRC order (`PropSet_GetKeys`).
   ///
   /// The list is not to be modified. With [parents], each set keeps its
   /// answer until it or an ancestor changes ([deepVersion]), and a set's
@@ -261,7 +262,7 @@ class PropSet {
   int _keysVisit = 0;
   static int _keysWalk = 0;
 
-  /// `FindKeyOwner` (0x42ab50): the set holding [crc]'s effective value —
+  /// `FindKeyOwner`: the set holding [crc]'s effective value —
   /// this one, else the parents depth first — or null.
   PropSet? ownerOf(int crc) => _ownerOf(crc, {});
 
@@ -304,11 +305,12 @@ class PropSet {
 
   /// `KeyInfo::SetValue` through `GetKeyInfo(flags 2)`: a key that exists
   /// here or in a parent gets [value] (in its existing type) as a local
-  /// override; a missing key is a no-op (false). GetKeyInfo (0x42b150)
-  /// looks in the own keys along the write targets and creates the key
-  /// fresh in the last one when none has it (0x42af50); SetValue (0x42d160)
-  /// skips only a value Equivalent to an existing local one, so a write
-  /// equal to an inherited value still lands and calls back.
+  /// override; a missing key is a no-op (false). GetKeyInfo looks in the
+  /// own keys along the write targets and creates the key fresh in the last
+  /// one when none has it; SetValue skips only a value Equivalent to an
+  /// existing local one, so a write equal to an inherited value still lands
+  /// and calls back (see formats/telltale/engine-api/properties.md,
+  /// "Property sets").
   bool set(int crc, Object? value) {
     final cur = get(crc);
     if (cur == null) return false;
@@ -349,7 +351,7 @@ class PropSet {
     _bump();
   }
 
-  /// `ResetGame`'s runtime-set reset (0x42e8e0): the local keys go.
+  /// `ResetGame`'s runtime-set reset: the local keys go.
   void clearLocal() {
     _keys.clear();
     store.structClock++;
@@ -358,14 +360,15 @@ class PropSet {
     _bump();
   }
 
-  /// `PropertyRemove` (binding 0x748010): `RemoveKey` (0x42c200) on the
-  /// set, which hands itself on to the write target (+0x4c) whenever there
-  /// is one, so the key goes from the last set along the write targets and
-  /// the key callbacks fire with the inherited value, as for any removal.
+  /// `PropertyRemove`: `RemoveKey` on the set, which hands itself on to the
+  /// write target (+0x4c) whenever there is one, so the key goes from the last
+  /// set along the write targets and the key callbacks fire with the inherited
+  /// value, as for any removal (see formats/telltale/engine-api/properties.md,
+  /// "PropertyRemove").
   bool remove(int crc) => endTarget.removeKey(crc);
 
-  /// `PropertySet::RemoveKey` (0x42c200): children that inherit the key are
-  /// notified (0x42ca00), then the local key goes; false when absent.
+  /// `PropertySet::RemoveKey`: children that inherit the key are notified,
+  /// then the local key goes; false when absent.
   bool removeKey(int crc) {
     if (!_keys.containsKey(crc)) return false;
     _mark(crc);
@@ -376,12 +379,12 @@ class PropSet {
     return true;
   }
 
-  /// AnimationManager's apply (0x95ed30): the chore's mixed [value] is
-  /// written into the destination set (R for an agent's props) when it
-  /// differs from the destination's own value — not the resolved one, so a
-  /// persistent value equal to a transient E key still lands
-  /// [EXE 0x95eee0–0x95ef3c]. A key nothing defines is created, typed by the
-  /// value.
+  /// AnimationManager's apply: the chore's mixed [value] is written into
+  /// the destination set (R for an agent's props) when it differs from the
+  /// destination's own value — not the resolved one, so a persistent value
+  /// equal to a transient E key still lands (see
+  /// formats/telltale/engine-api/properties.md, "Chore-written values"). A
+  /// key nothing defines is created, typed by the value.
   void applyChoreValue(int crc, Object? value) {
     final dst = _target(crc);
     final cur = dst.get(crc);
@@ -393,8 +396,8 @@ class PropSet {
     dst._writeLocal(crc, cur.type, value);
   }
 
-  /// Every key callback on this set (0x497100's clear of a released
-  /// runtime set).
+  /// Every key callback on this set (the exe's clear of a released runtime
+  /// set).
   void clearKeyCallbacks() {
     snapDirty = true;
     _records.clear();
@@ -414,7 +417,7 @@ class PropSet {
     return _records[crc]?.fns.remove(fn) ?? false;
   }
 
-  /// [fn] among [crc]'s callbacks; with no [fn], any callback (0x428910).
+  /// [fn] among [crc]'s callbacks; with no [fn], any callback.
   bool hasKeyCallback(int crc, [Object? fn]) =>
       _records[crc]?.fns.any(
         (f) => fn == null || identical(f, fn) || f == fn,

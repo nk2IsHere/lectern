@@ -87,8 +87,8 @@ class _Sampler {
     );
   }
 
-  /// nlerp with a hemisphere check: what the engine does between keys
-  /// (0x843910 decodes and lerps/nlerps).
+  /// nlerp with a hemisphere check: what the engine does between keys (see
+  /// formats/telltale/visual/animation.md, "Combine and playback").
   Quaternion quat(double t) => quatInto(Quaternion(0, 0, 0, 0), t);
 
   /// [quat] into [out].
@@ -166,9 +166,10 @@ class ClipJoint {
   final bool mirrors;
 }
 
-/// A converted clip (SP2c): `<clip>.glb` plus its `<clip>.json` sidecar.
-/// Joints are named by their skeleton hash; `#root` layers aren't loaded
-/// (the pose layer drives joint 0, REPORT-chores §10).
+/// A converted clip: `<clip>.glb` plus its `<clip>.json` sidecar. Joints are
+/// named by their skeleton hash; `#root` layers aren't loaded (the pose layer
+/// drives joint 0; see formats/telltale/visual/animation.md, "Joint 0 comes
+/// from the pose layer").
 class Clip {
   Clip._(
     this.name,
@@ -202,13 +203,13 @@ class Clip {
   /// `adabdb16901a7989` (the mouth-shape String track).
   final Map<String, Control> properties;
 
-  /// [properties]' values in order, for the per-frame walks (perf4).
+  /// [properties]' values in order, for the per-frame walks (perf).
   late final List<Control> propertyList = properties.values.toList(
     growable: false,
   );
 
   /// Kind-4 (mover) values from the sidecar: `absoluteNode` and the like,
-  /// routed to the agent's Mover (REPORT-transform-values.md §4).
+  /// routed to the agent's Mover.
   final List<Control> movers;
   final List<double> boneScale;
   final List<Quaternion> boneRotationAdjust;
@@ -222,7 +223,7 @@ class Clip {
 
   /// Joints a kind-3 single-bone `KeyframedValue<Transform>` drives in the
   /// pose / additive layer (`boneValues` in the layer's extras): its
-  /// evaluation (0x5bdde0) never reads the mirror bit. Empty in clips
+  /// evaluation never reads the mirror bit. Empty in clips
   /// converted before the converter named them.
   final Set<String> boneValues, additiveBoneValues;
 
@@ -243,8 +244,9 @@ class Clip {
   /// [joint]'s value at [t] played by a mirrored resource, as the value of
   /// joint [to] (its skeleton entry's mMirrorBoneIndex): the stored value
   /// (the bone rule undone with [joint]'s S, R or A), reflected
-  /// ([mirrorStored]), then [to]'s bone rule (0x843910 → 0x843050 / 0x83c6a0
-  /// → 0x83c310, then 0x68cf70). Additive layers are stored space already.
+  /// ([mirrorStored]), then [to]'s bone rule (see
+  /// formats/telltale/visual/animation.md, "Mirroring"). Additive layers are
+  /// stored space already.
   /// Null when the layer doesn't animate [joint] or [to] is not a joint.
   JointValue? sampleMirrored(
     String joint,
@@ -384,7 +386,8 @@ class Clip {
   }
 
   /// A prop clip (a skeleton-less agent's, `animations/_props/<clip>.json`):
-  /// its sidecar's properties and movers, no joints (REPORT-attachments §7).
+  /// its sidecar's properties and movers, no joints (see
+  /// formats/telltale/chore.md, "Animations owned by props").
   factory Clip.sidecarOnly(String name, Map<String, Object?> sidecar) {
     final (properties, movers) = _sidecarValues(sidecar);
     return Clip._(

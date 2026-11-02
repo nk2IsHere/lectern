@@ -46,8 +46,8 @@ void main() {
     expect(m.translation.z, closeTo(36.7163, 1e-3));
   }, skip: skip);
 
-  // The Exchange plays the master cut; the original runs nested from 4.5 s
-  // (REPORT-opening §7.5), so its times are + 4.5 here.
+  // The Exchange plays the master cut; the original runs nested from 4.5 s,
+  // so its times are + 4.5 here.
   test('cs_treeHouse_1 from 0 s: camera, visibility, line, pose, mouth', () {
     final slice = SliceIndex(slicePath);
     final e = ChoreEngine(slice);
@@ -161,7 +161,7 @@ void main() {
         checked++;
       } else if (mover != null && lastX != null) {
         // Between blocking keys the stand's own hit clips move it, wrapped
-        // by their targeted-blocking frame (REPORT-blocking-movers): it
+        // by their targeted-blocking frame: it
         // wobbles in place — never teleports.
         expect(mover.translation.x, closeTo(lastX, 0.3), reason: '${c.time}');
         expect(mover.translation.z, closeTo(lastZ!, 0.3), reason: '${c.time}');
@@ -201,7 +201,7 @@ void main() {
     expect(seen[14.1], greaterThan(0.9));
   }, skip: skip);
 
-  // Master cuts that name a sibling cut by CRC (REPORT-montage-bugs S1).
+  // Master cuts that name a sibling cut by CRC.
   test('cs_punchIt_2 at 1.76 s: the (Reuben Nod Suite) cut\'s camera', () {
     final e = ChoreEngine(SliceIndex(slicePath));
     e.play('env_forestTreehouse_cs_punchIt_2.chore', priority: 9900);
@@ -210,8 +210,8 @@ void main() {
     }
     final out = e.evaluate();
     final m = out['cam_cutsceneChore']!.mover!;
-    // Near (−13.7, 1.2, −14.2), the nod's two-shot (before the fix the
-    // camera held the scrubber's last pose at the pig).
+    // Near (−13.7, 1.2, −14.2), the nod's two-shot, not the scrubber's
+    // last pose at the pig.
     expect((m.translation - Vector3(-13.7, 1.2, -14.2)).length, lessThan(0.5));
     expect(e.problems.where((p) => p.contains('resolves to nothing')), isEmpty);
   }, skip: skip);

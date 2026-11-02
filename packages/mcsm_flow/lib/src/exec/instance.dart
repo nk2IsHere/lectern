@@ -1,5 +1,5 @@
 // DlgContext and DlgInstance: one running chain, its step loop and commands
-// (0x7ceb50, 0x7ce490, 0x7cf010, 0x7cb3d0; docs/formats/dialog-runtime.md).
+// (see formats/telltale/dialog-runtime.md, "The instance").
 import 'dart:collection';
 
 import 'package:mcsm_snap/mcsm_snap.dart';
@@ -22,7 +22,7 @@ class DlgContext {
   final int id;
 
   /// The run mode: 1 runs the dialog; 2 and 3 evaluate it (`DlgEvaluateToNode`
-  /// without and with update, REPORT-api-dialog §B).
+  /// without and with update).
   final int mode;
 
   /// An evaluation's node finder (the context's visitor).
@@ -55,8 +55,9 @@ class DlgContext {
 /// `DlgVisitorNodeFinderCrit`: visited objects whose class id is in
 /// [classIds] (21 matches any). Stop-on-first (+0x44, the factory default)
 /// records the first and posts a type-4 command; `DlgCollectNodesOfType`
-/// clears it (0x7cbe19) and every match is only recorded, in visit order.
-/// Children are never visited: its child slot is the base no-op (0x978010).
+/// clears it and every match is only recorded, in visit order. Children
+/// are never visited (see formats/telltale/dialog-choices.md, "Node
+/// finders").
 class NodeFinder {
   NodeFinder(
     this.classIds, {
@@ -67,7 +68,7 @@ class NodeFinder {
   });
 
   /// Criteria other than a class set (DlgChoicesGetDisplayProps' class-flag
-  /// bit 0 and its Jump-transparency test, REPORT-dlgnodes Q3).
+  /// bit 0 and its Jump-transparency test).
   NodeFinder.where(
     bool Function(FlowDoc dlg, int id) this.test, {
     this.onVisit,
@@ -80,19 +81,19 @@ class NodeFinder {
   final bool Function(FlowDoc dlg, int id)? test;
 
   /// Every visited node, before the criteria (a DlgVisitorPropCollector's
-  /// node visit, 0x6421d0).
+  /// node visit).
   final void Function(FlowDoc dlg, int id)? onVisit;
 
   /// Every child whose chain the evaluation enters: a Conditional's case, a
-  /// Sequence's element (a DlgVisitorPropCollector's child visit, 0x642310,
-  /// which reads the child's props at +0x2c as 0x6421d0 reads a node's).
+  /// Sequence's element (a DlgVisitorPropCollector's child visit, which
+  /// reads the child's props as the node visit reads a node's).
   final void Function(FlowDoc dlg, FlowChild child)? onVisitChild;
   (FlowDoc, int)? found;
 
   /// Every match, in visit order (no dedupe).
   final matches = <(FlowDoc, int)>[];
 
-  /// 0x641330: records a match; with stop-on-first, posts a type-4 command
+  /// Records a match; with stop-on-first, posts a type-4 command
   /// and returns true.
   bool visit(DlgContext ctx, FlowDoc dlg, int id, int classId) {
     onVisit?.call(dlg, id);
@@ -112,7 +113,7 @@ class NodeFinder {
   }
 }
 
-/// The kinds a match stops before they update (0x7bdb60).
+/// The kinds a match stops before they update.
 const _stopOnMatch = {
   NodeKind.choices,
   NodeKind.conditional,
@@ -194,8 +195,8 @@ class DlgInstance {
     }
   }
 
-  /// The stop-after flag at a node's completion (0x7cee64/0x7cedfb): a
-  /// stop-after command, the node released with no advance.
+  /// The stop-after flag at a node's completion: a stop-after command, the
+  /// node released with no advance.
   bool _takeStopAfter() {
     if (!stopAfterFlag) return false;
     stopAfterFlag = false;
@@ -205,7 +206,7 @@ class DlgInstance {
     return true;
   }
 
-  /// 0x7ceb50: runs nodes until one relinquishes control (false) or the
+  /// Runs nodes until one relinquishes control (false) or the
   /// chain ends (true).
   bool update() {
     // The "Executing Dialog Node" event is open (status 1 to the first
@@ -277,7 +278,7 @@ class DlgInstance {
     }
   }
 
-  /// 0x7ce490: leaves the current node (NoteExecuted), then the first visible
+  /// Leaves the current node (NoteExecuted), then the first visible
   /// node along `next`, else the front of the pending deque.
   void advance() {
     final left = current!;
@@ -288,7 +289,7 @@ class DlgInstance {
       pending.clear();
       return;
     }
-    // A finder's match at the queue head stops the walk (0x7d0420).
+    // A finder's match at the queue head stops the walk.
     if (ctx.queue.head?.type == DlgCommandType.found) return;
     final dlg = left.dlg;
     var next = dlg.node(left.node.next.id);
@@ -308,8 +309,8 @@ class DlgInstance {
     }
   }
 
-  /// 0x7cf010: retire the current node (no end callback), make the target
-  /// current, replace the pending deque.
+  /// Retires the current node (no end callback), makes the target
+  /// current, replaces the pending deque.
   void jumpTo(FlowDoc dlg, int id, List<(FlowDoc, int)> list) {
     retire();
     pending
@@ -336,7 +337,8 @@ class DlgInstance {
   }
 }
 
-/// 0x7cb3d0's body for one instance: up to 25 updates, each followed by one
+/// The executor update's body for one instance: up to 25 updates, each
+/// followed by one
 /// command [flags] allow; true when the instance finished or was terminated.
 bool stepInstance(DlgInstance inst, int flags) {
   for (var i = 0; i < 25; i++) {
@@ -351,7 +353,7 @@ bool stepInstance(DlgInstance inst, int flags) {
   return true;
 }
 
-/// 0x7cf200: runs the head command if [flags] allow its type.
+/// Runs the head command if [flags] allow its type.
 bool processCommands(DlgInstance inst, int flags) {
   final c = inst.ctx.queue.head;
   if (c == null || c.type.flag & flags == 0) return false;
@@ -362,7 +364,7 @@ bool processCommands(DlgInstance inst, int flags) {
     case DlgCommandType.ret:
       inst.retire();
     case DlgCommandType.stopAfter:
-      // 0x7cdd80: the current node is released, with no Stop and no end
+      // The current node is released, with no Stop and no end
       // callback; the next Update finds no node and the instance finishes.
       inst.stopAfter = true;
       inst.current?.release();

@@ -26,11 +26,12 @@ class SceneView {
   }
 }
 
-/// One sound event Lua played by name (SoundPlayEventByName, 0x774540 →
-/// 0x773d10 → 0x773b20): the FMOD [event] path, at [volume] (argument 2,
-/// default 1.0 from 0xc2c674), from [agent]'s world [position] (argument 4),
-/// or owned by the topmost shown scene (0x4949e0) with no position when
-/// no agent is given. Argument 3 (a float, default 0) is untraced.
+/// One sound event Lua played by name (SoundPlayEventByName): the FMOD
+/// [event] path, at [volume] (argument 2, default 1.0), from [agent]'s world
+/// [position] (argument 4), or owned by the topmost shown scene with no
+/// position when no agent is given. Argument 3 (a float, default 0) is
+/// untraced (see formats/telltale/engine-api/scenes.md,
+/// "SoundPlayEventByName").
 final class LuaSound {
   const LuaSound(this.event, this.volume, {this.agent, this.position});
   final String event;
@@ -39,7 +40,8 @@ final class LuaSound {
   final List<double>? position;
 }
 
-/// One footstep (Footsteps2's play, 0x8046a0): [event] (a SoundEventName's
+/// One footstep (Footsteps2's play; see formats/telltale/sound-runtime.md,
+/// "Footsteps (Footsteps2)"): [event] (a SoundEventName's
 /// 16-hex Symbol) at the foot's world [position], at [volume]
 /// (`Footsteps2 - Volume`), for [agent] in [scene].
 final class FootstepSound {

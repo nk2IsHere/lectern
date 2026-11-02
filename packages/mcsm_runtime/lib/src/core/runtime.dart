@@ -20,7 +20,7 @@ part 'runtime_snap.dart';
 part 'runtime_types.dart';
 part 'runtime_world.dart';
 
-/// One frame loop over the chore engine (spec "Data flow per frame"):
+/// One frame loop over the chore engine:
 /// advance the chores, run due driver tasks, evaluate, then apply property
 /// output and log events.
 class Runtime {
@@ -35,15 +35,14 @@ class Runtime {
     engine.rootRemoved.add(_releaseTransient);
     // First of the play hooks: AddAnimation makes the transient keys local
     // in E before anything else reads the agents (the Location Info capture
-    // into R comes after, per value, 0x960157 then 0x960164).
+    // into R comes after, per value).
     chorePlayed.add((_, inst) => _holdTransient(inst));
     // A clip the game plays that the slice lacks: the run log warns once
     // (the slice's audit.json lists what the slicer knew of).
     engine.problems.onAdd = (p) {
       if (ProblemSet.isMissingClip(p)) log.add(time, 'warning', {'what': p});
     };
-    // The targeted-blocking gate's parent (0x9e4e90) is the agent's live
-    // attachment.
+    // The targeted-blocking gate's parent is the agent's live attachment.
     engine.locationOf = (agent) => slice.agent(agent) == null
         ? null
         : LocationInfo.parse(
@@ -58,7 +57,7 @@ class Runtime {
   final ChoreEngine engine;
   final SceneView scene;
 
-  /// A replica (perf plan C2): the UI isolate's read-only copy of a sim
+  /// A replica: the UI isolate's read-only copy of a sim
   /// runtime's properties ([applyPropDelta]), agent states and placement.
   /// Its log forwards adds to the sim ([EventLog.forward]); reads that make a
   /// view or an agent set here are reported to [onTouch], so the sim makes
@@ -104,13 +103,13 @@ class Runtime {
   /// Landb ids of the voice lines playing now.
   final activeLines = <int>{};
 
-  /// The footsteps the game's Footsteps2 monitors fired this frame
-  /// (0x804940), for the sound system to play after the tick. The game
+  /// The footsteps the game's Footsteps2 monitors fired this frame, for the
+  /// sound system to play after the tick. The game
   /// clears it at the start of each frame.
   final footsteps = <FootstepSound>[];
 
-  /// The sound events Lua played by name this frame (SoundPlayEventByName,
-  /// 0x774540), for the sound system to play after the tick. Cleared with
+  /// The sound events Lua played by name this frame (SoundPlayEventByName),
+  /// for the sound system to play after the tick. Cleared with
   /// [footsteps].
   final luaSounds = <LuaSound>[];
 
@@ -123,12 +122,13 @@ class Runtime {
 
   /// [propertyAgents] as a list that only grows (views are never dropped):
   /// the world's attachment scan reads only the entries added since it last
-  /// went through them (perf4).
+  /// went through them (perf).
   final List<String> propertyAgentList = [];
 
   /// The property-set key of [agent]: its name, qualified by its scene when
   /// the slice tags one (`<agent>:<scene>` as the exe's "Runtime
-  /// Properties" [EXE 0x4985e0, 0x55d910]); [entry] when the caller holds
+  /// Properties"; see formats/telltale/engine-api/properties.md, "Property
+  /// sets"); [entry] when the caller holds
   /// the agent, else the live scene's entry decides (SliceIndex.liveAgent).
   /// Single-scene slices keep plain names.
   String _qualified(String agent, SliceAgent? entry) {
@@ -183,7 +183,8 @@ class Runtime {
 
   final _layered = <String>{};
 
-  /// [agent]'s props X (Agent +0x58; REPORT-api-rest A): no keys of its
+  /// [agent]'s props X (Agent +0x58; see formats/telltale/engine-api/
+  /// properties.md, "The agent chain"): no keys of its
   /// own — writes (Lua, chores, rules) go to its write target, the runtime
   /// set R. Reads go X → E (transient) → R (runtime, survives LoadScript) →
   /// S (the scene file's AgentInfo keys) → the class `.prop` files.
@@ -263,7 +264,7 @@ class Runtime {
   }
 
   /// [s] from a manifest agent entry: its typed `localKeys` and direct
-  /// `parents` (slices from plan 4d-1), else its `keys` (types inferred) and
+  /// `parents` (newer slices), else its `keys` (types inferred) and
   /// `props`.
   void fillAgentSet(PropSet s, Map<String, Object?> json) {
     for (final (k, v) in manifestAgentKeys(json)) {
@@ -330,7 +331,7 @@ class Runtime {
   Map<String, Map<int, LookAtSolution>> get debugLookAt =>
       engine.lookAtSolutions;
 
-  /// Scene open's look-at setup (REPORT-lookat §1.1, §2.4): the targets for
+  /// Scene open's look-at setup: the targets for
   /// every agent with `Eye Look-At Properties`, then the solver's input from
   /// the world model. Before the base layers, whose chores key the targets.
   void startLookAt() {
@@ -338,32 +339,30 @@ class Runtime {
     solveLookAtsFromWorld(() => camera.current?.agent);
   }
 
-  /// The look-at solver's input (REPORT-lookat §2.4) from [world] as the
-  /// previous frame left it; a `Target Agent` of "cam" aims at [camera]'s
-  /// agent (0x826e4c: the bottom scene's camera, 0x4949e0/0x499cf0). The
+  /// The look-at solver's input from [world] as the previous frame left it;
+  /// a `Target Agent` of "cam" aims at [camera]'s agent, the bottom scene's
+  /// camera (see formats/telltale/chore-mixing.md, "Settings"). The
   /// game session's targets come from S1's own GenerateLookAtTargets.
   void solveLookAtsFromWorld(String? Function() camera) {
     engine.lookAtInput = (agent, spec) =>
         lookAtDirection(world, agent, spec, camera: camera());
   }
 
-  /// Characters' base layers (spec "Idle slots and characters' base layers",
-  /// ruling S3): each character's `Walk Animation - Idle` / `Idle Face`
-  /// chore loops under everything at [baseLayerPriority], its `Eyes` chore
-  /// at [eyesPriority]. An AnimOrChore holding an animation plays its clip
-  /// on the owner instead ([baseLayerAnimPriority]).
+  /// Characters' base layers: each character's `Walk Animation - Idle` / `Idle
+  /// Face` chore loops under everything at [baseLayerPriority], its `Eyes`
+  /// chore at [eyesPriority]. An AnimOrChore holding an animation plays its
+  /// clip on the owner instead ([baseLayerAnimPriority]).
   static const baseLayerPriority = -1000;
 
   /// An animation-valued base layer's priority: the one its controller gets
   /// before the anim/chore branch, which `Chore::Play` would overwrite —
-  /// Idle −1000 [0xc2d424] (0x6dd4ea), Idle Face −1001 [0xc2d428]
-  /// (0x6dd969, whatever the mode), Eyes −1000 unless [0xdd5a84] bit 1
-  /// (0x6de2b3–0x6de2c7; set by `WalkAnimatorUsePrioritiesVer2`, which the
-  /// game session passes as −548).
+  /// Idle −1000, Idle Face −1001 whatever the mode, Eyes −1000 unless
+  /// `WalkAnimatorUsePrioritiesVer2` is set, which the game session passes
+  /// as −548 (see formats/telltale/chore.md, "Animations owned by props").
   static int baseLayerAnimPriority(String key) =>
       key == 'Walk Animation - Idle Face' ? -1001 : -1000;
 
-  /// The WalkAnimator plays the eyes chore at −598 (0x6de4ec): above the
+  /// The WalkAnimator plays the eyes chore at −598: above the
   /// idle and face layers, so their masks don't reach its look-ats.
   static const eyesPriority = -598;
   static const baseLayerKeys = [
@@ -380,7 +379,7 @@ class Runtime {
   };
 
   /// The file a base layer plays for an AnimOrChore: its animation, which
-  /// the key callbacks try first (Idle 0x6dd5e6, the anim handle at +0),
+  /// the key callbacks try first (the anim handle at +0),
   /// else its chore; null when empty.
   static String? baseLayerFile(Object? animOrChore) =>
       baseLayerAnim(animOrChore) ?? baseLayerChore(animOrChore);
@@ -392,10 +391,10 @@ class Runtime {
   };
 
   /// The WalkAnimator's chore remap (this+0xc0; the `Idle Agent Remap`
-  /// callback 0x6dcde0): the agent's `Idle Agent Remap` pairs, then
-  /// `default` → [agent] written last (it wins). Every WalkAnimator chore
-  /// plays with it (Idle 0x6dd737, Idle Face 0x6ddb70, Eyes 0x6de507);
-  /// chore agent names match it case-sensitively (0x7dd6ac).
+  /// callback): the agent's `Idle Agent Remap` pairs, then `default` →
+  /// [agent] written last (it wins). Every WalkAnimator chore plays with it;
+  /// chore agent names match it case-sensitively (see
+  /// formats/telltale/chore.md, "Animations owned by props").
   static Map<String, String> walkAnimatorRemap(
     String agent,
     Object? idleAgentRemap,
@@ -450,15 +449,18 @@ class Runtime {
   /// Agents of chores removed since this frame's [updateChoreValues] (a
   /// kill from a key callback at flush #5, a camera-change callback): their
   /// controllers left the Movers' mixers with the removal, so the Movers of
-  /// step 10 get nothing from them (0x7dba80 mixes only live controllers);
-  /// the values computed at step 9 still held their mover parts.
+  /// step 10 get nothing from them (they mix only live controllers); the
+  /// values computed at step 9 still held their mover parts (see
+  /// formats/telltale/engine-api/properties.md, "A chore removed after the
+  /// values gives the Movers nothing").
   final _goneSinceValues = <String>{};
 
-  /// A root chore's removal (natural end, Kill, fade-out end): 0x95f5f0,
-  /// hooked by AddAnimation on the controller's +0x90 list once per chore
-  /// agent, removes the agent's transient keys from E that no playing chore
-  /// still registers, then and there; their callbacks run at the next flush
-  /// (RemoveKey 0x42c200). So a chore that ends naturally (frame step 2)
+  /// A root chore's removal (natural end, Kill, fade-out end): the hook
+  /// AddAnimation puts on the controller's +0x90 list once per chore agent
+  /// removes the agent's transient keys from E that no playing chore still
+  /// registers, then and there; their callbacks run at the next flush (see
+  /// formats/telltale/engine-api/properties.md, "The key leaves E when the
+  /// controller goes"). So a chore that ends naturally (frame step 2)
   /// lets its keys go before the frame's flush #1, and the targeted-blocking
   /// gate and the movers of step 15–17 see the agent re-parented already.
   void _releaseTransient(ChoreInst inst) {
@@ -555,7 +557,7 @@ class Runtime {
   }
 
   /// `ChoreAgent::Attachment` → the agent's `Scene: Location Info`, whose
-  /// handler re-parents its node (0x4ebfa0; the binding applies it).
+  /// handler re-parents its node (the binding applies it).
   void _onAttachment(AttachmentEvent e) {
     properties(e.agent)['Scene: Location Info'] = e.info.toJson();
     log.add(time, 'attach', {

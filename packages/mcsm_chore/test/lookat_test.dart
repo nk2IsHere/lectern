@@ -4,7 +4,7 @@ import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart';
 
-/// research/2026-10-11/sp3g/REPORT-lookat.txt §2.4 (0x826c50) and §2.7.
+/// The look-at solve (see formats/telltale/chore-mixing.md, "Solve").
 void main() {
   LookAtConstraint lim(double lr, double up, {double? down}) =>
       LookAtConstraint(maxLR: lr, minLR: -lr, maxUp: up, minUp: -(down ?? up));

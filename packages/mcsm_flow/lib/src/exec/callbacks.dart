@@ -1,11 +1,12 @@
-// Callbacks into Lua (REPORT-rules Q6; docs/formats/dialog-runtime.md).
+// Callbacks into Lua (see formats/telltale/dialog-runtime.md, "Callbacks into
+// Lua").
 import 'package:mcsm_snap/mcsm_snap.dart';
 
 import '../model/flow.dart';
 import '../model/nodes.dart';
 import 'host.dart';
 
-/// Node type names (0x437c10, case-insensitive); anything else is 20.
+/// Node type names (case-insensitive); anything else is 20.
 const nodeTypeIds = {
   'choices': 1,
   'conditional': 2,
@@ -81,8 +82,8 @@ class DlgCallbacks {
     (begin ? _begin : _end)[t] = function ?? '';
   }
 
-  /// 0x7d3100/0x7d31a0: the type's function, then `all` unless the type is a
-  /// child type (22/23); each as `DoString` of the 0x7d2e90 text.
+  /// The type's function, then `all` unless the type is a child type
+  /// (22/23); each as `DoString` of the callback text.
   void fireNode(
     FlowHost host, {
     required bool begin,
@@ -103,7 +104,7 @@ class DlgCallbacks {
     }
   }
 
-  /// `Callbacks::Call` (0x6323c0): each ref in insertion order with the
+  /// `Callbacks::Call`: each ref in insertion order with the
   /// instance id; a null ref (an unresolved global) is never called.
   void fireList(FlowHost host, List<Object?> list, int instance) {
     for (final f in [...list]) {

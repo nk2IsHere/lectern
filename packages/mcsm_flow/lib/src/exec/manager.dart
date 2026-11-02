@@ -1,5 +1,5 @@
 // DlgManager: dialog instances, the frame update, visibility, callbacks
-// (docs/formats/dialog-runtime.md; REPORT-executor, REPORT-rules).
+// (see formats/telltale/dialog-runtime.md).
 import 'dart:collection';
 
 import 'package:mcsm_snap/mcsm_snap.dart';
@@ -22,7 +22,7 @@ import 'symbol.dart';
 
 part 'manager_snap.dart';
 
-/// A `DlgRun` start argument (0x517d50).
+/// A `DlgRun` start argument.
 sealed class DlgStart {
   const DlgStart();
 
@@ -54,7 +54,7 @@ final class DlgStartId extends DlgStart {
   final int id;
 }
 
-/// GameApp.exe's `DlgManager` (0x55aec0) over a [FlowHost].
+/// GameApp.exe's `DlgManager` over a [FlowHost].
 class DlgManager {
   DlgManager(FlowHost host, {DlgState? state, int Function()? random})
     : this._(
@@ -69,7 +69,7 @@ class DlgManager {
     rules = RuleEngine(host.properties, warn: host.warn);
   }
 
-  /// The engine's global generator (0xda3f94, step 0x640aa0): a uint32 per
+  /// The engine's global generator: a uint32 per
   /// call. A Shuffle Sequence draws its order from it.
   final int Function() random;
 
@@ -94,14 +94,14 @@ class DlgManager {
   /// dialog nodes they name).
   final onLogicRan = <void Function(FlowDoc dlg, LogicNode node)>[];
 
-  /// The engine's "Executing Dialog Node" event (0x7cecdd–0x7ced6e): a
+  /// The engine's "Executing Dialog Node" event: a
   /// visible new node of a normal run (mode 1) opens an event with the
   /// node's id before its begin callback; it ends after the node's first
   /// update. The host logs it (the event log).
   void Function(int nodeId)? onNodeEventBegin;
   void Function()? onNodeEventEnd;
 
-  /// The top-level executor's flags: jump and stop-after (0x55a93d).
+  /// The top-level executor's flags: jump and stop-after.
   static const topFlags = 1 | 2;
 
   final _instances = SplayTreeMap<int, DlgInstance>();
@@ -114,23 +114,21 @@ class DlgManager {
   final _deferredStops = <(int, bool)>[];
 
   /// `DlgManager+0x40`: the instance whose Exchange or Chore node is
-  /// playing its chore, set only around that Chore::Play (Exchange 0x96e258 /
-  /// 0x96e34d, its generated chore 0x96e3d9 / 0x96e548, Chore 0x96991c /
-  /// 0x9699d2), −1 otherwise. A LanguageRes added to a chore while it holds
-  /// an instance tags the chore's controller with `dialog_instance`
-  /// (0x626ef0), which the line's subtitle keeps (0x6daa64) and
-  /// `SubtitleGetDlgInstanceID` returns [EXE; ORACLE 2026-10-23].
+  /// playing its chore, set only around that Chore::Play, −1 otherwise. Its
+  /// lines' subtitles keep it for `SubtitleGetDlgInstanceID` (see
+  /// formats/telltale/engine-api/dialog.md, "The dialog instance of a
+  /// line").
   int? lastExchangeInstance;
 
   /// The context-id generator (`DlgManager+0x28`, from 1): `run` takes one,
-  /// as do the visibility and evaluation bindings (4d).
+  /// as do the visibility and evaluation bindings.
   int newContextId() {
     final id = _nextId;
     _nextId = _nextId >= 0x7fffffff ? 1 : _nextId + 1;
     return id;
   }
 
-  /// `DlgRun` (0x70d0c0 → 0x7ca2b0): the instance id, or −1 when [start]
+  /// `DlgRun`: the instance id, or −1 when [start]
   /// names no node. Dialog-begin fires now; the first node steps at the next
   /// [update].
   int run(FlowDoc dlg, DlgStart start) {
@@ -147,7 +145,7 @@ class DlgManager {
     return id;
   }
 
-  /// 0x7ca740: a child start: the parent's and the child's instances (a
+  /// A child start: the parent's and the child's instances (a
   /// choice's input conditions take ids), the child executed in mode 1
   /// (finders never see children), then its chain runs. Null when its link
   /// is empty.
@@ -163,7 +161,7 @@ class DlgManager {
     return inst;
   }
 
-  /// A start argument's node, else its child (0x70a3f0).
+  /// A start argument's node, else its child.
   (FlowNode?, FlowChild?) resolve(FlowDoc dlg, DlgStart start) {
     final (FlowNode? node, FlowChild? child) = switch (start) {
       DlgStartName(:final crc) => (
@@ -180,7 +178,7 @@ class DlgManager {
     return node != null ? (node, null) : (null, child);
   }
 
-  /// `DlgEvaluateToNode` (0x70edf0 → 0x7cb940): a throw-away run in mode 2
+  /// `DlgEvaluateToNode`: a throw-away run in mode 2
   /// (3 with [update]) from [start] to the first visible object of class
   /// [typeName]; null when nothing matches or [start] isn't found (then no
   /// context id is taken).
@@ -196,7 +194,7 @@ class DlgManager {
     return f == null ? null : DlgEvaluation(f.$2, f.$1, typeName);
   }
 
-  /// `DlgCollectNodesOfType` (0x70fa90 → 0x7cbc60): the same throw-away run
+  /// `DlgCollectNodesOfType`: the same throw-away run
   /// without stopping, so every visible [typeName] object it passes, in
   /// visit order; null when none match, the start isn't found or the type
   /// is unknown (no context id is taken for the last two).
@@ -213,7 +211,7 @@ class DlgManager {
     return finder.matches.isEmpty ? null : finder.matches;
   }
 
-  /// `DlgNodeGetChildNodes` (0x70df80, REPORT-dlgnodes Q2): [start]'s node's
+  /// `DlgNodeGetChildNodes`: [start]'s node's
   /// children (choices, pre, post; cases; elements), keyed `PreChoice` /
   /// `PostChoice` or 1, 2, … over those included; with [visibleOnly] each
   /// child's visibility from its own instance (one context id, a choice's
@@ -241,7 +239,7 @@ class DlgManager {
     return out.isEmpty ? null : out;
   }
 
-  /// `DlgChoicesGetDisplayProps` (0x7119a0, REPORT-dlgnodes Q3): per linked,
+  /// `DlgChoicesGetDisplayProps`: per linked,
   /// visible choice of [start]'s node whose link reaches a node with
   /// class-flag bit 0 (Exchange, Logic, Choices; evaluation A), the [keys]
   /// of the choice's and every visited node's own user props up to a Jump
@@ -290,9 +288,9 @@ class DlgManager {
     return out.isEmpty ? null : out;
   }
 
-  /// The kinds whose class-flag word (vfunc[3]) has bit 0 [EXE 0x6339c0,
-  /// 0x635810, 0x53b160; Start, Jump, Text clear]; the other kinds' words
-  /// are untraced and taken as clear.
+  /// The kinds whose class-flag word (vfunc[3]) has bit 0; the kinds not
+  /// traced are taken as clear (see formats/telltale/dialog-choices.md,
+  /// "Evaluation A").
   static const _classFlag0 = {
     NodeKind.exchange,
     NodeKind.logic,
@@ -311,7 +309,7 @@ class DlgManager {
     return v;
   }
 
-  /// The evaluation runner (0x7cb010): a context (one id) in mode 2, or 3
+  /// The evaluation runner: a context (one id) in mode 2, or 3
   /// with [update], up to three update rounds; false when [start] isn't
   /// found.
   bool _find(
@@ -340,7 +338,7 @@ class DlgManager {
     return true;
   }
 
-  /// "First Line" (0x7bf3f0): a mode-2 evaluation from [choice] to the
+  /// "First Line": a mode-2 evaluation from [choice] to the
   /// first visible Exchange, then that Exchange's first line.
   int? firstLineLangId(FlowDoc dlg, FlowChild choice) {
     final r = evaluate(dlg, DlgStartId(choice.id), 'exchange', update: false);
@@ -356,7 +354,7 @@ class DlgManager {
     return null;
   }
 
-  /// `DlgIsObjVisible` (0x710430): the object's instance (a context id and
+  /// `DlgIsObjVisible`: the object's instance (a context id and
   /// its input ids taken), then its visibility; false when not found.
   bool isObjVisible(FlowDoc dlg, DlgStart obj) {
     final (node, child) = resolve(dlg, obj);
@@ -427,7 +425,7 @@ class DlgManager {
     inst.ctx.choices.clear();
   }
 
-  /// `DlgSelectChoice` (0x70a790): selects [choiceId] only if it is one of
+  /// `DlgSelectChoice`: selects [choiceId] only if it is one of
   /// [id]'s registered inputs; otherwise a warning.
   void selectChoice(int id, int choiceId) {
     final inst = _instances[id];
@@ -450,7 +448,8 @@ class DlgManager {
     return inst == null ? const [] : choiceEntries(inst, timed: timed);
   }
 
-  /// `OnInstanceRemoved` (0x55aef0).
+  /// `OnInstanceRemoved` (see formats/telltale/dialog-runtime.md, "Instance
+  /// removal").
   void _remove(DlgInstance inst) {
     final id = inst.ctx.id;
     _instances.remove(id);
@@ -462,7 +461,7 @@ class DlgManager {
     }
   }
 
-  /// `DlgStop` (0x7cab40): deferred during an update; otherwise the current
+  /// `DlgStop`: deferred during an update; otherwise the current
   /// node is retired, the finished callbacks fire if [fire], and the
   /// instance is removed. Unknown ids are ignored.
   void stop(int id, {bool fire = true}) {
@@ -477,7 +476,7 @@ class DlgManager {
     _remove(inst);
   }
 
-  /// `DlgExecutor_StopAll` (0x7c9d00, scene RemoveAll): every instance
+  /// `DlgExecutor_StopAll` (scene RemoveAll): every instance
   /// stopped in id order, the finished callbacks not fired.
   void stopAll() {
     for (final id in [..._instances.keys]) {
@@ -498,7 +497,7 @@ class DlgManager {
 
   bool isRunning(int id) => _instances.containsKey(id);
 
-  /// `DlgPause`/`DlgResume` (0x7cac70/0x7cae40): the executor skips a
+  /// `DlgPause`/`DlgResume`: the executor skips a
   /// paused instance; its running node (an Exchange's controller, a Wait's
   /// Time conditions) and its registered choices' Time conditions pause.
   void setPaused(int id, bool paused) {
@@ -514,16 +513,16 @@ class DlgManager {
     }
   }
 
-  /// `DlgStopAfterNodeCompletes(id, b)` (0x7cdf60): the instance's flag.
+  /// `DlgStopAfterNodeCompletes(id, b)`: the instance's flag.
   void stopAfterNodeCompletes(int id, [bool on = true]) =>
       _instances[id]?.stopAfterFlag = on;
 
-  /// The leaf current node (0x70a240): through nested runs.
+  /// The leaf current node: through nested runs.
   FlowNode? currentNode(int id) => _instances[id]?.current?.leaf.node;
   FlowDoc? currentDialog(int id) => _instances[id]?.current?.leaf.dlg;
 
-  /// `DlgGetCurPlaybackController` (0x70b740): the leaf Chore's controller
-  /// (cast at 0x70b824), else the leaf Exchange's (0x70b883), once played.
+  /// `DlgGetCurPlaybackController`: the leaf Chore's controller, else the
+  /// leaf Exchange's, once played.
   FlowController? currentPlaybackController(int id) =>
       switch (_instances[id]?.current?.leaf) {
         ChoreInstance(:final controller) => controller,
@@ -543,7 +542,7 @@ class DlgManager {
   void addChoicesAvailableCallback(Object? function) =>
       callbacks.choicesAvailable.add(function);
 
-  /// `DlgVisibilityConditionsOwnerInstance::IsVisible` (0x9e2ea0): the rule
+  /// `DlgVisibilityConditionsOwnerInstance::IsVisible`: the rule
   /// (flags & 1), not died (diesOff), the downstream test, then the script,
   /// which always runs.
   bool isVisible(FlowVisibility v, int ownerId) {
@@ -569,7 +568,7 @@ class DlgManager {
     return visible;
   }
 
-  /// `NoteExecuted` (0x9e2dc0): a diesOff owner dies.
+  /// `NoteExecuted`: a diesOff owner dies.
   void noteExecuted(FlowVisibility v, int ownerId) {
     if (v.diesOff) state.setDied(ownerId);
   }

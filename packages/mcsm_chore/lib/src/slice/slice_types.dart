@@ -25,7 +25,7 @@ class SliceAgent {
     _noteOrigins(json);
   }
 
-  /// A manifest entry decoded when [json] is first read (perf4: an episode
+  /// A manifest entry decoded when [json] is first read (perf: an episode
   /// manifest holds tens of thousands of entries, ~180 MB of maps, lists
   /// and strings per isolate once decoded, most of them for scenes never
   /// loaded; the GC walked all of them).
@@ -44,7 +44,8 @@ class SliceAgent {
 
   /// The scene this entry belongs to (`json['scene']`); null for the main
   /// scene of a single-scene slice. Agents are (name, scene) as in the exe
-  /// (runtime props keyed `<agent>:<scene>`, 0x4985e0/0x55d910).
+  /// (runtime props keyed `<agent>:<scene>`; see
+  /// formats/telltale/engine-api/properties.md, "Property sets").
   final String? scene;
 
   /// The skeleton's stem (`skM1_olivia`), or null for agents without one.
@@ -108,7 +109,7 @@ class SliceAgent {
   final int _start, _end;
 
   /// The entry's place in [SliceIndex.allAgents] (a replica of the game's
-  /// state names entries by it, perf plan C2).
+  /// state names entries by it).
   int index = -1;
 }
 

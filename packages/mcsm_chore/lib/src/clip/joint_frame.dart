@@ -7,23 +7,15 @@ import 'package:vector_math/vector_math.dart';
 import '../mix/mixer.dart' show JointValue;
 
 /// One frame's joint values and joint mix entries as struct-of-arrays (perf:
-/// the chore engine mixed ~11,600 joints a frame in TownFairHall through
-/// MixEntry, MixParts and JointValue objects in per-joint lists).
+/// crowd scenes mix about 11,600 joints a frame).
 ///
-/// - A value is a slot of 8 float32s in [v]: rotation x, y, z, w, then
-///   translation x, y, z (and one unused): the same float32 storage a
-///   [JointValue]'s Quaternion and Vector3 have, so copying is exact.
-/// - An entry (a [MixEntry]'s fields) is an index into the e* lists: its
-///   value slot, priority, weight, mask weight, additive mix, additive flag,
-///   and the next entry of the same joint in its layer.
-/// - A [JointLayer] holds, per joint, its chain of entries in insertion
-///   order.
-///
-/// The kernels below are [JointOps]' and the joint mixer's arithmetic,
-/// operation for operation: each value they store rounds to float32 where
-/// the Quaternion/Vector3 code stored it, so results are bit-identical
-/// (test/joint_frame_test.dart). Everything is recycled by [reset] at the
-/// start of the chore engine's next evaluation.
+/// A value is a slot of 8 float32s in [v] (rotation x, y, z, w, translation
+/// x, y, z, one unused), the storage a [JointValue] has, so copies are exact.
+/// An entry is an index into the e* lists (a [MixEntry]'s fields and the next
+/// entry of its joint); a [JointLayer] chains each joint's entries in order.
+/// The kernels are [JointOps]' arithmetic operation for operation, rounding
+/// to float32 where it does, so results are bit-identical. [reset] recycles
+/// everything at the engine's next evaluation.
 final class JointFrame {
   JointFrame();
 
@@ -363,8 +355,7 @@ final class JointFrame {
       if (m <= 0) continue;
       mix(from, j);
       final am = outerAdditiveMix * additiveMix;
-      // The entry's mask weight is mask · ctrl contribution · wParent
-      // (0x9ed610: `w = *e.mask · ctrl.effContribution · wParent`), so a
+      // The entry's mask weight is mask · ctrl contribution · wParent, so a
       // fading nested chore masks the additive layers below it only as far
       // as it covers them [maskScale].
       if (hasMain && coverage * m >= 1e-5) {

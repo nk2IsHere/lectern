@@ -19,18 +19,16 @@ void main() {
         .whereType<File>()
         .where((f) => f.path.endsWith('.chore.json'))
         .toList();
-    // The 4d re-slice adds the chores the game's Lua names by string
-    // (dialog UI timers, and chores of later scenes the scripts mention);
-    // 4e adds the pause menu's widget template scenes.
-    // 4f: + ui_struggle/ui_action and the Lua-built families (montage).
-    // 2026-10-31 re-slice (a253673d): + the crafting grid chores,
-    // Struggle, the free run's tiling chores and ui_closingCredits103.
+    // Includes the chores the game's Lua names by string (dialog UI timers,
+    // chores of later scenes the scripts mention), the pause menu's widget
+    // template scenes, ui_struggle/ui_action, the Lua-built families
+    // (montage), the crafting grid chores, Struggle, the free run's tiling
+    // chores and ui_closingCredits103.
     expect(files, hasLength(2830));
     final kinds = <ResourceKind, int>{};
     var embedded = 0;
-    // Control value types not modelled (none since SkeletonPoseValue and
-    // CompressedPathBlockingValue, research/2026-10-14 REPORT-compressed-
-    // path-blocking).
+    // Control value types not modelled (none: SkeletonPoseValue and
+    // CompressedPathBlockingValue are).
     final unmodelled = <String, List<String>>{};
     for (final f in files) {
       final raw = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
@@ -77,7 +75,7 @@ void main() {
 
   // A master cut's chore references name the original by file, or a sibling
   // cut of the same owner by its name CRC (mFlags 0x2000, no file, no
-  // embedded chore; REPORT-montage-bugs S1): every one resolves.
+  // embedded chore): every one resolves.
   test(
     'every master cut\'s chore reference resolves (file or sibling cut)',
     () {

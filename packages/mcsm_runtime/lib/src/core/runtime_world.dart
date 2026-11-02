@@ -10,13 +10,13 @@ extension RuntimeWorld on Runtime {
     camera.update();
   }
 
-  /// Frame step 17, `Mover::UpdateAll` (0x7dba80, called by the frame
-  /// 0x655f90 at 0x656234 right after `NavCam::UpdateAll` and before the
-  /// triggers, the Periodics, the dialogs, the WalkAnimators and
-  /// `EnginePostUpdate`): every agent's Mover writes its node from this
-  /// frame's chore values, then the attachments. So Lua later in the frame
-  /// (CameraCutDetector's `AgentGetWorldPos` of the camera in
-  /// `EnginePostUpdate`) reads this frame's placement.
+  /// Frame step 17, `Mover::UpdateAll` (called by the frame right after
+  /// `NavCam::UpdateAll` and before the triggers, the Periodics, the dialogs,
+  /// the WalkAnimators and `EnginePostUpdate`; see
+  /// formats/telltale/engine-api/frame.md, "The frame"): every agent's Mover
+  /// writes its node from this frame's chore values, then the attachments. So
+  /// Lua later in the frame (CameraCutDetector's `AgentGetWorldPos` of the
+  /// camera in `EnginePostUpdate`) reads this frame's placement.
   void updateMovers({double dt = 0}) {
     var moving = states;
     if (_goneSinceValues.isNotEmpty) {
@@ -67,7 +67,7 @@ extension RuntimeWorld on Runtime {
 
   /// The render side after [updateMovers]: `Scene: Location Info` written
   /// since (its key callback re-parents the node at the flush that follows
-  /// the write, 0x4ebfa0: flush #6 for the dialogs' chores and
+  /// the write: flush #6 for the dialogs' chores and
   /// `EnginePostUpdate`), then the camera.
   void finishWorld() {
     world.update(

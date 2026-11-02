@@ -1,8 +1,8 @@
-// Snapshot codecs for the chore engine's state (spec 2026-10-29-state-
-// snapshots): controllers, playing chores and their agent instances and
-// resource bindings, look-at axes, agent states and poses, clip layers, and
-// references into the slice's data (chores, resources, agents, clips,
-// skeletons, manifest entries), which the reader finds in its own slice.
+// Snapshot codecs for the chore engine's state (see formats/port/snapshot.md):
+// controllers, playing chores and their agent instances and resource
+// bindings, look-at axes, agent states and poses, clip layers, and references
+// into the slice's data (chores, resources, agents, clips, skeletons, manifest
+// entries), which the reader finds in its own slice.
 import 'package:mcsm_snap/mcsm_snap.dart';
 import 'package:vector_math/vector_math.dart';
 

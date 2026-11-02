@@ -20,7 +20,7 @@ extension ChoreEngineClips on ChoreEngine {
     return stem != null ? _clip(stem, anm) : _propClip(anm);
   }
 
-  /// [ai]'s relativeNode mixer (0x7df970), weights taken under [root] as if
+  /// [ai]'s relativeNode mixer, weights taken under [root] as if
   /// its contribution were 1; nested chores enter under their resource.
   MixParts<JointValue>? _relativeMix(ChoreAgentInst ai, Controller root) {
     double weight(Controller c) {

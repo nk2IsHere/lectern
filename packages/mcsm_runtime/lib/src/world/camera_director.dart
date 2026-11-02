@@ -7,7 +7,7 @@ import 'package:mcsm_snap/mcsm_snap.dart';
 import '../core/runtime.dart';
 
 /// The camera agent an `Active Camera` value names: the part after the last
-/// `:` (`"<chore>:<camera>"`, INFERRED REPORT-scenario open question 6).
+/// `:` (`"<chore>:<camera>"`) [INF].
 String? cameraAgentName(Object? activeCamera) {
   if (activeCamera is! String || activeCamera.isEmpty) return null;
   final name = activeCamera.substring(activeCamera.lastIndexOf(':') + 1);
@@ -30,9 +30,8 @@ class CameraView {
   final String agent;
   final double fovDegrees;
 
-  /// The camera's "Clip Plane - Near" / "Clip Plane - Far" (Camera +0x174 /
-  /// +0x178, setters 0x5f38d0 / 0x5f3930), the projection's planes
-  /// (0x5f4320).
+  /// The camera's "Clip Plane - Near" / "Clip Plane - Far", the projection's
+  /// planes (see formats/telltale/visual/frame.md, "Clip planes").
   final double near, far;
 
   /// module_camera's clip planes as Project.lua sets them.

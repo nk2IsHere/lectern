@@ -219,8 +219,8 @@ void main() {
         frame();
         // The nested executor pops the choice jump: its Exchange is cut, the
         // chosen chain runs inside the nested instance, then the parent goes on
-        // after the Jump (REPORT-executor Q3: the nested context shares the
-        // queue and runs type 1). The Jump itself is never retired.
+        // after the Jump (the nested context shares the queue and runs
+        // type 1). The Jump itself is never retired.
         expect(host.controllers.single.killed, isTrue);
         expect(begun(), ['1', '4', '5', '10', '11', '40', '6']);
         expect(m.isRunning(id), isFalse);

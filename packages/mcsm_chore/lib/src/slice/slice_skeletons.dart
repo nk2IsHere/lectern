@@ -19,16 +19,17 @@ class SkeletonJoint {
   /// Resource-group membership (`AG_*` → weight).
   final Map<String, double> resourceGroups;
 
-  /// `mAnimTranslationScale` (A in visual.md).
+  /// `mAnimTranslationScale` (A in formats/telltale/visual/animation.md).
   final Vector3 animTranslationScale;
 
   /// `mMirrorBoneIndex`: the joint a mirrored resource writes this joint's
-  /// value to (−1: none, the value is dropped; 0x83c200, 0x843600). Null in
+  /// value to (−1: none, the value is dropped). Null in
   /// skeletons sliced before it was written.
   final int? mirror;
 }
 
-/// The joint's bone S and R (visual.md "Animation → bone transforms"):
+/// The joint's bone S and R (see formats/telltale/visual/animation.md,
+/// "Animation → bone transforms"):
 /// S = |localPos| (1 under 1e-6); R rotates m = normalize(n / A) onto
 /// n = localPos / S, identity when they agree.
 JointOps boneOps(SkeletonJoint j) {
@@ -89,7 +90,7 @@ class SkeletonData {
   };
 
   /// The joint whose name hashes to [crc] (16 hex): SkeletonPoseValue bone
-  /// entries name bones by Symbol (0x83c200 → 0x68d8d0); slice joints are
+  /// entries name bones by Symbol; slice joints are
   /// named or, when unresolved, 16-hex.
   int? indexOfSymbol(String crc) => _bySymbol[crc];
 }

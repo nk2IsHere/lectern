@@ -1,5 +1,5 @@
 // Choices: registration, the choice pass, DlgSelectChoice, DlgGetChoices
-// (REPORT-executor Q1, Q10; REPORT-rules Q2).
+// (see formats/telltale/dialog-choices.md).
 import '../model/flow.dart';
 import '../model/ids.dart';
 import '../model/nodes.dart';
@@ -82,12 +82,12 @@ class DlgChoiceEntry {
   final double? total, remaining;
 }
 
-/// The Choices node at status 1 (0x7c11d0).
+/// The Choices node at status 1.
 int registerChoices(DlgInstance inst, FlowDoc dlg, ChoicesNode node) {
   final m = inst.m;
   final ctx = inst.ctx;
   ctx.choices.remove(node.id)?.release();
-  // The visibility pass: a throw-away instance per child (0x7beb80).
+  // The visibility pass: a throw-away instance per child.
   final visible = <FlowChild>[];
   for (final c in node.choices) {
     final probe = ChoiceInstance(m, dlg, c);
@@ -115,7 +115,7 @@ int registerChoices(DlgInstance inst, FlowDoc dlg, ChoicesNode node) {
   return 3;
 }
 
-/// The choice pass (0x7c1490) for [inst]: per registered Choices node, the
+/// The choice pass for [inst]: per registered Choices node, the
 /// first choice whose conditions hold jumps (pre → choice → post).
 void choicePass(DlgInstance inst) {
   final m = inst.m;
@@ -202,18 +202,12 @@ DlgChoiceEntry _entry(
   );
 }
 
-/// Registration's Evaluation A (0x7c0990 → 0x7cc950 → 0x7cb940, criteria
-/// Flags 1): from [choice]'s link target to the first visible node whose
-/// class-flag word has bit 0; with none the choice is not registered
-/// [EXE 0x7c0e05]. Words [EXE vtable slot 3]: Exchange 0x51, Choices 0x61,
-/// Logic/Chore/Exit/Idle/Script/Wait 0x01 have it; Conditional 0x62 (its
-/// first visible case's chain is searched), Jump 0x02, Start 0x42, Text
-/// 0x54, Notes 0x48 don't. Modelled as a walk like [presentationProps]; a
-/// visible Jump, Sequence, Parallel or Marker counts as a match (their
-/// evaluation is untraced: the choice stays, as before). It matters once a
-/// choice's Conditional has used up its diesOff cases: Ep108's Clutch talk
-/// in env_snowyVillage (choice 94fe2aa6ccd806c2, whose two cases carry the
-/// topic texts) drops out instead of staying as a blank option that loops.
+/// Registration's Evaluation A: from [choice]'s link target to the first
+/// visible node whose class-flag word has bit 0; with none the choice is not
+/// registered, so a Conditional whose diesOff cases have died drops its
+/// choice (see formats/telltale/dialog-choices.md, "Evaluation A").
+/// Modelled as a walk like [presentationProps]; a visible Jump, Sequence,
+/// Parallel or Marker counts as a match, as their evaluation is untraced.
 bool reachesRegistrable(DlgManager m, FlowDoc dlg, FlowChild choice) {
   final seen = <int>{};
   bool walk(int id) {
@@ -249,24 +243,14 @@ bool reachesRegistrable(DlgManager m, FlowDoc dlg, FlowChild choice) {
 const kChoiceDisplayText = 0xbf8120cd40f4b410;
 final kChoiceIcon = symbolOf('Choice Icon');
 
-/// Registration's Evaluation B (0x7c0990 → DlgVisitorPropCollector
-/// 0x642310 / 0x6421d0, criteria class Jump): from [choice], the
-/// presentation keys of the choice and of every object the mode-2 walk
-/// visits (nodes along the chain, a Conditional's first visible case and its
-/// chain, a Sequence's current element and its chain, nested), up to a Jump
-/// with `mChoiceTransparency` 0; later objects win, parents' defaults aren't
-/// copied. `DlgGetChoices` reports this set [EXE 0x70c467]. Modelled as a
-/// walk: unlike the exe's evaluation it takes no context or input ids
-/// [INFERRED]. The children visited (cases, elements) give their props as
-/// the visitor's child visit 0x642310 does. In S1 this changes
-/// env_wildernessMine b1dbcd3130cfacc1 (text on its cases) and three choices
-/// whose text sits on Sequence elements: Ep106 env_creepyMansionInterior_
-/// dinner's CassieSparklezChoices b724e83763af556d ("Cassie, you got upset
-/// before.") and ShadowDanChoices 073c70715b0cf392, env_ellieCourtyard
-/// f6d2ddc2ce849066 (one text per element) [ORACLE 2026-11-01, Wine:
-/// DlgGetChoices and DlgChoicesGetDisplayProps]. The Sequence's element
-/// comes from [sequencePeekTarget] on the Choices' own instance [inst]
-/// (null: Sequences are passed over).
+/// Registration's Evaluation B: from [choice], the presentation keys of the
+/// choice and of every object the mode-2 walk visits (chain nodes, a
+/// Conditional's first visible case, a Sequence's current element), up to a
+/// Jump with `mChoiceTransparency` 0; later objects win (see
+/// formats/telltale/dialog-choices.md, "Evaluation B") [ORACLE ep106
+/// Mansion Dinner Freewalk]. Modelled as a walk without context or input
+/// ids [INF]. The Sequence's element comes from [sequencePeekTarget] on the
+/// Choices' own instance [inst] (null: Sequences are passed over).
 Map<int, FlowProp> presentationProps(
   DlgManager m,
   FlowDoc dlg,

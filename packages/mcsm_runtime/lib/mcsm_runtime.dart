@@ -1,7 +1,6 @@
-/// The runtime API over mcsm_chore that the D1 driver (and later SP4) drives:
+/// The runtime API over mcsm_chore that the game and the D1 driver drive:
 /// scene view, per-agent properties, chore handles, idle slots, a cooperative
-/// scheduler on runtime time, and the event log
-/// (research/2026-10-10/sp3/REPORT-scenario.md "Runtime API").
+/// scheduler on runtime time, and the event log.
 library;
 
 export 'package:mcsm_chore/mcsm_chore.dart';

@@ -51,10 +51,10 @@ class _Layer {
   /// [mover] through nesting, merged into the agent's mover at the top.
   List<MixEntry<JointValue>> get path => _path ??= [];
 
-  /// Rotate Host Node values (0x829650, Use Private Node) by host joint
-  /// index: the private node `<host>:procedural look` (0x825450 inserts it
-  /// between the host and its parent) is a plain node with its own mixer, so
-  /// its entries nest like the other non-skeletal values.
+  /// Rotate Host Node values (Use Private Node) by host joint index: the
+  /// private node `<host>:procedural look`, inserted between the host and
+  /// its parent, is a plain node with its own mixer, so its entries nest
+  /// like the other non-skeletal values.
   Map<int, List<MixEntry<JointValue>>> get private => _private ??= {};
 
   void prop(
@@ -137,7 +137,7 @@ class _Layer {
   static final _textureNames = <String, String>{};
 
   /// [props] mixed by key, in their order (forEach: no MapEntry per key;
-  /// perf4).
+  /// perf).
   static Map<String, MixParts<Object?>> _mixProps(
     Map<String, List<MixEntry<Object?>>> props,
     Map<String, MixOps<Object?>> ops,
@@ -159,7 +159,7 @@ class _Layer {
   /// ([addParts], [ChoreEngine._finish]).
   _Parts parts() {
     // No maps for the layers without property or private entries (most):
-    // the shared empty ones (perf4).
+    // the shared empty ones (perf).
     final props = _props, private = _private;
     return _Parts(
       joints,
@@ -205,7 +205,7 @@ class _Layer {
       );
     }
     if (!dropProps && p.props.isNotEmpty) {
-      // forEach: no MapEntry per key (perf4).
+      // forEach: no MapEntry per key (perf).
       final ops = propOps, props = this.props;
       p.props.forEach((key, value) {
         if (dropLocation && key.startsWith(_locationKey)) return;

@@ -2,7 +2,7 @@
 // state.
 part of '../node_instances.dart';
 
-/// A Sequence element's instance (`ElemInstance`, ctor 0x9711c0): its
+/// A Sequence element's instance (`ElemInstance`): its
 /// child id and remaining plays.
 class _Elem {
   _Elem(this.id, this.remaining);
@@ -10,15 +10,13 @@ class _Elem {
   int remaining;
 }
 
-/// Sequence (`DlgNodeInstanceSequence`; update 0x9716e0 is the
-/// Conditional's: visibility prologue, then the organizer 0x9f1700, whose
-/// `GetTarget` is 0x973900). Each visit plays at most one element: the
-/// organizer counts (modes 1, 3), takes the target element's chain and runs
-/// it nested (flags 0, like a Conditional's), and the node is done when that
-/// run ends; no target → done at once. The element choice and its bookkeeping
-/// persist per node id in the dialog state ([SequenceState]): an instance
-/// loads it when created (Init 0x9738b0 → 0x973520) and saves it after each
-/// change.
+/// Sequence (`DlgNodeInstanceSequence`, updated as a Conditional). Each
+/// visit plays at most one element: it counts (modes 1, 3), runs the target
+/// element's chain nested (flags 0), and is done when that run ends; no
+/// target → done at once. The element choice and its bookkeeping persist per
+/// node id in the dialog state ([SequenceState]): an instance loads it when
+/// created and saves it after each change (see
+/// formats/telltale/dialog-runtime.md, "Sequence").
 class _Sequence extends NodeInstance {
   _Sequence(super.inst, super.dlg, SequenceNode super.node) {
     _init();
@@ -37,7 +35,7 @@ class _Sequence extends NodeInstance {
   /// shuffle that would draw leaves [_undecided] set instead.
   bool _dry = false, _undecided = false;
 
-  /// 0x9738b0 → 0x973520: a fresh state is rebuilt and saved, a saved one
+  /// Init: a fresh state is rebuilt and saved, a saved one
   /// loaded; then a mode-2 `GetTarget` (no play) settles the current element,
   /// and the state is saved.
   void _init() {
@@ -50,7 +48,7 @@ class _Sequence extends NodeInstance {
     _save();
   }
 
-  /// vfunc 16 (0x973a90).
+  /// Save (vfunc 16).
   void _save() {
     if (_dry) return;
     final s = SequenceState()
@@ -65,9 +63,8 @@ class _Sequence extends NodeInstance {
     m.state.sequences[node.id] = s;
   }
 
-  /// vfunc 15 (0x973d40): the saved fields and elements; a stale element
-  /// list (0x971e10) or one that no longer matches the node's elements
-  /// (0x971ee0) is rebuilt.
+  /// Load (vfunc 15): the saved fields and elements; a stale element list
+  /// or one that no longer matches the node's elements is rebuilt.
   void _load() {
     final s = m.state.sequences[node.id]!;
     _cycles = s.completeCycles;
@@ -81,7 +78,7 @@ class _Sequence extends NodeInstance {
     if (_stale() || !_matches()) _reset();
   }
 
-  /// 0x971e10: an element left the node, or a −1 (indefinitely) on a
+  /// Stale: an element left the node, or a −1 (indefinitely) on a
   /// non-indefinite element that isn't the final one of a
   /// repeat-final sequence.
   bool _stale() {
@@ -95,13 +92,13 @@ class _Sequence extends NodeInstance {
     return false;
   }
 
-  /// 0x971ee0: the same count, every id still one of the node's elements.
+  /// The same count, every id still one of the node's elements.
   bool _matches() {
     if (_n.elements.length != _elems.length) return false;
     return _elems.every((e) => _n.elements.any((c) => c.id == e.id));
   }
 
-  /// The element child (0x971060, a cast of the instance's child).
+  /// The element child (a cast of the instance's child).
   FlowChild? _element(_Elem e) {
     for (final c in _n.elements) {
       if (c.id == e.id) return c;
@@ -109,8 +106,7 @@ class _Sequence extends NodeInstance {
     return null;
   }
 
-  /// Snapshot (0x970f10, write-only), clear (0x972090), rebuild (0x9723e0),
-  /// uses = 0, save.
+  /// Snapshot (write-only), clear, rebuild, uses = 0, save.
   void _reset() {
     _elems.clear();
     _rebuild();
@@ -118,16 +114,15 @@ class _Sequence extends NodeInstance {
     _save();
   }
 
-  /// 0x9723e0: First-position elements in order, then the unspecified ones
+  /// Rebuild: First-position elements in order, then the unspecified ones
   /// (Sequential: in order; Shuffle: drawn at random, the first draw never
   /// the last cycle's final shuffled element), then Last-position ones. A
   /// repeat-final sequence's last element repeats indefinitely. Index 0.
   void _rebuild() {
     final first = <_Elem>[], last = <_Elem>[], other = <_Elem>[];
     for (final c in _n.elements) {
-      // ElemInstance ctor 0x9711c0 (0x9712c8–0x9712e3): eIndefinitely (1)
-      // → −1; eOne..eSix (2..7) → value − 1 (dec eax), so eOne plays once;
-      // others leave +0x60 at 0 (INFERRED).
+      // The ElemInstance constructor: eIndefinitely (1) → −1; eOne..eSix
+      // (2..7) → value − 1, so eOne plays once; others leave 0 [INF].
       final r = c.repeat ?? 0;
       final e = _Elem(c.id, r == 1 ? -1 : (r >= 2 && r < 8 ? r - 1 : 0));
       switch (c.playPosition) {
@@ -164,12 +159,12 @@ class _Sequence extends NodeInstance {
     _index = 0;
   }
 
-  /// 0x971af0: none once finished or off the end.
+  /// The current element: none once finished or off the end.
   _Elem? _current() => _finished || _index < 0 || _index >= _elems.length
       ? null
       : _elems[_index];
 
-  /// 0x971520: the element is visible and has plays left (or is
+  /// Playable: the element is visible and has plays left (or is
   /// indefinite).
   bool _playable(_Elem e) {
     final c = _element(e);
@@ -178,13 +173,13 @@ class _Sequence extends NodeInstance {
     return e.remaining > 0 || e.remaining == -1;
   }
 
-  /// 0x971c20.
+  /// Whether the current element is playable.
   bool _curPlayable() {
     final e = _current();
     return e != null && _playable(e);
   }
 
-  /// 0x9735a0: moves to the next playable element; at the end of the list
+  /// Pick next: moves to the next playable element; at the end of the list
   /// a single sequence finishes, the others rebuild (at most twice per
   /// call).
   bool _pickNext() {
@@ -196,7 +191,7 @@ class _Sequence extends NodeInstance {
       if (e == null) return false;
       if (_playable(e)) return true;
     } else {
-      _playable(cur); // evaluated, unused (0x973739)
+      _playable(cur); // evaluated, unused, as in the exe
     }
     _index++;
     var resets = 0;
@@ -218,7 +213,7 @@ class _Sequence extends NodeInstance {
     return false;
   }
 
-  /// 0x971cc0: one play of the current element; the element dies off
+  /// Consume: one play of the current element; the element dies off
   /// (`NoteExecuted`) when its plays run out.
   bool _consume({required bool note}) {
     final e = _current();
@@ -239,7 +234,7 @@ class _Sequence extends NodeInstance {
     return true;
   }
 
-  /// `GetTarget` (0x973900): the current playable element (else the next
+  /// `GetTarget`: the current playable element (else the next
   /// one); in modes 1 and 3 it is played (consumed) and the next one
   /// settled.
   FlowChild? _getTarget(int mode) {
@@ -286,7 +281,7 @@ class _Sequence extends NodeInstance {
 }
 
 /// The element a Sequence's `GetTarget` would settle on now, as a mode-2
-/// evaluation's Init (0x9738b0: load or rebuild, then a mode-2 GetTarget)
+/// evaluation's Init (load or rebuild, then a mode-2 GetTarget)
 /// finds it, from the saved state (or a fresh build), without saving
 /// anything. Null when there is none, or when a fresh shuffle would have to
 /// draw (registration's Evaluation B walk, [presentationProps]; no S1

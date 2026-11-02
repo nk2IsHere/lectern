@@ -143,7 +143,7 @@ extension SliceIndexCache on SliceIndex {
   }
 
   /// The manifest entries of [agents] not decoded yet, decoded on a worker
-  /// and kept (perf4: a scene's entries decode in 5–20 ms; ScenePreload asks
+  /// and kept (perf: a scene's entries decode in 5–20 ms; ScenePreload asks
   /// for them ahead of the scene's setup). [then] runs once they have landed,
   /// or at once without a job pool or when there is nothing to decode. The
   /// entries are the same either way: an entry read before its decode lands

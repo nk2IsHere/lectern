@@ -65,9 +65,9 @@ void main() {
     expect(w.local('sword').translation.storage, [1.0, 0.0, 2.0]);
   });
 
-  // The Mover's transient mixer +0x74 (values flagged 0x100000; 0x7da840):
-  // 0x7daf10 step 4 mixes it on top of the anchor for the frame only; when
-  // the chore ends (0x7daad0 empties it) the node returns to the anchor.
+  // The Mover's transient mixer +0x74 (values flagged 0x100000): the
+  // Mover's step 4 mixes it on top of the anchor for the frame only; when
+  // the chore ends (which empties it) the node returns to the anchor.
   group('transient mover (+0x74)', () {
     AgentState transient(
       Vector3 t, [
@@ -174,7 +174,7 @@ void main() {
     });
   });
 
-  // The Mover's velocity mixer +0x78 (0x7daf10 step 1): the relativeNode
+  // The Mover's velocity mixer +0x78 (its step 1): the relativeNode
   // translation × its weight × dtS, in the node's frame, added to the
   // anchor before the absolute mix; its rotation dropped. dtS is the frame
   // dt × the agent's scene time scale.
@@ -239,7 +239,7 @@ void main() {
   });
 
   // An agent attached to a bone follows the posed bone (the attachment
-  // re-parents the node under the bone, 0x6d8de0 → 0x68c380).
+  // re-parents the node under the bone).
   test('jointLocal: the posed joint chain in the agent\'s root space; rest '
       'for unposed joints; null for an unknown joint or no skeleton', () {
     final w = AgentWorld(SliceIndex(fx.path));

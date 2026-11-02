@@ -1,8 +1,6 @@
 // The node instances' snapshot codecs.
 part of '../node_instances.dart';
 
-// --- Snapshots ---------------------------------------------------------------
-
 /// Adds the codecs of the node instances (and their organizers, choices,
 /// commands) to [reg].
 void registerNodeInstanceSnap(SnapRegistry reg) {

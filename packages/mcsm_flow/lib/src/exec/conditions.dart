@@ -1,5 +1,5 @@
-// Condition-set instances (DlgConditionSetInstance 0x9c6710; REPORT-executor
-// Q8, REPORT-rules Q2).
+// Condition-set instances (DlgConditionSetInstance; see
+// formats/telltale/dialog-runtime.md, "Condition sets").
 import 'package:mcsm_snap/mcsm_snap.dart';
 
 import '../model/conditions.dart';
@@ -73,7 +73,7 @@ class ConditionSetInstance {
     return i < 0 ? 0 : _elapsed[i];
   }
 
-  /// 0x9c6890: all satisfied (an empty set is). Every condition is tested.
+  /// All satisfied (an empty set is). Every condition is tested.
   bool test() {
     var ok = true;
     for (final (i, c) in conditions.indexed) {
@@ -87,7 +87,7 @@ class ConditionSetInstance {
       case InputCondition():
         return _m.state.inputs[_ids[i]] ?? false;
       case TimeCondition():
-        // 0x9c6a90: real-time deltas × the scene's time scale; class 2 never.
+        // Real-time deltas × the scene's time scale; class 2 never.
         _count(i);
         return c.durationClass == 1 && _elapsed[i] >= c.seconds;
       case RuleCondition():
@@ -103,7 +103,7 @@ class ConditionSetInstance {
     _last[i] = now;
   }
 
-  /// `DlgPause` of the time conditions (0x9c62d0): the time so far counts,
+  /// `DlgPause` of the time conditions: the time so far counts,
   /// none while paused.
   void pause() {
     for (final (i, c) in conditions.indexed) {

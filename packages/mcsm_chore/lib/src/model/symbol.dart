@@ -1,7 +1,8 @@
 import 'dart:convert';
 
 /// Telltale Symbols: CRC-64/ECMA-182 (poly 0x42F0E1EBA9EA3693, init 0,
-/// MSB-first) of the ASCII-lowercased UTF-8 name (docs/formats/ttarch2.md).
+/// MSB-first) of the ASCII-lowercased UTF-8 name (see
+/// formats/telltale/archives.md).
 const int _poly = 0x42F0E1EBA9EA3693;
 
 final List<int> _table = List<int>.generate(256, (i) {
@@ -59,5 +60,5 @@ final _lowerCache = <String, String>{};
 
 /// [s] lowercased, memoised: agent and file names are lowercased for every
 /// lookup, thousands of times a frame, and each `toLowerCase` allocates
-/// (perf C1). Names come from the data, so the cache stays bounded.
+/// (perf). Names come from the data, so the cache stays bounded.
 String lowerName(String s) => _lowerCache[s] ??= s.toLowerCase();

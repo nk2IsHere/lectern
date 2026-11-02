@@ -1,17 +1,18 @@
-// The process-global dialog state (REPORT-rules Q2, Q4).
+// The process-global dialog state (see formats/telltale/dialog-choices.md,
+// "Ids and state").
 
 import 'package:mcsm_snap/mcsm_snap.dart';
 
 /// `all_dlg_state.prop` (execution counts by node DlgObjID, global across
 /// dialogs; died flags by visibility-owner id) and the input-condition id
-/// generator with its map (0xdd8e60/0xdd8e6c). Only [clear]
+/// generator with its map. Only [clear]
 /// (`DlgClearRuntimeState`) resets the counts and died flags.
 class DlgState {
   final _executions = <int, int>{};
   final _died = <int>{};
 
   /// Sequence nodes' saved state by node id (the seven
-  /// `crc64(nodeId, "<key>")` entries of 0x9719f0; [SequenceState]).
+  /// `crc64(nodeId, "<key>")` entries; [SequenceState]).
   final sequences = <int, SequenceState>{};
 
   /// The next input-condition id (starts at 1; wraps to 1 at INT_MAX).
@@ -60,16 +61,16 @@ class DlgState {
 
   int executions(int nodeId) => _executions[nodeId] ?? 0;
 
-  /// 0x7d1760.
+  /// One more execution of [nodeId].
   void countExecution(int nodeId) =>
       _executions[nodeId] = executions(nodeId) + 1;
 
   bool died(int ownerId) => _died.contains(ownerId);
 
-  /// `NoteExecuted` of a diesOff owner (0x9e2c60).
+  /// `NoteExecuted` of a diesOff owner.
   void setDied(int ownerId) => _died.add(ownerId);
 
-  /// A `DlgConditionInstanceInput` (0x9c6e20): a fresh id, unselected.
+  /// A `DlgConditionInstanceInput`: a fresh id, unselected.
   int allocateInput() {
     final id = nextInputId;
     nextInputId = nextInputId >= 0x7fffffff ? 1 : nextInputId + 1;
@@ -77,7 +78,7 @@ class DlgState {
     return id;
   }
 
-  /// Its destructor (0x9c6f10).
+  /// Its destructor.
   void releaseInput(int id) => inputs.remove(id);
 
   /// The execution counts by node id (`id_execution_count_map`).
@@ -99,7 +100,7 @@ class DlgState {
     this.sequences.addAll(sequences);
   }
 
-  /// `DlgClearRuntimeState` (0x709cc0).
+  /// `DlgClearRuntimeState`.
   void clear() {
     _executions.clear();
     _died.clear();
@@ -107,8 +108,8 @@ class DlgState {
   }
 }
 
-/// A Sequence node's saved state (`DlgNodeInstanceSequence` save 0x973a90 /
-/// load 0x973d40), kept in the context's runtime PropertySet under keys
+/// A Sequence node's saved state (`DlgNodeInstanceSequence` save and load),
+/// kept in the context's runtime PropertySet under keys
 /// derived from the node id, so global across instances and dialogs.
 class SequenceState {
   /// "complete cycles" (+0x8c): ends of a cycle in which an element played.

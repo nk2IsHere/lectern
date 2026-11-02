@@ -185,10 +185,9 @@ void main() {
   });
 
   group('parts: a mixer that enters another mixer', () {
-    // combine (0x9ed2d0; the float mixer 0x926aa0 alike): the lowest group
-    // is the base, each higher group lerps in by its weight / the maximum
-    // weight, and the output weight is that maximum (REPORT-transform-
-    // values §3).
+    // Combine (the float mixer alike): the lowest group is the base, each
+    // higher group lerps in by its weight / the maximum weight, and the
+    // output weight is that maximum.
     test('main lerps the groups bottom-up by w / maxW; coverage is maxW', () {
       final p = mixParts([e(2, weight: 0.5)], const FloatOps());
       expect((p.main, p.coverage), (2.0, 0.5));

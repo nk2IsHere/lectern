@@ -1,11 +1,11 @@
 // Rules (Logic nodes, visibility rules, rule conditions, RuleExecute) as
-// GameApp.exe runs them (REPORT-rules Q1; docs/formats/dialog-runtime.md).
+// GameApp.exe runs them (see formats/telltale/dialog-runtime.md, "Rules").
 import '../model/props.dart';
 import '../model/rule.dart';
 import 'host.dart';
 import 'values.dart';
 
-/// Unsigned 64-bit order of Symbols (the `Set<Symbol>` comparator 0x4304c0).
+/// Unsigned 64-bit order of Symbols (the exe's `Set<Symbol>` comparator).
 int _unsigned(int a, int b) =>
     (a ^ 0x8000000000000000).compareTo(b ^ 0x8000000000000000);
 
@@ -24,17 +24,17 @@ class RuleEngine {
   bool _active(FlowRule r) =>
       r.flags & 0x40 != 0 || !inactive.contains(r.runtimePropName);
 
-  /// `Rule::TestConditions` (0x845c40).
+  /// `Rule::TestConditions`.
   bool test(FlowRule r) {
     if (!_active(r) || !props.hasGameLogic) return false;
     if (_deepEmpty(r.conditions)) return true;
     return _evalGroup(r.conditions);
   }
 
-  /// `Rule::PerformActions` (0x845cd0).
+  /// `Rule::PerformActions`.
   bool perform(FlowRule r) => _perform(r, r.actions);
 
-  /// `Rule::PerformElse` (0x845e20).
+  /// `Rule::PerformElse`.
   bool performElse(FlowRule r) => _perform(r, r.elseActions);
 
   /// `RuleExecute`: test, then the actions or the else.
@@ -52,7 +52,7 @@ class RuleEngine {
   static bool _deepEmpty(LogicGroup g) =>
       g.items.isEmpty && g.groups.every(_deepEmpty);
 
-  /// 0x853210: items only when there are any, else the nested groups; 1 AND
+  /// A group: items only when there are any, else the nested groups; 1 AND
   /// and 2 OR exit early, other operators give the last result.
   bool _evalGroup(LogicGroup g) {
     var result = false;
@@ -88,7 +88,7 @@ class RuleEngine {
     return fallback;
   }
 
-  /// 0x852c80: the item's own keys in ascending CRC, combined by the group
+  /// An item: its own keys in ascending CRC, combined by the group
   /// operator; a key missing on the agent fails the item at once.
   bool _evalItem(LogicItem i, int op) {
     final (exists, agent) = _agent(i);
@@ -137,7 +137,7 @@ class RuleEngine {
     };
   }
 
-  /// 0x852b70: every item (or, without items, every nested group), ANDed.
+  /// Perform: every item (or, without items, every nested group), ANDed.
   bool _performGroup(LogicGroup g) {
     var ok = true;
     if (g.items.isNotEmpty) {
@@ -152,7 +152,7 @@ class RuleEngine {
     return ok;
   }
 
-  /// 0x852330: per own key, the new value (0 set, 1 add, 2 subtract) in the
+  /// Per own key, the new value (0 set, 1 add, 2 subtract) in the
   /// item's type, written to the agent's own set unless equal.
   bool _performItem(LogicItem i) {
     final (exists, agent) = _agent(i);

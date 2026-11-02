@@ -92,7 +92,7 @@ void main() {
     }
 
     expectTimes('bbbb000000000007', 1, 3);
-    // A one-shot isn't stopped at its block's end (0x7b1650): it ends with
+    // A one-shot isn't stopped at its block's end: it ends with
     // the chore.
     expectTimes('aaaa000000000001', 0.5, null);
     for (var k = 0; k < 30; k++) {
@@ -177,7 +177,7 @@ void main() {
     expect([for (final x in sound) x.$1], ['start', 'start']);
     expect(sound[0].$3, closeTo(1, 1 / 60 + 1e-9));
     expect(sound[1].$3, closeTo(4, 1 / 60 + 1e-9));
-    // The subtitle window follows the contribution only (0x6d9fe0).
+    // The subtitle window follows the contribution only.
     final line = [
       for (final x in log)
         if (x.$2 == 'bbbb000000000007') x,

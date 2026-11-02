@@ -10,8 +10,7 @@ import 'package:vector_math/vector_math.dart';
 
 import 'support/slice.dart';
 
-/// research/2026-10-11/sp3g/REPORT-lookat.txt §3 and §4.5, on the footage
-/// path (choice 1 picked at 19 s).
+/// The D1 look-ats on the footage path (choice 1 picked at 19 s).
 void main() {
   final skip = File('$slicePath/manifest.json').existsSync()
       ? false
@@ -67,9 +66,9 @@ void main() {
         // The clip's stored-space slide reaches the local pose through
         // eye_L's bone rule (T + R·(S·(Q·Ta))). Ep101's
         // jesse_eyes_lookRightLeft_add is a 2-sample CSPK (−0.075 at 0 s,
-        // +0.075 at 2 s) played linearly (0x843910, visual.md), so x = −1
-        // (anim t = 0.2870478 · 2 s) gives −0.075 + 0.15 · 0.2870478. The
-        // research probe's −0.0450 read Ep105+'s eased 61-sample re-export.
+        // +0.075 at 2 s) played linearly, so x = −1
+        // (anim t = 0.2870478 · 2 s) gives −0.075 + 0.15 · 0.2870478 (Ep105
+        // and later re-export it eased, with 61 samples).
         const stored = -0.075 + 0.15 * 0.2870478;
         final sk = rt.slice.skeleton('skM1_jesse')!;
         final ops = sk.jointOps[sk.indexOf(eyeL)!];

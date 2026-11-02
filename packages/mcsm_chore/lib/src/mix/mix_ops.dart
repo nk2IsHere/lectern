@@ -1,8 +1,7 @@
 // Mixer entries and how each value type blends.
 part of 'mixer.dart';
 
-/// One input of a value mixer: a resource's value under its controller
-/// (research/2026-10-10/sp3/REPORT-chores.md §5–6).
+/// One input of a value mixer: a resource's value under its controller.
 class MixEntry<T> {
   MixEntry(
     this.value, {
@@ -20,8 +19,7 @@ class MixEntry<T> {
 
   /// The weight its mask applies with: the entry's own (mask · contribution
   /// · parent), which for a nested mixer's main is its bone mask, not the
-  /// covered weight (REPORT-transform-values: `1 + (r.additiveMix ·
-  /// ctrl.additiveMix − 1) · w`).
+  /// covered weight (`1 + (r.additiveMix · ctrl.additiveMix − 1) · w`).
   double maskWeight;
 
   /// The controller's 1 − `additive(t)`: an entry masks lower additive layers
@@ -34,7 +32,7 @@ class MixEntry<T> {
 
 /// How a value type blends. Additive deltas are scaled, accumulated, then
 /// applied once to the mixed value (SklNode::Update takes pose and additive
-/// pose separately, 0x68c960).
+/// pose separately).
 abstract class MixOps<T> {
   const MixOps();
 
@@ -92,17 +90,12 @@ class FloatOps extends MixOps<double> {
 class StepOps<T> extends MixOps<T> {
   const StepOps({this.topGroup = false});
 
-  /// `AnimationMixer<Handle<T>>::ComputeValue` (the template family at
-  /// 0x8f0cb0–0x90ca51, e.g. 0x8f16b0): per priority group the last live
-  /// entry (weight > 1e-5) at the group's largest weight, a group above
-  /// 0.99999 ends the walk, and the result is the highest group's value
-  /// (0x8f1c43–0x8f1d05 overwrites from the lowest group up), with no
-  /// weight test; the output weight is the largest group weight. [EXE;
-  /// ORACLE 2026-11-01, Wine oracle: Ep106 clues `cs_outroInvestigation_1`'s
-  /// master, the nested `cs_portraits_1_toEMBED` (priority 1000) brings
-  /// its "Lens - Current Lens" lens_100mm over the outer chore's lens_70mm
-  /// (priority 10, weight 1) at master 6.90127, weight 0.1, three
-  /// hundredths of a millisecond into its contribution ramp.]
+  /// `AnimationMixer<Handle<T>>::ComputeValue`: per priority group the last
+  /// live entry (weight > 1e-5) at the group's largest weight, a group above
+  /// 0.99999 ends the walk, and the result is the highest group's value with
+  /// no weight test; the output weight is the largest group weight (see
+  /// formats/telltale/chore-mixing.md, "Strings, bools and handles")
+  /// [ORACLE ep106 cs_outroInvestigation_1].
   final bool topGroup;
 
   @override

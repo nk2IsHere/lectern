@@ -1,7 +1,8 @@
 // Jump and Conditional nodes, and the jump target walk.
 part of '../node_instances.dart';
 
-/// `DlgNodeJump::GetTarget` (0x635440).
+/// `DlgNodeJump::GetTarget` (see formats/telltale/dialog-runtime.md,
+/// "Target").
 (FlowDoc, FlowNode)? jumpTarget(DlgManager m, FlowDoc dlg, JumpNode j) {
   switch (j.targetClass) {
     case 1:
@@ -55,7 +56,7 @@ class _Jump extends NodeInstance {
   int step() {
     final j = _j;
     if (status == 1) {
-      // Behaviours 1 and 3 count in every mode (0x96fa8f); 2 in modes 1, 3.
+      // Behaviours 1 and 3 count in every mode; 2 in modes 1, 3.
       if (j.behavior != 2 || mode != 2) count();
       if (mode == 1) m.noteExecuted(j.visibility, j.id);
       if (j.behavior == 3) {
@@ -68,7 +69,7 @@ class _Jump extends NodeInstance {
       if (t == null) return 3;
       final (d, target) = t;
       if (j.visibilityBehavior == 2) {
-        // 0x96f290: a throw-away instance of the target, then its visibility.
+        // A throw-away instance of the target, then its visibility.
         final probe = createNodeInstance(inst, d, target);
         final visible = m.isVisible(target.visibility, target.id);
         probe.release();

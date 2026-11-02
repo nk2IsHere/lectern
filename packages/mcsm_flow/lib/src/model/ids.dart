@@ -1,4 +1,5 @@
-// Ids, symbols, handles and links of the flow format (docs/formats/flow.md).
+// Ids, symbols, handles and links of the flow format
+// (docs/formats/port/flow.md).
 
 /// The DlgObjID every S1 dlog uses for "no node" (named `_*_**_TheEnd_**_*_`);
 /// the flow writes it as JSON null.

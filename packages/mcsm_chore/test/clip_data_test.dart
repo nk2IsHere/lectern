@@ -48,11 +48,9 @@ void main() {
       }
       expect(c.boneScale.length, c.joints.length, reason: f.path);
     }
-    // 3g-r1: + the Procedural_LookAt axis clips (eyes for Jesse, Olivia,
-    // Reuben; head axes for skeletons reached only through look-at).
-    // 4d re-slice: + the clips of the chores the game's Lua names.
-    // 2026-10-31 re-slice (a253673d): + the clips the Ep102-108 work
-    // binds (Lua prop-callback/style/remap clips, crafting, credits).
+    // Includes the Procedural_LookAt axis clips, the clips of the chores
+    // the game's Lua names, and the Lua prop-callback, style, remap,
+    // crafting and credits clips.
     expect(clips, 3379);
     expect(tracks, greaterThan(10000));
   }, skip: skip);

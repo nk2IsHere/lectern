@@ -3,25 +3,16 @@ part of 'engine.dart';
 extension _ChoreEvents on ChoreEngine {
   /// Voice, sound and snapshot resource events.
   ///
-  /// A LanguageRes's window is its Subtitle's (the Subtitle periodic,
-  /// 0x6d9fe0): it starts when the resource controller's contribution rises
-  /// above 0 and ends when it falls to 0 again (or the chore stops); its time
-  /// plays no part, so a `Time` track that runs back while the contribution
-  /// holds starts nothing.
+  /// A LanguageRes's window is its Subtitle's: it starts when the resource
+  /// controller's contribution rises above 0 and ends when it falls to 0
+  /// again (or the chore stops); its time plays no part.
   ///
-  /// Sound and snapshot resources follow the exe's block watcher (0x7b1650),
-  /// as the audio bridge does: a channel starts when the chore's time enters
-  /// one of the resource's `mBlocks` with the chore's contribution above 0,
-  /// once per block, and is stopped when the time is back before that block,
-  /// when the chore is paused outside it, or (a snapshot) past its end, or
-  /// when the chore stops. Neither the resource's own time nor its
-  /// contribution start anything: Ep101 `env_townFairHall_cs_kickedOut_1`'s
-  /// cut 2 keys `WLA_HallCrowd_applause_4`'s `Time` from 1 back to 0 and its
-  /// contribution from 1 to 0 between its two blocks, and the old rule
-  /// (restart when the resource time falls) restarted it every frame for
-  /// 38 s. A chore played backwards (ControllerSetTimeScale −1: the bow draw
-  /// released early, WeaponRanged's AttackRelease) runs back through the
-  /// block it is in without entering it.
+  /// Sound and snapshot resources follow the exe's block watcher, as the
+  /// audio bridge does: a channel starts once per block of `mBlocks` the
+  /// chore's time enters with a live contribution, and stops when the time
+  /// leaves it backwards, on a pause outside it, past a snapshot's end or at
+  /// the chore's stop (see formats/telltale/sound-runtime.md, "The block
+  /// watcher").
   void _emitEvents() {
     final seen = _seen..clear();
     void walk(ChoreInst root, ChoreInst ci) {
@@ -31,7 +22,9 @@ extension _ChoreEvents on ChoreEngine {
         for (var bi = 0; bi < bs.length; bi++) {
           final b = bs[bi];
           // A nested chore is watched once its resource in the parent has
-          // been updated (the bridge's rule, harness 2026-10-24).
+          // been updated (the bridge's rule; see
+          // formats/telltale/sound-runtime.md, "When a chore's sounds first
+          // start").
           if (b.nested case final n? when b.updated) walk(root, n);
           final k = b.resource.kind;
           if (k == ResourceKind.languageRes) {
@@ -75,7 +68,7 @@ extension _ChoreEvents on ChoreEngine {
     }
   }
 
-  /// One frame of the block watcher (0x7b1650) for sound resource [b] of
+  /// One frame of the block watcher for sound resource [b] of
   /// chore instance [ci] (the bridge's `_updateChoreSounds`).
   void _watchBlocks(
     ResourceBinding b,

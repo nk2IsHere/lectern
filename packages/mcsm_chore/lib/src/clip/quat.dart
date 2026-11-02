@@ -3,12 +3,12 @@ import 'dart:math' as math;
 import 'package:mcsm_math/libm.dart' as libm;
 
 /// Quaternion helpers on `[x, y, z, w]` lists, as GameApp.exe computes them
-/// (research/2026-10-10/sp3/REPORT-transform-values.md §1–2).
+/// (see formats/telltale/chore-values.md, "`KeyframedValue<Transform>`").
 
 double qdot(List<double> a, List<double> b) =>
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
 
-/// `Quaternion::Slerp` (0x675b10): shortest arc; near-parallel falls back to
+/// `Quaternion::Slerp`: shortest arc; near-parallel falls back to
 /// lerp; not renormalised. t outside [0, 1] extrapolates.
 List<double> qslerp(List<double> a, List<double> b, double t) {
   var c = qdot(a, b);
@@ -37,7 +37,7 @@ List<double> qnormalize(List<double> q) {
   return [for (final x in q) x / n];
 }
 
-/// nlerp with the hemisphere sign of a·b (0x677420's blend).
+/// nlerp with the hemisphere sign of a·b (the Catmull-Rom's blend).
 List<double> qnlerp(List<double> a, List<double> b, double s) {
   final sg = qdot(a, b) >= 0 ? 1.0 : -1.0;
   return qnormalize([
@@ -45,7 +45,7 @@ List<double> qnlerp(List<double> a, List<double> b, double s) {
   ]);
 }
 
-/// Uniform Catmull-Rom on rotations (0x677420): a Barry–Goldman pyramid of
+/// Uniform Catmull-Rom on rotations: a Barry–Goldman pyramid of
 /// nlerps on knots −1, 0, 1, 2, then renormalised.
 List<double> qcatmullRom(
   List<double> q0,
@@ -62,7 +62,7 @@ List<double> qcatmullRom(
   );
 }
 
-/// v rotated by q (q·v·q⁻¹, 0x675a00).
+/// v rotated by q (q·v·q⁻¹).
 List<double> qrotate(List<double> q, List<double> v) {
   final ux = q[0], uy = q[1], uz = q[2], w = q[3];
   final tx = 2 * (uy * v[2] - uz * v[1]);

@@ -1,4 +1,4 @@
-// The placement's replication (perf plan C2): a replica AgentWorld fed the
+// The placement's replication: a replica AgentWorld fed the
 // sim world's deltas answers local, anchor, parentOf, pose and worldOf the
 // same.
 import 'package:mcsm_chore/testing.dart';

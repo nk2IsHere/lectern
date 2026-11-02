@@ -64,9 +64,9 @@ class AxisSource {
   }
 }
 
-/// A Procedural_LookAt resource's settings (research/2026-10-11/sp3g/
-/// REPORT-lookat.txt §2.1): the resource's own properties, then its parent
-/// props (`module_procedual_look_at.prop` defaults).
+/// A Procedural_LookAt resource's settings: the resource's own properties,
+/// then its parent props (`module_procedual_look_at.prop` defaults; see
+/// formats/telltale/chore-mixing.md, "Settings").
 class LookAtSpec {
   const LookAtSpec({
     this.hostNode = 'head',
@@ -115,7 +115,7 @@ class LookAtSpec {
 
   /// "Use Private Node" (+0x70, default true): with [rotateHostNode], the
   /// rotation goes to a node `<host>:procedural look` the look-at inserts
-  /// between the host and its parent (0x825450), not to the host joint.
+  /// between the host and its parent, not to the host joint.
   final bool usePrivateNode;
   final AxisSource? xAxis, yAxis;
 
@@ -171,9 +171,9 @@ class LookAtSpec {
 
 const _deg = 57.2957764;
 
-/// 0x826c50 on the animated path: the target direction [d] in the host
-/// node's frame (forward +Z, +X yaw positive, +Y pitch positive) → the
-/// constrained, rate-limited and normalised axis positions.
+/// The look-at's Solve on the animated path: the target direction [d] in
+/// the host node's frame (forward +Z, +X yaw positive, +Y pitch positive) →
+/// the constrained, rate-limited and normalised axis positions.
 LookAtSolution solveLookAt(
   Vector3 d,
   List<LookAtConstraint> constraints, {
@@ -263,8 +263,8 @@ LookAtSolution solveLookAt(
   );
 }
 
-/// The Rotate Host Node value's rotation (0x829410): `Quaternion::SetEuler`
-/// (0x675c90) of X = −pitchC, Y = yawC, Z = 0 (degrees → radians by
+/// The Rotate Host Node value's rotation: `Quaternion::SetEuler` of
+/// X = −pitchC, Y = yawC, Z = 0 (degrees → radians by
 /// ±0.0174532924), i.e. qY(yawC)·qX(−pitchC), as `[x, y, z, w]`.
 List<double> lookAtHostRotation(LookAtSolution s) {
   final bx = -s.pitchC * 0.0174532924 / 2, hy = s.yawC * 0.0174532924 / 2;

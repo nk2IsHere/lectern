@@ -11,7 +11,7 @@ typedef Channel = (
   String interp,
 );
 
-/// A minimal clip GLB in the converter's shape (SP2c): named joint nodes, one
+/// A minimal clip GLB in the converter's shape: named joint nodes, one
 /// animation per layer with `extras`, clip-level `extras`.
 Uint8List glbBytes({
   required List<String> nodes,

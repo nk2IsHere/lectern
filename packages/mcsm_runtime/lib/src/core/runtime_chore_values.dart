@@ -18,9 +18,9 @@ extension RuntimeChoreValues on Runtime {
     world.recordPoses(states);
   }
 
-  /// A played chore's transient values (AddAnimation 0x95fae0, per found
-  /// chore agent in chore order, nested chores too): each agent's keys
-  /// become E's own ([PropertyView.holdAtPlay]).
+  /// A played chore's transient values (AddAnimation, per found chore agent in
+  /// chore order, nested chores too): each agent's keys become E's own
+  /// ([PropertyView.holdAtPlay]).
   void _holdTransient(ChoreInst inst) {
     for (final ai in inst.agents) {
       final keys = engine.transientKeysOf(ai);
@@ -36,13 +36,13 @@ extension RuntimeChoreValues on Runtime {
     }
   }
 
-  /// Frame step 16 (AnimationManager 0x960530): the mixed property values
-  /// are written into the agents' sets (equality-guarded). With [order]
-  /// (the agent's creation rank) the agents go in that order, as the exe
-  /// walks its AnimationManagers: one per agent, kept in a global list in
-  /// creation order (ctor 0x95f1b0 appends at 0xdd596c; 0x960530 walks from
-  /// 0xdd5968). The order decides which key callbacks the next flush runs
-  /// first [EXE; ORACLE 2026-10-18, Ep102 NetherTransition].
+  /// Frame step 16 (AnimationManager): the mixed property values are
+  /// written into the agents' sets (equality-guarded). With [order] (the
+  /// agent's creation rank) the agents go in that order, as the exe walks
+  /// its AnimationManagers: one per agent, kept in a global list in creation
+  /// order. The order decides which key callbacks the next flush runs first
+  /// (see formats/telltale/engine-api/properties.md, "Order of the agents")
+  /// [ORACLE ep102 adv_theNetherTransition].
   void applyChoreProperties({int Function(String agent)? order}) {
     if (order == null) {
       for (final MapEntry(:key, :value) in states.entries) {
@@ -58,7 +58,7 @@ extension RuntimeChoreValues on Runtime {
     // ranks rarely change between frames, so last frame's order is kept
     // while both are the same (perf: the sort was ~2 ms a frame with ~800
     // agents).
-    // The states as parallel key/value lists, refilled in place (perf4: a
+    // The states as parallel key/value lists, refilled in place (perf: no
     // list of MapEntry objects per frame).
     final n = states.length;
     if (_applyKeys.length < n) {

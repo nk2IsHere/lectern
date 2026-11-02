@@ -74,14 +74,12 @@ class PropertyView {
   }
 
   /// AddAnimation's registration of a played chore agent's transient
-  /// values (0x95fae0, MakeKeyLocal 0x42d6b0 on E at 0x960157): a key E
-  /// doesn't hold yet becomes E's own with the value it inherits (R's, read
-  /// before the Location Info capture writes R), with no equality guard, so
-  /// its key callbacks run at the next flush with that value. Keys the
-  /// agent's props don't define are skipped (0x95ffc0). [ORACLE 2026-10-30,
-  /// Wine oracle: right after `ChorePlay` returns, `PropertyIsLocal` on
-  /// `AgentGetTransientProperties` is true, and at the next flush Jesse's
-  /// Location Info callback puts him at R's pre-play value.]
+  /// values (MakeKeyLocal on E): a key E doesn't hold yet becomes E's own
+  /// with the value it inherits (R's, read before the Location Info capture
+  /// writes R), with no equality guard, so its key callbacks run at the next
+  /// flush with that value. Keys the agent's props don't define are skipped
+  /// (see formats/telltale/engine-api/properties.md, "A played chore's
+  /// transient keys become E's own at once").
   void holdAtPlay(Iterable<String> keys) {
     final e = transient;
     if (e == null) return;
@@ -123,23 +121,23 @@ class PropertyView {
     }
   }
 
-  /// This frame's chore output (AnimationManager, frame step 16):
-  /// persistent values go into the runtime props and stay; [transientProps]
-  /// go into the transient props E, and a key no chore drives any more is
-  /// removed from E (with a notification), so the runtime value shows again
-  /// (REPORT-property-restore Q1–Q2).
+  /// This frame's chore output (AnimationManager, frame step 16): persistent
+  /// values go into the runtime props and stay; [transientProps] go into the
+  /// transient props E, and a key no chore drives any more is removed from E
+  /// (with a notification), so the runtime value shows again (see
+  /// formats/telltale/engine-api/properties.md, "Chore-written values").
   ///
-  /// [held]: transient keys a playing chore registered that give no value
-  /// this frame; E holds R's live value for them (step 16 writes the base,
-  /// R with parents, when the mixed contribution is 0: 0x95ee97–0x95eede),
-  /// only for keys the agent's props define (AddAnimation skips the others,
-  /// 0x95ffc0), so their removal at the chore's end fires the callbacks.
+  /// [held]: transient keys a playing chore registered that give no value this
+  /// frame; E holds R's live value for them (step 16 writes the base, R with
+  /// parents, when the mixed contribution is 0), only for keys the agent's
+  /// props define (AddAnimation skips the others), so their removal at the
+  /// chore's end fires the callbacks.
   void applyChoreOutput(
     Map<String, Object?> props, [
     Map<String, Object?> transientProps = const {},
     Set<String> held = const {},
   ]) {
-    // forEach: no MapEntry per key (perf4).
+    // forEach: no MapEntry per key (perf).
     if (props.isNotEmpty) {
       props.forEach((key, value) {
         final crc = keyOf(key);

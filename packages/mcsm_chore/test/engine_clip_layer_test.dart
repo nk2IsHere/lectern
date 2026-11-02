@@ -8,7 +8,7 @@ void main() {
   useSliceFixture();
 
   // A clip played on an agent by a controller (the WalkAnimator's forward
-  // clip, linked without the Mover: REPORT-freewalk Q4): its pose at the
+  // clip, linked without the Mover): its pose at the
   // controller's time, weighted by its contribution; its movers never reach
   // the agent.
   test(
@@ -45,7 +45,7 @@ void main() {
       expect(s['Jesse']!.pose['head']!.translation.x, closeTo(2, 1e-6));
       expect(s['Jesse']!.mover, isNull);
       expect(e.clipVelocity('Jesse', 'walk.anm', 0)!.z, closeTo(2.5, 1e-6));
-      // Weight 0 holds the joint where it was (0x68cf70).
+      // Weight 0 holds the joint where it was.
       c.ownContribution = 0;
       c.time = 3;
       s = e.evaluate();
@@ -55,11 +55,11 @@ void main() {
     },
   );
 
-  // Kind-4 values go into per-name mixers (0x7df970); AddAnimation routes
-  // `relativeNode` to the Mover's velocity mixer +0x78, never the absolute
-  // one (0x7da840; REPORT-transform-values §4). The WalkAnimator reads a
-  // chore's relativeNode mixer for its agent at the root controller's time
-  // with the root's contribution forced to 1 (0x6db7c0, 0x6dbcc7).
+  // Kind-4 values go into per-name mixers; AddAnimation routes
+  // `relativeNode` to the Mover's velocity mixer, never the absolute one.
+  // The WalkAnimator reads a chore's relativeNode mixer for its agent at
+  // the root controller's time with the root's contribution forced to 1
+  // (see formats/telltale/engine-api/walking.md, "A chore-valued forward").
   test('a chore clip\'s relativeNode is a velocity, not an absolute mover; '
       'the agent\'s relativeNode mixer reads at contribution 1', () {
     fx
@@ -108,12 +108,11 @@ void main() {
     expect(e.relativeVelocity(inst, 'Reuben'), isNull);
   });
 
-  // The WalkAnimator's animation-valued base layers (Idle 0x6dd6a3, Idle
-  // Face 0x6ddabd, Eyes 0x6de46e): AddAnimation (0x95fae0) with flags −1,
-  // which keep the Mover-routing bit 0x2 (the forward clip's −3 clears it,
-  // REPORT-freewalk Q4): the clip's movers reach the agent. The controller
-  // is the engine's to advance (PlaybackController::UpdateAll); a stopped
-  // one leaves.
+  // The WalkAnimator's animation-valued base layers go through AddAnimation
+  // with flags −1, which keep the Mover-routing bit 0x2 (the forward clip's
+  // −3 clears it): the clip's movers reach the agent. The controller is the
+  // engine's to advance; a stopped one leaves (see
+  // formats/telltale/engine-api/walking.md, "Base layers").
   test(
     'a clip layer linked with the Mover routes its movers; an owned controller '
     'advances with the engine, loops, and leaves when stopped',

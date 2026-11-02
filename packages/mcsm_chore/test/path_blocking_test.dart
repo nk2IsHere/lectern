@@ -4,8 +4,8 @@ import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_chore/testing.dart';
 import 'package:test/test.dart';
 
-/// `CompressedPathBlockingValue` (0x84f9b0). Expected values come from the
-/// independent Python reference (research/2026-10-14/cpbv/ref.py).
+/// `CompressedPathBlockingValue`. Expected values come from an independent
+/// Python reference.
 void main() {
   final s45 = math.sqrt(0.5);
   List<double> yaw(double a) => [0, math.sin(a / 2), 0, math.cos(a / 2)];

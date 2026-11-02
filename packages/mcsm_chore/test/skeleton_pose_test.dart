@@ -4,8 +4,9 @@ import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_chore/testing.dart';
 import 'package:test/test.dart';
 
-/// SkeletonPoseValue evaluation (0x83c6a0 → 0x83c310); expected values from
-/// the independent Python reference (scratch skelpose/ref.py).
+/// SkeletonPoseValue evaluation (see formats/telltale/chore-values.md,
+/// "Chore `SkeletonPoseValue`"); expected values from an independent Python
+/// reference.
 void main() {
   final s45 = math.sqrt(0.5);
   final a = (<double>[0, 0, 0, 1], <double>[0, 1, 0]);

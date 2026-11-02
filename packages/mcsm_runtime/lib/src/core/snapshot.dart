@@ -1,4 +1,4 @@
-// Snapshot codecs for the runtime (spec 2026-10-29-state-snapshots): the
+// Snapshot codecs for the runtime (see formats/port/snapshot.md): the
 // property store and its sets (a set the fresh store already holds under
 // its key is reused, as other fresh objects may hold it), values, key
 // clocks, views, chore handles, and the runtime's own closures.

@@ -76,8 +76,9 @@ JointValue freshJoint() =>
     jointArena?.take() ?? JointValue(Quaternion(0, 0, 0, 0), Vector3.zero());
 
 class JointOps extends MixOps<JointValue> {
-  /// [scale] and [adjust] are the bone's S and R (visual.md "Animation → bone
-  /// transforms"); they carry a stored-space additive delta onto a local pose.
+  /// [scale] and [adjust] are the bone's S and R (see formats/telltale/visual/
+  /// animation.md, "Animation → bone transforms"); they carry a stored-space
+  /// additive delta onto a local pose.
   const JointOps({this.scale = 1, this.adjust});
 
   final double scale;
@@ -182,10 +183,10 @@ class JointOps extends MixOps<JointValue> {
     return out;
   }
 
-  /// The mixer's output rotation, normalised (0x9ed610). A zero rotation
-  /// (a zero-rotation targeted-blocking T over an absolute clip mover)
-  /// comes out as exactly identity, never a degenerate matrix; vector_math's
-  /// normalize leaves it at zero [ORACLE 2026-10-18, narrative.md].
+  /// The mixer's output rotation, normalised. A zero rotation (a zero T over
+  /// an absolute clip mover) comes out as exactly identity, never a
+  /// degenerate matrix, where vector_math's normalize leaves it at zero (see
+  /// formats/telltale/chore-values.md, "T touches only the absolute slot").
   static Quaternion _unit(Quaternion q) {
     if (q.x == 0 && q.y == 0 && q.z == 0 && q.w == 0) {
       return q..setValues(0, 0, 0, 1);
@@ -216,7 +217,7 @@ class JointOps extends MixOps<JointValue> {
   JointValue get additiveIdentity => _identity;
   static final _identity = JointValue.identity();
 
-  /// Qa ← slerp(identity, Qa, w), Ta ← w·Ta (0x83c310).
+  /// Qa ← slerp(identity, Qa, w), Ta ← w·Ta.
   @override
   JointValue scaleAdditive(JointValue d, double w) => _scaleAdd(d, w);
 
@@ -229,7 +230,7 @@ class JointOps extends MixOps<JointValue> {
     return out;
   }
 
-  /// INFERRED: deltas stack in priority order.
+  /// [INF] Deltas stack in priority order.
   @override
   JointValue combineAdditive(JointValue acc, JointValue d) =>
       _combineAdd(acc, d);
@@ -243,8 +244,8 @@ class JointOps extends MixOps<JointValue> {
     return out;
   }
 
-  /// T' = T + Q·Ta, Q' = Q ⊗ Qa in stored space (0x68c960); on a local pose
-  /// the delta is scaled into it: T' = T + R·(S·(Q·Ta)) (INFERRED order).
+  /// T' = T + Q·Ta, Q' = Q ⊗ Qa in stored space; on a local pose the delta
+  /// is scaled into it: T' = T + R·(S·(Q·Ta)) (the order is [INF]).
   @override
   JointValue applyAdditive(JointValue base, JointValue acc) =>
       applyAdditiveTo(base, acc);
@@ -329,27 +330,18 @@ class JointOps extends MixOps<JointValue> {
     Quaternion q,
     double w,
   ) {
-    // A rotation of (near) zero length is the identity: 0x83c310 tests
-    // |q|² − 1e-20 ≥ 0 before its slerp (0x675830) and uses (0, 0, 0, 1)
-    // otherwise [EXE]. S1's cam_camCutscene_driveSlow_add.anm keys
-    // (0, 0, 0, 0) rotations; the exe's camera keeps its own rotation under
-    // it (Ep106 Basement cs_outroBasement_2 [ORACLE 2026-11-01, ep106c]),
-    // where a zero axis here gave (0, 0, 0, cos(πw/2)) and, at weight 1, a
-    // zero camera rotation. Unit inputs are left as they are.
+    // A rotation of (near) zero length is the identity, as the exe tests
+    // before its slerp; else a zero axis would give (0, 0, 0, cos(πw/2)).
+    // Unit inputs are left as they are (see formats/telltale/chore-values.md,
+    // "Zero rotations in additive clips") [ORACLE ep106 cs_outroBasement_2].
     if (q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w < 1e-20) {
       return out..setValues(0, 0, 0, 1);
     }
     // A rotation with no vector part is no rotation: the exe's slerp from
-    // the identity of (0, 0, 0, w) (0x675830) stays on the w axis whatever
-    // |w|. Such a w comes from a key segment between a zero key and the
-    // identity, e.g. cam_camCutscene_driveSlow_add's 1.4667 → 1.5 →
-    // 1.5333 → 1.5667 s (linear segments slerp (0, 0, 0, 0) to the identity
-    // unnormalised, 0x5bdde0). The axis below divided a zero vector by
-    // sin(half) and the angle 2·acos(w) gave (0, 0, 0, cos(…)), a scaled
-    // quaternion that turned the camera ~2° for the frames in those
-    // windows: Ep108 palace cs_collateralPrisoners_7 shook at 20.18–20.21
-    // and 20.25–20.28 s where the exe's camera stays smooth [ORACLE
-    // 2026-11-02, Wine, ep108a] (run 20261101-195923 dump 14).
+    // the identity of (0, 0, 0, w) stays on the w axis whatever |w|. Such a
+    // w comes from a linear key segment between a zero key and the identity;
+    // the axis below would divide a zero vector and scale the quaternion
+    // [ORACLE ep108 cs_collateralPrisoners_7].
     if (q.x * q.x + q.y * q.y + q.z * q.z < 1e-20) {
       return out..setValues(0, 0, 0, 1);
     }

@@ -1,4 +1,5 @@
-// Rules: Logic nodes, visibility rules, rule conditions (docs/formats/flow.md).
+// Rules: Logic nodes, visibility rules, rule conditions
+// (docs/formats/port/flow.md).
 
 import 'ids.dart';
 import 'props.dart';

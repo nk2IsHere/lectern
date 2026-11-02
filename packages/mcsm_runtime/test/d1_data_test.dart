@@ -17,8 +17,8 @@ void main() {
   test('D1: the treehouse opening to the first choice\'s timeout', () async {
     final rt = Runtime(SliceIndex(slicePath));
     final task = rt.scheduler.start(() => runD1(rt));
-    // cs_treeHouse_7's walks and turns (targeted blocking, REPORT-blocking-
-    // movers §5.4): Jesse at chore t 19.267, Olivia at 7.267.
+    // cs_treeHouse_7's walks and turns (targeted blocking): Jesse at chore t
+    // 19.267, Olivia at 7.267.
     double? sevenAt;
     JointValue? jesse, olivia;
     while (!task.isDone && rt.time < 90) {
@@ -41,7 +41,7 @@ void main() {
       }
     }
     // The Background slot's idle plays at its base priority (Project.lua
-    // -500; REPORT-executor Q6), not SP3's -500 + slot.
+    // -500), not -500 + slot.
     expect(
       rt.log.lines.firstWhere(
         (l) =>
@@ -80,7 +80,8 @@ void main() {
     );
     // Reuben's track keys false at 9.061 s and true at 15.98 s (past the end).
     // Before its first key a KeyframedValue<bool> holds that key's value
-    // (0x7d5091, PROVEN), so he is hidden from the chore's first frame and
+    // (see formats/telltale/chore-values.md, "`KeyframedValue<bool>`"), so
+    // he is hidden from the chore's first frame and
     // stays hidden through it.
     expect(
       at(
@@ -101,7 +102,7 @@ void main() {
       ),
       isEmpty,
     );
-    // The Exchange plays the master cut (REPORT-opening §7.5–7.6): the
+    // The Exchange plays the master cut: the
     // narrator line at 2.355 (on chore agent Olivia), never 367346012; the
     // original nested from 4.5 s.
     final narrator = log.firstWhere(
@@ -123,7 +124,7 @@ void main() {
     );
     // Jesse's sword: the nested hold/swing chores' ChoreAgent::Attachment
     // puts it on his wrist_R from the Exchange's start and nothing detaches
-    // it in D1 (REPORT-attachments §4).
+    // it in D1.
     final attach = log.firstWhere(
       (l) => l['type'] == 'attach' && l['agent'] == 'obj_swordWooden',
     );
@@ -136,8 +137,7 @@ void main() {
     expect((sword.agent, sword.node), ('Jesse', '35f49fbb806ff800'));
     // cs_treeHouse_7 shows the sword at 17.281 and hides it at 17.990
     // (priority 100000); Petra's prop clip (priority 300) keys it false from
-    // 17.814 but loses on priority (REPORT-attachments §4, §8: bool mixing
-    // decides).
+    // 17.814 but loses on priority (bool mixing decides).
     final seven = at(
       (l) =>
           l['type'] == 'chore_start' &&
@@ -155,10 +155,9 @@ void main() {
       swordHidden.first['t'] as double,
       closeTo(seven + 17.990, 2 * frame + 1e-9),
     );
-    // Characters' base layers (spec "Idle slots and characters' base
-    // layers", ruling S3): their Walk Animation - Idle / Idle Face chores
+    // Characters' base layers: their Walk Animation - Idle / Idle Face chores
     // loop under everything at priority −1000 from scene open; Eyes at −598
-    // (WalkAnimator 0x6de4ec, REPORT-lookat §2.5).
+    // (the WalkAnimator's eyes priority).
     List<Object?> startedAt(int priority) => [
       for (final l in log)
         if (l['type'] == 'chore_start' && l['priority'] == priority) l['file'],
@@ -180,7 +179,7 @@ void main() {
       containsAll(['jesse_eyes_default.chore', 'olivia_eyes_default.chore']),
     );
     // Animation-valued base layers (the animals' faces, the creepers'
-    // idles: 0x6dd5e6, 0x6dd9fa) loop their clips on their owners.
+    // idles) loop their clips on their owners.
     final clips = {
       for (final l in rt.engine.clipLayers)
         (l.agent, l.anm, l.controller.priority),
@@ -254,7 +253,7 @@ void main() {
     );
     expect(starts, isNot(contains('env_forestTreehouse_cs_treeHouse_5.chore')));
     // The picked chain starts once no line plays (ActivateChoice waits for
-    // the current subtitle line, REPORT-scenario).
+    // the current subtitle line).
     final two = log.firstWhere(
       (l) =>
           l['type'] == 'chore_start' &&

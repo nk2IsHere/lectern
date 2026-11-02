@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-/// A byte-level walk over a JSON document (perf4): the extents of its
+/// A byte-level walk over a JSON document (perf): the extents of its
 /// values without building them, so a large document's parts can be decoded
 /// when first needed. The input is assumed to be valid JSON (a malformed one
 /// gives a [FormatException], from here or from the decode of a part).

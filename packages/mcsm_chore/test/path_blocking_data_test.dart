@@ -9,7 +9,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// Walk paths (`CompressedPathBlockingValue`) on the Ep101 trial slice
 /// (`$MCSM_EP101_SLICE`, as skeleton_pose_data_test). Expected values from
-/// research/2026-10-14/cpbv/ref.py, an independent Python reference.
+/// an independent Python reference.
 final ep101 =
     Platform.environment['MCSM_EP101_SLICE'] ??
     mcsmPath('research/2026-10-13/episode/ep101/slices/adv_forestTreehouse');

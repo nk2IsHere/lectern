@@ -36,14 +36,13 @@ part 'engine_types.dart';
 const _kindMover = 4, _kindProperty = 5;
 
 /// The texture-instance value kinds (0x10–0x1f): a T3Texture chore
-/// resource's control values, named by the texture they drive. AddAnimation
-/// (0x95fae0, 0x95fe9e) hands them to the agent's render object (0x6a71a0),
-/// which finds the texture instance whose own texture is the value's name
-/// (0x6a6e30, instance +0x8) and mixes each kind in its own mixer
-/// (instance +0xe8, slots by the jump table at 0x6a73cc).
+/// resource's control values, named by the texture they drive. The agent's
+/// render object mixes each kind in its own per-instance mixer (see
+/// formats/telltale/visual/materials.md, "T3Texture chore resources (kinds
+/// 0x10–0x1f)").
 const _kindTextureFirst = 0x10, _kindTextureLast = 0x1f;
 
-/// The texture kinds S1's chores key [LOCAL: every Ep101–108 slice]:
+/// The texture kinds S1's chores key [LOCAL every Ep101–108 slice]:
 /// 0x16 the instance's texture by name (slot +0x34) and 0x17 its
 /// visibility (slot +0x38). The floats (0x11/0x12 Move U/V, 0x13/0x14
 /// Scale U/V, 0x1e/0x1f Scale Origin U/V, 0x18/0x19 Shear U/V, 0x1a/0x1b
@@ -51,13 +50,12 @@ const _kindTextureFirst = 0x10, _kindTextureLast = 0x1f;
 /// in S1.
 const textureKindTexture = 0x16, textureKindVisible = 0x17;
 
-/// Plays chores from a slice and evaluates every agent they drive
-/// (research/2026-10-10/sp3/REPORT-chores.md "Per frame",
-/// REPORT-chore-nesting.md).
+/// Plays chores from a slice and evaluates every agent they drive (see
+/// formats/telltale/chore.md, "Runtime basics").
 class ChoreEngine {
   /// [groupFilterIncludesNonSkeleton] is the engine pref "Chore Agent Group
   /// Filter Includes Nonskeleton"; S1's `project_general.prop` sets it true,
-  /// which keeps non-skeletal values under group includes (REPORT-mouth-mixing.md §4).
+  /// which keeps non-skeletal values under group includes.
   ChoreEngine(this.slice, {this.groupFilterIncludesNonSkeleton = true}) {
     for (final n in knownPropertyNames) {
       _names[symbolOf(n)] = n;
@@ -73,7 +71,7 @@ class ChoreEngine {
 
   /// The frame's texture-instance values ([TextureValue]) by agent, from
   /// the last [evaluateValues]: the render objects' mixers' output, which
-  /// the game applies to the agents' texture instances (0x6a7c00).
+  /// the game applies to the agents' texture instances.
   final textureValues = <String, List<TextureValue>>{};
 
   /// The agents this frame's values pass ([_evaluate]) found undriven: only
@@ -89,7 +87,7 @@ class ChoreEngine {
 
   /// The target point in a look-at host node's local frame, from the
   /// previous frame's world (null: no solution; the axis times are kept).
-  /// The runtime supplies it (REPORT-lookat §2.4).
+  /// The runtime supplies it.
   Vector3? Function(String agent, LookAtSpec spec)? lookAtInput;
 
   /// The agent's live `Scene: Location Info` (the runtime props: Lua's
@@ -98,18 +96,17 @@ class ChoreEngine {
   LocationInfo? Function(String agent)? locationOf;
 
   /// The agent node's live local transform (the Mover's last write, else
-  /// the scene's): what the targeted-blocking gate tests for the identity
-  /// (0x9e4e90 reads node+0x1c/+0x2c). Null reads the scene data.
+  /// the scene's): what the targeted-blocking gate tests for the identity.
+  /// Null reads the scene data.
   JointValue? Function(String agent)? nodeLocalOf;
 
-  /// `Rule::TestConditions` (0x845c40) for chores' enabled rules: a resource
+  /// `Rule::TestConditions` for chores' enabled rules: a resource
   /// (`Chore Resource- Enabled Rule`) or agent (`mAgentEnabledRule`) whose
-  /// non-empty rule tests false isn't instanced when its chore plays
-  /// (AddResources 0x6ed1a0, CreateAgents 0x7dd560). Null enables all. The
-  /// game session answers with the dialog rules' test.
+  /// non-empty rule tests false isn't instanced when its chore plays. Null
+  /// enables all. The game session answers with the dialog rules' test.
   RuleTest? ruleTest;
 
-  /// `SceneGetBottomScene` (0x4949e0)'s name (`<name>.scene`) when a chore
+  /// `SceneGetBottomScene`'s name (`<name>.scene`) when a chore
   /// plays: `CreateAgents` moves chore agents named `*.scene` or
   /// `audio_*_interface_*` that no scene has onto that scene's own
   /// ([ChoreInst]). Null: no fallback. The game session answers.
@@ -118,11 +115,11 @@ class ChoreEngine {
   /// The last [advance] step (the look-at rate limit's dt).
   double _dt = 0;
 
-  /// The frame's dt as walk paths damp with it (0xdd3cec): the last
-  /// [advance] step, 0 on a paused (dt ≤ 0) step.
+  /// The frame's dt as walk paths damp with it: the last [advance] step, 0
+  /// on a paused (dt ≤ 0) step.
   double _pathDt = 0;
 
-  /// What walk paths (`CompressedPathBlockingValue`, 0x84f9b0) read of the
+  /// What walk paths (`CompressedPathBlockingValue`) read of the
   /// world: the agent's node, its Mover's rotation and focus agents. Null:
   /// agents count as unparented (no parent correction), the Mover's
   /// rotation is the one this engine's mover mixes last left (else the
@@ -130,8 +127,9 @@ class ChoreEngine {
   PathWorld? pathWorld;
 
   /// Per agent (lower-cased), the rotation the Mover holds after its last
-  /// absolute mix (Mover+0x30) as this engine's mover output implies it:
-  /// slerped toward each frame's mix by its weight (0x7daf10 step 3).
+  /// absolute mix as this engine's mover output implies it: slerped toward
+  /// each frame's mix by its weight (see formats/telltale/chore-values.md,
+  /// "The Mover").
   final _moverRotation = <String, List<double>>{};
 
   /// Each look-at's latest solution, by scene agent and Compute Stage (for
@@ -153,12 +151,11 @@ class ChoreEngine {
   int get playingVersion => _playingVersion;
   int _playingVersion = 0;
 
-  /// `ChorePlay` (0x76bd30): [remap] holds the agent pairs. The chore that
-  /// plays is the file's master cut, when it has one ([ChoreData.masterCut]).
-  /// [start] false is `Chore::Play` (0x6eda60) alone, which doesn't play the
-  /// controller: it stays inactive, and its first activation (Play, Pause,
-  /// FadeIn) runs 0x7deb10, the attachments included (the WalkAnimator's
-  /// forward chore, 0x6ddfa5).
+  /// `ChorePlay`: [remap] holds the agent pairs. The chore that plays is the
+  /// file's master cut, when it has one ([ChoreData.masterCut]). [start]
+  /// false is `Chore::Play` alone, which doesn't play the controller: it
+  /// stays inactive until its first activation (Play, Pause, FadeIn), which
+  /// applies the attachments (the WalkAnimator's forward chore).
   Controller play(
     String chore, {
     int priority = 100,
@@ -169,8 +166,9 @@ class ChoreEngine {
     if (file == null) {
       throw ArgumentError.value(chore, 'chore', 'not in the slice');
     }
-    // Chore::Play runs the master cut (0x6eda60 → 0x6ec000); nested chores
-    // load by file in ChoreInst and never substitute (0x6ede50).
+    // Chore::Play runs the master cut; nested chores load by file in
+    // ChoreInst and never substitute (formats/telltale/chore.md, "Master
+    // cuts").
     final (d, problem) = file.masterCut;
     if (problem != null) problems.add('$chore: $problem');
     lastCut = identical(d, file) ? null : d.name;
@@ -191,8 +189,8 @@ class ChoreEngine {
     );
     problems.addAll(inst.problems);
     // Every agent instance in the tree is controlled once the root plays, so
-    // its attachment applies now (0x7deb10 on the play-state callback; nested
-    // controllers mirror their parent's, REPORT-attachments §3.1, INFERRED).
+    // its attachment applies now (nested controllers mirror their parent's
+    // [INF]).
     final attached = [
       for (final ai in _agentInsts(inst))
         if (ai.attach != null) ai,
@@ -218,7 +216,7 @@ class ChoreEngine {
     if (start) c.play();
     // Added after the play, whose activation the attachments above stand
     // for: from now on each reactivation (a `ControllerStop`'d chore
-    // resumed) runs 0x7deb10 again.
+    // resumed) applies them again.
     c.onActivated.add(
       snapFn(_rootActivated(inst, attached), 'chore.rootActivated', [
         this,
@@ -231,19 +229,21 @@ class ChoreEngine {
 
   /// Called when a root chore leaves [playing] (its controller's removal:
   /// natural end, Kill, fade-out end — not `ControllerStop`), after it
-  /// left: the controller's +0x90 list, where AddAnimation hooked 0x95f5f0
-  /// once per chore agent.
+  /// left: where AddAnimation hooks the transient-key release once per chore
+  /// agent (see formats/telltale/engine-api/properties.md, "The key leaves E
+  /// when the controller goes").
   final rootRemoved = <void Function(ChoreInst inst)>[];
 
   /// Called when a played root chore is activated again (`ControllerPlay`,
   /// `ControllerPause` or `ControllerFadeIn` of a `ControllerStop`'d chore,
   /// a hidden agent's base layer at the show), after its attachments are
-  /// re-applied: the rest of 0x7deb10 (the WalkAnimator's chore-moved mark).
+  /// re-applied: the rest of the activation (the WalkAnimator's chore-moved
+  /// mark).
   final rootResumed = <void Function(ChoreInst inst)>[];
 
   /// Advances every playing chore (loop wrap, end-pause, end → stop).
   void advance(double dt) {
-    // UpdateAll does nothing when dt ≤ 0 (0x5fdc00).
+    // UpdateAll does nothing when dt ≤ 0.
     _pathDt = dt > 0 ? dt : 0;
     if (dt <= 0) return;
     _dt = dt;
@@ -267,18 +267,12 @@ class ChoreEngine {
 
   /// The first half of [evaluate], at the frame's `ChoreInst::UpdateAll`
   /// (step 15): the resources update, voice/sound events go out, and each
-  /// agent's property and Mover values mix. The skeleton poses are not
-  /// mixed here: the exe computes a SkeletonInstance's pose lazily, once
-  /// per frame, when something first needs it (0x6939c0 / 0x693970,
-  /// guarded by the frame counter `[0xdd3ce8]`): a walking character's
-  /// Footsteps2 periodic reading its foot nodes, else the render (the render
-  /// objects' submit 0x6aa970 → 0x6ab854); the frame's AnimationManager
-  /// pass skips it (0x960530 is called with −2, so bit 0, the skeleton
-  /// update at 0x9605ef, is off). Both come after `Mover::UpdateAll`, so
-  /// the look-ats, which are values of the pose mixer, solve after the
-  /// frame's Movers have placed the camera and the targets
-  /// ([evaluatePoses]). The states carry each agent's previous pose until
-  /// then.
+  /// agent's property and Mover values mix. The exe mixes skeleton poses
+  /// lazily, after `Mover::UpdateAll`, so look-ats solve from the frame's
+  /// placed camera and targets ([evaluatePoses]; see
+  /// formats/telltale/engine-api/frame.md, "Skeleton poses are mixed
+  /// lazily, after the Movers"). The states carry each agent's previous
+  /// pose until then.
   Map<String, AgentState> evaluateValues() {
     _arena.reset();
     _mixPool.reset();
@@ -330,7 +324,7 @@ class ChoreEngine {
 
   /// Each private node's local rotation as its values last set it: a node no
   /// value drives keeps it, and a partly covered one blends from it (the
-  /// SklNode hold rule, 0x68cf70; INFERRED for these plain nodes).
+  /// SklNode hold rule; [INF] for these plain nodes).
   final _privateHeld = <String, Map<int, JointValue>>{};
 
   /// [groupMask] per resource include and skeleton (both immutable; perf).
@@ -357,7 +351,7 @@ class ChoreEngine {
   final _gateMoverRotation = <String, (List<double>?,)>{};
 
   /// T ∘ v: (T.q·v.q, T.q·v.t + T.t), Hamilton product (the BlockingValue's
-  /// composition, 0x9e5110).
+  /// composition).
   static JointValue _compose(JointValue? t, JointValue v) {
     if (t == null) return v;
     final a = t.rotation, b = v.rotation;
@@ -442,9 +436,9 @@ class ChoreEngine {
   /// a playing walk chore pushes Jesse at its relativeNode × contribution
   /// whatever its time scale (0 too), and stops pushing the frame it is
   /// paused, also while its time is set by hand each frame. That is the
-  /// WalkAnimator's chore-valued forward (paused by Update 0x5fc2f0, timed by
+  /// WalkAnimator's chore-valued forward (paused by its Update, timed by
   /// SetTime): DirectControl alone moves the player, at the clip's speed
-  /// [ORACLE 2026-10-24, Ep103 SorenInterior, skM1_move_jesseWalkHoldAmulet].
+  /// [ORACLE ep103 SorenInterior].
   static bool _pausedChain(Controller c) {
     for (Controller? x = c; x != null; x = x.parent) {
       if (x.paused) return true;
@@ -456,18 +450,18 @@ class ChoreEngine {
   static bool _isRelativeNode(Control c) =>
       c.name == 'relativeNode' || c.crc == _relativeNodeCrc;
 
-  /// A kind-4 value flagged 0x100000 (transient): the Mover's mixer +0x74,
-  /// else +0x70 (Mover::AddController 0x7da840, 0x7da99a–0x7da9b4).
+  /// A kind-4 value flagged 0x100000 (transient) goes to the Mover's
+  /// transient mixer, else to its persistent one (see
+  /// formats/telltale/chore-values.md, "Transient movers").
   static bool _isTransient(Control c) => c.flags & 0x100000 != 0;
 
-  /// A chore-valued WalkAnimator forward's velocity (0x6ddbb0 → 0x6db7c0):
-  /// the `relativeNode` mixer of [inst]'s agent instance whose chore agent
-  /// is named [agent] (Symbol compare, so case-insensitive; the chore
-  /// agent's own name, not the remapped one: 0x7dcd30), evaluated at the
-  /// root controller's time with the root's contribution forced to 1
-  /// (0x6db7f8, restored after). Null when no chore agent has that name or
-  /// nothing drives its relativeNode. The translation only (the mixer
-  /// output's additive part is not composed: S1's forward chores have none).
+  /// A chore-valued WalkAnimator forward's velocity: the `relativeNode`
+  /// mixer of [inst]'s agent instance whose chore agent (its own name, not
+  /// the remapped one; case-insensitive) is [agent], at the root's time with
+  /// its contribution forced to 1 (see
+  /// formats/telltale/engine-api/walking.md, "A chore-valued forward"). Null
+  /// when nothing matches or drives it. The translation only: S1's forward
+  /// chores have no additive.
   Vector3? relativeVelocity(ChoreInst inst, String agent) {
     final key = agent.toLowerCase();
     for (final ai in inst.agents) {
@@ -482,8 +476,7 @@ class ChoreEngine {
   }
 
   /// Each agent's joints as SklNode::Update last stored them (the blended
-  /// absolute value, before the additive layer, 0x68cd07), by lower-cased
-  /// agent name.
+  /// absolute value, before the additive layer), by lower-cased agent name.
   final _current = <String, _Current>{};
 
   /// The agent was destroyed: a new agent of that name starts at rest.
@@ -601,7 +594,7 @@ const _transientMark = '#transient';
 const _textureMark = '#texture:';
 
 /// `Scene: Location Info`'s Symbol: the only property S1's 0x400000 values
-/// key (REPORT-attachments §3.4 census), dropped with the movers.
+/// key [LOCAL], dropped with the movers.
 final _locationKey = symbolOf('Scene: Location Info');
 
 /// Mixer inputs for one agent at one level: per joint, per property (by

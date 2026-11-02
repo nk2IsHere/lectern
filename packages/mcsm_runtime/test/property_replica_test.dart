@@ -1,4 +1,4 @@
-// The property store's replication (perf plan C2): a tracked store's
+// The property store's replication: a tracked store's
 // coalesced set/key deltas rebuild an identical store elsewhere (the sim
 // isolate's sets on the UI isolate's replica).
 import 'package:mcsm_runtime/mcsm_runtime.dart';

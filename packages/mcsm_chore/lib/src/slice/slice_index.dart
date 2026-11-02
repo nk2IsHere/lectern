@@ -170,7 +170,7 @@ class SliceIndex {
   late final String season;
 
   /// Whether this is an episode slice (its scenes have kinds, one `.fscene`
-  /// per 3D scene; plan episode-m0a).
+  /// per 3D scene).
   bool get isEpisode => sceneList.any((s) => s.kind == '3d');
 
   /// The main scene and the added ones, with their `Scene Render Priority`
@@ -224,7 +224,7 @@ class SliceIndex {
   final _chores = <String, ChoreData?>{};
   final _clips = <String, Clip?>{};
 
-  // --- Prefetch (perf spec R4 B-b) -------------------------------------------
+  // --- Prefetch -------------------------------------------------------------
 
   /// The worker pool prefetches parse on; null: no prefetching.
   JobPool? jobs;
@@ -320,7 +320,7 @@ class SliceIndex {
   /// The entry at [index] of [allAgents].
   SliceAgent agentAt(int index) => _all[index];
 
-  /// Agent lookup is case-insensitive (REPORT-chores §11, INFERRED): [scene]
+  /// Agent lookup is case-insensitive ([INF]): [scene]
   /// given, that scene's entry; else the live agent's ([liveAgent]); else the
   /// first entry — except, with a resolver set, an entry of a 3D scene of
   /// an episode slice: `Agent::Find` sees live agents only, so a 3D agent
@@ -401,7 +401,7 @@ class SliceIndex {
   bool isRuntimeAgent(String name) => _runtime.contains(lowerName(name));
 
   SkeletonData? skeleton(String stem) {
-    // A hit without putIfAbsent's capturing closure (perf4: read per agent
+    // A hit without putIfAbsent's capturing closure (perf: read per agent
     // per pass each frame).
     final hit = _skeletons[stem];
     if (hit != null || _skeletons.containsKey(stem)) return hit;
@@ -414,7 +414,7 @@ class SliceIndex {
 
   /// Every lazy load's cost: kind (`chore`, `clip`, `skeleton`, `prop`),
   /// name and ms. The player's profiler records them; loads during play are
-  /// what preloading removes (perf spec R4).
+  /// what preloading removes.
   void Function(String kind, String name, double ms)? onLoad;
 
   /// A chore by file name (`json/chore/<file>.json`); null when the slice
@@ -438,12 +438,11 @@ class SliceIndex {
   }
 
   /// The chore file whose master cut is named [name], else null. A master
-  /// cut is an embedded chore (`Chore::GetMasterCut` 0x6ec000): the exe
-  /// plays it for its file and `ControllerGetChore` answers it, a chore of
-  /// its own that `ResourceGetName` can't name and whose
-  /// `ChoreGetBaseChore` is the file [ORACLE 2026-10-31, Wine oracle: Ep106
-  /// freerun_tilingStageOne]. The port names it by its `mName`, which in
-  /// every S1 chore is `(<pass>) <file>` (e.g. "(Action Timing Pass)
+  /// cut is an embedded chore (`Chore::GetMasterCut`): the exe plays it for
+  /// its file and `ControllerGetChore` answers it, a chore of its own that
+  /// `ResourceGetName` can't name and whose `ChoreGetBaseChore` is the file
+  /// [ORACLE ep106 freerun_tilingStageOne]. It is named by its `mName`, which
+  /// in every S1 chore is `(<pass>) <file>` (e.g. "(Action Timing Pass)
   /// env_creepyMansionSwampTile_action_freerun_tilingStageOne_1.chore").
   String? masterCutOwner(String name) {
     if (!name.startsWith('(')) return null;

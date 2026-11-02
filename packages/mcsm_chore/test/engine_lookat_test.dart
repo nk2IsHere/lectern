@@ -116,9 +116,8 @@ void main() {
       );
     });
 
-    // R7 (REPORT-base-layer-remap §1.4): the look-at's Target Agent goes
-    // through the chore's remap (0x826e05), as the eyes chores' generic
-    // targets become the owner's look-at target.
+    // The look-at's Target Agent goes through the chore's remap, as the
+    // eyes chores' generic targets become the owner's look-at target.
     test('the look-at target resolves through the play remap', () {
       setUpLookAt(target: 'T');
       final targets = <String>[];
@@ -133,9 +132,9 @@ void main() {
       expect(targets.toSet(), {'Reuben'});
     });
 
-    // ORACLE 2026-11-02 (ep107d, Ep107 Town Excavated Dawn): a look-at whose
-    // remapped target names no agent when its chore plays stays inert for
-    // the controller's life, even when the world can answer for that name.
+    // A look-at whose remapped target names no agent when its chore plays
+    // stays inert for the controller's life, even when the world can answer
+    // for that name [ORACLE ep107 BadlandsTownExcavatedDawn].
     test(
       'a target missing at the play never aims, whatever the world says',
       () {
@@ -196,7 +195,7 @@ void main() {
       );
     });
 
-    // Rotate Host Node with Use Private Node (0x829650, 0x825450): the host
+    // Rotate Host Node with Use Private Node: the host
     // turns under a private node by qY(yawC)·qX(−pitchC); the axis chores
     // still play; the absolute pose (stage 0's source) doesn't see it.
     test('Rotate Host Node turns the host under its private node', () {

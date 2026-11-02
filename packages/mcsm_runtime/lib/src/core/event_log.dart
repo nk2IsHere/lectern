@@ -1,7 +1,6 @@
 import 'dart:convert';
 
-/// Strips Telltale's `[...]` and `{...}` direction markup from line text
-/// (INFERRED, REPORT-scenario "Runtime API").
+/// Strips Telltale's `[...]` and `{...}` direction markup from line text [INF].
 String stripMarkup(String text) => text
     .replaceAll(RegExp(r'\[[^\]]*\]|\{[^}]*\}'), '')
     .replaceAll(RegExp(r'\s+'), ' ')
@@ -17,8 +16,8 @@ class EventLog {
   int base = 0, baseKept = 0;
   final _listeners = <void Function(Map<String, Object?>)>[];
 
-  /// A replica's log (perf plan C2): adds go to the sim's log instead, and
-  /// come back with its lines ([append]).
+  /// A replica's log (the player's UI isolate): adds go to the sim's log
+  /// instead, and come back with its lines ([append]).
   void Function(double t, String type, Map<String, Object?> fields)? forward;
 
   void add(double t, String type, [Map<String, Object?> fields = const {}]) {

@@ -1,8 +1,9 @@
 // The engine's global random generator as the dialog executor draws from it
-// (a Shuffle Sequence's order, 0x9723e0 → 0x640aa0 on the object 0xda3f94).
+// (a Shuffle Sequence's order; see formats/telltale/lua-runtime.md, "The
+// engine's second generator").
 
-/// Marsaglia's xorshift128 (step 0x640aa0). The global object 0xda3f94
-/// starts at the default state in the exe's .data and has no seeding call;
+/// Marsaglia's xorshift128. The exe's global generator starts at the default
+/// state and is never seeded;
 /// other engine systems draw from it too, so a run matches the exe's draws
 /// only when the host shares one generator among them.
 class XorShift128 {

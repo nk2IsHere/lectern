@@ -1,4 +1,4 @@
-// DlgNodeInstance<Kind> (docs/formats/dialog-runtime.md, "Node kinds").
+// DlgNodeInstance<Kind> (see formats/telltale/dialog-runtime.md, "Node kinds").
 import 'package:mcsm_snap/mcsm_snap.dart';
 
 import '../model/flow.dart';

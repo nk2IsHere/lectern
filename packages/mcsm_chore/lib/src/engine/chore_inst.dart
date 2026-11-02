@@ -15,13 +15,13 @@ typedef ChoreLoader = ChoreData? Function(String file);
 /// null when the scene has no such agent.
 typedef SceneAgentLookup = String? Function(String name);
 
-/// `Rule::TestConditions` (0x845c40) on a non-empty `Rule` (its typed
+/// `Rule::TestConditions` on a non-empty `Rule` (its typed
 /// mirror): a chore resource's or agent's enabled rule.
 typedef RuleTest = bool Function(Map<String, Object?> rule);
 
 /// A resource bound to one agent of its chore: a manual child controller
-/// driven by the resource's `Time` / `contribution` / `additive` curves
-/// (research/2026-10-10/sp3/REPORT-chores.md §2–5, REPORT-chore-nesting.md).
+/// driven by the resource's `Time` / `contribution` / `additive` curves (see
+/// formats/telltale/chore.md, "Runtime basics").
 class ResourceBinding {
   ResourceBinding(this.agentInst, this.resource, this.index, this.controller)
     : timeCurve = _float(resource, 'Time'),
@@ -36,21 +36,21 @@ class ResourceBinding {
   final Controller controller;
   final Curve<double>? timeCurve, contributionCurve, additiveCurve;
 
-  /// For a chore resource: the nested chore, run by [controller] (0x6ede50).
+  /// For a chore resource: the nested chore, run by [controller].
   ChoreInst? nested;
 
   /// For a Procedural_LookAt resource: its axis chores and solver state.
   LookAtAxes? lookAt;
 
-  /// Without a `Time` curve the resource is time-synced (0x5fc4a0): its time
-  /// is the chore's eval time, with no clamp or wrap of its own (0x5fc440).
+  /// Without a `Time` curve the resource is time-synced: its time is the
+  /// chore's eval time, with no clamp or wrap of its own.
   bool get timeSynced => timeCurve == null;
 
   double get time => controller.time;
   double get contribution => controller.contribution;
   double get additiveMix => controller.additiveMix;
 
-  /// `ChoreAgentInst::Update` (0x7de590) for this resource at [choreTime].
+  /// `ChoreAgentInst::Update` for this resource at [choreTime].
   /// The owning chore's time at the last [update] (where the resource's own
   /// curves, and its targeted-blocking frame, are evaluated).
   double choreTime = 0;
@@ -66,10 +66,10 @@ class ResourceBinding {
     if (timeSynced) {
       controller.time = choreTime;
     } else {
-      // SetTimePercent (0x5fca50): Time × length through SetTime.
+      // SetTimePercent: Time × length through SetTime.
       controller.setTime(timeCurve!.evalFloat(choreTime) * controller.length);
     }
-    // Explicit null checks: `?.`/`??` on a double boxes it (perf4).
+    // Explicit null checks: `?.`/`??` on a double boxes it (perf).
     final cc = contributionCurve, ac = additiveCurve;
     controller
       ..ownContribution = cc == null ? 1.0 : cc.evalFloat(choreTime)
@@ -96,8 +96,8 @@ class ChoreAgentInst {
   final bindings = <ResourceBinding>[];
 
   /// Its `ChoreAgent::Attachment` as the `Scene: Location Info` it writes
-  /// when the chore plays (0x7deb10); null without one, or when the target
-  /// has no scene agent (the value is written back unchanged, 0x7dedba).
+  /// when the chore plays; null without one, or when the target has no
+  /// scene agent (the value is written back unchanged).
   LocationInfo? attach;
 
   /// The engine's pose-mixer order for these bindings (its `_PoseOrder`:
@@ -107,7 +107,7 @@ class ChoreAgentInst {
 
 /// A playing chore: its controller, agent instances and remap.
 class ChoreInst {
-  /// A top-level chore (`ChorePlay`, 0x6eda60 → `CreateAgents` 0x7dd560).
+  /// A top-level chore (`ChorePlay` → `CreateAgents`).
   /// [remap] holds the ChorePlay pairs {chore agent: scene agent}; [sceneAgent]
   /// finds scene agents (all exist when null); [bottomScene] names the
   /// bottom scene for the `.scene` / audio-interface fallback.
@@ -132,7 +132,7 @@ class ChoreInst {
        problems = [] {
     _remap.addAll(remap);
     for (final ca in data.agents) {
-      // CreateAgents (0x7dd646–0x7dd665): an agent whose enabled rule tests
+      // CreateAgents: an agent whose enabled rule tests
       // false is not instanced.
       if (!_enabled(ca.enabledRule)) continue;
       final name = remap[ca.name] ?? ca.name;
@@ -141,14 +141,14 @@ class ChoreInst {
       if (scene == null && sceneAgent != null && bottomScene != null) {
         scene = _bottomSceneAgent(name, bottomScene, sceneAgent);
       }
-      // 0x7de0fe: no scene agent → skipped unless the chore agent's mFlags & 4.
+      // No scene agent → skipped unless the chore agent's mFlags & 4.
       if (scene == null && ca.flags & 4 == 0) continue;
       _createAgentInst(ca, scene ?? name);
     }
   }
 
   /// The prefixes of the scene audio agents `CreateAgents` moves to the
-  /// bottom scene (0xe0ed60, 5 strings built once at 0x7ddb8f–0x7ddf44).
+  /// bottom scene (a static table of 5 strings built once).
   static const _audioInterfaces = [
     'audio_ambience_interface_',
     'audio_listener_interface_',
@@ -157,16 +157,14 @@ class ChoreInst {
     'audio_sfx_interface_',
   ];
 
-  /// `CreateAgents`' fallback for a chore agent [name] no scene has
-  /// (0x7dd88c–0x7de0df), against the bottom scene (`SceneGetBottomScene`
-  /// 0x4949e0) named [bottom]: a name ending in `.scene` (case-sensitive,
-  /// 0x4341c0) is that scene's own agent (0x4995a0); a name starting with
-  /// one of [_audioInterfaces] (0x4340e0) is that prefix + the bottom
-  /// scene's name, its extension cut at the last '.' (0x50c8c0, 0x434850),
-  /// e.g. `audio_sfx_interface_adv_wildernessMine` in the town fair →
-  /// `audio_sfx_interface_adv_townFair`. So chores shared between scenes
-  /// (crafting, combat swings) sound in whichever scene plays them. Null
-  /// when that agent doesn't exist either.
+  /// `CreateAgents`' fallback for a chore agent [name] no scene has, against
+  /// the bottom scene named [bottom]: a name ending in `.scene`
+  /// (case-sensitive) is that scene's own agent; a name starting with one of
+  /// [_audioInterfaces] is that prefix + the bottom scene's name without its
+  /// extension (`audio_sfx_interface_adv_wildernessMine` in the town fair →
+  /// `audio_sfx_interface_adv_townFair`), so shared chores sound in whichever
+  /// scene plays them. Null when that agent doesn't exist either (see
+  /// formats/telltale/chore.md, "Runtime basics").
   static String? _bottomSceneAgent(
     String name,
     String bottom,
@@ -184,7 +182,7 @@ class ChoreInst {
     return null;
   }
 
-  /// A nested chore on its resource controller (0x6ede50).
+  /// A nested chore on its resource controller.
   ChoreInst._nested(
     this.data,
     this.controller,
@@ -254,7 +252,7 @@ class ChoreInst {
 
   final int _depth;
 
-  /// {chore agent name → outer name}, case-sensitive (0x7dd140).
+  /// {chore agent name → outer name}, case-sensitive.
   final _remap = <String, String>{};
   final agents = <ChoreAgentInst>[];
 
@@ -265,7 +263,7 @@ class ChoreInst {
   Iterable<ResourceBinding> get bindings => agents.expand((a) => a.bindings);
 
   /// Sets every resource controller from the curves at the chore's eval time
-  /// (`ChoreAgentInst::Update`, 0x7de590), then the nested chores.
+  /// (`ChoreAgentInst::Update`), then the nested chores.
   void update() {
     // Indexed loops rather than [bindings]' expand iterator (perf).
     final t = controller.time;
@@ -277,7 +275,7 @@ class ChoreInst {
     }
   }
 
-  /// `ChoreInst::Resolve` (0x7dce00): through this remap, then (with
+  /// `ChoreInst::Resolve`: through this remap, then (with
   /// [recurse]) the parents'. Case-sensitive.
   String resolveAgent(String name, {bool recurse = true}) {
     final r = _remap[name] ?? name;
@@ -285,7 +283,7 @@ class ChoreInst {
     return parent!.resolveAgent(r);
   }
 
-  /// `CreateAgentInst` (0x7dd140) + `AddResources` (0x6ed1a0). The remap gets
+  /// `CreateAgentInst` + `AddResources`. The remap gets
   /// {agent: scene agent}, then [extra], before the resources are added.
   ChoreAgentInst _createAgentInst(
     AgentData ca,
@@ -303,8 +301,7 @@ class ChoreInst {
       }
       final r = data.resources[idx];
       if (!r.enabled) continue;
-      // AddResources (0x6ed262 → 0x853bb0/0x854b60, 0x8459b0, 0x845c40):
-      // a resource whose enabled rule tests false is skipped (0x6ed7bf).
+      // AddResources: a resource whose enabled rule tests false is skipped.
       if (!_enabled(r.enabledRule)) continue;
       final rc = Controller(
         length: r.resLength,
@@ -312,7 +309,7 @@ class ChoreInst {
         manualTime: true,
         parent: controller,
       )..play();
-      // LanguageRes AddToChoreInst raises its controller to 10000 (0x626edf).
+      // LanguageRes AddToChoreInst raises its controller to 10000.
       if (r.kind == ResourceKind.languageRes) rc.priority = 10000;
       final b = ResourceBinding(ai, r, idx, rc);
       ai.bindings.add(b);
@@ -322,10 +319,10 @@ class ChoreInst {
     return ai;
   }
 
-  /// 0x7deb10: `"nothing"` detaches; else `mAttachTo` resolves through the
-  /// remap chain (0x7dce00, recursive) to a scene agent, with the node the
-  /// Symbol of `mAttachToNode` (empty: the agent's root) and the transform
-  /// (`mAttachQuat`, `mAttachPos`) (REPORT-attachments §3.1).
+  /// The attachment: `"nothing"` detaches; else `mAttachTo` resolves through
+  /// the remap chain (recursive) to a scene agent, with the node the Symbol
+  /// of `mAttachToNode` (empty: the agent's root) and the transform
+  /// (`mAttachQuat`, `mAttachPos`).
   LocationInfo? _attachOf(AgentData ca) {
     final at = ca.attachment;
     if (at == null) return null;
@@ -350,7 +347,7 @@ class ChoreInst {
     );
   }
 
-  /// A Procedural_LookAt's X/Y axis chores (0x825a33 → 0x8247d0): each a
+  /// A Procedural_LookAt's X/Y axis chores: each a
   /// nested instance on its own manual controller under the resource's
   /// (never self-advancing; the solver sets its time), its `default` agent
   /// the owner. Axis anims are sampled by the engine.
@@ -395,17 +392,9 @@ class ChoreInst {
 
   /// Whether [r]'s `Target Agent`, through this chore's remap, names no
   /// agent now, as the chore is instanced. Such a look-at never aims for as
-  /// long as its controller lives, even once the target exists [ORACLE
-  /// 2026-11-02, Wine oracle, ep107d: Ep107 Town Excavated Dawn, natural
-  /// scene start. Townsperson03's WalkAnimator eyes chore plays at its
-  /// setup with the remap `obj_lookAtGenericMaleBadlands` →
-  /// `obj_lookAtTownsperson02` and drives Townsperson02; that target is
-  /// made only later, in Townsperson02's setup. Moving the target ±1.2 m
-  /// leaves Townsperson02's head bone equal to 1e-6, while Townsperson03's
-  /// head (its target there at its play) turns ±80°; after the harness
-  /// plays Townsperson03's eyes chore again, Townsperson02's head follows
-  /// the target. data/evidence/ep107d/oracle/L-*.json]. The camera (`cam`)
-  /// and an empty target (the module default) are not names.
+  /// long as its controller lives, even once the target exists
+  /// [ORACLE ep107 BadlandsTownExcavatedDawn]. The camera (`cam`) and an
+  /// empty target (the module default) are not names.
   bool _lookAtTargetMissing(ResourceData r) {
     final p = r.properties;
     final own = p['Target Agent'] ?? p[symbolOf('Target Agent')];
@@ -416,12 +405,12 @@ class ChoreInst {
     return lookup != null && lookup(name) == null;
   }
 
-  /// Chore `AddToChoreInst` (0x6ede50): a new nested instance per (agent,
+  /// Chore `AddToChoreInst`: a new nested instance per (agent,
   /// resource) with exactly one agent, the parent chore agent's name through
   /// the resource's remap, else `default`, bound to the parent's scene agent.
   ChoreInst? _nest(ChoreAgentInst pai, ResourceData r, Controller rc) {
     // A master cut names its original by file, or a sibling cut of the same
-    // owner by name CRC (REPORT-montage-bugs S1).
+    // owner by name CRC.
     final d =
         r.embeddedChore ??
         (r.file != null ? _loader?.call(r.file!) : data.cutNamed(r.handleCrc));
@@ -456,8 +445,8 @@ class ChoreInst {
 
     final nca = find(name) ?? find('default');
     if (nca == null) return ci;
-    // The nested remap maps nested names to this level's names (one level,
-    // 0x6ee1b6); 0x7dd140 applies it after {nca: scene agent}.
+    // The nested remap maps nested names to this level's names (one level);
+    // CreateAgentInst applies it after {nca: scene agent}.
     ci._createAgentInst(nca, pai.sceneAgent, {
       for (final MapEntry(:key, :value) in rm.entries)
         value: resolveAgent(key, recurse: false),

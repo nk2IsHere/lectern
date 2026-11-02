@@ -1,6 +1,6 @@
-// Lua-side chore edits: Chore::SetLength / GetComputedLength (0x6ebb00,
-// 0x6eba10), FindAgent (0x6eb6c0), the agent-named resource (0x6eb8b0) and
-// KeyframedValue::AddSample (0x769fb0).
+// Lua-side chore edits: Chore::SetLength / GetComputedLength, FindAgent,
+// the agent-named resource and KeyframedValue::AddSample (see
+// formats/telltale/chore.md, "Lua-side chore edits").
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_chore/testing.dart';
 import 'package:test/test.dart';

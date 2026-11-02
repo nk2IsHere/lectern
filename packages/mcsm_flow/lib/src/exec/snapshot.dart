@@ -1,6 +1,6 @@
-// Snapshot codecs for the dialog executor (spec 2026-10-29-state-
-// snapshots): the manager, contexts, instances, node instances and what
-// they hold; dialogs by name.
+// Snapshot codecs for the dialog executor (see formats/port/snapshot.md):
+// the manager, contexts, instances, node instances and what they hold;
+// dialogs by name.
 import 'package:mcsm_snap/mcsm_snap.dart';
 
 import '../model/flow.dart';

@@ -2,9 +2,9 @@ import 'package:mcsm_chore/testing.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:test/test.dart';
 
-/// research/2026-10-14/REPORT-base-layer-remap.md (R7): the WalkAnimator
-/// plays its chores with the owner's `Idle Agent Remap`, then `default` →
-/// owner (0x6dcde0); names match case-sensitively (0x7dd6ac).
+/// The WalkAnimator plays its chores with the owner's `Idle Agent Remap`,
+/// then `default` → owner; names match case-sensitively (see
+/// formats/telltale/chore.md, "Animations owned by props").
 void main() {
   late SliceFixture fx;
   setUp(() => fx = SliceFixture());
@@ -90,13 +90,11 @@ void main() {
     expect(driven(rt), ['Usher2']);
   });
 
-  // The WalkAnimator's key callbacks with an animation (mhAnim) value
-  // (Idle 0x6dd5e6–0x6dd6a3, Idle Face 0x6dd9fa–0x6ddabd, Eyes 0x6de3aa–
-  // 0x6de46e): the same looping controller the chore would get (flags 0x40,
-  // length = the clip's), at the priority set before the branch — Idle
-  // −1000 [0xc2d424], Idle Face −1001 [0xc2d428], Eyes −1000 unless
-  // [0xdd5a84] bit 1 (Ver2: −548) — added to the owner's AnimationManager
-  // with flags −1 (0x95fae0): no remap, the owner itself.
+  // The WalkAnimator's key callbacks with an animation (mhAnim) value: the
+  // same looping controller the chore would get (flags 0x40, length = the
+  // clip's), at the priority set before the branch — Idle −1000, Idle Face
+  // −1001, Eyes −1000 unless Ver2 (−548) — added to the owner's
+  // AnimationManager with flags −1: no remap, the owner itself.
   group('animation-valued base layers', () {
     Map<String, Object?> anim(String file) => {
       r'$type': 'AnimOrChore',

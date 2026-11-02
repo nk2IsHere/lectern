@@ -9,7 +9,8 @@ class Key<T> {
   final int tangent;
 }
 
-/// A `KeyframedValue<T>` curve (REPORT-chores §9, GameApp.exe 0x5bd1c0/0x5bd090).
+/// A `KeyframedValue<T>` curve (see formats/telltale/chore-values.md,
+/// "Keyframed values").
 class Curve<T> {
   Curve(List<Key<T>> keys) : keys = List.unmodifiable(keys);
   final List<Key<T>> keys;
@@ -47,7 +48,7 @@ class Curve<T> {
 
   /// Non-numeric values step: the value of the last key at or before [t]; the
   /// first value before the first key. An empty curve has no value (it
-  /// contributes nothing, 0x5bd1d0): check [isEmpty] first.
+  /// contributes nothing): check [isEmpty] first.
   T step(double t) {
     final i = _at(t);
     return keys[i < 0 ? 0 : i].value;
@@ -76,11 +77,11 @@ extension FloatCurve on Curve<double> {
   /// - linear (2): `2v0 − v1` (or `2v1 − v0`), which gives the chord slope;
   /// - flat (4): the far end's value, which gives a zero tangent.
   /// A stepped (1) start key holds its value across the segment. A stepped end
-  /// key counts as linear on that side (INFERRED).
+  /// key counts as linear on that side ([INF]).
   ///
-  /// An empty curve evaluates to 0 (0x5bd1d0). Bindings match by name only
-  /// (0x568c80), so an empty `Time` holds its resource at t = 0 and an empty
-  /// `contribution` mutes it.
+  /// An empty curve evaluates to 0, and bindings match by name only, so an
+  /// empty `Time` holds its resource at t = 0 and an empty `contribution`
+  /// mutes it (see formats/telltale/chore.md, "Runtime basics").
   double evalFloat(double t) {
     final times = _times ?? _flatten();
     final values = _values!;
@@ -117,11 +118,9 @@ extension FloatCurve on Curve<double> {
     final span = t1 - t0;
     final v0 = values[i], v1 = values[i + 1];
     // A key's 1/(next − time) is 0 when the gap is at most 1e-4 s (computed
-    // at load, 0x5bce40: `comiss gap, [0xc4064c]`), so such a segment holds
-    // the earlier key until the next one [EXE; ORACLE 2026-10-24, Ep104
-    // SorenValley104 getOnHorse_20: Petra's turnL45 fade from 1 to 0 keyed
-    // 0.0999 ms apart stays 1, and she doesn't pop toward her idle's origin
-    // when a frame lands inside it (run 20261022-152724 dump 3)].
+    // at load), so such a segment holds the earlier key until the next one
+    // (see formats/telltale/chore-values.md, "Key gaps of at most 1e-4 s
+    // hold") [ORACLE ep104 getOnHorse_20].
     if (span <= keyGapEpsilon) return v0;
     final tan0 = tangents[i];
     if (tan0 == 1) return v0;
@@ -145,6 +144,6 @@ extension FloatCurve on Curve<double> {
   }
 }
 
-/// The smallest key gap a curve segment interpolates over, `[0xc4064c]` =
-/// 1e-4 (float32); a shorter segment holds its first key.
+/// The smallest key gap a curve segment interpolates over, the exe's 1e-4
+/// constant (float32); a shorter segment holds its first key.
 const keyGapEpsilon = 9.999999747378752e-05;

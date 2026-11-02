@@ -185,8 +185,8 @@ extension PropSetKeys on PropSet {
     return null;
   }
 
-  /// 0x42ca00: this set's record goes dirty and the set is queued; children
-  /// that inherit the key (don't override it) are marked too.
+  /// A write's mark: this set's record goes dirty and the set is queued;
+  /// children that inherit the key (don't override it) are marked too.
   void _mark(int crc) {
     final r = _records[crc];
     if (r != null) {

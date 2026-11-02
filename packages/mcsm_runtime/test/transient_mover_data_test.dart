@@ -14,8 +14,8 @@ final episodePath =
 
 /// Wilderness `cs_zombieDeathBlow2_1` keys the terrain meshes down for its
 /// shot with transient absoluteNode values (flags 0x4100100): the Mover's
-/// mixer +0x74 (0x7da840 at 0x7da99a), on top of the anchor for the frame
-/// only (0x7daf10 step 4), emptied when the chore ends (0x7daad0). After the
+/// mixer +0x74, on top of the anchor for the frame only (the Mover's step
+/// 4), emptied when the chore ends. After the
 /// shot the terrain is back at its scene placement (actors stand on it).
 void main() {
   final skip = File('$episodePath/manifest.json').existsSync()

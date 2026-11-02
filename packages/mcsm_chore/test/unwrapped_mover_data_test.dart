@@ -10,21 +10,19 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// An unwrapped clip mover (an animation resource's non-additive kind-4
 /// `absoluteNode` with no kind-7 T on the resource) is absolute in the
-/// agent's parent space [EXE 0x7e07d5..0x7e07e6: no BlockingValue without
-/// info+0x14; 0x6ed366: the relative controller bit only from resource
-/// mFlags & 0x20000; 0x7e04f6: kind 4 kept under a group include while
-/// 0xdd13f8 is on]. ForestStage `cs_competition_21` (master cut) keys
-/// Petra's blocking off at the camera cut and lets her in-place walk cycle
-/// (`skM1_minecraftGM_walk.anm`, priority 52, no T) decide her Mover until
-/// the next cut: she stands at the scene origin, behind that shot's camera
-/// (research/2026-10-14/REPORT-unwrapped-clip-movers.md). This pins the
-/// traced rule so that it isn't "fixed" into a relative mover.
+/// agent's parent space (see formats/telltale/chore-values.md, "Unwrapped
+/// clip movers stay absolute"). ForestStage `cs_competition_21` (master cut)
+/// keys Petra's blocking off at the camera cut and lets her in-place walk
+/// cycle (`skM1_minecraftGM_walk.anm`, priority 52, no T) decide her Mover
+/// until the next cut: she stands at the scene origin, behind that shot's
+/// camera. This pins the traced rule so that it isn't "fixed" into a
+/// relative mover.
 final ep101 =
     Platform.environment['MCSM_EP101_SLICE'] ??
     mcsmPath('converted/s1/slices/ep101');
 
 /// [v] in the frame of the camera [q] at [c] (Telltale frame; the view looks
-/// along +Z, REPORT-blocking-movers §2): q* · (v − c) · q.
+/// along +Z): q* · (v − c) · q.
 List<double> _view(Quaternion q, Vector3 c, Vector3 v) {
   final x = -q.x, y = -q.y, z = -q.z, w = q.w;
   final p = v - c;

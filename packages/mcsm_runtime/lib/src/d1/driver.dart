@@ -1,7 +1,7 @@
 import '../core/idle_slots.dart';
 import '../core/runtime.dart';
 
-/// The first choice of `cs_treeHouse` (REPORT-scenario "Opening node chain"):
+/// The first choice of `cs_treeHouse`:
 /// index, landb line, the node it leads to. Choice 3 is the default, shown as
 /// "...".
 const d1Choices = [
@@ -26,7 +26,7 @@ class D1Pick {
 /// Exchange chores play at the dialog priority 9900.
 const exchangePriority = 9900;
 
-/// The cs_treeHouse instance's idle group (`DlgContext<id>`, REPORT-executor Q6).
+/// The cs_treeHouse instance's idle group (`DlgContext<id>`).
 const _group = 'DlgContext1';
 
 String _chore(String node) => 'env_forestTreehouse_$node.chore';

@@ -1,6 +1,6 @@
 // Typed property values (the typed mirror's JSON) as Rules compare and
 // combine them: MetaOperation Equivalence (op 9), Comparison (op 41) and
-// Arithmetic (op 42) (REPORT-rules Q1).
+// Arithmetic (op 42) (see formats/telltale/dialog-runtime.md, "Rules").
 import 'dart:typed_data';
 
 const _ints = {

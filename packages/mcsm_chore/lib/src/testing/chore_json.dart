@@ -1,4 +1,4 @@
-/// Builders for slice chore JSON (the SP2a typed mirror), for tests.
+/// Builders for slice chore JSON (the typed mirror), for tests.
 library;
 
 import '../model/symbol.dart';
@@ -17,7 +17,7 @@ Map<String, Object?> sample(double t, Object? v, [int tangent = 2]) => {
 
 /// A KeyframedValue<[type]> named [name] with [samples].
 /// The `mFlags` the converter sees for a control value named [name]: the top
-/// byte is the value kind (REPORT-mouth-mixing.md §6) — Time 1, contribution
+/// byte is the value kind — Time 1, contribution
 /// 2, additive 6, a blocking `absoluteNode` 4 (mover), anything else 5
 /// (property).
 int defaultValueFlags(String name) => switch (name.toLowerCase()) {
@@ -52,7 +52,7 @@ Map<String, Object?> kv(
 /// A `SkeletonPoseValue` (kind 8, as every S1 chore's: flags 0x8000200,
 /// named `SkeletonPose`) on [bones] (names; hashed to Symbols) with
 /// [samples]: (time, per-bone (rot xyzw, trans xyz), per-bone tangent).
-/// `mRecipTimeToNextSample` is filled as 0x83c280 computes it.
+/// `mRecipTimeToNextSample` is filled as the exe computes it.
 Map<String, Object?> skeletonPose(
   List<String> bones,
   List<(double, List<(List<double>, List<double>)>, List<int>)> samples, {

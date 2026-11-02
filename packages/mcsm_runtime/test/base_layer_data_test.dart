@@ -14,8 +14,8 @@ final episodePath =
 
 /// Every animation-valued WalkAnimator base layer in Ep101 (the animals'
 /// and monsters' idles and faces: pigs, chickens, chicks, sheep, squids,
-/// zombies, creepers, endermen, the Skeleton …) plays its clip on its owner
-/// (0x6dd5e6, 0x6dd9fa, 0x6de3aa): the slicer has each clip for the
+/// zombies, creepers, endermen, the Skeleton …) plays its clip on its owner:
+/// the slicer has each clip for the
 /// owner's skeleton, and nothing is logged.
 void main() {
   test(

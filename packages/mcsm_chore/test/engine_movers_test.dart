@@ -38,10 +38,10 @@ void main() {
     expect(playTo(engine(), 'c.chore', 0.5)['Jesse']!.mover!.translation.z, 3);
   });
 
-  // Mover::AddController (0x7da840, 0x7da99a–0x7da9b4): an absoluteNode
-  // value with flag 0x100000 (transient) goes to the Mover's mixer +0x74,
-  // mixed on top of the anchor for the frame only (0x7daf10 step 4); others
-  // to +0x70 (the persistent anchor).
+  // An absoluteNode value with flag 0x100000 (transient) goes to the
+  // Mover's transient mixer, mixed on top of the anchor for the frame only;
+  // others to the persistent anchor (see formats/telltale/chore-values.md,
+  // "Transient movers").
   test('a transient absoluteNode (flag 0x100000) is the transient mover, '
       'mixed apart from the persistent one', () {
     Map<String, Object?> t(List<double> at) => {
@@ -94,8 +94,8 @@ void main() {
     expect(r.moverTransient!.translation.storage, [1.0, 2.0, 3.0]);
   });
 
-  // REPORT-compressed-path-blocking §6.1: resource mFlags & 1 drops the
-  // control animation's kind-4 values too (0x569bc7), as it does clips'.
+  // Resource mFlags & 1 drops the control animation's kind-4 values too,
+  // as it does clips'.
   test('a blocking track on a resource with mFlags & 1 moves nothing', () {
     fx.chore(
       'c.chore',

@@ -185,7 +185,7 @@ void main() {
       expect(e.own(key), isNull);
     });
 
-    // use_chestA_1's flint and steel (REPORT-montage-bugs bug 3): the clip's
+    // use_chestA_1's flint and steel: the clip's
     // persistent hide equals the transient one, and still reaches R.
     test('a persistent value under an equal transient one still lands in R '
         '(the apply compares against the destination)', () async {

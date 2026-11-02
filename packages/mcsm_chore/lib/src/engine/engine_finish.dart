@@ -4,7 +4,7 @@ extension ChoreEngineFinish on ChoreEngine {
   /// The private look-at nodes of [agent] onto its [posed] joints: node
   /// `<host>:procedural look` sits between the host and its parent with a
   /// zero translation, so the host's local becomes (P·Q, P·T). The absolute
-  /// pose (stage 0's source, bones only, 0x824e00) doesn't see it.
+  /// pose (the look-at's stage-0 source, bones only) doesn't see it.
   void _applyPrivateLooks(
     String agent,
     _Parts? parts,
@@ -52,7 +52,7 @@ extension ChoreEngineFinish on ChoreEngine {
     final props = <String, Object?>{}, transient = <String, Object?>{};
     final mixed = parts?.props;
     if (mixed != null && mixed.isNotEmpty) {
-      // forEach: no MapEntry per key (perf4).
+      // forEach: no MapEntry per key (perf).
       mixed.forEach((key, value) {
         if (!value.hasMain) return;
         if (key.startsWith(_textureMark)) {
@@ -99,9 +99,9 @@ extension ChoreEngineFinish on ChoreEngine {
       pose = <String, JointValue>{};
       absolute = <String, JointValue>{};
     } else if (sk.uniqueNames) {
-      // SklNode::Update (0x68cf70): T += (v.T − T)·w from the current value,
-      // so a joint no layer covers holds and a partly covered one blends
-      // from where it was (REPORT-property-restore Q6b).
+      // SklNode::Update: T += (v.T − T)·w from the current value, so a
+      // joint no layer covers holds and a partly covered one blends from
+      // where it was (see formats/telltale/visual/animation.md, "Blending").
       final current = unique = _current.putIfAbsent(
         lowerName(agent),
         _Current.new,
@@ -111,7 +111,7 @@ extension ChoreEngineFinish on ChoreEngine {
       final f = _frame;
       final n = sk.joints.length;
       // The pose lists too are the agent's own, two of each, the one the
-      // latest state does not hold (as the values below; perf4: two new
+      // latest state does not hold (as the values below; perf: two new
       // lists per agent per frame).
       final posed = current.posedList(n), absolutes = current.absoluteList(n);
       for (var j = 0; j < n; j++) {
@@ -201,10 +201,8 @@ extension ChoreEngineFinish on ChoreEngine {
     // An undriven pose over values a chore still drove is no idle state: a
     // chore killed between the two passes (Lua at the frame's script step,
     // after the values mixed) left its values in [v], transient keys
-    // included, and the next undriven frame would apply them again (Ep107
-    // BadlandsTownExcavated: Spider01's `Runtime: Visible` from
-    // MobGroupTownCenterSpeedPotion showed it again the frame after the
-    // kill hid it, run 20261101-181456 dump 5).
+    // included, and the next undriven frame would apply them again (a
+    // killed chore's `Runtime: Visible` false would show the agent again).
     unique?.idle = layer == null && _valuesUndriven.contains(agent)
         ? state
         : null;
@@ -246,18 +244,12 @@ extension ChoreEngineFinish on ChoreEngine {
     );
   }
 
-  /// One agent instance's values (0x6ed1a0 → meta-op 3 per resource, 0x7df970
-  /// per value), nested chores entering as mixers under their resource
-  /// controller (0x6ede50 → 0x6ee2fb).
-  /// [frame] is an outer resource's targeted-blocking T: it is composed onto
-  /// every non-additive mover entry of this (nested) agent (REPORT-blocking-
-  /// movers §2 S5).
   /// The transient (0x100000) kind-5 values of [ai]'s resources by key crc:
-  /// AnimationManager::AddAnimation (0x95fae0, 0x95ffa5–0x960147) registers
-  /// each at Play in map +0x44, a value with no keys included, whatever its
-  /// block; values the resource drops (group include without the
-  /// non-skeletal pref, 0x7e04f6; 0x400000 under mFlags & 1, 0x7df9b1) are
-  /// left out. Fixed per instance.
+  /// AddAnimation registers each at Play, a value with no keys included,
+  /// whatever its block; values the resource drops (group include without
+  /// the non-skeletal pref; 0x400000 under mFlags & 1) are left out. Fixed
+  /// per instance (see formats/telltale/engine-api/properties.md, "Every
+  /// transient value of a playing chore holds its E key").
   Set<String> _transientKeys(ChoreAgentInst ai) => _transientKeysOf[ai] ??= () {
     final out = <String>{};
     final agentDrops = ai.agent.flags & 1 != 0;
@@ -281,7 +273,7 @@ extension ChoreEngineFinish on ChoreEngine {
     return out;
   }();
 
-  /// The kind-5 transient (0x100000) keys AddAnimation (0x95fae0) registers
+  /// The kind-5 transient (0x100000) keys AddAnimation registers
   /// for [ai] when its chore plays, by name.
   Set<String> transientKeysOf(ChoreAgentInst ai) => _transientKeys(ai);
 
@@ -301,12 +293,11 @@ extension ChoreEngineFinish on ChoreEngine {
   }();
 
   /// The agent's registered transient keys with no value this frame, by
-  /// name: AnimationManager::AddAnimation (0x95fae0) makes a node in map
-  /// +0x44 for every kind-5 0x100000 value of the chore agent at Play, and
-  /// while the mixed contribution is 0 step 16 writes R's live value into E
-  /// (0x95ee97–0x95eede), so the E key stays and its removal at the chore's
-  /// end fires the callbacks (REPORT-property-restore Q1–Q2). Valid until
-  /// the next [evaluateValues].
+  /// name: while a registered key's mixed contribution is 0, the frame's
+  /// apply writes R's live value into E, so the E key stays and its removal
+  /// at the chore's end fires the callbacks (see
+  /// formats/telltale/engine-api/properties.md, "Every transient value of a
+  /// playing chore holds its E key"). Valid until the next [evaluateValues].
   Set<String> transientHeldOf(String agent) => _heldByAgent[agent] ?? const {};
 
   void _noteHeld(

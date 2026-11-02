@@ -109,8 +109,8 @@ void main() {
     return played.sublist(before);
   }
 
-  // eOne plays once: the ElemInstance ctor stores repeat − 1 (dec eax at
-  // 0x9712e2) and a visit plays while it is above 0 (0x971d1e).
+  // eOne plays once: the ElemInstance constructor stores repeat − 1 and a
+  // visit plays while it is above 0.
   test('townFair crowd: the five freeWalk chores in order, one visit each, '
       'the last repeating (Sequential, repeat-final, Chore nodes)', () {
     final (m, host) = setUpRun();
@@ -167,10 +167,10 @@ void main() {
     }
   }, skip: skip);
 
-  // The Wilderness second wave (run 20261014-190051): bg_backgroundZombies
-  // plays bgZombieIdle_1 for the first wave and bgZombieIdle_2 (the far
-  // Zombie04/05/06) for the second; replaying _1 dragged the fighting
-  // Zombie02/03 along the background track and hid them.
+  // The Wilderness second wave: bg_backgroundZombies plays bgZombieIdle_1
+  // for the first wave and bgZombieIdle_2 (the far Zombie04/05/06) for the
+  // second; replaying _1 would drag the fighting Zombie02/03 along the
+  // background track and hide them.
   test('bg_backgroundZombies: _1 once, then _2 for every later visit', () {
     final (m, host) = setUpRun();
     final d = flows!['env_wilderness']!;

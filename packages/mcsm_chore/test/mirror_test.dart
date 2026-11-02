@@ -5,8 +5,8 @@ import 'package:mcsm_chore/testing.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart';
 
-/// Mirrored playback's math (research/2026-10-14/REPORT-mirror.md): the
-/// stored-space reflection (0x83c310, 0x843910) and the bone rule around it.
+/// Mirrored playback's math: the stored-space reflection and the bone rule
+/// around it.
 void main() {
   final s45 = math.sqrt(0.5);
   final c22 = math.cos(math.pi / 8), s22 = math.sin(math.pi / 8);

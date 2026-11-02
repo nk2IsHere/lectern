@@ -1,4 +1,4 @@
-// The dialog model as snapshots name it (spec 2026-10-29-state-snapshots):
+// The dialog model as snapshots name it (see formats/port/snapshot.md):
 // a dialog by its dlog name, a node or child by its id in its dialog, one
 // of a node's or child's property keys by its place there.
 import 'package:mcsm_snap/mcsm_snap.dart';

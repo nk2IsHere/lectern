@@ -16,7 +16,7 @@ Map<String, Object?> _li(
 void main() {
   // KeyframedValue<LocationInfo> (Ep102 ForestTile cs_Enter_60's bow): the
   // local transform interpolates between keys on one attachment and steps
-  // across an attachment change (harness 2026-10-24).
+  // across an attachment change [ORACLE ep102 ForestTile].
   final c = Control(
     'Scene: Location Info',
     'LocationInfo',

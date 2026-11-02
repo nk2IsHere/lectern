@@ -1,4 +1,4 @@
-// Where a dialog's rule values come from (spec 2026-10-29-state-snapshots):
+// Where a dialog's rule values come from (see formats/port/snapshot.md):
 // a Logic node's or a rule condition's item writes its value object into a
 // property set as it is, so a snapshot names such a value by its dialog and
 // its place in the dialog's rule items, and its reader finds its own copy.

@@ -77,7 +77,7 @@ void main() {
     final c = Controller(length: 10)..play();
     c.advance(0);
     expect(c.fading, isFalse);
-    // From == to completes at once (0x5fcfe0), so fade from 0.
+    // From == to completes at once, so fade from 0.
     c.fadeTo(1, 0.5);
     expect(c.fading, isFalse);
     c
@@ -286,9 +286,10 @@ void main() {
       expect((c.paused, c.finished, c.playing), (false, false, false));
     });
 
-    // ControllerStop (0x5fc310) skips the +0x90 list: no removal until a
-    // kill; Play reactivates the children too (0x5fc6a0) [ORACLE
-    // 2026-10-30, Wine oracle].
+    // ControllerStop skips the removal list: no removal until a kill; Play
+    // reactivates the children too (see
+    // formats/telltale/engine-api/properties.md, "ControllerStop keeps the
+    // keys").
     test('stopNow keeps the owner; play resumes it whole; kill removes', () {
       final c = Controller(length: 5)..play();
       final child = Controller(length: 5, manualTime: true, parent: c)..play();
@@ -377,8 +378,8 @@ void main() {
       expect(c.time, closeTo(0.1, 1e-12));
     });
 
-    // 0x5fcf30: S comes from the root's bound scene (+0x7c), so a nested
-    // chore's resource controllers freeze with their chore.
+    // The scale comes from the root's bound scene, so a nested chore's
+    // resource controllers freeze with their chore.
     test('a child follows its root\'s scene scale; at 0 it holds', () {
       final root = Controller(length: 10)..play();
       final child = Controller(length: 10, parent: root)..play();

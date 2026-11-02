@@ -13,7 +13,7 @@ class ChoreHandle {
     required this.loop,
     Scheduler? scheduler,
   }) : _scheduler = scheduler {
-    // ChorePlayAndWait wakes on the end callback (REPORT-chores §8), so an
+    // ChorePlayAndWait wakes on the end callback, so an
     // end-paused chore, which keeps holding, still completes [done].
     final finish = snapFn(_finish(this), 'rt.handleFinish', [this]);
     controller.onEnded.add(finish);

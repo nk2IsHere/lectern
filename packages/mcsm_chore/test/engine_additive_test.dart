@@ -92,10 +92,10 @@ void main() {
     }
   });
 
-  // 0x9e7da6: the mask's w[bone] is the bone mask · contribution, so a
-  // resource with additive(t) = 1 masks the lower additives on bones its
-  // clip doesn't animate too (Ep105 skM1_idle_reggieSurpriseA, a face-only
-  // style idle, hides a body gesture of the guards idle [ORACLE]).
+  // The mask's w[bone] is the bone mask · contribution, so a resource with
+  // additive(t) = 1 masks the lower additives on bones its clip doesn't
+  // animate too: a face-only style idle hides a body gesture of the guards
+  // idle [ORACLE ep105 use_reggie_5].
   test('a masking resource masks lower additives on bones its clip lacks', () {
     fx
       ..clip('gesture', x: 2, additive: true)
@@ -141,11 +141,11 @@ void main() {
     );
   });
 
-  // The ChoreAgentInst's pose mixer composes the additive layers of one
-  // priority in its list order (0x6b3710): a chore's resources go in at
-  // once in reverse resource order, and one that becomes active later goes
-  // after those already active [ORACLE 2026-10-29, Ep105 cs_freeFalling_8:
-  // Isa's lookRight (31) composes under her lookUpNoEyes (28, 30)].
+  // The pose mixer composes the additive layers of one priority in its list
+  // order: a chore's resources go in at once in reverse resource order, and
+  // one that becomes active later goes after those already active (see
+  // formats/telltale/chore-mixing.md, "The list order of a mixer")
+  // [ORACLE ep105 cs_freeFalling_8].
   group('equal-priority additives compose in the pose mixer order', () {
     final s30 = math.sin(math.pi / 12), c30 = math.cos(math.pi / 12);
     Quaternion mul(Quaternion a, Quaternion b) => Quaternion(

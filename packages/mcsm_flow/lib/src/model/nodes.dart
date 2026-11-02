@@ -1,4 +1,4 @@
-// Nodes and children (docs/formats/flow.md).
+// Nodes and children (docs/formats/port/flow.md).
 
 import 'conditions.dart';
 import 'ids.dart';
@@ -131,7 +131,7 @@ final class NodeHeader {
   final FlowLink prev, next;
 
   /// `DlgNode::mFlags`: bit 0 note collection, bit 1 lines, bit 2 heads a
-  /// child chain (REPORT-executor Q7).
+  /// child chain.
   final int flags;
 
   /// `mChainContextTypeID`: 1 unspecified, 2 action, 3 data.
@@ -395,7 +395,7 @@ final class JumpNode extends FlowNode {
     required this.jumpToDlg,
   });
 
-  /// Never read at run time (REPORT-executor Q3).
+  /// Never read at run time.
   final FlowLink jumpToLink;
   final FlowSym jumpToName;
 

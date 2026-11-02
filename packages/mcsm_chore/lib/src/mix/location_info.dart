@@ -1,9 +1,10 @@
-/// `Scene: Location Info` (layout 0x6d8ce0): the agent's attachment — agent
+/// `Scene: Location Info`: the agent's attachment — agent
 /// name (empty: unattached), node Symbol (16 hex; [rootNode] is the agent's
 /// root) and local transform in the Telltale frame. Every attach (scene, chore
 /// `ChoreAgent::Attachment`, clip key, Lua `AgentAttach`) writes this property
-/// and its handler re-parents the node (0x4ebfa0;
-/// research/2026-10-11/sp3f/REPORT-attachments.md §3).
+/// and its handler re-parents the node (see
+/// formats/telltale/engine-api/properties.md, "Engine key callbacks from
+/// agent setup").
 class LocationInfo {
   const LocationInfo(this.agent, this.node, this.rotation, this.translation);
 

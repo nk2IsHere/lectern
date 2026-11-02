@@ -57,7 +57,7 @@ void main() {
     }
   });
 
-  // perf C1: names are lowercased once, not per lookup.
+  // perf: names are lowercased once, not per lookup.
   test('lowerName equals toLowerCase and returns the same instance', () {
     for (final n in ['Jesse', 'OBJ_FlintSteel', 'ünï', '']) {
       expect(lowerName(n), n.toLowerCase());

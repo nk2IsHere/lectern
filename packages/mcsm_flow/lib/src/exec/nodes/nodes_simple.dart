@@ -13,15 +13,13 @@ class _Simple extends NodeInstance {
   }
 }
 
-/// Exit (0x96e840; no visibility prologue). Run mode: counts, posts a
-/// stop-after command (type 3, priority 1000 [0xc626c8], 0x7d03c0) and
-/// stays at status 2, so it gets no end callback and no `NoteExecuted`. The
-/// top-level executor (flags 1|2) takes the command in the same step loop
-/// and releases its current node (0x7cdd80); the next `Update` finds none
-/// and the instance ends (dialog-end callbacks, retire scripts). Nested runs
-/// can't take a type 3, so an Exit in a case, element or jump-and-return
-/// chain ends the whole top-level instance too. Mode 2 halts the walk
-/// (status 2, no count); mode 3 counts and walks past it.
+/// Exit (no visibility prologue). Run mode: counts, posts a stop-after
+/// command and stays at status 2, so it gets no end callback and no
+/// `NoteExecuted`; the top-level executor ends the instance in the same step
+/// loop. Nested runs can't take the command, so an Exit in a case, element
+/// or jump-and-return chain ends the whole top-level instance. Mode 2 halts
+/// the walk; mode 3 counts and walks past it (see
+/// formats/telltale/dialog-runtime.md, "Exit").
 class _Exit extends NodeInstance {
   _Exit(super.inst, super.dlg, super.node);
   @override

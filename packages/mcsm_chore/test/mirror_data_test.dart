@@ -10,7 +10,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// Mirrored chore resources on the Ep101 episode slice (`$MCSM_EP101_SLICE`,
 /// or its place on the drive), which must be sliced with skeleton mirror
-/// indices. Expected values from research/2026-10-14/mirror/ref.py: the
+/// indices. Expected values from an independent Python reference: the
 /// .anm's stored samples (telltale's decoder), reflected, then the mirror
 /// bone's S and R from the .skl.
 final ep101 =

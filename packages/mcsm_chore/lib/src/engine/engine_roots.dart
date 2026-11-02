@@ -5,7 +5,7 @@ extension ChoreEngineRoots on ChoreEngine {
   /// A root chore's removal ([Controller.onRemoved]): it leaves [playing].
   /// A `ControllerStop`'d chore stays (inactive, contribution 0: its held
   /// transient keys mirror R) until it is killed, and `ControllerPlay`
-  /// resumes it [ORACLE 2026-10-30].
+  /// resumes it [ORACLE harness ControllerStop held keys].
   void Function() _rootRemovedFn(ChoreInst inst) => () {
     if (_roots.remove(inst)) {
       _playingVersion++;
@@ -15,10 +15,9 @@ extension ChoreEngineRoots on ChoreEngine {
     }
   };
 
-  /// A root chore's reactivation (+0x94 with the controller active,
-  /// 0x7deb10): each chore agent's attachment is written again, as at the
-  /// play [ORACLE 2026-10-30: the exe puts a Lua-detached prop back on its
-  /// ChoreAgent attachment when the stopped chore is played again]; then
+  /// A root chore's reactivation: each chore agent's attachment is written
+  /// again, as at the play, so a Lua-detached prop goes back on it
+  /// [ORACLE ep101 TownFair skM1_idle_otisHoldsAxe resume]; then
   /// [rootResumed].
   void Function() _rootActivated(
     ChoreInst inst,
@@ -33,12 +32,12 @@ extension ChoreEngineRoots on ChoreEngine {
     }
   };
 
-  /// A root chore's deactivation (+0x94, 0x7deb10): its agents attached
-  /// without "leave attached" detach.
+  /// A root chore's deactivation: its agents attached without "leave
+  /// attached" detach.
   void Function() _rootStopped(ChoreInst inst, List<ChoreAgentInst> attached) =>
       () {
-        // Inactive with !mbLeaveAttachedWhenComplete: detach keeping the world
-        // pose (0x7df2fb). The world pose isn't known here; D1 never detaches
+        // Inactive with !mbLeaveAttachedWhenComplete: the exe detaches keeping
+        // the world pose. The world pose isn't known here; D1 never detaches
         // (every attachment leaves attached), so the local identity is written.
         for (final ai in attached) {
           if (ai.agent.attachment!.leaveAttached) continue;

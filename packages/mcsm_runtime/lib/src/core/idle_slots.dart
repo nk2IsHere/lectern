@@ -2,8 +2,8 @@ import 'package:mcsm_snap/mcsm_snap.dart';
 
 import 'chore_handle.dart';
 
-/// Idle transition styles (`IdleSlotDefaults`, string compares at
-/// 0x709303–0x7094d4): 1 means "use the slot defaults".
+/// Idle transition styles (`IdleSlotDefaults`): 1 means "use the slot
+/// defaults".
 enum IdleStyle {
   useDefaults,
   immediate,
@@ -14,9 +14,8 @@ enum IdleStyle {
   static IdleStyle of(int code) => values[code - 1];
 }
 
-/// The preferences for one `mIdleSlot` (`IdleSlotDefaults`, 0x847d10; layout
-/// in REPORT-executor Q6). The defaults are the engine's (ctor 0x847b70,
-/// `project_idle.prop` base priority −998 at 0xc2d444).
+/// The preferences for one `mIdleSlot` (`IdleSlotDefaults`). The defaults
+/// are the engine's (see formats/telltale/dialog-runtime.md, "Idle slots").
 class IdleSlotDefaults {
   const IdleSlotDefaults({
     this.inStyle = IdleStyle.ease,
@@ -56,9 +55,10 @@ class _Slot {
   final fadingIn = <ChoreHandle>[];
 }
 
-/// The IdleManager (global 0xdd8cf0; REPORT-executor Q6): named groups of
-/// slots (`DlgContext<instance id>` for a dialog), each slot one looping idle
-/// chore with the traced priority counter, transitions and Activate.
+/// The IdleManager: named groups of slots (`DlgContext<instance id>` for a
+/// dialog), each slot one looping idle chore with the traced priority
+/// counter, transitions and Activate (see formats/telltale/dialog-runtime.md,
+/// "Idle slots").
 class IdleManager {
   IdleManager(this._play);
 
@@ -141,7 +141,7 @@ class IdleManager {
   ChoreHandle? current(String group, int slot) =>
       _groups[group]?[slot]?.current;
 
-  /// `IdleSlot::Set` (0x9e43e0): plays [chore] in [slot] of [group], or
+  /// `IdleSlot::Set`: plays [chore] in [slot] of [group], or
   /// clears the slot when [chore] is null.
   ChoreHandle? set(
     String group,
@@ -178,7 +178,7 @@ class IdleManager {
     return h;
   }
 
-  /// Activate (0x9e3af0): cuts the current idle and every one still fading
+  /// Activate: cuts the current idle and every one still fading
   /// in, then the new one takes the base priority.
   void _activate(_Slot s, ChoreHandle h) {
     for (final o in [?s.current, ...s.fadingIn]) {
@@ -190,7 +190,7 @@ class IdleManager {
     s.counter = s.base + 1;
   }
 
-  /// Clear (0x9e3ed0) with the "out" style and time.
+  /// Clear with the "out" style and time.
   void _clear(_Slot s, IdleSlotDefaults d, IdleStyle style, double time) {
     var st = style == IdleStyle.useDefaults ? d.outStyle : style;
     if (st == IdleStyle.useDefaults) st = IdleStyle.ease;
@@ -204,7 +204,7 @@ class IdleManager {
   }
 
   /// Clears every slot of [group] with the out defaults (a dialog instance's
-  /// removal, 0x55afcc).
+  /// removal).
   void clearGroup(String group) {
     for (final MapEntry(key: n, value: s)
         in (_groups[group] ?? const {}).entries) {

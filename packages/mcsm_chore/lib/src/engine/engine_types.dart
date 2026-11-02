@@ -21,50 +21,48 @@ class AgentState {
   /// chore drives are at rest.
   final Map<String, JointValue> pose;
 
-  /// [pose] without the additive layers (the look-at's stage-0 source,
-  /// REPORT-lookat §2.4).
+  /// [pose] without the additive layers (the look-at's stage-0 source).
   final Map<String, JointValue> absolutePose;
 
   /// Persistent property values chores write this frame, by name (16 hex
   /// when the name is unknown), e.g. `Speaker - Mouth Shape`: written into
-  /// the agent's runtime props, where they stay (AnimationManager map +0x38).
+  /// the agent's runtime props, where they stay.
   final Map<String, Object?> properties;
 
   /// Transient property values (value flag 0x100000), e.g. most
   /// `Runtime: Visible` and `Active Camera` tracks: written into the
   /// agent's transient props E, whose key goes when no chore drives it any
-  /// more (map +0x44; REPORT-property-restore Q1–Q2). Mixed apart from the
-  /// persistent values of the same key.
+  /// more. Mixed apart from the persistent values of the same key.
   final Map<String, Object?> transientProperties;
 
   /// The mover (`absoluteNode` blocking tracks, clip movers), when driven.
   final JointValue? mover;
 
-  /// How much of [mover] applies this frame. The Mover (0x7daf10) moves its
-  /// persistent anchor that far toward [mover] (REPORT-transform-values.md §4).
+  /// How much of [mover] applies this frame. The Mover moves its persistent
+  /// anchor that far toward [mover] (see formats/telltale/chore-values.md,
+  /// "The Mover").
   final double moverWeight;
 
   /// The mover's additive part (additive `absoluteNode` clip values, composed
   /// in priority order): the Mover composes it onto its anchor after the
-  /// absolute lerp, and keeps it there (anchor ∘ additive, 0x7daf10 step 3).
+  /// absolute lerp, and keeps it there (anchor ∘ additive).
   final JointValue? moverAdditive;
 
-  /// The Mover's velocity mixer +0x78 (`relativeNode` values, and every
-  /// kind-4 value under a relative resource, mFlags & 0x20000; AddAnimation
-  /// 0x95fae0 → 0x7da840): a translation velocity (m/s) the Mover
-  /// integrates in the node's frame before the absolute mix (0x7daf10
-  /// step 1), its rotation dropped. Null when nothing drives it.
+  /// The Mover's velocity mixer (`relativeNode` values, and every kind-4
+  /// value under a relative resource, mFlags & 0x20000): a translation
+  /// velocity (m/s) the Mover integrates in the node's frame before the
+  /// absolute mix, its rotation dropped. Null when nothing drives it (see
+  /// formats/telltale/engine-api/walking.md, "The Mover's relativeNode").
   final JointValue? relative;
 
   /// How much of [relative] applies (its translation weight).
   final double relativeWeight;
 
-  /// The Mover's transient mixer +0x74 (`absoluteNode`/`pathDistanceNode`
-  /// values with flag 0x100000, Mover::AddController 0x7da840 at
-  /// 0x7da99a–0x7da9b4): mixed on top of the anchor for this frame only
-  /// (0x7daf10 step 4), never persisted; when the chore ends (0x7daad0
-  /// empties the mixer) the node returns to the anchor. Null when nothing
-  /// drives it.
+  /// The Mover's transient mixer (`absoluteNode`/`pathDistanceNode` values
+  /// with flag 0x100000): mixed on top of the anchor for this frame only,
+  /// never persisted; when the chore ends the node returns to the anchor.
+  /// Null when nothing drives it (see formats/telltale/chore-values.md,
+  /// "Transient movers").
   final JointValue? moverTransient;
 
   /// How much of [moverTransient] applies over the anchor.
@@ -130,8 +128,8 @@ class ResourceEnded extends ChoreEvent {
 /// One texture-instance value of a frame: the [texture] the instance is
 /// known by (its own texture's name, e.g. `obj_screenBadlandsTown_default
 /// .d3dtx`), its [kind] (0x10–0x1f), the mixed [value] and the mix's
-/// [coverage] (the weight the render object's update 0x6a7c00 compares with
-/// 0.5 for the texture and visibility kinds).
+/// [coverage] (the weight the render object's update compares with 0.5 for
+/// the texture and visibility kinds).
 class TextureValue {
   const TextureValue(this.texture, this.kind, this.value, this.coverage);
   final String texture;
@@ -141,7 +139,7 @@ class TextureValue {
 }
 
 /// A chore agent's attachment written as its `Scene: Location Info` when its
-/// root chore plays, or the detach when it stops (0x7deb10).
+/// root chore plays, or the detach when it stops.
 class AttachmentEvent {
   AttachmentEvent(this.agent, this.info);
   final String agent;

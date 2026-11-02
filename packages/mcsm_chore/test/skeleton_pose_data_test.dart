@@ -7,7 +7,7 @@ import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:test/test.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
-/// The Ep101 trial slice (pristine; research/2026-10-13/REPORT-episode.md):
+/// The Ep101 trial slice (pristine):
 /// `$MCSM_EP101_SLICE`, or its place on the drive.
 final ep101 =
     Platform.environment['MCSM_EP101_SLICE'] ??

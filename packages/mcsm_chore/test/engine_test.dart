@@ -26,10 +26,10 @@ void main() {
     expect(s['Jesse']!.pose['head']!.translation.x, 2);
   });
 
-  // ORACLE 2026-11-02 (ep107d, Ep107 Town Excavated Dawn): a chore played
-  // after the frame's chore update (a WalkAnimator idle a key callback
-  // starts) has not updated its resources when the poses mix; they add
-  // nothing that frame, not their controllers' defaults (contribution 1).
+  // A chore played after the frame's chore update (a WalkAnimator idle a
+  // key callback starts) has not updated its resources when the poses mix;
+  // they add nothing that frame, not their controllers' defaults
+  // (contribution 1) [ORACLE ep107 BadlandsTownExcavatedDawn].
   test('a chore played between the values and the poses pass adds no pose '
       'until its first update', () {
     fx

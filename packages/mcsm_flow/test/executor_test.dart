@@ -85,7 +85,7 @@ void main() {
         expect(m.run(d, DlgStart.parse('nope')!), -1);
         expect(m.run(d, DlgStart.parse('dlg_id: 3')!), 1);
         expect(m.currentNode(1)!.id, 3);
-        // 0x100: a folder child starts its chain (0x7ca740).
+        // 0x100: a folder child starts its chain.
         expect(m.run(d, DlgStart.parse('dlg_id: 256')!), 2);
         expect(m.currentNode(2)!.id, 1);
         expect(host.lines('warn'), isEmpty);

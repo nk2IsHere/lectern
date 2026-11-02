@@ -11,7 +11,8 @@ class GroupMask {
   final List<double>? weights;
 }
 
-/// Resource groups (REPORT-chores §7, 0x7df970): with a non-empty [include],
+/// Resource groups (see formats/telltale/chore-mixing.md, "Priority mixers
+/// and bone groups"): with a non-empty [include],
 /// each bone gets w = clamp(Σ_g include_g · membership_g, 0, 1). All 0 drops
 /// the value; all 1 is no mask; anything else is a mask. A non-empty include
 /// on an agent without a skeleton drops its values.

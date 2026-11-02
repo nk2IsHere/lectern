@@ -83,11 +83,10 @@ extension RuntimeBaseLayers on Runtime {
     return null;
   }
 
-  /// An animation-valued base layer (Idle 0x6dd5e6–0x6dd6a3, Idle Face
-  /// 0x6dd9fa–0x6ddabd, Eyes 0x6de3aa–0x6de46e): a fresh controller,
-  /// looping (flags 0x40) with the clip's length, at [priority], added to
-  /// [agent]'s own AnimationManager (0x61f790 on agent+0x50, then 0x95fae0
-  /// with flags −1: linked with the Mover; no remap) and played (0x5fc2d0).
+  /// An animation-valued base layer: a fresh controller, looping (flags
+  /// 0x40) with the clip's length, at [priority], added to [agent]'s own
+  /// AnimationManager with flags −1 (linked with the Mover; no remap) and
+  /// played (see formats/telltale/chore.md, "Animations owned by props").
   /// The engine advances it. Null, with a warning, when the slice has no
   /// clip of [anm] for [agent].
   ChoreHandle? startBaseClip(

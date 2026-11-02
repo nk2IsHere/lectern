@@ -16,14 +16,14 @@ abstract class NodeInstance {
   int get mode => inst.ctx.mode;
 
   /// The current node through nested runs (a Conditional's or a
-  /// jump-and-return Jump's), 0x70a240's `vfunc[7]`.
+  /// jump-and-return Jump's), the leaf queries' `vfunc[7]`.
   NodeInstance get leaf => this;
 
   /// `DlgPause`/`DlgResume` of the running node.
   void pause() {}
   void resume() {}
 
-  /// Kinds whose update starts with a visibility test (REPORT-rules Q9).
+  /// Kinds whose update starts with a visibility test.
   bool get prologue => true;
 
   /// The node's update (after the prologue): the new status.
@@ -65,8 +65,8 @@ int _evaluated(NodeInstance n) {
   return 3;
 }
 
-/// A nested run (the jump-and-return Jump's and the Conditional's organizer,
-/// 0x9f1700; each Parallel element's executor): one instance sharing the
+/// A nested run (the jump-and-return Jump's and the Conditional's organizer;
+/// each Parallel element's executor): one instance sharing the
 /// context, stepped at once on creation (`runNow`) and then from its owner's
 /// update, with no dialog callbacks, idle clearing or retire scripts.
 class Organizer {

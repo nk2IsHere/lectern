@@ -1,4 +1,4 @@
-// Visibility blocks and condition sets (docs/formats/flow.md).
+// Visibility blocks and condition sets (docs/formats/port/flow.md).
 
 import 'ids.dart';
 import 'rule.dart';

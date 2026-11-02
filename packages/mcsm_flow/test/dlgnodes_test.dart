@@ -1,5 +1,6 @@
-// Sequence, Parallel, Exit and Chore nodes (docs/formats/dialog-runtime.md,
-// "Sequence", "Parallel", "Exit", "Chore").
+// Sequence, Parallel, Exit and Chore nodes (see
+// docs/formats/telltale/dialog-runtime.md, "Sequence", "Parallel", "Exit",
+// "Chore").
 import 'package:mcsm_flow/mcsm_flow.dart';
 import 'package:test/test.dart';
 
@@ -276,7 +277,7 @@ void main() {
       // element order.
       expect(begunSince(), ['1', '2', '10', '20']);
       expect(host.lines('play'), ['play tipped.chore @9900']);
-      // The leaf is the Parallel itself (vfunc 7 is the base 0x7bde30).
+      // The leaf is the Parallel itself (vfunc 7 is the base one).
       expect(m.currentNode(id)?.id, 2);
       expect(m.currentPlaybackController(id), isNull);
       step(0.25);

@@ -1,4 +1,4 @@
-// A converted dialog (`flows/<dlog>.flow.json`, docs/formats/flow.md).
+// A converted dialog (`flows/<dlog>.flow.json`, docs/formats/port/flow.md).
 
 import 'ids.dart';
 import 'nodes.dart';

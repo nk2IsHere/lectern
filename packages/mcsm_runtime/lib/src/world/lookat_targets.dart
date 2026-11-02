@@ -3,7 +3,7 @@ import 'package:vector_math/vector_math.dart';
 
 import 'world.dart';
 
-/// ProceduralLookAt.lua `GenerateLookAtTargets` (REPORT-lookat §1.1) for
+/// ProceduralLookAt.lua `GenerateLookAtTargets` for
 /// every agent with `Eye Look-At Properties`: `obj_lookAt<Name>` attached to
 /// the agent's root at its `Eye Look-At Position`, and, with
 /// `Eye Look-At Child Properties`, `obj_lookAt<Name>Eyes` attached to that
@@ -51,12 +51,13 @@ List<String> createLookAtTargets(SliceIndex slice) {
   return made;
 }
 
-/// The look-at solver's input (0x826c50, REPORT-lookat §2.4): the target
+/// The look-at solver's input (see formats/telltale/chore-mixing.md,
+/// "Solve"): the target
 /// point P in [agent]'s host node frame, from [world] as the previous frame
 /// left it. P = the target's world (its [LookAtSpec.targetNode] when it has
 /// a skeleton) applied to the offset. The host node's world uses the last
 /// absolute pose for stages 0 and 1, the last pose for stage 2. A target
-/// named exactly `cam` (0x826e4c: a full-string compare with "cam") is the
+/// named exactly `cam` (a full-string compare with "cam") is the
 /// current [camera]. Null when an agent is missing.
 Vector3? lookAtDirection(
   AgentWorld world,
@@ -84,7 +85,8 @@ Vector3? lookAtDirection(
   return (host..invert()).transformed3(p);
 }
 
-/// Rotate Host Node's frame (0x82881f..0x828b3e): the host node's world from
+/// Rotate Host Node's frame (see formats/telltale/chore-mixing.md, "Rotate
+/// Host Node"): the host node's world from
 /// the last (final) pose with its local rotation set to identity for the
 /// measure, whatever the Compute Stage. With Use Private Node the host is
 /// the private node, at zero translation under the host's parent: the

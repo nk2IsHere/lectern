@@ -32,8 +32,8 @@ extension ChoreEngineEvaluate on ChoreEngine {
         final sk = _skeleton(ai.sceneAgent);
         final parts = _gather(ai, sk).parts();
         // Each per-name mover mixer (absoluteNode, pathDistanceNode) enters
-        // the agent's Mover mixer +0x70 under the chore controller
-        // (0x95fae0 → 0x7da840), so the two meet at the chore's priority.
+        // the agent's Mover mixer +0x70 under the chore controller, so the
+        // two meet at the chore's priority.
         (perAgent[ai.sceneAgent] ??= _layer(
           sk,
         )).addParts(parts, priority: r.controller.priority, mergePath: true);
@@ -41,8 +41,8 @@ extension ChoreEngineEvaluate on ChoreEngine {
     }
     // Clips played on agents by their own controllers (the WalkAnimator's
     // forward clip and animation-valued base layers): pose and properties;
-    // movers only when linked with the Mover (AddAnimation 0x95fae0: the
-    // base layers' flags −1 keep bit 0x2, the forward clip's −3 clear it).
+    // movers only when linked with the Mover (AddAnimation: the base
+    // layers' flags −1 keep bit 0x2, the forward clip's −3 clear it).
     for (final l in [...clipLayers]) {
       if (_clipLayerParts(l) case (final p, final pri)) {
         (perAgent[l.agent] ??= _layer(
@@ -152,15 +152,14 @@ extension ChoreEngineEvaluate on ChoreEngine {
     return (layer.parts(), c.priority);
   }
 
-  /// The targeted-blocking gate (0x9e4e90) runs when the Mover pulls its
-  /// BlockingValue (0x9e5110), after the frame's property flush has
-  /// re-parented the node (the Location Info key callback, 0x4ebfa0); this
-  /// engine gates while it gathers, before the frame's values are written.
-  /// So when a chore changes a gated agent's `Scene: Location Info` in the
-  /// same frame (netherAxel_1: Axel leaves the cart and his walk clip, gated
-  /// to "no parent", starts at 8.479 s), the agent's movers are mixed again
-  /// with the gate reading that new attachment; otherwise the clip played
-  /// unwrapped for a frame, at its parent's origin.
+  /// The targeted-blocking gate runs when the Mover pulls its BlockingValue,
+  /// after the frame's property flush has re-parented the node; this engine
+  /// gates while it gathers, before the frame's values are written. So when
+  /// a chore changes a gated agent's `Scene: Location Info` in the same
+  /// frame (netherAxel_1: Axel leaves the cart as his walk clip, gated to
+  /// "no parent", starts), the agent's movers are mixed again with the gate
+  /// reading the new attachment; else the clip would play unwrapped for a
+  /// frame, at its parent's origin.
   void _regate(Map<String, AgentState> states) {
     for (final MapEntry(key: agent, value: st) in [...states.entries]) {
       final key = lowerName(agent);

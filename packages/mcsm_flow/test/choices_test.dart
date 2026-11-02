@@ -270,7 +270,7 @@ void main() {
     expect(t.remaining, inInclusiveRange(1.5, 2));
   });
 
-  // Registration's Evaluation B (0x7c0990 → DlgVisitorPropCollector): a
+  // Registration's Evaluation B (DlgVisitorPropCollector): a
   // choice's presentation keys come from the choice and from every object
   // the walk from it visits, a Conditional's picked case included, later
   // winning. env_wildernessMine b1dbcd3130cfacc1 keeps its text on its
@@ -315,10 +315,11 @@ void main() {
     expect(c.map((e) => e.choiceId), [3, 4]);
   });
 
-  // The collector's child visit (0x642310) takes a Sequence element's keys
+  // The collector's child visit takes a Sequence element's keys
   // too: Ep106 env_creepyMansionInterior_dinner's CassieSparklezChoices
   // b724e83763af556d has no text of its own; its Sequence's first element
-  // carries "Cassie, you got upset before." [ORACLE 2026-11-01].
+  // carries "Cassie, you got upset before." [ORACLE ep106 Mansion Dinner
+  // Freewalk].
   test('a choice\'s display text can come from its Sequence\'s element', () {
     FlowObjectProps text(int id) => FlowObjectProps(
       flags: 1,
@@ -421,7 +422,7 @@ void main() {
     expect(c.last.props[kDisplayText.crc]!.value, containsPair('mID', 222));
   });
 
-  // Registration's Evaluation A (0x7c0990 → 0x7cc950, [EXE 0x7c0e05]): a
+  // Registration's Evaluation A: a
   // choice whose link reaches no visible node with class-flag bit 0 is not
   // registered — once its Conditional's cases are all hidden (or died), the
   // choice drops out (Ep108 env_snowyVillage, Clutch's topics).

@@ -1,8 +1,8 @@
 import 'package:mcsm_snap/mcsm_snap.dart';
 
-/// A playback controller (research/2026-10-10/sp3/REPORT-chores.md §1, §2,
-/// §4, §8). Chores own a root controller; each resource gets a child whose
-/// time the chore sets ([manualTime]).
+/// A playback controller (see formats/telltale/engine-api/scenes.md,
+/// "Controllers"). Chores own a root controller; each resource gets a child
+/// whose time the chore sets ([manualTime]).
 class Controller {
   Controller({
     this.length = 0,
@@ -101,56 +101,51 @@ class Controller {
   /// This controller's own weight; [contribution] multiplies in the parents'.
   double ownContribution = 1;
 
-  /// `ControllerSetSoundVolume`'s own value (+0x50, 0x5fc8e0); default 1.
+  /// `ControllerSetSoundVolume`'s own value; default 1.
   double ownSoundVolume = 1;
 
-  /// The effective sound volume (+0x24): own × the parent's. The exe keeps
-  /// it pushed down the tree on every set (0x5fc8e0 → 0x5fc5c0) and on
-  /// parenting (0x5fe162: own × parent +0x24), so it always equals this
-  /// product. Chore sound/voice channels scale by their resource
-  /// controller's value (0x9d7110).
+  /// The effective sound volume: own × the parent's. The exe pushes it down
+  /// the tree on every set and on parenting, so it always equals this
+  /// product (see formats/telltale/engine-api/scenes.md, "Sound volume").
+  /// Chore sound/voice channels scale by their resource controller's value.
   double get soundVolume => ownSoundVolume * (parent?.soundVolume ?? 1);
 
-  /// 1 − `additive(t)` (0x5fc500).
+  /// 1 − `additive(t)`.
   double additiveMix = 1;
 
   final Controller? parent;
   final children = <Controller>[];
 
-  /// The end callbacks (+0x8c): the update after the end (or a fade-out's
+  /// The end callbacks: the update after the end (or a fade-out's
   /// completion), and synchronously on [kill].
   final onEnded = <void Function()>[];
 
-  /// Deactivation (+0x94): the controller stops contributing.
+  /// Deactivation: the controller stops contributing.
   final onStopped = <void Function()>[];
 
-  /// Activation (+0x94 again, now active): `Play`, `Pause` or `FadeIn` of
-  /// an inactive controller runs 0x5fd750(1), which calls its own +0x94
-  /// list with the active flag set; the children it activates with it
-  /// (0x5fc6a0) run none. A chore's ChoreAgentInst callback 0x7deb10 there
-  /// re-applies the chore agents' attachments when a `ControllerStop`'d
-  /// chore is resumed [ORACLE 2026-10-30, Wine oracle, Ep101 Town Fair:
-  /// `skM1_idle_otisHoldsAxe` stopped, `obj_axeStoneA` detached by Lua,
-  /// `ControllerPlay` puts it back on Otis's wrist_R by the next frame;
-  /// `ControllerPause` + `ControllerPlay` of the playing chore doesn't].
+  /// Activation (the same list, now active): `Play`, `Pause` or `FadeIn` of
+  /// an inactive controller calls it; the children activated with it run
+  /// none. A chore re-applies its agents' attachments here when a
+  /// `ControllerStop`'d chore is resumed
+  /// [ORACLE ep101 TownFair skM1_idle_otisHoldsAxe resume].
   final onActivated = <void Function()>[];
 
   /// The owner's removal, from [stop] (the natural end, [kill], a
   /// fade-out's end), never from [stopNow]: the chore engine takes a root
   /// chore out of its playing list here and lets its held transient keys
-  /// go, as the exe's +0x90 list does (where AddAnimation hooks 0x95f5f0).
+  /// go, as the exe's kill/finish list does.
   /// A [stopNow]'d controller stays registered until it is killed (its keys
   /// stay in E, mirroring R while it gives nothing) and [play] resumes it.
   final onRemoved = <void Function()>[];
 
-  /// The kill/finish callbacks (+0x90).
+  /// The kill/finish callbacks.
   final onFinished = <void Function()>[];
 
-  /// A fade completed (+0x98).
+  /// A fade completed.
   final onFadeDone = <void Function()>[];
 
   /// This controller's bound scene's time scale (`ControllerSetScene`,
-  /// `Chore::Play`'s first agent; root +0x7c) — read through the root.
+  /// `Chore::Play`'s first agent) — read through the root.
   double Function()? sceneTimeScale;
 
   Controller get root {
@@ -161,7 +156,7 @@ class Controller {
     return c;
   }
 
-  /// S (0x5fcf30): the root's bound scene's time scale, 1 when unbound.
+  /// S: the root's bound scene's time scale, 1 when unbound.
   double get sceneScale => root.sceneTimeScale?.call() ?? 1;
 
   bool _active = false, _fresh = false, _ended = false, _finished = false;
@@ -183,33 +178,32 @@ class Controller {
   /// Clamped at the length and waiting for the next update to stop.
   bool get ended => _ended;
 
-  /// Own × the parent's (0x5fdb4e); 0 once stopped.
+  /// Own × the parent's; 0 once stopped.
   /// (No `?.`/`??` on the parent's: a nullable double is boxed, and this is
-  /// read for every resource of every chore each frame; perf4.)
+  /// read for every resource of every chore each frame; perf.)
   double get contribution {
     if (!_active) return 0;
     final p = parent;
     return ownContribution * (p == null ? 1.0 : p.contribution);
   }
 
-  /// Play (0x5fc2d0): active, fresh, unpaused. An inactive controller is
-  /// activated with its children (0x5fd750(1) → 0x5fc6a0 down the +0x84
-  /// list), so a `ControllerStop`'d chore resumes whole.
+  /// Play: active, fresh, unpaused. An inactive controller is activated
+  /// with its children, so a `ControllerStop`'d chore resumes whole.
   void play() {
     _activateOwn();
     _fresh = true;
     paused = false;
   }
 
-  /// `ControllerPause` (0x74b630): active, paused and fresh (0x24).
+  /// `ControllerPause`: active, paused and fresh (0x24).
   void pause() {
     _activateOwn();
     paused = true;
     _fresh = true;
   }
 
-  /// 0x5fd750(1) on this controller: activated with its children, then its
-  /// own [onActivated] list.
+  /// The activation: this controller and its children, then its own
+  /// [onActivated] list.
   void _activateOwn() {
     if (_active) return;
     _activate();
@@ -243,7 +237,7 @@ class Controller {
     _pauseAtFadeEnd = pauseAtEnd;
   }
 
-  /// `ControllerFadeOut` (0x5fd110): to 0 over [seconds] (linear, or the
+  /// `ControllerFadeOut`: to 0 over [seconds] (linear, or the
   /// eased curve of controller time); completion ends the controller. With
   /// nothing to fade it finishes now (finish callbacks only).
   void fadeOut(double seconds, {bool eased = false}) {
@@ -259,8 +253,8 @@ class Controller {
     _fadeEased = eased;
   }
 
-  /// Fade-in (0x5fd080): unpauses and re-arms the play frame; a positive
-  /// [seconds] restarts the weight at 0 and fades it to 1 (0x5fd0b0).
+  /// Fade-in: unpauses and re-arms the play frame; a positive [seconds]
+  /// restarts the weight at 0 and fades it to 1.
   void fadeIn(double seconds) {
     paused = false;
     _fresh = true;
@@ -268,17 +262,17 @@ class Controller {
     fadeTo(1, seconds);
   }
 
-  /// One `PlaybackController::UpdateAll` pass (0x5fdc00) for this
+  /// One `PlaybackController::UpdateAll` pass for this
   /// controller.
   void advance(double dt) {
-    // Play/Pause/FadeIn's update flag: this pass only clears it (0x5fdc61).
+    // Play/Pause/FadeIn's update flag: this pass only clears it.
     if (_fresh) {
       _fresh = false;
       return;
     }
     if (_ended) {
       // Reached end (0x8): the end callbacks, then deactivate and finish
-      // unless paused; finished either way (0x5fdc74..0x5fdca0).
+      // unless paused; finished either way.
       _ended = false;
       _fire(onEnded);
       if (!paused) {
@@ -291,7 +285,7 @@ class Controller {
     _update(dt);
   }
 
-  /// `Update` (0x5fd790): only an active, unpaused, self-timed controller.
+  /// `Update`: only an active, unpaused, self-timed controller.
   void _update(double dt) {
     if (!_active || paused || manualTime) return;
     if (length < 1e-4) {
@@ -307,7 +301,7 @@ class Controller {
       time = 0;
       _ended = true;
     } else if (endPause) {
-      // 0x5fd92f: paused + reached end (0x28).
+      // Paused + reached end (0x28).
       time = length;
       paused = true;
       _ended = true;
@@ -317,7 +311,7 @@ class Controller {
     }
   }
 
-  /// The fade step (0x5fd520).
+  /// The fade step.
   void _stepFade(double dt) {
     _fadeTime += dt;
     final double k;
@@ -344,7 +338,7 @@ class Controller {
     _pauseAtFadeEnd = false;
   }
 
-  /// `Kill` (0x5fd710): the end callbacks now, deactivate, finish.
+  /// `Kill`: the end callbacks now, deactivate, finish.
   void kill() {
     _fresh = false;
     _fire(onEnded);
@@ -352,21 +346,20 @@ class Controller {
     _finish();
   }
 
-  /// `ControllerStop` (0x74b740 → 0x5fc310): unpaused, not fresh,
-  /// deactivated (0x5fd750(0), the +0x94 list); no end or finish callbacks
-  /// and no removal: the +0x90 list doesn't run, so the chore keeps its
-  /// place in the AnimationManager and its held transient keys stay in E
-  /// (mirroring R, its contribution is 0) until a [kill]; `ControllerPlay`
-  /// resumes it from its time. [ORACLE 2026-10-30, Wine oracle.]
+  /// `ControllerStop`: unpaused, not fresh, deactivated; no end or finish
+  /// callbacks and no removal, so the chore keeps its place in the
+  /// AnimationManager and its held transient keys stay in E (mirroring R,
+  /// its contribution is 0) until a [kill]; `ControllerPlay` resumes it
+  /// from its time (see formats/telltale/engine-api/properties.md,
+  /// "ControllerStop keeps the keys").
   void stopNow() {
     paused = false;
     _fresh = false;
     _deactivate();
   }
 
-  /// [stopNow] with the owner's removal (what the port's [stopNow] did
-  /// before 2026-10-30; the hidden agents' base layers, which the port
-  /// plays anew at the show).
+  /// [stopNow] with the owner's removal (the hidden agents' base layers,
+  /// which are played anew at the show).
   void stopNowAndRemove() {
     paused = false;
     _fresh = false;
@@ -384,7 +377,7 @@ class Controller {
     }
   }
 
-  /// SetTime (0x5fc7b0): a zero length adopts [t]; past the length clamps
+  /// SetTime: a zero length adopts [t]; past the length clamps
   /// unless looping; still past it, or below 0, wraps (C `fmod`, then + length
   /// when negative); a positive length then clamps to [0, length]; a
   /// non-finite or |t| ≥ 1e30 result is 0. So a negative length (the -100000
@@ -404,12 +397,11 @@ class Controller {
     time = t.isFinite && t.abs() < 1e30 ? t : 0;
   }
 
-  /// Deactivates, zeroes the contribution and stops the children
-  /// (0x5fd2d0), with the owner's removal ([onRemoved], also for a
-  /// controller [stopNow] had deactivated before). The removal runs before
-  /// the deactivation callbacks, as the port has always ordered them (the
-  /// exe runs +0x94 first; nothing seen depends on it, the event log's
-  /// order within the frame does).
+  /// Deactivates, zeroes the contribution and stops the children, with the
+  /// owner's removal ([onRemoved], also for a controller [stopNow] had
+  /// deactivated before). The removal runs before the deactivation
+  /// callbacks, the reverse of the exe; nothing seen depends on it, but the
+  /// event log's order within the frame does.
   void stop() {
     final was = _active;
     _clearActive();

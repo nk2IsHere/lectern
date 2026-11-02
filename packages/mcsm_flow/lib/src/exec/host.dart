@@ -1,4 +1,5 @@
-// What the dialog executor needs from the engine (docs/formats/dialog-runtime.md).
+// What the dialog executor needs from the engine (see
+// formats/telltale/dialog-runtime.md).
 
 import '../model/flow.dart';
 import '../model/ids.dart';
@@ -11,10 +12,10 @@ abstract interface class FlowController {
   /// its end, or by a kill.
   bool get finished;
 
-  /// Stop + Kill, no fade (Exchange Stop, 0x96e5f0).
+  /// Stop + Kill, no fade (as an Exchange's Stop).
   void stopAndKill();
 
-  /// `DlgPause` (0x5fc2f0) and `DlgResume` (played again if paused).
+  /// `DlgPause` and `DlgResume` (played again if paused).
   void pause();
   void resume();
 }
@@ -25,7 +26,7 @@ abstract interface class FlowThread {
 }
 
 /// Agents' properties, as Rules read and write them. A null agent is the
-/// Game Logic set (`GameLogicSetAgent`; REPORT-rules Q1).
+/// Game Logic set (`GameLogicSetAgent`).
 abstract interface class PropertyAccess {
   /// A Game Logic set is bound (until then every rule test is false).
   bool get hasGameLogic;
@@ -47,7 +48,7 @@ abstract interface class FlowHost {
   /// Seconds, monotonic (Time conditions accumulate its deltas).
   double get clock;
 
-  /// The active scene's time scale (Time conditions, 0x4949e0).
+  /// The active scene's time scale (Time conditions).
   double get timeScale;
 
   /// A dialog by handle (Jump `mhJumpToDlg`), or null if not loaded.
@@ -57,10 +58,10 @@ abstract interface class FlowHost {
   /// null when nothing could play.
   FlowController? playExchange(ExchangeNode node, int priority);
 
-  /// A Chore node's play (0x969730): [node]'s chore through a new
+  /// A Chore node's play: [node]'s chore through a new
   /// PlaybackController at [priority] (`mPriority`, an int), bound to the
   /// active scene's time scale; looping (controller flag 0x40) when
-  /// `node.looping`; faded in over 0.25 s (0x6eb480) when the chore's
+  /// `node.looping`; faded in over 0.25 s when the chore's
   /// `mFlags & 2`, else played at once. Null when the chore doesn't load.
   FlowController? playChore(ChoreNode node, int priority);
 
@@ -92,7 +93,7 @@ abstract interface class FlowHost {
 
   /// `DoString` of a visibility [chunk] (chunk name = the text): every
   /// result as `lua_tolstring`/`luaL_tolstring` gives it; `["FAILED"]` when
-  /// it doesn't compile; none when it raises (REPORT-rules Q7).
+  /// it doesn't compile; none when it raises.
   List<String> visibilityResults(String chunk);
 
   PropertyAccess get properties;
