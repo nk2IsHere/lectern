@@ -12,6 +12,13 @@ class _RenderTarget {
   String? camera;
 }
 
+/// A look's render-to-texture targets by `agent|stem` and the warnings it
+/// gave about them.
+class _RenderTargets {
+  final byKey = <String, _RenderTarget>{};
+  final warned = <String>{};
+}
+
 /// GameApp.exe's render-to-texture (traced 2026-10-23, docs/formats/visual.md
 /// "Render to texture"): a texture instance whose `<stem> - Render Camera`
 /// is set owns a RenderTexture (0x684fc0: +0x18 the Render Scene, +0x20 the
@@ -35,7 +42,8 @@ extension _RenderTextures on LookBinding {
     required String? sceneName,
   }) {
     // The frame's targets from the texture instances' keys.
-    for (final t in _renderTargets.values) {
+    final targets = _renderTargets.byKey;
+    for (final t in targets.values) {
       t.draws.clear();
     }
     for (final o in _objects) {
@@ -56,7 +64,7 @@ extension _RenderTextures on LookBinding {
         }
         final stem = _stemOf(d.tt.diffuseTexture ?? d.tt.diffuseFile!);
         final key = '${o.look.agent}|${stem.toLowerCase()}';
-        final t = _renderTargets[key] ??= _RenderTarget(keys);
+        final t = targets[key] ??= _RenderTarget(keys);
         if (t.keys != keys) {
           t
             ..keys = keys
@@ -65,9 +73,9 @@ extension _RenderTextures on LookBinding {
         t.draws.add(d);
       }
     }
-    _renderTargets.removeWhere((_, t) => t.draws.isEmpty);
-    if (_renderTargets.isEmpty) return;
-    shadows?.reserveViews(1 + _renderTargets.length);
+    targets.removeWhere((_, t) => t.draws.isEmpty);
+    if (targets.isEmpty) return;
+    shadows?.reserveViews(1 + targets.length);
     final screenW = _screenWidth, screenH = _screenHeight;
     // The frame's post passes are off for these views (frameOnlyPasses): no
     // glow chain, depth of field or SMAA on a render texture.
@@ -75,7 +83,7 @@ extension _RenderTextures on LookBinding {
     final wasOn = [for (final p in off) p.enabled];
     var drew = false;
     try {
-      for (final t in _renderTargets.values) {
+      for (final t in targets.values) {
         // Only what a shown set samples is drawn: a hidden one samples
         // nothing, so the exe's render of it changes no pixel.
         if (!t.draws.any(_shown)) continue;
@@ -211,6 +219,6 @@ extension _RenderTextures on LookBinding {
   }
 
   void _warnOnce(String message) {
-    if (_renderWarned.add(message)) warn?.call(message);
+    if (_renderTargets.warned.add(message)) warn?.call(message);
   }
 }

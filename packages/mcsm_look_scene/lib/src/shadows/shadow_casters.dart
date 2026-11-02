@@ -43,7 +43,7 @@ extension _ShadowCasters on TtShadows {
   }
 
   /// This frame's screen tiles of every map row into [_tiles] (staged for
-  /// [_tileRing]): the receivers of each light rasterised by their spheres,
+  /// the info ring's tiles): the receivers of each light rasterised by their spheres,
   /// each type-3 map's caster or each type-9 light's casters swept along
   /// the light ([LightGrid]), each map's [a, b] (shadow_tiles.dart).
   void _writeTiles(ScreenCamera camera, Vector3 up, int rows) {
@@ -111,7 +111,7 @@ extension _ShadowCasters on TtShadows {
   /// light's index plus 256 × (its cascade + 1) (0 for a type-3 caster's
   /// map); tt_shadow_occlusion.glsl takes it apart.
   double _tileTag(int light, int cascade) =>
-      _tileRows + 16.0 * light + 256.0 * (cascade + 1);
+      _atlas.rows + 16.0 * light + 256.0 * (cascade + 1);
 
   /// Light [k]'s cascades this frame into [out] (0x681250): the casters
   /// drawn (visible, with sets to cast), their world box, the camera's

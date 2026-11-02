@@ -191,3 +191,23 @@ extension _LookLayers on LookBinding {
       _depthCorner = Vector3.zero(),
       _depthPoint = Vector3.zero();
 }
+
+/// The render order [LookBindingUpdate.update] keeps per agent.
+class _LayerOrder {
+  _LayerOrder(this.layered);
+
+  /// Each agent's mesh nodes, whose renderOrder is its Render Layer.
+  final Map<String, List<Node>> layered;
+
+  /// What the update last ordered each agent's [layered] nodes from: the
+  /// sort keys' version, the layer, the node count and its blended nodes
+  /// with their sub keys.
+  final kept =
+      <
+        String,
+        ({int version, double layer, int count, List<(Node, int)> blended})
+      >{};
+
+  /// Each blended agent's bounds centre and what it was computed from.
+  final depths = <String, _KeptMid>{};
+}

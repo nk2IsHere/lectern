@@ -24,16 +24,17 @@ extension _ShadowRender on TtShadows {
     gpu.CommandBuffer? cb;
     gpu.RenderPass? atlasPass;
     gpu.RenderPass passOf() {
-      if (_atlas == null) _allocate();
+      final atlas = _atlas;
+      if (atlas.texture == null) atlas.allocate();
       return atlasPass ??= (cb = gpu.gpuContext.createCommandBuffer())
           .createRenderPass(
             gpu.RenderTarget.singleColor(
               gpu.ColorAttachment(
-                texture: _atlas!,
+                texture: atlas.texture!,
                 clearValue: Vector4(1, 1, 1, 1),
               ),
               depthStencilAttachment: gpu.DepthStencilAttachment(
-                texture: _depth!,
+                texture: atlas.depth!,
                 depthClearValue: 1.0,
               ),
             ),
@@ -96,7 +97,8 @@ extension _ShadowRender on TtShadows {
       }
     }
     _lap('select');
-    if (!PipelineWarm.active) _layout(visible.length + cascades.length);
+    if (!PipelineWarm.active) _atlas.layout(visible.length + cascades.length);
+    final cols = _atlas.cols;
     // perf3: where the backend has viewport arrays, the casters' skinned
     // TtMesh sets are drawn as instanced draws across the tiles
     // (shadow_instancing.dart); the rest, and every set elsewhere, per TtShadows.tile.
@@ -195,7 +197,7 @@ extension _ShadowRender on TtShadows {
         ..setRow(0, Vector4(0.5 * s, 0, 0, 0.5 * s))
         ..setRow(1, Vector4(0, -0.5 * s, 0, 0.5 * s))
         ..setRow(2, Vector4(0, 0, 1, -fit.biasDepth));
-      final tx = count % _cols, ty = count ~/ _cols;
+      final tx = count % cols, ty = count ~/ cols;
       final c3 = (corners[0] + corners[7]) * 0.5;
       final eye = Vector3(c3.x, c3.y, -c3.z);
       if (instanced) {
@@ -225,7 +227,7 @@ extension _ShadowRender on TtShadows {
       _rows.setAll((count * 4 + 3) * 4, [
         tx.toDouble(),
         ty.toDouble(),
-        _cols.toDouble(),
+        cols.toDouble(),
         _tileTag(visibleLight[v], -1),
       ]);
       if (camera != null) {
@@ -255,7 +257,7 @@ extension _ShadowRender on TtShadows {
         ..setRow(0, Vector4(0.5 * s, 0, 0, 0.5 * s))
         ..setRow(1, Vector4(0, -0.5 * s, 0, 0.5 * s))
         ..setRow(2, Vector4(0, 0, 1, -fit.biasDepth));
-      final tx = count % _cols, ty = count ~/ _cols;
+      final tx = count % cols, ty = count ~/ cols;
       final eye = Vector3.zero();
       if (instanced) {
         perTile.add((tx, ty, toNdc, eye, [...items]));
@@ -270,7 +272,7 @@ extension _ShadowRender on TtShadows {
       _rows.setAll((count * 4 + 3) * 4, [
         tx.toDouble(),
         ty.toDouble(),
-        _cols.toDouble(),
+        cols.toDouble(),
         _tileTag(k, j),
       ]);
       _tileJobs.add((count, k, null, a, b));
@@ -411,25 +413,8 @@ extension _ShadowRender on TtShadows {
         0,
       ]);
     }
-    while (_ringReadThrough.length < _ring.length) {
-      _ringReadThrough.add(0);
-    }
-    _ringReadThrough[_cursor] = rendererSubmissions.latestSubmission;
-    _cursor = (_cursor + 1) % _ring.length;
-    if (GpuWriteHazards.unsafe(_ringReadThrough[_cursor])) {
-      GpuWriteHazards.note('shadow info ring');
-    }
-    if (_infoBlock) {
-      _infoView.buffer.overwrite(
-        ByteData.sublistView(_rows, 0, 4 * TtShadows._infoBlockRows * 4),
-      );
-    } else {
-      _ring[_cursor].overwrite(ByteData.sublistView(_rows));
-    }
-    if (_tilesStaged) {
-      _tilesStaged = false;
-      _tileRing[_cursor].overwrite(ByteData.sublistView(_tiles));
-    }
+    _info.advance(_rows, _tilesStaged ? _tiles : null);
+    _tilesStaged = false;
     _push();
     _lap('push');
     occlusionDrawn = false;

@@ -38,14 +38,15 @@ extension LookBindingUpdate on LookBinding {
     // step between their two centres.
     final eye = camera?.position;
     final forward = camera?.forward;
-    for (final MapEntry(key: agent, value: nodes) in _layered.entries) {
+    final layered = _order.layered, layerKept = _order.kept;
+    for (final MapEntry(key: agent, value: nodes) in layered.entries) {
       final look = frame.agent(agent);
       final layer = look.renderLayer.toDouble();
       // While the layer, the nodes and their sort keys stay, the nodes off
       // the alpha path keep the layer they were given and only the blended
       // ones (their depth follows the camera) are ordered again (perf: an
       // Expando lookup per node per frame).
-      final kept = _layerKept[agent];
+      final kept = layerKept[agent];
       if (kept != null &&
           kept.version == _sortKeyVersion &&
           kept.layer == layer &&
@@ -76,7 +77,7 @@ extension LookBindingUpdate on LookBinding {
         }
         if (n.renderOrder != order) n.renderOrder = order;
       }
-      _layerKept[agent] = (
+      layerKept[agent] = (
         version: _sortKeyVersion,
         layer: layer,
         count: nodes.length,

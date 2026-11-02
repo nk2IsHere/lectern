@@ -203,13 +203,14 @@ extension _LookVariants on LookBinding {
     Vector3 eye,
     Vector3 forward,
   ) {
-    final k = _depthKept[agent];
+    final depths = _order.depths;
+    final k = depths[agent];
     if (k != null && k.matches(nodes)) {
       return (k.mid - eye).dot(forward).clamp(0.0, 200.0);
     }
     final mid = _LookLayers._agentMid(nodes);
     if (mid == null) return 0;
-    _depthKept[agent] = _KeptMid(nodes, mid);
+    depths[agent] = _KeptMid(nodes, mid);
     return (mid - eye).dot(forward).clamp(0.0, 200.0);
   }
 

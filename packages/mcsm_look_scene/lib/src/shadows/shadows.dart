@@ -67,6 +67,7 @@ import '../draw/shared_targets.dart';
 
 part 'retained_occlusion.dart';
 part 'shadow_atlas.dart';
+part 'shadow_info.dart';
 part 'shadow_binding.dart';
 part 'shadow_casters.dart';
 part 'shadow_instancing.dart';
@@ -148,16 +149,7 @@ class TtShadows {
              agentNodes: agentNodes,
              scaleOf: scaleOf,
            ),
-       _ring = [
-         for (var i = 0; i < 3; i++)
-           gpu.gpuContext.createTexture(
-             gpu.StorageMode.hostVisible,
-             4,
-             infoRows,
-             format: gpu.PixelFormat.r32g32b32a32Float,
-           ),
-       ],
-       _tileRing = [for (var i = 0; i < 3; i++) _newTileTexture()] {
+       _info = _InfoRing() {
     List<AgentBody> bodies(Iterable<(String, Node, List<MeshBounds>)> cs) => [
       for (final (a, _, _) in cs)
         this.bounds.byAgent[a] ??
@@ -233,10 +225,9 @@ class TtShadows {
 
   /// The most casters drawn ([maxGrid]²; tt_shadow_info's caster rows).
   static const maxCasters = maxGrid * maxGrid;
-  int _cols = minGrid, _tileRows = minGrid;
-  int get cols => _cols;
-  int get rows => _tileRows;
-  var _smallerFor = 0;
+  final _atlas = _ShadowAtlas();
+  int get cols => _atlas.cols;
+  int get rows => _atlas.rows;
 
   /// The layout for [casters] maps: (columns, rows).
   static (int, int) layoutFor(int casters) {
@@ -251,21 +242,11 @@ class TtShadows {
 
   /// The layouts the atlas has had (made or changed; the run log's summary),
   /// the last 16, and the largest number of tiles.
-  final layouts = <String>[];
-  var largestTiles = 0;
+  List<String> get layouts => _atlas.layouts;
+  int get largestTiles => _atlas.largestTiles;
 
-  /// Atlases of earlier layouts by (columns, rows), with the frame each was
-  /// put aside: a layout that comes back within [spareFrames] takes its
-  /// atlas again (perf4: TownFairHall's crowd moves between 7×7, 6×6 and
-  /// 7×6 every few seconds, and each change made a new 150–200 MB atlas;
-  /// GPU memory goes only when the Dart object is collected, so it piled up
-  /// between collections). At most [maxSpares] are kept. Every frame that
-  /// reads the atlas clears it first (the pass opens with the first map
-  /// drawn; a frame with none reads no caster row), so an atlas taken again
-  /// draws as a new one.
-  final _spareAtlases = <(int, int), (gpu.Texture, int)>{};
-  (int, int)? _atlasSize;
-  var _layoutFrame = 0;
+  /// How long an atlas of an earlier layout is kept for reuse (drawn frames)
+  /// and how many are kept ([_ShadowAtlas]).
   static const spareFrames = 600, maxSpares = 2;
 
   /// B = Scale(s, s, 1) of the sample matrix: the map fills texels
@@ -288,24 +269,13 @@ class TtShadows {
   Vector4? _lastShadow;
   Vector3? _lastToward;
 
-  /// The maps' atlas, made when the first map is drawn: a scene host that
-  /// is preloaded, or never has a caster in view, holds none (36 MB at
-  /// 3 × 3). Until then a placeholder stands in; no caster row reads it.
-  gpu.Texture get atlas => _atlas ?? Material.whitePlaceholder(null);
-  gpu.Texture? _atlas;
-  gpu.Texture? _depth;
-  final List<gpu.Texture> _ring;
-  var _cursor = 0;
+  /// The maps' atlas ([_ShadowAtlas.texture]); until it is made a
+  /// placeholder stands in, and no caster row reads it.
+  gpu.Texture get atlas => _atlas.texture ?? Material.whitePlaceholder(null);
 
-  // Per [_ring] slot, the newest submission when the ring moved past it (the
-  // last that may read the slot's rows, tiles and retained draws' buffer).
-  final List<int> _ringReadThrough = [];
-
-  /// The apply passes' screen tiles (shadow_tiles.dart; 0x989bc0 …
-  /// 0x6804e0): per map row, 20 × 10 cells of two texels, the cell's
-  /// rectangle (u0, v0, u1, v1; empty when the map has no quad there) and
-  /// the quad's depth max(cell min, a). One per [_ring] slot.
-  final List<gpu.Texture> _tileRing;
+  /// The rows' and screen tiles' ring (shadow_tiles.dart; 0x989bc0 …
+  /// 0x6804e0).
+  final _InfoRing _info;
   static const tileTexels = 2 * tileColumns * tileRows;
   final _tiles = Float32List(4 * tileTexels * maxCasters);
 
@@ -315,15 +285,8 @@ class TtShadows {
   static bool tilesEnabled =
       io.Platform.environment['MCSM_SHADOW_TILES'] != 'off';
 
-  static gpu.Texture _newTileTexture() => gpu.gpuContext.createTexture(
-    gpu.StorageMode.hostVisible,
-    tileTexels,
-    maxCasters,
-    format: gpu.PixelFormat.r32g32b32a32Float,
-  );
-
-  /// This frame's tiles ([_tileRing] at the info ring's cursor).
-  gpu.Texture get tilesTexture => _tileRing[_cursor];
+  /// This frame's tiles (the info ring's current slot).
+  gpu.Texture get tilesTexture => _info.tileTexture;
 
   // This frame's maps for the tiles: (row, light, the type-3 caster, the
   // map's [a, b]); the type-9 lights' casters (centre, corners).
@@ -417,21 +380,7 @@ class TtShadows {
   int count = 0;
 
   /// This frame's caster rows (sample matrix rows u, v, z; then the tile).
-  gpu.Texture get info => _ring[_cursor];
-
-  /// Whether the occlusion surfaces read the rows as a uniform block
-  /// (TtShadowInfo: Metal, tt_shadow_occlusion8*.frag) instead of [info]:
-  /// the same float32 values, each [info] ring slot with a buffer of its own.
-  bool _infoBlock = false;
-  final _infoBuffers = <gpu.BufferView>[];
-
-  /// The rows the surfaces read: casters, the camera, the projectors
-  /// (TtShadowInfo's 81 of the texture's 96; impellerc caps a shader's
-  /// uniforms at 6208 bytes).
-  static const _infoBlockRows = lightRow + maxLights;
-  static const _infoBytes = 4 * _infoBlockRows * 16;
-
-  Object? _boundInfo;
+  gpu.Texture get info => _info.texture;
 
   int get casters => _casters.length;
 
@@ -568,16 +517,16 @@ class TtShadows {
     _exeLayout = gpu.mcsmMultipleColorAttachments;
     // The caster rows as a uniform block where the backend binds a block as
     // one buffer (Metal, Vulkan), else from the info texture (GLES).
-    _infoBlock = _exeLayout && gpu.mcsmUniformArraysInBlocks;
+    _info.block = _exeLayout && gpu.mcsmUniformArraysInBlocks;
     _rgba8 = _exeLayout && gpu.mcsmMixedColorAttachmentFormats;
     _occlusionShader = await (!_exeLayout
         ? ttShadowOcclusion()
-        : _infoBlock
+        : _info.block
         ? ttShadowOcclusion8()
         : ttShadowOcclusion8t());
     _filterShader = await (_exeLayout ? ttShadowFilter8() : ttShadowFilter());
     if (_exeLayout) {
-      _occlusionDepthShader = await (_infoBlock
+      _occlusionDepthShader = await (_info.block
           ? ttShadowOcclusion8Depth()
           : ttShadowOcclusion8tDepth());
     }
@@ -677,21 +626,11 @@ class TtShadows {
   /// be rewritten while a frame in flight may still read it, so the ring
   /// holds three per view (as it held three for one view).
   void reserveViews(int views) {
-    final want = 3 * views;
-    if (_ring.length >= want) return;
-    while (_ring.length < want) {
-      _ring.add(
-        gpu.gpuContext.createTexture(
-          gpu.StorageMode.hostVisible,
-          4,
-          infoRows,
-          format: gpu.PixelFormat.r32g32b32a32Float,
-        ),
-      );
-      _tileRing.add(_newTileTexture());
-    }
-    _retainedMerged?.grow(_ring.length);
-    _retainedApart?.grow(_ring.length);
+    final ring = _info;
+    if (ring.textures.length >= 3 * views) return;
+    ring.reserve(views);
+    _retainedMerged?.grow(ring.textures.length);
+    _retainedApart?.grow(ring.textures.length);
   }
 
   /// One frame's maps; call after `Scene.update` (transforms and joints are

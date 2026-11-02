@@ -195,37 +195,11 @@ extension _ShadowBinding on TtShadows {
       _boundEpoch = epoch;
       _boundTextures.fillRange(0, _boundTextures.length, null);
       _boundSamplers.fillRange(0, _boundSamplers.length, null);
-      _boundInfo = null;
+      _info.bound = null;
       _prepassBound = false;
     }
     return epoch;
   }
-
-  /// The rows a non-receiver reads (the black placeholder texture's zeros).
-  static gpu.BufferView? _zeroInfo;
-
-  /// [info]'s rows as a uniform block (its ring slot's buffer).
-  gpu.BufferView get _infoView {
-    while (_infoBuffers.length < _ring.length) {
-      _infoBuffers.add(
-        gpu.BufferView(
-          gpu.gpuContext.createDeviceBuffer(
-            gpu.StorageMode.hostVisible,
-            TtShadows._infoBytes,
-          ),
-          offsetInBytes: 0,
-          lengthInBytes: TtShadows._infoBytes,
-        ),
-      );
-    }
-    return _infoBuffers[_cursor];
-  }
-
-  static gpu.BufferView get _zeroInfoView => _zeroInfo ??= gpu.BufferView(
-    gpu.gpuContext.createDeviceBufferWithCopy(ByteData(TtShadows._infoBytes)),
-    offsetInBytes: 0,
-    lengthInBytes: TtShadows._infoBytes,
-  );
 
   /// Binds the caster rows for [fragment] (a receiver's, else zeros), as a
   /// uniform block or the [info] texture; [epoch] as [_bindShared] takes it
@@ -236,11 +210,12 @@ extension _ShadowBinding on TtShadows {
     bool receives,
     int epoch,
   ) {
-    if (_infoBlock) {
-      final view = receives ? _infoView : _zeroInfoView;
-      if (epoch >= 0 && identical(_boundInfo, view)) return;
+    final ring = _info;
+    if (ring.block) {
+      final view = receives ? ring.view : _InfoRing.zeroView;
+      if (epoch >= 0 && identical(ring.bound, view)) return;
       pass.bindUniform(fragment.cachedUniformSlot('TtShadowInfo'), view);
-      _boundInfo = epoch >= 0 ? view : null;
+      ring.bound = epoch >= 0 ? view : null;
       return;
     }
     if (epoch == -2) {

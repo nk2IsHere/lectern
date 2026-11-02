@@ -9,8 +9,8 @@ extension _ShadowPrepass on TtShadows {
       return null;
     }
     return merged
-        ? _retainedMerged ??= _RetainedOcclusion(this, _ring.length)
-        : _retainedApart ??= _RetainedOcclusion(this, _ring.length);
+        ? _retainedMerged ??= _RetainedOcclusion(this, _info.textures.length)
+        : _retainedApart ??= _RetainedOcclusion(this, _info.textures.length);
   }
 
   /// Called before each render: a deferral the last render never took up

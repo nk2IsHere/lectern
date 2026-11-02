@@ -115,7 +115,7 @@ extension _ShadowOcclusion on TtShadows {
       final ret = _retainedFor(merged: true);
       if (ret != null) {
         ret.begin(
-          _cursor,
+          _info.cursor,
           pass,
           depthShader,
           camera.viewProjection,
@@ -252,7 +252,7 @@ extension _ShadowOcclusion on TtShadows {
       final ret = _retainedFor(merged: false);
       if (ret != null) {
         ret.begin(
-          _cursor,
+          _info.cursor,
           pass,
           _occlusionShader!,
           camera.viewProjection,

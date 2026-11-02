@@ -210,6 +210,7 @@ extension _ShadowInstancing on TtShadows {
     final instances = Float32List(4 * 64 * 16);
     final tileInfo = Float32List(16 * 16);
     final tileBytes = ByteData.sublistView(tileInfo);
+    final cols = _atlas.cols;
     for (final group in order) {
       final n = group.tiles.length;
       var start = 0;
@@ -226,7 +227,7 @@ extension _ShadowInstancing on TtShadows {
           if (v == null) {
             if (local.length == 16) break;
             v = local[t] = local.length;
-            final tx = t % _cols, ty = t ~/ _cols;
+            final tx = t % cols, ty = t ~/ cols;
             final r = gpu.Scissor(
               x: tx * TtShadows.tile + 1,
               y: ty * TtShadows.tile + 1,

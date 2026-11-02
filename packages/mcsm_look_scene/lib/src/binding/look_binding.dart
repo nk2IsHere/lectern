@@ -76,9 +76,9 @@ class LookBinding {
     this._glowDraws,
     this._outlines,
     this._postScene,
-    this._layered,
+    Map<String, List<Node>> layered,
     this.bounds,
-  );
+  ) : _order = _LayerOrder(layered);
 
   /// Every agent's render items and the box the exe bounds it by: the
   /// shadow maps' fits, and the view culling of skinned agents
@@ -149,8 +149,7 @@ class LookBinding {
 
   /// The texture instances' render targets by `agent|stem`
   /// (render_textures.dart).
-  final _renderTargets = <String, _RenderTarget>{};
-  final _renderWarned = <String>{};
+  final _renderTargets = _RenderTargets();
 
   /// Renders this frame's render-to-texture targets (render_textures.dart:
   /// texture instances with a `Render Camera`), each into its texture
@@ -251,26 +250,18 @@ class LookBinding {
 
     _objects.removeWhere((o) => under(o.agentNode));
     _palettes = null;
-    for (final nodes in _layered.values) {
+    final layered = _order.layered;
+    for (final nodes in layered.values) {
       nodes.removeWhere(under);
     }
-    _layered.removeWhere((_, nodes) => nodes.isEmpty);
+    layered.removeWhere((_, nodes) => nodes.isEmpty);
     _sortKeyVersion++;
     _glowDraws.removeWhere((e) => under(e.$2.node));
     _nodes.removeWhere((_, n) => under(n));
   }
 
-  /// Each agent's mesh nodes, whose renderOrder is its Render Layer.
-  final Map<String, List<Node>> _layered;
-
-  /// What [update] last ordered each agent's [_layered] nodes from: the
-  /// sort keys' version, the layer, the node count and its blended nodes
-  /// with their sub keys.
-  final _layerKept =
-      <
-        String,
-        ({int version, double layer, int count, List<(Node, int)> blended})
-      >{};
+  /// Each agent's mesh nodes and what [update] last ordered them from.
+  final _LayerOrder _order;
 
   /// The scene whose FX_PostColor pass ([applyTtLook] adds it, before or
   /// after [attach]) this binding drives each [update].
@@ -433,8 +424,6 @@ class LookBinding {
   /// sRandomLookup, for receivers whose opaque variant loads after attach.
   gpu.Texture? _randomLookup;
   double _screenWidth = 0, _screenHeight = 0;
-
-  final _depthKept = <String, _KeptMid>{};
 
   /// Microseconds spent in [update] phases (refresh, lights,
   /// solve, apply) and the frames counted.
