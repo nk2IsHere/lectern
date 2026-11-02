@@ -10,13 +10,9 @@ and runs the per-frame jobs' SDK calls (DoDirectInputLighting 0x1401e5d20, the
 bounce add 0x1401ef900, SolveIrradianceTask 0x140b17230, the bounce update
 0x140b15970) with the arguments the jobs 0x1401f8ba0 / 0x1401f9040 pass.
 
-Differences from the real CPU, by design of the emulator (QEMU's softfloat):
-  - rcpps returns the exact reciprocal (hardware returns a 12-bit
-    approximation that differs by vendor). That is the plain-maths model the
-    port follows (docs/memory/feedback-middleware-math.md): against the S2
-    oracle's own dumps the emulated solve differs only by +-1 in a handful
-    of RGBM bytes (rivalTown: 2 of 1.17 M).
-  - MXCSR flush-to-zero is not applied to results (denormals-are-zero is).
+The emulator's floating point is plain IEEE (QEMU softfloat); its solve
+matches the S2 oracle's dumps within +-1 level in a handful of RGBM bytes,
+the tolerance the port is held to (docs/memory/feedback-middleware-math.md).
 
 Needs: pip install unicorn pefile.  The exe is read from <repo>/s2/Minecraft2.exe
 (gitignored; never commit it or its data).

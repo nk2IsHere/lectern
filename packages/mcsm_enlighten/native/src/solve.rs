@@ -1,10 +1,10 @@
 //! SolveIrradianceTask (0x140b17230) with the kernel the shipped data takes
 //! (0x140b25540 → 0x140b18600: directional output, RadiosityPrecomp flag 1,
-//! no FMA4 — the oracle's Zen 3 reports none), its RGBM output (format 6,
+//! the plain SSE path), its RGBM output (format 6,
 //! scale 0.125) and the directional block writer (0x140b18400 →
 //! 0x140b17710). Traced in docs/formats/enlighten.md "The irradiance
-//! solve". Plain float maths in the kernel's operation order; the exe's
-//! rcpps + Newton step is an exact division here.
+//! solve". Plain IEEE float maths with exact divisions, in the kernel's
+//! operation order (docs/memory/feedback-middleware-math.md).
 //!
 //! RadiosityPrecomp (`GESG`) layout used:
 //! - +0x08 N segments, +0x0c M input workspaces, u16 +0x10/+0x12 width/height;
