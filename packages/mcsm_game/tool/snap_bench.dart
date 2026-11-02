@@ -47,7 +47,7 @@ void main(List<String> args) {
     final at = double.parse(_opt(args, 'at')!);
     replay.bootWindow(g);
     g.bootEpisode(
-      g.slice.episodeSet ?? 'Minecraft101',
+      g.bootEpisodeSet,
       choices: replay.start?['choices'] as String? ?? 'random',
     );
     while (g.runtime.time < at) {

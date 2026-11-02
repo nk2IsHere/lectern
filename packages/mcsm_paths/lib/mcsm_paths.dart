@@ -21,6 +21,22 @@ String? _cached;
 /// [relative] under the data root.
 String mcsmPath(String relative) => '${mcsmData()}/$relative';
 
+/// The season the tools assume when none is given (`s1`, `s2`: the
+/// install folder and `converted/<season>` names).
+const defaultSeason = 's1';
+
+/// A season's converted data: `converted/<season>` under the data root.
+String convertedDir([String season = defaultSeason]) =>
+    mcsmPath('converted/$season');
+
+/// The slices folder of a season: `converted/<season>/slices`.
+String convertedSlicesDir([String season = defaultSeason]) =>
+    '${convertedDir(season)}/slices';
+
+/// One slice ([name]: `ep101`, `adv_forestTreehouse`) of a season.
+String convertedSlice(String name, {String season = defaultSeason}) =>
+    '${convertedSlicesDir(season)}/$name';
+
 /// [mcsmData] from [from] (default: the working directory) and
 /// [environment] (default: the process's).
 String resolveMcsmData({String? from, Map<String, String>? environment}) {

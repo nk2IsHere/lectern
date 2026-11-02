@@ -631,7 +631,7 @@ class _RafSink implements Sink<List<int>> {
 
 /// The player's bootRun (apps/mcsm_player debug/saves.dart).
 void _boot(GameSession g, Map<String, Object?> start, {String? store}) {
-  final set = g.slice.episodeSet ?? 'Minecraft101';
+  final set = g.bootEpisodeSet;
   switch (start['kind']) {
     case 'continue':
       g.bootContinue(set, save: start['save'] as String?);
@@ -899,7 +899,7 @@ class _Run {
 class _Corpus {
   _Corpus(this.args)
     : dir = _opt(args, 'corpus') ?? mcsmPath('corpus'),
-      slices = _opt(args, 'slices') ?? mcsmPath('converted/s1/slices'),
+      slices = _opt(args, 'slices') ?? convertedSlicesDir(),
       jobs = int.parse(
         _opt(args, 'jobs') ?? '${math.max(1, Platform.numberOfProcessors ~/ 2)}',
       );

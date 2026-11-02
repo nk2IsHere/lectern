@@ -27,7 +27,7 @@ String? _opt(List<String> args, String name) {
 
 /// The player's bootRun (apps/mcsm_player debug/saves.dart).
 void _boot(GameSession g, Map<String, Object?> start) {
-  final set = g.slice.episodeSet ?? 'Minecraft101';
+  final set = g.bootEpisodeSet;
   switch (start['kind']) {
     case 'continue':
       g.bootContinue(set, save: start['save'] as String?);
@@ -84,7 +84,7 @@ Future<void> main(List<String> args) async {
   final until = double.parse(_opt(args, 'until') ?? '1e9');
   final outPath = _opt(args, 'out') ?? 'audio_session.jsonl';
   final replay = InputReplay.file(routePath);
-  final slice = _opt(args, 'slice') ?? mcsmPath('converted/s1/slices/ep101');
+  final slice = _opt(args, 'slice') ?? convertedSlice('ep101');
   late final GameSession g;
   g = GameSession(
     slice,

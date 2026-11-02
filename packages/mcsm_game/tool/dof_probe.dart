@@ -43,7 +43,7 @@ void main(List<String> args) {
   final slice =
       _opt(args, 'slice') ??
       (replay?.start?['slice'] as String?) ??
-      mcsmPath('converted/s1/slices/ep101');
+      convertedSlice('ep101');
   var now = 0.0;
   late final GameSession g;
   g = GameSession(
@@ -80,7 +80,7 @@ void main(List<String> args) {
     // The route's own start (route_check's _boot): a debug-menu entry,
     // a continue or a load, else a new game.
     final start = replay.start!;
-    final set = g.slice.episodeSet ?? 'Minecraft101';
+    final set = g.bootEpisodeSet;
     switch (start['kind']) {
       case 'continue':
         g.bootContinue(set, save: start['save'] as String?);

@@ -31,6 +31,7 @@ export 'src/lua/containers.dart';
 export 'src/math3d.dart';
 export 'src/render_area.dart';
 export 'src/scenes.dart';
+export 'src/season.dart';
 export 'src/session.dart';
 export 'src/session_flow_host.dart';
 export 'src/subtitles.dart';

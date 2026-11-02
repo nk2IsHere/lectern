@@ -26,7 +26,7 @@ String? _opt(List<String> args, String name) {
 }
 
 void _boot(GameSession g, Map<String, Object?> start) {
-  final set = g.slice.episodeSet ?? 'Minecraft101';
+  final set = g.bootEpisodeSet;
   switch (start['kind']) {
     case 'continue':
       g.bootContinue(set, save: start['save'] as String?);
@@ -73,7 +73,7 @@ typedef _Job = (SendPort, String, double, double, bool, String?);
 Future<void> _sim(_Job job) async {
   final (out, routePath, from, until, stats, sliceArg) = job;
   final replay = InputReplay.file(routePath);
-  final slice = sliceArg ?? mcsmPath('converted/s1/slices/ep101');
+  final slice = sliceArg ?? convertedSlice('ep101');
   late final GameSession g;
   g = GameSession(
     slice,

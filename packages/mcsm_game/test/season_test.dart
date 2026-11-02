@@ -1,0 +1,21 @@
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_lua/mcsm_lua.dart' show LuaProfile;
+import 'package:test/test.dart';
+
+void main() {
+  test('a slice without a season is S1; S1 has the traced exe values', () {
+    expect(GameSeason.byName(null), same(GameSeason.s1));
+    expect(GameSeason.s1.luaProfile, LuaProfile.gameApp);
+    expect(GameSeason.s1.firstEpisodeSet, 'Minecraft101');
+    expect(GameSeason.s1.beginEpisodePrefix, 'Minecraft10');
+    expect(() => GameSeason.byName('s9'), throwsArgumentError);
+  });
+
+  test('S2 refuses what is not traced yet', () {
+    final s2 = GameSeason.byName('s2');
+    expect(
+      () => s2.need(s2.luaProfile, 'the Lua exe profile'),
+      throwsUnsupportedError,
+    );
+  });
+}

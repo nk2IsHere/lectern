@@ -53,7 +53,7 @@ String? _opt(List<String> args, String name) {
 
 /// The player's bootRun (apps/mcsm_player debug/saves.dart).
 void _boot(GameSession g, Map<String, Object?> start) {
-  final set = g.slice.episodeSet ?? 'Minecraft101';
+  final set = g.bootEpisodeSet;
   switch (start['kind']) {
     case 'continue':
       g.bootContinue(set, save: start['save'] as String?);
@@ -252,7 +252,7 @@ Future<void> main(List<String> args) async {
     exit(2);
   }
   final replay = InputReplay.file(pos.first);
-  final slice = _opt(args, 'slice') ?? mcsmPath('converted/s1/slices/ep101');
+  final slice = _opt(args, 'slice') ?? convertedSlice('ep101');
   final dumps = [
     for (final d in pos.skip(1))
       (

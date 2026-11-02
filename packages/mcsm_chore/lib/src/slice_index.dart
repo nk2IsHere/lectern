@@ -266,6 +266,7 @@ class SliceIndex {
     }
     sceneName = m['scene'] as String?;
     episodeSet = (m['profile'] as Map?)?['episodeSet'] as String?;
+    season = m['season'] as String? ?? 's1';
     scenes = [
       for (final sc in (m['scenes'] as List? ?? const []).cast<Map>())
         (sc['name'] as String, (sc['renderPriority'] as num?)?.toInt()),
@@ -384,6 +385,10 @@ class SliceIndex {
 
   /// The episode resource set the slice mounts (`profile.episodeSet`).
   late final String? episodeSet;
+
+  /// The season the slice was cut from (the manifest's `season`; `s1` when
+  /// it has none).
+  late final String season;
 
   /// Whether this is an episode slice (its scenes have kinds, one `.fscene`
   /// per 3D scene; plan episode-m0a).

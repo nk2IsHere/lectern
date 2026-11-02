@@ -26,11 +26,7 @@ void main(List<String> args) {
     },
     timeSeed: fixedTimeSeed,
   );
-  s.bootDebugEntry(
-    s.slice.episodeSet ?? 'Minecraft101',
-    pos[1],
-    pos.length > 2 ? pos[2] : null,
-  );
+  s.bootDebugEntry(s.bootEpisodeSet, pos[1], pos.length > 2 ? pos[2] : null);
   s.focused = true;
   Autopilot? pilot;
   void tick() {

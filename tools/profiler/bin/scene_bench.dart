@@ -101,7 +101,9 @@ Future<void> main(List<String> args) async {
     if (only != null && !RegExp(only).hasMatch(name)) continue;
     final dir = '$out/${name.replaceAll('/', '_')}';
     Directory(dir).createSync(recursive: true);
-    final slice = '$data/converted/s1/slices/${e['slice']}';
+    // An entry's `season` (default s1) picks converted/<season>/slices.
+    final slice =
+        '$data/converted/${e['season'] ?? 's1'}/slices/${e['slice']}';
     final skip = (e['skip'] as num? ?? defSkip).toDouble();
     final seconds = (e['seconds'] as num? ?? defSeconds).toDouble();
     late final double from, until;

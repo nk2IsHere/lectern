@@ -15,7 +15,7 @@ String? _opt(List<String> args, String name) {
 }
 
 void _boot(GameSession g, Map<String, Object?> start) {
-  final set = g.slice.episodeSet ?? 'Minecraft101';
+  final set = g.bootEpisodeSet;
   switch (start['kind']) {
     case 'continue':
       g.bootContinue(set, save: start['save'] as String?);

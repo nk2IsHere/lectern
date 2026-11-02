@@ -7,7 +7,7 @@ import 'session.dart';
 /// for a later episode, replaced by the set the game read), `debug` (a
 /// shipped debug menu button: `script`, `command`) or the slice seed.
 void bootStart(GameSession g, Map<String, Object?> start) {
-  final set = g.slice.episodeSet ?? 'Minecraft101';
+  final set = g.bootEpisodeSet;
   switch (start['kind']) {
     case 'continue':
       g.bootContinue(set, save: start['save'] as String?);

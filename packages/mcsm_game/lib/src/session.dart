@@ -22,6 +22,7 @@ import 'api/boot.dart';
 import 'preloader.dart';
 import 'recording.dart' show HostChange;
 import 'render_area.dart';
+import 'season.dart';
 import 'api/chores.dart';
 import 'api/combat.dart';
 import 'api/dialog.dart';
@@ -101,7 +102,10 @@ class LuaContext {
 
   void _build() {
     vm = LuaVm(
-      profile: LuaProfile.gameApp,
+      profile: session.season.need(
+        session.season.luaProfile,
+        'the Lua exe profile',
+      ),
       host: session.luaHost,
       compiler: const NativeLuaCompiler(),
       rng: session.rng,
@@ -737,6 +741,15 @@ class GameSession implements SceneHooks {
 
   final SliceIndex slice;
   final void Function(String) log;
+
+  /// The season the slice was cut from: what the runtime knows of that
+  /// season's exe and menus.
+  GameSeason get season => GameSeason.byName(slice.season);
+
+  /// The episode set a run boots: the slice's, else the season's first.
+  String get bootEpisodeSet =>
+      slice.episodeSet ??
+      season.need(season.firstEpisodeSet, 'the first episode set');
 
   /// The user store on disk; null keeps it in memory only (captures, tests,
   /// replays).
@@ -1473,7 +1486,8 @@ class GameSession implements SceneHooks {
   final _storeBundleSizes = Expando<int>('store bundle size');
 
   /// Records [m] as the store loaded it ([bundles]).
-  void snapStoreBundle(Map<String, PropSet> m) => _storeBundleSizes[m] = m.length;
+  void snapStoreBundle(Map<String, PropSet> m) =>
+      _storeBundleSizes[m] = m.length;
 
   /// Each bundle's `default.save` (SaveGame, 0x55c660), by bundle.
   final saveGames = <String, SaveGame>{};
@@ -2480,7 +2494,9 @@ class GameSession implements SceneHooks {
       }
     }
 
-    _seedMenuState('Minecraft101');
+    _seedMenuState(
+      season.need(season.firstEpisodeSet, 'the first episode set'),
+    );
     for (final (agent, key, value) in const [
       ('logic_script', 'Script - Current', 'TheEnd'),
       ('logic_script', 'Script - Previous', 'TheEnd'),
@@ -2604,6 +2620,10 @@ class GameSession implements SceneHooks {
       'save' => 'save',
       _ => 'random',
     };
+    final beginEpisode = season.need(
+      season.beginEpisodePrefix,
+      'the "Begin Episode" event name',
+    );
     _init(system: true, engine: true, loaded: false);
     _titleContentUpdate();
     final r = lua.sm.doString('''
@@ -2659,7 +2679,7 @@ class GameSession implements SceneHooks {
       local slot = SaveLoad_GetSlot()
       EventLog_Start(slot)
       EventLog_SetNonPurgable(slot, true)
-      CreateEventLogEvent("Begin Episode", "Minecraft10" .. n, true)
+      CreateEventLogEvent("Begin Episode", "$beginEpisode" .. n, true)
       return tostring(SaveLoad_GetSlotValue("Episodes Skipped") or ""),
         tostring(SaveLoad_GetSlotValue("Generated Choices ID") or 0)
     ''');
@@ -2958,9 +2978,12 @@ class GameSession implements SceneHooks {
       ..map(bundles, w.str, (m) {
         // As the store loaded it (every entry the same unchanged set): the
         // reader's own.
-        final pristine = m.entries.every(
-          (e) => !e.value.snapDirty && e.value.snapOrigin != null,
-        ) && m.isNotEmpty && m.length == (_storeBundleSizes[m] ?? -1);
+        final pristine =
+            m.entries.every(
+              (e) => !e.value.snapDirty && e.value.snapOrigin != null,
+            ) &&
+            m.isNotEmpty &&
+            m.length == (_storeBundleSizes[m] ?? -1);
         w.boolean(pristine);
         if (!pristine) w.map(m, w.str, w.ref);
       })
@@ -3145,7 +3168,9 @@ class GameSession implements SceneHooks {
     final files = _wboxFiles ??= {
       for (final f
           in Directory('${slice.root}/json/wbox').existsSync()
-              ? Directory('${slice.root}/json/wbox').listSync().whereType<File>()
+              ? Directory(
+                  '${slice.root}/json/wbox',
+                ).listSync().whereType<File>()
               : const <File>[])
         f.uri.pathSegments.last.toLowerCase(): f,
     };

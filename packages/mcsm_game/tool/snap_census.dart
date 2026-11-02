@@ -32,7 +32,7 @@ void main(List<String> args) {
   );
   replay.bootWindow(g);
   final start = replay.start!;
-  final set = g.slice.episodeSet ?? 'Minecraft101';
+  final set = g.bootEpisodeSet;
   if (start['kind'] == 'episode') {
     g.bootEpisode(set, choices: start['choices'] as String? ?? 'random');
   } else {

@@ -119,7 +119,7 @@ void main(List<String> args) {
         : UserStore(replay.start!['store']! as String, writable: false),
   );
   final scene = opt('scene');
-  final set = s.slice.episodeSet ?? 'Minecraft101';
+  final set = s.bootEpisodeSet;
   if (replay != null) {
     replay.bootWindow(s);
     final start = replay.start!;

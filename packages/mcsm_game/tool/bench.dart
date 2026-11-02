@@ -24,7 +24,7 @@ Future<void> main(List<String> args) async {
   );
   final slice =
       Platform.environment['MCSM_SLICE'] ??
-      mcsmPath('converted/s1/slices/adv_forestTreehouse');
+      convertedSlice('adv_forestTreehouse');
   final route = File(
     '${Directory.current.path}/../../apps/mcsm_player/tool/routes/adv_forestTreehouse.json',
   );

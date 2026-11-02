@@ -38,4 +38,13 @@ void main() {
   test('mcsmPath joins under the data root', () {
     expect(mcsmPath('converted/s1'), '${mcsmData()}/converted/s1');
   });
+
+  test('slice paths take the season, S1 by default', () {
+    expect(convertedSlice('ep101'), '${mcsmData()}/converted/s1/slices/ep101');
+    expect(convertedSlicesDir('s2'), '${mcsmData()}/converted/s2/slices');
+    expect(
+      convertedSlice('x', season: 's2'),
+      '${mcsmData()}/converted/s2/slices/x',
+    );
+  });
 }

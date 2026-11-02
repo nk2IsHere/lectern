@@ -5,10 +5,11 @@
 // dart run tool/episode_check.dart <episode> [options]
 //   <episode>            105, ep105 or Minecraft105
 //   --slice=<dir>        the slice to check (default:
-//                        $MCSM_DATA/converted/s1/slices/ep<n>)
+//                        $MCSM_DATA/converted/<season>/slices/ep<n>, the
+//                        season from the number: 1xx s1, 2xx s2)
 //   --reslice=<root>     slice the episode first (mcsm slice --episode
 //                        --views) into <root>/slices/ep<n>, then check that
-//   --install=<dir>      the game install (default <repo>/s1): the slicing,
+//   --install=<dir>      the game install (default <repo>/<season>): the slicing,
 //                        and which files named by string the install has
 //   --out=<dir>          report dir (default
 //                        $MCSM_DATA/work/episode-check/ep<n>-<stamp>)
@@ -73,6 +74,8 @@ Future<void> main(List<String> args) async {
   final set = positional.first.startsWith('Minecraft')
       ? positional.first
       : 'Minecraft$number';
+  // Episode 1xx is S1's, 2xx S2's.
+  final season = 's${number ~/ 100}';
   final repo = _repoRoot();
   final steps = (opt('only') ?? 'slice,audio,boot,census,menu,newgame')
       .split(',')
@@ -84,7 +87,7 @@ Future<void> main(List<String> args) async {
   final out = Directory(
     opt('out') ?? mcsmPath('work/episode-check/ep$number-$stamp'),
   )..createSync(recursive: true);
-  final install = opt('install') ?? '$repo/s1';
+  final install = opt('install') ?? '$repo/$season';
   final jobs = int.parse(opt('jobs') ?? '1');
   final report = <String, Object?>{
     'episode': number,
@@ -98,7 +101,7 @@ Future<void> main(List<String> args) async {
   void say(String m) => stdout.writeln('[episode_check] $m');
 
   // --- slice ---
-  var slice = opt('slice') ?? mcsmPath('converted/s1/slices/ep$number');
+  var slice = opt('slice') ?? convertedSlice('ep$number', season: season);
   if (opt('reslice') case final String root) {
     say('slicing $set into $root …');
     final sw = Stopwatch()..start();
@@ -134,8 +137,8 @@ Future<void> main(List<String> args) async {
         '--format=%h',
       ], workingDirectory: repo);
       File('$slice/RESLICE_COMMAND.txt').writeAsStringSync(
-        'dart run tools/mcsm/bin/mcsm.dart slice s1 --episode=$set '
-        '--out=\$MCSM_DATA/converted/s1 --views\n'
+        'dart run tools/mcsm/bin/mcsm.dart slice $season --episode=$set '
+        '--out=\$MCSM_DATA/converted/$season --views\n'
         '# ${DateTime.now().toIso8601String().substring(0, 10)} '
         '(${'${head.stdout}'.trim()}, by tool/episode_check.dart): '
         '${(report['reslice'] as Map)['summary']}\n',
@@ -458,7 +461,7 @@ Future<void> main(List<String> args) async {
     // event in the shipped game either. Looked up in the other episodes'
     // slices (their banks' events.json).
     final elsewhere = <String, String>{};
-    final slicesRoot = Directory(mcsmPath('converted/s1/slices'));
+    final slicesRoot = Directory(convertedSlicesDir(season));
     if (slicesRoot.existsSync()) {
       for (final ep in slicesRoot.listSync().whereType<Directory>()) {
         final name = ep.uri.pathSegments.reversed.skip(1).first;
@@ -544,9 +547,8 @@ Future<void> main(List<String> args) async {
     // The earlier episodes' slices name their own keys.
     for (var i = 1; i < number % 100; i++) {
       final f = File(
-        mcsmPath(
-          'converted/s1/slices/ep${number - number % 100 + i}/symbols.json',
-        ),
+        '${convertedSlice('ep${number - number % 100 + i}', season: season)}'
+        '/symbols.json',
       );
       if (!f.existsSync()) continue;
       for (final MapEntry(:key, :value)
