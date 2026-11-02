@@ -444,13 +444,11 @@ final int Function(int, Pointer<Uint64>, int)? _selfCounts = () {
 final Pointer<Uint64>? _countsBuf = () {
   if (!Platform.isMacOS) return null;
   try {
-    return DynamicLibrary.process()
-        .lookupFunction<
-          Pointer<Uint64> Function(IntPtr),
-          Pointer<Uint64> Function(int)
-        >('malloc')(16);
+    return DynamicLibrary.process().lookupFunction<
+      Pointer<Uint64> Function(IntPtr),
+      Pointer<Uint64> Function(int)
+    >('malloc')(16);
   } on Object {
     return null;
   }
 }();
-

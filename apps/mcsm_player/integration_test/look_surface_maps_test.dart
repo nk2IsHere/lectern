@@ -202,7 +202,12 @@ void main() {
     // |x|, |z| ≤ 3·tan 15° ≈ 0.8 of the plane's ±1.
     l
       ..position = Vector3(0, 3, 0)
-      ..rotation = Quaternion(math.sin(math.pi / 4), 0, 0, math.cos(math.pi / 4));
+      ..rotation = Quaternion(
+        math.sin(math.pi / 4),
+        0,
+        0,
+        math.cos(math.pi / 4),
+      );
     final gobo = texture(1, 1, [255, 128, 0, 255]);
     // The centre and a pixel on the plane near its corner (x, z ≈ 0.95).
     const at = [(32, 32), (32 + 18, 32 + 18)];

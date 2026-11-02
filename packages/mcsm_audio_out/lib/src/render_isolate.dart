@@ -144,9 +144,9 @@ class RenderIsolate {
     // Written synchronously in small batches: dispose kills the isolate.
     final traceSink = tracePath == null
         ? null
-        : (File(tracePath)..parent.createSync(recursive: true)).openSync(
-            mode: FileMode.write,
-          );
+        : (File(
+            tracePath,
+          )..parent.createSync(recursive: true)).openSync(mode: FileMode.write);
     final traceBuf = StringBuffer();
     var traceBlocks = 0;
     double Function() consumed = () => 0;

@@ -77,7 +77,9 @@ final _toolDir = File.fromUri(Platform.script).parent.path;
 
 Future<void> main(List<String> args) async {
   if (args.isEmpty) {
-    stderr.writeln('usage: corpus.dart record|baseline|check|rebaseline|diff|replay');
+    stderr.writeln(
+      'usage: corpus.dart record|baseline|check|rebaseline|diff|replay',
+    );
     exit(2);
   }
   final cmd = args.first, rest = args.sublist(1);
@@ -145,7 +147,9 @@ class _Fingerprinter {
       final type = l['type'];
       if (_realtimeOnly.contains(type)) return;
       final m = Map<String, Object?>.of(l)..remove('t');
-      _events.add('${_dialogTypes.contains(type) ? 'D' : 'E'} ${jsonEncode(m)}');
+      _events.add(
+        '${_dialogTypes.contains(type) ? 'D' : 'E'} ${jsonEncode(m)}',
+      );
     });
   }
 
@@ -159,7 +163,11 @@ class _Fingerprinter {
   void audio(AudioCommand c) {
     final j = commandToJson(c);
     switch (j['op']) {
-      case 'start' || 'stop' || 'stopChannel' || 'paused' || 'snapshot' ||
+      case 'start' ||
+          'stop' ||
+          'stopChannel' ||
+          'paused' ||
+          'snapshot' ||
           'stopSnapshot':
         j.remove('id');
         _events.add('S ${jsonEncode(j)}');
@@ -185,7 +193,8 @@ class _Fingerprinter {
     final sc = shown == null ? null : g.scenes.scene(shown);
     if (sc?.camera case final c?) {
       final (p, q) = c.world;
-      cam = '${c.name} ${_placement(p, q, fine: true)} ${_q(cameraFov(g, c), 3)}';
+      cam =
+          '${c.name} ${_placement(p, q, fine: true)} ${_q(cameraFov(g, c), 3)}';
     }
     if (cam != _cam) {
       _cam = cam;
@@ -224,12 +233,16 @@ class _Fingerprinter {
     g.runtime.states.forEach((agent, st) {
       if (st.pose.isEmpty && st.absolutePose.isEmpty) return;
       final h = _Hash()..s(agent);
-      st.pose.forEach((k, v) => h
-        ..s(k)
-        ..j(v));
-      st.absolutePose.forEach((k, v) => h
-        ..s(k)
-        ..j(v));
+      st.pose.forEach(
+        (k, v) => h
+          ..s(k)
+          ..j(v),
+      );
+      st.absolutePose.forEach(
+        (k, v) => h
+          ..s(k)
+          ..j(v),
+      );
       all.i(h.h);
       if (mark) {
         final x = h.h.toRadixString(16);
@@ -462,7 +475,7 @@ class _Compare {
         d.t,
         d.scene,
         'pose hash differs; at frame $f: '
-        '${names.isEmpty ? 'no agent differs any more' : '${names.length} agent(s): ${names.take(10).join(', ')}'}',
+            '${names.isEmpty ? 'no agent differs any more' : '${names.length} agent(s): ${names.take(10).join(', ')}'}',
       );
     }
     for (final (ch, k) in const [
@@ -471,8 +484,14 @@ class _Compare {
       ('audio', 'S '),
     ]) {
       if (first.containsKey(ch)) continue;
-      final a = [for (final e in base.events) if (e.startsWith(k)) e];
-      final b = [for (final e in now.events) if (e.startsWith(k)) e];
+      final a = [
+        for (final e in base.events)
+          if (e.startsWith(k)) e,
+      ];
+      final b = [
+        for (final e in now.events)
+          if (e.startsWith(k)) e,
+      ];
       if (a.length == b.length) {
         var same = true;
         for (var i = 0; i < a.length && same; i++) {
@@ -606,9 +625,10 @@ class _LinesSink implements Sink<String> {
 
 class _GzWriter {
   _GzWriter(String path) : _raf = File(path).openSync(mode: FileMode.write) {
-    _sink = ZLibEncoder(gzip: true, level: 6).startChunkedConversion(
-      _RafSink(_raf),
-    );
+    _sink = ZLibEncoder(
+      gzip: true,
+      level: 6,
+    ).startChunkedConversion(_RafSink(_raf));
   }
   final RandomAccessFile _raf;
   late final ByteConversionSink _sink;
@@ -774,7 +794,8 @@ Future<int> _replayMain(List<String> args) async {
           e != null &&
           (g.runtime.time > e.t + tail ||
               cmp.first.length == _channels.length)) {
-        stopped = 'stopped ${tail.toStringAsFixed(0)} s after the first divergence';
+        stopped =
+            'stopped ${tail.toStringAsFixed(0)} s after the first divergence';
         break;
       }
     }
@@ -802,7 +823,9 @@ Future<int> _replayMain(List<String> args) async {
     },
   };
   if (_opt(args, 'result') case final String r) {
-    File(r).writeAsStringSync(const JsonEncoder.withIndent(' ').convert(result));
+    File(
+      r,
+    ).writeAsStringSync(const JsonEncoder.withIndent(' ').convert(result));
   }
   final diverged = cmp != null && cmp.first.isNotEmpty;
   stdout.writeln(
@@ -915,7 +938,8 @@ class _Corpus {
     : dir = _opt(args, 'corpus') ?? mcsmPath('corpus'),
       slices = _opt(args, 'slices') ?? convertedSlicesDir(),
       jobs = int.parse(
-        _opt(args, 'jobs') ?? '${math.max(1, Platform.numberOfProcessors ~/ 2)}',
+        _opt(args, 'jobs') ??
+            '${math.max(1, Platform.numberOfProcessors ~/ 2)}',
       );
   final List<String> args;
   final String dir, slices;
@@ -939,7 +963,8 @@ class _Corpus {
     ];
     // --gate: the land gate's set, without the runs marked nightly (the
     // B choice sets that mostly replay A, the long play-test routes).
-    if (args.contains('--gate')) all.removeWhere((r) => r.json['nightly'] == true);
+    if (args.contains('--gate'))
+      all.removeWhere((r) => r.json['nightly'] == true);
     final only = _opt(args, 'only')?.split(',');
     if (only == null) return all;
     return [
@@ -1017,7 +1042,9 @@ class _Corpus {
       }
     }
 
-    await Future.wait([for (var i = 0; i < math.min(jobs, items.length); i++) w()]);
+    await Future.wait([
+      for (var i = 0; i < math.min(jobs, items.length); i++) w(),
+    ]);
   }
 
   Future<int> run(String cmd) async {
@@ -1045,7 +1072,9 @@ class _Corpus {
     Directory(dir).createSync(recursive: true);
     empty.writeAsStringSync('[]');
     final hints =
-        jsonDecode(File('$_toolDir/episode_check_hints.json').readAsStringSync())
+        jsonDecode(
+              File('$_toolDir/episode_check_hints.json').readAsStringSync(),
+            )
             as Map;
     final sw = Stopwatch()..start();
     await pool(list, (r) async {
@@ -1077,7 +1106,9 @@ class _Corpus {
         stderr.writeln('record ${r.id}: dart ${a.join(' ')}');
         final t = Stopwatch()..start();
         final p = await Process.run('dart', a, workingDirectory: _toolDir);
-        File('${rd.path}/probe.out').writeAsStringSync('${p.stdout}${p.stderr}');
+        File(
+          '${rd.path}/probe.out',
+        ).writeAsStringSync('${p.stdout}${p.stderr}');
         meta['wall'] = t.elapsed.inSeconds;
         meta['seed'] = seedOf(r);
         meta['probe'] = a.sublist(2);
@@ -1086,8 +1117,13 @@ class _Corpus {
           stderr.writeln('record ${r.id}: FAILED (${rd.path}/probe.out)');
         } else {
           final marks = '${p.stdout}'.trim().split('\n');
-          meta['end'] = marks.lastWhere((l) => l.startsWith('end '), orElse: () => '');
-          stderr.writeln('record ${r.id}: ${meta['end']} (${t.elapsed.inSeconds} s)');
+          meta['end'] = marks.lastWhere(
+            (l) => l.startsWith('end '),
+            orElse: () => '',
+          );
+          stderr.writeln(
+            'record ${r.id}: ${meta['end']} (${t.elapsed.inSeconds} s)',
+          );
         }
       } else if (r.route case final src?) {
         // A play route: the route and its user store, so the run replays
@@ -1099,17 +1135,20 @@ class _Corpus {
         final store = (h['start'] as Map?)?['store'] as String?;
         if (store != null && Directory(store).existsSync()) {
           final to = '${rd.path}/store';
-          if (Directory(to).existsSync()) Directory(to).deleteSync(recursive: true);
+          if (Directory(to).existsSync())
+            Directory(to).deleteSync(recursive: true);
           Process.runSync('cp', ['-R', store, to]);
         }
         meta['source'] = src;
         stderr.writeln('record ${r.id}: copied $src');
       }
-      File('${rd.path}/meta.json').writeAsStringSync(
-        const JsonEncoder.withIndent(' ').convert(meta),
-      );
+      File(
+        '${rd.path}/meta.json',
+      ).writeAsStringSync(const JsonEncoder.withIndent(' ').convert(meta));
     });
-    stderr.writeln('record: ${list.length} runs, $failed failed, ${sw.elapsed.inSeconds} s');
+    stderr.writeln(
+      'record: ${list.length} runs, $failed failed, ${sw.elapsed.inSeconds} s',
+    );
     return failed == 0 ? 0 : 1;
   }
 
@@ -1148,7 +1187,8 @@ class _Corpus {
     // A partial baseline (--only) keeps the other runs' entries.
     if (_opt(args, 'only') != null) merge = true;
     final meta = merge && metaFile.existsSync()
-        ? (jsonDecode(metaFile.readAsStringSync()) as Map).cast<String, Object?>()
+        ? (jsonDecode(metaFile.readAsStringSync()) as Map)
+              .cast<String, Object?>()
         : <String, Object?>{'runs': <String, Object?>{}};
     final runMeta = (meta['runs'] as Map).cast<String, Object?>();
     final w = await worker();
@@ -1183,7 +1223,9 @@ class _Corpus {
     meta['commit'] = commit;
     meta['made'] = DateTime.now().toIso8601String();
     metaFile.writeAsStringSync(const JsonEncoder.withIndent(' ').convert(meta));
-    stderr.writeln('baseline: ${list.length} runs, $failed failed, ${sw.elapsed.inSeconds} s wall');
+    stderr.writeln(
+      'baseline: ${list.length} runs, $failed failed, ${sw.elapsed.inSeconds} s wall',
+    );
     return failed == 0 ? 0 : 1;
   }
 
@@ -1226,7 +1268,8 @@ class _Corpus {
         '--result=$res',
       ]);
       final j = File(res).existsSync()
-          ? (jsonDecode(File(res).readAsStringSync()) as Map).cast<String, Object?>()
+          ? (jsonDecode(File(res).readAsStringSync()) as Map)
+                .cast<String, Object?>()
           : <String, Object?>{'error': '${p.stdout}${p.stderr}'};
       if (p.exitCode > 1) j['error'] = '${p.stdout}${p.stderr}'.trim();
       j['notes'] = note;
@@ -1259,7 +1302,8 @@ class _Corpus {
       }
       if (first.isEmpty) {
         same++;
-        if (j['baselineLeft'] == true) rep.writeln('  note: the baseline run is longer');
+        if (j['baselineLeft'] == true)
+          rep.writeln('  note: the baseline run is longer');
         continue;
       }
       final chans = {for (final d in first) '${(d as Map)['channel']}'};
@@ -1292,9 +1336,8 @@ class _BufSink implements IOSink {
   dynamic noSuchMethod(Invocation i) => throw UnimplementedError();
 }
 
-bool _glob(String pattern, String s) => RegExp(
-  '^${RegExp.escape(pattern).replaceAll(r'\*', '.*')}\$',
-).hasMatch(s);
+bool _glob(String pattern, String s) =>
+    RegExp('^${RegExp.escape(pattern).replaceAll(r'\*', '.*')}\$').hasMatch(s);
 
 /// The expected-divergences note a landing writes.
 class _Expect {

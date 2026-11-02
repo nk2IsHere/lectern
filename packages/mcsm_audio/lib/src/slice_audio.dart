@@ -32,10 +32,13 @@ class SliceAudio {
       return k != 0 ? k : a.path.compareTo(b.path);
     });
     banks = [for (final d in dirs) EventBank.load(d.path)];
-    addLowLevelVoice(banks, [
-      for (final MapEntry(:key, :value) in names.entries)
-        if (value == 'bus:/Voice') key,
-    ].firstOrNull);
+    addLowLevelVoice(
+      banks,
+      [
+        for (final MapEntry(:key, :value) in names.entries)
+          if (value == 'bus:/Voice') key,
+      ].firstOrNull,
+    );
   }
 
   /// The banks in the order GameApp.exe loads them: its `.soundeventbankmap`s
@@ -79,9 +82,7 @@ class SliceAudio {
       final k = rank(a.$1).compareTo(rank(b.$1));
       return k != 0 ? k : a.$1.compareTo(b.$1);
     });
-    return [
-      for (final (_, banks) in maps) ...banks,
-    ];
+    return [for (final (_, banks) in maps) ...banks];
   }
 
   final String dir;

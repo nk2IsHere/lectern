@@ -5,10 +5,8 @@ import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:test/test.dart';
 
 void main() {
-  LuaClosure fixture(LuaVm vm, String name) => vm.load(
-    File('test/fixtures/$name.luac').readAsBytesSync(),
-    '@$name.lua',
-  );
+  LuaClosure fixture(LuaVm vm, String name) =>
+      vm.load(File('test/fixtures/$name.luac').readAsBytesSync(), '@$name.lua');
 
   test('vm.call returns all results', () {
     final vm = LuaVm();
@@ -31,7 +29,13 @@ void main() {
     });
     expect(
       () => vm.call(deeper, [0.0]),
-      throwsA(isA<LuaError>().having((e) => e.message, 'message', contains('C stack overflow'))),
+      throwsA(
+        isA<LuaError>().having(
+          (e) => e.message,
+          'message',
+          contains('C stack overflow'),
+        ),
+      ),
     );
     // The main thread is usable again afterwards.
     expect(vm.call(fns[0], [1.0, 1.0]), [1.0, 1.0, 2.0]);
@@ -42,14 +46,26 @@ void main() {
     final f = vm.call(fixture(vm, 'recurse'), const []).single;
     expect(
       () => vm.call(f, const []),
-      throwsA(isA<LuaError>().having((e) => e.message, 'message', 'recurse.lua:2: stack overflow')),
+      throwsA(
+        isA<LuaError>().having(
+          (e) => e.message,
+          'message',
+          'recurse.lua:2: stack overflow',
+        ),
+      ),
     );
   });
 
   test('text chunks without a compiler are a clear LuaLoadError', () {
     expect(
       () => LuaVm().load(Uint8List.fromList('return 1'.codeUnits), '=x'),
-      throwsA(isA<LuaLoadError>().having((e) => e.message, 'message', contains('mcsm_lua_native'))),
+      throwsA(
+        isA<LuaLoadError>().having(
+          (e) => e.message,
+          'message',
+          contains('mcsm_lua_native'),
+        ),
+      ),
     );
   });
 
@@ -68,4 +84,7 @@ class _Fixed implements LuaCompiler {
   LuaProto compile(String source, String chunkName) => p;
 }
 
-LuaProto vm0Proto() => undumpChunk(File('test/fixtures/compile_fixed.luac').readAsBytesSync(), '=f');
+LuaProto vm0Proto() => undumpChunk(
+  File('test/fixtures/compile_fixed.luac').readAsBytesSync(),
+  '=f',
+);

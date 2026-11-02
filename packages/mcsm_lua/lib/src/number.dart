@@ -12,7 +12,9 @@ final _bits = ByteData(8);
 
 /// The NaN that invalid operations produce on x86 (sign set, quiet), which
 /// the exe prints as `-1.#IND`. Every NaN result is canonicalised to it.
-final double luaNaN = (ByteData(8)..setUint64(0, 0xFFF8000000000000)).getFloat64(0);
+final double luaNaN = (ByteData(
+  8,
+)..setUint64(0, 0xFFF8000000000000)).getFloat64(0);
 
 /// Rounds [x] to the nearest float32 (as storing a C `float`).
 double f32(double x) {
@@ -25,8 +27,7 @@ double f32(double x) {
 /// device is created with D3DCREATE_FPU_PRESERVE): a/b in double, `floor`
 /// stored as float, the product and difference in double, stored as float.
 /// The reference oracle is built with the same definition.
-double luaMod(double a, double b) =>
-    f32(a - f32((a / b).floorToDouble()) * b);
+double luaMod(double a, double b) => f32(a - f32((a / b).floorToDouble()) * b);
 
 /// `luai_numpow`: double `pow`, stored to float.
 double luaPow(double a, double b) => f32(libm.dpow(a, b));
@@ -183,8 +184,15 @@ String _sign(double v, bool plus, bool space) => _signBit(v)
 
 /// C `%.<prec>e` (without width): mantissa and an exponent of at least two
 /// digits.
-String cFormatE(double v, int prec, LuaProfile p,
-    {bool upper = false, bool alt = false, bool plus = false, bool space = false}) {
+String cFormatE(
+  double v,
+  int prec,
+  LuaProfile p, {
+  bool upper = false,
+  bool alt = false,
+  bool plus = false,
+  bool space = false,
+}) {
   if (!v.isFinite && p == LuaProfile.gameApp) {
     return '${_msvcSpecial(v, prec, alt)}${upper ? 'E' : 'e'}+000';
   }
@@ -209,8 +217,15 @@ String cFormatE(double v, int prec, LuaProfile p,
 }
 
 /// C `%.<prec>f` (without width).
-String cFormatF(double v, int prec, LuaProfile p,
-    {bool alt = false, bool plus = false, bool space = false, bool upper = false}) {
+String cFormatF(
+  double v,
+  int prec,
+  LuaProfile p, {
+  bool alt = false,
+  bool plus = false,
+  bool space = false,
+  bool upper = false,
+}) {
   if (!v.isFinite && p == LuaProfile.gameApp) return _msvcSpecial(v, prec, alt);
   final nf = nonFiniteText(v, p, upper: upper);
   if (nf != null) return nf;
@@ -241,8 +256,15 @@ String cFormatF(double v, int prec, LuaProfile p,
 }
 
 /// C `%.<prec>g` (without width).
-String cFormatG(double v, int prec, LuaProfile p,
-    {bool upper = false, bool alt = false, bool plus = false, bool space = false}) {
+String cFormatG(
+  double v,
+  int prec,
+  LuaProfile p, {
+  bool upper = false,
+  bool alt = false,
+  bool plus = false,
+  bool space = false,
+}) {
   final pp = prec == 0 ? 1 : prec;
   if (!v.isFinite && p == LuaProfile.gameApp) {
     // %g of a special value takes the %f form (exponent 0), then drops
@@ -280,7 +302,15 @@ String cFormatG(double v, int prec, LuaProfile p,
       s = s.substring(0, end);
     }
   } else {
-    s = cFormatE(v, pp - 1, p, upper: upper, alt: alt, plus: plus, space: space);
+    s = cFormatE(
+      v,
+      pp - 1,
+      p,
+      upper: upper,
+      alt: alt,
+      plus: plus,
+      space: space,
+    );
     if (!alt) {
       final ei = s.indexOf(upper ? 'E' : 'e');
       var m = s.substring(0, ei);
@@ -307,8 +337,7 @@ int _hexValue(int c) {
   return (c | 0x20) - 0x61 + 10;
 }
 
-bool _isHex(int c) =>
-    _isDigit(c) || ((c | 0x20) >= 0x61 && (c | 0x20) <= 0x66);
+bool _isHex(int c) => _isDigit(c) || ((c | 0x20) >= 0x61 && (c | 0x20) <= 0x66);
 
 /// `luaO_str2d`: [s] as a number, or null unless all of it (surrounding
 /// spaces allowed) is one. The result is a float32 value.

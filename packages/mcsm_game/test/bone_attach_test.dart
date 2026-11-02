@@ -61,8 +61,7 @@ void main() {
   // then AgentSetPos — the move stands; the Location Info the attach wrote
   // isn't applied a second time on a later frame.
   test('AgentAttach then AgentSetPos of a chore-driven agent: the local '
-      'position holds over ticks',
-      () {
+      'position holds over ticks', () {
     f.run('''$r
       ChorePlay("long.chore")
       AgentSetPos("Other", Vector(5, 0, 0))

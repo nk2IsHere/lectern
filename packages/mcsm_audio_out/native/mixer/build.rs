@@ -27,7 +27,11 @@ fn main() {
     }
     let mut mp3 = build();
     // A header: compiled as C, with its implementation switched on.
-    let as_c = if mp3.get_compiler().is_like_msvc() { "/TC" } else { "-xc" };
+    let as_c = if mp3.get_compiler().is_like_msvc() {
+        "/TC"
+    } else {
+        "-xc"
+    };
     mp3.file(third.join("minimp3/minimp3_ex.h"))
         .flag(as_c)
         .define("MINIMP3_IMPLEMENTATION", None)
@@ -39,11 +43,20 @@ fn main() {
     // math.h builds other names from them, so elsewhere only calls are
     // renamed.
     let cl = ogg.get_compiler().is_like_msvc() && !ogg.get_compiler().is_like_clang_cl();
-    for (f, args) in [("sin", "x"), ("cos", "x"), ("exp", "x"), ("log", "x"), ("pow", "x,y")] {
+    for (f, args) in [
+        ("sin", "x"),
+        ("cos", "x"),
+        ("exp", "x"),
+        ("log", "x"),
+        ("pow", "x,y"),
+    ] {
         if cl {
             ogg.define(f, Some(format!("mcsm_vorbis_{f}").as_str()));
         } else {
-            ogg.define(&format!("{f}({args})"), Some(format!("mcsm_vorbis_{f}({args})").as_str()));
+            ogg.define(
+                &format!("{f}({args})"),
+                Some(format!("mcsm_vorbis_{f}({args})").as_str()),
+            );
         }
     }
     ogg.file(third.join("stb/stb_vorbis.c"))
@@ -58,13 +71,16 @@ fn main() {
 fn build() -> cc::Build {
     let mut b = cc::Build::new();
     let target = std::env::var("TARGET").unwrap_or_default();
-    if target == "aarch64-pc-windows-msvc" && std::env::var_os("CC_aarch64_pc_windows_msvc").is_none() {
+    if target == "aarch64-pc-windows-msvc"
+        && std::env::var_os("CC_aarch64_pc_windows_msvc").is_none()
+    {
         b.compiler("clang-cl");
     }
     b.opt_level(3).warnings(false);
     let c = b.get_compiler();
     if c.is_like_clang_cl() {
-        b.flag("/clang:-ffp-contract=off").define("_USE_MATH_DEFINES", None);
+        b.flag("/clang:-ffp-contract=off")
+            .define("_USE_MATH_DEFINES", None);
     } else if c.is_like_msvc() {
         b.flag("/fp:precise").define("_USE_MATH_DEFINES", None);
     } else {

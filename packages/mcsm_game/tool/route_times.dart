@@ -22,7 +22,11 @@ void _boot(GameSession g, Map<String, Object?> start) {
     case 'load':
       g.bootLoadGame(set, start['bundle']! as String);
     case 'debug':
-      g.bootDebugEntry(set, start['script']! as String, start['command'] as String?);
+      g.bootDebugEntry(
+        set,
+        start['script']! as String,
+        start['command'] as String?,
+      );
     case 'episode':
       g.bootEpisode(set, choices: start['choices'] as String? ?? 'random');
     default:
@@ -56,7 +60,9 @@ Future<void> main(List<String> args) async {
       if (t > until) break;
       if (t < from) continue;
       final w = g.scenes.findAgent(n)?.world;
-      stdout.writeln('${g.frame} ${t.toStringAsFixed(4)} ${w == null ? '-' : '${w.$1.x.toStringAsFixed(4)} ${w.$1.y.toStringAsFixed(4)} ${w.$1.z.toStringAsFixed(4)}'} ${g.runtime.camera.current?.agent}');
+      stdout.writeln(
+        '${g.frame} ${t.toStringAsFixed(4)} ${w == null ? '-' : '${w.$1.x.toStringAsFixed(4)} ${w.$1.y.toStringAsFixed(4)} ${w.$1.z.toStringAsFixed(4)}'} ${g.runtime.camera.current?.agent}',
+      );
     }
     exit(0);
   }
@@ -68,7 +74,9 @@ Future<void> main(List<String> args) async {
       g.tick(dt);
       for (final c in g.runtime.engine.playing) {
         if (m.split(',').any(c.data.name.contains)) {
-          stdout.writeln('${g.frame} ${g.runtime.time.toStringAsFixed(5)} ${c.data.name} ${c.controller.time.toStringAsFixed(5)}');
+          stdout.writeln(
+            '${g.frame} ${g.runtime.time.toStringAsFixed(5)} ${c.data.name} ${c.controller.time.toStringAsFixed(5)}',
+          );
         }
       }
     }
@@ -81,15 +89,22 @@ Future<void> main(List<String> args) async {
       g.tick(dt);
     }
     final rt = g.runtime;
-    stdout.writeln('frame ${g.frame} t ${rt.time.toStringAsFixed(4)} camera ${rt.camera.current?.agent} held ${replay.heldSeconds.toStringAsFixed(3)}');
+    stdout.writeln(
+      'frame ${g.frame} t ${rt.time.toStringAsFixed(4)} camera ${rt.camera.current?.agent} held ${replay.heldSeconds.toStringAsFixed(3)}',
+    );
     for (final n in (_opt(args, 'agents') ?? '').split(',')) {
       if (n.isEmpty) continue;
       final a = g.scenes.findAgent(n);
       final w = a?.world;
-      stdout.writeln('  agent $n ${w == null ? '-' : '${w.$1.x.toStringAsFixed(4)} ${w.$1.y.toStringAsFixed(4)} ${w.$1.z.toStringAsFixed(4)} q ${w.$2}'}');
+      stdout.writeln(
+        '  agent $n ${w == null ? '-' : '${w.$1.x.toStringAsFixed(4)} ${w.$1.y.toStringAsFixed(4)} ${w.$1.z.toStringAsFixed(4)} q ${w.$2}'}',
+      );
     }
     for (final c in rt.engine.playing) {
-      if (c.controller.priority >= 0) stdout.writeln("  ${c.data.name} ${c.controller.time.toStringAsFixed(4)} prio ${c.controller.priority} paused ${c.controller.paused}");
+      if (c.controller.priority >= 0)
+        stdout.writeln(
+          "  ${c.data.name} ${c.controller.time.toStringAsFixed(4)} prio ${c.controller.priority} paused ${c.controller.paused}",
+        );
     }
   }
   exit(0);

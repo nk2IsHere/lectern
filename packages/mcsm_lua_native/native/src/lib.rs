@@ -21,8 +21,13 @@ const LUA_ERRMEM: c_int = 4;
 
 extern "C" {
     fn luaL_newstate() -> *mut LuaState;
-    fn luaL_loadbufferx(l: *mut LuaState, buff: *const c_char, sz: usize, name: *const c_char, mode: *const c_char)
-        -> c_int;
+    fn luaL_loadbufferx(
+        l: *mut LuaState,
+        buff: *const c_char,
+        sz: usize,
+        name: *const c_char,
+        mode: *const c_char,
+    ) -> c_int;
     fn lua_dump(l: *mut LuaState, writer: Writer, data: *mut c_void) -> c_int;
     fn lua_tolstring(l: *mut LuaState, idx: c_int, len: *mut usize) -> *const c_char;
     fn lua_close(l: *mut LuaState);
@@ -40,10 +45,20 @@ fn add(b: &mut Vec<u8>, bytes: &[u8]) -> bool {
 }
 
 /// lua_dump's writer: [ud] is the output Vec.
-unsafe extern "C" fn writer(_l: *mut LuaState, p: *const c_void, sz: usize, ud: *mut c_void) -> c_int {
+unsafe extern "C" fn writer(
+    _l: *mut LuaState,
+    p: *const c_void,
+    sz: usize,
+    ud: *mut c_void,
+) -> c_int {
     // SAFETY: `ud` is the Vec `compile` passed to lua_dump, borrowed only
     // here for the call; Lua hands `sz` readable bytes at `p`.
-    let (b, bytes) = unsafe { (&mut *(ud as *mut Vec<u8>), std::slice::from_raw_parts(p as *const u8, sz)) };
+    let (b, bytes) = unsafe {
+        (
+            &mut *(ud as *mut Vec<u8>),
+            std::slice::from_raw_parts(p as *const u8, sz),
+        )
+    };
     if add(b, bytes) {
         0
     } else {
@@ -64,7 +79,15 @@ pub fn compile(src: &[u8], name: &CStr) -> Result<Vec<u8>, (i32, Vec<u8>)> {
     // SAFETY: `l` is open; `src` is read within its length, `name` and the
     // mode are NUL-terminated; a load error stays inside the protected
     // call and leaves its message on the stack.
-    let status = unsafe { luaL_loadbufferx(l, src.as_ptr().cast(), src.len(), name.as_ptr(), c"t".as_ptr()) };
+    let status = unsafe {
+        luaL_loadbufferx(
+            l,
+            src.as_ptr().cast(),
+            src.len(),
+            name.as_ptr(),
+            c"t".as_ptr(),
+        )
+    };
     let r = if status == LUA_OK {
         // SAFETY: the loaded function is on top of `l`'s stack; the writer
         // gets `b`, which outlives the call.
@@ -110,7 +133,12 @@ pub unsafe extern "C" fn mcsm_luac_compile(
     outlen: *mut usize,
 ) -> c_int {
     // SAFETY: the caller's contract.
-    let (src, name) = unsafe { (std::slice::from_raw_parts(src as *const u8, len), CStr::from_ptr(name)) };
+    let (src, name) = unsafe {
+        (
+            std::slice::from_raw_parts(src as *const u8, len),
+            CStr::from_ptr(name),
+        )
+    };
     let (status, bytes) = match compile(src, name) {
         Ok(b) => (0, b),
         Err((s, b)) => (s, b),
@@ -130,7 +158,13 @@ pub unsafe extern "C" fn mcsm_luac_compile(
     give(out, outlen, p, n, status)
 }
 
-fn give(out: *mut *mut c_char, outlen: *mut usize, p: *mut c_char, n: usize, status: c_int) -> c_int {
+fn give(
+    out: *mut *mut c_char,
+    outlen: *mut usize,
+    p: *mut c_char,
+    n: usize,
+    status: c_int,
+) -> c_int {
     // SAFETY: mcsm_luac_compile's contract: both are writable.
     unsafe {
         *out = p;

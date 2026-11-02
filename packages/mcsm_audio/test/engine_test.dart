@@ -398,7 +398,11 @@ void main() {
             bus('langs', 'voice', -6),
           ],
         },
-        paths: {'m': 'bus:/', 'voice': 'bus:/Voice', 'langs': 'bus:/Voice/Langs'},
+        paths: {
+          'm': 'bus:/',
+          'voice': 'bus:/Voice',
+          'langs': 'bus:/Voice/Langs',
+        },
       ),
       (bank, w) => null,
       voices: (f) => constant(0.5, 48000, mono: true),

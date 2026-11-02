@@ -41,7 +41,10 @@ ReplayStart openReplay(
       try {
         final g = open();
         final sw = Stopwatch()..start();
-        final tail = g.readSnapshot(registry ?? gameSnapRegistry(), snap.body());
+        final tail = g.readSnapshot(
+          registry ?? gameSnapRegistry(),
+          snap.body(),
+        );
         route.skipTo(snap.frames);
         log?.call(
           'snapshot: ${snap.path} (t ${snap.time.toStringAsFixed(3)}, '

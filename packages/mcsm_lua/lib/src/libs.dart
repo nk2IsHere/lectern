@@ -38,22 +38,31 @@ void openLibs(LuaVm vm) {
   final string = openString(vm, LuaTable(0, 14));
   lib('string', string);
   lib('bit32', openBit32(LuaTable(0, 12)));
-  lib('math', openMath(LuaTable(0, 28), gameApp: vm.profile == LuaProfile.gameApp));
+  lib(
+    'math',
+    openMath(LuaTable(0, 28), gameApp: vm.profile == LuaProfile.gameApp),
+  );
   lib('debug', openDebug(LuaTable(0, 16)));
   if (vm.profile == LuaProfile.gameApp) {
     // Environment patches (0x51c13c–0x51c45e), then the engine overrides.
     final g = vm.globals;
     string.set('gfind', string.get('gmatch'));
-    (g.get('math') as LuaTable).set('mod', (g.get('math') as LuaTable).get('fmod'));
+    (g.get('math') as LuaTable).set(
+      'mod',
+      (g.get('math') as LuaTable).get('fmod'),
+    );
     g.set('unpack', (g.get('table') as LuaTable).get('unpack'));
     g.set('loadstring', g.get('load'));
     patchPackageGameApp(vm);
     patchTableGameApp(g.get('table') as LuaTable);
     // debug.traceback (0x511900): lua_pushlstring(L, "", 0); return 1.
-    (g.get('debug') as LuaTable).set('traceback', LuaNative((L) {
-      L.push('');
-      return 1;
-    }, 'traceback'));
+    (g.get('debug') as LuaTable).set(
+      'traceback',
+      LuaNative((L) {
+        L.push('');
+        return 1;
+      }, 'traceback'),
+    );
     patchBaseGameApp(vm);
   }
 }

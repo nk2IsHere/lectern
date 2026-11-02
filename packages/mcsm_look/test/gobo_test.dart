@@ -85,17 +85,19 @@ void main() {
     expect(project(l, Vector3(1, 2, 2)).$1, isFalse);
   });
 
-  test('the light rotation turns the projection (exe quaternion convention)',
-      () {
-    // A quarter turn about Y: local +Z travels along Telltale +X
-    // (exeRotate(q, +Z) = direction).
-    final q = Quaternion.axisAngle(Vector3(0, 1, 0), math.pi / 2);
-    final l = gobo()..rotation = q;
-    final dir = exeRotate(q, Vector3(0, 0, 1));
-    final p = dir * 5;
-    expect(project(l, Vector3(p.x, p.y, -p.z)).$1, isTrue);
-    expect(project(l, Vector3(-p.x, -p.y, p.z)).$1, isFalse);
-  });
+  test(
+    'the light rotation turns the projection (exe quaternion convention)',
+    () {
+      // A quarter turn about Y: local +Z travels along Telltale +X
+      // (exeRotate(q, +Z) = direction).
+      final q = Quaternion.axisAngle(Vector3(0, 1, 0), math.pi / 2);
+      final l = gobo()..rotation = q;
+      final dir = exeRotate(q, Vector3(0, 0, 1));
+      final p = dir * 5;
+      expect(project(l, Vector3(p.x, p.y, -p.z)).$1, isTrue);
+      expect(project(l, Vector3(-p.x, -p.y, p.z)).$1, isFalse);
+    },
+  );
 }
 
 // Gobo Color (type 6, ps 5633): the colour, gutter and blend of the pass.
@@ -138,13 +140,19 @@ void goboColorTests() {
     expect(a.z, closeTo(0.45, 1e-6));
   });
 
-  test('Gobo Color uniforms: rows, texture matrix, colour, (gutter, blend)', () {
-    final l = gobo(type: 6)..spotAlphaMode = 6;
-    final u = goboColorUniforms(l);
-    expect(u, hasLength(28));
-    final rows = goboClipRows(l);
-    expect(u.sublist(0, 4), [for (final v in [rows[0].x, rows[0].y, rows[0].z, rows[0].w]) closeTo(v, 1e-6)]);
-    expect(u[24], 1);
-    expect(u[25], GoboBlend.multiply.index);
-  });
+  test(
+    'Gobo Color uniforms: rows, texture matrix, colour, (gutter, blend)',
+    () {
+      final l = gobo(type: 6)..spotAlphaMode = 6;
+      final u = goboColorUniforms(l);
+      expect(u, hasLength(28));
+      final rows = goboClipRows(l);
+      expect(u.sublist(0, 4), [
+        for (final v in [rows[0].x, rows[0].y, rows[0].z, rows[0].w])
+          closeTo(v, 1e-6),
+      ]);
+      expect(u[24], 1);
+      expect(u[25], GoboBlend.multiply.index);
+    },
+  );
 }

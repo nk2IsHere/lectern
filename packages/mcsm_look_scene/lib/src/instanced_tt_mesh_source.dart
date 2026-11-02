@@ -95,7 +95,9 @@ String _vertex(String glsl, {required bool skinned}) {
   if (at < 0) throw StateError('no #line in the emitted TtMesh vertex stage');
   final extra = StringBuffer()
     ..writeln('flat out int v_tt_instance;')
-    ..writeln('#define MATERIAL_INSTANCE_VARYINGS v_tt_instance = gl_InstanceIndex;');
+    ..writeln(
+      '#define MATERIAL_INSTANCE_VARYINGS v_tt_instance = gl_InstanceIndex;',
+    );
   if (skinned) {
     extra
       ..writeln('// x: the skin\'s first matrix in the joint pool.')

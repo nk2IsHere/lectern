@@ -863,7 +863,8 @@ class _Parallel extends NodeInstance {
 void registerNodeInstanceSnap(SnapRegistry reg) {
   void node<T extends NodeInstance>(
     String tag,
-    T Function(DlgInstance inst, FlowDoc dlg, FlowNode node, SnapReader r) make, {
+    T Function(DlgInstance inst, FlowDoc dlg, FlowNode node, SnapReader r)
+    make, {
     void Function(SnapWriter w, T o)? writeNew,
     void Function(SnapWriter w, T o)? write,
     void Function(SnapReader r, T o)? read,

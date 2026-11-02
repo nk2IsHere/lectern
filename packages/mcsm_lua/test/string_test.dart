@@ -7,16 +7,27 @@ void main() {
     return vm.call(format, args).single;
   }
 
-  test("%d uses the profile's long: 32-bit in the exe, 64-bit in the oracle", () {
-    expect(fmt(LuaVm(), ['%d', 3e9]), '3000000000');
-    expect(
-      () => fmt(LuaVm(profile: LuaProfile.gameApp), ['%d', 3e9]),
-      throwsA(isA<LuaError>().having(
-          (e) => e.message, 'message', contains('not a number in proper range'))),
-    );
-    expect(fmt(LuaVm(profile: LuaProfile.gameApp), ['%x', 3e9]), 'b2d05e00');
-    expect(fmt(LuaVm(profile: LuaProfile.gameApp), ['%d', -2147483648.0]), '-2147483648');
-  });
+  test(
+    "%d uses the profile's long: 32-bit in the exe, 64-bit in the oracle",
+    () {
+      expect(fmt(LuaVm(), ['%d', 3e9]), '3000000000');
+      expect(
+        () => fmt(LuaVm(profile: LuaProfile.gameApp), ['%d', 3e9]),
+        throwsA(
+          isA<LuaError>().having(
+            (e) => e.message,
+            'message',
+            contains('not a number in proper range'),
+          ),
+        ),
+      );
+      expect(fmt(LuaVm(profile: LuaProfile.gameApp), ['%x', 3e9]), 'b2d05e00');
+      expect(
+        fmt(LuaVm(profile: LuaProfile.gameApp), ['%d', -2147483648.0]),
+        '-2147483648',
+      );
+    },
+  );
 
   test('inf/NaN text and tie rounding follow the profile CRT', () {
     final inf = f32(1e39);
@@ -27,19 +38,29 @@ void main() {
   });
 
   test('the exe patches string.gfind = string.gmatch', () {
-    final s = LuaVm(profile: LuaProfile.gameApp).globals.getStr('string') as LuaTable;
+    final s =
+        LuaVm(profile: LuaProfile.gameApp).globals.getStr('string') as LuaTable;
     expect(s.getStr('gfind'), same(s.getStr('gmatch')));
-    expect((LuaVm().globals.getStr('string') as LuaTable).getStr('gfind'), isNull);
+    expect(
+      (LuaVm().globals.getStr('string') as LuaTable).getStr('gfind'),
+      isNull,
+    );
   });
 
   test('%s stops at the first NUL (C sprintf) unless copied whole', () {
-    expect(fmt(LuaVm(), ['%s|%.3s|%5s|', 'a\u0000b', 'a\u0000bcd', 'a\u0000b']), 'a|a|    a|');
+    expect(
+      fmt(LuaVm(), ['%s|%.3s|%5s|', 'a\u0000b', 'a\u0000bcd', 'a\u0000b']),
+      'a|a|    a|',
+    );
     final long = 'x' * 120 + '\u0000y';
     expect((fmt(LuaVm(), ['%s', long]) as String).length, long.length);
   });
 
   test('tonumber(s, base) rounds once per digit, like the exe x87 code', () {
     final vm = LuaVm();
-    expect(vm.call(vm.globals.getStr('tonumber'), ['374068124', 10.0]).single, 374068128.0);
+    expect(
+      vm.call(vm.globals.getStr('tonumber'), ['374068124', 10.0]).single,
+      374068128.0,
+    );
   });
 }

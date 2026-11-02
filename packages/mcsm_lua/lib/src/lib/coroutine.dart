@@ -56,17 +56,19 @@ int _wrap(LuaThread L) {
   _create(L);
   final co = L.arg(-1) as LuaThread;
   L.pop();
-  L.push(LuaNative((L) {
-    final r = _auxResume(L, co, L.getTop());
-    if (r < 0) {
-      final e = L.arg(-1);
-      if (e is String || e is double) {
-        L.set(-1, '${L.where(1)}${L.toStr(-1)}');
+  L.push(
+    LuaNative((L) {
+      final r = _auxResume(L, co, L.getTop());
+      if (r < 0) {
+        final e = L.arg(-1);
+        if (e is String || e is double) {
+          L.set(-1, '${L.where(1)}${L.toStr(-1)}');
+        }
+        return L.error();
       }
-      return L.error();
-    }
-    return r;
-  }, 'wrap'));
+      return r;
+    }, 'wrap'),
+  );
   return 1;
 }
 

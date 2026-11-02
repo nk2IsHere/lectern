@@ -53,8 +53,13 @@ fn real() -> &'static Real {
         };
         path.push(0);
         // SAFETY: a NUL-terminated wide path.
-        let module = unsafe { LoadLibraryW(PCWSTR(path.as_ptr())) }.unwrap_or(HMODULE(std::ptr::null_mut()));
-        log::line(&format!("real d3d9 {:?} at {:p}", String::from_utf16_lossy(&path[..path.len() - 1]), module.0));
+        let module =
+            unsafe { LoadLibraryW(PCWSTR(path.as_ptr())) }.unwrap_or(HMODULE(std::ptr::null_mut()));
+        log::line(&format!(
+            "real d3d9 {:?} at {:p}",
+            String::from_utf16_lossy(&path[..path.len() - 1]),
+            module.0
+        ));
         macro_rules! sym {
             ($name:expr) => {
                 // SAFETY: GetProcAddress on the loaded module; the result is
@@ -94,7 +99,9 @@ pub fn perf() -> Option<&'static Perf> {
 /// # Safety
 /// As `Direct3DCreate9`.
 pub unsafe fn create9(sdk: u32) -> *mut c_void {
-    let Some(f) = real().create9 else { return std::ptr::null_mut() };
+    let Some(f) = real().create9 else {
+        return std::ptr::null_mut();
+    };
     // SAFETY: the system export with the caller's argument.
     let d3d = unsafe { f(sdk) };
     if !d3d.is_null() {
@@ -108,11 +115,17 @@ pub unsafe fn create9(sdk: u32) -> *mut c_void {
 /// As `Direct3DCreate9Ex`.
 pub unsafe fn create9ex(sdk: u32, out: *mut *mut c_void) -> i32 {
     // 0x8876086c is D3DERR_NOTAVAILABLE.
-    let Some(f) = real().create9ex else { return 0x8876086cu32 as i32 };
+    let Some(f) = real().create9ex else {
+        return 0x8876086cu32 as i32;
+    };
     // SAFETY: the system export with the caller's arguments.
     let r = unsafe { f(sdk, out) };
-    // SAFETY: on success `out` holds a live IDirect3D9Ex.
-    let d3d = if r >= 0 && !out.is_null() { unsafe { *out } } else { std::ptr::null_mut() };
+    let d3d = if r >= 0 && !out.is_null() {
+        // SAFETY: on success `out` holds a live IDirect3D9Ex.
+        unsafe { *out }
+    } else {
+        std::ptr::null_mut()
+    };
     log::line(&format!("Direct3DCreate9Ex -> {r:#x} {d3d:p}"));
     if !d3d.is_null() {
         // SAFETY: a live IDirect3D9Ex (an IDirect3D9 with CreateDeviceEx at slot 20).
@@ -168,13 +181,35 @@ unsafe fn hook_d3d(d3d: *mut c_void) {
     }
 }
 
-type CreateDeviceFn =
-    unsafe extern "system" fn(*mut c_void, u32, i32, isize, u32, *mut c_void, *mut *mut c_void) -> i32;
-type CreateDeviceExFn =
-    unsafe extern "system" fn(*mut c_void, u32, i32, isize, u32, *mut c_void, *mut c_void, *mut *mut c_void) -> i32;
-type PresentExFn =
-    unsafe extern "system" fn(*mut c_void, *const RECT, *const RECT, isize, *const c_void, u32) -> i32;
-type PresentFn = unsafe extern "system" fn(*mut c_void, *const RECT, *const RECT, isize, *const c_void) -> i32;
+type CreateDeviceFn = unsafe extern "system" fn(
+    *mut c_void,
+    u32,
+    i32,
+    isize,
+    u32,
+    *mut c_void,
+    *mut *mut c_void,
+) -> i32;
+type CreateDeviceExFn = unsafe extern "system" fn(
+    *mut c_void,
+    u32,
+    i32,
+    isize,
+    u32,
+    *mut c_void,
+    *mut c_void,
+    *mut *mut c_void,
+) -> i32;
+type PresentExFn = unsafe extern "system" fn(
+    *mut c_void,
+    *const RECT,
+    *const RECT,
+    isize,
+    *const c_void,
+    u32,
+) -> i32;
+type PresentFn =
+    unsafe extern "system" fn(*mut c_void, *const RECT, *const RECT, isize, *const c_void) -> i32;
 
 unsafe extern "system" fn create_device(
     this: *mut c_void,
@@ -186,12 +221,19 @@ unsafe extern "system" fn create_device(
     out: *mut *mut c_void,
 ) -> i32 {
     // SAFETY: the stored original entry has this signature.
-    let orig: CreateDeviceFn = unsafe { std::mem::transmute(ORIG_CREATE_DEVICE.load(Ordering::SeqCst)) };
+    let orig: CreateDeviceFn =
+        unsafe { std::mem::transmute(ORIG_CREATE_DEVICE.load(Ordering::SeqCst)) };
     // SAFETY: the caller's arguments, unchanged.
     let r = unsafe { orig(this, adapter, devtype, hwnd, flags, pp, out) };
-    // SAFETY: on success `out` holds the new device.
-    let dev = if r >= 0 && !out.is_null() { unsafe { *out } } else { std::ptr::null_mut() };
-    log::line(&format!("CreateDevice adapter {adapter} type {devtype} flags {flags:#x} -> {r:#x} device {dev:p}"));
+    let dev = if r >= 0 && !out.is_null() {
+        // SAFETY: on success `out` holds the new device.
+        unsafe { *out }
+    } else {
+        std::ptr::null_mut()
+    };
+    log::line(&format!(
+        "CreateDevice adapter {adapter} type {devtype} flags {flags:#x} -> {r:#x} device {dev:p}"
+    ));
     if !dev.is_null() {
         // SAFETY: a live device just created.
         unsafe { hook_device(dev, false) };
@@ -211,12 +253,19 @@ unsafe extern "system" fn create_device_ex(
     out: *mut *mut c_void,
 ) -> i32 {
     // SAFETY: the stored original entry has this signature.
-    let orig: CreateDeviceExFn = unsafe { std::mem::transmute(ORIG_CREATE_DEVICE_EX.load(Ordering::SeqCst)) };
+    let orig: CreateDeviceExFn =
+        unsafe { std::mem::transmute(ORIG_CREATE_DEVICE_EX.load(Ordering::SeqCst)) };
     // SAFETY: the caller's arguments, unchanged.
     let r = unsafe { orig(this, adapter, devtype, hwnd, flags, pp, mode, out) };
-    // SAFETY: on success `out` holds the new device.
-    let dev = if r >= 0 && !out.is_null() { unsafe { *out } } else { std::ptr::null_mut() };
-    log::line(&format!("CreateDeviceEx adapter {adapter} type {devtype} flags {flags:#x} -> {r:#x} device {dev:p}"));
+    let dev = if r >= 0 && !out.is_null() {
+        // SAFETY: on success `out` holds the new device.
+        unsafe { *out }
+    } else {
+        std::ptr::null_mut()
+    };
+    log::line(&format!(
+        "CreateDeviceEx adapter {adapter} type {devtype} flags {flags:#x} -> {r:#x} device {dev:p}"
+    ));
     if !dev.is_null() {
         // SAFETY: a live IDirect3DDevice9Ex just created.
         unsafe { hook_device(dev, true) };

@@ -40,7 +40,9 @@ LuaTable openIo(LuaVm vm, LuaTable t) {
     final sb = StringBuffer();
     for (var i = first; i <= L.getTop(); i++) {
       final v = L.arg(i);
-      sb.write(v is double ? numberToString(v, L.vm.profile) : L.checkString(i));
+      sb.write(
+        v is double ? numberToString(v, L.vm.profile) : L.checkString(i),
+      );
     }
     ff.out?.call(L.vm, sb.toString());
     L.push(f);
@@ -55,98 +57,151 @@ LuaTable openIo(LuaVm vm, LuaTable t) {
   }
 
   for (final (name, f) in <(String, LuaCFunction)>[
-    ('close', (L) {
-      L.push(true);
-      return 1;
-    }),
-    ('flush', (L) {
-      L.push(true);
-      return 1;
-    }),
-    ('lines', (L) {
-      if (L.arg(1) == null) {
-        L.push(LuaNative((L) {
-          L.push(null);
-          return 1;
-        }));
+    (
+      'close',
+      (L) {
+        L.push(true);
         return 1;
-      }
-      final n = L.checkString(1);
-      L.luaError('$n: No such file or directory');
-    }),
-    ('read', (L) {
-      L.push(null);
-      return 1;
-    }),
-    ('seek', (L) {
-      toFile(L, 1);
-      L.push(0.0);
-      return 1;
-    }),
-    ('setvbuf', (L) {
-      toFile(L, 1);
-      L.push(true);
-      return 1;
-    }),
-    ('write', (L) {
-      toFile(L, 1);
-      return write(L, L.arg(1) as LuaUserdata, 2);
-    }),
+      },
+    ),
+    (
+      'flush',
+      (L) {
+        L.push(true);
+        return 1;
+      },
+    ),
+    (
+      'lines',
+      (L) {
+        if (L.arg(1) == null) {
+          L.push(
+            LuaNative((L) {
+              L.push(null);
+              return 1;
+            }),
+          );
+          return 1;
+        }
+        final n = L.checkString(1);
+        L.luaError('$n: No such file or directory');
+      },
+    ),
+    (
+      'read',
+      (L) {
+        L.push(null);
+        return 1;
+      },
+    ),
+    (
+      'seek',
+      (L) {
+        toFile(L, 1);
+        L.push(0.0);
+        return 1;
+      },
+    ),
+    (
+      'setvbuf',
+      (L) {
+        toFile(L, 1);
+        L.push(true);
+        return 1;
+      },
+    ),
+    (
+      'write',
+      (L) {
+        toFile(L, 1);
+        return write(L, L.arg(1) as LuaUserdata, 2);
+      },
+    ),
   ]) {
     methods.set(name, LuaNative(f, name));
   }
   mt
     ..set('__index', methods)
-    ..set('__tostring', LuaNative((L) {
-      final f = toFile(L, 1);
-      L.push(f.closed ? 'file (closed)' : 'file (${L.pointerText(L.arg(1))})');
-      return 1;
-    }, '__tostring'));
-  for (final (name, f) in <(String, LuaCFunction)>[
-    ('close', (L) {
-      L.push(true);
-      return 1;
-    }),
-    ('flush', (L) {
-      L.push(true);
-      return 1;
-    }),
-    ('input', (L) {
-      L.push(stdin);
-      return 1;
-    }),
-    ('lines', (L) {
-      final n = L.optString(1, null);
-      if (n == null) {
-        L.push(LuaNative((L) {
-          L.push(null);
-          return 1;
-        }));
+    ..set(
+      '__tostring',
+      LuaNative((L) {
+        final f = toFile(L, 1);
+        L.push(
+          f.closed ? 'file (closed)' : 'file (${L.pointerText(L.arg(1))})',
+        );
         return 1;
-      }
-      L.luaError('$n: No such file or directory');
-    }),
+      }, '__tostring'),
+    );
+  for (final (name, f) in <(String, LuaCFunction)>[
+    (
+      'close',
+      (L) {
+        L.push(true);
+        return 1;
+      },
+    ),
+    (
+      'flush',
+      (L) {
+        L.push(true);
+        return 1;
+      },
+    ),
+    (
+      'input',
+      (L) {
+        L.push(stdin);
+        return 1;
+      },
+    ),
+    (
+      'lines',
+      (L) {
+        final n = L.optString(1, null);
+        if (n == null) {
+          L.push(
+            LuaNative((L) {
+              L.push(null);
+              return 1;
+            }),
+          );
+          return 1;
+        }
+        L.luaError('$n: No such file or directory');
+      },
+    ),
     ('open', (L) => noFile(L, L.checkString(1))),
-    ('output', (L) {
-      final v = L.arg(1);
-      if (v is LuaUserdata && v.payload is _File) output = v;
-      L.push(output);
-      return 1;
-    }),
+    (
+      'output',
+      (L) {
+        final v = L.arg(1);
+        if (v is LuaUserdata && v.payload is _File) output = v;
+        L.push(output);
+        return 1;
+      },
+    ),
     ('popen', (L) => noFile(L, L.checkString(1))),
-    ('read', (L) {
-      L.push(null);
-      return 1;
-    }),
+    (
+      'read',
+      (L) {
+        L.push(null);
+        return 1;
+      },
+    ),
     ('tmpfile', (L) => noFile(L, 'tmpfile')),
-    ('type', (L) {
-      L.checkAny(1);
-      final v = L.arg(1);
-      L.push(v is LuaUserdata && v.payload is _File
-          ? ((v.payload as _File).closed ? 'closed file' : 'file')
-          : null);
-      return 1;
-    }),
+    (
+      'type',
+      (L) {
+        L.checkAny(1);
+        final v = L.arg(1);
+        L.push(
+          v is LuaUserdata && v.payload is _File
+              ? ((v.payload as _File).closed ? 'closed file' : 'file')
+              : null,
+        );
+        return 1;
+      },
+    ),
     ('write', (L) => write(L, output, 1)),
   ]) {
     t.set(name, LuaNative(f, name));

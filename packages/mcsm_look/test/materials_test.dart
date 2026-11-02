@@ -181,9 +181,9 @@ void main() {
   test('the draw\'s alpha mode: the instance\'s Alpha Mode key, then '
       '0x4f6360 (forced: −1/0 → 1, 5 → 8), then the eTxNoAlpha demotion '
       '(0x6a1fa0–0x6a2107)', () {
-    File('${dir.path}/textures/opaque.json').writeAsStringSync(
-      jsonEncode({'name': 'opaque.d3dtx', 'alphaMode': 0}),
-    );
+    File(
+      '${dir.path}/textures/opaque.json',
+    ).writeAsStringSync(jsonEncode({'name': 'opaque.d3dtx', 'alphaMode': 0}));
     final m = read({
       'images': [
         {'uri': '../textures/opaque.png'},

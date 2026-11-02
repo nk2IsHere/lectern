@@ -261,7 +261,11 @@ class ChoreEngine {
     r.listInto(_roots, r.ref<ChoreInst>);
     r.mapInto(_names, r.str, r.str);
     r.setInto(_driven, r.str);
-    r.mapInto(_active, r.ref<ResourceBinding>, () => (r.ref<ChoreInst>(), r.f64()));
+    r.mapInto(
+      _active,
+      r.ref<ResourceBinding>,
+      () => (r.ref<ChoreInst>(), r.f64()),
+    );
     problems.clear();
     for (final p in r.strs()) {
       problems.restore(p);
@@ -339,28 +343,26 @@ class ChoreEngine {
 
   /// A root chore's deactivation (+0x94, 0x7deb10): its agents attached
   /// without "leave attached" detach.
-  void Function() _rootStopped(
-    ChoreInst inst,
-    List<ChoreAgentInst> attached,
-  ) => () {
-    // Inactive with !mbLeaveAttachedWhenComplete: detach keeping the world
-    // pose (0x7df2fb). The world pose isn't known here; D1 never detaches
-    // (every attachment leaves attached), so the local identity is written.
-    for (final ai in attached) {
-      if (ai.agent.attachment!.leaveAttached) continue;
-      _attachments.add(
-        AttachmentEvent(
-          ai.sceneAgent,
-          const LocationInfo(
-            '',
-            LocationInfo.rootNode,
-            [0, 0, 0, 1],
-            [0, 0, 0],
-          ),
-        ),
-      );
-    }
-  };
+  void Function() _rootStopped(ChoreInst inst, List<ChoreAgentInst> attached) =>
+      () {
+        // Inactive with !mbLeaveAttachedWhenComplete: detach keeping the world
+        // pose (0x7df2fb). The world pose isn't known here; D1 never detaches
+        // (every attachment leaves attached), so the local identity is written.
+        for (final ai in attached) {
+          if (ai.agent.attachment!.leaveAttached) continue;
+          _attachments.add(
+            AttachmentEvent(
+              ai.sceneAgent,
+              const LocationInfo(
+                '',
+                LocationInfo.rootNode,
+                [0, 0, 0, 1],
+                [0, 0, 0],
+              ),
+            ),
+          );
+        }
+      };
 
   /// Advances every playing chore (loop wrap, end-pause, end → stop).
   void advance(double dt) {
@@ -742,11 +744,8 @@ class ChoreEngine {
   }
 
   /// [stopClip] of [controller] as its stop callback (with its recipe).
-  void Function() stopClipFn(Controller controller) => snapFn(
-    () => stopClip(controller),
-    'chore.stopClip',
-    [this, controller],
-  );
+  void Function() stopClipFn(Controller controller) =>
+      snapFn(() => stopClip(controller), 'chore.stopClip', [this, controller]);
 
   void stopClip(Controller controller) =>
       clipLayers.removeWhere((l) => identical(l.controller, controller));

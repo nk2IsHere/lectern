@@ -19,7 +19,9 @@ class AsyncPcmSource implements LoadingPcmSource {
   }) : _channels = channels,
        _rate = sampleRate,
        _frames = frames,
-       _job = using((a) => decodeAsync(path.toNativeUtf8(allocator: a).cast())) {
+       _job = using(
+         (a) => decodeAsync(path.toNativeUtf8(allocator: a).cast()),
+       ) {
     _since.start();
   }
 

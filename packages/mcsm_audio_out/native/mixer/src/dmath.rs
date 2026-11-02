@@ -205,7 +205,11 @@ mod tests {
     fn fnv(h: &mut u64, v: f64) {
         // NaN's bits depend on the CPU (x86 and ARM make different default
         // NaNs): every NaN counts as one.
-        let b = if v.is_nan() { 0x7ff8_0000_0000_0000 } else { v.to_bits() };
+        let b = if v.is_nan() {
+            0x7ff8_0000_0000_0000
+        } else {
+            v.to_bits()
+        };
         for byte in b.to_le_bytes() {
             *h ^= byte as u64;
             *h = h.wrapping_mul(0x100000001b3);
@@ -247,7 +251,15 @@ mod tests {
         for _ in 0..n {
             let a = r.range(-10.0, 10.0);
             let w = r.range(-1e6, 1e6);
-            for v in [sin(a), cos(a), sin(w), cos(w), exp(a * 70.0), log(a.abs()), log(w.abs())] {
+            for v in [
+                sin(a),
+                cos(a),
+                sin(w),
+                cos(w),
+                exp(a * 70.0),
+                log(a.abs()),
+                log(w.abs()),
+            ] {
                 fnv(&mut h, v);
             }
             let b = r.range(0.0, 100.0);
@@ -276,7 +288,14 @@ mod tests {
             let a = r.range(-10.0, 10.0);
             let w = r.range(-1e6, 1e6);
             let u = r.range(-1.1, 1.1);
-            for v in [libm::tan(a), libm::tan(w), libm::asin(u), libm::acos(u), libm::atan(a), libm::atan(w)] {
+            for v in [
+                libm::tan(a),
+                libm::tan(w),
+                libm::asin(u),
+                libm::acos(u),
+                libm::atan(a),
+                libm::atan(w),
+            ] {
                 fnv(&mut h, v);
             }
         }

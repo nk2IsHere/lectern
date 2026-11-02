@@ -284,7 +284,12 @@ pub unsafe extern "C" fn mcsm_stream_ready(s: *const Stream) -> i32 {
 /// # Safety
 /// As mcsm_stream_ready; the out pointers are writable.
 #[no_mangle]
-pub unsafe extern "C" fn mcsm_stream_info(s: *const Stream, channels: *mut i32, rate: *mut i32, frames: *mut i64) {
+pub unsafe extern "C" fn mcsm_stream_info(
+    s: *const Stream,
+    channels: *mut i32,
+    rate: *mut i32,
+    frames: *mut i64,
+) {
     // SAFETY: the caller's contract.
     let (c, r, f) = unsafe { &*s }.info();
     // SAFETY: the caller's contract.
@@ -301,7 +306,12 @@ pub unsafe extern "C" fn mcsm_stream_info(s: *const Stream, channels: *mut i32, 
 /// As mcsm_stream_ready; [out] has room for [count] frames of the stream's
 /// channels.
 #[no_mangle]
-pub unsafe extern "C" fn mcsm_stream_read(s: *const Stream, out: *mut f32, frame: i64, count: i64) -> i64 {
+pub unsafe extern "C" fn mcsm_stream_read(
+    s: *const Stream,
+    out: *mut f32,
+    frame: i64,
+    count: i64,
+) -> i64 {
     // SAFETY: the caller's contract.
     let s = unsafe { &*s };
     let ch = s.info().0;

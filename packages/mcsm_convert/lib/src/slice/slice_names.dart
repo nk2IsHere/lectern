@@ -247,14 +247,15 @@ Set<String> choreTextureNames(Object? root) {
       case MetaObject o:
         if (o.type == 'KeyframedValue<String>') {
           final base =
-              (o['Baseclass_AnimatedValueInterface<T>'] as MetaObject?)?[
-                      'Baseclass_AnimationValueInterfaceBase']
+              (o['Baseclass_AnimatedValueInterface<T>']
+                      as MetaObject?)?['Baseclass_AnimationValueInterfaceBase']
                   as MetaObject?;
           final flags = base?['mFlags'];
           if (flags is int && (flags >>> 24) & 0xff == 0x16) {
             for (final smp in (o['mSamples'] as List?) ?? const []) {
-              if (smp case MetaObject(fields: {'mValue': final String n})
-                  when n.isNotEmpty) {
+              if (smp case MetaObject(
+                fields: {'mValue': final String n},
+              ) when n.isNotEmpty) {
                 out.add(n);
               }
             }

@@ -293,7 +293,8 @@ class _GlowMaskEncoder {
     gpu.CompareFunction? depthCompare,
   }) {
     _translucent = translucent;
-    if (depthCompare != null) _renderPass.setDepthCompareOperation(depthCompare);
+    if (depthCompare != null)
+      _renderPass.setDepthCompareOperation(depthCompare);
     _renderPass.setDepthWriteEnable(false);
     _renderPass.setColorBlendEnable(true);
     _renderPass.setColorBlendEquation(
@@ -340,7 +341,11 @@ class _GlowMaskEncoder {
     final own = _emissiveOf(item);
     _draw(item, own);
     final engine = _engineVertex?.call(item.material) ?? false;
-    final key = (true, item.geometry.vertexShader, engine ? null : item.material);
+    final key = (
+      true,
+      item.geometry.vertexShader,
+      engine ? null : item.material,
+    );
     if (_warmed.add(key)) _draw(item, own ?? _warmEmissive);
   }
 
@@ -362,10 +367,7 @@ class _GlowMaskEncoder {
   }
 
   final _warmed = <(bool, Object, Object?)>{};
-  static final _warmEmissive = GlowMaskEmissive(
-    constant: 0,
-    emissiveScale: 0,
-  );
+  static final _warmEmissive = GlowMaskEmissive(constant: 0, emissiveScale: 0);
 
   void _draw(RenderItem item, GlowMaskEmissive? emissive) {
     final geometry = item.geometry;

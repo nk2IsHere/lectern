@@ -663,9 +663,12 @@ class PlayerArgs {
         'on' => const {'maps'},
         'all' => const {'maps', 'gbuffer', 'colour'},
         'off' => const <String>{},
-        final v when v.split(',').every(
-          (p) => const {'maps', 'gbuffer', 'colour'}.contains(p),
-        ) =>
+        final v
+            when v
+                .split(',')
+                .every(
+                  (p) => const {'maps', 'gbuffer', 'colour'}.contains(p),
+                ) =>
           v.split(',').toSet(),
         final v => throw UsageError(
           '--instancing wants on, all, off or a list of maps, gbuffer, colour; '

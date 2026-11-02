@@ -48,7 +48,8 @@ int _getinfo(LuaThread L) {
   }
   LuaDebugInfo? ar;
   final target = L.arg(arg + 1);
-  if (target is double || (target is String && double.tryParse(target) != null)) {
+  if (target is double ||
+      (target is String && double.tryParse(target) != null)) {
     ar = getStackInfo(th, L.checkInteger(arg + 1));
     if (ar == null) {
       L.push(null);
@@ -195,62 +196,81 @@ int _traceback(LuaThread L) {
 LuaTable openDebug(LuaTable t) {
   for (final (name, f) in <(String, LuaCFunction)>[
     ('debug', (L) => 0),
-    ('getuservalue', (L) {
-      final u = L.arg(1);
-      L.push(u is LuaUserdata ? u.userValue : null);
-      return 1;
-    }),
-    ('gethook', (L) {
-      L.push(null);
-      L.push('');
-      L.push(0.0);
-      return 3;
-    }),
+    (
+      'getuservalue',
+      (L) {
+        final u = L.arg(1);
+        L.push(u is LuaUserdata ? u.userValue : null);
+        return 1;
+      },
+    ),
+    (
+      'gethook',
+      (L) {
+        L.push(null);
+        L.push('');
+        L.push(0.0);
+        return 3;
+      },
+    ),
     ('getinfo', _getinfo),
     ('getlocal', _getlocal),
-    ('getregistry', (L) {
-      L.push(L.vm.registry);
-      return 1;
-    }),
-    ('getmetatable', (L) {
-      L.checkAny(1);
-      L.push(L.vm.metatableOf(L.arg(1)));
-      return 1;
-    }),
+    (
+      'getregistry',
+      (L) {
+        L.push(L.vm.registry);
+        return 1;
+      },
+    ),
+    (
+      'getmetatable',
+      (L) {
+        L.checkAny(1);
+        L.push(L.vm.metatableOf(L.arg(1)));
+        return 1;
+      },
+    ),
     ('getupvalue', _getupvalue),
     ('upvaluejoin', _upvaluejoin),
     ('upvalueid', _upvalueid),
-    ('setuservalue', (L) {
-      final u = L.arg(1);
-      if (u is! LuaUserdata) L.typeErrorArg(1, 'userdata');
-      final v = L.arg(2);
-      if (v != null && v is! LuaTable) L.typeErrorArg(2, 'table');
-      u.userValue = v;
-      L.setTop(1);
-      return 1;
-    }),
+    (
+      'setuservalue',
+      (L) {
+        final u = L.arg(1);
+        if (u is! LuaUserdata) L.typeErrorArg(1, 'userdata');
+        final v = L.arg(2);
+        if (v != null && v is! LuaTable) L.typeErrorArg(2, 'table');
+        u.userValue = v;
+        L.setTop(1);
+        return 1;
+      },
+    ),
     ('sethook', (L) => 0),
     ('setlocal', _setlocal),
-    ('setmetatable', (L) {
-      final v = L.arg(1);
-      final mt = L.arg(2);
-      if (mt != null && mt is! LuaTable) L.argError(2, 'nil or table expected');
-      switch (v) {
-        case LuaTable t:
-          t.metatable = mt as LuaTable?;
-        case LuaUserdata u:
-          u.metatable = mt as LuaTable?;
-        default:
-          if (mt == null) {
-            L.vm.typeMetatables.remove(luaTypeName(v));
-          } else {
-            L.vm.typeMetatables[luaTypeName(v)] = mt as LuaTable;
-          }
-      }
-      L.setTop(2);
-      L.push(true);
-      return 1;
-    }),
+    (
+      'setmetatable',
+      (L) {
+        final v = L.arg(1);
+        final mt = L.arg(2);
+        if (mt != null && mt is! LuaTable)
+          L.argError(2, 'nil or table expected');
+        switch (v) {
+          case LuaTable t:
+            t.metatable = mt as LuaTable?;
+          case LuaUserdata u:
+            u.metatable = mt as LuaTable?;
+          default:
+            if (mt == null) {
+              L.vm.typeMetatables.remove(luaTypeName(v));
+            } else {
+              L.vm.typeMetatables[luaTypeName(v)] = mt as LuaTable;
+            }
+        }
+        L.setTop(2);
+        L.push(true);
+        return 1;
+      },
+    ),
     ('setupvalue', _setupvalue),
     ('traceback', _traceback),
   ]) {

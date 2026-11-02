@@ -25,7 +25,8 @@ void main() {
   test('deathBlow2_1: meshesF at y −5 during the shot, back at −4 after; '
       'the foliage back at 0', () async {
     final rt = Runtime(SliceIndex(episodePath));
-    const f = 'adv_wilderness_meshesF', g = 'adv_wilderness_meshesAFoliageGrass';
+    const f = 'adv_wilderness_meshesF',
+        g = 'adv_wilderness_meshesAFoliageGrass';
     expect(rt.world.local(f).translation.y, -4);
     final h = rt.playChore('env_wilderness_cs_zombieDeathBlow2_1.chore');
     var ended = false;

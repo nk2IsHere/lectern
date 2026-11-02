@@ -8,7 +8,10 @@ void main() {
     expect(chunkId('=stdin'), 'stdin');
     expect(chunkId('=${'x' * 70}'), 'x' * 59);
     expect(chunkId('@file.lua'), 'file.lua');
-    expect(chunkId('@${'d/' * 40}f.lua'), '...${('d/' * 40 + 'f.lua').substring(85 - 56)}');
+    expect(
+      chunkId('@${'d/' * 40}f.lua'),
+      '...${('d/' * 40 + 'f.lua').substring(85 - 56)}',
+    );
     expect(chunkId('return 1'), '[string "return 1"]');
     expect(chunkId('line1\nline2'), '[string "line1..."]');
     expect(chunkId('y' * 50), '[string "${'y' * 45}..."]');
@@ -26,17 +29,27 @@ void main() {
     });
     expect(
       () => vm.call(fns[1], [needsNumber, 'x']),
-      throwsA(isA<LuaError>().having((e) => e.message, 'message',
-          "multi.lua:2: bad argument #1 to 'cb' (number expected, got string)")),
+      throwsA(
+        isA<LuaError>().having(
+          (e) => e.message,
+          'message',
+          "multi.lua:2: bad argument #1 to 'cb' (number expected, got string)",
+        ),
+      ),
     );
   });
 
   test('errors carry a traceback taken before the stack unwound', () {
     final vm = LuaVm();
-    final f = vm.call(
-      vm.load(File('test/fixtures/recurse.luac').readAsBytesSync(), '@recurse.lua'),
-      const [],
-    ).single;
+    final f = vm
+        .call(
+          vm.load(
+            File('test/fixtures/recurse.luac').readAsBytesSync(),
+            '@recurse.lua',
+          ),
+          const [],
+        )
+        .single;
     try {
       vm.call(f, const []);
       fail('no error');

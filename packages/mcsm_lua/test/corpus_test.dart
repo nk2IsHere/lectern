@@ -10,7 +10,9 @@ void main() {
   for (final name in corpusPrograms()) {
     test(name, () {
       // Byte-exact: Lua strings are bytes (latin1 code units here).
-      final want = latin1.decode(File('test/corpus/golden/$name.out').readAsBytesSync());
+      final want = latin1.decode(
+        File('test/corpus/golden/$name.out').readAsBytesSync(),
+      );
       expect(runCorpus(name), want);
     });
   }

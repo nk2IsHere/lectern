@@ -275,8 +275,6 @@ class TtGlow extends CustomRenderPass {
     _chain(ctx, t);
   }
 
-
-
   void _ownDepthMask(RenderPassContext ctx, _Targets t) {
     renderGlowMask(
       target: t.mask,

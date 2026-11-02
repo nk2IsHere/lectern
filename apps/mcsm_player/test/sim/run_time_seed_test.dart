@@ -11,11 +11,8 @@ void main() {
   final epoch = now.millisecondsSinceEpoch ~/ 1000;
   InputReplay route(int seed) =>
       InputReplay.parse('{"mcsmRoute":1,"seed":$seed}\n{"dt":0.1}\n');
-  int seed(List<String> args, [InputReplay? replay]) => runTimeSeed(
-    PlayerArgs.parse(['--slice=/s', ...args]),
-    replay,
-    now: now,
-  );
+  int seed(List<String> args, [InputReplay? replay]) =>
+      runTimeSeed(PlayerArgs.parse(['--slice=/s', ...args]), replay, now: now);
 
   test('a live run seeds from the wall clock, as the exe', () {
     expect(seed([]), epoch);

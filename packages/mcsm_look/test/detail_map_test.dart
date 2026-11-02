@@ -72,10 +72,8 @@ void main() {
       't - Move U': 0.125,
     };
     final m = AgentLook.read('a', (_, k) => keys[k]).textureMatrix('t.d3dtx');
-    Vector2 apply(double u, double v) => Vector2(
-      u * m.m.x + v * m.m.z + m.t.x,
-      u * m.m.y + v * m.m.w + m.t.y,
-    );
+    Vector2 apply(double u, double v) =>
+        Vector2(u * m.m.x + v * m.m.z + m.t.x, u * m.m.y + v * m.m.w + m.t.y);
     Vector2 expected(double u, double v) {
       // Scale about (0.5, 0.5).
       var p = Vector2((u - 0.5) * 2 + 0.5, (v - 0.5) * 0.5 + 0.5);
@@ -178,10 +176,7 @@ void main() {
       final tt = TtMaterial.readGlb(p).values.single;
       expect(tt.detail, isNull);
       expect(tt.unsupported, ['detail map without detail UVs']);
-      expect(
-        detailParams(tt, AgentLook.read('b', (_, _) => null)).move.w,
-        0,
-      );
+      expect(detailParams(tt, AgentLook.read('b', (_, _) => null)).move.w, 0);
     });
   });
 }

@@ -1,4 +1,3 @@
-
 import 'package:mcsm_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
@@ -44,8 +43,7 @@ final _bands = <double, ({double a, double b, double toon})>{};
   return (a: a, b: b, toon: toon);
 }
 
-double _powf(double a, double b) =>
-    a <= 0 && b > 0 ? 0.0 : libm.dpow(a, b);
+double _powf(double a, double b) => a <= 0 && b > 0 ? 0.0 : libm.dpow(a, b);
 
 double _sideErr(double p, double n, double a, double b, double lo, double hi) {
   final x0 = -b / a;

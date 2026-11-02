@@ -548,8 +548,9 @@ class AudioBridge {
     return byCrc[crc] = _paramOf(def, key, crc);
   }
 
-  static final _paramMemo =
-      Expando<Map<String, Map<String?, ParameterDef?>>>('bridge params');
+  static final _paramMemo = Expando<Map<String, Map<String?, ParameterDef?>>>(
+    'bridge params',
+  );
 
   static ParameterDef? _paramOf(EventDef def, String key, String? crc) {
     final k = key.toLowerCase();

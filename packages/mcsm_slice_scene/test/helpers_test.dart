@@ -61,7 +61,6 @@ void main() {
     });
   });
 
-
   // flutter_scene culls a skinned mesh by its baked bind-pose box; the exe
   // follows the pose (REPORT-montage-bugs S2: the squid's legs, lying
   // Jesse's head, Reuben's body).
@@ -94,4 +93,3 @@ void main() {
     }
   });
 }
-

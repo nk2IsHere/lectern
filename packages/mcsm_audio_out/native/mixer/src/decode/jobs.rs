@@ -35,7 +35,10 @@ struct Queue {
     worker: bool,
 }
 
-static QUEUE: Mutex<Queue> = Mutex::new(Queue { jobs: VecDeque::new(), worker: false });
+static QUEUE: Mutex<Queue> = Mutex::new(Queue {
+    jobs: VecDeque::new(),
+    worker: false,
+});
 static WORK: Condvar = Condvar::new();
 
 fn worker() {
@@ -63,10 +66,19 @@ fn worker() {
 
 /// Queues a whole-file decode of [path] (.ogg, or .mp3 by extension).
 pub fn decode_async(path: &str) -> Arc<Job> {
-    let job = Arc::new(Job { path: path.to_string(), state: AtomicI32::new(0), pcm: OnceLock::new() });
+    let job = Arc::new(Job {
+        path: path.to_string(),
+        state: AtomicI32::new(0),
+        pcm: OnceLock::new(),
+    });
     let mut q = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
     q.jobs.push_back(job.clone());
-    if !q.worker && std::thread::Builder::new().name("mcsm-decode-job".into()).spawn(worker).is_ok() {
+    if !q.worker
+        && std::thread::Builder::new()
+            .name("mcsm-decode-job".into())
+            .spawn(worker)
+            .is_ok()
+    {
         q.worker = true;
     }
     WORK.notify_one();

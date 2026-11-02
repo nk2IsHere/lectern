@@ -1097,10 +1097,7 @@ TtLight lightFromKeys(String name, Object? Function(String key) k) {
       shear: _vec2(k('Light Spot Texture Shear'), Vector2.zero()),
       shearOrigin: _vec2(k('Light Spot Texture Shear Origin'), Vector2(1, 1)),
       rotate: _num(k('Light Spot Texture Rotate'), 0),
-      rotateOrigin: _vec2(
-        k('Light Spot Texture Rotate Origin'),
-        Vector2(1, 1),
-      ),
+      rotateOrigin: _vec2(k('Light Spot Texture Rotate Origin'), Vector2(1, 1)),
     ),
   );
 }

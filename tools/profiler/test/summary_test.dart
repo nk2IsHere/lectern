@@ -4,7 +4,11 @@ import 'package:test/test.dart';
 void main() {
   test('gcSummary pairs B/E per name and thread and reads X durations', () {
     final s = gcSummary([
-      {'name': 'thread_name', 'ph': 'M', 'args': {'name': 'x'}},
+      {
+        'name': 'thread_name',
+        'ph': 'M',
+        'args': {'name': 'x'},
+      },
       {'name': 'Scavenge', 'tid': 1, 'ph': 'B', 'ts': 1000},
       {'name': 'Scavenge', 'tid': 1, 'ph': 'E', 'ts': 2500},
       {'name': 'Scavenge', 'tid': 1, 'ph': 'B', 'ts': 5000},

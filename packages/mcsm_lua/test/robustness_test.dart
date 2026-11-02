@@ -9,7 +9,10 @@ void main() {
   test('a position capture in a back-reference fails the match (C size_t)', () {
     final vm = LuaVm();
     final find = lib(vm, 'string').getStr('find');
-    expect(vm.call(vm.globals.getStr('pcall'), [find, 'abc', '()%1']), [true, null]);
+    expect(vm.call(vm.globals.getStr('pcall'), [find, 'abc', '()%1']), [
+      true,
+      null,
+    ]);
   });
 
   test('a Dart exception through pcall restores the thread and propagates', () {
@@ -17,7 +20,10 @@ void main() {
     final boom = LuaNative((L) => throw StateError('bug'));
     final L = vm.mainThread;
     for (var i = 0; i < 3; i++) {
-      expect(() => vm.call(vm.globals.getStr('pcall'), [boom]), throwsStateError);
+      expect(
+        () => vm.call(vm.globals.getStr('pcall'), [boom]),
+        throwsStateError,
+      );
       expect([L.ciIndex, L.nny, L.nCcalls, L.top], [0, 1, 0, 1]);
     }
   });
@@ -33,14 +39,23 @@ void main() {
   test('os.date / os.difftime with non-finite times raise no Dart error', () {
     final vm = LuaVm();
     final os = lib(vm, 'os');
-    expect(() => vm.call(os.getStr('date'), ['%Y', double.infinity]), returnsNormally);
-    expect(() => vm.call(os.getStr('difftime'), [double.infinity]), returnsNormally);
+    expect(
+      () => vm.call(os.getStr('date'), ['%Y', double.infinity]),
+      returnsNormally,
+    );
+    expect(
+      () => vm.call(os.getStr('difftime'), [double.infinity]),
+      returnsNormally,
+    );
   });
 
   test("gameApp debug.traceback returns '' (exe 0x511900)", () {
     final vm = LuaVm(profile: LuaProfile.gameApp);
     expect(vm.call(lib(vm, 'debug').getStr('traceback'), ['msg']), ['']);
     final stock = LuaVm();
-    expect(stock.call(lib(stock, 'debug').getStr('traceback'), ['msg']).single, startsWith('msg\nstack traceback:'));
+    expect(
+      stock.call(lib(stock, 'debug').getStr('traceback'), ['msg']).single,
+      startsWith('msg\nstack traceback:'),
+    );
   });
 }

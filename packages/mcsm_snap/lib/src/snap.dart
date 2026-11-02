@@ -142,8 +142,7 @@ class SnapRegistry {
   (String, List<Object?>)? Function(SnapWriter w, Object o)? originOf;
 
   /// Finds the object an origin names, in the reader's data.
-  Object Function(SnapReader r, String kind, List<Object?> args)?
-  resolveOrigin;
+  Object Function(SnapReader r, String kind, List<Object?> args)? resolveOrigin;
 
   /// Whether a container [originOf] names was changed in place since its
   /// origin made it: the writer then writes its content too, and the reader
@@ -450,7 +449,8 @@ class _Kinds {
 
   void list<E>() {
     _addList(<E>[], () => <E>[], null);
-    List<Object?> fixed(List<Object?> l) => (l as List<E>).toList(growable: false);
+    List<Object?> fixed(List<Object?> l) =>
+        (l as List<E>).toList(growable: false);
     List<Object?> frozen(List<Object?> l) => List<E>.unmodifiable(l as List<E>);
     _addList(List<E>.empty(), () => <E>[], fixed);
     _addList(<E>[].toList(growable: false), () => <E>[], fixed);
@@ -509,7 +509,6 @@ void snapSetKind<E>() => _kinds.set<E>();
 /// Adds the kind of const maps like [proto] (a const literal; both sides,
 /// before use).
 void snapConstMapKind<K, V>(Map<K, V> proto) => _kinds.constMap<K, V>(proto);
-
 
 int _typedKind(TypedData t) => switch (t) {
   Uint8List() => 0,
@@ -592,7 +591,8 @@ class SnapWriter {
   }
 
   /// A trace mark of the caller's ([at] names it).
-  void traceMark(String what) => _mark(_current.isEmpty ? -1 : _current.last, what);
+  void traceMark(String what) =>
+      _mark(_current.isEmpty ? -1 : _current.last, what);
 
   /// With [trace] on: bytes and objects per traced kind (what each object's
   /// start mark names, up to the next mark), largest first.
@@ -817,8 +817,7 @@ class SnapWriter {
   /// What is being written now (for error messages).
   String get where => _where();
 
-  String _where() =>
-      'path ${_current.isEmpty ? 'top' : path}';
+  String _where() => 'path ${_current.isEmpty ? 'top' : path}';
 
   /// A value: null, bool, int, double, String, a container (identity kept)
   /// of values, typed data, a function with a recipe, or an object with a
@@ -1215,7 +1214,8 @@ class SnapReader {
           7 => Float32List(b.length >> 2),
           _ => Float64List(b.length >> 3),
         };
-        if (k != 0) o.buffer.asUint8List(o.offsetInBytes, b.length).setAll(0, b);
+        if (k != 0)
+          o.buffer.asUint8List(o.offsetInBytes, b.length).setAll(0, b);
         _objs[slot] = o;
         return o;
       case _tList:
@@ -1293,9 +1293,7 @@ class SnapReader {
           } else {
             final m = o as Map;
             final n = uint();
-            final entries = [
-              for (var i = 0; i < n; i++) (value(), value()),
-            ];
+            final entries = [for (var i = 0; i < n; i++) (value(), value())];
             m.clear();
             for (final (k, v) in entries) {
               m[k] = v;

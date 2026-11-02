@@ -85,7 +85,8 @@ extension _LookAttach on LookBinding {
           final tt = mats[p.material.name];
           if (tt == null) return false;
           if (tt.outlineHull) return tt.blend;
-          return LookBinding._blendOf(tt, frame.agent(agent!)) != DrawBlend.opaque;
+          return LookBinding._blendOf(tt, frame.agent(agent!)) !=
+              DrawBlend.opaque;
         }
 
         final split = prims.length > 1 && n.skin == null && prims.any(blended);
@@ -237,7 +238,14 @@ extension _LookAttach on LookBinding {
           gpu.Texture? emissiveMap, diffuseMap;
           gpu.SamplerOptions? diffuseSampler;
           final spec = LookBinding._spec(tt, look);
-          final p = LookBinding._constants(tt, look, frame.scene, 1, spec, false);
+          final p = LookBinding._constants(
+            tt,
+            look,
+            frame.scene,
+            1,
+            spec,
+            false,
+          );
           gpu.Texture? lightMap;
           for (final MapEntry(:key, :value) in p.entries) {
             m.parameters.setVec4(key, value);
@@ -289,7 +297,11 @@ extension _LookAttach on LookBinding {
           gpu.Texture? auxMap;
           if (tt.environment ?? tt.normalMap ?? tt.detail case final path?) {
             auxMap = await file(path);
-            m.parameters.setTexture('aux_map', auxMap, sampler: LookBinding._auxSampler);
+            m.parameters.setTexture(
+              'aux_map',
+              auxMap,
+              sampler: LookBinding._auxSampler,
+            );
           }
           m.doubleSided = old.doubleSided;
           prim.material = m;
@@ -480,16 +492,18 @@ extension _LookAttach on LookBinding {
           if (castsFor(frame.agent(agent), l, groups, ignoreCastShadow: true))
             (agent, agentNodes[agent]!, meshesOf(agent)),
       ];
-      final s = shadows = TtShadows(
-        l,
-        castersFor(l),
-        more: [for (final o in lights.skip(1)) (o, castersFor(o))],
-        agentNodes: agentNodes.values.toSet(),
-        scaleOf: (agent) => frame.agent(agent).renderScaleValue,
-        warn: warn,
-        bounds: agentBounds,
-      )..castNow = (agent, l) =>
-          castsFor(frame.agent(agent), l, agentGroups[agent] ?? const {});
+      final s = shadows =
+          TtShadows(
+              l,
+              castersFor(l),
+              more: [for (final o in lights.skip(1)) (o, castersFor(o))],
+              agentNodes: agentNodes.values.toSet(),
+              scaleOf: (agent) => frame.agent(agent).renderScaleValue,
+              warn: warn,
+              bounds: agentBounds,
+            )
+            ..castNow = (agent, l) =>
+                castsFor(frame.agent(agent), l, agentGroups[agent] ?? const {});
       final lookup = randomLookup = await file(noise.path);
       await s.loadOcclusion();
       // The colour pass's instanced TtMesh draws (perf3), once per run.

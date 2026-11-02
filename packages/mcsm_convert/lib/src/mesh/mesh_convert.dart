@@ -529,8 +529,7 @@ int addSkinS1(GltfBuilder b, SkeletonInfo skeleton, List<int> jointNodes) {
     // slime wall: ps `oC0.w = tex.a × v1.x`, v1.x = sVertexAlpha × COLOR0.w,
     // SRCALPHA/INVSRCALPHA [ORACLE 2026-11-02, Wine apitrace, ep108c]).
     final readsAlpha =
-        (alpha >= 1 && alpha <= 4) ||
-        (alpha >= 8 && alpha <= 14);
+        (alpha >= 1 && alpha <= 4) || (alpha >= 8 && alpha <= 14);
     if (set.flags & 0x300000 == 0x300000) {
       final toon = attrs['_TOON_NORMAL'];
       if (toon == null) {

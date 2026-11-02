@@ -76,7 +76,9 @@ fn device() -> usize {
         vtbl[0x1c / 4] = ok as usize; // Acquire
         vtbl[0x24 / 4] = get_device_state as usize;
         vtbl[0x64 / 4] = ok as usize; // Poll
-        let dev = Box::new(Device { vtbl: vtbl.as_ptr() });
+        let dev = Box::new(Device {
+            vtbl: vtbl.as_ptr(),
+        });
         (vtbl, dev)
     });
     &**dev as *const Device as usize
@@ -105,7 +107,13 @@ pub fn pad(req: &Value, r: Reply) {
         }
         put_u32(&mut s, 0x20, 0xffff_ffff);
     }
-    for (key, at) in [("lx", 0x0), ("ly", 0x4), ("z", 0x8), ("rx", 0xc), ("ry", 0x10)] {
+    for (key, at) in [
+        ("lx", 0x0),
+        ("ly", 0x4),
+        ("z", 0x8),
+        ("rx", 0xc),
+        ("ry", 0x10),
+    ] {
         if let Some(v) = req.get(key).and_then(Value::as_u64) {
             put_u32(&mut s, at, v.min(65535) as u32);
         }
@@ -132,8 +140,11 @@ pub fn pad(req: &Value, r: Reply) {
     if req.get("detach").and_then(Value::as_bool).unwrap_or(false) && !exe::write(DEVICE, &[0; 4]) {
         return r.err("pad: detach write failed");
     }
-    let u = |at: usize| u32::from_le_bytes([state[at], state[at + 1], state[at + 2], state[at + 3]]);
-    let mask = (0..32).filter(|i| state[0x30 + i] & 0x80 != 0).fold(0u32, |m, i| m | 1 << i);
+    let u =
+        |at: usize| u32::from_le_bytes([state[at], state[at + 1], state[at + 2], state[at + 3]]);
+    let mask = (0..32)
+        .filter(|i| state[0x30 + i] & 0x80 != 0)
+        .fold(0u32, |m, i| m | 1 << i);
     r.ok(json!({
         "device": exe::read_u32(DEVICE),
         "found": exe::read(FOUND, 1).map(|b| b[0]),

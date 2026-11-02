@@ -61,16 +61,14 @@ void main() {
     const lukas = 'D5701FB4-1D46-4C88-BCAC-4C610025066E';
     const pig = 'C07F27A1-21BA-4C7A-881E-11D69D6A3161';
     final a = shipped('generatedlog103A'), b = shipped('generatedlog103B');
-    expect([logged(a, magnus), logged(a, lukas), logged(a, pig)], [
-      false,
-      true,
-      false,
-    ]);
-    expect([logged(b, magnus), logged(b, lukas), logged(b, pig)], [
-      true,
-      false,
-      true,
-    ]);
+    expect(
+      [logged(a, magnus), logged(a, lukas), logged(a, pig)],
+      [false, true, false],
+    );
+    expect(
+      [logged(b, magnus), logged(b, lukas), logged(b, pig)],
+      [true, false, true],
+    );
   }, skip: skip);
 
   test('the shipped sets: Chose Magnus, Lukas, the pig, earlier keys', () {
@@ -141,18 +139,25 @@ void main() {
     expect(q(s, 'LogicGet("Episode 101 - Saved Petra")'), 'true');
   }, skip: skip);
 
-  test('a slot that finished Ep101 and Ep102 gets Ep103 from a shipped set', () {
-    final dir = Directory.systemTemp.createTempSync('mcsm_store');
-    addTearDown(() => dir.deleteSync(recursive: true));
-    final store = slot(dir, [('generatedLog101B', 1), ('generatedLog102A', 2)]);
-    final (s, used) = ep104('A', store: store);
-    expect(used, 'A');
-    expect(q(s, 'SaveLoad_GetSlotValue("Episodes Skipped")'), ',3');
-    // Ep101/Ep102 from the slot (B's and A's choices), Ep103 from
-    // generatedlog103A.
-    expect(q(s, 'LogicGet("Episode 101 - Saved Petra")'), 'false');
-    expect(q(s, 'LogicGet("Episode 102 - Fell into Maze")'), 'false');
-    expect(q(s, 'LogicGet("Episode 103 - Chose Magnus")'), 'false');
-    expect(q(s, 'LogicGet("Episode 103 - Let Lukas Lead")'), 'true');
-  }, skip: skip);
+  test(
+    'a slot that finished Ep101 and Ep102 gets Ep103 from a shipped set',
+    () {
+      final dir = Directory.systemTemp.createTempSync('mcsm_store');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final store = slot(dir, [
+        ('generatedLog101B', 1),
+        ('generatedLog102A', 2),
+      ]);
+      final (s, used) = ep104('A', store: store);
+      expect(used, 'A');
+      expect(q(s, 'SaveLoad_GetSlotValue("Episodes Skipped")'), ',3');
+      // Ep101/Ep102 from the slot (B's and A's choices), Ep103 from
+      // generatedlog103A.
+      expect(q(s, 'LogicGet("Episode 101 - Saved Petra")'), 'false');
+      expect(q(s, 'LogicGet("Episode 102 - Fell into Maze")'), 'false');
+      expect(q(s, 'LogicGet("Episode 103 - Chose Magnus")'), 'false');
+      expect(q(s, 'LogicGet("Episode 103 - Let Lukas Lead")'), 'true');
+    },
+    skip: skip,
+  );
 }

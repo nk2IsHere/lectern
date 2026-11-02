@@ -200,10 +200,13 @@ LuaTable openMath(LuaTable t, {required bool gameApp}) {
     ('abs', _f1((x) => x.abs())),
     ('acos', _f1((x) => libm.acos(x))),
     ('asin', _f1((x) => libm.asin(x))),
-    ('atan2', (L) {
-      L.push(f32(libm.atan2(L.checkNumber(1), L.checkNumber(2))));
-      return 1;
-    }),
+    (
+      'atan2',
+      (L) {
+        L.push(f32(libm.atan2(L.checkNumber(1), L.checkNumber(2))));
+        return 1;
+      },
+    ),
     ('atan', _f1((x) => libm.atan(x))),
     ('ceil', _f1((x) => x.ceilToDouble())),
     ('cosh', _f1(_cosh)),

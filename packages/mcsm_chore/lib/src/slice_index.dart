@@ -101,7 +101,11 @@ class SliceAgent {
 
   /// The value [manifestValueOrigin] names: [key]'s value in the entry's
   /// `localKeys` ([local]) or `keys`, then along [path] inside it.
-  Object manifestValue(String key, bool local, [List<Object?> path = const []]) {
+  Object manifestValue(
+    String key,
+    bool local, [
+    List<Object?> path = const [],
+  ]) {
     final j = json;
     Object? v = local
         ? ((j['localKeys']! as Map)[key]! as Map)['value']
@@ -112,6 +116,7 @@ class SliceAgent {
     if (v == null) throw StateError('no manifest value $name/$key$path');
     return v;
   }
+
   final JsonScan? _scan;
   final int _start, _end;
 
@@ -807,14 +812,12 @@ class SliceIndex {
   }
 
   /// The cache key a loaded chore is held under, or null.
-  String? snapKeyOfChore(ChoreData c) => (_choreKeys ??= {
-    for (final e in _chores.entries) ?e.value: e.key,
-  })[c];
+  String? snapKeyOfChore(ChoreData c) =>
+      (_choreKeys ??= {for (final e in _chores.entries) ?e.value: e.key})[c];
 
   /// The cache key a loaded clip is held under, or null.
-  String? snapKeyOfClip(Clip c) => (_clipKeys ??= {
-    for (final e in _clips.entries) ?e.value: e.key,
-  })[c];
+  String? snapKeyOfClip(Clip c) =>
+      (_clipKeys ??= {for (final e in _clips.entries) ?e.value: e.key})[c];
 
   /// The stem a loaded skeleton is held under, or null.
   String? snapKeyOfSkeleton(SkeletonData s) => (_skeletonKeys ??= {

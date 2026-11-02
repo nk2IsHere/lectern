@@ -66,10 +66,20 @@ extern "C" {
         progress_cb: *const c_void,
         user_data: *mut c_void,
     ) -> c_int;
-    fn stb_vorbis_open_memory(data: *const u8, len: c_int, error: *mut c_int, alloc: *const c_void) -> *mut StbVorbis;
+    fn stb_vorbis_open_memory(
+        data: *const u8,
+        len: c_int,
+        error: *mut c_int,
+        alloc: *const c_void,
+    ) -> *mut StbVorbis;
     fn stb_vorbis_get_info(f: *mut StbVorbis) -> VorbisInfo;
     fn stb_vorbis_stream_length_in_samples(f: *mut StbVorbis) -> c_uint;
-    fn stb_vorbis_get_samples_float_interleaved(f: *mut StbVorbis, channels: c_int, buffer: *mut f32, num_floats: c_int) -> c_int;
+    fn stb_vorbis_get_samples_float_interleaved(
+        f: *mut StbVorbis,
+        channels: c_int,
+        buffer: *mut f32,
+        num_floats: c_int,
+    ) -> c_int;
     fn stb_vorbis_seek(f: *mut StbVorbis, sample_number: c_uint) -> c_int;
     fn stb_vorbis_close(f: *mut StbVorbis);
     fn free(p: *mut c_void);
@@ -108,13 +118,26 @@ pub fn decode_mp3(data: &[u8]) -> Option<Pcm> {
         header: [0; 4],
         reserv_buf: [0; 511],
     });
-    let mut info =
-        Mp3Info { buffer: std::ptr::null_mut(), samples: 0, channels: 0, hz: 0, layer: 0, avg_bitrate_kbps: 0 };
+    let mut info = Mp3Info {
+        buffer: std::ptr::null_mut(),
+        samples: 0,
+        channels: 0,
+        hz: 0,
+        layer: 0,
+        avg_bitrate_kbps: 0,
+    };
     // SAFETY: `dec` and `info` are valid, writable and laid out as
     // minimp3's mp3dec_t and mp3dec_file_info_t; `data` is read within its
     // length; no progress callback.
     let r = unsafe {
-        mp3dec_load_buf(&mut *dec, data.as_ptr(), data.len(), &mut info, std::ptr::null(), std::ptr::null_mut())
+        mp3dec_load_buf(
+            &mut *dec,
+            data.as_ptr(),
+            data.len(),
+            &mut info,
+            std::ptr::null(),
+            std::ptr::null_mut(),
+        )
     };
     let buffer = info.buffer;
     let pcm = if r != 0 || buffer.is_null() || info.channels <= 0 {
@@ -154,12 +177,20 @@ impl Vorbis {
         let mut err: c_int = 0;
         // SAFETY: stb_vorbis reads `len` bytes of `data`, which the decoder
         // owns (`_data`) and never moves (a boxed slice) until it closes.
-        let v = NonNull::new(unsafe { stb_vorbis_open_memory(data.as_ptr(), len, &mut err, std::ptr::null()) })?;
+        let v = NonNull::new(unsafe {
+            stb_vorbis_open_memory(data.as_ptr(), len, &mut err, std::ptr::null())
+        })?;
         // SAFETY: `v` is an open decoder.
         let info = unsafe { stb_vorbis_get_info(v.as_ptr()) };
         // SAFETY: as above.
         let total = unsafe { stb_vorbis_stream_length_in_samples(v.as_ptr()) } as i64;
-        Some(Vorbis { v, _data: data, channels: info.channels, rate: info.sample_rate as i32, total })
+        Some(Vorbis {
+            v,
+            _data: data,
+            channels: info.channels,
+            rate: info.sample_rate as i32,
+            total,
+        })
     }
 
     /// Decodes up to `out.len() / channels` frames into `out` (interleaved
@@ -167,8 +198,15 @@ impl Vorbis {
     pub fn read(&mut self, out: &mut [f32]) -> i64 {
         let floats = c_int::try_from(out.len()).unwrap_or(c_int::MAX);
         // SAFETY: `v` is open and `out` has room for `floats` floats.
-        unsafe { stb_vorbis_get_samples_float_interleaved(self.v.as_ptr(), self.channels, out.as_mut_ptr(), floats) }
-            .max(0) as i64
+        unsafe {
+            stb_vorbis_get_samples_float_interleaved(
+                self.v.as_ptr(),
+                self.channels,
+                out.as_mut_ptr(),
+                floats,
+            )
+        }
+        .max(0) as i64
     }
 
     pub fn seek(&mut self, frame: i64) {
@@ -200,7 +238,12 @@ pub fn decode_ogg(data: &[u8]) -> Option<Pcm> {
         got += n;
     }
     buf.truncate((got * ch) as usize);
-    Some(Pcm { samples: buf, frames: got, channels: v.channels, rate: v.rate })
+    Some(Pcm {
+        samples: buf,
+        frames: got,
+        channels: v.channels,
+        rate: v.rate,
+    })
 }
 
 /// A whole file (.ogg, or .mp3 by its extension), or None when it can't be

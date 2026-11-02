@@ -6,7 +6,12 @@ use super::codec::Pcm;
 fn load(path: &str) -> Option<Pcm> {
     let name = path.rsplit('/').next()?;
     let n: i64 = name.strip_suffix(".pcm")?.parse().ok()?;
-    Some(Pcm { samples: (0..n).map(|i| i as f32).collect(), frames: n, channels: 1, rate: 48000 })
+    Some(Pcm {
+        samples: (0..n).map(|i| i as f32).collect(),
+        frames: n,
+        channels: 1,
+        rate: 48000,
+    })
 }
 
 // One test: the cache is process-wide.
@@ -102,7 +107,11 @@ fn stream_prefetch_serves_the_decoded_samples() {
         }
         std::thread::sleep(std::time::Duration::from_millis(100));
         let mut out = vec![0f32; 2048];
-        assert_eq!(s.read(&mut out, 48000, 1024), 1024, "before_open {before_open}");
+        assert_eq!(
+            s.read(&mut out, 48000, 1024),
+            1024,
+            "before_open {before_open}"
+        );
         assert_eq!(s.take_missing(), 0, "before_open {before_open}");
         assert_eq!(&out[..], &whole.samples[48000 * 2..(48000 + 1024) * 2]);
     }

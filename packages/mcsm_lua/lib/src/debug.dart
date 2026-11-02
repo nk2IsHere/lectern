@@ -93,7 +93,9 @@ String _kname(LuaProto p, int pc, int c) {
     case Op.GETTABUP:
     case Op.GETTABLE:
       final t = argB(i);
-      final vn = opOf(i) == Op.GETTABLE ? p.localName(t + 1, pc) : _upvalName(p, t);
+      final vn = opOf(i) == Op.GETTABLE
+          ? p.localName(t + 1, pc)
+          : _upvalName(p, t);
       final name = _kname(p, pc, argC(i));
       return (vn == '_ENV' ? 'global' : 'field', name);
     case Op.GETUPVAL:
@@ -287,7 +289,8 @@ String? _findField(Object? t, Object? obj, int level) {
 }
 
 /// `pushglobalfuncname`.
-String? globalFuncName(LuaThread L, Object? f) => _findField(L.vm.globals, f, 2);
+String? globalFuncName(LuaThread L, Object? f) =>
+    _findField(L.vm.globals, f, 2);
 
 /// `luaL_argerror`.
 Never argErrorImpl(LuaThread L, int narg, String extramsg) {

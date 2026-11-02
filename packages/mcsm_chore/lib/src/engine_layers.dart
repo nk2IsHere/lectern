@@ -116,7 +116,9 @@ class _Layer {
   ) {
     final key = '$_textureMark${c.kind}:${c.crc}';
     final f = c.floats;
-    propOps[key] ??= f != null ? const _FloatValues() : const StepOps<Object?>();
+    propOps[key] ??= f != null
+        ? const _FloatValues()
+        : const StepOps<Object?>();
     props
         .putIfAbsent(key, () => [])
         .add(
@@ -613,7 +615,6 @@ void registerEngineSnap(SnapRegistry reg) {
         w.ref(o._sk);
         w.ref(o._values);
       },
-      make: (r) =>
-          _JointMap(r.ref<SkeletonData>(), r.ref<List<JointValue>>()),
+      make: (r) => _JointMap(r.ref<SkeletonData>(), r.ref<List<JointValue>>()),
     );
 }

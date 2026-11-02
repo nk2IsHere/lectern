@@ -33,7 +33,10 @@ pub struct StartError {
 }
 
 fn fail(code: i32, message: impl std::fmt::Display) -> StartError {
-    StartError { code, message: message.to_string() }
+    StartError {
+        code,
+        message: message.to_string(),
+    }
 }
 
 /// The declick fade's length: 10 ms at 48 kHz.
@@ -90,7 +93,11 @@ impl Declick {
         }
         let step = 1.0 / RAMP_FRAMES as f32;
         for frame in out.chunks_exact_mut(2) {
-            self.gain = if closing { (self.gain - step).max(0.0) } else { (self.gain + step).min(1.0) };
+            self.gain = if closing {
+                (self.gain - step).max(0.0)
+            } else {
+                (self.gain + step).min(1.0)
+            };
             frame[0] *= self.gain;
             frame[1] *= self.gain;
         }
@@ -138,7 +145,9 @@ impl Device {
     /// allows it.
     pub fn start<R: Render>(mut render: Box<R>, period: u32) -> Result<Device, StartError> {
         let host = cpal::default_host();
-        let device = host.default_output_device().ok_or_else(|| fail(-1, "no default output device"))?;
+        let device = host
+            .default_output_device()
+            .ok_or_else(|| fail(-1, "no default output device"))?;
         // The buffer as asked when the device's range holds it; else the
         // device's own (the render takes any length).
         let fits = device.supported_output_configs().is_ok_and(|mut cs| {
@@ -150,9 +159,16 @@ impl Device {
         let config = StreamConfig {
             channels: 2,
             sample_rate: 48000,
-            buffer_size: if fits { BufferSize::Fixed(period) } else { BufferSize::Default },
+            buffer_size: if fits {
+                BufferSize::Fixed(period)
+            } else {
+                BufferSize::Default
+            },
         };
-        let gate = Arc::new(Gate { closing: AtomicBool::new(false), silent: AtomicBool::new(false) });
+        let gate = Arc::new(Gate {
+            closing: AtomicBool::new(false),
+            silent: AtomicBool::new(false),
+        });
         let cb_gate = gate.clone();
         let mut declick = Declick::new();
         let stream = device
@@ -183,15 +199,22 @@ impl Device {
             // that lives for the whole program.
             unsafe { atexit(fade_all_at_exit) };
         });
-        LIVE.lock().unwrap_or_else(|e| e.into_inner()).push(gate.clone());
-        Ok(Device { stream: Some(stream), gate })
+        LIVE.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(gate.clone());
+        Ok(Device {
+            stream: Some(stream),
+            gate,
+        })
     }
 }
 
 impl Drop for Device {
     fn drop(&mut self) {
         self.gate.fade_out();
-        LIVE.lock().unwrap_or_else(|e| e.into_inner()).retain(|g| !Arc::ptr_eq(g, &self.gate));
+        LIVE.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|g| !Arc::ptr_eq(g, &self.gate));
         drop(self.stream.take());
     }
 }
@@ -224,7 +247,11 @@ mod tests {
         let mut out = vec![1.0f32; 2 * 256];
         assert!(!d.apply(&mut out, true));
         assert!(out[0] < 1.0 && out[0] > 0.99);
-        assert!(out.chunks_exact(2).collect::<Vec<_>>().windows(2).all(|w| w[0][0] >= w[1][0]));
+        assert!(out
+            .chunks_exact(2)
+            .collect::<Vec<_>>()
+            .windows(2)
+            .all(|w| w[0][0] >= w[1][0]));
         let mut rest = vec![1.0f32; 2 * 256];
         assert!(d.apply(&mut rest, true));
         assert!(rest[2 * 230..].iter().all(|&s| s == 0.0));

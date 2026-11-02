@@ -109,7 +109,10 @@ void main() {
     final (a, bootA) = _vm();
     final (old, bootOld) = _vm();
     old.call(
-      old.load(Uint8List.fromList(utf8.encode('function f() return print end')), '=old'),
+      old.load(
+        Uint8List.fromList(utf8.encode('function f() return print end')),
+        '=old',
+      ),
       const [],
     );
     // A cache of the current state still holding the closed one's function.

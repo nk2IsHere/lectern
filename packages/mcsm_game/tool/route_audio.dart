@@ -137,9 +137,8 @@ Future<void> main(List<String> args) async {
     audio.banks,
     _Recorder(out),
     symbols: audio.symbols,
-    log: (m) => stderr.writeln(
-      'problem ${g.runtime.time.toStringAsFixed(3)} $m',
-    ),
+    log: (m) =>
+        stderr.writeln('problem ${g.runtime.time.toStringAsFixed(3)} $m'),
     agentLive: (a) => g.scenes.findAgent(a)?.alive ?? false,
     entryLive: g.scenes.isLive,
     scenes: _Scenes(g),

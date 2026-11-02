@@ -25,7 +25,10 @@ struct Sinks {
     file: Option<File>,
 }
 
-static SINKS: Mutex<Sinks> = Mutex::new(Sinks { subs: Vec::new(), file: None });
+static SINKS: Mutex<Sinks> = Mutex::new(Sinks {
+    subs: Vec::new(),
+    file: None,
+});
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 
 fn sinks() -> MutexGuard<'static, Sinks> {
@@ -138,18 +141,30 @@ unsafe extern "win64" fn on_chore_play(regs: *mut Registers, _: usize) {
     // SAFETY: the hook passes the live register block; at the entry rsp
     // points at the return address with the stack arguments above the
     // 32-byte home area: the 6th at [rsp+0x30].
-    let (chore, prio, ctrl) = unsafe { ((*regs).rcx as usize, (*regs).r9 as i32, (*regs).get_stack(6) as usize) };
+    let (chore, prio, ctrl) = unsafe {
+        (
+            (*regs).rcx as usize,
+            (*regs).r9 as i32,
+            (*regs).get_stack(6) as usize,
+        )
+    };
     let file = chore_name(chore);
     if let Some(f) = &file {
         playing().insert(ctrl, f.clone());
     }
-    emit(json!({"type": "chore_start", "file": file, "priority": prio, "controller": format!("{ctrl:#x}")}));
+    emit(
+        json!({"type": "chore_start", "file": file, "priority": prio, "controller": format!("{ctrl:#x}")}),
+    );
 }
 
 /// The controllers Chore::Play started, by address, with their chore's name.
 fn playing() -> MutexGuard<'static, std::collections::HashMap<usize, String>> {
-    static PLAYING: std::sync::OnceLock<Mutex<std::collections::HashMap<usize, String>>> = std::sync::OnceLock::new();
-    PLAYING.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
+    static PLAYING: std::sync::OnceLock<Mutex<std::collections::HashMap<usize, String>>> =
+        std::sync::OnceLock::new();
+    PLAYING
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
 }
 
 /// PlaybackController::Stop 0x140124570 and ::Kill 0x140124de0 (rcx = the
@@ -162,8 +177,12 @@ unsafe extern "win64" fn on_ctrl_stop(regs: *mut Registers, how: usize) {
     }
     // SAFETY: the hook passes the live register block.
     let ctrl = unsafe { (*regs).rcx as usize };
-    let Some(file) = playing().remove(&ctrl) else { return };
-    emit(json!({"type": "chore_end", "file": file, "how": if how == 1 { "kill" } else { "stop" }, "controller": format!("{ctrl:#x}")}));
+    let Some(file) = playing().remove(&ctrl) else {
+        return;
+    };
+    emit(
+        json!({"type": "chore_end", "file": file, "how": if how == 1 { "kill" } else { "stop" }, "controller": format!("{ctrl:#x}")}),
+    );
 }
 
 pub fn install() {
@@ -177,7 +196,16 @@ pub fn install() {
         // code, hooked from DllMain before the exe's entry point runs. The
         // callbacks may clobber xmm0 (ilhook's x64 trampoline gives them a
         // 16-byte home area), which none of these functions takes.
-        match unsafe { Hooker::new(addr, HookType::JmpBack(f), CallbackOption::None, user, HookFlags::empty()).hook() } {
+        match unsafe {
+            Hooker::new(
+                addr,
+                HookType::JmpBack(f),
+                CallbackOption::None,
+                user,
+                HookFlags::empty(),
+            )
+            .hook()
+        } {
             Ok(h) => {
                 std::mem::forget(h);
                 log::line(&format!("event hook {what} at {addr:#x}"));
@@ -205,8 +233,11 @@ static ORIG_START: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsi
 static ORIG_STOP: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 fn guid_map() -> MutexGuard<'static, std::collections::HashMap<usize, String>> {
-    static M: std::sync::OnceLock<Mutex<std::collections::HashMap<usize, String>>> = std::sync::OnceLock::new();
-    M.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
+    static M: std::sync::OnceLock<Mutex<std::collections::HashMap<usize, String>>> =
+        std::sync::OnceLock::new();
+    M.get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
 }
 
 fn guid_text(p: usize) -> Option<String> {
@@ -222,7 +253,8 @@ fn guid_text(p: usize) -> Option<String> {
 
 unsafe extern "system" fn fmod_get_event_by_id(this: usize, guid: usize, out: *mut usize) -> i32 {
     // SAFETY: the stored original import has this signature.
-    let f: unsafe extern "system" fn(usize, usize, *mut usize) -> i32 = unsafe { std::mem::transmute(ORIG_GET_EVENT.load(Ordering::SeqCst)) };
+    let f: unsafe extern "system" fn(usize, usize, *mut usize) -> i32 =
+        unsafe { std::mem::transmute(ORIG_GET_EVENT.load(Ordering::SeqCst)) };
     // SAFETY: the caller's arguments, unchanged.
     let r = unsafe { f(this, guid, out) };
     if r == 0 && !out.is_null() {
@@ -237,7 +269,8 @@ unsafe extern "system" fn fmod_get_event_by_id(this: usize, guid: usize, out: *m
 
 unsafe extern "system" fn fmod_create_instance(desc: usize, out: *mut usize) -> i32 {
     // SAFETY: the stored original import has this signature.
-    let f: unsafe extern "system" fn(usize, *mut usize) -> i32 = unsafe { std::mem::transmute(ORIG_CREATE.load(Ordering::SeqCst)) };
+    let f: unsafe extern "system" fn(usize, *mut usize) -> i32 =
+        unsafe { std::mem::transmute(ORIG_CREATE.load(Ordering::SeqCst)) };
     // SAFETY: the caller's arguments, unchanged.
     let r = unsafe { f(desc, out) };
     if r == 0 && !out.is_null() {
@@ -254,10 +287,13 @@ unsafe extern "system" fn fmod_create_instance(desc: usize, out: *mut usize) -> 
 unsafe extern "system" fn fmod_start(inst: usize) -> i32 {
     if ACTIVE.load(Ordering::Relaxed) {
         let guid = guid_map().get(&inst).cloned();
-        emit(json!({"type": "sound", "state": "start", "guid": guid, "inst": format!("{inst:#x}")}));
+        emit(
+            json!({"type": "sound", "state": "start", "guid": guid, "inst": format!("{inst:#x}")}),
+        );
     }
     // SAFETY: the stored original import has this signature.
-    let f: unsafe extern "system" fn(usize) -> i32 = unsafe { std::mem::transmute(ORIG_START.load(Ordering::SeqCst)) };
+    let f: unsafe extern "system" fn(usize) -> i32 =
+        unsafe { std::mem::transmute(ORIG_START.load(Ordering::SeqCst)) };
     // SAFETY: the caller's argument, unchanged.
     unsafe { f(inst) }
 }
@@ -265,10 +301,13 @@ unsafe extern "system" fn fmod_start(inst: usize) -> i32 {
 unsafe extern "system" fn fmod_stop(inst: usize, mode: u32) -> i32 {
     if ACTIVE.load(Ordering::Relaxed) {
         let guid = guid_map().get(&inst).cloned();
-        emit(json!({"type": "sound", "state": "stop", "mode": mode, "guid": guid, "inst": format!("{inst:#x}")}));
+        emit(
+            json!({"type": "sound", "state": "stop", "mode": mode, "guid": guid, "inst": format!("{inst:#x}")}),
+        );
     }
     // SAFETY: the stored original import has this signature.
-    let f: unsafe extern "system" fn(usize, u32) -> i32 = unsafe { std::mem::transmute(ORIG_STOP.load(Ordering::SeqCst)) };
+    let f: unsafe extern "system" fn(usize, u32) -> i32 =
+        unsafe { std::mem::transmute(ORIG_STOP.load(Ordering::SeqCst)) };
     // SAFETY: the caller's arguments, unchanged.
     unsafe { f(inst, mode) }
 }
@@ -282,14 +321,24 @@ unsafe extern "system" fn fmod_stop(inst: usize, mode: u32) -> i32 {
 /// scene loads when its first sounds matter.
 pub fn fmod(req: &Value, r: Reply) {
     let slots = [
-        (IAT_GET_EVENT_BY_ID, fmod_get_event_by_id as usize, &ORIG_GET_EVENT),
-        (IAT_CREATE_INSTANCE, fmod_create_instance as usize, &ORIG_CREATE),
+        (
+            IAT_GET_EVENT_BY_ID,
+            fmod_get_event_by_id as usize,
+            &ORIG_GET_EVENT,
+        ),
+        (
+            IAT_CREATE_INSTANCE,
+            fmod_create_instance as usize,
+            &ORIG_CREATE,
+        ),
         (IAT_START, fmod_start as usize, &ORIG_START),
         (IAT_STOP, fmod_stop as usize, &ORIG_STOP),
     ];
     if let Some(on) = req.get("on").and_then(Value::as_bool) {
         for (slot, new, orig) in slots {
-            let Some(cur) = exe::read_u64(slot).map(|v| v as usize) else { continue };
+            let Some(cur) = exe::read_u64(slot).map(|v| v as usize) else {
+                continue;
+            };
             if on && cur != new {
                 orig.store(cur, Ordering::SeqCst);
                 exe::write(slot, &new.to_le_bytes());
@@ -297,8 +346,13 @@ pub fn fmod(req: &Value, r: Reply) {
                 exe::write(slot, &orig.load(Ordering::SeqCst).to_le_bytes());
             }
         }
-        log::line(&format!("FMOD import hooks {}", if on { "on" } else { "off" }));
+        log::line(&format!(
+            "FMOD import hooks {}",
+            if on { "on" } else { "off" }
+        ));
     }
-    let hooked = slots.iter().all(|(slot, new, _)| exe::read_u64(*slot).map(|v| v as usize) == Some(*new));
+    let hooked = slots
+        .iter()
+        .all(|(slot, new, _)| exe::read_u64(*slot).map(|v| v as usize) == Some(*new));
     r.ok(json!({"hooked": hooked}))
 }

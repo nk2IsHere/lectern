@@ -691,11 +691,11 @@ final class _LookReads implements LookReads {
         kc.count,
         sc.count,
         value,
-      AgentLook.isTextureTransformKey(key)
-          ? _KeyRead.uvKey
-          : AgentLook.textureInstanceStem(key) != null
-          ? _KeyRead.instanceKey
-          : _KeyRead.otherKey,
+        AgentLook.isTextureTransformKey(key)
+            ? _KeyRead.uvKey
+            : AgentLook.textureInstanceStem(key) != null
+            ? _KeyRead.instanceKey
+            : _KeyRead.otherKey,
       ),
     );
   }

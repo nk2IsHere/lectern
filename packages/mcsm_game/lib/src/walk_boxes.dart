@@ -125,11 +125,13 @@ class WalkBoxes {
 
   void snapRead(SnapReader r) {
     final n = r.uint();
-    if (n != _t.length) throw SnapError('walk boxes $name: $n tris, not ${_t.length}');
+    if (n != _t.length)
+      throw SnapError('walk boxes $name: $n tris, not ${_t.length}');
     for (final t in _t) {
       t.flags = r.int_();
     }
   }
+
   int get vertCount => _v.length;
 
   /// Tri [i]'s footstep material (Footsteps2 reads it, 0x804ab1).

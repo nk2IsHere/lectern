@@ -63,5 +63,4 @@ bool glowEnabled(
   bool afterEffectsEnabled,
   Iterable<double> glow, {
   double bloomIntensity = 0,
-}) =>
-    afterEffectsEnabled && (bloomIntensity > 0 || glow.any((g) => g > 0));
+}) => afterEffectsEnabled && (bloomIntensity > 0 || glow.any((g) => g > 0));

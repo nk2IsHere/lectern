@@ -38,8 +38,13 @@ class AudioOutput implements AudioSink {
       block = 0 {
     _trace = trace == null
         ? null
-        : (File(trace)..parent.createSync(recursive: true)).openSync(mode: FileMode.write);
-    _poll = Timer.periodic(const Duration(milliseconds: 50), (_) => _pollNative());
+        : (File(
+            trace,
+          )..parent.createSync(recursive: true)).openSync(mode: FileMode.write);
+    _poll = Timer.periodic(
+      const Duration(milliseconds: 50),
+      (_) => _pollNative(),
+    );
   }
 
   /// FMOD 1.06's default DSP buffer: 1024 frames × 4 (O, the game's fmod.dll).
@@ -76,7 +81,9 @@ class AudioOutput implements AudioSink {
         problems.forEach(log ?? (_) {});
         return AudioOutput._native(e, log, trace);
       }
-      log?.call('native mixer: no output device (error $err); the Dart mixer plays');
+      log?.call(
+        'native mixer: no output device (error $err); the Dart mixer plays',
+      );
       e.dispose();
     }
     // Throws when no device opens (the caller plays on silent).
@@ -104,14 +111,15 @@ class AudioOutput implements AudioSink {
 
   /// The model, parsed and written off this isolate (a function of its own:
   /// the closure sent must not capture [start]'s context).
-  static Future<(TransferableTypedData, Set<String>)> _nativeModel(String slice) =>
-      Isolate.run(() {
-        final audio = SliceAudio.load(slice);
-        return (
-          TransferableTypedData.fromList([nativeModelBlob(audio)]),
-          audio.mixer().problems,
-        );
-      });
+  static Future<(TransferableTypedData, Set<String>)> _nativeModel(
+    String slice,
+  ) => Isolate.run(() {
+    final audio = SliceAudio.load(slice);
+    return (
+      TransferableTypedData.fromList([nativeModelBlob(audio)]),
+      audio.mixer().problems,
+    );
+  });
 
   final PcmPushStream? _push;
   final RenderIsolate? _renderer;
@@ -138,13 +146,16 @@ class AudioOutput implements AudioSink {
       log?.call(p);
     }
     final lost = e.takeMissing();
-    if (lost > 0) log?.call('audio stream underrun: $lost frames not decoded in time');
+    if (lost > 0)
+      log?.call('audio stream underrun: $lost frames not decoded in time');
     for (final (wall, frames, us, gap) in e.takeStats()) {
       callbacks++;
       final late = us > frames * 1e6 / 48000;
       if (late) {
         lateCallbacks++;
-        log?.call('audio render: a $frames-frame callback took ${(us / 1000).toStringAsFixed(1)} ms');
+        log?.call(
+          'audio render: a $frames-frame callback took ${(us / 1000).toStringAsFixed(1)} ms',
+        );
       }
       if (_trace != null) {
         _traceBuf.writeln(
@@ -236,9 +247,12 @@ class AudioOutput implements AudioSink {
 /// is process-wide), each command goes to the render isolate's [port] at the
 /// frame [AudioOutput.command] picks, plus [delay].
 class RemoteAudioSink implements AudioSink {
-  RemoteAudioSink(SendPort this.port, this.stream, {double Function()? consumed})
-    : _consumed = consumed,
-      native = null;
+  RemoteAudioSink(
+    SendPort this.port,
+    this.stream, {
+    double Function()? consumed,
+  }) : _consumed = consumed,
+       native = null;
 
   /// Into the native mixer's command ring (its audio position read from it).
   RemoteAudioSink.native(NativeMixerPort this.native)
@@ -281,16 +295,19 @@ class RemoteAudioSink implements AudioSink {
   /// `MCSM_AUDIO_SESSION_FILE=<file>` (dev): every command with the frame
   /// it was posted for, as a capture's `audio_session.jsonl` (mcsm_audio
   /// tool/session_levels.dart replays it), from a real-time run.
-  static final RandomAccessFile? _session = switch (Platform.environment['MCSM_AUDIO_SESSION_FILE']) {
-    final String p => File(p).openSync(mode: FileMode.write),
-    null => null,
-  };
+  static final RandomAccessFile? _session =
+      switch (Platform.environment['MCSM_AUDIO_SESSION_FILE']) {
+        final String p => File(p).openSync(mode: FileMode.write),
+        null => null,
+      };
 
   @override
   void command(AudioCommand c, {double? at}) {
     final f = AudioOutput.commandFrame(consumed() + delay);
     if (f > _last) _last = f;
-    _session?.writeStringSync('${jsonEncode({'f': _last, 't': ?at, 'c': commandToJson(c)})}\n');
+    _session?.writeStringSync(
+      '${jsonEncode({'f': _last, 't': ?at, 'c': commandToJson(c)})}\n',
+    );
     if (native case final n?) {
       _post
         ..reset()

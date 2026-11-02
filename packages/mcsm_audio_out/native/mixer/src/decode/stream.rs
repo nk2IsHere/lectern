@@ -75,7 +75,10 @@ struct Opened {
     feeder: bool,
 }
 
-static OPENED: Mutex<Opened> = Mutex::new(Opened { new: Vec::new(), feeder: false });
+static OPENED: Mutex<Opened> = Mutex::new(Opened {
+    new: Vec::new(),
+    feeder: false,
+});
 
 /// The feeder's own part of a stream.
 struct Fed {
@@ -97,7 +100,11 @@ fn feeder() {
         {
             let mut o = OPENED.lock().unwrap_or_else(|e| e.into_inner());
             for s in o.new.drain(..) {
-                list.push(Fed { s, v: None, dec_pos: 0 });
+                list.push(Fed {
+                    s,
+                    v: None,
+                    dec_pos: 0,
+                });
             }
         }
         list.retain(|f| !f.s.lock().closed);
@@ -136,7 +143,11 @@ fn init(f: &mut Fed) -> bool {
     let ring = vec![0f32; (cap * ch) as usize];
     let mut s = f.s.lock();
     // A prefetch made while opening: the ring starts there.
-    let start = if s.cue_at > got && s.cue_at < total { s.cue_at } else { got };
+    let start = if s.cue_at > got && s.cue_at < total {
+        s.cue_at
+    } else {
+        got
+    };
     if start != got {
         v.seek(start);
     }
@@ -232,11 +243,20 @@ impl Stream {
         let s = Arc::new(Shared {
             path: path.to_string(),
             head_seconds,
-            inner: Mutex::new(Inner { seek_req: -1, miss_at: -1, ..Inner::default() }),
+            inner: Mutex::new(Inner {
+                seek_req: -1,
+                miss_at: -1,
+                ..Inner::default()
+            }),
         });
         let mut o = OPENED.lock().unwrap_or_else(|e| e.into_inner());
         o.new.push(s.clone());
-        if !o.feeder && std::thread::Builder::new().name("mcsm-stream-feeder".into()).spawn(feeder).is_ok() {
+        if !o.feeder
+            && std::thread::Builder::new()
+                .name("mcsm-stream-feeder".into())
+                .spawn(feeder)
+                .is_ok()
+        {
             o.feeder = true;
         }
         Stream(s)
@@ -282,7 +302,11 @@ impl Stream {
         }
         let end = frame + count;
         // The first frame the ring must hold next: past the head.
-        let need = if end > s.head_frames { frame.max(s.head_frames) } else { s.head_frames };
+        let need = if end > s.head_frames {
+            frame.max(s.head_frames)
+        } else {
+            s.head_frames
+        };
         if need < s.total {
             let slack = 4096;
             if need < s.base || need > s.base + s.filled + slack {
@@ -320,7 +344,10 @@ impl Stream {
         match s.state {
             0 => s.cue_at = frame,
             1 => {
-                if frame < s.head_frames || frame >= s.total || (frame >= s.base && frame <= s.base + s.filled) {
+                if frame < s.head_frames
+                    || frame >= s.total
+                    || (frame >= s.base && frame <= s.base + s.filled)
+                {
                     return;
                 }
                 s.seek_req = frame;
@@ -339,7 +366,9 @@ impl Stream {
             return false;
         }
         let last = (frame + 2048).min(s.total) - 1;
-        let have = |f: i64| f >= s.total || (f >= 0 && f < s.head_frames) || (f >= s.base && f < s.base + s.filled);
+        let have = |f: i64| {
+            f >= s.total || (f >= 0 && f < s.head_frames) || (f >= s.base && f < s.base + s.filled)
+        };
         have(frame) && have(last)
     }
 

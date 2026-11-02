@@ -38,8 +38,10 @@ class LuaSnapState {
 /// state along.
 class LuaSnapEnv {
   /// The writer's: [current], and the owner's [closed] states.
-  LuaSnapEnv.writer(LuaSnapState current, {List<LuaSnapState> closed = const []})
-    : _states = [current, ...closed];
+  LuaSnapEnv.writer(
+    LuaSnapState current, {
+    List<LuaSnapState> closed = const [],
+  }) : _states = [current, ...closed];
 
   /// The reader's: [current].
   LuaSnapEnv.reader(LuaSnapState current) : _states = [current];
@@ -302,8 +304,7 @@ void registerLuaSnap(SnapRegistry reg) {
       },
       write: (w, o) {
         // A boot io handle keeps the fresh state's payload.
-        final keep =
-            luaIsIoHandle(o.payload) && _envW(w)._index.containsKey(o);
+        final keep = luaIsIoHandle(o.payload) && _envW(w)._index.containsKey(o);
         w.boolean(keep);
         if (!keep) w.value(o.payload);
         w.ref(o.metatable);
@@ -436,7 +437,8 @@ void registerLuaSnap(SnapRegistry reg) {
       },
       read: (r, o) {
         void same(Object got, Object want, String what) {
-          if (!identical(got, want)) throw SnapError('$what is not the boot one');
+          if (!identical(got, want))
+            throw SnapError('$what is not the boot one');
         }
 
         same(r.ref<LuaTable>(), o.registry, 'the registry');

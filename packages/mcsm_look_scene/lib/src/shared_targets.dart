@@ -89,9 +89,7 @@ final _mipFiles = <String, int>{};
 /// [path]'s PNG and its [count] shipped mip PNGs uploaded level by level.
 Future<gpu_src.Texture> _shippedChain(String path, int count) async {
   Future<(int, int, Uint8List)> rgba(String p) async {
-    final codec = await ui.instantiateImageCodec(
-      await File(p).readAsBytes(),
-    );
+    final codec = await ui.instantiateImageCodec(await File(p).readAsBytes());
     final image = (await codec.getNextFrame()).image;
     codec.dispose();
     try {

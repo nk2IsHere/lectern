@@ -38,8 +38,7 @@ void main() {
   /// A skinned node with two posed joints in a scene, updated once.
   (Scene, Node, Skin, List<Node>) skinned() {
     final j0 = Node(name: 'j0')
-      ..localTransform = (Matrix4.translationValues(1, 2, 3)
-        ..rotateY(0.3));
+      ..localTransform = (Matrix4.translationValues(1, 2, 3)..rotateY(0.3));
     final j1 = Node(name: 'j1')
       ..localTransform = (Matrix4.translationValues(-0.5, 0.25, 4)
         ..rotateX(-1.1)
@@ -102,10 +101,7 @@ void main() {
     scene.update(0);
     item.flushJoints();
     final want = joints[0].globalTransform * skin.inverseBindMatrices[0];
-    expect(
-      skin.debugJointMatrices!.sublist(0, 16),
-      (want as Matrix4).storage,
-    );
+    expect(skin.debugJointMatrices!.sublist(0, 16), (want as Matrix4).storage);
   });
 
   group('P36 joint pool', () {
@@ -186,7 +182,11 @@ void main() {
     for (var i = 0; i < 8; i++) {
       g.updatePositions(Float32List(9)..[0] = i.toDouble());
       final buffer = g.debugVertexStreams.first.buffer;
-      expect(seen.any((b) => identical(b, buffer)), isFalse, reason: 'write $i');
+      expect(
+        seen.any((b) => identical(b, buffer)),
+        isFalse,
+        reason: 'write $i',
+      );
       seen.add(buffer);
       pending.add(rendererSubmissions.record());
     }

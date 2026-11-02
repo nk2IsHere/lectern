@@ -295,10 +295,7 @@ class Chorus extends Dsp {
   }
 
   double _depthFrames(double depth) => _f32(
-    _f32(
-          _f32(_f32(_f32(mixRate * depth) * depth) * _c1e4) * _c1e3,
-        ) *
-        100,
+    _f32(_f32(_f32(_f32(mixRate * depth) * depth) * _c1e4) * _c1e3) * 100,
   );
 
   void _reset() {

@@ -4,8 +4,9 @@
 
 /// The core and the auxlib.
 const CORE: &[&str] = &[
-    "lapi", "lcode", "lctype", "ldebug", "ldo", "ldump", "lfunc", "lgc", "llex", "lmem", "lobject", "lopcodes",
-    "lparser", "lstate", "lstring", "ltable", "ltm", "lundump", "lvm", "lzio", "lauxlib",
+    "lapi", "lcode", "lctype", "ldebug", "ldo", "ldump", "lfunc", "lgc", "llex", "lmem", "lobject",
+    "lopcodes", "lparser", "lstate", "lstring", "ltable", "ltm", "lundump", "lvm", "lzio",
+    "lauxlib",
 ];
 
 fn main() {
@@ -13,7 +14,10 @@ fn main() {
     let lua = pkg.join("third_party/lua-5.2.3/src");
     let conf = pkg.join("src");
     println!("cargo:rerun-if-changed={}", lua.display());
-    println!("cargo:rerun-if-changed={}", conf.join("luaconf.h").display());
+    println!(
+        "cargo:rerun-if-changed={}",
+        conf.join("luaconf.h").display()
+    );
     // Miri runs no foreign code: the tests that would call Lua don't run
     // under it.
     if std::env::var_os("CARGO_CFG_MIRI").is_some() {

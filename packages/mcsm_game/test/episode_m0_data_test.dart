@@ -149,18 +149,21 @@ void main() {
                     l['scene'] == 'adv_forestStage.scene',
               )['t']!
               as double;
-      expect([
-        for (final l in s.runtime.log.lines)
-          if (l['type'] == 'warning' &&
-              (l['t']! as double) >= fsOpen &&
-              '${l['what']}'.contains('drives no agent'))
-            l['what'],
-      ], [
-        // S1's own data: the fire shear's obj_burningTreeFire* agents are
-        // in no scene, so the exe's idle drives nothing either.
-        'group_burningTree: Walk Animation - Idle '
-            'adv_wilderness_burningTree_fireShear.chore drives no agent',
-      ]);
+      expect(
+        [
+          for (final l in s.runtime.log.lines)
+            if (l['type'] == 'warning' &&
+                (l['t']! as double) >= fsOpen &&
+                '${l['what']}'.contains('drives no agent'))
+              l['what'],
+        ],
+        [
+          // S1's own data: the fire shear's obj_burningTreeFire* agents are
+          // in no scene, so the exe's idle drives nothing either.
+          'group_burningTree: Walk Animation - Idle '
+              'adv_wilderness_burningTree_fireShear.chore drives no agent',
+        ],
+      );
       expect(headDragonVisible, isTrue);
       expect(skyFill, closeTo(0.70, 1e-6));
     },

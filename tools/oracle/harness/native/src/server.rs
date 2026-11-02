@@ -18,24 +18,31 @@ pub const DEFAULT_PORT: u16 = 7878;
 static NEXT_CONN: AtomicU64 = AtomicU64::new(1);
 
 pub fn port() -> u16 {
-    std::env::var("MCSM_HARNESS_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(DEFAULT_PORT)
+    std::env::var("MCSM_HARNESS_PORT")
+        .ok()
+        .and_then(|p| p.parse().ok())
+        .unwrap_or(DEFAULT_PORT)
 }
 
 pub fn start() {
     let port = port();
-    let r = thread::Builder::new().name("harness-server".into()).spawn(move || {
-        let listener = match TcpListener::bind(("127.0.0.1", port)) {
-            Ok(l) => l,
-            Err(e) => {
-                log::line(&format!("listen 127.0.0.1:{port} failed: {e}"));
-                return;
+    let r = thread::Builder::new()
+        .name("harness-server".into())
+        .spawn(move || {
+            let listener = match TcpListener::bind(("127.0.0.1", port)) {
+                Ok(l) => l,
+                Err(e) => {
+                    log::line(&format!("listen 127.0.0.1:{port} failed: {e}"));
+                    return;
+                }
+            };
+            log::line(&format!("listening on 127.0.0.1:{port}"));
+            for s in listener.incoming().flatten() {
+                let _ = thread::Builder::new()
+                    .name("harness-conn".into())
+                    .spawn(move || serve(s));
             }
-        };
-        log::line(&format!("listening on 127.0.0.1:{port}"));
-        for s in listener.incoming().flatten() {
-            let _ = thread::Builder::new().name("harness-conn".into()).spawn(move || serve(s));
-        }
-    });
+        });
     if let Err(e) = r {
         log::line(&format!("server thread failed: {e}"));
     }
@@ -45,10 +52,15 @@ fn serve(stream: TcpStream) {
     let conn = NEXT_CONN.fetch_add(1, Ordering::Relaxed);
     let _ = stream.set_nodelay(true);
     let (tx, rx) = unbounded::<String>();
-    let Ok(mut w) = stream.try_clone() else { return };
+    let Ok(mut w) = stream.try_clone() else {
+        return;
+    };
     let writer = thread::spawn(move || {
         for line in rx {
-            if w.write_all(line.as_bytes()).and_then(|_| w.write_all(b"\n")).is_err() {
+            if w.write_all(line.as_bytes())
+                .and_then(|_| w.write_all(b"\n"))
+                .is_err()
+            {
                 break;
             }
         }
@@ -71,7 +83,9 @@ fn serve(stream: TcpStream) {
         let req: Value = match serde_json::from_str(line) {
             Ok(v) => v,
             Err(e) => {
-                let _ = tx.send(json!({"id": null, "ok": false, "error": format!("bad json: {e}")}).to_string());
+                let _ = tx.send(
+                    json!({"id": null, "ok": false, "error": format!("bad json: {e}")}).to_string(),
+                );
                 continue;
             }
         };

@@ -25,7 +25,9 @@ static TABLE: OnceLock<Vec<f32>> = OnceLock::new();
 fn table() -> &'static [f32] {
     TABLE.get_or_init(|| {
         let half_pi = f(std::f64::consts::PI / 2.0);
-        (0..8192).map(|i| cos(f(f(i as f64 * half_pi) * (1.0 / 8192.0))) as f32).collect()
+        (0..8192)
+            .map(|i| cos(f(f(i as f64 * half_pi) * (1.0 / 8192.0))) as f32)
+            .collect()
     })
 }
 

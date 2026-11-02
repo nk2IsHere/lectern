@@ -541,8 +541,7 @@ GameAgent? pickAt(
       if (!a.alive || a.hidden || identical(a, cam)) continue;
       final box = selectableBox(s, a);
       if (box == null) continue;
-      if (selectableOnly &&
-          s.propsOf(a).get(_gameSelectable)?.value != true) {
+      if (selectableOnly && s.propsOf(a).get(_gameSelectable)?.value != true) {
         continue;
       }
       final t = rayBox(a, box, cp, dir);

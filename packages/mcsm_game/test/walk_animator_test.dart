@@ -331,8 +331,10 @@ void main() {
       f.session.runtime.engine.playing.map((c) => c.controller),
       contains(same(idle.controller)),
     );
-    f.run('local c = AgentGetWalkAnimatorIdleController("Walker") '
-        'rec(tostring(c ~= nil), tostring(ControllerIsPlaying(c)))');
+    f.run(
+      'local c = AgentGetWalkAnimatorIdleController("Walker") '
+      'rec(tostring(c ~= nil), tostring(ControllerIsPlaying(c)))',
+    );
     expect(f.out.last, 'true false');
     f.run('AgentHide("Walker", false)');
     expect(identical(w.baseLayers[key], idle), isTrue);

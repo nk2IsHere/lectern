@@ -106,11 +106,16 @@ fn call(name: &str, push: impl FnOnce(LuaState) -> Result<i32, String>) -> Resul
         })();
         exe::lua_settop(l, top);
         let text = r?;
-        let v: Value = serde_json::from_str(&text).map_err(|e| format!("bad JSON from harness.lua ({e}): {text}"))?;
+        let v: Value = serde_json::from_str(&text)
+            .map_err(|e| format!("bad JSON from harness.lua ({e}): {text}"))?;
         if v.get("ok").and_then(Value::as_bool) == Some(true) {
             Ok(v.get("result").cloned().unwrap_or(Value::Null))
         } else {
-            Err(v.get("error").and_then(Value::as_str).unwrap_or("error").to_string())
+            Err(v
+                .get("error")
+                .and_then(Value::as_str)
+                .unwrap_or("error")
+                .to_string())
         }
     }
 }
@@ -137,7 +142,11 @@ pub fn truthy(expr: &str) -> Result<Option<Value>, String> {
         push_str(l, expr);
         Ok(1)
     })?;
-    Ok(if v.is_null() || v == Value::Bool(false) { None } else { Some(v) })
+    Ok(if v.is_null() || v == Value::Bool(false) {
+        None
+    } else {
+        Some(v)
+    })
 }
 
 /// Calls H.<name> with JSON arguments (passed to Lua as one JSON text that

@@ -20,7 +20,8 @@ class _Loader {
   final int sizeT;
   int pos = 0;
 
-  Never error(String why) => throw LuaLoadError('$name: $why precompiled chunk');
+  Never error(String why) =>
+      throw LuaLoadError('$name: $why precompiled chunk');
 
   void need(int n) {
     if (pos + n > b.length) error('truncated');

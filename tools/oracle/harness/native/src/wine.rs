@@ -13,7 +13,8 @@
 use windows::core::{s, w};
 use windows::Win32::Foundation::EXCEPTION_ACCESS_VIOLATION;
 use windows::Win32::System::Diagnostics::Debug::{
-    AddVectoredExceptionHandler, EXCEPTION_CONTINUE_EXECUTION, EXCEPTION_CONTINUE_SEARCH, EXCEPTION_POINTERS,
+    AddVectoredExceptionHandler, EXCEPTION_CONTINUE_EXECUTION, EXCEPTION_CONTINUE_SEARCH,
+    EXCEPTION_POINTERS,
 };
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 
@@ -25,7 +26,9 @@ static mut EXIT_THREAD: usize = 0;
 pub fn is_wine() -> bool {
     // SAFETY: looks up a module and an export by name; no calls through it.
     unsafe {
-        GetModuleHandleW(w!("ntdll.dll")).map(|m| GetProcAddress(m, s!("wine_get_version")).is_some()).unwrap_or(false)
+        GetModuleHandleW(w!("ntdll.dll"))
+            .map(|m| GetProcAddress(m, s!("wine_get_version")).is_some())
+            .unwrap_or(false)
     }
 }
 
@@ -36,8 +39,12 @@ pub fn install() {
     // SAFETY: kernel32's ExitThread export, stored once before the handler
     // that reads it is registered.
     unsafe {
-        let Ok(k) = GetModuleHandleW(w!("kernel32.dll")) else { return };
-        let Some(f) = GetProcAddress(k, s!("ExitThread")) else { return };
+        let Ok(k) = GetModuleHandleW(w!("kernel32.dll")) else {
+            return;
+        };
+        let Some(f) = GetProcAddress(k, s!("ExitThread")) else {
+            return;
+        };
         EXIT_THREAD = f as usize;
         AddVectoredExceptionHandler(1, Some(breakin_fault));
     }
@@ -71,7 +78,8 @@ unsafe extern "system" fn breakin_fault(ep: *mut EXCEPTION_POINTERS) -> i32 {
     }
     ctx.Esp = sp as u32;
     ctx.Eip = exit as u32;
-    log::line(&format!("wine: ended a debugger break-in thread that faulted at {addr:#x}"));
+    log::line(&format!(
+        "wine: ended a debugger break-in thread that faulted at {addr:#x}"
+    ));
     EXCEPTION_CONTINUE_EXECUTION
 }
-

@@ -212,11 +212,7 @@ void main() {
       SceneHide("logic", false)
       rec(ResourceGetName(SceneGetBottomScene()))
     ''');
-    expect(out2, [
-      'logic.scene copy.scene',
-      'true copy.scene',
-      'logic.scene',
-    ]);
+    expect(out2, ['logic.scene copy.scene', 'true copy.scene', 'logic.scene']);
   });
 
   test('opening a scene closes every scene and stops every dialog', () {

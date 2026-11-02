@@ -828,16 +828,14 @@ class LookBinding {
     // The corners go through scratch vectors (the same float32 steps as a
     // new Vector3 per corner; perf: 8 allocations per primitive per blended
     // agent each frame).
-    var lo = _depthLo..setValues(
-          double.infinity,
-          double.infinity,
-          double.infinity,
-        ),
-        hi = _depthHi..setValues(
-          double.negativeInfinity,
-          double.negativeInfinity,
-          double.negativeInfinity,
-        );
+    var lo = _depthLo
+          ..setValues(double.infinity, double.infinity, double.infinity),
+        hi = _depthHi
+          ..setValues(
+            double.negativeInfinity,
+            double.negativeInfinity,
+            double.negativeInfinity,
+          );
     final corner = _depthCorner, c = _depthPoint;
     var any = false;
     for (final n in nodes) {

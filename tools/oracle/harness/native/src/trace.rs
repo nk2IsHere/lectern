@@ -23,10 +23,16 @@ pub fn mark(what: &str) {
     if r.len() >= 1024 {
         r.pop_front();
     }
-    r.push_back(json!({"t": (t * 1e6).round() / 1e6, "what": what, "frame": exe::frame(), "tid": tid}));
+    r.push_back(
+        json!({"t": (t * 1e6).round() / 1e6, "what": what, "frame": exe::frame(), "tid": tid}),
+    );
 }
 
 pub fn take(_: &Value, r: Reply) {
-    let v: Vec<Value> = RING.lock().unwrap_or_else(|e| e.into_inner()).drain(..).collect();
+    let v: Vec<Value> = RING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .drain(..)
+        .collect();
     r.ok(json!(v));
 }

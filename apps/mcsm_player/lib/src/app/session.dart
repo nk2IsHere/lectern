@@ -444,8 +444,10 @@ class Session {
     await Scene.preload();
     // The backend Flutter GPU renders on (mcsm8 engines say: metal, vulkan
     // or gles), in the log once.
-    log('renderer: ${fsgpu.mcsmBackend ?? 'unknown (not an mcsm8 engine)'}, '
-        'engine features ${fsgpu.mcsmEngineFeatures}');
+    log(
+      'renderer: ${fsgpu.mcsmBackend ?? 'unknown (not an mcsm8 engine)'}, '
+      'engine features ${fsgpu.mcsmEngineFeatures}',
+    );
     final chosen = (
       route: route,
       script: script,

@@ -9,10 +9,12 @@ import 'package:telltale/telltale.dart';
 
 void main(List<String> args) {
   final a = args.where((x) => !x.startsWith('--')).toList();
-  final season = args
-      .where((x) => x.startsWith('--season='))
-      .map((x) => GameProfile.bySeason(x.substring(9)))
-      .firstOrNull ?? GameProfile.defaultSeason;
+  final season =
+      args
+          .where((x) => x.startsWith('--season='))
+          .map((x) => GameProfile.bySeason(x.substring(9)))
+          .firstOrNull ??
+      GameProfile.defaultSeason;
   final reg = MetaTypeRegistry.of(season);
   final bytes = File(a[0]).readAsBytesSync();
   final f = MetaFile.parse(MemoryByteSource(Uint8List.fromList(bytes)), reg);
@@ -30,7 +32,8 @@ void main(List<String> args) {
   g.entries.add((key, v));
   final out = f.toBytes();
   File(a[1]).writeAsBytesSync(out);
-  final back = MetaFile.parse(MemoryByteSource(out), reg).root as MetaPropertySet;
+  final back =
+      MetaFile.parse(MemoryByteSource(out), reg).root as MetaPropertySet;
   for (final g in back.groups) {
     for (final e in g.entries) {
       if (e.$1 == key) print('check ${g.typeName} ${e.$2}');

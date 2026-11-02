@@ -335,7 +335,8 @@ extension _ChoreGather on ChoreEngine {
         case ResourceKind.chore:
           final n = b.nested;
           if (n != null) {
-            final masks = _wantJoints &&
+            final masks =
+                _wantJoints &&
                 sk != null &&
                 !gm.drop &&
                 b.additiveMix < 1 - 1e-6;
@@ -465,7 +466,16 @@ extension _ChoreGather on ChoreEngine {
               final mw = weights?[j] ?? 1;
               if (mw <= 0) continue;
               final ew = w * mw;
-              f.add(jl, j, f.load(ChoreEngine._maskIdentity), pri, ew, am, true, ew);
+              f.add(
+                jl,
+                j,
+                f.load(ChoreEngine._maskIdentity),
+                pri,
+                ew,
+                am,
+                true,
+                ew,
+              );
             }
           }
         }
@@ -522,7 +532,9 @@ extension _ChoreGather on ChoreEngine {
               }
               continue;
             }
-            final to = ChoreEngine._isTransient(c) ? layer.transient : layer.mover;
+            final to = ChoreEngine._isTransient(c)
+                ? layer.transient
+                : layer.mover;
             if (!c.additive) {
               if (c.transformAt(b.time) case final v?) {
                 to.add(

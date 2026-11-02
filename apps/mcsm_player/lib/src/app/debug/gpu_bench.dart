@@ -36,7 +36,8 @@ List<String> _run(bundles.ShaderLibrary lib, int draws, int rounds) {
   // FullscreenVertex: vec2 position → v_uv. Fragments by binding count:
   // rgbm 1 texture; blur 1 texture + 1 block; prepare 2 textures + 1 block;
   // composite 5 textures.
-  final vertex = (baseShaderLibrary['FullscreenVertex'] as Object) as gpu.Shader;
+  final vertex =
+      (baseShaderLibrary['FullscreenVertex'] as Object) as gpu.Shader;
   final rgbm = lib['TtGlowRgbmFragment']!;
   final blur = lib['TtGlowBlurFragment']!;
   final prepare = lib['TtGlowPrepareFragment']!;
@@ -108,86 +109,122 @@ List<String> _run(bundles.ShaderLibrary lib, int draws, int rounds) {
       p.bindTexture(blurTex, textures[0], sampler: sampler);
       p.bindUniform(blurInfo, block);
     }, (p) => p.draw(6)),
-    _Case('indexed: bind index buffer + drawIndexed per draw', (p) {
-      p.bindPipeline(pRgbm);
-      p.bindVertexBuffer(vb);
-      p.bindTexture(rgbmTex, textures[0], sampler: sampler);
-    }, (p) {
-      p.bindIndexBuffer(ib, gpu.IndexType.int16);
-      p.drawIndexed(6);
-    }),
-    _Case('indexed, as flutter_scene calls it (dynamic, try/on)', (p) {
-      p.bindPipeline(pRgbm);
-      p.bindVertexBuffer(vb);
-      p.bindTexture(rgbmTex, textures[0], sampler: sampler);
-    }, (p) {
-      try {
-        (p as dynamic).bindIndexBuffer(ib, gpu.IndexType.int16);
-      } on NoSuchMethodError {
-        (p as dynamic).bindIndexBuffer(ib, gpu.IndexType.int16, 6);
-      }
-      try {
-        (p as dynamic).drawIndexed(6);
-      } on NoSuchMethodError {
-        (p as dynamic).draw();
-      }
-    }),
-    _Case('+ vertex buffer per draw (1 texture)', (p) {
-      p.bindPipeline(pRgbm);
-      p.bindTexture(rgbmTex, textures[0], sampler: sampler);
-    }, (p) {
-      p.bindVertexBuffer(vb);
-      p.draw(6);
-    }),
-    _Case('+ 1 texture bind per draw', (p) {
-      p.bindPipeline(pRgbm);
-    }, (p) {
-      p.bindVertexBuffer(vb);
-      p.bindTexture(rgbmTex, textures[0], sampler: sampler);
-      p.draw(6);
-    }),
-    _Case('+ 5 texture binds per draw', (p) {
-      p.bindPipeline(pComposite);
-    }, (p) {
-      p.bindVertexBuffer(vb);
-      bindComposite(p);
-      p.draw(6);
-    }),
-    _Case('+ 5 texture binds per draw, uncached slots', (p) {
-      p.bindPipeline(pComposite);
-    }, (p) {
-      p.bindVertexBuffer(vb);
-      for (var i = 0; i < 5; i++) {
-        tex(p, composite, compositeNames[i], i);
-      }
-      p.draw(6);
-    }),
-    _Case('+ 1 texture + 1 block bind per draw', (p) {
-      p.bindPipeline(pBlur);
-    }, (p) {
-      p.bindVertexBuffer(vb);
-      p.bindTexture(blurTex, textures[0], sampler: sampler);
-      p.bindUniform(blurInfo, block);
-      p.draw(6);
-    }),
-    _Case('+ clearBindings, 5 texture binds per draw', (p) {
-      p.bindPipeline(pComposite);
-    }, (p) {
-      p.clearBindings();
-      p.bindVertexBuffer(vb);
-      bindComposite(p);
-      p.draw(6);
-    }),
-    _Case('pipeline switch per draw (rgbm, blur alternating)', (p) {
-      p.bindVertexBuffer(vb);
-      p.bindTexture(rgbmTex, textures[0], sampler: sampler);
-      p.bindTexture(blurTex, textures[0], sampler: sampler);
-      p.bindUniform(blurInfo, block);
-    }, (p) {
-      _flip = !_flip;
-      p.bindPipeline(_flip ? pRgbm : pBlur);
-      p.draw(6);
-    }),
+    _Case(
+      'indexed: bind index buffer + drawIndexed per draw',
+      (p) {
+        p.bindPipeline(pRgbm);
+        p.bindVertexBuffer(vb);
+        p.bindTexture(rgbmTex, textures[0], sampler: sampler);
+      },
+      (p) {
+        p.bindIndexBuffer(ib, gpu.IndexType.int16);
+        p.drawIndexed(6);
+      },
+    ),
+    _Case(
+      'indexed, as flutter_scene calls it (dynamic, try/on)',
+      (p) {
+        p.bindPipeline(pRgbm);
+        p.bindVertexBuffer(vb);
+        p.bindTexture(rgbmTex, textures[0], sampler: sampler);
+      },
+      (p) {
+        try {
+          (p as dynamic).bindIndexBuffer(ib, gpu.IndexType.int16);
+        } on NoSuchMethodError {
+          (p as dynamic).bindIndexBuffer(ib, gpu.IndexType.int16, 6);
+        }
+        try {
+          (p as dynamic).drawIndexed(6);
+        } on NoSuchMethodError {
+          (p as dynamic).draw();
+        }
+      },
+    ),
+    _Case(
+      '+ vertex buffer per draw (1 texture)',
+      (p) {
+        p.bindPipeline(pRgbm);
+        p.bindTexture(rgbmTex, textures[0], sampler: sampler);
+      },
+      (p) {
+        p.bindVertexBuffer(vb);
+        p.draw(6);
+      },
+    ),
+    _Case(
+      '+ 1 texture bind per draw',
+      (p) {
+        p.bindPipeline(pRgbm);
+      },
+      (p) {
+        p.bindVertexBuffer(vb);
+        p.bindTexture(rgbmTex, textures[0], sampler: sampler);
+        p.draw(6);
+      },
+    ),
+    _Case(
+      '+ 5 texture binds per draw',
+      (p) {
+        p.bindPipeline(pComposite);
+      },
+      (p) {
+        p.bindVertexBuffer(vb);
+        bindComposite(p);
+        p.draw(6);
+      },
+    ),
+    _Case(
+      '+ 5 texture binds per draw, uncached slots',
+      (p) {
+        p.bindPipeline(pComposite);
+      },
+      (p) {
+        p.bindVertexBuffer(vb);
+        for (var i = 0; i < 5; i++) {
+          tex(p, composite, compositeNames[i], i);
+        }
+        p.draw(6);
+      },
+    ),
+    _Case(
+      '+ 1 texture + 1 block bind per draw',
+      (p) {
+        p.bindPipeline(pBlur);
+      },
+      (p) {
+        p.bindVertexBuffer(vb);
+        p.bindTexture(blurTex, textures[0], sampler: sampler);
+        p.bindUniform(blurInfo, block);
+        p.draw(6);
+      },
+    ),
+    _Case(
+      '+ clearBindings, 5 texture binds per draw',
+      (p) {
+        p.bindPipeline(pComposite);
+      },
+      (p) {
+        p.clearBindings();
+        p.bindVertexBuffer(vb);
+        bindComposite(p);
+        p.draw(6);
+      },
+    ),
+    _Case(
+      'pipeline switch per draw (rgbm, blur alternating)',
+      (p) {
+        p.bindVertexBuffer(vb);
+        p.bindTexture(rgbmTex, textures[0], sampler: sampler);
+        p.bindTexture(blurTex, textures[0], sampler: sampler);
+        p.bindUniform(blurInfo, block);
+      },
+      (p) {
+        _flip = !_flip;
+        p.bindPipeline(_flip ? pRgbm : pBlur);
+        p.draw(6);
+      },
+    ),
   ];
   // Unused pipelines still compile (warm the library's cache).
   pPrepare.hashCode;

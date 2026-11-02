@@ -119,9 +119,10 @@ class _RetainedOcclusion {
       return false;
     }
     final geometry = item.geometry;
-    if (!const {UnskinnedGeometry, MeshGeometry}.contains(
-          geometry.runtimeType,
-        ) ||
+    if (!const {
+          UnskinnedGeometry,
+          MeshGeometry,
+        }.contains(geometry.runtimeType) ||
         item.instanceTransforms != null ||
         hasMeshDrawSelector(item) ||
         m.depthAlphaMasked) {
@@ -171,15 +172,17 @@ class _RetainedOcclusion {
     final attributes = m.vertexAttributesFor(null);
     final vertexShader = geometry.vertexShader;
     geometry.useVertexAttributes(attributes);
-    final layout = geometry.instancedVertexLayoutFor(instanceSchema, attributes);
+    final layout = geometry.instancedVertexLayoutFor(
+      instanceSchema,
+      attributes,
+    );
     final pipeline = cachedRenderPipeline(vertexShader, fragment!, layout);
     if (pipeline == null) return false;
     final instanced =
         geometry.instancedVertexLayout != null &&
         geometry.bindsModelTransformInstance;
     final materialCull = m.renderCullMode;
-    final cullMode =
-        item.shadowDoubleSided || materialCull == gpu.CullMode.none
+    final cullMode = item.shadowDoubleSided || materialCull == gpu.CullMode.none
         ? gpu.CullMode.none
         : materialCull;
     final receives = shadows._receiving.contains(m);

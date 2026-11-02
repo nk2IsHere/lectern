@@ -144,8 +144,7 @@ class SliceSamples {
 
   /// A scene change: forgets the cached sources (playing ones stay with
   /// their instances; the native cache keeps what is still wanted).
-  void forgetCached() =>
-      _cache.removeWhere((_, s) => s is CachedPcmSource);
+  void forgetCached() => _cache.removeWhere((_, s) => s is CachedPcmSource);
 
   /// The render isolate's audio trace (`--profile`): each load, as a map.
   void Function(Map<String, Object?>)? trace;

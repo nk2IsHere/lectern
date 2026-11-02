@@ -370,11 +370,19 @@ impl<'a> Rd<'a> {
         let _method = self.i64();
         let map = if self.b() {
             let pts = self.list(|r| (r.f64(), r.f64()));
-            Some(PMap { x: pts.iter().map(|p| p.0).collect(), y: pts.iter().map(|p| p.1).collect() })
+            Some(PMap {
+                x: pts.iter().map(|p| p.0).collect(),
+                y: pts.iter().map(|p| p.1).collect(),
+            })
         } else {
             None
         };
-        let autos = self.list(|r| Auto { timeline: r.b(), guid: r.i32(), name: r.i32(), curve: r.curve() });
+        let autos = self.list(|r| Auto {
+            timeline: r.b(),
+            guid: r.i32(),
+            name: r.i32(),
+            curve: r.curve(),
+        });
         let mods = self.list(|r| Mod {
             kind: r.i32(),
             type_str: r.i32(),
@@ -388,7 +396,13 @@ impl<'a> Rd<'a> {
             decay: r.f64(),
             release: r.f64(),
         });
-        Prop { index, ty, map, autos, mods }
+        Prop {
+            index,
+            ty,
+            map,
+            autos,
+            mods,
+        }
     }
 
     fn bus(&mut self) -> Bus {
@@ -423,7 +437,17 @@ impl<'a> Rd<'a> {
             props: r.list(|r| r.prop()),
         });
         let props = self.list(|r| r.prop());
-        Bus { guid, kind, output, output_path, path, volume, layout, fx, props }
+        Bus {
+            guid,
+            kind,
+            output,
+            output_path,
+            path,
+            volume,
+            layout,
+            fx,
+            props,
+        }
     }
 
     fn inst(&mut self) -> Inst {
@@ -453,7 +477,11 @@ impl<'a> Rd<'a> {
             poly_behavior: self.i64(),
             play_mode: self.i64(),
             nested: if self.b() { Some(self.event()) } else { None },
-            stubs: self.list(|r| Stub { index: r.i64(), guid: r.i32(), initial: r.f64() }),
+            stubs: self.list(|r| Stub {
+                index: r.i64(),
+                guid: r.i32(),
+                initial: r.f64(),
+            }),
             entries: self.list(|r| (r.f64(), r.inst())),
         }
     }
@@ -477,12 +505,26 @@ impl<'a> Rd<'a> {
             max: r.f64(),
             def: r.f64(),
             kind: r.i32(),
-            sheets: r.list(|r| Sheet { start: r.f64(), length: r.f64(), inst: r.inst() }),
+            sheets: r.list(|r| Sheet {
+                start: r.f64(),
+                length: r.f64(),
+                inst: r.inst(),
+            }),
         });
-        let place = self.list(|r| Placement { start: r.i64(), length: r.i64(), timelocked: r.b(), inst: r.inst() });
+        let place = self.list(|r| Placement {
+            start: r.i64(),
+            length: r.i64(),
+            timelocked: r.b(),
+            inst: r.inst(),
+        });
         let _tl_end = self.i64();
         let tl_length = self.i64();
-        let tempo = self.list(|r| Tempo { position: r.i64(), tempo: r.f64(), beats_per_bar: r.i64(), beat_unit: r.i64() });
+        let tempo = self.list(|r| Tempo {
+            position: r.i64(),
+            tempo: r.f64(),
+            beats_per_bar: r.i64(),
+            beat_unit: r.i64(),
+        });
         let trans = self.list(|r| Trans {
             is_loop: r.b(),
             is_marker: r.b(),
@@ -497,7 +539,11 @@ impl<'a> Rd<'a> {
         });
         let priority = self.i64();
         let intensity = self.f64();
-        let snap = self.list(|r| SnapEntry { target: r.i32(), prop: r.i64(), value: r.f64() });
+        let snap = self.list(|r| SnapEntry {
+            target: r.i32(),
+            prop: r.i64(),
+            value: r.f64(),
+        });
         let intensity_prop = if self.b() { Some(self.prop()) } else { None };
         let snap_params = self.list(|r| (r.i32(), r.i32().max(0) as usize));
         let nsheets = params.iter().map(|p| p.sheets.len()).sum();
@@ -537,8 +583,13 @@ impl<'a> Rd<'a> {
                 keys.push((owner, p.index, p.clone()));
             }
         };
-        let buses: Vec<&Bus> =
-            e.tracks.iter().chain(e.returns.iter()).chain(std::iter::once(&e.master)).chain(e.input_bus.iter()).collect();
+        let buses: Vec<&Bus> = e
+            .tracks
+            .iter()
+            .chain(e.returns.iter())
+            .chain(std::iter::once(&e.master))
+            .chain(e.input_bus.iter())
+            .collect();
         for b in buses {
             for p in &b.props {
                 add(b.guid, p);
@@ -578,7 +629,11 @@ fn event_waves(e: &Event, out: &mut Vec<i32>) {
 }
 
 pub fn read(blob: &[u8]) -> Option<Box<Model>> {
-    let mut r = Rd { b: blob, p: 0, bad: false };
+    let mut r = Rd {
+        b: blob,
+        p: 0,
+        bad: false,
+    };
     if r.i32() != 0x584D434D || r.i32() != 1 {
         return None;
     }
@@ -635,7 +690,16 @@ pub fn read(blob: &[u8]) -> Option<Box<Model>> {
     }
     let buses = r.list(|r| r.bus());
     if std::env::var_os("MCSM_MIX_DEBUG").is_some() {
-        eprintln!("model blob: {} strings, {} waves, {} events, {} snapshots, {} buses, end {} of {}", strings.len(), waves.len(), events.len(), snaps.len(), buses.len(), r.p, blob.len());
+        eprintln!(
+            "model blob: {} strings, {} waves, {} events, {} snapshots, {} buses, end {} of {}",
+            strings.len(),
+            waves.len(),
+            events.len(),
+            snaps.len(),
+            buses.len(),
+            r.p,
+            blob.len()
+        );
     }
     if r.bad {
         return None;

@@ -51,7 +51,9 @@ void _addField(LuaThread L, StringBuffer b, int i) {
   L.rawGetI(1, i);
   final v = L.arg(-1);
   if (v is! String && v is! double) {
-    L.luaError("invalid value (${luaTypeName(v)}) at index $i in table for 'concat'");
+    L.luaError(
+      "invalid value (${luaTypeName(v)}) at index $i in table for 'concat'",
+    );
   }
   b.write(L.toStr(-1));
   L.pop();
@@ -94,7 +96,8 @@ int _unpack(LuaThread L) {
   final e = L.arg(3) == null ? L.lenOf(1) : L.checkInteger(3);
   if (i > e) return 0;
   final n = e - i + 1;
-  if (n <= 0 || n >= luaMaxStack - L.top) L.luaError('too many results to unpack');
+  if (n <= 0 || n >= luaMaxStack - L.top)
+    L.luaError('too many results to unpack');
   L.checkStack(n);
   L.rawGetI(1, i);
   while (i++ < e) {

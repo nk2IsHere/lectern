@@ -162,14 +162,16 @@ external ffi.Pointer<ffi.Float> pcmData(
   ffi.Pointer<ffi.Int32> rate,
 );
 
-@ffi.Native<ffi.Void Function(ffi.Pointer<ffi.Void>)>(symbol: 'mcsm_pcm_release')
+@ffi.Native<ffi.Void Function(ffi.Pointer<ffi.Void>)>(
+  symbol: 'mcsm_pcm_release',
+)
 external void pcmRelease(ffi.Pointer<ffi.Void> e);
 
 /// The release as a finalizer callback (a source's reference).
 final pcmReleasePtr =
-    ffi.Native.addressOf<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
-      pcmRelease,
-    );
+    ffi.Native.addressOf<
+      ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>
+    >(pcmRelease);
 
 @ffi.Native<ffi.Void Function()>(symbol: 'mcsm_pcm_scene_changed')
 external void pcmSceneChanged();

@@ -55,7 +55,9 @@ int _rep(LuaThread L) {
   final s = L.checkString(1);
   final n = L.checkInteger(2);
   final sep = L.optString(3, '')!;
-  final maxSize = L.vm.profile == LuaProfile.gameApp ? 0x7FFFFFFF : 0x7FFFFFFFFFFFFFFF;
+  final maxSize = L.vm.profile == LuaProfile.gameApp
+      ? 0x7FFFFFFF
+      : 0x7FFFFFFFFFFFFFFF;
   if (n <= 0) {
     L.push('');
   } else if (s.length + sep.length >= maxSize ~/ n) {
@@ -164,20 +166,22 @@ int _gmatch(LuaThread L) {
   final p = L.checkString(2);
   L.setTop(2);
   var pos = 0;
-  L.push(LuaNative((L) {
-    final ms = MatchState(L, s, p);
-    for (var src = pos; src <= ms.srcEnd; src++) {
-      ms.level = 0;
-      final e = ms.match(src, 0);
-      if (e != -1) {
-        var newStart = e;
-        if (e == src) newStart++;
-        pos = newStart;
-        return ms.pushCaptures(src, e);
+  L.push(
+    LuaNative((L) {
+      final ms = MatchState(L, s, p);
+      for (var src = pos; src <= ms.srcEnd; src++) {
+        ms.level = 0;
+        final e = ms.match(src, 0);
+        if (e != -1) {
+          var newStart = e;
+          if (e == src) newStart++;
+          pos = newStart;
+          return ms.pushCaptures(src, e);
+        }
       }
-    }
-    return 0;
-  }, 'gmatch_aux'));
+      return 0;
+    }, 'gmatch_aux'),
+  );
   return 1;
 }
 
@@ -296,7 +300,13 @@ double _toULong(double n, LuaProfile p) {
   return n.truncateToDouble();
 }
 
-String _pad(String body, int width, bool left, {String sign = '', String zeros = ''}) {
+String _pad(
+  String body,
+  int width,
+  bool left, {
+  String sign = '',
+  String zeros = '',
+}) {
   final len = sign.length + body.length;
   if (width <= len) return sign + body;
   if (left) return '$sign$body${' ' * (width - len)}';
@@ -320,14 +330,27 @@ String _fmtInteger(_Spec sp, String digits, bool neg, int conv, bool isZero) {
   var prefix = '';
   if (sp.has('#')) {
     if (conv == 0x6F && !d.startsWith('0')) d = '0$d';
-    if ((conv == 0x78 || conv == 0x58) && !isZero) prefix = conv == 0x78 ? '0x' : '0X';
+    if ((conv == 0x78 || conv == 0x58) && !isZero)
+      prefix = conv == 0x78 ? '0x' : '0X';
   }
   var sign = '';
   if (conv == 0x64 || conv == 0x69) {
-    sign = neg ? '-' : sp.has('+') ? '+' : sp.has(' ') ? ' ' : '';
+    sign = neg
+        ? '-'
+        : sp.has('+')
+        ? '+'
+        : sp.has(' ')
+        ? ' '
+        : '';
   }
   final zeroPad = sp.has('0') && !sp.has('-') && sp.precision < 0;
-  return _pad(d, sp.width, sp.has('-'), sign: sign + prefix, zeros: zeroPad ? '0' : '');
+  return _pad(
+    d,
+    sp.width,
+    sp.has('-'),
+    sign: sign + prefix,
+    zeros: zeroPad ? '0' : '',
+  );
 }
 
 String _fmtFloat(_Spec sp, double v, int conv, LuaProfile p) {
@@ -400,7 +423,8 @@ int _format(LuaThread L) {
       sp.flags.add(at(i));
       i++;
     }
-    if (i - start >= _flags.length + 1) L.luaError('invalid format (repeated flags)');
+    if (i - start >= _flags.length + 1)
+      L.luaError('invalid format (repeated flags)');
     var w = '';
     if (cIsDigit(at(i))) w += String.fromCharCode(at(i++));
     if (cIsDigit(at(i))) w += String.fromCharCode(at(i++));
@@ -412,7 +436,8 @@ int _format(LuaThread L) {
       if (cIsDigit(at(i))) pr += String.fromCharCode(at(i++));
       sp.precision = pr.isEmpty ? 0 : int.parse(pr);
     }
-    if (cIsDigit(at(i))) L.luaError('invalid format (width or precision too long)');
+    if (cIsDigit(at(i)))
+      L.luaError('invalid format (width or precision too long)');
     final hasDot = f.substring(start, i).contains('.');
     final conv = at(i);
     i++;
@@ -424,7 +449,8 @@ int _format(LuaThread L) {
         final n = L.checkNumber(arg);
         final ni = _toLong(n, prof);
         final diff = n - f32(ni.toDouble());
-        if (!(-1 < diff && diff < 1)) L.argError(arg, 'not a number in proper range');
+        if (!(-1 < diff && diff < 1))
+          L.argError(arg, 'not a number in proper range');
         b.write(_fmtInteger(sp, ni.abs().toString(), ni < 0, conv, ni == 0));
       case 0x6F || 0x75 || 0x78 || 0x58: // o u x X
         final n = L.checkNumber(arg);
@@ -460,7 +486,9 @@ int _format(LuaThread L) {
         }
         L.pop();
       default:
-        L.luaError("invalid option '%${String.fromCharCode(conv)}' to 'format'");
+        L.luaError(
+          "invalid option '%${String.fromCharCode(conv)}' to 'format'",
+        );
     }
   }
   L.push(b.toString());

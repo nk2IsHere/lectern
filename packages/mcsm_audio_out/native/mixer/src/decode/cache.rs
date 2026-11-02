@@ -158,17 +158,32 @@ impl Inner {
     /// asks.
     fn get(&mut self, path: &str, front: bool) -> &mut Meta {
         if !self.map.contains_key(path) {
-            let entry =
-                Arc::new(Entry { path: path.to_string(), state: AtomicI32::new(QUEUED), pcm: OnceLock::new() });
+            let entry = Arc::new(Entry {
+                path: path.to_string(),
+                state: AtomicI32::new(QUEUED),
+                pcm: OnceLock::new(),
+            });
             if front {
                 self.queue.push_front(entry.clone());
             } else {
                 self.queue.push_back(entry.clone());
             }
-            self.map.insert(path.to_string(), Meta { entry, refs: 0, gen: 0, used: 0 });
+            self.map.insert(
+                path.to_string(),
+                Meta {
+                    entry,
+                    refs: 0,
+                    gen: 0,
+                    used: 0,
+                },
+            );
             self.s.entries += 1;
             while self.workers < WORKERS {
-                if std::thread::Builder::new().name("mcsm-pcm-decode".into()).spawn(worker).is_err() {
+                if std::thread::Builder::new()
+                    .name("mcsm-pcm-decode".into())
+                    .spawn(worker)
+                    .is_err()
+                {
                     break;
                 }
                 self.workers += 1;
@@ -332,8 +347,12 @@ pub fn scene_changed() {
     let mut c = lock();
     c.gen += 1;
     let gen = c.gen;
-    let old: Vec<String> =
-        c.map.iter().filter(|(_, m)| droppable(m) && m.gen < gen - 1).map(|(k, _)| k.clone()).collect();
+    let old: Vec<String> = c
+        .map
+        .iter()
+        .filter(|(_, m)| droppable(m) && m.gen < gen - 1)
+        .map(|(k, _)| k.clone())
+        .collect();
     for k in old {
         c.drop_entry(&k);
     }
@@ -349,7 +368,12 @@ pub fn set_budget(bytes: i64) {
 /// Drops every entry nobody holds (tests, shutdown).
 pub fn clear() {
     let mut c = lock();
-    let all: Vec<String> = c.map.iter().filter(|(_, m)| droppable(m)).map(|(k, _)| k.clone()).collect();
+    let all: Vec<String> = c
+        .map
+        .iter()
+        .filter(|(_, m)| droppable(m))
+        .map(|(k, _)| k.clone())
+        .collect();
     for k in all {
         c.drop_entry(&k);
     }

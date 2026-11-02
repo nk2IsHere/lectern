@@ -343,8 +343,7 @@ void registerChoreSnap(SnapRegistry reg) {
     )
     ..codec<AgentData>(
       'chore.Agent',
-      writeNew: (w, o) =>
-          throw SnapError('a chore agent outside its instance'),
+      writeNew: (w, o) => throw SnapError('a chore agent outside its instance'),
     )
     ..codec<Clip>(
       'chore.Clip',

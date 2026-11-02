@@ -121,8 +121,7 @@ void main() {
     for (final mirror in [false, true]) {
       final c = Vector3(1, 2, 10);
       final box = [
-        for (final p in _box(c, 0.7))
-          Vector3(p.x, p.y, mirror ? -p.z : p.z),
+        for (final p in _box(c, 0.7)) Vector3(p.x, p.y, mirror ? -p.z : p.z),
       ];
       final centre = Vector3(c.x, c.y, mirror ? -c.z : c.z);
       for (final l in [

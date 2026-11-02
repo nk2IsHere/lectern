@@ -324,7 +324,9 @@ class Runtime {
       'priority': priority,
       'cut': ?engine.lastCut,
     });
-    c.onStopped.add(snapFn(choreEnded(h, file), 'rt.choreEnded', [this, h, file]));
+    c.onStopped.add(
+      snapFn(choreEnded(h, file), 'rt.choreEnded', [this, h, file]),
+    );
     return h;
   }
 
@@ -335,7 +337,8 @@ class Runtime {
   };
 
   /// A base clip's stop callback: its handle goes.
-  void Function() handleGone(ChoreHandle h) => () => _handles.remove(h);
+  void Function() handleGone(ChoreHandle h) =>
+      () => _handles.remove(h);
 
   /// `Project Generates Procedural Look At Targets` (project_auto_acting.prop,
   /// set by Project.lua; the prop isn't in the slice, so it is on here, as is
@@ -670,9 +673,7 @@ class Runtime {
   void applyChoreProperties({int Function(String agent)? order}) {
     if (order == null) {
       for (final MapEntry(:key, :value) in states.entries) {
-        properties(
-          key,
-        ).applyChoreOutput(
+        properties(key).applyChoreOutput(
           value.properties,
           value.transientProperties,
           engine.transientHeldOf(key),
@@ -722,13 +723,11 @@ class Runtime {
     for (var k = 0; k < perm.length; k++) {
       final i = perm[k];
       final value = values[i]!;
-      properties(
-        keys[i],
-      ).applyChoreOutput(
-          value.properties,
-          value.transientProperties,
-          engine.transientHeldOf(keys[i]),
-        );
+      properties(keys[i]).applyChoreOutput(
+        value.properties,
+        value.transientProperties,
+        engine.transientHeldOf(keys[i]),
+      );
     }
     // The frame's states aren't kept past it from here.
     if (n > 0) values.fillRange(0, n, null);

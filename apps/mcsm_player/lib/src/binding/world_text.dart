@@ -95,8 +95,7 @@ class WorldTextBinding {
 
   /// Diagnostics: each text's last built string.
   Map<String, String?> get debugTexts => {
-    for (final MapEntry(:key, :value) in _texts.entries)
-      key: value.text,
+    for (final MapEntry(:key, :value) in _texts.entries) key: value.text,
   };
 
   /// Finishes any pass in flight, then runs a complete one (capture frames:

@@ -74,7 +74,9 @@ const List<(bool, bool, OpArg, OpArg, OpMode)> opModes = [
 ];
 
 const maxArgA = 255, maxArgB = 511, maxArgC = 511;
-const maxArgBx = (1 << 18) - 1, maxArgSBx = maxArgBx >> 1, maxArgAx = (1 << 26) - 1;
+const maxArgBx = (1 << 18) - 1,
+    maxArgSBx = maxArgBx >> 1,
+    maxArgAx = (1 << 26) - 1;
 
 /// Bit 8 of a B/C argument marks a constant index (`BITRK`).
 const bitRK = 1 << 8;
@@ -93,6 +95,7 @@ int argAx(int i) => (i >> 6) & 0x3FFFFFF;
 bool isK(int x) => x & bitRK != 0;
 int indexK(int x) => x & ~bitRK;
 
-int createABC(int o, int a, int b, int c) => o | (a << 6) | (b << 23) | (c << 14);
+int createABC(int o, int a, int b, int c) =>
+    o | (a << 6) | (b << 23) | (c << 14);
 int createABx(int o, int a, int bx) => o | (a << 6) | (bx << 14);
 int createAx(int o, int ax) => o | (ax << 6);

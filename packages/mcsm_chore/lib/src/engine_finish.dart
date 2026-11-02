@@ -258,31 +258,28 @@ extension ChoreEngineFinish on ChoreEngine {
   /// block; values the resource drops (group include without the
   /// non-skeletal pref, 0x7e04f6; 0x400000 under mFlags & 1, 0x7df9b1) are
   /// left out. Fixed per instance.
-  Set<String> _transientKeys(ChoreAgentInst ai) =>
-      _transientKeysOf[ai] ??= () {
-        final out = <String>{};
-        final agentDrops = ai.agent.flags & 1 != 0;
-        for (final b in ai.bindings) {
-          final r = b.resource;
-          if (r.groupInclude.isNotEmpty &&
-              !groupFilterIncludesNonSkeleton &&
-              ai.agent.flags & 2 == 0) {
-            continue;
-          }
-          for (final c in r.controlList) {
-            if (c.disabled ||
-                c.kind != _kindProperty ||
-                c.flags & 0x100000 == 0) {
-              continue;
-            }
-            if (c.flags & 0x400000 != 0 && (agentDrops || r.flags & 1 != 0)) {
-              continue;
-            }
-            out.add(_name(c));
-          }
+  Set<String> _transientKeys(ChoreAgentInst ai) => _transientKeysOf[ai] ??= () {
+    final out = <String>{};
+    final agentDrops = ai.agent.flags & 1 != 0;
+    for (final b in ai.bindings) {
+      final r = b.resource;
+      if (r.groupInclude.isNotEmpty &&
+          !groupFilterIncludesNonSkeleton &&
+          ai.agent.flags & 2 == 0) {
+        continue;
+      }
+      for (final c in r.controlList) {
+        if (c.disabled || c.kind != _kindProperty || c.flags & 0x100000 == 0) {
+          continue;
         }
-        return out;
-      }();
+        if (c.flags & 0x400000 != 0 && (agentDrops || r.flags & 1 != 0)) {
+          continue;
+        }
+        out.add(_name(c));
+      }
+    }
+    return out;
+  }();
 
   /// The kind-5 transient (0x100000) keys AddAnimation (0x95fae0) registers
   /// for [ai] when its chore plays, by name.
@@ -310,8 +307,7 @@ extension ChoreEngineFinish on ChoreEngine {
   /// (0x95ee97–0x95eede), so the E key stays and its removal at the chore's
   /// end fires the callbacks (REPORT-property-restore Q1–Q2). Valid until
   /// the next [evaluateValues].
-  Set<String> transientHeldOf(String agent) =>
-      _heldByAgent[agent] ?? const {};
+  Set<String> transientHeldOf(String agent) => _heldByAgent[agent] ?? const {};
 
   void _noteHeld(
     String agent,

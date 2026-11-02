@@ -156,8 +156,9 @@ class Footsteps2 {
     }
     bank ??= _get(_defaultBank);
     String eventOf(Object? name) => switch (name) {
-      {'Baseclass_SoundEventNameBase': {'mEventGuid': final Object g}} =>
-        _sym(g),
+      {'Baseclass_SoundEventNameBase': {'mEventGuid': final Object g}} => _sym(
+        g,
+      ),
       _ => '',
     };
     var event = '';

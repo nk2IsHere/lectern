@@ -47,6 +47,7 @@ class WalkAnimator {
     prevPos = r.ref<Vec>();
     choreMoved = r.boolean();
   }
+
   final GameSession s;
   final GameAgent agent;
 

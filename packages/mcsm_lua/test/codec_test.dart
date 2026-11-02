@@ -37,17 +37,30 @@ void main() {
     final good = File('test/corpus/golden/tbl_len.luac').readAsBytesSync();
     Matcher err(String m) =>
         throwsA(isA<LuaLoadError>().having((e) => e.message, 'message', m));
-    expect(() => undumpChunk(Uint8List.sublistView(good, 0, 40), '@f.lua'),
-        err('f.lua: truncated precompiled chunk'));
+    expect(
+      () => undumpChunk(Uint8List.sublistView(good, 0, 40), '@f.lua'),
+      err('f.lua: truncated precompiled chunk'),
+    );
     final badSig = Uint8List.fromList(good)..[1] = 0x58;
-    expect(() => undumpChunk(badSig, '=lit'), err('lit: not a precompiled chunk'));
+    expect(
+      () => undumpChunk(badSig, '=lit'),
+      err('lit: not a precompiled chunk'),
+    );
     final badVer = Uint8List.fromList(good)..[4] = 0x51;
-    expect(() => undumpChunk(badVer, 'name'), err('name: version mismatch in precompiled chunk'));
+    expect(
+      () => undumpChunk(badVer, 'name'),
+      err('name: version mismatch in precompiled chunk'),
+    );
     final badSize = Uint8List.fromList(good)..[10] = 8;
-    expect(() => undumpChunk(badSize, '\x1bLua'),
-        err('binary string: incompatible precompiled chunk'));
+    expect(
+      () => undumpChunk(badSize, '\x1bLua'),
+      err('binary string: incompatible precompiled chunk'),
+    );
     final badTail = Uint8List.fromList(good)..[17] = 0;
-    expect(() => undumpChunk(badTail, '@f'), err('f: corrupted precompiled chunk'));
+    expect(
+      () => undumpChunk(badTail, '@f'),
+      err('f: corrupted precompiled chunk'),
+    );
   });
 
   test('instruction fields (lopcodes.h)', () {

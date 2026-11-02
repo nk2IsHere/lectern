@@ -44,8 +44,10 @@ class NavCam {
   static EngineKeyCallback snapKey(NavCam n, int kind) => snapFn(
     switch (kind) {
       0 => (PropSet _, int _) => n.resolved = false,
-      1 => (PropSet _, int _) =>
-          n.reset = n._bool('NavCam - Reset on Activate', true),
+      1 => (PropSet _, int _) => n.reset = n._bool(
+        'NavCam - Reset on Activate',
+        true,
+      ),
       _ => (PropSet _, int _) {
         n._anim();
         n.unsettled = true;
@@ -81,6 +83,7 @@ class NavCam {
     _load(file);
     controller = c;
   }
+
   final GameSession s;
   final GameAgent agent;
 

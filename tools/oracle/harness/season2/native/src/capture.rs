@@ -30,12 +30,13 @@ use crossbeam_channel::{unbounded, Sender};
 use serde_json::{json, Value};
 use windows::core::Interface;
 use windows::Win32::Graphics::Direct3D11::{
-    ID3D11Texture2D, D3D11_CPU_ACCESS_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_MAP_READ, D3D11_TEXTURE2D_DESC,
-    D3D11_USAGE_DEFAULT, D3D11_USAGE_STAGING,
+    ID3D11Texture2D, D3D11_CPU_ACCESS_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_MAP_READ,
+    D3D11_TEXTURE2D_DESC, D3D11_USAGE_DEFAULT, D3D11_USAGE_STAGING,
 };
 use windows::Win32::Graphics::Dxgi::Common::{
-    DXGI_FORMAT, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_B8G8R8A8_UNORM_SRGB, DXGI_FORMAT_B8G8R8X8_UNORM,
-    DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, DXGI_SAMPLE_DESC,
+    DXGI_FORMAT, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_B8G8R8A8_UNORM_SRGB,
+    DXGI_FORMAT_B8G8R8X8_UNORM, DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+    DXGI_SAMPLE_DESC,
 };
 use windows::Win32::Graphics::Dxgi::IDXGISwapChain;
 
@@ -84,7 +85,12 @@ struct State {
     last_error: Option<String>,
 }
 
-static STATE: Mutex<State> = Mutex::new(State { capture: None, reqs: Vec::new(), served: 0, last_error: None });
+static STATE: Mutex<State> = Mutex::new(State {
+    capture: None,
+    reqs: Vec::new(),
+    served: 0,
+    last_error: None,
+});
 static SERVED: Condvar = Condvar::new();
 static QUEUED: AtomicU64 = AtomicU64::new(0);
 static WRITTEN: AtomicU64 = AtomicU64::new(0);
@@ -111,32 +117,34 @@ fn writers() -> &'static Sender<Frame> {
         let (tx, rx) = unbounded::<Frame>();
         for i in 0..4 {
             let rx = rx.clone();
-            let _ = std::thread::Builder::new().name(format!("harness-png{i}")).spawn(move || {
-                for f in rx {
-                    let r = write_png(&f);
-                    match &r {
-                        Ok(()) => {
-                            if let Some((index, line)) = &f.meta {
-                                append_line(index, line);
+            let _ = std::thread::Builder::new()
+                .name(format!("harness-png{i}"))
+                .spawn(move || {
+                    for f in rx {
+                        let r = write_png(&f);
+                        match &r {
+                            Ok(()) => {
+                                if let Some((index, line)) = &f.meta {
+                                    append_line(index, line);
+                                }
+                            }
+                            Err(e) => {
+                                FAILED.fetch_add(1, Ordering::Relaxed);
+                                log::line(&format!("png {}: {e}", f.path.display()));
                             }
                         }
-                        Err(e) => {
-                            FAILED.fetch_add(1, Ordering::Relaxed);
-                            log::line(&format!("png {}: {e}", f.path.display()));
+                        WRITTEN.fetch_add(1, Ordering::SeqCst);
+                        if let Some(reply) = f.reply {
+                            match r {
+                                Ok(()) => reply.ok(json!({
+                                    "path": f.path.display().to_string(),
+                                    "frame": f.meta.as_ref().map(|m| m.1["frame"].clone()),
+                                })),
+                                Err(e) => reply.err(e),
+                            }
                         }
                     }
-                    WRITTEN.fetch_add(1, Ordering::SeqCst);
-                    if let Some(reply) = f.reply {
-                        match r {
-                            Ok(()) => reply.ok(json!({
-                                "path": f.path.display().to_string(),
-                                "frame": f.meta.as_ref().map(|m| m.1["frame"].clone()),
-                            })),
-                            Err(e) => reply.err(e),
-                        }
-                    }
-                }
-            });
+                });
         }
         tx
     })
@@ -183,7 +191,9 @@ pub fn status_value() -> Value {
 }
 
 pub fn start(req: &Value, r: Reply) {
-    let Some(dir) = req.get("dir").and_then(Value::as_str) else { return r.err("capture: dir") };
+    let Some(dir) = req.get("dir").and_then(Value::as_str) else {
+        return r.err("capture: dir");
+    };
     let dir = PathBuf::from(dir);
     if let Err(e) = fs::create_dir_all(&dir) {
         return r.err(format!("capture: {}: {e}", dir.display()));
@@ -194,12 +204,20 @@ pub fn start(req: &Value, r: Reply) {
     }
     let c = Capture {
         dir: dir.clone(),
-        prefix: req.get("prefix").and_then(Value::as_str).unwrap_or("f").to_string(),
+        prefix: req
+            .get("prefix")
+            .and_then(Value::as_str)
+            .unwrap_or("f")
+            .to_string(),
         every: req.get("every").and_then(Value::as_u64).unwrap_or(1).max(1) as u32,
         remaining: req.get("count").and_then(Value::as_u64).map(|n| n as u32),
         taken: 0,
         meta: req.get("meta").and_then(Value::as_str).map(str::to_string),
-        renders: req.get("renders").and_then(Value::as_u64).unwrap_or(2).clamp(1, 16) as u32,
+        renders: req
+            .get("renders")
+            .and_then(Value::as_u64)
+            .unwrap_or(2)
+            .clamp(1, 16) as u32,
     };
     state().capture = Some(c);
     r.ok(json!({"dir": dir.display().to_string(), "frame": exe::frame()}));
@@ -227,7 +245,13 @@ pub fn shot(req: &Value, r: Reply) {
         let _ = fs::create_dir_all(p);
     }
     let min_seq = SUBMIT_SEQ.load(Ordering::SeqCst);
-    state().reqs.push(Req { min_seq, need: 1, frame: exe::frame(), meta: None, dest: Dest::Shot(path, r) });
+    state().reqs.push(Req {
+        min_seq,
+        need: 1,
+        frame: exe::frame(),
+        meta: None,
+        dest: Dest::Shot(path, r),
+    });
 }
 
 /// Main thread, after each game frame the harness runs: when a capture wants
@@ -242,15 +266,29 @@ pub fn frame_end() {
                 *n -= 1;
             }
             let name = format!("{}{:06}.png", c.prefix, frame);
-            Some((c.dir.join(&name), c.dir.join("frames.jsonl"), c.meta.clone(), c.renders))
+            Some((
+                c.dir.join(&name),
+                c.dir.join("frames.jsonl"),
+                c.meta.clone(),
+                c.renders,
+            ))
         }
         _ => None,
     };
-    let Some((path, index, meta_code, renders)) = want else { return };
+    let Some((path, index, meta_code, renders)) = want else {
+        return;
+    };
     // The frame's own values, read now (main thread, between frames).
-    let meta = meta_code.map(|code| crate::lua::eval(&code).unwrap_or_else(|e| json!({"error": e})));
+    let meta =
+        meta_code.map(|code| crate::lua::eval(&code).unwrap_or_else(|e| json!({"error": e})));
     let mut s = state();
-    s.reqs.push(Req { min_seq: seq, need: renders, frame, meta, dest: Dest::File(path, index) });
+    s.reqs.push(Req {
+        min_seq: seq,
+        need: renders,
+        frame,
+        meta,
+        dest: Dest::File(path, index),
+    });
     let end = Instant::now() + Duration::from_secs(5);
     while s.served < seq {
         let left = end.saturating_duration_since(Instant::now());
@@ -260,7 +298,10 @@ pub fn frame_end() {
             s.reqs.retain(|r| r.min_seq != seq);
             return;
         }
-        s = SERVED.wait_timeout(s, left).unwrap_or_else(|e| e.into_inner()).0;
+        s = SERVED
+            .wait_timeout(s, left)
+            .unwrap_or_else(|e| e.into_inner())
+            .0;
     }
 }
 
@@ -313,7 +354,10 @@ thread_local! {
 /// Render thread, in the Present hook before the real Present.
 pub fn on_present(sc: *mut std::ffi::c_void) {
     // SAFETY: no preconditions.
-    RENDER_TID.store(unsafe { windows::Win32::System::Threading::GetCurrentThreadId() }, Ordering::Relaxed);
+    RENDER_TID.store(
+        unsafe { windows::Win32::System::Threading::GetCurrentThreadId() },
+        Ordering::Relaxed,
+    );
     let began = RENDER_SEQ.load(Ordering::SeqCst);
     let rendering = current_render_frame_id();
     let due: Vec<Req> = {
@@ -362,12 +406,27 @@ pub fn on_present(sc: *mut std::ffi::c_void) {
                 QUEUED.fetch_add(1, Ordering::SeqCst);
                 let frame = match r.dest {
                     Dest::File(path, index) => {
-                        line["file"] = json!(path.file_name().map(|n| n.to_string_lossy().into_owned()));
-                        Frame { path, width: w, height: h, rgb: rgb.clone(), meta: Some((index, line)), reply: None }
+                        line["file"] =
+                            json!(path.file_name().map(|n| n.to_string_lossy().into_owned()));
+                        Frame {
+                            path,
+                            width: w,
+                            height: h,
+                            rgb: rgb.clone(),
+                            meta: Some((index, line)),
+                            reply: None,
+                        }
                     }
                     Dest::Shot(path, reply) => {
                         let index = path.with_extension("json");
-                        Frame { path, width: w, height: h, rgb: rgb.clone(), meta: Some((index, line)), reply: Some(reply) }
+                        Frame {
+                            path,
+                            width: w,
+                            height: h,
+                            rgb: rgb.clone(),
+                            meta: Some((index, line)),
+                            reply: Some(reply),
+                        }
                     }
                 };
                 let _ = writers().send(frame);
@@ -398,13 +457,17 @@ fn grab(sc: &IDXGISwapChain) -> Result<(u32, u32, Vec<u8>), String> {
         let mut desc = D3D11_TEXTURE2D_DESC::default();
         bb.GetDesc(&mut desc);
         let bgr = match desc.Format {
-            DXGI_FORMAT_B8G8R8A8_UNORM | DXGI_FORMAT_B8G8R8A8_UNORM_SRGB | DXGI_FORMAT_B8G8R8X8_UNORM => true,
+            DXGI_FORMAT_B8G8R8A8_UNORM
+            | DXGI_FORMAT_B8G8R8A8_UNORM_SRGB
+            | DXGI_FORMAT_B8G8R8X8_UNORM => true,
             DXGI_FORMAT_R8G8B8A8_UNORM | DXGI_FORMAT_R8G8B8A8_UNORM_SRGB => false,
             f => return Err(format!("back buffer format {} not supported", f.0)),
         };
         let (w, h) = (desc.Width, desc.Height);
         let device = bb.GetDevice().map_err(|e| format!("GetDevice: {e}"))?;
-        let ctx = device.GetImmediateContext().map_err(|e| format!("GetImmediateContext: {e}"))?;
+        let ctx = device
+            .GetImmediateContext()
+            .map_err(|e| format!("GetImmediateContext: {e}"))?;
         // A multisampled back buffer is resolved into a plain texture first.
         let src: ID3D11Texture2D = if desc.SampleDesc.Count > 1 {
             let rd = D3D11_TEXTURE2D_DESC {
@@ -413,14 +476,19 @@ fn grab(sc: &IDXGISwapChain) -> Result<(u32, u32, Vec<u8>), String> {
                 MipLevels: 1,
                 ArraySize: 1,
                 Format: desc.Format,
-                SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                SampleDesc: DXGI_SAMPLE_DESC {
+                    Count: 1,
+                    Quality: 0,
+                },
                 Usage: D3D11_USAGE_DEFAULT,
                 BindFlags: 0,
                 CPUAccessFlags: 0,
                 MiscFlags: 0,
             };
             let mut t: Option<ID3D11Texture2D> = None;
-            device.CreateTexture2D(&rd, None, Some(&mut t)).map_err(|e| format!("CreateTexture2D (resolve): {e}"))?;
+            device
+                .CreateTexture2D(&rd, None, Some(&mut t))
+                .map_err(|e| format!("CreateTexture2D (resolve): {e}"))?;
             let t = t.ok_or("CreateTexture2D (resolve): none")?;
             ctx.ResolveSubresource(&t, 0, &bb, 0, desc.Format);
             t
@@ -440,24 +508,33 @@ fn grab(sc: &IDXGISwapChain) -> Result<(u32, u32, Vec<u8>), String> {
                 MipLevels: 1,
                 ArraySize: 1,
                 Format: desc.Format,
-                SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                SampleDesc: DXGI_SAMPLE_DESC {
+                    Count: 1,
+                    Quality: 0,
+                },
                 Usage: D3D11_USAGE_STAGING,
                 BindFlags: 0,
                 CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
                 MiscFlags: 0,
             };
             let mut s: Option<ID3D11Texture2D> = None;
-            device.CreateTexture2D(&sd, None, Some(&mut s)).map_err(|e| format!("CreateTexture2D (staging): {e}"))?;
+            device
+                .CreateTexture2D(&sd, None, Some(&mut s))
+                .map_err(|e| format!("CreateTexture2D (staging): {e}"))?;
             let s = s.ok_or("CreateTexture2D (staging): none")?;
             *c = Some((w, h, desc.Format, s.clone()));
             Ok::<_, String>(s)
         })?;
         ctx.CopyResource(&staging, &src);
         let mut m = D3D11_MAPPED_SUBRESOURCE::default();
-        ctx.Map(&staging, 0, D3D11_MAP_READ, 0, Some(&mut m)).map_err(|e| format!("Map: {e}"))?;
+        ctx.Map(&staging, 0, D3D11_MAP_READ, 0, Some(&mut m))
+            .map_err(|e| format!("Map: {e}"))?;
         let mut rgb = Vec::with_capacity((w * h * 3) as usize);
         for y in 0..h as usize {
-            let row = std::slice::from_raw_parts((m.pData as *const u8).add(y * m.RowPitch as usize), w as usize * 4);
+            let row = std::slice::from_raw_parts(
+                (m.pData as *const u8).add(y * m.RowPitch as usize),
+                w as usize * 4,
+            );
             for px in row.chunks_exact(4) {
                 if bgr {
                     rgb.extend_from_slice(&[px[2], px[1], px[0]]);

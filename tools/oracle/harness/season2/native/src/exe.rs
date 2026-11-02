@@ -8,7 +8,9 @@ use std::ffi::{c_char, c_int, c_void};
 
 use windows::Win32::System::Diagnostics::Debug::{ReadProcessMemory, WriteProcessMemory};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::System::Memory::{VirtualProtect, PAGE_EXECUTE_READWRITE, PAGE_PROTECTION_FLAGS};
+use windows::Win32::System::Memory::{
+    VirtualProtect, PAGE_EXECUTE_READWRITE, PAGE_PROTECTION_FLAGS,
+};
 use windows::Win32::System::Threading::GetCurrentProcess;
 
 pub const BASE: usize = 0x1_4000_0000;
@@ -39,14 +41,18 @@ pub const FRAME_FN: usize = 0x1_4012_71f0;
 pub const PUMP_FN: usize = 0x1_4025_3400;
 
 /// Expected first bytes at the hook sites, checked before patching.
-const FRAME_FN_BYTES: [u8; 13] = [0x48, 0x8b, 0xc4, 0x53, 0x56, 0x57, 0x48, 0x81, 0xec, 0xa0, 0x00, 0x00, 0x00];
+const FRAME_FN_BYTES: [u8; 13] = [
+    0x48, 0x8b, 0xc4, 0x53, 0x56, 0x57, 0x48, 0x81, 0xec, 0xa0, 0x00, 0x00, 0x00,
+];
 const PUMP_FN_BYTES: [u8; 6] = [0x40, 0x57, 0x48, 0x83, 0xec, 0x70];
 
 /// Checks that this is the traced exe at its preferred base, so the hooks
 /// land where the disassembly says.
 pub fn check() -> Result<(), String> {
     // SAFETY: GetModuleHandleW(None) returns the exe's own module handle.
-    let base = unsafe { GetModuleHandleW(None) }.map_err(|e| e.to_string())?.0 as usize;
+    let base = unsafe { GetModuleHandleW(None) }
+        .map_err(|e| e.to_string())?
+        .0 as usize;
     if base != BASE {
         return Err(format!("Minecraft2.exe loaded at {base:#x}, not {BASE:#x}"));
     }
@@ -68,7 +74,13 @@ pub fn read(addr: usize, len: usize) -> Option<Vec<u8>> {
     // SAFETY: the destination is our own buffer of `len` bytes; the source is
     // validated by the kernel, which fails instead of faulting.
     let ok = unsafe {
-        ReadProcessMemory(GetCurrentProcess(), addr as *const c_void, buf.as_mut_ptr().cast(), len, Some(&mut got))
+        ReadProcessMemory(
+            GetCurrentProcess(),
+            addr as *const c_void,
+            buf.as_mut_ptr().cast(),
+            len,
+            Some(&mut got),
+        )
     };
     (ok.is_ok() && got == len).then_some(buf)
 }
@@ -80,7 +92,13 @@ pub fn write(addr: usize, bytes: &[u8]) -> bool {
     let mut put = 0usize;
     // SAFETY: the source is our own slice; the kernel validates the target.
     let ok = unsafe {
-        WriteProcessMemory(GetCurrentProcess(), addr as *const c_void, bytes.as_ptr().cast(), bytes.len(), Some(&mut put))
+        WriteProcessMemory(
+            GetCurrentProcess(),
+            addr as *const c_void,
+            bytes.as_ptr().cast(),
+            bytes.len(),
+            Some(&mut put),
+        )
     };
     if ok.is_ok() && put == bytes.len() {
         return true;
@@ -88,7 +106,16 @@ pub fn write(addr: usize, bytes: &[u8]) -> bool {
     let mut old = PAGE_PROTECTION_FLAGS(0);
     // SAFETY: changes only the protection of the pages being written; the
     // kernel validates the range and fails on unmapped memory.
-    if unsafe { VirtualProtect(addr as *const c_void, bytes.len(), PAGE_EXECUTE_READWRITE, &mut old) }.is_err() {
+    if unsafe {
+        VirtualProtect(
+            addr as *const c_void,
+            bytes.len(),
+            PAGE_EXECUTE_READWRITE,
+            &mut old,
+        )
+    }
+    .is_err()
+    {
         return false;
     }
     // SAFETY: the range is mapped (VirtualProtect succeeded) and now writable.

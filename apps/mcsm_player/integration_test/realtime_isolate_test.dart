@@ -125,11 +125,8 @@ void main() {
     ]);
     await tester.pumpWidget(PlayerHost(a, log: log));
 
-    Future<void> until(
-      bool Function() ok,
-      String what, {
-      int seconds = 60,
-    }) => waitUntil(tester, ok, what, timed, seconds: seconds);
+    Future<void> until(bool Function() ok, String what, {int seconds = 60}) =>
+        waitUntil(tester, ok, what, timed, seconds: seconds);
 
     await until(
       () => find.byType(PlayerApp).evaluate().isNotEmpty,
@@ -293,11 +290,8 @@ void main() {
       '--background=on',
     ]);
     await tester.pumpWidget(PlayerHost(a, log: log));
-    Future<void> until(
-      bool Function() ok,
-      String what, {
-      int seconds = 60,
-    }) => waitUntil(tester, ok, what, timed, seconds: seconds);
+    Future<void> until(bool Function() ok, String what, {int seconds = 60}) =>
+        waitUntil(tester, ok, what, timed, seconds: seconds);
 
     await until(
       () => find.byType(PlayerApp).evaluate().isNotEmpty,

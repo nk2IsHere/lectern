@@ -255,6 +255,7 @@ final int Function(int, int, Pointer<Void>)? _rusage = _libc
 final int Function()? _getpid = _libc
     ?.lookupFunction<Int32 Function(), int Function()>('getpid');
 final Pointer<Void> Function(int) _malloc = _libc!
-    .lookupFunction<Pointer<Void> Function(IntPtr), Pointer<Void> Function(int)>(
-      'malloc',
-    );
+    .lookupFunction<
+      Pointer<Void> Function(IntPtr),
+      Pointer<Void> Function(int)
+    >('malloc');

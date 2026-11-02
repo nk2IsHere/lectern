@@ -119,4 +119,3 @@ void main() {
     expect(TtShadows.layoutFor(90), (8, 8));
   });
 }
-

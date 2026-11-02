@@ -52,8 +52,14 @@ double? toNumberValue(Object? v) {
 
 /// `callTM`: calls [f] on the operands as a nested non-yieldable call; with
 /// a result, stores it at stack index [res].
-void callTM(LuaThread L, Object? f, Object? p1, Object? p2, Object? p3OrNull,
-    {int res = -1}) {
+void callTM(
+  LuaThread L,
+  Object? f,
+  Object? p1,
+  Object? p2,
+  Object? p3OrNull, {
+  int res = -1,
+}) {
   final hasRes = res >= 0;
   L.checkStack(4);
   final s = L.stack;
@@ -197,7 +203,15 @@ double arithOp(int event, double a, double b) => switch (event) {
 };
 
 /// `luaV_arith`: [rb]/[rc] with their locations [lb]/[lc] for errors.
-void arith(LuaThread L, int ra, Object? rb, Object? rc, int event, int lb, int lc) {
+void arith(
+  LuaThread L,
+  int ra,
+  Object? rb,
+  Object? rc,
+  int event,
+  int lb,
+  int lc,
+) {
   final b = toNumberValue(rb);
   final c = b == null ? null : toNumberValue(rc);
   if (b != null && c != null) {
@@ -349,9 +363,7 @@ void execute(LuaThread L) {
           final key = isK(c) ? k[c & 0xFF] : stack[base + c];
           final t = cl.upvals[b].v;
           if (t is LuaTable && key is String) {
-            final v = isK(c)
-                ? t.getStrH(key, kh[c & 0xFF])
-                : t.getStr(key);
+            final v = isK(c) ? t.getStrH(key, kh[c & 0xFF]) : t.getStr(key);
             if (v != null || fastTM(t.metatable, TM.index) == null) {
               stack[ra] = v;
               continue;
@@ -426,8 +438,15 @@ void execute(LuaThread L) {
           if (rb is double && rc is double) {
             stack[ra] = arithOp(ev, rb, rc);
           } else {
-            arith(L, ra, rb, rc, ev, isK(b) ? noLoc : base + b,
-                isK(c) ? noLoc : base + c);
+            arith(
+              L,
+              ra,
+              rb,
+              rc,
+              ev,
+              isK(b) ? noLoc : base + b,
+              isK(c) ? noLoc : base + c,
+            );
           }
         case Op.UNM:
           final b = base + argB(i);
@@ -589,7 +608,8 @@ void execute(LuaThread L) {
           L.top = ci.top;
         case Op.CLOSURE:
           final np = p.protos[argBx(i)];
-          stack[ra] = _getCached(L, np, cl.upvals, base) ??
+          stack[ra] =
+              _getCached(L, np, cl.upvals, base) ??
               _pushClosure(L, np, cl.upvals, base);
         case Op.VARARG:
           var b = argB(i) - 1;

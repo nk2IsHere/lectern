@@ -5,7 +5,8 @@ import 'package:mcsm_player/src/app/debug/glitch_catcher.dart';
 
 void main() {
   const w = 64, h = 36;
-  Uint8List frame([int base = 40]) => Uint8List(w * h)..fillRange(0, w * h, base);
+  Uint8List frame([int base = 40]) =>
+      Uint8List(w * h)..fillRange(0, w * h, base);
 
   void fillTriangle(Uint8List f, int v) {
     // A right triangle with its corner at (4, 4), 20 px a side.

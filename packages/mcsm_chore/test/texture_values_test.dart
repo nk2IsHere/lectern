@@ -37,11 +37,14 @@ void main() {
   test('a texture value reaches the agent by kind, named by the texture', () {
     fx.chore(
       'sad.chore',
-      chore('sad.chore', 1, [
-        face('obj_screenBadlandsTown_sad.d3dtx'),
-      ], [
-        ('Reuben', [0]),
-      ]),
+      chore(
+        'sad.chore',
+        1,
+        [face('obj_screenBadlandsTown_sad.d3dtx')],
+        [
+          ('Reuben', [0]),
+        ],
+      ),
     );
     final e = engine()..play('sad.chore', priority: -600);
     final v = step(e, 1 / 30);
@@ -56,19 +59,25 @@ void main() {
     fx
       ..chore(
         'sad.chore',
-        chore('sad.chore', 1, [
-          face('obj_screenBadlandsTown_sad.d3dtx'),
-        ], [
-          ('Reuben', [0]),
-        ]),
+        chore(
+          'sad.chore',
+          1,
+          [face('obj_screenBadlandsTown_sad.d3dtx')],
+          [
+            ('Reuben', [0]),
+          ],
+        ),
       )
       ..chore(
         'irritated.chore',
-        chore('irritated.chore', 1, [
-          face('obj_screenBadlandsTown_irritated.d3dtx'),
-        ], [
-          ('Reuben', [0]),
-        ]),
+        chore(
+          'irritated.chore',
+          1,
+          [face('obj_screenBadlandsTown_irritated.d3dtx')],
+          [
+            ('Reuben', [0]),
+          ],
+        ),
       );
     final e = engine()
       ..play('sad.chore', priority: -600)

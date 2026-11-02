@@ -15,8 +15,17 @@ void main() {
     test(n, () {
       final host = MemoryLuaHost();
       final vm = LuaVm(host: host, compiler: const NativeLuaCompiler());
-      vm.call(vm.load(File('test/corpus/golden/$n.luac').readAsBytesSync(), '@golden/$n.luac'), const []);
-      expect(host.out.toString(), latin1.decode(File('test/corpus/golden/$n.out').readAsBytesSync()));
+      vm.call(
+        vm.load(
+          File('test/corpus/golden/$n.luac').readAsBytesSync(),
+          '@golden/$n.luac',
+        ),
+        const [],
+      );
+      expect(
+        host.out.toString(),
+        latin1.decode(File('test/corpus/golden/$n.out').readAsBytesSync()),
+      );
     });
   }
 }

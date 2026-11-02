@@ -115,7 +115,10 @@ impl Src {
         if !self.view.taken.load(Relaxed) {
             return None;
         }
-        self.pcm.as_ref().and_then(|h| h.entry().pcm()).map(|p| &p.samples[..])
+        self.pcm
+            .as_ref()
+            .and_then(|h| h.entry().pcm())
+            .map(|p| &p.samples[..])
     }
 
     /// CachedPcmSource._take on the render thread: the decode's format
@@ -125,7 +128,9 @@ impl Src {
         if v.taken.load(Relaxed) || self.kind != Kind::Pcm {
             return;
         }
-        let Some(e) = self.pcm.as_ref().map(Held::entry) else { return };
+        let Some(e) = self.pcm.as_ref().map(Held::entry) else {
+            return;
+        };
         match e.state() {
             READY => {
                 if let Some(p) = e.pcm() {

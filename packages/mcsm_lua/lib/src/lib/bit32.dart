@@ -54,62 +54,86 @@ int _fieldArgs(LuaThread L, int farg, List<int> width) {
 /// `luaopen_bit32` into [t] (`bitlib` order).
 LuaTable openBit32(LuaTable t) {
   for (final (name, f) in <(String, LuaCFunction)>[
-    ('arshift', (L) {
-      var r = L.checkUnsigned(1);
-      final i = L.checkInteger(2);
-      if (i < 0 || (r & 0x80000000) == 0) return _shift(L, r, -i);
-      r = i >= 32 ? _all : ((r >> i) | (~(_all >> i))) & _all;
-      _pushU(L, r);
-      return 1;
-    }),
-    ('band', (L) {
-      _pushU(L, _andAux(L));
-      return 1;
-    }),
-    ('bnot', (L) {
-      _pushU(L, ~L.checkUnsigned(1));
-      return 1;
-    }),
-    ('bor', (L) {
-      var r = 0;
-      for (var i = 1; i <= L.getTop(); i++) {
-        r |= L.checkUnsigned(i);
-      }
-      _pushU(L, r);
-      return 1;
-    }),
-    ('bxor', (L) {
-      var r = 0;
-      for (var i = 1; i <= L.getTop(); i++) {
-        r ^= L.checkUnsigned(i);
-      }
-      _pushU(L, r);
-      return 1;
-    }),
-    ('btest', (L) {
-      L.push(_andAux(L) != 0);
-      return 1;
-    }),
-    ('extract', (L) {
-      final w = [0];
-      final r = L.checkUnsigned(1);
-      final f = _fieldArgs(L, 2, w);
-      _pushU(L, (r >> f) & _mask(w[0]));
-      return 1;
-    }),
+    (
+      'arshift',
+      (L) {
+        var r = L.checkUnsigned(1);
+        final i = L.checkInteger(2);
+        if (i < 0 || (r & 0x80000000) == 0) return _shift(L, r, -i);
+        r = i >= 32 ? _all : ((r >> i) | (~(_all >> i))) & _all;
+        _pushU(L, r);
+        return 1;
+      },
+    ),
+    (
+      'band',
+      (L) {
+        _pushU(L, _andAux(L));
+        return 1;
+      },
+    ),
+    (
+      'bnot',
+      (L) {
+        _pushU(L, ~L.checkUnsigned(1));
+        return 1;
+      },
+    ),
+    (
+      'bor',
+      (L) {
+        var r = 0;
+        for (var i = 1; i <= L.getTop(); i++) {
+          r |= L.checkUnsigned(i);
+        }
+        _pushU(L, r);
+        return 1;
+      },
+    ),
+    (
+      'bxor',
+      (L) {
+        var r = 0;
+        for (var i = 1; i <= L.getTop(); i++) {
+          r ^= L.checkUnsigned(i);
+        }
+        _pushU(L, r);
+        return 1;
+      },
+    ),
+    (
+      'btest',
+      (L) {
+        L.push(_andAux(L) != 0);
+        return 1;
+      },
+    ),
+    (
+      'extract',
+      (L) {
+        final w = [0];
+        final r = L.checkUnsigned(1);
+        final f = _fieldArgs(L, 2, w);
+        _pushU(L, (r >> f) & _mask(w[0]));
+        return 1;
+      },
+    ),
     ('lrotate', (L) => _rot(L, L.checkInteger(2))),
     ('lshift', (L) => _shift(L, L.checkUnsigned(1), L.checkInteger(2))),
-    ('replace', (L) {
-      final w = [0];
-      var r = L.checkUnsigned(1);
-      var v = L.checkUnsigned(2);
-      final f = _fieldArgs(L, 3, w);
-      final mk = _mask(w[0]);
-      v &= mk;
-      r = (r & ~(mk << f)) | (v << f);
-      _pushU(L, r);
-      return 1;
-    }),
+    (
+      'replace',
+      (L) {
+        final w = [0];
+        var r = L.checkUnsigned(1);
+        var v = L.checkUnsigned(2);
+        final f = _fieldArgs(L, 3, w);
+        final mk = _mask(w[0]);
+        v &= mk;
+        r = (r & ~(mk << f)) | (v << f);
+        _pushU(L, r);
+        return 1;
+      },
+    ),
     ('rrotate', (L) => _rot(L, -L.checkInteger(2))),
     ('rshift', (L) => _shift(L, L.checkUnsigned(1), -L.checkInteger(2))),
   ]) {

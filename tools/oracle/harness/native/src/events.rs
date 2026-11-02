@@ -25,7 +25,10 @@ struct Sinks {
     file: Option<File>,
 }
 
-static SINKS: Mutex<Sinks> = Mutex::new(Sinks { subs: Vec::new(), file: None });
+static SINKS: Mutex<Sinks> = Mutex::new(Sinks {
+    subs: Vec::new(),
+    file: None,
+});
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 
 fn sinks() -> MutexGuard<'static, Sinks> {
@@ -141,18 +144,30 @@ unsafe extern "cdecl" fn on_chore_play(regs: *mut Registers, _: usize) {
     // SAFETY: the hook passes the live register block; at the entry esp
     // points at the return address, the arguments above it: (out ChoreInst,
     // priority, remap, controller, …) [REPORT-chore-nesting, 0x6eda8f].
-    let (chore, prio, ctrl) = unsafe { ((*regs).ecx as usize, (*regs).get_arg(2) as i32, (*regs).get_arg(4) as usize) };
+    let (chore, prio, ctrl) = unsafe {
+        (
+            (*regs).ecx as usize,
+            (*regs).get_arg(2) as i32,
+            (*regs).get_arg(4) as usize,
+        )
+    };
     let file = exe::msvc_string(chore);
     if let Some(f) = &file {
         playing().insert(ctrl, f.clone());
     }
-    emit(json!({"type": "chore_start", "file": file, "priority": prio, "controller": format!("{ctrl:#x}")}));
+    emit(
+        json!({"type": "chore_start", "file": file, "priority": prio, "controller": format!("{ctrl:#x}")}),
+    );
 }
 
 /// The controllers Chore::Play started, by address, with their chore's name.
 fn playing() -> MutexGuard<'static, std::collections::HashMap<usize, String>> {
-    static PLAYING: std::sync::OnceLock<Mutex<std::collections::HashMap<usize, String>>> = std::sync::OnceLock::new();
-    PLAYING.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
+    static PLAYING: std::sync::OnceLock<Mutex<std::collections::HashMap<usize, String>>> =
+        std::sync::OnceLock::new();
+    PLAYING
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
 }
 
 /// PlaybackController::Stop 0x5fc310 and ::Kill 0x5fd710 (thiscall, ecx = the
@@ -165,8 +180,12 @@ unsafe extern "cdecl" fn on_ctrl_stop(regs: *mut Registers, how: usize) {
     }
     // SAFETY: the hook passes the live register block.
     let ctrl = unsafe { (*regs).ecx as usize };
-    let Some(file) = playing().remove(&ctrl) else { return };
-    emit(json!({"type": "chore_end", "file": file, "how": if how == 1 { "kill" } else { "stop" }, "controller": format!("{ctrl:#x}")}));
+    let Some(file) = playing().remove(&ctrl) else {
+        return;
+    };
+    emit(
+        json!({"type": "chore_end", "file": file, "how": if how == 1 { "kill" } else { "stop" }, "controller": format!("{ctrl:#x}")}),
+    );
 }
 
 /// The channel play path's FMOD `getEventByID` call 0x9d9cb0 (GUID pointer at
@@ -177,7 +196,12 @@ unsafe extern "cdecl" fn on_get_event(regs: *mut Registers, _: usize) {
         return;
     }
     // SAFETY: the hook passes the live register block.
-    let (gp, chan) = unsafe { ((*regs).get_arg(1) as usize, ((*regs).edi as usize).wrapping_sub(0xd4)) };
+    let (gp, chan) = unsafe {
+        (
+            (*regs).get_arg(1) as usize,
+            ((*regs).edi as usize).wrapping_sub(0xd4),
+        )
+    };
     let Some(g) = exe::read(gp, 16) else { return };
     let d1 = u32::from_le_bytes([g[0], g[1], g[2], g[3]]);
     let d2 = u16::from_le_bytes([g[4], g[5]]);
@@ -193,8 +217,12 @@ unsafe extern "cdecl" fn on_get_event(regs: *mut Registers, _: usize) {
 /// Sound channels seen at getEventByID, by address, with their event GUID;
 /// FMOD instances seen at start, with their channel and GUID.
 fn chans() -> MutexGuard<'static, std::collections::HashMap<usize, String>> {
-    static CHANS: std::sync::OnceLock<Mutex<std::collections::HashMap<usize, String>>> = std::sync::OnceLock::new();
-    CHANS.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
+    static CHANS: std::sync::OnceLock<Mutex<std::collections::HashMap<usize, String>>> =
+        std::sync::OnceLock::new();
+    CHANS
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
 }
 
 struct Inst {
@@ -204,8 +232,12 @@ struct Inst {
 }
 
 fn insts() -> MutexGuard<'static, std::collections::HashMap<usize, Inst>> {
-    static INSTS: std::sync::OnceLock<Mutex<std::collections::HashMap<usize, Inst>>> = std::sync::OnceLock::new();
-    INSTS.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
+    static INSTS: std::sync::OnceLock<Mutex<std::collections::HashMap<usize, Inst>>> =
+        std::sync::OnceLock::new();
+    INSTS
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
 }
 
 /// GameApp.exe's own FMOD Studio import thunks (`jmp [IAT]`, so FMOD's
@@ -221,24 +253,48 @@ unsafe extern "cdecl" fn on_fmod(regs: *mut Registers, call: usize) {
     }
     // SAFETY: the hook passes the live register block; at the thunk esp points
     // at the caller's return address with the stdcall arguments above it.
-    let (inst, arg, esi, edi, ret) =
-        unsafe { ((*regs).get_arg(1) as usize, (*regs).get_arg(2), (*regs).esi as usize, (*regs).edi as usize, (*regs).get_arg(0) as usize) };
+    let (inst, arg, esi, edi, ret) = unsafe {
+        (
+            (*regs).get_arg(1) as usize,
+            (*regs).get_arg(2),
+            (*regs).esi as usize,
+            (*regs).edi as usize,
+            (*regs).get_arg(0) as usize,
+        )
+    };
     // The sound channel whose instance (+0xd8, createInstance's out) this is:
     // edi in EventChannel::Play 0x9dab80, esi in its Stop 0x9d99a0.
-    let owner = [edi, esi].into_iter().find(|&c| c > 0x10000 && exe::read_u32(c + 0xd8) == Some(inst as u32)).unwrap_or(0);
+    let owner = [edi, esi]
+        .into_iter()
+        .find(|&c| c > 0x10000 && exe::read_u32(c + 0xd8) == Some(inst as u32))
+        .unwrap_or(0);
     let mut map = insts();
     match call {
         0 => {
             let chan = owner;
             let guid = chans().get(&chan).cloned();
-            map.insert(inst, Inst { chan, guid: guid.clone(), volume: None });
+            map.insert(
+                inst,
+                Inst {
+                    chan,
+                    guid: guid.clone(),
+                    volume: None,
+                },
+            );
             drop(map);
-            emit(json!({"type": "fmod", "call": "start", "inst": format!("{inst:#x}"), "channel": format!("{chan:#x}"), "guid": guid, "ret": format!("{ret:#x}")}));
+            emit(
+                json!({"type": "fmod", "call": "start", "inst": format!("{inst:#x}"), "channel": format!("{chan:#x}"), "guid": guid, "ret": format!("{ret:#x}")}),
+            );
         }
         1 => {
-            let (chan, guid) = map.get(&inst).map(|i| (i.chan, i.guid.clone())).unwrap_or((owner, None));
+            let (chan, guid) = map
+                .get(&inst)
+                .map(|i| (i.chan, i.guid.clone()))
+                .unwrap_or((owner, None));
             drop(map);
-            emit(json!({"type": "fmod", "call": "stop", "inst": format!("{inst:#x}"), "mode": arg, "channel": format!("{chan:#x}"), "guid": guid, "ret": format!("{ret:#x}")}));
+            emit(
+                json!({"type": "fmod", "call": "stop", "inst": format!("{inst:#x}"), "mode": arg, "channel": format!("{chan:#x}"), "guid": guid, "ret": format!("{ret:#x}")}),
+            );
         }
         2 => {
             let Some(i) = map.get_mut(&inst) else { return };
@@ -248,12 +304,16 @@ unsafe extern "cdecl" fn on_fmod(regs: *mut Registers, call: usize) {
             i.volume = Some(arg);
             let guid = i.guid.clone();
             drop(map);
-            emit(json!({"type": "fmod", "call": "volume", "inst": format!("{inst:#x}"), "value": f32::from_bits(arg), "guid": guid}));
+            emit(
+                json!({"type": "fmod", "call": "volume", "inst": format!("{inst:#x}"), "value": f32::from_bits(arg), "guid": guid}),
+            );
         }
         _ => {
             let guid = map.get(&inst).and_then(|i| i.guid.clone());
             drop(map);
-            emit(json!({"type": "fmod", "call": "paused", "inst": format!("{inst:#x}"), "value": arg & 0xff != 0, "guid": guid}));
+            emit(
+                json!({"type": "fmod", "call": "paused", "inst": format!("{inst:#x}"), "value": arg & 0xff != 0, "guid": guid}),
+            );
         }
     }
 }
@@ -278,15 +338,23 @@ unsafe extern "cdecl" fn on_stop_channel(regs: *mut Registers, how: usize) {
         return;
     }
     // SAFETY: the hook passes the live register block (ebp is the frame).
-    let (chan, bl, ebp) = unsafe { ((*regs).esi as usize, (*regs).ebx & 0xff, (*regs).ebp as usize) };
+    let (chan, bl, ebp) = unsafe {
+        (
+            (*regs).esi as usize,
+            (*regs).ebx & 0xff,
+            (*regs).ebp as usize,
+        )
+    };
     let guid = chans().get(&chan).cloned();
     let pos = exe::read_u32(ebp + 8).map(f32::from_bits);
     let tol = exe::read_f32(chan + 0x40);
     let len = exe::read_f32(chan + 0x158);
     let state = exe::read_u32(chan + 0x18);
     let inst = exe::read_u32(chan + 0xd8);
-    emit(json!({"type": "stop_channel", "at": "decision", "channel": format!("{chan:#x}"), "inst": inst.map(|i| format!("{i:#x}")),
-        "guid": guid, "ring_out": bl != 0, "pos": pos, "tol": tol, "len158": len, "state": state}));
+    emit(
+        json!({"type": "stop_channel", "at": "decision", "channel": format!("{chan:#x}"), "inst": inst.map(|i| format!("{i:#x}")),
+        "guid": guid, "ring_out": bl != 0, "pos": pos, "tol": tol, "len158": len, "state": state}),
+    );
 }
 
 pub fn install() {
@@ -296,20 +364,39 @@ pub fn install() {
         (0x9d9cb0, on_get_event, "getEventByID call"),
     ];
     let hooks = hooks.into_iter().map(|(a, f, w)| (a, f, w, 0usize)).chain([
-        (0x5fc310usize, on_ctrl_stop as ilhook::x86::JmpBackRoutine, "PlaybackController::Stop", 0usize),
+        (
+            0x5fc310usize,
+            on_ctrl_stop as ilhook::x86::JmpBackRoutine,
+            "PlaybackController::Stop",
+            0usize,
+        ),
         (0x5fd710, on_ctrl_stop, "PlaybackController::Kill", 1),
         (0xb4db36, on_fmod, "EventInstance::start thunk", 0),
         (0xb4dac4, on_fmod, "EventInstance::stop thunk", 1),
         (0xb4dab8, on_fmod, "EventInstance::setVolume thunk", 2),
         (0xb4dabe, on_fmod, "EventInstance::setPaused thunk", 3),
         (0x9e20b0, on_stop_channel, "StopChannel", 0),
-        (0x9e210b, on_stop_channel, "StopChannel ring-out decision", 1),
+        (
+            0x9e210b,
+            on_stop_channel,
+            "StopChannel ring-out decision",
+            1,
+        ),
     ]);
     for (addr, f, what, user) in hooks {
         // SAFETY: each address is a traced instruction boundary (a function
         // entry or a call instruction) on the main thread's code, hooked
         // before the main loop runs.
-        match unsafe { Hooker::new(addr, HookType::JmpBack(f), CallbackOption::None, user, HookFlags::empty()).hook() } {
+        match unsafe {
+            Hooker::new(
+                addr,
+                HookType::JmpBack(f),
+                CallbackOption::None,
+                user,
+                HookFlags::empty(),
+            )
+            .hook()
+        } {
             Ok(h) => {
                 std::mem::forget(h);
                 log::line(&format!("event hook {what} at {addr:#x}"));

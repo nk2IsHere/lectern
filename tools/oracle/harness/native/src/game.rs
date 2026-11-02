@@ -105,16 +105,32 @@ pub fn hooked() -> bool {
 
 pub fn queue(run: fn(&Value, Reply), req: Value, reply: Reply) {
     let state = Arc::new(AtomicU8::new(0));
-    let limit = req.get("server_timeout").and_then(Value::as_f64).unwrap_or(30.0).max(1.0);
-    WATCHED.lock().unwrap_or_else(|e| e.into_inner()).push(Watched {
-        name: req.get("cmd").and_then(Value::as_str).unwrap_or("?").to_string(),
-        guard: reply.guard(),
-        state: state.clone(),
-        since: Instant::now(),
-        started: None,
-        limit: Duration::from_secs_f64(limit),
+    let limit = req
+        .get("server_timeout")
+        .and_then(Value::as_f64)
+        .unwrap_or(30.0)
+        .max(1.0);
+    WATCHED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(Watched {
+            name: req
+                .get("cmd")
+                .and_then(Value::as_str)
+                .unwrap_or("?")
+                .to_string(),
+            guard: reply.guard(),
+            state: state.clone(),
+            since: Instant::now(),
+            started: None,
+            limit: Duration::from_secs_f64(limit),
+        });
+    let _ = jobs().0.send(Job {
+        run,
+        req,
+        reply,
+        state,
     });
-    let _ = jobs().0.send(Job { run, req, reply, state });
 }
 
 struct Wait {
@@ -133,7 +149,12 @@ struct Ctl {
     waits: Vec<Wait>,
 }
 
-static CTL: Mutex<Ctl> = Mutex::new(Ctl { paused: false, steps: 0, step_reply: None, waits: Vec::new() });
+static CTL: Mutex<Ctl> = Mutex::new(Ctl {
+    paused: false,
+    steps: 0,
+    step_reply: None,
+    waits: Vec::new(),
+});
 
 fn ctl() -> MutexGuard<'static, Ctl> {
     CTL.lock().unwrap_or_else(|e| e.into_inner())
@@ -147,11 +168,25 @@ pub fn install() {
     // SAFETY: both addresses were checked (exe::check) to hold the traced
     // prologues; hooking happens on the main thread before the main loop runs.
     let pump = unsafe {
-        Hooker::new(exe::PUMP_FN, HookType::JmpBack(on_pump), CallbackOption::None, 0, HookFlags::empty()).hook()
+        Hooker::new(
+            exe::PUMP_FN,
+            HookType::JmpBack(on_pump),
+            CallbackOption::None,
+            0,
+            HookFlags::empty(),
+        )
+        .hook()
     };
     // SAFETY: as above; FrameFn is cdecl with no arguments (retn 0).
     let frame = unsafe {
-        Hooker::new(exe::FRAME_FN, HookType::Retn(0, on_frame), CallbackOption::None, 0, HookFlags::empty()).hook()
+        Hooker::new(
+            exe::FRAME_FN,
+            HookType::Retn(0, on_frame),
+            CallbackOption::None,
+            0,
+            HookFlags::empty(),
+        )
+        .hook()
     };
     match (pump, frame) {
         (Ok(p), Ok(f)) => {
@@ -161,7 +196,11 @@ pub fn install() {
             HOOKED.store(true, Ordering::SeqCst);
             log::line("hooked pump 0x4438c0 and frame 0x655f90");
         }
-        (p, f) => log::line(&format!("hooking failed: pump {:?} frame {:?}", p.err(), f.err())),
+        (p, f) => log::line(&format!(
+            "hooking failed: pump {:?} frame {:?}",
+            p.err(),
+            f.err()
+        )),
     }
 }
 
@@ -213,7 +252,11 @@ fn after_frame() {
     crate::events::drain_lua();
     let done = {
         let mut c = ctl();
-        if c.paused && c.steps == 0 { c.step_reply.take() } else { None }
+        if c.paused && c.steps == 0 {
+            c.step_reply.take()
+        } else {
+            None
+        }
     };
     if let Some((reply, flush)) = done {
         if flush {
@@ -235,7 +278,10 @@ pub fn frame_info() -> Value {
 fn dt_arg(req: &Value) -> Result<Option<f32>, String> {
     match req.get("dt") {
         None | Some(Value::Null) => Ok(None),
-        Some(v) => v.as_f64().map(|d| Some(d as f32)).ok_or_else(|| "dt must be a number".into()),
+        Some(v) => v
+            .as_f64()
+            .map(|d| Some(d as f32))
+            .ok_or_else(|| "dt must be a number".into()),
     }
 }
 
@@ -285,7 +331,9 @@ pub fn step(req: &Value, r: Reply) {
 }
 
 pub fn set_dt(req: &Value, r: Reply) {
-    let Some(v) = req.get("value").and_then(Value::as_f64) else { return r.err("dt: value") };
+    let Some(v) = req.get("value").and_then(Value::as_f64) else {
+        return r.err("dt: value");
+    };
     let old = exe::read_f32(exe::FIXED_DT);
     if exe::write_f32(exe::FIXED_DT, v as f32) {
         r.ok(json!({"old": old, "new": v as f32}))
@@ -297,7 +345,10 @@ pub fn set_dt(req: &Value, r: Reply) {
 pub fn wait(req: &Value, r: Reply) {
     let timeout = req.get("timeout").and_then(Value::as_f64).unwrap_or(60.0);
     let lua = req.get("lua").and_then(Value::as_str).map(str::to_string);
-    let until_frame = req.get("frames").and_then(Value::as_u64).map(|n| exe::frame().wrapping_add(n as u32));
+    let until_frame = req
+        .get("frames")
+        .and_then(Value::as_u64)
+        .map(|n| exe::frame().wrapping_add(n as u32));
     if lua.is_none() && until_frame.is_none() {
         return r.err("wait: lua or frames");
     }

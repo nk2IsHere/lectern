@@ -53,6 +53,7 @@ class StyleSystem {
     manual = r.boolean();
     r.mapInto(agents, r.ref<GameAgent>, r.ref<AgentStyle>);
   }
+
   final persistent = List<bool>.filled(5, false);
   bool manual = false;
   final agents = <GameAgent, AgentStyle>{};

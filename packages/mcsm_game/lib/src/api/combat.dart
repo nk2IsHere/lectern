@@ -178,6 +178,7 @@ class PhysicsWorld {
     r.mapInto(movers, r.ref<GameAgent>, r.ref<PhysicsMover>);
     r.listInto(doneCallbacks, r.str);
   }
+
   final movers = <GameAgent, PhysicsMover>{};
 
   /// The done-moving callbacks (the global Callbacks at 0xdd8cbc): Lua

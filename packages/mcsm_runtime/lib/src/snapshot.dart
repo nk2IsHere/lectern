@@ -103,10 +103,8 @@ void registerRuntimeSnap(SnapRegistry reg) {
     ..fn('rt.handleFinish', (a) => ChoreHandle.snapFinish(a[0]! as ChoreHandle))
     ..fn(
       'rt.choreEnded',
-      (a) => (a[0]! as Runtime).choreEnded(
-        a[1]! as ChoreHandle,
-        a[2]! as String,
-      ),
+      (a) =>
+          (a[0]! as Runtime).choreEnded(a[1]! as ChoreHandle, a[2]! as String),
     )
     ..fn(
       'rt.handleGone',

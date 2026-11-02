@@ -9,7 +9,15 @@ import '../table.dart';
 
 const _ansiOptions = 'aAbBcdHIjmMpSUwWxXyYz%';
 const _posixOptions = 'aAbBcCdDeFgGhHIjmMnprRStTuUVwWxXyYzZ%';
-const _days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const _days = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
 const _months = [
   'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
   'September', 'October', 'November', 'December', //
@@ -156,7 +164,9 @@ int _date(LuaThread L) {
     L.push(r);
     return 1;
   }
-  final options = L.vm.profile == LuaProfile.gameApp ? _ansiOptions : _posixOptions;
+  final options = L.vm.profile == LuaProfile.gameApp
+      ? _ansiOptions
+      : _posixOptions;
   final b = StringBuffer();
   var i = 0;
   while (i < s.length) {
@@ -214,7 +224,11 @@ int _time(LuaThread L) {
     final year = _getField(L, 'year', -1);
     final y = year + (month >= 0 ? month ~/ 12 : -((11 - month) ~/ 12));
     final m = month % 12;
-    t = (_daysFromCivil(y, m + 1, 1) + day - 1) * 86400 + hour * 3600 + min * 60 + sec;
+    t =
+        (_daysFromCivil(y, m + 1, 1) + day - 1) * 86400 +
+        hour * 3600 +
+        min * 60 +
+        sec;
   }
   L.push(f32(t.toDouble()));
   return 1;
@@ -231,48 +245,78 @@ int _refuse(LuaThread L, String what) {
 /// `luaopen_os` into [t] (`syslib` order).
 LuaTable openOs(LuaTable t) {
   for (final (name, f) in <(String, LuaCFunction)>[
-    ('clock', (L) {
-      L.push(f32(L.vm.host.clock()));
-      return 1;
-    }),
-    ('date', _date),
-    ('difftime', (L) {
-      final a = L.checkNumber(1);
-      final b = L.optNumber(2, 0) ?? 0;
-      L.push(a.isFinite && b.isFinite
-          ? f32((a.truncate() - b.truncate()).toDouble())
-          : f32(a - b));
-      return 1;
-    }),
-    ('execute', (L) {
-      if (L.arg(1) == null) {
-        L.push(false);
+    (
+      'clock',
+      (L) {
+        L.push(f32(L.vm.host.clock()));
         return 1;
-      }
-      return _refuse(L, 'execute ${L.checkString(1)}');
-    }),
-    ('exit', (L) {
-      L.vm.host.log('os', 'exit');
-      return 0;
-    }),
-    ('getenv', (L) {
-      L.checkString(1);
-      L.push(null);
-      return 1;
-    }),
+      },
+    ),
+    ('date', _date),
+    (
+      'difftime',
+      (L) {
+        final a = L.checkNumber(1);
+        final b = L.optNumber(2, 0) ?? 0;
+        L.push(
+          a.isFinite && b.isFinite
+              ? f32((a.truncate() - b.truncate()).toDouble())
+              : f32(a - b),
+        );
+        return 1;
+      },
+    ),
+    (
+      'execute',
+      (L) {
+        if (L.arg(1) == null) {
+          L.push(false);
+          return 1;
+        }
+        return _refuse(L, 'execute ${L.checkString(1)}');
+      },
+    ),
+    (
+      'exit',
+      (L) {
+        L.vm.host.log('os', 'exit');
+        return 0;
+      },
+    ),
+    (
+      'getenv',
+      (L) {
+        L.checkString(1);
+        L.push(null);
+        return 1;
+      },
+    ),
     ('remove', (L) => _refuse(L, L.checkString(1))),
     ('rename', (L) => _refuse(L, L.checkString(1))),
-    ('setlocale', (L) {
-      final l = L.optString(1, null);
-      L.checkOption(2, 'all', ['all', 'collate', 'ctype', 'monetary', 'numeric', 'time']);
-      L.push(l == null || l.isEmpty || l == 'C' ? 'C' : null);
-      return 1;
-    }),
+    (
+      'setlocale',
+      (L) {
+        final l = L.optString(1, null);
+        L.checkOption(2, 'all', [
+          'all',
+          'collate',
+          'ctype',
+          'monetary',
+          'numeric',
+          'time',
+        ]);
+        L.push(l == null || l.isEmpty || l == 'C' ? 'C' : null);
+        return 1;
+      },
+    ),
     ('time', _time),
-    ('tmpname', (L) {
-      L.push('/tmp/lua_mcsm');
-      return 1;
-    }),
+    (
+      'tmpname',
+      (L) {
+        L.push('/tmp/lua_mcsm');
+        return 1;
+      },
+    ),
   ]) {
     t.set(name, LuaNative(f, name));
   }

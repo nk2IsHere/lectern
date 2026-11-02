@@ -126,7 +126,6 @@ String _fingerprint(GameSession g) {
   return h.h.toRadixString(16);
 }
 
-
 Future<void> main(List<String> args) async {
   final routePath = args.firstWhere((a) => !a.startsWith('--'));
   final slice = _opt(args, 'slice')!;

@@ -13,7 +13,10 @@ use std::time::{Duration, Instant};
 use mcsm_mixer::decode::stream::Stream;
 
 fn opt(args: &[String], name: &str) -> Option<f64> {
-    args.iter().find_map(|a| a.strip_prefix(&format!("--{name}=")).and_then(|v| v.parse().ok()))
+    args.iter().find_map(|a| {
+        a.strip_prefix(&format!("--{name}="))
+            .and_then(|v| v.parse().ok())
+    })
 }
 
 fn main() {
@@ -86,7 +89,11 @@ fn main() {
                     pos[i] = at;
                 }
             }
-            let s = if jumped[i] { taps[i].as_ref().unwrap() } else { s0 };
+            let s = if jumped[i] {
+                taps[i].as_ref().unwrap()
+            } else {
+                s0
+            };
             if pos[i] + n <= total {
                 s.read(&mut out, pos[i], n);
                 pos[i] += n;
@@ -105,7 +112,15 @@ fn main() {
     }
     let total: i64 = missing.iter().sum();
     for ((f, m), h) in files.iter().zip(&missing).zip(&held) {
-        println!("{m:>8} frames silent, held {:.0} ms  {}", *h as f64 * 1024.0 / 48.0, f.rsplit('/').next().unwrap_or(f));
+        println!(
+            "{m:>8} frames silent, held {:.0} ms  {}",
+            *h as f64 * 1024.0 / 48.0,
+            f.rsplit('/').next().unwrap_or(f)
+        );
     }
-    println!("total {total} frames silent over {} streams in {:.1} s", files.len(), t0.elapsed().as_secs_f64());
+    println!(
+        "total {total} frames silent over {} streams in {:.1} s",
+        files.len(),
+        t0.elapsed().as_secs_f64()
+    );
 }

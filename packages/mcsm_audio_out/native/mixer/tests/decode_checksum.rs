@@ -28,12 +28,24 @@ fn data(name: &str) -> String {
 #[cfg_attr(miri, ignore)]
 fn ogg_decodes_to_the_same_bits_everywhere() {
     let c = checksum(&data("synthetic.ogg"));
-    assert_eq!(c, (72000, 2, 48000, 0xe1cd_e78f_26c8_9abf), "{:?} {:016x}", c, c.3);
+    assert_eq!(
+        c,
+        (72000, 2, 48000, 0xe1cd_e78f_26c8_9abf),
+        "{:?} {:016x}",
+        c,
+        c.3
+    );
 }
 
 #[test]
 #[cfg_attr(miri, ignore)]
 fn mp3_decodes_to_the_same_bits_everywhere() {
     let c = checksum(&data("synthetic.mp3"));
-    assert_eq!(c, (67968, 2, 44100, 0x78a1_660a_9e5a_4ee2), "{:?} {:016x}", c, c.3);
+    assert_eq!(
+        c,
+        (67968, 2, 44100, 0x78a1_660a_9e5a_4ee2),
+        "{:?} {:016x}",
+        c,
+        c.3
+    );
 }

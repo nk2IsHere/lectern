@@ -64,9 +64,7 @@ extension _ShadowInstancing on TtShadows {
 
   /// The meshes at least [TtShadows.minMapGroup] of [visible]'s casters
   /// draw (by identity).
-  Set<Geometry> _sharedGeometries(
-    List<(AgentBody, List<RenderItem>)> visible,
-  ) {
+  Set<Geometry> _sharedGeometries(List<(AgentBody, List<RenderItem>)> visible) {
     final counts = Map<Geometry, int>.identity();
     final seen = Set<Geometry>.identity();
     final shared = Set<Geometry>.identity();
@@ -236,12 +234,7 @@ extension _ShadowInstancing on TtShadows {
               height: TtShadows.tile - 2,
             );
             viewports.add(
-              gpu.Viewport(
-                x: r.x,
-                y: r.y,
-                width: r.width,
-                height: r.height,
-              ),
+              gpu.Viewport(x: r.x, y: r.y, width: r.width, height: r.height),
             );
             scissors.add(r);
             tileInfo.setRange(v * 16, v * 16 + 16, tileMatrices, t * 16);
@@ -330,10 +323,7 @@ class _GBufferGroup {
 
 extension _GBufferInstancing on TtShadows {
   static final _instancedLayout = VertexLayoutDescriptor(
-    buffers: [
-      kSkinnedVertexBuffer,
-      _ShadowInstancing._instanceLayoutBuffer,
-    ],
+    buffers: [kSkinnedVertexBuffer, _ShadowInstancing._instanceLayoutBuffer],
   );
 
   bool get _gbufferInstanced =>

@@ -15,7 +15,7 @@ use std::sync::Arc;
 use crossbeam_channel::Sender;
 use serde_json::{json, Value};
 
-use crate::{capture, d3d, events, exe, game, input, lua, seed, VERSION, PROTOCOL};
+use crate::{capture, d3d, events, exe, game, input, lua, seed, PROTOCOL, VERSION};
 
 pub struct Reply {
     id: Value,
@@ -28,11 +28,21 @@ pub struct Reply {
 
 impl Reply {
     pub fn new(id: Value, conn: u64, tx: Sender<String>) -> Self {
-        Reply { id, conn, tx, answered: Arc::new(AtomicBool::new(false)) }
+        Reply {
+            id,
+            conn,
+            tx,
+            answered: Arc::new(AtomicBool::new(false)),
+        }
     }
     /// A second handle on the same request (the watchdog's).
     pub fn guard(&self) -> Reply {
-        Reply { id: self.id.clone(), conn: self.conn, tx: self.tx.clone(), answered: self.answered.clone() }
+        Reply {
+            id: self.id.clone(),
+            conn: self.conn,
+            tx: self.tx.clone(),
+            answered: self.answered.clone(),
+        }
     }
     pub fn answered(&self) -> bool {
         self.answered.load(Ordering::SeqCst)
@@ -41,13 +51,17 @@ impl Reply {
         if self.answered.swap(true, Ordering::SeqCst) {
             return;
         }
-        let _ = self.tx.send(json!({"id": self.id, "ok": true, "result": result}).to_string());
+        let _ = self
+            .tx
+            .send(json!({"id": self.id, "ok": true, "result": result}).to_string());
     }
     pub fn err(self, error: impl Into<String>) {
         if self.answered.swap(true, Ordering::SeqCst) {
             return;
         }
-        let _ = self.tx.send(json!({"id": self.id, "ok": false, "error": error.into()}).to_string());
+        let _ = self
+            .tx
+            .send(json!({"id": self.id, "ok": false, "error": error.into()}).to_string());
     }
     pub fn done(self, r: Result<Value, String>) {
         match r {
@@ -121,7 +135,8 @@ pub fn dispatch(req: Value, reply: Reply) {
         On::Any => (c.run)(&req, reply),
         On::Main => {
             if !game::hooked() {
-                return reply.err("exe hooks are off (see harness.log): main-thread commands can't run");
+                return reply
+                    .err("exe hooks are off (see harness.log): main-thread commands can't run");
             }
             game::queue(c.run, req, reply);
         }
@@ -154,17 +169,23 @@ fn status(_: &Value, r: Reply) {
 }
 
 fn lua_cmd(req: &Value, r: Reply) {
-    let Some(code) = req.get("code").and_then(Value::as_str) else { return r.err("lua: missing code") };
+    let Some(code) = req.get("code").and_then(Value::as_str) else {
+        return r.err("lua: missing code");
+    };
     r.done(lua::eval(code));
 }
 
 fn lua_thread(req: &Value, r: Reply) {
-    let Some(code) = req.get("code").and_then(Value::as_str) else { return r.err("lua.thread: missing code") };
+    let Some(code) = req.get("code").and_then(Value::as_str) else {
+        return r.err("lua.thread: missing code");
+    };
     r.done(lua::call_h("dostring", &[json!(code)]));
 }
 
 fn h_cmd(req: &Value, r: Reply) {
-    let Some(f) = req.get("fn").and_then(Value::as_str) else { return r.err("h: missing fn") };
+    let Some(f) = req.get("fn").and_then(Value::as_str) else {
+        return r.err("h: missing fn");
+    };
     let args: Vec<Value> = match req.get("args") {
         Some(Value::Array(a)) => a.clone(),
         Some(Value::Null) | None => vec![],
@@ -196,19 +217,29 @@ fn mem_read(req: &Value, r: Reply) {
         return r.err("mem.read: len > 65536");
     }
     match exe::read(addr, len) {
-        Some(b) => r.ok(json!(b.iter().map(|x| format!("{x:02x}")).collect::<String>())),
+        Some(b) => r.ok(json!(b
+            .iter()
+            .map(|x| format!("{x:02x}"))
+            .collect::<String>())),
         None => r.err(format!("mem.read: {addr:#x}+{len} unreadable")),
     }
 }
 
 fn mem_write(req: &Value, r: Reply) {
-    let Some(addr) = arg_usize(req, "addr") else { return r.err("mem.write: addr") };
-    let Some(hex) = req.get("hex").and_then(Value::as_str) else { return r.err("mem.write: hex") };
+    let Some(addr) = arg_usize(req, "addr") else {
+        return r.err("mem.write: addr");
+    };
+    let Some(hex) = req.get("hex").and_then(Value::as_str) else {
+        return r.err("mem.write: hex");
+    };
     let hex: String = hex.chars().filter(|c| !c.is_whitespace()).collect();
     if hex.len() % 2 != 0 {
         return r.err("mem.write: odd hex");
     }
-    let bytes: Result<Vec<u8>, _> = (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i + 2], 16)).collect();
+    let bytes: Result<Vec<u8>, _> = (0..hex.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16))
+        .collect();
     match bytes {
         Ok(b) if exe::write(addr, &b) => r.ok(json!(b.len())),
         Ok(_) => r.err(format!("mem.write: {addr:#x} not writable")),

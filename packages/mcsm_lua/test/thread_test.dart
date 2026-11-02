@@ -10,7 +10,10 @@ void main() {
     vm = LuaVm();
     final wait = LuaNative((L) => L.yield(1), 'wait');
     fns = vm.call(
-      vm.load(File('test/fixtures/waiter.luac').readAsBytesSync(), '@waiter.lua'),
+      vm.load(
+        File('test/fixtures/waiter.luac').readAsBytesSync(),
+        '@waiter.lua',
+      ),
       [wait],
     );
   });
@@ -30,8 +33,13 @@ void main() {
   test('yield from the main thread is refused', () {
     expect(
       () => vm.call(fns[0], [1.0]),
-      throwsA(isA<LuaError>().having(
-          (e) => e.message, 'message', 'attempt to yield from outside a coroutine')),
+      throwsA(
+        isA<LuaError>().having(
+          (e) => e.message,
+          'message',
+          'attempt to yield from outside a coroutine',
+        ),
+      ),
     );
   });
 

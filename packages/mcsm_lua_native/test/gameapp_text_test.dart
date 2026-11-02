@@ -9,12 +9,19 @@ void main() {
   Uint8List text(String s) => Uint8List.fromList(s.codeUnits);
 
   test('gameApp: require/dofile/loadfile/loadstring with text resources', () {
-    final host = MemoryLuaHost(resources: {
-      'Mod.lua': text('return {value = "mod"}'),
-      'Bad.lua': text('return = 1'),
-    });
-    final vm = LuaVm(profile: LuaProfile.gameApp, host: host, compiler: const NativeLuaCompiler());
-    final f = vm.load(text('''
+    final host = MemoryLuaHost(
+      resources: {
+        'Mod.lua': text('return {value = "mod"}'),
+        'Bad.lua': text('return = 1'),
+      },
+    );
+    final vm = LuaVm(
+      profile: LuaProfile.gameApp,
+      host: host,
+      compiler: const NativeLuaCompiler(),
+    );
+    final f = vm.load(
+      text('''
 local log = {}
 log[#log + 1] = require("Mod.lua").value
 log[#log + 1] = dofile("Mod.lua").value
@@ -23,14 +30,13 @@ log[#log + 1] = loadstring("return 7")()
 local ok, e = pcall(require, "Bad.lua")
 log[#log + 1] = tostring(ok) .. " " .. e
 return log
-'''), '=t');
+'''),
+      '=t',
+    );
     final log = vm.call(f, const []).single as LuaTable;
-    expect([for (var i = 1; i <= log.length(); i++) log.getInt(i)], [
-      'mod',
-      'mod',
-      'mod',
-      7.0,
-      "false Bad.lua:1: unexpected symbol near '='",
-    ]);
+    expect(
+      [for (var i = 1; i <= log.length(); i++) log.getInt(i)],
+      ['mod', 'mod', 'mod', 7.0, "false Bad.lua:1: unexpected symbol near '='"],
+    );
   });
 }

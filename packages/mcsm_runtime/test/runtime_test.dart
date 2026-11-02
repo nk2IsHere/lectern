@@ -161,9 +161,7 @@ void main() {
               resName: '3333333333333333',
               agentResource: true,
               flags: 0x8,
-              values: [
-                kv('bool', 'Runtime: Visible', [], flags: 0x05100000),
-              ],
+              values: [kv('bool', 'Runtime: Visible', [], flags: 0x05100000)],
             ),
           ],
           [

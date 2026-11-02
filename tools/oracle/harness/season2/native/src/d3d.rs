@@ -17,8 +17,18 @@ use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 
 use crate::{capture, exe, log};
 
-type CreateDevice =
-    unsafe extern "system" fn(*mut c_void, i32, isize, u32, *const i32, u32, u32, *mut *mut c_void, *mut i32, *mut *mut c_void) -> i32;
+type CreateDevice = unsafe extern "system" fn(
+    *mut c_void,
+    i32,
+    isize,
+    u32,
+    *const i32,
+    u32,
+    u32,
+    *mut *mut c_void,
+    *mut i32,
+    *mut *mut c_void,
+) -> i32;
 type CreateDeviceAndSwapChain = unsafe extern "system" fn(
     *mut c_void,
     i32,
@@ -51,8 +61,13 @@ fn real() -> &'static Real {
         };
         path.push(0);
         // SAFETY: a NUL-terminated wide path.
-        let module = unsafe { LoadLibraryW(PCWSTR(path.as_ptr())) }.unwrap_or(HMODULE(std::ptr::null_mut()));
-        log::line(&format!("real d3d11 {:?} at {:p}", String::from_utf16_lossy(&path[..path.len() - 1]), module.0));
+        let module =
+            unsafe { LoadLibraryW(PCWSTR(path.as_ptr())) }.unwrap_or(HMODULE(std::ptr::null_mut()));
+        log::line(&format!(
+            "real d3d11 {:?} at {:p}",
+            String::from_utf16_lossy(&path[..path.len() - 1]),
+            module.0
+        ));
         macro_rules! sym {
             ($name:expr) => {
                 // SAFETY: GetProcAddress on the loaded module; the result is
@@ -60,7 +75,10 @@ fn real() -> &'static Real {
                 unsafe { GetProcAddress(module, $name).map(|f| std::mem::transmute::<_, _>(f)) }
             };
         }
-        Real { create_device: sym!(s!("D3D11CreateDevice")), create_device_and_swap_chain: sym!(s!("D3D11CreateDeviceAndSwapChain")) }
+        Real {
+            create_device: sym!(s!("D3D11CreateDevice")),
+            create_device_and_swap_chain: sym!(s!("D3D11CreateDeviceAndSwapChain")),
+        }
     })
 }
 
@@ -80,12 +98,25 @@ pub unsafe fn create_device(
     ctx: *mut *mut c_void,
 ) -> i32 {
     // 0x887a0004 is DXGI_ERROR_UNSUPPORTED.
-    let Some(f) = real().create_device else { return 0x887a0004u32 as i32 };
+    let Some(f) = real().create_device else {
+        return 0x887a0004u32 as i32;
+    };
     // SAFETY: the real export with the caller's arguments.
-    let r = unsafe { f(adapter, driver, software, flags, levels, nlevels, sdk, out, level, ctx) };
-    // SAFETY: on success `out` (when given) holds the new device.
-    let dev = if r >= 0 && !out.is_null() { unsafe { *out } } else { std::ptr::null_mut() };
-    log::line(&format!("D3D11CreateDevice driver {driver} flags {flags:#x} -> {r:#x} device {dev:p} (thread {})", tid()));
+    let r = unsafe {
+        f(
+            adapter, driver, software, flags, levels, nlevels, sdk, out, level, ctx,
+        )
+    };
+    let dev = if r >= 0 && !out.is_null() {
+        // SAFETY: on success `out` (when given) holds the new device.
+        unsafe { *out }
+    } else {
+        std::ptr::null_mut()
+    };
+    log::line(&format!(
+        "D3D11CreateDevice driver {driver} flags {flags:#x} -> {r:#x} device {dev:p} (thread {})",
+        tid()
+    ));
     if !dev.is_null() {
         // SAFETY: a live device just created.
         unsafe { hook_factory(dev) };
@@ -110,9 +141,15 @@ pub unsafe fn create_device_and_swap_chain(
     level: *mut i32,
     ctx: *mut *mut c_void,
 ) -> i32 {
-    let Some(f) = real().create_device_and_swap_chain else { return 0x887a0004u32 as i32 };
+    let Some(f) = real().create_device_and_swap_chain else {
+        return 0x887a0004u32 as i32;
+    };
     // SAFETY: the real export with the caller's arguments.
-    let r = unsafe { f(adapter, driver, software, flags, levels, nlevels, sdk, desc, swap, out, level, ctx) };
+    let r = unsafe {
+        f(
+            adapter, driver, software, flags, levels, nlevels, sdk, desc, swap, out, level, ctx,
+        )
+    };
     log::line(&format!("D3D11CreateDeviceAndSwapChain -> {r:#x}"));
     if r >= 0 {
         // SAFETY: on success the out pointers (when given) hold live objects.
@@ -193,7 +230,8 @@ unsafe fn hook_factory(dev: *mut c_void) {
     }
 }
 
-type CreateSwapChainFn = unsafe extern "system" fn(*mut c_void, *mut c_void, *const c_void, *mut *mut c_void) -> i32;
+type CreateSwapChainFn =
+    unsafe extern "system" fn(*mut c_void, *mut c_void, *const c_void, *mut *mut c_void) -> i32;
 type CreateSwapChainForHwndFn = unsafe extern "system" fn(
     *mut c_void,
     *mut c_void,
@@ -213,12 +251,20 @@ unsafe extern "system" fn create_swap_chain(
     out: *mut *mut c_void,
 ) -> i32 {
     // SAFETY: the stored original entry has this signature.
-    let orig: CreateSwapChainFn = unsafe { std::mem::transmute(ORIG_CREATE_SWAP_CHAIN.load(Ordering::SeqCst)) };
+    let orig: CreateSwapChainFn =
+        unsafe { std::mem::transmute(ORIG_CREATE_SWAP_CHAIN.load(Ordering::SeqCst)) };
     // SAFETY: the caller's arguments, unchanged.
     let r = unsafe { orig(this, dev, desc, out) };
-    // SAFETY: on success `out` holds the new swap chain.
-    let sc = if r >= 0 && !out.is_null() { unsafe { *out } } else { std::ptr::null_mut() };
-    log::line(&format!("CreateSwapChain -> {r:#x} {sc:p} (thread {})", tid()));
+    let sc = if r >= 0 && !out.is_null() {
+        // SAFETY: on success `out` holds the new swap chain.
+        unsafe { *out }
+    } else {
+        std::ptr::null_mut()
+    };
+    log::line(&format!(
+        "CreateSwapChain -> {r:#x} {sc:p} (thread {})",
+        tid()
+    ));
     if !sc.is_null() {
         // SAFETY: a live swap chain just created.
         unsafe { hook_swap_chain(sc) };
@@ -236,12 +282,20 @@ unsafe extern "system" fn create_swap_chain_for_hwnd(
     out: *mut *mut c_void,
 ) -> i32 {
     // SAFETY: the stored original entry has this signature.
-    let orig: CreateSwapChainForHwndFn = unsafe { std::mem::transmute(ORIG_CREATE_SWAP_CHAIN_HWND.load(Ordering::SeqCst)) };
+    let orig: CreateSwapChainForHwndFn =
+        unsafe { std::mem::transmute(ORIG_CREATE_SWAP_CHAIN_HWND.load(Ordering::SeqCst)) };
     // SAFETY: the caller's arguments, unchanged.
     let r = unsafe { orig(this, dev, hwnd, desc, fs, output, out) };
-    // SAFETY: on success `out` holds the new swap chain.
-    let sc = if r >= 0 && !out.is_null() { unsafe { *out } } else { std::ptr::null_mut() };
-    log::line(&format!("CreateSwapChainForHwnd -> {r:#x} {sc:p} (thread {})", tid()));
+    let sc = if r >= 0 && !out.is_null() {
+        // SAFETY: on success `out` holds the new swap chain.
+        unsafe { *out }
+    } else {
+        std::ptr::null_mut()
+    };
+    log::line(&format!(
+        "CreateSwapChainForHwnd -> {r:#x} {sc:p} (thread {})",
+        tid()
+    ));
     if !sc.is_null() {
         // SAFETY: a live swap chain just created.
         unsafe { hook_swap_chain(sc) };
@@ -266,9 +320,12 @@ unsafe fn hook_context(sc: *mut c_void) {
     // SAFETY: a live swap chain, borrowed for these calls; the context's
     // vtable (DXVK's, shared by its immediate contexts) gets the entries.
     let r = (|| unsafe {
-        let chain = windows::Win32::Graphics::Dxgi::IDXGISwapChain::from_raw_borrowed(&sc).ok_or("no swap chain")?;
+        let chain = windows::Win32::Graphics::Dxgi::IDXGISwapChain::from_raw_borrowed(&sc)
+            .ok_or("no swap chain")?;
         let dev: ID3D11Device = chain.GetDevice().map_err(|e| format!("GetDevice: {e}"))?;
-        let ctx = dev.GetImmediateContext().map_err(|e| format!("GetImmediateContext: {e}"))?;
+        let ctx = dev
+            .GetImmediateContext()
+            .map_err(|e| format!("GetImmediateContext: {e}"))?;
         let raw = ctx.as_raw();
         for (slot, new, store) in [
             (12usize, ctx_draw_indexed as usize, &ORIG_DRAW_INDEXED),
@@ -293,7 +350,8 @@ unsafe fn hook_context(sc: *mut c_void) {
 unsafe extern "system" fn ctx_draw_indexed(this: *mut c_void, count: u32, start: u32, base: i32) {
     capture::on_render_call();
     // SAFETY: the stored original entry has this signature.
-    let f: unsafe extern "system" fn(*mut c_void, u32, u32, i32) = unsafe { std::mem::transmute(ORIG_DRAW_INDEXED.load(Ordering::SeqCst)) };
+    let f: unsafe extern "system" fn(*mut c_void, u32, u32, i32) =
+        unsafe { std::mem::transmute(ORIG_DRAW_INDEXED.load(Ordering::SeqCst)) };
     // SAFETY: the caller's arguments, unchanged.
     unsafe { f(this, count, start, base) }
 }
@@ -301,12 +359,20 @@ unsafe extern "system" fn ctx_draw_indexed(this: *mut c_void, count: u32, start:
 unsafe extern "system" fn ctx_draw(this: *mut c_void, count: u32, start: u32) {
     capture::on_render_call();
     // SAFETY: the stored original entry has this signature.
-    let f: unsafe extern "system" fn(*mut c_void, u32, u32) = unsafe { std::mem::transmute(ORIG_DRAW.load(Ordering::SeqCst)) };
+    let f: unsafe extern "system" fn(*mut c_void, u32, u32) =
+        unsafe { std::mem::transmute(ORIG_DRAW.load(Ordering::SeqCst)) };
     // SAFETY: the caller's arguments, unchanged.
     unsafe { f(this, count, start) }
 }
 
-unsafe extern "system" fn ctx_map(this: *mut c_void, res: *mut c_void, sub: u32, kind: u32, flags: u32, out: *mut c_void) -> i32 {
+unsafe extern "system" fn ctx_map(
+    this: *mut c_void,
+    res: *mut c_void,
+    sub: u32,
+    kind: u32,
+    flags: u32,
+    out: *mut c_void,
+) -> i32 {
     capture::on_render_call();
     // SAFETY: the stored original entry has this signature.
     let f: unsafe extern "system" fn(*mut c_void, *mut c_void, u32, u32, u32, *mut c_void) -> i32 =
@@ -315,10 +381,16 @@ unsafe extern "system" fn ctx_map(this: *mut c_void, res: *mut c_void, sub: u32,
     unsafe { f(this, res, sub, kind, flags, out) }
 }
 
-unsafe extern "system" fn ctx_om_set_rt(this: *mut c_void, n: u32, rtvs: *const c_void, dsv: *mut c_void) {
+unsafe extern "system" fn ctx_om_set_rt(
+    this: *mut c_void,
+    n: u32,
+    rtvs: *const c_void,
+    dsv: *mut c_void,
+) {
     capture::on_render_call();
     // SAFETY: the stored original entry has this signature.
-    let f: unsafe extern "system" fn(*mut c_void, u32, *const c_void, *mut c_void) = unsafe { std::mem::transmute(ORIG_OM_SET_RT.load(Ordering::SeqCst)) };
+    let f: unsafe extern "system" fn(*mut c_void, u32, *const c_void, *mut c_void) =
+        unsafe { std::mem::transmute(ORIG_OM_SET_RT.load(Ordering::SeqCst)) };
     // SAFETY: the caller's arguments, unchanged.
     unsafe { f(this, n, rtvs, dsv) }
 }
@@ -326,7 +398,8 @@ unsafe extern "system" fn ctx_om_set_rt(this: *mut c_void, n: u32, rtvs: *const 
 unsafe extern "system" fn ctx_clear_rtv(this: *mut c_void, rtv: *mut c_void, color: *const f32) {
     capture::on_render_call();
     // SAFETY: the stored original entry has this signature.
-    let f: unsafe extern "system" fn(*mut c_void, *mut c_void, *const f32) = unsafe { std::mem::transmute(ORIG_CLEAR_RTV.load(Ordering::SeqCst)) };
+    let f: unsafe extern "system" fn(*mut c_void, *mut c_void, *const f32) =
+        unsafe { std::mem::transmute(ORIG_CLEAR_RTV.load(Ordering::SeqCst)) };
     // SAFETY: the caller's arguments, unchanged.
     unsafe { f(this, rtv, color) }
 }
@@ -346,7 +419,9 @@ unsafe fn hook_swap_chain(sc: *mut c_void) {
     // SAFETY: only patched when the object is an IDXGISwapChain1.
     unsafe {
         let unk = windows::core::IUnknown::from_raw_borrowed(&sc);
-        if let Some(Ok(_)) = unk.map(|u| u.cast::<windows::Win32::Graphics::Dxgi::IDXGISwapChain1>()) {
+        if let Some(Ok(_)) =
+            unk.map(|u| u.cast::<windows::Win32::Graphics::Dxgi::IDXGISwapChain1>())
+        {
             let old = patch_slot(sc, 22, present1 as usize);
             if old != 0 {
                 ORIG_PRESENT1.store(old, Ordering::SeqCst);
@@ -358,7 +433,11 @@ unsafe fn hook_swap_chain(sc: *mut c_void) {
 
 unsafe extern "system" fn present(sc: *mut c_void, sync: u32, flags: u32) -> i32 {
     if PRESENTS.fetch_add(1, Ordering::Relaxed) == 0 {
-        log::line(&format!("first Present at frame {} (thread {}, sync {sync}, flags {flags:#x})", exe::frame(), tid()));
+        log::line(&format!(
+            "first Present at frame {} (thread {}, sync {sync}, flags {flags:#x})",
+            exe::frame(),
+            tid()
+        ));
     }
     crate::trace::mark("present");
     capture::on_present(sc);
@@ -370,9 +449,18 @@ unsafe extern "system" fn present(sc: *mut c_void, sync: u32, flags: u32) -> i32
     r
 }
 
-unsafe extern "system" fn present1(sc: *mut c_void, sync: u32, flags: u32, params: *const c_void) -> i32 {
+unsafe extern "system" fn present1(
+    sc: *mut c_void,
+    sync: u32,
+    flags: u32,
+    params: *const c_void,
+) -> i32 {
     if PRESENTS.fetch_add(1, Ordering::Relaxed) == 0 {
-        log::line(&format!("first Present1 at frame {} (thread {})", exe::frame(), tid()));
+        log::line(&format!(
+            "first Present1 at frame {} (thread {})",
+            exe::frame(),
+            tid()
+        ));
     }
     crate::trace::mark("present1");
     capture::on_present(sc);

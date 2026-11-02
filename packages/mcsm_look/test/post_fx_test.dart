@@ -154,9 +154,7 @@ void main() {
     final u = p.uniforms();
     expect(u[5], 1); // flags2.y: filmic
     expect(u[1], 0); // no linear/intensity luminance tonemap
-    expect(u.sublist(60, 64), [
-      for (final x in c5) closeTo(x, 1e-6),
-    ]);
+    expect(u.sublist(60, 64), [for (final x in c5) closeTo(x, 1e-6)]);
     expect(u[68], closeTo(0.2, 1e-7));
     // The middle of the screen (no vignette): each channel on its own,
     // (x·c0 + c1)/(x·c2 + c3) with the toe below 0.2 and the shoulder above.

@@ -258,7 +258,12 @@ int _loadAux(LuaThread L, LuaClosure? f, String? err, int envIdx) {
 }
 
 /// `luaD_protectedparser` from Dart: a loaded function, or the error text.
-(LuaClosure?, String?) loadBytes(LuaThread L, Uint8List chunk, String name, String? mode) {
+(LuaClosure?, String?) loadBytes(
+  LuaThread L,
+  Uint8List chunk,
+  String name,
+  String? mode,
+) {
   final binary = chunk.isNotEmpty && chunk[0] == 0x1B;
   final kind = binary ? 'binary' : 'text';
   if (mode != null && !mode.contains(kind[0])) {
@@ -425,10 +430,12 @@ int _errorGameApp(LuaThread L) {
 /// as a diagnostic.
 int _printGameApp(LuaThread L) {
   final n = L.getTop();
-  L.vm.host.log('print', [for (var i = 1; i <= n; i++) _plain(L.arg(i), L.vm.profile)].join('\t'));
+  L.vm.host.log(
+    'print',
+    [for (var i = 1; i <= n; i++) _plain(L.arg(i), L.vm.profile)].join('\t'),
+  );
   return 0;
 }
-
 
 /// `luaopen_base` into the globals, then the profile's overrides.
 void openBase(LuaVm vm) {

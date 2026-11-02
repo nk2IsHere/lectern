@@ -29,7 +29,8 @@ SnapRegistry _registry() => SnapRegistry()
   )
   ..fn('adder', (a) => _adder(a[0]! as int));
 
-int Function(int) _adder(int n) => (x) => x + n;
+int Function(int) _adder(int n) =>
+    (x) => x + n;
 
 void main() {
   test('a cyclic graph, shared values and recipes round-trip', () {
@@ -41,7 +42,11 @@ void main() {
     a
       ..next = b
       ..children.addAll([b, a])
-      ..payload = [shared, shared, Float32List.fromList([1, 2, 3])];
+      ..payload = [
+        shared,
+        shared,
+        Float32List.fromList([1, 2, 3]),
+      ];
     b
       ..next = a
       ..payload = snapFn(_adder(3), 'adder', [3]);

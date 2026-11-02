@@ -347,8 +347,7 @@ Future<void> _writePng(
 });
 
 /// Whether [path] is a UI layer's image (`NNNN.<tag>.png`).
-bool _isLayer(String path) =>
-    RegExp(r'\d{4}\.[^/.]+\.png$').hasMatch(path);
+bool _isLayer(String path) => RegExp(r'\d{4}\.[^/.]+\.png$').hasMatch(path);
 
 /// [rgba] (8-bit RGBA rows, top first) as a PNG: unfiltered rows, zlib
 /// level 1 (fast). RGB unless [alpha] (then RGBA, straight alpha).

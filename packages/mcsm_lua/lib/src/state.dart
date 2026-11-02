@@ -82,7 +82,8 @@ abstract class LuaHost {
 
 /// A host that collects output in memory; resources come from [resources].
 class MemoryLuaHost implements LuaHost {
-  MemoryLuaHost({Map<String, Uint8List>? resources}) : resources = resources ?? {};
+  MemoryLuaHost({Map<String, Uint8List>? resources})
+    : resources = resources ?? {};
   final StringBuffer out = StringBuffer();
   final logs = <(String, String)>[];
   final Map<String, Uint8List> resources;
@@ -217,7 +218,9 @@ class LuaVm {
       p = c.compile(String.fromCharCodes(chunk), chunkName);
     }
     LuaChunk(chunkName, chunk, p);
-    final cl = LuaClosure(p, [for (var i = 0; i < p.upvalues.length; i++) UpVal.closed()]);
+    final cl = LuaClosure(p, [
+      for (var i = 0; i < p.upvalues.length; i++) UpVal.closed(),
+    ]);
     if (cl.upvals.length == 1) cl.upvals[0].v = env ?? globals;
     return cl;
   }
@@ -505,7 +508,10 @@ class LuaThread extends LuaThreadBase {
       callAt(top - 2, 1);
       value = stack[--top];
     }
-    throw LuaError(value, traceback: vm.captureTracebacks ? traceback(this, null, 1) : null);
+    throw LuaError(
+      value,
+      traceback: vm.captureTracebacks ? traceback(this, null, 1) : null,
+    );
   }
 
   /// `luaG_runerror`: [msg] with the current Lua frame's `chunk:line:`.
@@ -574,7 +580,9 @@ class LuaThread extends LuaThreadBase {
       result = e.status;
       status = result;
       checkStack(1);
-      stack[top++] = e.status == luaErrErr ? 'error in error handling' : e.value;
+      stack[top++] = e.status == luaErrErr
+          ? 'error in error handling'
+          : e.value;
       ci.top = top;
     } catch (_) {
       // A Dart exception from a native: the thread is dead; propagate.
@@ -784,11 +792,15 @@ class LuaThread extends LuaThreadBase {
 
   // luaL_check*/opt* helpers.
 
-  Never argError(int narg, String extramsg) => argErrorImpl(this, narg, extramsg);
+  Never argError(int narg, String extramsg) =>
+      argErrorImpl(this, narg, extramsg);
 
   Never typeErrorArg(int narg, String tname) {
     final v = arg(narg);
-    argError(narg, '$tname expected, got ${isNone(narg) ? 'no value' : luaTypeName(v)}');
+    argError(
+      narg,
+      '$tname expected, got ${isNone(narg) ? 'no value' : luaTypeName(v)}',
+    );
   }
 
   /// `lua_tonumberx`: numbers and numeric strings, else null.
@@ -813,8 +825,7 @@ class LuaThread extends LuaThreadBase {
 
   double checkNumber(int i) => toNumber(i) ?? typeErrorArg(i, 'number');
 
-  double? optNumber(int i, double? d) =>
-      arg(i) == null ? d : checkNumber(i);
+  double? optNumber(int i, double? d) => arg(i) == null ? d : checkNumber(i);
 
   int checkInteger(int i) {
     final n = toNumber(i);
@@ -893,7 +904,8 @@ class LuaThread extends LuaThreadBase {
   }
 
   /// `luaL_getmetafield`: the raw field [event] of the value's metatable.
-  Object? getMetaField(int obj, String event) => vm.metatableOf(arg(obj))?.get(event);
+  Object? getMetaField(int obj, String event) =>
+      vm.metatableOf(arg(obj))?.get(event);
 
   /// `luaL_callmeta`: pushes `mt[event](obj)` and returns true, or false.
   bool callMeta(int obj, String event) {

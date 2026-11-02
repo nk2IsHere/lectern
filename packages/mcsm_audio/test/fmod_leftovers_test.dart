@@ -188,10 +188,14 @@ void main() {
     });
 
     test('linear attack; leaving its region releases it toward 0', () {
-      final r = rates({
-        'initial': -50.0, 'peak': 50.0, 'sustain': 50.0, //
-        'attack': 1.0, 'hold': 10.0, 'decay': 1.0, 'release': 2.0,
-      }, 140, length: 72000);
+      final r = rates(
+        {
+          'initial': -50.0, 'peak': 50.0, 'sustain': 50.0, //
+          'attack': 1.0, 'hold': 10.0, 'decay': 1.0, 'release': 2.0,
+        },
+        140,
+        length: 72000,
+      );
       double st(double x) => 12 * math.log(x) / math.ln2;
       // Block k plays at the level of k·1024 frames in.
       expect(st(r[0]), closeTo(-24, 1e-4));
@@ -204,8 +208,7 @@ void main() {
   });
 
   group('snapshot instruments', () {
-    test('play the snapshot at the instrument\'s intensity while it plays',
-        () {
+    test('play the snapshot at the instrument\'s intensity while it plays', () {
       final duck = {
         ...event('snapshot:/duck', parameters: [parameter('amount')]),
         'guid': 'snap-duck',
@@ -231,40 +234,37 @@ void main() {
           ],
         },
       };
-      final p = player(
-        [
-          event(
-            'event:/inVR',
-            placements: [
-              placed(
-                {
-                  'guid': 'evi',
-                  'kind': 'event',
-                  'volume': 0.0,
-                  'pitch': 0.0,
-                  'loopCount': -1,
-                  'flags': 1,
-                  'output': {'bus': master},
-                  'snapshotIntensity': 80.0,
-                  'parameterStubs': [
-                    {
-                      'stubIndex': 7,
-                      'parameter': 'p-amount',
-                      'initialValue': 0.5,
-                    },
-                  ],
-                  'properties': <Object?>[],
-                  'event': duck,
-                },
-                start: 0,
-                length: 9600,
-                timelocked: false,
-              ),
-            ],
-          ),
-        ],
-        {},
-      );
+      final p = player([
+        event(
+          'event:/inVR',
+          placements: [
+            placed(
+              {
+                'guid': 'evi',
+                'kind': 'event',
+                'volume': 0.0,
+                'pitch': 0.0,
+                'loopCount': -1,
+                'flags': 1,
+                'output': {'bus': master},
+                'snapshotIntensity': 80.0,
+                'parameterStubs': [
+                  {
+                    'stubIndex': 7,
+                    'parameter': 'p-amount',
+                    'initialValue': 0.5,
+                  },
+                ],
+                'properties': <Object?>[],
+                'event': duck,
+              },
+              start: 0,
+              length: 9600,
+              timelocked: false,
+            ),
+          ],
+        ),
+      ], {});
       final started = <SnapshotInstance>[];
       var order = 0;
       p.startSnapshot = (d) {

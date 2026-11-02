@@ -43,7 +43,9 @@ class GameSnapshot {
   Uint8List body() {
     final bytes = File(path).readAsBytesSync();
     final nl = bytes.indexOf(10);
-    return Uint8List.fromList(zlib.decode(Uint8List.sublistView(bytes, nl + 1)));
+    return Uint8List.fromList(
+      zlib.decode(Uint8List.sublistView(bytes, nl + 1)),
+    );
   }
 
   /// The header of the snapshot at [path] (its first line), or null when it
@@ -102,7 +104,8 @@ class GameSnapshot {
     required int frames,
     List<String>? dirs,
   }) {
-    final where = dirs ?? (route.path == null ? const <String>[] : dirsFor(route.path!));
+    final where =
+        dirs ?? (route.path == null ? const <String>[] : dirsFor(route.path!));
     GameSnapshot? best;
     for (final dir in where) {
       for (final s in list(dir)) {
@@ -121,7 +124,8 @@ class GameSnapshot {
     required double time,
     List<String>? dirs,
   }) {
-    final where = dirs ?? (route.path == null ? const <String>[] : dirsFor(route.path!));
+    final where =
+        dirs ?? (route.path == null ? const <String>[] : dirsFor(route.path!));
     GameSnapshot? best;
     for (final dir in where) {
       for (final s in list(dir)) {
@@ -185,7 +189,8 @@ void writeSnapshotFileSync(
   Uint8List body,
 ) {
   final f = File(path)..parent.createSync(recursive: true);
-  final tmp = File('$path.tmp')..writeAsBytesSync(snapshotFileBytes(header, body));
+  final tmp = File('$path.tmp')
+    ..writeAsBytesSync(snapshotFileBytes(header, body));
   tmp.renameSync(f.path);
 }
 

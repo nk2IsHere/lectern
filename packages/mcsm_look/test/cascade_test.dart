@@ -10,10 +10,22 @@ Matrix4 viewProj(Vector3 eye, double near, double far) {
   const fovY = 60 * math.pi / 180, aspect = 16 / 9;
   final h = math.tan(fovY / 2), w = h * aspect;
   final p = Matrix4(
-    1 / w, 0, 0, 0, //
-    0, 1 / h, 0, 0,
-    0, 0, far / (far - near), 1,
-    0, 0, -(far * near) / (far - near), 0,
+    1 / w,
+    0,
+    0,
+    0, //
+    0,
+    1 / h,
+    0,
+    0,
+    0,
+    0,
+    far / (far - near),
+    1,
+    0,
+    0,
+    -(far * near) / (far - near),
+    0,
   );
   // flutter_scene's view looks down +Z in clip space (w = view z): a camera
   // at [eye] looking along +Z.

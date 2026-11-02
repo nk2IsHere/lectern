@@ -97,7 +97,16 @@ void main() {
     out.add('--');
 
     t = LuaTable();
-    for (final k in <Object>[3.5, -1.0, 100.0, 1099511627776.0, 1.0, 0.0, true, false]) {
+    for (final k in <Object>[
+      3.5,
+      -1.0,
+      100.0,
+      1099511627776.0,
+      1.0,
+      0.0,
+      true,
+      false,
+    ]) {
       t.set(k, 1.0);
     }
     out.addAll(keys(t).map(show));
@@ -155,16 +164,34 @@ void main() {
   test('key errors and next from an absent key', () {
     expect(
       () => LuaTable().set(null, 1.0),
-      throwsA(isA<LuaTableKeyError>().having((e) => e.message, 'message', 'table index is nil')),
+      throwsA(
+        isA<LuaTableKeyError>().having(
+          (e) => e.message,
+          'message',
+          'table index is nil',
+        ),
+      ),
     );
     expect(
       () => LuaTable().set(double.nan, 1.0),
-      throwsA(isA<LuaTableKeyError>().having((e) => e.message, 'message', 'table index is NaN')),
+      throwsA(
+        isA<LuaTableKeyError>().having(
+          (e) => e.message,
+          'message',
+          'table index is NaN',
+        ),
+      ),
     );
     final t = LuaTable()..set('a', 1.0);
     expect(
       () => t.next('zzz'),
-      throwsA(isA<LuaTableKeyError>().having((e) => e.message, 'message', "invalid key to 'next'")),
+      throwsA(
+        isA<LuaTableKeyError>().having(
+          (e) => e.message,
+          'message',
+          "invalid key to 'next'",
+        ),
+      ),
     );
   });
 

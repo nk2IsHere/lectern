@@ -24,7 +24,11 @@ int luaStringHash(String s, int seed) {
   var h = (seed ^ l) & 0xFFFFFFFF;
   final step = (l >> 5) + 1;
   for (var l1 = l; l1 >= step; l1 -= step) {
-    h = (h ^ (((h << 5) & 0xFFFFFFFF) + (h >> 2) + (s.codeUnitAt(l1 - 1) & 0xFF))) &
+    h =
+        (h ^
+            (((h << 5) & 0xFFFFFFFF) +
+                (h >> 2) +
+                (s.codeUnitAt(l1 - 1) & 0xFF))) &
         0xFFFFFFFF;
   }
   return h;
@@ -116,6 +120,7 @@ class LuaTable extends LuaObject {
     _nv = List<Object?>.of(r.values(), growable: false);
     _nn = Int32List.fromList(r.ints());
   }
+
   int get _sizeNode => 1 << _lsize;
 
   // --- lookup -----------------------------------------------------------
@@ -167,8 +172,7 @@ class LuaTable extends LuaObject {
     return _none;
   }
 
-  Object? _load(int s) =>
-      s == _none ? null : (s < 0 ? _arr[~s] : _nv[s]);
+  Object? _load(int s) => s == _none ? null : (s < 0 ? _arr[~s] : _nv[s]);
 
   void _store(int s, Object? v) {
     if (s < 0) {
@@ -231,7 +235,8 @@ class LuaTable extends LuaObject {
   /// rehash when no free node is left).
   int _newKey(Object? key) {
     if (key == null) throw LuaTableKeyError('table index is nil');
-    if (key is double && key.isNaN) throw LuaTableKeyError('table index is NaN');
+    if (key is double && key.isNaN)
+      throw LuaTableKeyError('table index is NaN');
     var mp = _mainPosition(key);
     if (_nv[mp] != null || _dummy) {
       final n = _getFreePos();

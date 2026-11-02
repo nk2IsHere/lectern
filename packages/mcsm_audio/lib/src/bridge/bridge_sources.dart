@@ -283,7 +283,8 @@ extension _BridgeSources on AudioBridge {
               s.channel = _Channel(_id(), def, snapshot: false);
               sink.command(StartEvent(s.channel!.id, s.path!), at: now);
               for (final p in def.parameters) {
-                if (p.type != 0 || AudioBridge._reserved.contains(p.name.toLowerCase())) {
+                if (p.type != 0 ||
+                    AudioBridge._reserved.contains(p.name.toLowerCase())) {
                   continue;
                 }
                 _send(

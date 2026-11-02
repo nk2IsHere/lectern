@@ -50,39 +50,46 @@ void main() {
   // the held E key leaving at the chore's end puts the node back there
   // [ORACLE 2026-10-29, Wine oracle + gdb: Ep101 WildernessTile's
   // portal-room chore and Jesse].
-  test('a transient Location Info value captures the placement at the play', () {
-    final f = SessionFixture(
-      prepare: (fx) => fx.chore(
-        'loc.chore',
-        chore(
+  test(
+    'a transient Location Info value captures the placement at the play',
+    () {
+      final f = SessionFixture(
+        prepare: (fx) => fx.chore(
           'loc.chore',
-          0.5,
-          [
-            resource(
-              resName: '7777777777777777',
-              agentResource: true,
-              flags: 0x8,
-              values: [
-                kv('LocationInfo', 'Scene: Location Info', const [],
-                    flags: 0x05500000),
-              ],
-            ),
-          ],
-          [
-            ('Hero', [0]),
-          ],
+          chore(
+            'loc.chore',
+            0.5,
+            [
+              resource(
+                resName: '7777777777777777',
+                agentResource: true,
+                flags: 0x8,
+                values: [
+                  kv(
+                    'LocationInfo',
+                    'Scene: Location Info',
+                    const [],
+                    flags: 0x05500000,
+                  ),
+                ],
+              ),
+            ],
+            [
+              ('Hero', [0]),
+            ],
+          ),
         ),
-      ),
-    );
-    addTearDown(f.close);
-    f.tick();
-    f.run('AgentSetPos("Hero", Vector(2, 0, 0)) ChorePlay("loc.chore")');
-    f.tick();
-    f.run('AgentSetPos("Hero", Vector(3, 0, 0))');
-    f.tick(30);
-    f.run('local p = AgentGetPos("Hero"); rec(p.x, p.y, p.z)');
-    expect(f.out, ['2 0 0']);
-  });
+      );
+      addTearDown(f.close);
+      f.tick();
+      f.run('AgentSetPos("Hero", Vector(2, 0, 0)) ChorePlay("loc.chore")');
+      f.tick();
+      f.run('AgentSetPos("Hero", Vector(3, 0, 0))');
+      f.tick(30);
+      f.run('local p = AgentGetPos("Hero"); rec(p.x, p.y, p.z)');
+      expect(f.out, ['2 0 0']);
+    },
+  );
 
   // The capture keeps R's own attachment, not the shown one: while another
   // chore holds an attach in E, the node's local transform is relative to
@@ -92,30 +99,39 @@ void main() {
   // Jesse by bg_creepyMansionInterior_csTorqueDawgDies_linearBlocker04 when
   // torqueDawgDies_11 plays].
   test('the capture keeps R\'s attachment, not one another chore holds', () {
-    Map<String, Object?> attachChore(String name, double len, List<Map<String, Object?>> samples) =>
-        chore(
-          name,
-          len,
-          [
-            resource(
-              resName: name == 'a.chore' ? '7777777777777771' : '7777777777777772',
-              agentResource: true,
-              flags: 0x8,
-              values: [
-                kv('LocationInfo', 'Scene: Location Info', samples,
-                    flags: 0x05500000),
-              ],
+    Map<String, Object?> attachChore(
+      String name,
+      double len,
+      List<Map<String, Object?>> samples,
+    ) => chore(
+      name,
+      len,
+      [
+        resource(
+          resName: name == 'a.chore' ? '7777777777777771' : '7777777777777772',
+          agentResource: true,
+          flags: 0x8,
+          values: [
+            kv(
+              'LocationInfo',
+              'Scene: Location Info',
+              samples,
+              flags: 0x05500000,
             ),
           ],
-          [
-            ('Panel', [0]),
-          ],
-        );
+        ),
+      ],
+      [
+        ('Panel', [0]),
+      ],
+    );
     final f = SessionFixture(
       prepare: (fx) => fx
         ..chore(
           'a.chore',
-          attachChore('a.chore', 1.0, [sample(0, _attach('Hero', [0.0, 0.0, 5.0]), 1)]),
+          attachChore('a.chore', 1.0, [
+            sample(0, _attach('Hero', [0.0, 0.0, 5.0]), 1),
+          ]),
         )
         ..chore('b.chore', attachChore('b.chore', 0.3, const [])),
     );
@@ -140,42 +156,47 @@ void main() {
   // chore values, not at the frame-step-16 apply [ORACLE 2026-10-30, Wine
   // oracle: Ep101 treehouse montage, Jesse at the stone-punching blocks'
   // origin at exe frame 1844, the frame resourceMontage_1 starts].
-  test('a chore that ends lets its held keys go before the frame\'s scripts', () {
-    final f = SessionFixture(
-      prepare: (fx) => fx.chore(
-        'a.chore',
-        chore(
+  test(
+    'a chore that ends lets its held keys go before the frame\'s scripts',
+    () {
+      final f = SessionFixture(
+        prepare: (fx) => fx.chore(
           'a.chore',
-          0.3,
-          [
-            resource(
-              resName: '7777777777777771',
-              agentResource: true,
-              flags: 0x8,
-              values: [
-                kv('LocationInfo', 'Scene: Location Info',
-                    [sample(0, _attach('Hero', [0.0, 0.0, 5.0]), 1)],
-                    flags: 0x05500000),
-              ],
-            ),
-          ],
-          [
-            ('Panel', [0]),
-          ],
+          chore(
+            'a.chore',
+            0.3,
+            [
+              resource(
+                resName: '7777777777777771',
+                agentResource: true,
+                flags: 0x8,
+                values: [
+                  kv('LocationInfo', 'Scene: Location Info', [
+                    sample(0, _attach('Hero', [0.0, 0.0, 5.0]), 1),
+                  ], flags: 0x05500000),
+                ],
+              ),
+            ],
+            [
+              ('Panel', [0]),
+            ],
+          ),
         ),
-      ),
-    );
-    addTearDown(f.close);
-    f.tick();
-    f.run('local c = ChorePlay("a.chore") '
+      );
+      addTearDown(f.close);
+      f.tick();
+      f.run(
+        'local c = ChorePlay("a.chore") '
         'ThreadStart(function() for i = 1, 30 do '
         'local p = AgentGetParent("Panel") '
         'rec(tostring(ControllerIsPlaying(c)), p and AgentGetName(p) or "none") '
-        'Yield() end end)');
-    f.tick(20);
-    expect(f.out, contains('true Hero'));
-    expect(f.out.firstWhere((l) => l.startsWith('false')), 'false none');
-  });
+        'Yield() end end)',
+      );
+      f.tick(20);
+      expect(f.out, contains('true Hero'));
+      expect(f.out.firstWhere((l) => l.startsWith('false')), 'false none');
+    },
+  );
 
   // AddAnimation's MakeKeyLocal (0x42d6b0 at 0x960157): when a chore plays,
   // each transient value's key becomes E's own at once, with the value it
@@ -199,8 +220,9 @@ void main() {
               agentResource: true,
               flags: 0x8,
               values: [
-                kv('bool', 'Runtime: Visible', [sample(0, false, 1)],
-                    flags: 0x05100000),
+                kv('bool', 'Runtime: Visible', [
+                  sample(0, false, 1),
+                ], flags: 0x05100000),
               ],
             ),
           ],
@@ -214,12 +236,16 @@ void main() {
     f.tick();
     f.run('AgentSetProperty("Hero", "Runtime: Visible", true)');
     f.tick();
-    f.run('PropertyAddKeyCallback(AgentGetProperties("Hero"), '
-        '"Runtime: Visible", function(k, v) rec("cb", tostring(v)) end)');
-    f.run('local e = AgentGetTransientProperties("Hero") '
-        'rec("before", tostring(PropertyIsLocal(e, "Runtime: Visible"))) '
-        'ChorePlay("hide.chore") '
-        'rec("after", tostring(PropertyIsLocal(e, "Runtime: Visible")))');
+    f.run(
+      'PropertyAddKeyCallback(AgentGetProperties("Hero"), '
+      '"Runtime: Visible", function(k, v) rec("cb", tostring(v)) end)',
+    );
+    f.run(
+      'local e = AgentGetTransientProperties("Hero") '
+      'rec("before", tostring(PropertyIsLocal(e, "Runtime: Visible"))) '
+      'ChorePlay("hide.chore") '
+      'rec("after", tostring(PropertyIsLocal(e, "Runtime: Visible")))',
+    );
     expect(f.out, ['before false', 'after true']);
     f.tick();
     // The play's own callback with the unchanged value, then the chore's
@@ -242,12 +268,9 @@ void main() {
           agentResource: true,
           flags: 0x8,
           values: [
-            kv(
-              'LocationInfo',
-              'Scene: Location Info',
-              [sample(0, _attach('Hero', [0.0, 0.0, 5.0]), 1)],
-              flags: 0x05500000,
-            ),
+            kv('LocationInfo', 'Scene: Location Info', [
+              sample(0, _attach('Hero', [0.0, 0.0, 5.0]), 1),
+            ], flags: 0x05500000),
           ],
         ),
       ],

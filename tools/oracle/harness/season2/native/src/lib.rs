@@ -28,7 +28,12 @@ mod trace;
 use std::ffi::c_void;
 use std::sync::Once;
 
-pub(crate) const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "+", env!("MCSM_HARNESS_BUILD"), "-s2");
+pub(crate) const VERSION: &str = concat!(
+    env!("CARGO_PKG_VERSION"),
+    "+",
+    env!("MCSM_HARNESS_BUILD"),
+    "-s2"
+);
 pub(crate) const PROTOCOL: u32 = 1;
 
 static INIT: Once = Once::new();
@@ -63,7 +68,11 @@ fn init() {
 /// # Safety
 /// Called by the loader.
 #[no_mangle]
-pub unsafe extern "system" fn DllMain(_module: *mut c_void, reason: u32, _reserved: *mut c_void) -> i32 {
+pub unsafe extern "system" fn DllMain(
+    _module: *mut c_void,
+    reason: u32,
+    _reserved: *mut c_void,
+) -> i32 {
     if reason == 1 {
         init();
     }
@@ -90,7 +99,11 @@ pub unsafe extern "system" fn D3D11CreateDevice(
 ) -> i32 {
     init();
     // SAFETY: forwards to DXVK's d3d11 with the caller's arguments.
-    unsafe { d3d::create_device(adapter, driver, software, flags, levels, nlevels, sdk, out, level, ctx) }
+    unsafe {
+        d3d::create_device(
+            adapter, driver, software, flags, levels, nlevels, sdk, out, level, ctx,
+        )
+    }
 }
 
 /// `D3D11CreateDeviceAndSwapChain`, forwarded (for anything that looks it up
@@ -116,5 +129,9 @@ pub unsafe extern "system" fn D3D11CreateDeviceAndSwapChain(
 ) -> i32 {
     init();
     // SAFETY: forwards to DXVK's d3d11 with the caller's arguments.
-    unsafe { d3d::create_device_and_swap_chain(adapter, driver, software, flags, levels, nlevels, sdk, desc, swap, out, level, ctx) }
+    unsafe {
+        d3d::create_device_and_swap_chain(
+            adapter, driver, software, flags, levels, nlevels, sdk, desc, swap, out, level, ctx,
+        )
+    }
 }

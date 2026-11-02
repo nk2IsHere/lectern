@@ -251,10 +251,8 @@ void main() {
 
   test('Light Wrap Around keeps at least −0.99999899 (setter 0x6bce70): '
       'the Witherstorm body lights author −50', () {
-    TtLight light(double w) => lightFromKeys(
-      'l',
-      (k) => k == 'Light Wrap Around' ? w : null,
-    );
+    TtLight light(double w) =>
+        lightFromKeys('l', (k) => k == 'Light Wrap Around' ? w : null);
     expect(light(-50).wrap, closeTo(-0.99999899, 1e-8));
     expect(light(-0.5).wrap, -0.5);
     expect(light(2).wrap, 2);

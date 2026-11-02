@@ -129,11 +129,7 @@ void main() {
             (i.agents.single.sceneAgent, i.controller.priority),
       ];
       // Torch: a mesh agent with a WalkAnimator plays its idle too.
-      expect(layers(), [
-        ('Walker', -1000),
-        ('Walker', -598),
-        ('Torch', -1000),
-      ]);
+      expect(layers(), [('Walker', -1000), ('Walker', -598), ('Torch', -1000)]);
       f.run('function b() end SceneOpen("b")');
       f.tick(2);
       expect(layers(), isEmpty);

@@ -6,9 +6,11 @@ import '../table.dart';
 import '../value.dart';
 import 'base.dart' show loadBytes;
 
-const _path = '/usr/local/share/lua/5.2/?.lua;/usr/local/share/lua/5.2/?/init.lua;'
+const _path =
+    '/usr/local/share/lua/5.2/?.lua;/usr/local/share/lua/5.2/?/init.lua;'
     '/usr/local/lib/lua/5.2/?.lua;/usr/local/lib/lua/5.2/?/init.lua;./?.lua';
-const _cpath = '/usr/local/lib/lua/5.2/?.so;/usr/local/lib/lua/5.2/loadall.so;./?.so';
+const _cpath =
+    '/usr/local/lib/lua/5.2/?.so;/usr/local/lib/lua/5.2/loadall.so;./?.so';
 
 LuaTable _getSubTable(LuaTable t, String name) {
   final v = t.get(name);
@@ -64,7 +66,12 @@ LuaCFunction _searcherC(LuaTable package, {required bool root}) => (L) {
   final cpath = package.get('cpath');
   if (cpath is! String) L.luaError("'package.cpath' must be a string");
   final file = name.replaceAll('.', '/');
-  L.push([for (final t in _templates(cpath)) "\n\tno file '${t.replaceAll('?', file)}'"].join());
+  L.push(
+    [
+      for (final t in _templates(cpath))
+        "\n\tno file '${t.replaceAll('?', file)}'",
+    ].join(),
+  );
   return 1;
 };
 
@@ -92,7 +99,7 @@ LuaCFunction _require(LuaTable package) => (L) {
   final searchers = package.get('searchers');
   if (searchers is! LuaTable) L.luaError("'package.searchers' must be a table");
   final msg = StringBuffer();
-  for (var i = 1;; i++) {
+  for (var i = 1; ; i++) {
     final s = searchers.getInt(i);
     if (s == null) L.luaError("module '$name' not found:$msg");
     L.push(s);
@@ -118,27 +125,35 @@ LuaCFunction _require(LuaTable package) => (L) {
 /// `luaopen_package`: the `package` table, and `require` in the globals.
 LuaTable openPackage(LuaVm vm) {
   final package = LuaTable(0, 2)
-    ..set('loadlib', LuaNative((L) {
-      L.push(null);
-      L.push('dynamic libraries not enabled; check your Lua installation');
-      L.push('absent');
-      return 3;
-    }, 'loadlib'))
-    ..set('searchpath', LuaNative((L) {
-      final name = L.checkString(1).replaceAll(L.optString(3, '.')!, L.optString(4, '/')!);
-      final msg = StringBuffer();
-      for (final t in _templates(L.checkString(2))) {
-        final fname = t.replaceAll('?', name);
-        if (L.vm.host.readResource(fname) != null) {
-          L.push(fname);
-          return 1;
+    ..set(
+      'loadlib',
+      LuaNative((L) {
+        L.push(null);
+        L.push('dynamic libraries not enabled; check your Lua installation');
+        L.push('absent');
+        return 3;
+      }, 'loadlib'),
+    )
+    ..set(
+      'searchpath',
+      LuaNative((L) {
+        final name = L
+            .checkString(1)
+            .replaceAll(L.optString(3, '.')!, L.optString(4, '/')!);
+        final msg = StringBuffer();
+        for (final t in _templates(L.checkString(2))) {
+          final fname = t.replaceAll('?', name);
+          if (L.vm.host.readResource(fname) != null) {
+            L.push(fname);
+            return 1;
+          }
+          msg.write("\n\tno file '$fname'");
         }
-        msg.write("\n\tno file '$fname'");
-      }
-      L.push(null);
-      L.push(msg.toString());
-      return 2;
-    }, 'searchpath'));
+        L.push(null);
+        L.push(msg.toString());
+        return 2;
+      }, 'searchpath'),
+    );
   final searchers = LuaTable(4, 0)
     ..setInt(1, LuaNative(_searcherPreload, 'searcher_preload'))
     ..setInt(2, LuaNative(_searcherLua(package), 'searcher_Lua'))

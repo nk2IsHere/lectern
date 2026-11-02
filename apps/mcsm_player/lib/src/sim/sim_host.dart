@@ -205,7 +205,9 @@ class SimHost {
               'route frame ${snap.frames}) read in ${sw.elapsedMilliseconds} ms',
             );
           } on Object catch (e) {
-            log('snapshot: ${snap.path} not read ($e); the route from its start');
+            log(
+              'snapshot: ${snap.path} not read ($e); the route from its start',
+            );
             game.stopPreloading();
             game = make();
           }
@@ -273,9 +275,7 @@ class SimHost {
           : null;
     // A capture writes its own snapshots only when asked (--snapshots=on or
     // write), under its directory.
-    if (a.capture != null &&
-        a.snapshotWrite &&
-        a.snapshotWriteAsked) {
+    if (a.capture != null && a.snapshotWrite && a.snapshotWriteAsked) {
       s._snapshotsTo('${a.capture}/snapshots');
     }
     if (replay == null && a.inputDevice.kind != InputKind.auto) {
@@ -597,8 +597,7 @@ class SimHost {
 
   /// The codecs a player snapshot needs (the game's and the audio
   /// bridge's).
-  static SnapRegistry snapshotRegistry() =>
-      playerSnapRegistry();
+  static SnapRegistry snapshotRegistry() => playerSnapRegistry();
 
   void _snapshotsTo(String dir) {
     _snapshotDir = dir;
@@ -858,7 +857,6 @@ class SimHost {
 
   void Function(String) get log => _log;
 }
-
 
 /// An audio sink that drops every command (the bridge during a
 /// fast-forward).

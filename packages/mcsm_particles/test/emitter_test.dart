@@ -238,9 +238,10 @@ void main() {
     final ages = [for (final q in e.particles) q.age];
     e.simulate(1 / 30);
     // Simulated in its spawn frame too, after AddParticles' pre-advance.
-    expect([for (final q in e.particles) q.age], [
-      for (final a in ages) closeTo(a + 1 / 30, 1e-9),
-    ]);
+    expect(
+      [for (final q in e.particles) q.age],
+      [for (final a in ages) closeTo(a + 1 / 30, 1e-9)],
+    );
     expect(e.fill(cam).count, e.particles.length);
   });
 

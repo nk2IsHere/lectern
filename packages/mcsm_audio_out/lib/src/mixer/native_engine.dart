@@ -21,7 +21,8 @@ class NativeMixerPort {
   /// Applies [c] at frame [at] (< 0: before the next frame). False when the
   /// command ring was full (dropped).
   bool post(AudioCommand c, int at) => using((a) {
-    ffi.Pointer<ffi.Char> s(String? v) => v == null ? ffi.nullptr : v.toNativeUtf8(allocator: a).cast();
+    ffi.Pointer<ffi.Char> s(String? v) =>
+        v == null ? ffi.nullptr : v.toNativeUtf8(allocator: a).cast();
     int send(
       int op, {
       double value = 0,
@@ -51,15 +52,28 @@ class NativeMixerPort {
         name: path,
         voice: voice == null ? null : '$slice/audio/voice/$voice',
       ),
-      SetParameter(:final name, :final value) => send(2, value: value, name: name.toLowerCase()),
+      SetParameter(:final name, :final value) => send(
+        2,
+        value: value,
+        name: name.toLowerCase(),
+      ),
       SetVolume(:final volume) => send(3, value: volume),
       StopChannel() => send(4),
       SetPaused(:final paused) => send(5, flag: paused),
       StopEvent(:final fade) => send(6, flag: fade),
       StartSnapshot(:final path) => send(7, name: path),
-      SetSnapshotParameter(:final name, :final value) => send(8, value: value, name: name.toLowerCase()),
+      SetSnapshotParameter(:final name, :final value) => send(
+        8,
+        value: value,
+        name: name.toLowerCase(),
+      ),
       StopSnapshot() => send(9),
-      SetSpatial(:final azimuth, :final distance, :final cone) => send(12, value: azimuth, seek: distance, resync: cone),
+      SetSpatial(:final azimuth, :final distance, :final cone) => send(
+        12,
+        value: azimuth,
+        seek: distance,
+        resync: cone,
+      ),
     };
     return r == 0;
   });
@@ -147,7 +161,8 @@ class NativeAudioEngine implements AudioRenderer {
 
   void _post(AudioCommand c, int at) {
     if (_gone) return;
-    if (!port.post(c, at)) _problems.add('audio command ring full: a command was dropped');
+    if (!port.post(c, at))
+      _problems.add('audio command ring full: a command was dropped');
   }
 
   @override
@@ -198,20 +213,22 @@ class NativeAudioEngine implements AudioRenderer {
 
   /// Callback timing records since the last call: (wall µs since start,
   /// frames, render µs, µs since the previous callback).
-  List<(int, int, int, int)> takeStats() => _gone ? const [] : using((a) {
-    const max = 1024;
-    final p = a<ffi.Int64>(max * 4);
-    final out = <(int, int, int, int)>[];
-    for (;;) {
-      final n = mixStats(_e, p, max);
-      final v = p.asTypedList(n * 4);
-      for (var i = 0; i < n; i++) {
-        out.add((v[i * 4], v[i * 4 + 1], v[i * 4 + 2], v[i * 4 + 3]));
-      }
-      if (n < max) break;
-    }
-    return out;
-  });
+  List<(int, int, int, int)> takeStats() => _gone
+      ? const []
+      : using((a) {
+          const max = 1024;
+          final p = a<ffi.Int64>(max * 4);
+          final out = <(int, int, int, int)>[];
+          for (;;) {
+            final n = mixStats(_e, p, max);
+            final v = p.asTypedList(n * 4);
+            for (var i = 0; i < n; i++) {
+              out.add((v[i * 4], v[i * 4 + 1], v[i * 4 + 2], v[i * 4 + 3]));
+            }
+            if (n < max) break;
+          }
+          return out;
+        });
 
   /// Frames streams read as silence since the last call.
   int takeMissing() => _gone ? 0 : mixMissing(_e);

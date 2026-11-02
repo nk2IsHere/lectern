@@ -93,7 +93,9 @@ List<String> deepDiff(
     // A const map reads back as an unmodifiable map (no const can be made
     // at run time): the same for the game.
     final constRead =
-        x is Map && y is UnmodifiableMapView && '${x.runtimeType}'.startsWith('_ConstMap');
+        x is Map &&
+        y is UnmodifiableMapView &&
+        '${x.runtimeType}'.startsWith('_ConstMap');
     if (x.runtimeType != y.runtimeType && !constRead) {
       report('$path: type ${x.runtimeType} vs ${y.runtimeType}');
       return;
@@ -104,112 +106,113 @@ List<String> deepDiff(
   final weak = <(SnapWeakMap, SnapWeakMap, String)>[];
   pair(a, b, r'$');
   void drain() {
-  while (queue.isNotEmpty && out.length < max) {
-    final p = queue.removeFirst();
-    visited++;
-    if (limitObjects != null && visited > limitObjects) {
-      report('(stopped after $limitObjects objects)');
-      break;
-    }
-    final x = p.a, y = p.b, path = p.path;
-    switch (x) {
-      case TypedData t:
-        final u = t.buffer.asUint8List(t.offsetInBytes, t.lengthInBytes);
-        final t2 = y as TypedData;
-        final v = t2.buffer.asUint8List(t2.offsetInBytes, t2.lengthInBytes);
-        if (u.length != v.length) {
-          report('$path: ${u.length} bytes vs ${v.length}');
-        } else {
-          for (var i = 0; i < u.length; i++) {
-            if (u[i] != v[i]) {
-              report('$path: byte $i differs');
-              break;
-            }
-          }
-        }
-      case List l:
-        final l2 = y as List;
-        if (l.length != l2.length) {
-          report('$path: length ${l.length} vs ${l2.length}');
-        }
-        final n = l.length < l2.length ? l.length : l2.length;
-        for (var i = 0; i < n; i++) {
-          pair(l[i], l2[i], '$path[$i]');
-        }
-      case Map mm:
-        final m2 = y as Map;
-        if (mm.length != m2.length) {
-          report('$path: ${mm.length} entries vs ${m2.length}');
-        }
-        final k1 = mm.keys.toList(), k2 = m2.keys.toList();
-        final n = k1.length < k2.length ? k1.length : k2.length;
-        for (var i = 0; i < n; i++) {
-          final ks = _keyName(k1[i]);
-          pair(k1[i], k2[i], '$path.key<$ks>');
-          pair(mm[k1[i]], m2[k2[i]], '$path{$ks}');
-        }
-      case Set s:
-        final s1 = s.toList(), s2 = (y as Set).toList();
-        if (s1.length != s2.length) {
-          report('$path: ${s1.length} elements vs ${s2.length}');
-        }
-        final n = s1.length < s2.length ? s1.length : s2.length;
-        for (var i = 0; i < n; i++) {
-          pair(s1[i], s2[i], '$path<$i>');
-        }
-      case Expando _:
+    while (queue.isNotEmpty && out.length < max) {
+      final p = queue.removeFirst();
+      visited++;
+      if (limitObjects != null && visited > limitObjects) {
+        report('(stopped after $limitObjects objects)');
         break;
-      case Function f:
-        final g = y as Function;
-        final fx = _fnName(f), fy = _fnName(g);
-        if (fx != fy) report('$path: closure $fx vs $fy');
-        final rx = snapFnRecipe(f), ry = snapFnRecipe(g);
-        if ((rx == null) != (ry == null)) {
-          report('$path: recipe ${rx?.$1} vs ${ry?.$1}');
-        } else if (rx != null && ry != null) {
-          if (rx.$1 != ry.$1) report('$path: recipe ${rx.$1} vs ${ry.$1}');
-          pair(rx.$2, ry.$2, '$path.recipe');
-        }
-      case Record _:
-        final xs = _recordFields(x), ys = _recordFields(y);
-        for (var i = 0; i < xs.length && i < ys.length; i++) {
-          pair(xs[i], ys[i], '$path.\$${i + 1}');
-        }
-      case SnapWeakMap _:
-        weak.add((x, y as SnapWeakMap, path));
-      default:
-        if (x is Stopwatch || x is Zone || x is Future) break;
-        final im = reflect(x), im2 = reflect(y);
-        ClassMirror? cm = im.type;
-        while (cm != null && cm.reflectedType != Object) {
-          final cls = MirrorSystem.getName(cm.simpleName);
-          if (skip.skips(cls, '*')) break;
-          for (final d in cm.declarations.values) {
-            if (d is! VariableMirror || d.isStatic) continue;
-            final name = MirrorSystem.getName(d.simpleName);
-            if (skip.skips(cls, name)) continue;
-            Object? vx, vy;
-            String? ex, ey;
-            try {
-              vx = im.getField(d.simpleName).reflectee;
-            } catch (e) {
-              ex = '<${e.runtimeType}>';
+      }
+      final x = p.a, y = p.b, path = p.path;
+      switch (x) {
+        case TypedData t:
+          final u = t.buffer.asUint8List(t.offsetInBytes, t.lengthInBytes);
+          final t2 = y as TypedData;
+          final v = t2.buffer.asUint8List(t2.offsetInBytes, t2.lengthInBytes);
+          if (u.length != v.length) {
+            report('$path: ${u.length} bytes vs ${v.length}');
+          } else {
+            for (var i = 0; i < u.length; i++) {
+              if (u[i] != v[i]) {
+                report('$path: byte $i differs');
+                break;
+              }
             }
-            try {
-              vy = im2.getField(d.simpleName).reflectee;
-            } catch (e) {
-              ey = '<${e.runtimeType}>';
-            }
-            if (ex != null || ey != null) {
-              if (ex != ey) report('$path.$name: ${ex ?? 'set'} vs ${ey ?? 'set'}');
-              continue;
-            }
-            pair(vx, vy, '$path.$name');
           }
-          cm = cm.superclass;
-        }
+        case List l:
+          final l2 = y as List;
+          if (l.length != l2.length) {
+            report('$path: length ${l.length} vs ${l2.length}');
+          }
+          final n = l.length < l2.length ? l.length : l2.length;
+          for (var i = 0; i < n; i++) {
+            pair(l[i], l2[i], '$path[$i]');
+          }
+        case Map mm:
+          final m2 = y as Map;
+          if (mm.length != m2.length) {
+            report('$path: ${mm.length} entries vs ${m2.length}');
+          }
+          final k1 = mm.keys.toList(), k2 = m2.keys.toList();
+          final n = k1.length < k2.length ? k1.length : k2.length;
+          for (var i = 0; i < n; i++) {
+            final ks = _keyName(k1[i]);
+            pair(k1[i], k2[i], '$path.key<$ks>');
+            pair(mm[k1[i]], m2[k2[i]], '$path{$ks}');
+          }
+        case Set s:
+          final s1 = s.toList(), s2 = (y as Set).toList();
+          if (s1.length != s2.length) {
+            report('$path: ${s1.length} elements vs ${s2.length}');
+          }
+          final n = s1.length < s2.length ? s1.length : s2.length;
+          for (var i = 0; i < n; i++) {
+            pair(s1[i], s2[i], '$path<$i>');
+          }
+        case Expando _:
+          break;
+        case Function f:
+          final g = y as Function;
+          final fx = _fnName(f), fy = _fnName(g);
+          if (fx != fy) report('$path: closure $fx vs $fy');
+          final rx = snapFnRecipe(f), ry = snapFnRecipe(g);
+          if ((rx == null) != (ry == null)) {
+            report('$path: recipe ${rx?.$1} vs ${ry?.$1}');
+          } else if (rx != null && ry != null) {
+            if (rx.$1 != ry.$1) report('$path: recipe ${rx.$1} vs ${ry.$1}');
+            pair(rx.$2, ry.$2, '$path.recipe');
+          }
+        case Record _:
+          final xs = _recordFields(x), ys = _recordFields(y);
+          for (var i = 0; i < xs.length && i < ys.length; i++) {
+            pair(xs[i], ys[i], '$path.\$${i + 1}');
+          }
+        case SnapWeakMap _:
+          weak.add((x, y as SnapWeakMap, path));
+        default:
+          if (x is Stopwatch || x is Zone || x is Future) break;
+          final im = reflect(x), im2 = reflect(y);
+          ClassMirror? cm = im.type;
+          while (cm != null && cm.reflectedType != Object) {
+            final cls = MirrorSystem.getName(cm.simpleName);
+            if (skip.skips(cls, '*')) break;
+            for (final d in cm.declarations.values) {
+              if (d is! VariableMirror || d.isStatic) continue;
+              final name = MirrorSystem.getName(d.simpleName);
+              if (skip.skips(cls, name)) continue;
+              Object? vx, vy;
+              String? ex, ey;
+              try {
+                vx = im.getField(d.simpleName).reflectee;
+              } catch (e) {
+                ex = '<${e.runtimeType}>';
+              }
+              try {
+                vy = im2.getField(d.simpleName).reflectee;
+              } catch (e) {
+                ey = '<${e.runtimeType}>';
+              }
+              if (ex != null || ey != null) {
+                if (ex != ey)
+                  report('$path.$name: ${ex ?? 'set'} vs ${ey ?? 'set'}');
+                continue;
+              }
+              pair(vx, vy, '$path.$name');
+            }
+            cm = cm.superclass;
+          }
+      }
     }
-  }
   }
 
   drain();

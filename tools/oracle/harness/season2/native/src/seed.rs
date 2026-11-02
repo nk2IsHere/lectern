@@ -38,7 +38,11 @@ static LAST: AtomicU32 = AtomicU32::new(0);
 /// two global draws (0x14056d0cf). With a pinned seed they get
 /// `mix(pinned, n)` instead, n counting such seedings since launch, so
 /// particles (and audio randoms) repeat from launch to launch too.
-const QPC_SITES: [(u64, &str); 3] = [(0x1_405c_72d0, "emitter"), (0x1_4062_91fc, "emitter2"), (0x1_4056_d121, "audio")];
+const QPC_SITES: [(u64, &str); 3] = [
+    (0x1_405c_72d0, "emitter"),
+    (0x1_4062_91fc, "emitter2"),
+    (0x1_4056_d121, "audio"),
+];
 
 static QPC_SEQ: AtomicU32 = AtomicU32::new(0);
 
@@ -54,7 +58,13 @@ fn mix(a: u32, n: u32) -> u32 {
 unsafe extern "win64" fn on_seed(regs: *mut Registers, _: usize) {
     // SAFETY: the hook passes the live register block; at the entry rsp
     // points at the return address.
-    let (rng, seed, ret) = unsafe { ((*regs).rcx as usize, (*regs).rdx as u32, (*regs).get_stack(0)) };
+    let (rng, seed, ret) = unsafe {
+        (
+            (*regs).rcx as usize,
+            (*regs).rdx as u32,
+            (*regs).get_stack(0),
+        )
+    };
     if let Some((_, what)) = QPC_SITES.iter().find(|(r, _)| *r == ret) {
         let pinned = PINNED.load(Ordering::SeqCst);
         if pinned == 0 {
@@ -87,9 +97,16 @@ unsafe extern "win64" fn on_seed(regs: *mut Registers, _: usize) {
     let pinned = PINNED.load(Ordering::SeqCst);
     // RandomSeed(0) passes time(); only that call is replaced. The Lua
     // argument is gone by here, so a seed equal to the clock counts as one.
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) as u32;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0) as u32;
     let from_clock = seed.abs_diff(now) <= 2;
-    let used = if pinned != 0 && from_clock { pinned } else { seed };
+    let used = if pinned != 0 && from_clock {
+        pinned
+    } else {
+        seed
+    };
     if used != seed {
         // SAFETY: as above; ilhook writes the register block back on return.
         // rdx is Seed's argument; rbx is RandomSeed's copy of the clock value,
@@ -101,18 +118,34 @@ unsafe extern "win64" fn on_seed(regs: *mut Registers, _: usize) {
         }
     }
     LAST.store(used, Ordering::SeqCst);
-    crate::events::emit(json!({"type": "seed", "value": used, "clock": from_clock, "pinned": used != seed}));
+    crate::events::emit(
+        json!({"type": "seed", "value": used, "clock": from_clock, "pinned": used != seed}),
+    );
     log::line(&format!("RandomSeed: seed {seed} -> {used}"));
 }
 
 pub fn install() {
-    if let Some(v) = std::env::var("MCSM_HARNESS_SEED").ok().and_then(|s| s.trim().parse::<u32>().ok()) {
+    if let Some(v) = std::env::var("MCSM_HARNESS_SEED")
+        .ok()
+        .and_then(|s| s.trim().parse::<u32>().ok())
+    {
         PINNED.store(v, Ordering::SeqCst);
-        log::line(&format!("RandomSeed(0) clock seed pinned to {v} (MCSM_HARNESS_SEED)"));
+        log::line(&format!(
+            "RandomSeed(0) clock seed pinned to {v} (MCSM_HARNESS_SEED)"
+        ));
     }
     // SAFETY: the traced entry of Seed, hooked from DllMain before the exe's
     // entry point runs; its only internal jump targets lie past the moved bytes.
-    match unsafe { Hooker::new(SEED_FN, HookType::JmpBack(on_seed), CallbackOption::None, 0, HookFlags::empty()).hook() } {
+    match unsafe {
+        Hooker::new(
+            SEED_FN,
+            HookType::JmpBack(on_seed),
+            CallbackOption::None,
+            0,
+            HookFlags::empty(),
+        )
+        .hook()
+    } {
         Ok(h) => {
             std::mem::forget(h);
             log::line(&format!("seed hook at {SEED_FN:#x}"));
@@ -127,7 +160,11 @@ pub fn seed(req: &Value, r: Reply) {
     if let Some(v) = req.get("value").and_then(Value::as_u64) {
         PINNED.store(v as u32, Ordering::SeqCst);
     }
-    let state = exe::read(LUA_RNG, 16).map(|b| b.chunks(4).map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect::<Vec<_>>());
+    let state = exe::read(LUA_RNG, 16).map(|b| {
+        b.chunks(4)
+            .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+            .collect::<Vec<_>>()
+    });
     r.ok(json!({"pinned": PINNED.load(Ordering::SeqCst), "last": LAST.load(Ordering::SeqCst), "state": state, "clock_seeds_replaced": QPC_SEQ.load(Ordering::SeqCst)}));
 }
 
@@ -144,7 +181,10 @@ type DrawCounts = std::collections::HashMap<(usize, u64), (u64, u32)>;
 
 fn draws() -> std::sync::MutexGuard<'static, DrawCounts> {
     static DRAWS: std::sync::OnceLock<std::sync::Mutex<DrawCounts>> = std::sync::OnceLock::new();
-    DRAWS.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
+    DRAWS
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
 }
 
 unsafe extern "win64" fn on_step(regs: *mut Registers, _: usize) {
@@ -163,7 +203,16 @@ unsafe extern "win64" fn on_step(regs: *mut Registers, _: usize) {
 pub fn install_step() {
     // SAFETY: the traced entry of Step (a leaf with no internal jumps),
     // hooked from DllMain before the exe's entry point runs.
-    match unsafe { Hooker::new(STEP_FN, HookType::JmpBack(on_step), CallbackOption::None, 0, HookFlags::empty()).hook() } {
+    match unsafe {
+        Hooker::new(
+            STEP_FN,
+            HookType::JmpBack(on_step),
+            CallbackOption::None,
+            0,
+            HookFlags::empty(),
+        )
+        .hook()
+    } {
         Ok(h) => {
             std::mem::forget(h);
             log::line(&format!("rng step hook at {STEP_FN:#x}"));
@@ -191,7 +240,18 @@ pub fn rng(req: &Value, r: Reply) {
         .iter()
         .map(|((g, ret), (n, f))| json!({"rng": name(*g), "caller": format!("{ret:#x}"), "draws": n, "first_frame": f}))
         .collect();
-    rows.sort_by_key(|v| (v["first_frame"].as_u64(), v["caller"].as_str().map(str::to_string)));
-    let state = |a: usize| exe::read(a, 16).map(|b| b.chunks(4).map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect::<Vec<_>>());
+    rows.sort_by_key(|v| {
+        (
+            v["first_frame"].as_u64(),
+            v["caller"].as_str().map(str::to_string),
+        )
+    });
+    let state = |a: usize| {
+        exe::read(a, 16).map(|b| {
+            b.chunks(4)
+                .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+                .collect::<Vec<_>>()
+        })
+    };
     r.ok(json!({"tracing": TRACING.load(Ordering::SeqCst), "lua": state(LUA_RNG), "engine": state(ENGINE_RNG), "draws": rows}))
 }

@@ -16,7 +16,11 @@ fn fnv(h: &mut u64, bytes: &[u8]) {
 }
 
 fn walk(dir: &std::path::Path, out: &mut Vec<String>) {
-    let mut entries: Vec<_> = std::fs::read_dir(dir).unwrap().flatten().map(|e| e.path()).collect();
+    let mut entries: Vec<_> = std::fs::read_dir(dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
     entries.sort();
     for p in entries {
         if p.is_dir() {
@@ -35,7 +39,10 @@ fn main() {
     walk(std::path::Path::new(&dir), &mut files);
     let mut lines = vec![String::new(); files.len()];
     std::thread::scope(|s| {
-        for (t, chunk) in lines.chunks_mut(files.len().div_ceil(threads).max(1)).enumerate() {
+        for (t, chunk) in lines
+            .chunks_mut(files.len().div_ceil(threads).max(1))
+            .enumerate()
+        {
             let (files, dir) = (&files, &dir);
             let base = t * files.len().div_ceil(threads).max(1);
             s.spawn(move || {

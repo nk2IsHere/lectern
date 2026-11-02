@@ -274,7 +274,9 @@ class TtMeshInstancer implements OpaqueInstancer {
         ..bindPipeline(pipeline)
         ..setCullMode(first.renderCullMode)
         ..setWindingOrder(
-          flipped ? gpu.WindingOrder.counterClockwise : gpu.WindingOrder.clockwise,
+          flipped
+              ? gpu.WindingOrder.counterClockwise
+              : gpu.WindingOrder.clockwise,
         )
         ..setPrimitiveType(geometry.primitiveType);
       EngineLightingUniforms.invalidateBindMemo();
@@ -336,7 +338,10 @@ class TtMeshInstancer implements OpaqueInstancer {
       final blocksView = transients.emplace(blockView);
       pass
         ..bindUniform(vs.cachedUniformSlot('TtMeshInstances'), blocksView)
-        ..bindUniform(_fragment.cachedUniformSlot('TtMeshInstances'), blocksView)
+        ..bindUniform(
+          _fragment.cachedUniformSlot('TtMeshInstances'),
+          blocksView,
+        )
         ..bindUniform(
           vs.cachedUniformSlot('VertexKeepAlive'),
           transients.emplace(_zero),
@@ -345,7 +350,12 @@ class TtMeshInstancer implements OpaqueInstancer {
           _fragment.cachedUniformSlot('FragmentKeepAlive'),
           transients.emplace(_zero),
         );
-      EngineLightingUniforms.bindViewInfo(pass, _fragment, transients, lighting);
+      EngineLightingUniforms.bindViewInfo(
+        pass,
+        _fragment,
+        transients,
+        lighting,
+      );
       final p = first.parameters;
       for (final name in p.samplerNames) {
         p.bindSampler(pass, _fragment.cachedUniformSlot(name), name);

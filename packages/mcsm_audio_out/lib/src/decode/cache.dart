@@ -89,7 +89,9 @@ class CachedPcmSource implements LoadingPcmSource, ffi.Finalizable {
   }) : _channels = channels,
        _rate = sampleRate,
        _frames = frames,
-       _entry = using((a) => pcmAcquire(path.toNativeUtf8(allocator: a).cast())) {
+       _entry = using(
+         (a) => pcmAcquire(path.toNativeUtf8(allocator: a).cast()),
+       ) {
     _finalizer.attach(this, _entry.cast(), externalSize: 0);
     _readyAtAcquire = pcmState(_entry) == 1;
     _since.start();

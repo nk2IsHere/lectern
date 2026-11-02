@@ -32,7 +32,10 @@ struct Biquad {
 
 impl Biquad {
     fn new() -> Self {
-        Biquad { b0: 1.0, ..Default::default() }
+        Biquad {
+            b0: 1.0,
+            ..Default::default()
+        }
     }
 
     fn set(&mut self, fc: f64, q: f64, high: bool) {
@@ -41,7 +44,11 @@ impl Biquad {
         let c = cos(w);
         let al = sin(w) / (2.0 * q);
         let a0 = 1.0 + al;
-        let b = if high { (1.0 + c) / 2.0 } else { (1.0 - c) / 2.0 };
+        let b = if high {
+            (1.0 + c) / 2.0
+        } else {
+            (1.0 - c) / 2.0
+        };
         self.b0 = b / a0;
         self.b1 = (if high { -(1.0 + c) } else { 1.0 - c }) / a0;
         self.b2 = b / a0;
@@ -65,7 +72,9 @@ impl Biquad {
 
     #[inline]
     fn tick(&mut self, ch: usize, x: f64) -> f64 {
-        let y = self.b0 * x + self.b1 * self.x1[ch] + self.b2 * self.x2[ch] - self.a1 * self.y1[ch] - self.a2 * self.y2[ch];
+        let y = self.b0 * x + self.b1 * self.x1[ch] + self.b2 * self.x2[ch]
+            - self.a1 * self.y1[ch]
+            - self.a2 * self.y2[ch];
         self.x2[ch] = self.x1[ch];
         self.x1[ch] = x;
         self.y2[ch] = self.y1[ch];
@@ -98,7 +107,11 @@ impl Line {
     fn with_room(frames: i64) -> Self {
         let mut b = Vec::with_capacity(((frames.max(0) + 2) * 2) as usize);
         b.resize(2, 0.0);
-        Line { b, w: 0, refused: false }
+        Line {
+            b,
+            w: 0,
+            refused: false,
+        }
     }
     /// Back to Dart's new `_Line` (two zeroed samples), keeping the room.
     fn reset(&mut self) {
@@ -184,7 +197,9 @@ impl Shelf {
         if self.flat {
             return x;
         }
-        let y = self.b0 * x + self.b1 * self.x1 + self.b2 * self.x2 - self.a1 * self.y1 - self.a2 * self.y2;
+        let y = self.b0 * x + self.b1 * self.x1 + self.b2 * self.x2
+            - self.a1 * self.y1
+            - self.a2 * self.y2;
         self.x2 = self.x1;
         self.x1 = x;
         self.y2 = self.y1;
@@ -259,17 +274,41 @@ fn rv_solve_damp(rho: f64, w: f64) -> f64 {
 
 enum State {
     Lowpass([Biquad; 2]),
-    ThreeEq { low: [Biquad; 2], mid: [Biquad; 4], high: [Biquad; 2] },
+    ThreeEq {
+        low: [Biquad; 2],
+        mid: [Biquad; 4],
+        high: [Biquad; 2],
+    },
     One(Biquad),
     Distortion,
     /// The source's direction (degrees) and distance (the event's 3D
     /// attributes relative to the listener).
-    Pan { az: f64, dist: f64 },
-    Compressor { use_sidechain: bool, env: f64, gr: f64 },
-    Limiter { g: [f64; 2], fresh: bool },
-    Tremolo { t: f64 },
-    Echo { line: Line, d: i64, quiet: i64 },
-    Flange { line: Line, phase: f64, quiet: i64 },
+    Pan {
+        az: f64,
+        dist: f64,
+    },
+    Compressor {
+        use_sidechain: bool,
+        env: f64,
+        gr: f64,
+    },
+    Limiter {
+        g: [f64; 2],
+        fresh: bool,
+    },
+    Tremolo {
+        t: f64,
+    },
+    Echo {
+        line: Line,
+        d: i64,
+        quiet: i64,
+    },
+    Flange {
+        line: Line,
+        phase: f64,
+        quiet: i64,
+    },
     Chorus(Box<crate::chorus::Chorus>),
     Reverb(Box<Reverb>),
 }
@@ -288,10 +327,13 @@ const D_DISTORTION: &[f64] = &[0.5];
 const D_PARAMEQ: &[f64] = &[8000.0, 1.0, 0.0];
 const D_LIMITER: &[f64] = &[10.0, 0.0, 0.0, 0.0];
 const D_COMP: &[f64] = &[0.0, 2.5, 20.0, 100.0, 0.0];
-const D_REVERB: &[f64] = &[1500.0, 20.0, 40.0, 5000.0, 50.0, 100.0, 100.0, 250.0, 0.0, 20000.0, 50.0, -6.0, 0.0];
+const D_REVERB: &[f64] = &[
+    1500.0, 20.0, 40.0, 5000.0, 50.0, 100.0, 100.0, 250.0, 0.0, 20000.0, 50.0, -6.0, 0.0,
+];
 const D_TREMOLO: &[f64] = &[5.0, 1.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0];
 const D_PAN: &[f64] = &[
-    1.0, 0.0, 0.0, 360.0, 0.0, 0.0, 1.0, 60.0, 0.0, 255.0, 0.0, 0.0, 1.0, 20.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3.0,
+    1.0, 0.0, 0.0, 360.0, 0.0, 0.0, 1.0, 60.0, 0.0, 255.0, 0.0, 0.0, 1.0, 20.0, 0.0, 0.0, 0.0, 0.0,
+    0.0, 0.0, 3.0,
 ];
 const D_EQ3: &[f64] = &[0.0, 0.0, 0.0, 400.0, 4000.0, 1.0];
 
@@ -329,7 +371,10 @@ impl Keys {
     /// [slots] keys, each with a buffer of [len] floats ready (a key holds
     /// one buffer at most, so one per key is always enough).
     pub fn with(slots: usize, len: usize) -> Keys {
-        Keys { slot: vec![None; slots], pool: (0..slots).map(|_| Vec::with_capacity(len)).collect() }
+        Keys {
+            slot: vec![None; slots],
+            pool: (0..slots).map(|_| Vec::with_capacity(len)).collect(),
+        }
     }
 
     /// A buffer no key holds, holding [buf]; None when the pool has no free
@@ -358,9 +403,19 @@ impl Dsp {
     /// delays up to [echo_frames] frames.
     pub fn new(kind: i32, taps: &'static [f64], echo_frames: i64) -> Option<Dsp> {
         let st = match kind {
-            ECHO => State::Echo { line: Line::with_room(echo_frames), d: 1, quiet: 1 << 30 },
-            FLANGE => State::Flange { line: Line::with_room(960 + 2), phase: 0.0, quiet: 1 << 30 },
-            CHORUS => State::Chorus(Box::new(crate::chorus::Chorus::new(crate::chorus::DEFAULTS))),
+            ECHO => State::Echo {
+                line: Line::with_room(echo_frames),
+                d: 1,
+                quiet: 1 << 30,
+            },
+            FLANGE => State::Flange {
+                line: Line::with_room(960 + 2),
+                phase: 0.0,
+                quiet: 1 << 30,
+            },
+            CHORUS => State::Chorus(Box::new(crate::chorus::Chorus::new(
+                crate::chorus::DEFAULTS,
+            ))),
             REVERB => State::Reverb(Box::new(Reverb {
                 pre: vec![0.0; RV_PRE],
                 pre_pos: 0,
@@ -382,14 +437,20 @@ impl Dsp {
             _ => State::Distortion,
         };
         let dflt = defaults(kind)?;
-        let mut d = Dsp { kind, p: dflt.to_vec(), st };
+        let mut d = Dsp {
+            kind,
+            p: dflt.to_vec(),
+            st,
+        };
         d.reset();
         Some(d)
     }
 
     /// As new (Dart's constructor), in the memory it has.
     pub fn reset(&mut self) {
-        let Some(dflt) = defaults(self.kind) else { return };
+        let Some(dflt) = defaults(self.kind) else {
+            return;
+        };
         self.p.copy_from_slice(dflt);
         match &mut self.st {
             State::Echo { line, d, quiet } => {
@@ -427,11 +488,22 @@ impl Dsp {
                     LOWPASS => State::Lowpass([Biquad::new(); 2]),
                     HIGHPASS | PARAMEQ => State::One(Biquad::new()),
                     DISTORTION => State::Distortion,
-                    LIMITER => State::Limiter { g: [1.0; 2], fresh: true },
-                    COMPRESSOR => State::Compressor { use_sidechain: false, env: 0.0, gr: 0.0 },
+                    LIMITER => State::Limiter {
+                        g: [1.0; 2],
+                        fresh: true,
+                    },
+                    COMPRESSOR => State::Compressor {
+                        use_sidechain: false,
+                        env: 0.0,
+                        gr: 0.0,
+                    },
                     TREMOLO => State::Tremolo { t: 0.0 },
                     PAN => State::Pan { az: 0.0, dist: 0.0 },
-                    _ => State::ThreeEq { low: [Biquad::new(); 2], mid: [Biquad::new(); 4], high: [Biquad::new(); 2] },
+                    _ => State::ThreeEq {
+                        low: [Biquad::new(); 2],
+                        mid: [Biquad::new(); 4],
+                        high: [Biquad::new(); 2],
+                    },
                 }
             }
         }
@@ -516,7 +588,13 @@ impl Dsp {
     }
 
     pub fn use_sidechain(&self) -> bool {
-        matches!(self.st, State::Compressor { use_sidechain: true, .. })
+        matches!(
+            self.st,
+            State::Compressor {
+                use_sidechain: true,
+                ..
+            }
+        )
     }
     pub fn set_use_sidechain(&mut self, on: bool) {
         if let State::Compressor { use_sidechain, .. } = &mut self.st {
@@ -542,7 +620,11 @@ impl Dsp {
     pub fn idle(&mut self, frames: i64, keyed: bool) -> bool {
         let p = &self.p;
         match &mut self.st {
-            State::Compressor { use_sidechain, env, gr } => {
+            State::Compressor {
+                use_sidechain,
+                env,
+                gr,
+            } => {
                 if *use_sidechain && keyed {
                     return false;
                 }
@@ -581,7 +663,13 @@ impl Dsp {
     /// dual-mono. Returns whether the output is still mono.
     /// [key]: a compressor's sidechain key this block. (A compressor's key is
     /// dropped by the caller afterwards.)
-    pub fn process(&mut self, buf: &mut [f32], frames: usize, mono: bool, key: Option<&[f32]>) -> bool {
+    pub fn process(
+        &mut self,
+        buf: &mut [f32],
+        frames: usize,
+        mono: bool,
+        key: Option<&[f32]>,
+    ) -> bool {
         let p = &self.p;
         match &mut self.st {
             State::Lowpass(s) => {
@@ -669,7 +757,11 @@ impl Dsp {
                 }
                 mono
             }
-            State::Compressor { use_sidechain, env, gr } => {
+            State::Compressor {
+                use_sidechain,
+                env,
+                gr,
+            } => {
                 let keyed = *use_sidechain;
                 let aa = one_pole(p[2] / 2.0);
                 let ar = one_pole(p[3] / 2.0);
@@ -737,7 +829,11 @@ impl Dsp {
                 for i in 0..frames {
                     let pp = *t * f + ph;
                     let gl = 1.0 - depth + depth * trem_lfo(p, pp + spread);
-                    let gr = if spread == 0.0 { gl } else { 1.0 - depth + depth * trem_lfo(p, pp - spread) };
+                    let gr = if spread == 0.0 {
+                        gl
+                    } else {
+                        1.0 - depth + depth * trem_lfo(p, pp - spread)
+                    };
                     buf[i * 2] = (buf[i * 2] as f64 * gl) as f32;
                     buf[i * 2 + 1] = (buf[i * 2 + 1] as f64 * gr) as f32;
                     *t += 1.0 / RATE_F;
@@ -883,7 +979,8 @@ fn rv_process(r: &mut Reverb, p: &[f64], buf: &mut [f32], frames: usize) {
         if ge != 0.0 {
             for k in 0..ntaps {
                 let (t, a, b) = (r.taps[k * 3], r.taps[k * 3 + 1], r.taps[k * 3 + 2]);
-                let v = r.pre[((r.pre_pos - (early + dround(t * RATE_F / 1000.0))) & mask) as usize] as f64;
+                let v = r.pre[((r.pre_pos - (early + dround(t * RATE_F / 1000.0))) & mask) as usize]
+                    as f64;
                 el += a * v;
                 er += b * v;
             }
@@ -960,7 +1057,10 @@ mod tests {
     fn reset_is_new() {
         static TAPS: [f64; 64] = [0.0; 64];
         let taps: &'static [f64] = &TAPS;
-        for kind in [LOWPASS, HIGHPASS, ECHO, FLANGE, DISTORTION, PARAMEQ, LIMITER, COMPRESSOR, TREMOLO, PAN, THREEEQ, CHORUS] {
+        for kind in [
+            LOWPASS, HIGHPASS, ECHO, FLANGE, DISTORTION, PARAMEQ, LIMITER, COMPRESSOR, TREMOLO,
+            PAN, THREEEQ, CHORUS,
+        ] {
             let mut fresh = Dsp::new(kind, taps, 48000).unwrap();
             fresh.set(0, fresh.p[0] * 0.5);
             let a = run(&mut fresh, 1);
@@ -979,14 +1079,21 @@ mod tests {
     fn echo_grows_within_its_room() {
         let mut d = Dsp::new(ECHO, &[], 48 * 1000).unwrap();
         assert!(!d.take_refused());
-        let State::Echo { line, .. } = &d.st else { unreachable!() };
+        let State::Echo { line, .. } = &d.st else {
+            unreachable!()
+        };
         let (p, cap) = (line.b.as_ptr(), line.b.capacity());
         d.set(0, 1000.0);
         assert!(!d.take_refused());
         d.set(0, 2000.0);
         assert!(d.take_refused());
-        let State::Echo { line, d: delay, .. } = &d.st else { unreachable!() };
-        assert_eq!((line.b.as_ptr(), line.b.capacity(), line.b.len(), *delay), (p, cap, (48000 + 2) * 2, 48000));
+        let State::Echo { line, d: delay, .. } = &d.st else {
+            unreachable!()
+        };
+        assert_eq!(
+            (line.b.as_ptr(), line.b.capacity(), line.b.len(), *delay),
+            (p, cap, (48000 + 2) * 2, 48000)
+        );
         // A short room still plays (the longest delay it holds).
         let mut short = Dsp::new(ECHO, &[], 100).unwrap();
         assert!(short.take_refused());

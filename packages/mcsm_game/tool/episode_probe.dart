@@ -322,9 +322,7 @@ void main(List<String> args) {
         }
       }
       if (combat) {
-        final r = lua(
-          'return tostring(SceneIsActive("ui_combat"))',
-        );
+        final r = lua('return tostring(SceneIsActive("ui_combat"))');
         final t = s.runtime.time;
         if (r.isNotEmpty && r.first == 'true') {
           if (combatSince < 0) {
@@ -578,9 +576,7 @@ void main(List<String> args) {
     if (pickRoundAt case final at? when t >= at && choicesUp) {
       // Dialog_ActivateChoice acts only once the choice UI is up (the
       // Dialog mode).
-      final m = lua(
-        'return tostring(Game_GetMode() == eModeDialog)',
-      );
+      final m = lua('return tostring(Game_GetMode() == eModeDialog)');
       pickRoundAt = m.isNotEmpty && m.first == 'true' ? null : t + 0.5;
     }
     if (pickRoundAt == null && roundToPick) {
@@ -623,9 +619,7 @@ void main(List<String> args) {
       // An untimed dialog choice on screen: the least-tried option through
       // the choice UI (GameDialog.lua Dialog_ActivateChoice), which tears
       // the UI down and leaves the Dialog mode as a click does.
-      final inDialog = lua(
-        'return tostring(Game_GetMode() == eModeDialog)',
-      );
+      final inDialog = lua('return tostring(Game_GetMode() == eModeDialog)');
       if (choicesUp &&
           lastChoices.isNotEmpty &&
           inDialog.isNotEmpty &&
@@ -874,8 +868,9 @@ void main(List<String> args) {
     final lines = const LineSplitter().convert(recorder.toJsonLines());
     final header = jsonDecode(lines.first) as Map<String, Object?>;
     header['probeChunks'] = [
-      for (final e in chunkIds.entries.toList()
-        ..sort((a, b) => a.value.compareTo(b.value)))
+      for (final e
+          in chunkIds.entries.toList()
+            ..sort((a, b) => a.value.compareTo(b.value)))
         e.key,
     ];
     final byFrame = <int, List<Object>>{};
@@ -895,9 +890,9 @@ void main(List<String> args) {
     }
     final bytes = utf8.encode(b.toString());
     final path = record!;
-    File(path).writeAsBytesSync(
-      path.endsWith('.gz') ? gzip.encode(bytes) : bytes,
-    );
+    File(
+      path,
+    ).writeAsBytesSync(path.endsWith('.gz') ? gzip.encode(bytes) : bytes);
   }
   print(marks.join('\n'));
   print('unbound: ${unbound.length}');

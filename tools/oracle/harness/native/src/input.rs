@@ -52,7 +52,9 @@ fn code_of(name: &str) -> Option<u32> {
 }
 
 fn gate_open() -> bool {
-    exe::read(exe::INPUT_GATE, 1).map(|b| b[0] != 0).unwrap_or(false)
+    exe::read(exe::INPUT_GATE, 1)
+        .map(|b| b[0] != 0)
+        .unwrap_or(false)
 }
 
 pub fn input(req: &Value, r: Reply) {
@@ -61,7 +63,9 @@ pub fn input(req: &Value, r: Reply) {
         (_, Some(k)) => code_of(k),
         _ => None,
     };
-    let Some(code) = code else { return r.err("input: key (name, VK hex 0x..) or code") };
+    let Some(code) = code else {
+        return r.err("input: key (name, VK hex 0x..) or code");
+    };
     let action = req.get("action").and_then(Value::as_str).unwrap_or("press");
     let x = req.get("x").and_then(Value::as_f64).unwrap_or(0.0) as f32;
     let y = req.get("y").and_then(Value::as_f64).unwrap_or(0.0) as f32;

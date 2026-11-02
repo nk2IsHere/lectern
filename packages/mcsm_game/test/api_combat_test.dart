@@ -27,9 +27,14 @@ void main() {
         fx.json('json/wbox/t.wbox.json', {'root': floor()});
         // A file whose master cut (an embedded 0x4000 resource) nests the
         // chore `inner` (agent Hero).
-        final inner = chore('inner.chore', 1, [resource(resLength: 1)], [
-          ('Hero', [0]),
-        ]);
+        final inner = chore(
+          'inner.chore',
+          1,
+          [resource(resLength: 1)],
+          [
+            ('Hero', [0]),
+          ],
+        );
         fx.chore('inner.chore', inner);
         Map<String, Object?> nest() => resource(
           resName: hex64(symbolOfLua('inner.chore')),
@@ -50,10 +55,15 @@ void main() {
                 resLength: 3,
                 flags: 0x4000,
                 embedded: true,
-                embeddedChore: chore('(Master) cut.chore', 3, [nest()], [
-                  ('Hero', [0]),
-                  ('Other', <int>[]),
-                ]),
+                embeddedChore: chore(
+                  '(Master) cut.chore',
+                  3,
+                  [nest()],
+                  [
+                    ('Hero', [0]),
+                    ('Other', <int>[]),
+                  ],
+                ),
               ),
             ],
             [

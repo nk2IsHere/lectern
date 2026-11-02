@@ -25,7 +25,8 @@ mod wine;
 use std::ffi::c_void;
 use std::sync::Once;
 
-pub(crate) const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "+", env!("MCSM_HARNESS_BUILD"));
+pub(crate) const VERSION: &str =
+    concat!(env!("CARGO_PKG_VERSION"), "+", env!("MCSM_HARNESS_BUILD"));
 pub(crate) const PROTOCOL: u32 = 1;
 
 static INIT: Once = Once::new();
@@ -82,7 +83,11 @@ pub unsafe extern "system" fn Direct3DCreate9Ex(sdk: u32, out: *mut *mut c_void)
 #[no_mangle]
 pub unsafe extern "system" fn D3DPERF_BeginEvent(col: u32, name: *const u16) -> i32 {
     // SAFETY: forwards to the system export with the caller's arguments.
-    unsafe { d3d::perf().and_then(|p| p.begin_event).map_or(0, |f| f(col, name)) }
+    unsafe {
+        d3d::perf()
+            .and_then(|p| p.begin_event)
+            .map_or(0, |f| f(col, name))
+    }
 }
 /// # Safety
 /// As the system export.
@@ -103,7 +108,11 @@ pub unsafe extern "system" fn D3DPERF_GetStatus() -> u32 {
 #[no_mangle]
 pub unsafe extern "system" fn D3DPERF_QueryRepeatFrame() -> i32 {
     // SAFETY: forwards to the system export.
-    unsafe { d3d::perf().and_then(|p| p.query_repeat_frame).map_or(0, |f| f()) }
+    unsafe {
+        d3d::perf()
+            .and_then(|p| p.query_repeat_frame)
+            .map_or(0, |f| f())
+    }
 }
 /// # Safety
 /// As the system export.

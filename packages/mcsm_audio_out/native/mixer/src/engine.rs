@@ -199,7 +199,10 @@ impl Cx<'_> {
                 Ok(())
             }
         }
-        let mut w = W { b: [0; PROBLEM_LEN], n: 0 };
+        let mut w = W {
+            b: [0; PROBLEM_LEN],
+            n: 0,
+        };
         let _ = w.write_fmt(args);
         let mut h: u32 = 2166136261;
         for &c in &w.b[..w.n] {
@@ -308,9 +311,17 @@ fn map_unmap(m: &PMap, y: f64) -> f64 {
     let up = m.y[n - 1] >= m.y[0];
     for i in 0..n - 1 {
         let (x0, y0, x1, y1) = (m.x[i], m.y[i], m.x[i + 1], m.y[i + 1]);
-        let inside = if up { y >= y0 && y <= y1 } else { y <= y0 && y >= y1 };
+        let inside = if up {
+            y >= y0 && y <= y1
+        } else {
+            y <= y0 && y >= y1
+        };
         if inside {
-            return if y1 == y0 { x0 } else { x0 + (x1 - x0) * (y - y0) / (y1 - y0) };
+            return if y1 == y0 {
+                x0
+            } else {
+                x0 + (x1 - x0) * (y - y0) / (y1 - y0)
+            };
         }
     }
     let below = if up { y < m.y[0] } else { y > m.y[0] };
@@ -349,7 +360,10 @@ pub struct OutMap {
 impl OutMap {
     /// Room for [keys] keys of up to [len] floats.
     fn with(keys: usize, len: usize) -> OutMap {
-        OutMap { e: (0..keys).map(|_| (-1, vec![0.0; len], 0)).collect(), n: 0 }
+        OutMap {
+            e: (0..keys).map(|_| (-1, vec![0.0; len], 0)).collect(),
+            n: 0,
+        }
     }
     fn clear(&mut self) {
         self.n = 0;
@@ -388,7 +402,11 @@ trait Sink {
 
 enum Stage {
     Fader,
-    Effect { fx: &'static Fx, dsp: Dsp, key: Option<usize> },
+    Effect {
+        fx: &'static Fx,
+        dsp: Dsp,
+        key: Option<usize>,
+    },
     Send(&'static Fx),
     Tap(&'static Fx),
 }
@@ -455,7 +473,11 @@ fn echo_room(m: &Model, fx: &Fx, keys: &[(i32, i64, Prop)]) -> i64 {
         }
     }
     let base = ms;
-    for p in fx.props.iter().chain(keys.iter().filter(|k| k.0 == fx.guid).map(|k| &k.2)) {
+    for p in fx
+        .props
+        .iter()
+        .chain(keys.iter().filter(|k| k.0 == fx.guid).map(|k| &k.2))
+    {
         if p.index == 1000 {
             ms = ms.max(prop_max(p, base));
         }
@@ -474,7 +496,11 @@ fn create_dsp(b: &Build, fx: &'static Fx, keys: &[(i32, i64, Prop)]) -> Option<D
     if fx.dsp < 0 {
         return None;
     }
-    let echo = if fx.dsp == crate::dsp::ECHO { echo_room(b.m, fx, keys) } else { 0 };
+    let echo = if fx.dsp == crate::dsp::ECHO {
+        echo_room(b.m, fx, keys)
+    } else {
+        0
+    };
     let mut d = Dsp::new(fx.dsp, &b.m.taps, echo)?;
     fx_params(&mut d, fx);
     Some(d)
@@ -638,7 +664,10 @@ impl Strip {
     fn keyed(&self, keys: &Keys) -> bool {
         for s in &self.st {
             if let Stage::Effect { dsp, key, .. } = s {
-                if dsp.is_compressor() && dsp.use_sidechain() && key.is_some_and(|k| keys.slot[k].is_some()) {
+                if dsp.is_compressor()
+                    && dsp.use_sidechain()
+                    && key.is_some_and(|k| keys.slot[k].is_some())
+                {
                     return true;
                 }
             }
@@ -657,7 +686,13 @@ impl Strip {
         self.end_peak < 1e-7 && !self.keyed(keys)
     }
 
-    fn process(&mut self, frames: usize, sink: &mut dyn Sink, keys: &mut Keys, scratch: &mut [f32]) {
+    fn process(
+        &mut self,
+        frames: usize,
+        sink: &mut dyn Sink,
+        keys: &mut Keys,
+        scratch: &mut [f32],
+    ) {
         let n2 = frames * 2;
         let mut in_peak = 0.0f64;
         for i in 0..n2 {
@@ -701,7 +736,8 @@ impl Strip {
                     let (e0, e1) = (self.fader_from, self.fader_to);
                     let out = &mut self.output;
                     for i in 0..frames {
-                        let kk = (g0 + (g - g0) * (i as f64 / frames as f64)) * (e0 + (e1 - e0) * (i as f64 / frames as f64));
+                        let kk = (g0 + (g - g0) * (i as f64 / frames as f64))
+                            * (e0 + (e1 - e0) * (i as f64 / frames as f64));
                         out[i * 2] = (out[i * 2] as f64 * kk) as f32;
                         out[i * 2 + 1] = (out[i * 2 + 1] as f64 * kk) as f32;
                     }
@@ -775,7 +811,12 @@ const NO_TAP: usize = usize::MAX;
 
 impl Reader {
     fn new(src: SrcRef) -> Reader {
-        Reader { src, one: [0.0; 16], tap: NO_TAP, id: 0 }
+        Reader {
+            src,
+            one: [0.0; 16],
+            tap: NO_TAP,
+            id: 0,
+        }
     }
 }
 
@@ -783,7 +824,12 @@ impl Drop for Reader {
     /// Gives its tap back (atomics only: the render thread drops readers).
     fn drop(&mut self) {
         if self.tap < crate::source::TAPS {
-            let _ = self.src.view.towner[self.tap].compare_exchange(self.id, 0, Ordering::Relaxed, Ordering::Relaxed);
+            let _ = self.src.view.towner[self.tap].compare_exchange(
+                self.id,
+                0,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
+            );
         }
     }
 }
@@ -925,7 +971,10 @@ fn stream_cue(sh: &Shared, s: &SrcRef, frame: i64) {
     } else {
         let mut least = usize::MAX;
         for i in 0..n {
-            if i != now && g(&v.towner[i]) == 0 && (least == usize::MAX || g(&v.tused[i]) < g(&v.tused[least])) {
+            if i != now
+                && g(&v.towner[i]) == 0
+                && (least == usize::MAX || g(&v.tused[i]) < g(&v.tused[least]))
+            {
                 least = i;
             }
         }
@@ -955,7 +1004,9 @@ fn stream_ready_at(sh: &Shared, rd: &mut Reader, frame: i64) -> bool {
         return true;
     }
     let t = reader_tap(sh, rd, frame);
-    rd.src.taps[t].get().is_some_and(|st| st.ready() == 1 && st.has(frame))
+    rd.src.taps[t]
+        .get()
+        .is_some_and(|st| st.ready() == 1 && st.has(frame))
 }
 
 /// PcmSource.read.
@@ -1078,7 +1129,11 @@ fn reader_add(
             r0 = if ch > 1 { chunk[k + 1] as f64 } else { l0 };
             if f + 1 < frames {
                 l1 = chunk[k + ch as usize] as f64;
-                r1 = if ch > 1 { chunk[k + ch as usize + 1] as f64 } else { l1 };
+                r1 = if ch > 1 {
+                    chunk[k + ch as usize + 1] as f64
+                } else {
+                    l1
+                };
             } else {
                 l1 = l0;
                 r1 = r0;
@@ -1121,17 +1176,40 @@ enum Body {
     /// [bend]: semitones on top of [rate] this block (a scatterer's pitch
     /// envelope moving its spawn).
     /// [armed]: not rendered yet (a stream's start hold applies).
-    Voice { reader: Reader, rate: f64, gain: f64, lp: bool, pos: f64, pan: Option<(f64, f64)>, fade_from: Option<i64>, faded: i64, bend: f64, armed: bool },
+    Voice {
+        reader: Reader,
+        rate: f64,
+        gain: f64,
+        lp: bool,
+        pos: f64,
+        pan: Option<(f64, f64)>,
+        fade_from: Option<i64>,
+        faded: i64,
+        bend: f64,
+        armed: bool,
+    },
     /// A nested event: an instance from its instrument's pool, back there
     /// when the sound goes.
-    Nested { event: Owned<Inst>, inst: &'static crate::model::Inst },
+    Nested {
+        event: Owned<Inst>,
+        inst: &'static crate::model::Inst,
+    },
     /// Its live spawns are the sounds it owns ([spawn_owner]) that haven't
     /// ended.
-    Scatter { inst: &'static crate::model::Inst, spawned: i64, stopped: bool, env: Option<ScatEnv> },
+    Scatter {
+        inst: &'static crate::model::Inst,
+        spawned: i64,
+        stopped: bool,
+        env: Option<ScatEnv>,
+    },
     /// An event instrument on a snapshot (Dart `_SnapshotSound`): [key]
     /// names its snapshot in the mixer once started; [at] the instance's
     /// 3D position change it last sent (Inst::spatial_gen).
-    Snapshot { inst: &'static crate::model::Inst, key: i64, at: u64 },
+    Snapshot {
+        inst: &'static crate::model::Inst,
+        key: i64,
+        at: u64,
+    },
 }
 
 /// A scatterer's pitch AHDSR (Dart `_Scatter.env` and its state): the
@@ -1207,8 +1285,18 @@ struct Sound {
     pass: u64,
 }
 
-const EMPTY: Sound =
-    Sound { serial: 0, owner: 0, cutoff: false, ended: true, bus: 0, delay: 0, body: Body::Empty, via: NO_VIA, stolen: false, pass: 0 };
+const EMPTY: Sound = Sound {
+    serial: 0,
+    owner: 0,
+    cutoff: false,
+    ended: true,
+    bus: 0,
+    delay: 0,
+    body: Body::Empty,
+    via: NO_VIA,
+    stolen: false,
+    pass: 0,
+};
 
 /// The owner of a scatterer's spawns (placements and sheets own theirs by
 /// address, which never has the top bit set).
@@ -1269,7 +1357,9 @@ fn own_pitch(def: &Event) -> f64 {
             if m.kind == MOD_RANDOM {
                 b += match &p.map {
                     Some(mp) => {
-                        let (lo, hi) = mp.y.iter().fold((f64::MAX, f64::MIN), |(a, b), &y| (a.min(y), b.max(y)));
+                        let (lo, hi) =
+                            mp.y.iter()
+                                .fold((f64::MAX, f64::MIN), |(a, b), &y| (a.min(y), b.max(y)));
                         (hi - lo).max(0.0)
                     }
                     None => m.min.abs().max(m.max.abs()),
@@ -1292,7 +1382,12 @@ fn count_multis(i: &crate::model::Inst, n: &mut usize) {
 
 /// Calls [f] for every nested-event instrument [i] can play, with the
 /// pitch it can add on the way and how many can play at once.
-fn nested_insts(i: &'static crate::model::Inst, pitch: f64, poly: usize, f: &mut impl FnMut(&'static crate::model::Inst, f64, usize)) {
+fn nested_insts(
+    i: &'static crate::model::Inst,
+    pitch: f64,
+    poly: usize,
+    f: &mut impl FnMut(&'static crate::model::Inst, f64, usize),
+) {
     let pitch = pitch + inst_pitch(i);
     match i.kind {
         INST_EVENT => f(i, pitch, poly),
@@ -1302,7 +1397,11 @@ fn nested_insts(i: &'static crate::model::Inst, pitch: f64, poly: usize, f: &mut
             }
         }
         INST_SCATTERER => {
-            let poly = if i.max_poly > 0 { i.max_poly as usize } else { SPAWN_POOL };
+            let poly = if i.max_poly > 0 {
+                i.max_poly as usize
+            } else {
+                SPAWN_POOL
+            };
             for (_, e) in &i.entries {
                 nested_insts(e, pitch, poly.min(MAX_SOUNDS), f);
             }
@@ -1424,7 +1523,11 @@ impl Vals<'_> {
         if guid < 0 {
             return None;
         }
-        self.def.params.iter().position(|p| p.guid == guid).map(|i| self.slot[i])
+        self.def
+            .params
+            .iter()
+            .position(|p| p.guid == guid)
+            .map(|i| self.slot[i])
     }
     fn by_name(&self, name: i32) -> Option<usize> {
         if name < 0 {
@@ -1499,7 +1602,10 @@ fn seek_frames(src: &SrcRef, ms: f64) -> f64 {
 fn ui_offset(p: &Prop, pct: f64) -> f64 {
     match &p.map {
         None => pct,
-        Some(m) => map_map(m, map_unmap(m, 0.0) + pct / 100.0 * map_span(m)) - map_map(m, map_unmap(m, 0.0)),
+        Some(m) => {
+            map_map(m, map_unmap(m, 0.0) + pct / 100.0 * map_span(m))
+                - map_map(m, map_unmap(m, 0.0))
+        }
     }
 }
 
@@ -1538,11 +1644,19 @@ impl Sink for InstSink<'_, '_> {
         None
     }
     fn send(&mut self, fx: &'static Fx, buf: &[f32], mono: bool) {
-        if let Some(i) = self.guids.iter().position(|&g| g == fx.return_bus && g >= 0) {
+        if let Some(i) = self
+            .guids
+            .iter()
+            .position(|&g| g == fx.return_bus && g >= 0)
+        {
             self.strips[i].add(buf, buf.len() / 2, mono);
             return;
         }
-        let key = if fx.return_path >= 0 { fx.return_path } else { fx.return_bus };
+        let key = if fx.return_path >= 0 {
+            fx.return_path
+        } else {
+            fx.return_bus
+        };
         let Some(o) = self.send_out.put(key, buf.len()) else {
             let (k, p) = (self.cx.s(key), self.cx.s(self.path));
             problem!(self.cx, "no room for send {} in {}", k, p);
@@ -1559,7 +1673,12 @@ impl Sink for InstSink<'_, '_> {
     }
     fn refused(&mut self, fx: &'static Fx) {
         let (l, p) = (self.cx.s(fx.label), self.cx.s(self.path));
-        problem!(self.cx, "echo {} in {}: delay over the room it was built with", l, p);
+        problem!(
+            self.cx,
+            "echo {} in {}: delay over the room it was built with",
+            l,
+            p
+        );
     }
 }
 
@@ -1573,10 +1692,17 @@ impl Inst {
         let np = def.params.len();
         let mut slot = vec![0usize; np];
         for (i, s) in slot.iter_mut().enumerate() {
-            *s = def.params[..i].iter().position(|q| q.guid == def.params[i].guid).unwrap_or(i);
+            *s = def.params[..i]
+                .iter()
+                .position(|q| q.guid == def.params[i].guid)
+                .unwrap_or(i);
         }
         let rise = pitch + own_pitch(def);
-        let cap = if rise > 0.0 { (outer as f64 * dpow(2.0, rise / 12.0)).ceil() as usize + 4 } else { outer };
+        let cap = if rise > 0.0 {
+            (outer as f64 * dpow(2.0, rise / 12.0)).ceil() as usize + 4
+        } else {
+            outer
+        };
         let mut unsupported = Vec::new();
         let mut strips: Vec<Strip> = Vec::new();
         let mut strip_guid: Vec<i32> = Vec::new();
@@ -1591,11 +1717,22 @@ impl Inst {
                 }
             }
         }
-        let master = strip_guid.iter().position(|&g| g == def.master.guid).unwrap_or(0);
+        let master = strip_guid
+            .iter()
+            .position(|&g| g == def.master.guid)
+            .unwrap_or(0);
         let order = (0..def.nbuses())
-            .map(|bi| strip_guid.iter().position(|&g| g == def.bus(bi).guid).unwrap_or(master))
+            .map(|bi| {
+                strip_guid
+                    .iter()
+                    .position(|&g| g == def.bus(bi).guid)
+                    .unwrap_or(master)
+            })
             .collect();
-        let input_bus = def.input_bus.as_ref().map(|bus| Strip::build(b, bus, cap, &def.keys, &mut unsupported));
+        let input_bus = def
+            .input_bus
+            .as_ref()
+            .map(|bus| Strip::build(b, bus, cap, &def.keys, &mut unsupported));
         // The nested events it can start, each instrument's pool built.
         let mut nested: Vec<Pool> = Vec::new();
         let mut snaps: Vec<SnapPool> = Vec::new();
@@ -1605,7 +1742,9 @@ impl Inst {
                 let Some(d) = i.nested.as_deref() else { return };
                 if d.snapshot {
                     if !snaps.iter().any(|q| std::ptr::eq(q.inst, i)) {
-                        let free = (0..SNAP_POOL).map(|_| Owned::new(b.garbage, Snap::build(d))).collect();
+                        let free = (0..SNAP_POOL)
+                            .map(|_| Owned::new(b.garbage, Snap::build(d)))
+                            .collect();
                         snaps.push(SnapPool { inst: i, free });
                     }
                     return;
@@ -1613,7 +1752,9 @@ impl Inst {
                 if nested.iter().any(|q| std::ptr::eq(q.inst, i)) {
                     return;
                 }
-                let free = (0..n).map(|_| Owned::new(b.garbage, Inst::build(b, d, cap, p))).collect();
+                let free = (0..n)
+                    .map(|_| Owned::new(b.garbage, Inst::build(b, d, cap, p)))
+                    .collect();
                 nested.push(Pool { inst: i, free });
             };
             let mut walk = |i: &'static crate::model::Inst| {
@@ -1637,7 +1778,10 @@ impl Inst {
             .filter(|fx| fx.kind == FX_SEND)
             .count();
         let keys = sends
-            + nested.iter().map(|q| q.free.first().map_or(0, |c| c.send_out.e.len())).sum::<usize>();
+            + nested
+                .iter()
+                .map(|q| q.free.first().map_or(0, |c| c.send_out.e.len()))
+                .sum::<usize>();
         let pitched = (rise > 0.0).then(|| {
             let room = (cap + 8) * 2;
             Box::new(Pitched {
@@ -1651,8 +1795,14 @@ impl Inst {
             })
         });
         // Room for its snapshot asks and its nested events' (theirs come up).
-        let nested_asks = nested.iter().any(|p| p.free.first().is_some_and(|c| c.snap_out.capacity() > 0));
-        let snap_room = if snaps.is_empty() && !nested_asks { 0 } else { SNAP_OPS };
+        let nested_asks = nested
+            .iter()
+            .any(|p| p.free.first().is_some_and(|c| c.snap_out.capacity() > 0));
+        let snap_room = if snaps.is_empty() && !nested_asks {
+            0
+        } else {
+            SNAP_OPS
+        };
         Inst {
             def,
             rng: Rng(0),
@@ -1757,7 +1907,12 @@ impl Inst {
     }
 
     fn vals(&self) -> Vals<'_> {
-        Vals { def: self.def, values: &self.values, slot: &self.slot, cursor: self.cursor }
+        Vals {
+            def: self.def,
+            values: &self.values,
+            slot: &self.slot,
+            cursor: self.cursor,
+        }
     }
 
     fn strip_of(&self, guid: i32) -> Option<usize> {
@@ -1792,7 +1947,11 @@ impl Inst {
         }
         let n = def.nbuses() + if def.input_bus.is_some() { 1 } else { 0 };
         for bi in 0..n {
-            let b = if bi < def.nbuses() { def.bus(bi) } else { def.input_bus.as_ref().unwrap() };
+            let b = if bi < def.nbuses() {
+                def.bus(bi)
+            } else {
+                def.input_bus.as_ref().unwrap()
+            };
             for fx in &b.fx {
                 for p in &fx.props {
                     let k = p.index - 1000;
@@ -1809,7 +1968,12 @@ impl Inst {
                     };
                     for m in &p.mods {
                         if m.kind != MOD_RANDOM {
-                            problem!(cx, "unsupported {} modulator on an effect in {}", cx.s(m.type_str), cx.s(def.path));
+                            problem!(
+                                cx,
+                                "unsupported {} modulator on an effect in {}",
+                                cx.s(m.type_str),
+                                cx.s(def.path)
+                            );
                             continue;
                         }
                         let span = p.map.as_ref().map_or(1.0, map_span);
@@ -1927,7 +2091,9 @@ impl Inst {
     /// The channel's length minus its position as FMOD reports it, one mix
     /// block behind the game's start (engine.dart `_left`, `fmodStartLag`).
     fn left(&self) -> f64 {
-        self.programmer_left().unwrap_or((self.def.tl_length - self.cursor) as f64 / RATE_F) + 1024.0 / 48000.0
+        self.programmer_left()
+            .unwrap_or((self.def.tl_length - self.cursor) as f64 / RATE_F)
+            + 1024.0 / 48000.0
     }
 
     /// programmerLeft.
@@ -1941,7 +2107,11 @@ impl Inst {
                 }
             }
         }
-        Some(if self.programmer_started { 0.0 } else { frames as f64 / rate as f64 })
+        Some(if self.programmer_started {
+            0.0
+        } else {
+            frames as f64 / rate as f64
+        })
     }
 
     fn finish(&mut self) {
@@ -1992,14 +2162,39 @@ impl Inst {
     /// Starts sound [body]; refused (a problem) when the instance plays its
     /// most sounds already.
     #[allow(clippy::too_many_arguments)]
-    fn add_sound(&mut self, cx: &mut Cx, owner: usize, cutoff: bool, bus: usize, delay: i64, body: Body, via: Via) {
+    fn add_sound(
+        &mut self,
+        cx: &mut Cx,
+        owner: usize,
+        cutoff: bool,
+        bus: usize,
+        delay: i64,
+        body: Body,
+        via: Via,
+    ) {
         if self.voices.len() == self.voices.capacity() {
-            problem!(cx, "more than {} sounds at once in {}: one refused", MAX_SOUNDS, cx.s(self.def.path));
+            problem!(
+                cx,
+                "more than {} sounds at once in {}: one refused",
+                MAX_SOUNDS,
+                cx.s(self.def.path)
+            );
             self.release(Sound { body, ..EMPTY });
             return;
         }
         self.sounds += 1;
-        self.voices.push(Sound { serial: self.sounds, owner, cutoff, ended: false, bus, delay, body, via, stolen: false, pass: 0 });
+        self.voices.push(Sound {
+            serial: self.sounds,
+            owner,
+            cutoff,
+            ended: false,
+            bus,
+            delay,
+            body,
+            via,
+            stolen: false,
+            pass: 0,
+        });
     }
 
     /// Stops sound [k] for a polyphony limit at block frame [at] (Dart
@@ -2011,7 +2206,9 @@ impl Inst {
         s.stolen = true;
         let rendered = s.pass == pass;
         match &mut s.body {
-            Body::Voice { reader, fade_from, .. } => {
+            Body::Voice {
+                reader, fade_from, ..
+            } => {
                 if s.delay > at || !reader.src.ready() {
                     s.ended = true;
                 } else {
@@ -2050,7 +2247,12 @@ impl Inst {
                 true
             }
             b => {
-                problem!(cx, "unsupported polyphony behaviour {} in {}", b, cx.s(self.def.path));
+                problem!(
+                    cx,
+                    "unsupported polyphony behaviour {} in {}",
+                    b,
+                    cx.s(self.def.path)
+                );
                 true
             }
         }
@@ -2085,14 +2287,21 @@ impl Inst {
     }
 
     fn modulation(&mut self, cx: &mut Cx, inst: &'static crate::model::Inst, index: i64) -> f64 {
-        let Some(p) = inst.prop(index) else { return 0.0 };
+        let Some(p) = inst.prop(index) else {
+            return 0.0;
+        };
         let mut sum = 0.0;
         for m in &p.mods {
             if m.kind == MOD_AHDSR && index == 1 && inst.kind == INST_SCATTERER {
                 continue; // render_scatter_env plays it
             }
             if m.kind != MOD_RANDOM {
-                problem!(cx, "unsupported modulator {} in {}", cx.s(m.type_str), cx.s(self.def.path));
+                problem!(
+                    cx,
+                    "unsupported modulator {} in {}",
+                    cx.s(m.type_str),
+                    cx.s(self.def.path)
+                );
                 continue;
             }
             let u = self.rng.range(m.min, m.max);
@@ -2115,7 +2324,12 @@ impl Inst {
         };
         for m in &p.mods {
             if m.kind != MOD_RANDOM {
-                problem!(cx, "unsupported modulator {} in {}", cx.s(m.type_str), cx.s(self.def.path));
+                problem!(
+                    cx,
+                    "unsupported modulator {} in {}",
+                    cx.s(m.type_str),
+                    cx.s(self.def.path)
+                );
                 continue;
             }
             ui += self.rng.range(m.min, m.max) / 100.0 * p.map.as_ref().map_or(1.0, map_span);
@@ -2169,7 +2383,13 @@ impl Inst {
         Some(&multi.entries[pick].1)
     }
 
-    fn trigger(&mut self, cx: &mut Cx, inst: &'static crate::model::Inst, mut at: i64, owner: usize) {
+    fn trigger(
+        &mut self,
+        cx: &mut Cx,
+        inst: &'static crate::model::Inst,
+        mut at: i64,
+        owner: usize,
+    ) {
         if inst.chance < 100.0 && self.rng.next() * 100.0 >= inst.chance {
             return;
         }
@@ -2178,7 +2398,20 @@ impl Inst {
             at += dround(ms * RATE_F / 1000.0);
         }
         let bus = self.strip_of(inst.output_bus).unwrap_or(self.master);
-        self.play(cx, inst, at, owner, bus, inst.flags & 1 != 0, 0.0, 0.0, None, false, 0.0, NO_VIA);
+        self.play(
+            cx,
+            inst,
+            at,
+            owner,
+            bus,
+            inst.flags & 1 != 0,
+            0.0,
+            0.0,
+            None,
+            false,
+            0.0,
+            NO_VIA,
+        );
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -2208,7 +2441,9 @@ impl Inst {
         match inst.kind {
             INST_MULTI => {
                 if let Some(e) = self.pick(inst) {
-                    self.play(cx, e, at, owner, bus, cutoff, volume, pitch, pan, lp, seek_ms, via);
+                    self.play(
+                        cx, e, at, owner, bus, cutoff, volume, pitch, pan, lp, seek_ms, via,
+                    );
                 }
                 return;
             }
@@ -2217,23 +2452,66 @@ impl Inst {
                 if let Some(pp) = inst.prop(1) {
                     for m in &pp.mods {
                         if m.kind == MOD_AHDSR {
-                            env = Some(ScatEnv { m, prop: pp, s0: pitch, age: 0.0, released: -1.0, from: 0.0, clock: -1.0 });
+                            env = Some(ScatEnv {
+                                m,
+                                prop: pp,
+                                s0: pitch,
+                                age: 0.0,
+                                released: -1.0,
+                                from: 0.0,
+                                clock: -1.0,
+                            });
                         }
                     }
                 }
-                self.add_sound(cx, owner, false, bus, at, Body::Scatter { inst, spawned: 0, stopped: false, env }, via);
+                self.add_sound(
+                    cx,
+                    owner,
+                    false,
+                    bus,
+                    at,
+                    Body::Scatter {
+                        inst,
+                        spawned: 0,
+                        stopped: false,
+                        env,
+                    },
+                    via,
+                );
                 return;
             }
             INST_EVENT => {
-                let Some(nd) = inst.nested.as_deref() else { return };
+                let Some(nd) = inst.nested.as_deref() else {
+                    return;
+                };
                 if nd.snapshot {
-                    self.add_sound(cx, owner, cutoff, bus, at, Body::Snapshot { inst, key: -1, at: 0 }, via);
+                    self.add_sound(
+                        cx,
+                        owner,
+                        cutoff,
+                        bus,
+                        at,
+                        Body::Snapshot {
+                            inst,
+                            key: -1,
+                            at: 0,
+                        },
+                        via,
+                    );
                     return;
                 }
                 let rng = Rng::new(dfloor(self.rng.next() * 4294967296.0));
-                let child = self.nested.iter_mut().find(|p| std::ptr::eq(p.inst, inst)).and_then(|p| p.free.pop());
+                let child = self
+                    .nested
+                    .iter_mut()
+                    .find(|p| std::ptr::eq(p.inst, inst))
+                    .and_then(|p| p.free.pop());
                 let Some(mut child) = child else {
-                    problem!(cx, "nested event pool of {} empty: one refused", cx.s(self.def.path));
+                    problem!(
+                        cx,
+                        "nested event pool of {} empty: one refused",
+                        cx.s(self.def.path)
+                    );
                     return;
                 };
                 child.init(cx, rng, None, 0.0);
@@ -2245,12 +2523,25 @@ impl Inst {
                 if let Some((a, d, c)) = self.spatial {
                     child.set_spatial(a, d, c);
                 }
-                self.add_sound(cx, owner, cutoff, bus, at, Body::Nested { event: child, inst }, via);
+                self.add_sound(
+                    cx,
+                    owner,
+                    cutoff,
+                    bus,
+                    at,
+                    Body::Nested { event: child, inst },
+                    via,
+                );
                 return;
             }
             INST_SINGLE | INST_PROGRAMMER => {}
             _ => {
-                problem!(cx, "unsupported instrument {} in {}", cx.s(inst.kind_str), cx.s(self.def.path));
+                problem!(
+                    cx,
+                    "unsupported instrument {} in {}",
+                    cx.s(inst.kind_str),
+                    cx.s(self.def.path)
+                );
                 return;
             }
         }
@@ -2269,7 +2560,18 @@ impl Inst {
         };
         let rate = src.rate() as f64 / RATE_F * dpow(2.0, pitch / 12.0);
         let pos = seek_frames(&src, seek_ms);
-        let body = Body::Voice { reader: Reader::new(src), rate, gain: db_gain(volume), lp, pos, pan, fade_from: None, faded: 0, bend: 0.0, armed: true };
+        let body = Body::Voice {
+            reader: Reader::new(src),
+            rate,
+            gain: db_gain(volume),
+            lp,
+            pos,
+            pan,
+            fade_from: None,
+            faded: 0,
+            bend: 0.0,
+            armed: true,
+        };
         self.add_sound(cx, owner, cutoff, bus, at, body, via);
     }
 
@@ -2303,19 +2605,33 @@ impl Inst {
         } else {
             -180.0 - a
         }) / 90.0;
-        let g = 0.5 * (if dist <= 1.0 { 1.0 } else { 1.0 / dmin(dist, 20.0) });
+        let g = 0.5
+            * (if dist <= 1.0 {
+                1.0
+            } else {
+                1.0 / dmin(dist, 20.0)
+            });
         let th = (p + 1.0) * PI / 4.0;
         Some((cos(th) * g, sin(th) * g))
     }
 
     /// A scatterer's spawn, owned by [owner] (its live spawns are the
     /// owner's sounds that haven't ended).
-    fn spawn(&mut self, cx: &mut Cx, sc_inst: &'static crate::model::Inst, owner: usize, sc_bus: usize, at: i64) {
+    fn spawn(
+        &mut self,
+        cx: &mut Cx,
+        sc_inst: &'static crate::model::Inst,
+        owner: usize,
+        sc_bus: usize,
+        at: i64,
+    ) {
         let Some(e) = self.pick(sc_inst) else { return };
         let vol = sc_inst.volume + self.modulation(cx, sc_inst, 0);
         let pit = sc_inst.pitch + self.modulation(cx, sc_inst, 1);
         let pan = self.position(e);
-        self.play(cx, e, at, owner, sc_bus, false, vol, pit, pan, false, 0.0, NO_VIA);
+        self.play(
+            cx, e, at, owner, sc_bus, false, vol, pit, pan, false, 0.0, NO_VIA,
+        );
     }
 
     // --- sounds ------------------------------------------------------------
@@ -2331,7 +2647,12 @@ impl Inst {
             Body::Nested { .. } => self.render_nested(cx, s, frames),
             Body::Snapshot { .. } => self.render_snapshot(cx, s, frames),
             Body::Scatter { env: Some(_), .. } => self.render_scatter_env(cx, s, frames),
-            Body::Scatter { inst, spawned, stopped, env: None } => {
+            Body::Scatter {
+                inst,
+                spawned,
+                stopped,
+                env: None,
+            } => {
                 // The scatterer spawns into this instance while it renders.
                 let owner = spawn_owner(s.serial);
                 let (mut spawned, mut delay) = (spawned, s.delay);
@@ -2344,11 +2665,19 @@ impl Inst {
                             alive = false;
                             break;
                         }
-                        let mut live = self.voices.iter().filter(|v| v.owner == owner && !v.ended && !v.stolen).count() as i64;
+                        let mut live = self
+                            .voices
+                            .iter()
+                            .filter(|v| v.owner == owner && !v.ended && !v.stolen)
+                            .count() as i64;
                         let max = inst.max_poly;
                         if max > 0 && live >= max && inst.spawn_behavior == 2 {
                             // The oldest live spawn is stopped (Dart: O).
-                            if let Some(k) = self.voices.iter().position(|v| v.owner == owner && !v.ended && !v.stolen) {
+                            if let Some(k) = self
+                                .voices
+                                .iter()
+                                .position(|v| v.owner == owner && !v.ended && !v.stolen)
+                            {
                                 self.steal_sound(k, delay);
                                 live -= 1;
                             }
@@ -2365,7 +2694,12 @@ impl Inst {
                     }
                 }
                 s.delay = delay;
-                s.body = Body::Scatter { inst, spawned, stopped: stop, env: None };
+                s.body = Body::Scatter {
+                    inst,
+                    spawned,
+                    stopped: stop,
+                    env: None,
+                };
                 alive
             }
         }
@@ -2395,12 +2729,22 @@ impl Inst {
             return true;
         }
         s.delay = 0;
-        let Body::Snapshot { inst, key, at } = &mut s.body else { unreachable!() };
+        let Body::Snapshot { inst, key, at } = &mut s.body else {
+            unreachable!()
+        };
         let inst: &'static crate::model::Inst = inst;
         if *key < 0 {
-            let snap = self.snaps.iter_mut().find(|p| std::ptr::eq(p.inst, inst)).and_then(|p| p.free.pop());
+            let snap = self
+                .snaps
+                .iter_mut()
+                .find(|p| std::ptr::eq(p.inst, inst))
+                .and_then(|p| p.free.pop());
             let Some(mut snap) = snap else {
-                problem!(cx, "snapshot instrument pool of {} empty: one refused", cx.s(self.def.path));
+                problem!(
+                    cx,
+                    "snapshot instrument pool of {} empty: one refused",
+                    cx.s(self.def.path)
+                );
                 return false;
             };
             *cx.snap_key += 1;
@@ -2423,7 +2767,11 @@ impl Inst {
         if let Some((_, d, c)) = self.spatial {
             if *at != self.spatial_gen {
                 *at = self.spatial_gen;
-                self.snap_ask(SnapOp::Auto { key: k, dist: d, cone: c });
+                self.snap_ask(SnapOp::Auto {
+                    key: k,
+                    dist: d,
+                    cone: c,
+                });
             }
         }
         self.snap_stubs(inst, k);
@@ -2434,20 +2782,37 @@ impl Inst {
     fn snap_stubs(&mut self, inst: &'static crate::model::Inst, key: i64) {
         for st in &inst.stubs {
             if let Some(v) = self.vals().automated(inst.prop(st.index), None) {
-                self.snap_ask(SnapOp::Set { key, guid: st.guid, value: v });
+                self.snap_ask(SnapOp::Set {
+                    key,
+                    guid: st.guid,
+                    value: v,
+                });
             }
         }
     }
 
     /// A scatterer with a pitch AHDSR (Dart `_Scatter._renderEnv`).
     fn render_scatter_env(&mut self, cx: &mut Cx, s: &mut Sound, frames: i64) -> bool {
-        let Body::Scatter { inst, mut spawned, stopped, env: Some(mut e) } = s.body else { unreachable!() };
+        let Body::Scatter {
+            inst,
+            mut spawned,
+            stopped,
+            env: Some(mut e),
+        } = s.body
+        else {
+            unreachable!()
+        };
         if stopped {
             return false;
         }
         let owner = spawn_owner(s.serial);
         let stop = |s: &mut Sound, spawned: i64, e: ScatEnv| {
-            s.body = Body::Scatter { inst, spawned, stopped: true, env: Some(e) };
+            s.body = Body::Scatter {
+                inst,
+                spawned,
+                stopped: true,
+                env: Some(e),
+            };
             false
         };
         if e.released >= 0.0 && e.released >= e.m.release {
@@ -2466,17 +2831,29 @@ impl Inst {
             s.delay -= frames;
             return true;
         }
-        let mut c = if e.clock < 0.0 { s.delay as f64 * rate } else { e.clock };
+        let mut c = if e.clock < 0.0 {
+            s.delay as f64 * rate
+        } else {
+            e.clock
+        };
         let avail = frames as f64 * rate;
         while c < avail {
             if inst.spawn_count > 0 && spawned >= inst.spawn_count {
                 return stop(s, spawned, e);
             }
             let at = dfloor(c / rate);
-            let mut live = self.voices.iter().filter(|v| v.owner == owner && !v.ended && !v.stolen).count() as i64;
+            let mut live = self
+                .voices
+                .iter()
+                .filter(|v| v.owner == owner && !v.ended && !v.stolen)
+                .count() as i64;
             let max = inst.max_poly;
             if max > 0 && live >= max && inst.spawn_behavior == 2 {
-                if let Some(k) = self.voices.iter().position(|v| v.owner == owner && !v.ended && !v.stolen) {
+                if let Some(k) = self
+                    .voices
+                    .iter()
+                    .position(|v| v.owner == owner && !v.ended && !v.stolen)
+                {
                     self.steal_sound(k, at);
                     live -= 1;
                 }
@@ -2501,15 +2878,36 @@ impl Inst {
         } else {
             e.released += frames as f64 / RATE_F;
         }
-        s.body = Body::Scatter { inst, spawned, stopped: false, env: Some(e) };
+        s.body = Body::Scatter {
+            inst,
+            spawned,
+            stopped: false,
+            env: Some(e),
+        };
         true
     }
 
     fn render_voice(&mut self, cx: &mut Cx, s: &mut Sound, frames: i64) -> bool {
         let bus = s.bus;
         let Sound { delay, body, .. } = s;
-        let Body::Voice { reader, rate, gain, lp, pos, pan, fade_from, faded, bend, armed } = body else { unreachable!() };
-        if !reader.src.ready() || (*armed && !stream_ready_at(cx.sh, reader, dfloor(dmax(*pos, 0.0)))) {
+        let Body::Voice {
+            reader,
+            rate,
+            gain,
+            lp,
+            pos,
+            pan,
+            fade_from,
+            faded,
+            bend,
+            armed,
+        } = body
+        else {
+            unreachable!()
+        };
+        if !reader.src.ready()
+            || (*armed && !stream_ready_at(cx.sh, reader, dfloor(dmax(*pos, 0.0))))
+        {
             *delay = (*delay - frames).max(0);
             return true;
         }
@@ -2521,7 +2919,11 @@ impl Inst {
             *delay = at - frames;
             return true;
         }
-        let r = if *bend == 0.0 { *rate } else { *rate * dpow(2.0, *bend / 12.0) };
+        let r = if *bend == 0.0 {
+            *rate
+        } else {
+            *rate * dpow(2.0, *bend / 12.0)
+        };
         let bus_mono = self.strips[bus].mono;
         let (mut k, down) = src_format(src, bus_mono);
         let (mut gl, mut gr) = (1.0, 1.0);
@@ -2622,7 +3024,9 @@ impl Inst {
         }
         let at = s.delay;
         s.delay = 0;
-        let Body::Nested { event, inst } = &mut s.body else { unreachable!() };
+        let Body::Nested { event, inst } = &mut s.body else {
+            unreachable!()
+        };
         for st in &inst.stubs {
             if let Some(v) = self.vals().automated(inst.prop(st.index), None) {
                 event.set_param_guid(st.guid, v);
@@ -2631,7 +3035,12 @@ impl Inst {
         let n = (frames - at) as usize;
         let mut whole = std::mem::take(&mut event.nest_buf);
         if whole.len() < n * 2 {
-            problem!(cx, "nested event pass of {} frames in {}: over its room", n, cx.s(self.def.path));
+            problem!(
+                cx,
+                "nested event pass of {} frames in {}: over its room",
+                n,
+                cx.s(self.def.path)
+            );
             event.nest_buf = whole;
             return true;
         }
@@ -2664,7 +3073,12 @@ impl Inst {
         event.nest_buf = whole;
         for (key, val) in event.send_out.iter() {
             let Some(o) = self.send_out.put(key, frames as usize * 2) else {
-                problem!(cx, "no room for send {} in {}", cx.s(key), cx.s(self.def.path));
+                problem!(
+                    cx,
+                    "no room for send {} in {}",
+                    cx.s(key),
+                    cx.s(self.def.path)
+                );
                 continue;
             };
             for f in 0..val.len() {
@@ -2679,7 +3093,12 @@ impl Inst {
     fn lock(&mut self, cx: &mut Cx, p: &'static Placement) -> Option<Locked> {
         let inst = &p.inst;
         if inst.kind != INST_SINGLE {
-            problem!(cx, "unsupported timelocked {} in {}", cx.s(inst.kind_str), cx.s(self.def.path));
+            problem!(
+                cx,
+                "unsupported timelocked {} in {}",
+                cx.s(inst.kind_str),
+                cx.s(self.def.path)
+            );
             return None;
         }
         if inst.wave < 0 {
@@ -2687,23 +3106,43 @@ impl Inst {
         }
         let src = sample(cx, inst.wave)?;
         let pitch = inst.pitch + self.modulation(cx, inst, 1);
-        let volume = self.vals().automated(inst.prop(0), None).unwrap_or(inst.volume);
+        let volume = self
+            .vals()
+            .automated(inst.prop(0), None)
+            .unwrap_or(inst.volume);
         let bus = self.strip_of(inst.output_bus).unwrap_or(self.master);
         let rate = src.rate() as f64 / RATE_F * dpow(2.0, pitch / 12.0);
         let reader = Reader::new(src);
         let gain = db_gain(volume + self.modulation(cx, inst, 0));
         let seek = seek_frames(&reader.src, self.start_offset(cx, inst));
-        Some(Locked { reader, bus, rate, gain, seek, started: false })
+        Some(Locked {
+            reader,
+            bus,
+            rate,
+            gain,
+            seek,
+            started: false,
+        })
     }
 
     fn grid(&self, t: &Trans, x: f64) -> i64 {
         let d = self.def;
-        let dflt = Tempo { position: 0, tempo: 120.0, beats_per_bar: 4, beat_unit: 4 };
-        let m = d.tempo.iter().rev().find(|m| m.position as f64 <= x).unwrap_or(if d.tempo.is_empty() {
-            &dflt
-        } else {
-            &d.tempo[0]
-        });
+        let dflt = Tempo {
+            position: 0,
+            tempo: 120.0,
+            beats_per_bar: 4,
+            beat_unit: 4,
+        };
+        let m = d
+            .tempo
+            .iter()
+            .rev()
+            .find(|m| m.position as f64 <= x)
+            .unwrap_or(if d.tempo.is_empty() {
+                &dflt
+            } else {
+                &d.tempo[0]
+            });
         let quarter = 60.0 / m.tempo * RATE_F;
         let unit = match t.unit {
             1 => quarter * 4.0 / m.beat_unit as f64 * m.beats_per_bar as f64,
@@ -2736,7 +3175,11 @@ impl Inst {
             if !self.vals().holds(t.cond, t.cond_min, t.cond_max) {
                 continue;
             }
-            let at = if t.unit == 0 { c } else { self.grid(t, c as f64 + 0.48 * RATE_F) };
+            let at = if t.unit == 0 {
+                c
+            } else {
+                self.grid(t, c as f64 + 0.48 * RATE_F)
+            };
             if at < t.end {
                 self.pending = Some((t, at));
                 return;
@@ -2775,10 +3218,15 @@ impl Inst {
                 // mid-file (the run's music section changes at 3199 s and
                 // 3381 s, ActionSus_139_C at 55.25 s and Milo_126_G at 60.95 s).
                 let inst = &p.inst;
-                if inst.kind != INST_SINGLE || inst.wave < 0 || inst.prop(9).is_some_and(|q| !q.mods.is_empty()) {
+                if inst.kind != INST_SINGLE
+                    || inst.wave < 0
+                    || inst.prop(9).is_some_and(|q| !q.mods.is_empty())
+                {
                     continue;
                 }
-                let Some(Some(src)) = cx.slots.get(inst.wave as usize).cloned() else { continue };
+                let Some(Some(src)) = cx.slots.get(inst.wave as usize).cloned() else {
+                    continue;
+                };
                 let len = src.frames();
                 if src.kind != Kind::Stream || len <= 0 {
                     continue;
@@ -2866,14 +3314,17 @@ impl Inst {
             if self.locked[k].is_none() {
                 self.locked[k] = self.lock(cx, p);
             }
-            let Some(mut s) = self.locked[k].take() else { continue };
+            let Some(mut s) = self.locked[k].take() else {
+                continue;
+            };
             let n = hi - lo;
             let mut has_gains = false;
             if let Some(fade) = p.inst.prop(4) {
                 if !fade.autos.is_empty() {
                     for i in 0..n {
                         let x = (lo + i) as f64;
-                        gains[i as usize] = self.vals().automated(Some(fade), Some(x)).unwrap_or(0.0) as f32;
+                        gains[i as usize] =
+                            self.vals().automated(Some(fade), Some(x)).unwrap_or(0.0) as f32;
                     }
                     has_gains = true;
                 }
@@ -2909,7 +3360,11 @@ impl Inst {
                     rate,
                     g,
                     g,
-                    if has_gains { Some(&gains[done as usize..(done + m) as usize]) } else { None },
+                    if has_gains {
+                        Some(&gains[done as usize..(done + m) as usize])
+                    } else {
+                        None
+                    },
                     false,
                     down,
                     1.0,
@@ -2976,7 +3431,10 @@ impl Inst {
                 };
                 for t in &d.trans {
                     if t.is_loop {
-                        if c < t.end && t.end <= c + m && self.vals().holds(t.cond, t.cond_min, t.cond_max) {
+                        if c < t.end
+                            && t.end <= c + m
+                            && self.vals().holds(t.cond, t.cond_min, t.cond_max)
+                        {
                             consider(t.end - c, t.dest, m, &mut jump);
                         }
                     } else if t.is_marker
@@ -3018,7 +3476,10 @@ impl Inst {
             }
         }
         for (k, p) in d.place.iter().enumerate() {
-            if !p.timelocked && self.async_inside[k] && !(self.cursor >= p.start && self.cursor < p.start + p.length) {
+            if !p.timelocked
+                && self.async_inside[k]
+                && !(self.cursor >= p.start && self.cursor < p.start + p.length)
+            {
                 self.async_inside[k] = false;
                 self.cut(p as *const Placement as usize);
             }
@@ -3048,7 +3509,13 @@ impl Inst {
 
     // --- rendering -----------------------------------------------------
 
-    fn process_strip(&mut self, cx: &mut Cx, idx: Option<usize>, frames: usize, scratch: &mut [f32]) {
+    fn process_strip(
+        &mut self,
+        cx: &mut Cx,
+        idx: Option<usize>,
+        frames: usize,
+        scratch: &mut [f32],
+    ) {
         let mut s = match idx {
             Some(i) => std::mem::replace(&mut self.strips[i], Strip::empty()),
             None => match self.input_bus.take() {
@@ -3058,7 +3525,12 @@ impl Inst {
         };
         {
             let mut sink = InstSink {
-                vals: Vals { def: self.def, values: &self.values, slot: &self.slot, cursor: self.cursor },
+                vals: Vals {
+                    def: self.def,
+                    values: &self.values,
+                    slot: &self.slot,
+                    cursor: self.cursor,
+                },
                 keys: &self.def.keys,
                 strips: &mut self.strips,
                 guids: &self.strip_guid,
@@ -3082,7 +3554,13 @@ impl Inst {
         self.pass += 1;
         let fu = frames as usize;
         if fu > self.cap {
-            problem!(cx, "audio pass of {} frames in {}: built for {}", fu, cx.s(self.def.path), self.cap);
+            problem!(
+                cx,
+                "audio pass of {} frames in {}: built for {}",
+                fu,
+                cx.s(self.def.path),
+                self.cap
+            );
             return;
         }
         for s in self.strips.iter_mut() {
@@ -3122,13 +3600,21 @@ impl Inst {
             if i == self.master {
                 break;
             }
-            let to = self.strip_of(self.strips[i].def.output).unwrap_or(self.master);
-            let (src, mono) = (std::mem::take(&mut self.strips[i].output), self.strips[i].out_mono);
+            let to = self
+                .strip_of(self.strips[i].def.output)
+                .unwrap_or(self.master);
+            let (src, mono) = (
+                std::mem::take(&mut self.strips[i].output),
+                self.strips[i].out_mono,
+            );
             self.strips[to].add(&src, fu, mono);
             self.strips[i].output = src;
         }
         if self.input_bus.is_some() {
-            let (src, mono) = (std::mem::take(&mut self.strips[master].output), self.strips[master].out_mono);
+            let (src, mono) = (
+                std::mem::take(&mut self.strips[master].output),
+                self.strips[master].out_mono,
+            );
             self.input_bus.as_mut().unwrap().add(&src, fu, mono);
             self.strips[master].output = src;
             self.process_strip(cx, None, fu, &mut scratch);
@@ -3187,7 +3673,13 @@ impl Inst {
             let n = need - pt.count;
             let n2 = (n * 2) as usize;
             if n as usize > self.cap {
-                problem!(cx, "pitched pass of {} frames in {}: built for {}", n, cx.s(self.def.path), self.cap);
+                problem!(
+                    cx,
+                    "pitched pass of {} frames in {}: built for {}",
+                    n,
+                    cx.s(self.def.path),
+                    self.cap
+                );
                 self.pitched = Some(pt);
                 return;
             }
@@ -3215,7 +3707,9 @@ impl Inst {
             }
             for (key, val) in self.send_out.iter() {
                 match held_of(pt.as_mut(), key) {
-                    Some(i) if room(&pt.held[i].1, n2) => pt.held[i].1.extend_from_slice(&val[..n2]),
+                    Some(i) if room(&pt.held[i].1, n2) => {
+                        pt.held[i].1.extend_from_slice(&val[..n2])
+                    }
                     _ => full = true,
                 }
             }
@@ -3247,7 +3741,12 @@ impl Inst {
                         Some(o) => o,
                         None => {
                             std::mem::swap(&mut pt.held[hi].1, &mut tmp);
-                            problem!(cx, "no room for pitched send {} in {}", cx.s(key), cx.s(self.def.path));
+                            problem!(
+                                cx,
+                                "no room for pitched send {} in {}",
+                                cx.s(key),
+                                cx.s(self.def.path)
+                            );
                             continue;
                         }
                     }
@@ -3270,7 +3769,12 @@ impl Inst {
         for (key, val) in pt.sends.iter() {
             match self.send_out.put(key, val.len()) {
                 Some(o) => o.copy_from_slice(val),
-                None => problem!(cx, "no room for send {} in {}", cx.s(key), cx.s(self.def.path)),
+                None => problem!(
+                    cx,
+                    "no room for send {} in {}",
+                    cx.s(key),
+                    cx.s(self.def.path)
+                ),
             }
         }
         let end = pt.pos + frames as f64 * pt.ratio;
@@ -3289,7 +3793,13 @@ impl Inst {
             return;
         }
         if frames as usize > self.outer {
-            problem!(cx, "audio pass of {} frames in {}: built for {}", frames, cx.s(self.def.path), self.outer);
+            problem!(
+                cx,
+                "audio pass of {} frames in {}: built for {}",
+                frames,
+                cx.s(self.def.path),
+                self.outer
+            );
             return;
         }
         if self.pitch == 0.0 && !self.pitched_on {
@@ -3298,7 +3808,12 @@ impl Inst {
         }
         if !self.pitched_on {
             let Some(pt) = self.pitched.as_mut() else {
-                problem!(cx, "pitch {} of {} out of its built range", self.pitch, cx.s(self.def.path));
+                problem!(
+                    cx,
+                    "pitch {} of {} out of its built range",
+                    self.pitch,
+                    cx.s(self.def.path)
+                );
                 return;
             };
             pt.ratio = dpow(2.0, self.pitch / 12.0);
@@ -3349,7 +3864,11 @@ impl Snap {
             order: 0,
             priority: def.priority,
             stopped: false,
-            values: def.snap_params.iter().map(|sp| def.params[sp.1].def).collect(),
+            values: def
+                .snap_params
+                .iter()
+                .map(|sp| def.params[sp.1].def)
+                .collect(),
             scale: 1.0,
             key: -1,
         }
@@ -3358,7 +3877,11 @@ impl Snap {
     /// SnapshotInstance.setParameterGuid.
     fn set_guid(&mut self, guid: i32, value: f64) {
         let d = self.def;
-        if let Some(i) = d.snap_params.iter().position(|sp| d.params[sp.1].guid == guid) {
+        if let Some(i) = d
+            .snap_params
+            .iter()
+            .position(|sp| d.params[sp.1].guid == guid)
+        {
             let p = &d.params[d.snap_params[i].1];
             self.values[i] = dclamp(value, p.min, p.max);
         }
@@ -3382,7 +3905,10 @@ impl Snap {
         let mut v = 1.0;
         if let Some(p) = &d.intensity_prop {
             if let Some(a) = p.autos.first() {
-                let hit = d.snap_params.iter().position(|sp| a.name >= 0 && sp.0 == a.name);
+                let hit = d
+                    .snap_params
+                    .iter()
+                    .position(|sp| a.name >= 0 && sp.0 == a.name);
                 let x = match hit {
                     Some(i) => self.values[i],
                     None => self.values.first().copied().unwrap_or(0.0),
@@ -3444,7 +3970,10 @@ fn lookup(v: &[i32], id: i32) -> Option<usize> {
 
 impl Sink for GraphSink<'_, '_> {
     fn prop(&mut self, owner: i32, index: i64) -> Option<f64> {
-        let ps = self.pkeys.iter_mut().find(|p| p.owner == owner && p.index == index)?;
+        let ps = self
+            .pkeys
+            .iter_mut()
+            .find(|p| p.owner == owner && p.index == index)?;
         if ps.block == self.block {
             return ps.value;
         }
@@ -3461,7 +3990,11 @@ impl Sink for GraphSink<'_, '_> {
                 let from = v.or(ps.base).unwrap_or(en.value);
                 if (index == 0 && ps.volume_type) || ps.gain_type {
                     let g = db_gain(from) + (db_gain(en.value) - db_gain(from)) * k;
-                    v = Some(if g <= 0.0 { -80.0 } else { 20.0 * log(g) / LN10 });
+                    v = Some(if g <= 0.0 {
+                        -80.0
+                    } else {
+                        20.0 * log(g) / LN10
+                    });
                 } else {
                     v = Some(from + (en.value - from) * k);
                 }
@@ -3495,7 +4028,9 @@ impl Sink for GraphSink<'_, '_> {
         // This tap's buffer, handed to every target without a key.
         let mut shared: Option<usize> = None;
         for &t in targets {
-            let Some(c) = self.comps.iter().rev().find(|c| c.0 == t) else { continue };
+            let Some(c) = self.comps.iter().rev().find(|c| c.0 == t) else {
+                continue;
+            };
             match keys.slot[c.2] {
                 None => {
                     let i = match shared {
@@ -3541,7 +4076,10 @@ impl Graph {
             block: 0,
         };
         let garbage = cx.sh.garbage.clone();
-        let build = Build { m, garbage: &garbage };
+        let build = Build {
+            m,
+            garbage: &garbage,
+        };
         let mut unsupported = Vec::new();
         for (i, b) in m.buses.iter().enumerate() {
             let mut s = Strip::build(&build, b, BLOCK, &[], &mut unsupported);
@@ -3632,15 +4170,30 @@ impl Graph {
             }
         }
         // The properties snapshots address: their stored values and kinds.
-        const GAIN: [(i64, &[usize]); 4] = [(11, &[1, 2]), (18, &[0, 4]), (19, &[8, 11, 12]), (28, &[0, 1, 2])];
+        const GAIN: [(i64, &[usize]); 4] = [
+            (11, &[1, 2]),
+            (18, &[0, 4]),
+            (19, &[8, 11, 12]),
+            (28, &[0, 1, 2]),
+        ];
         for d in &m.snaps {
             for en in &d.snap {
-                if g.pkeys.iter().any(|p| p.owner == en.target && p.index == en.prop) {
+                if g.pkeys
+                    .iter()
+                    .any(|p| p.owner == en.target && p.index == en.prop)
+                {
                     continue;
                 }
                 let (owner, index) = (en.target, en.prop);
-                let mut ps =
-                    PropSlot { owner, index, base: None, volume_type: false, gain_type: false, block: -1, value: None };
+                let mut ps = PropSlot {
+                    owner,
+                    index,
+                    base: None,
+                    volume_type: false,
+                    gain_type: false,
+                    block: -1,
+                    value: None,
+                };
                 for b in &m.buses {
                     if b.guid == owner {
                         ps.volume_type = true;
@@ -3665,7 +4218,10 @@ impl Graph {
                             if prm.has_num {
                                 ps.base = Some(prm.value);
                             }
-                            if GAIN.iter().any(|(t, ix)| *t == fx.dsp_type && ix.contains(&p)) {
+                            if GAIN
+                                .iter()
+                                .any(|(t, ix)| *t == fx.dsp_type && ix.contains(&p))
+                            {
                                 ps.gain_type = true;
                             }
                         }
@@ -3679,7 +4235,8 @@ impl Graph {
 
     fn render(&mut self, cx: &mut Cx, inputs: &OutMap, frames: usize, scratch: &mut [f32]) {
         self.active.retain(|s| !s.stopped);
-        self.active.sort_unstable_by(|a, b| a.priority.cmp(&b.priority).then(a.order.cmp(&b.order)));
+        self.active
+            .sort_unstable_by(|a, b| a.priority.cmp(&b.priority).then(a.order.cmp(&b.order)));
         self.block += 1;
         for &u in &self.unique {
             self.buses[u].begin(frames);
@@ -3764,9 +4321,19 @@ fn input_keys(m: &Model) -> usize {
                 add(k, b.output_path);
             }
         }
-        for bus in (0..e.nbuses()).map(|bi| e.bus(bi)).chain(e.input_bus.iter()) {
+        for bus in (0..e.nbuses())
+            .map(|bi| e.bus(bi))
+            .chain(e.input_bus.iter())
+        {
             for fx in bus.fx.iter().filter(|fx| fx.kind == FX_SEND) {
-                add(k, if fx.return_path >= 0 { fx.return_path } else { fx.return_bus });
+                add(
+                    k,
+                    if fx.return_path >= 0 {
+                        fx.return_path
+                    } else {
+                        fx.return_bus
+                    },
+                );
             }
         }
         let mut sub = |i: &crate::model::Inst| nested_insts_of(i, &mut |e| event(k, e));
@@ -3798,12 +4365,20 @@ fn input_keys(m: &Model) -> usize {
 /// SnapshotInstance an event instrument holds).
 fn snap_op(graph: &mut Graph, started: &mut i64, cx: &mut Cx, op: SnapOp) {
     fn find(g: &mut Graph, key: i64) -> Option<&mut Snap> {
-        g.active.iter_mut().find(|s| s.key == key && !s.stopped).map(|s| &mut **s)
+        g.active
+            .iter_mut()
+            .find(|s| s.key == key && !s.stopped)
+            .map(|s| &mut **s)
     }
     match op {
         SnapOp::Start(mut s) => {
             if graph.active.len() == graph.active.capacity() {
-                problem!(cx, "more than {} snapshots: {} refused", MAX_SNAPSHOTS, cx.s(s.def.path));
+                problem!(
+                    cx,
+                    "more than {} snapshots: {} refused",
+                    MAX_SNAPSHOTS,
+                    cx.s(s.def.path)
+                );
                 return;
             }
             s.order = *started;
@@ -3834,7 +4409,14 @@ impl Core {
         let mut slots: Vec<Option<SrcRef>> = (0..sh.m.waves.len()).map(|_| None).collect();
         let mut chunk = vec![0.0; CHUNK];
         let mut snap_key = 0;
-        let mut cx = Cx { m: sh.m, sh, seen: &mut seen, slots: &mut slots, chunk: &mut chunk, snap_key: &mut snap_key };
+        let mut cx = Cx {
+            m: sh.m,
+            sh,
+            seen: &mut seen,
+            slots: &mut slots,
+            chunk: &mut chunk,
+            snap_key: &mut snap_key,
+        };
         let graph = Graph::new(&mut cx);
         Core {
             m: sh.m,
@@ -3888,7 +4470,11 @@ impl Core {
 
     fn event(&mut self, cx: &mut Cx, id: i32, report: bool) -> Option<&mut Inst> {
         if let Some(&(_, serial)) = self.live.iter().find(|l| l.0 == id) {
-            return self.insts.iter_mut().find(|e| e.serial == serial).map(|e| &mut **e);
+            return self
+                .insts
+                .iter_mut()
+                .find(|e| e.serial == serial)
+                .map(|e| &mut **e);
         }
         if report && !self.ended_has(id) {
             problem!(cx, "no event instance {}", id);
@@ -3898,7 +4484,12 @@ impl Core {
 
     fn snap(&mut self, cx: &mut Cx, id: i32) -> Option<&mut Snap> {
         if let Some(&(_, order)) = self.snaplive.iter().find(|l| l.0 == id) {
-            return self.graph.active.iter_mut().find(|s| s.order == order).map(|s| &mut **s);
+            return self
+                .graph
+                .active
+                .iter_mut()
+                .find(|s| s.order == order)
+                .map(|s| &mut **s);
         }
         problem!(cx, "no snapshot instance {}", id);
         None
@@ -3917,11 +4508,19 @@ impl Core {
                 Some(p) => ((p.frames() * 1000) / p.rate()) as f64 / 1000.0,
                 None => def.tl_length as f64 / RATE_F,
             };
-            let past = if seek > 0.0 && seek > c.resync { seek } else { -1.0 };
+            let past = if seek > 0.0 && seek > c.resync {
+                seek
+            } else {
+                -1.0
+            };
             if len > 0.0 && past > len {
                 return;
             }
-            seek = if c.resync >= len || 0.1 >= seek { 0.0 } else { dmax(past, 0.0) };
+            seek = if c.resync >= len || 0.1 >= seek {
+                0.0
+            } else {
+                dmax(past, 0.0)
+            };
         }
         if def.poly > 0 && !self.admit(cx, def) {
             // Refused by its polyphony: it plays nothing, quietly.
@@ -3929,9 +4528,18 @@ impl Core {
             return;
         }
         self.started += 1;
-        let rng = Rng::new(self.seed.wrapping_mul(0x9e3779b1).wrapping_add(self.started));
+        let rng = Rng::new(
+            self.seed
+                .wrapping_mul(0x9e3779b1)
+                .wrapping_add(self.started),
+        );
         if self.insts.len() == self.insts.capacity() {
-            problem!(cx, "more than {} event instances: {} refused", MAX_INSTANCES, cx.s(def.path));
+            problem!(
+                cx,
+                "more than {} event instances: {} refused",
+                MAX_INSTANCES,
+                cx.s(def.path)
+            );
             return;
         }
         e.init(cx, rng, prog, seek);
@@ -3973,7 +4581,12 @@ impl Core {
                 true
             }
             b => {
-                problem!(cx, "unsupported polyphony behaviour {} in {}", b, cx.s(def.path));
+                problem!(
+                    cx,
+                    "unsupported polyphony behaviour {} in {}",
+                    b,
+                    cx.s(def.path)
+                );
                 true
             }
         }
@@ -3993,7 +4606,11 @@ impl Core {
                     // the tolerance left is dropped (engine.dart SetVolume);
                     // before its first render a volume is the start volume
                     // (0x9dab80 sets it before start()), never dropped.
-                    if c.value.abs() <= 1e-6 && e.def.oneshot && e.vol_prev.is_some() && e.left() < 0.5 {
+                    if c.value.abs() <= 1e-6
+                        && e.def.oneshot
+                        && e.vol_prev.is_some()
+                        && e.left() < 0.5
+                    {
                         return;
                     }
                     e.volume = c.value;
@@ -4037,9 +4654,15 @@ impl Core {
                 let order = self.snap_started;
                 self.snap_started += 1;
                 if self.graph.active.len() == self.graph.active.capacity()
-                    || (self.snaplive.len() == self.snaplive.capacity() && !self.snaplive.iter().any(|l| l.0 == c.id))
+                    || (self.snaplive.len() == self.snaplive.capacity()
+                        && !self.snaplive.iter().any(|l| l.0 == c.id))
                 {
-                    problem!(cx, "more than {} snapshots: {} refused", MAX_SNAPSHOTS, cx.s(s.def.path));
+                    problem!(
+                        cx,
+                        "more than {} snapshots: {} refused",
+                        MAX_SNAPSHOTS,
+                        cx.s(s.def.path)
+                    );
                     return;
                 }
                 s.order = order;
@@ -4108,7 +4731,11 @@ impl Core {
             }
         }
         for (w, slot) in cx.slots.iter_mut().enumerate() {
-            if !keep.get(w).copied().unwrap_or(false) && slot.as_ref().is_some_and(|s| s.kind != Kind::Stream && s.gen < gen) {
+            if !keep.get(w).copied().unwrap_or(false)
+                && slot
+                    .as_ref()
+                    .is_some_and(|s| s.kind != Kind::Stream && s.gen < gen)
+            {
                 *slot = None;
             }
         }
@@ -4168,7 +4795,14 @@ impl Core {
         let mut slots = std::mem::take(&mut self.slots);
         let mut chunk = std::mem::take(&mut self.chunk);
         let mut snap_key = self.snap_key;
-        let mut cx = Cx { m: self.m, sh, seen: &mut seen, slots: &mut slots, chunk: &mut chunk, snap_key: &mut snap_key };
+        let mut cx = Cx {
+            m: self.m,
+            sh,
+            seen: &mut seen,
+            slots: &mut slots,
+            chunk: &mut chunk,
+            snap_key: &mut snap_key,
+        };
         while let Some(c) = sh.ring.pop() {
             if c.at < 0 || c.op == OP_FORGET || c.op == OP_BIND {
                 self.apply(&mut cx, c);
@@ -4189,7 +4823,8 @@ impl Core {
             }
             self.player_render(&mut cx, n);
             let inputs = std::mem::take(&mut self.inputs);
-            self.graph.render(&mut cx, &inputs, n as usize, &mut scratch);
+            self.graph
+                .render(&mut cx, &inputs, n as usize, &mut scratch);
             self.inputs = inputs;
             let dst = &mut out[(done * 2) as usize..((done + n) * 2) as usize];
             match self.graph.master {
@@ -4210,7 +4845,12 @@ impl Core {
             let mut k = 0;
             while k < self.live.len() {
                 let (id, serial) = self.live[k];
-                if self.insts.iter().find(|e| e.serial == serial).is_none_or(|e| e.done) {
+                if self
+                    .insts
+                    .iter()
+                    .find(|e| e.serial == serial)
+                    .is_none_or(|e| e.done)
+                {
                     self.ended_add(id);
                     self.live.remove(k);
                 } else {
@@ -4227,4 +4867,3 @@ impl Core {
         sh.position.store(self.position, Ordering::Release);
     }
 }
-

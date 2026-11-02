@@ -19,18 +19,36 @@ static PCM: Mutex<Option<HashMap<String, (String, i32, i32)>>> = Mutex::new(None
 fn load(path: &str) -> Option<Pcm> {
     let (file, channels, rate) = PCM.lock().unwrap().as_ref().unwrap().get(path)?.clone();
     let b = std::fs::read(file).ok()?;
-    let samples: Vec<f32> = b.chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect();
+    let samples: Vec<f32> = b
+        .chunks_exact(4)
+        .map(|c| f32::from_le_bytes(c.try_into().unwrap()))
+        .collect();
     let frames = samples.len() as i64 / channels as i64;
-    Some(Pcm { samples, frames, channels, rate })
+    Some(Pcm {
+        samples,
+        frames,
+        channels,
+        rate,
+    })
 }
 
 fn main() {
     let dir = std::env::args().nth(1).expect("dir");
     let mut map = HashMap::new();
-    for l in std::fs::read_to_string(format!("{dir}/pcm.tsv")).unwrap().lines() {
+    for l in std::fs::read_to_string(format!("{dir}/pcm.tsv"))
+        .unwrap()
+        .lines()
+    {
         let f: Vec<&str> = l.split('\t').collect();
         if f.len() == 4 {
-            map.insert(f[0].to_string(), (f[1].to_string(), f[2].parse().unwrap(), f[3].parse().unwrap()));
+            map.insert(
+                f[0].to_string(),
+                (
+                    f[1].to_string(),
+                    f[2].parse().unwrap(),
+                    f[3].parse().unwrap(),
+                ),
+            );
         }
     }
     *PCM.lock().unwrap() = Some(map);
@@ -81,8 +99,16 @@ fn main() {
                     f[5].parse().unwrap(),
                     f[6].parse().unwrap(),
                     f[7].parse().unwrap(),
-                    if f[8] == "-" { std::ptr::null() } else { name.as_ptr() },
-                    if f[9] == "-" { std::ptr::null() } else { voice.as_ptr() },
+                    if f[8] == "-" {
+                        std::ptr::null()
+                    } else {
+                        name.as_ptr()
+                    },
+                    if f[9] == "-" {
+                        std::ptr::null()
+                    } else {
+                        voice.as_ptr()
+                    },
                 )
             };
             assert_eq!(r, 0, "ring full");
@@ -92,7 +118,11 @@ fn main() {
         unsafe { mcsm_mix_render(e, out[(pos * 2) as usize..].as_mut_ptr(), n) };
         pos += n;
     }
-    println!("native render: {:.1} s in {} ms", total as f64 / 48000.0, t1.elapsed().as_millis());
+    println!(
+        "native render: {:.1} s in {} ms",
+        total as f64 / 48000.0,
+        t1.elapsed().as_millis()
+    );
     let mut first = None;
     let mut diffs = 0usize;
     let mut maxd = 0f32;
@@ -119,7 +149,9 @@ fn main() {
     std::fs::write(format!("{dir}/native_problems.txt"), problems.join("\n")).unwrap();
     std::fs::write(
         format!("{dir}/native.f32"),
-        out.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>(),
+        out.iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect::<Vec<u8>>(),
     )
     .unwrap();
     // SAFETY: `e` is live and not used after.

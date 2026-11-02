@@ -62,8 +62,7 @@ class LuaProto {
   /// Each String constant's Lua hash (`luaStringHash`, the fixed seed), 0
   /// for the rest: table reads by a constant key skip hashing it (perf).
   late final Int32List constHash = Int32List.fromList([
-    for (final k in constants)
-      k is String ? luaStringHash(k, luaHashSeed) : 0,
+    for (final k in constants) k is String ? luaStringHash(k, luaHashSeed) : 0,
   ]);
   final List<LuaProto> protos;
   final List<UpvalDesc> upvalues;

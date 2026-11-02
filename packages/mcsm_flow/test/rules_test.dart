@@ -59,12 +59,10 @@ void main() {
   // chore engine hands over (enabled rules, 0x845c40).
   test('FlowRule.fromMirror reads a typed-mirror Rule', () {
     final r = FlowRule.fromMirror(_mirrorRule('Reuben', kC.crc, 'bool', true));
-    expect((r.name, r.runtimePropName, r.flags, r.agentCategory), (
-      'r',
-      'rp',
-      67,
-      'c',
-    ));
+    expect(
+      (r.name, r.runtimePropName, r.flags, r.agentCategory),
+      ('r', 'rp', 67, 'c'),
+    );
     final i = r.conditions.items.single;
     expect((i.agent, i.name), ('Reuben', 'Reuben'));
     expect(i.props[kC.crc]!.value, true);
@@ -430,7 +428,12 @@ void main() {
 
 /// A Rule as the typed mirror holds it (a chore resource's `Chore Resource-
 /// Enabled Rule`, a ChoreAgent's `mAgentEnabledRule`).
-Map<String, Object?> _mirrorRule(String agent, int key, String type, Object? v) {
+Map<String, Object?> _mirrorRule(
+  String agent,
+  int key,
+  String type,
+  Object? v,
+) {
   Map<String, Object?> group(int type, List<Object?> items) => {
     r'$type': 'LogicGroup',
     'mOperator': 1,

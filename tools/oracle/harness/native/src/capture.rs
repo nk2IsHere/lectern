@@ -17,11 +17,12 @@ use std::sync::{Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::{unbounded, Sender};
-use windows::core::Interface;
 use serde_json::{json, Value};
+use windows::core::Interface;
 use windows::Win32::Graphics::Direct3D9::{
-    IDirect3DDevice9, IDirect3DSurface9, D3DBACKBUFFER_TYPE_MONO, D3DFMT_A8R8G8B8, D3DFMT_X8R8G8B8, D3DFORMAT,
-    D3DLOCKED_RECT, D3DLOCK_READONLY, D3DMULTISAMPLE_NONE, D3DPOOL_SYSTEMMEM, D3DSURFACE_DESC, D3DTEXF_NONE,
+    IDirect3DDevice9, IDirect3DSurface9, D3DBACKBUFFER_TYPE_MONO, D3DFMT_A8R8G8B8, D3DFMT_X8R8G8B8,
+    D3DFORMAT, D3DLOCKED_RECT, D3DLOCK_READONLY, D3DMULTISAMPLE_NONE, D3DPOOL_SYSTEMMEM,
+    D3DSURFACE_DESC, D3DTEXF_NONE,
 };
 
 use crate::commands::Reply;
@@ -66,7 +67,12 @@ struct State {
     last_error: Option<String>,
 }
 
-static STATE: Mutex<State> = Mutex::new(State { capture: None, reqs: Vec::new(), served: 0, last_error: None });
+static STATE: Mutex<State> = Mutex::new(State {
+    capture: None,
+    reqs: Vec::new(),
+    served: 0,
+    last_error: None,
+});
 static SERVED: Condvar = Condvar::new();
 static QUEUED: AtomicU64 = AtomicU64::new(0);
 static WRITTEN: AtomicU64 = AtomicU64::new(0);
@@ -93,32 +99,34 @@ fn writers() -> &'static Sender<Frame> {
         let (tx, rx) = unbounded::<Frame>();
         for i in 0..4 {
             let rx = rx.clone();
-            let _ = std::thread::Builder::new().name(format!("harness-png{i}")).spawn(move || {
-                for f in rx {
-                    let r = write_png(&f);
-                    match &r {
-                        Ok(()) => {
-                            if let Some((index, line)) = &f.meta {
-                                append_line(index, line);
+            let _ = std::thread::Builder::new()
+                .name(format!("harness-png{i}"))
+                .spawn(move || {
+                    for f in rx {
+                        let r = write_png(&f);
+                        match &r {
+                            Ok(()) => {
+                                if let Some((index, line)) = &f.meta {
+                                    append_line(index, line);
+                                }
+                            }
+                            Err(e) => {
+                                FAILED.fetch_add(1, Ordering::Relaxed);
+                                log::line(&format!("png {}: {e}", f.path.display()));
                             }
                         }
-                        Err(e) => {
-                            FAILED.fetch_add(1, Ordering::Relaxed);
-                            log::line(&format!("png {}: {e}", f.path.display()));
+                        WRITTEN.fetch_add(1, Ordering::SeqCst);
+                        if let Some(reply) = f.reply {
+                            match r {
+                                Ok(()) => reply.ok(json!({
+                                    "path": f.path.display().to_string(),
+                                    "frame": f.meta.as_ref().map(|m| m.1["frame"].clone()),
+                                })),
+                                Err(e) => reply.err(e),
+                            }
                         }
                     }
-                    WRITTEN.fetch_add(1, Ordering::SeqCst);
-                    if let Some(reply) = f.reply {
-                        match r {
-                            Ok(()) => reply.ok(json!({
-                                "path": f.path.display().to_string(),
-                                "frame": f.meta.as_ref().map(|m| m.1["frame"].clone()),
-                            })),
-                            Err(e) => reply.err(e),
-                        }
-                    }
-                }
-            });
+                });
         }
         tx
     })
@@ -165,7 +173,9 @@ pub fn status_value() -> Value {
 }
 
 pub fn start(req: &Value, r: Reply) {
-    let Some(dir) = req.get("dir").and_then(Value::as_str) else { return r.err("capture: dir") };
+    let Some(dir) = req.get("dir").and_then(Value::as_str) else {
+        return r.err("capture: dir");
+    };
     let dir = PathBuf::from(dir);
     if let Err(e) = fs::create_dir_all(&dir) {
         return r.err(format!("capture: {}: {e}", dir.display()));
@@ -176,7 +186,11 @@ pub fn start(req: &Value, r: Reply) {
     }
     let c = Capture {
         dir: dir.clone(),
-        prefix: req.get("prefix").and_then(Value::as_str).unwrap_or("f").to_string(),
+        prefix: req
+            .get("prefix")
+            .and_then(Value::as_str)
+            .unwrap_or("f")
+            .to_string(),
         every: req.get("every").and_then(Value::as_u64).unwrap_or(1).max(1) as u32,
         remaining: req.get("count").and_then(Value::as_u64).map(|n| n as u32),
         taken: 0,
@@ -208,7 +222,12 @@ pub fn shot(req: &Value, r: Reply) {
         let _ = fs::create_dir_all(p);
     }
     let min_seq = SUBMIT_SEQ.load(Ordering::SeqCst);
-    state().reqs.push(Req { min_seq, frame: exe::frame(), meta: None, dest: Dest::Shot(path, r) });
+    state().reqs.push(Req {
+        min_seq,
+        frame: exe::frame(),
+        meta: None,
+        dest: Dest::Shot(path, r),
+    });
 }
 
 /// Main thread, after each game frame the harness runs: when a capture wants
@@ -223,15 +242,27 @@ pub fn frame_end() {
                 *n -= 1;
             }
             let name = format!("{}{:06}.png", c.prefix, frame);
-            Some((c.dir.join(&name), c.dir.join("frames.jsonl"), c.meta.clone()))
+            Some((
+                c.dir.join(&name),
+                c.dir.join("frames.jsonl"),
+                c.meta.clone(),
+            ))
         }
         _ => None,
     };
-    let Some((path, index, meta_code)) = want else { return };
+    let Some((path, index, meta_code)) = want else {
+        return;
+    };
     // The frame's own values, read now (main thread, between frames).
-    let meta = meta_code.map(|code| crate::lua::eval(&code).unwrap_or_else(|e| json!({"error": e})));
+    let meta =
+        meta_code.map(|code| crate::lua::eval(&code).unwrap_or_else(|e| json!({"error": e})));
     let mut s = state();
-    s.reqs.push(Req { min_seq: seq, frame, meta, dest: Dest::File(path, index) });
+    s.reqs.push(Req {
+        min_seq: seq,
+        frame,
+        meta,
+        dest: Dest::File(path, index),
+    });
     let end = Instant::now() + Duration::from_secs(5);
     while s.served < seq {
         let left = end.saturating_duration_since(Instant::now());
@@ -241,7 +272,10 @@ pub fn frame_end() {
             s.reqs.retain(|r| r.min_seq != seq);
             return;
         }
-        s = SERVED.wait_timeout(s, left).unwrap_or_else(|e| e.into_inner()).0;
+        s = SERVED
+            .wait_timeout(s, left)
+            .unwrap_or_else(|e| e.into_inner())
+            .0;
     }
 }
 
@@ -265,7 +299,9 @@ pub fn on_present(dev: *mut std::ffi::c_void) {
         if s.reqs.is_empty() {
             return;
         }
-        let (due, rest): (Vec<Req>, Vec<Req>) = std::mem::take(&mut s.reqs).into_iter().partition(|r| r.min_seq <= began);
+        let (due, rest): (Vec<Req>, Vec<Req>) = std::mem::take(&mut s.reqs)
+            .into_iter()
+            .partition(|r| r.min_seq <= began);
         s.reqs = rest;
         due
     };
@@ -294,12 +330,27 @@ pub fn on_present(dev: *mut std::ffi::c_void) {
                 QUEUED.fetch_add(1, Ordering::SeqCst);
                 let frame = match r.dest {
                     Dest::File(path, index) => {
-                        line["file"] = json!(path.file_name().map(|n| n.to_string_lossy().into_owned()));
-                        Frame { path, width: w, height: h, rgb: rgb.clone(), meta: Some((index, line)), reply: None }
+                        line["file"] =
+                            json!(path.file_name().map(|n| n.to_string_lossy().into_owned()));
+                        Frame {
+                            path,
+                            width: w,
+                            height: h,
+                            rgb: rgb.clone(),
+                            meta: Some((index, line)),
+                            reply: None,
+                        }
                     }
                     Dest::Shot(path, reply) => {
                         let index = path.with_extension("json");
-                        Frame { path, width: w, height: h, rgb: rgb.clone(), meta: Some((index, line)), reply: Some(reply) }
+                        Frame {
+                            path,
+                            width: w,
+                            height: h,
+                            rgb: rgb.clone(),
+                            meta: Some((index, line)),
+                            reply: Some(reply),
+                        }
                     }
                 };
                 let _ = writers().send(frame);
@@ -325,18 +376,32 @@ fn grab(dev: &IDirect3DDevice9) -> Result<(u32, u32, Vec<u8>), String> {
     // SAFETY: COM calls on the live device on the thread that renders with it;
     // every out-pointer is a local, every surface is released when dropped.
     unsafe {
-        let bb = dev.GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO).map_err(|e| format!("GetBackBuffer: {e}"))?;
+        let bb = dev
+            .GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO)
+            .map_err(|e| format!("GetBackBuffer: {e}"))?;
         let mut desc = D3DSURFACE_DESC::default();
         bb.GetDesc(&mut desc).map_err(|e| format!("GetDesc: {e}"))?;
         if desc.Format != D3DFMT_X8R8G8B8 && desc.Format != D3DFMT_A8R8G8B8 {
-            return Err(format!("back buffer format {} not supported", desc.Format.0));
+            return Err(format!(
+                "back buffer format {} not supported",
+                desc.Format.0
+            ));
         }
         let (w, h) = (desc.Width, desc.Height);
         // A multisampled back buffer is resolved into a plain render target first.
         let src: IDirect3DSurface9 = if desc.MultiSampleType != D3DMULTISAMPLE_NONE {
             let mut rt: Option<IDirect3DSurface9> = None;
-            dev.CreateRenderTarget(w, h, desc.Format, D3DMULTISAMPLE_NONE, 0, false, &mut rt, std::ptr::null_mut())
-                .map_err(|e| format!("CreateRenderTarget: {e}"))?;
+            dev.CreateRenderTarget(
+                w,
+                h,
+                desc.Format,
+                D3DMULTISAMPLE_NONE,
+                0,
+                false,
+                &mut rt,
+                std::ptr::null_mut(),
+            )
+            .map_err(|e| format!("CreateRenderTarget: {e}"))?;
             let rt = rt.ok_or("CreateRenderTarget: none")?;
             dev.StretchRect(&bb, std::ptr::null(), &rt, std::ptr::null(), D3DTEXF_NONE)
                 .map_err(|e| format!("StretchRect: {e}"))?;
@@ -352,18 +417,31 @@ fn grab(dev: &IDirect3DDevice9) -> Result<(u32, u32, Vec<u8>), String> {
                 }
             }
             let mut s: Option<IDirect3DSurface9> = None;
-            dev.CreateOffscreenPlainSurface(w, h, desc.Format, D3DPOOL_SYSTEMMEM, &mut s, std::ptr::null_mut())
-                .map_err(|e| format!("CreateOffscreenPlainSurface: {e}"))?;
+            dev.CreateOffscreenPlainSurface(
+                w,
+                h,
+                desc.Format,
+                D3DPOOL_SYSTEMMEM,
+                &mut s,
+                std::ptr::null_mut(),
+            )
+            .map_err(|e| format!("CreateOffscreenPlainSurface: {e}"))?;
             let s = s.ok_or("CreateOffscreenPlainSurface: none")?;
             *c = Some((w, h, desc.Format, s.clone()));
             Ok::<_, String>(s)
         })?;
-        dev.GetRenderTargetData(&src, &staging).map_err(|e| format!("GetRenderTargetData: {e}"))?;
+        dev.GetRenderTargetData(&src, &staging)
+            .map_err(|e| format!("GetRenderTargetData: {e}"))?;
         let mut lr = D3DLOCKED_RECT::default();
-        staging.LockRect(&mut lr, std::ptr::null(), D3DLOCK_READONLY as u32).map_err(|e| format!("LockRect: {e}"))?;
+        staging
+            .LockRect(&mut lr, std::ptr::null(), D3DLOCK_READONLY as u32)
+            .map_err(|e| format!("LockRect: {e}"))?;
         let mut rgb = Vec::with_capacity((w * h * 3) as usize);
         for y in 0..h as usize {
-            let row = std::slice::from_raw_parts((lr.pBits as *const u8).add(y * lr.Pitch as usize), w as usize * 4);
+            let row = std::slice::from_raw_parts(
+                (lr.pBits as *const u8).add(y * lr.Pitch as usize),
+                w as usize * 4,
+            );
             for px in row.chunks_exact(4) {
                 rgb.extend_from_slice(&[px[2], px[1], px[0]]);
             }

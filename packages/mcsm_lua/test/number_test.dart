@@ -48,7 +48,10 @@ void main() {
 
   test('inf and NaN text per profile', () {
     expect(numberToString(double.infinity, LuaProfile.gameApp), '1.#INF');
-    expect(numberToString(double.negativeInfinity, LuaProfile.gameApp), '-1.#INF');
+    expect(
+      numberToString(double.negativeInfinity, LuaProfile.gameApp),
+      '-1.#INF',
+    );
     expect(numberToString(double.infinity, LuaProfile.stock), 'inf');
     expect(numberToString(double.negativeInfinity, LuaProfile.stock), '-inf');
     final neg = ByteData(8)..setUint64(0, 0xFFF8000000000000);
@@ -97,7 +100,20 @@ void main() {
     expect(stringToNumber('1E+2'), 100);
     expect(stringToNumber('0.1'), f32(0.1));
     expect(stringToNumber('1e39'), double.infinity);
-    for (final bad in ['', '  ', '1e', 'inf', 'nan', '0x', 'abc', '1 2', '0x1p', '.', '-', 'e5']) {
+    for (final bad in [
+      '',
+      '  ',
+      '1e',
+      'inf',
+      'nan',
+      '0x',
+      'abc',
+      '1 2',
+      '0x1p',
+      '.',
+      '-',
+      'e5',
+    ]) {
       expect(stringToNumber(bad), isNull, reason: bad);
     }
   });
@@ -114,27 +130,51 @@ void main() {
     expect(numberToUnsigned(3.7), 3);
   });
 
-  test("gameApp's CRT prints 3-digit exponents (exe _cftoe 0xb63042, template e+000)", () {
-    String g(num v) => numberToString(f32(v.toDouble()), LuaProfile.gameApp);
-    expect(g(1e-5), '9.9999997473788e-006');
-    expect(g(1e15), '9.999999869911e+014');
-    expect(cFormatE(12345, 3, LuaProfile.gameApp), '1.235e+004'); // tie: MSVC rounds half-up
-    expect(numberToString(f32(1e-5), LuaProfile.stock), '9.9999997473788e-06');
-  });
+  test(
+    "gameApp's CRT prints 3-digit exponents (exe _cftoe 0xb63042, template e+000)",
+    () {
+      String g(num v) => numberToString(f32(v.toDouble()), LuaProfile.gameApp);
+      expect(g(1e-5), '9.9999997473788e-006');
+      expect(g(1e15), '9.999999869911e+014');
+      expect(
+        cFormatE(12345, 3, LuaProfile.gameApp),
+        '1.235e+004',
+      ); // tie: MSVC rounds half-up
+      expect(
+        numberToString(f32(1e-5), LuaProfile.stock),
+        '9.9999997473788e-06',
+      );
+    },
+  );
 
-  test("gameApp special values through %f/%e precision (old MSVC CRT; INFERRED)", () {
-    final neg = ByteData(8)..setUint64(0, 0xFFF8000000000000);
-    expect(cFormatF(double.infinity, 6, LuaProfile.gameApp), '1.#INF00');
-    expect(cFormatF(double.negativeInfinity, 6, LuaProfile.gameApp), '-1.#INF00');
-    expect(cFormatF(neg.getFloat64(0), 6, LuaProfile.gameApp), '-1.#IND00');
-    expect(cFormatE(double.infinity, 6, LuaProfile.gameApp), '1.#INF00e+000');
-    expect(cFormatF(double.infinity, 2, LuaProfile.gameApp), '1.#J');
-    expect(numberToString(double.infinity, LuaProfile.gameApp), '1.#INF');
-  });
+  test(
+    "gameApp special values through %f/%e precision (old MSVC CRT; INFERRED)",
+    () {
+      final neg = ByteData(8)..setUint64(0, 0xFFF8000000000000);
+      expect(cFormatF(double.infinity, 6, LuaProfile.gameApp), '1.#INF00');
+      expect(
+        cFormatF(double.negativeInfinity, 6, LuaProfile.gameApp),
+        '-1.#INF00',
+      );
+      expect(cFormatF(neg.getFloat64(0), 6, LuaProfile.gameApp), '-1.#IND00');
+      expect(cFormatE(double.infinity, 6, LuaProfile.gameApp), '1.#INF00e+000');
+      expect(cFormatF(double.infinity, 2, LuaProfile.gameApp), '1.#J');
+      expect(numberToString(double.infinity, LuaProfile.gameApp), '1.#INF');
+    },
+  );
 
-  test('% follows the exe x87 sequence at 53-bit precision (a/b in double)', () {
-    expect(numberToString(luaMod(1, f32(0.1)), LuaProfile.stock), '0.099999986588955');
-    expect(numberToString(luaMod(f32(0.7), f32(0.1)), LuaProfile.stock), '0.099999979138374');
-    expect(luaMod(-5.5, 2), 0.5);
-  });
+  test(
+    '% follows the exe x87 sequence at 53-bit precision (a/b in double)',
+    () {
+      expect(
+        numberToString(luaMod(1, f32(0.1)), LuaProfile.stock),
+        '0.099999986588955',
+      );
+      expect(
+        numberToString(luaMod(f32(0.7), f32(0.1)), LuaProfile.stock),
+        '0.099999979138374',
+      );
+      expect(luaMod(-5.5, 2), 0.5);
+    },
+  );
 }

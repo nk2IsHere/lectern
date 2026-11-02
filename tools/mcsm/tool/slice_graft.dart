@@ -39,8 +39,7 @@ void main(List<String> args) {
     return;
   }
   const enc = JsonEncoder.withIndent(' ');
-  final fm =
-      jsonDecode(File('$fresh/manifest.json').readAsStringSync()) as Map;
+  final fm = jsonDecode(File('$fresh/manifest.json').readAsStringSync()) as Map;
   final mf = File('$slice/manifest.json');
   final m = jsonDecode(mf.readAsStringSync()) as Map;
   final assets = (m['assets'] as List).cast<Map>();

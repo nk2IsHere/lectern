@@ -156,9 +156,7 @@ void main() {
     // CreateAgents (0x7dd560, 0x7dd646–0x7dd665) does the same for an
     // agent's mAgentEnabledRule. Nested instances use their root's test.
     group('enabled rules', () {
-      final told = rule([
-        ('logic_game', 'aa1d549e1dba68cc', 'bool', false),
-      ]);
+      final told = rule([('logic_game', 'aa1d549e1dba68cc', 'bool', false)]);
       Map<String, Object?> gated(Map<String, Object?> r) => resource(
         file: 'g.anm',
         typeCrc: TypeCrc.animation,
@@ -310,10 +308,14 @@ void main() {
       );
       expect(i.agents.map((a) => (a.agent.name, a.sceneAgent)), [
         ('adv_wildernessMine.scene', 'adv_townFair.scene'),
-        ('audio_sfx_interface_adv_wildernessMine',
-            'audio_sfx_interface_adv_townFair'),
-        ('audio_music_interface_adv_wilderness',
-            'audio_music_interface_adv_townFair'),
+        (
+          'audio_sfx_interface_adv_wildernessMine',
+          'audio_sfx_interface_adv_townFair',
+        ),
+        (
+          'audio_music_interface_adv_wilderness',
+          'audio_music_interface_adv_townFair',
+        ),
         ('audio_reverb_interface_adv_here', 'audio_reverb_interface_adv_here'),
       ]);
       expect(

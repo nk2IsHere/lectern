@@ -4,7 +4,10 @@ import 'package:test/test.dart';
 
 void main() {
   test('compiles text to a float-number chunk', () {
-    final (status, bytes) = compileRaw('return 0.1 + 16777217'.codeUnits, '=t'.codeUnits);
+    final (status, bytes) = compileRaw(
+      'return 0.1 + 16777217'.codeUnits,
+      '=t'.codeUnits,
+    );
     expect(status, 0);
     expect(bytes.sublist(0, 4), [0x1B, 0x4C, 0x75, 0x61]);
     expect(bytes[10], 4, reason: 'sizeof(lua_Number)');
@@ -18,8 +21,17 @@ void main() {
   });
 
   test('source and chunk names must be byte strings (code units <= 255)', () {
-    expect(() => const NativeLuaCompiler().compile('x = "\u013d"', '=y'), throwsArgumentError);
-    expect(() => const NativeLuaCompiler().compile('x = 1', '=\u2019'), throwsArgumentError);
-    expect(const NativeLuaCompiler().compile('x = "\u00e9"', '=y'), isA<LuaProto>());
+    expect(
+      () => const NativeLuaCompiler().compile('x = "\u013d"', '=y'),
+      throwsArgumentError,
+    );
+    expect(
+      () => const NativeLuaCompiler().compile('x = 1', '=\u2019'),
+      throwsArgumentError,
+    );
+    expect(
+      const NativeLuaCompiler().compile('x = "\u00e9"', '=y'),
+      isA<LuaProto>(),
+    );
   });
 }

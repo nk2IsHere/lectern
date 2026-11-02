@@ -41,7 +41,13 @@ pub fn attenuation(rolloff: i64, d: f64, min: f64, max: f64) -> f64 {
 
 /// The 3D extent in degrees at distance `d` (0x100eda40).
 pub fn extent(mode: i64, d: f64, min: f64, size: f64, min_extent: f64) -> f64 {
-    let from_size = |s: f64| if s > 0.0 && s * 5.0 > d { 360.0 / (d * d / (s * s) * 4.0 + 1.0) } else { 0.0 };
+    let from_size = |s: f64| {
+        if s > 0.0 && s * 5.0 > d {
+            360.0 / (d * d / (s * s) * 4.0 + 1.0)
+        } else {
+            0.0
+        }
+    };
     match mode {
         0 => from_size(min * 2.0),
         1 => {

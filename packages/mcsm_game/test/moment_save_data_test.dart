@@ -26,7 +26,11 @@ void main() {
     }
     final before = {...a.bundles.keys};
     a.saveMoment(UserStore(dir.path));
-    expect(a.bundles.keys.toSet(), before, reason: 'the live store is untouched');
+    expect(
+      a.bundles.keys.toSet(),
+      before,
+      reason: 'the live store is untouched',
+    );
     expect(
       File('${dir.path}/bundles/_mcsm_moment.bundle.json').existsSync(),
       isTrue,
@@ -42,6 +46,9 @@ void main() {
       b.tick(1 / 30);
     }
     expect(b.currentScript, 'Wilderness.lua');
-    expect(b.lua.sm.doString('return tostring(Game_GetLoaded())').first, 'true');
+    expect(
+      b.lua.sm.doString('return tostring(Game_GetLoaded())').first,
+      'true',
+    );
   }, skip: File('$_slice/manifest.json').existsSync() ? false : 'no slice');
 }

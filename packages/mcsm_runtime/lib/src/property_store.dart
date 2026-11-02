@@ -160,8 +160,12 @@ class PropSet {
     for (final v in _keys.values) {
       final x = v.value;
       if (x is! List && x is! Map) continue;
-      if (manifestValueOrigin(x!) case (final owner, _, _, _)
-          when identical(owner, a)) {
+      if (manifestValueOrigin(x!) case (
+        final owner,
+        _,
+        _,
+        _,
+      ) when identical(owner, a)) {
         continue;
       }
       return false;

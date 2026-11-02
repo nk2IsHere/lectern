@@ -77,7 +77,9 @@ impl Render for Reader {
         if self.sh.muted.load(Ordering::Acquire) {
             out[..n].fill(0.0);
         }
-        self.sh.consumed.fetch_add((n / CHANNELS) as i64, Ordering::AcqRel);
+        self.sh
+            .consumed
+            .fetch_add((n / CHANNELS) as i64, Ordering::AcqRel);
     }
 }
 
@@ -93,9 +95,17 @@ impl PushStream {
     pub fn start(period: u32) -> Result<PushStream, StartError> {
         let (tx, rx) = rtrb::RingBuffer::new(CAPACITY_FRAMES * CHANNELS);
         let sh = Arc::new(Shared::default());
-        let reader = Box::new(Reader { ring: rx, sh: sh.clone(), dry: true });
+        let reader = Box::new(Reader {
+            ring: rx,
+            sh: sh.clone(),
+            dry: true,
+        });
         let device = device::Device::start(reader, period)?;
-        Ok(PushStream { sh, ring: Mutex::new(tx), _device: device })
+        Ok(PushStream {
+            sh,
+            ring: Mutex::new(tx),
+            _device: device,
+        })
     }
 
     /// Queues the interleaved stereo [pcm]; the frames taken (fewer only
@@ -134,7 +144,14 @@ mod tests {
 
     fn reader() -> (rtrb::Producer<f32>, Reader) {
         let (tx, rx) = rtrb::RingBuffer::new(CAPACITY_FRAMES * CHANNELS);
-        (tx, Reader { ring: rx, sh: Arc::new(Shared::default()), dry: true })
+        (
+            tx,
+            Reader {
+                ring: rx,
+                sh: Arc::new(Shared::default()),
+                dry: true,
+            },
+        )
     }
 
     fn push(tx: &mut rtrb::Producer<f32>, frames: usize, v: f32) {

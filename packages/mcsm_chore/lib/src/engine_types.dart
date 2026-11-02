@@ -37,7 +37,6 @@ class AgentState {
   /// persistent values of the same key.
   final Map<String, Object?> transientProperties;
 
-
   /// The mover (`absoluteNode` blocking tracks, clip movers), when driven.
   final JointValue? mover;
 

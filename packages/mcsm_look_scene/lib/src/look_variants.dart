@@ -89,29 +89,30 @@ extension _LookVariants on LookBinding {
         );
     d.preDepthWanted = want;
     if (want && d.preDepth == null && d.prim != null) {
-      d.preDepthLoading ??= loadTtMaterial(
-        blend: true,
-        depthWrite: true,
-        blendEquation: ttKeepTarget,
-        depthTest: look.renderDepthTest,
-      ).then((m) {
-        final p = d.prim;
-        if (p == null) return;
-        m.doubleSided = d.material.doubleSided;
-        _copyState(d, d.material, m);
-        final prim = MeshPrimitive(p.geometry, m)..castsShadow = false;
-        final sub = switch (_sortKey[d.node]) {
-          (final sub, _, _) => math.min(sub, 1023),
-          _ => 2,
-        };
-        final c = MeshComponent(Mesh.primitives(primitives: [prim]))
-          ..renderOrderBias = -0.4 * sub / 4194304;
-        d
-          ..preDepthPrim = prim
-          ..preDepth = c
-          ..variantLoaded = true;
-        d.node.addComponent(c);
-      });
+      d.preDepthLoading ??=
+          loadTtMaterial(
+            blend: true,
+            depthWrite: true,
+            blendEquation: ttKeepTarget,
+            depthTest: look.renderDepthTest,
+          ).then((m) {
+            final p = d.prim;
+            if (p == null) return;
+            m.doubleSided = d.material.doubleSided;
+            _copyState(d, d.material, m);
+            final prim = MeshPrimitive(p.geometry, m)..castsShadow = false;
+            final sub = switch (_sortKey[d.node]) {
+              (final sub, _, _) => math.min(sub, 1023),
+              _ => 2,
+            };
+            final c = MeshComponent(Mesh.primitives(primitives: [prim]))
+              ..renderOrderBias = -0.4 * sub / 4194304;
+            d
+              ..preDepthPrim = prim
+              ..preDepth = c
+              ..variantLoaded = true;
+            d.node.addComponent(c);
+          });
     }
     if (d.preDepthPrim case final p?) {
       if (want) _copyState(d, d.material, p.material as PreprocessedMaterial);
