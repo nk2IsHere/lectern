@@ -1,29 +1,10 @@
 #!/bin/bash
-# wine-oracle-s2.sh <command> : the S2 Wine exe oracle, run ON the workstation
-# (tools/oracle/wine/season2/*.sh call it over ssh from the Mac; deploy.sh copies
-# it to $MCSM_WINE_S2_DIR/bin). S2 Minecraft2.exe (x64) runs under Wine 11 +
-# DXVK 3.1.1 on the RTX, drawing into its own headless X server (Xvfb :90),
-# never on the workstation's desktop displays :0/:1 or the S1 oracles' :77-:79. The S2
-# harness DLL (d3d11.dll in the game folder) listens on 127.0.0.1:7890. One
-# instance (winelock slot "s2"); S1's oracles are tools/oracle/wine/wine-oracle.sh.
-#
-#   setup            create the prefix from scratch (if absent): wineboot, real
-#                    user folders, DXVK x64/x32 d3d11/dxgi/d3d10core native,
-#                    no audio driver, X11, the game exe/DLLs copied and
-#                    Archives linked from the S2 install ($S2 below)
-#   start            (re)start the game (Xvfb first if needed); waits until the
-#                    harness answers with an advancing frame; prints the time
-#   stop             stop the game (its PID; SIGKILL after 10 s), then this
-#                    prefix's wineserver and its services (`wineserver -k` with
-#                    this WINEPREFIX only); `start` restarts without the latter
-#   status           Xvfb, game PID, harness status line
-#   pid              the game's Linux PID (empty when not running)
-#   recover          stop and start again (after a hang)
-#   xvfb | xvfb-stop the headless X server on $DISPLAY
-#   wine <args>      run wine in the oracle's prefix
-#
-# Every process it kills is checked to belong to this prefix first
-# (WINEPREFIX in /proc/<pid>/environ): never by name (others work on this machine).
+# wine-oracle-s2.sh <command>: the S2 Wine exe oracle, run on the
+# workstation (the Mac-side tools/oracle/wine/season2/*.sh call it over ssh;
+# deploy.sh copies it to $MCSM_WINE_S2_DIR/bin). Every process it kills is
+# checked to belong to this prefix first (WINEPREFIX in /proc/<pid>/environ),
+# never by name: others work on this machine. `wine-oracle-s2.sh help` lists
+# the commands.
 set -uo pipefail
 # The oracle's directory: MCSM_WINE_S2_DIR, else the parent of this script's
 # bin/ (deploy.sh puts it in $MCSM_WINE_S2_DIR/bin).
@@ -172,6 +153,31 @@ start_game() {
   return 1
 }
 
+usage() {
+  cat <<'EOF'
+wine-oracle-s2.sh <command>: S2 Minecraft2.exe (x64) under Wine 11 + DXVK
+3.1.1 on the RTX, in its own headless X server (Xvfb :90), never on the
+workstation's desktop displays :0/:1 or the S1 oracles' :77-:79; the S2
+harness DLL (d3d11.dll in the game folder) listens on 127.0.0.1:7890. One
+instance (winelock slot "s2"); S1's oracles are tools/oracle/wine/wine-oracle.sh.
+
+  setup            create the prefix from scratch (if absent): wineboot, real
+                   user folders, DXVK x64/x32 d3d11/dxgi/d3d10core native,
+                   no audio driver, X11, the game exe/DLLs copied and
+                   Archives linked from the S2 install
+  start            (re)start the game (Xvfb first if needed); waits until the
+                   harness answers with an advancing frame; prints the time
+  stop             stop the game (its PID; SIGKILL after 10 s), then this
+                   prefix's wineserver and its services (`wineserver -k` with
+                   this WINEPREFIX only); `start` restarts without the latter
+  status           Xvfb, game PID, harness status line
+  pid              the game's Linux PID (empty when not running)
+  recover          stop and start again (after a hang)
+  xvfb | xvfb-stop the headless X server on $DISPLAY
+  wine <args>      run wine in the oracle's prefix
+EOF
+}
+
 case ${1:-status} in
   setup) setup_prefix ;;
   start) start_game ;;
@@ -185,5 +191,6 @@ case ${1:-status} in
   xvfb) xvfb_start && echo "xvfb: $(cat "$RUNDIR/xvfb.pid") on $DISPLAY" ;;
   xvfb-stop) xvfb_up && kill "$(cat "$RUNDIR/xvfb.pid")" && echo "xvfb stopped" ;;
   wine) shift; wine "$@" ;;
-  *) sed -n '2,/^set -uo/p' "$0" | grep '^#'; exit 2 ;;
+  help | -h | --help) usage ;;
+  *) usage; exit 2 ;;
 esac

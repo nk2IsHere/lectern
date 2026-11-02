@@ -1,30 +1,9 @@
 #!/bin/bash
-# wine-oracle.sh <command> : the Wine exe oracle, run ON the workstation
-# (tools/oracle/wine/*.sh call it over ssh from the Mac; deploy.sh copies it to
-# $MCSM_WINE_DIR/bin). S1 GameApp.exe (the no-ASLR copy) runs under Wine +
-# DXVK on the RTX, drawing into its own headless X server (Xvfb :77), never on
-# the workstation's desktop displays :0/:1. The harness DLL listens on 127.0.0.1:7879.
-# MCSM_WINE_INSTANCE=2|3 runs a parallel oracle (:78/:79, 7880/7881).
-#
-#   setup            create this instance's prefix (MCSM_WINE_INSTANCE >= 2)
-#   start            (re)start the game (Xvfb first if needed); waits until the
-#                    harness answers with an advancing frame; prints the time
-#   stop             stop the game (its PID only; SIGKILL after 10 s)
-#   status           Xvfb, game PID, harness status line
-#   pid              the game's Linux PID (empty when not running)
-#   recover          after a hang: save a gdb backtrace of every thread to
-#                    logs/hang-<time>.txt, kill the game by PID, start it again
-#   bt               the gdb backtrace alone (game keeps running)
-#   rdc              RenderDoc capture of the next frame (after
-#                    MCSM_WINE_RENDERDOC=1 start); prints the .rdc path
-#   gdb <f.gdb> [s]  run a gdb script on the game (winedbg's gdb proxy;
-#                    tools/oracle/wine/gdb/*.gdb, deployed to bin/), log in
-#                    logs/gdb-<name>.log; SIGINT after s seconds (default 120)
-#   xvfb | xvfb-stop the headless X server on $DISPLAY
-#   wine <args>      run wine in the oracle's prefix (e.g. `wine reg query …`)
-#
-# Every process it kills is checked to belong to this prefix first
-# (WINEPREFIX in /proc/<pid>/environ): never by name (others work on this machine).
+# wine-oracle.sh <command>: the S1 Wine exe oracle, run on the workstation
+# (the Mac-side tools/oracle/wine/*.sh call it over ssh; deploy.sh copies it
+# to $MCSM_WINE_DIR/bin). Every process it kills is checked to belong to this
+# prefix first (WINEPREFIX in /proc/<pid>/environ), never by name: others
+# work on this machine. `wine-oracle.sh help` lists the commands.
 set -uo pipefail
 # The oracle's directory: MCSM_WINE_DIR, else the parent of this script's bin/
 # (deploy.sh puts it in $MCSM_WINE_DIR/bin).
@@ -233,6 +212,33 @@ backtrace() {
   gdb_run "$A/bin/hang.gdb" 60 > /dev/null && cp "$LOGS/gdb-hang.log" "$out" && echo "$out"
 }
 
+usage() {
+  cat <<'EOF'
+wine-oracle.sh <command>: S1 GameApp.exe (the no-ASLR copy) under Wine + DXVK
+on the RTX, in its own headless X server (Xvfb :77), never on the
+workstation's desktop displays :0/:1; the harness DLL listens on
+127.0.0.1:7879. MCSM_WINE_INSTANCE=2|3 runs a parallel oracle (:78/:79,
+7880/7881); MCSM_WINE_GAME=<folder> starts the game from another folder.
+
+  setup            create this instance's prefix (MCSM_WINE_INSTANCE >= 2)
+  start            (re)start the game (Xvfb first if needed); waits until the
+                   harness answers with an advancing frame; prints the time
+  stop             stop the game (its PID only; SIGKILL after 10 s)
+  status           Xvfb, game PID, harness status line
+  pid              the game's Linux PID (empty when not running)
+  recover          after a hang: save a gdb backtrace of every thread to
+                   logs/hang-<time>.txt, kill the game by PID, start it again
+  bt               the gdb backtrace alone (game keeps running)
+  rdc              RenderDoc capture of the next frame (after
+                   MCSM_WINE_RENDERDOC=1 start); prints the .rdc path
+  gdb <f.gdb> [s]  run a gdb script on the game (winedbg's gdb proxy;
+                   tools/oracle/wine/gdb/*.gdb, deployed to bin/), log in
+                   logs/gdb-<name>.log; SIGINT after s seconds (default 120)
+  xvfb | xvfb-stop the headless X server on $DISPLAY
+  wine <args>      run wine in the oracle's prefix (e.g. `wine reg query ...`)
+EOF
+}
+
 case ${1:-status} in
   setup) setup_prefix ;;
   start) start_game ;;
@@ -259,5 +265,6 @@ case ${1:-status} in
   xvfb) xvfb_start && echo "xvfb: $(cat "$RUNDIR/xvfb.pid") on $DISPLAY" ;;
   xvfb-stop) xvfb_up && kill "$(cat "$RUNDIR/xvfb.pid")" && echo "xvfb stopped" ;;
   wine) shift; wine "$@" ;;
-  *) sed -n '2,/^set -uo/p' "$0" | grep '^#'; exit 2 ;;
+  help | -h | --help) usage ;;
+  *) usage; exit 2 ;;
 esac
