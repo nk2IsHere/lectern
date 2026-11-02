@@ -20,6 +20,8 @@ import 'rules.dart';
 import 'state.dart';
 import 'symbol.dart';
 
+part 'manager_snap.dart';
+
 /// A `DlgRun` start argument (0x517d50).
 sealed class DlgStart {
   const DlgStart();
@@ -119,55 +121,6 @@ class DlgManager {
   /// (0x626ef0), which the line's subtitle keeps (0x6daa64) and
   /// `SubtitleGetDlgInstanceID` returns [EXE; ORACLE 2026-10-23].
   int? lastExchangeInstance;
-
-  /// A snapshot of the manager: its instances, the id generator, the
-  /// callbacks, the dialog state, the rules' inactive names, the generator.
-  void snapWrite(SnapWriter w) {
-    if (_inUpdate) throw SnapError('a snapshot inside the dialog update');
-    w
-      ..map(_instances, w.int_, w.ref)
-      ..int_(_nextId)
-      ..list(_deferredStops, (s) {
-        w.int_(s.$1);
-        w.boolean(s.$2);
-      })
-      ..intOrNull(lastExchangeInstance);
-    callbacks.snapWrite(w);
-    state.snapWrite(w);
-    w.strs(rules.inactive);
-    final x = _xor;
-    w.boolean(x != null);
-    if (x != null) {
-      w
-        ..uint(x.x)
-        ..uint(x.y)
-        ..uint(x.z)
-        ..uint(x.w);
-    }
-  }
-
-  void snapRead(SnapReader r) {
-    _instances.clear();
-    final n = r.uint();
-    for (var i = 0; i < n; i++) {
-      final id = r.int_();
-      _instances[id] = r.ref<DlgInstance>();
-    }
-    _nextId = r.int_();
-    r.listInto(_deferredStops, () => (r.int_(), r.boolean()));
-    lastExchangeInstance = r.intOrNull();
-    callbacks.snapRead(r);
-    state.snapRead(r);
-    r.setInto(rules.inactive, r.str);
-    if (r.boolean()) {
-      final x = _xor!;
-      x
-        ..x = r.uint()
-        ..y = r.uint()
-        ..z = r.uint()
-        ..w = r.uint();
-    }
-  }
 
   /// The context-id generator (`DlgManager+0x28`, from 1): `run` takes one,
   /// as do the visibility and evaluation bindings (4d).
