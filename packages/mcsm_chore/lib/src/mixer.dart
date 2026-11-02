@@ -833,10 +833,18 @@ class LocationOps extends StepOps<Object?> {
 /// weight (0x92db24), is min'd into its group's; closing a group multiplies
 /// the remaining additive by it (0x92d5d8), and a group above 0.99999 ends
 /// the walk once that remainder is under 1e-5 (0x92d894). The result is the
-/// last group walked (0x92de1e–0x92de4e copies it, attachment and all;
-/// the others only blend their world placement into it, 0x92dec0–0x92e136,
-/// not modelled: S1's props under two Location Info controllers have a
-/// mover that sets the node's local transform anyway).
+/// last full group (weight above 0.99999) walked, or the last group walked
+/// when none is full (0x92de1e–0x92de4e copies it, attachment and all; the
+/// others only blend their world placement into it, 0x92dec0–0x92e136, not
+/// modelled: S1's props under two Location Info controllers have a mover
+/// that sets the node's local transform anyway). A higher chore fading in
+/// takes the attachment only at full weight: the gladiator idle at
+/// priority 5 over the Slab book idle at 0 leaves the book on Slab at
+/// contributions 0.1–0.9 (its placement moved by under 6 cm) and detaches
+/// it at 1 [ORACLE 2026-11-02, data/evidence/ep108a/scripts/exe-bookexp6.txt].
+/// So a dialog's crossfade into a clone of its chore keeps the old
+/// instance's attachments until the clone is full (Ep106 swamp
+/// skeletonArrowDodge's arrows, Ep105 jungle stopClosingDoors' sword).
 ///
 /// So a lower-priority chore whose resource keys `additive` 1 (mask 0)
 /// holds a prop's attachment against every chore above it: Ep108's free
@@ -863,24 +871,31 @@ MixParts<Object?> _locationParts(List<MixEntry<Object?>> entries) {
     sorted[i] = e;
   }
   if (sorted.isEmpty) return MixParts.none();
-  Object? value;
+  Object? value, full;
+  var hasFull = false;
   var weight = 0.0, maxW = 0.0, remA = 1.0;
   for (var start = 0, end = 0; start < sorted.length; start = end) {
     final p = sorted[start].priority;
     end = start;
     var w = 0.0, mask = 1.0;
+    Object? v;
     while (end < sorted.length && sorted[end].priority == p) {
       final e = sorted[end++];
       w = math.max(w, e.weight);
       mask = math.min(mask, 1 - (1 - e.additiveMix) * e.maskWeight);
-      value = e.value;
+      v = e.value;
     }
+    value = v;
     weight = math.min(1.0, w);
+    if (weight > 0.99999) {
+      full = v;
+      hasFull = true;
+    }
     maxW = math.max(maxW, weight);
     remA *= mask;
     if (weight > 0.99999 && remA < 1e-5) break;
   }
-  return MixParts._(true, value, maxW, false, null, remA);
+  return MixParts._(true, hasFull ? full : value, maxW, false, null, remA);
 }
 
 /// [_stepParts]' scratch groups (one isolate runs it at a time; it doesn't

@@ -414,6 +414,60 @@ void main() {
       expect((p.main, p.coverage), ('b', 0.6));
     });
   });
+
+  group('Location Info (AnimationMixer<LocationInfo>, 0x92d470)', () {
+    Object? pick(List<MixEntry<Object?>> es) =>
+        mixParts(es, const LocationOps()).main;
+
+    test('a higher group takes the attachment only at full weight '
+        '(exe: the gladiator idle over the Slab book idle)', () {
+      for (final w in [0.1, 0.49, 0.51, 0.9]) {
+        expect(
+          pick([
+            MixEntry<Object?>('slab', priority: 0),
+            MixEntry<Object?>('gladiator', priority: 5, weight: w),
+          ]),
+          'slab',
+        );
+      }
+      expect(
+        pick([
+          MixEntry<Object?>('slab', priority: 0),
+          MixEntry<Object?>('gladiator', priority: 5),
+        ]),
+        'gladiator',
+      );
+    });
+
+    test('a full group that masks the additive (additive curve 1) ends the '
+        'walk: the chores above it give nothing', () {
+      expect(
+        pick([
+          MixEntry<Object?>('freewalk', priority: -1000, additiveMix: 0),
+          MixEntry<Object?>('gladiator', priority: -999),
+        ]),
+        'freewalk',
+      );
+      // In one group the last entry is the group's value.
+      expect(
+        pick([
+          MixEntry<Object?>('freewalk', priority: -1000, additiveMix: 0),
+          MixEntry<Object?>('gladiator', priority: -1000),
+        ]),
+        'gladiator',
+      );
+    });
+
+    test('with no full group the last group walked stands', () {
+      expect(
+        pick([
+          MixEntry<Object?>('low', priority: 0, weight: 0.4),
+          MixEntry<Object?>('high', priority: 5, weight: 0.2),
+        ]),
+        'high',
+      );
+    });
+  });
 }
 
 // perf (episode): one live entry takes a fast path; it must give exactly
