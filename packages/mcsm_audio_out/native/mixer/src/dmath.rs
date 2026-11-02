@@ -4,7 +4,7 @@
 //! has no fast-math. `sin`, `cos`, `exp`, `log` and `pow` are the `libm`
 //! crate's (musl's fdlibm code), not the platform's C library, so every
 //! target computes the same bits; mcsm_audio's lib/src/libm.dart is the same
-//! code in Dart (docs/memory/decision-portable-float.md). clippy.toml
+//! code in Dart. clippy.toml
 //! forbids f64's own `sin`/`cos`/`exp`/`ln`/`powf` and the rest of the
 //! platform maths in this crate.
 

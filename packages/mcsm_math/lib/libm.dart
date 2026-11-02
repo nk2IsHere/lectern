@@ -7,9 +7,8 @@
 /// arm64 and x86_64, glibc and the MSVC CRT differ again), so the audio path
 /// and the game simulation compute with these instead: the Dart and Rust
 /// mixers stay bit-identical to each other, and the game's state, event log
-/// and captures are the same bits on every target
-/// (docs/memory/decision-portable-float.md). Dart never fuses multiply-adds,
-/// so each operation rounds as in the Rust code.
+/// and captures are the same bits on every target. Dart never fuses
+/// multiply-adds, so each operation rounds as in the Rust code.
 ///
 /// `dpow` is dart:math's `pow` on doubles (the VM's fast paths) with the
 /// portable `pow` behind it; `sqrt` stays dart:math's (IEEE-exact

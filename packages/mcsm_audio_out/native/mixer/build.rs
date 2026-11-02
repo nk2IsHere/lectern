@@ -2,11 +2,10 @@
 //! unmodified, public domain) into the library; Rust calls them through
 //! src/decode/codec.rs.
 //!
-//! Decoded PCM is the same on every target
-//! (docs/memory/decision-portable-float.md):
+//! Decoded PCM is the same on every target:
 //! - no fused multiply-adds (`-ffp-contract=off`; MSVC: `/fp:precise`):
-//!   Apple's clang fused them on arm64 by default and x86-64 has none, so
-//!   the two Mac builds decoded every file differently;
+//!   Apple's clang fuses them on arm64 by default and x86-64 has none, so
+//!   the two Mac builds would decode every file differently;
 //! - stb_vorbis's tables (window, twiddle factors, codebook sizes) come from
 //!   `sin`, `cos`, `exp`, `log` and `pow`, which the build renames to the
 //!   libm crate's (decode/codec.rs) instead of the platform's C maths;

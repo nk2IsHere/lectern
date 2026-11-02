@@ -1,9 +1,9 @@
 // A double's 32-bit words and scalbn, shared by the functions below.
 part of '../../libm.dart';
 
-// A double's two 32-bit words through views of one 8-byte buffer (perf: the
-// ByteData accessors with an explicit endianness were a call each in the
-// AOT code). Every target is little-endian: word 0 is the low half; a
+// A double's two 32-bit words through views of one 8-byte buffer, as the
+// ByteData accessors with an explicit endianness cost a call each in AOT
+// code. Every target is little-endian: word 0 is the low half; a
 // big-endian host would read the words swapped, so it is refused.
 final _f64 = Float64List(1);
 final _w32 = () {

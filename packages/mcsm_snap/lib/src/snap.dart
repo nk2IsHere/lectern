@@ -1,4 +1,4 @@
-// The snapshot object-graph codec (spec 2026-10-29-state-snapshots): a
+// The snapshot object-graph codec (formats/port/snapshot.md "Body"): a
 // binary stream of values in which every object is written once and named
 // by its index after that, so shared references and cycles come back as
 // they were. Classes are written by codecs ([SnapCodec]) that live in their

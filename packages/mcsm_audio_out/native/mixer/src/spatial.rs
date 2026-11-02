@@ -5,7 +5,8 @@ use std::f64::consts::PI;
 
 use crate::dmath::sin;
 
-/// FMOD_DSP_PAN_3D_ROLLOFF `rolloff` at distance `d` (fmod.dll 0x100fb120).
+/// FMOD_DSP_PAN_3D_ROLLOFF `rolloff` at distance `d` (formats/telltale/
+/// fmod-runtime.md "3D events", Rolloff).
 pub fn attenuation(rolloff: i64, d: f64, min: f64, max: f64) -> f64 {
     if min >= d {
         return 1.0;
@@ -39,7 +40,8 @@ pub fn attenuation(rolloff: i64, d: f64, min: f64, max: f64) -> f64 {
     }
 }
 
-/// The 3D extent in degrees at distance `d` (0x100eda40).
+/// The 3D extent in degrees at distance `d` (fmod-runtime.md "3D events",
+/// Extent).
 pub fn extent(mode: i64, d: f64, min: f64, size: f64, min_extent: f64) -> f64 {
     let from_size = |s: f64| {
         if s > 0.0 && s * 5.0 > d {
@@ -96,7 +98,8 @@ fn join(w1: f64, p1: (f64, f64), w2: f64, p2: (f64, f64)) -> (f64, f64) {
     }
 }
 
-/// A stereo source (0x100fcea0): ((L→left, L→right), (R→left, R→right)).
+/// A stereo source (fmod-runtime.md "3D events", Stereo source):
+/// ((L→left, L→right), (R→left, R→right)).
 pub fn stereo(direction: f64, extent: f64, rotation: f64) -> ((f64, f64), (f64, f64)) {
     let k = extent / 360.0;
     let rel = wrap(rotation - direction);

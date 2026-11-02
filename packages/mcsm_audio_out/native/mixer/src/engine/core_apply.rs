@@ -13,10 +13,12 @@ impl Core {
             }
             OP_SET_VOLUME => {
                 if let Some(e) = self.event(cx, c.id, true) {
-                    // 0x9e234b: a zero volume for a one-shot with less than
-                    // the tolerance left is dropped (engine.dart SetVolume);
-                    // before its first render a volume is the start volume
-                    // (0x9dab80 sets it before start()), never dropped.
+                    // A zero volume for a one-shot with less than the
+                    // tolerance left is dropped (engine.dart SetVolume);
+                    // before its first render a volume is the start volume,
+                    // never dropped (formats/telltale/sound-runtime.md "A zero
+                    // volume near the end is dropped", "A channel starts with
+                    // its volume").
                     if c.value.abs() <= 1e-6
                         && e.def.oneshot
                         && e.vol_prev.is_some()
@@ -116,11 +118,8 @@ impl Core {
     /// instance or a queued start can still play. Their sounds take
     /// waveforms as they go (a multi's next entry, a scatterer's spawn, a
     /// loop's next pass), and a start's sources are bound when it is posted,
-    /// up to 4,096 frames before it plays: a sound started in the last
-    /// frames before a scene change played with no samples (run
-    /// 20261023-230126: `no sample horse_gallop_steady_3` at the maze
-    /// exterior's open; footsteps, an enderman scream, a spider in other
-    /// runs). Streams stay bound.
+    /// up to 4,096 frames before it plays, so a sound started just before a
+    /// scene change keeps its samples. Streams stay bound.
     fn forget(&mut self, cx: &mut Cx, gen: i64) {
         let keep = &mut self.keep;
         keep.fill(false);

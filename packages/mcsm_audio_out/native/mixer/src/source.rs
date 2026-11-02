@@ -1,4 +1,4 @@
-//! Sample sources (spec R4, R8): the decoded-audio cache's entries and
+//! Sample sources: the decoded-audio cache's entries and
 //! streams, bound to the engine's waveform slots by the thread that posts a
 //! start, read by the render thread, freed by the collector.
 //!

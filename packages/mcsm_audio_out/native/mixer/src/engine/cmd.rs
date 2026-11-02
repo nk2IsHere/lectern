@@ -16,7 +16,7 @@ pub const OP_SET_SNAP_PARAM: i32 = 8;
 pub const OP_STOP_SNAPSHOT: i32 = 9;
 pub const OP_FORGET: i32 = 10;
 /// A waveform's source for its slot ([Cmd::id] the waveform), bound by the
-/// poster (spec R4).
+/// poster.
 pub const OP_BIND: i32 = 11;
 /// The event's position relative to the listener: [Cmd::value] azimuth
 /// (degrees), [Cmd::seek] distance (mcsm_audio `SetSpatial`).
@@ -26,7 +26,7 @@ pub const NAME: usize = 160;
 
 // ---------------------------------------------------------------- limits
 
-// The render never allocates or frees (spec R3): what it uses is built
+// The render never allocates or frees: what it uses is built
 // before it runs, FMOD-style — the mixer's buses and pools with the
 // engine, an event instance (its buses, effects, sound slots and the nested
 // events it can start) by the thread that posts its start. A full pool
@@ -129,7 +129,7 @@ pub struct Shared {
     pub streaming: bool,
     /// Real time: a streamed sound starts once its stream holds its start
     /// position (`stream_ready_at`); `MCSM_STREAM_HOLD=off` reads silence
-    /// until the feeder gets there, as before (A/B).
+    /// until the feeder gets there instead (for A/B checks).
     pub hold_streams: bool,
     /// Commands from any thread to the render thread.
     pub ring: ArrayQueue<Cmd>,

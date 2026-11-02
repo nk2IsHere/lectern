@@ -42,13 +42,10 @@ impl Drop for Reader {
 }
 
 /// The tap reader [rd] reads at [frame] (a stream). A playing sound keeps a
-/// tap of its own, as each FMOD stream instance has its own decoder: several
-/// sounds of one streamed waveform (a walla's layers, each at its own random
-/// start) shared taps by position and seeked each other's rings away, so all
-/// of them read silence for half a second (run 20261027-213511 at 3586.8 s:
-/// four layers of `townfairhall_crowd quiet confused murmuring_loop_mix`
-/// around 29.8 s). A jump the engine cued (stream_cue) moves the reader to
-/// the cued tap; with every tap owned, readers share by position as before.
+/// tap of its own, as each FMOD stream instance has its own decoder, so
+/// layers of one waveform at different positions don't seek each other's
+/// rings away. A jump the engine cued (stream_cue) moves the reader to the
+/// cued tap; with every tap owned, readers share by position.
 fn reader_tap(sh: &Shared, rd: &mut Reader, frame: i64) -> usize {
     let s = &rd.src;
     let v = &s.view;
@@ -142,11 +139,9 @@ fn stream_tap(sh: &Shared, s: &SrcRef, frame: i64) -> usize {
 
 /// Real time: a jump about to land at source frame [frame] of stream [s]
 /// gets a tap of its own with the ring there, so the read after the jump
-/// finds it decoded (FMOD prepares a transition's destination over its
-/// 0.48 s lookahead and plays the jump without a gap; the port's tap seeked
-/// at the jump and read ~1,026 frames of silence: run 20261023-230126 dump
-/// 1, the biome montage's music section change). Takes no allocation: the
-/// tap is opened by the service thread.
+/// finds it decoded, as FMOD prepares a transition's destination over its
+/// 0.48 s lookahead and plays the jump without a gap. Takes no allocation:
+/// the tap is opened by the service thread.
 pub(crate) fn stream_cue(sh: &Shared, s: &SrcRef, frame: i64) {
     if s.kind != Kind::Stream || (frame as f64) < 0.5 * s.rate() as f64 || frame >= s.frames() {
         return;
@@ -198,14 +193,10 @@ pub(crate) fn stream_cue(sh: &Shared, s: &SrcRef, frame: i64) {
     v.tused[t].store(g(&v.clock), Ordering::Relaxed);
 }
 
-/// Real time: whether stream source [s] can serve [frame] (and the block
-/// after it) now; when it can't, a tap is cued there (stream_cue) so it soon
-/// can. A sound that starts in a stream waits for this: FMOD 1.06 holds a
-/// stream that isn't ready (the oracle's streamed stinger: the timeline held
-/// ~0.2 s at its start, then the audio from its first sample), and a start
-/// offset past the stream's head (a loop's random start) read ~0.4 s of
-/// silence while the feeder sought there (run 20261027-213511: bursts of
-/// "audio stream underrun" as walla and ambience loops started).
+/// Real time: whether stream [s] can serve [frame] and the next block; if
+/// not, cues a tap there (stream_cue). A sound starting in a stream waits,
+/// as FMOD 1.06 holds a stream that isn't ready (formats/telltale/
+/// sound-runtime.md "Streamed sounds").
 pub(crate) fn stream_ready_at(sh: &Shared, rd: &mut Reader, frame: i64) -> bool {
     if rd.src.kind != Kind::Stream || !sh.hold_streams {
         return true;

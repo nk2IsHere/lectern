@@ -1,12 +1,11 @@
-//! The decoded-audio cache (docs/superpowers/specs/2026-10-15-audio-preload-
-//! design.md): whole-file decodes (in-memory bank waveforms, voice lines) to
-//! interleaved float32, keyed by path, process-wide. Any isolate may ask
-//! for a file ahead of need ([want]: the sim's preloader) or take it to play
-//! ([Held::acquire]: the render isolate, the mixer); the samples live
-//! outside the Dart heap, so neither the decode nor the data touch the heap
-//! the isolates share. Decodes run on low-priority threads. Entries nobody
-//! holds are dropped two scene changes after they were last wanted, or
-//! oldest first while the cache is over its budget.
+//! The decoded-audio cache: whole-file decodes (in-memory bank waveforms,
+//! voice lines) to interleaved float32, keyed by path, process-wide. Any
+//! isolate may ask for a file ahead of need ([want]: the sim's preloader) or
+//! take it to play ([Held::acquire]: the render isolate, the mixer); the
+//! samples live outside the Dart heap, so neither the decode nor the data
+//! touch the heap the isolates share. Decodes run on low-priority threads.
+//! Entries nobody holds are dropped two scene changes after they were last
+//! wanted, or oldest first while the cache is over its budget.
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicI32, Ordering};

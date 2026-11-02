@@ -128,10 +128,8 @@ impl Inst {
                 }
                 // A sound not entered yet (a new region or section the jump
                 // or the cursor reaches): its stream at the instrument's own
-                // start (one with a random start offset can't be foreseen).
-                // It had read ~1,000 frames of silence when the region began
-                // mid-file (the run's music section changes at 3199 s and
-                // 3381 s, ActionSus_139_C at 55.25 s and Milo_126_G at 60.95 s).
+                // start (one with a random start offset can't be foreseen),
+                // so a region that begins mid-file doesn't read silence.
                 let inst = &p.inst;
                 if inst.kind != INST_SINGLE
                     || inst.wave < 0

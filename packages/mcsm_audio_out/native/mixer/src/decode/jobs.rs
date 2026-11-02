@@ -1,7 +1,6 @@
-//! Background decodes (research/2026-10-13/REPORT-audio-loading.md §4): a
-//! waveform FMOD keeps in memory is decoded whole on a worker thread, never
-//! on the render thread; the render polls the job and the instrument starts
-//! once its data is there (FMOD 1.06's late start).
+//! Background decodes: a waveform FMOD keeps in memory is decoded whole on a
+//! worker thread, never on the render thread; the render polls the job and
+//! the instrument starts once its data is there (FMOD 1.06's late start).
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicI32, Ordering};
@@ -52,8 +51,8 @@ fn worker() {
                 q = WORK.wait(q).unwrap_or_else(|e| e.into_inner());
             }
         };
-        // A job its owner let go of before it ran is still decoded (as the
-        // C version did); its memory goes with the last reference.
+        // A job its owner let go of before it ran is still decoded; its
+        // memory goes with the last reference.
         match codec::decode_file(&job.path) {
             Some(p) => {
                 let _ = job.pcm.set(p);

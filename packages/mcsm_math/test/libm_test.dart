@@ -1,7 +1,6 @@
 // lib/libm.dart against the Rust libm crate the native mixer uses: the same
 // sweeps as mcsm_audio_out's native/mixer/src/dmath.rs libm_sweep_is_stable
-// and sim_sweep_is_stable, the same checksums
-// (docs/memory/decision-portable-float.md).
+// and sim_sweep_is_stable, the same checksums.
 import 'dart:typed_data';
 
 import 'package:mcsm_math/libm.dart' as libm;

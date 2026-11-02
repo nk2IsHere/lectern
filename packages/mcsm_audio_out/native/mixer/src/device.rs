@@ -1,4 +1,4 @@
-//! The output device (spec R5): the system's default output through `cpal`
+//! The output device: the system's default output through `cpal`
 //! (CoreAudio on macOS, WASAPI on Windows, ALSA on Linux), 48 kHz float32
 //! stereo, rendering inside its callback.
 //!

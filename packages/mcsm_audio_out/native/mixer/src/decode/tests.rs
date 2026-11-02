@@ -84,7 +84,7 @@ fn decoders_reject_garbage() {
 /// A prefetch asked for while the stream opens or once it is open is
 /// served as the whole decode's samples, with nothing read as silence (the
 /// test file is shorter than the ring, so this checks the bookkeeping, not
-/// the timing: the player's montage run checks that).
+/// the timing).
 #[test]
 #[cfg_attr(miri, ignore)]
 fn stream_prefetch_serves_the_decoded_samples() {

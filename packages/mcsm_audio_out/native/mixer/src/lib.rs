@@ -1,24 +1,22 @@
 //! mcsm_audio_out's native library: the decoders, the decoded-audio cache
-//! and streams ([decode]), and the audio mixer (docs/superpowers/specs/
-//! 2026-10-16-native-mixer-design.md): mcsm_audio's Dart render (event
-//! instances, voices, bus strips, DSPs, the Master Bank graph, snapshots) on
-//! a thread outside the Dart heap, driven by commands any isolate posts,
-//! rendering the same bits.
+//! and streams ([decode]), and the audio mixer: mcsm_audio's Dart render
+//! (event instances, voices, bus strips, DSPs, the Master Bank graph,
+//! snapshots) on a thread outside the Dart heap, driven by commands any
+//! isolate posts, rendering the same bits.
 //!
 //! Threads: posters (Dart isolates) bind sources and push commands; the
 //! render thread (the device's IO callback, or the caller in lockstep)
 //! drains them and renders; the service thread opens stream taps and frees
 //! what the render thread let go.
 //!
-//! Memory: the render allocates and frees nothing (spec R3) — what it uses
-//! is built before it runs (engine.rs's limits) and what it lets go goes to
+//! Memory: the render allocates and frees nothing — what it uses is built
+//! before it runs (engine/cmd.rs's limits) and what it lets go goes to
 //! the collector. Everything else uses the system allocator. Debug builds
 //! check the render: the global allocator is `assert_no_alloc`'s wrapper
 //! of the system's, and an allocation or free inside a render aborts.
 //!
 //! `unsafe` lives only at the FFI edge (the `extern "C"` functions here and
-//! in decode/ffi.rs, the decoders' calls, the macOS QoS call)
-//! (docs/memory/decision-native-rust.md).
+//! in decode/ffi.rs, the decoders' calls, the macOS QoS call).
 
 pub mod chorus;
 pub mod decode;
@@ -188,7 +186,7 @@ fn make_src(sh: &Shared, w: usize, gen: i64) -> SrcRef {
     SrcRef::new(s, &sh.garbage)
 }
 
-/// Binds waveform [w] for generation [gen] (spec R4): a new source unless
+/// Binds waveform [w] for generation [gen]: a new source unless
 /// it is bound to a stream or to this generation already. The render
 /// thread takes the binding from the ring (in posting order: the posters'
 /// lock is held).

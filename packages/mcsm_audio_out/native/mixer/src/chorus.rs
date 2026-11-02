@@ -1,7 +1,8 @@
 //! FMOD_DSP_TYPE_CHORUS as mcsm_audio's `Chorus` (lib/src/mixer/
-//! dsp_effects.dart) transcribes fmod.dll 1.06.02 (create 0x1005af50, reset
-//! 0x1005a6f0, read 0x1005a860), operation for operation: float32 where the
-//! exe uses SSE, the read position in double, the delay line in 16 bits.
+//! dsp_effects.dart) transcribes fmod.dll 1.06.02's create, reset and read
+//! (formats/telltale/fmod-runtime.md "14 chorus"), operation for operation:
+//! float32 where the exe uses SSE, the read position in double, the delay
+//! line in 16 bits.
 
 use crate::dmath::cos;
 use std::sync::OnceLock;
