@@ -5,8 +5,6 @@
     "apps/mcsm_player/lib/src/app/session.dart": 1041,
     "apps/mcsm_player/lib/src/binding/scene_binding.dart": 1050,
     "packages/mcsm_audio/test/bridge_test.dart": 1260,
-    "packages/mcsm_audio_out/native/mixer/src/dsp.rs": 1116,
-    "packages/mcsm_audio_out/native/mixer/src/engine.rs": 4869,
     "packages/mcsm_chore/lib/src/engine.dart": 1041,
     "packages/mcsm_chore/lib/src/mixer.dart": 1355,
     "packages/mcsm_chore/lib/src/slice_index.dart": 1372,
@@ -21,10 +19,8 @@
     "packages/mcsm_look/lib/src/scene_look.dart": 1159,
     "packages/mcsm_look_scene/lib/src/look_binding.dart": 1079,
     "packages/mcsm_look_scene/lib/src/shadows.dart": 1166,
-    "packages/mcsm_math/lib/libm.dart": 1083,
     "packages/mcsm_runtime/lib/src/property_store.dart": 1309,
     "packages/mcsm_runtime/lib/src/runtime.dart": 1030,
-    "packages/mcsm_snap/lib/src/snap.dart": 1462,
     "tools/gpu_smoke/lib/mcsm7.dart": 1239,
     "tools/mcsm/lib/src/slice_job.dart": 1181
   },
@@ -50,11 +46,6 @@
       "history": 11,
       "long-comment": 1,
       "exe-address": 3
-    },
-    "packages/mcsm_audio_out/native/mixer": {
-      "history": 12,
-      "exe-address": 7,
-      "long-comment": 1
     },
     "packages/mcsm_cargo": {
       "long-comment": 1,
@@ -103,9 +94,6 @@
     "packages/mcsm_lua_native/native": {
       "history": 1
     },
-    "packages/mcsm_math": {
-      "history": 2
-    },
     "packages/mcsm_pad": {
       "history": 2
     },
@@ -124,9 +112,6 @@
     },
     "packages/mcsm_slice_scene": {
       "exe-address": 3,
-      "history": 2
-    },
-    "packages/mcsm_snap": {
       "history": 2
     },
     "packages/telltale": {
