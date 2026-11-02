@@ -1,0 +1,18 @@
+---
+id: Q-ep105-light-shaft-fold-seam
+title: Light shafts show a bright seam where their folded ribbon turns toward the camera
+where: Ep105 adv_jungleFortress, overlapping light shafts
+kind: faithful
+added: 2026-10-29
+evidence: [ORACLE ep105 adv_jungleFortress light shafts]
+---
+
+**Shipped behaviour.**
+The shafts (`obj_sunbeamJungleFortressA`, alpha mode 8 additive) are a folded ribbon of quads.
+Where the ribbon folds toward the camera it shows a thin bright seam.
+
+**Evidence.**
+Exe harness camera shot from the reported camera: the exe draws the same seam.
+
+**Patch idea.**
+Soften the fold (fade sets by view angle) or rebuild the shaft mesh without the fold.

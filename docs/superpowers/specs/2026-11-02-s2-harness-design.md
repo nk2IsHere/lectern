@@ -1,10 +1,11 @@
-# S2 exe harness (S2b): read and control the real Minecraft2.exe by script — design
+# S2 exe harness (S2b): read and control the real Minecraft2.exe by script
 
-> Status 2026-11-02: built on branch `fix-s2b` (agent s2b) under the approved S2 roadmap ([decision-s2-roadmap](../../memory/decision-s2-roadmap.md)); rulings made under feedback-autonomy. Results at the end.
+Status: built 2026-11-02 under the approved [S2 roadmap](2026-11-02-s2-roadmap-proposal.md); rulings made without check-ins. Results at the end.
+How to use it: docs/areas/oracle.md and `tools/oracle/harness/README.md` ("S2").
 
 ## Why
 
-S2c (playback), S2d (the look), S2e (audio) and S2h (Enlighten) all need the shipped S2 game as a scriptable reference, as S1's harness ([2026-10-23 design](2026-10-23-exe-harness-design.md)) is for S1. The S2 survey got Minecraft2.exe running under Wine 11 + DXVK 3.1.1 on the workstation; it is a 64-bit D3D11 build, so S1's 32-bit d3d9 proxy can't load into it.
+S2c (playback), S2d (the look), S2e (audio) and S2h (Enlighten) all need the shipped S2 game as a scriptable reference, as S1's harness ([2026-10-23 design](2026-10-23-exe-harness-design.md)) is for S1. The S2 survey got Minecraft2.exe running under Wine 11 + DXVK 3.1.1 on the Linux workstation; it is a 64-bit D3D11 build, so S1's 32-bit d3d9 proxy can't load into it.
 
 ## Goal
 
@@ -67,8 +68,8 @@ S2 picks visible things at random and seeds from the clock:
 ### R9. Infrastructure
 
 - `tools/oracle/wine/season2/`: `wine-oracle-s2.sh` (setup/start/stop/status/recover/pid/xvfb, run on the workstation) and Mac wrappers `setup.sh`, `start.sh`, `stop.sh`, `status.sh`, `recover.sh`, `deploy.sh` (build + copy the DLL by rename).
-- Workstation `$MCSM_WS_ROOT/agents/winecle-s2/` (the survey's prefix, moved): game `C:\mcsm\s2` (exe and DLLs copied, Archives linked to `$MCSM_WS_ROOT/s2/Archives`), Xvfb `:90`, harness port 7890, logs; never S1's `:77–:79` or prefixes.
-- `data/work/coordinator/winelock.sh --s2 <name> <cmd…>`: the fourth slot (lock `wine-s2.lock`), exports `MCSM_ORACLE=wine MCSM_SEASON=2`.
+- On the workstation, a Wine prefix of its own (`MCSM_WINE_S2_DIR`, default under `$MCSM_WS_ROOT`): game `C:\mcsm\s2` (exe and DLLs copied, Archives linked to the S2 install), Xvfb `:90`, harness port 7890, logs; never S1's `:77–:79` displays or prefixes.
+- The coordinator's Wine lock, `winelock.sh --s2 <name> <cmd…>`: the fourth slot (lock `wine-s2.lock`), exports `MCSM_ORACLE=wine MCSM_SEASON=2`.
 - `harness.dart --season=2` / `MCSM_SEASON=2`: port 7890, the S2 directory and script; everything else unchanged.
 - `every {code}`: Lua run after every frame across state resets (S1 has no equivalent yet).
 
@@ -78,11 +79,11 @@ From a cold start: debug-start adv_orderHallTreasureRoom201, step it at 1/30 s a
 
 ## Results (2026-11-02)
 
-Evidence: `data/evidence/s2b/` (frames/summary.txt and the per-frame md5 lists, frames/residue/, choice/, state/, restart-times.txt); scripts: `tools/oracle/harness/season2/scripts/`.
+Scripts: `tools/oracle/harness/season2/scripts/`. Evidence (per-frame md5 lists, residue images, state dumps, restart times) stays local [ORACLE ep201 adv_orderHallTreasureRoom201].
 
-1. **Frame-exact.** A state change made between frames shows in the very next capture, and every capture equals the held frame's later re-render byte for byte (`sync-test.txt`: the scene hidden before frame A+2 → that capture is black; frames/residue/sync-test-scene-hidden.png).
-2. **Determinism, frames** (`treasure-frames.txt`: restart, debug start, align on cs_Enter_1 = 1 s, hold 4 s, capture; final build, workstation load ~26): **1/30 s, three cold launches × 150 frames: 150/150 byte-identical** in both pairs; **1/60 s, three launches × 300 frames: 297/300 and 298/300**, the rest at the same moments (indices 230, 247, 278) and small (26–60 pixels; one frame up to 19 levels, the others 1 level). Frame counters differ between launches (a load takes a different number of frames); chore times are equal in every frame, as in S1.
-   - The exe's own picture changes from launch to launch in three places, all measured: (a) the debug start shows two coplanar banner agents (obj_bannersEllie201 and obj_bannersMagnus201 at (−13, 2, −15), both visible) and whichever draws first wins, also as blue slivers at the banners' edges; the script hides and moves Ellie's after its first frame (this save chose Magnus); hooking FMOD from the launch, or hiding it earlier, flipped the race again in some launches (summary.txt); (b) the engine's save indicator (a chest with an arrow) after an autosave, on the wall clock: the script holds 4 s; (c) faces and edges while characters talk: the 14–19 s window (Jesse, Olivia, Axel) gave 142–143/150 byte-identical, the rest ≤ 90 pixels (residue/w30-*.png; not traced: lip sync following FMOD's wall clock would explain it).
+1. **Frame-exact.** A state change made between frames shows in the very next capture, and every capture equals the held frame's later re-render byte for byte (`sync-test.txt`: the scene hidden before frame A+2 → that capture is black).
+2. **Determinism, frames** (`treasure-frames.txt`: restart, debug start, align on cs_Enter_1 = 1 s, hold 4 s, capture; final build, host load ~26): **1/30 s, three cold launches × 150 frames: 150/150 byte-identical** in both pairs; **1/60 s, three launches × 300 frames: 297/300 and 298/300**, the rest at the same moments (indices 230, 247, 278) and small (26–60 pixels; one frame up to 19 levels, the others 1 level). Frame counters differ between launches (a load takes a different number of frames); chore times are equal in every frame, as in S1.
+   - The exe's own picture changes from launch to launch in three places, all measured: (a) the debug start shows two coplanar banner agents (obj_bannersEllie201 and obj_bannersMagnus201 at (−13, 2, −15), both visible) and whichever draws first wins, also as blue slivers at the banners' edges; the script hides and moves Ellie's after its first frame (this save chose Magnus); hooking FMOD from the launch, or hiding it earlier, flipped the race again in some launches; (b) the engine's save indicator (a chest with an arrow) after an autosave, on the wall clock: the script holds 4 s; (c) faces and edges while characters talk: the 14–19 s window (Jesse, Olivia, Axel) gave 142–143/150 byte-identical, the rest ≤ 90 pixels (not traced: lip sync following FMOD's wall clock would explain it).
 3. **Determinism, state** (`treasure-state.txt`, no scene edits): two launches at cs_Enter_1 = 1 s and 3 s: 456/456 agents (world position, rotation, hidden) and 43/43, 42/42 controllers (chore, time, length, contribution, …) identical, same camera and dialog node.
-4. **State, dialog, input, events** (`treasure-choice.txt`, `choice/`): Jesse and Lukas world transforms; 21 playing chores on them with times (env_orderHallTreasureRoom_intro_cs_Enter_6 at 0.167 of 8.917 s, the blocker, idles, faces, look-ats); the first timed choice 34 game-seconds after the debug start: "Anything for a good story." / "Better to be truthful." / "It's your call, Lukas." / "..." (default, button 4); `click ui_dialog_mouse2` once Dialog.imap is active picked "Better to be truthful." (lastChoice 2), then Jesse: "I dunno, Lukas. If there's one thing our adventures taught me, it's better to just be truthful. …"; events: 268 chore_start, 83 chore_end, 36 sound (GUIDs), 7 line_start, scene open/close.
-5. **Times:** restart 3.5–4.2 s to an advancing frame (S1: ~2 s); debug start 7 s; the 150-frame 1/30 script 33 s end to end on a quiet workstation (55 s at load 26), the 300-frame 1/60 one 55 s (93 s).
+4. **State, dialog, input, events** (`treasure-choice.txt`): Jesse and Lukas world transforms; 21 playing chores on them with times (env_orderHallTreasureRoom_intro_cs_Enter_6 at 0.167 of 8.917 s, the blocker, idles, faces, look-ats); the first timed choice 34 game-seconds after the debug start: "Anything for a good story." / "Better to be truthful." / "It's your call, Lukas." / "..." (default, button 4); `click ui_dialog_mouse2` once Dialog.imap is active picked "Better to be truthful." (lastChoice 2), then Jesse: "I dunno, Lukas. If there's one thing our adventures taught me, it's better to just be truthful. …"; events: 268 chore_start, 83 chore_end, 36 sound (GUIDs), 7 line_start, scene open/close.
+5. **Times:** restart 3.5–4.2 s to an advancing frame (S1: ~2 s); debug start 7 s; the 150-frame 1/30 script 33 s end to end on a quiet host (55 s at load 26), the 300-frame 1/60 one 55 s (93 s).

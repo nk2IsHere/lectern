@@ -1,5 +1,5 @@
-import sys
-sys.path.insert(0,'/private/tmp/claude-502/-Users-nk2-Desktop-mcsm/bc65cfaa-bea6-4d67-8469-aa97361ba80c/scratchpad/research-visual/scripts')
+import sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rd import R
 import hdr
 def parse_tex(path=None,data=None):

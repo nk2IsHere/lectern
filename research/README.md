@@ -1,0 +1,25 @@
+# research
+
+Scripts that a documented fact or a test depends on, kept so the fact can be checked again.
+Each investigation directory has a README: the question, the answer, the docs section it fed and how to run it.
+
+Rules:
+- A directory stays only while a fact in `docs/formats/` or a test cites one of its scripts; the investigation notes themselves are not kept here, and the story of a finding goes in its commit message.
+- Scripts read game data, disassembly and outputs from `$MCSM_DATA` (or the repo's gitignored `data/`) and print or write there; nothing derived from the games is committed.
+- Tests call `mcsmPath('research/…')`: that resolves under `$MCSM_DATA` (the gitignored research data: disassembly, dumps, decrypted chunks), not to this directory.
+- New investigations: `research/<yyyy-mm-dd>/<topic>/` with a README of at most 60 lines.
+
+| directory | what it checks | docs |
+|---|---|---|
+| [2026-10-10/audio](2026-10-10/audio/README.md) | FMOD Studio 1.x bank event model, strings bank, Vorbis setup rates | formats/fmod-bank.md, formats/audio.md |
+| [2026-10-10/sp2h](2026-10-10/sp2h/README.md) | GameApp.exe's resource-set order against our VFS | formats/lua-and-resdesc.md |
+| [2026-10-10/sp3d/oracle](2026-10-10/sp3d/oracle/README.md) | the game's FMOD 1.06 as a reference renderer | formats/fmod-bank.md, formats/audio.md |
+| [2026-10-10/sp3e](2026-10-10/sp3e/README.md) | light probes and the camera Light Composer | formats/visual.md |
+| [2026-10-10/sp3e2](2026-10-10/sp3e2/README.md) | the specular band fit | formats/visual.md |
+| [2026-10-10/visual](2026-10-10/visual/README.md) | S2 T3Texture layout; PE reader | formats/visual.md, formats/lua-runtime.md |
+| [2026-10-12/sp4](2026-10-12/sp4/README.md) | the reference Lua 5.2.3-float build, snippet corpus, exe Lua libraries | formats/lua-runtime.md |
+| [2026-10-14/postfx](2026-10-14/postfx/README.md) | scene post colour (FX_PostColor, FX Color) | formats/visual.md |
+| [2026-10-18/fmod-leftovers](2026-10-18/fmod-leftovers/README.md) | FMOD polyphony, property 9, scatterer pitch | formats/fmod-bank.md |
+| [2026-10-18/session-oracle](2026-10-18/session-oracle/README.md) | a capture's audio session through FMOD 1.06 | formats/fmod-bank.md |
+| [2026-11-02/s2h1](2026-11-02/s2h1/README.md) | S2 Enlighten data and the exe's per-frame GI | formats/enlighten.md |
+| [2026-11-02/s2survey](2026-11-02/s2survey/README.md) | S2 survey probes: Lua, meta classes, dlogs, textures | formats/lua-and-resdesc.md, metastream-and-files.md, narrative.md, visual.md |

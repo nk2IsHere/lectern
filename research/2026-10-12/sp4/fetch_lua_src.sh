@@ -3,9 +3,9 @@
 # (build_ref_lua.sh) onto the data drive, checked against lua.org's published checksums.
 # Not vendored in the repo.
 #
-# usage: sh fetch_lua_src.sh [destdir]   (default /Volumes/external/mcsm-data/reference)
+# usage: sh fetch_lua_src.sh [destdir]   (default $MCSM_DATA/reference, else data/reference)
 set -eu
-DEST=${1:-/Volumes/external/mcsm-data/reference}
+DEST=${1:-${MCSM_DATA:-data}/reference}
 mkdir -p "$DEST"
 cd "$DEST"
 [ -f lua-5.2.3.tar.gz ] || curl -fsSL https://www.lua.org/ftp/lua-5.2.3.tar.gz -o lua-5.2.3.tar.gz

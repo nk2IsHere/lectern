@@ -6,10 +6,10 @@
 set -e
 repo=${0:A:h:h:h:h:h}
 cx=/Applications/CrossOver.app/Contents/SharedSupport/CrossOver/bin
-export CX_BOTTLE_PATH=/Volumes/mcsm-toolchain/bottles
+export CX_BOTTLE_PATH=${CX_BOTTLE_PATH:-/Volumes/mcsm-toolchain/bottles}
 bottle=mcsm-fmod
 root=$CX_BOTTLE_PATH/$bottle/drive_c/mcsm
-cache=/Volumes/external/mcsm-data/research/2026-10-10/sp3d/oracle
+cache=${MCSM_DATA:-$repo/data}/research/2026-10-10/sp3d/oracle
 py=python-3.11.9-embed-win32.zip
 
 [[ -d $CX_BOTTLE_PATH/$bottle ]] || $cx/cxbottle --bottle $bottle --create --template win10_64 \

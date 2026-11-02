@@ -1,47 +1,43 @@
 # Frame history and issue review (player debug tools)
 
-User request, 2026-10-21: "in debug view i'd really like to be able to rewind some frames before current (some issues appear for split second and im not fast enough to catch them) and mark them with issues right in the view, maybe even with a 'drawing/pointing' tool. this will simplify our efforts in reproduction of them."
+Status: decided and built 2026-10-21; in use.
 
-User decisions: a frame ring for instant scrubbing plus exact replay for full quality (not replay-only, not a full-resolution ring). The coordinator builds it.
+## Decision
 
-## R1. Frame history (always on)
+Play-testers need to catch artefacts that last a split second and mark them in the view, so a fix can reproduce them.
+Decided 2026-10-21: a GPU ring of recently shown frames for instant scrubbing, plus the exact route replay for full-quality re-renders of a marked frame.
+- Rejected: replay only (too slow to find the frame); a full-resolution ring (memory).
 
-- The player keeps the last **3 s** of shown frames in a GPU ring (`--history=<seconds>`, `0` turns it off). Each entry is one shown frame: the 3D image and every UI scene drawn over it, composited and downscaled to **640×360** (16:9, RGBA8, ~0.9 MB). The ring holds up to 120 entries per second, because the player draws a new frame on every display refresh (120 Hz on the user's ProMotion screen). So 3 s is at most 360 entries, ~330 MB, with textures made as the ring fills (~170 MB at 60 fps). A first version kept 180 entries at 800×450, which covered only ~1.5 s at 120 fps.
-- Composited on the GPU right after the frame renders: a blit of the 3D swapchain image (flutter_scene's FullscreenVertex + CopyFragment, linear filtering), then each UI scene's image blended over it in draw order. There is no read-back and no CPU work beyond encoding a few draws, so nothing is added to the UI thread's budget beyond ~0.1 ms.
-- Only new frames are kept. A paced or held frame (flutter_scene re-presenting the last image, a RenderDelay hold) and frames while debug-paused or reviewing add nothing, so repeats don't push real frames out.
-- Each entry records its game time, game frame number, wall time, and the shown 3D scene.
+## Current design
 
-## R2. Review mode (F7)
+**The ring** (`apps/mcsm_player/lib/src/app/debug/frame_history.dart`):
+- Always on; keeps the last 3 s of shown frames (`--history=<s>`, `0` turns it off).
+- Up to 120 entries a second, because the player draws a new frame on every display refresh.
+- Each entry is the 3D image with every UI scene blended over it, downscaled to 640×360 RGBA8 (~0.9 MB), composited on the GPU right after the render; nothing is read back while playing.
+- Textures are made as the ring fills (~330 MB at most).
+- Only new frames go in: repeats (paced or held frames), paused frames and frames during the review are skipped.
+- Each entry records game time, game frame, wall time and the shown 3D scene.
+- Cost: paint.overlay +0.02–0.03 ms.
 
-- **F7**, or the panel's "Review last frames (F7)", pauses the game (with its audio) and opens the review over the game view. The ring stops recording.
-- It shows one ring entry, scaled into the 16:9 viewport, with a bar holding:
-  - a scrubber over the entries;
-  - the entry's game time and how far before the pause it was (e.g. `t 182.40 s (−0.63 s, frame 10945)`);
-  - frame steps: ←/→ one frame, Shift+←/→ ten.
-- **Tools** (bar buttons, or keys 1–4): **point** (click: a numbered marker), **arrow** (drag), **pen** (freehand), **box** (drag). Plus a **note** text field. Undo is Cmd/Ctrl+Z, and "clear" empties the current frame's marks.
-- Marks belong to the frame they're drawn on, so several frames of one issue can be marked. A small dot on the scrubber shows which frames have marks.
-- **Save issue** (button, or Cmd/Ctrl+S) writes the issue (R3), shows the folder, and resumes the game. **Esc** closes without saving and resumes.
+**The review** (F7, or the panel's "Review last frames (F7)"; `review_view.dart`):
+- Pauses the game and its audio, stops the ring, shows one entry in the 16:9 viewport.
+- Scrub with the strip, ←/→ one frame, Shift ten.
+- Mark with point, arrow, pen or box (keys 1–4), add a note, undo with Cmd/Ctrl+Z; marks belong to the frame they're drawn on.
+- While it is open, keys and clicks don't reach the game.
+- Save (Cmd/Ctrl+S) writes the issue and resumes; Esc closes without saving.
 
-## R3. The issue on disk
+**The issue on disk** (`issue.dart`), inside the usual F12 dump `dumps/<n>/`:
+- `issue.json`: the note and, per marked frame, game time, frame, wall time, offset from the pause and marks (`{tool, points, label}`, points as 0–1 fractions of the 16:9 frame).
+- `frame_<n>.png` and `frame_<n>.marked.png` per marked frame.
+- README lines that re-render each marked frame at full quality (`--route=… --start-at=t:… --capture=<dir> --at=<t>`) and write its state (`--dump-at=<t>`) by exact replay on the same build and slice.
 
-`dumps/<n>/`, through the existing F12 dump (`state.json` at the pause, `route.jsonl`, the screenshot), plus:
-- `issue.json`: the note; the ring's size; and per marked frame its game time, frame, wall time, offset from the pause, and marks. Marks are `{tool, points: [[x, y], …], label}`, with x and y as 0–1 fractions of the 16:9 frame, so they map onto a full-resolution re-render.
-- `frame_<frame>.png` (the ring entry) and `frame_<frame>.marked.png` (with the marks drawn) for each marked frame.
-- `README`: the existing reproduce line, plus per marked frame:
-  - `--route=… --start-at=t:<t−3> --capture=<dir> --at=<t>` re-renders that exact frame at full quality;
-  - `--dump-at=<t>` writes the game state of that frame.
+**Checks:** `--review-at=<t>[:save]` opens the review unattended (`:save` marks the frame 10 back and saves); unit tests cover the ring's indexing, marks and the issue files; captures stay byte-identical (the ring only reads shown images).
 
-The replay is exact on the build and slice that recorded it ([[status-debug-tools]]).
+The later `--catch=on` mode reads back the ring's frames and the window's own surface to flag one-frame glitches that happen only in compositing.
 
-## R4. Tests and checks
+Out of scope: rewinding game state (the replay does that), video export.
 
-- Unit tests:
-  - the ring's indexing: wrap-around, the newest-first order, skipping repeats;
-  - marks: serialization round trip, normalized coordinates against the viewport;
-  - `issue.json` and README content.
-- `--review-at=<t>[:save]` opens the review by itself at game time t, for an unattended end-to-end check. With `:save` it places a test mark on the frame 10 back and saves.
-- An unattended real-time run must show the review frames correct and the saved files right. Captures stay byte-identical, since the ring only reads the shown images. The per-frame cost of the ring is measured with measure.sh.
+## Links
 
-## Out of scope
-
-Rewinding the game state itself (that's the exact replay's job). Video export. Marks on the F6 recorder's PNGs.
+- docs/areas/player.md (debug tools, F1 panel, F7, `--catch`)
+- docs/areas/testing.md (routes and exact replay)

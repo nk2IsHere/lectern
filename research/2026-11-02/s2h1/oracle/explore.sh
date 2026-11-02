@@ -1,7 +1,7 @@
 #!/bin/zsh
 # First look at adv_beaconTownOutskirts in the S2 oracle: debug start, lights, state.
 # Run under: data/work/coordinator/winelock.sh --s2 s2h1 explore.sh
-cd /Users/nk2/Desktop/mcsm
+cd ${0:A:h:h:h:h:h}
 source tools/toolchain/env.sh >/dev/null 2>&1
 H=(dart tools/oracle/harness.dart)
 D=${0:A:h}

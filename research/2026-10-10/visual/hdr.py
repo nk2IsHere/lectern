@@ -1,5 +1,6 @@
 import sys, struct, json
-SUM='/Volumes/external/mcsm-data/catalog/%s/summary.json'
+import os
+SUM=os.environ.get('MCSM_DATA', 'data') + '/catalog/%s/summary.json'
 names={}
 # build hash->name map using crc64 of lowercase name
 POLY=0x42F0E1EBA9EA3693

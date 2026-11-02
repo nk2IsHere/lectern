@@ -1,6 +1,9 @@
-# S2h: Enlighten real-time GI from Minecraft2.exe — design
+# S2h: Enlighten real-time GI from Minecraft2.exe
 
-> Status 2026-11-02: phase 1 (research and design) done on branch `fix-s2h1` (agent s2h1). The S2 roadmap is approved ([decision-s2-roadmap](../../memory/decision-s2-roadmap.md), row S2h, Q1 "reimplement"), so this spec needs no sign-off; it raises no product question (see the end). Format and traced facts: [docs/formats/enlighten.md](../../formats/enlighten.md). Evidence: `data/evidence/s2h1/`. Tools: `research/2026-11-02/s2h1/`.
+Status: phase 1 (research and design) done 2026-11-02; the implementation phases are in progress (docs/areas/s2.md).
+The approved [S2 roadmap](2026-11-02-s2-roadmap-proposal.md) decided to reimplement the solver (row S2h, Q1), so this spec raises no product question (see the end).
+Format and traced facts: [docs/formats/enlighten.md](../../formats/enlighten.md).
+Tools: [`research/2026-11-02/s2h1/`](../../../research/2026-11-02/s2h1/).
 
 ## What the exe does (summary of phase 1)
 
@@ -38,7 +41,7 @@ Season 2 compiles Geomerics' **Enlighten 3.05** SDK into Minecraft2.exe and ship
 2. Hand them to the S2 look (S2d) the way the exe's shaders consume them.
 3. Fidelity target: the exe's output bytes, given the same inputs. Frames are judged by the D1 standard (registration against oracle frames, plus Enlighten on/off difference images).
 
-Not goals: a precompute (baking new `.enl` data). Without one, geometry edited in a future editor cannot get Enlighten GI; that is a separate project if ever wanted ([goal-editor](../../memory/goal-editor.md)).
+Not goals: a precompute (baking new `.enl` data). Without one, geometry edited in a future editor cannot get Enlighten GI; that is a separate project if ever wanted (the editor goal, docs/memory/goals.md).
 
 ## Rulings
 
@@ -46,15 +49,15 @@ Not goals: a precompute (baking new `.enl` data). Without one, geometry edited i
 
 - The exe's solver is CPU code: SSE kernels on its job threads, with denormals flushed.
 - The work per frame is large. Rival Town's big system has 10,072 clusters and 146,608 output texels, and the solve is a sparse matrix-vector product over the GESG tables. Every system is solved every frame.
-- That is per-frame number crunching outside the Dart heap: **Rust** ([decision-native-rust](../../memory/decision-native-rust.md)).
+- That is per-frame number crunching outside the Dart heap: **Rust** (docs/memory/decisions.md: native code in Rust).
 - Crate and package:
   - The crate is `packages/mcsm_enlighten/native`, built by the package's Dart build hook through `mcsm_cargo`, like the mixer.
   - The Dart side `packages/mcsm_enlighten` holds the API, slice loading and the parity tools.
 - Arithmetic:
   - f32, in the exe's operation order where the trace shows it.
-  - No FMA contraction; the `libm` crate for any transcendental ([decision-portable-float](../../memory/decision-portable-float.md)).
+  - No FMA contraction; the `libm` crate for any transcendental (docs/memory/decisions.md: portable float).
   - Denormals flushed to zero in software where the kernels need it (FTZ/DAZ is set around the solve, 0x140b17299).
-  - **No emulation of approximate SSE instructions** (`rcpps`/`rsqrtps`) or other CPU-specific bit patterns: plain IEEE float maths (division, `sqrt`) is the model (user, 2026-11-02, [feedback-middleware-math](../../memory/feedback-middleware-math.md)).
+  - **No emulation of approximate SSE instructions** (`rcpps`/`rsqrtps`) or other CPU-specific bit patterns: plain IEEE float maths (division, `sqrt`) is the model (decided 2026-11-02; docs/memory/rules.md, middleware maths).
 - `unsafe` only at the FFI edge; the solve allocates nothing per frame. Buffers are sized at system load from the exe's Calc*Size functions.
 
 ### R2. Data flow: slice → loader → per-frame solve → look
@@ -88,7 +91,7 @@ slicer (S2a toolchain)                runtime (player)
 
 ### R3. Slice format: the blobs as shipped plus a typed-JSON mirror of what we decoded
 
-Following [D3 of the SP2 converters](../../memory/decision-sp2-converters.md) (typed-JSON mirror), each scene gets `enlighten/<scene>/`:
+Following D3 of the [SP2 converters](2026-10-10-slice-converters-design.md) (typed-JSON mirror), each scene gets `enlighten/<scene>/`:
 
 - `manifest.json`:
   - `EnlightenData` (signature, name);
@@ -113,7 +116,7 @@ The SDK's public manuals describe its concepts. The exact Telltale side has to c
 - the 0.9 bounce constant;
 - the duster visibility.
 
-Each stage is checked against oracle dumps before the next is built (R6). Public Enlighten material stays reference only ([decision-prior-art-as-reference](../../memory/decision-prior-art-as-reference.md)).
+Each stage is checked against oracle dumps before the next is built (R6). Public Enlighten material stays reference only (docs/memory/decisions.md: prior art as reference).
 
 ### R5. Visibility for shadowed lights is a GPU pass in the port too
 
@@ -141,10 +144,10 @@ Phases E2–E4 extend the dumps:
 | Test | What | Pass |
 |---|---|---|
 | T1 load | Rust loader on all 30 `.enl` | every field equals `enl_reader.py`; the exe's validators pass |
-| T2 stages | each stage fed the exe's inputs of the same frame: lights + visibility → input lighting (incl. bounce from frame N−1); input lighting of the system and its dependencies → output RGBM; output → bounce | **within tolerance** of the exe's dumps (plain float maths; RGBM outputs within a few 8-bit levels, no structural differences), in `adv_rivalTown` (lit), `adv_beaconTownOutskirts` (zero; and the 10-frame convergence after `light_ENV_D_Key`'s Enlighten Intensity is set to 1, `data/evidence/s2h1/oracle/gdb6`) and one probe-set scene (adv_caveWonders) |
+| T2 stages | each stage fed the exe's inputs of the same frame: lights + visibility → input lighting (incl. bounce from frame N−1); input lighting of the system and its dependencies → output RGBM; output → bounce | **within tolerance** of the exe's dumps (plain float maths; RGBM outputs within a few 8-bit levels, no structural differences), in `adv_rivalTown` (lit), `adv_beaconTownOutskirts` (zero; and the 10-frame convergence after `light_ENV_D_Key`'s Enlighten Intensity is set to 1) and one probe-set scene (adv_caveWonders) |
 | T3 chain | the whole per-frame chain from scene load with our own gather and visibility | outputs within the same tolerance over a dumped sequence (≥ 30 frames) in the T2 scenes and one moving-light scene (a carried torch or adv_underneathTower's lightning) |
-| T4 frames | the S2 look with Enlighten (needs S2d) | D1-standard registration against oracle frames, and our Enlighten on/off difference image against the exe's (`RenderEnlighten(false)`, e.g. `s2/frames/s6/sbs_rivaltown_on_off_diff.png`), in Rival Town and adv_caveWonders; Outskirts' frames equal with Enlighten on and off, as in the exe |
-| T5 cost | the largest scenes' solve on the M2 Pro | fits the 60 fps target ([goal-60fps](../../memory/goal-60fps.md)) off the UI thread: under 4 ms of worker time per frame |
+| T4 frames | the S2 look with Enlighten (needs S2d) | D1-standard registration against oracle frames, and our Enlighten on/off difference image against the exe's (`RenderEnlighten(false)`), in Rival Town and adv_caveWonders; Outskirts' frames equal with Enlighten on and off, as in the exe |
+| T5 cost | the largest scenes' solve on the reference Mac (M2 Pro) | fits the 60 fps target (docs/memory/goals.md) off the UI thread: under 4 ms of worker time per frame |
 
 The roadmap's acceptance row named beaconTownOutskirts "lit as the oracle, including lights changing in play". Its runtime output is zero, so it passes trivially. The real checks move to Rival Town (same episode) and to the scenes with moving lights; Outskirts keeps its sun experiment (T2) as the convergence test.
 
@@ -163,7 +166,7 @@ Order: E1 → E2 → E3 → E4. E5 can start after E3's first output within tole
 
 ## Risks and open questions (technical, for the phases)
 
-1. **Approximate SSE instructions** in the kernels: settled by the user (2026-11-02) — not emulated; plain float maths, matched within tolerance ([feedback-middleware-math](../../memory/feedback-middleware-math.md)).
+1. **Approximate SSE instructions** in the kernels: decided 2026-11-02: not emulated; plain float maths, matched within tolerance.
 2. **Frame alignment:** whether a frame renders its own solve. The update maps the texture for the same frame's jobs, but the render thread's wait on the jobs is not traced (E5).
 3. **Duster visibility exactness** depends on shadow maps matching the exe's (S2d). Until then T3 uses fed-in visibility for shadowed lights.
 4. **The four system name Symbols** are not resolved to strings. They need not be: meshes carry the same Symbols.

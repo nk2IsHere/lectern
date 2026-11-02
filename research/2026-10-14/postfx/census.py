@@ -1,6 +1,7 @@
 """Census of scene-level post/FX/colour keys over the Ep101 slice's scene agents."""
 import json, re, sys
-SL = '/Volumes/external/mcsm-data/converted/s1/slices/ep101/'
+import os
+SL = os.environ.get('MCSM_DATA', 'data') + '/converted/s1/slices/ep101/'
 m = json.load(open(SL + 'manifest.json'))
 sym = json.load(open(SL + 'symbols.json'))
 PAT = re.compile(r'^(FX |After Effects|Glow Clear|LightEnv Background|HDR|Exposure|Frame Buffer|Specular .*Multiplier|Fog |Ambient Color|Shadow Color|Brightness|Gamma)', re.I)

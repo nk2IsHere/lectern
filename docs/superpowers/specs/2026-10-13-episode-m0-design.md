@@ -1,94 +1,44 @@
-# Episode 1, milestone M0: the multi-scene foundation — design
+# Episode milestone M0: the multi-scene foundation
 
-2026-10-13. Requested by the user: "after the montage and last qte we should load next scene really and start working towards running the whole episode". Research: `research/2026-10-13/REPORT-episode.md` (scene chain, ForestStage, the whole-episode slice trial, transitions, milestones) and `REPORT-sp4g-pigsearch.md`.
+Status: decided 2026-10-13; built 2026-10-13/14 (M0a data and identity, M0b player scene hosts, M0c prologue start).
+The approach became the base of every later episode bring-up (Ep101–108).
+Boundary snapshots (R8 below) were not built: a later decision replaced them with state snapshots during play.
 
-## Goal
+## Decision
 
-Ep101 plays continuously across scenes, in the player and headless, through S1's own scene logic:
-- the prologue (TheEnd) → ForestTreehouse → ForestStage → `SceneOpen(adv_wilderness)`, where M0 ends;
-- every scene is rendered with its own data;
-- scenes load ahead of time on the game's own preload signals.
+Decided 2026-10-13: after the treehouse montage the game goes on into the next scene, and the direction is the whole episode, played through S1's own scene logic (`Game_EndScene` → `LoadScript` → `SceneOpen`).
+The sim isolate was deferred at the time; the performance budgets of the performance design still held.
 
-Later milestones (M1 Wilderness … M6 temple, NextTimeOn) add each scene's missing systems on this foundation (REPORT-episode Q5).
+Rulings:
 
-## Decided (user)
+- **One slice per episode**, not one per scene.
+  Every `adv_*.prop` pulls in all of an episode's dialogs and voices, so single-scene slices were each about as large as a whole-episode slice.
+- **Agents are `(name, scene)`, as in the exe.**
+  The exe keys runtime properties by `"<agent>:<scene>"` [EXE 0x4985e0, 0x55d910]; keying by name let same-named agents in different scenes leak each other's data.
+- **Untraced chore values are traced first, never approximated** (`SkeletonPoseValue` was the blocker for ForestStage).
+- **Scenes load on the game's own preload signals** (`ScenePreload`), and a scene opened before it is ready loads inside the game's own black-out (`SceneHide` + `RenderDelay`), as the exe loads synchronously when it hasn't preloaded.
+- **The episode starts at the prologue** (the shipped order), with debug starts for any scene.
 
-- After the montage, the game goes on into the next scene. The direction is the whole episode.
-- C2 (the sim isolate) is deferred. The performance budgets of `2026-10-13-performance-design.md` still hold.
+Alternatives considered: per-scene slices (rejected: size and duplicated closures); hand-written entry seeds per scene (rejected in favour of the game's own boot and, later, recorded state).
 
-## Facts this rests on (REPORT-episode)
+## Current design
 
-- **The scene chain:**
-  - 17 scene scripts, each opening one 3D `adv_*` scene;
-  - `logic_game_locations.prop` "Script to Scene Map" names them;
-  - exits run `Game_EndScene` → `LoadScript` → `SceneOpen`.
-- **Our game side already follows the exe here.**
-  - `SceneOpen` closes every scene and stops dialogs (0x49bf00, 0x7c9d00), then activates the new one.
-  - A trial treehouse+ForestStage slice plays treehouse → ForestStage → adv_wilderness continuously, headless, with no unbound names.
-- **ForestStage blocker 1:** `SkeletonPoseValue` controls (45 Ep101 chores) crash chore loading.
-- **ForestStage blocker 2:** agents are keyed by name everywhere. The exe keys runtime properties by `"<agent>:<scene>"` [EXE 0x4985e0, 0x55d910], so same-named agents in different scenes leak each other's data. 50 names are shared between the treehouse and ForestStage, 31 with different keys.
-- **Size:** a whole-episode slice converts in 111 s to 5.0 GB, with 0 failures. Single-scene slices are about 3.1 GB each, because every `adv_*.prop` pulls in all Ep101 dialogs and voices.
+- **Episode slice:** `mcsm slice s1 --episode=Minecraft10<n>` writes `slices/ep10<n>`.
+  - 3D scenes come from `logic_game_locations.prop` "Script to Scene Map"; the main scene from the set's "Episode - First Script".
+  - Every UI and logic scene of the boot is included; manifest `scenes[]` entries carry `kind` (`3d`/`ui`/`logic`) and `fscene`.
+  - Chores bind within their scene: "Dialog to Scene Map", else `mChoreSceneFile`, else the referencing agent's scene.
+  - Dialog script and visibility literals are closure roots.
+  - Single-scene slices remain for tests and the D1 capture.
+- **Identity:** `SliceIndex.agent(name, scene:)` resolves through the live agents; runtime property sets key `<agent>:<scene>`; `AgentCreate` agents take their creating scene; a 3D agent whose scene isn't open is not found by name (`Agent::Find` sees live agents only).
+- **SkeletonPoseValue:** `SkeletonPoseControl` in mcsm_chore, an absolute pose at the resource priority (docs/formats/narrative.md).
+- **Player scene hosts:** one flutter_scene scene, look, binding, particles and world text per 3D scene (`scene_host.dart`); `scene_hosts.dart` preloads on `ScenePreload`, shows on the game's open and disposes closed hosts; a preload survives one scene change.
+  Scene loads parse on worker isolates and build their GPU side paced across frames.
+- **Music drift:** `SoundStartMusicDriftForSceneChange` [EXE 0x773a80 → 0x7935f0] keeps that scene's music playing through the close (docs/formats/audio.md).
+- **Starts:** `GameSession.bootEpisode` runs the menu's state then `ResetGame("<Episode - First Script>.lua")`; `bootDebugScene` enters a scene as the shipped debug menu does; the player takes `--start=episode|treehouse|continue` and `--start-at=scene:<adv_x>` (a fast-forward to that scene's open, or the latest state snapshot before it).
+- **Checks:** `packages/mcsm_game/test/episode_m0_data_test.dart`; per episode, `packages/mcsm_game/tool/episode_check.dart <n>` (slice, boot, every debug-menu entry, new games A and B headless).
 
-## Rulings
+## Links
 
-- **R1. One episode slice.** `mcsm slice s1 --episode=Minecraft101` builds every 3D scene in "Script to Scene Map", the Ep101 boot, and every UI and logic scene Ep101's Lua adds, into one slice. The slice has:
-  - `scenes/<scene>.fscene` for each 3D scene;
-  - manifest `scenes[]` entries with `kind` (`3d`/`ui`/`logic`) and `fscene`;
-  - every 3D agent tagged with its scene.
-
-  The single-scene mode stays for tests. Dialog script and visibility literals become closure roots (the wilderness lightswitch gap).
-
-- **R2. Scene-qualified agent identity, as the exe does it.**
-  - An agent is `(name, scene)`.
-  - `SliceIndex` keeps per-scene agent tables; a name lookup resolves within the live scene set (the active scenes, else the requested scene).
-  - `Runtime` keys runtime and scene property sets by `<agent>:<scene>` and fills the scene set from that scene's entry.
-  - `SceneManager`, `ChoreEngine` lookups, look, particles, audio emitters and world text use the live agent's scene.
-  - The slicer binds chores, props and clips per scene: the chore's scene comes from "Dialog to Scene Map", else the chore's `mChoreSceneFile`, else the referencing scene.
-
-- **R3. `SkeletonPoseValue`** is traced in GameApp.exe (format and application) and implemented in `mcsm_chore`. Until it is traced, nothing is approximated: fidelity.
-
-- **R4. The player's scene host.**
-  - Each 3D scene has a root node plus its scene, look, particle, world-text and audio-emitter bindings, built per scene from that scene's agents, lights, probes and scene look.
-  - `scene_open` of a 3D scene mounts its root; `scene_close` removes it and disposes its bindings and GPU resources.
-  - The UI and logic scenes stay as today (2D overlay).
-
-- **R5. Preloading on the game's own signals.**
-  - `ScenePreload(scene, …)` (Preload.lua `Preload_Scene`, Game.lua `Game_PreloadScene`; 14–62 s ahead in the slice) is bound. It starts the scene's load:
-    - the `.fscene` compose and GLB parse on the `mcsm_jobs` pool, background priority, one worker;
-    - realize on the UI isolate, in time-budgeted steps per frame (≤ 4 ms per frame);
-    - the entry dialog's chores through `Preloader.dialog` (the scene's `Scene - Dialog` / `Scene - Dialog Node`).
-  - When the game opens a scene that isn't ready, the player loads the rest synchronously inside the game's own black-out (`SceneHide` + `RenderDelay(10)`, hidden until `Game_StartScene`). The exe also loads synchronously when it hasn't preloaded.
-
-- **R6. Music drift.** `SoundStartMusicDriftForSceneChange(scene)` [EXE 0x773a80 → 0x7935f0] keeps that scene's music playing through the close. The bridge's orphan and adoption path (REPORT-pause-audio) implements it.
-
-- **R7. Base-layer chores whose single agent isn't `default`** (the fair NPCs' face and eyes, Fanboy's idle) are remapped to the owner, *once traced*. Until then they log "drives no agent", as today.
-
-- **R8. The episode starts at the prologue.**
-  - The default launch runs TheEnd → treehouse (`SubProject_Switch` / `ResetGame("TheEnd.lua")`), the shipped order.
-  - `--start-at=scene:<adv_x>` loads a **boundary snapshot**: the complete entry state at that scene's `SceneOpen` (all runtime property sets by `<agent>:<scene>`, prefs, dialog runtime state, RNG, clock), recorded from one continuous golden run. That replaces hand-written seeds.
-  - The treehouse seed (`seedSliceEntry`) stays for the single-scene tests.
-
-- **R9. Recordings and captures stay exact.** A treehouse capture, starting at the treehouse with the old seed, must remain byte-identical to `captures/perfA-old` (10.53 s, 40 s and `events.jsonl`). An episode route replays exactly across scenes.
-
-## Acceptance (M0)
-
-- **Headless:** from the prologue, the golden episode route with the autopilot reaches `SceneOpen(adv_wilderness)`:
-  - no unbound names called;
-  - no "unsupported" lines;
-  - no chore-load failures;
-  - ForestStage agents read ForestStage's own scene keys (`obj_headDragon` Start Visibility true, `light_char_skyFill` intensity 0.70).
-- **Player** (real time, unattended run):
-  - the same run plays continuously, showing each scene;
-  - no frame over 100 ms at the scene changes after the preload signal (the black-out frames excepted);
-  - the treehouse capture stays byte-identical (R9).
-- **Data:** the episode slice converts with 0 failures.
-
-## Out of scope (later milestones)
-
-Combat, dialog Sequence and Exit nodes, save and LoadGame, crafting, chase, agent-prompt QTEs, the menus (SP5), and the scenes after ForestStage.
-
-## Plans
-
-1. `2026-10-13-episode-m0a-data-identity.md`: R1 (slicer), R2 (identity), R3 (SkeletonPoseValue). Acceptance: the headless criteria.
-2. `2026-10-13-episode-m0b-player.md`: R4–R6 (scene host, preload, music drift). Acceptance: the player criteria.
-3. `2026-10-13-episode-m0c-entry.md`: R7–R8 (base-layer remap, prologue start, boundary snapshots, ForestStage golden route).
+- docs/areas/pipeline.md (episode closure, binding rules), docs/areas/runtime.md (boot modes, scene hosts), docs/areas/episodes.md
+- docs/formats/narrative.md, docs/formats/engine-api.md, docs/formats/lua-and-resdesc.md
+- Code: `tools/mcsm/lib/src/slice_job.dart`, `packages/mcsm_convert/lib/src/slice/slice_walk.dart`, `packages/mcsm_chore/lib/src/slice_index.dart`, `packages/mcsm_game/lib/src/session_boot.dart`, `apps/mcsm_player/lib/src/app/scene_hosts.dart`

@@ -10,12 +10,12 @@
 # (fetch_lua_src.sh puts one on the drive). Output binaries go to $2.
 #
 # usage: sh build_ref_lua.sh [lua-5.2.3/src] [outdir]
-#   defaults: /Volumes/external/mcsm-data/reference/lua-5.2.3/src, /Volumes/external/mcsm-data/tools/lua52f
+#   defaults: $MCSM_DATA/reference/lua-5.2.3/src, $MCSM_DATA/tools/lua52f
 # Verified 2026-10-12: loads all 1,574 shipped chunks (S1 1,021 + S2 553 copies) and
 # re-dumps every one byte-identically (redump.lua).
 set -eu
-SRC=${1:-/Volumes/external/mcsm-data/reference/lua-5.2.3/src}
-OUT=${2:-/Volumes/external/mcsm-data/tools/lua52f}
+SRC=${1:-${MCSM_DATA:-data}/reference/lua-5.2.3/src}
+OUT=${2:-${MCSM_DATA:-data}/tools/lua52f}
 mkdir -p "$OUT/src"
 cp "$SRC"/*.c "$SRC"/*.h "$OUT/src/"
 cd "$OUT/src"

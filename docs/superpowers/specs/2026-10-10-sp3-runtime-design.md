@@ -1,195 +1,63 @@
-# Runtime core: design (sub-project 3)
+# Runtime core (sub-project 3)
 
-**Status:** approved through the SP3 decisions (`docs/memory/decision-sp3-runtime.md`; proposal `2026-10-10-sp3-runtime-proposal.md`). The process gates are delegated (`feedback-autonomy`), so the details below are executor rulings, recorded here.
+Status: decisions D1–D6 taken 2026-10-10; built 2026-10-10/11 (plans 3a–3g) and accepted: the Ep101 treehouse opening (D1) plays as the shipped game, checked against public footage and the chore event log.
+Superseded since: the hand-written D1 driver gave way to the game's own logic (sub-project 4); the audio output moved from `flutter_soloud` to a native Rust mixer on cpal; the inferred priorities and the light-selection rule were later traced.
 
-**Inputs:**
-- Research:
-  - `research/2026-10-10/sp3/REPORT-chores.md`: chore playback, traced in GameApp.exe;
-  - `REPORT-look.md`: the S1 shading model, from the shader packs;
-  - `REPORT-audio.md`: audio, lip sync and the event census;
-  - `REPORT-scenario.md`: the treehouse opening.
-- Formats: `docs/formats/*.md`.
-- Converted data: the SP2 slice, episode-scoped since 2h.
+## Decision
 
-## Goal
+- **D0 prerequisites (taken with the decisions):** mount one episode as the exe does instead of every archive's global winner (the global winner gave the wrong copy for a third of the treehouse's files), and close the converter gaps the runtime needs (Common banks, event effect parameters and routes, snapshots, `.ambience`, `.probe`, `_TOON_NORMAL`, resolved key names).
+- **D1 target: the treehouse opening through the first choice's default branch,** about 50 s of continuous cutscene (scene open, the blocker idle, `cs_treeHouse_1`, the idle exchange with the choice timer, the timeout default, `cs_treeHouse_5`, `cs_treeHouse_7`), driven by a hand-written Dart step list over the runtime API that sub-project 4 would drive.
+  Rejected: only `cs_treeHouse_1` (too little of the runtime); all three choices with a picker (input UI belongs later).
+- **D2 look: S1's traced D3D9 shading as custom flutter_scene `.fmat` materials** with CPU light selection, light groups, probe SH, the light-composer rig and depth fog, then shadows, outlines, glow and post.
+  Rejected: flutter_scene's PBR with mapped lights (wrong colour space, falloff and fog).
+- **D3 audio engine: our own event player and mixer** (continuing SP2's D5): a deterministic 48 kHz float graph built from the bank model, with offline rendering for golden tests.
+- **D4 reference oracles:** frames from public playthrough footage as a visual reference only, kept outside the repo; the game's own FMOD 1.06 DLLs in a CrossOver bottle as a dev-only audio renderer.
+  Rejected: FMOD 2.x under an fmod.com account (licence dependency, not the shipped version).
+- **D5 lip sync:** the mouth-shape string track selects one visible mouth mesh by `Mouth.lua`'s rule; eyes, blinks and moods are ordinary clips through the chore mixer.
+- **D6 package split:** a pure-Dart chore engine, a pure-Dart audio core, the look, and a Flutter player app.
+- Rulings recorded with the decisions: runtime packages read converted data only (the original files only in dev tests); mixing works on the bone-rule-baked clip values (exact, the rule is linear per bone); audio decoders are native public-domain C (minimp3, stb_vorbis), desktop first.
 
-Play the S1 Ep101 treehouse opening in our own engine, faithfully, from the converted slice:
-1. scene open;
-2. the slot-1 blocker idle;
-3. `cs_treeHouse_1` (13.45 s): animation layers, nested chores, blocking transforms, camera cuts and lens, visibility, Olivia's line with voice and lip sync, SFX, music, ambience, reverb and snapshots;
-4. "choices available", with the 4 choices and their text;
-5. the 7 s idle exchange that sets the choice timer;
-6. the timeout default choice → `cs_treeHouse_5`, the post-choice idle killer, then `cs_treeHouse_7`.
+## Current design
 
-That is about 50 s of continuous cutscene, rendered in S1's look and mixed like S1's audio.
+Packages:
 
-**Success** = a desktop app that plays this in real time with sound, plus two automated checks:
-- a timestamped event log that matches the chore data (cuts, line starts, visibility, music start, timer);
-- offscreen frames at chosen times, compared by eye against public playthrough footage. The footage is a reference only and stays on the drive.
+- `packages/mcsm_chore` (pure Dart): controllers, curves, the per-agent priority mixers, bone-group masks, nested chores and agent remap, property tracks, movers; plays slice chores as the exe does.
+- `packages/mcsm_runtime` (pure Dart): the runtime API (scenes, agents, property store, chore handles, idle slots, camera director, scheduler, event log); the D1 driver remains in `lib/src/d1/` as a regression path.
+- `packages/mcsm_audio` (pure Dart): event player, mixer graph and DSPs, the Telltale bridge (chore sound and voice resources, emitters, music, ambience, snapshots), deterministic rendering; the reference implementation of the mix.
+- `packages/mcsm_audio_out` (Flutter plugin, Rust through `mcsm_cargo`): the same mix rendered natively in the output device's callback (cpal), bit-identical to the Dart engine; decoders and the decoded-audio cache in Rust over the vendored C decoders.
+- `packages/mcsm_look` (pure Dart): S1's look as the exe computes it on the CPU (light groups, 4-slot light selection, SH folding, probes, light composer, material and fog constants).
+- `packages/mcsm_look_scene` (Flutter): the `.fmat` material families and the binding that feeds them; shadows, glow, outline and post.
+- `packages/mcsm_slice_scene` (Flutter): loads a converted slice into flutter_scene (the loader first written for the render proof).
+- `apps/mcsm_player`: binds everything to flutter_scene; capture mode (frames, event log, audio WAV) and real-time mode; since sub-project 4 it runs a game session instead of the D1 driver.
 
-### Non-goals
+Per frame, in outline (the exe's exact order was traced in sub-project 4, see docs/formats/engine-api.md):
 
-- **The dialog executor and flow format (SP4).** A hand-written Dart driver stands in for it. It uses only the runtime API, the same API SP4 will drive.
-- **UI and saves (SP5).** The choice list and subtitles appear only in the event log and a debug overlay.
-- **Walking/navigation and WalkBoxes:** the opening doesn't use them.
-- **Struggle/QTE.**
-- **S2.**
+1. Clock: wall-clock real time, or a fixed step in capture mode.
+2. Advance root controllers (loop wrap, end-pause hold, end callbacks, release).
+3. Script and dialog step (formerly the D1 driver).
+4. Chore evaluation: each resource's `Time`, `contribution` and `additive` curves set its controller.
+5. Agent evaluation: properties and movers, then skeleton poses after the movers.
+6. Apply to flutter_scene: joints, visibility, the active camera and lens, look constants.
+7. Audio bridge: chore sound and voice crossings and property-driven state to the event player and mixer.
 
-## Architecture
+Rules now traced (they replace the inferred rulings of the original design):
 
-```
-packages/mcsm_chore/        pure Dart: the chore engine (controllers, curves, mixers, tracks)
-packages/mcsm_audio/        pure Dart core: event player + mixer graph + DSPs; PcmSource interface
-packages/mcsm_audio_out/    Flutter: flutter_soloud PCM sink; native minimp3/stb_vorbis decoders (build hooks)
-packages/mcsm_look/         Flutter: .fmat material families, light selection, light composer, fog
-apps/mcsm_player/           Flutter macOS: scene host, binds everything to flutter_scene, runs the driver
-```
+- Base layers (`Walk Animation - Idle`, `Idle Face`, `Eyes`) and the idle slots' priorities: docs/formats/narrative.md and docs/formats/dialog-runtime.md (IdleManager).
+- Voice lines mix at priority 10000, so lip sync beats mood mouths: docs/formats/narrative.md.
+- Light selection per object and light group: docs/formats/visual.md.
+- Chore playback, mixers and Location Info: docs/formats/narrative.md; the look's formulas: docs/formats/visual.md; the mix and FMOD 1.06 behaviour: docs/formats/audio.md, docs/formats/fmod-bank.md.
 
-**Dependencies:**
-- `mcsm_chore` and `mcsm_audio` read only converted data: chore JSON, clip GLB + JSON sidecars, `events.json`/`model.json`, manifest.
-- None of them reads the original game files at runtime.
-- `telltale` is a dev dependency only, for tests that cross-check against original data.
+Checks:
 
-### Data flow per frame (from REPORT-chores "Per frame")
+- Unit tests per traced rule and data tests over the treehouse slice in each pure package.
+- The D1 event log against the chore data; D1 frames registered against footage; a D1 reference capture for "unchanged" checks (`apps/mcsm_player/tool/d1_check.sh`).
+- Audio: DSP unit tests, render goldens, and the FMOD 1.06 oracle (research/2026-10-10/sp3d/oracle/).
 
-1. **Clock.** The audio output reports rendered samples minus latency; that is the master time. Without audio (tests), a fixed step.
-2. **Advance** all root controllers (dt × timeScale): loop wrap, end-pause hold, end → callbacks → stop and release.
-3. **Driver / script step** (the D1 driver; later SP4).
-4. **Chore evaluation.** For each active ChoreInst and agent, evaluate `Time`, `contribution` and `additive` at chore time and set each resource controller's time, contribution and additive mix.
-5. **Agent evaluation:**
-   - skeleton pose = per-bone priority mixer over the clip samples, then the bone rule (already baked into the GLB clips; mixing is linear, so mixing the baked values is exact);
-   - property values (Visible, Active Camera, Lens, Light keys, Sound keys, Mouth Shape);
-   - mover/blocking transforms.
-6. **Apply to flutter_scene:**
-   - joint local transforms;
-   - node visibility (agents, and mesh nodes, including the mouth meshes);
-   - the active camera (`Active Camera` minus the `"<chore>:"` prefix; lens → FOV);
-   - per-object light parameters (look).
-7. **Audio bridge:** chore SoundEventData and LanguageRes crossings → event player starts/stops. Property-driven emitter, music, ambience, reverb and snapshot state → event parameters and the mixer.
+Errors: a missing or malformed converted file the runtime needs stops the run naming it; unresolved references the manifest lists are logged and skipped; unsupported features are named warnings in the event log.
 
-## Components
+## Links
 
-### `mcsm_chore` (the chore engine)
-
-**Model (PROVEN rules from REPORT-chores §1–10):**
-- `Controller`: time, length, timeScale, priority, own and effective contribution, additiveMix, flags (playing, paused, looping, endPause, timeSynced, active), parent/children, fades, callbacks.
-- `ChoreInst` per playing chore (remap map, parent ChoreInst for nested ones); `ChoreAgentInst` per agent.
-- **Resources:** each enabled resource gets a child controller. Its length is `mResLength`, its priority `mPriority`, and its time comes only from the curve. Blocks are ignored at runtime.
-- **Curves:** `KeyframedValue` evaluation with tangent modes 1 stepped, 2 linear, 3 Catmull-Rom, 4 flat. Values hold before the first key and after the last.
-- **Mixer:** sorted by priority; equal priorities blend with contribution-normalised weights; groups are lerped by weight; the 0.99999 early-out; additive layers accumulate, scaled by the "remaining" term (masks).
-- **Bone-group masks:** `mResourceGroupInclude` per bone. The membership table comes from the skeleton JSON (SP2b).
-- **Chore end:** release the pose, unless end-pause is set.
-- **Joint 0:** from the pose layer; `#root` is skipped.
-- **Nested chores** on resource controllers; agent remap through the parent chain; `default` → the owner agent.
-- **Property tracks:** strings and bools step; the highest priority wins (INFERRED, flagged).
-- **Inputs:** chore JSON (SP2a mirror), clip GLB samplers and sidecar JSON values, skeleton JSON (bone groups), prop JSON (agents' `Walk Animation - Idle/Idle Face/Eyes`).
-- **Outputs:** per agent, a `Pose` (joint → TRS), a `Map<propertyKey, value>`, and a mover transform.
-- **Tests:**
-  - unit tests per rule, against synthetic chores;
-  - data tests over the treehouse chores: every chore evaluates at sampled times with no error; selected values match hand-checked expectations, e.g. `cs_treeHouse_1`'s `Active Camera` at 8.27 s = `cam_olivia_OTS`, Reuben `Runtime: Visible` false at 9.07 s;
-  - a cross-check of curve evaluation against the original `.anm` keys through `telltale`, in tests only.
-
-### Idle slots and characters' base layers
-
-- **Slots:** `setIdle(slot, chore?)`, with slot base priority −500 (`Project.lua`) and immediate transitions.
-- **Base layers:** characters' prop chores (`Walk Animation - Idle`, `Idle Face`, `Eyes`) play looping underneath, at the lowest priority.
-- The exact under-exchange priorities are REPORT-chores open question 1. Ruling: base layers at priority −1000, idle slot at −500, exchange chores at their dialog priority, with 9900 seen in the data. If characters pop, revisit with a trace.
-
-### Lip sync (D5)
-
-- LanguageRes resources carry the line's lip-sync clip. Its sidecar holds the `Speaker - Mouth Shape` string track.
-- That value runs through the property mixer. Then `Mouth.lua`'s rule (reimplemented) sets exactly one `…_mouth<Shape>` mesh visible: empty or unknown → Default; HappyB/C fall back to Happy, then Default.
-- Mood and blink clips write the same property at their own priorities. The mixer resolves precedence (REPORT-audio open question 6, INFERRED).
-
-### `mcsm_audio` (D3)
-
-- **Event player:**
-  - plays from SP2g `events.json`, extended by the 3a converter fixes (effect parameters, routes, snapshot entries);
-  - a 48 kHz sample cursor;
-  - timelocked singles cut at box end; async multis (playMode 2, selection 1);
-  - programmer instruments on `LangRes Trigger` (voice);
-  - loop regions and conditional transitions with quantization/tempo;
-  - parameters with automation curves; random pitch/volume modulators.
-- **Mixer:**
-  - the Master Bank bus tree with volumes;
-  - DSPs: 3-EQ, lowpass, pan, compressor with sidechain, limiter, SFX reverb, tremolo;
-  - sends to the reverb return;
-  - snapshots (priority and intensity);
-  - dialog ducking through the sidechain.
-- **Telltale bridge:**
-  - SoundEventData blocks (start; stop looping at block end, INFERRED; seek on a negative start);
-  - LanguageRes → `event:/Langs/Character 2D` with the line's voice (2D) and `LangRes Volume`, plus the Langs* parameters;
-  - emitters, music (agent float properties → event parameters), the ambience scheduler, reverb/snapshot props, footsteps (heel-height crossing).
-- **Output:** `mcsm_audio_out` streams f32 stereo 48 kHz into flutter_soloud's push buffer, rendered ahead in an isolate. Decoders are native public-domain minimp3 and stb_vorbis through build hooks, behind `PcmSource`.
-- **Oracle:** a CrossOver bottle running the game's `fmod.dll`/`fmodstudio.dll` 1.06 to render reference WAVs of the same events (dev only, on the drive). The P0 spike also checks the bottle.
-- **Tests:**
-  - DSP unit tests;
-  - deterministic `renderToWav` goldens (hash or tolerance);
-  - the oracle comparison where available: RMS and spectral difference over the event's length.
-
-### `mcsm_look` (D2 = Telltale shaders)
-
-**`.fmat` families,** from REPORT-look's traced programs:
-- **Mesh-LM:** lightmap `(rgb·a·s)²` + per-vertex light + emissive + linear depth fog, in gamma space;
-- **Mesh-Lit:** up to 4 lights with wrap and linear-squared falloff, SH9 with clamp, banded specular, vertex colour as light, fog;
-- **alpha-test variants** (`discard`);
-- later in SP3: shadowCatcher-model receivers, an outline hull (`_TOON_NORMAL` via `setCustomAttribute`, front culling), glow, and a `FX_PostColor` PostEffect (identity in the treehouse).
-
-**Runtime (Dart):**
-- light groups (material texture → group, intersected with light groups) and selecting 4 lights per object (rule INFERRED: top contribution at the object centre; flagged);
-- the light-composer rig (`LightComposerCamera.lua`'s rotation toward the active camera with clamps, reimplemented);
-- probe SH sampling (needs the 3a `.probe` reader);
-- fog from the scene agent, including per-agent overrides;
-- gamma-space output (`SRGBToLinear` on output so the resolve's encode is the identity).
-
-The material swap happens before `scene.add` (flutter_scene doesn't pick up a swap after mount).
-
-**Tests:**
-- golden renders at fixed frames, by eye against footage;
-- formula unit tests where Dart mirrors the shader maths (light selection, attenuation and wrap constants).
-
-### `apps/mcsm_player`
-
-- **Loading:** the slice, through `render_proof`'s loader (compose, rebase, file bundle, placeholders), with `mcsm_look` materials.
-- **Binding:** `mcsm_chore` outputs → nodes (agent name → instance node; joints by name under the agent; mouth meshes by name).
-- **Runtime API** (REPORT-scenario "Runtime API"), the surface SP4 will drive:
-  - `Scene.open`/`hide`/`show`, `agent(name)` (case-insensitive), `PropertyView` (get/set/onChange);
-  - `playChore(name, {priority, loop, timeScale})` → `Controller` (`time`, `length`, `setTime`/`Percent`, `timeScale`, `pause`, `fadeOut`, `kill`, `done` future);
-  - `setIdle(slot, chore?)`;
-  - camera (active from `Active Camera`, push/activate, onChange, lens → FOV);
-  - voice and subtitle events;
-  - audio hooks;
-  - a scheduler (`wait`, `nextFrame`, tasks).
-- **The D1 driver:** a step list mirroring the `cs_treeHouse` outline (REPORT-scenario), including the choice timer = remaining length of the idle exchange's controller.
-- **Outputs:**
-  - **Real-time mode:** a window and audio.
-  - **Capture mode:** offscreen frames at given times, plus the event log as JSON lines.
-
-## Error handling
-
-- A converted file the runtime needs that is missing or malformed is an error naming it, and the run stops. Unresolved references the manifest already lists are logged and skipped, as the game would.
-- Unsupported data (an event feature or DSP the player doesn't implement) is a named warning in the event log. It never fails silently.
-
-## Testing summary
-
-- **Pure packages:** unit tests per traced rule, and data tests over the treehouse slice. Cross-checks against the original files run only in dev tests.
-- **Apps:** event-log assertions against chore data; frame captures for visual checks; the audio oracle where available.
-
-## Plans (executed in order; each gets its own plan file)
-
-| Plan | Covers |
-|---|---|
-| 3a | Converter gaps: Common/Common Streaming banks in the slice; `events.json` effect parameters, routes and snapshot entries; `.ambience`; `.probe` reader; `_TOON_NORMAL` kept; skeleton bone-group membership in the skeleton JSON if missing; resolved key names into narrative.md |
-| 3b | `mcsm_chore`: controllers, curves, mixers, masks, tracks, nested chores; data tests over the treehouse chores |
-| 3c | `apps/mcsm_player` v1: scene host + chore binding + camera + lip sync + D1 driver, **silent**, with the default look. Event log + frame capture |
-| 3d | Audio P0 spike + CrossOver oracle; then `mcsm_audio` + `mcsm_audio_out`: voice/lip-sync clock, SFX, music, ambience, mixer, snapshots, ducking |
-| 3e | `mcsm_look`: Mesh-LM/Lit/alpha/emissive + light groups/selection + composer + SH + fog + gamma; then shadows and outlines |
-| 3f | Integration: the D1 target in real time with audio and the look; acceptance against the event log and footage; report |
-
-## Rulings (executor)
-
-- **S1.** Converted formats only at runtime. The original files are touched only in dev tests.
-- **S2.** Mixing operates on the bone-rule-baked clip values. This is exact because the rule is linear per bone and rotation replaces the rest; additive layers are composed per `visual.md`.
-- **S3.** Under-exchange priorities: base layers −1000, idle slot −500 (until traced).
-- **S4.** Light selection: top 4 by contribution at the object centre (until traced).
-- **S5.** Audio decoders are native public-domain C through build hooks (desktop-first). Pure-Dart decoders can come later behind the same interface.
+- Area overviews: docs/areas/runtime.md, docs/areas/look.md, docs/areas/audio.md, docs/areas/player.md, docs/areas/testing.md
+- Formats: docs/formats/narrative.md, docs/formats/visual.md, docs/formats/audio.md, docs/formats/fmod-bank.md
+- Research scripts behind format facts: research/2026-10-10/sp3d/oracle/, research/2026-10-10/sp3e/, research/2026-10-10/sp3e2/specfit.py, research/2026-10-14/postfx/
+- Code: packages/mcsm_chore, packages/mcsm_runtime, packages/mcsm_audio, packages/mcsm_audio_out, packages/mcsm_look, packages/mcsm_look_scene, packages/mcsm_slice_scene, apps/mcsm_player

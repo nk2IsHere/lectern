@@ -1,65 +1,35 @@
-# Final perf round (perf3): one G-buffer pass everywhere, instanced draws
+# perf3: one G-buffer pass everywhere, instanced draws
 
-> Status 2026-10-27: the user's scope for the final round (docs/memory/feedback-perf-focus.md, decision-instance-everything.md): structural changes only, aimed at the crowd and mesh-heavy scenes, frames/events/audio byte-identical, every backend through the engine's feature bits.
+Status: decided and built 2026-10-27.
+The merged G-buffer pass runs on every backend with multiple colour targets; only the shadow maps' instancing is on by default (the G-buffer and colour-pass instancing are built but measured slower).
 
-## Where things stand (measured)
+## Decision
 
-**The G-buffer pass.** On Metal the exe's structure is already there. Since flutter_scene P15 (perf, 2026-10-20) the shadow occlusion pass *is* the depth prepass: one pass of the opaque TtMesh surfaces writes the occlusion buffer (RGBA8), the linear depth (R32F), the filter's centre depth and the hardware depth; the prepass then adds the few other opaque items (hulls, non-TtMesh materials) over the same targets. Every bench entry logs "occlusion pass with the depth prepass: N frames; apart: {no occlusion pass this frame}" (the frames without casters, where only the prepass runs). The glow mask draws only the glow meshes over that depth, as the exe's Glow pass does (LESSEQUAL over the G-buffer depth), and the colour pass draws once. So the camera sees solid geometry in the G-buffer pass and the colour pass, as in the exe.
-- On GLES (Linux, Windows) and Vulkan (mcsm8) `TtShadows` gates the exe layout and the merged pass on `Platform.isMacOS`. There the depth prepass, the occlusion pass and the colour pass each draw the solid geometry: the three draws the user objected to.
-- No pass reads an encoded-normal *target*: the projectors (gobos) compute the exe's spheremap normal inside the occlusion shader, at the pixel they write. Writing it to a target would cost bandwidth with no reader.
-- The glow could be written by the G-buffer pass as a further target, but where a glow set and a non-glow set meet at one depth the exe's Glow pass lets the glow through (LESSEQUAL, drawn after). A G-buffer target keeps whichever was drawn last. The separate Glow pass stays: it is the exe's, and it draws ~9 meshes a frame.
+The last structural performance round for the crowd and mesh-heavy scenes, with frames, events and audio byte-identical and every backend chosen by the engine's feature bits (docs/memory/decisions.md: instance where it measures faster).
+- One G-buffer pass on every backend, as the exe draws it: on Metal the shadow occlusion pass already was the depth prepass; GLES and Vulkan still drew solid geometry three times (prepass, occlusion, colour).
+- Instance what repeats: every shadow-map draw in the heavy scenes is a skinned character, and characters of one rig share geometry.
+- Kept as the exe has them: no encoded-normal target (no pass reads one; the gobos encode the normal in the occlusion shader) and a separate Glow pass (LESSEQUAL over the G-buffer depth lets glow win depth ties, which a G-buffer target can't).
 
-**Draws.** A draw census (`MCSM_DRAW_CENSUS`, every draw of one frame in 300 with its pass, item, geometry, material, textures and constants) over the heavy scenes, mean per frame, now → what instancing could merge:
+## Current design
 
-| Scene | shadow maps | G-buffer, skinned | colour pass |
-|---|---|---|---|
-| TownFairHall | 371 → 77 | 136 → 49 | 257 → 218 |
-| TownFair | 288 → 97 | 105 → 74 | 393 → 382 |
-| WildernessTile | 57 → 55 | 87 → 83 | 308 → 207 (wide shot 712 → 299) |
-| EllieWitherstorm | 63 → 51 | 84 → 71 | 375 → 336 (wide shot 840 → 731) |
+- **Merged G-buffer pass:** `TtShadows` takes the exe layout and the merged pass wherever a pass binds several colour targets (`mcsmMultipleColorAttachments`: Metal, GLES with engine bit 128, Vulkan); caster rows come from a uniform block on Metal and Vulkan and from the info texture on GLES (`tt_shadow_occlusion8t*.frag`); the glow mask follows it.
+  Without MRT (GLES on the stock engine) the passes run apart.
+- **Joint pool** (flutter_scene P36): a second copy of the joint matrices of the skins an instanced pass draws, in one RGBA32F texture (a ring of 3, grown as needed), uploaded by direct write or blit before submission.
+  Only instanced passes read it; every other draw keeps the skin's own texture (a shared base in the ordinary lookup changed vertex bits under Metal's fast math).
+- **Shadow maps across tiles** (on by default where the backend has viewport arrays: Metal; Vulkan with multiViewport): items differing only by tile and skeleton draw as one instanced draw per chunk of up to 16 tiles, with per-instance joint base and viewport index (`tt_skinned_tiled.vert`).
+  Unskinned or masked casters, and GLES, draw per tile.
+- **G-buffer skinned sets and colour-pass TtMesh instancing** (P37, P38 `OpaqueInstancer`, generated stages with per-instance constant blocks from `tt_mesh.fmat`): built, byte-identical, off by default.
+- Switches: `--instancing=on|all|off|<maps,gbuffer,colour>`, `--joint-pool=off`.
+- Draw census: `MCSM_DRAW_CENSUS` (P35) logs every draw of one frame in n with its pass and keys.
 
-- Every shadow-map draw in these scenes is a skinned character. Characters of one rig share the geometry (TownFairHall's 42 crowd agents are two rigs); their textures vary by variant.
-- Static scenery is mostly unique per item, except WildernessTile's scrolling tiles (574 draws, 184 geometry+texture pairs, each with its own constants).
-- Each draw costs ~3–5 µs of the UI thread (the binding, the material, the encoders; the engine's own part is ~0.6 µs since mcsm7).
-- Slow frames (engine7's closing bench) in TownFair, WildernessTile and EllieWitherstorm are UI-bound (loop.lag 11–13.6 ms). In TownFairHall and the mansion lab they are sim-bound (sim.tick ~10–11 ms in the slow frames), which instancing can't help.
+Results (summary):
+- Mac: the maps' instancing takes 0.2–0.35 ms off the crowd scenes' shadow pass (TownFairHall 473 → 117 shadow draws).
+- Linux (real time): UI loop −2 to −4 ms in crowd scenes on Vulkan and GLES; frames over 16.7 ms −13 to −21 points.
+- What remains over budget after perf3 is sim-bound (TownFairHall, the lab, the portal rooms, SorenCourtyard 104) or per-item Dart work on the UI isolate, since draws cost ~0.6 µs in the engine; [perf4](2026-10-27-perf4-dart-side-design.md) took that up.
+- Found: Metal's fast math turns any changed expression in a shared shader body into other vertex bits; on mcsm8 Vulkan, replays of retained draws into the three-target merged pass are not used (wrong pixels).
 
-## Design
+## Links
 
-### 1. Joint pool (flutter_scene P36)
-
-Skinned items can't share a draw while each skin has its own joints texture.
-- A second copy of the joint matrices of the skins an instanced pass draws goes into one RGBA32F texture (a ring of 3, square, a power of two, 128² to start: 4,096 matrices; it grows).
-- Each skin claims a matrix base when the first instanced pass of a render draws it (`Skin.claimPoolBase`); each render starts a new slot. Its matrices are still computed once a frame (P4) and copied there.
-- Before each submission the rows written since the last one go to the GPU: a slot's first upload by a direct write (mcsm7 bit 16, its readers done), else by a blit of those rows (P27's batch).
-- Only the instanced passes read the pool; every other draw keeps the skin's own texture and the body's own lookup. (Built first as the only copy, with `FrameInfo.joint_base` in the lookup: under Metal's fast math even a base of 0 gave some vertex positions other bits, and frames changed.)
-- A skin that doesn't fit this frame has no place (its draws stay single) and the pool grows for the next frame. `JointPool.enabled` (the player's `--instancing`).
-
-### 2. Shadow maps: one instanced draw per mesh across tiles
-
-Where the backend has viewport arrays (mcsm7 bit 256: Metal; Vulkan with multiViewport on mcsm8):
-- Each caster's items are selected and culled per tile as now. Items whose draw only differs by tile and skeleton are grouped: the geometry, cull mode and winding, and, for an alpha-tested set, its diffuse texture and TtDepthParams. A set without the alpha test writes the same value whatever those hold.
-- A group draws in chunks of up to 16 tiles: the chunk's viewports and scissors (`mcsmSetViewports`), its tiles' light matrices in a uniform array, and per instance the joint base and the viewport index.
-- The vertex stage is flutter_scene's skinned body with the joint base and the camera matrix taken from the instance (`tt_skinned_tiled.vert`); the arithmetic is the body's.
-- Unskinned or masked casters, and backends without viewport arrays (GLES), draw per tile as now.
-- The caster writes min(z + slope, 1). Within one tile, two sets only meet at an equal z where a mesh overlaps itself, so the order inside a tile rarely matters; captures check it.
-
-### 3. G-buffer pass: instanced skinned and static items
-
-- Skinned TtMesh items with the same geometry, culling, winding, receiver data and TtDepthParams (plus the diffuse texture for alpha-tested sets) draw as one instance set (joint base per instance).
-- Static items keep flutter_scene's instancing (an instance transform each). They merge by content: the same geometry and depth inputs, not the same material object. Retained replays stay for the rest.
-- Items with glow stay single, so the Glow pass finds their depth from the vertex stage it uses.
-
-### 4. Colour pass: per-instance constants
-
-TtMesh's 41 vec4 constants differ per agent (light slots, SH, shadow terms). The instanced TtMesh stages read them from a uniform vec4 array holding up to 8 blocks end to end (within impellerc's 6,208-byte cap; its bundles take no struct members), by the instance: every `material_params.<member>` of the emitted stages becomes that member's vec4 in the instance's block. A generator writes them from tt_mesh.fmat (shaders/generated/, checked by a test). flutter_scene P38's `OpaqueInstancer` keys opaque records; a key's records sort together and draw as one run. Items merge when their geometry, textures and samplers, pipeline, culling and winding agree. The skinned variant takes the joint base per instance. On backends where large uniform arrays are emulated per member (Impeller GLES), the colour pass stays per item.
-
-### 5. The merged G-buffer pass on every backend
-
-`TtShadows` takes the exe layout and the merged pass wherever a pass binds several colour targets: Metal; GLES with mcsm7's bit 128; Vulkan. The caster rows go in a uniform block on Metal and Vulkan, and in the info texture on GLES (new `tt_shadow_occlusion8t*` variants). Without MRT (GLES on the stock engine) the passes run apart, as now.
-
-## Checks
-
-- Captures (frames, events, audio) byte-identical to main on the same engine: perf2's 11 sets (d1 recap tf wc lab valley chasm portal el tfh nto).
-- `--instancing=off` and `--joint-pool=off` switches for in-build A/B checks.
-- Linux (workstation RTX, GLES and Vulkan): captures of D1, TownFair and TownFairHall against main on the same backend. GLES/Vulkan frames may change once where the exe layout replaces the RGBA32F one (as mcsm6's change on Metal did); said in the report.
-- One closing measurement (scene_bench under measure.sh) on the target scenes.
+- docs/areas/perf.md (measurements, the 60 fps rules)
+- docs/areas/look.md (shadows, glow, outline)
+- docs/areas/engine.md (feature bits, flutter_scene patches)

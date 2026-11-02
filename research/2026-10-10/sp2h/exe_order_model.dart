@@ -104,7 +104,7 @@ List<(String, String)> exeOrder(
 }
 
 void main(List<String> args) {
-  final install = GameInstall.open('/Users/nk2/Desktop/mcsm/s1');
+  final install = GameInstall.open(Platform.environment['MCSM_S1'] ?? 's1');
   final registered = [
     for (final p in install.resdescPaths())
       ...readResdesc(install.readFile(p), install.cipher, descriptor: baseName(p)),

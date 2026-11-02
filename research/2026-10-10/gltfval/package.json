@@ -1,9 +1,0 @@
-{
-  "name": "mcsm-gltfval",
-  "private": true,
-  "description": "Dev-time only: Khronos glTF-Validator over converted GLBs (never a project dependency)",
-  "type": "module",
-  "dependencies": {
-    "gltf-validator": "2.0.0-dev.3.10"
-  }
-}
