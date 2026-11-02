@@ -65,6 +65,7 @@ Machine-specific values (hosts, paths, lock scripts) are in the private brief, n
 - Cut jumps (camera or animation snaps at cuts) get a quick data or exe check; deep investigations only when the check points at us.
 - Don't regress what works: the D1 reference and route fingerprints stay identical unless a change means to move them, and the report says why.
 - A branch that touches the game (sim, chore engine, runtime, Lua bindings, slicer output) runs the regression corpus gate set before hand-in and lists every intended divergence in its expected note.
+- A range that `tools/lint/same_code.dart` proves comment- or layout-only needs no corpus run.
 - Middleware numerics (Enlighten and similar SDKs) use ordinary IEEE float maths and are accepted within a tolerance against the oracle; game logic (Lua, chores, dialog) stays exact.
 - A native library's own start-up gets a test against the real library, not only fakes.
 
@@ -95,6 +96,7 @@ Machine-specific values (hosts, paths, lock scripts) are in the private brief, n
 - The `telltale` package imports no `dart:ui`, Flutter or `dart:ffi`.
 - Files of our code stay under 1,000 lines (hard) and aim for 500; no new thousand-line files.
 - Comments say why, cite sources as tags, and carry no history, dates, run ids, agent names or plan pointers; public code names no exe addresses.
+- Dart code is kept `dart format`ted and Rust `cargo fmt`ed, and new code adds no analyzer, clippy, size or comment findings: `dart tools/lint/code_shape.dart` and `dart tools/lint/analyze.dart` pass before hand-in.
 - Performance work targets the heavy (crowd and mesh) scenes, makes structural changes first and keeps frames byte-identical; no chasing microseconds once those land.
 - Whatever can be instanced is instanced where it measures faster, with frames byte-identical.
 - 3D renders at native resolution; `--render-scale` is a debug tool only.

@@ -10,6 +10,7 @@ CI is paused, so the local gate on macOS is the only automatic check.
 - Package tests: `dart test` (pure Dart) or `flutter test` (Flutter packages and the player) in each package; tags `gamedata` (needs `MCSM_S1`/`MCSM_S2`), `slicedata` (needs live slices, `$MCSM_EP10<n>_SLICE`), `oracle` (needs the reference Lua build).
 - `apps/mcsm_player/tool/d1_check.sh` — the D1 reference: `make <dir> [<player>] [<source tree>]` and `compare <ref> <new>`.
 - `packages/mcsm_game/tool/` — `route_check.dart`, `route_bench.dart`, `route_audio.dart`, `corpus.dart` (+ `corpus.json`, `corpus_ws.sh`), `episode_check.dart` (+ `episode_check_hints.json`), `episode_probe.dart`, `cut_probe.dart`, `snap_check.dart`.
+- `tools/lint/` (package `mcsm_lint`) — the repository's own checks: `privacy_check.dart`, `check_links.dart`, `docs_index.dart`, `code_shape.dart`, `same_code.dart`, `analyze.dart`; shared analysis options in `tools/lint/analysis/`; the ratchet baselines `baseline.json` and `analyze_baseline.json`.
 - The gate scripts are the coordinator's: `land-gate.sh` and `land-gate-corpus.sh` run from the coordinator's directory under `data/work/`, with versioned copies in the private repo (`private/gate/`) that will replace them.
 
 ## How it works
@@ -53,7 +54,18 @@ CI is paused, so the local gate on macOS is the only automatic check.
 - The coordinator cherry-picks the branch onto `main` in the landing worktree and runs the gate with an idle mirror's name.
 - `land-gate.sh` refuses a tree with nothing beyond `main`, then runs the Dart suites (default mcsm_audio, mcsm_chore, mcsm_runtime, mcsm_look, mcsm_game; `GATE_DART` replaces the list), the mixer crate's `cargo test`, `mcsm_audio_out`'s tests, `flutter analyze`, the player's tests, a release build, the real-time isolate integration test and `mcsm_look_scene`'s tests; it prints `GATE OK` only at the end.
 - Branches that touch the game also pass the corpus gate with their expected note; docs-only landings skip the corpus with a stated reason.
-- The privacy check and the size and comment lint join the gate in restructure phase 3.
+- The code checks below join the gate once the coordinator installs the phase-3 gate patch.
+
+### Code checks
+
+- All run from the repository root in seconds, except clippy's first build; each prints its usage with `--help`; run them before handing in.
+- `code_shape.dart` checks our code under `packages/`, `apps/` and `tools/` (not `third_party/`, runner scaffolding, golden or generated files): files over 1,000 lines fail and over 500 warn; exe addresses cited in comments or strings, history in comments (dates, run ids, agent and branch names, commit hashes, narrative, plan/report/memory/research pointers, "the user") and comment blocks over 12 lines (a header: 20) are counted; functions over 150 lines warn.
+- An exe address is an `[EXE …]` tag, a disassembler name (`sub_…`) or a 6–9 digit hex number where GameApp.exe, Minecraft2.exe or a DLL loads (0x401000–0xefffff, 0x140001000–0x14fffffff, 0x10001000–0x10ffffff), not 4 KiB aligned and not one repeated digit; hex literals in code are values and don't count.
+- `analyze.dart` runs `dart analyze` at the workspace root (every pure-Dart package), `dart analyze` in each resolved Flutter package (`--flutter-root=<mirror>` in the gate), `cargo clippy --all-targets` per crate, and `dart format`/`cargo fmt` as checks; `--apply-format` formats in place.
+- Every package's `analysis_options.yaml` includes `tools/lint/analysis/dart.yaml` or `flutter.yaml`: `package:lints/recommended` or `flutter_lints` plus the rules in `rules.yaml` (unawaited futures, open sinks and subscriptions, a few zero-cost guards, and the tree's directive order, quotes and final locals); the build mirrors sync `tools/lint/analysis` with the packages.
+- Both are ratchets: `code_shape` lets no file over 1,000 lines grow and no package's comment counts grow (per package, so verbatim moves between files pass); `analyze` lets no package's count per diagnostic code grow; both fail on new violations, print when counts went down, and `--update-baseline` rewrites the baseline only when nothing grew (`code_shape --update-baseline --allow-moves` for a move between packages).
+- `same_code.dart <base> [<head>] [--each]` proves a range changes only comments, whitespace and docs in Dart, Rust and C-like files, by comparing token streams; layout from `dart format`, `cargo fmt` and `dart fix` for directive order and quotes passes, any other change (or a file of another type) fails; such a landing skips the corpus.
+- The gate runs, after `dart pub get`: privacy (`--strict`), links, the docs index, code_shape, analyze (Dart and format) and the lint's own tests, then the Dart suites, clippy, and the Flutter analysis in the mirror in place of the player-only `flutter analyze`.
 
 ### Known differences
 
@@ -70,3 +82,5 @@ CI is paused, so the local gate on macOS is the only automatic check.
 - New-game corpus routes stop where the driver loops (Ep101 Wilderness, Ep103 TheEndMansionLab, Ep104 FarlandsMaze).
 - The player doesn't replay a probe route's `probe` lines yet.
 - Snapshot sharding to bring the long corpus runs down.
+- The code-check baselines go down with the restructure's code phases: one formatting commit (`analyze.dart --apply-format`, proven layout by same_code), `dart fix --apply` per package for the fixable lints, then splits and comment cleanup per package group; exe addresses fail outright once phase 5 has cleaned them.
+- `tools/gpu_smoke` doesn't analyse against the stock engine's `flutter_gpu` (49 type errors) and lacks `flutter_lints`; the gate leaves it and `apps/render_proof` out (not in the mirror).
