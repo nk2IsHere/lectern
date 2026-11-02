@@ -1,5 +1,5 @@
 From 6a8ac9b7b3fe1a89e8b2279bc10bc576dfea9578 Mon Sep 17 00:00:00 2001
-From: Nik Kozlov <nikkoz893@gmail.com>
+From: mcsm <mcsm@localhost>
 Date: Mon, 26 Oct 2026 18:54:33 +0100
 Subject: [PATCH 1/7] flutter_gpu (mcsm8): on Vulkan a draw's bindings go to
  the render pass without a ShaderMetadata copy each (RenderPassVK reads only
@@ -56,7 +56,7 @@ index 9ad82b055d7..d55dcc562e1 100644
 
 
 From aa05dd23ee80514b8aaab4a19f656207e2428973 Mon Sep 17 00:00:00 2001
-From: Nik Kozlov <nikkoz893@gmail.com>
+From: mcsm <mcsm@localhost>
 Date: Mon, 26 Oct 2026 18:58:33 +0100
 Subject: [PATCH 2/7] flutter_gpu (mcsm8): on Vulkan a submit or a texture
  overwrite disposes the thread's command and descriptor pools at most every 16
@@ -153,7 +153,7 @@ index 5ed03cd3c6b..55fd1cb8cc6 100644
 
 
 From 436d2393ef5fef8768bc203ef92f0af941a34a93 Mon Sep 17 00:00:00 2001
-From: Nik Kozlov <nikkoz893@gmail.com>
+From: mcsm <mcsm@localhost>
 Date: Mon, 26 Oct 2026 19:02:42 +0100
 Subject: [PATCH 3/7] impeller (mcsm8): Vulkan submits reuse signalled fences
  (reset, a free list of up to 64 in FenceWaiterVK) instead of creating one per
@@ -291,7 +291,7 @@ index 8701aa96ef1..cafc03fba4b 100644
 
 
 From 65815a257728a811f9ae010043b3ff4369808631 Mon Sep 17 00:00:00 2001
-From: Nik Kozlov <nikkoz893@gmail.com>
+From: mcsm <mcsm@localhost>
 Date: Mon, 26 Oct 2026 19:40:32 +0100
 Subject: [PATCH 4/7] =?UTF-8?q?impeller=20(mcsm8):=20RenderPassVK=20skips?=
  =?UTF-8?q?=20what=20didn't=20change=20between=20draws=20in=20a=20pass=20?=
@@ -542,7 +542,7 @@ index b22141a865a..136c6a18fca 100644
 
 
 From 595e2a0b13bcc3fd6867997553b93e328d6a9c17 Mon Sep 17 00:00:00 2001
-From: Nik Kozlov <nikkoz893@gmail.com>
+From: mcsm <mcsm@localhost>
 Date: Mon, 26 Oct 2026 19:47:55 +0100
 Subject: [PATCH 5/7] impeller (mcsm8): Vulkan graphics pipelines take their
  uniform buffers as dynamic descriptors (up to 8, every device's minimum), the
@@ -740,7 +740,7 @@ index 136c6a18fca..3f7987320c5 100644
 
 
 From 0d7acd2f7645a7c34577c23c5353d324333f2d50 Mon Sep 17 00:00:00 2001
-From: Nik Kozlov <nikkoz893@gmail.com>
+From: mcsm <mcsm@localhost>
 Date: Mon, 26 Oct 2026 19:52:04 +0100
 Subject: [PATCH 6/7] impeller (mcsm8): a Vulkan render pass keeps every
  descriptor set it wrote by its writes and reuses one whose writes recur (with
@@ -822,7 +822,7 @@ index 3f7987320c5..b45cf920ad4 100644
 
 
 From 03c2f421b7b88884ff1fac04b03cc544055ac081 Mon Sep 17 00:00:00 2001
-From: Nik Kozlov <nikkoz893@gmail.com>
+From: mcsm <mcsm@localhost>
 Date: Mon, 26 Oct 2026 21:18:21 +0100
 Subject: [PATCH 7/7] flutter_gpu (mcsm8): on Vulkan a replayed draw's bindings
  go to the render pass without a ShaderMetadata copy each, as a recorded

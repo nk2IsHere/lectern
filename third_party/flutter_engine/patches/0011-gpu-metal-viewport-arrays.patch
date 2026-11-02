@@ -1,5 +1,5 @@
 From a19c295ed81ef2334736e906a272ed432bb987dd Mon Sep 17 00:00:00 2001
-From: Nik Kozlov <nikkoz893@gmail.com>
+From: mcsm <mcsm@localhost>
 Date: Sun, 25 Oct 2026 11:53:07 +0100
 Subject: [PATCH 1/2] =?UTF-8?q?flutter=5Fgpu,=20impeller=20(mcsm7):=20view?=
  =?UTF-8?q?port=20arrays=20on=20Metal=20=E2=80=94=20RenderPass=5FMcsmSetVi?=

@@ -1,5 +1,5 @@
 From 7441f54fdc8987169f85b583f91a511e75f038d6 Mon Sep 17 00:00:00 2001
-From: Nik Kozlov <nikkoz893@gmail.com>
+From: mcsm <mcsm@localhost>
 Date: Sat, 17 Oct 2026 10:32:50 +0200
 Subject: [PATCH 4/4] impeller, flutter_gpu: shader bundles may carry a compiled
  Metal library (BackendShader.compiled); Flutter GPU registers it with

@@ -1,5 +1,5 @@
 From 8ef641e934bb7d0a86938219bffa27c6f8a82593 Mon Sep 17 00:00:00 2001
-From: Nik Kozlov <nikkoz893@gmail.com>
+From: mcsm <mcsm@localhost>
 Date: Mon, 26 Oct 2026 17:31:11 +0100
 Subject: [PATCH 1/2] =?UTF-8?q?embedder=20(mcsm8):=20Vulkan=20backing=20st?=
  =?UTF-8?q?ores=20for=20Impeller=20=E2=80=94=20the=20embedder's=20VkImage?=
@@ -397,7 +397,7 @@ index d8e8018ab38..5318d8f20c9 100644
 
 
 From 5d6715fa337dd9173131d9c20aceca3dbc40807d Mon Sep 17 00:00:00 2001
-From: Nik Kozlov <nikkoz893@gmail.com>
+From: mcsm <mcsm@localhost>
 Date: Mon, 26 Oct 2026 18:31:26 +0100
 Subject: [PATCH 2/2] embedder (mcsm8): Impeller Vulkan gets a pipeline cache
  directory on the desktop (%LOCALAPPDATA%\<exe>\flutter_vk_cache,

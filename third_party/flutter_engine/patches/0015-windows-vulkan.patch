@@ -1,5 +1,5 @@
 From 23ebfc949766561c2e143f1e1a70249d9d2bb08d Mon Sep 17 00:00:00 2001
-From: Nik Kozlov <nikkoz893@gmail.com>
+From: mcsm <mcsm@localhost>
 Date: Mon, 26 Oct 2026 17:50:34 +0100
 Subject: [PATCH] =?UTF-8?q?windows=20(mcsm8):=20Impeller=20on=20Vulkan=20?=
  =?UTF-8?q?=E2=80=94=20the=20engine=20makes=20an=20McsmVulkanDevice=20(VK?=

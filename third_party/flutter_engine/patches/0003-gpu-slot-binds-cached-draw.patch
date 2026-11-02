@@ -1,5 +1,5 @@
 From bc0f40fa7392343ee144810ef9a1c2e62ebee508 Mon Sep 17 00:00:00 2001
-From: Nik Kozlov <nikkoz893@gmail.com>
+From: mcsm <mcsm@localhost>
 Date: Sat, 17 Oct 2026 01:31:34 +0200
 Subject: [PATCH 3/3] flutter_gpu: binds by a resolved slot index and a draw
  that never blocks, both leaf-callable (mcsm perf E3)

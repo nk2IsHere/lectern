@@ -1,5 +1,5 @@
 From ef2a7679a8009c55a6802932a0056bcaa73aa275 Mon Sep 17 00:00:00 2001
-From: Nik Kozlov <nikkoz893@gmail.com>
+From: mcsm <mcsm@localhost>
 Date: Wed, 21 Oct 2026 22:13:50 +0200
 Subject: [PATCH] shell: release builds take the new generation's size and
  --verbose_gc as Dart flags, read from FLUTTER_ENGINE_SWITCHES (dart-flags

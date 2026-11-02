@@ -1,5 +1,5 @@
 From 67fed384844057a359f65f45fa35fe066bdde932 Mon Sep 17 00:00:00 2001
-From: Nik Kozlov <nikkoz893@gmail.com>
+From: mcsm <mcsm@localhost>
 Date: Sun, 25 Oct 2026 11:37:55 +0100
 Subject: [PATCH 1/2] flutter_gpu: cheaper draws and passes (mcsm7): pipelines
  cached on each RenderPipeline across passes (plain-word keys) and a

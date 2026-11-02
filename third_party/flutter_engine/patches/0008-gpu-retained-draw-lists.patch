@@ -1,5 +1,5 @@
 From 4bfc581690904d3e775ec1207fb5873703d9432d Mon Sep 17 00:00:00 2001
-From: Nik Kozlov <nikkoz893@gmail.com>
+From: mcsm <mcsm@localhost>
 Date: Thu, 22 Oct 2026 01:42:12 +0200
 Subject: [PATCH] flutter_gpu: retained draws: a DrawList records everything a
  RenderPass's draws sent (RenderPass_BeginRecording/EndRecording) and

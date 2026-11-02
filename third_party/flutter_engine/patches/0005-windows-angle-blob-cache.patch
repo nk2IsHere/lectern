@@ -1,5 +1,5 @@
 From 522282247ac767b8db0f53ce7144d0b6cf71ba7f Mon Sep 17 00:00:00 2001
-From: Nik Kozlov <nikkoz893@gmail.com>
+From: mcsm <mcsm@localhost>
 Date: Sat, 17 Oct 2026 11:53:48 +0200
 Subject: [PATCH] =?UTF-8?q?windows:=20persist=20ANGLE's=20compiled=20progr?=
  =?UTF-8?q?ams=20(EGL=5FANDROID=5Fblob=5Fcache)=20under=20%LOCALAPPDATA%\<?=
