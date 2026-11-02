@@ -1,0 +1,9 @@
+# Paths that still hold private material and that a later phase of the
+# restructure (docs/superpowers/specs/2026-11-02-restructure-design.md, phase
+# 2c) removes from the tree or rewrites. privacy_check.dart reports hits here
+# as pending without failing (unless --strict). Remove a line once its phase
+# has landed; the list should end empty.
+research/                    # 2c: reused scripts move to tool/, the rest is archived privately
+docs/superpowers/plans/      # 2c: archived privately
+docs/reports/                # 2c: archived privately
+docs/mods/                   # 2c: public quirk notes + private wishlist
