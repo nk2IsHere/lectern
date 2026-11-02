@@ -10,7 +10,7 @@
 #   setup            create the prefix from scratch (if absent): wineboot, real
 #                    user folders, DXVK x64/x32 d3d11/dxgi/d3d10core native,
 #                    no audio driver, X11, the game exe/DLLs copied and
-#                    Archives linked from /mnt/storagelinux/mcsm/s2
+#                    Archives linked from the S2 install ($S2 below)
 #   start            (re)start the game (Xvfb first if needed); waits until the
 #                    harness answers with an advancing frame; prints the time
 #   stop             stop the game (its PID; SIGKILL after 10 s), then this
@@ -25,7 +25,9 @@
 # Every process it kills is checked to belong to this prefix first
 # (WINEPREFIX in /proc/<pid>/environ): never by name (the user works here).
 set -uo pipefail
-A=${MCSM_WINE_S2_DIR:-/mnt/storagelinux/mcsm/agents/winecle-s2}
+# The oracle's directory: MCSM_WINE_S2_DIR, else the parent of this script's
+# bin/ (deploy.sh puts it in $MCSM_WINE_S2_DIR/bin).
+A=${MCSM_WINE_S2_DIR:-$(cd "$(dirname "$0")/.." && pwd)}
 LOGS=$A/logs
 RUNDIR=$A/run
 export PATH=/opt/wine-stable/bin:$PATH
@@ -47,9 +49,12 @@ export MCSM_HARNESS_SEED=${MCSM_HARNESS_SEED:-1793318400}
 export DXVK_LOG_LEVEL=${DXVK_LOG_LEVEL:-warn}
 export DXVK_LOG_PATH=$LOGS
 GAME=$WINEPREFIX/drive_c/mcsm/s2
-XVFB=/mnt/storagelinux/mcsm/agents/winecle/tools/xvfb/usr/bin/Xvfb
-DXVK=/mnt/storagelinux/mcsm/agents/winecle/dxvk/dxvk-3.1.1
-S2=/mnt/storagelinux/mcsm/s2
+# Xvfb and DXVK are the S1 oracle's (its directory beside this one); the S2
+# install is <root>/s2 for an oracle in <root>/agents/<name>.
+S1A=${MCSM_WINE_DIR:-$(dirname "$A")/winecle}
+XVFB=$S1A/tools/xvfb/usr/bin/Xvfb
+DXVK=$S1A/dxvk/dxvk-3.1.1
+S2=${MCSM_S2_INSTALL:-$(dirname "$(dirname "$A")")/s2}
 mkdir -p "$RUNDIR" "$LOGS"
 
 setup_prefix() {

@@ -26,7 +26,9 @@
 # Every process it kills is checked to belong to this prefix first
 # (WINEPREFIX in /proc/<pid>/environ): never by name (the user works here).
 set -uo pipefail
-A=${MCSM_WINE_DIR:-/mnt/storagelinux/mcsm/agents/winecle}
+# The oracle's directory: MCSM_WINE_DIR, else the parent of this script's bin/
+# (deploy.sh puts it in $MCSM_WINE_DIR/bin).
+A=${MCSM_WINE_DIR:-$(cd "$(dirname "$0")/.." && pwd)}
 # MCSM_WINE_INSTANCE=1..3 (default 1) picks one of the parallel oracles: its
 # own prefix (and so its own wineserver), Xvfb display, harness port, logs
 # and pid files. Instance 1 keeps the original names (prefix, logs, run, :77,

@@ -21,5 +21,5 @@ printf 'r $t10=%s\nr $t15=0\nbp0 user32!PeekMessageW ".if (dwo(0xdd3ce8) == @$t1
 "$D/do.sh" "$2"
 sleep ${3:-0}
 "$D/vm.sh" "Copy-Item C:\mcsm\oracle\ctl_stop.cdb C:\mcsm\oracle\ctl.tmp -Force; for(\$i=0;\$i -lt 40;\$i++){ try { [IO.File]::Replace('C:\mcsm\oracle\ctl.tmp','C:\mcsm\oracle\ctl.cdb',[NullString]::Value); break } catch { Start-Sleep -m 50 } }; Start-Sleep 8; Get-Content C:\mcsm\oracle\cdb.out -Tail 1"
-ssh -n home-workstation "scp -q -P $P mcsm@127.0.0.1:C:/mcsm/oracle/chain.log $W/chain.log" 2>/dev/null
-scp -q home-workstation:$W/chain.log "${OUT:-.}/"
+ssh -n $H "scp -q -P $P $U@127.0.0.1:C:/mcsm/oracle/chain.log $W/chain.log" 2>/dev/null
+scp -q $H:$W/chain.log "${OUT:-.}/"

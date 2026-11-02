@@ -1,7 +1,7 @@
 #!/bin/bash
 # corpus_ws.sh: the regression corpus (tool/corpus.dart) on the Linux
-# workstation (ssh home-workstation, 16 threads), in the mcsm-linux-player
-# container, under /mnt/storagelinux/mcsm/corpus. The sim is bit-identical
+# workstation (ssh $MCSM_WS_HOST, 16 threads), in the mcsm-linux-player
+# container, under $MCSM_WS_ROOT/corpus. The sim is bit-identical
 # on Mac and Linux, so fingerprints made on either machine compare.
 #
 #   corpus_ws.sh sync                       # Mac -> workstation: the live
@@ -21,12 +21,19 @@
 # The check's report lands in $MCSM_DATA/corpus/checks/<name>/report.txt
 # (and its exit code is the check's). CORPUS_JOBS (default 16) sets the
 # parallel runs. Nothing here touches the workstation outside
-# /mnt/storagelinux/mcsm/corpus; containers are named mcsm-corpus-<pid> and
+# $MCSM_WS_ROOT/corpus; containers are named mcsm-corpus-<pid> and
 # stopped by `docker stop <name>` only.
-WS=${CORPUS_WS:-home-workstation}
-R=/mnt/storagelinux/mcsm/corpus
+#
+# The workstation's ssh alias (MCSM_WS_HOST, or CORPUS_WS) and project root
+# (MCSM_WS_ROOT) come from the environment or the private config
+# (tools/toolchain/private_env.sh).
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../../.." && pwd)
+. "$repo/tools/toolchain/private_env.sh"
+[[ -n ${CORPUS_WS:-} ]] || mcsm_need MCSM_WS_HOST
+mcsm_need MCSM_WS_ROOT
+WS=${CORPUS_WS:-$MCSM_WS_HOST}
+R=$MCSM_WS_ROOT/corpus
 # The data dir: MCSM_DATA, else the nearest data/ with converted slices up
 # from this tree (a worktree under data/work finds the repo's data/).
 DATA=${MCSM_DATA:-}
@@ -48,11 +55,11 @@ setup() {
 [ -L $R/home/.cargo ] || ln -s /opt/cargo $R/home/.cargo
 cat > $R/indocker.sh <<'EOF'
 #!/bin/bash
-R=/mnt/storagelinux/mcsm/corpus
-exec docker run --rm -i -v /mnt/storagelinux/mcsm:/mnt/storagelinux/mcsm \\
+R=$MCSM_WS_ROOT/corpus
+exec docker run --rm -i -v $MCSM_WS_ROOT:$MCSM_WS_ROOT \\
   -e HOME=\$R/home -e PUB_CACHE=\$R/pub-cache -e MCSM_DATA=\$R/data \\
   -e RUSTUP_HOME=/opt/rustup -e CARGO_HOME=/opt/cargo \\
-  -e PATH=/mnt/storagelinux/mcsm/engine/sdk/bin:/mnt/storagelinux/mcsm/engine/sdk/bin/cache/dart-sdk/bin:/opt/cargo/bin:/usr/local/bin:/usr/bin:/bin \\
+  -e PATH=$MCSM_WS_ROOT/engine/sdk/bin:$MCSM_WS_ROOT/engine/sdk/bin/cache/dart-sdk/bin:/opt/cargo/bin:/usr/local/bin:/usr/bin:/bin \\
   -w \$R --name \"mcsm-corpus-\$\$\" mcsm-linux-player bash -c \"\$*\"
 EOF
 chmod +x $R/indocker.sh"

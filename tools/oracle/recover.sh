@@ -12,8 +12,8 @@ O=$(cd "$(dirname "$0")" && pwd)
 container=mcsm-win; [[ $vm == 1 ]] || container=mcsm-win$vm
 
 ssh_up() {   # the VM's SSH answers a trivial command within $1 seconds
-  timeout "$1" ssh -n -o BatchMode=yes home-workstation \
-    "timeout $1 ssh -n -o BatchMode=yes -o ConnectTimeout=10 -o LogLevel=ERROR -p $P mcsm@127.0.0.1 echo up" 2>/dev/null | grep -q up
+  timeout "$1" ssh -n -o BatchMode=yes $H \
+    "timeout $1 ssh -n -o BatchMode=yes -o ConnectTimeout=10 -o LogLevel=ERROR -p $P $U@127.0.0.1 echo up" 2>/dev/null | grep -q up
 }
 
 status() {   # the harness's frame counter, or nothing
@@ -43,9 +43,9 @@ start_game() {
   return 1
 }
 
-if timeout 30 ssh -n -o BatchMode=yes home-workstation "docker ps --format '{{.Names}} {{.Status}}' | grep -w $container" | grep -q Paused; then
+if timeout 30 ssh -n -o BatchMode=yes $H "docker ps --format '{{.Names}} {{.Status}}' | grep -w $container" | grep -q Paused; then
   echo "recover: $container is paused; unpausing"
-  ssh -n -o BatchMode=yes home-workstation "docker unpause $container" >/dev/null
+  ssh -n -o BatchMode=yes $H "docker unpause $container" >/dev/null
 fi
 
 if ssh_up 60; then
@@ -58,7 +58,7 @@ fi
 # A VM boot takes its whole RAM at once: with the workstation short of memory
 # a restart has killed the other VMs' QEMU (2026-10-26). Log free -g and
 # refuse unless the container's RAM_SIZE (+2 GB) is available.
-mem=$(ssh -n -o BatchMode=yes home-workstation "free -g; docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' $container | grep '^RAM_SIZE='")
+mem=$(ssh -n -o BatchMode=yes $H "free -g; docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' $container | grep '^RAM_SIZE='")
 echo "$mem"
 avail=$(echo "$mem" | awk '/^Mem:/ {print $7}')
 need=$(echo "$mem" | sed -n 's/^RAM_SIZE=\([0-9]*\).*/\1/p'); need=${need:-8}
@@ -67,7 +67,7 @@ if [[ -z $avail || $avail -lt $((need + 2)) ]]; then
   exit 1
 fi
 echo "recover: docker restart -t 90 $container"
-ssh -n -o BatchMode=yes home-workstation "docker restart -t 90 $container" >/dev/null || { echo "recover: docker restart failed" >&2; exit 1; }
+ssh -n -o BatchMode=yes $H "docker restart -t 90 $container" >/dev/null || { echo "recover: docker restart failed" >&2; exit 1; }
 for i in $(seq 1 40); do   # ~10 min, every 15 s
   sleep 15
   if ssh_up 20; then echo "recover: VM SSH up after ~$((i * 15)) s"; start_game; exit $?; fi

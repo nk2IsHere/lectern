@@ -10,6 +10,6 @@ D=$(cd "$(dirname "$0")" && pwd)
 dll=$("$D/../../harness/season2/build.sh")
 G=$WD/prefix/drive_c/mcsm/s2
 ws "mkdir -p $WD/bin/.up"
-scp -q "$D/wine-oracle-s2.sh" "home-workstation:$WD/bin/.up/"
-scp -q "$dll" "home-workstation:$WD/bin/.up/d3d11.dll"
+scp -q "$D/wine-oracle-s2.sh" "$WH:$WD/bin/.up/"
+scp -q "$dll" "$WH:$WD/bin/.up/d3d11.dll"
 ws "cd $WD/bin/.up && chmod +x wine-oracle-s2.sh && mv wine-oracle-s2.sh ../ && mv d3d11.dll $G/d3d11.dll && ls -l $G/d3d11.dll"

@@ -3,5 +3,5 @@
 D=$(cd "$(dirname "$0")" && pwd)
 . "$D/_s2.sh"
 ws "mkdir -p $WD/bin"
-scp -q "$D/wine-oracle-s2.sh" "home-workstation:$WD/bin/"
+scp -q "$D/wine-oracle-s2.sh" "$WH:$WD/bin/"
 ws "$WO setup"

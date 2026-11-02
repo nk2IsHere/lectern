@@ -7,6 +7,15 @@ a PID to kill, and it runs at real-GPU frame rates (~100 fps at the menu).
 `dart tools/oracle/harness.dart` talks to it with `MCSM_ORACLE=wine` (or
 `--oracle=wine`); everything else in `../harness/README.md` applies.
 
+The Mac-side scripts and `harness.dart` reach the workstation through
+`MCSM_WS_HOST` (its ssh alias) and `MCSM_WS_ROOT` (the project's directory on
+it; the oracle lives in `$MCSM_WS_ROOT/agents/winecle`, or `MCSM_WINE_DIR`),
+read from the environment or the private config (`private/config/*.env`, via
+`tools/toolchain/private_env.sh` and `../machine_config.dart`); without them
+they stop with a message naming what is missing. `wine-oracle.sh` itself, on
+the workstation, takes its directory from `MCSM_WINE_DIR` (the Mac side
+passes it) or from where it is deployed (`<dir>/bin/`).
+
 ## Three instances
 
 Up to three oracles run side by side, one per agent slot.
@@ -43,11 +52,11 @@ the load stayed ~3.2 (16 threads) and the GPU at ~30 %.
 Overview, parity results and what not to trust it for:
 `docs/memory/reference-exe-oracle.md` ("Wine oracle").
 
-## Layout (workstation, `/mnt/storagelinux/mcsm/agents/winecle/`, HDD only)
+## Layout (workstation, `$MCSM_WS_ROOT/agents/winecle/`, HDD only)
 
 | path | what |
 |---|---|
-| `prefix/` | instance 1's Wine prefix (win64, WoW64; instances 2-3: `prefix2/`, `prefix3/`). `drive_c/mcsm/oracle/s1` = a copy of `/mnt/storagelinux/mcsm/s1` with `GameApp.exe` patched like `vm/noaslr.ps1` (sha256 `d2eca099…5849`, the VM's hash; original kept as `drive_c/mcsm/oracle/GameApp.orig.exe`), and the harness as `s1/d3d9.dll`. The same `C:\mcsm\oracle\…` paths as the VM, so harness scripts work unchanged. |
+| `prefix/` | instance 1's Wine prefix (win64, WoW64; instances 2-3: `prefix2/`, `prefix3/`). `drive_c/mcsm/oracle/s1` = a copy of `$MCSM_WS_ROOT/s1` with `GameApp.exe` patched like `vm/noaslr.ps1` (sha256 `d2eca099…5849`, the VM's hash; original kept as `drive_c/mcsm/oracle/GameApp.orig.exe`), and the harness as `s1/d3d9.dll`. The same `C:\mcsm\oracle\…` paths as the VM, so harness scripts work unchanged. |
 | `prefix/drive_c/mcsm/dxvk/dxvk_d3d9.dll` | DXVK 3.1.1's 32-bit d3d9 (release tarball, sha256 `40565b4a…e608`), renamed: see "Why DXVK has another name" |
 | `prefix/drive_c/users/nik/Documents/Telltale Games/s1` | the game's prefs and saves, copied from VM 1 (`vmdocs/`, 2026-10-29): Render Quality 0, 1024×768 window, **Enable Subtitles false** (the port's prefs default to true), the VM's save slot |
 | `bin/` | `wine-oracle.sh`, the gdb scripts, `xkey.py`, `d3d9_frame.py` (copied by `deploy.sh`, by rename) |
@@ -65,7 +74,7 @@ Prefix settings (registry, HKCU\Software\Wine): `DllOverrides` d3d9=native
 from the game's own `__redist`, as the VM has them installed), mscoree and
 mshtml off; `Drivers` Audio="" (no audio device: FMOD falls back to its
 no-sound output, as in the VM) and Graphics=x11 (never Wayland). The prefix's
-user folders are real folders, not Wine's default links into `/home/nik`
+user folders are real folders, not Wine's default links into the workstation account's home
 (`wine-oracle.sh` refuses to start if one is a link again).
 
 ## Display
@@ -92,7 +101,7 @@ dart tools/oracle/harness.dart run tools/oracle/harness/scripts/treehouse-choice
 tools/oracle/wine/stop.sh
 ```
 
-The client reaches the DLL with `ssh -W 127.0.0.1:7879 home-workstation`, or
+The client reaches the DLL with `ssh -W 127.0.0.1:7879 $MCSM_WS_HOST`, or
 connects straight to 127.0.0.1:7879 when it runs on the workstation.
 `restart`, `recover` and `fetch` go to `wine-oracle.sh` and the prefix's
 C: drive instead of the VM. Port 7879 (`MCSM_HARNESS_PORT`) keeps it apart
@@ -217,11 +226,11 @@ frame when a choice is up). Don't SavePrefs: the prefix keeps its prefs.
 
 ## S2: the fourth slot (`season2/`)
 
-S2's Minecraft2.exe (x64, D3D11) runs the same way with the S2 harness (`../harness/season2/`, built as `d3d11.dll`), in its own place: `/mnt/storagelinux/mcsm/agents/winecle-s2/` (the S2 survey's prefix, moved there 2026-11-02; `prefix/`, `logs/`, `run/`, `bin/wine-oracle-s2.sh`), Xvfb `:90`, harness port 7890. It never touches S1's prefixes, displays or ports. Design: `docs/superpowers/specs/2026-11-02-s2-harness-design.md`.
+S2's Minecraft2.exe (x64, D3D11) runs the same way with the S2 harness (`../harness/season2/`, built as `d3d11.dll`), in its own place: `$MCSM_WS_ROOT/agents/winecle-s2/` (the S2 survey's prefix, moved there 2026-11-02; `prefix/`, `logs/`, `run/`, `bin/wine-oracle-s2.sh`), Xvfb `:90`, harness port 7890. It never touches S1's prefixes, displays or ports. Design: `docs/superpowers/specs/2026-11-02-s2-harness-design.md`.
 
 | path (in the prefix) | what |
 |---|---|
-| `drive_c/mcsm/s2/` | `Minecraft2.exe`, its DLLs (copied from `/mnt/storagelinux/mcsm/s2`), `Archives` → a link to `/mnt/storagelinux/mcsm/s2/Archives` (read-only use), and the harness as `d3d11.dll` |
+| `drive_c/mcsm/s2/` | `Minecraft2.exe`, its DLLs (copied from `$MCSM_WS_ROOT/s2`), `Archives` → a link to `$MCSM_WS_ROOT/s2/Archives` (read-only use), and the harness as `d3d11.dll` |
 | `drive_c/mcsm/dxvk/dxvk_d3d11.dll` | DXVK 3.1.1's x64 d3d11, renamed for the same reason as S1's d3d9 (`MCSM_HARNESS_REAL_D3D11`); DXVK's x64/x32 d3d11, dxgi, d3d10core also sit in system32/syswow64 with `native` overrides |
 | `drive_c/users/nik/Documents/Telltale Games/s2/` | the survey's prefs and save slot (it went through the S1-import prompt and the Jesse picker; this save's S1 choices: "Episode 103 - Chose Magnus" true, "Episode 101 - Build Choice" Enderman) |
 | `drive_c/mcsm/oracle/harness/` | harness.log; captures and event logs go here (`C:\mcsm\oracle\harness\…`) |

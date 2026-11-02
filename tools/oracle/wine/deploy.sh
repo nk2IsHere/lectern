@@ -13,7 +13,7 @@ D=$(cd "$(dirname "$0")" && pwd)
 dll=$("$D/../harness/build.sh")
 G=$WD/prefix/drive_c/mcsm/oracle/s1
 ws "mkdir -p $WD/bin/.up"
-scp -q "$D/wine-oracle.sh" "$D"/gdb/*.gdb "$D"/xkey.py "$D"/d3d9_frame.py "home-workstation:$WD/bin/.up/"
-scp -q "$dll" "home-workstation:$WD/bin/.up/d3d9.dll"
+scp -q "$D/wine-oracle.sh" "$D"/gdb/*.gdb "$D"/xkey.py "$D"/d3d9_frame.py "$WH:$WD/bin/.up/"
+scp -q "$dll" "$WH:$WD/bin/.up/d3d9.dll"
 ws "cd $WD/bin/.up && chmod +x wine-oracle.sh && for f in wine-oracle.sh *.gdb xkey.py d3d9_frame.py; do mv \$f ../\$f; done &&
   chmod u+w $G && chmod a-w d3d9.dll && mv d3d9.dll $G/d3d9.dll && chmod a-w $G && ls -l $G/d3d9.dll"

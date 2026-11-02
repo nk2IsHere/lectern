@@ -1,12 +1,15 @@
 // The Mac-side client of the exe harness (tools/oracle/harness/README.md):
 // talks JSON lines to the harness DLL inside the VM's GameApp.exe through
-//   ssh home-workstation ssh -p <vm port> -W 127.0.0.1:7878 mcsm@127.0.0.1
+//   ssh $MCSM_WS_HOST ssh -p <vm port> -W 127.0.0.1:7878 $MCSM_VM_USER@127.0.0.1
 // or, with MCSM_ORACLE=wine (--oracle=wine), to the Wine oracle's GameApp.exe
 // on the workstation itself (tools/oracle/wine/README.md): straight to
-// 127.0.0.1:7879 when run there, else `ssh -W 127.0.0.1:7879 home-workstation`.
+// 127.0.0.1:7879 when run there, else `ssh -W 127.0.0.1:7879 $MCSM_WS_HOST`.
 // MCSM_SEASON=2 (--season=2) talks to the S2 oracle instead: Minecraft2.exe
 // under Wine with the S2 harness (tools/oracle/harness/season2, port 7890,
 // tools/oracle/wine/season2/wine-oracle-s2.sh); same protocol and commands.
+// The workstation's ssh alias, its project root and the VM account
+// (MCSM_WS_HOST, MCSM_WS_ROOT, MCSM_VM_USER) come from the environment or the
+// private config (machine_config.dart).
 //
 //   dart tools/oracle/harness.dart [--vm=N] [--port=P] [--pretty] <command> [args...]
 //   dart tools/oracle/harness.dart run <script>   (one command per line, one connection)
@@ -16,6 +19,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+
+import 'machine_config.dart';
 
 const usage = '''
 usage: dart tools/oracle/harness.dart [--vm=N | --oracle=wine] [--season=2] [--port=P] [--pretty] [--slice=<slice dir>] [--timeout=<s>] <command> [args...]
@@ -129,14 +134,14 @@ class Harness {
               'LogLevel=ERROR',
               '-W',
               '127.0.0.1:$port',
-              'home-workstation',
+              machine('MCSM_WS_HOST'),
             ]
           : [
               '-T',
               '-o',
               'BatchMode=yes',
-              'home-workstation',
-              'ssh -T -o BatchMode=yes -o LogLevel=ERROR -p $p -W 127.0.0.1:$port mcsm@127.0.0.1',
+              machine('MCSM_WS_HOST'),
+              'ssh -T -o BatchMode=yes -o LogLevel=ERROR -p $p -W 127.0.0.1:$port ${machine('MCSM_VM_USER')}@127.0.0.1',
             ],
     );
     proc.stderr.transform(utf8.decoder).listen((s) {
@@ -383,11 +388,16 @@ String oracle = 'vm';
 int season = 1;
 
 /// The Wine oracle's directory on the workstation (prefix, logs, scripts).
+/// MCSM_WINE_S2_DIR / MCSM_WINE_DIR, else under MCSM_WS_ROOT.
 String get wineDir => season == 2
-    ? Platform.environment['MCSM_WINE_S2_DIR'] ??
-          '/mnt/storagelinux/mcsm/agents/winecle-s2'
-    : Platform.environment['MCSM_WINE_DIR'] ??
-          '/mnt/storagelinux/mcsm/agents/winecle';
+    ? machineOrNull('MCSM_WINE_S2_DIR') ??
+          '${machine('MCSM_WS_ROOT')}/agents/winecle-s2'
+    : machineOrNull('MCSM_WINE_DIR') ??
+          '${machine('MCSM_WS_ROOT')}/agents/winecle';
+
+/// The env assignment that tells wine-oracle(-s2).sh its directory.
+String get wineDirEnv =>
+    '${season == 2 ? 'MCSM_WINE_S2_DIR' : 'MCSM_WINE_DIR'}=$wineDir';
 
 /// Which parallel Wine oracle (MCSM_WINE_INSTANCE, 1-3, default 1): its own
 /// prefix (`prefix`, `prefix2`, …) and harness port (7878 + n).
@@ -430,6 +440,7 @@ Future<int> wineOracle(List<String> args) async {
           cmd.sublist(1),
           environment: {
             'MCSM_WINE_INSTANCE': '$wineInstance',
+            season == 2 ? 'MCSM_WINE_S2_DIR' : 'MCSM_WINE_DIR': wineDir,
             'MCSM_HARNESS_SEED': ?Platform.environment['MCSM_HARNESS_SEED'],
           },
           mode: ProcessStartMode.inheritStdio,
@@ -437,8 +448,8 @@ Future<int> wineOracle(List<String> args) async {
       : await Process.start('ssh', [
           '-o',
           'BatchMode=yes',
-          'home-workstation',
-          'MCSM_WINE_INSTANCE=$wineInstance$seedEnv ${cmd.join(' ')}',
+          machine('MCSM_WS_HOST'),
+          'MCSM_WINE_INSTANCE=$wineInstance $wineDirEnv$seedEnv ${cmd.join(' ')}',
         ], mode: ProcessStartMode.inheritStdio);
   return p.exitCode;
 }
@@ -454,7 +465,7 @@ Future<void> fetch(String vmDir, String localDir) async {
             '-r',
             '-o',
             'BatchMode=yes',
-            'home-workstation:$src',
+            '${machine('MCSM_WS_HOST')}:$src',
             localDir,
           ]);
     if (r.exitCode != 0) throw HarnessError('fetch: ${r.stderr}');
@@ -464,17 +475,16 @@ Future<void> fetch(String vmDir, String localDir) async {
     return;
   }
   final p = 2221 + vm;
-  final w = vm == 1
-      ? '/mnt/storagelinux/mcsm/oracle'
-      : '/mnt/storagelinux/mcsm/oracle$vm';
+  final root = machine('MCSM_WS_ROOT');
+  final w = vm == 1 ? '$root/oracle' : '$root/oracle$vm';
   final src = vmDir.replaceAll('\\', '/');
   final name = src.split('/').where((s) => s.isNotEmpty).last;
   final stage = '$w/fetch';
   var r = await Process.run('ssh', [
     '-o',
     'BatchMode=yes',
-    'home-workstation',
-    'rm -rf $stage && mkdir -p $stage && scp -q -r -o BatchMode=yes -o LogLevel=ERROR -P $p "mcsm@127.0.0.1:$src" $stage/',
+    machine('MCSM_WS_HOST'),
+    'rm -rf $stage && mkdir -p $stage && scp -q -r -o BatchMode=yes -o LogLevel=ERROR -P $p "${machine('MCSM_VM_USER')}@127.0.0.1:$src" $stage/',
   ]);
   if (r.exitCode != 0) {
     throw HarnessError('fetch (VM → workstation): ${r.stderr}');
@@ -485,7 +495,7 @@ Future<void> fetch(String vmDir, String localDir) async {
     '-r',
     '-o',
     'BatchMode=yes',
-    'home-workstation:$stage/$name',
+    '${machine('MCSM_WS_HOST')}:$stage/$name',
     localDir,
   ]);
   if (r.exitCode != 0) {

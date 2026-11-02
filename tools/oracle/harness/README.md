@@ -94,7 +94,7 @@ These memory writes exist only to drive the real exe for comparisons inside the 
 
 ## Protocol 1
 
-One JSON object per line, UTF-8, over the socket (the client reaches it with `ssh home-workstation ssh -p 2222 -W 127.0.0.1:7878 mcsm@127.0.0.1`).
+One JSON object per line, UTF-8, over the socket (the client reaches it with `ssh $MCSM_WS_HOST ssh -p 2222 -W 127.0.0.1:7878 $MCSM_VM_USER@127.0.0.1`).
 
 - On connect: `{"harness":"mcsm","protocol":1,"build":"0.1.0+<commit>","pid":…,"conn":…,"commands":[…]}`.
 - Request: `{"id":<int>,"cmd":"<name>", "server_timeout"?: <s>, …arguments}` (`server_timeout`, default 30: a main-thread command not taken or not returned by then is answered with an error). Reply: `{"id":…,"ok":true,"result":…}` or `{"id":…,"ok":false,"error":"…"}`. Replies may come out of order (`step`, `wait`, `shot` answer when done).
