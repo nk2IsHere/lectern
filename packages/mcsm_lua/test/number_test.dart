@@ -130,22 +130,16 @@ void main() {
     expect(numberToUnsigned(3.7), 3);
   });
 
-  test(
-    "gameApp's CRT prints 3-digit exponents (exe _cftoe 0xb63042, template e+000)",
-    () {
-      String g(num v) => numberToString(f32(v.toDouble()), LuaProfile.gameApp);
-      expect(g(1e-5), '9.9999997473788e-006');
-      expect(g(1e15), '9.999999869911e+014');
-      expect(
-        cFormatE(12345, 3, LuaProfile.gameApp),
-        '1.235e+004',
-      ); // tie: MSVC rounds half-up
-      expect(
-        numberToString(f32(1e-5), LuaProfile.stock),
-        '9.9999997473788e-06',
-      );
-    },
-  );
+  test("gameApp's CRT prints 3-digit exponents (_cftoe, template e+000)", () {
+    String g(num v) => numberToString(f32(v.toDouble()), LuaProfile.gameApp);
+    expect(g(1e-5), '9.9999997473788e-006');
+    expect(g(1e15), '9.999999869911e+014');
+    expect(
+      cFormatE(12345, 3, LuaProfile.gameApp),
+      '1.235e+004',
+    ); // tie: MSVC rounds half-up
+    expect(numberToString(f32(1e-5), LuaProfile.stock), '9.9999997473788e-06');
+  });
 
   test(
     "gameApp special values through %f/%e precision (old MSVC CRT; INFERRED)",

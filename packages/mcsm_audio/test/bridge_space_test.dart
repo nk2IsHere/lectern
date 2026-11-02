@@ -167,7 +167,7 @@ void main() {
   });
 
   test('reverb: an episode has a reverb interface per scene and only the '
-      'bottom scene\'s plays (0x791b60 reads the bottom scene\'s +0x3c8); a '
+      'bottom scene\'s plays; a '
       'new bottom scene swaps the snapshot', () async {
     Map<String, Object?> verb(String name, String sym) => {
       'name': name,

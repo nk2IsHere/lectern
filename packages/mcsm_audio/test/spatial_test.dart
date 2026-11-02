@@ -9,7 +9,7 @@ import 'package:test/test.dart';
 void main() {
   double deg(double l, double r) => math.atan2(r, l) * 180 / math.pi;
 
-  test('rolloffs as fmod.dll 0x100fb120', () {
+  test('rolloffs as fmod.dll\'s 3D panner', () {
     // sfx_smolder_burn_costume_lp (linear, 3–18): 0.8 / 0.6 / 0.4 / 0.2 at
     // 6 / 9 / 12 / 15, 1 inside the min distance, 0 from the max on.
     expect(Spatial.attenuation(1, 6, 3, 18), closeTo(0.8, 1e-12));
@@ -21,7 +21,7 @@ void main() {
     expect(Spatial.attenuation(4, 100, 3, 18), 1);
   });
 
-  test('auto extent: 360 / (1 + d² / min²) (0x100eda40)', () {
+  test('auto extent: 360 / (1 + d² / min²)', () {
     expect(Spatial.extent(0, 6, 3, 0, 0), closeTo(72, 1e-9));
     expect(Spatial.extent(0, 0, 3, 0, 0), 360);
     expect(Spatial.extent(0, 31, 3, 0, 0), 0);

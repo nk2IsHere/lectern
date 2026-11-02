@@ -220,7 +220,7 @@ void main() {
   });
 
   test('a chore sound\'s volume takes its controller\'s sound volume '
-      '(ControllerSetSoundVolume, rc +0x24 in 0x9d7110): GameDialog\'s '
+      '(ControllerSetSoundVolume): GameDialog\'s '
       'cross-fade clone at 0 is silent', () async {
     manifest(const []);
     for (final f in ['m.chore', 'h.chore']) {

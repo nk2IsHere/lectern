@@ -73,7 +73,7 @@ void main() {
     ]);
   });
 
-  group('mixed-type equality (0xa15590)', () {
+  group('mixed-type equality', () {
     late int calls;
     List<Object?> run(LuaProfile profile) {
       calls = 0;

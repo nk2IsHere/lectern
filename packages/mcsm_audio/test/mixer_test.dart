@@ -281,7 +281,7 @@ void main() {
     });
 
     test('a fader change while the strip is skipped (silent) holds on resume: '
-        'no ramp from the stale gain (3d review I1)', () {
+        'no ramp from the stale gain', () {
       final g = withSnapshots();
       for (var b = 0; b < 2; b++) {
         g.render({'bus:/Music': dc(1024, 0.5)}, 1024);

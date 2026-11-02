@@ -1,5 +1,5 @@
--- Differential trace harness (mcsm_lua tests; ours, adapted from
--- research/2026-10-12/sp4/stubrun.lua). Runs shipped chunks with every engine
+-- Differential trace harness (mcsm_lua tests; ours, after the reference
+-- oracle's stub runner). Runs shipped chunks with every engine
 -- function stubbed (logs its name and arguments, returns nil) and the exe's
 -- environment patches applied in Lua, in the reference oracle and in mcsm_lua
 -- alike. I/O comes from host_out/host_read/host_engine/host_list globals;

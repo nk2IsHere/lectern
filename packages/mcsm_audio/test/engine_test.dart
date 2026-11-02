@@ -238,8 +238,8 @@ void main() {
     });
 
     test('a voice (dialog channel) measures time left on its sound, not the '
-        'timeline: > 0.5 s left stops it, < 0.5 s rings out (3d review I2: '
-        'EventDialogChannel overrides length/position)', () {
+        'timeline: > 0.5 s left stops it, < 0.5 s rings out '
+        '(EventDialogChannel overrides length/position)', () {
       AudioEngine veng() => AudioEngine(
         [
           EventBank.fromJson({

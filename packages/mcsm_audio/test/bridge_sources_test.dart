@@ -245,7 +245,7 @@ void main() {
 
   test('a snapshot emitter whose scene sets its event starts with Intensity '
       '= 100 × Sound Snapshot - Intensity; one that is Active with no event '
-      'is a problem naming the agent (3d review C1)', () async {
+      'is a problem naming the agent', () async {
     manifest([
       {
         'name': 'audio_snapshot_Eq',

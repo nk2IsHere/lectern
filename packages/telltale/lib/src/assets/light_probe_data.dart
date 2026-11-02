@@ -44,7 +44,7 @@ class LightProbeData {
     final p = h.getInt32(o + 8, Endian.little);
     o += 12;
     if (version != 1) {
-      bad('mVersion $version (the legacy path 0x6ccfb0 is not ported)');
+      bad('mVersion $version (the legacy layout is not ported)');
     }
     final size = 72 * t + 80 * p;
     if (t < 0 || p < 0 || o + size > b.length) {

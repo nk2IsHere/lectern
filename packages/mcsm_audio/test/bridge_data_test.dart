@@ -100,7 +100,7 @@ void main() {
     );
     expect(te, closeTo(13.182, 2 * frame));
 
-    // SFX Mix EQ High: its event is set only in the scene (3d review C1);
+    // SFX Mix EQ High: its event is set only in the scene;
     // On at 100 from frame 0 to 8.259 s, then 24.233 →
     // 37.193 s at 56.7 — each + 4.5 s under the master cut.
     const eq = 'snapshot:/Gen Mix Snapshots/SFX Mix EQ High';

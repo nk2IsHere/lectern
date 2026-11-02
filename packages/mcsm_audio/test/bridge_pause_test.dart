@@ -9,7 +9,7 @@ import 'support/bridge_fixture.dart';
 void main() {
   useSliceFixture();
 
-  group('pause (REPORT-pause-audio)', () {
+  group('pause', () {
     Map<String, Object?> music(String name, String sym) => {
       'name': name,
       'kind': 'other',

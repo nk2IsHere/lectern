@@ -108,7 +108,7 @@ void _run(ParticleEmitter e, double seconds, {double dt = 1 / 60}) {
 }
 
 void main() {
-  group('rate and pool (0x7f2156)', () {
+  group('rate and pool', () {
     test('automatic: Max/LifeMax per second, pool Max', () {
       final p = _params(_fire);
       expect(p.spawnRate, closeTo(2, 1e-9));
@@ -264,7 +264,7 @@ void main() {
     expect(e.particles.length, lessThanOrEqualTo(4));
   });
 
-  test('no live-count cap: pulsed bursts spawn every pulse (0x7f23e0)', () {
+  test('no live-count cap: pulsed bursts spawn every pulse', () {
     // fx_blockBreakEmitter's shape: Max 2 over a 0.02 s burst, Enabled one
     // frame in three (the exe's spawn loop never compares the live count
     // with Max).
@@ -297,7 +297,7 @@ void main() {
     }
   });
 
-  group('spawn shapes (0x7f06d0)', () {
+  group('spawn shapes', () {
     // fx_rainEmitter's volume (templeHubNight): a cylinder 20 × 20 × 2.
     const rain = <String, Object?>{
       'Emitter - Enabled': true,
@@ -355,7 +355,7 @@ void main() {
     });
   });
 
-  group('fill (0x9a78a0 / 0x9a3420)', () {
+  group('fill', () {
     // Camera 3 m in front of the torch along world −Z, looking at it.
     final cam = ParticleCamera(
       position: Vector3(1, 18, -1),

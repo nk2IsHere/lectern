@@ -49,7 +49,7 @@ void main() {
     );
   });
 
-  test("gameApp debug.traceback returns '' (exe 0x511900)", () {
+  test("gameApp debug.traceback returns ''", () {
     final vm = LuaVm(profile: LuaProfile.gameApp);
     expect(vm.call(lib(vm, 'debug').getStr('traceback'), ['msg']), ['']);
     final stock = LuaVm();

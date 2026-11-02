@@ -2,7 +2,7 @@
 # Regenerate the reference-oracle goldens for our own Lua test programs:
 # test/corpus/<name>.lua -> golden/<name>.luac (luac52f) and golden/<name>.out (lua52f
 # stdout+stderr; a non-zero exit adds a final "exit <n>" line). The oracle is the research-only
-# PUC-Rio 5.2.3 float build (research/2026-10-12/sp4/build_ref_lua.sh).
+# PUC-Rio 5.2.3 float build (formats/telltale/lua-runtime.md, "The reference oracle").
 # usage: sh tool/goldens.sh [name...]   (default: every name in test/corpus/programs.txt)
 set -eu
 # MCSM_DATA: the environment, else the repo's .env, else <repo>/data.

@@ -1,4 +1,4 @@
--- Mixed-type equality (the exe's patched luaV_equalobj_, 0xa15590):
+-- Mixed-type equality (the exe's patched luaV_equalobj_):
 -- u is a userdata whose __eq compares case-insensitively with strings,
 -- t a table whose __eq is true against 5.
 local u, t = ...
