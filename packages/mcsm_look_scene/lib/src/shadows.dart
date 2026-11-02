@@ -174,6 +174,12 @@ class TtShadows {
   /// (`more`), each with its casters.
   final _lights = <_ShadowLight>[];
 
+  /// Whether an agent casts into a light's maps this frame (its current
+  /// `Cast Shadow` and cast group, [castsFor]): chores key `Cast Shadow`
+  /// (Ep108's `amb_leapOverMoat_1` turns Em's and Nell's off from 6.0 to
+  /// 9.5 s), and the caster lists are built once. Null: every listed agent.
+  bool Function(String agent, TtLight light)? castNow;
+
   /// The most shadow lights drawn (tt_shadow_info's light rows; the
   /// receivers' light bits 8..19 of `shadow_screen.w`). Ep106
   /// creepyMansionBasement has the most: 10 type-3 lights.
@@ -1182,6 +1188,7 @@ class TtShadows {
       }
       for (final c in s.casters) {
         if (!_visible(c.node)) continue;
+        if (castNow?.call(c.agent, s.light) == false) continue;
         final items = castingItems(c);
         if (items.isEmpty) continue;
         if (cullToView &&
@@ -2168,6 +2175,7 @@ class TtShadows {
     final items = <RenderItem>[];
     for (final c in s.casters) {
       if (!_visible(c.node)) continue;
+      if (castNow?.call(c.agent, l) == false) continue;
       final its = castingItems(c);
       if (its.isEmpty) continue;
       final corners = _corners(c);

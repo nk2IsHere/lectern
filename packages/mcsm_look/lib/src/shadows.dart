@@ -27,8 +27,13 @@ List<TtLight> mapShadowLights(Iterable<TtLight> lights) => [
 /// Whether [a] casts into [l]'s maps (0x680450 → 0x6a7100): with a "Render
 /// Shadow Cast Group", [l] must be in that group; otherwise in any of the
 /// agent's lighting groups [agentGroups].
-bool castsFor(AgentLook a, TtLight l, Set<String> agentGroups) =>
-    a.castShadow &&
+bool castsFor(
+  AgentLook a,
+  TtLight l,
+  Set<String> agentGroups, {
+  bool ignoreCastShadow = false,
+}) =>
+    (ignoreCastShadow || a.castShadow) &&
     (a.castGroup != null
         ? l.groups.contains(a.castGroup)
         : l.groups.any(agentGroups.contains));

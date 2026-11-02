@@ -1303,9 +1303,18 @@ class LookBinding {
       );
     } else if (lights.isNotEmpty) {
       final l = lights.first;
+      // Every agent that may cast into [l]: `Cast Shadow` is keyed at run
+      // time (Ep108's lava race `amb_leapOverMoat_1` turns Em's and Nell's
+      // off from 6.0 to 9.5 s, so in the exe only Jesse casts there [ORACLE
+      // 2026-11-02, Wine apitrace, ep108a: one shadow map, Jesse's sets];
+      // the port drew Em's shadow onto the final chamber's floor from the
+      // light switch at 6.18 s on, run 20261101-195923 dump 12), and an
+      // agent off at load may be turned on later: the lists take the
+      // cast-group test only and [TtShadows.castNow] reads the agent's
+      // current look each frame.
       List<(String, Node, List<MeshBounds>)> castersFor(TtLight l) => [
         for (final MapEntry(key: agent, value: groups) in agentGroups.entries)
-          if (castsFor(frame.agent(agent), l, groups))
+          if (castsFor(frame.agent(agent), l, groups, ignoreCastShadow: true))
             (agent, agentNodes[agent]!, meshesOf(agent)),
       ];
       final s = shadows = TtShadows(
@@ -1316,7 +1325,8 @@ class LookBinding {
         scaleOf: (agent) => frame.agent(agent).renderScaleValue,
         warn: warn,
         bounds: agentBounds,
-      );
+      )..castNow = (agent, l) =>
+          castsFor(frame.agent(agent), l, agentGroups[agent] ?? const {});
       final lookup = randomLookup = await file(noise.path);
       await s.loadOcclusion();
       // The colour pass's instanced TtMesh draws (perf3), once per run.
