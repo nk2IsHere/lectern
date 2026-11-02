@@ -283,7 +283,9 @@ class InputScriptRunner {
     // A cursor the script set holds for one dispatch: the game's own warps
     // (the reticle re-centres it every frame) then stand. A real host's
     // pointer (the player's mouse) is left alone.
-    if (_placed != null && s.hostCursor == _placed) s.hostCursor = null;
+    if (_placed != null && s.controls.hostCursor == _placed) {
+      s.controls.hostCursor = null;
+    }
     _placed = null;
     for (final e in _release) {
       s.post(e);
@@ -331,7 +333,10 @@ class InputScriptRunner {
         continue;
       }
       if (step.move case (final dx, final dy)) {
-        s.hostCursor = _placed = (x: s.cursor.x + dx, y: s.cursor.y + dy);
+        s.controls.hostCursor = _placed = (
+          x: s.controls.cursor.x + dx,
+          y: s.controls.cursor.y + dy,
+        );
         continue;
       }
       if (step.aim case final name?) {
@@ -340,7 +345,7 @@ class InputScriptRunner {
           s.log('input script: no agent $name on screen');
           continue;
         }
-        s.hostCursor = _placed = p;
+        s.controls.hostCursor = _placed = p;
         continue;
       }
       if (step.vk case final vk?) {
@@ -351,7 +356,7 @@ class InputScriptRunner {
         }
         if (vk == 0x1080 || vk == 0x1081) {
           // A mouse button presses where the cursor is.
-          final (x, y) = (s.cursor.x, s.cursor.y);
+          final (x, y) = (s.controls.cursor.x, s.controls.cursor.y);
           final at = s.pick(x, y);
           s.post(InputEvent(vk, 0, x: x, y: y, agent: at));
           _release.add(InputEvent(vk, 1, x: x, y: y, agent: at));
@@ -366,12 +371,12 @@ class InputScriptRunner {
         s.log('input script: no agent ${step.click} on screen');
         continue;
       }
-      s.hostCursor = _placed = (x: p.$1, y: p.$2);
+      s.controls.hostCursor = _placed = (x: p.$1, y: p.$2);
       final at = s.pick(p.$1, p.$2);
       s.post(InputEvent(0x1080, 0, x: p.$1, y: p.$2, agent: at));
       _release.add(InputEvent(0x1080, 1, x: p.$1, y: p.$2, agent: at));
     }
-    if (_usesPad) s.pad = padOf([for (final h in _pad) h.$2]);
+    if (_usesPad) s.controls.pad = padOf([for (final h in _pad) h.$2]);
   }
 }
 
@@ -383,7 +388,10 @@ class InputScriptRunner {
   final p = agentScreenPos(s, name);
   if (p == null) return null;
   final (ax, ay) = _aimPoint(s);
-  return (x: s.cursor.x + p.$1 - ax, y: s.cursor.y + p.$2 - ay);
+  return (
+    x: s.controls.cursor.x + p.$1 - ax,
+    y: s.controls.cursor.y + p.$2 - ay,
+  );
 }
 
 /// The game's reticle position, else the cursor.
@@ -394,7 +402,7 @@ class InputScriptRunner {
     final v = r.isEmpty ? null : s.lua.objects.vectors.of(r.first);
     if (v != null) return (v[0].toDouble(), v[1].toDouble());
   }
-  return (s.cursor.x, s.cursor.y);
+  return (s.controls.cursor.x, s.controls.cursor.y);
 }
 
 /// Agent [name]'s Selectable box centre (else its origin) through its

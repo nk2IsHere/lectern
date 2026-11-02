@@ -74,7 +74,7 @@ void main(List<String> args) {
   if (replay == null) {
     g
       ..boot()
-      ..focused = true;
+      ..controls.focused = true;
   } else {
     replay.bootWindow(g);
     // The route's own start (route_check's _boot): a debug-menu entry,

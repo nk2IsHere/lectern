@@ -27,7 +27,7 @@ void main() {
     const seed = 1234;
     final a = GameSession(slicePath, log: (_) {}, time: () => seed)
       ..boot()
-      ..focused = true;
+      ..controls.focused = true;
     final rec = InputRecorder(a, seed: seed);
     final runner = InputScriptRunner(a, InputScript.parse(script));
     // Real-time-like frame times.
@@ -64,7 +64,7 @@ void main() {
     const seed = 99;
     final a = GameSession(slicePath, log: (_) {}, time: () => seed)
       ..boot()
-      ..focused = true;
+      ..controls.focused = true;
     final rec = InputRecorder(a, seed: seed);
     for (var i = 0; i < 30; i++) {
       a.tick(1 / 30);

@@ -90,11 +90,15 @@ extension GameSessionResources on GameSession {
   /// (lower-case, e.g. `<user>`), else all; a bundle with no location is a
   /// `<User>` file, a sub-bundle lives in its parent.
   Iterable<String> storeNames([String? location]) sync* {
-    final nested = {for (final k in bundleChildren.values) ...k};
-    for (final n in {...bundles.keys, ...createdResources}) {
+    final nested = {for (final k in resources.bundleChildren.values) ...k};
+    for (final n in {
+      ...resources.bundles.keys,
+      ...resources.createdResources,
+    }) {
       if (nested.contains(n)) continue;
       final loc =
-          resourceLocations[n] ?? (n.endsWith('.bundle') ? '<user>' : null);
+          resources.resourceLocations[n] ??
+          (n.endsWith('.bundle') ? '<user>' : null);
       if (location != null && loc != location) continue;
       yield fileOfCrc(symbolOfLua(n)) ?? n;
     }
@@ -103,14 +107,16 @@ extension GameSessionResources on GameSession {
   /// Makes [file], put at [address], findable by Symbol, with its location.
   void registerResource(String file, String address) {
     _files[symbolOfLua(file)] = file;
-    registeredFiles.add(file);
+    resources.registeredFiles.add(file);
     final loc = RegExp(r'^logical:(<[^>]*>)').firstMatch(address)?[1];
-    if (loc != null) resourceLocations[file.toLowerCase()] = loc.toLowerCase();
+    if (loc != null) {
+      resources.resourceLocations[file.toLowerCase()] = loc.toLowerCase();
+    }
   }
 
   /// Resource files the slice has, by Symbol (props, scenes, dialogs, chores
   /// and scripts), plus those `Create` made.
-  Map<int, String> get _files => _filesMade ??= () {
+  Map<int, String> get _files => resources._filesMade ??= () {
     final m = <int, String>{};
     void dir(String d, String suffix, [String ext = '']) {
       final f = Directory('${slice.root}/$d');
@@ -147,9 +153,9 @@ extension GameSessionResources on GameSession {
     if (lower.endsWith('.prop')) {
       runtime.props.create(file);
     } else if (lower.endsWith('.bundle')) {
-      bundles.putIfAbsent(lower, () => {});
+      resources.bundles.putIfAbsent(lower, () => {});
     } else {
-      createdResources.add(lower);
+      resources.createdResources.add(lower);
     }
     registerResource(file, path);
     return true;
@@ -162,7 +168,8 @@ extension GameSessionResources on GameSession {
     // `ttcache://x.prop`).
     final name = resourceFileOf(address);
     final lower = name.toLowerCase();
-    if (createdResources.contains(lower) || bundles.containsKey(lower)) {
+    if (resources.createdResources.contains(lower) ||
+        resources.bundles.containsKey(lower)) {
       return name;
     }
     if (lower.endsWith('.scene')) return scenes.sceneExact(name)?.name;
@@ -192,4 +199,46 @@ extension GameSessionResources on GameSession {
     // BlockBuilding.lua read "D3D Mesh List" names, Crafting.lua a texture's.
     return slice.fileNamed(name);
   }
+}
+
+/// The user store's bundles and saves, the agent locations a loaded save
+/// still has to apply, and the files and resources Lua made.
+class SessionResources {
+  /// The user store's save bundles: bundle → resource name → set.
+  final bundles = <String, Map<String, PropSet>>{};
+
+  /// The entry count of each bundle map as the store loaded it (snapshots
+  /// name an unchanged one by its bundle).
+  final _storeBundleSizes = Expando<int>('store bundle size');
+
+  /// Records [m] as the store loaded it ([bundles]).
+  void snapStoreBundle(Map<String, PropSet> m) =>
+      _storeBundleSizes[m] = m.length;
+
+  /// Each bundle's `default.save` (SaveGame, 0x55c660), by bundle.
+  final saveGames = <String, SaveGame>{};
+
+  /// The location `Create` put a resource in (`logical:<User>/x` →
+  /// `<user>`), by lower-case name; a bundle with none is a `<User>` file.
+  final resourceLocations = <String, String>{};
+
+  /// Sub-bundles `BundleCreateResource` made, by parent bundle.
+  final bundleChildren = <String, Set<String>>{};
+
+  /// The loaded save's agent locations not yet applied (request +0x28):
+  /// agent setup applies and drops them (0x55c170).
+  final pendingLocations = <SavedLocation>[];
+
+  /// Runtime sets SaveGame marked unsaveable (PropertySet +0x4 bit 9):
+  /// agents of an "Exclude From Save Games" scene, "Scene: Transient" ones.
+  final noSaveSets = <String>{};
+
+  /// The files [registerResource] added, in order (snapshots).
+  final registeredFiles = <String>[];
+
+  /// Resources `Create` made that aren't property sets (bundles), by
+  /// lower-case name.
+  final createdResources = <String>{};
+
+  Map<int, String>? _filesMade;
 }

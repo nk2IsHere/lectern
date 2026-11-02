@@ -80,11 +80,11 @@ List<InfoSection> gameInfo(GameSession g) {
     InfoSection('Input', [
       'maps: ${g.input.active.join(', ')}',
       if (g.input.pending.isNotEmpty) 'pending: ${g.input.pending.join(', ')}',
-      'cursor ${_f(g.cursor.x)}, ${_f(g.cursor.y)}'
-          '${g.cursorHidden ? ' (hidden)' : ''}'
-          ' · rollover ${g.rollover?.name ?? '-'}',
-      if (g.keysDown.isNotEmpty)
-        'keys ${[for (final k in g.keysDown) '0x${k.toRadixString(16)}'].join(' ')}',
+      'cursor ${_f(g.controls.cursor.x)}, ${_f(g.controls.cursor.y)}'
+          '${g.controls.cursorHidden ? ' (hidden)' : ''}'
+          ' · rollover ${g.controls.rollover?.name ?? '-'}',
+      if (g.controls.keysDown.isNotEmpty)
+        'keys ${[for (final k in g.controls.keysDown) '0x${k.toRadixString(16)}'].join(' ')}',
     ]),
     InfoSection('Movement', [
       'walk animators: ${g.walkAnimators.length}',

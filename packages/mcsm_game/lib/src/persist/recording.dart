@@ -81,7 +81,7 @@ class InputRecorder {
       ..onPost = _posted.add
       ..onTick = _frame
       ..onHostChange = _changes.add;
-    _window = (session.deviceWidth, session.deviceHeight);
+    _window = (session.display.deviceWidth, session.display.deviceHeight);
     final header = jsonEncode(<String, Object?>{
       'mcsmRoute': 1,
       'slice': ?slice,
@@ -91,7 +91,7 @@ class InputRecorder {
       'frame0': frame0,
       // The device the run booted with (absent: 1920×1080, the routes
       // recorded before the window reached the game).
-      'window': [session.deviceWidth, session.deviceHeight],
+      'window': [session.display.deviceWidth, session.display.deviceHeight],
     });
     _lines.add(header);
     routeHash = routeLineHash(routeHashSeed, header);
@@ -114,7 +114,7 @@ class InputRecorder {
       ..onPost = _posted.add
       ..onTick = _frame
       ..onHostChange = _changes.add;
-    _window = (session.deviceWidth, session.deviceHeight);
+    _window = (session.display.deviceWidth, session.display.deviceHeight);
     var h = routeHashSeed;
     for (final l in lines) {
       _lines.add(l);
@@ -153,20 +153,21 @@ class InputRecorder {
 
   void _frame(double dt) {
     final s = session;
-    final c = s.hostCursor;
+    final c = s.controls.hostCursor;
     // The window, when it changed since the last frame (a resize).
-    final w = (s.deviceWidth, s.deviceHeight);
+    final w = (s.display.deviceWidth, s.display.deviceHeight);
     final resized = w != _window;
     _window = w;
     final line = jsonEncode({
       'dt': dt,
       if (resized) 'window': [w.$1, w.$2],
-      if (s.focused) 'focus': true,
+      if (s.controls.focused) 'focus': true,
       if (s.godMode) 'god': true,
       if (c != null) 'cursor': [c.x, c.y],
-      if (s.keysDown.isNotEmpty) 'keys': (s.keysDown.toList()..sort()),
+      if (s.controls.keysDown.isNotEmpty)
+        'keys': (s.controls.keysDown.toList()..sort()),
       // The pad's state as the poll reads it (only once the host has one).
-      if (s.pad case final p?) 'pad': p.toJson(),
+      if (s.controls.pad case final p?) 'pad': p.toJson(),
       if (_posted.isNotEmpty)
         'events': [
           for (final e in _posted)
@@ -392,8 +393,8 @@ class InputReplay {
         final prev = _frames[_next - 1];
         final dt = (prev['dt'] as num).toDouble();
         _held += dt;
-        session.focused = prev['focus'] == true;
-        session.keysDown.clear();
+        session.controls.focused = prev['focus'] == true;
+        session.controls.keysDown.clear();
         return dt;
       }
     }
@@ -407,18 +408,18 @@ class InputReplay {
       }
     }
     _clock += (f['dt'] as num).toDouble();
-    session.focused = f['focus'] == true;
+    session.controls.focused = f['focus'] == true;
     session.godMode = f['god'] == true;
-    session.hostCursor = switch (f['cursor']) {
+    session.controls.hostCursor = switch (f['cursor']) {
       [final num x, final num y] => (x: x.toDouble(), y: y.toDouble()),
       _ => null,
     };
-    session.keysDown
+    session.controls.keysDown
       ..clear()
       ..addAll([for (final k in (f['keys'] as List? ?? const [])) k as int]);
     // A frame without a pad leaves the pad as it was: none, or (a route
     // recorded before the pad went away) the last state.
-    if (f['pad'] case final List p) session.pad = PadState.fromJson(p);
+    if (f['pad'] case final List p) session.controls.pad = PadState.fromJson(p);
     if (f['window'] case [final num w, final num h]) {
       session.setDevice(w.toInt(), h.toInt());
     }

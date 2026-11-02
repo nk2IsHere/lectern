@@ -189,7 +189,7 @@ Future<void> main(List<String> args) async {
   } else if (replay == null) {
     g
       ..boot()
-      ..focused = true;
+      ..controls.focused = true;
   } else {
     replay.bootWindow(g);
     _boot(g, replay.start!);

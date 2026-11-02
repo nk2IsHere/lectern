@@ -30,7 +30,7 @@ void main() {
       store: UserStore(live),
     );
     bootRun(first, const {'kind': 'episode'});
-    first.focused = true;
+    first.controls.focused = true;
     while (first.runtime.time < 5) {
       first.tick(1 / 30);
     }
@@ -48,7 +48,7 @@ void main() {
     );
     bootRun(a, start);
     final rec = InputRecorder(a, seed: seed, start: start);
-    a.focused = true;
+    a.controls.focused = true;
     while (a.runtime.time < 12) {
       a.tick(1 / 60);
     }

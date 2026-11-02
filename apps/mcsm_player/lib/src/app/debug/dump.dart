@@ -18,12 +18,12 @@ Map<String, Object?> stateDump(GameSession g, {int logTail = 300}) {
     'time': rt.time,
     'frame': g.frame,
     'clock': g.clock,
-    'focused': g.focused,
-    'cursor': [g.cursor.x, g.cursor.y],
-    if (g.hostCursor case final c?) 'hostCursor': [c.x, c.y],
-    'cursorHidden': g.cursorHidden,
-    'keysDown': g.keysDown.toList()..sort(),
-    'rollover': g.rollover?.name,
+    'focused': g.controls.focused,
+    'cursor': [g.controls.cursor.x, g.controls.cursor.y],
+    if (g.controls.hostCursor case final c?) 'hostCursor': [c.x, c.y],
+    'cursorHidden': g.controls.cursorHidden,
+    'keysDown': g.controls.keysDown.toList()..sort(),
+    'rollover': g.controls.rollover?.name,
     'camera': rt.camera.current?.agent,
     'scenes': [
       for (final s in g.scenes.scenes)

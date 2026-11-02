@@ -28,7 +28,7 @@ void main() {
   /// Runs [s] with [script] and the autopilot until [scene] opens or
   /// [limit] game seconds; the adv_ scenes opened, in order.
   List<String> play(GameSession s, String script, String scene, double limit) {
-    s.focused = true;
+    s.controls.focused = true;
     final runner = InputScriptRunner(s, InputScript.parse(script));
     final pilot = Autopilot(s);
     bool open() => s.scenes.scene(scene)?.active ?? false;

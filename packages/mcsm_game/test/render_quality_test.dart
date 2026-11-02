@@ -17,7 +17,7 @@ void main() {
       '0x72d010', () {
     final f = SessionFixture();
     addTearDown(f.close);
-    expect(f.session.renderQuality, 0);
+    expect(f.session.display.renderQuality, 0);
     for (final (v, level, get) in [
       ('6', 1, '1'),
       ('7', 0, '9'),
@@ -27,7 +27,7 @@ void main() {
       ('-1', 1, '1'),
     ]) {
       f.run('RenderSetCurQualityLevel($v) rec(RenderGetCurQualityLevel())');
-      expect(f.session.renderQuality, level, reason: v);
+      expect(f.session.display.renderQuality, level, reason: v);
       expect(f.out.last, get, reason: v);
     }
   });
@@ -35,9 +35,9 @@ void main() {
   test('a pin replaces what Lua passes', () {
     final f = SessionFixture();
     addTearDown(f.close);
-    f.session.renderQualityPin = 3;
+    f.session.display.renderQualityPin = 3;
     f.run('RenderSetCurQualityLevel(9)');
-    expect(f.session.renderQuality, 1);
+    expect(f.session.display.renderQuality, 1);
   });
 
   test('the control writes the pref, saves the prefs and applies; a new '
@@ -48,7 +48,7 @@ void main() {
     addTearDown(a.close);
     expect(a.session.renderQualityPref, 7);
     a.session.changeRenderQuality(5);
-    expect(a.session.renderQuality, 1);
+    expect(a.session.display.renderQuality, 1);
     expect(a.session.renderQualityPref, 5);
     final saved = File('${dir.path}/props/prefs.prop.json');
     expect(saved.existsSync(), isTrue);
@@ -59,7 +59,7 @@ void main() {
     expect(b.out.last, '5');
     // What Project.lua does with it at boot.
     b.run('RenderSetCurQualityLevel(GetPreferences()["Render Quality"])');
-    expect(b.session.renderQuality, 1);
+    expect(b.session.display.renderQuality, 1);
   });
 
   test('without a store (--saves=off, captures) nothing is written', () {
@@ -68,7 +68,7 @@ void main() {
     final a = SessionFixture();
     addTearDown(a.close);
     a.session.changeRenderQuality(4);
-    expect(a.session.renderQuality, 1);
+    expect(a.session.display.renderQuality, 1);
     expect(dir.listSync(), isEmpty);
     // A read-only store (a replay's snapshot) writes nothing either.
     final ro = SessionFixture(store: UserStore(dir.path, writable: false));

@@ -70,7 +70,9 @@ import 'session_flow_host.dart';
 part 'session_agents.dart';
 part 'session_boot.dart';
 part 'session_chores.dart';
+part 'session_display.dart';
 part 'session_frame.dart';
+part 'session_input.dart';
 part 'session_lua.dart';
 part 'session_prefs.dart';
 part 'session_resources.dart';
@@ -146,18 +148,17 @@ class GameSession implements SceneHooks {
   LuaContext? _godLua;
   Object? _godFn;
 
-  /// The exe's render quality level (`[0xdec370]+0x68`, 0x46d100): 0 is
-  /// PC's top level (the first one its platform mask allows, 0x46d2d0), 1
-  /// the lower one. Project.lua sets it once per process from the prefs'
-  /// "Render Quality" (1–9, default 7 in project_settings.prop) through
-  /// `RenderSetCurQualityLevel`: values below 7 give 1. The player's look
-  /// applies it (docs/formats/visual.md "Render Quality").
-  int renderQuality = 0;
+  /// The input gate, cursor 0, the rollover, held keys and the pad.
+  final controls = SessionInput();
 
-  /// A prefs-scale Render Quality that `RenderSetCurQualityLevel` uses in
-  /// place of the value Lua passes (`--render-quality`, so tests and
-  /// captures pin it without touching the prefs).
-  num? renderQualityPin;
+  /// Render Quality, the device and screen, and Lua's render features.
+  final display = SessionDisplay();
+
+  /// RenderDelay's hold on the frame's draw.
+  final render = RenderGate();
+
+  /// The user store's bundles and saves, and the resources Lua made.
+  final resources = SessionResources();
 
   /// `time(NULL)` (os.time, `RandomSeed(0)`): the constructor's `time`
   /// when given; else [timeSeed] plus the game clock's whole seconds (a
@@ -198,75 +199,6 @@ class GameSession implements SceneHooks {
 
   /// [input] once made (snapshots read it without making it).
   InputMappers? snapInput;
-
-  /// The input gate `[0xdd3d3f]`: closed until the host has focus; while
-  /// closed nothing is queued and dispatch drops the queue.
-  bool focused = false;
-
-  /// Cursor 0, normalized render-area coordinates (top-left origin).
-  ({double x, double y}) cursor = (x: 0, y: 0);
-
-  /// The host's cursor position, resampled into [cursor] at dispatch.
-  ({double x, double y})? hostCursor;
-
-  /// `CursorHide`: the cursor isn't drawn (it still moves and picks).
-  bool cursorHidden = false;
-
-  /// Cursor 0's prop, as `CursorSet` named it (null: none set yet).
-  PropSet? cursorProps;
-
-  /// How cursor 0 draws (REPORT-ui-traces (d)): its prop's "Cursor
-  /// Texture" (51c25e409538692a, the texture's stem), Size, Offset X/Y and
-  /// Color, read live (the parents are cursor.prop and module_cursor.prop).
-  /// Null without a prop or texture.
-  CursorLook? get cursorLook {
-    final p = cursorProps;
-    if (p == null) return null;
-    final tex = p.get(0x51c25e409538692a)?.value;
-    final file = tex is Map ? tex['file'] : null;
-    if (file is! String || file.isEmpty) return null;
-    double value(String key, double d) =>
-        switch (p.get(symbolOfLua(key))?.value) {
-          final num n => n.toDouble(),
-          _ => d,
-        };
-    final color = p.get(symbolOfLua('Cursor Color'))?.value;
-    return CursorLook(
-      texture: file.toLowerCase().endsWith('.d3dtx')
-          ? file.substring(0, file.length - 6)
-          : file,
-      size: value('Cursor Size', 32),
-      offsetX: value('Cursor Offset X', 0),
-      offsetY: value('Cursor Offset Y', 0),
-      color: color is List
-          ? [for (final c in color) (c as num).toDouble()]
-          : const [1.0, 1.0, 1.0, 1.0],
-    );
-  }
-
-  /// The rollover agent `[0xdd8ca8]`.
-  GameAgent? rollover;
-
-  /// The host's held keys, by Windows VK (`InputPCIsVKeyPressed`).
-  final keysDown = <int>{};
-
-  /// The host's game pad as the exe's poll reads it; null while the host
-  /// has never reported one (the exe found none at boot). A pad the host
-  /// lost stays as [PadState.idle].
-  PadState? get pad => _pad;
-  set pad(PadState? p) {
-    _pad = p;
-    if (p != null) {
-      padPoll
-        ..found = true
-        ..xbox = p.xbox;
-    }
-  }
-
-  PadState? _pad;
-
-  /// The pad poll's state and the engine's joystick settings.
-  final padPoll = PadPoll();
 
   /// Called when Lua moves the cursor (`CursorSetPos`, …): the host warps.
   void Function(double x, double y)? onCursorSet;
@@ -310,7 +242,7 @@ class GameSession implements SceneHooks {
 
   /// Appends to the queue if the gate is open.
   void enqueue(InputEvent e) {
-    if (focused) input.queue.add(e);
+    if (controls.focused) input.queue.add(e);
   }
 
   // --- Walk boxes (REPORT-freewalk Q1) ------------------------------------
@@ -412,9 +344,6 @@ class GameSession implements SceneHooks {
   /// call), once asked.
   int? sessionIdValue;
 
-  /// The render features Lua set (api/engine_misc.dart).
-  final renderFeatureMap = <String, bool>{};
-
   /// prefs "Agent Map" (`_agents.amap`): (actor, agent name) in key order.
   late final List<(String, String)> agentMap = () {
     final name = _pref('Agent Map', '_agents.amap');
@@ -440,27 +369,6 @@ class GameSession implements SceneHooks {
 
   /// [events] once made.
   EventLogger? snapEvents;
-
-  /// The device: the window's back buffer in pixels (`RenderGetDevice-
-  /// Resolution`, [0xdd3d60]). The host sets it ([setDevice]); 1920×1080
-  /// until then (headless runs, and routes recorded before it was known).
-  int deviceWidth = 1920, deviceHeight = 1080;
-
-  /// `RenderSetAspectRatio`'s value ([0xdd90b8]; 16:9 at start, 0xc0b100).
-  double renderAspect = f32(16 / 9);
-
-  /// `RenderForce_16_by_9_AspectRatio` was called ([0xdd3d8c]): the screen
-  /// keeps [renderAspect] inside the device.
-  bool forceAspect = false;
-
-  /// The screen inside the device ([exeScreen], 0x489720): what the 3D and
-  /// UI scenes draw on, and what `RenderGetScreenResolution`,
-  /// `GetDeviceDimensions` and `RenderGetAspectRatio` report. S1's menus
-  /// fill the window; its episodes keep 16:9.
-  ({int width, int height}) get screen =>
-      exeScreen(deviceWidth, deviceHeight, renderAspect, forceAspect);
-  int get renderWidth => screen.width;
-  int get renderHeight => screen.height;
 
   /// `GetAverageFrameTime`: the last 64 positive frame dts.
   final _frameTimes = <double>[];
@@ -518,41 +426,12 @@ class GameSession implements SceneHooks {
   /// pausing. Cleared when the scene closes.
   final musicDrift = <String>{};
 
-  /// The user store's save bundles: bundle → resource name → set.
-  final bundles = <String, Map<String, PropSet>>{};
-
-  /// The entry count of each bundle map as the store loaded it (snapshots
-  /// name an unchanged one by its bundle).
-  final _storeBundleSizes = Expando<int>('store bundle size');
-
-  /// Records [m] as the store loaded it ([bundles]).
-  void snapStoreBundle(Map<String, PropSet> m) =>
-      _storeBundleSizes[m] = m.length;
-
-  /// Each bundle's `default.save` (SaveGame, 0x55c660), by bundle.
-  final saveGames = <String, SaveGame>{};
-
-  /// The location `Create` put a resource in (`logical:<User>/x` →
-  /// `<user>`), by lower-case name; a bundle with none is a `<User>` file.
-  final resourceLocations = <String, String>{};
-
-  /// Sub-bundles `BundleCreateResource` made, by parent bundle.
-  final bundleChildren = <String, Set<String>>{};
-
   /// The script RunScriptFile last ran to the end (`[0xd89518]`).
   String currentScript = '';
 
   /// A pending `LoadGame` (0x55b800): the bundle (request +0x1c); it and
   /// `ResetGame` share the request, last wins.
   String? _loadRequest;
-
-  /// The loaded save's agent locations not yet applied (request +0x28):
-  /// agent setup applies and drops them (0x55c170).
-  final pendingLocations = <SavedLocation>[];
-
-  /// Runtime sets SaveGame marked unsaveable (PropertySet +0x4 bit 9):
-  /// agents of an "Exclude From Save Games" scene, "Scene: Transient" ones.
-  final noSaveSets = <String>{};
 
   /// A pending `ResetGame` (last wins): the script and the set Symbols.
   (String, List<int>)? _resetRequest;
@@ -566,34 +445,6 @@ class GameSession implements SceneHooks {
 
   /// `SetDoPostUpdateScriptCall` (`[0xe02d51]`).
   bool postUpdate = false;
-
-  /// `RenderDelay` frames left (render bookkeeping).
-  int renderDelay = 0;
-
-  /// The same hold in game seconds, at the exe's 60 frames a second: what
-  /// [holdRender] asked for, less each frame's dt since.
-  double renderDelayTime = 0;
-
-  /// Raises the render-skip counter (`[0xdd3d80]`) to at least [n] frames:
-  /// `RenderDelay(n)`, `CameraActivate` (1), a popped "Chore" layer (1),
-  /// LoadGame (3). The exe consumes one per frame, so a hold is n frames of
-  /// whatever rate it runs at. Its holds were made for 60: a dialog's camera
-  /// cut hides an 82 ms master-cut gap there under CameraCutDetector's
-  /// RenderDelay(4) and the cache's RenderDelay(1) [ORACLE 2026-10-26: Ep105
-  /// `amb_killZombieOlivia_1` at 1/60 s, both phases: no gap frame drawn],
-  /// while at the port's 90–120 frames a second the same five frames ended
-  /// mid-gap and two frames of the reverted visibility and the stale
-  /// `cam_cutsceneChore` were drawn (run 20261025-104612 dump 4). So a hold
-  /// also lasts at least n/60 s of game time; at 60 or fewer frames a
-  /// second the frame count alone decides, as in the exe.
-  void holdRender(int n) {
-    if (n > renderDelay) renderDelay = n;
-    final t = n / 60;
-    if (t > renderDelayTime) renderDelayTime = t;
-  }
-
-  /// `RenderIsRendering` is false: this frame's draw is skipped.
-  bool get renderHeld => renderDelay > 0 || renderDelayTime > 1e-4;
 
   /// Agents created at run time, set up at frame step 9.
 
@@ -656,19 +507,6 @@ class GameSession implements SceneHooks {
   /// Each scene's "Chore" layer as of the last check, and whether the scene
   /// camera then was the layer's.
   final _layerHeld = <GameScene, bool>{};
-
-  /// This frame was drawn: false while RenderDelay holds it, e.g. the frame
-  /// a "Chore" layer holding the current camera went (0x49b7c3: the skip
-  /// counter `[0xdd3d80]` = max(1, …); 0x655a90 skips the draw).
-  bool rendered = true;
-  Map<int, String>? _filesMade;
-
-  /// The files [registerResource] added, in order (snapshots).
-  final registeredFiles = <String>[];
-
-  /// Resources `Create` made that aren't property sets (bundles), by
-  /// lower-case name.
-  final createdResources = <String>{};
 
   /// Every Lua state this session made, held weakly: a snapshot writes the
   /// objects of an older one something still holds (an input map's cached

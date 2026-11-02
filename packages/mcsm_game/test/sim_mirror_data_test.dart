@@ -88,7 +88,7 @@ void main() {
     () {
       final g = GameSession(slicePath, timeSeed: fixedTimeSeed, dt: 1 / 60)
         ..boot()
-        ..focused = true;
+        ..controls.focused = true;
       _mirror(g, frames: 1500, dt: 1 / 60);
     },
     skip: sliceSkip,
@@ -101,7 +101,7 @@ void main() {
       final g = GameSession(_episode, timeSeed: fixedTimeSeed, dt: 1 / 60);
       g
         ..bootEpisode(g.slice.episodeSet ?? 'Minecraft101')
-        ..focused = true;
+        ..controls.focused = true;
       _mirror(g, frames: 900, dt: 1 / 60, shareLog: false);
     },
     skip: File('$_episode/manifest.json').existsSync() ? false : 'no ep101',

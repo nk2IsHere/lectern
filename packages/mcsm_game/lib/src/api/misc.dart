@@ -25,7 +25,7 @@ void bindMiscApi(LuaContext ctx) {
   // persistent.
   // CursorHide(b) (REPORT-input): only the cursor's drawing (+0xd).
   b('CursorHide', (L) {
-    s.cursorHidden = L.arg(1) != null && L.arg(1) != false;
+    s.controls.cursorHidden = L.arg(1) != null && L.arg(1) != false;
     L.setTop(0);
     return 0;
   });

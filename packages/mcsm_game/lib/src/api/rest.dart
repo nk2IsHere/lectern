@@ -38,12 +38,12 @@ void bindRestApi(LuaContext ctx) {
   b('RenderDelay', (L) {
     final n = (L.toNumber(1) ?? 0).truncate();
     L.setTop(0);
-    s.holdRender(n);
+    s.render.hold(n);
     return 0;
   });
   b('RenderIsRendering', (L) {
     L.setTop(0);
-    L.push(!s.renderHeld);
+    L.push(!s.render.held);
     return 1;
   });
 
@@ -76,7 +76,7 @@ void bindRestApi(LuaContext ctx) {
   // SaveGameToBundle, LoadGame and the bundle listing: saveload.dart.
   b('BundleCreateResource', (L) {
     final parent = bundleName(L.arg(1));
-    final bundle = s.bundles[parent];
+    final bundle = s.resources.bundles[parent];
     final name = L.toStr(2) ?? '';
     L.setTop(0);
     final lower = name.toLowerCase();
@@ -85,8 +85,8 @@ void bindRestApi(LuaContext ctx) {
       return 1;
     }
     if (lower.endsWith('.bundle')) {
-      s.bundles.putIfAbsent(lower, () => {});
-      s.bundleChildren.putIfAbsent(parent, () => {}).add(lower);
+      s.resources.bundles.putIfAbsent(lower, () => {});
+      s.resources.bundleChildren.putIfAbsent(parent, () => {}).add(lower);
       L.push(o.handleTable(o.handleRef(symbolOfLua(name), name)));
       return 1;
     }
@@ -343,8 +343,8 @@ void bindRestApi(LuaContext ctx) {
         InputEvent(
           code,
           type,
-          x: s.cursor.x,
-          y: s.cursor.y,
+          x: s.controls.cursor.x,
+          y: s.controls.cursor.y,
           controller: 4,
           agent: a,
         ),
@@ -364,7 +364,7 @@ void bindRestApi(LuaContext ctx) {
   b('InputPCIsVKeyPressed', (L) {
     final vk = (L.toNumber(1) ?? 0).truncate();
     L.setTop(0);
-    L.push(s.keysDown.contains(vk));
+    L.push(s.controls.keysDown.contains(vk));
     return 1;
   });
   // InputPlatformSupportsEvent (0x759470): a code the PC remap posts (its
@@ -374,7 +374,7 @@ void bindRestApi(LuaContext ctx) {
   b('InputPlatformSupportsEvent', (L) {
     final c = (L.toNumber(1) ?? 0).truncate();
     L.setTop(0);
-    L.push(platformSupportsEvent(c, hasJoystick: s.padPoll.found));
+    L.push(platformSupportsEvent(c, hasJoystick: s.controls.padPoll.found));
     return 1;
   });
   constant('InputPCMouseButtonsAreSwapped', false);
@@ -383,13 +383,13 @@ void bindRestApi(LuaContext ctx) {
   // Xbox pad.
   b('IsJoystickXbox', (L) {
     L.setTop(0);
-    L.push(s.padPoll.found && s.padPoll.xbox);
+    L.push(s.controls.padPoll.found && s.controls.padPoll.xbox);
     return 1;
   });
   // InputHasJoystick (0x759210 → Platform_PC +0x98 = 0x5a6560): a pad found.
   b('InputHasJoystick', (L) {
     L.setTop(0);
-    L.push(s.padPoll.found);
+    L.push(s.controls.padPoll.found);
     return 1;
   });
   // InputSupportsJoystick (0x759250): true on PC.
@@ -399,13 +399,13 @@ void bindRestApi(LuaContext ctx) {
   b('InputEnableJoystick', (L) {
     final on = L.getTop() >= 1 && L.arg(1) != null && L.arg(1) != false;
     L.setTop(0);
-    s.padPoll.enabled = on;
+    s.controls.padPoll.enabled = on;
     return 0;
   });
   // InputIsJoystickEnabled (0x6fa1d0 → 0x576130).
   b('InputIsJoystickEnabled', (L) {
     L.setTop(0);
-    L.push(s.padPoll.enabled);
+    L.push(s.controls.padPoll.enabled);
     return 1;
   });
   // InputSetJoystickDeadzone (0x6fa200) and InputSetVibration (0x759120)
@@ -419,8 +419,11 @@ void bindRestApi(LuaContext ctx) {
   // it).
   b('InputSetCursorLimits', (L) {
     double n(int i) => f32((L.toNumber(i) ?? 0).clamp(0.0, 1.0));
-    final (w, h) = (s.renderWidth.toDouble(), s.renderHeight.toDouble());
-    s.padPoll
+    final (w, h) = (
+      s.display.renderWidth.toDouble(),
+      s.display.renderHeight.toDouble(),
+    );
+    s.controls.padPoll
       ..minX = f32(w * n(1))
       ..minY = f32(h * n(2))
       ..maxX = f32(w * n(3))
@@ -437,21 +440,25 @@ void bindRestApi(LuaContext ctx) {
     L.setTop(0);
     L.push(
       LuaTable()
-        ..set('x', s.renderWidth.toDouble())
-        ..set('y', s.renderHeight.toDouble()),
+        ..set('x', s.display.renderWidth.toDouble())
+        ..set('y', s.display.renderHeight.toDouble()),
     );
     return 1;
   });
   b('GetDeviceDimensions', (L) {
     L.setTop(0);
     L.push(
-      o.vectors.push(s.renderWidth.toDouble(), s.renderHeight.toDouble(), 0),
+      o.vectors.push(
+        s.display.renderWidth.toDouble(),
+        s.display.renderHeight.toDouble(),
+        0,
+      ),
     );
     return 1;
   });
   b('RenderGetAspectRatio', (L) {
     L.setTop(0);
-    L.push(f32(s.renderWidth / s.renderHeight));
+    L.push(f32(s.display.renderWidth / s.display.renderHeight));
     return 1;
   });
   b('GetDevicePhysicalSize', (L) {
@@ -462,15 +469,17 @@ void bindRestApi(LuaContext ctx) {
   // --- Cursor 0 (REPORT-api-rest D2, REPORT-input Q4) --------------------
   b('CursorGetPos', (L) {
     L.setTop(0);
-    L.push(o.vectors.push(f32(s.cursor.x), f32(s.cursor.y), 0));
+    L.push(
+      o.vectors.push(f32(s.controls.cursor.x), f32(s.controls.cursor.y), 0),
+    );
     return 1;
   });
   // Cursor::SetPos 0x566ee0: stored now (CursorGetPos sees it at once); the
   // host warps its pointer.
   void setCursor(double x, double y) {
-    s.cursor = (x: x, y: y);
+    s.controls.cursor = (x: x, y: y);
     // The warp moves the host's pointer too, so the next resample reads it.
-    if (s.hostCursor != null) s.hostCursor = (x: x, y: y);
+    if (s.controls.hostCursor != null) s.controls.hostCursor = (x: x, y: y);
     s.onCursorSet?.call(x, y);
   }
 
@@ -483,21 +492,21 @@ void bindRestApi(LuaContext ctx) {
   // (trunc(w·0.5), trunc(h·0.5)) of the render rect (0x766450).
   b('CursorSetAtScreenCenter', (L) {
     L.setTop(0);
-    final w = s.renderWidth, h = s.renderHeight;
+    final w = s.display.renderWidth, h = s.display.renderHeight;
     setCursor((w * 0.5).truncate() / w, (h * 0.5).truncate() / h);
     return 0;
   });
   // CursorGetAgent (0x7674b0): the pick at cursor 0, selectable-only.
   b('CursorGetAgent', (L) {
     L.setTop(0);
-    final a = s.pick(s.cursor.x, s.cursor.y);
+    final a = s.pick(s.controls.cursor.x, s.controls.cursor.y);
     L.push(a == null ? null : ctx.agentTable(a));
     return 1;
   });
   // RolloverResetStatus (0x73f200): the rollover agent dropped, no roll-off.
   b('RolloverResetStatus', (L) {
     L.setTop(0);
-    s.rollover = null;
+    s.controls.rollover = null;
     return 0;
   });
   b('GetAverageFrameTime', (L) {
@@ -629,7 +638,7 @@ void bindRestApi(LuaContext ctx) {
   b('ScreenToViewport', (L) {
     final v = luaToVec(o, L.arg(1)) ?? Vec.zero;
     L.setTop(0);
-    final w = s.renderWidth, h = s.renderHeight;
+    final w = s.display.renderWidth, h = s.display.renderHeight;
     L.push(
       o.vectors.push((v.x * w).truncate() / w, (v.y * h).truncate() / h, 0),
     );
@@ -682,7 +691,8 @@ void bindRestApi(LuaContext ctx) {
     if (depth < 0.001) depth = cq.conj.rotate(a.world.$1 - cp).z;
     final near = s.propsOf(cam).get(symbolOfLua('Clip Plane - Near'));
     if (near?.value case final num v when depth < v) depth = v.toDouble();
-    final w = s.renderWidth.toDouble(), h = s.renderHeight.toDouble();
+    final w = s.display.renderWidth.toDouble(),
+        h = s.display.renderHeight.toDouble();
     final f = screenFocal(s, cam);
     final v = Vec(
       f32((w / 2 - pos.x * w) * depth / f),
@@ -802,7 +812,8 @@ Vec? worldToScreen(GameSession s, GameAgent? cam, Vec p) {
   final (cp, cq) = cam.world;
   final v = cq.conj.rotate(p - cp);
   final z = v.z == 0 ? -1e-6 : v.z;
-  final w = s.renderWidth.toDouble(), h = s.renderHeight.toDouble();
+  final w = s.display.renderWidth.toDouble(),
+      h = s.display.renderHeight.toDouble();
   final f = screenFocal(s, cam);
   return Vec(
     f32((w / 2 - v.x * f / z) / w),
@@ -813,5 +824,5 @@ Vec? worldToScreen(GameSession s, GameAgent? cam, Vec p) {
 
 /// The projection's focal length in pixels: `(H/2) / tan(½ · FOV · 0.75π/180)`.
 double screenFocal(GameSession s, GameAgent cam) =>
-    (s.renderHeight / 2) /
+    (s.display.renderHeight / 2) /
     libm.tan(0.5 * cameraFov(s, cam) * 0.75 * math.pi / 180);

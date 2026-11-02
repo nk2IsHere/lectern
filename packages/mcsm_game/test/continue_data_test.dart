@@ -26,11 +26,11 @@ void main() {
     final a =
         GameSession(_slice, timeSeed: fixedTimeSeed, store: UserStore(dir.path))
           ..bootEpisode('Minecraft101')
-          ..focused = true;
+          ..controls.focused = true;
     while (a.runtime.time < 5) {
       a.tick(1 / 30);
     }
-    expect(a.saveGames.keys, contains('_saveslot1_autosave.bundle'));
+    expect(a.resources.saveGames.keys, contains('_saveslot1_autosave.bundle'));
     expect(
       File('${dir.path}/bundles/_saveslot1_autosave.bundle.json').existsSync(),
       isTrue,
@@ -42,7 +42,7 @@ void main() {
       store: UserStore(dir.path),
     );
     expect(b.bootContinue('Minecraft101'), isTrue);
-    b.focused = true;
+    b.controls.focused = true;
     for (var i = 0; i < 10; i++) {
       b.tick(1 / 30);
     }
@@ -84,6 +84,6 @@ void main() {
     for (var i = 0; i < 10; i++) {
       s.tick(1 / 30);
     }
-    expect(s.saveGames.keys, contains('_saveslot1_autosave.bundle'));
+    expect(s.resources.saveGames.keys, contains('_saveslot1_autosave.bundle'));
   }, skip: File('$_slice/manifest.json').existsSync() ? false : 'no slice');
 }

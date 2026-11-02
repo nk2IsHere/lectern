@@ -41,7 +41,7 @@ void main() {
 
     final g = GameSession(_slice, timeSeed: fixedTimeSeed)
       ..bootDebugEntry('Minecraft101', combat.script!, combat.command)
-      ..focused = true;
+      ..controls.focused = true;
     for (var i = 0; i < 300; i++) {
       g.tick(1 / 30);
     }

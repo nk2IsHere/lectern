@@ -27,7 +27,7 @@ void bindEventLogApi(LuaContext ctx) {
   EventStore? storeOf(Object? v) {
     final f = storeFile(v);
     if (f == null) return null;
-    if (s.createdResources.contains(f.toLowerCase())) {
+    if (s.resources.createdResources.contains(f.toLowerCase())) {
       return logs.ensureStore(f);
     }
     return logs.store(f);

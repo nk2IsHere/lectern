@@ -27,7 +27,7 @@ void main(List<String> args) {
     timeSeed: fixedTimeSeed,
   );
   s.bootDebugEntry(s.bootEpisodeSet, pos[1], pos.length > 2 ? pos[2] : null);
-  s.focused = true;
+  s.controls.focused = true;
   Autopilot? pilot;
   void tick() {
     pilot?.beforeTick();

@@ -32,7 +32,7 @@ void main() {
       final log = <String>[];
       final s = GameSession(episodePath, log: log.add, timeSeed: fixedTimeSeed)
         ..bootEpisode('Minecraft101')
-        ..focused = true;
+        ..controls.focused = true;
       final script = InputScriptRunner(
         s,
         InputScript.parse(route.readAsStringSync()),
@@ -182,7 +182,7 @@ void main() {
       final log = <String>[];
       final s = GameSession(episodePath, log: log.add, timeSeed: fixedTimeSeed)
         ..bootEpisode('Minecraft101')
-        ..focused = true;
+        ..controls.focused = true;
       final pilot = Autopilot(s);
       bool treehouse() =>
           s.scenes.scene('adv_forestTreehouse')?.active ?? false;

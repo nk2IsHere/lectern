@@ -33,7 +33,7 @@ void main() {
     const seed = 4321;
     final a = GameSession(slicePath, log: (_) {}, time: () => seed)
       ..boot()
-      ..focused = true;
+      ..controls.focused = true;
     final rec = InputRecorder(a, seed: seed);
     final runner = InputScriptRunner(a, InputScript.parse(script));
     final reg = gameSnapRegistry();
@@ -90,7 +90,7 @@ void main() {
     int clock() => seed;
     final a = GameSession(slicePath, log: quiet, time: clock)
       ..boot()
-      ..focused = true;
+      ..controls.focused = true;
     final runner = InputScriptRunner(a, InputScript.parse(script));
     final reg = gameSnapRegistry();
     var checked = 0;

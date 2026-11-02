@@ -77,7 +77,7 @@ void main(List<String> args) {
   for (final at in ats) {
     while (g.clock < at) {
       final dt = replay.beforeTick(g);
-      if (dt == null) g.focused = true;
+      if (dt == null) g.controls.focused = true;
       g.tick(
         dt ??
             1 /

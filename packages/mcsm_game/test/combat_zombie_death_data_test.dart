@@ -29,7 +29,7 @@ void main() {
         'Wilderness',
         'LogicSet( "1 - Told Reuben to Run", true );',
       )
-      ..focused = true;
+      ..controls.focused = true;
     for (var i = 0; i < 120; i++) {
       g.tick(1 / 30);
     }

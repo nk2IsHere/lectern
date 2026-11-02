@@ -24,44 +24,45 @@ import 'input.dart';
 void dispatchInput(GameSession s) {
   if (s.luaClosed) return;
   final input = s.input;
+  final c = s.controls;
   // Step 1: the pad poll (0x576370), before the cursor resample and the
   // gate (a closed gate drops what it posts, its last values still move on).
-  if (s.pad case final pad?) s.padPoll.poll(s, pad);
-  final host = s.hostCursor;
-  if (host != null) s.cursor = host;
-  if (!s.focused) {
+  if (c.pad case final pad?) c.padPoll.poll(s, pad);
+  final host = c.hostCursor;
+  if (host != null) c.cursor = host;
+  if (!c.focused) {
     input.queue.clear();
     return;
   }
   bool live(GameAgent? a) => a != null && a.alive;
   for (final m in input.mergePending()) {
-    final r = s.rollover;
+    final r = c.rollover;
     if (live(r)) {
       input.queue.add(
         InputEvent(
           0x320,
           0,
-          x: s.cursor.x,
-          y: s.cursor.y,
+          x: c.cursor.x,
+          y: c.cursor.y,
           agent: r,
           targets: {m},
         ),
       );
     }
   }
-  final hit = s.pick(s.cursor.x, s.cursor.y);
-  final r = s.rollover;
+  final hit = s.pick(c.cursor.x, c.cursor.y);
+  final r = c.rollover;
   if (hit != null && !identical(hit, r)) {
     if (live(r)) {
-      s.enqueue(InputEvent(0x320, 1, x: s.cursor.x, y: s.cursor.y, agent: r));
+      s.enqueue(InputEvent(0x320, 1, x: c.cursor.x, y: c.cursor.y, agent: r));
     }
-    s.rollover = hit;
-    s.enqueue(InputEvent(0x320, 0, x: s.cursor.x, y: s.cursor.y, agent: hit));
+    c.rollover = hit;
+    s.enqueue(InputEvent(0x320, 0, x: c.cursor.x, y: c.cursor.y, agent: hit));
   } else if (hit == null && r != null) {
     if (live(r)) {
-      s.enqueue(InputEvent(0x320, 1, x: s.cursor.x, y: s.cursor.y, agent: r));
+      s.enqueue(InputEvent(0x320, 1, x: c.cursor.x, y: c.cursor.y, agent: r));
     }
-    s.rollover = null;
+    c.rollover = null;
   }
   // The count is re-read per event: events posted by handlers run now.
   for (var i = 0; i < input.queue.length; i++) {

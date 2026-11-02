@@ -28,12 +28,14 @@ class UserStore {
   void load(GameSession s) {
     final index = _read('$dir/store.json');
     if (index != null) {
-      s.createdResources.addAll((index['created'] as List).cast<String>());
-      s.resourceLocations.addAll(
+      s.resources.createdResources.addAll(
+        (index['created'] as List).cast<String>(),
+      );
+      s.resources.resourceLocations.addAll(
         (index['locations'] as Map).cast<String, String>(),
       );
       for (final e in (index['children'] as Map).entries) {
-        s.bundleChildren[e.key as String] = {
+        s.resources.bundleChildren[e.key as String] = {
           ...(e.value as List).cast<String>(),
         };
       }
@@ -44,14 +46,14 @@ class UserStore {
         final j = _read(f.path);
         if (j == null) continue;
         final name = j['name'] as String;
-        s.snapStoreBundle(
-          s.bundles[name] = {
+        s.resources.snapStoreBundle(
+          s.resources.bundles[name] = {
             for (final e in (j['entries'] as Map).entries)
               e.key as String: _set(s, 'bundle:$name/${e.key}', e.value as Map),
           },
         );
         if (j['save'] case final Map save) {
-          s.saveGames[name] = _save(save)..snapFromStore = name;
+          s.resources.saveGames[name] = _save(save)..snapFromStore = name;
         }
       }
     }
@@ -89,13 +91,14 @@ class UserStore {
   bool save(GameSession s, String name) {
     if (!writable) return false;
     final lower = name.toLowerCase();
-    if (s.bundles[lower] case final entries?) {
+    if (s.resources.bundles[lower] case final entries?) {
       _write('$dir/bundles/${_file(lower)}.json', {
         'name': lower,
         'entries': {
           for (final e in entries.entries) e.key: propSetJson(e.value),
         },
-        if (s.saveGames[lower] case final save?) 'save': _saveJson(save),
+        if (s.resources.saveGames[lower] case final save?)
+          'save': _saveJson(save),
       });
     } else if (lower.endsWith('.prop')) {
       final set = lower == 'prefs.prop'
@@ -120,10 +123,10 @@ class UserStore {
       return false;
     }
     _write('$dir/store.json', {
-      'created': s.createdResources.toList()..sort(),
-      'locations': s.resourceLocations,
+      'created': s.resources.createdResources.toList()..sort(),
+      'locations': s.resources.resourceLocations,
       'children': {
-        for (final e in s.bundleChildren.entries)
+        for (final e in s.resources.bundleChildren.entries)
           e.key: e.value.toList()..sort(),
       },
     });

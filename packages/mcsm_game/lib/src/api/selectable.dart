@@ -86,7 +86,7 @@ Vec _toCamera(GameAgent cam, Vec p) {
 /// the same plane (behind the eye, or past one screen edge).
 bool boxOnScreen(GameSession s, GameAgent cam, List<Vec> corners) {
   final f = screenFocal(s, cam);
-  final hw = s.renderWidth / 2, hh = s.renderHeight / 2;
+  final hw = s.display.renderWidth / 2, hh = s.display.renderHeight / 2;
   final vs = [for (final c in corners) _toCamera(cam, c)];
   final planes = <bool Function(Vec)>[
     (v) => v.z > 0,
@@ -324,7 +324,7 @@ void bindSelectableApi(LuaContext ctx) {
     final ar = s.propsOf(cam).get(symbolOfLua('Aspect Ratio'))?.value;
     final aspect = ar is num && ar > 0
         ? ar.toDouble()
-        : s.renderWidth / s.renderHeight;
+        : s.display.renderWidth / s.display.renderHeight;
     final angle = cameraFov(s, cam) * 0.013089969754219055 * aspect * 0.5;
     L.push(f32(libm.tan(angle) * z * 0.20000000298023224));
     return 1;
@@ -423,7 +423,7 @@ void bindSelectableApi(LuaContext ctx) {
         ? s.scenes.scene(sceneArg)
         : ctx.toScene(sceneArg);
     L.setTop(0);
-    final w = s.renderWidth, h = s.renderHeight;
+    final w = s.display.renderWidth, h = s.display.renderHeight;
     final a = pixels
         ? s.pick(
             (w * x).truncate() / w,
@@ -493,8 +493,8 @@ void bindSelectableApi(LuaContext ctx) {
     final (cp, cq) = cam.world;
     final dir = cq.rotate(
       Vec(
-        (s.renderWidth / 2 - x * s.renderWidth) / f,
-        (s.renderHeight / 2 - y * s.renderHeight) / f,
+        (s.display.renderWidth / 2 - x * s.display.renderWidth) / f,
+        (s.display.renderHeight / 2 - y * s.display.renderHeight) / f,
         1,
       ),
     );
@@ -531,8 +531,8 @@ GameAgent? pickAt(
     final (cp, cq) = cam.world;
     final dir = cq.rotate(
       Vec(
-        (s.renderWidth / 2 - sx * s.renderWidth) / f,
-        (s.renderHeight / 2 - sy * s.renderHeight) / f,
+        (s.display.renderWidth / 2 - sx * s.display.renderWidth) / f,
+        (s.display.renderHeight / 2 - sy * s.display.renderHeight) / f,
         1,
       ),
     );

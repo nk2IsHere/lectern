@@ -370,7 +370,7 @@ class PadPoll {
   }
 
   void _post(GameSession s, int code, int type) {
-    final (x, y) = (s.cursor.x, s.cursor.y);
+    final (x, y) = (s.controls.cursor.x, s.controls.cursor.y);
     s.postEngine(InputEvent(code, type, x: x, y: y, agent: s.pick(x, y)));
   }
 

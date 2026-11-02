@@ -117,7 +117,9 @@ void bindBootApi(LuaContext ctx) {
     L.setTop(0);
     if (name == null || name.isEmpty) return 0;
     final file = name.toLowerCase().endsWith('.prop') ? name : '$name.prop';
-    if (s.runtime.props.resource(file) case final p?) s.cursorProps = p;
+    if (s.runtime.props.resource(file) case final p?) {
+      s.controls.cursorProps = p;
+    }
     return 0;
   });
 
@@ -214,7 +216,7 @@ void bindBootApi(LuaContext ctx) {
     final bundle = ctx.objects.handleOf(L.arg(1))?.file ?? L.toStr(1) ?? '';
     final key = sym(L, 2);
     L.setTop(0);
-    final entries = s.bundles[bundle.toLowerCase()];
+    final entries = s.resources.bundles[bundle.toLowerCase()];
     final set = entries?.entries
         .where((e) => symbolOfLua(e.key) == key)
         .firstOrNull
@@ -242,7 +244,7 @@ void bindBootApi(LuaContext ctx) {
   b('RenderSetAspectRatio', (L) {
     final v = L.toNumber(1) ?? 0;
     L.setTop(0);
-    s.renderAspect = f32(v.toDouble());
+    s.display.renderAspect = f32(v.toDouble());
     return 0;
   });
   // RenderForce_16_by_9_AspectRatio(bool) (0x72d280): the argument is read
@@ -251,8 +253,8 @@ void bindBootApi(LuaContext ctx) {
   b('RenderForce_16_by_9_AspectRatio', (L) {
     L.setTop(0);
     s
-      ..forceAspect = true
-      ..renderAspect = f32(16 / 9);
+      ..display.forceAspect = true
+      ..display.renderAspect = f32(16 / 9);
     return 0;
   });
 

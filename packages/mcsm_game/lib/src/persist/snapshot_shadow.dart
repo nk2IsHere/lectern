@@ -70,7 +70,7 @@ Future<void> runSnapshotShadow(
     } else {
       if (config['renderQuality'] case final num q) {
         g
-          ..renderQualityPin = q
+          ..display.renderQualityPin = q
           ..setRenderQuality(q);
       }
       r.bootWindow(g);

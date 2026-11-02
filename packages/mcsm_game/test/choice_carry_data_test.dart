@@ -36,7 +36,7 @@ void main() {
   (GameSession, String?) ep102(String choices, {UserStore? store}) {
     final s = GameSession(_ep102, timeSeed: fixedTimeSeed, store: store);
     final used = s.bootEpisode('Minecraft102', choices: choices);
-    s.focused = true;
+    s.controls.focused = true;
     // Past PersistentLogic_SetGameLogic and the recap's Ellie/Magnus
     // conditional (60 s).
     while (s.runtime.time < 70) {
@@ -111,7 +111,7 @@ void main() {
       store: UserStore(dir.path),
     );
     expect(a.bootEpisode('Minecraft101'), isNull);
-    a.focused = true;
+    a.controls.focused = true;
     while (a.runtime.time < 5) {
       a.tick(1 / 30);
     }

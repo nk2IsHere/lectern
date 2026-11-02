@@ -25,7 +25,7 @@ void main() {
         'MagnusCourtyard',
         logic: {'2 - Went To Magnus With Axel': true},
       )
-      ..focused = true;
+      ..controls.focused = true;
     final steps = <Map<String, Object?>>[];
     while (s.runtime.time < 4) {
       s.tick(1 / 30);

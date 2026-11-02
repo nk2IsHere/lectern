@@ -14,7 +14,7 @@ void main(List<String> args) {
   final log = <String>[];
   final s = GameSession(args[0], log: log.add, timeSeed: fixedTimeSeed)
     ..bootEpisode('Minecraft101')
-    ..focused = true;
+    ..controls.focused = true;
   final script = InputScriptRunner(
     s,
     InputScript.parse(File(args[1]).readAsStringSync()),
@@ -32,7 +32,7 @@ void main(List<String> args) {
   }
 
   bool checkpointSaved() =>
-      s.saveGames.keys.any((k) => k.contains('checkpoint'));
+      s.resources.saveGames.keys.any((k) => k.contains('checkpoint'));
   while (s.runtime.time < limit && !checkpointSaved()) {
     step();
   }
@@ -41,7 +41,7 @@ void main(List<String> args) {
     'unbound so far: ${[for (final e in s.lua.api.coverage().entries)
       if (!e.value.$2 && e.value.$1 > 0) e.key]..sort()}',
   );
-  for (final MapEntry(:key, :value) in s.saveGames.entries) {
+  for (final MapEntry(:key, :value) in s.resources.saveGames.entries) {
     print(
       'save $key: script ${value.script}, sets ${value.resourceSets}, '
       '${value.runtimeSets.length} runtime sets, '
@@ -49,7 +49,7 @@ void main(List<String> args) {
       '${[for (final l in value.locations) l.name]}',
     );
   }
-  print('bundles: ${s.bundles.keys.toList()..sort()}');
+  print('bundles: ${s.resources.bundles.keys.toList()..sort()}');
   print('slot latest: ${q('SaveLoad_GetSlotValue("Latest Save")')}');
   print(
     'checkpoint: ${q('AgentGetProperty("logic_saveload", '

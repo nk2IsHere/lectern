@@ -438,8 +438,9 @@ void bindCombatApi(LuaContext ctx) {
       L.push(false);
       return 1;
     }
-    final w = s.renderWidth, h = s.renderHeight;
-    final px = (s.cursor.x * w).truncate(), py = (s.cursor.y * h).truncate();
+    final w = s.display.renderWidth, h = s.display.renderHeight;
+    final px = (s.controls.cursor.x * w).truncate(),
+        py = (s.controls.cursor.y * h).truncate();
     final f = screenFocal(s, cam);
     final (cp, cq) = cam.world;
     final dir = cq.rotate(Vec((w / 2 - px) / f, (h / 2 - py) / f, 1));
@@ -573,9 +574,9 @@ void bindCombatApi(LuaContext ctx) {
     }
     final cam = scene.camera;
     if (cam == null) return pushVec(L, Vec.zero);
-    final w = s.renderWidth, h = s.renderHeight;
-    final px = (s.cursor.x * w).truncate().clamp(0, w);
-    final py = (s.cursor.y * h).truncate().clamp(0, h);
+    final w = s.display.renderWidth, h = s.display.renderHeight;
+    final px = (s.controls.cursor.x * w).truncate().clamp(0, w);
+    final py = (s.controls.cursor.y * h).truncate().clamp(0, h);
     final (cp, cq) = cam.world;
     final dir = cq
         .rotate(Vec(w / 2 - px, h / 2 - py, screenFocal(s, cam)))
@@ -597,7 +598,8 @@ void bindCombatApi(LuaContext ctx) {
     if (near is num && !(f32(depth - near.toDouble()) >= 0)) {
       depth = f32(near.toDouble());
     }
-    final w = s.renderWidth.toDouble(), h = s.renderHeight.toDouble();
+    final w = s.display.renderWidth.toDouble(),
+        h = s.display.renderHeight.toDouble();
     final k = f32(depth / f32(screenFocal(s, cam)));
     final v = Vec(
       f32(k * f32(f32(-w * f32(x)) + w / 2)),

@@ -109,11 +109,13 @@ Map<String, Object?> traceFields(GameSession g) {
   final jesse = g.scenes.findAgent('Jesse');
   final cam = g.slice.sceneName == null ? null : _shownScene(g)?.camera;
   return {
-    'gate': g.focused,
-    'keys': [...g.keysDown],
-    'host': g.hostCursor == null ? null : [g.hostCursor!.x, g.hostCursor!.y],
-    'cursor': [g.cursor.x, g.cursor.y],
-    'cursorHidden': g.cursorHidden,
+    'gate': g.controls.focused,
+    'keys': [...g.controls.keysDown],
+    'host': g.controls.hostCursor == null
+        ? null
+        : [g.controls.hostCursor!.x, g.controls.hostCursor!.y],
+    'cursor': [g.controls.cursor.x, g.controls.cursor.y],
+    'cursorHidden': g.controls.cursorHidden,
     'jesse': _v(jesse?.world.$1),
     'camera': cam?.name,
     'cameraPos': _v(cam?.world.$1),

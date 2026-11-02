@@ -242,7 +242,7 @@ class SnapshotSchedule {
     _opens = g.scenes.opens;
     if (opened && t - last >= sceneGap) return 'scene';
     if (t - last < every) return null;
-    if (g.renderHeld) return 'periodic (held frame)';
+    if (g.render.held) return 'periodic (held frame)';
     final since = _dueSince ??= t;
     return t - since >= wait ? 'periodic' : null;
   }

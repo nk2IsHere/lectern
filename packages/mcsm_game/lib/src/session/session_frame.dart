@@ -194,10 +194,10 @@ extension GameSessionFrame on GameSession {
     // Chores the late steps ended (DlgManager, Periodics) pop their layer
     // before this frame's draw.
     _checkLayerPops();
-    rendered = !renderHeld;
-    if (renderDelay > 0) renderDelay--;
-    if (renderDelayTime > 0) {
-      renderDelayTime = renderDelayTime > dt ? renderDelayTime - dt : 0;
+    render.drawn = !render.held;
+    if (render.delay > 0) render.delay--;
+    if (render.delayTime > 0) {
+      render.delayTime = render.delayTime > dt ? render.delayTime - dt : 0;
     }
     phase = '';
   }

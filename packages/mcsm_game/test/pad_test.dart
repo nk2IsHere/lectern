@@ -49,7 +49,7 @@ void main() {
         ]),
       ),
     );
-    f.session.focused = true;
+    f.session.controls.focused = true;
     f.run('''
       function On(e) rec(string.format("%x", e.code), e.type, e.controller) end
       function OnStick(e)
@@ -65,7 +65,7 @@ void main() {
   /// The first poll of a pad: the hat's "up" (0 in the BSS) is let go and
   /// the trigger axis' rest value posted.
   void connect([PadState pad = PadState.idle]) {
-    f.session.pad = pad;
+    f.session.controls.pad = pad;
     f.tick();
     expect(f.out, ['402 0 0.003922 0.000000', '20c 1 -1']);
     f.out.clear();
@@ -112,13 +112,13 @@ void main() {
     connect();
     PadState press(List<int> n) =>
         PadState(buttons: n.fold(0, (b, i) => b | 1 << i));
-    f.session.pad = press([PadState.buttonA]);
+    f.session.controls.pad = press([PadState.buttonA]);
     f.tick();
-    f.session.pad = PadState.idle;
+    f.session.controls.pad = PadState.idle;
     f.tick();
-    f.session.pad = press([PadState.buttonB]);
+    f.session.controls.pad = press([PadState.buttonB]);
     f.tick();
-    f.session.pad = press([PadState.buttonBack, PadState.buttonStart]);
+    f.session.controls.pad = press([PadState.buttonBack, PadState.buttonStart]);
     f.tick();
     expect(f.out, [
       '200 0 -1',
@@ -138,7 +138,7 @@ void main() {
     connect();
     final a = PadState(buttons: 1 << PadState.buttonA);
     for (final p in [a, PadState.idle, a, PadState.idle, a]) {
-      f.session.pad = p;
+      f.session.controls.pad = p;
       f.tick(); // 1/30 s apart
     }
     expect(f.out, [
@@ -156,23 +156,28 @@ void main() {
 
   test('the hat: each direction its own code, diagonals both', () {
     connect();
-    f.session.pad = PadState(pov: PadState.povOf(up: true, right: true));
+    f.session.controls.pad = PadState(
+      pov: PadState.povOf(up: true, right: true),
+    );
     f.tick();
-    f.session.pad = PadState(pov: PadState.povOf(right: true));
+    f.session.controls.pad = PadState(pov: PadState.povOf(right: true));
     f.tick();
-    f.session.pad = PadState.idle;
+    f.session.controls.pad = PadState.idle;
     f.tick();
     expect(f.out, ['20c 0 -1', '20e 0 -1', '20c 1 -1', '20e 1 -1']);
   });
 
   test('sticks: per-axis dead zone, rescaled, y up; posted on change', () {
     connect();
-    f.session.pad = PadState.of(leftStick: (0.2, -0.2));
+    f.session.controls.pad = PadState.of(leftStick: (0.2, -0.2));
     f.tick(); // inside the dead zone: 0, unchanged
-    f.session.pad = PadState.of(leftStick: (1, 1));
+    f.session.controls.pad = PadState.of(leftStick: (1, 1));
     f.tick();
     f.tick(); // unchanged
-    f.session.pad = PadState.of(leftStick: (1, 0), rightStick: (-1, 0.5));
+    f.session.controls.pad = PadState.of(
+      leftStick: (1, 0),
+      rightStick: (-1, 0.5),
+    );
     f.tick();
     expect(f.out, [
       '400 0 1.000000 1.000000',
@@ -186,11 +191,11 @@ void main() {
 
   test('triggers share one axis: the left negative, the right positive', () {
     connect();
-    f.session.pad = PadState.of(lt: 1);
+    f.session.controls.pad = PadState.of(lt: 1);
     f.tick();
-    f.session.pad = PadState.of(rt: 1);
+    f.session.controls.pad = PadState.of(rt: 1);
     f.tick();
-    f.session.pad = PadState.of(lt: 1, rt: 1);
+    f.session.controls.pad = PadState.of(lt: 1, rt: 1);
     f.tick();
     expect(f.out, [
       '402 0 -1.000000 0.000000',
@@ -202,7 +207,7 @@ void main() {
   test('a disabled joystick moves its own cursor and posts mouse moves', () {
     connect();
     f.run('InputEnableJoystick(false) rec(InputIsJoystickEnabled())');
-    f.session.pad = PadState.of(leftStick: (1, 1));
+    f.session.controls.pad = PadState.of(leftStick: (1, 1));
     f.tick();
     f.tick();
     expect(f.out, [
@@ -215,20 +220,20 @@ void main() {
   test('the deadzone and vibration setters do nothing', () {
     connect();
     f.run('InputSetJoystickDeadzone(0, 0) InputSetVibration(1, true, 0.5)');
-    f.session.pad = PadState.of(leftStick: (0.2, 0));
+    f.session.controls.pad = PadState.of(leftStick: (0.2, 0));
     f.tick();
     expect(f.out, isEmpty);
   });
 
   test('a closed gate drops the poll\'s events; its last values move on', () {
     connect();
-    f.session.focused = false;
-    f.session.pad = PadState(buttons: 1 << PadState.buttonB);
+    f.session.controls.focused = false;
+    f.session.controls.pad = PadState(buttons: 1 << PadState.buttonB);
     f.tick();
-    f.session.focused = true;
+    f.session.controls.focused = true;
     f.tick();
     expect(f.out, isEmpty);
-    f.session.pad = PadState.idle;
+    f.session.controls.pad = PadState.idle;
     f.tick();
     expect(f.out, ['201 1 -1', '301 1 -1']);
   });

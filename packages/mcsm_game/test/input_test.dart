@@ -45,7 +45,7 @@ void main() {
           _imap('other.imap', [(0x41, 0, 'OnOther')]),
         ),
     );
-    f.session.focused = true;
+    f.session.controls.focused = true;
     f.run('''
       function OnClick(e) rec("click", e.code, e.type, e.agentName, e.controller) end
       function OnA(e) rec("A", e.code, e.type, e.agentName == "", e.agent) end
@@ -108,11 +108,11 @@ void main() {
       AgentSetPos("Other", Vector(0, 0, 5))
     ''');
       activate();
-      f.session.hostCursor = (x: .5, y: .5);
+      f.session.controls.hostCursor = (x: .5, y: .5);
       f.tick(2);
-      f.session.hostCursor = (x: .02, y: .02);
+      f.session.controls.hostCursor = (x: .02, y: .02);
       f.tick();
-      f.session.hostCursor = (x: .5, y: .5);
+      f.session.controls.hostCursor = (x: .5, y: .5);
       f.tick();
       f.run('RolloverResetStatus()');
       f.tick();
@@ -123,10 +123,10 @@ void main() {
   test('the gate: nothing is queued or dispatched without focus', () {
     activate();
     f.session.post(InputEvent(0x41, 0));
-    f.session.focused = false;
+    f.session.controls.focused = false;
     f.tick();
     f.session.post(InputEvent(0x41, 0));
-    f.session.focused = true;
+    f.session.controls.focused = true;
     f.tick();
     expect(f.out, isEmpty);
   });
@@ -147,7 +147,7 @@ void main() {
       CameraPush("cam1"); PropertyCreate(AgentGetRuntimeProperties("cam1"), "Field of View", "float", 60)
       AgentSetPos("Other", Vector(0, 0, 5))
     ''');
-    f.session.hostCursor = (x: .5, y: .5);
+    f.session.controls.hostCursor = (x: .5, y: .5);
     f.tick();
     f.run('''
       local p = CursorGetPos(); rec(p.x, p.y, AgentGetName(CursorGetAgent()))
@@ -157,11 +157,11 @@ void main() {
   });
 
   test('CursorHide only hides the drawn cursor (+0xd; REPORT-input)', () {
-    expect(f.session.cursorHidden, isFalse);
+    expect(f.session.controls.cursorHidden, isFalse);
     f.run('CursorHide(true)');
-    expect(f.session.cursorHidden, isTrue);
+    expect(f.session.controls.cursorHidden, isTrue);
     f.run('CursorHide(false)');
-    expect(f.session.cursorHidden, isFalse);
+    expect(f.session.controls.cursorHidden, isFalse);
   });
 
   test('queued events wait out dt <= 0 frames', () {
@@ -177,7 +177,7 @@ void main() {
     'InputMapperQueueEvent: controller 4, the cursor position; codes outside 1..0x402 dropped',
     () {
       activate();
-      f.session.hostCursor = (x: .25, y: .5);
+      f.session.controls.hostCursor = (x: .25, y: .5);
       f.tick();
       f.run(
         'function OnA(e) rec("q", e.controller, e.x, e.y) end OnA2 = nil OnOther = nil',
@@ -193,7 +193,7 @@ void main() {
   test(
     'a Lua cursor warp survives the next dispatch while the host cursor is still',
     () {
-      f.session.hostCursor = (x: .7, y: .5);
+      f.session.controls.hostCursor = (x: .7, y: .5);
       f.tick();
       f.run('CursorSetAtScreenCenter()');
       f.tick();

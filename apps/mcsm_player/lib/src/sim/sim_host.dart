@@ -219,7 +219,7 @@ class SimHost {
     // (a restored game has its pin and level from the snapshot).
     if (a.renderQuality case final q? when restored == null) {
       game
-        ..renderQualityPin = q
+        ..display.renderQualityPin = q
         ..setRenderQuality(q);
     }
     // The sim boundary tracks the game's properties from the start.
@@ -245,7 +245,7 @@ class SimHost {
       );
     }
     // Capture runs have no window focus to wait for.
-    if (a.capture != null) game.focused = true;
+    if (a.capture != null) game.controls.focused = true;
     final runtime = game.runtime;
     final s = SimHost._(game, a, extractor, log)
       ..seed = seed
@@ -488,7 +488,7 @@ class SimHost {
       // has focus (the gate would drop it): a pad's or a mouse's, which S1's
       // Input.lua turns into its input mode.
       if (_startInput case final k?
-          when game.focused && game.input.isActive('Input')) {
+          when game.controls.focused && game.input.isActive('Input')) {
         _startInput = null;
         switch (k) {
           case InputKind.pad:
@@ -496,7 +496,7 @@ class SimHost {
             game.post(InputEvent(0x400, 0));
           case InputKind.kbm:
             // The middle button (only Input_OnMouseEvent maps it).
-            final (x, y) = (game.cursor.x, game.cursor.y);
+            final (x, y) = (game.controls.cursor.x, game.controls.cursor.y);
             game
               ..post(InputEvent(0x302, 0, x: x, y: y))
               ..post(InputEvent(0x302, 1, x: x, y: y));
@@ -523,8 +523,9 @@ class SimHost {
       if (counts0 != null && counts1 != null && cpu > 0) {
         final cycles = counts1.$2 - counts0.$2;
         _time('sim.tickGHz', cycles / cpu);
-        if (cycles > 0)
+        if (cycles > 0) {
           _time('sim.tickIPC', (counts1.$1 - counts0.$1) / cycles);
+        }
       }
     }
     if (dumpAt case final at? when game.runtime.time >= at) {
@@ -675,7 +676,7 @@ class SimHost {
   }) {
     // A script passes the input gate as in a scripted run (a recording sets
     // the gate itself, frame by frame).
-    if (route == null && script != null) game.focused = true;
+    if (route == null && script != null) game.controls.focused = true;
     // Nothing is asked of the audio cache on the way: what a fast-forward
     // passes never plays (the first frame after asks for its scene).
     final p = audioPreload;

@@ -6,7 +6,9 @@ extension GameSessionState on GameSession {
   /// references; caches of the slice's files and memos are left out.
   void snapWrite(SnapWriter w) {
     if (phase.isNotEmpty) throw SnapError('a snapshot inside a frame');
-    final cursorNow = cursor, host = hostCursor, reset = _resetRequest;
+    final cursorNow = controls.cursor,
+        host = controls.hostCursor,
+        reset = _resetRequest;
     w
       ..ref(runtime)
       ..ref(dlg)
@@ -14,14 +16,14 @@ extension GameSessionState on GameSession {
       ..ref(subtitles)
       ..ref(lua)
       ..ref(rng)
-      ..ref(padPoll)
+      ..ref(controls.padPoll)
       ..boolean(godMode)
       ..boolean(_godWasOn)
       ..boolean(identical(_godLua, lua))
       ..value(identical(_godLua, lua) ? _godFn : null)
-      ..int_(renderQuality)
-      ..value(renderQualityPin)
-      ..boolean(focused)
+      ..int_(display.renderQuality)
+      ..value(display.renderQualityPin)
+      ..boolean(controls.focused)
       ..f64(cursorNow.x)
       ..f64(cursorNow.y)
       ..boolean(host != null);
@@ -31,11 +33,11 @@ extension GameSessionState on GameSession {
         ..f64(host.y);
     }
     w
-      ..boolean(cursorHidden)
-      ..ref(cursorProps)
-      ..ref(rollover)
-      ..iter(keysDown, w.int_)
-      ..ref(_pad)
+      ..boolean(controls.cursorHidden)
+      ..ref(controls.cursorProps)
+      ..ref(controls.rollover)
+      ..iter(controls.keysDown, w.int_)
+      ..ref(controls._pad)
       ..map(_walkBoxes, w.str, (wb) {
         w.boolean(wb != null);
         if (wb != null) wb.snapWrite(w);
@@ -57,14 +59,14 @@ extension GameSessionState on GameSession {
       ..str(gameName)
       ..value(physicsWorld)
       ..intOrNull(sessionIdValue)
-      ..map(renderFeatureMap, w.str, w.boolean)
+      ..map(display.renderFeatureMap, w.str, w.boolean)
       ..map(apiCalls, w.str, w.int_)
       ..int_(saveDepth)
       ..str(saveFinished)
-      ..int_(deviceWidth)
-      ..int_(deviceHeight)
-      ..f64(renderAspect)
-      ..boolean(forceAspect)
+      ..int_(display.deviceWidth)
+      ..int_(display.deviceHeight)
+      ..f64(display.renderAspect)
+      ..boolean(display.forceAspect)
       ..doubles(_frameTimes)
       ..str(language)
       ..ref(snapResourceSets)
@@ -72,7 +74,7 @@ extension GameSessionState on GameSession {
       ..strs(visibilityChanged)
       ..strs(preloadRequests)
       ..strs(musicDrift)
-      ..map(bundles, w.str, (m) {
+      ..map(resources.bundles, w.str, (m) {
         // As the store loaded it (every entry the same unchanged set): the
         // reader's own.
         final pristine =
@@ -80,17 +82,17 @@ extension GameSessionState on GameSession {
               (e) => !e.value.snapDirty && e.value.snapOrigin != null,
             ) &&
             m.isNotEmpty &&
-            m.length == (_storeBundleSizes[m] ?? -1);
+            m.length == (resources._storeBundleSizes[m] ?? -1);
         w.boolean(pristine);
         if (!pristine) w.map(m, w.str, w.ref);
       })
-      ..map(saveGames, w.str, w.ref)
-      ..map(resourceLocations, w.str, w.str)
-      ..map(bundleChildren, w.str, w.strs)
+      ..map(resources.saveGames, w.str, w.ref)
+      ..map(resources.resourceLocations, w.str, w.str)
+      ..map(resources.bundleChildren, w.str, w.strs)
       ..str(currentScript)
       ..strOrNull(_loadRequest)
-      ..list(pendingLocations, w.ref)
-      ..strs(noSaveSets)
+      ..list(resources.pendingLocations, w.ref)
+      ..strs(resources.noSaveSets)
       ..boolean(reset != null);
     if (reset != null) {
       w
@@ -100,17 +102,17 @@ extension GameSessionState on GameSession {
     w
       ..boolean(_closed)
       ..boolean(postUpdate)
-      ..int_(renderDelay)
-      ..f64(renderDelayTime)
+      ..int_(render.delay)
+      ..f64(render.delayTime)
       ..list(animations, w.ref)
       ..strs(_missingChores)
       ..map(_lastCamera, w.ref, w.ref)
       ..map(_lastCalledCamera, w.ref, w.ref)
       ..map(_layerHeld, w.ref, w.boolean)
-      ..boolean(rendered)
-      ..boolean(_filesMade != null)
-      ..strs(registeredFiles)
-      ..strs(createdResources)
+      ..boolean(render.drawn)
+      ..boolean(resources._filesMade != null)
+      ..strs(resources.registeredFiles)
+      ..strs(resources.createdResources)
       ..strs(_missingAttach)
       ..boolean(walkPrioritiesVer2)
       ..strOrNull(sliceEnded)
@@ -130,23 +132,23 @@ extension GameSessionState on GameSession {
     same(r.ref<SubtitleManager>(), subtitles, 'the subtitles');
     same(r.ref<LuaContext>(), lua, 'the Lua state');
     same(r.ref<LuaRng>(), rng, 'the engine RNG');
-    same(r.ref<PadPoll>(), padPoll, 'the pad poll');
+    same(r.ref<PadPoll>(), controls.padPoll, 'the pad poll');
     godMode = r.boolean();
     _godWasOn = r.boolean();
     final godIsLua = r.boolean();
     final godFn = r.value();
     _godLua = godIsLua ? lua : null;
     _godFn = godIsLua ? godFn : null;
-    renderQuality = r.int_();
-    renderQualityPin = r.value() as num?;
-    focused = r.boolean();
-    cursor = (x: r.f64(), y: r.f64());
-    hostCursor = r.boolean() ? (x: r.f64(), y: r.f64()) : null;
-    cursorHidden = r.boolean();
-    cursorProps = r.ref<PropSet?>();
-    rollover = r.ref<GameAgent?>();
-    r.setInto(keysDown, r.int_);
-    _pad = r.ref<PadState?>();
+    display.renderQuality = r.int_();
+    display.renderQualityPin = r.value() as num?;
+    controls.focused = r.boolean();
+    controls.cursor = (x: r.f64(), y: r.f64());
+    controls.hostCursor = r.boolean() ? (x: r.f64(), y: r.f64()) : null;
+    controls.cursorHidden = r.boolean();
+    controls.cursorProps = r.ref<PropSet?>();
+    controls.rollover = r.ref<GameAgent?>();
+    r.setInto(controls.keysDown, r.int_);
+    controls._pad = r.ref<PadState?>();
     _walkBoxes.clear();
     for (var i = r.uint(); i > 0; i--) {
       final key = r.str();
@@ -171,15 +173,15 @@ extension GameSessionState on GameSession {
     gameName = r.str();
     physicsWorld = r.value();
     sessionIdValue = r.intOrNull();
-    r.mapInto(renderFeatureMap, r.str, r.boolean);
+    r.mapInto(display.renderFeatureMap, r.str, r.boolean);
     final calls = r.map(r.str, r.int_);
     calls.forEach((k, v) => apiCalls[k] = v);
     saveDepth = r.int_();
     saveFinished = r.str();
-    deviceWidth = r.int_();
-    deviceHeight = r.int_();
-    renderAspect = r.f64();
-    forceAspect = r.boolean();
+    display.deviceWidth = r.int_();
+    display.deviceHeight = r.int_();
+    display.renderAspect = r.f64();
+    display.forceAspect = r.boolean();
     r.listInto(_frameTimes, r.f64);
     language = r.str();
     final sets = r.ref<ResourceSets?>();
@@ -189,43 +191,43 @@ extension GameSessionState on GameSession {
     r.setInto(visibilityChanged, r.str);
     r.listInto(preloadRequests, r.str);
     r.setInto(musicDrift, r.str);
-    final freshBundles = Map.of(bundles);
-    bundles.clear();
+    final freshBundles = Map.of(resources.bundles);
+    resources.bundles.clear();
     for (var i = r.uint(); i > 0; i--) {
       final name = r.str();
       if (r.boolean()) {
-        bundles[name] =
+        resources.bundles[name] =
             freshBundles[name] ?? (throw SnapError('no store bundle $name'));
       } else {
-        bundles[name] = r.map(r.str, r.ref<PropSet>);
+        resources.bundles[name] = r.map(r.str, r.ref<PropSet>);
       }
     }
-    r.mapInto(saveGames, r.str, r.ref<SaveGame>);
-    r.mapInto(resourceLocations, r.str, r.str);
-    r.mapInto(bundleChildren, r.str, () => r.strs().toSet());
+    r.mapInto(resources.saveGames, r.str, r.ref<SaveGame>);
+    r.mapInto(resources.resourceLocations, r.str, r.str);
+    r.mapInto(resources.bundleChildren, r.str, () => r.strs().toSet());
     currentScript = r.str();
     _loadRequest = r.strOrNull();
-    r.listInto(pendingLocations, r.ref<SavedLocation>);
-    r.setInto(noSaveSets, r.str);
+    r.listInto(resources.pendingLocations, r.ref<SavedLocation>);
+    r.setInto(resources.noSaveSets, r.str);
     _resetRequest = r.boolean() ? (r.str(), r.ints()) : null;
     _closed = r.boolean();
     postUpdate = r.boolean();
-    renderDelay = r.int_();
-    renderDelayTime = r.f64();
+    render.delay = r.int_();
+    render.delayTime = r.f64();
     r.listInto(animations, r.ref<Controller>);
     r.setInto(_missingChores, r.str);
     r.mapInto(_lastCamera, r.ref<GameScene>, r.ref<GameAgent?>);
     r.mapInto(_lastCalledCamera, r.ref<GameScene>, r.ref<GameAgent?>);
     r.mapInto(_layerHeld, r.ref<GameScene>, r.boolean);
-    rendered = r.boolean();
+    render.drawn = r.boolean();
     if (r.boolean()) _files;
     final added = r.strs();
-    registeredFiles.clear();
+    resources.registeredFiles.clear();
     for (final f in added) {
       _files[symbolOfLua(f)] = f;
-      registeredFiles.add(f);
+      resources.registeredFiles.add(f);
     }
-    r.setInto(createdResources, r.str);
+    r.setInto(resources.createdResources, r.str);
     r.setInto(_missingAttach, r.str);
     walkPrioritiesVer2 = r.boolean();
     sliceEnded = r.strOrNull();

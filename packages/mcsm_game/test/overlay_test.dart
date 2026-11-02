@@ -112,7 +112,7 @@ void main() {
 
   test('the rollover agent is the selected one', () {
     ui();
-    f.session.rollover = f.session.scenes.findAgent('ui_label');
+    f.session.controls.rollover = f.session.scenes.findAgent('ui_label');
     expect(texts().single.selected, isTrue);
   });
 

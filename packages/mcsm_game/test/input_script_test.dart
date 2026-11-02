@@ -35,7 +35,7 @@ void main() {
         ]),
       ),
     );
-    f.session.focused = true;
+    f.session.controls.focused = true;
     f.run('''
       function OnDown(e) rec("down", e.agentName, GetFrameNumber()) end
       function OnUp(e) rec("up", e.agentName, GetFrameNumber()) end
@@ -79,7 +79,7 @@ void main() {
       expect(down[1], 'Other');
       expect(up[1], 'Other');
       expect(int.parse(up[2]) - int.parse(down[2]), 1);
-      expect(f.session.cursor.x, closeTo(.5, 1e-3));
+      expect(f.session.controls.cursor.x, closeTo(.5, 1e-3));
     },
   );
 
@@ -126,24 +126,24 @@ void main() {
   });
 
   test('a move offsets the cursor once; the game\'s warps then stand', () {
-    f.session.cursor = (x: 0.5, y: 0.5);
+    f.session.controls.cursor = (x: 0.5, y: 0.5);
     final r = InputScriptRunner(
       f.session,
       InputScript.parse('[{"at": 0, "move": [0.1, -0.05]}]'),
     );
     r.beforeTick();
     f.session.tick();
-    final moved = f.session.cursor;
+    final moved = f.session.controls.cursor;
     f.run('CursorSetPos(Vector(0.5, 0.5, 0))');
     r.beforeTick();
     f.session.tick();
     expect(moved.x, closeTo(0.6, 1e-9));
     expect(moved.y, closeTo(0.45, 1e-9));
-    expect(f.session.cursor.x, closeTo(0.5, 1e-6));
+    expect(f.session.controls.cursor.x, closeTo(0.5, 1e-6));
   });
 
   test('a mouse-button key presses at the cursor without moving it', () {
-    f.session.cursor = (x: 0.5, y: 0.5);
+    f.session.controls.cursor = (x: 0.5, y: 0.5);
     run(InputScript.parse('[{"at": 0, "key": "0x1080"}]'), 3);
     expect(
       f.out.where((l) => l.startsWith('down')).single,
@@ -153,7 +153,7 @@ void main() {
 
   test('an aim moves by the agent\'s screen position minus the aim point', () {
     // Without a reticle the aim point is the cursor.
-    f.session.cursor = (x: 0.3, y: 0.3);
+    f.session.controls.cursor = (x: 0.3, y: 0.3);
     final r = InputScriptRunner(
       f.session,
       InputScript.parse(
@@ -162,31 +162,31 @@ void main() {
     );
     r.beforeTick();
     f.session.tick();
-    final first = f.session.cursor;
+    final first = f.session.controls.cursor;
     // With the game's reticle at (0.4, 0.4), from a cursor at the centre.
     f.run(
       'function ReticleController_GetScreenPos() return Vector(0.4, 0.4, 0) end',
     );
-    f.session.cursor = (x: 0.5, y: 0.5);
+    f.session.controls.cursor = (x: 0.5, y: 0.5);
     for (var i = 0; i < 4; i++) {
       r.beforeTick();
       f.session.tick();
     }
     expect(first.x, closeTo(0.5, 1e-3));
     expect(first.y, closeTo(0.5, 1e-3));
-    expect(f.session.cursor.x, closeTo(0.6, 1e-3));
-    expect(f.session.cursor.y, closeTo(0.6, 1e-3));
+    expect(f.session.controls.cursor.x, closeTo(0.6, 1e-3));
+    expect(f.session.controls.cursor.y, closeTo(0.6, 1e-3));
   });
 
   test(
     'the host\'s own cursor stands: only the script\'s offsets are one-shot',
     () {
       final r = InputScriptRunner(f.session, InputScript.parse('[]'));
-      f.session.hostCursor = (x: 0.3, y: 0.7);
+      f.session.controls.hostCursor = (x: 0.3, y: 0.7);
       r.beforeTick();
       f.session.tick();
-      expect(f.session.hostCursor, (x: 0.3, y: 0.7));
-      expect(f.session.cursor, (x: 0.3, y: 0.7));
+      expect(f.session.controls.hostCursor, (x: 0.3, y: 0.7));
+      expect(f.session.controls.cursor, (x: 0.3, y: 0.7));
     },
   );
 }

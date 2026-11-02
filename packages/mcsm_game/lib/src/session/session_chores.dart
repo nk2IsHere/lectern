@@ -199,7 +199,7 @@ extension GameSessionChores on GameSession {
   void _checkLayerPop(GameScene sc) {
     final held = _layerHeld[sc] ?? false;
     final chore = choreCamera(sc);
-    if (held && chore == null && !choreLayer(sc)) holdRender(1);
+    if (held && chore == null && !choreLayer(sc)) render.hold(1);
     _layerHeld[sc] = chore != null;
   }
 

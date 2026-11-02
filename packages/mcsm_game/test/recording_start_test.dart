@@ -43,10 +43,16 @@ void main() {
     final g = SessionFixture();
     addTearDown(g.close);
     final replay = InputReplay.parse(rec.toJsonLines())..bootWindow(g.session);
-    expect((g.session.deviceWidth, g.session.deviceHeight), (1024, 768));
+    expect(
+      (g.session.display.deviceWidth, g.session.display.deviceHeight),
+      (1024, 768),
+    );
     replay.beforeTick(g.session);
     replay.beforeTick(g.session);
-    expect((g.session.deviceWidth, g.session.deviceHeight), (1280, 800));
+    expect(
+      (g.session.display.deviceWidth, g.session.display.deviceHeight),
+      (1280, 800),
+    );
   });
 
   test('an older route boots on 1920×1080', () {

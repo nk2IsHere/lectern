@@ -326,11 +326,11 @@ class FrameExtractor {
       visibilityChanged: visibility,
       preloadRequests: preloads,
       cameraCurrent: rt.camera.current,
-      rendered: game.rendered,
+      rendered: game.render.drawn,
       sliceEnded: game.sliceEnded,
-      focused: game.focused,
+      focused: game.controls.focused,
       godMode: game.godMode,
-      renderQuality: game.renderQuality,
+      renderQuality: game.display.renderQuality,
       renderQualityPref: game.renderQualityPref,
       antiAliasing: game.finalAntiAliasing,
       textureVersion: game.textureOverrideVersion,
@@ -388,13 +388,13 @@ class FrameExtractor {
       cameras: cameras,
       texts: texts,
       textLines: textLines,
-      cursor: game.cursor,
-      cursorHidden: game.cursorHidden,
-      cursorLook: game.cursorLook,
+      cursor: game.controls.cursor,
+      cursorHidden: game.controls.cursorHidden,
+      cursorLook: game.controls.cursorLook,
       overlay: game.overlay(),
       timings: timings,
-      aspect: game.renderAspect,
-      forceAspect: game.forceAspect,
+      aspect: game.display.renderAspect,
+      forceAspect: game.display.forceAspect,
     );
   }
 }
@@ -407,17 +407,19 @@ Map<String, bool> applyInput(GameSession game, Iterable<InputOp> ops) {
   for (final op in ops) {
     switch (op) {
       case KeyOp(:final vk, :final down):
-        down ? game.keysDown.add(vk) : game.keysDown.remove(vk);
+        down
+            ? game.controls.keysDown.add(vk)
+            : game.controls.keysDown.remove(vk);
       case PostOp():
         game.post(op.event((x, y) => game.pick(x, y)));
       case PadOp(:final state):
-        game.pad = state;
+        game.controls.pad = state;
       case HostCursorOp(:final x, :final y):
-        game.hostCursor = (x: x, y: y);
+        game.controls.hostCursor = (x: x, y: y);
       case WindowOp(:final width, :final height):
         game.setDevice(width, height);
       case FocusOp(:final focused):
-        game.focused = focused;
+        game.controls.focused = focused;
       case ReleaseOp(:final frame):
         game.onPoseRelease?.call(frame);
       case TouchOp(:final kind, :final agent, :final entry):

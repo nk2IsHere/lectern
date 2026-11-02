@@ -85,7 +85,7 @@ void main() {
       final skipped = <int>[];
       for (var i = 0; i < 40; i++) {
         f.tick();
-        if (!f.session.rendered) skipped.add(f.session.frame);
+        if (!f.session.render.drawn) skipped.add(f.session.frame);
       }
       f.run('rec(AgentGetName(SceneGetCamera("a")))');
       expect(f.out, [
@@ -117,7 +117,7 @@ void main() {
     ''');
       f.session.postUpdate = true;
       f.tick();
-      expect(f.session.rendered, isFalse);
+      expect(f.session.render.drawn, isFalse);
       f.run('rec(AgentGetName(SceneGetCamera("a")))');
       expect(f.out, ['cam1']);
     },
@@ -170,7 +170,7 @@ void main() {
       var skipped = 0;
       for (var i = 0; i < 20; i++) {
         f.tick();
-        if (!f.session.rendered) skipped++;
+        if (!f.session.render.drawn) skipped++;
       }
       expect(f.out, ['cam2', 'cam1']);
       expect(skipped, 0);

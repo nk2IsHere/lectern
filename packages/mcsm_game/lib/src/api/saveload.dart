@@ -219,8 +219,8 @@ bool _excluded(GameSession s, GameScene scene) {
 void saveGameToBundle(LuaContext ctx, String bundle) {
   final s = ctx.session;
   s.saveDepth++;
-  final entries = s.bundles[bundle]!;
-  final save = s.saveGames.putIfAbsent(bundle, SaveGame.new)
+  final entries = s.resources.bundles[bundle]!;
+  final save = s.resources.saveGames.putIfAbsent(bundle, SaveGame.new)
     ..snapFromStore = null
     ..script = s.currentScript
     ..locations.clear()
@@ -241,7 +241,7 @@ void saveGameToBundle(LuaContext ctx, String bundle) {
       if (!a.alive || !scene.agentData.contains(a.data)) continue;
       final r = s.runtime.agentRuntimeSet(a.name, entry: a.data);
       if (excluded || s.propsOf(a).get(_transientKey)?.value == true) {
-        s.noSaveSets.add(r.name);
+        s.resources.noSaveSets.add(r.name);
         continue;
       }
       final li =
@@ -257,7 +257,7 @@ void saveGameToBundle(LuaContext ctx, String bundle) {
         d2 += d * d;
       }
       if (!moved && d2 < 1e-12) continue;
-      s.noSaveSets.remove(r.name);
+      s.resources.noSaveSets.remove(r.name);
       final rli = LocationInfo.parse(r.get(_locationKey)?.value);
       final at = _resolve(s, rli);
       var position = [...a.position], rotation = [...a.rotation];
@@ -297,7 +297,9 @@ void saveGameToBundle(LuaContext ctx, String bundle) {
   // copied into the bundle and listed in default.save.
   for (final set in [...s.runtime.props.sets]) {
     if (!set.name.startsWith('agent-runtime:')) continue;
-    if (s.noSaveSets.contains(set.name) || set.ownKeys.isEmpty) continue;
+    if (s.resources.noSaveSets.contains(set.name) || set.ownKeys.isEmpty) {
+      continue;
+    }
     if (set.ownKeys.length == 1) {
       final v = set.get(_visibleKey), start = set.get(_startVisibleKey);
       if (v != null &&
@@ -336,10 +338,10 @@ void saveGameToBundle(LuaContext ctx, String bundle) {
 /// replace the pending ones; each saved runtime set still in the bundle
 /// replaces its live set's own keys (0x55d910, 0x42e8e0, the meta copy).
 void restoreSaveGame(GameSession s, String bundle, SaveGame save) {
-  s.pendingLocations
+  s.resources.pendingLocations
     ..clear()
     ..addAll(save.locations);
-  final entries = s.bundles[bundle] ?? const {};
+  final entries = s.resources.bundles[bundle] ?? const {};
   final byCrc = <int, PropSet>{};
   for (final e in entries.entries) {
     byCrc.putIfAbsent(symbolOfLua(e.key), () => e.value);
@@ -365,7 +367,7 @@ void restoreSaveGame(GameSession s, String bundle, SaveGame save) {
 /// is the record's copy (the exe's record and property value are separate
 /// structs): the live set and the save share no lists.
 void applySavedLocations(GameSession s) {
-  final pending = s.pendingLocations;
+  final pending = s.resources.pendingLocations;
   for (var i = pending.length - 1; i >= 0; i--) {
     final rec = pending[i];
     final a = s.scenes.findAgent(rec.name);
@@ -413,7 +415,7 @@ void bindSaveLoadApi(LuaContext ctx) {
   b('SaveGameToBundle', (L) {
     final bundle = bundleArg(L.arg(1));
     L.setTop(0);
-    final ok = s.bundles.containsKey(bundle);
+    final ok = s.resources.bundles.containsKey(bundle);
     if (ok) saveGameToBundle(ctx, bundle);
     L.push(ok);
     return 1;
@@ -427,7 +429,7 @@ void bindSaveLoadApi(LuaContext ctx) {
     final bundle = empty ? null : bundleArg(v);
     L.setTop(0);
     if (bundle != null) {
-      s.holdRender(3);
+      s.render.hold(3);
       s.requestLoadGame(bundle);
     }
     return 0;
@@ -455,7 +457,7 @@ void bindSaveLoadApi(LuaContext ctx) {
         : null;
     L.setTop(0);
     final t = LuaTable();
-    final entries = s.bundles[bundle];
+    final entries = s.resources.bundles[bundle];
     if (entries != null) {
       bool wanted(String name) {
         final ext = name.toLowerCase().split('.').last;
@@ -469,8 +471,8 @@ void bindSaveLoadApi(LuaContext ctx) {
 
       final names = <String>[
         ...entries.keys,
-        ...?s.bundleChildren[bundle],
-        if (s.saveGames.containsKey(bundle)) 'default.save',
+        ...?s.resources.bundleChildren[bundle],
+        if (s.resources.saveGames.containsKey(bundle)) 'default.save',
       ].where(wanted);
       final crcs = {for (final n in names) symbolOfLua(n)}.toList()
         ..sort(
@@ -490,7 +492,7 @@ void bindSaveLoadApi(LuaContext ctx) {
     final bundle = bundleArg(L.arg(1));
     final crc = o.symbols.luaToSymbol(L.arg(2));
     L.setTop(0);
-    final entries = s.bundles[bundle];
+    final entries = s.resources.bundles[bundle];
     var removed = false;
     if (entries != null) {
       final keys = [
@@ -501,13 +503,13 @@ void bindSaveLoadApi(LuaContext ctx) {
         entries.remove(k);
         removed = true;
       }
-      final kids = s.bundleChildren[bundle];
+      final kids = s.resources.bundleChildren[bundle];
       if (kids != null && kids.any((k) => symbolOfLua(k) == crc)) {
         kids.removeWhere((k) => symbolOfLua(k) == crc);
         removed = true;
       }
       if (crc == symbolOfLua('default.save') &&
-          s.saveGames.remove(bundle) != null) {
+          s.resources.saveGames.remove(bundle) != null) {
         removed = true;
       }
     }
@@ -528,22 +530,22 @@ void bindSaveLoadApi(LuaContext ctx) {
       return 1;
     }
     final lower = dst.toLowerCase();
-    final from = s.bundles[src];
+    final from = s.resources.bundles[src];
     if (from != null) {
-      s.bundles[lower] = {
+      s.resources.bundles[lower] = {
         for (final MapEntry(:key, :value) in from.entries)
           key: _clone(s, 'bundle:$lower/$key', value),
       };
-      final save = s.saveGames[src];
+      final save = s.resources.saveGames[src];
       if (save != null) {
-        s.saveGames[lower] = SaveGame()
+        s.resources.saveGames[lower] = SaveGame()
           ..script = save.script
           ..locations.addAll(save.locations)
           ..runtimeSets.addAll(save.runtimeSets)
           ..resourceSets.addAll(save.resourceSets);
       }
     } else if (s.resourceName(lower) == null) {
-      s.createdResources.add(lower);
+      s.resources.createdResources.add(lower);
     }
     // An event store (SaveLoad.lua's copyLog): its events too.
     if (src.endsWith('.estore')) {
@@ -566,13 +568,13 @@ void bindSaveLoadApi(LuaContext ctx) {
       return 1;
     }
     // A store resource goes; the slice's own are read-only (false).
-    final bundle = s.bundles.remove(f) != null;
-    final created = s.createdResources.remove(f);
+    final bundle = s.resources.bundles.remove(f) != null;
+    final created = s.resources.createdResources.remove(f);
     final known = bundle || created;
-    s.saveGames.remove(f);
+    s.resources.saveGames.remove(f);
     if (f.endsWith('.estore') && created) s.events.removeStore(f);
-    s.bundleChildren.remove(f);
-    s.resourceLocations.remove(f);
+    s.resources.bundleChildren.remove(f);
+    s.resources.resourceLocations.remove(f);
     L.push(known);
     return 1;
   });

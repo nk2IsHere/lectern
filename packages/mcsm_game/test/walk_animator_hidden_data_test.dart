@@ -29,7 +29,7 @@ void main() {
     final log = <String>[];
     final g = GameSession(_slice, timeSeed: fixedTimeSeed, log: log.add)
       ..bootDebugEntry('Minecraft105', 'NewWorld', 'LogicSet( kAct, 3 );')
-      ..focused = true;
+      ..controls.focused = true;
     for (var i = 0; i < 150; i++) {
       g.tick(1 / 30);
     }

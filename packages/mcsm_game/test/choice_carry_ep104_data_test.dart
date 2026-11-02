@@ -33,7 +33,7 @@ void main() {
   (GameSession, String?) ep104(String choices, {UserStore? store}) {
     final s = GameSession(_ep104, timeSeed: fixedTimeSeed, store: store);
     final used = s.bootEpisode('Minecraft104', choices: choices);
-    s.focused = true;
+    s.controls.focused = true;
     // Past PreviouslyOn's PersistentLogic_SetGameLogic.
     while (s.runtime.time < 3) {
       s.tick(1 / 30);

@@ -23,7 +23,7 @@ void main() {
     )..boot();
     expect(a.renderQualityPref, 7);
     expect(a.apiCalls['RenderSetCurQualityLevel'], 1);
-    expect(a.renderQuality, 0);
+    expect(a.display.renderQuality, 0);
     a.changeRenderQuality(6);
     final b = GameSession(
       slicePath,
@@ -31,16 +31,16 @@ void main() {
       store: UserStore(dir.path),
     )..boot();
     expect(b.renderQualityPref, 6);
-    expect(b.renderQuality, 1);
+    expect(b.display.renderQuality, 1);
     final c =
         GameSession(
             slicePath,
             timeSeed: fixedTimeSeed,
             store: UserStore(dir.path),
           )
-          ..renderQualityPin = 9
+          ..display.renderQualityPin = 9
           ..boot();
     expect(c.renderQualityPref, 6);
-    expect(c.renderQuality, 0);
+    expect(c.display.renderQuality, 0);
   }, skip: sliceSkip);
 }

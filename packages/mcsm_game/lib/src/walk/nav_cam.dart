@@ -279,7 +279,7 @@ class NavCam {
     final fov = cameraFov(s, agent);
     final vfov = f32(fov * 0.75 * math.pi / 180);
     final ar = _num('Aspect Ratio', 0);
-    final aspect = ar > 0 ? ar : s.renderWidth / s.renderHeight;
+    final aspect = ar > 0 ? ar : s.display.renderWidth / s.display.renderHeight;
     final hfov = f32(vfov * aspect);
     final near = _num('Clip Plane - Near', 0.1);
     final far = _num('Clip Plane - Far', 1000);

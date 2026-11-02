@@ -19,7 +19,7 @@ void main() {
   }) {
     final s = GameSession(slicePath, log: (_) {}, timeSeed: fixedTimeSeed)
       ..boot()
-      ..focused = true;
+      ..controls.focused = true;
     for (var i = 0; i < 4900; i++) {
       s.tick();
     }

@@ -130,13 +130,14 @@ List<DebugSave> debugSaves(String runsRoot, {int limit = 40}) {
 List<(String, String)> gameSaveRows(GameSession g) {
   final node = symbolOfLua('SaveLoad - Checkpoint Dialog Node');
   return [
-    for (final MapEntry(key: name, value: save) in g.saveGames.entries)
+    for (final MapEntry(key: name, value: save)
+        in g.resources.saveGames.entries)
       (
         name,
         [
           save.script,
           for (final e
-              in g.bundles[name]?.entries ??
+              in g.resources.bundles[name]?.entries ??
                   const <MapEntry<String, PropSet>>[])
             if (e.key.startsWith('"logic_saveload:'))
               if (e.value.get(node)?.value case final String n) n,

@@ -30,8 +30,8 @@ void main() {
       'layout, the next A takes choice 1, the stick walks Jesse', () {
     final s = GameSession(slicePath, log: (_) {}, timeSeed: fixedTimeSeed)
       ..boot()
-      ..focused = true
-      ..pad = PadState.idle;
+      ..controls.focused = true
+      ..controls.pad = PadState.idle;
     final log = s.runtime.log.lines;
     double? choicesAt() => log
         .where((l) => l['type'] == 'choices')
@@ -49,7 +49,7 @@ void main() {
       while (s.runtime.time < t) {
         s.tick(1 / 30);
       }
-      s.pad = p;
+      s.controls.pad = p;
       s.tick(1 / 30);
     }
 
@@ -85,11 +85,11 @@ void main() {
     }
 
     final before = pos();
-    s.pad = PadState.of(leftStick: (0, 1));
+    s.controls.pad = PadState.of(leftStick: (0, 1));
     for (var i = 0; i < 45; i++) {
       s.tick(1 / 30);
     }
-    s.pad = PadState.idle;
+    s.controls.pad = PadState.idle;
     s.tick(1 / 30);
     final after = pos();
     final d = (after.$1 - before.$1).abs() + (after.$2 - before.$2).abs();
@@ -101,8 +101,8 @@ void main() {
       'and the QTEs, pad prompts shown, to the slice end', () {
     final s = GameSession(slicePath, log: (_) {}, timeSeed: fixedTimeSeed)
       ..boot()
-      ..focused = true
-      ..pad = PadState.idle;
+      ..controls.focused = true
+      ..controls.pad = PadState.idle;
     // The free walk's golden route (mouse and keys) gets to the montage.
     final script = InputScriptRunner(
       s,

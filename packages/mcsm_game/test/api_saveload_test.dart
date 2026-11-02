@@ -100,10 +100,10 @@ void main() {
     // Agent setup put the moved agent back and kept the hidden one hidden.
     expect(agent('Hero').position, [4.0, 5.0, 6.0]);
     expect(agent('Other').hidden, isTrue);
-    expect(s.pendingLocations, isEmpty);
+    expect(s.resources.pendingLocations, isEmpty);
     // The runtime Location Info holds its own lists, not the save record's
     // (separate structs in the exe; a snapshot keeps them apart too).
-    final rec = s.saveGames.values.single.locations.firstWhere(
+    final rec = s.resources.saveGames.values.single.locations.firstWhere(
       (l) => l.name == 'Hero',
     );
     final li =
@@ -142,7 +142,7 @@ void main() {
     ''');
     expect(f.out.last, 'true');
     expect(
-      s.saveGames['c.bundle']!.runtimeSets,
+      s.resources.saveGames['c.bundle']!.runtimeSets,
       contains('all_dlg_state.prop'),
     );
     // Play on: more executions, another sequence step.
@@ -174,7 +174,7 @@ void main() {
       rec(SaveGameToBundle("s"), SaveGameToBundle("missing"))
     ''');
     expect(f.out.last, 'true false');
-    final save = s.saveGames['s.bundle']!;
+    final save = s.resources.saveGames['s.bundle']!;
     expect(save.script, 'level.lua');
     expect(save.resourceSets, ['Ep1']);
     expect([for (final l in save.locations) l.name], ['Hero']);
@@ -208,7 +208,7 @@ void main() {
       Create("logical:<User>/s.bundle")
       SaveGameToBundle("s")
     ''');
-    final save = s.saveGames['s.bundle']!;
+    final save = s.resources.saveGames['s.bundle']!;
     expect(save.locations, isEmpty);
     expect(save.runtimeSets.keys.where((k) => k.contains('Hero')), isEmpty);
   });
@@ -294,7 +294,7 @@ void main() {
       '[] 18446744073709551615 255',
     ]);
     expect(
-      f.session.saveGames.containsKey('_saveslot2_autosave.bundle'),
+      f.session.resources.saveGames.containsKey('_saveslot2_autosave.bundle'),
       isFalse,
     );
   });
@@ -369,8 +369,8 @@ void main() {
     final b = SessionFixture(prepare: prepare, store: UserStore(dir.path));
     addTearDown(b.close);
     final s = b.session;
-    expect(s.bundles.keys, contains('_saveslot1_checkpoint1.bundle'));
-    final save = s.saveGames['_saveslot1_checkpoint1.bundle']!;
+    expect(s.resources.bundles.keys, contains('_saveslot1_checkpoint1.bundle'));
+    final save = s.resources.saveGames['_saveslot1_checkpoint1.bundle']!;
     expect(save.script, 'level.lua');
     expect([for (final l in save.locations) l.name], ['Hero']);
     b.out.clear();
@@ -404,7 +404,7 @@ void main() {
     expect(Directory('${dir.path}/profile').existsSync(), isFalse);
     final b = SessionFixture(prepare: prepare, store: store);
     addTearDown(b.close);
-    expect(b.session.bundles, isEmpty);
+    expect(b.session.resources.bundles, isEmpty);
   });
 
   test('a read-only store (a replay\'s snapshot) loads but never writes', () {

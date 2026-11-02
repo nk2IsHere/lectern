@@ -42,7 +42,7 @@ const renderFeatureNames = [
 ];
 
 /// [s]'s `RenderSetFeatureEnabled` settings (feature → enabled).
-Map<String, bool> renderFeatures(GameSession s) => s.renderFeatureMap;
+Map<String, bool> renderFeatures(GameSession s) => s.display.renderFeatureMap;
 
 void bindEngineMiscApi(LuaContext ctx) {
   final s = ctx.session;
@@ -162,13 +162,13 @@ void bindEngineMiscApi(LuaContext ctx) {
   b('RenderSetCurQualityLevel', (L) {
     final v = L.arg(1);
     L.setTop(0);
-    s.setRenderQuality(s.renderQualityPin ?? (v is num ? v : 0));
+    s.setRenderQuality(s.display.renderQualityPin ?? (v is num ? v : 0));
     return 0;
   });
   // RenderGetCurQualityLevel() (0x72d010): 9 at level 0, else 1.
   b('RenderGetCurQualityLevel', (L) {
     L.setTop(0);
-    L.push(s.renderQuality == 0 ? 9.0 : 1.0);
+    L.push(s.display.renderQuality == 0 ? 9.0 : 1.0);
     return 1;
   });
   // RenderGetDeviceResolution() (0x72d340): the device size [0xdd3d60] as a
@@ -177,8 +177,8 @@ void bindEngineMiscApi(LuaContext ctx) {
     L.setTop(0);
     L.push(
       LuaTable()
-        ..set('x', s.deviceWidth.toDouble())
-        ..set('y', s.deviceHeight.toDouble()),
+        ..set('x', s.display.deviceWidth.toDouble())
+        ..set('y', s.display.deviceHeight.toDouble()),
     );
     return 1;
   });
@@ -200,9 +200,9 @@ void bindEngineMiscApi(LuaContext ctx) {
       y = t.y;
     }
     L.setTop(0);
-    final (winW, winH) = (s.deviceWidth, s.deviceHeight);
-    final (devW, devH) = (s.deviceWidth, s.deviceHeight);
-    final (w, h) = (s.renderWidth, s.renderHeight);
+    final (winW, winH) = (s.display.deviceWidth, s.display.deviceHeight);
+    final (devW, devH) = (s.display.deviceWidth, s.display.deviceHeight);
+    final (w, h) = (s.display.renderWidth, s.display.renderHeight);
     final px = f32(winW.toDouble() * x).truncate();
     final py = f32(winH.toDouble() * y).truncate();
     final ox = (devW - w) ~/ 2, oy = (devH - h) ~/ 2;

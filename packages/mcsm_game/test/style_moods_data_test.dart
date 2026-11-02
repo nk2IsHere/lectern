@@ -34,7 +34,7 @@ void main() {
   setUp(() {
     s = GameSession(episodePath, log: (_) {}, timeSeed: fixedTimeSeed)
       ..bootDebugScene('Minecraft101', 'WildernessMine')
-      ..focused = true;
+      ..controls.focused = true;
   });
 
   List<String> idles(String agent) => [

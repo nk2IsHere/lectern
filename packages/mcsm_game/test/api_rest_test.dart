@@ -52,7 +52,7 @@ void main() {
     var held = 0;
     while (true) {
       f.tick();
-      if (f.session.rendered) break;
+      if (f.session.render.drawn) break;
       held++;
     }
     expect(held, 8);
@@ -62,7 +62,7 @@ void main() {
     held = 0;
     while (true) {
       f.tick();
-      if (f.session.rendered) break;
+      if (f.session.render.drawn) break;
       held++;
     }
     expect(held, 4);
@@ -71,7 +71,7 @@ void main() {
     held = 0;
     while (true) {
       f.tick();
-      if (f.session.rendered) break;
+      if (f.session.render.drawn) break;
       held++;
     }
     expect(held, 4);

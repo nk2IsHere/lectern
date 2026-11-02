@@ -565,7 +565,7 @@ Future<void> main(List<String> args) async {
         final log = <String>[];
         final s = GameSession(slice, log: log.add, timeSeed: fixedTimeSeed);
         sets[choices] = s.bootEpisode(set, choices: choices);
-        s.focused = true;
+        s.controls.focused = true;
         // Past the first script's PersistentLogic_SetGameLogic.
         while (s.runtime.time < 5) {
           s.tick(1 / 30);

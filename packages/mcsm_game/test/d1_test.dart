@@ -120,7 +120,7 @@ void main() {
               dt: 1 / 60,
             )
             ..boot()
-            ..focused = true;
+            ..controls.focused = true;
       double start(List<Map<String, Object?>> ls) =>
           ls.firstWhere(
                 (l) =>

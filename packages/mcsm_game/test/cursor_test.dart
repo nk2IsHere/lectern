@@ -78,18 +78,18 @@ void main() {
   });
 
   test('no cursor look before CursorSet', () {
-    expect(f.session.cursorLook, isNull);
+    expect(f.session.controls.cursorLook, isNull);
   });
 
   test('CursorSet picks the named prop (case-insensitive, .prop implied)', () {
     f.run('CursorSet("cursor_highlight")');
-    final look = f.session.cursorLook!;
+    final look = f.session.controls.cursorLook!;
     expect(look.texture, 'ui_cursor_highlight');
     expect(look.size, 32);
     expect(look.offsetX, -16);
     expect(look.offsetY, 16);
     expect(look.color, [1.0, 0.5, 1.0, 1.0]);
     f.run('CursorSet("cursor_default")');
-    expect(f.session.cursorLook!.texture, 'ui_cursor_default');
+    expect(f.session.controls.cursorLook!.texture, 'ui_cursor_default');
   });
 }

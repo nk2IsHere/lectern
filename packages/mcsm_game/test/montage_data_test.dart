@@ -20,7 +20,7 @@ void main() {
       'SceneOpen(adv_forestStage)', () {
     final s = GameSession(slicePath, log: (_) {}, timeSeed: fixedTimeSeed)
       ..boot()
-      ..focused = true;
+      ..controls.focused = true;
     final script = InputScriptRunner(
       s,
       InputScript.parse(route.readAsStringSync()),

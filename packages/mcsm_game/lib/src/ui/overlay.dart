@@ -215,7 +215,7 @@ OverlayModel overlayOf(GameSession s) {
           sy: p.y,
           box: box,
           color: _colorOf(props.get(_color)?.value),
-          selected: identical(a, s.rollover),
+          selected: identical(a, s.controls.rollover),
           align: _alignOf(props.get(_align)?.value),
         ),
       );

@@ -24,7 +24,7 @@ void main() {
     () {
       final s = GameSession(episodePath, log: (_) {}, timeSeed: fixedTimeSeed)
         ..bootDebugScene('Minecraft101', 'TownFairDestroyed')
-        ..focused = true;
+        ..controls.focused = true;
       GameAgent? chicken;
       while (s.runtime.time < 60) {
         s.tick(1 / 30);

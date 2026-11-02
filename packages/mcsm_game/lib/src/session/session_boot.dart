@@ -127,11 +127,11 @@ extension GameSessionBoot on GameSession {
     if (load != null) {
       _loadRequest = null;
       // 0x55e29a: a bundle that won't load drops the request, nothing else.
-      if (!bundles.containsKey(load)) return;
+      if (!resources.bundles.containsKey(load)) return;
       _teardown();
       // The load path (0x55e815): the bundle's default.save, else every
       // enabled bootable set goes and nothing runs (0x55e89d).
-      final save = saveGames[load];
+      final save = resources.saveGames[load];
       if (save == null) {
         log('ScriptError: LoadGame: $load has no default.save');
         _switchSets(const {});
@@ -269,12 +269,12 @@ extension GameSessionBoot on GameSession {
     if (!prefs.ownKeys.contains(symbolOfLua('Saved Game Bundle'))) {
       write(prefs, 'Saved Game Bundle', 'saveslot1.bundle');
     }
-    if (!bundles.containsKey('saveslot1.bundle')) {
+    if (!resources.bundles.containsKey('saveslot1.bundle')) {
       final meta = runtime.props.detached(
         'bundle:saveslot1.bundle/metadata_slot.prop',
       )..setLocal(symbolOfLua('Player Choice'), 'float', 4.0);
-      bundles['saveslot1.bundle'] = {'metadata_slot.prop': meta};
-      resourceLocations['saveslot1.bundle'] = '<user>';
+      resources.bundles['saveslot1.bundle'] = {'metadata_slot.prop': meta};
+      resources.resourceLocations['saveslot1.bundle'] = '<user>';
     }
   }
 
@@ -456,7 +456,7 @@ extension GameSessionBoot on GameSession {
     lua.sm.doString('require("SaveLoad.lua")');
     final bool has;
     if (save != null) {
-      has = saveGames.containsKey(save.toLowerCase());
+      has = resources.saveGames.containsKey(save.toLowerCase());
     } else {
       final r = lua.sm.doString(
         'return tostring(SaveLoad_GetLatestSave() ~= nil)',
@@ -482,15 +482,15 @@ extension GameSessionBoot on GameSession {
   /// for a debug save to fall back on when its route no longer replays
   /// (save/load spec R4). The live store is left as it was.
   void saveMoment(UserStore store, {String bundle = '_mcsm_moment.bundle'}) {
-    bundles[bundle] = {};
-    resourceLocations[bundle] = '<user>';
+    resources.bundles[bundle] = {};
+    resources.resourceLocations[bundle] = '<user>';
     try {
       saveGameToBundle(lua, bundle);
       store.save(this, bundle);
     } finally {
-      bundles.remove(bundle);
-      saveGames.remove(bundle);
-      resourceLocations.remove(bundle);
+      resources.bundles.remove(bundle);
+      resources.saveGames.remove(bundle);
+      resources.resourceLocations.remove(bundle);
     }
   }
 
@@ -502,14 +502,14 @@ extension GameSessionBoot on GameSession {
     initEngine();
     _seedMenuState(episodeSet);
     final name = bundle.toLowerCase();
-    if (!saveGames.containsKey(name)) {
+    if (!resources.saveGames.containsKey(name)) {
       log('load: no save $bundle; a new game');
       _startEpisode(episodeSet);
       return false;
     }
     _init(system: true, engine: true, loaded: false);
     _titleContentUpdate();
-    holdRender(3);
+    render.hold(3);
     requestLoadGame(name);
     preloader?.warm();
     return true;

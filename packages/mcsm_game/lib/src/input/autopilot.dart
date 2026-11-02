@@ -106,7 +106,7 @@ class Autopilot {
       }
       return;
     }
-    if (code != _lmb) s.keysDown.add(code);
+    if (code != _lmb) s.controls.keysDown.add(code);
     s.post(InputEvent(code, 0, x: x, y: y, agent: agent));
     _release.add(InputEvent(code, 1, x: x, y: y, agent: agent));
   }
@@ -131,14 +131,14 @@ class Autopilot {
     if (pad) {
       // Last frame's pad presses let go.
       _padNow = 0;
-      s.pad = PadState.idle;
+      s.controls.pad = PadState.idle;
     }
     try {
       _beforeTick();
     } finally {
       if (pad && _padNow != 0) {
         bool d(int n) => _padNow & 1 << n != 0;
-        s.pad = PadState(
+        s.controls.pad = PadState(
           buttons: _padNow & 0xffff,
           pov: PadState.povOf(
             up: d(_padUp),
@@ -160,13 +160,15 @@ class Autopilot {
     // arenaSpleef `amb_dodgeMeatBomb` (run 20261101-195923 dump 4, the window
     // unfocused 557.5–561.6 s) took its three A presses and failed the QTE,
     // QuickTimeEvent.imap still pending. The route records the open gate.
-    s.focused = true;
+    s.controls.focused = true;
     for (final e in _release) {
-      s.keysDown.remove(e.code);
+      s.controls.keysDown.remove(e.code);
       s.post(e);
     }
     _release.clear();
-    if (_placed != null && s.hostCursor == _placed) s.hostCursor = null;
+    if (_placed != null && s.controls.hostCursor == _placed) {
+      s.controls.hostCursor = null;
+    }
     _placed = null;
     final t = s.runtime.time;
     var struggling = false;
@@ -242,7 +244,7 @@ class Autopilot {
         // the mouse onto the agent first, as a player aims, until the
         // game's reticle selects it.
         if (aimCursorAt(s, target.name) case final p?) {
-          s.hostCursor = _placed = p;
+          s.controls.hostCursor = _placed = p;
         }
         return;
       }
@@ -256,7 +258,12 @@ class Autopilot {
         _press(key);
       } else if (target != null) {
         // Selected: the click (QTE_LeftMouse → QTE_Trigger).
-        _press(_lmb, agent: target, x: s.cursor.x, y: s.cursor.y);
+        _press(
+          _lmb,
+          agent: target,
+          x: s.controls.cursor.x,
+          y: s.controls.cursor.y,
+        );
       }
       return;
     }

@@ -30,7 +30,7 @@ void main() {
       'it', () {
     final s = GameSession(_slice, log: (_) {}, timeSeed: fixedTimeSeed)
       ..boot()
-      ..focused = true;
+      ..controls.focused = true;
     final audio = SliceAudio.load(_slice);
     final r = _Recorder();
     final bridge = AudioBridge(

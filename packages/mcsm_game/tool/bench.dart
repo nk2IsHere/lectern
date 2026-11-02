@@ -30,7 +30,7 @@ Future<void> main(List<String> args) async {
   );
   final s = GameSession(slice, log: (_) {}, timeSeed: fixedTimeSeed)
     ..boot()
-    ..focused = true;
+    ..controls.focused = true;
   final script = InputScriptRunner(
     s,
     InputScript.parse(route.readAsStringSync()),

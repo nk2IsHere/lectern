@@ -130,7 +130,7 @@ List<Object> _known(GameSession g, List<Object> extras) => [
   g.scenes,
   g.subtitles,
   g.rng,
-  g.padPoll,
+  g.controls.padPoll,
   ...extras,
 ];
 
@@ -301,12 +301,12 @@ extension GameSessionSnapshots on GameSession {
     // The store's bundle sets as this fresh session loaded them (the
     // snapshot names the unchanged ones by their entry).
     final fromStore = <String, PropSet>{
-      for (final b in bundles.values)
+      for (final b in resources.bundles.values)
         for (final set in b.values)
           if (set.snapOrigin case [_, final String name]) name: set,
     };
     r.env[_storeSaves] = {
-      for (final e in saveGames.entries)
+      for (final e in resources.saveGames.entries)
         if (e.value.snapFromStore != null) e.value.snapFromStore!: e.value,
     };
     r.env[PropSetOrigins] = (List<String> origin) =>

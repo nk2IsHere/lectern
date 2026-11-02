@@ -155,7 +155,7 @@ Future<void> main(List<String> args) async {
         final jump = now.$1 != p.$1 || (now.$2! - p.$2!).length > 1.0;
         if (jump) {
           cuts++;
-          pending = (t, g.frame, g.rendered, turned(p.$3, now.$3));
+          pending = (t, g.frame, g.render.drawn, turned(p.$3, now.$3));
         }
       }
       prev = now;
@@ -169,7 +169,7 @@ Future<void> main(List<String> args) async {
     final cam = sc?.camera;
     final b = StringBuffer(
       '${t.toStringAsFixed(4)} f${g.frame} '
-      '${g.rendered ? '' : 'HELD '}'
+      '${g.render.drawn ? '' : 'HELD '}'
       'cam=${cam?.name} ${cam == null ? '' : _v(cam.world.$1)}'
       '${postCam == null || cam == null || (postCam! - cam.world.$1).length < 1e-4 ? '' : ' (postUpdate saw ${_v(postCam!)})'}',
     );

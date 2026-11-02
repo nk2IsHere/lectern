@@ -20,14 +20,14 @@ void main() {
     addTearDown(() => dir.deleteSync(recursive: true));
     final a = GameSession(_slice, timeSeed: fixedTimeSeed)
       ..bootDebugEntry('Minecraft101', 'Wilderness', null)
-      ..focused = true;
+      ..controls.focused = true;
     for (var i = 0; i < 300; i++) {
       a.tick(1 / 30);
     }
-    final before = {...a.bundles.keys};
+    final before = {...a.resources.bundles.keys};
     a.saveMoment(UserStore(dir.path));
     expect(
-      a.bundles.keys.toSet(),
+      a.resources.bundles.keys.toSet(),
       before,
       reason: 'the live store is untouched',
     );
@@ -41,7 +41,7 @@ void main() {
       store: UserStore(dir.path, writable: false),
     );
     expect(b.bootLoadGame('Minecraft101', '_mcsm_moment.bundle'), isTrue);
-    b.focused = true;
+    b.controls.focused = true;
     for (var i = 0; i < 60; i++) {
       b.tick(1 / 30);
     }

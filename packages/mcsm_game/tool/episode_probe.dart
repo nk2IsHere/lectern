@@ -157,7 +157,7 @@ void main(List<String> args) {
     };
     s.bootDebugScene(set, scene, logic: logic);
   }
-  s.focused = true;
+  s.controls.focused = true;
   // --record: the input the run gives the game (InputRecorder: dt, keys,
   // cursor, posted events), plus the driver's own calls into the game
   // (every Lua chunk it runs, reads included, and its direct choice
@@ -270,13 +270,13 @@ void main(List<String> args) {
       if (dt == null) {
         replaying = false;
         marks.add('${s.runtime.time.toStringAsFixed(1)} route ended');
-        s.hostCursor = null;
-        s.keysDown.clear();
+        s.controls.hostCursor = null;
+        s.controls.keysDown.clear();
       }
     }
     if (!replaying) {
       if (god) s.godMode = true;
-      s.focused = true;
+      s.controls.focused = true;
       script.beforeTick();
       pilot.beforeTick();
       release.forEach(s.post);
@@ -301,20 +301,20 @@ void main(List<String> args) {
         final t = s.runtime.time;
         if (cm == null) {
           if (heldKey case final k?) {
-            s.keysDown.remove(k);
+            s.controls.keysDown.remove(k);
             s.post(InputEvent(k, 1));
             heldKey = null;
           }
         } else if (heldKey == null || t - heldSince > 1.0) {
           if (heldKey != null && cm <= heldAt + 0.01) {
-            s.keysDown.remove(heldKey);
+            s.controls.keysDown.remove(heldKey);
             s.post(InputEvent(heldKey, 1));
             moveKey = (moveKey + 1) % 4;
             heldKey = null;
           }
           if (heldKey == null) {
             heldKey = const [0x57, 0x44, 0x53, 0x41][moveKey];
-            s.keysDown.add(heldKey);
+            s.controls.keysDown.add(heldKey);
             s.post(InputEvent(heldKey, 0));
           }
           heldSince = t;
@@ -394,7 +394,7 @@ void main(List<String> args) {
             final p = agentScreenPos(s, 'ui_popupSplash_popupOption1_button');
             if (p != null) {
               marks.add('${t.toStringAsFixed(1)} popup: click');
-              s.hostCursor = (x: p.$1, y: p.$2);
+              s.controls.hostCursor = (x: p.$1, y: p.$2);
               final at = s.pick(p.$1, p.$2);
               s.post(InputEvent(0x1080, 0, x: p.$1, y: p.$2, agent: at));
               releaseAt.add((
@@ -424,11 +424,11 @@ void main(List<String> args) {
         };
         if (want != steerKey) {
           if (steerKey case final k?) {
-            s.keysDown.remove(k);
+            s.controls.keysDown.remove(k);
             s.post(InputEvent(k, 1));
           }
           if (want != null) {
-            s.keysDown.add(want);
+            s.controls.keysDown.add(want);
             s.post(InputEvent(want, 0));
             marks.add('${t.toStringAsFixed(1)} steer ${r.first}');
           }

@@ -18,7 +18,7 @@ void main() {
       'dialogs, input', () {
     final g = GameSession(_slice, log: (_) {}, timeSeed: fixedTimeSeed)
       ..boot()
-      ..focused = true;
+      ..controls.focused = true;
     for (var i = 0; i < 90; i++) {
       g.tick(1 / 30);
     }

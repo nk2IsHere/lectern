@@ -47,7 +47,7 @@ extension GameSessionPrefs on GameSession {
 
   /// `RenderSetCurQualityLevel(value)` (0x72d080): ftol(value) < 7 → 1.
   void setRenderQuality(num value) {
-    renderQuality = renderQualityLevelOf(value);
+    display.renderQuality = renderQualityLevelOf(value);
   }
 
   /// The level a prefs-scale value selects (0x72d098–0x72d0ac).
@@ -80,7 +80,7 @@ extension GameSessionPrefs on GameSession {
       final num n => n.toInt(),
       _ => 0,
     },
-    level: renderQuality,
+    level: display.renderQuality,
   );
 
   /// The player's Render Quality control (S1 has none in its menus; S2's
@@ -95,7 +95,7 @@ extension GameSessionPrefs on GameSession {
       prefs.setLocal(renderQualityKey, 'int32', value);
     }
     savePrefs();
-    renderQualityPin = null;
+    display.renderQualityPin = null;
     setRenderQuality(value);
   }
 
@@ -120,8 +120,8 @@ extension GameSessionPrefs on GameSession {
   /// callback set the menus' aspect from them).
   void setDevice(int width, int height) {
     if (width <= 0 || height <= 0) return;
-    deviceWidth = width;
-    deviceHeight = height;
+    display.deviceWidth = width;
+    display.deviceHeight = height;
     _writeDevicePrefs();
   }
 
@@ -131,7 +131,7 @@ extension GameSessionPrefs on GameSession {
   ];
 
   void _writeDevicePrefs() {
-    final v = [deviceWidth.toDouble(), deviceHeight.toDouble()];
+    final v = [display.deviceWidth.toDouble(), display.deviceHeight.toDouble()];
     for (final k in _windowSizeKeys) {
       final cur = prefs.get(k);
       if (cur == null) continue;
