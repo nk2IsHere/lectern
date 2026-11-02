@@ -1,6 +1,6 @@
 # Enlighten data (`.enl`, S2)
 
-Season 2 ships Geomerics Enlighten real-time GI precompute output for 30 scenes as `.enl` files (244,052,196 bytes in total) [LOCAL]. The Enlighten SDK compiled into Minecraft2.exe is version **3.05.r** (path `f:\buildserver\releases\3.05.r\distribution\enlighten\…` in the exe's strings) [EXE]. Tags: [LOCAL] = seen in all 30 files; [EXE 0x…] = from Minecraft2.exe disassembly (run-time VAs, base 0x140000000; docs/formats/engine-api.md "S2 exe"); [SRC] = public Enlighten material used only as a naming hint.
+Season 2 ships Geomerics Enlighten real-time GI precompute output for 30 scenes as `.enl` files (244,052,196 bytes in total) [LOCAL]. The Enlighten SDK compiled into Minecraft2.exe is version **3.05.r** (path `f:\buildserver\releases\3.05.r\distribution\enlighten\…` in the exe's strings) [EXE]. Tags: [LOCAL] = seen in all 30 files; [EXE 0x…] = from Minecraft2.exe disassembly (run-time VAs, base 0x140000000; docs/formats/engine-api.md "S2 exe"); [EMU] = Minecraft2.exe's own code run on the shipped data in a CPU emulator (`research/2026-11-02/s2h2/enl_emu.py`); [ORACLE] = the S2 Wine oracle; [SRC] = public Enlighten material used only as a naming hint.
 
 Reader: `research/2026-11-02/s2h1/enl_reader.py` (stdlib Python, `python3 -I enl_reader.py <dir>`) checks every fact below on every file and prints a structure summary. On the 30 files: 0 failures; 91 systems, 20 probe sets, 2,744,196 input points, 157,376 clusters, 1,891,184 output texels (1,502,200 of them valid), 812,292 probes [LOCAL, `data/evidence/s2h1/enl_summary.txt`].
 
@@ -54,14 +54,14 @@ Header 0x70 bytes, block records at +0x30, +0x40, +0x50, +0x60 [EXE 0x1401f9740]
 | +0x10 | output width | = RadiosityPrecomp u16 +0x10 [EXE 0x140b0c7b0] |
 | +0x14 | output height | = RadiosityPrecomp u16 +0x12 [EXE 0x140b0c7b0] |
 | +0x18 | ? | 80–256 seen |
-| +0x1c | ? | |
+| +0x1c | solve workspace bytes | the solve job allocates this much for SolveIrradianceTask [EXE 0x1401f9156] |
 | +0x20 | valid output pixels | = RadiosityPrecomp +0x18 [EXE 0x140b0c7b0]; ≤ width × height [LOCAL] |
 | +0x24 | ? | always 16 |
 | +0x28 | has directional data (byte) | SolveIrradianceTask errors "Directional Irradiance output was requested, but system has no precomputed directional data" when 0 [EXE 0x140b17318]; 1 in all 91 systems |
 | +0x2c | ? | always 0 |
-| +0x30 | block type 1, **RadiosityPrecomp** | magic `GESG` (0x47534547), version 0x25 at +4 [EXE 0x140b0c7b0]; +8 = count N (CalcRequiredPersistentDataSize = N·4 + 8, 0x140b14250); +0xc = 5 or 6 (SolveIrradianceTask places its next workspace area at align16(+0xc · 8), 0x140b172f6); u16 +0x10/+0x12 = output size; u16 +0x14/+0x16 ?; +0x18 = valid pixels; +0x1c = valid pixels / 4 [LOCAL] |
+| +0x30 | block type 1, **RadiosityPrecomp** | magic `GESG` (0x47534547), version 0x25 at +4 [EXE 0x140b0c7b0]; +8 = segment count N (CalcRequiredPersistentDataSize = N·4 + 8, 0x140b14250); +0xc = M, the input workspaces the solve reads (GetInputWorkspaceListLength 0x140b18460; 5 or 6); u16 +0x10/+0x12 = output size; u16 +0x14/+0x16 ?; +0x18 = valid pixels; +0x1c = valid pixels / 4. Layout below, "The irradiance solve" |
 | +0x40 | (empty) | |
-| +0x50 | block type 27 | magic `GERD`, version 2 [LOCAL]; the exe's only `GERD` check is the **ResamplingData** validator (0x140b0c8a0: signature 0x44524547, version 2), so this is probably ResamplingData; +8 = the input workspace's cluster count, +0xc = RadiosityPrecomp's N + 1 [LOCAL] |
+| +0x50 | block type 27, **ResamplingData** | magic `GERD`, version 2 (validator 0x140b0c8a0); +8 = the input workspace's cluster count C, +0xc = RadiosityPrecomp's N + 1 [LOCAL]; the bounce update reads it ("The bounce" below) [EXE 0x140b0f920] |
 | +0x60 | (empty) | |
 
 ### InputWorkspace (blob 2)
@@ -86,7 +86,9 @@ InputWorkspacePrecomp, offsets from the block start:
 | +0x2c | clusters + GEDG's second count | [LOCAL] |
 | +0x30 | offset of point positions | always 0x50: 4 bytes per point, u8 x, y, z, pad [EXE 0x140b155a0] |
 | +0x34 | offset of per-cluster boxes | 32 bytes per cluster: min float4, max float4; a point is min + (max − min) · q / 255 (constant 1/255 at 0x140c5c568) [EXE 0x140b155a0] |
-| +0x38, +0x3c, +0x40 | offsets of three more tables | not decoded |
+| +0x38 | offset of the 32-cluster group boxes | light culling only [EXE 0x1401e6b00] |
+| +0x3c | offset of a table | not used by input lighting |
+| +0x40 | offset of each cluster's first point group | C + 1 u32; point groups are 16 bytes from +0x30 ("Input lighting" below) [EXE 0x1401e7213] |
 | +0x44 | offset of the `GEDG` sub-block | [EXE 0x140b140e4, 0x140b155a6] |
 
 The `GEDG` sub-block: magic, u32 (12 in all files), u32 cluster count, u32 a second count K, then one u8 per cluster = the number of 4-point groups the cluster owns (positions are read four at a time; the counts sum to points / 4) [EXE 0x140b155a0; LOCAL]. The input lighting buffer holds clusters + 1 + K entries of 16 or 8 bytes, + 0x20 [EXE 0x140b140b0].
@@ -228,3 +230,73 @@ The SDK calls are standard Enlighten 3 ones; names come from the exe's own error
 - Most of the 30 scenes have none or one or two.
 - Typical kinds: carried torches (`obj_torch_Jesse` and the like), lightning flashes (adv_underneathTower, 8 spot lights at Enlighten 0.25), the Rival Town sun, golem/pressure-plate lights (adv_underneathRomeoChallenge: 14), glove glows and action spots.
 - So the GI is dynamic where it matters: moving and flashing lights re-light the bounce from frame to frame.
+
+## The per-frame maths (agent s2h2, 2026-11-02)
+
+How the jobs compute, traced from the code the shipped data runs (coverage of every system of the 30 files in the emulator) and checked against the oracle's whole-state dumps of adv_rivalTown (`research/2026-11-02/s2h2/oracle/state.gdb`, evidence `data/evidence/s2h2/oracle/{A,B,C,D,P0,P1}`). The port, `packages/mcsm_enlighten` (Rust crate `native/`), reproduces it in plain IEEE single precision (docs/memory/feedback-middleware-math.md): the exe's few `rcpps`/`rsqrtps` estimates (RGBM encode, the bounce weight sum, the incident average, the light falloff) are exact divisions and square roots there, which is why port and exe differ by an RGBM step in a handful of bytes.
+
+### Buffers [EXE 0x140b13c20, 0x140b13e80, 0x1401e8050; ORACLE]
+
+- Incident lighting and bounce buffers: 0x20-byte header (the input workspace GUID, cluster count at +0x10, a light hash at +0x14/+0x18 that DoDirectInputLighting compares to skip unchanged frames, precision at +0x1c), then one float4 per cluster.
+- Input lighting buffer: same header (size at +0x14), then clusters + 1 + K float4. Lane 3 of a cluster entry is not light but the mean absolute RGB change since the last frame; the solve drops it.
+- Material buffers, built per cluster from the dynamic material workspace: albedo RGBA8 (RGB squared on use, alpha linear), emissive 4 × IEEE half, transparency u8. Rival Town's: albedo 0xba,0xba,0xba,0xff for the default material (0.75^2.2 as RenderEnlightenSystem sets it) and 29 distinct values in the big system (the game sets per-material albedo at load), emissive mostly 0 with alpha 1.0, transparency 0 [ORACLE].
+
+### Lights as the input job takes them [EXE 0x1401e3280, 0x1401eeff0, 0x140b15270, 0x1401ebef0, 0x1401ecdd0]
+
+| SDK type | Telltale `EnvLight - Type` | struct |
+|---|---|---|
+| 0 spot | 1 | +0x10 position, +0x20 direction (normalised), +0x30 colour, +0x40 inner radius (0), +0x44 radius, +0x48 outer and +0x4c inner cone angle (full, radians), +0x50 falloff table pointer; 0x60 bytes |
+| 1 point | 0 | +0x10 position, +0x20 colour, +0x30 inner radius (0), +0x34 radius, +0x38 falloff table pointer |
+| 2 directional | 2 | +0x10 direction pointing away from the light (−light direction), +0x20 colour, +0x30 all ones (the visibility is one byte per cluster) |
+
+- Colour (w = 1) = `EnvLight - Intensity` × `EnvLight - Enlighten Intensity` × colour^2.2 (0x1401f0370 with powf 0x140b50f90).
+- Falloff table, GenerateUnrealCompatibleLightFalloffTable (0x140b15270): entry i = (1 − min(x_i², 1))^e for e = `EnvLight - Distance Falloff`; the exe stores x_i (0x140da2210) and they are x_i² = (15 − i)/(14 i), x_0 = x_1 = 1. e = 2 squares, e = 1 keeps, else powf.
+- The job's internal records (0x1a0 bytes point, 0x400 spot, 0x50 directional) expand the table to 17 pairs (t_i, t_i+1) and add k = 1/(radius − inner radius).
+
+### Input lighting: DoDirectInputLighting [EXE 0x1401e5d20; ORACLE A/B/C]
+
+- Each cluster owns a run of point groups (InputWorkspacePrecomp +0x40). A group is 16 bytes: dword k holds point k's x, y, z as bytes in the cluster's box (min + (max − min)/255 · b, box at +0x34) and in byte 3 component k of the group's normal, n = 1 − b/127.
+- Per group and light, four points: directional = max(0, n·L) × (visibility byte/255) (all four lanes equal); point = max(0, n·(P − pos)/d) × falloff, falloff = table at f = (15/14)/(u² + 1/14) clamped to [0, 16] and interpolated, u = max(0, d − inner)·k; spot = the point's terms × the cone table at index trunc(clamp((dir·(P − pos)/d)/step + 1 − outer_cos/step, 0, 32)) (33 entries: 0, then ((x − outer)/(inner − outer))² for x = outer + (i − 1)·step < inner_cos, else 1; step = max((1 − outer_cos)/31, 0.001), cosines of half angles). Per-point visibility bits mask the lanes. The four lanes × 0.25 are summed and × the colour.
+- The groups' sums are averaged over the cluster's group count. Clusters whose box w words match (one normal for all groups) evaluate directional lights once; only-directional scenes skip the per-group loop. Lights are culled per 32-cluster group and per cluster box (sphere/box, normal cone), which only skips zero terms.
+
+### The bounce add and the tree entries [EXE 0x1401ef900 → 0x1401e8050, 0x140b14e50; ORACLE]
+
+- Cluster entry = ((bounce × 0.9) + incident) × albedo + emissive, lane 3 = mean |old − new| over RGB.
+- `GEDG` (+8 C, +0xc K, +0x10 C bytes of group counts, then K child counts, then one weight byte per child): K extra entries, each (1/255) Σ child × weight over consecutive earlier entries (children are read in order from entry 0, so later entries aggregate earlier ones); the last entry is zero.
+
+### The irradiance solve [EXE 0x140b17230 → 0x140b25540 → 0x140b18600, 0x140b18400 → 0x140b17710; ORACLE A/B/C; EMU]
+
+The shipped data takes one kernel: directional output requested, RadiosityPrecomp flag 1, and the plain SSE path (an FMA4 path exists for CPUs that report FMA4; the oracle's Zen 3 doesn't). FTZ/DAZ is set around it.
+
+`GESG` after the header: N 32-byte segment descriptors (u16 A pixels, u16 B pixels with directional output = the first B, u16 C, u16 D — both 0 in all 91 systems, u16 E inputs, u8 nibble shift, u16 F, i32 data offset from the descriptor), then M input workspace GUIDs, M u32 entry counts (ILB entries − 1; a buffer whose count differs is ignored) padded to 4, then one neighbour-mask byte per 2×2 output block. A segment's data: E u16 gather weights, E u32 ILB entry indices (4-aligned), M u16 per-workspace counts, B rows × E direction bytes (16-aligned after the index area), A rows × ⌈E/2⌉ bytes of 4-bit weights, then (4-aligned) u16 x, u16 y per pixel and 4 bytes of normal per directional pixel.
+
+- Gather: input k = ILB entry × (w16 × 6.7817872e-08) from the workspaces in GUID order, padded to 16 with zeros, regrouped into 4-lane R, G, B and luminance (0.2126 R + 0.7152 G + 0.0722 B) of entries (0,2,4,6), (1,3,5,7), …
+- Each pixel: Σ input × (nibble)² per channel (entry e weight = nibble e % 2 of byte e / 2); directional pixels also Σ luminance × nibble² × basis[direction byte] (256 float4 at 0x140daae00, entry 0 = (0, 0, 0, 1)).
+- Output RGB = max(0, sum) × 0.125, encoded RGBM: m = ceil(255 · max(r, g, b, 1e-6))/255, texel = (round(255·r/m), …, round(255·m)), saturated. Black is (0, 0, 0, 1); texels no segment writes stay as the job cleared them (0).
+- Directional pixels: D = sum / max(D.w, 0.001); block value (D.xyz × 0.5 + 0.5, max(0.5, (n·D.xyz + 1)/2)) for the pixel's 2×2 block (last write wins). The writer upsamples each written block to its four texels with 9/16, 3/16, 3/16, 1/16 from the neighbours the mask byte names (bits 1 left, 2 right, 4 up, 8 down, 0x10 up-left, 0x20 down-left, 0x40 up-right, 0x80 down-right; a missing one is extrapolated, e.g. up-left = up + left − centre), clamps to [0, 1] and truncates ×255.
+- The persistent data (N floats + a hash of the input list's pointers + the scale) only feeds a convergence early-out that the job disables (threshold −1); every segment is solved every frame and its float set to −1.
+
+### The bounce [EXE 0x140b15970 → 0x140b0f920; ORACLE]
+
+ResamplingData: after the header, C u16 sample counts, then (from +0x20 + 2·align8(C)) 8-byte samples u16 x, u16 y, f32 weight. A cluster's bounce = Σ w × (RGBM-decoded irradiance texel, 1) / Σ w, the sum stopping once Σ w passes 1.0. It reads the bytes just written, so the bounce carries the encoding's rounding.
+
+### The probe solve [EXE 0x140b16ee0 → 0x140b11f00; EMU]
+
+The probe set job asks for L1 (4 coefficients) in fp32. `GESH`: +8 N segments, +0xc M; 16-byte descriptors from +0x10 (u16 P probes, u16 E inputs, u16 F, i32 offset); M GUIDs and M counts after them as in `GESG`. A segment's data: E u16 weights, E u32 indices (4-aligned), M u16 counts, at 4·(E + F) + 14 bytes after the indices P rows of ⌈E/2⌉ nibble bytes, then P rows of E direction bytes, then (4-aligned) the probes' output indices. Probe SH per channel = Σ input channel × nibble² × SH basis[direction byte] (256 float4 at 0x140da3280), written as R, G, B × 4 floats.
+
+### Directional visibility [EXE 0x140b160b0 → 0x140b252a0; EMU]
+
+For a shadowed directional light the update computes one byte per cluster from `GEVS` and the light direction (a decompressed-tile cache over the precomputed directions, blended by the direction's weights); the emulator reproduces the oracle's bytes for every Rival Town cluster. Not ported yet: the port takes the bytes as an input.
+
+### Acceptance (port vs oracle) [ORACLE]
+
+| Stage | Rival Town result |
+|---|---|
+| loader | all 30 files field for field with `enl_reader.py` (`examples/enl_dump.rs`) |
+| input lighting (lights, visibility, materials, bounce of frame N−1 → incident, ILB) | within 4e-4 relative (the exe's 12-bit reciprocal for the group average) for the sun, the sun at 0.5 and a point light added |
+| solve (ILB → RGBM) | systems 0 and 1 byte-equal; the 392×374 system ±1 in 1–4 bytes |
+| bounce (RGBM → bounce buffer) | within 2.2e-7 relative |
+| chain over the 8 frames after the sun's Enlighten Intensity 1 → 0.5 (our own bounce) | every frame within 1 RGBM step, mean irradiance converging 0.0602 → 0.0478 with the exe's |
+| probes (adv_caveWonders, emulator) | bit-equal |
+
+The dumps of the biggest system's output are sometimes taken while its job still runs (directional slice still zero, the bounce not yet updated); the tests skip those frames.

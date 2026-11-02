@@ -9,7 +9,7 @@
 #                 struct from 0x1401eeff0, rbx = gathered record): dumps it.
 #  V 0x1401e4185  the light's visibility bits were copied (rbx = copy, esi =
 #                 size; job+0x90[light] = rbx): dumps them.
-# Convenience variables must not be register names ($cl is CL!).
+# Convenience variables must not be register names ($cl is CL, $ps is EFLAGS).
 #  B 0x1401e3280  the next frame's update: the previous frame's jobs are done;
 #                 dumps every recorded system's output texture (2 slices), and
 #                 its input lighting, incident lighting, bounce, albedo,

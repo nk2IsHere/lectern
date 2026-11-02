@@ -1,7 +1,7 @@
 //! T2 input stage: the oracle's lights, visibility, materials and bounce of
 //! frame N−1 → our incident and input lighting buffers vs the oracle's
 //! (adv_rivalTown; run A as loaded, B the sun's Enlighten Intensity 1 → 0.5,
-//! C a Moveable point light added).
+//! C a Moveable point light added, D a Moveable spot light added).
 use mcsm_enlighten::enl::EnlightenData;
 use mcsm_enlighten::input::{direct_input_lighting, falloff_table, input_lighting, Light, LitLight, Materials};
 use mcsm_enlighten::testdata::{enl, oracle};
@@ -28,13 +28,23 @@ fn rivaltown_input_lighting_matches_oracle() {
     let Some(f) = enl("adv_rivalTown") else { return };
     let Some(_) = oracle("C", "light_f2_0_0.bin") else { return };
     let e = EnlightenData::parse(&f).unwrap();
-    for (run, fr) in [("A", 2), ("B", 2), ("B", 3), ("B", 4), ("B", 6), ("B", 7), ("B", 8), ("C", 2)] {
+    for (run, fr) in [("A", 2), ("B", 2), ("B", 3), ("B", 4), ("B", 6), ("B", 7), ("B", 8), ("C", 2), ("D", 2)] {
         for (k, s) in e.systems.iter().enumerate() {
             let mut lights = Vec::new();
             let mut vis = Vec::new();
             for l in 0.. {
                 let Some(b) = oracle(run, &format!("light_f{fr}_{k}_{l}.bin")) else { break };
-                lights.push(Light::from_sdk(&b, Some(falloff_table(2.0))).expect("light type"));
+                // the light's falloff table as dumped (0x60-byte dumps), else
+                // the default exponent 2
+                let fall = oracle(run, &format!("fall_f{fr}_{k}_{l}.bin")).map(|t| {
+                    let t: [f32; 16] = std::array::from_fn(|i| f32::from_le_bytes(t[4 * i..4 * i + 4].try_into().unwrap()));
+                    let ours = falloff_table(2.0);
+                    for i in 0..16 {
+                        assert!((t[i] - ours[i]).abs() <= 1e-6, "falloff entry {i}: exe {} ours {}", t[i], ours[i]);
+                    }
+                    t
+                });
+                lights.push(Light::from_sdk(&b, Some(fall.unwrap_or(falloff_table(2.0)))).expect("light type"));
                 vis.push(oracle(run, &format!("vis_f{fr}_{k}_{l}.bin")));
             }
             let lit: Vec<LitLight> = lights.iter().zip(&vis).map(|(l, v)| LitLight { light: l, vis: v.as_deref() }).collect();

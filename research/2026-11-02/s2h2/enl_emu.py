@@ -463,3 +463,48 @@ def bounce_update(emu, sysm, row_pitch=None):
     t = e.alloc(16)
     e.call(0x140b15970, b, t)
     return e.read(sysm.bounce, sysm.bounce_size)
+
+
+class ProbeSet:
+    """A RenderEnlightenProbeSet: the RadProbeSetCore blob fixed up as
+    0x1401f9640 does, with an fp32 L1 output (the probe job 0x1401f9290
+    asks for SH order 4) and its persistent buffer."""
+
+    def __init__(self, emu, blob):
+        e = self.emu = emu
+        p = e.put(blob, 16)
+        self.core = e.call(0x1401f9640, p, len(blob))
+        assert self.core
+        self.probes_out = e.r32(self.core + 0x14)
+        self.out_size = self.probes_out * 4 * 3 * 4
+        self.output = e.alloc(self.out_size)
+        gesh = e.r64(self.core + 0x90)
+        self.persistent = e.alloc(4 * (e.r32(gesh + 8) + 2) + 64, 0x80)
+
+
+def solve_probes(emu, ps, all_ilbs):
+    """SolveEntireProbeSetTask 0x140b16ee0 with the job's arguments."""
+    e = emu
+    rec = ps.core + 0x90
+    n = e.call(0x140b18420, rec) & 0xffffffff
+    lst = e.alloc(8 * max(n, 1))
+    arr = e.alloc(8 * len(all_ilbs))
+    for i, p in enumerate(all_ilbs):
+        e.w64(arr + 8 * i, p)
+    e.call(0x140b18490, rec, arr, len(all_ilbs), lst)
+    prm = e.alloc(0x50)
+    e.call(0x140b13be0, prm)
+    e.w64(prm + 0x00, ps.core)
+    e.w64(prm + 0x08, lst)
+    e.w64(prm + 0x10, 0)
+    e.w64(prm + 0x18, ps.output)
+    e.w64(prm + 0x20, 0)
+    e.w32(prm + 0x28, ps.out_size)
+    e.w32(prm + 0x2c, 4)
+    e.w64(prm + 0x30, ps.persistent)
+    e.w32(prm + 0x38, 0x3f800000)
+    e.w32(prm + 0x3c, 0xbf800000)
+    ws = e.alloc(e.r32(ps.core + 0x28) + 64)
+    t = e.alloc(16)
+    r = e.call(0x140b16ee0, prm, ws, t, t + 8) & 0xff
+    return r, e.read(ps.output, ps.out_size)
