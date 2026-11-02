@@ -1,0 +1,619 @@
+part of 'engine.dart';
+
+/// One ChoreAgentInst's SkeletonPose mixer lists ([ChoreEngine._poseOrder]):
+/// binding indices, the active list priority-sorted, the inactive list
+/// head first.
+class _PoseOrder {
+  _PoseOrder(this.member)
+    : wasActive = List<bool>.filled(member.length, false),
+      wasMasking = List<bool>.filled(member.length, false);
+
+  final List<bool> member;
+  final List<bool> wasActive, wasMasking;
+  final active = <int>[], inactive = <int>[];
+  List<int> order = const [];
+  bool dirty = true;
+}
+
+class _Layer {
+  /// [joints]: the joint entries, in [frame] (sized to the skeleton the
+  /// joint indices are of).
+  _Layer(this.frame, this.joints);
+
+  final JointFrame frame;
+
+  /// Per joint index, its entries (struct-of-arrays in [frame]; perf).
+  final JointLayer joints;
+
+  // The other mixers' entries, made when first written (perf: most layers
+  // have none).
+  Map<String, List<MixEntry<Object?>>>? _props;
+  Map<String, MixOps<Object?>>? _propOps;
+  List<MixEntry<JointValue>>? _mover, _relative, _transient, _path;
+  Map<int, List<MixEntry<JointValue>>>? _private;
+
+  /// The transient (0x100000) property keys registered by the chore agents
+  /// gathered into this layer (AddAnimation's map +0x44 nodes), by key crc:
+  /// the instances' cached sets, not copied.
+  List<Set<String>>? heldSets;
+
+  Map<String, List<MixEntry<Object?>>> get props => _props ??= {};
+  Map<String, MixOps<Object?>> get propOps => _propOps ??= {};
+  List<MixEntry<JointValue>> get mover => _mover ??= [];
+
+  /// The `relativeNode` mixer's entries (the Mover's velocity mixer +0x78).
+  List<MixEntry<JointValue>> get relative => _relative ??= [];
+
+  /// Transient kind-4 entries (flag 0x100000; the Mover's mixer +0x74).
+  List<MixEntry<JointValue>> get transient => _transient ??= [];
+
+  /// The `pathDistanceNode` mixer's entries (walk paths): mixed apart from
+  /// [mover] through nesting, merged into the agent's mover at the top.
+  List<MixEntry<JointValue>> get path => _path ??= [];
+
+  /// Rotate Host Node values (0x829650, Use Private Node) by host joint
+  /// index: the private node `<host>:procedural look` (0x825450 inserts it
+  /// between the host and its parent) is a plain node with its own mixer, so
+  /// its entries nest like the other non-skeletal values.
+  Map<int, List<MixEntry<JointValue>>> get private => _private ??= {};
+
+  void prop(
+    String key,
+    Control c,
+    double t,
+    int priority,
+    double weight,
+    double additiveMix, {
+    ChoreEngine? engine,
+    ChoreAgentInst? resolveIn,
+  }) {
+    // The mixers are keyed by flags too (0x180000): transient values mix
+    // apart from persistent ones of the same name.
+    if (c.flags & 0x100000 != 0) key = '$key$_transientMark';
+    final f = c.floats;
+    propOps[key] ??= f != null
+        ? const _FloatValues()
+        : c.isColor
+        ? const _ColorValues()
+        : c.type.startsWith('Handle<')
+        ? const StepOps<Object?>(topGroup: true)
+        : c.type == 'LocationInfo'
+        ? const LocationOps()
+        : const StepOps<Object?>();
+    props
+        .putIfAbsent(key, () => [])
+        .add(
+          MixEntry<Object?>(
+            f != null
+                ? f.evalFloat(t)
+                : c.isColor
+                ? c.colorAt(t)
+                : _mapped(
+                    engine,
+                    resolveIn,
+                    c.type == 'LocationInfo'
+                        ? c.locationAt(t)
+                        : c.values.step(t),
+                  ),
+            priority: priority,
+            weight: weight,
+            additiveMix: additiveMix,
+            // 0x10000: the value lands in the additive slot (strings never show).
+            additive: c.additive,
+          ),
+        );
+  }
+
+  /// A texture-instance value ([_textureMark]): mixed like a property of
+  /// its type, kept apart from the property sets (and from the transient
+  /// split: the render object's mixers have no transient side).
+  void texture(
+    Control c,
+    double t,
+    int priority,
+    double weight,
+    double additiveMix,
+  ) {
+    final key = '$_textureMark${c.kind}:${c.crc}';
+    final f = c.floats;
+    propOps[key] ??= f != null ? const _FloatValues() : const StepOps<Object?>();
+    props
+        .putIfAbsent(key, () => [])
+        .add(
+          MixEntry<Object?>(
+            f != null ? f.evalFloat(t) : c.values.step(t),
+            priority: priority,
+            weight: weight,
+            additiveMix: additiveMix,
+            additive: c.additive,
+          ),
+        );
+    _textureNames[c.crc] = c.name;
+  }
+
+  /// The texture values' names by crc (the value's own name when resolved).
+  static final _textureNames = <String, String>{};
+
+  /// [props] mixed by key, in their order (forEach: no MapEntry per key;
+  /// perf4).
+  static Map<String, MixParts<Object?>> _mixProps(
+    Map<String, List<MixEntry<Object?>>> props,
+    Map<String, MixOps<Object?>> ops,
+  ) {
+    final out = <String, MixParts<Object?>>{};
+    props.forEach((key, value) => out[key] = mixParts(value, ops[key]!));
+    return out;
+  }
+
+  /// A stepped value, its LocationInfo agent resolved up [ai]'s remap
+  /// chain when given (0x400000 values).
+  static Object? _mapped(ChoreEngine? e, ChoreAgentInst? ai, Object? v) =>
+      ai == null ? v : e!._resolveLocation(ai, v);
+
+  static MixParts<JointValue>? _mixed(List<MixEntry<JointValue>>? l) =>
+      l == null || l.isEmpty ? null : mixJointParts(l, const JointOps());
+
+  /// The layer's mixes; the joints are mixed where the parts are used
+  /// ([addParts], [ChoreEngine._finish]).
+  _Parts parts() {
+    // No maps for the layers without property or private entries (most):
+    // the shared empty ones (perf4).
+    final props = _props, private = _private;
+    return _Parts(
+      joints,
+      props == null || props.isEmpty ? const {} : _mixProps(props, _propOps!),
+      _propOps ?? const {},
+      _mixed(_mover),
+      _mixed(_path),
+      _mixed(_relative),
+      _mixed(_transient),
+      private == null || private.isEmpty
+          ? const {}
+          : {
+              for (final MapEntry(:key, :value) in private.entries)
+                key: mixJointParts(value, const JointOps()),
+            },
+      heldSets,
+    );
+  }
+
+  /// A nested (or chore-level) mixer's output entering this layer at
+  /// [priority], masked by the outer resource's groups; [additiveMix] is the
+  /// outer resource's (its controller's 1 − additive(t)). [mergePath]: the
+  /// path mixer joins the mover's entries (the agent's Mover level).
+  void addParts(
+    _Parts p, {
+    required int priority,
+    GroupMask mask = const GroupMask(false, null),
+    bool dropMover = false,
+    bool dropProps = false,
+    bool dropLocation = false,
+    double additiveMix = 1,
+    bool mergePath = false,
+    double maskScale = 1,
+  }) {
+    if (!mask.drop) {
+      frame.addMixed(
+        p.joints,
+        joints,
+        priority,
+        mask: mask.weights,
+        outerAdditiveMix: additiveMix,
+        maskScale: maskScale,
+      );
+    }
+    if (!dropProps && p.props.isNotEmpty) {
+      // forEach: no MapEntry per key (perf4).
+      final ops = propOps, props = this.props;
+      p.props.forEach((key, value) {
+        if (dropLocation && key.startsWith(_locationKey)) return;
+        ops[key] ??= p.propOps[key]!;
+        value.addEntriesTo(
+          props[key] ??= [],
+          priority: priority,
+          additiveMix: additiveMix,
+          maskScale: maskScale,
+        );
+      });
+    }
+    if (!dropProps && p.heldSets != null) {
+      final to = heldSets ??= [];
+      for (final set in p.heldSets!) {
+        to.add(
+          dropLocation && set.any((k) => k.startsWith(_locationKey))
+              ? {
+                  for (final k in set)
+                    if (!k.startsWith(_locationKey)) k,
+                }
+              : set,
+        );
+      }
+    }
+    if (!dropProps && p.private.isNotEmpty) {
+      for (final MapEntry(:key, :value) in p.private.entries) {
+        addJointEntriesTo(
+          value,
+          private.putIfAbsent(key, () => []),
+          priority: priority,
+          additiveMix: additiveMix,
+          maskScale: maskScale,
+        );
+      }
+    }
+    if (!dropMover && p.mover != null) {
+      addJointEntriesTo(
+        p.mover!,
+        mover,
+        priority: priority,
+        additiveMix: additiveMix,
+      );
+    }
+    if (!dropMover && p.path != null) {
+      addJointEntriesTo(
+        p.path!,
+        mergePath ? mover : path,
+        priority: priority,
+        additiveMix: additiveMix,
+      );
+    }
+    if (!dropMover && p.relative != null) {
+      addJointEntriesTo(
+        p.relative!,
+        relative,
+        priority: priority,
+        additiveMix: additiveMix,
+      );
+    }
+    if (!dropMover && p.transient != null) {
+      addJointEntriesTo(
+        p.transient!,
+        transient,
+        priority: priority,
+        additiveMix: additiveMix,
+      );
+    }
+  }
+}
+
+class _Parts {
+  _Parts(
+    this.joints,
+    this.props,
+    this.propOps,
+    this.mover,
+    this.path, [
+    this.relative,
+    this.transient,
+    this.private = const {},
+    this.heldSets,
+  ]);
+
+  /// The joint entries, not yet mixed ([JointFrame.mix] per joint).
+  final JointLayer joints;
+  final Map<String, MixParts<Object?>> props;
+  final Map<String, MixOps<Object?>> propOps;
+  final MixParts<JointValue>? mover, path, relative, transient;
+
+  /// [_Layer.private] mixed, by host joint index.
+  final Map<int, MixParts<JointValue>> private;
+
+  /// [_Layer.heldSets].
+  final List<Set<String>>? heldSets;
+}
+
+/// Float properties through [FloatOps], as Object? values.
+class _FloatValues extends MixOps<Object?> {
+  const _FloatValues();
+  static const _f = FloatOps();
+  @override
+  Object? weightedSum(List<(Object?, double)> items) =>
+      _f.weightedSum([for (final (v, w) in items) ((v as num).toDouble(), w)]);
+  @override
+  Object? lerp(Object? a, Object? b, double t) =>
+      _f.lerp((a as num).toDouble(), (b as num).toDouble(), t);
+  @override
+  Object? get additiveIdentity => 0.0;
+  @override
+  Object? scaleAdditive(Object? delta, double w) =>
+      _f.scaleAdditive((delta as num).toDouble(), w);
+  @override
+  Object? combineAdditive(Object? acc, Object? delta) =>
+      _f.combineAdditive((acc as num).toDouble(), (delta as num).toDouble());
+  @override
+  Object? applyAdditive(Object? base, Object? acc) =>
+      _f.applyAdditive((base as num).toDouble(), (acc as num).toDouble());
+}
+
+/// Vector properties (Color [r, g, b, a], Vector2/3/4): the float rules per
+/// channel.
+class _ColorValues extends MixOps<Object?> {
+  const _ColorValues();
+  static List<double> _c(Object? v) =>
+      v is List ? [for (final x in v) (x as num).toDouble()] : const [];
+  static List<double> _map(
+    Object? a,
+    Object? b,
+    double Function(double, double) f,
+  ) {
+    final x = _c(a), y = _c(b);
+    final n = x.length > y.length ? x.length : y.length;
+    return [
+      for (var i = 0; i < n; i++)
+        f(i < x.length ? x[i] : 0, i < y.length ? y[i] : 0),
+    ];
+  }
+
+  @override
+  Object? weightedSum(List<(Object?, double)> items) {
+    var out = <double>[];
+    for (final (v, w) in items) {
+      final c = _c(v);
+      if (c.length > out.length) {
+        out = [...out, for (var i = out.length; i < c.length; i++) 0.0];
+      }
+      for (var i = 0; i < c.length; i++) {
+        out[i] += c[i] * w;
+      }
+    }
+    return out;
+  }
+
+  @override
+  Object? lerp(Object? a, Object? b, double t) =>
+      _map(a, b, (x, y) => x + (y - x) * t);
+  // A Color's identity keeps its four channels; other vectors take their
+  // length from the value they meet ([_map] pads with 0).
+  @override
+  Object? get additiveIdentity => const <double>[];
+  @override
+  Object? scaleAdditive(Object? delta, double w) => [
+    for (final x in _c(delta)) x * w,
+  ];
+  @override
+  Object? combineAdditive(Object? acc, Object? delta) =>
+      _map(acc, delta, (x, y) => x + y);
+  @override
+  Object? applyAdditive(Object? base, Object? acc) =>
+      _map(base, acc, (x, y) => x + y);
+}
+
+/// An agent's current joint values (SklNode's stored values) by name, as
+/// a list over the skeleton it was last finished with plus the names that
+/// skeleton lacks (perf: no map per joint; the same name → value mapping).
+class _Current {
+  SkeletonData? _sk;
+
+  /// The agent's own per-joint values the unique-name path of
+  /// [ChoreEngine._finish] copies each frame's results into (perf: no new
+  /// value per joint per frame): two per joint for the main (absolute)
+  /// value and, made when first needed, two for a posed value that differs
+  /// from it. A frame writes the one of each pair its latest state does not
+  /// hold, so that state stays intact while it is the latest, the only one
+  /// anything keeps (the world, the runtime's states, the replica, [idle]).
+  List<JointValue> mainA = const [], mainB = const [];
+  List<JointValue?> _posedA = const [], _posedB = const [];
+
+  /// The latest state's posed values by joint (the unique-name path).
+  List<JointValue> lastPosed = const [];
+
+  /// The latest state's absolute values by joint (the unique-name path).
+  List<JointValue> lastAbsolute = const [];
+
+  // The two lists of each kind the frames alternate between.
+  List<JointValue> _poseListA = const [], _poseListB = const [];
+  List<JointValue> _absListA = const [], _absListB = const [];
+
+  /// A list of [n] posed values for this frame: the one of the two that
+  /// [lastPosed] is not (its contents are overwritten).
+  List<JointValue> posedList(int n) {
+    if (_poseListA.length != n) {
+      _poseListA = List<JointValue>.filled(n, _rest0);
+      _poseListB = List<JointValue>.filled(n, _rest0);
+    }
+    return identical(lastPosed, _poseListA) ? _poseListB : _poseListA;
+  }
+
+  /// [posedList] for the absolute values ([lastAbsolute]).
+  List<JointValue> absoluteList(int n) {
+    if (_absListA.length != n) {
+      _absListA = List<JointValue>.filled(n, _rest0);
+      _absListB = List<JointValue>.filled(n, _rest0);
+    }
+    return identical(lastAbsolute, _absListA) ? _absListB : _absListA;
+  }
+
+  /// The value of [_posedA]/[_posedB] at joint [j] that [lastPosed] does not
+  /// hold.
+  JointValue posedOut(int j) {
+    final a = _posedA[j] ??= _owned(), b = _posedB[j] ??= _owned();
+    return j < lastPosed.length && identical(lastPosed[j], a) ? b : a;
+  }
+
+  static JointValue _owned() =>
+      JointValue(Quaternion(0, 0, 0, 0), Vector3.zero());
+
+  /// Per joint of the bound skeleton; null where never written.
+  List<JointValue?> values = const [];
+
+  /// The values of names outside the bound skeleton.
+  final others = <String, JointValue>{};
+
+  /// The state an undriven frame made from these values (null: none, or
+  /// values written since).
+  AgentState? idle;
+
+  /// Rebinds the list to [sk] (null: every value by name in [others]).
+  void bind(SkeletonData? sk) {
+    if (identical(sk, _sk)) return;
+    idle = null;
+    final old = _sk;
+    if (old != null) {
+      for (var j = 0; j < values.length; j++) {
+        if (values[j] case final v?) others[old.joints[j].name] = v;
+      }
+    }
+    _sk = sk;
+    values = sk == null
+        ? const []
+        : [for (final j in sk.joints) others.remove(j.name)];
+    final n = sk?.joints.length ?? 0;
+    mainA = [for (var j = 0; j < n; j++) _owned()];
+    mainB = [for (var j = 0; j < n; j++) _owned()];
+    _posedA = List.filled(n, null);
+    _posedB = List.filled(n, null);
+    lastPosed = const [];
+    lastAbsolute = const [];
+  }
+}
+
+class _JointMap extends MapBase<String, JointValue> {
+  _JointMap(this._sk, this._values);
+  final SkeletonData _sk;
+  final List<JointValue> _values;
+
+  @override
+  JointValue? operator [](Object? key) {
+    if (key is! String) return null;
+    final i = _sk.indexOf(key);
+    return i == null ? null : _values[i];
+  }
+
+  @override
+  bool containsKey(Object? key) => key is String && _sk.indexOf(key) != null;
+
+  @override
+  Iterable<String> get keys => _sk.names;
+
+  @override
+  Iterable<JointValue> get values => _values;
+
+  @override
+  int get length => _values.length;
+
+  @override
+  bool get isEmpty => _values.isEmpty;
+
+  @override
+  bool get isNotEmpty => _values.isNotEmpty;
+
+  @override
+  Iterable<MapEntry<String, JointValue>> get entries => [
+    for (var i = 0; i < _values.length; i++) MapEntry(_sk.names[i], _values[i]),
+  ];
+
+  @override
+  void forEach(void Function(String key, JointValue value) action) {
+    for (var i = 0; i < _values.length; i++) {
+      action(_sk.names[i], _values[i]);
+    }
+  }
+
+  @override
+  void operator []=(String key, JointValue value) =>
+      throw UnsupportedError('a chore pose is read-only');
+
+  @override
+  JointValue? remove(Object? key) =>
+      throw UnsupportedError('a chore pose is read-only');
+
+  @override
+  void clear() => throw UnsupportedError('a chore pose is read-only');
+}
+
+/// A placeholder for list slots written before they are read.
+final _rest0 = JointValue.identity();
+
+/// A clip on an agent played by its own controller.
+class ClipLayer {
+  ClipLayer(
+    this.agent,
+    this.anm,
+    this.controller, {
+    this.mover = false,
+    this.owned = false,
+  });
+  final String agent, anm;
+  final Controller controller;
+
+  /// Linked with the Mover: the clip's movers reach the agent.
+  final bool mover;
+
+  /// The engine advances [controller].
+  final bool owned;
+}
+
+/// Adds the codecs of the engine's private per-agent state to [reg].
+void registerEngineSnap(SnapRegistry reg) {
+  snapListKind<ChoreAgentInst>();
+  reg
+    ..fn(
+      'chore.rootStopped',
+      (a) => (a[0]! as ChoreEngine)._rootStopped(
+        a[1]! as ChoreInst,
+        (a[2]! as List).cast<ChoreAgentInst>(),
+      ),
+    )
+    ..fn(
+      'chore.rootActivated',
+      (a) => (a[0]! as ChoreEngine)._rootActivated(
+        a[1]! as ChoreInst,
+        (a[2]! as List).cast<ChoreAgentInst>(),
+      ),
+    )
+    ..fn(
+      'chore.rootRemoved',
+      (a) => (a[0]! as ChoreEngine)._rootRemovedFn(a[1]! as ChoreInst),
+    )
+    ..fn(
+      'chore.stopClip',
+      (a) => (a[0]! as ChoreEngine).stopClipFn(a[1]! as Controller),
+    )
+    ..codec<_Current>(
+      'chore.Current',
+      make: (r) => _Current(),
+      writeNew: (w, o) {},
+      write: (w, o) {
+        w
+          ..ref(o._sk)
+          ..ref(o.mainA)
+          ..ref(o.mainB)
+          ..ref(o._posedA)
+          ..ref(o._posedB)
+          ..ref(o.lastPosed)
+          ..ref(o.lastAbsolute)
+          ..ref(o._poseListA)
+          ..ref(o._poseListB)
+          ..ref(o._absListA)
+          ..ref(o._absListB)
+          ..ref(o.values)
+          ..map(o.others, w.str, w.ref)
+          ..ref(o.idle);
+      },
+      read: (r, o) {
+        o
+          .._sk = r.ref<SkeletonData?>()
+          ..mainA = r.ref<List<JointValue>>()
+          ..mainB = r.ref<List<JointValue>>()
+          .._posedA = r.ref<List<JointValue?>>()
+          .._posedB = r.ref<List<JointValue?>>()
+          ..lastPosed = r.ref<List<JointValue>>()
+          ..lastAbsolute = r.ref<List<JointValue>>()
+          .._poseListA = r.ref<List<JointValue>>()
+          .._poseListB = r.ref<List<JointValue>>()
+          .._absListA = r.ref<List<JointValue>>()
+          .._absListB = r.ref<List<JointValue>>()
+          ..values = r.ref<List<JointValue?>>();
+        r.mapInto(o.others, r.str, r.ref<JointValue>);
+        o.idle = r.ref<AgentState?>();
+      },
+    )
+    ..codec<_JointMap>(
+      'chore.JointMap',
+      writeNew: (w, o) {
+        w.ref(o._sk);
+        w.ref(o._values);
+      },
+      make: (r) =>
+          _JointMap(r.ref<SkeletonData>(), r.ref<List<JointValue>>()),
+    );
+}

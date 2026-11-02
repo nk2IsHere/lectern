@@ -1,0 +1,338 @@
+part of 'engine.dart';
+
+extension ChoreEngineFinish on ChoreEngine {
+  /// The private look-at nodes of [agent] onto its [posed] joints: node
+  /// `<host>:procedural look` sits between the host and its parent with a
+  /// zero translation, so the host's local becomes (P·Q, P·T). The absolute
+  /// pose (stage 0's source, bones only, 0x824e00) doesn't see it.
+  void _applyPrivateLooks(
+    String agent,
+    _Parts? parts,
+    void Function(int joint, JointValue Function(JointValue) f) update,
+  ) {
+    final key = lowerName(agent);
+    final posted = parts?.private ?? const {};
+    var held = _privateHeld[key];
+    if (posted.isNotEmpty) {
+      held ??= _privateHeld[key] = {};
+      for (final MapEntry(key: j, value: mix) in posted.entries) {
+        held[j] = finishMix(
+          mix,
+          held[j] ?? JointValue.identity(),
+          const JointOps(),
+        ).kept;
+      }
+    }
+    if (held == null) return;
+    for (final MapEntry(key: j, value: p) in held.entries) {
+      final r = p.rotation;
+      if (r.x == 0 && r.y == 0 && r.z == 0) continue;
+      update(j, (v) => ChoreEngine._compose(p, v));
+    }
+  }
+
+  /// An agent's values of the frame ([evaluateValues]): its properties
+  /// and Mover mixes, with its previous pose (an undriven agent's idle
+  /// state as it stands).
+  AgentState _finish(String agent, _Layer? layer) {
+    final parts = layer?.parts();
+    if (layer == null) {
+      _valuesUndriven.add(agent);
+      _heldByAgent.remove(agent);
+      // Undriven again: every joint holds its current value, so the state
+      // is the one the last undriven frame made (nothing wrote since).
+      final c = _current[lowerName(agent)];
+      if (c != null && identical(c._sk, _skeleton(agent)) && c.idle != null) {
+        return c.idle!;
+      }
+    }
+    final prev = _last[agent];
+    final pose = prev?.pose ?? const <String, JointValue>{};
+    final absolute = prev?.absolutePose ?? pose;
+    final props = <String, Object?>{}, transient = <String, Object?>{};
+    final mixed = parts?.props;
+    if (mixed != null && mixed.isNotEmpty) {
+      // forEach: no MapEntry per key (perf4).
+      mixed.forEach((key, value) {
+        if (!value.hasMain) return;
+        if (key.startsWith(_textureMark)) {
+          final colon = key.indexOf(':', _textureMark.length);
+          final crc = key.substring(colon + 1);
+          (textureValues[agent] ??= []).add(
+            TextureValue(
+              _Layer._textureNames[crc] ?? crc,
+              int.parse(key.substring(_textureMark.length, colon)),
+              value.main,
+              value.coverage,
+            ),
+          );
+          return;
+        }
+        if (key.endsWith(_transientMark)) {
+          final crc = key.substring(0, key.length - _transientMark.length);
+          transient[_names[crc] ?? crc] = value.main;
+        } else {
+          props[_names[key] ?? key] = value.main;
+        }
+      });
+    }
+    // Registered transient keys with no value this frame (no keys, or no
+    // contribution): E keeps R's live value for them ([transientHeldOf]).
+    _noteHeld(agent, parts?.heldSets, transient);
+    return _withMovers(
+      AgentState(pose, props, null, 0, null, absolute, transient),
+      agent,
+      parts,
+    );
+  }
+
+  /// An agent's pose of the frame ([evaluatePoses]) over its values [v].
+  AgentState _finishPose(String agent, _Layer? layer, AgentState v) {
+    if (layer == null && identical(v, _current[lowerName(agent)]?.idle)) {
+      return v;
+    }
+    final sk = _skeleton(agent);
+    final parts = layer?.parts();
+    final Map<String, JointValue> pose, absolute;
+    _Current? unique;
+    if (sk == null) {
+      pose = <String, JointValue>{};
+      absolute = <String, JointValue>{};
+    } else if (sk.uniqueNames) {
+      // SklNode::Update (0x68cf70): T += (v.T − T)·w from the current value,
+      // so a joint no layer covers holds and a partly covered one blends
+      // from where it was (REPORT-property-restore Q6b).
+      final current = unique = _current.putIfAbsent(
+        lowerName(agent),
+        _Current.new,
+      )..bind(sk);
+      final values = current.values;
+      final js = parts?.joints;
+      final f = _frame;
+      final n = sk.joints.length;
+      // The pose lists too are the agent's own, two of each, the one the
+      // latest state does not hold (as the values below; perf4: two new
+      // lists per agent per frame).
+      final posed = current.posedList(n), absolutes = current.absoluteList(n);
+      for (var j = 0; j < n; j++) {
+        final base = values[j] ?? sk.joints[j].rest;
+        if (js == null || !js.has(j)) {
+          posed[j] = absolutes[j] = values[j] = base;
+          continue;
+        }
+        // The main mix once (finishMain), then the additive part (finishMix
+        // is finishMain plus it). Out of the frame into the agent's own
+        // values (_Current.mainA/B, posedA/B): the one of each pair the
+        // latest state does not hold.
+        f.mix(js, j);
+        final main = ChoreEngine._finishMainSlot(f, base);
+        final keptMain = main < 0
+            ? base
+            : f.store(
+                main,
+                identical(base, current.mainA[j])
+                    ? current.mainB[j]
+                    : current.mainA[j],
+              );
+        if (f.hasAdditive) {
+          final ops = sk.jointOps[j];
+          posed[j] = f.store(
+            f.applyAdditive(
+              main < 0 ? f.load(base) : main,
+              f.additive,
+              ops.scale,
+              ops.adjust,
+            ),
+            current.posedOut(j),
+          );
+        } else {
+          posed[j] = keptMain;
+        }
+        absolutes[j] = keptMain;
+        values[j] = keptMain;
+      }
+      _applyPrivateLooks(agent, parts, (j, f) => posed[j] = f(posed[j]));
+      current
+        ..lastPosed = posed
+        ..lastAbsolute = absolutes;
+      pose = _JointMap(sk, posed);
+      absolute = _JointMap(sk, absolutes);
+    } else {
+      // The same by name (a skeleton with repeated joint names).
+      final current = (_current.putIfAbsent(
+        lowerName(agent),
+        _Current.new,
+      )..bind(null)).others;
+      final p0 = <String, JointValue>{}, a0 = <String, JointValue>{};
+      final js = parts?.joints;
+      final f = _frame;
+      for (final (j, joint) in sk.joints.indexed) {
+        final base = current[joint.name] ?? joint.rest;
+        if (js == null || !js.has(j)) {
+          p0[joint.name] = a0[joint.name] = current[joint.name] = base;
+          continue;
+        }
+        f.mix(js, j);
+        final main = ChoreEngine._finishMainSlot(f, base);
+        final keptMain = main < 0 ? base : f.toValue(main);
+        if (f.hasAdditive) {
+          final ops = sk.jointOps[j];
+          p0[joint.name] = f.toValue(
+            f.applyAdditive(
+              main < 0 ? f.load(base) : main,
+              f.additive,
+              ops.scale,
+              ops.adjust,
+            ),
+          );
+        } else {
+          p0[joint.name] = keptMain;
+        }
+        a0[joint.name] = current[joint.name] = keptMain;
+      }
+      _applyPrivateLooks(agent, parts, (j, f) {
+        final name = sk.joints[j].name;
+        if (p0[name] case final v?) p0[name] = f(v);
+      });
+      pose = p0;
+      absolute = a0;
+    }
+    final state = ChoreEngine._withPose(v, pose, absolute);
+    // An undriven pose over values a chore still drove is no idle state: a
+    // chore killed between the two passes (Lua at the frame's script step,
+    // after the values mixed) left its values in [v], transient keys
+    // included, and the next undriven frame would apply them again (Ep107
+    // BadlandsTownExcavated: Spider01's `Runtime: Visible` from
+    // MobGroupTownCenterSpeedPotion showed it again the frame after the
+    // kill hid it, run 20261101-181456 dump 5).
+    unique?.idle = layer == null && _valuesUndriven.contains(agent)
+        ? state
+        : null;
+    _last[agent] = state;
+    return state;
+  }
+
+  /// [st] with the movers of [parts] (the Mover's mixers), updating the
+  /// agent's mover rotation history.
+  AgentState _withMovers(AgentState st, String agent, _Parts? parts) {
+    final m = parts?.mover;
+    final rel = parts?.relative;
+    final tr = parts?.transient;
+    final driven = m != null && m.hasMain;
+    if (driven) {
+      final q = m.main!.rotation;
+      final mix = [q.x, q.y, q.z, q.w];
+      final key = lowerName(agent);
+      final prev = _moverRotation[key];
+      if (_gateRead.containsKey(key)) _gateMoverRotation[key] ??= (prev,);
+      _moverRotation[key] = prev == null || m.coverage >= 0.99999
+          ? mix
+          : qslerp(prev, mix, m.coverage);
+    }
+    // Kept out of the frame's arena.
+    return AgentState(
+      st.pose,
+      st.properties,
+      driven ? m.main!.kept : null,
+      driven ? m.coverage : 0,
+      m != null && m.hasAdditive ? m.additive!.kept : null,
+      st.absolutePose,
+      st.transientProperties,
+      rel != null && rel.hasMain ? rel.main!.kept : null,
+      rel != null && rel.hasMain ? rel.coverage : 0,
+      tr != null && tr.hasMain ? tr.main!.kept : null,
+      tr != null && tr.hasMain ? tr.coverage : 0,
+      tr != null && tr.hasAdditive ? tr.additive!.kept : null,
+    );
+  }
+
+  /// One agent instance's values (0x6ed1a0 → meta-op 3 per resource, 0x7df970
+  /// per value), nested chores entering as mixers under their resource
+  /// controller (0x6ede50 → 0x6ee2fb).
+  /// [frame] is an outer resource's targeted-blocking T: it is composed onto
+  /// every non-additive mover entry of this (nested) agent (REPORT-blocking-
+  /// movers §2 S5).
+  /// The transient (0x100000) kind-5 values of [ai]'s resources by key crc:
+  /// AnimationManager::AddAnimation (0x95fae0, 0x95ffa5–0x960147) registers
+  /// each at Play in map +0x44, a value with no keys included, whatever its
+  /// block; values the resource drops (group include without the
+  /// non-skeletal pref, 0x7e04f6; 0x400000 under mFlags & 1, 0x7df9b1) are
+  /// left out. Fixed per instance.
+  Set<String> _transientKeys(ChoreAgentInst ai) =>
+      _transientKeysOf[ai] ??= () {
+        final out = <String>{};
+        final agentDrops = ai.agent.flags & 1 != 0;
+        for (final b in ai.bindings) {
+          final r = b.resource;
+          if (r.groupInclude.isNotEmpty &&
+              !groupFilterIncludesNonSkeleton &&
+              ai.agent.flags & 2 == 0) {
+            continue;
+          }
+          for (final c in r.controlList) {
+            if (c.disabled ||
+                c.kind != _kindProperty ||
+                c.flags & 0x100000 == 0) {
+              continue;
+            }
+            if (c.flags & 0x400000 != 0 && (agentDrops || r.flags & 1 != 0)) {
+              continue;
+            }
+            out.add(_name(c));
+          }
+        }
+        return out;
+      }();
+
+  /// The kind-5 transient (0x100000) keys AddAnimation (0x95fae0) registers
+  /// for [ai] when its chore plays, by name.
+  Set<String> transientKeysOf(ChoreAgentInst ai) => _transientKeys(ai);
+
+  /// Per skeleton joint, whether [clip]'s pose or additive layer (as bound,
+  /// mirrored joints by name) animates it; cached per clip and skeleton.
+  List<bool> _animatedJoints(
+    Clip clip,
+    SkeletonData sk,
+    List<ClipJoint> pose,
+    List<ClipJoint> add,
+  ) => (_animatedOf[clip] ??= {})[sk] ??= () {
+    final out = List<bool>.filled(sk.joints.length, false);
+    for (final cj in [...pose, ...add]) {
+      if (cj.joint >= 0 && cj.joint < out.length) out[cj.joint] = true;
+    }
+    return out;
+  }();
+
+  /// The agent's registered transient keys with no value this frame, by
+  /// name: AnimationManager::AddAnimation (0x95fae0) makes a node in map
+  /// +0x44 for every kind-5 0x100000 value of the chore agent at Play, and
+  /// while the mixed contribution is 0 step 16 writes R's live value into E
+  /// (0x95ee97–0x95eede), so the E key stays and its removal at the chore's
+  /// end fires the callbacks (REPORT-property-restore Q1–Q2). Valid until
+  /// the next [evaluateValues].
+  Set<String> transientHeldOf(String agent) =>
+      _heldByAgent[agent] ?? const {};
+
+  void _noteHeld(
+    String agent,
+    List<Set<String>>? sets,
+    Map<String, Object?> transient,
+  ) {
+    Set<String>? held;
+    if (sets != null) {
+      for (final set in sets) {
+        for (final crc in set) {
+          final name = _names[crc] ?? crc;
+          if (transient.containsKey(name)) continue;
+          held ??= (_heldByAgent[agent]?..clear()) ?? {};
+          held.add(name);
+        }
+      }
+    }
+    if (held == null) {
+      _heldByAgent.remove(agent);
+    } else {
+      _heldByAgent[agent] = held;
+    }
+  }
+}
