@@ -59,7 +59,7 @@ From TTL `MetaInitialize.h`; every row was checked against real files [LOCAL].
 | epage | EventStoragePage |
 | estore | EventStorage |
 | preloadpackagerts / preloadpackagertd | PreloadPackage::RuntimeDataScene / …Dialog |
-| enl (S2) | EnlightenData |
+| enl (S2) | EnlightenData ([enlighten.md](enlighten.md)) |
 | bgh / bgm (S2) | BlendGraph / BlendGraphManager |
 | tmap (S2) | TransitionMap |
 
