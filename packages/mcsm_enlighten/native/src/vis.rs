@@ -83,7 +83,7 @@ pub fn directional_visibility(vis: &Visibility, clusters: usize, d: [f32; 3], ca
         _ => (8, 0),
     };
     let mask = (1u32 << bits) - 1;
-    let stride = (clusters + kind.max(1) - 1) / kind.max(1);
+    let stride = clusters.div_ceil(kind.max(1));
     let per_tile = u32_at(g, 0x34) as usize;
     let tiles = u32_at(g, 0x30) as usize;
     let offs = u32_at(g, 0x24) as usize;

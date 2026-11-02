@@ -28,7 +28,7 @@ pub fn min(a: f32, b: f32) -> f32 {
 #[inline(always)]
 pub fn cvtps2dq(x: f32) -> i32 {
     let r = x.round_ties_even();
-    if r.is_nan() || r >= 2147483648.0 || r < -2147483648.0 {
+    if !(-2147483648.0..2147483648.0).contains(&r) {
         i32::MIN
     } else {
         r as i32
@@ -39,7 +39,7 @@ pub fn cvtps2dq(x: f32) -> i32 {
 /// → i64::MIN).
 #[inline(always)]
 pub fn cvttss2si64(x: f32) -> i64 {
-    if x.is_nan() || x >= 9.223_372e18 || x < -9.223_372e18 {
+    if !(-9.223_372e18..9.223_372e18).contains(&x) {
         i64::MIN
     } else {
         x as i64

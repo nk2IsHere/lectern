@@ -303,6 +303,6 @@ The port (`src/vis.rs`) gives the oracle's bytes exactly for every Rival Town cl
 | directional visibility (GEVS → bytes) | byte-equal, all three systems, four frames |
 | chain over the 8 frames after the sun's Enlighten Intensity 1 → 0.5 (our own bounce, and our own visibility) | every frame within 1 RGBM step, mean irradiance converging 0.0602 → 0.0478 with the exe's |
 | spot light (rivalTown D) | input lighting within 3e-4 relative; the exe's falloff tables equal ours |
-| probes (adv_caveWonders, emulator) | bit-equal |
+| probes (adv_caveWonders) | bit-equal to the exe's code run in the emulator on random input lighting; against the oracle (run P0, as loaded) bit-equal, but the scene's only gathered light reaches no probe, so those outputs are zero |
 
 The dumps of the biggest system's output are sometimes taken while its job still runs (directional slice still zero, the bounce not yet updated); the tests skip those frames.
