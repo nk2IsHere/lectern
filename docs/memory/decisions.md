@@ -83,4 +83,6 @@ Specs live in `docs/superpowers/specs/`.
   Public code names no exe addresses; they live in `docs/formats/`.
   Quotes are dropped from public docs.
   Non-verbatim refactors (GameSession state, `runSlice`/`SliceWalk.walk`, probe and check tools, the realtime tick) are approved, each landing with corpus same, D1 byte-identical and tests green.
+  Cleanliness never costs performance: restructures of hot paths (sim tick, chore engine, look, mixer render) are measured before and after, add no per-frame allocation or hot-path indirection, and keep code together where a split would cost time.
+  The exe harness reads its hook addresses from a per-exe data file, so no code is exempt from the no-address rule.
   `.claude/` is gitignored.
