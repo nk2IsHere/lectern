@@ -18,13 +18,12 @@
       "flutter:unawaited_futures": 1
     },
     "packages/fmod_bank": {
-      "dart:directives_ordering": 2,
+      "dart:directives_ordering": 5,
       "dart:prefer_final_locals": 1,
       "dart:unintended_html_in_doc_comment": 17
     },
     "packages/mcsm_audio": {
       "dart:curly_braces_in_flow_control_structures": 2,
-      "dart:directives_ordering": 12,
       "dart:prefer_single_quotes": 1
     },
     "packages/mcsm_audio_out": {
@@ -95,7 +94,6 @@
       "flutter:directives_ordering": 3
     },
     "packages/telltale": {
-      "dart:directives_ordering": 20,
       "dart:prefer_final_locals": 31
     },
     "tools/gpu_smoke": {

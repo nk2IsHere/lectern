@@ -1,7 +1,6 @@
 {
   "about": "code_shape ratchet: files over 1,000 lines may not grow; per-package hit counts may not grow. Lower it with `dart tools/lint/code_shape.dart --update-baseline`.",
   "size": {
-    "packages/mcsm_audio/test/bridge_test.dart": 1260,
     "packages/mcsm_convert/lib/src/slice/slice_walk.dart": 1250,
     "packages/mcsm_convert/test/slice_walk_test.dart": 1340,
     "packages/mcsm_game/tool/corpus.dart": 1378,
@@ -11,22 +10,6 @@
     "tools/mcsm/lib/src/slice_job.dart": 1181
   },
   "packages": {
-    "apps/render_proof": {
-      "history": 4,
-      "exe-address": 2
-    },
-    "packages/fmod_bank": {
-      "history": 3
-    },
-    "packages/mcsm_audio": {
-      "history": 47,
-      "exe-address": 83,
-      "long-comment": 4
-    },
-    "packages/mcsm_cargo": {
-      "long-comment": 1,
-      "history": 2
-    },
     "packages/mcsm_convert": {
       "exe-address": 17,
       "history": 17,
@@ -36,39 +19,9 @@
       "history": 15,
       "long-comment": 6
     },
-    "packages/mcsm_jobs": {
-      "history": 3
-    },
-    "packages/mcsm_lua": {
-      "exe-address": 25,
-      "history": 3
-    },
-    "packages/mcsm_lua_native": {
-      "history": 2
-    },
-    "packages/mcsm_lua_native/native": {
-      "history": 1
-    },
-    "packages/mcsm_pad": {
-      "history": 2
-    },
-    "packages/mcsm_pad/native": {
-      "long-comment": 1,
-      "history": 1
-    },
-    "packages/mcsm_particles": {
-      "history": 18,
-      "exe-address": 36,
-      "long-comment": 1
-    },
     "packages/mcsm_slice_scene": {
       "exe-address": 3,
       "history": 2
-    },
-    "packages/telltale": {
-      "exe-address": 6,
-      "history": 13,
-      "long-comment": 2
     },
     "tools/mcsm": {
       "exe-address": 3,
