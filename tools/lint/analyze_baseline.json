@@ -62,20 +62,16 @@
       "dart:unused_import": 1
     },
     "packages/mcsm_look": {
-      "dart:directives_ordering": 16,
+      "dart:directives_ordering": 4,
       "dart:prefer_final_locals": 1,
       "dart:unintended_html_in_doc_comment": 1
     },
     "packages/mcsm_look_scene": {
-      "flutter:curly_braces_in_flow_control_structures": 2,
-      "flutter:directives_ordering": 18,
       "flutter:implementation_imports": 2,
       "flutter:invalid_use_of_internal_member": 13,
       "flutter:prefer_final_locals": 2,
       "flutter:unawaited_futures": 1,
-      "flutter:unnecessary_import": 1,
-      "flutter:unnecessary_non_null_assertion": 1,
-      "flutter:unused_import": 1
+      "flutter:unnecessary_non_null_assertion": 1
     },
     "packages/mcsm_lua": {
       "dart:directives_ordering": 5,
