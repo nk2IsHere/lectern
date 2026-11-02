@@ -12,6 +12,11 @@ name = "mcsm_enlighten"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+# 4-lane f32 vectors on SSE/NEON behind a safe API (the solve's inner
+# loops are the kernel's own 4-lane sums); plain IEEE lanes, no FMA.
+wide = "0.7"
+# Optional worker threads within a system's solve (Scratch::with_threads).
+rayon = "1"
 # powf for light falloff exponents other than 1 and 2, the same bits on every
 # target (decision-portable-float); the version the mixer pins.
 libm = { version = "=0.2.16", default-features = false }

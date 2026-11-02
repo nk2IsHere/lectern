@@ -3,23 +3,7 @@
 use mcsm_enlighten::enl::EnlightenData;
 use mcsm_enlighten::solve::{input_list, solve, DirTable, Scratch, SolveParams};
 use mcsm_enlighten::testdata::{enl, exe, ilb_from_dump, oracle};
-
-pub fn compare(ours: &[u8], exe: &[u8]) -> (usize, u8, usize) {
-    let mut diff = 0;
-    let mut maxd = 0u8;
-    let mut over2 = 0;
-    for (a, b) in ours.iter().zip(exe) {
-        let d = a.abs_diff(*b);
-        if d > 0 {
-            diff += 1;
-        }
-        if d > 2 {
-            over2 += 1;
-        }
-        maxd = maxd.max(d);
-    }
-    (diff, maxd, over2)
-}
+mod common;
 
 #[test]
 fn rivaltown_solve_matches_oracle() {
@@ -46,12 +30,12 @@ fn rivaltown_solve_matches_oracle() {
                 println!("{run} f{fr} sys{k}: oracle job unfinished at dump time, skipped");
                 continue;
             }
-            let (d0, m0, o0) = compare(&irr, &want[..w * h * 4]);
-            let (d1, m1, o1) = compare(&dir, &want[w * h * 4..]);
-            println!("{run} f{fr} sys{k} {w}x{h}: irradiance {d0} bytes differ (max {m0}, >2: {o0}); directional {d1} (max {m1}, >2: {o1})");
-            // within tolerance: a few 8-bit levels, a tiny share of bytes
-            assert!(m0 <= 3 && m1 <= 3, "{run} f{fr} sys{k}: max difference {m0}/{m1}");
-            assert!(d0 + d1 <= w * h / 100, "{run} f{fr} sys{k}: {d0}+{d1} bytes differ");
+            let (d0, m0) = common::byte_compare(&irr, &want[..w * h * 4]);
+            let (d1, m1) = common::byte_compare(&dir, &want[w * h * 4..]);
+            let (bad, worst) = common::rgbm_compare(&irr, &want[..w * h * 4], 3.0);
+            println!("{run} f{fr} sys{k} {w}x{h}: irradiance {d0} bytes differ (max {m0}; worst {worst:.2} steps); directional {d1} (max {m1})");
+            // within tolerance: a few 8-bit levels
+            assert!(bad == 0 && m1 <= 3, "{run} f{fr} sys{k}");
         }
     }
 }

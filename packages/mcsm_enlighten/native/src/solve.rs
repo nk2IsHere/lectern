@@ -143,13 +143,42 @@ pub fn input_list<'a>(core: &RadSystemCore, buffers: &[&'a InputLighting]) -> Ve
         .collect()
 }
 
-/// Scratch the solve reuses between frames (the job's workspace).
+/// One worker's share of a solve: its scratch and the results it hands
+/// back for the in-order merge.
 #[derive(Default)]
-pub struct Scratch {
-    soa: Vec<f32>,
+struct Worker {
+    soa: Vec<wide::f32x4>,
     gather: Vec<[f32; 4]>,
+    pad: Vec<u8>,
+    dpad: Vec<u8>,
+    /// (byte offset in the irradiance slice, RGBM texel)
+    pixels: Vec<(u32, [u8; 4])>,
+    /// (2×2 block index, directional value), in segment order
+    blocks: Vec<(u32, [f32; 4])>,
+    err: Option<SolveError>,
+}
+
+/// Scratch the solve reuses between frames (the job's workspace), and how
+/// many worker threads it splits a system's segments over (rayon's pool;
+/// 1 = on the calling thread, as the exe's one job per system).
+pub struct Scratch {
+    threads: usize,
+    workers: Vec<Worker>,
     flags: Vec<u8>,
     blocks: Vec<[f32; 4]>,
+}
+
+impl Default for Scratch {
+    fn default() -> Self {
+        Scratch::with_threads(1)
+    }
+}
+
+impl Scratch {
+    pub fn with_threads(threads: usize) -> Self {
+        let threads = threads.max(1);
+        Scratch { threads, workers: (0..threads).map(|_| Worker::default()).collect(), flags: Vec::new(), blocks: Vec::new() }
+    }
 }
 
 /// What the job passes besides the system (0x1401f9040 and 0x140b13f00).
@@ -168,7 +197,7 @@ impl Default for SolveParams {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum SolveError {
     InputCount,
     Unsupported(&'static str),
@@ -210,6 +239,7 @@ fn hsum(x: [f32; 4]) -> f32 {
 /// Solves one system: writes the irradiance slice and the directional slice
 /// (each width × height RGBA8, row pitch `pitch` pixels). The caller
 /// clears both slices first, as the job does (0x1401f914d).
+#[allow(clippy::too_many_arguments)]
 pub fn solve(
     core: &RadSystemCore,
     inputs: &[Option<&[[f32; 4]]>],
@@ -221,18 +251,83 @@ pub fn solve(
     pitch: usize,
 ) -> Result<(), SolveError> {
     let p = Precomp::new(core);
-    let g = p.g;
     if inputs.len() != p.m {
         return Err(SolveError::InputCount);
     }
     let bw = p.width / 2;
     let bh = p.height / 2;
     let nblocks = bw * bh;
+    // split the segments into ranges of about equal work (Σ A·E)
+    let g = p.g;
+    let work: Vec<u64> = (0..p.n).map(|i| u16_at(g, 0x20 + 32 * i) as u64 * (u16_at(g, 0x28 + 32 * i) as u64 + 16)).collect();
+    let total: u64 = work.iter().sum();
+    let t = s.threads.min(p.n.max(1));
+    let mut bounds = vec![0usize];
+    let mut acc = 0u64;
+    for (i, w) in work.iter().enumerate() {
+        acc += w;
+        if bounds.len() < t && acc * t as u64 >= total * bounds.len() as u64 {
+            bounds.push(i + 1);
+        }
+    }
+    while bounds.len() <= t {
+        bounds.push(p.n);
+    }
+    *bounds.last_mut().unwrap() = p.n;
+    let ctx = SegCtx { p: &p, inputs, dirs, prm, pitch, bw, nblocks };
+    if t == 1 {
+        s.workers[0].run(&ctx, 0, p.n);
+    } else {
+        use rayon::prelude::*;
+        s.workers[..t].par_iter_mut().enumerate().for_each(|(i, w)| w.run(&ctx, bounds[i], bounds[i + 1]));
+    }
     s.flags.clear();
     s.flags.resize(nblocks, 0xff);
     s.blocks.resize(nblocks, [0.0; 4]);
-    let scale = prm.scale;
-    for seg in 0..p.n {
+    for w in &s.workers[..t] {
+        if let Some(e) = &w.err {
+            return Err(e.clone());
+        }
+        for &(o, px) in &w.pixels {
+            let o = o as usize;
+            if o + 4 <= irr.len() {
+                irr[o..o + 4].copy_from_slice(&px);
+            }
+        }
+        for &(bi, v) in &w.blocks {
+            s.blocks[bi as usize] = v;
+            s.flags[bi as usize] = 0;
+        }
+    }
+    write_directional(&p, &s.flags, &s.blocks, bw, bh, dir, pitch);
+    Ok(())
+}
+
+struct SegCtx<'a> {
+    p: &'a Precomp<'a>,
+    inputs: &'a [Option<&'a [[f32; 4]]>],
+    dirs: &'a DirTable,
+    prm: SolveParams,
+    pitch: usize,
+    bw: usize,
+    nblocks: usize,
+}
+
+impl Worker {
+    fn run(&mut self, cx: &SegCtx, first: usize, end: usize) {
+        self.pixels.clear();
+        self.blocks.clear();
+        self.err = None;
+        for seg in first..end {
+            if let Err(e) = self.segment(cx, seg) {
+                self.err = Some(e);
+                return;
+            }
+        }
+    }
+
+    fn segment(&mut self, cx: &SegCtx, seg: usize) -> Result<(), SolveError> {
+        let g = cx.p.g;
         let d = 0x20 + 32 * seg;
         let na = u16_at(g, d) as usize;
         let nb = u16_at(g, d + 2) as usize;
@@ -257,79 +352,65 @@ pub fn solve(
 
         // Gather (0x140b189b4): G[k] = ILB_j[idx[k]] × w16[k] × scale.
         let ne16 = a16(ne);
-        s.gather.clear();
-        s.gather.resize(ne16, [0.0; 4]);
+        self.gather.clear();
+        self.gather.resize(ne16, [0.0; 4]);
         let mut k = 0usize;
-        for (j, inp) in inputs.iter().enumerate() {
+        for (j, inp) in cx.inputs.iter().enumerate() {
             let cnt = u16_at(g, wsc + 2 * j) as usize;
             if let Some(e) = inp {
                 for kk in k..k + cnt {
                     let w = u16_at(g, w16 + 2 * kk) as f32 * GATHER_SCALE;
                     let i = u32_at(g, idx + 4 * kk) as usize;
                     let v = e.get(i).copied().unwrap_or([0.0; 4]);
-                    s.gather[kk] = [w * v[0], w * v[1], w * v[2], w * v[3]];
+                    self.gather[kk] = [w * v[0], w * v[1], w * v[2], w * v[3]];
                 }
             }
             k += cnt;
         }
         // AoS → SoA in groups of 8 (0x140b18e60): even entries' R, G, B,
         // luminance, then the odd entries'.
-        s.soa.clear();
-        s.soa.resize(ne16 * 4, 0.0);
+        self.soa.clear();
         for grp in 0..ne16 / 8 {
             for half in 0..2 {
-                for l in 0..4 {
-                    let e = s.gather[8 * grp + 2 * l + half];
-                    let o = 32 * grp + 16 * half;
-                    s.soa[o + l] = e[0];
-                    s.soa[o + 4 + l] = e[1];
-                    s.soa[o + 8 + l] = e[2];
-                    s.soa[o + 12 + l] = (e[1] * LUM_G + e[0] * LUM_R) + e[2] * LUM_B;
-                }
+                let e: [[f32; 4]; 4] = std::array::from_fn(|l| self.gather[8 * grp + 2 * l + half]);
+                self.soa.push(wide::f32x4::from([e[0][0], e[1][0], e[2][0], e[3][0]]));
+                self.soa.push(wide::f32x4::from([e[0][1], e[1][1], e[2][1], e[3][1]]));
+                self.soa.push(wide::f32x4::from([e[0][2], e[1][2], e[2][2], e[3][2]]));
+                self.soa.push(wide::f32x4::from(e.map(|v| (v[1] * LUM_G + v[0] * LUM_R) + v[2] * LUM_B)));
             }
         }
         let nchunks = ne16 / 16;
         let row_nib = ne.div_ceil(2);
+        let scale = cx.prm.scale;
         for r in 0..na {
             let with_dir = r < nb;
             let nrow = nib + r * row_nib;
             let drow = dirb + r * ne;
-            let mut acc = [[0f32; 4]; 3];
-            let mut dacc = [0f32; 4];
-            for c in 0..nchunks {
-                let mut wq = [[0f32; 4]; 4];
-                for b in 0..8 {
-                    // bytes past the row belong to the next row; they only
-                    // ever weight zero padding
-                    let byte = g.get(nrow + 8 * c + b).copied().unwrap_or(0) as u32;
-                    let (lo, hi) = (byte & 15, byte >> 4);
-                    wq[if b < 4 { 0 } else { 2 }][b & 3] = (lo * lo) as f32;
-                    wq[if b < 4 { 1 } else { 3 }][b & 3] = (hi * hi) as f32;
-                }
-                let sc = &s.soa[64 * c..64 * c + 64];
-                for (q, w) in wq.iter().enumerate() {
-                    let o = 16 * q;
-                    for l in 0..4 {
-                        acc[0][l] += sc[o + l] * w[l];
-                        acc[1][l] += sc[o + 4 + l] * w[l];
-                        acc[2][l] += sc[o + 8 + l] * w[l];
-                    }
-                }
-                if with_dir {
-                    // entries 0,2,4,6 / 1,3,5,7 / 8,10,12,14 / 9,11,13,15
-                    for (q, w) in wq.iter().enumerate() {
-                        let o = 16 * q;
-                        for l in 0..4 {
-                            let e = 16 * c + (q >> 1) * 8 + 2 * l + (q & 1);
-                            let lw = sc[o + 12 + l] * w[l];
-                            let t = if e < ne { &dirs.0[g[drow + e] as usize] } else { &dirs.0[0] };
-                            for (dd, tt) in dacc.iter_mut().zip(t) {
-                                *dd += lw * tt;
-                            }
-                        }
-                    }
-                }
-            }
+            // bytes past the row belong to the next row (or past the
+            // block's end: zero); they only ever weight zero padding
+            let nlen = 8 * nchunks;
+            let nb_bytes: &[u8] = if nrow + nlen <= g.len() {
+                &g[nrow..nrow + nlen]
+            } else {
+                self.pad.clear();
+                self.pad.extend_from_slice(&g[nrow.min(g.len())..]);
+                self.pad.resize(nlen, 0);
+                &self.pad
+            };
+            let (acc, dacc) = if with_dir {
+                let dlen = 16 * nchunks;
+                let db: &[u8] = if drow + dlen <= g.len() {
+                    &g[drow..drow + dlen]
+                } else {
+                    self.dpad.clear();
+                    self.dpad.extend_from_slice(&g[drow.min(g.len())..]);
+                    self.dpad.resize(dlen, 0);
+                    &self.dpad
+                };
+                row_dot::<true>(nb_bytes, db, &self.soa, cx.dirs)
+            } else {
+                row_dot::<false>(nb_bytes, &[], &self.soa, cx.dirs)
+            };
             let x = u16_at(g, xs + 2 * r) as usize;
             let y = u16_at(g, ys + 2 * r) as usize;
             let v = [
@@ -337,10 +418,7 @@ pub fn solve(
                 max(0.0, hsum(acc[1])) * scale,
                 max(0.0, hsum(acc[2])) * scale,
             ];
-            let px = 4 * (y * pitch + x);
-            if px + 4 <= irr.len() {
-                irr[px..px + 4].copy_from_slice(&rgbm(v));
-            }
+            self.pixels.push(((4 * (y * cx.pitch + x)) as u32, rgbm(v)));
             if with_dir {
                 let nn = normals + 4 * r;
                 let n = [
@@ -354,70 +432,106 @@ pub fn solve(
                 let pr = [n[0] * q[0], n[1] * q[1], n[2] * q[2], 0.0 * q[3]];
                 let dot = hsum(pr);
                 let mut wv = (dot + 1.0) * 0.5;
-                if !(prm.min_dir_weight < wv || wv.is_nan()) {
-                    wv = prm.min_dir_weight;
+                if !(cx.prm.min_dir_weight < wv || wv.is_nan()) {
+                    wv = cx.prm.min_dir_weight;
                 }
-                let bi = (y >> 1) * bw + (x >> 1);
-                if bi < nblocks {
-                    s.blocks[bi] = [q[0] * 0.5 + 0.5, q[1] * 0.5 + 0.5, q[2] * 0.5 + 0.5, wv];
-                    s.flags[bi] = 0;
+                let bi = (y >> 1) * cx.bw + (x >> 1);
+                if bi < cx.nblocks {
+                    self.blocks.push((bi as u32, [q[0] * 0.5 + 0.5, q[1] * 0.5 + 0.5, q[2] * 0.5 + 0.5, wv]));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+#[inline]
+fn row_dot<const DIR: bool>(nib: &[u8], dirb: &[u8], soa: &[wide::f32x4], dirs: &DirTable) -> ([[f32; 4]; 3], [f32; 4]) {
+    use wide::{f32x4, i32x4};
+    let lo = i32x4::from([0, 8, 16, 24]);
+    let hi = i32x4::from([4, 12, 20, 28]);
+    let m15 = i32x4::from([15, 15, 15, 15]);
+    let (mut r, mut gr, mut b) = (f32x4::ZERO, f32x4::ZERO, f32x4::ZERO);
+    let mut d = f32x4::ZERO;
+    let nchunks = soa.len() / 16;
+    for c in 0..nchunks {
+        let bytes = &nib[8 * c..8 * c + 8];
+        let sc = &soa[16 * c..16 * c + 16];
+        // W0..W3 = the squared low/high nibbles of bytes 0..3 / 4..7 per
+        // lane (arithmetic shifts: the mask drops the sign bits)
+        let v0 = i32x4::splat(i32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]));
+        let v1 = i32x4::splat(i32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]));
+        let n0 = (v0 >> lo) & m15;
+        let n1 = (v0 >> hi) & m15;
+        let n2 = (v1 >> lo) & m15;
+        let n3 = (v1 >> hi) & m15;
+        let w0 = (n0 * n0).round_float();
+        let w1 = (n1 * n1).round_float();
+        let w2 = (n2 * n2).round_float();
+        let w3 = (n3 * n3).round_float();
+        r = r + sc[0] * w0 + sc[4] * w1 + sc[8] * w2 + sc[12] * w3;
+        gr = gr + sc[1] * w0 + sc[5] * w1 + sc[9] * w2 + sc[13] * w3;
+        b = b + sc[2] * w0 + sc[6] * w1 + sc[10] * w2 + sc[14] * w3;
+        if DIR {
+            let db = &dirb[16 * c..16 * c + 16];
+            let lw = [(sc[3] * w0).to_array(), (sc[7] * w1).to_array(), (sc[11] * w2).to_array(), (sc[15] * w3).to_array()];
+            for (q, lq) in lw.iter().enumerate() {
+                for (l, x) in lq.iter().enumerate() {
+                    let t = &dirs.0[db[(q >> 1) * 8 + 2 * l + (q & 1)] as usize];
+                    d += f32x4::splat(*x) * f32x4::from(*t);
                 }
             }
         }
     }
-    write_directional(&p, &s.flags, &s.blocks, bw, bh, dir, pitch);
-    Ok(())
+    ([r.to_array(), gr.to_array(), b.to_array()], d.to_array())
 }
 
 /// 0x140b17710: each solved 2×2 block's directional value upsampled to its
 /// four texels with weights 9/16, 3/16, 3/16, 1/16 from its neighbours
 /// (missing ones extrapolated), clamped to [0, 1], ×255, truncated.
 fn write_directional(p: &Precomp, flags: &[u8], blocks: &[[f32; 4]], bw: usize, bh: usize, out: &mut [u8], pitch: usize) {
+    use wide::f32x4;
     let nbr = p.neighbours();
     let g = p.g;
-    let add = |a: [f32; 4], b: [f32; 4]| [a[0] + b[0], a[1] + b[1], a[2] + b[2], a[3] + b[3]];
-    let subv = |a: [f32; 4], b: [f32; 4]| [a[0] - b[0], a[1] - b[1], a[2] - b[2], a[3] - b[3]];
-    let mulk = |a: [f32; 4], k: f32| [a[0] * k, a[1] * k, a[2] * k, a[3] * k];
-    let put = |out: &mut [u8], x: usize, y: usize, v: [f32; 4]| {
+    let k255 = f32x4::splat(255.0);
+    let put = |out: &mut [u8], x: usize, y: usize, v: f32x4| {
         let o = 4 * (y * pitch + x);
         if o + 4 > out.len() {
             return;
         }
+        // minps(1, v) then maxps(0, ·): NaN passes through both
+        let m = v.to_array().map(|c| max(0.0, min(1.0, c)));
+        let t = (f32x4::from(m) * k255).to_array();
         for c in 0..4 {
-            let t = max(0.0, min(1.0, v[c])) * 255.0;
-            out[o + c] = cvttss2si64(t) as u8;
+            out[o + c] = cvttss2si64(t[c]) as u8;
         }
     };
+    let (c9, c3, c1) = (f32x4::splat(0.5625), f32x4::splat(0.1875), f32x4::splat(0.0625));
     for by in 0..bh {
         for bx in 0..bw {
             let i = by * bw + bx;
             if flags[i] != 0 {
                 continue;
             }
-            let c = blocks[i];
+            let at = |j: usize| f32x4::from(blocks[j]);
+            let c = at(i);
             let mk = g.get(nbr + i).copied().unwrap_or(0);
-            let at = |j: isize| blocks[j as usize];
-            let ii = i as isize;
-            let bwi = bw as isize;
-            let l = if mk & 1 != 0 { at(ii - 1) } else { c };
-            let r = if mk & 2 != 0 { at(ii + 1) } else { c };
-            let u = if mk & 4 != 0 { at(ii - bwi) } else { c };
-            let dn = if mk & 8 != 0 { at(ii + bwi) } else { c };
-            let ul = if mk & 0x10 != 0 { at(ii - bwi - 1) } else { subv(add(u, l), c) };
-            let dl = if mk & 0x20 != 0 { at(ii + bwi - 1) } else { subv(add(dn, l), c) };
-            let ur = if mk & 0x40 != 0 { at(ii - bwi + 1) } else { subv(add(u, r), c) };
-            let dr = if mk & 0x80 != 0 { at(ii + bwi + 1) } else { subv(add(dn, r), c) };
-            let c9 = mulk(c, 0.5625);
-            let u3 = mulk(u, 0.1875);
-            let l3 = mulk(l, 0.1875);
-            let d3 = mulk(dn, 0.1875);
-            let r3 = mulk(r, 0.1875);
-            let lc = add(l3, c9);
-            let rc = add(r3, c9);
-            put(out, 2 * bx, 2 * by, add(add(u3, lc), mulk(ul, 0.0625)));
-            put(out, 2 * bx, 2 * by + 1, add(add(d3, lc), mulk(dl, 0.0625)));
-            put(out, 2 * bx + 1, 2 * by, add(add(rc, u3), mulk(ur, 0.0625)));
-            put(out, 2 * bx + 1, 2 * by + 1, add(add(rc, d3), mulk(dr, 0.0625)));
+            let l = if mk & 1 != 0 { at(i - 1) } else { c };
+            let r = if mk & 2 != 0 { at(i + 1) } else { c };
+            let u = if mk & 4 != 0 { at(i - bw) } else { c };
+            let dn = if mk & 8 != 0 { at(i + bw) } else { c };
+            let ul = if mk & 0x10 != 0 { at(i - bw - 1) } else { (u + l) - c };
+            let dl = if mk & 0x20 != 0 { at(i + bw - 1) } else { (dn + l) - c };
+            let ur = if mk & 0x40 != 0 { at(i - bw + 1) } else { (u + r) - c };
+            let dr = if mk & 0x80 != 0 { at(i + bw + 1) } else { (dn + r) - c };
+            let cc = c * c9;
+            let (u3, l3, d3, r3) = (u * c3, l * c3, dn * c3, r * c3);
+            let lc = l3 + cc;
+            let rc = r3 + cc;
+            put(out, 2 * bx, 2 * by, (u3 + lc) + ul * c1);
+            put(out, 2 * bx, 2 * by + 1, (d3 + lc) + dl * c1);
+            put(out, 2 * bx + 1, 2 * by, (rc + u3) + ur * c1);
+            put(out, 2 * bx + 1, 2 * by + 1, (rc + d3) + dr * c1);
         }
     }
 }
