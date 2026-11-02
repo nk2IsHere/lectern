@@ -10,9 +10,9 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 
 - `packages/mcsm_lua` — Lua 5.2.3 as GameApp.exe builds it: float32 numbers, the 5.2.3 VM, threads, `ltable.c` hash layout, the chunk codec, profiles `LuaProfile.stock` and `LuaProfile.gameApp`.
 - `packages/mcsm_lua_native` — stock Lua 5.2.3 configured like the exe, compiled in a Rust crate (`native/`), exposed as `NativeLuaCompiler` for text chunks.
-- `packages/mcsm_flow` — the flow model (one JSON file per dlog, 16 node kinds) and `DlgManager`, the dialog executor.
-- `packages/mcsm_chore` — `ChoreEngine`: chore playback, mixers, nested chores, look-at solving, skeleton pose values, texture values, events.
-- `packages/mcsm_runtime` — `Runtime` over the chore engine: scheduler, `PropertyView`s and the property store, `AgentWorld` (world model), `CameraDirector`, `IdleManager`, the event log; `d1.dart` is the old D1 driver, kept as a test harness.
+- `packages/mcsm_flow` — the flow model (one JSON file per dlog, 16 node kinds) and `DlgManager`, the dialog executor; the node kinds are in `exec/nodes/`.
+- `packages/mcsm_chore` — `ChoreEngine`: chore playback, mixers, nested chores, look-at solving, skeleton pose values, texture values, events; `lib/src/` holds `model/` (chore data, curves, symbols), `clip/` (clips, poses, mirroring), `mix/` (the mixers, Location Info, look-at, walk paths), `engine/` (the engine, chore instances, controllers) and `slice/` (the slice index, snapshot codecs).
+- `packages/mcsm_runtime` — `Runtime` over the chore engine: scheduler, `PropertyView`s and the property store, `AgentWorld` (world model), `CameraDirector`, `IdleManager`, the event log; `lib/src/` holds `props/`, `world/` and `core/`; `d1.dart` is the old D1 driver, kept as a test harness.
 - `packages/mcsm_game` — `GameSession`, the exe's frame over everything above: `session*.dart` (boot, frame, chores, agents, resources, state, Lua context), `api/` (engine bindings by area), input, walk boxes and pathing, walk animator, nav cams, triggers, styles, Text2, subtitles, the autopilot, pads, the user store, the event log, recordings and snapshots.
 - `packages/mcsm_game/lib/src/season.dart` — `GameSeason`.
 - `packages/mcsm_snap` — the identity-keeping object-graph writer and reader that snapshots use.

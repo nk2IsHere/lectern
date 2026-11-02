@@ -1,7 +1,7 @@
 # Slice directory
 
 A slice is the self-contained, converted closure of one scene or one whole episode: everything the game can load there, in our engine's formats, with a manifest that says where each output came from.
-`mcsm slice` writes it (`tools/mcsm/lib/src/slice_job.dart` with the walk and scene builder in `packages/mcsm_convert/lib/src/slice/`); `packages/mcsm_runtime/lib/src/runtime.dart`, `packages/mcsm_game` and `apps/mcsm_player` read it.
+`mcsm slice` writes it (`tools/mcsm/lib/src/slice_job.dart` with the walk and scene builder in `packages/mcsm_convert/lib/src/slice/`); `packages/mcsm_runtime/lib/src/core/runtime.dart`, `packages/mcsm_game` and `apps/mcsm_player` read it.
 How the walk finds files and how to run it is in [pipeline](../../areas/pipeline.md) "Slicing"; dialog flows are described in [flow](flow.md).
 
 ## Location and name
