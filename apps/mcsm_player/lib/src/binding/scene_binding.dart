@@ -8,131 +8,14 @@ import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show Log;
 import 'package:vector_math/vector_math.dart';
 
+part 'binding_agents.dart';
+part 'binding_facing.dart';
+part 'binding_joints.dart';
+part 'binding_shared_poses.dart';
+part 'scene_binding_types.dart';
+
 /// A property read for the binding (the runtime's property overlay).
 typedef PropertyLookup = Object? Function(String agent, String key);
-
-class _AgentNodes {
-  _AgentNodes(this.node);
-  final Node node;
-  final joints = <String, Node>{};
-  final scales = <String, Vector3>{};
-
-  /// [joints], [scales] and the write records by joint index of a packed
-  /// pose's skeleton ([packedKeys]).
-  PoseKeys? packedKeys;
-  List<Node?> packedNodes = const [];
-  List<Vector3?> packedScales = const [];
-  List<_JointWrite?> packedWrites = const [];
-
-  /// Mesh nodes with their visibility key: (node, name, hash).
-  final meshKeys = <(Node, String, String)>[];
-
-  /// The agent's mesh nodes by lower-cased mesh stem (`<agent>/<stem>`), and
-  /// whether it has alternates its "D3D Mesh" switches between (SP4f).
-  final meshByStem = <String, Node>{};
-  bool hasAltMeshes = false;
-
-  /// The "D3D Mesh" stem shown instead of the meshes as loaded ("" none).
-  String? shownMesh;
-
-  /// Each drawable's visibility as the .fscene loaded it.
-  final loaded = <Node, bool>{};
-
-  /// The agent's own drawables (mesh nodes and leaves of its subtree, not
-  /// attached agents'): `Runtime: Visible` hides these, never the node (the
-  /// exe's visibility is per agent; attached agents draw on).
-  final drawables = <Node>[];
-  bool visible = true;
-
-  /// The render scale and the unscaled local transforms of the agent's own
-  /// direct child nodes it applies to.
-  Vector3 renderScale = Vector3(1, 1, 1);
-  final base = <Node, Matrix4>{};
-
-  /// The source agent this agent shares a skeleton with and their joint
-  /// pairs by name (SceneBinding._copySharedPoses), kept per source.
-  (_AgentNodes, List<_SharePair>)? sharePairs;
-
-  /// The joint nodes [sharePairs]' copy writes (pairs without a mesh on
-  /// either side): while the share holds, the copy overwrites whatever the
-  /// agent's own pose wrote there.
-  Set<Node> shareCovered = const {};
-
-  /// Each joint node's local transform as the rig loaded it: the skeleton's
-  /// rest pose (the GLB's node TRS), and the rest globals built from it in
-  /// the agent's frame.
-  final rest = <Node, Matrix4>{};
-  final _restGlobal = <Node, Matrix4>{};
-
-  /// [n]'s rest transform in the agent's frame: its rest local through its
-  /// joint parents' (a root joint's parent is the agent node).
-  Matrix4 restGlobal(Node n) {
-    final cached = _restGlobal[n];
-    if (cached != null) return cached;
-    final local = rest[n] ?? n.localTransform;
-    final p = n.parent;
-    final g = p != null && !identical(p, node) && rest.containsKey(p)
-        ? restGlobal(p) * local
-        : local.clone();
-    return _restGlobal[n] = g;
-  }
-
-  Matrix4 scaled(Matrix4 m) =>
-      renderScale.x == 1 && renderScale.y == 1 && renderScale.z == 1
-      ? m
-      : Matrix4.diagonal3(renderScale) * m;
-}
-
-/// A sharer's joint and the source's of the same name, with the rest
-/// correction between the two skeletons (SceneBinding._copySharedPoses):
-/// [correction] = R_src⁻¹ · R_sharer (rest globals in each agent's frame)
-/// and the inverse of the joint parent's, null where the rests are equal.
-final class _SharePair {
-  _SharePair(this.sharer, this.source, this.correction, this.parentInverse);
-  final Node sharer, source;
-  final Matrix4? correction, parentInverse;
-}
-
-/// A joint node's last write ([SceneBinding.apply]): the value (rotation
-/// x, y, z, w, translation x, y, z) and a copy of the matrix written, plus
-/// the matrix the binding put on the node, rewritten in place while the node
-/// still holds it.
-final class _JointWrite {
-  final value = Float32List(7);
-  bool valid = false;
-  final written = Matrix4.zero();
-  Matrix4? own;
-
-  /// A root joint's unscaled matrix this binding put in the agent's `base`
-  /// map, rewritten in place while the map still holds it.
-  Matrix4? base;
-
-  /// Whether [v] equals the value last written (as `==` on its components).
-  bool holds(JointValue v) {
-    if (!valid) return false;
-    final q = v.rotation, t = v.translation;
-    return value[4] == t.x &&
-        value[5] == t.y &&
-        value[6] == t.z &&
-        value[0] == q.x &&
-        value[1] == q.y &&
-        value[2] == q.z &&
-        value[3] == q.w;
-  }
-
-  void hold(JointValue v) {
-    final q = v.rotation, t = v.translation;
-    value
-      ..[0] = q.x
-      ..[1] = q.y
-      ..[2] = q.z
-      ..[3] = q.w
-      ..[4] = t.x
-      ..[5] = t.y
-      ..[6] = t.z;
-    valid = true;
-  }
-}
 
 /// Applies chore output to the composed scene: joint local transforms, the
 /// agent mover, `Runtime: Visible`, `Mesh <stem> - Visible` and the mouth
@@ -237,75 +120,6 @@ class SceneBinding {
 
   void _once(String message) {
     if (_logged.add(message)) log(message);
-  }
-
-  _AgentNodes? _agent(String name) {
-    // A hit without putIfAbsent's capturing closure (perf4: every binding,
-    // the UI hosts' too, looks every agent of the game's states up each
-    // frame).
-    final key = lowerName(name);
-    final hit = _agents[key];
-    if (hit != null || _agents.containsKey(key)) return hit;
-    return _agents[key] = _newAgent(name);
-  }
-
-  _AgentNodes? _newAgent(String name) {
-    final node = _nodes[lowerName(name)];
-    if (node == null) return null;
-    final a = _AgentNodes(node);
-    void walk(Node n) {
-      for (final c in n.children) {
-        // Another agent's node ends the walk; a mesh node that merely
-        // shares its agent's name (a rigid mesh agent) is the agent's own.
-        if (identical(_nodes[lowerName(c.name)], c)) continue;
-        if (c.mesh != null || c.children.isEmpty) a.drawables.add(c);
-        a.joints.putIfAbsent(c.name, () {
-          final t = Vector3.zero(), s = Vector3.zero();
-          c.localTransform.decompose(t, Quaternion.identity(), s);
-          a.scales[c.name] = s;
-          a.rest[c] = c.localTransform.clone();
-          return c;
-        });
-        final prefix = '${node.name}/';
-        if (c.name.startsWith(prefix)) {
-          a.meshByStem[c.name.substring(prefix.length).toLowerCase()] = c;
-          // As loaded: the prop's mesh shows, the alternates are hidden. A
-          // mesh node from a prefab has children, so it isn't one of the
-          // drawables below; without this, going back to the loaded meshes
-          // showed every alternate at once (a struggle's A prompt after a
-          // keyboard struggle drew all ten key and button meshes, 2026-10-24).
-          a.loaded[c] = c.visible;
-          if (c.getComponents<ForeignComponent>().any(
-            (f) => f.spec.type == 'telltale.altMesh',
-          )) {
-            a.hasAltMeshes = true;
-          }
-        }
-        walk(c);
-      }
-    }
-
-    walk(node);
-    // The .fscene's start visibility sits on the agent node: it moves to the
-    // agent's own drawables, so attached agents draw on.
-    for (final d in a.drawables) {
-      _own[d] = d.visible;
-      a.loaded[d] = d.visible;
-    }
-    if (!node.visible) {
-      node.visible = true;
-      a.visible = false;
-      for (final d in a.drawables) {
-        d.visible = false;
-      }
-    }
-    for (final stem in _meshes[lowerName(name)] ?? const <String>[]) {
-      final n = a.joints['${node.name}/$stem'] ?? a.joints[stem];
-      if (n == null) continue;
-      final key = 'Mesh $stem - Visible';
-      a.meshKeys.add((n, key, symbolOf(key)));
-    }
-    return a;
   }
 
   /// An agent the game created at run time, realized as [node] under
@@ -413,129 +227,10 @@ class SceneBinding {
   /// in place (no per-frame objects that outlive the frame).
   final _writes = Expando<_JointWrite>('joint write');
 
-  /// Writes joint value [v] into [n] (its last write [w], if any).
-  _JointWrite _writeJoint(
-    _AgentNodes a,
-    Node n,
-    Vector3 scale,
-    _JointWrite? w,
-    JointValue v,
-  ) {
-    final slot = w ?? (_writes[n] = _JointWrite());
-    if (identical(n.parent, a.node)) {
-      // The unscaled matrix is written in place while the agent's base map
-      // still holds it (perf: a new matrix per root joint each frame; most
-      // rigs hang every joint off the agent node).
-      var m = slot.base;
-      if (m != null && identical(a.base[n], m)) {
-        _setMirrored(m, v, scale);
-      } else {
-        m = slot.base = _mirrored(v, scale);
-        a.base[n] = m;
-      }
-      n.localTransform = a.scaled(m);
-    } else if (slot.own case final own? when identical(n.localTransform, own)) {
-      // The node still holds the matrix this binding gave it: written in
-      // place, then assigned again (the setter marks it stale).
-      _setMirrored(own, v, scale);
-      n.localTransform = own;
-    } else {
-      n.localTransform = slot.own = _mirrored(v, scale);
-    }
-    slot
-      ..hold(v)
-      ..written.setFrom(n.localTransform);
-    jointWrites++;
-    return slot;
-  }
-
-  /// A packed pose (from the sim isolate): the same joints in the same order
-  /// as its map form, but each joint's node, scale and write record are
-  /// looked up once per agent and skeleton, and an unchanged joint is
-  /// compared straight from the packed floats; only a changed one builds a
-  /// [JointValue] (perf: thousands of joints a frame).
-  void _applyPacked(
-    String agent,
-    _AgentNodes a,
-    PackedPose pose,
-    PoseKeys keys, [
-    Set<Node> skip = const {},
-  ]) {
-    if (!identical(a.packedKeys, keys)) {
-      a
-        ..packedKeys = keys
-        ..packedNodes = [for (final j in keys.names) a.joints[j]]
-        ..packedScales = [for (final j in keys.names) a.scales[j]]
-        ..packedWrites = List.filled(keys.names.length, null);
-    }
-    final d = pose.data;
-    final nodes = a.packedNodes, writes = a.packedWrites;
-    final count = d.length ~/ 7;
-    for (var i = 0, o = 0; i < count; i++, o += 7) {
-      final n = nodes[i];
-      if (n == null) {
-        _once('$agent: no joint node ${keys.names[i]}');
-        continue;
-      }
-      // A joint the shared skeleton's copy writes this frame anyway.
-      if (skip.isNotEmpty && skip.contains(n)) continue;
-      final w = writes[i] ??= _writes[n];
-      if (w != null && w.valid) {
-        final h = w.value;
-        if (h[4] == d[o + 4] &&
-            h[5] == d[o + 5] &&
-            h[6] == d[o + 6] &&
-            h[0] == d[o] &&
-            h[1] == d[o + 1] &&
-            h[2] == d[o + 2] &&
-            h[3] == d[o + 3] &&
-            n.localTransform == w.written) {
-          continue;
-        }
-      }
-      // One scratch value for every joint: _writeJoint reads it and keeps
-      // copies (perf: two Float32Lists and three objects per changed joint).
-      final v = _packedValue;
-      v.rotation.setValues(d[o], d[o + 1], d[o + 2], d[o + 3]);
-      v.translation.setValues(d[o + 4], d[o + 5], d[o + 6]);
-      writes[i] = _writeJoint(a, n, a.packedScales[i]!, w, v);
-    }
-  }
-
   /// Joint transforms written so far (diagnostics, tests).
   int jointWrites = 0;
 
-  static final _packedValue = JointValue(
-    Quaternion(0, 0, 0, 1),
-    Vector3.zero(),
-  );
-
   final _seenVersion = <String, int>{};
-
-  /// The joints of [agent] (node set [a]) that [_copySharedPoses] will
-  /// overwrite at the end of this apply, or none when that isn't settled
-  /// yet: the agent shares a skeleton (`Render Share Skeleton With Agent`)
-  /// whose source has a node and pairs here, and its properties didn't
-  /// change since the last apply (so its share can't change in this one).
-  /// Its own pose isn't written there (perf4: ~60 % of TownFairHall's joint
-  /// writes were crowd joints the copy then replaced, each with a new
-  /// matrix); the copy leaves the same values either way.
-  Set<Node> _settledShareCover(
-    String agent,
-    _AgentNodes a,
-    int Function(String agent)? versionOf,
-  ) {
-    if (!_shareScanned || versionOf == null || a.shareCovered.isEmpty) {
-      return const {};
-    }
-    final lower = lowerName(agent);
-    final source = _shareSource[lower];
-    if (source == null) return const {};
-    if (versionOf(agent) != _seenVersion[lower]) return const {};
-    final s = _agent(source), pairs = a.sharePairs;
-    if (s == null || pairs == null || !identical(pairs.$1, s)) return const {};
-    return a.shareCovered;
-  }
 
   /// Whether [agent]'s property version moved since it was last applied.
   /// [key]: the agent's lowerName.
@@ -784,102 +479,8 @@ class SceneBinding {
   final _shareSource = <String, String>{};
   bool _shareScanned = false;
 
-  void _readShare(String agent, PropertyLookup props) {
-    final lower = lowerName(agent);
-    if (props(agent, 'Render Share Skeleton With Agent') case final String s
-        when s.isNotEmpty && lowerName(s) != lower) {
-      _shareSource[lower] = s;
-    } else {
-      _shareSource.remove(lower);
-    }
-  }
-
   /// The matrices this binding gave the sharers' joint nodes.
   final _shareOwn = Expando<Matrix4>('shared joint');
-  static final _shareScratch = Matrix4.zero();
-
-  /// Each sharer's mesh is skinned by the source's skeleton instance, as
-  /// 0x6a8910 does: the mesh's bone palette (0x69ff30, entries of 0x38
-  /// bytes: bone Symbol, box, sphere, vertex count; no bind matrix) finds
-  /// each bone in the source's skeleton by Symbol (0x68d8d0), so a vertex
-  /// moves by the source joint's world times the inverse of the source
-  /// skeleton's rest, at the sharer's own placement. Our rigs skin with the
-  /// sharer's own inverse binds (its skeleton's rest), so each sharer joint
-  /// takes the source joint's transform times R_src⁻¹ · R_sharer (local:
-  /// C_parent⁻¹ · L_src · C): the same skinning matrices. With equal rests
-  /// that is the source's local itself. Ep104's crowd at the beacon shares
-  /// generic skeletons with Gill (GenericMale01), Aiden (GenericMale03) and
-  /// Maya (GenericFemale04), whose eye and lid joints sit 6 cm higher than
-  /// the generics': copied as locals, their lids closed over the eyes and
-  /// the pupils sank behind the face (run 20261025-082517 dumps 13, 14).
-  /// The root joints keep the sharer's own render scale. A source without a
-  /// node here (not in this scene) or without a skeleton leaves the sharer
-  /// on its own pose, as 0x6a84a0 falls back.
-  void _copySharedPoses() {
-    for (final MapEntry(key: sharer, value: source) in _shareSource.entries) {
-      final a = _agent(sharer), s = _agent(source);
-      if (a == null || s == null) continue;
-      // The joints both have by name (an agent's joint map never changes;
-      // perf: a name test and a lookup per joint per frame).
-      var pairs = a.sharePairs;
-      if (pairs == null || !identical(pairs.$1, s)) {
-        final corrections = <Node, Matrix4?>{};
-        final list = <_SharePair>[];
-        // Pre-order (the walk's): a joint's parent comes before it.
-        for (final MapEntry(key: name, value: dn) in a.joints.entries) {
-          if (name.contains('/')) continue;
-          final sn = s.joints[name];
-          if (sn == null) continue;
-          final rs = s.restGlobal(sn), rd = a.restGlobal(dn);
-          final Matrix4? c = _sameMatrix(rs, rd)
-              ? null
-              : (Matrix4.inverted(rs)..multiply(rd));
-          corrections[dn] = c;
-          final pc = identical(dn.parent, a.node)
-              ? null
-              : corrections[dn.parent];
-          list.add(
-            _SharePair(dn, sn, c, pc == null ? null : Matrix4.inverted(pc)),
-          );
-        }
-        pairs = a.sharePairs = (s, list);
-        a.shareCovered = {
-          for (final p in list)
-            if (p.sharer.mesh == null && p.source.mesh == null) p.sharer,
-        };
-      }
-      for (final pair in pairs.$2) {
-        final dn = pair.sharer, sn = pair.source;
-        if (dn.mesh != null || sn.mesh != null) continue;
-        final c = pair.correction, pi = pair.parentInverse;
-        final Matrix4 want;
-        if (identical(dn.parent, a.node) && identical(sn.parent, s.node)) {
-          final src = s.base[sn] ?? sn.localTransform;
-          final m = c == null ? src.clone() : src * c;
-          a.base[dn] = m;
-          want = a.scaled(m);
-        } else if (c == null && pi == null) {
-          want = sn.localTransform;
-        } else {
-          final m = _shareScratch..setFrom(pi ?? sn.localTransform);
-          if (pi != null) m.multiply(sn.localTransform);
-          if (c != null) m.multiply(c);
-          want = m;
-        }
-        if (dn.localTransform == want) continue;
-        final own = _shareOwn[dn] ??= Matrix4.zero();
-        own.setFrom(want);
-        dn.localTransform = own;
-      }
-    }
-  }
-
-  static bool _sameMatrix(Matrix4 a, Matrix4 b) {
-    for (var i = 0; i < 16; i++) {
-      if (a.storage[i] != b.storage[i]) return false;
-    }
-    return true;
-  }
 
   /// A node's own visibility (a mesh key, the alt mesh, the mouth rule),
   /// combined with its agent's when the node is one of its drawables.
@@ -930,29 +531,6 @@ class SceneBinding {
   /// Agents drawn camera facing (lower-cased names; tests).
   Iterable<String> get cameraFacing => _facing.keys;
 
-  void _readCameraFacing(Iterable<String> agents, PropertyLookup props) {
-    for (final agent in agents) {
-      final key = lowerName(agent);
-      final on = props(agent, 'Camera Facing') == true;
-      if (on) {
-        final t = props(agent, 'Camera Facing Type');
-        _facing[key] = switch (t) {
-          {'mCameraFacingType': final num n} => n.toInt(),
-          final num n => n.toInt(),
-          _ => 0,
-        };
-      } else if (_facing.remove(key) != null) {
-        // Back to the agent's own orientation (render scale kept).
-        final a = _agent(agent);
-        if (a == null) continue;
-        for (final c in a.node.children) {
-          if (_agentNames.contains(lowerName(c.name))) continue;
-          if (a.base[c] case final m?) c.localTransform = a.scaled(m);
-        }
-      }
-    }
-  }
-
   /// `Camera Facing` (the mesh draw builder, 0x6ac6ca–0x6ac7d0): the render
   /// object's world matrix becomes Scale · R · T(node world position), the
   /// node's own rotation dropped. Type 0 (the only one Ep101 uses) is
@@ -992,59 +570,5 @@ class SceneBinding {
         c.localTransform = r.multiplied(a.scaled(m));
       }
     }
-  }
-
-  /// `Scene: Location Info`'s handler (0x4ebfa0): the node moves under the
-  /// target agent's root (node [LocationInfo.rootNode] or the agent's own
-  /// Symbol) or the joint whose name or Symbol is the node, else under the
-  /// scene root when unattached; its local transform becomes the info's
-  /// (mirrored) and the Mover restarts there. A target agent that isn't
-  /// there detaches the node to the scene root (0x6d8de0 returns no node,
-  /// 0x4ebfa0 → 0x6b1fd0); one live in another scene host is left alone.
-  bool _reparent(String agent, _AgentNodes a, LocationInfo li) {
-    Node target;
-    if (!li.attached) {
-      target = root;
-    } else if (_agent(li.agent) case final t?) {
-      // 0x6d8de0: the agent's root node, replaced by the skeleton bone whose
-      // Symbol is the node (0x68d8d0) when there is one; a node the skeleton
-      // lacks keeps the root (the mine-cart riders: their carts' skeleton
-      // has no bone of the authored seat Symbol).
-      target = t.node;
-      if (li.node != LocationInfo.rootNode && li.node != symbolOf(li.agent)) {
-        for (final MapEntry(key: name, value: n) in t.joints.entries) {
-          if (name == li.node || symbolOf(name) == li.node) {
-            target = n;
-            break;
-          }
-        }
-      }
-    } else if (_agentLive?.call(li.agent) ?? false) {
-      // Live in another scene host: not this binding's to place.
-      _once('$agent: attach target ${li.agent} not in this scene');
-      return false;
-    } else {
-      _once('$agent: attach target ${li.agent} not found (detached)');
-      target = root;
-    }
-    if (!identical(a.node.parent, target)) {
-      a.node.parent?.remove(a.node);
-      target.add(a.node);
-    }
-    final s = _scaleOf(a.node);
-    // The world model restarted the anchor at the info's transform.
-    final local =
-        _localOf?.call(agent) ??
-        JointValue(
-          Quaternion(
-            li.rotation[0],
-            li.rotation[1],
-            li.rotation[2],
-            li.rotation[3],
-          ),
-          Vector3(li.translation[0], li.translation[1], li.translation[2]),
-        );
-    a.node.localTransform = _mirrored(local, s);
-    return true;
   }
 }
