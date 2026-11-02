@@ -33,7 +33,7 @@ import '../debug/game_info.dart';
 import '../debug/glitch_catcher.dart';
 import '../debug/gpu_stress.dart';
 import '../debug/issue.dart';
-import '../debug/profiler.dart' show UiWork;
+import '../debug/profiler.dart' show FrameProfiler, UiWork;
 import '../debug/review_view.dart';
 import '../debug/saves.dart' show DebugSave, debugSaves;
 import '../debug/window_surface.dart';
@@ -46,8 +46,12 @@ import '../platform/viewport.dart';
 import '../run_trace.dart';
 import '../session/session.dart';
 
+part 'log_overlay.dart';
+part 'panel_dock.dart';
+part 'player_stack.dart';
 part 'realtime_debug.dart';
 part 'realtime_input.dart';
+part 'realtime_tick.dart';
 part 'scene_painter.dart';
 
 /// Real-time mode: the game session at wall-clock time in a window, with
@@ -544,125 +548,7 @@ class _PlayerAppState extends State<PlayerApp>
     final dt = wall;
     final until = widget.until;
     if (s.finished || (until != null && s.runtime.time >= until)) {
-      if (!_reported) {
-        _reported = true;
-        widget.log?.call(
-          'stopped at ${s.runtime.time.toStringAsFixed(2)} s runtime; '
-          'audio consumed ${s.output?.consumed().toStringAsFixed(2) ?? '-'} s; '
-          '${s.runtime.log.lines.where((l) => l['type'] == 'warning').length} warnings',
-        );
-        if (_gaps.isNotEmpty) {
-          final g = [..._gaps]..sort();
-          String pct(double p) =>
-              g[((g.length - 1) * p).round()].toStringAsFixed(1);
-          widget.log?.call(
-            'frame gaps: ${g.length} frames, median ${pct(0.5)} ms, p95 ${pct(0.95)} ms, '
-            'max ${g.last.toStringAsFixed(1)} ms, >40 ms: ${g.where((x) => x > 40).length}',
-          );
-        }
-        if (s.look?.shadows case final sh? when sh.timedFrames > 0) {
-          widget.log?.call(
-            'shadow pass CPU per frame: '
-            '${(sh.timedUs / sh.timedFrames / 1000).toStringAsFixed(2)} ms '
-            '(${sh.casters} casters)',
-          );
-          widget.log?.call(
-            'shadow atlas layouts: ${sh.layouts.join(' → ')} (largest '
-            '${sh.largestTiles} tiles, ${sh.largestTiles * 4} MB)',
-          );
-          widget.log?.call(
-            'occlusion pass with the depth prepass: ${sh.mergedFrames} '
-            'frames; apart: ${sh.mergeMisses}',
-          );
-          if (sh.retainedRecorded > 0) {
-            widget.log?.call(
-              'occlusion draws retained: ${sh.retainedRecorded} recorded, '
-              '${sh.retainedReplayed} replayed',
-            );
-          }
-          if (sh.mapsInstancedDraws + sh.gbufferInstancedDraws > 0) {
-            widget.log?.call(
-              'instanced: shadow maps ${sh.mapsInstancedDraws} draws of '
-              '${sh.mapsInstances} instances, G-buffer '
-              '${sh.gbufferInstancedDraws} draws of ${sh.gbufferInstances}',
-            );
-          }
-        }
-        widget.log?.call(
-          'instanced colour pass: ${TtMeshInstancer.note}, '
-          '${TtMeshInstancer.instance?.draws ?? 0} draws of '
-          '${TtMeshInstancer.instance?.instances ?? 0} TtMesh instances; '
-          'single: ${TtMeshInstancer.instance?.rejected}',
-        );
-        if (JointPool.enabled) {
-          final p = JointPool.instance;
-          widget.log?.call(
-            'joint pool: ${p.claims} claims, ${p.directWrites} direct writes, '
-            '${p.rowUploads} row uploads, ${p.overflows} overflows, '
-            '${p.stale} stale, edge ${p.edge}',
-          );
-        }
-        if (s.look?.glow case final g?
-            when g.overPrepassFrames + g.ownDepthFrames > 0) {
-          widget.log?.call(
-            'glow mask over the depth prepass: ${g.overPrepassFrames} '
-            'frames; with its own depth: ${g.ownDepthFrames}',
-          );
-        }
-        // The render targets held now (flutter_scene P18), largest first.
-        final rt = Surface.debugMemoryReport().entries.toList()
-          ..sort((a, b) => b.value.compareTo(a.value));
-        final total = rt.fold(0, (t, e) => t + e.value);
-        widget.log?.call(
-          'render targets: ${(total / 1048576).toStringAsFixed(0)} MB: '
-          '${[for (final e in rt.take(24)) '${e.key} ${(e.value / 1048576).toStringAsFixed(1)}'].join('; ')}',
-        );
-        if (_gc.enabled) {
-          widget.log?.call('gc pacing: ${_gc.reliefs} reliefs');
-        }
-        if (_catcher case final c?) widget.log?.call(c.summary);
-        widget.log?.call(
-          _limiter?.summary ??
-              'frames waited for the GPU: no limiter (not macOS, or '
-                  'MCSM_GPU_FRAME_GATE=off)',
-        );
-        widget.log?.call(
-          'paced frames (the last image re-presented): '
-          '${s.shownScene.pacedFrameCount} of the shown scene',
-        );
-        if (_windowReader case final r?) {
-          widget.log?.call(
-            'catch: window surfaces taken ${r.taken}, missed ${r.missed}'
-            '${r.note == null ? '' : ' (${r.note})'}',
-          );
-        }
-        widget.log?.call(
-          'held frames with a stale image: ${Surface.staleImages} '
-          '(${Surface.allowStaleImages ? 'shown' : 'not shown'}): '
-          '${[for (final MapEntry(:key, :value) in Surface.staleBySurface.entries) '$key ${value.$1}× (up to ${value.$2} frames old)'].join('; ')}',
-        );
-        widget.log?.call(
-          'gpu write hazards (ring gate ${_ringGate ? 'on' : 'off'}): '
-          '${GpuWriteHazards.total}'
-          '${GpuWriteHazards.counts.isEmpty ? '' : ' ${GpuWriteHazards.counts}'}',
-        );
-        if (s.look case final l? when l.timedFrames > 0) {
-          widget.log?.call(
-            'look update per frame (refresh, lights, solve, apply): '
-            '${[for (final t in l.timing) (t / l.timedFrames / 1000).toStringAsFixed(2)].join(' / ')} ms',
-          );
-        }
-        // A bounded run (--until) closes its window when done.
-        if (until != null) {
-          _trace?.close(s.runtime.log.toJsonLines());
-          final p = widget.debug.profiler;
-          Future.wait([
-            s.close(),
-            if (p != null) p.close(),
-            _frames.stop(),
-          ]).whenComplete(() => exit(0));
-        }
-      }
+      _reportStop(s, until);
       return;
     }
     _busy = true;
@@ -677,28 +563,7 @@ class _PlayerAppState extends State<PlayerApp>
     if (last != null) prof?.set('gap', (us - last) / 1000);
     final sample = widget.debug.beginFrame()..dt = wall;
     final gameDt = widget.debug.dt(dt);
-    // The pad as it is now; the engine's own poll reads it at the frame's
-    // input step (docs/formats/engine-api.md "Game pads").
-    if (widget.pads case final pads?) {
-      // A chosen controller found again each second (by its GUID, else its
-      // name): it may connect after the start, or come back.
-      if (_padChoiceAge-- <= 0) {
-        _padChoiceAge = 60;
-        final d = widget.inputDevice;
-        pads.chosen = d.specific ? d.resolve(pads.devices()) ?? _noPad : null;
-      }
-      final r = pads.read();
-      if (_padFeed.update(r) case final p?) {
-        if (r.connected && _padName != _padFeed.name) {
-          _padName = _padFeed.name;
-          widget.log?.call('game pad: $_padName');
-        } else if (!r.connected && _padName != null) {
-          widget.log?.call('game pad: $_padName went away');
-          _padName = null;
-        }
-        s.sim.post(PadOp(p));
-      }
-    }
+    _readPads(s);
     // A debug pause skips the frame (nothing recorded); the picture stays.
     if (gameDt > 0 && _simError == null) {
       try {
@@ -720,53 +585,9 @@ class _PlayerAppState extends State<PlayerApp>
         _cursorSet(x, y);
       }
     }
-    final traceSw = Stopwatch()..start();
-    if (_trace case final t?) {
-      final fields = s.trace;
-      if (fields != null) {
-        t.tick(
-          t: s.runtime.time,
-          game: fields,
-          wall: wall,
-          dt: dt,
-          audible: audible,
-          windowFocused: _windowFocused,
-          window: (_size.width, _size.height),
-        );
-      }
-      t.maybeWriteEvents(s.runtime.time, s.runtime.log.lines);
-    }
-    prof?.add('trace', traceSw.elapsedMicroseconds / 1000);
+    _traceTick(s, prof, wall: wall, dt: dt, audible: audible);
     final camera = s.apply();
-    if (_autoRecorded < widget.recordFrames.length &&
-        !_frames.recording &&
-        s.runtime.time >= widget.recordFrames[_autoRecorded].at) {
-      _recordFrames(seconds: widget.recordFrames[_autoRecorded++].seconds);
-    }
-    if (widget.reviewAt case final r?
-        when !_autoReviewed && s.runtime.time >= r.at) {
-      _autoReviewed = true;
-      // After this frame paints (so the ring holds it).
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _openReview(autoSave: r.save),
-      );
-    }
-    if (_frames.recording) {
-      _frames.tick(
-        () => lookFrameRecord(
-          t: s.runtime.time,
-          frame: s.view.frame,
-          dt: gameDt,
-          wall: wall,
-          presented: s.presenting,
-          cameraAgent: s.runtime.camera.current?.agent,
-          camera: camera,
-          viewProjection: camera?.getViewTransform(_screen(_size).size),
-          look: s.look,
-        ),
-        checks: () => lookChecks(s.look),
-      );
-    }
+    _autoTools(s, camera, gameDt, wall);
     final tickMs = (_clock.elapsedMicroseconds - tickStart) / 1000;
     // The tick's own work: its wall time less the wait for the sim's frame
     // (a paint that ran meanwhile counted itself).
@@ -775,18 +596,7 @@ class _PlayerAppState extends State<PlayerApp>
     sample.tick = tickMs;
     // Open until the next tick: the paint's sections land in it too.
     widget.debug.endFrame(sample, raster: _raster, keepOpen: true);
-    final lines = s.runtime.log.lines;
-    for (var i = _logSeen; i < lines.length; i++) {
-      final l = lines[i];
-      final kind = '${l['type']}';
-      if (kind == 'sound') continue;
-      widget.debug.trace(
-        (l['t'] as num?)?.toDouble() ?? 0,
-        kind,
-        '${l['text'] ?? l['file'] ?? l['name'] ?? l['what'] ?? ''}',
-      );
-    }
-    _logSeen = lines.length;
+    _traceLog(s);
     _busy = false;
     // A held frame (RenderDelay) is not presented: no repaint, so the
     // previous frame stays on screen as in the exe.
@@ -819,160 +629,8 @@ class _PlayerAppState extends State<PlayerApp>
   @override
   Widget build(BuildContext context) {
     final s = widget.session;
-    // The F3 strip leaves out the high-volume kinds (sounds, visibility
-    // toggles, held frames, footsteps, hitches); events.jsonl keeps them all.
-    final recent = s.runtime.log.lines.reversed
-        .where((l) => !_stripHidden.contains(l['type']))
-        .take(8)
-        .map(
-          (l) =>
-              '${(l['t'] as double).toStringAsFixed(2)} ${l['type']} '
-              '${l['text'] ?? l['name'] ?? l['file'] ?? ''}',
-        )
-        .toList();
-    final scene = Directionality(
-      textDirection: TextDirection.ltr,
-      // The debug texts (the F3 event strip, the hints) sit under no Material:
-      // without a default style Flutter draws them with its fallback style,
-      // the yellow double underline.
-      child: DefaultTextStyle(
-        style: const TextStyle(
-          color: Color(0xFFFFFFFF),
-          fontSize: 12,
-          decoration: TextDecoration.none,
-        ),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              // The scene repaints every frame; its own layer keeps the rest
-              // (the F1 panel) from repainting with it.
-              child: RepaintBoundary(
-                key: _sceneKey,
-                child: CustomPaint(
-                  painter: _ScenePainter(
-                    s.shownScene,
-                    _camera,
-                    held: !s.presenting,
-                    beforeRender: s.beforeRender,
-                    onSize: s.setScreen,
-                    afterRender: s.drawOverlay,
-                    viewportOf: _screen,
-                    onTiming: _section,
-                    onRendered: (scene, paced) {
-                      if (_frames.recording) {
-                        _frames.painted(
-                          scene,
-                          paced: paced,
-                          shadow: () => shadowRecord(s.look),
-                        );
-                      }
-                      // A new frame for the review's history: not a repeat
-                      // (paced, held), nor while paused or reviewing.
-                      final keep =
-                          !paced &&
-                          s.presenting &&
-                          !widget.debug.paused &&
-                          !_reviewing;
-                      _history.painted(
-                        scene,
-                        keep
-                            ? HistoryMeta(
-                                frame: s.view.frame,
-                                time: s.runtime.time,
-                                wall: _clock.elapsedMicroseconds / 1e6,
-                                scene: s.view.bottomScene,
-                                render: _renderFacts(s),
-                              )
-                            : null,
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ),
-            if (_simError case final e?)
-              Positioned.fill(
-                child: Center(
-                  child: Text(
-                    'The game stopped:\n$e',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Color(0xFFFF8080),
-                      fontSize: 16,
-                    ),
-                  ),
-                ),
-              ),
-            if (s.view.sliceEnded case final scene?)
-              Positioned.fill(
-                child: Center(
-                  child: Text(
-                    'End of slice\nThe game opens $scene next, '
-                    'which isn\'t in this slice.',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Color(0xFFFFFFFF),
-                      fontSize: 22,
-                    ),
-                  ),
-                ),
-              ),
-            if (_showLog)
-              Positioned(
-                left: 8,
-                bottom: 8,
-                child: Text(
-                  recent.join('\n'),
-                  style: const TextStyle(
-                    color: Color(0xFFFFFFFF),
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-    final game = Focus(
-      focusNode: _gameFocus,
-      autofocus: true,
-      onKeyEvent: _key,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.none,
-        onExit: (_) {
-          _outside = true;
-          _osCursor.over = false;
-          s.sim.post(const PostOp(0x310, 1));
-        },
-        // Out of the game area: the next in-area event re-bases the drawn
-        // cursor (reentryOffset).
-        onEnter: (_) {
-          _outside = true;
-          _osCursor.over = true;
-        },
-        child: Listener(
-          onPointerDown: (e) {
-            // A click on the game takes the keyboard back from the panel.
-            if (!_gameFocus.hasFocus) _gameFocus.requestFocus();
-            _pointer(e);
-          },
-          onPointerUp: _pointer,
-          onPointerMove: _pointer,
-          onPointerHover: _pointer,
-          onPointerSignal: _pointer,
-          onPointerPanZoomStart: _pointer,
-          onPointerPanZoomUpdate: _pointer,
-          onPointerPanZoomEnd: _pointer,
-          child: LayoutBuilder(
-            builder: (context, c) {
-              _size = c.biggest;
-              _windowSize(_size);
-              return scene;
-            },
-          ),
-        ),
-      ),
-    );
+    final scene = _sceneLayer(s);
+    final game = _gameArea(s, scene);
     final s2 = widget.session;
     return Focus(
       // F1/F12 also while a panel field has the keyboard.
@@ -980,64 +638,21 @@ class _PlayerAppState extends State<PlayerApp>
           _debugKey(e) ? KeyEventResult.handled : KeyEventResult.ignored,
       child: Row(
         children: [
-          Expanded(
-            child: Stack(
-              children: [
-                Positioned.fill(child: game),
-                // A speed other than 1× never goes unnoticed.
-                if (widget.debug.speed != 1)
-                  Positioned(
-                    left: 8,
-                    top: 8,
-                    child: IgnorePointer(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        color: const Color(0xAA000000),
-                        child: Text(
-                          'speed ${widget.debug.speed.toStringAsFixed(widget.debug.speed == widget.debug.speed.roundToDouble() ? 0 : 1)}×',
-                          style: const TextStyle(
-                            color: Color(0xFFFFD54F),
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                if (_reviewing)
-                  Positioned.fill(
-                    child: ReviewView(
-                      history: _history,
-                      openedAt: _reviewOpenedAt,
-                      onSave: _saveIssue,
-                      onClose: _closeReview,
-                      autoSave: _reviewSaves,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (_panel)
-            MouseRegion(
-              cursor: SystemMouseCursors.resizeLeftRight,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onHorizontalDragUpdate: (d) => setState(() {
-                  final most = MediaQuery.sizeOf(context).width - 240;
-                  _panelWidth = (_panelWidth - d.delta.dx)
-                      .clamp(260.0, most < 260 ? 260.0 : most)
-                      .toDouble();
-                }),
-                child: Container(width: 6, color: const Color(0xFF2A2D33)),
-              ),
-            ),
+          Expanded(child: _playerStack(game)),
+          if (_panel) _panelHandle(context),
           if (_panel) SizedBox(width: _panelWidth, child: _panelView(s2)),
         ],
       ),
     );
   }
+
+  /// The panel's left edge dragged: its new width.
+  void _dragPanel(BuildContext context, DragUpdateDetails d) => setState(() {
+    final most = MediaQuery.sizeOf(context).width - 240;
+    _panelWidth = (_panelWidth - d.delta.dx)
+        .clamp(260.0, most < 260 ? 260.0 : most)
+        .toDouble();
+  });
 
   static const _panelPeriodMs = 250;
   Widget? _panelCache;
