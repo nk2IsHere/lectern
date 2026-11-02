@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
+import '../container/container.dart';
 import '../errors.dart';
 import '../hash/crc64.dart';
-import '../container/container.dart';
 import '../io/byte_source.dart';
 import 'meta_header.dart';
 import 'meta_reader.dart';

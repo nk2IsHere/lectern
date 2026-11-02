@@ -2,9 +2,9 @@ import '../game/profile.dart';
 import '../hash/crc64.dart';
 import 'type_name.dart';
 import 'types/extra_type_names.dart';
+import 'types/generated/s1_types.g.dart';
+import 'types/generated/s2_types.g.dart';
 import 'types/member.dart';
-import 'types/s1_types.g.dart';
-import 'types/s2_types.g.dart';
 import 'types/unnamed_types.dart';
 
 const _unblocked = {

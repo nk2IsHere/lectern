@@ -1,4 +1,4 @@
-// Generates lib/src/meta/types/<prefix>_types.g.dart from a local clone of
+// Generates lib/src/meta/types/generated/<prefix>_types.g.dart from a local clone of
 // iMrShadow/TelltaleToolKit (MIT): data/versiondb/global.vdb.json + a per-game list.
 // Usage (from packages/telltale):
 //   dart run tool/gen_meta_types.dart <ttk-dir> <ttk-commit> minecraft-story-mode-2015.vdb.json s1
@@ -216,7 +216,7 @@ void main(List<String> args) {
     ..writeln('// full license text: packages/telltale/THIRD_PARTY_NOTICES.md.')
     ..writeln('// ignore_for_file: lines_longer_than_80_chars')
     ..writeln()
-    ..writeln("import 'member.dart';")
+    ..writeln("import '../member.dart';")
     ..writeln()
     ..writeln('const ${prefix}TypeVersions = <String, int>{');
   for (final n in names) {
@@ -247,7 +247,7 @@ void main(List<String> args) {
   }
   b.writeln('];');
   File(
-    'lib/src/meta/types/${prefix}_types.g.dart',
+    'lib/src/meta/types/generated/${prefix}_types.g.dart',
   ).writeAsStringSync(b.toString());
   stderr.writeln(
     'generated ${names.length} types; missing ${missing.length}: ${missing.toList()..sort()}',

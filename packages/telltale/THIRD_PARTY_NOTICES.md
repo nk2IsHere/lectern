@@ -2,7 +2,7 @@
 
 ## TelltaleToolKit (data only)
 
-`lib/src/meta/types/*_types.g.dart` are generated from the version database of
+`lib/src/meta/types/generated/*_types.g.dart` are generated from the version database of
 [iMrShadow/TelltaleToolKit](https://github.com/iMrShadow/TelltaleToolKit) at commit
 `07447b60c7ce473210b44350bb1d6031ebc14d8d` (`data/versiondb/`). No TelltaleToolKit code is used.
 

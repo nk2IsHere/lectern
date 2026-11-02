@@ -5,7 +5,7 @@
 // full license text: packages/telltale/THIRD_PARTY_NOTICES.md.
 // ignore_for_file: lines_longer_than_80_chars
 
-import 'member.dart';
+import '../member.dart';
 
 const s1TypeVersions = <String, int>{
   'ActingOverridablePropOwner': 0x60e8ea18,

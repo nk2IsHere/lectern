@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:telltale/telltale.dart';
-import 'package:telltale/src/meta/types/s2_types.g.dart';
+import 'package:telltale/src/meta/types/generated/s2_types.g.dart';
 import 'package:telltale/src/meta/types/extra_type_names.dart';
 
 void main(List<String> args) {

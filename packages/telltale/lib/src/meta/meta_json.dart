@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import '../hash/crc64.dart';
 import 'codecs.dart' show EventEntry, EventValue;
-import 'symbol_names.dart';
 import 'meta_file.dart';
+import 'symbol_names.dart';
 import 'value.dart';
 
 Object? _num(double d) =>
