@@ -465,6 +465,20 @@ class JointOps extends MixOps<JointValue> {
     if (q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w < 1e-20) {
       return out..setValues(0, 0, 0, 1);
     }
+    // A rotation with no vector part is no rotation: the exe's slerp from
+    // the identity of (0, 0, 0, w) (0x675830) stays on the w axis whatever
+    // |w|. Such a w comes from a key segment between a zero key and the
+    // identity, e.g. cam_camCutscene_driveSlow_add's 1.4667 → 1.5 →
+    // 1.5333 → 1.5667 s (linear segments slerp (0, 0, 0, 0) to the identity
+    // unnormalised, 0x5bdde0). The axis below divided a zero vector by
+    // sin(half) and the angle 2·acos(w) gave (0, 0, 0, cos(…)), a scaled
+    // quaternion that turned the camera ~2° for the frames in those
+    // windows: Ep108 palace cs_collateralPrisoners_7 shook at 20.18–20.21
+    // and 20.25–20.28 s where the exe's camera stays smooth [ORACLE
+    // 2026-11-02, Wine, ep108a] (run 20261101-195923 dump 14).
+    if (q.x * q.x + q.y * q.y + q.z * q.z < 1e-20) {
+      return out..setValues(0, 0, 0, 1);
+    }
     final neg = q.w < 0;
     final rx = neg ? -q.x : q.x, ry = neg ? -q.y : q.y;
     final rz = neg ? -q.z : q.z, rw = neg ? -q.w : q.w;
