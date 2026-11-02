@@ -55,6 +55,10 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:telltale/telltale.dart';
 
+import 'episode_check/files.dart';
+import 'episode_check/probe.dart';
+import 'episode_check/report.dart';
+
 Future<void> main(List<String> args) async {
   String? opt(String k) => [
     for (final a in args)
@@ -76,7 +80,7 @@ Future<void> main(List<String> args) async {
       : 'Minecraft$number';
   // Episode 1xx is S1's, 2xx S2's.
   final season = 's${number ~/ 100}';
-  final repo = _repoRoot();
+  final repo = repoRoot();
   final steps = (opt('only') ?? 'slice,audio,boot,census,menu,newgame')
       .split(',')
       .toSet();
@@ -148,13 +152,13 @@ Future<void> main(List<String> args) async {
   report['slice'] = slice;
   if (!File('$slice/manifest.json').existsSync()) {
     broken.add('no slice at $slice');
-    _write(out, report, broken, check);
+    writeReport(out, report, broken, check);
     exit(1);
   }
-  final manifest = _json('$slice/manifest.json') as Map;
+  final manifest = readJson('$slice/manifest.json') as Map;
   final symbols = {
     for (final MapEntry(:key, :value)
-        in ((_jsonOr('$slice/symbols.json') ?? const {}) as Map).entries)
+        in ((readJsonOr('$slice/symbols.json') ?? const {}) as Map).entries)
       '$key'.toLowerCase(): '$value',
   };
   String keyName(Object? k) => switch (k) {
@@ -193,7 +197,7 @@ Future<void> main(List<String> args) async {
           : '${u['reason']}';
       byReason.update(r, (n) => n + 1, ifAbsent: () => 1);
     }
-    final audit = _jsonOr('$slice/audit.json') as Map?;
+    final audit = readJsonOr('$slice/audit.json') as Map?;
     final failed = [
       for (final a in assets)
         if (a['status'] != 'converted') '${a['source']} (${a['status']})',
@@ -285,7 +289,7 @@ Future<void> main(List<String> args) async {
       'clipGapsByReason': audit?['byReason'],
       'warnings': warnings,
       'failed': failed,
-      'sizeBytes': _size(Directory(slice)),
+      'sizeBytes': dirSize(Directory(slice)),
       'namedByString': named.length,
       'namedMissing': missing,
       'reslice': File('$slice/RESLICE_COMMAND.txt').existsSync()
@@ -306,7 +310,7 @@ Future<void> main(List<String> args) async {
       final empty = <String>[];
       for (final f in particles.listSync().whereType<File>()) {
         if (!f.path.endsWith('.json')) continue;
-        final anims = (_json(f.path) as Map)['animations'] as List? ?? [];
+        final anims = (readJson(f.path) as Map)['animations'] as List? ?? [];
         if (anims.any((a) => (a as Map)['samples'] == null)) {
           empty.add(f.uri.pathSegments.last);
         }
@@ -345,7 +349,7 @@ Future<void> main(List<String> args) async {
     final maps = Directory('$slice/json/soundeventbankmap');
     if (maps.existsSync()) {
       for (final f in maps.listSync().whereType<File>()) {
-        final root = (_json(f.path) as Map)['root'] as Map;
+        final root = (readJson(f.path) as Map)['root'] as Map;
         for (final e in ((root['mBankMap'] as Map)[r'$map'] as List)) {
           for (final b in (e as List)[1] as List) {
             if (!'$b'.endsWith('.strings')) {
@@ -369,7 +373,7 @@ Future<void> main(List<String> args) async {
     for (final b in sliced) {
       final f = File('$slice/audio/banks/$b/bank.json');
       if (!f.existsSync()) continue;
-      for (final e in ((_json(f.path) as Map)['events'] as List? ?? [])) {
+      for (final e in ((readJson(f.path) as Map)['events'] as List? ?? [])) {
         defined.add('${(e as Map)['path']}'.toLowerCase());
       }
     }
@@ -475,7 +479,8 @@ Future<void> main(List<String> args) async {
           if (!other(bank)) continue;
           final f = File('${b.path}/events.json');
           if (!f.existsSync()) continue;
-          for (final e in ((_json(f.path) as Map)['events'] as List? ?? [])) {
+          for (final e
+              in ((readJson(f.path) as Map)['events'] as List? ?? [])) {
             elsewhere.putIfAbsent(
               '${(e as Map)['path']}'.toLowerCase(),
               () => bank,
@@ -504,7 +509,7 @@ Future<void> main(List<String> args) async {
   // --- boot: the set config, the recap, the choice hand-over ---
   if (steps.contains('boot')) {
     say('boot: config, recap, choice hand-over');
-    final config = _jsonOr('$slice/json/prop/$set.prop.json') as Map?;
+    final config = readJsonOr('$slice/json/prop/$set.prop.json') as Map?;
     final local = <String, Object?>{
       for (final p in ((config?['root'] as Map?)?['props'] as List? ?? []))
         keyName((p as Map)['key']): p['value'],
@@ -694,7 +699,7 @@ Future<void> main(List<String> args) async {
 
   // --- menu and new games: episode_probe runs ---
   final empty = File('${out.path}/empty_route.json')..writeAsStringSync('[]');
-  final runs = <_Probe>[];
+  final runs = <Probe>[];
   if (steps.contains('menu')) {
     final s = GameSession(slice, log: (_) {}, timeSeed: fixedTimeSeed);
     final entries = s.debugMenuEntries();
@@ -713,7 +718,7 @@ Future<void> main(List<String> args) async {
       final id =
           '${i.toString().padLeft(2, '0')}_${e.text.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '')}';
       runs.add(
-        _Probe('menu', id, '${e.text} (${e.script})', [
+        Probe('menu', id, '${e.text} (${e.script})', [
           slice,
           empty.path,
           '${out.path}/menu/$id',
@@ -740,7 +745,7 @@ Future<void> main(List<String> args) async {
     report['hints'] = hint;
     for (final c in ['A', 'B']) {
       runs.add(
-        _Probe('newgame', c, 'new game, choices $c', [
+        Probe('newgame', c, 'new game, choices $c', [
           slice,
           empty.path,
           '${out.path}/newgame/$c',
@@ -816,294 +821,7 @@ Future<void> main(List<String> args) async {
     }
   }
   report['finished'] = DateTime.now().toIso8601String();
-  _write(out, report, broken, check);
+  writeReport(out, report, broken, check);
   say('report: ${out.path}/report.md (${broken.length} broken)');
   exit(0);
-}
-
-class _Probe {
-  _Probe(this.kind, this.id, this.label, this.args);
-  final String kind, id, label;
-  final List<String> args;
-  int exitCode = -1, wall = 0;
-  String stdout = '';
-
-  List<String> _lines(String f) {
-    final file = File('${args[2]}/$f');
-    return file.existsSync()
-        ? file.readAsLinesSync().where((l) => l.trim().isNotEmpty).toList()
-        : const [];
-  }
-
-  Map<String, Object?> summary() {
-    final marks = _lines('marks.txt');
-    final log = _lines('log.txt');
-    final problems = _lines('problems.txt');
-    final crashed =
-        exitCode != 0 ||
-        stdout.contains('Unhandled exception') ||
-        !File('${args[2]}/marks.txt').existsSync();
-    // Problems and warnings by their kind (the text before the first name).
-    Map<String, int> kinds(Iterable<String> lines) {
-      final m = <String, int>{};
-      for (final l in lines) {
-        final k = l
-            .replaceAll(
-              RegExp(r'\S+\.(anm|chore|d3dtx|glb|wbox|prop)\b'),
-              '<f>',
-            )
-            .replaceAll(RegExp(r'\b\d+\b'), '<n>')
-            .replaceAll(RegExp(r'\bfor \S+'), 'for <agent>');
-        m.update(k, (n) => n + 1, ifAbsent: () => 1);
-      }
-      return m;
-    }
-
-    return {
-      'id': id,
-      'label': label,
-      'exitCode': exitCode,
-      'wallSeconds': wall,
-      'crashed': crashed,
-      'tail': crashed
-          ? stdout
-                .trim()
-                .split('\n')
-                .reversed
-                .take(3)
-                .toList()
-                .reversed
-                .join(' | ')
-          : null,
-      'opened': [
-        for (final m in marks)
-          if (m.contains(' OPEN ')) m,
-      ],
-      'stops': [
-        for (final m in marks)
-          if (m.contains('STALL') ||
-              m.startsWith('    dlg') ||
-              m.startsWith('end '))
-            m,
-      ],
-      'lastMarks': marks.length > 12 ? marks.sublist(marks.length - 12) : marks,
-      // Where the free-walk driver ran out of ideas: the uses it repeats
-      // since the last progress (a scene, a choice, a resume).
-      'loop': () {
-        final tail = <String>[];
-        for (final m in marks.reversed) {
-          if (m.contains(' OPEN ') ||
-              m.contains(' resumed') ||
-              m.contains(' choice ')) {
-            break;
-          }
-          final u = RegExp(r'freewalk (?:use|pick) (\S+)').firstMatch(m);
-          if (u != null) tail.add(u[1]!);
-        }
-        final set = tail.toSet();
-        return tail.length >= 2 * set.length && set.isNotEmpty
-            ? (set.toList()..sort()).join(', ')
-            : null;
-      }(),
-      'unbound': _lines('unbound.txt'),
-      'scriptErrors': [
-        for (final l in log)
-          if (l.startsWith('ScriptError')) l,
-      ],
-      'missing': [
-        for (final l in log)
-          if (l.contains('not in the slice') ||
-              l.contains('missing') ||
-              l.contains('not found'))
-            l,
-      ],
-      'problemKinds': kinds(problems),
-    };
-  }
-}
-
-void _write(
-  Directory out,
-  Map<String, Object?> report,
-  List<String> broken,
-  List<String> check,
-) {
-  report['broken'] = broken;
-  report['check'] = check;
-  File(
-    '${out.path}/report.json',
-  ).writeAsStringSync(const JsonEncoder.withIndent(' ').convert(report));
-  final md = StringBuffer()
-    ..writeln('# Episode check: ${report['set']}')
-    ..writeln()
-    ..writeln(
-      'Slice: `${report['slice']}`. Started ${report['started']}, '
-      'finished ${report['finished'] ?? '-'}.',
-    )
-    ..writeln()
-    ..writeln('## Broken (${broken.length})')
-    ..writeln();
-  for (final b in broken) {
-    md.writeln('- $b');
-  }
-  if (broken.isEmpty) md.writeln('Nothing.');
-  if (check.isNotEmpty) {
-    md
-      ..writeln()
-      ..writeln('## To check (${check.length})')
-      ..writeln();
-    for (final c in check) {
-      md.writeln('- $c');
-    }
-  }
-  if (report['reslice'] case final Map r) {
-    md
-      ..writeln()
-      ..writeln('## Reslice')
-      ..writeln()
-      ..writeln('${r['summary']} (exit ${r['exitCode']}, ${r['seconds']} s)');
-  }
-  if (report['sliceCheck'] case final Map s) {
-    md
-      ..writeln()
-      ..writeln('## Slice')
-      ..writeln()
-      ..writeln(
-        '- assets: ${s['assets']}, '
-        '${((s['sizeBytes'] as int) / 1e9).toStringAsFixed(1)} GB',
-      )
-      ..writeln('- unresolved ${s['unresolved']}: ${s['unresolvedByReason']}')
-      ..writeln('- clip gaps ${s['clipGaps']}: ${s['clipGapsByReason']}')
-      ..writeln(
-        '- files named by string: ${s['namedByString']}, '
-        'not in the slice: ${(s['namedMissing'] as List).length} '
-        '(episode scripts/dialogs: '
-        '${(s['namedMissing'] as List).where((m) => (m as Map)['episode'] == true).length})',
-      );
-    final ep = [
-      for (final m in (s['namedMissing'] as List).cast<Map>())
-        if (m['episode'] == true) m,
-    ];
-    if (ep.isNotEmpty) {
-      md.writeln(
-        '\n| named by the episode, not in the slice | in install | '
-        'not in this boot | from |\n|---|---|---|---|',
-      );
-      for (final m in ep) {
-        md.writeln(
-          '| ${m['name']} | ${m['inInstall'] ?? '?'} | '
-          '${m['notInBoot']} | ${(m['from'] as List).take(3).join(', ')} |',
-        );
-      }
-    }
-  }
-  if (report['boot'] case final Map b) {
-    md
-      ..writeln()
-      ..writeln('## Boot and hand-over')
-      ..writeln()
-      ..writeln('- config: ${b['config']}')
-      ..writeln(
-        '- first script: ${b['firstScript']}; recap copies: '
-        '${(b['recapCopies'] as List).isEmpty ? 'none' : (b['recapCopies'] as List).join(', ')}',
-      )
-      ..writeln(
-        '- choice logs: ${(b['choiceLogs'] as Map)['want']} '
-        '(missing ${(b['choiceLogs'] as Map)['missing']})',
-      )
-      ..writeln('- choice sets used: ${b['choiceSets']}');
-    final values = (b['values'] as Map).cast<String, Map>();
-    if (values.isNotEmpty) {
-      md.writeln('\n| key | A | B |\n|---|---|---|');
-      for (final MapEntry(:key, :value) in values.entries) {
-        md.writeln('| $key | ${value['A']} | ${value['B']} |');
-      }
-    }
-  }
-  if (report['census'] case final Map c) {
-    md
-      ..writeln()
-      ..writeln('## Unbound names')
-      ..writeln()
-      ..writeln(
-        '${c['unboundReferenced']} unbound names appear in the '
-        'scripts; called by the episode\'s own scripts or dialogs: '
-        '${(c['episode'] as Map).isEmpty ? 'none' : (c['episode'] as Map).keys.join(', ')}.',
-      );
-  }
-  for (final (key, title) in [
-    ('menuRuns', 'Debug-menu entries'),
-    ('newGames', 'New games'),
-  ]) {
-    final list = (report[key] as List?)?.cast<Map>();
-    if (list == null) continue;
-    md
-      ..writeln()
-      ..writeln('## $title')
-      ..writeln();
-    for (final r in list) {
-      final opened = [
-        for (final o in r['opened'] as List)
-          '$o'.replaceAll(RegExp(r' \(wall.*'), '').replaceAll(' OPEN ', ' '),
-      ];
-      md.writeln(
-        '### ${r['label']}${r['crashed'] == true ? ' — CRASHED' : ''}',
-      );
-      md.writeln();
-      md.writeln('- opened: ${opened.join(' → ')}');
-      md.writeln('- stops: ${(r['stops'] as List).join(' / ')}');
-      if ((r['unbound'] as List).isNotEmpty) {
-        md.writeln('- unbound: ${(r['unbound'] as List).join(', ')}');
-      }
-      if ((r['scriptErrors'] as List).isNotEmpty) {
-        md.writeln(
-          '- ScriptErrors: ${(r['scriptErrors'] as List).join(' / ')}',
-        );
-      }
-      if ((r['missing'] as List).isNotEmpty) {
-        md.writeln(
-          '- missing: ${(r['missing'] as List).take(8).join(' / ')}'
-          '${(r['missing'] as List).length > 8 ? ' …' : ''}',
-        );
-      }
-      final kinds = (r['problemKinds'] as Map).entries.toList()
-        ..sort((a, b) => (b.value as int).compareTo(a.value as int));
-      if (kinds.isNotEmpty) {
-        md.writeln(
-          '- problems: ${[for (final k in kinds.take(6)) '${k.key} ×${k.value}'].join('; ')}',
-        );
-      }
-      if (key == 'newGames') {
-        md.writeln('- last marks:\n');
-        for (final m in r['lastMarks'] as List) {
-          md.writeln('      $m');
-        }
-      }
-      md.writeln();
-    }
-  }
-  File('${out.path}/report.md').writeAsStringSync(md.toString());
-}
-
-String _repoRoot() {
-  var d = Directory.current.absolute;
-  while (true) {
-    if (File('${d.path}/tools/mcsm/bin/mcsm.dart').existsSync()) return d.path;
-    final p = d.parent;
-    if (p.path == d.path) {
-      throw StateError('run inside the mcsm repo (a worktree is fine)');
-    }
-    d = p;
-  }
-}
-
-Object? _json(String p) => jsonDecode(File(p).readAsStringSync());
-Object? _jsonOr(String p) => File(p).existsSync() ? _json(p) : null;
-
-int _size(Directory d) {
-  var n = 0;
-  for (final f in d.listSync(recursive: true, followLinks: false)) {
-    if (f is File) n += f.lengthSync();
-  }
-  return n;
 }
