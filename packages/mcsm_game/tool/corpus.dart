@@ -305,8 +305,9 @@ class _State {
       case 'C':
         cam = payload;
       case 'A+':
-        final s = payload.indexOf(' ');
-        agents[payload.substring(0, s)] = payload.substring(s + 1);
+        // A placement is 7 numbers; the agent's name may hold spaces.
+        final (name, placement) = _nameAndTail(payload, 7);
+        agents[name] = placement;
       case 'A-':
         agents.remove(payload);
       case 'P':
@@ -324,6 +325,17 @@ class _State {
 int _frameOf(String line) => int.parse(line.substring(0, line.indexOf(' ')));
 
 List<double> _nums(String s) => [for (final x in s.split(' ')) double.parse(x)];
+
+/// Splits `<name> <n numbers>` where the name may hold spaces (Ep108's
+/// `Ivor_episode 1`): the last [n] space-separated fields are the numbers.
+(String, String) _nameAndTail(String s, int n) {
+  var i = s.length;
+  for (var k = 0; k < n && i > 0; k++) {
+    i = s.lastIndexOf(' ', i - 1);
+    if (i < 0) return ('', s);
+  }
+  return (s.substring(0, i), s.substring(i + 1));
+}
 
 double _dist(List<double> a, List<double> b) {
   final dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
@@ -492,9 +504,11 @@ class _Compare {
 
   String? _camDiff(String a, String b) {
     if (a == '-' || b == '-') return 'camera $b, baseline $a';
-    final sa = a.indexOf(' '), sb = b.indexOf(' ');
-    final na = a.substring(0, sa), nb = b.substring(0, sb);
-    final va = _nums(a.substring(sa + 1)), vb = _nums(b.substring(sb + 1));
+    // A camera line is its name (which may hold spaces), 7 placement
+    // numbers and the fov.
+    final (na, ta) = _nameAndTail(a, 8);
+    final (nb, tb) = _nameAndTail(b, 8);
+    final va = _nums(ta), vb = _nums(tb);
     final dp = _dist(va, vb), dr = _deg(va, vb), df = (va[7] - vb[7]).abs();
     if (na == nb && dp <= tol.camPos && dr <= tol.camDeg && df <= 0.05) {
       return null;
@@ -502,7 +516,7 @@ class _Compare {
     return '${na == nb ? 'camera $nb' : 'camera $nb, baseline $na'}: '
         'moved ${(dp * 100).toStringAsFixed(1)} cm, '
         'turned ${dr.toStringAsFixed(2)}°, fov ${vb[7]} vs ${va[7]}'
-        '\n      now ${b.substring(sb + 1)}\n      base ${a.substring(sa + 1)}';
+        '\n      now $tb\n      base $ta';
   }
 
   String? _agentDiff() {
