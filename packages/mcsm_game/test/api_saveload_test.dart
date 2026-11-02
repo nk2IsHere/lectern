@@ -7,7 +7,7 @@ import 'dart:io';
 import 'package:mcsm_chore/testing.dart' show SliceFixture;
 import 'package:mcsm_flow/mcsm_flow.dart' show SequenceElemState, SequenceState;
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_game/src/resource_sets.dart';
+import 'package:mcsm_game/src/scenes/resource_sets.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:test/test.dart';
 

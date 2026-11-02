@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mcsm_player/src/app/scene_hosts.dart';
+import 'package:mcsm_player/src/app/session/scene_hosts.dart';
 
 /// Episode M0b (Task 4): one host per 3D scene — mounted on the game's
 /// open, built ahead on ScenePreload, disposed when its scene is gone.

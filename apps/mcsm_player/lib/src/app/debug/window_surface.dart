@@ -15,7 +15,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import '../objc.dart';
+import '../platform/objc.dart';
 
 /// Takes the window's shown surface each UI frame and reads it on a worker.
 class WindowSurfaceReader {

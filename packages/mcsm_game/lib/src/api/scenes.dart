@@ -3,8 +3,8 @@
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
-import '../scenes.dart';
-import '../session.dart';
+import '../scenes/scenes.dart';
+import '../session/session.dart';
 
 /// `SceneOpen`, `SceneAdd`, `SceneRemove`, the scene queries,
 /// `SceneAddOnCameraChangeCallback`, `EngineAddOnAgentSetupCallback`,

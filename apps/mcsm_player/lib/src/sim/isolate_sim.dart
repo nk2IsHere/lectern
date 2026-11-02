@@ -13,9 +13,9 @@ import 'package:mcsm_audio_out/mcsm_audio_out.dart' show RemoteAudioSink;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
 
-import '../app/args.dart';
 import '../app/debug/fast_forward.dart';
 import '../app/debug/game_info.dart';
+import '../app/launch/args.dart';
 import 'sim_client.dart';
 import 'sim_host.dart';
 

@@ -5,7 +5,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
-import '../session.dart';
+import '../session/session.dart';
 import 'game_view.dart';
 
 String _jv(JointValue? v) =>

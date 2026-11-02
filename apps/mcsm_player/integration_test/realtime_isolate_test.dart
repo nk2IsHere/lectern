@@ -8,11 +8,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:mcsm_game/mcsm_game.dart' show LogOp;
 import 'package:mcsm_paths/mcsm_paths.dart';
-import 'package:mcsm_player/src/app/args.dart';
 import 'package:mcsm_player/src/app/debug/debug_panel.dart';
-import 'package:mcsm_player/src/app/launcher.dart';
+import 'package:mcsm_player/src/app/launch/args.dart';
+import 'package:mcsm_player/src/app/launch/launcher.dart';
 import 'package:mcsm_player/src/app/player_host.dart';
-import 'package:mcsm_player/src/app/realtime_mode.dart';
+import 'package:mcsm_player/src/app/realtime/realtime_mode.dart';
 import 'package:mcsm_player/src/sim/isolate_sim.dart';
 
 final _slice =

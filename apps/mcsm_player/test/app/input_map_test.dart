@@ -1,7 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mcsm_player/src/app/input_map.dart';
+import 'package:mcsm_player/src/app/platform/input_map.dart';
 
 void main() {
   test('Flutter keys map to Windows VKs (REPORT-input Q2)', () {

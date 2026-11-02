@@ -12,15 +12,15 @@ import 'package:mcsm_game/mcsm_game.dart'
 import 'package:mcsm_pad/mcsm_pad.dart' show HostPads;
 import 'package:mcsm_paths/mcsm_paths.dart';
 
-import 'args.dart';
 import 'debug/debug_state.dart';
 import 'debug/fast_forward.dart';
 import 'debug/profiler.dart';
 import 'debug/saves.dart';
-import 'launcher.dart';
-import 'launcher_settings.dart';
-import 'realtime_mode.dart';
-import 'session.dart';
+import 'launch/args.dart';
+import 'launch/launcher.dart';
+import 'launch/launcher_settings.dart';
+import 'realtime/realtime_mode.dart';
+import 'session/session.dart';
 
 class PlayerHost extends StatefulWidget {
   const PlayerHost(this.args, {super.key, required this.log});

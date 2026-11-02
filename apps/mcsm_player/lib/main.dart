@@ -3,20 +3,20 @@ import 'dart:io';
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
-// ignore: implementation_imports
-import 'package:flutter_scene/src/surface.dart' show Surface;
 import 'package:flutter_scene/fscene.dart' show ResourceRealizer;
 import 'package:flutter_scene/scene.dart' show JointPool;
+// ignore: implementation_imports
+import 'package:flutter_scene/src/surface.dart' show Surface;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart'
     show TtGlow, TtShadows, TtMeshInstancer, AgentBounds, displayPassthrough;
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart'
     show FileAssetBundle, onMissingGlb;
 
-import 'src/app/args.dart';
 import 'src/app/capture_mode.dart';
-import 'src/app/debug/gpu_bench.dart';
 import 'src/app/debug/draw_census.dart';
+import 'src/app/debug/gpu_bench.dart';
 import 'src/app/debug/gpu_pass_log.dart';
+import 'src/app/launch/args.dart';
 import 'src/app/player_host.dart';
 
 // print, not debugPrint: throttled lines are lost at exit().

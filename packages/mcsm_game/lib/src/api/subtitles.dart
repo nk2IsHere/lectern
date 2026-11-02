@@ -3,8 +3,8 @@ import 'package:mcsm_flow/mcsm_flow.dart' show stripDirections;
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
-import '../session.dart';
-import '../subtitles.dart';
+import '../session/session.dart';
+import '../ui/subtitles.dart';
 
 /// The `SubtitleSet*Callback` setters (each replaces its slot with the
 /// global resolved now) and the getters.

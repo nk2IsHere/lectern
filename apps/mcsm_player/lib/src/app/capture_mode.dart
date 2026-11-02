@@ -2,14 +2,14 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter_scene/scene.dart';
-import 'package:mcsm_look_scene/mcsm_look_scene.dart' show AgentBounds;
 import 'package:mcsm_game/mcsm_game.dart' show WindowOp;
+import 'package:mcsm_look_scene/mcsm_look_scene.dart' show AgentBounds;
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
 
-import 'args.dart';
 import 'debug/fast_forward.dart';
-import 'session.dart';
-import 'viewport.dart';
+import 'launch/args.dart';
+import 'platform/viewport.dart';
+import 'session/session.dart';
 
 /// Plays the D1 target on a fixed 1/60 s step and writes `frame_<t>.png` at
 /// each `--at` time plus `events.jsonl` into the capture directory.

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_player/src/app/args.dart';
+import 'package:mcsm_player/src/app/launch/args.dart';
 import 'package:mcsm_player/src/sim/sim_host.dart';
 
 /// A run's time() seed (lua-runtime.md "The all-zero state"): the exe's

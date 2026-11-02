@@ -1,6 +1,6 @@
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mcsm_player/src/app/viewport.dart';
+import 'package:mcsm_player/src/app/platform/viewport.dart';
 
 void main() {
   const a169 = 16 / 9;

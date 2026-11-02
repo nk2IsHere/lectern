@@ -1,15 +1,14 @@
 // The Dlg* bindings over the flow executor, Game Logic and RulesExecute
 // (REPORT-api-dialog §A, §B, §D; REPORT-rules Q2, Q3, Q6; REPORT-engine Q2).
-import 'package:mcsm_snap/mcsm_snap.dart';
-
 import 'package:mcsm_flow/mcsm_flow.dart' hide f32;
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_snap/mcsm_snap.dart';
 
 import '../lua/objects.dart';
 import '../lua/script_manager.dart';
 import '../lua/script_thread.dart';
-import '../session.dart';
-import '../session_flow_host.dart';
+import '../session/session.dart';
+import '../session/session_flow_host.dart';
 
 /// The class names node and child Symbols carry (ToolDialog.lua's keys).
 String _className(FlowDoc d, int id) {

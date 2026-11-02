@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mcsm_player/src/app/args.dart';
+import 'package:mcsm_player/src/app/launch/args.dart';
 
 void main() {
   test(

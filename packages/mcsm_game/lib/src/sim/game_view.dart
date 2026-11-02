@@ -6,8 +6,8 @@
 import 'package:mcsm_look/mcsm_look.dart' show FinalAntiAliasing;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
-import '../overlay.dart';
-import '../session.dart' show CursorLook, TextureOverrides;
+import '../session/session.dart' show CursorLook, TextureOverrides;
+import '../ui/overlay.dart';
 import 'frame.dart';
 import 'packed_pose.dart';
 

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mcsm_player/src/app/os_cursor.dart';
+import 'package:mcsm_player/src/app/platform/os_cursor.dart';
 
 /// A stand-in for the runner's NSCursor hide/unhide count: hide pushes,
 /// unhide pops, and an unhide without a hide is an error (NSCursor's calls

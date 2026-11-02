@@ -1,5 +1,5 @@
 // Frame and time bindings (REPORT-engine Q1, REPORT-api-engine §D).
-import '../session.dart';
+import '../session/session.dart';
 
 /// `GetFrameNumber`/`EngineGetFrameNumber`, `GetTotalTime`,
 /// `SetDoPostUpdateScriptCall`.

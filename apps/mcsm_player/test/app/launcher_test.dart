@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_game/mcsm_game.dart' show DebugMenuEntry;
 import 'package:mcsm_player/src/app/debug/saves.dart';
-import 'package:mcsm_player/src/app/launcher.dart';
+import 'package:mcsm_player/src/app/launch/launcher.dart';
 
 void main() {
   testWidgets('the launcher: new game, continue, a game save, a debug save '

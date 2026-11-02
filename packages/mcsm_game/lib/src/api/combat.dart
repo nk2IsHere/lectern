@@ -6,16 +6,15 @@
 // pushes.
 import 'dart:math' as math;
 
-import 'package:mcsm_snap/mcsm_snap.dart';
-
-import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_chore/mcsm_chore.dart' show Control, Trs;
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_math/libm.dart' as libm;
+import 'package:mcsm_snap/mcsm_snap.dart';
 
 import '../lua/objects.dart';
-import '../math3d.dart';
-import '../scenes.dart';
-import '../session.dart';
+import '../scenes/scenes.dart';
+import '../session/session.dart';
+import '../util/math3d.dart';
 import 'chores.dart' show choreFileOf;
 import 'math.dart' show luaToVec;
 import 'rest.dart' show screenFocal;

@@ -1,15 +1,15 @@
 // Walk boxes and pathing (REPORT-api-rest D6, REPORT-freewalk Q1/Q2).
 
-import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_math/libm.dart' as libm;
 
 import '../lua/objects.dart';
-import '../math3d.dart';
-import '../path_mover.dart';
-import '../scenes.dart';
+import '../scenes/scenes.dart';
+import '../session/session.dart';
+import '../util/math3d.dart';
+import '../walk/path_mover.dart';
+import '../walk/walk_boxes.dart';
 import 'chores.dart' show waitOnController;
-import '../session.dart';
-import '../walk_boxes.dart';
 import 'math.dart' show luaToVec;
 import 'selectable.dart' show selectableBox;
 

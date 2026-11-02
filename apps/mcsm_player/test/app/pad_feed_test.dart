@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_game/mcsm_game.dart' show PadState;
 import 'package:mcsm_pad/mcsm_pad.dart';
-import 'package:mcsm_player/src/app/input_map.dart';
+import 'package:mcsm_player/src/app/platform/input_map.dart';
 
 void main() {
   test('no pad: nothing is sent, so the game never sees one', () {

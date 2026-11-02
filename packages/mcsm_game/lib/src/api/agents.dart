@@ -1,10 +1,10 @@
 // Agent and camera bindings (REPORT-api-engine §A, §B, §D).
 
 import '../lua/objects.dart';
-import '../math3d.dart';
+import '../scenes/scenes.dart';
+import '../session/session.dart';
+import '../util/math3d.dart';
 import 'math.dart';
-import '../scenes.dart';
-import '../session.dart';
 
 final _visible = symbolOfLua('Runtime: Visible');
 final _location = symbolOfLua('Scene: Location Info');

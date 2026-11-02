@@ -10,7 +10,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
-import 'package:mcsm_player/src/app/args.dart';
+import 'package:mcsm_player/src/app/launch/args.dart';
 import 'package:mcsm_player/src/sim/sim_client.dart';
 import 'package:mcsm_player/src/sim/sim_host.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show SliceIndex;

@@ -1,0 +1,595 @@
+// Walk boxes (class WalkBoxes) and their queries, as GameApp.exe runs them
+// (REPORT-freewalk Q1): closest-in-tri 0x6c1c60, FindTri 0x6c56a0, nearest
+// and the down-ray 0x6c50b0/0x6c4bd0, the path build 0x6c65b0 (portal A*
+// with equal-f nodes dropped, then a line-of-sight prune, not a funnel) and
+// SampleAtDist 0x6e8ed0. Positions are world space.
+import 'dart:math' as math;
+
+import 'package:mcsm_snap/mcsm_snap.dart';
+
+import '../util/math3d.dart' show Quat, Vec;
+
+const _epsIn = 1e-5; // 0xc46dac
+const _slopeMax = 0.009999; // 0xc4c0e0
+
+double _dot(Vec a, Vec b) => a.x * b.x + a.y * b.y + a.z * b.z;
+Vec _sub(Vec a, Vec b) => Vec(a.x - b.x, a.y - b.y, a.z - b.z);
+Vec _add(Vec a, Vec b) => Vec(a.x + b.x, a.y + b.y, a.z + b.z);
+Vec _mul(Vec a, double s) => Vec(a.x * s, a.y * s, a.z * s);
+Vec _cross(Vec a, Vec b) =>
+    Vec(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+double _len(Vec a) => math.sqrt(_dot(a, a));
+
+Vec _segClosest(Vec a, Vec b, Vec p) {
+  final d = _sub(b, a), dd = _dot(d, d);
+  if (dd == 0) return a;
+  final t = (_dot(_sub(p, a), d) / dd).clamp(0.0, 1.0);
+  return _add(a, _mul(d, t));
+}
+
+/// 0x9b7490: the point on [a0, a1] closest to the segment [b0, b1].
+Vec _segSegClosestOnFirst(Vec a0, Vec a1, Vec b0, Vec b1) {
+  final d1 = _sub(a1, a0), d2 = _sub(b1, b0), c = _cross(d1, d2);
+  final cc = _dot(c, c), r = _sub(b0, a0);
+  final t = cc != 0 ? _dot(_cross(r, d2), c) / cc : double.nan;
+  final s = cc != 0 ? _dot(_cross(r, d1), c) / cc : double.nan;
+  var out = t >= 1
+      ? a1
+      : t > 0
+      ? _add(a0, _mul(d1, t))
+      : a0;
+  if (!(s < 1) || !(s > 0)) {
+    final p = s >= 1 ? b1 : b0;
+    final u = _dot(p, d1) - _dot(a0, d1), dd = _dot(d1, d1);
+    out = u >= dd
+        ? a1
+        : u > 0
+        ? _add(a0, _mul(d1, u / dd))
+        : a0;
+  }
+  return out;
+}
+
+class _Tri {
+  _Tri(
+    this.v,
+    this.n,
+    this.flags,
+    this.off,
+    this.scale,
+    this.dest, {
+    this.material = 1,
+  });
+  final List<int> v;
+
+  /// The tri's `mFootstepMaterial` (SoundFootsteps::EnumMaterial, the first
+  /// field of the 0x8c-byte tri; 1 = default).
+  final int material;
+  final Vec n;
+  int flags;
+  final List<Vec> off;
+  final List<double> scale;
+  final List<int> dest;
+}
+
+/// A path: its segments start → end, each with the tri it crosses.
+class WalkPath {
+  WalkPath(this.segments, this.start, this.end);
+  final List<(Vec, Vec, int)> segments;
+
+  /// The (possibly snapped) requested start and end.
+  final Vec start, end;
+
+  double get length => segments.fold(0.0, (s, e) => s + _len(_sub(e.$2, e.$1)));
+
+  /// The tris the path crosses.
+  Set<int> get tris => {for (final s in segments) s.$3};
+
+  /// SampleAtDist (0x6e8ed0): along the segments, clamped; past the end the
+  /// last point.
+  Vec sample(double d) {
+    if (segments.isEmpty) return end;
+    for (final (a, b, _) in segments) {
+      final l = _len(_sub(b, a));
+      if (d - l > -1e-6) {
+        d -= l;
+        continue;
+      }
+      final t = l == 0 ? 0.0 : (d / l).clamp(0.0, 1.0);
+      return _add(a, _mul(_sub(b, a), t));
+    }
+    return segments.last.$2;
+  }
+}
+
+class _Node {
+  _Node(this.tri, this.next, this.edge, this.g, this.h, this.parent, this.x);
+  final int tri, next, edge;
+  final double g, h;
+  final _Node? parent;
+  final Vec x;
+  double get f => g + h;
+}
+
+class WalkBoxes {
+  WalkBoxes._(this.name, this._v, this._t);
+  final String name;
+  final List<Vec> _v;
+  final List<_Tri> _t;
+
+  int get triCount => _t.length;
+
+  /// A snapshot of the boxes' state: every tri's flags (Lua enables and
+  /// disables tris; the path search marks them).
+  void snapWrite(SnapWriter w) => w.list(_t, (t) => w.int_(t.flags));
+
+  void snapRead(SnapReader r) {
+    final n = r.uint();
+    if (n != _t.length) {
+      throw SnapError('walk boxes $name: $n tris, not ${_t.length}');
+    }
+    for (final t in _t) {
+      t.flags = r.int_();
+    }
+  }
+
+  int get vertCount => _v.length;
+
+  /// Tri [i]'s footstep material (Footsteps2 reads it, 0x804ab1).
+  int triMaterial(int i) => _t[i].material;
+  Vec vert(int i) => _v[i];
+
+  /// Loads the typed record (`root` of `json/wbox/<name>.json`): the stored
+  /// normals, corner offsets and scales and edge adjacency are the engine's
+  /// own fixup output (REPORT-freewalk Q1); quads split into two tris; the
+  /// degenerate flag 0x40 is set as the load does (dot ≥ 0.99999).
+  static WalkBoxes? load(Map json) {
+    try {
+      Vec vec(Object? o) {
+        final l = (o as List).cast<num>();
+        return Vec(l[0].toDouble(), l[1].toDouble(), l[2].toDouble());
+      }
+
+      final verts = [
+        for (final v in (json['mVerts'] as List).cast<Map>()) vec(v['mPos']),
+      ];
+      final normals = [for (final n in json['mNormals'] as List) vec(n)];
+      final tris = <_Tri>[];
+      for (final t in (json['mTris'] as List).cast<Map>()) {
+        final vs = (t['mVerts'] as List)
+            .cast<num>()
+            .map((e) => e.toInt())
+            .toList();
+        final edges = (t['mEdgeInfo'] as List).cast<Map>();
+        final tri = _Tri(
+          vs,
+          normals[(t['mNormal'] as num).toInt()],
+          (t['mFlags'] as num).toInt(),
+          [
+            for (final k in (t['mVertOffsets'] as List).cast<num>())
+              normals[k.toInt()],
+          ],
+          [
+            for (final s in (t['mVertScales'] as List).cast<num>())
+              s.toDouble(),
+          ],
+          [for (final e in edges) (e['mEdgeDest'] as num).toInt()],
+          material: switch (t['mFootstepMaterial']) {
+            {'mVal': final num m} => m.toInt(),
+            _ => 1,
+          },
+        );
+        final a = _sub(verts[vs[1]], verts[vs[0]]),
+            b = _sub(verts[vs[2]], verts[vs[0]]);
+        final la = _len(a), lb = _len(b);
+        if (la == 0 ||
+            lb == 0 ||
+            _dot(_mul(a, 1 / la), _mul(b, 1 / lb)) >= 0.99999) {
+          tri.flags |= 0x40;
+        }
+        tris.add(tri);
+      }
+      return WalkBoxes._(json['mName'] as String? ?? '', verts, tris);
+    } on Object {
+      return null;
+    }
+  }
+
+  bool _usable(int i) => _t[i].flags & 0x60 == 0;
+
+  /// 0x6c1c60: (inside or found, the point).
+  (bool, Vec?) closestInTri(int i, Vec p, double r, {bool insideOnly = false}) {
+    final t = _t[i];
+    if (t.flags & 0x40 != 0) return (false, null);
+    final n = t.n, v0 = _v[t.v[0]];
+    final pp = _sub(p, _mul(n, _dot(n, p) - _dot(n, v0)));
+    final c = [
+      for (var k = 0; k < 3; k++)
+        _add(_v[t.v[k]], _mul(t.off[k], r * t.scale[k])),
+    ];
+    final cands = <Vec>[];
+    for (final (a, b) in const [(0, 1), (1, 2), (2, 0)]) {
+      if (_dot(n, _cross(_sub(c[b], c[a]), _sub(pp, c[a]))) < -_epsIn) {
+        cands.add(_segClosest(c[a], c[b], pp));
+      }
+    }
+    if (insideOnly) return (cands.isEmpty, pp);
+    if (cands.isEmpty) return (true, pp);
+    var best = cands.first;
+    for (final x in cands.skip(1)) {
+      if (_dot(_sub(x, pp), _sub(x, pp)) <
+          _dot(_sub(best, pp), _sub(best, pp))) {
+        best = x;
+      }
+    }
+    return (true, best);
+  }
+
+  /// FindTri (0x6c56a0): the tri containing [p] (disabled ones included),
+  /// the nearest by projection distance; −1 for none.
+  int findTri(Vec p) {
+    var best = -1;
+    var bd = 0.0;
+    for (var i = 0; i < _t.length; i++) {
+      final (ok, q) = closestInTri(i, p, 0, insideOnly: true);
+      if (!ok) continue;
+      final d = _len(_sub(q!, p));
+      if (best == -1 || bd > d) {
+        best = i;
+        bd = d;
+      }
+    }
+    return best;
+  }
+
+  /// 0x6c50b0 with height −1: the nearest point on a usable tri (vertical
+  /// projection); (exact, point) — the point starts as [p].
+  (bool, Vec) nearest(Vec p, double r, {bool includeDisabled = false}) {
+    var best = p;
+    var have = false;
+    for (var i = 0; i < _t.length; i++) {
+      if (!includeDisabled && !_usable(i)) continue;
+      final t = _t[i], n = t.n, v0 = _v[t.v[0]];
+      if (n.y == 0) continue;
+      final proj = Vec(p.x, p.y - (_dot(n, p) - _dot(n, v0)) / n.y, p.z);
+      final (ok, c) = closestInTri(i, proj, r);
+      if (!ok) continue;
+      final d = _len(_sub(c!, proj));
+      if (d < _epsIn) return (true, c);
+      if (!have || _len(_sub(proj, best)) > d) {
+        best = c;
+        have = true;
+      }
+    }
+    return (false, best);
+  }
+
+  /// 0x6c4bd0: a ray down from `p + (0, h, 0)` (radius 0): (exact, point).
+  /// Tri 0 seeds the best without the disabled check.
+  (bool, Vec) downRay(Vec p, double h, {bool includeDisabled = false}) {
+    final o = Vec(p.x, p.y + h, p.z);
+    Vec hitOf(int i) {
+      final t = _t[i], n = t.n, v0 = _v[t.v[0]];
+      if (n.y == 0) return Vec.zero;
+      final d = (_dot(n, o) - _dot(n, v0)) / n.y;
+      return Vec(o.x, o.y - d, o.z);
+    }
+
+    double xz(Vec a, Vec b) =>
+        math.sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z));
+    var hit = hitOf(0);
+    final (ok0, c0) = closestInTri(0, hit, 0);
+    var best = ok0 ? c0! : Vec.zero;
+    var bd = 3.4028234663852886e38;
+    if (h >= (p.y - hit.y).abs()) bd = xz(best, hit);
+    for (var i = 1; i < _t.length; i++) {
+      if (!includeDisabled && !_usable(i)) continue;
+      hit = hitOf(i);
+      final (ok, c) = closestInTri(i, hit, 0);
+      final cc = ok ? c! : Vec.zero;
+      if (h < (p.y - hit.y).abs()) continue;
+      final d = xz(cc, hit);
+      if (d < _epsIn) return (true, cc);
+      if (bd > d) {
+        bd = d;
+        best = cc;
+      }
+    }
+    return (false, best);
+  }
+
+  /// 0x6c4bd0 in general: a ray from [o] along [dir] (radius [r]). Each tri's
+  /// plane hit `o − dir·(n·(o − v0))/(n·dir)` ((0,0,0) when n·dir is 0) is
+  /// clamped into the tri; with [height] −1 the 3D distance clamp→hit ranks
+  /// them, else the xz one, skipping tris with `height < |o.y − height −
+  /// hit.y|`. Under 1e-5 returns at once (exact); tri 0 seeds the best
+  /// without the disabled check. Null without tris (out untouched).
+  (bool, Vec)? ray(
+    Vec o,
+    Vec dir, {
+    double r = 0,
+    double height = -1,
+    bool includeDisabled = false,
+  }) {
+    if (_t.isEmpty) return null;
+    Vec hitOf(int i) {
+      final t = _t[i], n = t.n, v0 = _v[t.v[0]];
+      final den = _dot(n, dir);
+      if (den == 0) return Vec.zero;
+      final k = (_dot(n, o) - _dot(n, v0)) / den;
+      return Vec(o.x - dir.x * k, o.y - dir.y * k, o.z - dir.z * k);
+    }
+
+    const max = 3.4028234663852886e38;
+    double dist(Vec c, Vec hit) {
+      if (height == -1) return _len(_sub(c, hit));
+      if (height < (o.y - height - hit.y).abs()) return max;
+      return math.sqrt(
+        (c.z - hit.z) * (c.z - hit.z) + (c.x - hit.x) * (c.x - hit.x),
+      );
+    }
+
+    var hit = hitOf(0);
+    final (ok0, c0) = closestInTri(0, hit, r);
+    var best = ok0 ? c0! : Vec.zero;
+    var bd = dist(best, hit);
+    for (var i = 1; i < _t.length; i++) {
+      if (!includeDisabled && !_usable(i)) continue;
+      hit = hitOf(i);
+      final (ok, c) = closestInTri(i, hit, r);
+      final cc = ok ? c! : Vec.zero;
+      final d = dist(cc, hit);
+      if (d == max) continue;
+      if (d < _epsIn) return (true, cc);
+      if (bd > d) {
+        bd = d;
+        best = cc;
+      }
+    }
+    return (false, best);
+  }
+
+  /// The position query 0x6c50b0: the down-ray with [height] ≠ −1, else the
+  /// nearest point; null without tris.
+  Vec? position(Vec p, double r, {double height = -1}) {
+    if (_t.isEmpty) return null;
+    return height != -1 ? downRay(p, height).$2 : nearest(p, r).$2;
+  }
+
+  (Vec, Vec) _portal(int i, int j, double r) {
+    final t = _t[i];
+    final a = _v[t.v[j]], b = _v[t.v[(j + 1) % 3]];
+    var u = _sub(b, a);
+    final l = _len(u);
+    if (l * l - 1e-20 >= 0) u = _mul(u, 1 / l);
+    return (_add(a, _mul(u, r)), _sub(b, _mul(u, r)));
+  }
+
+  /// The path build (0x6c65b0): null when no path.
+  WalkPath? path(Vec start, Vec end, {double r = 0, bool noFallback = false}) {
+    for (final t in _t) {
+      t.flags &= ~0x10;
+    }
+    var st = start, en = end;
+    var ts = findTri(st);
+    if (ts == -1) {
+      st = nearest(start, r).$2;
+      ts = findTri(st);
+    }
+    var te = findTri(en);
+    if (te == -1) {
+      en = nearest(end, r).$2;
+      te = findTri(en);
+    }
+    if (ts == -1 || te == -1) return null;
+    if (ts == te) return WalkPath([(st, en, ts)], st, en);
+    final visited = <int>{};
+    final open = <_Node>[];
+    void push(_Node n) {
+      // std::set keyed by f: an equal f is dropped (0x6c8b90).
+      if (open.any((o) => o.f == n.f)) return;
+      open.add(n);
+      open.sort((a, b) => a.f.compareTo(b.f));
+    }
+
+    for (var j = 0; j < 3; j++) {
+      final w = _t[ts].dest[j];
+      if (w < 0 || !_usable(w)) continue;
+      final (a, b) = _portal(ts, j, r);
+      final x = _segSegClosestOnFirst(a, b, st, en);
+      push(_Node(ts, ts, j, _len(_sub(st, x)), _len(_sub(x, en)), null, x));
+    }
+    var bestH = 9999999.0;
+    var closest = -1;
+    var found = false;
+    while (open.isNotEmpty) {
+      final node = open.removeAt(0);
+      visited.add(node.tri);
+      _t[node.tri].flags |= 0x10;
+      if (node.h - bestH < 0) bestH = node.h;
+      if (found || node.h == bestH) {
+        found = true;
+        if (node.h == bestH) closest = node.next;
+      }
+      final u = _t[node.tri].dest[node.edge];
+      if (u == te) return WalkPath(_pull(node, st, en, r), st, en);
+      if (!_usable(u)) continue;
+      for (var k = 0; k < 3; k++) {
+        final w = _t[u].dest[k];
+        if (w < 0 || !_usable(w) || visited.contains(w)) continue;
+        final (a, b) = _portal(u, k, r);
+        final x = _segSegClosestOnFirst(a, b, node.x, en);
+        push(
+          _Node(
+            u,
+            w,
+            k,
+            node.g + _len(_sub(node.x, x)),
+            _len(_sub(x, en)),
+            node,
+            x,
+          ),
+        );
+      }
+    }
+    if (closest > -1 && !noFallback) {
+      final (ok, p) = closestInTri(closest, en, r);
+      if (ok) return path(st, p!, r: r, noFallback: true);
+    }
+    return null;
+  }
+
+  /// 0x6c47b0: 0 none crossed, 1 clear, 2 blocked.
+  int _los(Vec from, Vec to, _Node? node, double r, _Node? stop) {
+    var dx = to.x - from.x, dz = to.z - from.z;
+    final l = math.sqrt(dx * dx + dz * dz);
+    if (!(l < 1e-6)) {
+      dx /= l;
+      dz /= l;
+    }
+    final nx = -dz, nz = dx;
+    var res = 0;
+    while (node != null && !identical(node, stop)) {
+      final (a, b) = _portal(node.tri, node.edge, r);
+      bool side(Vec p) {
+        var ax = p.x - from.x, az = p.z - from.z;
+        final la = math.sqrt(ax * ax + az * az);
+        if (!(1e-6 > la)) {
+          ax /= la;
+          az /= la;
+        }
+        return ax * nx + az * nz > 0;
+      }
+
+      if (side(a) == side(b)) return 2;
+      res = 1;
+      node = node.parent;
+    }
+    return res;
+  }
+
+  /// 0x6c5770: (the next node, the waypoint).
+  (_Node?, Vec) _step(Vec from, Vec start, _Node node, double r) {
+    var e = node.parent;
+    var out = e?.x;
+    final hd = math.sqrt(
+      (start.x - from.x) * (start.x - from.x) +
+          (start.z - from.z) * (start.z - from.z),
+    );
+    final slope = (hd >= -1e-6 && hd <= 1e-6)
+        ? 999999.875
+        : ((start.y - from.y) / hd).abs();
+    var res = 0;
+    if (_slopeMax > slope) {
+      if (e == null) return (null, start);
+      while (e!.parent != null) {
+        final cand = e.parent!;
+        res = _los(from, cand.x, node, r, cand);
+        if (res != 1) break;
+        e = cand;
+        out = e.x;
+      }
+      if (res == 1 && e.parent == null) {
+        if (_los(from, start, node, r, null) == 1) return (null, start);
+      }
+      return (e, out!);
+    }
+    if (e == null) return (null, start);
+    return (e, out!);
+  }
+
+  List<(Vec, Vec, int)> _pull(_Node goal, Vec start, Vec end, double r) {
+    final segs = <(Vec, Vec, int)>[];
+    var (nxt, p) = _step(end, start, goal, r);
+    segs.add((p, end, goal.next));
+    var node = nxt;
+    while (node != null) {
+      final from = p;
+      final (n2, p2) = _step(from, start, node, r);
+      p = n2 == null ? start : p2;
+      segs.add((p, node.x, node.tri));
+      node = n2;
+    }
+    return segs.reversed.toList();
+  }
+
+  /// WalkBoxesDisableTri (0-based; out of range ignored) and EnableAll.
+  void disableTri(int i, [bool on = true]) {
+    if (i < 0 || i >= _t.length) return;
+    on ? _t[i].flags |= 0x20 : _t[i].flags &= ~0x20;
+  }
+
+  void enableAll() {
+    for (final t in _t) {
+      t.flags &= ~0x20;
+    }
+  }
+
+  /// WalkBoxesDisableAreaAroundAgent / EnableAreaAroundAgent's sweep
+  /// (0x6c12e0): each tri whose corners, taken into the box's frame
+  /// (conj(q)·(v − t), 0x675a00), overlap the box [lo]..[hi] (0x6bb060) is
+  /// script-disabled (flag 0x20) or enabled again.
+  void setArea(Vec lo, Vec hi, Quat q, Vec t, {required bool disable}) {
+    final inv = q.conj;
+    for (final tri in _t) {
+      final c = [for (final i in tri.v.take(3)) inv.rotate(_v[i] - t)];
+      if (!_triBoxOverlap(c, lo, hi)) continue;
+      disable ? tri.flags |= 0x20 : tri.flags &= ~0x20;
+    }
+  }
+
+  /// WalkBoxesValidatePosition: in a tri that isn't script-disabled.
+  bool validate(Vec p) {
+    final i = findTri(p);
+    return i >= 0 && _t[i].flags & 0x20 == 0;
+  }
+
+  bool triBlocked(int i) => !_usable(i);
+}
+
+/// Whether triangle [c] (three points) overlaps the box [lo]..[hi]: the
+/// separating-axis test over the box faces, the triangle's plane and the
+/// nine edge cross products (Akenine-Möller). The exe's 0x6bb060 starts
+/// from outcodes; the answer is the same but for touching contacts
+/// [INFERRED].
+bool _triBoxOverlap(List<Vec> c, Vec lo, Vec hi) {
+  final centre = Vec((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2);
+  final h = [(hi.x - lo.x) / 2, (hi.y - lo.y) / 2, (hi.z - lo.z) / 2];
+  final v = [for (final p in c) p - centre];
+  List<double> xyz(Vec p) => [p.x, p.y, p.z];
+  final pts = [for (final p in v) xyz(p)];
+  // The box's face normals.
+  for (var k = 0; k < 3; k++) {
+    final mn = math.min(pts[0][k], math.min(pts[1][k], pts[2][k]));
+    final mx = math.max(pts[0][k], math.max(pts[1][k], pts[2][k]));
+    if (mn > h[k] || mx < -h[k]) return false;
+  }
+  bool separated(List<double> axis) {
+    var r = 0.0;
+    for (var k = 0; k < 3; k++) {
+      r += h[k] * axis[k].abs();
+    }
+    var mn = double.infinity, mx = -double.infinity;
+    for (final p in pts) {
+      final d = p[0] * axis[0] + p[1] * axis[1] + p[2] * axis[2];
+      mn = math.min(mn, d);
+      mx = math.max(mx, d);
+    }
+    return mn > r || mx < -r;
+  }
+
+  final e = [for (var i = 0; i < 3; i++) v[(i + 1) % 3] - v[i]];
+  // The triangle's plane.
+  final n = e[0].cross(e[1]);
+  if (separated(xyz(n))) return false;
+  // The edge × box axis products.
+  const axes = [Vec(1, 0, 0), Vec(0, 1, 0), Vec(0, 0, 1)];
+  for (final ed in e) {
+    for (final a in axes) {
+      final x = ed.cross(a);
+      if (x.x == 0 && x.y == 0 && x.z == 0) continue;
+      if (separated(xyz(x))) return false;
+    }
+  }
+  return true;
+}

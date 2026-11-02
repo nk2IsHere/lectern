@@ -6,9 +6,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_pad/mcsm_pad.dart' show PadDevice;
-import 'package:mcsm_player/src/app/args.dart';
-import 'package:mcsm_player/src/app/launcher.dart';
-import 'package:mcsm_player/src/app/launcher_settings.dart';
+import 'package:mcsm_player/src/app/launch/args.dart';
+import 'package:mcsm_player/src/app/launch/launcher.dart';
+import 'package:mcsm_player/src/app/launch/launcher_settings.dart';
 
 /// The launcher's Input choice: Auto, keyboard and mouse, or one controller.
 void main() {

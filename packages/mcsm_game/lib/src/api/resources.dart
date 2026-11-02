@@ -3,7 +3,7 @@
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
-import '../session.dart';
+import '../session/session.dart';
 
 /// `String_SetExtension` (0x436370): [ext] without a leading '.' replaces
 /// everything after the last '.', or is appended.

@@ -1,7 +1,7 @@
 // Idle slot defaults (REPORT-api-engine §F; REPORT-executor Q6).
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
-import '../session.dart';
+import '../session/session.dart';
 
 /// A preferences `IdleSlotDefaults` value, by `mIdleSlot`.
 final class IdleSlotRef {

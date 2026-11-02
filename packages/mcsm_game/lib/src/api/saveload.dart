@@ -10,8 +10,8 @@ import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import '../lua/objects.dart';
-import '../scenes.dart';
-import '../session.dart';
+import '../scenes/scenes.dart';
+import '../session/session.dart';
 import 'boot.dart' show fileMask;
 
 /// One agent's location in a save (the 0x38-byte record, default.save

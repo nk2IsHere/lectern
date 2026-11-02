@@ -3,7 +3,7 @@
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
-import '../session.dart';
+import '../session/session.dart';
 
 /// A `*`/`?` file mask as a case-insensitive pattern.
 RegExp fileMask(String mask) => RegExp(

@@ -5,11 +5,11 @@
 import 'package:mcsm_look/mcsm_look.dart' show FinalAntiAliasing;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
-import '../input.dart';
-import '../overlay.dart';
-import '../pad.dart';
-import '../scenes.dart' show GameAgent;
-import '../session.dart' show CursorLook, TextureOverrides;
+import '../input/input.dart';
+import '../input/pad.dart';
+import '../scenes/scenes.dart' show GameAgent;
+import '../session/session.dart' show CursorLook, TextureOverrides;
+import '../ui/overlay.dart';
 
 /// Whether [scene] is a 3D scene the player hosts (a single-scene slice:
 /// its main scene).

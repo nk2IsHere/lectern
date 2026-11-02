@@ -3,14 +3,14 @@
 // box collision and containment, and picking.
 import 'dart:math' as math;
 
-import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet;
 
 import '../lua/objects.dart';
-import '../math3d.dart';
-import '../scenes.dart';
-import '../session.dart';
+import '../scenes/scenes.dart';
+import '../session/session.dart';
+import '../util/math3d.dart';
 import 'math.dart' show luaToVec;
 import 'rest.dart' show cameraFov, screenFocal, worldToScreen;
 

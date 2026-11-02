@@ -13,8 +13,8 @@ import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet;
 
 import '../lua/containers.dart';
 import '../lua/objects.dart';
-import '../math3d.dart';
-import '../session.dart';
+import '../session/session.dart';
+import '../util/math3d.dart';
 import 'chores.dart' show choreFileOf;
 import 'math.dart';
 

@@ -4,7 +4,7 @@ import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import '../lua/containers.dart';
 import '../lua/objects.dart';
-import '../session.dart';
+import '../session/session.dart';
 
 /// A type name as `PropertyCreate` takes it (looked up by Symbol, so
 /// case-insensitive; "int" is int32), or null when unknown.

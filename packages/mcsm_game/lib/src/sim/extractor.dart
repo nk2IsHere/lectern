@@ -7,9 +7,9 @@ import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import '../api/rest.dart' show cameraClipPlanes, cameraFov;
 import '../lua/objects.dart' show symbolOfLua;
-import '../scenes.dart';
-import '../session.dart';
-import '../text2.dart' show textLineProgress;
+import '../scenes/scenes.dart';
+import '../session/session.dart';
+import '../ui/text2.dart' show textLineProgress;
 import 'frame.dart';
 import 'packed_pose.dart';
 import 'pose_store.dart';

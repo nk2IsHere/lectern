@@ -5,15 +5,15 @@
 
 import 'dart:math' as math;
 
-import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_chore/mcsm_chore.dart' show LocationInfo;
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart' show Quaternion;
 
 import '../lua/objects.dart';
-import '../math3d.dart';
-import '../scenes.dart';
-import '../session.dart';
+import '../scenes/scenes.dart';
+import '../session/session.dart';
+import '../util/math3d.dart';
 import 'math.dart';
 
 final _location = symbolOfLua('Scene: Location Info');

@@ -3,9 +3,9 @@ import 'package:mcsm_chore/mcsm_chore.dart' show lowerName;
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
-import '../math3d.dart';
-import '../scenes.dart';
-import '../session.dart';
+import '../scenes/scenes.dart';
+import '../session/session.dart';
+import '../util/math3d.dart';
 
 void bindLifecycleApi(LuaContext ctx) {
   final s = ctx.session;

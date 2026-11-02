@@ -1,11 +1,11 @@
 // Vector and quaternion bindings (REPORT-api-rest B).
 import 'dart:math' as math;
 
-import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_math/libm.dart' as libm;
 
 import '../lua/objects.dart';
-import '../math3d.dart';
+import '../util/math3d.dart';
 
 /// `LuaToVector3` (0x518100 → 0x5158a0): a Vector3 userdata; a string or
 /// number parsed as "x,y,z"; a table's x, y, z (missing → 0); anything else

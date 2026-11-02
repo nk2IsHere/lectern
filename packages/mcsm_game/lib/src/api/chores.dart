@@ -1,13 +1,12 @@
 // Chore and PlaybackController bindings (REPORT-api-engine §C).
-import 'package:mcsm_snap/mcsm_snap.dart';
-
 import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_snap/mcsm_snap.dart';
 
 import '../lua/objects.dart';
 import '../lua/script_manager.dart';
 import '../lua/script_thread.dart';
-import '../session.dart';
+import '../session/session.dart';
 
 /// A chore name as `LuaToHandle_Chore` resolves it: a handle's file, or a
 /// string with `.chore` set.

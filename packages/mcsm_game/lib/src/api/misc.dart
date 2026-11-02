@@ -8,7 +8,7 @@ import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show LuaSound;
 
 import '../lua/objects.dart' show symbolOfLua;
-import '../session.dart';
+import '../session/session.dart';
 
 void bindMiscApi(LuaContext ctx) {
   final s = ctx.session;

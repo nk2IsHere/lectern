@@ -4,18 +4,18 @@
 // PC platform's fixed answers.
 import 'dart:math' as math;
 
-import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_flow/mcsm_flow.dart'
     show ExchangeNode, TextNode, u64Decimal;
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_runtime/mcsm_runtime.dart' show Controller;
 
-import '../input.dart';
+import '../input/input.dart';
 import '../lua/objects.dart';
-import '../math3d.dart';
-import '../nav_cam.dart' show navCamModes;
-import '../scenes.dart';
-import '../session.dart';
+import '../scenes/scenes.dart';
+import '../session/session.dart';
+import '../util/math3d.dart';
+import '../walk/nav_cam.dart' show navCamModes;
 import 'chores.dart' show choreFileOf;
 import 'math.dart' show luaToVec;
 

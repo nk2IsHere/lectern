@@ -4,8 +4,8 @@
 // Menu_EpisodeSelect.lua) make.
 import 'package:mcsm_lua/mcsm_lua.dart';
 
-import '../event_log.dart';
-import '../session.dart';
+import '../persist/event_log.dart';
+import '../session/session.dart';
 
 void bindEventLogApi(LuaContext ctx) {
   final s = ctx.session;
