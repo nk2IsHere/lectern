@@ -969,9 +969,25 @@ class LookBinding {
         final drawNode = <MeshPrimitive, Node>{};
         if (split) {
           n.mesh = null;
+          // A blended set's outline hull draws under the mesh's blended
+          // sets: the exe's slime wall (Ep108 arena walls,
+          // obj_wallSlimeBlocks: a translucent outer cube, set 1, with a grey
+          // 0.5 hull, over an inner cube, set 0) shows the hull's colour
+          // through the slime and the inner cube over it (with Toon Outline
+          // Color red the whole cube turns orange, red at the rim, the inner
+          // cube still green) [ORACLE 2026-11-02, Wine, ep108a,
+          // cs_slimeTNTTrap_1 at 2.13 s]. Ordered after its set (its
+          // primitive comes next), the port's opaque hull (alpha 1) covered
+          // the slime with a flat grey panel (run 20261101-195923 dump 21).
           for (final (i, p) in prims.indexed) {
             final c = Node(mesh: Mesh.primitives(primitives: [p]));
-            _sortKey[c] = (i + 2, blended(p), true);
+            final hull = p.material.name.endsWith('#hull');
+            _sortKey[c] = (hull ? 2 : i + 2, blended(p), true);
+            if (hull && blended(p)) {
+              for (final m in c.getComponents<MeshComponent>()) {
+                m.renderOrderBias = -0.2 / 4194304;
+              }
+            }
             _sortKeyVersion++;
             n.add(c);
             drawNode[p] = c;
