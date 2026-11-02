@@ -113,7 +113,7 @@ case "$cmd" in
     done
     out=checks/$name-$(date +%Y%m%d-%H%M%S)
     set +e
-    run "$name" check "${args[@]}" --out=$R/data/corpus/$out
+    run "$name" check ${args[@]+"${args[@]}"} --out=$R/data/corpus/$out
     code=$?
     set -e
     mkdir -p "$DATA/corpus/$out"
