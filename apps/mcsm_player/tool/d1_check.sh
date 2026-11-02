@@ -1,24 +1,15 @@
 #!/bin/zsh
 # d1_check.sh: the treehouse D1 reference for "unchanged" checks
-# (docs/memory/status-sp3f.md "References").
-#
+# (docs/areas/testing.md).
 #   d1_check.sh make <out dir> [<player binary>] [<source tree>]
 #   d1_check.sh compare <reference dir> <new dir>
-#
-# make: the D1 capture (the treehouse slice's seed scene, 1/60 s frames,
-# time() seed fixedTimeSeed, the footage's pick: a click on ui_dialog_mouse2
-# 6.5167 s after the first choices, d1_pick.json) at the 22 acceptance times
-# plus 10.53 and 40, with its events.jsonl and audio.wav, then the headless
-# `route_bench seed --until=40 --fingerprint` of the same seed scene (no
-# pick: the timed choice's default) from <source tree>'s mcsm_game. The
-# player defaults to the toolchain mirror's release build (data/work/mcsm),
-# the source tree to this script's repo. MCSM_D1_SLICE overrides the slice
-# (default $MCSM_DATA/converted/s1/slices/adv_forestTreehouse; from a worktree
-# export MCSM_DATA, which the worktree's .env doesn't set); a reference
-# is only good for the slice it was made with, so `make` writes the slice's
-# manifest hash to slice.txt.
-# compare: byte compare of events.jsonl, audio.wav, fingerprint.txt and every
-# frame; for frames that differ, the share of pixels that differ.
+# make: the D1 capture of the treehouse seed scene (1/60 s frames, seed
+# fixedTimeSeed, the footage's pick in d1_pick.json) at the acceptance times,
+# with events.jsonl and audio.wav, then the headless `route_bench seed
+# --until=40 --fingerprint` from <source tree>'s mcsm_game; slice.txt holds
+# the slice's manifest hash. MCSM_D1_SLICE overrides the slice (from a
+# worktree, export MCSM_DATA). compare: byte compare of events, audio,
+# fingerprint and every frame, with the share of pixels that differ.
 set -e
 here=${0:A:h}
 repo=${here:h:h:h}

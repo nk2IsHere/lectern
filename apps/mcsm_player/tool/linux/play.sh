@@ -9,7 +9,7 @@
 # MCSM_LOCAL_ENGINE (unset: the patched engine when fetched or built, `off`:
 # Flutter's stock engine, a path: that engine/src) and MCSM_LOCAL_ENGINE_NAME.
 # MCSM_BACKGROUND=1 runs unattended (small window in a corner, never takes
-# focus); unset, the window is the user's own.
+# focus); unset, the window is an attended one.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../../../.." && pwd)
