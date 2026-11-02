@@ -134,6 +134,37 @@ int? wheelCode(double dy) => dy < 0
     ? 0x322
     : null;
 
+/// A trackpad's (or Magic Mouse's) scroll as wheel notches. macOS hands
+/// Flutter those gestures as pan/zoom events, never as PointerScrollEvent,
+/// so a two-finger scroll posted nothing: Ep108's arena inventory ("Use the
+/// scroll wheel or arrow keys to select an item") didn't move (run
+/// 20261101-195923 dump 6; no route of any run holds a 0x321/0x322). The
+/// exe only knows WM_MOUSEWHEEL, one code per message; here every [step]
+/// logical pixels of scroll travel (the pan's negated delta, so a scroll the
+/// OS reads as "up" is up) post one wheel code.
+class TrackpadWheel {
+  TrackpadWheel({this.step = 40});
+
+  /// Scroll travel per notch, logical pixels.
+  final double step;
+  double _travel = 0;
+
+  /// A gesture starts or ends: no travel carries over.
+  void reset() => _travel = 0;
+
+  /// The wheel codes for a pan update of [panDy] (finger travel).
+  List<int> update(double panDy) {
+    _travel -= panDy;
+    final codes = <int>[];
+    while (_travel.abs() >= step) {
+      final dy = _travel.sign * step;
+      codes.add(wheelCode(dy)!);
+      _travel -= dy;
+    }
+    return codes;
+  }
+}
+
 /// The exe's frame dt (0x5ab110): 0 for a gap above 5 s, at most 0.1.
 double frameDt(double wall) => wall > 5 ? 0 : (wall > 0.1 ? 0.1 : wall);
 

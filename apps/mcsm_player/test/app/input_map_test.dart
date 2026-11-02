@@ -63,6 +63,17 @@ void main() {
     expect(wheelCode(0), isNull);
   });
 
+  test('a trackpad scroll posts one wheel code per notch of travel', () {
+    final w = TrackpadWheel(step: 40);
+    // Fingers moving down (content down) read as scrolling up.
+    expect(w.update(25), isEmpty);
+    expect(w.update(25), [0x321]);
+    expect(w.update(-130), [0x322, 0x322, 0x322]);
+    w.reset();
+    expect(w.update(-39), isEmpty);
+    expect(w.update(-1), [0x322]);
+  });
+
   test('the frame dt follows the exe: 0 above 5 s, at most 0.1', () {
     expect(frameDt(0.016), 0.016);
     expect(frameDt(0.5), 0.1);

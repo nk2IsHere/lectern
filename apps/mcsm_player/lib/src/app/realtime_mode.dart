@@ -807,6 +807,7 @@ class _PlayerAppState extends State<PlayerApp>
   }
 
   final _buttons = ButtonTracker();
+  final _trackpad = TrackpadWheel();
 
   /// The pointer in the render area, and the virtual cursor's offset from it.
   (double, double)? _point;
@@ -872,6 +873,14 @@ class _PlayerAppState extends State<PlayerApp>
       if (code != null) {
         // The agent is the pick under the cursor as the game stands when
         // the event reaches it.
+        sim.post(PostOp(code, 1, x: x, y: y, pick: true));
+      }
+    }
+    if (e is PointerPanZoomStartEvent || e is PointerPanZoomEndEvent) {
+      _trackpad.reset();
+    }
+    if (e is PointerPanZoomUpdateEvent) {
+      for (final code in _trackpad.update(e.localPanDelta.dy)) {
         sim.post(PostOp(code, 1, x: x, y: y, pick: true));
       }
     }
@@ -1378,6 +1387,9 @@ class _PlayerAppState extends State<PlayerApp>
           onPointerMove: _pointer,
           onPointerHover: _pointer,
           onPointerSignal: _pointer,
+          onPointerPanZoomStart: _pointer,
+          onPointerPanZoomUpdate: _pointer,
+          onPointerPanZoomEnd: _pointer,
           child: LayoutBuilder(
             builder: (context, c) {
               _size = c.biggest;
