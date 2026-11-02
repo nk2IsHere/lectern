@@ -12,6 +12,9 @@ name = "mcsm_enlighten"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+# powf for light falloff exponents other than 1 and 2, the same bits on every
+# target (decision-portable-float); the version the mixer pins.
+libm = { version = "=0.2.16", default-features = false }
 
 [profile.release]
 # As mcsm_mixer: no strip pass (Xcode 27's strip leaves dylibs dyld refuses).
