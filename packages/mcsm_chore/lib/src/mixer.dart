@@ -584,6 +584,9 @@ MixParts<T> mixParts<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
   // without its lists, sort and groups (perf, episode).
   if (entries.length == 1 && entries[0].weight >= 1e-5) {
     final e = entries[0];
+    if (ops is LocationOps) {
+      return _locationParts(entries as List<MixEntry<Object?>>) as MixParts<T>;
+    }
     if (ops.stepped) return _stepParts(entries, ops);
     final mask = math.min(1.0, 1 - (1 - e.additiveMix) * e.maskWeight);
     if (e.additive) {
@@ -646,6 +649,9 @@ List<MixEntry<T>> _sortedLive<T>(List<MixEntry<T>> entries) {
 
 /// [mixParts] for any entries (the reference its fast path matches).
 MixParts<T> mixPartsGeneral<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
+  if (ops is LocationOps) {
+    return _locationParts(entries as List<MixEntry<Object?>>) as MixParts<T>;
+  }
   final sorted = _sortedLive(entries);
   if (ops.stepped) return _stepParts(sorted, ops);
   // The priority groups as [start, end) runs of [sorted].
@@ -795,6 +801,72 @@ MixParts<T> _stepParts<T>(List<MixEntry<T>> sorted, MixOps<T> ops) {
   }
   gv.fillRange(0, n, null);
   return MixParts._(true, pick, maxW, false, null);
+}
+
+/// `Scene: Location Info` values (`AnimationMixer<LocationInfo>`, vtable
+/// 0xc60e84, ComputeValue 0x92d470 through 0x931fb0). [EXE; ORACLE
+/// 2026-11-02, Wine oracle, ep108a: Ep108 snowy village, obj_bookOpenable
+/// under Slab's free walk and the gladiator journal idle]
+class LocationOps extends StepOps<Object?> {
+  const LocationOps();
+}
+
+/// The Location Info mixer (0x92d470) as the exe behaves [ORACLE]: the
+/// live entries are walked by priority from the lowest up (ties in
+/// insertion order; the walk order is INFERRED from the results below, the
+/// code reading of the list order is open), grouped by priority; a group's value is its last entry's (0x402770 per entry), at
+/// the group's largest weight. Each entry's mask, 1 − (1 − additiveMix) ·
+/// weight (0x92db24), is min'd into its group's; closing a group multiplies
+/// the remaining additive by it (0x92d5d8), and a group above 0.99999 ends
+/// the walk once that remainder is under 1e-5 (0x92d894). The result is the
+/// last group walked (0x92de1e–0x92de4e copies it, attachment and all;
+/// the others only blend their world placement into it, 0x92dec0–0x92e136,
+/// not modelled: S1's props under two Location Info controllers have a
+/// mover that sets the node's local transform anyway).
+///
+/// So a lower-priority chore whose resource keys `additive` 1 (mask 0)
+/// holds a prop's attachment against every chore above it: Ep108's free
+/// walk keeps Lukas's journal in Slab's hands under the use_Slab blocker's
+/// `skM1_idle_gladiatorHoldsLukasJournal`, whose clip attaches it to
+/// "GladiatorMaleA" (no such agent; the port had detached it to the scene
+/// origin, run 20261101-195923 dumps 8, 9). The exe: the idle played over
+/// the free walk at priority −999, −500 or 0 (even with the free walk at
+/// contribution 0.3, or a live GladiatorMaleA agent) leaves the book on
+/// Slab; at −1000 (one group, the idle last) or alone it detaches it; over
+/// a top-level Slab book idle (no additive) at 0 the higher one wins either
+/// way round.
+MixParts<Object?> _locationParts(List<MixEntry<Object?>> entries) {
+  // Live entries by priority ascending, ties in insertion order.
+  final sorted = <MixEntry<Object?>>[];
+  for (final e in entries) {
+    if (!(e.weight >= 1e-5) || e.additive) continue;
+    var i = sorted.length;
+    sorted.add(e);
+    while (i > 0 && sorted[i - 1].priority > e.priority) {
+      sorted[i] = sorted[i - 1];
+      i--;
+    }
+    sorted[i] = e;
+  }
+  if (sorted.isEmpty) return MixParts.none();
+  Object? value;
+  var weight = 0.0, maxW = 0.0, remA = 1.0;
+  for (var start = 0, end = 0; start < sorted.length; start = end) {
+    final p = sorted[start].priority;
+    end = start;
+    var w = 0.0, mask = 1.0;
+    while (end < sorted.length && sorted[end].priority == p) {
+      final e = sorted[end++];
+      w = math.max(w, e.weight);
+      mask = math.min(mask, 1 - (1 - e.additiveMix) * e.maskWeight);
+      value = e.value;
+    }
+    weight = math.min(1.0, w);
+    maxW = math.max(maxW, weight);
+    remA *= mask;
+    if (weight > 0.99999 && remA < 1e-5) break;
+  }
+  return MixParts._(true, value, maxW, false, null, remA);
 }
 
 /// [_stepParts]' scratch groups (one isolate runs it at a time; it doesn't

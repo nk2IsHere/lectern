@@ -2695,6 +2695,8 @@ class _Layer {
         ? const _ColorValues()
         : c.type.startsWith('Handle<')
         ? const StepOps<Object?>(topGroup: true)
+        : c.type == 'LocationInfo'
+        ? const LocationOps()
         : const StepOps<Object?>();
     props
         .putIfAbsent(key, () => [])
