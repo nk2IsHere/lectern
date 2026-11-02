@@ -5,10 +5,10 @@
 //! DebugBreakProcess start a thread at the 64-bit ntdll's DbgUiRemoteBreakin
 //! (0x6fff_ffc1_0d6c), the 32-bit side gets the address cut to 0xffc1_0d6c,
 //! and once the debugger lets the thread run (on continue or detach) it
-//! faults executing there; nothing handles it and the game dies. So every
-//! winedbg attach killed the game at detach (2026-10-29, WINEDEBUG=+seh:
-//! `EXCEPTION_ACCESS_VIOLATION addr=FFC10D6C`, execute fault at the start
-//! of the break-in thread). A vectored handler ends that thread instead.
+//! faults executing there; nothing handles it and the game dies at the
+//! debugger's detach (WINEDEBUG=+seh: `EXCEPTION_ACCESS_VIOLATION
+//! addr=FFC10D6C`, an execute fault at the start of the break-in thread). A
+//! vectored handler ends that thread instead.
 
 use windows::core::{s, w};
 use windows::Win32::Foundation::EXCEPTION_ACCESS_VIOLATION;

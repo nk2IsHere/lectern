@@ -1,10 +1,11 @@
-# lochook.gdb : the first 8 "Scene: Location Info" key callbacks 0x4ebfa0 on
-# Jesse (this = ecx agent, name at +0x28): the frame, the code addresses on
-# the stack (no frame pointers) and the LocationInfo (+0x18 attach node,
-# +0x20 quaternion, +0x30 translation), then detach and quit. Found the
-# AddAnimation capture (0x960164) behind Jesse's R in Ep101 WildernessTile
-# (anim5, 2026-10-29). Bound the whole run from outside too (`timeout -s
-# KILL`): gdb -batch keeps waiting when SIGINT only stops the inferior.
+# lochook.gdb : the first 8 "Scene: Location Info" key callbacks on Jesse
+# (this = ecx agent, name at +0x28): the frame, the code addresses on the
+# stack (no frame pointers) and the LocationInfo (+0x18 attach node, +0x20
+# quaternion, +0x30 translation), then detach and quit; it shows which
+# capture sets a Location Info (formats/telltale/engine-api/properties.md "A
+# transient Location Info value first captures the agent's placement into R"). Bound the
+# whole run from outside too (`timeout -s KILL`): gdb -batch keeps waiting
+# when SIGINT only stops the inferior.
 set pagination off
 set confirm off
 set displaced-stepping off

@@ -125,15 +125,13 @@ pub fn drain_lua() {
 /// A Chore's name: its mName, the first member, a Telltale String: an MSVC
 /// 2015 x64 std::basic_string with Telltale's allocator, which puts one
 /// qword before the usual layout, so the buffer/pointer is at +8, the size at
-/// +0x18 and the capacity at +0x20 [ORACLE: s2b harness 2026-11-02, Chore
-/// objects at Chore::Play: "+0x18 = 0x26, +0x20 = 0x2f, +8 → the text"].
+/// +0x18 and the capacity at +0x20 [ORACLE2 harness String read].
 fn chore_name(chore: usize) -> Option<String> {
     exe::tt_string(chore)
 }
 
-/// Chore::Play 0x14048e2e0 (rcx = the Chore, rdx = the out ChoreInst, r9d =
-/// the priority, 6th argument = the PlaybackController) [EXE: the ChorePlay
-/// binding's call at 0x1404aeb79; the controller is handed on at 0x14048e38f].
+/// Chore::Play (rcx = the Chore, rdx = the out ChoreInst, r9d = the
+/// priority, 6th argument = the PlaybackController; formats/s2/exe.md).
 unsafe extern "win64" fn on_chore_play(regs: *mut Registers, _: usize) {
     if !ACTIVE.load(Ordering::Relaxed) {
         return;
@@ -167,9 +165,8 @@ fn playing() -> MutexGuard<'static, std::collections::HashMap<usize, String>> {
         .unwrap_or_else(|e| e.into_inner())
 }
 
-/// PlaybackController::Stop 0x140124570 and ::Kill 0x140124de0 (rcx = the
-/// controller) [EXE: the ControllerStop / ControllerKill bindings' calls at
-/// 0x1404c7710 / 0x1404c7c9d]: `chore_end` for a controller Chore::Play
+/// PlaybackController::Stop and ::Kill (rcx = the controller; formats/s2/
+/// exe.md): `chore_end` for a controller Chore::Play
 /// started. A chore that runs out without a stop or kill has no end event.
 unsafe extern "win64" fn on_ctrl_stop(regs: *mut Registers, how: usize) {
     if !ACTIVE.load(Ordering::Relaxed) {
@@ -231,7 +228,8 @@ pub fn install() {
 // (FMOD's internal calls never pass there). getEventByID names each event
 // description by its GUID, createInstance hands that on to the instance,
 // and start/stop give `sound` events with the GUID, as S1's `sound` event
-// (whose GUIDs the slices' bank models name). [EXE: IAT slots below]
+// (whose GUIDs the slices' bank models name). The slots are in formats/s2/
+// exe.md "FMOD Studio 1.09 imports".
 
 static ORIG_GET_EVENT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 static ORIG_CREATE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -323,7 +321,7 @@ unsafe extern "system" fn fmod_stop(inst: usize, mode: u32) -> i32 {
 /// default: with them on from the launch, the treasure room's coplanar
 /// banners came out differently from launch to launch (their order is a
 /// load-timing race), while three launches without them matched byte for
-/// byte [ORACLE s2b 2026-11-02]. Turn them on for sound events, before the
+/// byte [ORACLE2 ep201 Treasure Room Intro]. Turn them on for sound events, before the
 /// scene loads when its first sounds matter.
 pub fn fmod(req: &Value, r: Reply) {
     let slots = [

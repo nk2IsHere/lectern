@@ -1,14 +1,14 @@
-//! Input through the engine's own queue (spec R7): the enqueue 0x56f820 the
-//! WndProc handlers call, on the main thread between frames, so the events are
-//! dispatched by the next frame's input step.
+//! Input through the engine's own queue: the enqueue the WndProc handlers
+//! call, on the main thread between frames, so the events are dispatched by
+//! the next frame's input step.
 
 use serde_json::{json, Value};
 
 use crate::commands::Reply;
 use crate::exe;
 
-/// Input codes: keys are their VK [EXE 0x838a20]; mouse left 0x1080, right
-/// 0x1081, middle 0x302 [REPORT-input].
+/// Input codes: keys are their VK; mouse left 0x1080, right 0x1081, middle
+/// 0x302 (formats/telltale/engine-api/input.md "Input codes").
 fn code_of(name: &str) -> Option<u32> {
     let n = name.to_ascii_lowercase();
     let named = match n.as_str() {

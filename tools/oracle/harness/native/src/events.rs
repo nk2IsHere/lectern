@@ -122,8 +122,9 @@ pub fn drain_lua() {
     }
 }
 
-/// Agent::SetVisible 0x4edb90 (thiscall: ecx = agent, arg 1 = the value byte)
-/// [EXE; vm/vissv.cdb]. Fires for every set, also when the value is unchanged.
+/// Agent::SetVisible (thiscall: ecx = agent, arg 1 = the value byte; see
+/// formats/telltale/engine-api/scenes.md). Fires for every set, also when the
+/// value is unchanged.
 unsafe extern "cdecl" fn on_set_visible(regs: *mut Registers, _: usize) {
     if !ACTIVE.load(Ordering::Relaxed) {
         return;
@@ -134,16 +135,16 @@ unsafe extern "cdecl" fn on_set_visible(regs: *mut Registers, _: usize) {
     emit(json!({"type": "visible", "agent": exe::agent_name(agent), "value": value != 0}));
 }
 
-/// Chore::Play 0x6eda60 (thiscall: ecx = the Chore, whose mName is the MSVC
-/// string at +0 [EXE 0x710f3f, DlgExchangeGetChore]); every engine and Lua
-/// chore play goes through it [REPORT-chore-nesting].
+/// Chore::Play (thiscall: ecx = the Chore, whose mName is the MSVC string at
+/// +0); every engine and Lua chore play goes through it (formats/telltale/
+/// chore.md "Master cuts").
 unsafe extern "cdecl" fn on_chore_play(regs: *mut Registers, _: usize) {
     if !ACTIVE.load(Ordering::Relaxed) {
         return;
     }
     // SAFETY: the hook passes the live register block; at the entry esp
     // points at the return address, the arguments above it: (out ChoreInst,
-    // priority, remap, controller, …) [REPORT-chore-nesting, 0x6eda8f].
+    // priority, remap, controller, …).
     let (chore, prio, ctrl) = unsafe {
         (
             (*regs).ecx as usize,
@@ -170,8 +171,8 @@ fn playing() -> MutexGuard<'static, std::collections::HashMap<usize, String>> {
         .unwrap_or_else(|e| e.into_inner())
 }
 
-/// PlaybackController::Stop 0x5fc310 and ::Kill 0x5fd710 (thiscall, ecx = the
-/// controller) [REPORT-engine Q2]: `chore_end` for a controller Chore::Play
+/// PlaybackController::Stop and ::Kill (thiscall, ecx = the controller; see
+/// formats/telltale/engine-api/properties.md): `chore_end` for a controller Chore::Play
 /// started. A chore that reaches its end and is never stopped or killed
 /// (end-paused, or finished and dropped) has no chore_end here.
 unsafe extern "cdecl" fn on_ctrl_stop(regs: *mut Registers, how: usize) {
@@ -188,9 +189,9 @@ unsafe extern "cdecl" fn on_ctrl_stop(regs: *mut Registers, how: usize) {
     );
 }
 
-/// The channel play path's FMOD `getEventByID` call 0x9d9cb0 (GUID pointer at
-/// [esp+4], channel = edi − 0xd4) [EXE; vm/ft_ge.cdb]: the event a sound
-/// channel is about to create and start.
+/// The channel play path's FMOD `getEventByID` call (GUID pointer at [esp+4],
+/// channel = edi − 0xd4; formats/telltale/sound-runtime.md "Sound system
+/// calls"): the event a sound channel is about to create and start.
 unsafe extern "cdecl" fn on_get_event(regs: *mut Registers, _: usize) {
     if !ACTIVE.load(Ordering::Relaxed) {
         return;
@@ -241,10 +242,10 @@ fn insts() -> MutexGuard<'static, std::collections::HashMap<usize, Inst>> {
 }
 
 /// GameApp.exe's own FMOD Studio import thunks (`jmp [IAT]`, so FMOD's
-/// internal calls to the same exports never come here) [EXE; vm/fmodcalls.cdb]:
-/// 0xb4db36 EventInstance::start (inst at [esp+4]), 0xb4dac4 ::stop (inst, mode: 0 ALLOWFADEOUT,
-/// 1 IMMEDIATE), 0xb4dab8 ::setVolume (inst, float; sent as an event only
-/// when the instance's value changes), 0xb4dabe ::setPaused (inst, bool).
+/// internal calls to the same exports never come here; sound-runtime.md):
+/// EventInstance::start (inst at [esp+4]), ::stop (inst, mode: 0 ALLOWFADEOUT,
+/// 1 IMMEDIATE), ::setVolume (inst, float; sent as an event only when the
+/// instance's value changes), ::setPaused (inst, bool).
 /// Called on the game's audio thread. Events: `fmod` with `call`, `inst`
 /// and the GUID of the event the channel started (as the `sound` event's).
 unsafe extern "cdecl" fn on_fmod(regs: *mut Registers, call: usize) {
@@ -263,7 +264,7 @@ unsafe extern "cdecl" fn on_fmod(regs: *mut Registers, call: usize) {
         )
     };
     // The sound channel whose instance (+0xd8, createInstance's out) this is:
-    // edi in EventChannel::Play 0x9dab80, esi in its Stop 0x9d99a0.
+    // edi in EventChannel::Play, esi in its Stop (sound-runtime.md).
     let owner = [edi, esi]
         .into_iter()
         .find(|&c| c > 0x10000 && exe::read_u32(c + 0xd8) == Some(inst as u32))
@@ -318,10 +319,10 @@ unsafe extern "cdecl" fn on_fmod(regs: *mut Registers, call: usize) {
     }
 }
 
-/// The Telltale sound side's StopChannel 0x9e20b0 (audio thread; arg 1 = the
-/// message, its first dword the channel handle) [EXE, REPORT-bridge §2]:
+/// The Telltale sound side's StopChannel (audio thread; arg 1 = the message,
+/// its first dword the channel handle; sound-runtime.md "Sound system calls"):
 /// `stop_channel` at the entry (`how`: 0) and at its ring-out decision
-/// 0x9e210b (`how`: 1: esi = the channel, bl = ring out, [ebp+8] = the
+/// (`how`: 1: esi = the channel, bl = ring out, [ebp+8] = the
 /// position (float bits) when not looping, [esi+0x40] = the resync
 /// tolerance, [esi+0x158] = a dialog channel's sound length, [esi+0x18] the
 /// state). A ring-out skips Stop(false), so no `fmod` stop follows.

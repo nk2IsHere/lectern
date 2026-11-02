@@ -1,6 +1,6 @@
 #!/bin/bash
 # findagent.sh <agent name> [start [length]] : the live Agent objects with that name (name < 16 chars: stored inline
-# at agent+0x28 with size +0x38 and capacity 15 at +0x3c; vtable 0xc3866c), with the node (+0x50), the parent node
+# at agent+0x28 with size +0x38 and capacity 15 at +0x3c; the Agent vtable), with the node (+0x50), the parent node
 # (node+0x64) and the parent's global translation (node+0x4c).
 D=$(cd "$(dirname "$0")" && pwd)
 t=$(mktemp -d)

@@ -1,6 +1,6 @@
 #!/bin/bash
-# dt.sh <seconds> : give the game a fixed frame dt (the float at 0xdd3d00, which the frame tick 0x5ab110 uses instead
-# of the wall time whenever it is > 0); 0 restores wall-clock time. A short cdb attach writes it and detaches.
+# dt.sh <seconds> : give the game a fixed frame dt (the float the frame tick uses instead of the wall time whenever
+# it is > 0; formats/telltale/engine-api/frame.md "The frame dt"); 0 restores wall-clock time. A short cdb attach writes it and detaches.
 # Slow motion for screenshots: dt.sh 0.001 makes ~25 frames/s of WARP play 0.025 game s per wall second.
 . "$(dirname "$0")/_vm.sh"
 D=$(cd "$(dirname "$0")" && pwd)

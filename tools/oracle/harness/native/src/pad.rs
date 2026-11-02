@@ -1,10 +1,10 @@
-//! A stand-in game pad for the exe's own pad poll (0x576370; docs/formats/
-//! engine-api.md "Game pads"). The VM has no pad, so the exe's DirectInput
-//! device pointer `[0xdf8f9c]` is null and the poll returns at once. `pad`
+//! A stand-in game pad for the exe's own pad poll (formats/telltale/
+//! engine-api/input.md "Game pads"). The VM has no pad, so the exe's
+//! DirectInput device pointer is null and the poll returns at once. `pad`
 //! puts a small object there whose `Poll` succeeds and whose
 //! `GetDeviceState` copies a DIJOYSTATE2 the harness sets, and marks the pad
-//! found as an Xbox pad (`[0xdf8fa2]`, `[0xdf8fa0]`; `[0xdf8fa1]`, the
-//! Logitech layout, cleared). From then on the exe's poll turns that state
+//! found as an Xbox pad (the found and Xbox bytes set, the Logitech layout's
+//! cleared). From then on the exe's poll turns that state
 //! into its events exactly as for a real pad: buttons, the hat, sticks with
 //! the dead zone, the trigger axis, the double-A rule.
 //!

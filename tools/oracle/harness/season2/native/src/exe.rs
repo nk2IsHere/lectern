@@ -296,8 +296,8 @@ macro_rules! exe_fn {
     };
 }
 
-// The statically linked Lua 5.2.3 (float32 lua_Number) [EXE; lapi order, from
-// the base library's luaL_Reg table at 0x140d3c950 and luaL_requiref].
+// The statically linked Lua 5.2.3 (float32 lua_Number; formats/s2/exe.md
+// "Lua 5.2.3 C API").
 exe_fn!(lua_gettop: fn(l: LuaState) -> c_int);
 exe_fn!(lua_settop: fn(l: LuaState, idx: c_int));
 exe_fn!(lua_insert: fn(l: LuaState, idx: c_int));
@@ -310,12 +310,12 @@ exe_fn!(lua_pcallk: fn(l: LuaState, nargs: c_int, nresults: c_int, errfunc: c_in
 exe_fn!(lual_loadbufferx: fn(l: LuaState, buf: *const c_char, size: usize, name: *const c_char, mode: *const c_char) -> c_int);
 
 exe_fn!(
-    /// Input enqueue 0x140292810 (code, type, x, y, agent*, controller,
-    /// targets*) as the window's key handlers call it [EXE 0x14093f5e0]; the
-    /// last argument points at a one-qword target list the callee clears.
+    /// The input enqueue (code, type, x, y, agent*, controller, targets*) as
+    /// the window's key handlers call it; the last argument points at a
+    /// one-qword target list the callee clears.
     input_enqueue: fn(code: u32, kind: u32, x: f32, y: f32, agent: usize, controller: i32, targets: *mut u64)
 );
 exe_fn!(
-    /// The key handlers' VK → input code map [EXE 0x1404783a0].
+    /// The key handlers' VK → input code map.
     vk_to_code: fn(vk: u32) -> u32
 );

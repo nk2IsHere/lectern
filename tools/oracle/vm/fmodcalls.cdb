@@ -1,4 +1,4 @@
-$$ fmodcalls.cdb: logs the FMOD Studio calls GameApp.exe makes, at its own import thunks (0xb4da..), so FMOD's internal calls to the same exports never trap: getEventByID in the channel play path (0x9d9cb0; chan = edi - 0xd4), createInstance, start, setVolume, getParameter/setValue, stop, setPaused, 3D attributes, bus fader/mute. tools/oracle/fmodcalls.py names the events.
+$$ fmodcalls.cdb: logs the FMOD Studio calls GameApp.exe makes, at its own import thunks, so FMOD's internal calls to the same exports never trap: getEventByID in the channel play path (chan = edi - 0xd4), createInstance, start, setVolume, getParameter/setValue, stop, setPaused, 3D attributes, bus fader/mute (formats/telltale/sound-runtime.md "Sound system calls"). tools/oracle/fmodcalls.py names the events.
 .logopen /a C:\mcsm\oracle\fmodcalls.log
 bp0 user32!PeekMessageW "$$>< C:\\mcsm\\oracle\\ctl.cdb"
 bp1 {{get_event_by_id_call}} "$$>< C:\\mcsm\\oracle\\ft_ge.cdb"

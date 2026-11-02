@@ -1,7 +1,8 @@
-//! The two main-thread hooks (spec R3): the message pump 0x4438c0 runs the
-//! queued commands and the pending waits; the frame 0x655f90 is replaced by a
-//! function that holds it while paused and counts steps. A held turn returns
-//! true, what the frame returns while its window exists [EXE 0x6563c2–0x6563f6].
+//! The two main-thread hooks: the message pump runs the queued commands and
+//! the pending waits; the frame is replaced by a function that holds it while
+//! paused and counts steps. A held turn returns true, what the frame returns
+//! while its window exists (formats/telltale/engine-api/frame.md "The main
+//! loop and the render thread").
 
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
@@ -237,7 +238,7 @@ unsafe extern "cdecl" fn on_frame(_regs: *mut Registers, ori: usize, _user: usiz
     if !run {
         // Held: the main loop keeps pumping messages (and our commands). The
         // frame returns true to keep the loop going; false makes the main loop
-        // quit ([0xdd3cbe] = 1 at 0x443c62, tested at 0x443e4a).
+        // quit.
         std::thread::sleep(Duration::from_millis(2));
         return 1;
     }

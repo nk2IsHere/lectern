@@ -3,10 +3,10 @@
 //! (loaded by full path under another name) and, inside the game, runs Lua on
 //! the main thread, pauses and steps frames at a fixed dt, saves the back
 //! buffer, sends input and streams events, all over the same JSON-lines
-//! socket protocol as S1's harness (docs/superpowers/specs/2026-11-02-s2-harness-design.md).
+//! socket protocol as S1's harness (tools/oracle/harness/README.md).
 //!
-//! Only for the x64 Windows target; the game addresses are those of S2 GOG
-//! Minecraft2.exe (2017.6.29.321) loaded at 0x140000000.
+//! Only for the x64 Windows target; the exe's addresses come from its data
+//! file (exe_data.rs).
 #![cfg(all(windows, target_arch = "x86_64"))]
 
 mod capture;

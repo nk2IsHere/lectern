@@ -1,7 +1,7 @@
-//! Input through the engine's own queue (S2 design R6): the enqueue
-//! 0x140292810 the window's key handlers call, on the main thread between
-//! frames, so the events are dispatched by the next frame's input step. Keys
-//! go through the handlers' own VK → code map 0x1404783a0.
+//! Input through the engine's own queue: the enqueue the window's key
+//! handlers call, on the main thread between frames, so the events are
+//! dispatched by the next frame's input step. Keys go through the handlers'
+//! own VK → code map (formats/s2/exe.md "Key handlers").
 
 use serde_json::{json, Value};
 
@@ -9,7 +9,7 @@ use crate::commands::Reply;
 use crate::exe;
 
 /// A key's VK, or a mouse button's input code (left 0x1080, right 0x1081 as
-/// the button handlers send them [EXE 0x14093f771]; middle 0x302).
+/// the button handlers send them; middle 0x302).
 fn code_of(name: &str) -> Option<u32> {
     let n = name.to_ascii_lowercase();
     let named = match n.as_str() {
@@ -77,7 +77,7 @@ pub fn input(req: &Value, r: Reply) {
         _ => return r.err("input: action press|down|up"),
     };
     let gate = gate_open();
-    // Keys are VKs, mapped as the key handlers map them [EXE 0x14093f60a];
+    // Keys are VKs, mapped as the key handlers map them;
     // mouse codes (0x1000 bit) and raw codes (`code`) go in as given.
     let raw = req.get("code").is_some() || code & 0x1000 != 0;
     let code = if raw {

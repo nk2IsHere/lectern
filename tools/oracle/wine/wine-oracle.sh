@@ -3,7 +3,7 @@
 # (tools/oracle/wine/*.sh call it over ssh from the Mac; deploy.sh copies it to
 # $MCSM_WINE_DIR/bin). S1 GameApp.exe (the no-ASLR copy) runs under Wine +
 # DXVK on the RTX, drawing into its own headless X server (Xvfb :77), never on
-# the user's GNOME displays :0/:1. The harness DLL listens on 127.0.0.1:7879.
+# the workstation's desktop displays :0/:1. The harness DLL listens on 127.0.0.1:7879.
 # MCSM_WINE_INSTANCE=2|3 runs a parallel oracle (:78/:79, 7880/7881).
 #
 #   setup            create this instance's prefix (MCSM_WINE_INSTANCE >= 2)
@@ -24,7 +24,7 @@
 #   wine <args>      run wine in the oracle's prefix (e.g. `wine reg query …`)
 #
 # Every process it kills is checked to belong to this prefix first
-# (WINEPREFIX in /proc/<pid>/environ): never by name (the user works here).
+# (WINEPREFIX in /proc/<pid>/environ): never by name (others work on this machine).
 set -uo pipefail
 # The oracle's directory: MCSM_WINE_DIR, else the parent of this script's bin/
 # (deploy.sh puts it in $MCSM_WINE_DIR/bin).

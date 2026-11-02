@@ -1,9 +1,8 @@
-# lowlevel_voice.gdb : how a LanguageRes line plays (fix-ep107b, 2026-11-01).
-# 0x6278a0: the speaker has a Dialog Event (the SoundEventData path);
-# 0x627988: it has none (the fallback: a low-level channel). 0xb4d9e0 is the
-# System::playSound thunk, 0xb4d902 System::createSound; 0x9e06de logs the
-# group record (Symbol at +0x10) a low-level channel is moved into
-# (bus:/Voice = 3f1ba5aa5f3c9eef for voices). Run it with
+# lowlevel_voice.gdb : how a LanguageRes line plays: the SoundEventData path
+# (the speaker has a Dialog Event) or the fallback low-level channel, the
+# System::playSound and createSound thunks, and the group record (Symbol at
+# +0x10) a low-level channel is moved into (formats/telltale/sound-runtime.md
+# "Empty Dialog Event: a low-level channel"). Run it with
 #   tools/oracle/wine/gdb.sh lowlevel_voice.gdb 300
 # while a harness script plays the dialog; stop the game afterwards
 # (tools/oracle/wine/stop.sh): under Wine 11 this gdb did not detach on the

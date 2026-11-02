@@ -187,7 +187,7 @@ end
 local function errjson(e)
   return '{"ok":false,"error":' .. jstr(tostring(e)) .. "}"
 end
--- The game's debug.traceback returns "" (lua-runtime.md, 0x511900), so the
+-- The game's debug.traceback returns "" (formats/telltale/lua-runtime.md), so the
 -- error handler lists the frames itself.
 local traceback = function(e)
   local where = {}
@@ -377,8 +377,8 @@ end
 
 -- A controller's chore name. A chore with a master cut plays the cut, an
 -- embedded chore with no name of its own (ResourceGetName gives nil), so
--- its file's name comes from ChoreGetBaseChore [ORACLE 2026-10-31, Wine
--- oracle: Ep106 swamp freerun_tilingStage*]. `cut` is true for those.
+-- its file's name comes from ChoreGetBaseChore [ORACLE ep106 swamp
+-- freerun_tilingStage]. `cut` is true for those.
 local function chore_name(c)
   local chore = try("ControllerGetChore", c)
   if chore == nil then return nil end
@@ -510,10 +510,11 @@ end
 ---------------------------------------------------------------------------
 
 -- A mouse click "on" an agent, through the game's own InputMapperQueueEvent
--- (0x75a640: code, type, agent; queued at cursor 0 with controller 4, where
--- the OS path gives −1). The left button arrives as 0x330 then 0x300, the
--- right as 0x331 then 0x301, as the enqueue remap fans 0x1080/0x1081 out
--- [REPORT-input]. action: "press" (begin and end), "down" or "up".
+-- (code, type, agent; queued at cursor 0 with controller 4, where the OS
+-- path gives −1). The left button arrives as 0x330 then 0x300, the right as
+-- 0x331 then 0x301, as the enqueue remap fans 0x1080/0x1081 out
+-- (formats/telltale/engine-api/input.md). action: "press" (begin and end),
+-- "down" or "up".
 function H.click(agent, button, action)
   local codes = (button == "right") and { 0x331, 0x301 } or { 0x330, 0x300 }
   local kinds = (action == "down") and { 0 } or (action == "up") and { 1 } or { 0, 1 }

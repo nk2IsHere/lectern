@@ -259,7 +259,8 @@ pub fn msvc_string(p: usize) -> Option<String> {
     read(data, size).map(|b| String::from_utf8_lossy(&b).into_owned())
 }
 
-/// An Agent's name (MSVC string at agent + 0x28) [EXE; engine-api "Agent and Node layout"].
+/// An Agent's name (MSVC string at agent + 0x28; formats/telltale/engine-api/
+/// agents.md "Agent and Node layout").
 pub fn agent_name(agent: usize) -> Option<String> {
     msvc_string(agent + 0x28)
 }
@@ -297,8 +298,8 @@ exe_fn!(lua_pcallk: fn(l: LuaState, nargs: c_int, nresults: c_int, errfunc: c_in
 exe_fn!(lual_loadbufferx: fn(l: LuaState, buf: *const c_char, size: usize, name: *const c_char, mode: *const c_char) -> c_int);
 
 exe_fn!(
-    /// Input enqueue 0x56f820 (cdecl: code, type, x, y, agent*, controller, targets)
-    /// as the WndProc 0x9f1b50 calls it; the last argument is a
-    /// by-value one-dword target list the callee destroys (0 = none).
+    /// The input enqueue (cdecl: code, type, x, y, agent*, controller, targets)
+    /// as the WndProc calls it; the last argument is a by-value one-dword
+    /// target list the callee destroys (0 = none; engine-api/input.md).
     input_enqueue: fn(code: u32, kind: u32, x: f32, y: f32, agent: usize, controller: i32, targets: usize)
 );

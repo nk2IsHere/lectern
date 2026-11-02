@@ -154,15 +154,12 @@ end
 -- does with the menu open: ExecuteCommand (a string through DoString, a
 -- function called with the button), then the script.
 --
--- First it applies the S1 choices (PersistentLogic_SetGameLogic: the
--- "Episode 10x - ..." logic keys from the save's event log). In S2's release
--- build the project switch runs EpisodeBoot, which loads the episode's first
--- script (Ep201: PreviouslyOnMC201.lua), whose scene function applies them;
--- whether that happened before the button's LoadScript depended on how fast
--- the recap loaded, so the treasure room's banners and Jesse's armor
--- differed from launch to launch [ORACLE s2b 2026-11-02: three launches,
--- "Episode 103 - Chose Magnus" false/false/true]. Applying them here makes
--- a debug start the same every time and the same as a new game's.
+-- It first applies the S1 choices (PersistentLogic_SetGameLogic). The
+-- release build's project switch runs the episode's first script, whose
+-- scene function applies them, but whether that came before the button's
+-- LoadScript depended on load speed, so the banners and Jesse's armor
+-- differed between launches [ORACLE2 ep201 Treasure Room Intro]. Applied
+-- here, a debug start is the same every time and the same as a new game's.
 function H.debug_press(which)
   local info = button_info()
   if type(info) ~= "table" then error("no debug menu in this state") end
@@ -194,8 +191,8 @@ end
 ---------------------------------------------------------------------------
 
 -- A mouse click "on" an agent through the game's own InputMapperQueueEvent
--- (0x1404bdc40 → 0x140292810: code, type, cursor x, y, the agent,
--- controller 4). The binding takes only codes 1..0x519 [EXE 0x1404bdd06],
+-- (→ the enqueue: code, type, cursor x, y, the agent, controller 4). The
+-- binding takes only codes 1..0x519 (formats/s2/exe.md),
 -- so the window's left button 0x1080 is sent as what the enqueue fans it out
 -- to: kEventCodeMouseL 0x330 then kEventCodeConfirm 0x300 (right: 0x331,
 -- 0x301), as S1's H.click. A dialog button reacts to MouseL's end

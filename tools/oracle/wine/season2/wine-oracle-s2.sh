@@ -3,7 +3,7 @@
 # (tools/oracle/wine/season2/*.sh call it over ssh from the Mac; deploy.sh copies
 # it to $MCSM_WINE_S2_DIR/bin). S2 Minecraft2.exe (x64) runs under Wine 11 +
 # DXVK 3.1.1 on the RTX, drawing into its own headless X server (Xvfb :90),
-# never on the user's GNOME displays :0/:1 or the S1 oracles' :77-:79. The S2
+# never on the workstation's desktop displays :0/:1 or the S1 oracles' :77-:79. The S2
 # harness DLL (d3d11.dll in the game folder) listens on 127.0.0.1:7890. One
 # instance (winelock slot "s2"); S1's oracles are tools/oracle/wine/wine-oracle.sh.
 #
@@ -23,7 +23,7 @@
 #   wine <args>      run wine in the oracle's prefix
 #
 # Every process it kills is checked to belong to this prefix first
-# (WINEPREFIX in /proc/<pid>/environ): never by name (the user works here).
+# (WINEPREFIX in /proc/<pid>/environ): never by name (others work on this machine).
 set -uo pipefail
 # The oracle's directory: MCSM_WINE_S2_DIR, else the parent of this script's
 # bin/ (deploy.sh puts it in $MCSM_WINE_S2_DIR/bin).
@@ -43,7 +43,7 @@ export MCSM_HARNESS_REAL_D3D11=${MCSM_HARNESS_REAL_D3D11:-'C:\mcsm\dxvk\dxvk_d3d
 # RandomSeed(0)'s clock seed, pinned by the harness (seed.rs): _project.lua
 # seeds the Lua generator from time() at boot, and S2 picks visible things
 # with it (the treasure room's banners), so launches seconds apart differ.
-# 1793318400 (2026-10-30 00:00 UTC) is the port's deterministic seed; 0 = the
+# 1793318400 is the port's deterministic seed (mcsm_game fixedTimeSeed); 0 = the
 # real clock, as the shipped game.
 export MCSM_HARNESS_SEED=${MCSM_HARNESS_SEED:-1793318400}
 export DXVK_LOG_LEVEL=${DXVK_LOG_LEVEL:-warn}

@@ -1,7 +1,7 @@
 # vis.gdb : gdb version of vm/vis.cdb (+ visah.cdb, vissv.cdb), for the Wine
-# oracle. Logs every Agent::SetVisible (0x4edb90: agent name, the value, a
-# short ebp return-address chain) and AgentHide's hidden test (0x7838e9:
-# agent name, bl, the agent's +0xb0) for $vis_frames game frames, then
+# oracle. Logs every Agent::SetVisible (agent name, the value, a short ebp
+# return-address chain) and AgentHide's hidden test (agent name, bl, the
+# agent's +0xb0) for $vis_frames game frames, then
 # removes the breakpoints and detaches. Run it with
 #   tools/oracle/wine/gdb.sh vis.gdb      (log: logs/gdb-vis.log)
 # Notes for gdb on a WoW64 game: the inferior is a 64-bit Linux process

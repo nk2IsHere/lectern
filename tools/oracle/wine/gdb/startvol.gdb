@@ -1,6 +1,6 @@
-# startvol.gdb (ep108b): the volume an EventInstance gets before start().
-# 0xb4dab8 EventInstance::setVolume thunk (inst, float), 0xb4db36 ::start (inst),
-# both on the game's audio thread. Logs every call with the frame (0xdd3ce8).
+# startvol.gdb : the volume an EventInstance gets before start(): the
+# EventInstance::setVolume (inst, float) and ::start (inst) thunks, both on
+# the game's audio thread. Logs every call with the frame counter.
 set pagination off
 set confirm off
 set displaced-stepping off

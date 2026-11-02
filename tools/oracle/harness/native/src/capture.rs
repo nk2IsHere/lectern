@@ -2,7 +2,7 @@
 //!
 //! The game renders on its own render thread, which presents on its own
 //! clock (about 16 times a second under WARP, also while the main thread is
-//! held), not once per game frame [harness trace, 2026-10-23]. So a frame is
+//! held), not once per game frame [ORACLE harness present rate]. So a frame is
 //! saved like this: when game frame N ends (main thread), the harness asks for
 //! a Present whose rendering *began* after that moment (the render thread's
 //! first BeginScene after its previous Present) and waits for it; that image

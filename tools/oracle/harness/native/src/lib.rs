@@ -2,10 +2,10 @@
 //! GameApp.exe loads from its own folder. It forwards Direct3D 9 to the system
 //! DLL and, inside the game, runs Lua on the main thread, pauses and steps
 //! frames, saves the back buffer, sends input and streams events, all over a
-//! JSON-lines socket on 127.0.0.1 (docs/superpowers/specs/2026-10-23-exe-harness-design.md).
+//! JSON-lines socket on 127.0.0.1 (tools/oracle/harness/README.md).
 //!
-//! Only for the 32-bit Windows target; the game addresses are those of S1 GOG
-//! GameApp.exe (101 2015-RC 2016.05.17) loaded at 0x400000.
+//! Only for the 32-bit Windows target; the exe's addresses come from its data
+//! file (exe_data.rs).
 #![cfg(all(windows, target_arch = "x86"))]
 
 mod capture;
@@ -74,7 +74,8 @@ pub unsafe extern "system" fn Direct3DCreate9(sdk: u32) -> *mut c_void {
 #[no_mangle]
 pub unsafe extern "system" fn Direct3DCreate9Ex(sdk: u32, out: *mut *mut c_void) -> i32 {
     // The game asks for D3D9Ex first: LoadLibrary("d3d9.dll") (our module, by
-    // name) + GetProcAddress("Direct3DCreate9Ex") [EXE 0x47cc40, from 0x47d7de].
+    // name) + GetProcAddress("Direct3DCreate9Ex") (formats/telltale/engine-api/
+    // frame.md "The main loop and the render thread").
     init();
     // SAFETY: forwards to the system d3d9 with the caller's arguments.
     unsafe { d3d::create9ex(sdk, out) }

@@ -11,12 +11,12 @@
 //! OMSetRenderTargets or ClearRenderTargetView).
 //!
 //! Why the second render: the render thread takes the render frames the main
-//! thread queues (renderer +0x450/+0x458 [EXE 0x14018b3b1]) and otherwise
+//! thread queues (formats/s2/exe.md "Renderer") and otherwise
 //! renders the last one again; now and then the first Present begun after
 //! frame N still showed frame N−1 (two launches: 2 of 60 frames), while a
 //! re-render of the held frame always shows frame N. S2's frames carry no
 //! history from earlier renders (a capture equals the held frame's later
-//! re-renders byte for byte [ORACLE s2b 2026-11-02]), so the second render is
+//! re-renders byte for byte [ORACLE2 ep201 Treasure Room Intro]), so the second render is
 //! the frame's own image. The PNG is encoded by writer threads.
 
 use std::fs::{self, OpenOptions};
@@ -312,7 +312,7 @@ pub fn after_present() {
 }
 
 /// The id (+0xa4, one per game frame, counting up) of the render frame the
-/// render thread took last (renderer +0x418 [EXE 0x14018b666]; 0 while it
+/// render thread took last (renderer +0x418; 0 while it
 /// renders the last one again), for frames.jsonl. Not a proof of the image:
 /// it can name the new render frame on a Present of the previous image.
 fn current_render_frame_id() -> Option<u32> {

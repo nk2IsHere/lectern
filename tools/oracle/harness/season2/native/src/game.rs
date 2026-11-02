@@ -1,8 +1,7 @@
-//! The two main-thread hooks (S2 design R2): the message pump 0x140253400
-//! runs the queued commands and the pending waits; the frame 0x1401271f0 is
-//! replaced by a function that holds it while paused and counts steps. A held
-//! turn returns true (false makes the main loop set its quit flag
-//! [0x1410b4325] at 0x1402531a6).
+//! The two main-thread hooks: the message pump runs the queued commands and
+//! the pending waits; the frame is replaced by a function that holds it while
+//! paused and counts steps. A held turn returns true (false makes the main
+//! loop set its quit flag; formats/s2/exe.md "Main loop").
 
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
@@ -238,7 +237,7 @@ unsafe extern "win64" fn on_frame(_regs: *mut Registers, ori: usize, _user: usiz
     if !run {
         // Held: the main loop keeps pumping messages (and our commands). The
         // frame returns true to keep the loop going; false makes the main loop
-        // quit ([0x1410b4325] = 1 at 0x1402531a6).
+        // quit.
         std::thread::sleep(Duration::from_millis(2));
         return 1;
     }

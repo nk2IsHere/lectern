@@ -56,7 +56,7 @@ else
 fi
 
 # A VM boot takes its whole RAM at once: with the workstation short of memory
-# a restart has killed the other VMs' QEMU (2026-10-26). Log free -g and
+# a restart can kill the other VMs' QEMU. Log free -g and
 # refuse unless the container's RAM_SIZE (+2 GB) is available.
 mem=$(ssh -n -o BatchMode=yes $H "free -g; docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' $container | grep '^RAM_SIZE='")
 echo "$mem"

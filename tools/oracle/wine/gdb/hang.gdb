@@ -1,8 +1,8 @@
 # hang.gdb : where is every thread of the Wine oracle's game? For a hang:
 # wine-oracle.sh bt (or recover) runs it through winedbg's gdb proxy, then
 # detaches; the game keeps its state (attach + detach don't stop it for good).
-# Frames are the exe's raw addresses (no symbols): look them up in
-# data/research/2026-10-10/anim-translation/full_text.asm.
+# Frames are the exe's raw addresses (no symbols): look them up in a
+# disassembly of GameApp.exe.
 set pagination off
 set confirm off
 set displaced-stepping off

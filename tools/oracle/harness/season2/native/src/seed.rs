@@ -1,11 +1,10 @@
-//! Pinning the clock seed of `RandomSeed(0)` (S2 design R8). _project.lua
-//! calls `RandomSeed(0)` at every boot, and the binding (0x1404c11a0) then
-//! seeds the engine's Lua generator (0x1410bcc28, xorshift128: `RandomFloat`,
-//! `RandomInt`) and the CRT's `srand` (which S2's `math.random` draws from:
-//! stock Lua 5.2's `rand() % RAND_MAX`, 0x14097a2a0 — unlike S1, whose
-//! math.random is the engine generator) from `time()` [EXE
-//! 0x1404c11cf–0x1404c11fb]. S2 picks visible things with them (the treasure
-//! room's banners), so two launches seconds apart draw different frames.
+//! Pinning the clock seed of `RandomSeed(0)`. _project.lua calls
+//! `RandomSeed(0)` at every boot, and the binding then seeds the engine's Lua
+//! generator (xorshift128: `RandomFloat`, `RandomInt`) and the CRT's `srand`
+//! (which S2's stock `math.random` draws from, unlike S1's) from `time()`
+//! (formats/s2/exe.md "RandomSeed"). S2 picks visible things with them (the
+//! treasure room's banners), so two launches seconds apart draw different
+//! frames.
 //! The pin replaces the clock in that call: `MCSM_HARNESS_SEED` at launch
 //! (wine-oracle-s2.sh defaults it to 1793318400, the port's deterministic
 //! seed, mcsm_game `fixedTimeSeed`; 0 = the clock), since the first
@@ -24,11 +23,11 @@ use crate::{exe, log};
 static PINNED: AtomicU32 = AtomicU32::new(0);
 static LAST: AtomicU32 = AtomicU32::new(0);
 
-/// The other clock-seeded generators [EXE]: particle emitters whose seed
-/// property is 0 take QueryPerformanceCounter's low dword (0x1405c72ac, the
-/// emitter in rbx, seed property at +0x34; 0x1406291de, the object in rdi,
-/// seed at +0x3b8), and the audio thread's generator mixes the counter with
-/// two global draws (0x14056d0cf). With a pinned seed they get
+/// The other clock-seeded generators: particle emitters whose seed property
+/// is 0 take QueryPerformanceCounter's low dword (the emitter in rbx, seed
+/// property at +0x34; the object in rdi, seed at +0x3b8), and the audio
+/// thread's generator mixes the counter with two global draws (formats/s2/
+/// exe.md "Clock-seeded generators"). With a pinned seed they get
 /// `mix(pinned, n)` instead, n counting such seedings since launch, so
 /// particles (and audio randoms) repeat from launch to launch too.
 fn qpc_sites() -> [(u64, &'static str); 3] {
@@ -106,7 +105,7 @@ unsafe extern "win64" fn on_seed(regs: *mut Registers, _: usize) {
     if used != seed {
         // SAFETY: as above; ilhook writes the register block back on return.
         // rdx is Seed's argument; rbx is RandomSeed's copy of the clock value,
-        // which it hands to srand() right after (0x1404c11f9: mov ecx, ebx),
+        // which it hands to srand() right after (mov ecx, ebx),
         // and Seed (a leaf) doesn't touch it.
         unsafe {
             (*regs).rdx = used as u64;
