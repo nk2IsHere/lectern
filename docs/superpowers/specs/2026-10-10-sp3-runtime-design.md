@@ -30,7 +30,7 @@ Packages:
 - `packages/mcsm_slice_scene` (Flutter): loads a converted slice into flutter_scene (the loader first written for the render proof).
 - `apps/mcsm_player`: binds everything to flutter_scene; capture mode (frames, event log, audio WAV) and real-time mode; since sub-project 4 it runs a game session instead of the D1 driver.
 
-Per frame, in outline (the exe's exact order was traced in sub-project 4, see docs/formats/engine-api.md):
+Per frame, in outline (the exe's exact order was traced in sub-project 4, see docs/formats/telltale/engine-api/):
 
 1. Clock: wall-clock real time, or a fixed step in capture mode.
 2. Advance root controllers (loop wrap, end-pause hold, end callbacks, release).
@@ -42,10 +42,10 @@ Per frame, in outline (the exe's exact order was traced in sub-project 4, see do
 
 Rules now traced (they replace the inferred rulings of the original design):
 
-- Base layers (`Walk Animation - Idle`, `Idle Face`, `Eyes`) and the idle slots' priorities: docs/formats/narrative.md and docs/formats/dialog-runtime.md (IdleManager).
-- Voice lines mix at priority 10000, so lip sync beats mood mouths: docs/formats/narrative.md.
-- Light selection per object and light group: docs/formats/visual.md.
-- Chore playback, mixers and Location Info: docs/formats/narrative.md; the look's formulas: docs/formats/visual.md; the mix and FMOD 1.06 behaviour: docs/formats/audio.md, docs/formats/fmod-bank.md.
+- Base layers (`Walk Animation - Idle`, `Idle Face`, `Eyes`) and the idle slots' priorities: docs/formats/telltale/chore-mixing.md and docs/formats/telltale/dialog-runtime.md "Idle slots".
+- Voice lines mix at priority 10000, so lip sync beats mood mouths: docs/formats/telltale/chore-mixing.md "Voice lines".
+- Light selection per object and light group: docs/formats/telltale/visual/shading.md.
+- Chore playback, mixers and Location Info: docs/formats/telltale/chore.md, docs/formats/telltale/chore-mixing.md; the look's formulas: docs/formats/telltale/visual/; the mix and FMOD 1.06 behaviour: docs/formats/telltale/audio.md, docs/formats/telltale/sound-runtime.md, docs/formats/telltale/fmod-bank.md, docs/formats/telltale/fmod-runtime.md.
 
 Checks:
 
@@ -58,6 +58,6 @@ Errors: a missing or malformed converted file the runtime needs stops the run na
 ## Links
 
 - Area overviews: docs/areas/runtime.md, docs/areas/look.md, docs/areas/audio.md, docs/areas/player.md, docs/areas/testing.md
-- Formats: docs/formats/narrative.md, docs/formats/visual.md, docs/formats/audio.md, docs/formats/fmod-bank.md
+- Formats: docs/formats/telltale/ (scene, chore, dlg), docs/formats/telltale/visual/, docs/formats/telltale/audio.md, docs/formats/telltale/sound-runtime.md, docs/formats/telltale/fmod-bank.md, docs/formats/telltale/fmod-runtime.md
 - Research scripts behind format facts: research/2026-10-10/sp3d/oracle/, research/2026-10-10/sp3e/, research/2026-10-10/sp3e2/specfit.py, research/2026-10-14/postfx/
 - Code: packages/mcsm_chore, packages/mcsm_runtime, packages/mcsm_audio, packages/mcsm_audio_out, packages/mcsm_look, packages/mcsm_look_scene, packages/mcsm_slice_scene, apps/mcsm_player

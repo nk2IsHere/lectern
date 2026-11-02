@@ -13,7 +13,7 @@ When the chore ends the transient mix goes, and he is back at his anchor (−32.
 
 **Evidence.**
 Wine oracle, the chore forced with the anchor placed as in play: (−32.446, 9.064) through 4.07 s, (−32.660, 10.800) after, the port's values.
-Transient movers: docs/formats/narrative.md "Transient movers".
+Transient movers: docs/formats/telltale/chore-values.md "Transient movers".
 
 **Patch idea.**
 Write the walk's end into the anchor at the chore's end (e.g. a persistent blocking key at the end).

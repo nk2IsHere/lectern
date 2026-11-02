@@ -41,7 +41,7 @@ Packages:
 
 The flow format (`flows/<dlog>.flow.json`, header `mcsm.flow/1`): nodes keep their DlgObjID, name, kind, links, folder, user props (resolved to named keys, unknown ones as `#crc`), visibility block and per-kind payload; rules keep their logic groups and items; unknown fields are kept under `extra`.
 All 121 S1 dialogs convert losslessly.
-The format and the executor's traced semantics: docs/formats/flow.md, docs/formats/dialog-runtime.md.
+The format and the executor's traced semantics: docs/formats/port/flow.md, docs/formats/telltale/dialog-runtime.md.
 
 Boot and entry:
 
@@ -61,6 +61,6 @@ Verification:
 ## Links
 
 - Area overviews: docs/areas/runtime.md, docs/areas/player.md, docs/areas/testing.md
-- Formats: docs/formats/lua-runtime.md, docs/formats/lua-api.md, docs/formats/lua-and-resdesc.md, docs/formats/flow.md, docs/formats/dialog-runtime.md, docs/formats/engine-api.md
+- Formats: docs/formats/telltale/lua-runtime.md, docs/formats/telltale/lua-api.md, docs/formats/telltale/resdesc.md, docs/formats/port/flow.md, docs/formats/telltale/dialog-runtime.md, docs/formats/telltale/engine-api/
 - Research scripts: research/2026-10-12/sp4/
 - Code: packages/mcsm_lua, packages/mcsm_lua_native, packages/mcsm_flow, packages/mcsm_game, packages/mcsm_runtime, tools/mcsm, apps/mcsm_player

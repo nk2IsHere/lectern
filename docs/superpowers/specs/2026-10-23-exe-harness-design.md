@@ -18,7 +18,7 @@ Decided 2026-10-23: a module inside a no-ASLR copy of GameApp.exe that a Mac-sid
 **Pieces** (`tools/oracle/harness/`): `native/` (the `d3d9` cdylib; `harness.lua`, the helper library embedded in it), `build.sh`, `deploy.sh`, `start.sh`, `scripts/` (example sessions); the client `tools/oracle/harness.dart` (dart:io only) and `harness_compare.dart` (agent transforms, exe vs the player's `state.json`).
 Full command reference: `tools/oracle/harness/README.md`; Wine host: `tools/oracle/wine/README.md`.
 
-**How it drives the game** (addresses and their traces are in docs/formats/engine-api.md):
+**How it drives the game** (addresses and their traces are in docs/formats/telltale/engine-api/):
 - The proxy forwards to the real d3d9 (under Wine: DXVK, loaded by full path under another name) and hooks `CreateDevice`/`CreateDeviceEx` and `Present`/`PresentEx` through the device vtable; the game asks for D3D9Ex first.
 - Commands run in a hook on the main loop's message pump, which runs whether or not the frame ran, so commands work while the game is held.
 - The frame function is hooked: while paused it returns true without running the frame; `step N` runs it N times; a fixed dt uses the engine's own fixed-dt float.
@@ -46,5 +46,5 @@ gdb through `winedbg --gdb` (`tools/oracle/wine/gdb.sh`) replaces cdb there; api
 ## Links
 
 - docs/areas/oracle.md (how to use the oracles, recipes, what not to trust)
-- docs/formats/engine-api.md (the traced addresses the harness hooks)
+- docs/formats/telltale/engine-api/ (the traced addresses the harness hooks)
 - `tools/oracle/harness/README.md`, `tools/oracle/wine/README.md`

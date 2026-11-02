@@ -13,7 +13,7 @@ The exe never applies or creates those keys, so the bow stays in its default mes
 The shipped game never shows the skeleton drawing its bow.
 
 **Evidence.**
-Exe harness: the bow's mesh visibility through the clip; the rule for keys naming missing meshes is in docs/formats/narrative.md.
+Exe harness: the bow's mesh visibility through the clip; the rule for keys naming missing meshes is in docs/formats/telltale/chore-values.md.
 
 **Patch idea.**
 Remap the clips' `obj_bowA_Skeleton_*` mesh names (or unknown `Mesh … - Visible` keys) to the bow's real meshes, so the draw shows.

@@ -31,11 +31,11 @@ Other parts of `packages/telltale` (`assets/`, `props/`, `meta/types/`) were add
 
 Facts settled by this work (details in the formats docs):
 
-- Container and TTA4 layouts, chunk transforms and the season keys: docs/formats/ttarch2.md.
-- Descriptor and override rules, including the one S2 bytecode descriptor read by a small Lua 5.2 loader: docs/formats/lua-and-resdesc.md.
-- Every S1 meta file is MSV5; S2 is MSV6 except some `.vers` files: docs/formats/metastream-and-files.md.
+- Container and TTA4 layouts, chunk transforms and the season keys: docs/formats/telltale/archives.md.
+- Descriptor and override rules, including the one S2 bytecode descriptor read by a small Lua 5.2 loader: docs/formats/telltale/resdesc.md.
+- Every S1 meta file is MSV5; S2 is MSV6 except some `.vers` files: docs/formats/telltale/archives.md.
 - Scripts are Lua 5.2 bytecode with 4-byte float numbers (sub-project 4 runs them on our own VM).
-- Archived `.wav` files are FSB5; S1 voice is MPEG, S2 voice Vorbis: docs/formats/audio.md.
+- Archived `.wav` files are FSB5; S1 voice is MPEG, S2 voice Vorbis: docs/formats/telltale/audio.md.
 - S2's exe imports Oodle, but no shipped archive uses it [LOCAL].
 - Unresolved symbol hashes are reported, never guessed.
 
@@ -61,5 +61,5 @@ Testing:
 ## Links
 
 - Area overview: docs/areas/pipeline.md
-- Formats: docs/formats/ttarch2.md, docs/formats/lua-and-resdesc.md, docs/formats/metastream-and-files.md
+- Formats: docs/formats/telltale/archives.md, docs/formats/telltale/lua.md, docs/formats/telltale/resdesc.md
 - Code: packages/telltale, tools/mcsm

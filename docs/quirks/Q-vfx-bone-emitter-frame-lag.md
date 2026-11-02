@@ -13,7 +13,7 @@ In a fast swing the streaks hang where the blade was for one frame.
 The trail is one frame long whatever the frame rate: 33 ms at 30 fps, about 14 ms at 70 fps, where most of the column of streaks is gone.
 
 **Evidence.**
-docs/formats/visual.md "The emitter's world lags the bones by one frame".
+docs/formats/telltale/visual/particles.md "The emitter's world lags the bones by one frame".
 Wine oracle: the port at 30 fps matches the exe frame for frame at tilingStageFour 4.880–5.247 s.
 
 **Patch idea.**

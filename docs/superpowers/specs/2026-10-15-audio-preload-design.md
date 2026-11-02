@@ -34,6 +34,6 @@ Rulings:
 ## Links
 
 - docs/areas/audio.md
-- docs/formats/audio.md, docs/formats/fmod-bank.md
+- docs/formats/telltale/audio.md, docs/formats/telltale/sound-runtime.md, docs/formats/telltale/fmod-bank.md, docs/formats/telltale/fmod-runtime.md
 - docs/superpowers/specs/2026-10-16-native-mixer-design.md, docs/superpowers/specs/2026-10-13-performance-design.md
 - Code: `packages/mcsm_game/lib/src/preloader.dart`, `packages/mcsm_audio/lib/src/prefetch.dart`, `packages/mcsm_audio_out/native/mixer/src/decode/`

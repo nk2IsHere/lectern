@@ -38,5 +38,5 @@ Rulings:
 ## Links
 
 - docs/areas/runtime.md, docs/areas/player.md
-- docs/formats/engine-api.md (save/load, checkpoints, death retry), docs/formats/lua-and-resdesc.md
+- docs/formats/telltale/engine-api/saves.md "Save and load", docs/formats/telltale/resdesc.md
 - docs/superpowers/specs/2026-10-13-player-debug-tools-design.md, docs/superpowers/specs/2026-10-29-state-snapshots-design.md

@@ -8,7 +8,7 @@ evidence: [ORACLE ep105 LoadScript NewWorld.lua]
 ---
 
 **Shipped behaviour.**
-A scene's music track without "Don't Drift Across Scene Loads" plays on as an orphan after its scene closes, until the next scene starts music of its own (docs/formats/audio.md "Sound Music").
+A scene's music track without "Don't Drift Across Scene Loads" plays on as an orphan after its scene closes, until the next scene starts music of its own (docs/formats/telltale/sound-runtime.md "Music").
 Ep105's throne-room fight music plays about 40 s into adv_newWorld.
 
 **Evidence.**

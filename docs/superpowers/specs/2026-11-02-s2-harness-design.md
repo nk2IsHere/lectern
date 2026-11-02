@@ -28,7 +28,7 @@ Minecraft2.exe statically imports exactly one d3d11 function, `D3D11CreateDevice
 
 ### R3. The game loop: pump and frame hooks, fixed dt from the engine's own float
 
-Traced in the x64 exe (docs/formats/engine-api.md "S2 exe"):
+Traced in the x64 exe (docs/formats/s2/exe.md):
 - main loop 0x140253160: frame 0x1401271f0 (no arguments, bool; false sets the quit flag [0x1410b4325]), then the message pump 0x140253400 (PeekMessageW loop) every turn;
 - the pump hook runs queued commands and waits; the frame is replaced by a function hook that holds it while paused and counts steps — as S1;
 - the tick 0x14011c500: frame counter [0x1410b4604] (+1), frame dt [0x1410b4610], total time [0x1410b462c], and the **fixed dt [0x1410b4634]**, used instead of the wall time when > 0 (after the "app inactive → dt 0" test, so it overrides it as in S1);

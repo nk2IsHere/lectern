@@ -4,7 +4,7 @@
 
 The runtime plays a slice as GameApp.exe does: the game's own Lua and dialogs drive our implementation of the Telltale engine API, chores and the property store.
 It is pure Dart and runs headless (tools, tests, the corpus) or inside the player, where it runs on its own isolate.
-The frame order, bindings and rules are traced from the exe; the facts live in `docs/formats/` ([engine-api.md](../formats/engine-api.md), [lua-runtime.md](../formats/lua-runtime.md), [dialog-runtime.md](../formats/dialog-runtime.md), [narrative.md](../formats/narrative.md)).
+The frame order, bindings and rules are traced from the exe; the facts live in `docs/formats/` ([engine-api/](../formats/telltale/engine-api/frame.md), [lua-runtime](../formats/telltale/lua-runtime.md), [dialog-runtime](../formats/telltale/dialog-runtime.md), [chore](../formats/telltale/chore.md)).
 
 ## Code
 
@@ -42,7 +42,7 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 - `ControllerStop` keeps a chore and its held keys until its kill; `ControllerPlay` resumes it.
 - One-frame placement pops at chore hand-overs fall inside RenderDelay holds in both games, so they stay in the sim state (and the corpus) and are not drawn.
 - Look-at runs from S1's own `GenerateLookAtTargets` through the solver; a target that doesn't exist at chore play never aims.
-- The detailed rules, with addresses and oracle evidence, are in [engine-api.md](../formats/engine-api.md) "Chore-written values" and [narrative.md](../formats/narrative.md).
+- The detailed rules, with addresses and oracle evidence, are in [properties](../formats/telltale/engine-api/properties.md) "Chore-written values", [chore-values](../formats/telltale/chore-values.md) and [chore-mixing](../formats/telltale/chore-mixing.md).
 
 ### The session
 

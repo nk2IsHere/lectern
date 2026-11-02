@@ -4,7 +4,7 @@
 
 The look draws the game's frame as S1's D3D9 renderer does, traced from the exe and checked against the oracle.
 It runs on flutter_scene with custom materials and passes; frames must stay byte-identical across refactors and perf work.
-The traced facts are in [visual.md](../formats/visual.md); this page says where they live in code and how to check them.
+The traced facts are in `docs/formats/telltale/visual/` ([shading](../formats/telltale/visual/shading.md), [shadows](../formats/telltale/visual/shadows.md), [materials](../formats/telltale/visual/materials.md), [post](../formats/telltale/visual/post.md), [particles](../formats/telltale/visual/particles.md), [text](../formats/telltale/visual/text.md)); this page says where they live in code and how to check them.
 
 ## Code
 

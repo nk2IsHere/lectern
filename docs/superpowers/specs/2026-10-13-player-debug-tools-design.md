@@ -42,4 +42,4 @@ Alternatives considered: save states (rejected for now: fragile, and not how the
 
 - docs/areas/player.md, docs/areas/testing.md
 - docs/superpowers/specs/2026-10-21-frame-history-review-design.md, docs/superpowers/specs/2026-10-29-state-snapshots-design.md, docs/superpowers/specs/2026-10-14-save-load-design.md
-- docs/formats/engine-api.md (clock, time scale)
+- docs/formats/telltale/engine-api/frame.md "The frame", docs/formats/telltale/engine-api/scenes.md "Scene time scale"

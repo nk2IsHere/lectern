@@ -9,7 +9,7 @@ evidence: [ORACLE ep107 adv_badlandsTownExcavatedDawn cs_Enter_10]
 
 **Shipped behaviour.**
 `cs_Enter_4` leaves Townsperson15's anchor at (2.0, −7.2).
-The restarted `adv_badlandsTownExcavatedDawn_idle_townpeople_01` fades its persistent `absoluteNode` in from 0, lerping the anchor toward (9.30, −27.39) each frame (Mover step 3, docs/formats/narrative.md "Transient movers").
+The restarted `adv_badlandsTownExcavatedDawn_idle_townpeople_01` fades its persistent `absoluteNode` in from 0, lerping the anchor toward (9.30, −27.39) each frame (Mover step 3, docs/formats/telltale/chore-values.md "Transient movers").
 He glides about 21 m in 0.2 s after the cut.
 
 **Evidence.**

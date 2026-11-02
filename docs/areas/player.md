@@ -41,7 +41,7 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 
 ### Recordings and replays
 
-- Every run writes `runs/<stamp>/route.jsonl`: per frame the dt, gate, cursor, keys, posted events, pad state and the host's changes (touches, Render Quality); the header holds the seed and the start (with a store snapshot).
+- Every run writes `runs/<stamp>/route.jsonl`: per frame the dt, focus, cursor, keys, posted events, pad state and the host's changes (touches, Render Quality); the header holds the seed and the start (with a store snapshot); the format is in [route](../formats/port/route.md).
 - A route replays exactly, headless or in the player, on the build and slice that recorded it; a game-logic fix or reslice forks it where it first acts.
 - `--route=<route.jsonl> --start-at=t:<s>|chore:<name>|line:<id>|scene:<name>` fast-forwards (about 8× real time, from the latest snapshot when there is one), then plays the route's own frames until it ends and the window's input takes over.
 - `--dump-at=<t>` writes an F12-like dump at the frame that reaches t; `--until=<s>` stops.
@@ -59,7 +59,7 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 ### Pads
 
 - `packages/mcsm_pad` runs SDL3's gamepad subsystem on its own thread (SDL built from source and linked in; no unsafe of ours) and returns the pad in use each frame; every pad counts as an Xbox pad, by button position.
-- The player turns it into a `PadState`; the game's pad poll, dead zones and pad mode are the exe's and S1's Lua ([engine-api.md](../formats/engine-api.md) "Game pads").
+- The player turns it into a `PadState`; the game's pad poll, dead zones and pad mode are the exe's and S1's Lua ([input](../formats/telltale/engine-api/input.md) "Game pads").
 - Building SDL3 needs CMake and a C compiler on every OS.
 
 ## How to check it

@@ -13,7 +13,7 @@ The transient mix is laid over the anchor whatever the priorities (Mover 0x7daf1
 
 **Evidence.**
 Wine oracle, the chore forced: q (0, 0, 0, 1) through 6.900, (0, 0.972, 0, 0.235) from 6.933, as the port.
-docs/formats/narrative.md "Transient movers".
+docs/formats/telltale/chore-values.md "Transient movers".
 
 **Patch idea.**
 End the peephole clip's block at the turn's start (6.0983).

@@ -9,7 +9,7 @@ evidence: [ORACLE ep107 env_badlandsTownExcavated_cs_zombieReveal_13]
 
 **Shipped behaviour.**
 ZombieJesse's cyan selection outline shows only along the top and left edges under the steep top-down camera.
-VS 4002 pushes each hull vertex along its normalised projected toon normal, so faces turned toward the camera all move the same way and the band comes out on one side (docs/formats/visual.md "Toon outline").
+VS 4002 pushes each hull vertex along its normalised projected toon normal, so faces turned toward the camera all move the same way and the band comes out on one side (docs/formats/telltale/visual/post.md "Toon outline").
 
 **Evidence.**
 Wine harness on the same three choices, seeked to 16.8248 s: the exe draws the same one-sided band.

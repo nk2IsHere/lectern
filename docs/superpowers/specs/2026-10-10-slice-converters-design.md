@@ -52,7 +52,7 @@ Visual converters:
 - D3DMesh v18 → `.glb`: one primitive per triangle set, attributes from the component slots, UV sets numbered contiguously with the mapping in `extras`, the toon smooth normal as `_TOON_NORMAL`, all original material values in `extras`.
 - Skeletons → glTF skins; the skeleton of a character comes from its prop chain.
 - Animations → per-skeleton clips with the traced bone rule baked in; mover and property tracks in sidecar JSON.
-- Layouts and rules: docs/formats/visual.md.
+- Layouts and rules: docs/formats/telltale/visual/.
 
 Scenes:
 
@@ -73,6 +73,6 @@ Errors and tests:
 ## Links
 
 - Area overview: docs/areas/pipeline.md (audio parts: docs/areas/audio.md)
-- Formats: docs/formats/metastream-and-files.md, docs/formats/narrative.md, docs/formats/visual.md, docs/formats/audio.md, docs/formats/fmod-bank.md
+- Formats: docs/formats/telltale/archives.md, docs/formats/telltale/ (scene, chore, dlg), docs/formats/telltale/visual/, docs/formats/telltale/audio.md, docs/formats/telltale/sound-runtime.md, docs/formats/telltale/fmod-bank.md, docs/formats/telltale/fmod-runtime.md
 - Research scripts behind format facts: research/2026-10-10/visual/, research/2026-10-10/audio/
 - Code: packages/telltale, packages/fmod_bank, packages/mcsm_convert, tools/mcsm

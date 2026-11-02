@@ -34,7 +34,7 @@ This page holds the live table and the per-episode facts that are not format fac
 
 ### Boot and hand-over
 
-- Each episode boots `Minecraft10<n>` + `UI` + `Menu` (+ `JesseMale`, `JesseMale10<n>`, `JesseMaleChores10<n>`); the recap's SceneLoader or node-chain preloads add the `adv_previouslyOn*` copies ([lua-and-resdesc.md](../formats/lua-and-resdesc.md) "Episode boot").
+- Each episode boots `Minecraft10<n>` + `UI` + `Menu` (+ `JesseMale`, `JesseMale10<n>`, `JesseMaleChores10<n>`); the recap's SceneLoader or node-chain preloads add the `adv_previouslyOn*` copies ([resdesc](../formats/telltale/resdesc.md) "Episode boot").
 - The recap's 3D copy draws under the recap scene by Scene Render Layer; its idles from earlier episodes are absent because those sets aren't enabled, as in the exe.
 - There is no direct episode-to-episode hand-over: an episode ends in the end-of-episode menu, then the main menu and Episode Select.
 - `--choices=random|A|B|save` and the launcher's New game buttons pick the shipped logs or the save slot's own; keys are read case-blind (Ep103's logs ship lower-case).

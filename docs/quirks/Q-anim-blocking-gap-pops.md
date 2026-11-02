@@ -15,7 +15,7 @@ At 90–120 fps a frame lands in such a gap about twice as often as at 60.
 
 **Evidence.**
 Exe harness stepped at 1.5 ms: Lukas is at the blocker's key at 6.4385 and 6.4400 s, and the exe frames at 6.439 and 6.449 s are drawn without him.
-Mixing rules in docs/formats/narrative.md.
+Mixing rules in docs/formats/telltale/chore-mixing.md.
 
 **Patch idea.**
 Bridge sub-frame contribution gaps between a blocking and the clip that follows it (hold the blocking's last value until the clip contributes), or fix the authored gaps.

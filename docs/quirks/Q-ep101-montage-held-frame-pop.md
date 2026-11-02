@@ -15,7 +15,7 @@ The frame is a RenderDelay hold in the exe, so it is never drawn.
 
 **Evidence.**
 Wine oracle: the exe's frame has the same position as the port's, and the exe frames around it are identical (Reuben's close-up held).
-Location Info rules in docs/formats/engine-api.md.
+Location Info rules in docs/formats/telltale/engine-api/properties.md "Chore-written values".
 
 **Patch idea.**
 Nothing to see today.

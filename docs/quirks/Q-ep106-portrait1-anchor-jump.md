@@ -14,7 +14,7 @@ That is a 0.82 m jump in the middle of the shot, until the blocking returns at 4
 
 **Evidence.**
 Wine oracle, the chore forced with Jesse placed where the walk ended: (−32.704, 11.159) at 1.633 s, (−33.275, 10.569) from 1.667 s, the port's values.
-Transient movers: docs/formats/narrative.md "Transient movers".
+Transient movers: docs/formats/telltale/chore-values.md "Transient movers".
 
 **Patch idea.**
 Key Jesse's blocking from the clip's end (or make the walk clip persistent) in the use chores.

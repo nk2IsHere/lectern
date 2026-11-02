@@ -15,7 +15,7 @@ The port draws from a seeded generator per emitter (same distribution, determini
 **Evidence.**
 Wine oracle, "Jungle Fortress Night" debug start: two fresh launches draw the streak in front of the blade at 7.90 s.
 The same run with the sword's sparkles switched on for 6 frames 2 s earlier has no streak in front and one at the hilt, and its sword glow and Jesse's idles at other phases.
-docs/formats/visual.md "Spawn randoms" and docs/formats/lua-runtime.md "The engine's second generator".
+docs/formats/telltale/visual/particles.md "Spawn randoms come from the engine's shared generator" and docs/formats/telltale/lua-runtime.md "The engine's second generator".
 
 **Patch idea.**
 One engine generator for particle spawns and idle starts, drawn in the exe's order from launch (with every other draw site modelled), would make harness comparisons line up; or a debug control to set an emitter's stream position.

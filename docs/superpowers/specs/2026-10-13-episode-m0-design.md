@@ -30,15 +30,15 @@ Alternatives considered: per-scene slices (rejected: size and duplicated closure
   - Dialog script and visibility literals are closure roots.
   - Single-scene slices remain for tests and the D1 capture.
 - **Identity:** `SliceIndex.agent(name, scene:)` resolves through the live agents; runtime property sets key `<agent>:<scene>`; `AgentCreate` agents take their creating scene; a 3D agent whose scene isn't open is not found by name (`Agent::Find` sees live agents only).
-- **SkeletonPoseValue:** `SkeletonPoseControl` in mcsm_chore, an absolute pose at the resource priority (docs/formats/narrative.md).
+- **SkeletonPoseValue:** `SkeletonPoseControl` in mcsm_chore, an absolute pose at the resource priority (docs/formats/telltale/chore-values.md).
 - **Player scene hosts:** one flutter_scene scene, look, binding, particles and world text per 3D scene (`scene_host.dart`); `scene_hosts.dart` preloads on `ScenePreload`, shows on the game's open and disposes closed hosts; a preload survives one scene change.
   Scene loads parse on worker isolates and build their GPU side paced across frames.
-- **Music drift:** `SoundStartMusicDriftForSceneChange` [EXE 0x773a80 → 0x7935f0] keeps that scene's music playing through the close (docs/formats/audio.md).
+- **Music drift:** `SoundStartMusicDriftForSceneChange` [EXE 0x773a80 → 0x7935f0] keeps that scene's music playing through the close (docs/formats/telltale/sound-runtime.md).
 - **Starts:** `GameSession.bootEpisode` runs the menu's state then `ResetGame("<Episode - First Script>.lua")`; `bootDebugScene` enters a scene as the shipped debug menu does; the player takes `--start=episode|treehouse|continue` and `--start-at=scene:<adv_x>` (a fast-forward to that scene's open, or the latest state snapshot before it).
 - **Checks:** `packages/mcsm_game/test/episode_m0_data_test.dart`; per episode, `packages/mcsm_game/tool/episode_check.dart <n>` (slice, boot, every debug-menu entry, new games A and B headless).
 
 ## Links
 
 - docs/areas/pipeline.md (episode closure, binding rules), docs/areas/runtime.md (boot modes, scene hosts), docs/areas/episodes.md
-- docs/formats/narrative.md, docs/formats/engine-api.md, docs/formats/lua-and-resdesc.md
+- docs/formats/telltale/ (scene, chore, dlg), docs/formats/telltale/engine-api/, docs/formats/telltale/resdesc.md
 - Code: `tools/mcsm/lib/src/slice_job.dart`, `packages/mcsm_convert/lib/src/slice/slice_walk.dart`, `packages/mcsm_chore/lib/src/slice_index.dart`, `packages/mcsm_game/lib/src/session_boot.dart`, `apps/mcsm_player/lib/src/app/scene_hosts.dart`

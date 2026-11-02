@@ -15,7 +15,7 @@ They are the same in every fresh launch on the same path; the port draws its own
 **Evidence.**
 Wine oracle: with the port's four controller times set into the exe (light intensities then equal to the third decimal) the frames match, flash and no flash, the timed choice and the QTE shots.
 Ep105 Skyland Town, Speakeasy, Throne Room and Throne Room Night also match.
-The generator is described in docs/formats/lua-runtime.md "The engine's second generator".
+The generator is described in docs/formats/telltale/lua-runtime.md "The engine's second generator".
 
 **Patch idea.**
 A deterministic seed for idle phases (as [Q-ep105-free-fall-run-variation](Q-ep105-free-fall-run-variation.md)), or emulating 0xda3f94's every draw so the lightning flashes on the exe's schedule.

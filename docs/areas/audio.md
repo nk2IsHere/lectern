@@ -5,7 +5,7 @@
 Audio reproduces S1's sound as the shipped game hears it: Telltale's sound rules feeding FMOD Studio 1.06's event and mixer semantics, matched bit for bit by our own code.
 No FMOD runtime is used; the game's FMOD DLLs serve only as a dev-time oracle.
 The mix renders in Rust in the output device's callback; the Dart engine is the reference it must equal.
-Format and behaviour facts are in [audio.md](../formats/audio.md) and [fmod-bank.md](../formats/fmod-bank.md).
+Format and behaviour facts are in [audio](../formats/telltale/audio.md), [sound-runtime](../formats/telltale/sound-runtime.md), [fmod-bank](../formats/telltale/fmod-bank.md) and [fmod-runtime](../formats/telltale/fmod-runtime.md).
 
 ## Code
 
@@ -23,7 +23,7 @@ Format and behaviour facts are in [audio.md](../formats/audio.md) and [fmod-bank
 - Chore sound and voice resources, emitters, music, ambience and Lua sound calls become bridge commands at exact frames.
 - The listener is the camera, or the listener interface's `Sound Listener - Listener Agent`, or the camera's `Audio Listener Override`; a player origin moves sounds along the camera's direction unless the event ignores it.
 - A channel sounds at its record's agent (chore agent or emitter); music and ambience sit at the world origin; positions come from the world model in the Telltale frame, never the mirrored render frame.
-- `SetSpatial` carries azimuth, distance and the cone angle; FMOD's auto-distance parameters, rolloffs, extent and panning follow 1.06 ([fmod-bank.md](../formats/fmod-bank.md) "3D events").
+- `SetSpatial` carries azimuth, distance and the cone angle; FMOD's auto-distance parameters, rolloffs, extent and panning follow 1.06 ([fmod-runtime](../formats/telltale/fmod-runtime.md) "3D events").
 - Volume set before the first play is the start volume, as the exe's setVolume-before-start.
 - A speaker without a Dialog Event plays its voice through the low-level path on `bus:/Voice`.
 - Music drifts between scenes on `SoundStartMusicDriftForSceneChange`; picture and sound switch together at scene changes.

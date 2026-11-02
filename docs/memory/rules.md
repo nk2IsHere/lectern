@@ -107,7 +107,7 @@ Machine-specific values (hosts, paths, lock scripts) are in the private brief, n
 - Rewrite, don't append: no dated "Update:" sections, no "(was X, now Y)"; history belongs in git and commit messages.
 - No new status files: a finished piece of work changes its area file's "How it works" and "Open items".
 - `state.md` stays one page and is rewritten whenever a landing changes what is live or in flight.
-- Traced facts about the game go in `docs/formats/` with a source tag (`[EXE …]`, `[ORACLE …]`, `[SRC …]`, `[LOCAL]`, `[INF]`); area files link to them.
+- Traced facts about the game go in `docs/formats/` with a source tag from the [legend](../formats/README.md) (`[EXE …]`, `[ORACLE …]`, `[SRC …]`, `[LOCAL]`, `[INF]`); area files link to them.
 - Write one sentence per line in docs.
 - Public docs state rules and decisions neutrally, without quotes or attributions.
 - Evidence (side-by-sides, oracle frames, logs) goes in `data/evidence/<name>/`; delete raw intermediates before handing back.

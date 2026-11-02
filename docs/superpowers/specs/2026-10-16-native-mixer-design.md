@@ -32,7 +32,7 @@ Alternatives considered: keeping the render in a Dart isolate with a larger lead
 - **Built by the poster:** a start's event instance (`Inst::build`: strips with buffers and DSPs, sound slots, playlists, timelocked slots, the resampler when pitch can move, the send map, a pool per nested-event instrument) and snapshot instances; the render only starts them (`Inst::init`).
   The engine builds buses, sidechain key buffers, tables, the command queue and one read buffer up front.
 - **Limits:** passes ≤ 1024 frames (FMOD's block); pools of 256 instances, 64 snapshots, 64 sounds per instance; a full pool refuses with a problem text.
-  FMOD's polyphony rules (fail or steal the oldest) run inside the pools (docs/formats/fmod-bank.md "Polyphony").
+  FMOD's polyphony rules (fail or steal the oldest) run inside the pools (docs/formats/telltale/fmod-runtime.md "Polyphony").
 - **Samples:** the poster binds an event's waveforms (cache references, or a stream in real time) and waits for voice lines before posting (`OP_BIND`); a scene change retires older generations; finished sources and instances go to the collector thread.
   Stream reads take that stream's mutex, shared only with its feeder thread.
 - **Capture:** the same engine in lockstep (`render(n)` called synchronously), so captures stay deterministic.
@@ -44,6 +44,6 @@ Alternatives considered: keeping the render in a Dart isolate with a larger lead
 ## Links
 
 - docs/areas/audio.md
-- docs/formats/fmod-bank.md, docs/formats/audio.md
+- docs/formats/telltale/fmod-bank.md, docs/formats/telltale/fmod-runtime.md, docs/formats/telltale/audio.md, docs/formats/telltale/sound-runtime.md
 - docs/memory/decisions.md (native code in Rust, portable float, libraries), docs/memory/rules.md (SAFETY comments, no allocator of our own)
 - research/2026-10-10/sp3d/oracle/, research/2026-10-18/
