@@ -4,6 +4,9 @@
 // or, with MCSM_ORACLE=wine (--oracle=wine), to the Wine oracle's GameApp.exe
 // on the workstation itself (tools/oracle/wine/README.md): straight to
 // 127.0.0.1:7879 when run there, else `ssh -W 127.0.0.1:7879 home-workstation`.
+// MCSM_SEASON=2 (--season=2) talks to the S2 oracle instead: Minecraft2.exe
+// under Wine with the S2 harness (tools/oracle/harness/season2, port 7890,
+// tools/oracle/wine/season2/wine-oracle-s2.sh); same protocol and commands.
 //
 //   dart tools/oracle/harness.dart [--vm=N] [--port=P] [--pretty] <command> [args...]
 //   dart tools/oracle/harness.dart run <script>   (one command per line, one connection)
@@ -15,7 +18,9 @@ import 'dart:io';
 import 'dart:math' as math;
 
 const usage = '''
-usage: dart tools/oracle/harness.dart [--vm=N | --oracle=wine] [--port=P] [--pretty] [--slice=<slice dir>] [--timeout=<s>] <command> [args...]
+usage: dart tools/oracle/harness.dart [--vm=N | --oracle=wine] [--season=2] [--port=P] [--pretty] [--slice=<slice dir>] [--timeout=<s>] <command> [args...]
+  (--season=2 or MCSM_SEASON=2: the S2 Wine oracle (Minecraft2.exe, port 7890; data/work/coordinator/winelock.sh --s2
+   hands it out); implies --oracle=wine)
   (--oracle=wine or MCSM_ORACLE=wine: the Wine oracle on the workstation instead of VM N; MCSM_WINE_INSTANCE=1-3
    picks the parallel instance (port 7878 + n, its own prefix; data/work/coordinator/winelock.sh hands one out);
    restart/recover/fetch then use tools/oracle/wine/wine-oracle.sh and the prefix's C: drive)
@@ -374,10 +379,15 @@ int vm = 1;
 /// `vm` (the Windows VMs) or `wine` (the Wine oracle on the workstation host).
 String oracle = 'vm';
 
+/// 1 (S1, GameApp.exe) or 2 (S2, Minecraft2.exe: the S2 Wine oracle).
+int season = 1;
+
 /// The Wine oracle's directory on the workstation (prefix, logs, scripts).
-String get wineDir =>
-    Platform.environment['MCSM_WINE_DIR'] ??
-    '/mnt/storagelinux/mcsm/agents/winecle';
+String get wineDir => season == 2
+    ? Platform.environment['MCSM_WINE_S2_DIR'] ??
+          '/mnt/storagelinux/mcsm/agents/winecle-s2'
+    : Platform.environment['MCSM_WINE_DIR'] ??
+          '/mnt/storagelinux/mcsm/agents/winecle';
 
 /// Which parallel Wine oracle (MCSM_WINE_INSTANCE, 1-3, default 1): its own
 /// prefix (`prefix`, `prefix2`, …) and harness port (7878 + n).
@@ -385,7 +395,7 @@ int wineInstance = 1;
 
 /// The instance's prefix on the workstation.
 String get winePrefix =>
-    '$wineDir/prefix${wineInstance == 1 ? '' : wineInstance}';
+    '$wineDir/prefix${wineInstance == 1 || season == 2 ? '' : wineInstance}';
 
 /// Whether this client runs on the workstation, next to the Wine oracle.
 bool get wineLocal => Directory('$wineDir/prefix').existsSync();
@@ -400,20 +410,35 @@ String winePath(String p) {
 
 /// Runs tools/oracle/wine/wine-oracle.sh (deployed to $wineDir/bin) on the
 /// workstation, with its output on ours.
+/// MCSM_HARNESS_SEED passed on to the S2 oracle's start (RandomSeed(0)'s
+/// pinned clock seed; wine-oracle-s2.sh defaults it).
+String get seedEnv {
+  final v = Platform.environment['MCSM_HARNESS_SEED'];
+  return v == null ? '' : ' MCSM_HARNESS_SEED=$v';
+}
+
 Future<int> wineOracle(List<String> args) async {
-  final cmd = ['$wineDir/bin/wine-oracle.sh', ...args];
+  final cmd = [
+    season == 2
+        ? '$wineDir/bin/wine-oracle-s2.sh'
+        : '$wineDir/bin/wine-oracle.sh',
+    ...args,
+  ];
   final p = wineLocal
       ? await Process.start(
           cmd.first,
           cmd.sublist(1),
-          environment: {'MCSM_WINE_INSTANCE': '$wineInstance'},
+          environment: {
+            'MCSM_WINE_INSTANCE': '$wineInstance',
+            'MCSM_HARNESS_SEED': ?Platform.environment['MCSM_HARNESS_SEED'],
+          },
           mode: ProcessStartMode.inheritStdio,
         )
       : await Process.start('ssh', [
           '-o',
           'BatchMode=yes',
           'home-workstation',
-          'MCSM_WINE_INSTANCE=$wineInstance ${cmd.join(' ')}',
+          'MCSM_WINE_INSTANCE=$wineInstance$seedEnv ${cmd.join(' ')}',
         ], mode: ProcessStartMode.inheritStdio);
   return p.exitCode;
 }
@@ -478,10 +503,12 @@ Future<void> debugStart(Harness h, String project, String button) async {
       'args': [project],
     });
     // The switch is a ResetGame at the next script update; wait for the new
-    // project's debug menu to be registered.
+    // project's debug menu to be registered (S2: Episode_Init's buttons in
+    // DebugMenu.lua's mSubMenus, harness_s2.lua's H.debug_count).
     await h.call('wait', {
-      'lua':
-          'SubProject_GetCurrent() == ${luaQuote(project)} and DebugMenu_AddButton ~= nil and #((function() for i = 1, 255 do local n, v = debug.getupvalue(DebugMenu_AddButton, i); if n == "mButtonInfo" then return v end; if not n then break end end return {} end)()) > 0',
+      'lua': season == 2
+          ? 'SubProject_GetCurrent() == ${luaQuote(project)} and H.debug_count() > 0'
+          : 'SubProject_GetCurrent() == ${luaQuote(project)} and DebugMenu_AddButton ~= nil and #((function() for i = 1, 255 do local n, v = debug.getupvalue(DebugMenu_AddButton, i); if n == "mButtonInfo" then return v end; if not n then break end end return {} end)()) > 0',
       'timeout': 180,
     }, const Duration(seconds: 200));
   }
@@ -767,6 +794,8 @@ Future<void> main(List<String> argv) async {
   for (final a in argv) {
     if (a.startsWith('--oracle=')) {
       oracle = a.substring(9);
+    } else if (a.startsWith('--season=')) {
+      season = int.parse(a.substring(9));
     } else if (a.startsWith('--vm=')) {
       vm = int.parse(a.substring(5));
     } else if (a.startsWith('--port=')) {
@@ -784,6 +813,15 @@ Future<void> main(List<String> argv) async {
     }
   }
   vm = int.tryParse(Platform.environment['MCSM_VM'] ?? '') ?? vm;
+  if (!argv.any((a) => a.startsWith('--season='))) {
+    season = int.tryParse(Platform.environment['MCSM_SEASON'] ?? '') ?? 1;
+  }
+  if (season != 1 && season != 2) {
+    stderr.writeln('--season / MCSM_SEASON must be 1 or 2, not $season');
+    exit(2);
+  }
+  // S2's exe runs only under Wine (no VM install).
+  if (season == 2) oracle = 'wine';
   if (oracle != 'vm' && oracle != 'wine') {
     stderr.writeln('--oracle / MCSM_ORACLE must be vm or wine, not $oracle');
     exit(2);
@@ -796,7 +834,9 @@ Future<void> main(List<String> argv) async {
     stderr.writeln('MCSM_WINE_INSTANCE must be 1-9, not $wineInstance');
     exit(2);
   }
-  port = portArg ?? (oracle == 'wine' ? 7878 + wineInstance : 7878);
+  port =
+      portArg ??
+      (season == 2 ? 7890 : (oracle == 'wine' ? 7878 + wineInstance : 7878));
   if (args.isEmpty || args[0] == '-h' || args[0] == '--help') {
     stdout.write(usage);
     return;
