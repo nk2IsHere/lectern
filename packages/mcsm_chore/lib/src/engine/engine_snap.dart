@@ -1,0 +1,77 @@
+// The engine's snapshot state.
+part of 'engine.dart';
+
+extension ChoreEngineSnap on ChoreEngine {
+  /// A snapshot of the engine's state between frames: the playing chores,
+  /// clip layers, every agent's held joint values and last states, the
+  /// Mover rotations, look-at solutions, attachments, sound blocks, the
+  /// names it has met and the problems it has reported. (Caches of the
+  /// slice's data and the frame's scratch are left out.)
+  void snapWrite(SnapWriter w) {
+    w
+      ..list(_roots, w.ref)
+      ..map(_names, w.str, w.str)
+      ..strs(_driven)
+      ..map(_active, w.ref, (v) {
+        w.ref(v.$1);
+        w.f64(v.$2);
+      })
+      ..strs(problems)
+      ..strOrNull(lastCut)
+      ..f64(_dt)
+      ..f64(_pathDt)
+      ..map(_moverRotation, w.str, w.doubles)
+      ..map(lookAtSolutions, w.str, (m) => w.map(m, w.int_, w.ref))
+      ..int_(_playingVersion)
+      ..map(_privateHeld, w.str, (m) => w.map(m, w.int_, w.ref))
+      ..map(_locations, w.str, w.ref)
+      ..map(_gateRead, w.str, w.str)
+      ..map(_gateMoverRotation, w.str, (v) => w.value(v.$1))
+      ..list(clipLayers, w.ref)
+      ..map(_current, w.str, w.ref)
+      ..map(_last, w.str, w.ref)
+      ..map(_heldByAgent, w.str, w.strs)
+      ..map(_triggered, w.ref, (v) => w.ints(v.toList()));
+  }
+
+  void snapRead(SnapReader r) {
+    r.listInto(_roots, r.ref<ChoreInst>);
+    r.mapInto(_names, r.str, r.str);
+    r.setInto(_driven, r.str);
+    r.mapInto(
+      _active,
+      r.ref<ResourceBinding>,
+      () => (r.ref<ChoreInst>(), r.f64()),
+    );
+    problems.clear();
+    for (final p in r.strs()) {
+      problems.restore(p);
+    }
+    lastCut = r.strOrNull();
+    _dt = r.f64();
+    _pathDt = r.f64();
+    r.mapInto(_moverRotation, r.str, r.doubles);
+    r.mapInto(
+      lookAtSolutions,
+      r.str,
+      () => r.map(r.int_, r.ref<LookAtSolution>),
+    );
+    _playingVersion = r.int_();
+    r.mapInto(_privateHeld, r.str, () => r.map(r.int_, r.ref<JointValue>));
+    r.mapInto(_locations, r.str, r.ref<LocationInfo>);
+    r.mapInto(_gateRead, r.str, r.str);
+    r.mapInto(
+      _gateMoverRotation,
+      r.str,
+      () => ((r.value() as List?)?.cast<double>().toList(),),
+    );
+    r.listInto(clipLayers, r.ref<ClipLayer>);
+    r.mapInto(_current, r.str, r.ref<_Current>);
+    r.mapInto(_last, r.str, r.ref<AgentState>);
+    r.mapInto(_heldByAgent, r.str, () => r.strs().toSet());
+    r.mapInto(_triggered, r.ref<ResourceBinding>, () => r.ints().toSet());
+    _seen.clear();
+    _ended.clear();
+    _gateOverride.clear();
+  }
+}

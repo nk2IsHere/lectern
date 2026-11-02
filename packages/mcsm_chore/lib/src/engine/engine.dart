@@ -22,11 +22,15 @@ import '../slice/slice_index.dart';
 import 'chore_inst.dart';
 import 'controller.dart';
 
+part 'engine_clips.dart';
+part 'engine_evaluate.dart';
 part 'engine_events.dart';
 part 'engine_finish.dart';
 part 'engine_gather.dart';
 part 'engine_layers.dart';
 part 'engine_location.dart';
+part 'engine_roots.dart';
+part 'engine_snap.dart';
 part 'engine_types.dart';
 
 const _kindMover = 4, _kindProperty = 5;
@@ -225,144 +229,17 @@ class ChoreEngine {
     return c;
   }
 
-  /// A snapshot of the engine's state between frames: the playing chores,
-  /// clip layers, every agent's held joint values and last states, the
-  /// Mover rotations, look-at solutions, attachments, sound blocks, the
-  /// names it has met and the problems it has reported. (Caches of the
-  /// slice's data and the frame's scratch are left out.)
-  void snapWrite(SnapWriter w) {
-    w
-      ..list(_roots, w.ref)
-      ..map(_names, w.str, w.str)
-      ..strs(_driven)
-      ..map(_active, w.ref, (v) {
-        w.ref(v.$1);
-        w.f64(v.$2);
-      })
-      ..strs(problems)
-      ..strOrNull(lastCut)
-      ..f64(_dt)
-      ..f64(_pathDt)
-      ..map(_moverRotation, w.str, w.doubles)
-      ..map(lookAtSolutions, w.str, (m) => w.map(m, w.int_, w.ref))
-      ..int_(_playingVersion)
-      ..map(_privateHeld, w.str, (m) => w.map(m, w.int_, w.ref))
-      ..map(_locations, w.str, w.ref)
-      ..map(_gateRead, w.str, w.str)
-      ..map(_gateMoverRotation, w.str, (v) => w.value(v.$1))
-      ..list(clipLayers, w.ref)
-      ..map(_current, w.str, w.ref)
-      ..map(_last, w.str, w.ref)
-      ..map(_heldByAgent, w.str, w.strs)
-      ..map(_triggered, w.ref, (v) => w.ints(v.toList()));
-  }
-
-  void snapRead(SnapReader r) {
-    r.listInto(_roots, r.ref<ChoreInst>);
-    r.mapInto(_names, r.str, r.str);
-    r.setInto(_driven, r.str);
-    r.mapInto(
-      _active,
-      r.ref<ResourceBinding>,
-      () => (r.ref<ChoreInst>(), r.f64()),
-    );
-    problems.clear();
-    for (final p in r.strs()) {
-      problems.restore(p);
-    }
-    lastCut = r.strOrNull();
-    _dt = r.f64();
-    _pathDt = r.f64();
-    r.mapInto(_moverRotation, r.str, r.doubles);
-    r.mapInto(
-      lookAtSolutions,
-      r.str,
-      () => r.map(r.int_, r.ref<LookAtSolution>),
-    );
-    _playingVersion = r.int_();
-    r.mapInto(_privateHeld, r.str, () => r.map(r.int_, r.ref<JointValue>));
-    r.mapInto(_locations, r.str, r.ref<LocationInfo>);
-    r.mapInto(_gateRead, r.str, r.str);
-    r.mapInto(
-      _gateMoverRotation,
-      r.str,
-      () => ((r.value() as List?)?.cast<double>().toList(),),
-    );
-    r.listInto(clipLayers, r.ref<ClipLayer>);
-    r.mapInto(_current, r.str, r.ref<_Current>);
-    r.mapInto(_last, r.str, r.ref<AgentState>);
-    r.mapInto(_heldByAgent, r.str, () => r.strs().toSet());
-    r.mapInto(_triggered, r.ref<ResourceBinding>, () => r.ints().toSet());
-    _seen.clear();
-    _ended.clear();
-    _gateOverride.clear();
-  }
-
   /// Called when a root chore leaves [playing] (its controller's removal:
   /// natural end, Kill, fade-out end — not `ControllerStop`), after it
   /// left: the controller's +0x90 list, where AddAnimation hooked 0x95f5f0
   /// once per chore agent.
   final rootRemoved = <void Function(ChoreInst inst)>[];
 
-  /// A root chore's removal ([Controller.onRemoved]): it leaves [playing].
-  /// A `ControllerStop`'d chore stays (inactive, contribution 0: its held
-  /// transient keys mirror R) until it is killed, and `ControllerPlay`
-  /// resumes it [ORACLE 2026-10-30].
-  void Function() _rootRemovedFn(ChoreInst inst) => () {
-    if (_roots.remove(inst)) {
-      _playingVersion++;
-      for (final f in [...rootRemoved]) {
-        f(inst);
-      }
-    }
-  };
-
   /// Called when a played root chore is activated again (`ControllerPlay`,
   /// `ControllerPause` or `ControllerFadeIn` of a `ControllerStop`'d chore,
   /// a hidden agent's base layer at the show), after its attachments are
   /// re-applied: the rest of 0x7deb10 (the WalkAnimator's chore-moved mark).
   final rootResumed = <void Function(ChoreInst inst)>[];
-
-  /// A root chore's reactivation (+0x94 with the controller active,
-  /// 0x7deb10): each chore agent's attachment is written again, as at the
-  /// play [ORACLE 2026-10-30: the exe puts a Lua-detached prop back on its
-  /// ChoreAgent attachment when the stopped chore is played again]; then
-  /// [rootResumed].
-  void Function() _rootActivated(
-    ChoreInst inst,
-    List<ChoreAgentInst> attached,
-  ) => () {
-    for (final ai in attached) {
-      _locations[lowerName(ai.sceneAgent)] = ai.attach!;
-      _attachments.add(AttachmentEvent(ai.sceneAgent, ai.attach!));
-    }
-    for (final f in [...rootResumed]) {
-      f(inst);
-    }
-  };
-
-  /// A root chore's deactivation (+0x94, 0x7deb10): its agents attached
-  /// without "leave attached" detach.
-  void Function() _rootStopped(ChoreInst inst, List<ChoreAgentInst> attached) =>
-      () {
-        // Inactive with !mbLeaveAttachedWhenComplete: detach keeping the world
-        // pose (0x7df2fb). The world pose isn't known here; D1 never detaches
-        // (every attachment leaves attached), so the local identity is written.
-        for (final ai in attached) {
-          if (ai.agent.attachment!.leaveAttached) continue;
-          _attachments.add(
-            AttachmentEvent(
-              ai.sceneAgent,
-              const LocationInfo(
-                '',
-                LocationInfo.rootNode,
-                [0, 0, 0, 1],
-                [0, 0, 0],
-              ),
-            ),
-          );
-        }
-      };
 
   /// Advances every playing chore (loop wrap, end-pause, end → stop).
   void advance(double dt) {
@@ -430,18 +307,6 @@ class ChoreEngine {
         }
       });
 
-  T _inArena<T>(T Function() f) {
-    final outer = jointArena, outerPool = jointMixPool;
-    jointArena = _arena;
-    jointMixPool = _mixPool;
-    try {
-      return f();
-    } finally {
-      jointArena = outer;
-      jointMixPool = outerPool;
-    }
-  }
-
   /// Which values [_gather] collects: the pose mixer's (joints, look-ats,
   /// kind-8 bone poses) or the rest (properties, movers, paths), or both.
   _Pass _pass = _Pass.all;
@@ -458,213 +323,10 @@ class ChoreEngine {
   final _frame = JointFrame()
     ..poison = Platform.environment['MCSM_ARENA_POISON'] != null;
 
-  _Layer _layer(SkeletonData? sk) =>
-      _Layer(_frame, _frame.layer(sk?.joints.length ?? 0));
-
-  Map<String, AgentState> _evaluate() {
-    textureValues.clear();
-    for (final r in _roots) {
-      r.update();
-    }
-    _emitEvents();
-    _gateRead.clear();
-    _gateMoverRotation.clear();
-    final perAgent = <String, _Layer>{};
-    for (final r in _roots) {
-      for (final ai in r.agents) {
-        final sk = _skeleton(ai.sceneAgent);
-        final parts = _gather(ai, sk).parts();
-        // Each per-name mover mixer (absoluteNode, pathDistanceNode) enters
-        // the agent's Mover mixer +0x70 under the chore controller
-        // (0x95fae0 → 0x7da840), so the two meet at the chore's priority.
-        (perAgent[ai.sceneAgent] ??= _layer(
-          sk,
-        )).addParts(parts, priority: r.controller.priority, mergePath: true);
-      }
-    }
-    // Clips played on agents by their own controllers (the WalkAnimator's
-    // forward clip and animation-valued base layers): pose and properties;
-    // movers only when linked with the Mover (AddAnimation 0x95fae0: the
-    // base layers' flags −1 keep bit 0x2, the forward clip's −3 clear it).
-    for (final l in [...clipLayers]) {
-      if (_clipLayerParts(l) case (final p, final pri)) {
-        (perAgent[l.agent] ??= _layer(
-          _skeleton(l.agent),
-        )).addParts(p, priority: pri);
-      }
-    }
-    _driven.addAll(perAgent.keys);
-    _valuesUndriven.clear();
-    final states = {for (final a in _driven) a: _finish(a, perAgent[a])};
-    if (_gateRead.isNotEmpty) _regate(states);
-    return states;
-  }
-
-  /// [evaluatePoses]: the agents' pose mixers, in [_evaluate]'s order.
-  Map<String, AgentState> _evaluatePoses(Map<String, AgentState> values) {
-    final perAgent = <String, _Layer>{};
-    for (final r in _roots) {
-      for (final ai in r.agents) {
-        final sk = _skeleton(ai.sceneAgent);
-        // A skeleton-less agent has no pose (its prop clips and blocking are
-        // values): nothing to gather (perf).
-        if (sk == null) continue;
-        final parts = _gather(ai, sk).parts();
-        (perAgent[ai.sceneAgent] ??= _layer(
-          sk,
-        )).addParts(parts, priority: r.controller.priority, mergePath: true);
-      }
-    }
-    for (final l in [...clipLayers]) {
-      final sk = _skeleton(l.agent);
-      if (sk == null) continue;
-      if (_clipLayerParts(l) case (final p, final pri)) {
-        (perAgent[l.agent] ??= _layer(sk)).addParts(p, priority: pri);
-      }
-    }
-    final out = {
-      for (final MapEntry(key: a, value: v) in values.entries)
-        a: _skeleton(a) == null
-            ? _withPose(v, const {}, const {})
-            : _finishPose(a, perAgent[a], v),
-    };
-    // Frame scratch: empty between frames (snapshots hold no copy).
-    _valuesUndriven.clear();
-    return out;
-  }
-
-  /// A clip layer's parts and priority this frame, or null when it adds
-  /// nothing.
-  (_Parts, int)? _clipLayerParts(ClipLayer l) {
-    final c = l.controller;
-    final w = c.contribution;
-    if (w < 1e-5) return null;
-    final clip = _clipFor(l.agent, l.anm);
-    if (clip == null) return null;
-    final sk = _skeleton(l.agent);
-    final layer = _layer(sk);
-    if (_wantJoints && sk != null) {
-      final (pose, add) = clip.bind(sk, sk.indexOf);
-      final f = _frame, jl = layer.joints;
-      for (var k = 0; k < 2; k++) {
-        final additive = k == 1;
-        final cjs = additive ? add : pose;
-        for (var i = 0; i < cjs.length; i++) {
-          final cj = cjs[i];
-          f.add(
-            jl,
-            cj.joint,
-            clip.sampleJointSlot(cj, c.time, additive, f),
-            c.priority,
-            w,
-            1,
-            additive,
-            w,
-          );
-        }
-      }
-    }
-    final pcs = _wantValues ? clip.propertyList : const <Control>[];
-    for (var pci = 0; pci < pcs.length; pci++) {
-      final pc = pcs[pci];
-      if (pc.disabled || pc.kind != _kindProperty) continue;
-      layer.prop(_name(pc), pc, c.time, c.priority, w, 1);
-    }
-    if (_wantValues && l.mover) {
-      final pushes = !_pausedChain(c);
-      for (final mc in clip.movers) {
-        if (mc.disabled || mc.kind != _kindMover) continue;
-        if (_isRelativeNode(mc) && !pushes) continue;
-        if (mc.transformAt(c.time) case final v?) {
-          (_isRelativeNode(mc)
-                  ? layer.relative
-                  : _isTransient(mc)
-                  ? layer.transient
-                  : layer.mover)
-              .add(
-                jointEntry(
-                  _joint(v),
-                  priority: c.priority,
-                  weight: w,
-                  additive: mc.additive,
-                ),
-              );
-        }
-      }
-    }
-    return (layer.parts(), c.priority);
-  }
-
-  /// The targeted-blocking gate (0x9e4e90) runs when the Mover pulls its
-  /// BlockingValue (0x9e5110), after the frame's property flush has
-  /// re-parented the node (the Location Info key callback, 0x4ebfa0); this
-  /// engine gates while it gathers, before the frame's values are written.
-  /// So when a chore changes a gated agent's `Scene: Location Info` in the
-  /// same frame (netherAxel_1: Axel leaves the cart and his walk clip, gated
-  /// to "no parent", starts at 8.479 s), the agent's movers are mixed again
-  /// with the gate reading that new attachment; otherwise the clip played
-  /// unwrapped for a frame, at its parent's origin.
-  void _regate(Map<String, AgentState> states) {
-    for (final MapEntry(key: agent, value: st) in [...states.entries]) {
-      final key = lowerName(agent);
-      final seen = _gateRead[key];
-      if (seen == null) continue;
-      final li = LocationInfo.parse(
-        st.transientProperties[_locationInfo] ?? st.properties[_locationInfo],
-      );
-      if (li == null) continue;
-      _gateOverride[key] = li;
-      try {
-        if (parentSymbol(agent) == seen) continue;
-        if (_gateMoverRotation[key] case (final prev,)) {
-          if (prev == null) {
-            _moverRotation.remove(key);
-          } else {
-            _moverRotation[key] = prev;
-          }
-        }
-        final sk = _skeleton(agent);
-        final layer = _layer(sk);
-        for (final r in _roots) {
-          for (final ai in r.agents) {
-            if (ai.sceneAgent != agent) continue;
-            layer.addParts(
-              _gather(ai, sk).parts(),
-              priority: r.controller.priority,
-              mergePath: true,
-            );
-          }
-        }
-        for (final l in clipLayers) {
-          if (l.agent != agent) continue;
-          if (_clipLayerParts(l) case (final p, final pri)) {
-            layer.addParts(p, priority: pri);
-          }
-        }
-        states[agent] = _withMovers(st, agent, layer.parts());
-      } finally {
-        _gateOverride.remove(key);
-      }
-    }
-  }
-
   static const _locationInfo = 'Scene: Location Info';
 
   /// Each skeleton's look-at host joint index, by host; null: none (perf).
   final _hosts = <SkeletonData, Map<String, int?>>{};
-
-  int? _hostIndex(SkeletonData sk, String host) {
-    final byHost = _hosts[sk] ??= {};
-    if (byHost.containsKey(host)) return byHost[host];
-    for (final (i, j) in sk.joints.indexed) {
-      if (j.name == host ||
-          j.name == symbolOf(host) ||
-          symbolOf(j.name) == host) {
-        return byHost[host] = i;
-      }
-    }
-    return byHost[host] = null;
-  }
 
   /// Each private node's local rotation as its values last set it: a node no
   /// value drives keeps it, and a partly covered one blends from it (the
@@ -760,24 +422,6 @@ class ChoreEngine {
   final _clips = <String, Map<String, Clip?>>{};
   final _propClips = <String, Clip?>{};
 
-  Clip? _clip(String stem, String anm) {
-    final m = _clips[stem] ??= {};
-    final hit = m[anm];
-    if (hit != null || m.containsKey(anm)) return hit;
-    return m[anm] = slice.clip(stem, anm);
-  }
-
-  Clip? _propClip(String anm) {
-    final hit = _propClips[anm];
-    if (hit != null || _propClips.containsKey(anm)) return hit;
-    return _propClips[anm] = slice.propClip(anm);
-  }
-
-  Clip? _clipFor(String agent, String anm) {
-    final stem = slice.agent(agent)?.skeleton;
-    return stem != null ? _clip(stem, anm) : _propClip(anm);
-  }
-
   /// The clip's `relativeNode` translation at [t] (its root velocity, m/s),
   /// or null without one.
   Vector3? clipVelocity(String agent, String anm, double t) {
@@ -835,72 +479,6 @@ class ChoreEngine {
       return Vector3(t.x, t.y, t.z);
     }
     return null;
-  }
-
-  /// [ai]'s relativeNode mixer (0x7df970), weights taken under [root] as if
-  /// its contribution were 1; nested chores enter under their resource.
-  MixParts<JointValue>? _relativeMix(ChoreAgentInst ai, Controller root) {
-    double weight(Controller c) {
-      var w = 1.0;
-      for (Controller? k = c; k != null && !identical(k, root); k = k.parent) {
-        w *= k.ownContribution;
-      }
-      return w;
-    }
-
-    final out = <MixEntry<JointValue>>[];
-    final agentDrops = ai.agent.flags & 1 != 0;
-    final stem = slice.agent(ai.sceneAgent)?.skeleton;
-    for (final b in ai.bindings) {
-      final r = b.resource;
-      if (agentDrops || r.flags & 1 != 0) continue;
-      final w = weight(b.controller);
-      if (w < 1e-5) continue;
-      void add(Control c) {
-        if (c.disabled || c.kind != _kindMover) return;
-        if (!_isRelativeNode(c) && r.flags & 0x20000 == 0) return;
-        final v = c.transformAt(b.time);
-        if (v == null) return;
-        out.add(
-          jointEntry(
-            _joint(v),
-            priority: b.controller.priority,
-            weight: w,
-            additiveMix: b.additiveMix,
-            additive: c.additive,
-          ),
-        );
-      }
-
-      if (r.kind == ResourceKind.animation && r.file != null) {
-        final clip = stem != null ? _clip(stem, r.file!) : _propClip(r.file!);
-        clip?.movers.forEach(add);
-      }
-      r.controls.values.forEach(add);
-      if (b.nested case final n?) {
-        for (final nai in n.agents) {
-          final p = _relativeMix(nai, root);
-          if (p == null) continue;
-          addJointEntriesTo(
-            p,
-            out,
-            priority: b.controller.priority,
-            additiveMix: b.additiveMix,
-          );
-        }
-      }
-    }
-    return out.isEmpty ? null : mixJointParts(out, const JointOps());
-  }
-
-  SkeletonData? _skeleton(String agent) {
-    final stem = slice.agent(agent)?.skeleton;
-    return stem == null ? null : slice.skeleton(stem);
-  }
-
-  String _name(Control c) {
-    if (c.name != c.crc) _names[c.crc] = c.name;
-    return c.crc;
   }
 
   /// Each agent's joints as SklNode::Update last stored them (the blended

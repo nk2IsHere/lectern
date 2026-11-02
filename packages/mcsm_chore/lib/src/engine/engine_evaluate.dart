@@ -1,0 +1,231 @@
+// The frame's evaluation: the values pass, the poses pass, clip layers and
+// the targeted-blocking regate.
+part of 'engine.dart';
+
+extension ChoreEngineEvaluate on ChoreEngine {
+  T _inArena<T>(T Function() f) {
+    final outer = jointArena, outerPool = jointMixPool;
+    jointArena = _arena;
+    jointMixPool = _mixPool;
+    try {
+      return f();
+    } finally {
+      jointArena = outer;
+      jointMixPool = outerPool;
+    }
+  }
+
+  _Layer _layer(SkeletonData? sk) =>
+      _Layer(_frame, _frame.layer(sk?.joints.length ?? 0));
+
+  Map<String, AgentState> _evaluate() {
+    textureValues.clear();
+    for (final r in _roots) {
+      r.update();
+    }
+    _emitEvents();
+    _gateRead.clear();
+    _gateMoverRotation.clear();
+    final perAgent = <String, _Layer>{};
+    for (final r in _roots) {
+      for (final ai in r.agents) {
+        final sk = _skeleton(ai.sceneAgent);
+        final parts = _gather(ai, sk).parts();
+        // Each per-name mover mixer (absoluteNode, pathDistanceNode) enters
+        // the agent's Mover mixer +0x70 under the chore controller
+        // (0x95fae0 → 0x7da840), so the two meet at the chore's priority.
+        (perAgent[ai.sceneAgent] ??= _layer(
+          sk,
+        )).addParts(parts, priority: r.controller.priority, mergePath: true);
+      }
+    }
+    // Clips played on agents by their own controllers (the WalkAnimator's
+    // forward clip and animation-valued base layers): pose and properties;
+    // movers only when linked with the Mover (AddAnimation 0x95fae0: the
+    // base layers' flags −1 keep bit 0x2, the forward clip's −3 clear it).
+    for (final l in [...clipLayers]) {
+      if (_clipLayerParts(l) case (final p, final pri)) {
+        (perAgent[l.agent] ??= _layer(
+          _skeleton(l.agent),
+        )).addParts(p, priority: pri);
+      }
+    }
+    _driven.addAll(perAgent.keys);
+    _valuesUndriven.clear();
+    final states = {for (final a in _driven) a: _finish(a, perAgent[a])};
+    if (_gateRead.isNotEmpty) _regate(states);
+    return states;
+  }
+
+  /// [evaluatePoses]: the agents' pose mixers, in [_evaluate]'s order.
+  Map<String, AgentState> _evaluatePoses(Map<String, AgentState> values) {
+    final perAgent = <String, _Layer>{};
+    for (final r in _roots) {
+      for (final ai in r.agents) {
+        final sk = _skeleton(ai.sceneAgent);
+        // A skeleton-less agent has no pose (its prop clips and blocking are
+        // values): nothing to gather (perf).
+        if (sk == null) continue;
+        final parts = _gather(ai, sk).parts();
+        (perAgent[ai.sceneAgent] ??= _layer(
+          sk,
+        )).addParts(parts, priority: r.controller.priority, mergePath: true);
+      }
+    }
+    for (final l in [...clipLayers]) {
+      final sk = _skeleton(l.agent);
+      if (sk == null) continue;
+      if (_clipLayerParts(l) case (final p, final pri)) {
+        (perAgent[l.agent] ??= _layer(sk)).addParts(p, priority: pri);
+      }
+    }
+    final out = {
+      for (final MapEntry(key: a, value: v) in values.entries)
+        a: _skeleton(a) == null
+            ? ChoreEngine._withPose(v, const {}, const {})
+            : _finishPose(a, perAgent[a], v),
+    };
+    // Frame scratch: empty between frames (snapshots hold no copy).
+    _valuesUndriven.clear();
+    return out;
+  }
+
+  /// A clip layer's parts and priority this frame, or null when it adds
+  /// nothing.
+  (_Parts, int)? _clipLayerParts(ClipLayer l) {
+    final c = l.controller;
+    final w = c.contribution;
+    if (w < 1e-5) return null;
+    final clip = _clipFor(l.agent, l.anm);
+    if (clip == null) return null;
+    final sk = _skeleton(l.agent);
+    final layer = _layer(sk);
+    if (_wantJoints && sk != null) {
+      final (pose, add) = clip.bind(sk, sk.indexOf);
+      final f = _frame, jl = layer.joints;
+      for (var k = 0; k < 2; k++) {
+        final additive = k == 1;
+        final cjs = additive ? add : pose;
+        for (var i = 0; i < cjs.length; i++) {
+          final cj = cjs[i];
+          f.add(
+            jl,
+            cj.joint,
+            clip.sampleJointSlot(cj, c.time, additive, f),
+            c.priority,
+            w,
+            1,
+            additive,
+            w,
+          );
+        }
+      }
+    }
+    final pcs = _wantValues ? clip.propertyList : const <Control>[];
+    for (var pci = 0; pci < pcs.length; pci++) {
+      final pc = pcs[pci];
+      if (pc.disabled || pc.kind != _kindProperty) continue;
+      layer.prop(_name(pc), pc, c.time, c.priority, w, 1);
+    }
+    if (_wantValues && l.mover) {
+      final pushes = !ChoreEngine._pausedChain(c);
+      for (final mc in clip.movers) {
+        if (mc.disabled || mc.kind != _kindMover) continue;
+        if (ChoreEngine._isRelativeNode(mc) && !pushes) continue;
+        if (mc.transformAt(c.time) case final v?) {
+          (ChoreEngine._isRelativeNode(mc)
+                  ? layer.relative
+                  : ChoreEngine._isTransient(mc)
+                  ? layer.transient
+                  : layer.mover)
+              .add(
+                jointEntry(
+                  ChoreEngine._joint(v),
+                  priority: c.priority,
+                  weight: w,
+                  additive: mc.additive,
+                ),
+              );
+        }
+      }
+    }
+    return (layer.parts(), c.priority);
+  }
+
+  /// The targeted-blocking gate (0x9e4e90) runs when the Mover pulls its
+  /// BlockingValue (0x9e5110), after the frame's property flush has
+  /// re-parented the node (the Location Info key callback, 0x4ebfa0); this
+  /// engine gates while it gathers, before the frame's values are written.
+  /// So when a chore changes a gated agent's `Scene: Location Info` in the
+  /// same frame (netherAxel_1: Axel leaves the cart and his walk clip, gated
+  /// to "no parent", starts at 8.479 s), the agent's movers are mixed again
+  /// with the gate reading that new attachment; otherwise the clip played
+  /// unwrapped for a frame, at its parent's origin.
+  void _regate(Map<String, AgentState> states) {
+    for (final MapEntry(key: agent, value: st) in [...states.entries]) {
+      final key = lowerName(agent);
+      final seen = _gateRead[key];
+      if (seen == null) continue;
+      final li = LocationInfo.parse(
+        st.transientProperties[ChoreEngine._locationInfo] ??
+            st.properties[ChoreEngine._locationInfo],
+      );
+      if (li == null) continue;
+      _gateOverride[key] = li;
+      try {
+        if (parentSymbol(agent) == seen) continue;
+        if (_gateMoverRotation[key] case (final prev,)) {
+          if (prev == null) {
+            _moverRotation.remove(key);
+          } else {
+            _moverRotation[key] = prev;
+          }
+        }
+        final sk = _skeleton(agent);
+        final layer = _layer(sk);
+        for (final r in _roots) {
+          for (final ai in r.agents) {
+            if (ai.sceneAgent != agent) continue;
+            layer.addParts(
+              _gather(ai, sk).parts(),
+              priority: r.controller.priority,
+              mergePath: true,
+            );
+          }
+        }
+        for (final l in clipLayers) {
+          if (l.agent != agent) continue;
+          if (_clipLayerParts(l) case (final p, final pri)) {
+            layer.addParts(p, priority: pri);
+          }
+        }
+        states[agent] = _withMovers(st, agent, layer.parts());
+      } finally {
+        _gateOverride.remove(key);
+      }
+    }
+  }
+
+  int? _hostIndex(SkeletonData sk, String host) {
+    final byHost = _hosts[sk] ??= {};
+    if (byHost.containsKey(host)) return byHost[host];
+    for (final (i, j) in sk.joints.indexed) {
+      if (j.name == host ||
+          j.name == symbolOf(host) ||
+          symbolOf(j.name) == host) {
+        return byHost[host] = i;
+      }
+    }
+    return byHost[host] = null;
+  }
+
+  SkeletonData? _skeleton(String agent) {
+    final stem = slice.agent(agent)?.skeleton;
+    return stem == null ? null : slice.skeleton(stem);
+  }
+
+  String _name(Control c) {
+    if (c.name != c.crc) _names[c.crc] = c.name;
+    return c.crc;
+  }
+}
