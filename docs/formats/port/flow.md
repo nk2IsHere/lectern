@@ -1,24 +1,35 @@
 # Flow format (`flows/<dlog>.flow.json`, `mcsm.flow/1`)
 
-Our editable form of a Telltale dialog (`.dlog`, class `Dlg`). It is converted node for node from the typed-JSON mirror (`json/dlog/*.dlog.json`) by `dlogToFlow` (`packages/mcsm_convert/lib/src/flow/`). The model and codec are `packages/mcsm_flow/lib/src/model/`. Runtime semantics are in `dialog-runtime.md`; the source class layouts are in `narrative.md` ("Dialog").
+Our editable form of a Telltale dialog (`.dlog`, class `Dlg`), converted node for node from the typed-JSON mirror (`json/dlog/*.dlog.json`).
+The converter is `dlogToFlow` in `packages/mcsm_convert/lib/src/flow/`; the model and codec are in `packages/mcsm_flow/lib/src/model/`.
+How the exe runs a dialog is in [dialog-runtime](../telltale/dialog-runtime.md) and [dialog-choices](../telltale/dialog-choices.md); the source class layouts are in [dlg](../telltale/dlg.md).
 
-**Lossless.** `flowToDlogMirror` rebuilds the mirror from a flow. Over all 121 winning S1 dlogs, the rebuilt mirror equals the original apart from decorative names. This is the `gamedata` test `tools/mcsm/test/flow_gamedata_test.dart`. [LOCAL]
+## Lossless [LOCAL tools/mcsm/test/flow_gamedata_test.dart]
+
+- `flowToDlogMirror` (`packages/mcsm_convert/lib/src/flow/flow_mirror.dart`) rebuilds the mirror from a flow.
+- Over all 121 winning S1 dlogs, the rebuilt mirror equals the original apart from decorative names. [LOCAL tools/mcsm/test/flow_gamedata_test.dart]
 
 ## Conventions
-- **Ids** (`DlgObjID`) are 16 lowercase hex digits. The null id `988d0903f713877b` (named `_*_**_TheEnd_**_*_`, the same in every S1 dlog) is JSON `null`.
-- **Symbols** keep the typed mirror's form, `{"$sym": hex, "name": text}`. `name` appears when known.
-- **Handles** keep the mirror's form, `{"$handle": hex, "file": name}`. Crc 0 is the null handle.
+
+- **Ids** (`DlgObjID`) are 16 lowercase hex digits.
+  The null id `988d0903f713877b` (named `_*_**_TheEnd_**_*_`, the same in every S1 dlog) is JSON `null`. [LOCAL]
+- **Symbols** keep the typed mirror's form, `{"$sym": hex, "name": text}`.
+  `name` appears when known.
+- **Handles** keep the mirror's form, `{"$handle": hex, "file": name}`.
+  Crc 0 is the null handle.
 - **Typed values** (property values, rule values, LogDB extras) are the typed mirror's JSON, verbatim.
 - **Links** (`DlgNodeLink`) are `{to: id|null, cc}`, where `cc` is `mRequiredCCType`, 1–3.
 
 ### Name sources
-Runtime lookups go by CRC; names are for people. The slice names Symbols from:
+
+Runtime lookups go by CRC; names are for people.
+The slice names Symbols from:
 - the records' names (archive entries plus exe strings);
 - every string constant of the mount's Lua chunks;
 - the `<node>` of every chore named `<dlog stem>_<node>[_<n>].chore` (the performance chores);
 - the quoted literals of the dlog's own script and visibility texts.
 
-In `env_forestTreehouse`, 23 of the 47 start nodes get names, including every start on the route. The 24 montage starts stay `#crc`. [LOCAL]
+In `env_forestTreehouse`, 23 of the 47 start nodes get names, including every start on the route; the 24 montage starts stay `#crc`. [LOCAL]
 
 ## Document
 
@@ -39,7 +50,7 @@ Folder    {id, name:Sym, props:ObjProps, children:[Child], taskId, prodReportPro
 Node      {id, kind, name:Sym, prev, next, flags, chainContext, visibility:Vis, props:ObjProps, taskId, …}
 ```
 
-**Child kinds** (`kind` → mirror class):
+### Child kinds
 
 | `kind` | Mirror class |
 |---|---|
@@ -51,7 +62,10 @@ Node      {id, kind, name:Sym, prev, next, flags, chainContext, visibility:Vis, 
 | `sequenceElement` | `DlgNodeSequence::Element` (has `repeat`: eIndefinitely 1, eOne 2 … eSix 7, eMaxPlusOne 8; and `playPosition`: eUnspecified 1, eFirst 2, eLast 3) |
 | `parallelElement` | `DlgNodeParallel::PElement` |
 
-**Node kinds:** the 16 classes S1's meta registry serializes. CancelChoices, StoryBoard and ChorePlayer have RTTI in the exe but no S1 meta class. A later season adds them as new kinds.
+### Node kinds [LOCAL]
+
+The node kinds are the 16 classes S1's meta registry serializes.
+CancelChoices, StoryBoard and ChorePlayer have RTTI in the exe but no S1 meta class; a later season adds them as new kinds. [EXE] [LOCAL]
 
 | `kind` | Fields | S1 count |
 |---|---|---|
@@ -71,9 +85,9 @@ Node      {id, kind, name:Sym, prev, next, flags, chainContext, visibility:Vis, 
 | `parallel` | `elements`, `criteria` | 2 |
 | `chore` | `chore`, `priority` (int), `looping` | 27 |
 
-`criteria` = `{testType, flagsThreshold, criteriaThreshold, defaultResult, classFlags, classIds}` (`DlgNodeCriteria`, enum values unwrapped).
+`criteria` is `{testType, flagsThreshold, criteriaThreshold, defaultResult, classFlags, classIds}` (`DlgNodeCriteria`, enum values unwrapped).
 
-## Value ranges over all S1 dlogs [LOCAL, `research/2026-10-12/sp4c` survey]
+## Value ranges over all S1 dlogs [LOCAL]
 
 | Field | Values (count) |
 |---|---|
@@ -90,11 +104,17 @@ Node      {id, kind, name:Sym, prev, next, flags, chainContext, visibility:Vis, 
 | Jump (class, behaviour, vis) | (1,1,2) 1953, (3,1,2) 294, (3,1,1) 196, (1,2,2) 146, (1,1,1) 62, (2,1,2) 18, (2,1,1) 7, (1,2,1) 1; 21 with `jumpToDlg`; transparency always 0 |
 | Idle (optTime, optStyle, slot) | (1,1,1) 1711, (2,1,1) 3; 746 with a null idle (clears) |
 
-There are no `$rawString` or `$f32bits` values in S1 dlogs. The converter rejects both with a named `ConversionError`.
+- There are no `$rawString` or `$f32bits` values in S1 dlogs. [LOCAL]
+- The converter rejects both with a named `ConversionError` (`packages/mcsm_convert/lib/src/flow/dlog_flow.dart`).
 
 ## Source-data quirks (kept as they are) [LOCAL]
-`flowNotes` lists them, and the slice manifest carries them under the flow asset's `notes`:
-- **65 children with a stale `mParent`.** Nodes copied in Telltale's tool keep the original's parent. The exe follows the stale link (Jump classes 2 and 3).
-- **5 by-name Jumps to names no node has.** The target was deleted; the exe finds no target and continues after the Jump. They are in `env_creepyGraveyardTrap`, `env_creepyMansionBasement_pitTrap` and `env_creepyMansionGraveyard` (×2), and `env_farLandsMaze`.
 
-`validateFlow` checks integrity (duplicate ids, links to missing nodes, a `prev` that doesn't link back) and finds nothing in S1.
+`flowNotes` (`packages/mcsm_convert/lib/src/flow/validate_flow.dart`) lists them, and the slice manifest carries them under the flow asset's `notes`.
+- **65 children with a stale `mParent`.** [LOCAL]
+  Nodes copied in Telltale's tool keep the original's parent.
+  The exe follows the stale link (Jump classes 2 and 3). [EXE 0x635440]
+- **5 by-name Jumps to names no node has.** [LOCAL]
+  The target was deleted; the exe finds no target and continues after the Jump. [EXE 0x96f880]
+  They are in `env_creepyGraveyardTrap`, `env_creepyMansionBasement_pitTrap`, `env_creepyMansionGraveyard` (×2) and `env_farLandsMaze`.
+
+`validateFlow` (same file) checks integrity (duplicate ids, links to missing nodes, a `prev` that doesn't link back) and finds nothing in S1. [LOCAL]
