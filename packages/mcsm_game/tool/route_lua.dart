@@ -62,6 +62,10 @@ void main(List<String> args) {
       );
     case 'episode':
       g.bootEpisode(set, choices: start['choices'] as String? ?? 'random');
+    case 'continue':
+      g.bootContinue(set, save: start['save'] as String?);
+    case 'load':
+      g.bootLoadGame(set, start['bundle']! as String);
     default:
       g.boot();
   }

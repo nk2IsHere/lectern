@@ -1901,6 +1901,16 @@ class ChoreEngine {
     final bindings = ai.bindings;
     for (var oi = 0; oi < order.length; oi++) {
       final b = bindings[order[oi]];
+      // A resource whose chore has not updated it yet (played after this
+      // frame's chore update, e.g. a WalkAnimator idle a key callback
+      // starts) adds nothing: its curves aren't on its controller, whose
+      // defaults (contribution 1, time 0) would pose every bone it keys
+      // [ORACLE 2026-11-02, Wine oracle, ep107d: Ep107 Town Excavated Dawn,
+      // the townpeople_01 idle the cutscenes start on Townsperson02 never
+      // puts petra_headGesture_rollEyes' eye-socket keys (contribution 0
+      // until 5.18 s) on her; the port mixed them at 1 in the play frame and
+      // the bones held them, her irises below the whites].
+      if (!b.updated) continue;
       final w = b.contribution;
       if (w < 1e-5) continue;
       final r = b.resource;

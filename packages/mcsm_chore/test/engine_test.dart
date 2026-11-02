@@ -69,6 +69,48 @@ void main() {
     expect(s['Jesse']!.pose['head']!.translation.x, 2);
   });
 
+  // ORACLE 2026-11-02 (ep107d, Ep107 Town Excavated Dawn): a chore played
+  // after the frame's chore update (a WalkAnimator idle a key callback
+  // starts) has not updated its resources when the poses mix; they add
+  // nothing that frame, not their controllers' defaults (contribution 1).
+  test('a chore played between the values and the poses pass adds no pose '
+      'until its first update', () {
+    fx
+      ..clip('base', x: 0.5)
+      ..clip('low', x: 1)
+      ..chore(
+        'base.chore',
+        chore(
+          'base.chore',
+          4,
+          [anm('base', 25)],
+          [
+            ('Jesse', [0]),
+          ],
+        ),
+      )
+      ..chore(
+        'c.chore',
+        chore(
+          'c.chore',
+          4,
+          [anm('low', 25)],
+          [
+            ('Jesse', [0]),
+          ],
+        ),
+      );
+    final e = engine();
+    playTo(e, 'base.chore', 0.1);
+    e.advance(1 / 30);
+    final values = e.evaluateValues();
+    e.play('c.chore', priority: 200);
+    final s = e.evaluatePoses(values);
+    expect(s['Jesse']!.pose['head']!.translation.x, 0.5);
+    e.advance(1 / 30);
+    expect(e.evaluate()['Jesse']!.pose['head']!.translation.x, 1);
+  });
+
   test('a property track: Runtime: Visible false from 1 s', () {
     fx.chore(
       'c.chore',
