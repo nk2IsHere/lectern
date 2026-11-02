@@ -1,0 +1,164 @@
+{
+  "about": "code_shape ratchet: files over 1,000 lines may not grow; per-package hit counts may not grow. Lower it with `dart tools/lint/code_shape.dart --update-baseline`.",
+  "size": {
+    "apps/mcsm_player/lib/src/app/realtime_mode.dart": 1192,
+    "apps/mcsm_player/lib/src/app/session.dart": 1039,
+    "apps/mcsm_player/lib/src/binding/scene_binding.dart": 1050,
+    "packages/mcsm_audio/test/bridge_test.dart": 1257,
+    "packages/mcsm_audio_out/native/mixer/src/dsp.rs": 1009,
+    "packages/mcsm_audio_out/native/mixer/src/engine.rs": 4230,
+    "packages/mcsm_chore/lib/src/engine.dart": 1042,
+    "packages/mcsm_chore/lib/src/mixer.dart": 1355,
+    "packages/mcsm_chore/lib/src/slice_index.dart": 1369,
+    "packages/mcsm_chore/test/engine_test.dart": 2469,
+    "packages/mcsm_convert/lib/src/slice/slice_walk.dart": 1250,
+    "packages/mcsm_convert/test/slice_walk_test.dart": 1340,
+    "packages/mcsm_flow/lib/src/exec/node_instances.dart": 1095,
+    "packages/mcsm_game/lib/src/session.dart": 1457,
+    "packages/mcsm_game/tool/corpus.dart": 1332,
+    "packages/mcsm_game/tool/episode_check.dart": 1109,
+    "packages/mcsm_game/tool/episode_probe.dart": 1032,
+    "packages/mcsm_look/lib/src/scene_look.dart": 1162,
+    "packages/mcsm_look_scene/lib/src/look_binding.dart": 1081,
+    "packages/mcsm_look_scene/lib/src/shadows.dart": 1166,
+    "packages/mcsm_math/lib/libm.dart": 1083,
+    "packages/mcsm_runtime/lib/src/property_store.dart": 1305,
+    "packages/mcsm_runtime/lib/src/runtime.dart": 1031,
+    "packages/mcsm_snap/lib/src/snap.dart": 1464,
+    "tools/mcsm/lib/src/slice_job.dart": 1181
+  },
+  "packages": {
+    "apps/mcsm_player": {
+      "history": 99,
+      "exe-address": 62,
+      "long-comment": 8
+    },
+    "apps/render_proof": {
+      "history": 4,
+      "exe-address": 2
+    },
+    "packages/fmod_bank": {
+      "history": 3
+    },
+    "packages/mcsm_audio": {
+      "history": 47,
+      "exe-address": 83,
+      "long-comment": 4
+    },
+    "packages/mcsm_audio_out": {
+      "history": 11,
+      "long-comment": 1,
+      "exe-address": 3
+    },
+    "packages/mcsm_audio_out/native/mixer": {
+      "history": 12,
+      "exe-address": 7,
+      "long-comment": 1
+    },
+    "packages/mcsm_cargo": {
+      "long-comment": 1,
+      "history": 2
+    },
+    "packages/mcsm_chore": {
+      "history": 128,
+      "exe-address": 398,
+      "long-comment": 8
+    },
+    "packages/mcsm_convert": {
+      "exe-address": 17,
+      "history": 17,
+      "long-comment": 2
+    },
+    "packages/mcsm_flow": {
+      "history": 28,
+      "exe-address": 159,
+      "long-comment": 2
+    },
+    "packages/mcsm_game": {
+      "history": 231,
+      "exe-address": 816,
+      "long-comment": 12
+    },
+    "packages/mcsm_jobs": {
+      "history": 3
+    },
+    "packages/mcsm_look": {
+      "history": 54,
+      "exe-address": 351,
+      "long-comment": 9
+    },
+    "packages/mcsm_look_scene": {
+      "history": 129,
+      "exe-address": 122,
+      "long-comment": 13
+    },
+    "packages/mcsm_lua": {
+      "exe-address": 25,
+      "history": 3
+    },
+    "packages/mcsm_lua_native": {
+      "history": 2
+    },
+    "packages/mcsm_lua_native/native": {
+      "history": 1
+    },
+    "packages/mcsm_math": {
+      "history": 2
+    },
+    "packages/mcsm_pad": {
+      "history": 2
+    },
+    "packages/mcsm_pad/native": {
+      "long-comment": 1,
+      "history": 1
+    },
+    "packages/mcsm_particles": {
+      "history": 18,
+      "exe-address": 36,
+      "long-comment": 1
+    },
+    "packages/mcsm_runtime": {
+      "history": 39,
+      "exe-address": 112
+    },
+    "packages/mcsm_slice_scene": {
+      "exe-address": 3,
+      "history": 2
+    },
+    "packages/mcsm_snap": {
+      "history": 2
+    },
+    "packages/telltale": {
+      "exe-address": 6,
+      "history": 13,
+      "long-comment": 2
+    },
+    "tools/mcsm": {
+      "exe-address": 3,
+      "long-comment": 2,
+      "history": 20
+    },
+    "tools/oracle": {
+      "exe-address": 13,
+      "history": 10,
+      "long-comment": 2
+    },
+    "tools/oracle/harness/native": {
+      "history": 11,
+      "exe-address": 43
+    },
+    "tools/oracle/harness/season2/native": {
+      "exe-address": 55,
+      "history": 6,
+      "long-comment": 1
+    },
+    "tools/profiler": {
+      "long-comment": 2,
+      "history": 3
+    },
+    "tools/toolchain": {
+      "long-comment": 2,
+      "history": 1
+    }
+  }
+}

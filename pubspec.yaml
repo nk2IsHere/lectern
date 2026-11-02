@@ -23,3 +23,4 @@ workspace:
   - apps/mcsm_shadow
   - tools/mcsm
   - tools/profiler
+  - tools/lint
