@@ -521,7 +521,16 @@ int addSkinS1(GltfBuilder b, SkeletonInfo skeleton, List<int> jointNodes) {
     // SceneToonOutline2's inverted hull (research/2026-10-11/sp3g/
     // REPORT-outline.txt §4.1): with bits 20 and 21, the set again on its
     // own indices and positions (and skin), the toon normal as NORMAL so the
-    // engine skins it like vs 4036/4040, UVs when it alpha-tests.
+    // engine skins it like vs 4036/4040, UVs and vertex colour when its
+    // program reads the diffuse alpha. The outline takes the set's feature
+    // mask (§2.2): ALPHA_TEST kills by diffuse.a × COLOR0.w (modes 2–4,
+    // 11–14), and VAR_ALPHA (modes 1, 2, 8–10) writes that product as the
+    // hull's alpha, through the set's sTextureMatrix (Ep108 arena walls'
+    // slime wall: ps `oC0.w = tex.a × v1.x`, v1.x = sVertexAlpha × COLOR0.w,
+    // SRCALPHA/INVSRCALPHA [ORACLE 2026-11-02, Wine apitrace, ep108c]).
+    final readsAlpha =
+        (alpha >= 1 && alpha <= 4) ||
+        (alpha >= 8 && alpha <= 14);
     if (set.flags & 0x300000 == 0x300000) {
       final toon = attrs['_TOON_NORMAL'];
       if (toon == null) {
@@ -533,7 +542,8 @@ int addSkinS1(GltfBuilder b, SkeletonInfo skeleton, List<int> jointNodes) {
             'NORMAL': toon,
             'JOINTS_0': ?attrs['JOINTS_0'],
             'WEIGHTS_0': ?attrs['WEIGHTS_0'],
-            if (alpha >= 2 && alpha <= 4) 'TEXCOORD_0': ?attrs['TEXCOORD_0'],
+            if (readsAlpha) 'TEXCOORD_0': ?attrs['TEXCOORD_0'],
+            if (readsAlpha) 'COLOR_0': ?attrs['COLOR_0'],
           },
           'indices': indices,
           'material': b.addMaterial(material(hull: true)),

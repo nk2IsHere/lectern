@@ -411,6 +411,14 @@ void main() {
       expect((ps[1]['attributes'] as Map)['TEXCOORD_0'], isNotNull);
     });
 
+    test('an alpha-blended set\'s hull keeps TEXCOORD_0 (VAR_ALPHA reads '
+        'the diffuse alpha)', () {
+      final ps = prims(readGlb(convertMeshS1(quad([0x3001c0], alpha: [1]))));
+      final a = ps[0]['attributes'] as Map, h = ps[1]['attributes'] as Map;
+      expect(h['TEXCOORD_0'], isNotNull);
+      expect(h['TEXCOORD_0'], a['TEXCOORD_0']);
+    });
+
     test('a skinned hull shares JOINTS_0 / WEIGHTS_0', () {
       final skl = SkeletonInfo.fromMeta(skeletonFile([('root', -1)]));
       final p = readGlb(
