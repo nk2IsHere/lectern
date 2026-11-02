@@ -22,10 +22,12 @@ void main(List<String> args) {
   final files = <File>[];
   for (final t in targets) {
     if (FileSystemEntity.isDirectorySync(t)) {
-      files.addAll(Directory(t)
-          .listSync(recursive: true)
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.md')));
+      files.addAll(
+        Directory(t)
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where((f) => f.path.endsWith('.md')),
+      );
     } else if (File(t).existsSync()) {
       files.add(File(t));
     } else {
@@ -69,7 +71,9 @@ void main(List<String> args) {
     }
   }
   if (bad > 0) {
-    stdout.writeln('check_links: $bad dangling link(s) in ${files.length} files');
+    stdout.writeln(
+      'check_links: $bad dangling link(s) in ${files.length} files',
+    );
     exitCode = 1;
   } else {
     stdout.writeln('check_links: ${files.length} files, no dangling links');

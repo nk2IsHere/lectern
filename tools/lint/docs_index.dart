@@ -186,20 +186,32 @@ List<Entry> readEntries(
       if ((fields[k] ?? '').isEmpty) problems.add('$name: no "$k"');
     }
     if (e.id.isNotEmpty) {
-      if ('${e.id}.md' != name) problems.add('$name: id ${e.id} is not the file name');
-      if (!idRe.hasMatch(e.id)) problems.add('$name: id ${e.id} is not ${f.prefix}-<area>-<slug> in lower case');
+      if ('${e.id}.md' != name) {
+        problems.add('$name: id ${e.id} is not the file name');
+      }
+      if (!idRe.hasMatch(e.id)) {
+        problems.add(
+          '$name: id ${e.id} is not ${f.prefix}-<area>-<slug> in lower case',
+        );
+      }
       final prev = seen[e.id];
       if (prev != null) problems.add('$name: id ${e.id} also in $prev');
       seen[e.id] = name;
     }
     final kinds = f.kinds;
-    if (kinds != null && fields['kind'] != null && !kinds.contains(fields['kind'])) {
-      problems.add('$name: kind "${fields['kind']}" is not one of ${kinds.join(', ')}');
+    if (kinds != null &&
+        fields['kind'] != null &&
+        !kinds.contains(fields['kind'])) {
+      problems.add(
+        '$name: kind "${fields['kind']}" is not one of ${kinds.join(', ')}',
+      );
     }
     if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(fields['added'] ?? '')) {
       problems.add('$name: added "${fields['added']}" is not yyyy-mm-dd');
     }
-    if (lines.length > maxLines) warnings.add('$name: ${lines.length} lines (limit $maxLines)');
+    if (lines.length > maxLines) {
+      warnings.add('$name: ${lines.length} lines (limit $maxLines)');
+    }
     out.add(e);
   }
   return out;
