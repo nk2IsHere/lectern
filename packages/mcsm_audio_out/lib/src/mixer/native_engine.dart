@@ -161,8 +161,9 @@ class NativeAudioEngine implements AudioRenderer {
 
   void _post(AudioCommand c, int at) {
     if (_gone) return;
-    if (!port.post(c, at))
+    if (!port.post(c, at)) {
       _problems.add('audio command ring full: a command was dropped');
+    }
   }
 
   @override

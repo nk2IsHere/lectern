@@ -22,7 +22,9 @@
 import 'dart:io';
 
 final _addr = RegExp(r'0x[0-9a-fA-F]{3,}');
-final _bareHex = RegExp(r'(?<![0-9A-Za-z_])(?:[0-9a-f]{16}|[0-9a-f]{8})(?![0-9A-Za-z_])');
+final _bareHex = RegExp(
+  r'(?<![0-9A-Za-z_])(?:[0-9a-f]{16}|[0-9a-f]{8})(?![0-9A-Za-z_])',
+);
 final _oracle = RegExp(r'\bORACLE2?\b');
 final _fmodO = RegExp(r'\*\*O –|\(O[:)]|\[O[\],:]');
 
@@ -44,8 +46,10 @@ void main(List<String> args) {
     } else if (a == '--list') {
       list = true;
     } else if (a == '--help' || a == '-h') {
-      stdout.writeln('usage: dart tools/lint/formats_facts.dart '
-          '[--base <ref>] [--old <path>...] [--new <path>...] [--list]');
+      stdout.writeln(
+        'usage: dart tools/lint/formats_facts.dart '
+        '[--base <ref>] [--old <path>...] [--new <path>...] [--list]',
+      );
       return;
     } else if (target != null) {
       target.add(a);
@@ -60,13 +64,20 @@ void main(List<String> args) {
   final before = _Facts()..addAll(_readAtRef(base, oldPaths));
   final after = _Facts()..addAll(_readTree(newPaths));
 
-  final lostAddr = before.addresses.difference(after.addresses).toList()..sort();
+  final lostAddr = before.addresses.difference(after.addresses).toList()
+    ..sort();
   final lostHex = before.hexIds.difference(after.hexIds).toList()..sort();
-  stdout.writeln('addresses: ${before.addresses.length} before, '
-      '${after.addresses.length} after, ${lostAddr.length} lost');
-  stdout.writeln('oracle facts: ${before.oracle} before, ${after.oracle} after');
-  stdout.writeln('hex ids: ${before.hexIds.length} before, '
-      '${after.hexIds.length} after, ${lostHex.length} lost (warning)');
+  stdout.writeln(
+    'addresses: ${before.addresses.length} before, '
+    '${after.addresses.length} after, ${lostAddr.length} lost',
+  );
+  stdout.writeln(
+    'oracle facts: ${before.oracle} before, ${after.oracle} after',
+  );
+  stdout.writeln(
+    'hex ids: ${before.hexIds.length} before, '
+    '${after.hexIds.length} after, ${lostHex.length} lost (warning)',
+  );
   if (lostAddr.isNotEmpty) {
     stdout.writeln('lost addresses: ${lostAddr.join(' ')}');
   }
@@ -74,7 +85,8 @@ void main(List<String> args) {
     stdout.writeln('lost hex ids: ${lostHex.join(' ')}');
   }
   if (list) {
-    final gained = after.addresses.difference(before.addresses).toList()..sort();
+    final gained = after.addresses.difference(before.addresses).toList()
+      ..sort();
     stdout.writeln('new addresses: ${gained.join(' ')}');
   }
   if (lostAddr.isNotEmpty || after.oracle < before.oracle) exitCode = 1;
@@ -109,8 +121,14 @@ Iterable<String> _readAtRef(String ref, List<String> paths) sync* {
     final colon = spec.indexOf(':');
     final path = colon < 0 ? spec : spec.substring(0, colon);
     final ranges = colon < 0 ? null : _ranges(spec.substring(colon + 1));
-    final ls = Process.runSync(
-        'git', ['ls-tree', '-r', '--name-only', ref, '--', path]);
+    final ls = Process.runSync('git', [
+      'ls-tree',
+      '-r',
+      '--name-only',
+      ref,
+      '--',
+      path,
+    ]);
     if (ls.exitCode != 0) {
       stderr.writeln('formats_facts: git ls-tree failed: ${ls.stderr}');
       exit(2);
@@ -134,22 +152,23 @@ Iterable<String> _readAtRef(String ref, List<String> paths) sync* {
 }
 
 List<(int, int)> _ranges(String s) => [
-      for (final part in s.split(','))
-        if (part.contains('-'))
-          (int.parse(part.split('-')[0]), int.parse(part.split('-')[1]))
-        else
-          (int.parse(part), int.parse(part)),
-    ];
+  for (final part in s.split(','))
+    if (part.contains('-'))
+      (int.parse(part.split('-')[0]), int.parse(part.split('-')[1]))
+    else
+      (int.parse(part), int.parse(part)),
+];
 
 Iterable<String> _readTree(List<String> paths) sync* {
   for (final p in paths) {
     if (FileSystemEntity.isDirectorySync(p)) {
-      final files = Directory(p)
-          .listSync(recursive: true)
-          .whereType<File>()
-          .where((f) => _counted(f.path))
-          .toList()
-        ..sort((a, b) => a.path.compareTo(b.path));
+      final files =
+          Directory(p)
+              .listSync(recursive: true)
+              .whereType<File>()
+              .where((f) => _counted(f.path))
+              .toList()
+            ..sort((a, b) => a.path.compareTo(b.path));
       for (final f in files) {
         yield f.readAsStringSync();
       }

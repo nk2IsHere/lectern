@@ -146,8 +146,9 @@ class AudioOutput implements AudioSink {
       log?.call(p);
     }
     final lost = e.takeMissing();
-    if (lost > 0)
+    if (lost > 0) {
       log?.call('audio stream underrun: $lost frames not decoded in time');
+    }
     for (final (wall, frames, us, gap) in e.takeStats()) {
       callbacks++;
       final late = us > frames * 1e6 / 48000;

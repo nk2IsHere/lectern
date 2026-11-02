@@ -203,8 +203,9 @@ List<String> deepDiff(
                 ey = '<${e.runtimeType}>';
               }
               if (ex != null || ey != null) {
-                if (ex != ey)
+                if (ex != ey) {
                   report('$path.$name: ${ex ?? 'set'} vs ${ey ?? 'set'}');
+                }
                 continue;
               }
               pair(vx, vy, '$path.$name');

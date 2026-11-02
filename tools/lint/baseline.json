@@ -13,7 +13,7 @@
     "packages/mcsm_convert/test/slice_walk_test.dart": 1340,
     "packages/mcsm_flow/lib/src/exec/node_instances.dart": 1096,
     "packages/mcsm_game/lib/src/session.dart": 1457,
-    "packages/mcsm_game/tool/corpus.dart": 1375,
+    "packages/mcsm_game/tool/corpus.dart": 1378,
     "packages/mcsm_game/tool/episode_check.dart": 1109,
     "packages/mcsm_game/tool/episode_probe.dart": 1027,
     "packages/mcsm_look/lib/src/scene_look.dart": 1159,

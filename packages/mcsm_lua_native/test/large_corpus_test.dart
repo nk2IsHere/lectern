@@ -45,8 +45,9 @@ void main() {
         expect(r.exitCode, 0, reason: '${r.stderr}');
         // luaL_loadfilex drops a first line starting with '#' (keeping its newline).
         var text = String.fromCharCodes(f.readAsBytesSync());
-        if (text.startsWith('#'))
+        if (text.startsWith('#')) {
           text = '\n${text.substring(text.indexOf('\n') + 1)}';
+        }
         final ours = dumpChunk(compiler.compile(text, '@${f.path}'));
         expect(same(ours, File(out).readAsBytesSync()), isTrue, reason: f.path);
       }

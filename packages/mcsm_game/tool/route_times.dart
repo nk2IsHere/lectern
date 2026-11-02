@@ -101,10 +101,11 @@ Future<void> main(List<String> args) async {
       );
     }
     for (final c in rt.engine.playing) {
-      if (c.controller.priority >= 0)
+      if (c.controller.priority >= 0) {
         stdout.writeln(
           "  ${c.data.name} ${c.controller.time.toStringAsFixed(4)} prio ${c.controller.priority} paused ${c.controller.paused}",
         );
+      }
     }
   }
   exit(0);

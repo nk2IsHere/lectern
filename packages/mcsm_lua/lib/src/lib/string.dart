@@ -330,8 +330,9 @@ String _fmtInteger(_Spec sp, String digits, bool neg, int conv, bool isZero) {
   var prefix = '';
   if (sp.has('#')) {
     if (conv == 0x6F && !d.startsWith('0')) d = '0$d';
-    if ((conv == 0x78 || conv == 0x58) && !isZero)
+    if ((conv == 0x78 || conv == 0x58) && !isZero) {
       prefix = conv == 0x78 ? '0x' : '0X';
+    }
   }
   var sign = '';
   if (conv == 0x64 || conv == 0x69) {
@@ -423,8 +424,9 @@ int _format(LuaThread L) {
       sp.flags.add(at(i));
       i++;
     }
-    if (i - start >= _flags.length + 1)
+    if (i - start >= _flags.length + 1) {
       L.luaError('invalid format (repeated flags)');
+    }
     var w = '';
     if (cIsDigit(at(i))) w += String.fromCharCode(at(i++));
     if (cIsDigit(at(i))) w += String.fromCharCode(at(i++));
@@ -436,8 +438,9 @@ int _format(LuaThread L) {
       if (cIsDigit(at(i))) pr += String.fromCharCode(at(i++));
       sp.precision = pr.isEmpty ? 0 : int.parse(pr);
     }
-    if (cIsDigit(at(i)))
+    if (cIsDigit(at(i))) {
       L.luaError('invalid format (width or precision too long)');
+    }
     final hasDot = f.substring(start, i).contains('.');
     final conv = at(i);
     i++;
@@ -449,8 +452,9 @@ int _format(LuaThread L) {
         final n = L.checkNumber(arg);
         final ni = _toLong(n, prof);
         final diff = n - f32(ni.toDouble());
-        if (!(-1 < diff && diff < 1))
+        if (!(-1 < diff && diff < 1)) {
           L.argError(arg, 'not a number in proper range');
+        }
         b.write(_fmtInteger(sp, ni.abs().toString(), ni < 0, conv, ni == 0));
       case 0x6F || 0x75 || 0x78 || 0x58: // o u x X
         final n = L.checkNumber(arg);

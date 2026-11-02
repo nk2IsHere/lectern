@@ -161,8 +161,9 @@ class SnapReader {
           7 => Float32List(b.length >> 2),
           _ => Float64List(b.length >> 3),
         };
-        if (k != 0)
+        if (k != 0) {
           o.buffer.asUint8List(o.offsetInBytes, b.length).setAll(0, b);
+        }
         _objs[slot] = o;
         return o;
       case _tList:

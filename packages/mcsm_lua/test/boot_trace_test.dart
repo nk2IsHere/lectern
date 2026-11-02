@@ -59,8 +59,9 @@ void main() {
     final files = <String, String>{};
     for (final e in Directory(dir).listSync()) {
       final name = e.uri.pathSegments.last;
-      if (e is File && name.toLowerCase().endsWith('.lua'))
+      if (e is File && name.toLowerCase().endsWith('.lua')) {
         files[name.toLowerCase()] = name;
+      }
     }
     final names = [
       for (final line in File(regTable).readAsLinesSync())

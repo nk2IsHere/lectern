@@ -96,8 +96,9 @@ int _unpack(LuaThread L) {
   final e = L.arg(3) == null ? L.lenOf(1) : L.checkInteger(3);
   if (i > e) return 0;
   final n = e - i + 1;
-  if (n <= 0 || n >= luaMaxStack - L.top)
+  if (n <= 0 || n >= luaMaxStack - L.top) {
     L.luaError('too many results to unpack');
+  }
   L.checkStack(n);
   L.rawGetI(1, i);
   while (i++ < e) {

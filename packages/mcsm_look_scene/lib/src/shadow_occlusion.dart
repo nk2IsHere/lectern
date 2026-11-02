@@ -80,8 +80,9 @@ extension _ShadowOcclusion on TtShadows {
       ),
     );
     pass.setColorBlendEnable(false, colorAttachmentIndex: 1);
-    if (o.centre != null)
+    if (o.centre != null) {
       pass.setColorBlendEnable(false, colorAttachmentIndex: 2);
+    }
     // The opaque TtMesh materials draw the merged occlusion surface (an
     // encoder override, not a rewrite of every material's set and back).
     final surfaceFor = _surfaceFor = (Material m) =>
@@ -222,8 +223,9 @@ extension _ShadowOcclusion on TtShadows {
               depthStencilAttachment: depthStencil,
             ),
     );
-    if (o.centre != null)
+    if (o.centre != null) {
       pass.setColorBlendEnable(false, colorAttachmentIndex: 1);
+    }
     // The encoder draws each item's shadow depth surface with the camera in
     // place of the light, culled by the camera's frustum, with the
     // material's own culling (a depth-surface caster keeps it).

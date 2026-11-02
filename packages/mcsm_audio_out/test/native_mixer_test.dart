@@ -103,7 +103,7 @@ List<(int, AudioCommand)> script(
       'event:/Langs/Character 2D',
       'event:/Langs/Character 2D_Side',
     ]) {
-      if (events.containsKey(path))
+      if (events.containsKey(path)) {
         out.add((
           at,
           StartEvent(
@@ -112,6 +112,7 @@ List<(int, AudioCommand)> script(
             voice: voices[(v * 3 + path.length) % voices.length],
           ),
         ));
+      }
     }
     out.add((at + 2400, StartEvent(id++, sfx[(v * 7) % sfx.length])));
     at += 144000;

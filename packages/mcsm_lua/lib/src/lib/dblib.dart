@@ -252,8 +252,9 @@ LuaTable openDebug(LuaTable t) {
       (L) {
         final v = L.arg(1);
         final mt = L.arg(2);
-        if (mt != null && mt is! LuaTable)
+        if (mt != null && mt is! LuaTable) {
           L.argError(2, 'nil or table expected');
+        }
         switch (v) {
           case LuaTable t:
             t.metatable = mt as LuaTable?;

@@ -437,8 +437,9 @@ void registerLuaSnap(SnapRegistry reg) {
       },
       read: (r, o) {
         void same(Object got, Object want, String what) {
-          if (!identical(got, want))
+          if (!identical(got, want)) {
             throw SnapError('$what is not the boot one');
+          }
         }
 
         same(r.ref<LuaTable>(), o.registry, 'the registry');

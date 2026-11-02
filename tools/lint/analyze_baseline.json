@@ -78,13 +78,11 @@
       "flutter:unused_import": 1
     },
     "packages/mcsm_lua": {
-      "dart:curly_braces_in_flow_control_structures": 1,
       "dart:directives_ordering": 5,
       "dart:prefer_final_locals": 14,
       "dart:prefer_single_quotes": 2
     },
     "packages/mcsm_lua_native": {
-      "dart:curly_braces_in_flow_control_structures": 1,
       "dart:directives_ordering": 1
     },
     "packages/mcsm_lua_native/native": {

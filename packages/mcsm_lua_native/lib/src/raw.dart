@@ -11,12 +11,14 @@ import 'native.dart';
   // Lua strings are bytes: a code unit above 0xFF would be silently cut to
   // its low byte, so callers must encode text (UTF-8) first.
   for (final c in source) {
-    if (c > 0xFF)
+    if (c > 0xFF) {
       throw ArgumentError('source is not a byte string (code unit $c)');
+    }
   }
   for (final c in chunkName) {
-    if (c > 0xFF)
+    if (c > 0xFF) {
       throw ArgumentError('chunk name is not a byte string (code unit $c)');
+    }
   }
   final src = malloc<ffi.Uint8>(source.isEmpty ? 1 : source.length);
   final name = malloc<ffi.Uint8>(chunkName.length + 1);

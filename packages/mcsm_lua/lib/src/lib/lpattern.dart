@@ -246,8 +246,9 @@ class MatchState {
                 break init;
               case 0x66: // 'f'
                 pi += 2;
-                if (p(pi) != 0x5B)
+                if (p(pi) != 0x5B) {
                   L.luaError("missing '[' after '%f' in pattern");
+                }
                 final ep = _classEnd(pi);
                 final previous = si == 0 ? 0 : s(si - 1);
                 if (!_matchBracketClass(previous, pi, ep - 1) &&

@@ -293,8 +293,9 @@ class _GlowMaskEncoder {
     gpu.CompareFunction? depthCompare,
   }) {
     _translucent = translucent;
-    if (depthCompare != null)
+    if (depthCompare != null) {
       _renderPass.setDepthCompareOperation(depthCompare);
+    }
     _renderPass.setDepthWriteEnable(false);
     _renderPass.setColorBlendEnable(true);
     _renderPass.setColorBlendEquation(

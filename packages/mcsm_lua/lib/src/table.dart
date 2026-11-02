@@ -235,8 +235,9 @@ class LuaTable extends LuaObject {
   /// rehash when no free node is left).
   int _newKey(Object? key) {
     if (key == null) throw LuaTableKeyError('table index is nil');
-    if (key is double && key.isNaN)
+    if (key is double && key.isNaN) {
       throw LuaTableKeyError('table index is NaN');
+    }
     var mp = _mainPosition(key);
     if (_nv[mp] != null || _dummy) {
       final n = _getFreePos();

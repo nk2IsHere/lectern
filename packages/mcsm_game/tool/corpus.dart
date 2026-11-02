@@ -963,8 +963,9 @@ class _Corpus {
     ];
     // --gate: the land gate's set, without the runs marked nightly (the
     // B choice sets that mostly replay A, the long play-test routes).
-    if (args.contains('--gate'))
+    if (args.contains('--gate')) {
       all.removeWhere((r) => r.json['nightly'] == true);
+    }
     final only = _opt(args, 'only')?.split(',');
     if (only == null) return all;
     return [
@@ -1135,8 +1136,9 @@ class _Corpus {
         final store = (h['start'] as Map?)?['store'] as String?;
         if (store != null && Directory(store).existsSync()) {
           final to = '${rd.path}/store';
-          if (Directory(to).existsSync())
+          if (Directory(to).existsSync()) {
             Directory(to).deleteSync(recursive: true);
+          }
           Process.runSync('cp', ['-R', store, to]);
         }
         meta['source'] = src;
@@ -1302,8 +1304,9 @@ class _Corpus {
       }
       if (first.isEmpty) {
         same++;
-        if (j['baselineLeft'] == true)
+        if (j['baselineLeft'] == true) {
           rep.writeln('  note: the baseline run is longer');
+        }
         continue;
       }
       final chans = {for (final d in first) '${(d as Map)['channel']}'};
