@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:fmod_bank/fmod_bank.dart';
 import 'package:telltale/telltale.dart';
 
-import 'util.dart';
+import '../util.dart';
 
 /// A Telltale sound-event symbol: `crc64("{guid}")` (docs/formats/audio.md).
 int telltaleEventSymbol(String guid) => crc64OfName('{$guid}');

@@ -8,22 +8,22 @@ import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:scene/scene.dart';
 import 'package:telltale/telltale.dart';
 
+import '../convert/glb_check.dart';
+import '../util.dart';
 import 'bank_map.dart';
 import 'episode_profile.dart';
-import 'glb_check.dart';
 import 'exe_reg_table.dart';
 import 'lua_names.dart';
+import 'slice_audio.dart';
 import 'slice_audit.dart';
 import 'slice_choice_logs.dart';
 import 'slice_particles.dart';
 import 'slice_scripts.dart';
 import 'slice_season.dart';
-import 'slice_audio.dart';
-import 'util.dart';
 
+part 'slice_episode.dart';
 part 'slice_input.dart';
 part 'slice_lua_files.dart';
-part 'slice_episode.dart';
 
 String _stem(String n) =>
     n.contains('.') ? n.substring(0, n.lastIndexOf('.')) : n;

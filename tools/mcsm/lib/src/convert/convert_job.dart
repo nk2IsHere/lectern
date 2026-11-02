@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:telltale/telltale.dart';
 
+import '../util.dart';
 import 'glb_check.dart';
-import 'util.dart';
 
 class ConvertJobResult {
   ConvertJobResult(this.converted, this.skipped, this.failures);

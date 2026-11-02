@@ -3,7 +3,7 @@ library;
 
 import 'dart:io';
 
-import 'package:mcsm_tool/src/episode_profile.dart';
+import 'package:mcsm_tool/src/slice/episode_profile.dart';
 import 'package:telltale/telltale.dart';
 import 'package:test/test.dart';
 

@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:mcsm_tool/src/lua_names.dart';
+import 'package:mcsm_tool/src/slice/lua_names.dart';
 import 'package:telltale/telltale.dart';
 import 'package:telltale/testing.dart';
 import 'package:test/test.dart';

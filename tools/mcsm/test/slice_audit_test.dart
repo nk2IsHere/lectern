@@ -1,5 +1,5 @@
 import 'package:mcsm_convert/mcsm_convert.dart';
-import 'package:mcsm_tool/src/slice_audit.dart';
+import 'package:mcsm_tool/src/slice/slice_audit.dart';
 import 'package:test/test.dart';
 
 void main() {

@@ -1,4 +1,4 @@
-import 'package:mcsm_tool/src/slice_job.dart';
+import 'package:mcsm_tool/src/slice/slice_job.dart';
 import 'package:test/test.dart';
 
 void main() {

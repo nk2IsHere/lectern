@@ -4,8 +4,8 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:test/test.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:test/test.dart';
 
 /// The re-sliced treehouse (4d-2): the input maps, the reticle and pause-menu
 /// scenes, and the Lua-named animations.

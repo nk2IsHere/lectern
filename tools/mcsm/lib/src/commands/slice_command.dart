@@ -1,8 +1,8 @@
 import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
-import '../episode_profile.dart';
-import '../slice_job.dart';
+import '../slice/episode_profile.dart';
+import '../slice/slice_job.dart';
 import '../util.dart';
 import 'info_command.dart';
 

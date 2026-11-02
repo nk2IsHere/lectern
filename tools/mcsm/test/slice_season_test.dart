@@ -1,5 +1,5 @@
-import 'package:mcsm_tool/src/slice_choice_logs.dart';
-import 'package:mcsm_tool/src/slice_season.dart';
+import 'package:mcsm_tool/src/slice/slice_choice_logs.dart';
+import 'package:mcsm_tool/src/slice/slice_season.dart';
 import 'package:telltale/telltale.dart';
 import 'package:test/test.dart';
 

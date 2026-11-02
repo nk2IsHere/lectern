@@ -1,4 +1,4 @@
-import 'package:mcsm_tool/src/bank_map.dart';
+import 'package:mcsm_tool/src/slice/bank_map.dart';
 import 'package:telltale/telltale.dart';
 import 'package:test/test.dart';
 

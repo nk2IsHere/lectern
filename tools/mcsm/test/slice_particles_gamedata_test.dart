@@ -4,7 +4,7 @@ library;
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:mcsm_tool/src/slice_particles.dart';
+import 'package:mcsm_tool/src/slice/slice_particles.dart';
 import 'package:telltale/telltale.dart';
 import 'package:test/test.dart';
 

@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:telltale/telltale.dart';
 
-import 'util.dart';
+import '../util.dart';
 
 class JsonJobResult {
   JsonJobResult(this.files, this.failures);

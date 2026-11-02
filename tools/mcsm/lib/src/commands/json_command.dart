@@ -4,7 +4,7 @@ import 'dart:isolate';
 import 'package:args/command_runner.dart';
 import 'package:telltale/telltale.dart';
 
-import '../meta_json_job.dart';
+import '../convert/meta_json_job.dart';
 import '../util.dart';
 import 'info_command.dart';
 

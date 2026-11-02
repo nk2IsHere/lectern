@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:telltale/telltale.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:telltale/telltale.dart';
 
 RegExp globToRegExp(String glob) {
   final b = StringBuffer('^');

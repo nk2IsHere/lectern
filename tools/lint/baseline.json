@@ -7,7 +7,7 @@
     "packages/mcsm_game/tool/episode_check.dart": 1109,
     "packages/mcsm_game/tool/episode_probe.dart": 1027,
     "tools/gpu_smoke/lib/mcsm7.dart": 1239,
-    "tools/mcsm/lib/src/slice_job.dart": 1181
+    "tools/mcsm/lib/src/slice/slice_job.dart": 1181
   },
   "packages": {
     "packages/mcsm_convert": {
