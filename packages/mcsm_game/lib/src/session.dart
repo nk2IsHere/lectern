@@ -2093,8 +2093,11 @@ class GameSession implements SceneHooks {
     _step('scenes');
     scenes.process(dt);
     _step('agentSetup');
-    // Step 9's 0x4ee940 returns at once on an empty queue; agents created
-    // at run time are set up inside AgentCreate, so the queue stays empty.
+    // Step 9's 0x4ee940 (0x6561d0): agents still queued, i.e. made while
+    // the last queued agent of an activation's pass was set up; returns at
+    // once on an empty queue (agents made outside a pass are set up inside
+    // AgentCreate).
+    scenes.runSetup();
     _step('saveLoad');
     _processResetGame();
     _step('scripts');

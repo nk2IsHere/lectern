@@ -508,6 +508,7 @@ class SceneManager {
       })
       ..strs(_removes)
       ..map(_agents, w.str, (l) => w.list(l, w.ref))
+      ..list(_setupQueue, w.ref)
       ..int_(liveVersion)
       ..int_(opens);
   }
@@ -518,6 +519,7 @@ class SceneManager {
     r.listInto(_adds, () => (r.str(), r.str()));
     r.listInto(_removes, r.str);
     r.mapInto(_agents, r.str, () => r.list(r.ref<GameAgent>));
+    r.listInto(_setupQueue, r.ref<GameAgent>);
     liveVersion = r.int_();
     opens = r.int_();
   }
@@ -674,18 +676,56 @@ class SceneManager {
     setUp(created);
   }
 
-  /// Agent setup (0x4ee940) for [agents]: per agent the setup callbacks,
-  /// then the attach to the agent its Location Info names (scene data's
-  /// `attachAgent`); then a full property flush.
+  /// Agent setup (0x4ee940) for [agents]: queued behind any agents still
+  /// waiting (the queue 0xdd5464, appended by the agent constructor
+  /// 0x4ecbb0 at 0x4ecc99–0x4eccca), then the pass runs ([runSetup]) unless
+  /// one is running: a nested call (Lua `AgentCreate` inside a setup
+  /// callback, e.g. GenerateLookAtTargets making `obj_lookAt<Name>`)
+  /// returns at once on the busy flag 0xdf5170 (0x4ee96b), and the pass
+  /// that is running sets the new agent up after the agents queued before
+  /// it [ORACLE 2026-11-02, Wine oracle, ep107d: Ep107 Town Excavated Dawn
+  /// sets up its scene agents in file order (Townsperson01, 03, 04, 02, …)
+  /// and every `obj_lookAt<Name>(Eyes)` after the last of them].
   void setUp(List<GameAgent> agents) {
     if (agents.isEmpty) return;
-    for (final a in agents) {
-      hooks.setUpAgent(a);
-      final to = a.attachedTo;
-      if (a.alive && to != null && to.isNotEmpty) {
-        final p = findAgent(to);
-        if (p != null && !identical(p, a)) a.attachTo(p, node: a.attachedNode);
+    _setupQueue.addAll(agents);
+    if (_settingUp) return;
+    runSetup();
+  }
+
+  /// Agents created but not set up yet, in creation order (0xdd5464).
+  final _setupQueue = <GameAgent>[];
+  bool _settingUp = false;
+
+  /// The setup pass (0x4ee940) over the queue: per agent (0x4ee9c6–
+  /// 0x4eeb1c) the setup callbacks, then the attach to the agent its
+  /// Location Info names (scene data's `attachAgent`); then a full property
+  /// flush (0x42d460). The loop reads an agent's successor before setting
+  /// it up (0x4ee9c6), so agents created while the last queued one is set
+  /// up stay queued for the next pass: the frame's own call (0x6561d0,
+  /// the session's `agentSetup` step) or the next activation's. Empty
+  /// queue: nothing, no flush (0x4ee980).
+  void runSetup() {
+    if (_setupQueue.isEmpty || _settingUp) return;
+    _settingUp = true;
+    try {
+      while (_setupQueue.isNotEmpty) {
+        final a = _setupQueue.removeAt(0);
+        final hasNext = _setupQueue.isNotEmpty;
+        if (a.alive) {
+          hooks.setUpAgent(a);
+          final to = a.attachedTo;
+          if (a.alive && to != null && to.isNotEmpty) {
+            final p = findAgent(to);
+            if (p != null && !identical(p, a)) {
+              a.attachTo(p, node: a.attachedNode);
+            }
+          }
+        }
+        if (!hasNext) break;
       }
+    } finally {
+      _settingUp = false;
     }
     hooks.setupFlush();
   }

@@ -6,6 +6,7 @@
 import 'dart:math' as math;
 
 import 'package:mcsm_math/libm.dart' as libm;
+import 'package:mcsm_chore/mcsm_chore.dart' show LocationInfo;
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:vector_math/vector_math.dart' show Quaternion;
 
@@ -296,6 +297,21 @@ void bindTransformApi(LuaContext ctx) {
       ..localQuat = quat;
     s.runtime.props.flushSet(rt, s.runKeyCallback);
     s.runtime.props.flushKey(s.propsOf(child), _location, s.runKeyCallback);
+    // 0x4ed470 moves the node itself, so the world model (the port's
+    // mirror of the node tree) records the attachment now, also for an
+    // agent not set up yet, whose Location Info key has no callback: a
+    // target GenerateLookAtTargets makes and attaches inside its owner's
+    // setup is set up only at the end of the pass (SceneManager.setUp), and
+    // the owner's face chore holds it at face height from the first frame
+    // [ORACLE 2026-11-02, Wine oracle, ep107d: Ep107 Town Excavated Dawn's
+    // first active frame has every obj_lookAtTownsperson<n> at (0, 1.7979,
+    // 1.5) under its owner].
+    if (LocationInfo.parse(rt.get(_location)?.value) case final li?) {
+      s.runtime.world.noteLocation(
+        child.name,
+        parent == null ? li.detached : li,
+      );
+    }
   }
 
   bool keep(LuaThread L, int i) =>
