@@ -151,6 +151,7 @@ The resource type CRC is `bc6b9f28cc33a947` = CRC64("Procedural_LookAt").
 - Target Agent Node (default `LookHere`; ignored for a skeleton-less target), Target Agent Node Offset.
 - Constraints: Max/Min LeftRight, Max/Min Up, LR/UD fixed offsets; the type's field names spell "Offsset".
 - X/Y Axis Chore (AnimOrChore), Rotate Host Node (default true), Maximum Per Second Angle Increment (default 300), Compute Stage (0 Idle, 1 Dialog Chore, 2 Final; default 1).
+- The `cam` target reads the bottom scene's camera at the solve. [EXE 0x826e7d–0x826ec8]
 
 ### The eyes chore [EXE 0x6de4ec]
 
@@ -202,6 +203,7 @@ The resource type CRC is `bc6b9f28cc33a947` = CRC64("Procedural_LookAt").
   In Ep107 BadlandsTownExcavatedDawn the townspeople's Idle Agent Remaps are shuffled in the shipped scene (`Townsperson03` maps `GenericMaleBadlands` → `Townsperson02`, `04` → `03`, `02` → `04`), so `Townsperson03`'s eyes chore, played at its setup, drives `Townsperson02` and aims at `obj_lookAtTownsperson02`, which only `Townsperson02`'s later setup (file order) makes.
   Moving `obj_lookAtTownsperson02` then leaves `Townsperson02`'s head still, until `Townsperson03` plays its eyes chore again.
   The camera (`cam`) and an empty target are not names.
+- The `Eye Look-At Properties` callback skips an empty handle and a handle whose props don't load. [EXE 0x6df659–0x6df688]
 
 ## Open
 

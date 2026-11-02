@@ -82,6 +82,9 @@ The Lua `ChorePlay` names below come from the resolved handle's symbol, read at 
 - `AgentDestroy` is deferred to the next frame's processor (step 5) and deletes the AgentInfo too.
 - A scene close destroys every agent and deletes the AgentInfos whose "Scene: Transient" is true.
 - Destroy callbacks (`AgentAddOnDestroyCallback`: functions only, no dedupe) run as new threads with the still-valid table; then `__ScriptObject` and `mProps` are set to nil.
+- `AgentDestroy` (0x496c70) queues the agent unless it is already queued. [EXE 0x496c70]
+- `Agent::Destroy` (0x4ee7e0) runs the destroy callbacks with the live table, then the table loses `__ScriptObject` and `mProps`. [EXE 0x4ee7e0]
+- A scene close is `Scene_Close` (0x49bb10): every agent destroyed, the transient AgentInfos dropped, then the property flush. [EXE 0x49bb10]
 
 ### AgentDuplicate [EXE 0x77c5b0, 0x4a4790]
 
@@ -92,6 +95,11 @@ The Lua `ChorePlay` names below come from the resolved handle's symbol, read at 
 - Without allClassProps only the first class prop is kept.
 - children duplicates the agents under src's root and attaches them under the copy.
 - The result is nil when src is missing, when the target scene is inactive (unlike `AgentCreate`) or when the name is live anywhere.
+- With children, the agents attached at src's root are duplicated newest first (0x4a55f1). [EXE 0x4a55f1]
+- A default name is made unique by a number appended to `<base>_<src>` (0x497ea0). [EXE 0x497ea0]
+- The class props kept are src's scene-prop parents without flag 0x10000, ordered by unsigned Symbol (0x430fc0). [EXE 0x430fc0]
+- The copy's Location Info is read back and rewritten (0x4a53e3–0x4a54ed): with a parent node, attached to the new parent at that node's Symbol; without, unattached; the transform is kept. [EXE 0x4a53e3–0x4a54ed]
+- The copy's `Scene: Location Info` is rewritten to its new parent, so S1's menus place cloned buttons through it, not through the template's parent. [EXE 0x4a53e3]
 
 ### Other agent calls
 
@@ -101,6 +109,8 @@ The Lua `ChorePlay` names below come from the resolved handle's symbol, read at 
 - `AgentIsValid` returns true or nil.
 - `SceneFind` returns nil for a missing scene.
 - `SceneGetAgentNames` is sorted.
+- `AgentRotateToLocal(a, v)` returns conj(world rotation) · v; DirectControl.lua turns the move direction with it. [EXE 0x7874b0]
+- `AgentGetAttachments(a)` walks breadth-first from the agent's node: a node the agent owns (its bones) is descended, a node another agent owns is collected and not descended; the result is a 1-based table in walk and child order, nil only without an agent. [EXE 0x77f1e0]
 
 ## Transforms and math [EXE]
 
@@ -121,6 +131,12 @@ The Lua `ChorePlay` names below come from the resolved handle's symbol, read at 
 - In-place functions mutate only Vector3 userdata; a table or string argument becomes a temporary.
 - `VectorNormalize(v, nil)` gives zero.
 - `VectorGetYawDelta` is in radians.
+- `LuaToVector3` takes a Vector3 userdata, a string or number parsed as "x,y,z", or a table's x, y, z (missing ones 0); anything else is no vector, and the callers use the origin. [EXE 0x518100, 0x5158a0]
+- `LuaToQuaternion` takes a table's x, y, z, w (missing ones 0, not normalised) or a string "x,y,z,w"; anything else is no quaternion, and the callers use the identity. [EXE 0x5153e0]
+- The world transform is composed at 0x4866c0. [EXE 0x4866c0]
+- `Node::AttachTo` (0x6b1ff0) takes a node out of its old parent's child list and puts it at the head of the new one's (0x6b23d9), so children are newest first. [EXE 0x6b1ff0, 0x6b23d9]
+- The degree and radian factors are the float32 constants at 0xc4aa00 (57.2957763671875) and 0xc33c6c (0.0174532924). [EXE 0xc4aa00, 0xc33c6c]
+- `rotate(q, v)` is `t = 2·(q.xyz × v)`, `v + q.w·t + q.xyz × t`, with q not normalised; `SetEuler` is 0x675c90 and `GetEuler` 0x676030. [EXE 0x675a00, 0x675c90, 0x676030]
 
 ## Screen, picking and the Selectable box [EXE 0x5f8430, 0x786920, 0x785450]
 
@@ -149,6 +165,7 @@ The Lua `ChorePlay` names below come from the resolved handle's symbol, read at 
 - `AgentDistanceToScreenPos` is the least 2D distance to the 12 projected edges; +inf without an agent, camera or box.
 - `AgentCollide` is a sphere reject, then an oriented-box separating-axis test.
 - `AgentContaining(a, b)` tests b's box inside a's. [INF]
+- `AgentDistanceToScreenPos` is bound at 0x785b30, `AgentCollide` at 0x77d3d0 and `AgentContaining` at 0x77d8a0; the last two take both boxes in their agents' world transforms and give false when either agent or box is missing. [EXE 0x785b30, 0x77d3d0, 0x77d8a0]
 
 ### AgentDistanceToAgent [EXE 0x7856e0, 0x5225a0]
 
@@ -167,6 +184,10 @@ The Lua `ChorePlay` names below come from the resolved handle's symbol, read at 
 - The highest scene priority wins (starting from −10000), then the nearest hit.
 - The box is "Extents Min/Max" (key callbacks 0x81a520 / 0x81a540), with `max = max(max, min + 0.001)` per axis.
 - `SceneGetSelectableAgents` lists newest first.
+- `SceneGetSelectableAgents` lists the scene's "Game Selectable" agents in the Selectable list's order; its in-camera variant also requires them visible and inside the frustum, and lists none without a camera. [EXE 0x73e230, 0x73e9d0]
+- `IsAgentAtLogicalScreenPos(agent, pos)` is the agent's own hit test at pos through its scene's camera. [EXE 0x77cee0]
+- `RulesAddAgentSelectionFilter` is a no-op in the retail exe. [EXE 0x728920]
+- The engine's pick under the cursor returns the frontmost selectable box at that point. [EXE 0x654f10]
 
 ### Verb icons and hint dots
 

@@ -16,6 +16,7 @@ This file covers S1's `.font` files and how the exe's Text2 lays out, plays back
 
 Layout is in layout pixels, y up.
 - The layout runs the markup pass (0x9f9520), words and greedy wrap (0x9bad50), line metrics (0x9bb020), pages (0x9bbe40), placement (0x6d1ff0) and the glyph quads with their drop shadows (0xa05630 → 0x9fa890 → 0xa08af0). [EXE 0x9f9520, 0x9bad50, 0x9bb020, 0x9bbe40, 0x6d1ff0, 0xa05630, 0x9fa890, 0xa08af0]
+- Laying out a Text2 agent's text resolves its pending dialog text first; the per-frame caller is not traced. [EXE 0x9bc0e0] [INF]
 
 ### Metrics
 
@@ -83,11 +84,15 @@ Layout is in layout pixels, y up.
 - The mesh lies in the agent's local XY plane at `pos + rot·(Text Offset + the Selectable Extents snap)`.
 - It is scaled by NonProp × Text Scale / Pixels Per World Unit.
 - Any vertical alignment snaps the anchor to the middle, top or bottom of the Extents box.
+- The WorldXYZ transform is the Text Offset (plus the Selectable extents snap for any vertical alignment), rotated and unscaled; the mesh is scaled by Non-Proportional · Text Scale / Pixels Per World Unit. [EXE 0x6d3c80]
 
 ### Draw state
 
 - World text draws in Main_Alpha with alpha blending, z-test only with Depth Test, and no z-write.
 - It is unlit, not fogged, and multiplied by sExposure; Alpha Multiply is a shader constant.
+- The background box draws on empty text when it has a minimum size, and whatever the text alpha. [EXE 0x6d444a–0x6d44ef]
+- The background colour is Background Color with its alpha times Background Alpha Multiply. [EXE 0x9bee79]
+- A Text2's render layer is its own "Text Render Layer", which its key callback writes to the render object's layer (+0x20); it never reads "Render Layer". [EXE 0x6d3a28, 0x6bc170]
 
 ### Culling [EXE 0x6d47d9–0x6d484c]
 
@@ -110,3 +115,15 @@ Layout is in layout pixels, y up.
 - The Text Background mesh takes those extents grown to Min Width/Height by alignment, then a rectangle extruded by (Text Extrude X, Y) with chamfered corners: 12 vertices and 14 triangles from a shared index buffer. [EXE 0x9be8e0, 0x4755cb]
 - The box draws before the text's shadows and glyphs, at sub-order 0. [EXE 0x9be8e0]
 - With Text Background, `TextGetExtents` returns the cull box the layout stores: the box grown to Min Width/Height and extruded. [EXE 0x9be8e0]
+
+## Text agent calls
+
+- `TextSet`, `TextSetScale`, `TextSetWidth`, `TextSetHorizAlign` and `TextSetVertAlign` write keys on the agent's props, created if missing (SetKeyValue with create; the write lands in the runtime set R). [EXE 0x40ba70, 0x4097b0, 0x733010]
+- `TextSet(a, s)` writes "Text String": a string or number, else "". [EXE 0x730170]
+- `TextSetScale` and `TextSetWidth` write "Text Scale" and "Text Width" as floats. [EXE 0x730bc0, 0x730cb0]
+- `TextSetHorizAlign` and `TextSetVertAlign` truncate their argument and keep 1, 2 or 3, anything else being 0. [EXE 0x730da0, 0x730ec0]
+
+## Screen text (orientation 0)
+
+- Screen text (Text Orientation 0) projects its anchor through the scene's camera and draws the text with an ortho camera over the reference screen, scaled by Text Scale · Non-Proportional, without a z-test. [EXE 0x6d3f1d–0x6d4416]
+- It draws in any scene, 3D ones included. [EXE 0x6d3f1d]

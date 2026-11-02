@@ -27,6 +27,8 @@ The Lua VM itself (numbers, stdlib patches, the RNG, `require`) is in [lua-runti
 9. **`ChoreInst::UpdateAll`**; the AnimationManager applies chore-written property values (equality-guarded); flush #5.
 10. **`NavCam::UpdateAll`** (0x815a70), then **`Mover::UpdateAll(dt)`** (0x7dba80, called at 0x656234: every Mover in the global list 0xdd5980, 0x7daf10 each), then the triggers (0x6d83a0); the **Periodic list** head → tail: newest runtime objects first (subtitles, path movers), then `DlgManager::Update`, then the IdleManager; then **`WalkAnimator::UpdateAll`** (0x6dc1c0).
 11. `EnginePostUpdate` (a main-state pcall, once `SetDoPostUpdateScriptCall(true)`); flush #6; render.
+- Runtime-created Periodics are prepended to the Periodic list, so the newest runs first; one that returns false leaves the list. [EXE 0x642730]
+- `SetDoPostUpdateScriptCall(on)` sets the flag that makes the frame run `EnginePostUpdate`. [EXE 0xe02d51]
 
 ### Chore placement before the post-update [EXE 0x656222–0x65623c]
 
@@ -83,6 +85,13 @@ The Lua VM itself (numbers, stdlib patches, the RNG, `require`) is in [lua-runti
 - **New threads**: `DoString`, scene code and Finished hooks, property key callbacks, dialog and subtitle callbacks.
 - **`DoString(text)`** compiles the text with the text as chunk name; a compile error gives `FAILED`.
   Otherwise it runs as a thread whose returned (or first yielded) values come back as strings.
+- `DoString` runs its argument's strings through the script manager's doString, one per value. [EXE 0x753220]
+- A resume goes through 0x512220 and sets the current thread `[0xdd3d34]`, restored after each resume. [EXE 0x512220, 0xdd3d34]
+- The handle tables' shared empty metatable is `[0xdaa564]`. [EXE 0xdaa564]
+- A thread's visit (0x6f5c40) takes one wait branch, then resumes it in the same visit when nothing blocks. [EXE 0x6f5c40]
+- The waits are `Yield` (0x72fa00, no flag), `Sleep` (0x72fbe0), `WaitForNextFrame` (0x72fb30) and `WaitForCallbacks` (0x72fa80); `DoString` is 0x517390. [EXE 0x72fa00, 0x72fbe0, 0x72fb30, 0x72fa80, 0x517390]
+- A ScriptThread is 0x38 bytes with vtable 0xc4d4d4. [EXE 0xc4d4d4]
+- `DoString` runs the compiled text as a thread at once, and its returned values come back as strings. [EXE 0x753220]
 
 ## Objects in Lua [EXE 0x514e90, 0x518af0, 0x5196e0]
 
@@ -91,6 +100,9 @@ The Lua VM itself (numbers, stdlib patches, the RNG, `require`) is in [lua-runti
 - A dead object loses `__ScriptObject` (and `mProps`); getters then read fallbacks.
 - **Symbol** and **Vector3** are userdata.
 - Symbol `__eq` hashes strings and numbers (CRC-64 of the lower-cased text), so `sym == "Name"` works in either order (the exe's mixed-type `__eq` patch).
+- The engine keeps one Lua table per engine object in a map at `[0xdd5944]`, identity-stable until the object dies. [EXE 0xdd5944]
+- `LuaToSymbol` turns a string or number into its Symbol, keeps a Symbol, and gives the empty Symbol for anything else. [EXE 0x515240]
+- `LuaToScriptObject` reads a table's `__ScriptObject` with rawget. [EXE 0x514e90]
 
 ### Resource handles from Lua values
 
@@ -100,6 +112,10 @@ The Lua VM itself (numbers, stdlib patches, the RNG, `require`) is in [lua-runti
   [ORACLE ep104 adv_farlandsMazeTop WalkBoxesDisableTri]
 - After the dialog's `SceneSetWalkBoxes("adv_farlandsMaze.scene", "adv_farlandsMazeTop.wbox")` (cs_mazeTopFromVines), Jesse stands at (−1, 13, −0.5) on those boxes and `WalkBoxesPosOnWalkBoxes(pos, 0, PathAgentGetWalkBoxes(Jesse), 1)` gives y 13.0034; with no boxes it gives (0, 0, 0).
   [ORACLE ep104 adv_farlandsMazeTop cs_mazeTopFromVines]
+- `LuaToHandle<D3DMesh>` takes a handle table's file, or a name with `.d3dmesh` set when it has no extension. [EXE 0x72a7f0]
+- `MeshGetDiffuseTexture(mesh)` returns the first triangle set's slot-0 texture, mTextures[0][set0.mTxIndex[0]] (`[mesh+0xd8]` + 0x40·`[[mesh+0xc8]+4]`), nil for a missing mesh or a negative index; the same layout is read elsewhere. [EXE 0x72b010, 0x73a13c]
+- `String_SetExtension(name, ext)` replaces everything after the last '.' with ext (given without a leading '.'), or appends it when there is none. [EXE 0x436370]
+- `LuaToHandle<PropertySet>` is 0x6f9a00. [EXE 0x6f9a00]
 
 ### Names built with string.format [LOCAL Crafting.lua, ItemPlacement.lua]
 
@@ -113,6 +129,9 @@ The Lua VM itself (numbers, stdlib patches, the RNG, `require`) is in [lua-runti
 
 - Engine → Lua goes by the value's type: ints and floats → numbers, LanguageResProxy → its text, containers → a new table over the value in place, an embedded PropertySet → its set's handle, ScriptEnum → its string, handles → their tables, anything else → a generic table.
 - Lua → engine converts to the key's existing type (atoi/atof for strings, `true 1 True TRUE t T` for bools); a failure writes nothing.
+- A PropertySet handle copied into a typed value carries the set's own keys and its resource parents. [EXE 0x519e18]
+- `LuaToVector2` reads a Vector's x and y, or a table's `x` and `y` fields (a string field as its number), else (0, 0). [EXE 0x517fd0]
+- `LuaToTypedValue`'s HOI case takes a handle table whose object has the key's type and stores a copy of that object. [EXE 0x519e18]
 
 ### AnimOrChore [EXE 0x518af0, 0x519136–0x519295, 0x6e1d00, 0x6e1ad0, 0x521f90]
 
@@ -142,6 +161,12 @@ The Lua VM itself (numbers, stdlib patches, the RNG, `require`) is in [lua-runti
 - **`c:iterator()`** returns a closure yielding the element (or the key and value for a Map) in order, advancing before it returns.
   Arrays and Sets re-read their size each step, a List that has passed its end stays ended, and a Map follows its current entry.
 - The globals `ContainerGetElement` etc. are 0-based too; a Map also looks up by key.
+- `ContainerRemoveElement(c, k [, set])` marks the owning set modified (+0x4 |= 0x100) unless it has 0x200; a string key on a keyed container is an exact, case-sensitive key (a miss removes nothing), anything else a 0-based position. [EXE 0x6f93d0]
+- `RemoveElement(i)` (vtable +0x48): a DCArray shifts down from i and drops its last element (i ≥ size − 1 drops the last, i < 0 acts as 0); a List erases the i-th node (the first for i < 0, nothing for i ≥ size); a Set or Map erases the i-th entry, nothing out of range. [EXE 0x40b520, 0x7644d0, 0x5d70c0, 0xa00010]
+- The `Container*` globals for the element count, an element, an insert and a clear are bound at 0x6f8860, 0x6f8980, 0x6f9390 and 0x6f97d0. [EXE 0x6f8860, 0x6f8980, 0x6f9390, 0x6f97d0]
+- `ContainerGetElementName(c, i)` names an array's element "%d" of the index, with no bounds check; a Map's is the i-th key, the first for i ≤ 0 and "" out of range. [EXE 0x6f8c90]
+- Set elements and Map keys of type String are ordered by `less<String>`: byte-wise, then by length. [EXE 0x9c5850]
+- `c:insert` (0x51a6f0) inserts through the container's own insert (0x6f8f80); `c:iterator()`'s closure steps at 0x51a860. [EXE 0x51a6f0, 0x6f8f80, 0x51aa40, 0x51a860]
 
 ## Boot and resets [EXE 0x407e90, 0x51bfd0, 0x55e260]
 
@@ -158,6 +183,12 @@ The Lua VM itself (numbers, stdlib patches, the RNG, `require`) is in [lua-runti
 - **Episode 1 from the menu:** `SubProject_Switch("Minecraft101", "TheEnd")` → `ResetGame("TheEnd.lua", {"Minecraft101","UI","Menu"})`.
   TheEnd's dialog ends in `Game_EndScene("ForestTreehouse")` → `LoadScript("ForestTreehouse.lua")`.
 - Jesse's voice set comes from the save slot's `Player Choice` (4 = male).
+- `ResetGame` (bound at 0x718290) files its request with the SaveLoadManager (0x55ba10), sharing it with `LoadGame`. [EXE 0x718290, 0x55ba10]
+- `GameEngine::Initialize` runs `ScriptManager_Init(0, 1)` and then `_project.lua`. [EXE 0x40817c, 0x4081f5]
+- SaveLoadManager::Update's teardown common to ResetGame and LoadGame (dialogs stopped with their runtime state reset, scenes removed, Lua shut down, runtime property sets cleared, every controller killed) is 0x55e2f2–0x55e354. [EXE 0x55e2f2–0x55e354]
+- The set switch disables A, the enabled bootable sets not requested, then enables C, the requested sets not enabled, each in its std::set's address order. [EXE 0x55e382–0x55e5c1, 0x55e090]
+- `ScriptManager_Init` loads and pcalls its five init chunks with `luaL_loadstring` at 0x51c9af–0x51ca0f; the chunks are engine text, typos included (`ttAgttemptToWriteReadOnlyTable`, "Attemp to write read only value"). [EXE 0x51c9af–0x51ca0f]
+- `RunScriptFile` runs the script on the main state as a pcall, then appends a global `OnSetupAgent` and runs `ttSetErrorOnGlobalCreation()`. [EXE 0x514810]
 
 ### Resource sets
 

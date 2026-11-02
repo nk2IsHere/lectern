@@ -27,6 +27,8 @@ Meshes are in [meshes](meshes.md), animation in [animation](animation.md), the s
 - Every scene camera has `Aspect Ratio` 0. [LOCAL]
 - CameraLens.lua writes the 35 mm full-frame diagonal angle `fToFov(f) = 2·atan(43.2666/2f)` into `Field of View` every frame on the current camera, so a lens camera's own `Field of View` is overwritten. [LOCAL CameraLens.lua]
   A 70 mm lens gives 34.347°, applied as 25.760° vertical.
+- `CameraGetFOV(cam)` answers the camera's FOV × FOV scale, the fields "Field of View" and "Field of View Scale" feed, and 0 without a camera. [EXE 0x7729c0]
+- `CameraGetScreenPosFromWorldPos` projects through 0x5f87a0, and gives a silent script error and nil without a Camera. [EXE 0x5f87a0]
 
 ## Clip planes [EXE 0x5f38d0, 0x5f3930, 0x5fa58d, 0x5fa5f9, 0x5f4320]
 

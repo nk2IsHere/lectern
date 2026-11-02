@@ -12,6 +12,7 @@ The S1 engine calls behind combat and scripted movement (facing, turning, physic
   Within a step it turns the whole angle and returns true, else it turns ±step and returns false.
   The yaw post-multiplies the local rotation.
   Callers loop it once per frame.
+- SetDirection's band [0.99999899, 1.00000095] is two float constants of the exe. [EXE 0xc43f98, 0xc46db0]
 
 ## Physics movers [EXE 0x71e490, 0x71e5c0, 0x6431f0, 0x643760, 0x71f940, 0x642cd0, 0x642fd0]
 
@@ -25,6 +26,9 @@ The S1 engine calls behind combat and scripted movement (facing, turning, physic
 - Otherwise it writes `start + v·t + ½·a·t²` to the local position when applyToNode is set.
 - A done mover stays, firing the done-moving callbacks at the end of each update (0x6431cf–0x6431e4), until it is stopped or replaced. [EXE 0x6431cf–0x6431e4]
 - A destroyed agent's mover goes with its node.
+- The mover's constructor (0x642730) makes an ObjData of type 0x644640 on the agent's node, found by the name Symbol at 0xdd47e8 that other ObjData lookups use too. [EXE 0x642730, 0x644640, 0xdd47e8]
+- The agents with a mover are in one global `DCArray<Ptr<Agent>>`. [EXE 0xdd8cc0]
+- MoveTo's 1e-8 threshold is the float constant at 0xc3cf30. [EXE 0xc3cf30]
 
 ### Done-moving callbacks [EXE 0x71e310, 0x6326a0, 0x642c70, 0x6323c0, 0x442940, 0xdd8cbc, 0x512b40, 0x642d5c]
 
@@ -107,6 +111,7 @@ The S1 engine calls behind combat and scripted movement (facing, turning, physic
 - The shipped `ZombieDeath(agentName)` (CombatZombieAI.lua from minecraft_107) indexes that string (`agentName.mProps[...]`, bytecode line 147). [LOCAL CombatZombieAI.lua]
   The string metatable is stock, so it raises "attempt to index field 'mProps' (a nil value)" before `ChorePlayOnAgent("skM1_action_zombieDies.chore")`, and in the shipped game that chore never plays.
 - What the player sees is the Death Dialog (the `cs_zombieDeathBlow*` cutscenes: the swing, the smoke puff, the zombie hidden); `Combat_DoDeath` runs that dialog itself, and its own thread sets `Combat Enemy - Enabled` false 0.75 s later. [LOCAL] [FOOTAGE ep101 gamezard 1630–1652 s]
+- `AgentIsUnderCursor` takes the Selectable from the global list and hit-tests it through 0x655430, with no scene or occlusion test either. [EXE 0x655430]
 
 ## Struggles, QTEs and the end of a slice [EXE]
 
@@ -120,6 +125,7 @@ The S1 engine calls behind combat and scripted movement (facing, turning, physic
 - `AgentGetChildren` (0x77f4e0) lists a skeletal agent itself once per root joint, after its attached children. [EXE 0x77f4e0]
   The root bone nodes hang under the agent's node and are owned by it.
   This is inferred from `QuickTimeEvent_UI`, which calls `ipairs(AgentGetChildren(<skinned arrow>))` with no nil check. [INF]
+- `Scene::RestoreAgent`'s mask bit 1 restores the agent's scene Location Info and transform, bit 2 its start visibility; `AgentRestore(agent, n)` passes mask 1 for n ≤ 1, else 2, and no n means all bits. [EXE 0x49ca00]
 
 ### The montage cannot fail [LOCAL]
 

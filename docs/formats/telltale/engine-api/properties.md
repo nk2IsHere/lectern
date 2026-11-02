@@ -27,6 +27,8 @@ The frame steps and flushes named here (flush #1 to #6, frame step 9 and 10) are
 - `ResetGame` resets a runtime set by dropping its local keys (0x42e8e0). [EXE 0x42e8e0]
 - A released runtime set has every key callback cleared (0x497100). [EXE 0x497100]
 - The key-callback test (0x428910) asks for one callback, or with none given, for any callback on the key. [EXE 0x428910]
+- `PropertyGetKeyPropertySet(set, key)` returns the first parent, in order, that has the key (that parent's own answer when one of its parents has it too), and the set itself only when no parent has the key. [EXE 0x74af70, 0x42a9c0]
+- `PropSet_Import` creates or overwrites the source's own keys in the destination (with a filter, only the filter's keys); with parents, each parent's keys are added where the destination lacks them, then the parent itself is added (only the filter when one is given). [EXE 0x42d9a0]
 
 ### Embedded sets
 
@@ -43,6 +45,7 @@ The frame steps and flushes named here (flush #1 to #6, frame step 9 and 10) are
 - The flush runs its queue first in, first out (0x42d460), and a Lua key callback runs as a new thread at once.
 - The flush counter that every flush (`WaitForCallbacks`) advances is the global [0xdd97bc]. [EXE 0xdd97bc]
 - `PropProcessCallbacks(set, 1)` runs the dirty callbacks of the set and of every set that inherits from it within the call: `Scene::RestoreAgent`'s Location Info write (0x49cc0a) reaches the agent props' handler 0x4ebfa0 inside the call. [EXE 0x49cc0a, 0x4ebfa0] [INF reading of flag 1]
+- `PropertyHasKeyCallback(set, key [, fn])` with two arguments answers whether the key has any callback at all. [EXE 0x749c00]
 
 ## The agent chain [EXE 0x49cd40, 0x4ec410]
 
@@ -285,3 +288,4 @@ The frame steps and flushes named here (flush #1 to #6, frame step 9 and 10) are
 - Like any removal, it runs the key callbacks of the sets that now inherit the key, with the inherited value.
 - Example: `env_townFairHallBackstage`'s `use_switch` script node removes `kIdleAnim` from Axel, Lukas, Olivia, Petra and Reuben (`AgentGetProperties`), which their `logic_freeWalk` logic node set to the "investigate" idles.
   The WalkAnimator's Idle callback then kills the investigate idle and plays the class idle again.
+- `AgentRemovePropertyKeyValues(a, setA [, setB])` removes from the agent's props (its runtime set R) the keys of setB (setA unless exactly three arguments; parents included) that setA has; extra arguments are ignored, and nothing happens when setA is the agent's own props. [EXE 0x784420]

@@ -93,6 +93,7 @@ Animation (control curves): i32 ver(4); Flags; Symbol; f32 length; f32 additiveM
   The Idle Face's and the Eyes' draws are unconditional: time scale 0.85 + 0.3·u ([0xc4ce4c], [0xc4ce50]) and a start at u·length.
 - Every WalkAnimator chore plays with the WalkAnimator's remap: Idle at 0x6dd737, Idle Face at 0x6ddb70, Eyes at 0x6de507. [EXE 0x6dd737, 0x6ddb70, 0x6de507]
 - The animation-valued base layers' priorities are read from constants: Idle −1000 at [0xc2d424], Idle Face −1001 at [0xc2d428]; Eyes is −1000 unless bit 1 of [0xdd5a84] is set (by `WalkAnimatorUsePrioritiesVer2`). [EXE 0xc2d424, 0xc2d428, 0xdd5a84]
+- An animation-valued base layer's clip loops on the owner by its own controller, which AddAnimation binds to the owner's scene. [EXE 0x95fb2b]
 
 ### Voice lines and sound events
 
@@ -178,6 +179,10 @@ Animation (control curves): i32 ver(4); Flags; Symbol; f32 length; f32 additiveM
 - `Chore::FindAgent` finds a chore agent by the Symbol of its name, so case-insensitively; −1 when there is none. [EXE 0x6eb6c0]
 - A chore's agent-named resource is the resource whose name is the agent's, matched by Symbol. [EXE 0x6eb8b0]
 - `KeyframedValue::AddSample` creates the value when the resource lacks it (its flags are set only then), inserts the sample in time order, and turns tangent mode 0 into 2. [EXE 0x769fb0]
+- `ChoreSetLength(chore, len)` calls `Chore::SetLength` and returns true when the chore loaded. [EXE 0x76c9f0]
+- `ChoreRemoveAgent(chore, name)` removes the agent found by name Symbol (its resources stay) and returns true when it removed one. [EXE 0x76db90, 0x6ec300]
+- `ChoreAddAttachmentKey(chore, agent, time, attachTo, node [, tangent [, transient [, pos, quat]]])` adds a "Scene: Location Info" key to the agent-named resource (none: nothing), creating the value as a property (kind 5, 0x500000; transient 0x100000 or persistent 0x80000); the transform is pos/quat when given, else the live agent's world transform, relative to the attachment agent when there is one (identity when it isn't found), with the root node without one. [EXE 0x76f230]
+- `LuaToTangentMode` maps 0..3 to 1..4 and anything else to 0. [EXE 0x515310]
 
 ## Controllers
 

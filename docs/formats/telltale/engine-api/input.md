@@ -9,6 +9,10 @@ Dispatch is step 6 of the frame (see [frame](frame.md) "The frame").
 - Activation appends the map to a pending list, and `InputMapperIsActive` is true at once.
 - `InputMapperActivate(m, false)` deactivates; `InputMapperDeactivateAll` leaves pending maps alone.
 - Every activation change drops the map's cached handlers.
+- `InputMapperQueueEvent(code, type [, agent [, n]])` queues the event only for 1 ≤ code ≤ 0x402, at cursor 0's position, with controller 4. [EXE 0x75a640]
+- `InputMapperClear` destroys every mapping of the map and leaves its active state unchanged. [EXE 0x759bd0]
+- `InputPCIsVKeyPressed(vk)` answers the host's key state for that Windows VK. [EXE 0x759040]
+- The pending maps join the active list's tail when the dispatch merges them. [EXE 0x57475e]
 
 ### Across a Lua reset [EXE 0x518130, 0x7593a0, 0x5700b0, 0x570450]
 
@@ -28,6 +32,9 @@ Dispatch is step 6 of the frame (see [frame](frame.md) "The frame").
 - A mouse move posts 0x310 type 0, and the mouse leaving posts 0x310 type 1; rollover is 0x320.
 - Types: 0 = Begin, 1 = End.
 - Mouse buttons and the wheel carry the selectable agent under the cursor.
+- The enqueue's platform remap passes every code of 0x1000 and up through its table, posting each target code in order; the targets form a bitset that `InputPlatformSupportsEvent` reads. [EXE 0x56ffd0, 0x56faa0, 0x56f6a0]
+- The OS mouse buttons map to platform codes VK_LBUTTON 1 → 0x1080, VK_RBUTTON 2 → 0x1081, VK_MBUTTON 4 → 0x302; `InputPCIsVKeyPressed` reads the VKs. [EXE 0x838a20]
+- The window procedure drops a key's auto-repeat messages. [EXE 0x9f1b72]
 
 ## The gate [EXE]
 
@@ -41,6 +48,8 @@ Dispatch is step 6 of the frame (see [frame](frame.md) "The frame").
 - It does the rollover pick at the cursor every frame: a roll-off for the old agent and a roll-on for the new, or a roll-off when nothing is hit.
 - Then it walks each queued event head → tail over the active maps, re-reading the count so that events posted by handlers run in the same pass.
   It reads `next` after each map, and a map deactivated during its own walk ends that event's walk.
+- The queued events wait in a RawEvent array. [EXE 0xdd8ca4]
+- Deactivating a map nulls its `next`, which is how a map deactivated during its own walk ends that event's walk. [EXE 0x65d4a0]
 
 ### HandleEvent [EXE]
 
@@ -65,6 +74,11 @@ Dispatch is step 6 of the frame (see [frame](frame.md) "The frame").
 - `CursorGetAgent` is the selectable pick under the cursor.
 - `RolloverResetStatus` drops the rollover agent without a roll-off.
 - `ScreenToViewport` truncates to render pixels.
+- `Cursor::SetPos` stores the position at once, so `CursorGetPos` sees it in the same call. [EXE 0x566ee0]
+- `CursorSetAtScreenCenter` sets (trunc(w·0.5), trunc(h·0.5)) of the render rect. [EXE 0x766450]
+- `CursorGetAgent` (0x7674b0) is selectable-only; `RolloverResetStatus` is bound at 0x73f200; `ScreenToViewport` at 0x74f7c0. [EXE 0x7674b0, 0x73f200, 0x74f7c0]
+- The rollover agent is the global `[0xdd8ca8]`. [EXE 0xdd8ca8]
+- `ScreenToViewport` is the identity when the screen has no bars. [EXE 0x74f7c0]
 
 ## Choices on PC [LOCAL GameDialog.lua, ui_dialog.scene]
 
@@ -100,6 +114,9 @@ What the engine does with a pad; how a host reads the pad is outside the exe.
 - With the joystick disabled (`InputEnableJoystick(false)`), the left stick moves a cursor of its own instead and posts 0x310 in pixels.
   That cursor starts at 640, 480, adds value · 8 per poll, and is clamped to `InputSetCursorLimits` (default 0–1280 × 0–960).
   No S1 script disables the joystick. [LOCAL]
+- The poll keeps its previous values in statics: the buttons at `[0xdf8eb8 + n]`, the hat at `[0xdf8ea8]` (0 in the BSS), the trigger at `[0xdf8fb4]` and the stick axes at `[0xdf8fa4]`–`[0xdf8fb0]`. [EXE 0xdf8eb8, 0xdf8ea8, 0xdf8fb4, 0xdf8fa4, 0xdf8fb0]
+- The disabled joystick's cursor is at `[0xd99170]`, `[0xd99174]`, and the position it last posted at `[0xdf8fc0]`, `[0xdf8fc4]`; the poll's statics span 0xdf8ea8–0xdf8fc4 and the joystick settings 0xd99170–0xd9918c. [EXE 0xd99170, 0xd99174, 0xdf8fc0, 0xdf8fc4, 0xd9918c]
+- An axis is read with the float32 constant 1/255 `[0xc64e60]`, and the dead zone applied per axis. [EXE 0x5764bc, 0xc64e60, 0x5765c8]
 
 ### Buttons [EXE 0x5761b0]
 
@@ -111,6 +128,8 @@ What the engine does with a pad; how a host reads the pad is outside the exe.
 - The hat reports as four d-pad buttons, checked in this order like buttons:
   up {0, 4500, 31500} 0x110e → 0x20c; down {18000, 13500, 22500} 0x110f → 0x20d; right {9000, 4500, 13500} 0x110d → 0x20e; left {27000, 22500, 31500} 0x110c → 0x20f.
   The last hat value starts at 0 (up), so the first poll releases up.
+- The buttons are walked in the XUSB order, then the hat's four directions. [EXE 0x576a36, 0x576b14]
+- The double-press test is a `comiss` of the time since the last A against 0.35 `[0xc414d8]`. [EXE 0x57621e, 0xc414d8]
 
 ### What the Lua sees from a pad
 
@@ -130,6 +149,9 @@ What the engine does with a pad; how a host reads the pad is outside the exe.
   That size is the render size. [INF]
 - With no pad, HasJoystick, IsJoystickXbox, SupportsJoystick and IsJoystickEnabled give `false false true true`. [ORACLE harness]
 - With a stand-in pad, HasJoystick and IsJoystickXbox give `true true`. [ORACLE harness pad]
+- `InputSupportsJoystick` is bound at 0x759250; `InputEnableJoystick(b)` (0x6fa190 → 0x576120) switches the poll's left stick between posting 0x400 (on) and moving its own cursor (off), returning nothing; `InputIsJoystickEnabled` (0x6fa1d0 → 0x576130) reads the flag. [EXE 0x759250, 0x6fa190, 0x576120, 0x6fa1d0, 0x576130]
+- `InputSetJoystickDeadzone` (0x6fa200) and `InputSetVibration` (0x759120) leave the dead zones at the data's 9000/32767. [EXE 0x6fa200, 0x759120]
+- `InputSetCursorLimits(minX, minY, maxX, maxY)` sets the disabled joystick's cursor limits. [EXE 0x6fa6e0, 0x5760e0]
 
 ### InputPlatformSupportsEvent [EXE 0x759470]
 

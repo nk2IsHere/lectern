@@ -21,6 +21,7 @@ The executor behind these bindings is in [dialog-runtime](../dialog-runtime.md).
 - `DlgPause` skips the instance and pauses its Exchange's controller and its Time conditions.
 - The director's-comments stripper removes `[…]` pairs, then `{…}` pairs, taking the spaces around each beyond one (none kept after a full stop), then trims. [EXE 0x64a840]
 - "First Line" and `SubtitleGetText` strip directions through 0x4375e0, which calls the stripper 0x64a840; each pair removal is `StripPairs` (0x434c70) with collapse. [EXE 0x4375e0, 0x64a840, 0x434c70]
+- A dialog node table, as the Dlg* bindings return it, holds "Node ID", "NodeID", "Dlog" and "Type", the Symbol of the node's class name. [EXE 0x70bf90]
 
 ### User props of an object [EXE 0x710960, 0x7bb880, 0xa0c6a0]
 
@@ -91,6 +92,10 @@ The executor behind these bindings is in [dialog-runtime](../dialog-runtime.md).
 - `SubtitleBindDisplayAgent(id, agent)` links the agent's Text2 to the subtitle's resource controller (Subtitle +0x18), which then paces the text's playback (see [text](../visual/text.md), Percent To Display). [EXE 0x72c900, 0x6da180, 0x6dad20]
   `SubtitleUnbindDisplayAgent` clears the link whatever it held. [EXE 0x72c9f0]
   Both need the subtitle and the agent to resolve.
+- The Subtitle object is made at 0x6d9600 and cleared by ClearController (0x6da4d0), which the controller's death runs through its +0x90 list (0x6d93f0). [EXE 0x6d9600, 0x6da4d0, 0x6d93f0]
+- A subtitle is hidden when its resource has "Hide Subtitles" (flag 4), or "Is Silent" (flag 0x10) on a chore that isn't Exchange-generated. [EXE 0x6d9710]
+- The begin-sequence callback runs only when no speaker is active and the subtitle isn't hidden. [EXE 0x6d9ed0]
+- The old Dialog System's `[0xdd5b10]` read is the branch at 0x62f6c9. [EXE 0x62f6c9]
 
 ### The dialog instance of a line [EXE 0x626ef0, 0x6daa64, 0x72b1f0]
 
@@ -117,3 +122,4 @@ The executor behind these bindings is in [dialog-runtime](../dialog-runtime.md).
   Lua never sees it: `TextGet` and `AgentGetProperty` read the property.
 - Each resolve evaluates a dialog and so takes a dialog instance id. [EXE]
 - The tutorial notifications use this: ui_notification's text agents carry File = ui_episode.dlog, Notification.lua sets only the node name, and the case picks the PC text by `Input_UseCursor()`. [LOCAL Notification.lua]
+- The source string is chosen at 0x9baa17: the dialog text when non-empty, else "Text String". [EXE 0x9baa17]

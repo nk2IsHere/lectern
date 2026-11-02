@@ -21,6 +21,8 @@ The render-skip counter, the script helpers around resources, symbols and animat
 - The switch back adds `RenderDelay(4)` again when the cache had completed, else CameraLens.lua's 1 + 1.
   [ORACLE ep105 env_jungleFortressNight_amb_killZombieOlivia_1]
 - A script that reads `RenderIsRendering()` after the frame's own skip has consumed the counter sees true.
+- `RenderDelay(n)` raises the render-skip counter to at least n frames, and `RenderIsRendering` is false while the counter holds the frame's draw. [EXE 0x72d630, 0x72cd90]
+- The counter is the global `[0xdd3d80]`; the frame's render step skips the draw while it is > 0. [EXE 0xdd3d80, 0x655a90]
 
 ## Script helpers
 
@@ -37,6 +39,8 @@ The render-skip counter, the script helpers around resources, symbols and animat
 - `TypeName` names engine objects (`Agent`, `PlaybackController`, …).
 - `DlgGetNodeName` is always `"?anonymous?"`.
 - `ChoreGetLength` of an unknown chore is 0; `ChoreSetLength` mutates the shared chore.
+- `SetSaveFinishedCallback`'s code string and the PreSave/PostSave depth are engine globals. [EXE 0xd98e54]
+- `ActorToAgent` takes the first agent-map entry whose actor matches case-insensitively. [EXE 0x7c8d20]
 
 ## PlayAnimation [EXE 0x77a8c0, 0x61f790, 0x95fae0, 0x5fc2d0]
 
@@ -80,6 +84,9 @@ The render-skip counter, the script helpers around resources, symbols and animat
 - Agents of excluded scenes and transient agents mark their runtime set unsaveable (PropertySet +0x4 bit 9); a moved agent clears the mark.
 - A runtime set is saved when it is saveable, has own keys, and is not a single key with "Runtime: Visible" equal to "Scene: Start Visibility".
 - The runtime sets include the dialogs' `all_dlg_state.prop` (see [dialog-runtime](../dialog-runtime.md)), so a load restores sequence states, execution counts and died flags.
+- The scene member "Exclude From Save Games" (Scene +0x94 bit 0) is registered under that name at 0x4a012b. [EXE 0x4a012b]
+- SaveGame leaves the "Writeback Cache" set out of the saved resource sets at 0x55c8c0. [EXE 0x55c8c0]
+- SaveGame walks the agents at 0x55ca5c–0x55d751; an agent whose scene-file Location Info is local but whose runtime Location Info now attaches elsewhere is saved with the runtime Location Info's transform (0x55d5f5–0x55d70a). [EXE 0x55ca5c–0x55d751, 0x55d5f5–0x55d70a]
 
 ### Saving
 
@@ -102,6 +109,10 @@ The render-skip counter, the script helpers around resources, symbols and animat
 - Agent setup applies the records before its flush (0x4eed25 → 0x55c170): each pending record whose agent lives (last first) is written as the agent's runtime "Scene: Location Info" and dropped; the flush's Location Info callback moves the node. [EXE 0x4eed25]
 - Agent init keeps a kept "Runtime: Visible": 0x4ec500 writes Start Visibility into the runtime set only when the key is missing (0x4ec54c), so loaded and revisited agents keep their visibility. [EXE 0x4ec500, 0x4ec54c]
 - `NewGame(script)` = `ResetGame(script, the enabled bootable sets)`.
+- The load's restore of the location records and the saved runtime sets (each replacing its live set's own keys through the meta copy) is at 0x55ee1e–0x55f1b8. [EXE 0x55ee1e–0x55f1b8]
+- `NewGame` is bound at 0x718b60. [EXE 0x718b60]
+- The drop of a request whose bundle won't load is at 0x55e29a; the load path starts at 0x55e815. [EXE 0x55e29a, 0x55e815]
+- "Load Game PatchSet" takes the saved resource sets that exist. [EXE 0x55ec50]
 
 ### User-store calls
 
@@ -115,6 +126,13 @@ The render-skip counter, the script helpers around resources, symbols and animat
 - `SymbolToString` is always `""` in the retail build: 0x750100 pushes an empty string. [EXE 0x750100]
 - `SymbolToCRC` is the unsigned decimal CRC64.
 - `error` doesn't raise in the exe (0x511770), so only runtime errors stop a script before it becomes current. [EXE 0x511770]
+- A `.bundle` argument (0x7171e0) is a handle's file or a name, with the extension added when missing. [EXE 0x7171e0]
+- `SaveGameToBundle` is bound at 0x718960. [EXE 0x718960]
+- `BundleGetResources` is at 0x717b50 (the Symbols come from a std::set) and `BundleRemoveResource` at 0x7178e0. [EXE 0x717b50, 0x7178e0]
+- `ResourceCopy` is at 0x745570, `ResourceDelete` at 0x743ff0 and `Unload` at 0x743dc0. [EXE 0x745570, 0x743ff0, 0x743dc0]
+- `ResourceGetNames` (0x746720) collects the names in a std::set, so they come back in byte order. [EXE 0x746720]
+- `SymbolToCRC` is at 0x750180. [EXE 0x750180]
+- `ScriptManagerGetCurrentScriptName` is at 0x74ffb0. [EXE 0x74ffb0]
 
 ## Event logs [EXE 0x5ecac0, 0x5ecb90, 0x5ec970, 0x831530, 0x775860, 0x777620, 0x777f00, 0x7788b0, 0x7cecdd]
 
@@ -155,6 +173,13 @@ Ep102's Lua reads Ep101's choices this way.
   `SaveLoad_Load` cuts at the save's serial.
 - `ForceEventLogFlushPage` writes a page to disk.
 - The session and upload logs (`CreateSessionEventLog`, `GetSessionEventLogName`, `ProcessLogsForUpload`) hold nothing the game reads.
+- The session id (`[0xdd3ce0]`) is `_time64(NULL)`, taken once at engine init. [EXE 0x407ec3–0x407ee0]
+- `GetSessionEventLogName(name)` returns name .. "_" .. the session id in base 10. [EXE 0x776630, 0x4fb4f0]
+- `ProcessLogsForUpload(b)` returns true only when an enabled manager with the upload service up queued a log. [EXE 0x775a00, 0x57b940]
+- `CreateEventLogEvent` converts its value to a double or a Symbol at 0x7782c7. [EXE 0x7782c7]
+- `EventLogActive` is at 0x775cf0, `EventLogRemove` at 0x775eb0 and `EventLogAddTags` at 0x776950. [EXE 0x775cf0, 0x775eb0, 0x776950]
+- `ForceEventLogFlushPage(name)` (0x776250) writes the named log's open page to disk. [EXE 0x776250]
+- The comparator of `QueryEventLog`'s query map is at 0x7791b0; its order is not traced. [EXE 0x7791b0] [INF]
 
 ### Executing Dialog Node [EXE 0x7cecdd–0x7ced6e, 0x7ceb50]
 

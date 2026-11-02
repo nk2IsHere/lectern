@@ -31,6 +31,10 @@ Lighting and shading are in [shading](shading.md), shadow maps in [shadows](shad
 - `RenderSetFeatureEnabled(name, on)` clears or sets a feature in the disable mask (+0x8). [EXE 0x72d0d0]
 - `RenderSetScale(x)` stores x clamped to [0.1, 1] at +0x6c. [EXE 0x72d170]
 - `RenderUseLightsRadiusForDistances`, `RenderSetIphoneEmulation` and `ResetShaderEmulation` do nothing. [EXE]
+- The 11 render feature names, at `[0xdec370]+0x10` in index order, are normalmap, shadows, shadowshq, dof, glow, motionblur, brush, lowresalpha, lineardepth, shadowlineardepth and particlelineardepth. [EXE 0x46d32e–0x46d44a]
+- `RenderSetFeatureEnabled` matches the name's Symbol against them; an unknown name only sets the ScriptError channel. [EXE 0x46d1e0]
+- Caps bit 6 of `[0xdd9060]` is set with shader model 3 vertex and pixel shaders and at least four render targets. [EXE 0x47e3ce–0x47e3f1]
+- `RenderSetCurQualityLevel` truncates its argument and picks level 1 below 7, else 0. [EXE 0x72d098–0x72d0ac]
 
 ### The state [EXE 0x46d2d0, 0x46d220, 0x46d570]
 
@@ -95,6 +99,7 @@ Lighting and shading are in [shading](shading.md), shadow maps in [shadows](shad
 - The scene key `FX anti-aliasing` (setter 0x4935d0; `module_scene.prop` false, true in a few UI key-art scenes such as `ui_keyArt`, `ui_diorama`, `ui_cubeStat`) is a different value from the prefs key. [EXE 0x4935d0] [LOCAL]
   It sets a scene's render record +0x25 (below); any other reader is untraced.
 - S1's FXAA program is `ScreenSpaceFX/FullScreenFXAA.fx` (`FX_FXAA`). [LOCAL]
+- A scene runs the final anti-aliasing when the next scene in draw order does not take it, so it runs once, after the last scene of the first unbroken run of scenes that take it; the scenes drawn after it (the UI) are not anti-aliased. [EXE 0x482dd3, 0x4854ac]
 
 ### SMAA as the exe sets it up [EXE]
 
@@ -397,3 +402,9 @@ Lighting and shading are in [shading](shading.md), shadow maps in [shadows](shad
 
 - The 21:9 menu shows a darker band at its left edge in the exe.
   [ORACLE main menu at 2560×1080]
+- `RenderGetDeviceResolution` returns the device size (`[0xdd3d60]`) as an `{x, y}` table. [EXE 0x511bc0]
+- `DeviceToViewport(v)` maps window-normalised to render-area-normalised coordinates: p = trunc(window size · v), minus the render area's offset (device − screen) / 2, over the render area's size; z is 0. [EXE 0x74f5a0, 0x654b10, 0x489820, 0x4897b0]
+- `RenderGetScreenResolution` and `GetDeviceDimensions` read the screen through 0x4897b0; `RenderGetAspectRatio` divides width by height in x87 (0x489ae0) before the Lua float. [EXE 0x4897b0, 0x489ae0]
+- `RenderForce_16_by_9_AspectRatio` sets the screen's aspect from the float32 16:9 constant at [0xc33bb0]. [EXE 0x72d280, 0xc33bb0]
+- The device size is kept at `[0xdd3d60]`; the render aspect starts at 16:9, the float constant at 0xc0b100. [EXE 0xdd3d60, 0xc0b100]
+- The screen's offset in the device is centred: (device − screen) / 2 in integers. [EXE 0x489820]

@@ -9,6 +9,8 @@ The walk box file format is in [scene](../scene.md) "WalkBoxes (`.wbox`)".
 - Agents use the scene agent's "Walk Boxes" property, which a key callback stores on the scene; Jesse's "Walk Animator - Walk Boxes" is null.
 - `WalkBoxesPosOnWalkBoxes(pos, r [, wbox [, height]])` always returns a Vector3, (0, 0, 0) with no or empty boxes. [EXE 0x72e9d0]
   The result starts at zero and a null handle skips the search. [EXE 0x72eb02–0x72eb1c]
+- An agent's walk boxes are its "Walk Animator - Walk Boxes" handle, else its scene's. [EXE 0x724ae0]
+- A scene's walk boxes are its scene agent's "Walk Boxes" value. [EXE 0x724ae0]
 
 ### Disabling the area around an agent [EXE 0x72f130, 0x6c12e0, 0x72f530]
 
@@ -26,6 +28,7 @@ The walk box file format is in [scene](../scene.md) "WalkBoxes (`.wbox`)".
 - The ray test is 0x6c4bd0, the general form of the walk boxes' down-ray. [EXE 0x6c4bd0]
 - Per tri, the plane hit is clamped into the tri, and with height −1 the 3D distance ranks the tris.
 - A distance under 1e-5 returns at once.
+- The ray through the pixel comes from 0x5f9d10 → 0x5f9040 and is normalised; the boxes are tested with radius 0 and height −1, and boxes with no tris give (0, 0, 0). [EXE 0x5f9d10]
 
 ## Pathing [EXE]
 
@@ -36,6 +39,8 @@ The walk box file format is in [scene](../scene.md) "WalkBoxes (`.wbox`)".
 - The path controller has length 1.0, is not a contribution, loops, and runs at priority −549 after `WalkAnimatorUsePrioritiesVer2`, which Project.lua calls at boot.
 - Arrival is seen the frame after `dist ≥ length` and Kills the controller; the waiter resumes inside the Periodic step.
 - `PathAgentFacePos` is instant.
+- An agent's PathMover is made by the first PathAgent call that needs one (get-or-create) and updates in the Periodic step. [EXE 0x7256e0]
+- `PathTo` (0x9c83d0) builds the path on the agent's walk boxes and plays a looping path controller; the PathMover's Update (0x9c7bc0, a Periodic) advances along it at the walk clip's speed and places and faces the agent absolutely at the path's point (0x9c7410); arrival kills the controller, releasing its waiters. [EXE 0x9c83d0, 0x9c7bc0, 0x9c7410]
 
 ## Direct control [EXE 0x95fbd8]
 
@@ -67,6 +72,7 @@ The walk box file format is in [scene](../scene.md) "WalkBoxes (`.wbox`)".
 - The WalkAnimator (MCD 0x4f05c0) follows the motion: it measures the local velocity from the previous position, fades the forward clip in or out over 0.1 s, and advances it at `measured z / clip z` (at least 1.0 in Navigate mode).
 - Walk and run share one clip in S1 (`skM1_move_minecraftGMWalkFast.anm`, `relativeNode` z 2.7167282 m/s); only the speed scale, 1.0 or 1.5, differs. [LOCAL]
 - setUpAgent registers every agent whose props inherit `module_walk_animator.prop` with the WalkAnimator (SetAgent), with no test of kind or skeleton, so base layers (idle, face, eyes) play in the setup pass for flipbooks, torches, camera drifts and crowd idle managers too. [EXE 0x6e0bd0]
+- AgentModules_Setup builds the module components at agent setup, before the Lua setup callbacks; it makes the WalkAnimator through 0x6e0bd0. [EXE 0x56e950]
 
 ### The forward's controller state [EXE 0x6db930, 0x6ddbb0, 0x6eda60, 0x6dbc21, 0x5fc2f0, 0x6dbfe7, 0x6dbfef, 0x5fc310]
 
@@ -102,6 +108,7 @@ The walk box file format is in [scene](../scene.md) "WalkBoxes (`.wbox`)".
 - Example: Petra's `skM1_move_petraWalkHoldPickAxe.chore` (agents `Petra`, `obj_pickaxeStoneA`) is set by `env_forestStage_cs_competition_21` (resource 18). [LOCAL]
 - `AgentGetForwardAnimVelocity` forces the root controller's contribution to 1.0 at 0x6db7f8 and restores it after reading the velocity. [EXE 0x6db7f8]
 - The WalkAnimator plays its forward chore with `Chore::Play` alone at 0x6ddfa5, so its controller stays inactive until its first activation runs the attachments. [EXE 0x6ddfa5]
+- The forward's controller gets contribution 0 once its velocity source is found. [EXE 0x6de0dd]
 
 ### Base layers [EXE 0x6dfca0, 0x6dd2d0, 0x6dd780, 0x6de120]
 
@@ -111,6 +118,9 @@ The walk box file format is in [scene](../scene.md) "WalkBoxes (`.wbox`)".
 - A new AnimOrChore Kills the old controller and plays the new one at the key's priority with no fade, the idle randomised again; an equal value with a live controller returns.
 - A chore can therefore repose a character through its idle: the montage's push-ups set Jesse's `Walk Animation - Idle` to `skM1_idle_jesseReubenOneArmPushUp{Right,Left}Ready.chore`, while `cs_resourceMontage_15`'s own push-up resources are disabled. [EXE]
 - An AnimOrChore holding an animation plays that clip on the owner by its own looping controller, linked with the Mover, not as a chore; see [chore](../chore.md) "Animations owned by props".
+- `WalkAnimatorUsePrioritiesVer2` switches the base layers to these priorities; Project.lua calls it at boot. [EXE 0x74ea10]
+- The WalkAnimator's `SetAgent` runs right after its constructor, in agent setup. [EXE 0x6e0ca4, 0x6dfca0]
+- `Idle Agent Remap` is registered before the base-layer keys; a change re-fires them, running layers stay, and later plays take the new map. [EXE 0x6dcde0, 0x6dcf5a, 0x6dd390]
 
 ### Hidden agents [EXE 0x6dd3be, 0x4edc34, 0x6dc5c0, 0x7838fa, 0x42c6a0, 0x5fc2d0, 0x5fc310]
 
@@ -148,6 +158,8 @@ The walk box file format is in [scene](../scene.md) "WalkBoxes (`.wbox`)".
   [ORACLE ep106 Graveyard Trap]
 - A stopped base-layer chore that drives other agents stops for all of them: hiding the Ep101 ForestStage `dummy_crowdIdleManager` stops `adv_forestStage_crowdPart1`, which is then not playing in GenericMaleFair09's controllers either (time held at 25.18), and the show resumes it there.
   [ORACLE ep101 ForestStage crowd]
+- The hide's three Stops are at 0x6dc613–0x6dc62b and the show's three Plays at 0x6dc66f–0x6dc687, Eyes, Idle, Idle Face in that order. [EXE 0x6dc613–0x6dc62b, 0x6dc66f–0x6dc687]
+- The show path of the WalkAnimator's visibility handler fires its key callbacks, then Plays the three layers. [EXE 0x6dc632–0x6dc687]
 
 ## The look-at node [EXE 0x6dfa80, 0x6916a0, 0x690710, 0x756800]
 
@@ -163,6 +175,15 @@ The walk box file format is in [scene](../scene.md) "WalkBoxes (`.wbox`)".
 - cam_nav_treeHouse itself is a Lua pan cam: ReticleCameraControl.lua makes two hidden NavCams (cam_reticleH/V) tracking the H and V chores, and `SyncCamera` copies cam_reticleV's world pose onto it every post-update.
 - Track samples the animation for the time that best centres the target in the frustum, then damps toward it with α = Dampen · dt.
 - Track returns at once when the scene time scale is ≤ 0.
+- `CameraSettle(cam [, b = true])` reads its second argument only when there are exactly two; it sets the NavCam's snap flag to b and, with b, updates the NavCam at once (0x815a50); without a NavCam it does nothing. [EXE 0x7728c0, 0x815a50]
+- `CameraGetSettled(cam)` is true for a camera without a NavCam. [EXE 0x7736a0]
+- `CameraSetNavTarget(cam, agent)` writes the agent's name to "NavCam - Target Agent" and does nothing when either is missing. [EXE 0x772c70]
+- `CameraSetNavTargetOffset` and `CameraSetNavHome(cam, x, y, z)` write three numbers to "NavCam - Target Offset" and "NavCam - Home Position". [EXE 0x772d70, 0x772e90]
+- `CameraSetNavMode(cam, name)` writes the mode name (eNone … eAnimation_Pos_ProceduralLookAt) to "NavCam - Mode"; `CameraSetNavResetOnActivate(cam, b)` writes "NavCam - Reset on Activate"; `CameraSetNavChore(cam, chore)` writes the chore handle to "NavCam - Animation". [EXE 0x772fb0, 0x7734b0, 0x773590]
+- The NavCam is a component with its own MCD (0x772200), made at agent setup (0x8163f0). [EXE 0x772200, 0x8163f0]
+- `NavCam::UpdateAll` moves each active NavCam along its "NavCam - Animation": Time mode plays it at "Animation Time", Track mode solves the time that best centres the target (0x8106e0), and the pose is damped toward the animation's transform at that time (0x8115f0). [EXE 0x815a70, 0x8106e0, 0x8115f0]
+- The track solver samples the animation every 0.1 s, keeps the time whose camera has the target nearest its view axis (anywhere, and inside the frustum), then refines around the inside best with a tenth of the step while the step stays above 1e-4. [EXE 0x8106e0]
+- Lua may write a NavCam's `NavCam::EnumMode` by value name; the names number from 1 in value order (`eNone` is 1). [EXE 0x5cec32]
 
 ### The Ep102 ghast-fight pan cam
 
@@ -179,12 +200,21 @@ The walk box file format is in [scene](../scene.md) "WalkBoxes (`.wbox`)".
 - The sphere reject skips pairs whose bounding spheres are apart by more than a rounding margin. [EXE 0x9b9330]
 - A target already overlapping gets Enter on the first update.
 - A destroyed agent leaves every inside list without an Exit.
+- A Trigger is made at agent setup for each agent whose props inherit module_trigger. [EXE 0x6d76a0]
+- A destroyed agent's own trigger goes with it. [EXE 0x6d74c0]
+- A Trigger (`.?AVTrigger@@`, ctor 0x6d75b0) is made at agent setup for agents whose props inherit module_trigger; the frame updates the triggers in creation order (0x6d83a0). [EXE 0x6d75b0, 0x6d83a0]
+- The box test against a target (0x6d7d90) updates the inside list first, then runs the callback. [EXE 0x6d7d90]
+- The callbacks (0x6d79b0) run a named global function as a new thread: `fn(trigger)` for a named target, `fn(target, trigger)` for any Selectable; an empty name calls `<target>Entered<trigger>()` or `<target>Exited<trigger>()`. [EXE 0x6d79b0]
 
 ## Style idles [EXE 0x7ffb40, 0x800ab0, 0x7feff0, 0x61a2d0]
 
 - Agents whose props inherit module_style.prop (every character) have a Style.
 - Its keys are "Style Guide"…"Style Guide5" (a `<name>.style` StyleGuide), "Style Idle"…"Style Idle5", "User Idle 1–5" and "Style Idles On".
 - A "Style Idle" value is a palette class, `Class(Group)`, a `.chore` or `.anm`, or the name of a property holding one; this is how "User Idle N" works.
+- `Style::SetupAgent` gives an agent its Style; with persistent behaviour it registers the key callbacks at setup. [EXE 0x803640, 0x8037cf–0x803e37]
+- The persistent-behaviour flags are `[0xe0fcdc]`–`[0xe0fce0]`, one per index, and the manual-control flag is `[0xe0fce1]`. [EXE 0xe0fcdc, 0xe0fce1]
+- The Style writes "Style Idles On" into the runtime props (the property write in mode 1). [EXE 0x4024b0]
+- The "Style Idles On" key callback re-applies every persistent index when true (`ReapplyAll`) and stops them when false. [EXE 0x802810, 0x7ff660]
 
 ### Registration [EXE 0x96e5f0, 0x95fae0, 0x7de43c, 0x95fef1–0x95ff02, 0x95ff81, 0x6ee2fb, 0x7df970, 0x7e09a5–0x7e09b6]
 
@@ -214,8 +244,34 @@ The walk box file format is in [scene](../scene.md) "WalkBoxes (`.wbox`)".
 - When its fade ends (0x6172f0) it drops back to −600 (`[0xc2d438]`, SetPriority 0x5fc660) before the old one goes. [EXE 0x6172f0, 0xc2d438, 0x5fc660]
 - In `cs_potionOfSwiftness_3`, Gabriel's SurpriseA at 0.768 → WorryA starts at 0.768 at −599 with contribution 0, then rises by 1/12 a frame at 1/60 s; the frame it reaches 1 it is −599 over SurpriseA at −600, and the next frame it is −600 and SurpriseA is gone.
   [ORACLE ep102 SorenInterior cs_potionOfSwiftness_3]
+- `StyleIdleUsePersistentBehavior` makes every index persistent, `StyleIdleSetPersistentBehavior(i)` one index (1-based), and `StyleIdleSetManualControl` turns on manual control, which also makes every index persistent. [EXE 0x78beb0, 0x78bee0, 0x78bf30]
+- The priority is set at 0x61ab22–0x61ab96 and the crossfade starts at 0x619b60. [EXE 0x61ab22–0x61ab96, 0x619b60]
 
 ### Wire format [EXE]
 
 - `StyleGuide` holds a counted list of `ActingPaletteClass` (`mName`, `mAlternateNames`, `mDefaultPaletteGroupID`, `mInstantChange`, counted groups with `mIdle`, `mIdleTransitionTimeOverride`, transitions).
 - `ActingOverridablePropOwner` flags 0xBEEFF00D are followed by a u32, and by a PropertySet when it is 0.
+
+## Walk-box and pathing calls
+
+- `WalkBoxesValidatePosition(wb, pos)` answers whether pos is on the boxes. [EXE 0x72ee40]
+- `WalkBoxesDisableTri(wb, i [, disable = true])` disables or enables tri i, 0-based. [EXE 0x72ecc0]
+- `PathAgentGetWalkBoxes(a)` returns the agent's walk-box handle, or nil. [EXE 0x727fe0]
+- `SceneSetWalkBoxes(scene, wbox)` writes the scene agent's "Walk Boxes", whose key callback sets the scene's boxes. [EXE 0x73cb70]
+- `PathAgentTo(a, pos)` returns the path controller's table, or nil. [EXE 0x7257f0]
+- `PathAgentToAndWait(a, pos)` waits on the path controller's end: arrival, `PathAgentStop` or a new path kills it. [EXE 0x725970]
+- `PathAgentSetSpeedScale(a, s)` ignores 0. [EXE 0x7276c0]
+- `PathAgentSetMaxPathLength(a, n)` writes the agent's "Max Path Length", read at the next `PathAgentTo`. [EXE 0x727f00]
+- `PathAgentGetUsePosition(a, target)` is the target's position plus its world "Use Direction" (default +z), normalised, times the sum of both agents' "Walk Radius". [EXE 0x727790]
+- `PathAgentDoesPathReachDestination(a)` answers whether the path's last point lies within 0.01 of the requested end. [EXE 0x728160]
+
+## Walk-box queries
+
+- The closest point in a tri (0x6c1c60) answers whether the point is inside (or one was found) and the point; its inside test allows 1e-5 (the float constant at 0xc46dac). [EXE 0x6c1c60, 0xc46dac]
+- FindTri (0x6c56a0) finds the tri containing a point, disabled ones included, the nearest by projection distance, or none. [EXE 0x6c56a0]
+- The nearest-point query (0x6c50b0 with height −1) projects vertically onto the usable tris; with another height it is the down-ray (0x6c4bd0) from `p + (0, h, 0)`; tri 0 seeds the best without the disabled check. [EXE 0x6c50b0, 0x6c4bd0]
+- The path build (0x6c65b0) is a portal A* over a `std::set` keyed by f, so a node with an equal f is dropped (0x6c8b90), then a line-of-sight prune, not a funnel. [EXE 0x6c65b0, 0x6c8b90]
+- The line-of-sight test (0x6c47b0) answers 0 when no portal is crossed, 1 when the line clears every portal and 2 when one blocks it. [EXE 0x6c47b0]
+- The prune's step (0x6c5770) gives the next node and the waypoint; its slope test uses the float constant 0.009999 at 0xc4c0e0. [EXE 0x6c5770, 0xc4c0e0]
+- The closest point on one segment to another segment is 0x9b7490. [EXE 0x9b7490]
+- `SampleAtDist` (0x6e8ed0) walks the segments by distance, clamped; past the end it is the last point. [EXE 0x6e8ed0]

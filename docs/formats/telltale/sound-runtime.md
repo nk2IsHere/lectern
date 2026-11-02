@@ -137,6 +137,7 @@ The files and event symbols are in [audio.md](audio.md); FMOD's own behaviour is
 ## Voice [EXE]
 
 - The speaker's `Voice Speaker - Dialog Event` plays, with the line as its programmer sound.
+- A voice line never starts half-loaded: the programmer sound callback waits while its sound is NOTREADY. [EXE 0x9d9d90]
 
 ### Empty Dialog Event: a low-level channel [EXE 0x7afe90, 0x627883, 0x627988, 0x6262e0, 0x410f30, 0x6278a0]
 
@@ -262,6 +263,8 @@ FMOD's side of 3D events is in [fmod-runtime.md](fmod-runtime.md) "3D events".
 - **Checked** with breakpoints at 0x804f74 and 0x8047ac in the Magnus courtyard opening (debug entry) and the treehouse opening. [EXE 0x804f74, 0x8047ac]
   Magnus courtyard: Griefer5 plays `FS_Stone_Walk_multi_03` (its scene default bank) at 0.5 every 0.2 s, heels alternating, and Jesse's free-walk steps play `FS_Stone_Walk_multi_01`, material 1. [ORACLE ep102 adv_magnusCourtyard]
   Treehouse: Jesse, Olivia and Reuben step with volumes Jesse 0.2, Olivia 0.0 then 0.2, Reuben 0.5. [ORACLE ep101 treehouse]
+- A new monitor starts down, so a foot first has to rise above Max Height before it can step. [EXE 0x8050fd]
+- The step detection's paused-scene test (frame dt × scene time scale below 1e-6) is at 0x804b4b. [EXE 0x804b4b]
 
 ## Pause [EXE]
 
@@ -281,6 +284,7 @@ FMOD's side of 3D events is in [fmod-runtime.md](fmod-runtime.md) "3D events".
   A scene change from a dialog's `Game - Load Script On End` therefore lets the old music play on until the next scene's new track fades or stops it.
 - **Event emitters, chore sounds and voices** pause when their bound scene's time scale is below 0.01.
 - **Snapshots** never pause (`EventSnapshotChannel` pause slot 0x43e100 is a no-op), the reverb snapshot included. [EXE 0x43e100]
+- `SoundStartMusicDriftForSceneChange` (0x773a80 → 0x7935f0) sets the scene's music track to drift (+0x3c) until the scene is gone. [EXE 0x773a80, 0x7935f0]
 
 ## Streamed sounds [ORACLE fmod]
 
@@ -306,3 +310,7 @@ FMOD's side of 3D events is in [fmod-runtime.md](fmod-runtime.md) "3D events".
 - Gravel is what Minecraft uses for dirt, so the stone beat sounds like dirt.
   `DIG_source_multi_stone` is Telltale's general block-building sound (28 S1 chores), and `_sand` is used only for real sand (6 chores).
 - Open: whether the exe fires a keyed `Play` pulse that a scrubber time jump crosses. [INF]
+
+## Preloading
+
+- S1's preload package queues the sound event data of a chore's sound resources (`QueueSoundEventDataForPreload`, 0x523060) and opens their voice lines; the SoundData pump (0x79f150) loads them. [EXE 0x523060, 0x79f150]

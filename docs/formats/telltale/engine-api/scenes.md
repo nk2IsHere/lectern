@@ -18,6 +18,17 @@ How the exe opens, adds, sets up and draws scenes, how playback controllers star
 - `SceneIsActive` is false until the scene is processed.
 - `SceneGetBottomScene` is the first active scene that isn't hidden.
 - `SceneGetActiveSceneNames()` without `true` repeats the head's name (an exe bug).
+- `SceneDeleteAgent(scene, name)` takes a string or number name (an agent table is "", which matches nothing), finds the AgentInfo by name Symbol, destroys its agent and removes the info at once. [EXE 0x73b3f0]
+- `SceneCaptureAgentInfo(scene, agent [, which])` truncates which and honours only 1 or 2 (otherwise the mask is 0x0fffffff); mask & 1 writes the scene props' "Scene: Location Info" as the runtime Location Info with the node's current local transform, mask & 2 writes "Scene: Start Visibility" as the current visibility; it is the inverse of AgentRestore. [EXE 0x73e380, 0x49c670]
+- `SceneSetAgentStartPosition(scene, name, x, y, z)` sets the position of the named AgentInfo's scene-props Location Info; the agent does not move until a restore. [EXE 0x73bbf0, 0x6d8d20]
+- `SceneFind` (0x73b8c0) returns the Handle<Scene> of a loaded scene, active or not, else nil. [EXE 0x73b8c0]
+- `SceneGetActiveSceneNames` is at 0x73b0a0. [EXE 0x73b0a0]
+- A pending open's RemoveAll is `Scene_RemoveAll` (0x49bf00). [EXE 0x49bf00]
+- `SceneOpen` and `SceneAdd` build their code string at 0x73ccc0. [EXE 0x73ccc0]
+- `SceneDeleteAgent`'s deferred-delete flush (0x49a041–0x49a082) destroys the info's live agent and removes the info from its scene. [EXE 0x49a041–0x49a082]
+- At a scene change, the runtime props R of a transient agent, or of an agent of an "Exclude From Save Games" scene, lose their keys and key callbacks, so the agent made again later starts from its scene data. [EXE 0x497100, 0x49712a, 0x4971f6–0x497205, 0x49737b]
+- An agent's transient props E die with the agent. [EXE 0x4eca40]
+- R's third clear case is an R with one own key, "Runtime: Visible" equal to "Scene: Start Visibility", whose parents are already gone. [EXE 0x497100]
 
 ### Agent setup order [EXE 0x4ecbb0, 0x4ecc99–0x4eccca, 0x4ee940, 0x4ee96b, 0x4ee9c6–0x4eeb1c, 0x6561d0]
 
@@ -34,6 +45,8 @@ How the exe opens, adds, sets up and draws scenes, how playback controllers star
 - The agent exists (findable by name) from its creation, before its setup, and `AgentAttach` (0x4ed470) moves its node at once. [EXE 0x4ed470]
   The exe's first active Dawn frame already has every `obj_lookAtTownsperson<n>` held at (0, 1.7979, 1.5) under its owner by the owner's face chore.
   [ORACLE ep107 TownExcavatedDawn]
+- Agent setup's return on an empty queue, with no flush, is at 0x4ee980. [EXE 0x4ee980]
+- `AgentModules_Setup` makes an agent's module components (Footsteps2, then the WalkAnimator, triggers, NavCams, styles, Text2) before the Lua setup callbacks run. [EXE 0x56e950, 0x56ea89, 0x805810]
 
 ### A scene whose scene agent starts hidden is hidden from its activation [EXE 0x4edb90, 0x4995a0, 0x4941d0, 0x4ec54c]
 
@@ -47,6 +60,7 @@ How the exe opens, adds, sets up and draws scenes, how playback controllers star
   The exe's active list is then `logic.scene(h), adv_previouslyOn<copy>, adv_previouslyOnMC10x, ui…`, with the copy as the bottom scene.
   [ORACLE ep106 PreviouslyOn]
 - The copy's cutscene chores name the original scene (`adv_orderHallTreasureRoom.scene`), which binds to the copy's scene agent through CreateAgents' bottom-scene fallback, so their "Active Camera" (`cam_flintSteel_attached`) is the copy's camera.
+- An agent starts visible (+0xb0 clear); SetVisible on the scene agent hides its scene through 0x4edc50. [EXE 0x4edc50, 0x4941d0]
 
 ### Drawing [EXE 0x482ba0, 0x4828b0, 0x485370]
 
@@ -103,6 +117,7 @@ How the exe opens, adds, sets up and draws scenes, how playback controllers star
 - `Chore::Play` binds an unbound root to the first found chore agent's scene; `ControllerSetScene` overwrites it.
 - Threads, `Sleep`, `GetFrameTime`, the DlgManager and linear fades are not scaled; the dialog freezes because its Exchange controller does.
 - Sound channels pause below S = 0.01.
+- `AnimationManager::AddAnimation` binds an unbound root controller to its agent's scene, so an animation a base layer plays on the agent itself follows that scene's time scale. [EXE 0x95fae0, 0x95fb2b]
 
 ### QTE slow motion [LOCAL QuickTimeEvent.lua]
 
@@ -167,6 +182,8 @@ How the exe opens, adds, sets up and draws scenes, how playback controllers star
 - `CameraPush` pushes a camera that isn't already on top; `CameraPop` removes it anywhere; `CameraActivate` makes the layer exactly it.
 - A change of the current camera fires the scene's `SceneAddOnCameraChangeCallback` names inside the call: resolved at fire time, run as main pcalls, given the new camera's name.
 - With no camera left nothing fires.
+- `CameraActivate` raises the render-skip counter to at least 1, so the frame it is called in is not drawn. [EXE 0x7724bb]
+- Popping a scene's last camera leaves an empty layer, which fires no camera-change callbacks. [EXE 0x49ae5d]
 
 ### The Chore camera layer [EXE 0x7df780, 0x49b2e0, 0x7dd88c] [LOCAL]
 
@@ -184,3 +201,5 @@ How the exe opens, adds, sets up and draws scenes, how playback controllers star
 - Its removal skips the render of the frame it happens in, however late in the frame: removing the "Chore" layer while it held the current camera sets the skip counter to max(1, …). [EXE 0x49b7c3]
   The layer goes with the chore's removal from the agent, wherever in the update that falls.
   So a chore that a dialog node ends during the dialog update (step 19, after the Movers and the camera checks) still keeps that frame from being drawn.
+- The layer is refcounted: each playing chore with the scene agent references it, and the chore agent instance's end pops it. [EXE 0x7de9d0, 0x49b5c0]
+- The layer's camera is the text after ':' in the scene agent's "Active Camera" (`<chore>:<camera>`); an empty value or an unknown camera clears it, and the Lua layer shows. [EXE 0x49fb20]

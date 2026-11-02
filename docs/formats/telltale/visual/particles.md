@@ -204,6 +204,7 @@ The emitter's keys are the 79 of `module_particleemitter.prop`; its update is 0x
   Ep105 `skM0_blaze` (`fx_smokeBlaze`, on by default).
   Ep106 `obj_endermite` (`fx_enderMiteSparkles`, on by default, 40 in the graveyard pit) and `obj_axeDiamondA`.
   Ep108 `obj_swordGladiatorDiamond`, `obj_pickaxeDiamondA`, `obj_hoeDiamondA`, `obj_shieldSlabA`.
+- A group emitter's own key callbacks set its Enabled and Effect Scale from the prop file when the emitter is made, before the group's callbacks set them again. [EXE 0x7f5445, 0x42c6a0, 0x8181b0]
 
 ## Controller time in harness frames [EXE 0x5fdc61]
 

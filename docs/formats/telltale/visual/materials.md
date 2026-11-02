@@ -119,6 +119,7 @@ Lighting, shadows and post effects are in [shading](shading.md), [shadows](shado
   The users are Ep107/108 PAMA's 24 `obj_screenBadlandsTown_<mood>.chore` faces (style idles of PAMA; `- Rotate` 0/180 flips in `_transition`), `bg_badlandsTown_pamaIntro_warningFlashing` and the account-linking menu's pointer (0x17). [LOCAL]
   The replacement textures are named only by those strings. [LOCAL]
 - AddAnimation's branch for the texture kinds is at 0x95fe9e. [EXE 0x95fe9e]
+- Within that range, the texture slot's swap is 0x6a8298–0x6a8387 and the visibility slot's write is 0x6a83e7–0x6a8441. [EXE 0x6a8298–0x6a8387, 0x6a83e7–0x6a8441]
 
 ### Shader texture overrides
 
@@ -365,6 +366,7 @@ Lighting, shadows and post effects are in [shading](shading.md), [shadows](shado
   Type 1 (0x674d10) and type 2 (0x674ed0, with RO +0x490) are untraced. [EXE 0x674d10, 0x674ed0] [INF]
 - So a type-0 mesh's local X and Z are the camera's −X and −Z and its Y the camera's up: a quad in local XY faces the viewer.
 - Ep101 uses only type 0: the moons (`obj_moonFullTempleHubNight` in templeHubNight and wilderness), `fx_fireballGhast` and `ui_dot`. [LOCAL]
+- q_cam in R is the view camera's world rotation, read from Camera +0x9c. [EXE 0x683e70]
 
 ### TriangleSet mFlags [EXE 0x4cab50–0x4cad00]
 

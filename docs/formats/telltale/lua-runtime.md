@@ -125,6 +125,8 @@ The global object at 0xdd58e8 is Marsaglia's xorshift128 on four uint32s x, y, z
 - Step: t = x ^ (x << 11); x = y; y = z; z = w; w = w ^ (w >> 19) ^ t ^ (t >> 8); return w. [EXE 0x640aa0]
 - Seed(a, b, c, d): x = a; y = b ≠ 0 ? b : a·a; z = c ≠ 0 ? c : y·a; w = d ≠ 0 ? d : z·a (all mod 2³²). [EXE 0x640a10]
 - From the default state the first steps return 3701687786, 458299110, 2500872618, 3633119408, 516391518.
+- `RandomFloat(lo, hi)` returns lo + (hi − lo) · u32 · 2⁻³² as a float, the u32 read unsigned. [EXE 0x74e900]
+- `RandomInt(a, b)` truncates both (_ftol2), swaps them if a > b, and returns lo + u32 mod (hi − lo + 1), unsigned; a span of 0 (the full int32 range) divides by zero. [EXE 0x74fec0]
 
 ### Seeding
 
