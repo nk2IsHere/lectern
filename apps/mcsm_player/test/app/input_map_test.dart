@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_player/src/app/platform/input_map.dart';
 
 void main() {
-  test('Flutter keys map to Windows VKs (REPORT-input Q2)', () {
+  test('Flutter keys map to Windows VKs', () {
     expect(vkOf(LogicalKeyboardKey.keyW), 0x57);
     expect(vkOf(LogicalKeyboardKey.digit2), 0x32);
     expect(vkOf(LogicalKeyboardKey.arrowLeft), 0x25);

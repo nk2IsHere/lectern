@@ -288,7 +288,7 @@ void main() {
   );
 
   test('RandomSeed takes the low 32 bits; 0 there seeds from time() '
-      '[ORACLE 2026-10-31]', () {
+      '[ORACLE harness]', () {
     f.close();
     f = SessionFixture(time: () => 1793417331);
     // Six `math.random(1, 65536) - 1` after each seed, as the exe gave them
@@ -344,7 +344,7 @@ void main() {
     expect(f.out, ['true 1']);
   });
 
-  group('the agent chain and the C1 property calls (REPORT-api-rest)', () {
+  group('the agent chain and the C1 property calls', () {
     test(
       "writes through mProps land in the runtime props; PropertyIsLocal follows the owner",
       () {

@@ -137,7 +137,7 @@ void main() {
   }
 
   testWidgets('a neighbour crossing a caster\'s box edge stays out of its '
-      'map\'s gutter (sp3e3 Q4: viewport [1, 1023)): a receiver past the '
+      'map\'s gutter (viewport [1, 1023)): a receiver past the '
       'edge is lit; one under the caster is shadowed', (tester) async {
     // A: a unit cube at height 1. B: a bar from x 0.3 to 0.9 at A's height,
     // crossing A's +x box edge.
@@ -176,7 +176,7 @@ void main() {
     expect(shadows.itemsOf(0), 1);
   });
 
-  testWidgets('the fit takes Render Axis × Global Scale (sp3e3 Q1); a '
+  testWidgets('the fit takes Render Axis × Global Scale; a '
       'degenerate scale skips the caster with a warning', (tester) async {
     final a = boxAgent('A', Vector3(0, 1, 0), Vector3(1, 1, 1));
     final b = boxAgent('B', Vector3(3, 1, 0), Vector3(1, 1, 1));
@@ -203,8 +203,8 @@ void main() {
     expect(warnings.where((w) => w.contains('B')), isNotEmpty);
   });
 
-  testWidgets('the map holds the light-facing surfaces (first depth, '
-      'REPORT-pig-shadow TV2): under a slanted light a contact point just '
+  testWidgets('the map holds the light-facing surfaces (first depth): '
+      'under a slanted light a contact point just '
       'past the box is shadowed by its top, not lit through its near side '
       'face', (tester) async {
     // A (1, 0.5, 1) box spanning y 0.05–0.55; travel (0.6, −0.8, 0), bias

@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 import 'support/harness.dart';
 
 void main() {
-  group('the math module (REPORT-api-rest B)', () {
+  group('the math module', () {
     test('SetEuler is qY ⊗ qZ ⊗ qX and GetEuler inverts it', () {
       final x = 10 * math.pi / 180,
           y = 20 * math.pi / 180,

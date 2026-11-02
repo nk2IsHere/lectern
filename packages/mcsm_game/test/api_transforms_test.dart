@@ -60,7 +60,7 @@ void main() {
   });
 
   test('a skeletal agent lists itself as its bone nodes\' owner (they hang '
-      'under its node; REPORT-sp4f-montage: QuickTimeEvent_UI ipairs it)', () {
+      'under its node; QuickTimeEvent_UI ipairs it)', () {
     f.run('''
       local kids = AgentGetChildren("Runner")
       rec(type(kids), #kids >= 1, AgentGetName(kids[1]))

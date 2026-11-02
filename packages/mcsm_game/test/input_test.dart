@@ -156,7 +156,7 @@ void main() {
     expect(f.out, ['0.5 0.5 Other', '0.25 0.75']);
   });
 
-  test('CursorHide only hides the drawn cursor (+0xd; REPORT-input)', () {
+  test('CursorHide only hides the drawn cursor (+0xd)', () {
     expect(f.session.controls.cursorHidden, isFalse);
     f.run('CursorHide(true)');
     expect(f.session.controls.cursorHidden, isTrue);

@@ -125,7 +125,7 @@ void main() {
     }
   });
 
-  test('glow: the render feature (REPORT-glow §3.2) on by default; '
+  test('glow: the render feature on by default; '
       '--glow=off turns it off', () {
     expect(PlayerArgs.parse(['--slice=/s']).glow, isTrue);
     expect(PlayerArgs.parse(['--slice=/s', '--glow=off']).glow, isFalse);
@@ -324,8 +324,8 @@ void main() {
     );
   });
 
-  test('--glow-mask: the exe\'s mask over the depth prepass by default '
-      '(the user, 2026-10-22); own keeps the earlier one', () {
+  test('--glow-mask: the exe\'s mask over the depth prepass by default; '
+      'own keeps the earlier one', () {
     expect(PlayerArgs.parse(['--slice=/s']).glowMaskOverPrepass, isTrue);
     expect(
       PlayerArgs.parse(['--slice=/s', '--glow-mask=own']).glowMaskOverPrepass,

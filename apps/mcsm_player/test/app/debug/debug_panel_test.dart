@@ -182,7 +182,7 @@ void main() {
   });
 
   testWidgets('saves: Save here, Continue, a debug save and a game save '
-      'reach their callbacks (save/load spec R5)', (tester) async {
+      'reach their callbacks', (tester) async {
     tester.view.physicalSize = const Size(380, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

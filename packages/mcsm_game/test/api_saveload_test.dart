@@ -342,7 +342,7 @@ void main() {
     }
   });
 
-  test('the user store on disk (save/load spec R1): a Save()d checkpoint '
+  test('the user store on disk: a Save()d checkpoint '
       'and prefs load in a new session, and LoadGame restores from them', () {
     final dir = Directory.systemTemp.createTempSync('mcsm_store');
     addTearDown(() => dir.deleteSync(recursive: true));

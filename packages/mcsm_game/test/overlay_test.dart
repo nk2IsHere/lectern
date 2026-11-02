@@ -6,7 +6,7 @@ import 'support/session_fixture.dart';
 /// The overlay model: the shown UI scenes' visible text agents, placed
 /// through their scene's camera.
 void main() {
-  test('prompt labels (REPORT-sp4f-montage Q4): keyboard meshes name their '
+  test('prompt labels: keyboard meshes name their '
       'key, arrows their direction; facebutton meshes and bare parts none', () {
     expect(
       promptLabel(

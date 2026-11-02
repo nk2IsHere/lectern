@@ -25,7 +25,7 @@ void main() {
     });
   });
 
-  group('the sim isolate\'s sink (perf plan C2)', () {
+  group('the sim isolate\'s sink', () {
     test('a command goes to the render isolate at the frame the output '
         'would pick (the audio position read the same way), plus the '
         'frame\'s presentation delay', () async {
