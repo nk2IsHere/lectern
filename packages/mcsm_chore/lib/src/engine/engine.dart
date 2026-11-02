@@ -5,29 +5,29 @@ import 'dart:io' show Platform;
 import 'package:mcsm_snap/mcsm_snap.dart';
 import 'package:vector_math/vector_math.dart';
 
+import '../clip/clip.dart';
+import '../clip/joint_frame.dart';
+import '../clip/mirror.dart';
+import '../clip/quat.dart';
+import '../mix/groups.dart';
+import '../mix/location_info.dart';
+import '../mix/lookat.dart';
+import '../mix/mixer.dart';
+import '../mix/path_blocking.dart';
+import '../model/curve.dart';
+import '../model/model.dart';
+import '../model/problems.dart';
+import '../model/symbol.dart';
+import '../slice/slice_index.dart';
 import 'chore_inst.dart';
-import 'clip.dart';
 import 'controller.dart';
-import 'curve.dart';
-import 'groups.dart';
-import 'joint_frame.dart';
-import 'location_info.dart';
-import 'lookat.dart';
-import 'mirror.dart';
-import 'mixer.dart';
-import 'model.dart';
-import 'path_blocking.dart';
-import 'problems.dart';
-import 'quat.dart';
-import 'slice_index.dart';
-import 'symbol.dart';
 
-part 'engine_types.dart';
-part 'engine_layers.dart';
-part 'engine_gather.dart';
 part 'engine_events.dart';
 part 'engine_finish.dart';
+part 'engine_gather.dart';
+part 'engine_layers.dart';
 part 'engine_location.dart';
+part 'engine_types.dart';
 
 const _kindMover = 4, _kindProperty = 5;
 

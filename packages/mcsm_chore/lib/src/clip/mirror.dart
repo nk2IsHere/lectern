@@ -1,6 +1,6 @@
 import 'package:vector_math/vector_math.dart';
 
-import 'mixer.dart';
+import '../mix/mixer.dart';
 
 // Mirrored playback (research/2026-10-14/REPORT-mirror.md).
 //

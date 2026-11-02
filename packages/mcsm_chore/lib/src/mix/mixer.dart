@@ -5,7 +5,7 @@ import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_snap/mcsm_snap.dart';
 import 'package:vector_math/vector_math.dart';
 
-import 'slice_index.dart' show SkeletonData, skeletonRestOrigin;
+import '../slice/slice_index.dart' show SkeletonData, skeletonRestOrigin;
 
 /// One input of a value mixer: a resource's value under its controller
 /// (research/2026-10-10/sp3/REPORT-chores.md §5–6).

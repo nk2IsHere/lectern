@@ -6,14 +6,14 @@
 import 'package:mcsm_snap/mcsm_snap.dart';
 import 'package:vector_math/vector_math.dart';
 
-import 'chore_inst.dart';
-import 'clip.dart';
-import 'controller.dart';
-import 'engine.dart';
-import 'location_info.dart';
-import 'lookat.dart';
-import 'mixer.dart';
-import 'model.dart';
+import '../clip/clip.dart';
+import '../engine/chore_inst.dart';
+import '../engine/controller.dart';
+import '../engine/engine.dart';
+import '../mix/location_info.dart';
+import '../mix/lookat.dart';
+import '../mix/mixer.dart';
+import '../model/model.dart';
 import 'slice_index.dart';
 
 SliceIndex _sliceW(SnapWriter w) => w.env[SliceIndex]! as SliceIndex;

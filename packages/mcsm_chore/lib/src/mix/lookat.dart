@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:mcsm_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
-import 'symbol.dart';
+import '../model/symbol.dart';
 
 /// One `Procedural_LookAt::Constraint` (degrees; the fixed offsets are added
 /// to the clamped angle of the constraint that wins).

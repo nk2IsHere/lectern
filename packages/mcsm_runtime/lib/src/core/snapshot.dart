@@ -5,9 +5,9 @@
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_snap/mcsm_snap.dart';
 
+import '../props/property_store.dart';
+import '../props/property_view.dart';
 import 'chore_handle.dart';
-import 'property_store.dart';
-import 'property_view.dart';
 import 'runtime.dart';
 
 Runtime _rt(SnapReader r) => r.env[Runtime]! as Runtime;

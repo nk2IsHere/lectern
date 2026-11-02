@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:mcsm_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
-import 'mixer.dart' show JointValue;
+import '../mix/mixer.dart' show JointValue;
 
 /// One frame's joint values and joint mix entries as struct-of-arrays (perf:
 /// the chore engine mixed ~11,600 joints a frame in TownFairHall through

@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 
-import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_snap/mcsm_snap.dart';
 
-import 'runtime.dart';
+import '../core/runtime.dart';
 
 /// The camera agent an `Active Camera` value names: the part after the last
 /// `:` (`"<chore>:<camera>"`, INFERRED REPORT-scenario open question 6).

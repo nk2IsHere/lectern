@@ -3,16 +3,16 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_jobs/mcsm_jobs.dart';
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_snap/mcsm_snap.dart';
 import 'package:vector_math/vector_math.dart';
 
-import 'clip.dart';
+import '../clip/clip.dart';
+import '../mix/mixer.dart';
+import '../model/model.dart';
+import '../model/symbol.dart';
 import 'json_scan.dart';
-import 'mixer.dart';
-import 'model.dart';
-import 'symbol.dart';
 
 final _origins = Expando<(SliceAgent, String, bool, List<Object>)>(
   'manifest value origin',

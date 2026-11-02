@@ -1,8 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:mcsm_math/libm.dart' as libm;
-import 'model.dart';
-import 'quat.dart';
+
+import '../clip/quat.dart';
+import '../model/model.dart';
 
 /// One `CompressedPathBlockingValue::CompressedPathInfoKey` sample: whom the
 /// walker faces from [time] on, and how fast it turns

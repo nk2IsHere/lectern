@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../clip/quat.dart';
+import '../clip/skeleton_pose.dart';
+import '../mix/path_blocking.dart';
 import 'curve.dart';
-import 'path_blocking.dart';
-import 'quat.dart';
-import 'skeleton_pose.dart';
 import 'symbol.dart';
 
 /// Handle type CRCs of chore resources (docs/formats/narrative.md "Chore").

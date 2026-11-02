@@ -6,13 +6,13 @@ library;
 
 export 'package:mcsm_chore/mcsm_chore.dart';
 
-export 'src/camera_director.dart';
-export 'src/chore_handle.dart';
-export 'src/event_log.dart';
-export 'src/idle_slots.dart';
-export 'src/property_store.dart';
-export 'src/property_view.dart';
-export 'src/runtime.dart';
-export 'src/scheduler.dart';
-export 'src/world.dart';
-export 'src/snapshot.dart';
+export 'src/core/chore_handle.dart';
+export 'src/core/event_log.dart';
+export 'src/core/idle_slots.dart';
+export 'src/core/runtime.dart';
+export 'src/core/scheduler.dart';
+export 'src/core/snapshot.dart';
+export 'src/props/property_store.dart';
+export 'src/props/property_view.dart';
+export 'src/world/camera_director.dart';
+export 'src/world/world.dart';

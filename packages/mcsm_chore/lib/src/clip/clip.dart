@@ -5,10 +5,10 @@ import 'dart:typed_data';
 
 import 'package:vector_math/vector_math.dart';
 
+import '../mix/mixer.dart';
+import '../model/model.dart';
 import 'joint_frame.dart';
 import 'mirror.dart';
-import 'mixer.dart';
-import 'model.dart';
 
 /// One glTF sampler: key times and flat values (3 or 4 per key).
 class _Sampler {

@@ -1,4 +1,4 @@
-import 'slice_index.dart';
+import '../slice/slice_index.dart';
 
 /// What a resource's `mResourceGroupInclude` does to its values on one agent.
 class GroupMask {

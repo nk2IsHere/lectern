@@ -1,5 +1,5 @@
-import '../idle_slots.dart';
-import '../runtime.dart';
+import '../core/idle_slots.dart';
+import '../core/runtime.dart';
 
 /// The first choice of `cs_treeHouse` (REPORT-scenario "Opening node chain"):
 /// index, landb line, the node it leads to. Choice 3 is the default, shown as

@@ -4,15 +4,15 @@ import 'dart:typed_data';
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_snap/mcsm_snap.dart';
 
-import 'camera_director.dart';
+import '../props/property_store.dart';
+import '../props/property_view.dart';
+import '../world/camera_director.dart';
+import '../world/lookat_targets.dart';
+import '../world/world.dart';
 import 'chore_handle.dart';
 import 'event_log.dart';
 import 'idle_slots.dart';
-import 'lookat_targets.dart';
-import 'property_store.dart';
-import 'property_view.dart';
 import 'scheduler.dart';
-import 'world.dart';
 
 /// The scene's agents (`SceneOpen`/`SceneGetAgents`/`AgentFind`).
 class SceneView {

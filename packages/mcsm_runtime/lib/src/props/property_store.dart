@@ -7,7 +7,7 @@ import 'package:mcsm_chore/mcsm_chore.dart'
     show SliceAgent, lowerName, manifestValueOrigin;
 import 'package:mcsm_snap/mcsm_snap.dart';
 
-import 'runtime.dart' show manifestAgentKeys;
+import '../core/runtime.dart' show manifestAgentKeys;
 
 /// A typed value: the type name and its typed-mirror JSON value.
 final class PropValue {

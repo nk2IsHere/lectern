@@ -1,11 +1,11 @@
 import 'package:mcsm_snap/mcsm_snap.dart';
 
+import '../mix/location_info.dart';
+import '../mix/lookat.dart';
+import '../model/curve.dart';
+import '../model/model.dart';
+import '../model/symbol.dart';
 import 'controller.dart';
-import 'curve.dart';
-import 'location_info.dart';
-import 'lookat.dart';
-import 'model.dart';
-import 'symbol.dart';
 
 /// Finds a nested chore's data by file name (`json/chore/<name>.json`); null
 /// when the slice doesn't have it.

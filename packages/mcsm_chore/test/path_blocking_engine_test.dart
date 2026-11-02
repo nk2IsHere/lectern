@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:mcsm_chore/mcsm_chore.dart';
-import 'package:mcsm_chore/src/quat.dart';
+import 'package:mcsm_chore/src/clip/quat.dart';
 import 'package:mcsm_chore/testing.dart';
 import 'package:test/test.dart';
 
