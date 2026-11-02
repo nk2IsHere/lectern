@@ -35,8 +35,8 @@ fn main() {
     }
     // No fused multiply-adds (Apple's clang fuses on arm64 by default; x86-64
     // has none): constant folding of `%` (luai_nummod's a - floor(a/b)*b)
-    // gives the same bytecode on every target
-    // (docs/memory/decision-portable-float.md).
+    // gives the same bytecode on every target (portable float: vendored C
+    // builds without fused multiply-adds).
     if b.get_compiler().is_like_msvc() {
         b.flag("/fp:precise");
     } else {

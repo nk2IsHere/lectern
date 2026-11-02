@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'package:mcsm_audio/mixer.dart';
 import 'package:test/test.dart';
 
-/// The expected values are the SP3d oracle's measurements of the game's FMOD
-/// 1.06.02 DSPs (docs/formats/fmod-bank.md, tag O).
+/// The expected values are the FMOD oracle's measurements of the game's FMOD
+/// 1.06.02 DSPs (see formats/telltale/fmod-runtime.md, "Built-in DSPs").
 const fs = 48000;
 
 /// [dsp]'s response in dB at [f] Hz: an impulse (both channels), DFT of the

@@ -3,11 +3,11 @@ import 'dart:convert';
 /// Text of a slice file. The slice writer encodes UTF-8 (tools/mcsm slice_job).
 String sliceText(List<int> bytes) => utf8.decode(bytes);
 
-/// Clips are converted per skeleton (docs/memory/status-sp2c.md), and skeletons
+/// Clips are converted per skeleton (see formats/port/slice.md), and skeletons
 /// share joint names, so a wrong character still binds some channels. The
-/// manifest settles it: the clip's `skeleton` must be the agent's.
-/// [clip] is the clip GLB's path relative to the slice. Returns an error message,
-/// or null when the pair matches.
+/// manifest settles it: the clip's `skeleton` must be the agent's. [clip] is
+/// the clip GLB's path relative to the slice. Returns an error message, or null
+/// when the pair matches.
 String? poseSkeletonError(
   Map<String, Object?> manifest,
   String agent,

@@ -1,8 +1,8 @@
 // Event logs: an event's data, a page's events and a store's unflushed page.
 part of 'codecs.dart';
 
-/// One key of an event's data and its values (`EventLoggerEvent` tail, EXE
-/// 0x9322e0/0x932310/0x932340 for the value kinds). [flags] is a u32 written
+/// One key of an event's data and its values (the `EventLoggerEvent` tail;
+/// see formats/telltale/archives.md, "Event stores"). [flags] is a u32 written
 /// before the key; every shipped event has 0.
 class EventEntry {
   const EventEntry(this.flags, this.key, this.values);

@@ -2,10 +2,11 @@
 part of 'codecs.dart';
 
 void _registerAssetsCodecs() {
-  // ParticleProperties' SerializeAsync tail (0x9e63a0; research/2026-10-13/
-  // REPORT-particles.md §1.2): per animation an embedded Animation (data
-  // flag 1) and ParticlePropertySamples (flag 2: i32 n, n × 48 bytes of 12
-  // floats), then the T3Texture of each set texture-flag bit.
+  // ParticleProperties' SerializeAsync tail (see
+  // formats/telltale/visual/particles.md, "`.particle`"): per animation an
+  // embedded Animation (data flag 1) and ParticlePropertySamples (flag 2: i32
+  // n, n × 48 bytes of 12 floats), then the T3Texture of each set texture-flag
+  // bit.
   postCodecs['ParticleProperties'] = PostCodec(
     (r, o) {
       final anims = <MetaObject?>[], samples = <Uint8List?>[];

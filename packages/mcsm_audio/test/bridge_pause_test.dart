@@ -139,8 +139,8 @@ void main() {
       expect(r.of<StopChannel>(), hasLength(1));
     });
 
-    // R6: a drifting scene's track keeps playing when its scene isn't the
-    // bottom one (REPORT-pause-audio §1, +0x3c).
+    // A drifting scene's track keeps playing when its scene isn't the
+    // bottom one.
     test('a drifting scene\'s music keeps playing off the bottom', () async {
       manifest([music('audio_music_interface_x', 'dddd000000000002')]);
       final (rt, b, r, sc, _) = pauseSetup();
@@ -172,8 +172,8 @@ void main() {
       expect(r.of<StopChannel>().single.id, menu);
     });
 
-    // 0x799085–0x7990d8 with FadeOut (0x5fd110): an orphan left with a
-    // Fade Time fades over it (its own, read when it was left), then stops.
+    // An orphan left with a Fade Time fades over it (its own, read when it was
+    // left), then stops.
     test('a new music channel fades an orphan over its own Fade Time, then '
         'stops it', () async {
       manifest([
@@ -189,7 +189,7 @@ void main() {
       ]);
       final (rt, b, r, sc, live) = pauseSetup();
       live['audio_music_interface_y'] = false;
-      // Past its own one-second fade-in (0x78ea48).
+      // Past its own one-second fade-in.
       await run(rt, b, 1.2);
       final menu = r.of<StartEvent>().single.id;
       live['audio_music_interface_menu'] = false;
@@ -206,8 +206,8 @@ void main() {
       expect(r.of<StopChannel>().single.id, menu);
     });
 
-    // 0x78ea29–0x78ea48: a new channel's controller fades in over the
-    // track's Fade Time (FadeIn 0x5fd080), else plays at once.
+    // A new channel's controller fades in over the track's Fade Time
+    // (FadeIn), else plays at once.
     test('a new music channel fades in over its Fade Time', () async {
       manifest([
         {

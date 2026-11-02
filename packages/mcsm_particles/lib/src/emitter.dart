@@ -87,9 +87,9 @@ class ParticleQuads {
   }
 }
 
-/// A particle emitter and its bucket: the spawn 0x7f1bd0 (REPORT-particles
-/// §2.4), the bucket simulation 0x9a85b0 (§2.5) and the vertex fill
-/// 0x9a78a0 / 0x9a3420 (§3.3–3.4).
+/// A particle emitter and its bucket: the spawn, the bucket simulation and
+/// the vertex fill (see formats/telltale/visual/particles.md, "Emitter" and
+/// "Drawing").
 ///
 /// Ruling: one bucket per emitter. The exe shares a bucket between emitters
 /// with the same render key, which only changes the draw order between
@@ -124,12 +124,11 @@ class ParticleEmitter {
   /// The emitter world this update saw (a Local Space bucket's transform).
   Matrix4 get world => _world;
 
-  /// The blend mode drawn with: Alpha Mode, or the sprite's when −1
-  /// [EXE 0x99f332–0x99f344].
+  /// The blend mode drawn with: Alpha Mode, or the sprite's when −1.
   int get blendMode =>
       params.alphaMode == -1 ? (sprite?.blendMode ?? 0) : params.alphaMode;
 
-  /// The emitter update 0x7f1bd0 for [dt] seconds with the agent's [world]
+  /// The emitter update for [dt] seconds with the agent's [world]
   /// (Telltale frame). [enabled] defaults to `Emitter - Enabled`.
   void update(double dt, Matrix4 world, {bool? enabled}) {
     final p = params;
@@ -138,20 +137,10 @@ class ParticleEmitter {
     // Last frame's new particles lose their mark. A particle a spawn rate
     // made (a stream, an automatic rate, a pre-roll) draws in the frame of
     // the update that spawned it, one simulation step older than
-    // AddParticles pre-advanced it ([simulate]): Ep105 SkylandTownDestroyed's
-    // fx_actorBurn_fire, keyed Enabled at 3.127 s, is added at age 0 in the
-    // update of the frame at 3.133 s, filled at 0.0333 and in that frame's
-    // picture [ORACLE 2026-10-31, Wine oracle + gdb on 0x7f1bd0, 0x9a78a0,
-    // fx3b, fx4]. A particle of an instant burst (Spawn Burst Duration 0)
-    // first shows two frames after its spawn: the camera flash keyed on at
-    // 1.004 s spawns in the update of the frame at 1.033 s, is filled (at
-    // 0.0356) but not shown in the frame at 1.067 s and shows from 1.100 s,
-    // three scaled steps old (its brightness and the frame's bloom match the
-    // port's frame of that controller time) [ORACLE 2026-10-31, Wine oracle:
-    // gdb on 0x7f1bd0 and 0x9a3420, continuous 1/30 s frames from 0.967 s,
-    // Ep104 cs_jesseKillsWitherStorm_1, fx4; the earlier "next frame" reading
-    // (vfx2) lined frames up through a seek]. What holds the burst back is
-    // not traced (the spawn loop 0x7f23e0–0x7f3165 treats both alike).
+    // AddParticles pre-advanced it ([simulate]). A particle of an instant
+    // burst (Spawn Burst Duration 0) first shows two frames after its spawn,
+    // for an untraced reason (see formats/telltale/visual/particles.md,
+    // "Spawn frame: when a new particle is first drawn").
     for (final q in particles) {
       q.fresh = false;
       if (q.hold > 0) q.hold--;
@@ -159,7 +148,7 @@ class ParticleEmitter {
     _world = world.clone();
     final pos = world.getTranslation();
     // The agent's velocity, and a jump past Teleport Threshold carries the
-    // live particles along [EXE 0x7f1ebd].
+    // live particles along.
     if (_setUp && dt > 0) {
       _agentVelocity.setFrom((pos - _prev) / dt);
       if (p.teleportThreshold >= 0 &&
@@ -176,8 +165,7 @@ class ParticleEmitter {
       return;
     }
     if (!_wasEnabled) {
-      // Enable: the burst and counter restart, plus a random phase
-      // [EXE 0x7f12d0, 0xc57990].
+      // Enable: the burst and counter restart, plus a random phase.
       _wasEnabled = true;
       _burstElapsed = 0;
       _burstFrac = 0;
@@ -211,7 +199,7 @@ class ParticleEmitter {
     for (var i = 0; i < n; i++) {
       _acc -= 1;
       // No live-count cap: the spawn loop never compares the bucket with
-      // Max; AddParticles grows it [EXE 0x7f23e0–0x7f3165, 0x9a9050].
+      // Max; AddParticles grows it.
       _spawn(t - (i + 1) * t / accBefore, world);
     }
   }
@@ -264,8 +252,8 @@ class ParticleEmitter {
         : p.animationRate;
     final ss = sprite?.size ?? (1.0, 1.0);
     final size = Vector2(p.scaleX * scale * ss.$1, p.scaleY * scale * ss.$2);
-    // AddParticles 0x9a9050: pre-advance by the particle's share of the
-    // frame; the vel·age0 term ignores Speed Weight [EXE 0x9a9461].
+    // AddParticles: pre-advance by the particle's share of the frame; the
+    // vel·age0 term ignores Speed Weight.
     final g = p.acceleration;
     position.add(velocity * age0 + g * (0.5 * age0 * age0 * p.speedWeight));
     velocity.add(g * age0);
@@ -299,9 +287,9 @@ class ParticleEmitter {
     return table[_rng.below(table.length)];
   }
 
-  /// The spawn volume 0x7f06d0 (local space): `centre + size ∘ p`, where a
-  /// box scales its unit point by half the size and a sphere or cylinder by
-  /// the whole size (the × 0.5 sits in the box branch only, 0x7f0cd7).
+  /// The spawn volume (local space; see the formats' "Spawn shapes"):
+  /// `centre + size ∘ p`, where a box scales its unit point by half the size
+  /// and a sphere or cylinder by the whole size.
   Vector3 _spawnPosition() {
     final p = params;
     final Vector3 size, centre;
@@ -332,20 +320,20 @@ class ParticleEmitter {
           u[k] = 2 * frac(sweep(k, 1)) - 1;
         }
         if (p.thickness < 1) {
-          // INFERRED: a random axis and face.
+          // A random axis and face [INF].
           final k = _rng.below(3);
           final s = _rng.next() < 0.5 ? -1.0 : 1.0;
           u[k] = s * (1 - p.thickness) + p.thickness * u[k];
         }
       case SpawnShape.cylinder:
-        // 0x7f0946: an angle around local Z, a height in [−1, 1] and a
+        // An angle around local Z, a height in [−1, 1] and a
         // radius 1 − Thickness + Thickness·frac(…) (not area-uniform).
         final angle = sweep(0, 2 * math.pi);
         final z = sweep(2, 2) - 1;
         final r = 1 - p.thickness + p.thickness * frac(sweep(1, 1));
         u.setValues(r * libm.sin(angle), r * libm.cos(angle), z);
       case SpawnShape.sphere:
-        // 0x7f0ac5: the same angle, a polar angle acos(…) from the height
+        // The same angle, a polar angle acos(…) from the height
         // sweep, the direction rescaled to the radius.
         final angle = sweep(0, 2 * math.pi);
         final polar = libm.acos((sweep(2, 2) - 1).clamp(-1.0, 1.0));
@@ -361,13 +349,13 @@ class ParticleEmitter {
     return centre + Vector3(size.x * u.x, size.y * u.y, size.z * u.z);
   }
 
-  /// The spawn cone 0x7f0010 around local +Z.
+  /// The spawn cone around local +Z.
   Vector3 _spawnDirection() {
     final (ax, ay) = params.spawnAngle;
     final a = math.max(ax, ay) * math.pi / 180;
     if (a <= 0) return Vector3(0, 0, 1);
-    // INFERRED: the ellipse factors are the angles' ratios (setter
-    // 0x7f0520 not traced).
+    // The ellipse factors are the angles' ratios; their setter is not
+    // traced [INF].
     final sx = ax * math.pi / 180 / a, sy = ay * math.pi / 180 / a;
     final c = libm.cos(a / 2);
     final z = c + _rng.next() * (1 - c);
@@ -377,7 +365,7 @@ class ParticleEmitter {
       ..normalize();
   }
 
-  /// The spawn colour 0x7f01f0 × intensity and alpha.
+  /// The spawn colour × intensity and alpha.
   Vector4 _spawnColor() {
     final p = params;
     final cs = p.colors;
@@ -412,27 +400,21 @@ class ParticleEmitter {
     return c;
   }
 
-  /// The bucket simulation 0x9a85b0 for [dt] seconds.
+  /// The bucket simulation for [dt] seconds.
   void simulate(double dt) {
     final p = params;
     final s = dt * p.timeScale;
     final dragK = p.drag;
     // Through scratch vectors, each step the operator it stands for (`v * k`
     // is a float32 vector of v·k, then added): the same values without three
-    // vectors per particle per frame (perf). The acceleration step is the
+    // vectors per particle per frame. The acceleration step is the
     // same vector for every particle.
     final step = _step, acc = _accStep..setFrom(p.acceleration);
     acc.scale(s);
     // Every live particle, this frame's new ones too: the bucket simulation
     // runs after the emitter update and before the fill, so a particle is
-    // drawn one step older than AddParticles left it. Ep105
-    // SkylandTownDestroyed's fx_actorBurn_fire (automatic rate, Pre Roll,
-    // Time Scale 1) is added at age 0 in the update of the frame at 3.133 s
-    // and that frame's streak fill (0x9a78a0) reads it at 0.0333; Ep104's
-    // camera flash (an instant burst, Time Scale 0.533) is added at age 0,
-    // skipped by its spawn frame's fill and first filled the next frame at
-    // 0.0356, two scaled steps [ORACLE 2026-10-31, Wine oracle + gdb on
-    // 0x9a9050, 0x9a78a0 and 0x9a3420, fx4].
+    // drawn one step older than AddParticles left it
+    // [ORACLE ep105 SkylandTownDestroyed amb_timerSurviveFirstBlaze_1].
     for (var i = 0; i < particles.length;) {
       final q = particles[i];
       q.age += s * p.lifeUpdate;
@@ -485,10 +467,8 @@ class ParticleEmitter {
   final _side = Vector3.zero(), _axisY = Vector3.zero();
 
   /// The instance colour as the fill stores it: × 0.5 into a UBYTE4N
-  /// (truncated), doubled back by the vertex shader. Ep104's camera flash
-  /// (white, Global Alpha 0.767) is stored (127, 127, 127, 97) [ORACLE
-  /// 2026-10-31, Wine apitrace of its 52-byte instance; vs 3586's `mul r0.xyz,
-  /// c23, v2` / `add r0, r0, r0`].
+  /// (truncated), doubled back by the vertex shader
+  /// [ORACLE ep104 cs_jesseKillsWitherStorm_1].
   static double _byte(double v) =>
       (v * 0.5).clamp(0.0, 1.0) * 255 ~/ 1 / 255 * 2;
 
@@ -662,7 +642,7 @@ class ParticleEmitter {
         ParticleSort.none => 0,
       });
     }
-    // Sorted descending (0x9a9730); stable so None keeps bucket order.
+    // Sorted descending; stable so None keeps bucket order.
     final idx = _idx..clear();
     for (var k = 0; k < order.length; k++) {
       idx.add(k);

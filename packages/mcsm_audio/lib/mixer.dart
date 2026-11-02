@@ -1,4 +1,4 @@
-/// The mixer: FMOD's built-in DSPs (rebuilt from the SP3d oracle's
+/// The mixer: FMOD's built-in DSPs (rebuilt from the FMOD oracle's
 /// measurements), bus strips, the Master Bank graph and snapshots.
 library;
 

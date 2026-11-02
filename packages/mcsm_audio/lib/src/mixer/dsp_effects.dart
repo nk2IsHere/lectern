@@ -222,25 +222,17 @@ class Flange extends Dsp {
 }
 
 /// FMOD_DSP_TYPE_CHORUS (14): mix % (0), rate Hz (1), depth (2), defaults
-/// 100 / 0.8 / 3 (O). A transcription of fmod.dll 1.06.02's chorus (create
-/// 0x1005af50, reset 0x1005a6f0, read 0x1005a860; docs/formats/fmod-bank.md
-/// "Chorus"), operation for operation: float32 where the exe uses SSE, the
-/// read position in double (x87 at 53 bits), the delay line in 16 bits.
+/// 100 / 0.8 / 3 [ORACLE fmod]. A transcription of fmod.dll 1.06.02's
+/// chorus (see formats/telltale/fmod-runtime.md, "14 chorus"), operation for
+/// operation: float32 where the exe uses SSE, the read position in double
+/// (x87 at 53 bits), the delay line in 16 bits.
 ///
-/// - Gains: dry = 200/(mix + 200); channel c (of 1 or 2) takes tap c, whose
-///   weight is clamp(mix·2, 0, 100)/100 (tap 0) or clamp(mix·4 − 200, 0,
-///   100)/100 (tap 1), × dry.
-/// - The delay swings between 0 and D = 48000·depth²·1e-5 samples: tap c
-///   reads at (write position) − D·(1 − cos 2π(φ + offset))/2, offsets 0
-///   and 0.25, with linear interpolation; φ steps by rate/48000 a frame.
-///   cos comes from an 8,192-entry quarter-cosine table.
-/// - D does not jump: a depth change moves the live D by 1/32 of a sample a
-///   frame toward the new one. Reset sets it outright; FMOD resets the
-///   effect when it starts playing, after its stored parameters are set (O:
-///   the first impulse already sits at the full delay), so the first block
-///   resets here.
-/// - Parameter changes are taken at the start of a read (a 1,024-frame
-///   block).
+/// Tap c (of 1 or 2 channels) reads at the write position minus a delay
+/// swinging between 0 and D = 48000·depth²·1e-5 samples, with linear
+/// interpolation, weighted against dry = 200/(mix + 200). A depth change
+/// moves the live D by 1/32 of a sample a frame; FMOD resets the effect when
+/// it starts playing, so the first block resets here. Parameter changes are
+/// taken at the start of a read (a 1,024-frame block).
 class Chorus extends Dsp {
   Chorus() : super([100, 0.8, 3]) {
     _reset();
@@ -310,7 +302,7 @@ class Chorus extends Dsp {
     _inc = _f32(_lastRate / mixRate);
   }
 
-  /// The read's parameter check (0x1005a88c).
+  /// The read's parameter check.
   void _take() {
     final mix = _f32(params[0]), rate = _f32(params[1]);
     final depth = _f32(params[2]);

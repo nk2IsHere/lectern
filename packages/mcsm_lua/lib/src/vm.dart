@@ -153,8 +153,10 @@ bool equalObj(LuaThread L, Object? a, Object? b) {
     tm = _getEqualTM(a.metatable, b.metatable);
   } else if (L.vm.profile == LuaProfile.gameApp &&
       luaTypeName(a) != luaTypeName(b)) {
-    // GameApp.exe's patched luaV_equalobj_ (0xa15590): different type tags
-    // take operand 1's __eq, else operand 2's; no metamethod is unequal.
+    // GameApp.exe's patched luaV_equalobj_ (see
+    // formats/telltale/lua-runtime.md, "VM patch: mixed-type equality"):
+    // different type tags take operand 1's __eq, else operand 2's; no
+    // metamethod is unequal.
     tm =
         fastTM(L.vm.metatableOf(a), TM.eq) ??
         fastTM(L.vm.metatableOf(b), TM.eq);

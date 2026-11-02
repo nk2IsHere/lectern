@@ -187,10 +187,10 @@ class LuaVm {
   /// name; the string library sets `string`.
   final typeMetatables = <String, LuaTable>{};
 
-  /// The engine's random generator (exe 0xdd58e8), shared by `math.random`
-  /// in the gameApp profile and the engine API.
-  /// `math.random`'s generator (the exe's engine RNG, which outlives a Lua
-  /// state: pass the same one to a successor VM).
+  /// The engine's random generator, shared by `math.random` in the gameApp
+  /// profile and the engine API. It outlives a Lua state, so a successor VM
+  /// gets the same one (see formats/telltale/lua-runtime.md, "The engine
+  /// generator").
   final LuaRng rng;
 
   /// Capture `debug.traceback` text into raised errors.

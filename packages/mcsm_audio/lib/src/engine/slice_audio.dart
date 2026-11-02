@@ -46,14 +46,9 @@ class SliceAudio {
   /// Common, Common Streaming), then `Menu`'s, then the episode's
   /// (`Minecraft10<n>`), each in its listed order; banks no map lists after
   /// them. FMOD 1.06 keeps an event's description from the first loaded bank
-  /// that holds it [ORACLE 2026-11-01, the game's FMOD under Wine:
-  /// `event:/Music/101/mus_noMoreCreeperslinear`, an empty stub in `107
-  /// Music` and the full event in `Common`, plays with Common loaded first
-  /// and is silent with 107 Music first], so the port resolves a path to the
-  /// first bank in this order. Until fix-ep107b the banks went by folder
-  /// name, `107 Music` before `Common`, and Ep107's closing-credits music
-  /// played the stub: silence (run 20261101-181456 dump 15). _Project before
-  /// Menu is INFERRED (both load before any episode).
+  /// that holds it, so a path resolves to the first bank in this order (see
+  /// formats/telltale/audio.md, "Bank maps and load order"). _Project before
+  /// Menu is [INF] (both load before any episode).
   static List<String> _loadOrder(String slice) {
     final d = Directory('$slice/json/soundeventbankmap');
     if (!d.existsSync()) return const [];

@@ -44,8 +44,8 @@ Map<String, Object?> snapshotDef(String path) => {
   'parameters': [parameter('Intensity', maximum: 100, defaultValue: 100)],
 };
 
-/// The host's scenes for the pause rules (REPORT-pause-audio): agent →
-/// scene, time scales, the bottom scene.
+/// The host's scenes for the pause rules: agent → scene, time scales, the
+/// bottom scene.
 class FakeScenes implements AudioScenes {
   final of = <String, String>{};
   final scale = <String, double>{};

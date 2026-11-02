@@ -14,10 +14,9 @@ part 'bridge_sources.dart';
 part 'bridge_space.dart';
 part 'bridge_types.dart';
 
-/// The host's scenes, for the pause rules (research/2026-10-13/
-/// REPORT-pause-audio.md): an agent's scene, a scene's time scale and the
-/// bottom scene (`SceneGetBottomScene` 0x4949e0: the first visible active
-/// scene).
+/// The host's scenes, for the pause rules (see
+/// formats/telltale/sound-runtime.md, "Pause"): an agent's scene, a scene's
+/// time scale and the bottom scene (the first visible active scene).
 abstract interface class AudioScenes {
   String? sceneOf(String agent);
   double timeScale(String scene);
@@ -28,19 +27,19 @@ abstract interface class AudioScenes {
   /// playing off the bottom instead of pausing.
   bool drifting(String scene);
 
-  /// The bottom scene's camera agent (`Scene::GetCamera` 0x499cf0: a
-  /// chore's Active Camera, else the Lua camera layer's top), or null. The
-  /// listener (0x78dcc0) is the bottom scene's camera; a host whose runtime
-  /// camera director doesn't follow the game's scenes (an episode) answers
-  /// here.
+  /// The bottom scene's camera agent (a chore's Active Camera, else the Lua
+  /// camera layer's top), or null. The listener is the bottom scene's camera
+  /// (see formats/telltale/sound-runtime.md, "The listener"); a host whose
+  /// runtime camera director doesn't follow the game's scenes (an episode)
+  /// answers here.
   String? get camera;
 }
 
-/// Telltale's sound system over the runtime (research/2026-10-10/sp3d/
-/// REPORT-bridge.md): chore voice/sound/snapshot resources by their blocks,
-/// and the scene's audio modules (event and snapshot emitters, music,
-/// ambience, reverb) from agent properties, as [AudioCommand]s. Call [update]
-/// after every runtime tick; commands carry the runtime time.
+/// Telltale's sound system over the runtime (see
+/// formats/telltale/sound-runtime.md): chore voice/sound/snapshot resources by
+/// their blocks, and the scene's audio modules (event and snapshot emitters,
+/// music, ambience, reverb) from agent properties, as [AudioCommand]s. Call
+/// [update] after every runtime tick; commands carry the runtime time.
 class AudioBridge {
   AudioBridge(
     this.rt,
@@ -101,8 +100,8 @@ class AudioBridge {
   AudioSink sink;
 
   /// Overrides for `Audio Logic Properties` (tests). The values are the
-  /// `logic_game` agent's live floats (REPORT-bridge: found by Symbol
-  /// through 0x4ec9d0), which S1's Lua writes: PlayerChoice.lua
+  /// `logic_game` agent's live floats (see formats/telltale/sound-runtime.md,
+  /// "Parameters"), which S1's Lua writes: PlayerChoice.lua
   /// `OnLogicReady` sets `logic_genderSFX` 1 for male Jesse (`Player
   /// Choice` > 3), 0 for female; the NV_Jesse events play NV_Jesse_* at 1
   /// and NV_JesseF_* at 0.
@@ -143,7 +142,7 @@ class AudioBridge {
     return s == null ? 1 : sc!.timeScale(s);
   }
 
-  /// The music and ambience managers' rule (0x799610 / 0x799180): a track
+  /// The music and ambience managers' rule (see the formats' "Pause"): a track
   /// pauses while its scene's time scale is exactly 0 or its scene isn't
   /// the bottom scene, and resumes in place otherwise.
   bool _trackPaused(String agent) {
@@ -192,7 +191,7 @@ class AudioBridge {
     if (problems.add(m)) log?.call(m);
   }
 
-  // --- Snapshots (spec 2026-10-29-state-snapshots) ----------------------
+  // --- Snapshots (formats/port/snapshot.md) -----------------------------
 
   /// A snapshot of the bridge's state: every channel it holds (chore
   /// blocks, emitters, music and orphans, ambience slots, fades, reverb),
@@ -431,8 +430,8 @@ class AudioBridge {
     start(_reverb.channel);
   }
 
-  /// One frame of the sound system (REPORT-bridge §1 order): modules, then
-  /// chore blocks and channels, then the reverb.
+  /// One frame of the sound system, in the exe's order: modules, then chore
+  /// blocks and channels, then the reverb.
   void update() {
     final now = rt.time;
     final dt = _last == null ? 0.0 : now - _last!;
@@ -455,11 +454,10 @@ class AudioBridge {
     _updateReverb(_reverb, now);
   }
 
-  /// The footsteps the game's Footsteps2 monitors fired this frame
-  /// (0x804940): each a one-shot of its bank's event at the foot's world
-  /// position (play params +0x18; 3D only when the event is) with the
-  /// module's volume (+0x24), released at once (the handle is dropped,
-  /// 0x8048e1), so nothing stops it.
+  /// The footsteps the game's Footsteps2 monitors fired this frame: each a
+  /// one-shot of its bank's event at the foot's world position (3D only when
+  /// the event is) with the module's volume, released at once, so nothing stops
+  /// it (see formats/telltale/sound-runtime.md, "Footsteps (Footsteps2)").
   void _playFootsteps(double now) {
     for (final f in rt.footsteps) {
       final path = _eventPath(f.event);
@@ -476,8 +474,8 @@ class AudioBridge {
     rt.footsteps.clear();
   }
 
-  /// The events Lua played by name this frame (SoundPlayEventByName,
-  /// 0x774540): a one-shot of the event at the call's volume, at the
+  /// The events Lua played by name this frame (`SoundPlayEventByName`): a
+  /// one-shot of the event at the call's volume, at the
   /// agent's world position when one was given. Nothing keeps the
   /// controller the call returns, so nothing stops it.
   void _playLuaSounds(double now) {
@@ -538,8 +536,8 @@ class AudioBridge {
   /// The event parameter named by curve or property key [key] (by name,
   /// case-insensitive, or Symbol), game-controlled only.
   ///
-  /// Memoised per event, key and crc (a pure lookup; perf4: it lower-cased
-  /// and hashed every parameter name per playing channel each frame).
+  /// Memoised per event, key and crc (a pure lookup), so no parameter name is
+  /// lower-cased and hashed per playing channel each frame.
   static ParameterDef? _param(EventDef def, String key, {String? crc}) {
     final byKey = _paramMemo[def] ??= {};
     final byCrc = byKey[key] ??= {};
@@ -601,11 +599,8 @@ class AudioBridge {
   /// node's world transform, Telltale frame).
   /// The camera the listener and the reverb override follow: the game
   /// host's bottom-scene camera, else the runtime's camera director (a
-  /// runtime without the game's scenes, D1). Until 2026-10-24 the bridge
-  /// read only the director, which follows no camera in an episode: the
-  /// listener stayed at the world origin for the whole game, so every 3D
-  /// sound was as loud as its distance from the origin (Ep104 run
-  /// 20261024-201458 dump 3: the maze-top footsteps and waterfalls).
+  /// runtime without the game's scenes, D1). The director follows no camera
+  /// in an episode, so an episode host must name the camera.
   String? get _camera => scenes?.camera ?? rt.camera.current?.agent;
 
   static double _dist2(List<double> a, List<double> b) {

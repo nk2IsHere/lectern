@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 /// One `.particle` animation: 1024 samples of 12 floats over normalised life
-/// (offset xyz, unused, the 2×2 corner matrix, RGBA; REPORT-particles §1.3).
+/// (offset xyz, unused, the 2×2 corner matrix, RGBA).
 class CurveAnimation {
   CurveAnimation(this.name, this.samples)
     : assert(samples.length == _count * 12);

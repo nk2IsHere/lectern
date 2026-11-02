@@ -154,7 +154,8 @@ int _randomseedStock(LuaThread L) {
   return 0;
 }
 
-/// `math.random` (exe 0x511f60) on the engine xorshift128.
+/// `math.random` on the engine xorshift128 (see
+/// formats/telltale/lua-runtime.md, "`math.random`").
 int _randomGameApp(LuaThread L) {
   final rng = L.vm.rng;
   switch (L.getTop()) {
@@ -178,7 +179,8 @@ int _randomGameApp(LuaThread L) {
   return 1;
 }
 
-/// `math.randomseed` (exe 0x5117f0): 0 resets the default state.
+/// `math.randomseed`: 0 resets the default state (see
+/// formats/telltale/lua-runtime.md, "Seeding").
 int _randomseedGameApp(LuaThread L) {
   final n = L.checkUnsigned(1);
   if (n == 0) {

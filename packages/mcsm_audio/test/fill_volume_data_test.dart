@@ -1,8 +1,8 @@
 @Tags(['slicedata'])
 library;
 
-// Guards against the Ep104 farlandsMazeExterior bug (run 20261023-230126,
-// dumps 9-11: a 3 s reverb-washed waterfall every 10.2 s): over every
+// Guards against a 3 s reverb-washed waterfall every 10.2 s in Ep104's
+// farlandsMazeExterior: over every
 // episode slice there is, (1) a timelocked single whose box is longer than
 // its waveform sounds through its whole box, and (2) the instance volume
 // reaches everything after the master track's fader, post-fader sends

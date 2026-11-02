@@ -30,7 +30,7 @@ class ExeCannotLoadError extends TelltaleFormatError {
 }
 
 /// A class version the reader has no layout for (S2's T3Texture v9 and
-/// D3DMesh v45 until S2a reads them). A [TelltaleFormatError] subtype so
+/// D3DMesh v45 for now). A [TelltaleFormatError] subtype so
 /// tolerant runs record the file as failed and go on.
 class UnsupportedVersionError extends TelltaleFormatError {
   UnsupportedVersionError(

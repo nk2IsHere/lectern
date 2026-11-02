@@ -22,14 +22,15 @@ extension _BridgeSpace on AudioBridge {
     return ([m[12], m[13], m[14]], [m[8], m[9], m[10]], [m[4], m[5], m[6]]);
   }
 
-  /// The sound listener (0x78dcc0, each sound frame): the listener agent is
+  /// The sound listener, each sound frame (see
+  /// formats/telltale/sound-runtime.md, "The listener"): the listener agent is
   /// the camera's `Audio Listener Override`, else the listener interface's
-  /// `Sound Listener - Listener Agent`, else the camera (0x49a740); the
-  /// player origin the camera's `Audio Player Origin Override`, else the
-  /// interface's `Sound Listener - Player Origin`, else none (0x49aa10).
-  /// A move past `Max Move Distance Before Lerp` (when > 0) glides over
-  /// 0.25 s (dt capped at 0.05 s); smaller moves snap. FMOD gets the
-  /// listener's position, forward = q·(0,0,1) and up = q·(0,1,0) (0x9e2700).
+  /// `Sound Listener - Listener Agent`, else the camera; the player origin the
+  /// camera's `Audio Player Origin Override`, else the interface's `Sound
+  /// Listener - Player Origin`, else none. A move past `Max Move Distance
+  /// Before Lerp` (when > 0) glides over 0.25 s (dt capped at 0.05 s); smaller
+  /// moves snap. FMOD gets the listener's position, forward = q·(0,0,1) and up
+  /// = q·(0,1,0).
   void _updateListener(double dt) {
     final l = _listener;
     final cam = _camera;
@@ -109,7 +110,7 @@ extension _BridgeSpace on AudioBridge {
       List<double> mix(List<double> a, List<double> b) => [
         for (var i = 0; i < 3; i++) a[i] + (b[i] - a[i]) * t,
       ];
-      // [I] the quaternion blend (0x675830) as a blend of the axes.
+      // The exe's quaternion blend as a blend of the axes [INF].
       l
         ..position = mix(l.from, l.target)
         ..forward = mix(l.fromForward, l.targetForward)
@@ -118,11 +119,11 @@ extension _BridgeSpace on AudioBridge {
     }
   }
 
-  /// A channel's 3D attributes (EventChannel 0x9d6940 / 0x9dac0e): its
-  /// record's agent's world position (an agent-less channel stays at the
-  /// origin), moved by the player origin unless the event ignores it
-  /// (0x7a63c0: the listener's direction to it, the origin's distance to
-  /// it), sent to FMOD as the position relative to the listener: FMOD's
+  /// A channel's 3D attributes (see formats/telltale/sound-runtime.md, "3D" and
+  /// "Player origin"): its record's agent's world position (an agent-less
+  /// channel stays at the origin), moved by the player origin unless the
+  /// event ignores it (the listener's direction to it, the origin's distance
+  /// to it), sent to FMOD as the position relative to the listener: FMOD's
   /// listener frame has its x axis along forward × up [O: a source at +x
   /// of a listener facing +z with up +y plays left].
   void _spatial(_Channel ch, String? agent, double now) {
@@ -158,8 +159,8 @@ extension _BridgeSpace on AudioBridge {
     double dot(List<double> a) => d[0] * a[0] + d[1] * a[1] + d[2] * a[2];
     final x = dot(r), y = dot(u), z = dot(f);
     final dist = math.sqrt(x * x + y * y + z * z);
-    // 0x100ed5c0: the direction only changes when the source is off the
-    // listener's vertical axis.
+    // FMOD changes the direction only when the source is off the listener's
+    // vertical axis (see formats/telltale/fmod-runtime.md, "3D events").
     final az = x != 0 || z != 0 ? libm.atan2(x, z) * 180 / math.pi : ch.azimuth;
     // The event cone angle: between the event's forward and its direction
     // to the listener. GameApp.exe sends a zero forward, which FMOD reads as
@@ -177,9 +178,9 @@ extension _BridgeSpace on AudioBridge {
     sink.command(SetSpatial(ch.id, az, dist, cone), at: now);
   }
 
-  /// The bottom scene's reverb interface module (the scene's +0x3c8,
-  /// 0x791b60; the same scene the listener comes from): an episode has one
-  /// per scene, and only the bottom scene's plays.
+  /// The bottom scene's reverb interface module (the same scene the listener
+  /// comes from): an episode has one per scene, and only the bottom scene's
+  /// plays (see formats/telltale/sound-runtime.md, "Reverb").
   String? _reverbModule() {
     final bottom = scenes?.bottom?.toLowerCase();
     for (final id in _reverbs) {

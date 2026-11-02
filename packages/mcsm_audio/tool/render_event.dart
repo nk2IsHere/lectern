@@ -1,6 +1,6 @@
 /// Renders one event of a slice through the whole mixer to a WAV, for
 /// comparing with the oracle's render of the same event (the game's FMOD
-/// 1.06 under CrossOver, research/2026-10-10/sp3d/oracle/render_event.py).
+/// 1.06 under CrossOver).
 /// Dev only: waveforms are decoded with ffmpeg into [--cache].
 ///
 /// usage: `dart run tool/render_event.dart slice out.wav seconds event`

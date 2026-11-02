@@ -10,8 +10,8 @@ import 'package:test/test.dart';
 
 import 'support/gamedata.dart';
 
-/// Every metadata chunk of every S1 bank, from the research sweep
-/// (research/2026-10-10/audio/fev/summary_s1.txt; STDT stays raw here).
+/// Every metadata chunk of every S1 bank, counted over the install (STDT
+/// stays raw here).
 const s1Counts = {
   'BEFB': 16647, 'BNKI': 30, 'BUS ': 30166, 'CTRL': 16981, 'CTRO': 28241, //
   'CURV': 16981, 'EVIB': 275, 'EVTB': 9875, 'FMT ': 30, 'GBSB': 10585,

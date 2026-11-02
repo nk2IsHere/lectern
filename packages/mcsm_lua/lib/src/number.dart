@@ -211,7 +211,8 @@ String cFormatE(
   }
   r = r.padRight(prec + 1, '0');
   final mant = prec > 0 || alt ? '${r[0]}.${r.substring(1)}' : r[0];
-  // The exe's old MSVC CRT (_cftoe 0xb63042) writes at least 3 digits.
+  // The exe's old MSVC CRT writes at least 3 exponent digits (see
+  // formats/telltale/lua-runtime.md, "The C runtime's text").
   final ex = x.abs().toString().padLeft(p == LuaProfile.gameApp ? 3 : 2, '0');
   return '${_sign(v, plus, space)}$mant${upper ? 'E' : 'e'}${x < 0 ? '-' : '+'}$ex';
 }
@@ -458,8 +459,9 @@ int numberToInt(double n, LuaProfile p) {
 }
 
 /// `lua_number2unsigned` (llimits.h `SUPUNSIGNED` formula, as the exe's
-/// `lua_tounsignedx` at 0xa0c1b0): n − floor(n / 2³²) · 2³², truncated to 64
-/// bits, low 32 bits kept.
+/// `lua_tounsignedx`; see formats/telltale/lua-runtime.md, "Number
+/// conversions"): n − floor(n / 2³²) · 2³², truncated to 64 bits, low 32 bits
+/// kept.
 int numberToUnsigned(double n) {
   if (!n.isFinite) return 0;
   final r = n - (n / 4294967296.0).floorToDouble() * 4294967296.0;

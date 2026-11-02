@@ -1,4 +1,4 @@
-// Snapshot codecs for a Lua state (spec 2026-10-29-state-snapshots): tables,
+// Snapshot codecs for a Lua state (see formats/port/snapshot.md): tables,
 // closures, natives, threads, userdata, upvalues, prototypes (by their chunk,
 // loaded again) and the VM's own state. Every object keeps its id (table
 // order hashes by it).

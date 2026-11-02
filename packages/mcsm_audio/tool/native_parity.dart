@@ -11,7 +11,7 @@
 /// (--spatial: only events whose sound depends on their 3D position;
 /// --expect: fail unless the render's checksum, FNV-1a 64 of its float32
 /// bytes, is this one: CI's synthetic session has one checksum on every
-/// platform, docs/memory/decision-portable-float.md).
+/// platform, as the maths is portable).
 /// Waveforms and voice lines ending in `.f32` are raw float32 PCM, used as
 /// they are (tool/synthetic_slice.dart writes such a slice for CI).
 library;

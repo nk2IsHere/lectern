@@ -573,8 +573,9 @@ class _Resolver {
     'pitch': (body['mixerStrip'] as _Rec)['pitch'],
   };
 
-  /// The bank's mixer: buses no event owns (returns, group buses, the master bus),
-  /// VCAs and sidechains (research/2026-10-10/sp3/REPORT-audio.md, mixer table).
+  /// The bank's mixer: buses no event owns (returns, group buses, the master
+  /// bus), VCAs and sidechains (see formats/telltale/fmod-bank.md, "Buses,
+  /// effects and mixer").
   _Rec mixer() {
     final owned = <String>{};
     for (final v in ix.table('EVNT').values) {

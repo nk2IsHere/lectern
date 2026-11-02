@@ -50,22 +50,15 @@ class EventBank {
 }
 
 /// The event a LanguageRes plays when its speaker has no `Voice Speaker -
-/// Dialog Event` (nor a 3D one in use). GameApp.exe then takes the
-/// LanguageRes meta-op's fallback (0x627988, after 0x7afe90 returns an
-/// empty name): the line's sound plays as a low-level FMOD channel
-/// (`System::playSound` 0x9e0730 with no group and paused, 2D: `setMode`
-/// 8), which the sound system then moves into the channel group of the
-/// Studio bus its group record names (0x9e06de → `Channel::setChannelGroup`
-/// 0x9e06f0); for a voice that record is `bus:/Voice` (Symbol
-/// 3f1ba5aa5f3c9eef = crc64 of its GUID) [EXE; ORACLE 2026-11-01, Wine
-/// harness + gdb: Ep107 `use_buttonGreeter2`, Greeter2's three lines, one
-/// `playSound` at each line's start, no Studio event]. The port plays it as
-/// this synthetic event: `event:/Langs/Character 2D`'s programmer
-/// instrument on its LangRes Trigger sheet, with no effects, sends or
-/// parameters of its own, its input bus feeding `bus:/Voice` (not
-/// `bus:/Voice/Langs`), so the line is mixed as the low-level channel is:
-/// mono upmixed at √½ a side, the channel volume as the fader, then bus:/Voice
-/// and on.
+/// Dialog Event` (nor a 3D one in use). GameApp.exe then plays the line's sound
+/// as a low-level 2D FMOD channel in the channel group of `bus:/Voice` (see
+/// formats/telltale/sound-runtime.md, "Empty Dialog Event: a low-level
+/// channel"). The port plays it as this synthetic event:
+/// `event:/Langs/Character 2D`'s programmer instrument on its LangRes Trigger
+/// sheet, with no effects, sends or parameters of its own, its input bus
+/// feeding `bus:/Voice` (not `bus:/Voice/Langs`), so the line is mixed as the
+/// low-level channel is: mono upmixed at √½ a side, the channel volume as the
+/// fader, then bus:/Voice and on.
 const lowLevelVoicePath = 'event:/~low-level/Voice';
 
 /// Adds the [lowLevelVoicePath] event to the bank holding `event:/Langs/
@@ -180,8 +173,8 @@ class EventDef {
   final int maxPolyphony, polyphonyBehavior;
 
   /// The event's user property `IgnorePlayerOrigin` is set: Telltale plays
-  /// it at its own position, not moved by the listener's player origin
-  /// (0x9da4a0 reads it; 0x7a63c0).
+  /// it at its own position, not moved by the listener's player origin (see
+  /// formats/telltale/sound-runtime.md, "Player origin").
   late final bool ignorePlayerOrigin = _list(
     json['userProperties'],
   ).any((u) => u['name'] == 'IgnorePlayerOrigin' && _d(u['value']) != 0);
@@ -328,7 +321,7 @@ class WaveformDef {
   final int frames, rate, channels;
 
   /// Its instrument's WAIB loading mode is 2: FMOD streams it rather than
-  /// loading its data (research/2026-10-13/REPORT-audio-loading.md §1).
+  /// loading its data (see formats/telltale/fmod-bank.md).
   final bool streamed;
 }
 

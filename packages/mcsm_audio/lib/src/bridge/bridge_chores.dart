@@ -4,8 +4,8 @@ extension _BridgeChores on AudioBridge {
   void _updateChoreSounds(double now) {
     final live = <ResourceBinding, ChoreInst>{};
     void walk(ChoreInst inst) {
-      // Indexed, not through [ChoreInst.bindings]' expand iterator (perf4:
-      // an iterator per agent per chore each frame).
+      // Indexed, not through [ChoreInst.bindings]' expand iterator (an
+      // iterator per agent per chore each frame).
       final agents = inst.agents;
       for (var ai = 0; ai < agents.length; ai++) {
         final bs = agents[ai].bindings;
@@ -15,20 +15,14 @@ extension _BridgeChores on AudioBridge {
           // been updated: before, its controller holds the defaults
           // (contribution 1), and a block at its time 0 would start at the
           // parent's start, though the parent keeps it at contribution 0 until
-          // its block [EXE harness 2026-10-24: Ep104 fightOutro_1 nests
-          // fightOutro_4, whose line "Watch out for her potions!" starts its
-          // channel with the line 3.4 s in, not at fightOutro_1's start].
+          // its block [ORACLE ep104 env_farlandsSwamp_cs_fightOutro_1].
           if (b.nested case final n? when b.updated) walk(n);
-          // The same holds for a top-level chore's own resources: a chore
-          // the frame's Lua started after the chore update has its
-          // controllers at their defaults (time 0, contribution 1) until
-          // its first update, so its sounds start on the next frame, from
-          // the resource's real time [ORACLE 2026-11-01, Wine harness: Ep107
-          // `cs_secondJump_1` played by ChorePlay at frame 277 starts
-          // VR_Migrate (block −0.97–1.05 s) at frame 278 and sends no zero
-          // volume at the block end, so it played from 0.97 s; the port
-          // started it at 0 the same frame and muted it at 1.05 s, 0.94 s
-          // early (run 20261101-181456 dump 4)].
+          // The same holds for a top-level chore's own resources: a chore the
+          // frame's Lua started after the chore update has its controllers at
+          // their defaults (time 0, contribution 1) until its first update, so
+          // its sounds start on the next frame, from the resource's real time
+          // (see formats/telltale/sound-runtime.md, "When a chore's sounds
+          // first start").
           if (!b.updated) continue;
           if (!b.resource.enabled) continue;
           if (b.resource.kind
@@ -56,9 +50,9 @@ extension _BridgeChores on AudioBridge {
         _stopAll(w, now);
         continue;
       }
-      // The chore's bound scene time scale (REPORT-pause): at ≤ 0.01 the
-      // block watcher (0x7b1650) does nothing and the channels are paused
-      // (0x9d7110); above, they resume in place.
+      // The chore's bound scene time scale: at ≤ 0.01 the block watcher
+      // does nothing and the channels are paused; above, they resume in
+      // place (see the formats' "Pause").
       final frozen = inst.controller.sceneScale <= 0.01;
       if (frozen != w.paused) {
         w.paused = frozen;
@@ -85,7 +79,7 @@ extension _BridgeChores on AudioBridge {
       for (final ch in w.triggered.values) {
         if (ch == null) continue;
         _updateChoreChannel(ch, b, inst, now);
-        // Its record's agent (params +0x2c, 0x7b1c90): the chore agent's.
+        // Its record's agent: the chore agent's (see the formats' "3D").
         _spatial(ch, b.agentInst.sceneAgent, now);
       }
     }
@@ -110,9 +104,9 @@ extension _BridgeChores on AudioBridge {
             ? _eventPath(_value(agent, 'Voice Speaker - 3D Dialog Event'))
             : null;
         path = v3d ?? _eventPath(_value(agent, 'Voice Speaker - Dialog Event'));
-        // No Dialog Event: the meta-op's fallback (0x627988) plays the line
-        // as a low-level channel in bus:/Voice's group ([lowLevelVoicePath];
-        // ORACLE 2026-11-01: Ep107's greeters, `speaker.prop` only).
+        // No Dialog Event: the meta-op's fallback plays the line as a
+        // low-level channel in bus:/Voice's group ([lowLevelVoicePath]; see
+        // the formats' "Empty Dialog Event: a low-level channel").
         if (path == null && _events.containsKey(lowLevelVoicePath)) {
           path = lowLevelVoicePath;
         }
@@ -146,7 +140,8 @@ extension _BridgeChores on AudioBridge {
     return ch;
   }
 
-  /// The channel update (0x9d7110): volume and parameters from the resource.
+  /// The channel update: volume and parameters from the resource (see the
+  /// formats' "Volume" and "Parameters").
   void _updateChoreChannel(
     _Channel ch,
     ResourceBinding b,
@@ -171,8 +166,8 @@ extension _BridgeChores on AudioBridge {
       final a2 = b.contributionCurve!.evalFloat(t + 1 / 15);
       if ((a - a2).abs() <= 1e-6) c = a * inst.controller.contribution;
     }
-    // rc +0x24, the effective `ControllerSetSoundVolume` (0x9d7240):
-    // GameDialog's cross-fade clone sets 0 and is silent.
+    // The effective `ControllerSetSoundVolume`: GameDialog's cross-fade
+    // clone sets 0 and is silent.
     var vol =
         b.controller.soundVolume *
         c *

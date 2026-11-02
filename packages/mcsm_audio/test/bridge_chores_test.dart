@@ -10,7 +10,7 @@ import 'support/bridge_fixture.dart';
 void main() {
   useSliceFixture();
 
-  // REPORT-pause: the block watcher starts nothing while the chore's bound
+  // The block watcher starts nothing while the chore's bound
   // scene scale is ≤ 0.01; a playing channel is paused, then resumed.
   test(
     'a chore whose scene is paused starts no block and pauses its channels',

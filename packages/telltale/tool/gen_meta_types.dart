@@ -8,7 +8,7 @@
 // season list (the versions the game's own class tables hold, where TTK's
 // season list is wrong or silent). --fallback: another season's list, for
 // ambiguous types this season's list doesn't name (nested ::Sample, Entry...).
-// Data only — no TTK code is used. See docs/superpowers/specs/2026-10-10-slice-converters-design.md (R1).
+// Data only — no TTK code is used.
 import 'dart:convert';
 import 'dart:io';
 

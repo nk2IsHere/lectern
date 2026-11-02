@@ -28,8 +28,8 @@ class _Child {
 }
 
 /// Archive search order from the root location `<>`, highest precedence
-/// first (docs/formats/lua-and-resdesc.md, "Engine semantics" and "Episode
-/// boot"), as GameApp.exe builds it:
+/// first, as GameApp.exe builds it (see formats/telltale/resdesc.md,
+/// "Resource sets in GameApp.exe"):
 /// - one resource set per `setName`; its priority is the first visited
 ///   member's (`ResourceSetCreate` ignores later calls), and its mappings are
 ///   appended in visit order;
@@ -37,10 +37,8 @@ class _Child {
 ///   sort by priority, ties in enable order;
 /// - game data and constant sets are enabled at boot, in visit order, then
 ///   [enabledSets] in their iteration order (null: every set).
-///
-/// The engine visits descriptions in Lua `pairs()` order, which is seeded per
-/// launch. We fix one real outcome: registration order, with a shared set's
-/// members together, highest priority first.
+/// The engine's visit order is random per launch; we fix one real outcome:
+/// registration order, a shared set's members together, highest first.
 List<(ArchiveSet, String)> resolveSearchOrder(
   List<ArchiveSet> sets, {
   Set<String>? enabledSets,

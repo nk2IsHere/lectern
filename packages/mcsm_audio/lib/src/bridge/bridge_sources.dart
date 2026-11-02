@@ -50,8 +50,8 @@ extension _BridgeSources on AudioBridge {
       }
     }
     // The instance controller is bound to the agent's scene: its channels
-    // pause below time scale 0.01 (0x9d7110); snapshots never pause
-    // (0x43e100).
+    // pause below time scale 0.01; snapshots never pause (see
+    // formats/telltale/sound-runtime.md, "Pause").
     final paused = _sceneScale(e.agent) < 0.01;
     if (paused != e.paused) {
       e.paused = paused;
@@ -99,10 +99,10 @@ extension _BridgeSources on AudioBridge {
     }
   }
 
-  /// A track the manager lets go (a new desired event, or its scene gone
-  /// with Don't Drift): `PlaybackController::FadeOut(Fade Time, 0)`
-  /// (0x5fd110; 0x798e41, 0x7998fb) when Fade Time > 0 (0xc2c7f8), else
-  /// `StopChannel` at once.
+  /// A track the manager lets go (a new desired event, or its scene gone with
+  /// Don't Drift): `PlaybackController::FadeOut(Fade Time, 0)` when Fade Time >
+  /// 0, else `StopChannel` at once (see formats/telltale/sound-runtime.md,
+  /// "Music").
   void _fadeOrStop(_Channel ch, double fadeTime, double now) {
     if (fadeTime > 0) {
       _fades.add(_Fade(ch, ch.volume ?? 1, fadeTime));
@@ -111,10 +111,9 @@ extension _BridgeSources on AudioBridge {
     }
   }
 
-  /// The fade step (0x5fd520, linear mode 0, in PlaybackController::Update
-  /// on the unscaled frame dt): contribution += (0 − start) / time × dt,
-  /// clamped to [0, 1]; the channel's volume follows it (the channel update
-  /// reads the controller's contribution, 0x9d69d0), 0 below 0.01. At 0 the
+  /// The fade step (linear mode 0, in PlaybackController::Update on the
+  /// unscaled frame dt): contribution += (0 − start) / time × dt, clamped to
+  /// [0, 1]; the channel's volume follows it, 0 below 0.01. At 0 the
   /// fade-out ends the controller (flag 8), which stops the channel.
   void _updateFades(double dt, double now) {
     for (final f in [..._fades]) {
@@ -136,7 +135,7 @@ extension _BridgeSources on AudioBridge {
   void _updateMusic(_Music m, double now) {
     const pre = 'Sound Music - ';
     if (!_live(m.agent)) {
-      // The track's scene is gone (0x7998cb–0x799955): with Don't Drift
+      // The track's scene is gone: with Don't Drift
       // the channel fades or stops; without it the channel lives on as an
       // orphan in its pause state.
       if (m.channel case final ch?) {
@@ -178,7 +177,7 @@ extension _BridgeSources on AudioBridge {
       if (def != null) {
         final i = _orphans.indexWhere((o) => o.path == desired);
         if (i >= 0) {
-          // Adoption (0x7936e0): the orphan's channel and pause state; its
+          // Adoption: the orphan's channel and pause state; its
           // orphan flag comes along (an exe quirk: the next new channel
           // stops it).
           final o = _orphans.removeAt(i);
@@ -188,7 +187,7 @@ extension _BridgeSources on AudioBridge {
             ..adopted = true;
         } else {
           // A new channel fades or stops every orphan with its own Fade
-          // Time (0x799085–0x7990d8).
+          // Time.
           for (final o in _orphans) {
             _fadeOrStop(o.channel, o.fadeTime, now);
           }
@@ -207,12 +206,9 @@ extension _BridgeSources on AudioBridge {
           m.channel = _Channel(_id(), def, snapshot: false);
           sink.command(StartEvent(m.channel!.id, desired!), at: now);
           // The new channel's controller fades in over the track's Fade Time
-          // when it is > 0 (`PlaybackController::FadeIn(Fade Time, 0)`
-          // 0x5fd080 at 0x78ea48, else Play 0x5fc2d0): its contribution
-          // rises linearly from 0 (the fade step 0x5fd520, mode 0) and the
-          // channel volume follows it [EXE; ORACLE 2026-10-23: Ep102
-          // cs_reubenFalters_1's mus_actionSuspense3section rises 0 → 0.3
-          // over its 0.667 s Fade Time].
+          // when it is > 0 (`PlaybackController::FadeIn(Fade Time, 0)`, else
+          // Play): its contribution rises linearly from 0 and the channel
+          // volume follows it [ORACLE ep102 cs_reubenFalters_1].
           final fade = _float(m.agent, '${pre}Fade Time') ?? 0;
           m
             ..fadeIn = fade > 0 ? 0 : 1
@@ -237,7 +233,7 @@ extension _BridgeSources on AudioBridge {
     } else if (m.fadeIn < 1) {
       m.fadeIn = math.min(1, m.fadeIn + _dt / m.fadeTime);
     }
-    // Volume and parameters keep updating while paused (0x78f820).
+    // Volume and parameters keep updating while paused.
     var vol = (_float(m.agent, '${pre}Volume') ?? 1) * m.fadeIn;
     if (vol < 0.01) vol = 0;
     if (ch.volume == null || (ch.volume! - vol).abs() > 1e-6) {
@@ -262,9 +258,8 @@ extension _BridgeSources on AudioBridge {
         ..slots = file == null ? [] : _ambienceSlots(file);
     }
     final gain = _float(a.agent, '${pre}Volume') ?? 1;
-    // Paused (0x799180, the music rule without drift): the slot channels
-    // pause and the scheduler (0x9dea00) holds its timers; volume still
-    // applies.
+    // Paused (the music rule without drift): the slot channels pause and the
+    // scheduler holds its timers; volume still applies.
     final paused = file != null && _trackPaused(a.agent);
     if (paused != a.paused) {
       a.paused = paused;

@@ -51,7 +51,7 @@ void main() {
     });
 
     // A paused channel (FMOD SetPaused: the bridge's scene time scale below
-    // 0.01, REPORT-pause): silent and not advancing; resumed in place.
+    // 0.01): silent and not advancing; resumed in place.
     test('a paused instance is silent and holds its position', () {
       final e = engine()..apply(const StartEvent(1, 'event:/a'));
       e.render(1000);
@@ -298,7 +298,7 @@ void main() {
       expect(b.render(1024)[100], isNot(0));
 
       // A zero volume (the contribution ending: a block end, a master cut's
-      // next clip) is dropped with less than 0.5 s left (0x9e234b) …
+      // next clip) is dropped with less than 0.5 s left …
       final z = veng()..apply(const StartEvent(1, path, voice: 'v.mp3'));
       z.render(4 * 48000 - 12000);
       z.apply(const SetVolume(1, 0));
@@ -310,20 +310,18 @@ void main() {
       y.render(1024);
       expect(y.render(1024).every((v) => v == 0), isTrue, reason: '3 s left');
       // A volume sent before the instance has played is its start volume
-      // (0x9dab80 calls setVolume before start()), never dropped: a short
-      // one-shot that a muted chore starts stays silent [ORACLE: a
-      // Dialog_TransitionToTime clone's NV_Lukas_Pain_2, setVolume(0) then
-      // start].
+      // (setVolume comes before start()), never dropped: a short one-shot
+      // that a muted chore starts stays silent
+      // [ORACLE ep108 amb_takeOutYellowMember_1].
       final s = teng([oneShot('event:/a', 12000)])
         ..apply(const StartEvent(1, 'event:/a'))
         ..apply(const SetVolume(1, 0));
       s.render(1024);
       expect(s.render(1024).every((v) => v == 0), isTrue, reason: 'muted');
 
-      // The start check also takes the sound's length (0x9dbcc3 → slot
-      // +0xc = 0x9da200): a desired position past the 4 s line doesn't
-      // play (a master cut's next clip entering a line's block after the
-      // sound has ended) …
+      // The start check also takes the sound's length: a desired position past
+      // the 4 s line doesn't play (a master cut's next clip entering a line's
+      // block after the sound has ended) …
       final c = veng()
         ..apply(
           const StartEvent(1, path, voice: 'v.mp3', seek: 4.2, resync: 0.5),

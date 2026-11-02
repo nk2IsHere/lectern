@@ -18,7 +18,8 @@ Map<String, Object?> _json(String rel) =>
     jsonDecode(File('$slicePath/$rel').readAsStringSync())
         as Map<String, Object?>;
 
-/// REPORT-particles §1.3 and §2.3 on the slice's records.
+/// The `.particle` samples and the treehouse torches' keys on the slice's
+/// records.
 void main() {
   final skip = File('$slicePath/manifest.json').existsSync()
       ? false

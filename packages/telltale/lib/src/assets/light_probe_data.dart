@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import '../errors.dart';
 
-/// A scene's LightEnv probe set (`.probe`, LightProbeData;
-/// research/2026-10-10/sp3e/REPORT-look-re.md §4, serializer 0x6cd4b0).
+/// A scene's LightEnv probe set (`.probe`, LightProbeData; see
+/// formats/telltale/visual/shading.md, "LightProbeData `.probe` (S1)").
 ///
 /// MSV5 header, `[b]String mName`, `i32 mVersion` (1), `i32 T`, `i32 P`, then
 /// one blob: T × 72-byte tetrahedra (`f32 M[3][4]`, `i32 neighbour[4]`,

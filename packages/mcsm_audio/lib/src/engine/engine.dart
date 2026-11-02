@@ -20,7 +20,8 @@ sealed class AudioCommand {
 /// (a voice file the engine's voice loader resolves). With [resync] (Telltale's
 /// tolerance, 0.5 s), [seek] is the desired position and is only used when it
 /// is past the tolerance and 0.1 s and the event is longer than the
-/// tolerance; a position past the event's end doesn't play (REPORT-bridge §2).
+/// tolerance; a position past the event's end doesn't play (see
+/// formats/telltale/sound-runtime.md, "The start position").
 /// A voice's length is its sound's (EventDialogChannel).
 class StartEvent extends AudioCommand {
   const StartEvent(
@@ -48,16 +49,16 @@ class SetVolume extends AudioCommand {
   final double volume;
 }
 
-/// Telltale's `StopChannel` (REPORT-bridge §2): a one-shot with less than
-/// 0.5 s left rings out; else `Stop Trigger` = 1 when the event has it (no
-/// stop); else stop with fade-out.
+/// Telltale's `StopChannel` (see formats/telltale/sound-runtime.md, "Chore end
+/// or kill"): a one-shot with less than 0.5 s left rings out; else `Stop
+/// Trigger` = 1 when the event has it (no stop); else stop with fade-out.
 class StopChannel extends AudioCommand {
   const StopChannel(super.id);
 }
 
 /// FMOD's `EventInstance::setPaused`: a paused event is silent and doesn't
 /// advance; resuming continues in place (the bridge pauses a chore's
-/// channels while its scene time scale is below 0.01, REPORT-pause).
+/// channels while its scene time scale is below 0.01).
 class SetPaused extends AudioCommand {
   const SetPaused(super.id, this.paused);
   final bool paused;
@@ -180,29 +181,29 @@ class AudioEngine implements AudioRenderer {
         }
         var seek = c.seek;
         if (resync != null) {
-          // The channel's length (slot +0xc): an EventChannel's is its
-          // event's timeline; an EventDialogChannel's (a voice) is its
-          // sound's, Sound::getLength in whole ms × 0.001 (0x9da640 →
-          // +0x158, read by 0x9da200). `Character 2D`'s timeline is 0 long.
+          // The channel's length: an EventChannel's is its event's
+          // timeline; an EventDialogChannel's (a voice) is its sound's,
+          // Sound::getLength in whole ms × 0.001. `Character 2D`'s timeline
+          // is 0 long.
           final double len;
           if (prog != null) {
             len = (prog.frames * 1000 ~/ prog.sampleRate) / 1000;
           } else {
             len = (player.event(path)?.timeline.length ?? 0) / timelineRate;
           }
-          // 0x9dbcc3–0x9dbd66: a desired position past the tolerance that
-          // is also past the channel's end doesn't play (a block entered
-          // after its sound is over, e.g. a master cut's next clip starting
-          // inside a line); else it is the offset when the channel is
-          // longer than the tolerance and it is past 0.1 s.
+          // A desired position past the tolerance that is also past the
+          // channel's end doesn't play (see formats/telltale/sound-runtime.md,
+          // "The start position") (a block entered after its sound is over,
+          // e.g. a master cut's next clip starting inside a line); else it is
+          // the offset when the channel is longer than the tolerance and it is
+          // past 0.1 s.
           final past = seek > 0 && seek > resync ? seek : -1.0;
           if (len > 0 && past > len) return;
           seek = resync >= len || 0.1 >= seek ? 0 : math.max(past, 0);
         }
         // An offset seeks the event's timeline (setTimelinePosition). A
         // voice's programmer instrument sits on a parameter sheet, so it
-        // still plays from its start (oracle: FMOD 1.06 plays the whole
-        // line after setTimelinePosition on `Character 2D`).
+        // still plays from its start [ORACLE fmod].
         final i = player.start(path, seek: seek, programmer: prog);
         if (i != null) {
           _events[id] = i;
@@ -215,18 +216,14 @@ class AudioEngine implements AudioRenderer {
       case SetVolume(:final id, :final volume):
         final i = _event(id);
         if (i == null) return;
-        // 0x9e234b: a zero volume (|v| ≤ 1e-6) for a one-shot with less
-        // than the tolerance left is dropped, so a line whose contribution
-        // ends (a block end, a master cut's next clip) under 0.5 s before
-        // its sound does rings out [EXE; ORACLE 2026-10-23: Ep104
-        // cs_rideOn_1 "Oh, no!" plays on under Lukas's line].
-        // A volume sent before the instance has played is the one it
-        // starts with: the exe's audio thread calls setVolume with the
-        // channel's volume and then start() (0x9dab80), so a channel that
-        // starts muted (a Dialog_TransitionToTime clone, sound volume 0)
-        // never sounds. Ep108 lava race `amb_takeOutYellowMember_1`: the
-        // clone entered NV_Lukas_Pain_2 (0.249 s) and its zero volume was
-        // dropped, so the pain played twice (run 20261101-195923 dump 11).
+        // A zero volume (|v| ≤ 1e-6) for a one-shot with less than the
+        // tolerance left is dropped, so a line whose contribution ends under
+        // 0.5 s before its sound does rings out (see
+        // formats/telltale/sound-runtime.md, "A zero volume near the end is
+        // dropped"). A volume sent before the instance has played is the one it
+        // starts with, so a channel that starts muted (a
+        // Dialog_TransitionToTime clone) never sounds (see "A channel starts
+        // with its volume").
         if (volume.abs() <= 1e-6 &&
             i.def.isOneshot &&
             i.hasPlayed &&
@@ -256,11 +253,11 @@ class AudioEngine implements AudioRenderer {
     }
   }
 
-  /// A channel's length minus its position as FMOD reports it (StopChannel
-  /// 0x9e20f4, the volume message 0x9e2373): a voice's are its sound's. FMOD's
-  /// position trails the game's start by about one 1024-frame mix block (the
-  /// harness at the wall clock, Ep103 `cs_calmBeforeTheWitherstorm_5` killed
-  /// 11 times mid-line: 4–43 ms, mean 22 ms), so that much more is left.
+  /// A channel's length minus its position as FMOD reports it (for StopChannel
+  /// and the volume message): a voice's are its sound's. FMOD's position trails
+  /// the game's start by about one 1024-frame mix block, so that much more is
+  /// left (see formats/telltale/sound-runtime.md, "A zero volume near the end
+  /// is dropped").
   double _left(EventInstance i) =>
       (i.programmerLeft ?? (i.def.timeline.length - i.cursor) / timelineRate) +
       fmodStartLag;

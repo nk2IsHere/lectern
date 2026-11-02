@@ -27,14 +27,11 @@ void restoreThreadQos(int? prev) {
 }
 
 /// Whether this process runs below normal priority (`nice`; macOS only).
-/// Unattended runs of agents and the land gate run at nice 15
-/// (data/work/coordinator/heavy.sh): there a utility-QoS thread ranks below
-/// every other nice-15 job's default-QoS threads, and with the machine busy
-/// a scene load's workers starved for minutes (the realtime isolate
-/// integration test's second session, 2026-10-31: its texture mip chains and
-/// .fscene parse waited behind other jobs past the test's 120 s). Such a
-/// process is already below the user's work, so its threads keep their
-/// class.
+/// Unattended runs (heavy jobs, the land gate) run at nice 15: there a
+/// utility-QoS thread ranks below every other nice-15 job's default-QoS
+/// threads, and on a busy machine a scene load's workers (texture mip chains,
+/// the .fscene parse) can starve for minutes. Such a process is already below
+/// interactive work, so its threads keep their class.
 final bool processNiced = () {
   if (!Platform.isMacOS) return false;
   try {

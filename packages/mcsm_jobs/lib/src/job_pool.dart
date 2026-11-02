@@ -1,8 +1,7 @@
-// The job system (docs/superpowers/specs/2026-10-13-performance-design.md
-// R4 B-a): a bounded pool of one-shot worker isolates. Each job runs in its
-// own Isolate.run, whose result returns through Isolate.exit, so a parsed
-// object graph (a chore, a clip) reaches the caller without a copy. Queued
-// jobs start by priority, then in order.
+// The job system: a bounded pool of one-shot worker isolates. Each job runs in
+// its own Isolate.run, whose result returns through Isolate.exit, so a parsed
+// object graph (a chore, a clip) reaches the caller without a copy. Queued jobs
+// start by priority, then in order.
 import 'dart:async';
 import 'dart:collection';
 import 'dart:isolate';

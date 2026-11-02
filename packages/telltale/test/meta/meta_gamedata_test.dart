@@ -50,7 +50,7 @@ void main() {
     ('d3dtx', 20, 0),
     ('d3dmesh', 20, 0),
     ('anm', 10, 0),
-    // REPORT-particles §1: the ParticleProperties tail codec.
+    // The ParticleProperties tail codec.
     ('particle', 1, 0),
     ('sprite', 1, 0),
     // Event stores and their flushed pages (the generated choice logs);

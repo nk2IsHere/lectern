@@ -2,10 +2,10 @@ import 'dart:math' as math;
 
 import 'package:vector_math/vector_math.dart';
 
-/// `EnumParticleGeometryType` [EXE 0x5cc540].
+/// `EnumParticleGeometryType`.
 enum ParticleGeometry { sprite, quad, streak }
 
-/// `EnumParticleSortMode` [EXE 0x5cc370].
+/// `EnumParticleSortMode`.
 enum ParticleSort { none, byDistance, youngestFirst, oldestFirst }
 
 /// `EnumEmitterSpawnShape`.
@@ -14,7 +14,7 @@ enum SpawnShape { box, sphere, cylinder }
 /// `EnumEmitterColorType`.
 enum ColorType { constant, randomLerp, randomDiscrete, burstLifeLerp }
 
-/// An emitter's `module_particleemitter.prop` keys (REPORT-particles §2.1),
+/// An emitter's `module_particleemitter.prop` keys,
 /// read through [value] (the agent's runtime value, its scene keys, then its
 /// props) and falling back to the module's own defaults. Values are the
 /// slice's JSON shapes or vector_math vectors.
@@ -62,8 +62,8 @@ class EmitterParams {
     rotationRandomDir = _bool('Emitter - PP Rotation Random Dir', true);
     faceDirection = _bool('Emitter - PP Face Direction', false);
     animationSmooth = _bool('Emitter - Sprite Animation Smooth', false);
-    // Emitter +0x8b, a bucket-key field; the draw takes SOFT_DEPTH_TEST
-    // (0x99dd80): its alpha fades by the opaque depth behind it.
+    // A bucket-key field; the draw takes SOFT_DEPTH_TEST: its alpha fades by
+    // the opaque depth behind it (see the formats' "Soft Depth Test").
     softDepthTest = _bool('Emitter - Soft Depth Test', false);
     maxParticles = _num('Emitter - Max Particles', 1).toInt();
     alphaMode = _enum('Emitter - Alpha Mode', -1);
@@ -94,7 +94,7 @@ class EmitterParams {
     lifeUpdate = _num('Emitter - Global Life Update', 1);
     speedWeight = _num('Emitter - Global Speed Weight', 1);
     drag = _num('Emitter - Global Drag', 0);
-    // The setter stores radians (× π/180) [EXE 0x7f147b].
+    // The setter stores radians (× π/180).
     geometryRotation = _num('Emitter - Geometry Rotation', 0) * math.pi / 180;
     pivotX = _num('Emitter - Geometry Pivot X', 0);
     pivotY = _num('Emitter - Geometry Pivot Y', 0);
@@ -151,8 +151,8 @@ class EmitterParams {
     sprite = _handle('Emitter - Sprite');
   }
 
-  /// Particles per second and the pool (REPORT-particles §2.4 step 4,
-  /// [EXE 0x7f2156–0x7f21e9]): an automatic rate spreads Max over the
+  /// Particles per second and the pool (see the formats' "Spawn rate"): an
+  /// automatic rate spreads Max over the
   /// longest life (or the burst); an explicit rate ignores Max.
   double get spawnRate {
     final lifeMax = life.$2;

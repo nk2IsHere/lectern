@@ -1,5 +1,5 @@
-// SP2f render proof: renders a converted slice with flutter_scene and saves a PNG.
-// See docs/superpowers/plans/2026-10-10-sp2f-render-proof.md and `usage`.
+// Render proof: renders a converted slice with flutter_scene and saves a PNG.
+// See `usage` for the options.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

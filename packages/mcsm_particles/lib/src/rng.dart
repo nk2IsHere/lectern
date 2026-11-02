@@ -1,8 +1,9 @@
 /// A seeded xorshift128 for the emitter's draws. The exe draws every spawn
-/// random from the engine's never-seeded shared generator 0xda3f94, whose
-/// position is everything drawn since launch (other emitters, idle starts),
-/// so its sequence can't be reproduced (visual.md "Spawn randoms", mods row
-/// 62); the draws only shape the distribution, and seeding keeps captures
+/// random from the engine's never-seeded shared generator, whose position is
+/// everything drawn since launch (other emitters, idle starts), so its
+/// sequence can't be reproduced (see formats/telltale/visual/particles.md,
+/// "Spawn randoms come from the engine's shared generator"); the draws only
+/// shape the distribution, and seeding keeps captures
 /// deterministic.
 class ParticleRng {
   ParticleRng(int seed)

@@ -4,9 +4,10 @@ import '../engine/libm.dart' as libm;
 /// The mixer rate.
 const mixRate = 48000;
 
-/// An FMOD built-in DSP, rebuilt from the SP3d oracle's measurements of the
-/// game's FMOD 1.06.02 (docs/formats/fmod-bank.md, tag O). Parameters use
-/// FMOD's indices; buffers are stereo, interleaved, processed in place.
+/// An FMOD built-in DSP, rebuilt from the FMOD oracle's measurements of the
+/// game's FMOD 1.06.02 (see formats/telltale/fmod-runtime.md, "Built-in DSPs").
+/// Parameters use FMOD's indices; buffers are stereo, interleaved, processed in
+/// place.
 abstract class Dsp {
   Dsp(List<double> defaults) : params = [...defaults];
 

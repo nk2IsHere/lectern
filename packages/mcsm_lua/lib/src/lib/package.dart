@@ -75,8 +75,9 @@ LuaCFunction _searcherC(LuaTable package, {required bool root}) => (L) {
   return 1;
 };
 
-/// The exe's searcher (0x5146e0 → 0x5139f0): the resource named exactly as
-/// given; a miss raises "Couldn't read file: %s".
+/// The exe's searcher: the resource named exactly as given; a miss raises
+/// "Couldn't read file: %s" (see formats/telltale/lua-runtime.md, "Engine
+/// searcher").
 int _searcherEngine(LuaThread L) {
   final name = L.checkString(1);
   final bytes = L.vm.host.readResource(name);
@@ -170,8 +171,9 @@ LuaTable openPackage(LuaVm vm) {
   return package;
 }
 
-/// The exe's searcher patch (0x51c26f–0x51c315): every searcher removed, the
-/// engine searcher at index 1.
+/// The exe's searcher patch: every searcher removed, the engine searcher at
+/// index 1 (see formats/telltale/lua-runtime.md, "Environment patches at
+/// boot").
 void patchPackageGameApp(LuaVm vm) {
   final package = vm.globals.get('package');
   if (package is! LuaTable) return;

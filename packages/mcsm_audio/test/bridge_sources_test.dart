@@ -150,9 +150,8 @@ void main() {
     expect(r.of<StopChannel>().single.id, r.of<StartEvent>().first.id);
   });
 
-  // FadeOut(Fade Time, linear) on the old track's controller (0x5fd110,
-  // step 0x5fd520): its volume falls with the contribution to 0, then the
-  // channel stops.
+  // FadeOut(Fade Time, linear) on the old track's controller: its volume falls
+  // with the contribution to 0, then the channel stops.
   test('music: with a Fade Time the old track fades out linearly, then '
       'stops', () async {
     manifest([

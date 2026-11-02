@@ -1,5 +1,5 @@
 /// S1's particle emitters (GameApp.exe's spawn, bucket simulation and
-/// vertex fill; research/2026-10-13/REPORT-particles.md).
+/// vertex fill; see formats/telltale/visual/particles.md).
 library;
 
 export 'src/assets.dart';

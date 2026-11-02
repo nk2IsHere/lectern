@@ -200,14 +200,16 @@ int _sort(LuaThread L) {
   return 0;
 }
 
-/// `table.getn` (exe 0x78d7a0): the raw border.
+/// `table.getn`: the raw border. `getn`, `find` and `contains` are engine
+/// functions (see formats/telltale/lua-runtime.md, "Engine overrides of stock
+/// functions").
 int _getn(LuaThread L) {
   L.checkType(1, 'table');
   L.push((L.arg(1) as LuaTable).length().toDouble());
   return 1;
 }
 
-/// `table.find` (exe 0x78d690): the first key (in `next` order) whose value
+/// `table.find`: the first key (in `next` order) whose value
 /// equals arg 2 (`__eq` applies), or nil.
 int _find(LuaThread L) {
   L.checkType(1, 'table');
@@ -227,7 +229,7 @@ int _find(LuaThread L) {
   return 1;
 }
 
-/// `table.contains` (exe 0x78d710).
+/// `table.contains`.
 int _contains(LuaThread L) {
   L.checkType(1, 'table');
   final t = L.arg(1) as LuaTable;

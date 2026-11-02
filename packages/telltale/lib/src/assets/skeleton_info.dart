@@ -19,14 +19,14 @@ class Joint {
   /// `mAnimTranslationScale`: shapes the per-bone animation rotation adjust.
   final List<double> animTranslationScale;
 
-  /// `mResourceGroupMembership`: resource group (e.g. `AG_Face`) → weight; chore
-  /// resources mask bones by group (research/2026-10-10/sp3/REPORT-chores.md §7).
+  /// `mResourceGroupMembership`: resource group (e.g. `AG_Face`) → weight;
+  /// chore resources mask bones by group.
   final Map<String, double> resourceGroups;
 
   /// `mMirrorBoneIndex`: the joint a mirrored animation writes this joint's
   /// value to (−1: none in this skeleton). Mirrored chore resources map each
-  /// animated bone through it (GameApp.exe 0x83c200, 0x843600: Entry +0x20,
-  /// stride 0xe8). Every S1 index names `mMirrorBoneName`'s joint, centre
+  /// animated bone through it (see formats/telltale/visual/meshes.md, "Mirror
+  /// bones"). Every S1 index names `mMirrorBoneName`'s joint, centre
   /// bones map to themselves, and pairs are symmetric [LOCAL: 314 skeletons].
   final int mirrorBoneIndex;
 }

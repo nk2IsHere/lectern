@@ -48,7 +48,8 @@ int _ftol(double x) {
   return x.truncate();
 }
 
-/// `luai_hashnum` + the sign fix of `hashnum` (exe 0xa16f34).
+/// `luai_hashnum` + the sign fix of `hashnum` (see
+/// formats/telltale/lua-runtime.md, "Number conversions").
 int _hashNum(double n) {
   final (m, e) = frexp(n);
   var i = _ftol(f32(f32(m) * 2147482624.0)) + e;

@@ -65,7 +65,8 @@ int _tonumber(LuaThread L) {
         final c = s.codeUnitAt(i);
         final digit = c <= 0x39 ? c - 0x30 : (c | 0x20) - 0x61 + 10;
         if (digit >= base) break;
-        // One rounding per digit, like the exe's x87 code (0xa26f01).
+        // One rounding per digit, like the exe's x87 code (see
+        // formats/telltale/lua-runtime.md, "x87 precision").
         n = f32(n * base + digit);
         i++;
       } while (i < s.length && _isAlnum(s.codeUnitAt(i)));
@@ -314,7 +315,8 @@ int _load(LuaThread L) {
 }
 
 /// Stock `loadfile`/`dofile` read through the host as files; the exe reads
-/// resources (its replacements at 0x514780/0x514720; INFERRED messages).
+/// resources (its replacements: see formats/telltale/lua-runtime.md,
+/// "Environment patches at boot"; the messages are [INF]).
 (LuaClosure?, String?) _loadFile(LuaThread L, String? fname, String? mode) {
   if (fname == null) return (null, 'cannot read stdin');
   final bytes = L.vm.host.readResource(fname);
@@ -412,7 +414,8 @@ String _plain(Object? v, LuaProfile p) => switch (v) {
   _ => luaTypeName(v),
 };
 
-/// `error` (exe 0x511770): never raises, returns nothing. The exe only
+/// `error` (see formats/telltale/lua-runtime.md, "Engine overrides of stock
+/// functions"): never raises, returns nothing. The exe only
 /// switches the console channel to ScriptError; we log the string arguments
 /// there as a diagnostic.
 int _errorGameApp(LuaThread L) {
@@ -426,8 +429,8 @@ int _errorGameApp(LuaThread L) {
   return 0;
 }
 
-/// `print` (exe 0x5117e0): a no-op. Logged (without calling metamethods)
-/// as a diagnostic.
+/// `print` (an engine override, as `error`): a no-op. Logged (without calling
+/// metamethods) as a diagnostic.
 int _printGameApp(LuaThread L) {
   final n = L.getTop();
   L.vm.host.log(

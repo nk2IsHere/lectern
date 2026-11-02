@@ -23,7 +23,7 @@ void main() {
 
   // The Exchange plays cs_treeHouse_1's master cut: its music, ambience and
   // VOX keys (priority 100000) beat the nested original's, and the original's
-  // times shift + 4.5 s (REPORT-opening §6, §7.5).
+  // times shift + 4.5 s.
   test('D1 through the bridge: the master cut\'s music at 0.544 s, the '
       'treehouse reverb from frame 0, Olivia\'s line at 10.53 s with its '
       'voice, ambience, emitters; unresolved symbols named once', () async {
@@ -75,8 +75,8 @@ void main() {
         .firstWhere((p) => p.id == verb.id);
     expect(vi.value, closeTo(30, 1e-3));
 
-    // The narrator line borrows recording 367078220 (its mhVoiceData;
-    // REPORT-opening §1): the voice is that file, not <id>.mp3.
+    // The narrator line borrows recording 367078220 (its mhVoiceData): the
+    // voice is that file, not <id>.mp3.
     final (tn, narrator) = first<StartEvent>((s) => s.voice == '367078220.mp3');
     expect(narrator.path, 'event:/Langs/Character 2D');
     expect(tn, closeTo(2.355, 2 * frame + 1e-9));
@@ -101,7 +101,7 @@ void main() {
     expect(te, closeTo(13.182, 2 * frame));
 
     // SFX Mix EQ High: its event is set only in the scene (3d review C1);
-    // REPORT-bridge §6: on at 100 from frame 0 to 8.259 s, then 24.233 →
+    // On at 100 from frame 0 to 8.259 s, then 24.233 →
     // 37.193 s at 56.7 — each + 4.5 s under the master cut.
     const eq = 'snapshot:/Gen Mix Snapshots/SFX Mix EQ High';
     final eqStarts = [
@@ -150,8 +150,8 @@ void main() {
 
   // The montage's dig sounds are the scrubber chores' own Event Name keys on
   // audio_event_emitter_Punch (no material parameter, no Lua): S1 plays
-  // gravel for the stone beat and stone for the sand beat
-  // (research/2026-10-13/REPORT-montage-bugs.md, bug 5).
+  // gravel for the stone beat and stone for the sand beat (see
+  // formats/telltale/sound-runtime.md, "Montage dig sounds").
   for (final (beat, event) in const [
     ('collectaton1_1', 'DIG_source_multi_stone'),
     ('collectaton2-2_1', 'DIG_source_multi_gravel'),

@@ -5,8 +5,7 @@ import 'package:mcsm_particles/mcsm_particles.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart';
 
-// The treehouse torches' values (REPORT-particles §2.3), over the module
-// defaults.
+// The treehouse torches' values, over the module defaults.
 const _fire = <String, Object?>{
   'Emitter - Enabled': true,
   'Emitter - Max Particles': 4,
@@ -190,7 +189,7 @@ void main() {
       'three steps old', () {
     // fx_camFlashHitCube: spawned by the update of its enable frame (age 0),
     // simulated in it and each frame after, first shown two frames later
-    // [ORACLE 2026-10-31, gdb on 0x7f1bd0, 0x9a9050, 0x9a3420; frames].
+    // [ORACLE ep104 cs_jesseKillsWitherStorm_1].
     final e = _emitter({
       ..._fire,
       'Emitter - Spawn Burst Duration': 0.0,
@@ -220,8 +219,7 @@ void main() {
       'its pre-advanced age', () {
     // fx_actorBurn_fire (automatic rate, Pre Roll): added at age 0 by the
     // update of its enable frame and filled in that frame at 0.0333
-    // [ORACLE 2026-10-31, Wine oracle + gdb on 0x7f1bd0, 0x9a9050, 0x9a78a0,
-    // Ep105 SkylandTownDestroyed, frame 7983].
+    // [ORACLE ep105 SkylandTownDestroyed amb_timerSurviveFirstBlaze_1].
     final e = _emitter({
       ..._fire,
       'Emitter - Spawn Randomize Initial': false,
@@ -268,8 +266,8 @@ void main() {
 
   test('no live-count cap: pulsed bursts spawn every pulse (0x7f23e0)', () {
     // fx_blockBreakEmitter's shape: Max 2 over a 0.02 s burst, Enabled one
-    // frame in three (REPORT-montage-bugs: the exe's spawn loop never
-    // compares the live count with Max).
+    // frame in three (the exe's spawn loop never compares the live count
+    // with Max).
     final e = _emitter({
       ..._fire,
       'Emitter - Max Particles': 2,

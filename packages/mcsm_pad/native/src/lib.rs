@@ -1,12 +1,12 @@
-//! The host's game pads for the player (docs/formats/engine-api.md "Game
-//! pads"). SDL3's gamepad subsystem reads the pads on every desktop platform
-//! (on macOS through its HIDAPI drivers for PlayStation, Xbox and Switch pads
-//! plus Apple's GameController framework; Windows.Gaming.Input, XInput and
-//! raw input on Windows; evdev on Linux) and maps every known pad onto the
-//! standard layout by button position. This crate picks the one the player
-//! uses and hands its state to Dart once a frame. What the game does with
-//! that state is the engine's poll in Dart (`mcsm_game`'s pad.dart), not
-//! here.
+//! The host's game pads for the player (see
+//! formats/telltale/engine-api/input.md, "Game pads"). SDL3's gamepad subsystem
+//! reads the pads on every desktop platform (on macOS through its HIDAPI
+//! drivers for PlayStation, Xbox and Switch pads plus Apple's GameController
+//! framework; Windows.Gaming.Input, XInput and raw input on Windows; evdev on
+//! Linux) and maps every known pad onto the standard layout by button position.
+//! This crate picks the one the player uses and hands its state to Dart once a
+//! frame. What the game does with that state is the engine's poll in Dart
+//! (`mcsm_game`'s pad.dart), not here.
 //!
 //! SDL lives on a thread of its own (`mcsm-pad`): it is started there, and
 //! every SDL call (pumping events, reading pads) happens there, as SDL asks
@@ -15,10 +15,6 @@
 //! Windows), and a Dart isolate is not tied to one OS thread, so the readers
 //! never call SDL: the thread polls every few milliseconds and publishes a
 //! snapshot, and the `mcsm_pad_*` functions copy from it.
-//!
-//! gilrs (the first host library) was dropped on 2026-10-24: on the user's
-//! DualSense over Bluetooth on macOS it saw the pad connect but delivered
-//! no input at all; SDL reads the same pad.
 //!
 //! No `unsafe` here: the `sdl3` crate wraps SDL, and the state goes back to
 //! Dart by value.

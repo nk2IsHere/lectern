@@ -14,8 +14,8 @@ abstract class PcmSource {
   int read(Float32List out, int frame, int count);
 }
 
-/// A source whose data is still loading off the render thread (research/
-/// 2026-10-13/REPORT-audio-loading.md §2): an instrument on it starts late
+/// A source whose data is still loading off the render thread: an
+/// instrument on it starts late
 /// from its first sample once [ready] (FMOD 1.06 doesn't wait for sample
 /// data); a timelocked one holds its event's timeline, as 1.06 holds a
 /// stream's.

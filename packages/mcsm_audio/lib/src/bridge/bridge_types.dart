@@ -18,8 +18,8 @@ class _Channel {
   double? distance;
 }
 
-/// The sound listener's state (0x78dcc0: target, glide start and current
-/// position/axes, the player origin's, and the glide timer).
+/// The sound listener's state: target, glide start and current
+/// position/axes, the player origin's, and the glide timer.
 class _Listener {
   String? originAgent;
   bool hasOrigin = false;
@@ -34,7 +34,8 @@ class _Listener {
   double timer = 0;
 }
 
-/// A chore sound resource's block watcher state (0x7b1650).
+/// A chore sound resource's block watcher state (see
+/// formats/telltale/sound-runtime.md, "The block watcher").
 class _Watch {
   _Watch(this.binding);
   final ResourceBinding binding;
@@ -117,7 +118,8 @@ class _Reverb {
   _Channel? channel;
 }
 
-/// xorshift128 (the exe's RNG, 0x9f1650), seeded for reproducible runs.
+/// xorshift128 (the exe's ambience RNG; see formats/telltale/sound-runtime.md,
+/// "Modules (agent properties)"), seeded for reproducible runs.
 class _XorShift128 {
   _XorShift128(int seed)
     : _x = 123456789 ^ (seed & 0xffffffff),

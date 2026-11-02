@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
-/// A synthetic `.probe` (LightProbeData) in the layout of
-/// research/2026-10-10/sp3e/probe/probe.py: MSV5 magic, 4 u32 section sizes,
-/// one 12-byte class entry, the name block, `i32 version, T, P`, the blob.
+/// A synthetic `.probe` (LightProbeData) in the shipped layout: MSV5 magic, 4
+/// u32 section sizes, one 12-byte class entry, the name block, `i32 version, T,
+/// P`, the blob.
 Uint8List probeBytes({
   int t = 1,
   int p = 4,

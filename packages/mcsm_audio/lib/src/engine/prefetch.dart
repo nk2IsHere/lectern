@@ -1,12 +1,11 @@
 import '../events/model.dart';
 
 /// The decoded files an event or a voice line will need, asked for ahead of
-/// play (docs/superpowers/specs/2026-10-15-audio-preload-design.md). The
-/// game's preload package loads the sample data of the sound events in its
-/// window (`QueueSoundEventDataForPreload` 0x523060 → the pump 0x79ad30 →
+/// play. The game's preload package loads the sample data of the sound
+/// events in its window (`QueueSoundEventDataForPreload` →
 /// `EventDescription::loadSampleData`) and pre-opens the voice lines'
-/// SoundData (0x79f150); FMOD streams are never preloaded
-/// (research/2026-10-13/REPORT-audio-loading.md §2). So an event asks for
+/// SoundData; FMOD streams are never preloaded (see
+/// formats/telltale/sound-runtime.md, "Preloading"). So an event asks for
 /// its in-memory waveforms (WAIB loading mode 0), through multi playlists,
 /// scatterers and nested events, and a voice line for its file.
 class AudioPrefetch {

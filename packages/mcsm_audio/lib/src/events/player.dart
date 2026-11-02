@@ -36,7 +36,8 @@ class EventPlayer {
 
   /// The most low-level channels played at once so far (after a block):
   /// FMOD 1.06 virtualises the quietest past 64 (GameApp.exe initializes
-  /// Studio with 128 channels and keeps the 64 software ones; 0x7a6120).
+  /// Studio with 128 channels and keeps the 64 software ones; see
+  /// formats/telltale/fmod-runtime.md, "Polyphony").
   int peakChannels = 0;
 
   /// Starts a snapshot on the mixer (an event instrument on a snapshot);

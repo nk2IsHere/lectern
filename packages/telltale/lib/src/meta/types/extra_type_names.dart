@@ -1,6 +1,6 @@
-/// Type-name spellings that occur as PropertySet value types (hashed CRC64 of the
-/// lowercased name) but not as descriptor member types. Curated by our research
-/// (research/2026-10-10/narrative/names.py, docs/formats/visual.md ScriptEnum table).
+/// Type-name spellings that occur as PropertySet value types (hashed CRC64 of
+/// the lowercased name) but not as descriptor member types (see
+/// formats/telltale/visual/meshes.md, "ScriptEnum type hashes").
 const extraTypeNames = <String>[
   'int',
   'long',
@@ -154,6 +154,6 @@ const extraTypeNames = <String>[
   'ScriptEnum:StruggleType',
   'ScriptEnum:ChaseForwardVector',
   'ChorecorderParameters',
-  // Resolved by brute-force search over template spellings (2026-10-10 sweep).
+  // Resolved by a brute-force search over template spellings.
   'List<Handle<Animation>>',
 ];

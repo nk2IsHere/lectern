@@ -210,7 +210,8 @@ class EventInstance implements StripSink {
 
   /// Whether it has rendered: until then a volume is the one it starts
   /// with (the audio thread's start sets the channel's volume before
-  /// `start()`, REPORT-bridge "Audio-thread start").
+  /// `start()`; see formats/telltale/sound-runtime.md, "A channel starts
+  /// with its volume").
   bool get hasPlayed => _volume != null;
   bool get isDone => _done;
 
@@ -246,7 +247,7 @@ class EventInstance implements StripSink {
   }
 
   /// Seconds left on the programmer sound (a dialog channel's length and
-  /// position are its sound's: REPORT-bridge §2): its whole length before it
+  /// position are its sound's): its whole length before it
   /// starts, 0 once it has finished; null without one.
   double? get programmerLeft {
     final src = programmer;

@@ -1,10 +1,10 @@
 import 'package:hooks/hooks.dart';
 import 'package:mcsm_cargo/mcsm_cargo.dart';
 
-/// Builds the compiler library (native/, Rust: docs/memory/decision-native-
-/// rust.md): stock Lua 5.2.3's core and auxlib (third_party/lua-5.2.3, with
-/// the exe-configured src/luaconf.h), compiled by the crate's build.rs and
-/// called through its thin wrapper.
+/// Builds the compiler library (native/, Rust through mcsm_cargo): stock Lua
+/// 5.2.3's core and auxlib (third_party/lua-5.2.3, with the exe-configured
+/// src/luaconf.h), compiled by the crate's build.rs and called through its thin
+/// wrapper.
 void main(List<String> args) async {
   await build(args, (input, output) async {
     await buildCargoLibrary(

@@ -2,15 +2,14 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import '../engine/libm.dart' as libm;
 
-/// FMOD 1.06's 3D panning on a stereo output, as the PAN DSP (27) in
-/// surround mode does it with a 3D pan blend (docs/formats/fmod-bank.md
-/// "3D events"): distance attenuation by the rolloff, an extent from the
-/// distance, and the source's direction panned across the extent. Traced in
-/// the game's fmod.dll (attenuation 0x100fb120, extent 0x100eda40, stereo
-/// input 0x100fcea0) and measured with the oracle (the mono law).
+/// FMOD 1.06's 3D panning on a stereo output, as the PAN DSP (27) in surround
+/// mode does it with a 3D pan blend (see formats/telltale/fmod-runtime.md, "3D
+/// events"): distance attenuation by the rolloff, an extent from the distance,
+/// and the source's direction panned across the extent. Traced in the game's
+/// fmod.dll and measured with the oracle (the mono law).
 abstract final class Spatial {
-  /// FMOD_DSP_PAN_3D_ROLLOFF [rolloff] at distance [d] (0x100fb120; the
-  /// system's rolloff scale is 1: GameApp.exe never calls set3DSettings).
+  /// FMOD_DSP_PAN_3D_ROLLOFF [rolloff] at distance [d] (the system's rolloff
+  /// scale is 1: GameApp.exe never calls set3DSettings).
   static double attenuation(int rolloff, double d, double min, double max) {
     if (min >= d) return 1;
     switch (rolloff) {
@@ -30,7 +29,7 @@ abstract final class Spatial {
     }
   }
 
-  /// The 3D extent in degrees at distance [d] (0x100eda40): extent mode
+  /// The 3D extent in degrees at distance [d]: extent mode
   /// [mode] 0 auto (a sound size of twice the min distance), 1 user
   /// ([size], at least [minExtent]), 2 off.
   static double extent(
@@ -57,8 +56,7 @@ abstract final class Spatial {
   /// [extent] degrees, on the stereo speakers: (left, right) at constant
   /// power. The lateral position is the mean of sin over the arc,
   /// s = sin(direction)·sinc(extent/2), and the gains are (√(2 − s²) ∓ s)/2
-  /// [O: exact to 0.001° over 42 low-level cases; the 180° speaker pair's
-  /// law 0x100fb540].
+  /// [ORACLE fmod: exact to 0.001° over 42 low-level cases].
   static (double, double) mono(double direction, double extent) {
     var s = libm.sin(direction * math.pi / 180);
     if (extent >= 360) {
@@ -94,7 +92,7 @@ abstract final class Spatial {
     return n > 0 ? (l / n, r / n) : (0, 0);
   }
 
-  /// A stereo source (0x100fcea0, distributed): each input channel fills
+  /// A stereo source (distributed): each input channel fills
   /// half the extent, placed by the image's [rotation] against the
   /// [direction] (the event's forward azimuth; Telltale sends no event
   /// orientation, so it stays 0). Returns ((L→left, L→right), (R→left,

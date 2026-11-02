@@ -117,7 +117,7 @@ class TextureInfo {
   final double hdrLightmapScale;
 
   /// Further header members (the look reads them: emissive intensity and UV
-  /// transforms, research/2026-10-10/sp3e/REPORT-look-re.md §2.3).
+  /// transforms; see formats/telltale/visual/materials.md).
   final double importScale,
       importSpecularPower,
       specularGlossExponent,

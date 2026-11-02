@@ -32,7 +32,8 @@ class SkeletalSamples {
   int get sampleCount => times.length;
 }
 
-/// S1 `CompressedSkeletonPoseKeys` (GameApp.exe 0x843510/0x843910; docs/formats/visual.md).
+/// S1 `CompressedSkeletonPoseKeys` (see formats/telltale/visual/animation.md,
+/// "CompressedSkeletonPoseKeys (S1)").
 SkeletalSamples decodeCspkS1(Uint8List blob, {int flags = 0}) {
   Never bad(String m) =>
       throw TelltaleFormatError('CompressedSkeletonPoseKeys: $m');

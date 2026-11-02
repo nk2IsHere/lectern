@@ -1,18 +1,9 @@
-/// Builds a package's Rust crate from its Dart build hook (the project's rule
-/// for native code: docs/memory/decision-native-rust.md). A hook calls
-/// [buildCargoLibrary] with the crate's directory; cargo builds the crate's
-/// `cdylib` for the hook's target, and the library ships as a bundled code
-/// asset that `@Native` declarations with [assetName] resolve against.
-///
-/// ```dart
-/// void main(List<String> args) async {
-///   await build(args, (input, output) async {
-///     await buildCargoLibrary(input, output,
-///         crate: 'native/mixer', library: 'mcsm_mixer',
-///         assetName: 'src/mixer/native.dart');
-///   });
-/// }
-/// ```
+/// Builds a package's Rust crate from its Dart build hook (native code is
+/// Rust). A hook's `build` callback calls [buildCargoLibrary] with the crate's
+/// directory (`crate: 'native/mixer', library: 'mcsm_mixer', assetName:
+/// 'src/mixer/native.dart'`); cargo builds the crate's `cdylib` for the
+/// hook's target, and the library ships as a bundled code asset that
+/// `@Native` declarations with [assetName] resolve against.
 ///
 /// Cargo is found through `$CARGO`, `PATH`, then `~/.cargo/bin` (rustup's
 /// default). Each target needs its Rust standard library installed
@@ -146,7 +137,7 @@ Future<void> buildCargoLibrary(
         // default strip=debuginfo runs) leaves the LINKEDIT string pool
         // 4-byte aligned whenever the indirect symbol table has an odd
         // count, and dyld refuses the dylib ("mis-aligned LINKEDIT string
-        // pool", 2026-10-16). There is no debug info to strip (debug =
+        // pool"). There is no debug info to strip (debug =
         // false).
         '-C',
         'strip=none',

@@ -106,7 +106,7 @@ void main() {
           'vcas': 9,
           'sidechains': 4,
         });
-        // research/2026-10-10/audio/fev/summary_s1.txt
+        // The S1 install's tally of event and instrument kinds.
         expect(tally, {
           'event|no_instruments': 8,
           'event|programmer': 6,

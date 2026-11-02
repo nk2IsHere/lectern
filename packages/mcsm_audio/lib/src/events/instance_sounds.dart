@@ -256,19 +256,12 @@ class _Nested extends _Sound {
   }
 }
 
-/// A scatterer: spawns its playlist's entries, the first at once, then
-/// after uniform random intervals (seconds), while triggered; at most
-/// maxSpawnPolyphony spawned sounds live at a time (a spawn past it is
-/// skipped [I]); spawnCount 0 spawns without limit. Spawned sounds play
-/// on when it stops (O: `SFX_Bat_Scatter` respawns at once each time its
-/// loop re-enters it; `Pig_Idle_Multi_Close` spawns 2.9–4.3 s apart for a
-/// 2.8–4.6 s interval).
-/// An event instrument on a snapshot: the snapshot applies to the mixer
-/// while the instrument plays, at the instrument's snapshot intensity, with
-/// its stubs (initial values, then their automation) and its automatic
-/// parameters from the event's 3D position; it stops when the instrument
-/// is cut or its event ends (107's InVR/OutOfVR, docs/formats/fmod-bank.md
-/// "Snapshot instruments").
+/// An event instrument on a snapshot: the snapshot applies to the mixer while
+/// the instrument plays, at the instrument's snapshot intensity, with its stubs
+/// (initial values, then their automation) and its automatic parameters from
+/// the event's 3D position; it stops when the instrument is cut or its event
+/// ends (107's InVR/OutOfVR; see formats/telltale/fmod-runtime.md, "Snapshot
+/// instruments").
 class _SnapshotSound extends _Sound {
   _SnapshotSound(
     this.inst,
@@ -330,6 +323,11 @@ class _SnapshotSound extends _Sound {
   }
 }
 
+/// A scatterer: spawns its playlist's entries, the first at once, then
+/// after uniform random intervals (seconds), while triggered; at most
+/// maxSpawnPolyphony spawned sounds live at a time (a spawn past it is
+/// skipped [INF]); spawnCount 0 spawns without limit. Spawned sounds play
+/// on when it stops (see formats/telltale/fmod-runtime.md, "Scatterers").
 class _Scatter extends _Sound {
   _Scatter(this.inst, this.bus, {required Object owner, required this.delay})
     : super(owner, cutoff: false);

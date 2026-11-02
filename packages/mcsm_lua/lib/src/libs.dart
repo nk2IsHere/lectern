@@ -44,7 +44,8 @@ void openLibs(LuaVm vm) {
   );
   lib('debug', openDebug(LuaTable(0, 16)));
   if (vm.profile == LuaProfile.gameApp) {
-    // Environment patches (0x51c13c–0x51c45e), then the engine overrides.
+    // Environment patches, then the engine overrides (see
+    // formats/telltale/lua-runtime.md, "Environment patches at boot").
     final g = vm.globals;
     string.set('gfind', string.get('gmatch'));
     (g.get('math') as LuaTable).set(
@@ -55,7 +56,7 @@ void openLibs(LuaVm vm) {
     g.set('loadstring', g.get('load'));
     patchPackageGameApp(vm);
     patchTableGameApp(g.get('table') as LuaTable);
-    // debug.traceback (0x511900): lua_pushlstring(L, "", 0); return 1.
+    // debug.traceback: lua_pushlstring(L, "", 0); return 1.
     (g.get('debug') as LuaTable).set(
       'traceback',
       LuaNative((L) {

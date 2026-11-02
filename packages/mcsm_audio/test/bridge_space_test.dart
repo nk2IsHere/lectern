@@ -9,11 +9,11 @@ import 'support/bridge_fixture.dart';
 void main() {
   useSliceFixture();
 
-  // 0x78dcc0 / 0x9d6940: the listener is the listener interface's Listener
+  // The listener is the listener interface's Listener
   // Agent (no camera here); the emitter sounds at its agent's position,
   // relative to the listener's frame (x along forward × up: +x is left).
   // A player origin moves it to the origin's distance along the
-  // listener's direction to it (0x7a63c0).
+  // listener's direction to it.
   for (final origin in [false, true]) {
     test('a 3D emitter is placed relative to the listener'
         '${origin ? ' and moved by the player origin' : ''}', () async {
@@ -65,7 +65,7 @@ void main() {
     });
   }
 
-  // 0x78dcc0: with no listener agent the listener is the bottom scene's
+  // With no listener agent the listener is the bottom scene's
   // camera (Scene::GetCamera), which a game host names (an episode's
   // runtime camera director follows none); it moves with the camera.
   test(
@@ -108,7 +108,7 @@ void main() {
     },
   );
 
-  // Footsteps2 (0x804940 → 0x8046a0): the game queues a footstep; the
+  // Footsteps2: the game queues a footstep; the
   // bridge plays its bank's event once at the foot's position with the
   // module's volume and never stops it (the handle is dropped).
   test('a footstep plays its event once at the foot with its volume', () async {
