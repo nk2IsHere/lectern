@@ -494,7 +494,7 @@ void registerCoreCodecs() {
   postCodecs['D3DMesh'] = PostCodec(
     (r, o) {
       if (o['mVersion'] != 18) {
-        r.fail('D3DMesh version ${o['mVersion']} not supported (S1 v18 only)');
+        r.unsupported('D3DMesh', o['mVersion'], 'S1 v18');
       }
       final ib = r.readClass('T3IndexBuffer');
       o.extra['indexBuffer'] = ib;
@@ -528,7 +528,7 @@ void registerCoreCodecs() {
   postCodecs['T3Texture'] = PostCodec(
     (r, o) {
       if (o['mVersion'] != 5) {
-        r.fail('T3Texture version ${o['mVersion']} not supported (S1 v5 only)');
+        r.unsupported('T3Texture', o['mVersion'], 'S1 v5');
       }
       final n = r.i32();
       o.extra['auxCount'] = r.i32();

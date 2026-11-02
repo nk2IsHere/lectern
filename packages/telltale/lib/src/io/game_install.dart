@@ -16,7 +16,10 @@ class GameInstall {
   GameInstall._(this.dir, this.profile, this._exePath)
     : cipher = profile.newCipher();
 
-  factory GameInstall.open(String dir) {
+  /// Opens [dir], detecting the season from its exe (GameApp.exe: S1,
+  /// Minecraft2.exe: S2), or taking [season] when given (its exe must be
+  /// there).
+  factory GameInstall.open(String dir, {GameProfile? season}) {
     final d = Directory(dir);
     if (!d.existsSync()) {
       throw ArgumentError.value(dir, 'dir', 'does not exist');
@@ -25,9 +28,16 @@ class GameInstall {
       for (final e in d.listSync().whereType<File>())
         baseName(e.path).toLowerCase(): e.path,
     };
-    for (final p in GameProfile.all) {
+    for (final p in season == null ? GameProfile.all : [season]) {
       final exe = files[p.exeName.toLowerCase()];
       if (exe != null) return GameInstall._(dir, p, exe);
+    }
+    if (season != null) {
+      throw ArgumentError.value(
+        dir,
+        'dir',
+        'not a ${season.title} install (no ${season.exeName})',
+      );
     }
     throw ArgumentError.value(
       dir,

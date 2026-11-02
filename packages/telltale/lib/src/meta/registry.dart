@@ -1,8 +1,10 @@
+import '../game/profile.dart';
 import '../hash/crc64.dart';
 import 'type_name.dart';
 import 'types/extra_type_names.dart';
 import 'types/member.dart';
 import 'types/s1_types.g.dart';
+import 'types/s2_types.g.dart';
 import 'types/unnamed_types.dart';
 
 const _unblocked = {
@@ -65,6 +67,23 @@ class MetaTypeRegistry {
     typeNames: [...s1TypeNames, ...extraTypeNames],
     unnamed: s1UnnamedTypes,
   );
+
+  /// Season 2's descriptors: TTK's season-2 list, with the versions S2's own
+  /// class tables hold where that list is wrong or silent, and S1's choice
+  /// for ambiguous nested types it doesn't name (tool/gen_meta_types.dart
+  /// `--picks=tool/s2_picks.txt --fallback=...2015...`; S2 survey,
+  /// research/2026-11-02/s2survey). S2 has no unnamed classes.
+  static final MetaTypeRegistry s2 = MetaTypeRegistry(
+    versions: s2TypeVersions,
+    members: s2TypeMembers,
+    typeNames: [...s2TypeNames, ...extraTypeNames],
+  );
+
+  /// The registry for [game]'s season.
+  static MetaTypeRegistry of(GameProfile game) => switch (game.id) {
+    GameId.mcsm1 => s1,
+    GameId.mcsm2 => s2,
+  };
 
   final Map<String, int> _versions;
   final Map<String, List<MemberDesc>> _members;

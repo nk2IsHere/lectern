@@ -2,6 +2,12 @@
 // iMrShadow/TelltaleToolKit (MIT): data/versiondb/global.vdb.json + a per-game list.
 // Usage (from packages/telltale):
 //   dart run tool/gen_meta_types.dart <ttk-dir> <ttk-commit> minecraft-story-mode-2015.vdb.json s1
+//   dart run tool/gen_meta_types.dart <ttk-dir> <ttk-commit> minecraft-story-mode-season-2-2017.vdb.json s2 \
+//     --fallback=minecraft-story-mode-2015.vdb.json --picks=tool/s2_picks.txt
+// --picks: `Type=crchex` lines (or `;`-separated) that choose a version over the
+// season list (the versions the game's own class tables hold, where TTK's
+// season list is wrong or silent). --fallback: another season's list, for
+// ambiguous types this season's list doesn't name (nested ::Sample, Entry...).
 // Data only — no TTK code is used. See docs/superpowers/specs/2026-10-10-slice-converters-design.md (R1).
 import 'dart:convert';
 import 'dart:io';
@@ -68,8 +74,34 @@ const containers = {
   'SArray',
 };
 
-void main(List<String> a) {
+void main(List<String> args) {
+  final a = args.where((x) => !x.startsWith('--')).toList();
+  String? opt(String name) {
+    for (final x in args) {
+      if (x.startsWith('--$name=')) return x.substring(name.length + 3);
+    }
+    return null;
+  }
+
   final ttk = a[0], commit = a[1], seasonFile = a[2], prefix = a[3];
+  final fallbackFile = opt('fallback'), picksFile = opt('picks');
+  Map<String, int> vdb(String file) =>
+      (jsonDecode(File('$ttk/data/versiondb/$file').readAsStringSync()) as Map)
+          .map((k, v) => MapEntry((k as String).replaceAll(' ', ''), v as int));
+  final fallback = fallbackFile == null ? <String, int>{} : vdb(fallbackFile);
+  final picks = <String, int>{
+    if (picksFile != null)
+      for (final kv
+          in File(picksFile)
+              .readAsStringSync()
+              .split(RegExp(r'[;\n]'))
+              .map((e) => e.trim())
+              .where((e) => e.contains('=') && !e.startsWith('#')))
+        kv.split('=')[0].replaceAll(' ', ''): int.parse(
+          kv.split('=')[1],
+          radix: 16,
+        ),
+  };
   final global =
       jsonDecode(File('$ttk/data/versiondb/global.vdb.json').readAsStringSync())
           as List;
@@ -122,11 +154,15 @@ void main(List<String> a) {
       return;
     }
     int crc;
-    if (season.containsKey(t)) {
+    if (picks.containsKey(t) && versions.containsKey(picks[t])) {
+      crc = picks[t]!;
+    } else if (season.containsKey(t)) {
       crc = season[t]!;
     } else if (versions.length == 1 ||
         versions.values.map(sig).toSet().length == 1) {
       crc = versions.keys.first;
+    } else if (fallback.containsKey(t) && versions.containsKey(fallback[t])) {
+      crc = fallback[t]!;
     } else {
       missing.add('$t (ambiguous: ${versions.length} versions)');
       return;
@@ -146,6 +182,7 @@ void main(List<String> a) {
   }
 
   season.keys.forEach(want);
+  picks.keys.forEach(want);
   // Type names are resolved from CRC64 (PropertySet value types, polymorphic classes),
   // so include every spelling the source data knows, not only this season's closure.
   for (final e in global.cast<Map<String, dynamic>>()) {
@@ -161,7 +198,18 @@ void main(List<String> a) {
     ..writeln('// Source data: iMrShadow/TelltaleToolKit @$commit')
     ..writeln(
       '//   data/versiondb/global.vdb.json + data/versiondb/$seasonFile',
-    )
+    );
+  if (fallbackFile != null) {
+    b.writeln(
+      '//   ambiguous types this list lacks: data/versiondb/$fallbackFile',
+    );
+  }
+  if (picksFile != null) {
+    b.writeln(
+      '//   versions from the game\'s class tables: packages/telltale/$picksFile',
+    );
+  }
+  b
     ..writeln(
       '// TelltaleToolKit is MIT licensed, Copyright (c) 2025-2026 Ivan Panayotov;',
     )

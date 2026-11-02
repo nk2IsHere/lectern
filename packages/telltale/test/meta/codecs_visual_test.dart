@@ -107,6 +107,20 @@ void main() {
     expect((back.extra['vertexBuffers'] as List).length, 2);
   });
 
+  test('an S2 D3DMesh version reads as UnsupportedVersionError', () {
+    final m = mesh(flags: 0, idx: Uint8List(0), v0: Uint8List(12));
+    m.fields['mVersion'] = 45;
+    final bytes = (MetaWriter(reg)..write('D3DMesh', m)).takeBytes();
+    expect(
+      () => MetaReader(bytes, reg).read('D3DMesh'),
+      throwsA(
+        isA<UnsupportedVersionError>()
+            .having((e) => e.version, 'version', 45)
+            .having((e) => e.message, 'message', contains('unsupported')),
+      ),
+    );
+  });
+
   test('D3DMesh without index flag stores no index bytes', () {
     final back =
         rt('D3DMesh', mesh(flags: 0, idx: Uint8List(0), v0: Uint8List(12)))

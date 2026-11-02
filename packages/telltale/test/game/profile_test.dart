@@ -14,6 +14,13 @@ void main() {
     expect(diff, [9, 21, 33, 45]);
   });
 
+  test('bySeason names each profile; S1 is the default', () {
+    expect(GameProfile.bySeason('s1'), same(GameProfile.s1));
+    expect(GameProfile.bySeason('S2'), same(GameProfile.s2));
+    expect(GameProfile.defaultSeason, same(GameProfile.s1));
+    expect(() => GameProfile.bySeason('s3'), throwsArgumentError);
+  });
+
   group('GameInstall.open', () {
     late Directory dir;
     setUp(() => dir = Directory.systemTemp.createTempSync('inst'));
@@ -36,6 +43,18 @@ void main() {
       expect(inst.archivePaths().map(baseName), ['a.ttarch2', 'b.ttarch2']);
       expect(inst.resdescPaths().map(baseName), ['_resdesc_50_X.lua']);
       expect(inst.luaPaths(), hasLength(2));
+    });
+
+    test('takes an explicit season when its exe is there', () {
+      File('${dir.path}/Minecraft2.exe').writeAsBytesSync([0]);
+      expect(
+        GameInstall.open(dir.path, season: GameProfile.s2).profile,
+        same(GameProfile.s2),
+      );
+      expect(
+        () => GameInstall.open(dir.path, season: GameProfile.s1),
+        throwsArgumentError,
+      );
     });
 
     test('rejects a directory without a known executable', () {

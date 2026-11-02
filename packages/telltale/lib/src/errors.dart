@@ -29,6 +29,30 @@ class ExeCannotLoadError extends TelltaleFormatError {
   );
 }
 
+/// A class version the reader has no layout for (S2's T3Texture v9 and
+/// D3DMesh v45 until S2a reads them). A [TelltaleFormatError] subtype so
+/// tolerant runs record the file as failed and go on.
+class UnsupportedVersionError extends TelltaleFormatError {
+  UnsupportedVersionError(
+    this.type,
+    this.version,
+    this.supported, {
+    super.source,
+    super.offset,
+  }) : super('$type version $version unsupported (reader: $supported only)');
+
+  /// The class, its version in the file, and what the reader handles.
+  final String type;
+  final Object? version;
+  final String supported;
+
+  @override
+  String toString() => super.toString().replaceFirst(
+    'TelltaleFormatError',
+    'UnsupportedVersionError',
+  );
+}
+
 /// The data could not be read at all (missing file, permission denied, I/O
 /// failure). A [TelltaleFormatError] subtype so tolerant runs record it like
 /// any other unreadable file.

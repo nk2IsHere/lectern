@@ -38,6 +38,22 @@ class GameProfile {
   );
   static const all = [s1, s2];
 
+  /// The season the port assumes when nothing says otherwise.
+  static const defaultSeason = s1;
+
+  /// The profile whose [season] is [name] (`s1`, `s2`); an [ArgumentError]
+  /// names the known ones otherwise.
+  static GameProfile bySeason(String name) {
+    for (final p in all) {
+      if (p.season == name.toLowerCase()) return p;
+    }
+    throw ArgumentError.value(
+      name,
+      'season',
+      'unknown season (known: ${all.map((p) => p.season).join(', ')})',
+    );
+  }
+
   Uint8List get key => Uint8List.fromList([
     for (var i = 0; i < _keyHex.length; i += 2)
       int.parse(_keyHex.substring(i, i + 2), radix: 16),

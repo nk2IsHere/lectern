@@ -31,6 +31,16 @@ class MetaReader {
   Never fail(String msg, [int? at]) =>
       throw TelltaleFormatError(msg, source: source, offset: at ?? pos);
 
+  /// [type]'s [version] has no reader layout here ([supported] says which).
+  Never unsupported(String type, Object? version, String supported) =>
+      throw UnsupportedVersionError(
+        type,
+        version,
+        supported,
+        source: source,
+        offset: pos,
+      );
+
   void need(int n) {
     if (n < 0 || pos + n > bytes.length) {
       fail('unexpected end of data (need $n bytes)');
