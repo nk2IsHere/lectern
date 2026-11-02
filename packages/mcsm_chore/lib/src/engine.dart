@@ -843,6 +843,9 @@ class ChoreEngine {
       problems.add('look-at host ${ai.sceneAgent} has no $host node');
       return false;
     }
+    // A target that named no agent when the chore was instanced never
+    // aims (ChoreInst._lookAtTargetMissing).
+    if (la.targetMissing) return false;
     // The Target Agent goes through the chore's remap (0x826e05), before
     // the camera test (0x826e4c).
     final target = spec.targetAgent.isEmpty

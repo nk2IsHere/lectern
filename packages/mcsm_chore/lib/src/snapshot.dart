@@ -155,14 +155,16 @@ void registerChoreSnap(SnapRegistry reg) {
           ..ref(o.spec)
           ..ref(o.last)
           ..f64(o.xFraction)
-          ..f64(o.yFraction);
+          ..f64(o.yFraction)
+          ..boolean(o.targetMissing);
       },
       read: (r, o) {
         o
           ..spec = r.ref<LookAtSpec?>()
           ..last = r.ref<LookAtSolution?>()
           ..xFraction = r.f64()
-          ..yFraction = r.f64();
+          ..yFraction = r.f64()
+          ..targetMissing = r.boolean();
       },
     )
     ..codec<AxisSource>(

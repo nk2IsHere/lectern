@@ -2002,10 +2002,13 @@ void main() {
   group('look-at resources (Procedural_LookAt, REPORT-lookat §2.3)', () {
     // An additive head clip: +1 at t = 0 → 0 at t = 1 (length 1), played by
     // the X axis chore; the eyes chore holds the look-at (LR ±45).
+    // The target is a slice agent: a look-at whose target names no agent
+    // when its chore plays never aims (see 'a target missing at the play').
     void setUpLookAt({
       String host = 'head',
       bool rotateHost = false,
       bool privateNode = true,
+      String target = 'Reuben',
     }) {
       fx.clip(
         'look',
@@ -2051,7 +2054,7 @@ void main() {
               resLength: 1,
               priority: 2,
               props: [
-                prop('Target Agent', 'String', 'T'),
+                prop('Target Agent', 'String', target),
                 prop('Host Agent Node', 'String', host),
                 prop('Maximum Per Second Angle Increment', 'float', 0.0),
                 prop('Rotate Host Node', 'bool', rotateHost),
@@ -2106,18 +2109,40 @@ void main() {
     // through the chore's remap (0x826e05), as the eyes chores' generic
     // targets become the owner's look-at target.
     test('the look-at target resolves through the play remap', () {
-      setUpLookAt();
+      setUpLookAt(target: 'T');
       final targets = <String>[];
       final e = engine()
         ..lookAtInput = (_, spec) {
           targets.add(spec.targetAgent);
           return Vector3(1, 0, 1);
         };
-      e.play('eyes.chore', priority: 100, remap: {'T': 'T2'});
+      e.play('eyes.chore', priority: 100, remap: {'T': 'Reuben'});
       e.advance(1 / 30);
       e.evaluate();
-      expect(targets.toSet(), {'T2'});
+      expect(targets.toSet(), {'Reuben'});
     });
+
+    // ORACLE 2026-11-02 (ep107d, Ep107 Town Excavated Dawn): a look-at whose
+    // remapped target names no agent when its chore plays stays inert for
+    // the controller's life, even when the world can answer for that name.
+    test(
+      'a target missing at the play never aims, whatever the world says',
+      () {
+        setUpLookAt(target: 'T');
+        final asked = <String>[];
+        final e = engine()
+          ..lookAtInput = (_, spec) {
+            asked.add(spec.targetAgent);
+            return Vector3(1, 0, 1);
+          };
+        final s = playTo(e, 'eyes.chore', 0.2)['Jesse']!;
+        expect(asked, isEmpty);
+        expect(e.lookAtSolutions['Jesse'], isNull);
+        // Never solved, the axis chore adds nothing to the head.
+        expect(headDelta(s), closeTo(0, 1e-9));
+        expect(e.problems.where((p) => p.contains('look-at target')), isEmpty);
+      },
+    );
 
     test('a missing target keeps the last axis times (Review Focus 1)', () {
       setUpLookAt();
@@ -2155,7 +2180,7 @@ void main() {
       final e = engine()..lookAtInput = (_, _) => null;
       playTo(e, 'eyes.chore', 0.2);
       expect(
-        e.problems.where((p) => p.contains('look-at target T')),
+        e.problems.where((p) => p.contains('look-at target Reuben')),
         hasLength(1),
       );
     });

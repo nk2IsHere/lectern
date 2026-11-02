@@ -389,7 +389,31 @@ class ChoreInst {
     }
 
     final x = axis('X Axis Chore'), y = axis('Y Axis Chore');
-    return LookAtAxes(x, y, inst(x), inst(y));
+    return LookAtAxes(x, y, inst(x), inst(y))
+      ..targetMissing = _lookAtTargetMissing(r);
+  }
+
+  /// Whether [r]'s `Target Agent`, through this chore's remap, names no
+  /// agent now, as the chore is instanced. Such a look-at never aims for as
+  /// long as its controller lives, even once the target exists [ORACLE
+  /// 2026-11-02, Wine oracle, ep107d: Ep107 Town Excavated Dawn, natural
+  /// scene start. Townsperson03's WalkAnimator eyes chore plays at its
+  /// setup with the remap `obj_lookAtGenericMaleBadlands` →
+  /// `obj_lookAtTownsperson02` and drives Townsperson02; that target is
+  /// made only later, in Townsperson02's setup. Moving the target ±1.2 m
+  /// leaves Townsperson02's head bone equal to 1e-6, while Townsperson03's
+  /// head (its target there at its play) turns ±80°; after the harness
+  /// plays Townsperson03's eyes chore again, Townsperson02's head follows
+  /// the target. data/evidence/ep107d/oracle/L-*.json]. The camera (`cam`)
+  /// and an empty target (the module default) are not names.
+  bool _lookAtTargetMissing(ResourceData r) {
+    final p = r.properties;
+    final own = p['Target Agent'] ?? p[symbolOf('Target Agent')];
+    if (own is! String || own.isEmpty) return false;
+    final name = resolveAgent(own);
+    if (name.isEmpty || name == 'cam') return false;
+    final lookup = _lookup;
+    return lookup != null && lookup(name) == null;
   }
 
   /// Chore `AddToChoreInst` (0x6ede50): a new nested instance per (agent,
@@ -453,4 +477,8 @@ class LookAtAxes {
 
   /// Axis anim times (for anims rather than chores), as fractions of length.
   double xFraction = 0.5, yFraction = 0.5;
+
+  /// The target named no agent when the chore was instanced: the look-at
+  /// never solves ([ChoreInst._lookAtTargetMissing]).
+  bool targetMissing = false;
 }
