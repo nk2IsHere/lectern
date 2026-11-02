@@ -15,6 +15,6 @@ Agent s2h1 on `fix-s2h1`; roadmap row S2h ([decision-s2-roadmap](decision-s2-roa
   - adv_rivalTown is lit (its sun), and `RenderEnlighten(false)` visibly removes the bounce there.
   - After a Lua property change, the bounce converges in about 5 frames.
 
-**Next:** E1 (slice + Rust loader) → E2 input lighting → E3 solver (XL) → E4 probes → E5 runtime → E6 look (with S2d). Acceptance moves from Outskirts (zero) to Rival Town and the moving-light scenes; byte-equal stage tests against the gdb dumps.
+**Next:** E1 (slice + Rust loader) → E2 input lighting → E3 solver (XL) → E4 probes → E5 runtime → E6 look (with S2d). Acceptance moves from Outskirts (zero) to Rival Town and the moving-light scenes; stage tests against the gdb dumps within tolerance, plain float maths (no SSE-approximation emulation, [[feedback-middleware-math]]).
 
 **How to apply:** start E1 from the spec. Get the files with `dart run tools/mcsm/bin/mcsm.dart extract s2 --glob='*.enl' --out=<dir>` (about 5 s; the extracted copies were deleted) and run `python3 -I research/2026-11-02/s2h1/enl_reader.py <dir>`. Reuse `oracle/hold.sh` (hold the S2 slot), `s2gdb.sh` and `gdb/seq.gdb` for new dumps. Never put gdb breakpoints on worker threads.

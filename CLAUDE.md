@@ -31,6 +31,7 @@ Project memory lives in this repo, not in the per-user Claude memory dir. Put ea
 - [Feedback: commit own paths](docs/memory/feedback-commit-own-paths.md): `git commit -- <paths>` only; the user stages their own edits in this tree
 - [Feedback: no skipped bugs](docs/memory/feedback-no-skipped-bugs.md): every reported bug is fixed or proven faithful with exe evidence; leftovers go straight back to an agent, never "should I schedule it?"
 - [Feedback: stop residual chains](docs/memory/feedback-stop-residual-chains.md): small differences agents find only by frame comparison go on docs/known-differences.md, not to a new agent; no follow-up chains on residuals nobody reported
+- [Feedback: middleware maths](docs/memory/feedback-middleware-math.md): Enlighten and similar SDK numerics use plain float maths within tolerance; never emulate rcpps/rsqrtps or CPU-vendor bit patterns
 - [Feedback: don't interrupt agents](docs/memory/feedback-dont-interrupt-agents.md): no status/measurement requests mid-implementation; reports at the end; pass user concerns on as goals, not report tasks
 - [Decision: mod/patch list](docs/memory/decision-mod-patch-list.md): shipped-game behaviour the user wants changed later goes in docs/mods/README.md; the port stays faithful by default
 - [Feedback: use clean-work.sh](docs/memory/feedback-use-clean-work.md): free disk with tools/toolchain/clean-work.sh (it keeps .in-use dirs), not by hand

@@ -54,7 +54,7 @@ Not goals: a precompute (baking new `.enl` data). Without one, geometry edited i
   - f32, in the exe's operation order where the trace shows it.
   - No FMA contraction; the `libm` crate for any transcendental ([decision-portable-float](../../memory/decision-portable-float.md)).
   - Denormals flushed to zero in software where the kernels need it (FTZ/DAZ is set around the solve, 0x140b17299).
-  - If the kernels use approximate SSE instructions (`rcpps`/`rsqrtps`, whose results differ between CPU vendors), emulate one reference table in software and record which one.
+  - **No emulation of approximate SSE instructions** (`rcpps`/`rsqrtps`) or other CPU-specific bit patterns: plain IEEE float maths (division, `sqrt`) is the model (user, 2026-11-02, [feedback-middleware-math](../../memory/feedback-middleware-math.md)).
 - `unsafe` only at the FFI edge; the solve allocates nothing per frame. Buffers are sized at system load from the exe's Calc*Size functions.
 
 ### R2. Data flow: slice → loader → per-frame solve → look
@@ -141,8 +141,8 @@ Phases E2–E4 extend the dumps:
 | Test | What | Pass |
 |---|---|---|
 | T1 load | Rust loader on all 30 `.enl` | every field equals `enl_reader.py`; the exe's validators pass |
-| T2 stages | each stage fed the exe's inputs of the same frame: lights + visibility → input lighting (incl. bounce from frame N−1); input lighting of the system and its dependencies → output RGBM; output → bounce | **byte-equal** to the exe's dumps, in `adv_rivalTown` (lit), `adv_beaconTownOutskirts` (zero; and the 10-frame convergence after `light_ENV_D_Key`'s Enlighten Intensity is set to 1, `data/evidence/s2h1/oracle/gdb6`) and one probe-set scene (adv_caveWonders) |
-| T3 chain | the whole per-frame chain from scene load with our own gather and visibility | outputs byte-equal over a dumped sequence (≥ 30 frames) in the T2 scenes and one moving-light scene (a carried torch or adv_underneathTower's lightning) |
+| T2 stages | each stage fed the exe's inputs of the same frame: lights + visibility → input lighting (incl. bounce from frame N−1); input lighting of the system and its dependencies → output RGBM; output → bounce | **within tolerance** of the exe's dumps (plain float maths; RGBM outputs within a few 8-bit levels, no structural differences), in `adv_rivalTown` (lit), `adv_beaconTownOutskirts` (zero; and the 10-frame convergence after `light_ENV_D_Key`'s Enlighten Intensity is set to 1, `data/evidence/s2h1/oracle/gdb6`) and one probe-set scene (adv_caveWonders) |
+| T3 chain | the whole per-frame chain from scene load with our own gather and visibility | outputs within the same tolerance over a dumped sequence (≥ 30 frames) in the T2 scenes and one moving-light scene (a carried torch or adv_underneathTower's lightning) |
 | T4 frames | the S2 look with Enlighten (needs S2d) | D1-standard registration against oracle frames, and our Enlighten on/off difference image against the exe's (`RenderEnlighten(false)`, e.g. `s2/frames/s6/sbs_rivaltown_on_off_diff.png`), in Rival Town and adv_caveWonders; Outskirts' frames equal with Enlighten on and off, as in the exe |
 | T5 cost | the largest scenes' solve on the M2 Pro | fits the 60 fps target ([goal-60fps](../../memory/goal-60fps.md)) off the UI thread: under 4 ms of worker time per frame |
 
@@ -159,11 +159,11 @@ The roadmap's acceptance row named beaconTownOutskirts "lit as the oracle, inclu
 | **E5 runtime** | per-frame scheduling on Rust threads, frame alignment with the exe (light toggled at frame k → first capture showing it), `RenderEnlighten` binding, texture upload, T5 | M |
 | **E6 look + sweep** | with S2d: shader sampling (`Sampler_sEnlightenMap`, `sEnlightenUVTransform`, `sLightEnvEnlightenIntensity`), T4 in Ep201, then T2/T3 over all 30 scenes as their episodes are sliced | M |
 
-Order: E1 → E2 → E3 → E4. E5 can start after E3's first byte-equal output, and E6 waits for S2d's material shaders. Total XL, as in the roadmap.
+Order: E1 → E2 → E3 → E4. E5 can start after E3's first output within tolerance, and E6 waits for S2d's material shaders. Total XL, as in the roadmap.
 
 ## Risks and open questions (technical, for the phases)
 
-1. **Approximate SSE instructions** in the kernels: if `rcpps`/`rsqrtps` are used, the exe itself differs by CPU vendor. The oracle's Ryzen is then the reference, emulated in software (E3).
+1. **Approximate SSE instructions** in the kernels: settled by the user (2026-11-02) — not emulated; plain float maths, matched within tolerance ([feedback-middleware-math](../../memory/feedback-middleware-math.md)).
 2. **Frame alignment:** whether a frame renders its own solve. The update maps the texture for the same frame's jobs, but the render thread's wait on the jobs is not traced (E5).
 3. **Duster visibility exactness** depends on shadow maps matching the exe's (S2d). Until then T3 uses fed-in visibility for shadowed lights.
 4. **The four system name Symbols** are not resolved to strings. They need not be: meshes carry the same Symbols.
