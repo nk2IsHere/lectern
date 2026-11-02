@@ -4,8 +4,9 @@ part of 'look_binding.dart';
 extension _LookConstants on LookBinding {
   /// The texture a set draws: its instance's `<stem> - Texture` key when a
   /// chore set it, else the Shader* override, else its own. Both writers
-  /// end in the same callback (0x6a4790 → 0x6a0870), last one wins; a set
-  /// key winning covers S1's data (INFERRED).
+  /// end in the same callback, so the last one wins; a set key winning
+  /// covers S1's data [INF] (formats/telltale/visual/materials.md "Visible,
+  /// Texture and Light Color Diffuse keys").
   static String? _textureFor(AgentLook look, _Draw d) =>
       look.textureKey(d.tt.diffuseTexture) ??
       look.textureKey(d.tt.diffuseFile) ??
@@ -45,14 +46,12 @@ extension _LookConstants on LookBinding {
   /// The draw's blend for alpha [mode]. An opaque draw goes on the alpha
   /// path (alpha 1, the one flutter_scene pass sorted by Render Layer and
   /// depth, whose blend material writes alpha 1 without VAR_ALPHA) when the
-  /// exe draws it in Main_Alpha ([drawsOnAlphaPath], draw builder
-  /// 0x6a2005: a mode other than 0/3 before the demotion of modes 1–3, or
-  /// the agent's alpha-path flag [AgentLook.alphaPath]: Render Constant
-  /// Alpha set, or Force As Alpha), or with `Render Depth Test` false (the
-  /// pass that draws a material with its own depth test). Ep102's Next
-  /// Time On fill (layer 1) at Constant Alpha 1 hides the layer-0 logo; the
-  /// Ep103 Witherstorm (Force As Alpha, layer −2) covers the clouds
-  /// (layer −5) [ORACLE 2026-10-24].
+  /// exe draws it in Main_Alpha ([drawsOnAlphaPath]: a mode other than 0/3
+  /// before the demotion of modes 1–3, or the agent's alpha-path flag
+  /// [AgentLook.alphaPath]), or with `Render Depth Test` false (the pass
+  /// that draws a material with its own depth test). See formats/telltale/
+  /// visual/materials.md "The alpha-path flag" [ORACLE ep102 ui_nextTimeOn;
+  /// ORACLE ep103 cs_thePerfectWitherstorm_10].
   static DrawBlend _kindOf(TtMaterial tt, int mode, AgentLook look) {
     final k = drawBlendOf(mode);
     if (k != DrawBlend.opaque) return k;
@@ -142,7 +141,7 @@ extension _LookConstants on LookBinding {
       emissiveKey,
     );
     final c = spec.color;
-    // A specular variant lights per pixel, skinned or not (S2 §2); so does
+    // A specular variant lights per pixel, skinned or not; so does
     // BUMP_TEXTURE (ps 295: the lights take the bumped normal).
     if (specOn || tt.normalMap != null) m['mode']!.y = 1;
     m['aux'] = surfaceMapParams(tt);

@@ -60,20 +60,17 @@ class AgentBody {
 }
 
 /// Every agent's render items and the box the exe bounds it by: skinned —
-/// its bone-palette spheres under the current pose (0x6a8910 → 0x69dac0,
-/// research/2026-10-10/sp3e3/REPORT-caster-bounds.md Q1); rigid — the union
-/// of its meshes' stored boxes. TtShadows fits its maps to it ([corners]).
+/// its bone-palette spheres under the current pose; rigid — the union of its
+/// meshes' stored boxes (formats/telltale/visual/shadows.md "View
+/// culling"). TtShadows fits its maps to it ([corners]).
 ///
-/// [outside] lets a pass skip a skinned agent wholly outside its frustum:
-/// flutter_scene can't bound a posed skinned mesh (unculledSkinned), so it
-/// draws them all. That test uses its own box, not the exe's: the palette
-/// spheres don't hold every vertex weighted to their bone ([LOCAL]: up to
-/// 0.29 out in the S1 rigs), so culling by them could drop pixels. The cull
-/// box is exact and conservative instead: each skinned mesh's per-joint
-/// vertex boxes ([SkinnedMeshBounds]) placed by the joints' current world
-/// transforms, plus a margin for float rounding. A linear-blend vertex lies
-/// in their hull, so an agent outside the frustum by that box draws nothing
-/// there: skipping it changes no pixel.
+/// [outside] lets a pass skip a skinned agent wholly outside its frustum
+/// (flutter_scene can't bound a posed skinned mesh). The palette spheres
+/// don't hold every vertex, so that test uses an exact, conservative box
+/// instead: each skinned mesh's per-joint vertex boxes
+/// ([SkinnedMeshBounds]) placed by the joints' current world transforms,
+/// plus a margin for float rounding. Skipping an agent outside it changes
+/// no pixel.
 class AgentBounds {
   AgentBounds(
     Iterable<(String, Node, List<MeshBounds>)> agents, {
@@ -102,8 +99,7 @@ class AgentBounds {
   /// outline hulls, pushed out in clip space): false keeps the item drawn.
   final bool Function(RenderItem item)? _cullable;
 
-  /// The agent's render scale (Render Axis × Global Scale, sp3e3 Q1); 1 when
-  /// null.
+  /// The agent's render scale (Render Axis × Global Scale); 1 when null.
   final Vector3 Function(String agent)? scaleOf;
 
   /// Whether [b]'s transform (with its render scale) was degenerate this
@@ -139,7 +135,7 @@ class AgentBounds {
 
   static final _f = Matrix4.diagonal3Values(1, 1, -1);
 
-  /// [b]'s box corners in the Telltale frame (sp3e3 Q1) this frame:
+  /// [b]'s box corners in the Telltale frame this frame:
   /// skinned — every palette sphere with vertices through its bone's
   /// skinning matrix in the agent's root space, hidden meshes included; rigid
   /// (or no palette contributed) — the union of the stored mBoundingBoxes;
@@ -234,11 +230,11 @@ class AgentBounds {
   }
 
   /// [b]'s receiver sphere this frame in the Telltale frame (centre,
-  /// radius), or null when it has no meshes: its meshes' spheres merged as
-  /// 0x69c080 merges them (0x999ff0), placed as 0x69dd00 places it (the
-  /// node's rotation and translation; neither the node's nor the render
-  /// scale). A mesh sliced before fx4 has no stored sphere: its box's centre
-  /// and half diagonal stand in.
+  /// radius), or null when it has no meshes: its meshes' spheres merged and
+  /// placed by the node's rotation and translation, without the node's or
+  /// the render scale (formats/telltale/visual/shadows.md "Receivers mark
+  /// cells"). A mesh sliced without a stored sphere uses its box's centre
+  /// and half diagonal.
   (Vector3, double)? receiverSphere(AgentBody b) {
     Vector3? c;
     var r = 0.0;
@@ -272,9 +268,9 @@ class AgentBounds {
     return (Vector3(p.x, p.y, -p.z), r);
   }
 
-  /// 0x999ff0: sphere a merged with sphere b. A zero radius takes b; a
-  /// sphere holding the other (× 1.0001) wins; else the smallest sphere
-  /// holding both.
+  /// The exe's sphere union (formats/telltale/visual/shading.md "The
+  /// object's light sphere"): a zero radius takes b; a sphere holding the
+  /// other (× 1.0001) wins; else the smallest sphere holding both.
   static (Vector3, double) mergeSpheres(
     Vector3 ac,
     double ar,
@@ -346,19 +342,13 @@ class AgentBounds {
     return b._out;
   }
 
-  /// The exe's view test of a render object's box (0x6aa970 at
-  /// 0x6ac309–0x6ac437): the stored, unposed mesh box (+0x2f4..+0x308) in
-  /// the agent's own frame, without its render scale, culls the object when
-  /// all eight corners lie outside one frustum plane. So an agent drawn
-  /// bigger than its meshes (Render Global Scale) or posed away from them
-  /// can vanish at the frame's edge while some of it would show: World
-  /// Chicken Zombie's chickens (scale 2.2) are culled when their unscaled
-  /// boxes sink below the frame [ORACLE 2026-11-02, Wine, ep108a: Chicken38
-  /// placed under the camera at y −0.3 with scale 2.2 or 6 draws nothing,
-  /// at y 0.13 it fills the frame], so Chicken38 running past the camera in
-  /// `auto_acted_4` at 13.33 s is never drawn (run 20261101-195923
-  /// dump 25). The port's own exact box only ever skipped what wouldn't
-  /// show. [EXE; ORACLE]
+  /// The exe's view test of a render object's box: the stored, unposed mesh
+  /// box (+0x2f4..+0x308) in the agent's own frame, without its render
+  /// scale, culls the object when all eight corners lie outside one frustum
+  /// plane. So an agent drawn bigger than its meshes or posed away from
+  /// them can vanish at the frame's edge while some of it would show
+  /// (formats/telltale/visual/shadows.md "The view test is the unposed mesh
+  /// box without the render scale") [ORACLE ep108 WorldChickenZombie].
   bool exeBoxOutside(AgentBody b, Frustum frustum) {
     if (b.meshes.isEmpty) return false;
     final mn = _ebMin..setFrom(b.meshes.first.min);

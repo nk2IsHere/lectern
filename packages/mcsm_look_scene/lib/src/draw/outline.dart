@@ -3,8 +3,8 @@ import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
-/// S1's outline material (SceneToonOutline2, research/2026-10-11/sp3g/
-/// REPORT-outline.txt §2.6): single-sided sets cull front faces (the
+/// S1's outline material (SceneToonOutline2, formats/telltale/visual/
+/// post.md "Toon outline"): single-sided sets cull front faces (the
 /// inverted hull), double-sided ones (flag 0x10) cull nothing, alpha-blend
 /// sets draw with the translucent meshes without depth write.
 Future<PreprocessedMaterial> loadTtOutline({
@@ -19,8 +19,8 @@ Future<PreprocessedMaterial> loadTtOutline({
   package: 'mcsm_look_scene',
 );
 
-/// BufferOutline into [m] (§2.3): the silhouette and invert colours and
-/// (MinZ, MaxZ, k = size·0.5·0.05); [drawn] is the draw condition (§2.2),
+/// BufferOutline into [m]: the silhouette and invert colours and
+/// (MinZ, MaxZ, k = size·0.5·0.05); [drawn] is the draw condition,
 /// [alphaTest] the ALPHA_TEST variant.
 void setOutlineBuffer(
   PreprocessedMaterial m,

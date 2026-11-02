@@ -24,7 +24,7 @@ TextFont _font() => TextFont(
   },
 );
 
-/// `TextGetExtents` (0x732f00 → 0x6d2670): the laid-out box R+0xc4..0xd0 ×
+/// `TextGetExtents`: the laid-out box R+0xc4..0xd0 ×
 /// (Non-Proportional · Text Scale), / Pixels Per World Unit for WorldXYZ.
 void main() {
   Text2Params params(Map<String, Object?> keys) =>

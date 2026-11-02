@@ -1,7 +1,8 @@
 import 'package:vector_math/vector_math.dart';
 
 /// How GameApp.exe treats a light type when it gathers lights for an object
-/// (research/2026-10-10/sp3e/REPORT-look-re.md §3.1).
+/// (formats/telltale/visual/shading.md "Light selection per object and
+/// light group").
 enum LightKind {
   /// Type 0: folded into SH, never a slot.
   directional,
@@ -20,7 +21,7 @@ enum LightKind {
 
   /// Any other type (5 Gobo Shadows, 6 Gobo Color, 10…): not gathered.
   /// Types 5 and 6 are projectors drawn by their own deferred pass instead
-  /// (0x682e90 → 0x682100 / 0x682760; `gobo.dart`).
+  /// (`gobo.dart`; formats/telltale/visual/shadows.md "Dispatch").
   ignored,
 }
 
@@ -70,10 +71,11 @@ class TtLight {
       maxDistance,
       wrap,
       toonPriority,
-      /// Light Shadow Bias (world units along the light, S2 §1a).
+      /// Light Shadow Bias (world units along the light).
       shadowBias,
       /// Light Shadow Max Distance (+0xf0): how far from the camera a type-9
-      /// light's cascades reach (0x6819bf → 0x681250).
+      /// light's cascades reach (formats/telltale/visual/shadows.md
+      /// "Splits").
       shadowMaxDistance;
 
   /// Light Shadow Cascades (+0xf8, its setter clamps to 1..10): a type-9
@@ -87,7 +89,7 @@ class TtLight {
   String? spotTexture;
 
   /// `Light Spot Outer Radius`: the projector's full field of view in
-  /// degrees (light +0x64; 0x682760 × π/180 → the perspective's fovY).
+  /// degrees (light +0x64; × π/180 is the perspective's fovY).
   double spotOuterRadius;
 
   /// `Light Spot Alpha` (+0x68): the projected colour's alpha.
@@ -108,7 +110,7 @@ class TtLight {
   Quaternion rotation = Quaternion.identity();
 
   /// The light's local +Z in the world: the direction toward the light for a
-  /// directional light (0x6bc750).
+  /// directional light (formats/telltale/visual/shading.md "Light frames").
   Vector3 direction = Vector3(0, 0, 1);
 
   LightKind get kind => switch (type) {
@@ -121,7 +123,7 @@ class TtLight {
   };
 
   /// `rgb = (dark + (colour − dark)·dimmer)·intensity`, `a = colour
-  /// correction` (0x6bc670).
+  /// correction` (formats/telltale/visual/shading.md "Light frames").
   Vector4 get finalColor {
     final c = color, d = colorDark;
     final k = _finalKey;
@@ -159,7 +161,8 @@ class TtLight {
   static bool _same(double a, double b) =>
       a == b && (a != 0 || a.isNegative == b.isNegative);
 
-  /// The selection brightness B on the raw colour (0x6b8ee0).
+  /// The selection brightness B on the raw colour (formats/telltale/visual/
+  /// shading.md "Light selection per object and light group").
   double get selectionBrightness =>
       (0.30 * color.x + 0.59 * color.y + 0.11 * color.z) * intensity * dimmer;
 
@@ -173,13 +176,15 @@ class TtLight {
     return (minDistance: 1 + minDistance / r, invDelta: -1 / r);
   }
 
-  /// sLightWrapAroundA/B: `diff = sat(N·L·a + b)`; w ≥ −0.999999 (0x6bce70).
+  /// sLightWrapAroundA/B: `diff = sat(N·L·a + b)`; w ≥ −0.999999
+  /// (formats/telltale/visual/shading.md "Light Wrap Around is clamped").
   ({double a, double b}) get wrapAround {
     final w = wrap < -0.999999 ? -0.999999 : wrap;
     return (a: 1 / (1 + w), b: w / (1 + w));
   }
 
-  /// sLightPosition: types 0, 3, 9 sit at `direction × 1000` (0x6bcee0).
+  /// sLightPosition: types 0, 3, 9 sit at `direction × 1000`
+  /// (formats/telltale/visual/shading.md "Light frames").
   Vector3 get bufferPosition => switch (type) {
     0 || 3 || 9 => direction * 1000,
     _ => position.clone(),

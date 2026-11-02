@@ -1,10 +1,8 @@
 #version 460 core
 
-// S1's FX_OcclusionFilter (effect 33, post pass 22, run in place on RT10
-// "Occlusion" right after the apply passes [EXE 0x4857d8..0x485809]), one
-// direction: ps 5556 (horizontal; pass 0) or ps 5557 (vertical; pass 1, which
-// reads pass 0's output). FX Sharp Shadows Enabled (VAR_SHARP_SHADOWS, ps
-// 5558/5559: taps at ±1, ±2 steps) is false in every Ep101 scene.
+// S1's FX_OcclusionFilter (formats/telltale/visual/shadows.md
+// "FX_OcclusionFilter"), one direction: ps 5556 (horizontal) or ps 5557
+// (vertical, reading the first pass's output). VAR_SHARP_SHADOWS is off.
 //   step = min(1 pixel, sCameraFilterSize / centreDepth),
 //          sCameraFilterSize = 1/(800·sCameraParams·far): 1/800 world unit;
 //   taps at ±3 and ±6 steps (LINEAR, CLAMP), weight

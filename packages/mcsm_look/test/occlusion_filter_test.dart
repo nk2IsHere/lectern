@@ -41,7 +41,8 @@ void main() {
 
     test('tap step: min(1 pixel, 1/800 world unit at the pixel\'s depth)', () {
       // FilterSize = 1/(800·CameraParams·far), CameraParams = 2/P00
-      // (0x67c11f..0x67c142); the step in pixels is min(1, W·P00/(1600·z)).
+      // (BufferCamera floats 38/39); the step in pixels is
+      // min(1, W·P00/(1600·z)).
       const w = 1920.0, p00 = 1.5, far = 600.0;
       final k = occlusionFilterScale(w, p00, far);
       expect(occlusionFilterStepPixels(k, 1.0 / far), 1);

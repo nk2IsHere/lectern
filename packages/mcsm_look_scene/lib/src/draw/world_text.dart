@@ -7,8 +7,8 @@ import 'package:mcsm_look/mcsm_look.dart';
 import 'package:vector_math/vector_math.dart';
 import 'shared_targets.dart';
 
-/// A world-space Text2 (WorldXYZ) on the GPU (research/2026-10-13/
-/// REPORT-text2-render.md §4–5): per font page a shadow mesh and a glyph
+/// A world-space Text2 (WorldXYZ) on the GPU (formats/telltale/visual/text.md
+/// "WorldXYZ text (orientation 2)"): per font page a shadow mesh and a glyph
 /// mesh, rebuilt from the layout's quads through the text's model matrix
 /// (layout pixels → the Telltale world) and mirrored into flutter_scene's
 /// frame. All shadows draw before all glyphs.
@@ -27,8 +27,8 @@ class WorldTextDraw {
 
   final String name;
 
-  /// Screen orientation (0): drawn with no z-test (REPORT-text2-render
-  /// §2.4), on a plane the caller keeps parallel to the image plane.
+  /// Screen orientation (0): drawn with no z-test, on a plane the caller
+  /// keeps parallel to the image plane.
   final bool screen;
 
   /// The PNG of font page i (the text's font).
@@ -46,7 +46,7 @@ class WorldTextDraw {
   _BoxMesh? _box;
 
   /// The text's Render Layer: Text2 sorts after the alpha meshes of its
-  /// layer (key kind 2 · layer · n = 0xfff, REPORT-ui-traces (c)); the box,
+  /// layer (key kind 2 · layer · n = 0xfff); the box,
   /// the shadow and the glyphs keep their order within it.
   int get layer => _layer;
   int _layer = 0;
@@ -111,11 +111,11 @@ class WorldTextDraw {
   }
 
   /// This frame's visibility, exposure and Alpha Multiply, and Text Double
-  /// Sided: the exe's Text2 render state culls back faces unless Double
-  /// Sided (CULL = !Double Sided, 0x6d47d9–0x6d484c), so a WorldXYZ text is
-  /// drawn only from its agent's local +Z side (where it reads correctly);
-  /// from behind, mirrored, nothing (Ep106's opening credits from the free
-  /// run's cameras). Screen texts face the camera and keep no culling.
+  /// Sided: the exe's Text2 render state culls back faces unless Double Sided
+  /// (formats/telltale/visual/text.md "Culling"), so a WorldXYZ text is drawn
+  /// only from its agent's local +Z side (where it reads correctly); from
+  /// behind, mirrored, nothing (Ep106's opening credits from the free run's
+  /// cameras). Screen texts face the camera and keep no culling.
   void update({
     required bool visible,
     required double exposure,
@@ -241,9 +241,8 @@ class _PageMesh {
   }
 }
 
-/// The Text Background box mesh (0x9be8e0): 12 vertices, 14 triangles,
-/// drawn before the text's shadows and glyphs (sub-order 0, REPORT-ui-traces
-/// (a)).
+/// The Text Background box mesh: 12 vertices, 14 triangles, drawn before
+/// the text's shadows and glyphs (sub-order 0).
 class _BoxMesh {
   _BoxMesh(this.node, this.geometry, this.material);
 

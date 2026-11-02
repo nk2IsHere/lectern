@@ -1,6 +1,6 @@
-// mcsm SP3e: MCSM S1's "Mesh" effect (NormalMap3Lights.fx) as GameApp.exe draws it
-// (research/2026-10-10/sp3e/REPORT-look-re.md §2.4, §2.5): one material for the
-// lightmapped, per-vertex-lit and skinned (per-pixel) families; parameters are the
+// S1's "Mesh" effect (NormalMap3Lights.fx) as GameApp.exe draws it
+// (formats/telltale/visual/shading.md "The Mesh effect's lighting"): one material
+// for the lightmapped, per-vertex-lit and skinned (per-pixel) families; parameters are the
 // exe's BufferLights/BufferMaterial/BufferScene values, filled by mcsm_look.
 material {
   name: "TtMesh",
@@ -61,7 +61,7 @@ material {
     { type: vec4, name: spec, default: [1, 0, 0, 0] },
     // rgb: sat(sMaterialSpecularColor·0.765625 − 0.015625)
     { type: vec4, name: spec_color, default: [0, 0, 0, 0] },
-    // Environment and normal maps (docs/formats/visual.md): x: 1 = ENV_TEXTURE,
+    // Environment and normal maps (formats/telltale/visual/shading.md): x: 1 = ENV_TEXTURE,
     // y: 1 = BUMP_TEXTURE, z: sMaterialBumpDepth (mfBumpHeight × 2.6)
     { type: vec4, name: aux, default: [0, 0, 0, 0] },
     // DETAIL_TEXTURE (the Ep105–108 packs, e.g. Shaders106 ps 842): the
@@ -71,10 +71,10 @@ material {
     { type: vec4, name: detail_xform, default: [1, 0, 0, 1] },
     { type: vec4, name: detail_move, default: [0, 0, 0, 0] },
     // The diffuse texture matrix's 2×2 when its Rotate or Shear keys are set
-    // (0x67c620: u' = u·x + v·z, v' = u·y + v·w, before uv_xform; else identity).
+    // (u' = u·x + v·z, v' = u·y + v·w, before uv_xform; else identity).
     { type: vec4, name: uv_rot, default: [1, 0, 0, 1] },
-    // Shadow receiving (opaque only; research/2026-10-10/sp3e2/REPORT-shadows-specular.md §1c,
-    // research/2026-10-10/sp3e3/REPORT-caster-bounds.md Q3/Q4).
+    // Shadow receiving (opaque only; formats/telltale/visual/shadows.md
+    // "Receivers").
     // x: casters drawn this frame, y: 1 = receives the shadow light, z: its Light Intensity,
     // w: Receive Shadows Doublesided (the G-buffer's g.z)
     { type: vec4, name: shadow, default: [0, 0, 0, 0] },

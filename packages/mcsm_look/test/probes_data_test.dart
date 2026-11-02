@@ -8,8 +8,8 @@ import 'package:vector_math/vector_math.dart';
 import 'support/slice.dart';
 
 void main() {
-  // Goldens: research/2026-10-10/sp3e/probe/probe.py sample on the slice's
-  // probe (the Ep101-mounted file; ledger Task 1).
+  // Goldens: an independent Python probe walk sampled on the slice's probe
+  // (the Ep101-mounted file).
   test('Jesse\'s rest-pose head samples cell 790 like probe.py; LightEnv at '
       '0.3 / saturation 4', () {
     final ps = ProbeSet.load(slicePath, 'adv_forestTreehouse.probe')!;

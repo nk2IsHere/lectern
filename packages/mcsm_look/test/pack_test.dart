@@ -81,8 +81,7 @@ void materialParamsTests() {
     expect(p['misc']!.z, 1); // the override turns fog on for this agent
     expect(p['fog_params']!.x, 2);
     expect(p['fog_params']!.y, closeTo(1 / 4, 1e-9));
-    // The override differs from the scene: the mesh's own colour
-    // (0x6ac608).
+    // The override differs from the scene: the mesh's own colour.
     expect(p['fog_color']!.x, closeTo(0.69, 1e-6));
     expect(p['fog_color']!.w, 1);
   });
@@ -255,7 +254,7 @@ void materialParamsTests() {
     expect(params(keyed, 'other.d3dtx')['uv_xform'], Vector4(1, 1, 0, 0));
     expect(params(keyed, null)['uv_xform'], Vector4(1, 1, 0, 0));
     // Scale Origin U/V (default 0): the texture matrix scales about it
-    // (0x67c620: T(−o)·S·T(o), then + Move), so uv' = (uv − o)·s + o + m.
+    // (T(−o)·S·T(o), then + Move), so uv' = (uv − o)·s + o + m.
     // ui_peek_arrow's idle: Scale V 0.75 about 0.5, Move U 0.38.
     final peek = AgentLook.read(
       'ui_peek_arrow2',
@@ -274,8 +273,8 @@ void materialParamsTests() {
   });
 
   // `<diffuse stem> - Visible` (bool, default true) hides one triangle set
-  // [EXE 0x697a60 registration, 0x6a1ed4 draw skip]: the QTE key icons'
-  // layers (Progress atlas, pointer) are hidden this way.
+  // (formats/telltale/visual/materials.md "Visible, Texture and Light Color
+  // Diffuse keys"): the QTE key icons' layers are hidden this way.
   test('textureVisible: the diffuse texture\'s Visible key, default true', () {
     final look = AgentLook.read(
       'ui_actionInWorld_x_icon',
@@ -295,8 +294,8 @@ void materialParamsTests() {
   });
 
   // `<stem> - Texture` (Handle<T3Texture>, default the instance's own)
-  // swaps the texture [EXE 0x697aa7 registration, callback 0x6a4790 →
-  // 0x6a0870]: the QTE arrow's success fill, water/lava flipbooks, hearts.
+  // swaps the texture: the QTE arrow's success fill, water/lava flipbooks,
+  // hearts.
   test('textureKey: the texture\'s Texture key, as a stem when it differs', () {
     final look = AgentLook.read(
       'ui_action_arrowRight',
@@ -317,7 +316,7 @@ void materialParamsTests() {
     expect(look.textureKey(null), isNull);
   });
 
-  // `Render Texture Overrides` (0x6a79d0): texture → replacement by name,
+  // `Render Texture Overrides`: texture → replacement by name,
   // "" hides the instance; TownFair's night clouds.
   test('Render Texture Overrides swap a texture by name or hide it', () {
     final look = AgentLook.read(
@@ -343,9 +342,9 @@ void materialParamsTests() {
   });
 
   // `<stem> - Light Color Diffuse` (Color, rgb only, default white) tints
-  // that texture instance's sets [EXE 0x6980b1 registration, callback
-  // 0x69e0a0 → +0xc8, multiplied into the diffuse constant 0x6a24a2]: the
-  // heart outline is black (ui_heartContainer.prop) and flashes white.
+  // that texture instance's sets (stored at +0xc8, multiplied into the
+  // diffuse constant): the heart outline is black (ui_heartContainer.prop)
+  // and flashes white.
   test('the texture\'s Light Color Diffuse tints its diffuse colour', () {
     final look = AgentLook.read(
       'ui_health_heart1',

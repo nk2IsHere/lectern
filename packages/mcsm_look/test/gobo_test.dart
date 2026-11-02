@@ -111,7 +111,7 @@ void goboColorTests() {
       ..intensity = 2
       ..spotAlpha = 0.75;
     final c = goboColor(l);
-    // (dark + (colour − dark)·dimmer)·intensity, no ×0.5 (0x6839e6).
+    // (dark + (colour − dark)·dimmer)·intensity, no ×0.5 for projectors.
     expect(c.x, closeTo((0.2 + 0.8 * 0.5) * 2, 1e-6));
     expect(c.y, closeTo((0.2 + 0.3 * 0.5) * 2, 1e-6));
     expect(c.z, closeTo((0.2 + 0.05 * 0.5) * 2, 1e-6));

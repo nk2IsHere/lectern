@@ -1,10 +1,10 @@
 // S1's type-6 projector lights ("Gobo Color": effect 50 ProjectedTextureColor,
-// ps 5633; docs/formats/visual.md "Projector lights"): one pass per light,
-// drawn into the colour buffer after Main_Alpha and before Glow, over the
-// light's receivers only. GameApp.exe builds the pass only when the light's
-// Light Spot Texture loads (0x6827f1); every Ep101/Ep102 Gobo Color light
-// names a texture that is not in the install, so these passes stay unbuilt
-// there until a later episode (or a test) gives one a texture.
+// ps 5633; formats/telltale/visual/shadows.md "Type 6: Gobo Color"): one pass
+// per light, drawn into the colour buffer after Main_Alpha and before Glow,
+// over the light's receivers only. The exe builds the pass only when the
+// light's Light Spot Texture loads ("Dispatch"); every Ep101/Ep102 Gobo Color
+// light names a texture that is not in the install, so there the passes
+// stay unbuilt.
 import 'dart:typed_data';
 
 import 'package:flutter_scene/gpu.dart' as bundles;
@@ -19,8 +19,8 @@ import 'package:vector_math/vector_math.dart';
 /// image after tone mapping: S1 blends in display space, and this stage is
 /// before the glow pass when added before it (passes run in the order they
 /// were added). The pixel's position comes from the scene's linear depth;
-/// the stencil of the exe's apply pass (0x680be0: Receive Shadows and the
-/// light in the material's group) is a mask of the visible receivers, every
+/// the stencil of the exe's apply pass (Receive Shadows and the light in the
+/// material's group, "Passes") is a mask of the visible receivers, every
 /// opaque surface drawn flat with the receivers white.
 class TtGoboColor extends CustomRenderPass {
   TtGoboColor._(this.light, this._texture, this._shader);

@@ -3,7 +3,7 @@
 #extension GL_ARB_shader_viewport_layer_array : require
 #endif
 
-// The shadow maps' instanced skinned draw (TtShadows, perf3): one draw of a
+// The shadow maps' instanced skinned draw (TtShadows): one draw of a
 // mesh for the casters of up to 16 atlas tiles. Each instance names its
 // skin's first matrix in the frame's joint pool (flutter_scene P36) and its
 // tile's viewport; the tile's light matrix comes from TileInfo by that

@@ -1,40 +1,25 @@
 // The body of tt_shadow_occlusion.frag, tt_shadow_occlusion8.frag and
 // tt_shadow_occlusion8_depth.frag.
 
-// S1's shadow occlusion buffer for TtMesh surfaces (RT10 "Occlusion", RGBA8,
-// full size [EXE 0x9836dc..0x983708]), as the G-buffer (effect 9) and the
-// per-caster apply passes (effect 48 DirectionalLightShadow_High, program
-// 41425 = VAR_PCF_SAMPLE, ps 5610) leave it, drawn forward per pixel from the
+// S1's shadow occlusion buffer for TtMesh surfaces (RT10 "Occlusion",
+// formats/telltale/visual/shadows.md "The occlusion buffer"), as the G-buffer
+// and the per-caster apply passes leave it, drawn forward per pixel from the
 // render camera before the colour pass (TtShadows):
-//   r, g = the linear depth (view depth / far) packed: x = frc(d) − frc(255d)/255,
-//          y = frc(255d), both UNORM8 (a tap reads x + y/255);
+//   r, g = the linear depth (view depth / far) packed: x = frc(d) −
+//          frc(255d)/255, y = frc(255d), UNORM8 (a tap reads x + y/255);
 //   b    = the view-space vertex normal's x (UNORM8: negatives store 0);
-//   a    = occ = MAX over the casters (BLENDOPALPHA MAX) of
+//   a    = occ = MAX over the casters of
 //          0.25·Σ(1 − lit_i)·sat(N·L + doublesided)·Light Intensity, UNORM8.
-// Type-5 projectors (Gobo Shadows: effect 49 ProjectedTextureShadow, ps 5630,
-// one apply pass per light after the shadow light's in the scene's light
-// order, same blend) then write, at their receivers' pixels: inside the
-// light's frustum r, g = the G-buffer's encoded normal (s0.xy), b = a =
-// gobo.r·Light Intensity; outside it 0 (alpha MAX keeps the rest).
-// Non-receivers (and receivers on frames with no casters) keep the clear value
-// for g, b, a ("Clear occlusion"); r carries the unpacked depth for every
-// drawn pixel, the filter's centre depth (sLinearDepthMap, RT1 of the
-// G-buffer). The target is RGBA32F: the stored values are the RGBA8 ones (q8
-// below) and a linear read of the packed pair equals one of x + y/255.
-// TT_OCC_RGBA8 (Metal, which binds several targets): the exe's layout, r, g
-// = the packed pair's bytes, and the unpacked depth in a target of its own
-// (frag_centre: the filter's sLinearDepthMap; 0 where nothing is drawn, as
-// the clear). RGBA8 + R32F on the mcsm6 engine; all RGBA32F on Flutter's
-// (it builds every target of a pass with the first one's format), holding
-// the same bytes' values.
-// FX_OcclusionFilter (tt_shadow_filter.frag) then blurs a; receivers read the
-// result at their own pixel (program 22, ps 19).
-//
+// Type-5 projectors then write at their receivers' pixels: inside the light's
+// frustum r, g = the encoded normal, b = a = gobo.r·Light Intensity; else 0.
+// Non-receivers keep the clear value for g, b, a; r carries the unpacked
+// depth, the filter's centre depth. The target is RGBA32F holding the RGBA8
+// values (q8 below). TT_OCC_RGBA8 (Metal): the exe's layout, r, g = the
+// packed pair's bytes, the unpacked depth in a target of its own
+// (frag_centre); RGBA8 + R32F on the mcsm6 engine, else all RGBA32F.
 // Installed as TtMesh's shadow depth surface for that pass only (TtShadows),
-// which binds its inputs: TtDepthParams and the diffuse map from the
-// material, and for a receiver the atlas, tt_shadow_info (the caster rows
-// plus the render camera) and sRandomLookup (other materials: the
-// placeholders the material would bind).
+// which binds TtDepthParams and the diffuse map, and for a receiver the
+// atlas, tt_shadow_info and sRandomLookup (others: placeholders).
 
 precision highp float;
 
@@ -195,8 +180,9 @@ float TtCasterOcc(int i, vec4 p1, float ndl, float intensity, vec4 rnd,
 
 // Whether map [i]'s apply pass reaches this pixel: one quad per marked cell
 // of the 20 × 10 frustum columns over the cell's rectangle, at the depth
-// max(cell min, a) under ZFUNC LESSEQUAL (0x6804e0, 0x6834e0). Off (every
-// pixel) when the camera row carries no tangents.
+// max(cell min, a) under ZFUNC LESSEQUAL (formats/telltale/visual/shadows.md
+// "The apply's screen tiles"). Off (every pixel) when the camera row carries
+// no tangents.
 bool TtTileCovers(int i, vec4 p1, float viewDepth) {
   vec4 cam = Info(2, kCameraRow);
   if (cam.z <= 0.0) {
@@ -263,7 +249,7 @@ void main() {
       vec4 tile = Info(3, i);
       float light = mod(floor(tile.w / 16.0), 16.0);
       // The apply passes of the lights the material receives (the per-light
-      // stencil bit, 0x6830b0).
+      // stencil bit).
       if (!TtBit(lights, light)) {
         continue;
       }

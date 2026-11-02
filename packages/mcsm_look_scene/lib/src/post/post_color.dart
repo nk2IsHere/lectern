@@ -1,7 +1,7 @@
-// S1's FX_PostColor (research/2026-10-14/postfx): GameApp.exe's final post
-// pass (effect 22) after the glow composite and before AA, on the
-// display-space back buffer, while the scene has After Effects Enabled
-// [EXE 0x66e040 features, 0x97dac0 BufferPost, 0x66e3fd]. mcsm_look's
+// S1's FX_PostColor (formats/telltale/visual/post.md "FX_PostColor"):
+// GameApp.exe's final post pass (effect 22) after the glow composite and
+// before AA, on the display-space back buffer, while the scene has After
+// Effects Enabled. mcsm_look's
 // PostColor holds the traced maths and constants; this is its GPU pass.
 import 'dart:typed_data';
 

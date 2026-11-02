@@ -7,11 +7,9 @@ import '../shadows/shadows.dart';
 import 'skinned_bounds.dart';
 
 /// A GLB file as the look reads it: its JSON chunk decoded once, and its
-/// bytes read only when a reader needs the binary chunk (perf4: a scene's
-/// load read every GLB whole three times, once each for the materials,
-/// the caster bounds and the skinned bounds, and decoded its JSON three
-/// times; only the skinned bounds read the binary, and only for a GLB with
-/// skins).
+/// bytes read only when a reader needs the binary chunk: the materials, the
+/// caster bounds and the skinned bounds share one read, and only the skinned
+/// bounds of a GLB with skins need the binary.
 final class GlbSource {
   GlbSource._(this.path, this.json, this.jsonLength);
 

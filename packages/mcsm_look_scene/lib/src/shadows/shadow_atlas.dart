@@ -14,13 +14,11 @@ class _ShadowAtlas {
 
   /// Atlases of earlier layouts by (columns, rows), with the frame each was
   /// put aside: a layout that comes back within [TtShadows.spareFrames]
-  /// takes its atlas again (perf4: TownFairHall's crowd moves between 7×7,
-  /// 6×6 and 7×6 every few seconds, and each change made a new 150–200 MB
-  /// atlas; GPU memory goes only when the Dart object is collected, so it
-  /// piled up between collections). At most [TtShadows.maxSpares] are kept.
-  /// Every frame that reads the atlas clears it first (the pass opens with
-  /// the first map drawn; a frame with none reads no caster row), so an
-  /// atlas taken again draws as a new one.
+  /// takes its atlas again: a crowd moving between 7×7, 6×6 and 7×6 would
+  /// otherwise make a new 150–200 MB atlas each time, freed only when the
+  /// Dart object is collected. At most [TtShadows.maxSpares] are kept. Every
+  /// frame that reads the atlas clears it first, so an atlas taken again
+  /// draws as a new one.
   final _spareAtlases = <(int, int), (gpu.Texture, int)>{};
   (int, int)? _atlasSize;
   var _layoutFrame = 0;

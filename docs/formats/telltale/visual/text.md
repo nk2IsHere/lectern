@@ -15,11 +15,13 @@ This file covers S1's `.font` files and how the exe's Text2 lays out, plays back
 ## Text2 layout [EXE] [LOCAL layoutText tests]
 
 Layout is in layout pixels, y up.
+- The layout runs the markup pass (0x9f9520), words and greedy wrap (0x9bad50), line metrics (0x9bb020), pages (0x9bbe40), placement (0x6d1ff0) and the glyph quads with their drop shadows (0xa05630 → 0x9fa890 → 0xa08af0). [EXE 0x9f9520, 0x9bad50, 0x9bb020, 0x9bbe40, 0x6d1ff0, 0xa05630, 0x9fa890, 0xa08af0]
 
 ### Metrics
 
 - Glyph metrics are multiplied by the glyph scale gs (Text Glyph Scale or `^glyphScale^`).
 - Advance = mXAdvance × gs × Kerning.
+- A missing glyph, or one with an empty rect, draws as glyph 0. [EXE 0x6754b0]
 
 ### Wrap and lines
 
@@ -28,6 +30,8 @@ Layout is in layout pixels, y up.
 - Line height = (above − below) × Leading, with descents aligned to the smallest truncated descent; the page applies Leading again.
 - Horizontal alignment 1/2/3 puts a line at x0 = 0 / −w/2 / −w.
 - Vertical alignment 1/2/3 puts the block at y0 = 0 / H/2 / H.
+- The key setters store Text Shadow Height below 0.1 as 0, Text Width and Text Min Width/Height × 100, and clamp Text Extrude X/Y to ≥ 0. [EXE 0x6d19a0, 0x6d17c0, 0x6d1cf0, 0x6d1d30, 0x6d1d70]
+- Centred and right-aligned lines drop a trailing space (0x9bb020); the page applies Leading a second time (0x9bbedf). [EXE 0x9bb020, 0x9bbedf]
 
 ### Quads
 
@@ -40,6 +44,7 @@ Layout is in layout pixels, y up.
 ### Markup
 
 - Text2 markup is `^tag:value^`, `^tag^`, `^^`, `\x` and `<image:dy>`.
+- `^color:…^` takes `#rrggbb` or a colour name from the exe's table (0xa077a0), else white. [EXE 0xa077a0]
 
 ## Inline images [EXE 0x9f9ad0, 0xa05240, 0xa05380, 0x9fa7a0, 0xa05c30]
 
@@ -69,6 +74,7 @@ Layout is in layout pixels, y up.
 - Newlines are not counted, and inline images are. [INF]
 - So a subtitle types out over the first 1/speed of (length − 0.75) and then stays whole. [ORACLE ep105 cs_aidenThroneRoom_4]
 - The background box is the page's full box from the first frame. [ORACLE ep105 cs_aidenThroneRoom_4]
+- The cumulative element counts of the Max Lines pages are built at 0x9bc3c0–0x9bc612. [EXE 0x9bc3c0, 0x9bc612]
 
 ## WorldXYZ text (orientation 2) [EXE]
 
@@ -97,3 +103,10 @@ Layout is in layout pixels, y up.
 
 - `Runtime: Visible` and alpha × Alpha Multiply ≥ 1e-6 gate the draw.
 - Particle emitters attached to a hidden agent keep drawing; see [particles](particles.md) "Visibility".
+
+## Background box [EXE 0x9be8e0, 0x4755cb, 0x6d1ff0]
+
+- The placement computes the extents from (0, 0, 0, 0) over each line's top (maxY before the line's drop) and bottom (minY after it) and each element's advance. [EXE 0x6d1ff0]
+- The Text Background mesh takes those extents grown to Min Width/Height by alignment, then a rectangle extruded by (Text Extrude X, Y) with chamfered corners: 12 vertices and 14 triangles from a shared index buffer. [EXE 0x9be8e0, 0x4755cb]
+- The box draws before the text's shadows and glyphs, at sub-order 0. [EXE 0x9be8e0]
+- With Text Background, `TextGetExtents` returns the cull box the layout stores: the box grown to Min Width/Height and extruded. [EXE 0x9be8e0]

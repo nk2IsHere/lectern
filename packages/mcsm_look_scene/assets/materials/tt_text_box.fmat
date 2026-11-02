@@ -1,4 +1,4 @@
-// mcsm Text2 background box (research/2026-10-14/REPORT-ui-traces.md (a)):
+// The Text2 background box (formats/telltale/visual/text.md):
 // effect 3 SceneSimple (ps 24162): rgb = max(c.rgb · sExposure, 0), a = c.a, no
 // texture; c = Background Color with alpha × Background Alpha Multiply. Alpha
 // blend, no depth write; screen text draws with no z-test.

@@ -19,8 +19,8 @@ extension _ShadowRender on TtShadows {
     // (grass, characters outside the cast group). Call [render] only for
     // frames that draw ([sceneHoldsFrame]).
     // The atlas pass opens with the first map drawn: a frame with none
-    // leaves the atlas as it was (perf: a 3072²-or-more clear and store), unread
-    // with a caster count of 0.
+    // leaves the atlas as it was (perf: a 3072²-or-more clear and store),
+    // unread with a caster count of 0.
     gpu.CommandBuffer? cb;
     gpu.RenderPass? atlasPass;
     gpu.RenderPass passOf() {
@@ -44,15 +44,13 @@ extension _ShadowRender on TtShadows {
     final camera = viewProjection == null
         ? null
         : ScreenCamera.fromViewProjection(viewProjection);
-    // The exe takes casters from the frame's render list (0x680450): Cast
-    // Shadow set and visible (flag 0x10000 at 0x68049b; INFERRED: the
-    // agent's visibility, the camera-culled list). `Runtime: Visible` hides
-    // an agent's drawables, not its node, so a caster is its visible items;
-    // hidden agents (Petra, Reuben off stage) took atlas slots and
-    // self-shadowed the others, flickering with their idles' boxes.
+    // The exe takes casters from the frame's render list with Cast Shadow
+    // set and visible (formats/telltale/visual/shadows.md "The caster list").
+    // `Runtime: Visible` hides an agent's drawables, not its node, so a
+    // caster is its visible items: a hidden agent takes no atlas slot.
     // A texture-hidden set (MeshPrimitive.visible false: an unused
     // mouth/eye variant, a toggled prop) isn't drawn by the mesh pass
-    // (0x6a1ed4) and casts nothing here either.
+    // ("Receivers") and casts nothing here either.
     final visible = <(AgentBody, List<RenderItem>)>[];
     // Each type-3 map's light (its index in [_lights]), in [visible]'s order.
     final visibleLight = <int>[];
@@ -73,10 +71,10 @@ extension _ShadowRender on TtShadows {
           it,
     ];
     for (final (k, s) in _lights.indexed) {
-      // An off shadow light builds no pass (0x682f50); the projectors still
-      // do.
+      // An off shadow light builds no pass ("Dispatch"); the projectors
+      // still do.
       if (!s.light.on) continue;
-      // The light's travel direction (its rotation·(0,0,1), S2 §1a step 2).
+      // The light's travel direction (its rotation·(0,0,1)).
       final travel = s.light.direction;
       if (s.cascaded) {
         if (camera != null) _cascades(k, s, camera, castingItems, cascades);
@@ -99,18 +97,18 @@ extension _ShadowRender on TtShadows {
     _lap('select');
     if (!PipelineWarm.active) _atlas.layout(visible.length + cascades.length);
     final cols = _atlas.cols;
-    // perf3: where the backend has viewport arrays, the casters' skinned
-    // TtMesh sets are drawn as instanced draws across the tiles
-    // (shadow_instancing.dart); the rest, and every set elsewhere, per TtShadows.tile.
-    // Meshes drawn by at least [TtShadows.minMapGroup] casters (only those can share an
-    // instanced draw); with none the maps draw per TtShadows.tile as before.
+    // Where the backend has viewport arrays, the casters' skinned TtMesh sets
+    // are drawn as instanced draws across the tiles (shadow_instancing.dart);
+    // the rest, and every set elsewhere, per tile. Only meshes drawn by at
+    // least [TtShadows.minMapGroup] casters can share an instanced draw;
+    // with none the maps draw per tile.
     final shared = _mapsInstanced ? _sharedGeometries(visible) : null;
     final instanced = shared != null && shared.isNotEmpty;
     final pool = instanced ? JointPool.instance.texture : null;
     final groups = <Geometry, List<_MapGroup>>{};
     final groupOrder = <_MapGroup>[];
     final tileMatrices = instanced ? _tileMatrices : null;
-    // Per TtShadows.tile drawn: its place, light matrix, eye and the sets it draws on
+    // Per tile drawn: its place, light matrix, eye and the sets it draws on
     // its own.
     final perTile = <(int, int, Matrix4, Vector3, List<RenderItem>)>[];
     final scratch = Aabb3();
@@ -122,7 +120,7 @@ extension _ShadowRender on TtShadows {
       List<RenderItem> items,
     ) {
       final pass = passOf();
-      // The map is drawn by a viewport of texels [1, 1023)² (sp3e3 Q4): the
+      // The map is drawn by a viewport of texels [1, 1023)²: the
       // 1-texel gutter keeps the clear depth, so a saturated tap past the box
       // reads lit even where a neighbouring caster crosses the box edge.
       pass
@@ -152,14 +150,11 @@ extension _ShadowRender on TtShadows {
         engineVertexFor: (item, f) => identical(f, _casterShader),
       );
       _encoder = enc;
-      // The map holds only this caster's own sets. 0x681a00 appends the
-      // map's pass to the caster's own render-list entry alone (entry+0x10,
-      // 0x681c54), and each render object submits its sets only to the
-      // passes on its own entry's list (0x481810 calls vtable slot 2 with
-      // &entry+0x10; 0x6aa970 → 0x6a4540 → 0x6a1ba0). Other casters inside
-      // the box are not in it: drawn there, a large static caster's coarse
-      // map (templeHubNight's treeHutA, ~2 cm per texel) put self-shadow
-      // bands on the characters standing inside its box.
+      // The map holds only this caster's own sets: its pass goes on the
+      // caster's own render-list entry alone (formats/telltale/visual/
+      // shadows.md "Each map holds only its own caster"). Other casters in
+      // the box would take a large caster's coarse map (~2 cm per texel) as
+      // self-shadow bands.
       for (final it in items) {
         enc.submit(it);
       }
@@ -191,8 +186,8 @@ extension _ShadowRender on TtShadows {
       );
       final toNdc = lightNdc(fit);
       const s = TtShadows.gutterScale;
-      // Sampled without the intended 1-texel offset (an integer division in
-      // 0x680250): u, v ∈ [0, s], a 1-texel shift toward −u/−v.
+      // Sampled without the intended 1-texel offset (an integer division,
+      // "Fit"): u, v ∈ [0, s], a 1-texel shift toward −u/−v.
       final sample = Matrix4.identity()
         ..setRow(0, Vector4(0.5 * s, 0, 0, 0.5 * s))
         ..setRow(1, Vector4(0, -0.5 * s, 0, 0.5 * s))
@@ -236,8 +231,8 @@ extension _ShadowRender on TtShadows {
       drawn.add(c.agent);
       count++;
     }
-    // The type-9 cascades: every caster's sets in one map each (0x6818c7
-    // appends the cascade's pass to every caster's render-list entry).
+    // The type-9 cascades: every caster's sets in one map each (the cascade's
+    // pass goes on every caster's render-list entry, "Casters and keys").
     for (final (k, j, fit, items, a, b)
         in PipelineWarm.active ? const <Never>[] : cascades) {
       if (count == TtShadows.maxCasters) {
@@ -279,8 +274,8 @@ extension _ShadowRender on TtShadows {
       drawn.add('${l.name}[cascade $j]');
       count++;
     }
-    // A mesh drawn into fewer tiles than [TtShadows.minMapGroup] costs more through
-    // the instanced path than drawn per TtShadows.tile.
+    // A mesh drawn into fewer tiles than [TtShadows.minMapGroup] costs more
+    // through the instanced path than drawn per tile.
     final kept = <_MapGroup>[];
     for (final g in groupOrder) {
       if (g.items.length >= TtShadows.minMapGroup) {
@@ -326,7 +321,7 @@ extension _ShadowRender on TtShadows {
       }
       enc.flush();
       _encoder = null;
-      // And the instanced caster pipeline (perf3), once, with one item.
+      // And the instanced caster pipeline, once, with one item.
       if (TtShadows.instancingDefault &&
           _tiledVertex != null &&
           JointPool.enabled &&
@@ -353,10 +348,9 @@ extension _ShadowRender on TtShadows {
     if (cb case final c?) rendererSubmissions.submit(c);
     _lap('maps');
     // The shadow lights' rows: toward the light and its intensity (the apply
-    // pass's sShadowDirection and sShadowLightIntensity, 0x6834e0), and a
-    // type-9 light's Max Distance: its apply passes reach only pixels nearer
-    // than that (0x6830b0 marks the receivers' stencil with a quad at that
-    // depth, ZFUNC GREATEREQUAL).
+    // pass's sShadowDirection and sShadowLightIntensity), and a type-9
+    // light's Max Distance: its apply passes reach only pixels nearer than
+    // that (formats/telltale/visual/shadows.md "Apply").
     for (final (k, sl) in _lights.indexed) {
       final r = (TtShadows.lightRow + k) * 4;
       final l = sl.light;
@@ -390,7 +384,7 @@ extension _ShadowRender on TtShadows {
         ..setAll((r + 3) * 4, [u.x, u.y, u.z, -u.dot(camera.eye)]);
       if (tiles) _writeTiles(camera, u, count);
     }
-    // The projectors' rows (0x682100 → 0x6800e0, 0x6834e0 → 0x67c620).
+    // The projectors' rows (formats/telltale/visual/shadows.md "Projection").
     for (var i = 0; i < _gobos.length; i++) {
       final g = _gobos[i];
       final r = (TtShadows.goboRow + 2 * i) * 4;

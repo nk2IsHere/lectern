@@ -29,7 +29,7 @@ class LookObject {
   _ProbeState? _probe;
 
   /// Whether the last [LookFrame.solve] returned the cached lighting (its
-  /// inputs were unchanged; perf spec R3 A2).
+  /// inputs were unchanged).
   bool reused = false;
   _SolveKey? _key;
 
@@ -49,9 +49,10 @@ class LookObject {
   int get probeCell => _probe?.cell ?? 0;
 }
 
-/// A render object's LightEnv sample (0x6a8570): the point it was taken at
-/// (+0x3f4), the cell the walk ended in (the walk's next start, +0x3c0 →
-/// +0xa0; −1 at creation, read as 0 by 0x6cc21d) and the SH.
+/// A render object's LightEnv sample (formats/telltale/visual/shading.md
+/// "One sample per render object"): the point it was taken at (+0x3f4), the
+/// cell the walk ended in (the walk's next start, +0x3c0 → +0xa0; −1 at
+/// creation, read as 0) and the SH.
 class _ProbeState {
   Vector3? point;
   int cell = -1;
@@ -144,16 +145,16 @@ class LookFrame {
   /// [name]'s manifest entry in this frame's scene.
   SliceAgent? entry(String name) => slice.agent(name, scene: sceneName);
 
-  /// An agent's property version (its sets' latest change, perf spec R3):
+  /// An agent's property version (its sets' latest change):
   /// a look is re-read only when it moved. Null: every agent's look is
   /// re-read each frame.
   final int Function(String agent)? versionOf;
   final _versions = <String, int>{};
 
   /// With [versionOf]: a look whose agent moved is still kept when none of
-  /// the values it read can have changed (perf: chores key other properties
-  /// of an agent every frame, and a re-read look sends every object of the
-  /// agent down the look's slow path).
+  /// the values it read can have changed: chores key other properties of an
+  /// agent every frame, and a re-read look sends every object of the agent
+  /// down the look's slow path.
   final LookReads? reads;
 
   /// Agent looks [refresh] dropped (their properties moved) last frame.
@@ -171,7 +172,8 @@ class LookFrame {
   /// prop inheriting module_light: ReticleSelection.lua's `light_ui_dots`,
   /// the Local Ambient Light of the hint dots' group): it joins the scene's
   /// light list at its end, as the exe appends lights in creation order
-  /// (0x4953f0). Its keys come from [valueOf] like the scene's lights'.
+  /// (formats/telltale/engine-api/agents.md "AgentCreate"). Its keys come
+  /// from [valueOf] like the scene's lights'.
   void addLight(String name) {
     final lower = name.toLowerCase();
     if (lights.any((l) => l.name.toLowerCase() == lower)) return;
@@ -298,7 +300,7 @@ class LookFrame {
   /// changed (inside a [beginSolve]'d frame; [o]'s centre and radius as
   /// set). A point or other light out of reach of the sphere, or off, adds
   /// nothing to [lightObject]'s result, so its own changes don't count
-  /// (perf: flickering torches re-solved every object of their group).
+  /// (a flickering torch would otherwise re-solve every object of its group).
   int lightingVersion(LookObject o) {
     if (o._relFrame == _solveFrame && _solveReady) return o._relVersion;
     o._relFrame = _solveFrame;
@@ -465,16 +467,12 @@ class LookFrame {
         scene.lightEnvEnabled &&
         a.lightEnv &&
         a.visible) {
-      // One sample per render object, before its light groups (0x6a8570 from
-      // 0x6acac0): every object of the agent shares it, lightmapped ones
-      // included, so the walk's start follows the agent's history. That
-      // runs in the render object's submit (0x6aa970), which a hidden agent
-      // doesn't get: its sample, point and cell stay as they were until it
-      // shows again [ORACLE 2026-10-29: Ep105's Cow taken under the ground
-      // and back while visible comes back white (the walk stuck in cells
-      // 42326/42328), the same trip hidden leaves it brown]. The port
-      // sampled hidden agents too, so the Cow's hidden flight under
-      // adv_newWorld left it white for the rest of the scene.
+      // One sample per render object, before its light groups: every object
+      // of the agent shares it, lightmapped ones included, so the walk's
+      // start follows the agent's history. A hidden agent isn't submitted,
+      // so its sample, point and cell stay until it shows again
+      // (formats/telltale/visual/shading.md "Hidden agents take no sample")
+      // [ORACLE ep105 adv_newWorld Cow].
       final st = o._probe = _probeStates.putIfAbsent(o.agent, _ProbeState.new);
       final last = st.point;
       if (last == null ||
@@ -487,9 +485,9 @@ class LookFrame {
           ..sh = s.sh;
       }
     }
-    // The lightmapped BufferLights get no LightEnv: 0x69d2d0 passes the SH
-    // pointer only to the unlightmapped one (0x69d505; 0x69d39e leaves the
-    // lightmapped one's at 0).
+    // The lightmapped BufferLights get no LightEnv: only the unlightmapped
+    // one gets the SH (formats/telltale/visual/shading.md "Lightmapped sets
+    // get no LightEnv").
     final st = o._probe;
     if (st != null &&
         st.sh != null &&

@@ -23,6 +23,8 @@ Lighting, shadows and post effects are in [shading](shading.md), [shadows](shado
 - Ep101 keys Rotate or Shear only in `adv_wilderness_burningTree_fireShear`, `adv_wilderness_wildernessBushReuben_chicken` and the account-linking menu's `ui_menu_connectActive_idle`. [LOCAL]
 - `ui_peek_arrow.chore` scales V by 0.67–0.75 about the origin 0.5. [LOCAL]
 - Whether lightmap or emissive slots move with the keys is untraced. [INF]
+- The draw builder hands the diffuse instance's keys to the texture-matrix builder. [EXE 0x6a2e1b, 0x67c620]
+- The registration's defaults (Scale 1, every other transform key 0) are written over 0x697b0c–0x697eac. [EXE 0x697b0c, 0x697eac]
 
 ### Flipbooks keyed by Move V
 
@@ -60,6 +62,8 @@ Lighting, shadows and post effects are in [shading](shading.md), [shadows](shado
   `obj_bottleIvorAGlow - Glow Intensity` runs 0.2–0.6 from the potion's glow idle chore. [LOCAL]
   The command block keys `obj_blockCommandALightsBeams - Alpha Mode` 8 and its Glow from its twinkle chore. [LOCAL]
 - The draw's mode is evaluated every draw, so chores and keys move a set between the opaque and alpha paths; see "Alpha mode" below for 0x4f6360. [EXE 0x6a1fa0–0x6a2107]
+- The registration writes the instance keys' defaults (Alpha Mode −1, Alpha 1, Alpha Ref −1, Glow Intensity −1). [EXE 0x697f27, 0x697f5d, 0x697fa1, 0x697fe5]
+- sMaterialEmissiveIntensity is twice the emissive (slot 11) texture instance's `Light Intensity Emissive` (default 1; callback 0x69e1e0 stores +0xb8). [EXE 0x668b35, 0x69e1e0]
 
 ### Visible, Texture and Light Color Diffuse keys
 
@@ -123,6 +127,7 @@ Lighting, shadows and post effects are in [shading](shading.md), [shadows](shado
   Hide sets +0x24 like `- Visible`.
 - Instances are matched by their own texture stem; Button.lua always passes the mesh's original texture as `old`. [INF]
 - Lua names some `.d3dtx` files only in script: Reticle.lua's actionTriggerRight_keyboard, Inventory.lua's hintInputMouse and the item icons. [LOCAL]
+- `Render Texture Overrides` (Map<String, String>, default empty) is keyed by texture name: its setter first restores every texture instance (0x6a0870 with its own, +0x24 = 0), then for each entry finds the instances whose name Symbol is the key's and hides them (+0x24 = 1) when the value is empty, else loads the value by name and swaps it in through 0x6a0870, the same swap as `<stem> - Texture`. [EXE 0x6a79d0, 0x6a0870]
 
 ## Detail maps (DETAIL_TEXTURE) and the enchanted glint [EXE 0x6a1ba0, 0x67c620, 0x672060]
 
@@ -186,6 +191,7 @@ Lighting, shadows and post effects are in [shading](shading.md), [shadows](shado
 - The instance then samples the target in place of its texture; its other keys (Alpha, Light Intensity, the UV transform) apply as usual.
 - The exe's Ep102 Next Time On frames at 17.66, 20.08, 32.16 and 43.09 s show the five render-texture panes drawn this way.
   [ORACLE ep102 adv_nextTimeOnMC102]
+- A render texture's aspect comes from the camera's aspect getter 0x5f3960, which returns the camera's Aspect Ratio or, when that is 0, the window's (0x489ae0). [EXE 0x5f3960, 0x489ae0]
 
 ### Passes [EXE 0x685150, 0x65a680]
 

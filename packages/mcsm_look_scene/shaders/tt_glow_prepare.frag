@@ -2,7 +2,7 @@
 
 // S1 GlowPrepare (ps 4054) at W/2: c = D(T2) (a bilinear 2×2 box of the RGBM
 // texels), m = max(sat(lum − threshold)·intensity, G), L1 = E(c·m·0.5)
-// into an RGBA8 target (REPORT-glow §2.3).
+// into an RGBA8 target.
 
 precision highp float;
 

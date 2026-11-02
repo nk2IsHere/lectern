@@ -1,5 +1,5 @@
 /// S1's look on the CPU: what GameApp.exe writes into its light, material
-/// and scene constant buffers (research/2026-10-10/sp3e/REPORT-look-re.md).
+/// and scene constant buffers (formats/telltale/visual/shading.md).
 library;
 
 export 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;

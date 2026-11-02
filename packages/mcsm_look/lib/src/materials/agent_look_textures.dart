@@ -20,17 +20,13 @@ extension AgentLookTextures on AgentLook {
 
   /// A texture's animated UV keys on this agent as (Scale U, Scale V, Move U
   /// + Scale Origin U·(1 − Scale U), Move V + Scale Origin V·(1 − Scale V)):
-  /// the exe registers `<texture> - Move U/V` (default 0), `- Scale U/V`
-  /// (default 1) and `- Scale Origin U/V` (default 0) per texture instance
-  /// [EXE 0x697a60; callbacks 0x69e4e0..0x69e5d0 store +0x6c..+0x80], and the
-  /// draw builder's texture matrix (0x6a2e1b → 0x67c620) is T(−origin) ·
-  /// Scale · T(origin) · Shear · Rotate, then + Move: uv' = (uv − o)·s + o +
-  /// m. Chores key them (fx_blockBreak's crack steps `fx_mcBlockBreak - Move
-  /// V` down its atlas; ui_peek_arrow's idle scales about the middle). When
-  /// a Shear or Rotate key is set the whole [textureMatrix] applies: this is
-  /// then (1, 1, its translation) and [textureRotation] its 2×2 (Ep107/108
-  /// PAMA's `obj_screenBadlandsTown_transition` flips the screen with
-  /// `- Rotate` 0/180; Ep101's burning-tree fire shears).
+  /// the draw builder's texture matrix is T(−origin) · Scale · T(origin) ·
+  /// Shear · Rotate, then + Move: uv' = (uv − o)·s + o + m
+  /// (formats/telltale/visual/materials.md "UV transform keys"). When a
+  /// Shear or Rotate key is set the whole [textureMatrix] applies: this is
+  /// then (1, 1, its translation) and [textureRotation] its 2×2 (Ep107/108's
+  /// `obj_screenBadlandsTown_transition` flips the screen with `- Rotate`
+  /// 0/180).
   Vector4 textureTransform(String? texture) {
     if (texture == null) return Vector4(1, 1, 0, 0);
     final stem = _stem(texture);
@@ -55,8 +51,7 @@ extension AgentLookTextures on AgentLook {
   /// The diffuse 2×2 that goes with [textureTransform] (`uv_rot`: u' = u·x
   /// + v·z, v' = u·y + v·w, before it): [textureMatrix]'s when a Shear or
   /// Rotate key is set, else the identity (the draw builder hands the
-  /// diffuse instance's whole matrix to sTextureMatrix0, 0x6a2deb–0x6a2e9c →
-  /// 0x67c620).
+  /// diffuse instance's whole matrix to sTextureMatrix0).
   Vector4 textureRotation(String? texture) {
     if (texture == null) return Vector4(1, 0, 0, 1);
     final stem = _stem(texture);
@@ -71,17 +66,12 @@ extension AgentLookTextures on AgentLook {
 
   /// A texture instance's whole texture matrix on this agent, as the draw
   /// builder hands it to the shader (sTextureMatrix0/2: `uv' = (u·m.x +
-  /// v·m.z + t.x, u·m.y + v·m.w + t.y)`). The texture-matrix builder
-  /// 0x67c620 multiplies, in D3D row-vector order, T(−scale origin) · Scale ·
-  /// T(scale origin) · Shear (u += Shear U·(v − Shear Origin V), v += Shear
-  /// V·(u − Shear Origin U)) · T(−rotate origin) · R(Rotate) · T(rotate
-  /// origin), then adds Move to the translation row. Rotate is in degrees
-  /// (× 0.01745329 at 0xc33c6c, halved for a quaternion about +z, 0x672060):
-  /// u' = u·cos − v·sin, v' = u·sin + v·cos. Defaults: Scale 1, the rest 0
-  /// (registration 0x697b0c–0x697eac). The texture's own uvOffset/uvScale
-  /// (every S1 texture: 0 and 1) are not applied. The enchanted items'
-  /// glint (`fx_enchantedWarp_detail - Rotate` 60, `- Move V` 0 → 1 over
-  /// 3 s) is the user of rotation.
+  /// v·m.z + t.x, u·m.y + v·m.w + t.y)`), built in D3D row-vector order as
+  /// formats/telltale/visual/materials.md "UV transform keys" gives it:
+  /// T(−scale origin) · Scale · T(scale origin) · Shear · T(−rotate origin)
+  /// · R(Rotate) · T(rotate origin), then Move added to the translation.
+  /// Rotate is in degrees; defaults Scale 1, the rest 0. The texture's own
+  /// uvOffset/uvScale (every S1 texture: 0 and 1) are not applied.
   TextureMatrix textureMatrix(String? texture) {
     if (texture == null) return TextureMatrix.identity;
     final stem = _stem(texture);
@@ -126,10 +116,8 @@ extension AgentLookTextures on AgentLook {
   }
 
   /// A diffuse texture's `<stem> - Visible` key on this agent (bool, default
-  /// true): false hides the triangle sets drawn with it. The exe registers
-  /// it for slot-0 (diffuse) texture instances [EXE 0x697a60, 0x698121],
-  /// its callback sets the instance's hidden byte +0x24 [EXE 0x6a6549 →
-  /// 0x6ad110], and the mesh pass skips such a set [EXE 0x6a1ed4–0x6a1f10].
+  /// true): false hides the triangle sets drawn with it (formats/telltale/
+  /// visual/materials.md "Visible, Texture and Light Color Diffuse keys").
   /// The QTE key icons show one layer at a time this way.
   bool textureVisible(String? texture) {
     if (texture == null) return true;
@@ -140,12 +128,9 @@ extension AgentLookTextures on AgentLook {
   }
 
   /// A texture's `<stem> - Light Color Diffuse` key on this agent (Color,
-  /// rgb only, default white): it tints that texture instance's sets. The
-  /// exe registers it per texture instance [EXE 0x6980b1–0x6980de]; its
-  /// callback stores rgb at +0xc8 [EXE 0x69e0a0], and the draw builder
-  /// multiplies it into the diffuse constant with the set's colour and the
-  /// agent's Render Diffuse Color [EXE 0x6a21f9, 0x6a24a2–0x6a2558]. The
-  /// heart outline is black and flashes white this way.
+  /// rgb only, default white): it tints that texture instance's sets, with
+  /// the set's colour and the agent's Render Diffuse Color (same section).
+  /// The heart outline is black and flashes white this way.
   Vector3 textureDiffuse(String? texture) {
     if (texture == null) return Vector3.all(1);
     final stem = _stem(texture);
@@ -186,10 +171,10 @@ extension AgentLookTextures on AgentLook {
 
   /// A diffuse (slot-0) texture instance's draw keys on this agent:
   /// `<stem> - Alpha Mode`, `- Alpha`, `- Alpha Ref`, `- Glow Intensity` and
-  /// `- Light Intensity` [EXE 0x697a60 registers them; 0x6a6100.. hook their
-  /// callbacks]. Scenes and chores set them on light volumes (the tractor
-  /// beams' and spotlight's cones), glowing props (the potion, the beacon
-  /// beam, the command block's lights) and UI.
+  /// `- Light Intensity` (formats/telltale/visual/materials.md "Texture
+  /// instance draw keys"). Scenes and chores set them on light volumes (the
+  /// tractor
+  /// beams' and spotlight's cones), glowing props and UI.
   TextureInstanceKeys textureInstance(String? texture) {
     if (texture == null) return TextureInstanceKeys.none;
     final stem = _stem(texture);
@@ -210,15 +195,12 @@ extension AgentLookTextures on AgentLook {
   }
 
   /// A texture instance's render-to-texture keys on this agent, or null
-  /// when its `<stem> - Render Camera` is unset: the exe registers
-  /// `- Render Scene` and `- Render Camera` (Symbols), `- Render Size` (int,
-  /// default 512 at 0xc4ac60) and `- Render Clear Color` (default
-  /// (0, 0, 0, 1) at 0xda62c0) per texture instance [EXE 0x698151–0x698231];
-  /// the first non-default value gives the instance a RenderTexture
-  /// (callbacks 0x69e800, 0x69e8d0, 0x69e9a0, 0x69ea70 → 0x684fc0), which the
-  /// frame renders with that camera and samples in place of the texture
-  /// (0x685150). nextTimeOn's amulet shows the Order this way, and
-  /// `ui_splitScreen` cross-fades between two cameras.
+  /// when its `<stem> - Render Camera` is unset: `- Render Scene` and
+  /// `- Render Camera` (Symbols), `- Render Size` (int, default 512) and
+  /// `- Render Clear Color` (default (0, 0, 0, 1)); the first non-default
+  /// value gives the instance a RenderTexture, which the frame renders with
+  /// that camera and samples in place of the texture (formats/telltale/
+  /// visual/materials.md "Render to texture and camera Exclude Agents").
   TextureRenderKeys? textureRender(String? texture) {
     if (texture == null) return null;
     final stem = _stem(texture);
@@ -249,8 +231,9 @@ extension AgentLookTextures on AgentLook {
   }
 
   /// An emissive (slot-11) texture instance's
-  /// `<stem> - Light Intensity Emissive` key on this agent (default 1; callback 0x69e1e0 stores +0xb8):
-  /// sMaterialEmissiveIntensity is twice it (0x668b35).
+  /// `<stem> - Light Intensity Emissive` key on this agent (default 1,
+  /// +0xb8): sMaterialEmissiveIntensity is twice it
+  /// (formats/telltale/visual/materials.md "Texture instance draw keys").
   double emissiveIntensity(String? texture) {
     if (texture == null) return 1;
     final stem = _stem(texture);
@@ -262,10 +245,9 @@ extension AgentLookTextures on AgentLook {
 
   /// A texture's `<stem> - Texture` key on this agent (`Handle<T3Texture>`,
   /// default the instance's own): the stem of the texture to draw instead,
-  /// or null when unset or the same. The exe registers it per texture
-  /// instance [EXE 0x697aa7–0x697ada]; its callback 0x6a4790 loads the
-  /// handle and 0x6a0870 swaps it in [EXE 0x6a5945]. Chores key it: the QTE
-  /// arrow's success fill, the water and lava flipbooks, the hearts.
+  /// or null when unset or the same (formats/telltale/visual/materials.md
+  /// "Visible, Texture and Light Color Diffuse keys"). Chores key it: the
+  /// QTE arrow's success fill, the water and lava flipbooks, the hearts.
   String? textureKey(String? texture) {
     if (texture == null) return null;
     final stem = _stem(texture);
@@ -288,13 +270,11 @@ extension AgentLookTextures on AgentLook {
 
   /// `Render Texture Overrides` (Map<String, String>, default empty in
   /// module_renderable.prop) by lower-cased texture stem: the replacement
-  /// texture's stem, or "" to hide. Its setter 0x6a79d0 first restores every
-  /// texture instance (0x6a0870 with its own, +0x24 = 0), then for each
-  /// entry finds the instances whose name Symbol is the key's, hides them
-  /// (+0x24 = 1) when the value is empty, else loads the value by name and
-  /// swaps it in (0x6a0870), the same swap as `<stem> - Texture`. TownFair's
-  /// night clouds (tile_cloudsA → tile_cloudsTownFairNight) and
-  /// WildernessTile's background trees use it.
+  /// texture's stem, or "" to hide. Its setter first restores every texture
+  /// instance, then hides each instance named by an entry with an empty
+  /// value, else swaps the value in, the same swap as `<stem> - Texture`
+  /// (formats/telltale/visual/materials.md "Shader texture overrides").
+  /// TownFair's night clouds and WildernessTile's background trees use it.
   Map<String, String> get textureOverrides => _overrides ??= () {
     final out = <String, String>{};
     if (_v(agent, 'Render Texture Overrides') case {
@@ -309,9 +289,9 @@ extension AgentLookTextures on AgentLook {
     return out;
   }();
 
-  // The stems and per-texture key names, made once (perf: a re-read agent
-  // look reads a dozen keys per texture, and building and hashing fresh
-  // strings for each was most of the look's per-frame cost).
+  // The stems and per-texture key names, made once: a re-read agent look
+  // reads a dozen keys per texture, and building and hashing fresh strings
+  // for each would be most of the look's per-frame cost.
   static String _stem(String file) => _stems[file] ??= () {
     final dot = file.lastIndexOf('.');
     return dot < 0 ? file : file.substring(0, dot);

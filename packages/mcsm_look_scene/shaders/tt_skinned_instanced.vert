@@ -1,6 +1,6 @@
 #version 460 core
 
-// The G-buffer pass's instanced skinned draw (TtShadows, perf3): one draw of
+// The G-buffer pass's instanced skinned draw (TtShadows): one draw of
 // a mesh for several agents, each instance naming its skin's first matrix
 // in the frame's joint pool (flutter_scene P36). The rest is flutter_scene's
 // skinned body, the vertex stage each item drew with on its own.

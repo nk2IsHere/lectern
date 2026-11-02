@@ -126,7 +126,7 @@ extension _ShadowOcclusion on TtShadows {
           ..retainedDraw = ret.draw
           ..beforeOwnDraw = ret.flush;
       }
-      // perf3: skinned sets that differ only by skeleton, as instanced
+      // Skinned sets that differ only by skeleton, as instanced
       // draws first (shadow_instancing.dart); the encoder then draws the
       // rest with its own state again.
       if (_gbufferInstanced) {
@@ -278,7 +278,7 @@ extension _ShadowOcclusion on TtShadows {
           taken.add(it);
         }
       }
-      // perf3: as in the merged pass.
+      // Instanced skinned sets first, as in the merged pass.
       if (_gbufferInstanced) {
         final groups = _gbufferGroups(taken, enc.frustum, _opaque);
         if (groups.isNotEmpty) {

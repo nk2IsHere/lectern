@@ -2,7 +2,7 @@
 
 // S1 glow combine (ps 4056) and PostColor at identity levels (ps 4073):
 // s = D(T2) + Σ 2·Lk.rgb·Lk.a, t = q8(E(√s·0.25)), out = sat(D(t)), in
-// display space; the input's alpha is kept (REPORT-glow §2.5, §2.6). When
+// display space; the input's alpha is kept. When
 // FX_PostColor follows, the exe hands it the unclamped D(t) (its RGBM target
 // holds up to 16) and PostColor saturates: limit.x is then 16, else 1.
 

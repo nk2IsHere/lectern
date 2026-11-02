@@ -7,29 +7,28 @@ import 'package:vector_math/vector_math.dart';
 import '../frame/frames.dart';
 import '../lighting/light.dart';
 
-// S1's projector lights (docs/formats/visual.md, "Projector lights"). The
-// shadow-light dispatch 0x682e90 builds one deferred pass per light that is on:
-// type 5 "Gobo Shadows" (0x682100, effect 49 ProjectedTextureShadow) into the
-// occlusion buffer RT10 with the shadow apply passes, type 6 "Gobo Color"
-// (0x682760, effect 50 ProjectedTextureColor) into the colour buffer after
-// Main_Alpha. Both project `Light Spot Texture` from the light through a
+// S1's projector lights (formats/telltale/visual/shadows.md "Projector
+// lights"). The shadow-light dispatch builds one deferred pass per light that
+// is on: type 5 "Gobo Shadows" (effect 49) into the occlusion buffer RT10
+// with the shadow apply passes, type 6 "Gobo Color" (effect 50) into the
+// colour buffer after Main_Alpha. Both project `Light Spot Texture` through a
 // perspective whose fovY is `Light Spot Outer Radius` degrees, and both build
-// nothing when that texture doesn't load (0x6827f1, 0x682194): every Ep101
-// Gobo Color light names a texture that is not in the install.
+// nothing when that texture doesn't load: every Ep101 Gobo Color light names
+// a texture that is not in the install.
 
 /// Whether GameApp.exe builds a projector pass for [l] this frame: a type 5
-/// or 6 light that is on (0x682f50) whose spot texture loads.
+/// or 6 light that is on whose spot texture loads.
 bool goboDrawn(TtLight l) =>
     (l.type == 5 || l.type == 6) && l.on && l.spotTexture != null;
 
 /// The rows mapping a flutter_scene world point (x, y, z, 1) to the light's
-/// clip x, y and w (0x6800e0 for the view, 0x672740 for the projection):
-/// view = the light's inverse rotation and position (Telltale frame), then
+/// clip x, y and w: view = the light's inverse rotation and position
+/// (Telltale frame), then
 /// PerspectiveFovRH(fovY = Outer Radius·π/180, aspect 1, near 1, far 300).
 /// The light looks along its +Z, so clip w = −z is negative in front of it;
 /// the shaders test |x|, |y| ≤ −w and divide by w (texldp).
 List<Vector4> goboClipRows(TtLight l) {
-  // f32 as the exe: Outer Radius × 0.017453292 (0xc33c6c), × 0.5 (0xc2c67c).
+  // f32 as the exe: Outer Radius × 0.017453292, × 0.5.
   final half = _f32(_f32(l.spotOuterRadius * _f32(math.pi / 180)) * 0.5);
   final ys = 1 / libm.tan(half);
   final inv = Quaternion(
@@ -57,8 +56,8 @@ List<Vector4> goboClipRows(TtLight l) {
 }
 
 /// The projector's 3×2 texture matrix as the exe uploads it
-/// (sShadowTextureMatrix0/1 = m00, m01, m10, m11, m30, m31; 0x67c620 from
-/// 0x6839fb): in row-vector order scale (about the origin 0, 0), shear about
+/// (sShadowTextureMatrix0/1 = m00, m01, m10, m11, m30, m31): in row-vector
+/// order scale (about the origin 0, 0), shear about
 /// Shear Origin, rotate about Rotate Origin, translate, then the NDC → UV
 /// map u = x/2 + 1/2, v = y/2 + 1/2 (no flip). uv = (x/w, y/w, 1)·M.
 Float32List goboTextureMatrix(GoboTextureKeys k) {
@@ -73,7 +72,7 @@ Float32List goboTextureMatrix(GoboTextureKeys k) {
   ];
   List<double> move(double x, double y) => [1, 0, 0, 1, x, y];
   final scale = [k.scale.x, 0.0, 0.0, k.scale.y, 0.0, 0.0];
-  // m10 = shear x, m01 = shear y, m30/m31 = −(origin·shear) (0x67c84b).
+  // m10 = shear x, m01 = shear y, m30/m31 = −(origin·shear).
   final shear = [
     1.0,
     k.shear.y,
@@ -82,8 +81,8 @@ Float32List goboTextureMatrix(GoboTextureKeys k) {
     -(k.shearOrigin.y * k.shear.x),
     -(k.shearOrigin.x * k.shear.y),
   ];
-  // The quaternion about +Z (0xd893a4) for Rotate degrees, as a row-vector
-  // matrix (INFERRED: D3DX's sense; every Ep101 light keeps Rotate 0).
+  // The quaternion about +Z for Rotate degrees, as a row-vector matrix
+  // [INF: D3DX's sense; every Ep101 light keeps Rotate 0].
   final a = k.rotate * math.pi / 180;
   final rot = [libm.cos(a), libm.sin(a), -libm.sin(a), libm.cos(a), 0.0, 0.0];
   final ro = k.rotateOrigin;
@@ -97,10 +96,10 @@ Float32List goboTextureMatrix(GoboTextureKeys k) {
 
 double _f32(double x) => (Float32List(1)..[0] = x)[0];
 
-/// Gobo Color's blend from `Light Spot Alpha Mode` through 0x4f67a0 (no
-/// alpha test): 5, 8, 11, 12 SRCALPHA/ONE; 6, 13, 14 DESTCOLOR/ZERO; 7
-/// ZERO/INVSRCCOLOR; 1 SRCALPHA/INVSRCALPHA; any other mode draws unblended
-/// (INFERRED from the table's other entries; no S1 light uses one).
+/// Gobo Color's blend from `Light Spot Alpha Mode` (no alpha test): 5, 8,
+/// 11, 12 SRCALPHA/ONE; 6, 13, 14 DESTCOLOR/ZERO; 7 ZERO/INVSRCCOLOR; 1
+/// SRCALPHA/INVSRCALPHA; any other mode draws unblended [INF: from the
+/// table's other entries; no S1 light uses one].
 enum GoboBlend { none, alpha, add, multiply, invSrcColor }
 
 GoboBlend goboColorBlend(int mode) => switch (mode) {
@@ -112,13 +111,13 @@ GoboBlend goboColorBlend(int mode) => switch (mode) {
 };
 
 /// sShadowGutterColor for a Gobo Color pass: 1 for the multiply modes (6,
-/// 13, 14), else 0 (0x682d8d): outside the frustum the pass leaves the
+/// 13, 14), else 0: outside the frustum the pass leaves the
 /// colour as it is under those blends and adds nothing under the others.
 double goboColorGutter(int mode) =>
     mode == 6 || mode == 13 || mode == 14 ? 1 : 0;
 
 /// sShadowLightColor for a Gobo Color pass: rgb = (dark + (colour −
-/// dark)·dimmer)·intensity (no ×0.5 for types 5/6, 0x6839e6), a = `Light
+/// dark)·dimmer)·intensity (no ×0.5 for types 5/6), a = `Light
 /// Spot Alpha`.
 Vector4 goboColor(TtLight l) {
   final f = l.finalColor;

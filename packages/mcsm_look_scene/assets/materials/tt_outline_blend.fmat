@@ -1,6 +1,6 @@
-// mcsm SP3g: S1's SceneToonOutline2 (effect 11, VS 4002 / PS 4000–4004) on a set's
-// hull primitive (converter 3g-r2: the set's indices, positions and skin, NORMAL = the
-// toon normal); research/2026-10-11/sp3g/REPORT-outline.txt §2.4–2.6, §4.3.
+// S1's SceneToonOutline2 (effect 11, VS 4002 / PS 4000–4004) on a set's hull
+// primitive (the set's indices, positions and skin, NORMAL = the toon normal;
+// formats/telltale/visual/post.md "Toon outline").
 // Alpha-blend sets: drawn with the translucent meshes, no depth write.
 material {
   name: "TtOutlineBlend",
@@ -110,10 +110,10 @@ fragment {
   // without VAR_ALPHA;
   // ALPHA_TEST kills
   // where diffuse.a × vertex alpha ≤ the alpha ref. VAR_ALPHA (misc.w) writes
-  // that product as the alpha: the program has the set's feature mask
-  // (REPORT-outline §2.2), so a blended set's hull reads its diffuse alpha
-  // (ps `oC0.w = tex.a × v1.x`, v1.x = sVertexAlpha × COLOR0.w) [ORACLE
-  // 2026-11-02, Wine apitrace, ep108c: Ep108 arena walls' slime wall].
+  // that product as the alpha: the program has the set's feature mask, so a
+  // blended set's hull reads its diffuse alpha
+  // (ps `oC0.w = tex.a × v1.x`, v1.x = sVertexAlpha × COLOR0.w)
+  // [ORACLE ep108 cs_slimeTNTTrap_1].
   void Surface(inout MaterialInputs material) {
     vec2 uv0 = GetUV0();
     vec4 ur = material_params.uv_rot;

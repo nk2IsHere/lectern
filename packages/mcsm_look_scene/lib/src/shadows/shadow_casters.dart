@@ -43,9 +43,9 @@ extension _ShadowCasters on TtShadows {
   }
 
   /// This frame's screen tiles of every map row into [_tiles] (staged for
-  /// the info ring's tiles): the receivers of each light rasterised by their spheres,
-  /// each type-3 map's caster or each type-9 light's casters swept along
-  /// the light ([LightGrid]), each map's [a, b] (shadow_tiles.dart).
+  /// the info ring's tiles): the receivers of each light rasterised by their
+  /// spheres, each type-3 map's caster or each type-9 light's casters swept
+  /// along the light ([LightGrid]), each map's [a, b] (shadow_tiles.dart).
   void _writeTiles(ScreenCamera camera, Vector3 up, int rows) {
     final r = camera.right, d = camera.depthRow, e = camera.eye;
     // Telltale world → the exe's view space (x right, y up, z depth):
@@ -107,19 +107,19 @@ extension _ShadowCasters on TtShadows {
     _tilesStaged = true;
   }
 
-  /// A map's tag in its row's TtShadows.tile texel w: the atlas's rows plus 16 × its
+  /// A map's tag in its row's tile texel w: the atlas's rows plus 16 × its
   /// light's index plus 256 × (its cascade + 1) (0 for a type-3 caster's
   /// map); tt_shadow_occlusion.glsl takes it apart.
   double _tileTag(int light, int cascade) =>
       _atlas.rows + 16.0 * light + 256.0 * (cascade + 1);
 
-  /// Light [k]'s cascades this frame into [out] (0x681250): the casters
+  /// Light [k]'s cascades this frame into [out]: the casters
   /// drawn (visible, with sets to cast), their world box, the camera's
   /// cascade intervals ([cascadeSplits]) and each cascade's fit
   /// ([fitCascade]), from the last cascade to the first as the exe walks
   /// them; a cascade whose window misses the casters' box draws nothing. No
-  /// caster drawn: no cascade (0x6819b6). Every cascade holds every caster's
-  /// sets.
+  /// caster drawn: no cascade. Every cascade holds every caster's sets
+  /// (formats/telltale/visual/shadows.md "Casters and keys").
   void _cascades(
     int k,
     _ShadowLight s,
@@ -189,24 +189,17 @@ extension _ShadowCasters on TtShadows {
   }
 
   /// Whether nothing [c] shadows can be in the camera's view: its box and the
-  /// box moved [TtShadows._shadowReach] along the light's [travel] (the convex volume
-  /// its shadow can fall in) are wholly outside one plane of the view
-  /// (left, right, bottom, top, or behind the eye). The exe culls no caster
-  /// by the view: 0x680450 walks the frame's render list, which holds every
-  /// render object (0x481860 adds the main view to each entry the camera's
-  /// exclusion set doesn't name, 0x5f9d90), and the map pass has no frustum
-  /// test (pass +0x48 = 0, 0x6aa970). So this only skips maps that change no
-  /// pixel. Testing the box alone (until 2026-10-24) dropped casters standing
-  /// just outside the frame whose shadows fall inside it: they popped in as
-  /// the camera drifted (Ep103 sorenValleyDestroyed `cs_shellShock_12` at
-  /// 12.26 s, Axel's shadow over Magnus; run 20261022-150129 dump 9).
+  /// box moved [TtShadows._shadowReach] along the light's [travel] (the
+  /// volume its shadow can fall in) are wholly outside one plane of the view.
+  /// The exe culls no caster by the view (formats/telltale/visual/shadows.md
+  /// "The caster list"), so this only skips maps that change no pixel; the
+  /// box alone would drop casters just outside the frame whose shadows fall
+  /// inside it.
   ///
-  /// The shadow is followed only as far as a receiver can be: to the far
-  /// side, along the light, of the box that holds every opaque item this
-  /// frame ([_opaqueBox]); past it no surface reads the map, so that part
-  /// of the volume changes no pixel either (perf: with the 1 km reach a
-  /// caster anywhere above the ground and up-light of the view kept its map;
-  /// TownFair's crowd drew 266 map items against 97 before 2026-10-24).
+  /// The shadow is followed only to the far side, along the light, of the
+  /// box holding every opaque item this frame ([_opaqueBox]): past it no
+  /// surface reads the map (perf: with the 1 km reach a crowd kept almost
+  /// three times the map items).
   bool _outOfView(AgentBody c, Matrix4 vp, Vector3 travel, Scene scene) {
     final corners = _corners(c);
     if (corners == null) return false;
@@ -253,11 +246,11 @@ extension _ShadowCasters on TtShadows {
   /// The world box (flutter_scene frame) holding every opaque item this
   /// frame: their bounds, and a skinned agent's culling box for its items;
   /// null when an opaque item has neither (then shadows reach the full
-  /// [TtShadows._shadowReach]). Made once per [render], when first asked. The bounded
-  /// items' part, the agents and whether an item has neither are kept while
-  /// no item's bounds or material changed (flutter_scene P29's
-  /// boundsRevision, [noteMaterials]; perf: a walk over every item each
-  /// frame); the agents' boxes are taken each frame.
+  /// [TtShadows._shadowReach]). Made once per [render], when first asked.
+  /// The bounded items' part, the agents and whether an item has neither
+  /// are kept while no item's bounds or material changed (flutter_scene
+  /// P29's boundsRevision, [noteMaterials]; perf: a walk over every item
+  /// each frame); the agents' boxes are taken each frame.
   Aabb3? _opaqueBox(Scene scene) {
     if (identical(_opaqueBoxFrame, scene)) return _opaqueBoxNow;
     _opaqueBoxFrame = scene;

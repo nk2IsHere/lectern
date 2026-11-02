@@ -1,6 +1,5 @@
-// perf3: instanced TtMesh draws in the colour pass (spec
-// docs/superpowers/specs/2026-10-27-perf3-gbuffer-instancing-design.md §4),
-// through flutter_scene P38's OpaqueInstancer.
+// Instanced TtMesh draws in the colour pass, through flutter_scene P38's
+// OpaqueInstancer.
 //
 // Every TtMesh draw has its own material instance (its agent's light slots,
 // SH, shadow terms…), so flutter_scene's batching (one material, many
@@ -104,7 +103,7 @@ class TtMeshInstancer implements OpaqueInstancer {
     JointPool.instance.beginRender();
   }
 
-  /// The fewest draws a run merges (perf3, measured: shorter runs cost more
+  /// The fewest draws a run merges (measured: shorter runs cost more
   /// through the instanced path than as single draws).
   static int minRunDefault = 4;
 

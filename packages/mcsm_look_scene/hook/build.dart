@@ -54,7 +54,7 @@ void main(List<String> args) async {
       manifestFileName: 'tt_smaa.shaderbundle.json',
       glesLanguageVersion: _gles,
     );
-    // The instanced TtMesh colour stages (perf3, lib/src/instancing/tt_mesh_instancing.dart;
+    // The instanced TtMesh colour stages (instancing/tt_mesh_instancing.dart;
     // shaders/generated/ from tool/gen_instanced_tt_mesh.dart).
     await buildTargetShaderBundleJson(
       buildInput: input,
@@ -62,7 +62,7 @@ void main(List<String> args) async {
       manifestFileName: 'tt_mesh_instanced.shaderbundle.json',
       glesLanguageVersion: _gles,
     );
-    // S1's caster pass with its slope-scaled bias (lib/src/draw/materials.dart).
+    // S1's caster pass with its slope-scaled bias (draw/materials.dart).
     await buildTargetShaderBundleJson(
       buildInput: input,
       buildOutput: output,

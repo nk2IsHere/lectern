@@ -4,7 +4,8 @@ import 'package:mcsm_look/mcsm_look.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart';
 
-/// research/2026-10-11/sp3g/REPORT-outline.txt §5 (outline_ref.py).
+/// S1's toon outline maths against reference vectors
+/// (formats/telltale/visual/post.md "Toon outline").
 void main() {
   // PerspectiveFovRH(40°, 16:9, 0.1, 100); view = identity.
   final p11 = 1 / math.tan(20 * math.pi / 180), p00 = p11 / (16 / 9);

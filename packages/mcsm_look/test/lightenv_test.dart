@@ -78,10 +78,10 @@ void main() {
     );
   }
 
-  // 0x69d2d0 fills a light group's two BufferLights: the lightmapped one
-  // (+0x14, struct +0x88 = 1 at 0x69d47e) keeps the SH pointer at 0
-  // (0x69d39e), and only the other (+0x10) gets the render object's LightEnv
-  // sample (+0x3c0 at 0x69d505).
+  // A light group's two BufferLights: the lightmapped one (+0x14, struct
+  // +0x88 = 1) keeps the SH pointer at 0, and only the other (+0x10) gets
+  // the render object's LightEnv sample (formats/telltale/visual/shading.md
+  // "Lightmapped sets get no LightEnv").
   test('a lightmapped object gets no LightEnv SH; an unlightmapped one '
       'does', () {
     final frame = frameOf();
@@ -95,7 +95,7 @@ void main() {
     expect(b.sh[0].x, closeTo(250 * ProbeSet.shScale, 1e-6));
   });
 
-  // 0x6a8570 samples once per render object (the agent), before its light
+  // The exe samples once per render object (the agent), before its light
   // groups: the point, the cell and the SH live at render object +0x3c0 and
   // +0x3f4, shared by every group and by lightmapped sets.
   test('an agent\'s objects share one probe sample: a lightmapped set '
@@ -117,8 +117,8 @@ void main() {
     expect(lm.probePoint, r);
   });
 
-  // The sample is taken in the render object's submit (0x6aa970), which a
-  // hidden agent doesn't get [ORACLE 2026-10-29, Ep105 adv_newWorld's Cow].
+  // The sample is taken in the render object's submit, which a hidden agent
+  // doesn't get [ORACLE ep105 adv_newWorld's Cow].
   test('a hidden agent takes no probe sample: its point and cell stay', () {
     final frame = frameOf();
     final hidden = LookObject('H', 'g', lightmapped: false);

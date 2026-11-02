@@ -29,8 +29,8 @@ void main() {
       ? false
       : 'no slice at $episodePath';
 
-  // Dumps data/runs/20261015-013210/dumps/3 (the white books booth) and /4
-  // (Jesse white): adv_townFair's Ep101 probe (PC_P_M101, T = 37,139).
+  // The white books booth and a white-lit Jesse: adv_townFair's Ep101 probe
+  // (PC_P_M101, T = 37,139).
   // Below y ≈ 0.2 west of x ≈ −30 the ground lies outside the probe hull,
   // whose sliver cells (probes 6040/6044/6050 collinear) give the walk
   // weights of 1e5.
@@ -42,7 +42,7 @@ void main() {
     final ps = ProbeSet.load(episodePath, 'adv_townFair.probe')!;
     final s = ps.sample(boothRoot);
     expect(s.cell, 21332);
-    // A float32 replica of 0x6cc200 (scratch le/pr.py) gives exactly these.
+    // A float32 replica of the exe's probe walk gives exactly these.
     expect(s.weights, [292628.03125, -731573.5, 438945.40625, 1.0625]);
     expect(s.sh[0].x, greaterThan(1e4));
   }, skip: skip);
@@ -63,7 +63,7 @@ void main() {
       ..center = boothRoot.clone()
       ..radius = 2;
     final l = frame.solve(o, lightEnvPoint: boothRoot);
-    expect(o.probeCell, 21332); // sampled all the same (0x6a8570)
+    expect(o.probeCell, 21332); // sampled all the same
     for (final c in l.sh) {
       expect(c.length, lessThan(1), reason: '$c');
     }
@@ -87,9 +87,9 @@ void main() {
         }
       }
     }
-    // From 36677 (where dump 4's ground-level frame ended) the walk steps
-    // into sliver 21273 and stops on the step back: history-dependent in
-    // the exe too (the cell cache, 0x6cce1e).
+    // From 36677 (a ground-level frame's last cell) the walk steps into
+    // sliver 21273 and stops on the step back: history-dependent in the exe
+    // too (the cell cache, formats/telltale/visual/shading.md "The walk").
     final s = ps.sample(Vector3(-33.59, 1.542, -9.25), start: 36677);
     expect(s.cell, 21273);
     expect(s.weights[0], lessThan(-20));

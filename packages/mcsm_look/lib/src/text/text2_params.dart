@@ -1,7 +1,6 @@
 // A Text2 agent's layout keys as its key setters store them, and the
-// extents `TextGetExtents` returns (research/2026-10-13/REPORT-text2-render
-// §1; research/2026-10-14/REPORT-ui-traces (a)). Shared by the game (Lua's
-// metrics) and the player (drawing).
+// extents `TextGetExtents` returns (formats/telltale/visual/text.md "Text2
+// layout"). Shared by the game (Lua's metrics) and the player (drawing).
 import 'dart:math' as math;
 
 import 'package:vector_math/vector_math.dart';
@@ -63,7 +62,7 @@ class Text2Params {
       return f == null || f.length < 3 ? d : Vector3(f[0], f[1], f[2]);
     }
 
-    // Text Shadow Height < 0.1 is stored as 0 (0x6d19a0).
+    // Text Shadow Height < 0.1 is stored as 0 (its setter).
     var shadowHeight = number('Text Shadow Height', 0);
     if (shadowHeight < 0.1) shadowHeight = 0;
     return Text2Params._(
@@ -85,14 +84,14 @@ class Text2Params {
       ),
       hAlign: enumOf('Text Alignment Horizontal', 1),
       vAlign: enumOf('Text Alignment Vertical', 2),
-      // Width and Min Width/Height are stored × 100 (0x6d17c0, 0x6d1cf0).
+      // Width and Min Width/Height are stored × 100 (their setters).
       width: number('Text Width', 0) * 100,
       maxLines: number('Text Max Lines To Display', 0).toInt(),
       orientation: enumOf('Text Orientation', 0),
       background: v('Text Background') == true,
       minWidth: number('Text Min Width', 0) * 100,
       minHeight: number('Text Min Height', 0) * 100,
-      // Clamped ≥ 0 (0x6d1d30 / 0x6d1d70).
+      // Clamped ≥ 0 by their setters.
       extrudeX: math.max(number('Text Extrude X', 2), 0.0),
       extrudeY: math.max(number('Text Extrude Y', 2), 0.0),
       textScale: number('Text Scale', 1),
@@ -135,11 +134,11 @@ class Text2Params {
     imageSize: imageSize,
   );
 
-  /// `TextGetExtents` (0x732f00 → 0x6d2670): the laid-out box R+0xc4..0xd0
-  /// — with a background, the box grown to Min Width/Height and extruded
-  /// (the cull box 0x9be8e0 stores), else the layout's extents (INFERRED for
-  /// that case) — times Non-Proportional · Text Scale, and over Pixels Per
-  /// World Unit for WorldXYZ (R+0xa0 bit 0x1000).
+  /// `TextGetExtents` (formats/telltale/engine-api/frame.md): the laid-out
+  /// box R+0xc4..0xd0 — with a background, the box grown to Min Width/Height
+  /// and extruded (the cull box), else the layout's extents [INF] — times
+  /// Non-Proportional · Text Scale, and over Pixels Per World Unit for
+  /// WorldXYZ (R+0xa0 bit 0x1000).
   ({double minX, double minY, double maxX, double maxY}) extents(TextLayout l) {
     var (minX, minY, maxX, maxY) = (l.boxMinX, l.boxMinY, l.boxMaxX, l.boxMaxY);
     if (background) {

@@ -8,7 +8,8 @@ import '../frame/key_values.dart';
 import '../frame/scene_look.dart' show ValueOf;
 import 'light.dart';
 
-/// The smallest `Light Wrap Around` a light keeps (float32 at 0xc46010).
+/// The smallest `Light Wrap Around` a light keeps (formats/telltale/visual/
+/// shading.md "Light Wrap Around is clamped").
 const double _minWrap = -0.9999989867210388;
 
 /// The scene's light agents with their keys (positions are set per frame).
@@ -49,9 +50,8 @@ TtLight lightFromKeys(String name, Object? Function(String key) k) {
     specularIntensity: keyNum(k('Light Intensity Specular'), 1),
     minDistance: keyNum(k('Light Min Distance'), 0.01),
     maxDistance: keyNum(k('Light Max Distance'), 2),
-    // The key's setter (0x6bce70) keeps the value at or above
-    // −0.99999899 (the float at 0xc46010): the Witherstorm body lights'
-    // −50 / −31.5 / −11 all light with that.
+    // The key's setter keeps the value at or above [_minWrap]: the
+    // Witherstorm body lights' −50 / −31.5 / −11 all light with that.
     wrap: math.max(keyNum(k('Light Wrap Around'), 0), _minWrap),
     on: keyBool(k('Light Turned On'), true),
     dynamicOnLightmap: keyBool(k('Dynamic on LightMap'), false),
@@ -59,10 +59,11 @@ TtLight lightFromKeys(String name, Object? Function(String key) k) {
     toonPriority: keyNum(k('Light Toon Priority'), 1),
     shadowBias: keyNum(k('Light Shadow Bias'), 0.2),
     shadowMaxDistance: keyNum(k('Light Shadow Max Distance'), 100),
-    // The key's setter (0x6bc560..0x6bc640) clamps it to 1..10.
+    // The key's setter clamps it to 1..10 (formats/telltale/visual/
+    // shadows.md "Casters and keys").
     shadowCascades: keyNum(k('Light Shadow Cascades'), 1).toInt().clamp(1, 10),
     // A handle the slice resolved carries its `file`; one naming no file of
-    // the install has none (the exe's load finds nothing, 0x40de10).
+    // the install has none (the exe's load finds nothing either).
     spotTexture: switch (k('Light Spot Texture')) {
       {'file': final String f} when f.isNotEmpty => f,
       _ => null,

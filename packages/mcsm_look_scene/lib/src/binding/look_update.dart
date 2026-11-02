@@ -21,21 +21,14 @@ extension LookBindingUpdate on LookBinding {
     _activeCamera = activeCamera;
     frame.refresh();
     _placePaletteSets(camera);
-    // The alpha sort key (0x67a990: layer, then depth quantized to 12 bits,
-    // then the set's sub field; ascending, back to front): a blended node's
+    // The alpha sort key (layer, then depth quantized to 12 bits, then the
+    // set's sub field; ascending, back to front: formats/telltale/visual/
+    // materials.md "Alpha draw order within a mesh"): a blended node's
     // renderOrder is its layer plus that fraction, so flutter_scene's own
-    // depth only breaks exact ties. The depth is the render object's (the
-    // per-view entry +0x6c), one per agent: every set of the agent shares
-    // it, so its blended sets keep their set order (0x6a4704 passes the set
-    // index + 2 as sub). +0x6c is the view depth, −(view matrix column 2 ·
-    // the point) (0x6ac44c–0x6ac48b, the view matrix from 0x5f6fe0), not
-    // the distance: here of the centre of the agent's nodes' bounds
-    // (INFERRED: the point), quantized over 0–200 units. With the distance,
-    // the dialog's timer masks (x ±5.5, z 0.07 toward the camera) sorted
-    // before the fourth choice button and cut it (run 20261022-111436 dump
-    // 4). Per node, a split mesh's sets (obj_blockSlime's outer and inner
-    // cubes) could swap order whenever the camera crossed a quantization
-    // step between their two centres.
+    // depth only breaks exact ties. The depth is one per agent, the view
+    // depth (not the distance) of its nodes' bounds centre [INF: the
+    // point], over 0–200 units, so an agent's blended sets keep their set
+    // order and a split mesh's sets never swap.
     final eye = camera?.position;
     final forward = camera?.forward;
     final layered = _order.layered, layerKept = _order.kept;
@@ -96,7 +89,7 @@ extension LookBindingUpdate on LookBinding {
           };
       _exposure = libm.dpow(2, readNum('Exposure', 0).toDouble());
       // The active camera pushes its FX Color into the scene's override
-      // slot (0x5f3990).
+      // slot (formats/telltale/visual/post.md "FX Color").
       cameraFx = CameraFxColor.read(frame.valueOf, activeCamera!);
     }
     for (final l in frame.lights) {
@@ -113,7 +106,8 @@ extension LookBindingUpdate on LookBinding {
     final plane = colorPlaneNow = colorPlane(frame.scene, camera: cameraFx);
     final post = postColorFor(frame.scene);
     // Depth of field: the render camera's keys when it has DOF on, else the
-    // scene's FX DOF keys (0x659a28, 0x66e176).
+    // scene's FX DOF keys (formats/telltale/visual/post.md "The view's
+    // block").
     final d = dof;
     if (d != null) {
       final sc = frame.scene;
@@ -137,7 +131,7 @@ extension LookBindingUpdate on LookBinding {
       );
     }
     // The frame's light state is final: unchanged objects reuse their
-    // lighting (perf spec R3 A2).
+    // lighting.
     frame.beginSolve();
     // The frame-wide material inputs (scene fog, exposure): when they equal
     // the last update's, an object whose agent look is the same instance has
@@ -206,9 +200,10 @@ extension LookBindingUpdate on LookBinding {
   /// Whether nothing [_updateObject] reads for [o] moved since it last ran
   /// for it: the frame-wide inputs and FX plane, the scene look, the agent
   /// look (and its sets' UV keys), the texture overrides, its lighting
-  /// version (LookFrame.lightingVersion), no variant waiting, and the world transforms of every node
-  /// its group's sphere and LightEnv point come from. Then it would write
-  /// nothing: most objects are static between camera cuts (perf).
+  /// version (LookFrame.lightingVersion), no variant waiting, and the world
+  /// transforms of every node its group's sphere and LightEnv point come
+  /// from. Then it would write nothing: most objects are static between
+  /// camera cuts.
   bool _unchanged(_Object o, bool frameSame, bool planeSame) {
     final last = o.last;
     if (last == null || !frameSame || !planeSame) return false;
@@ -488,7 +483,7 @@ extension LookBindingUpdate on LookBinding {
           }
         }
       }
-      // `<diffuse stem> - Visible` (0x6a1ed4: the mesh pass skips the set).
+      // `<diffuse stem> - Visible`: the mesh pass skips the set.
       d.prim?.visible = !d.textureHidden && d.visibleKey;
       if (d.preDepthPrim case final p?) {
         p.visible = d.preDepthWanted && d.prim!.visible;
@@ -502,9 +497,9 @@ extension LookBindingUpdate on LookBinding {
           }
         }
       }
-      // `<stem> - Texture` (0x6a4790): chores swap the texture.
+      // `<stem> - Texture`: chores swap the texture.
       _showTexture(d, d.lookTexture ?? d.overrideTexture);
-      // VAR_SPECULAR_LIGHT follows this frame's slots (S2 §2).
+      // VAR_SPECULAR_LIGHT follows this frame's slots.
       final specOn = specularOn(d.spec, lighting);
       if (!rebuild && specOn == d.specOn) continue;
       d.specOn = specOn;
@@ -549,7 +544,7 @@ extension LookBindingUpdate on LookBinding {
   }
 
   /// Each hull's draw condition, BufferOutline, fog/exposure/alpha-test
-  /// constants and the render camera for this frame (REPORT-outline §2.2–2.4).
+  /// constants and the render camera for this frame.
   void _updateOutlines(Camera? camera) {
     var drawn = 0;
     for (final o in _outlines) {
@@ -615,8 +610,8 @@ extension LookBindingUpdate on LookBinding {
         _exposure,
         plane,
       );
-      // The hull takes the mesh draw's variant mask (REPORT-outline §2.2),
-      // VAR_COLOR_CORRECTION included.
+      // The hull takes the mesh draw's variant mask, VAR_COLOR_CORRECTION
+      // included.
       for (final k in const [
         'lm',
         'misc',
@@ -631,11 +626,10 @@ extension LookBindingUpdate on LookBinding {
   }
 
   /// The glow pass's g per material (mGlowIntensity or the texture
-  /// instance's Glow Intensity, × sVertexAlpha, REPORT-glow §2.1) and its
-  /// gate (§3.1, §3.6) for this frame. Sets on the alpha path draw the mask
-  /// too (the Glow pass takes every glow draw, 0x6a3f2c: no translucency
-  /// test), through SceneGlow's VAR_ALPHA variant (× tex.a) for modes with
-  /// VAR_ALPHA.
+  /// instance's Glow Intensity, × sVertexAlpha) and its gate for this frame.
+  /// Sets on the alpha path draw the mask too (formats/telltale/visual/
+  /// materials.md "Translucent draws and the glow mask"), through
+  /// SceneGlow's VAR_ALPHA variant (× tex.a) for modes with VAR_ALPHA.
   void _updateGlow() {
     final g = glow;
     if (g == null) return;
@@ -643,7 +637,7 @@ extension LookBindingUpdate on LookBinding {
     final visible = <double>[];
     for (final (agent, d) in _glowDraws) {
       // A set hidden by its texture's Visible key doesn't glow either
-      // (INFERRED: the glow pass's handling of +0x24 is untraced).
+      // [INF: the glow pass's handling of +0x24 is untraced].
       var shown = d.prim?.visible ?? true;
       for (Node? n = d.node; n != null; n = n.parent) {
         if (!n.visible) shown = false;
@@ -658,9 +652,8 @@ extension LookBindingUpdate on LookBinding {
       // constant term), × the alpha-test factor or tex.a.
       final em = d.emissiveMap;
       // An alpha-tested opaque set glows only where its texture passes the
-      // test (SceneGlow's ALPHA_TEST variant); the plain mask covered the
-      // whole set, a box of glow round Ep104's beacon fire
-      // (fx_fireBlockFlames, run 20261025-082517 dump 11).
+      // test (SceneGlow's ALPHA_TEST variant), not as a box round the set
+      // (Ep104's beacon fire, fx_fireBlockFlames).
       if (em != null || !opaque || modeAlphaTests(d.mode)) {
         final scale = em != null && shown
             ? LookBinding.emissiveIntensity * d.emissiveKey / 2
@@ -692,10 +685,10 @@ extension LookBindingUpdate on LookBinding {
 
   /// The object's bounding sphere this frame (Telltale frame): its light
   /// group state's sphere ([_GroupBound]), the sets' mBoundingSpheres merged
-  /// in set order (0x69d9c0 → 0x69bf00 → 0x999ff0). Each set's centre is
-  /// placed by its node (the agent's transform; the exe merges in mesh space
-  /// and places the merged centre, the same under a rigid transform); radii
-  /// are not scaled (0x688350 scales only by its 1.0/1.1 factor).
+  /// in set order (formats/telltale/visual/shading.md "The object's light
+  /// sphere"). Each set's centre is placed by its node (the exe merges in
+  /// mesh space and places the merged centre, the same under a rigid
+  /// transform); radii are scaled only by the 1.0/1.1 factor.
   void _bound(_Object o, int frame) {
     final b = o.bound;
     if (b.frame != frame) {
@@ -710,7 +703,9 @@ extension LookBindingUpdate on LookBinding {
         v.setValues(v.x, v.y, -v.z);
         r = mergeSphere(c, r, v, d.tt.sphereRadius);
       }
-      // 1.1f (0xc4b194) for a render object with a skinned mesh, else 1.0.
+      // 1.1f for a render object with a skinned mesh, else 1.0
+      // (formats/telltale/visual/shading.md "The 1.1 radius factor for
+      // skinned agents").
       b.radius = b.deformable ? _f32(_f32(r) * _f32(1.1)) : r;
     }
     if (o.draws.isEmpty) return;

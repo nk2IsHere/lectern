@@ -31,8 +31,8 @@ TextLayoutStyle _style() => TextLayoutStyle(
   shadowHeight: 3,
 );
 
-/// REPORT-text2-render §6.4: Percent To Display, the linked line, pages and
-/// the quads a page shows (0x6d1e20, 0x9bc830, 0x6d45ef–0x6d46db).
+/// Percent To Display, the linked line, pages and the quads a page shows
+/// (formats/telltale/visual/text.md "Playback").
 void main() {
   test('the playback fraction: Percent To Display, then the line', () {
     expect(textPlayback(1, null), 1);

@@ -19,7 +19,7 @@ void main() {
       ? false
       : 'no slice at $episodePath';
 
-  // research/2026-10-14/postfx census: the Ep101 3D scenes' post keys.
+  // The Ep101 3D scenes' post keys, as a census of the slice found them.
   test('Ep101 scenes: FX Color planes and FX_PostColor features', () {
     final slice = SliceIndex(episodePath);
     SceneLook look(String scene) => SceneLook.read(

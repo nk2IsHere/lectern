@@ -1,4 +1,4 @@
-// The info ring: each frame's caster rows and screen tiles as the GPU reads them.
+// The info ring: each frame's caster rows and screen tiles for the GPU.
 part of 'shadows.dart';
 
 /// tt_shadow_info's rows and the apply passes' screen tiles, written from

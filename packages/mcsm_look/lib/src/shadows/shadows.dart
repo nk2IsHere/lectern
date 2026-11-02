@@ -7,24 +7,25 @@ import '../frame/glb_source.dart';
 import '../lighting/light.dart';
 import '../materials/agent_look.dart';
 
-/// The type-3 "Directional shadows" lights that are on (0x682e90 dispatch;
-/// research/2026-10-10/sp3e2/REPORT-shadows-specular.md §1.0).
+/// The type-3 "Directional shadows" lights that are on (the shadow-light
+/// dispatch's; formats/telltale/visual/shadows.md "Type 3").
 List<TtLight> shadowLights(Iterable<TtLight> lights) => [
   for (final l in lights)
     if (l.type == 3 && l.on) l,
 ];
 
 /// The lights that draw shadow maps into the occlusion buffer, in the
-/// scene's light order: type 3 "Directional shadows" (a map per caster,
-/// 0x681a00) and type 9 "Directional scene shadows" (cascades holding every
-/// caster, 0x6819a0 → 0x681250). Any on-state: [TtLight.on] is read per
-/// frame (the dispatch 0x682e90 skips lights that are off).
+/// scene's light order: type 3 "Directional shadows" (a map per caster) and
+/// type 9 "Directional scene shadows" (cascades holding every caster). Any
+/// on-state: [TtLight.on] is read per frame (the dispatch skips lights that
+/// are off).
 List<TtLight> mapShadowLights(Iterable<TtLight> lights) => [
   for (final l in lights)
     if (l.type == 3 || l.type == 9) l,
 ];
 
-/// Whether [a] casts into [l]'s maps (0x680450 → 0x6a7100): with a "Render
+/// Whether [a] casts into [l]'s maps (the caster list's cast-group test,
+/// formats/telltale/visual/shadows.md "The caster list"): with a "Render
 /// Shadow Cast Group", [l] must be in that group; otherwise in any of the
 /// agent's lighting groups [agentGroups].
 bool castsFor(
@@ -39,13 +40,13 @@ bool castsFor(
         : l.groups.any(agentGroups.contains));
 
 /// Whether a material of [a] in light group [materialGroup] receives [l]'s
-/// shadows (S2 §1d, 0x6a2151): Receive Shadows (or Decal), and [l] in the
+/// shadows: Receive Shadows (or Decal), and [l] in the
 /// receive group when set, else in the material's group.
 bool receivesFor(AgentLook a, TtLight l, String materialGroup) =>
     (a.receiveShadows || a.receiveShadowsDecal) &&
     l.groups.contains(a.receiveGroup ?? materialGroup);
 
-/// One caster's light camera (S2 §1a): [viewProj] maps the Telltale world to
+/// One caster's light camera: [viewProj] maps the Telltale world to
 /// x, y in [−1, 1] over the snapped light-view box and z in [0, 1] from
 /// near to far along the light's travel; [biasDepth] = Light Shadow Bias /
 /// (far − near).
@@ -66,23 +67,22 @@ class ShadowFit {
   final double near, far, biasDepth;
 }
 
-/// The exe's fit (0x680910 → 0x987f80) for a caster's 8 world [corners]
-/// (Telltale frame, in [exeCorners]' order: the eye distance is
-/// 0.7·|c0 − c7|), the light's [travel] direction (its rotation·(0,0,1))
-/// and [bias] (Light Shadow Bias, world units):
-/// eye = C − dir·0.7·|c0 − c7| looking at C; the corners' light-view box,
-/// padded by half a texel and snapped to texels of N = 1022 per axis;
-/// orthographic with near = −max.z, far = −min.z (the view looks down −Z).
 /// The caster map's transform from flutter_scene world (the Telltale frame
 /// mirrored by F = diag(1, 1, −1)) to the light's NDC: F, then the fit. F
-/// mirrors the world and the exe's look-at (0x674820) and ortho (0x672880)
-/// are right-handed, so fit.viewProj · F already has the orientation of
-/// flutter_scene's own cameras: back-face culling keeps the light-facing
-/// faces, the exe's first-depth map (material cull mode, never inverted:
-/// 0x6a32ae, 0x987be6; research/2026-10-11/sp3g/REPORT-pig-shadow.txt).
+/// mirrors the world and the exe's look-at and ortho are right-handed, so
+/// fit.viewProj · F already has the orientation of flutter_scene's own
+/// cameras: back-face culling keeps the light-facing faces, the exe's
+/// first-depth map (formats/telltale/visual/shadows.md "First depth and the
+/// slope bias").
 Matrix4 lightNdc(ShadowFit fit) =>
     fit.viewProj * Matrix4.diagonal3Values(1, 1, -1);
 
+/// The exe's fit for a caster's 8 world [corners] (Telltale frame, in
+/// [exeCorners]' order), the light's [travel] direction (its
+/// rotation·(0,0,1)) and [bias] (Light Shadow Bias, world units):
+/// eye = C − dir·0.7·|c0 − c7| looking at C; the corners' light-view box,
+/// padded by half a texel and snapped to texels of N = 1022 per axis;
+/// orthographic with near = −max.z, far = −min.z (the view looks down −Z).
 ShadowFit fitCaster(List<Vector3> corners, Vector3 travel, double bias) {
   const n = 1022.0;
   final lo = corners.fold(corners.first.clone(), (a, c) {
@@ -97,8 +97,8 @@ ShadowFit fitCaster(List<Vector3> corners, Vector3 travel, double bias) {
   final diag = (corners[0] - corners[7]).length;
   final f = travel.normalized();
   final eye = center - f * (0.7 * diag);
-  // A right-handed look-at toward C (0x674820). The exe's up comes from
-  // 0x677d10's yaw/pitch with roll 0: (0, 1, 0) except straight up or down.
+  // A right-handed look-at toward C. The exe's up comes from the light's
+  // yaw/pitch with roll 0: (0, 1, 0) except straight up or down.
   final up = f.y.abs() > 0.99 ? Vector3(0, 0, 1) : Vector3(0, 1, 0);
   final zc = -f;
   final xc = up.cross(zc)..normalize();
@@ -142,8 +142,8 @@ ShadowFit fitCaster(List<Vector3> corners, Vector3 travel, double bias) {
   );
 }
 
-// The view of a light camera at [eye] looking along [f] (0x5f5460, a
-// right-handed look-at, as [fitCaster]'s).
+// The view of a light camera at [eye] looking along [f] (a right-handed
+// look-at, as [fitCaster]'s).
 Matrix4 _lightView(Vector3 eye, Vector3 f) {
   final up = f.y.abs() > 0.99 ? Vector3(0, 0, 1) : Vector3(0, 1, 0);
   final zc = -f;
@@ -155,14 +155,14 @@ Matrix4 _lightView(Vector3 eye, Vector3 f) {
     ..setRow(2, Vector4(zc.x, zc.y, zc.z, -zc.dot(eye)));
 }
 
-/// A type-9 light's cascade intervals in view depth (0x681250): with the
-/// camera's [near] and [far] planes and the light's Light Shadow Max
-/// Distance, the cascades end at f = [maxDistance] when far − maxDistance ≥ 0
-/// (else at far); cascade i ends at the practical split
+/// A type-9 light's cascade intervals in view depth: with the camera's
+/// [near] and [far] planes and the light's Light Shadow Max Distance, the
+/// cascades end at f = [maxDistance] when far − maxDistance ≥ 0 (else at
+/// far); cascade i ends at the practical split
 /// a(i+1) = (1 − λ)·(near + (f − near)·t) + λ·near·(f/near)^t, t = (i+1)/n,
-/// λ = 0.4 (the float at 0xda6164, never written), times 1.005 (0xc4ab98:
-/// the next one overlaps it by half a percent), and starts at a(i), a(0) =
-/// near; the last ends at f. The exe walks them from the last to the first.
+/// λ = 0.4, times 1.005 (the next one overlaps it by half a percent), and
+/// starts at a(i), a(0) = near; the last ends at f. The exe walks them from
+/// the last to the first (formats/telltale/visual/shadows.md "Splits").
 List<(double, double)> cascadeSplits(
   double near,
   double far,
@@ -188,10 +188,9 @@ List<(double, double)> cascadeSplits(
 /// The light-view depth range (near, far: distances along the view's −Z) of
 /// what of the box with light-view [corners] (the 8 corners in binary order:
 /// bit 2 x, bit 1 y, bit 0 z) lies inside x ∈ [minX, maxX], y ∈ [minY, maxY];
-/// null when none does. 0x9882a0: the box's 12 triangles (the index table at
-/// 0xc63078) clipped against the four planes, the near and far plane from the
-/// clipped vertices' z (the DirectX SDK CascadedShadowMaps11 sample's
-/// ComputeNearAndFar); it returns false when no triangle survives.
+/// null when none does: the box's 12 triangles clipped against the four
+/// planes, the near and far plane from the clipped vertices' z (the DirectX
+/// SDK CascadedShadowMaps11 sample's ComputeNearAndFar).
 (double, double)? cascadeNearFar(
   List<Vector3> corners,
   double minX,
@@ -232,16 +231,16 @@ List<(double, double)> cascadeSplits(
   return zMax > zMin ? (-zMax, -zMin) : null;
 }
 
-/// One cascade of a type-9 light (0x681250 → 0x67fa10): the light camera
-/// looks along [travel] from the centre C of the box [boxMin]..[boxMax] (the
-/// world box of every caster's corners, 0x6a8910 + 0x6bac10) at
+/// One cascade of a type-9 light (formats/telltale/visual/shadows.md "Fit"):
+/// the light camera looks along [travel] from the centre C of the box
+/// [boxMin]..[boxMax] (every caster's corners) at
 /// eye = C − travel·0.7·|boxMax − boxMin|; its x, y extent is the light-view
 /// box of the camera frustum between the cascade's planes ([slice], 8 world
-/// corners, 0x5f95f0), padded by half a texel and snapped to texels of
-/// N = 1022 like a caster's ([fitCaster], 0x987f80); its depth range is that
-/// of the caster box inside that extent ([cascadeNearFar]); null when the box
-/// misses the extent (the cascade draws nothing, 0x681757). All in the
-/// Telltale frame; [bias] as [fitCaster]'s.
+/// corners), padded by half a texel and snapped to texels of N = 1022 like a
+/// caster's ([fitCaster]); its depth range is the caster box's inside that
+/// extent ([cascadeNearFar]); null when the box misses the extent (the
+/// cascade draws nothing). All in the Telltale frame; [bias] as
+/// [fitCaster]'s.
 ShadowFit? fitCascade(
   List<Vector3> slice,
   Vector3 boxMin,
@@ -310,7 +309,7 @@ class PaletteSphere {
   final int verts;
 }
 
-/// A mesh's caster bounds from its GLB extras (converter 3e2-r1): the stored
+/// A mesh's caster bounds from its GLB extras: the stored
 /// mBoundingBox and its palette spheres.
 class MeshBounds {
   MeshBounds(this.min, this.max, this.palettes, {this.sphere});
@@ -318,7 +317,7 @@ class MeshBounds {
   final List<PaletteSphere> palettes;
 
   /// The D3DMesh's mBoundingSphere (mesh space, Telltale frame), when the
-  /// slice carries it (sliced since fx4).
+  /// slice carries it (older slices don't).
   final (Vector3, double)? sphere;
 
   /// Every glTF mesh in [glbPath] by name (`<mesh>.d3dmesh`).
@@ -363,7 +362,8 @@ class MeshBounds {
   }
 }
 
-/// The skinned caster box (0x69dac0, sp3e3 Q1): for every palette entry with
+/// The skinned caster box (formats/telltale/visual/shadows.md "View
+/// culling"): for every palette entry with
 /// vertices, `S_b·centre ± radius`, where [skin] gives the bone's skinning
 /// matrix into the agent's root space (null: no such joint, skipped).
 /// Null when no entry contributed (the exe then keeps the static box).
@@ -390,7 +390,7 @@ class MeshBounds {
   return mn == null || mx == null ? null : (mn, mx);
 }
 
-/// A local box's 8 corners in the exe's order (0x6a8f30: c0 (mnx, mny, mnz),
+/// A local box's 8 corners in the exe's order (c0 (mnx, mny, mnz),
 /// c1 (mnx, mny, mxz), c2 (mnx, mxy, mxz), c3 (mnx, mxy, mnz), c4..c7 the
 /// same with mxx), through [toWorld]. [fitCaster]'s eye distance uses
 /// |c0 − c7|: the local XY diagonal.

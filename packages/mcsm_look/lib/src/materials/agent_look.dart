@@ -8,9 +8,8 @@ import '../frame/scene_look.dart' show ValueOf, renderScale;
 
 part 'agent_look_textures.dart';
 
-/// A render object's look keys (REPORT-look-re §2.2 fog override, §2.3
-/// material constants, §3.4 groups, §4 LightEnv). Defaults are
-/// `module_renderable.prop`'s.
+/// A render object's look keys: fog override, material constants, light
+/// groups and LightEnv. Defaults are `module_renderable.prop`'s.
 class AgentLook {
   AgentLook._(this.agent, this.lightingGroups, ValueOf v)
     : _v = v,
@@ -92,8 +91,8 @@ class AgentLook {
   final _uvMatrix = <String, TextureMatrix>{};
 
   /// [renderScale] on this look's keys (Render Axis Scale × Render Global
-  /// Scale), read once per look (perf: the shadow pass asked for every
-  /// caster every frame). Not to be changed in place.
+  /// Scale), read once per look: the shadow pass asks for it for every
+  /// caster every frame. Not to be changed in place.
   late final Vector3 renderScaleValue = renderScale(_v, agent);
 
   final _uvEpochs = <String, int>{};
@@ -169,11 +168,9 @@ class AgentLook {
 
   /// A camera agent's `Exclude Agents` (`Set<Symbol>`, module_camera.prop:
   /// empty) as names or Symbol hex: the agents its views don't draw. The
-  /// exe registers the key when 0x598a80 is ≥ 2 (5 in the shipped game,
-  /// [0xdfa078]); its callback 0x5fa2c0 copies the set to Camera +0x24, and
-  /// 0x481860 appends a view to every render-list entry (one per agent)
-  /// except those 0x5f9d90 finds in it. So the agent alone is left out, not
-  /// what is attached to it, and its own shadow maps are drawn as before.
+  /// exe leaves out each excluded agent's own render-list entry, not what is
+  /// attached to it, and its own shadow maps are drawn as before
+  /// (formats/telltale/visual/materials.md "Exclude Agents").
   List<String> get excludeAgents =>
       _exclude ??= switch (_v(agent, 'Exclude Agents')) {
         final List l => [
@@ -207,14 +204,14 @@ class AgentLook {
       receiveShadowIntensity;
   final String lightEnvNode;
 
-  /// `Fog Mesh Color` (RO +0x418, setter 0x69b470): the draw's fog colour
+  /// `Fog Mesh Color` (RO +0x418): the draw's fog colour
   /// while the override differs from the scene's fog (pack.dart
   /// [materialParams]).
   final Vector4 fogMeshColor;
   final Vector4 diffuseColor, emissionColor, specularColor;
   final double specularIntensity;
 
-  /// Shadow keys (S2 §1a, §1d, §1e; module_renderable.prop defaults).
+  /// Shadow keys (module_renderable.prop defaults).
   final bool castShadow,
       receiveShadows,
       receiveShadowsDecal,
@@ -223,32 +220,34 @@ class AgentLook {
   /// "Render Shadow Cast/Receive Group" Symbols; null when unset.
   final String? castGroup, receiveGroup;
 
-  /// The outline's agent keys (REPORT-outline §2.2–2.3; chores and Lua key
-  /// them, so they are re-read with the frame): `Override Toon Outline
+  /// The outline's agent keys (chores and Lua key them, so they are re-read
+  /// with the frame): `Override Toon Outline
   /// Color` / `Toon Outline Color`, and the render object's `Render Color
   /// Write` / `Render Depth Write` (module_renderable.prop defaults).
   final bool overrideToonOutlineColor, renderColorWrite, renderDepthWrite;
 
   /// `Render Depth Write Alpha` (+0x33e), `Render 3D Alpha` (+0x33f) and
   /// `Render Force As Alpha` (+0x346): the alpha path's depth write
-  /// ([blendDepthWrite]; REPORT-ui-traces (c)).
+  /// ([blendDepthWrite]).
   final bool renderDepthWriteAlpha, render3DAlpha, renderForceAsAlpha;
 
-  /// `Render Layer` (RO+0x20, setter 0x6bc170): the render list's sort key
+  /// `Render Layer` (RO+0x20; formats/telltale/visual/materials.md "Render
+  /// Layer"): the render list's sort key
   /// above the depth (opaque and alpha draws alike; Text2 after the alpha
   /// meshes of its layer).
   final int renderLayer;
 
-  /// `Render Depth Test` (RO +0x33c, setter 0x69bb30; module_renderable
-  /// default true): the mesh draw builder packs it as the draw's depth
-  /// enable (state field 1, 0x6a3223), so false draws with no depth test
-  /// and no depth write (D3DRS_ZENABLE off). The Ep103 lab's eye-blink
+  /// `Render Depth Test` (RO +0x33c; module_renderable default true): the
+  /// mesh draw builder packs it as the draw's depth enable (state field 1;
+  /// formats/telltale/visual/materials.md "Render Depth Test"), so false
+  /// draws with no depth test and no depth write. The Ep103 lab's eye-blink
   /// overlay (fx_overlayEyesBlinkTop/BottomMC, Render Layer 100), the lens
   /// flares and UI fills set it false.
   final bool renderDepthTest;
 
-  /// Whether a draw on the alpha path writes depth (effDWA, mesh draw
-  /// builder 0x6a1ba0 at 0x6a1d1c–0x6a1d6a): with Constant Alpha set,
+  /// Whether a draw on the alpha path writes depth (effDWA; formats/
+  /// telltale/visual/materials.md "The alpha path's z-write (effDWA)"):
+  /// with Constant Alpha set,
   /// 3D Alpha and Depth Write and an alpha of exactly 0 or 1, yes; else
   /// Force As Alpha takes Depth Write, otherwise Depth Write Alpha.
   bool get blendDepthWrite {
@@ -262,11 +261,11 @@ class AgentLook {
 
   final Vector4 toonOutlineColor;
 
-  /// `Render FX Color Enabled` (+0x430, setter 0x69b3e0; default true): false
-  /// drops VAR_COLOR_CORRECTION from the agent's draws (variant mask 0x80 at
-  /// 0x6abf40, applied 0x6ac01f). `Render Color Correction` (+0x388, setter
-  /// 0x69b720; default 0) is sMaterialAmbientColor.w (0x6a2281, 0x6a25fd):
-  /// it adds to the light term's alpha, the FX Color exemption.
+  /// `Render FX Color Enabled` (+0x430; default true): false drops
+  /// VAR_COLOR_CORRECTION (variant mask 0x80) from the agent's draws.
+  /// `Render Color Correction` (+0x388; default 0) is sMaterialAmbientColor.w:
+  /// it adds to the light term's alpha, the FX Color exemption
+  /// (formats/telltale/visual/post.md "FX Color").
   final bool renderFxColorEnabled;
   final double renderColorCorrection;
 
@@ -274,13 +273,12 @@ class AgentLook {
   /// builder's alpha-path byte, ebp−0x32d) with triangle-set [flags] gets
   /// `Render 3D Alpha`'s depth pre-draw: 3D Alpha (+0x33f) set, the set
   /// without eFlagOverride3DAlpha (0x2000), and no depth write of its own
-  /// ([blendDepthWrite], ebp−0x347) [EXE 0x6a2037–0x6a205e]. The pre-draw
-  /// goes into the same pass (Main_Alpha) through the set's type-1
-  /// (G-buffer) program with the depth write on (state field 2) and sort
-  /// sub 0, ahead of every colour set of the render object (sub = set index
-  /// + 2) [EXE 0x6a380f–0x6a389d]. So only the object's nearest surface
-  /// shows through its translucency (Ep105 invisibility potion, the
-  /// skylandTownDestroyed use_maya shot: eyes and brows over the face).
+  /// ([blendDepthWrite], ebp−0x347). The pre-draw goes into the same pass
+  /// (Main_Alpha) through the set's G-buffer program with the depth write on
+  /// and sort sub 0, ahead of every colour set of the render object, so only
+  /// the object's nearest surface shows through its translucency
+  /// (formats/telltale/visual/materials.md "Render 3D Alpha's depth
+  /// pre-draw").
   bool predrawsDepth(int flags, {required bool onAlphaPath}) =>
       render3DAlpha && flags & 0x2000 == 0 && onAlphaPath && !blendDepthWrite;
 
@@ -288,8 +286,8 @@ class AgentLook {
   double get vertexAlpha =>
       constantAlpha >= 0 ? constantAlpha * constantAlphaMultiply : 1;
 
-  /// The draw's alpha is forced (0x4f6360's argument, mesh draw builder
-  /// 0x6a1ba0 at 0x6a1cd2–0x6a1d15): Render Constant Alpha set and Constant
+  /// The draw's alpha is forced (formats/telltale/visual/materials.md "Alpha
+  /// mode"): Render Constant Alpha set and Constant
   /// Alpha × Multiply in [0, 1). It maps alpha mode 5 to 8 (VAR_ALPHA) and
   /// −1/0 to 1. A set's eFlagSoftDepthTest forces it too unless render
   /// object byte +0x454 is set; that byte is untraced and no Ep101 alpha-add
@@ -299,10 +297,10 @@ class AgentLook {
     return constantAlpha >= 0 && a >= 0 && a < 1;
   }
 
-  /// The agent's draws take the alpha path whatever their alpha mode (mesh
-  /// draw builder 0x6a1ba0 at 0x6a2005–0x6a2028): render object byte +0x470,
-  /// which the Constant Alpha setter (0x69be90) sets when the value is ≥ 0,
-  /// or Render Force As Alpha (+0x346). See [drawBlendOf].
+  /// The agent's draws take the alpha path whatever their alpha mode
+  /// (formats/telltale/visual/materials.md "The alpha-path flag"): render
+  /// object byte +0x470, which the Constant Alpha setter sets when the value
+  /// is ≥ 0, or Render Force As Alpha (+0x346). See [drawBlendOf].
   bool get alphaPath => constantAlpha >= 0 || renderForceAsAlpha;
 
   late final String _fallback = () {
@@ -321,21 +319,12 @@ class AgentLook {
 
   /// The light group of a material whose diffuse texture is [texture]
   /// (`name.d3dtx`): its map entry, else the agent's most frequent group
-  /// (ties to the lowest Symbol), else `default` (0x6a5197..0x6a54ae).
+  /// (ties to the lowest Symbol), else `default` (formats/telltale/visual/
+  /// shading.md "Light selection per object and light group").
   String groupFor(String? texture) =>
       (texture == null ? null : lightingGroups[symbolOf(texture)]) ?? _fallback;
 }
 
-/// A diffuse texture instance's draw keys (AgentLook.textureInstance), as
-/// the instance stores them (texture instance +0x68, +0xa0, +0xa4, +0xa8,
-/// +0xbc; callbacks 0x69e7d0, 0x69e350, 0x69e390, 0x69e3d0, 0x69e250) and
-/// the mesh draw builder 0x6a1ba0 reads them:
-/// - [alphaMode] ≥ 0 replaces the set's mAlphaMode (0x6a1fa0);
-/// - [alpha] multiplies sVertexAlpha (0x6a248a), the glow mask's included;
-/// - [alphaRef] ≥ 0 replaces the agent's Render Sorted Alpha Ref (0x6a1fb3);
-/// - [glow] ≥ 0 replaces the set's mGlowIntensity (0x6a1fd0);
-/// - [lightIntensity] multiplies the diffuse colour, all four channels
-///   (0x6a2211, 0x6a24d6–0x6a2558).
 /// A texture instance's render-to-texture keys ([AgentLook.textureRender]).
 class TextureRenderKeys {
   const TextureRenderKeys({
@@ -367,6 +356,15 @@ class TextureRenderKeys {
   int get hashCode => Object.hash(camera, scene, size, clearColor);
 }
 
+/// A diffuse texture instance's draw keys (AgentLook.textureInstance), as
+/// the instance stores them (texture instance +0x68, +0xa0, +0xa4, +0xa8,
+/// +0xbc) and the mesh draw builder reads them (formats/telltale/visual/
+/// materials.md "Texture instance draw keys"):
+/// - [alphaMode] ≥ 0 replaces the set's mAlphaMode;
+/// - [alpha] multiplies sVertexAlpha, the glow mask's included;
+/// - [alphaRef] ≥ 0 replaces the agent's Render Sorted Alpha Ref;
+/// - [glow] ≥ 0 replaces the set's mGlowIntensity;
+/// - [lightIntensity] multiplies the diffuse colour, all four channels.
 class TextureInstanceKeys {
   const TextureInstanceKeys({
     this.alphaMode = -1,
@@ -376,7 +374,7 @@ class TextureInstanceKeys {
     this.lightIntensity = 1,
   });
 
-  /// The registered defaults [EXE 0x697f27, 0x697f5d, 0x697fa1, 0x697fe5].
+  /// The registered defaults (same section).
   static const none = TextureInstanceKeys();
 
   final int alphaMode;

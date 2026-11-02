@@ -1,13 +1,14 @@
 #version 460 core
 
-// S1's type-6 projector ("Gobo Color": effect 50 ProjectedTextureColor, vs 5608 /
-// ps 5633), drawn into the colour buffer after Main_Alpha and before Glow
-// (docs/formats/visual.md "Projector lights"). The pixel's position comes from
-// the scene's linear depth; the light's clip x, y, w (mcsm_look goboClipRows) and
-// the 3×2 texture matrix (goboTextureMatrix) place the projected texture:
-// inside iff x − w, y − w, −x − w, −y − w are all ≥ 0, uv = ((x, y)/w, 1)·T;
-// oC0 = inside ? gobo × colour : gutter. The exe blends it by Light Spot Alpha
-// Mode (0x4f67a0); this pass reads the display image and blends by hand.
+// S1's type-6 projector ("Gobo Color": effect 50 ProjectedTextureColor,
+// vs 5608 / ps 5633; formats/telltale/visual/shadows.md "Type 6: Gobo
+// Color"), drawn into the colour buffer after Main_Alpha and before Glow. The
+// pixel's position comes from the scene's linear depth; the light's clip
+// x, y, w (mcsm_look goboClipRows) and the 3×2 texture matrix
+// (goboTextureMatrix) place the projected texture: inside iff x − w, y − w,
+// −x − w, −y − w are all ≥ 0, uv = ((x, y)/w, 1)·T; oC0 = inside ? gobo ×
+// colour : gutter. The exe blends it by Light Spot Alpha Mode; this pass
+// reads the display image and blends by hand.
 // Only the light's receivers take it (the stencil, here `receiver_mask`).
 
 precision highp float;
@@ -89,6 +90,6 @@ void main() {
   } else {
     c = src.rgb;  // no blend: the colour overwrites
   }
-  // The exe's RGBA8 target saturates; RGB only when blending (0x682dd3).
+  // The exe's RGBA8 target saturates; RGB only when blending.
   frag_color = vec4(clamp(c, 0.0, 1.0), mode == 0 ? src.a : dst.a);
 }

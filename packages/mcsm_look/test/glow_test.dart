@@ -2,7 +2,8 @@ import 'package:mcsm_look/mcsm_look.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart';
 
-/// research/2026-10-11/sp3g/REPORT-glow.txt §2 and the §6.1 stage vectors.
+/// The glow chain's stages against reference vectors
+/// (formats/telltale/visual/post.md "Glow").
 void main() {
   test('CreateBufferRGBM E(√C·0.25) (ps 5549)', () {
     expect(createBufferRgbm(Vector3(1, 1, 1)), [254, 254, 254, 64]);

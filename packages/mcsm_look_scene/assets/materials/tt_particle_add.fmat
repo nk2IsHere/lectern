@@ -1,5 +1,5 @@
-// mcsm particles: S1's Particle.fx (vs 3618 / 3586, ps 3456) as GameApp.exe draws
-// blended particles in Main_Alpha (research/2026-10-13/REPORT-particles.md §3):
+// S1's Particle.fx (vs 3618 / 3586, ps 3456) as GameApp.exe draws blended
+// particles in Main_Alpha (formats/telltale/visual/particles.md "Drawing"):
 // unlit, the texture × the vertex colour (already × 2 and the colour curve), fog
 // after it, then exposure; z-test on, z-write off, no culling; not in the glow
 // mask. Quads are expanded on the CPU (mcsm_particles' fill). Blend: additive.

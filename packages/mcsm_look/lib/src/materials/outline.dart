@@ -3,9 +3,8 @@ import 'dart:math' as math;
 import 'package:vector_math/vector_math.dart';
 
 /// S1's toon outline (SceneToonOutline2, effect 11) as reference maths
-/// (research/2026-10-11/sp3g/REPORT-outline.txt §2.3–2.5; outline_ref.py).
-/// COLOR1.x is 1 for every mesh without slot 6 (the engine's default stream,
-/// §3), so it is folded in.
+/// (formats/telltale/visual/post.md "Toon outline"). COLOR1.x is 1 for every
+/// mesh without slot 6 (the engine's default stream), so it is folded in.
 
 /// A triangle set's outline constants (D3DMesh::TriangleSet +0xb0..+0xdc).
 class OutlineMaterial {
@@ -24,7 +23,8 @@ class OutlineMaterial {
   final double size, minZ, maxZ;
 }
 
-/// BufferOutline (0x6a2a6f): the silhouette colour, its invert colour and
+/// BufferOutline (formats/telltale/visual/post.md "Toon outline"): the
+/// silhouette colour, its invert colour and
 /// (MinZ, MaxZ, size·0.5).
 class OutlineBuffer {
   const OutlineBuffer(this.silColor, this.invertColor, this.params);
@@ -33,7 +33,7 @@ class OutlineBuffer {
 }
 
 /// BufferOutline for [m]: the agent's `Toon Outline Color` when its
-/// `Override Toon Outline Color` is on, else the material's (§2.3).
+/// `Override Toon Outline Color` is on, else the material's.
 OutlineBuffer outlineBuffer(
   OutlineMaterial m, {
   bool override = false,
@@ -44,7 +44,7 @@ OutlineBuffer outlineBuffer(
   Vector3(m.minZ, m.maxZ, m.size * 0.5),
 );
 
-/// Whether a set's hull is drawn (§2.2): `Render Color Write`, `Render Toon
+/// Whether a set's hull is drawn: `Render Color Write`, `Render Toon
 /// Outline` and material bit 21 (S1's outlined sets all have bit 20 too).
 bool outlineDrawn(
   int flags, {
@@ -52,7 +52,7 @@ bool outlineDrawn(
   required bool toonOutline,
 }) => colorWrite && toonOutline && flags & 0x200000 != 0;
 
-/// The VS's shader literal (§2.4, meaning unknown; used verbatim).
+/// The VS's shader literal (meaning unknown; used verbatim).
 const outlineScale = 0.606693;
 
 /// The band's screen width in px for a viewport [height] px tall at view
@@ -98,7 +98,7 @@ double outlineBandPx(OutlineMaterial m, double depth, double height) =>
   );
 }
 
-/// PS 4000/4001/4003/4004/4005 (§2.5): the silhouette colour, VAR_SHADOW's
+/// PS 4000/4001/4003/4004/4005: the silhouette colour, VAR_SHADOW's
 /// lerp toward the invert colour by occ = 1 − [shadow]·[shadowIntensity],
 /// colour correction by [plane], fog toward [fogColor] by [fogAmount], then
 /// × exposure, max 0; alpha 1.

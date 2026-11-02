@@ -34,7 +34,7 @@ Set<String> samplers(String glsl) => {
 void main() {
   // TtMesh's shadow depth surface is replaced by tt_shadow_caster.frag
   // (materials.dart), and for the occlusion pass by tt_shadow_occlusion.frag
-  // (shadows.dart). TtShadows binds their inputs itself (perf plan D): the
+  // (shadows.dart). TtShadows binds their inputs itself: the
   // TtDepthParams members gathered from the material's MaterialParams block,
   // the material's diffuse map, and for the occlusion the atlas, the caster
   // and projector rows, sRandomLookup and the projector texture.

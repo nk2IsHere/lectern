@@ -29,6 +29,7 @@ How lights and receivers are otherwise shaded is in [shading](shading.md).
 - So no other object is drawn into a caster's map, not even a character inside a large static caster's box, and there is no per-map culling of the caster's own sets beyond the clip volume.
 - Type 9 (0x6819a0 → 0x681250) and type 4 (0x681d40) append their passes at 0x6818ed and 0x682013. [EXE 0x6819a0, 0x681250, 0x681d40, 0x6818ed, 0x682013]
   Which entries type 4 appends to is untraced.
+- A type-3 map's pass is appended to the caster's own render-list entry alone, at entry+0x10. [EXE 0x681c54]
 
 ### The caster list [EXE 0x680450, 0x680492, 0x68049b, 0x6a7100]
 
@@ -40,6 +41,7 @@ How lights and receivers are otherwise shaded is in [shading](shading.md).
   0x481860 appends the main view to each entry the camera's exclusion set doesn't name; 0x5f9d90 is that set's lookup, not a frustum test.
 - The map pass has no frustum test (pass +0x48 = 0 in 0x6aa970), so an agent outside the frame still casts into it.
 - Toon-outline hulls cast nothing: the caster pass draws the triangle set itself, not the outline hull (see [post](post.md) "Toon outline"). [LOCAL]
+- A type-3 caster's fit is 0x680910 → 0x987f80. [EXE 0x680910, 0x987f80]
 
 ### Cast Shadow is read per frame
 
@@ -69,12 +71,15 @@ How lights and receivers are otherwise shaded is in [shading](shading.md).
 - The SceneShadowMap state mask 0x20003f leaves CULLMODE and its invert to the material, and the invert is never set. [EXE 0x6a32ae]
 - The caster pass sets SLOPESCALEDEPTHBIAS +1.0 and DEPTHBIAS 0, so D3D9 writes `z + 1.0·max(|∂z/∂x|, |∂z/∂y|)` per map pixel and depth-tests that biased value. [EXE 0x987e1f]
 - A mirrored light projection would keep the light-away faces and, with a 0.15 bias, leave a lit strip under contacts (Reuben's head in the treehouse). [FOOTAGE ep101 treehouse 312.6 s]
+- The caster map takes the material's cull mode, never inverted, also in the caster pass's state set at 0x987be6. [EXE 0x6a32ae, 0x987be6]
+- The caster pass's D3DRS_SLOPESCALEDEPTHBIAS +1.0 and DEPTHBIAS 0 are set by the code from 0x987e1f to 0x987e61. [EXE 0x987e1f, 0x987e61]
 
 ### Map viewport, sampling offset and bias [EXE]
 
 - The map is drawn with a [1, 1023) viewport; the gutter keeps the clear depth.
 - It is sampled without the intended 1-texel offset (an integer-division bug), which is a 1-texel shift.
 - The bias is the light's Light Shadow Bias in world units (treehouse 0.15).
+- A local box's 8 corners are taken in the order c0 (mnx, mny, mnz), c1 (mnx, mny, mxz), c2 (mnx, mxy, mxz), c3 (mnx, mxy, mnz), c4..c7 the same with mxx, so |c0 − c7| is the local XY diagonal. [EXE 0x6a8f30]
 
 ## The occlusion buffer [EXE 0x9836e3, 0xe1f978]
 
@@ -89,6 +94,7 @@ How lights and receivers are otherwise shaded is in [shading](shading.md).
 - Casters combine by MAX (BLENDOPALPHA MAX).
 - The rotation leaves per-pixel noise on slanted faces where the PCF reach (the bilinear 2×2 plus the 1-texel sampling shift) spans about 2.5 texels against a small bias (the Wilderness light's 0.015 at 28° above the horizon), and FX_OcclusionFilter blurs it away.
   [FOOTAGE ep101 Wilderness combat: smooth self-shadows with soft edges and no grain on the zombie's shirt and Jesse's sleeves]
+- RT10 "Occlusion" is set up as a full-size RGBA8 target (its usage-1 entry) by the render-target table code from 0x9836dc to 0x983708. [EXE 0x9836dc, 0x983708]
 
 ### FX_OcclusionFilter [EXE 0x485700–0x485809, 0x4857f3, 0x66c930, 0x66de05, 0x67c11f–0x67c142]
 
@@ -102,6 +108,7 @@ How lights and receivers are otherwise shaded is in [shading](shading.md).
 - The result is a = (a + Σ wᵢ·aᵢ)/(1 + Σ wᵢ), with rgb kept.
 - It removes the rotation noise and softens shadow edges over about 6 px while keeping depth and normal edges.
 - With VAR_SHARP_SHADOWS ("FX Sharp Shadows Enabled", ps 5558/5559) the taps are at ±1 and ±2 steps; that key is false in every Ep101 scene. [LOCAL]
+- FX_OcclusionFilter (programs 41236/41237) is added in place on RT10 right after the apply passes, by the code from 0x4857d8 to 0x485809. [EXE 0x4857d8, 0x485809]
 
 ### Receivers [EXE]
 
@@ -109,6 +116,7 @@ How lights and receivers are otherwise shaded is in [shading](shading.md).
 - They apply `lerp(ShadowColor, col, 1 − occ·ReceiveShadowIntensity)` before fog, lightmapped receivers included.
 - A texture-hidden set is skipped by the mesh pass. [EXE 0x6a1ed4]
   Whether the caster pass skips it too is untraced. [INF]
+- The receive test (Receive Shadows or Decal, and the light in the receive group when set, else in the material's light group) is at 0x6a2151. [EXE 0x6a2151]
 
 ## View culling [EXE 0x6aa970, 0x6ac309–0x6ac437, 0x6a8910, 0x69dac0]
 
@@ -139,6 +147,7 @@ How lights and receivers are otherwise shaded is in [shading](shading.md).
 - Each cascade's map holds every caster: 0x6818c7 appends the cascade's pass to every caster's render-list entry.
 - The keys are read only here: Light Shadow Max Distance (+0xf0) and Light Shadow Cascades (+0xf8, clamped to 1..10).
 - Light Shadow Distance Falloff (+0xf4) has no reader in this path.
+- The `Light Shadow Cascades` setter clamps the value to 1..10. [EXE 0x6bc560, 0x6bc640]
 
 ### Splits [EXE 0x681250, 0xda6164, 0xc4ab98]
 
@@ -147,6 +156,7 @@ How lights and receivers are otherwise shaded is in [shading](shading.md).
 - a(0) = near, and for i in 1..n−1 with t = i/n: a(i) = (1 − λ)·(near + (far' − near)·t) + λ·near·(far'/near)^t, with λ = 0.4 (the float at 0xda6164, never written).
 - Cascade i spans [a(i), b(i)], with b(i − 1) = 1.005·a(i) (0xc4ab98) and b(n − 1) = far'.
 - The cascades are walked from the last to the first.
+- A type-9 light's cascades reach `Light Shadow Max Distance` from the camera: the pass builder reads it and hands it to the split code. [EXE 0x6819bf, 0x681250]
 
 ### Fit [EXE 0x67fa10, 0x6a8910, 0xc307ec, 0x5f95f0, 0x987f80, 0x9882a0, 0xc63078, 0x680250]
 
@@ -158,6 +168,8 @@ How lights and receivers are otherwise shaded is in [shading](shading.md).
   0x9882a0 is the DirectX SDK CascadedShadowMaps11 sample's ComputeNearAndFar: the box's 12 triangles (index table 0xc63078) are clipped against the 4 planes, and near = −max z, far = −min z of the clipped vertices.
   It returns false when nothing survives, and the cascade then draws nothing.
 - The ortho projection, map size, gutter, slope bias and sample matrix (0x680250) are as for type 3.
+- The light camera's view is the right-handed look-at 0x5f5460. [EXE 0x5f5460]
+- The cascade's caster box is every caster's corners (0x6a8910) merged at 0x6bac10; a box that misses the window makes the cascade draw nothing (0x681757). [EXE 0x6a8910, 0x6bac10, 0x681757]
 
 ### Apply [EXE 0x6834e0, 0x6830b0, 0x47e127, 0x680e10]
 
@@ -185,6 +197,7 @@ How lights and receivers are otherwise shaded is in [shading](shading.md).
   That sphere is its meshes' D3DMesh mBoundingSphere merged by 0x999ff0 in 0x69c080.
 - The view box v ± r is clamped to [near, far], and the cells come from trunc of the low edges and ceil of the high ones at both depths.
 - A cell keeps the min and max depth of what marks it.
+- A light's (type 9) or caster's (type 3) marked-cell grid has 24-byte cells (0x98b940): a cell-local rectangle, empty (1, 1, −1, −1), and a depth range, min +max float, max −1. [EXE 0x98b940]
 
 ### Casters clip the cells [EXE 0x6a8910, 0x9f4af0, 0x9f59f0]
 
@@ -214,6 +227,7 @@ How lights and receivers are otherwise shaded is in [shading](shading.md).
 - The swap entries make every plane face the prism's inside in either handedness: the mirror flips both the face set and the cross product.
 - A caster's 6 planes read with a breakpoint at 0x98a8c0 in the Ep106 swamp match this rule.
   [ORACLE ep106 swamp shadow tiles]
+- The sweep vector is computed as (Pa + L·ext) − Pa at 0x9f4cbc–0x9f4cf1, and normals with |n|² < 1e-20 are left unscaled (the threshold float at 0xc2d460). [EXE 0x9f4cbc, 0x9f4cf1, 0xc2d460]
 
 ## Projector lights: types 5 "Gobo Shadows" and 6 "Gobo Color" [EXE 0x682e90–0x683e5c]
 
@@ -242,6 +256,7 @@ How lights and receivers are otherwise shaded is in [shading](shading.md).
   light_spotlightSpot and light_spotlightWitherA (townFairHall), light_spotlightWitherA/B/C (townFairDestroyed, wildernessTile) and light_diorama_episode5WitherConeA/B (ui_diorama) all name the texture handle 9b0f546faa71e7ad.
   No file of the S1 install hashes to it (the catalog's 194,290 names), and no chore keys another texture.
   The wither and spotlight beams light the scene only through their ordinary lights (light_spotlightConeWither, light_spotlightCone, light_CHAR_spotlight) and the cone meshes.
+- A shadow light that is off builds no pass; the test that a light is on is at 0x682f50. [EXE 0x682f50]
 
 ### Projection [EXE 0x6800e0, 0x672740, 0x67c620]
 
@@ -252,6 +267,7 @@ How lights and receivers are otherwise shaded is in [shading](shading.md).
 - uv = ((x, y)/w, 1)·T, sampled with texldp.
 - T (sShadowTextureMatrix0/1 = m00, m01, m10, m11, m30, m31) comes from 0x67c620: scale, shear about Shear Origin, rotate about Rotate Origin, then + Translate, then u = x/2 + 1/2, v = y/2 + 1/2 (no flip).
 - The rotation is a quaternion about +Z; its sense is inferred. [INF]
+- The projector's texture matrix is built by 0x67c620 called from 0x6839fb; its shear rows are m10 = shear x, m01 = shear y and m30/m31 = −(origin·shear) (0x67c84b); the rotation is a quaternion about +Z from the constant axis at 0xd893a4. [EXE 0x67c620, 0x6839fb, 0x67c84b, 0xd893a4]
 
 ### Passes [EXE 0x680be0, 0x680890]
 

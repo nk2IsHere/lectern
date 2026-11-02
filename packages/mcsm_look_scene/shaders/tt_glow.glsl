@@ -1,5 +1,5 @@
-// S1's glow chain, shared maths (research/2026-10-11/sp3g/REPORT-glow.txt
-// §2, §5.1). RGBM8: a = ceil(255·sat(max(v, 1e-6)))/255, stored (v/a, a);
+// S1's glow chain, shared maths (formats/telltale/visual/post.md "Chain").
+// RGBM8: a = ceil(255·sat(max(v, 1e-6)))/255, stored (v/a, a);
 // decoded (rgb·a·4)², range 0..16.
 
 vec4 TtEncRgbm(vec3 v) {

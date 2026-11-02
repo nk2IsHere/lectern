@@ -3,28 +3,18 @@ import 'dart:typed_data';
 
 import 'package:vector_math/vector_math.dart';
 
-/// S1's screen-tile cull of the shadow apply passes [EXE 0x682f20, 0x98bf00,
-/// 0x989dc0, 0x680890, 0x989bc0, 0x989540, 0x989910, 0x6845c0, 0x989e00,
-/// 0x680c50 → 0x680820 → 0x989f50, 0x9f4af0, 0x9f71c0/0x9f59f0, 0x989190,
-/// 0x988f10, 0x6804e0; docs/formats/visual.md "Type 9", "The apply's screen
-/// tiles"].
+/// S1's screen-tile cull of the shadow apply passes
+/// (formats/telltale/visual/shadows.md "The apply's screen tiles").
 ///
-/// The view is cut into [columns] × [rows] frustum columns (20 × 10 at any
-/// render size, 0x98bf00). Each shadow light's receivers (visible render
-/// objects with Receive Shadows in the light's group) are rasterised into a
-/// receiver grid by their bounding spheres ([ReceiverGrid]). Each caster's
-/// box, swept along the light to where it leaves the view, then marks the
-/// cells where its shadow can reach a receiver ([LightGrid.markCaster]): a
-/// sub-rectangle of the cell and the depth range of the receivers' slab
-/// inside the sweep. A map's apply pass draws one quad per marked cell whose
-/// range meets the map's [a, b] (type 9: the cascade's splits; type 3: the
-/// camera's near and far), over the cell's sub-rectangle, at the depth
-/// max(cell min, a) with ZFUNC LESSEQUAL ([LightGrid.covers]). So a cascade
-/// never shades pixels nearer than its own near split, and a cell whose
-/// shadowed receivers all lie past b gets nothing from it.
-///
-/// View space here is the exe's (ctx+0x70 = world → view × scale(1, 1, −1)):
-/// x right, y up, z the depth along the view (positive in front).
+/// The view is cut into [tileColumns] × [tileRows] frustum columns at any
+/// render size. Each shadow light's receivers are rasterised into a grid by
+/// their bounding spheres ([ReceiverGrid]); each caster's box, swept along
+/// the light, marks the cells where its shadow can reach a receiver
+/// ([LightGrid.markCaster]). A map's apply draws one quad per marked cell
+/// whose depth range meets the map's [a, b], at max(cell min, a) under ZFUNC
+/// LESSEQUAL ([LightGrid.covers]), so a cascade never shades pixels nearer
+/// than its near split. View space is the exe's (world → view ×
+/// scale(1, 1, −1)): x right, y up, z the depth along the view.
 const int tileColumns = 20, tileRows = 10;
 
 /// The camera as the grid sees it.
@@ -71,9 +61,8 @@ class TileCamera {
   }
 }
 
-/// A cell range (inclusive) and the clamped depth range of a view box
-/// (0x989540); null when the box is past the far plane or before the near
-/// one.
+/// A cell range (inclusive) and the clamped depth range of a view box;
+/// null when the box is past the far plane or before the near one.
 ({int x0, int x1, int y0, int y1, double z0, double z1})? tileRange(
   TileCamera cam,
   Vector3 mn,
@@ -105,8 +94,8 @@ class TileCamera {
   );
 }
 
-/// One light's receivers, rasterised by their bounding spheres (0x989bc0;
-/// 104-byte cells: the depth range, then the slab corners, 0x989910).
+/// One light's receivers, rasterised by their bounding spheres (the exe's
+/// 104-byte cells: the depth range, then the slab corners).
 class ReceiverGrid {
   ReceiverGrid(this.camera);
   final TileCamera camera;
@@ -116,7 +105,7 @@ class ReceiverGrid {
   final max = Float64List(tileColumns * tileRows)
     ..fillRange(0, tileColumns * tileRows, -double.maxFinite);
 
-  /// A receiver's world sphere (0x69dd00: centre q·c + T, radius as stored).
+  /// A receiver's world sphere (centre q·c + T, radius as stored).
   void addSphere(Vector3 centre, double radius) {
     final v = camera.toView(centre);
     final r = Vector3.all(radius);
@@ -171,8 +160,8 @@ class ReceiverGrid {
   }
 }
 
-/// The box faces (table 0xda7e20: corner indices; corners in 0x6a8910's
-/// order, 0 (−, −, −), 1 (−, −, +), 2 (−, +, +), 3 (−, +, −), 4..7 the same
+/// The box faces (the exe's table of corner indices; corners in the box
+/// order 0 (−, −, −), 1 (−, −, +), 2 (−, +, +), 3 (−, +, −), 4..7 the same
 /// with +x).
 const _boxFaces = [
   [7, 3, 2, 6],
@@ -183,7 +172,7 @@ const _boxFaces = [
   [1, 5, 6, 2],
 ];
 
-/// The box edges (table 0xda7cd0): corners a, b, the mask of their two faces
+/// The box edges (the exe's table): corners a, b, the mask of their two faces
 /// and the face whose being lit alone swaps a and b.
 const _boxEdges = [
   (0, 1, 6, 4),
@@ -210,8 +199,8 @@ const _slabFaces = [
   [3, 0, 4, 7],
 ];
 
-/// One light's (type 9) or one caster's (type 3) marked cells (24-byte
-/// cells, 0x98b940: a cell-local rectangle, empty (1, 1, −1, −1), and a
+/// One light's (type 9) or one caster's (type 3) marked cells (the exe's
+/// 24-byte cells: a cell-local rectangle, empty (1, 1, −1, −1), and a
 /// depth range, min +max float, max −1).
 class LightGrid {
   LightGrid(this.receivers, Vector3 lightTravelWorld)
@@ -220,7 +209,7 @@ class LightGrid {
   final Vector3 _lv;
 
   static Vector3 _unit(Vector3 v) {
-    // 0x989e00: not normalised when |v|² < 1e-20.
+    // Not normalised when |v|² < 1e-20, as the exe.
     final l2 = v.length2;
     return l2 - 1e-20 >= 0 ? v / math.sqrt(l2) : v;
   }
@@ -233,8 +222,8 @@ class LightGrid {
   final min = Float64List(_n)..fillRange(0, _n, double.maxFinite);
   final max = Float64List(_n)..fillRange(0, _n, -1);
 
-  /// Marks the cells a caster's shadow can reach (0x989f50): [centre] and
-  /// [corners] are its world box (0x6a8910; corners in that order).
+  /// Marks the cells a caster's shadow can reach: [centre] and [corners] are
+  /// its world box (corners in the box order above).
   void markCaster(Vector3 centre, List<Vector3> corners) {
     final cam = receivers.camera;
     final lv = _lv;
@@ -280,20 +269,14 @@ class LightGrid {
     }
   }
 
-  /// The swept box's side planes (0x9f4af0): one per silhouette edge, the
-  /// edge and the light direction, inside where n·p + d ≥ 0 (no caps: the
-  /// prism is unbounded along the light).
-  ///
-  /// As the exe makes them, with no orientation fix-up: each face's normal
-  /// is (P[q1] − P[q0]) × (P[q3] − P[q0]) of its corners in view space, in
-  /// the table's winding (outward in a right-handed frame, so inward in the
-  /// mirrored view), and the face is in the set when n·L > −1e-6 (the lit
-  /// and edge-on faces). An edge joining a face in the set to one outside
-  /// gives a plane through it along L; it runs a → b, or b → a when the face
-  /// in the set is the edge's swap face, and that direction makes every
-  /// plane face the prism's inside. Normals with |n|² under 1e-20 aren't
-  /// scaled (0xc2d460). [ORACLE 2026-10-31, Wine gdb at 0x98a8c0, Ep106
-  /// swamp: a caster's 6 planes, these values to float precision.]
+  /// The swept box's side planes: one per silhouette edge, through the edge
+  /// along the light, inside where n·p + d ≥ 0 (no caps: the prism is
+  /// unbounded along the light). As the exe makes them, with no orientation
+  /// fix-up: face normals in the table's winding, a face in the set when
+  /// n·L > −1e-6, and each edge between a set face and another run a → b, or
+  /// b → a when the set face is its swap face; normals with |n|² under 1e-20
+  /// aren't scaled (formats/telltale/visual/shadows.md "Silhouette plane
+  /// orientation") [ORACLE ep106 swamp shadow tiles].
   static List<(Vector3, double)> sweepPlanes(
     List<Vector3> vc,
     Vector3 lv,
@@ -309,7 +292,7 @@ class LightGrid {
       final q = _boxFaces[f];
       final n = (vc[q[1]] - vc[q[0]]).cross(vc[q[3]] - vc[q[0]]);
       unit(n);
-      // 0xc42c90: −9.99999997e-7.
+      // The exe's float −9.99999997e-7.
       if (n.dot(lv) > -9.99999997e-7) bits |= 1 << f;
     }
     final out = <(Vector3, double)>[];
@@ -319,7 +302,7 @@ class LightGrid {
       var a = a0, b = b0;
       if (m == swap) (a, b) = (b, a);
       final pa = vc[a], pb = vc[b];
-      // The sweep as (Pa + L·ext) − Pa (0x9f4cbc–0x9f4cf1).
+      // The sweep as (Pa + L·ext) − Pa, in the exe's float order.
       final u = (pa + lv * ext) - pa;
       final n = (pb - pa).cross(u);
       unit(n);
@@ -328,8 +311,8 @@ class LightGrid {
     return out;
   }
 
-  /// The view box of what of the slab lies inside every plane (0x9f71c0 →
-  /// 0x9f59f0), null when nothing does.
+  /// The view box of what of the slab lies inside every plane, null when
+  /// nothing does.
   static (Vector3, Vector3)? _clippedBox(
     List<Vector3> slab,
     List<(Vector3, double)> planes,
@@ -414,8 +397,8 @@ class LightGrid {
 
   static final _clipA = Float64List(3 * 32), _clipB = Float64List(3 * 32);
 
-  /// 0x989190: the box in cell-local coordinates at its two depths, joined
-  /// into the cell's rectangle; its depth range joins the cell's.
+  /// The box in cell-local coordinates at its two depths, joined into the
+  /// cell's rectangle; its depth range joins the cell's.
   void _mark(int i, int cx, int cy, Vector3 mn, Vector3 mx) {
     final cam = receivers.camera;
     double u(double x, double z) {
@@ -443,7 +426,7 @@ class LightGrid {
   }
 
   /// Whether the apply of a map with depth range [a, b] has cell [i]
-  /// (0x6804e0: max ≥ a and b > min).
+  /// (max ≥ a and b > min).
   bool cellOn(int i, double a, double b) => max[i] >= a && b > min[i];
 
   /// Whether a map with range [a, b] writes the pixel at cell-local

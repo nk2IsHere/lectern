@@ -5,13 +5,13 @@ import '../materials/agent_look.dart';
 import 'lighting.dart';
 
 /// FactorA/FactorB/ToonThreshold for a triangle set's mSpecularPower [power]:
-/// `sat(x·A + B)²` as the minimax fit of `x^(P/4)` on [0, 1] (0x668ce0 →
-/// 0x668ba0 → 0x668760; research/2026-10-10/sp3e2/specfit.py, line by line).
+/// `sat(x·A + B)²` as the minimax fit of `x^(P/4)` on [0, 1], step for step
+/// as the exe fits it (formats/telltale/visual/shading.md "Specular").
 ({double a, double b, double toon}) specularBand(double power, {double n = 2}) {
   // A pure function of the material's power: the exe fits it once, when it
-  // builds the material (0x6a2588); the look asks again whenever an object's
-  // constants are rebuilt, so the fit is kept per power (perf: two nested
-  // 100-step bisections with pow, ~5 % of the UI thread in SorenValley104).
+  // builds the material; the look asks again whenever an object's constants
+  // are rebuilt, so the fit is kept per power (two nested 100-step
+  // bisections with pow are too slow to repeat per frame).
   if (n == 2 && power == power) {
     return _bands[power] ??= _specularBand(power, n);
   }
@@ -63,8 +63,8 @@ double _sideErr(double p, double n, double a, double b, double lo, double hi) {
   return (g - _powf(m, p)).abs();
 }
 
-/// A material's specular constants (S2 §2; material build 0x6a2588,
-/// 0x6a2375, 0x668a20): colour = agent "Render Specular Color" × mSpecularColor
+/// A material's specular constants (formats/telltale/visual/shading.md
+/// "Specular"): colour = agent "Render Specular Color" × mSpecularColor
 /// (no specular maps in the treehouse), intensity = mfReflectivity × "Render
 /// Specular Intensity"; the shader takes `sat(colour·0.765625 − 0.015625)`.
 class SpecParams {
@@ -103,9 +103,9 @@ SpecParams specularParams({
   );
 }
 
-/// VAR_SPECULAR_LIGHT (S2 §2): a slot light with Light Intensity Specular
-/// > 1e-6 (0x9812c2), and the material not masked by a zero intensity or a
-/// black specular colour (0x6a2882).
+/// VAR_SPECULAR_LIGHT (formats/telltale/visual/shading.md "Specular"): a
+/// slot light with Light Intensity Specular > 1e-6, and the material not
+/// masked by a zero intensity or a black specular colour.
 bool specularOn(SpecParams s, ObjectLighting o) =>
     s.intensity > 1e-6 &&
     (s.rawColor.x > 0 || s.rawColor.y > 0 || s.rawColor.z > 0) &&

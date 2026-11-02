@@ -1,4 +1,4 @@
-// The instanced TtMesh colour shaders (perf3), derived from the GLSL that
+// The instanced TtMesh colour shaders, derived from the GLSL that
 // flutter_scene's .fmat emitter writes for assets/materials/tt_mesh.fmat.
 // Pure Dart: tool/gen_instanced_tt_mesh.dart writes them to
 // shaders/generated/ for the build hook, and a test checks they are current.

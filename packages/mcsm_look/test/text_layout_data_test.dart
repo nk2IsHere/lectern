@@ -15,8 +15,8 @@ final _slice =
     mcsmPath('converted/s1/slices/adv_forestTreehouse');
 
 /// The signpost's text in the slice's font, "Mojang Bitmap_72" (height 72,
-/// base 66, proportional advances; REPORT-text2-render §7 worked the
-/// Unifont_74 copy of the file, which the game doesn't load): line 1
+/// base 66, proportional advances; not the Unifont_74 copy of the file,
+/// which the game doesn't load): line 1
 /// 551 × 0.7 = 385.7 px wide, line 2 308 px; heights 50.4 and 72.
 void main() {
   final file = File('$_slice/fonts/mojangBitmap_noFilter.json');

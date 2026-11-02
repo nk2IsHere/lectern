@@ -1,8 +1,8 @@
 #version 460 core
 
-// S1's FX_PostColor (effect 22; ps 4076/4080/4088/4124/4073, combined as ps 4149)
-// on the display-referred image after the glow composite (research/2026-10-14/
-// postfx): RGB filmic tonemap -> luminance tonemap (linear remap, or
+// S1's FX_PostColor (effect 22; ps 4076/4080/4088/4124/4073, combined as
+// ps 4149; formats/telltale/visual/post.md "FX_PostColor") on the
+// display-referred image after the glow composite: RGB filmic tonemap -> luminance tonemap (linear remap, or
 // (c·P.x + P.y)/(lum + P.w) with POST_TONEMAP_INTENSITY, or with Type 2 the
 // POST_TONEMAP_FILMIC curve on each channel, ps 4084/4100/4136) -> vignette toward
 // tint × the luminance taken before the luminance tonemap -> levels; the

@@ -1,6 +1,6 @@
-// mcsm SP3e: MCSM S1's "Mesh" effect (NormalMap3Lights.fx) as GameApp.exe draws it
-// (research/2026-10-10/sp3e/REPORT-look-re.md §2.4, §2.5): one material for the
-// lightmapped, per-vertex-lit and skinned (per-pixel) families; parameters are the
+// S1's "Mesh" effect (NormalMap3Lights.fx) as GameApp.exe draws it
+// (formats/telltale/visual/shading.md "The Mesh effect's lighting"): one material
+// for the lightmapped, per-vertex-lit and skinned (per-pixel) families; parameters are the
 // exe's BufferLights/BufferMaterial/BufferScene values, filled by mcsm_look.
 material {
   name: "TtMeshBlend",
@@ -60,7 +60,7 @@ material {
     { type: vec4, name: spec, default: [1, 0, 0, 0] },
     // rgb: sat(sMaterialSpecularColor·0.765625 − 0.015625)
     { type: vec4, name: spec_color, default: [0, 0, 0, 0] },
-    // Environment and normal maps (docs/formats/visual.md): x: 1 = ENV_TEXTURE,
+    // Environment and normal maps (formats/telltale/visual/shading.md): x: 1 = ENV_TEXTURE,
     // y: 1 = BUMP_TEXTURE, z: sMaterialBumpDepth (mfBumpHeight × 2.6)
     { type: vec4, name: aux, default: [0, 0, 0, 0] },
     // DETAIL_TEXTURE (the Ep105–108 packs, e.g. Shaders106 ps 842): the
@@ -70,7 +70,7 @@ material {
     { type: vec4, name: detail_xform, default: [1, 0, 0, 1] },
     { type: vec4, name: detail_move, default: [0, 0, 0, 0] },
     // The diffuse texture matrix's 2×2 when its Rotate or Shear keys are set
-    // (0x67c620: u' = u·x + v·z, v' = u·y + v·w, before uv_xform; else identity).
+    // (u' = u·x + v·z, v' = u·y + v·w, before uv_xform; else identity).
     { type: vec4, name: uv_rot, default: [1, 0, 0, 1] },
     { type: sampler2d, name: diffuse_map, hint: default_white },
     { type: sampler2d, name: light_map, hint: default_black },

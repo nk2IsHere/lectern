@@ -2,7 +2,7 @@
 
 // S1 GaussianBlur (effect 17, ps 4061), one direction: the raw RGBA channels
 // (RGBM rgb and multiplier, no decode) at 1/16, 1/4, 3/8, 1/4, 1/16 over
-// ±1.5/±3.5 DESTINATION texels (REPORT-glow §2.4). RGBA16F targets.
+// ±1.5/±3.5 DESTINATION texels. RGBA16F targets.
 
 precision highp float;
 

@@ -125,6 +125,9 @@ Lighting and shading are in [shading](shading.md), shadow maps in [shadows](shad
 - The exe's SMAA output is not that of standard SMAA 2.7 HIGH on the same input: of the pixels either changes by more than 4 levels, about 2/3 are changed by both, and the exe also smooths some low-contrast steps (a 0.06–0.09 difference) that threshold 0.1 skips.
   [ORACLE ep101 treehouse, TownFair, Nether frozen frames with the game's AA off and on]
   The cause is untraced. [INF]
+- The frame renderer calls the final anti-aliasing entry at 0x482dd3, and the per-scene test that runs it after the first unbroken run of scenes with render record +0x25 spans 0x4854ac–0x485d9e. [EXE 0x482dd3, 0x4854ac, 0x485d9e]
+- The three SMAA post entries 15–17 are set up over 0x66d0f1–0x66d1bd, after FX_PostColor and last in the frame. [EXE 0x66d0f1, 0x66d1bd]
+- The full-size RGBA8 targets RT38 and RT39 are made at 0x984a0c and 0x984ab2 in 0x983230. [EXE 0x984a0c, 0x984ab2, 0x983230]
 
 ## Glow [EXE] [FOOTAGE ep101 treehouse]
 
@@ -142,6 +145,7 @@ Lighting and shading are in [shading](shading.md), shadow maps in [shadows](shad
   The result is × ⌈sat(diffuse.a − 0.5)⌉ for alpha test, or × diffuse.a for variable alpha.
 - That the Glow pass (0x4824b0 → 0x4820e0) submits glow-0 emissive materials is inferred from those variants and the footage, where the treehouse torch heads (`obj_torchA_glows`) glow white with a warm halo. [EXE 0x4824b0, 0x4820e0] [INF]
 - In the treehouse the only constant-glow material is the sun (0.25). [LOCAL]
+- SceneGlow's mask draws blend with D3DBLENDOP_MAX, set up over 0x987920–0x987bd7. [EXE 0x987920, 0x987bd7]
 
 ### Chain [EXE]
 
@@ -170,6 +174,7 @@ Lighting and shading are in [shading](shading.md), shadow maps in [shadows](shad
 - Colour = `Toon Outline Color` when `Override Toon Outline Color`, else mToonOutlineColor; VAR_SHADOW lerps toward the invert colour, then fog, × exposure.
 - Single-sided sets cull front faces; 0x10 sets cull nothing.
 - `skM0_creeper.prop` sets `Render Toon Outline` false, so the treehouse's creepers draw no outline. [LOCAL]
+- The draw builder fills BufferOutline with the silhouette colour, its invert colour and (MinZ, MaxZ, size·0.5). [EXE 0x6a2a6f]
 
 ### Blended sets [EXE]
 
@@ -200,6 +205,11 @@ Lighting and shading are in [shading](shading.md), shadow maps in [shadows](shad
   - So lights with Light Color Correction ≥ 1 (wilderness moon 1.25, fire 1.0) keep their pixels out of the night tint.
 - Outline PS 4005/4007 apply the same pull without the (1 − w) factor, after fog.
 - Particles (effect 1) have the variant too; their alpha source is untraced. [INF]
+- sLightColorCorrection is the 4th component of each slot's colour vector, written by the BufferLights fill. [EXE 0x98125f, 0x9812ba, 0x981572]
+- The draw builder writes sMaterialAmbientColor.w = Render Color Correction (+0x388) plus the material ambient's w (0): the FX Color exemption that adds to the light term's alpha. [EXE 0x6a2281, 0x6a2300, 0x6a25fd]
+- The scene's FX Color setters are 0x4961c0 (Enabled, +0x17d), 0x496210 (Tint, +0x180) and 0x4962b0 (Opacity, +0x190); the camera's push into the override slot (+0x194, +0x198, +0x1a8) goes 0x5f3990 → 0x496310 / 0x496360 / 0x496400. [EXE 0x4961c0, 0x496210, 0x4962b0, 0x5f3990, 0x496310, 0x496360, 0x496400]
+- The render view copies sColorPlaneColor without a gamma conversion, since "Gamma Correct" is off. [EXE 0x65ac98]
+- The agent setters are 0x69b3e0 (`Render FX Color Enabled`, +0x430) and 0x69b720 (`Render Color Correction`, +0x388). [EXE 0x69b3e0, 0x69b720]
 
 ## FX_PostColor [EXE] [LOCAL research/2026-10-14/postfx/postfx_ref.py]
 
@@ -212,6 +222,8 @@ Lighting and shading are in [shading](shading.md), shadow maps in [shadows](shad
   - Camera radial blur and DOF variants.
 - The combined shader (ps 4149) runs decode RGBM → RGB filmic → luminance tonemap → vignette → levels, and the RGBA8 target saturates.
 - In Ep101 every 3D scene has After Effects on, and the treehouse selects no feature. [LOCAL research/2026-10-14/postfx/census.py]
+- FX_PostColor's BufferPost constants are filled from the scene's keys (0x97dac0) and the pass is issued at 0x66e3fd, with its features from 0x66e040. [EXE 0x97dac0, 0x66e3fd, 0x66e040]
+- POST_LEVELS is selected only off the identity. [EXE 0x66e0f8, 0x66e13b]
 
 ### RGB filmic [EXE 0x97de03, 0x9f2880, 0x493ea0]
 
@@ -221,6 +233,8 @@ Lighting and shading are in [shading](shading.md), shadow maps in [shadows](shad
 - Sign +: k = (p−b)(1−t)/((w−p)(1−s) + (p−b)(1−t)), toe ((1−t)k, −kb(1−t), −t, p − (1−t)b), shoulder (ks + 1 − k, kw(1−s) − p, s, (1−s)w − p).
 - Sign −: k = (p−b)(1−s)/((w−p)(1−t) + (p−b)(1−s)), toe (k, −kb, t, (1−t)p − b), shoulder ((1−k)(1−s) − ks, kw − p(1−s), −s, w − (1−s)p).
 - Each curve is 0 at b, k at p and 1 at w.
+- 0x9f2880 computes the sign + coefficients at 0x9f2952–0x9f2a1c and the sign − ones at 0x9f2a21–0x9f2ade. [EXE 0x9f2952, 0x9f2a1c, 0x9f2a21, 0x9f2ade]
+- sTonemapRGBWhitePoint is copied from the luminance tonemap's White Point at 0x97de03–0x97de21. [EXE 0x97de03, 0x97de21]
 
 ### Filmic tonemap (Type 2) [EXE 0x97dca3, 0x9f2880] [LOCAL shader pack]
 
@@ -243,6 +257,9 @@ Lighting and shading are in [shading](shading.md), shadow maps in [shadows](shad
 - Vignette (ps 4124): q = uv·2 − 1, `v = (Center + max(Corners − Center, 0)·sat((½|q|²)^Falloff))·Tint.a`, `c += v·(Tint.rgb·lum − c)`, with lum from before the luminance tonemap.
   A negative Center brightens the middle.
 - Levels (ps 4073): `sat(c/(W − B) − B/(W − B))^(1/max(Intensity, 0.01))`.
+- sTonemapParams (BufferPost[16]) is written at 0x97db3c–0x97dc02. [EXE 0x97db3c, 0x97dc02]
+- sVignetteStart = Center, sVignetteRange = max(Corners − Center, 0) and the falloff are written at 0x97e41c–0x97e44c. [EXE 0x97e41c, 0x97e44c]
+- The Levels keys' setters (0x493610, 0x493620, 0x493640, 0x5f3240) store plainly; the Tonemap setters clamp Intensity ≥ 0 (0x493c70), White Point ≥ 1e-6 (0x493ca0) and Black Point ≥ 0 (0x493ce0). [EXE 0x493610, 0x493620, 0x493640, 0x5f3240, 0x493c70, 0x493ca0, 0x493ce0]
 
 ## Depth of field [EXE 0x659a28–0x659e84, 0x66e040, 0x97e23e–0x97e416] [LOCAL t3fxpack effects 55–63, ps 4593]
 
@@ -250,6 +267,7 @@ Lighting and shading are in [shading](shading.md), shadow maps in [shadows](shad
 
 - Project.lua sets the preference `Use Legacy DOF` false, so 0x66e040 takes the new path (`[0xd89592]` = 0, 0x66e1ff → 0x66e29e). [LOCAL Project.lua] [EXE 0x66e040]
 - The render feature dof (index 3, 0x46d570(3)) is on at PC quality 0, and the whole post step needs `After Effects Enabled`. [EXE 0x46d570, 0x4854ee]
+- With neither the camera's nor the scene's DOF on, 0x66e176–0x66e1df skips the DOF passes. [EXE 0x66e176, 0x66e1df]
 
 ### Keys [EXE 0x5fa77a–0x5faaf8, 0x5fb65e–0x5fb7dc, 0x493fa0–0x494180]
 
@@ -269,6 +287,7 @@ Lighting and shading are in [shading](shading.md), shadow maps in [shadows](shad
 
 - `Depth Of Field Type` (1) and `Depth Of Field Blur Strength` (1) are registered, but the new path reads neither.
 - Scene keys (setters 0x493fa0–0x494180): `FX DOF Enabled` +0x2e0, `FX DOF FOV Adjust Enabled` +0x2e1, `FX DOF Auto Focus Enabled` +0x2e2, `FX DOF Near` +0x2e4, `Near Falloff` +0x2e8, `Far` +0x2ec, `Far Falloff` +0x2f0, `Near Max` +0x2f4, `Far Max` +0x2f8, `Debug` +0x2fc, `Coverage Boost` +0x300, `Vignette Max` +0x304.
+- The camera's DOF key callbacks are 0x5f3b50..0x5f3c40, registered from 0x5fa7ee on. [EXE 0x5f3b50, 0x5f3c40, 0x5fa7ee]
 
 ### Who sets the camera keys [LOCAL]
 
@@ -298,6 +317,11 @@ Lighting and shading are in [shading](shading.md), shadow maps in [shadows](shad
   - at quality 0 (0x46d100 = 0): sDofResolutionFraction 1, sDofFarResolutionFraction 0.5, far radius 4.
 - sGaussianWeights[i] = exp(−i²/18)/√(18π) for i = 0..5, and sDofFarGaussianWeights the same for i = 0..4 (0x97e2af, 0x97e327).
 - VignetteMax always comes from the scene (+0x304).
+- `FX DOF Vignette Max` is always read from the scene, whichever DOF keys apply. [EXE 0x659e74]
+- The clamps are at 0x659af9–0x659bfd and the radii from the back buffer's larger side at 0x659c70–0x659e04; sDofResolutionFraction 1 at quality 0 is stored at 0x659c2a. [EXE 0x659af9, 0x659bfd, 0x659c70, 0x659e04, 0x659c2a]
+- The back buffer's width and height the block reads come from 0x4897b0. [EXE 0x4897b0]
+- sGaussianWeights is filled at 0x97e2af–0x97e301 (n = MaxCoc) and sDofFarGaussianWeights at 0x97e327 (n = 4). [EXE 0x97e2af, 0x97e301, 0x97e327]
+- The DOF post step draws from the view's block, which holds the render camera's DOF keys when its DOF is on and the scene's FX DOF keys otherwise. [EXE 0x66e176, 0x659a28]
 
 ### Passes [EXE 0x66e29e, 0x66e367]
 
@@ -308,6 +332,8 @@ Lighting and shading are in [shading](shading.md), shadow maps in [shadows](shad
 - Then 41 PrepareHalf (RT29 → RT30 at 1/2, one bilinear tap), 42 BlurH (→ RT31 near, RT33 far) and 43 BlurV (→ RT32, RT34).
 - When `Max - Far` > 0.5 (0x66e367), 46/47 run the far 2×4 blur (RT35 at 1/4×1/2, RT36 at 1/4).
 - FX_PostColor then gets POST_NEW_DEPTH_OF_FIELD; all of it runs after the glow combine and before FX_PostColor's colour features.
+- The post passes 0x66e040 runs before FX_PostColor span 0x66e29e–0x66e3e9. [EXE 0x66e040, 0x66e29e, 0x66e3e9]
+- The post table runs the glow combine (0x66dfc0) before the DOF and FX_PostColor step (0x66e040), so the depth of field works on the glow-combined image. [EXE 0x66dfc0, 0x66e040]
 
 ### The depth it reads is opaque-only
 
@@ -344,6 +370,7 @@ Lighting and shading are in [shading](shading.md), shadow maps in [shadows](shad
 - At level 0 the exe's treehouse frames at 1024×576 carry the same background blur as the traced passes give.
   [ORACLE ep101 treehouse opening]
 - Public 1080p footage of the opening blurs less than level 0 gives; Render Quality does not explain it, and the cause is open. [FOOTAGE ep101 treehouse] [INF]
+- On a quality change (0x66c930 → 0x983230) the DOF blur targets' width goes from 1/2 to 1/4 at the lower level: the 0.25 from 0x983d97 replaces the 0.5 at 0x98456b; the render target record table at 0xe1fce8 holds the sizes at both levels. [EXE 0x66c930, 0x983230, 0x983d97, 0x98456b, 0xe1fce8] [ORACLE harness, both levels]
 
 ## Render area [EXE 0x489720, 0x489a90, 0x489ac0, 0x72d280, 0x72d3f0, 0x72d2d0, 0x72d340, 0x72d3b0, 0x74fa30]
 

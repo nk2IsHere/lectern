@@ -1,9 +1,9 @@
 part of 'look_binding.dart';
 
 extension _LookAttach on LookBinding {
-  /// [scene], when given, gets the glow pass (REPORT-glow §5.4).
+  /// [scene], when given, gets the glow pass.
   /// [postScene] (default [scene]): the scene whose FX_PostColor pass
-  /// (research/2026-10-14/postfx) follows this look's scene keys.
+  /// follows this look's scene keys.
   /// [glbs]: the slice-relative GLBs the root instances (one scene of an
   /// episode slice); null: every GLB in `meshes/` and `rigs/`.
   static Future<LookBinding> attach(
@@ -41,10 +41,10 @@ extension _LookAttach on LookBinding {
         textures[path] ??= await sharedFileTexture(path);
     // A diffuse texture's shipped mip chain, when the slice carries it
     // (`mipFiles` in its sidecar): the exe uploads every stored level and
-    // samples point textures with D3DTEXF_POINT mips [ORACLE 2026-10-31,
-    // Wine apitrace, the treehouse's block textures: 16×16 3 levels,
-    // 1024×1024 9 levels, POINT/POINT/POINT]; the GLB import's chain is
-    // generated (a box filter), which the shipped levels are not.
+    // samples point textures with point mips (formats/telltale/visual/
+    // particles.md "The atlas sampler") [ORACLE ep101 treehouse]; the GLB
+    // import's chain is generated (a box filter), which the shipped levels
+    // are not.
     final shipped = <String, Future<gpu.Texture?>>{};
     Future<gpu.Texture?> shippedDiffuse(String? file) {
       if (file == null) return Future.value();
@@ -72,12 +72,12 @@ extension _LookAttach on LookBinding {
       }
       final mesh = n.mesh;
       if (mesh != null && agent != null) {
-        // Render Layer sorts the node's draws ahead of depth (REPORT-ui-
-        // traces (c)); kept current in update. The exe's alpha key orders a
-        // mesh's blended sets by set index after the object's depth (0x6a4704
-        // passes index + 2 as the key's sub field, 0x6a37bb): an unskinned
-        // mesh with a blended set gets one child node per set, so each set
-        // has its own order (the hearts' background, outline, fill).
+        // Render Layer sorts the node's draws ahead of depth; kept current
+        // in update. The exe's alpha key orders a mesh's blended sets by set
+        // index after the object's depth (formats/telltale/visual/
+        // materials.md "Alpha draw order within a mesh"): an unskinned mesh
+        // with a blended set gets one child node per set, so each set has
+        // its own order (the hearts' background, outline, fill).
         final prims = [...mesh.primitives];
         // Whether a set draws on the alpha path now (drawAlphaMode: the set's
         // mode, its texture instance's Alpha Mode key, forced alpha).
@@ -94,15 +94,9 @@ extension _LookAttach on LookBinding {
         if (split) {
           n.mesh = null;
           // A blended set's outline hull draws under the mesh's blended
-          // sets: the exe's slime wall (Ep108 arena walls,
-          // obj_wallSlimeBlocks: a translucent outer cube, set 1, with a grey
-          // 0.5 hull, over an inner cube, set 0) shows the hull's colour
-          // through the slime and the inner cube over it (with Toon Outline
-          // Color red the whole cube turns orange, red at the rim, the inner
-          // cube still green) [ORACLE 2026-11-02, Wine, ep108a,
-          // cs_slimeTNTTrap_1 at 2.13 s]. Ordered after its set (its
-          // primitive comes next), the port's opaque hull (alpha 1) covered
-          // the slime with a flat grey panel (run 20261101-195923 dump 21).
+          // sets, so the slime wall shows the hull's colour through the
+          // slime and the inner cube over it (formats/telltale/visual/
+          // post.md "Blended sets") [ORACLE ep108 cs_slimeTNTTrap_1].
           for (final (i, p) in prims.indexed) {
             final c = Node(mesh: Mesh.primitives(primitives: [p]));
             final hull = p.material.name.endsWith('#hull');
@@ -138,21 +132,18 @@ extension _LookAttach on LookBinding {
             (unsupported[u] ??= {}).add(tt.name);
           }
           if (tt.outlineHull) {
-            // SceneToonOutline2 on the set's hull (REPORT-outline §4.3); its
-            // receivers get VAR_SHADOW like the mesh.
+            // SceneToonOutline2 on the set's hull; its receivers get
+            // VAR_SHADOW like the mesh.
             final m = await loadTtOutline(
               blend: tt.blend,
               doubleSided: tt.flags & 0x10 != 0,
             );
             // A hull whose program reads the diffuse alpha (the set's
-            // feature mask, REPORT-outline §2.2: ALPHA_TEST kills by it,
-            // VAR_ALPHA writes it) samples what its set shows, through the
-            // set's texture matrix: the exe binds the set's diffuse to s0
-            // with its sampler and c12/c13 = the mesh draw's c25/c26 [ORACLE
-            // 2026-11-02, Wine apitrace of Ep108 arena walls'
-            // cs_slimeTNTTrap_1 at 2.133 s, ep108c]. Taken as alpha 1, the
-            // slime wall's grey hull hid Mevia behind it (run
-            // 20261101-195923 dump 21).
+            // feature mask: ALPHA_TEST kills by it, VAR_ALPHA writes it)
+            // samples what its set shows, through the set's texture matrix:
+            // the exe binds the set's diffuse to s0 with its sampler and
+            // c12/c13 = the mesh draw's c25/c26 (formats/telltale/visual/
+            // post.md "Blended sets") [ORACLE ep108 cs_slimeTNTTrap_1].
             final readsAlpha =
                 modeAlphaTests(tt.alphaMode) || modeHasVarAlpha(tt.alphaMode);
             final set = readsAlpha
@@ -209,7 +200,7 @@ extension _LookAttach on LookBinding {
           agentNodes[agent] = agentNode!;
           // One object per agent × group × lightmapped: a group that mixes
           // lightmapped and vertex-lit batches is solved per family (the
-          // exe's lightmapped test is per batch, INFERRED; 3e review I2).
+          // exe's lightmapped test is per batch [INF]).
           final lightmapped = tt.family == Family.lightmapped;
           // Per agent node: a runtime agent re-created under the same name
           // (a menu's clones on reopening) gets its own object.
@@ -223,7 +214,7 @@ extension _LookAttach on LookBinding {
               ),
           );
           // The alpha path writes depth when the agent's effDWA says so
-          // (ui_mask; REPORT-ui-traces (c)), fixed at attach. Alpha modes 5
+          // (ui_mask), fixed at attach. Alpha modes 5
           // and 8 add (SRCALPHA/ONE): the skydomes' star sets.
           final kind = _LookConstants._blendOf(tt, look);
           final asset = _LookConstants._assetFor(kind, look);
@@ -261,7 +252,8 @@ extension _LookAttach on LookBinding {
                 minFilter: gpu.MinMagFilter.nearest,
                 magFilter: gpu.MinMagFilter.nearest,
                 mipFilter: gpu.MipFilter.nearest,
-                // The T3Texture's own wrap (0x67def0): the fscene document
+                // The T3Texture's own wrap (formats/telltale/visual/
+                // textures.md "Address modes"): the fscene document
                 // path drops the GLB's sampler, so its address modes come
                 // back as repeat.
                 widthAddressMode: tt.diffuseClampU
@@ -432,7 +424,7 @@ extension _LookAttach on LookBinding {
     // agent's, so the rig also keeps what chores did to it (TownFair's
     // use_boothSlime_2 places it by an absoluteNode). The look only reads
     // the light nodes below.
-    // The type-3 light's casters (S2 §1a: Cast Shadow + the cast-group test
+    // The type-3 light's casters (Cast Shadow + the cast-group test
     // against the agent's lighting groups).
     // Each agent's meshes (the manifest's list: hidden ones count).
     List<MeshBounds> meshesOf(String agent) => [
@@ -454,9 +446,9 @@ extension _LookAttach on LookBinding {
     TtShadows? shadows;
     gpu.Texture? randomLookup;
     // Every type-3 and type-9 light draws its maps into the one occlusion
-    // buffer (the dispatch 0x682e90 walks the scene's lights); the first
-    // type-3 light that is on leads (the projectors' order is taken against
-    // it).
+    // buffer (the dispatch walks the scene's lights: formats/telltale/
+    // visual/shadows.md "Dispatch"); the first type-3 light that is on
+    // leads (the projectors' order is taken against it).
     final mapLights = mapShadowLights(frame.lights);
     final lights = [
       ...shadowLights(frame.lights),
@@ -478,15 +470,10 @@ extension _LookAttach on LookBinding {
       );
     } else if (lights.isNotEmpty) {
       final l = lights.first;
-      // Every agent that may cast into [l]: `Cast Shadow` is keyed at run
-      // time (Ep108's lava race `amb_leapOverMoat_1` turns Em's and Nell's
-      // off from 6.0 to 9.5 s, so in the exe only Jesse casts there [ORACLE
-      // 2026-11-02, Wine apitrace, ep108a: one shadow map, Jesse's sets];
-      // the port drew Em's shadow onto the final chamber's floor from the
-      // light switch at 6.18 s on, run 20261101-195923 dump 12), and an
-      // agent off at load may be turned on later: the lists take the
-      // cast-group test only and [TtShadows.castNow] reads the agent's
-      // current look each frame.
+      // Every agent that may cast into [l]. `Cast Shadow` is keyed at run
+      // time, so the lists apply only the cast-group test and
+      // [TtShadows.castNow] reads the current value each frame
+      // [ORACLE ep108 amb_leapOverMoat_1].
       List<(String, Node, List<MeshBounds>)> castersFor(TtLight l) => [
         for (final MapEntry(key: agent, value: groups) in agentGroups.entries)
           if (castsFor(frame.agent(agent), l, groups, ignoreCastShadow: true))
@@ -506,14 +493,14 @@ extension _LookAttach on LookBinding {
                 castsFor(frame.agent(agent), l, agentGroups[agent] ?? const {});
       final lookup = randomLookup = await file(noise.path);
       await s.loadOcclusion();
-      // The colour pass's instanced TtMesh draws (perf3), once per run.
+      // The colour pass's instanced TtMesh draws, once per run.
       if (TtShadows.instancingDefault && TtMeshInstancer.enabled) {
         await TtMeshInstancer.install();
       }
-      // Type-5 projectors (Gobo Shadows, 0x682100) draw into the same
-      // occlusion buffer, after the shadow light's passes when they follow
-      // it in the scene's light list (append, 0x4953f0). A light whose spot
-      // texture doesn't load builds no pass (0x682194).
+      // Type-5 projectors (Gobo Shadows) draw into the same occlusion
+      // buffer, after the shadow light's passes when they follow it in the
+      // scene's light list. A light whose spot texture doesn't load builds
+      // no pass (formats/telltale/visual/shadows.md "Dispatch").
       final gobos = <TtLight, int>{};
       final shadowAt = frame.lights.indexOf(l);
       for (final (i, g) in frame.lights.indexed) {
@@ -538,7 +525,8 @@ extension _LookAttach on LookBinding {
         if (bit != null) gobos[g] = bit;
       }
       // Sets without CastShadows (mFlags 0x100) stay out of every caster
-      // map (0x6a3d18). No Ep101/102 set of a casting agent lacks it.
+      // map (formats/telltale/visual/materials.md "TriangleSet mFlags").
+      // No Ep101/102 set of a casting agent lacks it.
       for (final o in objects.values) {
         for (final d in o.draws) {
           if (d.tt.flags & 0x100 == 0 && d.prim != null) {
@@ -546,11 +534,12 @@ extension _LookAttach on LookBinding {
           }
         }
       }
-      // Receivers (S2 §1d): Receive Shadows (or Decal) and the light in the
+      // Receivers: Receive Shadows (or Decal) and the light in the
       // material's group (or the receive group); opaque materials only.
       // Every opaque TtMesh surface draws into the occlusion buffer. A
       // material in a projector's group receives that projector the same
-      // way (the per-light stencil bit, 0x6830b0).
+      // way (the per-light stencil bit: formats/telltale/visual/shadows.md
+      // "Apply").
       for (final (agent, m, tt, look, group) in receiving) {
         s.addOpaque(m);
         final lightMask = s.lightMaskFor(look, group);
@@ -564,7 +553,7 @@ extension _LookAttach on LookBinding {
           m,
           doublesided: look.receiveShadowsDoublesided,
           // mReceiveShadowIntensity < 0: the agent's Receive Shadow
-          // Intensity (LRE §2.3).
+          // Intensity.
           intensity: tt.receiveShadowIntensity >= 0
               ? tt.receiveShadowIntensity
               : look.receiveShadowIntensity,
@@ -589,7 +578,7 @@ extension _LookAttach on LookBinding {
           if (_LookLayers._glows(d, frame.agent(o.look.agent)))
             (o.look.agent, d..inGlow = true),
     ];
-    // Type-6 projectors (Gobo Color, 0x682760): a colour pass per light
+    // Type-6 projectors (Gobo Color): a colour pass per light
     // whose spot texture loads, after the scene and before the glow (the
     // exe draws them after Main_Alpha, before Glow). Ep101/102 have none
     // (their texture is not in the install).
@@ -650,19 +639,20 @@ extension _LookAttach on LookBinding {
         glow.maskOverPrepass = true;
         shadows.afterPrepass = glow.onPrepass;
       }
-      // The glow sets stay single in the G-buffer pass (perf3 instancing):
+      // The glow sets stay single in the G-buffer pass's instancing:
       // the Glow pass finds their depth from the vertex stage it uses.
       final g = glow;
       shadows?.keepSingle = (item) =>
           (g.glow[item.material] ?? 0) > 0 ||
           g.emissive.containsKey(item.material);
-      // S1's DOF runs after the glow combine (0x66e040 after 0x66dfc0).
+      // S1's DOF runs after the glow combine (formats/telltale/visual/
+      // post.md "Passes").
       dofPass = await TtDepthOfField.load();
       scene.addRenderPass(dofPass);
       // The exe's DOF and projected lights read the linear depth made right
       // after the opaque prepass: alpha draws that write depth (Render 3D
       // Alpha's pre-draw, Depth Write Alpha) never reach it (flutter_scene
-      // P42; docs/formats/visual.md "Depth of field").
+      // P42; formats/telltale/visual/post.md "Depth of field").
       scene.patchTranslucentDepth = false;
       // Within a frame LookBinding.beforeRender opened (its boxes are this
       // frame's).

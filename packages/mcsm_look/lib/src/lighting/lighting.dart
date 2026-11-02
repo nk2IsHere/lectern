@@ -7,7 +7,7 @@ import 'light.dart';
 /// A light in one of the 4 slots, with its fade (the 4th slot fades as the
 /// 5th light catches up). [lit] is false when the slot's colour packs as zero:
 /// a lightmapped object and a light without `Dynamic on LightMap`, or no
-/// diffuse and colour-correction intensity (REPORT-look-re §2.5).
+/// diffuse and colour-correction intensity.
 class LightSlot {
   LightSlot(this.light, this.fade, {required this.lit});
   final TtLight light;
@@ -33,10 +33,10 @@ class ObjectLighting {
   final List<Vector3> sh;
   final Vector3 shMin;
 
-  /// The SH's alpha channel (the accumulator is 9 × RGBA, REPORT-look-re
-  /// §3.3): each folded light's `Light Color Correction` (final.a) with the
-  /// same factors as its colour, plus the nearest local ambient's; the scene
-  /// Ambient Color adds none (its alpha is zeroed, 0x69d4c2). It and the slot
+  /// The SH's alpha channel (the accumulator is 9 × RGBA): each folded
+  /// light's `Light Color Correction` (final.a) with the same factors as its
+  /// colour, plus the nearest local ambient's; the scene Ambient Color adds
+  /// none (formats/telltale/visual/post.md "FX Color"). It and the slot
   /// lanes' alpha make the light term's alpha, which exempts a pixel from FX
   /// Color (`colorCorrect`). [shMinCc] is sSHMin.w (the running minimum of 0
   /// and every folded alpha).
@@ -45,7 +45,7 @@ class ObjectLighting {
   final TtLight? shadowLight;
   final bool folded;
 
-  /// The fill's feature bits (0x982d86): 1 VAR_DIFFUSE_LIGHT, 4 VAR_SH.
+  /// The fill's feature bits: 1 VAR_DIFFUSE_LIGHT, 4 VAR_SH.
   int get features => (slots.isNotEmpty ? 1 : 0) | (folded ? 4 : 0);
 
   /// The light in slot 0 (the next frame's ×10 hysteresis).
@@ -59,11 +59,12 @@ class _Candidate {
   bool get key => light.keyLight;
 }
 
-/// Sphere merge as 0x999ff0 does it (float32 in the exe): [c]/[r] grow to
+/// Sphere merge as the exe does it (float32): [c]/[r] grow to
 /// hold the sphere ([c2], [r2]). A render object's light-group state sphere
 /// (state +0x98 centre, +0xa4 radius: the light gather's C and r) is its
 /// sets' mBoundingSpheres merged this way in order, from an empty one
-/// (0x69d9c0 → 0x69bf00, 0x69b0c0). An empty sphere (radius 0) takes the other
+/// (formats/telltale/visual/shading.md "The object's light sphere"). An
+/// empty sphere (radius 0) takes the other
 /// one; a sphere that holds the other (with 1.0001 slack) keeps itself.
 /// Returns the new radius; [c] is updated in place.
 double mergeSphere(Vector3 c, double r, Vector3 c2, double r2) {
@@ -81,16 +82,16 @@ double mergeSphere(Vector3 c, double r, Vector3 c2, double r2) {
 
 // [lightObject]'s temporaries, written in place (the same float32 values the
 // vector operators' fresh vectors held: `a - b` is a copy of a less b,
-// `v / n` a copy of v scaled by 1/n, `c.xyz * s` the xyz scaled by s; perf:
-// thousands of vectors a frame). fold reads its direction and colour before
-// the next one is written.
+// `v / n` a copy of v scaled by 1/n, `c.xyz * s` the xyz scaled by s), so a
+// frame allocates no vectors here. fold reads its direction and colour
+// before the next one is written.
 final _dir = Vector3.zero();
 final _unit = Vector3.zero();
 final _col = Vector3.zero();
 
 /// Gathers, ranks, slots and folds [lights] (one group's set) for an object
-/// at [center] with [radius], as 0x6b8ee0 → 0x688350 → 0x980f10/0x9f3070 do
-/// (REPORT-look-re §3.1–3.3).
+/// at [center] with [radius], as the exe does (formats/telltale/visual/
+/// shading.md "Light selection per object and light group").
 ObjectLighting lightObject({
   required Iterable<TtLight> lights,
   required Vector3 center,
@@ -157,14 +158,14 @@ ObjectLighting lightObject({
         break;
     }
   }
-  // Key lights first, then descending weight (0x6b9cc0); ties by name.
+  // Key lights first, then descending weight; ties by name.
   points.sort((a, b) {
     if (a.key != b.key) return a.key ? -1 : 1;
     final c = b.weight.compareTo(a.weight);
     return c != 0 ? c : a.light.name.compareTo(b.light.name);
   });
 
-  // Slots (0x688350): the 4th fades as the 5th catches up.
+  // Slots: the 4th fades as the 5th catches up.
   final slots = <(_Candidate, double)>[];
   final rest = <_Candidate>[];
   var prevW = 100000.0;
@@ -193,7 +194,7 @@ ObjectLighting lightObject({
     ..addAll(others);
 
   // Slot order: toon → Light Toon Priority (descending); otherwise slot 0 stays
-  // and slots 1..3 sort by the light agent's name (0x6895df).
+  // and slots 1..3 sort by the light agent's name.
   if (toon) {
     slots.sort(
       (a, b) => b.$1.light.toonPriority.compareTo(a.$1.light.toonPriority),
@@ -206,7 +207,7 @@ ObjectLighting lightObject({
 
   bool counts(TtLight l) => !lightmapped || l.dynamicOnLightmap;
 
-  // SH (0x980f10 + 0x9f3070).
+  // SH.
   final acc = [for (var k = 0; k < 9; k++) Vector3.zero()];
   // The accumulator's alpha (Light Color Correction), projected alike.
   final accA = List<double>.filled(9, 0);
@@ -315,8 +316,8 @@ ObjectLighting lightObject({
       acc[k].add(lightEnvSh[k]);
     }
   }
-  // The scene Ambient Color reaches the DC term with its alpha zeroed
-  // (0x69d4c2); the local ambient light's final colour keeps its alpha.
+  // The scene Ambient Color reaches the DC term with its alpha zeroed; the
+  // local ambient light's final colour keeps its alpha.
   if (sceneAmbient != null) {
     track(sceneAmbient, 0);
     acc[0].add(sceneAmbient);

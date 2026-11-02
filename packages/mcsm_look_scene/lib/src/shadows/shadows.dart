@@ -9,8 +9,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_scene/scene.dart';
 // Per-caster shadow maps reuse flutter_scene's own shadow-map encoder and
-// frame transients (0.24.3 is pinned; research/2026-10-10/sp3e2/
-// REPORT-shadow-feasibility.md §1c).
+// frame transients (0.24.3 is pinned).
 // ignore: implementation_imports
 import 'package:flutter_scene/src/fmat/fmat_ast.dart' show DepthSurfaceKind;
 // ignore: implementation_imports
@@ -96,9 +95,9 @@ class _Receiver {
 }
 
 /// One shadow light of the scene with its casters (Cast Shadow and the
-/// cast-group test against it, 0x680450 → 0x6a7100): a type-3 light draws a
-/// map per caster (0x681a00), a type-9 light its cascades, each holding
-/// every caster (0x6819a0 → 0x681250).
+/// cast-group test against it): a type-3 light draws a map per caster, a
+/// type-9 light its cascades, each holding every caster
+/// (formats/telltale/visual/shadows.md "The caster list").
 class _ShadowLight {
   _ShadowLight(this.light, this.casters);
   final TtLight light;
@@ -116,19 +115,16 @@ class _Gobo {
   final bool afterShadow;
 }
 
-/// S1's per-caster shadow maps (research/2026-10-10/sp3e2/
-/// REPORT-shadows-specular.md §1a–1b): for the type-3 light, one 1024²
-/// orthographic depth map per caster, fitted to that caster's box, rendered
-/// into a tile of an r32Float atlas between `Scene.update` and
-/// `Scene.render`. [info] holds each caster's flutter_scene world → (tile u,
-/// tile v, light depth − bias′) rows plus its tile, and the render camera.
+/// S1's per-caster shadow maps (formats/telltale/visual/shadows.md): one
+/// 1024² orthographic depth map per caster, fitted to its box, in a tile of
+/// an r32Float atlas, drawn between `Scene.update` and `Scene.render`.
+/// [info] holds each caster's world → (tile u, tile v, light depth − bias′)
+/// rows plus its tile, and the render camera.
 ///
-/// Receivers don't sample the maps themselves: as the exe does, the
-/// occlusion is computed per screen pixel into an occlusion buffer (RT10:
-/// the G-buffer and the per-caster apply passes; here one forward pass of
-/// the opaque TtMesh surfaces, `tt_shadow_occlusion.frag`), blurred by
-/// FX_OcclusionFilter (post pass 22: `tt_shadow_filter.frag`, horizontal then
-/// vertical), and read back by each receiver at its own pixel.
+/// As in the exe, receivers don't sample the maps: the occlusion is computed
+/// per screen pixel into an occlusion buffer (one forward pass of the opaque
+/// TtMesh surfaces, `tt_shadow_occlusion.frag`), blurred by
+/// FX_OcclusionFilter (`tt_shadow_filter.frag`) and read back per pixel.
 class TtShadows {
   TtShadows(
     this.light,
@@ -174,8 +170,8 @@ class TtShadows {
 
   /// Whether an agent casts into a light's maps this frame (its current
   /// `Cast Shadow` and cast group, [castsFor]): chores key `Cast Shadow`
-  /// (Ep108's `amb_leapOverMoat_1` turns Em's and Nell's off from 6.0 to
-  /// 9.5 s), and the caster lists are built once. Null: every listed agent.
+  /// and the caster lists are built once [ORACLE ep108a amb_leapOverMoat_1].
+  /// Null: every listed agent.
   bool Function(String agent, TtLight light)? castNow;
 
   /// The most shadow lights drawn (tt_shadow_info's light rows; the
@@ -198,26 +194,17 @@ class TtShadows {
   final AgentBounds bounds;
   final bool _ownsBounds;
 
-  /// The map size (S2 §1a: 1024 at quality level 0).
+  /// The map size (1024 at quality level 0).
   static const tile = 1024;
 
-  /// The atlas layout, [cols] × [rows] tiles. The exe has no caster cap
-  /// (0x680450 takes every Cast Shadow entry of the frame's render list) and
-  /// renders each caster's 1024² map into one shared render target (0x681a00:
-  /// target 0x2f/0x30 from 0x65fc20; 512² at Render Quality level 1), then
-  /// applies it before the next caster's map. The port keeps every
-  /// map of the frame for one occlusion pass, in an atlas sized to the
-  /// casters in view: [minGrid]² for up to 9, else ⌈√n⌉ columns and as many
-  /// rows as needed, up to [maxGrid]². It grows at once and shrinks once a
-  /// smaller layout has sufficed for [shrinkAfter] drawn frames, so a crowd
-  /// shot's atlas (Ep102 magnusInterior's Death Bowl: 21 casters, 5 × 5
-  /// tiles, 100 MB) goes when the shot ends. Until 2026-10-21 the atlas held
-  /// 3×3 and casters past the ninth were dropped in list order, so in a crowd
-  /// a griefer's shadow went and came as others entered the frame (run
-  /// 20261021-173527 dump 13 at 1060.00 s: Olivia, Lukas and Nohr took the
-  /// slots of MaleGriefer09/10 and FemaleGriefer09); until 2026-10-22 it was
-  /// square and never shrank. Each tile's map and sampling are the same in
-  /// any layout (texel-centre reads, nearest).
+  /// The atlas layout, [cols] × [rows] tiles. The exe has no caster cap and
+  /// draws each map into one shared target before applying it
+  /// (formats/telltale/visual/shadows.md "One shared map target"); here every
+  /// map of the frame waits for one occlusion pass, so the atlas fits the
+  /// casters in view: [minGrid]² for up to 9, else ⌈√n⌉ columns, up to
+  /// [maxGrid]². It grows at once and shrinks after [shrinkAfter] frames, so
+  /// a crowd shot's atlas (21 casters: 5 × 5 tiles, 100 MB) goes with the
+  /// shot. A tile's map and sampling are the same in any layout.
   static const minGrid = 3, maxGrid = 8;
 
   /// Drawn frames a smaller layout must suffice before the atlas shrinks.
@@ -250,8 +237,9 @@ class TtShadows {
   static const spareFrames = 600, maxSpares = 2;
 
   /// B = Scale(s, s, 1) of the sample matrix: the map fills texels
-  /// [1, 1023)² (the viewport's 1-texel gutter, sp3e3 Q4), sampled over
-  /// [0, s] (S2 §1a step 5).
+  /// [1, 1023)² (the viewport's 1-texel gutter), sampled over [0, s]
+  /// (formats/telltale/visual/shadows.md "Map viewport, sampling offset and
+  /// bias").
   static const gutterScale = 1022 / 1024;
 
   final TtLight light;
@@ -261,9 +249,9 @@ class TtShadows {
   final _casters = <AgentBody>[];
 
   /// The geometry of triangle sets without CastShadows (mFlags 0x100): a
-  /// caster's pass skips them (0x6a3cfa..0x6a3d8a adds a set to the caster
-  /// step only with the object's Cast Shadow and the set's 0x100). The
-  /// geometry, not the material: a material swap keeps it.
+  /// caster's pass skips them (formats/telltale/visual/shadows.md "Each map
+  /// holds only its own caster"). The geometry, not the material: a
+  /// material swap keeps it.
   final nonCasting = Set<Object>.identity();
   final _receivers = <_Receiver>[];
   Vector4? _lastShadow;
@@ -273,15 +261,13 @@ class TtShadows {
   /// placeholder stands in, and no caster row reads it.
   gpu.Texture get atlas => _atlas.texture ?? Material.whitePlaceholder(null);
 
-  /// The rows' and screen tiles' ring (shadow_tiles.dart; 0x989bc0 …
-  /// 0x6804e0).
+  /// The rows' and screen tiles' ring (shadow_tiles.dart).
   final _InfoRing _info;
   static const tileTexels = 2 * tileColumns * tileRows;
   final _tiles = Float32List(4 * tileTexels * maxCasters);
 
   /// Whether the apply passes are limited to their screen tiles
-  /// (`MCSM_SHADOW_TILES=off` draws every map wherever it reaches, as
-  /// before fx4).
+  /// (`MCSM_SHADOW_TILES=off` draws every map wherever it reaches).
   static bool tilesEnabled =
       io.Platform.environment['MCSM_SHADOW_TILES'] != 'off';
 
@@ -338,7 +324,7 @@ class TtShadows {
       <PreprocessedMaterial, Map<DepthSurfaceKind, gpu.Shader>>{};
   gpu.Shader? _casterShader, _occlusionShader, _filterShader;
 
-  /// The instanced skinned vertex stages (perf3, shadow_instancing.dart):
+  /// The instanced skinned vertex stages (shadow_instancing.dart):
   /// the maps' across tiles and the G-buffer pass's.
   gpu.Shader? _tiledVertex, _instancedVertex;
 
@@ -351,7 +337,7 @@ class TtShadows {
   static bool instanceMaps = true, instanceGBuffer = false;
 
   /// The fewest tiles (maps) or sets (G-buffer) a mesh's instanced draw
-  /// takes; fewer draw as before (perf3, measured: a chunk's set up, its
+  /// takes; fewer draw one by one (measured: a chunk's set up, its
   /// viewports and tile matrices, costs more than a few draws; a crowd's
   /// mesh is in 20 or more tiles).
   static int minMapGroup = 6, minGBufferGroup = 3;
@@ -399,7 +385,7 @@ class TtShadows {
   bool receives(String agent) => _receivers.any((r) => r.agent == agent);
 
   /// Registers an opaque TtMesh material of [agent] that receives this
-  /// light's shadows (S2 §1d) with its doublesided flag and
+  /// light's shadows with its doublesided flag and
   /// sMaterialShadowIntensity; [atlas] and [randomLookup] are bound now.
   void addReceiver(
     String agent,
@@ -432,9 +418,9 @@ class TtShadows {
         sampler: _ShadowBinding._nearestClamp,
       );
     }
-    // The next push writes its `shadow` and `shadow_light` too: a receiver
-    // registered after the first frame (a set turning opaque, a mesh built
-    // late) kept the block's zeros and took no shadow.
+    // The next push writes its `shadow` and `shadow_light` too, so a
+    // receiver registered after the first frame (a set turning opaque, a mesh
+    // built late) doesn't keep the block's zeros.
     _lastShadow = null;
     _lastToward = null;
   }
@@ -624,7 +610,7 @@ class TtShadows {
   /// its render-to-texture views, LookBinding.renderTextures): each call
   /// writes the next info-ring texture from the CPU, and a texture must not
   /// be rewritten while a frame in flight may still read it, so the ring
-  /// holds three per view (as it held three for one view).
+  /// holds three per view.
   void reserveViews(int views) {
     final ring = _info;
     if (ring.textures.length >= 3 * views) return;
@@ -716,7 +702,7 @@ class TtShadows {
   /// depth as a second target, then the prepass's own draws of the items
   /// it didn't draw (hulls, other opaque materials). Where it can't match
   /// the prepass exactly (another size, camera or item set) the occlusion
-  /// pass and the prepass run apart as before.
+  /// pass and the prepass run apart.
   bool prepassOverride(DepthPrepassRun run) {
     final p = _pending;
     _pending = null;

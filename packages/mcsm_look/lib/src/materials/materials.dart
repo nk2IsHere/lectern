@@ -7,7 +7,7 @@ import '../frame/glb_source.dart';
 import 'outline.dart';
 
 /// Which shading path a Telltale mesh material takes
-/// (research/2026-10-10/sp3e/REPORT-look-re.md §2.4).
+/// (formats/telltale/visual/shading.md "The Mesh effect's lighting").
 enum Family {
   /// A lightmap (LGT_TEXTURE): `(lm·s·a)² + per-vertex light`.
   lightmapped,
@@ -66,14 +66,14 @@ class TtMaterial {
   /// portal and twinkling star dome use it; none has an environment or
   /// normal map or a lightmap with it. The pixel shader lerps the diffuse
   /// texel toward the detail texel by detail.a · sDetailAlpha before the
-  /// diffuse colour multiplies it; the alpha stays the diffuse's (Shaders106
-  /// ps 842, 526, 586, 841; docs/formats/visual.md "Detail maps").
+  /// diffuse colour multiplies it; the alpha stays the diffuse's
+  /// (formats/telltale/visual/materials.md "Detail maps").
   final String? detail, detailTexture;
   final int? detailUvSet;
 
   /// The D3DMesh local transform palette entry this set is drawn through
   /// (`mLocalTransformPaletteIndex` ≥ 0), or null: the set is placed by
-  /// [LocalTransformEntry] instead of the agent's rotation (0x69d560).
+  /// [LocalTransformEntry] instead of the agent's rotation.
   final LocalTransformEntry? localTransform;
 
   /// The environment map (mesh texture slot 3, absolute PNG path): ENV_TEXTURE
@@ -87,7 +87,7 @@ class TtMaterial {
   final String? normalMap;
 
   /// mfBumpHeight (sMaterialBumpDepth = mfBumpHeight × the instance's +0xac
-  /// (1) × 2.6, S2 §5).
+  /// (1) × 2.6).
   final double bumpHeight;
 
   /// The diffuse T3Texture's mAlphaMode (the slice sidecar's `alphaMode`;
@@ -95,26 +95,26 @@ class TtMaterial {
   /// alpha is forced or the set has eFlagVertexAlpha ([drawAlphaMode]).
   final int diffuseTextureAlphaMode;
 
-  /// mSpecularColor, mSpecularPower, mfReflectivity (S2 §2).
+  /// mSpecularColor, mSpecularPower, mfReflectivity.
   final Vector4 specularColor;
   final double specularPower, reflectivity;
 
-  /// `mGlowIntensity`: the glow mask's g (REPORT-glow §2.1; 0: no glow).
+  /// `mGlowIntensity`: the glow mask's g (0: no glow).
   final double glowIntensity;
 
-  /// The set's outline constants (REPORT-outline §2.3); drawn when the flags
+  /// The set's outline constants; drawn when the flags
   /// have bits 20 and 21, on the set's hull primitive.
   final OutlineMaterial outline;
 
-  /// This is the hull primitive's copy (converter 3g-r2: `outlineHull`).
+  /// This is the hull primitive's copy (the converter's `outlineHull`).
   final bool outlineHull;
 
   final String name;
   final Family family;
 
   /// mAlphaMode: 0 opaque, 1 alpha blend, 2–4 alpha test, 5 add, 8 alpha
-  /// add (docs/formats/visual.md "Blending in display space and alpha
-  /// modes").
+  /// add (formats/telltale/visual/materials.md "Blending in display space
+  /// and alpha modes").
   final int alphaMode;
   final int flags;
   bool get alphaTest => modeAlphaTests(alphaMode);
@@ -124,15 +124,16 @@ class TtMaterial {
   bool get blend => alphaMode == 1 || additive;
 
   /// Modes 5 (add) and 8 (alpha add) share one blend state, SRCALPHA/ONE
-  /// with op ADD [EXE 0x4f67a0: jump table 0x4f6eec sends both to 0x4f6c04].
+  /// with op ADD (formats/telltale/visual/materials.md "Blend states").
   /// Mode 5 has no VAR_ALPHA unless the draw's alpha is forced, so its pixel
   /// shader writes alpha 1 and the draw is a plain add ([varAlpha]).
   bool get additive => alphaMode == 5 || alphaMode == 8;
 
-  /// Whether the draw's program has VAR_ALPHA (template bit 0x400, set by
-  /// 0x4f6f90 for modes 1, 2 and 8–10): the pixel shader writes tex.a ·
-  /// vertex alpha (Mesh ps 82), else 1 (ps 12). 0x4f6360 maps 5 to 8 when
-  /// the agent's alpha is forced ([alphaForced]: AgentLook.alphaForced).
+  /// Whether the draw's program has VAR_ALPHA (template bit 0x400, for modes
+  /// 1, 2 and 8–10): the pixel shader writes tex.a · vertex alpha (Mesh
+  /// ps 82), else 1 (ps 12). Mode 5 becomes 8 when the agent's alpha is
+  /// forced ([alphaForced]: AgentLook.alphaForced; formats/telltale/visual/
+  /// materials.md "Modes 5 and 8 (add) and VAR_ALPHA").
   bool varAlpha({required bool alphaForced}) => switch (alphaMode) {
     1 || 2 || 8 || 9 || 10 => true,
     5 => alphaForced,
@@ -149,8 +150,8 @@ class TtMaterial {
 
   /// Whether the diffuse texture clamps U / V: its T3Texture sampler state
   /// (sidecar `wrapU`/`wrapV`; bits 0–3 / 4–7, 0 clamp, 1 wrap), which the
-  /// exe's sampler apply 0x67def0 sets as D3DSAMP_ADDRESSU/V through the
-  /// table 0xdd3aa8. False (wrap) without a sidecar.
+  /// exe sets as D3DSAMP_ADDRESSU/V (formats/telltale/visual/textures.md
+  /// "Address modes"). False (wrap) without a sidecar.
   final bool diffuseClampU, diffuseClampV;
 
   /// Absolute PNG paths.
@@ -173,7 +174,8 @@ class TtMaterial {
   final Vector3 sphereCenter;
   final double sphereRadius;
 
-  /// Features this material needs that plan 3e doesn't draw (named warnings).
+  /// Features this material needs that the look doesn't draw (named
+  /// warnings).
   final List<String> unsupported;
 
   /// Every material in [glbPath] by its glTF name (`<mesh>.d3dmesh#<i>`).
@@ -311,7 +313,7 @@ class TtMaterial {
       // obj_waterFarlandsSwamp) draws BUMP_TEXTURE only: no S1 program has
       // both, and in the exe swapping the set's environment texture changes
       // no pixel while swapping its normal map changes the water [ORACLE
-      // 2026-10-24, farlandsSwamp cs_Enter_11 3.367 s].
+      // ep104 farlandsSwamp cs_Enter_11].
       environment: attrs.contains('TANGENT') && tx['normal'] != null
           ? null
           : abs(tx['environment']),
@@ -345,10 +347,10 @@ class TtMaterial {
 }
 
 /// The alpha mode a set draws with this frame, as the mesh draw builder
-/// picks it [EXE 0x6a1fa0–0x6a2107]: the diffuse texture instance's `- Alpha
-/// Mode` key when ≥ 0, else the set's mAlphaMode; then 0x4f6360(mode,
-/// forced): with the draw's alpha [forced] (AgentLook.alphaForced) −1 and 0
-/// become 1 and 5 becomes 8, otherwise −1 becomes 0; then modes 1–3 draw
+/// picks it (formats/telltale/visual/materials.md "Alpha mode"): the diffuse
+/// texture instance's `- Alpha Mode` key when ≥ 0, else the set's
+/// mAlphaMode; with the draw's alpha [forced] (AgentLook.alphaForced) −1 and
+/// 0 become 1 and 5 becomes 8, otherwise −1 becomes 0; then modes 1–3 draw
 /// opaque (0) when the alpha isn't forced, the set lacks eFlagVertexAlpha
 /// (0x400) and the diffuse texture's mAlphaMode is 0 (eTxNoAlpha).
 int drawAlphaMode(TtMaterial tt, {int instanceMode = -1, bool forced = false}) {
@@ -363,7 +365,8 @@ int drawAlphaMode(TtMaterial tt, {int instanceMode = -1, bool forced = false}) {
   return mode;
 }
 
-/// The set's alpha mode through 0x4f6360 (before the demotion of modes 1–3).
+/// The set's alpha mode after the forced-alpha mapping (before the demotion
+/// of modes 1–3).
 int _mappedAlphaMode(TtMaterial tt, int instanceMode, bool forced) {
   var mode = instanceMode >= 0 ? instanceMode : tt.alphaMode;
   if (mode >= -1) {
@@ -376,19 +379,16 @@ int _mappedAlphaMode(TtMaterial tt, int instanceMode, bool forced) {
   return mode;
 }
 
-/// Whether a set draws in the alpha pass (Main_Alpha, pass 5: sorted by
-/// Render Layer then depth, z-write per effDWA, not in the G-buffer)
-/// rather than the opaque one (pass 4), as the mesh draw builder picks it
-/// [EXE 0x6a2005–0x6a2031, pass 0x6a3671–0x6a367f]: its mode through
-/// 0x4f6360, before the demotion of modes 1–3, is neither 0 nor 3; or the
-/// agent's alpha-path flag is up ([agentAlphaPath], AgentLook.alphaPath:
-/// `Render Constant Alpha` set, RO +0x470, ≥ 0 even at 1; or `Render Force
-/// As Alpha`, RO +0x346). The blend
+/// Whether a set draws in the alpha pass (Main_Alpha: sorted by Render Layer
+/// then depth, z-write per effDWA, not in the G-buffer) rather than the
+/// opaque one (formats/telltale/visual/materials.md "The alpha-path flag"):
+/// its mode after the forced-alpha mapping, before the demotion of modes
+/// 1–3, is neither 0 nor 3; or the agent's alpha-path flag is up
+/// ([agentAlphaPath], AgentLook.alphaPath: `Render Constant Alpha` set, RO
+/// +0x470, ≥ 0 even at 1; or `Render Force As Alpha`, RO +0x346). The blend
 /// state still follows [drawAlphaMode]: a mode-0 draw on the alpha path
-/// blends nothing (alpha 1). The Ep103 Witherstorm (Force As Alpha, Render
-/// Layer −2) so draws after the clouds (alpha, −5) whatever their depth,
-/// and the dialog buttons (Constant Alpha keyed by ui_dialog_mouseShow)
-/// sort with the timer masks.
+/// blends nothing (alpha 1). So the Ep103 Witherstorm (Force As Alpha,
+/// Render Layer −2) draws after the clouds (alpha, −5) whatever their depth.
 bool drawsOnAlphaPath(
   TtMaterial tt, {
   int instanceMode = -1,
@@ -400,18 +400,17 @@ bool drawsOnAlphaPath(
 }
 
 /// How a TtMesh draw blends for an alpha [mode] ([drawAlphaMode]), as the
-/// mesh pass's blend state 0x4f67a0 sets it (jump table 0x4f6eec; factor
-/// and op indices through the tables 0xc62fcc and 0xc62fb8 into D3DBLEND
-/// and D3DBLENDOP) [EXE]:
+/// mesh pass's blend state sets it (formats/telltale/visual/materials.md
+/// "Blend states"):
 /// - 1, 2, 10 SRCALPHA/INVSRCALPHA ([DrawBlend.blend]);
 /// - 5, 8, 11, 12 SRCALPHA/ONE ([DrawBlend.add]);
 /// - 6, 13, 14 DESTCOLOR/ZERO ([DrawBlend.multiply]);
 /// - 7 ZERO/INVSRCCOLOR ([DrawBlend.invMultiply]);
 /// - 9 REVSUBTRACT SRCALPHA/ONE ([DrawBlend.subtract]);
 /// - 0, 3, 4 and anything else no blending ([DrawBlend.opaque]).
-/// Modes 2–4 and 10–14 also carry a fixed-function alpha test (ref 0x7f;
-/// 4, 10, 12, 14 inverted), but the mesh draw builder passes false for it
-/// (0x6a32b9), so only the shader's ALPHA_TEST ([modeAlphaTests]) cuts.
+/// Modes 2–4 and 10–14 also carry a fixed-function alpha test, but the mesh
+/// draw builder turns it off, so only the shader's ALPHA_TEST
+/// ([modeAlphaTests]) cuts.
 enum DrawBlend { opaque, blend, add, multiply, invMultiply, subtract }
 
 DrawBlend drawBlendOf(int mode) => switch (mode) {
@@ -423,17 +422,17 @@ DrawBlend drawBlendOf(int mode) => switch (mode) {
   _ => DrawBlend.opaque,
 };
 
-/// Whether a draw with alpha [mode] has VAR_ALPHA (template bit 0x400, set
-/// by 0x4f6f90 for modes 1, 2 and 8–10): its pixel shader writes tex.a ·
-/// vertex alpha (Mesh ps 82), else 1 (ps 12).
+/// Whether a draw with alpha [mode] has VAR_ALPHA (template bit 0x400, for
+/// modes 1, 2 and 8–10): its pixel shader writes tex.a · vertex alpha (Mesh
+/// ps 82), else 1 (ps 12).
 bool modeHasVarAlpha(int mode) => switch (mode) {
   1 || 2 || 8 || 9 || 10 => true,
   _ => false,
 };
 
 /// Whether a draw with alpha [mode] alpha-tests: the shader's ALPHA_TEST
-/// (template bit 0x200, set by 0x4f6f90 for modes 2–4 and 11–14 through the
-/// byte table 0x4f6fd4).
+/// (template bit 0x200, for modes 2–4 and 11–14; formats/telltale/visual/
+/// materials.md "Modes 5 and 8 (add) and VAR_ALPHA").
 bool modeAlphaTests(int mode) =>
     (mode >= 2 && mode <= 4) || (mode >= 11 && mode <= 14);
 
@@ -459,14 +458,16 @@ String _join(String dir, String rel) {
 }
 
 /// One `D3DMesh::LocalTransformEntry` (the mesh's `extras.
-/// localTransformPalettes`, Telltale frame): 0x69d560 builds the set's
-/// matrix from it every frame. Type 0 (the only one S1 uses) faces the
+/// localTransformPalettes`, Telltale frame): the exe builds the set's
+/// matrix from it every frame (formats/telltale/visual/meshes.md "How the
+/// exe draws a local-transform palette set"). Type 0 (the only one S1 uses)
+/// faces the
 /// camera: the vertex goes to `p + g·(R_face·(axis ⊙ v) + R·t)` with p, R
 /// the agent node's world position and rotation, g its Render Global Scale,
 /// axis its Render Axis Scale, t the entry's translation and R_face =
-/// q_cam · q(180° about Y) (0x674b00); the entry's rotation is not read.
-/// Types 1 and 2 (0x674d10, 0x674ed0) are untraced; other types take the
-/// entry's transform as the set's local transform (0x672290).
+/// q_cam · q(180° about Y); the entry's rotation is not read. Types 1 and 2
+/// are untraced; other types take the entry's transform as the set's local
+/// transform.
 class LocalTransformEntry {
   const LocalTransformEntry({
     required this.cameraFacing,

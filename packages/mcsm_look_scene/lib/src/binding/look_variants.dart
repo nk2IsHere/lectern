@@ -68,12 +68,13 @@ extension _LookVariants on LookBinding {
   /// (AgentLook.predrawsDepth): the set drawn once more ahead of the
   /// render object's colour sets in the alpha pass, writing depth and no
   /// colour, so its colour draw (LESSEQUAL, no depth write) shows only the
-  /// nearest surface [EXE 0x6a380f–0x6a389d]. The exe's pre-draw runs the
-  /// set's G-buffer program, which writes no colour into the main target;
-  /// here the blend fmat with depth write under a blend that keeps the
-  /// target (ZERO, ONE), its alpha test and UV transform the colour
-  /// draw's. Its sort key's sub is 0 (0x6a3895), the colour sets' the set
-  /// index + 2: the component's order bias takes the node's sub off.
+  /// nearest surface (formats/telltale/visual/materials.md "Render 3D
+  /// Alpha's depth pre-draw"). The exe's pre-draw runs the set's G-buffer
+  /// program, which writes no colour into the main target; here the blend
+  /// fmat with depth write under a blend that keeps the target (ZERO, ONE),
+  /// its alpha test and UV transform the colour draw's. Its sort key's sub
+  /// is 0, the colour sets' the set index + 2: the component's order bias
+  /// takes the node's sub off.
   void _usePreDepth(_Draw d, AgentLook look) {
     final kind = _LookConstants._kindOf(d.tt, d.mode, look);
     final want =
@@ -192,11 +193,10 @@ extension _LookVariants on LookBinding {
     }
   }
 
-  /// The alpha key's view depth of [nodes] ([_LookLayers._agentMid]), each agent's
-  /// bounds centre kept while its nodes' world transforms and meshes stay
-  /// (perf: eight corner transforms per primitive per blended agent each
-  /// frame; the camera moves, the agents mostly don't). The same centre, so
-  /// the same depth.
+  /// The alpha key's view depth of [nodes] ([_LookLayers._agentMid]), each
+  /// agent's bounds centre kept while its nodes' world transforms and
+  /// meshes stay (eight corner transforms per primitive per blended agent
+  /// each frame otherwise; the camera moves, the agents mostly don't).
   double _agentDepthKept(
     String agent,
     List<Node> nodes,
@@ -223,16 +223,16 @@ extension _LookVariants on LookBinding {
             d.node: (agent: o.look.agent, entry: lt, agentNode: an),
   };
 
-  /// 0x69d560: each frame a palette set's matrix is built from its entry
-  /// instead of the agent's rotation. Type 0 faces the view camera: the
-  /// vertex goes to `p + g·(R_face·(axis ⊙ v) + R·t)` (p, R the agent
+  /// Each frame a palette set's matrix is built from its entry instead of
+  /// the agent's rotation (formats/telltale/visual/meshes.md "How the exe
+  /// draws a local-transform palette set"). Type 0 faces the view camera:
+  /// the vertex goes to `p + g·(R_face·(axis ⊙ v) + R·t)` (p, R the agent
   /// node's world position and rotation, g its Render Global Scale, axis its
   /// Render Axis Scale, t the entry's translation; R_face = q_cam ·
-  /// q(180° about Y), 0x674b00, the camera's rotation times diag(−1, 1, −1)
-  /// in either frame, as `Camera Facing`). Other types take the entry's
-  /// transform as the set's own (0x672290; types 1 and 2, 0x674d10 and
-  /// 0x674ed0, are untraced and S1 has none). The draw node's local
-  /// transform is set so its world matrix is that one.
+  /// q(180° about Y), the camera's rotation times diag(−1, 1, −1) in either
+  /// frame, as `Camera Facing`). Other types take the entry's transform as
+  /// the set's own (types 1 and 2 are untraced and S1 has none). The draw
+  /// node's local transform is set so its world matrix is that one.
   void _placePaletteSets(Camera? camera) {
     final palettes = _palettes ??= _paletteDraws();
     if (palettes.isEmpty || camera is! PerspectiveCamera) return;

@@ -5,15 +5,16 @@ import 'agent_look.dart';
 import 'materials.dart';
 
 /// [o] as the TtMesh material's light and SH parameters, BufferLights-style
-/// (research/2026-10-10/sp3e/REPORT-look-re.md §2.5): slot i in SoA lane
+/// (formats/telltale/visual/shading.md "The Mesh effect's lighting"):
+/// slot i in SoA lane
 /// 3 − i; colour = final × fade × Light Intensity Diffuse (black when the slot
 /// isn't lit); unused lanes contribute nothing (falloff 0). `sh_min.w` = 1
 /// when VAR_SH (something was folded), else the shader takes the DC term.
 /// The light term's alpha (FX Color's exemption): `light_cc` per lane =
 /// final.a × fade × Light Intensity Diffuse, zero with the colour
-/// (sLightColorCorrection, the 4th component of the slot's colour vector,
-/// 0x98125f–0x9812ba → 0x981572); `sh<k>.w` = the SH's alpha; `cc_params.x`
-/// = sSHMin.w.
+/// (sLightColorCorrection, the 4th component of the slot's colour vector;
+/// formats/telltale/visual/post.md "FX Color"); `sh<k>.w` = the SH's alpha;
+/// `cc_params.x` = sSHMin.w.
 Map<String, Vector4> packLighting(ObjectLighting o) =>
     packLightingInto({for (final k in lightingKeys) k: Vector4.zero()}, o);
 
@@ -82,7 +83,7 @@ Map<String, Vector4> packLightingInto(
       cc[lane] = fc.w * (s.fade * l.diffuseIntensity);
     }
     // Specular: final × fade × Light Intensity Specular (not zeroed with
-    // the diffuse colour, LRE §2.5).
+    // the diffuse colour).
     final k = s.fade * l.specularIntensity;
     sr[lane] = fc.x * k;
     sg[lane] = fc.y * k;
@@ -110,7 +111,7 @@ Map<String, Vector4> packLightingInto(
 const _sh = ['sh0', 'sh1', 'sh2', 'sh3', 'sh4', 'sh5', 'sh6', 'sh7', 'sh8'];
 
 /// The TtMesh material constants that change only with the agent's or the
-/// scene's keys (BufferMaterial/BufferScene, REPORT-look-re §2.2–2.3):
+/// scene's keys (BufferMaterial/BufferScene):
 /// `mode` (lightmapped, per-pixel, alpha test, vertex colour), `lm` (HDR
 /// lightmap scale, alpha ref, vertex alpha, emissive intensity), `misc` (UV1
 /// lightmap, exposure, fog on, [varAlpha]: the program has VAR_ALPHA, read by
@@ -136,11 +137,11 @@ Map<String, Vector4> materialParams({
   TextureInstanceKeys instance = TextureInstanceKeys.none,
 }) {
   // Fog Override settings swaps in the mesh's own enabled/near/far when any
-  // of them differs from the scene's (0x6abee7–0x6abf38). The draw then
-  // rebuilds the view's fog block (bit 0x2, 0x6ac5e6–0x6ac6b6): the colour
-  // becomes the mesh's Fog Mesh Color (RO +0x418) when its fog is on, else 0
-  // (no fog: f has FogColor.a in it); without that difference the view's
-  // block stands, the scene's colour (0 with scene fog off, 0x65ac08).
+  // of them differs from the scene's; the draw then rebuilds the view's fog
+  // block with the mesh's Fog Mesh Color (RO +0x418) when its fog is on,
+  // else 0 (no fog: f has FogColor.a in it). Without that difference the
+  // view's block stands: the scene's colour, 0 with scene fog off
+  // (formats/telltale/visual/shading.md "Fog blocks and Fog Mesh Color").
   final override =
       agent.fogOverride &&
       (agent.fogMeshEnabled != sceneFog.enabled ||
@@ -156,9 +157,10 @@ Map<String, Vector4> materialParams({
       : sceneFog.color.clone();
   final range = far - near;
   final d = agent.diffuseColor;
-  // The texture instance's Light Color Diffuse (rgb, 0x6a24a2).
+  // The texture instance's Light Color Diffuse (rgb) and Light Intensity,
+  // which scales all four (formats/telltale/visual/materials.md "Texture
+  // instance draw keys").
   final tint = agent.textureDiffuse(diffuseTexture);
-  // The instance's Light Intensity scales all four (0x6a2211, 0x6a24d6..).
   final li = instance.lightIntensity;
   return {
     'mode': Vector4(
@@ -167,8 +169,8 @@ Map<String, Vector4> materialParams({
       alphaTest ? 1 : 0,
       vertexColor ? 1 : 0,
     ),
-    // sAlphaRef: the instance's Alpha Ref when ≥ 0 (0x6a1fb3); sVertexAlpha:
-    // the agent's × the instance's Alpha (0x6a2470–0x6a248a).
+    // sAlphaRef: the instance's Alpha Ref when ≥ 0; sVertexAlpha: the
+    // agent's × the instance's Alpha (same section).
     'lm': Vector4(
       lightmapScale,
       instance.alphaRef >= 0 ? instance.alphaRef : agent.alphaRef,
@@ -188,7 +190,7 @@ Map<String, Vector4> materialParams({
       d.w * materialDiffuse.w * li,
     ),
     // w: Render Color Correction (+0x388) + the material ambient's 0
-    // (0x6a2281–0x6a2300, 0x6a25fd).
+    // (formats/telltale/visual/post.md "FX Color").
     'ambient_color': Vector4(
       agent.emissionColor.x + materialAmbient.x,
       agent.emissionColor.y + materialAmbient.y,
@@ -196,8 +198,8 @@ Map<String, Vector4> materialParams({
       agent.renderColorCorrection,
     ),
     // sColorPlaneColor (scene_look.dart colorPlane) while the draw has
-    // VAR_COLOR_CORRECTION: the agent's Render FX Color Enabled masks it
-    // (0x6abf40); zero is the variant's absence.
+    // VAR_COLOR_CORRECTION: the agent's Render FX Color Enabled masks it;
+    // zero is the variant's absence.
     'color_plane': agent.renderFxColorEnabled && colorPlane != null
         ? colorPlane.clone()
         : Vector4.zero(),

@@ -1,7 +1,8 @@
 part of 'look_binding.dart';
 
 extension LookBindingTextures on LookBinding {
-  /// The Shader* texture calls (docs/formats/visual.md): each set's slot-0
+  /// The Shader* texture calls (formats/telltale/visual/materials.md
+  /// "Shader texture overrides"): each set's slot-0
   /// instance draws [textureOf] its agent and own texture stem, and is
   /// hidden while [hidden]. Swapped textures load from the slice's
   /// `textures/<stem>.png` (a missing one is warned once and the set keeps

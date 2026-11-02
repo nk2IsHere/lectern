@@ -1,9 +1,9 @@
-// mcsm screen text: a RenderObject_Text2 in Screen orientation (0) drawn in Main_Alpha
-// with no z-test (REPORT-text2-render §2.4); otherwise as tt_text.fmat (world text).
-// mcsm world text: a RenderObject_Text2 in WorldXYZ orientation drawn in Main_Alpha
-// (research/2026-10-13/REPORT-text2-render.md §5). Glyphs are effect 4
-// SceneSimple_Texture (ps 3910): c = tex · vertex colour, rgb · sExposure, a = c.a ·
-// Alpha Multiply; shadows are effect 46 (ps 5606): rgb = colour · sExposure,
+// Screen text: a RenderObject_Text2 in Screen orientation (0) drawn in Main_Alpha
+// with no z-test; otherwise as tt_text.fmat (world text).
+// World text: a RenderObject_Text2 in WorldXYZ orientation drawn in Main_Alpha
+// (formats/telltale/visual/text.md "WorldXYZ text (orientation 2)"). Glyphs are
+// effect 4 SceneSimple_Texture (ps 3910): c = tex · vertex colour, rgb · sExposure,
+// a = c.a · Alpha Multiply; shadows are effect 46 (ps 5606): rgb = colour · sExposure,
 // a = tex.a · colour.a. Unlit, not fogged; alpha blend, depth test (Depth Test) with
 // no depth write, double-sided, point-sampled pages. Quads are laid out on the CPU.
 material {

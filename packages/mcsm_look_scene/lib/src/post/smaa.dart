@@ -1,11 +1,11 @@
-// S1's SMAA (docs/formats/visual.md "Anti-aliasing"): the shipped PC game's
-// default final anti-aliasing (post entry 0x11 at render quality level 0
-// with the prefs' "FX anti-aliasing" on and type 0, 0x66c8f0). Three post
-// entries after FX_PostColor, last in the frame [EXE 0x66d0f1–0x66d1bd]:
+// S1's SMAA (formats/telltale/visual/post.md "SMAA as the exe sets it
+// up"): the shipped PC game's default final anti-aliasing (post entry 0x11
+// at render quality level 0 with the prefs' "FX anti-aliasing" on and type
+// 0). Three post entries after FX_PostColor, last in the frame:
 // 15 FX_SMAA_EdgeDetect (the frame → RT38 SMAA_Edges, cleared), 16
 // FX_SMAA_BlendWeight (RT38 → RT39 SMAA_Blend, cleared), 17 FX_SMAA_Final
-// (the frame + RT39 → the back buffer). RT38/39 are full-size RGBA8
-// (0x984a0c, 0x984ab2). The lookups are the game's own smaa_area_lookup
+// (the frame + RT39 → the back buffer). RT38/39 are full-size RGBA8.
+// The lookups are the game's own smaa_area_lookup
 // (160 × 560, DXT5, bilinear) and smaa_search_lookup (66 × 33, L8, point),
 // carried in the slice's textures/.
 import 'dart:io';

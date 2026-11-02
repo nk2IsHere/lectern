@@ -47,3 +47,7 @@ Meshes are in [meshes](meshes.md), animation in [animation](animation.md), the s
 - Two surfaces whose depths differ by less than one 2^-24 step therefore tie, and the depth test settles the tie the same way every frame. [INF]
 - Coplanar block faces of two meshes, whose depths differ only by their transforms' rounding, show no fighting in the exe's frames (the lava walls against the netherrack).
   [ORACLE ep102 NetherTransition]
+
+## Rotations [EXE 0x675a00]
+
+- The exe rotates a vector by a unit quaternion as q·v·q*, computed as t = 2·(q×v), then v + w·t + q×t; agent transforms go through it. [EXE 0x675a00]

@@ -41,11 +41,9 @@ class _RetainedOcclusion {
 
   /// The slot's shared blocks: FrameInfo (28 floats) at 0, then the merged
   /// pass's prepass info (4 floats) at the next aligned offset past it, then
-  /// the records. (The prepass info used to sit at one alignment unit: past
-  /// FrameInfo where the unit is 256 bytes (Metal, GLES), but inside it at
-  /// Vulkan's 64 (NVIDIA, Intel), where it overwrote the camera position the
-  /// merged pass's linear depth reads: wrong depth at silhouettes, so DOF and
-  /// occlusion were off.)
+  /// the records. Past FrameInfo's end, not one alignment unit: at Vulkan's
+  /// 64-byte unit (NVIDIA, Intel) that would overwrite the camera position
+  /// the merged pass's linear depth reads.
   static const _frameInfoBytes = 28 * 4;
   static final _prepassOffset = _alignUp(_frameInfoBytes, _alignment);
   static final _sharedBytes = _alignUp(_prepassOffset + 16, _alignment);

@@ -1,4 +1,4 @@
-// The glow pass's mask (REPORT-glow §5.1 S0) with S1's emissive term: an
+// The glow pass's mask with S1's emissive term: an
 // adaptation of flutter_scene 0.24.3's `renderObjectMask` /
 // `_ObjectMaskEncoder` (lib/src/render/object_filter.dart, MIT, © 2023
 // Brandon DeRosier), trimmed to what TtGlow uses (every layer, no filter) and
@@ -67,9 +67,10 @@ class GlowMaskEmissive {
 /// depth, cut to its coverage; the nearest wins. Then the [translucent]
 /// items (the alpha path's: not in S1's G-buffer, so they neither write
 /// depth nor hide what is behind them) add theirs over that depth with no
-/// depth write: SceneGlow blends with MAX [EXE 0x987920–0x987bd7], which
-/// Flutter GPU lacks; `g + m − g·m` is exact over a pixel whose mask is 0
-/// (or a glow of 0) and above MAX where two glows overlap (INFERRED close).
+/// depth write: SceneGlow blends with MAX (formats/telltale/visual/post.md
+/// "Mask"), which Flutter GPU lacks; `g + m − g·m` is exact over a pixel
+/// whose mask is 0 (or a glow of 0) and above MAX where two glows overlap
+/// [INF: close].
 void renderGlowMask({
   required gpu.Texture target,
   required gpu.Texture depth,
@@ -124,20 +125,16 @@ void renderGlowMask({
   rendererSubmissions.submit(commandBuffer);
 }
 
-/// The mask as the exe draws it (REPORT-glow §1.4, §2.1): S1's G-buffer pass
-/// writes alpha 0 on every G-buffer mesh, then the scene "Glow" pass draws
-/// only the glow meshes over the G-buffer's depth (LESSEQUAL, no depth
-/// write). [depth] is this frame's depth prepass (mcsm's occlusion pass draws
-/// it for the opaque TtMesh items, the prepass the rest: hulls, other opaque
-/// materials, as the exe's G-buffer holds them), loaded, with its
-/// [depthCompare]; [target] is cleared to 0. Each glow item draws with the
-/// occlusion pass's camera ([cameraTransform], [cameraPosition]) and no depth
+/// The mask as the exe draws it: S1's G-buffer pass writes alpha 0 on every
+/// G-buffer mesh, then the scene "Glow" pass draws only the glow meshes over
+/// the G-buffer's depth (LESSEQUAL, no depth write). [depth] is this frame's
+/// depth prepass, loaded, with its [depthCompare]; [target] is cleared to 0.
+/// Each glow item draws with the occlusion pass's camera and no depth
 /// offsets, so an opaque one finds its own depth there: [depthDrawn] must
-/// accept every opaque glow item (drawn by that pass through the same vertex
-/// stage), else nothing is drawn and this returns false (the caller draws
-/// [renderGlowMask] instead). [warm]: a warm-up frame's pipelines only ([depth] cleared).
-/// Opaque glow items overwrite (the last drawn wins where two meet at one
-/// depth, as in [renderGlowMask]); the translucent ones blend as there.
+/// accept every opaque glow item, else nothing is drawn and this returns
+/// false (the caller draws [renderGlowMask] instead). [warm]: a warm-up
+/// frame's pipelines only. Opaque glow items overwrite (the last drawn wins
+/// where two meet at one depth); the translucent ones blend as there.
 bool renderGlowMaskOverDepth({
   required gpu.Texture target,
   required gpu.Texture depth,

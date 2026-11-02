@@ -7,9 +7,9 @@ import 'package:vector_math/vector_math.dart';
 import 'lighting_test.dart' show light;
 import 'support/post_vectors.dart';
 
-// Scene post-effect keys (research/2026-10-14/postfx): FX_PostColor
-// (0x66e040 features, 0x97dac0 BufferPost, 0x9f2880 RGB curves, ps
-// 4072–4149) and FX Color (VAR_COLOR_CORRECTION, ps 22/30/918/4007).
+// Scene post-effect keys: FX_PostColor (its features, BufferPost constants
+// and RGB curves, ps 4072–4149) and FX Color (VAR_COLOR_CORRECTION, ps
+// 22/30/918/4007); formats/telltale/visual/post.md "FX_PostColor".
 // Expected values come from an independent Python reference.
 void main() {
   PostColor post(String scene) =>
@@ -118,10 +118,10 @@ void main() {
 
   test('Type 2 (POST_TONEMAP_FILMIC): the Ep106 swamp\'s keys give the '
       'exe\'s BufferPost c5/c6/c9.x and one curve on every channel', () {
-    // adv_creepyMansionSwampTile.scene; the constants are the exe's own
-    // (Wine oracle apitrace 2026-10-31, the post pass of the cs_Enter_1
-    // shot: c5 (0.1814815, 0, −0.3, 0.2), c6 (0.6888889, −0.07037039, 0.8,
-    // 0.1), c9.x 0.2, c37.w 1).
+    // adv_creepyMansionSwampTile.scene; the constants are the exe's own,
+    // from the post pass of the cs_Enter_1 shot: c5 (0.1814815, 0, −0.3,
+    // 0.2), c6 (0.6888889, −0.07037039, 0.8, 0.1), c9.x 0.2, c37.w 1
+    // [ORACLE ep106 adv_creepyMansionSwampTile frame trace].
     final k = PostKeys.read(
       (key) => switch (key) {
         'FX Tonemap Enabled' => true,

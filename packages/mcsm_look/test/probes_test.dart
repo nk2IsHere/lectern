@@ -80,9 +80,9 @@ void main() {
   });
 
   // A sliver (near-flat) cell has a near-singular M: its weights are huge.
-  // The exe neither clamps nor renormalises them (0x6cc844..0x6cc8aa stop
-  // only on all-non-negative or a step back to the cell just left), and
-  // the accumulation skips only negative weights (0x6ccaca).
+  // The exe neither clamps nor renormalises them (the walk stops only on
+  // all-non-negative or a step back to the cell just left), and the
+  // accumulation skips only negative weights.
   test('a sliver cell: the walk stops on the step back with its raw '
       'weights; only the negative weight is dropped (0x6cc888, 0x6ccaca)', () {
     final ps = ProbeSet.fromBytes(

@@ -1,8 +1,7 @@
-// Text2's layout as GameApp.exe runs it (research/2026-10-13/
-// REPORT-text2-render.md §3–4): markup (0x9f9520), words and greedy wrap
-// (0x9bad50), line metrics (0x9bb020), pages (0x9bbe40), placement
-// (0x6d1ff0) and the glyph quads with their drop shadows (0x9fa890,
-// 0xa08af0). Everything is in layout pixels, x right, y up.
+// Text2's layout as GameApp.exe runs it (formats/telltale/visual/text.md
+// "Text2 layout"): markup, words and greedy wrap, line metrics, pages,
+// placement and the glyph quads with their drop shadows. Everything is in
+// layout pixels, x right, y up.
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -66,7 +65,7 @@ class TextFont {
   final double height, base, pageWidth, pageHeight;
   final Map<int, FontGlyph> glyphs;
 
-  /// A missing glyph, or one with an empty rect, is glyph 0 (0x6754b0).
+  /// A missing glyph, or one with an empty rect, is glyph 0.
   FontGlyph? glyph(int cp) {
     final g = glyphs[cp];
     if (g != null && g.right - g.left != 0) return g;
@@ -174,7 +173,7 @@ class TextLayout {
 
   int get pageCount => pageQuads.length - 1;
 
-  /// The Text Background box's extents in layout pixels (0x6d1ff0): from
+  /// The Text Background box's extents in layout pixels: from
   /// (0,0,0,0) — it always contains the anchor — each line's top before and
   /// bottom after its drop, each element's advance span.
   final double boxMinX, boxMinY, boxMaxX, boxMaxY;
@@ -212,7 +211,7 @@ class _Word {
 /// 1 Left, 2 Centered, 3 Right; [vAlign]: 0 None, 1 Top, 2 Middle, 3 Bottom.
 /// [imageSize]: an inline image texture's size in texels (null: unknown, the
 /// image takes no room and draws nothing).
-/// [page]: the Max Lines page laid out (0x9bbe40; [textPage] picks it), the
+/// [page]: the Max Lines page laid out ([textPage] picks it), the
 /// others only counted. Not modelled: the CJK break rules, the `font` tag.
 TextLayout layoutText(
   String text,
@@ -226,7 +225,7 @@ TextLayout layoutText(
   (double, double)? Function(String texture)? imageSize,
 }) {
   final units = _markup(text, style);
-  // An image element (0xa05240): width = texture width × Image Scale.
+  // An image element: width = texture width × Image Scale.
   (double, double)? size(_Unit u) => imageSize?.call(u.image!);
   double adv(_Unit u) {
     if (u.isImage) return (size(u)?.$1 ?? 0) * u.style.imageScale;
@@ -254,7 +253,7 @@ TextLayout layoutText(
   }
   flush();
 
-  // Greedy wrap (0x9bad50).
+  // Greedy wrap.
   final lines = <List<_Word>>[[]];
   var lw = 0.0;
   final skipLeading = hAlign >= 1 && hAlign <= 3;
@@ -302,17 +301,16 @@ TextLayout layoutText(
     lw += w.width;
   }
   if (lines.length > 1 && lines.last.isEmpty) lines.removeLast();
-  // Centred and right-aligned lines drop a trailing space (0x9bb020).
+  // Centred and right-aligned lines drop a trailing space.
   final trim = hAlign == 2 || hAlign == 3;
   for (final line in lines) {
     if (trim && line.isNotEmpty && line.last.isSpace) line.removeLast();
   }
   // Max Lines To Display: pages of that many lines (≤ 0: one page), with
-  // their cumulative element counts (0x9bc3c0–0x9bc612). Every character
-  // counts, spaces too, though a space draws nothing [ORACLE 2026-10-31:
-  // the Ep105 subtitle "I killed you once, I can do it again." reveals 2·37
-  // characters per unit of its line, Text Playback Speed 2]; newlines
-  // don't (INFERRED), images do (INFERRED).
+  // their cumulative element counts. Every character counts, spaces too,
+  // though a space draws nothing [ORACLE ep105 cs_aidenThroneRoom_4];
+  // newlines don't and images do [INF] (formats/telltale/visual/text.md
+  // "Playback: Percent To Display, linked lines and pages").
   int quadsOf(List<_Word> line) {
     var n = 0;
     for (final w in line) {
@@ -342,7 +340,7 @@ TextLayout layoutText(
   }
   var quadIndex = pageQuads[shownPage];
 
-  // Line metrics (0x9bb020) and the page (0x9bbe40).
+  // Line metrics and the page.
   final metrics = <({double width, double h, double base, int d})>[];
   final leading = style.leading;
   for (final line in lines) {
@@ -350,8 +348,8 @@ TextLayout layoutText(
     for (final e in line) {
       w += e.width;
     }
-    // An image element's descent is −1 (0xa05c30): it stays out of the
-    // line metrics; a word's metrics come from its first glyph.
+    // An image element's descent is −1: it stays out of the line metrics;
+    // a word's metrics come from its first glyph.
     _Unit? first(_Word e) => e.units.where((u) => !u.isImage).firstOrNull;
     double descent(_Word e) =>
         (font.height - font.base) * first(e)!.style.glyphScale;
@@ -384,11 +382,11 @@ TextLayout layoutText(
   }
   var pageH = 0.0;
   for (final m in metrics) {
-    // The page applies Leading a second time (0x9bbedf, a quirk).
+    // The page applies Leading a second time (an exe quirk).
     pageH += m.h * leading;
   }
 
-  // Placement (0x6d1ff0) and the quads (0xa05630 → 0x9fa890 → 0xa08af0).
+  // Placement and the quads.
   final main = <TextQuad>[], shadows = <TextQuad>[];
   final hu = 0.5 / font.pageWidth, hv = 0.5 / font.pageHeight;
   var y = vAlign == 2
@@ -418,7 +416,8 @@ TextLayout layoutText(
         if (u.isNewline) continue;
         final idx = quadIndex++;
         if (u.isImage) {
-          // The image element's draw (0xa05380 → 0x9fa7a0): bottom at the
+          // The image element's draw (formats/telltale/visual/text.md
+          // "Inline images"): bottom at the
           // line's baseline (y + d) + dy × Image Scale, texture size × Image
           // Scale, Image Color; a drop shadow like the glyphs'.
           final sz = size(u);
@@ -513,7 +512,8 @@ TextLayout layoutText(
 final _f32 = Float32List(1);
 double _r(double x) => (_f32..[0] = x)[0];
 
-/// The fraction of a text its draw shows (0x6d1e20): Percent To Display
+/// The fraction of a text its draw shows (formats/telltale/visual/text.md
+/// "Playback: Percent To Display, linked lines and pages"): Percent To Display
 /// below 1 gives `sat(pct + 1e-6)`; otherwise a linked subtitle line's
 /// progress ([line], the game's `time / (length − 0.75)` saturated, or 1),
 /// else 1. Float32 as the exe.
@@ -528,7 +528,7 @@ double textPlayback(double percent, double? line) {
   return line ?? 1;
 }
 
-/// The page a text shows at playback fraction [p] (0x6d2760 → 0x9bc830):
+/// The page a text shows at playback fraction [p] (same section):
 /// page 0 without a linked line; with one, the last page whose start
 /// (`pageQuads[k] / total`, float32) is at most [p].
 int textPage(List<int> pageQuads, double p, {required bool linked}) {
@@ -545,7 +545,7 @@ int textPage(List<int> pageQuads, double p, {required bool linked}) {
 }
 
 /// The quads the draw shows of [layout]'s page at playback fraction [p]
-/// and Text Playback Speed [speed] (0x6d45ef–0x6d46db): every quad of the
+/// and Text Playback Speed [speed] (same section): every quad of the
 /// page for p ≥ 1, else the first `min(n, trunc((p − a)/(b − a) · speed ·
 /// n))` (at least 0), a and b the page's start and end fractions; the
 /// result is a [TextQuad.index] bound (quads below it draw).
@@ -568,11 +568,11 @@ int textQuadLimit(TextLayout layout, double p, double speed) {
   return start + n;
 }
 
-/// The Text Background mesh (0x9be8e0; REPORT-ui-traces (a)) in layout
-/// pixels: the extents grown to Min Width/Height (×100 already applied by
-/// the caller) by alignment, then a rectangle extruded by (e, f) with
-/// chamfered corners — 12 vertices (x, y) and 14 triangles from the shared
-/// index buffer (0x4755cb).
+/// The Text Background mesh (formats/telltale/visual/text.md "Background
+/// box") in layout pixels: the extents grown to Min Width/Height (×100
+/// already applied by the caller) by alignment, then a rectangle extruded by
+/// (e, f) with chamfered corners — 12 vertices (x, y) and 14 triangles from
+/// the shared index buffer.
 ({List<double> vertices, List<int> indices}) textBackgroundBox(
   TextLayout l, {
   required double minWidth,
@@ -621,7 +621,7 @@ int textQuadLimit(TextLayout layout, double p, double speed) {
   );
 }
 
-/// The markup pass (0x9f9520): `\` escapes, `^name:value^` sets,
+/// The markup pass: `\` escapes, `^name:value^` sets,
 /// `^name^` resets one field, `^^` resets all; `<texture:dy>` is an image.
 List<_Unit> _markup(String text, TextLayoutStyle base) {
   final cps = text.runes.toList();
@@ -644,7 +644,7 @@ List<_Unit> _markup(String text, TextLayoutStyle base) {
     if (c == 0x3c) {
       final end = cps.indexOf(0x3e, i + 1);
       if (end >= 0) {
-        // `<texture:dy>` (0x9f9ad0): the number (CRT atof) offsets the
+        // `<texture:dy>`: the number (CRT atof) offsets the
         // image vertically.
         final body = String.fromCharCodes(cps.sublist(i + 1, end)).trim();
         final colon = body.lastIndexOf(':');
@@ -694,7 +694,7 @@ TextLayoutStyle _applyTag(
   return s;
 }
 
-/// `#rrggbb`, a colour name (0xa077a0), or white.
+/// `#rrggbb`, a colour name (the exe's colour table), or white.
 Vector4 _color(String v) {
   if (v.startsWith('#') && v.length >= 7) {
     int h(int i) => int.tryParse(v.substring(i, i + 2), radix: 16) ?? 0;

@@ -35,7 +35,7 @@ void main() {
     expect(scene.lightEnvIntensity, closeTo(0.3, 1e-6));
     expect(scene.lightEnvSaturation, 4);
     expect(scene.probeFile, 'adv_forestTreehouse.probe');
-    // The glow chain's keys (REPORT-glow §3.1, §3.4).
+    // The glow chain's keys.
     expect(scene.afterEffectsEnabled, isTrue);
     expect([scene.bloomThreshold, scene.bloomIntensity], [1, 0]);
 

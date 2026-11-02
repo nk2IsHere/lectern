@@ -6,13 +6,14 @@ import 'agent_look.dart';
 import 'materials.dart';
 
 /// S1's environment and normal maps on the Mesh effect, from the shader pack
-/// (MCSM_pc_Shaders_mem.t3fxpack; docs/formats/visual.md "Environment and
-/// normal maps"). TtMesh draws them with the `aux` constants and one extra
+/// (MCSM_pc_Shaders_mem.t3fxpack; formats/telltale/visual/shading.md
+/// "Environment maps" and "Normal maps"). TtMesh draws them with the `aux`
+/// constants and one extra
 /// sampler (`aux_map`): no S1 program has both ENV_TEXTURE and
 /// BUMP_TEXTURE, so the one sampler holds whichever the set has.
 
 /// sMaterialBumpDepth = mfBumpHeight × the normal-map instance's +0xac (1)
-/// × 2.6 (S2 §5).
+/// × 2.6.
 double bumpDepth(TtMaterial tt) => tt.bumpHeight * 2.6;
 
 /// TtMesh's `aux`: x 1 = ENV_TEXTURE, y 1 = BUMP_TEXTURE, z
@@ -28,8 +29,8 @@ Vector4 surfaceMapParams(TtMaterial tt) => Vector4(
 /// Ep105–108 packs' Mesh programs, e.g. Shaders106 ps 842): `detail_xform`
 /// is the detail instance's 2×2 texture matrix (sTextureMatrix2, c42) and
 /// `detail_move` its translation (c41.zw) in xy, sDetailAlpha (c35.x: the
-/// detail instance's `<stem> - Alpha`, default 1; the draw builder reads
-/// slot 4's instance +0xa0 at 0x6a27a8) in z and 1 (the set has a detail
+/// detail instance's `<stem> - Alpha`, default 1; formats/telltale/visual/
+/// materials.md "Draw builder") in z and 1 (the set has a detail
 /// map) in w. The detail texture shares `aux_map` with the environment and
 /// normal maps; no S1 program has DETAIL_TEXTURE with either.
 ({Vector4 xform, Vector4 move}) detailParams(TtMaterial tt, AgentLook look) {

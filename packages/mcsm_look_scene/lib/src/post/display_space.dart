@@ -1,7 +1,7 @@
-// S1 blends in display space (research/2026-10-13/REPORT-crack-alpha.md):
-// GameApp.exe runs with "Gamma Correct" false, so its
+// S1 blends in display space (formats/telltale/visual/materials.md
+// "Display space"): GameApp.exe runs with "Gamma Correct" false, so its
 // back buffer holds gamma values and every blend (SrcAlpha/InvSrcAlpha for
-// mode 1, additive) mixes them [EXE 0x4f67a0, 0x98793f–0x9879dc]. The Tt
+// mode 1, additive) mixes them. The Tt
 // materials therefore write gamma-space colour into flutter_scene's scene
 // buffer, and one pass decodes it to linear before tone mapping, so the
 // resolve's sRGB encode gives back the gamma bytes (opaque pixels round-trip

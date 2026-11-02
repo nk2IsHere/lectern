@@ -1,5 +1,5 @@
-// S1's depth of field (the "new" DOF; docs/formats/visual.md "Depth of
-// field"): GameApp.exe runs it in the final post step 0x66e040, after the
+// S1's depth of field (the "new" DOF; formats/telltale/visual/post.md
+// "Depth of field"): GameApp.exe runs it in the final post step, after the
 // glow combine and before FX_PostColor's colour features, when the render
 // camera (or the scene) has DOF on: post passes 39 (prepare), 41 (half
 // size), 42/43 (separable near + far blur at 1/2), 46/47 (a second far blur
@@ -28,8 +28,8 @@ import 'package:mcsm_look/mcsm_look.dart' show DofParams, dofGaussianWeights;
 import '../draw/shared_targets.dart';
 
 /// The chain's RGBA8 targets at one viewport size and render quality level
-/// (eRenderTargetID 29–36: every one RGBA8, sizes trunc(W·fraction),
-/// 0x983230; the blurs' fractions change with the level, DofParams).
+/// (eRenderTargetID 29–36: every one RGBA8, sizes trunc(W·fraction); the
+/// blurs' fractions change with the level, DofParams).
 class _Targets {
   _Targets(this.width, this.height, this.quality)
     : full = _color(width, height),
@@ -115,10 +115,10 @@ class TtDepthOfField extends CustomRenderPass {
   /// `MCSM_DOF=off` in the environment turns the pass off (A/B checks).
   static final _off = Platform.environment['MCSM_DOF'] == 'off';
 
-  /// The exe's render quality level (0x46d100; the player sets it from the
-  /// game's Render Quality): 0, PC's top level, is the default; the lower
-  /// level (1) halves the blur step on quarter-wide targets and runs the
-  /// 2×2 far blur (0x659c21, 0x66e381, 0x98456b).
+  /// The exe's render quality level (the player sets it from the game's
+  /// Render Quality): 0, PC's top level, is the default; the lower level (1)
+  /// halves the blur step on quarter-wide targets and runs the 2×2 far blur
+  /// (formats/telltale/visual/post.md "Quality levels").
   int quality = 0;
 
   DofParams? _params;

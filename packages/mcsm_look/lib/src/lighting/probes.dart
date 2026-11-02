@@ -17,18 +17,15 @@ class ProbeSample {
 }
 
 /// A scene's LightEnv probes (the slice's `probes/<stem>.{json,bin}`), sampled
-/// as GameApp.exe's LightProbeData sampler 0x6cc200 does. A line-by-line port
-/// of research/2026-10-10/sp3e/probe/probe.py (`tet_weights`, `sample`);
-/// inner cells in float32 as the exe, outer cells in doubles like the
-/// reference.
+/// as GameApp.exe's LightProbeData sampler does (formats/telltale/visual/
+/// shading.md "The walk"): inner cells in float32 as the exe, outer cells in
+/// doubles.
 ///
-/// The walk has no guard against bad cells [EXE 0x6cc844..0x6cc8aa]: it
-/// stops when all four weights are ≥ 0, when the step would go back to the
-/// cell just left, or after T steps (then in the next cell with the last
-/// evaluated cell's weights). Weights are never clamped or renormalised;
-/// negative ones add nothing (0x6ccaca). Outside the probe hull, a walk can
-/// end in a sliver cell with weights of 1e5 and more: the sample is that big
-/// in the exe too.
+/// The walk has no guard against bad cells: it stops when all four weights
+/// are ≥ 0, when the step would go back to the cell just left, or after T
+/// steps. Weights are never clamped or renormalised; negative ones add
+/// nothing. Outside the probe hull a walk can end in a sliver cell with
+/// weights of 1e5 and more: the sample is that big in the exe too.
 class ProbeSet {
   ProbeSet.fromBytes(Uint8List blob, this.tetrahedra, this.probes)
     : _b = ByteData.sublistView(blob) {
@@ -60,7 +57,7 @@ class ProbeSet {
   static final _f32 = Float32List(1);
   static double _f(double x) => (_f32..[0] = x)[0];
 
-  /// 32/32767 as the exe's float constant (0xc4c358).
+  /// 32/32767 as the exe's float constant (bits 0x3a800100).
   static final double shScale = ByteData.sublistView(
     Uint8List.fromList([0x00, 0x01, 0x80, 0x3a]),
   ).getFloat32(0, Endian.little);
@@ -95,7 +92,7 @@ class ProbeSet {
   (List<double>, double?) _weights(int ti, List<double> p) {
     final pt3 = _pt(ti, 3);
     if (pt3 < 0xfffe) {
-      // Inner cell, in float32 as the exe's SSE code (0x6cc792..0x6cc82c):
+      // Inner cell, in float32 as the exe's SSE code:
       // d = p − v3, w_r = (M[r][1]·dy + M[r][0]·dx) + M[r][2]·dz,
       // w3 = ((1 − w0) − w1) − w2. A sliver cell's near-singular M makes
       // the rounding decide the walk's steps, so the order matters.
@@ -192,7 +189,8 @@ class ProbeSet {
   static double get lumB => _lum[2];
 }
 
-/// The LightEnv part of the BufferLights fill (0x98207b..0x982986): for each
+/// The LightEnv part of the BufferLights fill (formats/telltale/visual/
+/// shading.md "LightEnv"): for each
 /// coefficient `L = 0.30 r + 0.59 g + 0.11 b`, `C = (L + sat·(s − L))·tint·I`
 /// with `I = intensity × agentIntensity`. No basis constants: slot k → c(5+k).
 List<Vector3> lightEnvConstants(
@@ -239,7 +237,8 @@ double _fdiv(double a, double b) {
       double.infinity;
 }
 
-/// 0x984eb0: (r1, r2); the caller pre-zeroes them and ignores the flag.
+/// The exe's quadratic solver for an outer cell: (r1, r2); the caller
+/// pre-zeroes them and ignores the flag.
 (double, double) _quadratic(double a, double b, double c) {
   final disc = b * b - a * 4.0 * c;
   if (!(disc > 0.0)) return (0.0, 0.0);
@@ -252,7 +251,7 @@ double _fdiv(double a, double b) {
 double _pow13(double x) =>
     x >= 0.0 ? libm.dpow(x, 0.3333333432674408) : double.nan;
 
-/// 0x984f80(d, c, b, a): the roots of a t³ + b t² + c t + d.
+/// The exe's cubic solver (d, c, b, a): the roots of a t³ + b t² + c t + d.
 (int, List<double>) _cubic(double d, double c, double b, double a) {
   final inv = _fdiv(1.0, a);
   final aa = b * inv, bb = c * inv, cc = d * inv;

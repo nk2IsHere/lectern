@@ -12,7 +12,7 @@ import 'world_text.dart' show warmQuad;
 /// One emitter's bucket on the GPU: a node with an updatable mesh rebuilt
 /// from each frame's fill (Telltale-frame quads mirrored into flutter_scene's
 /// frame) and a TtParticle material — unlit, blended in the translucent pass
-/// with depth test and no depth write (Main_Alpha, REPORT-particles §3.1).
+/// with depth test and no depth write (Main_Alpha).
 class ParticleDraw {
   ParticleDraw._(this.node, this._geometry, this.material, this.softDepth);
 
@@ -40,11 +40,8 @@ class ParticleDraw {
     );
     if (texture != null) {
       // The texture's own filter, as the exe samples the particle texture
-      // [ORACLE 2026-10-31, Wine apitrace: Ep106 swamp, the linear
-      // fx_smokeCloudWDBlur (fx_fogBlurry, 256², 9 levels) and color_FFFFFF
-      // (fx_fireflies) draw with ANISOTROPIC/LINEAR mip/LINEAR mag and WRAP;
-      // Ep101 treehouse, the nearest fx_mcFlameTorch (8×8, its 4 shipped
-      // levels uploaded) with POINT min/POINT mip/POINT mag and WRAP].
+      // (formats/telltale/visual/particles.md "The atlas sampler")
+      // [ORACLE ep106 swamp; ORACLE ep101 treehouse].
       // Either way the mip chain is the texture's shipped one when the slice
       // carries it (`mipFiles`), else a generated one; a nearest texture
       // picks the nearest level, so a far one isn't point-sampled from its
@@ -97,8 +94,8 @@ class ParticleDraw {
   /// Uploads [quads] (or hides the node when there are none or [visible] is
   /// false) with this frame's exposure and scene fog. [far]: the camera's
   /// far clip, which the soft-depth program divides both depths by
-  /// (sCameraParams.w, BufferCamera +0x5c = Camera +0x178 [EXE 0x67bf16,
-  /// 0x67c0ad]).
+  /// (sCameraParams.w, BufferCamera +0x5c = Camera +0x178:
+  /// formats/telltale/visual/particles.md "Soft Depth Test").
   void apply(
     ParticleQuads quads, {
     required bool visible,
@@ -142,12 +139,10 @@ class ParticleDraw {
     }
     final range = fog.far - fog.near;
     material.parameters
-      // No fog: the particle programs the exe draws have none (ps `texld;
-      // mul v0; mul c26.z (exposure); max 0`, no fog term), with the scene's
-      // fog on: Ep104 Witherstorm Interior's camera flash (Fog Enabled,
-      // near 0.01, far 100) and Ep106 Graveyard Trap's torch smoke and
-      // endermite sparkles [ORACLE 2026-10-31, Wine apitrace, fx4 and
-      // vfx2]. Fogged, the flash drew 1–2 % greener and bluer than the exe.
+      // No fog: the particle programs the exe draws have none, even with
+      // the scene's fog on (formats/telltale/visual/particles.md "Draw
+      // state") [ORACLE ep104 cs_jesseKillsWitherStorm_1; ORACLE ep106
+      // GraveyardTrapStage2].
       ..setVec4('misc', Vector4(exposure, 0, 0, 0))
       ..setVec4('fog_color', fog.color)
       ..setVec4(

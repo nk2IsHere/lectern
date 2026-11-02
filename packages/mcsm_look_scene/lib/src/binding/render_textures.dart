@@ -19,22 +19,14 @@ class _RenderTargets {
   final warned = <String>{};
 }
 
-/// GameApp.exe's render-to-texture (traced 2026-10-23, docs/formats/visual.md
-/// "Render to texture"): a texture instance whose `<stem> - Render Camera`
-/// is set owns a RenderTexture (0x684fc0: +0x18 the Render Scene, +0x20 the
-/// Render Camera, +0x28 the clear colour, +0x38 the size). Every frame, for
-/// each scene the frame renders, the frame renderer walks that scene's
-/// render textures (0x4852ed..0x485351, the list at scene +0x11c) and
-/// renders each before the scene's own views (0x685150): the camera agent is
-/// looked up by name in the Render Scene (0x498990), the target is Render
-/// Size wide (clamped to 16..2048) and max(size / aspect, 1) high, where the
-/// aspect is the camera's Aspect Ratio, or the window's when that is 0
-/// (0x5f3960 → 0x489ae0), cleared to Render Clear Color, and the view is
-/// appended to the render list like a main view (0x481860), so the camera's
-/// Exclude Agents apply. The texture instance then samples it in place of
-/// its texture. The FX Color plane stays the scene's (the active camera's
-/// push, 0x5f3990): ORACLE, the render cameras' own FX Color changes no
-/// pixel (nextTimeOn, 2026-10-23).
+/// GameApp.exe's render-to-texture (formats/telltale/visual/materials.md
+/// "Render to texture and camera Exclude Agents"): a texture instance whose
+/// `<stem> - Render Camera` is set is rendered each frame, before its
+/// scene's own views, with that camera of its Render Scene into a target
+/// Render Size wide (16..2048) and max(size / aspect, 1) high (the camera's
+/// Aspect Ratio, or the window's when 0), as a main view, so the camera's
+/// Exclude Agents apply; the instance samples it in place of its texture.
+/// The FX Color plane stays the scene's [ORACLE ep102 nextTimeOn].
 extension _RenderTextures on LookBinding {
   void _renderTextures(
     Scene scene, {
@@ -158,7 +150,8 @@ extension _RenderTextures on LookBinding {
       position: tc.eye,
       target: tc.target,
       up: tc.up,
-      // The exe's projection angle per degree (0x5f4320: × π/240, vertical).
+      // The exe's projection angle per degree (× π/240, vertical:
+      // formats/telltale/visual/frame.md "Cameras").
       fovRadiansY: fov * math.pi / 240,
       fovNear: num_('Clip Plane - Near', 0.25),
       fovFar: num_('Clip Plane - Far', 600),

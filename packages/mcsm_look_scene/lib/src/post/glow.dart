@@ -3,8 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_scene/gpu.dart' as bundles;
 import 'package:flutter_scene/scene.dart';
 // The chain's fractional-size and RGBA16F targets, and the mask's cutouts,
-// need flutter_scene's internals (0.24.3 is pinned; research/2026-10-11/
-// sp3g/REPORT-glow.txt §5.3), as shadows.dart does.
+// need flutter_scene's internals (0.24.3 is pinned), as shadows.dart does.
 // ignore: implementation_imports
 import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
 // ignore: implementation_imports
@@ -30,7 +29,7 @@ import '../draw/shared_targets.dart';
 import '../shadows/shadows.dart' show PrepassDepth;
 import 'glow_mask.dart';
 
-/// The chain's targets at one viewport size (REPORT-glow §5.1).
+/// The chain's targets at one viewport size.
 class _Targets {
   _Targets(this.width, this.height)
     : mask = _color(width, height, gpu.PixelFormat.r8g8b8a8UNormInt),
@@ -68,7 +67,7 @@ class _Targets {
   final temps = <gpu.Texture>[], levels = <gpu.Texture>[];
 }
 
-/// S1's glow (research/2026-10-11/sp3g/REPORT-glow.txt §2, §5): after tone
+/// S1's glow (formats/telltale/visual/post.md "Glow"): after tone
 /// mapping, a mask of each glow material's g over the scene's opaque and
 /// alpha-tested depth, then CreateBufferRGBM, GlowPrepare, three separable
 /// RGBM blurs and the additive display-space composite. Add it with
@@ -104,16 +103,16 @@ class TtGlow extends CustomRenderPass {
   /// emissive map: g = constant + emissive.r · I/2), by identity.
   final emissive = Map<Object, GlowMaskEmissive>.identity();
 
-  /// Each glow material's g this frame (material glow × vertex alpha, §2.1);
+  /// Each glow material's g this frame (material glow × vertex alpha);
   /// other materials draw 0. By identity.
   final glow = Map<Object, double>.identity();
 
-  /// Materials on the alpha path: they aren't in S1's G-buffer (§5.1 S0),
+  /// Materials on the alpha path: they aren't in S1's G-buffer,
   /// so they don't hide the mask; with a glow ([emissive] entry) they add
   /// theirs over it without writing depth. By identity.
   final blended = Set<Object>.identity();
 
-  /// The scene's `FX Bloom Threshold` / `FX Bloom Intensity` (§3.4).
+  /// The scene's `FX Bloom Threshold` / `FX Bloom Intensity`.
   double bloomThreshold = 1, bloomIntensity = 0;
 
   /// Whether CreateBufferRGBM reads the pre-tone-mapping scene colour
@@ -166,7 +165,7 @@ class TtGlow extends CustomRenderPass {
   void beginFrame() => _maskReady = null;
 
   /// TtShadows.afterPrepass: the mask over this frame's prepass depth, as
-  /// the exe's Glow pass draws it over the G-buffer's (REPORT-glow §1.4b).
+  /// the exe's Glow pass draws it over the G-buffer's.
   void onPrepass(PrepassDepth d) {
     if (!enabled || !maskOverPrepass) return;
 
@@ -336,7 +335,7 @@ class TtGlow extends CustomRenderPass {
     // buffer is RGBA16F and CreateBufferRGBM reads it before any clamp, so
     // colour above 1 (an additive flash over a lit wall, emissive × 2) keeps
     // up to 16 through the chain and drives GlowPrepare's luminance bloom;
-    // only the combine clamps (REPORT-glow §2.2, §2.5). The display image is
+    // only the combine clamps. The display image is
     // the same colour clamped, so it serves when [hdrInput] is off.
     _draw(
       t.t2,

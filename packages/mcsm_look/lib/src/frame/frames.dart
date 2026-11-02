@@ -10,7 +10,8 @@ Matrix4 mirrorTransform(Matrix4 m) {
 }
 
 /// A scene node's world transform as a Telltale-frame position and rotation,
-/// the rotation as a quaternion in the exe's convention (0x675a00: q·v·q*).
+/// the rotation as a quaternion in the exe's convention (q·v·q*;
+/// formats/telltale/visual/frame.md "Rotations").
 ({Vector3 position, Quaternion rotation}) telltaleTransform(Matrix4 mirrored) {
   final tt = mirrorTransform(mirrored);
   final r = tt.getRotation();
@@ -72,7 +73,8 @@ Matrix3 rotationOf(Quaternion q) {
   );
 }
 
-/// [v] rotated by [q] as GameApp.exe does it (0x675a00):
+/// [v] rotated by [q] as GameApp.exe does it (formats/telltale/visual/
+/// frame.md "Rotations"):
 /// t = 2·q×v; v + w·t + q×t.
 Vector3 exeRotate(Quaternion q, Vector3 v) {
   final tx = 2 * (q.y * v.z - q.z * v.y);

@@ -4,7 +4,7 @@
 // RT38 SMAA_Edges → RT39 SMAA_Blend, cleared): SMAA 2.7's blending weight
 // calculation at the HIGH preset (16 search steps, 8 diagonal steps, corner
 // rounding 25), SMAA 1x (no subsample offsets). Transcribed from the shader
-// pack's bytecode, branch for branch (docs/formats/visual.md
+// pack's bytecode, branch for branch (formats/telltale/visual/post.md
 // "Anti-aliasing"): the 2.7 searches (255-step loops bounded by the vertex
 // stage's end points, SMAASearchLength(bias, 0.5) on the 66 × 33 search
 // lookup), the 2.7 diagonals and corners, and the area lookup's r/a (the

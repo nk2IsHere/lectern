@@ -4,8 +4,8 @@ import 'package:mcsm_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
 /// S1's glow chain on the CPU, as reference maths for the GPU pass
-/// (research/2026-10-11/sp3g/REPORT-glow.txt §2). RGBM8 values are bytes
-/// (r, g, b, a); UNORM stores round to nearest (INFERRED).
+/// (formats/telltale/visual/post.md "Glow"). RGBM8 values are bytes
+/// (r, g, b, a); UNORM stores round to nearest [INF].
 
 int _q8(double x) => (x.clamp(0.0, 1.0) * 255).round();
 
@@ -52,13 +52,11 @@ List<int> glowPrepare(
   return rgbmEncode(c..scale(m * 0.5));
 }
 
-/// Whether the glow chain runs (§3.1, §3.4, §3.6): the scene's `After
-/// Effects Enabled` and something for GlowPrepare to pick out: a visible
-/// material with glow > 0, or a `FX Bloom Intensity` above 0 (the exe runs
-/// the chain every frame; the port skips it only when the mask is all 0 and
-/// the bloom term is 0, where the chain adds nothing but its RGBM round
-/// trip). Ep104's `cs_jesseKillsWitherStorm_1` keys the bloom to 0.5 over the
-/// command-block flash in a scene without glow materials.
+/// Whether the glow chain runs: the scene's `After Effects Enabled` and
+/// something for GlowPrepare to pick out, a visible material with glow > 0
+/// or a `FX Bloom Intensity` above 0. The exe runs it every frame; skipping
+/// it when both are 0 drops only its RGBM round trip. Chores key the bloom
+/// alone (Ep104's `cs_jesseKillsWitherStorm_1` command-block flash).
 bool glowEnabled(
   bool afterEffectsEnabled,
   Iterable<double> glow, {

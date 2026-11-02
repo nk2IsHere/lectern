@@ -35,7 +35,7 @@ final _shadow = Vector4(0, 0, 0, 0.6);
 TextLayoutStyle _style({double shadow = 0}) =>
     TextLayoutStyle(color: _white, shadowColor: _shadow, shadowHeight: shadow);
 
-/// research/2026-10-13/REPORT-text2-render.md (§3–4, the sign in §7).
+/// Text2's layout (formats/telltale/visual/text.md "Text2 layout").
 void main() {
   const sign =
       '^glyphScale:0.7^Gabriel Keynote!\n^glyphScale:1^^color:red^SOLD OUT';
@@ -166,10 +166,9 @@ void main() {
     expect(q.corners[2], closeTo(4 - 2, 1e-9)); // bottom-left x
   });
 
-  // research/2026-10-14/REPORT-ui-traces.md (a): the box extents (0x6d1ff0:
-  // start at the anchor; per line maxY before, minY after the line's drop;
-  // per element its x span) and the chamfered box (0x9be8e0, 12 vertices,
-  // 14 triangles).
+  // The box extents (start at the anchor; per line maxY before, minY after
+  // the line's drop; per element its x span) and the chamfered box (12
+  // vertices, 14 triangles).
   group('the Text Background box', () {
     test('extents: advance-based, containing the anchor', () {
       // 'AB' centred, bottom-aligned: two advances of 37, one line of 74.
@@ -210,8 +209,8 @@ void main() {
     });
   });
 
-  // research/2026-10-13/REPORT-text2-render.md §3 and 0xa05240/0xa05380:
-  // an image element is texture size × Image Scale, sits at the baseline +
+  // An image element (formats/telltale/visual/text.md "Inline images") is
+  // texture size × Image Scale, sits at the baseline +
   // dy × scale, takes room like a glyph and stays out of the line metrics.
   test('an inline image: its own quad, sized, offset, advancing', () {
     final l = layoutText(

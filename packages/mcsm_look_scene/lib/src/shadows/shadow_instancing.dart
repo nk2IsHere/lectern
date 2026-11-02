@@ -1,21 +1,16 @@
 // ignore_for_file: invalid_use_of_internal_member
 part of 'shadows.dart';
 
-// perf3: instanced draws in the shadow maps (spec
-// docs/superpowers/specs/2026-10-27-perf3-gbuffer-instancing-design.md §2).
-//
-// Each caster's map holds only its own sets (0x681a00). Characters of one
-// rig share their meshes, so the same mesh is drawn into many tiles, one
-// draw per tile and set. Where the backend has viewport arrays (Metal; Vulkan
-// with multiViewport) those draws merge: one instanced draw of a mesh for
-// the casters of up to 16 tiles, each instance naming its skin's first
-// matrix in the frame's joint pool (flutter_scene P36) and its tile's
-// viewport, the tile's light matrix taken from a uniform array by that
-// index. The vertex stage is flutter_scene's skinned body (P37); the caster
-// fragment and its inputs are the same. A set without TtMesh's alpha test
-// writes the same value whatever its diffuse map and TtDepthParams hold, so
-// its draws merge regardless of them; an alpha-tested one merges only with
-// sets of the same map, sampler and TtDepthParams.
+// Instanced draws in the shadow maps. Each caster's map holds only its own
+// sets, and characters of one rig share their meshes, so a mesh is drawn into
+// many tiles. Where the backend has viewport arrays (Metal; Vulkan with
+// multiViewport) those draws merge: one instanced draw of a mesh for up to 16
+// tiles, each instance naming its skin's first matrix in the joint pool
+// (flutter_scene P36) and its tile's viewport and light matrix. The vertex
+// stage is flutter_scene's skinned body (P37); the caster fragment and its
+// inputs are the same. A set without TtMesh's alpha test writes the same
+// value whatever its diffuse map and TtDepthParams, so it merges regardless;
+// an alpha-tested one only with sets of the same map, sampler and params.
 
 /// One instanced draw's worth of a mesh in the maps: the items, their tiles
 /// and skins' bases, in caster order.
@@ -82,8 +77,9 @@ extension _ShadowInstancing on TtShadows {
   }
 
   /// Whether [it] can join an instanced map draw: a skinned TtMesh caster
-  /// whose skin has a place in the frame's joint pool with nothing else per item (no morph,
-  /// no draw selector, no instances of its own, no custom attributes).
+  /// whose skin has a place in the frame's joint pool with nothing else per
+  /// item (no morph, no draw selector, no instances of its own, no custom
+  /// attributes).
   bool _instanceable(RenderItem it, gpu.Texture pool) {
     final g = it.geometry;
     return g is SkinnedGeometry &&
@@ -293,8 +289,8 @@ extension _ShadowInstancing on TtShadows {
   }
 }
 
-// perf3: instanced skinned draws in the G-buffer pass (the occlusion pass,
-// merged with the depth prepass or apart; spec §3). Characters of one rig
+// Instanced skinned draws in the G-buffer pass (the occlusion pass, merged
+// with the depth prepass or apart). Characters of one rig
 // share their meshes; their occlusion draws differ only by skeleton when the
 // sets' TtDepthParams (receiving, intensity, projector mask, alpha test),
 // culling and winding agree, plus the diffuse map for an alpha-tested set.

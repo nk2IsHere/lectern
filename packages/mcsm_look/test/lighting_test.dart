@@ -155,8 +155,8 @@ void main() {
       lightmapped: true,
       sceneAmbient: Vector3(0.01, 0, 0),
     );
-    // Both points take slots (0x6b8ee0 gathers the group); only the
-    // Dynamic-on-LightMap one packs a colour (§2.5); nothing folds.
+    // Both points take slots (the light gather takes the group); only the
+    // Dynamic-on-LightMap one packs a colour; nothing folds.
     final lit = {for (final s in o.slots) s.light.name: s.lit};
     expect(lit, {'torch': true, 'p': false});
     expect(o.sh[0], Vector3(0.01, 0, 0)); // amb2 skipped: lightmapped

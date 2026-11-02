@@ -31,9 +31,10 @@ Uint8List _u32s(List<int> v) {
 void main() {
   // The enchanted items' glint: obj_enchantedDiamondSwordGlow_idle keys
   // `fx_enchantedWarp_detail - Rotate` 60 and `- Move V` 0 → 1 over 3 s on
-  // the sword's detail instance. 0x67c620 builds T(−so)·S·T(so)·Shear·
+  // the sword's detail instance. The texture matrix is T(−so)·S·T(so)·Shear·
   // T(−ro)·R·T(ro) + Move with R from a quaternion about +z of the angle in
-  // degrees (0x672060: row 0 = (cos, sin), row 1 = (−sin, cos)).
+  // degrees: row 0 = (cos, sin), row 1 = (−sin, cos)
+  // (formats/telltale/visual/materials.md "Detail maps").
   test('textureMatrix rotates by Rotate degrees and adds Move', () {
     final look = AgentLook.read(
       'obj_swordDiamondJesse',
@@ -164,7 +165,7 @@ void main() {
       final params = detailParams(tt, look);
       expect(params.xform, Vector4(1, 0, 0, 1));
       expect(params.move, Vector4(0, 0.5, 0.5, 1));
-      // The instance's Alpha defaults to 1 (registration 0x697b0c).
+      // The instance's Alpha defaults to 1 (its registration's default).
       expect(
         detailParams(tt, AgentLook.read('b', (_, _) => null)).move,
         Vector4(0, 0, 1, 1),

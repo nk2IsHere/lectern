@@ -4,7 +4,7 @@
 // frame's colour → RT38 SMAA_Edges, cleared): SMAA 1x colour edge detection
 // as the shipped SMAA 2.7 HLSL_3 build compiles it (threshold 0.1, local
 // contrast adaptation 2, no predication). Transcribed from the shader pack's
-// bytecode (docs/formats/visual.md "Anti-aliasing"). The vertex stage's
+// bytecode (formats/telltale/visual/post.md "Anti-aliasing"). The vertex stage's
 // offsets are linear in the texture coordinate, so they are computed here.
 
 precision highp float;

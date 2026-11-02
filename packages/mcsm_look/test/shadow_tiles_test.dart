@@ -84,9 +84,9 @@ void main() {
     expect(g.cellOn(i, 0, lo - 0.1), isFalse);
   });
   test('a caster\'s swept planes are the exe\'s (0x9f4af0)', () {
-    // One call's inputs and output in the Ep106 swamp [ORACLE 2026-10-31,
-    // Wine gdb at 0x98a8c0]: the view corners, L (travel, view space), ext,
-    // and the 6 planes (n, d) the exe stored, in its order.
+    // One call's inputs and output in the Ep106 swamp [ORACLE ep106 swamp
+    // shadow tiles]: the view corners, L (travel, view space), ext, and the
+    // 6 planes (n, d) the exe stored, in its order.
     final vc = [
       Vector3(24.1701965, -3.27357483, -4.91349888),
       Vector3(27.9278259, -7.15443659, 12.7802649),

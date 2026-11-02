@@ -3,17 +3,15 @@ import 'dart:math' as math;
 import 'package:vector_math/vector_math.dart';
 
 // S1's screen-space shadow occlusion buffer and its filter, the CPU
-// reference of what TtShadows draws on the GPU (shaders/
-// tt_shadow_occlusion.frag, tt_shadow_filter.frag):
-//
+// reference of TtShadows' GPU passes (formats/telltale/visual/shadows.md
+// "The occlusion buffer"):
 // - the apply passes (effect 48, ps 5610) write RT10 "Occlusion" (RGBA8, full
-//   size [EXE 0x9836dc..0x983708]): rg = the pixel's linear depth (view
-//   depth / far) packed as x + y/255, b = the view-space normal's x, a = the
-//   occlusion (alpha MAX over casters);
-// - post pass 22 runs FX_OcclusionFilter (effect 33, programs 41236/41237)
-//   in place on RT10 right after the apply passes [EXE 0x4857d8..0x485809];
-//   its two passes (ps 5556 horizontal, 5557 vertical; the second reads the
-//   first's output) are a depth- and normal-aware blur of the occlusion;
+//   size): rg = the pixel's linear depth (view depth / far) packed as
+//   x + y/255, b = the view-space normal's x, a = the occlusion (alpha MAX
+//   over casters);
+// - post pass 22 runs FX_OcclusionFilter (effect 33) in place on RT10 right
+//   after the apply passes: a depth- and normal-aware blur in two passes
+//   (ps 5556 horizontal, 5557 vertical on the first's output);
 // - receivers read RT10.a at their own pixel (program 22, ps 19).
 
 /// A D3D9 UNORM8 store: saturated, rounded to the nearest 1/255.
@@ -58,7 +56,7 @@ double occlusionFilterWeight(
 /// The filter's scale along one axis: [size] pixels, the projection's P00
 /// (or P11) and the camera's far plane. sCameraFilterSize = 1/(800 ·
 /// sCameraParams · far) with sCameraParams = 2·tan(fov/2) = 2/P00
-/// (BufferCamera floats 38/39, 0x67c11f..0x67c142); in pixels that is
+/// (BufferCamera floats 38/39); in pixels that is
 /// size·P00/(1600·far) per unit of linear depth.
 double occlusionFilterScale(double size, double p, double far) =>
     size * p / (1600 * far);
@@ -192,9 +190,9 @@ class ScreenCamera {
   final double _fwdLen;
 
   /// The 8 world corners (flutter_scene frame) of the view frustum between
-  /// the planar view depths [a] and [b] (0x5f95f0: the camera's projection
-  /// with its near and far planes at [a] and [b], unprojected at NDC x, y =
-  /// ±1, z = 0 and 1).
+  /// the planar view depths [a] and [b] (the camera's projection with its
+  /// near and far planes at [a] and [b], unprojected at NDC x, y = ±1,
+  /// z = 0 and 1).
   List<Vector3> sliceCorners(double a, double b) {
     final r0 = viewProjection.getRow(0), r1 = viewProjection.getRow(1);
     final r3 = viewProjection.getRow(3);

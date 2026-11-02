@@ -1,7 +1,7 @@
 #version 460 core
 
-// S1 SceneGlow's emissive variants (ps 3949–3951; research/2026-10-13
-// torch bloom): g = sGlowIntensity·sVertexAlpha + emissive.r ·
+// S1 SceneGlow's emissive variants (ps 3949–3951; formats/telltale/visual/
+// post.md "Mask"): g = sGlowIntensity·sVertexAlpha + emissive.r ·
 // sMaterialEmissiveIntensity/2, × ⌈sat(diffuse.a − 0.5)⌉ (alpha test) or
 // × diffuse.a (variable alpha). Drawn by the glow mask through the engine's
 // full vertex stage, whose varyings these match (material_varyings.glsl).

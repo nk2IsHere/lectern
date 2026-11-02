@@ -9,7 +9,8 @@ import 'key_values.dart';
 /// driver writes), then the slice (scene keys, then the prop chain).
 typedef ValueOf = Object? Function(String agent, String key);
 
-/// The agent's render scale (0x674320, sp3e3 Q1): `Render Axis Scale` ×
+/// The agent's render scale (formats/telltale/visual/meshes.md "How the exe
+/// draws a local-transform palette set"): `Render Axis Scale` ×
 /// `Render Global Scale`, each 1 when unset. It scales the agent's meshes
 /// about its origin: world = T + R·(scale ⊙ c).
 Vector3 renderScale(ValueOf v, String agent) {
@@ -36,16 +37,17 @@ bool namesAgent(String value, String agent) =>
     value.toLowerCase() == agent.toLowerCase() || value == symbolOf(agent);
 
 /// Whether a skeleton node named [nodeName] is the agent's `Render LightEnv
-/// Node` [lightEnvNode]. The exe looks the Symbol up among the agent's
-/// SkeletonInstance joints (0x690710 compares joint +0x70 with the key's
-/// Symbol): slice joints are named by their Symbol when the converter has
-/// no string for it (`65d5ebe568bb61ab` for `head`), so both forms match.
+/// Node` [lightEnvNode]. The exe compares the agent's SkeletonInstance
+/// joints' Symbols with the key's (formats/telltale/visual/shading.md
+/// "Sample point"): slice joints are named by their Symbol when the
+/// converter has no string for it (`65d5ebe568bb61ab` for `head`), so both
+/// forms match.
 bool isLightEnvNode(String nodeName, String lightEnvNode) {
   final n = lowerName(nodeName), want = lowerName(lightEnvNode);
   return n == want || n == symbolOf(want);
 }
 
-/// The scene agent's look keys (REPORT-look-re §2.2, §3.3, §4).
+/// The scene agent's look keys: fog, ambient, LightEnv and the post chain's.
 class SceneLook {
   SceneLook._({
     required this.fogEnabled,
@@ -109,19 +111,20 @@ class SceneLook {
   final Vector3 ambient, shadowColor, lightEnvTint;
   final String? probeFile;
 
-  /// The post chain's gate (glow included, REPORT-glow §3.1) and the
-  /// GlowPrepare bloom term's keys (§3.4).
+  /// The post chain's gate (glow included) and the GlowPrepare bloom term's
+  /// keys (formats/telltale/visual/post.md "Glow").
   final bool afterEffectsEnabled;
 
-  /// The scene key `FX anti-aliasing` (+0x17c, setter 0x4935d0): a scene
+  /// The scene key `FX anti-aliasing` (+0x17c; formats/telltale/visual/
+  /// post.md "The final pass is chosen from the prefs"): a scene
   /// without After Effects still takes the frame's anti-aliasing
   /// ([sceneTakesAntiAliasing]); the prefs key of the same name picks which.
   final bool fxAntiAliasing;
   final double bloomThreshold, bloomIntensity;
 
-  /// FX Color (scene +0x17d, +0x180, +0x190; setters 0x4961c0, 0x496210,
-  /// 0x4962b0; module_scene.prop defaults false, (1, 0, 0, 1), 0.5): the
-  /// colour plane the meshes' VAR_COLOR_CORRECTION pulls toward
+  /// FX Color (scene +0x17d, +0x180, +0x190; module_scene.prop defaults
+  /// false, (1, 0, 0, 1), 0.5; formats/telltale/visual/post.md "FX Color"):
+  /// the colour plane the meshes' VAR_COLOR_CORRECTION pulls toward
   /// ([colorPlane]).
   final bool fxColorEnabled;
   final Vector4 fxColorTint;
@@ -131,15 +134,16 @@ class SceneLook {
   final PostKeys post;
 
   /// The scene's `FX DOF *` keys (used when the render camera has DOF off)
-  /// and `FX DOF Vignette Max` (always the scene's, 0x659e74).
+  /// and `FX DOF Vignette Max` (always the scene's; formats/telltale/visual/
+  /// post.md "The view's block").
   final DofKeys dof;
   final double dofVignetteMax;
 }
 
 /// The active camera's FX Color keys (module_camera.prop: false, (1, 0, 0,
 /// 1), 0.5). A camera becoming the scene's camera pushes them into the
-/// scene's override slot (+0x194 enabled, +0x198 tint, +0x1a8 opacity) [EXE
-/// 0x5f3990 → 0x496310 / 0x496360 / 0x496400].
+/// scene's override slot (+0x194 enabled, +0x198 tint, +0x1a8 opacity;
+/// formats/telltale/visual/post.md "FX Color").
 class CameraFxColor {
   const CameraFxColor(this.enabled, this.tint, this.opacity);
 
@@ -154,11 +158,11 @@ class CameraFxColor {
   final double opacity;
 }
 
-/// sColorPlaneColor (BufferScene[0], 0x97ece0 from the render view's +0x30):
+/// sColorPlaneColor (BufferScene[0], from the render view's +0x30):
 /// (tint.rgb, opacity) while FX Color is on, else 0. On = the scene's FX
-/// Color Enabled or the camera override's (0x493be0); the override, when on,
-/// supplies tint and opacity (0x493c00, 0x493c20). The render view copies it
-/// at 0x65ab82–0x65abba ("Gamma Correct" off: no conversion, 0x65ac98).
+/// Color Enabled or the camera override's; the override, when on, supplies
+/// tint and opacity. The render view copies it without conversion ("Gamma
+/// Correct" off; formats/telltale/visual/post.md "FX Color").
 Vector4 colorPlane(SceneLook scene, {CameraFxColor? camera}) {
   final over = camera != null && camera.enabled;
   if (!over && !scene.fxColorEnabled) return Vector4.zero();

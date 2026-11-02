@@ -200,8 +200,8 @@ class _Draw {
   }
 
   /// The set's glow this frame: the instance's Glow Intensity when ≥ 0, else
-  /// mGlowIntensity (0x6a1fd0), × sVertexAlpha (the agent's × the
-  /// instance's Alpha; REPORT-glow §2.1).
+  /// mGlowIntensity, × sVertexAlpha (the agent's × the instance's Alpha;
+  /// formats/telltale/visual/materials.md "Texture instance draw keys").
   double glow(AgentLook look) =>
       (instanceKeys.glow >= 0 ? instanceKeys.glow : tt.glowIntensity) *
       look.vertexAlpha *
@@ -304,10 +304,9 @@ class _ObjectInputs {
 
 /// A render object's light-group state's bounding sphere (state +0x98
 /// centre, +0xa4 radius): every triangle set of the agent in that light
-/// group, lightmapped or not. 0x69d9c0 zeroes it and merges each
-/// material's sphere into it with 0x999ff0 (the material's own sphere is its
-/// sets' merged by 0x69b0c0); 0x688350 then places the centre by the agent's
-/// transform for the light gather (0x6b8ee0). We merge the sets in set order,
+/// group, lightmapped or not, merged material by material and placed by the
+/// agent's transform for the light gather (formats/telltale/visual/
+/// shading.md "The object's light sphere"). We merge the sets in set order,
 /// which is the same when each set has its own material.
 class _GroupBound {
   final draws = <_Draw>[];
@@ -318,11 +317,10 @@ class _GroupBound {
   double radius = 0;
   final _c = Vector3.zero();
 
-  /// The render object holds a skinned mesh (render object +0x334, set by
-  /// 0x69c080 when any of its meshes has D3DMesh flag 0x800000, which
-  /// 0x6a0ce4 copies to the mesh entry's +0x197): 0x688350 then scales the
-  /// radius by 1.1f (0x6acb9c–0x6acbfc) [ORACLE: 35 of the first 60 TownFair
-  /// spheres have it].
+  /// The render object holds a skinned mesh (D3DMesh flag 0x800000): the
+  /// light gather then scales the radius by 1.1f (formats/telltale/visual/
+  /// shading.md "The 1.1 radius factor for skinned agents")
+  /// [ORACLE ep101 adv_townFair].
   bool deformable = false;
 }
 

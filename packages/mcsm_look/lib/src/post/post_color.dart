@@ -7,7 +7,7 @@ import 'package:vector_math/vector_math.dart';
 import '../frame/scene_look.dart';
 import 'post_keys.dart';
 
-/// One filmic curve of the RGB tonemap (0x9f2880): a toe segment below
+/// One filmic curve of the RGB tonemap: a toe segment below
 /// [cutoff] and a shoulder above it, each `(x·c0 + c1) / (x·c2 + c3)`,
 /// meeting at the pivot and reaching 1 at the white point.
 class FilmicCurve {
@@ -33,7 +33,7 @@ class FilmicCurve {
     final s0 = math.max(shoulder, 0.0);
     final s = s0 - 0.99 >= 0 ? 0.99 : s0;
     if (!negative) {
-      // 0x9f2952–0x9f2a1c.
+      // Sign +.
       final k = (p - b) * (1 - t) / ((w - p) * (1 - s) + (p - b) * (1 - t));
       return FilmicCurve(
         Vector4((1 - t) * k, -k * b * (1 - t), -t, p - (1 - t) * b),
@@ -46,7 +46,7 @@ class FilmicCurve {
         p,
       );
     }
-    // 0x9f2a21–0x9f2ade.
+    // Sign −.
     final k = (p - b) * (1 - s) / ((w - p) * (1 - t) + (p - b) * (1 - s));
     return FilmicCurve(
       Vector4(k, -k * b, t, (1 - t) * p - b),
@@ -75,10 +75,10 @@ class FilmicCurve {
 double _lum(Vector3 c) => 0.3 * c.x + 0.59 * c.y + 0.11 * c.z;
 
 /// S1's FX_PostColor (effect 22, ps 4072–4149) for one scene: the features
-/// 0x66e040 selects and the BufferPost constants 0x97dac0 fills from the
-/// scene's keys (research/2026-10-14/postfx). It runs once per frame on the
-/// glow-composited back buffer (display space), after the glow and before
-/// AA, and only while the scene has `After Effects Enabled` (0x4854ee).
+/// the post step selects and the BufferPost constants it fills from the
+/// scene's keys (formats/telltale/visual/post.md "FX_PostColor"). It runs
+/// once per frame on the glow-composited back buffer (display space), after
+/// the glow and before AA, only while the scene has `After Effects Enabled`.
 ///
 /// Order in the shader: RGB tonemap → luminance tonemap (linear, intensity,
 /// or with Type 2 the filmic curve per channel) → vignette (toward tint ×
@@ -106,7 +106,7 @@ class PostColor {
   });
 
   factory PostColor.of(PostKeys k) {
-    // sTonemapParams (BufferPost[16], 0x97db3c–0x97dc02): with Intensity I >
+    // sTonemapParams (BufferPost[16]): with Intensity I >
     // 0.01, ((1/I + W)/(W − B), (1/I + W) − x·W, 0, 1/I); else the linear
     // remap (−B, −B, −B, 1)/(W − B).
     final i = k.tonemapIntensity, w = k.tonemapWhite, b = k.tonemapBlack;
@@ -118,7 +118,7 @@ class PostColor {
       final d = 1 / (w - b);
       tp = Vector4(-b * d, -b * d, -b * d, d);
     }
-    // POST_LEVELS only off the identity (0x66e0f8–0x66e13b).
+    // POST_LEVELS only off the identity.
     final levels =
         k.levelsEnabled &&
         (k.levelsWhite != 1 || k.levelsBlack != 0 || k.levelsIntensity != 1);
@@ -144,11 +144,9 @@ class PostColor {
           ),
       ],
       // POST_TONEMAP_FILMIC (ps 4084, 4100, 4136): one curve for all three
-      // channels from the luminance tonemap's keys (0x97dca3 → 0x9f2880 on
-      // the post struct +0x18: Black, White, Filmic Pivot, Shoulder, Toe,
-      // Sign), BufferPost c5 = toe, c6 = shoulder − toe, c9.x = cutoff
-      // [ORACLE 2026-10-31: Ep106 swamp c5 (0.1815, 0, −0.3, 0.2), c6
-      // (0.6889, −0.0704, 0.8, 0.1), c9.x 0.2].
+      // channels from the luminance tonemap's keys (Black, White, Filmic
+      // Pivot, Shoulder, Toe, Sign), BufferPost c5 = toe, c6 = shoulder −
+      // toe, c9.x = cutoff [ORACLE ep106 adv_creepyMansionSwampTile].
       filmic: FilmicCurve.fromKeys(
         black: b,
         white: w,
@@ -157,14 +155,13 @@ class PostColor {
         toe: k.filmicToe,
         negative: k.filmicNegative,
       ),
-      // sTonemapRGBWhitePoint is the luminance tonemap's White Point
-      // (0x97de03–0x97de21), not the RGB White Points.
+      // sTonemapRGBWhitePoint is the luminance tonemap's White Point, not
+      // the RGB White Points.
       rgbWhite: w,
       levelScalar: scalar,
       levelAdder: -scalar * k.levelsBlack,
       levelIntensity: 1 / (li - 0.01 >= 0 ? li : 0.01),
-      // sVignetteStart = Center, Range = max(Corners − Center, 0),
-      // Falloff (0x97e41c–0x97e44c).
+      // sVignetteStart = Center, Range = max(Corners − Center, 0), Falloff.
       vignetteStart: k.vignetteCenter,
       vignetteRange: math.max(k.vignetteCorners - k.vignetteCenter, 0.0),
       vignetteFalloff: k.vignetteFalloff,
@@ -307,7 +304,7 @@ class PostColor {
 }
 
 /// The pass for [scene] this frame, or null when it doesn't run: no After
-/// Effects (the whole post path is skipped, 0x4854ee) or nothing to change.
+/// Effects (the whole post path is skipped) or nothing to change.
 PostColor? postColorFor(SceneLook scene) {
   if (!scene.afterEffectsEnabled) return null;
   final p = PostColor.of(scene.post);

@@ -1,21 +1,17 @@
 #version 460 core
 
 // S1's caster pass (SceneShadowMap) for TtMesh casters: the map holds the
-// caster's light depth plus D3D9's slope-scaled bias, D3DRS_SLOPESCALEDEPTHBIAS
-// = +1.0 and DEPTHBIAS 0 [EXE 0x987e1f..0x987e61; research/2026-10-11/sp3g/
-// REPORT-pig-shadow.txt §1.4, §4.2]:
-//   written = z + 1.0 · max(|∂z/∂x|, |∂z/∂y|) per map pixel,
-// clamped to the depth range. The plane of a triangle's depth is linear, so
-// the quad derivatives of gl_FragCoord.z give its exact slope, helper lanes
-// included. D3D9 depth-tests the biased value; here the pass's depth test
-// keeps the unbiased one (only casters within one slope term of each other
-// differ; INFERRED negligible).
-//
-// Installed as TtMesh's shadow depth surface (materials.dart), in place of the
-// generated TtMeshShadowSurface, which writes gl_FragCoord.z: the same
-// coverage (TtMesh's alpha test: discard when tex.a · vertex alpha ·
-// sVertexAlpha ≤ alphaRef). TtShadows binds its inputs (TtDepthParams, the
-// diffuse map).
+// light depth plus D3D9's slope-scaled bias (SLOPESCALEDEPTHBIAS +1.0,
+// DEPTHBIAS 0; formats/telltale/visual/shadows.md "First depth and the slope
+// bias"): written = z + max(|∂z/∂x|, |∂z/∂y|), clamped to the depth range.
+// A triangle's depth is planar, so the quad derivatives of gl_FragCoord.z
+// give its exact slope. D3D9 depth-tests the biased value, this pass the
+// unbiased one (only casters within one slope term differ; [INF] negligible).
+
+// Installed as TtMesh's shadow depth surface (materials.dart) in place of the
+// generated TtMeshShadowSurface: the same coverage (TtMesh's alpha test:
+// discard when tex.a · vertex alpha · sVertexAlpha ≤ alphaRef). TtShadows
+// binds its inputs (TtDepthParams, the diffuse map).
 
 precision highp float;
 

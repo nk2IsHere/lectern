@@ -65,7 +65,7 @@ final _blendMaterial = Expando<bool>('TtMesh alpha path');
 /// constants (lights, SH, exposure) after the scene binding has
 /// applied the frame. The caller sets the scene up with [installTtLook]
 /// (linear tone mapping, exposure 1, no environment, and the display-space
-/// decode: S1 blends gamma values, research/2026-10-13/REPORT-crack-alpha.md).
+/// decode: S1 blends gamma values).
 class LookBinding {
   LookBinding._(
     this.frame,
@@ -167,7 +167,8 @@ class LookBinding {
   /// Takes the agents [camera]'s `Exclude Agents` names out of the view's
   /// passes until [afterRender] (their items' layers to 0, as the view
   /// culling does): the exe appends a view to every render-list entry but
-  /// those its camera excludes (0x481860 → 0x5f9d90), one entry per agent.
+  /// those its camera excludes, one entry per agent (formats/telltale/
+  /// visual/materials.md "Exclude Agents").
   void _exclude(String? camera) {
     if (camera == null) return;
     final names = frame.agent(camera).excludeAgents;
@@ -285,7 +286,7 @@ class LookBinding {
   int get outlines => _outlines.length;
 
   /// The hulls whose draw condition held in the last update (Render Color
-  /// Write × Render Toon Outline × bit 21, REPORT-outline §2.2).
+  /// Write × Render Toon Outline × bit 21).
   int outlineDraws = 0;
 
   /// The render viewport's width / height (the outline's P00).
@@ -306,14 +307,13 @@ class LookBinding {
 
   /// Passes of the frame's own views that a render-to-texture view doesn't
   /// run (the host's SMAA; with [glow] and [dof]): the exe renders a render
-  /// texture with the main passes only (0x685150 renders passes 3–6 through
-  /// 0x65a680; the glow pass, pass 8, and the post chain belong to the
-  /// frame, 0x482ba0).
+  /// texture with the main passes only; the glow pass and the post chain
+  /// belong to the frame (formats/telltale/visual/materials.md "Passes").
   final frameOnlyPasses = <CustomRenderPass>[];
 
-  /// The exe's render quality level (0x46d100: 0 top, 1 the lower levels;
-  /// docs/formats/visual.md "Render Quality"). The look applies the switches
-  /// it models: the DOF chain's constants and target sizes.
+  /// The exe's render quality level (0 top, 1 the lower levels;
+  /// formats/telltale/visual/post.md "Render Quality"). The look applies the
+  /// switches it models: the DOF chain's constants and target sizes.
   int get renderQuality => dof?.quality ?? 0;
   set renderQuality(int level) {
     dof?.quality = level;
@@ -370,9 +370,9 @@ class LookBinding {
   );
   final _changed = <String>[];
 
-  /// [scene], when given, gets the glow pass (REPORT-glow §5.4).
+  /// [scene], when given, gets the glow pass.
   /// [postScene] (default [scene]): the scene whose FX_PostColor pass
-  /// (research/2026-10-14/postfx) follows this look's scene keys.
+  /// follows this look's scene keys.
   /// [glbs]: the slice-relative GLBs the root instances (one scene of an
   /// episode slice); null: every GLB in `meshes/` and `rigs/`.
   /// (The body is in look_attach.dart.)
@@ -395,10 +395,10 @@ class LookBinding {
   final _swapped = <String, Future<gpu.Texture?>>{};
   final _missing = <String>{};
 
-  /// The agent's `Render LightEnv Node` joint (0x6a8570 → 0x690710): looked
-  /// up by name or Symbol (slice joints carry their Symbol as the name) in
-  /// the agent's own rig, not in agents attached under it; null → the agent
-  /// node (the exe's fallback, 0x6a864b).
+  /// The agent's `Render LightEnv Node` joint, looked up by name or Symbol
+  /// (slice joints carry their Symbol as the name) in the agent's own rig,
+  /// not in agents attached under it; null → the agent node, the exe's
+  /// fallback (formats/telltale/visual/shading.md "Sample point").
   static Node? _findLightEnvNode(Node? agentNode, String name) {
     Node? find(Node n) {
       if (isLightEnvNode(n.name, name)) return n;
@@ -417,8 +417,8 @@ class LookBinding {
   }
 
   /// sMaterialEmissiveIntensity = 2 × the emissive texture instance's
-  /// "Light Intensity Emissive" (default 1; 0x668b35, callback 0x69e1e0;
-  /// research/2026-10-10/sp3e2/REPORT-shadows-specular.md "Texture fields").
+  /// "Light Intensity Emissive" (default 1; formats/telltale/visual/
+  /// materials.md "Texture instance draw keys").
   static const emissiveIntensity = 2.0;
 
   /// sRandomLookup, for receivers whose opaque variant loads after attach.

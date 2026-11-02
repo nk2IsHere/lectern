@@ -1,7 +1,7 @@
 #version 460 core
 
 // S1 CreateBufferRGBM (ps 5549): T2 = E(√C·0.25) of the display-space scene
-// colour, into an RGBA8 target (REPORT-glow §2.2).
+// colour, into an RGBA8 target.
 
 precision highp float;
 

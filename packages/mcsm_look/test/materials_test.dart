@@ -122,8 +122,8 @@ void main() {
     // The file the slice converted (ui_inventory_icon.d3dtx stores the
     // internal name ui_useIcon; Inventory.lua overrides it by the file's).
     expect(lm.diffuseFile, 'wall.d3dtx');
-    // The T3Texture's wrap (sampler state bits 0–7; 0x67def0 sets
-    // D3DSAMP_ADDRESSU/V from it): ui_peek_arrow clamps, so its Move U
+    // The T3Texture's wrap (sampler state bits 0–7, D3DSAMP_ADDRESSU/V):
+    // ui_peek_arrow clamps, so its Move U
     // shows no second copy past the texture's edge.
     expect(lm.diffuseClampU, isTrue);
     expect(lm.diffuseClampV, isFalse);
@@ -134,7 +134,7 @@ void main() {
     expect(m['m.d3dmesh#1']!.family, Family.vertexLit);
     expect(m['m.d3dmesh#2']!.blend, isTrue);
     expect(m['m.d3dmesh#2']!.family, Family.skinned);
-    // Every mode of 0x4f67a0's table (−1..14) is drawn.
+    // Every mode of the blend-state table (−1..14) is drawn.
     expect(m['m.d3dmesh#3']!.unsupported, isNot(contains('alpha mode 9')));
   });
 
@@ -223,7 +223,7 @@ void main() {
     expect(drawAlphaMode(noAlpha), 0);
     expect(drawAlphaMode(noAlpha, forced: true), 1);
     expect(drawAlphaMode(vertexAlpha), 1);
-    // The pass (0x6a2005–0x6a2031): Main_Alpha for a mode other than 0/3
+    // The pass: Main_Alpha for a mode other than 0/3
     // before the demotion, a set Constant Alpha (even 1: the dialog
     // buttons) or Force As Alpha (the Ep103 Witherstorm); else opaque.
     expect(drawsOnAlphaPath(cone), isFalse);
@@ -238,7 +238,7 @@ void main() {
     expect(drawBlendOf(5), DrawBlend.add);
     expect(drawBlendOf(8), DrawBlend.add);
     expect(drawBlendOf(3), DrawBlend.opaque);
-    // 0x4f67a0's table: 2 and 10 blend (the fire blocks' fx_mcFireLarge -
+    // The blend-state table: 2 and 10 blend (the fire blocks' fx_mcFireLarge -
     // Alpha Mode 10), 11/12 add, 6/13/14 multiply, 7 inverse multiply, 9
     // reverse-subtract; 4 is opaque with the test.
     expect(drawBlendOf(2), DrawBlend.blend);
@@ -379,7 +379,7 @@ void main() {
     });
     final n = m['n.d3dmesh#0']!;
     expect(n.lightmapUvSet, 0);
-    // A normal map is drawn since fix-llook, but only with tangents (vs 294).
+    // A normal map is drawn only with tangents (vs 294).
     expect(n.unsupported, contains('normal map without tangents'));
     expect(n.normalMap, isNull);
     expect(n.bumpHeight, 0);
@@ -491,8 +491,8 @@ void main() {
     expect(empty.lightEnvNode, 'head');
   });
 
-  // REPORT-ui-traces (c): the mesh draw builder 0x6a1ba0's ZWRITE on the
-  // alpha path, and the Render Layer sort key.
+  // The mesh draw builder's ZWRITE on the alpha path and the Render Layer
+  // sort key (formats/telltale/visual/materials.md "The alpha path's z-write").
   test('Render Layer and the alpha path\'s depth write (effDWA)', () {
     AgentLook look(Map<String, Object?> keys) =>
         AgentLook.read('a', (_, k) => keys[k]);
@@ -523,7 +523,7 @@ void main() {
       }).blendDepthWrite,
       isFalse,
     );
-    // Render 3D Alpha's depth pre-draw (0x6a2037, 0x6a380f): at a partial
+    // Render 3D Alpha's depth pre-draw: at a partial
     // alpha on the alpha path, not for sets with Override3DAlpha (0x2000),
     // not when the draw writes depth itself, not off the alpha path.
     final ghost = look({
@@ -546,7 +546,7 @@ void main() {
     );
     // Force As Alpha: Depth Write decides.
     expect(look({'Render Force As Alpha': true}).blendDepthWrite, isTrue);
-    // The alpha-path flag (0x6a2005): Constant Alpha set (>= 0, any value
+    // The alpha-path flag: Constant Alpha set (>= 0, any value
     // up to and over 1) or Force As Alpha.
     expect(plain.alphaPath, isFalse);
     expect(look({'Render Constant Alpha': 1.0}).alphaPath, isTrue);

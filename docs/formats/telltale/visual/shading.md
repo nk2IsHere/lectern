@@ -18,6 +18,7 @@ Shadows and projector lights are in [shadows](shadows.md); glow, outline and the
 - A ProbeSH value is i16 × 32/32767.
 - The coefficient order is the shader's: (1, y, z, x, xy, yz, z², xz, x²−y²).
 - The loader only points into the raw blob; nothing is post-processed. [EXE 0x6cd4b0, 0x6cc180]
+- The ProbeSH scale 32/32767 is the float constant at 0xc4c358 (bits 0x3a800100). [EXE 0xc4c358]
 
 ### The walk [EXE 0x6cc200]
 
@@ -30,6 +31,9 @@ Shadows and projector lights are in [shadows](shadows.md); glow, outline and the
 - There is no guard for bad cells: no clamp, no renormalisation, no degenerate-cell test.
 - Accumulation adds `max(w_i, 0)·SH_i`, over 3 points for an outer cell. [EXE 0x6ccaca]
 - The final cell is stored back at +0xa0, so the next walk's start, and the result where a walk stops early, depend on the object's history. [EXE 0x6cce1e]
+- The walk neither clamps nor renormalises a sliver cell's huge weights: its stop test ends only on all-non-negative weights or a step back to the cell just left, and the accumulation skips only negative weights. [EXE 0x6cc844, 0x6cc8aa, 0x6ccaca]
+- A walk that cycles runs T steps and ends in the next cell with the last evaluated cell's weights. [EXE 0x6cc89f, 0x6cc8ad]
+- An outer cell's ray-prism weights solve a quadratic (0x984eb0, returns r1, r2; the caller pre-zeroes them and ignores the flag) or a cubic a t³ + b t² + c t + d (0x984f80, arguments d, c, b, a). [EXE 0x984eb0, 0x984f80]
 
 ### Probe files in the episodes [LOCAL]
 
@@ -94,6 +98,7 @@ Shadows and projector lights are in [shadows](shadows.md); glow, outline and the
 - So an override with the scene's own enabled, near and far keeps the scene's colour, and a skydome's override with mesh fog off draws unfogged.
 - The draw sets VAR_FOG (+0x70 |= 0x40) only when fog is on and the object reaches the fog's near plane. [EXE 0x6ac550–0x6ac56f]
 - Ep101's Nether lava grounds fog toward (0.69, 0.05, 0) over 10–150 (the scene: (0.25, 0, 0) over 100–220), and forestStage's clouds toward (0.84, 0.79, 1). [LOCAL]
+- While an agent's fog override differs from the scene's fog, the draw takes the mesh's own fog colour (0x6ac608); mesh fog off zeroes the fog colour (0x6abee7, 0x6ac5e6–0x6ac68b). [EXE 0x6ac608, 0x6abee7, 0x6ac5e6, 0x6ac68b]
 
 ### Scene fog keyed by chores stays where the last chore left it
 
@@ -118,6 +123,10 @@ Shadows and projector lights are in [shadows](shadows.md); glow, outline and the
 - The nearest local ambient and the scene ambient add to the DC term.
 - A lightmapped object packs zero colour for lights without "Dynamic on LightMap"; those lights still take slots.
 - A material's light group is `Render Lighting Groups[diffuse texture]`, else the agent's most frequent group (ties to the lowest Symbol), else "default". [LOCAL tests]
+- The BufferLights fill sets feature bit 1 (VAR_DIFFUSE_LIGHT) and bit 4 (VAR_SH). [EXE 0x982d86]
+- The ranking puts key lights first, then descending weight (0x6b9cc0); slots 1..3 are then sorted by the light agent's name Symbol (0x6895df). [EXE 0x6b9cc0, 0x6895df]
+- A material's light group is its diffuse texture's `Render Lighting Groups` entry, else the agent's most frequent group (ties to the lowest Symbol), else `default`. [EXE 0x6a5197, 0x6a54ae]
+- The slot lanes carry final.a × fade × Light Intensity Diffuse, zero when the slot is unlit. [EXE 0x98125f, 0x981572]
 
 ### The object's light sphere [EXE 0x6a5380–0x6a56c6, 0x69d9c0, 0x69bf00, 0x999ff0, 0x69b0c0, 0x688350, 0x675a00]
 
@@ -131,6 +140,7 @@ Shadows and projector lights are in [shadows](shadows.md); glow, outline and the
 - 0x688350 places the centre by the agent's transform (0x675a00 plus the translation) and scales the radius only, by 1.0, or by 1.1 when the deformable byte below is set.
 - So the lightmapped and vertex-lit sets of one group share one sphere.
 - Example: `adv_townFairDestroyed_meshesJ` (the town's streets, bridge and the grass hills out to x = −887) has the sphere (−441, −0.7, 161), r 454, so `light_char_witherstorm_colorsuck` (type 8 Local Ambient Falloff, Intensity −2, Min 16, Max 32, on the Wither's root) is out of its reach (att̄ 0). [LOCAL]
+- The sphere union 0x999ff0 takes sphere b when a has a zero radius, returns a sphere that holds the other (radius × 1.0001), and else the smallest sphere holding both. [EXE 0x999ff0]
 
 ### The 1.1 radius factor for skinned agents [EXE 0x6acb9c, 0x6aa970, 0x69c080, 0x6a0ce4, 0xc4b194]
 
@@ -140,11 +150,13 @@ Shadows and projector lights are in [shadows](shadows.md); glow, outline and the
 - So an agent with a skinned mesh lights with its group spheres' radius × 1.1f (the float at 0xc4b194), and others × 1.0.
 - A breakpoint at 0x6acb9c in TownFair saw the byte set on 35 of the first 60 spheres and clear on 25, and +0x31c..+0x330 of that base are not the box floats of the render object at [ebp−0x100].
   [ORACLE ep101 adv_townFair]
+- The 1.0 or 1.1f radius factor is chosen and applied over 0x6acb9c–0x6acbfc. [EXE 0x6acb9c, 0x6acbfc]
 
 ## LightEnv [EXE] [LOCAL research/2026-10-10/sp3e/probe/probe.py]
 
 - LightEnv is the probe SH (see "LightProbeData `.probe` (S1)" above) sampled at the "Render LightEnv Node" bone (default `head`), re-sampled past √0.001 of motion.
 - Its coefficients go straight into c5..c13 as `C_k = (L + Sat·(s − L))·Tint·I`.
+- The LightEnv part of the BufferLights fill takes, per SH coefficient, L = 0.30 r + 0.59 g + 0.11 b and C = (L + Saturation·(s − L))·Tint·I with I = LightEnv Intensity × the agent's Render LightEnv Intensity; no basis constants, slot k goes to c(5+k). [EXE 0x98207b, 0x982986]
 
 ### Sample point [EXE 0x6a8570, 0x690710]
 
@@ -155,6 +167,7 @@ Shadows and projector lights are in [shadows](shadows.md); glow, outline and the
 - The choice is cached at render object +0x3f0 and never looked up again.
 - The point is the node's global translation (node +0x4c).
 - The default node's Symbol is 65d5ebe568bb61ab (`head`), and rigs may name joints only by Symbol. [LOCAL]
+- With no skeleton or no matching joint the LightEnv lookup falls back to the agent's own node. [EXE 0x6a8570, 0x6a864b]
 
 ### One sample per render object [EXE 0x6acac0, 0x6a8570]
 
@@ -210,6 +223,9 @@ Shadows and projector lights are in [shadows](shadows.md); glow, outline and the
 
 - A light's buffer position for types 0, 3 and 9 is `rot·(0,0,1)·1000`.
 - For the shadow path, `rot·(0,0,1)` is the light's travel direction: the shadow camera's eye is upstream of the caster.
+- A light's direction is its local +Z in the world, the direction toward the light for a directional light. [EXE 0x6bc750]
+- A light's final colour is rgb = (Light Color Dark + (Light Color − Light Color Dark)·Dimmer)·Intensity, alpha = Light Color Correction. [EXE 0x6bc670]
+- The buffer position of types 0, 3 and 9 (direction × 1000) is set in the light's position update. [EXE 0x6bcee0]
 
 ## Specular (VAR_SPECULAR_LIGHT) [EXE] [LOCAL pixel test]
 
@@ -218,6 +234,9 @@ Shadows and projector lights are in [shadows](shadows.md); glow, outline and the
 - It is added after the albedo multiply.
 - A and B are the minimax fit of `x^(mSpecularPower/4)`; power 20 gives (1.136544, −0.136544).
 - The variant needs a slot light with specular intensity and a non-black, non-zero material term, and then lights per pixel.
+- FactorA, FactorB and ToonThreshold for a set's mSpecularPower are the minimax fit of x^(P/4) by sat(x·A + B)², run 0x668ce0 → 0x668ba0 → 0x668760 once when the material is built. [EXE 0x668ce0, 0x668ba0, 0x668760, 0x6a2588]
+- The material build takes colour = Render Specular Color × mSpecularColor and intensity = mfReflectivity × Render Specular Intensity. [EXE 0x6a2588, 0x6a2375, 0x668a20]
+- The variant needs a slot light with Light Intensity Specular > 1e-6 and a material not masked by zero intensity or a black specular colour. [EXE 0x9812c2, 0x6a2882]
 
 ## Environment maps (ENV_TEXTURE) [EXE 0x666d71]
 

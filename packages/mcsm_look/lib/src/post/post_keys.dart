@@ -6,14 +6,13 @@ import 'package:vector_math/vector_math.dart';
 import '../frame/key_values.dart';
 
 /// The scene keys FX_PostColor reads, as their setters store them (scene
-/// +0x1ad..+0x27a, +0x308..+0x324; research/2026-10-14/postfx): Levels
-/// (0x493610/20/40, 0x5f3240, plain stores), Tonemap (Intensity ≥ 0
-/// 0x493c70, White ≥ 1e-6 0x493ca0, Black ≥ 0 0x493ce0), the RGB tonemap
-/// (Signs stored as `x < 0` 0x493ea0), the filmic tonemap (Type 2: Black,
-/// White, Filmic Pivot, Shoulder, Toe, Sign, the 0x9f2880 input at post
-/// struct +0x18..+0x2c) and the vignette (plain stores).
-/// Defaults are the module props' (module_scene.prop,
-/// module_scene_tonemap*.prop, module_scene_vignette.prop).
+/// +0x1ad..+0x27a, +0x308..+0x324): Levels (plain stores), Tonemap
+/// (Intensity ≥ 0, White ≥ 1e-6, Black ≥ 0), the RGB tonemap (Signs stored
+/// as `x < 0`), the filmic tonemap (Type 2: Black, White, Filmic Pivot,
+/// Shoulder, Toe, Sign at post struct +0x18..+0x2c) and the vignette (plain
+/// stores); formats/telltale/visual/post.md "FX_PostColor". Defaults are
+/// the module props' (module_scene.prop, module_scene_tonemap*.prop,
+/// module_scene_vignette.prop).
 class PostKeys {
   PostKeys({
     this.levelsEnabled = false,

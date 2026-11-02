@@ -3,22 +3,16 @@
 part of 'look_binding.dart';
 
 extension _LookLayers on LookBinding {
-  /// Stage duplicates: two agents in the same place showing the same
-  /// blocks (Ep104's `obj_redstoneMachineCowapultLauncherWitherCBlocks`, the
-  /// build animation's 200 block meshes, and `obj_redstoneMachineLauncherWitherC`,
-  /// the assembled launcher, both shown 583.8–598.9 s), whose faces are
-  /// exactly coplanar. The exe's 24-bit depth makes such faces tie, and the
-  /// tie settles the same way every frame: the agent first in the scene's
-  /// agent list wins (ORACLE 2026-10-26, VM 1: the Blocks agent, index 184,
-  /// over the launcher, 186, seen from the user's view and from above, so not
-  /// by depth order). Our float depth interpolates the two triangulations
-  /// to values a step apart, so the winner changed pixel by pixel as the
-  /// camera moved: the obsidian pattern switched every frame (run
-  /// 20261025-082517 dump 5). Each later duplicate's opaque sets draw one
-  /// depth layer behind the one before it (a sub-pixel offset). Duplicates:
-  /// rigid (unskinned) agents whose root transforms are equal, whose world
-  /// boxes overlap by more than half, that share a diffuse texture but no
-  /// mesh, skipping level-sized meshes (over 60 m across).
+  /// Stage duplicates: two agents in the same place showing the same blocks
+  /// through exactly coplanar faces. In the exe the agent first in the
+  /// scene's agent list wins the tie every frame (formats/telltale/visual/
+  /// shadows.md "Equal-depth surfaces") [ORACLE ep104
+  /// SorenCourtyard104Destroyed]; float depth would let the winner change
+  /// pixel by pixel as the camera moves. So each later duplicate's opaque
+  /// sets draw one depth layer behind the one before it. Duplicates: rigid
+  /// agents whose root transforms are equal, whose world boxes overlap by
+  /// more than half, that share a diffuse texture but no mesh, skipping
+  /// level-sized meshes (over 60 m across).
   static void _assignCoplanarLayers(
     Iterable<_Object> objects,
     Map<String, int> agentIndex,

@@ -3,17 +3,13 @@ part of 'look_binding.dart';
 
 extension LookBindingPrewarm on LookBinding {
   /// Builds every render pipeline [scene] (this look's) can draw with
-  /// before it is shown: the cost lands at the scene switch, under the
-  /// game's black-out, where S1 pays its loading (INFERRED: a D3D9 game
-  /// creates its shaders when it loads their resources; not traced). Metal compiles a shader library the first
-  /// time a pipeline uses it and a pipeline state the first time a draw
-  /// uses it, each blocking the UI thread (tens to hundreds of ms on a cold
-  /// shader cache): one offscreen frame, thrown away (flutter_scene P6),
-  /// draws every item wherever it is, the shadow maps and occlusion buffer,
-  /// the glow mask, and each TtMesh set also in the variants its alpha mode
-  /// may switch it to (opaque, blend, blend with depth write, add), once
-  /// per vertex shader and culling. Nothing it draws reaches a shown frame:
-  /// its region is smaller than any view, so no paced frame re-presents it.
+  /// before it is shown, so the cost lands at the scene switch under the
+  /// game's black-out, where S1 pays its loading [INF]: Metal otherwise
+  /// compiles on first use, blocking the UI thread. One offscreen frame,
+  /// thrown away (flutter_scene P6), draws every item, the shadow maps and
+  /// occlusion buffer, the glow mask, and each TtMesh set in every variant
+  /// its alpha mode may switch it to, once per vertex shader and culling.
+  /// Its region is smaller than any view, so no paced frame re-presents it.
   Future<void> prewarm(
     Scene scene, {
     double width = 0,

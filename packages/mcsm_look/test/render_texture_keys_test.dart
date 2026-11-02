@@ -33,7 +33,7 @@ void main() {
       },
     );
     final blue = look.textureRender('obj_medallionOrderGlowBlue_rTex.d3dtx')!;
-    // The registered defaults [EXE 0xc4ac60, 0xda62c0].
+    // The registered defaults.
     expect(blue.size, 512);
     expect(blue.clearColor, Vector4(0, 0, 0, 1));
     expect(namesAgent(blue.camera, 'cam_renderToTexture_Blue'), isTrue);

@@ -1,11 +1,11 @@
-// mcsm world text: a RenderObject_Text2 in WorldXYZ orientation drawn in Main_Alpha
-// (research/2026-10-13/REPORT-text2-render.md §5). Glyphs are effect 4
-// SceneSimple_Texture (ps 3910): c = tex · vertex colour, rgb · sExposure, a = c.a ·
-// Alpha Multiply; shadows are effect 46 (ps 5606): rgb = colour · sExposure,
+// World text: a RenderObject_Text2 in WorldXYZ orientation drawn in Main_Alpha
+// (formats/telltale/visual/text.md "WorldXYZ text (orientation 2)"). Glyphs are
+// effect 4 SceneSimple_Texture (ps 3910): c = tex · vertex colour, rgb · sExposure,
+// a = c.a · Alpha Multiply; shadows are effect 46 (ps 5606): rgb = colour · sExposure,
 // a = tex.a · colour.a. Unlit, not fogged; alpha blend, depth test (Depth Test) with
 // no depth write, point-sampled pages. Quads are laid out on the CPU. Back faces are
 // culled (the mirrored side, seen from the agent's local −Z) unless Text Double Sided
-// (render state CULL = !Double Sided, 0x6d47d9): the draw sets the material's
+// (render state CULL = !Double Sided, "Culling"): the draw sets the material's
 // doubleSided per text.
 material {
   name: "TtText",

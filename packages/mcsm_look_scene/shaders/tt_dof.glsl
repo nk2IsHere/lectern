@@ -1,5 +1,5 @@
 // S1's depth of field, shared constants (mcsm_look DofParams.uniforms();
-// docs/formats/visual.md "Depth of field").
+// formats/telltale/visual/post.md "Depth of field").
 
 uniform DofInfo {
   // sDofNearBlurryPlaneZ, sDofNearSharpPlaneZ, sDofFarSharpPlaneZ,
