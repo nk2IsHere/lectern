@@ -1,7 +1,7 @@
 # State snapshots (.snap)
 
 A snapshot file holds the game sim's whole state between two frames of a recorded run, so a replay of that run's route can start there instead of at the beginning.
-`packages/mcsm_game/lib/src/snapshot_file.dart` defines the file and `packages/mcsm_game/lib/src/snapshot.dart` the body, on the object-graph codec of `packages/mcsm_snap`; the snapshot shadow (`apps/mcsm_shadow`), the player's sim (`apps/mcsm_player/lib/src/sim/sim_host.dart`) and `SnapshotReplay` (`packages/mcsm_game/lib/src/snapshot_replay.dart`) write it, and the player and the route tools read it.
+`packages/mcsm_game/lib/src/persist/snapshot_file.dart` defines the file and `packages/mcsm_game/lib/src/persist/snapshot.dart` the body, on the object-graph codec of `packages/mcsm_snap`; the snapshot shadow (`apps/mcsm_shadow`), the player's sim (`apps/mcsm_player/lib/src/sim/sim_host.dart`) and `SnapshotReplay` (`packages/mcsm_game/lib/src/persist/snapshot_replay.dart`) write it, and the player and the route tools read it.
 What a snapshot covers and who takes it when is in [runtime](../../areas/runtime.md) "Snapshots".
 
 ## Location and name

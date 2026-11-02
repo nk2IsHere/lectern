@@ -9,8 +9,8 @@ Work now goes only to the heavy scenes (crowds and mesh-heavy shots) and to stru
 ## Code
 
 - The sim isolate and replica: `apps/mcsm_player/lib/src/sim/`, `packages/mcsm_game/lib/src/sim/`.
-- Loads and preloads: `packages/mcsm_jobs` (worker pool), `packages/mcsm_game/lib/src/preloader.dart` (the dialog lookahead), `apps/mcsm_player/lib/src/app/scene_hosts.dart` (paced GPU builds), `apps/mcsm_player/lib/src/sim/audio_preload.dart`.
-- GC pacing: `apps/mcsm_player/lib/src/app/gc_pacing.dart`; the macOS frame limiter: `metal_frames.dart`.
+- Loads and preloads: `packages/mcsm_jobs` (worker pool), `packages/mcsm_game/lib/src/scenes/preloader.dart` (the dialog lookahead), `apps/mcsm_player/lib/src/app/session/scene_hosts.dart` (paced GPU builds), `apps/mcsm_player/lib/src/sim/audio_preload.dart`.
+- GC pacing: `apps/mcsm_player/lib/src/app/gc_pacing.dart`; the macOS frame limiter: `app/platform/metal_frames.dart`.
 - Profiling: `apps/mcsm_player/lib/src/app/debug/profiler.dart` and the panel's frame graph; `tools/profiler/`.
 - Headless benches in `packages/mcsm_game/tool/`: `bench.dart`, `route_bench.dart`, `sim_gc_bench.dart`, `preload_check.dart`, `snap_bench.dart`; the per-scene player benchmark is `apps/mcsm_player/tool/scene_bench.sh`.
 - Engine-side cuts live in `third_party/flutter_engine`, `flutter_gpu` and `flutter_scene` ([engine](engine.md)).

@@ -8,9 +8,13 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 
 ## Code
 
-- `lib/src/app/` — `realtime_mode.dart` (the real-time loop) with `realtime_debug.dart` (F1/F12/F7 actions and the panel view), `capture_mode.dart`, `launcher.dart` and `launcher_settings.dart`, `scene_host.dart` and `scene_hosts.dart` (one flutter_scene scene per open 3D scene), `scene_painter.dart`, `input_map.dart`, `metal_frames.dart` (the macOS frame limiter), `gc_pacing.dart`, `args.dart`.
+- `lib/src/app/` — `capture_mode.dart`, `player_host.dart`, `run_trace.dart`, `gc_pacing.dart`, and:
+  - `realtime/` — `realtime_mode.dart` (the real-time loop) with its parts: `realtime_tick.dart` (the tick's phases), `realtime_input.dart` (keys, cursor and pointer), `player_stack.dart`, `log_overlay.dart` and `panel_dock.dart` (the widgets), `realtime_debug.dart` (F1/F12/F7 actions and the panel view), `scene_painter.dart`;
+  - `session/` — `session.dart` (the player's session: hosts, steps, apply) with its parts, `scene_host.dart` and `scene_hosts.dart` (one flutter_scene scene per open 3D scene);
+  - `launch/` — `args.dart`, `launcher.dart`, `launcher_settings.dart`;
+  - `platform/` — `input_map.dart`, `metal_frames.dart` (the macOS frame limiter), `os_cursor.dart`, `objc.dart`, `viewport.dart`.
 - `lib/src/app/debug/` — the panel, dumps, fast-forward, frame history and review, frame recorder, glitch catcher, game info, saves, profiler, GPU bench and pass log, draw census.
-- `lib/src/binding/` — scene binding, camera, particles, world text, the overlay view.
+- `lib/src/binding/` — the scene binding (`scene_binding.dart` with its parts: agents, joints, shared poses, camera facing, the apply phases), camera, particles, world text, the overlay view.
 - `lib/src/sim/` — `sim_host.dart` and `isolate_sim.dart` (the sim isolate), `sim_client.dart`, `audio_preload.dart`, `snapshot_shadow.dart`.
 - `apps/mcsm_shadow` — the snapshot shadow process ([runtime](runtime.md)); built by `tool/build_shadow.sh`, which `play.sh` runs.
 - `packages/mcsm_slice_scene` — the shared slice loader; `packages/mcsm_jobs` — the worker pool for loads and preloads; `packages/mcsm_pad` — SDL3 game pads in Rust.
