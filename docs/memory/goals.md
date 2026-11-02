@@ -1,0 +1,58 @@
+---
+name: goals
+description: Open goals for mcsm — the S2 port, 60 fps, the restructure and re-prune, S2-style menus, one engine for both seasons, smooth transitions, another perf run, the editor
+type: project
+---
+
+# Goals
+
+Open goals, roughly in the order they are expected to be worked on.
+What is in flight right now is in [state.md](state.md).
+
+## Restructure now, re-prune after S2
+
+- Reconcile the project before the S2 port: curated docs and memory, private material out of the public tree, small single-purpose code files under a gate-enforced 1,000-line limit, short comments, faster landings.
+- The phases and their checks are in the [restructure design](../superpowers/specs/2026-11-02-restructure-design.md): 1 privacy, 2 docs (2a memory and areas, 2b formats, 2c quirks, specs, research), 3 lint and gate, 4 code splits, 5 comments.
+- S2 research that touches no shipped code (the Enlighten package, harness tracing, reader research) runs alongside.
+- After the S2 port, prune the docs again, before the mod and editor work; the hard limit may drop to 800 lines then.
+
+## Season 2
+
+- Port S2 as faithfully as S1, following the approved [roadmap](../superpowers/specs/2026-11-02-s2-roadmap-proposal.md): S2a readers and the treasure-room slice, S2b harness (done), S2c playback, S2d look, S2e audio, S2f menus, S2g widen, S2h Enlighten.
+- S2a code that touches shipped packages waits for the restructure's code phases.
+- See [docs/areas/s2.md](../areas/s2.md).
+
+## 60 fps on the reference Mac
+
+- Every scene of every sliced episode holds frame time ≤ 16.7 ms at p99 and max (not p50) on the reference M2 Pro, measured per scene on a quiet machine with the scene benchmark.
+- Memory stays bounded through a whole episode, with no growth per scene change, well below the point where the machine swaps.
+- The 2015 original ran comfortably on the hardware of its time, so a cost far above what that engine needed is waste to fix at the root.
+- Performance work reads what the AOT compiler produces for hot paths and reports bytes allocated per frame and GC time; data-oriented layouts and SIMD where measured to pay, bit-identical to the scalar reference.
+- The measure of thread separation is the player's sim reaching headless IPC.
+- What is still over target is listed in [docs/areas/perf.md](../areas/perf.md).
+
+## Another performance run
+
+- After the shadow and glow landings of 2026-10-31, run a fresh per-scene measurement against the 60 fps goal on a quiet machine, then fix structural causes in the heavy scenes, frames byte-identical.
+
+## S2-style menus
+
+- Once S2 lands, one S2-style menu system serves both seasons.
+- Until then new settings go in the F1 panel, stored as the game stores its prefs, so the later menus can take them over.
+
+## One engine for both seasons
+
+- After S1 and S2 are both playable, unify them: one runtime, one renderer and one handling path.
+- S1's data, its UI included, is converted to S2's formats where they differ, not the other way round.
+
+## Smooth transitions (a mod)
+
+- The shipped game snaps at many cuts and chore hand-overs; the port keeps them, and the quirk notes list them.
+- A later, opt-in mod eases placement discontinuities at presentation only (detect a jump on a frame with no cut, ease it over a few frames, or hold a cut until blocking settles), so the sim stays exact and the mod can be switched off.
+- Design it through brainstorm → spec when mod work starts.
+
+## Editor
+
+- A far-future editor for chores and gameplay with good UX.
+- Keep every format readable, editable and writable back (typed JSON, flow, glTF, Lua source or bytecode with its decompiled view).
+- Edited or decompiled Lua is checked for equivalence with differential traces against the original.

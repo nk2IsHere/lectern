@@ -1,0 +1,76 @@
+# Player: the app, its launcher and its debug tools
+
+## What it is
+
+`apps/mcsm_player` is the Flutter app that plays a slice in real time or captures it frame by frame.
+It hosts the game session (on its own isolate in real time), binds the session's agents to flutter_scene scenes, draws the look and the UI scenes, plays audio and reads keyboard, mouse and pads.
+It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7 review, frame recording, exact recordings and replays.
+
+## Code
+
+- `lib/src/app/` — `realtime_mode.dart` (the real-time loop) with `realtime_debug.dart` (F1/F12/F7 actions and the panel view), `capture_mode.dart`, `launcher.dart` and `launcher_settings.dart`, `scene_host.dart` and `scene_hosts.dart` (one flutter_scene scene per open 3D scene), `scene_painter.dart`, `input_map.dart`, `metal_frames.dart` (the macOS frame limiter), `gc_pacing.dart`, `args.dart`.
+- `lib/src/app/debug/` — the panel, dumps, fast-forward, frame history and review, frame recorder, glitch catcher, game info, saves, profiler, GPU bench and pass log, draw census.
+- `lib/src/binding/` — scene binding, camera, particles, world text, the overlay view.
+- `lib/src/sim/` — `sim_host.dart` and `isolate_sim.dart` (the sim isolate), `sim_client.dart`, `audio_preload.dart`, `snapshot_shadow.dart`.
+- `apps/mcsm_shadow` — the snapshot shadow process ([runtime](runtime.md)); built by `tool/build_shadow.sh`, which `play.sh` runs.
+- `packages/mcsm_slice_scene` — the shared slice loader; `packages/mcsm_jobs` — the worker pool for loads and preloads; `packages/mcsm_pad` — SDL3 game pads in Rust.
+- Runners: `macos/` (Swift), `linux/` (GTK), `windows/` (Win32); see [engine](engine.md).
+- Scripts in `apps/mcsm_player/tool/`: `play.sh`, `run.sh`, `profile.sh`, `sync.sh`, `scene_bench.sh`, `d1_check.sh`, `universal_app.sh`, `build_shadow.sh`, `linux/`, `windows/`, and the routes in `routes/`.
+
+## How it works
+
+### Building and running
+
+- Flutter apps build in a mirror under `data/work/` (`sync.sh` mirrors the repo and strips `resolution: workspace`); `tools/toolchain/env.sh` puts the local Flutter (`data/flutter`) and pub cache on the path.
+- `play.sh` builds HEAD only (`--tree` builds the working tree) into the owner's play build and opens the launcher; agents build in their own mirrors.
+- `run.sh <timeout> <args>` runs a built player unattended (`--background=on`) and kills only its own PID on exit.
+- Unattended windows float at 1 % opacity off the screen except for one point, never take focus or the pointer and read no pads; `tools/toolchain/env.sh` exports `MCSM_BACKGROUND=1` so scripted runs default to it.
+
+### Starting
+
+- The launcher offers New game (choice sets random, A or B), Continue, the store's game saves, recent debug saves, the shipped debug menu and the input device (Auto, keyboard and mouse, or one connected controller; kept in `$MCSM_DATA/launcher.json`).
+- Command line: `--slice=`, `--start=episode|treehouse|continue`, `--choices=random|A|B|save`, `--load=<debug save>`, `--input-device=`, `--pad=on|off`, `--saves=off`, `--autopilot=on`, `--render-quality=<1-9>`, `--aa=`, `--glow=`, `--audio=on|off|mute`, `--mixer=native|dart`, `--sim=isolate|inline`, `--snapshots=`, `--ui-preload=`, `--preload=`, `--panel=on`.
+
+### Real time and capture
+
+- Real time steps the exe's frame dt from a stopwatch; audio follows the game, heard FMOD's ring after each command.
+- A frame whose first active 3D scene isn't the one shown when it was asked waits, so picture and sound switch scenes together.
+- A preloaded scene parses on worker isolates and builds its GPU side paced over frames; every UI scene loads at startup under the loading screen.
+- On macOS a frame waits for the marker of two frames before on the engine's Metal queue, so Impeller never reuses a composite's buffers in flight ([perf](perf.md)).
+- Capture mode (`--capture=<dir> --at=<times>`) renders every requested frame inline with `events.jsonl` and a lockstep `audio.wav`; captures take `--start-at` and `--route`.
+
+### Recordings and replays
+
+- Every run writes `runs/<stamp>/route.jsonl`: per frame the dt, gate, cursor, keys, posted events, pad state and the host's changes (touches, Render Quality); the header holds the seed and the start (with a store snapshot).
+- A route replays exactly, headless or in the player, on the build and slice that recorded it; a game-logic fix or reslice forks it where it first acts.
+- `--route=<route.jsonl> --start-at=t:<s>|chore:<name>|line:<id>|scene:<name>` fast-forwards (about 8× real time, from the latest snapshot when there is one), then plays the route's own frames until it ends and the window's input takes over.
+- `--dump-at=<t>` writes an F12-like dump at the frame that reaches t; `--until=<s>` stops.
+
+### Debug tools
+
+- F1 panel: pause (P), step ([), speed 1–8 (only while the panel is open), skip, restart at, god mode, autopilot, Render Quality, the frame graph and the tracer, game state (scenes, chores, agents, Lua threads, dialogs, choices, facts).
+- F12 dump: `screenshot.png`, `state.json`, `route.jsonl`, a README with the reproduce command, and the window's last eight frames.
+- F5 debug save: a route and the moment's game save; a load replays the route and falls back to the game save.
+- F6 records the next ~2 s of painted frames, each UI layer and `frames.jsonl` (camera, lights, look objects, shadows) into `runs/<stamp>/frames/<n>/`.
+- F7 opens the review of the last 3 s of shown frames (a GPU ring): scrub, mark with point, arrow, pen or box, add a note, save an issue with re-render commands.
+- `--catch=on` reads back every frame and the window's own surface and flags bright one-frame patches into `<run>/caught/` (glitches that only the window shows).
+- `--profile=<dir>` writes per-frame sections, loads, gaps and loop lag ([perf](perf.md)).
+
+### Pads
+
+- `packages/mcsm_pad` runs SDL3's gamepad subsystem on its own thread (SDL built from source and linked in; no unsafe of ours) and returns the pad in use each frame; every pad counts as an Xbox pad, by button position.
+- The player turns it into a `PadState`; the game's pad poll, dead zones and pad mode are the exe's and S1's Lua ([engine-api.md](../formats/engine-api.md) "Game pads").
+- Building SDL3 needs CMake and a C compiler on every OS.
+
+## How to check it
+
+- `flutter test` in the app and the integration tests (`integration_test/realtime_isolate_test.dart`, `look_shadow_pass_test.dart`) on a desktop target.
+- The D1 reference and capture sets ([testing](testing.md)); real-time checks with recorded frames, one player at a time on the Mac.
+- `cargo test` in `packages/mcsm_pad/native` starts the real SDL with virtual pads; `cargo run --release --example pad_probe` prints what a real pad gives.
+
+## Open items
+
+- Restart-at reopens the slice (10–20 s); music restarts from its event start after a skip.
+- A widget rebuild during a RenderDelay hold repaints the held state; the exe draws nothing while holding.
+- A physical-pad check on the owner's machines; PlayStation and Switch glyphs are a mod.
+- `realtime_mode.dart`'s tick and build are split in the restructure's code phase.

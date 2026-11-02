@@ -1,0 +1,72 @@
+# Performance
+
+## What it is
+
+The target is at least 60 fps in every scene on the reference M2 Pro: frame time ≤ 16.7 ms at p99 and max, with memory bounded through an episode ([goals](../memory/goals.md)).
+Every optimisation keeps frames, events and audio byte-identical.
+Work now goes only to the heavy scenes (crowds and mesh-heavy shots) and to structural causes.
+
+## Code
+
+- The sim isolate and replica: `apps/mcsm_player/lib/src/sim/`, `packages/mcsm_game/lib/src/sim/`.
+- Loads and preloads: `packages/mcsm_jobs` (worker pool), `packages/mcsm_game/lib/src/preloader.dart` (the dialog lookahead), `apps/mcsm_player/lib/src/app/scene_hosts.dart` (paced GPU builds), `apps/mcsm_player/lib/src/sim/audio_preload.dart`.
+- GC pacing: `apps/mcsm_player/lib/src/app/gc_pacing.dart`; the macOS frame limiter: `metal_frames.dart`.
+- Profiling: `apps/mcsm_player/lib/src/app/debug/profiler.dart` and the panel's frame graph; `tools/profiler/`.
+- Headless benches in `packages/mcsm_game/tool/`: `bench.dart`, `route_bench.dart`, `sim_gc_bench.dart`, `preload_check.dart`, `snap_bench.dart`; the per-scene player benchmark is `apps/mcsm_player/tool/scene_bench.sh`.
+- Engine-side cuts live in `third_party/flutter_engine`, `flutter_gpu` and `flutter_scene` ([engine](engine.md)).
+
+## How it works
+
+### The process model
+
+- The game runs on its own isolate; the UI isolate keeps a replica and runs the binding, look, particles, world text and paint.
+- Both isolates share one heap and one isolate group: young collections stop both, so allocation on either side costs the other's tails.
+- Per-frame structures have one writer; the sim hands the UI a snapshot each frame (packed float32 poses, deltas); a zero-copy ring of native slots is the designed next step if the copy matters.
+- The player's sim runs at about half the IPC of headless: other threads' cache and memory traffic and the group's scavenges, not waiting or clock.
+
+### What is in place
+
+- Hot paths without per-frame allocation or lookups (chore evaluation, binding, look constants written in place, packed poses, indexed walks).
+- Loads off the frame: worker parses, paced GPU builds, pipeline prewarm at scene switches, precompiled Metal shaders, every UI scene loaded at startup, a dialog lookahead that preloads every branch ahead and frees a choice's untaken outcomes, preloaded decoded audio.
+- Exact skinned culling, one G-buffer pass on every backend, instanced shadow maps across atlas tiles (the G-buffer and colour pass instancing exists but is off: slower at today's per-draw cost).
+- The patched engine's per-draw cost (~0.6 µs) and mixed attachment formats (RGBA8 occlusion), a 64 MB new generation in release builds.
+- GC pacing (`--gc=paced`, default; `--gc=vm` is the VM's policy): no idle-time full marks; GPU memory relief when Flutter GPU memory grows by 256 MB; shadow atlases of recent layouts reused.
+- The sim answers before its audio bridge; triggers, the attachment scan and the struct clock no longer recompute every frame; the manifest decodes lazily; each GLB is read once.
+- The native audio mixer renders in the device callback, so isolate stalls no longer cause underruns.
+- QTE starts: QuickTimeEvent.lua slows a scene for good when `GetFrameTime()` exceeds 34 ms at a prompt, so timer and UI chores the preloader would miss are prefetched; the binding is faithful to the exe's frame dt.
+
+### Where it stands (late October measurements, loaded machine)
+
+- Most scenes hold 60 fps at p95; frames over 16.7 ms remain in a few percent of frames in the heavy scenes.
+- Sim-bound: TownFairHall (+Redux), TheEndMansionLab, the portal rooms, SorenCourtyard 104 (the heaviest sim, ~7 ms p50); the next structural item is the Lua stack boxing every number.
+- UI-bound: TownFair, WildernessTile, the Ellie scenes; the remaining per-item work in look, binding and passes is spread thin.
+- The recaps are load-bound (paced GPU builds, worker parses and the GC they cause).
+- The shadow and glow work of 2026-10-31 added passes and CPU work, so a fresh per-scene measurement is due ([goals](../memory/goals.md)).
+
+## How to check it
+
+- Measure on a quiet machine through the measure lock, in short windows (`--start-at=t:<s> --until=<s>`), A against B interleaved on the same machine; note the load with each number.
+- Prove equivalence first: captures byte-identical (D1 and the capture sets), `route_bench --fingerprint` identical over several routes, `--mirror=1` clean, isolate-mode event logs identical.
+- `--profile=<dir>` writes `frames.jsonl` (every section, `load.*`, `gap`, `loop.lag`, `loop.untimed`, paint passes and draw counts), `stalls.jsonl`, `timings.jsonl` and `summary.txt`; the sim adds `sim.tick`, `sim.tickCpu`, `sim.tickIPC`.
+- `--gpu-bench` gives Flutter GPU's CPU cost per draw, bind and pipeline switch.
+- Allocation rates come from `--verbose_gc` (headless `sim_gc_bench.dart`) or allocation traces on a profile build of the stock engine; Dart 3.13's allocation profile reports heap contents, not rates.
+- `tools/profiler/bin/heap_report.dart` sums a heap snapshot's classes by retaining path; `sample <pid>` gives native stacks (symbols from the engine's dSYMs or `--split-debug-info`).
+- `MCSM_GPU_PASS_LOG` plus `tools/profiler/gpu_trace.sh` time GPU passes; per-pass times inflate when the GPU has slack.
+- Real-GPU Linux A/B runs on the workstation (headless compositor at 60 Hz, cores pinned for headless benches) compare pairs on that machine only.
+
+### Diagnosing a long frame gap
+
+| Signal | Cause |
+|---|---|
+| `loop.lag` ≈ the gap | the isolate was busy: look at the frame's sections |
+| no lag and no Flutter frame | the OS or engine stopped frames (window visibility) |
+| `load.*` | a lazy load |
+| sim wait high, game phases high, no load | the sim's own frame, or a CPU-loaded machine |
+| `loop.untimed` high | the UI isolate held outside our timed work: GC pauses, Flutter build/layout (the panel), timers, the OS |
+| gap well above the bars, nothing untimed | idle: display refresh, the GPU or the OS |
+
+## Open items
+
+- The heavy scenes listed above; the Lua VM's boxed numbers; the UI's spread-out per-item work; recap loads.
+- Retained or indirect command encoding for static items, if per-draw encode remains the UI's largest cost.
+- The fresh per-scene measurement after the 10-31 visual landings.

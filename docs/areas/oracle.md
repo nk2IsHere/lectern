@@ -1,0 +1,69 @@
+# Oracle: asking the shipped exe
+
+## What it is
+
+The oracle is the real game answering questions from its own values: S1's GameApp.exe and S2's Minecraft2.exe, run under Wine + DXVK on the Linux workstation with our harness DLL inside.
+The harness runs Lua in the exe, opens debug starts without clicks, steps frames at a fixed dt, saves the game's own frames, reads state, dialogs and choices, sends input and streams events.
+Results go into `docs/formats/` tagged `[ORACLE <episode/scene/moment>]`.
+Use it only when the question is what the shipped game does and our data and code can't settle it.
+
+## Code
+
+- `tools/oracle/harness.dart` — the client; `harness_compare.dart` compares an exe state with a player dump's `state.json`.
+- `tools/oracle/harness/` — S1's Rust `d3d9.dll` proxy, its scripts (`scripts/*.txt`) and `README.md` (the full command reference).
+- `tools/oracle/harness/season2/` — S2's Rust `d3d11.dll` proxy (same protocol).
+- `tools/oracle/wine/` — deploy, start, stop, status, recover, gdb and apitrace helpers, `README.md`; `wine/season2/` for S2.
+- `tools/oracle/machine_config.dart`, `tools/toolchain/private_env.sh` — read `MCSM_WS_HOST`, `MCSM_WS_ROOT` and the VM settings from the environment or `private/config/`.
+- `tools/oracle/*.sh`, `tools/oracle/vm/` — the older cdb-based VM tools, kept for tie-breakers in a Windows VM.
+- `research/2026-10-10/sp3d/oracle/` and `research/2026-10-18/session-oracle/` — the FMOD oracle (the game's FMOD 1.06 in a CrossOver bottle, see [audio](audio.md)).
+
+## How it works
+
+### S1 (the Wine oracle)
+
+- The no-ASLR copy of GameApp.exe runs under Wine 11 (WoW64) + DXVK on the RTX, each instance in its own prefix, Xvfb display and harness port; three instances run at once.
+- A session takes a free instance through the coordinator's Wine lock, which exports `MCSM_WINE_INSTANCE` and `MCSM_ORACLE=wine`; never run a bare `wine` or `winedbg`.
+- `MCSM_ORACLE=wine dart tools/oracle/harness.dart <command>`; `restart` takes about 2 s, `recover` restarts a hung game and saves every thread's backtrace.
+- `debug-start <project> "<button>"` does what the shipped debug menu does; `debug-buttons` lists a project's buttons; `wait "<lua expr>"` waits on a condition.
+- Frames: `pause`, `capture <dir> [every]`, `step <n> <dt>`, `fetch`; captured frames are frame-exact with `frames.jsonl` (frame, game time); `shot` after a `seek` is not frame-exact, so compare `capture` frames aligned on chore time.
+- State: `lua '<code>'` (main state between frames, `H` is the helper library), `thread '<code>'` (as DoString), `state [pattern]`, `dialog`, `choices`, `choose <i>`, `input <key> down|up|press`, `events <s> [file]`, `pad`.
+- Scripts run several commands on one connection: `harness.dart run tools/oracle/harness/scripts/<file>.txt`.
+- Debugging: gdb through `winedbg --gdb` (`tools/oracle/wine/gdb.sh <script.gdb>`; never kill an attached winedbg), apitrace frame dumps (`MCSM_WINE_APITRACE=1`, `d3d9_frame.py`).
+- Agent state is bit-identical to the old Windows VM's, and Wine draws character shadows (WARP in the VMs draws none).
+
+### S2
+
+- Minecraft2.exe (x64, D3D11) runs under Wine + DXVK with the `d3d11.dll` proxy: `MCSM_SEASON=2 dart tools/oracle/harness.dart <command>`, one instance, taken with the Wine lock's `--s2`.
+- `debug-start Minecraft201 "Treasure Room Intro"` works from the shipped DebugMenu Lua (S2 has no menu); `capture` saves the second render after each stepped frame.
+- `MCSM_HARNESS_SEED` pins the clock seed (default 1793318400, the port's fixed seed) and the QueryPerformanceCounter-seeded generators; frames are then byte-identical across launches at 1/30 s.
+- S2-only commands: `seed`, `rng`, `every`, `fmod {on}`; `click <agent>` sends a click through the input mapper once the dialog's input map is active.
+- Main-thread gdb breakpoints only; worker-thread breakpoints break gdb's step-over.
+
+### Getting comparable frames
+
+- Align on chore time, not frame numbers or total game time (loads take different frame counts).
+- Random idle phases and particle spawns come from the exe's never-seeded generator: take the port's idle controller times from a capture and set them in the exe with `ControllerSetTime` and `ControllerSetTimeScale` before comparing.
+- Step across camera cuts at the route's dt: S1's light-rig cut detector goes by camera speed, so a coarse step can miss a cut the player's game saw.
+- Long ambient chores keep running while a dialog waits: make the choice when the reporter did and set the ambient chore's time to the dump's.
+- Subtitles are off in the oracle prefixes' prefs; turn them on (`GetPreferences()["Enable Subtitles"] = true`) for choice-screen frames.
+- To show a forced chore's camera while a dialog holds its own, copy the chore camera onto the active camera every frame from `Callback_OnPostUpdate`.
+- Male Jesse: `PlayerChoice_Set(4)` after the project switch.
+- Reaching a moment: jump a dialog with `thread 'Dialog_Run("<scene>.dlog", "<node>")'`, use objects with `Navigate_PathToAndUseAgent`, walk into triggers with `AgentPathToAgent`, auto-play QTEs and struggles from a post-update callback (the swamp free-run recipe), pick choices by text from `H.choices()`.
+- `waitframes` needs an explicit timeout for long waits; a chore that plays as a master cut has no resource name in `AgentGetControllers`, so wait on a marker frame instead.
+
+### What not to trust it for
+
+- WARP-exact pixels (DXVK rasterises differently).
+- The first wall-clock seconds after a scene start (fades and async loads follow the wall clock): hold a few seconds before comparing.
+- Audio positions (no sound device; FMOD follows the wall clock, so fixed-dt positions drift); measure with `dt 0`.
+- Windows-only behaviour; for these, and for WARP pixels, a paused Windows VM (VM 3; VM 2 is the build VM, VM 1 is out of service) is the tie-breaker, and the report says why it was needed.
+
+## How to check it
+
+- After a harness change: a treehouse debug start, a choice and an event stream, compared with the previous run's state and frames (two runs of one moment are identical).
+- `tools/oracle/wine/parity/` holds the VM-to-Wine parity cases.
+
+## Open items
+
+- S2 harness: no `pad`, no `visible` events, no gdb scripts yet; a ±1-level residue in 3 of 300 frames at 1/60 s.
+- S1 oracle questions still open are marked `[INF]` in the formats docs.

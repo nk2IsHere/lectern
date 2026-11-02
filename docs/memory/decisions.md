@@ -1,0 +1,86 @@
+---
+name: decisions
+description: Product and technical decisions in force for mcsm, one short paragraph each with its date and spec; superseded ones are deleted
+type: project
+---
+
+# Decisions
+
+Each entry is in force; a superseded decision is rewritten or removed, never struck through.
+Specs live in `docs/superpowers/specs/`.
+
+## Product
+
+- **Faithful reverse engineering of both seasons (2026-10-09).** Minecraft: Story Mode S1 and S2 are ported to our own engine on flutter_scene.
+  Telltale's formats are repacked into open, editable formats; our harness runs the game over our own scene/choice flow format, produced from the original data, never written by hand.
+  Nothing is simplified away; when fidelity and convenience conflict, fidelity wins.
+- **Desktop first (2026-10-09).** macOS, Windows and Linux first; mobile and web later without reworking the converted formats or the runtime core.
+  Native libraries sit behind interfaces with a portable path; audio stays streamable; episode data stays split per episode.
+- **The port is faithful by default (2026-10-23, 2026-11-02).** Shipped-game behaviour stays as the exe has it, proven with exe evidence.
+  Each such finding gets a public quirk note in `docs/quirks/` (what the original does, evidence, a patch idea); the owner's own wishes live in a private wishlist.
+  Patches are built later as optional mods.
+- **Offline (2026-10-27, 2026-11-02).** `PlatformIsConnectedToInternet` is false: the offline popup shows at episode ends, with no DNS check.
+  S2's online features (Crowd Play/TellNet, streamed Extras videos, accounts) are left out and their menu entries hidden.
+  Our own stats and cross-play servers are a possible later mod.
+- **Male Jesse by default.** Slices mount the male-Jesse sets unless `--jesse` says otherwise; the shipped debug menu's default is female.
+- **S2 roadmap (2026-11-02, [roadmap](../superpowers/specs/2026-11-02-s2-roadmap-proposal.md)).** Enlighten's runtime GI is reimplemented from Minecraft2.exe, not baked.
+  S1 → S2 choices follow both exe paths: Continue imports our own S1 save store, New uses the shipped `generatedLog20x` presets.
+  Jesse gets the full 12-look picker (the first slice uses the default look).
+  The first slice is `adv_orderHallTreasureRoom201` from `cs_Enter` to its first timed choice, then the recap.
+  S2's look is an exact trace of its SM5 shaders and post (HBAO, Bokeh DOF), as S1's.
+  Acceptance per slice is the D1 standard.
+- **Anti-aliasing is standard SMAA 1x (2026-10-19).** Picked by the game's `FX anti-aliasing` pref and Render Quality, after tone mapping and glow, before UI; not frame-matched to the exe.
+  This covers anti-aliasing only.
+- **Render Quality stays a hidden pref (2026-10-18).** S1 has no menu entry for it; the F1 panel and `--render-quality` set it, it persists with the game's prefs, and only its DOF switches are applied; the level-1 frame is not ported.
+- **Controllers (2026-10-24).** Only the game-facing side is ported (the exe's pad poll and joystick bindings, pad mode by S1's own Lua).
+  Devices are read through SDL3, every pad by position and treated as an Xbox pad (PlayStation/Switch glyphs are a mod).
+  The launcher has an input-device dropdown.
+
+## Architecture
+
+- **Pure-Dart readers and converters (2026-10-09, 2026-10-10).** `packages/telltale` (no Flutter, no FFI, `dart:io` at the edges) reads the game; `packages/mcsm_convert` and `tools/mcsm` convert and slice.
+  Python is for research and oracle tooling only, never in the product.
+- **Converted formats (2026-10-10, [proposal](../superpowers/specs/2026-10-10-slice-converters-proposal.md)).** Meshes and rigs are glTF 2.0 (`.glb`) with PNG textures; one `.fscene` per Telltale scene; logic and narrative data (props, chores, dlog, landb, wbox) are a lossless typed JSON mirror; skeletal animation becomes glTF clips per (animation, skeleton); banks become our own event JSON plus Ogg samples and voice mp3 (S1) or ogg (S2); output goes to `$MCSM_DATA/converted/<season>/`.
+- **Prior art is reference only (2026-10-09).** TelltaleToolLib, Telltale Editor, ttarchext, TTG Tools and published notes are read and cited, never vendored or translated; keys and constants are facts.
+- **Game logic on our own Lua (2026-10-12, [design](../superpowers/specs/2026-10-12-sp4-logic-flow-design.md)).** Every piece of game Lua runs on the pure-Dart `mcsm_lua` VM with GameApp.exe's behaviour (float32 numbers, exe patches, script threads).
+  Lua text is compiled by stock Lua 5.2.3, configured like the exe, through `mcsm_lua_native`.
+  Scripts are stored as the decrypted shipped bytecode, with unluac's decompiled view beside them; `.lua` source also loads.
+  The Telltale engine API is implemented in Dart; game logic is never hand-ported.
+- **Dialogs as flow (2026-10-12).** Each dlog converts node for node into our flow format (ids, names, user props and links kept); `mcsm_flow` reproduces the exe's dialog executor.
+- **Saves (2026-10-14, [design](../superpowers/specs/2026-10-14-save-load-design.md)).** The game's own saves write our JSON store; debug saves are a checkpoint plus an exact replay.
+- **State snapshots (2026-10-28, [design](../superpowers/specs/2026-10-29-state-snapshots-design.md)).** The sim's whole state is written at scene opens (at most one per 20 s) and every 180 s, pruned to the last 600 s plus one per 300 s before; a snapshot belongs to its route by hash, with no build id.
+  Real-time snapshots come from a shadow process replaying the recording.
+- **One heap, single writers (2026-10-21).** The sim runs on its own isolate in the player's process.
+  No second engine, process or isolate group for the sim and no new serialization boundaries; separation comes from one writer per per-frame structure, zero-copy ownership hand-overs at frame boundaries and cache-line separation.
+- **Native code is Rust (2026-10-16, 2026-10-17).** New native code is Rust built by our own Dart build hooks through `mcsm_cargo`; vendored stock Lua, minimp3 and stb_vorbis stay C behind thin Rust wrappers; platform shells stay platform-native (the runners).
+  No allocator of our own: the audio render is allocation-free by design, everything else uses the system allocator.
+- **Libraries for infrastructure (2026-10-16).** Device output (`cpal`), queues (`crossbeam-queue`, `rtrb`), deferred drops (`basedrop`), pads (SDL3 via the `sdl3` crate) and similar come from established crates; libraries on a fidelity path must be bit-identical.
+- **Portable float (2026-10-17).** The reference for transcendental maths is the Rust `libm` crate 0.2.16 and its line-for-line Dart port `mcsm_math/lib/libm.dart`; vendored C builds without fused multiply-adds.
+  Audio, the sim, the look, Lua and flutter_scene's render path compute the same bits on every OS and architecture.
+- **Audio mix in Rust, Dart as reference (2026-10-16).** The real-time mix renders in the native mixer in the device callback; the Dart engine in `mcsm_audio` stays the bit-identical reference (`--mixer=dart`).
+- **Middleware numerics within tolerance (2026-11-02).** Enlighten and similar SDKs are modelled with ordinary IEEE float maths and accepted within a tolerance against the oracle, not emulated instruction by instruction.
+- **Season as a parameter (2026-11-02).** The install picks the season (`GameProfile`), the slicer's traced tables come from `SliceSeason`, the runtime's from `GameSeason` (by the slice manifest's `season`).
+
+## Engine and rendering
+
+- **flutter_scene vendored (2026-10-15).** `third_party/flutter_scene` is the upstream package plus numbered patches (`PATCHES.md`); engine changes go there as patches.
+- **Patched Flutter engine by default (2026-10-17).** `play.sh` builds on our patched engine (`third_party/flutter_engine`) whenever one is fetched or built; `.env` `MCSM_LOCAL_ENGINE=off` means stock.
+  Built engines are published as release assets on the private engine repo (`$MCSM_ENGINE_REPO`); `third_party/flutter_engine/RELEASE` names the current one.
+  Universal macOS apps are made only by `universal_app.sh`.
+- **Vulkan on Windows and Linux (2026-10-26, [design](../superpowers/specs/2026-10-26-mcsm8-vulkan-desktop-design.md)).** Impeller runs on Vulkan where a device works, GLES stays the fallback (`MCSM_RENDERER=gles`); macOS stays on Metal.
+- **Native resolution (2026-10-20).** 3D renders at the window's native resolution; a GPU-bound pass is waste to find and cut, not a setting to trade away.
+- **One G-buffer pass, instancing where it pays (2026-10-25, [design](../superpowers/specs/2026-10-27-perf3-gbuffer-instancing-design.md)).** Solid geometry is drawn twice as in the exe (G-buffer, then the main passes), on every backend.
+  Instanced draws exist for every pass with frames byte-identical; only the shadow maps' instancing is on by default, because the others measured slower on our engine.
+
+## Process
+
+- **Main only (2026-10-20).** One long-lived branch; agents branch from it and land by cherry-pick, gate and fast-forward.
+- **Wine oracle first (2026-10-29).** Exe questions go to the Wine oracle on the workstation; the Windows VMs stay paused for what Wine can't answer (WARP-exact pixels, Windows-only behaviour, the first wall-clock seconds after a scene start); VM 1 is out of service and not repaired.
+- **CI paused (2026-10-21).** GitHub Actions workflows stay disabled until the owner says the minutes are back; landings rely on the local gate.
+- **Restructure (2026-11-02, [design](../superpowers/specs/2026-11-02-restructure-design.md)).** The GitHub repo is private now and a later public repo will be a snapshot of it, with no history rewrite.
+  Private material (machine setup, accounts, the owner's notes and wishes, gate scripts, archived plans, reports and research) lives in a separate private repo at the gitignored `private/`.
+  Our files have a hard limit of 1,000 lines and a soft one of 500.
+  Public code names no exe addresses; they live in `docs/formats/`.
+  Quotes are dropped from public docs.
+  Non-verbatim refactors (GameSession state, `runSlice`/`SliceWalk.walk`, probe and check tools, the realtime tick) are approved, each landing with corpus same, D1 byte-identical and tests green.
+  `.claude/` is gitignored.

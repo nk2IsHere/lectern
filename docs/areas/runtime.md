@@ -1,0 +1,97 @@
+# Runtime: the game's logic on our engine
+
+## What it is
+
+The runtime plays a slice as GameApp.exe does: the game's own Lua and dialogs drive our implementation of the Telltale engine API, chores and the property store.
+It is pure Dart and runs headless (tools, tests, the corpus) or inside the player, where it runs on its own isolate.
+The frame order, bindings and rules are traced from the exe; the facts live in `docs/formats/` ([engine-api.md](../formats/engine-api.md), [lua-runtime.md](../formats/lua-runtime.md), [dialog-runtime.md](../formats/dialog-runtime.md), [narrative.md](../formats/narrative.md)).
+
+## Code
+
+- `packages/mcsm_lua` — Lua 5.2.3 as GameApp.exe builds it: float32 numbers, the 5.2.3 VM, threads, `ltable.c` hash layout, the chunk codec, profiles `LuaProfile.stock` and `LuaProfile.gameApp`.
+- `packages/mcsm_lua_native` — stock Lua 5.2.3 configured like the exe, compiled in a Rust crate (`native/`), exposed as `NativeLuaCompiler` for text chunks.
+- `packages/mcsm_flow` — the flow model (one JSON file per dlog, 16 node kinds) and `DlgManager`, the dialog executor.
+- `packages/mcsm_chore` — `ChoreEngine`: chore playback, mixers, nested chores, look-at solving, skeleton pose values, texture values, events.
+- `packages/mcsm_runtime` — `Runtime` over the chore engine: scheduler, `PropertyView`s and the property store, `AgentWorld` (world model), `CameraDirector`, `IdleManager`, the event log; `d1.dart` is the old D1 driver, kept as a test harness.
+- `packages/mcsm_game` — `GameSession`, the exe's frame over everything above: `session*.dart` (boot, frame, chores, agents, resources, state, Lua context), `api/` (engine bindings by area), input, walk boxes and pathing, walk animator, nav cams, triggers, styles, Text2, subtitles, the autopilot, pads, the user store, the event log, recordings and snapshots.
+- `packages/mcsm_game/lib/src/season.dart` — `GameSeason`.
+- `packages/mcsm_snap` — the identity-keeping object-graph writer and reader that snapshots use.
+
+## How it works
+
+### Lua
+
+- `gameApp` adds the exe's patches: non-raising `error`, no-op `print`, the engine `require` searcher, `table.getn/find/contains`, `math.mod`, xorshift `math.random` on the engine generator, the static MSVC CRT's number text, x87 `%` and `tonumber`.
+- Text chunks (Script nodes, visibility conditions, `DoString`, edited `.lua` files) need a VM built with `compiler: const NativeLuaCompiler()`; pure-Dart contexts still run bytecode.
+- The engine API is natives on `LuaThread` in C-API style; script threads are `vm.newThread(fn)` plus `resume`.
+- The reference oracle is PUC-Rio 5.2.3 built with the exe's number configuration into `$MCSM_DATA/tools/lua52f/`.
+- `time()` is the route's seed plus the game clock's whole seconds; seed 0 is refused because it sticks the engine generator at zero, a state the exe never reaches.
+- The exe draws random idle phases and particle spawns from a never-seeded second generator; the port draws them from its own, so idle phases differ from the exe by design (frame comparisons align them first, see [oracle](oracle.md)).
+
+### Dialogs
+
+- A frame of `DlgManager` is a choice pass, then the step loop (at most 25 steps), then deferred stops; jumps, conditionals, choices, rules, visibility and callbacks follow the trace.
+- Sequence, Parallel, Exit and Chore nodes are implemented; a chore-less exchange with lines plays the exe's empty generated chore for two frames.
+- A choice whose link reaches no visible registrable node is not registered (Evaluation A).
+
+### Chores and properties
+
+- Chores instance per chore agent; nested chores per (agent, resource) with remap or `default`; master cuts play; voice lines run at priority 10000.
+- Agents read properties through the chain X → E → R → S → class; runtime sets key `<agent>:<scene>`, and an agent whose scene isn't open is nothing by name.
+- Transient (0x100000) chore values hold their E key while the chore plays and leave at the controller's removal; a play makes its transient keys local in E at once and captures R's Location Info with R's own attachment.
+- `ControllerStop` keeps a chore and its held keys until its kill; `ControllerPlay` resumes it.
+- One-frame placement pops at chore hand-overs fall inside RenderDelay holds in both games, so they stay in the sim state (and the corpus) and are not drawn.
+- Look-at runs from S1's own `GenerateLookAtTargets` through the solver; a target that doesn't exist at chore play never aims.
+- The detailed rules, with addresses and oracle evidence, are in [engine-api.md](../formats/engine-api.md) "Chore-written values" and [narrative.md](../formats/narrative.md).
+
+### The session
+
+- `boot()` runs `_engine.lua` and `_project.lua`, then the start: `bootEpisode(set)` (the menu's state, then the episode's first script), `bootContinue` (`SaveLoad_AutoLoad` in a menu-like script state), `bootDebugEntry` (as the shipped debug menu does), `bootLoadGame`.
+- `GameSession.debugMenuEntries()` lists the debug menu from the game's own Lua.
+- Scenes open, add and remove through queues; the first drawn 3D scene and the UI scenes follow Scene Render Layer, priority and activation.
+- Input follows the exe: queue and platform remap, the focus gate, dispatch at step 6, one Lua thread per mapping; the pad poll runs at the start of the dispatch ([player](player.md)).
+- Free walk uses walk boxes, `PathTo`/`PathMover`, the WalkAnimator with base layers (idle, face, eyes at −1000) for every agent whose props inherit `module_walk_animator.prop`, nav cams, triggers and the reticle.
+- The slice ends at the first `SceneOpen` of a scene the slice lacks.
+- The autopilot reads S1's own struggle and QTE state and presses the prompts after a 0.1 s reaction; it runs in fast-forwards, from the F1 panel and with `--autopilot=on`.
+
+### Saves and choices across episodes
+
+- `UserStore(dir)` holds what S1's own `Save` writes (bundles and prefs as JSON) under `$MCSM_DATA/saves/default/`; `--saves=off` and captures keep it in memory.
+- The event log (`event_log.dart`) records what EventLog.lua logs into the save slot's estore; the next episode reads the previous episode's choices from it.
+- A new game of episode n runs the menu's steps (GenerateChoices, Menu_StartEpisode) with `--choices=random|A|B|save`; A and B are the shipped `generatedLog10<i>A/B` logs carried in the slice.
+- Saves store agents' runtime Location Info and Continue restores it as the exe does, so a save written before a fix can carry the old state; check the owner's saves when a fix changes saved state.
+
+### Snapshots
+
+- A snapshot is the sim's whole state between two frames: every stateful class has a codec (`snapWrite`/`snapRead` or its package's `src/snapshot.dart`) on `mcsm_snap`.
+- Slice-owned values are written by origin and found again in the reader's slice; one Lua state is held, and a snapshot that reaches a closed state fails.
+- The file is `runs/<stamp>/snapshots/<frames>.snap`: a JSON header (frames, game time, route hash, reason) and a zlib body; it belongs to a route when the hash of the route's header and first frames matches.
+- A real-time run's snapshots come from `apps/mcsm_shadow`, a separate process replaying the recording; captures write in process.
+- A snapshot holds the recording build's state, so a fix whose effect starts earlier is verified with `--snapshots=off`.
+
+### The sim isolate
+
+- In real time the game runs on its own isolate (`--sim=isolate`, default; captures run `--sim=inline`).
+- Each frame the sim sends a snapshot of what changed (agent states with packed poses, the property delta, scenes, the log tail) and a draw frame; the UI isolate keeps a replica (`GameView`) that the binding and look read.
+- The sim answers before it runs its audio bridge; frame extraction drains visibility changes and preload requests.
+- Captures are byte-identical between inline and isolate.
+
+### Seasons
+
+- `GameSeason` comes from the slice manifest's `season`: S1 holds the Lua exe profile, the first episode set (`Minecraft101`) and the "Begin Episode" prefix; S2's entries throw `UnsupportedError` until S2c.
+- The runtime is still S1's exe trace throughout; S2's addresses and bindings get keyed by season in S2c.
+
+## How to check it
+
+- `dart test` in `mcsm_lua`, `mcsm_lua_native`, `mcsm_flow`, `mcsm_chore`, `mcsm_runtime` and `mcsm_game`; `-t oracle` runs the Lua traces against the reference build, `slicedata` tests need a live slice (`$MCSM_EP10<n>_SLICE`).
+- `packages/mcsm_game/tool/episode_probe.dart` enters any scene or plays a new game headless; `census.dart` and `unbound_census.dart` list engine names called and unbound.
+- `route_check.dart`, `route_bench.dart --fingerprint` and `route_audio.dart` replay a route headless ([testing](testing.md)).
+- `snap_check.dart <route> --at=… --diff --then=300`, `snap_compare.dart` and `test/snapshot_data_test.dart` show missed snapshot state; bump `gameSnapshotVersion` when the format changes.
+- `route_bench --mirror=<n>` checks the replica against the game every n frames.
+
+## Open items
+
+- Untraced or inferred rules are marked `[INF]` in the formats docs; each is an open item there.
+- S2's Lua exe profile (x64 MSVC 2015/UCRT runtime), engine names and dialog nodes (S2a, S2c).
+- The Lua stack boxes every number; the heaviest sim scenes spend much of their tick there (a VM change, see [perf](perf.md)).
+- The main menu's own save UI and pruning of old run snapshots.
