@@ -273,24 +273,32 @@ unsafe extern "system" fn fmod_stop(inst: usize, mode: u32) -> i32 {
     unsafe { f(inst, mode) }
 }
 
-/// Points the exe's FMOD Studio import slots at the wrappers above. Called
-/// once from the main thread's first pump, when the imports are bound.
-pub fn install_fmod() {
-    for (slot, new, orig, what) in [
-        (IAT_GET_EVENT_BY_ID, fmod_get_event_by_id as usize, &ORIG_GET_EVENT, "getEventByID"),
-        (IAT_CREATE_INSTANCE, fmod_create_instance as usize, &ORIG_CREATE, "createInstance"),
-        (IAT_START, fmod_start as usize, &ORIG_START, "start"),
-        (IAT_STOP, fmod_stop as usize, &ORIG_STOP, "stop"),
-    ] {
-        let Some(old) = exe::read_u64(slot).map(|v| v as usize) else { continue };
-        if old == 0 || old == new {
-            continue;
+/// `fmod {on}`: points the exe's FMOD Studio import slots at the wrappers
+/// above (on) or back at FMOD (off); answers whether they are hooked. Off by
+/// default: with them on from the launch, the treasure room's coplanar
+/// banners came out differently from launch to launch (their order is a
+/// load-timing race), while three launches without them matched byte for
+/// byte [ORACLE s2b 2026-11-02]. Turn them on for sound events, before the
+/// scene loads when its first sounds matter.
+pub fn fmod(req: &Value, r: Reply) {
+    let slots = [
+        (IAT_GET_EVENT_BY_ID, fmod_get_event_by_id as usize, &ORIG_GET_EVENT),
+        (IAT_CREATE_INSTANCE, fmod_create_instance as usize, &ORIG_CREATE),
+        (IAT_START, fmod_start as usize, &ORIG_START),
+        (IAT_STOP, fmod_stop as usize, &ORIG_STOP),
+    ];
+    if let Some(on) = req.get("on").and_then(Value::as_bool) {
+        for (slot, new, orig) in slots {
+            let Some(cur) = exe::read_u64(slot).map(|v| v as usize) else { continue };
+            if on && cur != new {
+                orig.store(cur, Ordering::SeqCst);
+                exe::write(slot, &new.to_le_bytes());
+            } else if !on && cur == new {
+                exe::write(slot, &orig.load(Ordering::SeqCst).to_le_bytes());
+            }
         }
-        orig.store(old, Ordering::SeqCst);
-        if exe::write(slot, &new.to_le_bytes()) {
-            log::line(&format!("FMOD import {what} at {slot:#x} hooked"));
-        } else {
-            log::line(&format!("FMOD import {what} at {slot:#x}: write failed"));
-        }
+        log::line(&format!("FMOD import hooks {}", if on { "on" } else { "off" }));
     }
+    let hooked = slots.iter().all(|(slot, new, _)| exe::read_u64(*slot).map(|v| v as usize) == Some(*new));
+    r.ok(json!({"hooked": hooked}))
 }

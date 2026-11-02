@@ -99,6 +99,7 @@ pub static COMMANDS: &[Command] = &[
     Command { name: "gate", on: On::Main, help: "{open?: bool} reads or sets the input gate (window-active flag 0x1410b4599; closed = key input dropped)", run: input::gate },
     Command { name: "seed", on: On::Any, help: "{value?} pins the clock seed RandomSeed(0) uses at every boot (0 = time() again); -> pinned, last seed used, the Lua generator's state", run: seed::seed },
     Command { name: "rng", on: On::Any, help: "{trace?: bool, clear?: bool} counts the engine generators' draws by (generator, caller) while tracing; -> the counts and the Lua/engine generators' states", run: seed::rng },
+    Command { name: "fmod", on: On::Main, help: "{on?: bool} hooks the exe's FMOD Studio imports for `sound` events (getEventByID names the GUID; start/stop), or unhooks them; off by default (on from the launch they shifted a load-timing race in the treasure room)", run: events::fmod },
     Command { name: "trace", on: On::Any, help: "-> and clears the last marks (frame begin/end, Present + thread id)", run: crate::trace::take },
     Command { name: "mem.read", on: On::Any, help: "{addr, len<=65536} -> hex (addresses as \"0x...\" strings: JSON numbers lose bits above 2^53)", run: mem_read },
     Command { name: "mem.write", on: On::Main, help: "{addr, hex} writes bytes between frames", run: mem_write },

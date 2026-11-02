@@ -3,7 +3,6 @@
 # chore time) at cs_Enter_1 = 1 s and at 3 s, stepped at 1/30 s.
 #   OUT=<local prefix> MCSM_SEASON=2 dart tools/oracle/harness.dart run tools/oracle/harness/season2/scripts/treasure-state.txt
 restart
-every 'code=if AgentExists("obj_bannersEllie201") and not AgentIsHidden("obj_bannersEllie201") then AgentHide("obj_bannersEllie201", true) AgentSetWorldPos("obj_bannersEllie201", Vector(0, -1000, 0)) end'
 dt 0.0333333
 debug-start Minecraft201 "Treasure Room Intro"
 wait "(H.controller_time('Lukas', 'cs_Enter_1') or 0) > 0" 120

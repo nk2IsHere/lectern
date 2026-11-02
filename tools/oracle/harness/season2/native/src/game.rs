@@ -167,8 +167,6 @@ pub fn install() {
 }
 
 unsafe extern "win64" fn on_pump(_regs: *mut Registers, _user: usize) {
-    static FMOD: std::sync::Once = std::sync::Once::new();
-    FMOD.call_once(crate::events::install_fmod);
     while let Ok(job) = jobs().1.try_recv() {
         if job.reply.answered() {
             // The watchdog gave up on it; don't run it late.
