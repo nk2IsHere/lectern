@@ -287,7 +287,7 @@ Child/condition sets: u32 n × {u64 crc64(class); object}
 - **Chore:** handle, i32, loop.
 - **Sequence:** elements, playback mode, criteria.
 - **Marker, Notes, Exit.**
-- **S1 only:** Parallel. **S2 only:** CancelChoices, StoryBoard.
+- **S1 only:** Parallel. **S2 only:** CancelChoices, StoryBoard. In the S2 install, DlgNodeCancelChoices is in 4 dlogs and DlgNodeStoryBoard only in `env_rivalTown.dlog`. Those are the only reason `dlogToFlow` stops on 5 of the 77 S2 dlogs; the other 72 convert with 0 validation problems [LOCAL 2026-11-02, `research/2026-11-02/s2survey/flow_check.dart`].
 
 **Conditions and rules**
 - Conditions: `DlgConditionInput` (empty = the player's pick), `DlgConditionTime{i32; f32 seconds}`, `DlgConditionRule{Rule}`.

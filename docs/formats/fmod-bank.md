@@ -410,6 +410,12 @@ Implemented in `packages/mcsm_audio` (`lib/src/mixer/spatial.dart`, `Pan`, `Even
 
 - **All 14 S2 banks** (FileVersion 0x58) decode with the 0x58 gates above and rebuild byte-exact. Every TRTL is empty (size 0, the 0x44 "skip unused" form); there are no SCEF or VCA chunks.
 - **Trigger conditions [I]:** a parameter's legacy boxes (PMLB) can list an instrument that also sits on the event's timeline, with `INST.timeline` = that timeline. This happens twice, both in `201 Music` (`MUS_Beacontown_126_C (Nell)`, "Distance" [0, 35], boxes [0, 30) and [0, 25)). They read as "play while the parameter is in range" conditions on the timeline placement. S1 never does this: all 472 of its parameter-box instruments have `INST.timeline` = zero.
+- **What S2's events use that S1's don't** [LOCAL 2026-11-02, `packages/fmod_bank/tool/inventory.dart s2`, output in `data/evidence/s2survey/fmod_inventory_s2.txt`]:
+  - built-in DSP types 33 (channelmix in 1.09's FMOD_DSP_TYPE) on 6 Master Bank mixer buses (Ambience, Music Score, SFX Episode …);
+  - DSP 35 (objectpan) on 7 Ep205 crowd-walla events;
+  - DSP 36 (multiband EQ) on 15 events (e.g. `201/310_seaTempleExterior/SFX/sfx_temple_door_shut_1`);
+  - **timelocked multi instruments**: 197 uses in 150 events, e.g. `201/110_beaconTown/SFX/sfx_slime_bounce_1`.
+  - The runtime is FMOD 1.9.4 build 86084 (fmod64/fmodstudio64 version resources).
 - **Empty single instruments:** 168 WAIBs (156 in `Common.bank`) have the zero waveform GUID. In every S2 bank every WAV is referenced and WAV count == FSB5 samples, so these instruments carry no audio.
 
 ## Implementation

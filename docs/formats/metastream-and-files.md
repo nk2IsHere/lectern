@@ -64,7 +64,9 @@ From TTL `MetaInitialize.h`; every row was checked against real files [LOCAL].
 | tmap (S2) | TransitionMap |
 
 **Other formats:**
-- `t3fxpack`: a nested ZCTT container.
+- `t3fxpack`: a nested ZCTT container. **S2** (5 packs, `MC2_pc_Shaders{_mem,02..05}.t3fxpack`) [LOCAL, `_mem` and `02` inflated 2026-11-02]:
+  - The inflated stream starts with u32s `0x844ff3c8`, 157, the program count (86,439 in `_mem`), the shader count (35,320) and the header size (7,691,280), after which the shaders follow.
+  - Every shader is **DXBC Shader Model 5.0** (SHEX vs_5_0/ps_5_0). There is no D3D9 CTAB bytecode: S2's renderer is D3D11 (Minecraft2.exe imports d3d11.dll and no d3d9/d3dx/d3dcompiler).
 - `t3fxpreloadpack`: magic `D1 0A E1 87`.
 - `sfk`: magic `SFPK`.
 - `vpj`: XML. `log` / `txt`: plain text. `lua`: LEn.
@@ -105,5 +107,19 @@ An `EventStorage` (`.estore`) holds a named event log; old events are flushed to
 
 - **Primary plan:** harvest identifier-like strings from `GameApp.exe` / `Minecraft2.exe`, normalise them as above, and hash them.
 - **Reference:** TelltaleToolKit `data/versiondb/minecraft-story-mode-*.vdb.json` resolved 2,689/2,689 S1 class-table entries; S2 had 3 unknown types.
+- **S2 registry** (2026-11-02, s2survey) [LOCAL]:
+  - **What the files hold:** the class tables of all 61,326 winning S2 meta files list 370 classes, every one named. Per class and version: `data/evidence/s2survey/lua/s2_class_versions.json`.
+  - **How it was built:** `packages/telltale/tool/gen_meta_types.dart` was run on TTK's `minecraft-story-mode-season-2-2017.vdb.json` (prefix s2), giving 648 types. The versions it gets wrong or lacks were then taken from those class tables (`s2_pick.txt`; the generator patch is in `research/2026-11-02/s2survey/make_s2_registry.sh`). TTK's S2 vdb has wrong version CRCs for DlgLineCollection, DlgLine, LogicGroup::LogicItem and the Enlighten classes.
+  - **What then round-trips byte-exact:**
+    - chore 9,886/9,889;
+    - dlog 77/77, landb 770/770;
+    - scene 153/154;
+    - wbox, imap, skl, sprite, overlay, tmap, bgm, amap, estore, epage and soundeventbankmap, all files.
+  - **Still failing:**
+    - prop 4,444/4,734: the 290 failures carry `T3MaterialData`;
+    - `.enl`, `.probe`, `.dss`, `.llm`, `.bgh` and the preload packages: one codec each;
+    - three chores: `KeyframedValue<SoundEventName<2>>::Sample` and a `ParticleInverseKinematics`;
+    - `adv_prisonMaze.scene`: a `T3LightSceneInternalData` version.
+  - Run log: `data/evidence/s2survey/lua/s2_meta_check_full.txt`.
 
 See also [visual.md](visual.md) for mesh, texture, skeleton and animation layouts (including both compressed animation codecs), [narrative.md](narrative.md) for the class layouts of scene, prop, chore, dlog, landb and wbox, [audio.md](audio.md), and [lua-api.md](lua-api.md).

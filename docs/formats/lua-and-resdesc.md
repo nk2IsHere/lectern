@@ -23,6 +23,9 @@ What decrypting yields [LOCAL]:
   - **lua_Number is a 4-byte float** (the integral flag is 0).
 
   Standard 5.2 tools assume an 8-byte double, so they must be patched to read these files. TTK claims S1 uses Lua 5.1.2; that is wrong for this build.
+- **S2: all 322 winning scripts** have that same header. `packages/mcsm_lua` undumps and re-dumps every one byte for byte (`files 322 undumped 322 redump-exact 322 fails 0`), and unluac views come out for all 322. EngineTypes and MenuSyncFSOverrides are empty chunks (a bare RETURN). [LOCAL 2026-11-02, `research/2026-11-02/s2survey/lua_scan.dart`]
+- **How Minecraft2.exe holds Lua:** 5.2.3 (`$LuaVersion: Lua 5.2.3`) is statically linked into the x64 exe. So the 4-byte size_t in the chunk header means its undump is patched (INFERRED). The C runtime is MSVC 2015 x64/UCRT, so S1's traced number and text quirks (lua-runtime.md) need re-checking for S2.
+- **How the S2 exe registers its bindings:** every engine Lua function goes through one function (0x14015b5e0), called from small static-init stubs. A scan of those stubs lists 1,425 names with their C addresses (`data/evidence/s2survey/oracle/s2_lua_bindings.tsv`, `lua_bindings.py`); the same scan finds nothing in S1's 32-bit exe. [LOCAL]
 
 ## Resource descriptors (`_resdesc_50_*.lua`)
 

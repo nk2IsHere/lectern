@@ -186,6 +186,25 @@ Everything is in the default section; the debug and async sections are empty.
 - Added: u32 depth and u32 array size after height; i32 multisample after gamma; a [b]4-byte swizzle (identity) after type; [b]DCArray<Symbol> array frame names before toon regions.
 - Region headers gain a 6th field, slice pitch.
 
+**S2 headers, every texture** (all 6,284 winners, read by hand with the layout above; `research/2026-11-02/s2survey/tex_survey.dart`, output in `data/evidence/s2survey/tex_survey.txt`, `tex_odd.txt`) [LOCAL]:
+- Every file is mVersion 9, platform 2.
+- **Surface formats:**
+  - 0x42 DXT5: 3,021;
+  - 0x0A RGBA8: 2,228, mostly tiny colour placeholders, 34 MB in all;
+  - 0x40 DXT1: 993;
+  - 0x10 A8: 24, UI masks;
+  - 0x00 ARGB8: 14, 16×16 blocks and normal-gloss tiles;
+  - one file each: 0x09 RG8 (`smaa_area_lookup`), 0x0B R32 (`color_FFF`), 0x11 L8 (`smaa_search_lookup`) and **0x22 RGBA16F** (`tetrahedral_lookup`, a cube).
+  - **No BC4/BC5/BC6H/BC7.**
+- **Layouts** (the i32 after the surface format):
+  - 0 = 2D: 4,284;
+  - 1 = **cube**: 11, type 35 `adv_<scene>_module_lightprobe` (DXT1, 128² or 256²) and `tetrahedral_lookup`;
+  - 2 = **3D volume**: 3, type 36 `adv_<scene>_sv_{mq,lq}` (RGBA8, e.g. 100×32×56);
+  - 3 = **2D array**: 1,986, the 1,984 type-37 lightmap atlases of 3 slices, and `Gobo_Window` (2 slices).
+- **Types:** 15 standard 3,938 · 37 lightmap atlas 1,984 · 39 flat lightmap atlas 301 · 22 normal-gloss 29 · 3 normal map 14 · 35 cube probe 10 · 23 lookup 4 · 36 volume 3 · 8 detail 1.
+- **Size:** the lightmap atlases are 13.7 of the 14.3 GB of uncompressed texture data; 7 textures are 4096² (scene atlases, the wrist-rocket screen).
+- **Today:** the Dart codec stops at `T3Texture version 9 not supported (S1 v5 only)` (`telltale` codecs.dart). `research/2026-10-10/visual/tex_s2.py` reads the layout.
+
 **Surface formats seen:** 0x00 ARGB8 (stored **B,G,R,A**), 0x0A RGBA8 (R,G,B,A), 0x10 A8 (alpha only; 5 UI and alpha-tile masks; D3D9 samples D3DFMT_A8 as (0, 0, 0, a), so convert as **black** + alpha: ui_dialog_mouse, the PC choice buttons, is half-alpha black = dark gray in the game; tile_trackMinecartBlack), 0x11 L8 (luminance, 1 file; grey, opaque), 0x40 DXT1/BC1, 0x42 DXT5/BC3. [LOCAL: all 6,185 S1 textures]
 
 **Row pitch:** an uncompressed region's `pitch` can exceed width × bytes per pixel. `smaa_search_lookup` (L8, 66 × 33) has 68-byte rows, so `dataSize = pitch × height`. Drop the padding per row. [LOCAL]
