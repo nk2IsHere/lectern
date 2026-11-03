@@ -2,21 +2,19 @@
 //! probe SH vs the probe set output the exe's job wrote that frame
 //! (adv_caveWonders: P0 as loaded, P1 with every Moveable light's Enlighten
 //! Intensity set to 1).
-use mcsm_enlighten::enl::EnlightenData;
-use mcsm_enlighten::exe_tables::ShTable;
 use mcsm_enlighten::probes::{probe_input_list, solve_probes};
-use mcsm_enlighten::testdata::{enl, exe, ilb_from_dump, oracle};
+use mcsm_enlighten::testdata::{ilb_from_dump, oracle, slice};
 
 #[test]
 fn cavewonders_probes_match_oracle() {
-    let (Some(f), Some(x)) = (enl("adv_caveWonders"), exe()) else {
+    let Some(sl) = slice("adv_caveWonders") else {
         return;
     };
     let Some(_) = oracle("P0", "prb_f1_0.bin") else {
         return;
     };
-    let e = EnlightenData::parse(&f).unwrap();
-    let sh = ShTable::from_exe(&x).unwrap();
+    let e = sl.data;
+    let sh = sl.sh;
     for (run, fr) in [("P0", 1), ("P0", 2), ("P1", 1), ("P1", 2), ("P1", 3)] {
         let Some(want) = oracle(run, &format!("prb_f{fr}_0.bin")) else {
             continue;

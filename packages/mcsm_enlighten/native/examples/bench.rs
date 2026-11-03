@@ -4,11 +4,9 @@
 //! and default materials (albedo 0.75^2.2 everywhere, as
 //! RenderEnlightenSystem sets). It ends with a hash of every output byte of
 //! every frame, so a speed change can show that it keeps the frames.
-use mcsm_enlighten::enl::EnlightenData;
-use mcsm_enlighten::exe_tables::DirTable;
 use mcsm_enlighten::input::{Light, LitLight, Materials};
 use mcsm_enlighten::scene::{Scene, SystemFrame};
-use mcsm_enlighten::testdata::{enl, exe};
+use mcsm_enlighten::testdata::slice;
 use std::time::Instant;
 
 fn main() {
@@ -16,11 +14,8 @@ fn main() {
     let scene = a.get(1).map(String::as_str).unwrap_or("adv_rivalTown");
     let frames: usize = a.get(2).and_then(|s| s.parse().ok()).unwrap_or(200);
     let threads: usize = a.get(3).and_then(|s| s.parse().ok()).unwrap_or(1);
-    let mut sc = Scene::with_threads(
-        EnlightenData::parse(&enl(scene).unwrap()).unwrap(),
-        DirTable::from_exe(&exe().unwrap()).unwrap(),
-        threads,
-    );
+    let sl = slice(scene).unwrap();
+    let mut sc = Scene::with_threads(sl.data, sl.dirs, threads);
     let sun = Light::Directional {
         dir: [-0.5143, -0.569, -0.6417],
         colour: [1.2, 0.9747, 0.6878, 1.0],
@@ -60,7 +55,7 @@ fn main() {
         sc.solve_jobs();
         times.push((t1.as_secs_f64() * 1e3, t.elapsed().as_secs_f64() * 1e3));
         for st in &sc.state {
-            for &b in &st.output {
+            for &b in st.output() {
                 hash = (hash ^ b as u64).wrapping_mul(0x100_0000_01b3);
             }
         }

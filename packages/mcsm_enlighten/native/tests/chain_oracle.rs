@@ -3,11 +3,9 @@
 //! Intensity went 1 → 0.5 (the oracle's lights, visibility and materials
 //! fed in), compared with the oracle's output textures frame by frame: the
 //! bounce converges over ~5 frames in both.
-use mcsm_enlighten::enl::EnlightenData;
-use mcsm_enlighten::exe_tables::DirTable;
 use mcsm_enlighten::input::{falloff_table, Light, LitLight, Materials};
 use mcsm_enlighten::scene::{Scene, SystemFrame};
-use mcsm_enlighten::testdata::{enl, exe, oracle};
+use mcsm_enlighten::testdata::{oracle, slice};
 use mcsm_enlighten::vis::{directional_visibility, VisCache};
 mod common;
 
@@ -34,16 +32,13 @@ fn decode(b: &[u8]) -> Vec<[f32; 3]> {
 }
 
 fn chain(own_visibility: bool) {
-    let (Some(f), Some(x)) = (enl("adv_rivalTown"), exe()) else {
+    let Some(sl) = slice("adv_rivalTown") else {
         return;
     };
     let Some(_) = oracle("B", "light_f8_0_0.bin") else {
         return;
     };
-    let mut sc = Scene::new(
-        EnlightenData::parse(&f).unwrap(),
-        DirTable::from_exe(&x).unwrap(),
-    );
+    let mut sc = Scene::new(sl.data, sl.dirs);
     for k in 0..3 {
         sc.state[k].bounce = floats(&oracle("A", &format!("bb_f2_{k}.bin")).unwrap()[0x20..]);
         sc.ilbs[k].entries = floats(&oracle("A", &format!("ilb_f2_{k}.bin")).unwrap()[0x20..]);
@@ -109,7 +104,7 @@ fn chain(own_visibility: bool) {
                 println!("B f{fr} sys{k}: oracle job unfinished at dump time, skipped");
                 continue;
             }
-            let ours = &sc.state[k].output;
+            let ours = sc.state[k].output();
             let (bad, worst) = common::rgbm_compare(&ours[..n], &want[..n], 3.0);
             let (dd, dm) = common::byte_compare(&ours[n..], &want[n..]);
             let (da, wa) = (decode(&ours[..n]), decode(&want[..n]));

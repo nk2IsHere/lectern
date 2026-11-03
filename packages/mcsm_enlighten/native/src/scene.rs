@@ -14,8 +14,11 @@ pub struct SystemState {
     pub incident: Vec<[f32; 4]>,
     pub bounce: Vec<[f32; 4]>,
     /// The EnlightenTexture's two slices (irradiance, directional), RGBA8,
-    /// width × height each.
-    pub output: Vec<u8>,
+    /// width × height each, twice: frame n solves into `outputs[n & 1]`, so
+    /// the look can upload the last frame's while the next one solves.
+    pub outputs: [Vec<u8>; 2],
+    /// The buffer the last solve wrote.
+    pub cur: usize,
     scratch: Scratch,
 }
 
@@ -39,6 +42,8 @@ pub struct Scene {
     /// The worker threads the jobs run on, as the exe runs them on its job
     /// threads; None runs everything on the calling thread.
     pool: Option<rayon::ThreadPool>,
+    /// Frames run so far; frame n writes output buffer n & 1.
+    pub frames: u64,
 }
 
 /// One system's input job: its data, state, input lighting buffer and frame.
@@ -53,9 +58,15 @@ impl SystemState {
         SystemState {
             incident: vec![[0.0; 4]; s.iw.clusters()],
             bounce: vec![[0.0; 4]; s.iw.clusters()],
-            output: vec![0; 2 * w * h * 4],
+            outputs: [vec![0; 2 * w * h * 4], vec![0; 2 * w * h * 4]],
+            cur: 1,
             scratch: Scratch::with_threads(threads),
         }
+    }
+
+    /// The last frame's output (both slices).
+    pub fn output(&self) -> &[u8] {
+        &self.outputs[self.cur]
     }
 }
 
@@ -97,6 +108,7 @@ impl Scene {
             params: SolveParams::default(),
             bounce_scale: 0.9,
             pool,
+            frames: 0,
         }
     }
 
@@ -144,11 +156,14 @@ impl Scene {
         use rayon::prelude::*;
         let refs: Vec<&InputLighting> = self.ilbs.iter().collect();
         let (dirs, params, par) = (&self.dirs, self.params, self.pool.is_some());
+        let cur = (self.frames & 1) as usize;
         let job = |(s, st): (&SystemData, &mut SystemState)| {
             let w = s.core.width() as usize;
             let h = s.core.height() as usize;
-            st.output.fill(0);
-            let (irr, dir) = st.output.split_at_mut(w * h * 4);
+            st.cur = cur;
+            let out = &mut st.outputs[cur];
+            out.fill(0);
+            let (irr, dir) = out.split_at_mut(w * h * 4);
             let list = input_list(&s.core, &refs);
             if solve(&s.core, &list, dirs, params, &mut st.scratch, irr, dir, w).is_ok() {
                 resample_bounce_in(&s.core, irr, 4 * w, params.scale, &mut st.bounce, par);
@@ -168,5 +183,80 @@ impl Scene {
     pub fn frame(&mut self, frames: &[SystemFrame]) {
         self.input_jobs(frames);
         self.solve_jobs();
+        self.frames += 1;
+    }
+}
+
+fn put_floats(out: &mut Vec<u8>, v: &[[f32; 4]]) {
+    for e in v {
+        for x in e {
+            out.extend_from_slice(&x.to_le_bytes());
+        }
+    }
+}
+
+fn get_floats(b: &[u8], at: &mut usize, v: &mut [[f32; 4]]) -> Option<()> {
+    let n = 16 * v.len();
+    let src = b.get(*at..*at + n)?;
+    for (e, c) in v.iter_mut().zip(src.chunks_exact(16)) {
+        for (k, x) in e.iter_mut().enumerate() {
+            *x = f32::from_le_bytes(c[4 * k..4 * k + 4].try_into().unwrap());
+        }
+    }
+    *at += n;
+    Some(())
+}
+
+impl Scene {
+    /// The state a frame carries into the next (formats/s2/enlighten.md
+    /// "The per-frame maths"): each system's bounce buffer, which the next
+    /// input lighting adds back, its input lighting buffer, whose lane 3 is
+    /// the change since the last frame, and the last output, which the look
+    /// shows until the next solve. The solver's persistent data feeds only
+    /// an early-out the job disables, and the incident lighting is rebuilt
+    /// from the lights every frame, so nothing else carries over.
+    pub fn save_state(&self, out: &mut Vec<u8>) {
+        out.clear();
+        out.extend_from_slice(b"ENLS");
+        out.extend_from_slice(&1u32.to_le_bytes());
+        out.extend_from_slice(&self.frames.to_le_bytes());
+        out.extend_from_slice(&(self.state.len() as u32).to_le_bytes());
+        for (st, ilb) in self.state.iter().zip(&self.ilbs) {
+            out.push(st.cur as u8);
+            put_floats(out, &st.bounce);
+            put_floats(out, &ilb.entries);
+            out.extend_from_slice(st.output());
+        }
+    }
+
+    /// Restores [save_state]'s bytes; false (and the state unchanged) when
+    /// they don't fit this scene.
+    pub fn load_state(&mut self, b: &[u8]) -> bool {
+        let fits = (|| -> Option<()> {
+            let mut at = 20;
+            (b.get(..4)? == b"ENLS").then_some(())?;
+            (u32::from_le_bytes(b.get(4..8)?.try_into().ok()?) == 1).then_some(())?;
+            let n = u32::from_le_bytes(b.get(16..20)?.try_into().ok()?) as usize;
+            (n == self.state.len()).then_some(())?;
+            for (st, ilb) in self.state.iter().zip(&self.ilbs) {
+                at += 1 + 16 * (st.bounce.len() + ilb.entries.len()) + st.outputs[0].len();
+            }
+            (at == b.len()).then_some(())
+        })();
+        if fits.is_none() {
+            return false;
+        }
+        self.frames = u64::from_le_bytes(b[8..16].try_into().unwrap());
+        let mut at = 20;
+        for (st, ilb) in self.state.iter_mut().zip(self.ilbs.iter_mut()) {
+            st.cur = (b[at] & 1) as usize;
+            at += 1;
+            get_floats(b, &mut at, &mut st.bounce);
+            get_floats(b, &mut at, &mut ilb.entries);
+            let n = st.outputs[0].len();
+            st.outputs[st.cur].copy_from_slice(&b[at..at + n]);
+            at += n;
+        }
+        true
     }
 }

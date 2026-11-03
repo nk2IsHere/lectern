@@ -5,49 +5,21 @@ library;
 
 import 'dart:ffi' as ffi;
 
-/// `EnlLight` (native/src/ffi.rs).
-final class NativeEnlLight extends ffi.Struct {
-  @ffi.Uint32()
-  external int kind;
-  @ffi.Uint32()
-  external int shadowed;
-  @ffi.Array(3)
-  external ffi.Array<ffi.Float> posOrDir;
-  @ffi.Array(4)
-  external ffi.Array<ffi.Float> colour;
-  @ffi.Float()
-  external double r0;
-  @ffi.Float()
-  external double radius;
-  @ffi.Float()
-  external double falloffExponent;
-  @ffi.Array(3)
-  external ffi.Array<ffi.Float> spotDir;
-  @ffi.Float()
-  external double outer;
-  @ffi.Float()
-  external double inner;
-}
+/// `EnlLight` (native/src/runtime.rs): 17 four-byte words, written through
+/// typed views (lib/mcsm_enlighten.dart) so filling it allocates nothing.
+const lightWords = 17;
 
 @ffi.Native<
-  ffi.Pointer<ffi.Void> Function(
-    ffi.Pointer<ffi.Uint8>,
-    ffi.Size,
-    ffi.Pointer<ffi.Uint8>,
-    ffi.Uint32,
-  )
->(symbol: 'mcsm_enl_scene_new')
-external ffi.Pointer<ffi.Void> sceneNew(
-  ffi.Pointer<ffi.Uint8> enl,
+  ffi.Pointer<ffi.Void> Function(ffi.Pointer<ffi.Uint8>, ffi.Size, ffi.Uint32)
+>(symbol: 'mcsm_enl_open')
+external ffi.Pointer<ffi.Void> open(
+  ffi.Pointer<ffi.Uint8> path,
   int len,
-  ffi.Pointer<ffi.Uint8> dirs,
   int threads,
 );
 
-@ffi.Native<ffi.Void Function(ffi.Pointer<ffi.Void>)>(
-  symbol: 'mcsm_enl_scene_free',
-)
-external void sceneFree(ffi.Pointer<ffi.Void> s);
+@ffi.Native<ffi.Void Function(ffi.Pointer<ffi.Void>)>(symbol: 'mcsm_enl_free')
+external void free(ffi.Pointer<ffi.Void> s);
 
 @ffi.Native<ffi.Uint32 Function(ffi.Pointer<ffi.Void>)>(
   symbol: 'mcsm_enl_system_count',
@@ -64,17 +36,11 @@ external void systemInfo(
 );
 
 @ffi.Native<
-  ffi.Void Function(
-    ffi.Pointer<ffi.Void>,
-    ffi.Uint32,
-    ffi.Pointer<NativeEnlLight>,
-    ffi.Uint32,
-  )
+  ffi.Void Function(ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Uint32>, ffi.Uint32)
 >(symbol: 'mcsm_enl_set_lights')
 external void setLights(
   ffi.Pointer<ffi.Void> s,
-  int i,
-  ffi.Pointer<NativeEnlLight> lights,
+  ffi.Pointer<ffi.Uint32> lights,
   int n,
 );
 
@@ -93,19 +59,35 @@ external void setMaterials(
   ffi.Pointer<ffi.Uint8> emissive,
 );
 
-@ffi.Native<ffi.Void Function(ffi.Pointer<ffi.Void>)>(symbol: 'mcsm_enl_frame')
-external void frame(ffi.Pointer<ffi.Void> s);
+@ffi.Native<ffi.Void Function(ffi.Pointer<ffi.Void>)>(symbol: 'mcsm_enl_begin')
+external void begin(ffi.Pointer<ffi.Void> s);
 
-@ffi.Native<ffi.Pointer<ffi.Uint8> Function(ffi.Pointer<ffi.Void>, ffi.Uint32)>(
-  symbol: 'mcsm_enl_output',
-)
-external ffi.Pointer<ffi.Uint8> output(ffi.Pointer<ffi.Void> s, int i);
+@ffi.Native<ffi.Uint64 Function(ffi.Pointer<ffi.Void>)>(symbol: 'mcsm_enl_wait')
+external int wait(ffi.Pointer<ffi.Void> s);
 
 @ffi.Native<
-  ffi.Bool Function(ffi.Pointer<ffi.Uint8>, ffi.Size, ffi.Pointer<ffi.Uint8>)
->(symbol: 'mcsm_enl_dir_table_from_exe')
-external bool dirTableFromExe(
-  ffi.Pointer<ffi.Uint8> exe,
-  int len,
+  ffi.Pointer<ffi.Uint8> Function(ffi.Pointer<ffi.Void>, ffi.Uint32, ffi.Uint32)
+>(symbol: 'mcsm_enl_output')
+external ffi.Pointer<ffi.Uint8> output(
+  ffi.Pointer<ffi.Void> s,
+  int i,
+  int which,
+);
+
+@ffi.Native<
+  ffi.Size Function(ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Uint8>, ffi.Size)
+>(symbol: 'mcsm_enl_state_save')
+external int stateSave(
+  ffi.Pointer<ffi.Void> s,
   ffi.Pointer<ffi.Uint8> out,
+  int cap,
+);
+
+@ffi.Native<
+  ffi.Bool Function(ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Uint8>, ffi.Size)
+>(symbol: 'mcsm_enl_state_load')
+external bool stateLoad(
+  ffi.Pointer<ffi.Void> s,
+  ffi.Pointer<ffi.Uint8> b,
+  int len,
 );

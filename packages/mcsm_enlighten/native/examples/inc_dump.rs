@@ -1,10 +1,9 @@
 //! inc_dump <run> <frame> <sys> <out>: our incident lighting from the oracle's lights (f32 RGBA per cluster).
-use mcsm_enlighten::enl::EnlightenData;
 use mcsm_enlighten::input::{direct_input_lighting, falloff_table, Light, LitLight};
-use mcsm_enlighten::testdata::{enl, oracle};
+use mcsm_enlighten::testdata::{oracle, slice};
 fn main() {
     let a: Vec<String> = std::env::args().collect();
-    let e = EnlightenData::parse(&enl("adv_rivalTown").unwrap()).unwrap();
+    let e = slice("adv_rivalTown").unwrap().data;
     let k: usize = a[3].parse().unwrap();
     let s = &e.systems[k];
     let mut lights = Vec::new();

@@ -1,8 +1,7 @@
 //! The bounce stage: the oracle's output texture of frame N → our bounce
 //! buffer vs the oracle's bounce buffer dumped at frame N+1's start.
 use mcsm_enlighten::bounce::resample_bounce;
-use mcsm_enlighten::enl::EnlightenData;
-use mcsm_enlighten::testdata::{enl, oracle};
+use mcsm_enlighten::testdata::{oracle, slice};
 
 fn floats(b: &[u8]) -> Vec<[f32; 4]> {
     b.chunks_exact(16)
@@ -14,13 +13,13 @@ fn floats(b: &[u8]) -> Vec<[f32; 4]> {
 
 #[test]
 fn rivaltown_bounce_matches_oracle() {
-    let Some(f) = enl("adv_rivalTown") else {
+    let Some(sl) = slice("adv_rivalTown") else {
         return;
     };
     let Some(_) = oracle("B", "bb_f1_0.bin") else {
         return;
     };
-    let e = EnlightenData::parse(&f).unwrap();
+    let e = sl.data;
     for (run, fr) in [("A", 1), ("B", 1), ("B", 2), ("B", 3), ("B", 8), ("C", 1)] {
         for (k, s) in e.systems.iter().enumerate() {
             let w = s.core.width() as usize;

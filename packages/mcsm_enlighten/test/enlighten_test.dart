@@ -4,44 +4,87 @@ import 'package:mcsm_enlighten/mcsm_enlighten.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
-/// Needs the extracted .enl files under the data dir and Minecraft2.exe
-/// ($MCSM_S2_EXE, else s2/ beside the data dir; never in git); skips
-/// without them.
+/// The first slice holding [scene]'s Enlighten data: $MCSM_ENL_SLICES
+/// (':'-separated directories of slices), else the live S2 slices.
+String? sceneDir(String scene) {
+  final roots =
+      Platform.environment['MCSM_ENL_SLICES']?.split(':') ??
+      [convertedSlicesDir('s2')];
+  for (final r in roots) {
+    final d = Directory(r);
+    if (!d.existsSync()) continue;
+    final slices = d.listSync().whereType<Directory>().toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+    for (final s in slices) {
+      final e = '${s.path}/enlighten/$scene';
+      if (File('$e/manifest.json').existsSync()) return e;
+    }
+  }
+  return null;
+}
+
+void sun(EnlightenScene s, [double scale = 1]) => s
+  ..clearLights()
+  ..addDirectional(
+    -0.5143,
+    -0.569,
+    -0.6417,
+    1.2 * scale,
+    0.9747 * scale,
+    0.6878 * scale,
+    shadowed: true,
+  )
+  ..commitLights();
+
+/// Needs a slice with adv_rivalTown's Enlighten data; skips without one.
 void main() {
-  final enl = File(mcsmPath('s2enl/adv_rivalTown.enl'));
-  final exe = File(
-    Platform.environment['MCSM_S2_EXE'] ??
-        '${Directory(mcsmData()).parent.path}/s2/Minecraft2.exe',
-  );
-  test(
-    'rivalTown lights up',
-    () {
-      final dirs = EnlightenScene.dirTableFromExe(exe.readAsBytesSync())!;
-      final s = EnlightenScene.load(enl.readAsBytesSync(), dirs)!;
-      expect(s.systemCount, 3);
-      expect(s.system(2).width, 392);
+  final dir = sceneDir('adv_rivalTown');
+  final skip = dir == null ? 'needs a slice with adv_rivalTown' : false;
+
+  test('rivalTown lights up from its slice', () {
+    final s = EnlightenScene.open(dir!, threads: 2)!;
+    expect(s.systems, hasLength(3));
+    expect(s.systems[2].width, 392);
+    expect(s.systems[2].name, 0x18ed7c11783b4e46);
+    sun(s);
+    for (var f = 0; f < 6; f++) {
+      s.begin();
+    }
+    expect(s.wait(), 6);
+    final out = s.output(2);
+    var lit = 0;
+    for (var i = 0; i < out.length ~/ 2; i += 4) {
+      if (out[i] | out[i + 1] | out[i + 2] != 0) lit++;
+    }
+    expect(lit, greaterThan(50000));
+    s.dispose();
+  }, skip: skip);
+
+  test('a restored state continues as the run it came from', () {
+    final a = EnlightenScene.open(dir!, threads: 2)!;
+    final b = EnlightenScene.open(dir, threads: 1)!;
+    sun(a);
+    for (var f = 0; f < 4; f++) {
+      a.begin();
+    }
+    a.wait();
+    expect(b.loadState(a.saveState()), isTrue);
+    expect(b.frames, 4);
+    // The light changes after the restore: both runs must follow it alike.
+    sun(a, 0.5);
+    sun(b, 0.5);
+    for (var f = 0; f < 5; f++) {
+      a
+        ..begin()
+        ..wait();
+      b
+        ..begin()
+        ..wait();
       for (var i = 0; i < 3; i++) {
-        s.setLights(i, [
-          const EnlightenLight.directional(
-            [-0.5143, -0.569, -0.6417],
-            [1.2, 0.9747, 0.6878, 1.0],
-            shadowed: true,
-          ),
-        ]);
+        expect(b.output(i), a.output(i), reason: 'frame $f system $i');
       }
-      for (var f = 0; f < 6; f++) {
-        s.frame();
-      }
-      final out = s.output(2);
-      final lit = [
-        for (var i = 0; i < out.length ~/ 2; i += 4)
-          out[i] | out[i + 1] | out[i + 2],
-      ].where((v) => v != 0).length;
-      expect(lit, greaterThan(50000));
-      s.dispose();
-    },
-    skip: enl.existsSync() && exe.existsSync()
-        ? false
-        : 'needs the .enl files and Minecraft2.exe',
-  );
+    }
+    a.dispose();
+    b.dispose();
+  }, skip: skip);
 }

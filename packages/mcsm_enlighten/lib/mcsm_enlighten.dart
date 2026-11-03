@@ -1,151 +1,260 @@
 /// Season 2's Enlighten real-time GI (formats/s2/enlighten.md) through
-/// the package's Rust library: a scene's systems built from its `.enl`
-/// file, lit each frame by the lights the exe gathers, solved into each
-/// system's two-slice RGBM texture (irradiance, directional; range 8).
+/// the package's Rust library: a scene's systems opened from a slice's
+/// `enlighten/<scene>/` directory, lit each frame by the lights the exe
+/// gathers, solved off the calling thread into each system's two-slice RGBM
+/// texture (irradiance, directional; range 8).
 library;
 
+import 'dart:convert';
 import 'dart:ffi' as ffi;
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
 import 'src/native.dart' as n;
 
-/// One system's output size.
+/// One system: the name Symbol meshes give in their `Render Scene
+/// Enlighten Data`, its output size and cluster count.
 class EnlightenSystemInfo {
-  const EnlightenSystemInfo(this.width, this.height, this.clusters);
+  const EnlightenSystemInfo(this.name, this.width, this.height, this.clusters);
+  final int name;
   final int width;
   final int height;
   final int clusters;
 }
 
-/// A light as the input job takes it: a point light (position, inner
-/// radius, radius, `EnvLight - Distance Falloff`), a spot (also direction
-/// and full outer/inner cone angles in radians) or a directional one
-/// (direction as stored, pointing away from the light; [shadowed] lights get
-/// their per-cluster visibility from the precomputed data). Colours are
-/// linear (intensity × Enlighten intensity × colour^2.2, w = 1).
-class EnlightenLight {
-  const EnlightenLight.point(
-    this.position,
-    this.colour, {
-    this.innerRadius = 0,
-    required this.radius,
-    this.falloffExponent = 2,
-  }) : kind = 1,
-       shadowed = false,
-       spotDirection = const [0, 0, 0],
-       outerAngle = 0,
-       innerAngle = 0;
-  const EnlightenLight.spot(
-    this.position,
-    this.spotDirection,
-    this.colour, {
-    this.innerRadius = 0,
-    required this.radius,
-    required this.outerAngle,
-    required this.innerAngle,
-    this.falloffExponent = 2,
-  }) : kind = 0,
-       shadowed = false;
-  const EnlightenLight.directional(
-    this.position,
-    this.colour, {
-    this.shadowed = false,
-  }) : kind = 2,
-       innerRadius = 0,
-       radius = 0,
-       falloffExponent = 0,
-       spotDirection = const [0, 0, 0],
-       outerAngle = 0,
-       innerAngle = 0;
-
-  /// 0 spot, 1 point, 2 directional (the SDK's light types).
-  final int kind;
-  final List<double> position;
-  final List<double> colour;
-  final double innerRadius;
-  final double radius;
-  final double falloffExponent;
-  final bool shadowed;
-  final List<double> spotDirection;
-  final double outerAngle;
-  final double innerAngle;
-}
-
-/// A scene's Enlighten systems and their per-frame state.
+/// A scene's Enlighten systems and their per-frame state. Each frame:
+/// [clearLights], the `add…` calls, [commitLights], then [begin], which
+/// returns at once while the jobs run on the library's threads; [wait]
+/// before reading [output] or handing over the next inputs. Nothing here
+/// allocates per frame.
 class EnlightenScene {
-  EnlightenScene._(this._p);
-
-  final ffi.Pointer<ffi.Void> _p;
-
-  /// Copies the solver's direction table out of Minecraft2.exe's bytes
-  /// (the slicer stores it; it never goes into git).
-  static Uint8List? dirTableFromExe(Uint8List exe) => using((a) {
-    final e = a<ffi.Uint8>(exe.length)..asTypedList(exe.length).setAll(0, exe);
-    final out = a<ffi.Uint8>(4096);
-    return n.dirTableFromExe(e, exe.length, out)
-        ? Uint8List.fromList(out.asTypedList(4096))
-        : null;
-  });
-
-  /// Loads a scene from its `.enl` bytes and the direction table; null if
-  /// the file doesn't load. [threads] worker threads run the jobs (1: the
-  /// calling thread only); the output is the same bits either way.
-  static EnlightenScene? load(
-    Uint8List enl,
-    Uint8List dirTable, {
-    int threads = 1,
-  }) => using((a) {
-    final e = a<ffi.Uint8>(enl.length)..asTypedList(enl.length).setAll(0, enl);
-    final d = a<ffi.Uint8>(4096)..asTypedList(4096).setAll(0, dirTable);
-    final p = n.sceneNew(e, enl.length, d, threads);
-    return p == ffi.nullptr ? null : EnlightenScene._(p);
-  });
-
-  int get systemCount => n.systemCount(_p);
-
-  EnlightenSystemInfo system(int i) => using((a) {
-    final o = a<ffi.Uint32>(3);
-    n.systemInfo(_p, i, o);
-    return EnlightenSystemInfo(o[0], o[1], o[2]);
-  });
-
-  void setLights(int system, List<EnlightenLight> lights) => using((a) {
-    final p = a<n.NativeEnlLight>(lights.isEmpty ? 1 : lights.length);
-    for (var i = 0; i < lights.length; i++) {
-      final l = lights[i];
-      final d = p[i];
-      d.kind = l.kind;
-      d.shadowed = l.shadowed ? 1 : 0;
-      for (var k = 0; k < 3; k++) {
-        d.posOrDir[k] = l.position[k];
-      }
-      for (var k = 0; k < 4; k++) {
-        d.colour[k] = l.colour[k];
-      }
-      d.r0 = l.innerRadius;
-      d.radius = l.radius;
-      d.falloffExponent = l.falloffExponent;
-      for (var k = 0; k < 3; k++) {
-        d.spotDir[k] = l.spotDirection[k];
-      }
-      d.outer = l.outerAngle;
-      d.inner = l.innerAngle;
-    }
-    n.setLights(_p, system, p, lights.length);
-  });
-
-  /// Runs one frame: every system's input lighting, then its solve and
-  /// bounce.
-  void frame() => n.frame(_p);
-
-  /// System [i]'s output (irradiance slice, then directional slice; RGBA8),
-  /// a view valid until the next [frame].
-  Uint8List output(int i) {
-    final s = system(i);
-    return n.output(_p, i).asTypedList(2 * s.width * s.height * 4);
+  EnlightenScene._(this._p, this.systems) {
+    _grow(16);
+    _views = [
+      for (var i = 0; i < systems.length; i++)
+        [
+          for (var b = 0; b < 2; b++)
+            n
+                .output(_p, i, b)
+                .asTypedList(2 * systems[i].width * systems[i].height * 4),
+        ],
+    ];
   }
 
-  void dispose() => n.sceneFree(_p);
+  final ffi.Pointer<ffi.Void> _p;
+  final List<EnlightenSystemInfo> systems;
+  late List<List<Uint8List>> _views;
+  ffi.Pointer<ffi.Uint32> _lights = ffi.nullptr;
+  late Uint32List _u32;
+  late Float32List _f32;
+  int _cap = 0;
+  int _count = 0;
+  int _frames = 0;
+  bool _disposed = false;
+
+  /// Opens a scene's Enlighten directory in a slice
+  /// (`<slice>/enlighten/<scene stem>`) with [threads] workers for the jobs
+  /// (2 or more keep a big scene's update within its 4 ms budget); null if
+  /// it doesn't load.
+  static EnlightenScene? open(String dir, {int threads = 2}) {
+    final List<EnlightenSystemInfo> systems;
+    try {
+      final m =
+          jsonDecode(File('$dir/manifest.json').readAsStringSync())
+              as Map<String, Object?>;
+      systems = [
+        for (final s in (m['systems'] as List).cast<Map<String, Object?>>())
+          EnlightenSystemInfo(
+            _hex64(s['name'] as String),
+            s['width'] as int,
+            s['height'] as int,
+            s['clusters'] as int,
+          ),
+      ];
+    } on Object {
+      return null;
+    }
+    final p = using((a) {
+      final b = utf8.encode(dir);
+      final c = a<ffi.Uint8>(b.length)..asTypedList(b.length).setAll(0, b);
+      return n.open(c, b.length, threads);
+    });
+    if (p == ffi.nullptr) return null;
+    if (n.systemCount(p) != systems.length) {
+      n.free(p);
+      return null;
+    }
+    return EnlightenScene._(p, systems);
+  }
+
+  static int _hex64(String h) =>
+      (int.parse(h.substring(0, 8), radix: 16) << 32) |
+      int.parse(h.substring(8), radix: 16);
+
+  void _grow(int cap) {
+    final p = malloc<ffi.Uint32>(cap * n.lightWords);
+    final u = p.asTypedList(cap * n.lightWords)
+      ..fillRange(0, cap * n.lightWords, 0);
+    if (_lights != ffi.nullptr) {
+      u.setAll(0, _u32);
+      malloc.free(_lights);
+    }
+    _lights = p;
+    _u32 = u;
+    _f32 = p.cast<ffi.Float>().asTypedList(cap * n.lightWords);
+    _cap = cap;
+  }
+
+  int _slot(int kind) {
+    if (_count == _cap) _grow(_cap * 2);
+    final o = _count++ * n.lightWords;
+    _u32.fillRange(o, o + n.lightWords, 0);
+    _u32[o] = kind;
+    return o;
+  }
+
+  void clearLights() => _count = 0;
+
+  /// A point light (SDK type 1): position, linear colour (intensity ×
+  /// Enlighten intensity × colour^2.2), radius and `EnvLight - Distance
+  /// Falloff`.
+  void addPoint(
+    double x,
+    double y,
+    double z,
+    double r,
+    double g,
+    double b, {
+    double innerRadius = 0,
+    required double radius,
+    double falloff = 2,
+  }) {
+    final o = _slot(1);
+    _put(o, x, y, z, r, g, b, innerRadius, radius, falloff);
+  }
+
+  /// A spot (SDK type 0): also its direction and full outer and inner cone
+  /// angles in radians.
+  void addSpot(
+    double x,
+    double y,
+    double z,
+    double dx,
+    double dy,
+    double dz,
+    double r,
+    double g,
+    double b, {
+    double innerRadius = 0,
+    required double radius,
+    required double outerAngle,
+    required double innerAngle,
+    double falloff = 2,
+  }) {
+    final o = _slot(0);
+    _put(o, x, y, z, r, g, b, innerRadius, radius, falloff);
+    _f32[o + 12] = dx;
+    _f32[o + 13] = dy;
+    _f32[o + 14] = dz;
+    _f32[o + 15] = outerAngle;
+    _f32[o + 16] = innerAngle;
+  }
+
+  /// A directional light (SDK type 2): the direction pointing away from the
+  /// light; a [shadowed] one gets its per-cluster visibility from the
+  /// precomputed data.
+  void addDirectional(
+    double dx,
+    double dy,
+    double dz,
+    double r,
+    double g,
+    double b, {
+    bool shadowed = false,
+  }) {
+    final o = _slot(2);
+    _u32[o + 1] = shadowed ? 1 : 0;
+    _put(o, dx, dy, dz, r, g, b, 0, 0, 0);
+  }
+
+  void _put(
+    int o,
+    double x,
+    double y,
+    double z,
+    double r,
+    double g,
+    double b,
+    double r0,
+    double radius,
+    double falloff,
+  ) {
+    _f32[o + 2] = x;
+    _f32[o + 3] = y;
+    _f32[o + 4] = z;
+    _f32[o + 5] = r;
+    _f32[o + 6] = g;
+    _f32[o + 7] = b;
+    _f32[o + 8] = 1;
+    _f32[o + 9] = r0;
+    _f32[o + 10] = radius;
+    _f32[o + 11] = falloff;
+  }
+
+  int get lightCount => _count;
+
+  /// Hands the added lights to the next frames (waits for a running frame).
+  void commitLights() => n.setLights(_p, _lights, _count);
+
+  /// Replaces system [i]'s material buffers (per cluster: albedo RGBA8,
+  /// emissive 4 × f16).
+  void setMaterials(int i, Uint8List albedo, Uint8List emissive) => using((a) {
+    final al = a<ffi.Uint8>(albedo.length)
+      ..asTypedList(albedo.length).setAll(0, albedo);
+    final em = a<ffi.Uint8>(emissive.length)
+      ..asTypedList(emissive.length).setAll(0, emissive);
+    n.setMaterials(_p, i, al, em);
+  });
+
+  /// Starts a frame on the library's threads and returns.
+  void begin() => n.begin(_p);
+
+  /// Waits for the frame begun last; returns the number of frames run.
+  int wait() => _frames = n.wait(_p);
+
+  /// Frames run, as of the last [wait].
+  int get frames => _frames;
+
+  /// System [i]'s output of the last frame [wait] saw (irradiance slice,
+  /// then directional slice; RGBA8, width × height each): a view of the
+  /// library's buffer, valid until the frame after the next begins.
+  Uint8List output(int i) => _views[i][(_frames - 1) & 1];
+
+  /// The state a snapshot keeps (formats/s2/enlighten.md "The per-frame
+  /// maths"): each system's bounce, input lighting and last output.
+  Uint8List saveState() {
+    final len = n.stateSave(_p, ffi.nullptr, 0);
+    return using((a) {
+      final b = a<ffi.Uint8>(len);
+      n.stateSave(_p, b, len);
+      return Uint8List.fromList(b.asTypedList(len));
+    });
+  }
+
+  /// Restores [saveState]'s bytes; false when they don't fit this scene.
+  bool loadState(Uint8List s) => using((a) {
+    final b = a<ffi.Uint8>(s.length)..asTypedList(s.length).setAll(0, s);
+    final ok = n.stateLoad(_p, b, s.length);
+    if (ok) wait();
+    return ok;
+  });
+
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    n.free(_p);
+    malloc.free(_lights);
+  }
 }

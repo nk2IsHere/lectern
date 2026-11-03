@@ -1,13 +1,11 @@
 //! solve_dump <run> <frame> <out-dir>: solves adv_rivalTown from the oracle's
 //! input lighting dumps of <run>/<frame> and writes out_<k>.bin (2 slices).
-use mcsm_enlighten::enl::EnlightenData;
-use mcsm_enlighten::exe_tables::DirTable;
 use mcsm_enlighten::solve::{input_list, solve, Scratch, SolveParams};
-use mcsm_enlighten::testdata::{enl, exe, ilb_from_dump, oracle};
+use mcsm_enlighten::testdata::{ilb_from_dump, oracle, slice};
 fn main() {
     let a: Vec<String> = std::env::args().collect();
-    let e = EnlightenData::parse(&enl("adv_rivalTown").unwrap()).unwrap();
-    let dirs = DirTable::from_exe(&exe().unwrap()).unwrap();
+    let sl = slice("adv_rivalTown").unwrap();
+    let (e, dirs) = (sl.data, sl.dirs);
     let ilbs: Vec<_> = (0..3)
         .map(|k| ilb_from_dump(&oracle(&a[1], &format!("ilb_f{}_{k}.bin", a[2])).unwrap()))
         .collect();

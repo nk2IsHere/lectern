@@ -203,6 +203,40 @@ impl SystemData {
     pub fn guid(&self) -> (u64, u64) {
         self.core.obj.guid()
     }
+
+    /// System `i` from its four blobs (RadSystemCore, InputWorkspace,
+    /// ClusterAlbedo, PrecomputedVisibility), as the `.enl` file or the
+    /// slice holds them; the checks are the loader's.
+    pub fn from_blobs(i: usize, name: u64, env: u64, bl: [&[u8]; 4]) -> Result<SystemData> {
+        let s = SystemData {
+            name,
+            env,
+            core: RadSystemCore::parse(bl[0])?,
+            iw: InputWorkspace::parse(bl[1])?,
+            cawm: ClusterAlbedo::parse(bl[2])?,
+            vis: Visibility::parse(bl[3])?,
+            blob_sizes: [bl[0].len(), bl[1].len(), bl[2].len(), bl[3].len()],
+        };
+        let g = s.guid();
+        check(s.iw.obj.guid() == g, || {
+            format!("system {i}: iw GUID differs from RadSystemCore")
+        })?;
+        check(s.cawm.obj.guid() == g, || {
+            format!("system {i}: cawm GUID differs from RadSystemCore")
+        })?;
+        check(s.vis.guid() == g, || {
+            format!("system {i}: vis GUID differs from RadSystemCore")
+        })?;
+        check(s.cawm.clusters() == s.iw.clusters(), || {
+            format!("system {i}: CAWM clusters != IW clusters")
+        })?;
+        if !s.core.gerd().is_empty() {
+            check(u32_at(s.core.gerd(), 8) as usize == s.iw.clusters(), || {
+                format!("system {i}: GERD clusters != IW")
+            })?;
+        }
+        Ok(s)
+    }
 }
 
 /// `EnlightenProbeData`.
@@ -210,6 +244,16 @@ pub struct ProbeData {
     pub env: u64,
     pub core: RadProbeSetCore,
     pub size: usize,
+}
+
+impl ProbeData {
+    pub fn from_blob(env: u64, b: &[u8]) -> Result<ProbeData> {
+        Ok(ProbeData {
+            env,
+            core: RadProbeSetCore::parse(b)?,
+            size: b.len(),
+        })
+    }
 }
 
 /// `EnlightenData`: the whole file.
@@ -283,33 +327,7 @@ impl EnlightenData {
                 o = no;
                 *b = x;
             }
-            let s = SystemData {
-                name,
-                env,
-                core: RadSystemCore::parse(bl[0])?,
-                iw: InputWorkspace::parse(bl[1])?,
-                cawm: ClusterAlbedo::parse(bl[2])?,
-                vis: Visibility::parse(bl[3])?,
-                blob_sizes: [bl[0].len(), bl[1].len(), bl[2].len(), bl[3].len()],
-            };
-            let g = s.guid();
-            check(s.iw.obj.guid() == g, || {
-                format!("system {i}: iw GUID differs from RadSystemCore")
-            })?;
-            check(s.cawm.obj.guid() == g, || {
-                format!("system {i}: cawm GUID differs from RadSystemCore")
-            })?;
-            check(s.vis.guid() == g, || {
-                format!("system {i}: vis GUID differs from RadSystemCore")
-            })?;
-            check(s.cawm.clusters() == s.iw.clusters(), || {
-                format!("system {i}: CAWM clusters != IW clusters")
-            })?;
-            if !s.core.gerd().is_empty() {
-                check(u32_at(s.core.gerd(), 8) as usize == s.iw.clusters(), || {
-                    format!("system {i}: GERD clusters != IW")
-                })?;
-            }
+            let s = SystemData::from_blobs(i, name, env, bl)?;
             systems.push(s);
         }
         check(o == end, || "system array size".into())?;
@@ -322,11 +340,7 @@ impl EnlightenData {
             o += 8;
             let (no, b) = blob(o)?;
             o = no;
-            probes.push(ProbeData {
-                env,
-                core: RadProbeSetCore::parse(b)?,
-                size: b.len(),
-            });
+            probes.push(ProbeData::from_blob(env, b)?);
         }
         check(o == end && o == d.len(), || {
             "probe array / trailing bytes".into()

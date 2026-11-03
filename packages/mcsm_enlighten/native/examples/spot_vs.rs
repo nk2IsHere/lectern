@@ -1,12 +1,11 @@
 //! spot_vs <dir>: our incident lighting vs the emulated exe's for a spot and
 //! a point light on adv_rivalTown's big system (light structs and incident
 //! buffers written with the research emulator's input_lighting).
-use mcsm_enlighten::enl::EnlightenData;
 use mcsm_enlighten::input::{direct_input_lighting, falloff_table, Light, LitLight};
-use mcsm_enlighten::testdata::enl;
+use mcsm_enlighten::testdata::slice;
 fn main() {
     let d = std::env::args().nth(1).unwrap();
-    let e = EnlightenData::parse(&enl("adv_rivalTown").unwrap()).unwrap();
+    let e = slice("adv_rivalTown").unwrap().data;
     let s = &e.systems[2];
     let spot = Light::from_sdk(
         &std::fs::read(format!("{d}/spot_light.bin")).unwrap(),

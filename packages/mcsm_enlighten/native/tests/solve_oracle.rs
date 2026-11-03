@@ -1,21 +1,19 @@
 //! The solve stage: the oracle's input lighting buffers of frame N → our
 //! RGBM output vs the oracle's output texture of frame N (adv_rivalTown).
-use mcsm_enlighten::enl::EnlightenData;
-use mcsm_enlighten::exe_tables::DirTable;
 use mcsm_enlighten::solve::{input_list, solve, Scratch, SolveParams};
-use mcsm_enlighten::testdata::{enl, exe, ilb_from_dump, oracle};
+use mcsm_enlighten::testdata::{ilb_from_dump, oracle, slice};
 mod common;
 
 #[test]
 fn rivaltown_solve_matches_oracle() {
-    let (Some(f), Some(x)) = (enl("adv_rivalTown"), exe()) else {
+    let Some(sl) = slice("adv_rivalTown") else {
         return;
     };
     let Some(_) = oracle("A", "ilb_f1_0.bin") else {
         return;
     };
-    let e = EnlightenData::parse(&f).unwrap();
-    let dirs = DirTable::from_exe(&x).unwrap();
+    let e = sl.data;
+    let dirs = sl.dirs;
     for run_frame in [
         ("A", 1),
         ("A", 2),

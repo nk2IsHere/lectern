@@ -2,14 +2,13 @@
 //! system's output, bounce and input lighting over frames with a sun, a
 //! point light and a spot light (every split of the work is over
 //! independent clusters, segments or block rows).
-use mcsm_enlighten::enl::EnlightenData;
-use mcsm_enlighten::exe_tables::DirTable;
 use mcsm_enlighten::input::{falloff_table, Light, LitLight, Materials};
 use mcsm_enlighten::scene::{Scene, SystemFrame};
-use mcsm_enlighten::testdata::{enl, exe};
+use mcsm_enlighten::testdata::slice;
 
-fn run(threads: usize, f: &[u8], dirs: DirTable) -> Scene {
-    let mut sc = Scene::with_threads(EnlightenData::parse(f).unwrap(), dirs, threads);
+fn run(threads: usize) -> Option<Scene> {
+    let sl = slice("adv_rivalTown")?;
+    let mut sc = Scene::with_threads(sl.data, sl.dirs, threads);
     let lights = [
         Light::Directional {
             dir: [-0.5143, -0.569, -0.6417],
@@ -63,18 +62,16 @@ fn run(threads: usize, f: &[u8], dirs: DirTable) -> Scene {
             .collect();
         sc.frame(&fr);
     }
-    sc
+    Some(sc)
 }
 
 #[test]
 fn threads_give_the_same_bits() {
-    let (Some(f), Some(x)) = (enl("adv_rivalTown"), exe()) else {
+    let (Some(one), Some(four)) = (run(1), run(4)) else {
         return;
     };
-    let one = run(1, &f, DirTable::from_exe(&x).unwrap());
-    let four = run(4, &f, DirTable::from_exe(&x).unwrap());
     for (k, (a, b)) in one.state.iter().zip(&four.state).enumerate() {
-        assert!(a.output == b.output, "system {k}: output differs");
+        assert!(a.output() == b.output(), "system {k}: output differs");
         let bits = |v: &[[f32; 4]]| v.iter().flatten().map(|x| x.to_bits()).collect::<Vec<_>>();
         assert_eq!(bits(&a.bounce), bits(&b.bounce), "system {k}: bounce");
         assert_eq!(bits(&a.incident), bits(&b.incident), "system {k}: incident");
@@ -83,6 +80,6 @@ fn threads_give_the_same_bits() {
             bits(&four.ilbs[k].entries),
             "system {k}: input lighting"
         );
-        assert!(a.output.iter().any(|&v| v != 0), "system {k}: unlit");
+        assert!(a.output().iter().any(|&v| v != 0), "system {k}: unlit");
     }
 }

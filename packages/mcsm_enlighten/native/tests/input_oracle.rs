@@ -2,11 +2,10 @@
 //! frame N−1 → our incident and input lighting buffers vs the oracle's
 //! (adv_rivalTown; run A as loaded, B the sun's Enlighten Intensity 1 → 0.5,
 //! C a Moveable point light added, D a Moveable spot light added).
-use mcsm_enlighten::enl::EnlightenData;
 use mcsm_enlighten::input::{
     direct_input_lighting, falloff_table, input_lighting, Light, LitLight, Materials,
 };
-use mcsm_enlighten::testdata::{enl, oracle};
+use mcsm_enlighten::testdata::{oracle, slice};
 
 fn floats(b: &[u8]) -> Vec<[f32; 4]> {
     b.chunks_exact(16)
@@ -31,13 +30,13 @@ fn rgb_diff(a: &[[f32; 4]], b: &[[f32; 4]]) -> (f32, f32) {
 
 #[test]
 fn rivaltown_input_lighting_matches_oracle() {
-    let Some(f) = enl("adv_rivalTown") else {
+    let Some(sl) = slice("adv_rivalTown") else {
         return;
     };
     let Some(_) = oracle("C", "light_f2_0_0.bin") else {
         return;
     };
-    let e = EnlightenData::parse(&f).unwrap();
+    let e = sl.data;
     for (run, fr) in [
         ("A", 2),
         ("B", 2),

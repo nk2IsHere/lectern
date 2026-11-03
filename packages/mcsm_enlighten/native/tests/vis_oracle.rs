@@ -1,19 +1,19 @@
 //! Directional visibility from GEVS vs the bytes the oracle hands the input
 //! job for the Rival Town sun (runs A, B, D: the same sun direction; and
 //! every frame's direction as dumped).
-use mcsm_enlighten::enl::{f32_at, EnlightenData};
-use mcsm_enlighten::testdata::{enl, oracle};
+use mcsm_enlighten::enl::f32_at;
+use mcsm_enlighten::testdata::{oracle, slice};
 use mcsm_enlighten::vis::{directional_visibility, VisCache};
 
 #[test]
 fn rivaltown_sun_visibility_matches_oracle() {
-    let Some(f) = enl("adv_rivalTown") else {
+    let Some(sl) = slice("adv_rivalTown") else {
         return;
     };
     let Some(_) = oracle("A", "vis_f1_0_0.bin") else {
         return;
     };
-    let e = EnlightenData::parse(&f).unwrap();
+    let e = sl.data;
     for (run, fr, l) in [("A", 1, 0), ("A", 2, 0), ("B", 4, 0), ("D", 1, 1)] {
         for (k, s) in e.systems.iter().enumerate() {
             let light = oracle(run, &format!("light_f{fr}_{k}_{l}.bin")).unwrap();
