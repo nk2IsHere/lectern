@@ -343,6 +343,11 @@ FlowDoc everyKindDoc() {
         priority: 100,
         looping: true,
       ),
+      CancelChoicesNode(hdr(17, next: link(18)), cancelGroup: 1),
+      StoryBoardNode(
+        hdr(18, prev: link(17)),
+        storyBoardImage: sym(0xcf82326b32810097),
+      ),
     ],
   );
 }

@@ -27,7 +27,7 @@ void main() {
     test('every node class maps to its kind, in dlog order', () {
       expect(doc.nodes.map((n) => n.id), [
         1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, //
-        20, 21, 22, 23, 24, 25, 30, 31, 32, 33, 34, 35, 36,
+        20, 21, 22, 23, 24, 25, 30, 31, 32, 33, 34, 35, 36, 37, 38,
       ]);
       expect(doc.nodes.map((n) => n.kind).toSet(), NodeKind.values.toSet());
     });

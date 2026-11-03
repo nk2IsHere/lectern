@@ -37,13 +37,14 @@ void main() {
     expect(back.embedded, isNotNull);
   });
 
-  test('unknown property value type throws', () {
-    // version 2, flags 0, block{size 32, 0 parents, 1 type group (unknown crc 0x0807060504030201), 1 entry, key}
+  test('an unknown property value type throws unless it is the last', () {
+    // version 2, flags 0, block{size 40, 0 parents, 1 type group (unknown
+    // crc 0x0807060504030201), 2 entries, key, key}
     final b = BytesBuilder()
       ..add([2, 0, 0, 0, 0, 0, 0, 0])
-      ..add([32, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0])
-      ..add([1, 2, 3, 4, 5, 6, 7, 8, 1, 0, 0, 0])
-      ..add(List.filled(8, 0));
+      ..add([40, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0])
+      ..add([1, 2, 3, 4, 5, 6, 7, 8, 2, 0, 0, 0])
+      ..add(List.filled(16, 0));
     expect(
       () => MetaReader(b.toBytes(), reg, source: 'x.prop').read('PropertySet'),
       throwsA(
@@ -54,6 +55,20 @@ void main() {
         ),
       ),
     );
+  });
+
+  test('the set\'s last value of an unknown type is kept verbatim', () {
+    // block{size 36, 0 parents, 1 group (unknown crc), 1 entry, key, 4 bytes}
+    final b = BytesBuilder()
+      ..add([2, 0, 0, 0, 0, 0, 0, 0])
+      ..add([36, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0])
+      ..add([1, 2, 3, 4, 5, 6, 7, 8, 1, 0, 0, 0])
+      ..add(List.filled(8, 9))
+      ..add([0xaa, 0xbb, 0xcc, 0xdd]);
+    final bytes = b.toBytes();
+    final v = MetaReader(bytes, reg, source: 'x.prop').read('PropertySet');
+    final w = MetaWriter(reg)..write('PropertySet', v);
+    expect(w.takeBytes(), bytes);
   });
 
   test(

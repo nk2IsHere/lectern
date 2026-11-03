@@ -545,6 +545,11 @@ J sampleDlog() {
       node('DlgNodeMarker', base(34, prev: 0x60, flags: 4)),
       node('DlgNodeMarker', base(35, prev: 0x61, flags: 4)),
       node('DlgNodeMarker', base(36, prev: 0x70, flags: 4)),
+      // S2's two node classes (formats/s2/dialog.md).
+      node('DlgNodeCancelChoices', base(37, next: 38), {'mCancelGroup': 1}),
+      node('DlgNodeStoryBoard', base(38, prev: 37, cc: 1), {
+        'mStoryBoardImage': sym(0xcf82326b32810097),
+      }),
     ],
   );
 }
