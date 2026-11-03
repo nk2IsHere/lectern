@@ -1,0 +1,142 @@
+part of 'probe_run.dart';
+
+extension _ProbeLog on ProbeRun {
+  void _watchAndLog() {
+    final watch = this.watch;
+    if (watch != null && t >= nextWatch) {
+      nextWatch = t + watchEvery;
+      final r = lua(watch);
+      watched.add('${t.toStringAsFixed(2)} ${r.isEmpty ? '' : r.first}');
+    }
+    final lines = s.runtime.log.lines;
+    for (var i = seen; i < lines.length; i++) {
+      final l = lines[i];
+      final type = l['type'];
+      // An untimed choice on screen (choices shown, none taken yet).
+      if (type == 'choices') {
+        choicesUp = true;
+        lastChoices = [
+          for (final c in (l['choices'] as List? ?? const []))
+            '${(c as Map)['text']}',
+        ];
+      }
+      if (type == 'choices') {
+        roundOptions = [
+          for (final c in (l['choices'] as List? ?? const []))
+            if ((c as Map)['text'] case final String text)
+              ((c['index'] as num).toInt(), text),
+        ];
+        roundKey = roundOptions.map((o) => o.$2).join('|');
+        pickRoundAt = freewalk != null && deadly.contains(roundKey)
+            ? t + 1.0
+            : null;
+        roundToPick = pickRoundAt != null;
+      }
+      if (type == 'choice') {
+        choicesUp = false;
+        pickRoundAt = null;
+        roundToPick = false;
+        final i = (l['index'] as num?)?.toInt();
+        final text = l['default'] == true
+            ? 'default'
+            : roundOptions.where((o) => o.$1 == i).firstOrNull?.$2 ?? '$i';
+        takenSinceOpen.add((roundKey, text));
+      }
+      if (type == 'scene_open' && '${l['scene']}'.startsWith('adv_')) {
+        takenSinceOpen.clear();
+      }
+      // (With the free-walk driver: a scripted run may go on in the menus.)
+      if (type == 'scene_open' &&
+          l['scene'] == 'ui_menuMain.scene' &&
+          freewalk != null) {
+        marks.add('${t.toStringAsFixed(1)} END main menu');
+        mainMenu = true;
+      }
+      if (type == 'scene_open' && '${l['scene']}'.startsWith('adv_')) {
+        marks.add(
+          '${t.toStringAsFixed(1)} OPEN ${l['scene']} '
+          '(wall ${sw.elapsed.inSeconds} s)',
+        );
+      }
+      // A dialog chore never started before (an amb_ timed beat, a chored
+      // move): the game is busy, though the driver may still act.
+      if (type == 'chore_start' &&
+          ((l['priority'] as num?) ?? 0) >= 9800 &&
+          startedChores.add('${l['file']}')) {
+        activity = t;
+        if (stalled) {
+          marks.add('${t.toStringAsFixed(1)} resumed');
+          stalled = false;
+        }
+      }
+      // A line in a play mode (a free walk's nag) is no progress.
+      if (type == 'line_start' && freewalk != null) {
+        final pm = lua('return tostring(Game_IsPlayMode())');
+        if (pm.isNotEmpty && pm.first == 'true') continue;
+      }
+      if (type == 'line_start' ||
+          type == 'choices' ||
+          type == 'scene_open' ||
+          (type == 'chore_start' && '${l['file']}'.contains('cs_'))) {
+        progress = t;
+        if (activity < t) activity = t;
+        if (stalled) {
+          marks.add('${t.toStringAsFixed(1)} resumed');
+          stalled = false;
+        }
+      }
+    }
+    seen = lines.length;
+  }
+
+  void _retryChoice() {
+    // A timed round a death followed: its least-tried option.
+    if (pickRoundAt case final at? when t >= at && choicesUp) {
+      // Dialog_ActivateChoice acts only once the choice UI is up (the
+      // Dialog mode).
+      final m = lua('return tostring(Game_GetMode() == eModeDialog)');
+      pickRoundAt = m.isNotEmpty && m.first == 'true' ? null : t + 0.5;
+    }
+    if (pickRoundAt == null && roundToPick) {
+      roundToPick = false;
+      var best = roundOptions.firstOrNull;
+      var n = 1 << 30;
+      for (final o in roundOptions) {
+        final c = tried['choice:${o.$2}'] ?? 0;
+        if (c < n) {
+          n = c;
+          best = o;
+        }
+      }
+      if (best != null) {
+        tried['choice:${best.$2}'] = n + 1;
+        marks.add('${t.toStringAsFixed(1)} retry choice ${best.$2}');
+        lua('Dialog_ActivateChoice(${best.$1 + 1})');
+      }
+    }
+  }
+
+  bool _stall() {
+    if (!stalled && t - activity > 60) {
+      stalled = true;
+      final r = lua(
+        'return tostring(Game_IsPlayMode()) .. "|" .. '
+        'tostring(Dialog_GetCurrentID()) .. "|" .. '
+        'tostring(AgentGetProperty("logic_script", "Script - Current"))',
+      );
+      marks.add(
+        '${t.toStringAsFixed(1)} STALL since ${activity.toStringAsFixed(1)}: '
+        'playmode|dialog|script = ${r.isEmpty ? '?' : r.first}',
+      );
+      for (final (id, _) in [...s.dlg.instances]) {
+        final n = s.dlg.currentNode(id);
+        marks.add(
+          '    dlg $id ${s.dlg.currentDialog(id)?.dlog} '
+          'node ${n?.header.name} (${n?.runtimeType}), choices '
+          '${[for (final e in s.dlg.choices(id)) e.child.name]}',
+        );
+      }
+    }
+    return stalled && t - activity > 300;
+  }
+}

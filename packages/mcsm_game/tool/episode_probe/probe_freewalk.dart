@@ -1,0 +1,202 @@
+part of 'probe_run.dart';
+
+extension _ProbeFreeWalk on ProbeRun {
+  void _craft() {
+    final freewalk = this.freewalk;
+    // Crafting: lay the open recipe out (once per stall).
+    if (freewalk != null &&
+        !replaying &&
+        t - progress > freewalk &&
+        t - lastCraft > 30) {
+      final r = lua(craftLua);
+      final res = r.isEmpty ? '' : r.first.toString();
+      if (res.isNotEmpty) {
+        lastCraft = t;
+        lastPick = t;
+        marks.add('${t.toStringAsFixed(1)} craft $res');
+      }
+    }
+  }
+
+  bool _freeWalk() {
+    final freewalk = this.freewalk;
+    if (freewalk != null &&
+        !replaying &&
+        t - progress > freewalk &&
+        t - lastPick > freewalk &&
+        !exchangePlaying() &&
+        !qteShowing() &&
+        (choicesUp || playMode())) {
+      // An untimed dialog choice on screen: the least-tried option through
+      // the choice UI (GameDialog.lua Dialog_ActivateChoice), which tears
+      // the UI down and leaves the Dialog mode as a click does.
+      final inDialog = lua('return tostring(Game_GetMode() == eModeDialog)');
+      if (choicesUp &&
+          lastChoices.isNotEmpty &&
+          inDialog.isNotEmpty &&
+          inDialog.first == 'true') {
+        var k = 0, n = 1 << 30;
+        for (var i = 0; i < lastChoices.length; i++) {
+          final c = tried['choice:${lastChoices[i]}'] ?? 0;
+          if (c < n) {
+            n = c;
+            k = i;
+          }
+        }
+        tried['choice:${lastChoices[k]}'] = n + 1;
+        lastPick = t;
+        marks.add('${t.toStringAsFixed(1)} choice ${k + 1} ${lastChoices[k]}');
+        lua('Dialog_ActivateChoice(${k + 1})');
+        return true;
+      }
+      // The least-tried registered choice of any running dialog.
+      (int, DlgChoiceEntry)? best;
+      var bestN = 1 << 30;
+      for (final (id, _) in [...s.dlg.instances]) {
+        for (final e in s.dlg.choices(id)) {
+          if (e.choiceId == null) continue;
+          final n = tried['${e.dlg.dlog}/${e.child.name}'] ?? 0;
+          if (n < bestN) {
+            bestN = n;
+            best = (id, e);
+          }
+        }
+      }
+      if (best case (final id, final e)) {
+        lastPick = t;
+        final key = '${e.dlg.dlog}/${e.child.name}';
+        tried[key] = bestN + 1;
+        marks.add('${t.toStringAsFixed(1)} freewalk pick $key');
+        selectChoice(id, e.choiceId!);
+      } else {
+        // A free walk: the selectable, useable agents of the game scene
+        // with their reticle verbs; the least-tried (agent, verb) is
+        // used as the reticle does (ReticleVerbs_SetActiveVerb, then
+        // Navigate_PathToAndUseAgent: Jesse walks there and uses it).
+        final r = lua(r'''
+          if not Game_IsPlayMode() then return "" end
+          local out = {}
+          for _, a in ipairs(SceneGetAgents(Game_GetScene())) do
+            if a.mProps["Game Selectable"]
+                and Game_GetUseNodeName(a) then
+              ReticleVerbs_BuildVerbData(a)
+              local texts = {}
+              for _, v in ipairs(ReticleVerbs_GetAvailableVerbs()) do
+                table.insert(texts, (string.gsub(tostring(v.Text), "[|,=]", " ")))
+              end
+              if table.getn(texts) > 0 then
+                table.insert(out, AgentGetName(a) .. "=" .. table.concat(texts, "|"))
+              end
+            elseif a.mProps["Trigger Enabled"]
+                and string.find(AgentGetName(a), "^trigger_dialog") then
+              table.insert(out, AgentGetName(a) .. "=0")
+            end
+          end
+          ReticleVerbs_BuildVerbData(nil)
+          return table.concat(out, ",")
+        ''');
+        final cands = <String>[];
+        final verbs = <String, String>{};
+        // Peek: the shown directions (logic_peek's "Peek - Chore <dir>"),
+        // unless a transition is under way.
+        final pk = lua(r'''
+          if Game_GetMode() ~= eModePeek or Peek_IsTransitioning() then
+            return ""
+          end
+          local out = {}
+          for _, d in ipairs({"Up", "Down", "Left", "Right"}) do
+            if AgentGetProperty("logic_peek", "Peek - Chore " .. d) then
+              table.insert(out, d)
+            end
+          end
+          return table.concat(out, ",")
+        ''');
+        for (final d in (pk.isEmpty ? '' : pk.first.toString()).split(',')) {
+          if (d.isNotEmpty) cands.add('peek#$d');
+        }
+        // InventorySelection (Ep108's choose-a-weapon station): Down picks
+        // the next inventory item (SelectionDown: LogicSet of the item),
+        // then the select button presents it (InventorySelection.imap 0x300
+        // → InventorySelection_ButtonPress → the dialog's present node).
+        if (s.input.active.contains('inventoryselection.imap') ||
+            s.input.pending.contains('inventoryselection.imap')) {
+          cands.add('inventory#present');
+        }
+        for (final c in (r.isEmpty ? '' : r.first.toString()).split(',')) {
+          final i = c.lastIndexOf('=');
+          if (i < 0) continue;
+          final v = c.substring(i + 1);
+          // A dialog trigger (=0): walk into it.
+          if (v == '0') cands.add('${c.substring(0, i)}#0');
+          if (v == '0') continue;
+          final texts = v.split('|');
+          for (var k = 1; k <= texts.length; k++) {
+            cands.add('${c.substring(0, i)}#$k');
+            verbs['${c.substring(0, i)}#$k'] = texts[k - 1];
+          }
+        }
+        String? pick;
+        // --prefer: the next "agent:Verb" in the queue when it is on offer.
+        if (prefer.isNotEmpty) {
+          final (agent, verb) = prefer.first;
+          for (final c in cands) {
+            if (c.startsWith('$agent#') &&
+                (verb == null ||
+                    verbs[c]?.toLowerCase() == verb.toLowerCase())) {
+              pick = c;
+              bestN = tried[c] ?? 0;
+              prefer.removeAt(0);
+              break;
+            }
+          }
+        }
+        for (final c in pick != null ? const <String>[] : cands) {
+          final n = tried[c] ?? 0;
+          if (n < bestN) {
+            bestN = n;
+            pick = c;
+          }
+        }
+        if (pick != null) {
+          lastPick = t;
+          tried[pick] = bestN + 1;
+          final h = pick.lastIndexOf('#');
+          final name = pick.substring(0, h), k = pick.substring(h + 1);
+          marks.add('${t.toStringAsFixed(1)} freewalk use $pick');
+          if (name == 'inventory') {
+            s.post(InputEvent(40, 0));
+            releaseAt.add((t + 0.2, InputEvent(40, 1)));
+            releaseAt.add((t + 0.6, InputEvent(0x1080, 0, x: 0.5, y: 0.5)));
+            releaseAt.add((t + 0.8, InputEvent(0x1080, 1, x: 0.5, y: 0.5)));
+          } else if (name == 'peek') {
+            // Peek.imap: the arrow key's begin starts the peek chore.
+            final key = const {
+              'Up': 38,
+              'Down': 40,
+              'Left': 37,
+              'Right': 39,
+            }[k]!;
+            s.post(InputEvent(key, 0));
+            releaseAt.add((t + 0.5, InputEvent(key, 1)));
+          } else if (k == '0') {
+            lua('''
+              local a = AgentFind("$name")
+              ThreadStart(function() AgentPathToAgent(Game_GetPlayer(), a) end)
+            ''');
+          } else {
+            lua('''
+            local a = AgentFind("$name")
+            ReticleVerbs_BuildVerbData(a)
+            local v = ReticleVerbs_GetAvailableVerbs()[$k]
+            if v then
+              ReticleVerbs_SetActiveVerb(v)
+              ThreadStart(function() Navigate_PathToAndUseAgent(a) end)
+            end
+          ''');
+          }
+        }
+      }
+    }
+    return false;
+  }
+}

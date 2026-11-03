@@ -1,0 +1,197 @@
+part of 'probe_run.dart';
+
+extension _ProbeDrive on ProbeRun {
+  double? _beforeTick() {
+    double? dt;
+    if (replaying) {
+      dt = replay!.beforeTick(s);
+      if (dt == null) {
+        replaying = false;
+        marks.add('${s.runtime.time.toStringAsFixed(1)} route ended');
+        s.controls.hostCursor = null;
+        s.controls.keysDown.clear();
+      }
+    }
+    if (!replaying) _drive();
+    _deathPress();
+    _popup();
+    _steer();
+    return dt;
+  }
+
+  void _drive() {
+    var heldKey = this.heldKey;
+    if (god) s.godMode = true;
+    s.controls.focused = true;
+    script.beforeTick();
+    pilot.beforeTick();
+    release.forEach(s.post);
+    release.clear();
+    releaseAt.removeWhere((r) {
+      if (s.runtime.time < r.$1) return false;
+      s.post(r.$2);
+      return true;
+    });
+    // Chored movement (ChoredMovement.lua: Jesse moves along a chore
+    // while a direction relative to the camera is held): hold W, D, S or
+    // A in turn until the chore's time advances.
+    if (freewalk != null) {
+      final r = lua(
+        'local c = ChoredMovement_IsActive and ChoredMovement_IsActive() '
+        'and Game_IsPlayMode() '
+        'and not SceneIsActive("ui_combat") '
+        'and ChoredMovement_GetController() '
+        'if c then return tostring(ControllerGetTime(c)) end return ""',
+      );
+      final cm = r.isEmpty ? null : double.tryParse(r.first.toString());
+      final t = s.runtime.time;
+      if (cm == null) {
+        if (heldKey case final k?) {
+          s.controls.keysDown.remove(k);
+          s.post(InputEvent(k, 1));
+          heldKey = null;
+        }
+      } else if (heldKey == null || t - heldSince > 1.0) {
+        if (heldKey != null && cm <= heldAt + 0.01) {
+          s.controls.keysDown.remove(heldKey);
+          s.post(InputEvent(heldKey, 1));
+          moveKey = (moveKey + 1) % 4;
+          heldKey = null;
+        }
+        if (heldKey == null) {
+          heldKey = const [0x57, 0x44, 0x53, 0x41][moveKey];
+          s.controls.keysDown.add(heldKey);
+          s.post(InputEvent(heldKey, 0));
+        }
+        heldSince = t;
+        heldAt = cm;
+      }
+    }
+    if (combat) {
+      final r = lua('return tostring(SceneIsActive("ui_combat"))');
+      final t = s.runtime.time;
+      if (r.isNotEmpty && r.first == 'true') {
+        if (combatSince < 0) {
+          combatSince = t;
+          nextClick = 0;
+        }
+        // A 1.5 s hold, then 0.5 s up: the bow fires on release only
+        // once its charge chore end-pauses (WeaponRanged:AttackRelease;
+        // a short click rewinds it), the sword swings on the press.
+        const cycle = [(0.0, 0), (1.5, 1)];
+        const period = 2.0;
+        // nextClick counts the cycle's events played so far.
+        while (true) {
+          final (at, type) = cycle[nextClick % cycle.length];
+          if (t - combatSince < (nextClick ~/ cycle.length) * period + at) {
+            break;
+          }
+          nextClick++;
+          s.post(InputEvent(0x1080, type, x: 0.5, y: 0.5));
+        }
+        if (t - combatSince > 20 && t - lastSwitch > 20) {
+          lastSwitch = t;
+          s.post(InputEvent(0x1081, 0, x: 0.5, y: 0.5));
+          release.add(InputEvent(0x1081, 1, x: 0.5, y: 0.5));
+        }
+      } else {
+        combatSince = -1;
+      }
+    }
+    this.heldKey = heldKey;
+  }
+
+  void _deathPress() {
+    // Death.lua's screen: Enter (Death.imap → Death_OnButtonPress, which
+    // reloads the last checkpoint through SaveLoad_AutoLoad).
+    if (freewalk != null && !replaying) {
+      final t = s.runtime.time;
+      final r = lua(
+        'return tostring(Death_InProgress ~= nil and Death_InProgress() '
+        'and SceneIsActive("ui_death"))',
+      );
+      if (r.isNotEmpty && r.first == 'true' && t - lastDeathPress > 2) {
+        if (t - lastDeathPress > 10) {
+          for (final (round, option) in takenSinceOpen) {
+            deadly.add(round);
+            tried['choice:$option'] = (tried['choice:$option'] ?? 0) + 1;
+          }
+          takenSinceOpen.clear();
+        }
+        lastDeathPress = t;
+        marks.add('${t.toStringAsFixed(1)} death: Enter');
+        s.post(InputEvent(13, 0));
+        releaseAt.add((t + 0.3, InputEvent(13, 1)));
+      }
+    }
+  }
+
+  void _popup() {
+    // The end of an episode (Menu_EndEpisode): a splash popup (the offline
+    // stats notice, PlatformIsConnectedToInternet being false) waits for its
+    // first button: a click on it, as a mouse player does (the keyboard has
+    // no key for it in WidgetInputHandler.imap).
+    var popupSince = this.popupSince;
+    if (freewalk != null && !replaying) {
+      final t = s.runtime.time;
+      if (t - lastPopupCheck >= 0.5) {
+        lastPopupCheck = t;
+        final r = lua(
+          'return tostring(SceneIsActive("ui_popupSplash.scene") '
+          'and not SceneIsHidden("ui_popupSplash.scene"))',
+        );
+        if (r.isNotEmpty && r.first == 'true') {
+          popupSince ??= t;
+          if (t - popupSince > 1.5 && t - lastPopupPress > 3) {
+            lastPopupPress = t;
+            final p = agentScreenPos(s, 'ui_popupSplash_popupOption1_button');
+            if (p != null) {
+              marks.add('${t.toStringAsFixed(1)} popup: click');
+              s.controls.hostCursor = (x: p.$1, y: p.$2);
+              final at = s.pick(p.$1, p.$2);
+              s.post(InputEvent(0x1080, 0, x: p.$1, y: p.$2, agent: at));
+              releaseAt.add((
+                t + 0.2,
+                InputEvent(0x1080, 1, x: p.$1, y: p.$2, agent: at),
+              ));
+            }
+          }
+        } else {
+          popupSince = null;
+        }
+      }
+    }
+    this.popupSince = popupSince;
+  }
+
+  void _steer() {
+    // A free run (Chase.lua: the QTE agent's "QTE - Player Movement
+    // Script" Chase_Move, A/D move Jesse sideways): steer clear of the
+    // enabled fail triggers ahead (Ep108's lava race: lava falls and the
+    // hopscotch's missing stones), toward the nearest free lane.
+    if (freewalk != null && !replaying) {
+      final t = s.runtime.time;
+      if (t - lastSteer >= 0.1) {
+        lastSteer = t;
+        final r = lua(steerLua);
+        final want = switch (r.isEmpty ? '' : r.first.toString()) {
+          'A' => 65,
+          'D' => 68,
+          _ => null,
+        };
+        if (want != steerKey) {
+          if (steerKey case final k?) {
+            s.controls.keysDown.remove(k);
+            s.post(InputEvent(k, 1));
+          }
+          if (want != null) {
+            s.controls.keysDown.add(want);
+            s.post(InputEvent(want, 0));
+            marks.add('${t.toStringAsFixed(1)} steer ${r.first}');
+          }
+          steerKey = want;
+        }
+      }
+    }
+  }
+}

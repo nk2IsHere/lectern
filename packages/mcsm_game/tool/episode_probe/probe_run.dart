@@ -1,0 +1,319 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:mcsm_flow/mcsm_flow.dart' show DlgChoiceEntry, ExchangeNode;
+import 'package:mcsm_game/mcsm_game.dart';
+import 'probe_lua.dart';
+
+part 'probe_drive.dart';
+part 'probe_freewalk.dart';
+part 'probe_log.dart';
+part 'probe_out.dart';
+
+/// One probe run: the options, the game and what the driver keeps between
+/// frames (held keys, tries, choice rounds, stall and watch state).
+class ProbeRun {
+  ProbeRun(this.args);
+  final List<String> args;
+
+  late final String out;
+  late final double limit;
+  final log = <String>[], timedLog = <String>[];
+  late final bool allEvents;
+  late final InputReplay? replay;
+  late final String? record;
+  late final GameSession s;
+  late final String? scene;
+  late final InputRecorder? recorder;
+  final chunkIds = <String, int>{};
+  final probeActions = <(int, Object)>[];
+  late final InputScriptRunner script;
+  late final Autopilot pilot;
+  final marks = <String>[];
+  var progress = 0.0;
+  var activity = 0.0;
+  final startedChores = <String>{};
+  var seen = 0;
+  var stalled = false;
+  late final Stopwatch sw;
+  late final String? watch;
+  late final double watchEvery;
+  final watched = <String>[];
+  late double nextWatch;
+  late final bool god;
+  late final bool combat;
+  late bool replaying;
+  var combatSince = -1.0, lastSwitch = -1e9;
+  var nextClick = 0;
+  final release = <InputEvent>[];
+  late final double? freewalk;
+  final tried = <String, int>{};
+  late final List<(String, String?)> prefer;
+  int? heldKey;
+  var moveKey = 0;
+  var heldSince = 0.0, heldAt = 0.0;
+  var choicesUp = false;
+  var lastChoices = <String>[];
+  var lastDeathPress = -1e9;
+  var lastCraft = -1e9;
+  var lastQteSeen = -1e9, lastQteCheck = -1e9;
+  final takenSinceOpen = <(String, String)>[];
+  final deadly = <String>{};
+  var roundKey = '';
+  var roundOptions = <(int, String)>[];
+  double? pickRoundAt;
+  var roundToPick = false;
+  final releaseAt = <(double, InputEvent)>[];
+  late final int qteShowingKey;
+  var lastPick = -1e9;
+  var lastPopupCheck = -1e9, lastPopupPress = -1e9;
+  int? steerKey;
+  var lastSteer = -1e9;
+  double? popupSince;
+  var mainMenu = false;
+
+  /// The game time of the frame just ticked.
+  double t = 0;
+
+  void run() {
+    final positional = [
+      for (final a in args)
+        if (!a.startsWith('--')) a,
+    ];
+    final slice = positional[0], out = positional[2];
+    final limit = positional.length > 3 ? double.parse(positional[3]) : 7200.0;
+    final allEvents = args.contains('--all-events');
+    final replay = switch (opt('route')) {
+      final String p => InputReplay.file(p),
+      _ => null,
+    };
+    // --record=<route.jsonl[.gz]>: write the run as a route (corpus.dart).
+    final record = opt('record');
+    if (record != null && (replay != null || opt('logic') != null)) {
+      stderr.writeln('--record takes a new game or a --command entry');
+      exit(2);
+    }
+    final seed = switch (opt('seed')) {
+      final String v => int.parse(v),
+      null => fixedTimeSeed,
+    };
+    if (seed == 0 && replay == null) {
+      stderr.writeln('--seed=0 leaves the engine RNG stuck at 0 (see --seed)');
+      exit(2);
+    }
+    late final GameSession s;
+    s = GameSession(
+      slice,
+      log: (m) {
+        log.add(m);
+        if (allEvents) timedLog.add('${s.runtime.time.toStringAsFixed(2)} $m');
+      },
+      // os.time as a replay of the route gives it: the seed (the route's,
+      // else --seed) plus the game clock's whole seconds.
+      time: () => (replay?.seed ?? seed) + s.clock.floor(),
+      store: replay == null
+          ? null
+          : UserStore(replay.start!['store']! as String, writable: false),
+    );
+    final scene = opt('scene');
+    final set = s.bootEpisodeSet;
+    if (replay != null) {
+      replay.bootWindow(s);
+      final start = replay.start!;
+      switch (start['kind']) {
+        case 'debug':
+          s.bootDebugEntry(
+            set,
+            start['script']! as String,
+            start['command'] as String?,
+          );
+        case 'continue':
+          s.bootContinue(set, save: start['save'] as String?);
+        default:
+          s.bootEpisode(set, choices: start['choices'] as String? ?? 'random');
+      }
+    } else if (scene == null) {
+      // --choices: the earlier episodes' choices a later episode reads
+      // (GameSession.bootEpisode).
+      s.bootEpisode(set, choices: opt('choices') ?? 'random');
+    } else if (opt('command') case final String command) {
+      // --command: the button's own command text, run as the menu runs it
+      // (bootDebugEntry: DoString, then Callback_DebugMenuLoadScript).
+      s.bootDebugEntry(set, scene, command);
+    } else {
+      final logic = <String, Object>{
+        for (final kv
+            in (opt('logic') ?? '').split(',').where((x) => x.contains('=')))
+          kv.substring(0, kv.indexOf('=')): switch (kv.substring(
+            kv.indexOf('=') + 1,
+          )) {
+            'true' => true,
+            'false' => false,
+            final v => double.tryParse(v) ?? v,
+          },
+      };
+      s.bootDebugScene(set, scene, logic: logic);
+    }
+    s.controls.focused = true;
+    // --record: the input the run gives the game (InputRecorder: dt, keys,
+    // cursor, posted events), plus the driver's own calls into the game
+    // (every Lua chunk it runs, reads included, and its direct choice
+    // selections) under each frame's `probe`, made before that frame in a
+    // replay (corpus.dart). Chunks are interned in the header's
+    // `probeChunks`.
+    final recorder = record == null
+        ? null
+        : InputRecorder(
+            s,
+            seed: seed,
+            slice: slice,
+            start: scene == null
+                ? {'kind': 'episode', 'choices': opt('choices') ?? 'random'}
+                : {'kind': 'debug', 'script': scene, 'command': opt('command')},
+          );
+
+    final script = InputScriptRunner(
+      s,
+      InputScript.parse(File(positional[1]).readAsStringSync()),
+    );
+    final pilot = Autopilot(s);
+    // The last progress or new dialog chore (stall detection only).
+    final sw = Stopwatch()..start();
+    // --watch=<Lua chunk returning a value>: sampled every --watch-every
+    // seconds (default 0.5) from --watch-from (default 0) into watch.txt.
+    final watch = opt('watch');
+    final watchFrom = double.parse(opt('watch-from') ?? '0');
+    final watchEvery = double.parse(opt('watch-every') ?? '0.5');
+    final nextWatch = watchFrom;
+    final god = args.contains('--god'), combat = args.contains('--combat');
+    final replaying = replay != null;
+    final freewalk = switch ([
+      for (final a in args)
+        if (a == '--freewalk' || a.startsWith('--freewalk=')) a,
+    ].firstOrNull) {
+      null => null,
+      '--freewalk' => 8.0,
+      final a => double.parse(a.substring(11)),
+    };
+    // --prefer=<agent>[:<verb>],…: free-walk uses to make first, in order
+    // (a puzzle's sequence: Ep105's levers East, North, East, West).
+    final prefer = <(String, String?)>[
+      for (final p
+          in (opt('prefer') ?? '').split(',').where((x) => x.isNotEmpty))
+        p.contains(':')
+            ? (p.substring(0, p.indexOf(':')), p.substring(p.indexOf(':') + 1))
+            : (p, null),
+    ];
+    // Choice rounds taken since the last scene open: (round, option), the
+    // option's text or "default"; the rounds a death followed.
+    // Keys to release at a game time (a held tap: a key's begin and end in
+    // consecutive frames can both reach the input map before a script thread
+    // reads the state they set).
+    final qteShowingKey = symbolOfLua('QTE - Showing Next Prompt');
+    // The free-run steering key held (65 A, 68 D) and when it was decided.
+    // Game_EndEpisode("Menu", "Menu_Main") after the credits: the main menu
+    // opens, and the episode has ended.
+    this.out = out;
+    this.limit = limit;
+    this.allEvents = allEvents;
+    this.replay = replay;
+    this.record = record;
+    this.s = s;
+    this.scene = scene;
+    this.recorder = recorder;
+    this.script = script;
+    this.pilot = pilot;
+    this.sw = sw;
+    this.watch = watch;
+    this.watchEvery = watchEvery;
+    this.nextWatch = nextWatch;
+    this.god = god;
+    this.combat = combat;
+    this.replaying = replaying;
+    this.freewalk = freewalk;
+    this.prefer = prefer;
+    this.qteShowingKey = qteShowingKey;
+    while (s.runtime.time < limit && s.sliceEnded == null && !mainMenu) {
+      final dt = _beforeTick();
+      s.tick(dt ?? 1 / 30);
+      t = s.runtime.time;
+      _watchAndLog();
+      // The main menu: the episode is over (and Game.lua's names are gone).
+      if (mainMenu) break;
+      // Game_EndEpisode has switched to the Menu project: Game.lua's names are
+      // gone a few frames before the main menu's scene opens.
+      final inGame = lua('return tostring(Game_GetMode ~= nil)');
+      if (inGame.isEmpty || inGame.first != 'true') continue;
+      // A dialog exchange still playing (its node stays current until its
+      // chore ends) is not a free walk waiting for the player.
+      // An ambient exchange (`_amb_` chore) is a timed beat the player acts
+      // in (the lab's douse-a-friend reticle), not a cut to wait out — unless
+      // it is a QTE run (a prompt showed in the last 10 s: Ep107's swiftness
+      // dash, where a use would cut the prompts short).
+      if (t - lastQteCheck >= 0.25) {
+        lastQteCheck = t;
+        if (qteShowing()) lastQteSeen = t;
+      }
+      _retryChoice();
+      _craft();
+      if (_freeWalk()) continue;
+      if (_stall()) break;
+    }
+    _write();
+  }
+
+  String? opt(String k) => [
+    for (final a in args)
+      if (a.startsWith('--$k=')) a.substring(k.length + 3),
+  ].firstOrNull;
+
+  List<Object?> lua(String chunk) {
+    final recorder = this.recorder;
+    if (recorder != null) {
+      final id = chunkIds.putIfAbsent(chunk, () => chunkIds.length);
+      probeActions.add((recorder.frames, id));
+    }
+    return s.lua.sm.doString(chunk);
+  }
+
+  void selectChoice(int id, int choice) {
+    final recorder = this.recorder;
+    if (recorder != null) {
+      probeActions.add((recorder.frames, ['select', id, choice]));
+    }
+    s.dlg.selectChoice(id, choice);
+  }
+
+  // A QTE showing a prompt is the autopilot's (an agent prompt waits for
+  // the reticle to select the agent): the free-walk driver keeps off.
+  bool qteShowing() {
+    for (final sc in s.scenes.active) {
+      for (final a in sc.agents) {
+        if (a.alive && s.propsOf(a).get(qteShowingKey)?.value == true) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  bool exchangePlaying() {
+    for (final (id, _) in [...s.dlg.instances]) {
+      final n = s.dlg.currentNode(id);
+      if (n is! ExchangeNode) continue;
+      if (!'${n.chore.file}'.contains('_amb_') || t - lastQteSeen < 10) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Free walk only: a timed beat (a QTE timer's exchanges, a struggle)
+  // runs with play mode off, and a pick there would cut it short; nor
+  // while Jesse still walks to the last pick (a new pick stops the path).
+  bool playMode() {
+    final r = lua(
+      'return tostring(Game_IsPlayMode() and not Navigate_IsPathing())',
+    );
+    return r.isNotEmpty && r.first == 'true';
+  }
+}
