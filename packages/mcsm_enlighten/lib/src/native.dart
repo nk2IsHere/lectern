@@ -45,6 +45,23 @@ external void setLights(
 );
 
 @ffi.Native<
+  ffi.Bool Function(
+    ffi.Pointer<ffi.Void>,
+    ffi.Uint32,
+    ffi.Uint32,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.Size,
+  )
+>(symbol: 'mcsm_enl_set_dust')
+external bool setDust(
+  ffi.Pointer<ffi.Void> s,
+  int light,
+  int system,
+  ffi.Pointer<ffi.Uint8> bits,
+  int len,
+);
+
+@ffi.Native<
   ffi.Void Function(
     ffi.Pointer<ffi.Void>,
     ffi.Uint32,
@@ -68,6 +85,19 @@ external ffi.Pointer<ffi.Uint8> materialBuffer(
   ffi.Pointer<ffi.Void> s,
   int i,
   int which,
+);
+
+@ffi.Native<
+  ffi.Pointer<ffi.Float> Function(
+    ffi.Pointer<ffi.Void>,
+    ffi.Uint32,
+    ffi.Pointer<ffi.Uint32>,
+  )
+>(symbol: 'mcsm_enl_duster_points')
+external ffi.Pointer<ffi.Float> dusterPoints(
+  ffi.Pointer<ffi.Void> s,
+  int i,
+  ffi.Pointer<ffi.Uint32> count,
 );
 
 @ffi.Native<

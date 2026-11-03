@@ -1,0 +1,3 @@
+#version 460
+// CS_EnlightenMakeDusters_Point (and _Directional, the same program).
+#include "enlighten_dusters.glsl"

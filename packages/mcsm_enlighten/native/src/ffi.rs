@@ -86,6 +86,60 @@ pub unsafe extern "C" fn mcsm_enl_set_lights(s: *const Runtime, lights: *const E
     s.with(|f| f.set_lights(ls));
 }
 
+/// Hands over handed-over light `light`'s duster visibility in system
+/// `system` (the GPU pass's read-back words, 4·ceil(points/32) bytes); it
+/// stays until replaced or the light list changes. False when out of range.
+///
+/// # Safety
+/// `s` is a live scene; `bits` points to `len` readable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn mcsm_enl_set_dust(
+    s: *const Runtime,
+    light: u32,
+    system: u32,
+    bits: *const u8,
+    len: usize,
+) -> bool {
+    // SAFETY: live scene, len readable bytes.
+    let (s, b) = unsafe {
+        (
+            &*s,
+            if len == 0 || bits.is_null() {
+                &[][..]
+            } else {
+                std::slice::from_raw_parts(bits, len)
+            },
+        )
+    };
+    s.with(|f| f.set_dust(light as usize, system as usize, b))
+}
+
+/// System `i`'s input points as the GPU duster pass reads them (8 floats
+/// per point: position with w = 1, normal with w = 0) and their count in
+/// `count`; null if out of range. Valid while the scene lives.
+///
+/// # Safety
+/// `s` is a live scene; `count` points to a writable u32.
+#[no_mangle]
+pub unsafe extern "C" fn mcsm_enl_duster_points(
+    s: *const Runtime,
+    i: u32,
+    count: *mut u32,
+) -> *const f32 {
+    // SAFETY: live scene, one writable word.
+    let (s, count) = unsafe { (&*s, &mut *count) };
+    s.with(|f| match f.duster_points(i as usize) {
+        Some(p) => {
+            *count = (p.len() / 8) as u32;
+            p.as_ptr()
+        }
+        None => {
+            *count = 0;
+            std::ptr::null()
+        }
+    })
+}
+
 /// Queues a material change for the next frame (kind 0 albedo, 1
 /// emissive, 2 transparency; the instance and material Symbols; the value
 /// colour × intensity with w = 1, or the transparency in lane 0).

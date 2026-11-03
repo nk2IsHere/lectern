@@ -23,8 +23,9 @@ use std::thread::JoinHandle;
 pub struct EnlLight {
     pub kind: u32,
     /// A directional light that casts shadows: its per-cluster visibility
-    /// comes from `GEVS` each frame, as the update computes it; spot and
-    /// point shadows (the GPU duster pass) are not modelled yet.
+    /// comes from `GEVS` each frame, as the update computes it. A shadowed
+    /// point or spot light's visibility is the GPU duster pass's, handed
+    /// over with `Frame::set_dust`.
     pub shadowed: u32,
     pub pos_or_dir: [f32; 3],
     pub colour: [f32; 4],
@@ -109,8 +110,16 @@ pub struct Frame {
     shadowed: Vec<bool>,
     vis: Vec<Vec<Vec<u8>>>,
     vis_cache: Vec<VisCache>,
+    /// The duster visibility of each handed-over point or spot light per
+    /// system (one bit per input point, the GPU pass's last read-back
+    /// result; formats/s2/enlighten.md "Visibility"): empty until the
+    /// renderer delivers one, which leaves the light fully visible.
+    dust: Vec<Vec<Vec<u8>>>,
     /// Each system's dynamic materials and buffers.
     pub materials: Vec<DynamicMaterials>,
+    /// Each system's input points as the duster pass reads them, made on
+    /// first request (`input::duster_points`); they never change.
+    duster_points: Vec<std::sync::OnceLock<Vec<f32>>>,
     /// The material changes queued since the last frame; every system's
     /// input job applies them all before its updates, as the exe hands each
     /// job the scene's queue (formats/s2/enlighten.md "Materials").
@@ -134,6 +143,8 @@ impl Frame {
             shadowed: Vec::new(),
             vis: vec![Vec::new(); n],
             vis_cache: (0..n).map(|_| VisCache::default()).collect(),
+            dust: Vec::new(),
+            duster_points: (0..n).map(|_| std::sync::OnceLock::new()).collect(),
             materials,
             queued: Vec::new(),
         }
@@ -146,6 +157,9 @@ impl Frame {
             return;
         }
         self.changed = true;
+        if ls.len() != self.handed.len() {
+            self.dust.clear();
+        }
         self.handed.clear();
         self.handed.extend(ls.iter().map(EnlLight::bits));
         self.lights.clear();
@@ -156,6 +170,36 @@ impl Frame {
                 self.shadowed.push(l.kind == 2 && l.shadowed != 0);
             }
         }
+    }
+
+    /// Hands over light `j`'s duster visibility in system `i` (one bit per
+    /// input point, rounded up to whole u32 words, as the GPU pass reads
+    /// back); the exe copies the latest result each frame, so it stays until
+    /// replaced or the light list changes. False when out of range.
+    pub fn set_dust(&mut self, j: usize, i: usize, bits: &[u8]) -> bool {
+        let Some(sys) = self.scene.data.systems.get(i) else {
+            return false;
+        };
+        let words = sys.iw.points().div_ceil(32);
+        if j >= self.lights.len() || bits.len() != 4 * words {
+            return false;
+        }
+        let n = self.scene.data.systems.len();
+        if self.dust.len() <= j {
+            self.dust.resize(self.lights.len(), vec![Vec::new(); n]);
+        }
+        if self.dust[j][i] != bits {
+            self.dust[j][i] = bits.to_vec();
+            self.changed = true;
+        }
+        true
+    }
+
+    /// System `i`'s input points for the duster pass (8 floats per point),
+    /// or None when out of range.
+    pub fn duster_points(&self, i: usize) -> Option<&[f32]> {
+        let sys = self.scene.data.systems.get(i)?;
+        Some(self.duster_points[i].get_or_init(|| crate::input::duster_points(&sys.iw)))
     }
 
     /// One frame of every system (visibility, input lighting, solve,
@@ -198,7 +242,15 @@ impl Frame {
                     .enumerate()
                     .map(|(j, l)| LitLight {
                         light: l,
-                        vis: self.shadowed[j].then(|| self.vis[i][j].as_slice()),
+                        vis: if self.shadowed[j] {
+                            Some(self.vis[i][j].as_slice())
+                        } else {
+                            self.dust
+                                .get(j)
+                                .and_then(|d| d.get(i))
+                                .filter(|b| !b.is_empty())
+                                .map(Vec::as_slice)
+                        },
                     })
                     .collect(),
                 materials: Materials {

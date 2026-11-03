@@ -48,6 +48,8 @@ class EnlightenScene {
   late List<List<Uint8List>> _views;
   ffi.Pointer<ffi.Uint32> _lights = ffi.nullptr;
   final ffi.Pointer<ffi.Float> _value = malloc<ffi.Float>(4);
+  ffi.Pointer<ffi.Uint8> _dust = malloc<ffi.Uint8>(4);
+  int _dustCap = 4;
   late final Float32List _valueView = _value.asTypedList(4);
   late Uint32List _u32;
   late Float32List _f32;
@@ -215,6 +217,33 @@ class EnlightenScene {
   /// Hands the added lights to the next frames (waits for a running frame).
   void commitLights() => n.setLights(_p, _lights, _count);
 
+  /// System [i]'s input points as the GPU duster pass reads them
+  /// (formats/s2/enlighten.md "Visibility"): 8 floats per point, position
+  /// (w 1) then normal (w 0), in the order of the visibility bits; a copy
+  /// to upload once.
+  Float32List dusterPoints(int i) => using((a) {
+    final c = a<ffi.Uint32>();
+    final p = n.dusterPoints(_p, i, c);
+    if (p == ffi.nullptr) return Float32List(0);
+    return Float32List.fromList(p.asTypedList(8 * c.value));
+  });
+
+  /// Hands over the duster visibility of committed light [light] in system
+  /// [system] (formats/s2/enlighten.md "Visibility"): the GPU pass's
+  /// read-back words, one bit per input point, 4 · ceil(points / 32) bytes.
+  /// It lights the next frames until replaced or the light list changes;
+  /// without it a shadowed point or spot light is fully visible. False when
+  /// out of range or the wrong size.
+  bool setDust(int light, int system, Uint8List words) {
+    if (words.length > _dustCap) {
+      malloc.free(_dust);
+      _dustCap = words.length;
+      _dust = malloc<ffi.Uint8>(_dustCap);
+    }
+    _dust.asTypedList(words.length).setAll(0, words);
+    return n.setDust(_p, light, system, _dust, words.length);
+  }
+
   /// Queues a material change for the next frame (formats/s2/enlighten.md
   /// "Materials"): [kind] 0 albedo, 1 emissive (colour × intensity, w = 1),
   /// 2 transparency (in [r]); [instance] the mesh agent's name Symbol,
@@ -320,6 +349,7 @@ class EnlightenScene {
     n.free(_p);
     malloc.free(_lights);
     malloc.free(_value);
+    malloc.free(_dust);
   }
 }
 

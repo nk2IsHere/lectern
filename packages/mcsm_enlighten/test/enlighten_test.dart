@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:mcsm_enlighten/mcsm_enlighten.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -119,4 +120,42 @@ void main() {
         ? 'needs a slice with adv_caveWonders and its probe mesh'
         : false,
   );
+
+  test('caveWonders takes a shadowed point light\'s duster visibility', () {
+    final s = EnlightenScene.open(cave!, threads: 2)!;
+    // System 0 has 12,316 input points: 385 words.
+    final pts = s.dusterPoints(0);
+    expect(pts, hasLength(8 * 12316));
+    expect(pts[3], 1);
+    expect(s.setDust(0, 0, Uint8List(385 * 4)), isFalse); // no light yet
+    s
+      ..clearLights()
+      ..addPoint(-12.73, 14.53, 132.2, 1.5, 1.2, 0.9, radius: 15)
+      ..commitLights();
+    expect(s.setDust(0, 0, Uint8List(384 * 4)), isFalse);
+    // Every point hidden, then every point visible: the light adds to
+    // system 0's irradiance only in the second.
+    int energy(Uint8List o) {
+      var e = 0;
+      for (var i = 0; i < o.length ~/ 2; i += 4) {
+        e += (o[i] + o[i + 1] + o[i + 2]) * o[i + 3];
+      }
+      return e;
+    }
+
+    expect(s.setDust(0, 0, Uint8List(385 * 4)), isTrue);
+    s
+      ..begin()
+      ..wait();
+    final dark = energy(s.output(0));
+    expect(
+      s.setDust(0, 0, Uint8List(385 * 4)..fillRange(0, 385 * 4, 255)),
+      isTrue,
+    );
+    s
+      ..begin()
+      ..wait();
+    expect(energy(s.output(0)), greaterThan(dark * 2));
+    s.dispose();
+  }, skip: cave == null ? 'needs a slice with adv_caveWonders' : false);
 }

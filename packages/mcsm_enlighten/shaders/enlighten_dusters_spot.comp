@@ -1,0 +1,4 @@
+#version 460
+// CS_EnlightenMakeDusters_Spot.
+#define LIGHT_SPOT 1
+#include "enlighten_dusters.glsl"

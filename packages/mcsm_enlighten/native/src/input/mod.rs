@@ -18,9 +18,11 @@
 
 mod bounce_add;
 mod lights;
+mod points;
 
 pub use bounce_add::{input_lighting, Materials};
 pub use lights::{falloff_table, Light, LitLight};
+pub use points::duster_points;
 
 use crate::enl::{f32_at, i32_at, u32_at, InputWorkspace};
 use lights::{eval_directional, eval_point, eval_spot, prep_spot, Group, SpotPrep};
