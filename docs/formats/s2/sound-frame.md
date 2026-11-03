@@ -45,5 +45,6 @@ S1's sound rules are in [sound-runtime](../telltale/sound-runtime.md); the port'
 | Footsteps | frame N's Periodics, from frame N − 1's pose | frame N + 1 |
 | Event emitters' plays | their agent's setup | their list's turn, one per frame |
 | A music fade-out's end | the controller reaching 0 in frame N | its end flag in frame N + 1, the stop then |
+| A music fade-in's first step | its FadeIn in the sound frame of frame N | frame N + 2 (frame N + 1's update only clears the controller's update flag) |
 
 - All rows are [EXE2] in structure (the frame and sound frame order above) and [ORACLE2 ep201 Treasure Room Intro] in their frames.
