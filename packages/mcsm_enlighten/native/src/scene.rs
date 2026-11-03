@@ -44,6 +44,11 @@ pub struct Scene {
     pool: Option<rayon::ThreadPool>,
     /// Frames run so far; frame n writes output buffer n & 1.
     pub frames: u64,
+    /// The next frame's lights and visibility equal the last frame's, so
+    /// its incident lighting would be the same bits: DoDirectInputLighting
+    /// is skipped and the buffers kept, as the exe skips it on an unchanged
+    /// light hash (formats/s2/enlighten.md "Buffers").
+    pub lights_unchanged: bool,
 }
 
 /// One system's input job: its data, state, input lighting buffer and frame.
@@ -109,6 +114,7 @@ impl Scene {
             bounce_scale: 0.9,
             pool,
             frames: 0,
+            lights_unchanged: false,
         }
     }
 
@@ -118,8 +124,11 @@ impl Scene {
         use rayon::prelude::*;
         let bounce_scale = self.bounce_scale;
         let par = self.pool.is_some();
+        let direct = !self.lights_unchanged;
         let job = |(((s, st), ilb), f): Job<'_, '_>| {
-            direct_input_lighting_in(&s.iw, &f.lights, &mut st.incident, par);
+            if direct {
+                direct_input_lighting_in(&s.iw, &f.lights, &mut st.incident, par);
+            }
             input_lighting(
                 &s.iw,
                 &st.incident,

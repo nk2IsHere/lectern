@@ -65,6 +65,11 @@ external void begin(ffi.Pointer<ffi.Void> s);
 @ffi.Native<ffi.Uint64 Function(ffi.Pointer<ffi.Void>)>(symbol: 'mcsm_enl_wait')
 external int wait(ffi.Pointer<ffi.Void> s);
 
+@ffi.Native<ffi.Uint64 Function(ffi.Pointer<ffi.Void>)>(
+  symbol: 'mcsm_enl_last_frame_ns',
+)
+external int lastFrameNs(ffi.Pointer<ffi.Void> s);
+
 @ffi.Native<
   ffi.Pointer<ffi.Uint8> Function(ffi.Pointer<ffi.Void>, ffi.Uint32, ffi.Uint32)
 >(symbol: 'mcsm_enl_output')

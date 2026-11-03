@@ -232,6 +232,10 @@ class EnlightenScene {
   /// Frames run, as of the last [wait].
   int get frames => _frames;
 
+  /// The last frame's wall time on the library's driver thread (µs): the
+  /// whole update of every system, the budget's measure.
+  double get lastFrameMicros => n.lastFrameNs(_p) / 1000;
+
   /// System [i]'s output of the last frame [wait] saw (irradiance slice,
   /// then directional slice; RGBA8, width × height each): a view of the
   /// library's buffer, valid until the frame after the next begins.

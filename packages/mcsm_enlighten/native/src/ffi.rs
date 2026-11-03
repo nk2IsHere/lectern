@@ -142,6 +142,16 @@ pub unsafe extern "C" fn mcsm_enl_wait(s: *const Runtime) -> u64 {
     unsafe { &*s }.with(|f| f.scene.frames)
 }
 
+/// The last frame's wall time on the driver thread, in nanoseconds.
+///
+/// # Safety
+/// `s` is a live scene.
+#[no_mangle]
+pub unsafe extern "C" fn mcsm_enl_last_frame_ns(s: *const Runtime) -> u64 {
+    // SAFETY: live scene.
+    unsafe { &*s }.last_frame_ns()
+}
+
 /// System `i`'s output buffer `which` (0 or 1; frame n writes n & 1):
 /// irradiance slice then directional slice, RGBA8, width × height each.
 /// The pointer stays valid while the scene lives; the bytes are frame n's
@@ -191,5 +201,5 @@ pub unsafe extern "C" fn mcsm_enl_state_save(s: *const Runtime, out: *mut u8, ca
 pub unsafe extern "C" fn mcsm_enl_state_load(s: *const Runtime, b: *const u8, len: usize) -> bool {
     // SAFETY: live scene, `len` readable bytes.
     let (s, b) = unsafe { (&*s, std::slice::from_raw_parts(b, len)) };
-    s.with(|f| f.scene.load_state(b))
+    s.with(|f| f.load_state(b))
 }

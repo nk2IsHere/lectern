@@ -10,6 +10,7 @@ use crate::input::{falloff_table, Light, LitLight, Materials};
 use crate::scene::{Scene, SystemFrame};
 use crate::slice::SliceScene;
 use crate::vis::{directional_visibility, VisCache};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 
@@ -36,6 +37,33 @@ pub struct EnlLight {
 }
 
 impl EnlLight {
+    /// The struct's bits, for telling a changed light from an unchanged one.
+    fn bits(&self) -> [u32; 17] {
+        let f = |v: f32| v.to_bits();
+        let p = self.pos_or_dir;
+        let c = self.colour;
+        let d = self.spot_dir;
+        [
+            self.kind,
+            self.shadowed,
+            f(p[0]),
+            f(p[1]),
+            f(p[2]),
+            f(c[0]),
+            f(c[1]),
+            f(c[2]),
+            f(c[3]),
+            f(self.r0),
+            f(self.radius),
+            f(self.falloff_exponent),
+            f(d[0]),
+            f(d[1]),
+            f(d[2]),
+            f(self.outer),
+            f(self.inner),
+        ]
+    }
+
     fn to_light(self) -> Option<Light> {
         let p = self.pos_or_dir;
         Some(match self.kind {
@@ -71,6 +99,11 @@ impl EnlLight {
 /// whole list.
 pub struct Frame {
     pub scene: Scene,
+    /// The handed-over lights' bits, and whether they changed since the
+    /// last frame ran (the visibility and incident lighting are functions
+    /// of the lights alone, so unchanged lights keep them).
+    handed: Vec<[u32; 17]>,
+    changed: bool,
     lights: Vec<Light>,
     shadowed: Vec<bool>,
     vis: Vec<Vec<Vec<u8>>>,
@@ -99,6 +132,8 @@ impl Frame {
             .collect();
         Frame {
             scene,
+            handed: Vec::new(),
+            changed: true,
             lights: Vec::new(),
             shadowed: Vec::new(),
             vis: vec![Vec::new(); n],
@@ -109,6 +144,14 @@ impl Frame {
     }
 
     pub fn set_lights(&mut self, ls: &[EnlLight]) {
+        let same = ls.len() == self.handed.len()
+            && ls.iter().zip(&self.handed).all(|(l, h)| l.bits() == *h);
+        if same {
+            return;
+        }
+        self.changed = true;
+        self.handed.clear();
+        self.handed.extend(ls.iter().map(EnlLight::bits));
         self.lights.clear();
         self.shadowed.clear();
         for l in ls {
@@ -123,7 +166,11 @@ impl Frame {
     /// bounce).
     pub fn run(&mut self) {
         let n = self.scene.data.systems.len();
+        self.scene.lights_unchanged = !self.changed;
         for i in 0..n {
+            if !self.changed {
+                break;
+            }
             let sys = &self.scene.data.systems[i];
             let c = sys.iw.clusters();
             self.vis[i].resize(self.lights.len(), Vec::new());
@@ -158,6 +205,17 @@ impl Frame {
             })
             .collect();
         self.scene.frame(&frames);
+        self.changed = false;
+    }
+
+    /// Restores a saved state (Scene::save_state); the next frame
+    /// recomputes the visibility and incident lighting from its lights.
+    pub fn load_state(&mut self, b: &[u8]) -> bool {
+        let ok = self.scene.load_state(b);
+        if ok {
+            self.changed = true;
+        }
+        ok
     }
 }
 
@@ -172,6 +230,8 @@ struct Shared {
     frame: Mutex<Frame>,
     ctl: Mutex<Ctl>,
     cv: Condvar,
+    /// The last frame's wall time on the driver thread, in nanoseconds.
+    last_ns: AtomicU64,
 }
 
 /// The scene with its driver thread.
@@ -193,6 +253,7 @@ impl Runtime {
             frame: Mutex::new(Frame::new(scene)),
             ctl: Mutex::new(Ctl::default()),
             cv: Condvar::new(),
+            last_ns: AtomicU64::new(0),
         });
         let sh = shared.clone();
         let driver = std::thread::Builder::new()
@@ -208,12 +269,20 @@ impl Runtime {
                     }
                     c.go = false;
                 }
+                let t = std::time::Instant::now();
                 sh.frame.lock().unwrap().run();
+                sh.last_ns
+                    .store(t.elapsed().as_nanos() as u64, Ordering::Relaxed);
                 sh.ctl.lock().unwrap().busy = false;
                 sh.cv.notify_all();
             })
             .ok();
         Runtime { shared, driver }
+    }
+
+    /// The last frame's wall time on the driver thread (ns).
+    pub fn last_frame_ns(&self) -> u64 {
+        self.shared.last_ns.load(Ordering::Relaxed)
     }
 
     /// Blocks until the frame begun last has finished.
