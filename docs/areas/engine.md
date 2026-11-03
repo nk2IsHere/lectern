@@ -11,7 +11,7 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 - `third_party/flutter_scene` — flutter_scene 0.24.3 plus our numbered patches (`PATCHES.md`: draw order, binding, joints on demand, prewarm, merged passes, instancing, the joint pool, translucent depth, stale-frame pacing and more); the apps and the `_scene` packages depend on it by path.
 - `third_party/flutter_gpu` — the Dart side of Flutter GPU with our patches (`PATCHES.md`), using the patched engine's exports when present and falling back to the stock calls.
 - `third_party/flutter_engine` — the engine patches (`patches/`), `build.sh` (macOS), `linux.sh`, `windows.ps1`, `fetch.sh`/`fetch.ps1` and `RELEASE` (the current release tag); its `README.md` is the reference for building, fetching and publishing.
-- `tools/gpu_smoke` — checks that Flutter GPU works on an engine and platform (draws, readback, viewport arrays, MRT, instancing).
+- `tools/gpu_smoke` — checks that Flutter GPU works on an engine and platform (draws, readback, viewport arrays, MRT, instancing, and S2's additions: large uniform blocks, storage buffers, array and 3D textures, texture views, the added formats, multisampled depth reads, compute); `tool/s2_bundle.sh` builds its S2 shaders with the engine's impellerc first.
 - `apps/mcsm_player/{macos,linux,windows}` — the runners.
 
 ## How it works
@@ -28,6 +28,9 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 ### The patched engine
 
 - The patches cut Flutter GPU's per-draw cost (pipeline cache, retained bindings, slot binds, shared command buffers, direct texture writes), load precompiled Metal shaders, allow mixed colour-attachment formats and a larger Dart new generation in release builds, add viewport arrays, MRT and first-instance draws, and bring Impeller on Vulkan to the Windows and Linux embedders.
+- Since mcsm9 they add what S2's frame needs, on Metal and Vulkan only (GLES refuses them): the formats Metal and Vulkan share (float, integer, signed, 10-bit, BC), 2x MSAA, 2D array, 3D and cube-array textures, texture views of mip levels and layers, depth-only render targets and sampled depth, layered passes (the vertex stage picks the layer), indirect draws and dispatches, storage buffers in render passes, compute pipelines with storage buffers and images, whole sampler states (comparison, borders, LOD clamps), half, normalized and packed vertex formats with step rates, copies between mips and slices, mip generation over layers, and impellerc's per-block uniform limit of 64 KB (Direct3D 11's) with per-shader bundle targets.
+- Since mcsm9 Impeller's text-shadow cache reuses a blurred text only for the same content, style and sub-pixel position, so captures are a pure function of the game state without a workaround.
+- S2's shader bundles need the engine's own impellerc (the SDK's refuses large uniform blocks and storage resources): `tools/toolchain/env.sh` exports it as `MCSM_IMPELLERC`.
 - Per draw, the engine's CPU cost went from about 2 µs (stock) to about 0.6 µs; frames are byte-identical on stock and patched engines.
 - `play.sh` (and `linux/play.sh`, `windows/play.ps1`) build on the patched engine whenever one is in `$MCSM_DATA/engine` (fetched or built); `.env` `MCSM_LOCAL_ENGINE=off` builds on stock; `MCSM_LOCAL_ENGINE_NAME` picks the out dir.
 - `third_party/flutter_engine/fetch.sh` downloads the release named in `RELEASE` from `$MCSM_ENGINE_REPO` (six targets with SHA-256 sums); the current release is mcsm8.
@@ -70,4 +73,4 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 - Bounding frames in flight in the embedder would make the Dart frame limiter unnecessary.
 - A Metal binary archive for the remaining pipeline-state compiles at first use.
 - Neither Linux nor Windows has been played by hand.
-- Impeller's text-shadow cache keys a blurred shadow by the text frame's heap address (`Canvas::AttemptBlurredTextOptimization`, text_shadow_cache.cc), so a reused address draws another text's shadow; the next engine release keys it by content. Captures work around it (player.md).
+- S2's additions: a texture view tracks its own subresources' layout on Vulkan, which holds while views rest in shader-read between passes; storage buffers and indirect draws aren't recorded into draw lists; a 3D texture is no render target and gets no Vulkan mip generation; Metal has no sampler LOD bias; storage-image format support and the vertex attribute divisor are per device; first-instance draws (0012) assume a step rate of one.
