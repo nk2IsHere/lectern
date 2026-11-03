@@ -11,7 +11,7 @@ import '../slice/shader_bundle.dart';
 import '../slice/slice_shaders.dart';
 import 'info_command.dart';
 
-/// `mcsm shaders`: S2's shader packs as a whole (S2d spec, L1 checks).
+/// `mcsm shaders`: S2's shader packs as a whole (areas/s2.md "How to check it").
 class ShadersCommand extends Command<int> {
   ShadersCommand(StringSink out) {
     addSubcommand(_Compile(out));

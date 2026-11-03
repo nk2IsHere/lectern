@@ -58,7 +58,7 @@ String _shortPack(String file) => file
 String _hex(int v, [int digits = 16]) =>
     v.toUnsigned(64).toRadixString(16).padLeft(digits, '0');
 
-/// Writes an S2 slice's `shaders/` (S2d spec R2 and L1):
+/// Writes an S2 slice's `shaders/` (formats/port/slice.md "shaders"):
 /// `glsl/<pack>_<index>.<stage>` (the translation, input to the bundle
 /// build, which removes it) and `programs.json`
 /// (every program keyed as the exe keys it, every shader's bindings and

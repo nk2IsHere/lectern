@@ -111,8 +111,8 @@ GlslFused fuseVertexGeometry(
 }
 
 /// The geometry stage alone as a GLSL geometry shader, for checking its
-/// arithmetic against the exe's on Vulkan (research/2026-11-03/s2d2/oracle,
-/// RenderDoc replays the exe's draws with it); the product fuses it instead.
+/// arithmetic against the exe's on Vulkan (the oracle comparison, rdc_cmp.py,
+/// replays the exe's draws with it); the product fuses it instead.
 String geometryStageGlsl(Uint8List gsDxbc, List<FxBinding> gsBindings) {
   final gp = DxProgram.decode(gsDxbc);
   final gs = GlslTranslator(gp, gsBindings)

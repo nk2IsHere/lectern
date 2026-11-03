@@ -9,7 +9,7 @@ import 'glsl_alu.dart';
 import 'glsl_context.dart';
 import 'glsl_memory.dart';
 
-/// impellerc's cap on a shader's uniform data in bytes (S2d spec, R4).
+/// impellerc's cap on a shader's uniform data in bytes (areas/s2.md "The look").
 const impellercUniformLimit = 6208;
 
 /// A uniform block: a constant buffer as `uvec4 data[rows]`, named by its

@@ -6,16 +6,16 @@ import 'package:crypto/crypto.dart';
 
 import 'shader_bundle_split.dart';
 
-/// impellerc's cap on uniform data per shader in today's engine (S2d spec
-/// R4); a shader over it waits for L0.
+/// impellerc's cap on uniform data per shader in today's engine; a shader
+/// over it waits for the engine's larger limit.
 const _uniformCap = 6208;
 
 /// The backends a slice carries, and the directory each goes to: S2 needs
 /// Metal or Vulkan (owner decision 2).
 const s2BundleBackends = {'metal_desktop': 'metal', 'vulkan': 'vulkan'};
 
-/// impellerc: `$IMPELLERC`, else the engine cache of `$MCSM_FLUTTER` (S2d
-/// spec, owner decision 5), else [fallbackFlutter]'s.
+/// impellerc: `$IMPELLERC`, else the engine cache of `$MCSM_FLUTTER`, else
+/// [fallbackFlutter]'s.
 String? findImpellerc({String? fallbackFlutter}) {
   final env = Platform.environment;
   if (env['IMPELLERC'] case final p? when File(p).existsSync()) return p;
@@ -50,18 +50,14 @@ class ShaderBundleReport {
 /// Builds the slice's shader bundles from `shaders/glsl/` with impellerc
 /// and records per shader where it went in `shaders/build.json`.
 ///
-/// Each distinct translation is bundled once, under `g<hash>` (shaders whose
-/// DXBC differ only outside the code translate alike). impellerc runs on
-/// shards of [shard] entries, [jobs] at a time; each shard's bundle is split
-/// into one bundle per backend, `bundle/<metal|vulkan>/<k>.shaderbundle.gz`,
-/// gzip-compressed: a player opens only its own backend's, as it would pick
-/// that backend out of the whole bundle. The GLSL is removed after (`mcsm
-/// shaders find` regenerates any of it from the packs).
-///
-/// A shader whose uniform data passes impellerc's cap waits for L0 and is
-/// left out; a shard that fails is retried entry by entry, so one bad
-/// shader costs only itself. GLES is compiled at language 3.20 because
-/// impellerc's bundles always carry it, and dropped with the split.
+/// Each distinct translation is bundled once, as `g<hash>`, in shards of
+/// [shard] entries ([jobs] impellerc runs at a time); each shard is split
+/// into one gzip-compressed bundle per backend,
+/// `bundle/<metal|vulkan>/<k>.shaderbundle.gz`, as a player opens only its
+/// own. The GLSL is removed after (`mcsm shaders find` regenerates it).
+/// Shaders over impellerc's uniform cap wait and are left out; a failing
+/// shard is retried entry by entry. GLES (always in impellerc's bundles)
+/// builds at language 3.20 and is dropped by the split.
 Future<ShaderBundleReport> buildS2ShaderBundle(
   String sliceDir, {
   required String impellerc,

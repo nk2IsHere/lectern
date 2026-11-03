@@ -10,7 +10,7 @@ class SelectedProgram {
   final FxProgram program;
 }
 
-/// The programs a slice carries (S2d spec R1): every program of the slice's
+/// The programs a slice carries (areas/s2.md "The look"): every program of the slice's
 /// material CRCs at [quality], with all their static and dynamic feature
 /// combinations, and the engine programs whose (effect, static features)
 /// are in [frameKeys].

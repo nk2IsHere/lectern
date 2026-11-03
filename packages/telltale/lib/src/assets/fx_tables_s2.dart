@@ -70,7 +70,7 @@ class FxMember {
 }
 
 /// The ids of S2's compute effects (kind 5), whose program passes name one
-/// shader [EXE2 pack loader].
+/// shader (formats/s2/shaders.md "The packs").
 final Set<int> s2ComputeEffects = {
   for (final e in s2Effects)
     if (e.isCompute) e.id,

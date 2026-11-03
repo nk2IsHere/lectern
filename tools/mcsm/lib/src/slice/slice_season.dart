@@ -30,7 +30,7 @@ class SliceSeason {
   final bool preloadPackages;
 
   /// Whether the slice carries the season's translated shaders (`shaders/`,
-  /// S2d spec R2): S2 draws with its own SM5 shaders, S1 with our look's.
+  /// areas/s2.md "The look"): S2 draws with its own SM5 shaders, S1 with our look's.
   final bool shaders;
 
   static List<String> _none() => const [];

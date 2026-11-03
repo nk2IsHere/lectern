@@ -4,8 +4,8 @@ import '../container/container.dart';
 import '../errors.dart';
 import '../io/byte_source.dart';
 
-/// The magic and version a `t3fxpack` must carry [EXE2 pack loader]
-/// (formats/s2/shaders.md "The packs").
+/// The magic and version a `t3fxpack` must carry (formats/s2/shaders.md
+/// "The packs").
 const fxPackMagic = 0x844ff3c8;
 const fxPackVersion = 157;
 
@@ -187,7 +187,7 @@ class FxShaderBlob {
 
 /// An inflated `t3fxpack`: the shader and program tables and the blobs.
 ///
-/// Layout [EXE2 pack loader] (formats/s2/shaders.md "The packs"): `u32 magic,
+/// Layout (formats/s2/shaders.md "The packs"): `u32 magic,
 /// u32 version, u32 programCount, u32 shaderCount, u32 headerSize`, the
 /// shader table, the program table, then the blobs up to the end.
 class FxPack {
