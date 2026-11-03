@@ -2,7 +2,7 @@
 
 ## What it is
 
-Audio reproduces S1's sound as the shipped game hears it: Telltale's sound rules feeding FMOD Studio 1.06's event and mixer semantics, matched bit for bit by our own code.
+Audio reproduces the shipped games' sound: Telltale's sound rules feeding FMOD Studio's event and mixer semantics (1.06 for S1, 1.09 for S2), matched bit for bit by our own code.
 No FMOD runtime is used; the game's FMOD DLLs serve only as a dev-time oracle.
 The mix renders in Rust in the output device's callback; the Dart engine is the reference it must equal.
 Format and behaviour facts are in [audio](../formats/telltale/audio.md), [sound-runtime](../formats/telltale/sound-runtime.md), [fmod-bank](../formats/telltale/fmod-bank.md) and [fmod-runtime](../formats/telltale/fmod-runtime.md).
@@ -10,8 +10,8 @@ Format and behaviour facts are in [audio](../formats/telltale/audio.md), [sound-
 ## Code
 
 - `packages/fmod_bank` — bank parser and rebuilder, FSB5, the event model and `resolveEvents` ([pipeline](pipeline.md)).
-- `packages/mcsm_audio` (pure Dart) — `EventPlayer` and `EventInstance` over `events.json` (`lib/src/events/`), the master-bank mixer (`MixerGraph`, buses, DSPs, snapshots; `lib/src/mixer/`), `AudioEngine` (commands at exact frames), the session, lockstep render, sources, prefetch and bank order (`lib/src/engine/`), `AudioBridge` (the exe's sound rules over the runtime: `lib/src/bridge/` with `bridge.dart`, `bridge_chores.dart`, `bridge_sources.dart`, `bridge_space.dart`, tested per part in `test/bridge_*_test.dart`), `WavWriter`.
-- `packages/mcsm_audio_out` (Flutter) — the native mixer crate `native/mixer` (the render in `engine/`, one module per mcsm_audio file it mirrors, and the DSPs in `dsp/`; decoders for the vendored minimp3 and stb_vorbis, the decoded-audio cache, streams, the `cpal` device, the push ring for `--mixer=dart`), `NativeAudioEngine`, `PcmPushStream`.
+- `packages/mcsm_audio` (pure Dart) — `EventPlayer` and `EventInstance` over `events.json` (`lib/src/events/`, S2 strip formats in `formats.dart`), the master-bank mixer (`MixerGraph`, buses, DSPs, snapshots, 5.1 strips in `strip51.dart`, S2's surround panner in `surround.dart`; `lib/src/mixer/`), `AudioEngine` (commands at exact frames), the session, lockstep render, sources, prefetch and bank order (`lib/src/engine/`), `AudioBridge` (the exe's sound rules over the runtime: `lib/src/bridge/` with `bridge.dart`, `bridge_chores.dart`, `bridge_sources.dart`, `bridge_space.dart`, tested per part in `test/bridge_*_test.dart`), `WavWriter`.
+- `packages/mcsm_audio_out` (Flutter) — the native mixer crate `native/mixer` (the render in `engine/`, one module per mcsm_audio file it mirrors, the DSPs in `dsp/` with 5.1 forms in `process51.rs`, `surround.rs`; decoders for the vendored minimp3 and stb_vorbis, the decoded-audio cache, streams, the `cpal` device, the push ring for `--mixer=dart`), `NativeAudioEngine`, `PcmPushStream`.
 - `packages/mcsm_cargo` — builds the Rust crates from package hooks.
 - `packages/mcsm_math` — `libm.dart`, the Dart port of the Rust `libm` crate (its parts in `lib/src/libm/`).
 - `apps/mcsm_player/lib/src/sim/audio_preload.dart` — the scene-scoped preload of decoded audio.
@@ -36,6 +36,16 @@ Format and behaviour facts are in [audio](../formats/telltale/audio.md), [sound-
 - The DSPs (lowpass, three-EQ, pan, limiter, tremolo, compressor, reverb, echo, sidechains) were rebuilt from oracle measurements; a sidechain tap feeding several keyless compressors is bug-compatible on purpose.
 - Real time hears each command FMOD's default ring (4096 frames) after its game time, as the original does.
 
+### S2: FMOD 1.09 ([fmod-runtime](../formats/telltale/fmod-runtime.md) "FMOD 1.09 (S2)", [spec](../superpowers/specs/2026-11-03-s2e-audio-design.md))
+
+- S2's buses mix in 5.1 (FL FR C LFE SL SR), as 1.09 does with the Master Bank's 5.1 buses, and the master is folded to stereo as FMOD's output stage folds it on a stereo device; S1's buses stay stereo, so S1 never takes this path.
+- An S2 event strip whose layout is 5.1 runs in the widest format of what feeds it (`EventFormats`, written into the native model); a strip runs stereo up to a surround PAN and 5.1 after it.
+- The surround panner (S2's PANs in mode 2 with a 5.1 target) pans by VBAP, arcs cut at the speakers, stereo distributed or discrete, as traced in `fmod64.dll`.
+- 1.09's DSPs: the multiband EQ, the channel mix, the object pan (silent: no object output) and the compressor's unlinked mode; the per-channel DSPs run 5.1 as three stereo pairs through twins.
+- Instruments: timelocked multis, the left trim, 1.09's play-once timelocked waveforms and its one-shot looping timelocked singles, all from the bank data (the bank's format version).
+- 1.09's lowpass is not bypassed at 22 kHz, so S2's "LowPass CutOff" filters at its default (S1's 1.06 bypass stays).
+- The treasure room's events render as the 1.09 oracle renders them, with its nine mix events running too: residuals of −79 and −74 dB (music), −75 (combat), −67 (voice), −56 to −66 (UI) and −49 dB (ambience), and −67 dB past the first block for a mono body hit; the random footsteps and chicken within a standard deviation of the oracle's level over eight seeds.
+
 ### The native mixer
 
 - The render runs in the `cpal` callback (48 kHz stereo, 1024-frame periods when the device allows); commands reach it through a lock-free ring.
@@ -56,6 +66,7 @@ Format and behaviour facts are in [audio](../formats/telltale/audio.md), [sound-
 - Parity: `dart run packages/mcsm_audio/tool/native_parity.dart` and `cargo run --example parity` in `native/mixer` must be bit-identical (every Ep101 event, the spatial session, Ep102, Ep104, the synthetic slice); a deliberate change to the synthetic render updates its stored checksum.
 - `cargo clippy -- -D clippy::undocumented_unsafe_blocks`, `cargo +nightly miri test`, `cargo test` in the crate; `test/native_mixer_test.dart` in `mcsm_audio_out`.
 - The D1 capture's `audio.wav` is part of the D1 reference ([testing](testing.md)).
+- Against FMOD 1.09 (S2): the render oracle in `research/2026-11-03/s2e1` (its README); `packages/mcsm_audio/tool/render_event.dart <slice> out.wav <seconds> <event> [--also=<mix event>] [--voice=<file>]` renders our side, `compare.py` aligns and compares; `test/dsp109_test.dart` compares the multiband EQ with the oracle's renders when they are in `$MCSM_DATA/evidence/s2e1/oracle/dsp`.
 - Against FMOD: a capture with `MCSM_AUDIO_SESSION=1` writes the bridge's commands to `audio_session.jsonl`; `mcsm_audio/tool/session_levels.dart` replays it per bus and event, and `research/2026-10-18/session-oracle/render_session.py` renders the same session through the game's FMOD 1.06 in the CrossOver bottle (dialog-free, exit cleanly); a level wrong while these agree is the bridge's, checked against the exe's own FMOD calls through the oracle.
 - `packages/mcsm_game/tool/route_audio.dart` produces a route's audio session headless.
 - `--audio=mute` keeps the clock but silences output for unattended runs.
@@ -66,4 +77,4 @@ Format and behaviour facts are in [audio](../formats/telltale/audio.md), [sound-
 - Stream reads still take the stream's mutex (shared only with its feeder).
 - A mixer restart after a fast-forward or snapshot resyncs playing sounds at their positions, not sample-exact.
 - WASAPI and ALSA output have not been heard on real hardware.
-- S2: FMOD 1.09's channelmix, objectpan and multiband EQ DSPs and timelocked multi instruments (S2e).
+- S2: quad strips (2 tracks) play as stereo; the SFX reverb on 5.1 is modelled only silent; 3D panning onto 5.1 (one panner) follows the mono law [I]; FMOD's 64-sample channel fade-in and a mono event's louder first block are not modelled; the treasure room's mix as Telltale's bridge drives it (positions, Mix Event parameters) waits for S2c's playback.
