@@ -7,6 +7,7 @@
 /// dart run tool/s2_scene_check.dart <slice> --script=OrderHallTreasureRoom201
 ///     --chore=cs_Enter_1 --time=3.5333 --blobs=<dump>/blob
 ///     --scene=<hash> --post=<hash>@1280x720 [--post=<hash>@640x360]
+///     [--hbao=<file of the dump's BufferHBAO hashes in draw order>]
 ///     [--prefs=<prefs.json>] [--scene-time=<s>] [--dt=<s>]
 /// ```
 library;
@@ -173,6 +174,37 @@ Future<void> main(List<String> args) async {
     bad += _compare('BufferPost ${w}x$h', block, _blob(blobs, hash), {
       'sDofStrength',
     });
+  }
+  if (_opt(args, 'hbao') case final list?) {
+    final hashes = [
+      for (final l in File(list).readAsLinesSync())
+        if (l.trim().isNotEmpty) l.trim(),
+    ];
+    final passes = buildS2BufferHbao(
+      S2HbaoFrame(
+        scene: scene,
+        camera: camera,
+        near: view.near,
+        far: view.far,
+        prefs: prefs,
+      ),
+      index.members[25]!,
+    );
+    if (passes.length != hashes.length) {
+      stdout.writeln(
+        'BufferHBAO: ${passes.length} passes, the dump has ${hashes.length}',
+      );
+      bad++;
+    }
+    for (var i = 0; i < passes.length && i < hashes.length; i++) {
+      final p = passes[i];
+      bad += _compare(
+        'BufferHBAO ${p.effect} ${p.index}',
+        p.block,
+        _blob(blobs, hashes[i]),
+        {},
+      );
+    }
   }
   exitCode = bad == 0 ? 0 : 1;
 }
