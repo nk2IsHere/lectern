@@ -1,0 +1,278 @@
+# Minecraft2.exe's engine bindings the port lacks
+
+The 233 engine names S2's scripts call that the port had not bound: 114 that S1's scripts never call and 119 that they do (S1's port never bound them either).
+For each, what the exe's C function does, where S2's scripts call it, how often the treasure room's path calls it, and what it needs.
+The port's S2-only bindings are `packages/mcsm_game/lib/src/api/season2.dart`; the order of work is in [s2](../../areas/s2.md).
+
+## Method
+
+- Names and C addresses come from the binding registration stubs (1,425 names, [lua.md](lua.md)); 8 of the 233 names the survey found are script globals, not engine functions. [LOCAL]
+- Each body was classified from its code: Telltale's bindings read their arguments, clear the stack (`lua_settop(L, 0)`) and return `lua_gettop`, so a body that only does that is a no-op, and one that pushes a fixed value is a constant. [EXE2] [LOCAL research/2026-11-03/s2c1/bindings_scan.py]
+- Call sites are the calls in S2's decompiled scripts and its dialogs' script texts. [LOCAL]
+- The path column counts calls in the running exe from the debug start's "Treasure Room Intro" button to the first timed choice, with every engine global wrapped in a counter after the project switch (the switch resets the Lua state; the scene load does not). [ORACLE2 ep201 Treasure Room Intro]
+  - 186 engine functions run on that stretch: 175 the port binds, and 11 of the 233.
+  - Calls during the episode's boot, before the switch, are not counted; the names its boot scripts call are marked "(boot)".
+
+## On the treasure room's path [EXE2] [ORACLE2 ep201 Treasure Room Intro]
+
+- `AgentFindInScene(name, scene)` is AgentFind restricted to one scene: the name through the engine's Symbol conversion, the scene through its scene argument, `Agent::Find(name, scene)`, the agent or nil (1,402 calls). [EXE2 0x14049a020]
+- `AgentExistsInScene(name, scene)` is the same lookup returning a boolean (572 calls). [EXE2 0x14049a210]
+- `SceneGetAgentSceneProps(scene, name)` returns that agent's property set in the scene (Game.lua passes the scene's name twice, for the scene agent). [EXE2 0x1404d5c40]
+- `SceneAddWithOptions(name, options, fn, arg)` is SceneAdd's helper with an options table read for `agentPriority` (number), `callCallbacks` and `async` (booleans); SceneAdd passes no table. [EXE2 0x1404d4190, 0x1404d4140, 0x1404d8230]
+- `SceneGetSceneCamera(scene)` returns the agent the scene keeps at Scene+0x248, where `SceneGetCamera` returns the top of the scene's camera layer. [EXE2 0x1404d5550, 0x1404d5440, 0x1400e8cc0]
+- `AgentSetRunning(agent, on)` sets a byte at +0x2cc of a component the agent owns (its walk animation state). [EXE2 0x1404c4830]
+- `SetFreewalkEnabled(on)` stores the flag [0x141111fcc], which `GetFreewalkEnabled` and two engine functions read. [EXE2 0x140497150, 0x1404971a0, 0x1403a3210, 0x1405e1db0]
+- `PlatformGetGPUMemory()` returns the adapter's memory in bytes divided by 1024 and times 1/1024 (MB); Game.lua only treats 1024 or less as a low-memory device. [EXE2 0x1404f2320]
+- `FlushPerformanceMonitor()` flushes the engine's performance monitor and returns nothing. [EXE2 0x1404aaa80]
+- `IsEngineWin10()` returns false. [EXE2]
+- `AgentImportAgentPropertyKeyValues(to, from, prop)` (Minecraft2ReticleCameraControl.lua, 2 calls) is a 272-instruction property copy. [EXE2 0x1404a0080]
+
+## No-ops and constants [EXE2]
+
+- 17 bodies do nothing but clear their arguments (no-ops), and 28 return a fixed value (one more returns a fixed integer through the iOS store); the port binds the 45 so (`season2.dart`).
+- `GameMode` returns its arguments unchanged. [EXE2 0x1404c2530]
+- `GetTimeScale` returns the engine's time scale [0x14101f414] (1.0 at start), which the tick reads; `SetTimeScale` clamps its argument to [0, 10], stores it there and sets [0x14101f409]. [EXE2 0x1404c0e80, 0x1404c0ec0, 0x14011c6c9]
+- `PlatformGetGPUQuality` returns 2, 3 or 4 from an engine value. [EXE2 0x1404f22a0]
+
+## The inventory
+
+Group: S2 for names only S2's scripts call, S1 for names S1's scripts call too.
+Exe: the body's kind and size; constants name their value.
+Needs: done (bound now), or what binding it takes:
+scenes (S2's scene options and agent priorities), walk (S2's locomotion state, with snapshot fields), props (property copies and globals), dialog-ui (S2's dialog and choice UI, nodes inserted at run time), input (input maps built from Lua, cursor queries), chores, qte (MultiQTE and StruggleQTE), audio (UI sounds by GUID), look (preload packages, shader scale, quality queries), resources (resource-set reconfiguration and language sets), saves (the S1 import and the event log), engine (engine queries), menus (S2's menus, S2f), offline (the online, store and account functions, to their offline results), tools (only tool and debug scripts call it; the shipped game never does).
+
+| Function | Group | Exe | S2 call sites | Path | Needs |
+|---|---|---|---|---|---|
+| `AgentEnableMover` | S2 | real, 84 ins. [EXE2 0x1404a0890] | 4: CombatAdminRivalAI, CombatCharacter |  | walk |
+| `AgentExistsInScene` | S2 | real, 66 ins. [EXE2 0x14049a210] | 64: AutoFocuser, Beam, Button +23 | 572 | done |
+| `AgentFindInScene` | S2 | real, 87 ins. [EXE2 0x14049a020] | 77: AutoFocuser, Beam, Button +31 | 1402 | done |
+| `AgentImportAgentPropertyKeyValues` | S2 | real, 272 ins. [EXE2 0x1404a0080] | 2: Minecraft2ReticleCameraControl | 2 | props |
+| `AgentIsAncestor` | S1 | real, 149 ins. [EXE2 0x14049c030] | 3: CoverFlow, Widget |  | props |
+| `AgentRotateToWorld` | S2 | real, 59 ins. [EXE2 0x1404a1b30] | 2: Button, CombatCharacter |  | walk |
+| `AgentSetName` | S1 | real, 56 ins. [EXE2 0x14049bf40] | 2: LightComposerCharacter |  | props |
+| `AgentSetRunning` | S2 | real, 55 ins. [EXE2 0x1404c4830] | 2: Minecraft2Navigate, Navigate | 2 | walk |
+| `AgentSetWorldPosFromCursorPos` | S1 | real, 137 ins. [EXE2 0x14049e6f0] | 2: CoverFlow |  | input |
+| `AgentToModels` | S1 | real, 173 ins. [EXE2 0x140497500] | 1: Tools |  | tools |
+| `AnimationGetLength` | S2 | real, 54 ins. [EXE2 0x1404a6460] | 1: Tools |  | tools |
+| `Base64ToSymbol` | S2 | real, 68 ins. [EXE2 0x1404c3930] | 2: Menu_SaveFileCreator |  | saves |
+| `BeginOffersEnumeration` | S1 | constant false, 14 ins. [EXE2 0x140506dd0] | 8: ServerConnect_PlatformAndroid, ServerConnect_PlatformPS3, ServerConnect_PlatformPS4 +5 |  | done |
+| `BeginPurchaseEpisode` | S1 | constant false, 14 ins. [EXE2 0x140507140] | 8: PurchaseManager |  | done |
+| `BeginUpdateEpisodes` | S1 | constant false, 14 ins. [EXE2 0x1405072a0] | 1: Menu_Main |  | done |
+| `CheckEDATKey` | S1 | real, 39 ins. [EXE2 0x1405072e0] | 1: DLCStatus |  | offline |
+| `ChoreGetAgentAttachment` | S1 | real, 206 ins. [EXE2 0x1404af9c0] | 1: Tools |  | tools |
+| `ChoreGetAgentNames` | S2 | real, 138 ins. [EXE2 0x1404af5d0] | 15: Camera, LightComposerCharacter, ProductionReport +1 |  | chores |
+| `ChoreGoToPauseAndKill` | S2 | real, 308 ins. [EXE2 0x1404b2cc0] | 24: DialogChoices, Menu_CrowdPlayMessaging, Reticle +2 |  | dialog-ui |
+| `ChoreResourceRemoveAnimatedValue` | S1 | real, 109 ins. [EXE2 0x1404b1bd0] | 1: Tools |  | tools |
+| `ChoreSetAttachmentAgent` | S1 | real, 171 ins. [EXE2 0x1404b07b0] | 1: Tools |  | tools |
+| `ControllerFind` | S2 | real, 68 ins. [EXE2 0x1404c8d60] | 6: Chase, SeaTempleInteriorCenter, env_caveWondersTunnels (dlog) +1 |  | chores |
+| `CreateSessionEventLog` | S2 | real, 211 ins. [EXE2 0x1404aa4c0] | 1: SessionLog |  | saves |
+| `CursorEnableRelativeMode` | S1 | no-op, 14 ins. [EXE2 0x1404b5730] | 1: Reticle |  | done |
+| `CursorGetPointOnAgent` | S2 | real, 283 ins. [EXE2 0x1404b5290] | 1: Build |  | input |
+| `DeleteEventsInRange` | S2 | real, 77 ins. [EXE2 0x1404a9bd0] | 1: SaveFileImporter |  | saves |
+| `DisableEpisode` | S1 | no-op, 11 ins. [EXE2 0x140506fd0] | 2: LocalContentManager |  | done |
+| `DlgAddNode` | S1 | constant nil, 13 ins. [EXE2 0x1404ff0e0] | 8: DialogChoices, Reticle, Station +2 |  | done |
+| `DlgCollectAllNodesInChain` | S1 | constant nil, 13 ins. [EXE2 0x1404fb280] | 1: Tools |  | done |
+| `DlgEvaluateGetNextChore` | S2 | real, 241 ins. [EXE2 0x1404fa7f0] | 2: Minecraft2Navigate, Navigate |  | dialog-ui |
+| `DlgGetActorAgentNames` | S1 | constant nil, 13 ins. [EXE2 0x1405024b0] | 1: Tools |  | done |
+| `DlgGetExchangeNodeSpeakers` | S1 | real, 246 ins. [EXE2 0x1404fd220] | 1: ToolDialog |  | tools |
+| `DlgGetExchangeNodeText` | S1 | real, 254 ins. [EXE2 0x1404fca70] | 1: ToolDialog |  | tools |
+| `DlgGetExchangeNodeTextIDs` | S1 | real, 268 ins. [EXE2 0x1404fce30] | 1: ToolDialog |  | tools |
+| `DlgGetJumpBehavior` | S1 | real, 188 ins. [EXE2 0x1404feb40] | 1: ToolDialog |  | tools |
+| `DlgInsertNode` | S2 | real, 191 ins. [EXE2 0x140501ca0] | 22: DialogChoices, Reticle, Station |  | dialog-ui |
+| `DlgNodeSetScriptRuleVisibility` | S1 | real, 170 ins. [EXE2 0x1404ffc80] | 4: AutoPlay, Station |  | dialog-ui |
+| `DlgObjectPropsGetToolProps` | S2 | constant nil, 19 ins. [EXE2 0x1404fc350] | 2: DialogChoices, Reticle |  | done |
+| `DlgPreSelectChoice` | S2 | real, 51 ins. [EXE2 0x1404f7820] | 1: DialogChoices |  | dialog-ui |
+| `DlgResetConditionNodeElements` | S1 | real, 69 ins. [EXE2 0x140501b40] | 1: AutoPlay |  | dialog-ui |
+| `DlgResetSequenceNodeElements` | S1 | real, 70 ins. [EXE2 0x140501510] | 1: AutoPlay |  | dialog-ui |
+| `DlgSetNodeIdle` | S1 | constant false, 14 ins. [EXE2 0x140501c60] | 1: Tools |  | done |
+| `DlgSetNodeName` | S1 | real, 170 ins. [EXE2 0x140500500] | 10: DialogChoices, Reticle, Station +1 |  | dialog-ui |
+| `DlgSetObjUserPropsValue` | S2 | constant false, 14 ins. [EXE2 0x1404fbfa0] | 5: Credits, DialogChoices, Reticle |  | done |
+| `DlgSetSequenceNodeConditionalData` | S1 | real, 188 ins. [EXE2 0x140501230] | 2: AutoPlay |  | dialog-ui |
+| `DlgSetTimeCondition` | S2 | real, 145 ins. [EXE2 0x140500d20] | 2: DialogChoices, Reticle |  | dialog-ui |
+| `DlgStartGetOutputIndex` | S1 | real, 173 ins. [EXE2 0x1404fee00] | 1: ToolDialog |  | tools |
+| `DlgTextNodeSetText` | S1 | real, 169 ins. [EXE2 0x140501f80] | 4: Station, Tools |  | dialog-ui |
+| `DlgUserPropIsLocal` | S1 | real, 180 ins. [EXE2 0x1404fbfe0] | 1: ToolDialog |  | tools |
+| `DownloadDocumentsFromServer` | S1 | real, 167 ins. [EXE2 0x140512860] | 6: DlgNodeUsageData, MenuServedContentUtils, Menu_SaveFileCreator +2 |  | offline |
+| `EffectDevResetEffect` | S2 | no-op, 15 ins. [EXE2 0x14050fd90] | 1: DebugMenuUtilities |  | done |
+| `EffectDevToggleFeature` | S2 | no-op, 19 ins. [EXE2 0x14050fd40] | 1: DebugMenuUtilities |  | done |
+| `EffectEnableDevFeatures` | S2 | no-op, 14 ins. [EXE2 0x14050fca0] | 2: DebugMenuUtilities |  | done |
+| `EffectGetDevFeatures` | S2 | no-op, 11 ins. [EXE2 0x14050fdd0] | 1: DebugMenuUtilities |  | done |
+| `EffectHasDeveloperOptions` | S2 | constant false, 14 ins. [EXE2 0x14050fc60] | 1: DebugMenuUtilities |  | done |
+| `EngineGetVersion` | S2 | real, 37 ins. [EXE2 0x1404edce0] | 1: Menu_About |  | menus |
+| `EventLogIsPaused` | S2 | real, 73 ins. [EXE2 0x1404aa800] | 1: SaveLoad |  | saves |
+| `EventLogSetPaused` | S2 | real, 72 ins. [EXE2 0x1404aa940] | 4: SaveLoad |  | saves |
+| `FacebookGetAccessToken` | S2 | real, 51 ins. [EXE2 0x140510330] | 1: Social |  | offline |
+| `FacebookRequestAccessToken` | S2 | real, 66 ins. [EXE2 0x140510210] | 1: Social |  | offline |
+| `FacebookSetAppId` | S2 | real, 62 ins. [EXE2 0x14050ffe0] | 1: Social |  | offline |
+| `FacebookSetPermissions` | S2 | real, 61 ins. [EXE2 0x140510100] | 1: Social |  | offline |
+| `FileCopy` | S1 | real, 122 ins. [EXE2 0x1405067b0] | 1: Tools |  | tools |
+| `FileDelete` | S1 | real, 66 ins. [EXE2 0x140506070] | 2: ChoreUtilities, Tools |  | tools |
+| `FileFindFirst` | S2 | real, 182 ins. [EXE2 0x140505a00] | 2: Tools, _resourcedescriptions_project |  | resources (boot) |
+| `FileGetExtension` | S1 | real, 55 ins. [EXE2 0x140506530] | 7: Assets, Menu_Languages, Tools |  | resources (boot) |
+| `FileMakeWriteable` | S1 | real, 56 ins. [EXE2 0x140506980] | 2: Tools |  | tools |
+| `FlushPerformanceMonitor` | S2 | real, 12 ins. [EXE2 0x1404aaa80] | 1: LightComposerCommon | 15 | done |
+| `GameMode` | S1 | returns its arguments, 8 ins. [EXE2 0x1404c2530] | 4: Boot, BootTitle, EpisodeBoot +1 |  | done |
+| `GetEpisodePriceString` | S1 | constant false, 14 ins. [EXE2 0x140507100] | 6: ServerConnect_PlatformPS3, ServerConnect_PlatformPS4, ServerConnect_PlatformVita +3 |  | done |
+| `GetGenericTextBoxResults` | S1 | real, 43 ins. [EXE2 0x1404ef670] | 1: Menu_TextEntry |  | menus |
+| `GetHeapSizeMB` | S2 | real, 23 ins. [EXE2 0x1404c0790] | 1: Game |  | engine |
+| `GetNeedResetEngine` | S1 | real, 15 ins. [EXE2 0x1404c32a0] | 1: BootTitle |  | resources |
+| `GetPasswordBoxResults` | S1 | real, 96 ins. [EXE2 0x1404ef260] | 2: Menu_TextEntry, UserManager_TTAuthentication |  | menus |
+| `GetProjectName` | S1 | real, 15 ins. [EXE2 0x1404c0450] | 1: CrossTitleSaveManager |  | resources |
+| `GetResetCode` | S1 | real, 23 ins. [EXE2 0x1404c3370] | 1: BootTitle |  | resources |
+| `GetTimeScale` | S2 | returns engine state, 14 ins. [EXE2 0x1404c0e80] | 2: Chase, DebugHUD |  | engine |
+| `HttpDeleteAndWait` | S2 | real, 76 ins. [EXE2 0x140511780] | 1: Social |  | offline |
+| `HttpGetAndWait` | S1 | real, 73 ins. [EXE2 0x140511530] | 1: Jira |  | tools |
+| `HttpParseJson` | S1 | real, 115 ins. [EXE2 0x1405118b0] | 4: CrowdPlay, PurchaseManager, ServerConnect_PlatformIOS +1 |  | offline |
+| `HttpPostAndWait` | S2 | real, 76 ins. [EXE2 0x140511650] | 2: CrowdPlay, Social |  | offline |
+| `IOSStoreCanMakePayments` | S1 | constant false, 14 ins. [EXE2 0x1404f17f0] | 1: PurchaseManager |  | done |
+| `IOSStoreGetPurchasedProductQuantity` | S1 | constant integer, 18 ins. [EXE2 0x1404f1930] | 1: ServerConnect_PlatformIOS |  | offline |
+| `IOSStorePurchase` | S1 | no-op, 24 ins. [EXE2 0x1404f1870] | 1: PurchaseManager |  | done |
+| `IOSStoreRequestProductData` | S1 | real, 103 ins. [EXE2 0x1404f1650] | 1: ServerConnect_PlatformIOS |  | offline |
+| `IOSStoreRestoreTransactions` | S1 | no-op, 11 ins. [EXE2 0x1404f1900] | 1: PurchaseManager |  | done |
+| `IOSStoreSetPaymentQueueCallback` | S1 | no-op, 15 ins. [EXE2 0x1404f1830] | 2: PurchaseManager |  | done |
+| `IOSStoreVerifyReceipt` | S2 | no-op, 11 ins. [EXE2 0x1404f18d0] | 1: ServerConnect_PlatformIOS |  | done |
+| `InputHasMouse` | S2 | constant true, 14 ins. [EXE2 0x1404be210] | 1: Input |  | done |
+| `InputMapperAddEvent` | S1 | real, 157 ins. [EXE2 0x1404bc910] | 622: Assets, BootTitle, Build +32 |  | input (boot) |
+| `InputMapperGetAllEvents` | S2 | real, 73 ins. [EXE2 0x1404bd5c0] | 2: Assets |  | input (boot) |
+| `InputMapperKeyPressed` | S2 | real, 23 ins. [EXE2 0x1404bc370] | 5: Chase |  | input |
+| `InputMapperKeyValue` | S2 | real, 25 ins. [EXE2 0x1404bc3d0] | 1: Chase |  | input |
+| `InstallEpisode` | S1 | constant false, 14 ins. [EXE2 0x140507080] | 1: PurchaseManager |  | done |
+| `IsEngineWin10` | S1 | constant false, 14 ins. [EXE2 0x1404c0a20] | 11: AchievementManager, ConnectedContentManager, DLCStatus +7 | 9 | done |
+| `IsEpisodeAvailable` | S1 | constant false, 14 ins. [EXE2 0x140506e90] | 8: ServerConnect_PlatformAndroid, ServerConnect_PlatformPS3, ServerConnect_PlatformPS4 +5 |  | done |
+| `IsEpisodeDownloaded` | S1 | constant false, 14 ins. [EXE2 0x140506f10] | 7: ConnectedContentManager, DLCStatus, ServerConnect_PlatformPS4 +4 |  | done |
+| `IsEpisodePurchased` | S1 | constant false, 14 ins. [EXE2 0x140506ed0] | 8: ServerConnect_PlatformAndroid, ServerConnect_PlatformPS3, ServerConnect_PlatformPS4 +5 |  | done |
+| `IsEpisodeUnlicensed` | S1 | constant false, 14 ins. [EXE2 0x140506f50] | 2: LocalContentManager |  | done |
+| `IsEpisodesUpdateAvailable` | S1 | constant false, 14 ins. [EXE2 0x140507260] | 2: MenuUtils |  | done |
+| `IsGenericTextBoxFinished` | S1 | real, 42 ins. [EXE2 0x1404ef5c0] | 1: Menu_TextEntry |  | menus |
+| `IsPasswordBoxFinished` | S1 | real, 75 ins. [EXE2 0x1404ef120] | 2: Menu_TextEntry, UserManager_TTAuthentication |  | menus |
+| `IsRegistered` | S1 | constant true, 11 ins. [EXE2 0x1404c2fb0] | 4: PurchaseManager |  | done |
+| `IsStoreEmpty` | S1 | constant false, 14 ins. [EXE2 0x140506e50] | 1: PurchaseManager |  | done |
+| `LoadWithEncryptionKey` | S1 | real, 174 ins. [EXE2 0x1404cda20] | 1: CrossTitleSaveManager |  | saves |
+| `LocalContentEnumerationReady` | S1 | constant true, 14 ins. [EXE2 0x140506d90] | 2: LocalContentManager |  | done |
+| `LocalizationGetAllInstalledLanguages` | S2 | real, 106 ins. [EXE2 0x1404f3090] | 9: Menu_Languages, Menu_Main, PlayerChoice +2 |  | resources (boot) |
+| `LocalizationGetAudioResourceSetName` | S2 | real, 32 ins. [EXE2 0x1404f3710] | 13: Menu_Languages, Menu_Main, PlayerChoice +2 |  | resources (boot) |
+| `LocalizationGetAudioSyncFSLocation` | S2 | real, 76 ins. [EXE2 0x1404f3410] | 3: Menu_Languages |  | menus |
+| `LocalizationGetAudioSyncFSLocations` | S2 | real, 113 ins. [EXE2 0x1404f3560] | 5: Menu_Languages |  | menus |
+| `LocalizationGetAudioVersionNumber` | S2 | real, 27 ins. [EXE2 0x1404f3960] | 1: Menu_Languages |  | menus |
+| `LocalizationGetDisplayText` | S2 | real, 32 ins. [EXE2 0x1404f3230] | 7: Menu_Languages |  | menus |
+| `LocalizationGetDownloadableLanguages` | S2 | real, 135 ins. [EXE2 0x1404f3c40] | 4: Menu_Languages, Menu_Main |  | menus |
+| `LocalizationGetLanguageStringName` | S2 | real, 32 ins. [EXE2 0x1404f32b0] | 3: Menu_Languages |  | menus |
+| `LocalizationGetScriptedProperties` | S2 | real, 40 ins. [EXE2 0x1404f39d0] | 2: Menu_Languages |  | menus |
+| `LocalizationGetSubgroupResourceSetName` | S2 | real, 57 ins. [EXE2 0x1404f3a80] | 5: Assets, Menu_Languages, _system |  | resources (boot) |
+| `LocalizationGetSyncFSLocation` | S2 | real, 57 ins. [EXE2 0x1404f3330] | 5: Menu_Languages |  | menus |
+| `LocalizationGetTextVersionNumber` | S2 | real, 27 ins. [EXE2 0x1404f38f0] | 3: Menu_Languages |  | menus |
+| `LocalizationIsBidirectional` | S2 | real, 29 ins. [EXE2 0x1404f3790] | 1: Menu_Saves |  | menus |
+| `LocalizationSetInstalled` | S2 | real, 25 ins. [EXE2 0x1404f3810] | 2: Menu_Languages |  | menus |
+| `LocalizationUpdateLanguages` | S2 | real, 51 ins. [EXE2 0x1404f3b60] | 1: ConnectedContentManager |  | menus |
+| `MountAllEpisodes` | S1 | constant false, 14 ins. [EXE2 0x140507040] | 2: LocalContentManager, PurchaseManager |  | done |
+| `MountEpisode` | S1 | real, 17 ins. [EXE2 0x140507000] | 1: LocalContentManager |  | resources |
+| `MovieGetDuration` | S2 | real, 58 ins. [EXE2 0x1404a35d0] | 1: Menu_VideoPlayer |  | menus |
+| `MovieSetTime` | S2 | real, 59 ins. [EXE2 0x1404a34e0] | 1: Menu_VideoPlayer |  | menus |
+| `NetworkAPIAddCredential` | S1 | real, 442 ins. [EXE2 0x14050bc10] | 3: UserManager_TTAuthentication |  | offline |
+| `NetworkAPIClearCredential` | S1 | real, 58 ins. [EXE2 0x14050d210] | 1: UserManager_TTAuthentication |  | offline |
+| `NetworkAPICloudCancelAll` | S1 | stores an engine flag, 12 ins. [EXE2 0x14050e3a0] | 2: DownloadManager, Menu_Download |  | offline |
+| `NetworkAPICloudCheckLocalSize` | S1 | real, 54 ins. [EXE2 0x14050e3e0] | 1: DownloadManager |  | offline |
+| `NetworkAPICloudMountAllContent` | S1 | real, 27 ins. [EXE2 0x14050eb90] | 1: PurchaseManager |  | offline |
+| `NetworkAPICloudMountContent` | S1 | real, 53 ins. [EXE2 0x14050eab0] | 3: Menu_Languages, Menu_VideoMenu, PatchManager |  | offline |
+| `NetworkAPICloudSyncContent` | S1 | real, 324 ins. [EXE2 0x14050e5d0] | 4: DownloadManager, Menu_Languages, Menu_VideoMenu +1 |  | offline |
+| `NetworkAPIGetCredential` | S1 | real, 517 ins. [EXE2 0x14050c9e0] | 1: UserManager_TTAuthentication |  | offline |
+| `NetworkAPIGetTTGAccountURLToken` | S2 | real, 41 ins. [EXE2 0x14050d400] | 1: MenuUtils |  | offline |
+| `NetworkAPILoadCredentials` | S1 | real, 14 ins. [EXE2 0x14050ba70] | 1: UserManager |  | offline |
+| `NetworkAPIUpdateCredential` | S2 | real, 242 ins. [EXE2 0x14050c2a0] | 3: UserManager_TTAuthentication |  | offline |
+| `NetworkAPIUploadCredentials` | S1 | real, 89 ins. [EXE2 0x14050c610] | 1: UserManager_TTAuthentication |  | offline |
+| `NetworkAPIWriteCredentials` | S1 | real, 14 ins. [EXE2 0x14050c780] | 1: UserManager_TTAuthentication |  | offline |
+| `NetworkCloudErase` | S1 | real, 62 ins. [EXE2 0x14050e4c0] | 1: DownloadManager |  | offline |
+| `OffersEnumerationReady` | S1 | constant false, 14 ins. [EXE2 0x140506e10] | 10: ServerConnect_PlatformAndroid, ServerConnect_PlatformPS3, ServerConnect_PlatformPS4 +5 |  | done |
+| `OverlayIsLoadingScreenShowing` | S2 | real, 16 ins. [EXE2 0x14050fa40] | 2: UI |  | resources |
+| `PhysicsMoveAgent` | S2 | real, 208 ins. [EXE2 0x1404ee7a0] | 1: CombatMagmaCubeAI |  | walk |
+| `PlatformCanUserMakePurchases` | S1 | constant false, 14 ins. [EXE2 0x1404f0c60] | 1: UserManager |  | done |
+| `PlatformGetAchievements` | S1 | real, 175 ins. [EXE2 0x1404f02e0] | 1: AchievementManager |  | offline |
+| `PlatformGetBuildVersion` | S2 | real, 38 ins. [EXE2 0x1404f26d0] | 1: Menu_About |  | menus |
+| `PlatformGetGPUMemory` | S2 | real, 23 ins. [EXE2 0x1404f2320] | 1: Game | 1 | done |
+| `PlatformGetGPUMemoryQuality` | S2 | real, 15 ins. [EXE2 0x1404f2380] | 1: _project |  | look (boot) |
+| `PlatformGetGPUQuality` | S2 | returns engine state integer, 35 ins. [EXE2 0x1404f22a0] | 2: Utilities, _project |  | look (boot) |
+| `PlatformGetPurchaseProvider` | S1 | real, 55 ins. [EXE2 0x140506ca0] | 2: DLCStatus, Utilities |  | offline |
+| `PlatformGetRegion` | S2 | real, 40 ins. [EXE2 0x1404f0e70] | 1: Menu_VideoPlayer |  | menus |
+| `PlatformGetTextureFormat` | S1 | real, 37 ins. [EXE2 0x1404f1d70] | 2: PatchManager, ServerTechSetup |  | look |
+| `PlatformGetUserID` | S1 | real, 40 ins. [EXE2 0x1404f0f10] | 2: Social, UserManager |  | offline |
+| `PlatformGetUserName` | S1 | real, 36 ins. [EXE2 0x1404f0fb0] | 3: MenuUtils, Menu_CrowdPlayMessaging |  | offline |
+| `PlatformGlobalData_Get` | S1 | real, 83 ins. [EXE2 0x1404ef790] | 2: Menu_TextEntry, UserManager_TTAuthentication |  | offline |
+| `PlatformGlobalData_Set` | S1 | real, 108 ins. [EXE2 0x1404eecf0] | 6: UserManager_TTAuthentication |  | offline |
+| `PlatformHideActivityIndicator` | S1 | no-op, 11 ins. [EXE2 0x1404f1450] | 2: Menu_DLC, PurchaseManager |  | done |
+| `PlatformIsRegistered` | S1 | real, 17 ins. [EXE2 0x1404f0ca0] | 2: BootTitle, UserManager |  | offline |
+| `PlatformMountExternalUserSpace` | S1 | real, 183 ins. [EXE2 0x1404f1e10] | 1: CrossTitleSaveManager |  | saves |
+| `PlatformOpenAccountPickerUI` | S1 | real, 39 ins. [EXE2 0x1404f0570] | 5: Menu_AccountLink, Menu_Main, Menu_MainBig +1 |  | offline |
+| `PlatformOpenStore` | S1 | real, 40 ins. [EXE2 0x1404f0790] | 4: Menu_DLC, PurchaseManager |  | offline |
+| `PlatformRatingEventNotify` | S1 | no-op, 11 ins. [EXE2 0x1404f1b60] | 1: RatingManager |  | done |
+| `PlatformRatingSetParameters` | S1 | no-op, 11 ins. [EXE2 0x1404f1b30] | 1: RatingManager |  | done |
+| `PlatformRatingSetStrings` | S1 | no-op, 11 ins. [EXE2 0x1404f1b00] | 1: RatingManager |  | done |
+| `PlatformRequestExternalUserResource` | S1 | real, 58 ins. [EXE2 0x1404f2100] | 1: CrossTitleSaveManager |  | saves |
+| `PlatformRequestSignIn` | S1 | real, 49 ins. [EXE2 0x1404f0880] | 1: UserManager |  | offline |
+| `PlatformShowActivityIndicator` | S1 | no-op, 11 ins. [EXE2 0x1404f1420] | 2: Menu_DLC, PurchaseManager |  | done |
+| `PlatformSupportsHLSVideo` | S2 | real, 15 ins. [EXE2 0x1404f2690] | 2: Menu_VideoPlayer |  | menus |
+| `PreloadAsync` | S1 | real, 40 ins. [EXE2 0x1404cdd30] | 2: BootTitle |  | resources |
+| `PropertyClearGlobals` | S1 | real, 51 ins. [EXE2 0x1404c9aa0] | 2: Assets, CrossTitleSaveManager |  | props (boot) |
+| `PropertyIsContainer` | S1 | real, 78 ins. [EXE2 0x1404cc9d0] | 2: MenuUtils, Tools |  | props |
+| `PropertyRemoveGlobal` | S1 | real, 96 ins. [EXE2 0x1404cae10] | 12: Tools |  | tools |
+| `RegisterEventLogForUpload` | S2 | real, 43 ins. [EXE2 0x1404aa270] | 1: SessionLog |  | saves |
+| `ReloadMasterAudioBus` | S2 | real, 14 ins. [EXE2 0x1404abc70] | 3: Menu_Main, PurchaseManager, UserManager |  | audio |
+| `RenderEffectPreloadPackage` | S2 | real, 111 ins. [EXE2 0x1404e28d0] | 2: Preload |  | look |
+| `RenderEffectPreloadRecordScene` | S2 | real, 41 ins. [EXE2 0x1404e27f0] | 1: Game |  | look |
+| `RenderGetDebugRenderEnabled` | S2 | constant false, 14 ins. [EXE2 0x1404e1a10] | 1: DebugMenuUtilities |  | done |
+| `RenderGetDebugRenderModes` | S2 | no-op, 11 ins. [EXE2 0x1404e1a50] | 1: DebugMenuUtilities |  | done |
+| `RenderGetDisplayResolutions` | S1 | real, 71 ins. [EXE2 0x1404e1450] | 1: Menu_Options |  | look |
+| `RenderGetScale` | S2 | real, 15 ins. [EXE2 0x1404e1ef0] | 1: BootTitle |  | look |
+| `RenderSetDebugMode` | S2 | real, 57 ins. [EXE2 0x1404e1ab0] | 1: DebugMenuUtilities |  | tools |
+| `RenderSetScale` | S2 | real, 33 ins. [EXE2 0x1404e1e10] | 5: BootTitle |  | look |
+| `ResourceEnableLowQualityPreload` | S2 | real, 29 ins. [EXE2 0x1404d0170] | 2: Tools, _project |  | look (boot) |
+| `ResourceExistsLogicalLocation` | S1 | real, 33 ins. [EXE2 0x1404d2dc0] | 4: Assets, CrossTitleSaveManager, ScriptEnumManager |  | resources (boot) |
+| `ResourceGetURL` | S2 | constant nil, 13 ins. [EXE2 0x1404ceff0] | 1: Assets |  | done |
+| `ResourceLocationGetSymbols` | S1 | real, 170 ins. [EXE2 0x1404cfef0] | 2: BootTitle |  | resources |
+| `ResourceSetGetAll` | S1 | real, 225 ins. [EXE2 0x1404d1c80] | 1: Assets |  | resources (boot) |
+| `ResourceSetReconfigure` | S2 | real, 198 ins. [EXE2 0x1404d1740] | 6: EpisodeSystem, PlayerChoice, SubProject +3 |  | resources (boot) |
+| `SaveDownloadedDocumentAsPropertySet` | S1 | real, 352 ins. [EXE2 0x140511f10] | 8: DeveloperFeedHandler, DlgNodeUsageData, MenuServedContentUtils +3 |  | offline |
+| `SceneAddWithOptions` | S2 | real, 15 ins. [EXE2 0x1404d4190] | 1: Game | 1 | scenes |
+| `SceneGetAgentPriority` | S2 | real, 35 ins. [EXE2 0x1404d4380] | 1: Game |  | scenes |
+| `SceneGetAgentSceneProps` | S1 | real, 124 ins. [EXE2 0x1404d5c40] | 5: Game, ProductionReport, Tools | 1 | done |
+| `SceneGetSceneCamera` | S2 | real, 74 ins. [EXE2 0x1404d5550] | 5: Camera, Game, Trigger | 4 | scenes |
+| `SceneRemoveAll` | S2 | real, 9 ins. [EXE2 0x1404d45d0] | 2: MenuBootUtils, Menu_Pause |  | scenes |
+| `SceneRemoveAsync` | S2 | real, 55 ins. [EXE2 0x1404d44f0] | 1: Game |  | scenes |
+| `SceneRemoveOnCameraChangeCallback` | S2 | real, 130 ins. [EXE2 0x1404d6c70] | 4: Constraint, DirectControl, Minecraft2ReticleCameraControl +1 |  | scenes |
+| `SceneSetAgentPriorities` | S2 | real, 71 ins. [EXE2 0x1404d4260] | 1: Game |  | scenes |
+| `SceneSetAgentStartQuaternion` | S1 | real, 185 ins. [EXE2 0x1404d4cb0] | 3: ChoreUtilities, Tools |  | tools |
+| `ScriptManagerSetCurrentScriptName` | S2 | real, 41 ins. [EXE2 0x1404c2270] | 1: Game |  | engine |
+| `SerializeDownloadedObject` | S1 | real, 92 ins. [EXE2 0x140511d50] | 6: ConnectedContentManager, MenuServedContentUtils, SceneDeltaHandler |  | offline |
+| `SessionLogProcess` | S1 | real, 26 ins. [EXE2 0x1404a9020] | 1: BootTitle |  | saves |
+| `SetBlockedAssetLogging` | S2 | no-op, 22 ins. [EXE2 0x1404c6bb0] | 1: BootTitle |  | done |
+| `SetDownloadCompletedCallback` | S1 | real, 25 ins. [EXE2 0x1405071f0] | 1: PurchaseManager |  | offline |
+| `SetFreewalkEnabled` | S2 | stores an engine flag, 19 ins. [EXE2 0x140497150] | 1: DirectControl | 2 | walk |
+| `SetPurchaseCompletedCallback` | S1 | real, 25 ins. [EXE2 0x140507180] | 3: PurchaseManager |  | offline |
+| `SetTimeScale` | S2 | stores an engine flag, 30 ins. [EXE2 0x1404c0ec0] | 2: DebugHUD |  | engine |
+| `ShaderSetScaleU` | S2 | real, 70 ins. [EXE2 0x1404d9860] | 1: Utilities |  | look |
+| `ShowGenericTextBox` | S1 | real, 119 ins. [EXE2 0x1404ef3f0] | 1: Menu_TextEntry |  | menus |
+| `ShowPasswordBox` | S1 | real, 114 ins. [EXE2 0x1404eef60] | 2: Menu_TextEntry, UserManager_TTAuthentication |  | menus |
+| `SoundGetGuidFromProperty` | S2 | real, 151 ins. [EXE2 0x1404aca70] | 2: Button, Widget |  | audio |
+| `SoundPlayEventByGuid` | S2 | real, 43 ins. [EXE2 0x1404ac500] | 2: Button, Widget |  | audio |
+| `TellNetConnect` | S2 | real, 112 ins. [EXE2 0x140513020] | 1: CrowdPlay |  | offline |
+| `TellNetDisconnect` | S2 | real, 24 ins. [EXE2 0x140513240] | 0:  |  | offline |
+| `TellNetEndVotingSession` | S2 | real, 20 ins. [EXE2 0x140513870] | 1: CrowdPlay |  | offline |
+| `TellNetGetWebClientList` | S2 | real, 150 ins. [EXE2 0x140513310] | 1: CrowdPlay |  | offline |
+| `TellNetGetWebClientVotingResults` | S2 | real, 153 ins. [EXE2 0x140513520] | 2: CrowdPlay |  | offline |
+| `TellNetIsConnected` | S2 | real, 28 ins. [EXE2 0x1405131d0] | 6: CrowdPlay |  | offline |
+| `TellNetIsVoting` | S2 | real, 27 ins. [EXE2 0x1405132a0] | 2: CrowdPlay |  | offline |
+| `TellNetPostBallot` | S2 | real, 76 ins. [EXE2 0x140513750] | 1: CrowdPlay |  | offline |
+| `TellNetPostEpisode` | S2 | real, 21 ins. [EXE2 0x140513930] | 1: CrowdPlay |  | offline |
+| `TellNetSetPauseState` | S2 | real, 28 ins. [EXE2 0x1405138c0] | 6: CrowdPlay, CrowdPlayOverlay, Menu_Episodes |  | offline |
+| `UTF8Length` | S1 | real, 48 ins. [EXE2 0x140505600] | 1: Menu_Saves |  | menus |
+| `UTF8Truncate` | S1 | real, 119 ins. [EXE2 0x1405056d0] | 1: Menu_Saves |  | menus |
+| `UploadPendingObjectsToServer` | S1 | real, 16 ins. [EXE2 0x140511d10] | 1: BootTitle |  | offline |
+| `VectorGetRollDelta` | S2 | real, 126 ins. [EXE2 0x1404eb940] | 2: QuickTimeEvent_UI, Utilities |  | qte |
+| `VectorNegate` | S2 | real, 30 ins. [EXE2 0x1404ecbd0] | 3: CombatGhastBossAI |  | done |
+| `_bV` | S1 | — | 0:  |  | not engine |
+| `agentName` | S2 | — | 0:  |  | not engine |
+| `loaded` | S2 | — | 0:  |  | not engine |
+| `menu` | S1 | — | 0:  |  | not engine |
+| `pos` | S2 | — | 0:  |  | not engine |
+| `scene` | S2 | — | 0:  |  | not engine |
+| `sceneOpenedFromTool` | S2 | — | 0:  |  | not engine |
+| `text` | S2 | — | 2: DebugMenu, EngineHelp |  | not engine |
