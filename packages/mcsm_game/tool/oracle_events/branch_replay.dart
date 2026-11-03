@@ -1,6 +1,6 @@
 // A recorded debug-start route replayed headless with the audio bridge, as
 // debug_run.dart recorded it: the session's log and event logs, for
-// comparison with the exe's (the S2c data tests).
+// comparison with the exe's (the treasure room's branch data test).
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 

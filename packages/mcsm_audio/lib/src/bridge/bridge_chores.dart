@@ -1,7 +1,8 @@
 part of 'bridge.dart';
 
 /// How much of a line's block Minecraft2.exe lets pass before it starts the
-/// line's channel (see [_BridgeChores._updateChoreSounds]).
+/// line's channel (0.45 and 0.72 ms wait a frame, 1.08 ms does not)
+/// [ORACLE2 ep201 Treasure Room branches] [INF: whole milliseconds].
 const _lineStartLead = 0.001;
 
 extension _BridgeChores on AudioBridge {
@@ -69,19 +70,13 @@ extension _BridgeChores on AudioBridge {
       if (frozen) continue;
       final t = inst.controller.time;
       // Minecraft2.exe starts a line's channel with its resource's
-      // contribution, as the subtitle window opens: a line whose
-      // contribution rises 1e-4 s after its block starts sounds with its
-      // subtitle, a frame after the block's first frame. A line also waits
-      // until a millisecond of its block has passed: lines whose block
-      // starts 0.45 and 0.72 ms before a frame sound a frame after their
-      // subtitle, one 1.08 ms before it with it [ORACLE2 ep201 Treasure
-      // Room Intro, cs_thanksGuys_20, cs_Enter_7, cs_thanksGuys_12] [INF: a
-      // whole-millisecond start position]. A sound event
-      // starts once the time is past its block's start, its contribution 0
-      // or not: the treasure room's door slide (contribution 0 for its
-      // block's first second) in the block's first frame, a block at 0 s
-      // not at the chore's first update (time 0) but a frame later
-      // [ORACLE2 ep201 Treasure Room Intro].
+      // contribution, as the subtitle window opens (a line whose
+      // contribution rises 1e-4 s into its block sounds a frame after the
+      // block's first frame), and a millisecond into its block; a sound
+      // event once the time is past its block's start, its contribution 0
+      // or not, so a block at 0 s waits a frame after the chore's first
+      // update (formats/s2/chores.md "Chore sounds")
+      // [ORACLE2 ep201 Treasure Room branches].
       final s2 = rt.engine.minecraft2;
       final line = b.resource.kind == ResourceKind.languageRes;
       final c = s2 && line ? b.contribution : inst.controller.contribution;

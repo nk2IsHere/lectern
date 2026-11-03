@@ -14,8 +14,8 @@ import '../tool/oracle_events/event_log_dump.dart';
 /// The treasure room from its debug start to the scene's end on every
 /// branch: each reference branch's recorded route (debug_run.dart
 /// `--choose=n,n,n,n`) replayed with the audio bridge against the
-/// exe's event log of the same choices (research/2026-11-03/s2c4/
-/// treasure-branch.txt): every kind on the exe's frames, the scene's end on
+/// exe's event log of the same choices (the harness's branch script,
+/// areas/s2.md "How to check it"): every kind on the exe's frames, the scene's end on
 /// its frame and the save slot's event log as the exe wrote it
 /// (areas/s2.md "Playback").
 void main() {

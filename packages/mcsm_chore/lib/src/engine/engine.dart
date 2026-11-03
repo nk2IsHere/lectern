@@ -258,8 +258,9 @@ class ChoreEngine {
     // thread's ChorePlay) is appended and visited in the same pass, which
     // clears its fresh flag, so it advances from the next frame on
     // (DialogChoices.lua's timer, played as ui_dialog_mouseShow ends, runs a
-    // frame ahead of a pass over the list as it was) [EXE2 0x140123cf0]
-    // [ORACLE2 ep201 Treasure Room Intro, the first choice's timeout].
+    // frame ahead of a pass over the list as it was; formats/s2/chores.md
+    // "The controller pass") [ORACLE2 ep201 Treasure Room, the first
+    // choice's timeout].
     if (f) {
       for (var i = 0; i < _passAdded.length; i++) {
         _passAdded[i].controller.advance(dt, f);

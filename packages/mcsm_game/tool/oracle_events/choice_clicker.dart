@@ -1,6 +1,6 @@
 // Takes a run's choices as the S2 harness's branch script takes them in the
-// exe (research/2026-11-03/s2c4/treasure-branch.txt), so both logs follow
-// the same branch on the same frames.
+// exe (areas/s2.md "How to check it"), so both logs follow the same branch
+// on the same frames.
 import 'package:mcsm_game/mcsm_game.dart';
 
 /// Clicks choice n's button `ui_dialog_mouse<picks[n]>` (1-based; 0 lets
