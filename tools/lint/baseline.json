@@ -1,54 +1,5 @@
 {
   "about": "code_shape ratchet: files over 1,000 lines may not grow; per-package hit counts may not grow. Lower it with `dart tools/lint/code_shape.dart --update-baseline`.",
-  "size": {
-    "packages/mcsm_convert/lib/src/slice/slice_walk.dart": 1250,
-    "packages/mcsm_convert/test/slice_walk_test.dart": 1340,
-    "packages/mcsm_game/tool/corpus.dart": 1378,
-    "packages/mcsm_game/tool/episode_check.dart": 1109,
-    "packages/mcsm_game/tool/episode_probe.dart": 1027,
-    "tools/gpu_smoke/lib/mcsm7.dart": 1239,
-    "tools/mcsm/lib/src/slice/slice_job.dart": 1181
-  },
-  "packages": {
-    "packages/mcsm_convert": {
-      "exe-address": 17,
-      "history": 17,
-      "long-comment": 2
-    },
-    "packages/mcsm_game": {
-      "history": 15,
-      "long-comment": 6
-    },
-    "packages/mcsm_slice_scene": {
-      "exe-address": 3,
-      "history": 2
-    },
-    "tools/mcsm": {
-      "exe-address": 3,
-      "long-comment": 2,
-      "history": 20
-    },
-    "tools/oracle": {
-      "exe-address": 13,
-      "history": 10,
-      "long-comment": 2
-    },
-    "tools/oracle/harness/native": {
-      "history": 11,
-      "exe-address": 43
-    },
-    "tools/oracle/harness/season2/native": {
-      "exe-address": 55,
-      "history": 6,
-      "long-comment": 1
-    },
-    "tools/profiler": {
-      "long-comment": 2,
-      "history": 3
-    },
-    "tools/toolchain": {
-      "long-comment": 2,
-      "history": 1
-    }
-  }
+  "size": {},
+  "packages": {}
 }

@@ -18,7 +18,7 @@
       "flutter:unawaited_futures": 1
     },
     "packages/fmod_bank": {
-      "dart:directives_ordering": 5,
+      "dart:directives_ordering": 2,
       "dart:prefer_final_locals": 1,
       "dart:unintended_html_in_doc_comment": 17
     },
@@ -42,7 +42,7 @@
     },
     "packages/mcsm_chore": {
       "dart:close_sinks": 1,
-      "dart:directives_ordering": 13
+      "dart:directives_ordering": 9
     },
     "packages/mcsm_convert": {
       "dart:directives_ordering": 7,
@@ -85,7 +85,7 @@
       "dart:directives_ordering": 1
     },
     "packages/mcsm_runtime": {
-      "dart:directives_ordering": 5,
+      "dart:directives_ordering": 2,
       "dart:prefer_final_locals": 1,
       "dart:unawaited_futures": 3,
       "dart:use_null_aware_elements": 1
@@ -97,13 +97,12 @@
       "dart:prefer_final_locals": 31
     },
     "tools/gpu_smoke": {
-      "flutter:argument_type_not_assignable": 49,
+      "flutter:argument_type_not_assignable": 29,
       "flutter:include_file_not_found": 1,
       "flutter:prefer_final_locals": 1,
       "flutter:unnecessary_non_null_assertion": 8
     },
     "tools/mcsm": {
-      "dart:directives_ordering": 6,
       "dart:prefer_final_locals": 7,
       "dart:unused_import": 1
     },
