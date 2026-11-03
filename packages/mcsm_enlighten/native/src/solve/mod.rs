@@ -240,6 +240,6 @@ pub fn solve(
             s.flags[bi as usize] = 0;
         }
     }
-    write_directional(&p, &s.flags, &s.blocks, bw, bh, dir, pitch);
+    write_directional(&p, &s.flags, &s.blocks, bw, bh, dir, pitch, t > 1);
     Ok(())
 }

@@ -30,58 +30,110 @@ const NEG_INV_127: f32 = f32::from_bits(0xbc01_0204);
 const FALLOFF_A: f32 = f32::from_bits(0x3d92_4925); // 1/14
 const FALLOFF_B: f32 = f32::from_bits(0x3f89_2492); // 15/14
 
+/// Clusters per parallel task of the input job.
+const CHUNK: usize = 512;
+
+/// The lights' tables as the input job prepares them once per frame.
+struct Prepared {
+    /// Per point light: k = 1/(R − r0) and the table as the exe expands it
+    /// (entry i = (t_i, t_i+1); 15 and 16 = (t_15, t_15)).
+    points: Vec<Option<(f32, [[f32; 2]; 17])>>,
+    spots: Vec<Option<SpotPrep>>,
+    only_dir: bool,
+}
+
+impl Prepared {
+    fn new(lights: &[LitLight]) -> Prepared {
+        let points: Vec<Option<(f32, [[f32; 2]; 17])>> = lights
+            .iter()
+            .map(|l| match l.light {
+                Light::Point {
+                    r0,
+                    radius,
+                    falloff,
+                    ..
+                } => {
+                    let k = if *radius > *r0 {
+                        1.0 / (radius - r0)
+                    } else {
+                        1.0
+                    };
+                    let mut t = [[0f32; 2]; 17];
+                    for i in 0..15 {
+                        t[i] = [falloff[i], falloff[i + 1]];
+                    }
+                    t[15] = [falloff[15], falloff[15]];
+                    t[16] = [falloff[15], falloff[15]];
+                    Some((k, t))
+                }
+                _ => None,
+            })
+            .collect();
+        let spots: Vec<Option<SpotPrep>> = lights
+            .iter()
+            .map(|l| match l.light {
+                Light::Spot {
+                    r0,
+                    radius,
+                    outer,
+                    inner,
+                    falloff,
+                    ..
+                } => Some(prep_spot(*r0, *radius, *outer, *inner, falloff)),
+                _ => None,
+            })
+            .collect();
+        let only_dir = lights
+            .iter()
+            .all(|l| matches!(l.light, Light::Directional { .. }));
+        Prepared {
+            points,
+            spots,
+            only_dir,
+        }
+    }
+}
+
 /// DoDirectInputLighting into `incident` (one float4 per cluster).
 pub fn direct_input_lighting(iw: &InputWorkspace, lights: &[LitLight], incident: &mut [[f32; 4]]) {
+    direct_input_lighting_in(iw, lights, incident, false);
+}
+
+/// The same, split into tasks of `CHUNK` clusters on the current rayon pool
+/// when `par`: clusters are independent, so the bits don't change.
+pub(crate) fn direct_input_lighting_in(
+    iw: &InputWorkspace,
+    lights: &[LitLight],
+    incident: &mut [[f32; 4]],
+    par: bool,
+) {
+    use rayon::prelude::*;
+    let prep = Prepared::new(lights);
+    let n = iw.clusters().min(incident.len());
+    let out = &mut incident[..n];
+    if par {
+        out.par_chunks_mut(CHUNK)
+            .enumerate()
+            .for_each(|(i, ch)| light_clusters(iw, lights, &prep, i * CHUNK, ch));
+    } else {
+        light_clusters(iw, lights, &prep, 0, out);
+    }
+}
+
+/// Clusters `first..first + out.len()`.
+fn light_clusters(
+    iw: &InputWorkspace,
+    lights: &[LitLight],
+    prep: &Prepared,
+    first: usize,
+    out: &mut [[f32; 4]],
+) {
     let d = iw.precomp();
-    let c_count = iw.clusters();
     let o_groups = u32_at(d, 0x30) as usize;
     let o_boxes = u32_at(d, 0x34) as usize;
     let o_first = u32_at(d, 0x40) as usize;
-    // per point light: k = 1/(R − r0) and the table as the exe expands it
-    // (entry i = (t_i, t_i+1); 15 and 16 = (t_15, t_15))
-    let prepared: Vec<Option<(f32, [[f32; 2]; 17])>> = lights
-        .iter()
-        .map(|l| match l.light {
-            Light::Point {
-                r0,
-                radius,
-                falloff,
-                ..
-            } => {
-                let k = if *radius > *r0 {
-                    1.0 / (radius - r0)
-                } else {
-                    1.0
-                };
-                let mut t = [[0f32; 2]; 17];
-                for i in 0..15 {
-                    t[i] = [falloff[i], falloff[i + 1]];
-                }
-                t[15] = [falloff[15], falloff[15]];
-                t[16] = [falloff[15], falloff[15]];
-                Some((k, t))
-            }
-            _ => None,
-        })
-        .collect();
-    let spots: Vec<Option<SpotPrep>> = lights
-        .iter()
-        .map(|l| match l.light {
-            Light::Spot {
-                r0,
-                radius,
-                outer,
-                inner,
-                falloff,
-                ..
-            } => Some(prep_spot(*r0, *radius, *outer, *inner, falloff)),
-            _ => None,
-        })
-        .collect();
-    let only_dir = lights
-        .iter()
-        .all(|l| matches!(l.light, Light::Directional { .. }));
-    for (c, out) in incident.iter_mut().enumerate().take(c_count) {
+    let (prepared, spots, only_dir) = (&prep.points, &prep.spots, prep.only_dir);
+    for (c, out) in (first..).zip(out.iter_mut()) {
         let bx = o_boxes + 32 * c;
         let mn = [f32_at(d, bx), f32_at(d, bx + 4), f32_at(d, bx + 8)];
         let mx = [f32_at(d, bx + 16), f32_at(d, bx + 20), f32_at(d, bx + 24)];
@@ -143,7 +195,7 @@ pub fn direct_input_lighting(iw: &InputWorkspace, lights: &[LitLight], incident:
                     }
                 }
             }
-            for (l, p) in lights.iter().zip(&prepared) {
+            for (l, p) in lights.iter().zip(prepared) {
                 if let (
                     Light::Point {
                         pos, colour, r0, ..
@@ -155,7 +207,7 @@ pub fn direct_input_lighting(iw: &InputWorkspace, lights: &[LitLight], incident:
                 }
             }
             // spot lights last: the exe's point light pass runs before its spot pass
-            for (l, sp) in lights.iter().zip(&spots) {
+            for (l, sp) in lights.iter().zip(spots) {
                 if let (
                     Light::Spot {
                         pos,

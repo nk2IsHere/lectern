@@ -3,10 +3,10 @@
 //! input lighting job, then every system's solve job (each reads the input
 //! lighting of the systems it depends on, by GUID) with its bounce update.
 
-use crate::bounce::resample_bounce;
+use crate::bounce::resample_bounce_in;
 use crate::enl::{EnlightenData, SystemData};
 use crate::exe_tables::DirTable;
-use crate::input::{direct_input_lighting, input_lighting, LitLight, Materials};
+use crate::input::{direct_input_lighting_in, input_lighting, LitLight, Materials};
 use crate::solve::{input_list, solve, InputLighting, Scratch, SolveParams};
 
 /// One system's buffers (RenderEnlightenSystem's).
@@ -36,7 +36,16 @@ pub struct Scene {
     /// The bounce weight the input job passes (0.9; formats/s2/enlighten.md
     /// "Jobs").
     pub bounce_scale: f32,
+    /// The worker threads the jobs run on, as the exe runs them on its job
+    /// threads; None runs everything on the calling thread.
+    pool: Option<rayon::ThreadPool>,
 }
+
+/// One system's input job: its data, state, input lighting buffer and frame.
+type Job<'a, 'f> = (
+    ((&'a SystemData, &'a mut SystemState), &'a mut InputLighting),
+    &'a SystemFrame<'f>,
+);
 
 impl SystemState {
     fn new(s: &SystemData, threads: usize) -> Self {
@@ -55,8 +64,18 @@ impl Scene {
         Scene::with_threads(data, dirs, 1)
     }
 
-    /// `threads` workers per system solve (1 = the calling thread only).
+    /// `threads` worker threads for the jobs (1 = the calling thread only);
+    /// a big system's solve is split into that many segment ranges.
     pub fn with_threads(data: EnlightenData, dirs: DirTable, threads: usize) -> Scene {
+        let pool = (threads > 1)
+            .then(|| {
+                rayon::ThreadPoolBuilder::new()
+                    .num_threads(threads)
+                    .thread_name(|i| format!("enlighten-{i}"))
+                    .build()
+                    .ok()
+            })
+            .flatten();
         let state = data
             .systems
             .iter()
@@ -77,54 +96,70 @@ impl Scene {
             ilbs,
             params: SolveParams::default(),
             bounce_scale: 0.9,
+            pool,
         }
     }
 
-    /// The input lighting jobs of all systems.
+    /// The input lighting jobs of all systems; with a pool, the systems and
+    /// their clusters run as parallel tasks.
     pub fn input_jobs(&mut self, frames: &[SystemFrame]) {
-        for (((s, st), ilb), f) in self
-            .data
-            .systems
-            .iter()
-            .zip(&mut self.state)
-            .zip(&mut self.ilbs)
-            .zip(frames)
-        {
-            direct_input_lighting(&s.iw, &f.lights, &mut st.incident);
+        use rayon::prelude::*;
+        let bounce_scale = self.bounce_scale;
+        let par = self.pool.is_some();
+        let job = |(((s, st), ilb), f): Job<'_, '_>| {
+            direct_input_lighting_in(&s.iw, &f.lights, &mut st.incident, par);
             input_lighting(
                 &s.iw,
                 &st.incident,
                 &f.materials,
                 &st.bounce,
-                self.bounce_scale,
+                bounce_scale,
                 &mut ilb.entries,
             );
+        };
+        let systems = &self.data.systems;
+        let (state, ilbs) = (&mut self.state, &mut self.ilbs);
+        match &self.pool {
+            None => systems
+                .iter()
+                .zip(state.iter_mut())
+                .zip(ilbs.iter_mut())
+                .zip(frames)
+                .for_each(job),
+            Some(pool) => pool.install(|| {
+                systems
+                    .par_iter()
+                    .zip(state.par_iter_mut())
+                    .zip(ilbs.par_iter_mut())
+                    .zip(frames.par_iter())
+                    .for_each(job)
+            }),
         }
     }
 
     /// The solve jobs of all systems (output cleared first, then the solve
-    /// and the bounce update).
+    /// and the bounce update); with a pool, the systems, their segment
+    /// ranges and their bounce clusters run as parallel tasks.
     pub fn solve_jobs(&mut self) {
+        use rayon::prelude::*;
         let refs: Vec<&InputLighting> = self.ilbs.iter().collect();
-        for (s, st) in self.data.systems.iter().zip(&mut self.state) {
+        let (dirs, params, par) = (&self.dirs, self.params, self.pool.is_some());
+        let job = |(s, st): (&SystemData, &mut SystemState)| {
             let w = s.core.width() as usize;
             let h = s.core.height() as usize;
             st.output.fill(0);
             let (irr, dir) = st.output.split_at_mut(w * h * 4);
             let list = input_list(&s.core, &refs);
-            if solve(
-                &s.core,
-                &list,
-                &self.dirs,
-                self.params,
-                &mut st.scratch,
-                irr,
-                dir,
-                w,
-            )
-            .is_ok()
-            {
-                resample_bounce(&s.core, irr, 4 * w, self.params.scale, &mut st.bounce);
+            if solve(&s.core, &list, dirs, params, &mut st.scratch, irr, dir, w).is_ok() {
+                resample_bounce_in(&s.core, irr, 4 * w, params.scale, &mut st.bounce, par);
+            }
+        };
+        let systems = &self.data.systems;
+        let state = &mut self.state;
+        match &self.pool {
+            None => systems.iter().zip(state.iter_mut()).for_each(job),
+            Some(pool) => {
+                pool.install(|| systems.par_iter().zip(state.par_iter_mut()).for_each(job))
             }
         }
     }

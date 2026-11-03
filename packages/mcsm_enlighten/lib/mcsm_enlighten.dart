@@ -90,7 +90,8 @@ class EnlightenScene {
   });
 
   /// Loads a scene from its `.enl` bytes and the direction table; null if
-  /// the file doesn't load. [threads] workers per system solve.
+  /// the file doesn't load. [threads] worker threads run the jobs (1: the
+  /// calling thread only); the output is the same bits either way.
   static EnlightenScene? load(
     Uint8List enl,
     Uint8List dirTable, {
