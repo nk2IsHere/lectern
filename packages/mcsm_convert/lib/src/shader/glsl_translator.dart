@@ -9,8 +9,9 @@ import 'glsl_alu.dart';
 import 'glsl_context.dart';
 import 'glsl_memory.dart';
 
-/// impellerc's cap on a shader's uniform data in bytes (areas/s2.md "The look").
-const impellercUniformLimit = 6208;
+/// The patched engine impellerc's cap on one uniform block in bytes,
+/// Vulkan's minimum maxUniformBufferRange (areas/s2.md "The look").
+const impellercUniformLimit = 16384;
 
 /// A uniform block: a constant buffer as `uvec4 data[rows]`, named by its
 /// parameter.
@@ -425,8 +426,8 @@ class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
     fn
       ..write(body)
       ..writeln('}');
-    if (uniformBytes(blocks) > impellercUniformLimit) {
-      needs.add('uniform data over $impellercUniformLimit bytes');
+    if (blocks.any((b) => 16 * b.rows > impellercUniformLimit)) {
+      needs.add('a uniform block over $impellercUniformLimit bytes');
     }
     final source = StringBuffer()
       ..write(glslPrologue(floatControls: floatControls))

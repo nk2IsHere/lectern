@@ -18,6 +18,7 @@ class ShadersCommand extends Command<int> {
     addSubcommand(_Compile(out));
     addSubcommand(_Find(out));
     addSubcommand(_Coverage(out));
+    addSubcommand(_Sample(out));
   }
   @override
   final name = 'shaders';
@@ -35,6 +36,28 @@ class _Distinct {
   final FxStage stage;
   final FxShaderBlob blob;
   String get id => '${pack}_$index';
+
+  /// The effects and feature bits of the programs that use it.
+  final programFeatures = <String>{};
+
+  /// For a geometry stage, the vertex stage a program pairs it with.
+  FxShaderBlob? pairedVertex;
+
+  /// The GLSL impellerc compiles: the translation, or for a geometry stage
+  /// its fusion with the paired vertex stage.
+  GlslShader translate() {
+    if (stage != FxStage.geometry) {
+      return translateDxbc(blob.dxbc, blob.bindings);
+    }
+    final vs = pairedVertex;
+    if (vs == null) throw DxbcError('a geometry stage no program pairs');
+    return fuseVertexGeometry(
+      vs.dxbc,
+      vs.bindings,
+      blob.dxbc,
+      blob.bindings,
+    ).shader;
+  }
 }
 
 /// The DXBC container's checksum (bytes 4–19), which DXVK names its shaders
@@ -55,12 +78,31 @@ Map<String, _Distinct> _distinct(GameInstall inst) {
           .replaceFirst('MC2_pc_Shaders', '')
           .replaceFirst('.t3fxpack', '')
           .replaceFirst('_', '');
+      final sums = <String>[];
       for (var i = 0; i < pack.shaders.length; i++) {
         final b = pack.shaderBlob(i);
+        sums.add(dxbcChecksum(b.dxbc));
         out.putIfAbsent(
-          dxbcChecksum(b.dxbc),
+          sums.last,
           () => _Distinct(short, i, pack.shaders[i].stage, b),
         );
+      }
+      for (final prog in pack.programs) {
+        final k = prog.key;
+        final feats = [
+          'effect ${k.effect}',
+          ...s2FeatureNames(k.staticFeatures, k.dynamicFeatures),
+        ];
+        for (final pass in prog.passes) {
+          for (final i in pass.shaders) {
+            out[sums[i]]!.programFeatures.addAll(feats);
+          }
+          if (pass.geometry >= 0 && pass.vertex >= 0) {
+            out[sums[pass.geometry]]!.pairedVertex ??= pack.shaderBlob(
+              pass.vertex,
+            );
+          }
+        }
       }
     }
   } finally {
@@ -84,6 +126,12 @@ class _Compile extends Command<int> {
         help: 'The first distinct shader (by checksum order).',
       )
       ..addOption('limit', help: 'How many distinct shaders (a bounded chunk).')
+      ..addOption(
+        'only',
+        help:
+            'A file of DXBC checksums, one per line, to compile instead of all '
+            '(`mcsm shaders sample` writes one).',
+      )
       ..addOption(
         'batch',
         defaultsTo: '100',
@@ -114,8 +162,15 @@ class _Compile extends Command<int> {
     }
     final dir = argResults!['out'] as String? ?? mcsmPath('evidence/shaders');
     Directory(dir).createSync(recursive: true);
-    final all = _distinct(inst).entries.toList()
-      ..sort((a, b) => a.key.compareTo(b.key));
+    final only = switch (argResults!['only'] as String?) {
+      final String f => File(f).readAsLinesSync().map((l) => l.trim()).toSet(),
+      null => null,
+    };
+    final all =
+        _distinct(
+            inst,
+          ).entries.where((e) => only == null || only.contains(e.key)).toList()
+          ..sort((a, b) => a.key.compareTo(b.key));
     final offset = int.parse(argResults!['offset'] as String);
     final limit =
         int.tryParse(argResults!['limit'] as String? ?? '') ?? all.length;
@@ -131,11 +186,8 @@ class _Compile extends Command<int> {
       final rec = <String, Object?>{'id': d.id, 'stage': d.stage.name};
       results[sum] = rec;
       try {
-        if (d.stage == FxStage.geometry) {
-          rec['state'] = 'fused with its vertex stage';
-          continue;
-        }
-        final g = translateDxbc(d.blob.dxbc, d.blob.bindings);
+        if (d.stage == FxStage.geometry) rec['fused'] = true;
+        final g = d.translate();
         rec['needs'] = g.engineNeeds.toList()..sort();
         rec['uniformBytes'] = g.uniformBytes;
         final f = '${tmp.path}/$sum.${g.inputType}';
@@ -446,6 +498,129 @@ class _Coverage extends Command<int> {
     out.writeln(
       '${proven.length} shaders proven; ${everywhere.length - missing.length} of ${everywhere.length} '
       'opcodes and texture kinds proven; unproven: ${missing.map((o) => '$o (${everywhere[o]})').join(', ')}',
+    );
+    return 0;
+  }
+}
+
+/// A sample of the distinct shaders for the compile check: every shader the
+/// captures name, then, rarest kind first, shaders until each kind seen in
+/// the packs appears [--per] times (each effect once). A kind is a stage, an
+/// opcode, a texture or sampler type, an engine need, a program feature bit,
+/// or a fused geometry stage.
+class _Sample extends Command<int> {
+  _Sample(this.out) {
+    argParser
+      ..addOption(
+        'lists',
+        help: 'Comma-separated list.txt files of captures (DXVK hashes).',
+      )
+      ..addOption('per', defaultsTo: '3')
+      ..addOption('out', help: 'The checksum file to write (and <out>.json).');
+  }
+  final StringSink out;
+  @override
+  final name = 'sample';
+  @override
+  final description =
+      'Choose a coverage sample of the distinct shaders for `compile --only`.';
+  @override
+  String get invocation => 'mcsm shaders sample <s2 install> --out=<file>';
+
+  @override
+  Future<int> run() async {
+    final inst = openInstall(this);
+    final all = _distinct(inst);
+    final per = int.parse(argResults!['per'] as String);
+    final kinds = <String, Set<String>>{}; // checksum -> kinds
+    for (final MapEntry(key: sum, value: d) in all.entries) {
+      final k = <String>{
+        'stage ${d.stage.name}',
+        for (final f in d.programFeatures) 'program $f',
+        for (final i in DxProgram.decode(d.blob.dxbc).instructions)
+          'op ${dxOpName(i.op)}',
+      };
+      try {
+        final g = d.translate();
+        k.addAll([
+          for (final t in g.textures) 'texture ${t.type}',
+          for (final sm in g.samplers)
+            sm.comparison ? 'sampler comparison' : 'sampler',
+          for (final n in g.engineNeeds) 'need $n',
+          if (d.stage == FxStage.geometry) 'fused geometry',
+        ]);
+      } on DxbcError {
+        k.add('untranslated');
+      }
+      kinds[sum] = k;
+    }
+    final picked = <String>{};
+    final lists = (argResults!['lists'] as String? ?? '').split(',');
+    for (final l in lists.where((l) => l.isNotEmpty)) {
+      for (final h in File(l).readAsLinesSync()) {
+        final sum = h.split('.').last.trim();
+        if (all.containsKey(sum)) picked.add(sum);
+      }
+    }
+    final fromCaptures = picked.length;
+    final count = <String, int>{};
+    void take(String sum) {
+      if (!picked.add(sum)) return;
+      for (final k in kinds[sum]!) {
+        count[k] = (count[k] ?? 0) + 1;
+      }
+    }
+
+    for (final sum in picked.toList()) {
+      picked.remove(sum);
+      take(sum);
+    }
+    final holders = <String, List<String>>{};
+    for (final MapEntry(key: sum, value: ks) in kinds.entries) {
+      for (final k in ks) {
+        (holders[k] ??= []).add(sum);
+      }
+    }
+    int want(String k) => k.startsWith('program effect') ? 1 : per;
+    final order = holders.keys.toList()
+      ..sort((a, b) {
+        final c = holders[a]!.length.compareTo(holders[b]!.length);
+        return c != 0 ? c : a.compareTo(b);
+      });
+    for (final k in order) {
+      final cands = holders[k]!..sort();
+      while ((count[k] ?? 0) < want(k) && (count[k] ?? 0) < cands.length) {
+        // The candidate that helps the most kinds still short of their count.
+        String? best;
+        var bestGain = -1;
+        for (final c in cands) {
+          if (picked.contains(c)) continue;
+          final gain = kinds[c]!.where((x) => (count[x] ?? 0) < want(x)).length;
+          if (gain > bestGain) {
+            best = c;
+            bestGain = gain;
+          }
+        }
+        if (best == null) break;
+        take(best);
+      }
+    }
+    final file = argResults!['out'] as String;
+    File(file).writeAsStringSync('${(picked.toList()..sort()).join('\n')}\n');
+    File('$file.json').writeAsStringSync(
+      const JsonEncoder.withIndent(' ').convert({
+        'distinct': all.length,
+        'fromCaptures': fromCaptures,
+        'picked': picked.length,
+        'per': per,
+        'kinds': {
+          for (final k in order) k: [count[k] ?? 0, holders[k]!.length],
+        },
+      }),
+    );
+    out.writeln(
+      '${picked.length} of ${all.length} shaders ($fromCaptures from the '
+      'captures) cover ${holders.length} kinds',
     );
     return 0;
   }
