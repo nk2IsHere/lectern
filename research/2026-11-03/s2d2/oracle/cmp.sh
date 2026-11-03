@@ -5,6 +5,7 @@
 # compares the targets. Run from the repo root on the Mac:
 #   data/work/coordinator/winelock.sh --s2 s2d2 research/2026-11-03/s2d2/oracle/cmp.sh capture replay <glsl dir> stop
 #   research/2026-11-03/s2d2/oracle/cmp.sh clean      (deletes the capture)
+#   CMP_DISPLAY=:95 cmp.sh xvfb list find <dir> replay <dir> xvfb-stop   (replays outside the lock)
 # Phases: capture (start with RenderDoc's layer and DXVK's descriptor heap off, debug start, Ellie's
 # banner hidden, seek, one step, F12), replay <glsl dir> (on the oracle's display), stop, clean.
 # Other scenes: start, scene <project> <button> <frames> (debug start, run, pause), lua <file>,
@@ -55,7 +56,7 @@ snap)
   ;;
 list)
   scp -q $S/rdc_cmp.py "$WH:$WSA/"
-  ws "cd $WSA && rm -rf lst && f=\$(ls -t rdc/*.rdc | head -1) && HOME=$WSA/home DISPLAY=:90 RDC_IN=\$f RDC_GLSL=glsl RDC_OUT=lst RDC_LIST=1 \
+  ws "cd $WSA && rm -rf lst && f=\$(ls -t rdc/*.rdc | head -1) && HOME=$WSA/home DISPLAY=${CMP_DISPLAY:-:90} RDC_IN=\$f RDC_GLSL=glsl RDC_OUT=lst RDC_LIST=1 \
     timeout 2400 $WC/renderdoc/renderdoc_1.46/bin/qrenderdoc --python $WSA/rdc_cmp.py > qrd.log 2>&1; tail -1 lst/log.txt"
   mkdir -p "$OUT${RDC_TAG:+-$RDC_TAG}"
   scp -q "$WH:$WSA/lst/list.txt" "$WH:$WSA/lst/textures.json" "$OUT${RDC_TAG:+-$RDC_TAG}/"
@@ -90,7 +91,7 @@ replay)
   ws "rm -rf $WSA/glsl $WSA/cmp && mkdir -p $WSA/glsl"
   scp -q "$G"/* "$WH:$WSA/glsl/"
   scp -q $S/rdc_cmp.py "$WH:$WSA/"
-  ws "cd $WSA && f=\$(ls -t rdc/*.rdc | head -1) && HOME=$WSA/home DISPLAY=:90 RDC_IN=\$f RDC_GLSL=glsl RDC_OUT=cmp RDC_ONLY=${RDC_ONLY:-} \
+  ws "cd $WSA && f=\$(ls -t rdc/*.rdc | head -1) && HOME=$WSA/home DISPLAY=${CMP_DISPLAY:-:90} RDC_IN=\$f RDC_GLSL=glsl RDC_OUT=cmp RDC_ONLY=${RDC_ONLY:-} \
     timeout 7200 $WC/renderdoc/renderdoc_1.46/bin/qrenderdoc --python $WSA/rdc_cmp.py > qrd.log 2>&1; tail -3 cmp/log.txt"
   O=$OUT${RDC_TAG:+-$RDC_TAG}
   rm -rf "$O" && mkdir -p "$O"
@@ -98,6 +99,13 @@ replay)
   ;;
 stop)
   ws "$WO stop"
+  ;;
+xvfb)
+  # Our own display for replays, so they need neither the oracle's lock nor its display.
+  ws "cd $WSA && (nohup $WC/tools/xvfb/usr/bin/Xvfb ${CMP_DISPLAY:-:95} -screen 0 1280x800x24 -nolisten tcp -noreset > xvfb.log 2>&1 < /dev/null & echo \$! > xvfb.pid); sleep 2; cat xvfb.pid"
+  ;;
+xvfb-stop)
+  ws "cd $WSA && [ -f xvfb.pid ] && kill \$(cat xvfb.pid); rm -f xvfb.pid"
   ;;
 clean)
   ws "rm -rf $WSA/rdc $WSA/glsl $WSA/cmp $WSA/qrd.log"

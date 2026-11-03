@@ -80,6 +80,7 @@ def rebind(src, samplers, binds, push, uav_formats=None):
                 'layout(set = %d, binding = %d) uniform sampler sampler_heap[];' % binds.get('sampler_heap', (0, 0)),
                 'layout(push_constant) uniform RdPush { uint w[%d]; } rdpush;' % words]
     textures = {}
+    samplerless = [False]
     for line in src.split('\n'):
         # Storage buffers and images: DXVK's descriptors, the views' formats as the frame binds them.
         m = re.match(r'layout\(std430\) (readonly )?buffer Raw([TU])(\d+) (.*) (\w+); //.*', line)
@@ -109,6 +110,12 @@ def rebind(src, samplers, binds, push, uav_formats=None):
                 sb = binds[t]
                 out.append('layout(set = %d, binding = %d) uniform %stexture%s rd_%s;' % (sb[0], sb[1], pre, dim, t))
             k = info['member']
+            if 'sampler_heap' not in binds:
+                # The module samples nothing (DXVK declares no sampler heap): fetch from the
+                # texture itself, so no sampler descriptor is needed.
+                out.append('#define %s rd_%s' % (name, t))
+                samplerless[0] = True
+                continue
             if k is not None and k < len(push):
                 off, bits = push[k]
                 idx = '((rdpush.w[%d] >> %du) & 0x%xu)' % (off // 4, (off % 4) * 8, (1 << bits) - 1)
@@ -120,7 +127,8 @@ def rebind(src, samplers, binds, push, uav_formats=None):
         if line.startswith('#version'):
             # Compiled as impellerc's Vulkan backend sees it.
             out.append('#define IMPELLER_TARGET_VULKAN 1')
-            if samplers:
+            out.append('#extension GL_EXT_samplerless_texture_functions : enable')
+            if samplers and 'sampler_heap' in binds:
                 out += out_head
     return '\n'.join(out)
 
