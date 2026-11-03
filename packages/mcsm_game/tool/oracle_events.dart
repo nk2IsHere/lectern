@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'oracle_events/compare.dart';
+import 'oracle_events/event_log_dump.dart';
 
 const _usage = '''
 The exe's event log (the S2 harness's events.log) against a session's
@@ -12,11 +13,15 @@ difference of each kind's matched pairs.
 
 dart run tool/oracle_events.dart <oracle events.jsonl> <port events.jsonl>
     <slice> --anchor=<chore|scene> [--until=<s>] [--tol=<s>] [--list]
+    [--eventlog=<eventlog.json>]
 
 --until: compare up to this many seconds after the anchor.
 --tol: the time a matched pair may differ by (default half a frame, 1/60 s:
     the exe's times are float, so the same frame can differ by 1e-5 s).
 --list: print every unmatched event and every pair over --tol.
+--eventlog: the session's event logs (debug_run.dart's eventlog.json)
+    against the slot log the exe's `scene_end` event holds (the branch
+    script, research/2026-11-03/s2c4/treasure-branch.txt).
 ''';
 
 void main(List<String> args) {
@@ -42,7 +47,8 @@ void main(List<String> args) {
       (jsonDecode(File('${pos[2]}/audio/events.json').readAsStringSync())
               as Map)
           .cast<String, String>();
-  final oracle = oracleEvents(readJsonLines(pos[0]), anchor, names);
+  final oracleLines = readJsonLines(pos[0]);
+  final oracle = oracleEvents(oracleLines, anchor, names);
   final port = portEvents(readJsonLines(pos[1]), anchor);
   final reports = compareLogs(oracle, port, until: until);
   var ok = true;
@@ -72,6 +78,31 @@ void main(List<String> args) {
         '  late ${b.name}: exe ${a.t.toStringAsFixed(3)} port '
         '${b.t.toStringAsFixed(3)}',
       );
+    }
+  }
+  if (opt('eventlog') case final path?) {
+    final exe = exeEventLog(oracleLines);
+    final diffs = exe == null
+        ? ['the exe\'s log has no scene_end']
+        : compareEventLogs(
+            exe,
+            (jsonDecode(File(path).readAsStringSync()) as Map).cast(),
+          );
+    ok &= diffs.isEmpty;
+    final offsets = exe == null
+        ? const <int>[]
+        : eventLogIdOffsets(
+            exe,
+            (jsonDecode(File(path).readAsStringSync()) as Map).cast(),
+          );
+    stdout.writeln(
+      'event log    ${diffs.isEmpty ? 'same' : '${diffs.length} differences  DIFF'}'
+      '${offsets.isEmpty ? '' : ', exe ids ahead by ${offsets.first} to ${offsets.last}'}',
+    );
+    if (args.contains('--list')) {
+      for (final d in diffs) {
+        stdout.writeln('  $d');
+      }
     }
   }
   stdout.writeln(ok ? 'SAME' : 'DIFFERENT');

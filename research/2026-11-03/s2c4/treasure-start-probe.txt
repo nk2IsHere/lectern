@@ -1,0 +1,38 @@
+# Probe of the start (the branch script with every call to the save, event-log,
+# scene and dialog functions emitted as `call` events, to 8 s after the press).
+# S2c branch reference: the treasure room in Minecraft2.exe from its debug
+# start ("Treasure Room Intro", male Jesse 1 = Player Choice 7) at the port's
+# frame time (0.033333335) to the scene's end, the choices taken by click as
+# the port's debug_run.dart takes them: the first frame a choice's buttons
+# show with Dialog.imap active is n, its button ui_dialog_mouse<P_n> is
+# clicked after the next frame (read two frames after the condition); a pick
+# of 0 lets the choice's timer run out.
+# The next location's scene is missing to the Lua (ResourceExists answers
+# false for adv_beaconTown.scene) as it is missing from the slice, so its
+# background add (cs_Enter2's "Game - Load Script On End", swapped) is not
+# made and the scene ends, when cs_Enter2's dialog ends, through
+# Game_SwapScene's Game_EndScene, as in the port; the add is also dropped as
+# in treasure-reference.txt. Game_EndScene's LoadScript("BeaconTown.lua")
+# emits `scene_end` with the save slot's event log (every tag the S2 Lua
+# logs, by QueryEventLog); the reset's new state runs BeaconTown.lua, whose
+# SceneOpen of adv_beaconTown.scene is where the slice ends (`lua_state`
+# marks each new state after its first frame).
+# A fresh save slot (SLOT, set before PlayerChoice_Set, which saves the
+# choice in the slot) keeps earlier runs' saves and log out of it.
+#   OUT=<local dir> VMD=<new VM dir> SLOT=<new slot name> P1=.. P6=.. MCSM_SEASON=2 dart tools/oracle/harness.dart --timeout=900 run research/2026-11-03/s2c4/treasure-branch.txt
+restart
+fmod on=true
+dt 0.033333335
+h switch '"Minecraft201"'
+wait "SubProject_GetCurrent() == 'Minecraft201' and H.debug_count() > 0" 180
+lua 'GetPreferences()["Saved Game Bundle"] = "${SLOT}.bundle" local before = PlayerChoice_Get() PlayerChoice_Set(7) return before, PlayerChoice_Get(), GetFrameNumber(), GetPreferences()["Saved Game Bundle"]' > ${OUT}/player_choice.json
+every code='local okn, ln = pcall(EventLog_GetLogName) if okn and rawget(_G, "QueryEventLog") then local st = FileSetExtension(ln, "estore") local r = ResourceExists(st) and QueryEventLog(st, {{tag = "Save Serial"}}) or {} local act = EventLogActive(ln) local k = tostring(#r) .. tostring(act) if ZZK ~= k then ZZK = k H.emit({type = "serials", n = #r, active = act, names = ResourceLocationGetNames("<User>", "_" .. string.sub(GetPreferences()["Saved Game Bundle"], 1, -8) .. "*")}) end end if not rawget(_G, "ZZ") then ZZ = true local function w(name, f2) if rawget(_G, name) then local s = _G[name] _G[name] = function(...) local a = {...} H.emit({type = "call", fn = name, a1 = tostring(a[1]), a2 = tostring(a[2])}) return s(...) end end end for _, n in ipairs({"CreateEventLogEvent", "SaveLoad_Checkpoint", "Checkpoint", "SaveBundle_Save", "SaveBundle_SequenceSave", "Game_SwapScene", "EventLogCreate", "PersistentLogic_SetGameLogic", "PlayerChoice_Set", "SaveLoad_SaveSlotData", "Dialog_Run", "Game_AddScene", "LoadScript", "Game_SceneOpen"}) do w(n) end end if rawget(_G, "ResourceExists") and not rawget(_G, "S2C4_RE") then local f = ResourceExists ResourceExists = function(n, ...) if type(n) == "string" and string.find(string.lower(n), "adv_beacontown.scene", 1, true) then return false end return f(n, ...) end S2C4_RE = true end if rawget(_G, "SceneAddWithOptions") and not rawget(_G, "S2C2_PATCHED") then local f = SceneAddWithOptions SceneAddWithOptions = function(n, ...) if type(n) == "string" and string.find(string.lower(n), "adv_beacontown", 1, true) then return end return f(n, ...) end S2C2_PATCHED = true end if not rawget(_G, "S2C4_SO") then H.emit({type = "lua_state", script = rawget(_G, "ScriptManagerGetCurrentScriptName") and ScriptManagerGetCurrentScriptName() or nil}) end if rawget(_G, "LoadScript") and not rawget(_G, "S2C4_SO") then local f = LoadScript LoadScript = function(n, ...) if type(n) == "string" and string.find(string.lower(n), "beacontown", 1, true) then local out = {} local ok, name = pcall(EventLog_GetLogName) out.name = name out.active = ok and EventLogActive(name) or false out.events = {} if ok then local store = FileSetExtension(name, "estore") for _, tag in ipairs({"Executing Dialog Node", "Begin Episode", "End Episode", "Save Serial", "Debug", "Dialog Choice", "Dialog Choice Time", "Dialog Choice Timeout", "Start Scene", "Start Scene Save", "End Scene", "Checkpoint", "Death"}) do local r = ResourceExists(store) and QueryEventLog(store, {{tag = tag}}) or nil for _, e in ipairs(r or {}) do out.events[#out.events + 1] = {id = e.id, tag = tag, kind = type(e.data), data = tostring(e.data)} end end end H.emit({type = "scene_end", script = n, log = out}) end return f(n, ...) end S2C4_SO = true end local on = #H.choices() > 0 and H.imap_active("Dialog") if on then S2C4_R = (rawget(_G, "S2C4_R") or 0) + 1 if S2C4_R == 1 then S2C4_N = (rawget(_G, "S2C4_N") or 0) + 1 H.emit({type = "choices_shown", n = S2C4_N, choices = H.choices()}) elseif S2C4_R == 2 then local p = ({${P1}, ${P2}, ${P3}, ${P4}, ${P5}, ${P6}})[S2C4_N] if p and p > 0 then H.click("ui_dialog_mouse" .. p) H.emit({type = "click", n = S2C4_N, pick = p}) end end else S2C4_R = 0 end'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+waitframes 1 30
+h debug_press '"Treasure Room Intro"'
+waitframes 240 120
+waitframes 5 60
+pause
+lua 'return GetFrameNumber(), GetTotalTime(), SceneGetActiveSceneNames(true), GetPreferences()["Saved Game Bundle"]' > ${OUT}/end.json
+events.log
+every

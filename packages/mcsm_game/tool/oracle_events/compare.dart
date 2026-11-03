@@ -27,15 +27,40 @@ const comparedKinds = [
   'voice_stop',
   'sound_start',
   'sound_stop',
+  'footstep_start',
+  'mix_load_start',
   'scene_open',
   'scene_close',
+  'scene_end',
 ];
 
 /// Kinds reported but left out of the verdict: the harness sees a chore's
 /// end only from a Stop or Kill, never from running out, and an FMOD stop
 /// only when a stopped channel had 0.5 s or more left (a StopChannel rings
 /// out otherwise), where the session logs the bridge's StopChannel.
-const informationalKinds = {'chore_end', 'voice_stop', 'sound_stop'};
+///
+/// Footsteps are reported apart: the exe's Footsteps2 reads foot nodes that
+/// only a drawn skeleton updates, so an agent off screen steps late or not
+/// at all (formats/s2/chores.md "Footsteps and visibility"); the renderer's
+/// visibility-driven pose updates are to bring them into the verdict. The
+/// scene's first mix events too: the exe starts them as its banks load, 0
+/// to 4 frames late from run to run.
+const informationalKinds = {
+  'chore_end',
+  'voice_stop',
+  'sound_stop',
+  'footstep_start',
+  'mix_load_start',
+};
+
+/// A sound start's kind: footsteps and the first second's mix events apart
+/// (see [informationalKinds]).
+String _soundKind(String name, String state, double t) =>
+    state == 'start' && name.contains('/Footsteps/')
+    ? 'footstep_start'
+    : state == 'start' && name.startsWith('event:/Mix Events/') && t < 1
+    ? 'mix_load_start'
+    : 'sound_$state';
 
 /// The exe's events from the anchor ([anchorIndex]) on, named as the port
 /// names them: sounds by event path through the slice's `audio/events.json`
@@ -49,11 +74,19 @@ List<LogEvent> oracleEvents(
   final all = lines.toList();
   final at = anchorIndex(all, anchor);
   if (at < 0) return const [];
+  // The exe's times are its float total time, which drifts from the frame
+  // count by a frame over a few minutes: its events are timed by frame.
+  final f0 = all[at]['frame'] as num?;
   final t0 = (all[at]['t']! as num).toDouble();
+  double timeOf(Map<String, Object?> e) => switch ((f0, e['frame'])) {
+    (final num a, final num b) => (b - a) / 30,
+    _ => (e['t']! as num).toDouble() - t0,
+  };
   final out = <LogEvent>[];
   final subtitles = <Object?, String>{};
+  var leaving = false;
   for (final e in all.skip(at)) {
-    final t = (e['t']! as num).toDouble() - t0;
+    final t = timeOf(e);
     final type = e['type'] as String?;
     switch (type) {
       case 'chore_start' || 'chore_end':
@@ -73,13 +106,22 @@ List<LogEvent> oracleEvents(
         // A voice line is the language's programmer event.
         final kind = name.startsWith('event:/Langs/')
             ? 'voice_${e['state']}'
-            : 'sound_${e['state']}';
+            : _soundKind(name, '${e['state']}', t);
         out.add(LogEvent(kind, name, t));
       case 'scene_open' || 'scene_close':
         out.add(LogEvent(type!, _lc(e['scene']), t));
+      // The branch script's `scene_end` is the scene's LoadScript of the
+      // next scene's script; the reset runs that script, whose SceneOpen
+      // ends the slice, in the frame its new state's first `lua_state`
+      // names.
+      case 'scene_end':
+        leaving = true;
+      case 'lua_state' when leaving:
+        leaving = false;
+        out.add(LogEvent('scene_end', '', t));
     }
   }
-  return out;
+  return _toSceneEnd(out);
 }
 
 /// The port's runtime log from the anchor ([anchorIndex]) on.
@@ -108,13 +150,29 @@ List<LogEvent> portEvents(Iterable<Map<String, Object?>> lines, String anchor) {
         final state = e['state'] == 'start' ? 'start' : 'stop';
         final kind = name.startsWith('event:/Langs/')
             ? 'voice_$state'
-            : 'sound_$state';
+            : _soundKind(name, state, t);
         out.add(LogEvent(kind, name, t));
       case 'scene_open' || 'scene_close':
         out.add(LogEvent(type!, _lc(e['scene']), t));
+      // The SceneOpen is called in the reset's frame and its queued open,
+      // which finds the scene missing, runs in the next frame's scene step.
+      case 'slice_end':
+        out.add(LogEvent('scene_end', '', t - 1 / 30));
     }
   }
-  return out;
+  return _toSceneEnd(out);
+}
+
+/// [events] up to the scene's end: from its frame on, the next scene's
+/// script runs (the exe's new Lua state reports its scenes as initial
+/// opens, the port closes the slice's), so only the end itself is kept.
+List<LogEvent> _toSceneEnd(List<LogEvent> events) {
+  final end = events.where((e) => e.kind == 'scene_end').firstOrNull;
+  if (end == null) return events;
+  return [
+    for (final e in events)
+      if (e.t < end.t - 1e-6 || identical(e, end)) e,
+  ];
 }
 
 String _lc(Object? v) => '$v'.toLowerCase();

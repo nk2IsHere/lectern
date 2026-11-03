@@ -6,26 +6,32 @@ import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 
 import 'oracle_events/bridge_log.dart';
+import 'oracle_events/choice_clicker.dart';
+import 'oracle_events/event_log_dump.dart';
 
 const _usage = '''
 A scene entered as the shipped debug menu enters it (GameSession.
 bootDebugEntry), run headless at 1/30 s with the audio bridge until its
-first choice with an input choice, then (--choose) that choice's button
-clicked as the exe harness clicks it (MouseL then Confirm, down then up, on
-the button agent) and --after seconds more.
+first choice with an input choice, then (--choose) the choices' buttons
+clicked as the exe harness clicks them (MouseL then Confirm, down then up, on
+the button agent) and --after seconds more, or to the slice's end.
 
 dart run tool/debug_run.dart <slice> --script=<Script> --out=<dir>
-    [--command=<Lua>] [--choose=<n>] [--after=<s>] [--max=<s>]
-    [--seed=<n>] [--values]
+    [--command=<Lua>] [--choose=<n>[,<n>...]] [--after=<s>] [--end]
+    [--max=<s>] [--seed=<n>] [--values]
 
 Writes <out>/events.jsonl (the runtime log, then the bridge's event starts
 and stops as `sound` lines with `bridge: true`), <out>/route.jsonl (the run
-as a route: route_check, route_bench and route_audio replay it) and
-<out>/log.txt (the session log).
---choose: the button index (1-based, ui_dialog_mouse<n>); --after: seconds
-after the click (default 15); --max: give up after this many seconds
-(default 120); --seed: the time() seed (default fixedTimeSeed); --values:
-the bridge's volumes, parameters and 3D values too (`sound_value` lines).
+as a route: route_check, route_bench and route_audio replay it),
+<out>/log.txt (the session log) and <out>/eventlog.json (the event logs'
+stored events at the end).
+--choose: each choice's button index in turn (1-based, ui_dialog_mouse<n>;
+0 lets its timer run out), taken as tool/oracle_events/choice_clicker.dart
+says; one index stops --after seconds after its click (default 15), a list
+or --end runs to the slice's end; --max: give up after this many seconds
+(default 120, 600 to the end); --seed: the time() seed (default
+fixedTimeSeed); --values: the bridge's volumes, parameters and 3D values too
+(`sound_value` lines).
 ''';
 
 String? _opt(List<String> args, String name) {
@@ -48,9 +54,13 @@ void main(List<String> args) {
   }
   final slice = pos.first;
   final command = _opt(args, 'command');
-  final choose = int.tryParse(_opt(args, 'choose') ?? '');
+  final picks = [
+    for (final p in (_opt(args, 'choose') ?? '').split(',')) ?int.tryParse(p),
+  ];
+  final toEnd = args.contains('--end') || picks.length > 1;
   final after = double.tryParse(_opt(args, 'after') ?? '') ?? 15;
-  final max = double.tryParse(_opt(args, 'max') ?? '') ?? 120;
+  final max =
+      double.tryParse(_opt(args, 'max') ?? '') ?? (toEnd ? 600.0 : 120.0);
   final seed = int.tryParse(_opt(args, 'seed') ?? '') ?? fixedTimeSeed;
   Directory(out).createSync(recursive: true);
   final logOut = File('$out/log.txt').openWrite();
@@ -87,51 +97,36 @@ void main(List<String> args) {
   g.runtime.log.listen((line) {
     if (line['type'] == 'choices' && choiceAt == null) {
       choiceAt = g.runtime.time;
-      end = choose == null ? g.runtime.time : null;
+      end = picks.isEmpty ? g.runtime.time : null;
     }
   });
-  var clicked = false;
-  // The harness's wait returns after the frame that met it and its pause
-  // lands one frame later, so its click is read a frame after the
-  // condition.
-  var ready = 0;
+  final clicker = ChoiceClicker(g, picks);
   while (g.runtime.time < max && g.sliceEnded == null) {
     final e = end;
     if (e != null && g.runtime.time >= e) break;
-    // The click once the button shows and the dialog's input map takes it
-    // (DialogChoices.lua's EnableInput activates Dialog.imap some frames
-    // after the choices), as the harness waits for `#H.choices() > 0 and
-    // H.imap_active('Dialog')` after a frame.
-    if (choose != null && choiceAt != null && !clicked) {
-      final button = g.scenes.findAgent('ui_dialog_mouse$choose');
-      if (button != null &&
-          !button.hidden &&
-          !button.scene.hidden &&
-          g.input.isActive('dialog.imap') &&
-          ++ready > 1) {
-        for (final type in const [0, 1]) {
-          for (final code in const [0x330, 0x300]) {
-            g.post(InputEvent(code, type, controller: 4, agent: button));
-          }
-        }
-        clicked = true;
-        end = g.runtime.time + after;
-      }
+    final clicked = clicker.clicks.length;
+    clicker.beforeTick();
+    if (!toEnd && clicker.clicks.length > clicked) {
+      end = g.runtime.time + after;
     }
     g.tick();
     bridge.update();
   }
+  final clicked = clicker.clicks.isNotEmpty;
   recorder.detach();
   File('$out/events.jsonl').writeAsStringSync(g.runtime.log.toJsonLines());
+  File('$out/eventlog.json').writeAsStringSync(eventLogDump(g.events));
   route.close();
   logOut
     ..writeln(
       'choices at ${choiceAt?.toStringAsFixed(3)}, end '
-      '${g.runtime.time.toStringAsFixed(3)}, clicked $clicked',
+      '${g.runtime.time.toStringAsFixed(3)}, clicked $clicked, choices '
+      'shown ${clicker.shown}, slice end ${g.sliceEnded}',
     )
     ..close();
   stdout.writeln(
     'choices at ${choiceAt?.toStringAsFixed(3)}, end '
-    '${g.runtime.time.toStringAsFixed(3)}, clicked $clicked',
+    '${g.runtime.time.toStringAsFixed(3)}, clicked $clicked, choices shown '
+    '${clicker.shown}, slice end ${g.sliceEnded}',
   );
 }
