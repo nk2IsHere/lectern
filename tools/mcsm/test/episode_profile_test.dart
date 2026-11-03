@@ -135,17 +135,25 @@ void main() {
     },
   );
 
-  test('an S2 install enables no Jesse voice sets (none traced yet)', () {
-    File('${dir.path}/Minecraft2.exe').writeAsBytesSync(const [0x4D, 0x5A]);
-    final s2 = GameInstall.open(dir.path, season: GameProfile.s2);
-    final p = episodeProfile(
-      s2,
-      'Minecraft101',
-      jesse: JesseVoice.male,
-      registry: reg, // the fake props are written with S1's descriptors
-    );
-    expect(p.enabledSets, {'Minecraft101', 'UI'});
-  });
+  test(
+    'an S2 install enables S2\'s male-Jesse sets: no JesseMaleChores<n>',
+    () {
+      File('${dir.path}/Minecraft2.exe').writeAsBytesSync(const [0x4D, 0x5A]);
+      final s2 = GameInstall.open(dir.path, season: GameProfile.s2);
+      final p = episodeProfile(
+        s2,
+        'Minecraft101',
+        jesse: JesseVoice.male,
+        registry: reg, // the fake props are written with S1's descriptors
+      );
+      expect(p.enabledSets, {
+        'Minecraft101',
+        'UI',
+        'JesseMale',
+        'JesseMale101',
+      });
+    },
+  );
 
   test('female Jesse is the base data: no JesseMale sets', () {
     final p = episodeProfile(
