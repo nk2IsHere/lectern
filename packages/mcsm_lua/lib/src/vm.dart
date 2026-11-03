@@ -439,10 +439,10 @@ void execute(LuaThread L) {
           final rb = isK(b) ? k[b & 0xFF] : stack[base + b];
           final rc = isK(c) ? k[c & 0xFF] : stack[base + c];
           final ev = (i & 0x3F) - Op.ADD + TM.add;
-          if (rb is double && rc is double) {
-            stack[ra] = x64
-                ? arithX64(ev - TM.add, rb, rc)
-                : arithOp(ev, rb, rc);
+          // The x64 build's float arithmetic takes the general path (perf:
+          // S1's fast path stays as small as it was).
+          if (!x64 && rb is double && rc is double) {
+            stack[ra] = arithOp(ev, rb, rc);
           } else {
             arith(
               L,
