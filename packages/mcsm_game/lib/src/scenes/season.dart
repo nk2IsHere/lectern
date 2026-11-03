@@ -1,7 +1,8 @@
 // What the runtime takes from one season's exe and menu scripts rather than
-// from its slice (the slice manifest's `season`). Season 2's entries stay
-// empty until Minecraft2.exe (MSVC 2015 x64 CRT) and its menus are traced;
-// the runtime refuses an S2 slice where it would need one.
+// from its slice (the slice manifest's `season`). Season 2 has its Lua
+// profile (Minecraft2.exe's x64 build and VS2015 UCRT); its menu entries
+// stay empty until its menus are traced, and the runtime refuses an S2
+// slice where it would need one.
 import 'package:mcsm_lua/mcsm_lua.dart' show LuaProfile;
 
 class GameSeason {
@@ -16,7 +17,8 @@ class GameSeason {
   final String name;
 
   /// The Lua build the season's exe behaves like (S1: GameApp.exe's
-  /// patches and old static MSVC CRT, formats/telltale/lua-runtime.md).
+  /// patches and old static MSVC CRT, formats/telltale/lua-runtime.md; S2:
+  /// Minecraft2.exe's x64 build, formats/s2/lua.md).
   final LuaProfile? luaProfile;
 
   /// The episode set a slice without one boots: the season's first episode.
@@ -32,7 +34,7 @@ class GameSeason {
     firstEpisodeSet: 'Minecraft101',
     beginEpisodePrefix: 'Minecraft10',
   );
-  static const s2 = GameSeason._('s2');
+  static const s2 = GameSeason._('s2', luaProfile: LuaProfile.minecraft2);
   static const all = [s1, s2];
 
   /// The season named [name]; a slice without one is S1's.

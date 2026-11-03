@@ -11,10 +11,14 @@ void main() {
     expect(() => GameSeason.byName('s9'), throwsArgumentError);
   });
 
-  test('S2 refuses what is not traced yet', () {
+  test('S2 has its Lua profile and refuses what is not traced yet', () {
     final s2 = GameSeason.byName('s2');
     expect(
-      () => s2.need(s2.luaProfile, 'the Lua exe profile'),
+      s2.need(s2.luaProfile, 'the Lua exe profile'),
+      LuaProfile.minecraft2,
+    );
+    expect(
+      () => s2.need(s2.firstEpisodeSet, 'the first episode set'),
       throwsUnsupportedError,
     );
   });
