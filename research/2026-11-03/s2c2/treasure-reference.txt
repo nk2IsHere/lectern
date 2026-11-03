@@ -1,0 +1,34 @@
+# S2c acceptance reference: the treasure room's event log in Minecraft2.exe
+# from its debug start ("Treasure Room Intro", male Jesse 1 = Player Choice 7)
+# at the port's frame time (1/30 s rounded to float, 0.033333335) to the
+# first timed choice, then option ${PICK} and 15 s more.
+# The next location's background add (SceneAddWithOptions of
+# adv_beaconTown.scene, a scene outside the slice) is dropped as the port
+# drops a scene its slice lacks; after every frame the scene camera and the
+# camera are read for SceneGetSceneCamera.
+#   OUT=<local dir> PICK=<n> VMD=<new VM dir name> MCSM_SEASON=2 dart tools/oracle/harness.dart --timeout=900 run research/2026-11-03/s2c2/treasure-reference.txt
+restart
+fmod on=true
+dt 0.033333335
+h switch '"Minecraft201"'
+wait "SubProject_GetCurrent() == 'Minecraft201' and H.debug_count() > 0" 180
+lua 'local before = PlayerChoice_Get() PlayerChoice_Set(7) return before, PlayerChoice_Get(), GetFrameNumber()' > ${OUT}/player_choice.json
+every code='if rawget(_G, "SceneAddWithOptions") and not rawget(_G, "S2C2_PATCHED") then local f = SceneAddWithOptions SceneAddWithOptions = function(n, ...) if type(n) == "string" and string.find(string.lower(n), "adv_beacontown", 1, true) then return end return f(n, ...) end S2C2_PATCHED = true end local sc = rawget(_G, "SceneGetSceneCamera") and SceneIsActive("adv_orderHallTreasureRoom201.scene") and SceneGetSceneCamera("adv_orderHallTreasureRoom201.scene") local c = sc and SceneGetCamera("adv_orderHallTreasureRoom201.scene") if sc then CAMLOG = CAMLOG or {} local k = AgentGetName(sc) .. " | " .. (c and AgentGetName(c) or "nil") if CAMLOG[#CAMLOG] ~= k then CAMLOG[#CAMLOG + 1] = k end end'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+h debug_press '"Treasure Room Intro"'
+wait "#H.choices() > 0 and H.imap_active('Dialog')" 900
+pause
+lua 'return GetFrameNumber(), GetTotalTime(), SceneGetActiveSceneNames(true)' > ${OUT}/at_choice.json
+dialog > ${OUT}/dialog.json
+lua 'return CAMLOG' > ${OUT}/camlog.json
+choices > ${OUT}/choices.json
+click ui_dialog_mouse${PICK} left press
+step 1
+dialog > ${OUT}/after_click.json
+resume 0.033333335
+sleep 15
+pause
+dialog > ${OUT}/after_15s.json
+lua 'return GetFrameNumber(), GetTotalTime()' > ${OUT}/end.json
+events.log
+every

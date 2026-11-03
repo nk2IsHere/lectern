@@ -1,0 +1,79 @@
+// Compares the exe's event log with a session's (usage: --help).
+import 'dart:convert';
+import 'dart:io';
+
+import 'oracle_events/compare.dart';
+
+const _usage = '''
+The exe's event log (the S2 harness's events.log) against a session's
+runtime log (events.jsonl): chores, lines, sounds and scenes, kind by kind,
+in order from the anchor (a chore's first start or a scene's last open), with the largest time
+difference of each kind's matched pairs.
+
+dart run tool/oracle_events.dart <oracle events.jsonl> <port events.jsonl>
+    <slice> --anchor=<chore|scene> [--until=<s>] [--tol=<s>] [--list]
+
+--until: compare up to this many seconds after the anchor.
+--tol: the time a matched pair may differ by (default half a frame, 1/60 s:
+    the exe's times are float, so the same frame can differ by 1e-5 s).
+--list: print every unmatched event and every pair over --tol.
+''';
+
+void main(List<String> args) {
+  if (args.contains('--help') || args.length < 3) {
+    stdout.write(_usage);
+    return;
+  }
+  String? opt(String name) {
+    for (final a in args) {
+      if (a.startsWith('--$name=')) return a.substring(name.length + 3);
+    }
+    return null;
+  }
+
+  final pos = [
+    for (final a in args)
+      if (!a.startsWith('--')) a,
+  ];
+  final anchor = opt('anchor') ?? '';
+  final until = double.tryParse(opt('until') ?? '') ?? double.infinity;
+  final tol = double.tryParse(opt('tol') ?? '') ?? 1 / 60;
+  final names =
+      (jsonDecode(File('${pos[2]}/audio/events.json').readAsStringSync())
+              as Map)
+          .cast<String, String>();
+  final oracle = oracleEvents(readJsonLines(pos[0]), anchor, names);
+  final port = portEvents(readJsonLines(pos[1]), anchor);
+  final reports = compareLogs(oracle, port, until: until);
+  var ok = true;
+  for (final r in reports) {
+    final late = r.late(tol).length;
+    final same = r.onlyOracle.isEmpty && r.onlyPort.isEmpty && late == 0;
+    if (!informationalKinds.contains(r.kind)) ok &= same;
+    stdout.writeln(
+      '${r.kind.padRight(12)} matched ${r.matched.length}, exe only '
+      '${r.onlyOracle.length}, port only ${r.onlyPort.length}, over tol '
+      '$late, max dt ${(r.maxDt * 30).toStringAsFixed(2)} frames'
+      '${same
+          ? ''
+          : informationalKinds.contains(r.kind)
+          ? '  (info)'
+          : '  DIFF'}',
+    );
+    if (!args.contains('--list')) continue;
+    for (final e in r.onlyOracle) {
+      stdout.writeln('  exe  only $e');
+    }
+    for (final e in r.onlyPort) {
+      stdout.writeln('  port only $e');
+    }
+    for (final (a, b) in r.late(tol)) {
+      stdout.writeln(
+        '  late ${b.name}: exe ${a.t.toStringAsFixed(3)} port '
+        '${b.t.toStringAsFixed(3)}',
+      );
+    }
+  }
+  stdout.writeln(ok ? 'SAME' : 'DIFFERENT');
+  exitCode = ok ? 0 : 1;
+}
