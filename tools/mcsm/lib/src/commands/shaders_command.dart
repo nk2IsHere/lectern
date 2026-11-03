@@ -378,7 +378,12 @@ class _Coverage extends Command<int> {
           (a, t) => (t['max'] as int) > a ? t['max'] as int : a,
         );
         final prev = proven[id];
+        // Exact, or off on at most a thousandth of what it covers (the RTX
+        // driver's own mul+add fusion in DXVK's SPIR-V).
+        final exactEnough =
+            diff <= (covered ~/ 1000 > 10 ? covered ~/ 1000 : 10);
         if (covered >= minPx &&
+            exactEnough &&
             (prev == null || (prev['covered'] as int) < covered)) {
           proven[id] = {
             'covered': covered,
