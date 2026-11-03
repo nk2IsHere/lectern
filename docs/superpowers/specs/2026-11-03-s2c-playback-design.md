@@ -1,6 +1,6 @@
 # S2c: the treasure room's playback to the first choice
 
-Status: implemented on its branch to the milestone below; facts in [s2/bindings](../../formats/s2/bindings.md), [s2/chores](../../formats/s2/chores.md) and [s2/lua](../../formats/s2/lua.md), behaviour in [s2](../../areas/s2.md).
+Status: implemented to its full acceptance (every kind of the event log on the exe's frames) in two rounds, the second planned under "The rest" below; facts in [s2/bindings](../../formats/s2/bindings.md), [s2/chores](../../formats/s2/chores.md) and [s2/lua](../../formats/s2/lua.md), behaviour in [s2](../../areas/s2.md).
 Part of the roadmap's S2c row ([roadmap](2026-11-02-s2-roadmap-proposal.md)), after the Lua profile ([design](2026-11-03-s2c-lua-profile-design.md)).
 
 ## Goal
@@ -35,6 +35,26 @@ The boot stopped at the first engine names the slice's empty `engine_api.json` l
 - `oracle_events.dart` on the reference (`$MCSM_DATA/evidence/s2c2/oracle/ref`) and `debug_run.dart --choose=1`: chore starts, subtitles and voices equal to the frame through the choice and 9 s after it; chore sounds equal; the rest of the sounds are in "Open".
 - `test/s2_treasure_data_test.dart` replays the recorded route and checks the same against the stored reference.
 - S1: the package suites, the corpus gate and the D1 reference unchanged.
+
+## The rest: S2's sound frame order, line ends, stubs, snapshots
+
+The first round left sounds outside chores, two line ends, three stubs and S2's snapshot state.
+The plan, in order, each step traced in Minecraft2.exe and checked on the S2 oracle before it lands:
+
+1. **Where the exe asks for sounds.** Trace the frame and the sound system's frame (where it runs against the controllers, the scripts, the chore values and the Periodics), the audio thread's message queue and its channel states, and the module play lists; give the harness a `probe` command (main-thread function hooks) and the thread and in-frame time of each FMOD call, so the oracle shows which frame asks for each start. Facts in [s2/sound-frame](../../formats/s2/sound-frame.md).
+2. **The bridge on S2's terms** (`ChoreEngine.minecraft2`): commands from what the frame's later steps ask for (module properties, Lua's plays, footsteps) go out at the next frame; event emitters take turns in the play list; S2's Footsteps2 reads the last frame's pose; the music fade-out ends a frame later and its fade-in starts a frame later.
+3. **The intro chore's end**: the poses at the cut, from the oracle's heel heights and frames there.
+4. **The line ends at the choice's cut**: the Subtitle's teardown on its controller's end callbacks.
+5. **Stubs on the path**: CancelChoices (the instance's choices cleared), ChoreGoToPauseAndKill, SoundGetGuidFromProperty with SoundPlayEventByGuid.
+6. **The audio bridge's values**: the harness logs the exe's volumes, parameters, 3D attributes and listener; the bridge's values are compared on the same frames (`research/2026-11-03/s2c3/compare_values.py`), then the mix through the 1.09 render oracle.
+7. **Snapshots**: codecs for the style transitions, scene priorities, running, free walk and the bridge's S2 state, written only on S2; a test restores the treasure room mid-scene and plays on to the same log.
+8. **Acceptance**: `oracle_events.dart` with every kind in the verdict, sound starts included; the data test checks them; the reference refreshed.
+
+### Rulings of the rest
+
+- The oracle's FMOD starts are on the audio thread inside the frame whose sound frame asked for them, in the whole run, so the frame a start lands on is structural, not a race; where the exe's banks or sample loads would add a frame, the treasure room's runs show none, and the port models none.
+- The exe's music volume messages repeat an unchanged 0 while a track's fade-in waits; the bridge sends a volume only when it changes, which the mix does not hear.
+- A parameter named exactly like a module key stays out on S2 only; S1's wider rule (any name ending in the key) is left as it is until S1 is checked against it.
 
 ## Open
 

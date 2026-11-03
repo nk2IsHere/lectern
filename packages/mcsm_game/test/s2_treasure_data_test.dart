@@ -14,8 +14,8 @@ import '../tool/oracle_events/compare.dart';
 
 /// The treasure room from its debug start through the first choice and
 /// past it: the recorded route replayed with the audio bridge, against the
-/// exe's event log of the same start (formats/s2/chores.md, areas/s2.md
-/// "Playback"). The reference holds `route.jsonl` (debug_run.dart
+/// exe's event log of the same start (formats/s2/chores.md,
+/// formats/s2/sound-frame.md, areas/s2.md "Playback"). The reference holds `route.jsonl` (debug_run.dart
 /// --choose=1) and `oracle_events.jsonl`.
 void main() {
   final slice =
@@ -32,7 +32,7 @@ void main() {
       ? 'no S2c reference at $ref'
       : false;
 
-  test('chores, subtitles and voices land on the exe\'s frames', () {
+  test('chores, subtitles, voices and sounds land on the exe\'s frames', () {
     final replay = InputReplay.file('$ref/route.jsonl');
     late final GameSession g;
     g = GameSession(slice, time: () => replay.seed + g.clock.floor());
@@ -67,14 +67,10 @@ void main() {
     // The exe's log ends 15 s of wall clock after the click.
     final until = oracle.last.t - 0.05;
     final reports = compareLogs(oracle, port, until: until);
+    // Every kind but those the harness can't see whole (chore ends, sound
+    // and voice stops).
     for (final r in reports) {
-      if (!const [
-        'chore_start',
-        'line_start',
-        'voice_start',
-      ].contains(r.kind)) {
-        continue;
-      }
+      if (informationalKinds.contains(r.kind)) continue;
       expect(r.matched, isNotEmpty, reason: r.kind);
       expect(r.onlyOracle, isEmpty, reason: '${r.kind}: exe only');
       expect(r.onlyPort, isEmpty, reason: '${r.kind}: port only');

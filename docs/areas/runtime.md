@@ -11,7 +11,7 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 - `packages/mcsm_lua` — Lua 5.2.3 as the exes build it: float32 numbers, the 5.2.3 VM, threads, `ltable.c` hash layout, the chunk codec, profiles `LuaProfile.stock`, `gameApp` (S1) and `minecraft2` (S2); `number_x64.dart` and `lib/math_x64.dart` hold the x64 build's parts.
 - `packages/mcsm_math/lib/ucrt.dart` — Minecraft2.exe's UCRT float functions (`sinf`, `acosf`, `powf`, ...) reimplemented from the exe, FMA3 paths included.
 - `packages/mcsm_lua_native` — stock Lua 5.2.3 configured like the exe, compiled in a Rust crate (`native/`), exposed as `NativeLuaCompiler` for text chunks.
-- `packages/mcsm_flow` — the flow model (one JSON file per dlog, S1's 16 node kinds and S2's `cancelChoices` and `storyBoard`) and `DlgManager`, the dialog executor; the node kinds are in `exec/nodes/` (StoryBoard runs as Marker; CancelChoices, past the treasure room's first choice, still waits, see [s2/dialog](../formats/s2/dialog.md)).
+- `packages/mcsm_flow` — the flow model (one JSON file per dlog, S1's 16 node kinds and S2's `cancelChoices` and `storyBoard`) and `DlgManager`, the dialog executor; the node kinds are in `exec/nodes/` (StoryBoard runs as Marker; CancelChoices cancels its instance's choices, see [s2/dialog](../formats/s2/dialog.md)).
 - `packages/mcsm_chore` — `ChoreEngine`: chore playback, mixers, nested chores, look-at solving, skeleton pose values, texture values, events; `lib/src/` holds `model/` (chore data, curves, symbols), `clip/` (clips, poses, mirroring), `mix/` (the mixers, Location Info, look-at, walk paths), `engine/` (the engine, chore instances, controllers) and `slice/` (the slice index, snapshot codecs).
 - `packages/mcsm_runtime` — `Runtime` over the chore engine: scheduler, `PropertyView`s and the property store, `AgentWorld` (world model), `CameraDirector`, `IdleManager`, the event log; `lib/src/` holds `props/`, `world/` and `core/`; `d1.dart` is the old D1 driver, kept as a test harness.
 - `packages/mcsm_game` — `GameSession`, the exe's frame over everything above; `lib/src/` holds `session/` (the session, its wiring, boot, frame, chores, agents, prefs, resources, snapshot state and Lua context, and its state objects `SessionInput`, `SessionDisplay`, `RenderGate` and `SessionResources`), `api/` (engine bindings by area), `lua/`, `input/` (input maps and dispatch, input scripts, pads, the autopilot), `walk/` (walk boxes, the walk animator, path movers, nav cams, triggers, footsteps), `scenes/` (scenes, resource sets, the preloader, audio scenes, boot, `GameSeason`, dialogs), `ui/` (overlay, subtitles, Text2, styles, the render area), `persist/` (snapshots, recordings, the user store, the event log), `sim/` (the frame extractor and the replica view) and `util/`.
@@ -69,6 +69,7 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 - The file is `runs/<stamp>/snapshots/<frames>.snap`: a JSON header (frames, game time, route hash, reason) and a zlib body; it belongs to a route when the hash of the route's header and first frames matches.
 - A real-time run's snapshots come from `apps/mcsm_shadow`, a separate process replaying the recording; captures write in process.
 - A snapshot holds the recording build's state, so a fix whose effect starts earlier is verified with `--snapshots=off`.
+- S2's own state (the style system's transitions, the scenes' agent priorities, running and free walk, Footsteps2's last pose, the bridge's commands held for the next sound frame and its emitter play list) follows S1's fields only in S2 sessions, so S1's snapshot bytes stay as they were; `test/s2_snapshot_data_test.dart` restores the treasure room mid-intro, at the choice and after the click.
 
 ### The sim isolate
 
@@ -80,7 +81,7 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 ### Seasons
 
 - `GameSeason` comes from the slice manifest's `season`: S1 holds the Lua exe profile, the first episode set (`Minecraft101`), the "Begin Episode" prefix and the new game's Player Choice (4); S2 holds its Lua profile and Player Choice 7, and its menu entries throw `UnsupportedError` until they are traced.
-- S2 sessions bind S2's own engine functions on top of S1's (`api/season2*.dart`) and set `ChoreEngine.minecraft2`: controller time in float, the audio bridge's chore-sound gate by the resource's contribution, and the style idles of `<guide>-IDLES.prop` with chores' StyleIdleTransitionsRes transitions ([s2/chores](../formats/s2/chores.md)).
+- S2 sessions bind S2's own engine functions on top of S1's (`api/season2*.dart`) and set `ChoreEngine.minecraft2`: controller time in float, the audio bridge's chore-sound gate by the resource's contribution, a chore's lines ending when it is killed or ends, the style idles of `<guide>-IDLES.prop` with chores' StyleIdleTransitionsRes transitions ([s2/chores](../formats/s2/chores.md)), Footsteps2 on the last frame's pose and the bridge's S2 sound frame ([s2/sound-frame](../formats/s2/sound-frame.md)).
 - Everything else is S1's exe trace, checked against S2's on the treasure room's path ([s2](s2.md) "Playback").
 
 ## How to check it
@@ -95,6 +96,6 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 ## Open items
 
 - Untraced or inferred rules are marked `[INF]` in the formats docs; each is an open item there.
-- S2's engine names past the treasure room's first choice, CancelChoices and S2's sound timing outside chores (S2c); text chunks are compiled with GameApp.exe's constant folding, which differs from Minecraft2.exe's for a constant `%` or `^` (no S2 dialog text has one).
+- S2's engine names past the treasure room's first choice (S2c's successors in [s2](s2.md)); text chunks are compiled with GameApp.exe's constant folding, which differs from Minecraft2.exe's for a constant `%` or `^` (no S2 dialog text has one).
 - The Lua stack boxes every number; the heaviest sim scenes spend much of their tick there (a VM change, see [perf](perf.md)).
 - The main menu's own save UI and pruning of old run snapshots.
