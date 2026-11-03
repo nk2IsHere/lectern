@@ -24,7 +24,8 @@ The shared serialization rules and the version-CRC rule are in [archives](../tel
 - `mGroupCat` names a dialog class and `mhProps` the property-schema prop its objects carry (`module_dlgProps_<class>.prop`), all at `mVer` 2.
 - The user groups: 1 Choices, 2 Conditional, 3 Chore, 4 Exchange, 5 Exit, 6 Idle, 7 Jump, 8 Logic, 9 Script, 10 Sequence, 11 Start, 12 Text, 13 Wait, 14 Notes, 15 CancelChoices, 16 Parallel, 17 Marker, 18 StoryBoard, 19 stats; 100 Choice, 101 PreChoice, 102 PostChoice, 103 Element, 104 Case, 106 PElement; 1000 Folder and all, 1001 all nodes, 1002 all children and the choice presentation.
 - The production groups: 4 exchange nodes, 11 OutputIndex, 1000 (an unnamed prop), 1001 all nodes, 1003 ScriptOutput.
-- `module_dlgProps_production_exchangeNodes.prop` holds the tool flags "Chore Out Of Date" and "Recently Updated" (bool) and one value of a type no source names (CRC64 0xcebce1154ecbacf0, 4 zero bytes); it is the one S2 prop the reader can't parse for that reason. [LOCAL]
+- `module_dlgProps_production_exchangeNodes.prop` holds the tool flags "Chore Out Of Date" and "Recently Updated" (bool) and one value of a type no source names (CRC64 0xcebce1154ecbacf0, 4 zero bytes): no registry type, exe string or container of either hashes to it. [LOCAL]
+  The value is the set's last, so the reader keeps its bytes verbatim (see [scene](../telltale/scene.md) "PropertySet").
 - What the exe does with the file is not traced; the groups match the object-property schemas the dialog tool attaches per node class. [INF]
 
 ## `.llm` (`LanguageLookupMap`) [LOCAL]

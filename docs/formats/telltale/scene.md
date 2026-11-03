@@ -166,6 +166,7 @@ i32 mPropVersion (=2 everywhere); u32 mPropertyFlags (0x100 typical, 0 for modul
 - Lookup is local first, then the parents in list order. [SRC TelltaleToolLib] [INF]
   The precedence is not traced in the exe.
 - About 77 % of key names resolve from exe strings plus known key lists; the rest are known only by hash. [LOCAL]
+- One S2 value type has no known name (CRC64 0xcebce1154ecbacf0, in the dialog tool's `module_dlgProps_production_exchangeNodes.prop`); a value of an unknown type can be skipped only when it is the set's last, where its bytes run to the block end. [LOCAL]
 
 ## WalkBoxes (`.wbox`)
 
