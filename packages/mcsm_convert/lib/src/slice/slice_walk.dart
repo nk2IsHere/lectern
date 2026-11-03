@@ -3,6 +3,11 @@ import 'package:telltale/telltale.dart';
 part 'slice_graph.dart';
 part 'slice_names.dart';
 part 'walk_agents.dart';
+part 'walk_binds.dart';
+part 'walk_closure.dart';
+part 'walk_lua.dart';
+part 'walk_props.dart';
+part 'walk_scenes.dart';
 
 /// The WalkAnimator's base-layer keys: their chores play with the agent's
 /// "Idle Agent Remap" (Runtime.walkAnimatorRemap, the WalkAnimator's remap
@@ -107,975 +112,122 @@ class SliceWalk {
     Map<String, Set<String>> luaCallbacks = const {},
     double Function(String animation, String skeleton)? animCover,
   }) {
-    final tagged = sceneSet.isNotEmpty;
-    final threeD = [
-      if (tagged &&
-          !sceneSet.any((s) => s.toLowerCase() == sceneName.toLowerCase()))
-        sceneName,
-      if (tagged) ...sceneSet else sceneName,
-    ];
-    final threeDKeys = {for (final s in threeD) s.toLowerCase()};
-    final dialogScene = {
-      for (final MapEntry(:key, :value) in dialogScenes.entries)
-        key.toLowerCase(): value,
-    };
-    final files = <String, Set<String>>{};
-    final canonical = <String, String>{}; // lowercased → name as found
-    final referrers = <String, Set<String>>{};
-    final roots = <String, Object?>{};
-    final unnamed = <int, (String, int)>{}; // crc → (first referrer, type crc)
-    final embedded =
-        <int>{}; // name CRCs of embedded chores (no file of their own)
-    final unresolved = <Unresolved>[];
-    final queue = <String>[];
-
-    void add(String name, String? from) {
-      final low = name.toLowerCase();
-      if (from != null) (referrers[low] ??= {}).add(from);
-      if (canonical.containsKey(low)) return;
-      canonical[low] = name;
-      (files[_ext(name)] ??= {}).add(name);
-      queue.add(name);
-    }
-
-    for (final o in [
-      ...threeD,
-      ...overlayScenes,
-      ...addedScenes,
-      ...extraRoots,
-    ]) {
-      add(o, null);
-    }
-    for (final c in {for (final cs in luaCallbacks.values) ...cs}) {
-      if (input.nameOf(crc64OfName(c)) case final String n) add(n, null);
-    }
-    for (var i = 0; i < queue.length; i++) {
-      final name = queue[i];
-      final ext = _ext(name);
-      if (!_parsed.contains(ext)) continue;
-      Object? r;
-      try {
-        r = input.root(name);
-      } on ExeCannotLoadError catch (e) {
-        // The game's load fails: the resource is missing to it, and the
-        // slice doesn't carry it.
-        files[ext]?.remove(name);
-        unresolved.add(
-          Unresolved(name, ext, name, 'exe cannot load: ${e.message}'),
-        );
-        continue;
-      } on TelltaleFormatError catch (e) {
-        unresolved.add(
-          Unresolved(name, ext, name, 'parse error: ${e.message}'),
-        );
-        continue;
-      }
-      if (r == null) continue;
-      roots[name.toLowerCase()] = r;
-      if (ext == 'chore' && r is MetaObject) _embeddedCrcs(r, embedded);
-      // The Style component plays idles from the guides these name.
-      for (final g in styleGuideNames(r)) {
-        final n = input.nameOf(crc64OfName('$g.style'));
-        if (n != null) add(n, name);
-      }
-      // Replacement textures named by string (Render Texture Overrides).
-      for (final t in textureOverrideNames(r)) {
-        final n =
-            input.nameOf(crc64OfName(t)) ??
-            input.nameOf(crc64OfName('${_stem(t)}.d3dtx'));
-        if (n != null) add(n, name);
-      }
-      // Textures a chore's T3Texture values swap in by name (kind 0x16).
-      if (ext == 'chore') {
-        for (final t in choreTextureNames(r)) {
-          final n =
-              input.nameOf(crc64OfName(t)) ??
-              input.nameOf(crc64OfName('${_stem(t)}.d3dtx'));
-          if (n != null) add(n, name);
-        }
-      }
-      for (final MapEntry(key: crc, value: type) in handleRefs(r).entries) {
-        final n = input.nameOf(crc);
-        if (n == null) {
-          unnamed.putIfAbsent(crc, () => (name, type));
-        } else {
-          add(n, name);
-        }
-      }
-      if (ext == 'landb' && r is MetaObject) {
-        // Text2 inline images (`<texture.d3dtx:dy>`, markup 0x9f9ad0) in
-        // the lines' text: the button glyphs of the UI prompts.
-        for (final t in landbTextImages(r)) {
-          final n = input.nameOf(crc64OfName(t));
-          if (n != null) add(n, name);
-        }
-      }
-      if (ext == 'chore') {
-        // Files its Lua key values name by string, as the dialogs' (below);
-        // a texture also as PlayerChoice_GetTexture builds it (PlayerChoice
-        // .lua: the name, or with "A"/"B" for the other Jesse choices).
-        for (final lit in choreScriptLiterals(r)) {
-          for (final cand in [
-            if ([..._luaNamedExts, '.d3dtx'].any(lit.toLowerCase().endsWith))
-              lit,
-            if (!lit.contains('.')) ...[
-              for (final e in _luaNamedExts) '$lit$e',
-              for (final s in const ['', 'A', 'B']) '$lit$s.d3dtx',
-            ],
-          ]) {
-            final n = input.nameOf(crc64OfName(cand));
-            if (n != null) add(n, name);
-          }
-        }
-      }
-      if (ext == 'dlog') {
-        // Files its script and visibility texts name by string (ChorePlay
-        // "x" → x.chore; sp4g gap 5): the Lua resolves them by name.
-        for (final lit in dlogScriptLiterals(r)) {
-          for (final cand in [
-            if (_luaNamedExts.any(lit.toLowerCase().endsWith)) lit,
-            if (!lit.contains('.'))
-              for (final e in _luaNamedExts) '$lit$e',
-          ]) {
-            final n = input.nameOf(crc64OfName(cand));
-            if (n != null) add(n, name);
-          }
-        }
-        // The dialog holds no landb handle; the language DB follows the naming convention.
-        final landb = input.nameOf(
-          crc64OfName('${_stem(name).toLowerCase()}_$language.landb'),
-        );
-        if (landb != null) add(landb, name);
-      }
-    }
-
-    // Voice lines: chore LanguageRes handles are crc64("<id>.lang"), not files.
-    final lines = <int, (int, MetaObject)>{};
-    for (final l in files['landb'] ?? const <String>{}) {
-      final r = roots[l.toLowerCase()];
-      final map = r is MetaObject ? r['mLanguageResources'] : null;
-      if (map is! MetaMap) continue;
-      for (final (id, res) in map.entries) {
-        if (id is int && res is MetaObject) {
-          lines[crc64OfName('$id.lang')] = (id, res);
-        }
-      }
-    }
-    final kinds = {for (final k in _nonFile) crc64OfName(k): k};
-    final references = <SliceReference>[];
-    for (final MapEntry(key: crc, value: (from, type)) in unnamed.entries) {
-      if (lines.containsKey(crc) || embedded.contains(crc)) continue;
-      final kind = kinds[type];
-      if (kind != null) {
-        references.add(SliceReference(hex64(crc), kind, from));
-      } else if (type == crc64OfName('LanguageRes')) {
-        unresolved.add(
-          Unresolved(
-            hex64(crc),
-            'voiceLine',
-            from,
-            'line not in the language DB',
-          ),
-        );
-      } else if (outsideBoot?.call(crc) case final String name) {
-        unresolved.add(
-          Unresolved(name, 'handle', from, 'named, but not in this boot'),
-        );
-      } else {
-        unresolved.add(
-          Unresolved(hex64(crc), 'handle', from, 'name not in install'),
-        );
-      }
-    }
-
-    MetaPropertySet? loadProp(int crc) {
-      final n = input.nameOf(crc);
-      if (n == null) return null;
-      final r = roots[n.toLowerCase()] ?? _tryRoot(n);
-      return r is MetaPropertySet ? r : null;
-    }
-
-    final chain = PropChain(loadProp);
-    // The 3D scenes' agents with their scene data (the prop bindings below).
-    final placed = <(MetaObject, SliceAgent)>[
-      for (final sc in threeD)
-        if (roots[sc.toLowerCase()] case final MetaObject scene)
-          for (final a
-              in (scene.extra['agents'] as List? ?? const [])
-                  .cast<MetaObject>())
-            (a, _agent(a, chain, sc, unresolved, overlay: tagged ? sc : null)),
-    ];
-    final agents = [
-      for (final (_, a) in placed) a,
-      for (final o in overlayScenes)
-        if (roots[o.toLowerCase()] case final MetaObject os)
-          for (final a
-              in (os.extra['agents'] as List? ?? const []).cast<MetaObject>())
-            if ((a['mAgentName'] as String).toLowerCase() != o.toLowerCase())
-              _agent(a, chain, o, unresolved, overlay: o),
-      for (final o in addedScenes)
-        if (roots[o.toLowerCase()] case final MetaObject os)
-          for (final a
-              in (os.extra['agents'] as List? ?? const []).cast<MetaObject>())
-            _agent(a, chain, o, unresolved, overlay: o),
-    ];
-    final gaps = <ClipGap>[];
-
-    final byName = {for (final a in agents) a.name.toLowerCase(): a};
-    final byScene = <String, Map<String, SliceAgent>>{};
-    for (final a in agents) {
-      (byScene[(a.scene ?? sceneName).toLowerCase()] ??= {})[a.name
-              .toLowerCase()] =
-          a;
-    }
-    // Scenes open together with a scene: a dialog's node-chain scenes
-    // with the dialog's own ("Dialog to Scene Map") scene.
-    final liveWith = <String, List<String>>{};
-    for (final MapEntry(:key, :value) in dialogChainScenes.entries) {
-      final host = dialogScene[key.toLowerCase()];
-      if (host == null) continue;
-      for (final sc in value) {
-        if (sc.toLowerCase() != host.toLowerCase()) {
-          (liveWith[sc.toLowerCase()] ??= []).add(host);
-        }
-      }
-    }
-    final bindings = <AnimBinding>[];
-    final attempted = <String>{}; // every animation something tried to play
-    // A skeleton-less agent (a prop) gets a sidecar-only prop clip. In
-    // episode mode the via names the agent's scene (`…@<agent>@<scene>`).
-    void bindTo(String anm, SliceAgent a, String via) => bindings.add(
-      AnimBinding(
-        anm,
-        a.skeleton,
-        a.name,
-        tagged && a.scene != null ? '$via@${a.scene}' : via,
-      ),
-    );
-    void bind(String anm, String agentName, String via, String? scene) {
-      attempted.add(anm.toLowerCase());
-      final low = agentName.toLowerCase();
-      if (!tagged) {
-        final a = byName[low];
-        if (a == null) {
-          unresolved.add(
-            Unresolved(agentName, 'agent', via, 'not in scene (runtime-only)'),
-          );
-          gaps.add(ClipGap(anm, agentName, via, 'not in scene (runtime-only)'));
-        } else {
-          bindTo(anm, a, via);
-        }
-        return;
-      }
-      if (scene != null) {
-        if (byScene[scene.toLowerCase()]?[low] case final a?) {
-          return bindTo(anm, a, via);
-        }
-        // A node chain's scene is added over its dialog's scene, which
-        // stays open (SceneLoader.lua): the recap's Narrator.
-        for (final host in liveWith[scene.toLowerCase()] ?? const <String>[]) {
-          if (byScene[host.toLowerCase()]?[low] case final a?) {
-            return bindTo(anm, a, via);
-          }
-        }
-      }
-      // The UI, logic and overlay scenes are live beside every 3D scene.
-      final global = [
-        for (final MapEntry(:key, :value) in byScene.entries)
-          if (!threeDKeys.contains(key)) ?value[low],
-      ];
-      if (global.isNotEmpty) return bindTo(anm, global.last, via);
-      if (scene != null) {
-        unresolved.add(
-          Unresolved(agentName, 'agent', via, 'not in scene $scene'),
-        );
-        gaps.add(ClipGap(anm, agentName, via, 'not in scene $scene'));
-        return;
-      }
-      final candidates = [
-        for (final sc in threeD) ?byScene[sc.toLowerCase()]?[low],
-      ];
-      if (candidates.isEmpty) {
-        unresolved.add(
-          Unresolved(agentName, 'agent', via, 'not in scene (runtime-only)'),
-        );
-        gaps.add(ClipGap(anm, agentName, via, 'not in scene (runtime-only)'));
-        return;
-      }
-      // The chore's scene is unknown: it may play in any of them.
-      for (final a in candidates) {
-        bindTo(anm, a, via);
-      }
-      if (candidates.map((a) => a.skeleton).toSet().length > 1) {
-        unresolved.add(
-          Unresolved(
-            agentName,
-            'agent',
-            via,
-            'scene unknown: $agentName in '
-                '${candidates.map((a) => a.scene).join(', ')}',
-          ),
-        );
-      }
-    }
-
-    String? fileOf(Object? h) {
-      final crc = _crc(h);
-      return crc == 0 ? null : input.nameOf(crc);
-    }
-
-    // A voice line's lipsync clip and recording: the LanguageRes's own handles first
-    // (lines can reuse another line's recording), else the <id>.anm/.wav convention.
-    void voice(int crc, String agentName, String from, String? scene) {
-      final (id, res) = lines[crc]!;
-      final anm =
-          fileOf(res['mhAnimation']) ?? input.nameOf(crc64OfName('$id.anm'));
-      final wav =
-          fileOf(res['mhVoiceData']) ?? input.nameOf(crc64OfName('$id.wav'));
-      if (wav != null) add(wav, from);
-      if (anm != null) {
-        add(anm, from);
-        bind(anm, agentName, 'lipsync:$id@$agentName', scene);
-      } else if (((res['mFlags'] as int?) ?? 0) & 32 == 0) {
-        // Flag 32: the line has no lipsync animation.
-        unresolved.add(
-          Unresolved(
-            '$id',
-            'voiceLine',
-            'lipsync:$id@$agentName',
-            'no lipsync animation',
-          ),
-        );
-      }
-    }
-
-    // Style guides (REPORT-style): an agent a chore or its props set a
-    // "Style Guide" on plays the guide's idle chores and animations, the
-    // chores with default/Default/DEFAULT → the agent (style.dart _apply,
-    // 0x61a2d0). Chores a guide bound to an agent (lowercased).
-    final styleBound = <String>{};
-    final styled = <String>{};
-    late final void Function(String guide, String agent, String? scene) style;
-
-    final visited = <String>{};
-    void process(
-      MetaObject chore,
-      String choreName,
-      Map<String, String> remap,
-      Map<int, (MetaObject, MetaObject)> scope,
-      String? scene, {
-      ({String parent, String agent})? nestedFrom,
-    }) {
-      final sig =
-          '${choreName.toLowerCase()}|${(remap.entries.map((e) => '${e.key}=${e.value}').toList()..sort()).join(',')}|${scene?.toLowerCase()}'
-          '|${nestedFrom?.parent.toLowerCase()}=${nestedFrom?.agent.toLowerCase()}';
-      if (!visited.add(sig)) return;
-      final resources = (chore.extra['resources'] as List? ?? const [])
-          .cast<MetaObject>();
-      final agents = (chore.extra['agents'] as List? ?? const [])
-          .cast<MetaObject>();
-      // A nested chore played by a parent chore agent instantiates exactly
-      // one of its agents (narrative.md "Nested chores", 0x6ee1b6; mcsm_chore
-      // ChoreInst): the parent's name through the resource's `Chore- Agent
-      // Name Remap`, else the nested `default`. It drives the parent's agent.
-      MetaObject? only;
-      if (nestedFrom != null) {
-        MetaObject? find(String n) {
-          final low = n.toLowerCase();
-          for (final a in agents) {
-            if ((a['mAgentName'] as String).toLowerCase() == low) return a;
-          }
-          return null;
-        }
-
-        only = find(nestedFrom.parent) ?? find('default');
-      }
-      // This level's embedded chores by name CRC: siblings play each other by it.
-      final local = <int, (MetaObject, MetaObject)>{};
-      for (final res in resources) {
-        final e = res.extra['embedded'];
-        final crc = _crc(res['mhObject']);
-        if (res['mbEmbedded'] == true &&
-            e is MetaObject &&
-            e.type == 'Chore' &&
-            crc != 0) {
-          local[crc] = (res, e);
-        }
-      }
-      final inScope = {...scope, ...local};
-      final walked = <int>{};
-      String embeddedName(int crc) => '$choreName#${hex64(crc)}';
-
-      for (final ca in agents) {
-        if (nestedFrom != null && !identical(ca, only)) continue;
-        final raw = ca['mAgentName'] as String;
-        final agentName = nestedFrom?.agent ?? remap[raw] ?? raw;
-        // This agent's nested chores: their agent named by this level's
-        // name through the resource's remap.
-        ({String parent, String agent}) from(MetaObject res) =>
-            (parent: _nestedName(res, raw, chain), agent: agentName);
-        for (final idx in (ca['mResources'] as List? ?? const []).cast<int>()) {
-          if (idx < 0 || idx >= resources.length) continue;
-          final res = resources[idx];
-          final via = 'chore:$choreName#$idx@$agentName';
-          final child = _childRemap(res, remap, chain);
-          for (final guide in styleGuideNames(res['mControlAnimation'])) {
-            style(guide, agentName, scene);
-          }
-          // AnimOrChore values the resource keys on this agent (cs_competition_21
-          // sets Petra's "Walk Animation - Forward" to her pickaxe walk chore):
-          // the WalkAnimator and the base layers play them on it, a chore
-          // addressing it as `default` (0x6ddbb0's remap).
-          for (final h in _animOrChoreKeys(res['mControlAnimation'])) {
-            final n = input.nameOf(h);
-            if (n == null) continue;
-            switch (_ext(n)) {
-              case 'anm':
-                bind(n, agentName, 'key:$choreName#$idx@$agentName', scene);
-              case 'chore':
-                final c = roots[n.toLowerCase()];
-                if (c is MetaObject) {
-                  process(c, n, {'default': agentName}, const {}, scene);
-                }
-            }
-          }
-          final crc = _crc(res['mhObject']);
-          // A Procedural_LookAt plays its X/Y Axis Chore (resource
-          // properties, AnimOrChore) on this agent: an axis chore addresses
-          // it as `default` (REPORT-lookat §2.1–2.2).
-          if (res['mhObject'] case MetaHandleBase(
-            :final typeCrc,
-          ) when typeCrc == _lookAtType) {
-            final props = res['mResourceProperties'];
-            if (props is MetaPropertySet) {
-              for (final key in const ['X Axis Chore', 'Y Axis Chore']) {
-                final v = chain.lookup(props, key)?.value;
-                if (v is! MetaObject) continue;
-                for (final h in [v['mhAnim'], v['mhChore']]) {
-                  final n = input.nameOf(_crc(h));
-                  if (n == null) continue;
-                  switch (_ext(n)) {
-                    case 'anm':
-                      bind(
-                        n,
-                        agentName,
-                        'lookat:$choreName#$idx@$agentName',
-                        scene,
-                      );
-                    case 'chore':
-                      final c = roots[n.toLowerCase()];
-                      if (c is MetaObject) {
-                        process(c, n, {'default': agentName}, const {}, scene);
-                      }
-                  }
-                }
-              }
-            }
-            continue;
-          }
-          final own = local[crc];
-          if (own != null && identical(own.$1, res)) {
-            process(
-              own.$2,
-              embeddedName(crc),
-              child,
-              inScope,
-              scene,
-              nestedFrom: from(res),
-            );
-            walked.add(crc);
-            continue;
-          }
-          if (crc == 0) continue;
-          if (lines.containsKey(crc)) {
-            voice(crc, agentName, choreName, scene);
-            continue;
-          }
-          final n = input.nameOf(crc);
-          if (n == null) {
-            final sibling = inScope[crc];
-            if (sibling != null) {
-              process(
-                sibling.$2,
-                embeddedName(crc),
-                child,
-                inScope,
-                scene,
-                nestedFrom: from(res),
-              );
-              walked.add(crc);
-            }
-            continue; // otherwise listed as an unnamed handle
-          }
-          switch (_ext(n)) {
-            case 'anm':
-              bind(n, agentName, via, scene);
-            case 'chore':
-              final c = roots[n.toLowerCase()];
-              if (c is MetaObject) {
-                process(c, n, child, const {}, scene, nestedFrom: from(res));
-              }
-          }
-        }
-      }
-      // Embedded chores no agent holds and no sibling plays still run (most do).
-      final played = {
-        for (final (_, e) in local.values)
-          for (final r
-              in (e.extra['resources'] as List? ?? const []).cast<MetaObject>())
-            _crc(r['mhObject']),
-      };
-      for (final MapEntry(key: crc, value: (res, e)) in local.entries) {
-        if (walked.contains(crc) || played.contains(crc)) continue;
-        process(
-          e,
-          embeddedName(crc),
-          _childRemap(res, remap, chain),
-          inScope,
-          scene,
-        );
-      }
-    }
-
-    // Whether [agentName] is an agent where a chore of [scene] plays (as
-    // [bind] finds it): only a live agent has a Style component.
-    bool live(String agentName, String? scene) {
-      final low = agentName.toLowerCase();
-      if (!tagged) return byName.containsKey(low);
-      if (scene != null) {
-        return byScene[scene.toLowerCase()]?.containsKey(low) == true ||
-            byScene.entries.any(
-              (e) => !threeDKeys.contains(e.key) && e.value.containsKey(low),
-            );
-      }
-      return byScene.values.any((m) => m.containsKey(low));
-    }
-
-    style = (guide, agentName, scene) {
-      if (!live(agentName, scene)) return;
-      final key =
-          '${guide.toLowerCase()}|${agentName.toLowerCase()}|'
-          '${scene?.toLowerCase()}';
-      if (!styled.add(key)) return;
-      final n = input.nameOf(crc64OfName('$guide.style'));
-      final r = n == null ? null : roots[n.toLowerCase()];
-      if (r == null) return;
-      for (final crc in handleRefs(r).keys) {
-        final f = input.nameOf(crc);
-        if (f == null) continue;
-        switch (_ext(f)) {
-          case 'anm':
-            bind(f, agentName, 'style:$guide@$agentName', scene);
-          case 'chore':
-            final c = roots[f.toLowerCase()];
-            if (c is! MetaObject) continue;
-            styleBound.add(f.toLowerCase());
-            process(
-              c,
-              f,
-              {
-                'default': agentName,
-                'Default': agentName,
-                'DEFAULT': agentName,
-              },
-              const {},
-              scene,
-            );
-        }
-      }
-    };
-
-    // Every 3D scene a dialog plays in: the "Dialog to Scene Map" scene,
-    // the scenes whose scene agent's "Scene - Dialog" names it (Game.lua
-    // mDialogScene), and the scenes its node chains preload.
-    final dialogSceneSets = <String, List<String>>{};
-    void addDialogScene(String dialog, String scene) {
-      final l = dialogSceneSets[dialog.toLowerCase()] ??= [];
-      if (!l.any((x) => x.toLowerCase() == scene.toLowerCase())) l.add(scene);
-    }
-
-    for (final MapEntry(:key, :value) in dialogScene.entries) {
-      addDialogScene(key, value);
-    }
-    if (tagged) {
-      final sceneDialogKey = crc64OfName('Scene - Dialog');
-      for (final a in agents) {
-        if (a.kind != AgentKind.scene || a.scene == null) continue;
-        if (!threeDKeys.contains(a.scene!.toLowerCase())) continue;
-        final d = fileOf(chain.lookupCrc(a.localProps, sceneDialogKey)?.value);
-        if (d != null) addDialogScene(d, a.scene!);
-      }
-    }
-    for (final MapEntry(:key, :value) in dialogChainScenes.entries) {
-      for (final sc in value) {
-        if (threeDKeys.contains(sc.toLowerCase())) addDialogScene(key, sc);
-      }
-    }
-
-    // A root chore's scenes: its dialogs' (above), else its mChoreSceneFile
-    // when that is a scene of the set, else unknown (null). Of several
-    // dialog scenes, the ones holding the most of the chore's agents.
-    List<String?> choreScenes(MetaObject chore, Set<String> from) {
-      final byDialog = <String>[];
-      for (final r in from.toList()..sort()) {
-        for (final sc in dialogSceneSets[r.toLowerCase()] ?? const <String>[]) {
-          if (!byDialog.contains(sc)) byDialog.add(sc);
-        }
-      }
-      if (byDialog.length > 1) {
-        final names = {
-          for (final a
-              in (chore.extra['agents'] as List? ?? const [])
-                  .cast<MetaObject>())
-            (a['mAgentName'] as String).toLowerCase(),
-        };
-        // A chain scene holds its dialog scene's agents too (both open).
-        int held(String sc) => names
-            .where(
-              (n) => [
-                sc,
-                ...?liveWith[sc.toLowerCase()],
-              ].any((x) => byScene[x.toLowerCase()]?.containsKey(n) == true),
-            )
-            .length;
-        final best = byDialog.map(held).reduce((a, b) => a > b ? a : b);
-        // None holds any: the dialog's own (first) scene, as before.
-        return best == 0
-            ? [byDialog.first]
-            : [
-                for (final sc in byDialog)
-                  if (held(sc) == best) sc,
-              ];
-      }
-      if (byDialog.isNotEmpty) return byDialog;
-      final own = chore['mChoreSceneFile'];
-      if (own is String && threeDKeys.contains(own.toLowerCase())) {
-        return [threeD.firstWhere((s) => s.toLowerCase() == own.toLowerCase())];
-      }
-      return const [null];
-    }
-
-    // Prop callbacks ([luaCallbacks]): (chore, agent) pairs, each chore
-    // walked with `default` bound to the agent below, not as a root.
-    final callbackPlays = <(String, MetaObject, SliceAgent)>[];
-    if (luaCallbacks.isNotEmpty) {
-      for (final agent in agents) {
-        final local = agent.localProps;
-        final named = <String>{};
-        for (final set in [
-          local,
-          for (final p in chain.parentsInOrder(local)) ?loadProp(p),
-        ]) {
-          for (final g in set.groups) {
-            for (final (_, v) in g.entries) {
-              if (v is String) named.addAll(luaCallbacks[v] ?? const {});
-            }
-          }
-        }
-        for (final c in named.toList()..sort()) {
-          final n = input.nameOf(crc64OfName(c));
-          final r = n == null ? null : roots[n.toLowerCase()];
-          if (r is MetaObject && _hasAgent(r, 'default')) {
-            callbackPlays.add((n!, r, agent));
-          }
-        }
-      }
-    }
-    final callbackBound = {
-      for (final (c, _, _) in callbackPlays) c.toLowerCase(),
-    };
-
-    // Bulk idles (ChoreUtilities.lua AgentSetBulkIdles and its scene-local
-    // copies, e.g. SkylandTownDestroyed_SetBulkIdles): the Lua sets each
-    // listed agent's "Walk Animation - Idle" to `<base>_<Skeleton Face>
-    // .chore`, a base-layer chore whose one agent is `default`. The base
-    // and the agent list are built at run time, so: a `default`-only chore
-    // of a scene (its mChoreSceneFile, or named after it) ending in
-    // `_<face>.chore` plays as a base layer on every agent of that scene
-    // whose "Skeleton Face" is <face> (Ep105's crowd in
-    // adv_skylandTownDestroyed: genericStandAction_jesse/ivor/petra).
-    final bulkPlays = <(String, MetaObject, SliceAgent)>[];
-    {
-      final byFace = <(String, String), List<SliceAgent>>{};
-      for (final agent in agents) {
-        // A single-scene slice tags no agent: the walked scene.
-        final sc = agent.scene ?? sceneName;
-        final face = chain.lookup(agent.localProps, 'Skeleton Face')?.value;
-        if (face is! String || face.isEmpty) continue;
-        byFace
-            .putIfAbsent((sc.toLowerCase(), face.toLowerCase()), () => [])
-            .add(agent);
-      }
-      if (byFace.isNotEmpty) {
-        for (final c in (files['chore'] ?? const <String>{}).toList()..sort()) {
-          final r = roots[c.toLowerCase()];
-          if (r is! MetaObject) continue;
-          final names = [
-            for (final a
-                in (r.extra['agents'] as List? ?? const []).cast<MetaObject>())
-              (a['mAgentName'] as String).toLowerCase(),
-          ];
-          if (names.length != 1 || names.single != 'default') continue;
-          final stem = _stem(c).toLowerCase();
-          final own = (r['mChoreSceneFile'] as String? ?? '').toLowerCase();
-          for (final MapEntry(key: (sc, face), value: list) in byFace.entries) {
-            if (!stem.endsWith('_$face')) continue;
-            if (own != sc && !stem.startsWith('${_stem(sc)}_')) continue;
-            for (final agent in list) {
-              bulkPlays.add((c, r, agent));
-            }
-          }
-        }
-      }
-    }
-    final bulkBound = {for (final (c, _, _) in bulkPlays) c.toLowerCase()};
-
-    // Chore roots: referenced by a file that isn't a chore, prop or scene (the
-    // dialog), or named by the game's Lua (an extra root: Notification.lua's
-    // ui_notification_backgroundWidth.chore, whose clip animates a UI agent).
-    final luaNamed = {for (final r in extraRoots) r.toLowerCase()};
-    final chores = (files['chore'] ?? const <String>{}).toList()..sort();
-    // Chores only style guides name: played on the styled agents found
-    // below, else (no agent sets the guide) walked as roots at the end.
-    final styleOnly = <String>[];
-    for (final c in chores) {
-      final from = referrers[c.toLowerCase()] ?? const <String>{};
-      final rootFrom = from.where(
-        (r) => !const {'chore', 'prop', 'scene'}.contains(_ext(r)),
-      );
-      if (!luaNamed.contains(c.toLowerCase())) {
-        if (rootFrom.isEmpty) continue;
-        if (rootFrom.every((r) => _ext(r) == 'style')) {
-          styleOnly.add(c);
-          continue;
-        }
-      }
-      // A prop callback's chore plays on the agents that name it (below).
-      if (callbackBound.contains(c.toLowerCase())) continue;
-      // A bulk idle plays on the agents of its face (below).
-      if (bulkBound.contains(c.toLowerCase())) continue;
-      final r = roots[c.toLowerCase()];
-      if (r is! MetaObject) continue;
-      for (final sc in tagged ? choreScenes(r, from) : const [null]) {
-        process(r, c, const {}, const {}, sc);
-      }
-    }
-    for (final (n, r, agent) in callbackPlays) {
-      process(r, n, {'default': agent.name}, const {}, agent.scene);
-    }
-    for (final (n, r, agent) in bulkPlays) {
-      final local = agent.localProps;
-      process(
-        r,
-        n,
-        {
-          if (chain.lookup(local, 'Idle Agent Remap')?.value
-              case final MetaMap m)
-            for (final (k, v) in m.entries)
-              if (k is String && v is String) k: v,
-          'default': agent.name,
-        },
-        const {},
-        agent.scene,
-      );
-    }
-
-    // Animations and chores an agent's props name play on that agent; such chores
-    // address it as "default" (inferred from the data; research REPORT-slice-2d),
-    // a base layer's with the agent's "Idle Agent Remap" too. Every scene's
-    // agents: the UI scenes' play their base layers as well (0x6e0bd0).
-    for (final agent in agents) {
-      final agentName = agent.name;
-      final local = agent.localProps;
-      final idleRemap = <String, String>{
-        if (chain.lookup(local, 'Idle Agent Remap')?.value case final MetaMap m)
-          for (final (k, v) in m.entries)
-            if (k is String && v is String) k: v,
-        'default': agentName,
-      };
-      final sets = <(String, MetaPropertySet)>[
-        ('scene', local),
-        for (final p in chain.parentsInOrder(local))
-          if (loadProp(p) case final MetaPropertySet ps)
-            (input.nameOf(p) ?? hex64(p), ps),
-      ];
-      for (final (propName, ps) in sets) {
-        for (final guide in styleGuideNames(ps)) {
-          style(guide, agentName, agent.scene);
-        }
-        for (final g in ps.groups) {
-          for (final (key, v) in g.entries) {
-            for (final crc in handleRefs(v).keys) {
-              final n = input.nameOf(crc);
-              if (n == null) continue;
-              switch (_ext(n)) {
-                case 'anm':
-                  bind(n, agentName, 'prop:$propName@$agentName', agent.scene);
-                case 'chore':
-                  final c = roots[n.toLowerCase()];
-                  if (c is MetaObject) {
-                    process(
-                      c,
-                      n,
-                      _baseLayerKeys.contains(key)
-                          ? idleRemap
-                          : {'default': agentName},
-                      const {},
-                      agent.scene,
-                    );
-                  }
-              }
-            }
-          }
-        }
-      }
-    }
-
-    for (final c in styleOnly) {
-      if (styleBound.contains(c.toLowerCase())) continue;
-      final r = roots[c.toLowerCase()];
-      if (r is! MetaObject) continue;
-      final from = referrers[c.toLowerCase()] ?? const <String>{};
-      for (final sc in tagged ? choreScenes(r, from) : const [null]) {
-        process(r, c, const {}, const {}, sc);
-      }
-    }
-
-    // AnimOrChore values a dialog's logic items set on an agent (the
-    // temple hub interior's rule sets Jesse's "Walk Animation - Forward" to
-    // skM1_move_minecraftGMWalkSlow.anm): the WalkAnimator and the base
-    // layers play them on that agent, in the dialog's scene.
-    for (final d in (files['dlog'] ?? const <String>{}).toList()..sort()) {
-      final r = roots[d.toLowerCase()];
-      if (r is! MetaObject) continue;
-      final scene = dialogScene[d.toLowerCase()];
-      for (final (agentName, ps) in _logicItemProps(r)) {
-        for (final crc in handleRefs(ps).keys) {
-          final n = input.nameOf(crc);
-          if (n == null) continue;
-          switch (_ext(n)) {
-            case 'anm':
-              bind(n, agentName, 'dlog:$d@$agentName', scene);
-            case 'chore':
-              final c = roots[n.toLowerCase()];
-              if (c is MetaObject && _hasAgent(c, 'default')) {
-                process(c, n, {'default': agentName}, const {}, scene);
-              }
-          }
-        }
-      }
-    }
-
-    // Agents the Lua picks: a chore the Lua plays onto an agent it names at
-    // run time (`ChorePlay(chore, p, "default", agent)`: the arrows
-    // QuickTimeEvent_UI creates from ui_action_arrowCurved.prop, the stat
-    // bars Menu_Stats fills) has a `default` agent no scene holds, and
-    // PlayAnimation plays an animation the Lua names on such an agent
-    // (ui_action_arrowCurved.anm). The exe matches an animation's values
-    // to the agent's joints by name at play time. Each such animation binds
-    // to the skeleton it was made for: of the Lua's props' and the slice's
-    // agents' skeletons that it moves a joint of, the one whose name shares
-    // the longest start with the animation's (ui_cubeStat_barPercentage →
-    // ui_cubeStat_bar; Telltale names an animation after its rig), then the
-    // one whose joints it covers best (a shared root joint alone would pick
-    // any 1-joint prop: Ep101's obj_beamBeaconTownFair). The gap stays
-    // listed for `default`; the clip is there for the skeleton.
-    if (animCover != null) {
-      final skeletons = <String>{
-        for (final r in extraRoots)
-          if (_ext(r) == 'prop')
-            if (loadProp(crc64OfName(r)) case final MetaPropertySet ps)
-              ?fileOf(chain.lookup(ps, 'Skeleton File')?.value),
-        for (final a in agents) ?a.skeleton,
-        for (final b in bindings) ?b.skeleton,
-      };
-      // An animation a chore already binds to a skeleton is played there;
-      // only one with no skeleton binding at all waits for an agent the Lua
-      // picks.
-      final boundToSkeleton = {
-        for (final b in bindings)
-          if (b.skeleton != null) b.animation.toLowerCase(),
-      };
-      final wanted = <String>{
-        for (final x in gaps)
-          if (x.reason.contains('runtime-only') &&
-              x.agent.toLowerCase() == 'default')
-            x.animation,
-        for (final r in extraRoots)
-          if (_ext(r) == 'anm') r,
-      }..removeWhere((a) => boundToSkeleton.contains(a.toLowerCase()));
-      final have = {
-        for (final b in bindings)
-          if (b.skeleton != null)
-            '${b.animation.toLowerCase()}|${b.skeleton!.toLowerCase()}',
-      };
-      int shared(String a, String b) {
-        final x = _stem(a).toLowerCase(), y = _stem(b).toLowerCase();
-        var n = 0;
-        while (n < x.length && n < y.length && x[n] == y[n]) {
-          n++;
-        }
-        return n;
-      }
-
-      final sorted = skeletons.toList()..sort();
-      for (final anm in wanted.toList()..sort()) {
-        var best = (0, 0.0);
-        var at = <String>[];
-        for (final skl in sorted) {
-          final c = animCover(anm, skl);
-          if (c <= 0) continue;
-          final score = (shared(anm, skl), c);
-          final cmp = score.$1 != best.$1
-              ? score.$1.compareTo(best.$1)
-              : score.$2.compareTo(best.$2);
-          if (cmp < 0) continue;
-          if (cmp > 0) at = [];
-          best = score;
-          at.add(skl);
-        }
-        for (final skl in at) {
-          if (have.contains('${anm.toLowerCase()}|${skl.toLowerCase()}')) {
-            continue;
-          }
-          attempted.add(anm.toLowerCase());
-          bindings.add(AnimBinding(anm, skl, '', 'lua-agent:$skl'));
-        }
-      }
-    }
-
-    // Nothing dropped silently: an animation nobody plays is listed.
-    for (final anm in (files['anm'] ?? const <String>{}).toList()..sort()) {
-      if (attempted.contains(anm.toLowerCase())) continue;
-      unresolved.add(
-        Unresolved(
-          anm,
-          'animation',
-          ((referrers[anm.toLowerCase()] ?? const <String>{}).toList()..sort())
-              .join(', '),
-          'no player found',
-        ),
-      );
-    }
-
-    // One unresolved entry per (ref, kind, source, reason).
-    final seen = <String>{};
-    final unique = [
-      for (final u in unresolved)
-        if (seen.add('${u.ref}|${u.kind}|${u.from}|${u.reason}')) u,
-    ];
-    final seenGaps = <String>{};
-    return SliceGraph(
+    return _Walk(
+      this,
       sceneName,
-      agents,
-      files,
-      bindings,
-      references,
-      unique,
-      gaps: [
-        for (final x in gaps)
-          if (seenGaps.add('${x.animation}|${x.agent}|${x.via}')) x,
-      ],
-    );
+      overlayScenes: overlayScenes,
+      addedScenes: addedScenes,
+      extraRoots: extraRoots,
+      sceneSet: sceneSet,
+      dialogScenes: dialogScenes,
+      dialogChainScenes: dialogChainScenes,
+      luaCallbacks: luaCallbacks,
+      animCover: animCover,
+    ).run();
+  }
+}
+
+/// One walk of [SliceWalk.walk]: the closure, the agents and the clip
+/// bindings its phases build, in the order the phases run.
+class _Walk {
+  _Walk(
+    this.w,
+    this.sceneName, {
+    required this.overlayScenes,
+    required this.addedScenes,
+    required this.extraRoots,
+    required this.sceneSet,
+    required this.dialogScenes,
+    required this.dialogChainScenes,
+    required this.luaCallbacks,
+    required this.animCover,
+  });
+  final SliceWalk w;
+  final String sceneName;
+  final List<String> overlayScenes, addedScenes, extraRoots, sceneSet;
+  final Map<String, String> dialogScenes;
+  final Map<String, List<String>> dialogChainScenes;
+  final Map<String, Set<String>> luaCallbacks;
+  final double Function(String animation, String skeleton)? animCover;
+
+  SliceInput get input => w.input;
+  String get language => w.language;
+  String? Function(int crc)? get outsideBoot => w.outsideBoot;
+
+  late final tagged = sceneSet.isNotEmpty;
+  late final threeD = [
+    if (tagged &&
+        !sceneSet.any((s) => s.toLowerCase() == sceneName.toLowerCase()))
+      sceneName,
+    if (tagged) ...sceneSet else sceneName,
+  ];
+  late final threeDKeys = {for (final s in threeD) s.toLowerCase()};
+  late final dialogScene = {
+    for (final MapEntry(:key, :value) in dialogScenes.entries)
+      key.toLowerCase(): value,
+  };
+  final files = <String, Set<String>>{};
+  final canonical = <String, String>{}; // lowercased → name as found
+  final referrers = <String, Set<String>>{};
+  final roots = <String, Object?>{};
+  final unnamed = <int, (String, int)>{}; // crc → (first referrer, type crc)
+  final embedded =
+      <int>{}; // name CRCs of embedded chores (no file of their own)
+  final unresolved = <Unresolved>[];
+  final queue = <String>[];
+  final lines = <int, (int, MetaObject)>{};
+  final references = <SliceReference>[];
+  late final chain = PropChain(loadProp);
+  late final List<SliceAgent> agents;
+  final gaps = <ClipGap>[];
+  late final Map<String, SliceAgent> byName;
+  final byScene = <String, Map<String, SliceAgent>>{};
+  final liveWith = <String, List<String>>{};
+  final bindings = <AnimBinding>[];
+  final attempted = <String>{}; // every animation something tried to play
+  // Style guides (REPORT-style): an agent a chore or its props set a
+  // "Style Guide" on plays the guide's idle chores and animations, the
+  // chores with default/Default/DEFAULT → the agent (style.dart _apply,
+  // 0x61a2d0). Chores a guide bound to an agent (lowercased).
+  final styleBound = <String>{};
+  final styled = <String>{};
+  final visited = <String>{};
+  final dialogSceneSets = <String, List<String>>{};
+  final callbackPlays = <(String, MetaObject, SliceAgent)>[];
+  late final Set<String> callbackBound;
+  final bulkPlays = <(String, MetaObject, SliceAgent)>[];
+  late final Set<String> bulkBound;
+  final styleOnly = <String>[];
+
+  SliceGraph run() {
+    _closure();
+    _handles();
+    _agents();
+    _dialogScenes();
+    _callbacks();
+    _bulkIdles();
+    _choreRoots();
+    _agentProps();
+    _styleOnly();
+    _dialogItems();
+    _luaPicked();
+    _unplayed();
+    return _graph();
+  }
+
+  void add(String name, String? from) {
+    final low = name.toLowerCase();
+    if (from != null) (referrers[low] ??= {}).add(from);
+    if (canonical.containsKey(low)) return;
+    canonical[low] = name;
+    (files[_ext(name)] ??= {}).add(name);
+    queue.add(name);
+  }
+
+  MetaPropertySet? loadProp(int crc) {
+    final n = input.nameOf(crc);
+    if (n == null) return null;
+    final r = roots[n.toLowerCase()] ?? _tryRoot(n);
+    return r is MetaPropertySet ? r : null;
   }
 }

@@ -28,7 +28,7 @@ void _embeddedCrcs(MetaObject chore, Set<int> out) {
 }
 
 /// The walk's per-agent and remap helpers.
-extension _WalkHelpers on SliceWalk {
+extension _WalkHelpers on _Walk {
   Object? _tryRoot(String name) {
     try {
       return input.root(name);
