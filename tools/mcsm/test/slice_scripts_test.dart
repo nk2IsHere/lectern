@@ -94,6 +94,37 @@ void main() {
       expect(names, ['AgentFind', 'Yield']);
     },
   );
+
+  test('the x64 registration scan finds mov rdx; lea r9 name; lea r8 fn; '
+      'lea rcx rec; jmp register', () {
+    const textVa = 0x140001000;
+    final text = BytesBuilder();
+    // rip-relative displacement of a 7-byte instruction at [at] to [va].
+    List<int> rel(int at, int va) => _le(va - (at + 7));
+    void site(int name, int target) {
+      final at = textVa + text.length;
+      text.add([0x48, 0x8B, 0x15, ..._le(0x100)]);
+      text.add([0x4C, 0x8D, 0x0D, ...rel(at + 7, name)]);
+      text.add([0x4C, 0x8D, 0x05, ...rel(at + 14, 0x140400000)]);
+      text.add([0x48, 0x8D, 0x0D, ...rel(at + 21, 0x141000000)]);
+      text.add([0xE9, ..._le(target - (at + 33))]);
+    }
+
+    site(0x140d00000, 0x140150000);
+    site(0x140d00010, 0x140150000);
+    site(0x140d00020, 0x140160000);
+    final strings = {
+      0x140d00000: 'SceneAddWithOptions',
+      0x140d00010: 'AgentFindInScene',
+      0x140d00020: 'Decoy',
+    };
+    final names = scanRegistrationsX64(
+      text.toBytes(),
+      textVa,
+      (va) => strings[va],
+    );
+    expect(names, ['AgentFindInScene', 'SceneAddWithOptions']);
+  });
 }
 
 List<int> _le(int v) => [

@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-/// The Lua C functions GameApp.exe registers by static initialiser:
+/// The Lua C functions GameApp.exe (32-bit) registers by static initialiser:
 /// `push <name>; push <fn>; push eax; mov ecx, <obj>; call <register>`
 /// (`68 n32 68 f32 50 B9 o32 E8 r32`). The register function is the call
 /// target most of these sites share. [text] is the code section loaded at
@@ -32,8 +32,43 @@ List<String> scanRegistrations(
   return {for (final va in best.value) ?cstr(va)}.toList()..sort();
 }
 
-/// [scanRegistrations] over a PE image's `.text`, reading strings from any
-/// section.
+/// The same for Minecraft2.exe (x64), whose static initialisers tail-call
+/// the register function: `mov rdx, [rip+o]; lea r9, [rip+name];
+/// lea r8, [rip+fn]; lea rcx, [rip+rec]; jmp <register>`
+/// (`48 8B 15 d32 4C 8D 0D d32 4C 8D 05 d32 48 8D 0D d32 E9 r32`), see
+/// formats/s2/lua.md "Engine bindings".
+List<String> scanRegistrationsX64(
+  Uint8List text,
+  int textVa,
+  String? Function(int va) cstr,
+) {
+  int s32(int o) =>
+      (text[o] | (text[o + 1] << 8) | (text[o + 2] << 16) | (text[o + 3] << 24))
+          .toSigned(32);
+  bool at(int o, int a, int b, int c) =>
+      text[o] == a && text[o + 1] == b && text[o + 2] == c;
+  final byTarget = <int, List<int>>{};
+  for (var o = 0; o + 33 <= text.length; o++) {
+    if (!at(o, 0x48, 0x8B, 0x15) ||
+        !at(o + 7, 0x4C, 0x8D, 0x0D) ||
+        !at(o + 14, 0x4C, 0x8D, 0x05) ||
+        !at(o + 21, 0x48, 0x8D, 0x0D) ||
+        text[o + 28] != 0xE9) {
+      continue;
+    }
+    final name = textVa + o + 14 + s32(o + 10);
+    final target = textVa + o + 33 + s32(o + 29);
+    (byTarget[target] ??= []).add(name);
+  }
+  if (byTarget.isEmpty) return const [];
+  final best = byTarget.entries.reduce(
+    (a, b) => a.value.length >= b.value.length ? a : b,
+  );
+  return {for (final va in best.value) ?cstr(va)}.toList()..sort();
+}
+
+/// [scanRegistrations] (PE32) or [scanRegistrationsX64] (PE32+) over a PE
+/// image's `.text`, reading strings from any section.
 List<String> engineApiNames(Uint8List exe) {
   if (exe.length < 0x40 || exe[0] != 0x4D || exe[1] != 0x5A) return const [];
   final bd = ByteData.sublistView(exe);
@@ -41,7 +76,12 @@ List<String> engineApiNames(Uint8List exe) {
   if (pe + 24 > exe.length) return const [];
   final nSections = bd.getUint16(pe + 6, Endian.little);
   final optSize = bd.getUint16(pe + 20, Endian.little);
-  final imageBase = bd.getUint32(pe + 24 + 28, Endian.little);
+  // The optional header's magic: 0x20b is PE32+, whose image base is 8
+  // bytes at offset 24.
+  final x64 = bd.getUint16(pe + 24, Endian.little) == 0x20b;
+  final imageBase = x64
+      ? bd.getUint64(pe + 24 + 24, Endian.little)
+      : bd.getUint32(pe + 24 + 28, Endian.little);
   final sections = <(int va, int size, int raw)>[];
   Uint8List? text;
   var textVa = 0;
@@ -76,5 +116,7 @@ List<String> engineApiNames(Uint8List exe) {
     return null;
   }
 
-  return scanRegistrations(text, textVa, cstr);
+  return x64
+      ? scanRegistrationsX64(text, textVa, cstr)
+      : scanRegistrations(text, textVa, cstr);
 }
