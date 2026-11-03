@@ -1,0 +1,229 @@
+import 'dart:typed_data';
+
+import 'package:mcsm_math/ucrt.dart' as ucrt;
+
+import 'constant_block.dart';
+import 'mesh_streams.dart';
+
+/// What BufferObject reads from a mesh agent, by the render property each
+/// field mirrors (formats/s2/frame.md "BufferObject").
+class S2ObjectInputs {
+  const S2ObjectInputs({
+    this.alpha = -1,
+    this.alphaMultiply = 1,
+    this.materialTime = 0,
+    this.rimBumpScale = 0,
+    this.diffuseColor = const [1, 1, 1, 1],
+    this.receiveShadowsIntensity = 1,
+    this.receiveShadowsDoublesided = false,
+    this.brushScale = 0,
+    this.brushNearDetailBias = 0,
+    this.brushFarDetailBias = 0,
+    this.brushForceEnable = false,
+    this.brushScaleByVertex = false,
+    this.maskWrite = 0,
+    this.maskTest = 0,
+    this.enlightenUvTransform = const [1, 1, 0, 0],
+    this.globalScale = 1,
+    this.axisScale = const [1, 1, 1],
+  });
+
+  /// `Render Constant Alpha` (< 0: off) and `… Multiply`.
+  final double alpha, alphaMultiply;
+
+  /// `Render Material Time`, `Render Rim Bump Scale`.
+  final double materialTime, rimBumpScale;
+
+  /// `Render Diffuse Color` (gamma space).
+  final List<double> diffuseColor;
+
+  /// `Receive Shadow Intensity`, `Receive Shadows Doublesided`.
+  final double receiveShadowsIntensity;
+  final bool receiveShadowsDoublesided;
+
+  /// `Render Brush Scale`, `… Near Detail Bias`, `… Far Detail Bias`,
+  /// `… Force Enable`, `… Scale By Vertex`.
+  final double brushScale, brushNearDetailBias, brushFarDetailBias;
+  final bool brushForceEnable, brushScaleByVertex;
+
+  /// `Render Mask Write`, `Render Mask Test` (enum values).
+  final int maskWrite, maskTest;
+
+  /// The Enlighten UV transform the scene's Enlighten data gives the mesh
+  /// (scale xy, offset zw); identity without one.
+  final List<double> enlightenUvTransform;
+
+  /// `Render Global Scale` and `Render Axis Scale`.
+  final double globalScale;
+  final List<double> axisScale;
+
+  /// From a mesh agent's keys; keys it lacks keep the defaults above (the
+  /// render object's own initial values).
+  factory S2ObjectInputs.fromKeys(
+    S2KeyValue keys, {
+    List<double> enlightenUvTransform = const [1, 1, 0, 0],
+  }) => S2ObjectInputs(
+    alpha: s2Float(keys, 'Render Constant Alpha', -1),
+    alphaMultiply: s2Float(keys, 'Render Constant Alpha Multiply', 1),
+    materialTime: s2Float(keys, 'Render Material Time', 0),
+    rimBumpScale: s2Float(keys, 'Render Rim Bump Scale', 0),
+    diffuseColor: s2Vector(keys, 'Render Diffuse Color', const [1, 1, 1, 1]),
+    receiveShadowsIntensity: s2Float(keys, 'Receive Shadow Intensity', 1),
+    receiveShadowsDoublesided: s2Bool(
+      keys,
+      'Receive Shadows Doublesided',
+      false,
+    ),
+    brushScale: s2Float(keys, 'Render Brush Scale', 0),
+    brushNearDetailBias: s2Float(keys, 'Render Brush Near Detail Bias', 0),
+    brushFarDetailBias: s2Float(keys, 'Render Brush Far Detail Bias', 0),
+    brushForceEnable: s2Bool(keys, 'Render Brush Force Enable', false),
+    brushScaleByVertex: s2Bool(keys, 'Render Brush Scale By Vertex', false),
+    maskWrite: s2Enum(keys, 'Render Mask Write', 0),
+    maskTest: s2Enum(keys, 'Render Mask Test', 0),
+    enlightenUvTransform: enlightenUvTransform,
+    globalScale: s2Float(keys, 'Render Global Scale', 1),
+    axisScale: s2Vector(keys, 'Render Axis Scale', const [1, 1, 1]),
+  );
+
+  /// sObjectAlpha: Constant Alpha × Multiply while Constant Alpha is set.
+  /// [EXE2 0x1403621f0, 0x14035ea10]
+  double get objectAlpha =>
+      alpha >= 0 ? ucrt.r32(ucrt.r32(alphaMultiply) * ucrt.r32(alpha)) : 1;
+}
+
+/// BufferObject for one mesh draw, member by member as the exe's fill
+/// writes it from the draw's object block (formats/s2/frame.md
+/// "BufferObject"). [world] and [prevWorld] are the agent's world matrices
+/// as Matrix4 storage (column-major, column vectors), which is the exe's
+/// row-major row-vector layout; the render scale is applied in object space
+/// first, as the exe does. sPrevWorldMatrix holds the previous frame's
+/// rotation and scale with its translation taken relative to this frame's:
+/// a still object's has none (the exe composes it from two matrices of the
+/// render object whose sources are not traced). [ORACLE2 ep201 Treasure
+/// Room Intro] Without reflection probes (none in the treasure
+/// room) the reflection rows stay identity and sReflectionIntensityShadow,
+/// which the exe never initialises there, is left zero.
+/// [EXE2 0x14052e760, 0x14035ea10, 0x1401a3980]
+Uint8List s2BufferObject(
+  Map<String, S2Member> members,
+  Float32List world,
+  S2ObjectInputs o, {
+  Float32List? prevWorld,
+}) {
+  final b = S2ConstantBlock(members);
+  final scale = Float32List(16)
+    ..[0] = ucrt.r32(o.globalScale * o.axisScale[0])
+    ..[5] = ucrt.r32(o.globalScale * o.axisScale[1])
+    ..[10] = ucrt.r32(o.globalScale * o.axisScale[2])
+    ..[15] = 1;
+  final w = _mul(scale, world);
+  final p = prevWorld == null ? w : _mul(scale, prevWorld);
+  for (var r = 0; r < 3; r++) {
+    b.set('sWorldMatrix', [w[r], w[4 + r], w[8 + r], w[12 + r]], element: r);
+    b.set('sPrevWorldMatrix', [
+      p[r],
+      p[4 + r],
+      p[8 + r],
+      ucrt.r32(p[12 + r] - w[12 + r]),
+    ], element: r);
+  }
+  b.put('sObjectAlpha', o.objectAlpha);
+  b.put('sObjectMaterialTime', o.materialTime);
+  b.put(
+    'sRecieveShadowsIntensity',
+    o.receiveShadowsIntensity < 0 ? 0 : o.receiveShadowsIntensity,
+  );
+  b.put('sRecieveShadowsDoublesided', o.receiveShadowsDoublesided ? 1 : 0);
+  b.put('sObjectBrushNearDetailBias', ucrt.r32(o.brushNearDetailBias * 10));
+  b.put('sObjectBrushFarDetailBias', ucrt.r32(o.brushFarDetailBias * 10));
+  var bs = ucrt.r32(o.brushScale * 0.5);
+  if (bs < 0) bs = 0;
+  if (bs - 0.5 >= 0) bs = 0.5;
+  b.put('sObjectBrushScale', ucrt.r32(bs + (o.brushForceEnable ? 0.5 : 0)));
+  b.put('sObjectBrushScaleByVertex', o.brushScaleByVertex ? 0 : 1);
+  b.set('sObjectDiffuseColor', [
+    for (var i = 0; i < 3; i++) ucrt.powf(ucrt.r32(o.diffuseColor[i]), _gamma),
+  ]);
+  b.put('sObjectRimBumpDepth', o.rimBumpScale);
+  b.set('sObjectReflectionColor', const [0, 0, 0]);
+  b.put('sObjectReflectionMipCount', 1);
+  b.set('sEnlightenUVTransform', o.enlightenUvTransform);
+  b.set('sReflectionMatrix0', const [1, 0, 0]);
+  b.set('sReflectionMatrix1', const [0, 1, 0]);
+  b.set('sReflectionMatrix2', const [0, 0, 1]);
+  final (ref, mask) = s2MeshStencil(o.maskWrite, o.maskTest);
+  b.setUint('sStencilRef', [ref]);
+  b.setUint('sStencilMask', [mask]);
+  return b.bytes;
+}
+
+/// The stencil reference and mask a mesh draws with: 0x80 masked when it
+/// writes the mask (`Render Mask Write` 1) and does not test it (`Render
+/// Mask Test` ≠ 1), the reference 0x80 when the test is 2. Otherwise the
+/// exe leaves the mask unset; the oracle shows all ones there.
+/// [EXE2 0x14035ea10] [ORACLE2 ep201 Treasure Room Intro]
+(int, int) s2MeshStencil(int maskWrite, int maskTest) {
+  if (maskWrite == 1 && maskTest != 1) return (maskTest == 2 ? 0x80 : 0, 0x80);
+  return (0, 0xffffffff);
+}
+
+/// One mesh's entry in the scene's `Render Scene Lightmap Data`
+/// (MeshSceneLightmapData::Entry) for the render quality.
+class S2LightmapEntry {
+  const S2LightmapEntry(this.scale, this.offset, this.page);
+  final List<double> scale, offset;
+  final int page;
+}
+
+/// BufferInstance for one batch: the lightmap's place in its atlas (offset
+/// xy, scale zw) and page, each UV set's mesh transform (offset xy, scale
+/// zw; identity when the mesh has none), the mesh's position decode
+/// (scale, offset, w scale), sBatchLightmapIntensity and sAlphaRef. The page
+/// index is the page × 3 (one slice per lightmap basis) and the intensity
+/// 6 in every draw of the oracle capture; their sources in the exe are
+/// open. [ORACLE2 ep201 Treasure Room Intro] [LOCAL s2_draw_check]
+Uint8List s2BufferInstance(
+  Map<String, S2Member> members,
+  S2MeshStreams mesh, {
+  S2LightmapEntry? lightmap,
+  double lightmapIntensity = 6,
+  double alphaRef = 0,
+}) {
+  final b = S2ConstantBlock(members);
+  if (lightmap != null) {
+    b.set('sLightmapTransform', [...lightmap.offset, ...lightmap.scale]);
+  }
+  for (var i = 0; i < 4; i++) {
+    final t = mesh.uvTransforms[i];
+    b.set(
+      'sTexCoordTransform$i',
+      t == null ? const [0, 0, 1, 1] : [t[2], t[3], t[0], t[1]],
+    );
+  }
+  b.set('sMeshPositionScale', mesh.positionScale);
+  b.put('sBatchLightmapIntensity', lightmapIntensity);
+  b.set('sMeshPositionOffset', mesh.positionOffset);
+  b.put('sAlphaRef', alphaRef);
+  b.set('sMeshPositionWScale', mesh.positionWScale);
+  b.put('sLightmapPageIndex', (lightmap?.page ?? 0) * 3.0);
+  return b.bytes;
+}
+
+final _gamma = ucrt.f32FromBits(0x400ccccd);
+
+/// a × b, row-major float32, as the exe multiplies its matrices.
+/// [EXE2 0x140329c40]
+Float32List _mul(Float32List a, Float32List b) {
+  final o = Float32List(16);
+  for (var i = 0; i < 4; i++) {
+    for (var j = 0; j < 4; j++) {
+      var s = ucrt.r32(a[i * 4] * b[j]);
+      for (var k = 1; k < 4; k++) {
+        s = ucrt.r32(s + ucrt.r32(a[i * 4 + k] * b[k * 4 + j]));
+      }
+      o[i * 4 + j] = s;
+    }
+  }
+  return o;
+}
