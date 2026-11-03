@@ -55,7 +55,8 @@ String _ext(String n) =>
 String _stem(String n) =>
     n.contains('.') ? n.substring(0, n.lastIndexOf('.')) : n;
 
-/// Walks a scene's references (research/2026-10-10/REPORT-slice-2d.md; plan 2d-1).
+/// Walks a scene's references: the files the slice needs and the clips its
+/// agents play.
 class SliceWalk {
   SliceWalk(this.input, {this.language = 'english', this.outsideBoot});
   final SliceInput input;
@@ -66,41 +67,17 @@ class SliceWalk {
   /// install". [SliceInput.nameOf] still resolves only what the boot loads.
   final String? Function(int crc)? outsideBoot;
 
-  /// [overlayScenes] are scenes the game adds over every scene (UI.lua
-  /// `SceneAdd("ui_overlay")`): their files are walked and their agents,
-  /// except each scene's own agent, follow the main scene's.
-  ///
-  /// [addedScenes] are scenes the game's Lua adds (`SceneAdd`: logic, UI):
-  /// walked the same way, but every agent is kept, the scene's own agent
-  /// included (kind scene), each tagged with its scene.
-  ///
-  /// [extraRoots] are other files the game's Lua names (the boot's project
-  /// props): walked with their closure, adding no agents.
-  ///
-  /// [sceneSet] (episode mode, plan episode-m0a): the 3D scenes walked like
-  /// [sceneName] (which is one of them), every agent tagged with its scene;
-  /// chores bind within their scene, from [dialogScenes] (lowercased dialog
-  /// → scene, "Dialog to Scene Map"), else the chore's `mChoreSceneFile`
-  /// when it names a scene of the set, else the agent's own scene for what
-  /// its props name. Empty: one untagged main scene, as before.
-  /// A dialog also plays in every 3D scene whose scene agent's
-  /// `Scene - Dialog` names it (Ep102's adv_templeHubDusk runs
-  /// env_templeHub.dlog) and in the scenes its node chains preload
-  /// ([dialogChainScenes], SceneLoader.lua); of those, a chore binds in the
-  /// scenes holding the most of its agents (Game.lua plays the scene
-  /// dialog in whichever of them is open).
-  ///
-  /// [luaCallbacks] (prop callbacks): a global Lua function's name → the
-  /// chores its defining script names. An agent whose props hold the
-  /// name as a String value ("Combat Enemy - Hit Function" = "ZombieHit")
-  /// is the agent that script plays those chores on as `default`
-  /// (CombatZombieAI.lua: `ChorePlay(kHitReactChore, 70, "default",
-  /// agentName)`): each such chore with a `default` agent is walked with
-  /// `default` bound to it, instead of once with `default` runtime-only.
-  ///
-  /// [animCover] (the share of a skeleton's joints an animation moves) lets
-  /// agents the Lua picks at run time bind their clips: see "Agents the Lua
-  /// picks" below.
+  /// Walks [sceneName]'s closure and binds the clips its chores, props,
+  /// style guides and voice lines play. [overlayScenes] (UI.lua's overlay)
+  /// and [addedScenes] (Lua's SceneAdd) are walked too, their agents tagged
+  /// with their scene; [extraRoots] (files the Lua names) add their closure
+  /// only. [sceneSet] (an episode's 3D scenes) tags every agent with its
+  /// scene and binds a chore in its dialog's scenes ([dialogScenes],
+  /// [dialogChainScenes]), else in its mChoreSceneFile, else in the agent's
+  /// own scene. [luaCallbacks] maps a global Lua function to the chores its
+  /// script plays, as `default`, on the agents whose props name it.
+  /// [animCover] lets agents the Lua picks at run time bind their clips.
+  /// The rules are in docs/areas/pipeline.md "Slicing".
   SliceGraph walk(
     String sceneName, {
     List<String> overlayScenes = const [],
@@ -185,10 +162,10 @@ class _Walk {
   final liveWith = <String, List<String>>{};
   final bindings = <AnimBinding>[];
   final attempted = <String>{}; // every animation something tried to play
-  // Style guides (REPORT-style): an agent a chore or its props set a
-  // "Style Guide" on plays the guide's idle chores and animations, the
-  // chores with default/Default/DEFAULT → the agent (style.dart _apply,
-  // 0x61a2d0). Chores a guide bound to an agent (lowercased).
+  // Style guides: an agent a chore or its props set a "Style Guide" on plays
+  // the guide's idle chores and animations, the chores with
+  // default/Default/DEFAULT → the agent (see formats/telltale/engine-api/
+  // walking.md "Style idles"). Chores a guide bound to an agent (lowercased).
   final styleBound = <String>{};
   final styled = <String>{};
   final visited = <String>{};

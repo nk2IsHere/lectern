@@ -79,20 +79,15 @@ extension _WalkLua on _Walk {
 
   void _luaPicked() {
     final animCover = this.animCover;
-    // Agents the Lua picks: a chore the Lua plays onto an agent it names at
-    // run time (`ChorePlay(chore, p, "default", agent)`: the arrows
-    // QuickTimeEvent_UI creates from ui_action_arrowCurved.prop, the stat
-    // bars Menu_Stats fills) has a `default` agent no scene holds, and
-    // PlayAnimation plays an animation the Lua names on such an agent
-    // (ui_action_arrowCurved.anm). The exe matches an animation's values
-    // to the agent's joints by name at play time. Each such animation binds
-    // to the skeleton it was made for: of the Lua's props' and the slice's
-    // agents' skeletons that it moves a joint of, the one whose name shares
-    // the longest start with the animation's (ui_cubeStat_barPercentage →
-    // ui_cubeStat_bar; Telltale names an animation after its rig), then the
-    // one whose joints it covers best (a shared root joint alone would pick
-    // any 1-joint prop: Ep101's obj_beamBeaconTownFair). The gap stays
-    // listed for `default`; the clip is there for the skeleton.
+    // Agents the Lua picks (see formats/telltale/engine-api/saves.md
+    // "Animations on agents the Lua picks"): a chore or animation the Lua
+    // plays on an agent it names at run time has a `default` agent no scene
+    // holds. Each such animation binds to the skeleton it was made for: of
+    // the Lua's props' and the slice's skeletons it moves a joint of, the one
+    // whose name shares the longest start with the animation's (Telltale
+    // names an animation after its rig), then the one whose joints it covers
+    // best (a shared root joint alone would pick any one-joint prop). The
+    // gap stays listed for `default`; the clip is there for the skeleton.
     if (animCover != null) {
       final skeletons = <String>{
         for (final r in extraRoots)

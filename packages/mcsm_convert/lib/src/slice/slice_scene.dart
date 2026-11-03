@@ -4,7 +4,8 @@ import 'package:scene/scene.dart';
 import 'package:telltale/telltale.dart';
 import 'package:vector_math/vector_math.dart';
 
-/// flutter_scene's glTF importer mints prefab-local ids `LocalId(0x5ce4e5, nodeIndex)`.
+/// The session of the prefab-local ids flutter_scene's glTF importer mints
+/// (`LocalId(_gltfSession, nodeIndex)`).
 const _gltfSession = 0x5ce4e5;
 
 /// Our id session ("mcsm"): fixed, so rebuilding a slice gives identical documents.
@@ -15,13 +16,13 @@ String _stem(String n) {
   return base.contains('.') ? base.substring(0, base.lastIndexOf('.')) : base;
 }
 
-/// A slice manifest (plan 2d-1, decoded JSON) → its `.fscene` document (plan 2d-2).
+/// A slice manifest (decoded JSON) → its `.fscene` document (see
+/// formats/port/slice.md "The .fscene").
 ///
 /// [rigNodes]: rig output path → node name → glTF node index (joints, then mesh nodes).
 /// [skeletonJoints]: lowercased skeleton file name → joint name CRC → joint index.
-/// [scene]: the 3D scene to build (an episode slice has one per scene,
-/// plan episode-m0a); default the manifest's main scene, whose agents may be
-/// untagged.
+/// [scene]: the 3D scene to build (an episode slice has one per scene);
+/// default the manifest's main scene, whose agents may be untagged.
 SceneDocument buildSliceScene(
   Map<String, Object?> manifest, {
   required Map<String, Map<String, int>> rigNodes,
@@ -184,8 +185,8 @@ SceneDocument buildSliceScene(
         doc.addNode(child);
         node.children.add(child.id);
       }
-      // Meshes its "D3D Mesh" can switch to at run time (a Lua-built family,
-      // SP4f): hidden; the player shows the one the property names.
+      // Meshes its "D3D Mesh" can switch to at run time (a Lua-built
+      // family): hidden; the player shows the one the property names.
       for (final p
           in (outputs['altMeshes'] as List? ?? const []).cast<String>()) {
         if (!converted.contains(p)) continue;

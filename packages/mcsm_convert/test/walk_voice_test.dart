@@ -62,7 +62,7 @@ void main() {
     expect(one('agent').ref, 'ghost');
     expect(one('agent').reason, contains('runtime'));
     // A skeleton-less agent's clip is a prop clip (sidecar only), not
-    // unresolved (REPORT-attachments §7.1).
+    // unresolved.
     expect(g.unresolved.where((u) => u.kind == 'animation'), isEmpty);
     final swing = g.animations.singleWhere((b) => b.animation == 'swing.anm');
     expect(swing.skeleton, isNull);

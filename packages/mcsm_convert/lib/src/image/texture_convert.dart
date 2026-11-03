@@ -23,7 +23,7 @@ String _wrap(int w) => switch (w) {
 /// T3Texture (S1 v5) → PNG (mip 0) + sidecar describing what PNG can't hold,
 /// and with [mips] the shipped mip levels below it as PNGs: the exe uploads
 /// every stored level and samples them (a point-sampled texture with
-/// D3DTEXF_POINT mips) [ORACLE 2026-10-31, Wine apitrace]; they aren't a box
+/// D3DTEXF_POINT mips) [ORACLE ep101 apitrace]; they aren't a box
 /// filter of the level above.
 ConvertedTexture convertTexture(TextureInfo t, {bool mips = false}) {
   final levels = <Uint8List>[];

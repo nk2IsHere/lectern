@@ -274,7 +274,7 @@ void main() {
     expect([for (final b in g.animations) b.via], ['chore:x.chore#0@A']);
   });
 
-  // sp4g gap 5 (the wilderness lightswitch): a chore a dialog's script or
+  // The wilderness lightswitch: a chore a dialog's script or
   // visibility text names by string is in the closure, played in the
   // dialog's scene.
   test("a dialog script literal's chore is a root, bound in the dialog's "

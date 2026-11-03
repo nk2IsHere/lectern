@@ -55,8 +55,9 @@ List<double> _v4(Object? v) => switch (v) {
 /// The mesh's local transform palettes (`mLocalTransformPalettes`,
 /// D3DMesh::LocalTransformEntry {Transform, mCameraFacingType}): a set with
 /// `mLocalTransformPaletteIndex` ≥ 0 is drawn through its palette's entries
-/// instead of the agent's rotation (0x69d560: type 0 faces the camera,
-/// 0x674b00). S1 has three such meshes, all type 0: fx_haloWitherstormStageB,
+/// instead of the agent's rotation (type 0 faces the camera; see
+/// formats/telltale/visual/meshes.md "How the exe draws a local-transform
+/// palette set"). S1 has three such meshes, all type 0: fx_haloWitherstormStageB,
 /// fx_haloEndermanA (one entry) and fx_witherstormDamageLightBeam (39).
 List<List<Map<String, Object?>>> _localTransformPalettes(MeshS1 mesh) => [
   for (final p
@@ -81,8 +82,9 @@ Map<String, Object?> _bounds(MeshS1 mesh, SymbolNames? names) {
     if (local.isNotEmpty) 'localTransformPalettes': local,
     if (box is MetaObject)
       'boundingBox': {'min': _v3(box['mMin']), 'max': _v3(box['mMax'])},
-    // The receiver sphere of the shadow passes' screen-tile grid (render
-    // object +0x2f4/+0x300, merged from its meshes' spheres at 0x69c080).
+    // The receiver sphere of the shadow passes' screen-tile grid, merged
+    // from the object's meshes' spheres (see formats/telltale/visual/
+    // shadows.md "Receivers mark cells").
     if (sphere is MetaObject)
       'boundingSphere': {
         'center': _v3(sphere['mCenter']),
@@ -157,7 +159,7 @@ void _repairZeroNormals(MeshS1 mesh, Float32List out, List<int> zero) {
   return (ox / l, oy / l, oz / l);
 }
 
-/// S1 D3DMesh → GLB (docs/formats/visual.md; spec plan 2b rules).
+/// S1 D3DMesh → GLB (see formats/telltale/visual/meshes.md "D3DMesh, S1").
 Uint8List convertMeshS1(
   MeshS1 mesh, {
   SkeletonInfo? skeleton,
@@ -483,7 +485,7 @@ int addSkinS1(GltfBuilder b, SkeletonInfo skeleton, List<int> jointNodes) {
     };
     // A set drawn through a local transform palette of several entries
     // picks its entry per vertex (slot 4, the palette's register: 3 per
-    // 4×3 matrix, 0x69d560 uploads one matrix per entry): one primitive per
+    // 4×3 matrix, one matrix uploaded per entry): one primitive per
     // entry, its material naming the entry, so each can be placed alone.
     final ltPalette =
         (set.raw['mLocalTransformPaletteIndex'] as num?)?.toInt() ?? -1;
@@ -518,16 +520,14 @@ int addSkinS1(GltfBuilder b, SkeletonInfo skeleton, List<int> jointNodes) {
       'indices': indices,
       'material': b.addMaterial(material()),
     });
-    // SceneToonOutline2's inverted hull (research/2026-10-11/sp3g/
-    // REPORT-outline.txt §4.1): with bits 20 and 21, the set again on its
-    // own indices and positions (and skin), the toon normal as NORMAL so the
-    // engine skins it like vs 4036/4040, UVs and vertex colour when its
-    // program reads the diffuse alpha. The outline takes the set's feature
-    // mask (§2.2): ALPHA_TEST kills by diffuse.a × COLOR0.w (modes 2–4,
+    // SceneToonOutline2's inverted hull: with bits 20 and 21, the set again
+    // on its own indices and positions (and skin), the toon normal as NORMAL
+    // so the engine skins it like vs 4036/4040, UVs and vertex colour when
+    // its program reads the diffuse alpha. The outline takes the set's
+    // feature mask: ALPHA_TEST kills by diffuse.a × COLOR0.w (modes 2–4,
     // 11–14), and VAR_ALPHA (modes 1, 2, 8–10) writes that product as the
-    // hull's alpha, through the set's sTextureMatrix (Ep108 arena walls'
-    // slime wall: ps `oC0.w = tex.a × v1.x`, v1.x = sVertexAlpha × COLOR0.w,
-    // SRCALPHA/INVSRCALPHA [ORACLE 2026-11-02, Wine apitrace, ep108c]).
+    // hull's alpha, through the set's sTextureMatrix (see formats/telltale/
+    // visual/post.md "Toon outline" and "Blended sets").
     final readsAlpha =
         (alpha >= 1 && alpha <= 4) || (alpha >= 8 && alpha <= 14);
     if (set.flags & 0x300000 == 0x300000) {
@@ -555,9 +555,9 @@ int addSkinS1(GltfBuilder b, SkeletonInfo skeleton, List<int> jointNodes) {
     prims,
     extras: {
       if (uvSets.isNotEmpty) 'uvSets': uvSets,
-      // The shadow caster bounds (research/2026-10-10/sp3e3/
-      // REPORT-caster-bounds.md Q1): the stored box (rigid agents) and each
-      // bone-palette entry's bone, bind-pose sphere and vertex count (skinned).
+      // The shadow caster bounds: the stored box (rigid agents) and each
+      // bone-palette entry's bone, bind-pose sphere and vertex count (skinned;
+      // see formats/telltale/visual/shadows.md "Type 3").
       ..._bounds(mesh, names),
       if (repairedNormals > 0) 'repairedZeroNormals': repairedNormals,
       if (repairedTangents > 0) 'repairedZeroTangents': repairedTangents,

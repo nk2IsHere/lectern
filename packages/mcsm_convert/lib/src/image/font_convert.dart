@@ -55,8 +55,8 @@ ConvertedFont convertFont(MetaFile f) {
       'fontScale': root['mFontScale'],
       'distanceField': root['mIsDistanceField'],
       'pages': pages.length,
-      // The half-texel UV offset divides by the page size
-      // (REPORT-text2-render §4).
+      // The half-texel UV offset divides by the page size (see
+      // formats/telltale/visual/text.md "Quads").
       'pageWidth': pages.isEmpty ? 0 : pages.first['mWidth'],
       'pageHeight': pages.isEmpty ? 0 : pages.first['mHeight'],
       'glyphs': glyphs,

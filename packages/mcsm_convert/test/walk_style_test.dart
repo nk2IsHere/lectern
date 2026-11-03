@@ -9,7 +9,8 @@ void main() {
 
   // forestStage's crowd chores key "Style Guide" = GENERICJESSE on the
   // announcer; the Style component then plays that guide's idle chores on
-  // it with default/Default/DEFAULT remapped (style.dart _apply, 0x61a2d0).
+  // it with default/Default/DEFAULT remapped (see formats/telltale/
+  // engine-api/walking.md "Style idles").
   test('a style guide\'s idle chores play on the agent it is set on', () {
     MetaObject guideTrack(String guide) => MetaObject(
       'KeyframedValue<String>',
@@ -109,7 +110,7 @@ void main() {
   });
 }
 
-/// Style guides (REPORT-style): "Style Guide"…"Style Guide5" values in
+/// Style guides: "Style Guide"…"Style Guide5" values in
 /// chore tracks and property sets name `<value>.style`.
 void styleGuideTests() {
   MetaObject track(String key, List<String> values) => MetaObject(

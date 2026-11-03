@@ -31,13 +31,14 @@ class _Layer {
   final nonHomogeneous = <String>{}, conflicts = <String>{};
 
   /// Joints driven by a kind-3 single-bone `KeyframedValue<Transform>`: its
-  /// evaluation (0x5bdde0) never reads the controller's mirror bit, unlike
-  /// SPV / CSPK (0x83c6a0, 0x843910), so a mirrored resource leaves them be.
+  /// evaluation never reads the controller's mirror bit, unlike SPV and CSPK,
+  /// so a mirrored resource leaves them be (see formats/telltale/visual/
+  /// animation.md "Mirroring").
   final boneValues = <String>{};
 }
 
-/// S1 Animation → glTF clip animating [skeleton]'s joints (docs/formats/visual.md
-/// "Animation → bone transforms"; spec plan 2c).
+/// S1 Animation → glTF clip animating [skeleton]'s joints (see
+/// formats/telltale/visual/animation.md "Animation → bone transforms").
 ConvertedAnimation convertAnimationS1(
   AnimationS1 anim, {
   required SkeletonInfo skeleton,
@@ -228,8 +229,8 @@ ConvertedAnimation convertAnimationS1(
 
 /// A clip for an agent without a skeleton (a prop: the sword, the armour
 /// stand): only the sidecar — the values [convertAnimationS1] writes there
-/// (properties, movers, …); skeletal and bone values need a skeleton
-/// (research/2026-10-11/sp3f/REPORT-attachments.md §7.1).
+/// (properties, movers, …); skeletal and bone values need a skeleton (see
+/// formats/port/slice.md "Clips").
 Map<String, Object?> convertPropAnimationS1(
   AnimationS1 anim, {
   required String name,

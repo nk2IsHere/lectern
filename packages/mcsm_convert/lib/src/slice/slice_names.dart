@@ -141,7 +141,8 @@ Set<int> _animOrChoreKeys(Object? animation) {
   return out;
 }
 
-/// The Style component's guide keys (REPORT-style Q1).
+/// The Style component's guide keys (see formats/telltale/engine-api/
+/// walking.md "Style idles").
 final _styleGuideKeys = {
   crc64OfName('Style Guide'),
   for (var i = 2; i <= 5; i++) crc64OfName('Style Guide$i'),
@@ -199,8 +200,9 @@ final _textureOverridesKey = crc64OfName('Render Texture Overrides');
 
 /// The textures [root]'s "Render Texture Overrides" values name
 /// (`Map<String, String>`: texture → replacement texture file, both by name;
-/// the setter 0x6a79d0 loads the replacement by that name and swaps it into
-/// each texture instance of the key's name, an empty value hides it).
+/// the setter loads the replacement by that name and swaps it into each
+/// texture instance of the key's name, an empty value hides it; see
+/// formats/telltale/visual/materials.md "Shader texture overrides").
 /// TownFair's clouds take `tile_cloudsTownFairNight.d3dtx` this way.
 Set<String> textureOverrideNames(Object? root) {
   final out = <String>{};
@@ -238,7 +240,8 @@ Set<String> textureOverrideNames(Object? root) {
 /// The textures [root]'s T3Texture chore values swap in by name: every
 /// sample of a `KeyframedValue<String>` of value kind 0x16 (mFlags' top
 /// byte; the render object's texture slot +0x34, which loads the sample's
-/// name and swaps it into the instance, 0x6a8298–0x6a8387). Ep107/108
+/// name and swaps it into the instance; see formats/telltale/visual/
+/// materials.md "T3Texture chore resources"). Ep107/108
 /// PAMA's faces (`obj_screenBadlandsTown_<mood>.d3dtx`) are named only so.
 Set<String> choreTextureNames(Object? root) {
   final out = <String>{};
@@ -285,7 +288,7 @@ Set<String> choreTextureNames(Object? root) {
 }
 
 /// The textures a language DB's lines name in Text2 image markup
-/// (`<name.d3dtx:dy>`; research/2026-10-13/REPORT-text2-render.md §3).
+/// (`<name.d3dtx:dy>`; see formats/telltale/visual/text.md "Inline images").
 Set<String> landbTextImages(MetaObject landb) {
   final out = <String>{};
   final map = landb['mLanguageResources'];

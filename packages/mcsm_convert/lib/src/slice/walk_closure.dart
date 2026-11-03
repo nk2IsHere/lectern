@@ -67,8 +67,8 @@ extension _WalkClosure on _Walk {
         }
       }
       if (ext == 'landb' && r is MetaObject) {
-        // Text2 inline images (`<texture.d3dtx:dy>`, markup 0x9f9ad0) in
-        // the lines' text: the button glyphs of the UI prompts.
+        // Text2 inline images (`<texture.d3dtx:dy>`) in the lines' text: the
+        // button glyphs of the UI prompts.
         for (final t in landbTextImages(r)) {
           final n = input.nameOf(crc64OfName(t));
           if (n != null) add(n, name);
@@ -94,7 +94,7 @@ extension _WalkClosure on _Walk {
       }
       if (ext == 'dlog') {
         // Files its script and visibility texts name by string (ChorePlay
-        // "x" → x.chore; sp4g gap 5): the Lua resolves them by name.
+        // "x" → x.chore): the Lua resolves them by name.
         for (final lit in dlogScriptLiterals(r)) {
           for (final cand in [
             if (_luaNamedExts.any(lit.toLowerCase().endsWith)) lit,

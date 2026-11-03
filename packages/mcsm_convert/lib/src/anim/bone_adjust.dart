@@ -3,8 +3,9 @@ import 'dart:math';
 import 'package:mcsm_math/libm.dart' as libm;
 import 'package:telltale/telltale.dart';
 
-/// `q * v` for unit quaternion q = (x, y, z, w): v + w·t + u×t with t = 2·(u×v)
-/// (GameApp.exe 0x675a00).
+/// `q * v` for unit quaternion q = (x, y, z, w): v + w·t + u×t with t = 2·(u×v),
+/// as the exe rotates (see formats/telltale/visual/meshes.md "How the exe
+/// draws a local-transform palette set").
 List<double> quatRotate(List<double> q, double x, double y, double z) {
   final ux = q[0], uy = q[1], uz = q[2], w = q[3];
   final tx = 2 * (uy * z - uz * y);
@@ -18,8 +19,8 @@ List<double> quatRotate(List<double> q, double x, double y, double z) {
 }
 
 /// Per-bone map from an animation's stored (bone-normalised) translation to the
-/// bone's local translation: `R·(S·Ts)` (docs/formats/visual.md "Animation → bone
-/// transforms"; GameApp.exe 0x692cc0, 0x68d4c0, 0x68cf70).
+/// bone's local translation: `R·(S·Ts)` (see formats/telltale/visual/
+/// animation.md "Animation → bone transforms").
 class BoneAdjust {
   const BoneAdjust(this.scale, this.rotation);
 

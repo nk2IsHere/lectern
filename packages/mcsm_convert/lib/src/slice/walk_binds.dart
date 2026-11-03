@@ -126,9 +126,9 @@ extension _WalkBinds on _Walk {
     final agents = (chore.extra['agents'] as List? ?? const [])
         .cast<MetaObject>();
     // A nested chore played by a parent chore agent instantiates exactly
-    // one of its agents (narrative.md "Nested chores", 0x6ee1b6; mcsm_chore
-    // ChoreInst): the parent's name through the resource's `Chore- Agent
-    // Name Remap`, else the nested `default`. It drives the parent's agent.
+    // one of its agents (see formats/telltale/chore.md "Nested and embedded
+    // chores"): the parent's name through the resource's `Chore- Agent Name
+    // Remap`, else the nested `default`. It drives the parent's agent.
     MetaObject? only;
     if (nestedFrom != null) {
       MetaObject? find(String n) {
@@ -176,7 +176,8 @@ extension _WalkBinds on _Walk {
         // AnimOrChore values the resource keys on this agent (cs_competition_21
         // sets Petra's "Walk Animation - Forward" to her pickaxe walk chore):
         // the WalkAnimator and the base layers play them on it, a chore
-        // addressing it as `default` (0x6ddbb0's remap).
+        // addressing it as `default` (see formats/telltale/engine-api/
+        // walking.md "A chore-valued forward").
         for (final h in _animOrChoreKeys(res['mControlAnimation'])) {
           final n = input.nameOf(h);
           if (n == null) continue;
@@ -193,7 +194,7 @@ extension _WalkBinds on _Walk {
         final crc = _crc(res['mhObject']);
         // A Procedural_LookAt plays its X/Y Axis Chore (resource
         // properties, AnimOrChore) on this agent: an axis chore addresses
-        // it as `default` (REPORT-lookat §2.1–2.2).
+        // it as `default` (see formats/telltale/chore-mixing.md, look-ats).
         if (res['mhObject'] case MetaHandleBase(
           :final typeCrc,
         ) when typeCrc == _lookAtType) {

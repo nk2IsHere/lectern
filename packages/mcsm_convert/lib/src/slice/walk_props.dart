@@ -97,10 +97,11 @@ extension _WalkProps on _Walk {
   }
 
   void _agentProps() {
-    // Animations and chores an agent's props name play on that agent; such chores
-    // address it as "default" (inferred from the data; research REPORT-slice-2d),
-    // a base layer's with the agent's "Idle Agent Remap" too. Every scene's
-    // agents: the UI scenes' play their base layers as well (0x6e0bd0).
+    // Animations and chores an agent's props name play on that agent; such
+    // chores address it as "default" [INF], a base layer's with the agent's
+    // "Idle Agent Remap" too. Every scene's agents: the UI scenes' play their
+    // base layers as well (see formats/telltale/engine-api/walking.md "The
+    // walk animator").
     for (final agent in agents) {
       final agentName = agent.name;
       final local = agent.localProps;
