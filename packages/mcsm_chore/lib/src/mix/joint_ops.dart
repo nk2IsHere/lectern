@@ -70,6 +70,16 @@ final class JointArena {
 /// The arena [JointOps] and clip sampling write into (null: new values).
 JointArena? jointArena;
 
+/// Additive weights scale by the slerp's own formula (Minecraft2.exe's
+/// engine, while the chore engine evaluates): q·sin(wθ)/sin θ plus the
+/// identity's share, which keeps a weight of 1 exact and a tiny rotation's
+/// size, where the axis-angle form divides the vector by √(1 − w²) of a
+/// float32 w. [ORACLE2 ep201 Treasure Room Intro, the camera's drift: the
+/// nested drift chore's 0.1 weight scales its rotation, which the agent's
+/// mix then takes at weight 1; the axis-angle form put a 5-frame sawtooth of
+/// ±20% on the camera's drift] Set by [ChoreEngine] around its evaluation.
+bool jointSlerpExact = false;
+
 /// A value to write a result into: the arena's when one is active, else new.
 @pragma('vm:prefer-inline')
 JointValue freshJoint() =>
@@ -348,6 +358,15 @@ class JointOps extends MixOps<JointValue> {
     final neg = q.w < 0;
     final rx = neg ? -q.x : q.x, ry = neg ? -q.y : q.y;
     final rz = neg ? -q.z : q.z, rw = neg ? -q.w : q.w;
+    if (jointSlerpExact) {
+      final c = rw > 1.0 ? 1.0 : rw;
+      final theta = libm.acos(c);
+      final s = math.sqrt(1 - c * c);
+      if (s < 1e-7) return out..setValues(rx, ry, rz, rw);
+      final a = libm.sin((1 - w) * theta) / s;
+      final b = libm.sin(w * theta) / s;
+      return out..setValues(rx * b, ry * b, rz * b, a + rw * b);
+    }
     // rw.clamp(-1.0, 1.0) without the call: double.clamp compares through
     // compareTo, so NaN (greater than everything there) gives the upper bound.
     final c = rw.isNaN ? 1.0 : (rw < -1.0 ? -1.0 : (rw > 1.0 ? 1.0 : rw));

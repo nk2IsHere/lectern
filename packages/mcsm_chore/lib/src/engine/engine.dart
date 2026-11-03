@@ -212,6 +212,7 @@ class ChoreEngine {
       snapFn(_rootRemovedFn(inst), 'chore.rootRemoved', [this, inst]),
     );
     _roots.add(inst);
+    if (_advancing) _passAdded.add(inst);
     _playingVersion++;
     if (start) c.play();
     // Added after the play, whose activation the attachments above stand
@@ -248,9 +249,24 @@ class ChoreEngine {
     if (dt <= 0) return;
     _dt = dt;
     final f = minecraft2;
+    _advancing = true;
     for (final r in [..._roots]) {
       r.controller.advance(dt, f);
     }
+    // Minecraft2.exe's pass walks the controller list as it grows: a chore
+    // played from an end callback in this pass (a resumed ChorePlayAndWait
+    // thread's ChorePlay) is appended and visited in the same pass, which
+    // clears its fresh flag, so it advances from the next frame on
+    // (DialogChoices.lua's timer, played as ui_dialog_mouseShow ends, runs a
+    // frame ahead of a pass over the list as it was) [EXE2 0x140123cf0]
+    // [ORACLE2 ep201 Treasure Room Intro, the first choice's timeout].
+    if (f) {
+      for (var i = 0; i < _passAdded.length; i++) {
+        _passAdded[i].controller.advance(dt, f);
+      }
+    }
+    _advancing = false;
+    _passAdded.clear();
     for (final l in [...clipLayers]) {
       if (l.owned) l.controller.advance(dt, f);
     }
@@ -261,6 +277,10 @@ class ChoreEngine {
   /// gates a chore sound's block by its resource's contribution, and a
   /// chore's lines end when it goes.
   bool minecraft2 = false;
+
+  /// Inside [advance]'s pass over the roots, and the roots played meanwhile.
+  bool _advancing = false;
+  final _passAdded = <ChoreInst>[];
 
   /// Updates every chore's resources, emits voice/sound events and mixes each
   /// agent. Agents driven once stay in the result (at rest when released).

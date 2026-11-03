@@ -5,13 +5,16 @@ part of 'engine.dart';
 extension ChoreEngineEvaluate on ChoreEngine {
   T _inArena<T>(T Function() f) {
     final outer = jointArena, outerPool = jointMixPool;
+    final outerExact = jointSlerpExact;
     jointArena = _arena;
     jointMixPool = _mixPool;
+    jointSlerpExact = minecraft2;
     try {
       return f();
     } finally {
       jointArena = outer;
       jointMixPool = outerPool;
+      jointSlerpExact = outerExact;
     }
   }
 
