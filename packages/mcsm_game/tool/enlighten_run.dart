@@ -9,13 +9,17 @@ import 'package:mcsm_game/src/enlighten/enlighten_update.dart';
 const _usage = '''
 dart run tool/enlighten_run.dart <slice> --script=<Script> --scene=<scene>
     [--after=<frames>] [--lua=<Lua>] [--frames=<n>] [--out=<dir>]
+    [--bench=<frames>] [--threads=<n>]
 
 Boots the debug entry, runs until <scene> is active, then --after frames
 more (as the oracle sessions wait then step), runs --lua (as the harness's
 lua command between frames), then --frames frames, printing each frame's
 gathered Enlighten lights; with --out, writes each frame's output textures
 as out_f<k>_<system>.bin (frame 1 is the first after the Lua), as the
-oracle's dumps are named.
+oracle's dumps are named. --bench: after that, the given frames timed: the
+Enlighten step on the session's thread (gather, hand-over, start; with the
+wait for the frame before) and each frame's solve on the library's driver
+thread; --threads: the workers per scene (default 2).
 ''';
 
 String? _opt(List<String> args, String name) {
@@ -42,6 +46,8 @@ void main(List<String> args) {
   final frames = int.tryParse(_opt(args, 'frames') ?? '') ?? 8;
   final lua = _opt(args, 'lua');
   final out = _opt(args, 'out');
+  final bench = int.tryParse(_opt(args, 'bench') ?? '') ?? 0;
+  EnlightenUpdate.threads = int.tryParse(_opt(args, 'threads') ?? '') ?? 2;
   late final GameSession g;
   g = GameSession(pos.first, time: () => fixedTimeSeed + g.clock.floor());
   g.bootDebugEntry(g.bootEpisodeSet, script, null);
@@ -84,5 +90,40 @@ void main(List<String> args) {
       }
     }
   }
+  if (bench > 0) _bench(g, e, sc, bench);
   e.dispose();
+}
+
+void _bench(GameSession g, EnlightenUpdate e, GameScene sc, int n) {
+  final step = <double>[], solve = <double>[], tick = <double>[];
+  final sw = Stopwatch();
+  g.onRender = () {
+    sw
+      ..reset()
+      ..start();
+    e.update();
+    step.add(sw.elapsedMicroseconds / 1000);
+  };
+  final s = e.solverOf(sc)!;
+  final t = Stopwatch();
+  for (var i = 0; i < n; i++) {
+    t
+      ..reset()
+      ..start();
+    g.tick(1 / 30);
+    tick.add(t.elapsedMicroseconds / 1000);
+    if (i > 0) solve.add(s.lastFrameMicros / 1000);
+  }
+  String stats(List<double> v) {
+    final x = [...v]..sort();
+    return 'median ${x[x.length ~/ 2].toStringAsFixed(2)} ms, '
+        'p99 ${x[x.length * 99 ~/ 100].toStringAsFixed(2)} ms, '
+        'max ${x.last.toStringAsFixed(2)} ms';
+  }
+
+  stdout
+    ..writeln('$n frames, ${EnlightenUpdate.threads} workers')
+    ..writeln('  solve (driver thread): ${stats(solve)}')
+    ..writeln('  Enlighten step (session thread): ${stats(step)}')
+    ..writeln('  whole tick: ${stats(tick)}');
 }

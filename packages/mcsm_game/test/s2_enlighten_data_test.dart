@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_game/src/enlighten/enlighten_update.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_snap/mcsm_snap.dart';
 import 'package:test/test.dart';
 
 /// Rival Town from its debug start with S2's Enlighten update, against the
@@ -87,6 +88,27 @@ void main() {
         }
       }
     }
+    // The snapshot codec: the update written now, four of its frames run
+    // (the session held, so the lights stay as they are), the state read
+    // back and the same four frames run again give the same outputs.
+    final w = SnapWriter(SnapRegistry());
+    e.snapWrite(w);
+    final snap = Uint8List.fromList(w.takeBytes());
+    List<Uint8List> four() => [
+      for (var f = 0; f < 4; f++)
+        (() {
+          e.update();
+          solver.wait();
+          return Uint8List.fromList(solver.output(2));
+        })(),
+    ];
+    final original = four();
+    e.snapRead(SnapReader(SnapRegistry(), snap));
+    final restored = four();
+    for (var f = 0; f < 4; f++) {
+      expect(restored[f], original[f], reason: 'restored frame $f');
+    }
+    report.writeln('snapshot: 4 frames after a restore equal the original');
     e.dispose();
   }
 

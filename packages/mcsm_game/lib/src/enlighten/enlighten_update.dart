@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_enlighten/mcsm_enlighten.dart';
+import 'package:mcsm_snap/mcsm_snap.dart';
 
 import '../scenes/scenes.dart';
 import '../session/session.dart';
@@ -45,6 +46,10 @@ class EnlightenUpdate {
   final _live = <GameScene, EnlightenLive>{};
   final _none = <String>{};
   final _gone = <GameScene>[];
+
+  /// Restored solver states for scenes whose solver isn't open yet, by
+  /// lower-cased scene name.
+  final _pending = <String, Uint8List>{};
 
   /// The scenes with Enlighten data now open, in open order.
   Iterable<EnlightenLive> get live => _live.values;
@@ -92,6 +97,7 @@ class EnlightenUpdate {
       if (s == null) {
         _none.add(sc.nameLower);
       } else {
+        if (_pending.remove(sc.nameLower) case final b?) s.loadState(b);
         _live[sc] = EnlightenLive(sc, s);
       }
     }
@@ -104,6 +110,40 @@ class EnlightenUpdate {
     if (s == null) return null;
     s.wait();
     return s.output(system);
+  }
+
+  /// A snapshot of the update between frames: the switches and each open
+  /// scene's solver state (each system's bounce, input lighting and last
+  /// output: formats/s2/enlighten.md "The per-frame maths"), so a restored
+  /// session's next frames are the bits the original's were.
+  void snapWrite(SnapWriter w) {
+    w
+      ..boolean(disabled)
+      ..boolean(textureFlag)
+      ..boolean(lightmapsFlag)
+      ..int_(_live.length);
+    for (final l in _live.values) {
+      w
+        ..str(l.scene.nameLower)
+        ..bytes(l.solver.saveState());
+    }
+  }
+
+  void snapRead(SnapReader r) {
+    disabled = r.boolean();
+    textureFlag = r.boolean();
+    lightmapsFlag = r.boolean();
+    _pending.clear();
+    for (var n = r.int_(); n > 0; n--) {
+      final name = r.str();
+      final b = r.bytes();
+      final live = _live.values.where((l) => l.scene.nameLower == name);
+      if (live.isEmpty) {
+        _pending[name] = b;
+      } else {
+        live.first.solver.loadState(b);
+      }
+    }
   }
 
   /// Ends every solver (the session is going).
