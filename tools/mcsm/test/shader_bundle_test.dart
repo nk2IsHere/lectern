@@ -33,8 +33,8 @@ void main() {
   final imp = Platform.environment['MCSM_IMPELLERC'];
   test(
     'bundle entries carry the S2 options (Metal invariance), float controls '
-    'reach the optimized SPIR-V when a shader asks for them, and MSL that '
-    'Metal refuses is recorded',
+    'reach the optimized SPIR-V when a shader asks for them, and a typed UAV '
+    "buffer's atomics pass Apple's Metal compiler",
     () async {
       final dir = Directory.systemTemp.createTempSync('s2_bundle');
       try {
@@ -43,8 +43,8 @@ void main() {
         File(
           '${dir.path}/shaders/glsl/b.frag',
         ).writeAsStringSync(_glsl(floatControls: true));
-        // A typed UAV buffer with atomics beside a constant buffer: impellerc's
-        // MSL puts the atomics' buffer at index 0 too, which Metal refuses.
+        // A typed UAV buffer with atomics beside a constant buffer: mcsm9's
+        // impellerc gives the atomics' companion buffer a free Metal index.
         File('${dir.path}/shaders/glsl/c.comp').writeAsStringSync(
           '#version 460 core\n'
           'layout(local_size_x = 1) in;\n'
@@ -97,10 +97,7 @@ void main() {
         if (Platform.isMacOS) {
           final status = (build['shaders'] as Map).cast<String, Map>();
           expect(status['mem_1']!['metalError'], isNull);
-          expect(
-            status['mem_3']!['metalError'],
-            contains('cannot reserve \'buffer\' resource location'),
-          );
+          expect(status['mem_3']!['metalError'], isNull);
         }
       } finally {
         dir.deleteSync(recursive: true);
