@@ -10,7 +10,7 @@ Tools: `research/2026-11-03/s2d1/` (`fxpack_s2.py`, `dxbc_disasm.py`, `exe_table
 - S2 ships `MC2_pc_Shaders_mem.t3fxpack` and `MC2_pc_Shaders02.t3fxpack` to `05`, each alone in its own ZCTT archive; the exe lists them by the pattern `*.t3fxpack` (0x14040d310).
 - Inflated, a pack is: `u32 magic 0x844ff3c8, u32 version 157, u32 programCount, u32 shaderCount, u32 headerSize`, the shader table, the program table, then the shader blobs up to the end.
 - The loader 0x1408ecb80 checks the magic and that the version equals the exe's own (0x1408ec7c0), then reads `headerSize − 20` bytes and parses both tables from them.
-- A shader record is 28 bytes: `u32 type` (0 vertex, 1 pixel, 2 geometry, 5 compute), `u32 usage[4]`, `u32 offset`, `u32 size`.
+- A shader record is 28 bytes: `u32 type` (0 vertex, 1 pixel, 2 geometry, 3 compute), `u32 usage[4]`, `u32 offset`, `u32 size`; every type-3 blob holds a `cs_5_0` program and every type-2 one a geometry shader with an `OSG5` signature. [LOCAL fxpack_s2_test.dart]
 - `usage` is a 128-bit set of the parameter ids the shader binds (see "Parameters"); the loader ORs it into the pass's and the program's sets.
 - A program record (0x1408ec9b0) is `u32 effect, u32 features[3], u64 materialCrc, u32 quality, u32 passCount, u32 samplerCount`, then `samplerCount × u32[3]`, then per pass either `u32 state[3], u32 stateMask[3], i32 shader[3]` (vertex, pixel, geometry; −1 for none) or, for effects of kind 5, `u32 state[3], i32 shader` (compute).
 - Shader indices out of range are ignored; a shader object is created once per index and shared by every program that names it.
@@ -30,10 +30,18 @@ Tools: `research/2026-11-03/s2d1/` (`fxpack_s2.py`, `dxbc_disasm.py`, `exe_table
 
 ### A shader blob [LOCAL fxpack_s2.py, dxbc_disasm.py]
 
-- A blob starts with Telltale's binding table: `u32 n, u32 dxbcSize`, for vertex shaders 8 more bytes (the vertex inputs it reads, as a bit set), then `n` records of 7 bytes `{u8 parameter, u8 0, u16 size, u8 slot, u8 samplerSlot or 0xff, u8 0}`.
+- A blob starts with Telltale's binding table: `u32 n, u32 dxbcSize`, for vertex shaders 8 more bytes (the vertex inputs it reads, as a 64-bit set), then `n` records of 7 bytes `{u8 parameter, u8 0, u16 size, u8 slot, u8 samplerSlot or 0xff, u8 0}`.
 - `size` is the parameter's size in 32-bit scalars for constant buffers and 0 for textures; `slot` is the register (`cb#` or `t#`), `samplerSlot` the `s#` that samples the texture.
 - The DXBC container that follows holds only `ISGN`, `OSGN` and `SHEX` chunks: no reflection (`RDEF`), so names come from the binding table and the exe's parameter tables.
 - Every shader is SM 5.0; the 171,288 blobs use 109 distinct opcodes, dominated by `mul`, `mad`, `mov`, `add`, `dp3`, `f16tof32`, `dp4`, `max`, `div`, `if`.
+- Ten blobs are geometry shaders, two in each pack; none is in the treasure room's programs. [LOCAL dxbc_gamedata_test.dart]
+
+### Geometry shaders [LOCAL dxbc_disasm.py, glsl_geometry.dart]
+
+- Both of a pack's geometry shaders serve FX_BokehRaster (effect 173, `ScreenSpaceFX/RasterizeBokeh.fx`, a post effect of kind 3 despite its id among the compute effects) with static feature `BOKEH_GS`; `_mem`'s are 35307 (with `BOKEH_ABERRATION`, `BOKEH_SCALE_OCCLUSION`) and 35312 (with `BOKEH_ZTEST`).
+- Each takes one point (input `TEXCOORD0.x` the sprite size, `TEXCOORD1`, `COLOR0`, `SV_Position.xy` its centre) and emits one four-vertex triangle strip unconditionally (`maxout 4`, one `cut`): corners centre ± size·(1, colour.w), with `TEXCOORD1` = (0,0), (1,0), (0,1), (1,1) and `SV_Position.zw` = (1, 1); it binds no resources.
+- The vertex stage before it (35306, 35311, 35315, 35317) reads a `POSITION` (a point's UV), samples the depth-of-field input at level 0 for the sprite's colour and size, and is drawn as a point list; a camera's `Use Bokeh` (module_camera.prop) and the `Render - Bokeh Quality` pref turn the effect on.
+- Operand modifiers appear on `add`, `mad`, `dp2`–`dp4`, `mul`, `mov`, `lt`, `exp`, `max`, `ge`, `movc`, `frc`, `min`, `div`, `sqrt` (float) and `iadd` (integer); a negated `mov` source is a float sign flip. [LOCAL research/2026-11-03/s2d2] [ORACLE2 ep201 Treasure Room Intro]
 
 ## Effects [EXE2 0x140127f50] [ORACLE2 tables dump]
 
@@ -55,7 +63,7 @@ Tools: `research/2026-11-03/s2d1/` (`fxpack_s2.py`, `dxbc_disasm.py`, `exe_table
 
 ## How a material picks its programs [LOCAL material_sweep, fxpack_s2.py] [ORACLE2 ep201 Treasure Room Intro]
 
-- The loader files each program under (effect, static features, material CRC) through 0x14040fbc0 and then under its dynamic features (0x14040fe90); engine effects carry the CRC 0x01ca05dd487b6523.
+- The loader files each program under (effect, static features, material CRC) through 0x14040fbc0 and then under its dynamic features (0x14040fe90); engine effects carry the CRC 0x01ca05dd487b6523, which the packs store as 0 on every engine-effect program. [LOCAL program_select.dart]
 - A material's `T3MaterialPassData.mMaterialCrc` is that CRC; its pass type picks the effects:
 
 | pass type | effects of the programs with that CRC |
@@ -97,3 +105,14 @@ Tools: `research/2026-11-03/s2d1/` (`fxpack_s2.py`, `dxbc_disasm.py`, `exe_table
 
 - The exe initialises `mSwizzle` to identity (0x3020100) and D3D11 binds textures as stored; the swizzle is baked into the material's compiled shader instead.
 - `env_waterNormal1` (swizzle 3, 2, 1, 0, DXT5, material texture type 16) is read by the water material's pixel shader 8248 (`_mem`) as stored `.a` for X and `.b` for Y: the shader samples `t0.yzxw` and builds `(a, b)·2 − 1`, the reversed order of the swizzle.
+
+## Translating DXBC: what the oracle runs [LOCAL DXVK shader dumps] [ORACLE2 ep201 Treasure Room Intro]
+
+The oracle runs the exe's DXBC through DXVK 3.1.1's translator (dxbc-spirv), and its SPIR-V dumps (`data/evidence/s2d1/oracle/s2d1/dxvk/`) say what each instruction becomes on the RTX:
+- `mad` is GLSL.std.450 `Fma`; `mul`, `add` and `div` are plain `OpFMul`, `OpFAdd`/`OpFSub` and `OpFDiv`, not marked `NoContraction`, so the driver may fuse a `mul` with a following `add`.
+- `dp2`–`dp4` are helper functions `x0·y0` then `Fma` lane by lane in order (`fma(a.z, b.z, fma(a.y, b.y, a.x·b.x))`), all marked `NoContraction`.
+- `min`/`max` are `NMin`/`NMax` (the non-NaN operand wins) and `_sat` is `NClamp(x, 0, 1)`; `ne` is `FUnordNotEqual`, `eq`, `lt` and `ge` the ordered comparisons.
+- `ftoi`/`ftou` clamp out-of-range values and send NaN to 0 by selects around the conversion; `f16tof32` is `UnpackHalf2x16`; `rcp` is `1.0 / x`; `discard` is `OpDemoteToHelperInvocation`.
+- Every module asks for `SignedZeroInfNanPreserve` on 32-bit floats.
+- Samplers come from a descriptor heap indexed by 16-bit push constants; textures and constant buffers are ordinary descriptor-set bindings (with DXVK's descriptor heap and buffers off, as the RenderDoc captures run).
+- Our translation (`packages/mcsm_convert/lib/src/shader/`) follows these forms and keeps every other float operation in the shader's own order; swapped in for the exe's shader in RenderDoc's replay of the 3.533 s view, every Mesh, G-buffer, HBAO, glow and depth-of-field shader the frame draws gives the exe's targets bit for bit, FX_PostColor one pixel one level off, and SMAA's blend-weight pass 115 pixels up to 23 levels; without our `precise` the SMAA pass matches and the interior is one pixel one step off, so the residuals are the driver's own `mul`+`add` fusion (`data/evidence/s2d2/cmp*/cmp.json`).

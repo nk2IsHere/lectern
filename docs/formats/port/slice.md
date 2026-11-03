@@ -26,6 +26,7 @@ How the walk finds files and how to run it is in [pipeline](../../areas/pipeline
 | `animations/_props/<anm stem>.json` | a prop clip: the sidecar only, for an agent without a skeleton |
 | `json/<ext>/<file>.json` | typed-JSON records of logic files (the source name keeps its extension: `json/scene/adv_x.scene.json`) |
 | `materials/<file>.json` | S2: each prop's or mesh's `T3MaterialData` values as their typed mirror (below) |
+| `shaders/programs.json`, `shaders/build.json`, `shaders/bundle/<metal\|vulkan>/<k>.shaderbundle.gz` | S2: the programs the slice draws with and their translated shaders, bundled per backend (below) |
 | `estores/<file>.json` | the shipped choice logs an episode's Lua reads, merged into one event list |
 | `flows/<dlog stem>.flow.json` | each dialog in our flow format ([flow](flow.md)) |
 | `scripts/` | the mount's Lua: `<name>.luac` or `<name>.lua`, `view/<name>.lua` with `--views`, `index.json` |
@@ -202,6 +203,14 @@ The `.fscene` gives each agent the clips whose vias end in its name (and scene).
 - Every winning `.lua` of the mount is written decrypted: bytecode as `<name>.luac`, source as `<name>.lua`.
 - `index.json` maps each script name to `{file, chunkName, archive, sha256}`; `chunkName` is the bytecode's source name, `archive` the archive file it came from, `sha256` the hash of the bytes written.
 - With `--views`, each bytecode chunk also gets a decompiled view at `scripts/view/<name>.lua` (unluac from `$MCSM_DATA/tools/unluac.jar`).
+
+## shaders/
+
+- S2 slices only; written by the slicer's shader stage (`tools/mcsm/lib/src/slice/slice_shaders.dart`, `shader_bundle.dart`) from the install's `t3fxpack` packs ([shaders](../s2/shaders.md)).
+- `programs.json` (format `mcsm.shaders/1`, compact JSON): `packs` (the pack files in lookup order), `materialCrcs`, `programs` (each keyed as the exe keys it: `effect`, `effectName`, `static` and `dynamic` feature bits in hex, `features` by name, `crc`, `quality`, `pack` and `record`, raw `samplers`, and `passes` with `state`, `stateMask` and the shader ids `vertex`, `pixel`, `geometry`, `compute`), `shaders` (by id `<pack>_<index>`: `stage`, `pack`, `index`, `checksum` (the DXBC container's, DXVK's name for it), `vertexInputs`, the blob's `bindings` with parameter names, and from the translation `uniformBytes`, `blocks`, `samplers`, `attributes` (GLSL location, register, semantic) and `engineNeeds`, or `error`), and `tables` (the exe's effects, features, parameters and members).
+- The shipped blobs are not copied: `pack`, `index` and `checksum` find them in the packs, and `mcsm shaders find` regenerates any shader's GLSL.
+- `bundle/<metal|vulkan>/<k>.shaderbundle.gz`: impellerc shader bundles, gzip-compressed, each holding one backend (`metal_desktop` or `vulkan`); an entry is named `g<hash>` after its GLSL, so shaders that translate alike share it.
+- `build.json`: the impellerc used, the shard and entry counts, bytes per backend, and per shader its `state` (`bundled` with `entry` and `shard`, `waits for L0` with the engine feature, `failed` with impellerc's message, or `untranslated`).
 
 ## resource_sets.json, engine_api.json, symbols.json
 

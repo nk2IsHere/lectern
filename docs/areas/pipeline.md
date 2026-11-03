@@ -66,6 +66,8 @@ Its main product is a **slice**: one scene's or one whole episode's closure of c
 - Each 3D scene with an `.enl` of its name in the boot gets `enlighten/<scene>/` (its Enlighten blobs and a typed-JSON manifest) and the slice the solvers' direction bases, found in the exe by their shape (`slice_enlighten.dart`, `mcsm_convert/lib/src/enlighten/`; [slice](../formats/port/slice.md) "Enlighten").
 - Textures write every file `ConvertedTexture.files` lists (layers, mips, raw texels); meshes and rigs branch on `T3MeshData` to `convertMeshS2` and `convertRigS2`, each material's glTF alpha mode coming from its `Material - Blend Mode` through the prop chain, mapped as S1's sets are; CSPK2 clips convert through `convertAnimationS1`; every `T3MaterialData` of a prop or mesh goes to `materials/<file>.json` as its typed mirror.
 
+- The shader stage takes every program of the slice's material CRCs at quality 0 and the frame's engine programs from the `t3fxpack` packs, translates each shader's DXBC to GLSL (`mcsm_convert/lib/src/shader/`) and records them in `shaders/programs.json`; the slice command then builds impellerc bundles per backend (`--shader-bundle`, `--jobs`; impellerc from `$IMPELLERC` or `$MCSM_FLUTTER`) ([slice](../formats/port/slice.md) "shaders/", [s2](s2.md) "The look").
+
 ### Season handling
 
 - Season-specific install facts go in `GameProfile`, slicer tables in `SliceSeason`, runtime facts in `GameSeason` ([runtime](runtime.md)).
