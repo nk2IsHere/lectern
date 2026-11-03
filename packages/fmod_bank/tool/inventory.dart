@@ -11,7 +11,7 @@ import 'dart:io';
 import 'package:fmod_bank/fmod_bank.dart';
 import 'package:telltale/telltale.dart';
 
-/// FMOD_DSP_TYPE in 1.06 (fmod_dsp.h).
+/// FMOD_DSP_TYPE (fmod_dsp.h): 1.06's, and 1.09's additions from 33.
 const dspNames = {
   1: 'mixer', 2: 'oscillator', 3: 'lowpass', 4: 'itlowpass', 5: 'highpass',
   6: 'echo', 7: 'fader', 8: 'flange', 9: 'distortion', 10: 'normalize',
@@ -20,6 +20,7 @@ const dspNames = {
   21: 'delay', 22: 'tremolo', 24: 'send', 25: 'return',
   26: 'highpass_simple', 27: 'pan', 28: 'three_eq', 29: 'fft',
   30: 'loudness_meter', 31: 'envelopefollower', 32: 'convolutionreverb',
+  33: 'channelmix', 34: 'transceiver', 35: 'objectpan', 36: 'multiband_eq',
 };
 
 void main(List<String> args) {
@@ -64,7 +65,19 @@ void main(List<String> args) {
     );
     final bank = name.replaceAll('.bank', '');
     void effects(Map b, String who) {
+      use('strip input layout ${b['inputChannelLayout']} (${b['kind']})', who);
       for (final fx in (b['effects'] as List? ?? const []).cast<Map>()) {
+        final ps = (fx['parameters'] as List? ?? const []).cast<Map>();
+        if (fx['dspType'] == 27 && ps.length > 20) {
+          use(
+            'pan mode ${ps[0]['value']} target speaker mode ${ps[20]['value']}'
+            '${(ps[17]['value'] as num) > 0 ? ' (3D)' : ' (2D)'}',
+            who,
+          );
+        }
+        if (fx['dspType'] == 18 && ps.length > 6 && ps[6]['value'] == false) {
+          use('compressor unlinked (1.09)', who);
+        }
         final k = switch (fx['kind']) {
           'builtin' =>
             'dsp ${fx['dspType']} ${dspNames[fx['dspType']] ?? '?'}'
@@ -105,7 +118,11 @@ void main(List<String> args) {
           );
         }
         if ((p['automation'] as List? ?? const []).isNotEmpty) {
-          use('automation on instrument property ${p['index']}', who);
+          // Indices past the property ids are nested-event parameter stubs.
+          final k = (p['index'] as int) > 100000
+              ? 'a nested-event parameter stub'
+              : 'instrument property ${p['index']}';
+          use('automation on $k', who);
         }
       }
       final chance = (i['triggerChancePercent'] as num?) ?? 100;
@@ -120,6 +137,17 @@ void main(List<String> args) {
       if (((i['initialSeekPosition'] as num?) ?? 0) != 0) {
         use('instrument initial seek', who);
       }
+      for (final k in ['leftTrimOffset', 'initialSeekPercent']) {
+        if (((i[k] as num?) ?? 0) != 0) {
+          use('instrument $k (1.09) ($where)', who);
+        }
+      }
+      if (((i['autopitchAtMinimum'] as num?) ?? 0) != 0) {
+        use('instrument autopitchAtMinimum (1.09)', who);
+      }
+      if (i['kind'] == 'scatterer' && ((i['spawnRate'] as num?) ?? 1) != 1) {
+        use('scatterer spawn rate ${i['spawnRate']} (1.09)', who);
+      }
       if (((i['maxPolyphony'] as num?) ?? 0) > 0) {
         use(
           'instrument max polyphony ${i['maxPolyphony']}'
@@ -128,7 +156,7 @@ void main(List<String> args) {
         );
       }
       final lc = i['loopCount'] as int? ?? 0;
-      if (lc != 0) use('instrument loopCount $lc', who);
+      if (lc != 0) use('instrument loopCount $lc ($where)', who);
       final pl = i['playlist'] as Map?;
       if (pl != null) {
         use(
@@ -165,6 +193,9 @@ void main(List<String> args) {
         ' behaviour ${d['polyphonyLimitBehavior']}',
         who,
       );
+      if (((d['triggerCooldown'] as num?) ?? 0) != 0) {
+        use('event trigger cooldown (1.09)', who);
+      }
       for (final k in const ['masterTrack', 'inputBus']) {
         if (d[k] case final Map b) effects(b, who);
       }
@@ -188,6 +219,9 @@ void main(List<String> args) {
       }
       for (final pa in (d['parameters'] as List? ?? const []).cast<Map>()) {
         if ((pa['type'] ?? 0) != 0) use('parameter type ${pa['type']}', who);
+        if (((pa['seekSpeedDown'] as num?) ?? 0) != 0) {
+          use('parameter seek speed down (1.09)', who);
+        }
         for (final s in (pa['instruments'] as List? ?? const []).cast<Map>()) {
           instrument(s['instrument'] as Map, who, 'parameter sheet');
         }
