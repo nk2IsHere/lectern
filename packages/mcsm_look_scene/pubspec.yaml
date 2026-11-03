@@ -12,6 +12,10 @@ dependencies:
   # PATCHES.md).
   flutter_scene:
     path: ../../third_party/flutter_scene
+  # S2's frame binds the mcsm9 engine's additions (third_party/flutter_gpu
+  # PATCHES.md G9), which flutter_scene's analyzer stub lacks.
+  flutter_gpu:
+    sdk: flutter
   hooks: ^2.0.0
   mcsm_jobs:
     path: ../mcsm_jobs
@@ -26,6 +30,9 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+dependency_overrides:
+  flutter_gpu:
+    path: ../../third_party/flutter_gpu
 flutter:
   assets:
     - flutter_scene_generated/

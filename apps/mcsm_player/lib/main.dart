@@ -16,6 +16,7 @@ import 'src/app/capture_mode.dart';
 import 'src/app/debug/draw_census.dart';
 import 'src/app/debug/gpu_bench.dart';
 import 'src/app/debug/gpu_pass_log.dart';
+import 'src/app/debug/s2_replay.dart';
 import 'src/app/launch/args.dart';
 import 'src/app/player_host.dart';
 
@@ -55,6 +56,15 @@ Future<void> main(List<String> argv) async {
   }
   // MCSM_GPU_PASS_LOG=<file>: which pass submitted each command buffer
   // (debug/gpu_pass_log.dart), for reading a Metal System Trace.
+  if (_opt(argv, 's2-replay') case final dir?) {
+    try {
+      await runS2Replay(dir, _opt(argv, 'slice')!, log: log);
+      exit(0);
+    } catch (e, st) {
+      log('error: $e\n$st');
+      exit(1);
+    }
+  }
   final passLog = Platform.environment['MCSM_GPU_PASS_LOG'];
   if (passLog != null && passLog.isNotEmpty) installGpuPassLog(passLog);
   // MCSM_DRAW_CENSUS=<file>[,<n>]: every draw of one frame in n
@@ -117,4 +127,13 @@ Future<void> main(List<String> argv) async {
       exit(1);
     },
   );
+}
+
+/// `--<name>=<value>` from [argv], for the debug modes read before the
+/// player's own arguments.
+String? _opt(List<String> argv, String name) {
+  for (final a in argv) {
+    if (a.startsWith('--$name=')) return a.substring(name.length + 3);
+  }
+  return null;
 }

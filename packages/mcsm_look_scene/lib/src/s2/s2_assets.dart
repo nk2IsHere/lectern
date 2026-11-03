@@ -1,0 +1,265 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_gpu/gpu.dart' as gpu;
+import 'package:mcsm_look/mcsm_look.dart';
+
+import 's2_gpu_state.dart';
+
+/// An S2 slice's GPU assets, loaded on first use and kept: the translated
+/// shaders from the per-backend bundles
+/// (`shaders/bundle/<backend>/<k>.shaderbundle.gz`, formats/port/slice.md
+/// "shaders/"), the textures as
+/// stored (`textures/<stem>.bin`) and the meshes' shipped streams
+/// (`meshes/<stem>.s2vtx`).
+class S2Assets {
+  S2Assets(this.slice, this.index, {String? backend})
+    : backend =
+          backend ?? (Platform.isMacOS || Platform.isIOS ? 'metal' : 'vulkan');
+
+  final String slice;
+  final S2ShaderIndex index;
+
+  /// The bundle directory this player reads (`metal` or `vulkan`).
+  final String backend;
+
+  final _shards = <int, gpu.ShaderLibrary>{};
+  final _textures = <String, gpu.Texture>{};
+  final _meshes = <String, S2GpuMesh>{};
+
+  /// Loads the bundle shards holding [ids] (shader ids `<pack>_<index>`).
+  Future<void> loadShaders(Iterable<String> ids) async {
+    final want = <int>{};
+    for (final id in ids) {
+      final s = index.shaders[id];
+      final k = s?.shard;
+      if (k == null) throw StateError('S2 shader $id is not bundled');
+      if (!_shards.containsKey(k)) want.add(k);
+    }
+    for (final k in want) {
+      final gz = File('${index.dir}/bundle/$backend/$k.shaderbundle.gz');
+      final bytes = Uint8List.fromList(gzip.decode(gz.readAsBytesSync()));
+      final lib = await gpu.ShaderLibrary.fromBytes(
+        ByteData.sublistView(bytes),
+      );
+      if (lib == null) throw StateError('S2 shader shard $k did not load');
+      _shards[k] = lib;
+    }
+  }
+
+  /// Shader [id] (its shard loaded by [loadShaders]).
+  gpu.Shader shader(String id) {
+    final s = index.shaders[id] ?? (throw StateError('no S2 shader $id'));
+    final lib = _shards[s.shard] ?? (throw StateError('$id: shard not loaded'));
+    return lib[s.entry!] ?? (throw StateError('$id: no entry ${s.entry}'));
+  }
+
+  /// Slice texture [stem] as stored, every mip and layer, sRGB when [srgb]
+  /// (the exe's view of a gamma texture, formats/s2/shaders.md "Surface
+  /// formats to DXGI").
+  gpu.Texture texture(String stem, {bool srgb = false}) {
+    final key = '$stem|$srgb';
+    final have = _textures[key];
+    if (have != null) return have;
+    final side =
+        jsonDecode(File('$slice/textures/$stem.json').readAsStringSync())
+            as Map<String, Object?>;
+    final raw = File('$slice/textures/$stem.bin').readAsBytesSync();
+    final format = s2PixelFormat(side['rawFormat'] as String, srgb: srgb);
+    final w = side['width'] as int, h = side['height'] as int;
+    final shipped = side['mipCount'] as int;
+    // Impeller allocates chains down to 2 px on the smaller side; Direct3D's
+    // run to 1×1 by the larger, so a texture can lose its last level (a
+    // known difference: it only shows past that level's minification).
+    final mips = shipped < gpu.Texture.fullMipCount(w, h)
+        ? shipped
+        : gpu.Texture.fullMipCount(w, h);
+    final layers = side['layers'] as int;
+    final layout = side['layout'] as String;
+    final type = switch (layout) {
+      '2dArray' => gpu.TextureType.texture2DArray,
+      '3d' => gpu.TextureType.texture3D,
+      'cube' => gpu.TextureType.textureCube,
+      _ => gpu.TextureType.texture2D,
+    };
+    final t = gpu.gpuContext.createTexture(
+      gpu.StorageMode.devicePrivate,
+      w,
+      h,
+      format: format,
+      textureType: type,
+      enableRenderTargetUsage: false,
+      mipLevelCount: mips,
+      layers: type == gpu.TextureType.texture2DArray ? layers : 1,
+      depth: type == gpu.TextureType.texture3D ? layers : 1,
+    );
+    var at = 0;
+    for (var l = 0; l < layers; l++) {
+      for (var m = 0; m < shipped; m++) {
+        final n = _levelBytes(format, w >> m, h >> m);
+        if (m < mips) {
+          t.overwrite(
+            ByteData.sublistView(raw, at, at + n),
+            mipLevel: m,
+            slice: l,
+          );
+        }
+        at += n;
+      }
+    }
+    return _textures[key] = t;
+  }
+
+  static int _levelBytes(gpu.PixelFormat f, int w, int h) {
+    w = w < 1 ? 1 : w;
+    h = h < 1 ? 1 : h;
+    final bw = f.blockWidth, bh = f.blockHeight;
+    return ((w + bw - 1) ~/ bw) * ((h + bh - 1) ~/ bh) * f.bytesPerBlock;
+  }
+
+  /// Vertex inputs each shader's compiled stage lacks (shader id → GLSL
+  /// names), found when a pipeline is made.
+  final droppedInputs = <String, Set<String>>{};
+
+  /// Records [name] as missing from [shaderId]'s stage; false if known.
+  bool dropInput(String shaderId, String name) {
+    if (!(droppedInputs[shaderId] ??= {}).add(name)) return false;
+    for (final m in _meshes.values) {
+      m._layouts.remove(shaderId);
+    }
+    return true;
+  }
+
+  /// Mesh [stem]'s shipped streams on the GPU.
+  S2GpuMesh mesh(String stem) => _meshes[stem] ??= S2GpuMesh(
+    S2MeshStreams.parse(File('$slice/meshes/$stem.s2vtx').readAsBytesSync()),
+    droppedInputs,
+  );
+}
+
+/// A mesh's vertex and index buffers as stored, and the vertex layouts its
+/// draws need (one per vertex shader interface).
+class S2GpuMesh {
+  S2GpuMesh(this.streams, this._dropped)
+    : vertexBuffers = [
+        for (var k = 0; k < streams.vertexBufferCount; k++)
+          gpu.gpuContext.createDeviceBufferWithCopy(
+            ByteData.sublistView(streams.vertexBuffer(k).$2),
+          ),
+      ],
+      indexBuffers = [
+        for (
+          var k = 0;
+          k < (streams.header['indexBuffers'] as List).length;
+          k++
+        )
+          gpu.gpuContext.createDeviceBufferWithCopy(
+            ByteData.sublistView(streams.indexBuffer(k)),
+          ),
+      ];
+
+  final S2MeshStreams streams;
+  final Map<String, Set<String>> _dropped;
+  final List<gpu.DeviceBuffer> vertexBuffers;
+  final List<gpu.DeviceBuffer> indexBuffers;
+  final _layouts = <String, (gpu.VertexLayout, List<gpu.DeviceBuffer>)>{};
+  final _padded = <S2MeshAttribute, gpu.DeviceBuffer>{};
+
+  /// The layout feeding [shader]'s attributes from this mesh's streams, and
+  /// the buffer each layout slot binds.
+  (gpu.VertexLayout, List<gpu.DeviceBuffer>) layoutFor(
+    String shaderId,
+    S2Shader shader,
+  ) => _layouts[shaderId] ??= _layout(shader, _dropped[shaderId] ?? const {});
+
+  (gpu.VertexLayout, List<gpu.DeviceBuffer>) _layout(
+    S2Shader shader,
+    Set<String> dropped,
+  ) {
+    final perBuffer = <Object, List<gpu.VertexAttribute>>{};
+    final strides = <Object, int>{};
+    final buffers = <Object, gpu.DeviceBuffer>{};
+    for (final a in shader.attributes) {
+      if (dropped.contains(a.name)) continue;
+      final m = streams.attribute(a.semantic, a.index);
+      if (m == null) {
+        throw StateError(
+          '${streams.name}: no ${a.semantic}${a.index} for the vertex shader',
+        );
+      }
+      final want = _components(a.type);
+      if ((m.format == 'f32x2' || m.format == 'f32x3') &&
+          want > (m.format == 'f32x2' ? 2 : 3)) {
+        // The engine fetches as many floats as the input declares, where
+        // Direct3D's input assembler fills the missing ones with (0, 0, 0,
+        // 1): such a stream goes in a padded float4 copy.
+        buffers[m] = _padded[m] ??= _pad(m);
+        strides[m] = 16;
+        perBuffer[m] = [
+          gpu.VertexAttribute(name: a.name, format: gpu.VertexFormat.float32x4),
+        ];
+        continue;
+      }
+      buffers[m.buffer] = vertexBuffers[m.buffer];
+      strides[m.buffer] = streams.vertexBuffer(m.buffer).$1;
+      (perBuffer[m.buffer] ??= []).add(
+        gpu.VertexAttribute(
+          name: a.name,
+          format: _vertexFormat(m.format),
+          offsetInBytes: m.offset,
+        ),
+      );
+    }
+    final keys = perBuffer.keys.toList();
+    return (
+      gpu.VertexLayout(
+        buffers: [
+          for (final k in keys)
+            gpu.VertexBuffer(
+              strideInBytes: strides[k]!,
+              attributes: perBuffer[k]!,
+            ),
+        ],
+      ),
+      [for (final k in keys) buffers[k]!],
+    );
+  }
+
+  static int _components(String type) => switch (type) {
+    'float' || 'uint' || 'int' => 1,
+    'vec2' || 'uvec2' || 'ivec2' => 2,
+    'vec3' || 'uvec3' || 'ivec3' => 3,
+    _ => 4,
+  };
+
+  gpu.DeviceBuffer _pad(S2MeshAttribute m) {
+    final (stride, bytes) = streams.vertexBuffer(m.buffer);
+    final bd = ByteData.sublistView(bytes);
+    final n = m.format == 'f32x2' ? 2 : 3;
+    final out = Float32List(streams.vertexCount * 4);
+    for (var v = 0; v < streams.vertexCount; v++) {
+      for (var k = 0; k < n; k++) {
+        out[v * 4 + k] = bd.getFloat32(
+          v * stride + m.offset + 4 * k,
+          Endian.little,
+        );
+      }
+      out[v * 4 + 3] = 1;
+    }
+    return gpu.gpuContext.createDeviceBufferWithCopy(ByteData.sublistView(out));
+  }
+
+  static gpu.VertexFormat _vertexFormat(String f) => switch (f) {
+    'f32x2' => .float32x2,
+    'f32x3' => .float32x3,
+    'sn16x2' => .snorm16x2,
+    'un16x2' => .unorm16x2,
+    'sn16x4' => .snorm16x4,
+    'un16x4' => .unorm16x4,
+    'u8x4' => .uint8x4,
+    'sn8x4' => .snorm8x4,
+    'un8x4' => .unorm8x4,
+    _ => throw UnsupportedError('S2 vertex format $f'),
+  };
+}

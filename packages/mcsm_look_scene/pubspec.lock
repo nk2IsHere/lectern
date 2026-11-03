@@ -111,9 +111,11 @@ packages:
     source: sdk
     version: "0.0.0"
   flutter_gpu:
-    dependency: transitive
-    description: flutter
-    source: sdk
+    dependency: "direct main"
+    description:
+      path: "../../third_party/flutter_gpu"
+      relative: true
+    source: path
     version: "0.0.0"
   flutter_gpu_shaders:
     dependency: transitive
