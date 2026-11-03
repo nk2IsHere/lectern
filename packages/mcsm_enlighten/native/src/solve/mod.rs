@@ -17,12 +17,12 @@
 
 mod directional;
 mod kernel;
+mod segment;
 
-use crate::enl::{i32_at, u16_at, u32_at, RadSystemCore};
+use crate::enl::{u16_at, u32_at, RadSystemCore};
 use crate::exe_tables::DirTable;
-use crate::sse::max;
 use directional::write_directional;
-use kernel::{hsum, rgbm, row_dot};
+use segment::{SegCtx, Worker};
 
 const GATHER_SCALE: f32 = f32::from_bits(0x3391_a345); // 6.7817872e-08, the exe's constant
 const LUM_R: f32 = f32::from_bits(0x3e59_b3d0); // 0.2126
@@ -98,21 +98,6 @@ pub fn input_list<'a>(
                 .map(|b| b.entries.as_slice())
         })
         .collect()
-}
-
-/// One worker's share of a solve: its scratch and the results it hands
-/// back for the in-order merge.
-#[derive(Default)]
-struct Worker {
-    soa: Vec<wide::f32x4>,
-    gather: Vec<[f32; 4]>,
-    pad: Vec<u8>,
-    dpad: Vec<u8>,
-    /// (byte offset in the irradiance slice, RGBM texel)
-    pixels: Vec<(u32, [u8; 4])>,
-    /// (2×2 block index, directional value), in segment order
-    blocks: Vec<(u32, [f32; 4])>,
-    err: Option<SolveError>,
 }
 
 /// Scratch the solve reuses between frames (the job's workspace), and how
@@ -257,154 +242,4 @@ pub fn solve(
     }
     write_directional(&p, &s.flags, &s.blocks, bw, bh, dir, pitch);
     Ok(())
-}
-
-struct SegCtx<'a> {
-    p: &'a Precomp<'a>,
-    inputs: &'a [Option<&'a [[f32; 4]]>],
-    dirs: &'a DirTable,
-    prm: SolveParams,
-    pitch: usize,
-    bw: usize,
-    nblocks: usize,
-}
-
-impl Worker {
-    fn run(&mut self, cx: &SegCtx, first: usize, end: usize) {
-        self.pixels.clear();
-        self.blocks.clear();
-        self.err = None;
-        for seg in first..end {
-            if let Err(e) = self.segment(cx, seg) {
-                self.err = Some(e);
-                return;
-            }
-        }
-    }
-
-    fn segment(&mut self, cx: &SegCtx, seg: usize) -> Result<(), SolveError> {
-        let g = cx.p.g;
-        let d = 0x20 + 32 * seg;
-        let na = u16_at(g, d) as usize;
-        let nb = u16_at(g, d + 2) as usize;
-        let nc = u16_at(g, d + 4) as usize;
-        let nd = u16_at(g, d + 6) as usize;
-        let ne = u16_at(g, d + 8) as usize;
-        let shift = g[d + 0xa] as usize;
-        let nf = u16_at(g, d + 0xc) as usize;
-        if nc != 0 || nd != 0 {
-            return Err(SolveError::Unsupported("segment with C or D rows"));
-        }
-        let base = (d as isize + i32_at(g, d + 0x10) as isize) as usize;
-        let w16 = base;
-        let idx = a4(base + 2 * ne);
-        let wsc = idx + 4 * ne;
-        let dirb = a16(idx + 4 * (ne + nf));
-        let nib = dirb + nb * ne;
-        let coords = a4(nib + ((na * ne) >> shift));
-        let xs = coords;
-        let ys = coords + 2 * na;
-        let normals = coords + 4 * na;
-
-        // Gather: G[k] = ILB_j[idx[k]] × w16[k] × scale.
-        let ne16 = a16(ne);
-        self.gather.clear();
-        self.gather.resize(ne16, [0.0; 4]);
-        let mut k = 0usize;
-        for (j, inp) in cx.inputs.iter().enumerate() {
-            let cnt = u16_at(g, wsc + 2 * j) as usize;
-            if let Some(e) = inp {
-                for kk in k..k + cnt {
-                    let w = u16_at(g, w16 + 2 * kk) as f32 * GATHER_SCALE;
-                    let i = u32_at(g, idx + 4 * kk) as usize;
-                    let v = e.get(i).copied().unwrap_or([0.0; 4]);
-                    self.gather[kk] = [w * v[0], w * v[1], w * v[2], w * v[3]];
-                }
-            }
-            k += cnt;
-        }
-        // AoS → SoA in groups of 8: even entries' R, G, B,
-        // luminance, then the odd entries'.
-        self.soa.clear();
-        for grp in 0..ne16 / 8 {
-            for half in 0..2 {
-                let e: [[f32; 4]; 4] = std::array::from_fn(|l| self.gather[8 * grp + 2 * l + half]);
-                self.soa
-                    .push(wide::f32x4::from([e[0][0], e[1][0], e[2][0], e[3][0]]));
-                self.soa
-                    .push(wide::f32x4::from([e[0][1], e[1][1], e[2][1], e[3][1]]));
-                self.soa
-                    .push(wide::f32x4::from([e[0][2], e[1][2], e[2][2], e[3][2]]));
-                self.soa.push(wide::f32x4::from(
-                    e.map(|v| (v[1] * LUM_G + v[0] * LUM_R) + v[2] * LUM_B),
-                ));
-            }
-        }
-        let nchunks = ne16 / 16;
-        let row_nib = ne.div_ceil(2);
-        let scale = cx.prm.scale;
-        for r in 0..na {
-            let with_dir = r < nb;
-            let nrow = nib + r * row_nib;
-            let drow = dirb + r * ne;
-            // bytes past the row belong to the next row (or past the
-            // block's end: zero); they only ever weight zero padding
-            let nlen = 8 * nchunks;
-            let nb_bytes: &[u8] = if nrow + nlen <= g.len() {
-                &g[nrow..nrow + nlen]
-            } else {
-                self.pad.clear();
-                self.pad.extend_from_slice(&g[nrow.min(g.len())..]);
-                self.pad.resize(nlen, 0);
-                &self.pad
-            };
-            let (acc, dacc) = if with_dir {
-                let dlen = 16 * nchunks;
-                let db: &[u8] = if drow + dlen <= g.len() {
-                    &g[drow..drow + dlen]
-                } else {
-                    self.dpad.clear();
-                    self.dpad.extend_from_slice(&g[drow.min(g.len())..]);
-                    self.dpad.resize(dlen, 0);
-                    &self.dpad
-                };
-                row_dot::<true>(nb_bytes, db, &self.soa, cx.dirs)
-            } else {
-                row_dot::<false>(nb_bytes, &[], &self.soa, cx.dirs)
-            };
-            let x = u16_at(g, xs + 2 * r) as usize;
-            let y = u16_at(g, ys + 2 * r) as usize;
-            let v = [
-                max(0.0, hsum(acc[0])) * scale,
-                max(0.0, hsum(acc[1])) * scale,
-                max(0.0, hsum(acc[2])) * scale,
-            ];
-            self.pixels.push(((4 * (y * cx.pitch + x)) as u32, rgbm(v)));
-            if with_dir {
-                let nn = normals + 4 * r;
-                let n = [
-                    g[nn] as f32 * INV_127_5 - 1.0,
-                    g[nn + 1] as f32 * INV_127_5 - 1.0,
-                    g[nn + 2] as f32 * INV_127_5 - 1.0,
-                ];
-                let d3 = if dacc[3] >= MIN_LUM { dacc[3] } else { MIN_LUM };
-                let inv = 1.0 / d3;
-                let q = [inv * dacc[0], inv * dacc[1], inv * dacc[2], inv * dacc[3]];
-                let pr = [n[0] * q[0], n[1] * q[1], n[2] * q[2], 0.0 * q[3]];
-                let dot = hsum(pr);
-                let mut wv = (dot + 1.0) * 0.5;
-                if !(cx.prm.min_dir_weight < wv || wv.is_nan()) {
-                    wv = cx.prm.min_dir_weight;
-                }
-                let bi = (y >> 1) * cx.bw + (x >> 1);
-                if bi < cx.nblocks {
-                    self.blocks.push((
-                        bi as u32,
-                        [q[0] * 0.5 + 0.5, q[1] * 0.5 + 0.5, q[2] * 0.5 + 0.5, wv],
-                    ));
-                }
-            }
-        }
-        Ok(())
-    }
 }

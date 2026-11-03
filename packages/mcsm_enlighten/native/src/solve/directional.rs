@@ -19,7 +19,8 @@ pub(super) fn write_directional(
     use wide::f32x4;
     let nbr = p.neighbours();
     let g = p.g;
-    let k255 = f32x4::splat(255.0);
+    const K255: f32x4 = f32x4::new([255.0; 4]);
+    let k255 = K255;
     let put = |out: &mut [u8], x: usize, y: usize, v: f32x4| {
         let o = 4 * (y * pitch + x);
         if o + 4 > out.len() {
@@ -33,9 +34,9 @@ pub(super) fn write_directional(
         }
     };
     let (c9, c3, c1) = (
-        f32x4::splat(0.5625),
-        f32x4::splat(0.1875),
-        f32x4::splat(0.0625),
+        f32x4::new([0.5625; 4]),
+        f32x4::new([0.1875; 4]),
+        f32x4::new([0.0625; 4]),
     );
     for by in 0..bh {
         for bx in 0..bw {
