@@ -1,37 +1,4 @@
-// Headless route bench (perf): replays a recorded route (`route.jsonl`, a
-// run's or a dump's) from its start and times the GameSession.onPhase
-// sections per frame inside a game-time window, like tool/bench.dart does
-// for the golden route.
-//
-//   dart run tool/route_bench.dart <route.jsonl> [--from=<s>] [--until=<s>]
-//       [--fingerprint=<file>] [--slice=<dir>] [--preload] [--all-props]
-//       [--realtime] [--snapshot=<file>]
-//
-// --realtime paces the frames to game time on the wall clock and lets the
-// event loop run between them, as the player does: with --preload, the
-// worker isolates' prefetches then land as they would in real time (without
-// it, a replay runs many times faster than real time and never yields, so
-// nothing prefetched lands and every load is synchronous).
-//
-// `seed` instead of a route boots the slice's seed scene as a capture does
-// (time() seed fixedTimeSeed or --seed=<n>, as the capture's own --seed,
-// focused, 1/60 s frames, no input), e.g. the treehouse opening:
-// `seed --slice=$MCSM_DATA/converted/s1/slices/adv_forestTreehouse --until=40`.
-//
-// --fingerprint writes, per frame, a hash of every agent's chore output
-// (pose, absolute pose, properties, movers: exact bits) plus each runtime
-// event-log line and, every 5 s of game time, every live agent's world
-// transform: two builds' files are equal iff the chore outputs, the event
-// log and the agents' placement are bit-identical along the route.
-// --mirror=<n> (perf plan C2) feeds each frame's FrameSnapshot into a
-// GameView (a replica log, as across isolates) and checks it against the
-// game every n frames (mirrorDiff), exiting 1 at the first difference;
-// mirror.versions times the player's per-frame version check (every
-// property agent's set and deepVersion on the replica).
-// BENCH_FRAMES=<path> writes one {"t": …} line per frame, so
-// tools/profiler can attach (dart --observe) and window on game time;
-// MCSM_BENCH_TAGS=1 runs each game phase under a UserTag of its name, so a
-// profile's samples can be split by phase.
+// Headless route bench: times and fingerprints a recorded route (usage: --help).
 import 'dart:convert';
 import 'dart:developer';
 import 'dart:io';
@@ -41,6 +8,43 @@ import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+
+const _usage = r'''
+Headless route bench: replays a recorded route (`route.jsonl`, a
+run's or a dump's) from its start and times the GameSession.onPhase
+sections per frame inside a game-time window, like tool/bench.dart does
+for the golden route.
+
+  dart run tool/route_bench.dart <route.jsonl> [--from=<s>] [--until=<s>]
+      [--fingerprint=<file>] [--slice=<dir>] [--preload] [--all-props]
+      [--realtime] [--snapshot=<file>]
+
+--realtime paces the frames to game time on the wall clock and lets the
+event loop run between them, as the player does: with --preload, the
+worker isolates' prefetches then land as they would in real time (without
+it, a replay runs many times faster than real time and never yields, so
+nothing prefetched lands and every load is synchronous).
+
+`seed` instead of a route boots the slice's seed scene as a capture does
+(time() seed fixedTimeSeed or --seed=<n>, as the capture's own --seed,
+focused, 1/60 s frames, no input), e.g. the treehouse opening:
+`seed --slice=$MCSM_DATA/converted/s1/slices/adv_forestTreehouse --until=40`.
+
+--fingerprint writes, per frame, a hash of every agent's chore output
+(pose, absolute pose, properties, movers: exact bits) plus each runtime
+event-log line and, every 5 s of game time, every live agent's world
+transform: two builds' files are equal iff the chore outputs, the event
+log and the agents' placement are bit-identical along the route.
+--mirror=<n> feeds each frame's FrameSnapshot into a
+GameView (a replica log, as across isolates) and checks it against the
+game every n frames (mirrorDiff), exiting 1 at the first difference;
+mirror.versions times the player's per-frame version check (every
+property agent's set and deepVersion on the replica).
+BENCH_FRAMES=<path> writes one {"t": …} line per frame, so
+tools/profiler can attach (dart --observe) and window on game time;
+MCSM_BENCH_TAGS=1 runs each game phase under a UserTag of its name, so a
+profile's samples can be split by phase.
+''';
 
 String? _opt(List<String> args, String name) {
   for (final a in args) {
@@ -134,6 +138,10 @@ String _states(Map<String, AgentState> states) {
 }
 
 Future<void> main(List<String> args) async {
+  if (args.contains('--help') || args.contains('-h')) {
+    stdout.write(_usage);
+    exit(0);
+  }
   final routePath = args.firstWhere((a) => !a.startsWith('--'));
   final from = double.parse(_opt(args, 'from') ?? '0');
   final until = double.parse(_opt(args, 'until') ?? '1e9');

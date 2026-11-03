@@ -1,34 +1,38 @@
-// The per-scene frame-time bench: runs the release player unattended over
-// every entry of a manifest (by default tools/profiler/scene_bench.json:
-// each Ep101 and Ep102 debug-menu scene, plus stretches of the user's runs)
-// and reports, per scene, the wall frame gaps the player measured
-// (`--profile` frames.jsonl): p50 / p95 / p99 / max and the frames over
-// the 60 fps budget (16.7 ms). The bar is 60 fps in every scene.
-//
-//   dart run tools/profiler/bin/scene_bench.dart --player=<mcsm_player binary>
-//       [--out=<dir>] [--only=<regexp>] [--seconds=<s>] [--window=WxH]
-//       [--manifest=<file>] [--compare=<an earlier out dir>] [--extra=<args>]
-//
-// Usually through apps/mcsm_player/tool/scene_bench.sh, which builds the
-// release player in a mirror first.
-//
-// Entries:
-// - `debug`: a shipped debug-menu button (`script`, `command`) started as
-//   the launcher starts it, then `seconds` of game time at a fixed 1/60 s
-//   per frame (a synthesized route, so every run plays the same frames;
-//   there is no input, so free walk idles and choices time out).
-// - `route`: a recorded run (`route`, relative to MCSM_DATA) from `from` to
-//   `until` (game seconds; `--start-at` fast-forwards to `from`).
-// The first `skip` seconds after the start are not counted (the boot and
-// the first scene's load). Frames that load or warm up a scene host (the
-// game's black-out at a scene switch) are counted apart, as `switch`.
-//
-// Writes <out>/<entry>/ (route, profile, stdout) and <out>/results.json,
-// and prints a table (Markdown). Measure on a quiet machine: the load
-// average is recorded with each entry.
+// The per-scene frame-time bench of the release player (usage: --help).
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+
+const _usage = r'''
+The per-scene frame-time bench: runs the release player unattended over
+every entry of a manifest (by default tools/profiler/scene_bench.json:
+each Ep101 and Ep102 debug-menu scene, plus stretches of play-test runs)
+and reports, per scene, the wall frame gaps the player measured
+(`--profile` frames.jsonl): p50 / p95 / p99 / max and the frames over
+the 60 fps budget (16.7 ms). The bar is 60 fps in every scene.
+
+  dart run tools/profiler/bin/scene_bench.dart --player=<mcsm_player binary>
+      [--out=<dir>] [--only=<regexp>] [--seconds=<s>] [--window=WxH]
+      [--manifest=<file>] [--compare=<an earlier out dir>] [--extra=<args>]
+
+Usually through apps/mcsm_player/tool/scene_bench.sh, which builds the
+release player in a mirror first.
+
+Entries:
+- `debug`: a shipped debug-menu button (`script`, `command`) started as
+  the launcher starts it, then `seconds` of game time at a fixed 1/60 s
+  per frame (a synthesized route, so every run plays the same frames;
+  there is no input, so free walk idles and choices time out).
+- `route`: a recorded run (`route`, relative to MCSM_DATA) from `from` to
+  `until` (game seconds; `--start-at` fast-forwards to `from`).
+The first `skip` seconds after the start are not counted (the boot and
+the first scene's load). Frames that load or warm up a scene host (the
+game's black-out at a scene switch) are counted apart, as `switch`.
+
+Writes <out>/<entry>/ (route, profile, stdout) and <out>/results.json,
+and prints a table (Markdown). Measure on a quiet machine: the load
+average is recorded with each entry.
+''';
 
 const budgetMs = 1000 / 60;
 
@@ -63,6 +67,10 @@ double _pct(List<double> sorted, double p) => sorted.isEmpty
 Process? _current;
 
 Future<void> main(List<String> args) async {
+  if (args.contains('--help') || args.contains('-h')) {
+    stdout.write(_usage);
+    exit(0);
+  }
   // INT or TERM (a timeout, a killed wrapper): the running player goes
   // with the bench.
   for (final s in [ProcessSignal.sigint, ProcessSignal.sigterm]) {

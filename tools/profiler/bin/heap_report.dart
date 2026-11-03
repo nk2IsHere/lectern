@@ -1,29 +1,33 @@
-// What a running player holds in its Dart heap (perf): attaches to a profile
-// build's VM service and reads, at given game times (from the run's
-// --profile frames.jsonl):
-//
-//   heap: a heap snapshot of one isolate (the group's heap), its objects of
-//         the chosen classes grouped by the path that retains them (the
-//         first path a breadth-first walk from the roots finds), largest
-//         total first.
-//   live: each chosen class's bytes and instances in the heap now.
-//
-// The VM's allocation profile is not an allocation rate: on this VM (Dart
-// 3.13) `accumulatedSize` equals `bytesCurrent` and `reset: true` does not
-// clear it, so "MB per window" from it is the heap's contents. `live` shows
-// it (both columns over time); allocation rates come from GC stats
-// (`--verbose_gc` headless, the timeline's GC events) or allocation traces.
-//
-//   dart run tools/profiler/bin/heap_report.dart heap <ws> <frames.jsonl> <t>
-//       [--classes=_Uint8List,_ByteDataView] [--min=<bytes>] [--max=<bytes>]
-//       [--depth=<n>] [--isolate=main] [--top=<n>]
-//   dart run tools/profiler/bin/heap_report.dart live <ws> <frames.jsonl>
-//       <class,class…> <t>…
+// What a running player holds in its Dart heap (usage: --help).
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:vm_service/vm_service.dart';
 import 'package:vm_service/vm_service_io.dart';
+
+const _usage = r'''
+What a running player holds in its Dart heap: attaches to a profile
+build's VM service and reads, at given game times (from the run's
+--profile frames.jsonl):
+
+  heap: a heap snapshot of one isolate (the group's heap), its objects of
+        the chosen classes grouped by the path that retains them (the
+        first path a breadth-first walk from the roots finds), largest
+        total first.
+  live: each chosen class's bytes and instances in the heap now.
+
+The VM's allocation profile is not an allocation rate: on this VM (Dart
+3.13) `accumulatedSize` equals `bytesCurrent` and `reset: true` does not
+clear it, so "MB per window" from it is the heap's contents. `live` shows
+it (both columns over time); allocation rates come from GC stats
+(`--verbose_gc` headless, the timeline's GC events) or allocation traces.
+
+  dart run tools/profiler/bin/heap_report.dart heap <ws> <frames.jsonl> <t>
+      [--classes=_Uint8List,_ByteDataView] [--min=<bytes>] [--max=<bytes>]
+      [--depth=<n>] [--isolate=main] [--top=<n>]
+  dart run tools/profiler/bin/heap_report.dart live <ws> <frames.jsonl>
+      <class,class…> <t>…
+''';
 
 /// The game time of the last frame written to [path] (null before one).
 double? lastT(String path) {
@@ -54,11 +58,12 @@ String? _opt(List<String> args, String name) {
 }
 
 Future<void> main(List<String> args) async {
+  if (args.contains('--help') || args.contains('-h')) {
+    stdout.write(_usage);
+    exit(0);
+  }
   if (args.length < 4 || !const {'heap', 'live'}.contains(args[0])) {
-    stderr.writeln(
-      'usage: heap_report.dart heap|live <ws> <frames.jsonl> … '
-      '(see the file header)',
-    );
+    stderr.write(_usage);
     exit(64);
   }
   final vm = await vmServiceConnectUri(args[1]);

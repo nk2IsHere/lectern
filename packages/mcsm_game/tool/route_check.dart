@@ -1,40 +1,4 @@
-// Route check: replays a recorded route headless (as route_bench does) and,
-// at the frame of each given F12 dump, compares the game with the dump's
-// state.json — time, scenes, playing chores and their times, every live
-// agent's placement, the last event-log lines. A replay that reaches the
-// user's state reports `same`; the first differences are listed otherwise.
-//
-//   dart run tool/route_check.dart <route.jsonl> <dump dir>... [--slice=<dir>]
-//       [--events=<file>] [--preload] [--track=<agent>:<file>]
-//       [--compare-events=<run events.jsonl>] [--until=<t>]
-//       [--ignore=<field>,...]
-//       [--watch=<from>:<until>:<agent>,<agent>...[:<key>,<key>...]]
-//       [--joints=<agent>:<joint>,...]
-//       [--snapshots=<dir>|off] [--write-snapshots=<dir> [--keep-snapshots]]
-//
-// Snapshots (spec 2026-10-29-state-snapshots): the replay starts at the
-// latest snapshot of the route at or before its first dump (or --until),
-// from the route's run (`<run>/snapshots`, found from the route's path) or
-// --snapshots; `--snapshots=off` replays from the start. --compare-events
-// then compares the run's log from the snapshot on. --write-snapshots
-// writes the replay's own snapshots (scene opens, every 180 s) into a dir
-// (a run recorded before snapshots: `<run>/snapshots`).
-//
-// --watch: from <from> to <until>, prints whenever one of the agents'
-// hidden flag, base layers or the given property keys change (a probe of
-// the game's state along the route; reads only).
-//
-// --compare-events: the replay's event log against the recorded run's, line
-// by line (time, type and every field; the lines only a real-time run
-// writes left out), up to the replay's last frame: the first line that
-// differs is where the replay left the run (`same` when none). Without dump
-// dirs the whole route plays (or up to --until). --ignore leaves fields out
-// of the comparison: `--ignore=instance` for runs recorded before 2026-10-29,
-// whose dialog instance ids moved with the player's own text resolves.
-//
-// The dumps must come from the run that recorded the route (their routes
-// are its prefixes): a run's route.jsonl with any of its dumps, or the
-// latest dump's route with the earlier ones.
+// Route check: replays a route headless against its dumps (usage: --help).
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -43,6 +7,46 @@ import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:vector_math/vector_math.dart' show Quaternion;
 import 'package:mcsm_paths/mcsm_paths.dart';
+
+const _usage = r'''
+Route check: replays a recorded route headless (as route_bench does) and,
+at the frame of each given F12 dump, compares the game with the dump's
+state.json — time, scenes, playing chores and their times, every live
+agent's placement, the last event-log lines. A replay that reaches the
+dump's state reports `same`; the first differences are listed otherwise.
+
+  dart run tool/route_check.dart <route.jsonl> <dump dir>... [--slice=<dir>]
+      [--events=<file>] [--preload] [--track=<agent>:<file>]
+      [--compare-events=<run events.jsonl>] [--until=<t>]
+      [--ignore=<field>,...]
+      [--watch=<from>:<until>:<agent>,<agent>...[:<key>,<key>...]]
+      [--joints=<agent>:<joint>,...]
+      [--snapshots=<dir>|off] [--write-snapshots=<dir> [--keep-snapshots]]
+
+Snapshots: the replay starts at the
+latest snapshot of the route at or before its first dump (or --until),
+from the route's run (`<run>/snapshots`, found from the route's path) or
+--snapshots; `--snapshots=off` replays from the start. --compare-events
+then compares the run's log from the snapshot on. --write-snapshots
+writes the replay's own snapshots (scene opens, every 180 s) into a dir
+(a run recorded before snapshots: `<run>/snapshots`).
+
+--watch: from <from> to <until>, prints whenever one of the agents'
+hidden flag, base layers or the given property keys change (a probe of
+the game's state along the route; reads only).
+
+--compare-events: the replay's event log against the recorded run's, line
+by line (time, type and every field; the lines only a real-time run
+writes left out), up to the replay's last frame: the first line that
+differs is where the replay left the run (`same` when none). Without dump
+dirs the whole route plays (or up to --until). --ignore leaves fields out
+of the comparison: `--ignore=instance` for runs whose dialog instance ids
+were numbered by an older build's text resolves.
+
+The dumps must come from the run that recorded the route (their routes
+are its prefixes): a run's route.jsonl with any of its dumps, or the
+latest dump's route with the earlier ones.
+''';
 
 String? _opt(List<String> args, String name) {
   for (final a in args) {
@@ -237,6 +241,10 @@ String? compareEventLogs(
 }
 
 Future<void> main(List<String> args) async {
+  if (args.contains('--help') || args.contains('-h')) {
+    stdout.write(_usage);
+    exit(0);
+  }
   final pos = args.where((a) => !a.startsWith('--')).toList();
   final compareEvents = _opt(args, 'compare-events');
   final until = double.tryParse(_opt(args, 'until') ?? '');

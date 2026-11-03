@@ -1,35 +1,42 @@
 #!/bin/bash
 # corpus_ws.sh: the regression corpus (tool/corpus.dart) on the Linux
-# workstation (ssh $MCSM_WS_HOST, 16 threads), in the mcsm-linux-player
-# container, under $MCSM_WS_ROOT/corpus. The sim is bit-identical
-# on Mac and Linux, so fingerprints made on either machine compare.
-#
-#   corpus_ws.sh sync                       # Mac -> workstation: the live
-#                                           # slices (no media) and
-#                                           # $MCSM_DATA/corpus (runs, baseline)
-#   corpus_ws.sh check <tree> [args…]       # ship <tree>'s HEAD, build, run
-#                                           # `corpus.dart check` there (args:
-#                                           # --only, --expect=<local file>,
-#                                           # --full, --tail…); report back
-#   corpus_ws.sh baseline <tree> [args…]    # `corpus.dart baseline` (or
-#   corpus_ws.sh rebaseline <tree> [args…]  # rebaseline --only=…) there, then
-#                                           # pull the baseline back to the Mac
-#   corpus_ws.sh record <tree> [args…]      # `corpus.dart record` there, then
-#                                           # pull the runs back
-#   corpus_ws.sh snapshots <tree> [args…]   # `corpus.dart snapshots` there
-#                                           # (the baseline's chunk starts),
-#                                           # then pull the baseline back
-#   corpus_ws.sh pull                       # workstation -> Mac: runs, baseline
-#
-# The check's report lands in $MCSM_DATA/corpus/checks/<name>/report.txt
-# (and its exit code is the check's). CORPUS_JOBS (default 16) sets the
-# parallel runs. Nothing here touches the workstation outside
-# $MCSM_WS_ROOT/corpus; containers are named mcsm-corpus-<pid> and
-# stopped by `docker stop <name>` only.
-#
-# The workstation's ssh alias (MCSM_WS_HOST, or CORPUS_WS) and project root
-# (MCSM_WS_ROOT) come from the environment or the private config
-# (tools/toolchain/private_env.sh).
+# workstation, in the mcsm-linux-player container (usage: --help).
+usage() {
+  cat <<'EOF'
+corpus_ws.sh: the regression corpus (tool/corpus.dart) on the Linux
+workstation (ssh $MCSM_WS_HOST, 16 threads), in the mcsm-linux-player
+container, under $MCSM_WS_ROOT/corpus. The sim is bit-identical
+on Mac and Linux, so fingerprints made on either machine compare.
+
+  corpus_ws.sh sync                       # Mac -> workstation: the live
+                                          # slices (no media) and
+                                          # $MCSM_DATA/corpus (runs, baseline)
+  corpus_ws.sh check <tree> [args…]       # ship <tree>'s HEAD, build, run
+                                          # `corpus.dart check` there (args:
+                                          # --only, --expect=<local file>,
+                                          # --full, --tail…); report back
+  corpus_ws.sh baseline <tree> [args…]    # `corpus.dart baseline` (or
+  corpus_ws.sh rebaseline <tree> [args…]  # rebaseline --only=…) there, then
+                                          # pull the baseline back to the Mac
+  corpus_ws.sh record <tree> [args…]      # `corpus.dart record` there, then
+                                          # pull the runs back
+  corpus_ws.sh snapshots <tree> [args…]   # `corpus.dart snapshots` there
+                                          # (the baseline's chunk starts),
+                                          # then pull the baseline back
+  corpus_ws.sh pull                       # workstation -> Mac: runs, baseline
+
+The check's report lands in $MCSM_DATA/corpus/checks/<name>/report.txt
+(and its exit code is the check's). CORPUS_JOBS (default 16) sets the
+parallel runs. Nothing here touches the workstation outside
+$MCSM_WS_ROOT/corpus; containers are named mcsm-corpus-<pid> and
+stopped by `docker stop <name>` only.
+
+The workstation's ssh alias (MCSM_WS_HOST, or CORPUS_WS) and project root
+(MCSM_WS_ROOT) come from the environment or the private config
+(tools/toolchain/private_env.sh).
+EOF
+}
+case ${1:-} in help | -h | --help) usage; exit 0 ;; esac
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../../.." && pwd)
 . "$repo/tools/toolchain/private_env.sh"
@@ -132,7 +139,7 @@ case "$cmd" in
     rsync -a "$WS:$R/data/corpus/runs" "$WS:$R/data/corpus/baseline" "$DATA/corpus/"
     ;;
   *)
-    sed -n '2,33p' "$0"
+    usage
     exit 2
     ;;
 esac

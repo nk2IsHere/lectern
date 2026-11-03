@@ -1,73 +1,84 @@
-// The episode probe (episode M0+): a new game on the episode slice — or a
-// scene entered as the shipped debug menu enters it — with a route and the
-// autopilot, until the episode ends or the game stalls; reports scene opens,
-// stalls (no line, choice, chore or scene event for a while), unbound /
-// unimplemented calls and engine problems.
-//
-// dart run tool/episode_probe.dart <slice> <route.json> <outDir> [maxSeconds]
-//     [--scene=<Script> [--logic=<key>=<value>,...]] [--lines]
-//     [--watch=<Lua returning a value> [--watch-from=s] [--watch-every=s]]
-//     [--choices=random|A|B|save] [--route=<route.jsonl>] [--god] [--combat]
-//     [--freewalk[=s]] [--prefer=<agent>[:<verb>],…] [--all-events]
-//     [--record=<route.jsonl[.gz]>] [--seed=<n>]
-//
-// --seed: the run's time() seed (default fixedTimeSeed, 1793318400,
-// 2026-10-30 00:00:00 UTC): os.time and RandomSeed(0) (Project.lua's, every
-// boot) read it plus the game clock's whole seconds, as a replay of a route
-// with that seed does. The exe's time() is never 0, and seed 0 left the engine RNG in its
-// all-zero state, stuck at 0 (every random idle at time 0 and speed 0.85,
-// every math.random the same), so 0 is refused.
-//
-// --record: write the run as a route that tool/corpus.dart replays exactly
-// (the input frames plus the driver's own calls under each frame's
-// `probe`).
-// --route: replay a recorded run (its start, store and frames) first, then
-// carry on with the route script and the autopilot. --god: the debug god
-// mode. --combat: while ui_combat is up, a 1.5 s left-button hold every
-// 2 s (a bow shot or a sword swing), and a right click (weapon switch)
-// every 20 s of the same fight.
-// --freewalk[=s]: when nothing has progressed for s seconds (default 8),
-// select the next untried registered choice of a running dialog directly
-// (DlgSelectChoice, as Reticle_OnChoicesAvailable does after the walk-to
-// and use, or walks into the least-tried enabled dialog trigger; an
-// untimed dialog choice on screen takes the least-tried option):
-// free-walk hubs and untimed choices advance without a route.
-// Chored movement: W, D, S or A held in turn until the chore advances.
-// Peek (Peek.lua, eModePeek): the least-tried shown direction is tapped
-// (its arrow key) like a reticle use. A voice line in a play mode (a nag
-// such as the maze's "Quickly, Jesse!") is no progress, and an ambient
-// exchange (an `_amb_` chore: a timed beat the player acts in, e.g. the
-// lab's douse-a-friend reticle) doesn't hold the driver back.
-// InventorySelection (a station that asks for an inventory item): Down
-// selects the next item, a click presents it.
-// Crafting (Crafting.lua, eModeCrafting): the open recipe (the first one
-// Crafting_AddRecipe gave, read from Crafting.lua's upvalue) is laid out
-// as the cursor does it, Crafting_CursorSelect grabbing a matching
-// inventory button's item and placing it in each slot the recipe fills.
-// Death (Death.lua): Enter on the death screen (Death_OnButtonPress →
-// SaveLoad_AutoLoad, the last checkpoint), and the attempt goes on with
-// the uses and choices it has tried least: a timed choice round taken
-// since the last scene open before a death is answered from then on with
-// its least-tried option (one second in) instead of waiting for its
-// default.
-// The episode's end (Menu_EndEpisode): a click on a splash popup's first
-// button (the offline stats notice) once it has shown 1.5 s; the probe
-// ends when the main menu opens (Game_EndEpisode("Menu", "Menu_Main")
-// after the credits).
-// --prefer=<agent>[:<verb>],…: in a free walk, use these first, in order,
-// each when it is on offer (the verb by its reticle text, e.g. Use).
-// --all-events: also write the whole runtime event log (events.jsonl) and
-// the log in order with game times (log_timed.txt).
-//
-// --scene: Episode.lua's debug-menu entry (DebugMenu_OnPressButton: the
-// button's LogicSet command, OnDebugMenuLoadScript's `Script - Previous` =
-// "DebugMenu", then LoadScript(<Script>.lua)); --logic values are the
-// button's LogicSet pairs (numbers, true/false, else strings), e.g.
-// --scene=TownFair --logic=Act=2. --command=<Lua>: instead of --logic, the
-// button's command as the menu runs it (GameSession.bootDebugEntry), e.g.
-// --scene=SkylandThroneRoomNight --command='LogicSet(kAct, 2);
-// Inventory_AddItem("Inventory - Lever")'.
+// The episode probe: an unattended run on an episode slice (usage: --help).
+
+import 'dart:io';
 
 import 'episode_probe/probe_run.dart';
 
-void main(List<String> args) => ProbeRun(args).run();
+const _usage = r'''
+The episode probe: a new game on the episode slice — or a
+scene entered as the shipped debug menu enters it — with a route and the
+autopilot, until the episode ends or the game stalls; reports scene opens,
+stalls (no line, choice, chore or scene event for a while), unbound /
+unimplemented calls and engine problems.
+
+dart run tool/episode_probe.dart <slice> <route.json> <outDir> [maxSeconds]
+    [--scene=<Script> [--logic=<key>=<value>,...]] [--lines]
+    [--watch=<Lua returning a value> [--watch-from=s] [--watch-every=s]]
+    [--choices=random|A|B|save] [--route=<route.jsonl>] [--god] [--combat]
+    [--freewalk[=s]] [--prefer=<agent>[:<verb>],…] [--all-events]
+    [--record=<route.jsonl[.gz]>] [--seed=<n>]
+
+--seed: the run's time() seed (default fixedTimeSeed, 1793318400): os.time and RandomSeed(0) (Project.lua's, every
+boot) read it plus the game clock's whole seconds, as a replay of a route
+with that seed does. The exe's time() is never 0, and seed 0 leaves the
+engine RNG in its all-zero state, stuck at 0 (every random idle at time 0 and speed 0.85,
+every math.random the same), so 0 is refused.
+
+--record: write the run as a route that tool/corpus.dart replays exactly
+(the input frames plus the driver's own calls under each frame's
+`probe`).
+--route: replay a recorded run (its start, store and frames) first, then
+carry on with the route script and the autopilot. --god: the debug god
+mode. --combat: while ui_combat is up, a 1.5 s left-button hold every
+2 s (a bow shot or a sword swing), and a right click (weapon switch)
+every 20 s of the same fight.
+--freewalk[=s]: when nothing has progressed for s seconds (default 8),
+select the next untried registered choice of a running dialog directly
+(DlgSelectChoice, as Reticle_OnChoicesAvailable does after the walk-to
+and use, or walks into the least-tried enabled dialog trigger; an
+untimed dialog choice on screen takes the least-tried option):
+free-walk hubs and untimed choices advance without a route.
+Chored movement: W, D, S or A held in turn until the chore advances.
+Peek (Peek.lua, eModePeek): the least-tried shown direction is tapped
+(its arrow key) like a reticle use. A voice line in a play mode (a nag
+such as the maze's "Quickly, Jesse!") is no progress, and an ambient
+exchange (an `_amb_` chore: a timed beat the player acts in, e.g. the
+lab's douse-a-friend reticle) doesn't hold the driver back.
+InventorySelection (a station that asks for an inventory item): Down
+selects the next item, a click presents it.
+Crafting (Crafting.lua, eModeCrafting): the open recipe (the first one
+Crafting_AddRecipe gave, read from Crafting.lua's upvalue) is laid out
+as the cursor does it, Crafting_CursorSelect grabbing a matching
+inventory button's item and placing it in each slot the recipe fills.
+Death (Death.lua): Enter on the death screen (Death_OnButtonPress →
+SaveLoad_AutoLoad, the last checkpoint), and the attempt goes on with
+the uses and choices it has tried least: a timed choice round taken
+since the last scene open before a death is answered from then on with
+its least-tried option (one second in) instead of waiting for its
+default.
+The episode's end (Menu_EndEpisode): a click on a splash popup's first
+button (the offline stats notice) once it has shown 1.5 s; the probe
+ends when the main menu opens (Game_EndEpisode("Menu", "Menu_Main")
+after the credits).
+--prefer=<agent>[:<verb>],…: in a free walk, use these first, in order,
+each when it is on offer (the verb by its reticle text, e.g. Use).
+--all-events: also write the whole runtime event log (events.jsonl) and
+the log in order with game times (log_timed.txt).
+
+--scene: Episode.lua's debug-menu entry (DebugMenu_OnPressButton: the
+button's LogicSet command, OnDebugMenuLoadScript's `Script - Previous` =
+"DebugMenu", then LoadScript(<Script>.lua)); --logic values are the
+button's LogicSet pairs (numbers, true/false, else strings), e.g.
+--scene=TownFair --logic=Act=2. --command=<Lua>: instead of --logic, the
+button's command as the menu runs it (GameSession.bootDebugEntry), e.g.
+--scene=SkylandThroneRoomNight --command='LogicSet(kAct, 2);
+Inventory_AddItem("Inventory - Lever")'.
+''';
+
+void main(List<String> args) {
+  if (args.contains('--help') || args.contains('-h')) {
+    stdout.write(_usage);
+    exit(0);
+  }
+  ProbeRun(args).run();
+}
