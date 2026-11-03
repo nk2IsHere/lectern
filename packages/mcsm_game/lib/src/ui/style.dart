@@ -10,13 +10,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart'
-    show ChoreAgentInst, ChoreInst, Controller;
+    show ChoreAgentInst, ChoreInst, Controller, FloatCurve;
 import 'package:mcsm_runtime/mcsm_runtime.dart' show ChoreHandle, PropSet;
 import 'package:mcsm_snap/mcsm_snap.dart';
 
 import '../lua/objects.dart' show symbolOfLua;
 import '../scenes/scenes.dart';
 import '../session/session.dart';
+import 'style_s2.dart';
 
 /// The Style keys of index [i] (1–5).
 String _guideKey(int i) => i == 1 ? 'Style Guide' : 'Style Guide$i';
@@ -59,6 +60,28 @@ class StyleSystem {
   final agents = <GameAgent, AgentStyle>{};
   final _guides = <String, Map<String, Object?>?>{};
 
+  /// S2's playing StyleIdleTransitionsRes bindings ([updateTransitions]).
+  final transitions = <StyleTransition>[];
+
+  /// Each frame's step 19 (S2): a transition value at the resource's time
+  /// starts or ends its agent's mood cross-fade, and the fading idles take
+  /// the resource's Incoming and Outgoing curves.
+  void updateTransitions() {
+    for (final t in [...transitions]) {
+      final st = agents[t.agent];
+      if (t.dead || st == null || !t.agent.alive) {
+        transitions.remove(t);
+        continue;
+      }
+      final v = t.now();
+      if (v != t.acted) {
+        t.acted = v;
+        st._transitionValue(v, t);
+      }
+      st._transitionCurves(t);
+    }
+  }
+
   /// `Style::SetupAgent`.
   void setUpAgent(GameAgent a) {
     final style = s.runtime.props.resource('module_style.prop');
@@ -72,6 +95,11 @@ class StyleSystem {
   /// keys in a nested chore (a master cut's original) register like the
   /// chore's own (see formats "Registration").
   void chorePlayed(ChoreInst inst) {
+    if (s.runtime.engine.minecraft2) {
+      transitions.addAll(
+        styleTransitionsOf(s, inst, (a) => agents.containsKey(a)),
+      );
+    }
     final c = inst.controller;
     for (final ai in inst.agents) {
       final a = s.scenes.findAgent(ai.sceneAgent);
@@ -378,8 +406,14 @@ class AgentStyle {
     Map<String, Object?>? group;
     Map<String, Object?>? cls;
     final low = idle.toLowerCase();
+    double? s2Fade;
     if (low.endsWith('.chore') || low.endsWith('.anm')) {
       file = idle;
+    } else if (idle.isNotEmpty && s.runtime.engine.minecraft2) {
+      className = idle;
+      final entry = s2IdleEntry(s, guideName, idle);
+      file = entry == null ? null : s2IdleChore(entry);
+      s2Fade = entry == null ? null : s2TransitionTime(entry);
     } else if (idle.isNotEmpty) {
       final m = RegExp(r'^(.*)\((.*)\)$').firstMatch(idle);
       className = m == null ? idle : m[1]!.trim();
@@ -407,7 +441,11 @@ class AgentStyle {
     // previous; Fix Pop demotes the body slot's previous to −601.
     final live = prev != null && !prev.controller.finished;
     var priority = _basePriority;
-    if (live && i == 1) priority = prev.controller.priority + 1;
+    // S2 starts every style idle at −600 [ORACLE2 ep201 Treasure Room
+    // Intro].
+    if (live && i == 1 && !s.runtime.engine.minecraft2) {
+      priority = prev.controller.priority + 1;
+    }
     if (live && i == 2) prev.controller.priority = -601;
     final h = s.runtime.playChore(
       file,
@@ -427,10 +465,12 @@ class AgentStyle {
     }
     // A change crossfades: the group's override, else the
     // transition time; an instant class changes at once.
-    final override = switch (group?['mIdleTransitionTimeOverride']) {
-      final num v when v >= 0 => v.toDouble(),
-      _ => _transitionTime,
-    };
+    final override =
+        s2Fade ??
+        switch (group?['mIdleTransitionTimeOverride']) {
+          final num v when v >= 0 => v.toDouble(),
+          _ => _transitionTime,
+        };
     final fade = cls?['mInstantChange'] == true ? 0.0 : override;
     if (fade <= 0) {
       prev.killAll();
@@ -448,6 +488,70 @@ class AgentStyle {
     // The fade's end: the new idle goes back to −600, then the ones under it
     // go (see formats "Persistence and apply").
     h.controller.onFadeDone.add(snapFadeDone(h, st));
+  }
+
+  /// A StyleIdleTransitionsRes value: `<class>:Start Transition` starts
+  /// that mood idle in slot 1 over the playing one, which keeps playing
+  /// under it; `…:End Transition` kills the ones under it.
+  void _transitionValue(String value, StyleTransition t) {
+    final at = value.lastIndexOf(':');
+    final className = at < 0 ? value : value.substring(0, at);
+    final what = at < 0 ? '' : value.substring(at + 1);
+    final cur = _slots[0];
+    if (what == 'End Transition') {
+      if (cur != null) {
+        cur.killBelow();
+        cur.controller.ownContribution = 1;
+        _slots[0] = _Status(cur.className, cur.group, cur.handle);
+      }
+      t.fading = null;
+      return;
+    }
+    if (what != 'Start Transition' || className.isEmpty) return;
+    final to = t.target(className);
+    if (cur != null &&
+        !cur.controller.finished &&
+        cur.className?.toLowerCase() == to.toLowerCase()) {
+      return;
+    }
+    final guideName = _str(_guideKey(1));
+    final entry = s2IdleEntry(s, guideName, to);
+    final file = entry == null ? null : s2IdleChore(entry);
+    if (file == null) return;
+    final h = s.runtime.playChore(
+      file,
+      priority: _basePriority,
+      loop: true,
+      remap: {
+        'default': agent.name,
+        'Default': agent.name,
+        'DEFAULT': agent.name,
+      },
+    );
+    final live = cur != null && !cur.controller.finished;
+    if (live) h.controller.setTime(cur.controller.time);
+    _slots[0] = _Status(to, null, h, [
+      if (cur != null) ...cur.below,
+      if (live) cur.controller,
+    ]);
+    t.fading = _slots[0];
+  }
+
+  /// The cross-fade's contributions at the resource's time: the new idle
+  /// its Incoming curve, the ones under it the Outgoing curve.
+  void _transitionCurves(StyleTransition t) {
+    final st = t.fading;
+    if (st is! _Status || !identical(st, _slots[0])) return;
+    final time = t.binding.time;
+    if (t.incoming case final c?) {
+      st.controller.ownContribution = c.evalFloat(time);
+    }
+    if (t.outgoing case final c?) {
+      final out = c.evalFloat(time);
+      for (final b in st.below) {
+        b.ownContribution = out;
+      }
+    }
   }
 
   static Map<String, Object?>? _class(

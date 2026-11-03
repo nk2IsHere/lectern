@@ -1,0 +1,121 @@
+// S2's style idles ("Use New Style Idles", project_auto_acting.prop): a
+// guide is the property set `<guide>-IDLES.prop` (as
+// StyleGuideSetMoodGroupIdle names it) whose keys are the idle names, each
+// an embedded set with the idle chore and its transition settings; a
+// chore's StyleIdleTransitionsRes resources start an agent's mood idle
+// ahead of its Style Idle key and cross-fade it by their Incoming and
+// Outgoing curves (formats/s2/style.md).
+import 'package:mcsm_chore/mcsm_chore.dart'
+    show ChoreInst, Curve, ResourceBinding;
+import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet;
+
+import '../lua/objects.dart' show symbolOfLua;
+import '../scenes/scenes.dart';
+import '../session/session.dart';
+
+/// The StyleIdleTransitionsRes class's type Symbol.
+const styleIdleTransitionsType = 'aa9e970095a20b0e';
+
+final _idleKey = symbolOfLua('Style Idle- Mood Idle');
+final _transitionTimeKey = symbolOfLua('Style Idle- Transition Time Override');
+
+final _entries = Expando<PropSet>('style idle entry');
+
+/// The idle entry [idle] of guide [guide] (`<guide>-IDLES.prop`), or null.
+PropSet? s2IdleEntry(GameSession s, String guide, String idle) {
+  final props = s.runtime.props.resource('$guide-IDLES.prop');
+  final v = props?.get(symbolOfLua(idle))?.value;
+  if (v is! Map<Object?, Object?>) return null;
+  final cached = _entries[v];
+  if (cached != null) return cached;
+  final e = s.runtime.props.detached('embedded');
+  s.runtime.props.fill(e, v);
+  return _entries[v] = e;
+}
+
+/// The entry's idle chore file (`Style Idle- Mood Idle`), or null.
+String? s2IdleChore(PropSet entry) => switch (entry.get(_idleKey)?.value) {
+  {'mhChore': {'file': final String f}} when f.isNotEmpty => f,
+  _ => null,
+};
+
+/// The entry's cross-fade time when set (≥ 0), else null.
+double? s2TransitionTime(PropSet entry) =>
+    switch (entry.get(_transitionTimeKey)?.value) {
+      final num v when v >= 0 => v.toDouble(),
+      _ => null,
+    };
+
+/// One StyleIdleTransitionsRes binding of a playing chore on an agent.
+class StyleTransition {
+  StyleTransition(this.agent, this.binding, this.idles) {
+    final floats = [
+      for (final c in binding.resource.controls.values)
+        if (c.floats != null) c.floats!,
+    ];
+    incoming = floats.isNotEmpty ? floats[0] : null;
+    outgoing = floats.length > 1 ? floats[1] : null;
+    names = binding.resource.controls.values
+        .where((c) => c.type == 'String')
+        .firstOrNull
+        ?.values;
+  }
+
+  final GameAgent agent;
+  final ResourceBinding binding;
+  late final Curve<double>? incoming, outgoing;
+  late final Curve<Object?>? names;
+
+  /// The agent's "Style Idle" track in the same chore, if any.
+  final Curve<Object?>? idles;
+
+  /// The idle a transition starting now goes to: the value of the agent's
+  /// next "Style Idle" key, whatever the transition's own name says (the
+  /// baked name can be stale: Olivia's `AngryA:Start Transition` at 10.83 s
+  /// in the treasure room's intro leads to her SternA key at 17.65 s, and
+  /// the exe starts SternA) [ORACLE2 ep201 Treasure Room Intro]; else the
+  /// name.
+  String target(String named) {
+    final keys = idles?.keys ?? const [];
+    final t = binding.time;
+    for (final k in keys) {
+      if (k.time > t) return '${k.value}';
+    }
+    return named;
+  }
+
+  /// The value last acted on, and the slot status its start made.
+  String? acted;
+  Object? fading;
+
+  /// The value at the resource's current time.
+  String now() {
+    final c = names;
+    if (c == null || c.isEmpty) return '';
+    return '${c.step(binding.time)}';
+  }
+
+  bool get dead => binding.controller.finished;
+}
+
+/// The StyleIdleTransitionsRes bindings of [inst]'s agents with a Style.
+Iterable<StyleTransition> styleTransitionsOf(
+  GameSession s,
+  ChoreInst inst,
+  bool Function(GameAgent) styled,
+) sync* {
+  for (final ai in inst.agents) {
+    final a = s.scenes.findAgent(ai.sceneAgent);
+    if (a == null || !styled(a)) continue;
+    Curve<Object?>? idles;
+    for (final b in ai.bindings) {
+      final c = b.resource.controls['Style Idle'];
+      if (c != null && c.type == 'String') idles = c.values;
+    }
+    for (final b in ai.bindings) {
+      if (b.resource.typeCrc == styleIdleTransitionsType) {
+        yield StyleTransition(a, b, idles);
+      }
+    }
+  }
+}

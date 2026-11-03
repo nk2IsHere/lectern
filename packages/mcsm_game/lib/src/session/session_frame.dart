@@ -93,7 +93,7 @@ extension GameSessionFrame on GameSession {
     runtime.advanceControllers(dt);
     if (dt > 0) {
       for (final c in [...animations]) {
-        c.advance(dt);
+        c.advance(dt, runtime.engine.minecraft2);
         if (c.finished) animations.remove(c);
       }
       lua.reapControllers();
@@ -150,6 +150,10 @@ extension GameSessionFrame on GameSession {
     _step('periodics');
     for (final p in [...periodics]) {
       if (!p()) periodics.remove(p);
+    }
+    // S2's style idle transitions (none on S1).
+    if (snapStyle case final st? when st.transitions.isNotEmpty) {
+      st.updateTransitions();
     }
     subtitles.update();
     // PathMovers (Periodics, step 19), ahead of the DlgManager.
