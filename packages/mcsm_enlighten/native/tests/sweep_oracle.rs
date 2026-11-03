@@ -1,6 +1,6 @@
 //! The sweep against the S2 oracle: per scene the research `sweep_oracle.sh`
-//! dumps (`$MCSM_DATA/evidence/s2h4/sweep-oracle/<scene>/`, the s2h2 state
-//! dump names) over the frames after a light change. From the state the
+//! dumps (`$MCSM_DATA/evidence/s2h4/sweep-oracle/<scene>/`, named as the
+//! `state2.gdb` dumps) over the frames after a light change. From the state the
 //! first dumped frame left (bounce, input lighting), our chain with the
 //! exe's lights, falloff tables, visibility and materials of each later
 //! frame gives that frame's output within one RGBM step (directional ±1),

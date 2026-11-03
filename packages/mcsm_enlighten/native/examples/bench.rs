@@ -3,7 +3,9 @@
 //! workers per solve, a directional light on every system (fully visible)
 //! and default materials (albedo 0.75^2.2 everywhere, as
 //! RenderEnlightenSystem sets). It ends with a hash of every output byte of
-//! every frame, so a speed change can show that it keeps the frames.
+//! every frame, so a speed change can show that it keeps the frames. With
+//! BENCH_FLICKER set the light's colour changes every frame (a flickering
+//! torch), so nothing converges and the probe sets are solved every frame.
 use mcsm_enlighten::input::{Light, LitLight, Materials};
 use mcsm_enlighten::scene::{Scene, SystemFrame};
 use mcsm_enlighten::testdata::slice;
@@ -16,10 +18,14 @@ fn main() {
     let threads: usize = a.get(3).and_then(|s| s.parse().ok()).unwrap_or(1);
     let sl = slice(scene).unwrap();
     let mut sc = Scene::with_threads(sl.data, sl.dirs, threads).with_probes(sl.sh);
-    let sun = Light::Directional {
-        dir: [-0.5143, -0.569, -0.6417],
-        colour: [1.2, 0.9747, 0.6878, 1.0],
-        per_cluster_vis: true,
+    let flicker = std::env::var_os("BENCH_FLICKER").is_some();
+    let sun_at = |f: usize| {
+        let k = if flicker && f % 2 == 1 { 0.9 } else { 1.0 };
+        Light::Directional {
+            dir: [-0.5143, -0.569, -0.6417],
+            colour: [1.2 * k, 0.9747 * k, 0.6878 * k, 1.0],
+            per_cluster_vis: true,
+        }
     };
     let a8 = 0xba; // the albedo byte the oracle shows for the default material
     let mats: Vec<(Vec<u8>, Vec<u8>)> = sc
@@ -35,7 +41,9 @@ fn main() {
         .collect();
     let mut times = Vec::new();
     let mut hash = 0xcbf2_9ce4_8422_2325u64;
-    for _ in 0..frames {
+    for f in 0..frames {
+        let sun = sun_at(f);
+        sc.lights_unchanged = false;
         let fr: Vec<SystemFrame> = mats
             .iter()
             .map(|m| SystemFrame {
