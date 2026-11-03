@@ -47,7 +47,13 @@ The shared serialization rules and the version-CRC rule are in [archives](../tel
   - The 165 dialog packages hold 7,382 vectors and 23,458 start-node offsets; no resource lists additional scenes.
 - The exe's strings and RTTI tie them to scene and dialog preloading (`PreloadSceneAsQueuedAction`, `PreloadDialogAsQueuedAction`, "%s Low End Preload Packs", "%s Preloading Scene %s with %s"), and S2's Lua calls `ScenePreload`, `DlgPreload`, `PreloadAsync` and `ResourceEnableLowQualityPreload`; how the runtime schedules from them is not traced. [INF]
 
+## `.bgh` (`BlendGraph`) [LOCAL]
+
+- S2 ships three, Jesse's free-walk start, loop and stop graphs (`skM1_jesse_freewalk_{start,loop,stop}_1d.bgh`), all `mVersion` 6, one dimension and one geometry dimension; the treasure room's closure lists them.
+- After the members comes a bool and, when it is true, a `KeyframedValue<int>`; the class table lists `KeyframedValue<int>`, its interfaces and its sample class for it, and all three files round-trip byte for byte read that way.
+- In all three the keys run over the graph's parameter (−π to π for the start graph, step mode 1) and their values are entry indices, so they map a parameter value to the entry it selects. [INF]
+- The loop graph's `mMinVal` and `mMaxVal` hold uninitialised bytes (UTF-16 "raft"), kept as they are.
+
 ## Not read yet [LOCAL]
 
-- `.bgh` (`BlendGraph`, Jesse's three free-walk graphs): the members end 50–102 bytes before the default section does; the tail holds more blocks and bools and needs the exe's serializer.
 - `.probe` (`LightProbeData`, 18 files): `mTetrahedralMeshData` is not read; S1's 73 probes also leave trailing bytes for the meta reader, which is why S1 probes go through their own reader (`LightProbeData`).
