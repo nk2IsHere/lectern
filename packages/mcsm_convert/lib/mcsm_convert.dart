@@ -22,3 +22,7 @@ export 'src/slice/slice_scene.dart';
 export 'src/flow/dlog_flow.dart';
 export 'src/flow/flow_mirror.dart';
 export 'src/flow/validate_flow.dart';
+export 'src/shader/dxbc_container.dart';
+export 'src/shader/dxbc_opcodes.dart';
+export 'src/shader/dxbc_program.dart';
+export 'src/shader/glsl_translator.dart';
