@@ -7,6 +7,8 @@ import '../gltf/gltf_builder.dart';
 import '../skeleton_nodes.dart';
 import 'bone_adjust.dart';
 
+part 'anim_tracks_s2.dart';
+
 class ConvertedAnimation {
   ConvertedAnimation(this.glb, this.sidecar);
   final Uint8List glb;
@@ -20,6 +22,10 @@ class _Track {
   _Track(this.interpolation);
   final String interpolation;
   final times = <double>[], t = <double>[], q = <double>[];
+
+  /// Translation times when the channels have their own (S2's compressed
+  /// keys); [times] then belong to the rotations alone.
+  List<double>? tTimes;
 }
 
 /// A glTF animation: the pose or root mixer, absolute or additive.
@@ -136,6 +142,21 @@ ConvertedAnimation convertAnimationS1(
           (i) => s.rotations.sublist((i * nb + bi) * 4, (i * nb + bi) * 4 + 4),
         );
       }
+    } else if (v.kind == AnimValueKind.skeleton && v.tracks != null) {
+      _tracksS2(v.tracks!, anim.length, layer, (bone, homogeneous) {
+        final j = skeleton.indexOf(bone);
+        if (j == null) {
+          unbound.add(jointName(bone, names));
+          return null;
+        }
+        final tr = track(layer, j, 'LINEAR');
+        if (tr != null && !homogeneous) {
+          layer.nonHomogeneous.add(jointName(joints[j].name, names));
+        }
+        return tr == null
+            ? null
+            : (tr, (x, y, z) => local(j, layer.additive, homogeneous, x, y, z));
+      });
     } else if ((v.kind == AnimValueKind.root || v.kind == AnimValueKind.bone) &&
         k != null) {
       // Root values drive skeleton node 0; single-bone values the bone they're named after.
@@ -167,6 +188,31 @@ ConvertedAnimation convertAnimationS1(
     final channels = <Map<String, Object?>>[],
         samplers = <Map<String, Object?>>[];
     for (final MapEntry(key: j, value: tr) in l.tracks.entries) {
+      if (tr.tTimes case final tTimes?) {
+        final what = '$name: ${jointName(joints[j].name, names)}';
+        for (final (path, times, data, width, type) in [
+          ('translation', tTimes, tr.t, 3, 'VEC3'),
+          ('rotation', tr.times, tr.q, 4, 'VEC4'),
+        ]) {
+          if (times.isEmpty) continue;
+          final (ts, vs) = _finishChannel(times, data, width, what);
+          channels.add({
+            'sampler': samplers.length,
+            'target': {'node': nodes[j], 'path': path},
+          });
+          samplers.add({
+            'input': b.addFloatAccessor(
+              ts,
+              'SCALAR',
+              minMax: true,
+              target: null,
+            ),
+            'output': b.addFloatAccessor(vs, type, target: null),
+            'interpolation': tr.interpolation,
+          });
+        }
+        continue;
+      }
       final (times, t, q) = _finish(
         tr,
         '$name: ${jointName(joints[j].name, names)}',
@@ -246,7 +292,8 @@ Map<String, Object?> convertPropAnimationS1(
 
 /// Values the skeleton layers take (everything else goes to the sidecar).
 bool _skeletal(AnimValueS1 v) =>
-    (v.kind == AnimValueKind.skeleton && v.skeletal != null) ||
+    (v.kind == AnimValueKind.skeleton &&
+        (v.skeletal != null || v.tracks != null)) ||
     ((v.kind == AnimValueKind.root || v.kind == AnimValueKind.bone) &&
         v.transformKeys != null);
 

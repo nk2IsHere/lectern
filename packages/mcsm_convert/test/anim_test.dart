@@ -439,4 +439,46 @@ void main() {
       ['property', 'mover'],
     );
   });
+
+  test('S2 tracks: a sampler per channel with its own times, and the exe\'s '
+      'extrapolated value at the clip end when the last segment moves', () {
+    final tracks = SkeletalTracks(
+      [arm],
+      0x08000200,
+      [
+        ChannelKeys(
+          Float32List.fromList([0, 0.5]),
+          Float32List.fromList([0, 1, 0, 0, 1.5, 0]),
+        ),
+      ],
+      [
+        ChannelKeys(
+          Float32List.fromList([0, 0.25, 1]),
+          Float32List.fromList([0, 0, 0, 1, 0, 0, 0.6, 0.8, 0, 0, 0.6, 0.8]),
+        ),
+      ],
+    );
+    final p = readGlb(
+      convertAnimationS1(
+        anim([
+          AnimValueS1(
+            type: 'CompressedSkeletonPoseKeys2',
+            flags: 0x08000200,
+            name: 0,
+            tracks: tracks,
+          ),
+        ]),
+        skeleton: skel(),
+        name: 'clip',
+      ).glb,
+    );
+    expect(validateGltf(p.json, p.bin), isEmpty);
+    final a = (p.json['animations'] as List).single as Map;
+    final samplers = (a['samplers'] as List).cast<Map>();
+    expect(samplers[0]['input'], isNot(samplers[1]['input']));
+    // Stored 1 → 1.5 by 1, past the last key to 2 at the clip's end (1 s),
+    // each times |P| = 2.
+    expect(channel(p, 'clip', 1, 'translation'), [0, 2, 0, 0, 3, 0, 0, 4, 0]);
+    expect(channel(p, 'clip', 1, 'rotation').length, 12);
+  });
 }
