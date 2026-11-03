@@ -34,12 +34,19 @@ The port's S2-only bindings are `packages/mcsm_game/lib/src/api/season2.dart`; t
 - `GetTimeScale` returns the engine's time scale [0x14101f414] (1.0 at start), which the tick reads; `SetTimeScale` clamps its argument to [0, 10], stores it there and sets [0x14101f409]. [EXE2 0x1404c0e80, 0x1404c0ec0, 0x14011c6c9]
 - `PlatformGetGPUQuality` returns 2, 3 or 4 from an engine value. [EXE2 0x1404f22a0]
 
+## Vector deltas [EXE2 0x1404eb6f0, 0x1404eb940]
+
+- `VectorGetYawDelta(a, c)` and `VectorGetRollDelta(a, c)` are one routine about two axes held in engine globals, (0, 1, 0) and (0, 0, 1) (0x14101f530, 0x14101f570). [EXE2 0x1404eb6f0, 0x1404eb940]
+- Both vectors are normalised in float, length² as (y² + x²) + z², left unscaled below 1e-20; then axis · (a × c) and a · c in float, in a fixed order, and the CRT's `atan2f`.
+- 308 cases, edge cases included, give the exe's bits in the port. [ORACLE2 probe vector deltas]
+- S1's port computes the yaw delta in double; S2 sessions get this float routine instead.
+
 ## The inventory
 
 Group: S2 for names only S2's scripts call, S1 for names S1's scripts call too.
 Exe: the body's kind and size; constants name their value.
 Needs: done (bound now), or what binding it takes:
-scenes (S2's scene options and agent priorities), walk (S2's locomotion state, with snapshot fields), props (property copies and globals), dialog-ui (S2's dialog and choice UI, nodes inserted at run time), input (input maps built from Lua, cursor queries), chores, qte (MultiQTE and StruggleQTE), audio (UI sounds by GUID), look (preload packages, shader scale, quality queries), resources (resource-set reconfiguration and language sets), saves (the S1 import and the event log), engine (engine queries), menus (S2's menus, S2f), offline (the online, store and account functions, to their offline results), tools (only tool and debug scripts call it; the shipped game never does).
+scenes (S2's scene options and agent priorities), walk (S2's locomotion state, with snapshot fields), props (property copies and globals), dialog-ui (S2's dialog and choice UI, nodes inserted at run time), input (input maps built from Lua, cursor queries), chores, audio (UI sounds by GUID), look (preload packages, shader scale, quality queries), resources (resource-set reconfiguration and language sets), saves (the S1 import and the event log), engine (engine queries), menus (S2's menus, S2f), offline (the online, store and account functions, to their offline results), tools (only tool and debug scripts call it; the shipped game never does).
 
 | Function | Group | Exe | S2 call sites | Path | Needs |
 |---|---|---|---|---|---|
@@ -119,7 +126,7 @@ scenes (S2's scene options and agent priorities), walk (S2's locomotion state, w
 | `GetPasswordBoxResults` | S1 | real, 96 ins. [EXE2 0x1404ef260] | 2: Menu_TextEntry, UserManager_TTAuthentication |  | menus |
 | `GetProjectName` | S1 | real, 15 ins. [EXE2 0x1404c0450] | 1: CrossTitleSaveManager |  | resources |
 | `GetResetCode` | S1 | real, 23 ins. [EXE2 0x1404c3370] | 1: BootTitle |  | resources |
-| `GetTimeScale` | S2 | returns engine state, 14 ins. [EXE2 0x1404c0e80] | 2: Chase, DebugHUD |  | engine |
+| `GetTimeScale` | S2 | returns engine state 1.0, 14 ins. [EXE2 0x1404c0e80] | 2: Chase, DebugHUD |  | engine |
 | `HttpDeleteAndWait` | S2 | real, 76 ins. [EXE2 0x140511780] | 1: Social |  | offline |
 | `HttpGetAndWait` | S1 | real, 73 ins. [EXE2 0x140511530] | 1: Jira |  | tools |
 | `HttpParseJson` | S1 | real, 115 ins. [EXE2 0x1405118b0] | 4: CrowdPlay, PurchaseManager, ServerConnect_PlatformIOS +1 |  | offline |
@@ -266,7 +273,7 @@ scenes (S2's scene options and agent priorities), walk (S2's locomotion state, w
 | `UTF8Length` | S1 | real, 48 ins. [EXE2 0x140505600] | 1: Menu_Saves |  | menus |
 | `UTF8Truncate` | S1 | real, 119 ins. [EXE2 0x1405056d0] | 1: Menu_Saves |  | menus |
 | `UploadPendingObjectsToServer` | S1 | real, 16 ins. [EXE2 0x140511d10] | 1: BootTitle |  | offline |
-| `VectorGetRollDelta` | S2 | real, 126 ins. [EXE2 0x1404eb940] | 2: QuickTimeEvent_UI, Utilities |  | qte |
+| `VectorGetRollDelta` | S2 | real, 126 ins. [EXE2 0x1404eb940] | 2: QuickTimeEvent_UI, Utilities |  | done |
 | `VectorNegate` | S2 | real, 30 ins. [EXE2 0x1404ecbd0] | 3: CombatGhastBossAI |  | done |
 | `_bV` | S1 | — | 0:  |  | not engine |
 | `agentName` | S2 | — | 0:  |  | not engine |
