@@ -13,10 +13,10 @@ import 'package:test/test.dart';
 import '../tool/oracle_events/bridge_log.dart';
 
 /// An S2 session restored from a snapshot plays on exactly as the one it was
-/// taken from, with the audio bridge: the treasure room's recorded route
-/// (the S2c reference's), restored mid-intro while style transitions run,
-/// at the first choice and after the click. A field S2 adds that a codec
-/// misses shows here as a different log or re-snapshot.
+/// taken from, with the audio bridge: the treasure room's recorded route of
+/// its reference run, restored mid-intro while style transitions run, at the
+/// first choice and after the click. A field S2 adds that a codec misses
+/// shows here as a different log or re-snapshot.
 void main() {
   final slice =
       Platform.environment['MCSM_S2_SLICE'] ??
