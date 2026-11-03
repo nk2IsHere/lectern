@@ -31,7 +31,7 @@ fn main() {
         .iter()
         .map(|s| {
             (
-                vec![a8, a8, a8, 255].repeat(s.iw.clusters()),
+                [a8, a8, a8, 255].repeat(s.iw.clusters()),
                 vec![0u8; 8 * s.iw.clusters()],
             )
         })
