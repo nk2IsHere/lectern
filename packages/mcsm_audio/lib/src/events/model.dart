@@ -17,8 +17,12 @@ List<Json> _list(Object? v) => [
 /// One bank's `events.json` (fmod_bank `resolveEvents`), with its directory for
 /// waveform files.
 class EventBank {
-  EventBank.fromJson(Json json, {required this.name, this.dir})
-    : mixer = (json['mixer'] as Map?)?.cast<String, Object?>() {
+  EventBank.fromJson(
+    Json json, {
+    required this.name,
+    this.dir,
+    this.formatVersion = 0x3F,
+  }) : mixer = (json['mixer'] as Map?)?.cast<String, Object?>() {
     for (final e in _list(json['events'])) {
       final d = EventDef.fromJson(e);
       byGuid[d.guid] = d;
@@ -26,16 +30,36 @@ class EventBank {
     }
   }
 
-  /// Loads `<dir>/events.json`.
+  /// Loads `<dir>/events.json`, and the bank's format version from
+  /// `<dir>/bank.json` when there is one.
   factory EventBank.load(String dir) {
     final json =
         jsonDecode(File('$dir/events.json').readAsStringSync()) as Json;
+    var version = 0x3F;
+    final info = File('$dir/bank.json');
+    if (info.existsSync()) {
+      final v = (jsonDecode(info.readAsStringSync()) as Json)['formatVersion'];
+      if (v is List && v.isNotEmpty) version = (v.first as num).toInt();
+    }
     return EventBank.fromJson(
       json,
       name: dir.split(RegExp(r'[/\\]')).where((s) => s.isNotEmpty).last,
       dir: dir,
+      formatVersion: version,
     );
   }
+
+  /// The bank's FileVersion: 0x3F for S1's FMOD 1.06 banks, 0x58 for S2's
+  /// 1.09 ones (formats/telltale/fmod-bank.md).
+  final int formatVersion;
+
+  /// A timelocked waveform repeats to fill a longer box: always in 1.06
+  /// [O: FMOD 1.06, `SFX_Waterfall`], in 1.09 only when it loops (loop
+  /// count −1) [O: FMOD 1.09, `source_bat_idle3` plays its 0.11 s once on
+  /// its 0.25 s box; I: the looping case, no S2 box is longer than its
+  /// looping sound by more than 10 ms].
+  bool fills(InstrumentDef inst) =>
+      formatVersion < 0x58 || inst.loopCount == -1;
 
   final String name;
 
@@ -203,10 +227,15 @@ class EventDef {
       i.entries.any((e) => _nestedSpatial(e.$2));
 
   /// FMOD's isOneshot: the event can end by itself (no loop region and no
-  /// endlessly looping instrument) [I].
+  /// endlessly looping async instrument) [I]. A looping timelocked
+  /// instrument ends with its box: S2's timelocked singles with loop count
+  /// −1 leave their events one-shot [O: FMOD 1.09 isOneshot, `ui_press`,
+  /// `sfx_punch_touch_poke_light_cloth_5`].
   bool get isOneshot =>
       !timeline.transitions.any((t) => t.isLoop) &&
-      !timeline.placements.any((p) => p.instrument.loopCount == -1);
+      !timeline.placements.any(
+        (p) => !p.timelocked && p.instrument.loopCount == -1,
+      );
 }
 
 /// A track, master track, return or input bus.
@@ -348,6 +377,7 @@ class InstrumentDef {
       triggerDelayMax = _d(j['triggerDelayMax']),
       offset3dDistance = _d(j['offset3dDistance']),
       initialSeekPosition = _d(j['initialSeekPosition']),
+      leftTrim = _i(j['leftTrimOffset']),
       snapshotIntensity = _d(j['snapshotIntensity'], 100),
       spawnIntervalMin = _d(j['spawnIntervalMin']),
       spawnIntervalMax = _d(j['spawnIntervalMax']),
@@ -406,6 +436,12 @@ class InstrumentDef {
 
   /// The start offset in ms (the base of property 9).
   final double initialSeekPosition;
+
+  /// FMOD 1.09's left trim (S2): the waveform frames a timelocked placement
+  /// skips; its box starts that far into the waveform [O: FMOD 1.09,
+  /// `MUS_Season1Medley_134to098_A`'s 54,000-frame trim; 103 timelocked
+  /// singles in the treasure room's banks have one].
+  final int leftTrim;
 
   /// An event instrument on a snapshot: the snapshot's intensity, percent.
   final double snapshotIntensity;

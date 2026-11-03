@@ -295,7 +295,11 @@ class AudioEngine implements AudioRenderer {
         final next = _queue.first.$1 - position;
         if (next < n) n = next;
       }
-      final block = mixer.render(player.render(n), n);
+      final block = mixer.render(
+        player.render(n),
+        n,
+        inputs51: player.outputs51,
+      );
       out.setRange(done * 2, (done + n) * 2, block);
       done += n;
       position += n;

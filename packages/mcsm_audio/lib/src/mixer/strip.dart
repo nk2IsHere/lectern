@@ -5,8 +5,13 @@ import '../events/model.dart';
 import 'dsp.dart';
 import 'dsp_dynamics.dart';
 import 'dsp_effects.dart';
+import 'dsp_eq.dart';
 import 'dsp_filters.dart';
+import 'dsp_mix.dart';
 import 'dsp_reverb.dart';
+import 'surround.dart';
+
+part 'strip51.dart';
 
 /// A property's current value on a mixer object (a bus's volume, a send's
 /// level, an effect's parameter 1000 + n), or null for its stored value.
@@ -14,9 +19,16 @@ typedef PropertyValue = double? Function(String owner, int index);
 
 /// Where a strip's sends and sidechain taps deliver this block.
 abstract class StripSink {
-  /// [buf] (stereo; [mono] when dual-mono) × the send level, into the return
-  /// bus [returnBus] (its path, when known, is [returnPath]).
-  void send(String returnBus, String? returnPath, Float32List buf, bool mono);
+  /// [buf] (stereo; [mono] when dual-mono; 5.1 when [channels] is 6) × the
+  /// send level, into the return bus [returnBus] (its path, when known, is
+  /// [returnPath]).
+  void send(
+    String returnBus,
+    String? returnPath,
+    Float32List buf,
+    bool mono, {
+    int channels = 2,
+  });
 
   /// A sidechain tap feeding the compressors [targets] (effect GUIDs).
   void sidechain(List<String> targets, Float32List buf);
@@ -29,9 +41,16 @@ const upmixGain = math.sqrt1_2;
 /// A bus: input sum, effect chain (pre-fader effects, the fader, post-fader
 /// effects; sends and sidechain taps where they sit), output. Buffers are
 /// stereo; a mono bus (inputChannelLayout 2) holds its signal dual-mono.
+///
+/// S2's 5.1 buses (inputChannelLayout 6) and strips after a surround PAN
+/// run in 5.1 instead (strip51.dart); S1 has neither.
 class BusStrip {
-  BusStrip(this.def, {void Function(String)? problem})
-    : mono = def.inputChannelLayout == 2 {
+  /// [format] (1 mono, 2 stereo, 6 5.1) overrides the bus's layout: an S2
+  /// event strip runs in its sources' widest format (EventInstance).
+  BusStrip(this.def, {void Function(String)? problem, int? format})
+    : mono = format == null ? def.inputChannelLayout == 2 : format == 1,
+      _wide = format == null ? def.inputChannelLayout == 6 : format == 6,
+      _problem = problem {
     final pre = <_Stage>[], post = <_Stage>[];
     for (final fx in def.effects) {
       if (fx['bypass'] == true) continue;
@@ -40,6 +59,9 @@ class BusStrip {
       (fx['prefader'] == true ? pre : post).add(stage);
     }
     _stages = [...pre, _Fader(), ...post];
+    _surround = _stages.indexWhere(
+      (s) => s is _Effect && s.dsp is Pan && (s.dsp as Pan).surround,
+    );
   }
 
   final BusDef def;
@@ -48,6 +70,24 @@ class BusStrip {
   final bool mono;
   late final List<_Stage> _stages;
   Float32List input = Float32List(0), output = Float32List(0);
+
+  /// The 5.1 input sum (5.1 sources and buses), beside the stereo [input]
+  /// sources write into, on a strip that runs in 5.1.
+  Float32List input51 = Float32List(0);
+
+  /// The strip runs in 5.1: a 5.1 bus, or a strip a 5.1 signal reached
+  /// (an event's master track under surround-panned tracks).
+  bool _wide;
+  int _surround = -1;
+  final void Function(String)? _problem;
+
+  /// Runs this strip in 5.1 from the start: a strip whose inputs include a
+  /// 5.1 signal (an event's master track under surround-panned tracks).
+  void widen() => _wide = true;
+
+  /// The output's channels: 6 on a strip that runs in 5.1 or ends in 5.1
+  /// after a surround PAN, else 2.
+  int get outputChannels => _wide || _surround >= 0 ? 6 : 2;
 
   /// The block's output is mono (dual-mono).
   bool outputMono = false;
@@ -88,15 +128,22 @@ class BusStrip {
   void begin(int frames) {
     if (input.length != frames * 2) {
       input = Float32List(frames * 2);
-      output = Float32List(frames * 2);
+      output = Float32List(frames * outputChannels);
     } else {
       input.fillRange(0, input.length, 0);
     }
+    if (_wide) _begin51(frames);
   }
 
-  /// Adds [buf] (stereo; dual-mono when [srcMono]) into the input, with the
-  /// format rule: mono into stereo upmixes, stereo into mono downmixes.
-  void add(Float32List buf, int frames, {bool srcMono = false}) {
+  /// Adds [buf] (stereo; dual-mono when [srcMono]; 5.1 when [srcCh] is 6)
+  /// into the input, with the format rule: mono into stereo upmixes, stereo
+  /// into mono downmixes, 5.1 into stereo downmixes as FMOD's output does
+  /// [I: for a bus], and 5.1 makes a stereo strip run in 5.1.
+  void add(Float32List buf, int frames, {bool srcMono = false, int srcCh = 2}) {
+    if (srcCh == 6) {
+      _add51(buf, frames);
+      return;
+    }
     if (srcMono == mono) {
       for (var i = 0; i < frames * 2; i++) {
         input[i] += buf[i];
@@ -137,6 +184,10 @@ class BusStrip {
   /// Runs the chain over this block's input into [output]. A silent input
   /// whose last output had died away (< 1e-7, so tails finish) skips it.
   void process(int frames, PropertyValue prop, StripSink sink) {
+    if (outputChannels == 6) {
+      _process51(frames, prop, sink);
+      return;
+    }
     var inPeak = 0.0;
     for (var i = 0; i < frames * 2; i++) {
       final a = input[i].abs();
@@ -259,6 +310,8 @@ Dsp? createDsp(Map<String, Object?> fx) {
       22 => Tremolo(),
       27 => Pan(),
       28 => ThreeEq(),
+      33 => ChannelMix(),
+      36 => MultibandEq(),
       _ => null,
     },
     'plugin' when '${fx['plugin']} ${fx['name']}'.contains('Tremolo') =>
@@ -282,6 +335,7 @@ Dsp? createDsp(Map<String, Object?> fx) {
         }
     }
   }
+  dsp.start();
   return dsp;
 }
 

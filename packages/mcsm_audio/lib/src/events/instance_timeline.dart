@@ -179,13 +179,15 @@ extension _EventTimeline on EventInstance {
       // The waveform repeats to fill its box (a 3 s loop on a 10.2 s box
       // plays on without a gap) [O: FMOD 1.06, `SFX_Waterfall` plays
       // continuously, `SFX_metal_move_1` repeats its 0.41 s sound over its
-      // 1.41 s box; loop_count is 0 on both].
+      // 1.41 s box; loop_count is 0 on both], unless the bank plays it once
+      // (EventBank.fills).
       final len = s.reader.source.frames;
       var pos = (lo - p.start) * s.rate + s.seek;
       var done = 0;
       while (done < n) {
         var m = n - done;
         if (len > 0) {
+          if (pos >= len && !s.fill) break;
           if (pos >= len) pos %= len;
           final fit = ((len - pos) / s.rate).ceil();
           if (fit < m) m = fit;
@@ -210,7 +212,19 @@ extension _EventTimeline on EventInstance {
   }
 
   _Locked? _lock(Placement p) {
-    final inst = p.instrument;
+    var inst = p.instrument;
+    var volume = 0.0, pitch = 0.0;
+    if (inst.kind == 'multi') {
+      // A timelocked multi (S2) picks an entry each time its box is
+      // entered and plays it as a timelocked single, with the multi's
+      // volume and pitch on top [O: FMOD 1.09, `vo aaron wolf puppy dog bark
+      // Multi`: another entry per seed, cut at its box end].
+      volume = inst.volume + _modulation(inst, 0);
+      pitch = inst.pitch + _modulation(inst, 1);
+      final e = _pick(inst);
+      if (e == null) return null;
+      inst = e;
+    }
     if (inst.kind != 'single') {
       player.problem('unsupported timelocked ${inst.kind} in ${def.path}');
       return null;
@@ -219,15 +233,17 @@ extension _EventTimeline on EventInstance {
     if (w == null) return null;
     final src = player.sample(bank, w);
     if (src == null) return null;
-    final pitch = inst.pitch + _modulation(inst, 1);
-    final volume = _automated(inst.property(0)) ?? inst.volume;
+    pitch += inst.pitch + _modulation(inst, 1);
+    volume += _automated(inst.property(0)) ?? inst.volume;
     final gain = dbToGain(volume + _modulation(inst, 0));
     return _Locked(
       SourceReader(src),
-      _strips[inst.outputBus] ?? _master,
+      _strips[inst.outputBus] ?? _strips[p.instrument.outputBus] ?? _master,
       src.sampleRate / timelineRate * libm.dpow(2, pitch / 12),
       gain,
-      EventInstance._seekFrames(src, _startOffset(inst)),
+      EventInstance._seekFrames(src, _startOffset(inst)) +
+          inst.leftTrim * src.sampleRate / timelineRate,
+      fill: bank.fills(p.instrument),
     );
   }
 }

@@ -123,12 +123,20 @@ class EventPlayer {
   /// cache keeps what is still wanted; playing instances keep their own).
   void forgetSamples() => _samples.clear();
 
+  /// The last [render]'s 5.1 outputs (S2 events whose output is 5.1),
+  /// summed per output bus path.
+  final outputs51 = <String, Float32List>{};
+
   /// Renders [frames] of every live instance, summed per output bus path
-  /// (stereo, interleaved); finished instances are dropped.
+  /// (stereo, interleaved; 5.1 ones in [outputs51]); finished instances are
+  /// dropped.
   Map<String, Float32List> render(int frames) {
     final out = <String, Float32List>{};
+    outputs51.clear();
     for (final i in [...instances]) {
-      final buf = out.putIfAbsent(i.outputPath, () => Float32List(frames * 2));
+      final buf = i.outputChannels == 6
+          ? outputs51.putIfAbsent(i.outputPath, () => Float32List(frames * 6))
+          : out.putIfAbsent(i.outputPath, () => Float32List(frames * 2));
       i.render(buf, frames);
       for (final MapEntry(:key, :value) in i.sendOutputs.entries) {
         final o = out.putIfAbsent(key, () => Float32List(frames * 2));

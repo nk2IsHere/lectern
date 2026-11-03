@@ -5,6 +5,7 @@ import '../engine/libm.dart' as libm;
 import 'biquad.dart';
 import 'dsp.dart';
 import 'spatial.dart';
+import 'surround.dart';
 
 /// FMOD_DSP_TYPE_LOWPASS (3): cutoff Hz (0), resonance (1). A 4th-order
 /// Butterworth: two RBJ biquads, each Q × resonance (O: exact to 16-bit).
@@ -22,6 +23,10 @@ class Lowpass extends Dsp {
       _s[k].lowpass(params[0], butterworth4[k] * params[1]);
     }
   }
+
+  @override
+  bool process51(Float32List buf, int frames) =>
+      processPairs51(buf, frames, Lowpass.new);
 
   @override
   bool process(Float32List buf, int frames, {bool mono = false}) {
@@ -65,6 +70,10 @@ class ThreeEq extends Dsp {
   }
 
   @override
+  bool process51(Float32List buf, int frames) =>
+      processPairs51(buf, frames, ThreeEq.new);
+
+  @override
   bool process(Float32List buf, int frames, {bool mono = false}) {
     final gl = dbGain(params[0]),
         gm = dbGain(params[1]),
@@ -102,6 +111,65 @@ class Pan extends Dsp {
   /// The source's direction (degrees, 0 ahead, +90 right) and distance.
   double azimuth = 0, distance = 0;
   final _g = Float64List(4);
+
+  /// Surround mode with a 5.1 target ("Output Speaker" 6, as S2's events
+  /// set it): the output is 5.1 ([toSurround]).
+  bool get surround => params[0].round() == 2 && params[20].round() == 6;
+
+  final _l = Float64List(6), _r = Float64List(6);
+
+  /// [frames] of [src] (stereo, or mono held dual-mono) panned onto 5.1
+  /// into [dst] (six channels) by FMOD 1.09's surround panner ([Surround]):
+  /// a mono source by direction (2) and extent (3), a stereo one by its
+  /// stereo mode (6: 0 distributed with rotation 4, 1 discrete at axis 8 ∓
+  /// separation 7 / 2). The LFE level (5) applies to a source without an
+  /// LFE only with the LFE upmix (18) on [traced: formats/telltale/fmod-runtime.md "FMOD 1.09 (S2)"]. With a 3D pan
+  /// blend (17) the event's direction and the distance's extent and
+  /// attenuation pan a share of it [I: S2 has one such panner].
+  void toSurround(Float32List src, bool mono, Float32List dst, int frames) {
+    final l = _l..fillRange(0, 6, 0), r = _r..fillRange(0, 6, 0);
+    final lfe = params[18] >= 0.5 ? dbGain(params[5]) : 0.0;
+    final blend = params[17].clamp(0.0, 1.0).toDouble();
+    void pan(double dir, double extent, double gain) {
+      if (gain <= 0) return;
+      if (mono) {
+        Surround.mono(dir, extent, gain, lfe, l);
+      } else if (params[6].round() == 1 && blend < 1) {
+        Surround.stereoDiscrete(params[8], params[7], gain, lfe, l, r);
+      } else {
+        Surround.stereoDistributed(dir, extent, params[4], gain, lfe, l, r);
+      }
+    }
+
+    pan(params[2], params[3], 1 - blend);
+    if (blend > 0) {
+      final att = Spatial.attenuation(
+        params[11].round(),
+        distance,
+        params[12],
+        params[13],
+      );
+      final e = Spatial.extent(
+        params[14].round(),
+        distance,
+        params[12],
+        params[15],
+        params[16],
+      );
+      pan(azimuth, e, att * blend);
+    }
+    for (var i = 0; i < frames; i++) {
+      final x = src[i * 2], y = mono ? 0.0 : src[i * 2 + 1];
+      for (var c = 0; c < 6; c++) {
+        dst[i * 6 + c] = l[c] * x + r[c] * y;
+      }
+    }
+  }
+
+  /// A 5.1 input (an S2 bus's panner, at its defaults) passes unchanged
+  /// [O: c51_pan_bus].
+  @override
+  bool process51(Float32List buf, int frames) => true;
 
   @override
   bool process(Float32List buf, int frames, {bool mono = false}) {

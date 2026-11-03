@@ -20,6 +20,10 @@ class Highpass extends Dsp {
   void _update() => _s.highpass(params[0], math.max(params[1], 0.01));
 
   @override
+  bool process51(Float32List buf, int frames) =>
+      processPairs51(buf, frames, Highpass.new);
+
+  @override
   bool process(Float32List buf, int frames, {bool mono = false}) {
     for (var i = 0; i < frames * 2; i++) {
       buf[i] = _s.tick(i & 1, buf[i]);
@@ -44,6 +48,10 @@ class ParamEq extends Dsp {
   void _update() => _s.peaking(params[0], params[1], params[2]);
 
   @override
+  bool process51(Float32List buf, int frames) =>
+      processPairs51(buf, frames, ParamEq.new);
+
+  @override
   bool process(Float32List buf, int frames, {bool mono = false}) {
     if (params[2] == 0) return mono;
     for (var i = 0; i < frames * 2; i++) {
@@ -58,6 +66,10 @@ class ParamEq extends Dsp {
 /// matches to 16-bit at levels 0, 0.225 and 0.5).
 class Distortion extends Dsp {
   Distortion() : super([0.5]);
+
+  @override
+  bool process51(Float32List buf, int frames) =>
+      processPairs51(buf, frames, Distortion.new);
 
   @override
   bool process(Float32List buf, int frames, {bool mono = false}) {
@@ -130,6 +142,10 @@ class Echo extends Dsp {
 
   @override
   void idle(int frames) => _quiet += frames;
+
+  @override
+  bool process51(Float32List buf, int frames) =>
+      processPairs51(buf, frames, Echo.new);
 
   @override
   bool process(Float32List buf, int frames, {bool mono = false}) {

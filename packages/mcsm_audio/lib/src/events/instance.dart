@@ -53,7 +53,11 @@ class EventInstance implements StripSink {
       _paramByName[p.name.toLowerCase()] = p;
     }
     for (final b in [...def.tracks, ...def.returns, def.masterTrack]) {
-      _strips[b.guid] = BusStrip(b, problem: player.problem);
+      _strips[b.guid] = BusStrip(
+        b,
+        problem: player.problem,
+        format: b.inputChannelLayout == 6 ? _sourceFormat(b) : null,
+      );
     }
     _master = _strips[def.masterTrack.guid]!;
     if (def.inputBus case final ib?) {
@@ -64,6 +68,12 @@ class EventInstance implements StripSink {
       for (final b in def.returns) _strips[b.guid]!,
       _master,
     ];
+    // A strip fed a 5.1 signal runs in 5.1 from the start (S2).
+    for (final st in _order) {
+      if (identical(st, _master) || st.outputChannels != 6) continue;
+      (_strips[st.def.output] ?? _master).widen();
+    }
+    if (_master.outputChannels == 6) _inputBus?.widen();
     for (final b in [
       ...def.tracks,
       ...def.returns,
@@ -408,16 +418,27 @@ class EventInstance implements StripSink {
       st.process(frames, _prop, this);
       if (identical(st, _master)) break;
       final to = _strips[st.def.output] ?? _master;
-      to.add(st.output, frames, srcMono: st.outputMono);
+      to.add(
+        st.output,
+        frames,
+        srcMono: st.outputMono,
+        srcCh: st.outputChannels,
+      );
     }
     var last = _master;
     if (_inputBus case final ib?) {
-      ib.add(_master.output, frames, srcMono: _master.outputMono);
+      ib.add(
+        _master.output,
+        frames,
+        srcMono: _master.outputMono,
+        srcCh: _master.outputChannels,
+      );
       ib.process(frames, _prop, this);
       last = ib;
     }
     final m = last.output;
     final up = last.outputMono ? upmixGain : 1.0;
+    final ch = last.outputChannels;
     _age += frames / timelineRate;
     for (var i = 0; i < frames; i++) {
       var k = up;
@@ -425,8 +446,9 @@ class EventInstance implements StripSink {
         final left = _declick - _stopAt - i;
         k *= left <= 0 ? 0 : (left >= _declick ? 1 : left / _declick);
       }
-      out[i * 2] += m[i * 2] * k;
-      out[i * 2 + 1] += m[i * 2 + 1] * k;
+      for (var c = 0; c < ch; c++) {
+        out[i * ch + c] += m[i * ch + c] * k;
+      }
     }
     if (_stopping) {
       _stopAt += frames;
@@ -449,12 +471,69 @@ class EventInstance implements StripSink {
     }
   }
 
+  /// The widest format of what feeds event strip [b] (1 mono, 2 stereo, 6
+  /// 5.1): its instruments' waveforms and the strips under it. An S2 event
+  /// strip whose layout is 5.1 runs in that format, so a mono source keeps
+  /// to mono up to the strip's surround PAN [O: `sfx_idle_chicken_multi_1_3d`:
+  /// mono spawns on 5.1-layout tracks come out of the tracks' surround PANs
+  /// on all five speakers alike, as a mono input to them does].
+  int _sourceFormat(BusDef b) {
+    var f = 1;
+    void inst(InstrumentDef i, String? via) {
+      final bus = i.outputBus ?? via ?? def.masterTrack.guid;
+      if (bus != b.guid) return;
+      final w = i.waveform;
+      if (w != null && w.channels > f) f = w.channels >= 6 ? 6 : 2;
+      for (final (_, e) in i.entries) {
+        inst(e, bus);
+      }
+      if (i.kind == 'event' && i.nested != null) f = math.max(f, 2);
+    }
+
+    for (final p in def.timeline.placements) {
+      inst(p.instrument, null);
+    }
+    for (final pa in def.parameters) {
+      for (final sp in pa.instruments) {
+        inst(sp.instrument, null);
+      }
+    }
+    for (final t in [...def.tracks, ...def.returns]) {
+      if (t.output != b.guid) continue;
+      final pans = t.effects.any(
+        (fx) =>
+            fx['dspType'] == 27 &&
+            ((fx['parameters'] as List?)?.length ?? 0) > 20 &&
+            ((fx['parameters'] as List)[0] as Map)['value'] == 2 &&
+            ((fx['parameters'] as List)[20] as Map)['value'] == 6,
+      );
+      final g = pans ? 6 : (t.inputChannelLayout == 6 ? _sourceFormat(t) : 2);
+      if (g > f) f = g;
+    }
+    return f;
+  }
+
+  /// The output's channels: 6 for an event whose output is 5.1 (S2).
+  int get outputChannels => (_inputBus ?? _master).outputChannels;
+
   @override
-  void send(String returnBus, String? returnPath, Float32List buf, bool mono) {
+  void send(
+    String returnBus,
+    String? returnPath,
+    Float32List buf,
+    bool mono, {
+    int channels = 2,
+  }) {
     final local = _strips[returnBus];
     if (local != null) {
-      local.add(buf, buf.length ~/ 2, srcMono: mono);
+      local.add(buf, buf.length ~/ channels, srcMono: mono, srcCh: channels);
       return;
+    }
+    if (channels == 6) {
+      // Sends out of an event leave it in stereo [I: no S2 event sends
+      // after a surround PAN].
+      buf = downmix51(buf, buf.length ~/ 6);
+      mono = false;
     }
     final key = returnPath ?? returnBus;
     final o = sendOutputs.putIfAbsent(key, () => Float32List(buf.length));

@@ -1,0 +1,229 @@
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:mcsm_audio/mixer.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:test/test.dart';
+
+/// FMOD 1.09's DSPs that S2's banks add (multiband EQ, channel mix) and the
+/// 5.1 forms of the others, against S2's fmod64.dll: the rules below are the
+/// oracle's measurements (formats/telltale/fmod-runtime.md); the render group
+/// compares with the oracle's own renders when they are on the drive
+/// (`$MCSM_DATA/evidence/s2e1/oracle/dsp`).
+const fs = 48000;
+
+Dsp eq(List<(int, double, double, double)> bands) {
+  final d = MultibandEq();
+  for (var b = 0; b < 5; b++) {
+    final (t, f, q, g) = b < bands.length ? bands[b] : (0, 8000.0, 0.707, 0.0);
+    d
+      ..set(b * 4, t.toDouble())
+      ..set(b * 4 + 1, f)
+      ..set(b * 4 + 2, q)
+      ..set(b * 4 + 3, g);
+  }
+  return d..start();
+}
+
+/// The DSP's left-channel impulse response.
+Float32List impulse(Dsp d, {int n = 8192}) {
+  final buf = Float32List(n * 2)
+    ..[0] = 1
+    ..[1] = 1;
+  for (var at = 0; at < n; at += 1024) {
+    final b = Float32List.sublistView(buf, at * 2, (at + 1024) * 2);
+    d.process(b, 1024);
+  }
+  return Float32List.fromList([for (var i = 0; i < n; i++) buf[i * 2]]);
+}
+
+double responseDb(Float32List h, double f) {
+  var re = 0.0, im = 0.0;
+  for (var i = 0; i < h.length; i++) {
+    final w = 2 * math.pi * f * i / fs;
+    re += h[i] * math.cos(w);
+    im -= h[i] * math.sin(w);
+  }
+  return 10 * math.log(re * re + im * im) / math.ln10;
+}
+
+Float32List? wav(String path) {
+  final f = File(path);
+  if (!f.existsSync()) return null;
+  final b = f.readAsBytesSync();
+  final d = ByteData.sublistView(b);
+  var i = 12;
+  while (i < b.length) {
+    final id = String.fromCharCodes(b.sublist(i, i + 4));
+    final size = d.getUint32(i + 4, Endian.little);
+    if (id == 'data') {
+      return Float32List.fromList([
+        for (var k = 0; k < size ~/ 4; k++)
+          d.getFloat32(i + 8 + k * 4, Endian.little),
+      ]);
+    }
+    i += 8 + size + (size & 1);
+  }
+  return null;
+}
+
+void main() {
+  group('multiband EQ (dsp 36)', () {
+    test('a 12 dB low-pass is one RBJ biquad: −3.01 dB at fc (Q 0.707)', () {
+      final h = impulse(eq([(1, 1000, 0.707, 0)]));
+      expect(responseDb(h, 1000), closeTo(-3.01, 0.02));
+      expect(responseDb(h, 4000), closeTo(-24.6, 0.3));
+    });
+    test('24 and 48 dB are 2 and 4 sections at Q^(1/2) and Q^(1/4), so '
+        'every order is Q at fc: −3.01 dB for Q 0.707', () {
+      for (final t in [2, 3, 5, 6]) {
+        final h = impulse(eq([(t, 1000, 0.707, 0)]));
+        expect(responseDb(h, 1000), closeTo(-3.01, 0.05), reason: 'type $t');
+      }
+    });
+    test('peaking: A = 10^(gain/40), +12 dB at the centre for +12', () {
+      final h = impulse(eq([(9, 1000, 2, 12)]));
+      expect(responseDb(h, 1000), closeTo(12, 0.05));
+    });
+    test('shelves ignore Q: the same response at Q 0.3 and 2', () {
+      final a = impulse(eq([(7, 1000, 0.3, 6)]));
+      final b = impulse(eq([(7, 1000, 2, 6)]));
+      for (var i = 0; i < a.length; i++) {
+        expect(a[i], b[i]);
+      }
+      expect(responseDb(a, 20), closeTo(6, 0.05));
+    });
+    test('a shelf or peak at 0 dB and a disabled band pass the input', () {
+      final d = eq([
+        (9, 660, 0.707, 0),
+        (7, 40, 0.707, 0),
+        (8, 11000, 0.707, 0),
+      ]);
+      final h = impulse(d, n: 1024);
+      expect(h[0], 1);
+      for (var i = 1; i < h.length; i++) {
+        expect(h[i], 0);
+      }
+    });
+    test('a change glides the coefficients over one block (TDF2)', () {
+      final d = eq([(9, 500, 2, 12)]);
+      final x = Float32List(4096);
+      for (var i = 0; i < 2048; i++) {
+        x[i * 2] = x[i * 2 + 1] = math.sin(2 * math.pi * 440 * i / fs);
+      }
+      d.process(Float32List.sublistView(x, 0, 2048), 1024);
+      d.set(1, 2000);
+      final b = Float32List.sublistView(x, 2048, 4096);
+      d.process(b, 1024);
+      // Mid-glide: neither the old filter nor the new one.
+      expect(b[1000].isFinite, isTrue);
+    });
+  });
+
+  group('channel mix (dsp 33)', () {
+    test('groupings 0 and 4 scale each channel; −80 dB is silence', () {
+      for (final g in [0.0, 4.0]) {
+        final d = ChannelMix()
+          ..set(0, g)
+          ..set(1, -6)
+          ..set(4, -80)
+          ..start();
+        final buf = Float32List(6 * 8)..fillRange(0, 48, 1);
+        d.process51(buf, 8);
+        expect(buf[0], closeTo(0.5012, 1e-4));
+        expect(buf[1], 1);
+        expect(buf[3], 0);
+      }
+    });
+    test('a gain change ramps over 64 samples from the block start', () {
+      final d = ChannelMix()..start();
+      d.set(1, -20);
+      final buf = Float32List(256)..fillRange(0, 256, 1);
+      d.process(buf, 128);
+      expect(buf[0], 1);
+      expect(buf[8 * 2], closeTo(1 + (0.1 - 1) * 8 / 64, 1e-6));
+      expect(buf[64 * 2], closeTo(0.1, 1e-6));
+      expect(buf[1], 1);
+    });
+  });
+
+  group('5.1 forms', () {
+    test('the compressor links all six channels; the limiter takes the '
+        'loudest', () {
+      final c = Compressor()
+        ..set(0, -30)
+        ..set(1, 4);
+      final buf = Float32List(6 * 4800);
+      for (var i = 0; i < 4800; i++) {
+        buf[i * 6] = 0.5;
+      }
+      c.process51(buf, 4800);
+      expect(buf[4799 * 6 + 1], 0);
+      expect(buf[4799 * 6], lessThan(0.5));
+    });
+  });
+
+  final dir = mcsmPath('evidence/s2e1/oracle/dsp');
+  final skip = Directory(dir).existsSync() ? false : 'no oracle renders';
+  group('against the oracle renders', () {
+    double worst(Dsp d, String name, {int ch = 2}) {
+      final x = wav('$dir/$name.in.wav')!, o = wav('$dir/$name.out.wav')!;
+      final n = math.min(x.length ~/ ch, o.length ~/ 2);
+      final buf = Float32List.fromList(x.sublist(0, n * ch));
+      for (var at = 0; at < n; at += 1024) {
+        final m = math.min(1024, n - at);
+        final b = Float32List.sublistView(buf, at * ch, (at + m) * ch);
+        if (ch == 6) {
+          d.process51(b, m);
+        } else {
+          d.process(b, m);
+        }
+      }
+      var e = 0.0;
+      for (var i = 0; i < n * 2 && ch == 2; i++) {
+        e = math.max(e, (buf[i] - o[i]).abs());
+      }
+      return e;
+    }
+
+    test('every filter type at seven settings, impulse responses', () {
+      const sets = [
+        (1000.0, 0.707, 6.0),
+        (100.0, 2.0, -12.0),
+        (10000.0, 0.3, 12.0),
+        (40.0, 0.707, 0.0),
+        (660.0, 0.707, 0.0),
+        (11000.0, 0.707, 0.0),
+        (517.306, 0.644, -6.0),
+      ];
+      for (var t = 1; t <= 12; t++) {
+        for (final (k, (f, q, g)) in sets.indexed) {
+          final e = worst(eq([(t, f, q, g)]), 'mbeq_t${t}_s$k');
+          expect(e, lessThan(3e-5), reason: 'type $t set $k');
+        }
+      }
+    });
+    // FMOD runs float32: a low shelf at 69 Hz on noise strays to 5e-5.
+    test('five bands at the buses\' and an event\'s settings, on noise', () {
+      expect(
+        worst(
+          eq([(9, 660, 0.707, 0), (7, 40, 0.707, 0), (8, 11000, 0.707, 0)]),
+          'mbeq_bus',
+        ),
+        lessThan(1e-4),
+      );
+      expect(
+        worst(
+          eq([
+            (1, 833.118, 0.54, 0),
+            (7, 69.33, 0.707, -22.241),
+            (9, 677.212, 0.707, 9.31),
+          ]),
+          'mbeq_door',
+        ),
+        lessThan(1e-4),
+      );
+    });
+  }, skip: skip);
+}

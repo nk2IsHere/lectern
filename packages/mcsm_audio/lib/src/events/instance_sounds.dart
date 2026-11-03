@@ -10,10 +10,20 @@ part of 'instance.dart';
 }
 
 class _Locked {
-  _Locked(this.reader, this.bus, this.rate, this.gain, this.seek);
+  _Locked(
+    this.reader,
+    this.bus,
+    this.rate,
+    this.gain,
+    this.seek, {
+    required this.fill,
+  });
   final SourceReader reader;
   final BusStrip bus;
   final double rate, gain;
+
+  /// The waveform repeats to fill its box (EventBank.fills).
+  final bool fill;
 
   /// The start offset in source frames (property 9).
   final double seek;
@@ -233,6 +243,16 @@ class _Nested extends _Sound {
     } else {
       _buf.fillRange(0, _buf.length, 0);
     }
+    if (event.outputChannels == 6) {
+      // A 5.1 nested event (S2) goes in through the strip's 5.1 rule.
+      final b = Float32List(frames * 6);
+      final o = Float32List(n * 6);
+      event.render(o, n);
+      b.setRange(at * 6, frames * 6, o);
+      bus.add(b, frames, srcCh: 6);
+      _sends(i, frames, at);
+      return !event.isDone;
+    }
     event.render(_buf, n);
     final input = bus.input;
     if (bus.mono) {
@@ -246,13 +266,18 @@ class _Nested extends _Sound {
         input[at * 2 + f] += _buf[f];
       }
     }
+    _sends(i, frames, at);
+    return !event.isDone;
+  }
+
+  /// The nested event's sends to mixer returns, into the parent's.
+  void _sends(EventInstance i, int frames, int at) {
     for (final MapEntry(:key, :value) in event.sendOutputs.entries) {
       final o = i.sendOutputs.putIfAbsent(key, () => Float32List(frames * 2));
       for (var f = 0; f < value.length; f++) {
         o[at * 2 + f] += value[f];
       }
     }
-    return !event.isDone;
   }
 }
 
@@ -473,27 +498,29 @@ class _Pitched {
     final need = (_pos + (frames - 1) * ratio).floor() + 2;
     if (need > _count) {
       final n = need - _count;
-      final main = Float32List(n * 2);
+      final main = Float32List(n * e.outputChannels);
       e._renderRaw(main, n);
-      _append('', main, n);
+      _append('', main, n, e.outputChannels);
       for (final MapEntry(:key, :value) in e.sendOutputs.entries) {
-        _append(key, value, n);
+        _append(key, value, n, 2);
       }
       for (final k in _held.keys) {
         // Outputs this block didn't reach hold silence.
-        if (_held[k]!.length < (_count + n) * 2) _append(k, null, n);
+        final ch = k.isEmpty ? e.outputChannels : 2;
+        if (_held[k]!.length < (_count + n) * ch) _append(k, null, n, ch);
       }
       _count += n;
     }
     final sends = <String, Float32List>{};
     for (final MapEntry(:key, :value) in _held.entries) {
       final o = key.isEmpty ? out : (sends[key] = Float32List(frames * 2));
+      final ch = key.isEmpty ? e.outputChannels : 2;
       var p = _pos;
       for (var f = 0; f < frames; f++) {
         final k = p.floor(), fr = p - k;
-        for (var c = 0; c < 2; c++) {
-          final a = value[k * 2 + c], b = value[(k + 1) * 2 + c];
-          o[f * 2 + c] += a + (b - a) * fr;
+        for (var c = 0; c < ch; c++) {
+          final a = value[k * ch + c], b = value[(k + 1) * ch + c];
+          o[f * ch + c] += a + (b - a) * fr;
         }
         p += ratio;
       }
@@ -504,19 +531,19 @@ class _Pitched {
     final end = _pos + frames * ratio;
     final drop = math.min(end.floor(), _count);
     for (final k in _held.keys) {
-      final v = _held[k]!;
+      final v = _held[k]!, ch = k.isEmpty ? e.outputChannels : 2;
       _held[k] = Float32List.sublistView(
-        Float32List.fromList(v.sublist(drop * 2, _count * 2)),
+        Float32List.fromList(v.sublist(drop * ch, _count * ch)),
       );
     }
     _count -= drop;
     _pos = end - drop;
   }
 
-  void _append(String key, Float32List? data, int n) {
-    final old = _held[key] ?? Float32List(_count * 2);
-    final v = Float32List(old.length + n * 2)..setAll(0, old);
-    if (data != null) v.setRange(old.length, old.length + n * 2, data);
+  void _append(String key, Float32List? data, int n, [int ch = 2]) {
+    final old = _held[key] ?? Float32List(_count * ch);
+    final v = Float32List(old.length + n * ch)..setAll(0, old);
+    if (data != null) v.setRange(old.length, old.length + n * ch, data);
     _held[key] = v;
   }
 }

@@ -153,6 +153,16 @@ class SfxReverb extends Dsp {
 
   double _delayed(int samples) => _pre[(_prePos - samples) & (_pre.length - 1)];
 
+  /// On a 5.1 bus (S2's `bus:/Reverb`) only the silent setting is known:
+  /// wet and dry both at −80 dB, as the bus stores them, give silence; any
+  /// other setting is reported and passes the input [I].
+  @override
+  bool process51(Float32List buf, int frames) {
+    if (params[11] > -80 || params[12] > -80) return false;
+    buf.fillRange(0, frames * 6, 0);
+    return true;
+  }
+
   @override
   bool process(Float32List buf, int frames, {bool mono = false}) {
     final wet = dbGain(params[11]), dry = dbGain(params[12]);

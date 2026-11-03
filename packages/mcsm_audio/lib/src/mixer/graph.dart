@@ -114,8 +114,14 @@ class MixerGraph implements StripSink {
 
   List<SnapshotInstance> get snapshots => List.unmodifiable(_active);
 
-  /// [inputs] (stereo, by bus path) through the graph; the master's output.
-  Float32List render(Map<String, Float32List> inputs, int frames) {
+  /// [inputs] (stereo, by bus path) and [inputs51] (5.1) through the graph;
+  /// the master's output, stereo (a 5.1 master folded as FMOD's output does
+  /// on a stereo device).
+  Float32List render(
+    Map<String, Float32List> inputs,
+    int frames, {
+    Map<String, Float32List> inputs51 = const {},
+  }) {
     _active.removeWhere((s) => s.stopped);
     _active.sort((a, b) {
       final c = a.priority.compareTo(b.priority);
@@ -130,13 +136,24 @@ class MixerGraph implements StripSink {
       if (s == null) problem('no mixer bus $path (into the master)');
       (s ?? master)?.add(buf, frames);
     }
+    for (final MapEntry(key: path, value: buf) in inputs51.entries) {
+      final s = _byPath[path];
+      if (s == null) problem('no mixer bus $path (into the master)');
+      (s ?? master)?.add(buf, frames, srcCh: 6);
+    }
     for (final s in _order) {
       s.process(frames, _prop, this);
       final parent = _byGuid[s.def.output];
-      parent?.add(s.output, frames, srcMono: s.outputMono);
+      parent?.add(
+        s.output,
+        frames,
+        srcMono: s.outputMono,
+        srcCh: s.outputChannels,
+      );
     }
     final m = master;
     if (m == null) return Float32List(frames * 2);
+    if (m.outputChannels == 6) return downmix51(m.output, frames);
     if (m.outputMono) {
       for (var i = 0; i < frames * 2; i++) {
         m.output[i] *= upmixGain;
@@ -172,14 +189,20 @@ class MixerGraph implements StripSink {
       });
 
   @override
-  void send(String returnBus, String? returnPath, Float32List buf, bool mono) {
+  void send(
+    String returnBus,
+    String? returnPath,
+    Float32List buf,
+    bool mono, {
+    int channels = 2,
+  }) {
     final r =
         _byGuid[returnBus] ?? (returnPath == null ? null : _byPath[returnPath]);
     if (r == null) {
       problem('send to unknown return $returnBus');
       return;
     }
-    r.add(buf, buf.length ~/ 2, srcMono: mono);
+    r.add(buf, buf.length ~/ channels, srcMono: mono, srcCh: channels);
   }
 
   @override

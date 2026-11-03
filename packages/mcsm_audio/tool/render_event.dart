@@ -6,6 +6,8 @@
 /// usage: `dart run tool/render_event.dart slice out.wav seconds event`
 /// `[--param=name=value]... [--at=seconds:name=value]... [--stop-at=seconds]`
 /// `[--seed=n] [--cache=dir] [--snap=path] [--spatial=seconds:azimuth:distance]...`
+/// `[--also=event]...` (started first: a mix event)
+/// `[--voice=file]` (the programmer sound: an audio file, decoded with ffmpeg)
 library;
 
 import 'dart:io';
@@ -26,6 +28,26 @@ void main(List<String> args) {
       _opt(args, 'cache') ?? '${Directory.systemTemp.path}/mcsm-pcm-cache';
   Directory(cache).createSync(recursive: true);
   final audio = SliceAudio.load(slice);
+  PcmSource? decode(String src, int channels, int rate) {
+    final key = '$cache/${src.hashCode.toRadixString(16)}_$channels.f32';
+    if (!File(key).existsSync()) {
+      final r = Process.runSync('ffmpeg', [
+        '-v', 'error', '-y', '-i', src, '-f', 'f32le', //
+        '-ac', '$channels', '-ar', '$rate', key,
+      ]);
+      if (r.exitCode != 0) {
+        stderr.writeln('ffmpeg $src: ${r.stderr}');
+        return null;
+      }
+    }
+    final b = File(key).readAsBytesSync();
+    return MemoryPcmSource(
+      b.buffer.asFloat32List(b.offsetInBytes, b.lengthInBytes ~/ 4),
+      channels: channels,
+      sampleRate: rate,
+    );
+  }
+
   PcmSource? load(EventBank bank, WaveformDef w) {
     if (w.file == null || bank.dir == null) return null;
     final src = '${bank.dir}/${w.file}';
@@ -54,6 +76,7 @@ void main(List<String> args) {
     audio.banks,
     audio.mixer(log: stderr.writeln),
     load,
+    voices: (f) => decode(f, 1, 44100),
     seed: int.parse(_opt(args, 'seed') ?? '0'),
     log: stderr.writeln,
   );
@@ -61,7 +84,10 @@ void main(List<String> args) {
   for (final s in args.where((a) => a.startsWith('--snap='))) {
     engine.apply(StartSnapshot(id++, s.substring(7)));
   }
-  engine.apply(StartEvent(0, path));
+  for (final a in args.where((a) => a.startsWith('--also='))) {
+    engine.apply(StartEvent(id++, a.substring(7)));
+  }
+  engine.apply(StartEvent(0, path, voice: _opt(args, 'voice')));
   for (final p in args.where((a) => a.startsWith('--param='))) {
     final kv = p.substring(8).split('=');
     engine.apply(SetParameter(0, kv[0], double.parse(kv[1])));
