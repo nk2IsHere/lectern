@@ -26,3 +26,4 @@ export 'src/shader/dxbc_container.dart';
 export 'src/shader/dxbc_opcodes.dart';
 export 'src/shader/dxbc_program.dart';
 export 'src/shader/glsl_translator.dart';
+export 'src/shader/program_select.dart';

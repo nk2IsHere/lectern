@@ -15,9 +15,11 @@ mixin GlslAlu on GlslEmitter {
     final o = ins.operands;
     final sat = ins.saturate;
     switch (ins.op) {
+      // A move copies bits; its operand modifiers are float ones (sign
+      // flip, sign clear), as for every float instruction.
       case DxOp.mov:
-        if (sat) return _map(ins, 'f', (a) => a[0], sat: true);
-        return _map(ins, 'u', (a) => a[0]);
+        final t = sat || _modified(o[1]) ? 'f' : 'u';
+        return _map(ins, t, (a) => a[0], sat: sat);
       case DxOp.add:
         return _map(ins, 'f', (a) => '(${a[0]} + ${a[1]})', sat: sat);
       case DxOp.mul:
@@ -405,7 +407,7 @@ mixin GlslAlu on GlslEmitter {
     final [d, c, a, b] = ins.operands;
     final lanes = lanesOf(d);
     if (lanes.isEmpty) return;
-    final t = ins.saturate ? 'f' : 'u';
+    final t = ins.saturate || _modified(a) || _modified(b) ? 'f' : 'u';
     final n = lanes.length;
     final e = _select(
       read(c, lanes, 'u').code,
@@ -417,6 +419,13 @@ mixin GlslAlu on GlslEmitter {
     write(d, GExpr(e, t, n), sat: ins.saturate);
   }
 
+  static bool _modified(DxOperand o) => o.neg || o.abs;
+
+  /// [o]'s bits over [l], float modifiers applied.
+  String _bits(DxOperand o, List<int> l) => _modified(o)
+      ? GlslEmitter.convert(read(o, l, 'f').code, 'f', 'u', l.length)
+      : read(o, l, 'u').code;
+
   /// `swapc d0, d1, c, a, b`: d0 = c ? b : a, d1 = c ? a : b.
   void _swapc(DxInstruction ins) {
     final [d0, d1, c, a, b] = ins.operands;
@@ -426,8 +435,8 @@ mixin GlslAlu on GlslEmitter {
       final l = lanesOf(d0);
       return _select(
         read(c, l, 'u').code,
-        read(b, l, 'u').code,
-        read(a, l, 'u').code,
+        _bits(b, l),
+        _bits(a, l),
         l.length,
         'u',
       );
@@ -436,8 +445,8 @@ mixin GlslAlu on GlslEmitter {
       final l = lanesOf(d1);
       return _select(
         read(c, l, 'u').code,
-        read(a, l, 'u').code,
-        read(b, l, 'u').code,
+        _bits(a, l),
+        _bits(b, l),
         l.length,
         'u',
       );

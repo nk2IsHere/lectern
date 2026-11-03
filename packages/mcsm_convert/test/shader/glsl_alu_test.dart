@@ -22,6 +22,26 @@ void main() {
         'r0.xyzw = r1.wzyx;',
       );
     });
+    test('mov, movc and swapc negate as floats (a sign flip)', () {
+      expectLine(
+        one(DxOp.mov, [A.r(0, 'x'), A.rs(1, 'xyzw', true)]),
+        'r0.x = floatBitsToUint((-uintBitsToFloat(r1.x)));',
+      );
+      expectLine(
+        one(DxOp.movc, [A.r(0, 'x'), A.rs(1), A.rs(2, 'xyzw', true), A.rs(3)]),
+        'r0.x = floatBitsToUint(((r1.x != 0u) ? (-uintBitsToFloat(r2.x)) : uintBitsToFloat(r3.x)));',
+      );
+      expectLine(
+        one(DxOp.swapc, [
+          A.r(0, 'x'),
+          A.r(1, 'x'),
+          A.rs(1),
+          A.rs(2, 'xyzw', false, true),
+          A.rs(3),
+        ]),
+        'uint s0 = ((r1.x != 0u) ? r3.x : floatBitsToUint(abs(uintBitsToFloat(r2.x))));',
+      );
+    });
     test('mov_sat clamps as a float with NaN to 0', () {
       final g = one(DxOp.mov, [A.r(0, 'x'), A.rs(1)], sat: true);
       expectLine(g, 'r0.x = floatBitsToUint(dxSat(uintBitsToFloat(r1.x)));');
