@@ -5,7 +5,7 @@ edition = "2021"
 rust-version = "1.88"
 resolver = "3"
 publish = false
-description = "mcsm_enlighten's native library: Season 2's Enlighten real-time GI as Minecraft2.exe runs it — the .enl loader, input lighting, the irradiance solver and the bounce (docs/superpowers/specs/2026-11-02-s2h-enlighten-design.md)"
+description = "mcsm_enlighten's native library: Season 2's Enlighten real-time GI as Minecraft2.exe runs it — the .enl loader, input lighting, the irradiance solver, the bounce and the probes"
 
 [lib]
 name = "mcsm_enlighten"
@@ -17,8 +17,8 @@ crate-type = ["cdylib", "rlib"]
 wide = "0.7"
 # Optional worker threads within a system's solve (Scratch::with_threads).
 rayon = "1"
-# powf for light falloff exponents other than 1 and 2, the same bits on every
-# target (decision-portable-float); the version the mixer pins.
+# powf, acosf, atan2f and cosf with the same bits on every target; the
+# version the mixer pins.
 libm = { version = "=0.2.16", default-features = false }
 
 [profile.release]
@@ -37,5 +37,5 @@ opt-level = 3
 
 [lints.clippy]
 undocumented_unsafe_blocks = "deny"
-# clippy.toml: no platform maths and no mul_add (decision-portable-float).
+# clippy.toml: no platform maths and no mul_add, so every target rounds alike.
 disallowed_methods = "deny"
