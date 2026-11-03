@@ -23,6 +23,7 @@ import 'slice_season.dart';
 
 part 'slice_audio_out.dart';
 part 'slice_clips.dart';
+part 'slice_enlighten.dart';
 part 'slice_episode.dart';
 part 'slice_fscene_out.dart';
 part 'slice_input.dart';
@@ -178,6 +179,7 @@ class SliceRun {
       _textures();
       _fonts();
       _probes();
+      _enlighten();
       _skeletons();
       _rigs();
       _meshes();

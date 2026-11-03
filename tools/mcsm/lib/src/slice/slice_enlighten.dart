@@ -1,0 +1,86 @@
+part of 'slice_job.dart';
+
+extension _SliceEnlighten on SliceRun {
+  /// Each 3D scene's Enlighten data into `enlighten/<scene>/`
+  /// (formats/port/slice.md "Enlighten"): the exe loads `<scene stem>.enl`
+  /// when it opens a scene (the scene handle's name with its extension
+  /// replaced; formats/s2/enlighten.md "Where the data comes from"), so a
+  /// scene the boot has no such file for has no Enlighten. No scene names
+  /// its file, so the walk never reaches it; S1 has none. Blobs equal byte
+  /// for byte to one already written (the recap copies' visibility) point
+  /// to that file.
+  void _enlighten() {
+    final scenes = [if (ep == null) main else ...ep!.scenes];
+    final written = <({String path, Uint8List bytes})>[];
+    var any = false;
+    for (final sc in scenes) {
+      final enl = syms.nameOf(crc64OfName('${_stem(sc)}.enl'));
+      if (enl == null) continue;
+      any = true;
+      final stem = safeFileName(_stem(sc));
+      asset(enl, 'enlighten', () {
+        final s = enlightenSlice(need(enl).root as MetaObject);
+        final outputs = <String>['enlighten/$stem/manifest.json'];
+        final where = <String, String>{};
+        for (final b in s.blobs) {
+          final same = written
+              .where((w) => _sameBytes(w.bytes, b.bytes))
+              .firstOrNull;
+          if (same != null) {
+            where[b.name] = '../${same.path.substring('enlighten/'.length)}';
+            continue;
+          }
+          final path = 'enlighten/$stem/${b.name}';
+          write(path, b.bytes);
+          written.add((path: path, bytes: b.bytes));
+          outputs.add(path);
+          where[b.name] = b.name;
+        }
+        final m = s.manifest;
+        for (final sys in (m['systems'] as List).cast<Map<String, Object?>>()) {
+          final files = (sys['files'] as Map).cast<String, String>();
+          sys['files'] = {
+            for (final MapEntry(:key, :value) in files.entries)
+              key: where[value],
+          };
+        }
+        for (final p in (m['probeSets'] as List).cast<Map<String, Object?>>()) {
+          p['file'] = where[p['file']];
+        }
+        write(
+          'enlighten/$stem/manifest.json',
+          utf8.encode(
+            jsonText({
+              'source': enl,
+              'scene': sc,
+              'basis': const {
+                'solve': '../basis_solve.bin',
+                'probe': '../basis_probe.bin',
+              },
+              ...m,
+            }),
+          ),
+        );
+        return outputs;
+      });
+    }
+    if (!any) return;
+    asset(inst.profile.exeName, 'enlighten basis', () {
+      final exe =
+          exeBytes ??
+          (throw TelltaleFormatError('no exe', source: inst.profile.exeName));
+      final b = findEnlightenBasis(exe);
+      write('enlighten/basis_solve.bin', b.solve);
+      write('enlighten/basis_probe.bin', b.probe);
+      return ['enlighten/basis_solve.bin', 'enlighten/basis_probe.bin'];
+    });
+  }
+}
+
+bool _sameBytes(Uint8List a, Uint8List b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
