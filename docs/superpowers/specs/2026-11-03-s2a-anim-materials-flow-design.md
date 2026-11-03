@@ -25,7 +25,7 @@ Out of scope: rendering materials (S2d), playing the new nodes (S2c), `.enl`, `.
 
 ### R2. T3MaterialData is carried as a typed mirror
 
-- The reader is a codec in `packages/telltale/lib/src/meta/codecs_material.dart`, so props and meshes that embed it read through the normal MetaStream path.
+- The reader is the one T3MaterialData codec, in `packages/telltale/lib/src/meta/codecs_material_s2.dart` (the bit sets are `codecs_assets_s2.dart`'s), so props and meshes that embed it read through the normal MetaStream path.
 - Its converted form is a typed JSON mirror (`$type`, members, the compiled data's parameter, texture, transform, pre-shader and pass tables, and raw buffers kept byte for byte), with a decoder back to bytes; the proof is bytes → JSON → bytes equal for every instance in every S2 archive.
 - The mirror keeps every field, named where the exe names it, because S2d re-traces the SM5 shaders from these tables (parameter offsets into the constant buffers, texture slots, pass CRCs that select shaders).
 - The slicer carries the mirror next to the prop or mesh it came from; nothing renders it yet.
