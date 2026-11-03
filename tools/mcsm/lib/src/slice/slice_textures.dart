@@ -24,16 +24,17 @@ extension _SliceTextures on SliceRun {
         // textures) instead of a generated chain.
         final c = convertTexture(info, mips: true);
         final stem = safeFileName(_stem(t));
-        write('textures/$stem.png', c.png);
-        write('textures/$stem.json', utf8.encode(jsonText(c.sidecar)));
-        for (var k = 0; k < c.mips.length; k++) {
-          write('textures/$stem.mip${k + 1}.png', c.mips[k]);
+        // The PNG, its mips and S2's further layers and raw texels
+        // (ConvertedTexture.files); the sidecar listed second, as always.
+        final files = c.files(stem);
+        for (final (rel, bytes) in files) {
+          write('textures/$rel', bytes);
         }
+        write('textures/$stem.json', utf8.encode(jsonText(c.sidecar)));
         return [
-          'textures/$stem.png',
+          'textures/${files.first.$1}',
           'textures/$stem.json',
-          for (var k = 0; k < c.mips.length; k++)
-            'textures/$stem.mip${k + 1}.png',
+          for (final (rel, _) in files.skip(1)) 'textures/$rel',
         ];
       });
     }

@@ -20,9 +20,32 @@ void main() {
     ]);
   });
 
-  test('S2: empty until its Lua is traced', () {
+  test('S1 loads nothing by a name its Lua cannot spell', () {
+    expect(SliceSeason.of(GameProfile.s1).extraRoots(), isEmpty);
+  });
+
+  test('S2: the traced Jesse voice sets, choice log names and extra roots', () {
     final s2 = SliceSeason.of(GameProfile.s2);
-    expect(s2.jesseMaleSets(201), isEmpty);
-    expect(s2.choiceLogPrefix, isNull);
+    // PlayerChoice_Set's JesseMaleChores<n> is not a registered S2 set.
+    expect(s2.jesseMaleSets(201), ['JesseMale', 'JesseMale201']);
+    expect(s2.jesseMaleSets(null), ['JesseMale']);
+    expect(generatedChoiceLogs(203, (n) => n, prefix: s2.choiceLogPrefix!), [
+      'generatedLog201A.estore',
+      'generatedLog201B.estore',
+      'generatedLog202A.estore',
+      'generatedLog202B.estore',
+    ]);
+    expect(
+      generatedChoiceLogs(201, (n) => n, prefix: s2.choiceLogPrefix!),
+      isEmpty,
+    );
+    final roots = s2.extraRoots();
+    expect(
+      roots,
+      containsAll(['dialog_system_settings.dss', 'LanguageLookup.llm']),
+    );
+    expect(roots, contains('skM1_jesse201_skinA.d3dtx'));
+    expect(roots, contains('skM1_jesse201_clothesF.d3dtx'));
+    expect(roots.where((r) => r.endsWith('.d3dtx')), hasLength(18));
   });
 }

@@ -17,6 +17,13 @@ extension _SliceRecords on SliceRun {
       // Particle emitters' properties and sprites.
       'particle',
       'sprite',
+      // S2: preload packages, the dialog settings, the language lookup map
+      // and blend graphs.
+      'preloadpackagerts',
+      'preloadpackagertd',
+      'dss',
+      'llm',
+      'bgh',
     ]) {
       for (final n in (g.files[ext] ?? const <String>{}).toList()..sort()) {
         record(n, ext);

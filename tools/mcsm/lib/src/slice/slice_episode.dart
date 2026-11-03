@@ -47,6 +47,35 @@ void _propStrings(Object? o, int key, List<String> out) {
   }
 }
 
+/// A String → String map of `logic_game_locations.prop` ([key]), through
+/// its prop chain; null when the mount lacks the prop.
+Map<String, String>? _locationMap(
+  Object? Function(String name) root,
+  String? Function(int crc) nameOf,
+  String key,
+) {
+  final locations = root('logic_game_locations.prop');
+  if (locations is! MetaPropertySet) return null;
+  MetaPropertySet? load(int crc) {
+    final n = nameOf(crc);
+    final r = n == null ? null : root(n);
+    return r is MetaPropertySet ? r : null;
+  }
+
+  return {
+    if (PropChain(load).lookup(locations, key)?.value case final MetaMap m)
+      for (final (k, v) in m.entries)
+        if (k is String && v is String) k: v,
+  };
+}
+
+/// The boot's "Dialog to Scene Map": each dialog's scene (empty when the
+/// mount lacks the location map).
+Map<String, String> dialogSceneMap(
+  Object? Function(String name) root,
+  String? Function(int crc) nameOf,
+) => _locationMap(root, nameOf, 'Dialog to Scene Map') ?? const {};
+
 /// [EpisodeScenes] of [set], or null when the mount lacks the location map.
 EpisodeScenes? episodeScenes(
   Object? Function(String name) root,
@@ -60,13 +89,9 @@ EpisodeScenes? episodeScenes(
   }
 
   final chain = PropChain(load);
-  final locations = root('logic_game_locations.prop');
-  if (locations is! MetaPropertySet) return null;
-  Map<String, String> mapOf(String key) => {
-    if (chain.lookup(locations, key)?.value case final MetaMap m)
-      for (final (k, v) in m.entries)
-        if (k is String && v is String) k: v,
-  };
+  Map<String, String> mapOf(String key) =>
+      _locationMap(root, nameOf, key) ?? const {};
+  if (root('logic_game_locations.prop') is! MetaPropertySet) return null;
   final scripts = mapOf('Script to Scene Map');
   final scenes = <String>[];
   for (final s in scripts.values) {

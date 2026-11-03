@@ -170,6 +170,8 @@ class SliceRun {
             extraRoots: luaProps,
             luaCallbacks: luaCallbacks,
             animCover: (anm, skl) => _animCover(input, anm, skl),
+            preloadPackages: SliceSeason.of(inst.profile).preloadPackages,
+            dialogHomes: ep?.dialogs ?? dialogSceneMap(input.root, syms.nameOf),
           );
       warnings = <String>[...early];
       _textures();
@@ -395,6 +397,9 @@ class SliceRun {
       // and with or without the extension.
       for (final f in fileNames)
         if (f.toLowerCase().endsWith('.imap')) f,
+      // Files the season loads by names no constant holds (SliceSeason).
+      for (final n in SliceSeason.of(inst.profile).extraRoots())
+        ?syms.nameOf(crc64OfName(n)),
     }.toList()..sort();
     final sliceName = ep == null ? _stem(main) : episodeSliceName(episode!);
     final dir = '$outRoot/slices/${safeFileName(sliceName)}';

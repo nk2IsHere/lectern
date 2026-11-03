@@ -1,34 +1,71 @@
 import 'package:telltale/telltale.dart';
 
-/// What the slicer takes from one season's traced Lua rather than from its
-/// data files. S2's entries stay empty until its scripts are traced:
-/// an S2 slice enables no Jesse voice sets and carries no shipped choice
-/// logs.
+/// What the slicer takes from one season's traced Lua and exe rather than
+/// from its data files (docs/areas/pipeline.md "Season handling").
 class SliceSeason {
   const SliceSeason._({
     required this.jesseMaleSets,
     required this.choiceLogPrefix,
+    this.extraRoots = _none,
+    this.preloadPackages = false,
   });
 
   /// The resource sets PlayerChoice.lua enables for male Jesse in the
   /// episode numbered [number] (its config prop's `Episode - Number`).
   final List<String> Function(int? number) jesseMaleSets;
 
-  /// ChoiceStats.lua's shipped log names, `<prefix><episode digit><A|B>`
-  /// (S1: `generatedLog10`); null when the season's are unknown.
+  /// The shipped choice logs' names before the episode digit,
+  /// `<prefix><digit><A|B>` (S1 ChoiceStats.lua: `generatedLog10`; S2
+  /// SaveLoad.lua: `generatedLog20`); null when the season's are unknown.
   final String? choiceLogPrefix;
+
+  /// Files the season loads by a name no string constant holds, walked as
+  /// extra roots when the boot has them.
+  final List<String> Function() extraRoots;
+
+  /// Whether the walk follows the scenes' and dialogs' preload packages
+  /// (what the exe preloads with them). S1 ships them too, but its slices
+  /// predate this and following them would move every live S1 slice.
+  final bool preloadPackages;
+
+  static List<String> _none() => const [];
 
   static List<String> _s1Jesse(int? n) => [
     'JesseMale',
     if (n != null) ...['JesseMale$n', 'JesseMaleChores$n'],
   ];
-  static List<String> _none(int? n) => const [];
+
+  // PlayerChoice_Set also enables `JesseMaleChores<n>` by name, which S2
+  // registers no set for, so the exe's reconfigure skips it.
+  static List<String> _s2Jesse(int? n) => [
+    'JesseMale',
+    if (n != null) 'JesseMale$n',
+  ];
+
+  static List<String> _s2Roots() => [
+    // Minecraft2.exe loads these by fixed names (its strings beside the
+    // DlgSystemSettings and LanguageLookupMap classes).
+    'dialog_system_settings.dss',
+    'LanguageLookup.llm',
+    // PlayerChoice_SetAllTextures sets Jesse's materials to
+    // "skM1_" .. propName .. "_" .. part .. suffix .. ".d3dtx" for the
+    // look's suffix A–F (PlayerChoice.lua, PC_205_Proj).
+    for (final part in ['skin', 'hair', 'clothes'])
+      for (final suffix in ['A', 'B', 'C', 'D', 'E', 'F'])
+        'skM1_jesse201_$part$suffix.d3dtx',
+  ];
 
   static const s1 = SliceSeason._(
     jesseMaleSets: _s1Jesse,
     choiceLogPrefix: 'generatedLog10',
   );
-  static const s2 = SliceSeason._(jesseMaleSets: _none, choiceLogPrefix: null);
+
+  static const s2 = SliceSeason._(
+    jesseMaleSets: _s2Jesse,
+    choiceLogPrefix: 'generatedLog20',
+    extraRoots: _s2Roots,
+    preloadPackages: true,
+  );
 
   static SliceSeason of(GameProfile game) => switch (game.id) {
     GameId.mcsm1 => s1,

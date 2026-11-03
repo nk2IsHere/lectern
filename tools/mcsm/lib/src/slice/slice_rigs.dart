@@ -1,5 +1,9 @@
 part of 'slice_job.dart';
 
+/// An S2 mesh: it carries its T3MeshData (meshes.md "D3DMesh, S2").
+bool _isS2Mesh(MetaFile f) =>
+    (f.root as MetaObject).extra.containsKey('meshData');
+
 extension _SliceRigs on SliceRun {
   void _skeletons() {
     // Skeletons.
@@ -59,27 +63,43 @@ extension _SliceRigs on SliceRun {
         final prop = a.meshProp == null
             ? null
             : input.root(a.meshProp!) as MetaPropertySet?;
-        final glb = convertRigS1(
-          skeleton(a.skeleton!),
-          [
-            for (final (m, _) in a.meshes)
-              RigMesh(
-                _stem(m),
-                MeshS1.fromMeta(need(m)),
-                visible:
-                    (prop == null
-                            ? null
-                            : chain
-                                  .lookup(prop, 'Mesh ${_stem(m)} - Visible')
-                                  ?.value)
-                        as bool? ??
-                    true,
-              ),
-          ],
-          name: key,
-          textures: bind,
-          names: syms,
-        );
+        bool visible(String m) =>
+            (prop == null
+                    ? null
+                    : chain.lookup(prop, 'Mesh ${_stem(m)} - Visible')?.value)
+                as bool? ??
+            true;
+        final files = [for (final (m, _) in a.meshes) (m, need(m))];
+        // S2 meshes carry their T3MeshData (meshes.md "D3DMesh, S2").
+        final glb = files.any((x) => _isS2Mesh(x.$2))
+            ? convertRigS2(
+                skeleton(a.skeleton!),
+                [
+                  for (final (m, f) in files)
+                    RigMeshS2(
+                      _stem(m),
+                      MeshS2.fromMeta(f),
+                      visible: visible(m),
+                    ),
+                ],
+                name: key,
+                textures: bind,
+                names: CompositeSymbolNames([
+                  syms,
+                  for (final (_, f) in files)
+                    MapSymbolNames(f.debugStrings ?? const []),
+                ]),
+              )
+            : convertRigS1(
+                skeleton(a.skeleton!),
+                [
+                  for (final (m, f) in files)
+                    RigMesh(_stem(m), MeshS1.fromMeta(f), visible: visible(m)),
+                ],
+                name: key,
+                textures: bind,
+                names: syms,
+              );
         checkGlb(glb);
         write('rigs/$key.glb', glb);
         return ['rigs/$key.glb'];
@@ -98,11 +118,14 @@ extension _SliceRigs on SliceRun {
       final low = m.toLowerCase();
       if (rigMeshes.contains(low) && !rigidUse.contains(low)) continue;
       asset(m, 'mesh', () {
-        final glb = convertMeshS1(
-          MeshS1.fromMeta(need(m)),
-          textures: bind,
-          names: syms,
-        );
+        final f = need(m);
+        final glb = _isS2Mesh(f)
+            ? convertMeshS2(
+                MeshS2.fromMeta(f),
+                textures: bind,
+                names: fileSymbolNames(f, syms),
+              )
+            : convertMeshS1(MeshS1.fromMeta(f), textures: bind, names: syms);
         checkGlb(glb);
         final rel = 'meshes/${safeFileName(_stem(m))}.glb';
         write(rel, glb);
