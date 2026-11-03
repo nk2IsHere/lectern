@@ -37,6 +37,10 @@ extension _WalkClosure on _Walk {
       if (r == null) continue;
       roots[name.toLowerCase()] = r;
       if (ext == 'chore' && r is MetaObject) _embeddedCrcs(r, embedded);
+      // S2: a mesh's embedded materials and the preload packages.
+      if (ext == 'd3dmesh' && r is MetaObject) _meshResources(name, r);
+      if (ext.startsWith('preloadpackage')) _preloadResources(name, r);
+      _addPreloadPackages(name, ext);
       // The Style component plays idles from the guides these name.
       for (final g in styleGuideNames(r)) {
         final n = input.nameOf(crc64OfName('$g.style'));

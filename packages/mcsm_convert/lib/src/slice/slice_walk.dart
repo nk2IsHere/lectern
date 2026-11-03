@@ -8,6 +8,7 @@ part 'walk_closure.dart';
 part 'walk_lua.dart';
 part 'walk_props.dart';
 part 'walk_scenes.dart';
+part 'walk_s2.dart';
 
 /// The WalkAnimator's base-layer keys: their chores play with the agent's
 /// "Idle Agent Remap" (Runtime.walkAnimatorRemap, the WalkAnimator's remap
@@ -42,6 +43,9 @@ const _parsed = {
   'd3dmesh',
   'sprite',
   'style',
+  // S2's preload packages list what a scene or dialog loads.
+  'preloadpackagerts',
+  'preloadpackagertd',
 };
 
 /// Extensions a Lua string names a file by, given or appended (as the
@@ -77,7 +81,8 @@ class SliceWalk {
   /// own scene. [luaCallbacks] maps a global Lua function to the chores its
   /// script plays, as `default`, on the agents whose props name it.
   /// [animCover] lets agents the Lua picks at run time bind their clips.
-  /// The rules are in docs/areas/pipeline.md "Slicing".
+  /// [preloadPackages] and [dialogHomes]: see walk_s2.dart. The rules are
+  /// in docs/areas/pipeline.md "Slicing".
   SliceGraph walk(
     String sceneName, {
     List<String> overlayScenes = const [],
@@ -88,6 +93,8 @@ class SliceWalk {
     Map<String, List<String>> dialogChainScenes = const {},
     Map<String, Set<String>> luaCallbacks = const {},
     double Function(String animation, String skeleton)? animCover,
+    bool preloadPackages = false,
+    Map<String, String> dialogHomes = const {},
   }) {
     return _Walk(
       this,
@@ -100,6 +107,8 @@ class SliceWalk {
       dialogChainScenes: dialogChainScenes,
       luaCallbacks: luaCallbacks,
       animCover: animCover,
+      preloadPackages: preloadPackages,
+      dialogHomes: dialogHomes,
     ).run();
   }
 }
@@ -118,6 +127,8 @@ class _Walk {
     required this.dialogChainScenes,
     required this.luaCallbacks,
     required this.animCover,
+    required this.preloadPackages,
+    required this.dialogHomes,
   });
   final SliceWalk w;
   final String sceneName;
@@ -126,6 +137,8 @@ class _Walk {
   final Map<String, List<String>> dialogChainScenes;
   final Map<String, Set<String>> luaCallbacks;
   final double Function(String animation, String skeleton)? animCover;
+  final bool preloadPackages;
+  final Map<String, String> dialogHomes;
 
   SliceInput get input => w.input;
   String get language => w.language;
@@ -139,6 +152,14 @@ class _Walk {
     if (tagged) ...sceneSet else sceneName,
   ];
   late final threeDKeys = {for (final s in threeD) s.toLowerCase()};
+  late final dialogHome = {
+    for (final MapEntry(:key, :value) in dialogHomes.entries)
+      key.toLowerCase(): value,
+  };
+  late final walkedScenes = {
+    for (final s in [...threeD, ...overlayScenes, ...addedScenes])
+      s.toLowerCase(),
+  };
   late final dialogScene = {
     for (final MapEntry(:key, :value) in dialogScenes.entries)
       key.toLowerCase(): value,
