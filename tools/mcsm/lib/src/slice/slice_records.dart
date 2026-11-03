@@ -1,0 +1,256 @@
+part of 'slice_job.dart';
+
+extension _SliceRecords on SliceRun {
+  void _records() {
+    // Typed-JSON records of the logic files and the audio definitions.
+    for (final ext in const [
+      'scene',
+      'prop',
+      'chore',
+      'dlog',
+      'landb',
+      'wbox',
+      'ambience',
+      'amap',
+      'imap',
+      'style',
+      // Particle emitters' properties and sprites (REPORT-particles §1).
+      'particle',
+      'sprite',
+    ]) {
+      for (final n in (g.files[ext] ?? const <String>{}).toList()..sort()) {
+        record(n, ext);
+      }
+    }
+  }
+
+  void _estores() {
+    // The shipped choice logs this episode's Lua can read
+    // (slice_choice_logs.dart): typed-JSON records of each store and its
+    // pages, and the merged events under `estores/` for the game.
+    final epNumber = ep == null
+        ? null
+        : episodeNumberOf(input.root, syms.nameOf, episode!);
+    for (final n
+        in epNumber == null
+            ? const <String>[]
+            : switch (SliceSeason.of(inst.profile).choiceLogPrefix) {
+                null => const <String>[],
+                final prefix => generatedChoiceLogs(
+                  epNumber,
+                  (n) => vfs.resolve(n) == null
+                      ? null
+                      : syms.nameOf(crc64OfName(n)),
+                  prefix: prefix,
+                ),
+              }) {
+      record(n, 'estore');
+      asset(n, 'estore', () {
+        final f = need(n);
+        final store = f.root as MetaObject;
+        final pageNames = eventStorePages(store, syms.nameOf);
+        final pages = <MetaFile>[];
+        for (final p in pageNames) {
+          record(p, 'epage');
+          pages.add(need(p));
+        }
+        final rel = 'estores/${safeFileName(n)}.json';
+        write(
+          rel,
+          utf8.encode(
+            jsonText(
+              eventStoreJson(
+                n,
+                store,
+                [for (final p in pages) p.root as MetaObject],
+                CompositeSymbolNames([
+                  for (final x in [f, ...pages])
+                    fileSymbolNames(x, recordNames),
+                ]),
+              ),
+            ),
+          ),
+        );
+        return [rel];
+      });
+    }
+  }
+
+  void _particles() {
+    // Particle properties for the runtime (REPORT-particles §1.3): each
+    // animation's name and its 1024 × 12 baked float samples (offset xyz,
+    // unused, a 2×2 corner matrix, colour RGBA over normalised life).
+    for (final n
+        in (g.files['particle'] ?? const <String>{}).toList()..sort()) {
+      asset(n, 'particle', () {
+        final f = need(n);
+        final root = f.root as MetaObject;
+        final anims = (root['mAnimations'] as List).cast<MetaObject>();
+        final samples = root.extra['samples'] as List;
+        // No baked floats (Ep106's copies): the textures the exe's shader
+        // samples instead.
+        final fromTextures = samples.any((s) => s == null)
+            ? particleSamplesFromTextures(root, f.async)
+            : null;
+        final rel = 'particles/${safeFileName(n)}.json';
+        write(
+          rel,
+          utf8.encode(
+            jsonText({
+              'name': root['mName'],
+              'animations': [
+                for (var i = 0; i < anims.length; i++)
+                  {
+                    'name': hex64((anims[i]['mName'] as MetaSymbol).crc),
+                    'samples': switch (samples[i]) {
+                      final Uint8List b => [
+                        for (var k = 0; k < b.length ~/ 4; k++)
+                          ByteData.sublistView(
+                            b,
+                          ).getFloat32(k * 4, Endian.little),
+                      ],
+                      _ => fromTextures?[i],
+                    },
+                  },
+              ],
+            }),
+          ),
+        );
+        return [rel];
+      });
+    }
+  }
+
+  void _flows() {
+    // Flows (plan 4c): each dlog in our flow format, its Symbols named from
+    // the records, the mount's Lua string constants, the performance chores'
+    // file names and the dlog's own script literals.
+    final dlogs = (g.files['dlog'] ?? const <String>{}).toList()..sort();
+    luaNames = MapSymbolNames(luaConstants);
+    if (dlogs.isNotEmpty) {
+      for (final n in dlogs) {
+        final info = <String, Object?>{};
+        asset(n, 'flow', () {
+          final f = need(n);
+          final root =
+              (metaFileToJson(f, names: fileSymbolNames(f, recordNames))
+                      as Map)['root']
+                  as Map<String, Object?>;
+          final mirror = jsonDecode(jsonEncode(root)) as Map<String, Object?>;
+          final candidates = flowNameCandidates(mirror, allNames).toList();
+          candidateNames.addAll(candidates);
+          final found = MapSymbolNames(candidates);
+          final doc = dlogToFlow(
+            mirror,
+            names: (crc) => luaNames.nameOf(crc) ?? found.nameOf(crc),
+          );
+          final problems = validateFlow(doc);
+          final notes = flowNotes(doc);
+          if (problems.isNotEmpty) {
+            info['problems'] = problems;
+            warnings.add('$n: ${problems.length} flow problems');
+          }
+          if (notes.isNotEmpty) info['notes'] = notes;
+          final rel = 'flows/${safeFileName(_stem(n))}.flow.json';
+          write(rel, utf8.encode(jsonText(doc.toJson())));
+          return [rel];
+        }, extra: info);
+      }
+    }
+  }
+
+  void _scripts() {
+    final exeBytes = this.exeBytes;
+    // Scripts (plan 4d-1): the mount's .lua as shipped bytecode (+ views)
+    // with an index; the engine's Lua function names; Symbol names.
+    asset('scripts', 'scripts', () {
+      final r = writeSliceScripts(
+        input.vfs,
+        inst.cipher,
+        dir,
+        unluacJar: unluacJar,
+      );
+      warnings.addAll(r.warnings);
+      return ['scripts/index.json'];
+    });
+    if (exeBytes != null) {
+      final exe = exeBytes;
+      asset(inst.profile.exeName, 'engine_api', () {
+        write('engine_api.json', utf8.encode(jsonText(engineApiNames(exe))));
+        return ['engine_api.json'];
+      });
+    }
+  }
+
+  void _resourceSets() {
+    // The resource sets (REPORT-boot Q2): every description, its mode,
+    // priority and location, whether this boot enables it, and the scripts
+    // and props it maps (ResourceSetResourceExists, ResourceLocationGetNames).
+    asset('resource_sets', 'resource_sets', () {
+      final on = {...?profile?.enabledSets, ?profile?.episodeSet};
+      final seen = <String>{};
+      write(
+        'resource_sets.json',
+        utf8.encode(
+          jsonText([
+            for (final d in vfs.sets)
+              if (seen.add(d.setName))
+                {
+                  'name': d.setName,
+                  'priority': d.priority,
+                  'mode': d.enableMode.name,
+                  'location': d.logicalName,
+                  'enabled':
+                      d.enableMode == EnableMode.constant ||
+                      (profile == null || on.contains(d.setName)),
+                  'files': [
+                    for (final f
+                        in (setFiles[d.setName] ?? const <String>{}).toList()
+                          ..sort())
+                      if (f.toLowerCase().endsWith('.lua') ||
+                          f.toLowerCase().endsWith('.prop'))
+                        f,
+                  ],
+                },
+          ]),
+        ),
+      );
+      return ['resource_sets.json'];
+    });
+  }
+
+  void _symbols() {
+    asset('symbols', 'symbols', () {
+      final crcs = <int>{};
+      final re = RegExp(r'"\$(?:sym|handle)": "([0-9a-f]{16})"');
+      for (final d in const ['json', 'flows']) {
+        final dd = Directory('$dir/$d');
+        if (!dd.existsSync()) continue;
+        // In path order: a listing's order is the file system's (ext4 and
+        // APFS differ), and it decided the order of symbols.json's keys.
+        final files = dd.listSync(recursive: true).whereType<File>().toList()
+          ..sort((a, b) => a.path.compareTo(b.path));
+        for (final f in files) {
+          for (final m in re.allMatches(f.readAsStringSync())) {
+            crcs.add(_hexToInt(m[1]!));
+          }
+        }
+      }
+      final names = CompositeSymbolNames([
+        recordNames,
+        luaNames,
+        MapSymbolNames(candidateNames),
+      ]);
+      write(
+        'symbols.json',
+        utf8.encode(
+          jsonText({
+            for (final c in crcs)
+              if (c != 0 && names.nameOf(c) != null) hex64(c): names.nameOf(c),
+          }),
+        ),
+      );
+      return ['symbols.json'];
+    });
+  }
+}
