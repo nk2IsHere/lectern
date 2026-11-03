@@ -27,24 +27,30 @@ class GlslBlock {
   };
 }
 
-/// A combined sampler: texture slot, sampler slot (−1 for loads only).
-class GlslSampler {
-  const GlslSampler(
-    this.name,
-    this.type,
-    this.parameter,
-    this.texture,
-    this.sampler,
-  );
+/// A texture object: its GLSL name and type, parameter and `t#` register.
+class GlslTexture {
+  const GlslTexture(this.name, this.type, this.parameter, this.slot);
   final String name, type;
   final int? parameter;
-  final int texture, sampler;
+  final int slot;
   Map<String, Object?> toJson() => {
     'name': name,
     'type': type,
     'parameter': parameter,
-    'texture': texture,
-    'sampler': sampler,
+    'slot': slot,
+  };
+}
+
+/// A sampler object `s<slot>`, mirroring D3D's sampler register.
+class GlslSamplerState {
+  const GlslSamplerState(this.slot, this.comparison);
+  final int slot;
+  final bool comparison;
+  String get name => 's$slot';
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'slot': slot,
+    'comparison': comparison,
   };
 }
 
@@ -76,13 +82,15 @@ class GlslShader {
     this.stage,
     this.source,
     this.blocks,
+    this.textures,
     this.samplers,
     this.engineNeeds,
   );
   final DxStage stage;
   final String source;
   final List<GlslBlock> blocks;
-  final List<GlslSampler> samplers;
+  final List<GlslTexture> textures;
+  final List<GlslSamplerState> samplers;
   final vertexInputs = <GlslVertexInput>[];
 
   /// What the shader needs that today's Flutter GPU and impellerc lack.
@@ -126,6 +134,7 @@ class GlslParts {
 
 /// The lines every translation starts with.
 const glslPrologue = '''#version 460 core
+#extension GL_EXT_samplerless_texture_functions : require
 // Translated from DXBC by mcsm_convert (formats/s2/shaders.md).
 #ifdef IMPELLER_TARGET_OPENGLES
 // GLES lacks derivative control and these queries; impellerc
@@ -322,21 +331,26 @@ class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
       blocks.add(GlslBlock(name, b?.parameter, slot, rows));
       head.writeln('uniform $name { uvec4 data[$rows]; } ${cbInstance(slot)};');
     }
-    final samplers = <GlslSampler>[];
-    final pairs = combined.entries.toList()
-      ..sort((a, b) => a.value.compareTo(b.value));
-    for (final MapEntry(key: (t, s, shadow), value: name) in pairs) {
-      final type = samplerType(t, shadow);
-      samplers.add(
-        GlslSampler(
+    final texs = <GlslTexture>[];
+    for (final t in usedTextures.toList()..sort()) {
+      final name = parameterName(t, constantBuffer: false);
+      final type = textureType(t);
+      texs.add(
+        GlslTexture(
           name,
           type,
           bindingFor(t, constantBuffer: false)?.parameter,
           t,
-          s,
         ),
       );
-      head.writeln('uniform $type $name;');
+      head.writeln('uniform $type $name; // t$t');
+    }
+    final samplers = <GlslSamplerState>[];
+    for (final MapEntry(key: slot, value: cmp)
+        in (samplerObjects.entries.toList()
+          ..sort((a, b) => a.key.compareTo(b.key)))) {
+      samplers.add(GlslSamplerState(slot, cmp));
+      head.writeln('uniform sampler${cmp ? 'Shadow' : ''} s$slot;');
     }
     for (final MapEntry(key: slot, value: stride) in srvBuffers.entries) {
       head.writeln(
@@ -396,8 +410,14 @@ class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
       ..writeln('  $mainName();')
       ..write(store)
       ..writeln('}');
-    final shader = GlslShader(stage, source.toString(), blocks, samplers, needs)
-      ..vertexInputs.addAll(vertexInputs);
+    final shader = GlslShader(
+      stage,
+      source.toString(),
+      blocks,
+      texs,
+      samplers,
+      needs,
+    )..vertexInputs.addAll(vertexInputs);
     return GlslParts(
       resources: head.toString(),
       interface: face.toString(),

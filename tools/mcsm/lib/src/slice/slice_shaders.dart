@@ -119,6 +119,7 @@ ShaderSliceSummary writeS2Shaders({
         'glsl': rel,
         'uniformBytes': g.uniformBytes,
         'blocks': [for (final b in g.blocks) b.toJson()],
+        'textures': [for (final t in g.textures) t.toJson()],
         'samplers': [for (final s in g.samplers) s.toJson()],
         if (g.vertexInputs.isNotEmpty)
           'attributes': [for (final a in g.vertexInputs) a.toJson()],

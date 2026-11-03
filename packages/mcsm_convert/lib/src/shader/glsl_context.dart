@@ -74,8 +74,10 @@ abstract class GlslEmitter {
   final tgsm = <int, (int, int)>{};
   final comparisonSamplers = <int>{};
 
-  /// (texture slot, sampler slot or −1, shadow) → GLSL name.
-  final combined = <(int, int, bool), String>{};
+  /// Texture registers used, and sampler registers used (true: a
+  /// comparison sampler).
+  final usedTextures = <int>{};
+  final samplerObjects = <int, bool>{};
 
   void emit(String line) => body.writeln('${'  ' * indent}$line');
 

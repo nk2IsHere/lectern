@@ -78,6 +78,7 @@ def rebind(src, samplers, binds, push, uav_formats=None):
     words = max([o // 4 + 1 for o, _ in push] or [1])
     out_head = ['#extension GL_EXT_nonuniform_qualifier : require',
                 'layout(set = %d, binding = %d) uniform sampler sampler_heap[];' % binds.get('sampler_heap', (0, 0)),
+                'layout(set = %d, binding = %d) uniform samplerShadow sampler_heap_cmp[];' % binds.get('sampler_heap', (0, 0)),
                 'layout(push_constant) uniform RdPush { uint w[%d]; } rdpush;' % words]
     textures = {}
     samplerless = [False]
@@ -100,36 +101,35 @@ def rebind(src, samplers, binds, push, uav_formats=None):
             sb = binds[m.group(3)]
             out.append('layout(set = %d, binding = %d, std140) %s' % (sb[0], sb[1], line))
             continue
-        m = re.match(r'uniform ([iu]?)sampler(\w+?)(Shadow)? (\w+);', line)
-        if m and m.group(4) in samplers:
-            pre, dim, shadow, name = m.groups()
-            info = samplers[name]
-            t = 't%d' % info['texture']
-            if t not in textures:
-                textures[t] = 1
-                sb = binds[t]
-                out.append('layout(set = %d, binding = %d) uniform %stexture%s rd_%s;' % (sb[0], sb[1], pre, dim, t))
-            k = info['member']
-            if 'sampler_heap' not in binds:
-                # The module samples nothing (DXVK declares no sampler heap): fetch from the
-                # texture itself, so no sampler descriptor is needed.
-                out.append('#define %s rd_%s' % (name, t))
-                samplerless[0] = True
-                continue
-            if k is not None and k < len(push):
+        # Separate texture and sampler objects: textures at DXVK's bindings, each sampler object
+        # the heap entry DXVK's push constants name for that register.
+        m = re.match(r'uniform (\w+) (\w+); // t(\d+)', line)
+        if m:
+            sb = binds['t%s' % m.group(3)]
+            out.append('layout(set = %d, binding = %d) uniform %s %s;' % (sb[0], sb[1], m.group(1), m.group(2)))
+            continue
+        m = re.match(r'uniform sampler(Shadow)? s(\d+);', line)
+        if m:
+            info = samplers.get('s%s' % m.group(2), {})
+            k = info.get('member')
+            if k is not None and 0 <= k < len(push):
                 off, bits = push[k]
                 idx = '((rdpush.w[%d] >> %du) & 0x%xu)' % (off // 4, (off % 4) * 8, (1 << bits) - 1)
             else:
                 idx = '0'
-            out.append('#define %s %ssampler%s%s(rd_%s, sampler_heap[%s])' % (name, pre, dim, shadow or '', t, idx))
+            heap = 'sampler_heap_cmp' if m.group(1) else 'sampler_heap'
+            out.append('#define s%s %s[%s]' % (m.group(2), heap, idx))
             continue
         out.append(line)
-        if line.startswith('#version'):
-            # Compiled as impellerc's Vulkan backend sees it.
-            out.append('#define IMPELLER_TARGET_VULKAN 1')
-            out.append('#extension GL_EXT_samplerless_texture_functions : enable')
+        if line.startswith('#extension GL_EXT_samplerless_texture_functions'):
+            # Further extensions, then the heap after them; compiled as impellerc's Vulkan
+            # backend sees the GLSL.
             if samplers and 'sampler_heap' in binds:
-                out += out_head
+                out.insert(len(out), out_head[0])
+                out.append('#define IMPELLER_TARGET_VULKAN 1')
+                out += out_head[1:]
+            else:
+                out.append('#define IMPELLER_TARGET_VULKAN 1')
     return '\n'.join(out)
 
 

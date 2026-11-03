@@ -41,14 +41,18 @@ void main() {
       );
       expectLine(
         g,
-        'r0.xyz = floatBitsToUint((texture(Sampler_sPostInput0, uintBitsToFloat(r1.xy))).wzy);',
+        'r0.xyz = floatBitsToUint((texture(sampler2D(Sampler_sPostInput0, s0), uintBitsToFloat(r1.xy))).wzy);',
       );
       expect(g.samplers.single.toJson(), {
+        'name': 's0',
+        'slot': 0,
+        'comparison': false,
+      });
+      expect(g.textures.single.toJson(), {
         'name': 'Sampler_sPostInput0',
-        'type': 'sampler2D',
+        'type': 'texture2D',
         'parameter': 111,
-        'texture': 0,
-        'sampler': -1,
+        'slot': 0,
       });
     });
     test('sample with offsets, bias, level and gradients', () {
@@ -79,19 +83,19 @@ void main() {
       });
       expectLine(
         g,
-        'r0.xyzw = floatBitsToUint((textureOffset(Sampler_sPostInput0, uintBitsToFloat(r1.xy), ivec2(-1, 2))).xyzw);',
+        'r0.xyzw = floatBitsToUint((textureOffset(sampler2D(Sampler_sPostInput0, s0), uintBitsToFloat(r1.xy), ivec2(-1, 2))).xyzw);',
       );
       expectLine(
         g,
-        'r0.xyzw = floatBitsToUint((texture(Sampler_sPostInput0, uintBitsToFloat(r1.xy), uintBitsToFloat(r2.x))).xyzw);',
+        'r0.xyzw = floatBitsToUint((texture(sampler2D(Sampler_sPostInput0, s0), uintBitsToFloat(r1.xy), uintBitsToFloat(r2.x))).xyzw);',
       );
       expectLine(
         g,
-        'r0.xyzw = floatBitsToUint((textureLod(Sampler_sLightMap0, uintBitsToFloat(r1.xyz), uintBitsToFloat(r2.y))).xyzw);',
+        'r0.xyzw = floatBitsToUint((textureLod(sampler2DArray(Sampler_sLightMap0, s1), uintBitsToFloat(r1.xyz), uintBitsToFloat(r2.y))).xyzw);',
       );
       expectLine(
         g,
-        'r0.xyzw = floatBitsToUint((textureGrad(Sampler_sLightMap0, uintBitsToFloat(r1.xyz), uintBitsToFloat(r2.xy), uintBitsToFloat(r3.xy))).xyzw);',
+        'r0.xyzw = floatBitsToUint((textureGrad(sampler2DArray(Sampler_sLightMap0, s1), uintBitsToFloat(r1.xyz), uintBitsToFloat(r2.xy), uintBitsToFloat(r3.xy))).xyzw);',
       );
       expect(g.engineNeeds, contains('2D array textures (sampler2DArray)'));
     });
@@ -101,9 +105,9 @@ void main() {
       );
       expectLine(
         g,
-        'r0.xyzw = floatBitsToUint((texture(T5_s0, uintBitsToFloat(r1.xyz))).xyzw);',
+        'r0.xyzw = floatBitsToUint((texture(samplerCube(T5, s0), uintBitsToFloat(r1.xyz))).xyzw);',
       );
-      expect(g.samplers.single.type, 'samplerCube');
+      expect(g.textures.single.type, 'textureCube');
     });
     test('sample_c and sample_c_lz compare in every lane', () {
       final g = tex((a) {
@@ -124,16 +128,17 @@ void main() {
       });
       expectLine(
         g,
-        'r0.x = floatBitsToUint((vec4(textureGrad(Sampler_sEVSMShadow0_cmp, vec4(uintBitsToFloat(r1.xyz), uintBitsToFloat(r1.w)), vec2(0.0), vec2(0.0)))).x);',
+        'r0.x = floatBitsToUint((vec4(textureGrad(sampler2DArrayShadow(Sampler_sEVSMShadow0, s2), vec4(uintBitsToFloat(r1.xyz), uintBitsToFloat(r1.w)), vec2(0.0), vec2(0.0)))).x);',
       );
       expectLine(
         g,
-        'r0.y = floatBitsToUint((vec4(texture(Sampler_sPostInput0_s2_cmp, vec3(uintBitsToFloat(r1.xy), uintBitsToFloat(r1.z))))).x);',
+        'r0.y = floatBitsToUint((vec4(texture(sampler2DShadow(Sampler_sPostInput0, s2), vec3(uintBitsToFloat(r1.xy), uintBitsToFloat(r1.z))))).x);',
       );
-      expect(
-        g.samplers.map((s) => s.type),
-        containsAll(['sampler2DArrayShadow', 'sampler2DShadow']),
-      );
+      expect(g.samplers.single.toJson(), {
+        'name': 's2',
+        'slot': 2,
+        'comparison': true,
+      });
     });
     test('gather4 with the sampler component, an offset and a programmable offset', () {
       final g = tex((a) {
@@ -166,19 +171,19 @@ void main() {
       });
       expectLine(
         g,
-        'r0.xyzw = floatBitsToUint((textureGather(Sampler_sPostInput0, uintBitsToFloat(r1.xy), 1)).xyzw);',
+        'r0.xyzw = floatBitsToUint((textureGather(sampler2D(Sampler_sPostInput0, s0), uintBitsToFloat(r1.xy), 1)).xyzw);',
       );
       expectLine(
         g,
-        'r0.xyzw = floatBitsToUint((textureGatherOffset(Sampler_sLightMap0, uintBitsToFloat(r1.xyz), ivec2(1, -1), 0)).xyzw);',
+        'r0.xyzw = floatBitsToUint((textureGatherOffset(sampler2DArray(Sampler_sLightMap0, s1), uintBitsToFloat(r1.xyz), ivec2(1, -1), 0)).xyzw);',
       );
       expectLine(
         g,
-        'r0.xyzw = floatBitsToUint((textureGatherOffset(Sampler_sPostInput0, uintBitsToFloat(r1.xy), ivec2(r2.xy), 3)).xyzw);',
+        'r0.xyzw = floatBitsToUint((textureGatherOffset(sampler2D(Sampler_sPostInput0, s0), uintBitsToFloat(r1.xy), ivec2(r2.xy), 3)).xyzw);',
       );
       expectLine(
         g,
-        'r0.xyzw = floatBitsToUint((textureGather(Sampler_sEVSMShadow0_cmp, uintBitsToFloat(r1.xyz), uintBitsToFloat(r2.z))).xyzw);',
+        'r0.xyzw = floatBitsToUint((textureGather(sampler2DArrayShadow(Sampler_sEVSMShadow0, s2), uintBitsToFloat(r1.xyz), uintBitsToFloat(r2.z))).xyzw);',
       );
     });
   });
@@ -207,7 +212,7 @@ void main() {
           'buffer textures (samplerBuffer)',
         ]),
       );
-      expect(g.samplers.firstWhere((s) => s.texture == 2).type, 'usampler3D');
+      expect(g.textures.firstWhere((t) => t.slot == 2).type, 'utexture3D');
     });
     test('ld_ms reads one sample', () {
       final g = translateAndCompile(
@@ -225,7 +230,7 @@ void main() {
         g,
         'r0.xyzw = floatBitsToUint((texelFetch(Sampler_sPostInput0, ivec2(r1.xy), int(r2.x))).xyzw);',
       );
-      expect(g.samplers.single.type, 'sampler2DMS');
+      expect(g.textures.single.type, 'texture2DMS');
     });
     test('resinfo in float, reciprocal and uint forms', () {
       final g = tex((a) {
@@ -262,7 +267,7 @@ void main() {
         );
         expectLine(
           lod,
-          'r0.xy = floatBitsToUint((vec4(textureQueryLod(Sampler_sPostInput0, uintBitsToFloat(r1.xy)), 0.0, 0.0)).xy);',
+          'r0.xy = floatBitsToUint((vec4(textureQueryLod(sampler2D(Sampler_sPostInput0, s0), uintBitsToFloat(r1.xy)), 0.0, 0.0)).xy);',
         );
         final g = tex(
           (a) => a.ins(DxOp.bufinfo, [A.r(0, 'x'), A.t(4, 'xxxx')]),

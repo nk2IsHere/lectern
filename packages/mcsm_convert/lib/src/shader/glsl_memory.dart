@@ -62,24 +62,36 @@ mixin GlslMemory on GlslEmitter {
     _ => 'f',
   };
 
-  /// The combined sampler for texture [t] with sampler [s] (−1: a load).
+  /// Texture [t] as GLSL sees it for an instruction: with sampler register
+  /// [s], a combined-sampler constructor over the separate texture and
+  /// sampler objects (`sampler2D(tex, s3)`), as D3D binds them apart and
+  /// Metal allows no more sampler states than D3D's sixteen; with s < 0 (a
+  /// load or a query), the texture itself (GL_EXT_samplerless_texture_functions).
   String sampler(int t, int s, {bool shadow = false}) {
-    // A load and a sample through the texture's own sampler share one
-    // combined sampler: the sampler state does not change a fetch.
-    final own = bindingFor(t, constantBuffer: false)?.samplerSlot;
-    final plain = s < 0 || s == own;
-    final key = (t, plain ? -1 : s, shadow);
-    return combined.putIfAbsent(key, () {
-      final base = parameterName(t, constantBuffer: false);
-      return '$base${plain ? '' : '_s$s'}${shadow ? '_cmp' : ''}';
-    });
-  }
-
-  /// The GLSL declaration type of a combined sampler.
-  String samplerType(int t, bool shadow) {
+    final tex = textureName(t);
+    if (s < 0) return tex;
+    final cmp = shadow || comparisonSamplers.contains(s);
+    samplerObjects[s] = (samplerObjects[s] ?? false) || cmp;
     final (dim, ret) = textures[t] ?? (DxDim.tex2d, 5);
     final base = _samplerTypes[dim] ?? 'sampler2D';
-    if (shadow) return '${base}Shadow';
+    final ty = _texelType(ret);
+    final ctor = shadow ? '${base}Shadow' : '${ty == 'f' ? '' : ty}$base';
+    return '$ctor($tex, s$s)';
+  }
+
+  /// The texture object of register [t], named by its parameter.
+  String textureName(int t) {
+    usedTextures.add(t);
+    return parameterName(t, constantBuffer: false);
+  }
+
+  /// The GLSL declaration type of texture [t] (`texture2DArray`, …).
+  String textureType(int t) {
+    final (dim, ret) = textures[t] ?? (DxDim.tex2d, 5);
+    final base = (_samplerTypes[dim] ?? 'sampler2D').replaceFirst(
+      'sampler',
+      'texture',
+    );
     final ty = _texelType(ret);
     if (ty != 'f') needs.add('integer textures');
     return '${ty == 'f' ? '' : ty}$base';

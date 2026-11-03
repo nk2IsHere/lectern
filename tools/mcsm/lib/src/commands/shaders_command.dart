@@ -281,6 +281,7 @@ class _Find extends Command<int> {
         File('${dir.path}/${d.id}.${g.inputType}').writeAsStringSync(g.source);
         File('${dir.path}/${d.id}.json').writeAsStringSync(
           jsonEncode({
+            'textures': [for (final t in g.textures) t.toJson()],
             'samplers': samplerMembers(d.blob, g),
             'needs': g.engineNeeds.toList(),
           }),
@@ -295,9 +296,9 @@ class _Find extends Command<int> {
   }
 }
 
-/// Each combined sampler with the push-constant member DXVK indexes its
+/// Each sampler object with the push-constant member DXVK indexes its
 /// sampler by: DXVK numbers a shader's samplers in slot order
-/// [LOCAL DXVK shader dumps]; a load-only texture takes the first.
+/// [LOCAL DXVK shader dumps].
 List<Map<String, Object?>> samplerMembers(FxShaderBlob blob, GlslShader g) {
   final declared = [
     for (final ins in DxProgram.decode(blob.dxbc).instructions)
@@ -305,18 +306,7 @@ List<Map<String, Object?>> samplerMembers(FxShaderBlob blob, GlslShader g) {
   ]..sort();
   return [
     for (final s in g.samplers)
-      () {
-        final own = blob.bindings
-            .where((b) => !b.isConstantBuffer && b.slot == s.texture)
-            .firstOrNull
-            ?.samplerSlot;
-        final slot = s.sampler >= 0 ? s.sampler : own;
-        final k = slot == null ? -1 : declared.indexOf(slot);
-        return {
-          ...s.toJson(),
-          'member': k >= 0 ? k : (declared.isEmpty ? null : 0),
-        };
-      }(),
+      {...s.toJson(), 'member': declared.indexOf(s.slot)},
   ];
 }
 

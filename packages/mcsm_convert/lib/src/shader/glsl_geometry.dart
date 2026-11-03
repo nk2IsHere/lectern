@@ -47,7 +47,7 @@ GlslFused fuseVertexGeometry(
   final v = vs.translateParts();
   final g = gs.translateParts();
   if (gs.cbRows.isNotEmpty ||
-      gs.combined.isNotEmpty ||
+      gs.usedTextures.isNotEmpty ||
       gs.textures.isNotEmpty) {
     throw DxbcError('a geometry stage with resources is not fused');
   }
@@ -107,6 +107,7 @@ GlslFused fuseVertexGeometry(
     DxStage.vertex,
     src.toString(),
     v.shader.blocks,
+    v.shader.textures,
     v.shader.samplers,
     needs,
   )..vertexInputs.addAll(v.shader.vertexInputs);
