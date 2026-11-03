@@ -252,10 +252,16 @@ def main():
                 outs = [(rid, getattr(d, 'firstMip', 0), getattr(d, 'firstSlice', 0), k) for k in range(n)]
         return tuple(outs)
 
+    calls = {}
+
     def walk(actions):
         for a in actions:
             if a.children:
                 walk(a.children)
+            if LIST:
+                # Copies, resolves, clears and indirect calls the frame makes (what else the engine needs).
+                nm = a.GetName(ctl.GetStructuredFile()).split('(')[0]
+                calls[nm] = calls.get(nm, 0) + 1
             if a.flags & rd.ActionFlags.Dispatch:
                 ctl.SetFrameEvent(a.eventId, False)
                 pipe = ctl.GetPipelineState()
@@ -271,6 +277,8 @@ def main():
                 continue
             ctl.SetFrameEvent(a.eventId, False)
             pipe = ctl.GetPipelineState()
+            if LIST:
+                note_samplers(pipe)
             outs = None
             for st, stage in STAGES.items():
                 if st == 'comp':
@@ -285,8 +293,40 @@ def main():
                     outs = targets(pipe)
                 draws.setdefault((st, sid), []).append((a.eventId, outs))
 
+    sampler_states = {}
+
+    def note_samplers(pipe):
+        # The sampler states the frame draws with (address modes, border colour, LOD range and
+        # bias, anisotropy, comparison): set by the exe on the CPU, not in the DXBC.
+        for stage in (rd.ShaderStage.Vertex, rd.ShaderStage.Pixel):
+            try:
+                used = pipe.GetSamplers(stage)
+            except Exception as e:
+                sampler_states['error'] = repr(e)
+                return
+            for u in used:
+                smp = getattr(u, 'sampler', None) or getattr(u, 'descriptor', None)
+                if smp is None:
+                    continue
+                key = []
+                for f in ('addressU', 'addressV', 'addressW', 'filter', 'compareFunction', 'maxAnisotropy',
+                          'minLOD', 'maxLOD', 'mipBias', 'borderColorValue', 'borderColorType', 'seamlessCubemaps',
+                          'unnormalized'):
+                    v = getattr(smp, f, None)
+                    if v is None:
+                        continue
+                    if f == 'borderColorValue':
+                        v = list(getattr(v, 'floatValue', [])) or str(v)
+                    elif f == 'filter':
+                        v = '%s/%s/%s/%s' % (getattr(v, 'minify', ''), getattr(v, 'magnify', ''), getattr(v, 'mip', ''),
+                                             getattr(v, 'filter', ''))
+                    key.append('%s=%s' % (f, v))
+                k = ' '.join(key)
+                sampler_states[k] = sampler_states.get(k, 0) + 1
+
     walk(ctl.GetRootActions())
     if LIST:
+        json.dump({'samplers': sampler_states, 'calls': calls}, open(OUT + '/samplers.json', 'w'), indent=1)
         names = sorted({info[sid][2] or '' for (_, sid) in draws})
         open(OUT + '/list.txt', 'w').write('\n'.join(n for n in names if n) + '\n')
         say('listed', len(names))
