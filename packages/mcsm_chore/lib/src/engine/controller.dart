@@ -1,4 +1,13 @@
+import 'dart:typed_data';
+
 import 'package:mcsm_snap/mcsm_snap.dart';
+
+/// One float32 rounding without an allocation (the S2 time step).
+final _f32b = Float32List(1);
+double _f32(double v) {
+  _f32b[0] = v;
+  return _f32b[0];
+}
 
 /// A playback controller (see formats/telltale/engine-api/scenes.md,
 /// "Controllers"). Chores own a root controller; each resource gets a child
@@ -264,7 +273,9 @@ class Controller {
 
   /// One `PlaybackController::UpdateAll` pass for this
   /// controller.
-  void advance(double dt) {
+  /// [floatTime]: Minecraft2.exe's step, in float throughout (see
+  /// [_update]).
+  void advance(double dt, [bool floatTime = false]) {
     // Play/Pause/FadeIn's update flag: this pass only clears it.
     if (_fresh) {
       _fresh = false;
@@ -282,21 +293,38 @@ class Controller {
       _finished = true;
       return;
     }
-    _update(dt);
+    _update(dt, floatTime);
   }
 
   /// `Update`: only an active, unpaused, self-timed controller.
-  void _update(double dt) {
+  ///
+  /// With [floatTime] the time steps as Minecraft2.exe's does, every step
+  /// rounded to float (`mulss` dt by the time scale and the scene scale,
+  /// `addss` the time), and a loop wraps by subtracting its length while
+  /// past it (formats/s2/chores.md "The controller's time").
+  void _update(double dt, bool floatTime) {
     if (!_active || paused || manualTime) return;
     if (length < 1e-4) {
       kill();
       return;
     }
-    time += dt * timeScale * sceneScale;
+    time = floatTime
+        ? _f32(_f32(_f32(_f32(dt) * timeScale) * sceneScale) + time)
+        : time + dt * timeScale * sceneScale;
     if (_fadeLength > 0) _stepFade(dt);
     if (time <= length && time >= 0) return;
     if (looping && length > 0) {
-      time %= length;
+      if (!floatTime) {
+        time %= length;
+      } else if (timeScale > 0) {
+        while (time > length) {
+          time = _f32(time - length);
+        }
+      } else {
+        while (time < 0) {
+          time = _f32(time + length);
+        }
+      }
     } else if (time < 0) {
       time = 0;
       _ended = true;

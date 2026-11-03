@@ -247,13 +247,19 @@ class ChoreEngine {
     _pathDt = dt > 0 ? dt : 0;
     if (dt <= 0) return;
     _dt = dt;
+    final f = minecraft2;
     for (final r in [..._roots]) {
-      r.controller.advance(dt);
+      r.controller.advance(dt, f);
     }
     for (final l in [...clipLayers]) {
-      if (l.owned) l.controller.advance(dt);
+      if (l.owned) l.controller.advance(dt, f);
     }
   }
+
+  /// The engine behaves as Minecraft2.exe's (S2 sessions): controllers
+  /// step their time in float ([Controller.advance]) and the audio bridge
+  /// gates a chore sound's block by its resource's contribution.
+  bool minecraft2 = false;
 
   /// Updates every chore's resources, emits voice/sound events and mixes each
   /// agent. Agents driven once stay in the result (at rest when released).

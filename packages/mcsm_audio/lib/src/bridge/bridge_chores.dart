@@ -64,7 +64,14 @@ extension _BridgeChores on AudioBridge {
       }
       if (frozen) continue;
       final t = inst.controller.time;
-      final c = inst.controller.contribution;
+      // Minecraft2.exe starts a block's channel with its resource's
+      // contribution, as the subtitle window opens: a line whose
+      // contribution rises 1e-4 s after its block starts sounds with its
+      // subtitle, a frame after the block's first frame
+      // [ORACLE2 ep201 Treasure Room Intro].
+      final c = rt.engine.minecraft2
+          ? b.contribution
+          : inst.controller.contribution;
       final paused = inst.controller.paused;
       final snapshot = b.resource.kind == ResourceKind.soundSnapshot;
       for (final (i, (s, e)) in b.resource.blocks.indexed) {

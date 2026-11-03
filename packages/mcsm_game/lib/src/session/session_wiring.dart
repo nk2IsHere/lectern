@@ -11,6 +11,8 @@ extension _GameSessionWiring on GameSession {
         : const [];
     runtime = Runtime(slice, nodes: _SessionNodes(this))
       ..camera.logChanges = false;
+    // Minecraft2.exe's engine rules (formats/s2/chores.md).
+    runtime.engine.minecraft2 = identical(season, GameSeason.s2);
     // Attachment targets are the live scenes' agents (AgentDuplicate's too).
     runtime.world.agentExists = (a) => scenes.findAgent(a) != null;
     // Names resolve to the live agents ([SliceIndex.liveAgent]): the world's
