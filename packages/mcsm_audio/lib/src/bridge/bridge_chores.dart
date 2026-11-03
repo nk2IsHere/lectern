@@ -1,5 +1,9 @@
 part of 'bridge.dart';
 
+/// How much of a line's block Minecraft2.exe lets pass before it starts the
+/// line's channel (see [_BridgeChores._updateChoreSounds]).
+const _lineStartLead = 0.001;
+
 extension _BridgeChores on AudioBridge {
   void _updateChoreSounds(double now) {
     final live = <ResourceBinding, ChoreInst>{};
@@ -64,18 +68,31 @@ extension _BridgeChores on AudioBridge {
       }
       if (frozen) continue;
       final t = inst.controller.time;
-      // Minecraft2.exe starts a block's channel with its resource's
+      // Minecraft2.exe starts a line's channel with its resource's
       // contribution, as the subtitle window opens: a line whose
       // contribution rises 1e-4 s after its block starts sounds with its
-      // subtitle, a frame after the block's first frame
+      // subtitle, a frame after the block's first frame. A line also waits
+      // until a millisecond of its block has passed: lines whose block
+      // starts 0.45 and 0.72 ms before a frame sound a frame after their
+      // subtitle, one 1.08 ms before it with it [ORACLE2 ep201 Treasure
+      // Room Intro, cs_thanksGuys_20, cs_Enter_7, cs_thanksGuys_12] [INF: a
+      // whole-millisecond start position]. A sound event
+      // starts once the time is past its block's start, its contribution 0
+      // or not: the treasure room's door slide (contribution 0 for its
+      // block's first second) in the block's first frame, a block at 0 s
+      // not at the chore's first update (time 0) but a frame later
       // [ORACLE2 ep201 Treasure Room Intro].
-      final c = rt.engine.minecraft2
-          ? b.contribution
-          : inst.controller.contribution;
+      final s2 = rt.engine.minecraft2;
+      final line = b.resource.kind == ResourceKind.languageRes;
+      final c = s2 && line ? b.contribution : inst.controller.contribution;
+      final strict = s2 && !line;
       final paused = inst.controller.paused;
       final snapshot = b.resource.kind == ResourceKind.soundSnapshot;
       for (final (i, (s, e)) in b.resource.blocks.indexed) {
-        if (s <= t && t < e && c > 0) {
+        final due = strict
+            ? s < t
+            : s <= t && (!s2 || !line || t - s >= _lineStartLead);
+        if (due && t < e && c > 0) {
           if (!w.triggered.containsKey(i)) w.triggered[i] = _startChore(b, now);
         } else if (w.triggered.containsKey(i)) {
           if (s > t || paused || (snapshot && t > e)) {
