@@ -9,7 +9,7 @@
 ///     --scene=<hash> --post=<hash>@1280x720 [--post=<hash>@640x360]
 ///     [--hbao=<file of the dump's BufferHBAO hashes in draw order>]
 ///     [--camera=<BufferCamera hash> --moment-blur=<hash>@<side>@<radius>…
-///     --cascades=<hash>]
+///     --cascades=<hash>] [--cascade-simple=<hash>,…] [--shared-simple=<hash>]
 ///     [--prefs=<prefs.json>] [--scene-time=<s>] [--dt=<s>]
 /// ```
 library;
@@ -207,6 +207,27 @@ Future<void> main(List<String> args) async {
         {},
       );
     }
+  }
+  final cascadeSimple = _opt(args, 'cascade-simple')?.split(',') ?? const [];
+  for (var i = 0; i < cascadeSimple.length; i++) {
+    final block = buildS2BufferSimple(
+      S2SimpleParams.cascadeBlur(i, 1024),
+      index.members[11]!,
+    );
+    bad += _compare(
+      'BufferSimple cascade $i',
+      block,
+      _blob(blobs, cascadeSimple[i]),
+      {},
+    );
+  }
+  if (_opt(args, 'shared-simple') case final hash?) {
+    bad += _compare(
+      'BufferSimple shared',
+      s2SharedBufferSimple(index.members[11]!),
+      _blob(blobs, hash),
+      {},
+    );
   }
   // The camera's view matrix and far plane come from the dump's
   // BufferCamera (the camera fill is not built here).

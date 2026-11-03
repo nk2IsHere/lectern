@@ -41,6 +41,7 @@ export 'src/s2/program_choice.dart';
 export 'src/s2/scene_buffers.dart';
 export 'src/s2/shader_index.dart';
 export 'src/s2/shadow_buffers.dart';
+export 'src/s2/simple_buffers.dart';
 export 'src/s2/tonemap_curve.dart';
 export 'src/s2/uv_transform_s2.dart';
 export 'src/shadows/gobo.dart';
