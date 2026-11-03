@@ -258,7 +258,8 @@ class ChoreEngine {
 
   /// The engine behaves as Minecraft2.exe's (S2 sessions): controllers
   /// step their time in float ([Controller.advance]) and the audio bridge
-  /// gates a chore sound's block by its resource's contribution.
+  /// gates a chore sound's block by its resource's contribution, and a
+  /// chore's lines end when it goes.
   bool minecraft2 = false;
 
   /// Updates every chore's resources, emits voice/sound events and mixes each

@@ -29,3 +29,10 @@ The port keeps these behind `ChoreEngine.minecraft2` and the S2 session's style 
   - The string's own name can be stale: Olivia's `AngryA:Start Transition` at 10.83 s comes after her AngryA key (8.996 s) and before her SternA key (17.65 s), and the exe starts SternA there.
   - All 22 mood changes of the four characters from the intro's start to the first choice start on these frames, with the controller times above.
 - Not traced: the exe code that reads the resource (`StyleIdleTransitionsResInst`'s float and string methods) and how the two curves weight the idles. [INF]
+
+## A line ends with its chore [EXE2 0x14040b900, 0x14040bab0, 0x14040bcb0, 0x140124de0, 0x140124cb0, 0x140124570]
+
+- The Subtitle periodic (0x14040b900) opens and closes a line on its controller's contribution edges, as S1's does.
+- A Subtitle also puts its teardown (0x14040bc90 → 0x14040bcb0) on its controller's end callbacks (+0xc0, set in 0x14040bab0); the teardown calls the destroy callback when the line is showing.
+- `PlaybackController::Kill` (0x140124de0) fires the kill callbacks (+0xb8), then 0x140124cb0 fires the stop callbacks (+0xc8, when it was playing) and the end callbacks (+0xc0); `Stop` (0x140124570) fires only the stop callbacks.
+- So a line whose chore is killed ends in that frame, before the next frame's resource update: at the first choice's jump the DlgManager kills `env_orderHallTreasureRoom_intro_cs_Enter_6` and Axel's and Olivia's lines (386232355, 386232356) end in the same frame. [ORACLE2 ep201 Treasure Room Intro]

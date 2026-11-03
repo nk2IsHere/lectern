@@ -7,6 +7,7 @@ extension ChoreEngineRoots on ChoreEngine {
   /// transient keys mirror R) until it is killed, and `ControllerPlay`
   /// resumes it [ORACLE harness ControllerStop held keys].
   void Function() _rootRemovedFn(ChoreInst inst) => () {
+    if (minecraft2) _endLinesOf(inst);
     if (_roots.remove(inst)) {
       _playingVersion++;
       for (final f in [...rootRemoved]) {
@@ -14,6 +15,21 @@ extension ChoreEngineRoots on ChoreEngine {
       }
     }
   };
+
+  /// Minecraft2.exe's Subtitle hangs on its controller's end callbacks
+  /// (+0xc0, which Kill and the end fire), so the lines of a chore that goes
+  /// end in that frame, not at the next frame's resource update
+  /// (formats/s2/chores.md, "A line ends with its chore").
+  void _endLinesOf(ChoreInst root) {
+    final gone = [
+      for (final MapEntry(:key, :value) in _active.entries)
+        if (identical(value.$1, root)) key,
+    ];
+    for (final b in gone) {
+      _active.remove(b);
+      _end(b, root);
+    }
+  }
 
   /// A root chore's reactivation: each chore agent's attachment is written
   /// again, as at the play, so a Lua-detached prop goes back on it
