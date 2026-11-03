@@ -11,7 +11,7 @@ use crate::solve::DirTable;
 
 /// A light as the caller passes it: kind 0 = spot, 1 = point, 2 =
 /// directional. `shadowed`: a directional light that casts shadows gets its
-/// per-cluster visibility from `GEVS` each frame (the update's 0x140b160b0);
+/// per-cluster visibility from `GEVS` each frame, as the update computes it;
 /// spot and point shadows (the GPU duster pass) are not modelled yet.
 #[repr(C)]
 pub struct EnlLight {

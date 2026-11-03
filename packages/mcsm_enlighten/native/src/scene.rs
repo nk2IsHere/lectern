@@ -1,14 +1,14 @@
 //! A scene's Enlighten systems and their per-frame state, run in the exe's
-//! job order (0x1401e3280): every system's input lighting job, then every
-//! system's solve job (each reads the input lighting of the systems it
-//! depends on, by GUID) with its bounce update.
+//! job order (formats/s2/enlighten.md "Where it runs"): every system's
+//! input lighting job, then every system's solve job (each reads the input
+//! lighting of the systems it depends on, by GUID) with its bounce update.
 
 use crate::bounce::resample_bounce;
 use crate::enl::{EnlightenData, SystemData};
 use crate::input::{direct_input_lighting, input_lighting, LitLight, Materials};
 use crate::solve::{input_list, solve, DirTable, InputLighting, Scratch, SolveParams};
 
-/// One system's buffers (RenderEnlightenSystem 0x1401e24e0).
+/// One system's buffers (RenderEnlightenSystem's).
 pub struct SystemState {
     pub incident: Vec<[f32; 4]>,
     pub bounce: Vec<[f32; 4]>,
@@ -32,7 +32,8 @@ pub struct Scene {
     /// can read all of them while writing its own output).
     pub ilbs: Vec<InputLighting>,
     pub params: SolveParams,
-    /// The bounce weight the input job passes (0.9 × 4 at 0x140c5c5b0).
+    /// The bounce weight the input job passes (0.9; formats/s2/enlighten.md
+    /// "Jobs").
     pub bounce_scale: f32,
 }
 

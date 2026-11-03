@@ -1,4 +1,4 @@
-//! T2 solve stage: the oracle's input lighting buffers of frame N → our
+//! The solve stage: the oracle's input lighting buffers of frame N → our
 //! RGBM output vs the oracle's output texture of frame N (adv_rivalTown).
 use mcsm_enlighten::enl::EnlightenData;
 use mcsm_enlighten::solve::{input_list, solve, DirTable, Scratch, SolveParams};

@@ -1,5 +1,5 @@
-//! enl_dump <file-or-dir>…: the structure summary research/2026-11-02/s2h1/
-//! enl_reader.py prints, from the Rust loader (test T1 compares the two).
+//! enl_dump <file-or-dir>…: the structure summary the research reader
+//! (enl_reader.py) prints, from the Rust loader, so the two can be diffed.
 use mcsm_enlighten::enl::{crc64, u32_at, EnlightenData};
 use std::path::PathBuf;
 

@@ -1,4 +1,4 @@
-//! T2 input stage: the oracle's lights, visibility, materials and bounce of
+//! The input stage: the oracle's lights, visibility, materials and bounce of
 //! frame N−1 → our incident and input lighting buffers vs the oracle's
 //! (adv_rivalTown; run A as loaded, B the sun's Enlighten Intensity 1 → 0.5,
 //! C a Moveable point light added, D a Moveable spot light added).

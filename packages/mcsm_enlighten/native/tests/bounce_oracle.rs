@@ -1,4 +1,4 @@
-//! T2 bounce stage: the oracle's output texture of frame N → our bounce
+//! The bounce stage: the oracle's output texture of frame N → our bounce
 //! buffer vs the oracle's bounce buffer dumped at frame N+1's start.
 use mcsm_enlighten::bounce::resample_bounce;
 use mcsm_enlighten::enl::EnlightenData;

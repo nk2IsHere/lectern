@@ -1,4 +1,4 @@
-//! E4 probe stage: the oracle's input lighting buffers of a frame → our L1
+//! The probe stage: the oracle's input lighting buffers of a frame → our L1
 //! probe SH vs the probe set output the exe's job wrote that frame
 //! (adv_caveWonders: P0 as loaded, P1 with every Moveable light's Enlighten
 //! Intensity set to 1).

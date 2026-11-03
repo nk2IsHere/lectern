@@ -1,9 +1,9 @@
-//! The bounce update after each solve (0x140b15970 DoResampleBounce, kernel
-//! 0x140b0f920 for RGBM output): every cluster's bounce is the weighted mean
-//! of the irradiance texels ResamplingData (`GERD`) lists for it, read back
-//! from the RGBM slice just written. The sum stops once the weights passed
-//! 1.0. Plain IEEE float maths with exact divisions
-//! (docs/memory/feedback-middleware-math.md).
+//! The bounce update after each solve (DoResampleBounce's kernel for RGBM
+//! output, formats/s2/enlighten.md "The bounce"): every cluster's bounce is
+//! the weighted mean of the irradiance texels ResamplingData (`GERD`) lists
+//! for it, read back from the RGBM slice just written, so it carries the
+//! encoding's rounding as the exe's does. The sum stops once the weights
+//! passed 1.0. An exact division stands for the exe's reciprocal estimate.
 //!
 //! `GERD`: +0x08 cluster count C; +0x20 C u16 sample counts; at
 //! +0x20 + 2·align8(C) the samples, 8 bytes each: u16 x, u16 y, f32 weight.

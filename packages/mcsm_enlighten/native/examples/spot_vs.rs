@@ -1,5 +1,6 @@
 //! spot_vs <dir>: our incident lighting vs the emulated exe's for a spot and
-//! a point light on adv_rivalTown's big system (files from emu_spot_dump.py).
+//! a point light on adv_rivalTown's big system (light structs and incident
+//! buffers written with the research emulator's input_lighting).
 use mcsm_enlighten::enl::EnlightenData;
 use mcsm_enlighten::input::{direct_input_lighting, falloff_table, Light, LitLight};
 use mcsm_enlighten::testdata::enl;

@@ -1,14 +1,10 @@
-//! The `.enl` file (docs/formats/enlighten.md): an MSV6 meta stream whose
-//! root `EnlightenData` holds the systems' and probe sets' Enlighten 3.05
-//! objects, each one length-prefixed blob = the object's struct image and
-//! its data blocks. The loader keeps every blob as shipped, 16-byte aligned
-//! in memory as the exe's allocations are, and records where each data
-//! block starts the way the exe's load fix-ups (0x1401f9740 RadSystemCore,
-//! 0x1401f9590 InputWorkspace, 0x1401e4b80 ClusterAlbedo, 0x1401f9640
-//! RadProbeSetCore) point the stale pointers: the first non-empty block at
-//! the next 16-byte boundary after the header, each later one at the next
-//! boundary after the previous block; the blob must end exactly there or at
-//! the next boundary.
+//! The `.enl` file (formats/s2/enlighten.md "Layers"): an MSV6 meta stream
+//! whose root `EnlightenData` holds the systems' and probe sets' Enlighten
+//! 3.05 objects, each one length-prefixed blob = the object's struct image
+//! and its data blocks. The loader keeps every blob as shipped, 16-byte
+//! aligned in memory as the exe's allocations are, and finds each data block
+//! where the exe's loader points the stale pointers ("Pointer fixing at
+//! load"), so an object the exe would reject fails here too.
 
 use std::fmt;
 
@@ -189,7 +185,8 @@ fn guid_at(d: &[u8], o: usize) -> (u64, u64) {
 }
 
 /// RadSystemCore: 0x70-byte header, blocks at +0x30 (RadiosityPrecomp
-/// `GESG`), +0x40, +0x50 (ResamplingData `GERD`), +0x60 [EXE 0x1401f9740].
+/// `GESG`), +0x40, +0x50 (ResamplingData `GERD`), +0x60
+/// (formats/s2/enlighten.md "RadSystemCore").
 pub struct RadSystemCore {
     pub obj: Object,
     /// u32s at +0x10..+0x30: width, height, ?, ?, valid pixels, 16,
@@ -219,7 +216,8 @@ impl RadSystemCore {
         check(u32_at(d, 4) == 0x25, || {
             format!("RadSystemCore: RadiosityPrecomp version {}", u32_at(d, 4))
         })?;
-        // 0x140b0c7b0: u16 +0x10 == width, +0x12 == height, +0x18 == valid pixels
+        // the exe's RadiosityPrecomp validator: u16 +0x10 == width,
+        // +0x12 == height, +0x18 == valid pixels
         check(
             u16_at(d, 0x10) as u32 == meta[0] && u16_at(d, 0x12) as u32 == meta[1],
             || "RadSystemCore: GESG size != meta".into(),
@@ -285,13 +283,13 @@ impl RadSystemCore {
         self.obj.block(2)
     }
 
-    /// RadiosityPrecomp's solver-path flag (`cmp word [core+0x3e], 0`,
-    /// 0x140b17309): 1 in every shipped system.
+    /// RadiosityPrecomp's record flag, which picks SolveIrradianceTask's
+    /// solver path: 1 in every shipped system.
     pub fn precomp_flag(&self) -> u16 {
         self.obj.blocks[0].flag
     }
 
-    /// CalcRequiredPersistentDataSize 0x140b14250: GESG +8 × 4 + 8.
+    /// CalcRequiredPersistentDataSize: GESG +8 × 4 + 8.
     pub fn persistent_size(&self) -> usize {
         u32_at(self.gesg(), 8) as usize * 4 + 8
     }
@@ -299,7 +297,7 @@ impl RadSystemCore {
 
 /// InputWorkspace: 0x50-byte header, blocks at +0x10 (InputWorkspacePrecomp,
 /// `GEIW` at +0x20), +0x20 (ProjectedPointData, empty), +0x30 (22), +0x40
-/// (23) [EXE 0x1401f9590].
+/// (23) (formats/s2/enlighten.md "InputWorkspace").
 pub struct InputWorkspace {
     pub obj: Object,
 }
@@ -374,7 +372,7 @@ impl InputWorkspace {
         self.obj.block(0)
     }
 
-    /// GetNumberOfPointsInInputWorkspace 0x140b15740.
+    /// GetNumberOfPointsInInputWorkspace.
     pub fn points(&self) -> usize {
         u32_at(self.precomp(), 0x24) as usize
     }
@@ -399,7 +397,7 @@ impl InputWorkspace {
     }
 
     /// Entries of the input lighting buffer: clusters + 1 + K
-    /// (CalcInputLightingBufferSize 0x140b140b0).
+    /// (CalcInputLightingBufferSize).
     pub fn input_lighting_entries(&self) -> usize {
         self.clusters() + 1 + self.gedg_k()
     }
@@ -414,7 +412,7 @@ impl InputWorkspace {
 }
 
 /// ClusterAlbedoWorkspaceMaterialData: 0x30-byte header, blocks at +0x10
-/// (ClusterMaterials) and +0x20 (MaterialGuids) [EXE 0x1401e4b80].
+/// (ClusterMaterials) and +0x20 (MaterialGuids).
 pub struct ClusterAlbedo {
     pub obj: Object,
 }
@@ -458,7 +456,7 @@ impl ClusterAlbedo {
     }
 }
 
-/// PrecomputedVisibilityData: flat, `GEVS` v4 [EXE 0x140b0c6b0, 0x140b24e20].
+/// PrecomputedVisibilityData: flat, `GEVS` v4.
 pub struct Visibility {
     pub blob: Aligned,
 }
@@ -492,7 +490,7 @@ impl Visibility {
 }
 
 /// RadProbeSetCore: 0xd0-byte header, blocks at +0x80..+0xc0 (+0x90 =
-/// EntireProbeSetPrecomp `GESH`) [EXE 0x1401f9640].
+/// EntireProbeSetPrecomp `GESH`).
 pub struct RadProbeSetCore {
     pub obj: Object,
 }

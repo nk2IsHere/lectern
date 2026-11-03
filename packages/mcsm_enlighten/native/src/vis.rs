@@ -1,11 +1,11 @@
 //! A directional light's per-cluster visibility from PrecomputedVisibility
 //! (`GEVS`), as the update computes it for a shadowed directional light
-//! (0x140b160b0 → 0x140b252a0): the light direction picks four of the
-//! precomputed directions on a latitude/longitude grid with bilinear byte
-//! weights (0x140b24f90), their run-length-coded tiles are unpacked
-//! (0x140b249a0, 0x140b25200), and each cluster's 2-bit visibility levels
-//! are blended into one byte, 0..255. Plain IEEE float maths with the libm
-//! crate's acos/atan2 (docs/memory/feedback-middleware-math.md).
+//! (formats/s2/enlighten.md "Directional visibility"): the light direction
+//! picks four of the precomputed directions on a latitude/longitude grid
+//! with bilinear byte weights, their run-length-coded tiles are unpacked,
+//! and each cluster's 2-bit visibility levels are blended into one byte,
+//! 0..255. acos and atan2 come from the libm crate, so every target gets the
+//! same bytes.
 //!
 //! `GEVS`: +0x1c kind (4: 2 bits per cluster), +0x24 offset of the tiles'
 //! u32 data offsets, +0x28 the end of the tile data, +0x2c offset of the
@@ -16,14 +16,14 @@
 use crate::enl::{u16_at, u32_at, Visibility};
 
 /// Unpacked tiles kept between frames (the exe's visibility workspace
-/// caches four).
+/// caches four; keeping eight here changes no result).
 #[derive(Default)]
 pub struct VisCache {
     tiles: Vec<(u32, Vec<u8>)>,
 }
 
-/// RLE as 0x140b25200: a byte c ≤ 0x7f copies the next c bytes; c > 0x7f
-/// repeats the next byte c − 0x80 times.
+/// The tiles' run-length code: a byte c ≤ 0x7f copies the next c bytes;
+/// c > 0x7f repeats the next byte c − 0x80 times.
 fn unpack(src: &[u8], out: &mut Vec<u8>) {
     out.clear();
     let mut i = 0;
@@ -42,7 +42,7 @@ fn unpack(src: &[u8], out: &mut Vec<u8>) {
 }
 
 /// The four grid directions and byte weights for direction `d` (the
-/// light's +0x10 vector; negated and normalised first, as 0x140b24e30).
+/// light's +0x10 vector, negated and normalised first as the exe does).
 pub fn grid_weights(vis: &Visibility, d: [f32; 3]) -> ([usize; 4], [u8; 4]) {
     let g = vis.bytes();
     let len2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];

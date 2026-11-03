@@ -1,4 +1,4 @@
-//! T3-style chain: from the steady state of run A, our own input lighting →
+//! The whole chain: from the steady state of run A, our own input lighting →
 //! solve → bounce over run B's nine frames after the sun's Enlighten
 //! Intensity went 1 → 0.5 (the oracle's lights, visibility and materials
 //! fed in), compared with the oracle's output textures frame by frame: the
@@ -140,8 +140,8 @@ fn rivaltown_convergence_matches_oracle() {
     chain(false);
 }
 
-/// The same with the sun's visibility computed from GEVS (T3: only the
-/// lights' structs and the materials come from the oracle).
+/// The same with the sun's visibility computed from GEVS (only the lights'
+/// structs and the materials come from the oracle).
 #[test]
 fn rivaltown_convergence_own_visibility() {
     chain(true);

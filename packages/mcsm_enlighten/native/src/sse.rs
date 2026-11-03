@@ -1,8 +1,9 @@
-//! The few SSE instruction semantics the port keeps because they change
-//! results visibly (NaN/±0 order of MAXPS/MINPS, CVTPS2DQ's rounding, the
-//! pack saturation). Arithmetic itself is plain IEEE single precision with
-//! no fused multiply-adds (docs/memory/feedback-middleware-math.md): the
-//! exe's approximate reciprocals and denormal flushing are not emulated.
+//! The few SSE instruction semantics kept because they change results
+//! visibly (NaN/±0 order of MAXPS/MINPS, CVTPS2DQ's rounding, the pack
+//! saturation). Arithmetic itself is plain IEEE single precision with no
+//! fused multiply-adds: middleware maths is held to the oracle within
+//! tolerance, so the exe's approximate reciprocals and denormal flushing are
+//! not emulated.
 
 /// MAXPS lane: `a > b ? a : b`.
 #[inline(always)]

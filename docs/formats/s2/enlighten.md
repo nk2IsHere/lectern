@@ -44,7 +44,7 @@ The file encoding is from the files. [LOCAL enl_reader]
 - A blob on disk is a u32 block size (length + 8), a u32 length and the bytes. [LOCAL enl_reader]
 - In memory a blob is {pointer, int length}: the cluster albedo fix-up reads `[blob]` and `[blob+8]`. [EXE2 0x1401e4b80]
 
-### Load fix-up [EXE2 0x1401e4c80, 0x1401e4d00]
+### Pointer fixing at load [EXE2 0x1401e4c80, 0x1401e4d00]
 
 - The post-serialise operation (meta op 0x4a: 0x1401e4c80 for systems, 0x1401e4d00 for probe sets) points each struct image's data-block pointers at the bytes after its header and stores the object pointers in the wrapper.
 - System +0x10 holds the RadSystemCore. [EXE2 0x1401f9740]

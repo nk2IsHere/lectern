@@ -1,10 +1,9 @@
-//! SolveIrradianceTask (0x140b17230) with the kernel the shipped data takes
-//! (0x140b25540 → 0x140b18600: directional output, RadiosityPrecomp flag 1,
-//! the plain SSE path), its RGBM output (format 6,
-//! scale 0.125) and the directional block writer (0x140b18400 →
-//! 0x140b17710). Traced in docs/formats/enlighten.md "The irradiance
-//! solve". Plain IEEE float maths with exact divisions, in the kernel's
-//! operation order (docs/memory/feedback-middleware-math.md).
+//! SolveIrradianceTask with the kernel the shipped data takes (directional
+//! output, RadiosityPrecomp flag 1, the plain SSE path), its RGBM output
+//! (format 6, scale 0.125) and the directional block writer
+//! (formats/s2/enlighten.md "The irradiance solve", "RGBM output",
+//! "Directional output"). Each pixel's sums run in the kernel's operation
+//! order; exact divisions stand for the exe's estimates.
 //!
 //! RadiosityPrecomp (`GESG`) layout used:
 //! - +0x08 N segments, +0x0c M input workspaces, u16 +0x10/+0x12 width/height;
@@ -19,7 +18,7 @@
 use crate::enl::{i32_at, u16_at, u32_at, RadSystemCore};
 use crate::sse::{cvtps2dq, cvttss2si64, max, min, sat_u8};
 
-const GATHER_SCALE: f32 = f32::from_bits(0x3391_a345); // 6.7817872e-08 (0x140da6be4)
+const GATHER_SCALE: f32 = f32::from_bits(0x3391_a345); // 6.7817872e-08, the exe's constant
 const LUM_R: f32 = f32::from_bits(0x3e59_b3d0); // 0.2126
 const LUM_G: f32 = f32::from_bits(0x3f37_1759); // 0.7152
 const LUM_B: f32 = f32::from_bits(0x3d93_dd98); // 0.0722
@@ -28,9 +27,9 @@ const INV_255: f32 = f32::from_bits(0x3b80_8081);
 const MIN_LUM: f32 = f32::from_bits(0x3a83_126f); // 0.001
 const RGBM_FLOOR: f32 = f32::from_bits(0x3586_37bd); // 1e-6
 
-/// The solver's direction basis: 256 float4 at 0x140daae00 in
-/// Minecraft2.exe's .rdata (entry 0 is (0, 0, 0, 1)). Read from the exe by
-/// the slicer, never stored in git.
+/// The solver's direction basis: 256 float4 in Minecraft2.exe's .rdata at
+/// `EXE_VA` (entry 0 is (0, 0, 0, 1); formats/s2/enlighten.md "The
+/// irradiance solve"); read from the exe, never stored in git.
 pub struct DirTable(pub [[f32; 4]; 256]);
 
 impl DirTable {
@@ -128,10 +127,9 @@ impl<'a> Precomp<'a> {
     }
 }
 
-/// PrepareInputLightingList (0x140b182d0) with the validation of
-/// 0x140b13a50/0x140b17410: per input workspace the buffer whose GUID
-/// matches, or none; a buffer whose entry count is not the precompute's + 1
-/// counts as none.
+/// PrepareInputLightingList with its validation: per input workspace the
+/// buffer whose GUID matches, or none; a buffer whose entry count is not the
+/// precompute's + 1 counts as none.
 pub fn input_list<'a>(
     core: &RadSystemCore,
     buffers: &[&'a InputLighting],
@@ -192,7 +190,8 @@ impl Scratch {
     }
 }
 
-/// What the job passes besides the system (0x1401f9040 and 0x140b13f00).
+/// What the solve job passes besides the system (formats/s2/enlighten.md
+/// "Jobs").
 #[derive(Clone, Copy)]
 pub struct SolveParams {
     /// RGBM scale (+0x2c): 0.125, i.e. range 8.
@@ -227,7 +226,7 @@ fn a16(x: usize) -> usize {
     (x + 15) & !15
 }
 
-/// RGBM ×(1/scale) encode of one RGB value, as format 6 (0x140b1b9cc).
+/// RGBM ×(1/scale) encode of one RGB value, as output format 6.
 #[inline]
 fn rgbm(v: [f32; 3]) -> [u8; 4] {
     let m = max(max(v[0], v[1]), max(v[2], RGBM_FLOOR)) * 255.0;
@@ -252,7 +251,7 @@ fn hsum(x: [f32; 4]) -> f32 {
 
 /// Solves one system: writes the irradiance slice and the directional slice
 /// (each width × height RGBA8, row pitch `pitch` pixels). The caller
-/// clears both slices first, as the job does (0x1401f914d).
+/// clears both slices first, as the job does.
 #[allow(clippy::too_many_arguments)]
 pub fn solve(
     core: &RadSystemCore,
@@ -377,7 +376,7 @@ impl Worker {
         let ys = coords + 2 * na;
         let normals = coords + 4 * na;
 
-        // Gather (0x140b189b4): G[k] = ILB_j[idx[k]] × w16[k] × scale.
+        // Gather: G[k] = ILB_j[idx[k]] × w16[k] × scale.
         let ne16 = a16(ne);
         self.gather.clear();
         self.gather.resize(ne16, [0.0; 4]);
@@ -394,7 +393,7 @@ impl Worker {
             }
             k += cnt;
         }
-        // AoS → SoA in groups of 8 (0x140b18e60): even entries' R, G, B,
+        // AoS → SoA in groups of 8: even entries' R, G, B,
         // luminance, then the odd entries'.
         self.soa.clear();
         for grp in 0..ne16 / 8 {
@@ -531,7 +530,7 @@ fn row_dot<const DIR: bool>(
     ([r.to_array(), gr.to_array(), b.to_array()], d.to_array())
 }
 
-/// 0x140b17710: each solved 2×2 block's directional value upsampled to its
+/// The directional writer: each solved 2×2 block's value upsampled to its
 /// four texels with weights 9/16, 3/16, 3/16, 1/16 from its neighbours
 /// (missing ones extrapolated), clamped to [0, 1], ×255, truncated.
 fn write_directional(

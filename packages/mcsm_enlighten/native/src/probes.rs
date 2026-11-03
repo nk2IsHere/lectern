@@ -1,9 +1,9 @@
-//! SolveEntireProbeSetTask (0x140b16ee0) for the probe set job (0x1401f9290):
-//! L1 spherical harmonics (4 coefficients per channel, fp32), the kernel
-//! 0x140b11f00. Each probe's SH is Σ over its gathered inputs of the input's
-//! colour × the squared 4-bit weight × the SH basis row of the input's
-//! direction (a 256-entry table in the exe, like the solve's). Plain IEEE
-//! float maths in the kernel's order (docs/memory/feedback-middleware-math.md).
+//! SolveEntireProbeSetTask as the probe set job calls it: L1 spherical
+//! harmonics, 4 coefficients per channel in fp32 (formats/s2/enlighten.md
+//! "The probe solve"). Each probe's SH is Σ over its gathered inputs of the
+//! input's colour × the squared 4-bit weight × the SH basis row of the
+//! input's direction (a 256-entry table in the exe, like the solve's), in
+//! the kernel's order.
 //!
 //! EntireProbeSetPrecomp (`GESH`): +0x08 N segments, +0x0c M input
 //! workspaces; segment i at +0x10 + 16·i: u16 P (probes), u16 E (inputs),
@@ -18,8 +18,9 @@ use crate::solve::pe_bytes;
 
 const GATHER_SCALE: f32 = f32::from_bits(0x3391_a345);
 
-/// The probe solve's SH basis: 256 float4 at 0x140da3280 in Minecraft2.exe
-/// (read from the exe by the slicer, never stored in git).
+/// The probe solve's SH basis: 256 float4 in Minecraft2.exe's .rdata at
+/// `EXE_VA` (formats/s2/enlighten.md "The probe solve"); read from the exe,
+/// never stored in git.
 pub struct ShTable(pub [[f32; 4]; 256]);
 
 impl ShTable {
@@ -42,7 +43,8 @@ impl ShTable {
 }
 
 /// The probe set's input list: per input workspace (GESH's GUID list,
-/// +0x10 + 16·N) the matching input lighting buffer, as 0x140b18150.
+/// +0x10 + 16·N) the matching input lighting buffer, matched as the solve's
+/// (formats/s2/enlighten.md "Jobs").
 pub fn probe_input_list<'a>(
     core: &RadProbeSetCore,
     buffers: &[&'a crate::solve::InputLighting],

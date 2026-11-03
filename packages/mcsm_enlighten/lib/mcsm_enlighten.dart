@@ -1,4 +1,4 @@
-/// Season 2's Enlighten real-time GI (docs/formats/enlighten.md) through
+/// Season 2's Enlighten real-time GI (formats/s2/enlighten.md) through
 /// the package's Rust library: a scene's systems built from its `.enl`
 /// file, lit each frame by the lights the exe gathers, solved into each
 /// system's two-slice RGBM texture (irradiance, directional; range 8).

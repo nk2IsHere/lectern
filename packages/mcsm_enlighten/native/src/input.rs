@@ -1,13 +1,12 @@
-//! The input lighting job (EnlightenInputLightingJob 0x1401f8ba0):
-//! DoDirectInputLighting (0x1401e5d20) lights every input point group and
-//! averages the groups of each cluster into the incident lighting buffer;
-//! the bounce add (0x1401ef900 → 0x1401e8050) turns incident lighting,
-//! materials and the last solve's bounce into the input lighting buffer,
-//! whose tree entries 0x140b14e50 then fills. Traced in
-//! docs/formats/enlighten.md "Input lighting". Plain IEEE float maths
-//! (docs/memory/feedback-middleware-math.md); the exe's light culling
+//! The input lighting job (EnlightenInputLightingJob): DoDirectInputLighting
+//! lights every input point group and averages the groups of each cluster
+//! into the incident lighting buffer; the bounce add turns incident
+//! lighting, materials and the last solve's bounce into the input lighting
+//! buffer, whose tree entries it then fills (formats/s2/enlighten.md "Input
+//! lighting", "The bounce add and the tree entries"). Exact divisions and
+//! square roots stand for the exe's estimates. The exe's light culling
 //! (cluster-group and cluster boxes, normal cones) only skips lights whose
-//! contribution is zero and is not reproduced.
+//! contribution is zero, so it is left out.
 //!
 //! InputWorkspacePrecomp tables used: +0x30 point groups (16 bytes: four
 //! dwords, dword k = point k's x, y, z bytes in its cluster's box and byte 3
@@ -24,8 +23,9 @@ const NEG_INV_127: f32 = f32::from_bits(0xbc01_0204);
 const FALLOFF_A: f32 = f32::from_bits(0x3d92_4925); // 1/14
 const FALLOFF_B: f32 = f32::from_bits(0x3f89_2492); // 15/14
 
-/// An Enlighten light as 0x1401eeff0 makes it (the SDK struct the input job
-/// gets), in the types the shipped scenes feed.
+/// An Enlighten light as the update makes it (the SDK struct the input job
+/// gets; formats/s2/enlighten.md "Lights as the input job takes them"), in
+/// the types the shipped scenes feed.
 #[derive(Clone, Debug)]
 pub enum Light {
     /// SDK type 1 (Telltale point): position, linear colour (w 1), inner
@@ -95,7 +95,7 @@ impl Light {
     }
 }
 
-/// GenerateUnrealCompatibleLightFalloffTable (0x140b15270): entry i =
+/// GenerateUnrealCompatibleLightFalloffTable: entry i =
 /// (1 − min(x_i², 1))^e with x_i² = (15 − i)/(14 i) (x_0 = x_1 = 1; the exe
 /// keeps the x_i as a constant table) and e = `EnvLight - Distance Falloff`.
 pub fn falloff_table(exponent: f32) -> [f32; 16] {
@@ -119,15 +119,15 @@ pub fn falloff_table(exponent: f32) -> [f32; 16] {
     t
 }
 
-/// One light with its visibility (0x1401e4181's copy: for a directional
-/// light one byte per cluster, 0..255; for others one bit per point; None =
-/// fully visible).
+/// One light with the visibility the update copies for it (for a
+/// directional light one byte per cluster, 0..255; for others one bit per
+/// point; None = fully visible).
 pub struct LitLight<'a> {
     pub light: &'a Light,
     pub vis: Option<&'a [u8]>,
 }
 
-/// A spot light as the input job prepares it (0x1401ebef0): the distance
+/// A spot light as the input job prepares it: the distance
 /// falloff as a point light's, and a 33-entry table of the cone (entry 0
 /// zero, entry i the value at cos = outer + (i − 1)·step, step = (1 −
 /// outer)/31: ((x − outer)/(inner − outer))² inside the inner cone's edge,
@@ -429,7 +429,7 @@ pub fn direct_input_lighting(iw: &InputWorkspace, lights: &[LitLight], incident:
                     eval_point(l, pos, colour, *r0, *k, t, &g, &mut a);
                 }
             }
-            // spot lights last (0x1401f7380 after the point lights' 0x1401f3d90)
+            // spot lights last: the exe's point light pass runs before its spot pass
             for (l, sp) in lights.iter().zip(&spots) {
                 if let (
                     Light::Spot {
@@ -472,14 +472,14 @@ fn half(h: u16) -> f32 {
 }
 
 /// The material buffers the bounce add reads (the dynamic material
-/// workspace's output, 0x140b0bfe0/0x140b0c090/0x140b0c440): per cluster
-/// albedo RGBA8 (colour squared on read, alpha linear), emissive 4 × f16.
+/// workspace's output buffers): per cluster albedo RGBA8 (colour squared on
+/// read, alpha linear), emissive 4 × f16.
 pub struct Materials<'a> {
     pub albedo: &'a [u8],
     pub emissive: &'a [u8],
 }
 
-/// The bounce add (0x1401e8050) and the tree fill (0x140b14e50): the input
+/// The bounce add and the tree fill: the input
 /// lighting buffer's entries from incident lighting, materials and the
 /// bounce (`bounce_scale` 0.9 as the job passes it). `ilb` holds last
 /// frame's values on entry: lane 3 of each cluster becomes the mean
