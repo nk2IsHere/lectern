@@ -1,0 +1,99 @@
+# S2 shaders: effect packs, programs and how a material picks its shaders
+
+S2's renderer is D3D11 with Shader Model 5.0 shaders compiled offline and shipped in five effect packs.
+A material's compiled data names a CRC per pass; the renderer looks the program up in the packs by effect, features, CRC and quality.
+This file covers the packs, the effect and feature tables, program keys and the parameter (constant buffer and texture) bindings; what the shaders compute is in [lighting](lighting.md), the passes of a frame in [frame](frame.md), the material class in [materials](materials.md).
+Tools: `research/2026-11-03/s2d1/` (`fxpack_s2.py`, `dxbc_disasm.py`, `exe_tables.py`).
+
+## The packs [LOCAL fxpack_s2.py] [EXE2 0x14040d310, 0x1408ecb80]
+
+- S2 ships `MC2_pc_Shaders_mem.t3fxpack` and `MC2_pc_Shaders02.t3fxpack` to `05`, each alone in its own ZCTT archive; the exe lists them by the pattern `*.t3fxpack` (0x14040d310).
+- Inflated, a pack is: `u32 magic 0x844ff3c8, u32 version 157, u32 programCount, u32 shaderCount, u32 headerSize`, the shader table, the program table, then the shader blobs up to the end.
+- The loader 0x1408ecb80 checks the magic and that the version equals the exe's own (0x1408ec7c0), then reads `headerSize − 20` bytes and parses both tables from them.
+- A shader record is 28 bytes: `u32 type` (0 vertex, 1 pixel, 2 geometry, 5 compute), `u32 usage[4]`, `u32 offset`, `u32 size`.
+- `usage` is a 128-bit set of the parameter ids the shader binds (see "Parameters"); the loader ORs it into the pass's and the program's sets.
+- A program record (0x1408ec9b0) is `u32 effect, u32 features[3], u64 materialCrc, u32 quality, u32 passCount, u32 samplerCount`, then `samplerCount × u32[3]`, then per pass either `u32 state[3], u32 stateMask[3], i32 shader[3]` (vertex, pixel, geometry; −1 for none) or, for effects of kind 5, `u32 state[3], i32 shader` (compute).
+- Shader indices out of range are ignored; a shader object is created once per index and shared by every program that names it.
+- A program whose quality bit is not enabled is skipped as a whole (0x1408ecfa4).
+- All five packs parse to exactly their header size:
+
+| pack | programs | shaders | material CRCs |
+|---|---|---|---|
+| `_mem` | 86,439 | 35,320 | 269 |
+| `02` | 91,031 | 32,669 | 245 |
+| `03` | 82,351 | 27,539 | 218 |
+| `04` | 85,751 | 29,574 | 228 |
+| `05` | 115,087 | 46,186 | 321 |
+
+- Over all packs: 171,288 shader blobs (157,874 pixel, 12,779 vertex, 625 compute, 10 geometry) and 486 distinct material CRCs; packs 02–05 add 74–162 CRCs each to `_mem`'s.
+- The 129 shaders the oracle compiled over the whole treasure-room intro all come from `_mem`. [ORACLE2 ep201 Treasure Room Intro]
+
+### A shader blob [LOCAL fxpack_s2.py, dxbc_disasm.py]
+
+- A blob starts with Telltale's binding table: `u32 n, u32 dxbcSize`, for vertex shaders 8 more bytes (the vertex inputs it reads, as a bit set), then `n` records of 7 bytes `{u8 parameter, u8 0, u16 size, u8 slot, u8 samplerSlot or 0xff, u8 0}`.
+- `size` is the parameter's size in 32-bit scalars for constant buffers and 0 for textures; `slot` is the register (`cb#` or `t#`), `samplerSlot` the `s#` that samples the texture.
+- The DXBC container that follows holds only `ISGN`, `OSGN` and `SHEX` chunks: no reflection (`RDEF`), so names come from the binding table and the exe's parameter tables.
+- Every shader is SM 5.0; the 171,288 blobs use 109 distinct opcodes, dominated by `mul`, `mad`, `mov`, `add`, `dp3`, `f16tof32`, `dp4`, `max`, `div`, `if`.
+
+## Effects [EXE2 0x140127f50] [ORACLE2 tables dump]
+
+- The exe registers 186 effects in a table of 0xa8-byte records at 0x1410d3e30 (name, `.fx` file, defines, kind at +0x24; lookup 0x14012de10).
+- Kinds: 0 scene (material) passes, 1 particles, 2 shadow application, 3 full-screen post, 4 simple, 5 compute.
+- The scene effects: 0 `Mesh` (SCENE_PASS_MAIN), 7/8 the NPR line rasterisers (compute-generated lines), 9 `ScenePreZ`, 10 `ScenePreZLines`, 11 `SceneForceLinearDepth`, 12 `SceneShadowMap`, 13 `SceneGBuffer`, 14 `SceneGBufferLines`, 15–17 toon outlines, 27 `DynamicLightMap`.
+- Post effects include 18–19 glow, 20–24 depth of field, 25 motion blur, 26 `FX_PostColor`, 29 FXAA, 30–32 SMAA, 33 `FX_CreateBufferRGBM`, 34–36 linear depth and down-sampling, 51–70 MSAA line resolves, 71 `FX_FinalResolve`, 88–119 separable Gaussian glow (`FX_NewGlowH/V`, 16 widths each), 120 `FX_NewGlowPresent`, 121–131 the new depth of field, 132–148 HBAO (five qualities, deinterleave, atlas, reinterleave, four blur widths), 173 `FX_BokehRaster`.
+- Shadows: 76–79 directional and projected shadows, 80–85 light-environment shadow mark and apply, 86 `ShadowVolumeApply`.
+- Compute (kind 5): 151–172 and 174–176: skinning, line generation, light depth parameters, light clustering, shadow cascades, caster culling, EVSM blurs (`CS_EnvLightMakeEVSM_*`), depth reduction, Bokeh sprites, Enlighten dusters; 181–185 are tool-only.
+- The full table is written by `exe_tables.py` from the oracle's memory dump (`oracle/tables.gdb`).
+
+## Features [EXE2 0x140127f50, 0x1408ecff0] [ORACLE2 tables dump]
+
+- 83 features in 0x48-byte records at 0x1410d2680 (define, description, short name); a program's 96 feature bits split into bits 0–51, the static features, and bits 52–82, the dynamic ones (0x1408ecff0, 0x1408ed060).
+- Static: 0 TELLTALE_TOOL, 1 SKINNING_ON, 2 SKINNING_SINGLE, 3 SKINNING_COMPUTE, 4 LGT_TEXTURE (lightmapped), 5 STATIC_SHADOW_TEXTURE, 6 VERTEX_COLOR, 7 SOFT_DEPTH_TEST, 8 ALLOW_HBAO, 9–15 particle options, 16–31 post options (levels, radial blur, tonemaps, vignette, depth of field), 32–36 Bokeh, 37 DEBUG_HBAO, 38 DOF_VIGNETTE, 39–40 brush, 41 POST_TEXTURE_ARRAY, 42 SHADOW_INPUT_2x, 43 POST_SHADOW_SDSM, 44–45 shadow resolution, 46–47 shadow apply, 48–51 HBAO options.
+- Dynamic: 52 VAR_RIM_LIGHT, 53 MESH_SPECULAR_ENVIRONMENT, 54 VAR_SHADOW, 55 ENV_LIGHTING, 56 CIN_LIGHTING, 57 ENV_KEY_LIGHT, 58 ENV_KEY_LIGHT_SHADOW, 59 ENV_LIGHT_2X, 60 ENV_LIGHT_3X, 61 ENL_TEXTURE, 62 GLOW_OUTPUT, 63 GBUFFER_OUTPUT, 64 VAR_CLIP_PLANE, 65 VAR_CAMERA_CLIP_PLANES, 66 MESH_SHADOW_CASCADE, 67 MESH_SHADOW_DEPTH2, 68 MESH_SHADOW_OUTPUT_COLOR, 69 ALPHA_TEST, 70 VAR_ALPHA, 71 VAR_SHARP_SHADOWS, 72 VAR_OUTPUT_DEPTH, 73–75 depth/frame-buffer fetches, 76–81 NPR line options, 82 VAR_DEBUG.
+- Quality is a separate field, 0–3; the exe's technique names are T3_TECH_HIGH, MEDIUM, LOWPLUS, LOW (`_QHI`, `_QMD`, `_QLP`, `_QLO`). [INF]
+- Every Mesh program the oracle used in the treasure room has quality 0. [ORACLE2 ep201 Treasure Room Intro]
+
+## How a material picks its programs [LOCAL material_sweep, fxpack_s2.py] [ORACLE2 ep201 Treasure Room Intro]
+
+- The loader files each program under (effect, static features, material CRC) through 0x14040fbc0 and then under its dynamic features (0x14040fe90); engine effects carry the CRC 0x01ca05dd487b6523.
+- A material's `T3MaterialPassData.mMaterialCrc` is that CRC; its pass type picks the effects:
+
+| pass type | effects of the programs with that CRC |
+|---|---|
+| 0 | 0 Mesh |
+| 1, 2, 5 | 9 ScenePreZ, 12 SceneShadowMap, 13 SceneGBuffer (one CRC shared by the three pass types) |
+| 3 | 14 SceneGBufferLines |
+| 6 | 16 SceneToonOutline2 |
+| 7 | 11 SceneForceLinearDepth |
+| 8 | 153 CS_LineGeneration |
+| 9, 10 | 7, 8 the NPR line passes |
+| 11, 12 | no program in any pack |
+
+- Of the treasure room's 414 pass CRCs, 146 have programs; the pass-0 CRCs of 68 material slots and the CRCs of pass types 11 and 12 have none.
+- Slot 1 of a material lacks pass type 3, so slot 1 is drawn without the line G-buffer pass; which slot the renderer takes is open. [INF]
+- One material CRC has hundreds of programs: the interior's 0x6d31eeed94d31b31 has 832 (four qualities × static × dynamic combinations); the treasure room's CRCs give 7,738 programs and 3,398 distinct shaders at quality 0, of which the whole intro compiled 41 Mesh shaders.
+- Several programs share one shader: for example the Mesh pixel shader 3791 serves ALLOW_HBAO with and without MESH_SPECULAR_ENVIRONMENT.
+- Each pass's `state`/`stateMask` words are zero in 80,404 of `_mem`'s passes; blending comes from the material's blend mode at draw time (the glow armour stand's pass blend mode 2 draws with source-alpha / one-minus-source-alpha into both targets). [ORACLE2 ep201 Treasure Room Intro]
+
+## Parameters [EXE2 0x14045c440] [ORACLE2 tables dump]
+
+- The exe registers 124 effect parameters (0x28-byte records from 0x14111aa20: name, class, size in scalars, id) and 411 constant-buffer members (0x20-byte records: name, buffer id, value type, array count, scalar offset).
+- Ids 0–28 are constant buffers: 0 BufferCamera (168 scalars), 1 BufferScene (100), 2 BufferScene_Tool, 3 BufferObject (60), 4 BufferInstance (32), 5 BufferLights (240), 6 BufferLightEnv (104), 7 BufferLightCin (56), 8 BufferSkinning, 9 BufferShadow (152), 10 BufferParticle, 11 BufferSimple, 12 BufferGaussian, 13 BufferPost (184), 14 BufferBrush, 15 BufferLightEnvData_High (3,072), 16 BufferLightEnvData_Medium (1,408), 17 BufferLightEnvData_Medium2 (96), 18 BufferLightEnvView, 19 BufferLightAmbient (12), 20 BufferShadowVolume (80), 21 BufferMesh, 22–24 batch buffers, 25 BufferHBAO (60), 26 BufferMaterial_Tool, 27 BufferMaterialBase, 28 BufferMaterialMain.
+- BufferMaterialBase and BufferMaterialMain have no registered members and size 0: their sizes are the material's `mParameterBufferScalarSize[0]` and `[1]`, their layout its `T3MaterialParameter.mScalarOffset`s.
+- Ids 29–43 are structured buffers (skinning, vertex and index streams, indirect arguments, depth range, light-env depth parameters, light indices, lights, shadow cascades, Enlighten dusters).
+- Ids 44–123 are textures, among them 59 sLinearDepthMap, 60 sAlphaMeshLinearDepth, 77 Sampler_HBAO, 78 sLightGrid, 79 sLightEnvShadowGoboMap, 80 sStaticShadowVolume, 81–82 sEVSMShadow0/1, 83–84 the SMAA lookups, 86 sTetrahedralLookup, 87 sLightMap0, 88 sBoneMatrices, 89–104 sMaterialInput0–15 (the material's textures), 111–118 sPostInput0–7, 123 sEnlightenMap.
+- Members found so far: BufferCamera holds sViewProjectionMatrix (offset 0), sTransposeViewZ (16), sTanCameraHFOV/VFOV (20, 21), sCameraNear/Far (22, 23), sExposure (24), sExposedColorToBuffer (25), sBufferToExposedColor (26), sCameraAspectRatio (27), sUnprojectDepthParam (28), sInvGameSize (30), sCameraPosition (32), sViewport (36), sBackbufferParams (40), sHBAOBufferParams (44), sProjectionMatrix (48), sViewMatrix (64), sInvViewMatrix (80), sInvViewProjectionMatrix (96), sPrevViewProjectionMatrix (112), sViewToPrevViewMatrix (128), sCameraFilterSize (144), sRelativePresentationScale (146), sCameraClipPlanes (148), sViewportInt (164).
+- BufferObject: sWorldMatrix (3 rows, 0), sPrevWorldMatrix (12), sObjectAlpha (24), sObjectMaterialTime (25), receive-shadow controls (26, 27), brush (28–31), sObjectDiffuseColor (32), sObjectRimBumpDepth (35), reflection (36–55), sEnlightenUVTransform (40), stencil (56, 57).
+- BufferInstance: sLightmapTransform (0: offset xy, scale zw), sTexCoordTransform0–3 (4–16), sMeshPositionScale (20), sBatchLightmapIntensity (23), sMeshPositionOffset (24), sAlphaRef (27), sMeshPositionWScale (28), sLightmapPageIndex (31).
+- The whole member list is in `exe_tables.py`'s output.
+
+## Surface formats to DXGI [EXE2 0x14017dd80]
+
+- 0x14017dd80 fills a table at 0x1410b75c0 with six DXGI formats per T3SurfaceFormat (typeless, linear, sRGB variants).
+- ARGB8 → B8G8R8A8 (87, sRGB 91); RGBA8 → R8G8B8A8 (28, sRGB 29); RG8 → R8G8 (49); format 11 → R32_UINT (42); A8 → A8 (65); L8 → R8 (61), so luminance samples as red only; RGBA16F → R16G16B16A16_FLOAT (10); R32F → R32_FLOAT (41); DXT1 → BC1 (71, sRGB 72); DXT5 → BC3 (77, sRGB 78).
+- `color_FFF`, the one format-11 texture, is therefore an R32_UINT texture of value 0xcc0f0f00. [LOCAL]
+
+## Texture swizzle [LOCAL] [EXE2 0x140391680]
+
+- The exe initialises `mSwizzle` to identity (0x3020100) and D3D11 binds textures as stored; the swizzle is baked into the material's compiled shader instead.
+- `env_waterNormal1` (swizzle 3, 2, 1, 0, DXT5, material texture type 16) is read by the water material's pixel shader 8248 (`_mem`) as stored `.a` for X and `.b` for Y: the shader samples `t0.yzxw` and builds `(a, b)·2 − 1`, the reversed order of the swizzle.

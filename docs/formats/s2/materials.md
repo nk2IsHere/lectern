@@ -1,7 +1,7 @@
 # S2 materials: T3MaterialData
 
 S2 replaces S1's material properties with node-compiled materials: every material carries a `T3MaterialData` whose compiled tables tell the renderer which shader passes exist and where each parameter lives in the constant buffers.
-This file covers where the class is stored, its wire layout and our typed mirror of it; how the SM5 shaders use the tables is S2d's to trace.
+This file covers where the class is stored, its wire layout and our typed mirror of it; how a pass's CRC picks its shader programs, and the parameter buffers the tables fill, are in [shaders](shaders.md).
 
 ## Where it is stored [LOCAL material_sweep]
 
@@ -47,6 +47,7 @@ This file covers where the class is stored, its wire layout and our typed mirror
 - No instance has nested materials or texture parameters; `T3MaterialNestedMaterial` and `T3MaterialTextureParam` have no member list in the registry and need none.
 - Every slot has passes, 98,595 slots in all; the pass types are 0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11 and 12, with 0, 1 and 12 in every slot.
 - In the sampled meshes and props, slot 1's pass list is slot 0's without pass type 3, and both slots have the same parameters and buffer sizes; what selects a slot at run time is open. [INF]
+- Pass type 3 is the line G-buffer pass (effect 14, SceneGBufferLines), so slot 1 is the material without NPR lines; the pass types' effects are in [shaders](shaders.md) "How a material picks its programs". [LOCAL]
 - The pre-shader buffer is non-empty in 97,953 of the 98,595 slots.
 
 ## The mirror (`mcsm.material/1`) [LOCAL material_sweep]

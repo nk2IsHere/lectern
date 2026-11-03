@@ -34,13 +34,14 @@ S2 differs from S1:
 - A cube has 6 regions per mip, a 2D array one per slice and mip (the lightmap atlases: 3 slices, 1 mip each).
 - A 3D volume has one region per mip holding all depth slices: dataSize = depth × slicePitch.
 - Elsewhere the slice pitch equals the region's size.
-- The swizzle is identity (0, 1, 2, 3) on 6,241 textures and (3, 2, 1, 0) on 43, among them the water normal maps (`env_waterNormal1`); what the reversed order does in the shader is open. [INF]
+- The swizzle is identity (0, 1, 2, 3) on 6,241 textures and (3, 2, 1, 0) on 43, among them the water normal maps (`env_waterNormal1`).
+- The exe binds textures as stored and the material's compiled shader reads the channels in the swizzled order; see [s2/shaders](../../s2/shaders.md) "Texture swizzle". [EXE2] [LOCAL]
 - `Gobo` and `Gobo_Window` are the only textures with array frame names (1 and 2).
 
 ### Enum values [EXE2 0x1400a3190]
 
 - The surface-format enum description the exe builds at start-up gives: ARGB8 0, ARGB16 1, RGB565 2, ARGB1555 3, ARGB4 4, ARGB2101010 5, R16 6, RG16 7, RGBA16 8, RG8 9, RGBA8 10, A8 16, L8 17, AL8 18, L16 19, R16F 32, RG16F 33, RGBA16F 34, R32F 35, RG32F 36, RGBA32F 37, depth formats 48–54, DXT1 64, DXT3 65, DXT5 66, DXT5A 67, DXN 68, CTX1 69, BC6 70, BC7 71, then the mobile formats 80–128.
-- It names no format 11, which `color_FFF` (4 × 4, bytes 00 0F 0F CC per texel) uses; how the exe reads it is open. [INF]
+- It names no format 11, which `color_FFF` (4 × 4, bytes 00 0F 0F CC per texel) uses; the exe's DXGI table creates format 11 as R32_UINT ([s2/shaders](../../s2/shaders.md) "Surface formats to DXGI"). [EXE2 0x14017dd80]
 - Layouts: 2D 0, Cube 1, 3D 2, 2DArray 3, CubeArray 4; colour modes: Full 0, Black 1, Grayscale 2, GrayscaleAlpha 3; alpha modes: none 0, test 1, blend 2.
 
 ### Decoding [LOCAL research/2026-11-03/s2a1 tex_reference_check.py]
@@ -50,9 +51,8 @@ S2 differs from S1:
 
 ### Lightmap atlases [LOCAL adv_orderHallTreasureRoom201]
 
-- Slice 0 holds the direct light: RGB zero in shadow (70–80 % of texels) and a small alpha (1–63).
-- Slices 1 and 2 cover every chart (neutral grey (126, 127, 126) where empty); their meaning is open. [INF]
-- Read as stored, slice 0 lights the treasure room cyan; read blue-first it gives the exe's warm light, so the exe's sampling probably swaps red and blue (`data/evidence/s2a3/interior_exe_vs_slice.png`). [INF]
+- Slice 0 holds the lightmap's colour as RGBM (`(rgb · a · 6)²`): RGB zero where no baked light arrives (70–80 % of texels) and a small alpha (1–63).
+- Slice 1 holds its direction as normalised L1 spherical harmonics and slice 2's alpha the key light's baked visibility; both cover every chart (neutral grey (126, 127, 126) where empty); the decode is in [s2/lighting](../../s2/lighting.md) "Lightmaps". [EXE2] [LOCAL]
 - A mesh's lightmap UV (texture coordinate set 5) maps into its scene's atlas page as uv × `mTextureScale` + `mTextureOffset` of its `MeshSceneLightmapData` entry, with no flip: the chandelier's charts land on its chart blocks in atlas 00, and the interior's lighting is continuous across its UV seams.
 - That holds for the scene's own episode copy of the mesh: Ep201's `adv_orderHallTreasureRoom201_meshesAInterior.d3dmesh` (1,386,631 bytes) is a different mesh from the winning Ep202–205 copy (598,043 bytes), whose UVs don't fit Ep201's atlas.
 
