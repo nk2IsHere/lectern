@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../engine/slice_audio.dart';
 import '../events/curve.dart';
+import '../events/formats.dart';
 import '../events/model.dart';
 import '../mixer/dsp_reverb.dart';
 
@@ -98,7 +99,11 @@ class _Writer {
     i32(buses.length);
     for (final j in buses) {
       final def = BusDef.fromJson(j.cast());
-      bus(def, path: audio.names[def.guid]);
+      bus(
+        def,
+        path: audio.names[def.guid],
+        v109: (audio.mixerBank?.formatVersion ?? 0) >= 0x58,
+      );
     }
     final out = BytesBuilder();
     i32(0x584D434D, out);
@@ -198,6 +203,9 @@ class _Writer {
       22 => 9,
       27 => 10,
       28 => 11,
+      36 => 13,
+      33 => 14,
+      35 => 15,
       _ => -1,
     },
     'plugin' when '${fx['plugin']} ${fx['name']}'.contains('Tremolo') => 9,
@@ -238,7 +246,10 @@ class _Writer {
     ], prop);
   }
 
-  void bus(BusDef b, {String? path}) {
+  /// [format]: the channel format an S2 event strip runs in
+  /// (EventFormats; 0: its layout's).
+  /// [v109]: from an FMOD 1.09 bank (S2).
+  void bus(BusDef b, {String? path, int format = 0, bool v109 = false}) {
     s(b.guid);
     s(b.kind);
     s(b.output);
@@ -247,6 +258,8 @@ class _Writer {
     f64(b.volume);
     f64(b.pitch);
     i64(b.inputChannelLayout);
+    i64(format);
+    u8(v109);
     list(b.effects, effect);
     list(b.properties, prop);
   }
@@ -275,6 +288,7 @@ class _Writer {
     f64(d.triggerDelayMax);
     f64(d.offset3dDistance);
     f64(d.initialSeekPosition);
+    i64(d.leftTrim);
     f64(d.snapshotIntensity);
     f64(d.spawnIntervalMin);
     f64(d.spawnIntervalMax);
@@ -307,11 +321,13 @@ class _Writer {
     i64(polyphonyLimited(d.maxPolyphony) ? d.maxPolyphony : 0);
     i64(d.polyphonyBehavior);
     final ib = d.inputBus;
+    final f = d.stripFormats;
+    final v = d.fmod109;
     u8(ib != null);
-    if (ib != null) bus(ib);
-    bus(d.masterTrack);
-    list(d.tracks, (b) => bus(b));
-    list(d.returns, (b) => bus(b));
+    if (ib != null) bus(ib, format: f[ib.guid] ?? 0, v109: v);
+    bus(d.masterTrack, format: f[d.masterTrack.guid] ?? 0, v109: v);
+    list(d.tracks, (b) => bus(b, format: f[b.guid] ?? 0, v109: v));
+    list(d.returns, (b) => bus(b, format: f[b.guid] ?? 0, v109: v));
     list(d.parameters, (p) {
       s(p.guid);
       s(p.name.toLowerCase());
@@ -330,6 +346,7 @@ class _Writer {
       i64(p.start);
       i64(p.length);
       u8(p.timelocked);
+      u8(_bank!.fills(p.instrument));
       inst(p.instrument);
     });
     i64(tl.end);

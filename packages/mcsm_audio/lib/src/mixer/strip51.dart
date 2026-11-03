@@ -16,11 +16,11 @@ extension _Strip51 on BusStrip {
 
   void _add51(Float32List buf, int frames) {
     if (!_wide) {
-      // A strip a 5.1 signal reaches takes the widest format of its inputs
-      // (an event's master track over surround-panned tracks stays 5.1)
-      // [O: `sfx_idle_chicken_multi_1_3d`'s master capture].
-      _wide = true;
-      _begin51(frames);
+      // A strip that runs in stereo takes a 5.1 signal folded as FMOD's
+      // output stage folds it [I: no S2 bus or event strip outside 5.1
+      // receives one; EventFormats widens every strip that can].
+      add(downmix51(buf, frames), frames);
+      return;
     }
     for (var i = 0; i < frames * 6; i++) {
       input51[i] += buf[i];
@@ -88,13 +88,13 @@ extension _Strip51 on BusStrip {
               buf[i * ch + c] *= k;
             }
           }
-        case _Effect(:final guid, :final dsp):
+        case _Effect(:final guid, :final dsp, :final label):
           for (var i = 0; i < dsp.params.length; i++) {
             if (prop(guid, 1000 + i) case final v?) dsp.set(i, v);
           }
           if (ch == 6) {
             if (!dsp.process51(buf, frames)) {
-              _problem?.call('no 5.1 form of effect ${dsp.runtimeType}');
+              _problem?.call('no 5.1 form of effect $label');
             }
           } else if (dsp is Pan && dsp.surround) {
             dsp.toSurround(buf, m, output, frames);
@@ -117,9 +117,9 @@ extension _Strip51 on BusStrip {
             b[i] = buf[i] * g;
           }
           sink.send(returnBus, returnPath, b, m, channels: ch);
-        case _Tap(:final targets):
+        case _Tap(:final targets, :final label):
           if (ch == 6) {
-            _problem?.call('sidechain tap on a 5.1 strip');
+            _problem?.call('no 5.1 form of effect $label');
             break;
           }
           sink.sidechain(

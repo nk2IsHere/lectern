@@ -91,3 +91,25 @@ class ChannelMix extends Dsp {
     }
   }
 }
+
+/// FMOD_DSP_TYPE_OBJECTPAN (35, FMOD 1.09): it hands its input to the
+/// output's object mixer, and an output without objects (S2's PC build has
+/// none in FMOD 1.09.04) hears nothing of it [O: FMOD 1.09, `AMB Crowd
+/// Walla_Murmur_Dist` renders silent at every position and sounds with its
+/// object panner bypassed; the low-level DSP alone is silent too]. S2 puts
+/// one on 7 Ep205 crowd events.
+class ObjectPan extends Dsp {
+  ObjectPan() : super([0, 0, 1, 20, 0, 0, 0, 0, 1]);
+
+  @override
+  bool process(Float32List buf, int frames, {bool mono = false}) {
+    buf.fillRange(0, frames * 2, 0);
+    return mono;
+  }
+
+  @override
+  bool process51(Float32List buf, int frames) {
+    buf.fillRange(0, frames * 6, 0);
+    return true;
+  }
+}

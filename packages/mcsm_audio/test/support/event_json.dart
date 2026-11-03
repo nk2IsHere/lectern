@@ -258,9 +258,14 @@ EventPlayer player(
   List<Map<String, Object?>> events,
   Map<String, PcmSource> samples, {
   int seed = 1,
+  int formatVersion = 0x3F,
 }) => EventPlayer(
   [
-    EventBank.fromJson({'events': events}, name: 'Test'),
+    EventBank.fromJson(
+      {'events': events},
+      name: 'Test',
+      formatVersion: formatVersion,
+    ),
   ],
   (bank, w) => samples[w.file],
   seed: seed,

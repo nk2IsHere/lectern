@@ -14,14 +14,16 @@ import 'strip.dart';
 /// before parents, sidechain sources before their targets, senders before
 /// returns.
 class MixerGraph implements StripSink {
+  /// [fmod109]: the Master Bank is an FMOD 1.09 bank (S2).
   MixerGraph.fromJson(
     Map<String, Object?> mixer, {
     required Map<String, String> paths,
     this.log,
+    bool fmod109 = false,
   }) {
     for (final b in (mixer['buses'] as List? ?? const []).cast<Map>()) {
       final def = BusDef.fromJson(b.cast());
-      final s = BusStrip(def, problem: problem);
+      final s = BusStrip(def, problem: problem, fmod109: fmod109);
       _byGuid[def.guid] = s;
       if (paths[def.guid] case final p?) _byPath[p] = s;
       if (def.kind == 'MBUS') master ??= s;
@@ -60,7 +62,7 @@ class MixerGraph implements StripSink {
   final _volumeType = <String>{};
   final _gainType = <(String, int)>{};
 
-  /// The dB parameters of each DSP type (FMOD 1.06 parameter enums), which a
+  /// The dB parameters of each DSP type (FMOD's parameter enums), which a
   /// snapshot blends in linear gain like a volume: three-EQ gains (O), and
   /// by the same rule [I] the limiter's ceiling/maximizer, the compressor's
   /// threshold/make-up and the SFX reverb's low-shelf, wet and dry levels.
@@ -69,6 +71,13 @@ class MixerGraph implements StripSink {
     18: {0, 4},
     19: {8, 11, 12},
     28: {0, 1, 2},
+    // FMOD 1.09 (S2): the channel mix's gains and the multiband EQ's band
+    // gains, by the same rule [I].
+    33: {
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, //
+      19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
+    },
+    36: {3, 7, 11, 15, 19},
   };
   late final List<BusStrip> _order;
   BusStrip? master;

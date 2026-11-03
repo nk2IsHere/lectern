@@ -25,6 +25,7 @@ class EventBank {
   }) : mixer = (json['mixer'] as Map?)?.cast<String, Object?>() {
     for (final e in _list(json['events'])) {
       final d = EventDef.fromJson(e);
+      if (formatVersion >= 0x58) _mark109(d);
       byGuid[d.guid] = d;
       if (d.path != null) byPath[d.path!] = d;
     }
@@ -47,6 +48,26 @@ class EventBank {
       dir: dir,
       formatVersion: version,
     );
+  }
+
+  /// [d] and its nested events come from a 1.09 bank.
+  static void _mark109(EventDef d) {
+    d.fmod109 = true;
+    void inst(InstrumentDef i) {
+      if (i.nested case final n?) _mark109(n);
+      for (final (_, e) in i.entries) {
+        inst(e);
+      }
+    }
+
+    for (final p in d.timeline.placements) {
+      inst(p.instrument);
+    }
+    for (final pa in d.parameters) {
+      for (final sp in pa.instruments) {
+        inst(sp.instrument);
+      }
+    }
   }
 
   /// The bank's FileVersion: 0x3F for S1's FMOD 1.06 banks, 0x58 for S2's
@@ -226,15 +247,18 @@ class EventDef {
       (i.nested?.spatial ?? false) ||
       i.entries.any((e) => _nestedSpatial(e.$2));
 
+  /// The event comes from an FMOD 1.09 bank (S2).
+  bool fmod109 = false;
+
   /// FMOD's isOneshot: the event can end by itself (no loop region and no
-  /// endlessly looping async instrument) [I]. A looping timelocked
+  /// endlessly looping instrument) [I]. In 1.09 a looping timelocked
   /// instrument ends with its box: S2's timelocked singles with loop count
   /// −1 leave their events one-shot [O: FMOD 1.09 isOneshot, `ui_press`,
   /// `sfx_punch_touch_poke_light_cloth_5`].
   bool get isOneshot =>
       !timeline.transitions.any((t) => t.isLoop) &&
       !timeline.placements.any(
-        (p) => !p.timelocked && p.instrument.loopCount == -1,
+        (p) => p.instrument.loopCount == -1 && !(p.timelocked && fmod109),
       );
 }
 

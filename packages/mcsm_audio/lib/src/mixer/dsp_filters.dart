@@ -9,10 +9,17 @@ import 'surround.dart';
 
 /// FMOD_DSP_TYPE_LOWPASS (3): cutoff Hz (0), resonance (1). A 4th-order
 /// Butterworth: two RBJ biquads, each Q × resonance (O: exact to 16-bit).
+///
+/// FMOD 1.06 bypasses it at a cut-off of 22000 Hz (O); 1.09 doesn't, so an
+/// S2 event's "LowPass CutOff" at its default still filters [O: FMOD 1.09,
+/// 22000 Hz renders as the two biquads to 1e-6; ([keep22k])].
 class Lowpass extends Dsp {
-  Lowpass() : super([5000, 1]) {
+  Lowpass({this.keep22k = false}) : super([5000, 1]) {
     _update();
   }
+
+  /// FMOD 1.09's: no bypass at 22000 Hz.
+  final bool keep22k;
   final _s = [Biquad(), Biquad()];
 
   @override
@@ -26,11 +33,11 @@ class Lowpass extends Dsp {
 
   @override
   bool process51(Float32List buf, int frames) =>
-      processPairs51(buf, frames, Lowpass.new);
+      processPairs51(buf, frames, () => Lowpass(keep22k: keep22k));
 
   @override
   bool process(Float32List buf, int frames, {bool mono = false}) {
-    if (params[0] >= 22000 && params[1] <= 1) return mono;
+    if (params[0] >= 22000 && params[1] <= 1 && !keep22k) return mono;
     for (var i = 0; i < frames; i++) {
       for (var ch = 0; ch < 2; ch++) {
         buf[i * 2 + ch] = _s[1].tick(ch, _s[0].tick(ch, buf[i * 2 + ch]));

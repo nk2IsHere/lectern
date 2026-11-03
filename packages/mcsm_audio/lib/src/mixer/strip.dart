@@ -47,14 +47,19 @@ const upmixGain = math.sqrt1_2;
 class BusStrip {
   /// [format] (1 mono, 2 stereo, 6 5.1) overrides the bus's layout: an S2
   /// event strip runs in its sources' widest format (EventInstance).
-  BusStrip(this.def, {void Function(String)? problem, int? format})
-    : mono = format == null ? def.inputChannelLayout == 2 : format == 1,
-      _wide = format == null ? def.inputChannelLayout == 6 : format == 6,
-      _problem = problem {
+  /// [fmod109]: the bus comes from an FMOD 1.09 bank (S2).
+  BusStrip(
+    this.def, {
+    void Function(String)? problem,
+    int? format,
+    bool fmod109 = false,
+  }) : mono = format == null ? def.inputChannelLayout == 2 : format == 1,
+       _wide = format == null ? def.inputChannelLayout == 6 : format == 6,
+       _problem = problem {
     final pre = <_Stage>[], post = <_Stage>[];
     for (final fx in def.effects) {
       if (fx['bypass'] == true) continue;
-      final stage = _stage(fx, problem);
+      final stage = _stage(fx, problem, fmod109);
       if (stage == null) continue;
       (fx['prefader'] == true ? pre : post).add(stage);
     }
@@ -75,15 +80,11 @@ class BusStrip {
   /// sources write into, on a strip that runs in 5.1.
   Float32List input51 = Float32List(0);
 
-  /// The strip runs in 5.1: a 5.1 bus, or a strip a 5.1 signal reached
-  /// (an event's master track under surround-panned tracks).
-  bool _wide;
+  /// The strip runs in 5.1: a 5.1 bus, or an S2 event strip whose format
+  /// is 5.1 (EventFormats).
+  final bool _wide;
   int _surround = -1;
   final void Function(String)? _problem;
-
-  /// Runs this strip in 5.1 from the start: a strip whose inputs include a
-  /// 5.1 signal (an event's master track under surround-panned tracks).
-  void widen() => _wide = true;
 
   /// The output's channels: 6 on a strip that runs in 5.1 or ends in 5.1
   /// after a surround PAN, else 2.
@@ -138,7 +139,7 @@ class BusStrip {
   /// Adds [buf] (stereo; dual-mono when [srcMono]; 5.1 when [srcCh] is 6)
   /// into the input, with the format rule: mono into stereo upmixes, stereo
   /// into mono downmixes, 5.1 into stereo downmixes as FMOD's output does
-  /// [I: for a bus], and 5.1 makes a stereo strip run in 5.1.
+  /// [I: for a strip].
   void add(Float32List buf, int frames, {bool srcMono = false, int srcCh = 2}) {
     if (srcCh == 6) {
       _add51(buf, frames);
@@ -266,6 +267,7 @@ class BusStrip {
   static _Stage? _stage(
     Map<String, Object?> fx,
     void Function(String)? problem,
+    bool fmod109,
   ) {
     final guid = fx['guid'] as String;
     switch (fx['kind']) {
@@ -278,26 +280,33 @@ class BusStrip {
         );
       case 'sidechain':
         if (fx['active'] == false) return null;
-        return _Tap([...(fx['targets'] as List? ?? const []).cast<String>()]);
+        return _Tap([
+          ...(fx['targets'] as List? ?? const []).cast<String>(),
+        ], '${fx['dspType'] ?? fx['plugin'] ?? fx['name']}');
       case 'builtin' || 'plugin':
-        final dsp = createDsp(fx);
+        final dsp = createDsp(fx, fmod109: fmod109);
         if (dsp == null) {
           problem?.call(
             'unsupported effect ${fx['dspType'] ?? fx['plugin'] ?? fx['name']}',
           );
           return null;
         }
-        return _Effect(guid, dsp);
+        return _Effect(
+          guid,
+          dsp,
+          '${fx['dspType'] ?? fx['plugin'] ?? fx['name']}',
+        );
     }
     return null;
   }
 }
 
-/// A DSP for an effect record, with its stored parameters applied.
-Dsp? createDsp(Map<String, Object?> fx) {
+/// A DSP for an effect record, with its stored parameters applied;
+/// [fmod109]: as FMOD 1.09 runs it (S2's banks).
+Dsp? createDsp(Map<String, Object?> fx, {bool fmod109 = false}) {
   final Dsp? dsp = switch (fx['kind']) {
     'builtin' => switch (fx['dspType']) {
-      3 => Lowpass(),
+      3 => Lowpass(keep22k: fmod109),
       5 => Highpass(),
       6 => Echo(),
       8 => Flange(),
@@ -311,6 +320,7 @@ Dsp? createDsp(Map<String, Object?> fx) {
       27 => Pan(),
       28 => ThreeEq(),
       33 => ChannelMix(),
+      35 => ObjectPan(),
       36 => MultibandEq(),
       _ => null,
     },
@@ -344,9 +354,12 @@ sealed class _Stage {}
 class _Fader extends _Stage {}
 
 class _Effect extends _Stage {
-  _Effect(this.guid, this.dsp);
+  _Effect(this.guid, this.dsp, this.label);
   final String guid;
   final Dsp dsp;
+
+  /// Its DSP type or plugin, for problems.
+  final String label;
 }
 
 class _Send extends _Stage {
@@ -357,6 +370,7 @@ class _Send extends _Stage {
 }
 
 class _Tap extends _Stage {
-  _Tap(this.targets);
+  _Tap(this.targets, this.label);
   final List<String> targets;
+  final String label;
 }

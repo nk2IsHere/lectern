@@ -98,6 +98,7 @@ class SliceAudio {
       mixerBank?.mixer ?? const {},
       paths: names,
       log: log,
+      fmod109: (mixerBank?.formatVersion ?? 0) >= 0x58,
     );
     for (final b in banks) {
       g.addSnapshots(b.byPath.values);
