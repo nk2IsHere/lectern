@@ -276,6 +276,12 @@ class MeshS2 {
   final List<(int, Uint8List)> _buffers;
   final Map<int, (List<double>, List<double>)> _uvTransforms;
 
+  /// The vertex buffers as shipped: (stride, bytes), in buffer order.
+  List<(int, Uint8List)> get buffers => _buffers;
+
+  /// Every texture coordinate set's UV transform (scale, offset).
+  Map<int, (List<double>, List<double>)> get uvTransforms => _uvTransforms;
+
   int get flags => data['mFlags'] as int;
   bool get skinned => bones.isNotEmpty;
 

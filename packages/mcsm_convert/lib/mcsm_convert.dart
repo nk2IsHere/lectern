@@ -15,6 +15,7 @@ export 'src/gltf/mat4.dart';
 export 'src/mesh/material_keys_s2.dart';
 export 'src/mesh/mesh_convert.dart';
 export 'src/mesh/mesh_convert_s2.dart';
+export 'src/mesh/mesh_streams_s2.dart';
 export 'src/skeleton_nodes.dart';
 export 'src/anim/bone_adjust.dart';
 export 'src/anim/anim_convert.dart';

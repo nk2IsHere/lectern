@@ -112,7 +112,7 @@ extension _SliceRigs on SliceRun {
               );
         checkGlb(glb);
         write('rigs/$key.glb', glb);
-        return ['rigs/$key.glb'];
+        return ['rigs/$key.glb', ..._s2Streams(files)];
       }, extra: {'skeleton': a.skeleton, 'agent': a.name});
     }
   }
@@ -140,8 +140,24 @@ extension _SliceRigs on SliceRun {
         checkGlb(glb);
         final rel = 'meshes/${safeFileName(_stem(m))}.glb';
         write(rel, glb);
-        return [rel];
+        return [
+          rel,
+          ..._s2Streams([(m, f)]),
+        ];
       });
     }
   }
+
+  /// S2 meshes' vertex states as shipped, for S2's own shaders
+  /// (`meshes/<stem>.s2vtx`, mcsm_convert's encodeMeshStreamsS2); S1 meshes
+  /// get none.
+  List<String> _s2Streams(List<(String, MetaFile)> files) => [
+    for (final (m, f) in files)
+      if (_isS2Mesh(f))
+        () {
+          final rel = 'meshes/${safeFileName(_stem(m))}.s2vtx';
+          write(rel, encodeMeshStreamsS2(MeshS2.fromMeta(f)));
+          return rel;
+        }(),
+  ];
 }

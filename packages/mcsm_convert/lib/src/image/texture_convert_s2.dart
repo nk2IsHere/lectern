@@ -7,9 +7,23 @@ const _layoutNames = {
   TextureLayout.array: '2dArray',
 };
 
-/// Formats whose texels a PNG can't hold: the sidecar names them and
-/// `<stem>.bin` keeps them exactly.
-const _rawFormats = {0x0b: 'unknown32', 0x22: 'rgba16f'};
+/// Every S2 surface format by the name the sidecar's `rawFormat` gives it:
+/// `<stem>.bin` keeps every texture's texels as stored, which S2's own
+/// shaders sample as the exe binds them (block-compressed formats as blocks,
+/// formats/s2/shaders.md "Surface formats to DXGI"); the PNGs stay the
+/// editable view.
+const _rawFormats = {
+  0x00: 'argb8',
+  0x04: 'argb4',
+  0x09: 'rg8',
+  0x0a: 'rgba8',
+  0x0b: 'unknown32',
+  0x10: 'a8',
+  0x11: 'l8',
+  0x22: 'rgba16f',
+  0x40: 'dxt1',
+  0x42: 'dxt5',
+};
 
 /// T3Texture (S2 v9) → PNG per layer and mip, the S1 sidecar keys (without
 /// import specular power and normal-map format, which v9 dropped) plus the

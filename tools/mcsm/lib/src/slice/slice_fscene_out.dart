@@ -9,14 +9,16 @@ extension _SliceFsceneOut on SliceRun {
       for (final a in assets)
         if (a['kind'] == 'rig' && a['status'] == 'converted')
           for (final o in (a['outputs'] as List).cast<String>())
-            o: {
-              for (final (i, n)
-                  in (readGlb(File('$dir/$o').readAsBytesSync()).json['nodes']
-                          as List)
-                      .cast<Map>()
-                      .indexed)
-                if (n['name'] case final String name) name: i,
-            },
+            // A rig's S2 mesh streams (`.s2vtx`) sit beside its GLB.
+            if (o.endsWith('.glb'))
+              o: {
+                for (final (i, n)
+                    in (readGlb(File('$dir/$o').readAsBytesSync()).json['nodes']
+                            as List)
+                        .cast<Map>()
+                        .indexed)
+                  if (n['name'] case final String name) name: i,
+              },
     };
     final skeletonJoints = {
       for (final MapEntry(key: k, value: s) in skeletons.entries)

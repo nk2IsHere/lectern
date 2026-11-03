@@ -94,6 +94,12 @@ class GlslShader {
   final List<GlslSamplerState> samplers;
   final vertexInputs = <GlslVertexInput>[];
 
+  /// Storage resources by GLSL name: raw or structured buffers (`RawT#`,
+  /// `RawU#`: `buffer`) and typed UAVs (`u#`: their image type, such as
+  /// `image2DArray` or `uimageBuffer`), which a frame binds as Direct3D
+  /// bound the views.
+  final storage = <String, String>{};
+
   /// What the shader needs that today's Flutter GPU and impellerc lack.
   final Set<String> engineNeeds;
 
@@ -382,12 +388,15 @@ class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
       samplers.add(GlslSamplerState(slot, cmp));
       head.writeln('uniform sampler${cmp ? 'Shadow' : ''} s$slot;');
     }
+    final storage = <String, String>{};
     for (final MapEntry(key: slot, value: stride) in srvBuffers.entries) {
+      storage['RawT$slot'] = 'buffer';
       head.writeln(
         'layout(std430) readonly buffer RawT$slot { uint d[]; } t${slot}_buf; // stride $stride',
       );
     }
     for (final MapEntry(key: slot, value: stride) in uavBuffers.entries) {
+      storage['RawU$slot'] = 'buffer';
       head.writeln(
         'layout(std430) buffer RawU$slot { uint d[]; } u$slot; // stride $stride',
       );
@@ -399,6 +408,7 @@ class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
         4 => 'r32ui',
         _ => 'rgba32f',
       };
+      storage['u$slot'] = imageType(dim, ret);
       head.writeln('layout($fmt) uniform ${imageType(dim, ret)} u$slot;');
     }
     for (final MapEntry(key: g, value: (words, _)) in tgsm.entries) {
@@ -441,14 +451,10 @@ class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
       ..writeln('  $mainName();')
       ..write(store)
       ..writeln('}');
-    final shader = GlslShader(
-      stage,
-      source.toString(),
-      blocks,
-      texs,
-      samplers,
-      needs,
-    )..vertexInputs.addAll(vertexInputs);
+    final shader =
+        GlslShader(stage, source.toString(), blocks, texs, samplers, needs)
+          ..vertexInputs.addAll(vertexInputs)
+          ..storage.addAll(storage);
     return GlslParts(
       resources: head.toString(),
       interface: face.toString(),

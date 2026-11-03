@@ -16,6 +16,14 @@ const s2ShaderPacks = [
   'MC2_pc_Shaders05.t3fxpack',
 ];
 
+/// The id of the empty pixel shader a slice carries for depth-only draws.
+const s2NullPixelShader = 'mcsm_null';
+
+const _nullPixel = '''#version 460 core
+// Stands in for Direct3D's absent pixel shader in depth-only draws.
+void main() {}
+''';
+
 /// The format tag of `shaders/programs.json`.
 const shaderManifestFormat = 'mcsm.shaders/1';
 
@@ -123,6 +131,7 @@ ShaderSliceSummary writeS2Shaders({
         'samplers': [for (final s in g.samplers) s.toJson()],
         if (g.vertexInputs.isNotEmpty)
           'attributes': [for (final a in g.vertexInputs) a.toJson()],
+        if (g.storage.isNotEmpty) 'storage': g.storage,
         'engineNeeds': g.engineNeeds.toList()..sort(),
       });
     } on DxbcError catch (e) {
@@ -162,6 +171,18 @@ ShaderSliceSummary writeS2Shaders({
         ],
       },
   ];
+  // Direct3D draws depth-only passes (shadow maps, pre-Z) without a pixel
+  // shader; the engine needs one, so the slice carries an empty one.
+  _write(dir, 'shaders/glsl/$s2NullPixelShader.frag', utf8.encode(_nullPixel));
+  shaders[s2NullPixelShader] = {
+    'stage': 'pixel',
+    'glsl': 'glsl/$s2NullPixelShader.frag',
+    'uniformBytes': 0,
+    'blocks': const [],
+    'textures': const [],
+    'samplers': const [],
+    'engineNeeds': const [],
+  };
   final manifest = {
     'format': shaderManifestFormat,
     'packs': [for (final n in names) s2ShaderPacks[_shortIndex(n)]],
