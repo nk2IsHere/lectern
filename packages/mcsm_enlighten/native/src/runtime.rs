@@ -312,7 +312,9 @@ impl Runtime {
     /// (1: the driver thread alone).
     pub fn open(dir: &std::path::Path, threads: usize) -> crate::enl::Result<Runtime> {
         let s = SliceScene::load(dir)?;
-        Ok(Runtime::new(Scene::with_threads(s.data, s.dirs, threads)))
+        let mut sc = Scene::with_threads(s.data, s.dirs, threads).with_probes(s.sh);
+        sc.probe_mesh = s.probe_mesh;
+        Ok(Runtime::new(sc))
     }
 
     pub fn new(scene: Scene) -> Runtime {

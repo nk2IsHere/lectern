@@ -65,8 +65,27 @@ extension _SliceTextures on SliceRun {
         final bytes =
             input.bytesOf(p) ??
             (throw TelltaleFormatError('missing entry', source: p));
-        final d = LightProbeData.parse(bytes);
         final stem = safeFileName(_stem(p));
+        if (String.fromCharCodes(bytes.take(4)) == '6VSM') {
+          // S2's mesh only (formats/s2/lighting.md "Light probes"); the
+          // Enlighten folder carries it for the probe-lit meshes too.
+          final m = probeMeshS2(bytes);
+          write('probes/$stem.bin', m.bytes);
+          write(
+            'probes/$stem.json',
+            utf8.encode(
+              jsonText({
+                'source': p,
+                'tetrahedra': m.tetrahedra,
+                'probes': m.vertices,
+                'blob': 'probes/$stem.bin',
+                'layout': 'i32 version, i32 T, i32 V, tet60 pos12',
+              }),
+            ),
+          );
+          return ['probes/$stem.json', 'probes/$stem.bin'];
+        }
+        final d = LightProbeData.parse(bytes);
         write('probes/$stem.bin', d.blob);
         write(
           'probes/$stem.json',

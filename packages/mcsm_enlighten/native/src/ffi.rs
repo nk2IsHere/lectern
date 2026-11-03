@@ -5,6 +5,7 @@
 //! The only unsafe code of the crate is here, turning the caller's pointers
 //! into slices.
 use crate::materials::{MaterialChange, MaterialKind};
+use crate::probe_mesh::{probe_sh, ProbeLookup};
 use crate::runtime::{EnlLight, Runtime};
 
 /// Opens `<slice>/enlighten/<scene>` (its path as UTF-8 bytes) with
@@ -139,6 +140,84 @@ pub unsafe extern "C" fn mcsm_enl_material_buffer(
             })
             .unwrap_or(std::ptr::null())
     })
+}
+
+/// Probe set `i`'s SH of the last frame (probes_output × 12 floats) and
+/// its probe count in `count`; null if out of range. Valid until the next
+/// frame begins.
+///
+/// # Safety
+/// `s` is a live scene; `count` points to a writable u32.
+#[no_mangle]
+pub unsafe extern "C" fn mcsm_enl_probe_output(
+    s: *const Runtime,
+    i: u32,
+    count: *mut u32,
+) -> *const f32 {
+    // SAFETY: live scene, one writable word.
+    let (s, count) = unsafe { (&*s, &mut *count) };
+    s.with(|f| {
+        match (
+            f.scene.probe_out.get(i as usize),
+            f.scene.data.probes.get(i as usize),
+        ) {
+            (Some(o), Some(p)) => {
+                *count = p.core.probes() as u32;
+                o.as_ptr()
+            }
+            _ => {
+                *count = 0;
+                std::ptr::null()
+            }
+        }
+    })
+}
+
+/// Locates `point` (in the probe mesh's frame) for a probe-lit mesh whose
+/// lookup is `l` (ProbeLookup: i32 tetra, 4 f32 weights, 4 u32 corners, u32
+/// count); true when the lookup changed. False without a probe mesh.
+///
+/// # Safety
+/// `s` is a live scene; `l` points to a ProbeLookup, `point` to 3 floats.
+#[no_mangle]
+pub unsafe extern "C" fn mcsm_enl_probe_locate(
+    s: *const Runtime,
+    l: *mut ProbeLookup,
+    point: *const f32,
+) -> bool {
+    // SAFETY: live scene, a ProbeLookup and 3 readable floats.
+    let (s, l, p) = unsafe { (&*s, &mut *l, std::slice::from_raw_parts(point, 3)) };
+    s.with(|f| match &f.scene.probe_mesh {
+        Some(m) => l.update(m, [p[0], p[1], p[2]]),
+        None => false,
+    })
+}
+
+/// The interpolated SH (12 floats) of probe set `i` for lookup `l`, from the
+/// last frame's probe output; zeros if out of range.
+///
+/// # Safety
+/// `s` is a live scene; `l` points to a ProbeLookup, `out` to 12 writable
+/// floats.
+#[no_mangle]
+pub unsafe extern "C" fn mcsm_enl_probe_sh(
+    s: *const Runtime,
+    i: u32,
+    l: *const ProbeLookup,
+    out: *mut f32,
+) {
+    // SAFETY: live scene, a ProbeLookup and 12 writable floats.
+    let (s, l, out) = unsafe { (&*s, &*l, std::slice::from_raw_parts_mut(out, 12)) };
+    let v = s.with(|f| {
+        match (
+            f.scene.probe_out.get(i as usize),
+            f.scene.data.probes.get(i as usize),
+        ) {
+            (Some(o), Some(p)) => probe_sh(o, p.core.probes(), l),
+            _ => [0.0; 12],
+        }
+    });
+    out.copy_from_slice(&v);
 }
 
 /// Starts a frame (every input job, then every solve and bounce job) on

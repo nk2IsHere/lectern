@@ -1,5 +1,5 @@
 //! bench [scene] [frames] [threads]: wall time per frame of the whole Enlighten
-//! update (input lighting, solve, bounce of every system) with `threads`
+//! update (input lighting, solve, bounce of every system, the probe sets) with `threads`
 //! workers per solve, a directional light on every system (fully visible)
 //! and default materials (albedo 0.75^2.2 everywhere, as
 //! RenderEnlightenSystem sets). It ends with a hash of every output byte of
@@ -15,7 +15,7 @@ fn main() {
     let frames: usize = a.get(2).and_then(|s| s.parse().ok()).unwrap_or(200);
     let threads: usize = a.get(3).and_then(|s| s.parse().ok()).unwrap_or(1);
     let sl = slice(scene).unwrap();
-    let mut sc = Scene::with_threads(sl.data, sl.dirs, threads);
+    let mut sc = Scene::with_threads(sl.data, sl.dirs, threads).with_probes(sl.sh);
     let sun = Light::Directional {
         dir: [-0.5143, -0.569, -0.6417],
         colour: [1.2, 0.9747, 0.6878, 1.0],
@@ -53,7 +53,13 @@ fn main() {
         sc.input_jobs(&fr);
         let t1 = t.elapsed();
         sc.solve_jobs();
-        times.push((t1.as_secs_f64() * 1e3, t.elapsed().as_secs_f64() * 1e3));
+        let t2 = t.elapsed();
+        sc.probe_jobs();
+        times.push((
+            t1.as_secs_f64() * 1e3,
+            t.elapsed().as_secs_f64() * 1e3,
+            (t.elapsed() - t2).as_secs_f64() * 1e3,
+        ));
         for st in &sc.state {
             for &b in st.output() {
                 hash = (hash ^ b as u64).wrapping_mul(0x100_0000_01b3);
@@ -69,5 +75,5 @@ fn main() {
         .iter()
         .map(|s| s.core.width() * s.core.height())
         .sum();
-    println!("{scene} ({threads} threads): {} systems, {texels} texels; per frame median {:.2} ms (input {:.2} ms), p99 {:.2} ms over {frames} frames; output hash {hash:016x}", sc.data.systems.len(), med.1, med.0, p99.1);
+    println!("{scene} ({threads} threads): {} systems, {texels} texels, {} probe sets; per frame median {:.2} ms (input {:.2} ms, probes {:.2} ms), p99 {:.2} ms over {frames} frames; output hash {hash:016x}", sc.data.systems.len(), sc.data.probes.len(), med.1, med.0, med.2, p99.1);
 }

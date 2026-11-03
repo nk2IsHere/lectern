@@ -6,6 +6,7 @@
 //! to the same bytes and the same outputs.
 use crate::enl::{EnlError, EnlightenData, ProbeData, Result, SystemData};
 use crate::exe_tables::{DirTable, ShTable};
+use crate::probe_mesh::ProbeMesh;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
@@ -14,6 +15,8 @@ pub struct SliceScene {
     pub data: EnlightenData,
     pub dirs: DirTable,
     pub sh: ShTable,
+    /// The scene's LightProbeData tetrahedral mesh, when it has one.
+    pub probe_mesh: Option<ProbeMesh>,
 }
 
 fn err(m: impl Into<String>) -> EnlError {
@@ -80,7 +83,15 @@ impl SliceScene {
             .ok_or_else(|| err("solve basis"))?;
         let sh = ShTable::from_bytes(&read(dir, &basis["probe"], "probe basis")?)
             .ok_or_else(|| err("probe basis"))?;
+        let probe_mesh = match m["probeMesh"]["file"].as_str() {
+            Some(f) => Some(
+                ProbeMesh::from_bytes(&read(dir, &m["probeMesh"]["file"], "probe mesh")?)
+                    .ok_or_else(|| err(format!("probe mesh {f}")))?,
+            ),
+            None => None,
+        };
         Ok(SliceScene {
+            probe_mesh,
             data: EnlightenData {
                 signature,
                 name: m["name"].as_str().unwrap_or_default().to_string(),

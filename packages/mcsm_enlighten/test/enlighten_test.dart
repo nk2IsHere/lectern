@@ -87,4 +87,36 @@ void main() {
     a.dispose();
     b.dispose();
   }, skip: skip);
+
+  final cave = sceneDir('adv_caveWonders');
+  test(
+    'caveWonders locates a probe-lit mesh and interpolates its probes',
+    () {
+      final s = EnlightenScene.open(cave!, threads: 2)!;
+      s
+        ..clearLights()
+        ..commitLights()
+        ..begin()
+        ..wait();
+      expect(s.probeOutput(0), hasLength(12 * 16485));
+      // An oracle draw's sample point (formats/s2/enlighten.md "Probe
+      // consumers"): outside the mesh, so the first walk clamps.
+      final l = EnlightenProbeLookup();
+      expect(
+        s.probeLocate(l, 304.471435546875, 151.60890197753906, 753.59326171875),
+        isTrue,
+      );
+      expect(l.tetrahedron, 76485);
+      expect(
+        [for (var k = 0; k < 4; k++) l.corner(k)],
+        [8721, 9654, 16259, 16019],
+      );
+      expect(s.probeSH(0, l), everyElement(0)); // no light reaches a probe
+      l.dispose();
+      s.dispose();
+    },
+    skip: cave == null || !File('$cave/probe_mesh.bin').existsSync()
+        ? 'needs a slice with adv_caveWonders and its probe mesh'
+        : false,
+  );
 }

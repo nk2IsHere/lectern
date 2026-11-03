@@ -15,6 +15,7 @@ pub mod exe_tables;
 pub mod ffi;
 pub mod input;
 pub mod materials;
+pub mod probe_mesh;
 pub mod probes;
 pub mod runtime;
 pub mod scene;

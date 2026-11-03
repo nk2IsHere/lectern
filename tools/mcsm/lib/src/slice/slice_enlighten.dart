@@ -40,6 +40,17 @@ extension _SliceEnlighten on SliceRun {
           where[b.name] = b.name;
         }
         final m = s.manifest;
+        final probe = _probeMesh(sc);
+        if (probe case (final name, final mesh)?) {
+          write('enlighten/$stem/probe_mesh.bin', mesh.bytes);
+          outputs.add('enlighten/$stem/probe_mesh.bin');
+          m['probeMesh'] = {
+            'source': name,
+            'file': 'probe_mesh.bin',
+            'tetrahedra': mesh.tetrahedra,
+            'vertices': mesh.vertices,
+          };
+        }
         for (final sys in (m['systems'] as List).cast<Map<String, Object?>>()) {
           final files = (sys['files'] as Map).cast<String, String>();
           sys['files'] = {
@@ -110,6 +121,32 @@ extension _SliceEnlightenMaterials on SliceRun {
       },
       load: load,
     );
+  }
+}
+
+extension _SliceEnlightenProbes on SliceRun {
+  /// [sc]'s probe mesh: the `.probe` its scene agent's `LightEnv Probe
+  /// Data` names, when the boot holds it.
+  (String, ({Uint8List bytes, int tetrahedra, int vertices}))? _probeMesh(
+    String sc,
+  ) {
+    final agent = g.agents
+        .where(
+          (a) =>
+              a.kind == AgentKind.scene &&
+              a.name.toLowerCase() == sc.toLowerCase(),
+        )
+        .firstOrNull;
+    if (agent == null) return null;
+    final v = PropChain((crc) {
+      final n = syms.nameOf(crc);
+      final r = n == null ? null : input.root(n);
+      return r is MetaPropertySet ? r : null;
+    }).lookup(agent.localProps, 'LightEnv Probe Data')?.value;
+    final name = v is MetaHandle ? syms.nameOf(v.crc) : null;
+    final bytes = name == null ? null : input.bytesOf(name);
+    if (name == null || bytes == null) return null;
+    return (name, probeMeshS2(bytes));
   }
 }
 

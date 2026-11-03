@@ -70,6 +70,47 @@ external ffi.Pointer<ffi.Uint8> materialBuffer(
   int which,
 );
 
+@ffi.Native<
+  ffi.Pointer<ffi.Float> Function(
+    ffi.Pointer<ffi.Void>,
+    ffi.Uint32,
+    ffi.Pointer<ffi.Uint32>,
+  )
+>(symbol: 'mcsm_enl_probe_output')
+external ffi.Pointer<ffi.Float> probeOutput(
+  ffi.Pointer<ffi.Void> s,
+  int i,
+  ffi.Pointer<ffi.Uint32> count,
+);
+
+@ffi.Native<
+  ffi.Bool Function(
+    ffi.Pointer<ffi.Void>,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.Pointer<ffi.Float>,
+  )
+>(symbol: 'mcsm_enl_probe_locate')
+external bool probeLocate(
+  ffi.Pointer<ffi.Void> s,
+  ffi.Pointer<ffi.Uint8> lookup,
+  ffi.Pointer<ffi.Float> point,
+);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<ffi.Void>,
+    ffi.Uint32,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.Pointer<ffi.Float>,
+  )
+>(symbol: 'mcsm_enl_probe_sh')
+external void probeSh(
+  ffi.Pointer<ffi.Void> s,
+  int i,
+  ffi.Pointer<ffi.Uint8> lookup,
+  ffi.Pointer<ffi.Float> out,
+);
+
 @ffi.Native<ffi.Void Function(ffi.Pointer<ffi.Void>)>(symbol: 'mcsm_enl_begin')
 external void begin(ffi.Pointer<ffi.Void> s);
 

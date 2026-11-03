@@ -246,6 +246,37 @@ class EnlightenScene {
     return Uint8List.fromList(n.materialBuffer(_p, i, which).asTypedList(len));
   }
 
+  /// Probe set [i]'s L1 SH of the last frame [wait] saw (12 floats per
+  /// probe: R, G, B × 4 coefficients), copied; empty if out of range.
+  Float32List probeOutput(int i) => using((a) {
+    wait();
+    final c = a<ffi.Uint32>();
+    final p = n.probeOutput(_p, i, c);
+    if (p == ffi.nullptr) return Float32List(0);
+    return Float32List.fromList(p.asTypedList(12 * c.value));
+  });
+
+  /// Locates a probe-lit mesh's sample point (in the probe mesh's frame)
+  /// from [lookup]'s last tetrahedron, as the exe's draw does
+  /// (formats/s2/enlighten.md "Probe consumers"); true when the lookup
+  /// changed. False when the scene has no probe mesh.
+  bool probeLocate(EnlightenProbeLookup lookup, double x, double y, double z) {
+    wait();
+    lookup._point
+      ..[0] = x
+      ..[1] = y
+      ..[2] = z;
+    return n.probeLocate(_p, lookup._p, lookup._pointP);
+  }
+
+  /// Probe set [i]'s SH for [lookup] from the last frame's probes (12
+  /// floats: R, G, B × 4 L1 coefficients), into [lookup.sh].
+  Float32List probeSH(int i, EnlightenProbeLookup lookup) {
+    wait();
+    n.probeSh(_p, i, lookup._p, lookup._shP);
+    return lookup.sh;
+  }
+
   /// Starts a frame on the library's threads and returns.
   void begin() => n.begin(_p);
 
@@ -289,5 +320,56 @@ class EnlightenScene {
     n.free(_p);
     malloc.free(_lights);
     malloc.free(_value);
+  }
+}
+
+/// A probe-lit mesh's probe lookup (the library's ProbeLookup: tetrahedron,
+/// four weights, four corner probes, count), kept by its owner from frame
+/// to frame, with room for a sample point and an SH result.
+class EnlightenProbeLookup {
+  EnlightenProbeLookup() {
+    reset();
+  }
+
+  final ffi.Pointer<ffi.Uint8> _p = malloc<ffi.Uint8>(_size);
+  final ffi.Pointer<ffi.Float> _pointP = malloc<ffi.Float>(3);
+  final ffi.Pointer<ffi.Float> _shP = malloc<ffi.Float>(12);
+  late final Float32List _point = _pointP.asTypedList(3);
+
+  /// The last [EnlightenScene.probeSH] result.
+  late final Float32List sh = _shP.asTypedList(12);
+
+  static const _size = 40;
+
+  ByteData get _bytes => _p
+      .asTypedList(_size)
+      .buffer
+      .asByteData(_p.asTypedList(_size).offsetInBytes, _size);
+
+  /// Before the mesh's first draw: no tetrahedron.
+  void reset() {
+    final b = _bytes;
+    b.setInt32(0, -1, Endian.little);
+    for (var i = 0; i < 4; i++) {
+      b.setFloat32(4 + 4 * i, 0, Endian.little);
+      b.setUint32(20 + 4 * i, 0xffffffff, Endian.little);
+    }
+    b.setUint32(36, 0, Endian.little);
+  }
+
+  int get tetrahedron => _bytes.getInt32(0, Endian.little);
+  double weight(int k) => _bytes.getFloat32(4 + 4 * k, Endian.little);
+  int corner(int k) => _bytes.getUint32(20 + 4 * k, Endian.little);
+  int get count => _bytes.getUint32(36, Endian.little);
+
+  /// The lookup's bytes, for snapshots.
+  Uint8List get state => Uint8List.fromList(_p.asTypedList(_size));
+  set state(Uint8List b) => _p.asTypedList(_size).setAll(0, b);
+
+  void dispose() {
+    malloc
+      ..free(_p)
+      ..free(_pointP)
+      ..free(_shP);
   }
 }

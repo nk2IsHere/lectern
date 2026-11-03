@@ -42,6 +42,116 @@ pub fn probe_input_list<'a>(
         .collect()
 }
 
+/// Per segment: its gathered inputs and its probes' results, kept from
+/// frame to frame so a solve allocates nothing.
+#[derive(Default)]
+pub struct ProbeScratch {
+    segs: Vec<SegScratch>,
+}
+
+/// A segment's gathered inputs and its probes' SH.
+type SegScratch = (Vec<[f32; 4]>, Vec<[f32; 12]>);
+
+/// One `GESH` segment's tables (offsets into the block).
+struct Seg {
+    np: usize,
+    ne: usize,
+    base: usize,
+    idx: usize,
+    wsc: usize,
+    nib: usize,
+    dirb: usize,
+    probes: usize,
+}
+
+fn segment(g: &[u8], seg: usize) -> Seg {
+    let d = 0x10 + 16 * seg;
+    let np = u16_at(g, d) as usize;
+    let ne = u16_at(g, d + 2) as usize;
+    let nf = u16_at(g, d + 4) as usize;
+    let base = (d as isize + i32_at(g, d + 8) as isize) as usize;
+    let idx = (base + 2 * ne + 3) & !3;
+    let wsc = idx + 4 * ne;
+    let nib = idx + 4 * (ne + nf) + 14;
+    let dirb = nib + np * ne.div_ceil(2);
+    let probes = (dirb + np * ne + 3) & !3;
+    Seg {
+        np,
+        ne,
+        base,
+        idx,
+        wsc,
+        nib,
+        dirb,
+        probes,
+    }
+}
+
+/// The kernel's order of a chunk's 16 entries.
+const ORDER: [usize; 16] = [0, 2, 4, 6, 1, 3, 5, 7, 8, 10, 12, 14, 9, 11, 13, 15];
+
+/// One segment: gather its inputs, then each probe's three channels × four
+/// coefficients, entries added in the kernel's order.
+fn solve_segment(
+    g: &[u8],
+    s: &Seg,
+    inputs: &[Option<&[[f32; 4]]>],
+    sh: &ShTable,
+    gather: &mut Vec<[f32; 4]>,
+    res: &mut Vec<[f32; 12]>,
+) {
+    use wide::f32x4;
+    let ne16 = (s.ne + 15) & !15;
+    gather.clear();
+    gather.resize(ne16, [0.0; 4]);
+    let mut k = 0;
+    for (j, inp) in inputs.iter().enumerate() {
+        let cnt = u16_at(g, s.wsc + 2 * j) as usize;
+        if let Some(e) = inp {
+            for kk in k..k + cnt {
+                let w = u16_at(g, s.base + 2 * kk) as f32 * GATHER_SCALE;
+                let v = e
+                    .get(u32_at(g, s.idx + 4 * kk) as usize)
+                    .copied()
+                    .unwrap_or([0.0; 4]);
+                gather[kk] = [w * v[0], w * v[1], w * v[2], w * v[3]];
+            }
+        }
+        k += cnt;
+    }
+    let row_nib = s.ne.div_ceil(2);
+    res.clear();
+    // Entries past E gather zero, so their products add nothing; the
+    // kernel still runs whole chunks of 16, in its order.
+    for p in 0..s.np {
+        let (mut a0, mut a1, mut a2) = (f32x4::ZERO, f32x4::ZERO, f32x4::ZERO);
+        let nrow = &g[s.nib + p * row_nib..s.nib + (p + 1) * row_nib];
+        let drow = &g[s.dirb + p * s.ne..s.dirb + (p + 1) * s.ne];
+        for c in (0..s.ne).step_by(16) {
+            for &q in &ORDER {
+                let ee = c + q;
+                if ee >= s.ne {
+                    continue;
+                }
+                let byte = nrow[ee / 2];
+                let nibv = if ee % 2 == 0 { byte & 15 } else { byte >> 4 } as u32;
+                let w = f32x4::splat((nibv * nibv) as f32);
+                let x = w * f32x4::from(sh.0[drow[ee] as usize]);
+                let v = gather[ee];
+                a0 += f32x4::splat(v[0]) * x;
+                a1 += x * f32x4::splat(v[1]);
+                a2 += f32x4::splat(v[2]) * x;
+            }
+        }
+        let (r0, r1, r2) = (a0.to_array(), a1.to_array(), a2.to_array());
+        res.push(std::array::from_fn(|i| match i / 4 {
+            0 => r0[i % 4],
+            1 => r1[i % 4],
+            _ => r2[i % 4],
+        }));
+    }
+}
+
 /// Solves the probe set into `out` (probes_output × 12 floats: the R, G and
 /// B channels' four L1 coefficients).
 pub fn solve_probes(
@@ -50,68 +160,38 @@ pub fn solve_probes(
     sh: &ShTable,
     out: &mut [f32],
 ) {
+    solve_probes_in(core, inputs, sh, &mut ProbeScratch::default(), out, false);
+}
+
+/// The same with kept scratch; with `par` the segments run as tasks on the
+/// current rayon pool (each writes its own probes, so the bits don't
+/// change).
+pub fn solve_probes_in(
+    core: &RadProbeSetCore,
+    inputs: &[Option<&[[f32; 4]]>],
+    sh: &ShTable,
+    scratch: &mut ProbeScratch,
+    out: &mut [f32],
+    par: bool,
+) {
+    use rayon::prelude::*;
     let g = core.gesh();
     let n = u32_at(g, 8) as usize;
-    let mut gather: Vec<[f32; 4]> = Vec::new();
-    for seg in 0..n {
-        let d = 0x10 + 16 * seg;
-        let np = u16_at(g, d) as usize;
-        let ne = u16_at(g, d + 2) as usize;
-        let nf = u16_at(g, d + 4) as usize;
-        let base = (d as isize + i32_at(g, d + 8) as isize) as usize;
-        let idx = (base + 2 * ne + 3) & !3;
-        let wsc = idx + 4 * ne;
-        let nib = idx + 4 * (ne + nf) + 14;
-        let row_nib = ne.div_ceil(2);
-        let dirb = nib + np * row_nib;
-        let probes = (dirb + np * ne + 3) & !3;
-        let ne16 = (ne + 15) & !15;
-        gather.clear();
-        gather.resize(ne16, [0.0; 4]);
-        let mut k = 0;
-        for (j, inp) in inputs.iter().enumerate() {
-            let cnt = u16_at(g, wsc + 2 * j) as usize;
-            if let Some(e) = inp {
-                for kk in k..k + cnt {
-                    let w = u16_at(g, base + 2 * kk) as f32 * GATHER_SCALE;
-                    let v = e
-                        .get(u32_at(g, idx + 4 * kk) as usize)
-                        .copied()
-                        .unwrap_or([0.0; 4]);
-                    gather[kk] = [w * v[0], w * v[1], w * v[2], w * v[3]];
-                }
-            }
-            k += cnt;
-        }
-        for p in 0..np {
-            let mut acc = [[0f32; 4]; 3];
-            let nrow = nib + p * row_nib;
-            let drow = dirb + p * ne;
-            for e in 0..ne16 {
-                // entry e of its chunk: nibble e % 2 of byte e / 2 of the
-                // chunk's 8; the kernel adds entries 0,2,4,6 / 1,3,5,7 /
-                // 8,10,12,14 / 9,11,13,15 of each chunk in that order
-                let c = e / 16;
-                let q = e % 16;
-                let order = [0, 2, 4, 6, 1, 3, 5, 7, 8, 10, 12, 14, 9, 11, 13, 15][q];
-                let ee = 16 * c + order;
-                let byte = g.get(nrow + ee / 2).copied().unwrap_or(0);
-                let nibv = if ee % 2 == 0 { byte & 15 } else { byte >> 4 } as u32;
-                let w = (nibv * nibv) as f32;
-                let t = &sh.0[g.get(drow + ee).copied().unwrap_or(0) as usize];
-                let x = [w * t[0], w * t[1], w * t[2], w * t[3]];
-                let v = gather[ee];
-                for l in 0..4 {
-                    acc[0][l] += v[0] * x[l];
-                    acc[1][l] += x[l] * v[1];
-                    acc[2][l] += v[2] * x[l];
-                }
-            }
-            let o = 12 * u32_at(g, probes + 4 * p) as usize;
+    scratch.segs.resize_with(n, Default::default);
+    let run = |(i, (gather, res)): (usize, &mut SegScratch)| {
+        solve_segment(g, &segment(g, i), inputs, sh, gather, res);
+    };
+    if par {
+        scratch.segs.par_iter_mut().enumerate().for_each(run);
+    } else {
+        scratch.segs.iter_mut().enumerate().for_each(run);
+    }
+    for (i, (_, res)) in scratch.segs.iter().enumerate() {
+        let s = segment(g, i);
+        for (p, r) in res.iter().enumerate() {
+            let o = 12 * u32_at(g, s.probes + 4 * p) as usize;
             if o + 12 <= out.len() {
-                for c in 0..3 {
-                    out[o + 4 * c..o + 4 * c + 4].copy_from_slice(&acc[c]);
-                }
+                out[o..o + 12].copy_from_slice(r);
             }
         }
     }

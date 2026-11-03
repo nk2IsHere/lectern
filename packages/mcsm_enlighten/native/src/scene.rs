@@ -5,8 +5,9 @@
 
 use crate::bounce::resample_bounce_in;
 use crate::enl::{EnlightenData, SystemData};
-use crate::exe_tables::DirTable;
+use crate::exe_tables::{DirTable, ShTable};
 use crate::input::{direct_input_lighting_in, input_lighting, LitLight, Materials};
+use crate::probes::{probe_input_list, solve_probes_in, ProbeScratch};
 use crate::solve::{input_list, solve, InputLighting, Scratch, SolveParams};
 
 /// One system's buffers (RenderEnlightenSystem's).
@@ -44,6 +45,15 @@ pub struct Scene {
     pool: Option<rayon::ThreadPool>,
     /// Frames run so far; frame n writes output buffer n & 1.
     pub frames: u64,
+    /// The probe solve's SH basis; without it no probe set is solved.
+    pub sh: Option<ShTable>,
+    /// Each probe set's L1 SH of the last frame (probes_output × 12 floats:
+    /// R, G, B × 4 coefficients), as the probe set job writes
+    /// RenderEnlightenProbeSet's output (formats/s2/enlighten.md "Probes").
+    pub probe_out: Vec<Vec<f32>>,
+    probe_scratch: Vec<ProbeScratch>,
+    /// The scene's probe mesh, where probe-lit meshes locate themselves.
+    pub probe_mesh: Option<crate::probe_mesh::ProbeMesh>,
     /// The next frame's lights and visibility equal the last frame's, so
     /// its incident lighting would be the same bits: DoDirectInputLighting
     /// is skipped and the buffers kept, as the exe skips it on an unchanged
@@ -115,6 +125,49 @@ impl Scene {
             pool,
             frames: 0,
             lights_unchanged: false,
+            sh: None,
+            probe_out: Vec::new(),
+            probe_scratch: Vec::new(),
+            probe_mesh: None,
+        }
+    }
+
+    /// Solves the probe sets every frame with `sh`, as the exe runs one probe
+    /// set job per set after the input jobs.
+    pub fn with_probes(mut self, sh: ShTable) -> Scene {
+        self.probe_out = self
+            .data
+            .probes
+            .iter()
+            .map(|p| vec![0.0; 12 * p.core.probes_output()])
+            .collect();
+        self.probe_scratch = self
+            .data
+            .probes
+            .iter()
+            .map(|_| ProbeScratch::default())
+            .collect();
+        self.sh = Some(sh);
+        self
+    }
+
+    /// The probe set jobs: each set's SH from the input lighting buffers of
+    /// the frame (the workspaces it names, by GUID).
+    pub fn probe_jobs(&mut self) {
+        let Some(sh) = &self.sh else { return };
+        let refs: Vec<&InputLighting> = self.ilbs.iter().collect();
+        let par = self.pool.is_some();
+        let probes = &self.data.probes;
+        let (outs, scratch) = (&mut self.probe_out, &mut self.probe_scratch);
+        let mut run = || {
+            for ((p, out), sc) in probes.iter().zip(outs.iter_mut()).zip(scratch.iter_mut()) {
+                let list = probe_input_list(&p.core, &refs);
+                solve_probes_in(&p.core, &list, sh, sc, out, par);
+            }
+        };
+        match &self.pool {
+            None => run(),
+            Some(pool) => pool.install(run),
         }
     }
 
@@ -188,10 +241,11 @@ impl Scene {
         }
     }
 
-    /// One frame: input lighting, then solve and bounce.
+    /// One frame: input lighting, then solve and bounce, and the probes.
     pub fn frame(&mut self, frames: &[SystemFrame]) {
         self.input_jobs(frames);
         self.solve_jobs();
+        self.probe_jobs();
         self.frames += 1;
     }
 }
@@ -266,6 +320,8 @@ impl Scene {
             st.outputs[st.cur].copy_from_slice(&b[at..at + n]);
             at += n;
         }
+        // The probe SH is a function of the restored input lighting alone.
+        self.probe_jobs();
         true
     }
 }
