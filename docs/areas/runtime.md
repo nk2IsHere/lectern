@@ -75,6 +75,7 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 
 - In real time the game runs on its own isolate (`--sim=isolate`, default; captures run `--sim=inline`).
 - Each frame the sim sends a snapshot of what changed (agent states with packed poses, the property delta, scenes, the log tail) and a draw frame; the UI isolate keeps a replica (`GameView`) that the binding and look read.
+- The property delta carries each changed set's keys, with the ones inserted since the last delta last, in the set's order, so the replica moves them to its end and keeps the game's key order (a key removed and set again in a frame).
 - The sim answers before it runs its audio bridge; frame extraction drains visibility changes and preload requests.
 - Captures are byte-identical between inline and isolate.
 

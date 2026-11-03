@@ -72,6 +72,26 @@ void main() {
     expect(replica.byStoreKey('agent:jesse')!.get(kA)?.value, 1);
   });
 
+  test('a key removed and set again in a frame keeps the game\'s order', () {
+    final sim = _store()..startTracking();
+    final x = sim.named('agent-transient:scene');
+    x
+      ..setLocal(kA, 'int32', 1)
+      ..setLocal(kB, 'int32', 2);
+    final replica = _store()..applyDelta(sim.takeDelta());
+    // kA leaves and comes back behind kB; kC is new after it.
+    x
+      ..removeKey(kA)
+      ..setLocal(kA, 'int32', 3)
+      ..setLocal(kC, 'float', 0.5)
+      ..setLocal(kB, 'int32', 4);
+    replica.applyDelta(sim.takeDelta());
+    final r = replica.byStoreKey(x.storeKey!)!;
+    expect(r.ownKeys.toList(), x.ownKeys.toList());
+    expect(r.ownKeys.toList(), [kB, kA, kC]);
+    expect(r.get(kB)?.value, 4);
+  });
+
   test('writes, removals, clears, parents and write targets replicate', () {
     final sim = _store()..startTracking();
     final replica = _store()..applyDelta(sim.takeDelta());
