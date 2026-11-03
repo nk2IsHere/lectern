@@ -82,4 +82,18 @@ void main() {
       ),
     );
   });
+
+  test(
+    'Vulkan keeps IEEE NaN, infinity and -0 (float controls); off on request',
+    () {
+      // The SPIR-V side is checked where bundles are built (shader_bundle_test).
+      final a = pixelShader(
+        (a) => a.ins(DxOp.add, [A.r(0), A.cb(0, 0), A.v(0)]),
+      );
+      final g = translateAndCompile(a);
+      expect(g.source, contains('spirv_execution_mode('));
+      final off = translateDxbc(a.build(), testBindings, floatControls: false);
+      expect(off.source, isNot(contains('spirv_execution_mode')));
+    },
+  );
 }

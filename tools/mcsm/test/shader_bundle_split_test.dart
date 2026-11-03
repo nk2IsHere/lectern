@@ -7,7 +7,9 @@ import 'package:test/test.dart';
 
 /// A bundle of one shader with a backend in every slot, each carrying a
 /// uniform struct with a field, a texture, an input and some code.
-Uint8List _bundle() {
+///
+/// [extraField] adds a BackendShader field past the schema's last.
+Uint8List _bundle({bool extraField = false}) {
   final b = fb.Builder();
   int backend(int tag) {
     final fname = b.writeString('data');
@@ -34,15 +36,36 @@ Uint8List _bundle() {
     b.addUint64(1, 0);
     b.addUint32(4, 9);
     final input = b.writeList([b.endTable()]);
+    final tbname = b.writeString('sLightEnvDepthParameters');
+    b.startTable(6);
+    b.addOffset(0, tbname);
+    b.addUint64(4, tag + 4);
+    b.addBool(5, false);
+    final texel = b.writeList([b.endTable()]);
+    final sepname = b.writeString('Sampler_sMaterialInput2');
+    b.startTable(4);
+    b.addOffset(0, sepname);
+    b.addUint64(3, tag + 1);
+    final sep = b.writeList([b.endTable()]);
+    final smpname = b.writeString('s0');
+    b.startTable(4);
+    b.addOffset(0, smpname);
+    b.addUint64(3, tag + 2);
+    final smp = b.writeList([b.endTable()]);
     final code = b.writeListUint8([for (var k = 0; k < 8; k++) tag]);
     final entry = b.writeString('main');
-    b.startTable(10);
+    b.startTable(extraField ? 15 : 14);
     b.addUint8(0, 1);
     b.addOffset(1, entry);
     b.addOffset(2, input);
     b.addOffset(3, st);
     b.addOffset(4, tex);
     b.addOffset(5, code);
+    b.addOffset(10, texel);
+    b.addOffset(11, sep);
+    b.addOffset(12, smp);
+    b.addUint32(13, 3);
+    if (extraField) b.addUint32(14, 1);
     return b.endTable();
   }
 
@@ -82,5 +105,16 @@ void main() {
     expect([shader[1], shader[2], shader[3], shader[4]], everyElement(isNull));
     expect(jsonEncode(shader[5]), jsonEncode(orig[5]));
     expect(one[1], 2);
+    // Texel buffers, separate textures and samplers, and Metal's options.
+    final vk = shader[5] as List;
+    expect([vk[10], vk[11], vk[12]], everyElement(hasLength(1)));
+    expect(vk[13], 3);
+  });
+
+  test('a field the schema lacks is refused, not dropped', () {
+    expect(
+      () => keepShaderBundleBackends(_bundle(extraField: true), {'vulkan'}),
+      throwsFormatException,
+    );
   });
 }

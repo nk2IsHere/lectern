@@ -14,6 +14,29 @@ const s2BundleBackends = {'metal_desktop': 'metal', 'vulkan': 'vulkan'};
 /// gl_Layer (the patched engine's impellerc).
 const s2ImpellercArgs = ['--metal-version=2.3'];
 
+/// How impellerc compiles each S2 entry: Metal preserves invariant positions
+/// and keeps IEEE arithmetic (the engine compiles the MSL at run time with
+/// these), and spirv-opt is left out (it reassociates what the DXBC orders).
+/// Vulkan's IEEE arithmetic is the GLSL's float controls (glslPrologue).
+const s2EntryOptions = {
+  'metal_preserve_invariance': true,
+  'metal_safe_math': true,
+  'spirv_optimize': false,
+};
+
+/// One shader-bundle entry for an S2 translation of [stage] (`vert`,
+/// `frag`, `comp`, or `vertex`/`fragment`/`compute`) in [file].
+Map<String, Object> s2BundleEntry(String file, String stage) => {
+  'type': switch (stage) {
+    'vert' || 'vertex' => 'vertex',
+    'comp' || 'compute' => 'compute',
+    _ => 'fragment',
+  },
+  'file': file,
+  'targets': s2BundleBackends.keys.toList(),
+  ...s2EntryOptions,
+};
+
 /// Where engine builds live under the data root ([findS2Impellerc]).
 List<String> engineRoots(String data) => [
   '$data/engine/flutter/engine/src',
@@ -116,16 +139,7 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
 
   Future<String?> build(List<String> ids, String file) async {
     final spec = {
-      for (final e in ids)
-        e: {
-          'type': switch (entries[e]!.$2) {
-            'vertex' => 'vertex',
-            'compute' => 'compute',
-            _ => 'fragment',
-          },
-          'file': entries[e]!.$1,
-          'targets': s2BundleBackends.keys.toList(),
-        },
+      for (final e in ids) e: s2BundleEntry(entries[e]!.$1, entries[e]!.$2),
     };
     final r = await Process.run(impellerc, [
       '--sl=$file',
@@ -215,6 +229,7 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
     const JsonEncoder.withIndent(' ').convert({
       'impellerc': impellerc,
       'backends': s2BundleBackends,
+      'options': s2EntryOptions,
       'shards': groups.length,
       'entries': todo.length,
       'bundled': bundled,

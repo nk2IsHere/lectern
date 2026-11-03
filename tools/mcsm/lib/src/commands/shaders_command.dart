@@ -155,15 +155,7 @@ class _Compile extends Command<int> {
     Future<String?> build(List<String> sums, int k) async {
       final spec = {
         for (final sm in sums)
-          'g$sm': {
-            'type': switch (files[sm]!.$2) {
-              'vert' => 'vertex',
-              'comp' => 'compute',
-              _ => 'fragment',
-            },
-            'file': files[sm]!.$1,
-            'targets': s2BundleBackends.keys.toList(),
-          },
+          'g$sm': s2BundleEntry(files[sm]!.$1, files[sm]!.$2),
       };
       final r = await Process.run(imp, [
         '--sl=${tmp.path}/b$k.shaderbundle',
@@ -216,6 +208,7 @@ class _Compile extends Command<int> {
     File('$dir/compile-$offset.json').writeAsStringSync(
       const JsonEncoder.withIndent(' ').convert({
         'impellerc': imp,
+        'options': s2EntryOptions,
         'distinct': all.length,
         'offset': offset,
         'compiled': todo.length,
@@ -232,6 +225,12 @@ class _Compile extends Command<int> {
 
 class _Find extends Command<int> {
   _Find(this.out) {
+    argParser.addFlag(
+      'float-controls',
+      defaultsTo: true,
+      help:
+          "Vulkan's SignedZeroInfNanPreserve in the GLSL (a cost/effect check turns it off).",
+    );
     argParser.addOption(
       'out',
       help: 'Directory for the GLSL, sampler maps and map.json.',
@@ -277,7 +276,11 @@ class _Find extends Command<int> {
           ).writeAsStringSync(geometryStageGlsl(d.blob.dxbc, d.blob.bindings));
           continue;
         }
-        final g = translateDxbc(d.blob.dxbc, d.blob.bindings);
+        final g = translateDxbc(
+          d.blob.dxbc,
+          d.blob.bindings,
+          floatControls: argResults!['float-controls'] as bool,
+        );
         File('${dir.path}/${d.id}.${g.inputType}').writeAsStringSync(g.source);
         File('${dir.path}/${d.id}.json').writeAsStringSync(
           jsonEncode({

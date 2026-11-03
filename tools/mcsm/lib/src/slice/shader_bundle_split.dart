@@ -29,6 +29,10 @@ const Map<String, List<(_F, String?)>> _schema = {
     (_F.tables, 'ShaderStorage'),
     (_F.tables, 'ShaderStorage'),
     (_F.u32s, null),
+    (_F.tables, 'ShaderTexelBuffer'),
+    (_F.tables, 'ShaderUniformTexture'),
+    (_F.tables, 'ShaderUniformTexture'),
+    (_F.u32, null),
   ],
   'ShaderInput': [
     (_F.str, null),
@@ -64,6 +68,14 @@ const Map<String, List<(_F, String?)>> _schema = {
     (_F.u64, null),
     (_F.u64, null),
     (_F.u64, null),
+  ],
+  'ShaderTexelBuffer': [
+    (_F.str, null),
+    (_F.u64, null),
+    (_F.u64, null),
+    (_F.u64, null),
+    (_F.u64, null),
+    (_F.boolean, null),
   ],
   'ShaderStorage': [
     (_F.str, null),
@@ -121,6 +133,17 @@ class _Reader {
   }
 
   int deref(int o) => o + u32(o);
+
+  /// The number of fields the table at [t] has a vtable slot for, up to its
+  /// last present one.
+  int fieldCount(int t) {
+    final vt = t - d.getInt32(t, Endian.little);
+    var n = (d.getUint16(vt, Endian.little) - 4) ~/ 2;
+    while (n > 0 && d.getUint16(vt + 4 + 2 * (n - 1), Endian.little) == 0) {
+      n--;
+    }
+    return n;
+  }
 }
 
 int _copy(
@@ -131,6 +154,13 @@ int _copy(
   bool Function(String table, int field) skip,
 ) {
   final fields = _schema[table]!;
+  // A field this schema lacks would be dropped silently: impellerc's schema
+  // grew, and [_schema] must follow it.
+  if (r.fieldCount(t) > fields.length) {
+    throw FormatException(
+      '$table has ${r.fieldCount(t)} fields; the copier knows ${fields.length}',
+    );
+  }
   // Children are written before the table that points at them.
   final offs = <int, int>{};
   for (var i = 0; i < fields.length; i++) {

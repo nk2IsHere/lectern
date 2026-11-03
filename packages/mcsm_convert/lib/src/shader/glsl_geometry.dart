@@ -77,7 +77,8 @@ GlslFused fuseVertexGeometry(
     if (line.isNotEmpty) vDecl.writeln(line);
   }
   final src = StringBuffer()
-    ..write(glslPrologue)
+    ..write(glslPrologue())
+    ..write(glslFloatControls())
     ..write(v.resources)
     ..write(vDecl)
     ..write(gOut)
@@ -140,7 +141,7 @@ String geometryStageGlsl(Uint8List gsDxbc, List<FxBinding> gsBindings) {
     for (final l in g.store.split('\n'))
       if (l.trim().isNotEmpty) '  $l',
   ].join('\n');
-  return '$glslPrologue'
+  return '${glslPrologue()}${glslFloatControls()}'
       'layout(points) in;\n'
       'layout(triangle_strip, max_vertices = ${gs.maxVertices}) out;\n'
       '${g.resources}$inputs'

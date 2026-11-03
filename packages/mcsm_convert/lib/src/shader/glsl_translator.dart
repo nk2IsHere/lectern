@@ -132,10 +132,14 @@ class GlslParts {
   final GlslShader shader;
 }
 
-/// The lines every translation starts with.
-const glslPrologue = '''#version 460 core
+/// The lines every translation starts with. With [floatControls], Vulkan
+/// gets SPIR-V's SignedZeroInfNanPreserve for 32-bit floats, as DXVK asks
+/// [LOCAL DXVK shader dumps] (NVIDIA folds NaN, infinity and −0 otherwise);
+/// Metal's counterpart is the bundle's `metal_safe_math`.
+String glslPrologue({bool floatControls = true}) =>
+    '''#version 460 core
 #extension GL_EXT_samplerless_texture_functions : require
-// Translated from DXBC by mcsm_convert (formats/s2/shaders.md).
+${floatControls ? _floatControlsExt : ''}// Translated from DXBC by mcsm_convert (formats/s2/shaders.md).
 #ifdef IMPELLER_TARGET_OPENGLES
 // GLES lacks derivative control and these queries; impellerc
 // bundles always carry it, but S2 needs Metal or Vulkan.
@@ -150,15 +154,39 @@ precision highp float;
 precision highp int;
 ''';
 
+const _floatControlsExt = '''#ifdef IMPELLER_TARGET_VULKAN
+#extension GL_EXT_spirv_intrinsics : require
+#endif
+''';
+
+const _floatControlsMode = '''#ifdef IMPELLER_TARGET_VULKAN
+spirv_execution_mode(extensions = ["SPV_KHR_float_controls"], capabilities = [4466], 4461, 32);
+#endif
+''';
+
+/// The execution-mode declaration [glslPrologue]'s extension enables.
+String glslFloatControls({bool floatControls = true}) =>
+    floatControls ? _floatControlsMode : '';
+
 /// Translates one SM 5.0 vertex, pixel or compute shader to GLSL 4.60 for
 /// impellerc, instruction for instruction (formats/s2/shaders.md
 /// "Translating DXBC"). [bindings] is the blob's binding table, which names
 /// its constant buffers and textures.
-GlslShader translateDxbc(Uint8List dxbc, List<FxBinding> bindings) =>
-    GlslTranslator(DxProgram.decode(dxbc), bindings).translate();
+GlslShader translateDxbc(
+  Uint8List dxbc,
+  List<FxBinding> bindings, {
+  bool floatControls = true,
+}) => GlslTranslator(
+  DxProgram.decode(dxbc),
+  bindings,
+  floatControls: floatControls,
+).translate();
 
 class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
-  GlslTranslator(super.program, super.bindings);
+  GlslTranslator(super.program, super.bindings, {this.floatControls = true});
+
+  /// Whether Vulkan keeps IEEE NaN, infinity and −0 ([glslPrologue]).
+  final bool floatControls;
 
   int temps = 0;
   final indexable = <int, int>{};
@@ -400,7 +428,8 @@ class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
       needs.add('uniform data over $impellercUniformLimit bytes');
     }
     final source = StringBuffer()
-      ..write(glslPrologue)
+      ..write(glslPrologue(floatControls: floatControls))
+      ..write(glslFloatControls(floatControls: floatControls))
       ..write(head)
       ..write(face)
       ..write(prelude.text())
