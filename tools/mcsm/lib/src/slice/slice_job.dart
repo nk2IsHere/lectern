@@ -28,6 +28,7 @@ part 'slice_fscene_out.dart';
 part 'slice_input.dart';
 part 'slice_lua_files.dart';
 part 'slice_manifest.dart';
+part 'slice_materials.dart';
 part 'slice_records.dart';
 part 'slice_rigs.dart';
 part 'slice_textures.dart';
@@ -184,6 +185,7 @@ class SliceRun {
       _voice();
       _banks();
       _records();
+      _materials();
       _estores();
       _particles();
       _flows();
