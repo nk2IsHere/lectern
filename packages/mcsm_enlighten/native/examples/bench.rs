@@ -1,7 +1,9 @@
 //! bench [scene] [frames] [threads]: wall time per frame of the whole Enlighten
-//! update (input lighting, solve, bounce of every system), one thread, with
-//! a directional light on every system (fully visible) and default
-//! materials (albedo 0.75^2.2 everywhere, as RenderEnlightenSystem sets).
+//! update (input lighting, solve, bounce of every system) with `threads`
+//! workers per solve, a directional light on every system (fully visible)
+//! and default materials (albedo 0.75^2.2 everywhere, as
+//! RenderEnlightenSystem sets). It ends with a hash of every output byte of
+//! every frame, so a speed change can show that it keeps the frames.
 use mcsm_enlighten::enl::EnlightenData;
 use mcsm_enlighten::input::{Light, LitLight, Materials};
 use mcsm_enlighten::scene::{Scene, SystemFrame};
@@ -37,6 +39,7 @@ fn main() {
         })
         .collect();
     let mut times = Vec::new();
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
     for _ in 0..frames {
         let fr: Vec<SystemFrame> = mats
             .iter()
@@ -56,6 +59,11 @@ fn main() {
         let t1 = t.elapsed();
         sc.solve_jobs();
         times.push((t1.as_secs_f64() * 1e3, t.elapsed().as_secs_f64() * 1e3));
+        for st in &sc.state {
+            for &b in &st.output {
+                hash = (hash ^ b as u64).wrapping_mul(0x100_0000_01b3);
+            }
+        }
     }
     times.sort_by(|x, y| x.1.partial_cmp(&y.1).unwrap());
     let med = times[times.len() / 2];
@@ -66,5 +74,5 @@ fn main() {
         .iter()
         .map(|s| s.core.width() * s.core.height())
         .sum();
-    println!("{scene} ({threads} threads): {} systems, {texels} texels; per frame median {:.2} ms (input {:.2} ms), p99 {:.2} ms over {frames} frames", sc.data.systems.len(), med.1, med.0, p99.1);
+    println!("{scene} ({threads} threads): {} systems, {texels} texels; per frame median {:.2} ms (input {:.2} ms), p99 {:.2} ms over {frames} frames; output hash {hash:016x}", sc.data.systems.len(), med.1, med.0, p99.1);
 }
