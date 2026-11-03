@@ -12,7 +12,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 - S1 is done: all eight episodes play from a new game to the main menu, and every reported bug is fixed or proven faithful.
 - The restructure ([design](../superpowers/specs/2026-11-02-restructure-design.md)) is done: docs, lint, every package group split and commented; the size and comment checks are strict everywhere, and the oracle harness reads its addresses from per-exe data files.
-- S2 is under way: the survey, the S2 exe harness (S2b) and Enlighten's research and design (S2h phase 1) are done; S2a (readers) and Enlighten's implementation (E2–E4 on its branch) are in progress; see [docs/areas/s2.md](../areas/s2.md).
+- S2 is under way: the survey, the S2 exe harness (S2b) and Enlighten's research and design (S2h phase 1) are done; Enlighten's solver (`mcsm_enlighten`: loader, input lighting, solve, bounce, probes, within tolerance of the exe and under its 4 ms budget with two or more workers) is on main; S2a (readers) and S2c's slice-free start are in progress; see [docs/areas/s2.md](../areas/s2.md).
 
 ## Live data
 
@@ -25,9 +25,9 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## In flight
 
-- s2h2: Enlighten (`mcsm_enlighten`) rebased onto the restructured tree, addresses into docs/formats/s2/enlighten.md, the per-frame cost brought under its 4 ms budget.
 - s2a1: S2 texture (T3Texture v9) and mesh (D3DMesh v45, T3MeshData) readers and conversion.
 - s2a2: CSPK2 animations, T3MaterialData, the dialog nodes DlgNodeCancelChoices and DlgNodeStoryBoard, the last round-trip failures.
+- s2c1: S2's Lua exe profile checked against the S2 oracle, and the inventory of S2's missing engine bindings with the slice-free ones implemented.
 - Agents run up to three at a time.
 
 ## Next
