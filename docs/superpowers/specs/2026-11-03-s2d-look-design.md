@@ -1,0 +1,134 @@
+# S2d: S2's look from Minecraft2.exe's own shaders
+
+Status: phase 1 (research and design) done 2026-11-03; the implementation phases follow (docs/areas/s2.md).
+The approved [S2 roadmap](2026-11-02-s2-roadmap-proposal.md) decided the bar (row S2d, Q6: an exact trace of S2's SM5 shaders and post, AA stays standard SMAA); this spec turns it into a route and lists the product questions it raises at the end, each with a default so work can go on.
+Traced facts: [s2/shaders](../../formats/s2/shaders.md), [s2/lighting](../../formats/s2/lighting.md), [s2/frame](../../formats/s2/frame.md), [s2/materials](../../formats/s2/materials.md), [textures](../../formats/telltale/visual/textures.md).
+Tools: [`research/2026-11-03/s2d1/`](../../../research/2026-11-03/s2d1/).
+
+## What the exe does (summary of phase 1)
+
+**Shaders.** Minecraft2.exe draws with D3D11 and 171,288 offline-compiled SM 5.0 shaders in five `t3fxpack` packs.
+- A pack is a table of shaders (type, the parameter ids each binds, offset, size) and a table of programs keyed by effect, 52 static and 31 dynamic feature bits, a 64-bit material CRC and a quality level, each naming its vertex, pixel (or compute) shader.
+- 186 effects (`Mesh`, `SceneGBuffer`, `SceneShadowMap`, the post chain, 25 compute effects) and 83 features come from tables the exe builds at start-up; 124 parameters (29 constant buffers with 411 named members, 15 structured buffers, 80 textures) from another.
+- A material's `T3MaterialPassData.mMaterialCrc` is the program key's CRC; its pass type picks the effect (0 → Mesh, 1/2/5 → PreZ, ShadowMap, GBuffer, 3 → GBufferLines, 6 → outline, 7 → linear depth, 8–10 → NPR lines).
+- All of S2 has 486 material CRCs; one CRC has hundreds of programs (every lighting combination × four qualities); the treasure-room intro compiles 129 shaders, all from `_mem`.
+- Each shader blob carries a small binding table (parameter id → register and sampler); the DXBC itself has no reflection.
+
+**The look of a lit surface.** For the treasure room's interior (program 7114: LGT_TEXTURE, ALLOW_HBAO, ENV_LIGHTING, ENV_KEY_LIGHT):
+- lightmap: slice 0 RGBM `(rgb · a · 6)²`, slice 1 normalised L1 SH direction (`max(dot((N·2π/3, √π), s1·2−1), 0)`), slice 2's alpha the key light's baked visibility (used by ENV_KEY_LIGHT_SHADOW programs);
+- the key light: a directional EnvLight with wrap lighting and a four-cascade moment shadow map (four moments in a 16-layer RGBA16 array, Hamburger's reconstruction);
+- local lights: a clustered light grid (32 × 32-pixel tiles × log-depth slices 0–16, bit masks) over up to 128 lights with packed colours, falloffs, optional moment shadows and gobos;
+- ambient: three per-channel lobes; HBAO multiplies the lightmap and ambient;
+- then albedo, emissive, height fog, desaturation, exposure, a clamp at 4.0, into an R11G11B10 HDR target, with a glow mask in a second target.
+
+**The frame** (RenderDoc on the oracle, every draw named by effect): compute skinning; local-light shadow maps and moment blurs; G-buffer; linear depth and a compute depth reduction; HBAO (deinterleaved 4 × 4, medium quality, blurs); cascade setup and culling in compute; the cascade atlas (4096 × 1024 D16, 2× MSAA), moment blurs and mips; light clustering; the main Mesh pass; glow (prepare, Gaussian chain, composite); motion blur; depth of field; FX_PostColor; SMAA 1x; the final resolve into a letterboxed back buffer.
+
+## The six questions
+
+1. **Materials and shaders.** Answered above and in [shaders](../../formats/s2/shaders.md).
+   - Translating the exe's own DXBC works: a prototype translator (`dxbc_glsl.py`, instruction for instruction, typeless registers through bit casts, `precise` temps) turns the frame's FX_PostColor pair, the interior's lightmapped Mesh pair, the glow armour stand and a key-shadowed variant into GLSL that Flutter's impellerc compiles for Metal and Vulkan.
+   - Two engine limits showed: impellerc caps a shader's uniform data at 6,208 bytes (the light data buffer is 12,288), and its GLES path needs GLSL ES 3.10 (`textureGather`) and fine derivatives in place of coarse ones.
+   - The exactness route is mechanical translation of the shipped bytecode, not hand-ported `.fmat`s: 486 node-compiled materials cannot be hand-traced, and the translation is the shaders' own instruction stream.
+2. **Lightmaps.** Slice 0 RGBM ×6 squared, slice 1 L1 SH direction, slice 2 alpha the key light's baked visibility; channels as stored (no swizzle); UV `uv5 · sLightmapTransform.zw + .xy` (BufferInstance offset 0, s2a1's `MeshSceneLightmapData`); the lightmap holds bounce and sky light (dim cyan in the treasure room), not the sun. [lighting](../../formats/s2/lighting.md) "Lightmaps".
+3. **SH volumes and probes.** The type-36 "sv" volumes are static shadow volumes (key-light visibility for dynamic receivers, three scenes), not SH; `.probe` is a tetrahedral mesh of points with up to three L1 SH sets in `i16` (all 18 files read); the treasure room has neither, and its characters are lit by the light environment (key, clustered, ambient, cinematic lights). Which probe set and walk a probe-lit object uses is left to the phase that slices a probe scene (with S2h E4).
+4. **Post and frame.** Forward rendering with a G-buffer pre-pass (normals for HBAO, depth), compute in six places, moment shadow maps, HBAO, glow, motion blur, depth of field (Bokeh when a camera asks for it), FX_PostColor, SMAA 1x. [frame](../../formats/s2/frame.md). From S1 carry over the structure (G-buffer pre-pass, glow on HDR, FX_PostColor, SMAA as the last 3D pass, the letterboxed composite) but none of S1's shaders: S2's are translated.
+5. **Swizzle and format 11.** The exe binds textures as stored and bakes the swizzle into the material's compiled shader (the water normal map's (3, 2, 1, 0) is read as `.a`, `.b` by its shader); format 11 is R32_UINT. [shaders](../../formats/s2/shaders.md).
+6. **Oracle captures.** Frame-exact acceptance frames, per-pass captures with every pass's targets, the exe's tables and DXVK's shader dumps; see "Acceptance".
+
+**The interior view s2a3 compared** (cs_Enter_1 3.533 s; `data/evidence/s2a3/interior_exe_vs_slice_zoom.png`):
+- The yellow, blown-out lit panel and the warm cast: the stored lightmap is cyan bounce light; the warmth is the key light and the room's warm point and spot lights (lamps, sun bounces, sun strikes), added in the shader and then exposed and tone mapped by FX_PostColor. Reading the atlas blue-first only happens to land near the result.
+- The pinkish pedestal top: the same channel swap applied to the lightmap's neutral grey and the pedestal's albedo.
+- The pedestal's blue shadow: the key light's real-time moment shadow; what lights the shadowed floor is the cyan ambient fill (`light_ENV_A_Fill`, a type-3 EnvLight), the other local lights and the lightmap. With the key light's intensity at 0 the shadow vanishes; with every other light at 0 the wall turns dark cyan and the shadows go nearly black (oracle runs at 3.567 s, `data/evidence/s2d1/view_light_decomposition.png` and `_zoom.png`).
+- The glow at the base: the glow material's alpha is `sat((1 − vertex alpha) · materialBase[0]) · sObjectAlpha`, so vertex alpha 0 at the base is full opacity, alpha-blended (source alpha / one minus source alpha) into the scene colour and the glow mask; the glow mask carries `luminance(emissive) · sExposedColorToBuffer` into the glow chain; the scene's exposure and tone map then set its brightness.
+- This view is acceptance frame A2.
+
+## Goals
+
+1. Draw S2 scenes as Minecraft2.exe does, from its own shaders, constants and passes, on our engine; first the treasure room to its first choice.
+2. Fidelity: the exe's instruction stream for every shader; the exe's constant-buffer contents bit for bit from the CPU side; the exe's pass order and targets.
+3. Judged per pass against the oracle's own pass outputs and per frame against frame-exact oracle frames (the D1 standard).
+
+Not goals: re-authoring shaders, our own lighting model, porting S2's look back to S1.
+
+## Rulings
+
+### R1. Shaders are carried by translation, done once per slice
+
+- A Dart translator (`packages/mcsm_convert`, pure Dart like every converter) turns each needed program's DXBC into GLSL 4.60, following the prototype's rules: typeless registers (`vec4` temps, integer ops through `floatBitsToInt`/`Uint` and back), comparisons as 0 or 0xffffffff, conditions on non-zero bits, `precise` temps so nothing is contracted beyond the shader's own order, constant buffers as uniform blocks named by parameter id, one combined sampler per (texture, sampler) pair the shader uses, signature registers as locations.
+- The slicer runs impellerc (from the project's Flutter SDK) on the GLSL and writes one shader bundle per slice; the player loads it with `ShaderLibrary.fromBytes` (our flutter_gpu has it).
+- Nothing translated or extracted enters git; the translator's tests run on the shipped packs when present and skip otherwise, like the Enlighten tests.
+- Which programs: those of the slice's materials (their pass CRCs) for the quality levels the port offers, filtered by each mesh's static features (skinning, LGT_TEXTURE, ENL_TEXTURE, vertex colour), with every dynamic feature combination, plus the engine effects of the frame graph. For the treasure room at quality 0 that is at most 3,398 shaders before the static-feature filter; the oracle's intro used 129.
+- The translator is checked three ways: its GLSL compiles for every backend; translated passes reproduce the oracle's per-pass outputs within tolerance (R6); and for the frame's shaders, against DXVK's own SPIR-V of the same DXBC (the oracle's dumps), by running both on the same inputs on the workstation when a stage disagrees.
+
+### R2. Slice format: the shipped bytecode, our tables, the built bundle
+
+`shaders/` in each S2 slice:
+- `programs.json`: per program the effect, static and dynamic features, CRC, quality, per pass the shader ids and states; per shader its type, pack, index and binding table (parameter id → slot, sampler slot, size); the effect, feature and parameter tables with member layouts (from the exe's tables, written by the converter from data in the repo's `GameSeason` S2 tables, not read from the exe at slice time).
+- `dxbc/<pack>_<index>.dxbc`: the blobs as shipped (the editable source of truth, as with Lua bytecode).
+- `glsl/<pack>_<index>.{vert,frag}`: the translation (a generated view, rebuilt by the slicer).
+- `s2.shaderbundle`: impellerc's output for every backend.
+- Lightmap atlases go into the slice as BC3 blocks per slice (`<stem>.layer<k>.bc3` beside the preview PNGs), uploaded as a 2D array without re-encoding; other S2 textures keep s2a1's form.
+
+### R3. Architecture: S2 paths beside S1's in the look packages
+
+- `packages/mcsm_look` gains `s2/` (pure Dart): program selection by the exe's key, the parameter-buffer packing from the exe's member tables (BufferCamera, BufferScene, BufferObject, BufferInstance, BufferLightEnv, BufferLightEnvData, BufferLightAmbient, BufferLightCin, BufferShadow, BufferHBAO, BufferPost and the material buffers with pre-shaders), the light-environment gather (key, ambient, local lights, cinematic lights, groups) and the cascade and cluster maths where they run on the CPU.
+- `packages/mcsm_look_scene` gains `s2/` (Flutter): `S2Frame`, the exe's pass list as render passes on flutter_gpu, with its targets and formats; material draws bind the translated programs directly (not flutter_scene's `.fmat` materials); flutter_scene keeps the scene graph, transforms, animation and culling.
+- The runtime picks the S1 or S2 look by `GameSeason`; S1's code paths stay byte-identical (D1 reference, corpus).
+- Constants that the exe computes on the CPU (camera, light structs, shadow matrices, exposure) are traced and reproduced in Dart through `mcsm_math`, exactly as S1's look does; constants a compute shader computes on the GPU are computed by the same shader, translated.
+
+### R4. Compute passes, texture types and formats: engine patches first
+
+- The frame needs what Flutter GPU lacks: 2D array and 3D textures, buffer textures, unsigned-integer textures, R11G11B10 float, RGBA16 UNorm and D16 formats, 2× MSAA depth with per-sample reads, more than 6,208 bytes of uniforms per shader, and compute.
+- Default: patch the engine (`third_party/flutter_engine`, `third_party/flutter_gpu`, as earlier perf patches) for Metal and Vulkan: the texture types and formats, the uniform limit (16 KB, the GLES minimum), and compute pipelines with storage buffers and images.
+- With compute, the exe's 25 compute effects run translated as they are (skinning, depth reduction, cascades, culling, moment blurs, light clustering, Bokeh sprites, Enlighten dusters for S2h).
+- If compute is refused (owner question 1), each compute effect is rewritten as a fragment or vertex pass with the same arithmetic: skinning in the vertex stage, the reduction as a min/max mip chain, moment blurs as separable fragment passes, clustering per slice into a 3D target, cascades on the CPU after a one-frame readback (a known lag).
+
+### R5. Lightmaps, Enlighten, probes, volumes
+
+- Lightmap atlases are 2D arrays sampled exactly as shipped; the slicer picks the atlas set (hq, mq, lq) the exe picks for the Texture/Render Quality prefs (traced in L3).
+- Enlighten (S2h E6) plugs in through the ENL_TEXTURE programs: `Sampler_sEnlightenMap` (parameter 123) and `sEnlightenUVTransform` (BufferObject offset 40), fed from `mcsm_enlighten`'s output texture.
+- `.probe` and the static shadow volumes get readers in `packages/telltale` when the first scene that uses them is sliced; their consumers are traced then.
+
+### R6. Acceptance against the oracle
+
+| Test | What | Pass |
+|---|---|---|
+| T1 translate | every shader of `_mem` translates and compiles for Metal and Vulkan | 100 % |
+| T2 per pass | our pass outputs against the oracle's (RenderDoc replay of `look2.sh`'s capture, same frame, same inputs dumped from the exe where needed) | post passes within 1 level on 99.9 % of pixels; scene passes within 2 levels on 99 %; no structural difference |
+| T3 frames | acceptance set A1 (cs_Enter_1 from 1.0 s, every 30th frame at 1/30 s, Ellie's banner hidden, to the first choice) and A2 (3.533 s) | the D1 standard: registration s = 1.000 ± 0.005 on most frames, and a side-by-side looked at per frame; residuals recorded as known differences |
+| T4 unchanged | S1's D1 reference and corpus | byte-identical |
+| T5 cost | the treasure room in real time on the reference Mac and the tablet | the 60 fps goal on the Mac at the oracle's prefs; the tablet at the prefs the owner picks (question 4) |
+
+Frames after the first choice in A1 are the timer's default branch and serve as extra frames, not as the slice's acceptance.
+
+## Phases
+
+| Phase | Work | Size |
+|---|---|---|
+| **L0 engine** | flutter_gpu and Impeller patches: 2D array and 3D textures, buffer and integer textures, R11G11B10F, RGBA16 UNorm, D16, MSAA depth reads, the uniform limit, compute (R4); gpu_smoke cases; a new engine release | L |
+| **L1 shaders** | the Dart DXBC translator, its tests (all packs compile for Metal and Vulkan), the slicer's `shaders/` (R2), the bundle build, the player's loader; the program-selection function and its check against the oracle's 129 | L |
+| **L2 frame skeleton** | `S2Frame` with the exe's targets and pass order; BufferCamera, BufferObject, BufferInstance, the material buffers and pre-shaders; G-buffer and main pass for lightmapped static meshes with the lightmap only; FX_PostColor, SMAA, final resolve; T2 on those passes | L |
+| **L3 lighting** | the light-environment gather (key, ambient, clustered local lights, light groups), the moment shadows (cascades, local lights, blurs, mips), HBAO, fog; the atlas-set choice; T2 on every pass | XL |
+| **L4 post** | glow chain, motion blur, depth of field and Bokeh, the remaining post effects the treasure room's cameras use | M |
+| **L5 characters and the rest** | skinning, cinematic lights, NPR lines and outlines, the alpha and glow materials, particles and text in S2's effects | L |
+| **L6 acceptance** | T3 on A1/A2, real-time verification, T5, known differences; E6 with S2h | M |
+
+Order: L0 ∥ L1 → L2 → L3 → L4 ∥ L5 → L6. Total XL, above the roadmap's L–XL because the engine work (L0) was not in it.
+
+## Risks
+
+1. **Engine work.** L0 touches Impeller on two backends; the GLES fallback would need GLSL ES 3.10+ and has no compute. Mitigation: Metal and Vulkan first (question 2).
+2. **Shader count.** A slice may carry thousands of shaders; impellerc time and bundle size grow with them. Mitigation: the static-feature filter, one quality set by default, the bundle cached per slice.
+3. **GPU arithmetic.** Translation keeps the instruction order, but Metal's fast math and drivers' transcendental precision differ from the RTX under DXVK; per-pass tolerances (T2) absorb this, as S1's look did.
+4. **Pre-shaders.** `T3MaterialData.mPreShaders` (CPU-side expressions filling material constants) are not traced yet; they gate every material's constants (L2).
+5. **Program selection.** The exe's choice of dynamic features per draw (which lights count as ENV_LIGHTING, CIN_LIGHTING, ENV_KEY_LIGHT_SHADOW) is traced in L2/L3; until then the oracle's 129 shaders are the check.
+6. **RenderDoc replay** needs DXVK's descriptor heap and buffers off; the frames are the same, but a DXVK update could change that.
+7. **Cost on the tablet.** The exe's high preset (HBAO medium, 4096 × 1024 MSAA cascades, a 16-layer moment array, clustered lights) is far heavier than S1's frame.
+
+## Questions for the owner (with the defaults work proceeds on)
+
+1. **Engine scope.** Patch Impeller and Flutter GPU for texture arrays, 3D and buffer textures, the missing formats, a larger uniform limit and compute shaders (R4)? *Default: yes, on Metal and Vulkan.*
+2. **GLES fallback for S2.** S2's shaders need GLSL ES 3.10+, and compute is absent on GLES. *Default: S2 requires Metal or Vulkan at first; a GLES path (fragment substitutes, ES 3.1) is later work if wanted.*
+3. **Translator.** Our own pure-Dart DXBC→GLSL translator, or the DXVK project's dxbc-spirv library (C++, MIT, the oracle's own translator) behind a native wrapper? *Default: our own Dart translator; DXVK's SPIR-V dumps serve as the cross-check.*
+4. **The tablet.** S2's high preset may not reach 60 fps on the UHD 620. *Default: the exe's own graphics prefs (Render Quality, Texture Quality, HBAO preset, DOF and Bokeh quality, Glow Quality) in the F1 panel, the oracle's values on desktops, and the tablet's default chosen from T5's measurement among the exe's own levels.*
+5. **impellerc at slice time.** Slicing S2 needs the Flutter SDK's impellerc on the slicing machine. *Default: yes; the slicer finds it through `$MCSM_FLUTTER`.*
