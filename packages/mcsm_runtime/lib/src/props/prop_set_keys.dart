@@ -73,7 +73,8 @@ extension PropSetKeys on PropSet {
   }
 
   PropSetChange _change() {
-    final full = _all || !_sent;
+    final full =
+        _all || !_sent || (_removedKeys?.any(_keys.containsKey) ?? false);
     final PropSetChange c;
     final parentIds = full || _struct
         ? [for (final p in parents) store._ref(p)]
@@ -109,7 +110,7 @@ extension PropSetKeys on PropSet {
     }
     _sent = true;
     _queued = _all = _struct = false;
-    _dirtyKeys = null;
+    _dirtyKeys = _removedKeys = null;
     return c;
   }
 

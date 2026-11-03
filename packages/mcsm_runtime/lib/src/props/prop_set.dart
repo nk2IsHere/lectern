@@ -104,6 +104,10 @@ class PropSet {
   bool _queued = false, _sent = false, _all = false, _struct = false;
   Set<int>? _dirtyKeys;
 
+  /// Keys removed since the last delta: one added again sits at the end of
+  /// the game's key order, which only a whole set carries to the replica.
+  Set<int>? _removedKeys;
+
   // --- Containers changed in place --------------------------------------
   //
   // The game's container calls (ContainerInsertElement and the rest, as the
@@ -373,6 +377,7 @@ class PropSet {
     if (!_keys.containsKey(crc)) return false;
     _mark(crc);
     _keys.remove(crc);
+    if (store._tracking && !_all) (_removedKeys ??= {}).add(crc);
     store._touch(crc, this);
     _noteKey(crc);
     _bump();

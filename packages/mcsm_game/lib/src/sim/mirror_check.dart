@@ -115,7 +115,16 @@ List<String> mirrorDiff(
             '${[for (final p in s.parents) p.storeKey ?? p.name]}',
         '$key parents',
       );
-      check('${r.ownKeys.toList()}' == '${s.ownKeys.toList()}', '$key keys');
+      final rk = r.ownKeys.toList(), sk = s.ownKeys.toList();
+      check(
+        '$rk' == '$sk',
+        '$key keys: the game\'s only '
+        '${[for (final k in sk)
+          if (!rk.contains(k)) k.toRadixString(16)]}, '
+        'the view\'s only '
+        '${[for (final k in rk)
+          if (!sk.contains(k)) k.toRadixString(16)]}',
+      );
       for (final k in s.ownKeys) {
         check('${r.own(k)}' == '${s.own(k)}', '$key ${k.toRadixString(16)}');
       }
