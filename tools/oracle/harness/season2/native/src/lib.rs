@@ -16,11 +16,13 @@ mod events;
 mod exe;
 #[path = "../../../native/src/exe_data.rs"]
 mod exe_data;
+mod fmod_values;
 mod game;
 mod input;
 #[path = "../../../native/src/log.rs"]
 mod log;
 mod lua;
+mod probe;
 mod seed;
 #[path = "../../../native/src/server.rs"]
 mod server;

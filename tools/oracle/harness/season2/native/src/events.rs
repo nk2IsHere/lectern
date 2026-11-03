@@ -244,6 +244,11 @@ fn guid_map() -> MutexGuard<'static, std::collections::HashMap<usize, String>> {
         .unwrap_or_else(|e| e.into_inner())
 }
 
+/// The event GUID an instance was made from (getEventByID, createInstance).
+pub fn guid_of(inst: usize) -> Option<String> {
+    guid_map().get(&inst).cloned()
+}
+
 fn guid_text(p: usize) -> Option<String> {
     let g = exe::read(p, 16)?;
     let d1 = u32::from_le_bytes([g[0], g[1], g[2], g[3]]);
@@ -288,12 +293,21 @@ unsafe extern "system" fn fmod_create_instance(desc: usize, out: *mut usize) -> 
     r
 }
 
+/// A sound event with where it happened in the frame (crate::probe): the
+/// exe calls FMOD from its audio thread.
+fn with_timing(mut ev: Value) -> Value {
+    if let (Some(o), Value::Object(t)) = (ev.as_object_mut(), crate::probe::timing()) {
+        o.extend(t);
+    }
+    ev
+}
+
 unsafe extern "system" fn fmod_start(inst: usize) -> i32 {
     if ACTIVE.load(Ordering::Relaxed) {
         let guid = guid_map().get(&inst).cloned();
-        emit(
+        emit(with_timing(
             json!({"type": "sound", "state": "start", "guid": guid, "inst": format!("{inst:#x}")}),
-        );
+        ));
     }
     // SAFETY: the stored original import has this signature.
     let f: unsafe extern "system" fn(usize) -> i32 =
@@ -305,9 +319,9 @@ unsafe extern "system" fn fmod_start(inst: usize) -> i32 {
 unsafe extern "system" fn fmod_stop(inst: usize, mode: u32) -> i32 {
     if ACTIVE.load(Ordering::Relaxed) {
         let guid = guid_map().get(&inst).cloned();
-        emit(
+        emit(with_timing(
             json!({"type": "sound", "state": "stop", "mode": mode, "guid": guid, "inst": format!("{inst:#x}")}),
-        );
+        ));
     }
     // SAFETY: the stored original import has this signature.
     let f: unsafe extern "system" fn(usize, u32) -> i32 =
@@ -324,7 +338,7 @@ unsafe extern "system" fn fmod_stop(inst: usize, mode: u32) -> i32 {
 /// byte [ORACLE2 ep201 Treasure Room Intro]. Turn them on for sound events, before the
 /// scene loads when its first sounds matter.
 pub fn fmod(req: &Value, r: Reply) {
-    let slots = [
+    let mut slots = vec![
         (
             exe::a().iat_get_event_by_id,
             fmod_get_event_by_id as usize,
@@ -338,8 +352,9 @@ pub fn fmod(req: &Value, r: Reply) {
         (exe::a().iat_start, fmod_start as usize, &ORIG_START),
         (exe::a().iat_stop, fmod_stop as usize, &ORIG_STOP),
     ];
+    slots.extend(crate::fmod_values::slots());
     if let Some(on) = req.get("on").and_then(Value::as_bool) {
-        for (slot, new, orig) in slots {
+        for &(slot, new, orig) in &slots {
             let Some(cur) = exe::read_u64(slot).map(|v| v as usize) else {
                 continue;
             };

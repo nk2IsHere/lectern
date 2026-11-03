@@ -242,10 +242,12 @@ unsafe extern "win64" fn on_frame(_regs: *mut Registers, ori: usize, _user: usiz
         return 1;
     }
     crate::trace::mark("frame_begin");
+    crate::probe::frame_begin();
     // SAFETY: `ori` is the relocated original frame (no arguments, bool in al).
     let f: unsafe extern "C" fn() -> u8 = unsafe { std::mem::transmute(ori) };
     // SAFETY: the game's own frame, called where the main loop called it.
     let r = unsafe { f() };
+    crate::probe::frame_end();
     crate::trace::mark("frame_end");
     after_frame();
     r as usize
