@@ -6,9 +6,10 @@
 ///
 /// usage: `dart run tool/session_levels.dart <slice> <session.jsonl>`
 /// `[--wav=out.wav] [--window=seconds] [--solo=regex] [--mute=regex]`
-/// `[--from=s] [--until=s] [--cache=dir] [--top=n]`
+/// `[--from=s] [--until=s] [--cache=dir] [--top=n] [--master]`
 /// (--solo/--mute keep or drop events whose path matches; snapshots always
-/// play.)
+/// play. --master: only the master, through the engine's own render, which
+/// also runs S2's 5.1 strips; the per-event meters assume stereo strips.)
 library;
 
 import 'dart:convert';
@@ -143,6 +144,23 @@ void main(List<String> args) {
       : (double.parse(_opt(args, 'until')!) * 48000).round();
   engine.position = first;
   final wav = _opt(args, 'wav')?.let(WavWriter.new);
+  if (args.contains('--master')) {
+    for (final (f, c) in cmds) {
+      engine.schedule(c, at: f);
+    }
+    final m = _Meter();
+    while (engine.position < until) {
+      final measure = engine.position >= from;
+      final out = engine.render(math.min(1024, until - engine.position));
+      if (measure) {
+        m.add(out);
+        wav?.add(out);
+      }
+    }
+    wav?.close();
+    stdout.writeln('master: rms ${_db(m.sum, m.n)} dBFS, peak ${_pk(m.peak)}');
+    return;
+  }
   final player = engine.player, mixer = engine.mixer;
   final busNames = {
     for (final MapEntry(:key, :value) in audio.names.entries)
