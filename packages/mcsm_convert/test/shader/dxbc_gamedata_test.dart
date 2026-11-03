@@ -13,7 +13,7 @@ void main() {
     'every vertex, pixel and compute shader of the five packs translates',
     () {
       final vfs = GameVfs.mount(GameInstall.open(dir!));
-      var geometry = 0;
+      var geometry = 0, fused = 0;
       for (final p in ['_mem', '02', '03', '04', '05']) {
         final pack = FxPack.open(
           vfs.resolve('MC2_pc_Shaders$p.t3fxpack')!.open(),
@@ -27,7 +27,25 @@ void main() {
           final b = pack.shaderBlob(i);
           translateDxbc(b.dxbc, b.bindings);
         }
+        // Each geometry stage fuses with the vertex stage its programs pair
+        // it with: one point, one four-vertex strip.
+        for (final prog in pack.programs) {
+          for (final pass in prog.passes) {
+            if (pass.geometry < 0) continue;
+            final vs = pack.shaderBlob(pass.vertex);
+            final gs = pack.shaderBlob(pass.geometry);
+            final f = fuseVertexGeometry(
+              vs.dxbc,
+              vs.bindings,
+              gs.dxbc,
+              gs.bindings,
+            );
+            expect(f.vertices, 4);
+            fused++;
+          }
+        }
       }
+      expect(fused, greaterThan(0));
       // Ten geometry shaders ship (formats/s2/shaders.md "The packs").
       expect(geometry, 10);
       vfs.close();

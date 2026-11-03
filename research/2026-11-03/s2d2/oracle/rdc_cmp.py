@@ -63,10 +63,15 @@ def spirv_info(b):
     return by_name, push, s
 
 
-def rebind(src, samplers, binds, push):
+GLSL_FORMATS = {'R32_UINT': 'r32ui', 'R32_SINT': 'r32i', 'R32_FLOAT': 'r32f', 'R16G16B16A16_UNORM': 'rgba16',
+                'R16G16B16A16_FLOAT': 'rgba16f', 'R32G32B32A32_FLOAT': 'rgba32f', 'R32G32B32A32_UINT': 'rgba32ui',
+                'R8G8B8A8_UNORM': 'rgba8', 'R32G32_FLOAT': 'rg32f', 'R32G32_UINT': 'rg32ui', 'R16G16_FLOAT': 'rg16f'}
+
+
+def rebind(src, samplers, binds, push, uav_formats=None):
+    """Our GLSL with Impeller's declarations replaced by the DXVK module's descriptors."""
     # Our attributes are numbered 0..n-1 (impellerc); DXVK's sit at their registers.
     src = re.sub(r'layout\(location = \d+\) in (\w+) vsi(\d+);', r'layout(location = \2) in \1 vsi\2;', src)
-    """Our GLSL with Impeller's declarations replaced by the DXVK module's descriptors."""
     out = []
     words = max([o // 4 + 1 for o, _ in push] or [1])
     out_head = ['#extension GL_EXT_nonuniform_qualifier : require',
@@ -74,6 +79,19 @@ def rebind(src, samplers, binds, push):
                 'layout(push_constant) uniform RdPush { uint w[%d]; } rdpush;' % words]
     textures = {}
     for line in src.split('\n'):
+        # Storage buffers and images: DXVK's descriptors, the views' formats as the frame binds them.
+        m = re.match(r'layout\(std430\) (readonly )?buffer Raw([TU])(\d+) (.*) (\w+); //.*', line)
+        if m:
+            sb = binds['%s%s' % (m.group(2).lower(), m.group(3))]
+            out.append('layout(std430, set = %d, binding = %d) %sbuffer Raw%s%s %s %s;' % (
+                sb[0], sb[1], m.group(1) or '', m.group(2), m.group(3), m.group(4), m.group(5)))
+            continue
+        m = re.match(r'layout\((\w+)\) uniform (\w+) (u\d+);', line)
+        if m:
+            sb = binds[m.group(3)]
+            fmt = (uav_formats or {}).get(m.group(3), m.group(1))
+            out.append('layout(%s, set = %d, binding = %d) uniform %s %s;' % (fmt, sb[0], sb[1], m.group(2), m.group(3)))
+            continue
         m = re.match(r'uniform (\w+) \{ uvec4 data\[(\d+)\]; \} (cb\d+);', line)
         if m:
             sb = binds[m.group(3)]
@@ -108,6 +126,8 @@ def constant_shader(glsl, stage):
         return glsl[:glsl.index('void dxEmit() {')] + 'void main() {}\n'
     if stage == 'vert':
         return glsl[:glsl.index('void shaderMain() {')] + 'void main() { gl_Position = vec4(0.0); }\n'
+    if stage == 'comp':
+        return glsl[:glsl.index('void shaderMain() {')] + 'void main() {}\n'
     head = glsl[:glsl.index('void shaderMain() {')]
     outs = re.findall(r'layout\(location = (\d+)\) out (\w+) (pso\d+);', head)
     body = ''.join('  %s = %s(%s);\n' % (n, t, {'uvec4': '7u, 9u, 11u, 13u', 'ivec4': '7, 9, 11, 13'}.get(t, '0.123, 0.456, 0.789, 0.5'))
@@ -161,7 +181,37 @@ def compare(fmt, ref, ours, before):
             'histogram': {str(k): v for k, v in sorted(hist.items())[:12]}}
 
 
-STAGES = {'vert': rd.ShaderStage.Vertex, 'geom': rd.ShaderStage.Geometry, 'frag': rd.ShaderStage.Pixel}
+STAGES = {'vert': rd.ShaderStage.Vertex, 'geom': rd.ShaderStage.Geometry, 'frag': rd.ShaderStage.Pixel,
+          'comp': rd.ShaderStage.Compute}
+
+
+def rw_resources(pipe, refl):
+    """A dispatch's read-write resources: (resource, mip, slice, our name u<slot>, view format)."""
+    out = []
+    for u in pipe.GetReadWriteResources(rd.ShaderStage.Compute):
+        d = getattr(u, 'descriptor', u)
+        rid = getattr(d, 'resource', None) or getattr(d, 'resourceId', None)
+        if rid is None or int(rid) == 0:
+            continue
+        name = None
+        try:
+            name = refl.readWriteResources[u.access.index].name
+        except Exception:
+            pass
+        fmt = d.format.Name() if hasattr(d, 'format') else ''
+        out.append((rid, getattr(d, 'firstMip', 0), getattr(d, 'firstSlice', 0), name, fmt))
+    return tuple(out)
+
+
+def word_compare(ref, ours, cons):
+    """32-bit words that differ, the largest difference between them, and what the dispatch changed."""
+    n = min(len(ref), len(ours)) // 4
+    a = struct.unpack('<%dI' % n, ref[:4 * n])
+    b = struct.unpack('<%dI' % n, ours[:4 * n])
+    c = struct.unpack('<%dI' % n, cons[:4 * n]) if cons is not None else None
+    diff = [abs(x - y) for x, y in zip(a, b) if x != y]
+    return {'unit': '32-bit words', 'pixels': n, 'differing': len(diff), 'max': max(diff or [0]),
+            'covered': sum(1 for x, y in zip(a, c) if x != y) if c is not None else None}
 
 
 def main():
@@ -175,6 +225,14 @@ def main():
         say('replay failed', res)
         return
     texs = {t.resourceId: t for t in ctl.GetTextures()}
+    # Every texture the frame holds (what the engine must create): format, type, size, layers,
+    # mips, samples.
+    shapes = {}
+    for t in texs.values():
+        key = '%s %s %dx%dx%d layers %d mips %d samples %d' % (
+            t.format.Name(), str(t.type).split('.')[-1], t.width, t.height, t.depth, t.arraysize, t.mips, t.msSamp)
+        shapes[key] = shapes.get(key, 0) + 1
+    json.dump(dict(sorted(shapes.items())), open(OUT + '/textures.json', 'w'), indent=1)
     hash_to_id = json.load(open(GL + '/map.json')) if os.path.exists(GL + '/map.json') else {}
     draws = {}  # (stage, module) -> [(eid, targets)]
     info = {}
@@ -198,12 +256,25 @@ def main():
         for a in actions:
             if a.children:
                 walk(a.children)
+            if a.flags & rd.ActionFlags.Dispatch:
+                ctl.SetFrameEvent(a.eventId, False)
+                pipe = ctl.GetPipelineState()
+                sid = pipe.GetShader(rd.ShaderStage.Compute)
+                if int(sid) == 0:
+                    continue
+                refl = pipe.GetShaderReflection(rd.ShaderStage.Compute)
+                if sid not in info:
+                    info[sid] = spirv_info(bytes(refl.rawBytes))
+                draws.setdefault(('comp', sid), []).append((a.eventId, rw_resources(pipe, refl)))
+                continue
             if not a.flags & rd.ActionFlags.Drawcall:
                 continue
             ctl.SetFrameEvent(a.eventId, False)
             pipe = ctl.GetPipelineState()
             outs = None
             for st, stage in STAGES.items():
+                if st == 'comp':
+                    continue
                 sid = pipe.GetShader(stage)
                 if int(sid) == 0:
                     continue
@@ -236,7 +307,13 @@ def main():
         src = open(path).read()
         meta = '%s/%s.json' % (GL, idx)
         samplers = {s['name']: s for s in json.load(open(meta))['samplers']} if os.path.exists(meta) else {}
-        glsl = rebind(src, samplers, binds, push)
+        uav_formats = {}
+        if st == 'comp':
+            for outs in {o for _, o in ds}:
+                for _, _, _, nm, fmt in outs:
+                    if nm and fmt in GLSL_FORMATS:
+                        uav_formats[nm] = GLSL_FORMATS[fmt]
+        glsl = rebind(src, samplers, binds, push, uav_formats)
         open('%s/%s.replay.%s' % (OUT, idx, st), 'w').write(glsl)
         new, err = ctl.BuildTargetShader('main', rd.ShaderEncoding.GLSL, glsl.encode(), rd.ShaderCompileFlags(),
                                          STAGES[st])
@@ -256,6 +333,25 @@ def main():
             if not outs:
                 continue
             last = eids[-1]
+            if st == 'comp':
+                def grab_rw():
+                    ctl.SetFrameEvent(last, True)
+                    return [ctl.GetTextureData(o, rd.Subresource(m, sl, 0)) if o in texs else
+                            ctl.GetBufferData(o, 0, 0) for o, m, sl, _, _ in outs]
+                ref = grab_rw()
+                ctl.ReplaceResource(sid, new)
+                ours = grab_rw()
+                ctl.RemoveReplacement(sid)
+                cons = None
+                if int(cid) != 0:
+                    ctl.ReplaceResource(sid, cid)
+                    cons = grab_rw()
+                    ctl.RemoveReplacement(sid)
+                for k, ((o, m, sl, nm, fmt), r, q) in enumerate(zip(outs, ref, ours)):
+                    c = word_compare(r, q, cons[k] if cons else None)
+                    c.update({'format': fmt or 'buffer', 'name': nm, 'mip': m, 'slice': sl, 'draws': len(eids)})
+                    rec['targets'].append(c)
+                continue
 
             def grab():
                 ctl.SetFrameEvent(last, True)
@@ -284,6 +380,8 @@ def main():
         if int(cid) != 0:
             ctl.FreeTargetResource(cid)
         say(idx, st, json.dumps([(t['format'], t.get('covered'), t['differing'], t['max']) for t in rec['targets']]))
+        # Written after every shader, so a run cut short keeps what it compared.
+        json.dump(results, open(OUT + '/cmp.json', 'w'), indent=1)
     json.dump(results, open(OUT + '/cmp.json', 'w'), indent=1)
     say('done', len(results))
     ctl.Shutdown()

@@ -291,9 +291,11 @@ class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
   /// The builtin a system-value input reads, as `uvec4`.
   String _svInput(int sv) => switch (sv) {
     1 => 'floatBitsToUint(vec4(gl_FragCoord.xyz, 1.0 / gl_FragCoord.w))',
-    6 => 'uvec4(uint(gl_VertexIndex))',
+    // D3D's ids leave out the draw's base vertex and base instance, which
+    // Vulkan's and Metal's include; DXVK subtracts them [LOCAL DXVK shader dumps].
+    6 => 'uvec4(uint(gl_VertexIndex - gl_BaseVertex))',
     7 => 'uvec4(uint(gl_PrimitiveID))',
-    8 => 'uvec4(uint(gl_InstanceIndex))',
+    8 => 'uvec4(uint(gl_InstanceIndex - gl_BaseInstance))',
     9 => 'uvec4(gl_FrontFacing ? 0xffffffffu : 0u)',
     10 => 'uvec4(uint(gl_SampleID))',
     _ => throw DxbcError('system value $sv not supported as an input'),

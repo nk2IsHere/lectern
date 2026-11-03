@@ -16,6 +16,7 @@ class ShadersCommand extends Command<int> {
   ShadersCommand(StringSink out) {
     addSubcommand(_Compile(out));
     addSubcommand(_Find(out));
+    addSubcommand(_Coverage(out));
   }
   @override
   final name = 'shaders';
@@ -293,4 +294,111 @@ List<Map<String, Object?>> samplerMembers(FxShaderBlob blob, GlslShader g) {
         };
       }(),
   ];
+}
+
+/// The opcodes (and texture dimensions) of [p], as names.
+Set<String> _features(DxProgram p) => {
+  for (final ins in p.instructions)
+    if (ins.op == DxOp.dclResource)
+      'texture dim ${ins.control & 0x1f}'
+    else if (!dxOpName(ins.op).startsWith('dcl'))
+      dxOpName(ins.op),
+};
+
+class _Coverage extends Command<int> {
+  _Coverage(this.out) {
+    argParser
+      ..addOption(
+        'min-pixels',
+        defaultsTo: '64',
+        help: 'Covered pixels a check needs to count.',
+      )
+      ..addOption('out', help: 'Where to write coverage.json.');
+  }
+  final StringSink out;
+  @override
+  final name = 'coverage';
+  @override
+  final description =
+      'Which opcodes the oracle checks (rdc_cmp.py cmp.json files) prove: an opcode counts once a shader '
+      'holding it gives the exe\'s pixels on enough covered pixels.';
+  @override
+  String get invocation => 'mcsm shaders coverage <s2 install> <cmp.json>…';
+
+  @override
+  Future<int> run() async {
+    final inst = openInstall(this);
+    final files = argResults!.rest.skip(1).toList();
+    final minPx = int.parse(argResults!['min-pixels'] as String);
+    final all = _distinct(inst);
+    final byId = {for (final d in all.values) d.id: d};
+    final proven = <String, Map<String, Object?>>{};
+    for (final f in files) {
+      for (final r
+          in (jsonDecode(File(f).readAsStringSync()) as List)
+              .cast<Map<String, Object?>>()) {
+        // Earlier checks named _mem shaders by pack index alone.
+        final id =
+            r['id'] as String? ??
+            (r['pack'] == null ? null : 'mem_${r['pack']}');
+        final ts = ((r['targets'] as List?) ?? const [])
+            .cast<Map<String, Object?>>();
+        if (id == null || ts.isEmpty) continue;
+        final covered = ts.fold<int>(
+          0,
+          (a, t) => a + ((t['covered'] as int?) ?? 0),
+        );
+        final diff = ts.fold<int>(0, (a, t) => a + (t['differing'] as int));
+        final worst = ts.fold<int>(
+          0,
+          (a, t) => (t['max'] as int) > a ? t['max'] as int : a,
+        );
+        final prev = proven[id];
+        if (covered >= minPx &&
+            (prev == null || (prev['covered'] as int) < covered)) {
+          proven[id] = {
+            'covered': covered,
+            'differing': diff,
+            'max': worst,
+            'from': f,
+          };
+        }
+      }
+    }
+    final everywhere = <String, int>{};
+    for (final d in all.values) {
+      if (d.stage == FxStage.geometry) continue;
+      for (final o in _features(DxProgram.decode(d.blob.dxbc))) {
+        everywhere[o] = (everywhere[o] ?? 0) + 1;
+      }
+    }
+    final seen = <String, List<String>>{};
+    for (final id in proven.keys) {
+      final d = byId[id];
+      if (d == null) continue;
+      for (final o in _features(DxProgram.decode(d.blob.dxbc))) {
+        (seen[o] ??= []).add(id);
+      }
+    }
+    final missing = everywhere.keys.where((o) => !seen.containsKey(o)).toList()
+      ..sort();
+    final report = {
+      'minPixels': minPx,
+      'proven': proven,
+      'opcodes': {
+        for (final o in everywhere.keys.toList()..sort())
+          o: {'shaders': everywhere[o], 'provenBy': seen[o]?.take(5).toList()},
+      },
+      'unproven': missing,
+    };
+    final path = argResults!['out'] as String? ?? 'coverage.json';
+    File(
+      path,
+    ).writeAsStringSync(const JsonEncoder.withIndent(' ').convert(report));
+    out.writeln(
+      '${proven.length} shaders proven; ${everywhere.length - missing.length} of ${everywhere.length} '
+      'opcodes and texture kinds proven; unproven: ${missing.map((o) => '$o (${everywhere[o]})').join(', ')}',
+    );
+    return 0;
+  }
 }

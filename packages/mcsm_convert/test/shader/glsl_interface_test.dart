@@ -1,0 +1,85 @@
+import 'package:mcsm_convert/mcsm_convert.dart';
+import 'package:test/test.dart';
+
+import 'support.dart';
+
+typedef A = Asm;
+
+void main() {
+  test(
+    'vertex ids leave out the base vertex and instance, as D3D and DXVK do',
+    () {
+      final a = Asm(DxStage.vertex)
+        ..input('SV_InstanceID', 0, sv: 8, type: 1, mask: 1)
+        ..input('SV_VertexID', 1, sv: 6, type: 1, mask: 1)
+        ..input('POSITION', 2, mask: 7)
+        ..output('SV_Position', 0, sv: 1)
+        ..output('TEXCOORD', 1)
+        ..ins(DxOp.dclInputSgv, [
+          A.dst(DxReg.input, [0], 'x'),
+          [8],
+        ])
+        ..ins(DxOp.dclInputSgv, [
+          A.dst(DxReg.input, [1], 'x'),
+          [6],
+        ])
+        ..ins(DxOp.dclInput, [
+          A.dst(DxReg.input, [2], 'xyz'),
+        ])
+        ..ins(DxOp.dclOutputSiv, [
+          A.o(0),
+          [1],
+        ])
+        ..dclOutput(1)
+        ..dclTemps(1)
+        ..ins(DxOp.iadd, [A.r(0, 'x'), A.v(0), A.v(1)])
+        ..ins(DxOp.mov, [A.o(0), A.v(2, 'xyzz')])
+        ..ins(DxOp.mov, [A.o(1), A.rs(0, 'xxxx')])
+        ..ins(DxOp.ret, []);
+      final g = translateAndCompile(a);
+      expect(
+        g.source,
+        contains('v0 = uvec4(uint(gl_InstanceIndex - gl_BaseInstance));'),
+      );
+      expect(
+        g.source,
+        contains('v1 = uvec4(uint(gl_VertexIndex - gl_BaseVertex));'),
+      );
+      // The only attribute is numbered 0 (impellerc reflects 0..n-1).
+      expect(g.source, contains('layout(location = 0) in vec3 vsi2;'));
+      expect(g.vertexInputs.single.register, 2);
+      expect(g.source, contains('gl_Position = uintBitsToFloat(o0);'));
+      expect(g.source, contains('layout(location = 1) out vec4 vso1;'));
+    },
+  );
+
+  test('pixel inputs keep their interpolation and SV_Position.w is 1/w', () {
+    final a = Asm(DxStage.pixel)
+      ..input('TEXCOORD', 0)
+      ..input('COLOR', 1, type: 1)
+      ..input('SV_Position', 2, sv: 1)
+      ..output('SV_Target', 0)
+      ..dclInputPs(0, 'xyzw', 4)
+      ..dclInputPs(1, 'xyzw', 1)
+      ..ins(DxOp.dclInputPsSiv, [
+        A.dst(DxReg.input, [2], 'xyzw'),
+        [1],
+      ], ctrl: 4)
+      ..dclOutput(0)
+      ..dclTemps(1)
+      ..ins(DxOp.add, [A.o(0), A.v(0), A.v(2)])
+      ..ins(DxOp.ret, []);
+    final g = translateAndCompile(a);
+    expect(
+      g.source,
+      contains('layout(location = 0) noperspective in vec4 psi0;'),
+    );
+    expect(g.source, contains('layout(location = 1) flat in uvec4 psi1;'));
+    expect(
+      g.source,
+      contains(
+        'v2 = floatBitsToUint(vec4(gl_FragCoord.xyz, 1.0 / gl_FragCoord.w));',
+      ),
+    );
+  });
+}

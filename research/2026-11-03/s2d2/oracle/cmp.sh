@@ -58,7 +58,7 @@ list)
   ws "cd $WSA && rm -rf lst && f=\$(ls -t rdc/*.rdc | head -1) && HOME=$WSA/home DISPLAY=:90 RDC_IN=\$f RDC_GLSL=glsl RDC_OUT=lst RDC_LIST=1 \
     timeout 2400 $WC/renderdoc/renderdoc_1.46/bin/qrenderdoc --python $WSA/rdc_cmp.py > qrd.log 2>&1; tail -1 lst/log.txt"
   mkdir -p "$OUT${RDC_TAG:+-$RDC_TAG}"
-  scp -q "$WH:$WSA/lst/list.txt" "$OUT${RDC_TAG:+-$RDC_TAG}/list.txt"
+  scp -q "$WH:$WSA/lst/list.txt" "$WH:$WSA/lst/textures.json" "$OUT${RDC_TAG:+-$RDC_TAG}/"
   ;;
 find)
   dart run tools/mcsm/bin/mcsm.dart shaders find "$DATA/../s2" "$OUT${RDC_TAG:+-$RDC_TAG}/list.txt" --out="$1"; shift
@@ -91,7 +91,7 @@ replay)
   scp -q "$G"/* "$WH:$WSA/glsl/"
   scp -q $S/rdc_cmp.py "$WH:$WSA/"
   ws "cd $WSA && f=\$(ls -t rdc/*.rdc | head -1) && HOME=$WSA/home DISPLAY=:90 RDC_IN=\$f RDC_GLSL=glsl RDC_OUT=cmp RDC_ONLY=${RDC_ONLY:-} \
-    timeout 2400 $WC/renderdoc/renderdoc_1.46/bin/qrenderdoc --python $WSA/rdc_cmp.py > qrd.log 2>&1; tail -3 cmp/log.txt"
+    timeout 7200 $WC/renderdoc/renderdoc_1.46/bin/qrenderdoc --python $WSA/rdc_cmp.py > qrd.log 2>&1; tail -3 cmp/log.txt"
   O=$OUT${RDC_TAG:+-$RDC_TAG}
   rm -rf "$O" && mkdir -p "$O"
   scp -q -r "$WH:$WSA/cmp/." "$O/"
