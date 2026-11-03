@@ -49,10 +49,64 @@ Tools: `research/2026-11-03/s2d1/` (`dxbc_disasm.py`, `probe_s2.py`).
 ## Local lights: the light grid [LOCAL dxbc_disasm.py, ps 3823]
 
 - `CS_LightClustering` fills sLightGrid, a uint 3D texture of 32 × 32-pixel tiles and depth slices: slice = clamp(log(viewZ) · a + b, 0, 16) with (a, b) from the light-env depth-parameter buffer.
-- A tile's texel is a four-word bit mask, ANDed with BufferLightEnv row 24 (the enabled lights); the shader walks the set bits (`firstbit_lo`).
-- Each light's record is in BufferLightEnvData_High (768 rows): position and an f16 radius (negative for spot lights) at row i, direction and cone at row 128 + i, colour as three bytes, squared, and f16 falloff terms at row 256 + i, shadow and gobo data at rows 384 +.
-- A light inside its radius adds `colour² · falloff · wrap(N·L)`, times its shadow from the moment array and its gobo when flagged (bit 256 of row 384 + i).
+- A tile's texel is a four-word bit mask of light slots, ANDed with BufferLightEnv's sLightEnvValidLightMask; the shader walks the set bits (`firstbit_lo`) and reads each slot's record from BufferLightEnvData (below).
+- A light inside its radius adds `colour² · falloff · wrap(N·L)`, times its shadow from the moment array and its gobo when flagged.
 - The treasure room has 83 EnvLights: 65 point (type 0), 11 spot (1), 2 directional (2), 4 of type 3 (the ambient fills, such as `light_ENV_A_Fill`, colour (0.26, 0.70, 0.89)) and 1 of type 4. [ORACLE2 ep201 Treasure Room Intro]
+
+## The light block [EXE2 0x1407bdea0, 0x1407bd6b0, 0x140467be0, 0x1404690e0, 0x140466a20] [ORACLE2 ep201 Treasure Room Intro, cs_Enter_1 3.533 s]
+
+- An EnvLight keeps its state in a block at light +0x50, which the frame's records copy; offsets here are the block's.
+- +0x00 Type, +0x04 Mobility, +0x08 Shadow Type, +0x10 LOD Behavior, +0x20 the world rotation (quaternion), +0x30 the world position, +0x48 Color (RGBA as stored), +0x58 Intensity, +0x5c Intensity Dimmer, +0x60 Intensity Diffuse, +0x64 Intensity Specular, +0x68 NPR Banding, +0x6c–0x74 NPR Band Thresholds, +0x78 Wrap, +0x7c Radius, +0x80 Opacity, +0x84 Distance Falloff, +0x88 / +0x8c the inner / outer spot angle (radians, clamped to 0.1°–179° by the setters), +0x94 Shadow Modulated Intensity, +0x98 Shadow Near Clip, +0x9c Shadow Depth Bias, +0xa0 Priority, +0xa4 Groups, +0xa8 flags (bit 0 Enabled, bit 1 the agent's Runtime: Visible, bit 2 Enabled Group, bits 16–18 LOD Active), +0xac HBAO Participation Type, +0xb4 Enlighten Intensity.
+- The field names come from the key values the treasure room's buffers show (wrap 0.25 as 1/(1 + w) = 0.8, the thresholds 0.1, 0.3, 0.6 as bytes, the 179° clamp of `light_SKY_horizonSpot`'s 180° outer angle).
+- A light's direction is its rotation applied to (0, 0, 1), as t = 2 (q × v), v + w·t + q × t in float [EXE2 0x14038ca50], then normalised: the squared length summed y² + x², + z², the vector kept as it is below 1e-20.
+- A light is active at quality level q when: flags & 7 is 7; a point or spot light's radius is above 1e-6; it has light (|Intensity| > 0, Dimmer > 0, luminance (0.3 R + 0.59 G) + 0.11 B of the stored colour > 0) or counts as shadowed; its LOD Active bit 16 + q is clear or its LOD Behavior is not 0; and, where Static lights are left out, it is not Static and not (LOD bit set with LOD Behavior 1).
+- It counts as shadowed when its Shadow Type is 3 and it is not Static, or (for the frame list) bit 1 of its internal data's flags for level q is set.
+
+## The frame's light list [EXE2 0x1403d6960, 0x1403db010, 0x1403d9110, 0x1403d8150, 0x1403d6fc0, 0x1403d71d0] [ORACLE2 ep201 Treasure Room Intro, cs_Enter_1 3.533 s]
+
+- Each frame the scene's point and spot lights are walked from three lists, Static, Stationary, Moveable, each in the scene's order; the Static list is skipped when the frame's flag (its sixth argument +0x62, set in the oracle's frames) is set, and Static lights are then not active either.
+- A light enters the list when it is active and its bounding sphere (position, radius) reaches inside a render view's frustum: for every one of the view's six planes `(y·ny + x·nx) + z·nz + d ≥ −radius`, in float.
+- The list is sorted with the exe's `std::sort` (MSVC: insertion sort up to 32 lights, else quicksort around a median of three or Tukey's ninther above 40, heap sort after 1.5 log₂ n levels), larger keys first; equal keys keep the scene's order below 33 lights.
+- The key is (clamp(Priority + 0x7ff, 0, 0xfff) | 0x8000 when not Static) << 16 | min(trunc(luminance × (Dimmer × Intensity) × 255), 65535), the luminance of the stored colour as above. [EXE2 0x140467be0]
+- In the High mode (BufferLightEnvData_High, light-env mode 0, also modes 2 and 3) a light's slot is its place in the sorted list and the list holds at most 128 lights; in the Medium mode spots take slots 0–31 and points 32–63 and the rest are dropped; lights past the capacity are logged and dropped.
+- The treasure room's frame lists eight of its 76 point and spot lights, in this order: `light_CLD_Soluna`, `light_ENV_S_SunStrike01`, `light_ENV_S_SunStrike02`, `light_SKY_horizonSpot`, `light_ENV_P_propLight02`–`04`, `light_SKY_Soluna`; Static lights are left out, the lamps, rock fills and `light_ENV_S_MountainFill` by their LOD Active bit 16 (0x70000), and the rest of the room's fills by the frustum. [LOCAL s2_light_check.dart]
+- Per light-env view and light group g < 8, two 128-bit masks of slots are kept: every listed light whose Groups has bit g, and those of them that are not Static; a Stationary light marks the view its node maps to (0x1403d3430), a light whose view index is out of range every view. The treasure room has one light-env view.
+
+## Light groups [EXE2 0x1403d67b0, 0x1403d4800]
+
+- A scene has 20 light groups (bits of `EnvLight - Groups`); groups 0–7 have key lights and slot masks, all 20 have ambient light, fog and an Enlighten intensity.
+- Each group takes the highest-priority enabled EnvLightGroup covering it (the first among equal priorities), whose Enlighten Intensity is the group's, and likewise the highest-priority Environment agent that is enabled and enabled at the quality level (`Env - Enabled`, bit 0; `Env - Enabled on High` / `Medium` / `Low`, bits 16–18), whose fog is the group's.
+- A group's key light is, per light-env view, the first active directional light in the scene's order whose Groups has the group's bit (Static ones included).
+- A group's ambient light is a set of four RGBA spherical-harmonic coefficients (band 0, then y, z, x): each active type 3 light adds colour^2.2 × Intensity (powf with 2.2f; alpha × Intensity) to band 0 of each of its groups; a type 4 light adds a lobe toward −direction: band 0 += c · 4/17 · (1 + wrap/2), each band-1 coefficient += c · 12/17 · (2/3 − wrap/6) · d (constants 0x3e70f0f0, 0x3f34b4b4, 0x3f2aaaab, 0x3e2aaaac). [EXE2 0x1407d4de0]
+- Each draw binds one group's buffers (by its tile word): in the treasure room the interior draws use group 0, the sky dome group 2, the glass group 1 and the clouds group 7; `obj_skydomeSoluna`'s tile word 0x18 reads as group 16 with view 0 (its ambient is white, as `light_AMB_0` in group 16 would give). [ORACLE2 ep201 Treasure Room Intro] [INF]
+
+## BufferLightEnv [EXE2 0x1407bd6b0, 0x1403d5c3c] [LOCAL s2_light_check.dart]
+
+- Per group the frame writes a base BufferLightEnv (no key light, no mask) and then, per light-env view, two: variant 1 with the slot mask of all listed lights in the group and bit 7 set in the tile word, variant 2 with the mask of those not Static; both carry the group's key light. The treasure room's interior draws use variant 1, its sky, glass and clouds variant 2.
+- Key light (when the group has one whose flags & 7 is 7): sLightEnvKeyColor = Color^2.2 (powf); Diffuse / Specular Intensity = (Intensity × Dimmer) × Diffuse / Specular; sLightEnvKeyWrap = (a, a × Wrap) with a = 1/(Wrap + 1); Opacity = clamp(Opacity × Dimmer, 0, 1); Direction = −direction; Shadow Modulated Intensity = 10 × (2 in modes 2 and 3) Shadow Modulated Intensity when shadowed (Shadow Type 3, not Static), else 0; NPR Band Thresholds as stored, NPR Banding clamped to [0, 1].
+- With the key light's shadow cascades (when it casts a shadow): per cascade j three rows of its 4 × 4 matrix (columns 0–2) at sLightEnvKeyShadowMatrices[3j…], its viewport as (scale, scale, offset x, offset y), its moment-array layer at 6j in sLightEnvKeyShadowArrayIndices (with bit 31 set); fade scale 1/(f − 0.9 f) and bias −(scale × 0.9 f) with f the fade distance over a camera distance, the range likewise; sKeyLightHBAOParam = 1 when the HBAO Participation Type is 1.
+- Without cascades the matrices and the fade are zero and sKeyLightHBAOParam is 1 unless the HBAO Participation Type is 2; without a key light the key members, matrices and HBAO parameter are zero.
+- The treasure room's key light (`light_ENV_D_KEY`, Shadow Type 2) has four cascades at identity, viewports (1, 1, 0, 0), layers 0–3 and no range (the scene's `LightEnv Shadow Max Distance` is 0), so its fade scale is +∞ and its bias the positive quiet NaN. [ORACLE2 ep201 Treasure Room Intro]
+- Fog, when the group's Environment has `Env - Fog Enabled` (bit 1): Fog Color^2.2; Start Distance as stored; Min Opacity = clamp(1 − Max Opacity, 0, 1); Height Falloff = 0.01 × Fog Height Falloff; Density = 2^clamp(−(camera y − Fog Height) × that falloff, −110, 110) (powf) × (0.01 × Fog Density). Without fog: zeros, Min Opacity 1, Height Falloff 1e-4.
+- sLightEnvEnlightenIntensity is the group's EnvLightGroup Enlighten Intensity (1 without one); sLightGroupTileIndices' first scalar is (((view + 1) × 8) & 0x78 | group | 0x80 for variant 1) × (1/255) as float (the base buffer uses view 0's value without bit 7); sLightEnvValidLightMask the variant's slot mask; sLightEnvCount the list's length; sLightEnvGridDepthSliceCount 16 and GridLog2TileSize 5 (globals).
+- Scalars the fill does not write keep the upload buffer's earlier bytes: the tile word's last three; without a key light the modulated intensity, fade and range and the cascade viewports; with a key light but no cascades the range and viewports.
+- BufferLightCin is bound by none of the treasure room's draws. [ORACLE2 ep201 Treasure Room Intro]
+
+## BufferLightAmbient [EXE2 0x1407bde20]
+
+- sLightAmbientSHR, SHG and SHB are the group's ambient coefficients for one channel each, in the order band 0, x, y, z.
+- The treasure room's interior (group 0) has only `light_ENV_A_Fill`: (0.2588, 0.702, 0.894)^2.2 × 0.09 in band 0. [ORACLE2 ep201 Treasure Room Intro]
+
+## BufferLightEnvData [EXE2 0x1407bdea0, 0x1407bed80, 0x1408fe420, 0x1407becb0] [LOCAL s2_light_check.dart]
+
+- Halves are converted by the exe's routine (DirectXMath's): round to nearest even, above 65504 to infinity, NaN to 0x7fff, and denormals by a shift whose count the CPU takes modulo 32.
+- Row i (position): the world position, and in w the half 1/Radius (negative for a spot in the High mode) and, above it, the half Distance Falloff.
+- Row 128 + i (direction, spots only; a point light's row keeps earlier bytes): the normalised direction, and in w the half cos(outer/2) (cosf; cos(inner/2) − 1e-6 if that is smaller) and above it the half 1/(cos(inner/2) − that).
+- Row 256 + i (colour): x = bytes trunc(clamp(Color^1.1 × 255)) for R, G, B (powf with 1.1f) and Opacity × Dimmer above; y = the NPR thresholds and NPR Banding as bytes; z = halves (Intensity × Dimmer) × Diffuse and × Specular; w = halves a and a × Wrap with a = 1/(Wrap + 1). The shader squares the colour bytes, so a byte holds √(colour^2.2).
+- Row 384 + i (shadow placement): x = the shadow viewport's scale as two u16 (trunc(clamp(s) × 65535)), y = its offset x, y as u16; z = the moment-array layer (0xff none) and the gobo layer above it (0xff none); w = the stationary shadow layer (internal data's mShadowLayer for level q, Stationary lights; 0xff otherwise), bit 8 the HBAO flag (HBAO Participation Type 1 for a shadowed light, not 2 otherwise) and above it the half of the modulated shadow intensity (as BufferLightEnv's).
+- Rows 512 + 2i and + 2i + 1 (shadow matrices, only for a shadowed or gobo light), halves in pairs: a spot's 4 × 4 matrix by columns (0 and 1, then 2 and 3); a point light's depth column of its four tetrahedral faces (faces 0 and 1, then 2 and 3).
+- The treasure room's spot matrices are the light's axes with 0.5 · cot(outer/2), 0.5 offsets, depth from max(Shadow Near Clip, 0.2) to the radius, relative to the light; its point lights' faces are the axis 27.37° off the horizontal turned about the vertical by 0, π, −π/2 and π/2 with float sine and cosine (cos(π/2) leaves the halves' subnormal −2⁻²⁴ residues). The exe builds both through its camera code (0x1407d74a0, 0x14052d550), not traced. [INF]
+- Checked against the treasure room's frame (eids 2301–2514, seven draws over groups 0, 1, 2 and 7): every member of BufferLightEnv and BufferLightAmbient, and every row of the eight records, bit for bit, apart from `light_SKY_horizonSpot`'s direction, where the exe's float world rotation leaves z = −1.19e-7 and the session's (composed in double, from a local quaternion one ulp off the scene's 0x3f3504f4) gives 0. [LOCAL s2_light_check.dart]
 
 ## Glow output [LOCAL dxbc_disasm.py, ps 1581] [ORACLE2 ep201 Treasure Room Intro]
 
