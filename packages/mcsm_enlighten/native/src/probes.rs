@@ -29,7 +29,11 @@ impl ShTable {
         if b.len() < 4096 {
             return None;
         }
-        Some(ShTable(std::array::from_fn(|i| std::array::from_fn(|c| f32::from_le_bytes(b[16 * i + 4 * c..16 * i + 4 * c + 4].try_into().unwrap())))))
+        Some(ShTable(std::array::from_fn(|i| {
+            std::array::from_fn(|c| {
+                f32::from_le_bytes(b[16 * i + 4 * c..16 * i + 4 * c + 4].try_into().unwrap())
+            })
+        })))
     }
 
     pub fn from_exe(exe: &[u8]) -> Option<ShTable> {
@@ -39,7 +43,10 @@ impl ShTable {
 
 /// The probe set's input list: per input workspace (GESH's GUID list,
 /// +0x10 + 16·N) the matching input lighting buffer, as 0x140b18150.
-pub fn probe_input_list<'a>(core: &RadProbeSetCore, buffers: &[&'a crate::solve::InputLighting]) -> Vec<Option<&'a [[f32; 4]]>> {
+pub fn probe_input_list<'a>(
+    core: &RadProbeSetCore,
+    buffers: &[&'a crate::solve::InputLighting],
+) -> Vec<Option<&'a [[f32; 4]]>> {
     let g = core.gesh();
     let n = u32_at(g, 8) as usize;
     let m = u32_at(g, 12) as usize;
@@ -48,14 +55,23 @@ pub fn probe_input_list<'a>(core: &RadProbeSetCore, buffers: &[&'a crate::solve:
             let o = 0x10 + 16 * n + 16 * j;
             let guid = (crate::enl::u64_at(g, o), crate::enl::u64_at(g, o + 8));
             let count = u32_at(g, 0x10 + 16 * n + 16 * m + 4 * j) as usize;
-            buffers.iter().find(|b| b.guid == guid).filter(|b| b.entries.len() == count + 1).map(|b| b.entries.as_slice())
+            buffers
+                .iter()
+                .find(|b| b.guid == guid)
+                .filter(|b| b.entries.len() == count + 1)
+                .map(|b| b.entries.as_slice())
         })
         .collect()
 }
 
 /// Solves the probe set into `out` (probes_output × 12 floats: the R, G and
 /// B channels' four L1 coefficients).
-pub fn solve_probes(core: &RadProbeSetCore, inputs: &[Option<&[[f32; 4]]>], sh: &ShTable, out: &mut [f32]) {
+pub fn solve_probes(
+    core: &RadProbeSetCore,
+    inputs: &[Option<&[[f32; 4]]>],
+    sh: &ShTable,
+    out: &mut [f32],
+) {
     let g = core.gesh();
     let n = u32_at(g, 8) as usize;
     let mut gather: Vec<[f32; 4]> = Vec::new();
@@ -80,7 +96,10 @@ pub fn solve_probes(core: &RadProbeSetCore, inputs: &[Option<&[[f32; 4]]>], sh: 
             if let Some(e) = inp {
                 for kk in k..k + cnt {
                     let w = u16_at(g, base + 2 * kk) as f32 * GATHER_SCALE;
-                    let v = e.get(u32_at(g, idx + 4 * kk) as usize).copied().unwrap_or([0.0; 4]);
+                    let v = e
+                        .get(u32_at(g, idx + 4 * kk) as usize)
+                        .copied()
+                        .unwrap_or([0.0; 4]);
                     gather[kk] = [w * v[0], w * v[1], w * v[2], w * v[3]];
                 }
             }

@@ -10,13 +10,13 @@
 
 #![allow(clippy::needless_range_loop)] // the exe's lane-by-lane order reads clearer with indices
 
-pub mod enl;
-pub mod sse;
-pub mod solve;
-pub mod testdata;
 pub mod bounce;
-pub mod input;
-pub mod scene;
+pub mod enl;
 pub mod ffi;
+pub mod input;
 pub mod probes;
+pub mod scene;
+pub mod solve;
+pub mod sse;
+pub mod testdata;
 pub mod vis;

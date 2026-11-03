@@ -44,19 +44,37 @@ pub struct EnlScene {
 /// # Safety
 /// `enl` points to `enl_len` readable bytes, `dirs` to 4096.
 #[no_mangle]
-pub unsafe extern "C" fn mcsm_enl_scene_new(enl: *const u8, enl_len: usize, dirs: *const u8, threads: u32) -> *mut EnlScene {
+pub unsafe extern "C" fn mcsm_enl_scene_new(
+    enl: *const u8,
+    enl_len: usize,
+    dirs: *const u8,
+    threads: u32,
+) -> *mut EnlScene {
     if enl.is_null() || dirs.is_null() {
         return std::ptr::null_mut();
     }
     // SAFETY: the caller guarantees the lengths.
-    let (enl, dirs) = unsafe { (std::slice::from_raw_parts(enl, enl_len), std::slice::from_raw_parts(dirs, 4096)) };
+    let (enl, dirs) = unsafe {
+        (
+            std::slice::from_raw_parts(enl, enl_len),
+            std::slice::from_raw_parts(dirs, 4096),
+        )
+    };
     let (Ok(data), Some(dirs)) = (EnlightenData::parse(enl), DirTable::from_bytes(dirs)) else {
         return std::ptr::null_mut();
     };
     // Defaults as RenderEnlightenSystem's constructor leaves them (the
     // oracle's buffers): albedo 0xba per channel with alpha 0xff, emissive 0.
-    let albedo = data.systems.iter().map(|s| [0xba, 0xba, 0xba, 0xff].repeat(s.iw.clusters())).collect();
-    let emissive = data.systems.iter().map(|s| vec![0u8; 8 * s.iw.clusters()]).collect();
+    let albedo = data
+        .systems
+        .iter()
+        .map(|s| [0xba, 0xba, 0xba, 0xff].repeat(s.iw.clusters()))
+        .collect();
+    let emissive = data
+        .systems
+        .iter()
+        .map(|s| vec![0u8; 8 * s.iw.clusters()])
+        .collect();
     let n = data.systems.len();
     Box::into_raw(Box::new(EnlScene {
         scene: Scene::with_threads(data, dirs, threads as usize),
@@ -110,9 +128,23 @@ pub unsafe extern "C" fn mcsm_enl_system_info(s: *const EnlScene, i: u32, out: *
 /// # Safety
 /// `s` is a live scene; `lights` points to `n` readable `EnlLight`.
 #[no_mangle]
-pub unsafe extern "C" fn mcsm_enl_set_lights(s: *mut EnlScene, i: u32, lights: *const EnlLight, n: u32) {
+pub unsafe extern "C" fn mcsm_enl_set_lights(
+    s: *mut EnlScene,
+    i: u32,
+    lights: *const EnlLight,
+    n: u32,
+) {
     // SAFETY: live scene, n readable lights.
-    let (s, ls) = unsafe { (&mut *s, if n == 0 { &[][..] } else { std::slice::from_raw_parts(lights, n as usize) }) };
+    let (s, ls) = unsafe {
+        (
+            &mut *s,
+            if n == 0 {
+                &[][..]
+            } else {
+                std::slice::from_raw_parts(lights, n as usize)
+            },
+        )
+    };
     let i = i as usize;
     if i >= s.lights.len() {
         return;
@@ -132,8 +164,18 @@ pub unsafe extern "C" fn mcsm_enl_set_lights(s: *mut EnlScene, i: u32, lights: *
                 inner: l.inner,
                 falloff: falloff_table(l.falloff_exponent),
             },
-            1 => Light::Point { pos: p, colour: l.colour, r0: l.r0, radius: l.radius, falloff: falloff_table(l.falloff_exponent) },
-            2 => Light::Directional { dir: p, colour: l.colour, per_cluster_vis: true },
+            1 => Light::Point {
+                pos: p,
+                colour: l.colour,
+                r0: l.r0,
+                radius: l.radius,
+                falloff: falloff_table(l.falloff_exponent),
+            },
+            2 => Light::Directional {
+                dir: p,
+                colour: l.colour,
+                per_cluster_vis: true,
+            },
             _ => continue,
         };
         s.lights[i].push(light);
@@ -148,13 +190,25 @@ pub unsafe extern "C" fn mcsm_enl_set_lights(s: *mut EnlScene, i: u32, lights: *
 /// `s` is a live scene; `albedo` has 4 and `emissive` 8 readable bytes per
 /// cluster.
 #[no_mangle]
-pub unsafe extern "C" fn mcsm_enl_set_materials(s: *mut EnlScene, i: u32, albedo: *const u8, emissive: *const u8) {
+pub unsafe extern "C" fn mcsm_enl_set_materials(
+    s: *mut EnlScene,
+    i: u32,
+    albedo: *const u8,
+    emissive: *const u8,
+) {
     // SAFETY: live scene.
     let s = unsafe { &mut *s };
-    let Some(sys) = s.scene.data.systems.get(i as usize) else { return };
+    let Some(sys) = s.scene.data.systems.get(i as usize) else {
+        return;
+    };
     let c = sys.iw.clusters();
     // SAFETY: the caller guarantees the lengths.
-    let (a, e) = unsafe { (std::slice::from_raw_parts(albedo, 4 * c), std::slice::from_raw_parts(emissive, 8 * c)) };
+    let (a, e) = unsafe {
+        (
+            std::slice::from_raw_parts(albedo, 4 * c),
+            std::slice::from_raw_parts(emissive, 8 * c),
+        )
+    };
     s.albedo[i as usize].copy_from_slice(a);
     s.emissive[i as usize].copy_from_slice(e);
 }
@@ -174,7 +228,13 @@ pub unsafe extern "C" fn mcsm_enl_frame(s: *mut EnlScene) {
         for (j, l) in s.lights[i].iter().enumerate() {
             if let (true, Light::Directional { dir, .. }) = (s.shadowed[i][j], l) {
                 s.vis[i][j].resize(c, 0);
-                crate::vis::directional_visibility(&sys.vis, c, *dir, &mut s.vis_cache[i], &mut s.vis[i][j]);
+                crate::vis::directional_visibility(
+                    &sys.vis,
+                    c,
+                    *dir,
+                    &mut s.vis_cache[i],
+                    &mut s.vis[i][j],
+                );
             }
         }
     }
@@ -183,9 +243,19 @@ pub unsafe extern "C" fn mcsm_enl_frame(s: *mut EnlScene) {
             lights: s.lights[i]
                 .iter()
                 .enumerate()
-                .map(|(j, l)| LitLight { light: l, vis: if s.shadowed[i][j] { Some(s.vis[i][j].as_slice()) } else { None } })
+                .map(|(j, l)| LitLight {
+                    light: l,
+                    vis: if s.shadowed[i][j] {
+                        Some(s.vis[i][j].as_slice())
+                    } else {
+                        None
+                    },
+                })
                 .collect(),
-            materials: Materials { albedo: &s.albedo[i], emissive: &s.emissive[i] },
+            materials: Materials {
+                albedo: &s.albedo[i],
+                emissive: &s.emissive[i],
+            },
         })
         .collect();
     s.scene.frame(&frames);
@@ -200,7 +270,10 @@ pub unsafe extern "C" fn mcsm_enl_frame(s: *mut EnlScene) {
 pub unsafe extern "C" fn mcsm_enl_output(s: *const EnlScene, i: u32) -> *const u8 {
     // SAFETY: live scene.
     let s = unsafe { &*s };
-    s.scene.state.get(i as usize).map_or(std::ptr::null(), |st| st.output.as_ptr())
+    s.scene
+        .state
+        .get(i as usize)
+        .map_or(std::ptr::null(), |st| st.output.as_ptr())
 }
 
 /// Copies Minecraft2.exe's direction table (4096 bytes) out of the exe's
@@ -209,9 +282,18 @@ pub unsafe extern "C" fn mcsm_enl_output(s: *const EnlScene, i: u32) -> *const u
 /// # Safety
 /// `exe` points to `len` readable bytes, `out` to 4096 writable.
 #[no_mangle]
-pub unsafe extern "C" fn mcsm_enl_dir_table_from_exe(exe: *const u8, len: usize, out: *mut u8) -> bool {
+pub unsafe extern "C" fn mcsm_enl_dir_table_from_exe(
+    exe: *const u8,
+    len: usize,
+    out: *mut u8,
+) -> bool {
     // SAFETY: the caller guarantees the lengths.
-    let (exe, out) = unsafe { (std::slice::from_raw_parts(exe, len), std::slice::from_raw_parts_mut(out, 4096)) };
+    let (exe, out) = unsafe {
+        (
+            std::slice::from_raw_parts(exe, len),
+            std::slice::from_raw_parts_mut(out, 4096),
+        )
+    };
     match crate::solve::pe_bytes(exe, DirTable::EXE_VA, 4096) {
         Some(b) => {
             out.copy_from_slice(b);

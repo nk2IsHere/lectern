@@ -43,7 +43,9 @@ pub fn ilb_from_dump(b: &[u8]) -> crate::solve::InputLighting {
     let guid = (crate::enl::u64_at(b, 0), crate::enl::u64_at(b, 8));
     let entries = b[0x20..]
         .chunks_exact(16)
-        .map(|c| std::array::from_fn(|i| f32::from_le_bytes(c[4 * i..4 * i + 4].try_into().unwrap())))
+        .map(|c| {
+            std::array::from_fn(|i| f32::from_le_bytes(c[4 * i..4 * i + 4].try_into().unwrap()))
+        })
         .collect();
     crate::solve::InputLighting { guid, entries }
 }

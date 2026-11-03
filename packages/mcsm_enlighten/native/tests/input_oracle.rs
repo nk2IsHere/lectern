@@ -3,11 +3,17 @@
 //! (adv_rivalTown; run A as loaded, B the sun's Enlighten Intensity 1 → 0.5,
 //! C a Moveable point light added, D a Moveable spot light added).
 use mcsm_enlighten::enl::EnlightenData;
-use mcsm_enlighten::input::{direct_input_lighting, falloff_table, input_lighting, Light, LitLight, Materials};
+use mcsm_enlighten::input::{
+    direct_input_lighting, falloff_table, input_lighting, Light, LitLight, Materials,
+};
 use mcsm_enlighten::testdata::{enl, oracle};
 
 fn floats(b: &[u8]) -> Vec<[f32; 4]> {
-    b.chunks_exact(16).map(|c| std::array::from_fn(|i| f32::from_le_bytes(c[4 * i..4 * i + 4].try_into().unwrap()))).collect()
+    b.chunks_exact(16)
+        .map(|c| {
+            std::array::from_fn(|i| f32::from_le_bytes(c[4 * i..4 * i + 4].try_into().unwrap()))
+        })
+        .collect()
 }
 
 /// (max abs difference of RGB, the largest RGB value)
@@ -25,29 +31,62 @@ fn rgb_diff(a: &[[f32; 4]], b: &[[f32; 4]]) -> (f32, f32) {
 
 #[test]
 fn rivaltown_input_lighting_matches_oracle() {
-    let Some(f) = enl("adv_rivalTown") else { return };
-    let Some(_) = oracle("C", "light_f2_0_0.bin") else { return };
+    let Some(f) = enl("adv_rivalTown") else {
+        return;
+    };
+    let Some(_) = oracle("C", "light_f2_0_0.bin") else {
+        return;
+    };
     let e = EnlightenData::parse(&f).unwrap();
-    for (run, fr) in [("A", 2), ("B", 2), ("B", 3), ("B", 4), ("B", 6), ("B", 7), ("B", 8), ("C", 2), ("D", 2)] {
+    for (run, fr) in [
+        ("A", 2),
+        ("B", 2),
+        ("B", 3),
+        ("B", 4),
+        ("B", 6),
+        ("B", 7),
+        ("B", 8),
+        ("C", 2),
+        ("D", 2),
+    ] {
         for (k, s) in e.systems.iter().enumerate() {
             let mut lights = Vec::new();
             let mut vis = Vec::new();
             for l in 0.. {
-                let Some(b) = oracle(run, &format!("light_f{fr}_{k}_{l}.bin")) else { break };
+                let Some(b) = oracle(run, &format!("light_f{fr}_{k}_{l}.bin")) else {
+                    break;
+                };
                 // the light's falloff table as dumped (0x60-byte dumps), else
                 // the default exponent 2
                 let fall = oracle(run, &format!("fall_f{fr}_{k}_{l}.bin")).map(|t| {
-                    let t: [f32; 16] = std::array::from_fn(|i| f32::from_le_bytes(t[4 * i..4 * i + 4].try_into().unwrap()));
+                    let t: [f32; 16] = std::array::from_fn(|i| {
+                        f32::from_le_bytes(t[4 * i..4 * i + 4].try_into().unwrap())
+                    });
                     let ours = falloff_table(2.0);
                     for i in 0..16 {
-                        assert!((t[i] - ours[i]).abs() <= 1e-6, "falloff entry {i}: exe {} ours {}", t[i], ours[i]);
+                        assert!(
+                            (t[i] - ours[i]).abs() <= 1e-6,
+                            "falloff entry {i}: exe {} ours {}",
+                            t[i],
+                            ours[i]
+                        );
                     }
                     t
                 });
-                lights.push(Light::from_sdk(&b, Some(fall.unwrap_or(falloff_table(2.0)))).expect("light type"));
+                lights.push(
+                    Light::from_sdk(&b, Some(fall.unwrap_or(falloff_table(2.0))))
+                        .expect("light type"),
+                );
                 vis.push(oracle(run, &format!("vis_f{fr}_{k}_{l}.bin")));
             }
-            let lit: Vec<LitLight> = lights.iter().zip(&vis).map(|(l, v)| LitLight { light: l, vis: v.as_deref() }).collect();
+            let lit: Vec<LitLight> = lights
+                .iter()
+                .zip(&vis)
+                .map(|(l, v)| LitLight {
+                    light: l,
+                    vis: v.as_deref(),
+                })
+                .collect();
             let c = s.iw.clusters();
             let mut inc = vec![[0f32; 4]; c];
             direct_input_lighting(&s.iw, &lit, &mut inc);
@@ -63,8 +102,19 @@ fn rivaltown_input_lighting_matches_oracle() {
                 continue;
             }
             let bounce = floats(&oracle(run, &format!("bb_f{}_{k}.bin", fr - 1)).unwrap()[0x20..]);
-            let mut ilb = floats(&oracle(run, &format!("ilb_f{}_{k}.bin", fr - 1)).unwrap()[0x20..]);
-            input_lighting(&s.iw, &inc, &Materials { albedo: &alb[0x20..], emissive: &emi[0x20..] }, &bounce, 0.9, &mut ilb);
+            let mut ilb =
+                floats(&oracle(run, &format!("ilb_f{}_{k}.bin", fr - 1)).unwrap()[0x20..]);
+            input_lighting(
+                &s.iw,
+                &inc,
+                &Materials {
+                    albedo: &alb[0x20..],
+                    emissive: &emi[0x20..],
+                },
+                &bounce,
+                0.9,
+                &mut ilb,
+            );
             let want = floats(&oracle(run, &format!("ilb_f{fr}_{k}.bin")).unwrap()[0x20..]);
             let (dl, ml) = rgb_diff(&ilb, &want);
             let mut d3 = 0f32;

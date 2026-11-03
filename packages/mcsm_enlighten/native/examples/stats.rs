@@ -10,11 +10,19 @@ fn main() {
         let (mut ae, mut be, mut ae16) = (0u64, 0u64, 0u64);
         for i in 0..n {
             let d = 0x20 + 32 * i;
-            let (na, nb, ne) = (u16_at(g, d) as u64, u16_at(g, d + 2) as u64, u16_at(g, d + 8) as u64);
+            let (na, nb, ne) = (
+                u16_at(g, d) as u64,
+                u16_at(g, d + 2) as u64,
+                u16_at(g, d + 8) as u64,
+            );
             ae += na * ne;
             be += nb * ne;
             ae16 += na * ((ne + 15) & !15);
         }
-        println!("{}x{} segments {n}: A·E {ae} (padded {ae16}), B·E {be}", s.core.width(), s.core.height());
+        println!(
+            "{}x{} segments {n}: A·E {ae} (padded {ae16}), B·E {be}",
+            s.core.width(),
+            s.core.height()
+        );
     }
 }

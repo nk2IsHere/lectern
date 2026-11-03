@@ -112,7 +112,10 @@ impl<'a> Precomp<'a> {
 
     pub fn workspace_guid(&self, j: usize) -> (u64, u64) {
         let o = 32 * (self.n + 1) + 16 * j;
-        (crate::enl::u64_at(self.g, o), crate::enl::u64_at(self.g, o + 8))
+        (
+            crate::enl::u64_at(self.g, o),
+            crate::enl::u64_at(self.g, o + 8),
+        )
     }
 
     /// The entry count an input lighting buffer must have, minus one.
@@ -129,7 +132,10 @@ impl<'a> Precomp<'a> {
 /// 0x140b13a50/0x140b17410: per input workspace the buffer whose GUID
 /// matches, or none; a buffer whose entry count is not the precompute's + 1
 /// counts as none.
-pub fn input_list<'a>(core: &RadSystemCore, buffers: &[&'a InputLighting]) -> Vec<Option<&'a [[f32; 4]]>> {
+pub fn input_list<'a>(
+    core: &RadSystemCore,
+    buffers: &[&'a InputLighting],
+) -> Vec<Option<&'a [[f32; 4]]>> {
     let p = Precomp::new(core);
     (0..p.m)
         .map(|j| {
@@ -177,7 +183,12 @@ impl Default for Scratch {
 impl Scratch {
     pub fn with_threads(threads: usize) -> Self {
         let threads = threads.max(1);
-        Scratch { threads, workers: (0..threads).map(|_| Worker::default()).collect(), flags: Vec::new(), blocks: Vec::new() }
+        Scratch {
+            threads,
+            workers: (0..threads).map(|_| Worker::default()).collect(),
+            flags: Vec::new(),
+            blocks: Vec::new(),
+        }
     }
 }
 
@@ -193,7 +204,10 @@ pub struct SolveParams {
 
 impl Default for SolveParams {
     fn default() -> Self {
-        SolveParams { scale: 0.125, min_dir_weight: 0.5 }
+        SolveParams {
+            scale: 0.125,
+            min_dir_weight: 0.5,
+        }
     }
 }
 
@@ -259,7 +273,9 @@ pub fn solve(
     let nblocks = bw * bh;
     // split the segments into ranges of about equal work (Σ A·E)
     let g = p.g;
-    let work: Vec<u64> = (0..p.n).map(|i| u16_at(g, 0x20 + 32 * i) as u64 * (u16_at(g, 0x28 + 32 * i) as u64 + 16)).collect();
+    let work: Vec<u64> = (0..p.n)
+        .map(|i| u16_at(g, 0x20 + 32 * i) as u64 * (u16_at(g, 0x28 + 32 * i) as u64 + 16))
+        .collect();
     let total: u64 = work.iter().sum();
     let t = s.threads.min(p.n.max(1));
     let mut bounds = vec![0usize];
@@ -274,12 +290,23 @@ pub fn solve(
         bounds.push(p.n);
     }
     *bounds.last_mut().unwrap() = p.n;
-    let ctx = SegCtx { p: &p, inputs, dirs, prm, pitch, bw, nblocks };
+    let ctx = SegCtx {
+        p: &p,
+        inputs,
+        dirs,
+        prm,
+        pitch,
+        bw,
+        nblocks,
+    };
     if t == 1 {
         s.workers[0].run(&ctx, 0, p.n);
     } else {
         use rayon::prelude::*;
-        s.workers[..t].par_iter_mut().enumerate().for_each(|(i, w)| w.run(&ctx, bounds[i], bounds[i + 1]));
+        s.workers[..t]
+            .par_iter_mut()
+            .enumerate()
+            .for_each(|(i, w)| w.run(&ctx, bounds[i], bounds[i + 1]));
     }
     s.flags.clear();
     s.flags.resize(nblocks, 0xff);
@@ -373,10 +400,15 @@ impl Worker {
         for grp in 0..ne16 / 8 {
             for half in 0..2 {
                 let e: [[f32; 4]; 4] = std::array::from_fn(|l| self.gather[8 * grp + 2 * l + half]);
-                self.soa.push(wide::f32x4::from([e[0][0], e[1][0], e[2][0], e[3][0]]));
-                self.soa.push(wide::f32x4::from([e[0][1], e[1][1], e[2][1], e[3][1]]));
-                self.soa.push(wide::f32x4::from([e[0][2], e[1][2], e[2][2], e[3][2]]));
-                self.soa.push(wide::f32x4::from(e.map(|v| (v[1] * LUM_G + v[0] * LUM_R) + v[2] * LUM_B)));
+                self.soa
+                    .push(wide::f32x4::from([e[0][0], e[1][0], e[2][0], e[3][0]]));
+                self.soa
+                    .push(wide::f32x4::from([e[0][1], e[1][1], e[2][1], e[3][1]]));
+                self.soa
+                    .push(wide::f32x4::from([e[0][2], e[1][2], e[2][2], e[3][2]]));
+                self.soa.push(wide::f32x4::from(
+                    e.map(|v| (v[1] * LUM_G + v[0] * LUM_R) + v[2] * LUM_B),
+                ));
             }
         }
         let nchunks = ne16 / 16;
@@ -437,7 +469,10 @@ impl Worker {
                 }
                 let bi = (y >> 1) * cx.bw + (x >> 1);
                 if bi < cx.nblocks {
-                    self.blocks.push((bi as u32, [q[0] * 0.5 + 0.5, q[1] * 0.5 + 0.5, q[2] * 0.5 + 0.5, wv]));
+                    self.blocks.push((
+                        bi as u32,
+                        [q[0] * 0.5 + 0.5, q[1] * 0.5 + 0.5, q[2] * 0.5 + 0.5, wv],
+                    ));
                 }
             }
         }
@@ -446,7 +481,12 @@ impl Worker {
 }
 
 #[inline]
-fn row_dot<const DIR: bool>(nib: &[u8], dirb: &[u8], soa: &[wide::f32x4], dirs: &DirTable) -> ([[f32; 4]; 3], [f32; 4]) {
+fn row_dot<const DIR: bool>(
+    nib: &[u8],
+    dirb: &[u8],
+    soa: &[wide::f32x4],
+    dirs: &DirTable,
+) -> ([[f32; 4]; 3], [f32; 4]) {
     use wide::{f32x4, i32x4};
     let lo = i32x4::from([0, 8, 16, 24]);
     let hi = i32x4::from([4, 12, 20, 28]);
@@ -474,7 +514,12 @@ fn row_dot<const DIR: bool>(nib: &[u8], dirb: &[u8], soa: &[wide::f32x4], dirs: 
         b = b + sc[2] * w0 + sc[6] * w1 + sc[10] * w2 + sc[14] * w3;
         if DIR {
             let db = &dirb[16 * c..16 * c + 16];
-            let lw = [(sc[3] * w0).to_array(), (sc[7] * w1).to_array(), (sc[11] * w2).to_array(), (sc[15] * w3).to_array()];
+            let lw = [
+                (sc[3] * w0).to_array(),
+                (sc[7] * w1).to_array(),
+                (sc[11] * w2).to_array(),
+                (sc[15] * w3).to_array(),
+            ];
             for (q, lq) in lw.iter().enumerate() {
                 for (l, x) in lq.iter().enumerate() {
                     let t = &dirs.0[db[(q >> 1) * 8 + 2 * l + (q & 1)] as usize];
@@ -489,7 +534,15 @@ fn row_dot<const DIR: bool>(nib: &[u8], dirb: &[u8], soa: &[wide::f32x4], dirs: 
 /// 0x140b17710: each solved 2×2 block's directional value upsampled to its
 /// four texels with weights 9/16, 3/16, 3/16, 1/16 from its neighbours
 /// (missing ones extrapolated), clamped to [0, 1], ×255, truncated.
-fn write_directional(p: &Precomp, flags: &[u8], blocks: &[[f32; 4]], bw: usize, bh: usize, out: &mut [u8], pitch: usize) {
+fn write_directional(
+    p: &Precomp,
+    flags: &[u8],
+    blocks: &[[f32; 4]],
+    bw: usize,
+    bh: usize,
+    out: &mut [u8],
+    pitch: usize,
+) {
     use wide::f32x4;
     let nbr = p.neighbours();
     let g = p.g;
@@ -506,7 +559,11 @@ fn write_directional(p: &Precomp, flags: &[u8], blocks: &[[f32; 4]], bw: usize, 
             out[o + c] = cvttss2si64(t[c]) as u8;
         }
     };
-    let (c9, c3, c1) = (f32x4::splat(0.5625), f32x4::splat(0.1875), f32x4::splat(0.0625));
+    let (c9, c3, c1) = (
+        f32x4::splat(0.5625),
+        f32x4::splat(0.1875),
+        f32x4::splat(0.0625),
+    );
     for by in 0..bh {
         for bx in 0..bw {
             let i = by * bw + bx;
@@ -520,10 +577,26 @@ fn write_directional(p: &Precomp, flags: &[u8], blocks: &[[f32; 4]], bw: usize, 
             let r = if mk & 2 != 0 { at(i + 1) } else { c };
             let u = if mk & 4 != 0 { at(i - bw) } else { c };
             let dn = if mk & 8 != 0 { at(i + bw) } else { c };
-            let ul = if mk & 0x10 != 0 { at(i - bw - 1) } else { (u + l) - c };
-            let dl = if mk & 0x20 != 0 { at(i + bw - 1) } else { (dn + l) - c };
-            let ur = if mk & 0x40 != 0 { at(i - bw + 1) } else { (u + r) - c };
-            let dr = if mk & 0x80 != 0 { at(i + bw + 1) } else { (dn + r) - c };
+            let ul = if mk & 0x10 != 0 {
+                at(i - bw - 1)
+            } else {
+                (u + l) - c
+            };
+            let dl = if mk & 0x20 != 0 {
+                at(i + bw - 1)
+            } else {
+                (dn + l) - c
+            };
+            let ur = if mk & 0x40 != 0 {
+                at(i - bw + 1)
+            } else {
+                (u + r) - c
+            };
+            let dr = if mk & 0x80 != 0 {
+                at(i + bw + 1)
+            } else {
+                (dn + r) - c
+            };
             let cc = c * c9;
             let (u3, l3, d3, r3) = (u * c3, l * c3, dn * c3, r * c3);
             let lc = l3 + cc;

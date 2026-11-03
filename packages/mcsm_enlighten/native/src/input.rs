@@ -30,16 +30,35 @@ const FALLOFF_B: f32 = f32::from_bits(0x3f89_2492); // 15/14
 pub enum Light {
     /// SDK type 1 (Telltale point): position, linear colour (w 1), inner
     /// radius (+0x30), radius (+0x34) and the 16-entry falloff table (+0x38).
-    Point { pos: [f32; 3], colour: [f32; 4], r0: f32, radius: f32, falloff: [f32; 16] },
+    Point {
+        pos: [f32; 3],
+        colour: [f32; 4],
+        r0: f32,
+        radius: f32,
+        falloff: [f32; 16],
+    },
     /// SDK type 2 (Telltale directional): the direction as stored (+0x10,
     /// already pointing away from the light), linear colour (+0x20) and the
     /// flag word at +0x30 (all ones: the visibility is one byte per cluster).
-    Directional { dir: [f32; 3], colour: [f32; 4], per_cluster_vis: bool },
+    Directional {
+        dir: [f32; 3],
+        colour: [f32; 4],
+        per_cluster_vis: bool,
+    },
     /// SDK type 0 (Telltale spot): position (+0x10), direction (+0x20),
     /// colour (+0x30), inner radius (+0x40), radius (+0x44), the full outer
     /// and inner cone angles in radians (+0x48, +0x4c), falloff table
     /// (+0x50).
-    Spot { pos: [f32; 3], dir: [f32; 3], colour: [f32; 4], r0: f32, radius: f32, outer: f32, inner: f32, falloff: [f32; 16] },
+    Spot {
+        pos: [f32; 3],
+        dir: [f32; 3],
+        colour: [f32; 4],
+        r0: f32,
+        radius: f32,
+        outer: f32,
+        inner: f32,
+        falloff: [f32; 16],
+    },
 }
 
 impl Light {
@@ -82,7 +101,11 @@ impl Light {
 pub fn falloff_table(exponent: f32) -> [f32; 16] {
     let mut t = [0f32; 16];
     for (i, v) in t.iter_mut().enumerate() {
-        let x = if i < 2 { 1.0f32 } else { ((15 - i) as f64 / (14 * i) as f64).sqrt() as f32 };
+        let x = if i < 2 {
+            1.0f32
+        } else {
+            ((15 - i) as f64 / (14 * i) as f64).sqrt() as f32
+        };
         let x2 = x * x;
         let base = 1.0 - if x2 >= 1.0 { 1.0 } else { x2 };
         *v = if exponent == 2.0 {
@@ -140,16 +163,39 @@ fn prep_spot(r0: f32, radius: f32, outer: f32, inner: f32, falloff: &[f32; 16]) 
     }
     table[15] = [falloff[15], falloff[15]];
     table[16] = [falloff[15], falloff[15]];
-    SpotPrep { k: if radius > r0 { 1.0 / (radius - r0) } else { 1.0 }, table, cone, inv_step, bias: inv_step * -co + 1.0 }
+    SpotPrep {
+        k: if radius > r0 {
+            1.0 / (radius - r0)
+        } else {
+            1.0
+        },
+        table,
+        cone,
+        inv_step,
+        bias: inv_step * -co + 1.0,
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
-fn eval_spot(l: &LitLight, pos: &[f32; 3], dir: &[f32; 3], colour: &[f32; 4], r0: f32, sp: &SpotPrep, g: &Group, acc: &mut [f32; 4]) {
+fn eval_spot(
+    l: &LitLight,
+    pos: &[f32; 3],
+    dir: &[f32; 3],
+    colour: &[f32; 4],
+    r0: f32,
+    sp: &SpotPrep,
+    g: &Group,
+    acc: &mut [f32; 4],
+) {
     let nib = match l.vis {
         Some(v) => v.get(g.index >> 1).copied().unwrap_or(0xff) >> (4 * (g.index & 1)),
         None => 0xff,
     };
-    let sd = [dir[0] * sp.inv_step, dir[1] * sp.inv_step, dir[2] * sp.inv_step];
+    let sd = [
+        dir[0] * sp.inv_step,
+        dir[1] * sp.inv_step,
+        dir[2] * sp.inv_step,
+    ];
     let mut lane = [0f32; 4];
     for p in 0..4 {
         let dx = g.x[p] - pos[0];
@@ -166,7 +212,11 @@ fn eval_spot(l: &LitLight, pos: &[f32; 3], dir: &[f32; 3], colour: &[f32; 4], r0
         let t = sp.table[i];
         let fall = (t[1] - t[0]) * (f - i as f32) + t[0];
         let ndl = crate::sse::max(((g.n[1] * dy + g.n[0] * dx) + g.n[2] * dz) * inv, 0.0);
-        lane[p] = if nib & (1 << p) != 0 { ndl * cone * fall } else { 0.0 };
+        lane[p] = if nib & (1 << p) != 0 {
+            ndl * cone * fall
+        } else {
+            0.0
+        };
     }
     let s = lanes_sum_quarter(lane);
     for c in 0..4 {
@@ -188,7 +238,14 @@ struct Group {
     cluster: usize,
 }
 
-fn eval_directional(l: &LitLight, dir: &[f32; 3], colour: &[f32; 4], per_cluster: bool, g: &Group, acc: &mut [f32; 4]) {
+fn eval_directional(
+    l: &LitLight,
+    dir: &[f32; 3],
+    colour: &[f32; 4],
+    per_cluster: bool,
+    g: &Group,
+    acc: &mut [f32; 4],
+) {
     let d = (dir[1] * g.n[1] + dir[0] * g.n[0]) + dir[2] * g.n[2];
     let mut lane = [d; 4];
     if let (Some(v), false) = (l.vis, per_cluster) {
@@ -210,7 +267,16 @@ fn eval_directional(l: &LitLight, dir: &[f32; 3], colour: &[f32; 4], per_cluster
 }
 
 #[allow(clippy::too_many_arguments)]
-fn eval_point(l: &LitLight, pos: &[f32; 3], colour: &[f32; 4], r0: f32, k: f32, table: &[[f32; 2]; 17], g: &Group, acc: &mut [f32; 4]) {
+fn eval_point(
+    l: &LitLight,
+    pos: &[f32; 3],
+    colour: &[f32; 4],
+    r0: f32,
+    k: f32,
+    table: &[[f32; 2]; 17],
+    g: &Group,
+    acc: &mut [f32; 4],
+) {
     let mut lane = [0f32; 4];
     let nib = match l.vis {
         Some(v) => v.get(g.index >> 1).copied().unwrap_or(0xff) >> (4 * (g.index & 1)),
@@ -251,8 +317,17 @@ pub fn direct_input_lighting(iw: &InputWorkspace, lights: &[LitLight], incident:
     let prepared: Vec<Option<(f32, [[f32; 2]; 17])>> = lights
         .iter()
         .map(|l| match l.light {
-            Light::Point { r0, radius, falloff, .. } => {
-                let k = if *radius > *r0 { 1.0 / (radius - r0) } else { 1.0 };
+            Light::Point {
+                r0,
+                radius,
+                falloff,
+                ..
+            } => {
+                let k = if *radius > *r0 {
+                    1.0 / (radius - r0)
+                } else {
+                    1.0
+                };
                 let mut t = [[0f32; 2]; 17];
                 for i in 0..15 {
                     t[i] = [falloff[i], falloff[i + 1]];
@@ -267,17 +342,30 @@ pub fn direct_input_lighting(iw: &InputWorkspace, lights: &[LitLight], incident:
     let spots: Vec<Option<SpotPrep>> = lights
         .iter()
         .map(|l| match l.light {
-            Light::Spot { r0, radius, outer, inner, falloff, .. } => Some(prep_spot(*r0, *radius, *outer, *inner, falloff)),
+            Light::Spot {
+                r0,
+                radius,
+                outer,
+                inner,
+                falloff,
+                ..
+            } => Some(prep_spot(*r0, *radius, *outer, *inner, falloff)),
             _ => None,
         })
         .collect();
-    let only_dir = lights.iter().all(|l| matches!(l.light, Light::Directional { .. }));
+    let only_dir = lights
+        .iter()
+        .all(|l| matches!(l.light, Light::Directional { .. }));
     for (c, out) in incident.iter_mut().enumerate().take(c_count) {
         let bx = o_boxes + 32 * c;
         let mn = [f32_at(d, bx), f32_at(d, bx + 4), f32_at(d, bx + 8)];
         let mx = [f32_at(d, bx + 16), f32_at(d, bx + 20), f32_at(d, bx + 24)];
         let uniform = u32_at(d, bx + 12) == u32_at(d, bx + 28);
-        let sc = [(mx[0] - mn[0]) * INV_255, (mx[1] - mn[1]) * INV_255, (mx[2] - mn[2]) * INV_255];
+        let sc = [
+            (mx[0] - mn[0]) * INV_255,
+            (mx[1] - mn[1]) * INV_255,
+            (mx[2] - mn[2]) * INV_255,
+        ];
         let g0 = i32_at(d, o_first + 4 * c) as usize;
         let g1 = i32_at(d, o_first + 4 * c + 4) as usize;
         let count = g1 - g0;
@@ -299,7 +387,12 @@ pub fn direct_input_lighting(iw: &InputWorkspace, lights: &[LitLight], incident:
             let g = group(g0);
             let mut a = [0f32; 4];
             for l in lights {
-                if let Light::Directional { dir, colour, per_cluster_vis } = l.light {
+                if let Light::Directional {
+                    dir,
+                    colour,
+                    per_cluster_vis,
+                } = l.light
+                {
                     eval_directional(l, dir, colour, *per_cluster_vis, &g, &mut a);
                 }
             }
@@ -315,19 +408,40 @@ pub fn direct_input_lighting(iw: &InputWorkspace, lights: &[LitLight], incident:
             let mut a = [0f32; 4];
             if !dir_once {
                 for l in lights {
-                    if let Light::Directional { dir, colour, per_cluster_vis } = l.light {
+                    if let Light::Directional {
+                        dir,
+                        colour,
+                        per_cluster_vis,
+                    } = l.light
+                    {
                         eval_directional(l, dir, colour, *per_cluster_vis, &g, &mut a);
                     }
                 }
             }
             for (l, p) in lights.iter().zip(&prepared) {
-                if let (Light::Point { pos, colour, r0, .. }, Some((k, t))) = (l.light, p) {
+                if let (
+                    Light::Point {
+                        pos, colour, r0, ..
+                    },
+                    Some((k, t)),
+                ) = (l.light, p)
+                {
                     eval_point(l, pos, colour, *r0, *k, t, &g, &mut a);
                 }
             }
             // spot lights last (0x1401f7380 after the point lights' 0x1401f3d90)
             for (l, sp) in lights.iter().zip(&spots) {
-                if let (Light::Spot { pos, dir, colour, r0, .. }, Some(sp)) = (l.light, sp) {
+                if let (
+                    Light::Spot {
+                        pos,
+                        dir,
+                        colour,
+                        r0,
+                        ..
+                    },
+                    Some(sp),
+                ) = (l.light, sp)
+                {
                     eval_spot(l, pos, dir, colour, *r0, sp, &g, &mut a);
                 }
             }
@@ -370,20 +484,39 @@ pub struct Materials<'a> {
 /// bounce (`bounce_scale` 0.9 as the job passes it). `ilb` holds last
 /// frame's values on entry: lane 3 of each cluster becomes the mean
 /// absolute RGB change.
-pub fn input_lighting(iw: &InputWorkspace, incident: &[[f32; 4]], mats: &Materials, bounce: &[[f32; 4]], bounce_scale: f32, ilb: &mut [[f32; 4]]) {
+pub fn input_lighting(
+    iw: &InputWorkspace,
+    incident: &[[f32; 4]],
+    mats: &Materials,
+    bounce: &[[f32; 4]],
+    bounce_scale: f32,
+    ilb: &mut [[f32; 4]],
+) {
     let c_count = iw.clusters();
     for c in 0..c_count {
         let a = &mats.albedo[4 * c..4 * c + 4];
-        let al = [a[0] as f32 * INV_255, a[1] as f32 * INV_255, a[2] as f32 * INV_255, a[3] as f32 * INV_255];
+        let al = [
+            a[0] as f32 * INV_255,
+            a[1] as f32 * INV_255,
+            a[2] as f32 * INV_255,
+            a[3] as f32 * INV_255,
+        ];
         let alb = [al[0] * al[0], al[1] * al[1], al[2] * al[2], al[3]];
         let e = &mats.emissive[8 * c..8 * c + 8];
-        let em: [f32; 4] = std::array::from_fn(|i| half(u16::from_le_bytes([e[2 * i], e[2 * i + 1]])));
+        let em: [f32; 4] =
+            std::array::from_fn(|i| half(u16::from_le_bytes([e[2 * i], e[2 * i + 1]])));
         let mut v = [0f32; 4];
         for i in 0..4 {
             v[i] = ((bounce[c][i] + 0.0) * bounce_scale + incident[c][i]) * alb[i] + em[i] - 0.0;
         }
         let old = ilb[c];
-        let ch: [f32; 4] = std::array::from_fn(|i| if i < 3 { (old[i] - v[i]).abs() * (1.0 / 3.0) } else { 0.0 });
+        let ch: [f32; 4] = std::array::from_fn(|i| {
+            if i < 3 {
+                (old[i] - v[i]).abs() * (1.0 / 3.0)
+            } else {
+                0.0
+            }
+        });
         let change = (ch[1] + ch[3]) + (ch[0] + ch[2]);
         ilb[c] = [v[0], v[1], v[2], change];
     }

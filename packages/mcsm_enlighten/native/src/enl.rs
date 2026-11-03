@@ -72,7 +72,10 @@ impl Aligned {
             b[..c.len()].copy_from_slice(c);
             *w = u128::from_le_bytes(b);
         }
-        Aligned { words, len: bytes.len() }
+        Aligned {
+            words,
+            len: bytes.len(),
+        }
     }
 
     pub fn bytes(&self) -> &[u8] {
@@ -120,7 +123,9 @@ pub struct Object {
 
 impl Object {
     fn new(bytes: &[u8], header: usize, recs: &[usize], name: &str) -> Result<Object> {
-        check(bytes.len() >= header, || format!("{name}: blob shorter than header"))?;
+        check(bytes.len() >= header, || {
+            format!("{name}: blob shorter than header")
+        })?;
         let mut pos = header;
         let mut blocks = Vec::with_capacity(recs.len());
         for &o in recs {
@@ -130,19 +135,35 @@ impl Object {
             let flag = u16_at(bytes, o + 14);
             let data = if len > 0 {
                 pos = align16(pos);
-                check(pos + len <= bytes.len(), || format!("{name}: block at +0x{o:x} overruns blob"))?;
+                check(pos + len <= bytes.len(), || {
+                    format!("{name}: block at +0x{o:x} overruns blob")
+                })?;
                 let p = pos;
                 pos += len;
                 Some(p)
             } else {
                 None
             };
-            blocks.push(Block { rec: o, stale_ptr, len, ty, flag, data });
+            blocks.push(Block {
+                rec: o,
+                stale_ptr,
+                len,
+                ty,
+                flag,
+                data,
+            });
         }
         check(pos == bytes.len() || align16(pos) == bytes.len(), || {
-            format!("{name}: blob length {} != header + blocks {}", bytes.len(), pos)
+            format!(
+                "{name}: blob length {} != header + blocks {}",
+                bytes.len(),
+                pos
+            )
         })?;
-        Ok(Object { blob: Aligned::new(bytes), blocks })
+        Ok(Object {
+            blob: Aligned::new(bytes),
+            blocks,
+        })
     }
 
     pub fn bytes(&self) -> &[u8] {
@@ -185,27 +206,49 @@ impl RadSystemCore {
         }
         let s = RadSystemCore { obj, meta };
         let rp = &s.obj.blocks[0];
-        check(rp.data.is_some(), || "RadSystemCore: RadiosityPrecomp empty".into())?;
-        check(rp.ty == 1, || format!("RadSystemCore: RadiosityPrecomp type {}", rp.ty))?;
-        let d = s.gesg();
-        check(&d[..4] == b"GESG", || "RadSystemCore: GESG signature".into())?;
-        check(u32_at(d, 4) == 0x25, || format!("RadSystemCore: RadiosityPrecomp version {}", u32_at(d, 4)))?;
-        // 0x140b0c7b0: u16 +0x10 == width, +0x12 == height, +0x18 == valid pixels
-        check(u16_at(d, 0x10) as u32 == meta[0] && u16_at(d, 0x12) as u32 == meta[1], || {
-            "RadSystemCore: GESG size != meta".into()
+        check(rp.data.is_some(), || {
+            "RadSystemCore: RadiosityPrecomp empty".into()
         })?;
-        check(u32_at(d, 0x18) == meta[4], || "RadSystemCore: GESG +0x18 != meta +0x20".into())?;
-        check(meta[4] <= meta[0] * meta[1], || "RadSystemCore: more valid pixels than output texels".into())?;
+        check(rp.ty == 1, || {
+            format!("RadSystemCore: RadiosityPrecomp type {}", rp.ty)
+        })?;
+        let d = s.gesg();
+        check(&d[..4] == b"GESG", || {
+            "RadSystemCore: GESG signature".into()
+        })?;
+        check(u32_at(d, 4) == 0x25, || {
+            format!("RadSystemCore: RadiosityPrecomp version {}", u32_at(d, 4))
+        })?;
+        // 0x140b0c7b0: u16 +0x10 == width, +0x12 == height, +0x18 == valid pixels
+        check(
+            u16_at(d, 0x10) as u32 == meta[0] && u16_at(d, 0x12) as u32 == meta[1],
+            || "RadSystemCore: GESG size != meta".into(),
+        )?;
+        check(u32_at(d, 0x18) == meta[4], || {
+            "RadSystemCore: GESG +0x18 != meta +0x20".into()
+        })?;
+        check(meta[4] <= meta[0] * meta[1], || {
+            "RadSystemCore: more valid pixels than output texels".into()
+        })?;
         let rd = &s.obj.blocks[2];
         if rd.data.is_some() {
-            check(rd.ty == 27, || format!("RadSystemCore: block +0x50 type {}", rd.ty))?;
+            check(rd.ty == 27, || {
+                format!("RadSystemCore: block +0x50 type {}", rd.ty)
+            })?;
             let g = s.gerd();
-            check(&g[..4] == b"GERD" && u32_at(g, 4) == 2, || "RadSystemCore: GERD v2".into())?;
-            check(u32_at(g, 12) == u32_at(d, 8) + 1, || "RadSystemCore: GERD +0xc != GESG +8 + 1".into())?;
+            check(&g[..4] == b"GERD" && u32_at(g, 4) == 2, || {
+                "RadSystemCore: GERD v2".into()
+            })?;
+            check(u32_at(g, 12) == u32_at(d, 8) + 1, || {
+                "RadSystemCore: GERD +0xc != GESG +8 + 1".into()
+            })?;
         }
         for i in [1, 3] {
             check(s.obj.blocks[i].data.is_none(), || {
-                format!("RadSystemCore: unexpected block at +0x{:x}", s.obj.blocks[i].rec)
+                format!(
+                    "RadSystemCore: unexpected block at +0x{:x}",
+                    s.obj.blocks[i].rec
+                )
             })?;
         }
         Ok(s)
@@ -266,34 +309,62 @@ impl InputWorkspace {
         let obj = Object::new(b, 0x50, &[0x10, 0x20, 0x30, 0x40], "InputWorkspace")?;
         let s = InputWorkspace { obj };
         let p = &s.obj.blocks[0];
-        check(p.data.is_some() && p.ty == 4, || "InputWorkspace: precomp block".into())?;
+        check(p.data.is_some() && p.ty == 4, || {
+            "InputWorkspace: precomp block".into()
+        })?;
         let d = s.precomp();
-        check(&d[0x20..0x24] == b"GEIW", || "InputWorkspace: GEIW signature".into())?;
+        check(&d[0x20..0x24] == b"GEIW", || {
+            "InputWorkspace: GEIW signature".into()
+        })?;
         let (pts, clusters, nodes) = (s.points(), s.clusters(), s.nodes());
-        let offs: Vec<usize> = (0x30..0x48).step_by(4).map(|o| u32_at(d, o) as usize).collect();
-        let (o_pos, o_box, o_38, o_3c, o_40, o_tree) = (offs[0], offs[1], offs[2], offs[3], offs[4], offs[5]);
-        check(o_pos == 0x50, || format!("InputWorkspace: positions offset {o_pos}"))?;
-        check(o_box == o_pos + 4 * pts, || "InputWorkspace: cluster boxes offset".into())?;
-        check(o_38 == o_box + 32 * clusters, || "InputWorkspace: +0x38 offset".into())?;
-        check(o_38 <= o_3c && o_3c <= o_40 && o_40 <= o_tree && o_tree < d.len(), || {
-            "InputWorkspace: offsets not increasing".into()
+        let offs: Vec<usize> = (0x30..0x48)
+            .step_by(4)
+            .map(|o| u32_at(d, o) as usize)
+            .collect();
+        let (o_pos, o_box, o_38, o_3c, o_40, o_tree) =
+            (offs[0], offs[1], offs[2], offs[3], offs[4], offs[5]);
+        check(o_pos == 0x50, || {
+            format!("InputWorkspace: positions offset {o_pos}")
         })?;
+        check(o_box == o_pos + 4 * pts, || {
+            "InputWorkspace: cluster boxes offset".into()
+        })?;
+        check(o_38 == o_box + 32 * clusters, || {
+            "InputWorkspace: +0x38 offset".into()
+        })?;
+        check(
+            o_38 <= o_3c && o_3c <= o_40 && o_40 <= o_tree && o_tree < d.len(),
+            || "InputWorkspace: offsets not increasing".into(),
+        )?;
         let t = &d[o_tree..];
-        check(&t[..4] == b"GEDG", || "InputWorkspace: GEDG sub-block at +0x44".into())?;
-        check(u32_at(t, 8) as usize == clusters, || "InputWorkspace: GEDG cluster count".into())?;
-        check(u32_at(t, 8) as usize + u32_at(t, 12) as usize == nodes, || "InputWorkspace: GEDG counts != +0x2c".into())?;
-        let quads: usize = t[0x10..0x10 + clusters].iter().map(|&q| q as usize).sum();
-        check(quads * 4 == pts, || "InputWorkspace: per-cluster point groups != points".into())?;
-        check(s.obj.blocks[1].data.is_none() && s.obj.blocks[1].ty == 15, || {
-            "InputWorkspace: ProjectedPointData".into()
+        check(&t[..4] == b"GEDG", || {
+            "InputWorkspace: GEDG sub-block at +0x44".into()
         })?;
+        check(u32_at(t, 8) as usize == clusters, || {
+            "InputWorkspace: GEDG cluster count".into()
+        })?;
+        check(
+            u32_at(t, 8) as usize + u32_at(t, 12) as usize == nodes,
+            || "InputWorkspace: GEDG counts != +0x2c".into(),
+        )?;
+        let quads: usize = t[0x10..0x10 + clusters].iter().map(|&q| q as usize).sum();
+        check(quads * 4 == pts, || {
+            "InputWorkspace: per-cluster point groups != points".into()
+        })?;
+        check(
+            s.obj.blocks[1].data.is_none() && s.obj.blocks[1].ty == 15,
+            || "InputWorkspace: ProjectedPointData".into(),
+        )?;
         for (i, ty, stride) in [(2usize, 22u16, 16usize), (3, 23, 32)] {
             let x = &s.obj.blocks[i];
-            check(x.data.is_some() && x.ty == ty, || format!("InputWorkspace: block type {ty}"))?;
-            let xd = s.obj.block(i);
-            check(u32_at(xd, 0) as usize == clusters && x.len == 16 + stride * clusters, || {
-                format!("InputWorkspace: block {ty} size")
+            check(x.data.is_some() && x.ty == ty, || {
+                format!("InputWorkspace: block type {ty}")
             })?;
+            let xd = s.obj.block(i);
+            check(
+                u32_at(xd, 0) as usize == clusters && x.len == 16 + stride * clusters,
+                || format!("InputWorkspace: block {ty} size"),
+            )?;
         }
         Ok(s)
     }
@@ -353,11 +424,16 @@ impl ClusterAlbedo {
         let obj = Object::new(b, 0x30, &[0x10, 0x20], "ClusterAlbedoWorkspaceMaterialData")?;
         let s = ClusterAlbedo { obj };
         let (cm, mg) = (&s.obj.blocks[0], &s.obj.blocks[1]);
-        check(cm.data.is_some() && cm.ty == 6, || "CAWM: ClusterMaterials".into())?;
-        check(mg.data.is_some() && mg.ty == 8, || "CAWM: MaterialGuids".into())?;
-        check(u32_at(s.materials(), 0) as usize == cm.len && u32_at(s.guids(), 0) as usize == mg.len, || {
-            "CAWM: self sizes".into()
+        check(cm.data.is_some() && cm.ty == 6, || {
+            "CAWM: ClusterMaterials".into()
         })?;
+        check(mg.data.is_some() && mg.ty == 8, || {
+            "CAWM: MaterialGuids".into()
+        })?;
+        check(
+            u32_at(s.materials(), 0) as usize == cm.len && u32_at(s.guids(), 0) as usize == mg.len,
+            || "CAWM: self sizes".into(),
+        )?;
         Ok(s)
     }
 
@@ -389,12 +465,17 @@ pub struct Visibility {
 
 impl Visibility {
     fn parse(b: &[u8]) -> Result<Self> {
-        check(b.len() >= 0x30 && &b[..4] == b"GEVS", || "Visibility: GEVS signature".into())?;
-        check(u32_at(b, 4) == 4, || "Visibility: version".into())?;
-        check(u32_at(b, 0x28) as usize + u32_at(b, 0x2c) as usize == b.len(), || {
-            "Visibility: size fields != blob".into()
+        check(b.len() >= 0x30 && &b[..4] == b"GEVS", || {
+            "Visibility: GEVS signature".into()
         })?;
-        Ok(Visibility { blob: Aligned::new(b) })
+        check(u32_at(b, 4) == 4, || "Visibility: version".into())?;
+        check(
+            u32_at(b, 0x28) as usize + u32_at(b, 0x2c) as usize == b.len(),
+            || "Visibility: size fields != blob".into(),
+        )?;
+        Ok(Visibility {
+            blob: Aligned::new(b),
+        })
     }
 
     pub fn bytes(&self) -> &[u8] {
@@ -421,9 +502,13 @@ impl RadProbeSetCore {
         let obj = Object::new(b, 0xd0, &[0x80, 0x90, 0xa0, 0xb0, 0xc0], "RadProbeSetCore")?;
         let s = RadProbeSetCore { obj };
         let e = &s.obj.blocks[1];
-        check(e.data.is_some() && e.ty == 24, || "ProbeSet: EntireProbeSetPrecomp".into())?;
+        check(e.data.is_some() && e.ty == 24, || {
+            "ProbeSet: EntireProbeSetPrecomp".into()
+        })?;
         let g = s.gesh();
-        check(&g[..4] == b"GESH" && u32_at(g, 4) == 0x27, || "ProbeSet: GESH v0x27".into())?;
+        check(&g[..4] == b"GESH" && u32_at(g, 4) == 0x27, || {
+            "ProbeSet: GESH v0x27".into()
+        })?;
         Ok(s)
     }
 
@@ -494,16 +579,23 @@ pub fn crc64(s: &str) -> u64 {
 
 impl EnlightenData {
     pub fn parse(d: &[u8]) -> Result<Self> {
-        check(d.len() >= 20 && &d[..4] == b"6VSM", || "not an MSV6 stream".into())?;
+        check(d.len() >= 20 && &d[..4] == b"6VSM", || {
+            "not an MSV6 stream".into()
+        })?;
         let dsz = u32_at(d, 4) as usize;
         let (dbg, asy, n) = (u32_at(d, 8), u32_at(d, 12), u32_at(d, 16) as usize);
-        check(dbg == 0 && asy == 0 && dsz & 0x8000_0000 == 0, || "unexpected sections/compression".into())?;
-        let classes: Vec<(u64, u32)> = (0..n).map(|i| (u64_at(d, 20 + 12 * i), u32_at(d, 28 + 12 * i))).collect();
+        check(dbg == 0 && asy == 0 && dsz & 0x8000_0000 == 0, || {
+            "unexpected sections/compression".into()
+        })?;
+        let classes: Vec<(u64, u32)> = (0..n)
+            .map(|i| (u64_at(d, 20 + 12 * i), u32_at(d, 28 + 12 * i)))
+            .collect();
         let mut o = 20 + 12 * n;
         check(o + dsz == d.len(), || "MSV6 size mismatch".into())?;
-        check(classes.first().map(|c| c.0) == Some(crc64("EnlightenData")), || {
-            "root class is not EnlightenData".into()
-        })?;
+        check(
+            classes.first().map(|c| c.0) == Some(crc64("EnlightenData")),
+            || "root class is not EnlightenData".into(),
+        )?;
         let bs = u32_at(d, o) as usize;
         check(bs == 20, || "signature block size".into())?;
         let signature = (u64_at(d, o + 4), u32_at(d, o + 12), u32_at(d, o + 16));
@@ -515,7 +607,9 @@ impl EnlightenData {
         o += bs;
         let blob = |o: usize| -> Result<(usize, &[u8])> {
             let (bs, ln) = (u32_at(d, o) as usize, u32_at(d, o + 4) as usize);
-            check(bs == ln + 8 && o + bs <= d.len(), || "blob block size".into())?;
+            check(bs == ln + 8 && o + bs <= d.len(), || {
+                "blob block size".into()
+            })?;
             Ok((o + bs, &d[o + 8..o + 8 + ln]))
         };
         let end = o + u32_at(d, o) as usize;
@@ -541,10 +635,18 @@ impl EnlightenData {
                 blob_sizes: [bl[0].len(), bl[1].len(), bl[2].len(), bl[3].len()],
             };
             let g = s.guid();
-            check(s.iw.obj.guid() == g, || format!("system {i}: iw GUID differs from RadSystemCore"))?;
-            check(s.cawm.obj.guid() == g, || format!("system {i}: cawm GUID differs from RadSystemCore"))?;
-            check(s.vis.guid() == g, || format!("system {i}: vis GUID differs from RadSystemCore"))?;
-            check(s.cawm.clusters() == s.iw.clusters(), || format!("system {i}: CAWM clusters != IW clusters"))?;
+            check(s.iw.obj.guid() == g, || {
+                format!("system {i}: iw GUID differs from RadSystemCore")
+            })?;
+            check(s.cawm.obj.guid() == g, || {
+                format!("system {i}: cawm GUID differs from RadSystemCore")
+            })?;
+            check(s.vis.guid() == g, || {
+                format!("system {i}: vis GUID differs from RadSystemCore")
+            })?;
+            check(s.cawm.clusters() == s.iw.clusters(), || {
+                format!("system {i}: CAWM clusters != IW clusters")
+            })?;
             if !s.core.gerd().is_empty() {
                 check(u32_at(s.core.gerd(), 8) as usize == s.iw.clusters(), || {
                     format!("system {i}: GERD clusters != IW")
@@ -562,9 +664,21 @@ impl EnlightenData {
             o += 8;
             let (no, b) = blob(o)?;
             o = no;
-            probes.push(ProbeData { env, core: RadProbeSetCore::parse(b)?, size: b.len() });
+            probes.push(ProbeData {
+                env,
+                core: RadProbeSetCore::parse(b)?,
+                size: b.len(),
+            });
         }
-        check(o == end && o == d.len(), || "probe array / trailing bytes".into())?;
-        Ok(EnlightenData { signature, name, classes, systems, probes })
+        check(o == end && o == d.len(), || {
+            "probe array / trailing bytes".into()
+        })?;
+        Ok(EnlightenData {
+            signature,
+            name,
+            classes,
+            systems,
+            probes,
+        })
     }
 }

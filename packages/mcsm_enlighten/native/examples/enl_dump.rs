@@ -34,7 +34,11 @@ fn block_name(t: u16) -> &'static str {
 fn r2(x: f32) -> String {
     let v = (x as f64 * 100.0).round() / 100.0;
     let s = format!("{v}");
-    if s.contains('.') || s.contains('e') { s } else { format!("{s}.0") }
+    if s.contains('.') || s.contains('e') {
+        s
+    } else {
+        format!("{s}.0")
+    }
 }
 
 fn blocks(o: &mcsm_enlighten::enl::Object, magic_off: impl Fn(u16) -> usize) -> String {
@@ -43,7 +47,15 @@ fn blocks(o: &mcsm_enlighten::enl::Object, magic_off: impl Fn(u16) -> usize) -> 
         .enumerate()
         .filter(|(_, b)| b.len > 0 || b.ty != 0)
         .map(|(i, b)| {
-            format!("+0x{:x} {} t{} f{} {} {}", b.rec, block_name(b.ty), b.ty, b.flag, b.len, magic(o.block(i), magic_off(b.ty)))
+            format!(
+                "+0x{:x} {} t{} f{} {} {}",
+                b.rec,
+                block_name(b.ty),
+                b.ty,
+                b.flag,
+                b.len,
+                magic(o.block(i), magic_off(b.ty))
+            )
         })
         .collect::<Vec<_>>()
         .join(", ")
@@ -54,7 +66,11 @@ fn main() {
     for a in std::env::args().skip(1) {
         let p = PathBuf::from(&a);
         if p.is_dir() {
-            let mut v: Vec<PathBuf> = std::fs::read_dir(&p).unwrap().filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.extension().is_some_and(|x| x == "enl")).collect();
+            let mut v: Vec<PathBuf> = std::fs::read_dir(&p)
+                .unwrap()
+                .filter_map(|e| e.ok().map(|e| e.path()))
+                .filter(|p| p.extension().is_some_and(|x| x == "enl"))
+                .collect();
             v.sort();
             paths.extend(v);
         } else {
@@ -77,11 +93,20 @@ fn main() {
         let _ = crc64("EnlightenData");
         println!(
             "{}  '{}'  signature=0x{:016x} magic=0x{:08x} v{}  systems={} probe_sets={}",
-            p.file_name().unwrap().to_string_lossy(), e.name, e.signature.0, e.signature.1, e.signature.2, e.systems.len(), e.probes.len()
+            p.file_name().unwrap().to_string_lossy(),
+            e.name,
+            e.signature.0,
+            e.signature.1,
+            e.signature.2,
+            e.systems.len(),
+            e.probes.len()
         );
         for (i, s) in e.systems.iter().enumerate() {
             let g = s.guid();
-            println!("  system {} name=0x{:016x} env=0x{:x} guid=({},0x{:x})  blobs={:?}", i, s.name, s.env, g.0, g.1, s.blob_sizes);
+            println!(
+                "  system {} name=0x{:016x} env=0x{:x} guid=({},0x{:x})  blobs={:?}",
+                i, s.name, s.env, g.0, g.1, s.blob_sizes
+            );
             let m = s.core.meta;
             let gs = s.core.gesg();
             println!(
@@ -95,13 +120,24 @@ fn main() {
             );
             println!(
                 "    ClusterAlbedo  entries={} clusters={} c={} material_guids={}",
-                s.cawm.entries(), s.cawm.clusters(), u32_at(s.cawm.materials(), 12), s.cawm.material_guids()
+                s.cawm.entries(),
+                s.cawm.clusters(),
+                u32_at(s.cawm.materials(), 12),
+                s.cawm.material_guids()
             );
             let vb = s.vis.bytes();
             let f: Vec<u32> = (0..10).map(|k| u32_at(vb, 0x18 + 4 * k)).collect();
-            println!("    Visibility     kind={} size={} fields={:?}", s.vis.kind(), s.blob_sizes[3], f);
+            println!(
+                "    Visibility     kind={} size={} fields={:?}",
+                s.vis.kind(),
+                s.blob_sizes[3],
+                f
+            );
             println!("    rsc  blocks: {}", blocks(&s.core.obj, |_| 0));
-            println!("    iw   blocks: {}", blocks(&s.iw.obj, |t| if t == 4 { 0x20 } else { 0 }));
+            println!(
+                "    iw   blocks: {}",
+                blocks(&s.iw.obj, |t| if t == 4 { 0x20 } else { 0 })
+            );
             println!("    cawm blocks: {}", blocks(&s.cawm.obj, |_| 0));
             tot[3] += s.iw.points() as u64;
             tot[4] += s.iw.clusters() as u64;
@@ -118,7 +154,9 @@ fn main() {
             );
             let rows: Vec<String> = (0..4)
                 .map(|r| {
-                    let v: Vec<String> = (0..4).map(|c| r2(mcsm_enlighten::enl::f32_at(b, 0x40 + 16 * r + 4 * c))).collect();
+                    let v: Vec<String> = (0..4)
+                        .map(|c| r2(mcsm_enlighten::enl::f32_at(b, 0x40 + 16 * r + 4 * c)))
+                        .collect();
                     format!("({})", v.join(", "))
                 })
                 .collect();

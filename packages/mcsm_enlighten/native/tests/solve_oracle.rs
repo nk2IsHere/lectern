@@ -7,13 +7,29 @@ mod common;
 
 #[test]
 fn rivaltown_solve_matches_oracle() {
-    let (Some(f), Some(x)) = (enl("adv_rivalTown"), exe()) else { return };
-    let Some(_) = oracle("A", "ilb_f1_0.bin") else { return };
+    let (Some(f), Some(x)) = (enl("adv_rivalTown"), exe()) else {
+        return;
+    };
+    let Some(_) = oracle("A", "ilb_f1_0.bin") else {
+        return;
+    };
     let e = EnlightenData::parse(&f).unwrap();
     let dirs = DirTable::from_exe(&x).unwrap();
-    for run_frame in [("A", 1), ("A", 2), ("B", 1), ("B", 2), ("B", 3), ("B", 5), ("B", 8), ("C", 1), ("C", 2)] {
+    for run_frame in [
+        ("A", 1),
+        ("A", 2),
+        ("B", 1),
+        ("B", 2),
+        ("B", 3),
+        ("B", 5),
+        ("B", 8),
+        ("C", 1),
+        ("C", 2),
+    ] {
         let (run, fr) = run_frame;
-        let ilbs: Vec<_> = (0..3).map(|k| ilb_from_dump(&oracle(run, &format!("ilb_f{fr}_{k}.bin")).unwrap())).collect();
+        let ilbs: Vec<_> = (0..3)
+            .map(|k| ilb_from_dump(&oracle(run, &format!("ilb_f{fr}_{k}.bin")).unwrap()))
+            .collect();
         let refs: Vec<_> = ilbs.iter().collect();
         for (k, s) in e.systems.iter().enumerate() {
             let w = s.core.width() as usize;
@@ -21,7 +37,17 @@ fn rivaltown_solve_matches_oracle() {
             let mut irr = vec![0u8; w * h * 4];
             let mut dir = vec![0u8; w * h * 4];
             let list = input_list(&s.core, &refs);
-            solve(&s.core, &list, &dirs, SolveParams::default(), &mut Scratch::default(), &mut irr, &mut dir, w).unwrap();
+            solve(
+                &s.core,
+                &list,
+                &dirs,
+                SolveParams::default(),
+                &mut Scratch::default(),
+                &mut irr,
+                &mut dir,
+                w,
+            )
+            .unwrap();
             let want = oracle(run, &format!("out_f{fr}_{k}.bin")).unwrap();
             // The dump is taken at the next frame's update; the biggest
             // system's job can still be running then (its directional slice,

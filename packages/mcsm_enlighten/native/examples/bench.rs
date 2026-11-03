@@ -14,13 +14,43 @@ fn main() {
     let scene = a.get(1).map(String::as_str).unwrap_or("adv_rivalTown");
     let frames: usize = a.get(2).and_then(|s| s.parse().ok()).unwrap_or(200);
     let threads: usize = a.get(3).and_then(|s| s.parse().ok()).unwrap_or(1);
-    let mut sc = Scene::with_threads(EnlightenData::parse(&enl(scene).unwrap()).unwrap(), DirTable::from_exe(&exe().unwrap()).unwrap(), threads);
-    let sun = Light::Directional { dir: [-0.5143, -0.569, -0.6417], colour: [1.2, 0.9747, 0.6878, 1.0], per_cluster_vis: true };
+    let mut sc = Scene::with_threads(
+        EnlightenData::parse(&enl(scene).unwrap()).unwrap(),
+        DirTable::from_exe(&exe().unwrap()).unwrap(),
+        threads,
+    );
+    let sun = Light::Directional {
+        dir: [-0.5143, -0.569, -0.6417],
+        colour: [1.2, 0.9747, 0.6878, 1.0],
+        per_cluster_vis: true,
+    };
     let a8 = 0xba; // the albedo byte the oracle shows for the default material
-    let mats: Vec<(Vec<u8>, Vec<u8>)> = sc.data.systems.iter().map(|s| (vec![a8, a8, a8, 255].repeat(s.iw.clusters()), vec![0u8; 8 * s.iw.clusters()])).collect();
+    let mats: Vec<(Vec<u8>, Vec<u8>)> = sc
+        .data
+        .systems
+        .iter()
+        .map(|s| {
+            (
+                vec![a8, a8, a8, 255].repeat(s.iw.clusters()),
+                vec![0u8; 8 * s.iw.clusters()],
+            )
+        })
+        .collect();
     let mut times = Vec::new();
     for _ in 0..frames {
-        let fr: Vec<SystemFrame> = mats.iter().map(|m| SystemFrame { lights: vec![LitLight { light: &sun, vis: None }], materials: Materials { albedo: &m.0, emissive: &m.1 } }).collect();
+        let fr: Vec<SystemFrame> = mats
+            .iter()
+            .map(|m| SystemFrame {
+                lights: vec![LitLight {
+                    light: &sun,
+                    vis: None,
+                }],
+                materials: Materials {
+                    albedo: &m.0,
+                    emissive: &m.1,
+                },
+            })
+            .collect();
         let t = Instant::now();
         sc.input_jobs(&fr);
         let t1 = t.elapsed();
@@ -30,6 +60,11 @@ fn main() {
     times.sort_by(|x, y| x.1.partial_cmp(&y.1).unwrap());
     let med = times[times.len() / 2];
     let p99 = times[times.len() * 99 / 100];
-    let texels: u32 = sc.data.systems.iter().map(|s| s.core.width() * s.core.height()).sum();
+    let texels: u32 = sc
+        .data
+        .systems
+        .iter()
+        .map(|s| s.core.width() * s.core.height())
+        .sum();
     println!("{scene} ({threads} threads): {} systems, {texels} texels; per frame median {:.2} ms (input {:.2} ms), p99 {:.2} ms over {frames} frames", sc.data.systems.len(), med.1, med.0, p99.1);
 }

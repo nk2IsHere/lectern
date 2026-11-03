@@ -56,7 +56,12 @@ pub fn grid_weights(vis: &Visibility, d: [f32; 3]) -> ([usize; 4], [u8; 4]) {
     let r1 = (r0 + 1).min(rows - 1).max(0);
     let fr = t - r0 as f32;
     let u = libm::atan2f(n[2], -n[0]) * (0.5 * core::f32::consts::FRAC_1_PI) + 0.5;
-    let ring = |r: i32| -> (usize, i32) { (u16_at(g, grid + 8 + 2 * r as usize) as usize, u16_at(g, grid + 0x88 + 2 * r as usize) as i32) };
+    let ring = |r: i32| -> (usize, i32) {
+        (
+            u16_at(g, grid + 8 + 2 * r as usize) as usize,
+            u16_at(g, grid + 0x88 + 2 * r as usize) as i32,
+        )
+    };
     let (b0, n0) = ring(r0);
     let (b1, n1) = ring(r1);
     let p0 = n0 as f32 * u;
@@ -67,14 +72,36 @@ pub fn grid_weights(vis: &Visibility, d: [f32; 3]) -> ([usize; 4], [u8; 4]) {
     let c1n = if c1 + 1 < n1 { c1 + 1 } else { c1 + 1 - n1 };
     let f0 = p0 - c0 as f32;
     let f1 = p1 - c1 as f32;
-    let w = [(1.0 - f0) * (1.0 - fr), (1.0 - fr) * f0, (1.0 - f1) * fr, f1 * fr];
+    let w = [
+        (1.0 - f0) * (1.0 - fr),
+        (1.0 - fr) * f0,
+        (1.0 - f1) * fr,
+        f1 * fr,
+    ];
     let b: [u8; 4] = std::array::from_fn(|k| crate::sse::cvttss2si64(w[k] * 255.0) as u8);
-    let b0w = 255u8.wrapping_sub(b[3]).wrapping_sub(b[2]).wrapping_sub(b[1]);
-    ([b0 + c0 as usize, b0 + c0n as usize, b1 + c1 as usize, b1 + c1n as usize], [b0w, b[1], b[2], b[3]])
+    let b0w = 255u8
+        .wrapping_sub(b[3])
+        .wrapping_sub(b[2])
+        .wrapping_sub(b[1]);
+    (
+        [
+            b0 + c0 as usize,
+            b0 + c0n as usize,
+            b1 + c1 as usize,
+            b1 + c1n as usize,
+        ],
+        [b0w, b[1], b[2], b[3]],
+    )
 }
 
 /// One byte per cluster (0 = shadowed, 255 = lit) into `out`.
-pub fn directional_visibility(vis: &Visibility, clusters: usize, d: [f32; 3], cache: &mut VisCache, out: &mut [u8]) {
+pub fn directional_visibility(
+    vis: &Visibility,
+    clusters: usize,
+    d: [f32; 3],
+    cache: &mut VisCache,
+    out: &mut [u8],
+) {
     let g = vis.bytes();
     let kind = u32_at(g, 0x1c) as usize;
     let (bits, per_byte_log2) = match kind {
@@ -96,7 +123,11 @@ pub fn directional_visibility(vis: &Visibility, clusters: usize, d: [f32; 3], ca
             Some(i) => i,
             None => {
                 let o = u32_at(g, offs + 4 * t as usize) as usize;
-                let e = if (t as usize) + 1 >= tiles { u32_at(g, 0x28) as usize } else { u32_at(g, offs + 4 * t as usize + 4) as usize };
+                let e = if (t as usize) + 1 >= tiles {
+                    u32_at(g, 0x28) as usize
+                } else {
+                    u32_at(g, offs + 4 * t as usize + 4) as usize
+                };
                 let mut buf = Vec::new();
                 unpack(&g[data + o..(data + e).min(g.len())], &mut buf);
                 if cache.tiles.len() >= 8 {

@@ -55,20 +55,48 @@ impl Scene {
 
     /// `threads` workers per system solve (1 = the calling thread only).
     pub fn with_threads(data: EnlightenData, dirs: DirTable, threads: usize) -> Scene {
-        let state = data.systems.iter().map(|s| SystemState::new(s, threads)).collect();
+        let state = data
+            .systems
+            .iter()
+            .map(|s| SystemState::new(s, threads))
+            .collect();
         let ilbs = data
             .systems
             .iter()
-            .map(|s| InputLighting { guid: s.iw.obj.guid(), entries: vec![[0.0; 4]; s.iw.input_lighting_entries()] })
+            .map(|s| InputLighting {
+                guid: s.iw.obj.guid(),
+                entries: vec![[0.0; 4]; s.iw.input_lighting_entries()],
+            })
             .collect();
-        Scene { data, dirs, state, ilbs, params: SolveParams::default(), bounce_scale: 0.9 }
+        Scene {
+            data,
+            dirs,
+            state,
+            ilbs,
+            params: SolveParams::default(),
+            bounce_scale: 0.9,
+        }
     }
 
     /// The input lighting jobs of all systems.
     pub fn input_jobs(&mut self, frames: &[SystemFrame]) {
-        for (((s, st), ilb), f) in self.data.systems.iter().zip(&mut self.state).zip(&mut self.ilbs).zip(frames) {
+        for (((s, st), ilb), f) in self
+            .data
+            .systems
+            .iter()
+            .zip(&mut self.state)
+            .zip(&mut self.ilbs)
+            .zip(frames)
+        {
             direct_input_lighting(&s.iw, &f.lights, &mut st.incident);
-            input_lighting(&s.iw, &st.incident, &f.materials, &st.bounce, self.bounce_scale, &mut ilb.entries);
+            input_lighting(
+                &s.iw,
+                &st.incident,
+                &f.materials,
+                &st.bounce,
+                self.bounce_scale,
+                &mut ilb.entries,
+            );
         }
     }
 
@@ -82,7 +110,18 @@ impl Scene {
             st.output.fill(0);
             let (irr, dir) = st.output.split_at_mut(w * h * 4);
             let list = input_list(&s.core, &refs);
-            if solve(&s.core, &list, &self.dirs, self.params, &mut st.scratch, irr, dir, w).is_ok() {
+            if solve(
+                &s.core,
+                &list,
+                &self.dirs,
+                self.params,
+                &mut st.scratch,
+                irr,
+                dir,
+                w,
+            )
+            .is_ok()
+            {
                 resample_bounce(&s.core, irr, 4 * w, self.params.scale, &mut st.bounce);
             }
         }

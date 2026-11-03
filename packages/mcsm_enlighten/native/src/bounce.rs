@@ -13,7 +13,13 @@ use crate::enl::{f32_at, u16_at, u32_at, RadSystemCore};
 /// Resamples `irr` (RGBM, `pitch` bytes per row, range 1/`scale`) into the
 /// bounce buffer's entries (one float4 per cluster: RGB and the weight sum
 /// normalised to 1).
-pub fn resample_bounce(core: &RadSystemCore, irr: &[u8], pitch: usize, scale: f32, bounce: &mut [[f32; 4]]) {
+pub fn resample_bounce(
+    core: &RadSystemCore,
+    irr: &[u8],
+    pitch: usize,
+    scale: f32,
+    bounce: &mut [[f32; 4]],
+) {
     let g = core.gerd();
     if g.is_empty() {
         return;
@@ -35,7 +41,11 @@ pub fn resample_bounce(core: &RadSystemCore, irr: &[u8], pitch: usize, scale: f3
             let o = 4 * ((y * pitch) as i64 / 4) as usize + 4 * x;
             let b = &irr[o..o + 4];
             let m = (b[3] as f32 * (1.0 / 255.0)) * range;
-            let rgb = [b[0] as f32 * (1.0 / 255.0), b[1] as f32 * (1.0 / 255.0), b[2] as f32 * (1.0 / 255.0)];
+            let rgb = [
+                b[0] as f32 * (1.0 / 255.0),
+                b[1] as f32 * (1.0 / 255.0),
+                b[2] as f32 * (1.0 / 255.0),
+            ];
             let v = [rgb[0] * m, rgb[1] * m, rgb[2] * m, 1.0];
             for l in 0..4 {
                 acc[l] += v[l] * w;

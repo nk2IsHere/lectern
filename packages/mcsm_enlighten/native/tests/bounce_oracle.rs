@@ -5,13 +5,21 @@ use mcsm_enlighten::enl::EnlightenData;
 use mcsm_enlighten::testdata::{enl, oracle};
 
 fn floats(b: &[u8]) -> Vec<[f32; 4]> {
-    b.chunks_exact(16).map(|c| std::array::from_fn(|i| f32::from_le_bytes(c[4 * i..4 * i + 4].try_into().unwrap()))).collect()
+    b.chunks_exact(16)
+        .map(|c| {
+            std::array::from_fn(|i| f32::from_le_bytes(c[4 * i..4 * i + 4].try_into().unwrap()))
+        })
+        .collect()
 }
 
 #[test]
 fn rivaltown_bounce_matches_oracle() {
-    let Some(f) = enl("adv_rivalTown") else { return };
-    let Some(_) = oracle("B", "bb_f1_0.bin") else { return };
+    let Some(f) = enl("adv_rivalTown") else {
+        return;
+    };
+    let Some(_) = oracle("B", "bb_f1_0.bin") else {
+        return;
+    };
     let e = EnlightenData::parse(&f).unwrap();
     for (run, fr) in [("A", 1), ("B", 1), ("B", 2), ("B", 3), ("B", 8), ("C", 1)] {
         for (k, s) in e.systems.iter().enumerate() {
