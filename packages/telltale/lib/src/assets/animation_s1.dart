@@ -4,6 +4,7 @@ import '../errors.dart';
 import '../meta/meta_file.dart';
 import '../meta/value.dart';
 import 'cspk_s1.dart';
+import 'cspk_s2.dart';
 
 /// Keys of a `KeyframedValue<Transform>` (root, single bone or mover).
 class TransformKeys {
@@ -33,6 +34,7 @@ class AnimValueS1 {
     required this.name,
     this.raw,
     this.skeletal,
+    this.tracks,
     this.transformKeys,
   });
   final String type;
@@ -46,6 +48,10 @@ class AnimValueS1 {
 
   /// Non-null for `SkeletonPoseValue` and `CompressedSkeletonPoseKeys`.
   final SkeletalSamples? skeletal;
+
+  /// Non-null for S2's `CompressedSkeletonPoseKeys2` (a channel per bone and
+  /// transform part, each with its own times).
+  final SkeletalTracks? tracks;
 
   /// Non-null for `KeyframedValue<Transform>`.
   final TransformKeys? transformKeys;
@@ -62,7 +68,8 @@ class AnimValueS1 {
   bool get homogeneous => flags & 0x200 != 0;
 }
 
-/// S1 Animation (v4) — docs/formats/visual.md "Animation".
+/// Animation (S1 v4, S2 v5) — formats/telltale/visual/animation.md
+/// "Animation".
 class AnimationS1 {
   AnimationS1({
     required this.name,
@@ -100,6 +107,9 @@ class AnimationS1 {
               ),
               _ => null,
             },
+            tracks: type == 'CompressedSkeletonPoseKeys2'
+                ? decodeCspkS2(raw as Uint8List, flags: flags[i])
+                : null,
             transformKeys: type == 'KeyframedValue<Transform>'
                 ? _keys(raw as MetaObject)
                 : null,

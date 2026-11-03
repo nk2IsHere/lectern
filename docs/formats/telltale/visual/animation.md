@@ -166,10 +166,11 @@ The deserialiser is 0x843510 and the evaluator 0x843910.
 - Playback binary-searches the times, lerps translation and uses a hemisphere-corrected nlerp for rotation.
 - glTF LINEAR sampling is close to this.
 
-## CompressedSkeletonPoseKeys2 (S2) [EXE2 0x14068acc0] [LOCAL 271/271 exact]
+## CompressedSkeletonPoseKeys2 (S2) [EXE2 0x14068acc0] [LOCAL cspk2_sweep]
 
-The evaluator is 0x14068acc0 in `Minecraft2.exe`.
+The evaluator is 0x14068acc0 in `Minecraft2.exe`; it decodes the stream into a per-instance state and evaluates it in the same call.
 TelltaleToolLib's header struct is wrong for this type.
+In an `.anm` the value is a u32 size and that many bytes, as S1's keys.
 
 | Offset | Content |
 |---|---|
@@ -184,30 +185,54 @@ TelltaleToolLib's header struct is wrong for this type.
 
 ### Key header word w
 
-- time = (w & 0xffff)/65535 × time scale;
-- bone = (w >> 16) & 0xfff;
-- bit 30: rotation (1) or translation (0);
-- bit 31: delta from the previous key on that channel (1) or absolute (0);
+- time = (w & 0xffff) · 1.5259022e-05 (1/65535) · time scale, each product rounded to float32.
+- bone = (w >> 16) & 0xfff.
+- bit 30: rotation (1) or translation (0).
+- bit 31: delta from the previous key on that channel (1) or absolute (0).
 - bits 28–29: component order `sel` (absolute rotation only).
+- The time scale is not the clip's length (skM1_nurm_swim.anm: 273 against a length of 1.8), so key times are quantised to scale/65535. [LOCAL]
 
-### Values
+### Values [EXE2 0x14068ae2c–0x14068af2a, 0x14068b2e0–0x14068b9af]
 
 - Values come from the stream in packs of 4, through four separate queues: absolute T, delta T, absolute R, delta R.
 - When a queue is empty, the next pack is read at the current stream position: 32 bytes for an absolute pack (4 low words, then 4 high words), 16 bytes for a delta pack.
-- Absolute T: 20/22/22-bit fields · RangeVector/(2^20−1, 2^22−1, 2^22−1) + MinVector.
-- Delta T: 10/11/11-bit fields · RangeDeltaV/(1023, 2047, 2047) + MinDeltaV, added to the previous key.
+- Before any key the ranges are scaled once: RangeVector by (9.536752e-07, 2.3841864e-07, 2.3841864e-07), that is 1/(2^20−1) and 1/(2^22−1); RangeDeltaV and RangeDeltaQ by (0.0009775171, 0.0004885198, 0.0004885198), 1/1023 and 1/2047.
+- Every component is then `raw · scaledRange + min` in float32 (a multiply, then an add; no fused operation).
+- Absolute T: the 20/22/22-bit fields with RangeVector and MinVector.
+- Delta T: the 10/11/11-bit fields with RangeDeltaV and MinDeltaV, added to the channel's previous key.
 - Absolute R:
-  - a = A·1.349e-6 − 1/√2, b = B·3.37e-7 − 1/√2, c = C·3.37e-7 − 1/√2, d = √(1−a²−b²−c²);
+  - a = A · 1.3487004e-06 − 0.70710677, b = B · 3.3717487e-07 − 0.70710677, c = C · 3.3717487e-07 − 0.70710677 (the scales are √2/(2^20−1) and √2/(2^22−1));
+  - d = √max(0, ((1 − a²) − b²) − c²);
   - with arr = (a,b,c,d): q.x = arr[sel], q.y = arr[sel^1], q.z = arr[sel^2], q.w = arr[sel^3].
-- Delta R: 10/11/11-bit fields · RangeDeltaQ + MinDeltaQ, w = √(…), then Q = Q_prev ⊗ dQ.
+- Delta R: the 10/11/11-bit fields with RangeDeltaQ and MinDeltaQ, w = √max(0, ((1 − x²) − y²) − z²), then Q = Q_prev ⊗ dQ with each component summed in this order:
+  - x = ((pw·dx + px·dw) + py·dz) − pz·dy;
+  - y = ((py·dw + pw·dy) + pz·dx) − px·dz;
+  - z = ((pz·dw + pw·dz) + px·dy) − py·dx;
+  - w = ((pw·dw − px·dx) − py·dy) − pz·dz.
+- Delta products are not renormalised; over every S2 clip |q| stays within 6.9e-6 of 1. [LOCAL]
+- Before a channel's first key its state is T = 0, Q = identity, so a track may start with a delta.
 
-### State and playback
+### Playback [EXE2 0x14068b0dc–0x14068b1e0, 0x14068b230–0x14068b9ea, 0x14068ba90–0x14068bc36]
 
-- Before a bone's first key the state is T = 0, Q = identity.
-- About a third of tracks start with a delta. [LOCAL]
-- Playback keeps the previous and next keys per bone and channel.
-- This maps directly to glTF LINEAR samplers with separate time arrays per channel.
+- Each bone keeps, per channel, a previous and a next key (time and value); at a reset both are time −1 with T = 0 and Q = identity (0x14101f5f0, 0x14101f600).
+- A time earlier than the last evaluated one resets the state and decodes from the start.
+- Headers are read in stream order while the header's channel's next key is due (next time ≤ t); reading one moves next to previous and decodes the new next key.
+- When the replaced key is the reset key (time −1), the previous value becomes the new key's value too, so a channel holds its first key's value before that key's time.
+- The encoder writes each header no earlier than the key it replaces falls due (a first key counting as due at time 0), so per-channel evaluation equals the stream's in 27,290 of the 27,291 S2 values. [LOCAL]
+- The exception is `rec_env_prisonMaze_return_cs_failJesseJackTrunk_1_polish_Jesse_3.anm`, whose first keys sit at 0.0333 s: bone 0's second header blocks the other bones' first keys until then, so before 0.0333 s those bones keep the reset state, not their first key. [LOCAL] [INF]
+- Translation: f = (t − tp) · (1/(tn − tp)), T = p + f·(n − p).
+- Rotation: the same f; s = 1 if n·p ≥ 0, else −1 (0x140ca5b10); q = p·(1 − f) + n·(s·f), normalised by 1/√|q|²; the dot product and |q|² are summed x, y, z, w in order.
+- The fraction is never clamped: past a channel's last key the exe extrapolates along its last segment.
+- The value's mirror bit (controller flag 0x8000000, read at 0x14068ad37) multiplies T.x, Q.y and Q.z by −1 after evaluation, as S1's keys; bones map through the skeleton's mirror index, and a bone the skeleton lacks is skipped (0xffff).
+- An additive value (flag 0x10000) scales T by the bone's weight and slerps Q from identity by it (0x14038e6f0), as S1's.
 - The translation scaling rule of "Animation → bone transforms" applies to the result.
+
+### Counts [LOCAL cspk2_sweep]
+
+- Every copy of every S2 archive: 29,804 `.anm` files hold 27,291 CSPK2 values with 476,439 bones, 952,878 channels and 34,387,056 keys; every one decodes, and every value stream is used exactly.
+- Every bone has keys on both channels; no channel has two keys at one time or times that go down.
+- 106 channels start after time 0, by at most 0.0333 s.
+- 227,009 channels end before their clip's length (by up to 21 s), and in 1,575 of them the last segment moves, so the exe extrapolates until the clip ends; most gaps are under one quantisation step of the time scale.
 
 ## Interpolation of skeletal samples [EXE 0x83c6a0] [LOCAL]
 

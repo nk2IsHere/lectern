@@ -2,16 +2,19 @@
 part of 'codecs.dart';
 
 void _registerSceneCodecs() {
-  // S1 compressed skeletal keys: u32 size + opaque blob (decoded by assets/cspk_s1.dart).
-  customCodecs['CompressedSkeletonPoseKeys'] = CustomCodec(
-    (r, _) => r.rawBytes(r.u32()),
-    (w, _, v) {
+  // Compressed skeletal keys, S1's and S2's: u32 size + opaque blob (decoded
+  // by assets/cspk_s1.dart and assets/cspk_s2.dart).
+  for (final t in const [
+    'CompressedSkeletonPoseKeys',
+    'CompressedSkeletonPoseKeys2',
+  ]) {
+    customCodecs[t] = CustomCodec((r, _) => r.rawBytes(r.u32()), (w, _, v) {
       final b = v as Uint8List;
       w
         ..u32(b.length)
         ..bytes(b);
-    },
-  );
+    });
+  }
   postCodecs['Scene'] = PostCodec(
     (r, o) {
       o.extra['agents'] = r.block(() {
