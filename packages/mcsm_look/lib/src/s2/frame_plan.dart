@@ -1,0 +1,300 @@
+import 'dart:typed_data';
+
+/// What S2's frame draws, pass by pass, as plain data: built on the CPU from
+/// the session's state the way Minecraft2.exe fills its constant buffers
+/// (or, for checks, from an oracle capture), and run on the GPU by
+/// mcsm_look_scene's S2 frame. Keeping the plan apart from the GPU lets the
+/// CPU side be compared with the exe's own buffers without a GPU
+/// (formats/s2/frame.md).
+class S2FramePlan {
+  S2FramePlan(this.targets, this.passes);
+
+  /// Every render target the frame uses, by name.
+  final Map<String, S2TargetSpec> targets;
+  final List<S2PassPlan> passes;
+}
+
+/// A render target (or a compute pass's storage image): size, format (the exe's DXGI name without the
+/// `DXGI_FORMAT_` prefix, e.g. `R11G11B10_FLOAT`), layers, mips and samples.
+class S2TargetSpec {
+  const S2TargetSpec(
+    this.width,
+    this.height,
+    this.format, {
+    this.layers = 1,
+    this.mips = 1,
+    this.samples = 1,
+    this.storage = false,
+    this.volume = false,
+  });
+  final int width, height, layers, mips, samples;
+  final String format;
+
+  /// A 3D texture of [layers] depth slices rather than an array.
+  final bool volume;
+
+  /// Whether a compute pass writes it as a storage image.
+  final bool storage;
+
+  bool get isDepth => format.startsWith('D');
+}
+
+/// One attachment of a pass: a target (a mip and layer of it) and what the
+/// pass does with its contents first.
+class S2Attachment {
+  const S2Attachment(
+    this.target, {
+    this.mip = 0,
+    this.layer = 0,
+    this.clear,
+    this.clearDepth,
+    this.clearStencil,
+  });
+  final String target;
+  final int mip, layer;
+
+  /// A colour clear (RGBA), or null to load.
+  final List<double>? clear;
+  final double? clearDepth;
+  final int? clearStencil;
+}
+
+sealed class S2PassPlan {
+  S2PassPlan(this.name);
+  final String name;
+}
+
+/// A render pass: colour attachments, an optional depth attachment and its
+/// draws in order.
+class S2RenderPassPlan extends S2PassPlan {
+  S2RenderPassPlan(super.name, this.colors, this.depth, this.draws);
+  final List<S2Attachment> colors;
+  final S2Attachment? depth;
+  final List<S2DrawPlan> draws;
+}
+
+/// A compute dispatch.
+class S2DispatchPlan extends S2PassPlan {
+  S2DispatchPlan(super.name, this.shader, this.groups, this.resources);
+  final String shader;
+  final List<int> groups;
+  final S2Resources resources;
+}
+
+/// Where a texture or texel buffer a shader reads comes from.
+sealed class S2TextureRef {
+  const S2TextureRef();
+}
+
+/// A slice texture by stem (`textures/<stem>.json` and `.bin`), as sRGB
+/// when the exe's view is.
+class S2FileTexture extends S2TextureRef {
+  const S2FileTexture(this.stem, {this.srgb = false});
+  final String stem;
+  final bool srgb;
+}
+
+/// One of the frame's targets, a range of its mips and layers.
+class S2TargetTexture extends S2TextureRef {
+  const S2TargetTexture(
+    this.target, {
+    this.mip = 0,
+    this.mips = 1,
+    this.layer = 0,
+    this.layers = 1,
+  });
+  final String target;
+  final int mip, mips, layer, layers;
+}
+
+/// A texel buffer's contents (format as a DXGI name).
+class S2BufferTexture extends S2TextureRef {
+  const S2BufferTexture(this.bytes, this.format);
+  final Uint8List bytes;
+  final String format;
+}
+
+/// A texture filled with constant texels, for an input a pass does not have
+/// yet (format as a DXGI name, the bytes of one texel).
+class S2ConstantTexture extends S2TextureRef {
+  const S2ConstantTexture(this.format, this.texel, {this.type = '2d'});
+  final String format;
+  final Uint8List texel;
+  final String type;
+}
+
+/// A sampler state as Direct3D 11 describes it.
+class S2SamplerState {
+  const S2SamplerState({
+    this.minLinear = true,
+    this.magLinear = true,
+    this.mipLinear = true,
+    this.address = const ['wrap', 'wrap', 'wrap'],
+    this.anisotropy = 1,
+    this.compare,
+    this.minLod = 0,
+    this.maxLod = 1000,
+    this.lodBias = 0,
+    this.border = 'transparentBlack',
+  });
+  final bool minLinear, magLinear, mipLinear;
+
+  /// U, V, W: `wrap`, `clamp`, `mirror`, `border`.
+  final List<String> address;
+  final int anisotropy;
+
+  /// A comparison function name (`less`, `lessEqual`, …) or null.
+  final String? compare;
+  final double minLod, maxLod, lodBias;
+  final String border;
+}
+
+/// A read-write resource a compute shader binds (`u#`, or a raw or
+/// structured buffer `RawT#`/`RawU#`).
+sealed class S2StorageRef {
+  const S2StorageRef();
+}
+
+/// A buffer holding [bytes] for this dispatch only (an input the exe filled
+/// on the CPU, or a written buffer whose result nothing in the plan reads);
+/// [format] names the texel format of a storage texel buffer.
+class S2InlineBuffer extends S2StorageRef {
+  const S2InlineBuffer(this.bytes, {this.format});
+  final Uint8List bytes;
+  final String? format;
+}
+
+/// A mip and layer of a frame target, written as a storage image.
+class S2ImageRef extends S2StorageRef {
+  const S2ImageRef(this.target, {this.mip = 0, this.layer = 0});
+  final String target;
+  final int mip, layer;
+}
+
+/// What a shader stage binds: constant buffers by block name, textures by
+/// GLSL name, samplers by `s#` register and storage resources by name.
+class S2Resources {
+  S2Resources({
+    Map<String, Uint8List>? blocks,
+    Map<String, S2TextureRef>? textures,
+    Map<int, S2SamplerState>? samplers,
+    Map<String, S2StorageRef>? storage,
+  }) : blocks = blocks ?? {},
+       textures = textures ?? {},
+       samplers = samplers ?? {},
+       storage = storage ?? {};
+  final Map<String, Uint8List> blocks;
+  final Map<String, S2TextureRef> textures;
+  final Map<int, S2SamplerState> samplers;
+  final Map<String, S2StorageRef> storage;
+}
+
+/// Blend state of one colour target.
+class S2Blend {
+  const S2Blend({
+    this.enabled = false,
+    this.color = const ['one', 'zero', 'add'],
+    this.alpha = const ['one', 'zero', 'add'],
+    this.writeMask = 0xf,
+  });
+  final bool enabled;
+
+  /// source factor, destination factor, operation.
+  final List<String> color, alpha;
+  final int writeMask;
+}
+
+/// Raster and depth state of a draw.
+class S2DrawState {
+  const S2DrawState({
+    this.cull = 'back',
+    this.frontCounterClockwise = false,
+    this.depthTest = true,
+    this.depthWrite = true,
+    this.depthFunc = 'lessEqual',
+    this.blends = const [],
+    this.depthBias = 0,
+    this.slopeScaledDepthBias = 0,
+    this.depthBiasClamp = 0,
+    this.topology = 'triangleList',
+  });
+  final String cull;
+  final bool frontCounterClockwise, depthTest, depthWrite;
+  final String depthFunc;
+  final List<S2Blend> blends;
+  final double depthBias, slopeScaledDepthBias, depthBiasClamp;
+  final String topology;
+}
+
+/// Where a draw's vertices come from.
+sealed class S2Geometry {
+  const S2Geometry();
+}
+
+/// A mesh's shipped streams (`meshes/<stem>.s2vtx`): index buffer [ibuffer]
+/// from [firstIndex], [indexCount] indices.
+class S2MeshGeometry extends S2Geometry {
+  const S2MeshGeometry(
+    this.mesh,
+    this.ibuffer,
+    this.firstIndex,
+    this.indexCount, {
+    this.instances = 1,
+  });
+  final String mesh;
+  final int ibuffer, firstIndex, indexCount, instances;
+}
+
+/// A draw of vertices given inline: one vertex buffer of [stride]-byte
+/// vertices whose attributes are fed to the vertex shader's inputs by
+/// register ([registers]: input register → (DXGI format, byte offset)); the
+/// exe's post passes draw its four-vertex screen quad this way.
+class S2InlineGeometry extends S2Geometry {
+  const S2InlineGeometry(
+    this.bytes,
+    this.stride,
+    this.registers,
+    this.vertexCount, {
+    this.instances = 1,
+    this.indices,
+  });
+  final Uint8List bytes;
+  final int stride, vertexCount, instances;
+  final Map<int, (String, int)> registers;
+
+  /// U16 indices, when the draw is indexed ([vertexCount] of them).
+  final Uint8List? indices;
+}
+
+/// A full-screen draw of [vertexCount] vertices without buffers (a pass
+/// that builds its vertices from SV_VertexID).
+class S2ScreenGeometry extends S2Geometry {
+  const S2ScreenGeometry(this.vertexCount, {this.instances = 1});
+  final int vertexCount, instances;
+}
+
+/// One draw: its shaders (ids into the slice's `shaders/`), geometry,
+/// state, viewport and each stage's resources.
+class S2DrawPlan {
+  S2DrawPlan({
+    required this.vertex,
+    required this.pixel,
+    required this.geometry,
+    required this.state,
+    required this.viewport,
+    required this.vertexResources,
+    required this.pixelResources,
+    this.label = '',
+    this.stencilRef = 0,
+  });
+  final String vertex;
+  final String? pixel;
+  final S2Geometry geometry;
+  final S2DrawState state;
+
+  /// x, y, width, height, min depth, max depth.
+  final List<double> viewport;
+  final S2Resources vertexResources, pixelResources;
+  final String label;
+  final int stencilRef;
+}

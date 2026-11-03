@@ -1,0 +1,368 @@
+import 'dart:typed_data';
+
+import 'frame_plan.dart';
+
+/// [S2FramePlan] as JSON, with byte payloads (constant buffers, texel
+/// buffers, constant texels) kept apart as blobs by name: a frame written
+/// for a check (ours, or one built from an oracle capture by
+/// the research tool replay_plan.py) reads back through [planFromJson].
+Map<String, Object?> planToJson(
+  S2FramePlan p,
+  String Function(Uint8List bytes) putBlob,
+) {
+  Map<String, Object?> res(S2Resources r) => {
+    'blocks': {
+      for (final MapEntry(:key, :value) in r.blocks.entries)
+        key: putBlob(value),
+    },
+    'textures': {
+      for (final MapEntry(:key, :value) in r.textures.entries)
+        key: switch (value) {
+          S2FileTexture(:final stem, :final srgb) => {
+            'file': stem,
+            if (srgb) 'srgb': true,
+          },
+          final S2TargetTexture t => {
+            'target': t.target,
+            'mip': t.mip,
+            'mips': t.mips,
+            'layer': t.layer,
+            'layers': t.layers,
+          },
+          S2BufferTexture(:final bytes, :final format) => {
+            'buffer': putBlob(bytes),
+            'format': format,
+          },
+          S2ConstantTexture(:final format, :final texel, :final type) => {
+            'constant': putBlob(texel),
+            'format': format,
+            'type': type,
+          },
+        },
+    },
+    'storage': {
+      for (final MapEntry(:key, :value) in r.storage.entries)
+        key: switch (value) {
+          S2InlineBuffer(:final bytes, :final format) => {
+            'inline': putBlob(bytes),
+            'format': ?format,
+          },
+          S2ImageRef(:final target, :final mip, :final layer) => {
+            'image': target,
+            'mip': mip,
+            'layer': layer,
+          },
+        },
+    },
+    'samplers': {
+      for (final MapEntry(:key, :value) in r.samplers.entries)
+        '$key': {
+          'min': value.minLinear,
+          'mag': value.magLinear,
+          'mip': value.mipLinear,
+          'address': value.address,
+          'anisotropy': value.anisotropy,
+          'compare': value.compare,
+          'lod': [value.minLod, value.maxLod, value.lodBias],
+          'border': value.border,
+        },
+    },
+  };
+  Map<String, Object?> att(S2Attachment a) => {
+    'target': a.target,
+    'mip': a.mip,
+    'layer': a.layer,
+    'clear': a.clear,
+    'clearDepth': a.clearDepth,
+    'clearStencil': a.clearStencil,
+  };
+  return {
+    'format': 'mcsm.s2frame/1',
+    'targets': {
+      for (final MapEntry(:key, :value) in p.targets.entries)
+        key: {
+          'width': value.width,
+          'height': value.height,
+          'format': value.format,
+          'layers': value.layers,
+          'mips': value.mips,
+          'samples': value.samples,
+          if (value.storage) 'storage': true,
+          if (value.volume) 'volume': true,
+        },
+    },
+    'passes': [
+      for (final pass in p.passes)
+        switch (pass) {
+          final S2RenderPassPlan r => {
+            'render': r.name,
+            'colors': [for (final c in r.colors) att(c)],
+            'depth': r.depth == null ? null : att(r.depth!),
+            'draws': [
+              for (final d in r.draws)
+                {
+                  'label': d.label,
+                  'vertex': d.vertex,
+                  'pixel': d.pixel,
+                  'geometry': switch (d.geometry) {
+                    final S2MeshGeometry g => {
+                      'mesh': g.mesh,
+                      'ibuffer': g.ibuffer,
+                      'first': g.firstIndex,
+                      'count': g.indexCount,
+                      'instances': g.instances,
+                    },
+                    final S2InlineGeometry g => {
+                      'inline': putBlob(g.bytes),
+                      'stride': g.stride,
+                      'registers': {
+                        for (final MapEntry(:key, :value)
+                            in g.registers.entries)
+                          '$key': [value.$1, value.$2],
+                      },
+                      'vertices': g.vertexCount,
+                      'instances': g.instances,
+                      if (g.indices case final i?) 'indices': putBlob(i),
+                    },
+                    final S2ScreenGeometry g => {
+                      'vertices': g.vertexCount,
+                      'instances': g.instances,
+                    },
+                  },
+                  'state': {
+                    'cull': d.state.cull,
+                    'frontCCW': d.state.frontCounterClockwise,
+                    'depthTest': d.state.depthTest,
+                    'depthWrite': d.state.depthWrite,
+                    'depthFunc': d.state.depthFunc,
+                    'depthBias': [
+                      d.state.depthBias,
+                      d.state.slopeScaledDepthBias,
+                      d.state.depthBiasClamp,
+                    ],
+                    'topology': d.state.topology,
+                    'blends': [
+                      for (final b in d.state.blends)
+                        {
+                          'on': b.enabled,
+                          'color': b.color,
+                          'alpha': b.alpha,
+                          'mask': b.writeMask,
+                        },
+                    ],
+                  },
+                  'stencilRef': d.stencilRef,
+                  'viewport': d.viewport,
+                  'vs': res(d.vertexResources),
+                  'ps': res(d.pixelResources),
+                },
+            ],
+          },
+          final S2DispatchPlan c => {
+            'dispatch': c.name,
+            'shader': c.shader,
+            'groups': c.groups,
+            'cs': res(c.resources),
+          },
+        },
+    ],
+  };
+}
+
+/// Reads [planToJson]'s form back; [blob] resolves a blob name.
+S2FramePlan planFromJson(
+  Map<String, Object?> j,
+  Uint8List Function(String name) blob,
+) {
+  if (j['format'] != 'mcsm.s2frame/1') {
+    throw FormatException('not an S2 frame plan: ${j['format']}');
+  }
+  List<double> nums(Object? l) => [
+    for (final x in l as List) (x as num).toDouble(),
+  ];
+  List<String> strs(Object? l) => (l as List).cast<String>();
+  S2Resources res(Object? o) {
+    final m = (o ?? const {}) as Map;
+    return S2Resources(
+      blocks: {
+        for (final MapEntry(:key, :value)
+            in (m['blocks'] as Map? ?? {}).entries)
+          key as String: blob(value as String),
+      },
+      textures: {
+        for (final MapEntry(:key, :value)
+            in (m['textures'] as Map? ?? {}).entries)
+          key as String: switch (value as Map) {
+            {'file': final String stem} => S2FileTexture(
+              stem,
+              srgb: value['srgb'] == true,
+            ),
+            {'target': final String t} => S2TargetTexture(
+              t,
+              mip: value['mip'] as int,
+              mips: value['mips'] as int,
+              layer: value['layer'] as int,
+              layers: value['layers'] as int,
+            ),
+            {'buffer': final String b} => S2BufferTexture(
+              blob(b),
+              value['format'] as String,
+            ),
+            {'constant': final String b} => S2ConstantTexture(
+              value['format'] as String,
+              blob(b),
+              type: value['type'] as String? ?? '2d',
+            ),
+            _ => throw FormatException('texture $key: $value'),
+          },
+      },
+      storage: {
+        for (final MapEntry(:key, :value)
+            in (m['storage'] as Map? ?? {}).entries)
+          key as String: switch (value as Map) {
+            {'inline': final String b} => S2InlineBuffer(
+              blob(b),
+              format: value['format'] as String?,
+            ),
+            {'image': final String t} => S2ImageRef(
+              t,
+              mip: value['mip'] as int? ?? 0,
+              layer: value['layer'] as int? ?? 0,
+            ),
+            _ => throw FormatException('storage $key: $value'),
+          },
+      },
+      samplers: {
+        for (final MapEntry(:key, :value)
+            in (m['samplers'] as Map? ?? {}).entries)
+          int.parse(key as String): () {
+            final s = value as Map;
+            final lod = nums(s['lod']);
+            return S2SamplerState(
+              minLinear: s['min'] as bool,
+              magLinear: s['mag'] as bool,
+              mipLinear: s['mip'] as bool,
+              address: strs(s['address']),
+              anisotropy: s['anisotropy'] as int,
+              compare: s['compare'] as String?,
+              minLod: lod[0],
+              maxLod: lod[1],
+              lodBias: lod[2],
+              border: s['border'] as String? ?? 'transparentBlack',
+            );
+          }(),
+      },
+    );
+  }
+
+  S2Attachment att(Map a) => S2Attachment(
+    a['target'] as String,
+    mip: a['mip'] as int? ?? 0,
+    layer: a['layer'] as int? ?? 0,
+    clear: a['clear'] == null ? null : nums(a['clear']),
+    clearDepth: (a['clearDepth'] as num?)?.toDouble(),
+    clearStencil: a['clearStencil'] as int?,
+  );
+  final targets = {
+    for (final MapEntry(:key, :value) in (j['targets'] as Map).entries)
+      key as String: S2TargetSpec(
+        value['width'] as int,
+        value['height'] as int,
+        value['format'] as String,
+        layers: value['layers'] as int? ?? 1,
+        mips: value['mips'] as int? ?? 1,
+        samples: value['samples'] as int? ?? 1,
+        storage: value['storage'] == true,
+        volume: value['volume'] == true,
+      ),
+  };
+  final passes = <S2PassPlan>[];
+  for (final p in (j['passes'] as List).cast<Map>()) {
+    if (p['dispatch'] case final String name) {
+      passes.add(
+        S2DispatchPlan(
+          name,
+          p['shader'] as String,
+          (p['groups'] as List).cast<int>(),
+          res(p['cs']),
+        ),
+      );
+      continue;
+    }
+    passes.add(
+      S2RenderPassPlan(
+        p['render'] as String,
+        [for (final c in (p['colors'] as List).cast<Map>()) att(c)],
+        p['depth'] == null ? null : att(p['depth'] as Map),
+        [
+          for (final d in (p['draws'] as List).cast<Map>())
+            () {
+              final g = d['geometry'] as Map;
+              final s = d['state'] as Map;
+              final bias = nums(s['depthBias'] ?? const [0, 0, 0]);
+              return S2DrawPlan(
+                label: d['label'] as String? ?? '',
+                vertex: d['vertex'] as String,
+                pixel: d['pixel'] as String?,
+                geometry: g['inline'] != null
+                    ? S2InlineGeometry(
+                        blob(g['inline'] as String),
+                        g['stride'] as int,
+                        {
+                          for (final MapEntry(:key, :value)
+                              in (g['registers'] as Map).entries)
+                            int.parse(key as String): (
+                              (value as List)[0] as String,
+                              value[1] as int,
+                            ),
+                        },
+                        g['vertices'] as int,
+                        instances: g['instances'] as int? ?? 1,
+                        indices: g['indices'] == null
+                            ? null
+                            : blob(g['indices'] as String),
+                      )
+                    : g['mesh'] != null
+                    ? S2MeshGeometry(
+                        g['mesh'] as String,
+                        g['ibuffer'] as int,
+                        g['first'] as int,
+                        g['count'] as int,
+                        instances: g['instances'] as int? ?? 1,
+                      )
+                    : S2ScreenGeometry(
+                        g['vertices'] as int,
+                        instances: g['instances'] as int? ?? 1,
+                      ),
+                state: S2DrawState(
+                  cull: s['cull'] as String,
+                  frontCounterClockwise: s['frontCCW'] as bool? ?? false,
+                  depthTest: s['depthTest'] as bool,
+                  depthWrite: s['depthWrite'] as bool,
+                  depthFunc: s['depthFunc'] as String,
+                  depthBias: bias[0],
+                  slopeScaledDepthBias: bias[1],
+                  depthBiasClamp: bias[2],
+                  topology: s['topology'] as String? ?? 'triangleList',
+                  blends: [
+                    for (final b in (s['blends'] as List).cast<Map>())
+                      S2Blend(
+                        enabled: b['on'] as bool,
+                        color: strs(b['color']),
+                        alpha: strs(b['alpha']),
+                        writeMask: b['mask'] as int,
+                      ),
+                  ],
+                ),
+                stencilRef: d['stencilRef'] as int? ?? 0,
+                viewport: nums(d['viewport']),
+                vertexResources: res(d['vs']),
+                pixelResources: res(d['ps']),
+              );
+            }(),
+        ],
+      ),
+    );
+  }
+  return S2FramePlan(targets, passes);
+}
