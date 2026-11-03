@@ -5,6 +5,8 @@ import '../errors.dart';
 import '../meta/meta_file.dart';
 import '../meta/value.dart';
 
+part 'texture_s2.dart';
+
 class TextureRegion {
   TextureRegion(
     this.face,
@@ -12,10 +14,17 @@ class TextureRegion {
     this.mipCount,
     this.dataSize,
     this.pitch,
-    this.offset,
-  );
+    this.offset, [
+    int? slicePitch,
+  ]) : slicePitch = slicePitch ?? dataSize;
   final int face, mip, mipCount, dataSize, pitch, offset;
+
+  /// Bytes between a volume's depth slices (S2; S1 regions are one slice).
+  final int slicePitch;
 }
+
+/// T3Texture layouts (eTextureLayout). [LOCAL Minecraft2.exe enum names]
+enum TextureLayout { flat, cube, volume, array }
 
 /// S1 T3Texture (v5) — header fields plus region table into the async section.
 class TextureInfo {
@@ -38,8 +47,15 @@ class TextureInfo {
     this.uvScale,
     this.regions,
     this._data,
-    this._source,
-  );
+    this._source, {
+    this.version = 5,
+    this.layout = TextureLayout.flat,
+    this.depth = 1,
+    this.arraySize = 1,
+    this.swizzle = const [0, 1, 2, 3],
+    this.colorMode = 0,
+    this.arrayFrameNames = const [],
+  });
 
   factory TextureInfo.fromMeta(MetaFile f) =>
       TextureInfo.fromObject(f.root as MetaObject, f.async);
@@ -52,6 +68,7 @@ class TextureInfo {
     if (o.type != 'T3Texture') {
       throw TelltaleFormatError('not a T3Texture (${o.type})');
     }
+    if (o['mVersion'] == 9) return _textureS2(o, data);
     final regions = <TextureRegion>[];
     var off = 0;
     for (final r in (o.extra['regions'] as List).cast<List>()) {
@@ -127,6 +144,27 @@ class TextureInfo {
   final Uint8List _data;
   final String _source;
 
+  /// mVersion: 5 in S1, 9 in S2.
+  final int version;
+
+  /// S2's members; S1 textures are flat, one layer, identity swizzle.
+  final TextureLayout layout;
+  final int depth, arraySize, colorMode;
+
+  /// mSwizzle (RenderSwizzleParams): the channel each output reads.
+  final List<int> swizzle;
+
+  /// mArrayFrameNames: one symbol per array slice when named.
+  final List<int> arrayFrameNames;
+
+  /// Faces, array slices or depth slices: the planes of mip 0.
+  int get layers => switch (layout) {
+    TextureLayout.flat => 1,
+    TextureLayout.cube => 6 * arraySize,
+    TextureLayout.volume => depth,
+    TextureLayout.array => arraySize,
+  };
+
   bool get pointSampled => sampler & 0x100 == 0;
   int get wrapU => sampler & 0xf;
   int get wrapV => (sampler >> 4) & 0xf;
@@ -135,7 +173,9 @@ class TextureInfo {
   int get topMipSize => _levelSize(width, height);
 
   int _levelSize(int width, int height) => switch (format) {
-    0x00 || 0x0a => width * height * 4,
+    0x00 || 0x0a || 0x0b => width * height * 4,
+    0x09 => width * height * 2, // RG8 (S2's SMAA area lookup)
+    0x22 => width * height * 8, // RGBA16F (S2's tetrahedral lookup)
     0x04 => width * height * 2, // A4R4G4B4 (font pages)
     0x10 || 0x11 => width * height, // A8, L8
     0x40 => ((width + 3) ~/ 4) * ((height + 3) ~/ 4) * 8,
@@ -156,48 +196,68 @@ class TextureInfo {
   /// Whether face 0 has a region for mip [level].
   bool hasMip(int level) => regions.any((r) => r.face == 0 && r.mip == level);
 
+  /// The bytes per texel of an uncompressed format, else 0.
+  int get bytesPerTexel => switch (format) {
+    0x00 || 0x0a || 0x0b => 4,
+    0x04 || 0x09 => 2,
+    0x10 || 0x11 => 1,
+    0x22 => 8,
+    _ => 0,
+  };
+
   /// Face 0, mip [level] (the shipped chain: D3D9 gets every level as
   /// stored, e.g. the 8×8 fx_mcFlameTorch's four) — size-checked against the
   /// format at [mipSize].
-  Uint8List mip(int level) {
+  ///
+  /// [layer] picks a cube face, array slice or volume depth slice (S2).
+  Uint8List mip(int level, {int layer = 0}) {
     final (width, height) = mipSize(level);
     final topMipSize = _levelSize(width, height);
+    // A volume keeps each mip's depth slices in one region, slicePitch apart.
+    final volume = layout == TextureLayout.volume;
+    final face = volume ? 0 : layer;
     final r =
-        regions.where((r) => r.face == 0 && r.mip == level).firstOrNull ??
+        regions.where((r) => r.face == face && r.mip == level).firstOrNull ??
         (throw TelltaleFormatError(
-          'texture has no mip $level region',
+          'texture has no face $face mip $level region',
           source: _source,
         ));
-    final bpp = switch (format) {
-      0x00 || 0x0a => 4,
-      0x04 => 2,
-      0x10 || 0x11 => 1,
-      _ => 0,
-    };
+    final slices = volume ? depth : 1;
+    final sliceSize = volume ? r.slicePitch : r.dataSize;
+    if (volume && (layer >= depth || r.dataSize != r.slicePitch * depth)) {
+      throw TelltaleFormatError(
+        'volume mip $level is ${r.dataSize} bytes, $depth slices of ${r.slicePitch}',
+        source: _source,
+      );
+    }
+    final start = r.offset + (volume ? layer * r.slicePitch : 0);
+    final bpp = bytesPerTexel;
     if (bpp > 0) {
       // Uncompressed rows are `pitch` bytes (may be padded); return them tightly packed.
       final row = width * bpp;
-      if (r.pitch < row || r.dataSize != r.pitch * height) {
+      if (r.pitch < row ||
+          sliceSize * slices != r.dataSize ||
+          sliceSize != r.pitch * height) {
         throw TelltaleFormatError(
           'mip $level is ${r.dataSize} bytes with pitch ${r.pitch}, expected $height rows of >= $row bytes',
           source: _source,
         );
       }
       if (r.pitch == row) {
-        return Uint8List.sublistView(_data, r.offset, r.offset + r.dataSize);
+        return Uint8List.sublistView(_data, start, start + sliceSize);
       }
       final out = Uint8List(row * height);
       for (var y = 0; y < height; y++) {
-        out.setRange(y * row, (y + 1) * row, _data, r.offset + y * r.pitch);
+        out.setRange(y * row, (y + 1) * row, _data, start + y * r.pitch);
       }
       return out;
     }
-    if (r.dataSize != topMipSize) {
+    if (sliceSize != topMipSize) {
       throw TelltaleFormatError(
-        'mip $level is ${r.dataSize} bytes, expected $topMipSize',
+        'mip $level is $sliceSize bytes, expected $topMipSize',
         source: _source,
       );
     }
-    return Uint8List.sublistView(_data, r.offset, r.offset + r.dataSize);
+    return Uint8List.sublistView(_data, start, start + sliceSize);
   }
 }
