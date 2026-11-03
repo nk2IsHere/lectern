@@ -189,7 +189,10 @@ impl Inst {
         }
     }
 
-    fn pick(&mut self, multi: &'static crate::model::Inst) -> Option<&'static crate::model::Inst> {
+    pub(super) fn pick(
+        &mut self,
+        multi: &'static crate::model::Inst,
+    ) -> Option<&'static crate::model::Inst> {
         let n = multi.entries.len();
         if n == 0 {
             return None;

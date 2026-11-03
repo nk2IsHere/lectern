@@ -6,10 +6,13 @@ use super::*;
 
 pub(crate) trait Sink {
     fn prop(&mut self, owner: i32, index: i64) -> Option<f64>;
-    fn send(&mut self, fx: &'static Fx, buf: &[f32], mono: bool);
+    /// [buf]: stereo ([mono]: dual-mono), or 5.1 when [ch] is 6.
+    fn send(&mut self, fx: &'static Fx, buf: &[f32], mono: bool, ch: usize);
     fn sidechain(&mut self, targets: &[i32], buf: &[f32], keys: &mut Keys);
     /// An echo was asked for a longer delay than it was built for.
     fn refused(&mut self, fx: &'static Fx);
+    /// An effect on a 5.1 strip has no 5.1 form (it passes the signal).
+    fn no51(&mut self, fx: &'static Fx);
 }
 
 pub(crate) enum Stage {
@@ -31,6 +34,8 @@ static NO_BUS: Bus = Bus {
     path: -1,
     volume: 0.0,
     layout: 3,
+    format: 0,
+    v109: false,
     fx: Vec::new(),
     props: Vec::new(),
 };
@@ -45,17 +50,26 @@ pub struct Build<'a> {
 pub struct Strip {
     pub(crate) def: &'static Bus,
     pub(crate) mono: bool,
+    /// It runs in 5.1 (Dart `BusStrip._wide`): an S2 5.1 bus or event strip.
+    pub(crate) wide: bool,
+    /// The stage index of its surround PAN (its output is 5.1 from there).
+    pub(crate) surround: Option<usize>,
+    /// The 5.1 input sum beside [input], on a strip that runs in 5.1.
+    pub(crate) input51: Vec<f32>,
+    /// The stereo chain before a surround PAN on a strip that doesn't run
+    /// in 5.1.
+    pub(crate) work: Vec<f32>,
     pub(crate) st: Vec<Stage>,
     pub(crate) input: Vec<f32>,
     pub(crate) output: Vec<f32>,
     pub(crate) out_mono: bool,
-    gain: Option<f64>,
+    pub(crate) gain: Option<f64>,
     /// Dart's BusStrip.faderFrom/To: a gain ramp the owner applies at the
     /// fader this pass (an event's master track: the instance volume).
     pub(crate) fader_from: f64,
     pub(crate) fader_to: f64,
-    last_peak: f64,
-    end_peak: f64,
+    pub(crate) last_peak: f64,
+    pub(crate) end_peak: f64,
 }
 
 /// The largest value automation, modulators or snapshots can give a
@@ -104,7 +118,7 @@ fn echo_room(m: &Model, fx: &Fx, keys: &[(i32, i64, Prop)]) -> i64 {
     dround(ms * RATE_F / 1000.0).max(1)
 }
 
-fn create_dsp(b: &Build, fx: &'static Fx, keys: &[(i32, i64, Prop)]) -> Option<Dsp> {
+fn create_dsp(b: &Build, bus: &Bus, fx: &'static Fx, keys: &[(i32, i64, Prop)]) -> Option<Dsp> {
     if fx.dsp < 0 {
         return None;
     }
@@ -114,8 +128,22 @@ fn create_dsp(b: &Build, fx: &'static Fx, keys: &[(i32, i64, Prop)]) -> Option<D
         0
     };
     let mut d = Dsp::new(fx.dsp, &b.m.taps, echo)?;
+    d.keep22k = bus.v109;
     fx_params(&mut d, fx);
+    d.start();
     Some(d)
+}
+
+/// How many of an effect's parameters can be automated or snapshotted: all
+/// of them, but a 1.06 compressor's sidechain blob and 1.09's Linked only
+/// when the bank stores them (S1's compressors look up 5, as before the
+/// 1.09 parameters; Dart's lookups of the others find nothing).
+pub(crate) fn props_of(fx: &Fx, dsp: &Dsp) -> usize {
+    if dsp.is_compressor() && fx.params.len() <= 6 {
+        5
+    } else {
+        dsp.nparams()
+    }
 }
 
 /// The effect's stored parameters, as a new DSP takes them.
@@ -139,6 +167,10 @@ impl Strip {
         Strip {
             def: &NO_BUS,
             mono: false,
+            wide: false,
+            surround: None,
+            input51: Vec::new(),
+            work: Vec::new(),
             st: Vec::new(),
             input: Vec::new(),
             output: Vec::new(),
@@ -175,7 +207,7 @@ impl Strip {
                     }
                     Stage::Tap(fx)
                 }
-                FX_BUILTIN | FX_PLUGIN => match create_dsp(b, fx, keys) {
+                FX_BUILTIN | FX_PLUGIN => match create_dsp(b, def, fx, keys) {
                     Some(dsp) => Stage::Effect { fx, dsp, key: None },
                     None => {
                         unsupported.push(fx);
@@ -192,12 +224,46 @@ impl Strip {
         }
         pre.push(Stage::Fader);
         pre.extend(post);
+        let (mono, wide) = match def.format {
+            0 => (def.layout == 2, def.layout == 6),
+            f => (f == 1, f == 6),
+        };
+        let surround = pre
+            .iter()
+            .position(|s| matches!(s, Stage::Effect { dsp, .. } if dsp.surround()));
+        // The DSPs that run 5.1 get their twins now (Dart's at first use).
+        let from = if wide { Some(0) } else { surround };
+        if let Some(from) = from {
+            for st in pre.iter_mut().skip(from) {
+                if let Stage::Effect { fx, dsp, .. } = st {
+                    let echo = if fx.dsp == crate::dsp::ECHO {
+                        echo_room(b.m, fx, keys)
+                    } else {
+                        0
+                    };
+                    dsp.make_twins(&b.m.taps, echo, frames);
+                }
+            }
+        }
+        let out_ch = if wide || surround.is_some() { 6 } else { 2 };
         Strip {
             def,
-            mono: def.layout == 2,
+            mono,
+            wide,
+            surround,
+            input51: if wide {
+                vec![0.0; frames * 6]
+            } else {
+                Vec::new()
+            },
+            work: if surround.is_some() && !wide {
+                vec![0.0; frames * 2]
+            } else {
+                Vec::new()
+            },
             st: pre,
             input: vec![0.0; frames * 2],
-            output: vec![0.0; frames * 2],
+            output: vec![0.0; frames * out_ch],
             out_mono: false,
             gain: None,
             fader_from: 1.0,
@@ -219,6 +285,7 @@ impl Strip {
             if let Stage::Effect { fx, dsp, .. } = s {
                 dsp.reset();
                 fx_params(dsp, fx);
+                dsp.start();
             }
         }
     }
@@ -246,13 +313,32 @@ impl Strip {
     }
 
     /// A pass of [frames] (no more than the strip was built for).
-    pub(crate) fn begin(&mut self, frames: usize) {
-        self.input[..frames * 2].fill(0.0);
+    /// The output's channels: 6 on a strip that runs in 5.1 or ends in 5.1
+    /// after a surround PAN, else 2.
+    pub(crate) fn out_ch(&self) -> usize {
+        if self.wide || self.surround.is_some() {
+            6
+        } else {
+            2
+        }
     }
 
-    pub(crate) fn add(&mut self, buf: &[f32], frames: usize, src_mono: bool) {
+    pub(crate) fn begin(&mut self, frames: usize) {
+        self.input[..frames * 2].fill(0.0);
+        if self.wide {
+            self.input51[..frames * 6].fill(0.0);
+        }
+    }
+
+    /// Adds [buf] (stereo, dual-mono when [src_mono], or 5.1 when [src_ch]
+    /// is 6) with BusStrip.add's format rules.
+    pub(crate) fn add(&mut self, buf: &[f32], frames: usize, src_mono: bool, src_ch: usize) {
         // A strip taken out while it processes (a send into itself).
         if self.input.len() < frames * 2 {
+            return;
+        }
+        if src_ch == 6 {
+            self.add51(buf, frames);
             return;
         }
         let inp = &mut self.input;
@@ -273,7 +359,7 @@ impl Strip {
         }
     }
 
-    fn keyed(&self, keys: &Keys) -> bool {
+    pub(crate) fn keyed(&self, keys: &Keys) -> bool {
         for s in &self.st {
             if let Stage::Effect { dsp, key, .. } = s {
                 if dsp.is_compressor()
@@ -305,6 +391,10 @@ impl Strip {
         keys: &mut Keys,
         scratch: &mut [f32],
     ) {
+        if self.out_ch() == 6 {
+            self.process51(frames, sink, keys, scratch);
+            return;
+        }
         let n2 = frames * 2;
         let mut in_peak = 0.0f64;
         for i in 0..n2 {
@@ -355,7 +445,7 @@ impl Strip {
                     }
                 }
                 Stage::Effect { fx, dsp, key } => {
-                    for i in 0..dsp.nparams() {
+                    for i in 0..props_of(fx, dsp) {
                         if let Some(v) = sink.prop(fx.guid, 1000 + i as i64) {
                             dsp.set(i, v);
                         }
@@ -382,7 +472,7 @@ impl Strip {
                     for i in 0..n2 {
                         scratch[i] = (self.output[i] as f64 * g) as f32;
                     }
-                    sink.send(fx, &scratch[..n2], m);
+                    sink.send(fx, &scratch[..n2], m, 2);
                 }
                 Stage::Tap(fx) => {
                     let fx = *fx;

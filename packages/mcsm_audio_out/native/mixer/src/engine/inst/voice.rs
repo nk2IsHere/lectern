@@ -149,8 +149,9 @@ impl Inst {
             }
         }
         let n = (frames - at) as usize;
+        let ch = event.out_ch();
         let mut whole = std::mem::take(&mut event.nest_buf);
-        if whole.len() < n * 2 {
+        if whole.len() < n * ch {
             problem!(
                 cx,
                 "nested event pass of {} frames in {}: over its room",
@@ -160,7 +161,7 @@ impl Inst {
             event.nest_buf = whole;
             return true;
         }
-        let buf = &mut whole[..n * 2];
+        let buf = &mut whole[..n * ch];
         buf.fill(0.0);
         event.render(cx, buf, n as i64);
         if !event.snap_out.is_empty() {
@@ -174,14 +175,32 @@ impl Inst {
         }
         let at = at as usize;
         let strip = &mut self.strips[bus];
-        let input = &mut strip.input;
-        if strip.mono {
+        if ch == 6 {
+            // A 5.1 nested event (S2) goes in through the strip's 5.1 rule.
+            if strip.wide {
+                let inp = &mut strip.input51[at * 6..(at + n) * 6];
+                for f in 0..n * 6 {
+                    inp[f] = (inp[f] as f64 + buf[f] as f64) as f32;
+                }
+            } else {
+                let mut st = [0.0f32; 2 * 64];
+                let mut k = 0;
+                while k < n {
+                    let m = (n - k).min(64);
+                    downmix51(&buf[k * 6..(k + m) * 6], m, &mut st[..m * 2]);
+                    strip.add_stereo_at(&st[..m * 2], at + k, m);
+                    k += m;
+                }
+            }
+        } else if strip.mono {
+            let input = &mut strip.input;
             for f in 0..n {
                 let m = (buf[f * 2] as f64 + buf[f * 2 + 1] as f64) * UPMIX;
                 input[(at + f) * 2] = (input[(at + f) * 2] as f64 + m) as f32;
                 input[(at + f) * 2 + 1] = (input[(at + f) * 2 + 1] as f64 + m) as f32;
             }
         } else {
+            let input = &mut strip.input;
             for f in 0..n * 2 {
                 input[at * 2 + f] = (input[at * 2 + f] as f64 + buf[f] as f64) as f32;
             }

@@ -28,6 +28,7 @@ pub mod model;
 pub mod push;
 pub mod source;
 pub mod spatial;
+pub mod surround;
 
 use std::ffi::{c_char, CStr};
 use std::panic::{catch_unwind, AssertUnwindSafe};

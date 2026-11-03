@@ -158,6 +158,8 @@ struct Locked {
     seek: f64,
     /// It has rendered (a stream's start hold is over).
     started: bool,
+    /// The waveform repeats to fill its box (EventBank.fills).
+    fill: bool,
 }
 
 /// A pitched instance's resampler, built with the instance (when its pitch
@@ -488,13 +490,26 @@ impl Sink for InstSink<'_, '_> {
         }
         None
     }
-    fn send(&mut self, fx: &'static Fx, buf: &[f32], mono: bool) {
+    fn send(&mut self, fx: &'static Fx, buf: &[f32], mono: bool, ch: usize) {
         if let Some(i) = self
             .guids
             .iter()
             .position(|&g| g == fx.return_bus && g >= 0)
         {
-            self.strips[i].add(buf, buf.len() / 2, mono);
+            self.strips[i].add(buf, buf.len() / ch, mono, ch);
+            return;
+        }
+        if ch == 6 {
+            // Sends out of an event leave it in stereo (Dart: folded).
+            let mut st = [0.0f32; 2 * 64];
+            let frames = buf.len() / 6;
+            let mut at = 0;
+            while at < frames {
+                let n = (frames - at).min(64);
+                downmix51(&buf[at * 6..(at + n) * 6], n, &mut st[..n * 2]);
+                self.send_at(fx, &st[..n * 2], at, frames);
+                at += n;
+            }
             return;
         }
         let key = if fx.return_path >= 0 {
@@ -512,6 +527,10 @@ impl Sink for InstSink<'_, '_> {
             o[i] = (o[i] as f64 + buf[i] as f64 * k) as f32;
         }
     }
+    fn no51(&mut self, fx: &'static Fx) {
+        let l = self.cx.s(fx.label);
+        problem!(self.cx, "no 5.1 form of effect {}", l);
+    }
     fn sidechain(&mut self, _targets: &[i32], _buf: &[f32], _keys: &mut Keys) {
         let p = self.cx.s(self.path);
         problem!(self.cx, "sidechain inside an event: {}", p);
@@ -526,6 +545,26 @@ impl Sink for InstSink<'_, '_> {
         );
     }
 }
+impl InstSink<'_, '_> {
+    /// A folded 5.1 send's frames [at]..: into the instance's send output
+    /// of [frames] frames.
+    fn send_at(&mut self, fx: &'static Fx, buf: &[f32], at: usize, frames: usize) {
+        let key = if fx.return_path >= 0 {
+            fx.return_path
+        } else {
+            fx.return_bus
+        };
+        let Some(o) = self.send_out.put(key, frames * 2) else {
+            let (k, p) = (self.cx.s(key), self.cx.s(self.path));
+            problem!(self.cx, "no room for send {} in {}", k, p);
+            return;
+        };
+        for (v, &b) in o[at * 2..at * 2 + buf.len()].iter_mut().zip(buf) {
+            *v = (*v as f64 + b as f64) as f32;
+        }
+    }
+}
+
 /// player.sample: the bound source of waveform [w], or a problem.
 fn sample(cx: &mut Cx, w: i32) -> Option<SrcRef> {
     match cx.slots.get(w as usize)? {

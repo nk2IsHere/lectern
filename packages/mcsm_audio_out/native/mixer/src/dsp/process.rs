@@ -17,7 +17,7 @@ impl Dsp {
         let p = &self.p;
         match &mut self.st {
             State::Lowpass(s) => {
-                if p[0] >= 22000.0 && p[1] <= 1.0 {
+                if p[0] >= 22000.0 && p[1] <= 1.0 && !self.keep22k {
                     return mono;
                 }
                 for i in 0..frames {
@@ -105,7 +105,13 @@ impl Dsp {
                 use_sidechain,
                 env,
                 gr,
+                envs,
+                grs,
             } => {
+                if p[6] < 0.5 && !*use_sidechain {
+                    comp_unlinked(p, envs, grs, buf, frames, 2);
+                    return mono;
+                }
                 let keyed = *use_sidechain;
                 let aa = one_pole(p[2] / 2.0);
                 let ar = one_pole(p[3] / 2.0);
@@ -233,6 +239,20 @@ impl Dsp {
                 mono
             }
             State::Chorus(c) => c.process(p, buf, frames, mono),
+            State::Eq(bands) => {
+                for b in bands.iter_mut() {
+                    b.run(buf, frames, 2);
+                }
+                mono
+            }
+            State::Mix(m) => {
+                m.run(buf, frames, 2, mono);
+                mono
+            }
+            State::Silence => {
+                buf[..frames * 2].fill(0.0);
+                mono
+            }
             State::Reverb(r) => {
                 rv_process(r, p, buf, frames);
                 false
@@ -270,4 +290,32 @@ fn trem_lfo(p: &[f64], pp: f64) -> f64 {
         v += ((if v < 0.5 { 0.0 } else { 1.0 }) - v) * sq;
     }
     v
+}
+
+/// The compressor unlinked (FMOD 1.09's Linked off): each of [ch] channels
+/// detected and compressed on its own (Dart `Compressor._unlinked`).
+pub(super) fn comp_unlinked(
+    p: &[f64],
+    envs: &mut [f64; 6],
+    grs: &mut [f64; 6],
+    buf: &mut [f32],
+    frames: usize,
+    ch: usize,
+) {
+    let aa = one_pole(p[2] / 2.0);
+    let ar = one_pole(p[3] / 2.0);
+    let s = 1.0 - 1.0 / dmax(1.0, p[1]);
+    let (thr, makeup) = (p[0], p[4]);
+    let smooth = comp_smooth();
+    for i in 0..frames {
+        for c in 0..ch {
+            let x = buf[i * ch + c] as f64;
+            let e = x * x;
+            envs[c] += (e - envs[c]) * (if e > envs[c] { aa } else { ar });
+            let lvl = 10.0 * log(envs[c] + 1e-30) / LN10;
+            let g_r = if lvl > thr { s * (lvl - thr) } else { 0.0 };
+            grs[c] += (g_r - grs[c]) * smooth;
+            buf[i * ch + c] = (x * dpow(10.0, (makeup - grs[c]) / 20.0)) as f32;
+        }
+    }
 }

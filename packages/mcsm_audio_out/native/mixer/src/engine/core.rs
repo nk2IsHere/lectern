@@ -25,6 +25,8 @@ pub struct Core {
     slots: Vec<Option<SrcRef>>,
     pub(crate) graph: Graph,
     inputs: OutMap,
+    /// The instances' 5.1 outputs (S2), by bus path.
+    inputs51: OutMap,
     pub(crate) queue: Vec<Cmd>,
     scratch: Vec<f32>,
     chunk: Vec<f32>,
@@ -159,8 +161,9 @@ impl Core {
             slots,
             graph,
             inputs: OutMap::with(input_keys(sh.m), BLOCK * 2),
+            inputs51: OutMap::with(input_keys(sh.m), BLOCK * 6),
             queue: Vec::with_capacity(QUEUE),
-            scratch: vec![0.0; BLOCK * 2],
+            scratch: vec![0.0; BLOCK * 6],
             chunk,
             position: 0,
             seen,
@@ -321,7 +324,9 @@ impl Core {
 
     fn player_render(&mut self, cx: &mut Cx, frames: i64) {
         let mut inputs = std::mem::take(&mut self.inputs);
+        let mut inputs51 = std::mem::take(&mut self.inputs51);
         inputs.clear();
+        inputs51.clear();
         let fu = frames as usize;
         for i in 0..self.insts.len() {
             let e = &mut self.insts[i];
@@ -330,7 +335,9 @@ impl Core {
                 Some(b) if b.output_path >= 0 => b.output_path,
                 _ => self.m.s_bus_root,
             };
-            let Some(buf) = inputs.put(path, fu * 2) else {
+            let ch = e.out_ch();
+            let to = if ch == 6 { &mut inputs51 } else { &mut inputs };
+            let Some(buf) = to.put(path, fu * ch) else {
                 problem!(cx, "no room for mixer input {}", cx.s(path));
                 continue;
             };
@@ -356,6 +363,7 @@ impl Core {
             }
         }
         self.inputs = inputs;
+        self.inputs51 = inputs51;
     }
 
     pub fn render(&mut self, sh: &Shared, out: &mut [f32]) {
@@ -392,12 +400,17 @@ impl Core {
             }
             self.player_render(&mut cx, n);
             let inputs = std::mem::take(&mut self.inputs);
+            let inputs51 = std::mem::take(&mut self.inputs51);
             self.graph
-                .render(&mut cx, &inputs, n as usize, &mut scratch);
+                .render(&mut cx, &inputs, &inputs51, n as usize, &mut scratch);
             self.inputs = inputs;
+            self.inputs51 = inputs51;
             let dst = &mut out[(done * 2) as usize..((done + n) * 2) as usize];
             match self.graph.master {
                 None => dst.fill(0.0),
+                Some(mi) if self.graph.buses[mi].out_ch() == 6 => {
+                    downmix51(&self.graph.buses[mi].output, n as usize, dst);
+                }
                 Some(mi) => {
                     let m = &mut self.graph.buses[mi];
                     if m.out_mono {

@@ -3,12 +3,15 @@
 
 use crate::dmath::*;
 
+mod eq;
 mod filters;
 mod process;
+mod process51;
 mod reverb;
 #[cfg(test)]
 mod tests;
 
+use eq::*;
 use filters::*;
 use reverb::*;
 
@@ -25,6 +28,9 @@ pub const TREMOLO: i32 = 9;
 pub const PAN: i32 = 10;
 pub const THREEEQ: i32 = 11;
 pub const CHORUS: i32 = 12;
+pub const MBEQ: i32 = 13;
+pub const CHANMIX: i32 = 14;
+pub const OBJPAN: i32 = 15;
 
 enum State {
     Lowpass([Biquad; 2]),
@@ -45,9 +51,12 @@ enum State {
         use_sidechain: bool,
         env: f64,
         gr: f64,
+        /// Unlinked (FMOD 1.09): each channel's follower and reduction.
+        envs: [f64; 6],
+        grs: [f64; 6],
     },
     Limiter {
-        g: [f64; 2],
+        g: [f64; 6],
         fresh: bool,
     },
     Tremolo {
@@ -65,12 +74,23 @@ enum State {
     },
     Chorus(Box<crate::chorus::Chorus>),
     Reverb(Box<Reverb>),
+    Eq(Box<[EqBand; 5]>),
+    Mix(Box<Mix>),
+    /// The object panner: silent on an output without objects (ObjectPan).
+    Silence,
 }
 
 pub struct Dsp {
     pub kind: i32,
     pub p: Vec<f64>,
     st: State,
+    /// The twins that run a per-channel DSP's other two channel pairs of a
+    /// 5.1 buffer (Dart `Dsp.processPairs51`), built with a 5.1 strip.
+    twins: Option<Box<[Dsp; 2]>>,
+    /// The pair buffer [twins] run in.
+    pair: Vec<f32>,
+    /// FMOD 1.09's lowpass: no bypass at 22000 Hz (Dart `Lowpass.keep22k`).
+    pub keep22k: bool,
 }
 
 const D_LOWPASS: &[f64] = &[5000.0, 1.0];
@@ -80,7 +100,7 @@ const D_FLANGE: &[f64] = &[50.0, 1.0, 0.1];
 const D_DISTORTION: &[f64] = &[0.5];
 const D_PARAMEQ: &[f64] = &[8000.0, 1.0, 0.0];
 const D_LIMITER: &[f64] = &[10.0, 0.0, 0.0, 0.0];
-const D_COMP: &[f64] = &[0.0, 2.5, 20.0, 100.0, 0.0];
+const D_COMP: &[f64] = &[0.0, 2.5, 20.0, 100.0, 0.0, 0.0, 1.0];
 const D_REVERB: &[f64] = &[
     1500.0, 20.0, 40.0, 5000.0, 50.0, 100.0, 100.0, 250.0, 0.0, 20000.0, 50.0, -6.0, 0.0,
 ];
@@ -90,6 +110,7 @@ const D_PAN: &[f64] = &[
     0.0, 0.0, 3.0,
 ];
 const D_EQ3: &[f64] = &[0.0, 0.0, 0.0, 400.0, 4000.0, 1.0];
+const D_OBJPAN: &[f64] = &[0.0, 0.0, 1.0, 20.0, 0.0, 0.0, 0.0, 0.0, 1.0];
 
 /// A DSP kind's parameter defaults; None for a kind the mixer doesn't have.
 fn defaults(kind: i32) -> Option<&'static [f64]> {
@@ -107,6 +128,9 @@ fn defaults(kind: i32) -> Option<&'static [f64]> {
         PAN => D_PAN,
         THREEEQ => D_EQ3,
         CHORUS => crate::chorus::DEFAULTS,
+        MBEQ => D_MBEQ,
+        CHANMIX => D_MIX,
+        OBJPAN => D_OBJPAN,
         _ => return None,
     })
 }
@@ -188,6 +212,9 @@ impl Dsp {
                 early_norm: 1.0,
                 taps,
             })),
+            MBEQ => State::Eq(Box::new([EqBand::new(); 5])),
+            CHANMIX => State::Mix(Box::new(Mix::new())),
+            OBJPAN => State::Silence,
             _ => State::Distortion,
         };
         let dflt = defaults(kind)?;
@@ -195,6 +222,9 @@ impl Dsp {
             kind,
             p: dflt.to_vec(),
             st,
+            twins: None,
+            pair: Vec::new(),
+            keep22k: false,
         };
         d.reset();
         Some(d)
@@ -219,6 +249,14 @@ impl Dsp {
                 *quiet = 1 << 30;
             }
             State::Chorus(c) => c.renew(dflt),
+            State::Eq(bands) => {
+                for (b, band) in bands.iter_mut().enumerate() {
+                    *band = EqBand::new();
+                    band.design(dflt, b);
+                    band.settle();
+                }
+            }
+            State::Mix(m) => m.start(dflt),
             State::Reverb(r) => {
                 r.pre.fill(0.0);
                 r.pre_pos = 0;
@@ -243,16 +281,19 @@ impl Dsp {
                     HIGHPASS | PARAMEQ => State::One(Biquad::new()),
                     DISTORTION => State::Distortion,
                     LIMITER => State::Limiter {
-                        g: [1.0; 2],
+                        g: [1.0; 6],
                         fresh: true,
                     },
                     COMPRESSOR => State::Compressor {
                         use_sidechain: false,
                         env: 0.0,
                         gr: 0.0,
+                        envs: [0.0; 6],
+                        grs: [0.0; 6],
                     },
                     TREMOLO => State::Tremolo { t: 0.0 },
                     PAN => State::Pan { az: 0.0, dist: 0.0 },
+                    OBJPAN => State::Silence,
                     _ => State::ThreeEq {
                         low: [Biquad::new(); 2],
                         mid: [Biquad::new(); 4],
@@ -266,9 +307,28 @@ impl Dsp {
             LIMITER => {
                 let g = db_gain(self.p[1]);
                 if let State::Limiter { g: gg, .. } = &mut self.st {
-                    *gg = [g, g];
+                    *gg = [g; 6];
                 }
             }
+            _ => {}
+        }
+        if let Some(t) = self.twins.as_mut() {
+            for d in t.iter_mut() {
+                d.reset();
+            }
+        }
+    }
+
+    /// The stored parameters are set (Dart `Dsp.start`): a DSP that glides
+    /// to new parameters starts at these.
+    pub fn start(&mut self) {
+        match &mut self.st {
+            State::Eq(bands) => {
+                for b in bands.iter_mut() {
+                    b.settle();
+                }
+            }
+            State::Mix(m) => m.start(&self.p),
             _ => {}
         }
     }
@@ -327,10 +387,11 @@ impl Dsp {
             }
             State::Limiter { g, fresh } => {
                 if index == 1 && *fresh {
-                    let v = db_gain(p[1]);
-                    *g = [v, v];
+                    *g = [db_gain(p[1]); 6];
                 }
             }
+            State::Eq(bands) => bands[index / 4].design(p, index / 4),
+            State::Mix(m) => m.changed(p, index),
             State::Echo { line, d, .. } => {
                 if index == 0 {
                     *d = line.size(dround(p[0] * RATE_F / 1000.0).max(1));
@@ -378,6 +439,7 @@ impl Dsp {
                 use_sidechain,
                 env,
                 gr,
+                ..
             } => {
                 if *use_sidechain && keyed {
                     return false;

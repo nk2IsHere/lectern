@@ -99,19 +99,21 @@ impl Inst {
             let to = self
                 .strip_of(self.strips[i].def.output)
                 .unwrap_or(self.master);
-            let (src, mono) = (
+            let (src, mono, ch) = (
                 std::mem::take(&mut self.strips[i].output),
                 self.strips[i].out_mono,
+                self.strips[i].out_ch(),
             );
-            self.strips[to].add(&src, fu, mono);
+            self.strips[to].add(&src, fu, mono, ch);
             self.strips[i].output = src;
         }
         if self.input_bus.is_some() {
-            let (src, mono) = (
+            let (src, mono, ch) = (
                 std::mem::take(&mut self.strips[master].output),
                 self.strips[master].out_mono,
+                self.strips[master].out_ch(),
             );
-            self.input_bus.as_mut().unwrap().add(&src, fu, mono);
+            self.input_bus.as_mut().unwrap().add(&src, fu, mono, ch);
             self.strips[master].output = src;
             self.process_strip(cx, None, fu, &mut scratch);
         }
@@ -121,6 +123,7 @@ impl Inst {
             None => &self.strips[master],
         };
         let up = if last.out_mono { UPMIX } else { 1.0 };
+        let ch = last.out_ch();
         let m = &last.output;
         for i in 0..fu {
             let mut kk = up;
@@ -134,8 +137,15 @@ impl Inst {
                     left as f64 / 64.0
                 };
             }
-            out[i * 2] = (out[i * 2] as f64 + m[i * 2] as f64 * kk) as f32;
-            out[i * 2 + 1] = (out[i * 2 + 1] as f64 + m[i * 2 + 1] as f64 * kk) as f32;
+            if ch == 2 {
+                out[i * 2] = (out[i * 2] as f64 + m[i * 2] as f64 * kk) as f32;
+                out[i * 2 + 1] = (out[i * 2 + 1] as f64 + m[i * 2 + 1] as f64 * kk) as f32;
+            } else {
+                for c in 0..6 {
+                    let j = i * 6 + c;
+                    out[j] = (out[j] as f64 + m[j] as f64 * kk) as f32;
+                }
+            }
         }
         self.age += frames as f64 / RATE_F;
         if self.stopping {
@@ -165,9 +175,11 @@ impl Inst {
     fn render_pitched(&mut self, cx: &mut Cx, out: &mut [f32], frames: i64) {
         let mut pt = self.pitched.take().unwrap();
         let need = dfloor(pt.pos + (frames - 1) as f64 * pt.ratio) + 2;
+        let ch = self.out_ch();
         if need > pt.count {
             let n = need - pt.count;
             let n2 = (n * 2) as usize;
+            let nm = n as usize * ch;
             if n as usize > self.cap {
                 problem!(
                     cx,
@@ -180,8 +192,8 @@ impl Inst {
                 return;
             }
             let mut main = std::mem::take(&mut pt.main);
-            main[..n2].fill(0.0);
-            self.render_raw(cx, &mut main[..n2], n);
+            main[..nm].fill(0.0);
+            self.render_raw(cx, &mut main[..nm], n);
             let count = pt.count;
             // The held buffer of [key] (Dart: putIfAbsent, zeros up to the
             // frames held so far); None when it has no room.
@@ -191,14 +203,15 @@ impl Inst {
                 }
                 let mut v = pt.spare.pop()?;
                 v.clear();
-                v.resize((count * 2) as usize, 0.0);
+                let c = if key == KEY_MAIN { ch } else { 2 };
+                v.resize(count as usize * c, 0.0);
                 pt.held.push((key, v));
                 Some(pt.held.len() - 1)
             };
             let room = |v: &Vec<f32>, add: usize| v.len() + add <= v.capacity();
             let mut full = false;
             match held_of(pt.as_mut(), KEY_MAIN) {
-                Some(i) if room(&pt.held[i].1, n2) => pt.held[i].1.extend_from_slice(&main[..n2]),
+                Some(i) if room(&pt.held[i].1, nm) => pt.held[i].1.extend_from_slice(&main[..nm]),
                 _ => full = true,
             }
             for (key, val) in self.send_out.iter() {
@@ -210,9 +223,10 @@ impl Inst {
                 }
             }
             for h in pt.held.iter_mut() {
-                if (h.1.len() as i64) < (count + n) * 2 {
-                    if room(&h.1, n2) {
-                        h.1.resize(h.1.len() + n2, 0.0);
+                let c = if h.0 == KEY_MAIN { ch as i64 } else { 2 };
+                if (h.1.len() as i64) < (count + n) * c {
+                    if room(&h.1, (n * c) as usize) {
+                        h.1.resize(h.1.len() + (n * c) as usize, 0.0);
                     } else {
                         full = true;
                     }
@@ -247,16 +261,10 @@ impl Inst {
                         }
                     }
                 };
-                let mut p = pos0;
-                for f in 0..fu {
-                    let k = dfloor(p) as usize;
-                    let fr = p - k as f64;
-                    for c in 0..2 {
-                        let a = tmp[k * 2 + c] as f64;
-                        let b = tmp[(k + 1) * 2 + c] as f64;
-                        o[f * 2 + c] = (o[f * 2 + c] as f64 + (a + (b - a) * fr)) as f32;
-                    }
-                    p += ratio;
+                if key == KEY_MAIN && ch == 6 {
+                    read_back::<6>(&tmp, o, pos0, ratio, fu);
+                } else {
+                    read_back::<2>(&tmp, o, pos0, ratio, fu);
                 }
             }
             std::mem::swap(&mut pt.held[hi].1, &mut tmp);
@@ -276,11 +284,20 @@ impl Inst {
         let end = pt.pos + frames as f64 * pt.ratio;
         let drop = dfloor(end).min(pt.count);
         for h in pt.held.iter_mut() {
-            h.1.drain(..(drop * 2) as usize);
+            let c = if h.0 == KEY_MAIN { ch } else { 2 };
+            h.1.drain(..drop as usize * c);
         }
         pt.count -= drop;
         pt.pos = end - drop as f64;
         self.pitched = Some(pt);
+    }
+
+    /// The output's channels: 6 for an event whose output is 5.1 (S2).
+    pub(crate) fn out_ch(&self) -> usize {
+        match &self.input_bus {
+            Some(ib) => ib.out_ch(),
+            None => self.strips[self.master].out_ch(),
+        }
     }
 
     pub(crate) fn render(&mut self, cx: &mut Cx, out: &mut [f32], frames: i64) {
@@ -322,5 +339,21 @@ impl Inst {
             self.pitched_on = true;
         }
         self.render_pitched(cx, out, frames);
+    }
+}
+
+/// A pitched output's held frames (`C` channels) read back at `ratio` from
+/// `pos`, with linear interpolation, into `o` (Dart `_Pitched.render`).
+fn read_back<const C: usize>(tmp: &[f32], o: &mut [f32], pos: f64, ratio: f64, frames: usize) {
+    let mut p = pos;
+    for f in 0..frames {
+        let k = dfloor(p) as usize;
+        let fr = p - k as f64;
+        for c in 0..C {
+            let a = tmp[k * C + c] as f64;
+            let b = tmp[(k + 1) * C + c] as f64;
+            o[f * C + c] = (o[f * C + c] as f64 + (a + (b - a) * fr)) as f32;
+        }
+        p += ratio;
     }
 }

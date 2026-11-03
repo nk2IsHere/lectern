@@ -6,7 +6,15 @@ impl Inst {
     // --- the timeline ----------------------------------------------------
 
     fn lock(&mut self, cx: &mut Cx, p: &'static Placement) -> Option<Locked> {
-        let inst = &p.inst;
+        let mut inst = &p.inst;
+        let (mut volume, mut pitch) = (0.0, 0.0);
+        if inst.kind == INST_MULTI {
+            // A timelocked multi (S2) picks an entry each time its box is
+            // entered (Dart `_lock`).
+            volume = inst.volume + self.modulation(cx, inst, 0);
+            pitch = inst.pitch + self.modulation(cx, inst, 1);
+            inst = self.pick(inst)?;
+        }
         if inst.kind != INST_SINGLE {
             problem!(
                 cx,
@@ -20,16 +28,20 @@ impl Inst {
             return None;
         }
         let src = sample(cx, inst.wave)?;
-        let pitch = inst.pitch + self.modulation(cx, inst, 1);
-        let volume = self
+        pitch += inst.pitch + self.modulation(cx, inst, 1);
+        volume += self
             .vals()
             .automated(inst.prop(0), None)
             .unwrap_or(inst.volume);
-        let bus = self.strip_of(inst.output_bus).unwrap_or(self.master);
+        let bus = self
+            .strip_of(inst.output_bus)
+            .or_else(|| self.strip_of(p.inst.output_bus))
+            .unwrap_or(self.master);
         let rate = src.rate() as f64 / RATE_F * dpow(2.0, pitch / 12.0);
         let reader = Reader::new(src);
         let gain = db_gain(volume + self.modulation(cx, inst, 0));
-        let seek = seek_frames(&reader.src, self.start_offset(cx, inst));
+        let seek = seek_frames(&reader.src, self.start_offset(cx, inst))
+            + (inst.left_trim * reader.src.rate()) as f64 / RATE_F;
         Some(Locked {
             reader,
             bus,
@@ -37,6 +49,7 @@ impl Inst {
             gain,
             seek,
             started: false,
+            fill: p.fill,
         })
     }
 
@@ -253,6 +266,9 @@ impl Inst {
             while done < n {
                 let mut m = n - done;
                 if len > 0 {
+                    if pos >= len as f64 && !s.fill {
+                        break;
+                    }
                     if pos >= len as f64 {
                         pos = dmod(pos, len as f64);
                     }

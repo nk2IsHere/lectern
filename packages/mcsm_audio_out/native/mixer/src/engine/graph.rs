@@ -86,7 +86,7 @@ impl Sink for GraphSink<'_, '_> {
         ps.value = v;
         v
     }
-    fn send(&mut self, fx: &'static Fx, buf: &[f32], mono: bool) {
+    fn send(&mut self, fx: &'static Fx, buf: &[f32], mono: bool, ch: usize) {
         let r = lookup(self.by_guid, fx.return_bus).or_else(|| {
             if fx.return_path >= 0 {
                 lookup(self.by_path, fx.return_path)
@@ -99,12 +99,16 @@ impl Sink for GraphSink<'_, '_> {
                 let s = self.cx.s(fx.return_bus);
                 problem!(self.cx, "send to unknown return {}", s);
             }
-            Some(r) => self.buses[r].add(buf, buf.len() / 2, mono),
+            Some(r) => self.buses[r].add(buf, buf.len() / ch, mono, ch),
         }
     }
     fn refused(&mut self, fx: &'static Fx) {
         let l = self.cx.s(fx.label);
         problem!(self.cx, "echo {}: delay over the room it was built with", l);
+    }
+    fn no51(&mut self, fx: &'static Fx) {
+        let l = self.cx.s(fx.label);
+        problem!(self.cx, "no 5.1 form of effect {}", l);
     }
     fn sidechain(&mut self, targets: &[i32], buf: &[f32], keys: &mut Keys) {
         // This tap's buffer, handed to every target without a key.
@@ -252,11 +256,19 @@ impl Graph {
             }
         }
         // The properties snapshots address: their stored values and kinds.
-        const GAIN: [(i64, &[usize]); 4] = [
+        const GAIN: [(i64, &[usize]); 6] = [
             (11, &[1, 2]),
             (18, &[0, 4]),
             (19, &[8, 11, 12]),
             (28, &[0, 1, 2]),
+            (
+                33,
+                &[
+                    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+                    23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
+                ],
+            ),
+            (36, &[3, 7, 11, 15, 19]),
         ];
         for d in &m.snaps {
             for en in &d.snap {
@@ -319,6 +331,7 @@ impl Graph {
         &mut self,
         cx: &mut Cx,
         inputs: &OutMap,
+        inputs51: &OutMap,
         frames: usize,
         scratch: &mut [f32],
     ) {
@@ -335,7 +348,16 @@ impl Graph {
                 problem!(cx, "no mixer bus {} (into the master)", cx.s(path));
             }
             if let Some(s) = b.or(self.master) {
-                self.buses[s].add(buf, frames, false);
+                self.buses[s].add(buf, frames, false, 2);
+            }
+        }
+        for (path, buf) in inputs51.iter() {
+            let b = lookup(&self.by_path, path);
+            if b.is_none() {
+                problem!(cx, "no mixer bus {} (into the master)", cx.s(path));
+            }
+            if let Some(s) = b.or(self.master) {
+                self.buses[s].add(buf, frames, false, 6);
             }
         }
         for oi in 0..self.order.len() {
@@ -356,7 +378,7 @@ impl Graph {
             }
             if let Some(p) = lookup(&self.by_guid, s.def.output) {
                 if p != i {
-                    self.buses[p].add(&s.output, frames, s.out_mono);
+                    self.buses[p].add(&s.output, frames, s.out_mono, s.out_ch());
                 }
             }
             self.buses[i] = s;

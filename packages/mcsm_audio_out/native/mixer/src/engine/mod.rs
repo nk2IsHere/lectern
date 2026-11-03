@@ -28,6 +28,7 @@ mod inst;
 mod reader;
 mod snapshot;
 mod strip;
+mod strip51;
 
 pub use self::core::*;
 pub use cmd::*;
@@ -38,3 +39,4 @@ pub use inst::*;
 use reader::*;
 pub use snapshot::*;
 pub use strip::*;
+use strip51::*;

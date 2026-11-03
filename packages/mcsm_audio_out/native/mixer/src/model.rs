@@ -93,6 +93,11 @@ pub struct Bus {
     pub path: i32,
     pub volume: f64,
     pub layout: i64,
+    /// The channel format an S2 event strip runs in (1 mono, 2 stereo, 6
+    /// 5.1; 0: its layout's) (EventFormats).
+    pub format: i64,
+    /// From an FMOD 1.09 bank (S2): its DSPs run as 1.09 runs them.
+    pub v109: bool,
     pub fx: Vec<Fx>,
     pub props: Vec<Prop>,
 }
@@ -126,6 +131,9 @@ pub struct Inst {
     pub offset3d: f64,
     /// The start offset in ms (the base of property 9).
     pub seek: f64,
+    /// FMOD 1.09's left trim: the waveform frames a timelocked placement
+    /// skips (InstrumentDef.leftTrim).
+    pub left_trim: i64,
     /// An event instrument on a snapshot: the snapshot's intensity, percent.
     pub snap_intensity: f64,
     pub spawn_min: f64,
@@ -155,6 +163,8 @@ pub struct Placement {
     pub start: i64,
     pub length: i64,
     pub timelocked: bool,
+    /// A timelocked waveform repeats to fill its box (EventBank.fills).
+    pub fill: bool,
     pub inst: Inst,
 }
 
@@ -414,6 +424,8 @@ impl<'a> Rd<'a> {
         let volume = self.f64();
         let _pitch = self.f64();
         let layout = self.i64();
+        let format = self.i64();
+        let v109 = self.b();
         let fx = self.list(|r| Fx {
             kind: r.i32(),
             guid: r.i32(),
@@ -445,6 +457,8 @@ impl<'a> Rd<'a> {
             path,
             volume,
             layout,
+            format,
+            v109,
             fx,
             props,
         }
@@ -467,6 +481,7 @@ impl<'a> Rd<'a> {
             delay_max: self.f64(),
             offset3d: self.f64(),
             seek: self.f64(),
+            left_trim: self.i64(),
             snap_intensity: self.f64(),
             spawn_min: self.f64(),
             spawn_max: self.f64(),
@@ -515,6 +530,7 @@ impl<'a> Rd<'a> {
             start: r.i64(),
             length: r.i64(),
             timelocked: r.b(),
+            fill: r.b(),
             inst: r.inst(),
         });
         let _tl_end = self.i64();

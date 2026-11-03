@@ -102,15 +102,24 @@ impl Inst {
                 .iter()
                 .map(|q| q.free.first().map_or(0, |c| c.send_out.e.len()))
                 .sum::<usize>();
+        // A 5.1 strip's sends need a 5.1 scratch.
+        let any51 = strips
+            .iter()
+            .chain(input_bus.iter())
+            .any(|s| s.out_ch() == 6);
+        let wide = match &input_bus {
+            Some(ib) => ib.out_ch(),
+            None => strips[master].out_ch(),
+        };
         let pitched = (rise > 0.0).then(|| {
-            let room = (cap + 8) * 2;
+            let room = (cap + 8) * wide;
             Box::new(Pitched {
                 ratio: 1.0,
                 pos: 0.0,
                 count: 0,
                 held: Vec::with_capacity(keys + 1),
                 spare: (0..keys + 1).map(|_| Vec::with_capacity(room)).collect(),
-                main: vec![0.0; cap * 2],
+                main: vec![0.0; cap * wide],
                 sends: OutMap::with(keys, outer * 2),
             })
         });
@@ -171,9 +180,9 @@ impl Inst {
             snap_out: Vec::with_capacity(snap_room),
             snaps,
             unsupported,
-            scratch: vec![0.0; cap * 2],
+            scratch: vec![0.0; cap * if any51 { 6 } else { 2 }],
             gains: vec![0.0; cap],
-            nest_buf: vec![0.0; outer * 2],
+            nest_buf: vec![0.0; outer * 6],
         }
     }
 
