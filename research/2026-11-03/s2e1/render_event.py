@@ -12,6 +12,7 @@ usage: python render_event.py <name> <seconds> <event path> <bank>...
            [--stop=seconds]             stop (allow fade-out) at that time
            [--snap=path@name=value]...  start a snapshot first
            [--also=<event path>]...     start another event first (a mix event)
+           [--bypass-type=n]            bypass the instance's DSPs of type n
            [--programmer=<file>]        what programmer instruments play (in\\)
            [--wavwriter]                also write FMOD's own output (<name>.ww.wav)
            [--raw]                      also write the master's 6 channels (<name>.raw.wav)
@@ -127,6 +128,20 @@ def main(argv):
         F.check(studio.FMOD_Studio_EventInstance_Start(inst), "start")
         instances.append(inst)
 
+    def bypass(kind):
+        # every DSP of [kind] in the first instance's channel group, bypassed
+        cg = c_void_p()
+        F.check(studio.FMOD_Studio_EventInstance_GetChannelGroup(instances[0], byref(cg)), "group")
+        n = c_int()
+        F.check(low.FMOD_ChannelGroup_GetNumDSPs(cg, byref(n)), "num dsps")
+        for k in range(n.value):
+            d, t = c_void_p(), c_int()
+            low.FMOD_ChannelGroup_GetDSP(cg, c_int(k), byref(d))
+            low.FMOD_DSP_GetType(d, byref(t))
+            if t.value == kind:
+                F.check(low.FMOD_DSP_SetBypass(d, c_int(1)), "bypass")
+                print(f"bypassed dsp {k} of type {kind}")
+
     for ap in F.opts(argv, "also"):
         adesc, ainst = c_void_p(), c_void_p()
         F.check(studio.FMOD_Studio_System_GetEvent(system, c_char_p(ap.encode()), byref(adesc)), "also " + ap)
@@ -160,6 +175,8 @@ def main(argv):
             for inst in instances:
                 F.check(studio.FMOD_Studio_EventInstance_Stop(inst, c_int(0)), "stop")
             stop = None
+        if i == 1 and o("bypass-type"):
+            bypass(int(o("bypass-type")))
         update()
         if t < float(o("realtime", "0")):
             time.sleep(F.BLOCK / F.RATE)
