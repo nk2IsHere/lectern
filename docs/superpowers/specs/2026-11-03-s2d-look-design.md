@@ -55,7 +55,7 @@ Not goals: re-authoring shaders, our own lighting model, porting S2's look back 
 ### R1. Shaders are carried by translation, done once per slice
 
 - A Dart translator (`packages/mcsm_convert`, pure Dart like every converter) turns each needed program's DXBC into GLSL 4.60, following the prototype's rules: typeless registers (`vec4` temps, integer ops through `floatBitsToInt`/`Uint` and back), comparisons as 0 or 0xffffffff, conditions on non-zero bits, `precise` temps so nothing is contracted beyond the shader's own order, constant buffers as uniform blocks named by parameter id, one combined sampler per (texture, sampler) pair the shader uses, signature registers as locations.
-- The slicer runs impellerc (from the project's Flutter SDK) on the GLSL and writes one shader bundle per slice; the player loads it with `ShaderLibrary.fromBytes` (our flutter_gpu has it).
+- The slicer runs the patched engine's impellerc (`MCSM_IMPELLERC`) on the GLSL and writes one shader bundle per slice; the player loads it with `ShaderLibrary.fromBytes` (our flutter_gpu has it).
 - Nothing translated or extracted enters git; the translator's tests run on the shipped packs when present and skip otherwise, like the Enlighten tests.
 - Which programs: those of the slice's materials (their pass CRCs) for the quality levels the port offers, filtered by each mesh's static features (skinning, LGT_TEXTURE, ENL_TEXTURE, vertex colour), with every dynamic feature combination, plus the engine effects of the frame graph. For the treasure room at quality 0 that is at most 3,398 shaders before the static-feature filter; the oracle's intro used 129.
 - The translator is checked three ways: its GLSL compiles for every backend; translated passes reproduce the oracle's per-pass outputs within tolerance (R6); and for the frame's shaders, against DXVK's own SPIR-V of the same DXBC (the oracle's dumps), by running both on the same inputs on the workstation when a stage disagrees.
@@ -143,5 +143,5 @@ Order: L0 ∥ L1 → L2 → L3 → L4 ∥ L5 → L6. Total XL, above the roadmap
 2. **GLES:** S2 requires Metal or Vulkan; S1 keeps its GLES path, and an S2 GLES path is later work only if a device needs it.
 3. **Translator:** our own pure-Dart DXBC→GLSL translator, cross-checked against DXVK's SPIR-V dumps.
 4. **Presets:** the exe's own graphics prefs in the F1 panel, the oracle's values on desktops, the tablet's default chosen from T5's measurement among the exe's own levels.
-5. **impellerc at slice time:** yes; the slicer finds it through `$MCSM_FLUTTER`.
+5. **impellerc at slice time:** yes; the slicer uses the patched engine's impellerc (`MCSM_IMPELLERC`, or the newest engine build under the data root), since the SDK's refuses S2's shaders.
 

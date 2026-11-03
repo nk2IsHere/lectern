@@ -12,7 +12,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 - S1 is done: all eight episodes play from a new game to the main menu, and every reported bug is fixed or proven faithful.
 - The restructure ([design](../superpowers/specs/2026-11-02-restructure-design.md)) is done: docs, lint, every package group split and commented; the size and comment checks are strict everywhere, and the oracle harness reads its addresses from per-exe data files.
-- S2 is under way: the survey, the S2 exe harness (S2b) and Enlighten's research and design (S2h phase 1) are done; Enlighten's solver (`mcsm_enlighten`: loader, input lighting, solve, bounce, probes, within tolerance of the exe and under its 4 ms budget with two or more workers) is on main; S2a is done (every S2 class reads and round-trips; the treasure-room slice converts with 0 failures); S2c plays the treasure room headless on S2's Lua through the first choice, with chores, lines and voices on the exe's frames; S2d (the look) is designed and its engine and shader phases are in progress; S2e (audio) has started; see [docs/areas/s2.md](../areas/s2.md).
+- S2 is under way: the survey, the S2 exe harness (S2b) and Enlighten's research and design (S2h phase 1) are done; Enlighten's solver (`mcsm_enlighten`: loader, input lighting, solve, bounce, probes, within tolerance of the exe and under its 4 ms budget with two or more workers) is on main; S2a is done (every S2 class reads and round-trips; the treasure-room slice converts with 0 failures); S2c plays the treasure room headless on S2's Lua through the first choice, with chores, lines and voices on the exe's frames; S2d (the look) is designed, its shader translator is on main (every one of S2's 68,865 shaders translates; the captured passes match the exe), and its engine phase is in progress; S2e (audio) has started; see [docs/areas/s2.md](../areas/s2.md).
 
 ## Live data
 
@@ -27,14 +27,13 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## In flight
 
-- s2d2: S2d L1, the Dart DXBC→GLSL translator and the slice's shader bundle (with an early go/no-go checkpoint).
-- eng9: S2d L0, engine patches on Metal and Vulkan, and Impeller's text-shadow cache keyed by content, as release mcsm9.
-- s2e1: S2e, FMOD 1.09's added DSPs and instruments in both mixers and a 1.09 render oracle.
+- eng9: release mcsm9, the one engine rebuild for S2 (texel buffers, storage buffers and images with atomics, compute, arrays and 3D, formats, separate samplers, draw parameters, clip distances) and Impeller's text-shadow cache keyed by content; packaged for every platform, published by the owner.
+- s2h4: Enlighten to completion (materials, probes, the shadowed-light pass, all 30 scenes against the oracle, the renderer contract).
 - Agents run up to three at a time.
 
 ## Next
 
-- S2c's rest: the timing of sounds outside chores, two line ends, snapshot codecs for S2's new state, the remaining stubs (docs/areas/s2.md).
+- S2d L2 onwards, the S2 renderer, once mcsm9 is released; it also carries Enlighten's shading (the contract s2h4 writes) and the intro cut's footsteps (visibility-driven pose updates).
 - Re-prune the docs after S2.
 
 ## Open for the owner
