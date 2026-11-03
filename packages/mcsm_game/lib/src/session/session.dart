@@ -36,6 +36,7 @@ import '../api/rest.dart';
 import '../api/saveload.dart';
 import '../api/scenes.dart';
 import '../api/season2.dart';
+import '../api/season2_scenes.dart';
 import '../api/selectable.dart';
 import '../api/subtitles.dart';
 import '../api/threads.dart';
@@ -341,6 +342,9 @@ class GameSession implements SceneHooks {
 
   /// `GameSetName`/`GameGetName`.
   String gameName = '';
+
+  /// What S2's engine keeps beside S1's (S2 sessions only).
+  final season2 = Season2State();
 
   /// The physics movers (api/combat.dart's PhysicsWorld), once made.
   Object? physicsWorld;

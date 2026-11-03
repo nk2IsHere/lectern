@@ -9,6 +9,8 @@ import '../scenes/scenes.dart';
 import '../session/session.dart';
 import '../util/math3d.dart';
 import 'math.dart';
+import 'season2_boot.dart';
+import 'season2_scenes.dart';
 
 /// Binds the S2-only engine functions into [ctx] (called for S2 sessions
 /// only, so S1's state and its unbound names stay as they were).
@@ -104,6 +106,9 @@ void bindSeason2Api(LuaContext ctx) {
       return 1;
     });
   }
+
+  bindSeason2Boot(ctx);
+  bindSeason2Scenes(ctx);
 
   // GameMode returns its arguments unchanged.
   b('GameMode', (L) => L.getTop());
