@@ -1,0 +1,436 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:mcsm_math/ucrt.dart' as ucrt;
+
+import 'constant_block.dart';
+import 'preshader.dart';
+import 'uv_transform_s2.dart';
+
+/// One T3MaterialParameter of a compiled slot (formats/s2/materials.md
+/// "T3MaterialCompiledData"): the property it reads ([name], 16 hex digits),
+/// its property type (−1 a plain property; ≥ 0 one the renderer fills), value
+/// type, flags and where it lands.
+class S2MaterialParameter {
+  const S2MaterialParameter(
+    this.name,
+    this.propertyType,
+    this.valueType,
+    this.flags,
+    this.scalarOffset,
+    this.preShaderScalarOffset,
+  );
+  final String name;
+  final int propertyType, valueType, flags, scalarOffset, preShaderScalarOffset;
+
+  /// BufferMaterialBase (0) when flag bit 1 is set, else BufferMaterialMain.
+  int get buffer => flags & 2 != 0 ? 0 : 1;
+
+  /// Flag bit 0: the value is a colour stored in gamma space.
+  bool get gamma => flags & 1 != 0;
+
+  /// Scalars it takes: 1, 2, 3, 4 and 4 for value types 0–4.
+  int get width => valueType < 4 ? valueType + 1 : 4;
+}
+
+/// One T3MaterialTexture: the property naming it, its default file, the
+/// sMaterialInput slot it binds and its texture types.
+class S2MaterialTexture {
+  const S2MaterialTexture(
+    this.name,
+    this.file,
+    this.index,
+    this.propertyType,
+    this.types,
+  );
+  final String name;
+  final String? file;
+  final int index, propertyType;
+  final List<int> types;
+}
+
+/// One T3MaterialTransform2D: a UV transform built from thirteen properties
+/// named after [prefix] (formats/s2/materials.md "UV transforms").
+class S2MaterialTransform {
+  const S2MaterialTransform(
+    this.prefix,
+    this.flags,
+    this.scalarOffset0,
+    this.scalarOffset1,
+    this.preShaderScalarOffset0,
+    this.preShaderScalarOffset1,
+  );
+  final String prefix;
+  final int flags, scalarOffset0, scalarOffset1;
+  final int preShaderScalarOffset0, preShaderScalarOffset1;
+  int get buffer => flags & 2 != 0 ? 0 : 1;
+}
+
+/// One T3MaterialPassData: pass type, the pass's blend mode and the material
+/// CRC its programs are filed under (16 hex digits).
+class S2MaterialPass {
+  const S2MaterialPass(this.passType, this.blendMode, this.crc);
+  final int passType, blendMode;
+  final String crc;
+}
+
+/// One compiled slot of a material (T3MaterialCompiledData).
+class S2MaterialSlot {
+  S2MaterialSlot._(
+    this.parameters,
+    this.textures,
+    this.transforms,
+    this.preShaders,
+    this.passes,
+    this.preShaderCode,
+    this.channels,
+    this.shaderInputs,
+    this.flags,
+    this.bufferSizes,
+    this.preShaderSize,
+  );
+
+  final List<S2MaterialParameter> parameters;
+  final List<S2MaterialTexture> textures;
+  final List<S2MaterialTransform> transforms;
+  final List<S2PreShader> preShaders;
+  final List<S2MaterialPass> passes;
+  final Uint8List preShaderCode;
+
+  /// mMaterialChannels and mShaderInputs (two words each).
+  final List<int> channels, shaderInputs;
+  final int flags;
+
+  /// mParameterBufferScalarSize[0] (Base) and [1] (Main).
+  final List<int> bufferSizes;
+  final int preShaderSize;
+
+  /// The parameter of renderer-filled property type [t], if any (the exe's
+  /// per-type index table, built at load).
+  S2MaterialParameter? ofType(int t) {
+    for (final p in parameters) {
+      if (p.propertyType == t) return p;
+    }
+    return null;
+  }
+
+  /// Whether the material may write the glow target: channel bit 9 or a
+  /// glow-intensity parameter (property type 1). [EXE2 0x1407bbcb0]
+  bool get glows => channels[0] & 0x200 != 0 || ofType(1) != null;
+
+  /// The pass of [passType], if the slot has one.
+  S2MaterialPass? pass(int passType) {
+    for (final p in passes) {
+      if (p.passType == passType) return p;
+    }
+    return null;
+  }
+}
+
+/// A material as a mesh or material prop ships it (T3MaterialData), from the
+/// mirror's JSON (`materials/<mesh>.d3dmesh.json` entries' `material`).
+class S2Material {
+  S2Material._(this.name, this.runtime, this.flags, this.slots);
+
+  /// mMaterialName (16 hex digits).
+  final String name;
+
+  /// mRuntimeProperties: parameter or texture property → the agent key that
+  /// overrides it (both 16 hex digits).
+  final Map<String, String> runtime;
+  final int flags;
+  final Map<int, S2MaterialSlot> slots;
+
+  static S2Material fromJson(Map<String, Object?> m) {
+    String sym(Object? v) => s2Hex64((v as Map)[r'$sym'] as String);
+    final compiled = (m[r'$extra'] as Map)['compiled'] as List;
+    final slots = <int, S2MaterialSlot>{};
+    for (final c in compiled) {
+      final (slot, data) = c is List
+          ? (c[0] as int, c[1] as Map)
+          : ((c as Map)['slot'] as int, c['data'] as Map);
+      slots[slot] = _slot(data.cast<String, Object?>(), sym);
+    }
+    return S2Material._(
+      sym(m['mMaterialName']),
+      {
+        for (final r in (m['mRuntimeProperties'] as List).cast<Map>())
+          sym(r['mName']): sym(r['mRuntimeName']),
+      },
+      m['mFlags'] as int,
+      slots,
+    );
+  }
+
+  static S2MaterialSlot _slot(
+    Map<String, Object?> d,
+    String Function(Object?) sym,
+  ) {
+    List<Map> list(String k) => (d[k] as List).cast<Map>();
+    final buf = (d['mPreShaderBuffer'] as Map)[r'$extra'] as Map?;
+    final b64 = (buf?['data'] as Map?)?[r'$base64'] as String?;
+    return S2MaterialSlot._(
+      [
+        for (final p in list('mParameters'))
+          S2MaterialParameter(
+            sym(p['mName']),
+            p['mPropertyType'] as int,
+            p['mValueType'] as int,
+            p['mFlags'] as int,
+            p['mScalarOffset'] as int,
+            p['mPreShaderScalarOffset'] as int,
+          ),
+      ],
+      [
+        for (final t in list('mTextures'))
+          S2MaterialTexture(
+            sym(t['mName']),
+            (t['mTextureName'] as Map)['name'] as String?,
+            t['mTextureIndex'] as int,
+            t['mPropertyType'] as int,
+            (t['mTextureTypes'] as List).cast<int>(),
+          ),
+      ],
+      [
+        for (final t in list('mTransforms'))
+          S2MaterialTransform(
+            sym(t['mParameterPrefix']),
+            t['mFlags'] as int,
+            t['mScalarOffset0'] as int,
+            t['mScalarOffset1'] as int,
+            t['mPreShaderScalarOffset0'] as int,
+            t['mPreShaderScalarOffset1'] as int,
+          ),
+      ],
+      [
+        for (final p in list('mPreShaders'))
+          S2PreShader(
+            p['mValueType'] as int,
+            p['mFlags'] as int,
+            p['mPreShaderOffset'] as int,
+            p['mScalarParameterOffset'] as int,
+          ),
+      ],
+      [
+        for (final p in list('mPasses'))
+          S2MaterialPass(
+            p['mPassType'] as int,
+            p['mBlendMode'] as int,
+            s2Hex64((p['mMaterialCrc'] as Map)[r'$u64'] as String),
+          ),
+      ],
+      b64 == null ? Uint8List(0) : base64Decode(b64),
+      (d['mMaterialChannels'] as List).cast<int>(),
+      (d['mShaderInputs'] as List).cast<int>(),
+      d['mFlags'] as int,
+      [
+        d['mParameterBufferScalarSize[0]'] as int,
+        d['mParameterBufferScalarSize[1]'] as int,
+      ],
+      d['mPreShaderParameterBufferScalarSize'] as int,
+    );
+  }
+}
+
+/// A 64-bit symbol or CRC as 16 lowercase hex digits; older slices wrote
+/// values above 2^63 as signed hex (`-23115c…`), which this reads too.
+String s2Hex64(String h) {
+  final neg = h.startsWith('-');
+  var v = BigInt.parse(neg ? h.substring(1) : h, radix: 16);
+  if (neg) v = (BigInt.one << 64) - v;
+  return v.toRadixString(16).padLeft(16, '0');
+}
+
+/// A material's parameter buffers and textures for one draw.
+class S2MaterialBuffers {
+  S2MaterialBuffers(this.base, this.main, this.inputs, this.textures);
+
+  /// BufferMaterialBase and BufferMaterialMain, sized by the slot.
+  final Float32List base, main;
+
+  /// The pre-shader inputs (mPreShaderScalarOffset).
+  final Float32List inputs;
+
+  /// sMaterialInput index → the texture's file name (as the property or
+  /// default names it; null: the property holds no texture).
+  final Map<int, String?> textures;
+
+  Uint8List get baseBytes => base.buffer.asUint8List();
+  Uint8List get mainBytes => main.buffer.asUint8List();
+}
+
+/// What the mesh agent gives a material at draw time.
+class S2MaterialDrawInputs {
+  const S2MaterialDrawInputs({this.time = 0, this.outlineColor});
+
+  /// `Render Material Time` (the pre-shaders' time and sObjectMaterialTime).
+  final double time;
+
+  /// The mesh's `Toon Outline Color` when its `Override Toon Outline Color`
+  /// is set; null: the material's own `Material - Outline Color`.
+  final List<double>? outlineColor;
+}
+
+/// Fills one compiled slot's parameter buffers as Minecraft2.exe does
+/// (formats/s2/materials.md "Parameter values"): each named parameter reads
+/// its property, from the agent under the material's runtime name when it
+/// has one and the agent holds it, else from the material's property set
+/// and its parents; the value is scaled (property type 2 by log2 10), the
+/// first three scalars of a gamma colour raised to 2.2, and written to its
+/// buffer and its pre-shader input. UV transforms and the outline colour
+/// follow, then the pre-shaders run over the inputs.
+S2MaterialBuffers s2MaterialBuffers(
+  S2Material material, {
+  int slot = 0,
+  required S2KeyValue materialKeys,
+  S2KeyValue? agentKeys,
+  S2MaterialDrawInputs draw = const S2MaterialDrawInputs(),
+}) {
+  final s = material.slots[slot]!;
+  final buffers = [
+    Float32List(s.bufferSizes[0]),
+    Float32List(s.bufferSizes[1]),
+  ];
+  final inputs = Float32List(s.preShaderSize);
+  Object? value(String key) {
+    final rt = material.runtime[key];
+    if (rt != null && agentKeys != null) {
+      final v = agentKeys(rt);
+      if (v != null) return v;
+    }
+    return materialKeys(key);
+  }
+
+  void put(int t, int buffer, int at, int pre, int n, List<double> v) {
+    final f = _converted(t, n, v);
+    if (at >= 0) buffers[buffer].setAll(at, f);
+    if (pre >= 0) inputs.setAll(pre, f);
+  }
+
+  for (final p in s.parameters) {
+    if (p.name == _zero ||
+        (p.scalarOffset < 0 && p.preShaderScalarOffset < 0)) {
+      continue;
+    }
+    final v = s2Floats(value(p.name), p.width);
+    if (v == null) continue;
+    put(
+      p.propertyType == 2 ? 2 : (p.gamma ? -2 : -1),
+      p.buffer,
+      p.scalarOffset,
+      p.preShaderScalarOffset,
+      p.width,
+      v,
+    );
+  }
+  // Property type 3, the outline colour: the mesh's override, else the
+  // material's own key. [EXE2 0x1407b9240, 0x14035ea10]
+  final outline = s.ofType(3);
+  if (outline != null) {
+    final v =
+        draw.outlineColor ??
+        s2Floats(value(_hexOf('Material - Outline Color')), outline.width);
+    if (v != null) {
+      put(
+        outline.gamma ? -2 : -1,
+        outline.buffer,
+        outline.scalarOffset,
+        outline.preShaderScalarOffset,
+        outline.width,
+        v,
+      );
+    }
+  }
+  for (final t in s.transforms) {
+    final parts = Float32List(13);
+    var any = false;
+    for (var k = 0; k < 13; k++) {
+      final v = value(s2SymbolConcat(t.prefix, ' ${s2UvTransformParts[k]}'));
+      if (v is num) {
+        parts[k] = v.toDouble();
+        any = true;
+      }
+    }
+    // The transform is built only once one of its keys has a value; until
+    // then the slot keeps what it held. [EXE2 0x1407bb400, 0x1407b9240]
+    if (!any || (t.scalarOffset0 < 0 && t.scalarOffset1 < 0)) continue;
+    final m = s2UvTransform(parts);
+    final b = buffers[t.buffer];
+    b.setAll(t.scalarOffset0, m.sublist(0, 4));
+    b.setAll(t.scalarOffset1, m.sublist(4, 6));
+    if (t.preShaderScalarOffset0 >= 0) {
+      inputs.setAll(t.preShaderScalarOffset0, m.sublist(0, 4));
+    }
+    if (t.preShaderScalarOffset1 >= 0) {
+      inputs.setAll(t.preShaderScalarOffset1, m.sublist(4, 6));
+    }
+  }
+  runS2PreShaders(s.preShaderCode, s.preShaders, inputs, draw.time, buffers);
+  final textures = <int, String?>{};
+  for (final t in s.textures) {
+    textures[t.index] = switch (value(t.name)) {
+      {'file': final String f} => f,
+      {r'$handle': _} => null,
+      _ => t.file,
+    };
+  }
+  return S2MaterialBuffers(buffers[0], buffers[1], inputs, textures);
+}
+
+const _zero = '0000000000000000';
+
+/// The conversion a parameter's value goes through on its way to the
+/// buffers: [t] 2 scales by log2 10 (a specular power as an exponent), −2
+/// raises the first three scalars to 2.2 (a gamma colour), −1 neither.
+/// [EXE2 0x1407bb7b0]
+Float32List _converted(int t, int n, List<double> v) {
+  final f = Float32List(n);
+  final scale = t == 2 ? _log2of10 : 1.0;
+  for (var i = 0; i < n; i++) {
+    f[i] = ucrt.r32(scale * (i < v.length ? v[i] : 0));
+  }
+  if (t == -2) {
+    for (var i = 0; i < n && i < 3; i++) {
+      f[i] = ucrt.powf(f[i], _gamma);
+    }
+  }
+  return f;
+}
+
+final _log2of10 = ucrt.f32FromBits(0x40549a78);
+final _gamma = ucrt.f32FromBits(0x400ccccd);
+
+/// A property value as [n] floats: a number, a bool (0 or 1) or a vector or
+/// colour list; null when the value is none of these.
+List<double>? s2Floats(Object? v, int n) => switch (v) {
+  final num x => [x.toDouble()],
+  final bool b => [b ? 1.0 : 0.0],
+  final List l when l.every((e) => e is num) => [
+    for (final e in l.take(n)) (e as num).toDouble(),
+  ],
+  _ => null,
+};
+
+String _hexOf(String name) => s2SymbolConcat(_zero, name);
+
+/// The symbol of [prefix] (16 hex digits) followed by [suffix]: Telltale
+/// symbols are the CRC-64 of the lower-cased name, so a concatenation
+/// carries the CRC on (the exe builds UV transform keys this way). An all-
+/// zero prefix gives the symbol of [suffix] alone.
+String s2SymbolConcat(String prefix, String suffix) {
+  var crc = BigInt.parse(prefix, radix: 16).toUnsigned(64).toSigned(64).toInt();
+  for (final c in utf8.encode(suffix.toLowerCase())) {
+    crc = _crcTable[((crc >>> 56) ^ c) & 0xff] ^ (crc << 8);
+  }
+  return BigInt.from(crc).toUnsigned(64).toRadixString(16).padLeft(16, '0');
+}
+
+final List<int> _crcTable = List<int>.generate(256, (i) {
+  var crc = i << 56;
+  for (var j = 0; j < 8; j++) {
+    crc = (crc & 0x8000000000000000) != 0
+        ? (crc << 1) ^ 0x42F0E1EBA9EA3693
+        : crc << 1;
+  }
+  return crc;
+}, growable: false);
