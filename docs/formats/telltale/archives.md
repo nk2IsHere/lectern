@@ -248,6 +248,6 @@ Layouts and the Telltale side are in [audio](audio.md) and [fmod-bank](fmod-bank
 - TelltaleToolKit's `minecraft-story-mode-season-2-2017.vdb.json` has wrong version CRCs for DlgLineCollection, DlgLine, LogicGroup::LogicItem and the Enlighten classes; the class tables give the right ones. [LOCAL]
 - With S2's class tables, these S2 classes round-trip byte for byte: every chore, dlog, landb, scene, prop, anm, wbox, imap, skl, sprite, overlay, tmap, bgm, amap, estore, epage, soundeventbankmap, dss, llm and preload package. [LOCAL]
   The fixes they needed (class versions, older layouts in `adv_prisonMaze.scene`, `.dss`, `.llm`, bit sets) are in [s2/data-files](../s2/data-files.md), `T3MaterialData` in [s2/materials](../s2/materials.md) and CSPK2 in [animation](visual/animation.md).
-- S2 layouts not yet known: `.enl` (see [enlighten](../enlighten.md)), `.probe` (`TetrahedralMeshData`) and `.bgh`, one codec each, besides T3Texture v9 and D3DMesh v45. [LOCAL]
+- S2 layouts not yet known: `.enl` (see [enlighten](../s2/enlighten.md)), `.probe` (`TetrahedralMeshData`) and `.bgh`, one codec each, besides T3Texture v9 and D3DMesh v45. [LOCAL]
 
 Meshes, textures, skeletons and animations are in [meshes](visual/meshes.md), [textures](visual/textures.md) and [animation](visual/animation.md); scene, prop and wbox in [scene](scene.md); dlog and landb in [dlg](dlg.md); chores in [chore](chore.md); the script API in [lua-api](lua-api.md).
