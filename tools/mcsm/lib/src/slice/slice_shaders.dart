@@ -58,9 +58,9 @@ String _shortPack(String file) => file
 String _hex(int v, [int digits = 16]) =>
     v.toUnsigned(64).toRadixString(16).padLeft(digits, '0');
 
-/// Writes an S2 slice's `shaders/` (S2d spec R2): `dxbc/<pack>_<index>.dxbc`
-/// (each blob as shipped, its binding table included),
-/// `glsl/<pack>_<index>.<stage>` (the translation) and `programs.json`
+/// Writes an S2 slice's `shaders/` (S2d spec R2 and L1):
+/// `glsl/<pack>_<index>.<stage>` (the translation, input to the bundle
+/// build, which removes it) and `programs.json`
 /// (every program keyed as the exe keys it, every shader's bindings and
 /// interface, and the exe's effect, feature, parameter and member tables).
 /// The bundle is built after, from the GLSL (shader_bundle.dart).
@@ -85,12 +85,16 @@ ShaderSliceSummary writeS2Shaders({
     if (shaders.containsKey(id)) return id;
     final p = packs[pack];
     final blob = p.shaderBlob(index);
-    _write(dir, 'shaders/dxbc/$id.dxbc', p.blob(index));
+    // The shipped blob stays in its pack (the editable source, as installed);
+    // the checksum is DXVK's name for it.
     final rec = <String, Object?>{
       'stage': p.shaders[index].stage.name,
       'pack': names[pack],
       'index': index,
-      'dxbc': 'dxbc/$id.dxbc',
+      'checksum': [
+        for (var i = 4; i < 20; i++)
+          blob.dxbc[i].toRadixString(16).padLeft(2, '0'),
+      ].join(),
       'vertexInputs': ?(blob.vertexInputs == null
           ? null
           : _hex(blob.vertexInputs!)),
@@ -199,11 +203,7 @@ ShaderSliceSummary writeS2Shaders({
       ],
     },
   };
-  _write(
-    dir,
-    'shaders/programs.json',
-    utf8.encode(const JsonEncoder.withIndent(' ').convert(manifest)),
-  );
+  _write(dir, 'shaders/programs.json', utf8.encode(jsonEncode(manifest)));
   return ShaderSliceSummary(programs.length, shaders.length, failed);
 }
 

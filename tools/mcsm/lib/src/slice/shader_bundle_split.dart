@@ -1,0 +1,233 @@
+import 'dart:typed_data';
+
+import 'package:flat_buffers/flat_buffers.dart' as fb;
+
+/// A field of a flatbuffer table in impellerc's shader bundle schema
+/// (impeller/shader_bundle/shader_bundle.fbs).
+enum _F { str, u8, u32, u64, boolean, bytes, u32s, table, tables }
+
+/// The schema's tables: per field index its kind and, for tables, the
+/// child table's name.
+const Map<String, List<(_F, String?)>> _schema = {
+  'ShaderBundle': [(_F.tables, 'Shader'), (_F.u32, null)],
+  'Shader': [
+    (_F.str, null),
+    (_F.table, 'BackendShader'),
+    (_F.table, 'BackendShader'),
+    (_F.table, 'BackendShader'),
+    (_F.table, 'BackendShader'),
+    (_F.table, 'BackendShader'),
+  ],
+  'BackendShader': [
+    (_F.u8, null),
+    (_F.str, null),
+    (_F.tables, 'ShaderInput'),
+    (_F.tables, 'ShaderUniformStruct'),
+    (_F.tables, 'ShaderUniformTexture'),
+    (_F.bytes, null),
+    (_F.bytes, null),
+    (_F.tables, 'ShaderStorage'),
+    (_F.tables, 'ShaderStorage'),
+    (_F.u32s, null),
+  ],
+  'ShaderInput': [
+    (_F.str, null),
+    (_F.u64, null),
+    (_F.u64, null),
+    (_F.u64, null),
+    (_F.u32, null),
+    (_F.u64, null),
+    (_F.u64, null),
+    (_F.u64, null),
+    (_F.u64, null),
+  ],
+  'ShaderUniformStructField': [
+    (_F.str, null),
+    (_F.u32, null),
+    (_F.u64, null),
+    (_F.u64, null),
+    (_F.u64, null),
+    (_F.u64, null),
+    (_F.u64, null),
+    (_F.u64, null),
+  ],
+  'ShaderUniformStruct': [
+    (_F.str, null),
+    (_F.u64, null),
+    (_F.u64, null),
+    (_F.u64, null),
+    (_F.u64, null),
+    (_F.tables, 'ShaderUniformStructField'),
+  ],
+  'ShaderUniformTexture': [
+    (_F.str, null),
+    (_F.u64, null),
+    (_F.u64, null),
+    (_F.u64, null),
+  ],
+  'ShaderStorage': [
+    (_F.str, null),
+    (_F.u64, null),
+    (_F.u64, null),
+    (_F.u64, null),
+    (_F.boolean, null),
+  ],
+};
+
+/// The backends of a `Shader` table, by field index.
+const shaderBundleBackends = {
+  'metal_ios': 1,
+  'metal_desktop': 2,
+  'opengl_es': 3,
+  'opengl_desktop': 4,
+  'vulkan': 5,
+};
+
+/// [bundle] with only the backends in [keep]: a player on Metal loads the
+/// `metal_desktop` copy and one on Vulkan the `vulkan` copy, so each can
+/// carry its own; what a player can load is unchanged.
+Uint8List keepShaderBundleBackends(Uint8List bundle, Set<String> keep) {
+  final r = _Reader(ByteData.sublistView(bundle));
+  final b = fb.Builder(initialSize: bundle.length ~/ 2);
+  final drop = {
+    for (final MapEntry(key: k, value: v) in shaderBundleBackends.entries)
+      if (!keep.contains(k)) v,
+  };
+  final root = _copy(
+    r,
+    b,
+    r.root,
+    'ShaderBundle',
+    (table, field) => table == 'Shader' && drop.contains(field),
+  );
+  b.finish(root, 'IPSB');
+  return b.buffer;
+}
+
+class _Reader {
+  _Reader(this.d);
+  final ByteData d;
+  int get root => d.getUint32(0, Endian.little);
+  int u32(int o) => d.getUint32(o, Endian.little);
+
+  /// The absolute offset of [field] in the table at [t], or null.
+  int? field(int t, int field) {
+    final vt = t - d.getInt32(t, Endian.little);
+    final vtLen = d.getUint16(vt, Endian.little);
+    final at = 4 + 2 * field;
+    if (at >= vtLen) return null;
+    final off = d.getUint16(vt + at, Endian.little);
+    return off == 0 ? null : t + off;
+  }
+
+  int deref(int o) => o + u32(o);
+}
+
+int _copy(
+  _Reader r,
+  fb.Builder b,
+  int t,
+  String table,
+  bool Function(String table, int field) skip,
+) {
+  final fields = _schema[table]!;
+  // Children are written before the table that points at them.
+  final offs = <int, int>{};
+  for (var i = 0; i < fields.length; i++) {
+    final at = r.field(t, i);
+    if (at == null || skip(table, i)) continue;
+    final (kind, child) = fields[i];
+    switch (kind) {
+      case _F.str:
+        final s = r.deref(at);
+        final n = r.u32(s);
+        offs[i] = b.writeString(
+          String.fromCharCodes(
+            r.d.buffer.asUint8List(r.d.offsetInBytes + s + 4, n),
+          ),
+        );
+      case _F.bytes:
+        final v = r.deref(at);
+        offs[i] = b.writeListUint8(
+          Uint8List.fromList(
+            r.d.buffer.asUint8List(r.d.offsetInBytes + v + 4, r.u32(v)),
+          ),
+        );
+      case _F.u32s:
+        final v = r.deref(at);
+        offs[i] = b.writeListUint32([
+          for (var k = 0; k < r.u32(v); k++) r.u32(v + 4 + 4 * k),
+        ]);
+      case _F.table:
+        offs[i] = _copy(r, b, r.deref(at), child!, skip);
+      case _F.tables:
+        final v = r.deref(at);
+        final items = [
+          for (var k = 0; k < r.u32(v); k++)
+            _copy(r, b, r.deref(v + 4 + 4 * k), child!, skip),
+        ];
+        offs[i] = b.writeList(items);
+      case _F.u8 || _F.u32 || _F.u64 || _F.boolean:
+        break;
+    }
+  }
+  b.startTable(fields.length);
+  for (var i = 0; i < fields.length; i++) {
+    final at = r.field(t, i);
+    if (at == null || skip(table, i)) continue;
+    switch (fields[i].$1) {
+      case _F.u8:
+        b.addUint8(i, r.d.getUint8(at));
+      case _F.boolean:
+        b.addBool(i, r.d.getUint8(at) != 0);
+      case _F.u32:
+        b.addUint32(i, r.u32(at));
+      case _F.u64:
+        b.addUint64(i, r.d.getUint64(at, Endian.little));
+      default:
+        b.addOffset(i, offs[i]);
+    }
+  }
+  return b.endTable();
+}
+
+/// [bundle] as nested lists (per table its fields by index), for checks.
+Object? decodeShaderBundle(Uint8List bundle) {
+  final r = _Reader(ByteData.sublistView(bundle));
+  Object? table(int t, String name) {
+    final fields = _schema[name]!;
+    return [
+      for (var i = 0; i < fields.length; i++)
+        () {
+          final at = r.field(t, i);
+          if (at == null) return null;
+          final (kind, child) = fields[i];
+          return switch (kind) {
+            _F.u8 || _F.boolean => r.d.getUint8(at),
+            _F.u32 => r.u32(at),
+            _F.u64 => r.d.getUint64(at, Endian.little),
+            _F.str || _F.bytes => () {
+              final v = r.deref(at);
+              return r.d.buffer
+                  .asUint8List(r.d.offsetInBytes + v + 4, r.u32(v))
+                  .toList();
+            }(),
+            _F.u32s => () {
+              final v = r.deref(at);
+              return [for (var k = 0; k < r.u32(v); k++) r.u32(v + 4 + 4 * k)];
+            }(),
+            _F.table => table(r.deref(at), child!),
+            _F.tables => () {
+              final v = r.deref(at);
+              return [
+                for (var k = 0; k < r.u32(v); k++)
+                  table(r.deref(v + 4 + 4 * k), child!),
+              ];
+            }(),
+          };
+        }(),
+    ];
+  }
+
+  return table(r.root, 'ShaderBundle');
+}

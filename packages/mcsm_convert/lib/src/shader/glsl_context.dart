@@ -46,7 +46,11 @@ abstract class GlslEmitter {
 
   final body = StringBuffer();
   int indent = 1;
-  final prelude = GlslPrelude();
+  GlslPrelude prelude = GlslPrelude();
+
+  /// Register name stems: a vertex stage fused with a geometry stage writes
+  /// its outputs where the geometry stage reads its inputs (glsl_geometry.dart).
+  String inputPrefix = 'v', outputPrefix = 'o', mainName = 'shaderMain';
 
   /// Engine features the shader needs that Flutter GPU lacks today (the L0
   /// list); see [GlslShader.engineNeeds].
@@ -135,9 +139,15 @@ abstract class GlslEmitter {
       case DxReg.temp:
         return 'r${o.reg}';
       case DxReg.input:
-        return 'v${o.indices.length > 1 ? o.indices[1].imm : o.reg}';
+        // A geometry stage's inputs are v[vertex][register]; only point
+        // input (vertex 0) is fused (glsl_geometry.dart).
+        if (o.indices.length > 1 &&
+            (o.indices[0].imm != 0 || o.indices[0].rel != null)) {
+          throw DxbcError('geometry input from vertex ${o.indices[0].imm}');
+        }
+        return '$inputPrefix${o.indices.length > 1 ? o.indices[1].imm : o.reg}';
       case DxReg.output:
-        return 'o${o.reg}';
+        return '$outputPrefix${o.reg}';
       case DxReg.indexableTemp:
         return 'x${o.reg}[${idx(1)}]';
       case DxReg.constantBuffer:

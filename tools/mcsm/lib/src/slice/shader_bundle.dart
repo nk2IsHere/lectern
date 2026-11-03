@@ -2,9 +2,17 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
+
+import 'shader_bundle_split.dart';
+
 /// impellerc's cap on uniform data per shader in today's engine (S2d spec
 /// R4); a shader over it waits for L0.
 const _uniformCap = 6208;
+
+/// The backends a slice carries, and the directory each goes to: S2 needs
+/// Metal or Vulkan (owner decision 2).
+const s2BundleBackends = {'metal_desktop': 'metal', 'vulkan': 'vulkan'};
 
 /// impellerc: `$IMPELLERC`, else the engine cache of `$MCSM_FLUTTER` (S2d
 /// spec, owner decision 5), else [fallbackFlutter]'s.
@@ -34,18 +42,26 @@ class ShaderBundleReport {
 
   /// Shader id → impellerc's message.
   final Map<String, String> failed;
-  final int bytes;
+
+  /// Bytes on disk per backend directory.
+  final Map<String, int> bytes;
 }
 
-/// Builds the slice's shader bundles from `shaders/glsl/` with impellerc,
-/// in shards of [shard] shaders run [jobs] at a time
-/// (`shaders/bundle/<k>.shaderbundle`), and records per shader where it
-/// went in `shaders/build.json`.
+/// Builds the slice's shader bundles from `shaders/glsl/` with impellerc
+/// and records per shader where it went in `shaders/build.json`.
+///
+/// Each distinct translation is bundled once, under `g<hash>` (shaders whose
+/// DXBC differ only outside the code translate alike). impellerc runs on
+/// shards of [shard] entries, [jobs] at a time; each shard's bundle is split
+/// into one bundle per backend, `bundle/<metal|vulkan>/<k>.shaderbundle.gz`,
+/// gzip-compressed: a player opens only its own backend's, as it would pick
+/// that backend out of the whole bundle. The GLSL is removed after (`mcsm
+/// shaders find` regenerates any of it from the packs).
 ///
 /// A shader whose uniform data passes impellerc's cap waits for L0 and is
-/// left out; a shard that fails is retried shader by shader, so one bad
+/// left out; a shard that fails is retried entry by entry, so one bad
 /// shader costs only itself. GLES is compiled at language 3.20 because
-/// impellerc's bundles always carry it; S2 itself needs Metal or Vulkan.
+/// impellerc's bundles always carry it, and dropped with the split.
 Future<ShaderBundleReport> buildS2ShaderBundle(
   String sliceDir, {
   required String impellerc,
@@ -58,9 +74,10 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
           as Map<String, Object?>;
   final shaders = (manifest['shaders'] as Map)
       .cast<String, Map<String, Object?>>();
-  final status = <String, Object?>{};
+  final status = <String, Map<String, Object?>>{};
   final blocked = <String, int>{};
-  final todo = <String>[];
+  final entries = <String, (String, String)>{}; // entry → (file, stage)
+  final entryOf = <String, String>{};
   for (final MapEntry(key: id, value: s) in shaders.entries) {
     if (s['glsl'] == null) {
       status[id] = {'state': 'untranslated', 'error': s['error']};
@@ -72,30 +89,36 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
       status[id] = {'state': 'waits for L0', 'need': need};
       continue;
     }
-    todo.add(id);
+    final file = '$root/${s['glsl']}';
+    final e =
+        'g${sha1.convert(File(file).readAsBytesSync()).toString().substring(0, 16)}';
+    entries.putIfAbsent(e, () => (file, s['stage'] as String));
+    entryOf[id] = e;
   }
-  todo.sort();
+  final todo = entries.keys.toList()..sort();
   final out = Directory('$root/bundle');
   if (out.existsSync()) out.deleteSync(recursive: true);
-  out.createSync(recursive: true);
+  for (final d in s2BundleBackends.values) {
+    Directory('${out.path}/$d').createSync(recursive: true);
+  }
   final failed = <String, String>{};
+  final shardOf = <String, int>{};
   final groups = [
     for (var i = 0; i < todo.length; i += shard)
       todo.sublist(i, (i + shard).clamp(0, todo.length)),
   ];
   var next = 0;
-  final bundles = <String>[];
 
   Future<String?> build(List<String> ids, String file) async {
     final spec = {
-      for (final id in ids)
-        id: {
-          'type': switch ((shaders[id]!['stage'])) {
+      for (final e in ids)
+        e: {
+          'type': switch (entries[e]!.$2) {
             'vertex' => 'vertex',
             'compute' => 'compute',
             _ => 'fragment',
           },
-          'file': '$root/${shaders[id]!['glsl']}',
+          'file': entries[e]!.$1,
         },
     };
     final r = await Process.run(impellerc, [
@@ -117,64 +140,85 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
     return msg.isEmpty ? 'impellerc exit ${r.exitCode}' : msg;
   }
 
+  void split(String full, int k, List<String> ids) {
+    final bytes = File(full).readAsBytesSync();
+    for (final MapEntry(key: backend, value: d) in s2BundleBackends.entries) {
+      final one = keepShaderBundleBackends(bytes, {backend});
+      File(
+        '${out.path}/$d/$k.shaderbundle.gz',
+      ).writeAsBytesSync(gzip.encode(one));
+    }
+    File(full).deleteSync();
+    for (final e in ids) {
+      shardOf[e] = k;
+    }
+  }
+
   Future<void> worker() async {
     while (next < groups.length) {
       final k = next++;
       final ids = groups[k];
-      final file = '${out.path}/$k.shaderbundle';
-      final err = await build(ids, file);
-      if (err == null) {
-        bundles.add('bundle/$k.shaderbundle');
-        for (final id in ids) {
-          status[id] = {'state': 'bundled', 'bundle': 'bundle/$k.shaderbundle'};
-        }
+      final full = '${out.path}/$k.shaderbundle';
+      if (await build(ids, full) == null) {
+        split(full, k, ids);
         continue;
       }
-      // Find the shaders that fail, then bundle the rest of the shard.
+      // Find the entries that fail, then bundle the rest of the shard.
       final good = <String>[];
-      for (final id in ids) {
-        final one = await build([id], '${out.path}/$k.probe.shaderbundle');
+      for (final e in ids) {
+        final one = await build([e], '${out.path}/$k.probe.shaderbundle');
         if (one == null) {
-          good.add(id);
+          good.add(e);
         } else {
-          failed[id] = one;
-          status[id] = {'state': 'failed', 'error': one};
+          failed[e] = one;
         }
       }
-      File('${out.path}/$k.probe.shaderbundle').deleteIfExists();
-      if (good.isNotEmpty && await build(good, file) == null) {
-        bundles.add('bundle/$k.shaderbundle');
-        for (final id in good) {
-          status[id] = {'state': 'bundled', 'bundle': 'bundle/$k.shaderbundle'};
-        }
+      final probe = File('${out.path}/$k.probe.shaderbundle');
+      if (probe.existsSync()) probe.deleteSync();
+      if (good.isNotEmpty && await build(good, full) == null) {
+        split(full, k, good);
       }
     }
   }
 
   await Future.wait([for (var j = 0; j < jobs; j++) worker()]);
-  bundles.sort();
-  final bytes = bundles.fold(0, (s, b) => s + File('$root/$b').lengthSync());
-  final bundled = status.values
-      .where((s) => (s as Map)['state'] == 'bundled')
-      .length;
+  for (final MapEntry(key: id, value: e) in entryOf.entries) {
+    final k = shardOf[e];
+    status[id] = k != null
+        ? {'state': 'bundled', 'entry': e, 'shard': k}
+        : {
+            'state': 'failed',
+            'entry': e,
+            'error': failed[e] ?? 'its shard failed',
+          };
+  }
+  final glsl = Directory('$root/glsl');
+  if (glsl.existsSync()) glsl.deleteSync(recursive: true);
+  final bytes = {
+    for (final d in s2BundleBackends.values)
+      d: Directory(
+        '${out.path}/$d',
+      ).listSync().whereType<File>().fold(0, (s, f) => s + f.lengthSync()),
+  };
+  final bundled = status.values.where((s) => s['state'] == 'bundled').length;
+  final failedIds = {
+    for (final MapEntry(key: id, value: s) in status.entries)
+      if (s['state'] == 'failed') id: s['error'] as String,
+  };
   File('$root/build.json').writeAsStringSync(
     const JsonEncoder.withIndent(' ').convert({
       'impellerc': impellerc,
-      'bundles': bundles,
+      'backends': s2BundleBackends,
+      'shards': groups.length,
+      'entries': todo.length,
       'bundled': bundled,
       'blocked': blocked,
-      'failed': failed.length,
+      'failed': failedIds.length,
       'bytes': bytes,
       'shaders': Map.fromEntries(
         status.entries.toList()..sort((a, b) => a.key.compareTo(b.key)),
       ),
     }),
   );
-  return ShaderBundleReport(bundled, blocked, failed, bytes);
-}
-
-extension on File {
-  void deleteIfExists() {
-    if (existsSync()) deleteSync();
-  }
+  return ShaderBundleReport(bundled, blocked, failedIds, bytes);
 }

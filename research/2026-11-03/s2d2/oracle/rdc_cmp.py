@@ -1,15 +1,19 @@
-# rdc_cmp.py: runs our translated pixel shaders against the exe's on the oracle's recorded inputs.
+# rdc_cmp.py: runs our translated shaders against the exe's on the oracle's recorded inputs.
 # Inside RenderDoc 1.46's qrenderdoc on the workstation, over a capture of the S2 oracle (DXVK's
 # Vulkan, descriptor heap off):
 #   HOME=<dir with UI.config> DISPLAY=<Xvfb> RDC_IN=<capture.rdc> RDC_GLSL=<dir> RDC_OUT=<dir> \
 #     qrenderdoc --python <abs path>/rdc_cmp.py
-# RDC_GLSL holds s<pack index>.frag (our GLSL) and s<pack index>.json (its samplers) and map.json
-# (DXVK shader hash -> pack index). For every pixel shader the capture draws with, the script keeps
-# the frame's targets after its last draw, swaps DXVK's SPIR-V of the exe's shader for ours (the same
-# GLSL body, its declarations rebound to the module's descriptor sets, bindings and push-constant
-# sampler indices, compiled by RenderDoc's glslang), replays to the same event and compares every
-# colour target. Same draws, constants, textures and GPU: the difference is the translation.
-# Writes RDC_OUT/cmp.json and log.txt.
+# RDC_GLSL holds <id>.vert/.geom/.frag (our GLSL, id = <pack>_<index>), <id>.json (its samplers)
+# and map.json (DXVK shader hash, the DXBC checksum -> id), as `mcsm shaders find` writes them.
+# RDC_LIST=1 only writes list.txt, the hashes of every shader the capture draws with.
+# For every vertex, geometry and pixel shader the capture draws with, the script keeps the targets
+# after the last draw of each target set, swaps DXVK's SPIR-V of the exe's shader for ours (the same
+# GLSL body, its declarations rebound to the module's descriptor sets, bindings, push-constant
+# sampler indices and attribute locations, compiled by RenderDoc's glslang), replays to the same
+# event and compares each colour target (the depth target for depth-only draws) at the mip, layer
+# and sample the draw renders to. A stand-in that writes constants (pixel), emits nothing
+# (geometry) or collapses every vertex (vertex) shows what the draws cover. Same draws, constants,
+# textures and GPU: the difference is the translation. Writes RDC_OUT/cmp.json and log.txt.
 import json
 import os
 import re
@@ -19,7 +23,8 @@ import renderdoc as rd
 
 IN, GL, OUT = os.environ['RDC_IN'], os.environ['RDC_GLSL'], os.environ['RDC_OUT']
 # RDC_ONLY: a comma list of pack indices to compare (default: every shader).
-ONLY = {int(x) for x in os.environ.get('RDC_ONLY', '').split(',') if x}
+ONLY = {x for x in os.environ.get('RDC_ONLY', '').split(',') if x}
+LIST = os.environ.get('RDC_LIST') == '1'
 os.makedirs(OUT, exist_ok=True)
 log = open(OUT + '/log.txt', 'w')
 
@@ -59,6 +64,8 @@ def spirv_info(b):
 
 
 def rebind(src, samplers, binds, push):
+    # Our attributes are numbered 0..n-1 (impellerc); DXVK's sit at their registers.
+    src = re.sub(r'layout\(location = \d+\) in (\w+) vsi(\d+);', r'layout(location = \2) in \1 vsi\2;', src)
     """Our GLSL with Impeller's declarations replaced by the DXVK module's descriptors."""
     out = []
     words = max([o // 4 + 1 for o, _ in push] or [1])
@@ -90,18 +97,23 @@ def rebind(src, samplers, binds, push):
             out.append('#define %s %ssampler%s%s(rd_%s, sampler_heap[%s])' % (name, pre, dim, shadow or '', t, idx))
             continue
         out.append(line)
-        if line.startswith('#version'):
+        if line.startswith('#version') and samplers:
             out += out_head
     return '\n'.join(out)
 
 
-def constant_shader(glsl):
-    """The same interface writing constants to every target: what the draws cover."""
+def constant_shader(glsl, stage):
+    """The same interface writing constants, emitting nothing or collapsing every vertex."""
+    if stage == 'geom':
+        return glsl[:glsl.index('void dxEmit() {')] + 'void main() {}\n'
+    if stage == 'vert':
+        return glsl[:glsl.index('void shaderMain() {')] + 'void main() { gl_Position = vec4(0.0); }\n'
     head = glsl[:glsl.index('void shaderMain() {')]
     outs = re.findall(r'layout\(location = (\d+)\) out (\w+) (pso\d+);', head)
     body = ''.join('  %s = %s(%s);\n' % (n, t, {'uvec4': '7u, 9u, 11u, 13u', 'ivec4': '7, 9, 11, 13'}.get(t, '0.123, 0.456, 0.789, 0.5'))
                    for _, t, n in outs)
-    return head + 'void main() {\n' + body + '}\n'
+    # A depth-only shader's stand-in discards everything: what changes is what its draws cover.
+    return head + 'void main() {\n' + (body or '  discard;\n') + '}\n'
 
 
 def r11g11b10(v):
@@ -113,6 +125,10 @@ def decode(fmt, data):
     name = fmt.Name()
     if 'B10G11R11' in name or 'R11G11B10' in name:
         return [r11g11b10(v) for v in struct.unpack('<%dI' % (len(data) // 4), data)], 'r11g11b10 steps'
+    if name.startswith('D16'):
+        return [(x,) for x in struct.unpack('<%dH' % (len(data) // 2), data)], '16-bit depth steps'
+    if name.startswith('D32') and len(data) % 4 == 0 and 'S8' not in name:
+        return [(x,) for x in struct.unpack('<%dI' % (len(data) // 4), data)], 'float depth ulps'
     if name.startswith('R8G8B8A8') or name.startswith('B8G8R8A8'):
         return [tuple(data[k:k + 4]) for k in range(0, len(data), 4)], '8-bit levels'
     if 'R16G16B16A16' in name and 'FLOAT' in name.upper():
@@ -145,6 +161,9 @@ def compare(fmt, ref, ours, before):
             'histogram': {str(k): v for k, v in sorted(hist.items())[:12]}}
 
 
+STAGES = {'vert': rd.ShaderStage.Vertex, 'geom': rd.ShaderStage.Geometry, 'frag': rd.ShaderStage.Pixel}
+
+
 def main():
     rd.InitialiseReplay(rd.GlobalEnvironment(), [])
     cap = rd.OpenCaptureFile()
@@ -155,11 +174,25 @@ def main():
     if res != rd.ResultCode.Succeeded:
         say('replay failed', res)
         return
-    say('encodings', [str(e) for e in ctl.GetTargetShaderEncodings()])
     texs = {t.resourceId: t for t in ctl.GetTextures()}
-    hash_to_idx = json.load(open(GL + '/map.json'))
-    draws = {}  # pixel shader module -> [(eid, outputs)]
+    hash_to_id = json.load(open(GL + '/map.json')) if os.path.exists(GL + '/map.json') else {}
+    draws = {}  # (stage, module) -> [(eid, targets)]
     info = {}
+
+    def targets(pipe):
+        outs = []
+        for d in pipe.GetOutputTargets():
+            rid = getattr(d, 'resource', None) or getattr(d, 'resourceId', None)
+            if rid is not None and int(rid) != 0:
+                outs.append((rid, getattr(d, 'firstMip', 0), getattr(d, 'firstSlice', 0), 0))
+        if not outs:
+            # A depth-only draw (a shadow-map caster): the depth target, every sample.
+            d = pipe.GetDepthTarget()
+            rid = getattr(d, 'resource', None) or getattr(d, 'resourceId', None)
+            if rid is not None and int(rid) != 0:
+                n = max(1, texs[rid].msSamp) if rid in texs else 1
+                outs = [(rid, getattr(d, 'firstMip', 0), getattr(d, 'firstSlice', 0), k) for k in range(n)]
+        return tuple(outs)
 
     def walk(actions):
         for a in actions:
@@ -169,63 +202,67 @@ def main():
                 continue
             ctl.SetFrameEvent(a.eventId, False)
             pipe = ctl.GetPipelineState()
-            sid = pipe.GetShader(rd.ShaderStage.Pixel)
-            if int(sid) == 0:
-                continue
-            if sid not in info:
-                refl = pipe.GetShaderReflection(rd.ShaderStage.Pixel)
-                info[sid] = spirv_info(bytes(refl.rawBytes))
-            outs = []
-            for d in pipe.GetOutputTargets():
-                rid = getattr(d, 'resource', None) or getattr(d, 'resourceId', None)
-                if rid is not None and int(rid) != 0:
-                    outs.append((rid, getattr(d, 'firstMip', 0), getattr(d, 'firstSlice', 0)))
-            draws.setdefault(sid, []).append((a.eventId, tuple(outs)))
+            outs = None
+            for st, stage in STAGES.items():
+                sid = pipe.GetShader(stage)
+                if int(sid) == 0:
+                    continue
+                if sid not in info:
+                    refl = pipe.GetShaderReflection(stage)
+                    info[sid] = spirv_info(bytes(refl.rawBytes))
+                if outs is None:
+                    outs = targets(pipe)
+                draws.setdefault((st, sid), []).append((a.eventId, outs))
 
     walk(ctl.GetRootActions())
+    if LIST:
+        names = sorted({info[sid][2] or '' for (_, sid) in draws})
+        open(OUT + '/list.txt', 'w').write('\n'.join(n for n in names if n) + '\n')
+        say('listed', len(names))
+        return
     results = []
-    for sid, ds in draws.items():
+    for (st, sid), ds in draws.items():
         binds, push, name = info[sid]
-        key = (name or '').split('.')[-1]
-        idx = hash_to_idx.get(key)
-        rec = {'dxvk': name, 'pack': idx, 'draws': len(ds)}
+        idx = hash_to_id.get((name or '').split('.')[-1])
+        rec = {'stage': st, 'dxvk': name, 'id': idx, 'draws': len(ds)}
         results.append(rec)
         if ONLY and idx not in ONLY:
+            rec['skip'] = 'not asked'
             continue
-        if idx is None or not os.path.exists('%s/s%d.frag' % (GL, idx)):
+        path = '%s/%s.%s' % (GL, idx, st)
+        if idx is None or not os.path.exists(path):
             rec['skip'] = 'no translation'
             continue
-        src = open('%s/s%d.frag' % (GL, idx)).read()
-        samplers = {s['name']: s for s in json.load(open('%s/s%d.json' % (GL, idx)))['samplers']}
+        src = open(path).read()
+        meta = '%s/%s.json' % (GL, idx)
+        samplers = {s['name']: s for s in json.load(open(meta))['samplers']} if os.path.exists(meta) else {}
         glsl = rebind(src, samplers, binds, push)
-        open('%s/s%d.replay.frag' % (OUT, idx), 'w').write(glsl)
+        open('%s/%s.replay.%s' % (OUT, idx, st), 'w').write(glsl)
         new, err = ctl.BuildTargetShader('main', rd.ShaderEncoding.GLSL, glsl.encode(), rd.ShaderCompileFlags(),
-                                         rd.ShaderStage.Pixel)
+                                         STAGES[st])
         if int(new) == 0:
             rec['skip'] = 'build failed: ' + err[:2000]
-            say(idx, 'build failed', err[:2000])
+            say(idx, st, 'build failed', err[:2000])
             continue
-        const = constant_shader(glsl)
-        cid, cerr = ctl.BuildTargetShader('main', rd.ShaderEncoding.GLSL, const.encode(), rd.ShaderCompileFlags(),
-                                          rd.ShaderStage.Pixel)
+        cid, cerr = ctl.BuildTargetShader('main', rd.ShaderEncoding.GLSL, constant_shader(glsl, st).encode(),
+                                          rd.ShaderCompileFlags(), STAGES[st])
         if int(cid) == 0:
-            say(idx, 'constant shader failed', cerr[:500])
+            say(idx, st, 'stand-in failed', cerr[:500])
         rec['targets'] = []
-        # Each set of targets the shader draws into is compared after its last draw: the full
-        # subresource each draw renders to, ours against the exe's. A shader that writes constants
-        # shows which pixels the draws cover ('covered'); 0 there means the check saw nothing.
         groups = {}
         for eid, outs in ds:
             groups.setdefault(outs, []).append(eid)
         for outs, eids in groups.items():
+            if not outs:
+                continue
             last = eids[-1]
 
             def grab():
                 ctl.SetFrameEvent(last, True)
-                return [ctl.GetTextureData(o, rd.Subresource(m, sl, 0)) for o, m, sl in outs]
+                return [ctl.GetTextureData(o, rd.Subresource(m, sl, smp)) for o, m, sl, smp in outs]
 
             ctl.SetFrameEvent(eids[0] - 1, True)
-            before = [ctl.GetTextureData(o, rd.Subresource(m, sl, 0)) for o, m, sl in outs]
+            before = [ctl.GetTextureData(o, rd.Subresource(m, sl, smp)) for o, m, sl, smp in outs]
             ref = grab()
             ctl.ReplaceResource(sid, new)
             ours = grab()
@@ -235,18 +272,18 @@ def main():
                 ctl.ReplaceResource(sid, cid)
                 cons = grab()
                 ctl.RemoveReplacement(sid)
-            for k, ((o, m, sl), r, q, z) in enumerate(zip(outs, ref, ours, before)):
+            for k, ((o, m, sl, smp), r, q, z) in enumerate(zip(outs, ref, ours, before)):
                 t = texs[o]
                 c = compare(t.format, r, q, z)
                 if cons is not None:
                     c['covered'] = compare(t.format, r, cons[k], z)['differing']
                 c.update({'format': t.format.Name(), 'size': [t.width, t.height], 'mip': m, 'slice': sl,
-                          'draws': len(eids)})
+                          'sample': smp, 'draws': len(eids)})
                 rec['targets'].append(c)
         ctl.FreeTargetResource(new)
         if int(cid) != 0:
             ctl.FreeTargetResource(cid)
-        say(idx, json.dumps(rec['targets']))
+        say(idx, st, json.dumps([(t['format'], t.get('covered'), t['differing'], t['max']) for t in rec['targets']]))
     json.dump(results, open(OUT + '/cmp.json', 'w'), indent=1)
     say('done', len(results))
     ctl.Shutdown()

@@ -118,7 +118,7 @@ class SliceCommand extends Command<int> {
           jobs: int.parse(argResults!['jobs'] as String),
         );
         out.writeln(
-          'shaders: ${b.bundled} bundled (${b.bytes} bytes), '
+          'shaders: ${b.bundled} bundled (bytes per backend ${b.bytes}), '
           '${b.failed.length} failed, waiting for L0: ${b.blocked}',
         );
         failed += b.failed.length;

@@ -99,6 +99,48 @@ class GlslShader {
   };
 }
 
+/// A translation in pieces, so two stages can be fused (glsl_geometry.dart).
+class GlslParts {
+  GlslParts({
+    required this.resources,
+    required this.interface,
+    required this.load,
+    required this.store,
+    required this.function,
+    required this.shader,
+  });
+
+  /// Uniform blocks, samplers, buffers, images, shared memory, constants.
+  final String resources;
+
+  /// Inputs, outputs and their `uvec4` shadows.
+  final String interface;
+  final String load, store;
+
+  /// The body as `void <mainName>() { … }`.
+  final String function;
+
+  /// The metadata (blocks, samplers, needs); its source is the whole shader.
+  final GlslShader shader;
+}
+
+/// The lines every translation starts with.
+const glslPrologue = '''#version 460 core
+// Translated from DXBC by mcsm_convert (formats/s2/shaders.md).
+#ifdef IMPELLER_TARGET_OPENGLES
+// GLES lacks derivative control and these queries; impellerc
+// bundles always carry it, but S2 needs Metal or Vulkan.
+#define dFdxCoarse dFdx
+#define dFdyCoarse dFdy
+#define dFdxFine dFdx
+#define dFdyFine dFdy
+#define textureQueryLevels(s) 1
+#define textureSamples(s) 1
+#endif
+precision highp float;
+precision highp int;
+''';
+
 /// Translates one SM 5.0 vertex, pixel or compute shader to GLSL 4.60 for
 /// impellerc, instruction for instruction (formats/s2/shaders.md
 /// "Translating DXBC"). [bindings] is the blob's binding table, which names
@@ -118,20 +160,48 @@ class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
   var threadGroup = const [1, 1, 1];
   var earlyDepth = false;
 
-  GlslShader translate() {
+  /// Geometry stages translate only to be fused with their vertex stage.
+  bool allowGeometry = false;
+  int maxVertices = 0;
+
+  GlslShader translate() => translateParts().shader;
+
+  GlslParts translateParts() {
     final stage = program.stage;
-    if (stage != DxStage.vertex &&
-        stage != DxStage.pixel &&
-        stage != DxStage.compute) {
-      throw DxbcError('$stage shaders are not supported');
-    }
+    final ok =
+        stage == DxStage.vertex ||
+        stage == DxStage.pixel ||
+        stage == DxStage.compute ||
+        (allowGeometry && stage == DxStage.geometry);
+    if (!ok) throw DxbcError('$stage shaders are not supported alone');
     for (final ins in program.instructions) {
-      if (!_declare(ins) && !alu(ins) && !memory(ins)) {
+      if (!_declare(ins) && !_geometry(ins) && !alu(ins) && !memory(ins)) {
         throw DxbcError('unsupported instruction ${dxOpName(ins.op)}');
       }
     }
     if (stage == DxStage.compute) needs.add('compute shaders');
     return _assemble();
+  }
+
+  /// A geometry stage's declarations and its emits: each emit hands the
+  /// output registers to `dxEmit()`, which the fused shader defines.
+  bool _geometry(DxInstruction ins) {
+    switch (ins.op) {
+      case DxOp.dclMaxout:
+        maxVertices = ins.extra.first;
+      case DxOp.dclInputprimitive || DxOp.dclOutputtopology || DxOp.dclStream:
+        break;
+      case DxOp.emit || DxOp.emitStream:
+        emit('dxEmit();');
+      case DxOp.cut || DxOp.cutStream:
+        emit('dxCut();');
+      case DxOp.emitthencut || DxOp.emitthencutStream:
+        emit('dxEmit();');
+        emit('dxCut();');
+      default:
+        return false;
+    }
+    return true;
   }
 
   /// Records a declaration; false for anything else.
@@ -174,10 +244,10 @@ class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
       case DxOp.dclThreadGroup:
         threadGroup = ins.extra;
       case DxOp.dclInput || DxOp.dclInputSgv || DxOp.dclInputSiv:
-        if (o[0].type == DxReg.input) {
-          inputInterp.putIfAbsent(o[0].reg, () => 0);
-        }
-        if (ins.extra.isNotEmpty) inputSv[o[0].reg] = ins.extra[0];
+        // A geometry stage declares v[vertices][register].
+        final r = o[0].indices.length > 1 ? o[0].indices[1].imm : o[0].reg;
+        if (o[0].type == DxReg.input) inputInterp.putIfAbsent(r, () => 0);
+        if (ins.extra.isNotEmpty) inputSv[r] = ins.extra[0];
       case DxOp.dclInputPs || DxOp.dclInputPsSgv || DxOp.dclInputPsSiv:
         inputInterp[o[0].reg] = ins.control & 0xf;
         if (ins.extra.isNotEmpty) inputSv[o[0].reg] = ins.extra[0];
@@ -229,26 +299,10 @@ class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
     _ => throw DxbcError('system value $sv not supported as an input'),
   };
 
-  GlslShader _assemble() {
+  GlslParts _assemble() {
     final c = program.container;
     final stage = program.stage;
-    final head = StringBuffer()
-      ..writeln('#version 460 core')
-      ..writeln(
-        '// Translated from DXBC by mcsm_convert (formats/s2/shaders.md).',
-      )
-      ..writeln('#ifdef IMPELLER_TARGET_OPENGLES')
-      ..writeln('// GLES lacks derivative control and these queries; impellerc')
-      ..writeln('// bundles always carry it, but S2 needs Metal or Vulkan.')
-      ..writeln('#define dFdxCoarse dFdx')
-      ..writeln('#define dFdyCoarse dFdy')
-      ..writeln('#define dFdxFine dFdx')
-      ..writeln('#define dFdyFine dFdy')
-      ..writeln('#define textureQueryLevels(s) 1')
-      ..writeln('#define textureSamples(s) 1')
-      ..writeln('#endif')
-      ..writeln('precision highp float;')
-      ..writeln('precision highp int;');
+    final head = StringBuffer();
     if (stage == DxStage.compute) {
       head.writeln(
         'layout(local_size_x = ${threadGroup[0]}, local_size_y = ${threadGroup[1]}, '
@@ -314,32 +368,42 @@ class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
         'const uvec4 icb[${rows.length}] = uvec4[${rows.length}](${rows.join(', ')});',
       );
     }
-    final load = StringBuffer(), store = StringBuffer();
-    _interface(c, head, load, store);
-    final prelude = this.prelude.text();
-    final out = StringBuffer()
-      ..write(head)
-      ..write(prelude)
-      ..writeln('void shaderMain() {');
+    final face = StringBuffer(), load = StringBuffer(), store = StringBuffer();
+    _interface(c, face, load, store);
+    final fn = StringBuffer()..writeln('void $mainName() {');
     for (var k = 0; k < temps; k++) {
-      out.writeln('  precise uvec4 r$k = uvec4(0u);');
+      fn.writeln('  precise uvec4 r$k = uvec4(0u);');
     }
     for (final MapEntry(key: x, value: n) in indexable.entries) {
-      out.writeln('  precise uvec4 x$x[$n];');
+      fn.writeln('  precise uvec4 x$x[$n];');
     }
-    out
+    fn
       ..write(body)
-      ..writeln('}')
-      ..writeln('void main() {')
-      ..write(load)
-      ..writeln('  shaderMain();')
-      ..write(store)
       ..writeln('}');
     if (uniformBytes(blocks) > impellercUniformLimit) {
       needs.add('uniform data over $impellercUniformLimit bytes');
     }
-    return GlslShader(stage, out.toString(), blocks, samplers, needs)
+    final source = StringBuffer()
+      ..write(glslPrologue)
+      ..write(head)
+      ..write(face)
+      ..write(prelude.text())
+      ..write(fn)
+      ..writeln('void main() {')
+      ..write(load)
+      ..writeln('  $mainName();')
+      ..write(store)
+      ..writeln('}');
+    final shader = GlslShader(stage, source.toString(), blocks, samplers, needs)
       ..vertexInputs.addAll(vertexInputs);
+    return GlslParts(
+      resources: head.toString(),
+      interface: face.toString(),
+      load: load.toString(),
+      store: store.toString(),
+      function: fn.toString(),
+      shader: shader,
+    );
   }
 
   static int uniformBytes(List<GlslBlock> b) =>
@@ -357,10 +421,10 @@ class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
     final inRegs = {...inputInterp.keys}.toList()..sort();
     var location = 0;
     for (final r in inRegs) {
-      head.writeln('uvec4 v$r;');
+      head.writeln('uvec4 $inputPrefix$r;');
       final sv = inputSv[r];
       if (sv != null && sv != 0) {
-        load.writeln('  v$r = ${_svInput(sv)};');
+        load.writeln('  $inputPrefix$r = ${_svInput(sv)};');
         continue;
       }
       final el = c.inputs.where((e) => e.register == r).toList();
@@ -387,43 +451,45 @@ class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
         final pad = width == 4
             ? 'vsi$r'
             : '${_vec(t)}(vsi$r${', 0' * (4 - width)})';
-        load.writeln('  v$r = ${_toBits(pad, t)};');
+        load.writeln('  $inputPrefix$r = ${_toBits(pad, t)};');
       } else {
         var q = _interp[inputInterp[r]] ?? '';
         if (GlslAlu.isIntegerType(t)) q = 'flat ';
         head.writeln(
           'layout(location = $r) ${q}in ${_vec(t)} psi$r; // ${el.join(' ')}',
         );
-        load.writeln('  v$r = ${_toBits('psi$r', t)};');
+        load.writeln('  $inputPrefix$r = ${_toBits('psi$r', t)};');
       }
     }
+    // A geometry stage's outputs are a vertex stage's (glsl_geometry.dart).
+    final vertexLike = stage == DxStage.vertex || stage == DxStage.geometry;
     final outRegs = outputs.toList()..sort();
     var clip = 0;
     for (final r in outRegs) {
-      head.writeln('uvec4 o$r = uvec4(0u);');
+      head.writeln('uvec4 $outputPrefix$r = uvec4(0u);');
       final el = c.outputs.where((e) => e.register == r).toList();
       final sv = el.isEmpty ? 0 : el.first.systemValue;
       final t = el.isEmpty ? DxComponentType.float : el.first.componentType;
-      if (stage == DxStage.vertex && sv == 1) {
-        store.writeln('  gl_Position = uintBitsToFloat(o$r);');
-      } else if (stage == DxStage.vertex && sv == 2) {
+      if (vertexLike && sv == 1) {
+        store.writeln('  gl_Position = uintBitsToFloat($outputPrefix$r);');
+      } else if (vertexLike && sv == 2) {
         needs.add('clip distances');
         for (final l in maskLanes(el.first.mask)) {
           store.writeln(
-            '  gl_ClipDistance[${clip++}] = uintBitsToFloat(o$r.${'xyzw'[l]});',
+            '  gl_ClipDistance[${clip++}] = uintBitsToFloat($outputPrefix$r.${'xyzw'[l]});',
           );
         }
-      } else if (stage == DxStage.vertex) {
+      } else if (vertexLike) {
         final q = GlslAlu.isIntegerType(t) ? 'flat ' : '';
         head.writeln(
           'layout(location = $r) ${q}out ${_vec(t)} vso$r; // ${el.join(' ')}',
         );
-        store.writeln('  vso$r = ${_fromBits('o$r', t)};');
+        store.writeln('  vso$r = ${_fromBits('$outputPrefix$r', t)};');
       } else {
         head.writeln(
           'layout(location = $r) out ${_vec(t)} pso$r; // ${el.join(' ')}',
         );
-        store.writeln('  pso$r = ${_fromBits('o$r', t)};');
+        store.writeln('  pso$r = ${_fromBits('$outputPrefix$r', t)};');
         if (GlslAlu.isIntegerType(t)) needs.add('integer render targets');
       }
     }

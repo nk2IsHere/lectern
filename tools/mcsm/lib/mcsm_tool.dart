@@ -8,6 +8,7 @@ import 'src/commands/extract_command.dart';
 import 'src/commands/info_command.dart';
 import 'src/commands/json_command.dart';
 import 'src/commands/ls_command.dart';
+import 'src/commands/shaders_command.dart';
 import 'src/commands/slice_command.dart';
 import 'src/commands/verify_command.dart';
 
@@ -34,4 +35,5 @@ CommandRunner<int> buildRunner({
       ..addCommand(CatalogCommand(out))
       ..addCommand(JsonCommand(out))
       ..addCommand(ConvertCommand(out))
-      ..addCommand(SliceCommand(out));
+      ..addCommand(SliceCommand(out))
+      ..addCommand(ShadersCommand(out));
