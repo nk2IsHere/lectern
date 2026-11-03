@@ -15,7 +15,7 @@ decode is S2d's; this uses ambient + k x rgb, enough to see placement.
 
 python3 -I render_view.py <slice> <state.json> <out.png> --fov=<deg>
     [--fovscale=1] [--size=1280x720] [--only=<substr,...>] [--skip=<substr,...>]
-    [--hide-mesh=<substr,...>] [--mode=albedo|lit|lightmap[-bgr]] (-bgr: the atlas read blue-first) [--characters]
+    [--hide-mesh=<substr,...>] [--probe=x,y;...] [--list-blended] [--mode=albedo|lit|lightmap[-bgr]] (-bgr: the atlas read blue-first) [--characters]
 """
 import json
 import math
@@ -171,6 +171,9 @@ def main():
     color = np.zeros((H, W, 3), np.float32)
     color[:] = 0.05
     depth = np.full((H, W), np.inf)
+    owner = np.full((H, W), -1)
+    prims = []
+    queued = []  # (alphaMode, mean depth, raster arguments)
     drawn = 0
     for a in m['agents']:
         name = a['name']
@@ -225,22 +228,51 @@ def main():
                     mat = j['materials'][p['material']] if 'material' in p else {}
                     tex = mat.get('pbrMetallicRoughness', {}).get('baseColorTexture')
                     img = None
+                    gray = False
                     if tex is not None:
                         uri = j['images'][j['textures'][tex['index']]['source']]['uri']
-                        img = image(os.path.normpath(os.path.join(os.path.dirname(path), uri)))
+                        tpath = os.path.normpath(os.path.join(os.path.dirname(path), uri))
+                        img = image(tpath)
+                        side = tpath[:-4] + '.json'
+                        gray = os.path.exists(side) and json.load(open(side)).get('colorMode') == 2
                     lm = None
                     if mode.startswith(('lit', 'lightmap')) and lm_entry is not None and uvl is not None and lm_entry['mTexturePage'] < len(pages):
                         lm = image(pages[lm_entry['mTexturePage']])
-                    raster(color, depth, v, idx, uv0, uvl, img, lm, lm_entry, f, W, H, mode)
-                    drawn += 1
+                    # Vertex alpha (COLOR_0.a) scales a blended material's alpha.
+                    va = accessor(j, binb, at['COLOR_0'])[:, 3] if 'COLOR_0' in at else np.ones(len(pos))
+                    am = mat.get('alphaMode', 'OPAQUE')
+                    prims.append(f"{name} {rel} node {n.get('name')} material "
+                                 f"{mat.get('name')} texture {img is not None} "
+                                 f"{am}{'-GRAY' if gray and am == 'BLEND' else ''}")
+                    if am == 'BLEND' and gray:
+                        am = 'BLEND-GRAY'
+                    queued.append((am, float(v[:, 2].mean()),
+                                   (v, idx, uv0, uvl, img, lm, lm_entry, va, am, len(prims) - 1)))
+    # Opaque and alpha-tested first; blended ones after, far to near, tested
+    # against the depth but not writing it (formats/telltale/visual/materials.md).
+    queued.sort(key=lambda q: (q[0].startswith('BLEND'), -q[1] if q[0].startswith('BLEND') else 0))
+    for _, _, a in queued:
+        v, idx, uv0, uvl, img, lm, lm_entry, va, am, pid = a
+        raster(color, depth, v, idx, uv0, uvl, img, lm, lm_entry, f, W, H, mode, owner, pid, va, am)
+        drawn += 1
     out = (np.clip(color, 0, 1) * 255).astype(np.uint8)
     out = np.concatenate([out, np.full((H, W, 1), 255, np.uint8)], 2)
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', f'{W}x{H}',
                     '-i', '-', outp], input=out.tobytes(), check=True)
     print(f'{drawn} primitives drawn')
+    # --list-blended: the non-opaque primitives that own pixels, with pixel counts.
+    if 'list-blended' in args:
+        ids, counts = np.unique(owner[owner >= 0], return_counts=True)
+        for i, c in zip(ids, counts):
+            if not prims[i].endswith('OPAQUE') and 'texture' in prims[i]:
+                print(f'{c:7d} px  {prims[i]}')
+    # --probe=x,y;...: what is drawn at those pixels.
+    for xy in [p for p in args.get('probe', '').split(';') if p]:
+        x, y = map(int, xy.split(','))
+        print(f'{x},{y}: {prims[owner[y, x]] if owner[y, x] >= 0 else "nothing"}')
 
 
-def raster(color, depth, v, idx, uv0, uvl, img, lm, lm_entry, f, W, H, mode):
+def raster(color, depth, v, idx, uv0, uvl, img, lm, lm_entry, f, W, H, mode, owner, pid, va, am):
     near = 0.05
     z = v[:, 2]
     sx = W / 2 - f * v[:, 0] / np.maximum(z, 1e-6)
@@ -278,7 +310,17 @@ def raster(color, depth, v, idx, uv0, uvl, img, lm, lm_entry, f, W, H, mode):
         if not front.any():
             continue
         yy, xx, zz, bw = yy[front], xx[front], zz[front], bw[front]
-        alb = sample(img, bw @ uv0[[a, b, c]])[:, :3] if img is not None else np.full((len(zz), 3), 0.7)
+        texel = sample(img, bw @ uv0[[a, b, c]]) if img is not None else np.full((len(zz), 4), 0.7)
+        alb = texel[:, :3]
+        # A blended grayscale texture (sidecar colorMode 2) acts as its own
+        # alpha: hiding the armour-stand glow in the oracle showed it only
+        # brightens where its texture is light, whatever the vertex alpha.
+        alpha = alb.mean(1) if am == 'BLEND-GRAY' else texel[:, 3] * (bw @ va[[a, b, c]])
+        if am == 'MASK':
+            keep = alpha >= 0.5
+            yy, xx, zz, bw, alb, alpha = yy[keep], xx[keep], zz[keep], bw[keep], alb[keep], alpha[keep]
+            if not len(zz):
+                continue
         if lm is not None:
             u = (bw @ uvl[[a, b, c]]) * lms + lmo
             texel = bilinear(lm, u)
@@ -288,7 +330,12 @@ def raster(color, depth, v, idx, uv0, uvl, img, lm, lm_entry, f, W, H, mode):
             col = np.full((len(zz), 3), 0.5)
         else:
             col = alb
+        if am.startswith('BLEND'):
+            color[yy, xx] = col * alpha[:, None] + color[yy, xx] * (1 - alpha[:, None])
+            owner[yy, xx] = pid
+            continue
         color[yy, xx] = col
+        owner[yy, xx] = pid
         depth[yy, xx] = zz
 
 

@@ -61,7 +61,7 @@ Its main product is a **slice**: one scene's or one whole episode's closure of c
 - An S2 mesh's embedded materials (`mhMaterial`) are not files; the walk follows their texture handles, so the diffuse, lightmap and environment textures join the closure.
 - The walk follows the preload packages the exe loads with a scene (`<scene>.preloadpackagerts`, `<scene>_lowend.preloadpackagerts`) and a dialog (`<dlog>.preloadpackagertd`): they bring in what no handle names (Jesse's free-walk blend graphs, their locomotion clips, the transition maps, environment maps); a dialog whose "Dialog to Scene Map" scene the slice lacks keeps its package out, as it never runs there.
 - The lightmap atlases come through the scene's `T3LightSceneInternalData` handles; each mesh agent's `Render Scene Lightmap Data` travels in its manifest keys and `telltale.keys`.
-- Textures write every file `ConvertedTexture.files` lists (layers, mips, raw texels); meshes and rigs branch on `T3MeshData` to `convertMeshS2` and `convertRigS2`; CSPK2 clips convert through `convertAnimationS1`; every `T3MaterialData` of a prop or mesh goes to `materials/<file>.json` as its typed mirror.
+- Textures write every file `ConvertedTexture.files` lists (layers, mips, raw texels); meshes and rigs branch on `T3MeshData` to `convertMeshS2` and `convertRigS2`, each material's glTF alpha mode coming from its `Material - Blend Mode` through the prop chain, mapped as S1's sets are; CSPK2 clips convert through `convertAnimationS1`; every `T3MaterialData` of a prop or mesh goes to `materials/<file>.json` as its typed mirror.
 
 ### Season handling
 
