@@ -122,7 +122,7 @@ extension _BridgeChores on AudioBridge {
           problem('no voice line ${r.nameCrc}');
           return null;
         }
-        voice = '${line.voice}.mp3';
+        voice = rt.slice.voiceFile(line.voice);
       default:
         path = rt.slice.eventPath(r.nameCrc) ?? _symbols[r.nameCrc];
         if (path == null) problem('unresolved sound event ${r.nameCrc}');

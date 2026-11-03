@@ -126,9 +126,10 @@ class VoiceLine {
   }) : voice = voice ?? '$id';
   final int id;
 
-  /// The recording's stem (`audio/voice/<voice>.mp3`): the line's own
-  /// `mhVoiceData` when set (a line can borrow another's recording, e.g. the
-  /// narrator's 367346032 plays 367078220), else `<id>`.
+  /// The recording's stem (`audio/voice/<voice>.mp3`, `.ogg` on S2: see
+  /// `SliceIndex.voiceFile`): the line's own `mhVoiceData` when set (a line
+  /// can borrow another's recording, e.g. the narrator's 367346032 plays
+  /// 367078220), else `<id>`.
   final String voice;
 
   /// crc64(`"<id>.lang"`): the chore LanguageRes resource name.

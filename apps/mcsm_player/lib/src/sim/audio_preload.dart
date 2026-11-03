@@ -45,7 +45,7 @@ class SimAudioPreload {
     switch (r.kind) {
       case ResourceKind.languageRes:
         if (game.slice.line(r.nameCrc)?.voice case final String v) {
-          prefetch.voice('$v.mp3');
+          prefetch.voice(game.slice.voiceFile(v));
         }
       case ResourceKind.soundEvent:
         final p = game.slice.eventPath(r.nameCrc) ?? _symbols[r.nameCrc];

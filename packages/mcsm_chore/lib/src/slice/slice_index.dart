@@ -526,6 +526,16 @@ class SliceIndex {
   /// The FMOD event path of a SoundEventData/Snapshot resource name.
   String? eventPath(String nameCrc) => _events[nameCrc];
 
+  /// A voice recording's file name in `audio/voice/` for its stem: S1's
+  /// slices hold `<stem>.mp3`, S2's (whose voice bank remuxes to Ogg)
+  /// `<stem>.ogg`; the one the slice has, `.mp3` when neither is there.
+  String voiceFile(String stem) => _voiceFiles[stem] ??=
+      File('$root/audio/voice/$stem.mp3').existsSync() ||
+          !File('$root/audio/voice/$stem.ogg').existsSync()
+      ? '$stem.mp3'
+      : '$stem.ogg';
+  final _voiceFiles = <String, String>{};
+
   Map<String, Object?>? _json(String path) {
     final f = File('$root/$path');
     if (!f.existsSync()) return null;

@@ -53,7 +53,7 @@ class AudioPrefetch {
     return _events.containsKey(path);
   }
 
-  /// Voice line [file] (`<id>.mp3`).
+  /// Voice line [file] (`<id>.mp3`, `.ogg` on S2).
   void voice(String file) => _ask('$slice/audio/voice/$file');
 
   /// A scene change: the next asks reach the cache again (it keeps what a
