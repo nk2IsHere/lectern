@@ -6,6 +6,7 @@ import 'meta_writer.dart';
 import 'value.dart';
 
 part 'codecs_assets.dart';
+part 'codecs_assets_s2.dart';
 part 'codecs_dialog.dart';
 part 'codecs_events.dart';
 part 'codecs_props.dart';
@@ -43,6 +44,7 @@ void registerCoreCodecs() {
   _registerDialogCodecs();
   _registerStyleCodecs();
   _registerAssetsCodecs();
+  _registerAssetsS2Codecs();
 }
 
 /// A `Flags` member's value (an int, or its object's `mFlags`).
