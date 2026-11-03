@@ -86,12 +86,7 @@ void main() {
       rec(PlatformGetGPUQuality(), PlatformGetGPUMemoryQuality(),
         ResourceEnableLowQualityPreload(true))
     ''');
-    expect(f.out, [
-      '2 true true',
-      'FrenchAudio  nil',
-      'French201  nil',
-      '4 4',
-    ]);
+    expect(f.out, ['2 true true', 'FrenchAudio  nil', 'French201  nil', '4 4']);
   });
 
   test('ResourceSetReconfigure and ResourceSetGetAll', () {
