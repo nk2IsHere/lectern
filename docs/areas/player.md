@@ -43,7 +43,7 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 - A preloaded scene parses on worker isolates and builds its GPU side paced over frames; every UI scene loads at startup under the loading screen.
 - On macOS a frame waits for the marker of two frames before on the engine's Metal queue, so Impeller never reuses a composite's buffers in flight ([perf](perf.md)).
 - Capture mode (`--capture=<dir> --at=<times>`) renders every requested frame inline with `events.jsonl` and a lockstep `audio.wav`; captures take `--start-at` and `--route`.
-- Each capture frame renders with Impeller's text-shadow cache emptied first (an empty render before it): the cache finds a blurred shadow by the text frame's heap address, so the overlay's text could draw another line's shadow, or its own from another position, depending on the allocator.
+- Capture frames are a pure function of the game state on the mcsm9 engine and later: Impeller's text-shadow cache reuses a blurred text only for the same text, style and sub-pixel position ([engine](engine.md) patch 0019); on an older engine it found shadows by the text frame's heap address, so an overlay text could draw another line's shadow.
 
 ### Recordings and replays
 
@@ -80,4 +80,4 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 - A widget rebuild during a RenderDelay hold repaints the held state; the exe draws nothing while holding.
 - A physical-pad check on the owner's machines; PlayStation and Switch glyphs are a mod.
 - `realtime_mode.dart`'s tick and build are split in the restructure's code phase.
-- Real time keeps Impeller's text-shadow cache, so in overlay mode (slices without UI scenes) a frame may show another overlay text's shadow; the engine keys it by the text frame's address.
+- On an engine before mcsm9, overlay mode (slices without UI scenes) may show another overlay text's shadow in real time and in captures (Impeller's text-shadow cache keyed by heap address).
