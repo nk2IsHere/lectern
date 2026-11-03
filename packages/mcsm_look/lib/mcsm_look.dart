@@ -27,6 +27,7 @@ export 'src/post/post_keys.dart';
 export 'src/s2/frame_plan.dart';
 export 'src/s2/frame_plan_json.dart';
 export 'src/s2/mesh_streams.dart';
+export 'src/s2/preshader.dart';
 export 'src/s2/shader_index.dart';
 export 'src/shadows/gobo.dart';
 export 'src/shadows/occlusion_filter.dart';

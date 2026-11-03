@@ -50,6 +50,96 @@ This file covers where the class is stored, its wire layout and our typed mirror
 - Pass type 3 is the line G-buffer pass (effect 14, SceneGBufferLines), so slot 1 is the material without NPR lines; the pass types' effects are in [shaders](shaders.md) "How a material picks its programs". [LOCAL]
 - The pre-shader buffer is non-empty in 97,953 of the 98,595 slots.
 
+## Pre-shaders [EXE2 0x1407b9240, 0x1409406e0]
+
+Pre-shaders are small CPU programs that turn a material's inputs into parameter-buffer values before the material is drawn.
+The port is `packages/mcsm_look/lib/src/s2/preshader.dart` (`runS2PreShaders`).
+
+### When and how they run [EXE2 0x1407b9240, 0x14035ea10]
+
+- A mesh's draw (0x14035ea10) updates each of its material instances (0x420 bytes each) through 0x1407b9240.
+- The update runs the pre-shaders only while the instance's dirty bit 0x2000 (at +0x41c) is set; setting an input sets it, and the run clears it and sets 0x4000.
+- One run clears a state of 0x404 bytes once: a stack of 64 entries of four floats and a u32 count.
+  The state also holds a pointer to the instance's pre-shader input floats (+0x3d8), one per `mPreShaderScalarOffset`.
+- Then each `T3MaterialPreShader` runs in order, as `{i32 mValueType, u32 mFlags, i32 mPreShaderOffset, i32 mScalarParameterOffset}` (16 bytes).
+- Each program starts at `mPreShaderBuffer` + `mPreShaderOffset`, with its four-float result cleared first.
+- The stack and count are not reset between programs, so a program may read what an earlier one left. [INF]
+- After each program, when `mScalarParameterOffset` ≥ 0, the result's first n floats are copied to a parameter buffer at that scalar offset.
+  - n is 1, 2, 3, 4 and 4 for value types 0–4 (the table 0x1410e6d28 filled by 0x1401cd380).
+  - The buffer is parameter buffer 0 (+0x3b8) when flag bit 1 is set, else buffer 1 (+0x3c8).
+- The interpreter 0x1409406e0 takes `(float4* result, state*, const float* time, const u8* code)`.
+- `time` points to a copy of a float at RenderObject_Mesh +0x2c0, zeroed when the mesh is built (0x140359d30); what writes it is open. [EXE2 0x1403605aa, 0x140359d30]
+
+### The byte code [EXE2 0x1409406e0, 0x1409420c0, 0x140942330, 0x140942460, 0x1409425a0]
+
+- A program is a run of one-byte opcodes, some followed by operand bytes.
+  It has no branches.
+- 0x01, 0x35 and anything above 0x3b end the program.
+  At the end the top entry is popped into the result; an empty stack leaves the result cleared.
+- Below, t is the top entry, s the second, u the third and f the fourth.
+  "Pops two" writes into s's slot, "three" into u's and "four" into f's.
+- Constants are little-endian float32; an input index is one byte into the input floats.
+- Entries are copied as bits, so a move keeps any NaN as it is.
+
+| Op | Operands | Effect |
+|---|---|---|
+| 00 | | nothing |
+| 02 / 03 / 04 / 05 | 1–4 floats | push (c, c, c, c) / (c0, c1, 0, 0) / (c0, c1, c2, 0) / (c0, c1, c2, c3) |
+| 06 / 07 / 08 / 09 | index i | push (in[i] ×4) / (in[i], in[i+1], 0, 0) / (in[i..i+2], 0) / in[i..i+3] |
+| 23 | | push (*time ×4) |
+| 0a | | t = −t (sign bit flipped) |
+| 0b / 0c | | t = 1 − t / t × 2 |
+| 0d | | t = sqrt(\|t\|) |
+| 0e | | saturate: v = t ≥ 0 ? t : 0 (NaN gives 0), then 1 if v − 1 ≥ 0 |
+| 0f | | t = splat((y × 0.59 + x × 0.3) + z × 0.11) |
+| 10 | | t = splat(sqrt(((x·x + y·y) + z·z) + w·w)) |
+| 11 / 12 / 13 | | `sinf` / `cosf` / `tanf` per component |
+| 24 / 25 / 26 | | `asinf` / `acosf` / `atanf` per component |
+| 27 | | \|t\| (sign bit cleared) |
+| 28 / 29 | | floor / ceiling via a truncating conversion; NaNs, values outside the int range and integral values (−0 too) are kept |
+| 2a | | `modff`'s fraction per component |
+| 2b | | t / length: d = ((y·y + x·x) + z·z) + w·w, r = 1 / sqrt(d), each component times r |
+| 2c | | 1 / t |
+| 2d | | 1 / sqrt(max(t, 1e-6)), where t − 1e-6 ≥ 0 keeps t (NaN gives 1e-6) |
+| 1d | 4 selector bytes | rearrange t: per component, 1–4 picks x–w of the old t, 5 is 0, 6 is 1, 0 stops, above 6 keeps |
+| 1e / 1f / 20 / 21 | | splat t's x / y / z / w |
+| 22 | bytes a, b | (x, y) through in[a..a+3] and in[b..b+1]: ((y·in[a+2] + x·in[a]) + in[b], (y·in[a+3] + x·in[a+1]) + in[b+1], 0, 0) |
+| 14 / 15 / 16 / 17 | | pops two: t + s / t − s / t × s / t ÷ s |
+| 18 | | pops two: per component, t > 0 ? `powf`(t, s) : 0 (NaN gives 0) |
+| 19 | | pops two: splat(((ty·sy + tx·sx) + tz·sz) + tw·sw) |
+| 1a | | pops two: (sz·ty − tz·sy, sx·tz − tx·sz, tx·sy − sx·ty, 0) |
+| 1c | | pops two: (tx·sx, sx·ty, tz, 0) |
+| 2e | | pops two: t − (s × 2) × d, with d = ((tx·sx + ty·sy) + tz·sz) + tw·sw |
+| 2f / 30 | | pops two: per component, t − s ≥ 0 ? s : t / t − s ≥ 0 ? t : s (NaN gives t / s) |
+| 31 | | pops two: `atan2f`(t, s) per component |
+| 32 | | pops two: (sx, tx, 0, 0) |
+| 1b | | pops three: (s − t) × u + t per component |
+| 33 | | pops three: (ux, sx, tx, 0) |
+| 34 | | pops four: (fx, ux, sx, tx) |
+| 36 / 37 | | pops four: tx = sx or unordered ? u : f / ? f : u |
+| 38 / 39 | | pops four: tx ≥ sx / tx > sx ? f : u (NaN gives u) |
+| 3a / 3b | | pops four: sx ≥ tx / sx > tx ? f : u (NaN gives u) |
+
+- Every step is one SSE single-precision instruction, in the order written above, with no fused multiply-add.
+- The order of each sum and product is the exe's, and so is which operand is the destination.
+  That decides which NaN comes out when both operands are NaN, since SSE returns the destination's.
+  - 14 and 16 take t as destination for x and s for y, z and w.
+  - 2b takes r as destination for x and z, and the component for y and w.
+- 0e, 2d, 2f, 30 and 18 compare with `comiss`, where unordered fails ≥ and >.
+  36 and 37 use `ucomiss` and `jne`/`je`, so unordered counts as equal.
+- In the treasure room's 39 programs the time opcode 0x23 appears 11 times. [LOCAL]
+
+### Checked [LOCAL preshader_emu]
+
+- `research/2026-11-03/s2r/preshader_emu.py` runs the exe's interpreter in unicorn and writes cases for `packages/mcsm_look/test/s2/preshader_test.dart`.
+- The cases cover all 39 programs of `adv_orderHallTreasureRoom201`'s materials, each with 6 input sets, which use 27 opcodes.
+  They also cover 2,000 random materials that use every opcode.
+- The meshes' glTF extras carry the pre-shader buffers by size only; their 13 program shapes are all among the materials'.
+- The UCRT calls are answered by the harness and replayed in the test, so the check covers the interpreter's own steps and argument order.
+- Every result matches bit for bit, except NaN against NaN.
+  Unicorn's softfloat returns the NaN with the larger significand (then the positive one) where two meet, while SSE hardware returns the destination's (Intel SDM vol. 1, 4.8.3.5).
+  The port follows the hardware.
+
 ## The mirror (`mcsm.material/1`) [LOCAL material_sweep]
 
 - Our converted form is a typed JSON mirror: `{format: "mcsm.material/1", material: <object>}`.
