@@ -62,8 +62,7 @@ void main() {
   });
 
   // flutter_scene culls a skinned mesh by its baked bind-pose box; the exe
-  // follows the pose (REPORT-montage-bugs S2: the squid's legs, lying
-  // Jesse's head, Reuben's body).
+  // follows the pose (the squid's legs, lying Jesse's head, Reuben's body).
   test('unculledSkinned clears frustum culling on skinned nodes only', () {
     final root = Node();
     final skinned = Node()..skin = Skin();

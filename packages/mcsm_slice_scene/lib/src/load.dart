@@ -26,10 +26,10 @@ typedef Log = void Function(String message);
 /// `bundle.load(key)`, and [rebaseTextureKeys] made them absolute.
 ///
 /// A texture that isn't on disk is drawn with the exe's static black
-/// texture (RGBA 0, 0, 0, 0; created at 0x475440, `ttcache:static_black_
-/// texture.d3dtx`), the default every shader sampler parameter starts with
-/// (Sampler_sDiffuseMap … Sampler_sEmissiveTextureMap; 0x666d67 on), and is
-/// named once through [onMissing]. The shipped data names textures that
+/// texture (RGBA 0, 0, 0, 0; `ttcache:static_black_texture.d3dtx`), the
+/// default every shader sampler parameter starts with (see formats/telltale/
+/// visual/meshes.md "Textures the data names but the game never shipped"),
+/// and is named once through [onMissing]. The shipped data names textures that
 /// were never shipped (Ep104's obj_pigLauncherWitherA_redstoneLineOn emissive
 /// map, obj_gunGatlingRedstone_glow.d3dtx, is in neither season's archives);
 /// the exe draws on without them, so a missing texture must not stop a scene
@@ -286,8 +286,8 @@ Future<(SceneDocument, int)> _compose(String fscenePath) async {
 /// GLB's own clips, and our rigs carry none, so the box is the bind pose and
 /// posed meshes vanish (a lying Jesse's head, the squid's legs). The exe
 /// bounds a skinned agent by its bone-palette spheres under the current pose
-/// [EXE 0x6a8910 → 0x69dac0]; drawing the mesh is the faithful result
-/// (research/2026-10-13/REPORT-montage-bugs.md S2). The flag covers the
+/// (see formats/telltale/visual/shadows.md "View culling"); drawing the mesh
+/// is the faithful result. The flag covers the
 /// main, shadow and outline passes; [Node.clone] doesn't copy it, so a
 /// runtime clone of a rig must call this again.
 int unculledSkinned(Node root) {
