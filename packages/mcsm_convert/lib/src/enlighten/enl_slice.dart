@@ -129,6 +129,21 @@ EnlightenSlice enlightenSlice(MetaObject root) {
   }, blobs);
 }
 
+/// The mesh instances (their agents' name Symbols) the slice's systems
+/// name in their MaterialGuids (formats/s2/enlighten.md "Materials").
+Set<int> enlightenInstances(EnlightenSlice s) {
+  final out = <int>{};
+  for (final b in s.blobs.where((b) => b.name.endsWith('.caw.bin'))) {
+    final mg = _blockData(b.bytes, 0x30, const [0x10, 0x20])[1];
+    if (mg == null) continue;
+    final (n, o) = (_u32(mg, 4), _u32(mg, 8));
+    for (var i = 0; i < n; i++) {
+      out.add(_u64(mg, o + 24 * i + 8));
+    }
+  }
+  return out;
+}
+
 Uint8List _blob(Object? v) {
   if (v case MetaObject(extra: {'data': final Uint8List b})) return b;
   throw TelltaleFormatError('EnlightenData: blob missing');

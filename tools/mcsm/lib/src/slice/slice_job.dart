@@ -56,6 +56,7 @@ SliceResult runSlice({
   List<String> addedScenes = const [],
   String? unluacJar,
   GameProfile? season,
+  bool onlyEnlighten = false,
 }) => SliceRun(
   installDir: installDir,
   scene: scene,
@@ -66,6 +67,7 @@ SliceResult runSlice({
   addedScenes: addedScenes,
   unluacJar: unluacJar,
   season: season,
+  onlyEnlighten: onlyEnlighten,
 ).run();
 
 /// One slice: what [runSlice]'s phases share (the mounted boot, its names,
@@ -81,6 +83,7 @@ class SliceRun {
     this.addedScenes = const [],
     this.unluacJar,
     this.season,
+    this.onlyEnlighten = false,
   });
   final String installDir;
   final String? scene;
@@ -91,6 +94,10 @@ class SliceRun {
   List<String> addedScenes;
   final String? unluacJar;
   final GameProfile? season;
+
+  /// Only the Enlighten folders (`--only=enlighten`): the walk, then
+  /// [_enlighten] alone.
+  final bool onlyEnlighten;
 
   // The mount (run).
   late final GameInstall inst;
@@ -178,6 +185,11 @@ class SliceRun {
             dialogHomes: ep?.dialogs ?? dialogSceneMap(input.root, syms.nameOf),
           );
       warnings = <String>[...early];
+      if (onlyEnlighten) {
+        _enlighten();
+        final failed = assets.where((a) => a['status'] != 'converted').length;
+        return SliceResult(dir, assets.length - failed, failed, 0);
+      }
       _textures();
       _fonts();
       _probes();

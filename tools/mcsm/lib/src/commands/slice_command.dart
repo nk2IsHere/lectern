@@ -35,6 +35,12 @@ class SliceCommand extends Command<int> {
             'Also write unluac views of the scripts (scripts/view/; needs java and <MCSM_DATA>/tools/unluac.jar).',
       )
       ..addOption(
+        'only',
+        allowed: ['enlighten'],
+        help:
+            'Write only this part: enlighten = each 3D scene\'s enlighten/ folder (blobs, manifest, material table) and the bases, for Enlighten checks.',
+      )
+      ..addOption(
         'jesse',
         allowed: ['male', 'female'],
         defaultsTo: 'male',
@@ -90,6 +96,7 @@ class SliceCommand extends Command<int> {
       language: argResults!['language'] as String,
       episodeSet: episode,
       jesse: JesseVoice.values.byName(argResults!['jesse'] as String),
+      onlyEnlighten: argResults!['only'] == 'enlighten',
       addedScenes: [
         for (final n in ((argResults!['add-scenes'] as String?) ?? '').split(
           ',',

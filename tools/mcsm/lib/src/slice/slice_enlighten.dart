@@ -20,7 +20,10 @@ extension _SliceEnlighten on SliceRun {
       final stem = safeFileName(_stem(sc));
       asset(enl, 'enlighten', () {
         final s = enlightenSlice(need(enl).root as MetaObject);
-        final outputs = <String>['enlighten/$stem/manifest.json'];
+        final outputs = <String>[
+          'enlighten/$stem/manifest.json',
+          'enlighten/$stem/materials.json',
+        ];
         final where = <String, String>{};
         for (final b in s.blobs) {
           final same = written
@@ -61,6 +64,10 @@ extension _SliceEnlighten on SliceRun {
             }),
           ),
         );
+        write(
+          'enlighten/$stem/materials.json',
+          utf8.encode(jsonText(_enlightenMaterials(s, sc))),
+        );
         return outputs;
       });
     }
@@ -74,6 +81,35 @@ extension _SliceEnlighten on SliceRun {
       write('enlighten/basis_probe.bin', b.probe);
       return ['enlighten/basis_solve.bin', 'enlighten/basis_probe.bin'];
     });
+  }
+}
+
+extension _SliceEnlightenMaterials on SliceRun {
+  /// [sc]'s Enlighten material table: the materials of the meshes of every
+  /// agent its systems name, read from the meshes and their prop chains.
+  Map<String, Object?> _enlightenMaterials(EnlightenSlice s, String sc) {
+    MetaPropertySet? load(int crc) {
+      final n = syms.nameOf(crc);
+      final r = n == null ? null : input.root(n);
+      return r is MetaPropertySet ? r : null;
+    }
+
+    return enlightenMaterials(
+      instances: enlightenInstances(s),
+      agents: [
+        for (final a in g.agents)
+          if ((a.scene ?? main).toLowerCase() == sc.toLowerCase())
+            (a.name, [for (final m in a.meshes) m.$1]),
+      ],
+      meshRoot: (m) {
+        try {
+          return need(m).root;
+        } on TelltaleFormatError {
+          return null;
+        }
+      },
+      load: load,
+    );
   }
 }
 

@@ -6,6 +6,7 @@ export 'src/image/bc.dart';
 export 'src/image/texture_convert.dart';
 export 'src/image/font_convert.dart';
 export 'src/enlighten/enl_basis.dart';
+export 'src/enlighten/enl_materials.dart';
 export 'src/enlighten/enl_slice.dart';
 export 'src/gltf/gltf_builder.dart';
 export 'src/gltf/gltf_validate.dart';
