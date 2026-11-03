@@ -42,8 +42,8 @@ int _rot(LuaThread L, int i) {
 }
 
 int _fieldArgs(LuaThread L, int farg, List<int> width) {
-  final f = L.checkInteger(farg);
-  final w = L.optInteger(farg + 1, 1);
+  final f = L.checkInt(farg);
+  final w = L.optInt(farg + 1, 1);
   if (!(0 <= f)) L.argError(farg, 'field cannot be negative');
   if (!(0 < w)) L.argError(farg + 1, 'width must be positive');
   if (f + w > 32) L.luaError('trying to access non-existent bits');
@@ -58,7 +58,7 @@ LuaTable openBit32(LuaTable t) {
       'arshift',
       (L) {
         var r = L.checkUnsigned(1);
-        final i = L.checkInteger(2);
+        final i = L.checkInt(2);
         if (i < 0 || (r & 0x80000000) == 0) return _shift(L, r, -i);
         r = i >= 32 ? _all : ((r >> i) | (~(_all >> i))) & _all;
         _pushU(L, r);
@@ -118,8 +118,8 @@ LuaTable openBit32(LuaTable t) {
         return 1;
       },
     ),
-    ('lrotate', (L) => _rot(L, L.checkInteger(2))),
-    ('lshift', (L) => _shift(L, L.checkUnsigned(1), L.checkInteger(2))),
+    ('lrotate', (L) => _rot(L, L.checkInt(2))),
+    ('lshift', (L) => _shift(L, L.checkUnsigned(1), L.checkInt(2))),
     (
       'replace',
       (L) {
@@ -134,8 +134,8 @@ LuaTable openBit32(LuaTable t) {
         return 1;
       },
     ),
-    ('rrotate', (L) => _rot(L, -L.checkInteger(2))),
-    ('rshift', (L) => _shift(L, L.checkUnsigned(1), -L.checkInteger(2))),
+    ('rrotate', (L) => _rot(L, -L.checkInt(2))),
+    ('rshift', (L) => _shift(L, L.checkUnsigned(1), -L.checkInt(2))),
   ]) {
     t.set(name, LuaNative(f, name));
   }

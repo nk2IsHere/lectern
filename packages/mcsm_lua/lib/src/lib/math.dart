@@ -1,12 +1,15 @@
 // Ported from Lua 5.2.3 lmathlib.c (MIT; see LICENSE-lua), plus
-// GameApp.exe's math.random/randomseed (docs/formats/lua-runtime.md).
+// GameApp.exe's math.random/randomseed (docs/formats/lua-runtime.md); the
+// x64 build's library is in math_x64.dart.
 
 import 'dart:math' as m;
 
 import 'package:mcsm_math/libm.dart' as libm;
 import '../number.dart';
+import '../profile.dart';
 import '../state.dart';
 import '../table.dart';
+import 'math_x64.dart';
 
 typedef _F1 = double Function(double);
 
@@ -86,7 +89,7 @@ int _frexp(LuaThread L) {
 
 int _ldexp(LuaThread L) {
   final x = L.checkNumber(1);
-  final e = L.checkInteger(2);
+  final e = L.checkInt(2);
   L.push(f32(x * libm.dpow(2.0, e.toDouble())));
   return 1;
 }
@@ -191,13 +194,15 @@ int _randomseedGameApp(LuaThread L) {
   return 0;
 }
 
-/// `luaopen_math` into [t] (`mathlib` order, then pi and huge).
+/// `luaopen_math` into [t] (`mathlib` order, then pi and huge) for [p].
 ///
 /// The libm functions are called from closures, never torn off: a tear-off
 /// keeps the compiler from passing their double argument unboxed at every
 /// other call site (the chore engine's slerps called them with a boxed
 /// double each; perf).
-LuaTable openMath(LuaTable t, {required bool gameApp}) {
+LuaTable openMath(LuaTable t, LuaProfile p) {
+  if (p.x64) return openMathX64(t);
+  final gameApp = p.engine;
   for (final (name, f) in <(String, LuaCFunction)>[
     ('abs', _f1((x) => x.abs())),
     ('acos', _f1((x) => libm.acos(x))),

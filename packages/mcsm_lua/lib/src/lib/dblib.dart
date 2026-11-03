@@ -50,7 +50,7 @@ int _getinfo(LuaThread L) {
   final target = L.arg(arg + 1);
   if (target is double ||
       (target is String && double.tryParse(target) != null)) {
-    ar = getStackInfo(th, L.checkInteger(arg + 1));
+    ar = getStackInfo(th, L.checkInt(arg + 1));
     if (ar == null) {
       L.push(null);
       return 1;
@@ -101,13 +101,13 @@ int _getinfo(LuaThread L) {
 
 int _getlocal(LuaThread L) {
   final (th, arg) = _thread(L);
-  final n = L.checkInteger(arg + 2);
+  final n = L.checkInt(arg + 2);
   final f = L.arg(arg + 1);
   if (f is LuaFunction) {
     L.push(f is LuaClosure ? f.p.localName(n, 0) : null);
     return 1;
   }
-  final level = L.checkInteger(arg + 1);
+  final level = L.checkInt(arg + 1);
   final idx = th.ciIndex - level;
   if (level < 0 || idx <= 0) L.argError(arg + 1, 'level out of range');
   final r = _findLocal(th, idx, n);
@@ -122,12 +122,12 @@ int _getlocal(LuaThread L) {
 
 int _setlocal(LuaThread L) {
   final (th, arg) = _thread(L);
-  final level = L.checkInteger(arg + 1);
+  final level = L.checkInt(arg + 1);
   final idx = th.ciIndex - level;
   if (level < 0 || idx <= 0) L.argError(arg + 1, 'level out of range');
   L.checkAny(arg + 3);
   L.setTop(arg + 3);
-  final r = _findLocal(th, idx, L.checkInteger(arg + 2));
+  final r = _findLocal(th, idx, L.checkInt(arg + 2));
   if (r != null) th.stack[r.$2] = L.arg(arg + 3);
   L.push(r?.$1);
   return 1;
@@ -141,7 +141,7 @@ int _setlocal(LuaThread L) {
 
 int _getupvalue(LuaThread L) {
   L.checkType(1, 'function');
-  final r = _upvalue(L.arg(1), L.checkInteger(2));
+  final r = _upvalue(L.arg(1), L.checkInt(2));
   if (r == null) return 0;
   L.push(r.$1);
   L.push(r.$2.v);
@@ -151,7 +151,7 @@ int _getupvalue(LuaThread L) {
 int _setupvalue(LuaThread L) {
   L.checkAny(3);
   L.checkType(1, 'function');
-  final r = _upvalue(L.arg(1), L.checkInteger(2));
+  final r = _upvalue(L.arg(1), L.checkInt(2));
   if (r == null) return 0;
   r.$2.v = L.arg(3);
   L.push(r.$1);
@@ -160,7 +160,7 @@ int _setupvalue(LuaThread L) {
 
 int _upvalueid(LuaThread L) {
   L.checkType(1, 'function');
-  final n = L.checkInteger(2);
+  final n = L.checkInt(2);
   final r = _upvalue(L.arg(1), n);
   if (r == null) L.argError(2, 'invalid upvalue index');
   L.push(LuaUserdata(r.$2));
@@ -169,9 +169,9 @@ int _upvalueid(LuaThread L) {
 
 int _upvaluejoin(LuaThread L) {
   final f1 = L.arg(1);
-  final n1 = L.checkInteger(2);
+  final n1 = L.checkInt(2);
   final f2 = L.arg(3);
-  final n2 = L.checkInteger(4);
+  final n2 = L.checkInt(4);
   if (f1 is! LuaClosure) L.argError(1, 'Lua function expected');
   if (f2 is! LuaClosure) L.argError(3, 'Lua function expected');
   if (_upvalue(f1, n1) == null) L.argError(2, 'invalid upvalue index');
@@ -187,7 +187,7 @@ int _traceback(LuaThread L) {
     L.pushValue(arg + 1);
     return 1;
   }
-  final level = L.optInteger(arg + 2, identical(L, th) ? 1 : 0);
+  final level = L.optInt(arg + 2, identical(L, th) ? 1 : 0);
   L.push(traceback(th, msg == null ? null : L.toStr(arg + 1), level));
   return 1;
 }

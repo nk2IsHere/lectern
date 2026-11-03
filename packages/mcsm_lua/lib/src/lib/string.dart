@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import '../codec.dart';
 import '../number.dart';
+import '../number_x64.dart';
 import '../profile.dart';
 import '../state.dart';
 import '../table.dart';
@@ -53,11 +54,11 @@ int _upper(LuaThread L) {
 
 int _rep(LuaThread L) {
   final s = L.checkString(1);
-  final n = L.checkInteger(2);
+  final n = L.checkInt(2);
   final sep = L.optString(3, '')!;
-  final maxSize = L.vm.profile == LuaProfile.gameApp
-      ? 0x7FFFFFFF
-      : 0x7FFFFFFFFFFFFFFF;
+  // MAXSIZE is (~(size_t)0) >> 1: 32-bit in GameApp.exe.
+  final p = L.vm.profile;
+  final maxSize = p.crt == LuaCrt.msvcrt ? 0x7FFFFFFF : 0x7FFFFFFFFFFFFFFF;
   if (n <= 0) {
     L.push('');
   } else if (s.length + sep.length >= maxSize ~/ n) {
@@ -95,7 +96,7 @@ int _char(LuaThread L) {
   final n = L.getTop();
   final codes = <int>[];
   for (var i = 1; i <= n; i++) {
-    final c = L.checkInteger(i);
+    final c = L.checkInt(i);
     if ((c & 0xFF) != c) L.argError(i, 'value out of range');
     codes.add(c);
   }
@@ -274,11 +275,11 @@ int _gsub(LuaThread L) {
 
 const _flags = '-+ #0';
 
-/// C `(long)n` / `(unsigned long)n` for the profile: the exe's 32-bit long
-/// (`_ftol`: 0x80000000 out of range), the oracle's arm64 64-bit long
-/// (saturating).
+/// C `(long)n` / `(unsigned long)n` for the profile: the exes' 32-bit long
+/// (`_ftol`, `cvttss2si`: 0x80000000 out of range), the oracle's arm64
+/// 64-bit long (saturating).
 int _toLong(double n, LuaProfile p) {
-  if (p == LuaProfile.gameApp) {
+  if (p.crt != LuaCrt.libc) {
     if (n.isNaN || n >= 2147483648.0 || n <= -2147483649.0) return -2147483648;
     return n.truncate();
   }
@@ -291,7 +292,7 @@ int _toLong(double n, LuaProfile p) {
 /// The value of `(unsigned long)n` as a non-negative double (it may exceed
 /// int64 for the oracle's 64-bit unsigned long).
 double _toULong(double n, LuaProfile p) {
-  if (p == LuaProfile.gameApp) {
+  if (p.crt != LuaCrt.libc) {
     if (n.isNaN || n.abs() >= 9223372036854775808.0) return 0;
     return (n.truncate() & 0xFFFFFFFF).toDouble();
   }
@@ -355,14 +356,22 @@ String _fmtInteger(_Spec sp, String digits, bool neg, int conv, bool isZero) {
 }
 
 String _fmtFloat(_Spec sp, double v, int conv, LuaProfile p) {
-  final prec = sp.precision < 0 ? 6 : sp.precision;
-  final upper = conv == 0x45 || conv == 0x47;
+  final prec = sp.precision < 0 ? (conv | 0x20 == 0x61 ? -1 : 6) : sp.precision;
+  final upper = conv == 0x45 || conv == 0x47 || conv == 0x41;
   final alt = sp.has('#');
+  final ucrt = p.crt == LuaCrt.ucrt;
   var s = switch (conv) {
     0x65 || 0x45 => cFormatE(v, prec, p, upper: upper, alt: alt),
     0x66 => cFormatF(v, prec, p, alt: alt),
+    0x61 || 0x41 => cFormatA(v, prec, p, upper: upper, alt: alt),
     _ => cFormatG(v, prec, p, upper: upper, alt: alt),
   };
+  // The UCRT's `#` at precision 0 also points inf and NaN text, after the
+  // sign (formats/s2/lua.md, "Number text").
+  final pointed = conv | 0x20 == 0x65 || conv == 0x66;
+  if (ucrt && !v.isFinite && alt && prec == 0 && pointed) {
+    s = ucrtForcePoint(s);
+  }
   var sign = '';
   if (s.startsWith('-')) {
     sign = '-';
@@ -372,7 +381,13 @@ String _fmtFloat(_Spec sp, double v, int conv, LuaProfile p) {
   } else if (sp.has(' ')) {
     sign = ' ';
   }
-  final zeroPad = sp.has('0') && !sp.has('-') && v.isFinite;
+  // The UCRT pads inf and NaN with zeros too; hex floats get theirs after
+  // the 0x.
+  final zeroPad = sp.has('0') && !sp.has('-') && (v.isFinite || ucrt);
+  if (zeroPad && v.isFinite && conv | 0x20 == 0x61) {
+    sign = '$sign${s.substring(0, 2)}';
+    s = s.substring(2);
+  }
   return _pad(s, sp.width, sp.has('-'), sign: sign, zeros: zeroPad ? '0' : '');
 }
 
@@ -472,6 +487,8 @@ int _format(LuaThread L) {
         };
         b.write(_fmtInteger(sp, digits, false, conv, ni == 0));
       case 0x65 || 0x45 || 0x66 || 0x67 || 0x47: // e E f g G
+        b.write(_fmtFloat(sp, L.checkNumber(arg), conv, prof));
+      case 0x61 || 0x41 when prof.crt == LuaCrt.ucrt: // a A (C99 builds)
         b.write(_fmtFloat(sp, L.checkNumber(arg), conv, prof));
       case 0x71: // q
         _addQuoted(L, b, arg);

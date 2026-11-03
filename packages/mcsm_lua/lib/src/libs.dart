@@ -1,6 +1,7 @@
 // Ported from Lua 5.2.3 linit.c (MIT; see LICENSE-lua): the standard
-// libraries in luaL_openlibs order, then GameApp.exe's patches
-// (docs/formats/lua-runtime.md).
+// libraries in luaL_openlibs order, then the engine's patches, the same in
+// GameApp.exe and Minecraft2.exe (docs/formats/telltale/lua-runtime.md,
+// docs/formats/s2/lua.md).
 
 import 'lib/base.dart';
 import 'lib/bit32.dart';
@@ -12,7 +13,6 @@ import 'lib/os.dart';
 import 'lib/package.dart';
 import 'lib/string.dart';
 import 'lib/table.dart';
-import 'profile.dart';
 import 'state.dart';
 import 'table.dart';
 
@@ -38,12 +38,9 @@ void openLibs(LuaVm vm) {
   final string = openString(vm, LuaTable(0, 14));
   lib('string', string);
   lib('bit32', openBit32(LuaTable(0, 12)));
-  lib(
-    'math',
-    openMath(LuaTable(0, 28), gameApp: vm.profile == LuaProfile.gameApp),
-  );
+  lib('math', openMath(LuaTable(0, 28), vm.profile));
   lib('debug', openDebug(LuaTable(0, 16)));
-  if (vm.profile == LuaProfile.gameApp) {
+  if (vm.profile.engine) {
     // Environment patches, then the engine overrides (see
     // formats/telltale/lua-runtime.md, "Environment patches at boot").
     final g = vm.globals;

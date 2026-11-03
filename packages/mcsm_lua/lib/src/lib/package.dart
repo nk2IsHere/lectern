@@ -76,12 +76,12 @@ LuaCFunction _searcherC(LuaTable package, {required bool root}) => (L) {
 };
 
 /// The exe's searcher: the resource named exactly as given; a miss raises
-/// "Couldn't read file: %s" (see formats/telltale/lua-runtime.md, "Engine
-/// searcher").
+/// the profile's missing-script message (see formats/telltale/lua-runtime.md,
+/// "Engine searcher", and formats/s2/lua.md).
 int _searcherEngine(LuaThread L) {
   final name = L.checkString(1);
   final bytes = L.vm.host.readResource(name);
-  if (bytes == null) L.throwError("Couldn't read file: $name");
+  if (bytes == null) L.throwError(L.vm.profile.missingScript(name));
   final (f, err) = loadBytes(L, bytes, '@$name', null);
   if (f == null) L.throwError(err);
   L.push(f);

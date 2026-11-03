@@ -3,6 +3,7 @@
 // outside the VM (execute/exit/remove/rename are refused and logged).
 
 import '../number.dart';
+import '../number_x64.dart';
 import '../profile.dart';
 import '../state.dart';
 import '../table.dart';
@@ -34,9 +35,12 @@ int _daysFromCivil(int y, int m, int d) {
 }
 
 class _Tm {
-  _Tm.fromEpoch(int t) {
+  /// [t] broken down in UTC; [floor] counts days before 1970 down (the
+  /// UCRT's gmtime), where the 32-bit build's port took them towards zero.
+  _Tm.fromEpoch(int t, {bool floor = false}) {
     var days = t ~/ 86400;
     var rem = t % 86400;
+    if (floor && t < 0 && rem != 0) days--;
     if (rem < 0) {
       rem += 86400;
       days--;
@@ -147,9 +151,17 @@ int _date(LuaThread L) {
     L.push(null);
     return 1;
   }
-  final t = tn.truncate();
+  final x64 = L.vm.profile.x64;
+  final t = x64 ? numberToInteger(tn, L.vm.profile) : tn.truncate();
   if (s.startsWith('!')) s = s.substring(1);
-  final tm = _Tm.fromEpoch(t);
+  // The UCRT's gmtime refuses times before -12 h or after its
+  // _MAX__TIME64_T (3001-01-01 07:59:59) + 13 h: os.date gives nil
+  // (formats/s2/lua.md, "os").
+  if (x64 && (t < -43200 || t > 32535244799 + 46800)) {
+    L.push(null);
+    return 1;
+  }
+  final tm = _Tm.fromEpoch(t, floor: x64);
   if (s == '*t') {
     final r = LuaTable(0, 9)
       ..set('sec', tm.sec.toDouble())
@@ -164,9 +176,9 @@ int _date(LuaThread L) {
     L.push(r);
     return 1;
   }
-  final options = L.vm.profile == LuaProfile.gameApp
-      ? _ansiOptions
-      : _posixOptions;
+  final options = L.vm.profile.crt == LuaCrt.libc
+      ? _posixOptions
+      : _ansiOptions;
   final b = StringBuffer();
   var i = 0;
   while (i < s.length) {
@@ -182,7 +194,7 @@ int _date(LuaThread L) {
       spec = '%${s[i]}';
       i++;
       ok = true;
-    } else if (L.vm.profile != LuaProfile.gameApp && i + 1 < s.length) {
+    } else if (L.vm.profile.crt == LuaCrt.libc && i + 1 < s.length) {
       if ((s[i] == 'E' && 'cCxXyY'.contains(s[i + 1])) ||
           (s[i] == 'O' && 'deHImMSuUVwWy'.contains(s[i + 1]))) {
         spec = '%${s[i + 1]}';
@@ -206,7 +218,7 @@ int _getField(LuaThread L, String key, int d) {
     if (d < 0) L.luaError("field '$key' missing in date table");
     return d;
   }
-  return numberToInt(n, L.vm.profile);
+  return numberToCInt(n, L.vm.profile);
 }
 
 int _time(LuaThread L) {

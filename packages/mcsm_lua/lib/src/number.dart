@@ -73,13 +73,37 @@ String? nonFiniteText(double v, LuaProfile p, {bool upper = false}) {
   if (v.isFinite) return null;
   final neg = _signBit(v);
   String s;
-  if (p == LuaProfile.gameApp) {
-    s = v.isNaN ? (neg ? '-1.#IND' : '1.#QNAN') : (neg ? '-1.#INF' : '1.#INF');
-  } else {
-    s = v.isNaN ? (neg ? '-nan' : 'nan') : (neg ? '-inf' : 'inf');
-    if (upper) s = s.toUpperCase();
+  switch (p.crt) {
+    case LuaCrt.msvcrt:
+      s = v.isNaN
+          ? (neg ? '-1.#IND' : '1.#QNAN')
+          : (neg ? '-1.#INF' : '1.#INF');
+    case LuaCrt.ucrt:
+      // The UCRT names the x86 default NaN (sign set, quiet bit only)
+      // "indeterminate" (formats/s2/lua.md, "Number text").
+      _bits.setFloat64(0, v);
+      final ind = (_bits.getUint64(0) & 0xFFFFFFFFFFFFF) == 0x8000000000000;
+      s = v.isNaN
+          ? (neg ? (ind ? '-nan(ind)' : '-nan') : 'nan')
+          : (neg ? '-inf' : 'inf');
+      if (upper) s = s.toUpperCase();
+    case LuaCrt.libc:
+      s = v.isNaN ? (neg ? '-nan' : 'nan') : (neg ? '-inf' : 'inf');
+      if (upper) s = s.toUpperCase();
   }
   return s;
+}
+
+/// The UCRT's `#` flag at precision 0: a decimal point after the first
+/// character and the digits that follow it, also in inf/NaN text and after
+/// a minus sign (`i.nf`, `-.inf`; formats/s2/lua.md, "Number text").
+String ucrtForcePoint(String s) {
+  var i = 1;
+  while (i < s.length && _isDigit(s.codeUnitAt(i))) {
+    i++;
+  }
+  if (i < s.length && (s.codeUnitAt(i) | 0x20) == 0x78) i += 2;
+  return '${s.substring(0, i)}.${s.substring(i)}';
 }
 
 /// The exact decimal digits of a finite non-zero [v]: value =
@@ -156,12 +180,14 @@ String? nonFiniteText(double v, LuaProfile p, {bool upper = false}) {
   return (String.fromCharCodes(cs), 0);
 }
 
-/// The digits the CRT works from: exact for macOS libc; for the old MSVC CRT
-/// 17 significant digits (rounded half-up) followed by zeros. INFERRED from
-/// that CRT's documented behaviour (pre-VS2015 printf), not traced in the exe.
+/// The digits the CRT works from: exact for macOS libc and the UCRT; for the
+/// old MSVC CRT 17 significant digits (rounded half-up) followed by zeros.
+/// INFERRED from that CRT's documented behaviour (pre-VS2015 printf), not
+/// traced in GameApp.exe; the UCRT's are checked against Minecraft2.exe
+/// (formats/s2/lua.md, "Number text").
 (String, int) _crtDigits(double v, LuaProfile p) {
   var (d, point) = _exactDigits(v);
-  if (p == LuaProfile.gameApp && d.length > 17) {
+  if (p.crt == LuaCrt.msvcrt && d.length > 17) {
     final (r, carry) = _roundAt(d, 17, false);
     d = r;
     point += carry;
@@ -193,7 +219,7 @@ String cFormatE(
   bool plus = false,
   bool space = false,
 }) {
-  if (!v.isFinite && p == LuaProfile.gameApp) {
+  if (!v.isFinite && p.crt == LuaCrt.msvcrt) {
     return '${_msvcSpecial(v, prec, alt)}${upper ? 'E' : 'e'}+000';
   }
   final nf = nonFiniteText(v, p, upper: upper);
@@ -205,7 +231,7 @@ String cFormatE(
     x = 0;
   } else {
     final (d, point) = _crtDigits(v, p);
-    final (rr, carry) = _roundAt(d, prec + 1, p == LuaProfile.stock);
+    final (rr, carry) = _roundAt(d, prec + 1, p.crt == LuaCrt.libc);
     r = carry == 1 ? rr.substring(0, prec + 1) : rr;
     x = point - 1 + carry;
   }
@@ -213,7 +239,7 @@ String cFormatE(
   final mant = prec > 0 || alt ? '${r[0]}.${r.substring(1)}' : r[0];
   // The exe's old MSVC CRT writes at least 3 exponent digits (see
   // formats/telltale/lua-runtime.md, "The C runtime's text").
-  final ex = x.abs().toString().padLeft(p == LuaProfile.gameApp ? 3 : 2, '0');
+  final ex = x.abs().toString().padLeft(p.crt == LuaCrt.msvcrt ? 3 : 2, '0');
   return '${_sign(v, plus, space)}$mant${upper ? 'E' : 'e'}${x < 0 ? '-' : '+'}$ex';
 }
 
@@ -227,7 +253,7 @@ String cFormatF(
   bool space = false,
   bool upper = false,
 }) {
-  if (!v.isFinite && p == LuaProfile.gameApp) return _msvcSpecial(v, prec, alt);
+  if (!v.isFinite && p.crt == LuaCrt.msvcrt) return _msvcSpecial(v, prec, alt);
   final nf = nonFiniteText(v, p, upper: upper);
   if (nf != null) return nf;
   String s; // the digits of round(|v| × 10^prec), with `point` integer digits
@@ -237,7 +263,7 @@ String cFormatF(
     point = 0;
   } else {
     final (d, pt) = _crtDigits(v, p);
-    final (r, carry) = _roundAt(d, pt + prec, p == LuaProfile.stock);
+    final (r, carry) = _roundAt(d, pt + prec, p.crt == LuaCrt.libc);
     s = r;
     point = pt + carry;
   }
@@ -267,7 +293,7 @@ String cFormatG(
   bool space = false,
 }) {
   final pp = prec == 0 ? 1 : prec;
-  if (!v.isFinite && p == LuaProfile.gameApp) {
+  if (!v.isFinite && p.crt == LuaCrt.msvcrt) {
     // %g of a special value takes the %f form (exponent 0), then drops
     // trailing zeros as usual.
     var s = _msvcSpecial(v, pp - 1, alt);
@@ -285,10 +311,12 @@ String cFormatG(
   if (nf != null) return nf;
   int x;
   if (v == 0) {
-    x = 0;
+    // The UCRT takes zero's decimal point as 0, so its exponent is -1 and
+    // `%#g` keeps P zeros after the point (formats/s2/lua.md).
+    x = p.crt == LuaCrt.ucrt ? -1 : 0;
   } else {
     final (d, point) = _crtDigits(v, p);
-    final (_, carry) = _roundAt(d, pp, p == LuaProfile.stock);
+    final (_, carry) = _roundAt(d, pp, p.crt == LuaCrt.libc);
     x = point - 1 + carry;
   }
   String s;

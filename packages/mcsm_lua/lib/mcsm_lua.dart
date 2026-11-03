@@ -8,6 +8,7 @@ export 'src/debug.dart'
     show LuaDebugInfo, chunkId, getFunctionInfo, getStackInfo, traceback;
 export 'src/libs.dart' show openLibs;
 export 'src/number.dart';
+export 'src/number_x64.dart';
 export 'src/opcodes.dart';
 export 'src/profile.dart';
 export 'src/rng.dart';

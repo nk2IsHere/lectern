@@ -10,6 +10,7 @@ import 'compiler.dart';
 import 'debug.dart';
 import 'libs.dart';
 import 'number.dart';
+import 'number_x64.dart';
 import 'opcodes.dart';
 import 'profile.dart';
 import 'proto.dart';
@@ -827,19 +828,17 @@ class LuaThread extends LuaThreadBase {
 
   double? optNumber(int i, double? d) => arg(i) == null ? d : checkNumber(i);
 
-  int checkInteger(int i) {
-    final n = toNumber(i);
-    if (n == null) typeErrorArg(i, 'number');
-    return numberToInt(n, vm.profile);
-  }
+  /// `luaL_checkinteger`: the profile's `lua_Integer` (64-bit on x64).
+  int checkInteger(int i) => numberToInteger(checkNumber(i), vm.profile);
 
   int optInteger(int i, int d) => arg(i) == null ? d : checkInteger(i);
 
-  int checkUnsigned(int i) {
-    final n = toNumber(i);
-    if (n == null) typeErrorArg(i, 'number');
-    return numberToUnsigned(n);
-  }
+  /// `luaL_checkint`: `(int)luaL_checkinteger`.
+  int checkInt(int i) => numberToCInt(checkNumber(i), vm.profile);
+
+  int optInt(int i, int d) => arg(i) == null ? d : checkInt(i);
+
+  int checkUnsigned(int i) => numberToUnsigned(checkNumber(i));
 
   String checkString(int i) => toStr(i) ?? typeErrorArg(i, 'string');
 
@@ -900,7 +899,7 @@ class LuaThread extends LuaThreadBase {
     final n = arg(-1);
     pop();
     if (n is! double) luaError('object length is not a number');
-    return numberToInt(n, vm.profile);
+    return numberToCInt(n, vm.profile);
   }
 
   /// `luaL_getmetafield`: the raw field [event] of the value's metatable.
@@ -919,12 +918,17 @@ class LuaThread extends LuaThreadBase {
   }
 
   /// The text `%p` prints for an object (`lua_topointer`): the oracle's
-  /// "0x%08x" style, or the exe's MSVC "%08X".
+  /// "0x%08x" style, or the exe's MSVC "%08X" (16 digits on x64).
   String pointerText(Object? v) {
     final id = v is LuaObject ? v.id : 0;
-    return vm.profile == LuaProfile.gameApp
-        ? id.toRadixString(16).toUpperCase().padLeft(8, '0')
-        : '0x${id.toRadixString(16).padLeft(8, '0')}';
+    return switch (vm.profile.crt) {
+      LuaCrt.libc => '0x${id.toRadixString(16).padLeft(8, '0')}',
+      _ =>
+        id
+            .toRadixString(16)
+            .toUpperCase()
+            .padLeft(vm.profile.x64 ? 16 : 8, '0'),
+    };
   }
 
   /// `luaL_tolstring`: pushes the value's text (`__tostring`, or the

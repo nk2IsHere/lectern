@@ -4,6 +4,7 @@
 import 'dart:typed_data';
 
 import '../number.dart';
+import '../number_x64.dart';
 import '../profile.dart';
 import '../proto.dart';
 import '../state.dart';
@@ -46,8 +47,9 @@ int _tonumber(LuaThread L) {
     L.checkAny(1);
   } else {
     final s = L.checkString(1);
-    final base = L.checkInteger(2);
+    final base = L.checkInt(2);
     if (!(2 <= base && base <= 36)) L.argError(2, 'base out of range');
+    final x64 = L.vm.profile.x64;
     var i = 0;
     while (i < s.length && _isSpaceChar(s.codeUnitAt(i))) {
       i++;
@@ -65,9 +67,10 @@ int _tonumber(LuaThread L) {
         final c = s.codeUnitAt(i);
         final digit = c <= 0x39 ? c - 0x30 : (c | 0x20) - 0x61 + 10;
         if (digit >= base) break;
-        // One rounding per digit, like the exe's x87 code (see
-        // formats/telltale/lua-runtime.md, "x87 precision").
-        n = f32(n * base + digit);
+        // One rounding per digit in GameApp.exe's x87 code (see
+        // formats/telltale/lua-runtime.md, "x87 precision"), two in the
+        // x64 build's float code.
+        n = x64 ? baseStepF32(n, base, digit) : f32(n * base + digit);
         i++;
       } while (i < s.length && _isAlnum(s.codeUnitAt(i)));
       while (i < s.length && _isSpaceChar(s.codeUnitAt(i))) {
@@ -84,7 +87,7 @@ int _tonumber(LuaThread L) {
 }
 
 int _error(LuaThread L) {
-  final level = L.optInteger(2, 1);
+  final level = L.optInt(2, 1);
   L.setTop(1);
   final v = L.arg(1);
   if ((v is String || v is double) && level > 0) {
@@ -166,7 +169,7 @@ const _gcOptions = [
 /// Memory is Dart's: no GC introspection (a ruling).
 int _collectgarbage(LuaThread L) {
   final o = _gcOptions[L.checkOption(1, 'collect', _gcOptions)];
-  L.optInteger(2, 0);
+  L.optInt(2, 0);
   switch (o) {
     case 'count':
       L.push(0.0);
@@ -234,7 +237,7 @@ int _pairsMeta(LuaThread L, String method, bool isZero, LuaNative iter) {
 int _pairs(LuaThread L) => _pairsMeta(L, '__pairs', false, _nextNative);
 
 int _ipairsAux(LuaThread L) {
-  final i = L.checkInteger(2) + 1;
+  final i = L.checkInt(2) + 1;
   L.checkType(1, 'table');
   L.push(i.toDouble());
   final v = (L.arg(1) as LuaTable).getInt(i);
@@ -323,8 +326,8 @@ int _load(LuaThread L) {
   if (bytes == null) {
     return (
       null,
-      L.vm.profile == LuaProfile.gameApp
-          ? "Couldn't read file: $fname"
+      L.vm.profile.engine
+          ? L.vm.profile.missingScript(fname)
           : 'cannot open $fname: No such file or directory',
     );
   }
@@ -364,7 +367,7 @@ int _select(LuaThread L) {
     L.push((n - 1).toDouble());
     return 1;
   }
-  var i = L.checkInteger(1);
+  var i = L.checkInt(1);
   if (i < 0) {
     i = n + i;
   } else if (i > n) {

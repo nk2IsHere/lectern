@@ -18,7 +18,7 @@ int _insert(LuaThread L) {
     case 2:
       pos = e;
     case 3:
-      pos = L.checkInteger(2);
+      pos = L.checkInt(2);
       if (!(1 <= pos && pos <= e)) L.argError(2, 'position out of bounds');
       for (var i = e; i > pos; i--) {
         L.rawGetI(1, i - 1);
@@ -33,7 +33,7 @@ int _insert(LuaThread L) {
 
 int _remove(LuaThread L) {
   final size = _auxGetN(L, 1);
-  var pos = L.optInteger(2, size);
+  var pos = L.optInt(2, size);
   if (pos != size && !(1 <= pos && pos <= size + 1)) {
     L.argError(1, 'position out of bounds');
   }
@@ -62,8 +62,8 @@ void _addField(LuaThread L, StringBuffer b, int i) {
 int _concat(LuaThread L) {
   final sep = L.optString(2, '')!;
   L.checkType(1, 'table');
-  var i = L.optInteger(3, 1);
-  final last = L.arg(4) == null ? L.lenOf(1) : L.checkInteger(4);
+  var i = L.optInt(3, 1);
+  final last = L.arg(4) == null ? L.lenOf(1) : L.checkInt(4);
   final b = StringBuffer();
   for (; i < last; i++) {
     _addField(L, b, i);
@@ -92,8 +92,8 @@ int _pack(LuaThread L) {
 
 int _unpack(LuaThread L) {
   L.checkType(1, 'table');
-  var i = L.optInteger(2, 1);
-  final e = L.arg(3) == null ? L.lenOf(1) : L.checkInteger(3);
+  var i = L.optInt(2, 1);
+  final e = L.arg(3) == null ? L.lenOf(1) : L.checkInt(3);
   if (i > e) return 0;
   final n = e - i + 1;
   if (n <= 0 || n >= luaMaxStack - L.top) {

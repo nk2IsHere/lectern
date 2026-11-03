@@ -5,8 +5,8 @@
 
 import 'debug.dart';
 import 'number.dart';
+import 'number_x64.dart';
 import 'opcodes.dart';
-import 'profile.dart';
 import 'proto.dart';
 import 'state.dart';
 import 'table.dart';
@@ -151,8 +151,7 @@ bool equalObj(LuaThread L, Object? a, Object? b) {
     tm = _getEqualTM(a.metatable, b.metatable);
   } else if (a is LuaUserdata && b is LuaUserdata) {
     tm = _getEqualTM(a.metatable, b.metatable);
-  } else if (L.vm.profile == LuaProfile.gameApp &&
-      luaTypeName(a) != luaTypeName(b)) {
+  } else if (L.vm.profile.engine && luaTypeName(a) != luaTypeName(b)) {
     // GameApp.exe's patched luaV_equalobj_ (see
     // formats/telltale/lua-runtime.md, "VM patch: mixed-type equality"):
     // different type tags take operand 1's __eq, else operand 2's; no
@@ -217,7 +216,9 @@ void arith(
   final b = toNumberValue(rb);
   final c = b == null ? null : toNumberValue(rc);
   if (b != null && c != null) {
-    L.stack[ra] = arithOp(event, b, c);
+    L.stack[ra] = L.vm.profile.x64
+        ? arithX64(event - TM.add, b, c)
+        : arithOp(event, b, c);
   } else if (!_callBinTM(L, rb, rc, ra, event)) {
     // luaG_aritherror: blame the operand that is not a number.
     if (toNumberValue(rb) == null) {
@@ -329,6 +330,7 @@ LuaClosure _pushClosure(LuaThread L, LuaProto p, List<UpVal> encup, int base) {
 /// until a frame that was not entered by reentry returns.
 void execute(LuaThread L) {
   final stack = L.stack;
+  final x64 = L.vm.profile.x64;
   var ci = L.ci;
   newframe:
   while (true) {
@@ -438,7 +440,9 @@ void execute(LuaThread L) {
           final rc = isK(c) ? k[c & 0xFF] : stack[base + c];
           final ev = (i & 0x3F) - Op.ADD + TM.add;
           if (rb is double && rc is double) {
-            stack[ra] = arithOp(ev, rb, rc);
+            stack[ra] = x64
+                ? arithX64(ev - TM.add, rb, rc)
+                : arithOp(ev, rb, rc);
           } else {
             arith(
               L,
