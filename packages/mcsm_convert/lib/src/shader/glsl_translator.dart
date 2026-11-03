@@ -134,9 +134,10 @@ class GlslParts {
 
 /// The lines every translation starts with. With [floatControls], Vulkan
 /// gets SPIR-V's SignedZeroInfNanPreserve for 32-bit floats, as DXVK asks
-/// [LOCAL DXVK shader dumps] (NVIDIA folds NaN, infinity and −0 otherwise);
-/// Metal's counterpart is the bundle's `metal_safe_math`.
-String glslPrologue({bool floatControls = true}) =>
+/// [LOCAL DXVK shader dumps]. Off by default: on the oracle's frames it
+/// changes no pixel and no time (formats/s2/shaders.md "Backend settings"),
+/// and the NaN-aware helpers already test bits where D3D's rules need it.
+String glslPrologue({bool floatControls = false}) =>
     '''#version 460 core
 #extension GL_EXT_samplerless_texture_functions : require
 ${floatControls ? _floatControlsExt : ''}// Translated from DXBC by mcsm_convert (formats/s2/shaders.md).
@@ -165,7 +166,7 @@ spirv_execution_mode(extensions = ["SPV_KHR_float_controls"], capabilities = [44
 ''';
 
 /// The execution-mode declaration [glslPrologue]'s extension enables.
-String glslFloatControls({bool floatControls = true}) =>
+String glslFloatControls({bool floatControls = false}) =>
     floatControls ? _floatControlsMode : '';
 
 /// Translates one SM 5.0 vertex, pixel or compute shader to GLSL 4.60 for
@@ -175,7 +176,7 @@ String glslFloatControls({bool floatControls = true}) =>
 GlslShader translateDxbc(
   Uint8List dxbc,
   List<FxBinding> bindings, {
-  bool floatControls = true,
+  bool floatControls = false,
 }) => GlslTranslator(
   DxProgram.decode(dxbc),
   bindings,
@@ -183,7 +184,7 @@ GlslShader translateDxbc(
 ).translate();
 
 class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
-  GlslTranslator(super.program, super.bindings, {this.floatControls = true});
+  GlslTranslator(super.program, super.bindings, {this.floatControls = false});
 
   /// Whether Vulkan keeps IEEE NaN, infinity and −0 ([glslPrologue]).
   final bool floatControls;

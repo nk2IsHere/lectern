@@ -227,9 +227,9 @@ class _Find extends Command<int> {
   _Find(this.out) {
     argParser.addFlag(
       'float-controls',
-      defaultsTo: true,
+      defaultsTo: false,
       help:
-          "Vulkan's SignedZeroInfNanPreserve in the GLSL (a cost/effect check turns it off).",
+          "Vulkan's SignedZeroInfNanPreserve in the GLSL (for a backend check).",
     );
     argParser.addOption(
       'out',

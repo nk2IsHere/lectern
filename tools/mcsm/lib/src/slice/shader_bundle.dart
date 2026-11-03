@@ -14,14 +14,17 @@ const s2BundleBackends = {'metal_desktop': 'metal', 'vulkan': 'vulkan'};
 /// gl_Layer (the patched engine's impellerc).
 const s2ImpellercArgs = ['--metal-version=2.3'];
 
-/// How impellerc compiles each S2 entry: Metal preserves invariant positions
-/// and keeps IEEE arithmetic (the engine compiles the MSL at run time with
-/// these), and spirv-opt is left out (it reassociates what the DXBC orders).
-/// Vulkan's IEEE arithmetic is the GLSL's float controls (glslPrologue).
+/// How impellerc compiles each S2 entry. Metal preserves invariant
+/// positions: the exe's main pass tests depth for equality with a depth
+/// pass drawn by other vertex shaders. Safe math and Vulkan's float controls
+/// stay off and spirv-opt on: on the oracle's frames neither changes a pixel
+/// on Vulkan nor costs measurable time on either backend, and fast math
+/// moves at most a level on a few pixels (formats/s2/shaders.md "Backend
+/// settings"); spirv-opt also shrinks the SPIR-V by about a third.
 const s2EntryOptions = {
   'metal_preserve_invariance': true,
-  'metal_safe_math': true,
-  'spirv_optimize': false,
+  'metal_safe_math': false,
+  'spirv_optimize': true,
 };
 
 /// One shader-bundle entry for an S2 translation of [stage] (`vert`,
