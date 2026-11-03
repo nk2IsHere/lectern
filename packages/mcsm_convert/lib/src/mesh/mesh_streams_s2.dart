@@ -38,7 +38,9 @@ Uint8List encodeMeshStreamsS2(MeshS2 mesh) {
     for (final (stride, bytes) in mesh.buffers)
       {'offset': put(bytes), 'stride': stride, 'size': bytes.length},
   ];
-  String hex(int v) => v.toUnsigned(64).toRadixString(16).padLeft(16, '0');
+  // Dart's ints are signed 64-bit: a CRC above 2^63 goes through BigInt.
+  String hex(int v) =>
+      BigInt.from(v).toUnsigned(64).toRadixString(16).padLeft(16, '0');
   final header = {
     'format': meshStreamsFormat,
     'name': mesh.name,
