@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Runs Minecraft2.exe's own Enlighten code in a CPU emulator (unicorn) on the
-shipped .enl data: a local stand-in for the S2 oracle while porting (agent
-s2h2). It maps the exe at its preferred base, runs the SDK constants'
+shipped .enl data: a local stand-in for the S2 oracle while porting. It maps the exe at its preferred base, runs the SDK constants'
 static initialisers, loads a scene's systems as the exe's loader does (blobs
 16-byte aligned, block pointers fixed up as 0x1401f9740/0x1401f9590/
 0x1401e4b80), builds each system's buffers with the exe's own Calc*/Create*
@@ -12,10 +11,11 @@ bounce add 0x1401ef900, SolveIrradianceTask 0x140b17230, the bounce update
 
 The emulator's floating point is plain IEEE (QEMU softfloat); its solve
 matches the S2 oracle's dumps within +-1 level in a handful of RGBM bytes,
-the tolerance the port is held to (docs/memory/feedback-middleware-math.md).
+the tolerance the port is held to (docs/memory/rules.md, middleware numerics).
 
-Needs: pip install unicorn pefile.  The exe is read from <repo>/s2/Minecraft2.exe
-(gitignored; never commit it or its data).
+Needs: pip install unicorn pefile.  The exe is $MCSM_S2_EXE or s2/Minecraft2.exe
+in the nearest parent directory that has one (gitignored; never commit it or
+its data).
 """
 import os
 import struct
@@ -30,8 +30,18 @@ from unicorn.x86_const import (UC_X86_REG_RAX, UC_X86_REG_RCX, UC_X86_REG_RDX, U
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
-EXE = os.environ.get('MCSM_S2_EXE') or os.path.join(
-    REPO if os.path.exists(os.path.join(REPO, 's2')) else '/Users/nk2/Desktop/mcsm', 's2', 'Minecraft2.exe')
+
+
+def _find_exe():
+    d = REPO
+    while True:
+        p = os.path.join(d, 's2', 'Minecraft2.exe')
+        if os.path.exists(p) or os.path.dirname(d) == d:
+            return p
+        d = os.path.dirname(d)
+
+
+EXE = os.environ.get('MCSM_S2_EXE') or _find_exe()
 
 HEAP = 0x200000000
 HEAP_SIZE = 0x40000000          # 1 GB, pages touched lazily
@@ -244,7 +254,7 @@ def _blob(d, o):
 
 
 def read_enl(path):
-    """The systems' and probe sets' blobs of an .enl (layout: docs/formats/enlighten.md)."""
+    """The systems' and probe sets' blobs of an .enl (layout: docs/formats/s2/enlighten.md)."""
     d = open(path, 'rb').read()
     n = struct.unpack_from('<I', d, 16)[0]
     o = 20 + 12 * n

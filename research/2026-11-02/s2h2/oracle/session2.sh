@@ -1,31 +1,32 @@
 #!/bin/zsh
-# s2h2 oracle session 2 (state2.gdb: light structs 0x60 bytes, falloff
+# Oracle session 2 (state2.gdb: light structs 0x60 bytes, falloff
 # tables, probe set outputs):
 #   P  adv_caveWonders (Ep201 "Cave Wonders", 5 s in): 3 frames as loaded,
 #      then every Moveable light's EnvLight - Enlighten Intensity 0 -> 1, 4 frames
 #   D  adv_rivalTown: light_SKY_horizonSpot (Moveable spot) Enlighten 0 -> 1, 3 frames
-# Run from the Mac: data/work/coordinator/winelock.sh --s2 s2h2 <this script>
+# Run from the Mac: data/work/coordinator/winelock.sh --s2 <name> <this script>; needs $MCSM_WS_HOST and $MCSM_WS_ROOT
 D=${0:A:h}
-cd /Users/nk2/Desktop/mcsm
+REPO=${D:h:h:h:h}
+cd $REPO
 source tools/toolchain/env.sh >/dev/null 2>&1
 H=(dart tools/oracle/harness.dart)
-W=/mnt/storagelinux/mcsm/agents/s2h2
-O=/Users/nk2/Desktop/mcsm/data/evidence/s2h2/oracle
+W=$MCSM_WS_ROOT/agents/${S2GDB_AGENT:-s2h2}
+O=${MCSM_DATA:-$REPO/data}/evidence/s2h2/oracle
 mkdir -p $O
-scp -q $D/s2gdb.sh $D/state2.gdb home-workstation:$W/ || exit 1
+scp -q $D/s2gdb.sh $D/state2.gdb $MCSM_WS_HOST:$W/ || exit 1
 run() {
   local name=$1 frames=$2 lua=$3
-  ssh home-workstation "rm -rf $W/out-$name $W/gdb.log; mkdir -p $W/out-$name; cd $W && ./s2gdb.sh state2.gdb 600 $W/out-$name $frames" > $O/$name.gdb.out 2>&1 &
+  ssh $MCSM_WS_HOST "rm -rf $W/out-$name $W/gdb.log; mkdir -p $W/out-$name; cd $W && MCSM_WS_ROOT=$MCSM_WS_ROOT ./s2gdb.sh state2.gdb 600 $W/out-$name $frames" > $O/$name.gdb.out 2>&1 &
   local gpid=$!
-  for i in {1..60}; do ssh home-workstation "grep -q 'Breakpoint 6 at' $W/gdb.log 2>/dev/null" && break; sleep 2; done
+  for i in {1..60}; do ssh $MCSM_WS_HOST "grep -q 'Breakpoint 6 at' $W/gdb.log 2>/dev/null" && break; sleep 2; done
   sleep 2
   [[ -n $lua ]] && $H lua "$lua" >> $O/$name.lua.txt
   $H --timeout=600 step $((frames + 1)) 0.0333333
   wait $gpid
   mkdir -p $O/$name
-  scp -q "home-workstation:$W/out-$name/*" $O/$name/
-  scp -q home-workstation:$W/gdb.log $O/$name/gdb.log
-  ssh home-workstation "rm -rf $W/out-$name"
+  scp -q "$MCSM_WS_HOST:$W/out-$name/*" $O/$name/
+  scp -q $MCSM_WS_HOST:$W/gdb.log $O/$name/gdb.log
+  ssh $MCSM_WS_HOST "rm -rf $W/out-$name"
 }
 MOVEABLE='local n = 0
 for _, a in pairs(SceneGetAgents("adv_caveWonders.scene") or {}) do

@@ -1,20 +1,20 @@
 #!/bin/bash
 # s2gdb.sh <script.gdb> [timeout s] [outdir] : runs a gdb script on the S2 Wine
 # oracle's Minecraft2.exe through winedbg's gdb proxy, ON the workstation
-# (in /mnt/storagelinux/mcsm/agents/s2h2/). Same
+# (in a work dir of your own, $W below). Same
 # approach as tools/oracle/wine/wine-oracle.sh's gdb_run, for the x64 S2
 # prefix. The script must end by deleting its breakpoints and detaching.
 # Put breakpoints on the main thread only: when two job threads hit a
 # breakpoint at once, gdb's step-over through winedbg fails an internal
-# assertion and leaves the game stopped (s2h1, 2026-11-02).
+# assertion and leaves the game stopped.
 # Usage from the Mac, while holding the S2 slot (hold.sh) with the game paused:
-#   scp s2gdb.sh gdb/seq.gdb home-workstation:/mnt/storagelinux/mcsm/agents/s2h2/
-#   ssh home-workstation 'cd /mnt/storagelinux/mcsm/agents/s2h2 && ./s2gdb.sh seq.gdb 150' &
-#   then step frames with the harness; dumps land in .../s2h1/out.
+#   scp s2gdb.sh state.gdb "$MCSM_WS_HOST:$MCSM_WS_ROOT/agents/<you>/"
+#   ssh "$MCSM_WS_HOST" "cd $MCSM_WS_ROOT/agents/<you> && MCSM_WS_ROOT=$MCSM_WS_ROOT ./s2gdb.sh state.gdb 600 <out> <frames>" &
+#   then step frames with the harness; dumps land in <out> (default <work dir>/out).
 # Never kill an attached winedbg (Wine kills the debuggee with it).
 set -uo pipefail
-A=/mnt/storagelinux/mcsm/agents/winecle-s2
-W=/mnt/storagelinux/mcsm/agents/s2h2
+A=${MCSM_WINE_S2_DIR:-$MCSM_WS_ROOT/agents/winecle-s2}
+W=${S2GDB_WORK:-$(pwd)}
 export PATH=/opt/wine-stable/bin:$PATH
 export WINEPREFIX=$A/prefix
 export WINEDEBUG=-all

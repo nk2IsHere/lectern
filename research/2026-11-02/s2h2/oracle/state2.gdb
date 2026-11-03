@@ -1,4 +1,4 @@
-# Whole Enlighten state per frame plus probe set outputs (agent s2h2), main-thread breakpoints only
+# Whole Enlighten state per frame plus probe set outputs, main-thread breakpoints only
 # (worker-thread ones break gdb's step-over through winedbg). @FRAMES@ frames.
 #  A 0x1401e47f7  a system's solve job was set up (rbx = job, rsi =
 #                 RenderEnlightenSystem): records it and its output mapping.
