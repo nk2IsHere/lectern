@@ -71,16 +71,35 @@ class StyleTransition {
   late final Curve<Object?>? idles = _idlesOf(binding);
 
   /// The idle a transition starting now goes to: the value of the agent's
-  /// next "Style Idle" key, whatever the transition's own name says (the
-  /// baked name can be stale: Olivia's `AngryA:Start Transition` at 10.83 s
-  /// in the treasure room's intro leads to her SternA key at 17.65 s, and
-  /// the exe starts SternA) [ORACLE2 ep201 Treasure Room Intro]; else the
-  /// name.
+  /// next "Style Idle" key when this transition or a later one of the
+  /// resource names it, whatever this one's own name says; else its name.
+  /// Baked names can be stale: Olivia's `AngryA:Start Transition` at 10.83 s
+  /// in the treasure room's intro leads to her SternA key at 17.65 s (named
+  /// by the transition at 17.40 s), and the exe starts SternA; her
+  /// `SternA:Start Transition` at 5.47 s in cs_thanksGuys_1, while SternA
+  /// plays, starts nothing, and her next key there, HappyA at 8.72 s, which
+  /// no transition names, starts at its key [ORACLE2 ep201 Treasure Room
+  /// Intro]. [INF: the rule fits every transition of the four branches]
   String target(String named) {
     final keys = idles?.keys ?? const [];
     final t = binding.time;
+    String? next;
     for (final k in keys) {
-      if (k.time > t) return '${k.value}';
+      if (k.time > t) {
+        next = '${k.value}';
+        break;
+      }
+    }
+    if (next == null) return named;
+    // This transition's key is the last one at or before the time.
+    final start = '${next.toLowerCase()}:start transition';
+    final marks = names?.keys ?? const [];
+    var from = 0;
+    for (var i = 0; i < marks.length; i++) {
+      if (marks[i].time <= t) from = i;
+    }
+    for (var i = from; i < marks.length; i++) {
+      if ('${marks[i].value}'.toLowerCase() == start) return next;
     }
     return named;
   }
