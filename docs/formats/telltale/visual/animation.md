@@ -227,6 +227,14 @@ In an `.anm` the value is a u32 size and that many bytes, as S1's keys.
 - An additive value (flag 0x10000) scales T by the bone's weight and slerps Q from identity by it (0x14038e6f0), as S1's.
 - The translation scaling rule of "Animation → bone transforms" applies to the result.
 
+### Checked against the exe [ORACLE2 ep201 Treasure Room Intro, Jesse]
+
+- Jesse played `skM1_action_jesseSpinAttackKillsZombieWithSword.anm` (body, bones 0–41) and `jesse_face_moodAngryA.anm` (face, nine bones) alone at priority 20000, paused at four times each, plain and mirrored.
+- His bones' world positions, read through a helper agent attached to each bone, equal the decoder's keys under the playback, translation-scaling, mirroring and skeleton rules above to within 6.1e-6 m in 7 of the 8 samples, and his bones' rotations to within 0.07°.
+- In the eighth (plain, 1.3 s) joint 0's rotation differs by 0.028°, moving the bones below it by up to 3.2e-4 m; taking joint 0 from the clip's root value (kind 9) instead removes that difference there but not in the mirrored samples, so which layer drives joint 0 between keys is open. [INF]
+- Three bones (pelvis, knee_R, ankle_R) differ by 0.025–0.065° in rotation alone, with their children's positions equal, a twist about the bone; the cause is not traced. [INF]
+- The exe updates a skeleton's bone nodes only while the agent is in view: off screen a bone's node keeps the pose of the last frame it was seen, and Jesse's walk animator poses his limbs over a clip while he is not moved. [ORACLE2 ep201 Treasure Room Intro, Jesse]
+
 ### Counts [LOCAL cspk2_sweep]
 
 - Every copy of every S2 archive: 29,804 `.anm` files hold 27,291 CSPK2 values with 476,439 bones, 952,878 channels and 34,387,056 keys; every one decodes, and every value stream is used exactly.
