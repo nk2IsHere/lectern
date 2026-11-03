@@ -25,6 +25,7 @@ How the walk finds files and how to run it is in [pipeline](../../areas/pipeline
 | `animations/<skl stem>/<anm stem>.glb` + `.json` | a clip per (animation, skeleton) and its sidecar (Clips, below) |
 | `animations/_props/<anm stem>.json` | a prop clip: the sidecar only, for an agent without a skeleton |
 | `json/<ext>/<file>.json` | typed-JSON records of logic files (the source name keeps its extension: `json/scene/adv_x.scene.json`) |
+| `materials/<file>.json` | S2: each prop's or mesh's `T3MaterialData` values as their typed mirror (below) |
 | `estores/<file>.json` | the shipped choice logs an episode's Lua reads, merged into one event list |
 | `flows/<dlog stem>.flow.json` | each dialog in our flow format ([flow](flow.md)) |
 | `scripts/` | the mount's Lua: `<name>.luac` or `<name>.lua`, `view/<name>.lua` with `--views`, `index.json` |
@@ -91,7 +92,7 @@ Every conversion is one entry, converted or not; a failure never stops the slice
 | field | value |
 |---|---|
 | `source` | the source file name (or `scripts`, `resource_sets`, `symbols`, the exe name) |
-| `kind` | `texture`, `font`, `probe`, `skeleton`, `rig`, `mesh`, `animation`, `voice`, `events`, `bank`, `record`, `estore`, `particle`, `flow`, `scripts`, `engine_api`, `resource_sets`, `symbols`, `scene` |
+| `kind` | `texture`, `font`, `probe`, `skeleton`, `rig`, `mesh`, `animation`, `voice`, `events`, `bank`, `record`, `material`, `estore`, `particle`, `flow`, `scripts`, `engine_api`, `resource_sets`, `symbols`, `scene` |
 | `outputs` | the slice-relative paths written (empty on failure) |
 | `status` | `converted`, `failed`, or `partial` for a bank that converted incompletely |
 | `error` | the failure message |
@@ -171,6 +172,7 @@ The `.fscene` gives each agent the clips whose vias end in its name (and scene).
 
 - `json/<ext>/` holds typed-JSON records ([pipeline](../../areas/pipeline.md)) of the closure's `scene`, `prop`, `chore`, `dlog`, `landb`, `wbox`, `ambience`, `amap`, `imap`, `style`, `particle` and `sprite` files, plus `soundeventbankmap`, `estore` and `epage`, and in S2 slices `preloadpackagerts`, `preloadpackagertd`, `dss`, `llm` and `bgh`.
 - A record's symbols carry names where the archive entries, exe strings, Lua constants or flow candidates know one.
+- `materials/<file>.json` (S2) is `{source, materials}`; each material is `{key, material}`, plus `resource` (16 hex digits) and `resourceName` when it sits in a mesh's embedded material, `material` being the typed mirror that rebuilds the exact bytes ([materials](../s2/materials.md)).
 - `estores/<file>.json` (episode slices of a season whose choice-log names are known) is `{name, lastEventId, pageSize, events}`; each event is `{id, data: [{key, values}]}`, a key or a Symbol value is `{sym: <16 hex>, name?}`, an integer `{int: n}`, a float `{num: x}`.
 
 ## Textures, fonts, probes, skeletons, particles

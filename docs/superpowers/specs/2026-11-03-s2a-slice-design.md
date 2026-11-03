@@ -43,7 +43,8 @@ S1's rules (scenes, chores, dialogs, Lua-named files, styles, props, sounds and 
 
 - Textures: `convertTexture(t, mips: true)` and every file `ConvertedTexture.files` lists (layers of cube maps and lightmap arrays, mips, raw texels), plus the sidecar; S1's outputs are listed in the same order as before.
 - Meshes: the slicer branches on the mesh's `T3MeshData` (`extra.meshData`), as `mcsm convert` does: `convertMeshS2` for rigid meshes and `convertRigS2` with `RigMeshS2` for characters, the mesh files' own symbol names added.
-- Clips, flows and material mirrors come from the second half's converters through the slicer's existing phases (`convertAnimationS1` reads CSPK2 values, `dlogToFlow` the two new node kinds, the records the material mirror).
+- Clips and flows come from the second half's converters through the slicer's existing phases (`convertAnimationS1` reads CSPK2 values, `dlogToFlow` the two new node kinds).
+- Every `T3MaterialData` value of a prop or mesh is written as its typed mirror (`materialToJson`) to `materials/<file>.json`, for S2d.
 - Everything converts per file; a failure never stops the slice and counts in the summary.
 
 ## R5. Layout differences from S1
