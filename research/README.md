@@ -21,5 +21,6 @@ Rules:
 | [2026-10-14/postfx](2026-10-14/postfx/README.md) | scene post colour (FX_PostColor, FX Color) | formats/visual.md |
 | [2026-10-18/fmod-leftovers](2026-10-18/fmod-leftovers/README.md) | FMOD polyphony, property 9, scatterer pitch | formats/fmod-bank.md |
 | [2026-10-18/session-oracle](2026-10-18/session-oracle/README.md) | a capture's audio session through FMOD 1.06 | formats/fmod-bank.md |
-| [2026-11-02/s2h1](2026-11-02/s2h1/README.md) | S2 Enlighten data and the exe's per-frame GI | formats/enlighten.md |
+| [2026-11-02/s2h1](2026-11-02/s2h1/README.md) | S2 Enlighten data and the exe's per-frame GI | formats/s2/enlighten.md |
+| [2026-11-02/s2h2](2026-11-02/s2h2/README.md) | the Enlighten jobs' maths: an emulator of the exe's code, the oracle's state dumps | formats/s2/enlighten.md |
 | [2026-11-02/s2survey](2026-11-02/s2survey/README.md) | S2 survey probes: Lua, meta classes, dlogs, textures | formats/lua-and-resdesc.md, metastream-and-files.md, narrative.md, visual.md |

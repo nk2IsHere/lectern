@@ -53,7 +53,7 @@ Evidence (oracle frames, side-by-sides, logs) stays in the local evidence direct
   - `engine-api/` — the engine under the game's Lua: [frame](telltale/engine-api/frame.md), [properties](telltale/engine-api/properties.md), [agents](telltale/engine-api/agents.md), [scenes](telltale/engine-api/scenes.md), [saves](telltale/engine-api/saves.md), [walking](telltale/engine-api/walking.md), [combat](telltale/engine-api/combat.md), [dialog](telltale/engine-api/dialog.md), [input](telltale/engine-api/input.md);
   - `visual/` — meshes, textures, animation and how the exe draws them: [frame](telltale/visual/frame.md), [meshes](telltale/visual/meshes.md), [textures](telltale/visual/textures.md), [animation](telltale/visual/animation.md), [shading](telltale/visual/shading.md), [shadows](telltale/visual/shadows.md), [materials](telltale/visual/materials.md), [post](telltale/visual/post.md), [particles](telltale/visual/particles.md), [text](telltale/visual/text.md);
   - [audio.md](telltale/audio.md), [sound-runtime.md](telltale/sound-runtime.md), [fmod-bank.md](telltale/fmod-bank.md), [fmod-runtime.md](telltale/fmod-runtime.md) — banks, voice, Telltale's sound runtime and FMOD's event model.
-- `s2/` — S2-only systems: [exe.md](s2/exe.md) (`Minecraft2.exe`'s loop, tick and harness hooks); Enlighten is in [enlighten.md](enlighten.md) until it moves here.
+- `s2/` — S2-only systems: [exe.md](s2/exe.md) (`Minecraft2.exe`'s loop, tick and harness hooks) and [enlighten.md](s2/enlighten.md) (the `.enl` files and the exe's per-frame GI).
 - `port/` — our own formats: [slice.md](port/slice.md), [flow.md](port/flow.md), [route.md](port/route.md), [snapshot.md](port/snapshot.md), [corpus.md](port/corpus.md), [dumps.md](port/dumps.md).
 
 ## Writing here

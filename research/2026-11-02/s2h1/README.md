@@ -5,7 +5,7 @@
 **Answer.** All 30 `.enl` files parse with every layout fact checked; only Moveable lights with an Enlighten Intensity above 0 feed the input lighting; the exe's per-frame runtime and its outputs (RGBM×8 two-slice textures) were traced and dumped from the S2 Wine oracle.
 `packages/mcsm_enlighten` reimplements it.
 
-**Docs.** docs/formats/enlighten.md.
+**Docs.** docs/formats/s2/enlighten.md.
 
 **Files.**
 - `enl_reader.py`: reader and structure dump; exit 1 if a file breaks a recorded fact.

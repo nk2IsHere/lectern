@@ -34,7 +34,7 @@ They serve the S2 harness ([design](../../superpowers/specs/2026-11-02-s2-harnes
 | Swap chain | DXGI from the device | `D3D11CreateDevice` (driver 1, flags 0x20) on the main thread; `CreateSwapChainForHwnd`; Present(sync 1) on the render thread, which also presents about 16 times a second while the main thread is held |
 | FMOD Studio 1.09 imports | getEventByID 0x140c0a018, createInstance 0x140c09f88, start 0x140c09fb8, stop 0x140c09fc0, setVolume 0x140c09fa0, setPaused 0x140c09fb0 | IAT slots (x64 calls go through them directly) |
 | WndProcs | 0x1402527f0, 0x140252b40 | small helper windows; the game window's input arrives at the handlers above |
-| Enlighten runtime | 0x1401e3280 (per-frame update, from the scene render build 0x1403d4800) | jobs, buffers, output texture and what changes in play: [enlighten](../enlighten.md) "The runtime in Minecraft2.exe" [EXE2 0x1401e3280, 0x1403d4800] [ORACLE2 harness Enlighten] |
+| Enlighten runtime | 0x1401e3280 (per-frame update, from the scene render build 0x1403d4800) | jobs, buffers, output texture and what changes in play: [enlighten](enlighten.md) "The runtime" [EXE2 0x1401e3280, 0x1403d4800] [ORACLE2 harness Enlighten] |
 
 The main loop as a whole was checked in the running exe through the harness.
 [ORACLE2 harness main loop]

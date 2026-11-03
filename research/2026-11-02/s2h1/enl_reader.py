@@ -4,10 +4,10 @@
 Usage:  python3 -I enl_reader.py <file-or-dir> [...]
 
 Walks every .enl given (or every .enl in a directory), checks every layout fact
-that docs/formats/enlighten.md records, and prints a per-file structure summary
+that docs/formats/s2/enlighten.md records, and prints a per-file structure summary
 plus a totals line. Exit code 1 if any file fails. Stdlib only.
 
-Layers (see docs/formats/enlighten.md):
+Layers (see docs/formats/s2/enlighten.md):
   MSV6 meta stream -> EnlightenData {EnlightenSignature, String name,
   DCArray<EnlightenSystemData>, DCArray<EnlightenProbeData>}
   -> per system four Enlighten blobs (RadSystemCore, InputWorkspace,
@@ -296,7 +296,7 @@ def parse_enl(d):
     return out
 
 
-SYSTEM_NAMES = {}   # Symbol -> name; none resolved yet (docs/formats/enlighten.md)
+SYSTEM_NAMES = {}   # Symbol -> name; none resolved yet (docs/formats/s2/enlighten.md)
 
 
 def summarize(path, e, w):

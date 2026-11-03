@@ -184,7 +184,7 @@ The rows come from TelltaleToolLib's `MetaInitialize.h`, and every row matches t
 | epage | EventStoragePage |
 | estore | EventStorage |
 | preloadpackagerts / preloadpackagertd | PreloadPackage::RuntimeDataScene / …Dialog |
-| enl (S2) | EnlightenData ([enlighten.md](../enlighten.md)) |
+| enl (S2) | EnlightenData ([s2/enlighten.md](../s2/enlighten.md)) |
 | bgh / bgm (S2) | BlendGraph / BlendGraphManager |
 | tmap (S2) | TransitionMap |
 
