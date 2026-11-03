@@ -20,6 +20,7 @@ import 'slice_choice_logs.dart';
 import 'slice_particles.dart';
 import 'slice_scripts.dart';
 import 'slice_season.dart';
+import 'slice_shaders.dart';
 
 part 'slice_audio_out.dart';
 part 'slice_clips.dart';
@@ -131,6 +132,7 @@ class SliceRun {
   final eventPaths = <String, String>{}; // hex Telltale symbol → event path
   late final MapSymbolNames luaNames;
   final candidateNames = <String>{};
+  final materialCrcs = <int>{};
   late final Map<String, Object?> manifest;
 
   SliceResult run() {
@@ -188,6 +190,7 @@ class SliceRun {
       _banks();
       _records();
       _materials();
+      _shaders();
       _estores();
       _particles();
       _flows();

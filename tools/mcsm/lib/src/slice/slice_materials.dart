@@ -67,27 +67,38 @@ extension _SliceMaterials on SliceRun {
       asset(n, 'material', () {
         final symbols = fileSymbolNames(f, recordNames);
         final rel = 'materials/${safeFileName(n)}.json';
-        write(
-          rel,
-          utf8.encode(
-            jsonText({
-              'source': n,
-              'materials': [
-                for (final (where, key, value) in found)
-                  {
-                    'resource': ?where,
-                    'resourceName': ?(where == null
-                        ? null
-                        : symbols.nameOf(_hexToInt(where))),
-                    'key': symbols.nameOf(key) ?? hex64(key),
-                    'material': materialToJson(value, names: symbols),
-                  },
-              ],
-            }),
-          ),
-        );
+        final mirror = {
+          'source': n,
+          'materials': [
+            for (final (where, key, value) in found)
+              {
+                'resource': ?where,
+                'resourceName': ?(where == null
+                    ? null
+                    : symbols.nameOf(_hexToInt(where))),
+                'key': symbols.nameOf(key) ?? hex64(key),
+                'material': materialToJson(value, names: symbols),
+              },
+          ],
+        };
+        collectMaterialCrcs(mirror, materialCrcs);
+        write(rel, utf8.encode(jsonText(mirror)));
         return [rel];
       });
     }
+  }
+
+  /// S2's translated shaders for the slice's materials and the frame
+  /// (slice_shaders.dart); the bundle is built after the slice
+  /// (shader_bundle.dart).
+  void _shaders() {
+    if (!SliceSeason.of(inst.profile).shaders) return;
+    asset('shaders', 'shaders', () {
+      final s = writeS2Shaders(vfs: vfs, dir: dir, materialCrcs: materialCrcs);
+      for (final MapEntry(key: id, value: why) in s.failed.entries) {
+        warnings.add('shader $id not translated: $why');
+      }
+      return ['shaders/programs.json'];
+    });
   }
 }

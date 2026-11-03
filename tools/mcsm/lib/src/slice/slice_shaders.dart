@@ -1,0 +1,212 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:mcsm_convert/mcsm_convert.dart';
+import 'package:telltale/telltale.dart';
+
+import 'shader_frame_s2.g.dart';
+
+/// The shader packs in the order their programs are looked up: the shared
+/// `_mem` pack first (formats/s2/shaders.md "The packs").
+const s2ShaderPacks = [
+  'MC2_pc_Shaders_mem.t3fxpack',
+  'MC2_pc_Shaders02.t3fxpack',
+  'MC2_pc_Shaders03.t3fxpack',
+  'MC2_pc_Shaders04.t3fxpack',
+  'MC2_pc_Shaders05.t3fxpack',
+];
+
+/// The format tag of `shaders/programs.json`.
+const shaderManifestFormat = 'mcsm.shaders/1';
+
+/// What [writeS2Shaders] wrote.
+class ShaderSliceSummary {
+  ShaderSliceSummary(this.programs, this.shaders, this.failed);
+  final int programs, shaders;
+
+  /// Shader id → why it did not translate.
+  final Map<String, String> failed;
+}
+
+/// The material CRCs (`mMaterialCrc`, `{"$u64": hex}`) in a material
+/// mirror.
+void collectMaterialCrcs(Object? json, Set<int> out) {
+  switch (json) {
+    case final Map m:
+      final v = m['mMaterialCrc'];
+      if (v is Map && v[r'$u64'] is String) {
+        out.add(int.parse(v[r'$u64'] as String, radix: 16));
+      }
+      for (final x in m.values) {
+        collectMaterialCrcs(x, out);
+      }
+    case final List l:
+      for (final x in l) {
+        collectMaterialCrcs(x, out);
+      }
+  }
+}
+
+String _shortPack(String file) => file
+    .replaceFirst('MC2_pc_Shaders', '')
+    .replaceFirst('.t3fxpack', '')
+    .replaceFirst('_', '');
+
+String _hex(int v, [int digits = 16]) =>
+    v.toUnsigned(64).toRadixString(16).padLeft(digits, '0');
+
+/// Writes an S2 slice's `shaders/` (S2d spec R2): `dxbc/<pack>_<index>.dxbc`
+/// (each blob as shipped, its binding table included),
+/// `glsl/<pack>_<index>.<stage>` (the translation) and `programs.json`
+/// (every program keyed as the exe keys it, every shader's bindings and
+/// interface, and the exe's effect, feature, parameter and member tables).
+/// The bundle is built after, from the GLSL (shader_bundle.dart).
+ShaderSliceSummary writeS2Shaders({
+  required GameVfs vfs,
+  required String dir,
+  required Set<int> materialCrcs,
+}) {
+  final packs = <FxPack>[];
+  final names = <String>[];
+  for (final n in s2ShaderPacks) {
+    final f = vfs.resolve(n);
+    if (f == null) continue;
+    packs.add(FxPack.open(f.open(), s2ComputeEffects));
+    names.add(_shortPack(n));
+  }
+  final selected = selectS2Programs(packs, materialCrcs, s2FrameProgramKeys);
+  final shaders = <String, Map<String, Object?>>{};
+  final failed = <String, String>{};
+  String shader(int pack, int index) {
+    final id = '${names[pack]}_$index';
+    if (shaders.containsKey(id)) return id;
+    final p = packs[pack];
+    final blob = p.shaderBlob(index);
+    _write(dir, 'shaders/dxbc/$id.dxbc', p.blob(index));
+    final rec = <String, Object?>{
+      'stage': p.shaders[index].stage.name,
+      'pack': names[pack],
+      'index': index,
+      'dxbc': 'dxbc/$id.dxbc',
+      'vertexInputs': ?(blob.vertexInputs == null
+          ? null
+          : _hex(blob.vertexInputs!)),
+      'bindings': [
+        for (final b in blob.bindings)
+          {
+            'parameter': b.parameter,
+            'name': b.parameter < s2Parameters.length
+                ? s2Parameters[b.parameter].name
+                : null,
+            'size': b.size,
+            'slot': b.slot,
+            'sampler': ?b.samplerSlot,
+          },
+      ],
+    };
+    try {
+      final g = translateDxbc(blob.dxbc, blob.bindings);
+      final rel = 'glsl/$id.${g.inputType}';
+      _write(dir, 'shaders/$rel', utf8.encode(g.source));
+      rec.addAll({
+        'glsl': rel,
+        'uniformBytes': g.uniformBytes,
+        'blocks': [for (final b in g.blocks) b.toJson()],
+        'samplers': [for (final s in g.samplers) s.toJson()],
+        if (g.vertexInputs.isNotEmpty)
+          'attributes': [for (final a in g.vertexInputs) a.toJson()],
+        'engineNeeds': g.engineNeeds.toList()..sort(),
+      });
+    } on DxbcError catch (e) {
+      failed[id] = e.message;
+      rec['error'] = e.message;
+    }
+    shaders[id] = rec;
+    return id;
+  }
+
+  final programs = [
+    for (final s in selected)
+      {
+        'effect': s.program.key.effect,
+        'effectName': s2Effects[s.program.key.effect].name,
+        'static': _hex(s.program.key.staticFeatures, 13),
+        'dynamic': _hex(s.program.key.dynamicFeatures, 8),
+        'features': s2FeatureNames(
+          s.program.key.staticFeatures,
+          s.program.key.dynamicFeatures,
+        ),
+        'crc': s.program.key.crcHex,
+        'quality': s.program.key.quality,
+        'pack': names[s.pack],
+        'record': s.index,
+        if (s.program.samplers.isNotEmpty) 'samplers': s.program.samplers,
+        'passes': [
+          for (final pass in s.program.passes)
+            {
+              'state': pass.state,
+              'stateMask': ?pass.stateMask,
+              if (pass.vertex >= 0) 'vertex': shader(s.pack, pass.vertex),
+              if (pass.pixel >= 0) 'pixel': shader(s.pack, pass.pixel),
+              if (pass.geometry >= 0) 'geometry': shader(s.pack, pass.geometry),
+              if (pass.compute >= 0) 'compute': shader(s.pack, pass.compute),
+            },
+        ],
+      },
+  ];
+  final manifest = {
+    'format': shaderManifestFormat,
+    'packs': [for (final n in names) s2ShaderPacks[_shortIndex(n)]],
+    'materialCrcs': [for (final c in materialCrcs.toList()..sort()) _hex(c)],
+    'programs': programs,
+    'shaders': shaders,
+    'tables': {
+      'effects': [
+        for (final e in s2Effects)
+          {
+            'id': e.id,
+            'name': e.name,
+            'file': e.file,
+            'defines': e.defines,
+            'kind': e.kind,
+          },
+      ],
+      'features': [
+        for (final f in s2Features)
+          {'bit': f.bit, 'define': f.define, 'short': f.short},
+      ],
+      'parameters': [
+        for (final p in s2Parameters)
+          {
+            'id': p.id,
+            'name': p.name,
+            'class': p.parameterClass.name,
+            'size': p.size,
+          },
+      ],
+      'members': [
+        for (final m in s2Members)
+          {
+            'name': m.name,
+            'buffer': m.buffer,
+            'type': m.valueType,
+            'count': m.count,
+            'offset': m.offset,
+          },
+      ],
+    },
+  };
+  _write(
+    dir,
+    'shaders/programs.json',
+    utf8.encode(const JsonEncoder.withIndent(' ').convert(manifest)),
+  );
+  return ShaderSliceSummary(programs.length, shaders.length, failed);
+}
+
+int _shortIndex(String short) =>
+    s2ShaderPacks.indexWhere((p) => _shortPack(p) == short);
+
+void _write(String dir, String rel, List<int> bytes) => File('$dir/$rel')
+  ..parent.createSync(recursive: true)
+  ..writeAsBytesSync(bytes);

@@ -8,6 +8,7 @@ class SliceSeason {
     required this.choiceLogPrefix,
     this.extraRoots = _none,
     this.preloadPackages = false,
+    this.shaders = false,
   });
 
   /// The resource sets PlayerChoice.lua enables for male Jesse in the
@@ -27,6 +28,10 @@ class SliceSeason {
   /// (what the exe preloads with them). S1 ships them too, but its slices
   /// predate this and following them would move every live S1 slice.
   final bool preloadPackages;
+
+  /// Whether the slice carries the season's translated shaders (`shaders/`,
+  /// S2d spec R2): S2 draws with its own SM5 shaders, S1 with our look's.
+  final bool shaders;
 
   static List<String> _none() => const [];
 
@@ -65,6 +70,7 @@ class SliceSeason {
     choiceLogPrefix: 'generatedLog20',
     extraRoots: _s2Roots,
     preloadPackages: true,
+    shaders: true,
   );
 
   static SliceSeason of(GameProfile game) => switch (game.id) {

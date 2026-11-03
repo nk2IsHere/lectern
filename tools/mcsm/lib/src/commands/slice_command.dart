@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import '../slice/episode_profile.dart';
+import '../slice/shader_bundle.dart';
 import '../slice/slice_job.dart';
 import '../util.dart';
 import 'info_command.dart';
@@ -36,6 +39,17 @@ class SliceCommand extends Command<int> {
         allowed: ['male', 'female'],
         defaultsTo: 'male',
         help: "Jesse's voice (PlayerChoice): male enables the JesseMale sets.",
+      )
+      ..addFlag(
+        'shader-bundle',
+        defaultsTo: true,
+        help:
+            'S2: build the shaders/ bundle with impellerc (\$IMPELLERC or \$MCSM_FLUTTER\'s).',
+      )
+      ..addOption(
+        'jobs',
+        defaultsTo: '4',
+        help: 'impellerc processes run at once for the shader bundle.',
       );
   }
   final StringSink out;
@@ -90,6 +104,26 @@ class SliceCommand extends Command<int> {
       '${r.converted} converted, ${r.failed} failed, ${r.unresolved} unresolved, '
       '${r.clipGaps} clip gaps (audit.json) -> ${r.dir}',
     );
-    return r.failed == 0 ? 0 : 1;
+    var failed = r.failed;
+    if (Directory('${r.dir}/shaders').existsSync() &&
+        argResults!['shader-bundle'] as bool) {
+      final imp = findImpellerc(fallbackFlutter: mcsmPath('flutter'));
+      if (imp == null) {
+        out.writeln('shaders: no impellerc (set IMPELLERC or MCSM_FLUTTER)');
+        failed++;
+      } else {
+        final b = await buildS2ShaderBundle(
+          r.dir,
+          impellerc: imp,
+          jobs: int.parse(argResults!['jobs'] as String),
+        );
+        out.writeln(
+          'shaders: ${b.bundled} bundled (${b.bytes} bytes), '
+          '${b.failed.length} failed, waiting for L0: ${b.blocked}',
+        );
+        failed += b.failed.length;
+      }
+    }
+    return failed == 0 ? 0 : 1;
   }
 }
