@@ -268,6 +268,31 @@ void main() {
       scriptN(21, addItem, 0),
     ]);
 
+    /// S2's CancelChoices (env_orderHallTreasureRoom): element A puts up a
+    /// choice, element B waits, then cancels the instance's choices.
+    test('CancelChoices takes back the choices a Parallel element put up', () {
+      final id = start(
+        doc([
+          startN(1, 'cs_test', 2),
+          parallelN(2, 3, elements: [pelemC(0x61, 10, 2), pelemC(0x62, 20, 2)]),
+          markerN(3, 0),
+          choicesN(10, [choiceC(0x40, 40, 10, text: 1)], 0),
+          markerN(40, 0),
+          waitN(20, [
+            TimeCondition(nullDlgObjId, durationClass: 1, seconds: 0.5),
+          ], 21),
+          CancelChoicesNode(hdr(21), cancelGroup: 1),
+        ]),
+      );
+      step(0.25);
+      expect(m.choices(id), hasLength(1));
+      step(0.25);
+      step(0.25);
+      expect(begunSince(), contains('21'));
+      expect(m.choices(id), isEmpty);
+      expect(m.state.executions(21), 1);
+    });
+
     test('the elements run at once, each on its own clock; done when the '
         'last ends', () {
       host.lengths['tipped.chore'] = 1.0;

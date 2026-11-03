@@ -417,6 +417,12 @@ class DlgManager {
     }
   }
 
+  /// S2's CancelChoices: [inst]'s registered choices go. The exe then runs
+  /// the choices-changed callbacks, which only `DlgAddCallbackChoicesChanged`
+  /// registers and no S2 script calls (formats/s2/dialog.md,
+  /// "CancelChoices").
+  void cancelChoices(DlgInstance inst) => _releaseChoices(inst);
+
   /// Releases an instance's choice registrations.
   void _releaseChoices(DlgInstance inst) {
     for (final r in inst.ctx.choices.values) {

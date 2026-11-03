@@ -1,5 +1,5 @@
 // Node kinds that finish in one update or wait on a condition: Start, Text,
-// Notes, Marker, Exit, Logic, Script, Idle, Wait, Choices.
+// Notes, Marker, Exit, Logic, Script, Idle, Wait, Choices, CancelChoices.
 part of '../node_instances.dart';
 
 class _Simple extends NodeInstance {
@@ -9,6 +9,23 @@ class _Simple extends NodeInstance {
   @override
   int step() {
     if (status == 1 && mode != 2) count();
+    return 3;
+  }
+}
+
+/// S2's CancelChoices (after the visibility prologue): in run mode it
+/// counts and cancels its dialog instance's choices, clearing the
+/// instance's active and pending choices and running the choices-changed
+/// callbacks; it finishes at once and never reads `mCancelGroup`
+/// (formats/s2/dialog.md, "CancelChoices").
+class _CancelChoices extends NodeInstance {
+  _CancelChoices(super.inst, super.dlg, super.node);
+  @override
+  int step() {
+    if (status == 1 && mode != 2) {
+      count();
+      if (mode == 1) m.cancelChoices(inst);
+    }
     return 3;
   }
 }

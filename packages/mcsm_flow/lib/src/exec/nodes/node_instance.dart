@@ -46,11 +46,7 @@ NodeInstance createNodeInstance(DlgInstance inst, FlowDoc dlg, FlowNode node) =>
       MarkerNode() ||
       // StoryBoard's update is Marker's (formats/s2/dialog.md).
       StoryBoardNode() => _Simple(inst, dlg, node),
-      // Its message to the dialog UI is S2 playback's to port
-      // (formats/s2/dialog.md "CancelChoices").
-      CancelChoicesNode() => throw UnsupportedError(
-        'DlgNodeCancelChoices is not played yet',
-      ),
+      CancelChoicesNode() => _CancelChoices(inst, dlg, node),
       ExitNode() => _Exit(inst, dlg, node),
       LogicNode() => _Logic(inst, dlg, node),
       ScriptNode() => _Script(inst, dlg, node),
