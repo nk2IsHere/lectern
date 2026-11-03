@@ -5,6 +5,8 @@ export 'src/archive/tta4.dart';
 export 'src/assets/animation_s1.dart';
 export 'src/assets/cspk_s1.dart';
 export 'src/assets/cspk_s2.dart';
+export 'src/assets/fx_tables_s2.dart';
+export 'src/assets/fxpack_s2.dart';
 export 'src/assets/half.dart';
 export 'src/assets/light_probe_data.dart';
 export 'src/assets/material_s2.dart';
