@@ -5,14 +5,44 @@ import 'package:telltale/telltale.dart';
 import 'bc.dart';
 import 'png.dart';
 
+part 'texture_convert_s2.dart';
+
 class ConvertedTexture {
-  ConvertedTexture(this.png, this.sidecar, [this.mips = const []]);
+  ConvertedTexture(
+    this.png,
+    this.sidecar, [
+    this.mips = const [],
+    this.layers = const [],
+    this.raw,
+  ]);
   final Uint8List png;
   final Map<String, Object?> sidecar;
 
   /// The shipped mip levels 1… as PNGs (the sidecar's `mipFiles` counts
   /// them; `<stem>.mip<k>.png` in a slice).
   final List<Uint8List> mips;
+
+  /// S2's further layers (cube faces, array or depth slices) 1…, each its
+  /// mip 0 then, with mips, its levels 1… (`<stem>.layer<k>.png`,
+  /// `<stem>.layer<k>.mip<j>.png`).
+  final List<List<Uint8List>> layers;
+
+  /// The exact texels of a format a PNG can't hold (`<stem>.bin`, the
+  /// sidecar's `rawFile`), every layer and mip in region order.
+  final Uint8List? raw;
+
+  /// The files a slice writes for [stem], in order, with their bytes.
+  List<(String, Uint8List)> files(String stem) => [
+    ('$stem.png', png),
+    for (var k = 0; k < mips.length; k++) ('$stem.mip${k + 1}.png', mips[k]),
+    for (var l = 0; l < layers.length; l++)
+      for (var k = 0; k < layers[l].length; k++)
+        (
+          k == 0 ? '$stem.layer${l + 1}.png' : '$stem.layer${l + 1}.mip$k.png',
+          layers[l][k],
+        ),
+    if (raw case final Uint8List r) ('$stem.bin', r),
+  ];
 }
 
 String _wrap(int w) => switch (w) {
@@ -26,15 +56,20 @@ String _wrap(int w) => switch (w) {
 /// D3DTEXF_POINT mips) [ORACLE ep101 apitrace]; they aren't a box
 /// filter of the level above.
 ConvertedTexture convertTexture(TextureInfo t, {bool mips = false}) {
+  if (t.version == 9) return _convertTextureS2(t, mips: mips);
   final levels = <Uint8List>[];
   if (mips) {
     for (var k = 1; k < t.mipCount && t.hasMip(k); k++) {
       final (w, h) = t.mipSize(k);
-      levels.add(encodePng(w, h, _decode(t, t.mip(k), w, h)));
+      levels.add(encodePng(w, h, decodeTextureLevel(t, t.mip(k), w, h)));
     }
   }
   return ConvertedTexture(
-    encodePng(t.width, t.height, _decode(t, t.topMip(), t.width, t.height)),
+    encodePng(
+      t.width,
+      t.height,
+      decodeTextureLevel(t, t.topMip(), t.width, t.height),
+    ),
     {
       'name': t.name,
       'width': t.width,
@@ -61,9 +96,15 @@ ConvertedTexture convertTexture(TextureInfo t, {bool mips = false}) {
 }
 
 /// One level's [top] bytes at [width]×[height] → RGBA8.
-Uint8List _decode(TextureInfo t, Uint8List top, int width, int height) {
+Uint8List decodeTextureLevel(
+  TextureInfo t,
+  Uint8List top,
+  int width,
+  int height,
+) {
   return switch (t.format) {
     0x40 => decodeBc1(top, width, height),
+    0x09 || 0x0b || 0x22 => _decodeS2(t.format, top),
     0x42 => decodeBc3(top, width, height),
     0x0a => Uint8List.fromList(top),
     // A4R4G4B4: little-endian words, alpha in the top nibble (font pages).
