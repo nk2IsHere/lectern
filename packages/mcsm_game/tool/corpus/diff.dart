@@ -17,6 +17,17 @@ int diffMain(List<String> args) {
     for (final x in (opt(args, 'at') ?? '').split(','))
       if (x.isNotEmpty) int.parse(x),
   ]..sort();
+  // --from=<frame>: compare after that frame (a chunk's fingerprint, which
+  // starts at its snapshot): both states are built up to it first.
+  if (opt(args, 'from') case final String v) {
+    final from = int.parse(v);
+    for (final (r, side) in [(a, cmp.base), (b, cmp.now)]) {
+      while (r.peek() != null && frameOf(r.peek()!) <= from) {
+        side.apply(r.next()!);
+      }
+      side.events = [];
+    }
+  }
   void report(int frame) {
     final d = cmp.stateDiff();
     stdout.writeln(

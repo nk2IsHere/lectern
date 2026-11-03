@@ -7,10 +7,11 @@
 //   dart run tool/corpus.dart baseline [--only=<ids>] [--jobs=n]
 //   dart run tool/corpus.dart check    [--only=<ids>] [--jobs=n]
 //       [--expect=<file>] [--tail=<s>] [--full] [--out=<dir>] [--gate]
-//       [--keep-fp]
+//       [--keep-fp] [--chunk=<s>]
 //   dart run tool/corpus.dart rebaseline --only=<ids>|--all [--jobs=n]
+//   dart run tool/corpus.dart snapshots [--only=<ids>] [--jobs=n]
 //   dart run tool/corpus.dart diff <a.fp.gz> <b.fp.gz> [--tail=<s>]
-//       [--at=<frame>,…] [--all] [--until=<s>]
+//       [--at=<frame>,…] [--all] [--until=<s>] [--from=<frame>]
 //   dart run tool/corpus.dart replay <route> --slice=<dir> --out=<fp.gz>
 //       [--store=<dir>] [--baseline=<fp.gz>] [--result=<json>] [--until=<s>]
 //
@@ -52,6 +53,14 @@
 // with a `gateUntil` replay only that far (a full check runs everything). A check keeps only the diverging
 // runs' fingerprints (--keep-fp: all).
 //
+// Chunks: `baseline` (and `snapshots`, for a baseline made before) writes
+// each run's snapshots every --snap-every wall seconds (200) to
+// <corpus>/baseline/snaps/<id>/; `check` cuts a run there into chunks of at
+// most --chunk baseline wall seconds (600; 0: whole runs), each replayed from
+// its snapshot to the next, longest first, and reports the run as a whole
+// run would. A diverging chunk plays on as a whole run would; a snapshot this
+// build can't read makes its run replay whole.
+//
 // --expect=<file>: the divergences a landing explains, one per line:
 // `<id or glob> [<channel>,…] # why` (channels camera, agents, events,
 // dialog, audio, poses, scene; none: any). A divergence not listed fails the check
@@ -65,7 +74,7 @@ import 'corpus/runner.dart';
 Future<void> main(List<String> args) async {
   if (args.isEmpty) {
     stderr.writeln(
-      'usage: corpus.dart record|baseline|check|rebaseline|diff|replay',
+      'usage: corpus.dart record|baseline|check|rebaseline|snapshots|diff|replay',
     );
     exit(2);
   }
@@ -79,6 +88,7 @@ Future<void> main(List<String> args) async {
     case 'baseline':
     case 'check':
     case 'rebaseline':
+    case 'snapshots':
       exit(await Corpus(rest).run(cmd));
     default:
       stderr.writeln('unknown command $cmd');

@@ -16,6 +16,9 @@
 #                                           # pull the baseline back to the Mac
 #   corpus_ws.sh record <tree> [args…]      # `corpus.dart record` there, then
 #                                           # pull the runs back
+#   corpus_ws.sh snapshots <tree> [args…]   # `corpus.dart snapshots` there
+#                                           # (the baseline's chunk starts),
+#                                           # then pull the baseline back
 #   corpus_ws.sh pull                       # workstation -> Mac: runs, baseline
 #
 # The check's report lands in $MCSM_DATA/corpus/checks/<name>/report.txt
@@ -121,7 +124,7 @@ case "$cmd" in
     echo "report: $DATA/corpus/$out/report.txt (fingerprints stay on the workstation: $R/data/corpus/$out)"
     exit $code
     ;;
-  baseline | rebaseline | record)
+  baseline | rebaseline | record | snapshots)
     tree=$1
     shift
     name=$(ship "$tree")
@@ -129,7 +132,7 @@ case "$cmd" in
     rsync -a "$WS:$R/data/corpus/runs" "$WS:$R/data/corpus/baseline" "$DATA/corpus/"
     ;;
   *)
-    sed -n '2,30p' "$0"
+    sed -n '2,33p' "$0"
     exit 2
     ;;
 esac

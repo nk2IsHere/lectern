@@ -5,8 +5,11 @@ import 'dart:math' as math;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
+import 'chunks.dart';
 import 'diff.dart';
 import 'io.dart';
+
+part 'check.dart';
 
 class CorpusRun {
   CorpusRun(this.json)
@@ -148,6 +151,8 @@ class Corpus {
         return baseline(runs, merge: true);
       case 'check':
         return check();
+      case 'snapshots':
+        return snapshots();
     }
     return 2;
   }
@@ -266,6 +271,47 @@ class Corpus {
     ];
   }
 
+  /// The baseline's snapshots of [r] (made by `baseline` or `snapshots`).
+  String snapDir(CorpusRun r) => '$dir/baseline/snaps/${r.id}';
+
+  /// Gives a pool's replays the cost of their snapshots and of the whole run
+  /// ([SoloCosts]) from the jobs' [spans]: the run's result gets [key], each
+  /// snapshot `cost`.
+  void soloCosts(
+    Map runMeta,
+    Map<String, (double, double)> spans,
+    String key, {
+    Set<String>? only,
+  }) {
+    final costs = SoloCosts(spans.values.toList());
+    for (final MapEntry(key: id, value: (a, b)) in spans.entries) {
+      if (only != null && !only.contains(id)) continue;
+      final result = (runMeta[id] as Map?)?['result'] as Map?;
+      if (result == null) continue;
+      result[key] = costs.of(a, b);
+      for (final s in (result['snaps'] as List?) ?? const []) {
+        (s as Map)['cost'] = costs.of(a, a + (s['wall'] as num).toDouble());
+      }
+    }
+  }
+
+  /// --snap-frames: route frames between a baseline replay's snapshots.
+  int get snapFrames => int.parse(opt(args, 'snap-frames') ?? '15000');
+
+  /// [list], the runs the baseline replayed longest first (the rest after,
+  /// in list order), so the long ones don't start last.
+  List<CorpusRun> longestFirst(List<CorpusRun> list, Map runMeta) {
+    double wall(CorpusRun r) =>
+        ((((runMeta[r.id] as Map?)?['result'] as Map?)?['wall'] as num?) ?? 0)
+            .toDouble();
+    final order = [...list.indexed]
+      ..sort((a, b) {
+        final c = wall(b.$2).compareTo(wall(a.$2));
+        return c != 0 ? c : a.$1.compareTo(b.$1);
+      });
+    return [for (final (_, r) in order) r];
+  }
+
   Future<int> baseline(List<CorpusRun> list, {bool merge = false}) async {
     await compile();
     final bd = Directory('$dir/baseline')..createSync(recursive: true);
@@ -280,7 +326,8 @@ class Corpus {
     final w = await worker();
     var failed = 0;
     final sw = Stopwatch()..start();
-    await pool(list, (r) async {
+    final spans = <String, (double, double)>{};
+    await pool(longestFirst(list, runMeta), (r) async {
       if (!File(routeOf(r)).existsSync()) {
         stderr.writeln('baseline ${r.id}: no route (run record first)');
         failed++;
@@ -288,12 +335,19 @@ class Corpus {
       }
       final out = '${bd.path}/${r.id}.fp.gz';
       final res = '${bd.path}/${r.id}.json';
+      // Its snapshots: where a chunked check starts the run's chunks.
+      final snaps = Directory(snapDir(r));
+      if (snaps.existsSync()) snaps.deleteSync(recursive: true);
+      final start = sw.elapsedMilliseconds / 1000;
       final p = await Process.run(w.first, [
         ...w.skip(1),
         ...replayArgs(r),
         '--out=$out',
         '--result=$res',
+        '--snaps=${snaps.path}',
+        '--snap-frames=$snapFrames',
       ]);
+      spans[r.id] = (start, sw.elapsedMilliseconds / 1000);
       if (p.exitCode != 0) {
         failed++;
         stderr.writeln('baseline ${r.id}: FAILED\n${p.stdout}${p.stderr}');
@@ -306,6 +360,7 @@ class Corpus {
       };
       stderr.writeln('baseline ${r.id}: ${'${p.stdout}'.trim()}');
     });
+    soloCosts(runMeta, spans, 'cost');
     meta['commit'] = commit;
     meta['made'] = DateTime.now().toIso8601String();
     metaFile.writeAsStringSync(const JsonEncoder.withIndent(' ').convert(meta));
@@ -313,104 +368,6 @@ class Corpus {
       'baseline: ${list.length} runs, $failed failed, ${sw.elapsed.inSeconds} s wall',
     );
     return failed == 0 ? 0 : 1;
-  }
-
-  Future<int> check() async {
-    await compile();
-    final list = runs;
-    final metaFile = File('$dir/baseline/BASELINE.json');
-    if (!metaFile.existsSync()) {
-      stderr.writeln('check: no baseline in $dir (run baseline first)');
-      return 2;
-    }
-    final meta = jsonDecode(metaFile.readAsStringSync()) as Map;
-    final stamp = DateTime.now()
-        .toIso8601String()
-        .replaceAll(RegExp(r'[-:]'), '')
-        .substring(0, 15)
-        .replaceAll('T', '-');
-    final out = Directory(opt(args, 'out') ?? '$dir/checks/$stamp-$commit')
-      ..createSync(recursive: true);
-    final expect = _Expect.load(opt(args, 'expect'));
-    final w = await worker();
-    final results = <String, Map<String, Object?>>{};
-    final sw = Stopwatch()..start();
-    await pool(list, (r) async {
-      final bm = (meta['runs'] as Map)[r.id] as Map?;
-      final res = '${out.path}/${r.id}.json';
-      final note = <String>[];
-      if (bm == null) note.add('no baseline for this run');
-      if (bm != null && bm['slice'] != sliceId(sliceOf(r))) {
-        note.add(
-          'its slice changed since the baseline (${bm['slice']} -> '
-          '${sliceId(sliceOf(r))}): rebaseline after a reslice',
-        );
-      }
-      final p = await Process.run(w.first, [
-        ...w.skip(1),
-        ...replayArgs(r),
-        '--baseline=$dir/baseline/${r.id}.fp.gz',
-        '--out=${out.path}/${r.id}.fp.gz',
-        '--result=$res',
-      ]);
-      final j = File(res).existsSync()
-          ? (jsonDecode(File(res).readAsStringSync()) as Map)
-                .cast<String, Object?>()
-          : <String, Object?>{'error': '${p.stdout}${p.stderr}'};
-      if (p.exitCode > 1) j['error'] = '${p.stdout}${p.stderr}'.trim();
-      j['notes'] = note;
-      results[r.id] = j;
-      // A run that matches keeps no fingerprint (they are tens of MB);
-      // --keep-fp keeps every one (to re-baseline from a --full check).
-      final fp = File('${out.path}/${r.id}.fp.gz');
-      if (!args.contains('--keep-fp') &&
-          ((j['first'] as List?) ?? const []).isEmpty &&
-          fp.existsSync()) {
-        fp.deleteSync();
-      }
-      stderr.writeln('check ${r.id}: ${'${p.stdout}'.trim().split('\n').last}');
-    });
-    // The report: first divergence per run, then a summary.
-    final rep = StringBuffer();
-    final sink = _BufSink(rep);
-    var unexpected = 0, expected = 0, same = 0, errors = 0;
-    for (final r in list) {
-      final j = results[r.id]!;
-      final first = (j['first'] as List?) ?? const [];
-      if (j['error'] != null) {
-        errors++;
-        rep.writeln('${r.id}: ERROR ${j['error']}');
-        continue;
-      }
-      printFirst(sink, r.id, first);
-      for (final n in j['notes'] as List) {
-        rep.writeln('  note: $n');
-      }
-      if (first.isEmpty) {
-        same++;
-        if (j['baselineLeft'] == true) {
-          rep.writeln('  note: the baseline run is longer');
-        }
-        continue;
-      }
-      final chans = {for (final d in first) '${(d as Map)['channel']}'};
-      final why = expect.explains(r.id, chans);
-      if (why != null) {
-        expected++;
-        rep.writeln('  expected: $why');
-      } else {
-        unexpected++;
-      }
-    }
-    rep.writeln(
-      '\nsummary: ${list.length} runs at $commit against baseline '
-      '${meta['commit']}: $same same, $expected expected divergences, '
-      '$unexpected unexpected, $errors errors; ${sw.elapsed.inSeconds} s wall, '
-      '$jobs jobs ($out)',
-    );
-    File('${out.path}/report.txt').writeAsStringSync('$rep');
-    stdout.write(rep);
-    return unexpected + errors == 0 ? 0 : 1;
   }
 }
 
