@@ -54,6 +54,7 @@ The plan, in order, each step traced in Minecraft2.exe and checked on the S2 ora
 
 - The oracle's FMOD starts are on the audio thread inside the frame whose sound frame asked for them, in the whole run, so the frame a start lands on is structural, not a race; where the exe's banks or sample loads would add a frame, the treasure room's runs show none, and the port models none.
 - The exe's music volume messages repeat an unchanged 0 while a track's fade-in waits; the bridge sends a volume only when it changes, which the mix does not hear.
+- The footsteps at the intro chore's cut stay a named difference: they follow from the draw's lazy skeleton update by visibility, which waits for S2d (areas/s2.md, "Open items").
 - A parameter named exactly like a module key stays out on S2 only; S1's wider rule (any name ending in the key) is left as it is until S1 is checked against it.
 
 ## Open
