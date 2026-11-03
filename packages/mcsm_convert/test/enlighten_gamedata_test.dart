@@ -11,24 +11,24 @@ import 'support/gamedata.dart';
 
 /// Every shipped `.enl` reads into its slice form with the counts the
 /// research reader gives (formats/s2/enlighten.md "Per-scene notes"), and
-/// the exe holds each direction basis exactly once.
+/// the exe's copies of each direction basis agree.
 void main() {
   final dir = gameDir('s2');
   final skip = dir == null ? 'no s2 install' : false;
-  late GameVfs vfs;
-  setUpAll(() => vfs = GameVfs.mount(GameInstall.open(dir!)));
-  tearDownAll(() => vfs.close());
+  GameVfs? mounted;
+  GameVfs vfs() => mounted ??= GameVfs.mount(GameInstall.open(dir!));
+  tearDownAll(() => mounted?.close());
 
   test('all 30 .enl files read', () {
     final names = [
-      for (final c in vfs.allCopies())
+      for (final c in vfs().allCopies())
         if (c.first.name.toLowerCase().endsWith('.enl')) c.first.name,
     ];
     expect(names, hasLength(30));
     var systems = 0, probes = 0, points = 0, clusters = 0, texels = 0;
     var bytes = 0;
     for (final n in names) {
-      final f = MetaFile.parse(vfs.resolve(n)!.open(), MetaTypeRegistry.s2);
+      final f = MetaFile.parse(vfs().resolve(n)!.open(), MetaTypeRegistry.s2);
       final s = enlightenSlice(f.root as MetaObject);
       for (final sys in (s.manifest['systems'] as List).cast<Map>()) {
         systems++;
