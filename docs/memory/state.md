@@ -22,18 +22,18 @@ Rewrite this page when a landing changes what is live or in flight; never append
 - S1's live slices in `$MCSM_DATA/converted/s1/slices/`: ep101–ep104, ep108 and `adv_forestTreehouse` sliced at b1a15a44; ep105 and ep106 at dc4cdce1; ep107 at ff7adb42.
 - D1 reference for "unchanged" checks: `$MCSM_DATA/reference/d1/6b38a813/` (see [testing](../areas/testing.md)).
 - Regression corpus baseline: 6b38a813, 32 runs, with snapshots every 15,000 frames so checks run in chunks of at most about ten minutes; it holds through the whole restructure.
-- Engine release: `engine-deb287481e3c-mcsm8` (`third_party/flutter_engine/RELEASE`).
+- Engine release: `engine-deb287481e3c-mcsm9` (`third_party/flutter_engine/RELEASE`): S2's engine features on Metal and Vulkan, impellerc for S2's shaders, Impeller's text-shadow cache keyed by content.
 - CI: paused since 2026-10-21; the local gate is the only check.
 
 ## In flight
 
-- eng9: release mcsm9, the one engine rebuild for S2 (texel buffers, storage buffers and images with atomics, compute, arrays and 3D, formats, separate samplers, draw parameters, clip distances) and Impeller's text-shadow cache keyed by content; packaged for every platform, published by the owner.
-- s2h4: Enlighten to completion (materials, probes, the shadowed-light pass, all 30 scenes against the oracle, the renderer contract).
+- s2h4: Enlighten to completion (materials and probes done; the shadowed-light pass, perf, the renderer contract).
+- s2r: the S2 renderer (S2d L2–L6): the treasure room's frame as the exe draws it, with Enlighten's shading, to the D1 standard.
+- The full compile of S2's 68,865 shaders with mcsm9's impellerc, once.
 - Agents run up to three at a time.
 
 ## Next
 
-- S2d L2 onwards, the S2 renderer, once mcsm9 is released; it also carries Enlighten's shading (the contract s2h4 writes) and the intro cut's footsteps (visibility-driven pose updates).
 - Re-prune the docs after S2.
 
 ## Open for the owner
