@@ -473,6 +473,15 @@ class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
       final sv = el.isEmpty ? 0 : el.first.systemValue;
       final t = el.isEmpty ? DxComponentType.float : el.first.componentType;
       if (vertexLike && sv == 1) {
+        // Positions are invariant, as DXVK declares them [LOCAL DXVK shader
+        // dumps]: passes that draw the same mesh with different shaders
+        // (depth pre-pass, G-buffer, main) then rasterise the same pixels.
+        // impellerc's Metal output cannot carry it yet (an engine item).
+        if (!head.toString().contains('invariant gl_Position;')) {
+          head.writeln(
+            '#ifdef IMPELLER_TARGET_VULKAN\ninvariant gl_Position;\n#endif',
+          );
+        }
         store.writeln('  gl_Position = uintBitsToFloat($outputPrefix$r);');
       } else if (vertexLike && sv == 2) {
         needs.add('clip distances');

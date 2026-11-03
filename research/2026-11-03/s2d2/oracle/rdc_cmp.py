@@ -25,6 +25,8 @@ IN, GL, OUT = os.environ['RDC_IN'], os.environ['RDC_GLSL'], os.environ['RDC_OUT'
 # RDC_ONLY: a comma list of pack indices to compare (default: every shader).
 ONLY = {x for x in os.environ.get('RDC_ONLY', '').split(',') if x}
 LIST = os.environ.get('RDC_LIST') == '1'
+# skip.txt beside the script's working directory: ids an earlier check already proves.
+DONE = set(open('skip.txt').read().split()) if os.path.exists('skip.txt') else set()
 os.makedirs(OUT, exist_ok=True)
 log = open(OUT + '/log.txt', 'w')
 
@@ -115,8 +117,11 @@ def rebind(src, samplers, binds, push, uav_formats=None):
             out.append('#define %s %ssampler%s%s(rd_%s, sampler_heap[%s])' % (name, pre, dim, shadow or '', t, idx))
             continue
         out.append(line)
-        if line.startswith('#version') and samplers:
-            out += out_head
+        if line.startswith('#version'):
+            # Compiled as impellerc's Vulkan backend sees it.
+            out.append('#define IMPELLER_TARGET_VULKAN 1')
+            if samplers:
+                out += out_head
     return '\n'.join(out)
 
 
@@ -127,7 +132,20 @@ def constant_shader(glsl, stage):
     if stage == 'vert':
         return glsl[:glsl.index('void shaderMain() {')] + 'void main() { gl_Position = vec4(0.0); }\n'
     if stage == 'comp':
-        return glsl[:glsl.index('void shaderMain() {')] + 'void main() {}\n'
+        # Poison every storage buffer word and image texel the thread grid reaches, so 'covered'
+        # counts what the dispatches write even where last frame left the same values.
+        head = glsl[:glsl.index('void shaderMain() {')]
+        body = ['  uvec3 g = gl_GlobalInvocationID;', '  uint i = g.x + g.y * 4096u + g.z * 16777216u;']
+        for m in re.finditer(r'buffer RawU(\d+) .* u(\d+);', head):
+            body.append('  for (uint k = 0u; k < 4u; k++) { if (i * 4u + k < uint(u%s.d.length())) '
+                        'u%s.d[i * 4u + k] = 0xdeadbeefu; }' % (m.group(2), m.group(2)))
+        for m in re.finditer(r'uniform ([iu]?)image(\w+) (u\d+);', head):
+            pre, dim, name = m.groups()
+            coord = {'Buffer': 'int(i)', '2D': 'ivec2(g.xy)', '3D': 'ivec3(g)', '2DArray': 'ivec3(g)',
+                     '1D': 'int(g.x)', '1DArray': 'ivec2(g.xy)'}.get(dim, 'ivec2(g.xy)')
+            val = {'u': 'uvec4(0xdeadbeefu)', 'i': 'ivec4(-559038737)'}.get(pre, 'vec4(12345.0, -1.0, 0.5, 7.0)')
+            body.append('  imageStore(%s, %s, %s);' % (name, coord, val))
+        return head + 'void main() {\n' + '\n'.join(body) + '\n}\n'
     head = glsl[:glsl.index('void shaderMain() {')]
     outs = re.findall(r'layout\(location = (\d+)\) out (\w+) (pso\d+);', head)
     body = ''.join('  %s = %s(%s);\n' % (n, t, {'uvec4': '7u, 9u, 11u, 13u', 'ivec4': '7, 9, 11, 13'}.get(t, '0.123, 0.456, 0.789, 0.5'))
@@ -340,6 +358,9 @@ def main():
         if ONLY and idx not in ONLY:
             rec['skip'] = 'not asked'
             continue
+        if idx in DONE:
+            rec['skip'] = 'proven by an earlier check'
+            continue
         path = '%s/%s.%s' % (GL, idx, st)
         if idx is None or not os.path.exists(path):
             rec['skip'] = 'no translation'
@@ -397,9 +418,10 @@ def main():
                 ctl.SetFrameEvent(last, True)
                 return [ctl.GetTextureData(o, rd.Subresource(m, sl, smp)) for o, m, sl, smp in outs]
 
-            ctl.SetFrameEvent(eids[0] - 1, True)
-            before = [ctl.GetTextureData(o, rd.Subresource(m, sl, smp)) for o, m, sl, smp in outs]
+            # The target before the draws is not read: the stand-in already shows what they cover,
+            # and each extra replay to an event costs as much as the frame up to it.
             ref = grab()
+            before = ref
             ctl.ReplaceResource(sid, new)
             ours = grab()
             ctl.RemoveReplacement(sid)
