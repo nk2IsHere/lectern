@@ -70,3 +70,4 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 - Bounding frames in flight in the embedder would make the Dart frame limiter unnecessary.
 - A Metal binary archive for the remaining pipeline-state compiles at first use.
 - Neither Linux nor Windows has been played by hand.
+- Impeller's text-shadow cache keys a blurred shadow by the text frame's heap address (`Canvas::AttemptBlurredTextOptimization`, text_shadow_cache.cc), so a reused address draws another text's shadow; the next engine release keys it by content. Captures work around it (player.md).
