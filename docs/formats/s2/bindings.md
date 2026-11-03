@@ -2,7 +2,7 @@
 
 The 233 engine names S2's scripts call that the port had not bound: 114 that S1's scripts never call and 119 that they do (S1's port never bound them either).
 For each, what the exe's C function does, where S2's scripts call it, how often the treasure room's path calls it, and what it needs.
-The port's S2-only bindings are `packages/mcsm_game/lib/src/api/season2.dart`; the order of work is in [s2](../../areas/s2.md).
+The port's S2-only bindings are `packages/mcsm_game/lib/src/api/season2.dart`, `season2_boot.dart` and `season2_scenes.dart`; the order of work is in [s2](../../areas/s2.md).
 
 ## Method
 
@@ -19,13 +19,33 @@ The port's S2-only bindings are `packages/mcsm_game/lib/src/api/season2.dart`; t
 - `AgentExistsInScene(name, scene)` is the same lookup returning a boolean (572 calls). [EXE2 0x14049a210]
 - `SceneGetAgentSceneProps(scene, name)` returns that agent's property set in the scene (Game.lua passes the scene's name twice, for the scene agent). [EXE2 0x1404d5c40]
 - `SceneAddWithOptions(name, options, fn, arg)` is SceneAdd's helper with an options table read for `agentPriority` (number), `callCallbacks` and `async` (booleans); SceneAdd passes no table. [EXE2 0x1404d4190, 0x1404d4140, 0x1404d8230]
-- `SceneGetSceneCamera(scene)` returns the agent the scene keeps at Scene+0x248, where `SceneGetCamera` returns the top of the scene's camera layer. [EXE2 0x1404d5550, 0x1404d5440, 0x1400e8cc0]
+- `SceneGetSceneCamera(scene)` returns the top camera of the camera layer the scene keeps at Scene+0x248 (its first), where `SceneGetCamera` returns the top layer's. [EXE2 0x1404d5550, 0x1404d5440, 0x1400e8cc0]
 - `AgentSetRunning(agent, on)` sets a byte at +0x2cc of a component the agent owns (its walk animation state). [EXE2 0x1404c4830]
 - `SetFreewalkEnabled(on)` stores the flag [0x141111fcc], which `GetFreewalkEnabled` and two engine functions read. [EXE2 0x140497150, 0x1404971a0, 0x1403a3210, 0x1405e1db0]
 - `PlatformGetGPUMemory()` returns the adapter's memory in bytes divided by 1024 and times 1/1024 (MB); Game.lua only treats 1024 or less as a low-memory device. [EXE2 0x1404f2320]
 - `FlushPerformanceMonitor()` flushes the engine's performance monitor and returns nothing. [EXE2 0x1404aaa80]
 - `IsEngineWin10()` returns false. [EXE2]
-- `AgentImportAgentPropertyKeyValues(to, from, prop)` (Minecraft2ReticleCameraControl.lua, 2 calls) is a 272-instruction property copy. [EXE2 0x1404a0080]
+- `AgentImportAgentPropertyKeyValues(to, from, prop)` (Minecraft2ReticleCameraControl.lua, 2 calls) is a 272-instruction property copy; the port copies `from`'s values of `prop`'s keys onto `to`. [EXE2 0x1404a0080] [INF]
+
+## The boot [EXE2] [ORACLE2 boot values]
+
+- The localization registry is `project_localization.prop`'s `Loc: Languages` (a `Map<Symbol,Localization::Language>`), read at start; S2's has nine languages and no Japanese. [LOCAL]
+- `LocalizationGetAllInstalledLanguages()` returns, as Symbols in the map's order, the languages whose resource set exists (a flag set at load): french, Chinese, english, Traditional_Chinese, german, russian, spanish, portuguese, arabic. [EXE2 0x1404f3090, 0x14024acd0]
+- `LocalizationGetAudioResourceSetName(lang)` is the language's `mAudioResourceSetName` (`EnglishAudio`, `""` for Chinese), nil for a language the registry lacks. [EXE2 0x1404f3710]
+- `LocalizationGetSubgroupResourceSetName(lang, group)` looks the group's text up (201 → "201") in `mSubgroupToResourceSetName`: `French201`, `""` for a group the language lacks (english has none), nil for a language the registry lacks. [EXE2 0x1404f3a80]
+- `ResourceSetReconfigure({name = value})` walks the table: a true value (a number is the priority) enables an existing set that is off, a false one disables an existing set that is on; both lists are applied together. [EXE2 0x1404d1740]
+- `ResourceSetGetAll(name, dynamic, bootable, sticky)` lists the sets with the asked flags (bit 2 dynamic, 3 bootable, 4 sticky, as `ResourceSetIsDynamic`, `IsBootable`, `IsSticky` test them), as Symbols in Symbol order; with a name it lists none. [EXE2 0x1404d1c80, 0x1404d1420, 0x1404d1370, 0x1404d14d0]
+- `PlatformGetGPUQuality` (2, 3 or 4 by an adapter score) and `PlatformGetGPUMemoryQuality` answer 4 and 4 on the oracle's card, which the port gives every player as a ruling; `PlatformGetGPUMemory` there is 4096. [EXE2 0x1404f22a0, 0x1404f2380]
+- `ResourceEnableLowQualityPreload(on)` sets the preload packages' low-quality flag. [EXE2 0x1404d0170]
+- With these, S2's boot scripts run through and the treasure room's scene script opens its scene.
+
+## Scenes and walking on the path [EXE2] [ORACLE2 ep201 Treasure Room Intro]
+
+- SceneAdd and SceneAddWithOptions share one helper; an absent `agentPriority` is 1000 and `callCallbacks` true. [EXE2 0x1404d8230, 0x1404d84c7]
+- A scene keeps a list of camera layers, new ones in front (+0x240), and its first layer at +0x248; `SceneGetSceneCamera` answers that first layer's top camera. [EXE2 0x1400c8eef–0x1400c8f1d]
+  In the intro it stays `cam_cutsceneChore` while `SceneGetCamera` turns to `cam_jesse_CU` at the choice. [ORACLE2 ep201 Treasure Room Intro]
+- The UI and logic scenes S2's Lua adds on the path: logic, ui_overlay, ui_dialog, ui_inventory, ui_subtitle (at the episode boot), ui_reticle, ui_fryingPan, audio (the episode's first script), ui_notification (the choice) and ui_quicktimeEvent (with the next location's background add). [ORACLE2 ep201 Treasure Room Intro]
+- At 26.9 s the intro's dialog runs `Game_PreloadAndAddScene("BeaconTown")`, whose `SceneAddWithOptions(adv_beaconTown.scene, {agentPriority, async})` loads the next location in the background over about ten frames. [ORACLE2 ep201 Treasure Room Intro] [LOCAL Game.lua]
 
 ## No-ops and constants [EXE2]
 
@@ -53,11 +73,11 @@ scenes (S2's scene options and agent priorities), walk (S2's locomotion state, w
 | `AgentEnableMover` | S2 | real, 84 ins. [EXE2 0x1404a0890] | 4: CombatAdminRivalAI, CombatCharacter |  | walk |
 | `AgentExistsInScene` | S2 | real, 66 ins. [EXE2 0x14049a210] | 64: AutoFocuser, Beam, Button +23 | 572 | done |
 | `AgentFindInScene` | S2 | real, 87 ins. [EXE2 0x14049a020] | 77: AutoFocuser, Beam, Button +31 | 1402 | done |
-| `AgentImportAgentPropertyKeyValues` | S2 | real, 272 ins. [EXE2 0x1404a0080] | 2: Minecraft2ReticleCameraControl | 2 | props |
+| `AgentImportAgentPropertyKeyValues` | S2 | real, 272 ins. [EXE2 0x1404a0080] | 2: Minecraft2ReticleCameraControl | 2 | done |
 | `AgentIsAncestor` | S1 | real, 149 ins. [EXE2 0x14049c030] | 3: CoverFlow, Widget |  | props |
 | `AgentRotateToWorld` | S2 | real, 59 ins. [EXE2 0x1404a1b30] | 2: Button, CombatCharacter |  | walk |
 | `AgentSetName` | S1 | real, 56 ins. [EXE2 0x14049bf40] | 2: LightComposerCharacter |  | props |
-| `AgentSetRunning` | S2 | real, 55 ins. [EXE2 0x1404c4830] | 2: Minecraft2Navigate, Navigate | 2 | walk |
+| `AgentSetRunning` | S2 | real, 55 ins. [EXE2 0x1404c4830] | 2: Minecraft2Navigate, Navigate | 2 | done |
 | `AgentSetWorldPosFromCursorPos` | S1 | real, 137 ins. [EXE2 0x14049e6f0] | 2: CoverFlow |  | input |
 | `AgentToModels` | S1 | real, 173 ins. [EXE2 0x140497500] | 1: Tools |  | tools |
 | `AnimationGetLength` | S2 | real, 54 ins. [EXE2 0x1404a6460] | 1: Tools |  | tools |
@@ -156,8 +176,8 @@ scenes (S2's scene options and agent priorities), walk (S2's locomotion state, w
 | `IsStoreEmpty` | S1 | constant false, 14 ins. [EXE2 0x140506e50] | 1: PurchaseManager |  | done |
 | `LoadWithEncryptionKey` | S1 | real, 174 ins. [EXE2 0x1404cda20] | 1: CrossTitleSaveManager |  | saves |
 | `LocalContentEnumerationReady` | S1 | constant true, 14 ins. [EXE2 0x140506d90] | 2: LocalContentManager |  | done |
-| `LocalizationGetAllInstalledLanguages` | S2 | real, 106 ins. [EXE2 0x1404f3090] | 9: Menu_Languages, Menu_Main, PlayerChoice +2 |  | resources (boot) |
-| `LocalizationGetAudioResourceSetName` | S2 | real, 32 ins. [EXE2 0x1404f3710] | 13: Menu_Languages, Menu_Main, PlayerChoice +2 |  | resources (boot) |
+| `LocalizationGetAllInstalledLanguages` | S2 | real, 106 ins. [EXE2 0x1404f3090] | 9: Menu_Languages, Menu_Main, PlayerChoice +2 |  | done |
+| `LocalizationGetAudioResourceSetName` | S2 | real, 32 ins. [EXE2 0x1404f3710] | 13: Menu_Languages, Menu_Main, PlayerChoice +2 |  | done |
 | `LocalizationGetAudioSyncFSLocation` | S2 | real, 76 ins. [EXE2 0x1404f3410] | 3: Menu_Languages |  | menus |
 | `LocalizationGetAudioSyncFSLocations` | S2 | real, 113 ins. [EXE2 0x1404f3560] | 5: Menu_Languages |  | menus |
 | `LocalizationGetAudioVersionNumber` | S2 | real, 27 ins. [EXE2 0x1404f3960] | 1: Menu_Languages |  | menus |
@@ -165,7 +185,7 @@ scenes (S2's scene options and agent priorities), walk (S2's locomotion state, w
 | `LocalizationGetDownloadableLanguages` | S2 | real, 135 ins. [EXE2 0x1404f3c40] | 4: Menu_Languages, Menu_Main |  | menus |
 | `LocalizationGetLanguageStringName` | S2 | real, 32 ins. [EXE2 0x1404f32b0] | 3: Menu_Languages |  | menus |
 | `LocalizationGetScriptedProperties` | S2 | real, 40 ins. [EXE2 0x1404f39d0] | 2: Menu_Languages |  | menus |
-| `LocalizationGetSubgroupResourceSetName` | S2 | real, 57 ins. [EXE2 0x1404f3a80] | 5: Assets, Menu_Languages, _system |  | resources (boot) |
+| `LocalizationGetSubgroupResourceSetName` | S2 | real, 57 ins. [EXE2 0x1404f3a80] | 5: Assets, Menu_Languages, _system |  | done |
 | `LocalizationGetSyncFSLocation` | S2 | real, 57 ins. [EXE2 0x1404f3330] | 5: Menu_Languages |  | menus |
 | `LocalizationGetTextVersionNumber` | S2 | real, 27 ins. [EXE2 0x1404f38f0] | 3: Menu_Languages |  | menus |
 | `LocalizationIsBidirectional` | S2 | real, 29 ins. [EXE2 0x1404f3790] | 1: Menu_Saves |  | menus |
@@ -196,8 +216,8 @@ scenes (S2's scene options and agent priorities), walk (S2's locomotion state, w
 | `PlatformGetAchievements` | S1 | real, 175 ins. [EXE2 0x1404f02e0] | 1: AchievementManager |  | offline |
 | `PlatformGetBuildVersion` | S2 | real, 38 ins. [EXE2 0x1404f26d0] | 1: Menu_About |  | menus |
 | `PlatformGetGPUMemory` | S2 | real, 23 ins. [EXE2 0x1404f2320] | 1: Game | 1 | done |
-| `PlatformGetGPUMemoryQuality` | S2 | real, 15 ins. [EXE2 0x1404f2380] | 1: _project |  | look (boot) |
-| `PlatformGetGPUQuality` | S2 | returns engine state integer, 35 ins. [EXE2 0x1404f22a0] | 2: Utilities, _project |  | look (boot) |
+| `PlatformGetGPUMemoryQuality` | S2 | real, 15 ins. [EXE2 0x1404f2380] | 1: _project |  | done |
+| `PlatformGetGPUQuality` | S2 | returns engine state integer, 35 ins. [EXE2 0x1404f22a0] | 2: Utilities, _project |  | done |
 | `PlatformGetPurchaseProvider` | S1 | real, 55 ins. [EXE2 0x140506ca0] | 2: DLCStatus, Utilities |  | offline |
 | `PlatformGetRegion` | S2 | real, 40 ins. [EXE2 0x1404f0e70] | 1: Menu_VideoPlayer |  | menus |
 | `PlatformGetTextureFormat` | S1 | real, 37 ins. [EXE2 0x1404f1d70] | 2: PatchManager, ServerTechSetup |  | look |
@@ -231,28 +251,28 @@ scenes (S2's scene options and agent priorities), walk (S2's locomotion state, w
 | `RenderGetScale` | S2 | real, 15 ins. [EXE2 0x1404e1ef0] | 1: BootTitle |  | look |
 | `RenderSetDebugMode` | S2 | real, 57 ins. [EXE2 0x1404e1ab0] | 1: DebugMenuUtilities |  | tools |
 | `RenderSetScale` | S2 | real, 33 ins. [EXE2 0x1404e1e10] | 5: BootTitle |  | look |
-| `ResourceEnableLowQualityPreload` | S2 | real, 29 ins. [EXE2 0x1404d0170] | 2: Tools, _project |  | look (boot) |
+| `ResourceEnableLowQualityPreload` | S2 | real, 29 ins. [EXE2 0x1404d0170] | 2: Tools, _project |  | done |
 | `ResourceExistsLogicalLocation` | S1 | real, 33 ins. [EXE2 0x1404d2dc0] | 4: Assets, CrossTitleSaveManager, ScriptEnumManager |  | resources (boot) |
 | `ResourceGetURL` | S2 | constant nil, 13 ins. [EXE2 0x1404ceff0] | 1: Assets |  | done |
 | `ResourceLocationGetSymbols` | S1 | real, 170 ins. [EXE2 0x1404cfef0] | 2: BootTitle |  | resources |
-| `ResourceSetGetAll` | S1 | real, 225 ins. [EXE2 0x1404d1c80] | 1: Assets |  | resources (boot) |
-| `ResourceSetReconfigure` | S2 | real, 198 ins. [EXE2 0x1404d1740] | 6: EpisodeSystem, PlayerChoice, SubProject +3 |  | resources (boot) |
+| `ResourceSetGetAll` | S1 | real, 225 ins. [EXE2 0x1404d1c80] | 1: Assets |  | done |
+| `ResourceSetReconfigure` | S2 | real, 198 ins. [EXE2 0x1404d1740] | 6: EpisodeSystem, PlayerChoice, SubProject +3 |  | done |
 | `SaveDownloadedDocumentAsPropertySet` | S1 | real, 352 ins. [EXE2 0x140511f10] | 8: DeveloperFeedHandler, DlgNodeUsageData, MenuServedContentUtils +3 |  | offline |
-| `SceneAddWithOptions` | S2 | real, 15 ins. [EXE2 0x1404d4190] | 1: Game | 1 | scenes |
-| `SceneGetAgentPriority` | S2 | real, 35 ins. [EXE2 0x1404d4380] | 1: Game |  | scenes |
+| `SceneAddWithOptions` | S2 | real, 15 ins. [EXE2 0x1404d4190] | 1: Game | 1 | done |
+| `SceneGetAgentPriority` | S2 | real, 35 ins. [EXE2 0x1404d4380] | 1: Game |  | done |
 | `SceneGetAgentSceneProps` | S1 | real, 124 ins. [EXE2 0x1404d5c40] | 5: Game, ProductionReport, Tools | 1 | done |
-| `SceneGetSceneCamera` | S2 | real, 74 ins. [EXE2 0x1404d5550] | 5: Camera, Game, Trigger | 4 | scenes |
+| `SceneGetSceneCamera` | S2 | real, 74 ins. [EXE2 0x1404d5550] | 5: Camera, Game, Trigger | 4 | done |
 | `SceneRemoveAll` | S2 | real, 9 ins. [EXE2 0x1404d45d0] | 2: MenuBootUtils, Menu_Pause |  | scenes |
 | `SceneRemoveAsync` | S2 | real, 55 ins. [EXE2 0x1404d44f0] | 1: Game |  | scenes |
 | `SceneRemoveOnCameraChangeCallback` | S2 | real, 130 ins. [EXE2 0x1404d6c70] | 4: Constraint, DirectControl, Minecraft2ReticleCameraControl +1 |  | scenes |
-| `SceneSetAgentPriorities` | S2 | real, 71 ins. [EXE2 0x1404d4260] | 1: Game |  | scenes |
+| `SceneSetAgentPriorities` | S2 | real, 71 ins. [EXE2 0x1404d4260] | 1: Game |  | done |
 | `SceneSetAgentStartQuaternion` | S1 | real, 185 ins. [EXE2 0x1404d4cb0] | 3: ChoreUtilities, Tools |  | tools |
 | `ScriptManagerSetCurrentScriptName` | S2 | real, 41 ins. [EXE2 0x1404c2270] | 1: Game |  | engine |
 | `SerializeDownloadedObject` | S1 | real, 92 ins. [EXE2 0x140511d50] | 6: ConnectedContentManager, MenuServedContentUtils, SceneDeltaHandler |  | offline |
 | `SessionLogProcess` | S1 | real, 26 ins. [EXE2 0x1404a9020] | 1: BootTitle |  | saves |
 | `SetBlockedAssetLogging` | S2 | no-op, 22 ins. [EXE2 0x1404c6bb0] | 1: BootTitle |  | done |
 | `SetDownloadCompletedCallback` | S1 | real, 25 ins. [EXE2 0x1405071f0] | 1: PurchaseManager |  | offline |
-| `SetFreewalkEnabled` | S2 | stores an engine flag, 19 ins. [EXE2 0x140497150] | 1: DirectControl | 2 | walk |
+| `SetFreewalkEnabled` | S2 | stores an engine flag, 19 ins. [EXE2 0x140497150] | 1: DirectControl | 2 | done |
 | `SetPurchaseCompletedCallback` | S1 | real, 25 ins. [EXE2 0x140507180] | 3: PurchaseManager |  | offline |
 | `SetTimeScale` | S2 | stores an engine flag, 30 ins. [EXE2 0x1404c0ec0] | 2: DebugHUD |  | engine |
 | `ShaderSetScaleU` | S2 | real, 70 ins. [EXE2 0x1404d9860] | 1: Utilities |  | look |

@@ -57,6 +57,8 @@ Its main product is a **slice**: one scene's or one whole episode's closure of c
 
 ### Slicing S2
 
+- The treasure room is cut with the UI and logic scenes S2's Lua adds on its path: `mcsm slice <s2> adv_orderHallTreasureRoom201.scene --add-scenes=logic.scene,ui_overlay.scene,ui_dialog.scene,ui_inventory.scene,ui_subtitle.scene,ui_reticle.scene,ui_fryingPan.scene,audio.scene,ui_quicktimeEvent.scene,ui_notification.scene --views`.
+- The engine names in `engine_api.json` come from the exe's registration stubs, GameApp.exe's 32-bit pattern or Minecraft2.exe's x64 tail calls ([s2/lua](../formats/s2/lua.md) "Engine bindings").
 - `mcsm slice s2 adv_orderHallTreasureRoom201.scene` mounts Ep201's boot (the constant sets, including the `PC_20x_*` patches, `Minecraft201`, `UI`, `Menu` and for male Jesse `JesseMale` and `JesseMale201`), never the global winners: later episodes ship re-baked scene meshes that don't fit Ep201's lightmap atlas ([spec](../superpowers/specs/2026-11-03-s2a-slice-design.md)).
 - An S2 mesh's embedded materials (`mhMaterial`) are not files; the walk follows their texture handles, so the diffuse, lightmap and environment textures join the closure.
 - The walk follows the preload packages the exe loads with a scene (`<scene>.preloadpackagerts`, `<scene>_lowend.preloadpackagerts`) and a dialog (`<dlog>.preloadpackagertd`): they bring in what no handle names (Jesse's free-walk blend graphs, their locomotion clips, the transition maps, environment maps); a dialog whose "Dialog to Scene Map" scene the slice lacks keeps its package out, as it never runs there.

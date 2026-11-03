@@ -4,7 +4,7 @@
 // an embedded set with the idle chore and its transition settings; a
 // chore's StyleIdleTransitionsRes resources start an agent's mood idle
 // ahead of its Style Idle key and cross-fade it by their Incoming and
-// Outgoing curves (formats/s2/style.md).
+// Outgoing curves (formats/s2/chores.md "Style idles").
 import 'package:mcsm_chore/mcsm_chore.dart'
     show ChoreInst, Curve, ResourceBinding;
 import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet;

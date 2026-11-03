@@ -44,6 +44,10 @@ Use it only when the question is what the shipped game does and our data and cod
 - `debug-start Minecraft201 "Treasure Room Intro"` works from the shipped DebugMenu Lua (S2 has no menu); `capture` saves the second render after each stepped frame.
 - `MCSM_HARNESS_SEED` pins the clock seed (default 1793318400, the port's fixed seed) and the QueryPerformanceCounter-seeded generators; frames are then byte-identical across launches at 1/30 s.
 - S2-only commands: `seed`, `rng`, `every`, `fmod {on}`; `click <agent>` sends a click through the input mapper once the dialog's input map is active.
+- `events.log path=…` appends to its file, so a run that needs its own log takes a new path; `fetch` copies the directory back.
+- A `wait` returns after the frame that met it, and the following `pause` lands a frame later, so a click sent then is read two frames after the condition (`debug_run.dart` clicks so).
+- Event comparisons run at the port's frame time, `dt 0.033333335` (1/30 s in float): controller time accumulates in float in Minecraft2.exe, and `dt 0.0333333` moves a boundary-close block by a frame.
+- The treasure room's reference run (`research/2026-11-03/s2c2/treasure-reference.txt`) wraps `SceneAddWithOptions` from `every` to drop the next location's background add, as the slice drops it.
 - Main-thread gdb breakpoints only; worker-thread breakpoints break gdb's step-over.
 
 ### Getting comparable frames
