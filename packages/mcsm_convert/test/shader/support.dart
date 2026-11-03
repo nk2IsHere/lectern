@@ -8,19 +8,11 @@ import 'dxbc_asm.dart';
 
 export 'dxbc_asm.dart';
 
-/// impellerc from `IMPELLERC` or `$MCSM_FLUTTER`'s engine cache, or null.
+/// The patched engine's impellerc (`MCSM_IMPELLERC`), which S2's shaders
+/// need, or null (the compile checks are then skipped).
 String? impellerc() {
-  final env = Platform.environment;
-  if (env['IMPELLERC'] case final p? when File(p).existsSync()) return p;
-  final flutter = env['MCSM_FLUTTER'];
-  if (flutter == null) return null;
-  final host = Platform.isMacOS
-      ? 'darwin-x64'
-      : Platform.isLinux
-      ? 'linux-x64'
-      : 'windows-x64';
-  final p = '$flutter/bin/cache/artifacts/engine/$host/impellerc';
-  return File(p).existsSync() ? p : null;
+  final p = Platform.environment['MCSM_IMPELLERC'];
+  return p != null && File(p).existsSync() ? p : null;
 }
 
 /// Bindings the test shaders use: BufferCamera at cb0, BufferPost at cb1,
@@ -75,6 +67,7 @@ GlslShader translateAndCompile(
           '--input-type=${g.inputType}',
           '--sl=${f.path}.out',
           '--spirv=${f.path}.spv',
+          '--metal-version=2.3',
         ]);
         expect(
           r.exitCode,

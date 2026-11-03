@@ -6,39 +6,56 @@ import 'package:crypto/crypto.dart';
 
 import 'shader_bundle_split.dart';
 
-/// impellerc's cap on uniform data per shader in today's engine; a shader
-/// over it waits for the engine's larger limit.
-const _uniformCap = 6208;
-
 /// The backends a slice carries, and the directory each goes to: S2 needs
-/// Metal or Vulkan (owner decision 2).
+/// Metal or Vulkan.
 const s2BundleBackends = {'metal_desktop': 'metal', 'vulkan': 'vulkan'};
 
-/// impellerc: `$IMPELLERC`, else the engine cache of `$MCSM_FLUTTER`, else
-/// [fallbackFlutter]'s.
-String? findImpellerc({String? fallbackFlutter}) {
-  final env = Platform.environment;
-  if (env['IMPELLERC'] case final p? when File(p).existsSync()) return p;
-  final host = Platform.isMacOS
-      ? 'darwin-x64'
-      : Platform.isLinux
-      ? 'linux-x64'
-      : 'windows-x64';
-  for (final flutter in [env['MCSM_FLUTTER'], fallbackFlutter]) {
-    if (flutter == null) continue;
-    final p = '$flutter/bin/cache/artifacts/engine/$host/impellerc';
-    if (File(p).existsSync()) return p;
+/// impellerc's arguments for S2: MSL 2.3, for invariant positions and
+/// gl_Layer (the patched engine's impellerc).
+const s2ImpellercArgs = ['--metal-version=2.3'];
+
+/// Where engine builds live under the data root ([findS2Impellerc]).
+List<String> engineRoots(String data) => [
+  '$data/engine/flutter/engine/src',
+  for (final t in [
+    'macos-arm64',
+    'macos-x64',
+    'linux-x64',
+    'linux-arm64',
+    'windows-x64',
+    'windows-arm64',
+  ])
+    '$data/engine/$t/src',
+];
+
+/// The patched engine's impellerc, which S2's shaders need (per-block
+/// uniform limits, storage resources, per-entry backends; the SDK's refuses
+/// them): `$MCSM_IMPELLERC`, else the newest engine build under
+/// [engineRoots] (`<root>/out/<build>/impellerc`), as tools/toolchain/env.sh
+/// finds it.
+String? findS2Impellerc({List<String> engineRoots = const []}) {
+  final env = Platform.environment['MCSM_IMPELLERC'];
+  if (env != null && File(env).existsSync()) return env;
+  File? best;
+  for (final root in engineRoots) {
+    final out = Directory('$root/out');
+    if (!out.existsSync()) continue;
+    for (final build in out.listSync().whereType<Directory>()) {
+      final f = File('${build.path}/impellerc');
+      if (f.existsSync() &&
+          (best == null ||
+              f.lastModifiedSync().isAfter(best.lastModifiedSync()))) {
+        best = f;
+      }
+    }
   }
-  return null;
+  return best?.path;
 }
 
 /// What [buildS2ShaderBundle] built.
 class ShaderBundleReport {
-  ShaderBundleReport(this.bundled, this.blocked, this.failed, this.bytes);
+  ShaderBundleReport(this.bundled, this.failed, this.bytes);
   final int bundled;
-
-  /// Shaders waiting for an engine feature (L0), by feature.
-  final Map<String, int> blocked;
 
   /// Shader id → impellerc's message.
   final Map<String, String> failed;
@@ -55,9 +72,8 @@ class ShaderBundleReport {
 /// into one gzip-compressed bundle per backend,
 /// `bundle/<metal|vulkan>/<k>.shaderbundle.gz`, as a player opens only its
 /// own. The GLSL is removed after (`mcsm shaders find` regenerates it).
-/// Shaders over impellerc's uniform cap wait and are left out; a failing
-/// shard is retried entry by entry. GLES (always in impellerc's bundles)
-/// builds at language 3.20 and is dropped by the split.
+/// A failing shard is retried entry by entry; entries name their backends
+/// ("targets"), so GL is not compiled.
 Future<ShaderBundleReport> buildS2ShaderBundle(
   String sliceDir, {
   required String impellerc,
@@ -71,18 +87,11 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
   final shaders = (manifest['shaders'] as Map)
       .cast<String, Map<String, Object?>>();
   final status = <String, Map<String, Object?>>{};
-  final blocked = <String, int>{};
   final entries = <String, (String, String)>{}; // entry → (file, stage)
   final entryOf = <String, String>{};
   for (final MapEntry(key: id, value: s) in shaders.entries) {
     if (s['glsl'] == null) {
       status[id] = {'state': 'untranslated', 'error': s['error']};
-      continue;
-    }
-    if ((s['uniformBytes'] as int? ?? 0) > _uniformCap) {
-      final need = 'uniform data over $_uniformCap bytes';
-      blocked[need] = (blocked[need] ?? 0) + 1;
-      status[id] = {'state': 'waits for L0', 'need': need};
       continue;
     }
     final file = '$root/${s['glsl']}';
@@ -115,12 +124,13 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
             _ => 'fragment',
           },
           'file': entries[e]!.$1,
+          'targets': s2BundleBackends.keys.toList(),
         },
     };
     final r = await Process.run(impellerc, [
       '--sl=$file',
       '--shader-bundle=${jsonEncode(spec)}',
-      '--gles-language-version=320',
+      ...s2ImpellercArgs,
     ]);
     if (r.exitCode == 0) return null;
     final msg = '${r.stdout}\n${r.stderr}'
@@ -208,7 +218,6 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
       'shards': groups.length,
       'entries': todo.length,
       'bundled': bundled,
-      'blocked': blocked,
       'failed': failedIds.length,
       'bytes': bytes,
       'shaders': Map.fromEntries(
@@ -216,5 +225,5 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
       ),
     }),
   );
-  return ShaderBundleReport(bundled, blocked, failedIds, bytes);
+  return ShaderBundleReport(bundled, failedIds, bytes);
 }

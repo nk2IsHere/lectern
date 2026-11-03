@@ -44,7 +44,7 @@ class SliceCommand extends Command<int> {
         'shader-bundle',
         defaultsTo: true,
         help:
-            'S2: build the shaders/ bundle with impellerc (\$IMPELLERC or \$MCSM_FLUTTER\'s).',
+            "S2: build the shaders/ bundles with the patched engine's impellerc (\$MCSM_IMPELLERC).",
       )
       ..addOption(
         'jobs',
@@ -107,9 +107,9 @@ class SliceCommand extends Command<int> {
     var failed = r.failed;
     if (Directory('${r.dir}/shaders').existsSync() &&
         argResults!['shader-bundle'] as bool) {
-      final imp = findImpellerc(fallbackFlutter: mcsmPath('flutter'));
+      final imp = findS2Impellerc(engineRoots: engineRoots(mcsmData()));
       if (imp == null) {
-        out.writeln('shaders: no impellerc (set IMPELLERC or MCSM_FLUTTER)');
+        out.writeln("shaders: no patched engine's impellerc (MCSM_IMPELLERC)");
         failed++;
       } else {
         final b = await buildS2ShaderBundle(
@@ -119,7 +119,7 @@ class SliceCommand extends Command<int> {
         );
         out.writeln(
           'shaders: ${b.bundled} bundled (bytes per backend ${b.bytes}), '
-          '${b.failed.length} failed, waiting for L0: ${b.blocked}',
+          '${b.failed.length} failed',
         );
         failed += b.failed.length;
       }

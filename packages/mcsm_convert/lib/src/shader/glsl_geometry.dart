@@ -71,10 +71,7 @@ GlslFused fuseVertexGeometry(
   final vDecl = StringBuffer();
   // The vertex stage's position is the geometry stage's input, not
   // gl_Position, so only the geometry stage's invariance stays.
-  final vFace = v.interface.replaceAll(
-    '#ifdef IMPELLER_TARGET_VULKAN\ninvariant gl_Position;\n#endif\n',
-    '',
-  );
+  final vFace = v.interface.replaceAll('invariant gl_Position;\n', '');
   for (final line in vFace.split('\n')) {
     if (line.startsWith('layout') && line.contains(' out ')) continue;
     if (line.isNotEmpty) vDecl.writeln(line);

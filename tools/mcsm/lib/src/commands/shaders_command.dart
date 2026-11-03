@@ -68,33 +68,25 @@ Map<String, _Distinct> _distinct(GameInstall inst) {
   return out;
 }
 
-/// Shrinks the largest uniform block until the shader's uniform data fits
-/// impellerc's cap, so a compile can prove everything else; only for the
-/// check, never for a slice.
-String _underCap(GlslShader g) {
-  final src = g.source;
-  final over = g.uniformBytes - 6208;
-  if (over <= 0) return src;
-  final big = g.blocks.reduce((a, b) => a.rows >= b.rows ? a : b);
-  final rows = (big.rows - (over + 15) ~/ 16).clamp(1, big.rows);
-  return src.replaceFirst(
-    'uniform ${big.name} { uvec4 data[${big.rows}]; }',
-    'uniform ${big.name} { uvec4 data[$rows]; }',
-  );
-}
-
 class _Compile extends Command<int> {
   _Compile(this.out) {
     argParser
       ..addOption(
         'out',
         help:
-            'Where to write compile.json (default: \$MCSM_DATA/evidence/shaders).',
+            'Where to write compile-<offset>.json (default: \$MCSM_DATA/evidence/shaders).',
       )
       ..addOption('jobs', defaultsTo: '4')
       ..addOption(
-        'limit',
-        help: 'Only the first N distinct shaders (a quick run).',
+        'offset',
+        defaultsTo: '0',
+        help: 'The first distinct shader (by checksum order).',
+      )
+      ..addOption('limit', help: 'How many distinct shaders (a bounded chunk).')
+      ..addOption(
+        'batch',
+        defaultsTo: '100',
+        help: 'Shaders per impellerc run.',
       );
   }
   final StringSink out;
@@ -102,80 +94,110 @@ class _Compile extends Command<int> {
   final name = 'compile';
   @override
   final description =
-      'Translate every distinct shader of the five packs and compile it for Metal and Vulkan with impellerc; '
-      'lists every failure by cause.';
+      "Translate distinct shaders of the five packs and compile them for Metal and Vulkan with the patched engine's "
+      'impellerc (bundles of --batch entries, a failing batch retried entry by entry); lists failures by cause.';
   @override
-  String get invocation => 'mcsm shaders compile <s2 install>';
+  String get invocation =>
+      'mcsm shaders compile <s2 install> [--offset=N --limit=M]';
 
   @override
   Future<int> run() async {
     final inst = openInstall(this);
-    final imp = findImpellerc(fallbackFlutter: mcsmPath('flutter'));
+    final imp = findS2Impellerc(engineRoots: engineRoots(mcsmData()));
     if (imp == null) {
       throw UsageException(
-        'no impellerc (set IMPELLERC or MCSM_FLUTTER)',
+        "no patched engine's impellerc (MCSM_IMPELLERC)",
         usage,
       );
     }
     final dir = argResults!['out'] as String? ?? mcsmPath('evidence/shaders');
     Directory(dir).createSync(recursive: true);
-    final all = _distinct(inst).entries.toList();
-    final limit = int.tryParse(argResults!['limit'] as String? ?? '');
-    final todo = limit == null ? all : all.take(limit).toList();
-    out.writeln('${all.length} distinct shaders, compiling ${todo.length}');
+    final all = _distinct(inst).entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    final offset = int.parse(argResults!['offset'] as String);
+    final limit =
+        int.tryParse(argResults!['limit'] as String? ?? '') ?? all.length;
+    final todo = all.skip(offset).take(limit).toList();
+    out.writeln(
+      '${all.length} distinct shaders; compiling ${todo.length} from $offset',
+    );
     final results = <String, Map<String, Object?>>{};
     final tmp = Directory.systemTemp.createTempSync('mcsm_shaders');
-    var next = 0, done = 0;
     final sw = Stopwatch()..start();
-
-    Future<String?> compile(String src, String type, int k) async {
-      final f = File('${tmp.path}/w$k.$type')..writeAsStringSync(src);
-      for (final target in ['--metal-desktop', '--vulkan']) {
-        final r = await Process.run(imp, [
-          target,
-          '--input=${f.path}',
-          '--input-type=$type',
-          '--sl=${f.path}.out',
-          '--spirv=${f.path}.spv',
-        ]);
-        if (r.exitCode != 0) {
-          final msg = '${r.stdout}\n${r.stderr}'
-              .split('\n')
-              .where(
-                (l) =>
-                    l.contains('rror') ||
-                    l.contains('exceeds') ||
-                    l.contains('SIGABRT'),
-              )
-              .take(2)
-              .join(' | ');
-          return '$target: ${msg.isEmpty ? 'exit ${r.exitCode}' : msg}';
+    final files = <String, (String, String)>{}; // checksum -> (file, stage)
+    for (final MapEntry(key: sum, value: d) in todo) {
+      final rec = <String, Object?>{'id': d.id, 'stage': d.stage.name};
+      results[sum] = rec;
+      try {
+        if (d.stage == FxStage.geometry) {
+          rec['state'] = 'fused with its vertex stage';
+          continue;
         }
+        final g = translateDxbc(d.blob.dxbc, d.blob.bindings);
+        rec['needs'] = g.engineNeeds.toList()..sort();
+        rec['uniformBytes'] = g.uniformBytes;
+        final f = '${tmp.path}/$sum.${g.inputType}';
+        File(f).writeAsStringSync(g.source);
+        files[sum] = (f, g.inputType);
+      } on DxbcError catch (e) {
+        rec['state'] = 'untranslated';
+        rec['error'] = e.message;
       }
-      return null;
+    }
+    final keys = files.keys.toList();
+    final size = int.parse(argResults!['batch'] as String);
+    final batches = [
+      for (var i = 0; i < keys.length; i += size)
+        keys.sublist(i, (i + size).clamp(0, keys.length)),
+    ];
+    var next = 0;
+
+    Future<String?> build(List<String> sums, int k) async {
+      final spec = {
+        for (final sm in sums)
+          'g$sm': {
+            'type': switch (files[sm]!.$2) {
+              'vert' => 'vertex',
+              'comp' => 'compute',
+              _ => 'fragment',
+            },
+            'file': files[sm]!.$1,
+            'targets': s2BundleBackends.keys.toList(),
+          },
+      };
+      final r = await Process.run(imp, [
+        '--sl=${tmp.path}/b$k.shaderbundle',
+        '--shader-bundle=${jsonEncode(spec)}',
+        ...s2ImpellercArgs,
+      ]);
+      if (r.exitCode == 0) return null;
+      final msg = '${r.stdout}\n${r.stderr}'
+          .split('\n')
+          .where(
+            (l) =>
+                l.contains('rror') ||
+                l.contains('exceeds') ||
+                l.contains('SIGABRT'),
+          )
+          .take(2)
+          .join(' | ');
+      return msg.isEmpty ? 'impellerc exit ${r.exitCode}' : msg;
     }
 
     Future<void> worker(int k) async {
-      while (next < todo.length) {
-        final MapEntry(key: sum, value: d) = todo[next++];
-        final rec = <String, Object?>{'id': d.id, 'stage': d.stage.name};
-        try {
-          final g = translateDxbc(d.blob.dxbc, d.blob.bindings);
-          rec['needs'] = g.engineNeeds.toList()..sort();
-          rec['uniformBytes'] = g.uniformBytes;
-          final err = await compile(_underCap(g), g.inputType, k);
-          rec['state'] = err != null
-              ? 'failed'
-              : g.uniformBytes > 6208
-              ? 'compiles once L0 lifts the uniform cap'
-              : 'compiles';
-          if (err != null) rec['error'] = err;
-        } on DxbcError catch (e) {
-          rec['state'] = 'untranslated';
-          rec['error'] = e.message;
+      while (next < batches.length) {
+        final ids = batches[next++];
+        if (await build(ids, k) == null) {
+          for (final sm in ids) {
+            results[sm]!['state'] = 'compiles';
+          }
+          continue;
         }
-        results[sum] = rec;
-        if (++done % 2000 == 0) out.writeln('$done in ${sw.elapsed}');
+        for (final sm in ids) {
+          final err = await build([sm], k);
+          results[sm]!['state'] = err == null ? 'compiles' : 'failed';
+          if (err != null) results[sm]!['error'] = err;
+        }
       }
     }
 
@@ -191,9 +213,11 @@ class _Compile extends Command<int> {
         byError[cause] = (byError[cause] ?? 0) + 1;
       }
     }
-    File('$dir/compile.json').writeAsStringSync(
+    File('$dir/compile-$offset.json').writeAsStringSync(
       const JsonEncoder.withIndent(' ').convert({
+        'impellerc': imp,
         'distinct': all.length,
+        'offset': offset,
         'compiled': todo.length,
         'byState': byState,
         'byCause': byError,
