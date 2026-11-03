@@ -12,7 +12,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 - S1 is done: all eight episodes play from a new game to the main menu, and every reported bug is fixed or proven faithful.
 - The restructure ([design](../superpowers/specs/2026-11-02-restructure-design.md)) is done: docs, lint, every package group split and commented; the size and comment checks are strict everywhere, and the oracle harness reads its addresses from per-exe data files.
-- S2 is under way: the survey, the S2 exe harness (S2b) and Enlighten's research and design (S2h phase 1) are done; Enlighten's solver (`mcsm_enlighten`: loader, input lighting, solve, bounce, probes, within tolerance of the exe and under its 4 ms budget with two or more workers) is on main; S2a is done (every S2 class reads and round-trips; the treasure-room slice converts with 0 failures); S2c plays the treasure room headless on S2's Lua through the first choice, with chores, lines and voices on the exe's frames; S2d (the look) is designed, its shader translator is on main (every one of S2's 68,865 shaders translates; the captured passes match the exe), and its engine phase is in progress; S2e (audio) has started; see [docs/areas/s2.md](../areas/s2.md).
+- S2 is under way: the survey, the S2 exe harness (S2b) and Enlighten's research and design (S2h phase 1) are done; Enlighten is complete short of shading (materials, probes, the shadowed-light pass, all 30 scenes within tolerance of the exe; the renderer contract in docs/formats/s2/enlighten.md; probe-heavy scenes over the 4 ms budget, left for the perf runs); S2a is done (every S2 class reads and round-trips; the treasure-room slice converts with 0 failures); S2c plays the treasure room headless on S2's Lua through the first choice, with chores, lines and voices on the exe's frames; S2d (the look) is designed, its shader translator is on main (every one of S2's 68,865 shaders translates; the captured passes match the exe), and its engine phase is in progress; S2e (audio) has started; see [docs/areas/s2.md](../areas/s2.md).
 
 ## Live data
 
@@ -27,7 +27,6 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## In flight
 
-- s2h4: Enlighten to completion (materials and probes done; the shadowed-light pass, perf, the renderer contract).
 - s2r: the S2 renderer (S2d L2–L6): the treasure room's frame as the exe draws it, with Enlighten's shading, to the D1 standard.
 - The full compile of S2's 68,865 shaders with mcsm9's impellerc, once.
 - Agents run up to three at a time.
