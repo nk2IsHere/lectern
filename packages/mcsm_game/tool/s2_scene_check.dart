@@ -8,6 +8,8 @@
 ///     --chore=cs_Enter_1 --time=3.5333 --blobs=<dump>/blob
 ///     --scene=<hash> --post=<hash>@1280x720 [--post=<hash>@640x360]
 ///     [--hbao=<file of the dump's BufferHBAO hashes in draw order>]
+///     [--camera=<BufferCamera hash> --moment-blur=<hash>@<side>@<radius>…
+///     --cascades=<hash>]
 ///     [--prefs=<prefs.json>] [--scene-time=<s>] [--dt=<s>]
 /// ```
 library;
@@ -204,6 +206,60 @@ Future<void> main(List<String> args) async {
         _blob(blobs, hashes[i]),
         {},
       );
+    }
+  }
+  // The camera's view matrix and far plane come from the dump's
+  // BufferCamera (the camera fill is not built here).
+  if (_opt(args, 'camera') case final camHash?) {
+    final cam = _blob(blobs, camHash);
+    final cf = cam.buffer.asFloat32List(cam.offsetInBytes, cam.length ~/ 4);
+    final cm = index.members[0]!;
+    final at = cm['sViewMatrix']!.offset;
+    final viewMatrix = cf.sublist(at, at + 16).toList();
+    final far = cf[cm['sCameraFar']!.offset];
+    for (final spec in _opts(args, 'moment-blur')) {
+      final [hash, res, radius] = spec.split('@');
+      final block = buildS2BufferShadow(
+        S2ShadowView.momentBlur(
+          cameraView: viewMatrix,
+          cameraFar: far,
+          filterRadius: double.parse(radius),
+          resolution: int.parse(res),
+        ),
+        index.members[9]!,
+      );
+      bad += _compare('BufferShadow moment blur', block, _blob(blobs, hash), {
+        'sShadowMinDepth',
+        'sShadowMaxDepth',
+      });
+    }
+    // The cascade view's own inputs (the cascade camera, the scene bounds,
+    // softness, lambda, count, depth range, side) are read back from the
+    // dump: this checks the fill, not where those come from.
+    if (_opt(args, 'cascades') case final hash?) {
+      final exe = _blob(blobs, hash);
+      final ef = exe.buffer.asFloat32List(exe.offsetInBytes, exe.length ~/ 4);
+      final eu = exe.buffer.asUint32List(exe.offsetInBytes, exe.length ~/ 4);
+      final sm = index.members[9]!;
+      List<double> at(String n, int k) =>
+          ef.sublist(sm[n]!.offset, sm[n]!.offset + k).toList();
+      final block = buildS2BufferShadow(
+        S2ShadowView.cascades(
+          cameraView: viewMatrix,
+          cameraFar: far,
+          lightView: at('sShadowViewMatrix', 16),
+          sceneMin: at('sShadowSceneMin', 3),
+          sceneMax: at('sShadowSceneMax', 3),
+          softness: at('sShadowSoftness', 1)[0],
+          splitLambda: at('sShadowCascadeSplitLambda', 1)[0],
+          cascadeCount: at('sShadowCascadeCount', 1)[0].toInt(),
+          minDepth: at('sShadowMinDepth', 1)[0],
+          maxDepth: at('sShadowMaxDepth', 1)[0],
+          resolution: eu[sm['sShadowMapResolution']!.offset],
+        ),
+        sm,
+      );
+      bad += _compare('BufferShadow cascades (fill)', block, exe, {});
     }
   }
   exitCode = bad == 0 ? 0 : 1;
