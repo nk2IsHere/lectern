@@ -7,11 +7,44 @@ import 'dart:typed_data';
 /// CPU side be compared with the exe's own buffers without a GPU
 /// (formats/s2/frame.md).
 class S2FramePlan {
-  S2FramePlan(this.targets, this.passes);
+  S2FramePlan(this.targets, this.passes, {Map<String, S2BufferSpec>? buffers})
+    : buffers = buffers ?? {};
 
   /// Every render target the frame uses, by name.
   final Map<String, S2TargetSpec> targets;
   final List<S2PassPlan> passes;
+
+  /// GPU buffers the frame's passes write and read (the cascade and culling
+  /// computes' outputs, indirect arguments, skinned vertices), by name.
+  final Map<String, S2BufferSpec> buffers;
+}
+
+/// A GPU buffer of [size] bytes, filled with [initial] at the start of the
+/// frame when given (the exe uploads it from the CPU), else left as the
+/// last frame left it.
+class S2BufferSpec {
+  const S2BufferSpec(this.size, {this.initial});
+  final int size;
+  final Uint8List? initial;
+}
+
+/// A range of a frame buffer: as a texel buffer of [format], a raw or
+/// structured storage buffer (no format), an indirect argument block or a
+/// vertex stream.
+class S2BufferRef extends S2StorageRef {
+  const S2BufferRef(this.buffer, {this.offset = 0, this.size, this.format});
+  final String buffer;
+  final int offset;
+
+  /// Bytes from [offset]; null: to the buffer's end.
+  final int? size;
+  final String? format;
+}
+
+/// A texel buffer read from a frame buffer.
+class S2BufferTextureRef extends S2TextureRef {
+  const S2BufferTextureRef(this.ref);
+  final S2BufferRef ref;
 }
 
 /// A render target (or a compute pass's storage image): size, format (the exe's DXGI name without the
@@ -75,10 +108,19 @@ class S2RenderPassPlan extends S2PassPlan {
 
 /// A compute dispatch.
 class S2DispatchPlan extends S2PassPlan {
-  S2DispatchPlan(super.name, this.shader, this.groups, this.resources);
+  S2DispatchPlan(
+    super.name,
+    this.shader,
+    this.groups,
+    this.resources, {
+    this.indirect,
+  });
   final String shader;
   final List<int> groups;
   final S2Resources resources;
+
+  /// Group counts read on the GPU from three uints here (DispatchIndirect).
+  final S2BufferRef? indirect;
 }
 
 /// Where a texture or texel buffer a shader reads comes from.
@@ -240,9 +282,21 @@ class S2MeshGeometry extends S2Geometry {
     this.firstIndex,
     this.indexCount, {
     this.instances = 1,
+    this.indirect,
+    this.streams = const {},
   });
   final String mesh;
   final int ibuffer, firstIndex, indexCount, instances;
+
+  /// Index count, instance count, first index, base vertex and first
+  /// instance read on the GPU here (DrawIndexedInstancedIndirect); the
+  /// index range above still picks the bound index buffer's start.
+  final S2BufferRef? indirect;
+
+  /// Vertex inputs fed from frame buffers instead of the mesh, by input
+  /// register: the buffer range, its stride and the input's DXGI format
+  /// (the skinned positions a compute pass writes).
+  final Map<int, (S2BufferRef, int, String)> streams;
 }
 
 /// A draw of vertices given inline: one vertex buffer of [stride]-byte

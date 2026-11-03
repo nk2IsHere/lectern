@@ -6,6 +6,20 @@ import 'frame_plan.dart';
 /// buffers, constant texels) kept apart as blobs by name: a frame written
 /// for a check (ours, or one built from an oracle capture by
 /// the research tool replay_plan.py) reads back through [planFromJson].
+Map<String, Object?> _ref(S2BufferRef r) => {
+  'buffer': r.buffer,
+  'offset': r.offset,
+  'size': ?r.size,
+  'format': ?r.format,
+};
+
+S2BufferRef _refFrom(Map r) => S2BufferRef(
+  r['buffer'] as String,
+  offset: r['offset'] as int? ?? 0,
+  size: r['size'] as int?,
+  format: r['format'] as String?,
+);
+
 Map<String, Object?> planToJson(
   S2FramePlan p,
   String Function(Uint8List bytes) putBlob,
@@ -38,6 +52,7 @@ Map<String, Object?> planToJson(
             'format': format,
             'type': type,
           },
+          S2BufferTextureRef(:final ref) => {'ref': _ref(ref)},
         },
     },
     'storage': {
@@ -52,6 +67,7 @@ Map<String, Object?> planToJson(
             'mip': mip,
             'layer': layer,
           },
+          final S2BufferRef r => {'ref': _ref(r)},
         },
     },
     'samplers': {
@@ -78,6 +94,13 @@ Map<String, Object?> planToJson(
   };
   return {
     'format': 'mcsm.s2frame/1',
+    'buffers': {
+      for (final MapEntry(:key, :value) in p.buffers.entries)
+        key: {
+          'size': value.size,
+          if (value.initial case final i?) 'initial': putBlob(i),
+        },
+    },
     'targets': {
       for (final MapEntry(:key, :value) in p.targets.entries)
         key: {
@@ -213,6 +236,7 @@ S2FramePlan planFromJson(
               blob(b),
               type: value['type'] as String? ?? '2d',
             ),
+            {'ref': final Map r} => S2BufferTextureRef(_refFrom(r)),
             _ => throw FormatException('texture $key: $value'),
           },
       },
@@ -229,6 +253,7 @@ S2FramePlan planFromJson(
               mip: value['mip'] as int? ?? 0,
               layer: value['layer'] as int? ?? 0,
             ),
+            {'ref': final Map r} => _refFrom(r),
             _ => throw FormatException('storage $key: $value'),
           },
       },
@@ -285,6 +310,9 @@ S2FramePlan planFromJson(
           p['shader'] as String,
           (p['groups'] as List).cast<int>(),
           res(p['cs']),
+          indirect: p['indirect'] == null
+              ? null
+              : _refFrom(p['indirect'] as Map),
         ),
       );
       continue;
@@ -329,6 +357,18 @@ S2FramePlan planFromJson(
                         g['first'] as int,
                         g['count'] as int,
                         instances: g['instances'] as int? ?? 1,
+                        indirect: g['indirect'] == null
+                            ? null
+                            : _refFrom(g['indirect'] as Map),
+                        streams: {
+                          for (final MapEntry(:key, :value)
+                              in (g['streams'] as Map? ?? const {}).entries)
+                            int.parse(key as String): (
+                              _refFrom((value as List)[0] as Map),
+                              value[1] as int,
+                              value[2] as String,
+                            ),
+                        },
                       )
                     : S2ScreenGeometry(
                         g['vertices'] as int,
@@ -364,5 +404,18 @@ S2FramePlan planFromJson(
       ),
     );
   }
-  return S2FramePlan(targets, passes);
+  return S2FramePlan(
+    targets,
+    passes,
+    buffers: {
+      for (final MapEntry(:key, :value)
+          in (j['buffers'] as Map? ?? const {}).entries)
+        key as String: S2BufferSpec(
+          value['size'] as int,
+          initial: value['initial'] == null
+              ? null
+              : blob(value['initial'] as String),
+        ),
+    },
+  );
 }

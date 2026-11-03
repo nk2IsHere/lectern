@@ -126,7 +126,7 @@ class S2Assets {
   bool dropInput(String shaderId, String name) {
     if (!(droppedInputs[shaderId] ??= {}).add(name)) return false;
     for (final m in _meshes.values) {
-      m._layouts.remove(shaderId);
+      m._layouts.removeWhere((k, _) => k.startsWith('$shaderId|'));
     }
     return true;
   }
@@ -168,20 +168,28 @@ class S2GpuMesh {
 
   /// The layout feeding [shader]'s attributes from this mesh's streams, and
   /// the buffer each layout slot binds.
+  /// Inputs whose register is in [skip] come from elsewhere (a frame
+  /// buffer the runner binds after these slots).
   (gpu.VertexLayout, List<gpu.DeviceBuffer>) layoutFor(
     String shaderId,
-    S2Shader shader,
-  ) => _layouts[shaderId] ??= _layout(shader, _dropped[shaderId] ?? const {});
+    S2Shader shader, {
+    Set<int> skip = const {},
+  }) => _layouts['$shaderId|${skip.join(',')}'] ??= _layout(
+    shader,
+    _dropped[shaderId] ?? const {},
+    skip,
+  );
 
   (gpu.VertexLayout, List<gpu.DeviceBuffer>) _layout(
     S2Shader shader,
     Set<String> dropped,
+    Set<int> skip,
   ) {
     final perBuffer = <Object, List<gpu.VertexAttribute>>{};
     final strides = <Object, int>{};
     final buffers = <Object, gpu.DeviceBuffer>{};
     for (final a in shader.attributes) {
-      if (dropped.contains(a.name)) continue;
+      if (dropped.contains(a.name) || skip.contains(a.register)) continue;
       final m = streams.attribute(a.semantic, a.index);
       if (m == null) {
         throw StateError(
