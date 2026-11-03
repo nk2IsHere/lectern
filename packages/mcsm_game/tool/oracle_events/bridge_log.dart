@@ -7,27 +7,29 @@ import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
 class BridgeLog implements AudioSink {
   BridgeLog(this.log);
   final EventLog log;
-  final _paths = <int, String>{};
+
+  /// Each started instance's event path (a restored run takes the original's).
+  final paths = <int, String>{};
 
   @override
   void command(AudioCommand c, {double? at}) {
     final t = at ?? 0;
     switch (c) {
       case StartEvent(:final id, :final path):
-        _paths[id] = path;
+        paths[id] = path;
         _add(t, path, 'start');
       case StartSnapshot(:final id, :final path):
-        _paths[id] = path;
+        paths[id] = path;
         _add(t, path, 'start');
       case StopEvent(:final id):
-        _add(t, _paths[id] ?? '$id', 'stop');
+        _add(t, paths[id] ?? '$id', 'stop');
       // StopChannel lets a one-shot with less than 0.5 s left ring out,
       // with no FMOD stop (formats/telltale/sound-runtime.md): its own
       // state, which the comparison leaves out.
       case StopChannel(:final id):
-        _add(t, _paths[id] ?? '$id', 'stopchannel');
+        _add(t, paths[id] ?? '$id', 'stopchannel');
       case StopSnapshot(:final id):
-        _add(t, _paths[id] ?? '$id', 'stop');
+        _add(t, paths[id] ?? '$id', 'stop');
       default:
     }
   }

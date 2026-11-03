@@ -39,11 +39,13 @@ class StyleSystem {
   StyleSystem(this.s);
   final GameSession s;
 
+  /// S2's transitions follow S1's fields, only on S2.
   void snapWrite(SnapWriter w) {
     w
       ..list(persistent, w.boolean)
       ..boolean(manual)
       ..map(agents, w.ref, w.ref);
+    if (s.runtime.engine.minecraft2) w.list(transitions, w.ref);
   }
 
   void snapRead(SnapReader r) {
@@ -53,6 +55,9 @@ class StyleSystem {
     }
     manual = r.boolean();
     r.mapInto(agents, r.ref<GameAgent>, r.ref<AgentStyle>);
+    if (s.runtime.engine.minecraft2) {
+      r.listInto(transitions, r.ref<StyleTransition>);
+    }
   }
 
   final persistent = List<bool>.filled(5, false);
@@ -196,11 +201,14 @@ class _Status {
 }
 
 /// Adds the codec of a style slot's status to [reg].
-void registerStyleSnap(SnapRegistry reg) => reg.codec<_Status>(
-  'game.StyleStatus',
-  writeNew: (w, o) => o.snapWrite(w),
-  make: _Status.snapRead,
-);
+void registerStyleSnap(SnapRegistry reg) {
+  reg.codec<_Status>(
+    'game.StyleStatus',
+    writeNew: (w, o) => o.snapWrite(w),
+    make: _Status.snapRead,
+  );
+  registerStyleTransitionSnap(reg);
+}
 
 /// One agent's Style.
 class AgentStyle {

@@ -8,6 +8,7 @@
 import 'package:mcsm_chore/mcsm_chore.dart'
     show ChoreInst, Curve, ResourceBinding;
 import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet;
+import 'package:mcsm_snap/mcsm_snap.dart';
 
 import '../lua/objects.dart' show symbolOfLua;
 import '../scenes/scenes.dart';
@@ -46,28 +47,28 @@ double? s2TransitionTime(PropSet entry) =>
       _ => null,
     };
 
-/// One StyleIdleTransitionsRes binding of a playing chore on an agent.
+/// One StyleIdleTransitionsRes binding of a playing chore on an agent. Its
+/// curves are read from the binding at first use (a snapshot's restore makes
+/// it before the binding's agent instance is filled).
 class StyleTransition {
-  StyleTransition(this.agent, this.binding, this.idles) {
-    final floats = [
-      for (final c in binding.resource.controls.values)
-        if (c.floats != null) c.floats!,
-    ];
-    incoming = floats.isNotEmpty ? floats[0] : null;
-    outgoing = floats.length > 1 ? floats[1] : null;
-    names = binding.resource.controls.values
-        .where((c) => c.type == 'String')
-        .firstOrNull
-        ?.values;
-  }
+  StyleTransition(this.agent, this.binding);
 
   final GameAgent agent;
   final ResourceBinding binding;
-  late final Curve<double>? incoming, outgoing;
-  late final Curve<Object?>? names;
+
+  late final List<Curve<double>> _floats = [
+    for (final c in binding.resource.controls.values)
+      if (c.floats != null) c.floats!,
+  ];
+  late final Curve<double>? incoming = _floats.isNotEmpty ? _floats[0] : null;
+  late final Curve<double>? outgoing = _floats.length > 1 ? _floats[1] : null;
+  late final Curve<Object?>? names = binding.resource.controls.values
+      .where((c) => c.type == 'String')
+      .firstOrNull
+      ?.values;
 
   /// The agent's "Style Idle" track in the same chore, if any.
-  final Curve<Object?>? idles;
+  late final Curve<Object?>? idles = _idlesOf(binding);
 
   /// The idle a transition starting now goes to: the value of the agent's
   /// next "Style Idle" key, whatever the transition's own name says (the
@@ -98,6 +99,43 @@ class StyleTransition {
   bool get dead => binding.controller.finished;
 }
 
+/// The agent's "Style Idle" track among [b]'s agent instance's bindings.
+Curve<Object?>? _idlesOf(ResourceBinding b) {
+  Curve<Object?>? idles;
+  for (final x in b.agentInst.bindings) {
+    final c = x.resource.controls['Style Idle'];
+    if (c != null && c.type == 'String') idles = c.values;
+  }
+  return idles;
+}
+
+/// Adds the codec of a playing transition to [reg]: its agent and binding
+/// make it (the curves come from the binding), then what it acted on.
+void registerStyleTransitionSnap(SnapRegistry reg) =>
+    reg.codec<StyleTransition>(
+      'game.StyleTransition',
+      writeNew: (w, o) {
+        w
+          ..ref(o.agent)
+          ..ref(o.binding);
+      },
+      make: (r) {
+        final a = r.ref<GameAgent>();
+        final b = r.ref<ResourceBinding>();
+        return StyleTransition(a, b);
+      },
+      write: (w, o) {
+        w
+          ..strOrNull(o.acted)
+          ..ref(o.fading);
+      },
+      read: (r, o) {
+        o
+          ..acted = r.strOrNull()
+          ..fading = r.ref<Object?>();
+      },
+    );
+
 /// The StyleIdleTransitionsRes bindings of [inst]'s agents with a Style.
 Iterable<StyleTransition> styleTransitionsOf(
   GameSession s,
@@ -107,14 +145,9 @@ Iterable<StyleTransition> styleTransitionsOf(
   for (final ai in inst.agents) {
     final a = s.scenes.findAgent(ai.sceneAgent);
     if (a == null || !styled(a)) continue;
-    Curve<Object?>? idles;
-    for (final b in ai.bindings) {
-      final c = b.resource.controls['Style Idle'];
-      if (c != null && c.type == 'String') idles = c.values;
-    }
     for (final b in ai.bindings) {
       if (b.resource.typeCrc == styleIdleTransitionsType) {
-        yield StyleTransition(a, b, idles);
+        yield StyleTransition(a, b);
       }
     }
   }
