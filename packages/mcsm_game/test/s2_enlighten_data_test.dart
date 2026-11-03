@@ -11,9 +11,9 @@ import 'package:mcsm_snap/mcsm_snap.dart';
 import 'package:test/test.dart';
 
 /// Rival Town from its debug start with S2's Enlighten update, against the
-/// S2 oracle's dump sessions (research/2026-11-02/s2h2/oracle/session1.sh:
-/// the scene active, 150 frames, then runs A–D, each a Lua call between
-/// frames followed by its frames). Each light toggled from Lua at frame k
+/// S2 oracle's dump sessions (the scene active, 150 frames, then runs A–D,
+/// each a Lua call between frames followed by its frames; the stage tests'
+/// dumps, formats/s2/enlighten.md "The per-frame maths"). Each light toggled from Lua at frame k
 /// must give the oracle's gathered lights and output textures for the
 /// following frames, within the stage tests' tolerance (formats/s2/
 /// enlighten.md "Acceptance in plain float maths"). The material buffers
