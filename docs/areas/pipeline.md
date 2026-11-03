@@ -10,9 +10,10 @@ Its main product is a **slice**: one scene's or one whole episode's closure of c
 
 - `packages/telltale` — pure-Dart reader: `.ttarch2` archives, Telltale Blowfish, Lua decode and 5.2 loader, resource descriptors, `GameVfs`, meta files (MSV5/MSV6) with the generated type registries (`lib/src/meta/types/generated/`) and the custom codecs per family (`lib/src/meta/codecs_*.dart`), a lossless value tree and byte-exact writer.
 - `packages/fmod_bank` — pure-Dart FMOD Studio bank model (FSB5, the event model, strings bank), rebuilt byte-exact.
-- `packages/mcsm_convert` — converters (textures to PNG, meshes and rigs to glTF, animations to glTF clips, fonts, particles, dialogs to flow) and the slice walk (`lib/src/slice/slice_walk.dart`, `slice_graph.dart`, `slice_names.dart`).
-- `tools/mcsm` — the `mcsm` CLI: `info`, `ls`, `cat`, `extract`, `verify`, `catalog`, `json`, `convert`, `slice`; the slice job is `lib/src/slice_job.dart` with `slice_input.dart`, `slice_lua_files.dart`, `slice_episode.dart`, `lua_names.dart`.
-- `tools/mcsm/lib/src/slice_season.dart` — `SliceSeason`, the tables the slicer takes from a season's Lua rather than its data.
+- `packages/mcsm_convert` — converters (textures to PNG, meshes and rigs to glTF, animations to glTF clips, fonts, particles, dialogs to flow) and the slice walk in `lib/src/slice/`: `SliceWalk` (`slice_walk.dart`) runs a `_Walk`, whose phases are the parts `walk_closure.dart` (the file closure, handles, the graph), `walk_scenes.dart` (agents, dialog scenes), `walk_binds.dart` (binding, chore processing), `walk_lua.dart` (prop callbacks, bulk idles, Lua-picked agents), `walk_props.dart` (chore roots, agent props, style guides) and `walk_agents.dart`; plus `slice_graph.dart`, `slice_names.dart` and `slice_scene.dart`.
+- `tools/mcsm` — the `mcsm` CLI: `info`, `ls`, `cat`, `extract`, `verify`, `catalog`, `json`, `convert`, `slice`; commands in `lib/src/commands/`, the convert and JSON jobs in `lib/src/convert/`, the slicer in `lib/src/slice/`.
+- `tools/mcsm/lib/src/slice/slice_job.dart` — `runSlice` runs a `SliceRun`: the mount and the Lua-named roots, the walk, then one phase per part (`slice_textures`, `slice_rigs`, `slice_clips`, `slice_audio_out`, `slice_records`, `slice_manifest`, `slice_fscene_out`), with `slice_input.dart`, `slice_lua_files.dart`, `slice_episode.dart` and `lua_names.dart` beside it.
+- `tools/mcsm/lib/src/slice/slice_season.dart` — `SliceSeason`, the tables the slicer takes from a season's Lua rather than its data.
 - `packages/mcsm_paths` — `mcsmData()`, `mcsmPath(...)`, `convertedDir`, `convertedSlicesDir`, `convertedSlice(name, season:)`.
 
 ## How it works
@@ -66,5 +67,4 @@ Its main product is a **slice**: one scene's or one whole episode's closure of c
 ## Open items
 
 - S2 readers: T3Texture v9 (cubes, volumes, lightmap arrays), D3DMesh v45/T3MeshData, CompressedSkeletonPoseKeys2, T3MaterialData; the two new dialog node kinds.
-- `SliceWalk.walk` and `runSlice` are still single long functions; the restructure splits them.
 - Clip gaps that are true data absences (agents a chore names that its scene lacks) stay listed in `audit.json`.

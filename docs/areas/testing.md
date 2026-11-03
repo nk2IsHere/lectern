@@ -9,7 +9,7 @@ CI is paused, so the local gate on macOS is the only automatic check.
 
 - Package tests: `dart test` (pure Dart) or `flutter test` (Flutter packages and the player) in each package; tags `gamedata` (needs `MCSM_S1`/`MCSM_S2`), `slicedata` (needs live slices, `$MCSM_EP10<n>_SLICE`), `oracle` (needs the reference Lua build).
 - `apps/mcsm_player/tool/d1_check.sh` — the D1 reference: `make <dir> [<player>] [<source tree>]` and `compare <ref> <new>`.
-- `packages/mcsm_game/tool/` — `route_check.dart`, `route_bench.dart`, `route_audio.dart`, `corpus.dart` (+ `corpus.json`, `corpus_ws.sh`), `episode_check.dart` (+ `episode_check_hints.json`), `episode_probe.dart`, `cut_probe.dart`, `snap_check.dart`.
+- `packages/mcsm_game/tool/` — `route_check.dart`, `route_bench.dart`, `route_audio.dart`, `corpus.dart` (+ `corpus.json`, `corpus_ws.sh`; libraries in `tool/corpus/`: fingerprint, compare, replay, diff, runner, check, chunks, io), `episode_check.dart` (+ `episode_check_hints.json`; `EpisodeCheck` and one part per step in `tool/episode_check/`), `episode_probe.dart` (`ProbeRun` and its frame phases in `tool/episode_probe/`), `cut_probe.dart`, `snap_check.dart`; every tool prints its usage with `--help`.
 - `tools/lint/` (package `mcsm_lint`) — the repository's own checks: `privacy_check.dart`, `check_links.dart`, `docs_index.dart`, `code_shape.dart`, `same_code.dart`, `analyze.dart`; shared analysis options in `tools/lint/analysis/`; the ratchet baselines `baseline.json` and `analyze_baseline.json`.
 - The gate scripts are the coordinator's: `land-gate.sh` and `land-gate-corpus.sh` run from the coordinator's directory under `data/work/`, with versioned copies in the private repo (`private/gate/`) that will replace them.
 
@@ -36,11 +36,15 @@ CI is paused, so the local gate on macOS is the only automatic check.
 - `corpus.dart` replays 32 runs and diffs them frame by frame against `main`'s baseline: new games per episode and choice set (`ep101-A` … `ep108-B`, episode_probe routes recorded with `--record`), scripted routes and play-test routes with their stores; data lives in `$MCSM_DATA/corpus/`.
 - The fingerprint holds the shown 3D scene, its camera, each shown agent's placement, pose hashes, runtime and dialog events and the audio bridge's discrete commands; cameras compare within 1 mm and 0.05°, agents within 5 mm and 0.2°, poses and events exactly.
 - A check reports each run's first divergence per channel and stops 15 game s after it (`--full` plays on); judge "later" lines only after full replays of both sides.
-- `--gate` is an 18-run set (about 30 min on the workstation at 16 jobs, about 24 min on the Mac at 4); the whole corpus takes about 100 min; Mac and Linux fingerprints match.
+- `--gate` is an 18-run set (about 30 min on the workstation at 16 jobs, about 24 min on the Mac at 4); Mac and Linux fingerprints match.
+- A check is chunked: `baseline` (or `snapshots`, for a baseline made without them) writes each run's snapshots every 15000 route frames to `baseline/snaps/<id>/`, with each stretch's cost as one replay alone would take it; `check` cuts the runs there into chunks of at most `--chunk` seconds (600) with every job running and replays all chunks in one pool, longest first, each from its snapshot, comparing from that frame to the next chunk's start.
+- A chunk that diverges plays on as a whole run would and a run reports as a whole run would; a run whose snapshots this build can't read (a new snapshot format) replays whole; `--chunk=0` replays whole runs.
+- The whole corpus takes about 53 min on the workstation at 16 jobs chunked (113 replays, the longest 12 min), bounded by the total over the jobs; unchunked it took about 84 min, bounded by the 594k-frame play route; a baseline or `snapshots` (full replays) takes about as long as an unchunked check.
+- A chunked check compares the same per-frame data, but starts each chunk from the baseline's state: a change whose effect stays hidden from the fingerprint until after a chunk boundary is not seen; `--chunk=0` checks whole runs.
 - Run it before handing in anything that touches the game: `packages/mcsm_game/tool/corpus_ws.sh check <worktree> --gate` (or `dart run tool/corpus.dart check --gate --jobs=4` locally under the heavy lock).
 - Intended divergences go in the coordinator's expected note, one line per run: `<id or glob> [<channels>] # <commit>: why`; the corpus gate fails on unlisted ones.
 - The coordinator re-baselines after a landing's divergences are accepted, after a reslice, and after a change to episode_probe's driver (then the new-game routes are re-recorded).
-- `corpus.dart diff <a.fp.gz> <b.fp.gz> --all|--at=<frame>` lists every differing stretch; a divergence reproduces in the player with the run's route from `$MCSM_DATA/corpus/runs/<id>/`.
+- `corpus.dart diff <a.fp.gz> <b.fp.gz> --all|--at=<frame>` lists every differing stretch (`--from=<frame>` for a chunk's fingerprint, which starts at its snapshot); a divergence reproduces in the player with the run's route from `$MCSM_DATA/corpus/runs/<id>/`.
 
 ### The episode check
 
@@ -81,6 +85,5 @@ CI is paused, so the local gate on macOS is the only automatic check.
 - CI (macOS, Linux, Windows builds, cross-arch checksums, Miri) is paused; re-enable it only on the owner's word.
 - New-game corpus routes stop where the driver loops (Ep101 Wilderness, Ep103 TheEndMansionLab, Ep104 FarlandsMaze).
 - The player doesn't replay a probe route's `probe` lines yet.
-- Snapshot sharding to bring the long corpus runs down.
 - The code-check baselines go down with the restructure's code phases: one formatting commit (`analyze.dart --apply-format`, proven layout by same_code), `dart fix --apply` per package for the fixable lints, then splits and comment cleanup per package group; exe addresses fail outright once phase 5 has cleaned them.
 - `tools/gpu_smoke` doesn't analyse against the stock engine's `flutter_gpu` (49 type errors) and lacks `flutter_lints`; the gate leaves it and `apps/render_proof` out (not in the mirror).
