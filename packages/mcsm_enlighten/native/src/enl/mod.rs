@@ -354,3 +354,21 @@ impl EnlightenData {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Aligned;
+
+    // The one unsafe view of the loader: the bytes come back as given, 16-byte
+    // aligned, for every length around a word boundary.
+    #[test]
+    fn aligned_bytes_round_trip() {
+        for n in [0usize, 1, 15, 16, 17, 33] {
+            let src: Vec<u8> = (0..n as u8).collect();
+            let a = Aligned::new(&src);
+            assert_eq!(a.bytes(), &src[..]);
+            assert_eq!(a.len(), n);
+            assert_eq!(a.bytes().as_ptr() as usize % 16, 0);
+        }
+    }
+}

@@ -86,7 +86,10 @@ pub fn sat_u8x4(i: i32x4) -> [u8; 4] {
 mod tests {
     use super::*;
 
+    // Safe SIMD maths, no unsafe of ours to check; Miri can't run the
+    // vector rounding intrinsic it uses on every target.
     #[test]
+    #[cfg_attr(miri, ignore)]
     fn lanes_match_scalars() {
         let xs = [
             0.0,

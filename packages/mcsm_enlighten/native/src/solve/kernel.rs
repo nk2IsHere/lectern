@@ -178,7 +178,10 @@ pub(super) fn rows4_dot(nib: [&[u8]; 4], soa: &[f32x4]) -> [Sums; 4] {
 mod tests {
     use super::*;
 
+    // Safe SIMD maths, no unsafe of ours to check; Miri can't run the
+    // vector rounding intrinsic it uses on every target.
     #[test]
+    #[cfg_attr(miri, ignore)]
     fn rgbm4_matches_rgbm() {
         let mut seed = 0x1234_5678u32;
         let mut next = || {
