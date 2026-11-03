@@ -162,8 +162,7 @@ void main() {
   );
 
   test('mesh extras carry the stored mBoundingBox and every bone-palette '
-      'entry\'s bone, sphere and vertex count (the shadow caster bounds, '
-      'research/2026-10-10/sp3e3/REPORT-caster-bounds.md Q1)', () {
+      'entry\'s bone, sphere and vertex count (the shadow caster bounds)', () {
     final m = MeshS1.fromMeta(
       meshFile(
         positions: [0, 0, 0, 1, 0, 0, 0, 1, 0],
@@ -344,7 +343,7 @@ void main() {
     },
   );
 
-  group('outline hulls (research/2026-10-11/sp3g/REPORT-outline.txt §4.1)', () {
+  group('outline hulls', () {
     MeshS1 quad(
       List<int> flags, {
       bool toon = true,

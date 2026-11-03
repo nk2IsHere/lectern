@@ -71,7 +71,7 @@ void main() {
     );
   });
 
-  test('Lua-built families: a long constant plus a short suffix (SP4f: '
+  test('Lua-built families: a long constant plus a short suffix ('
       '"ui_action_promptShowKeyboard" .. dir)', () {
     final files = [
       'ui_action_promptShowKeyboardUp.chore',
