@@ -233,9 +233,11 @@ class IsolateSim implements SimClient {
   Future<void> close() async {
     _closing = true;
     if (_failed == null) {
-      await _call<Object?>(
-        'close',
-      ).timeout(const Duration(seconds: 5), onTimeout: () => null);
+      // A crash heard while the close is out fails it; the sim is gone
+      // either way, and the player's teardown doesn't await the close.
+      await _call<Object?>('close')
+          .timeout(const Duration(seconds: 5), onTimeout: () => null)
+          .catchError((Object _) => null);
     }
     _isolate.kill();
     for (final p in _replies) {

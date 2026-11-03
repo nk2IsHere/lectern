@@ -178,4 +178,26 @@ void main() {
       timeout: const Timeout(Duration(minutes: 2)),
     );
   }
+
+  // A crash that lands while the close request is out fails that request:
+  // the close still ends quietly (the player's teardown doesn't await it).
+  test(
+    'a sim that crashes as it is closed still closes',
+    () async {
+      final a = PlayerArgs.parse([
+        '--slice=$_slice',
+        '--audio=off',
+        '--saves=off',
+        '--seed=1',
+      ]);
+      final sim = await IsolateSim.spawn(a, log: (_) {});
+      sim.debugCrash();
+      // Blocks this isolate while the sim dies, so its error is queued but
+      // not yet heard when the close goes out.
+      sleep(const Duration(milliseconds: 500));
+      await expectLater(sim.close(), completes);
+    },
+    skip: skip,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
 }

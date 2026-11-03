@@ -53,7 +53,13 @@ extension _SessionStep on Session {
     }
     final wait = Stopwatch()..start();
     final painted = UiWork.paintMicros;
-    final f = await (_next ?? sim.frame(dt, drawRequest, trace: traceDraw));
+    // Taken before the wait: a failed frame is this step's to show, once.
+    // Left in _next, a later drain (close, fast-forward) would await it
+    // again, maybe from another error zone (a test's teardown), where Dart
+    // reports it as uncaught and the await never ends.
+    final next = _next;
+    _next = null;
+    final f = await (next ?? sim.frame(dt, drawRequest, trace: traceDraw));
     // The UI isolate waited this long for the sim (idle, not its work); a
     // Flutter frame painted meanwhile is its own sections, not the wait.
     awaitedMs = wait.elapsedMicroseconds / 1000;
@@ -61,7 +67,6 @@ extension _SessionStep on Session {
       'sim.wait',
       awaitedMs - (UiWork.paintMicros - painted) / 1000,
     );
-    _next = null;
     _dt = f.dt;
     final applySw = Stopwatch()..start();
     view.apply(f.core);
