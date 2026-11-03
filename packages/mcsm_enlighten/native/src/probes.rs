@@ -126,33 +126,52 @@ fn solve_segment(
     let row_nib = s.ne.div_ceil(2);
     res.clear();
     // Entries past E gather zero, so their products add nothing; the
-    // kernel still runs whole chunks of 16, in its order.
+    // kernel still runs whole chunks of 16, in its order. Probes are solved
+    // four at a time, each with its own accumulators in the exe's order,
+    // so the adds of different probes overlap.
     let nib_sq: [f32x4; 16] = std::array::from_fn(|n| f32x4::splat((n * n) as f32));
-    for p in 0..s.np {
-        let (mut a0, mut a1, mut a2) = (f32x4::ZERO, f32x4::ZERO, f32x4::ZERO);
-        let nrow = &g[s.nib + p * row_nib..s.nib + (p + 1) * row_nib];
-        let drow = &g[s.dirb + p * s.ne..s.dirb + (p + 1) * s.ne];
-        for c in (0..s.ne).step_by(16) {
-            for &q in &ORDER {
-                let ee = c + q;
-                if ee >= s.ne {
-                    continue;
-                }
-                let byte = nrow[ee / 2];
+    let mut p = 0;
+    while p < s.np {
+        let n = (s.np - p).min(4);
+        let mut acc = [[f32x4::ZERO; 3]; 4];
+        let rows: [(usize, usize); 4] = std::array::from_fn(|k| {
+            let q = p + k.min(n - 1);
+            (s.nib + q * row_nib, s.dirb + q * s.ne)
+        });
+        let full = s.ne / 16 * 16;
+        let entry = |ee: usize, acc: &mut [[f32x4; 3]; 4]| {
+            let v = gather[ee];
+            let (v0, v1, v2) = (f32x4::splat(v[0]), f32x4::splat(v[1]), f32x4::splat(v[2]));
+            for (k, a) in acc.iter_mut().enumerate().take(n) {
+                let byte = g[rows[k].0 + ee / 2];
                 let nib = if ee % 2 == 0 { byte & 15 } else { byte >> 4 } as usize;
-                let x = nib_sq[nib] * f32x4::from(sh.0[drow[ee] as usize]);
-                let v = gather[ee];
-                a0 += f32x4::splat(v[0]) * x;
-                a1 += x * f32x4::splat(v[1]);
-                a2 += f32x4::splat(v[2]) * x;
+                let x = nib_sq[nib] * f32x4::from(sh.0[g[rows[k].1 + ee] as usize]);
+                a[0] += v0 * x;
+                a[1] += x * v1;
+                a[2] += v2 * x;
+            }
+        };
+        for c in (0..full).step_by(16) {
+            for &q in &ORDER {
+                entry(c + q, &mut acc);
             }
         }
-        let (r0, r1, r2) = (a0.to_array(), a1.to_array(), a2.to_array());
-        res.push(std::array::from_fn(|i| match i / 4 {
-            0 => r0[i % 4],
-            1 => r1[i % 4],
-            _ => r2[i % 4],
-        }));
+        if full < s.ne {
+            for &q in &ORDER {
+                if full + q < s.ne {
+                    entry(full + q, &mut acc);
+                }
+            }
+        }
+        for a in acc.iter().take(n) {
+            let (r0, r1, r2) = (a[0].to_array(), a[1].to_array(), a[2].to_array());
+            res.push(std::array::from_fn(|i| match i / 4 {
+                0 => r0[i % 4],
+                1 => r1[i % 4],
+                _ => r2[i % 4],
+            }));
+        }
+        p += n;
     }
 }
 
