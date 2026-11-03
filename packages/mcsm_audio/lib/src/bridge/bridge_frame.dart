@@ -10,6 +10,44 @@ class _SoundFrame implements AudioSink {
   /// The commands held for the next frame, in order.
   final held = <AudioCommand>[];
 
+  /// The event emitters waiting for their play list's turn, in request order
+  /// (formats/s2/sound-frame.md, "The module play lists").
+  final emitters = <_Emitter>[];
+
+  /// The event emitters whose agents exist (their scenes are open).
+  final live = <_Emitter>{};
+
+  /// Music channels in the first of their two fresh frames.
+  final freshMusic = <_Music>{};
+
+  /// The waiting emitters whose request is a play (level 2 or 3).
+  final plays = <_Emitter>{};
+
+  /// A request keeps an emitter's place in the list (the exe raises the
+  /// level of one already waiting).
+  void request(_Emitter e, {bool play = false}) {
+    if (!emitters.contains(e)) emitters.add(e);
+    if (play) plays.add(e);
+  }
+
+  /// [e]'s agent exists ([isLive]): a new one asks for its setup.
+  void setUp(_Emitter e, bool isLive) {
+    if (!isLive) {
+      live.remove(e);
+    } else if (live.add(e)) {
+      request(e, play: true);
+    }
+  }
+
+  /// The play list's pass: the first waiting emitter's turn, one per frame.
+  /// The exe's pass also waits while banks load, which the port's banks
+  /// never do.
+  void emitterTurn(AudioBridge b, double now) {
+    if (emitters.isEmpty) return;
+    final e = emitters.removeAt(0);
+    b._emitterTurn(e, plays.remove(e), now);
+  }
+
   @override
   void command(AudioCommand c, {double? at}) => held.add(c);
 
@@ -23,9 +61,22 @@ class _SoundFrame implements AudioSink {
     }
   }
 
-  void snapWrite(SnapWriter w) => w.list(held, (c) => _writeCommand(w, c));
+  void snapWrite(SnapWriter w, List<_Emitter> all, List<_Music> music) {
+    w
+      ..iter(freshMusic, (m) => w.uint(music.indexOf(m)))
+      ..list(held, (c) => _writeCommand(w, c))
+      ..list(emitters, (e) => w.uint(all.indexOf(e)))
+      ..iter(live, (e) => w.uint(all.indexOf(e)))
+      ..iter(plays, (e) => w.uint(all.indexOf(e)));
+  }
 
-  void snapRead(SnapReader r) => r.listInto(held, () => _readCommand(r));
+  void snapRead(SnapReader r, List<_Emitter> all, List<_Music> music) {
+    r.setInto(freshMusic, () => music[r.uint()]);
+    r.listInto(held, () => _readCommand(r));
+    r.listInto(emitters, () => all[r.uint()]);
+    r.setInto(live, () => all[r.uint()]);
+    r.setInto(plays, () => all[r.uint()]);
+  }
 }
 
 void _writeCommand(SnapWriter w, AudioCommand c) {

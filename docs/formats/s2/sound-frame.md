@@ -21,7 +21,13 @@ S1's sound rules are in [sound-runtime](../telltale/sound-runtime.md); the port'
 - Each sound module instance (an event emitter, and two other module kinds with lists of their own) has a request level (+0x20: 3 set up and play, 2 play, 1 update the volume) and sits in its kind's list (head 0x1411372e0, tail 0x1411372e8, count 0x1411372d8 for the event emitters) while a request is pending; a request raises the level and appends the instance when it had none (0x14060d680). [EXE2 0x14060d680, 0x14060d090]
 - The sound frame's pass over a list (0x1405685d0) handles the first instance whose turn it is, plays its event through the sound system's play (0x14023c500) and unlinks it; unlinking clears its next pointer, so the pass ends there: one request per list per frame. [EXE2 0x1405687b9, 0x140568915, 0x14056898a]
 - The pass skips every instance while the sound system's bank flags say banks are loading (+0x2b4 set, +0x2b5 clear: 0x14023d4a0); the bank map pass clears +0x2b5 when it asks for banks, and the scheduler sets it when its load lists are empty again. [EXE2 0x14023d4a0, 0x14055fd39, 0x14055e93a]
-- In the treasure room's debug start the audio scene's emitters start one per frame in the scene's agent order, from the third frame after the intro chore's start: `audioScene_eventEmitterAmbience` (`amb_TreasureRoom`), then the nine `audio_mixEvent_*` (MUS, AMBext, AMBint, Walla, SFX, Langs, LANGSalt, LANGSalt2, NV), each with its play request in the sound frame of its start. [ORACLE2 ep201 Treasure Room Intro]
+- Every emitter asks for its setup and play (level 3) when its agent is set up (0x14060caa0 → 0x14060d090), whether its Play is set or not, so the list holds the open scenes' emitters in their setup order; one whose turn comes without Play set plays nothing but uses the turn. [EXE2 0x14060caa0, 0x14060cb41]
+- In the treasure room's debug start the list's turns go, one per frame from the intro chore's first frame: `audio_eventEmitter01`–`03` (no Play), then the audio scene's `audioScene_eventEmitterAmbience` (`amb_TreasureRoom`, whose Event Name the intro chore has set by then) and the nine `audio_mixEvent_*` (MUS, AMBext, AMBint, Walla, SFX, Langs, LANGSalt, LANGSalt2, NV), each played in the sound frame of its start; the banks were loaded by then, so the bank flags held nothing back. [ORACLE2 ep201 Treasure Room Intro]
+
+## Values [ORACLE2 ep201 Treasure Room Intro]
+
+- Each emitter instance gets its volume and every float of its agent named as one of the event's parameters before its start; the mix events' `Snap Volume` is one of them (an agent float, not the module's Volume, which stays the instance's volume, 1).
+- From the intro chore's start to 9 s after the choice the volumes and parameters the bridge sends equal the exe's to within 1e-4 relative on the same frames (`research/2026-11-03/s2c3/compare_values.py`).
 
 ## Footsteps [EXE2 0x1405d7b10, 0x1405d7bc0] [ORACLE2 ep201 Treasure Room Intro]
 
@@ -37,7 +43,7 @@ S1's sound rules are in [sound-runtime](../telltale/sound-runtime.md); the port'
 | Music, emitters' volumes and parameters, and other module properties a chore writes | frame N's chore values | frame N + 1 |
 | Lua's plays (`SoundPlayEventByName`, `SoundPlayEventByGuid`), sounds of chores Lua plays | frame N's scripts | frame N + 1 |
 | Footsteps | frame N's Periodics, from frame N − 1's pose | frame N + 1 |
-| Event emitters' plays | their list's turn | one per frame, after the scene's banks |
+| Event emitters' plays | their agent's setup | their list's turn, one per frame |
 | A music fade-out's end | the controller reaching 0 in frame N | its end flag in frame N + 1, the stop then |
 
 - All rows are [EXE2] in structure (the frame and sound frame order above) and [ORACLE2 ep201 Treasure Room Intro] in their frames.

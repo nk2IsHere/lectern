@@ -16,7 +16,7 @@ the button agent) and --after seconds more.
 
 dart run tool/debug_run.dart <slice> --script=<Script> --out=<dir>
     [--command=<Lua>] [--choose=<n>] [--after=<s>] [--max=<s>]
-    [--seed=<n>]
+    [--seed=<n>] [--values]
 
 Writes <out>/events.jsonl (the runtime log, then the bridge's event starts
 and stops as `sound` lines with `bridge: true`), <out>/route.jsonl (the run
@@ -24,7 +24,8 @@ as a route: route_check, route_bench and route_audio replay it) and
 <out>/log.txt (the session log).
 --choose: the button index (1-based, ui_dialog_mouse<n>); --after: seconds
 after the click (default 15); --max: give up after this many seconds
-(default 120); --seed: the time() seed (default fixedTimeSeed).
+(default 120); --seed: the time() seed (default fixedTimeSeed); --values:
+the bridge's volumes, parameters and 3D values too (`sound_value` lines).
 ''';
 
 String? _opt(List<String> args, String name) {
@@ -75,7 +76,7 @@ void main(List<String> args) {
   final bridge = AudioBridge(
     g.runtime,
     audio.banks,
-    BridgeLog(g.runtime.log),
+    BridgeLog(g.runtime.log, values: args.contains('--values')),
     symbols: audio.symbols,
     log: (m) => logOut.writeln('${g.runtime.time.toStringAsFixed(3)} $m'),
     agentLive: (a) => g.scenes.findAgent(a)?.alive ?? false,

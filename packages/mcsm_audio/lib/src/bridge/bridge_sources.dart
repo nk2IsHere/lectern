@@ -17,6 +17,9 @@ extension _BridgeSources on AudioBridge {
     final looping = e.snapshot || _bool(e.agent, '${pre}Event is Looping');
     final volume =
         _float(e.agent, e.snapshot ? '${pre}Intensity' : '${pre}Volume') ?? 1;
+    // Minecraft2.exe asks for every emitter's setup and play as its agent
+    // is set up, Play or not, so it takes its turn in the play list there.
+    if (rt.engine.minecraft2 && !e.snapshot) _frame.setUp(e, _live(e.agent));
     final dirty3 = e.first || sym != e.name;
     final dirty2 = dirty3 || play != e.play || looping != e.looping;
     e
@@ -27,26 +30,12 @@ extension _BridgeSources on AudioBridge {
     if (dirty3) _stopEmitter(e, now);
     if (dirty2) {
       if (looping || !play) _stopEmitter(e, now);
-      if (play) {
-        final path = _eventPath(name);
-        if (AudioBridge._eventSym(name) == null) {
-          problem(
-            '${e.agent}: ${e.snapshot ? 'Active' : 'Play'} with no event',
-          );
-        }
-        final def = path == null ? null : _events[path];
-        if (path != null && def == null) problem('no event $path');
-        if (def != null) {
-          final ch = _Channel(_id(), def, snapshot: def.kind == 'snapshot');
-          sink.command(
-            ch.snapshot
-                ? StartSnapshot(ch.id, path!)
-                : StartEvent(ch.id, path!),
-            at: now,
-          );
-          e.instances.add(ch);
-          if (e.paused && !ch.snapshot) _setPaused(ch, true, now);
-        }
+      // Minecraft2.exe plays an event emitter when its turn in the play list
+      // comes ([_SoundFrame.emitterTurn]).
+      if (play && !e.snapshot && rt.engine.minecraft2) {
+        _frame.request(e, play: true);
+      } else if (play) {
+        _startEmitter(e, name, now);
       }
     }
     // The instance controller is bound to the agent's scene: its channels
@@ -59,6 +48,68 @@ extension _BridgeSources on AudioBridge {
         if (!ch.snapshot) _setPaused(ch, paused, now);
       }
     }
+    if (rt.engine.minecraft2 && !e.snapshot) {
+      // A changed volume or parameter is a request too: its values go out
+      // at its turn (formats/s2/sound-frame.md, "The module play lists").
+      if (_emitterChanged(e, volume)) _frame.request(e);
+      for (final ch in e.instances) {
+        _spatial(ch, _ids[e.agent]?.$1 ?? e.agent, now);
+      }
+    } else {
+      _emitterValues(e, volume, now);
+    }
+  }
+
+  /// Whether [e]'s instances would take a new volume or parameter value.
+  bool _emitterChanged(_Emitter e, double volume) {
+    final vol = volume < 0.01 ? 0.0 : volume;
+    for (final ch in e.instances) {
+      if (ch.volume == null || (ch.volume! - vol).abs() > 1e-6) return true;
+      if (_agentParams(ch, e.agent, _emitterKeys, 0, dry: true)) return true;
+    }
+    return false;
+  }
+
+  static const _emitterKeys = {'volume', 'min distance', 'max distance'};
+
+  /// Plays [e]'s event [name] as a new instance.
+  void _startEmitter(_Emitter e, Object? name, double now) {
+    final path = _eventPath(name);
+    if (AudioBridge._eventSym(name) == null) {
+      problem('${e.agent}: ${e.snapshot ? 'Active' : 'Play'} with no event');
+    }
+    final def = path == null ? null : _events[path];
+    if (path != null && def == null) problem('no event $path');
+    if (def == null) return;
+    final ch = _Channel(_id(), def, snapshot: def.kind == 'snapshot');
+    sink.command(
+      ch.snapshot ? StartSnapshot(ch.id, path!) : StartEvent(ch.id, path!),
+      at: now,
+    );
+    e.instances.add(ch);
+    if (e.paused && !ch.snapshot) _setPaused(ch, true, now);
+  }
+
+  /// S2: the play list's turn for [e]: a play asked for starts its event as
+  /// it stands now; then its volume and parameters go out, as the exe's play
+  /// sets them before the start.
+  void _emitterTurn(_Emitter e, bool play, double now) {
+    if (play && e.play) {
+      _startEmitter(
+        e,
+        _value(e.agent, 'Sound Event Emitter - Event Name'),
+        now,
+      );
+    }
+    _emitterValues(
+      e,
+      _float(e.agent, 'Sound Event Emitter - Volume') ?? 1,
+      now,
+    );
+  }
+
+  /// [e]'s instances' volume, parameters and position.
+  void _emitterValues(_Emitter e, double volume, double now) {
     var vol = volume;
     if (vol < 0.01) vol = 0;
     for (final ch in e.instances) {
@@ -70,11 +121,7 @@ extension _BridgeSources on AudioBridge {
         ch.volume = vol;
         sink.command(SetVolume(ch.id, vol), at: now);
       }
-      _agentParams(ch, e.agent, const {
-        'volume',
-        'min distance',
-        'max distance',
-      }, now);
+      _agentParams(ch, e.agent, _emitterKeys, now);
       _spatial(ch, _ids[e.agent]?.$1 ?? e.agent, now);
     }
   }
@@ -87,16 +134,33 @@ extension _BridgeSources on AudioBridge {
   }
 
   /// Every float of [agent] named like one of the event's game-controlled
-  /// parameters (module keys excluded) as that parameter.
-  void _agentParams(_Channel ch, String agent, Set<String> skip, double now) {
+  /// parameters (module keys excluded) as that parameter. On S2 only a
+  /// parameter named as a module key is left out: the mix events' "Snap
+  /// Volume" is sent as Minecraft2.exe sends it (formats/s2/sound-frame.md,
+  /// "Values").
+  /// With [dry], only whether a value would change.
+  bool _agentParams(
+    _Channel ch,
+    String agent,
+    Set<String> skip,
+    double now, {
+    bool dry = false,
+  }) {
+    final s2 = rt.engine.minecraft2;
     for (final p in ch.def.parameters) {
       if (p.type != 0) continue;
       final n = p.name.toLowerCase();
       if (AudioBridge._reserved.contains(n) && n != 'stop trigger') continue;
-      if (skip.any((s) => n.endsWith(s))) continue;
+      if (skip.any((s) => s2 ? n == s : n.endsWith(s))) continue;
       final v = _float(agent, p.name);
-      if (v != null) _send(ch, p.name, v, now);
+      if (v == null) continue;
+      if (dry) {
+        if (ch.params[p.name] != v) return true;
+      } else {
+        _send(ch, p.name, v, now);
+      }
     }
+    return false;
   }
 
   /// A track the manager lets go (a new desired event, or its scene gone with
@@ -233,9 +297,15 @@ extension _BridgeSources on AudioBridge {
       m.paused = paused;
       _setPaused(ch, paused, now);
     }
-    // The fade-in steps from the frame after the channel's start.
+    // The fade-in steps from the frame after the channel's start; on S2 a
+    // frame later, as the controller FadeIn makes in the sound frame takes
+    // its first update's pass only to clear its update flag
+    // (formats/s2/sound-frame.md).
     if (m.fresh) {
-      m.fresh = false;
+      if (!rt.engine.minecraft2 || !_frame.freshMusic.add(m)) {
+        m.fresh = false;
+        _frame.freshMusic.remove(m);
+      }
     } else if (m.fadeIn < 1) {
       m.fadeIn = math.min(1, m.fadeIn + _dt / m.fadeTime);
     }

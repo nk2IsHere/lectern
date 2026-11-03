@@ -3,10 +3,13 @@
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
 
-/// The bridge's starts and stops as runtime-log lines.
+/// The bridge's starts and stops as runtime-log lines; with [values] also
+/// its volumes, parameters and 3D values (`sound_value` lines), as the
+/// harness's `fmod` events log the exe's.
 class BridgeLog implements AudioSink {
-  BridgeLog(this.log);
+  BridgeLog(this.log, {this.values = false});
   final EventLog log;
+  final bool values;
 
   /// Each started instance's event path (a restored run takes the original's).
   final paths = <int, String>{};
@@ -30,9 +33,27 @@ class BridgeLog implements AudioSink {
         _add(t, paths[id] ?? '$id', 'stopchannel');
       case StopSnapshot(:final id):
         _add(t, paths[id] ?? '$id', 'stop');
+      case SetVolume(:final id, :final volume) when values:
+        _value(t, id, 'volume', {'value': volume});
+      case SetParameter(:final id, :final name, :final value) when values:
+        _value(t, id, 'param', {'name': name, 'value': value});
+      case SetSnapshotParameter(:final id, :final name, :final value)
+          when values:
+        _value(t, id, 'param', {'name': name, 'value': value});
+      case SetSpatial(:final id, :final azimuth, :final distance) when values:
+        _value(t, id, 'spatial', {'azimuth': azimuth, 'distance': distance});
       default:
     }
   }
+
+  void _value(double t, int id, String op, Map<String, Object?> v) =>
+      log.lines.add({
+        't': t,
+        'type': 'sound_value',
+        'event': paths[id] ?? '$id',
+        'op': op,
+        ...v,
+      });
 
   void _add(double t, String path, String state) => log.lines.add({
     't': t,

@@ -279,7 +279,7 @@ class AudioBridge {
       w.doubles(v);
     }
     w.f64(l.timer);
-    if (rt.engine.minecraft2) _frame.snapWrite(w);
+    if (rt.engine.minecraft2) _frame.snapWrite(w, _emitters, _music);
   }
 
   void snapRead(SnapReader r) {
@@ -370,7 +370,7 @@ class AudioBridge {
       ..originFrom = r.doubles()
       ..origin = r.doubles()
       ..timer = r.f64();
-    if (rt.engine.minecraft2) _frame.snapRead(r);
+    if (rt.engine.minecraft2) _frame.snapRead(r, _emitters, _music);
   }
 
   /// Starts every channel the bridge holds again on [sink] (a fresh output
@@ -451,6 +451,7 @@ class AudioBridge {
       for (final e in _emitters) {
         _updateEmitter(e, now);
       }
+      if (s2) _frame.emitterTurn(this, now);
       for (final a in _ambience) {
         _updateAmbience(a, now, dt);
       }
