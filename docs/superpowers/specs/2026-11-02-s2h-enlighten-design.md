@@ -1,6 +1,6 @@
 # S2h: Enlighten real-time GI from Minecraft2.exe
 
-Status: phase 1 (research and design) done 2026-11-02; E1, E3 and E4 done; E2 done short of the per-material albedo and the duster pass; E5 done short of the GPU upload (with the mcsm9 engine and S2d); E6 waits for S2d (docs/areas/s2.md).
+Status: phase 1 (research and design) done 2026-11-02; E1 to E5 done, the duster pass ported and checked against the oracle's dispatches; what the GPU side needs is the renderer's contract (docs/formats/s2/enlighten.md "The renderer's contract"), which E6 builds with S2d (docs/areas/s2.md).
 The approved [S2 roadmap](2026-11-02-s2-roadmap-proposal.md) decided to reimplement the solver (row S2h, Q1), so this spec raises no product question (see the end).
 Format and traced facts: [docs/formats/s2/enlighten.md](../../formats/s2/enlighten.md).
 Tools: [`research/2026-11-02/s2h1/`](../../../research/2026-11-02/s2h1/).
@@ -121,9 +121,8 @@ Each stage is checked against oracle dumps before the next is built (R6). Public
 ### R5. Visibility for shadowed lights is a GPU pass in the port too
 
 - The exe shadow-tests the input points against each shadowed light's shadow map on the GPU: `CS_EnlightenMakeDusters_*` with `sBufferDusterData` → `sBufferDusterVisibility`, then reads the result back.
-- flutter_gpu has no compute shaders. The port draws the input points as a point list into a visibility target, with a fragment program sampling our shadow map, and reads it back.
-- The readback latency follows the exe's, traced in E2.
-- Bit-exactness here depends on S2d's shadow maps matching the exe's. Until they do, this stage is checked with the exe's visibility bits fed in (R6 T2).
+- With the mcsm9 engine's compute, the port runs the exe's program translated (`packages/mcsm_enlighten/shaders/`), on the renderer's own moment shadow maps; the session decides when a light's pass is due and hands each result to the solver three updates after its dispatch, the latency the oracle showed (E2-d below).
+- Bit-exactness depends on S2d's shadow maps matching the exe's; on the exe's own maps the translated program flips under 0.3 % of the points (E2-d).
 
 ### R6. Acceptance against the oracle
 
@@ -177,15 +176,25 @@ The roadmap's acceptance row named beaconTownOutskirts "lit as the oracle, inclu
 - **E5-f, snapshots:** a codec, not a warm-up: the bounce, input lighting and last output of each system are what a frame carries over, so a restore with them continues bit for bit; a warm-up only reconverges near the old values.
 - **E5-g, acceptance:** Rival Town's oracle runs replayed in the session (Lua toggles of a directional, a point and a spot light) give the exe's light structs and outputs within one RGBM step for every dumped frame, with the dump's material buffers until the per-material albedo is traced.
 
+### E2, E4 and the duster as built (2026-11-03)
+
+- **E2-a, materials:** the mesh materials' Enlighten values (agent properties under the materials' runtime names, else the materials' own) are resolved at slice time into `materials.json`; the session queues them as the exe's draws do (all three kinds at a mesh's first draw, then what moved) and hands them over at the next update; the SDK's dynamic-material workspace is ported byte for byte; the queue and workspace are in the snapshot.
+- **E2-b, the gather:** the record flags, group mask, thresholds and colour order are tied to properties (docs/formats/s2/enlighten.md "Light gather").
+- **E2-c, the sweep:** all 30 scenes sliced with `--only=enlighten`; each scene's chain over a light change follows the exe's own code within one RGBM step, and the oracle's dumps where a debug start reaches the scene.
+- **E2-d, the duster:** the pass's inputs and output dumped from the oracle with RenderDoc (`research/2026-11-03/s2h4/duster.sh`); our program run on them on Metal (`duster_gpu`) differs in 33 of 12,316 and 8 of 27,592 bits, which light the systems within one RGBM step on 99.4 % or more of texels (`tests/duster_oracle.rs`); the session's bookkeeping (`EnlightenDusters`: arming, the three-update latency, the snapshot) is tested on its own; running it in the frame is S2d's (the contract).
+- **E4-a, the probe solve** runs every frame for every probe set, bit-equal to the exe's code; a frame whose inputs equal the last one's bit for bit skips it.
+- **E4-b, the consumer:** the probe-lit mesh's draw locates its sample point in the scene's tetrahedral probe mesh (`probe_mesh.bin`) and weights the four corner probes; ported (`probeLocate`, `probeSH`) and bit-equal to the oracle's lookups.
+- **T5, cost** (bench, two workers, Mac, measured while other jobs ran): Rival Town 3.5 ms; the heaviest probe scenes (adv_underneathRoad 122,526 probes, adv_underneathCliffs 96,495, adv_underneathRomeoTown, adv_templeHub204) 4–5.4 ms while a light changes every frame (probes 2.9–4.0 ms of it), 1.3 ms with static lights; the exe also solves every probe set every frame on its job threads. Further tuning goes to the later perf runs (docs/areas/s2.md).
+
 Order: E1 → E2 → E3 → E4. E5 can start after E3's first output within tolerance, and E6 waits for S2d's material shaders. Total XL, as in the roadmap.
 
 ## Risks and open questions (technical, for the phases)
 
 1. **Approximate SSE instructions** in the kernels: decided 2026-11-02: not emulated; plain float maths, matched within tolerance.
 2. **Frame alignment:** whether a frame renders its own solve. Settled in E5 with the oracle's captured renders: it does (docs/formats/s2/enlighten.md "Frame alignment").
-3. **Duster visibility exactness** depends on shadow maps matching the exe's (S2d). Until then T3 uses fed-in visibility for shadowed lights.
+3. **Duster visibility exactness** depends on shadow maps matching the exe's (S2d); the program itself was checked on the exe's maps (E2-d).
 4. **The four system name Symbols** are not resolved to strings. They need not be: meshes carry the same Symbols.
-5. **Probe consumer:** who reads the probe SH, at which order, and how characters (Jesse has Enlighten data with ProbeLit) are lit by it (E4).
+5. **Probe consumer:** traced in E4 (E4-b below); how the shaders apply the SH is S2d's.
 6. **Scene scan:** `scene_lights.py` matches lights to agents by the nearest preceding name, so its counts are approximate. E2 reads the real per-agent property sets.
 
 **Product questions:** none. Fidelity, scope (all 30 scenes, reimplemented) and the offline scope were settled by the roadmap decision. The only change is the acceptance scene, which is technical.

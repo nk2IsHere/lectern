@@ -196,6 +196,9 @@ The `.fscene` gives each agent the clips whose vias end in its name (and scene).
 - Each probe set: `envTileName`, `guid`, `probes`, `probesOutput`, `box` (four float4 rows), `file`, `length` and `blocks`.
 - A file path is relative to the scene's directory; a blob equal byte for byte to one already written in the slice points to that file (`../<other scene>/<file>`).
 - `basis_solve.bin` and `basis_probe.bin` are 256 float4 each, copied from the exe ([enlighten](../s2/enlighten.md) "The irradiance solve"); every scene's manifest points to them.
+- `manifest.json` also holds `probeMesh` when the scene has a light-probe file: `source` (the `.probe`), `file` (`probe_mesh.bin`), `tetrahedra` and `vertices`; `probe_mesh.bin` is the file's TetrahedralMeshData after its block size (i32 version, i32 T, i32 V, T × 60-byte tetrahedra, V × 12-byte positions), which probe-lit meshes walk ([enlighten](../s2/enlighten.md) "Probe consumers").
+- `materials.json` (`mcsm.enlighten-materials/1`) is the material table the session queues from ([enlighten](../s2/enlighten.md) "Materials"): `agents` maps every mesh agent the scene's systems name to its meshes' materials, each with `material` (the resource Symbol) and the five keys `albedoColor`, `albedoIntensity`, `emissiveColor`, `emissiveIntensity` and `transparency`, each a `value` through the material's prop chain and, where a T3MaterialData of the chain maps the key to a runtime name, that `runtime` Symbol (the agent's property under it wins at run time).
+- `mcsm slice … --only=enlighten` walks the slice as usual but writes only the `enlighten/` folders.
 - The meshes' `Render Scene Enlighten Data` stays in their agents' `keys` in the manifest and in the `.fscene`'s `telltale.keys` components; its mUVTransform applies to the mesh's UV set 4 (`uv4` in the GLB's `uvSets`).
 
 ## scripts/

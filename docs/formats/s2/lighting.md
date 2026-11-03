@@ -68,7 +68,7 @@ Tools: `research/2026-11-03/s2d1/` (`dxbc_disasm.py`, `probe_s2.py`).
 - Every one of the 18 files reads to its end with this layout: 13 carry sets 1 and 3, the four `adv_caveWonders`/prison files all three, `adv_wonderlandRideC` none.
 - Five files have a few outer cells, marked as in S1 by point 3 = 0xffff or 0xfffe (`adv_templeHub204` 33, `adv_underneathCliffs` 27, `adv_underneathRomeoTown` 8, `adv_underneathRoad` 4, `adv_underneathTower` 2); the others have none.
 - S1's file holds one L2 set of `i16 × 27` per point and 72-byte tetrahedra ([shading](../telltale/visual/shading.md)).
-- The treasure room has no probe file and no probe-lit object; which set a probe-lit object takes, and how the exe walks the mesh (the `sTetrahedralLookup` cube texture, parameter 86, is the only probe-related shader input), is open. [INF]
+- The treasure room has no probe file and no probe-lit object. In Enlighten scenes a probe-lit mesh walks this tetrahedral mesh in its draw and weights Enlighten's live probe solve, not these sets ([enlighten](enlighten.md) "Probe consumers"); what reads the files' own SH sets is open (the `sTetrahedralLookup` cube texture, parameter 86, is the only probe-related shader input). [INF]
 
 ## Static shadow volumes [LOCAL dxbc_disasm.py, ps 19162] [LOCAL every S2 texture]
 

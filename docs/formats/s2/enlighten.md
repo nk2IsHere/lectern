@@ -236,18 +236,23 @@ The header is 0xd0 bytes, with block records at +0x80, +0x90, +0xa0, +0xb0 and +
 
 ### Light gather [EXE2 0x1401e3280]
 
-- The update loops over the scene's render lights: records of 0x270 bytes at scene+0x1748, count at +0x1860.
-- It keeps a light only when its Enlighten flags hold (`[light+0xf8] & 7 == 7`), it passes the group mask, its colour-times-intensity luminance is above 0 and it passes an intensity threshold.
-- In detail, for the record's block at +0x50: +0x104 must be at least 1e-8; +0xf4 must share a bit with the scene's group mask (+0x1764); |+0xa8| and +0xac must be above 0 and the colour's luminance 0.3 R + 0.59 G + 0.11 B (+0x98, +0x9c, +0xa0, the constants at 0x140c5c574, 0x140c5c578, 0x140c5c56c) above 0; a point or spot light needs a radius (+0xcc) above 1e-6. [EXE2 0x1401e33c2, 0x140c4a59c, 0x140c3ac60]
+- The update loops over the scene's render light list: point and spot records of 0x270 bytes at +0x1748 of the scene's render data (count +0x1860); each holds the light at +0 and a copy of its block (light +0x50) from +0x50, so record and light offsets agree.
+- The list holds the scene's point and spot EnvLights that are not Static, are shown and are active at the light quality level (+4 of the render data, 0 in the oracle's runs); disabled ones stay in it. [ORACLE2 adv_caveWonders gather]
+- Directional lights are in a second list (0x100-byte records at +0x1740, count +0x185c), built in the same pass, whose records also keep the quality level's internal flags at +0xd0. [EXE2 0x1403d5663, 0x1403d569e]
+- Mobility values are Static 0, Stationary 1, Moveable 2 (light +0x54); Cave Wonders' 30 Stationary and Moveable point and spot lights were in the list and its nine Static ones not. [EXE2 0x1402f45f0] [ORACLE2 adv_caveWonders gather]
+- `EnvLight - LOD Active` (T3LightEnvLOD) bit 16 + q turns a light off at quality level q: `light_ENV_P_JesseTorch_lqmq` (bit 16) and `light_ENV_S_lightBeam_LQ` (bits 16, 17) are absent at level 0, `light_ENV_P_JesseTorch` (bits 17, 18) present; the bits reach light +0xf8 as 0x70000. [ORACLE2 adv_caveWonders gather]
+- A record is kept only when: its Enlighten intensity (+0x104) is at least 1e-8; its groups (+0xf4) share a bit with the scene's group mask (+0x1764); |intensity| (+0xa8) and the dimmer (+0xac) are above 0 and the colour's luminance 0.3 R + 0.59 G + 0.11 B (+0x98, +0x9c, +0xa0, the constants at 0x140c5c574, 0x140c5c578, 0x140c5c56c) above 0; a point or spot light's radius (+0xcc) is above 1e-6; flags +0xf8 & 7 is 7 (bit 0 Enabled, bit 1 the agent's Runtime: Visible, bit 2 Enabled Group). [EXE2 0x1401e33c2, 0x140c4a59c, 0x140c3ac60]
+- And, when the frame's byte (sixth argument +0x62, 1 in the oracle) is set, bit 0 of the quality level's entry of the light's `__T3LightEnvInternalData__` (mEntryForQuality[q].mFlags, light +0x134 + 8q) must be clear: it marks a light baked into that level's lightmaps. [EXE2 0x1401e345c]
+- So Cave Wonders' Stationary `light_ENV_P_lightSpill01`, which ships with Enlighten Intensity 1 and that bit set, is never gathered, nor is `light_DYN_S_mapLight01`; the same rule leaves out Outskirts' Stationary torch fills. [ORACLE2 adv_caveWonders gather] [ORACLE2 adv_beaconTownOutskirts]
+- The scene's group mask has bit i set when the highest-priority enabled EnvLightGroup covering group i has an `EnvLightGroup - Enlighten Intensity` above 1e-6 (group fields +0x28 priority, +0x2c Enlighten Intensity, +0x30 groups, +0x34 enabled); a group no EnvLightGroup covers counts as set. [EXE2 0x1401e3280]
 - Point and spot records then take the position from the record, the radius from +0xcc and the Distance Falloff from +0xd4; a spot's direction is the record's rotation applied to a constant axis (0x14038ca50 with 0x14101f570), normalised, and its cone angles are the record's +0xd8 (inner) and +0xdc (outer). [EXE2 0x1401e35f5]
 - The spot angles are stored by the light's property setters: degrees clamped to [0.1, 179] (the constants at 0x140c40390 and 0x140cd1918), times the float 0.017453292 (0x140c51d38). [EXE2 0x140539940, 0x1405399b0]
 - A directional light's +0x10 vector is its agent's world rotation applied to +Z (the direction the light travels): the session's Rival Town sun gives the oracle's vector to the last bit or two. [ORACLE2 adv_rivalTown]
-- A second list of records (0x100 bytes at scene +0x1740, count +0x185c) adds directional lights whose colour is the converted colour × +0x68 × +0x6c × +0xc4; which properties those are is not traced (Rival Town's sun comes out as intensity × Enlighten intensity × colour^2.2 either way). [EXE2 0x1401e3780]
-- The colour conversion takes the light's colour through the exe's powf with the float exponent 2.2 and multiplies in float32; the port's gather with Minecraft2.exe's UCRT powf gives the oracle's colours bit for bit. [ORACLE2 adv_rivalTown]
+- The second list's records are kept on the Enlighten intensity threshold and the group mask; their colour is the converted colour × +0x68 × +0x6c × +0xc4, the block copy at +0x10's intensity, dimmer and Enlighten intensity. [EXE2 0x1401e3780]
+- Colour = ((intensity × colour^2.2) × dimmer) × Enlighten intensity, each product in float32, the power through the exe's powf with the float exponent 2.2; the port's gather with Minecraft2.exe's UCRT powf gives the oracle's colours bit for bit. [ORACLE2 adv_rivalTown]
+- The gathered lights keep the list's order, which is the scene's light order. [INF]
 - Each kept light becomes a 0x150-byte record.
-- Only lights with `EnvLight - Mobility` 2 (Moveable) and `EnvLight - Enlighten Intensity` above 0 are gathered. [ORACLE2 adv_beaconTownOutskirts] [ORACLE2 adv_rivalTown]
-- Static (0) and Stationary (1) torch fills with Enlighten Intensity 1 are left out, and so is the Moveable sun with Enlighten Intensity 0. [ORACLE2 adv_beaconTownOutskirts]
-- The Mobility values are Static 0, Stationary 1, Moveable 2. [EXE2 0x1402f45f0]
+- Other light fields: +0xe8 `EnvLight - Shadow Near Clip`, +0xec `EnvLight - Shadow Depth Bias` (set from Lua and read back). [ORACLE2 adv_caveWonders gather]
 - module_env_light.prop defaults are Mobility 1, Enlighten Intensity 1.0, Type 0. [LOCAL]
 - Light properties changed from Lua (AgentSetProperty `EnvLight - Enlighten Intensity`) reach the next frame's gather. [ORACLE2 adv_beaconTownOutskirts]
 
@@ -272,14 +277,61 @@ The Telltale light becomes an SDK light struct: u32 type, u32 0x7f00, 8 bytes, t
 
 ### Visibility
 
-- For a light that casts shadows (record +0x10/+0x18), the GPU pass "Enlighten Dusters \"<light>\"" runs `ComputeEnlightenMakeDusters.fx` (`CS_EnlightenMakeDusters_Directional`, `_Point`, `_Spot`) over the buffers `sBufferDusterData` (the input-point buffer) and `sBufferDusterVisibility`, and registers completion callbacks. [EXE2 0x1401e53a0, 0x1401e40ea, 0x1401e4fc0, 0x1401e4fe0]
-- That pass shadow-tests the input points against the light's shadow map and reads the result back. [INF]
 - The update copies each light's visibility for the input job: one byte per cluster (0–255) for a directional light, one bit per point for the others. [EXE2 0x1401e4181]
 - For a shadowed directional light the update computes the per-cluster bytes from the InputWorkspace and the PrecomputedVisibility (`GEVS`); see "Directional visibility". [EXE2 0x140b160b0]
+- A point or spot light gets visibility only when its light-list entry's shadow object (+0x10) has bit 0 of its +0x92 set and a shadow-map layer in its byte +0x7a (0xff = none); the gather then copies that object into the record's +0x10. [EXE2 0x1401e355a]
+- The light's internal data also names a shadow layer per quality level (mEntryForQuality[q].mShadowLayer, 0xffffffff for none), but that is not the frame's: TunnelPoint03's entry holds layer 0 while its shadow object held 0xff, so which lights get a layer in a frame is the shadow phase's choice. [LOCAL adv_caveWonders.scene] [ORACLE2 adv_caveWonders shadow]
+- Such a light goes to the GPU duster pass when the frame has a GPU context and the byte at 0x141023890 is set (1 in the shipped exe). [EXE2 0x1401e3fb1, 0x141023890]
+- In Cave Wonders, of 17 enabled point and spot lights with Shadow Type 2 fed to Enlighten, only `light_ENV_P_TunnelPoint05` had a shadow layer (layer 0); the others' shadow objects held 0xff. [ORACLE2 adv_caveWonders shadow]
+
+#### The duster pass [EXE2 0x1401e53a0]
+
+- Per light and system the exe keeps a 0x50-byte object in the light's map at +0x150 (0x140539d80), made with its dispatch flag (+0x48) set and made again only when the SDK's visibility size for the light's type changes. [EXE2 0x140539d80, 0x14053c420, 0x1401e2490]
+- The gather calls the pass at 0x1401e40ea; it runs `ComputeEnlightenMakeDusters.fx` over the buffers `sBufferDusterData` (the input points) and `sBufferDusterVisibility` and registers completion callbacks. [EXE2 0x1401e40ea, 0x1401e4fc0, 0x1401e4fe0]
+- With the flag set, the update records the pass "Enlighten Dusters \"<light>\"" (effect 174 for a point light, 175 spot, 176 directional) into the next of a three-slot ring of visibility buffers (+0x10 + 8·slot), clears the flag and advances the ring (+0x44). [EXE2 0x1401e5594, 0x1401e5aab]
+- A light's setters set the flag again in every system: radius (+0xcc), the outer spot angle (+0xdc; the inner one's setter doesn't), Shadow Near Clip (+0xe8), Shadow Depth Bias (+0xec), the flag bits Enabled, Runtime: Visible and Enabled Group (+0xf8 bits 0–2), LOD Active (0x70000) and Mobility (+0x54). [EXE2 0x14053a8c0, 0x140539820, 0x1405399b0, 0x140539b10, 0x140539b50, 0x140539be0, 0x140539c40, 0x140539107, 0x140539ca0, 0x140539500]
+- 0x140538ea0, a callback through the table at 0x140cd0490 that also rewrites the light's cached frame, sets it too. [EXE2 0x140538ea0]
+- `AgentSetWorldPos` on the light's agent neither moved the light the pass saw nor re-armed it; a radius change from Lua re-arms it every frame. [ORACLE2 adv_caveWonders]
+- So the pass runs when a shadowed light is first gathered and after such a change, not every frame.
+- The result is read back asynchronously: the object's +0x28 holds the latest read-back copy, which the update hands to the input job; while it is null the light is fully visible. [EXE2 0x1401e40fa]
+- In the oracle, stepped at 1/30 s, the read-back appeared at the update three frames after the dispatch (dispatch at update k; frames k to k + 2 unshadowed, k + 3 on shadowed). [ORACLE2 adv_caveWonders dustcall]
+- One thread per input point, 32 to a group, ⌈points/32⌉ groups; each visible point (visibility above 0.01) sets bit (point mod 32) of word (point / 32) through a group-shared atomic add, and thread 0 stores the word. [LOCAL dxbc_disasm.py CS_EnlightenMakeDusters_Point]
+- Inputs: t1 the system's input-point buffer (RenderEnlightenSystem +0x60, 32 bytes per point, read as float4 at index 2·point, only x, y, z used), t0 the moment shadow-map array sampled with s0 at an explicit mip 3.0, and four constant buffers. [LOCAL dxbc_disasm.py]
+- The point buffer holds point 4·group + lane of the workspace's groups: the position decoded as the input job decodes it, bit for bit, and the normal as b · 2/255 − 1 from the same bytes (GetInputWorkspaceNormalArray); the position's w holds leftover bytes. [ORACLE2 adv_caveWonders duster]
+
+| Buffer | Rows read |
+|---|---|
+| cb0 | row 41 x: the point count |
+| cb1 | rows 0–2: the system's points-to-world rows (identity in Cave Wonders) |
+| cb2 | row 0 xyz the spot axis; row 1 xyz the light's position; rows 4–19 the shadow projections (point: four faces of four rows; spot: rows 4–7); row 24 the light's region of its layer (scale xy, offset zw); row 33 w 1/radius; row 36 w the spot's cosine cut-off; row 37 x the layer |
+| cb3 | row 3 z the light-bleeding reduction; row 4 x the moment bias, y the depth bias |
+
+- The point program: d = light − world point; a point at d·d·(1/radius)² ≥ 1 is not visible; else the face is the largest of four dot products of −d/|d| (yzxy) with the tetrahedral axes (±0.57735, ±0.81650), which picks four projection rows and a half of the region (top, bottom, left or right). [LOCAL dxbc_disasm.py]
+- The spot program: not visible outside the cone (d/|d| · axis − cut-off ≤ 0); else the projection rows 4–7 and the whole region.
+- Both: p = rows · (−d) + row 3, w clamped to ≥ 1e-4, xy saturated, uv = xy · region scale + offset; the four moments at (uv, layer) less (0.035956, 0, 0, 0) go through the 4 × 4 Hamburger matrix the frame's lights use ([lighting](lighting.md)), are biased toward 0.5 by the moment bias and solved for the point's depth (z − depth bias); the visibility is clamped, reduced by the light-bleeding term ((v − b)/(1 − b)) and zero when the first moment is below 1e-6.
+- The Cave Wonders capture's array is R16G16B16A16_UNORM, 1024 × 1024, 16 layers, 5 mips (mip 3 is 128 × 128); TunnelPoint05 used the whole of layer 0 (region (1, 1, 0, 0)); bias row 3 (0, 1e6, 0.2, 0.2), row 4 (3e-5, 4e-4, 0.005, 0.001). [ORACLE2 adv_caveWonders duster]
+- The sampler filters bilinearly: a CPU model of the program with bilinear filtering differs from the exe's bits in 51 of 12,316 points, with nearest filtering in 246. [ORACLE2 adv_caveWonders duster]
+- The port's translation of the program (`packages/mcsm_enlighten/shaders/`) run on Metal on those inputs differs from the RTX 4060 Ti's bits in 33 of 12,316, 0 of 1,012 and 8 of 27,592 points, all where the moment problem is ill-conditioned near the light's far depth; the three systems lit with our bits are within one RGBM step of the exe's bits in 99.4 % or more of their texels (worst 12 steps, directional within 1), where leaving the light unshadowed puts 4,058 texels off by up to 175 steps. [ORACLE2 adv_caveWonders duster]
+
+### Materials
+
+- The scene's Enlighten object (scene +0xd0) holds its systems at +0x8, its probe sets as a DCArray at +0x30 (count +0x48, data +0x50) and the queued material changes as a DCArray at +0x58 (count +0x70, data +0x78). [EXE2 0x1401e3a54]
+- A queued change is 0x30 bytes: {0, the mesh agent's name Symbol} (the instance GUID), {3, the material's resource Symbol} (the material GUID), the value float3 at +0x20 and the kind at +0x2c (0 albedo, 1 emissive, 2 transparency). [EXE2 0x1401e30c0, 0x1401e3160, 0x1401e3200]
+- The SDK's setters take the instance, mesh (all) and material GUIDs; the MaterialGuids tables are sorted and searched by lower bound, and an entry's id is instance << 48 | mesh << 32 | material. [EXE2 0x140b0ca30] [LOCAL enl_emu]
+- A mesh's material instances (0x420 bytes each, from RenderObject_Mesh +0xf8) keep the emissive colour at +0xb0 and intensity at +0xbc, the albedo colour at +0xc0 and intensity at +0xcc, the transparency at +0xd0, and dirty bits at +0x41c (0x200000 albedo, 0x400000 emissive, 0x800000 transparency). [EXE2 0x14035ea10]
+- Each of the five `Material - Enlighten …` keys (albedo colour and intensity, emissive colour and intensity, transparency) is read from the agent's own property under the key's runtime name, when the material's T3MaterialData (its own, else its parents' depth first in parent order) maps the key to one, and otherwise from the material's own property chain. [ORACLE2 adv_rivalTown mat]
+- Rival Town's grass sets its albedo colour (0.63, 1, 0.29) at intensity 0.5 through a runtime name. [ORACLE2 adv_rivalTown mat]
+- When a mesh is drawn (RenderObject_Mesh's draw, vtable entry 8, 0x14035ea10), its instances queue their changes: all three kinds at the first draw, then each whose dirty bit is set; a colour is queued as colour^2.2 (powf, 0x140325a00) × intensity, the transparency as is. [EXE2 0x14035ea10, 0x140325a00] [ORACLE2 adv_rivalTown order]
+- The draws come after the frame's Enlighten update (107 draws per frame in Rival Town, all after it), so a change queued in frame k is applied by frame k + 1's input jobs. [ORACLE2 adv_rivalTown order]
+- RenderEnlightenSystem marks every material dynamic with the default albedo 0x3f07f2d7 (0.75^2.2) and w = 0, emissive 0 and transparency 1, and builds the buffers in full. [EXE2 0x140b0c140, 0x140b0c440]
+- The dynamic-material workspace holds, after a 0x20-byte header with flags, per entry 48 bytes of albedo, 48 of emissive and 16 of transparency (E · 0x70 + 0x20). [EXE2 0x140b0a780]
+- A change updates each affected cluster's sums incrementally, base − old/W + new/W in the SDK's order; the buffers then hold albedo RGBA8 with RGB as the square root, emissive as four IEEE halves (round half up) and transparency as a u8. [EXE2 0x140b0cd90, 0x140b0d680, 0x140b0d750]
+- The port's workspace and buffers are byte-equal to the exe's code over 555 rounds of random changes on all 91 systems. [LOCAL enl_emu]
+- Transparency doesn't enter the bounce add. [EXE2 0x1401ef900]
 
 ### Jobs
 
-- The update hands each input job the material changes queued on the scene's Enlighten object (count at its +0x70, 0x30 bytes each); what queues them (the game's per-material albedo, which gives Rival Town's 29 albedo values) is not traced. [EXE2 0x1401e3a54]
+- The update hands each input job the material changes queued on the scene's Enlighten object ("Materials"). [EXE2 0x1401e3a54]
 - EnlightenInputLightingJob (run 0x1401f8ba0) first applies queued dynamic-material changes: 0x30-byte entries, kind 0 albedo 0x140b0ca30, 1 emissive 0x140b0cb50, 2 transparency 0x140b0cc70. [EXE2 0x1401f8ba0, 0x140b0ca30, 0x140b0cb50, 0x140b0cc70]
 - Then it updates the material buffers (0x140b0cd90, 0x140b0d680, 0x140b0d750), whose output buffers 0x140b0bfe0, 0x140b0c090 and 0x140b0c440 build. [EXE2 0x140b0cd90, 0x140b0d680, 0x140b0d750, 0x140b0bfe0, 0x140b0c090, 0x140b0c440]
 - Then it runs DoDirectInputLighting, timed with QueryPerformanceCounter; its error string is "DoDirectInputLighting - invalid DirectInputLightingParameters". [EXE2 0x1401e5d20]
@@ -299,6 +351,20 @@ The Telltale light becomes an SDK light struct: u32 type, u32 0x7f00, 8 bytes, t
 - The texture has two slices: slice 0 is irradiance, slice 1 directional irradiance. [EXE2 0x1401e47f2]
 - Both are RGBM with a range of 8: value = rgb/255 · a/255 · 8; black is (0, 0, 0, 1) and the neutral direction 0x7f7f7f7f. [ORACLE2 adv_rivalTown]
 - The job clears both slices first. [EXE2 0x1401f914d] [ORACLE2 adv_rivalTown]
+
+### Probe consumers [EXE2 0x14036c530]
+
+- Access watchpoints on a probe set's output (RenderEnlightenProbeSet +0x28, count +0x30) hit only in the solve job that writes it and in the probe-lit meshes' interpolation job. [ORACLE2 adv_caveWonders probe]
+- A probe-lit mesh (`MeshSceneEnlightenData` flag 1) does its lookup in its draw (0x14036c530, from RenderObject_Mesh's draw), after the frame's Enlighten update, so it reads that frame's probe solve. [EXE2 0x14036c530, 0x14035ea10]
+- It takes the set its envTileName names, the first set for 0 (every shipped set's is 0). [EXE2 0x14036c530] [LOCAL enl_reader]
+- Its sample point is its bounding box's centre with y at min + 0.8 × height, moved to the world and then into the probe mesh's frame (0x1401edd20, an inverse transform). [EXE2 0x14036c530, 0x1401edd20]
+- It looks up again only when that point moved by more than 0.001 (squared distance) since the last lookup or a flag asks for it. [EXE2 0x14036c530]
+- The lookup walks the scene's LightProbeData tetrahedra ([lighting](lighting.md) "Light probes") from the last tetrahedron found, 0 the first time (0x1403e05b0): barycentric coordinates are b = M · (p − corner 3) and 1 − Σb; while one is negative it steps across the face opposite the most negative, for at most T − 1 steps. [EXE2 0x1403e05b0]
+- A walk that leaves the mesh, steps back to the tetrahedron it came from or runs out of steps finds nothing when it had a previous tetrahedron; the first walk instead keeps the last tetrahedron with its coordinates clamped to ≥ 0 and divided by their length. [EXE2 0x1403e05b0]
+- An outer cell's corner 3 (0xffff, 0xfffe) is read past the positions; the port treats it as the origin. [EXE2 0x1403e05b0]
+- The interpolation job (0x14036d790) sums max(weight, 0) × the corner probe's 12 floats (R, G, B × 4 L1 coefficients) into the object's SH slots (up to 20), skipping indices past the set's probes. [EXE2 0x14036d790]
+- The port's lookups equal 40 of the oracle's draw lookups in Cave Wonders bit for bit, the first one outside the hull included. [ORACLE2 adv_caveWonders lookup]
+- How the shaders apply the SH (and the rigs' `CinRig - Enlighten Intensity` and `Saturation`) is S2d's ([lighting](lighting.md)).
 
 ### Shader and Lua side
 
@@ -329,6 +395,22 @@ Scenes are Ep201 debug starts stepped at a fixed 1/30 s.
 - The typical kinds are carried torches (`obj_torch_Jesse` and the like), lightning flashes (adv_underneathTower, 8 spot lights at Enlighten 0.25), the Rival Town sun, golem and pressure-plate lights (adv_underneathRomeoChallenge: 14), glove glows and action spots. [LOCAL scene_lights]
 - So the GI is dynamic where it matters: moving and flashing lights re-light the bounce from frame to frame. [INF]
 
+## The renderer's contract
+
+What the S2 renderer (S2d) takes from the port's Enlighten and hands back; the facts behind each item are in the sections named.
+The session's update (`mcsm_game/lib/src/enlighten/`, `EnlightenUpdate.update`) runs at the end of each frame's render step, as the exe's render build does ("Where it runs").
+
+- **Order in frame k:** the update waits for frame k − 1's jobs, hands over the material changes frame k − 1's draws queued, gathers and commits the lights, hands over the duster visibility due, and starts frame k's jobs; the renderer then draws frame k with frame k's solve, after `wait()` ("Frame alignment").
+- **Output textures:** per system i one RGBA8 2D array of `systems[i].width` × `height` and two layers, uploaded each frame from `EnlightenUpdate.output(scene, i)`: the first width × height × 4 bytes (rows top first, no padding) are layer 0, irradiance RGBM × 8; the rest layer 1, the directional slice ("Output", "RGBM output", "Directional output").
+- **Meshes:** a mesh agent's `Render Scene Enlighten Data` (`MeshSceneEnlightenData`) names its system by `mSystemName`, which equals `systems[i].name`; its `mUVTransform` is `sEnlightenUVTransform` (BufferObject float offset 40) for the ENL_TEXTURE programs, which read texture coordinate set 4 as uv4 · xy + zw and sample `Sampler_sEnlightenMap` ("Settings and mesh data", "Shader and Lua side").
+- **Material draws:** the renderer sets `EnlightenUpdate.drawn` to the agents it drew, since a mesh queues its materials when drawn; until then every shown agent counts ("Materials").
+- **Probe-lit meshes** (flag 1): per draw, the sample point (bounding-box centre, y at min + 0.8 × height) in the probe mesh's frame; when it moved by more than 0.001 (squared) or the mesh is new, `probeLocate(lookup, x, y, z)` with the mesh's own `EnlightenProbeLookup`; then `probeSH(set, lookup)` (set 0 for envTileName 0) gives the 12 floats (R, G, B × 4 L1 coefficients) of frame k's solve for the mesh's ambient SH ("Probe consumers").
+- **Shadowed point and spot lights:** `EnlightenLive.dusters.requests` lists, with their light index, the committed lights whose duster pass is due (first gathered, or re-armed by a change of radius, outer angle, shadow near clip or depth bias, enable, visibility, LOD or mobility); each stays due until dispatched ("The duster pass").
+- For each due light that frame k's shadow phase gave a moment shadow-map layer, after the moment maps and their mips are done, the renderer runs `packages/mcsm_enlighten/shaders/enlighten_dusters_point.comp` (or `_spot.comp`) once per system: ⌈points/32⌉ groups of 32; `Points` = `dusterPoints(i)` (uploaded once per scene); `Visibility` = ⌈points/32⌉ u32 words; `moment_map` = the frame's moment array (R16G16B16A16 UNorm 2D array with its mips), sampled bilinearly with edge clamping at mip 3.
+- Its `DusterParams` rows: `world` the system's points-to-world rows (identity in the shipped scenes seen); `face` the light's shadow projection rows (point: four tetrahedral faces × four rows; spot: four rows), as frame k's shadow phase computes them for that light; `spot_dir` the spot's axis; `light_pos`; `atlas` the light's region of its layer (scale xy, offset zw); `range.w` 1/radius; `cone.w` the spot's cosine cut-off; `moments` x light-bleeding reduction, y moment bias, z depth bias (BufferScene's); `counts` x the layer, y the point count.
+- Then it calls `dusters.dispatched(light)` and, when the command buffer completes, `dusters.deliver(light, i, words, at: k)`; the words light the solve from update k + 3 on, the latency the oracle showed, and stay until replaced; until the first result arrives the light is unshadowed.
+- **Snapshots** carry the solver state, the material queue and the duster requests and visibility (`EnlightenUpdate.snapWrite`), so a restored session draws the same outputs; GPU objects (textures, point buffers) are the renderer's to rebuild.
+
 ## The per-frame maths
 
 The facts below are traced from the code the shipped data runs and checked against whole-state dumps of adv_rivalTown: as loaded (the sun only), the 8 frames after the sun's Enlighten Intensity 1 → 0.5, with the Moveable point light `light_CLD_Soluna` switched on, and with the Moveable spot `light_SKY_horizonSpot` switched on.
@@ -340,7 +422,7 @@ The exe uses `rcpps`/`rsqrtps` estimates in a few places: the RGBM encode, the b
 - The input lighting buffer has the same header with its total size at +0x14, then clusters + 1 + K float4 entries.
 - Lane 3 of an input lighting cluster entry is not light but the mean absolute RGB change since the last frame; the solve drops it.
 - The material buffers are built per cluster from the dynamic material workspace: albedo RGBA8 (RGB squared on use, alpha linear), emissive 4 × IEEE half, transparency u8.
-- Rival Town's albedo is 0xba, 0xba, 0xba, 0xff for the default material (0.75^2.2, as RenderEnlightenSystem sets it) with 29 distinct values in the big system, as the game sets per-material albedo at load. [ORACLE2 adv_rivalTown]
+- Rival Town's albedo is 0xba, 0xba, 0xba, 0xff for the default material (0.75^2.2, as RenderEnlightenSystem sets it) with 29 distinct values in the big system, from the meshes' first draws ("Materials"). [ORACLE2 adv_rivalTown]
 - Its emissive is mostly 0 with alpha 1.0, and its transparency 0. [ORACLE2 adv_rivalTown]
 
 ### Input lighting [EXE2 0x1401e5d20] [ORACLE2 adv_rivalTown]
