@@ -44,7 +44,10 @@ class MetaFile {
       final n = reg.typeNameOf(c.typeCrc);
       if (n != null) names[n] = c.versionCrc;
       final want = n == null ? null : reg.versionOf(n);
-      if (want != null && c.versionCrc != want && c.versionCrc != 0xffffffff) {
+      if (want != null &&
+          c.versionCrc != want &&
+          c.versionCrc != 0xffffffff &&
+          reg.alternateMembers(n!, c.versionCrc) == null) {
         throw TelltaleFormatError(
           'version mismatch for $n: file 0x${c.versionCrc.toRadixString(16)}, '
           'descriptor 0x${want.toRadixString(16)}',

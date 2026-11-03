@@ -193,7 +193,11 @@ class MetaWriter {
   }
 
   void writeClass(MetaObject o) {
-    final members = reg.membersOf(o.type) ?? _bad(o.type, o);
+    final v = o.version;
+    final members =
+        (v == null ? null : reg.alternateMembers(o.type, v)) ??
+        reg.membersOf(o.type) ??
+        _bad(o.type, o);
     for (final m in members) {
       if (!m.serialized) continue;
       final v = o.fields[m.name];

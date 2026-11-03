@@ -5,6 +5,7 @@ import 'types/extra_type_names.dart';
 import 'types/generated/s1_types.g.dart';
 import 'types/generated/s2_types.g.dart';
 import 'types/member.dart';
+import 'types/s2_alternate_types.dart';
 import 'types/unnamed_types.dart';
 
 const _unblocked = {
@@ -49,7 +50,9 @@ class MetaTypeRegistry {
     required Map<String, List<MemberDesc>> members,
     required Iterable<String> typeNames,
     Iterable<UnnamedType> unnamed = const [],
-  }) : _versions = {...versions, for (final u in unnamed) u.name: u.version},
+    Map<String, Map<int, List<MemberDesc>>> alternates = const {},
+  }) : _alternates = alternates,
+       _versions = {...versions, for (final u in unnamed) u.name: u.version},
        _members = {...members, for (final u in unnamed) u.name: u.members} {
     for (final n in [...typeNames, ...versions.keys]) {
       _names.putIfAbsent(crc64OfName(normType(n)), () => normType(n));
@@ -77,6 +80,7 @@ class MetaTypeRegistry {
     versions: s2TypeVersions,
     members: s2TypeMembers,
     typeNames: [...s2TypeNames, ...extraTypeNames],
+    alternates: s2AlternateTypes,
   );
 
   /// The registry for [game]'s season.
@@ -86,6 +90,7 @@ class MetaTypeRegistry {
   };
 
   final Map<String, int> _versions;
+  final Map<String, Map<int, List<MemberDesc>>> _alternates;
   final Map<String, List<MemberDesc>> _members;
   final Map<int, String> _names = {};
   final Map<String, int> _crcs = {};
@@ -103,6 +108,11 @@ class MetaTypeRegistry {
   }
 
   int? versionOf(String type) => _versions[normType(type)];
+
+  /// [type]'s members at a second shipped [version] beside [versionOf]'s,
+  /// or null.
+  List<MemberDesc>? alternateMembers(String type, int version) =>
+      _alternates[normType(type)]?[version];
   String? typeNameOf(int crc64) => _names[crc64];
 
   /// The CRC64 a file stores for [type]: its name's hash, or an unnamed

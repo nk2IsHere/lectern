@@ -9,9 +9,14 @@ class MetaObject {
     this.type, {
     Map<String, Object?>? fields,
     Map<String, Object?>? extra,
+    this.version,
   }) : fields = fields ?? {},
        extra = extra ?? {};
   final String type;
+
+  /// The class version CRC when the file stores [type] at an alternate
+  /// version (MetaTypeRegistry.alternateMembers); null for the registry's.
+  final int? version;
 
   /// Serialized members in descriptor order.
   final Map<String, Object?> fields;

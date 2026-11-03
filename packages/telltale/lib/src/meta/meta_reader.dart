@@ -251,15 +251,18 @@ class MetaReader {
 
   MetaObject readClass(String type) {
     final t = normType(type);
-    final members = reg.membersOf(t);
-    if (members == null) fail('unknown type "$t"');
     final want = reg.versionOf(t), have = fileVersions[t];
-    if (want != null && have != null && want != have) {
+    final alternate = want != null && have != null && want != have
+        ? reg.alternateMembers(t, have)
+        : null;
+    final members = alternate ?? reg.membersOf(t);
+    if (members == null) fail('unknown type "$t"');
+    if (alternate == null && want != null && have != null && want != have) {
       fail(
         'version mismatch for $t: file 0x${have.toRadixString(16)}, descriptor 0x${want.toRadixString(16)}',
       );
     }
-    final o = MetaObject(t);
+    final o = MetaObject(t, version: alternate == null ? null : have);
     for (final m in members) {
       if (!m.serialized) continue;
       o.fields[m.name] = reg.isBlocked(m.type, m.flags)
