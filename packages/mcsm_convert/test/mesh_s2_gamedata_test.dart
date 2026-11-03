@@ -1,0 +1,69 @@
+@Tags(['gamedata'])
+library;
+
+import 'package:mcsm_convert/mcsm_convert.dart';
+import 'package:telltale/telltale.dart';
+import 'package:test/test.dart';
+
+import 'support/gamedata.dart';
+
+void main() {
+  final dir = gameDir('s2');
+  final skip = dir == null ? 'no s2 install' : false;
+  final reg = MetaTypeRegistry.s2;
+  late GameVfs vfs;
+  late SymbolNames names;
+  setUpAll(() {
+    vfs = GameVfs.mount(GameInstall.open(dir!));
+    names = MapSymbolNames(vfs.allCopies().map((c) => c.first.name));
+  });
+  tearDownAll(() => vfs.close());
+  MetaFile load(String n) => MetaFile.parse(vfs.resolve(n)!.open(), reg);
+
+  test('a Jesse 201 rig converts with one skin over the skeleton', () {
+    final skl = SkeletonInfo.fromMeta(load('skM1_jesse201.skl'));
+    final glb = convertRigS2(
+      skl,
+      [
+        for (final part in ['head', 'body', 'legs', 'armLeftDefault'])
+          RigMeshS2(part, MeshS2.fromMeta(load('skM1_jesse201_$part.d3dmesh'))),
+      ],
+      name: 'jesse201',
+      names: names,
+    );
+    final p = readGlb(glb);
+    expect(validateGltf(p.json, p.bin), isEmpty);
+    expect((p.json['skins'] as List).length, 1);
+    final meshes = (p.json['meshes'] as List).cast<Map<String, Object?>>();
+    for (final m in meshes) {
+      final prim = (m['primitives'] as List).first as Map;
+      final attrs = prim['attributes'] as Map;
+      expect(attrs.keys, containsAll(['POSITION', 'NORMAL', 'TANGENT']));
+      expect(attrs.keys, containsAll(['TEXCOORD_0', 'JOINTS_0', 'WEIGHTS_0']));
+    }
+    final mat = (p.json['materials'] as List).first as Map;
+    final textures = (mat['extras'] as Map)['textures'] as Map;
+    expect(textures.keys, contains('Material - Diffuse Texture'));
+  }, skip: skip);
+
+  test(
+    'a lightmapped scene mesh carries its lightmap UVs and shadow batches',
+    () {
+      final m = MeshS2.fromMeta(
+        load('adv_orderHallTreasureRoom201_meshesAInterior.d3dmesh'),
+      );
+      final p = readGlb(convertMeshS2(m, names: names));
+      expect(validateGltf(p.json, p.bin), isEmpty);
+      final mesh = (p.json['meshes'] as List).first as Map;
+      final extras = mesh['extras'] as Map;
+      expect(extras['uvSets'], {'uv0': 0, 'uv5': 1});
+      expect(extras['shadowBatches'], isNotEmpty);
+      expect((extras['lightmap'] as Map)['mLightmapTexCoordVersion'], 31);
+      expect(
+        (mesh['primitives'] as List).length,
+        m.batches.where((b) => !b.shadow).length,
+      );
+    },
+    skip: skip,
+  );
+}

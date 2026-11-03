@@ -107,17 +107,27 @@ ConvertJobResult runConvertJob({
         switch (ext) {
           case 'd3dtx':
             final c = convertTexture(TextureInfo.fromMeta(f));
-            write('textures/$stem.png', c.png);
+            // The PNG, and S2's further layers and raw texels.
+            for (final (rel, bytes) in c.files(stem)) {
+              write('textures/$rel', bytes);
+            }
             write(
               'textures/$stem.json',
               utf8.encode(const JsonEncoder.withIndent(' ').convert(c.sidecar)),
             );
           case 'd3dmesh':
-            final glb = convertMeshS1(
-              MeshS1.fromMeta(f),
-              textures: bind,
-              names: syms,
-            );
+            final mesh = f.root as MetaObject;
+            final glb = mesh.extra.containsKey('meshData')
+                ? convertMeshS2(
+                    MeshS2.fromMeta(f),
+                    textures: bind,
+                    names: fileSymbolNames(f, syms),
+                  )
+                : convertMeshS1(
+                    MeshS1.fromMeta(f),
+                    textures: bind,
+                    names: syms,
+                  );
             checkGlb(glb);
             write('meshes/$stem.glb', glb);
           case 'anm':
