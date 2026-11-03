@@ -1,4 +1,4 @@
-// Compares a session's event log with SP3f's D1 baseline up to the first
+// Compares a session's event log with the D1 baseline up to the first
 // pick: both aligned on cs_treeHouse_1's start, events matched per
 // (type, key) in order, times compared to a frame. Ours may run scene setup
 // (base layers, the blocker) a few frames before that start, where D1 did it

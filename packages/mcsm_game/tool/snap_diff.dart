@@ -3,7 +3,7 @@
 // and reports where they differ: values, types, and identity (an object of
 // one graph standing for two of the other). A restored session compared
 // with the session its snapshot was written from shows every piece of state
-// the snapshot missed (spec 2026-10-29-state-snapshots, verification).
+// the snapshot missed.
 import 'dart:async';
 import 'dart:collection';
 import 'dart:mirrors';

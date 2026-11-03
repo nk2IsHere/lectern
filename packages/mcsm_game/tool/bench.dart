@@ -1,5 +1,4 @@
-// Headless game-side bench (docs/superpowers/specs/2026-10-13-performance-
-// design.md R2): the golden route with the autopilot, timing the
+// Headless game-side bench: the golden route with the autopilot, timing the
 // GameSession.onPhase sections per frame over the acceptance stretches.
 // `dart run tool/bench.dart [--until=430]` (MCSM_SLICE overrides the slice).
 import 'dart:io';

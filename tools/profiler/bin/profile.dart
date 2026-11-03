@@ -1,8 +1,8 @@
-// The player's VM-service profiler (docs/superpowers/plans/2026-10-13-perf-
-// c1-gc.md): attaches to a profile build and, per window of game time (read
-// from the run's --profile frames.jsonl), records CPU samples (top self and
-// inclusive functions), GC pauses (the timeline's GC stream) and the heap by
-// class (the allocation profile: on this VM its "accumulated" figures are the
+// The player's VM-service profiler: attaches to a profile build and, per
+// window of game time (read from the run's --profile frames.jsonl), records
+// CPU samples (top self and inclusive functions), GC pauses (the timeline's
+// GC stream) and the heap by class (the allocation profile: on this VM its
+// "accumulated" figures are the
 // heap's current contents and the reset does not clear them, so `alloc` and
 // its mbPerSecond are what the heap holds, not an allocation rate; see
 // heap_report.dart).

@@ -4,16 +4,11 @@
 # (src-<name>, worktrees of the scratch clone c2-src) and test slices
 # (slice-<name>). Without --yes it only lists what it would delete.
 #
-# Never deleted:
-#   mcsm, mcsm-head, head-src  the shared mirror and play.sh's HEAD build
-#   c2-src                     the scratch clone (its fix-<name> branches stay
-#                              when their worktrees go)
-#   oracle-audio, engine       the FMOD oracle bottle, the engine checkout
-#   a dir named by --keep, or holding a .in-use file (agents mark the mirror
-#   and worktree they work in), or that a running process uses (in its
-#   command line or as its working directory)
-# Test slices (slice-*) go only with --slices. A worktree with uncommitted
-# changes is kept and reported (git worktree remove refuses it).
+# Never deleted: mcsm, mcsm-head, head-src (the shared mirror, play.sh's
+# HEAD build), c2-src (the scratch clone; its branches stay), oracle-audio and
+# engine, a dir named by --keep or holding .in-use, or one a running process
+# uses. Test slices go only with --slices; a worktree with uncommitted
+# changes is kept and reported.
 set -e
 source ${0:A:h}/env.sh
 work=$MCSM_DATA/work

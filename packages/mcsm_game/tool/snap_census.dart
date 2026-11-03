@@ -1,7 +1,7 @@
 // Snapshot census (JIT only, dart:mirrors): replays a route to --until, then
 // walks every object reachable from the GameSession and prints, per class,
 // how many instances and which fields hold what. A development aid for the
-// state snapshots (spec 2026-10-29-state-snapshots).
+// state snapshots (docs/formats/port/snapshot.md).
 //
 //   dart run tool/snap_census.dart <route.jsonl> --slice=<dir> --until=<t>
 import 'dart:io';

@@ -1,4 +1,4 @@
-// Snapshot write/read timing (spec 2026-10-29-state-snapshots, R5), AOT-able
+// Snapshot write/read timing, AOT-able
 // (no mirrors): restores a snapshot of the route (or replays to --at), then
 // times --n writes and one read.
 //

@@ -2,7 +2,7 @@
 // replays a route headless (as route_check; MCSM_ROUTE_HOLD_CHOICES=<run events.jsonl> holds it at each recorded choice) and prints,
 // at each frame number, the time, camera, the named agents' world transforms and the playing chores of priority >= 0 with their
 // times; --match: each frame a matching chore plays, with its time; --track: an agent's world position per frame in [from, until].
-// Finds a dump's moment in a newer build, whose replay drifts after choices: the chore time at the user's frame (old build),
+// Finds a dump's moment in a newer build, whose replay drifts after choices: the chore time at the reporter's frame (old build),
 // then the time that chore reaches it (new build), or an alignment of the two builds' tracks of Jesse.
 import 'dart:io';
 import 'package:mcsm_game/mcsm_game.dart';

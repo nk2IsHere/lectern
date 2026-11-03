@@ -1,4 +1,4 @@
-// Snapshot check (spec 2026-10-29-state-snapshots, R4): replays a route
+// Snapshot check: replays a route
 // and, at each --at time, writes a snapshot of the game, reads it into a
 // fresh session and checks the restored session against the original:
 //

@@ -162,8 +162,7 @@ Future<void> main(List<String> args) async {
     preload: args.contains('--preload'),
   );
   // --snapshot=<file>: the replay starts from that snapshot of the route
-  // (state snapshots spec R4: its fingerprint from there is the straight
-  // replay's from that frame on).
+  // (its fingerprint from there is the straight replay's from that frame on).
   final snap = switch (_opt(args, 'snapshot')) {
     final String p =>
       GameSnapshot.open(p) ?? (throw ArgumentError('$p: not a snapshot')),

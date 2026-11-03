@@ -6,19 +6,13 @@
 #   MCSM_BACKGROUND  1 (default): a player started from these scripts runs
 #              unattended — it never activates, takes focus or the pointer
 #              (MainFlutterWindow.swift), so test runs don't disturb a player in
-#              use; tool/play.sh clears it for the user's own window.
-#   MCSM_LOCAL_ENGINE  the patched Flutter engine for release builds
-#              (third_party/flutter_engine/README.md). Unset (default): used
-#              when one is there — $MCSM_DATA/engine/<target>/src (fetched by
-#              third_party/flutter_engine/fetch.sh) or
-#              $MCSM_DATA/engine/flutter/engine/src (built by build.sh) — else
-#              Flutter's stock engine. `off` or empty: always the stock engine.
-#              A path: that engine checkout's (or package's) engine/src.
-#   MCSM_LOCAL_ENGINE_NAME  its out dir: host_release_arm64 on an arm64 Mac
-#              (default there), host_release on an Intel Mac. The app is then
-#              built for that one architecture (a universal one only through
-#              apps/mcsm_player/tool/universal_app.sh). Profile and debug
-#              builds always use the stock engine.
+#              use; tool/play.sh clears it for the owner's own window.
+#   MCSM_LOCAL_ENGINE  the patched engine for release builds, used when one
+#              is there (fetched or built; third_party/flutter_engine/README.md),
+#              else the stock one; `off` or empty: stock; a path: that engine/src.
+#   MCSM_LOCAL_ENGINE_NAME  its out dir (host_release_arm64 on an arm64 Mac,
+#              host_release on Intel): release builds for that architecture
+#              only; profile and debug builds use the stock engine.
 #   PATH, PUB_CACHE  the project's own Flutter (data/flutter, 3.47.7 stable) and pub
 #              cache; update the SDK with `$MCSM_FLUTTER/bin/flutter upgrade`.
 mcsm_repo=${${(%):-%x}:A:h:h:h}

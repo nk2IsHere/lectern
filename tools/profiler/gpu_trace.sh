@@ -1,6 +1,6 @@
 #!/bin/zsh
 # gpu_trace.sh <mcsm_player binary> <outDir> <delay s> [player args…]: plays
-# unattended and silent at the user's window with MCSM_GPU_PASS_LOG, records
+# unattended and silent at the owner's window with MCSM_GPU_PASS_LOG, records
 # a 3 s Metal System Trace after <delay> seconds, exports its GPU intervals
 # and prints the GPU time per render pass (gpu_passes.py). E.g. a scene
 # bench entry: --slice=… --routes=… --route=<bench out>/<entry>/route.jsonl

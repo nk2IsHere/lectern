@@ -97,8 +97,8 @@ Future<void> main(List<String> args) async {
   );
   final registry = gameSnapRegistry(extra: registerBridgeSnap);
   // --snapshot=<file>: from that snapshot of the route, its bridge state
-  // included (state snapshots spec R4): the commands from there are the
-  // straight replay's from that frame on.
+  // included: the commands from there are the straight replay's from that
+  // frame on.
   final snap = switch (_opt(args, 'snapshot')) {
     final String p =>
       GameSnapshot.open(p) ?? (throw ArgumentError('$p: not a snapshot')),

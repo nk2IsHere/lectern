@@ -44,8 +44,8 @@ extension _ProbeOut on ProbeRun {
     if (watch != null) {
       File('$out/watch.txt').writeAsStringSync(watched.join('\n'));
     }
-    // The event stores the run wrote to (the save slot's log), as the user
-    // store keeps them.
+    // The event stores the run wrote to (the save slot's log), as UserStore
+    // keeps them.
     for (final st in s.events.stores) {
       if (st.name.toLowerCase().startsWith('generatedlog')) continue;
       File('$out/estores/${st.name}.json')
