@@ -1,6 +1,5 @@
 import 'package:mcsm_chore/testing.dart';
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:test/test.dart';
 
 import 'support/session_fixture.dart';

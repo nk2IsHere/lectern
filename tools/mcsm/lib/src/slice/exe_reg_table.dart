@@ -34,7 +34,7 @@ List<String> scanRegistrations(
 
 /// The same for Minecraft2.exe (x64), whose static initialisers tail-call
 /// the register function: `mov rdx, [rip+o]; lea r9, [rip+name];
-/// lea r8, [rip+fn]; lea rcx, [rip+rec]; jmp <register>`
+/// lea r8, [rip+fn]; lea rcx, [rip+rec]; jmp register`
 /// (`48 8B 15 d32 4C 8D 0D d32 4C 8D 05 d32 48 8D 0D d32 E9 r32`), see
 /// formats/s2/lua.md "Engine bindings".
 List<String> scanRegistrationsX64(

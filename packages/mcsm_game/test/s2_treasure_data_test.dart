@@ -13,10 +13,10 @@ import '../tool/oracle_events/bridge_log.dart';
 import '../tool/oracle_events/compare.dart';
 
 /// The treasure room from its debug start through the first choice and
-/// past it (S2c's acceptance): the recorded route replayed with the audio
-/// bridge, against the exe's event log of the same start
-/// (research/2026-11-03/s2c2/treasure-reference.txt). The reference holds
-/// `route.jsonl` (debug_run.dart --choose=1) and `oracle_events.jsonl`.
+/// past it: the recorded route replayed with the audio bridge, against the
+/// exe's event log of the same start (formats/s2/chores.md, areas/s2.md
+/// "Playback"). The reference holds `route.jsonl` (debug_run.dart
+/// --choose=1) and `oracle_events.jsonl`.
 void main() {
   final slice =
       Platform.environment['MCSM_S2_SLICE'] ??

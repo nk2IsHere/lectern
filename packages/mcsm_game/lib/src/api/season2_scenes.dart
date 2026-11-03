@@ -3,7 +3,6 @@
 // path"). Bound for S2 sessions only.
 import 'package:mcsm_lua/mcsm_lua.dart';
 
-import '../lua/objects.dart';
 import '../scenes/scenes.dart';
 import '../session/session.dart';
 
