@@ -252,8 +252,8 @@ extension GameSessionBoot on GameSession {
   }
 
   /// What the menu leaves before an episode starts: the current subproject
-  /// (SetupSubProject) and save slot 1 with Player Choice 4 (male Jesse 1,
-  /// PlayerChoice_Set; the slice mounts the male sets).
+  /// (SetupSubProject) and save slot 1 with the season's male Jesse 1
+  /// Player Choice (PlayerChoice_Set; the slice mounts the male sets).
   void _seedMenuState(String episodeSet) {
     void write(PropSet set, String key, Object? value) {
       final crc = symbolOfLua(key);
@@ -270,9 +270,13 @@ extension GameSessionBoot on GameSession {
       write(prefs, 'Saved Game Bundle', 'saveslot1.bundle');
     }
     if (!resources.bundles.containsKey('saveslot1.bundle')) {
-      final meta = runtime.props.detached(
-        'bundle:saveslot1.bundle/metadata_slot.prop',
-      )..setLocal(symbolOfLua('Player Choice'), 'float', 4.0);
+      final meta =
+          runtime.props.detached('bundle:saveslot1.bundle/metadata_slot.prop')
+            ..setLocal(
+              symbolOfLua('Player Choice'),
+              'float',
+              season.newGamePlayerChoice,
+            );
       resources.bundles['saveslot1.bundle'] = {'metadata_slot.prop': meta};
       resources.resourceLocations['saveslot1.bundle'] = '<user>';
     }

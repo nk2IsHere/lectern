@@ -11,6 +11,7 @@ class GameSeason {
     this.luaProfile,
     this.firstEpisodeSet,
     this.beginEpisodePrefix,
+    required this.newGamePlayerChoice,
   });
 
   /// `s1`, `s2`: the manifest's and the install folder's name.
@@ -28,13 +29,24 @@ class GameSeason {
   /// digit (S1 Menu_Main.lua: `"Minecraft10" .. n`).
   final String? beginEpisodePrefix;
 
+  /// The save slot's "Player Choice" the menu leaves for a new game with
+  /// the default male Jesse: S1's male 1 is choice 4 (PlayerChoice.lua,
+  /// three looks per gender), S2's is choice 7 (six per gender,
+  /// `choice > kChoicesPerGender` is male).
+  final double newGamePlayerChoice;
+
   static const s1 = GameSeason._(
     's1',
     luaProfile: LuaProfile.gameApp,
     firstEpisodeSet: 'Minecraft101',
     beginEpisodePrefix: 'Minecraft10',
+    newGamePlayerChoice: 4,
   );
-  static const s2 = GameSeason._('s2', luaProfile: LuaProfile.minecraft2);
+  static const s2 = GameSeason._(
+    's2',
+    luaProfile: LuaProfile.minecraft2,
+    newGamePlayerChoice: 7,
+  );
   static const all = [s1, s2];
 
   /// The season named [name]; a slice without one is S1's.
