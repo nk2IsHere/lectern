@@ -47,6 +47,13 @@ The port's S2-only bindings are `packages/mcsm_game/lib/src/api/season2.dart`, `
 - The UI and logic scenes S2's Lua adds on the path: logic, ui_overlay, ui_dialog, ui_inventory, ui_subtitle (at the episode boot), ui_reticle, ui_fryingPan, audio (the episode's first script), ui_notification (the choice) and ui_quicktimeEvent (with the next location's background add). [ORACLE2 ep201 Treasure Room Intro]
 - At 26.9 s the intro's dialog runs `Game_PreloadAndAddScene("BeaconTown")`, whose `SceneAddWithOptions(adv_beaconTown.scene, {agentPriority, async})` loads the next location in the background over about ten frames. [ORACLE2 ep201 Treasure Room Intro] [LOCAL Game.lua]
 
+## Playback: buttons' sounds and choice icons [EXE2 0x1404aca70, 0x1404ac500, 0x1404accb0, 0x1404b2cc0]
+
+- `SoundGetGuidFromProperty(props, key)` looks the key (a string, made a Symbol) up in the set and its parents and, when its value is a `SoundEventName`, returns the event GUID as a Symbol; otherwise nil.
+- `SoundPlayEventByGuid(guid [, volume = 1 [, f = 0 [, scene]]])` reads its arguments as `SoundPlayEventByName` does (0x1404accb0) and plays the event through the sound system's main-thread play (0x14023c500); it returns the event's playback controller.
+- On the treasure room's path Button.lua's key holds no `SoundEventName`, so the click plays no Lua sound, and the exe's only `ui_press` there is the button's emitter. [LOCAL] [ORACLE2 ep201 Treasure Room Intro]
+- `ChoreGoToPauseAndKill(chore, time [, agent, as …])` makes a PlaybackController, plays the chore at priority 9999999 with the remap pairs (from argument 3), sets it active, sets its time, plays it and sets its end flag (8), so the chore gives the pose at that time once and its next update ends it; it returns nothing.
+
 ## No-ops and constants [EXE2]
 
 - 17 bodies do nothing but clear their arguments (no-ops), and 28 return a fixed value (one more returns a fixed integer through the iOS store); the port binds the 45 so (`season2.dart`).
@@ -88,7 +95,7 @@ scenes (S2's scene options and agent priorities), walk (S2's locomotion state, w
 | `CheckEDATKey` | S1 | real, 39 ins. [EXE2 0x1405072e0] | 1: DLCStatus |  | offline |
 | `ChoreGetAgentAttachment` | S1 | real, 206 ins. [EXE2 0x1404af9c0] | 1: Tools |  | tools |
 | `ChoreGetAgentNames` | S2 | real, 138 ins. [EXE2 0x1404af5d0] | 15: Camera, LightComposerCharacter, ProductionReport +1 |  | chores |
-| `ChoreGoToPauseAndKill` | S2 | real, 308 ins. [EXE2 0x1404b2cc0] | 24: DialogChoices, Menu_CrowdPlayMessaging, Reticle +2 |  | dialog-ui |
+| `ChoreGoToPauseAndKill` | S2 | real, 308 ins. [EXE2 0x1404b2cc0] | 24: DialogChoices, Menu_CrowdPlayMessaging, Reticle +2 |  | done |
 | `ChoreResourceRemoveAnimatedValue` | S1 | real, 109 ins. [EXE2 0x1404b1bd0] | 1: Tools |  | tools |
 | `ChoreSetAttachmentAgent` | S1 | real, 171 ins. [EXE2 0x1404b07b0] | 1: Tools |  | tools |
 | `ControllerFind` | S2 | real, 68 ins. [EXE2 0x1404c8d60] | 6: Chase, SeaTempleInteriorCenter, env_caveWondersTunnels (dlog) +1 |  | chores |
@@ -278,8 +285,8 @@ scenes (S2's scene options and agent priorities), walk (S2's locomotion state, w
 | `ShaderSetScaleU` | S2 | real, 70 ins. [EXE2 0x1404d9860] | 1: Utilities |  | look |
 | `ShowGenericTextBox` | S1 | real, 119 ins. [EXE2 0x1404ef3f0] | 1: Menu_TextEntry |  | menus |
 | `ShowPasswordBox` | S1 | real, 114 ins. [EXE2 0x1404eef60] | 2: Menu_TextEntry, UserManager_TTAuthentication |  | menus |
-| `SoundGetGuidFromProperty` | S2 | real, 151 ins. [EXE2 0x1404aca70] | 2: Button, Widget |  | audio |
-| `SoundPlayEventByGuid` | S2 | real, 43 ins. [EXE2 0x1404ac500] | 2: Button, Widget |  | audio |
+| `SoundGetGuidFromProperty` | S2 | real, 151 ins. [EXE2 0x1404aca70] | 2: Button, Widget |  | done |
+| `SoundPlayEventByGuid` | S2 | real, 43 ins. [EXE2 0x1404ac500] | 2: Button, Widget |  | done |
 | `TellNetConnect` | S2 | real, 112 ins. [EXE2 0x140513020] | 1: CrowdPlay |  | offline |
 | `TellNetDisconnect` | S2 | real, 24 ins. [EXE2 0x140513240] | 0:  |  | offline |
 | `TellNetEndVotingSession` | S2 | real, 20 ins. [EXE2 0x140513870] | 1: CrowdPlay |  | offline |

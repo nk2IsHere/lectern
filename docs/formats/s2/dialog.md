@@ -21,5 +21,5 @@ Their layouts are in [dlg](../telltale/dlg.md); our flow form is in [flow](../po
 - The cancel (0x140658c70) clears the instance's `dlg active instance choices` and `dlg pending instance choices` values (0x140658b60 on each Symbol) and runs the choices-changed callbacks (the list 0x1410bcb80) with the instance's id.
 - Only `DlgAddCallbackChoicesChanged` (0x1404f59f0) adds to that list, and no S2 script calls it. [LOCAL S2 Lua]
 - In evaluation mode (3) it only counts; in mode 2 it does nothing.
-- The update does not read `mCancelGroup`, and nothing else in the exe reads it. [INF]
+- The update does not read `mCancelGroup`; who does is not traced. [INF]
 - S2's `Dialog.lua` registers a node-begin callback for "cancel choices" (`Dialog_OnCancelChoicesBegin`, then `Callback_DialogOnCancelChoicesBegin`), which `DialogChoices.lua` handles in `Dialog_OnCancelChoice`: the dialog UI takes the choices down from Lua. [LOCAL S2 Lua strings]

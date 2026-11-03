@@ -187,6 +187,10 @@ class Controller {
   /// Clamped at the length and waiting for the next update to stop.
   bool get ended => _ended;
 
+  /// Marks it as at its end (0x8) now, so its next update ends it
+  /// (Minecraft2.exe's `ChoreGoToPauseAndKill`).
+  void markEnded() => _ended = true;
+
   /// Own × the parent's; 0 once stopped.
   /// (No `?.`/`??` on the parent's: a nullable double is boxed, and this is
   /// read for every resource of every chore each frame; perf.)
