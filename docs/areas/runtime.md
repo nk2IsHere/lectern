@@ -8,7 +8,8 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 
 ## Code
 
-- `packages/mcsm_lua` — Lua 5.2.3 as GameApp.exe builds it: float32 numbers, the 5.2.3 VM, threads, `ltable.c` hash layout, the chunk codec, profiles `LuaProfile.stock` and `LuaProfile.gameApp`.
+- `packages/mcsm_lua` — Lua 5.2.3 as the exes build it: float32 numbers, the 5.2.3 VM, threads, `ltable.c` hash layout, the chunk codec, profiles `LuaProfile.stock`, `gameApp` (S1) and `minecraft2` (S2); `number_x64.dart` and `lib/math_x64.dart` hold the x64 build's parts.
+- `packages/mcsm_math/lib/ucrt.dart` — Minecraft2.exe's UCRT float functions (`sinf`, `acosf`, `powf`, ...) reimplemented from the exe, FMA3 paths included.
 - `packages/mcsm_lua_native` — stock Lua 5.2.3 configured like the exe, compiled in a Rust crate (`native/`), exposed as `NativeLuaCompiler` for text chunks.
 - `packages/mcsm_flow` — the flow model (one JSON file per dlog, S1's 16 node kinds and S2's `cancelChoices` and `storyBoard`) and `DlgManager`, the dialog executor; the node kinds are in `exec/nodes/` (StoryBoard runs as Marker; CancelChoices waits for S2c, see [s2/dialog](../formats/s2/dialog.md)).
 - `packages/mcsm_chore` — `ChoreEngine`: chore playback, mixers, nested chores, look-at solving, skeleton pose values, texture values, events; `lib/src/` holds `model/` (chore data, curves, symbols), `clip/` (clips, poses, mirroring), `mix/` (the mixers, Location Info, look-at, walk paths), `engine/` (the engine, chore instances, controllers) and `slice/` (the slice index, snapshot codecs).
@@ -21,6 +22,7 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 ### Lua
 
 - `gameApp` adds the exe's patches: non-raising `error`, no-op `print`, the engine `require` searcher, `table.getn/find/contains`, `math.mod`, xorshift `math.random` on the engine generator, the static MSVC CRT's number text, x87 `%` and `tonumber`.
+- `minecraft2` has the same patches on the x64 build: a 64-bit `lua_Integer`, float `%`, `^`, `tonumber` and math library (the UCRT's float functions), NaN operands passed on, the UCRT's number text and `gmtime`; a probe of about 110,000 cases matches the exe line for line ([s2/lua.md](../formats/s2/lua.md)).
 - Text chunks (Script nodes, visibility conditions, `DoString`, edited `.lua` files) need a VM built with `compiler: const NativeLuaCompiler()`; pure-Dart contexts still run bytecode.
 - The engine API is natives on `LuaThread` in C-API style; script threads are `vm.newThread(fn)` plus `resume`.
 - The reference oracle is PUC-Rio 5.2.3 built with the exe's number configuration into `$MCSM_DATA/tools/lua52f/`.
@@ -77,12 +79,13 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 
 ### Seasons
 
-- `GameSeason` comes from the slice manifest's `season`: S1 holds the Lua exe profile, the first episode set (`Minecraft101`) and the "Begin Episode" prefix; S2's entries throw `UnsupportedError` until S2c.
+- `GameSeason` comes from the slice manifest's `season`: S1 holds the Lua exe profile, the first episode set (`Minecraft101`) and the "Begin Episode" prefix; S2 holds its Lua profile, and its menu entries throw `UnsupportedError` until they are traced.
 - The runtime is still S1's exe trace throughout; S2's addresses and bindings get keyed by season in S2c.
 
 ## How to check it
 
-- `dart test` in `mcsm_lua`, `mcsm_lua_native`, `mcsm_flow`, `mcsm_chore`, `mcsm_runtime` and `mcsm_game`; `-t oracle` runs the Lua traces against the reference build, `slicedata` tests need a live slice (`$MCSM_EP10<n>_SLICE`).
+- `dart test` in `mcsm_math`, `mcsm_lua`, `mcsm_lua_native`, `mcsm_flow`, `mcsm_chore`, `mcsm_runtime` and `mcsm_game`; `-t oracle` runs the Lua traces against the reference build, `slicedata` tests need a live slice (`$MCSM_EP10<n>_SLICE`).
+- After a change to the S2 profile, rerun its probe in the exe (`mcsm_lua_native/test/s2/probe.lua` through the S2 harness's `lua` command) and compare with `dart run tool/s2_probe.dart <dir> --oracle=<the exe's output>`.
 - `packages/mcsm_game/tool/episode_probe.dart` enters any scene or plays a new game headless; `census.dart` and `unbound_census.dart` list engine names called and unbound.
 - `route_check.dart`, `route_bench.dart --fingerprint` and `route_audio.dart` replay a route headless ([testing](testing.md)).
 - `snap_check.dart <route> --at=… --diff --then=300`, `snap_compare.dart` and `test/snapshot_data_test.dart` show missed snapshot state; bump `gameSnapshotVersion` when the format changes.
@@ -91,6 +94,6 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 ## Open items
 
 - Untraced or inferred rules are marked `[INF]` in the formats docs; each is an open item there.
-- S2's Lua exe profile (x64 MSVC 2015/UCRT runtime), engine names and dialog nodes (S2a, S2c).
+- S2's engine names and dialog nodes (S2a, S2c); text chunks are compiled with GameApp.exe's constant folding, which differs from Minecraft2.exe's for a constant `%` or `^` (no S2 dialog text has one).
 - The Lua stack boxes every number; the heaviest sim scenes spend much of their tick there (a VM change, see [perf](perf.md)).
 - The main menu's own save UI and pruning of old run snapshots.

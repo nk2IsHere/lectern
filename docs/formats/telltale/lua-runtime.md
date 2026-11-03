@@ -187,11 +187,10 @@ By argument count:
 
 ### S2's random numbers [EXE2] [ORACLE2 harness]
 
-- Minecraft2.exe keeps stock Lua 5.2's `math.random` and `math.randomseed`. [EXE2 0x14097a2a0, 0x14097a3f0]
-  - They compute `rand() % RAND_MAX` scaled, with the MSVC CRT's per-thread LCG (×0x343fd + 0x269ec3), and `srand`.
+- Minecraft2.exe's math table still holds stock Lua 5.2's `math.random` and `math.randomseed` on the CRT's `rand()` (×0x343fd + 0x269ec3) and `srand`, but script manager init replaces both with engine functions on the xorshift generator, as S1 does. [EXE2 0x14097a2a0, 0x14097a3f0]
 - S2's `RandomSeed` seeds that CRT state with `srand(n)` next to the engine generator. [EXE2 0x1404c11a0]
-- The engine generator, which `RandomFloat` and `RandomInt` use, is the object at 0x1410bcc28. [EXE2 0x1410bcc28]
-- So S2's `math.random` draws from the CRT LCG, not from a xorshift.
+- The engine generator, which `RandomFloat`, `RandomInt` and `math.random` use, is the object at 0x1410bcc28. [EXE2 0x1410bcc28]
+- S2's `math.random` takes 64-bit integers; see [s2/lua.md](../s2/lua.md) "Random numbers".
 - S2's `_project.lua` calls `RandomSeed(0)` at boot, as S1's Project.lua does. [LOCAL]
 - See [s2/exe.md](../s2/exe.md).
 

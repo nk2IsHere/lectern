@@ -39,8 +39,8 @@ The Blowfish is the same modified variant the archives use, with the same tail r
 
 - Lua 5.2.3 (`$LuaVersion: Lua 5.2.3`) is statically linked into the x64 exe. [LOCAL]
 - Since the chunk header has a 4-byte size_t on a 64-bit exe, its undump is patched. [INF]
-- The C runtime is MSVC 2015 x64 with the UCRT, so S1's number and text quirks ([lua-runtime.md](lua-runtime.md) "Build") do not carry over without a check. [INF]
+- The C runtime is the static MSVC 2015 x64 UCRT; its integers, float arithmetic, number text and float maths differ from S1's, as [s2/lua.md](../s2/lua.md) lists. [EXE2] [ORACLE2 probe]
 - Every engine Lua function is registered through one function, called from small static-init stubs. [EXE2 0x14015b5e0]
   - A scan of those stubs lists 1,425 binding names with their C addresses. [LOCAL]
   - The same scan finds nothing in S1's 32-bit exe. [LOCAL]
-- S2's random numbers differ from S1's: see [lua-runtime.md](lua-runtime.md) "Random numbers".
+- S2's `math.random` is the engine generator as in S1, with 64-bit integer bounds: see [s2/lua.md](../s2/lua.md) "Random numbers".
