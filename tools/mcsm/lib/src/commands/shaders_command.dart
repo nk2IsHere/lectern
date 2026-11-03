@@ -7,6 +7,7 @@ import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:telltale/telltale.dart';
 
+import '../slice/metal_check.dart';
 import '../slice/shader_bundle.dart';
 import '../slice/slice_shaders.dart';
 import 'info_command.dart';
@@ -95,7 +96,8 @@ class _Compile extends Command<int> {
   @override
   final description =
       "Translate distinct shaders of the five packs and compile them for Metal and Vulkan with the patched engine's "
-      'impellerc (bundles of --batch entries, a failing batch retried entry by entry); lists failures by cause.';
+      'impellerc (bundles of --batch entries, a failing batch retried entry by entry), then the MSL with '
+      "Apple's Metal compiler on macOS; lists failures by cause.";
   @override
   String get invocation =>
       'mcsm shaders compile <s2 install> [--offset=N --limit=M]';
@@ -176,6 +178,24 @@ class _Compile extends Command<int> {
       return msg.isEmpty ? 'impellerc exit ${r.exitCode}' : msg;
     }
 
+    final metal = MetalCompiler.find();
+
+    // The engine compiles the MSL at run time; Apple's compiler checks it.
+    Future<void> checkMetal(int k) async {
+      if (metal == null) return;
+      final f = File('${tmp.path}/b$k.shaderbundle');
+      for (final MapEntry(key: e, value: msl) in metalSources(
+        f.readAsBytesSync(),
+      ).entries) {
+        final err = await metal.check(msl, '${tmp.path}/m$k.metal');
+        final rec = results[e.substring(1)]!;
+        if (err != null) {
+          rec['state'] = 'failed';
+          rec['error'] = 'metal: $err';
+        }
+      }
+    }
+
     Future<void> worker(int k) async {
       while (next < batches.length) {
         final ids = batches[next++];
@@ -183,12 +203,17 @@ class _Compile extends Command<int> {
           for (final sm in ids) {
             results[sm]!['state'] = 'compiles';
           }
+          await checkMetal(k);
           continue;
         }
         for (final sm in ids) {
           final err = await build([sm], k);
           results[sm]!['state'] = err == null ? 'compiles' : 'failed';
-          if (err != null) results[sm]!['error'] = err;
+          if (err != null) {
+            results[sm]!['error'] = err;
+          } else {
+            await checkMetal(k);
+          }
         }
       }
     }
@@ -209,6 +234,7 @@ class _Compile extends Command<int> {
       const JsonEncoder.withIndent(' ').convert({
         'impellerc': imp,
         'options': s2EntryOptions,
+        'metalChecked': metal != null,
         'distinct': all.length,
         'offset': offset,
         'compiled': todo.length,

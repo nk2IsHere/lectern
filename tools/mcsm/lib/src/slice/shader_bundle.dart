@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 
+import 'metal_check.dart';
 import 'shader_bundle_split.dart';
 
 /// The backends a slice carries, and the directory each goes to: S2 needs
@@ -99,7 +100,9 @@ class ShaderBundleReport {
 /// `bundle/<metal|vulkan>/<k>.shaderbundle.gz`, as a player opens only its
 /// own. The GLSL is removed after (`mcsm shaders find` regenerates it).
 /// A failing shard is retried entry by entry; entries name their backends
-/// ("targets"), so GL is not compiled.
+/// ("targets"), so GL is not compiled. On macOS each entry's MSL is also
+/// compiled with Apple's compiler, as the engine compiles it at run time; a
+/// shader whose MSL does not compile records `metalError`.
 Future<ShaderBundleReport> buildS2ShaderBundle(
   String sliceDir, {
   required String impellerc,
@@ -163,8 +166,20 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
     return msg.isEmpty ? 'impellerc exit ${r.exitCode}' : msg;
   }
 
-  void split(String full, int k, List<String> ids) {
+  final metal = MetalCompiler.find();
+  final metalErrors = <String, String>{};
+
+  Future<void> split(String full, int k, List<String> ids) async {
     final bytes = File(full).readAsBytesSync();
+    // The engine compiles the MSL at run time; Apple's compiler checks it.
+    if (metal != null) {
+      for (final MapEntry(key: e, value: msl) in metalSources(bytes).entries) {
+        final err = await metal.check(msl, '${out.path}/$k.metal');
+        if (err != null) metalErrors[e] = err;
+      }
+      final m = File('${out.path}/$k.metal');
+      if (m.existsSync()) m.deleteSync();
+    }
     for (final MapEntry(key: backend, value: d) in s2BundleBackends.entries) {
       final one = keepShaderBundleBackends(bytes, {backend});
       File(
@@ -183,7 +198,7 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
       final ids = groups[k];
       final full = '${out.path}/$k.shaderbundle';
       if (await build(ids, full) == null) {
-        split(full, k, ids);
+        await split(full, k, ids);
         continue;
       }
       // Find the entries that fail, then bundle the rest of the shard.
@@ -199,7 +214,7 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
       final probe = File('${out.path}/$k.probe.shaderbundle');
       if (probe.existsSync()) probe.deleteSync();
       if (good.isNotEmpty && await build(good, full) == null) {
-        split(full, k, good);
+        await split(full, k, good);
       }
     }
   }
@@ -208,7 +223,12 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
   for (final MapEntry(key: id, value: e) in entryOf.entries) {
     final k = shardOf[e];
     status[id] = k != null
-        ? {'state': 'bundled', 'entry': e, 'shard': k}
+        ? {
+            'state': 'bundled',
+            'entry': e,
+            'shard': k,
+            if (metalErrors[e] case final String m) 'metalError': m,
+          }
         : {
             'state': 'failed',
             'entry': e,
@@ -233,6 +253,8 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
       'impellerc': impellerc,
       'backends': s2BundleBackends,
       'options': s2EntryOptions,
+      'metalChecked': metal != null,
+      'metalErrors': metalErrors.length,
       'shards': groups.length,
       'entries': todo.length,
       'bundled': bundled,

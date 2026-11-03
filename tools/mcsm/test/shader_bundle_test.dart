@@ -32,8 +32,9 @@ bool _floatControls(Uint8List code) {
 void main() {
   final imp = Platform.environment['MCSM_IMPELLERC'];
   test(
-    'bundle entries carry the S2 options (Metal invariance), and float '
-    'controls reach the optimized SPIR-V when a shader asks for them',
+    'bundle entries carry the S2 options (Metal invariance), float controls '
+    'reach the optimized SPIR-V when a shader asks for them, and MSL that '
+    'Metal refuses is recorded',
     () async {
       final dir = Directory.systemTemp.createTempSync('s2_bundle');
       try {
@@ -42,11 +43,21 @@ void main() {
         File(
           '${dir.path}/shaders/glsl/b.frag',
         ).writeAsStringSync(_glsl(floatControls: true));
+        // A typed UAV buffer with atomics beside a constant buffer: impellerc's
+        // MSL puts the atomics' buffer at index 0 too, which Metal refuses.
+        File('${dir.path}/shaders/glsl/c.comp').writeAsStringSync(
+          '#version 460 core\n'
+          'layout(local_size_x = 1) in;\n'
+          'uniform B { uvec4 data[1]; } cb0;\n'
+          'layout(r32ui) uniform uimageBuffer u0;\n'
+          'void main() { imageAtomicAdd(u0, 0, cb0.data[0].x); }\n',
+        );
         File('${dir.path}/shaders/programs.json').writeAsStringSync(
           jsonEncode({
             'shaders': {
               'mem_1': {'stage': 'pixel', 'glsl': 'glsl/a.frag'},
               'mem_2': {'stage': 'pixel', 'glsl': 'glsl/b.frag'},
+              'mem_3': {'stage': 'compute', 'glsl': 'glsl/c.comp'},
             },
           }),
         );
@@ -82,7 +93,15 @@ void main() {
             Uint8List.fromList((backend[5] as List).cast<int>()),
           );
         }
-        expect(seen, {'mem_1': false, 'mem_2': true});
+        expect(seen, {'mem_1': false, 'mem_2': true, 'mem_3': false});
+        if (Platform.isMacOS) {
+          final status = (build['shaders'] as Map).cast<String, Map>();
+          expect(status['mem_1']!['metalError'], isNull);
+          expect(
+            status['mem_3']!['metalError'],
+            contains('cannot reserve \'buffer\' resource location'),
+          );
+        }
       } finally {
         dir.deleteSync(recursive: true);
       }
