@@ -414,6 +414,14 @@ class _Reader {
       'DlgNodeNotes' => NotesNode(h, note: s(m, 'mNoteText')),
       'DlgNodeMarker' => MarkerNode(h),
       'DlgNodeExit' => ExitNode(h),
+      'DlgNodeCancelChoices' => CancelChoicesNode(
+        h,
+        cancelGroup: i(m, 'mCancelGroup'),
+      ),
+      'DlgNodeStoryBoard' => StoryBoardNode(
+        h,
+        storyBoardImage: sym(m['mStoryBoardImage']),
+      ),
       'DlgNodeSequence' => SequenceNode(
         h,
         elements: childSet(

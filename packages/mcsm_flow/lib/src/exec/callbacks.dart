@@ -34,7 +34,11 @@ const nodeTypeIds = {
 int nodeTypeId(String name) => nodeTypeIds[name.toLowerCase()] ?? 20;
 
 /// The callback type of a node kind.
-int callbackType(NodeKind k) => nodeTypeIds[k.json]!;
+int callbackType(NodeKind k) => switch (k) {
+  NodeKind.cancelChoices => nodeTypeIds['cancel choices']!,
+  NodeKind.storyBoard => nodeTypeIds['storyboard']!,
+  _ => nodeTypeIds[k.json]!,
+};
 
 /// [v] as `_ui64toa` prints it (unsigned decimal).
 String u64Decimal(int v) => BigInt.from(v).toUnsigned(64).toString();

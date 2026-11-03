@@ -7,7 +7,7 @@ How the exe runs a dialog is in [dialog-runtime](../telltale/dialog-runtime.md) 
 ## Lossless [LOCAL tools/mcsm/test/flow_gamedata_test.dart]
 
 - `flowToDlogMirror` (`packages/mcsm_convert/lib/src/flow/flow_mirror.dart`) rebuilds the mirror from a flow.
-- Over all 121 winning S1 dlogs, the rebuilt mirror equals the original apart from decorative names. [LOCAL tools/mcsm/test/flow_gamedata_test.dart]
+- Over all 121 winning S1 dlogs and all 77 S2 dlogs, the rebuilt mirror equals the original apart from decorative names. [LOCAL tools/mcsm/test/flow_gamedata_test.dart]
 
 ## Conventions
 
@@ -64,8 +64,8 @@ Node      {id, kind, name:Sym, prev, next, flags, chainContext, visibility:Vis, 
 
 ### Node kinds [LOCAL]
 
-The node kinds are the 16 classes S1's meta registry serializes.
-CancelChoices, StoryBoard and ChorePlayer have RTTI in the exe but no S1 meta class; a later season adds them as new kinds. [EXE] [LOCAL]
+The node kinds are the 16 classes S1's meta registry serializes, plus S2's CancelChoices and StoryBoard.
+CancelChoices, StoryBoard and ChorePlayer have RTTI in S1's exe but no S1 meta class; ChorePlayer is in neither season's dlogs. [EXE] [LOCAL]
 
 | `kind` | Fields | S1 count |
 |---|---|---|
@@ -84,6 +84,10 @@ CancelChoices, StoryBoard and ChorePlayer have RTTI in the exe but no S1 meta cl
 | `sequence` | `elements`, `playbackMode`, `lifetimeMode`, `criteria` | 181 |
 | `parallel` | `elements`, `criteria` | 2 |
 | `chore` | `chore`, `priority` (int), `looping` | 27 |
+| `cancelChoices` | `cancelGroup` (int, `mCancelGroup`) | S2 only: 4 |
+| `storyBoard` | `storyBoardImage` (Symbol) | S2 only: 1 |
+
+How the exe runs the two S2 kinds is in [s2/dialog](../s2/dialog.md).
 
 `criteria` is `{testType, flagsThreshold, criteriaThreshold, defaultResult, classFlags, classIds}` (`DlgNodeCriteria`, enum values unwrapped).
 
@@ -117,4 +121,6 @@ CancelChoices, StoryBoard and ChorePlayer have RTTI in the exe but no S1 meta cl
   The target was deleted; the exe finds no target and continues after the Jump. [EXE 0x96f880]
   They are in `env_creepyGraveyardTrap`, `env_creepyMansionBasement_pitTrap`, `env_creepyMansionGraveyard` (×2) and `env_farLandsMaze`.
 
-`validateFlow` (same file) checks integrity (duplicate ids, links to missing nodes, a `prev` that doesn't link back) and finds nothing in S1. [LOCAL]
+- S2 has the same two quirks, more often: 1,461 children with a stale `mParent` and 4 by-name Jumps to missing names. [LOCAL research flow_sweep]
+
+`validateFlow` (same file) checks integrity (duplicate ids, links to missing nodes, a `prev` that doesn't link back) and finds nothing in S1 or S2. [LOCAL]

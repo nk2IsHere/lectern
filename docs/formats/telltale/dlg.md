@@ -36,7 +36,7 @@ Child/condition sets: u32 n × {u64 crc64(class); object}
 - Sequence: elements, playback mode, criteria.
 - Marker, Notes, Exit.
 - Parallel exists only in S1.
-- CancelChoices and StoryBoard exist only in S2: DlgNodeCancelChoices is in 4 S2 dlogs and DlgNodeStoryBoard only in `env_rivalTown.dlog`.
+- CancelChoices (`i32 mCancelGroup`) and StoryBoard (`Symbol mStoryBoardImage`) exist only in S2: DlgNodeCancelChoices is in 4 S2 dlogs and DlgNodeStoryBoard only in `env_rivalTown.dlog`; how the exe runs them is in [s2/dialog](../s2/dialog.md).
 
 ### Conditions and rules [LOCAL]
 

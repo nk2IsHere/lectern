@@ -88,8 +88,9 @@ final class FlowChild {
   };
 }
 
-/// The 16 node classes S1's meta registry serializes; [json] is the flow's
-/// name, [mirrorClass] the Telltale class.
+/// The node classes the seasons' meta registries serialize (S1's 16, and
+/// S2's CancelChoices and StoryBoard); [json] is the flow's name,
+/// [mirrorClass] the Telltale class.
 enum NodeKind {
   start('start', 'DlgNodeStart'),
   exchange('exchange', 'DlgNodeExchange'),
@@ -106,7 +107,9 @@ enum NodeKind {
   exit('exit', 'DlgNodeExit'),
   sequence('sequence', 'DlgNodeSequence'),
   parallel('parallel', 'DlgNodeParallel'),
-  chore('chore', 'DlgNodeChore');
+  chore('chore', 'DlgNodeChore'),
+  cancelChoices('cancelChoices', 'DlgNodeCancelChoices'),
+  storyBoard('storyBoard', 'DlgNodeStoryBoard');
 
   const NodeKind(this.json, this.mirrorClass);
   final String json, mirrorClass;
@@ -244,6 +247,14 @@ sealed class FlowNode {
       'notes' => NotesNode(h, note: m['note'] as String),
       'marker' => MarkerNode(h),
       'exit' => ExitNode(h),
+      'cancelChoices' => CancelChoicesNode(
+        h,
+        cancelGroup: m['cancelGroup'] as int,
+      ),
+      'storyBoard' => StoryBoardNode(
+        h,
+        storyBoardImage: FlowSym.fromJson(m['storyBoardImage']),
+      ),
       'sequence' => SequenceNode(
         h,
         elements: children('elements'),
@@ -532,6 +543,28 @@ final class ExitNode extends FlowNode {
   NodeKind get kind => NodeKind.exit;
   @override
   Map<String, Object?> _fields() => const {};
+}
+
+/// S2's `DlgNodeCancelChoices` (formats/s2/dialog.md).
+final class CancelChoicesNode extends FlowNode {
+  const CancelChoicesNode(super.header, {required this.cancelGroup});
+  final int cancelGroup;
+  @override
+  NodeKind get kind => NodeKind.cancelChoices;
+  @override
+  Map<String, Object?> _fields() => {'cancelGroup': cancelGroup};
+}
+
+/// S2's `DlgNodeStoryBoard`: a tool image (formats/s2/dialog.md).
+final class StoryBoardNode extends FlowNode {
+  const StoryBoardNode(super.header, {required this.storyBoardImage});
+  final FlowSym storyBoardImage;
+  @override
+  NodeKind get kind => NodeKind.storyBoard;
+  @override
+  Map<String, Object?> _fields() => {
+    'storyBoardImage': storyBoardImage.toJson(),
+  };
 }
 
 /// `DlgNodeCriteria` (Sequence and Parallel element use).

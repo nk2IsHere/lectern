@@ -9,78 +9,91 @@ import 'package:mcsm_flow/mcsm_flow.dart';
 import 'package:telltale/telltale.dart';
 import 'package:test/test.dart';
 
-String? _s1() {
-  final path = Platform.environment['MCSM_S1'] ?? '../../s1';
+String? _install(String env, String fallback) {
+  final path = Platform.environment[env] ?? fallback;
   return Directory('$path/Archives').existsSync() ? path : null;
 }
 
+typedef _Sweep = ({
+  List<String> dlogs,
+  Map<String, int> census,
+  List<String> failures,
+  List<String> notes,
+});
+
+/// Converts every winning dlog of [dir] to a flow and back to its mirror,
+/// validating each flow.
+_Sweep _sweep(String dir, MetaTypeRegistry reg) {
+  final inst = GameInstall.open(dir);
+  final vfs = GameVfs.mount(inst, tolerant: true);
+  addTearDown(vfs.close);
+  final names = [for (final c in vfs.allCopies()) c.first.name];
+  final recordNames = MapSymbolNames([
+    ...names,
+    ...SymbolTable.fromExecutable(inst.readExecutable()).names,
+  ]);
+  final dlogs = names.where((n) => n.toLowerCase().endsWith('.dlog')).toList()
+    ..sort();
+  final census = <String, int>{};
+  final failures = <String>[];
+  final notes = <String>[];
+  for (final n in dlogs) {
+    final c = vfs.resolve(n)!;
+    final f = MetaFile.parse(c.open(), reg);
+    final root =
+        (metaFileToJson(f, names: fileSymbolNames(f, recordNames))
+                as Map)['root']
+            as Map<String, Object?>;
+    final mirror = jsonDecode(jsonEncode(root)) as Map<String, Object?>;
+    final FlowDoc doc;
+    try {
+      doc = dlogToFlow(mirror);
+    } on ConversionError catch (e) {
+      failures.add('$n: $e');
+      continue;
+    }
+    for (final k in doc.nodes) {
+      census.update(k.kind.json, (v) => v + 1, ifAbsent: () => 1);
+    }
+    final reread = FlowDoc.fromJson(
+      jsonDecode(jsonEncode(doc.toJson())) as Map<String, Object?>,
+    );
+    // Key order differs between the two; compare structurally.
+    if (!_deepEquals(
+      stripMirrorNames(flowToDlogMirror(reread)),
+      stripMirrorNames(mirror),
+    )) {
+      failures.add('$n: the inverse differs from the mirror');
+    }
+    for (final p in validateFlow(doc)) {
+      failures.add('$n: $p');
+    }
+    for (final p in flowNotes(doc)) {
+      notes.add('$n: $p');
+    }
+  }
+  return (dlogs: dlogs, census: census, failures: failures, notes: notes);
+}
+
 void main() {
-  final dir = _s1();
+  final s1 = _install('MCSM_S1', '../../s1');
+  final s2 = _install('MCSM_S2', '../../s2');
 
   test(
     'every S1 dlog converts to a flow and back to its mirror; links sound',
     () {
-      final inst = GameInstall.open(dir!);
-      final vfs = GameVfs.mount(inst, tolerant: true);
-      addTearDown(vfs.close);
-      final names = [for (final c in vfs.allCopies()) c.first.name];
-      final recordNames = MapSymbolNames([
-        ...names,
-        ...SymbolTable.fromExecutable(inst.readExecutable()).names,
-      ]);
-      final dlogs =
-          names.where((n) => n.toLowerCase().endsWith('.dlog')).toList()
-            ..sort();
-      final census = <String, int>{};
-      final failures = <String>[];
-      final notes = <String>[];
-      for (final n in dlogs) {
-        final c = vfs.resolve(n)!;
-        final f = MetaFile.parse(c.open(), MetaTypeRegistry.s1);
-        final root =
-            (metaFileToJson(f, names: fileSymbolNames(f, recordNames))
-                    as Map)['root']
-                as Map<String, Object?>;
-        final mirror = jsonDecode(jsonEncode(root)) as Map<String, Object?>;
-        final FlowDoc doc;
-        try {
-          doc = dlogToFlow(mirror);
-        } on ConversionError catch (e) {
-          failures.add('$n: $e');
-          continue;
-        }
-        for (final k in doc.nodes) {
-          census.update(k.kind.json, (v) => v + 1, ifAbsent: () => 1);
-        }
-        final reread = FlowDoc.fromJson(
-          jsonDecode(jsonEncode(doc.toJson())) as Map<String, Object?>,
-        );
-        if (jsonEncode(stripMirrorNames(flowToDlogMirror(reread))) !=
-            jsonEncode(stripMirrorNames(mirror))) {
-          // Key order differs between the two; compare structurally to name the file.
-          if (!_deepEquals(
-            stripMirrorNames(flowToDlogMirror(reread)),
-            stripMirrorNames(mirror),
-          )) {
-            failures.add('$n: the inverse differs from the mirror');
-          }
-        }
-        for (final p in validateFlow(doc)) {
-          failures.add('$n: $p');
-        }
-        for (final p in flowNotes(doc)) {
-          notes.add('$n: $p');
-        }
-      }
+      final r = _sweep(s1!, MetaTypeRegistry.s1);
       // ignore: avoid_print
-      print('${dlogs.length} dlogs; census $census; ${notes.length} notes');
-      expect(failures, isEmpty);
+      print(
+        '${r.dlogs.length} dlogs; census ${r.census}; ${r.notes.length} notes',
+      );
+      expect(r.failures, isEmpty);
       // Source-data quirks the exe runs as they are: 65 children with a stale
       // mParent (copied nodes), 5 by-name Jumps to deleted names.
-      expect(notes.where((n) => n.contains('has parent')), hasLength(65));
-      expect(notes.where((n) => n.contains('jump by name')), hasLength(5));
-      expect(dlogs, hasLength(121));
-      expect(census, {
+      expect(r.notes.where((n) => n.contains('has parent')), hasLength(65));
+      expect(r.notes.where((n) => n.contains('jump by name')), hasLength(5));
+      expect(r.dlogs, hasLength(121));
+      expect(r.census, {
         'exchange': 9545,
         'start': 4650,
         'logic': 3703,
@@ -99,7 +112,23 @@ void main() {
         'parallel': 2,
       });
     },
-    skip: dir == null ? 'no S1 install (set MCSM_S1)' : false,
+    skip: s1 == null ? 'no S1 install (set MCSM_S1)' : false,
+  );
+
+  test(
+    'every S2 dlog converts to a flow and back to its mirror; links sound',
+    () {
+      final r = _sweep(s2!, MetaTypeRegistry.s2);
+      // ignore: avoid_print
+      print(
+        '${r.dlogs.length} dlogs; census ${r.census}; ${r.notes.length} notes',
+      );
+      expect(r.failures, isEmpty);
+      expect(r.dlogs, hasLength(77));
+      expect(r.census['cancelChoices'], 4);
+      expect(r.census['storyBoard'], 1);
+    },
+    skip: s2 == null ? 'no S2 install (set MCSM_S2)' : false,
   );
 }
 

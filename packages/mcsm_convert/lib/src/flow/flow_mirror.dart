@@ -308,6 +308,8 @@ _J _node(FlowNode n) {
     },
     NotesNode() => {'mNoteText': n.note},
     MarkerNode() || ExitNode() => <String, Object?>{},
+    CancelChoicesNode() => {'mCancelGroup': n.cancelGroup},
+    StoryBoardNode() => {'mStoryBoardImage': _sym(n.storyBoardImage)},
     SequenceNode() => {
       'mElements': _childSet('DlgNodeSequence::DlgChildSetElement', n.elements),
       'mPlaybackMode': n.playbackMode,
