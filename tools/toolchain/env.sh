@@ -13,6 +13,8 @@
 #   MCSM_LOCAL_ENGINE_NAME  its out dir (host_release_arm64 on an arm64 Mac,
 #              host_release on Intel): release builds for that architecture
 #              only; profile and debug builds use the stock engine.
+#   MCSM_IMPELLERC  the patched engine's impellerc, when there is one (S2's
+#              shader bundles need it).
 #   PATH, PUB_CACHE  the project's own Flutter (data/flutter, 3.47.7 stable) and pub
 #              cache; update the SDK with `$MCSM_FLUTTER/bin/flutter upgrade`.
 mcsm_repo=${${(%):-%x}:A:h:h:h}
@@ -55,6 +57,12 @@ if [[ -n $MCSM_LOCAL_ENGINE ]]; then
   mcsm_engine_args=(--local-engine-src-path=$MCSM_LOCAL_ENGINE
     --local-engine=$MCSM_LOCAL_ENGINE_NAME --local-engine-host=$MCSM_LOCAL_ENGINE_NAME)
   mcsm_engine_desc="patched engine $MCSM_LOCAL_ENGINE_NAME ($MCSM_LOCAL_ENGINE)"
+  # The engine's own impellerc: S2's shaders need it (mcsm9: per-block
+  # uniform limits, storage resources, per-shader targets; the SDK's refuses
+  # them).
+  if [[ -x $MCSM_LOCAL_ENGINE/out/$MCSM_LOCAL_ENGINE_NAME/impellerc ]]; then
+    export MCSM_IMPELLERC=$MCSM_LOCAL_ENGINE/out/$MCSM_LOCAL_ENGINE_NAME/impellerc
+  fi
   # A fetched engine older than the repo's release (RELEASE; package.sh
   # records it in mcsm-engine.txt since mcsm7): say so (it still works; the
   # newer features are found at run time).
