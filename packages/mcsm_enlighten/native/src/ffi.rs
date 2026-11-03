@@ -4,6 +4,7 @@
 //! two-slice RGBA8 outputs read in place, and the state a snapshot keeps.
 //! The only unsafe code of the crate is here, turning the caller's pointers
 //! into slices.
+use crate::materials::{MaterialChange, MaterialKind};
 use crate::runtime::{EnlLight, Runtime};
 
 /// Opens `<slice>/enlighten/<scene>` (its path as UTF-8 bytes) with
@@ -84,41 +85,60 @@ pub unsafe extern "C" fn mcsm_enl_set_lights(s: *const Runtime, lights: *const E
     s.with(|f| f.set_lights(ls));
 }
 
-/// Replaces system `i`'s material buffers (per cluster: albedo RGBA8,
-/// emissive 4 × f16).
+/// Queues a material change for the next frame (kind 0 albedo, 1
+/// emissive, 2 transparency; the instance and material Symbols; the value
+/// colour × intensity with w = 1, or the transparency in lane 0).
 ///
 /// # Safety
-/// `s` is a live scene; `albedo` has 4 and `emissive` 8 readable bytes per
-/// cluster.
+/// `s` is a live scene; `v` points to 4 readable floats.
 #[no_mangle]
-pub unsafe extern "C" fn mcsm_enl_set_materials(
+pub unsafe extern "C" fn mcsm_enl_queue_material(
+    s: *const Runtime,
+    kind: u32,
+    instance: u64,
+    material: u64,
+    v: *const f32,
+) {
+    // SAFETY: live scene, 4 readable floats.
+    let (s, v) = unsafe { (&*s, std::slice::from_raw_parts(v, 4)) };
+    let Some(kind) = MaterialKind::from_u32(kind) else {
+        return;
+    };
+    let value = [v[0], v[1], v[2], v[3]];
+    s.with(|f| {
+        f.queued.push(MaterialChange {
+            kind,
+            instance,
+            material,
+            value,
+        })
+    });
+}
+
+/// System `i`'s material buffer `which` (0 albedo RGBA8, 1 emissive 4 ×
+/// f16, 2 transparency u8, per cluster) as of the last frame; null if out
+/// of range. Valid until the next frame begins.
+///
+/// # Safety
+/// `s` is a live scene.
+#[no_mangle]
+pub unsafe extern "C" fn mcsm_enl_material_buffer(
     s: *const Runtime,
     i: u32,
-    albedo: *const u8,
-    emissive: *const u8,
-) {
+    which: u32,
+) -> *const u8 {
     // SAFETY: live scene.
-    let s = unsafe { &*s };
-    s.with(|f| {
-        let Some(c) = f
-            .scene
-            .data
-            .systems
+    unsafe { &*s }.with(|f| {
+        f.materials
             .get(i as usize)
-            .map(|x| x.iw.clusters())
-        else {
-            return;
-        };
-        // SAFETY: the caller guarantees the lengths.
-        let (a, e) = unsafe {
-            (
-                std::slice::from_raw_parts(albedo, 4 * c),
-                std::slice::from_raw_parts(emissive, 8 * c),
-            )
-        };
-        f.albedo[i as usize].copy_from_slice(a);
-        f.emissive[i as usize].copy_from_slice(e);
-    });
+            .and_then(|m| match which {
+                0 => Some(m.albedo.as_ptr()),
+                1 => Some(m.emissive.as_ptr()),
+                2 => Some(m.transparency.as_ptr()),
+                _ => None,
+            })
+            .unwrap_or(std::ptr::null())
+    })
 }
 
 /// Starts a frame (every input job, then every solve and bounce job) on
@@ -172,7 +192,7 @@ pub unsafe extern "C" fn mcsm_enl_output(s: *const Runtime, i: u32, which: u32) 
     })
 }
 
-/// Writes the state a snapshot keeps (Scene::save_state) into `out` if it
+/// Writes the state a snapshot keeps (Frame::save_state) into `out` if it
 /// has room; returns its length either way.
 ///
 /// # Safety
@@ -184,7 +204,7 @@ pub unsafe extern "C" fn mcsm_enl_state_save(s: *const Runtime, out: *mut u8, ca
     let s = unsafe { &*s };
     s.with(|f| {
         let mut v = Vec::new();
-        f.scene.save_state(&mut v);
+        f.save_state(&mut v);
         if !out.is_null() && v.len() <= cap {
             // SAFETY: the caller guarantees `cap` writable bytes.
             unsafe { std::slice::from_raw_parts_mut(out, v.len()) }.copy_from_slice(&v);

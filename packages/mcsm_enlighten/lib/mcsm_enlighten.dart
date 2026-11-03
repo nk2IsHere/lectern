@@ -47,6 +47,8 @@ class EnlightenScene {
   final List<EnlightenSystemInfo> systems;
   late List<List<Uint8List>> _views;
   ffi.Pointer<ffi.Uint32> _lights = ffi.nullptr;
+  final ffi.Pointer<ffi.Float> _value = malloc<ffi.Float>(4);
+  late final Float32List _valueView = _value.asTypedList(4);
   late Uint32List _u32;
   late Float32List _f32;
   int _cap = 0;
@@ -213,15 +215,36 @@ class EnlightenScene {
   /// Hands the added lights to the next frames (waits for a running frame).
   void commitLights() => n.setLights(_p, _lights, _count);
 
-  /// Replaces system [i]'s material buffers (per cluster: albedo RGBA8,
-  /// emissive 4 × f16).
-  void setMaterials(int i, Uint8List albedo, Uint8List emissive) => using((a) {
-    final al = a<ffi.Uint8>(albedo.length)
-      ..asTypedList(albedo.length).setAll(0, albedo);
-    final em = a<ffi.Uint8>(emissive.length)
-      ..asTypedList(emissive.length).setAll(0, emissive);
-    n.setMaterials(_p, i, al, em);
-  });
+  /// Queues a material change for the next frame (formats/s2/enlighten.md
+  /// "Materials"): [kind] 0 albedo, 1 emissive (colour × intensity, w = 1),
+  /// 2 transparency (in [r]); [instance] the mesh agent's name Symbol,
+  /// [material] the mesh material's resource Symbol. Every system applies
+  /// it; one that doesn't name the pair ignores it.
+  void queueMaterial(
+    int kind,
+    int instance,
+    int material,
+    double r, [
+    double g = 0,
+    double b = 0,
+    double w = 0,
+  ]) {
+    _valueView
+      ..[0] = r
+      ..[1] = g
+      ..[2] = b
+      ..[3] = w;
+    n.queueMaterial(_p, kind, instance, material, _value);
+  }
+
+  /// System [i]'s material buffer [which] after the last frame (0 albedo
+  /// RGBA8, 1 emissive 4 × f16, 2 transparency u8, per cluster), copied.
+  Uint8List materialBuffer(int i, int which) {
+    wait();
+    final c = systems[i].clusters;
+    final len = c * const [4, 8, 1][which];
+    return Uint8List.fromList(n.materialBuffer(_p, i, which).asTypedList(len));
+  }
 
   /// Starts a frame on the library's threads and returns.
   void begin() => n.begin(_p);
@@ -265,5 +288,6 @@ class EnlightenScene {
     _disposed = true;
     n.free(_p);
     malloc.free(_lights);
+    malloc.free(_value);
   }
 }

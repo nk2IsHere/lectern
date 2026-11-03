@@ -2,6 +2,7 @@
 //! visibility and incident lighting kept while the lights are unchanged)
 //! give the bits of the plain per-frame chain, across light changes.
 use mcsm_enlighten::input::{falloff_table, Light, LitLight, Materials};
+use mcsm_enlighten::materials::DynamicMaterials;
 use mcsm_enlighten::runtime::{EnlLight, Runtime};
 use mcsm_enlighten::scene::{Scene, SystemFrame};
 use mcsm_enlighten::testdata::slice;
@@ -95,15 +96,14 @@ fn runtime_frames_match_the_plain_chain() {
                     .collect()
             })
             .collect();
+        // The runtime's materials as RenderEnlightenSystem leaves them.
         let mats: Vec<(Vec<u8>, Vec<u8>)> = plain
             .data
             .systems
             .iter()
             .map(|s| {
-                (
-                    [0xba, 0xba, 0xba, 0xff].repeat(s.iw.clusters()),
-                    vec![0u8; 8 * s.iw.clusters()],
-                )
+                let m = DynamicMaterials::new(&s.cawm);
+                (m.albedo, m.emissive)
             })
             .collect();
         let frames: Vec<SystemFrame> = (0..mats.len())

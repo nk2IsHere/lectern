@@ -48,15 +48,26 @@ external void setLights(
   ffi.Void Function(
     ffi.Pointer<ffi.Void>,
     ffi.Uint32,
-    ffi.Pointer<ffi.Uint8>,
-    ffi.Pointer<ffi.Uint8>,
+    ffi.Uint64,
+    ffi.Uint64,
+    ffi.Pointer<ffi.Float>,
   )
->(symbol: 'mcsm_enl_set_materials')
-external void setMaterials(
+>(symbol: 'mcsm_enl_queue_material')
+external void queueMaterial(
+  ffi.Pointer<ffi.Void> s,
+  int kind,
+  int instance,
+  int material,
+  ffi.Pointer<ffi.Float> value,
+);
+
+@ffi.Native<
+  ffi.Pointer<ffi.Uint8> Function(ffi.Pointer<ffi.Void>, ffi.Uint32, ffi.Uint32)
+>(symbol: 'mcsm_enl_material_buffer')
+external ffi.Pointer<ffi.Uint8> materialBuffer(
   ffi.Pointer<ffi.Void> s,
   int i,
-  ffi.Pointer<ffi.Uint8> albedo,
-  ffi.Pointer<ffi.Uint8> emissive,
+  int which,
 );
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<ffi.Void>)>(symbol: 'mcsm_enl_begin')

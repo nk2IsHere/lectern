@@ -7,6 +7,7 @@
 //! outputs or hands over new inputs; outputs are double-buffered, so frame
 //! n's texture stays readable while frame n + 1 solves.
 use crate::input::{falloff_table, Light, LitLight, Materials};
+use crate::materials::{DynamicMaterials, MaterialChange, MaterialKind};
 use crate::scene::{Scene, SystemFrame};
 use crate::slice::SliceScene;
 use crate::vis::{directional_visibility, VisCache};
@@ -108,27 +109,22 @@ pub struct Frame {
     shadowed: Vec<bool>,
     vis: Vec<Vec<Vec<u8>>>,
     vis_cache: Vec<VisCache>,
-    pub albedo: Vec<Vec<u8>>,
-    pub emissive: Vec<Vec<u8>>,
+    /// Each system's dynamic materials and buffers.
+    pub materials: Vec<DynamicMaterials>,
+    /// The material changes queued since the last frame; every system's
+    /// input job applies them all before its updates, as the exe hands each
+    /// job the scene's queue (formats/s2/enlighten.md "Materials").
+    pub queued: Vec<MaterialChange>,
 }
 
 impl Frame {
     pub fn new(scene: Scene) -> Frame {
         let n = scene.data.systems.len();
-        // Defaults as RenderEnlightenSystem's constructor leaves them (the
-        // oracle's buffers): albedo 0xba per channel with alpha 0xff,
-        // emissive 0.
-        let albedo = scene
+        let materials = scene
             .data
             .systems
             .iter()
-            .map(|s| [0xba, 0xba, 0xba, 0xff].repeat(s.iw.clusters()))
-            .collect();
-        let emissive = scene
-            .data
-            .systems
-            .iter()
-            .map(|s| vec![0u8; 8 * s.iw.clusters()])
+            .map(|s| DynamicMaterials::new(&s.cawm))
             .collect();
         Frame {
             scene,
@@ -138,8 +134,8 @@ impl Frame {
             shadowed: Vec::new(),
             vis: vec![Vec::new(); n],
             vis_cache: (0..n).map(|_| VisCache::default()).collect(),
-            albedo,
-            emissive,
+            materials,
+            queued: Vec::new(),
         }
     }
 
@@ -166,6 +162,13 @@ impl Frame {
     /// bounce).
     pub fn run(&mut self) {
         let n = self.scene.data.systems.len();
+        for (s, m) in self.scene.data.systems.iter().zip(&mut self.materials) {
+            for ch in &self.queued {
+                m.apply(&s.cawm, ch);
+            }
+            m.update(&s.cawm);
+        }
+        self.queued.clear();
         self.scene.lights_unchanged = !self.changed;
         for i in 0..n {
             if !self.changed {
@@ -199,8 +202,8 @@ impl Frame {
                     })
                     .collect(),
                 materials: Materials {
-                    albedo: &self.albedo[i],
-                    emissive: &self.emissive[i],
+                    albedo: &self.materials[i].albedo,
+                    emissive: &self.materials[i].emissive,
                 },
             })
             .collect();
@@ -208,15 +211,79 @@ impl Frame {
         self.changed = false;
     }
 
-    /// Restores a saved state (Scene::save_state); the next frame
-    /// recomputes the visibility and incident lighting from its lights.
-    pub fn load_state(&mut self, b: &[u8]) -> bool {
-        let ok = self.scene.load_state(b);
-        if ok {
-            self.changed = true;
+    /// The state a snapshot keeps: the scene's (Scene::save_state), then
+    /// each system's dynamic materials and the changes queued for the next
+    /// frame, so a restore goes on with the same material history.
+    pub fn save_state(&self, out: &mut Vec<u8>) {
+        self.scene.save_state(out);
+        let n = out.len() as u32;
+        out.splice(0..0, n.to_le_bytes());
+        for m in &self.materials {
+            m.save(out);
         }
-        ok
+        out.extend_from_slice(&(self.queued.len() as u32).to_le_bytes());
+        for c in &self.queued {
+            out.extend_from_slice(&(c.kind as u32).to_le_bytes());
+            out.extend_from_slice(&c.instance.to_le_bytes());
+            out.extend_from_slice(&c.material.to_le_bytes());
+            c.value
+                .iter()
+                .for_each(|x| out.extend_from_slice(&x.to_bits().to_le_bytes()));
+        }
     }
+
+    /// Restores [save_state]'s bytes; false (and nothing changed) when they
+    /// don't fit this scene. The next frame recomputes the visibility and
+    /// incident lighting from its lights.
+    pub fn load_state(&mut self, b: &[u8]) -> bool {
+        let Some(n) = b
+            .get(..4)
+            .map(|x| u32::from_le_bytes(x.try_into().unwrap()) as usize)
+        else {
+            return false;
+        };
+        let Some(sc) = b.get(4..4 + n) else {
+            return false;
+        };
+        let mut mats = self.materials.clone();
+        let mut at = 4 + n;
+        for m in mats.iter_mut() {
+            match b.get(at..).and_then(|r| m.load(r)) {
+                Some(k) => at += k,
+                None => return false,
+            }
+        }
+        let Some(queued) = load_changes(&b[at..]) else {
+            return false;
+        };
+        if !self.scene.load_state(sc) {
+            return false;
+        }
+        self.materials = mats;
+        self.queued = queued;
+        self.changed = true;
+        true
+    }
+}
+
+fn load_changes(b: &[u8]) -> Option<Vec<MaterialChange>> {
+    let u32_at =
+        |o: usize| -> Option<u32> { Some(u32::from_le_bytes(b.get(o..o + 4)?.try_into().ok()?)) };
+    let u64_at =
+        |o: usize| -> Option<u64> { Some(u64::from_le_bytes(b.get(o..o + 8)?.try_into().ok()?)) };
+    let n = u32_at(0)? as usize;
+    (b.len() == 4 + 36 * n).then_some(())?;
+    (0..n)
+        .map(|i| {
+            let o = 4 + 36 * i;
+            Some(MaterialChange {
+                kind: MaterialKind::from_u32(u32_at(o)?)?,
+                instance: u64_at(o + 4)?,
+                material: u64_at(o + 12)?,
+                value: std::array::from_fn(|k| f32::from_bits(u32_at(o + 20 + 4 * k).unwrap_or(0))),
+            })
+        })
+        .collect()
 }
 
 #[derive(Default)]
