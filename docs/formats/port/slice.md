@@ -35,6 +35,8 @@ How the walk finds files and how to run it is in [pipeline](../../areas/pipeline
 | `fonts/<stem>.json`, `fonts/<stem>/<page>.png` | a font's glyph table and its pages |
 | `particles/<file>.json` | each particle emitter's animations with their baked samples |
 | `probes/<stem>.json`, `probes/<stem>.bin` | a light-probe file's header and its raw blob |
+| `enlighten/<scene stem>/` | S2: a scene's Enlighten data, its blobs as shipped and `manifest.json` (Enlighten, below) |
+| `enlighten/basis_solve.bin`, `basis_probe.bin` | S2: the two direction bases the Enlighten solvers read from the exe (Enlighten, below) |
 | `resource_sets.json` | every resource set description of the install, with this boot's state |
 | `engine_api.json` | the Lua C function names the exe registers |
 | `symbols.json` | names for the symbol CRCs that records and flows hold |
@@ -183,6 +185,17 @@ The `.fscene` gives each agent the clips whose vias end in its name (and scene).
 - A probe JSON is `{source, version, tetrahedra, probes, blob, layout}`, layout `tet72 pos12 ray12 sh56` (bytes per tetrahedron, position, ray and SH record in the blob).
 - A skeleton JSON is `{joints: [{name, parent, localPos, localQuat, animTranslationScale, resourceGroups, mirror}]}`; `name` falls back to 16 hex digits and `mirror` is `mMirrorBoneIndex` (−1: none).
 - A particle JSON is `{name, animations: [{name, samples}]}`; `name` is the animation's symbol (16 hex digits) and `samples` its 1024 × 12 floats (offset xyz, unused, a 2 × 2 corner matrix, colour RGBA over normalised life), read from the file's baked floats or, when it ships none, from the textures the exe's shader samples.
+
+## Enlighten
+
+- An S2 scene whose boot holds `<scene stem>.enl` (the file the exe loads with the scene, [enlighten](../s2/enlighten.md) "Where the data comes from") gets `enlighten/<scene stem>/`; S1 slices have none.
+- `sys<n>.core.bin`, `sys<n>.iw.bin`, `sys<n>.caw.bin` and `sys<n>.vis.bin` are system n's RadSystemCore, InputWorkspace, ClusterAlbedoWorkspaceMaterialData and PrecomputedVisibility blobs, and `probe<n>.bin` probe set n's RadProbeSetCore, byte for byte as the `.enl` holds them: the solver reads them in place.
+- `manifest.json` holds `source` (the `.enl`), `scene`, `basis` (paths of the two bases), `signature` (signature, magic, version), `name` (the file's own `mName`), `systems` and `probeSets`.
+- Each system: `name` and `envTileName` (16 hex digits: the Symbol meshes name in their `Render Scene Enlighten Data`), `guid` (32 hex digits, low half first), `width`, `height`, `validPixels`, `directional`, `clusters`, `inputPoints`, `groups` (the tree entries K), `files` (`core`, `iw`, `caw`, `vis`) and `objects`: each blob's `length` and its block table (`record`, `type`, `flag`, `offset` when not empty, `length`, and `magic` and `version` for Enlighten's `GE..` blocks).
+- Each probe set: `envTileName`, `guid`, `probes`, `probesOutput`, `box` (four float4 rows), `file`, `length` and `blocks`.
+- A file path is relative to the scene's directory; a blob equal byte for byte to one already written in the slice points to that file (`../<other scene>/<file>`).
+- `basis_solve.bin` and `basis_probe.bin` are 256 float4 each, copied from the exe ([enlighten](../s2/enlighten.md) "The irradiance solve"); every scene's manifest points to them.
+- The meshes' `Render Scene Enlighten Data` stays in their agents' `keys` in the manifest and in the `.fscene`'s `telltale.keys` components; its mUVTransform applies to the mesh's UV set 4 (`uv4` in the GLB's `uvSets`).
 
 ## scripts/
 

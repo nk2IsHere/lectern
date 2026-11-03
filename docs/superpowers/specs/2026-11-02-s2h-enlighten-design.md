@@ -1,6 +1,6 @@
 # S2h: Enlighten real-time GI from Minecraft2.exe
 
-Status: phase 1 (research and design) done 2026-11-02; the implementation phases are in progress (docs/areas/s2.md).
+Status: phase 1 (research and design) done 2026-11-02; E1, E3 and E4 done; E2 done short of the per-material albedo and the duster pass; E5 done short of the GPU upload (with the mcsm9 engine and S2d); E6 waits for S2d (docs/areas/s2.md).
 The approved [S2 roadmap](2026-11-02-s2-roadmap-proposal.md) decided to reimplement the solver (row S2h, Q1), so this spec raises no product question (see the end).
 Format and traced facts: [docs/formats/s2/enlighten.md](../../formats/s2/enlighten.md).
 Tools: [`research/2026-11-02/s2h1/`](../../../research/2026-11-02/s2h1/).
@@ -155,19 +155,34 @@ The roadmap's acceptance row named beaconTownOutskirts "lit as the oracle, inclu
 
 | Phase | Work | Size |
 |---|---|---|
-| **E1 slice + loader** | slicer writes `enlighten/<scene>/` (R3) and the meshes' `Render Scene Enlighten Data` (S2 PropertySet type `DCArray<MeshSceneEnlightenData>`), Enlighten UV set per mesh; `mcsm_enlighten` package + Rust crate skeleton, loader, validators, T1 | M |
+| **E1 slice + loader** | slicer writes `enlighten/<scene>/` (R3) and the meshes' `Render Scene Enlighten Data` (one `MeshSceneEnlightenData` per mesh agent), Enlighten UV set per mesh; `mcsm_enlighten` package + Rust crate skeleton, loader, validators, T1 | M |
 | **E2 input lighting** | trace and port the gather (0x1401e3280's filter, 0x1401eeff0 light conversion with the falloff table, all SDK light types the 30 scenes use: point, spot, directional), DoDirectInputLighting (0x1401e5d20), directional visibility from `GEVS` (0x140b160b0), the duster GPU pass (R5), dynamic materials and their props, the bounce add (0x1401ef900); dump extensions; T2 input stage | L |
 | **E3 solver** | SolveIrradianceTask (0x140b17230 and its four kernels, `GESG` tables, persistent data, FTZ), directional output, RGBM encode, the bounce update (0x140b15970, `GERD`), cross-system dependencies; T2 solve/bounce stages, T3 | XL |
 | **E4 probes** | SolveEntireProbeSetTask (0x140b16ee0, `GESH`, L1/L2 choice), the RenderEnlightenProbeSet consumer and how probe-lit meshes and characters use it (`CinRig - Enlighten Intensity/Saturation`); T2 probe stage | L |
 | **E5 runtime** | per-frame scheduling on Rust threads, frame alignment with the exe (light toggled at frame k → first capture showing it), `RenderEnlighten` binding, texture upload, T5 | M |
 | **E6 look + sweep** | with S2d: shader sampling (`Sampler_sEnlightenMap`, `sEnlightenUVTransform`, `sLightEnvEnlightenIntensity`), T4 in Ep201, then T2/T3 over all 30 scenes as their episodes are sliced | M |
 
+### E1 and E5 as planned and built (2026-11-03)
+
+- **E1-a, the scenes:** the slicer takes every 3D scene of the slice (the main scene, or the episode's scenes) whose boot holds `<scene stem>.enl`, the name the exe builds from the scene handle; the walk never sees `.enl` files, so S1 slices are unchanged.
+- **E1-b, the files:** the blobs as shipped plus a manifest of their headers (R3); a blob equal to one already written points to it, which shares the recap copies' visibility blobs (their other blobs differ in stale pointers, so they stay as shipped).
+- **E1-c, the bases:** the direction bases of the solve and the probe solve are part of the slice (`enlighten/basis_*.bin`), found in the exe by their shape (four identical copies of each), so neither the runtime nor its tests read the exe and no code names their addresses.
+- **E1-d, the meshes:** `Render Scene Enlighten Data` is one value per mesh agent and already travels in the `.fscene`'s `telltale.keys`; the UV set is 4, from the ENL_TEXTURE vertex shaders and checked in the data (`tool/uv_check.dart`).
+- **E1-e, loading:** Rust reads the scene's manifest and blobs (serde_json); a slice-loaded scene must solve byte for byte as its `.enl` (`tests/slice_same.rs`).
+- **E5-a, scheduling:** the session's render step, after the world is final, runs the update for every drawn scene with Enlighten data; the jobs run on a driver thread with the scene's workers (two by default) while the session goes on, and the next update or a reader waits for them; outputs are double-buffered.
+- **E5-b, frame alignment (risk 2):** traced with the oracle: frame k + 1 draws the light change made between k and k + 1 with its own solve, so the look uploads each frame's output for that frame.
+- **E5-c, the gather:** as the exe's update, from the agents' properties; the parts of the filter not yet tied to properties are listed in docs/areas/s2.md.
+- **E5-d, cost:** the visibility and incident lighting are kept while the lights are unchanged (the exe's light-hash skip); no per-frame buffer is allocated on the Dart side (the light array and output views are made at open).
+- **E5-e, bindings:** `RenderEnlighten` stops the update as feature 11's disabled bit does; `RenderEnlightenTexture` and `RenderLightmaps` keep flags no code reads.
+- **E5-f, snapshots:** a codec, not a warm-up: the bounce, input lighting and last output of each system are what a frame carries over, so a restore with them continues bit for bit; a warm-up only reconverges near the old values.
+- **E5-g, acceptance:** Rival Town's oracle runs replayed in the session (Lua toggles of a directional, a point and a spot light) give the exe's light structs and outputs within one RGBM step for every dumped frame, with the dump's material buffers until the per-material albedo is traced.
+
 Order: E1 → E2 → E3 → E4. E5 can start after E3's first output within tolerance, and E6 waits for S2d's material shaders. Total XL, as in the roadmap.
 
 ## Risks and open questions (technical, for the phases)
 
 1. **Approximate SSE instructions** in the kernels: decided 2026-11-02: not emulated; plain float maths, matched within tolerance.
-2. **Frame alignment:** whether a frame renders its own solve. The update maps the texture for the same frame's jobs, but the render thread's wait on the jobs is not traced (E5).
+2. **Frame alignment:** whether a frame renders its own solve. Settled in E5 with the oracle's captured renders: it does (docs/formats/s2/enlighten.md "Frame alignment").
 3. **Duster visibility exactness** depends on shadow maps matching the exe's (S2d). Until then T3 uses fed-in visibility for shadowed lights.
 4. **The four system name Symbols** are not resolved to strings. They need not be: meshes carry the same Symbols.
 5. **Probe consumer:** who reads the probe SH, at which order, and how characters (Jesse has Enlighten data with ProbeLit) are lit by it (E4).

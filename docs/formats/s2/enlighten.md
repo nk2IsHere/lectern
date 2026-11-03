@@ -193,6 +193,13 @@ The header is 0xd0 bytes, with block records at +0x80, +0x90, +0xa0, +0xb0 and +
 
 ## The runtime
 
+### Where the data comes from [EXE2 0x1403d3dc0, 0x140101b30]
+
+- When a scene loads, the exe takes the scene handle's name, replaces its extension with `enl` (the string at 0x140c9e2ec) and loads that `EnlightenData`: `adv_rivalTown.scene` → `adv_rivalTown.enl`.
+- No scene file names its `.enl`; a scene whose `.enl` is missing, or whose signature magic or version is wrong, has no Enlighten (scene +0xd0 stays null).
+- Each system then becomes a RenderEnlightenSystem (0x1401e2bd0 → 0x1401e2f30 → 0x1401e24e0), and each probe set a RenderEnlightenProbeSet with an output of m_NumProbesOutput × 48 bytes (L1, fp32). [EXE2 0x1401e2bd0, 0x1401e2f30]
+- The slicer follows the same rule ([slice](../port/slice.md) "Enlighten").
+
 ### RenderEnlightenSystem [EXE2 0x1401e24e0]
 
 - RenderEnlighten.cpp builds one RenderEnlightenSystem per system: 0x88 bytes, refcounted at +0.
@@ -213,11 +220,15 @@ The header is 0xd0 bytes, with block records at +0x80, +0x90, +0xa0, +0xb0 and +
 
 - `EnlightenModule::EnlightenSystemSettings` registers mSystemId, mEnlightenLightingMode +0x28, mEnlightenUpdateMethod +0x2c and mEnlightenQuality +0x3c. [EXE2 0x1402efdc0]
 - `MeshSceneEnlightenData`, one per mesh in the scene agents' `Render Scene Enlighten Data`, registers mSystemName (Symbol) +0, mUVTransform +8 and mFlags +0x18 (`eMeshSceneEnlightenFlag_ProbeLit` = 1). [EXE2 0x1402f98f0]
+- The property holds one `MeshSceneEnlightenData` per mesh agent, not an array, in all 68 S2 scenes that have one; probe-lit meshes have flag 1 and some of them system Symbol 0. [LOCAL every S2 scene]
 - So a mesh names its system by the Symbols above, and its UV transform places it in that system's output.
+- The UV set is texture coordinate set 4: the Mesh vertex shaders with ENL_TEXTURE read TEXCOORD4 and write `uv4 · sEnlightenUVTransform.xy + sEnlightenUVTransform.zw` (BufferObject float offset 40), which the program without the feature lacks. [LOCAL dxbc_disasm.py, Shaders_mem vs 9 against vs 0]
+- In the data, set 4 through mUVTransform lands on texels the solve writes for 97 % of the vertices of Rival Town's and Cave Wonders' Enlighten meshes, and its vertices' normals agree with the precompute's pixel normals for 42 % and 74 % of them, against 18–19 % for the lightmap set 5 and 20–26 % for set 0 (chance for blocky geometry). [LOCAL packages/mcsm_enlighten/tool/uv_check.dart]
 
 ### Where it runs
 
 - The main thread's frame (0x1401271f0) → 0x140127710 → 0x1401278a0 → 0x140130ea0 → the scene's render build 0x1403d4800 calls the Enlighten update 0x1401e3280 near its end, at 0x1403d65d5. [EXE2 0x1401271f0, 0x1403d65d5]
+- The build calls the update only for a scene with Enlighten data (scene +0xd0) and only while render feature 11 is both supported by the quality level's feature mask and not disabled (`[features + 0x10] & 0x800`, the bit `RenderEnlighten(false)` sets); otherwise no lights are gathered and no jobs run, so the solve's state stays as it was. [EXE2 0x1403d6597, 0x140173930]
 - Breakpoints in the update hit only on the main thread. [ORACLE2 adv_beaconTownOutskirts]
 - The input lighting, solve and probe jobs run on the engine's job threads, with vtables 0x140c5c508, 0x140c5c528 and 0x140c5c548. [EXE2 0x140c5c508, 0x140c5c528, 0x140c5c548]
 - Their breakpoints hit on threads other than the main one. [ORACLE2 adv_beaconTownOutskirts]
@@ -227,6 +238,12 @@ The header is 0xd0 bytes, with block records at +0x80, +0x90, +0xa0, +0xb0 and +
 
 - The update loops over the scene's render lights: records of 0x270 bytes at scene+0x1748, count at +0x1860.
 - It keeps a light only when its Enlighten flags hold (`[light+0xf8] & 7 == 7`), it passes the group mask, its colour-times-intensity luminance is above 0 and it passes an intensity threshold.
+- In detail, for the record's block at +0x50: +0x104 must be at least 1e-8; +0xf4 must share a bit with the scene's group mask (+0x1764); |+0xa8| and +0xac must be above 0 and the colour's luminance 0.3 R + 0.59 G + 0.11 B (+0x98, +0x9c, +0xa0, the constants at 0x140c5c574, 0x140c5c578, 0x140c5c56c) above 0; a point or spot light needs a radius (+0xcc) above 1e-6. [EXE2 0x1401e33c2, 0x140c4a59c, 0x140c3ac60]
+- Point and spot records then take the position from the record, the radius from +0xcc and the Distance Falloff from +0xd4; a spot's direction is the record's rotation applied to a constant axis (0x14038ca50 with 0x14101f570), normalised, and its cone angles are the record's +0xd8 (inner) and +0xdc (outer). [EXE2 0x1401e35f5]
+- The spot angles are stored by the light's property setters: degrees clamped to [0.1, 179] (the constants at 0x140c40390 and 0x140cd1918), times the float 0.017453292 (0x140c51d38). [EXE2 0x140539940, 0x1405399b0]
+- A directional light's +0x10 vector is its agent's world rotation applied to +Z (the direction the light travels): the session's Rival Town sun gives the oracle's vector to the last bit or two. [ORACLE2 adv_rivalTown]
+- A second list of records (0x100 bytes at scene +0x1740, count +0x185c) adds directional lights whose colour is the converted colour × +0x68 × +0x6c × +0xc4; which properties those are is not traced (Rival Town's sun comes out as intensity × Enlighten intensity × colour^2.2 either way). [EXE2 0x1401e3780]
+- The colour conversion takes the light's colour through the exe's powf with the float exponent 2.2 and multiplies in float32; the port's gather with Minecraft2.exe's UCRT powf gives the oracle's colours bit for bit. [ORACLE2 adv_rivalTown]
 - Each kept light becomes a 0x150-byte record.
 - Only lights with `EnvLight - Mobility` 2 (Moveable) and `EnvLight - Enlighten Intensity` above 0 are gathered. [ORACLE2 adv_beaconTownOutskirts] [ORACLE2 adv_rivalTown]
 - Static (0) and Stationary (1) torch fills with Enlighten Intensity 1 are left out, and so is the Moveable sun with Enlighten Intensity 0. [ORACLE2 adv_beaconTownOutskirts]
@@ -262,6 +279,7 @@ The Telltale light becomes an SDK light struct: u32 type, u32 0x7f00, 8 bytes, t
 
 ### Jobs
 
+- The update hands each input job the material changes queued on the scene's Enlighten object (count at its +0x70, 0x30 bytes each); what queues them (the game's per-material albedo, which gives Rival Town's 29 albedo values) is not traced. [EXE2 0x1401e3a54]
 - EnlightenInputLightingJob (run 0x1401f8ba0) first applies queued dynamic-material changes: 0x30-byte entries, kind 0 albedo 0x140b0ca30, 1 emissive 0x140b0cb50, 2 transparency 0x140b0cc70. [EXE2 0x1401f8ba0, 0x140b0ca30, 0x140b0cb50, 0x140b0cc70]
 - Then it updates the material buffers (0x140b0cd90, 0x140b0d680, 0x140b0d750), whose output buffers 0x140b0bfe0, 0x140b0c090 and 0x140b0c440 build. [EXE2 0x140b0cd90, 0x140b0d680, 0x140b0d750, 0x140b0bfe0, 0x140b0c090, 0x140b0c440]
 - Then it runs DoDirectInputLighting, timed with QueryPerformanceCounter; its error string is "DoDirectInputLighting - invalid DirectInputLightingParameters". [EXE2 0x1401e5d20]
@@ -289,6 +307,12 @@ The Telltale light becomes an SDK light struct: u32 type, u32 0x7f00, 8 bytes, t
 - `RenderEnlighten(b)` sets render feature 11's disabled bit. [EXE2 0x1404e0f50, 0x140174290]
 - In Rival Town, Enlighten off takes the bounce off the buildings in the next frames. [ORACLE2 adv_rivalTown]
 - `RenderEnlightenTexture(b)` and `RenderLightmaps(b)` write the flags 0x14110fe41 and 0x14110fe40, which no code reads by a RIP-relative address. [EXE2 0x14110fe41, 0x14110fe40]
+
+### Frame alignment [ORACLE2 adv_rivalTown align]
+
+- A light property set from Lua between frames k and k + 1 is gathered by frame k + 1's update, and the texture frame k + 1 draws is that frame's own solve: with each frame's own render captured, the sun's Enlighten Intensity set to 0 darkens frame k + 1 (mean colour −2.6 levels, 75 % of pixels changed, against 26 % between ordinary frames), exactly as hiding the trees changes frame k + 1 in a second run; frames k + 2 … only add the bounce's decay (−0.6, −0.15, −0.02 levels). [LOCAL research/2026-11-03/s2h3/align.py]
+- The dumps agree: frame 1 of a dump run, the first after its Lua call, already holds the new light struct and its output. [ORACLE2 adv_rivalTown sun 0.5]
+- So the port draws frame n with frame n's solve: its session gathers at the render step and the look uploads that frame's output.
 
 ### What changes in play
 
@@ -341,6 +365,8 @@ The exe uses `rcpps`/`rsqrtps` estimates in a few places: the RGBM encode, the b
 - The last entry is zero.
 
 ### The irradiance solve [EXE2 0x140b17230, 0x140b25540, 0x140b18600] [ORACLE2 adv_rivalTown] [LOCAL enl_emu]
+
+- The exe's constant data holds four identical copies of the 256-entry direction basis (0x140daae00 is one) and four of the probe basis (0x140da3280 is one): the same 255 unit directions d after entry 0, as (d, 1) for the solve and (1, d) for the probes, so the slicer finds them by that shape. [LOCAL findEnlightenBasis]
 
 - The shipped data takes one kernel: directional output requested, RadiosityPrecomp flag 1, and the plain SSE path. [LOCAL enl_emu]
 - An FMA4 path exists for CPUs that report FMA4; the oracle's Zen 3 doesn't. [EXE2 0x140b25560]

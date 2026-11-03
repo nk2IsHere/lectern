@@ -68,6 +68,12 @@ The port's S2-only bindings are `packages/mcsm_game/lib/src/api/season2.dart`, `
 - 308 cases, edge cases included, give the exe's bits in the port. [ORACLE2 probe vector deltas]
 - S1's port computes the yaw delta in double; S2 sessions get this float routine instead.
 
+## Enlighten [EXE2 0x1404e0f50, 0x140174290]
+
+- `RenderEnlighten(b)` reads its first argument as a boolean, clears the stack and sets render feature 11's disabled bit to `not b`: the scene's Enlighten update then stops ([enlighten](enlighten.md) "Where it runs").
+- `RenderEnlightenTexture(b)` and `RenderLightmaps(b)` write flags no code reads ([enlighten](enlighten.md) "Shader and Lua side").
+- No shipped script calls them (the debug tools' only); the port binds all three for S2 sessions (`mcsm_game/lib/src/api/season2_enlighten.dart`).
+
 ## The inventory
 
 Group: S2 for names only S2's scripts call, S1 for names S1's scripts call too.

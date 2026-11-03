@@ -200,7 +200,7 @@ Formats: 2 F32×2, 3 F32×3, 23 SN16×2, 24 UN16×2, 25 SN16×4, 26 UN16×4, 32 
 | Colour 0/1 | UN8×4 | |
 | UV0 | UN16×2 (characters), SN16×2 (blocks) or F32×2 | quantised ones have a UV transform |
 | UV1–3 | F32×2, SN16×2 or UN16×2 | material UVs |
-| UV4 | SN16×2, −1 to 1, no transform | 960 meshes; probably Enlighten's [INF] |
+| UV4 | SN16×2, −1 to 1, no transform | 960 meshes; Enlighten's: the agent's mUVTransform places it in its system's output ([enlighten](../../s2/enlighten.md) "Settings and mesh data") [LOCAL dxbc_disasm.py] [LOCAL uv_check.dart] |
 | UV5 | SN16×2, 0 to 1, no transform | the lightmap UV, 2,869 meshes ([textures](textures.md) "Lightmap atlases") |
 
 ### UV dequantisation
