@@ -20,6 +20,7 @@ How the walk finds files and how to run it is in [pipeline](../../areas/pipeline
 | `rigs/<rig>.glb` | one character rig per (mesh prop, skeleton) (below) |
 | `meshes/<mesh stem>.glb` | every rigid mesh, and every mesh not used only by rigs |
 | `textures/<stem>.png`, `<stem>.json`, `<stem>.mip<k>.png` | mip 0, its sidecar, and the shipped mip levels 1… |
+| `textures/<stem>.layer<k>[.mip<j>].png`, `<stem>.bin` | S2: each further cube face, array slice or volume slice, and the exact texels of formats a PNG can't hold ([textures](../telltale/visual/textures.md)) |
 | `skeletons/<skl stem>.json` | joints with parent, rest pose, scales, resource groups and mirror index |
 | `animations/<skl stem>/<anm stem>.glb` + `.json` | a clip per (animation, skeleton) and its sidecar (Clips, below) |
 | `animations/_props/<anm stem>.json` | a prop clip: the sidecar only, for an agent without a skeleton |
@@ -168,7 +169,7 @@ The `.fscene` gives each agent the clips whose vias end in its name (and scene).
 
 ## Records and choice logs
 
-- `json/<ext>/` holds typed-JSON records ([pipeline](../../areas/pipeline.md)) of the closure's `scene`, `prop`, `chore`, `dlog`, `landb`, `wbox`, `ambience`, `amap`, `imap`, `style`, `particle` and `sprite` files, plus `soundeventbankmap`, `estore` and `epage`.
+- `json/<ext>/` holds typed-JSON records ([pipeline](../../areas/pipeline.md)) of the closure's `scene`, `prop`, `chore`, `dlog`, `landb`, `wbox`, `ambience`, `amap`, `imap`, `style`, `particle` and `sprite` files, plus `soundeventbankmap`, `estore` and `epage`, and in S2 slices `preloadpackagerts`, `preloadpackagertd`, `dss`, `llm` and `bgh`.
 - A record's symbols carry names where the archive entries, exe strings, Lua constants or flow candidates know one.
 - `estores/<file>.json` (episode slices of a season whose choice-log names are known) is `{name, lastEventId, pageSize, events}`; each event is `{id, data: [{key, values}]}`, a key or a Symbol value is `{sym: <16 hex>, name?}`, an integer `{int: n}`, a float `{num: x}`.
 

@@ -115,6 +115,14 @@ The game plays one episode at a time.
 - A set is enabled by its `setName`, which brings in every description that joins it.
   - `PC_P_J101` and `PC_DLOG_J101` join `JesseMale101`, `PC_P_JC101` joins `JesseMaleChores101`, and `PC_103/104/105_Male` and `PC_D102_Male` join `JesseMale`.
 
+### Ep201 [LOCAL S2 Minecraft201.prop, PlayerChoice.lua]
+
+- Ep201 enables `Minecraft201` (priority 101), `UI` and `Menu` (`Episode.prop`'s `SubProject - Resource Sets`), and for male Jesse (choices 7–12) `JesseMale` (125) and `JesseMale201` (230).
+- `PlayerChoice_Set` (the winning copy is `PC_205_Proj`'s) also enables `JesseMaleChores<n>` by name, but S2 registers no such set.
+- `Minecraft201.prop`: `Episode - Number` 201, `Episode - First Script` PreviouslyOnMC201.lua.
+- The constant patch sets `PC_202_*` to `PC_205_*`, `PC_EOS_*` and `Project_patchLocGender` are on in every boot.
+- An unset save slot gives `Player Choice` 1 (female); male look 1 is choice 7, whose textures take the suffix `A`.
+
 ### Ep101
 
 Ep101 enables these sets in this order; the order breaks equal-priority ties.

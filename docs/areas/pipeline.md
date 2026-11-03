@@ -55,9 +55,18 @@ Its main product is a **slice**: one scene's or one whole episode's closure of c
 - Rigs are multi-root GLB prefabs; override targets index glTF nodes, so rig node order stays stable (joints first, then meshes).
 - Reslicing the same commit on another OS gives a byte-identical slice; converted maths goes through `mcsm_math`.
 
+### Slicing S2
+
+- `mcsm slice s2 adv_orderHallTreasureRoom201.scene` mounts Ep201's boot (the constant sets, including the `PC_20x_*` patches, `Minecraft201`, `UI`, `Menu` and for male Jesse `JesseMale` and `JesseMale201`), never the global winners: later episodes ship re-baked scene meshes that don't fit Ep201's lightmap atlas ([spec](../superpowers/specs/2026-11-03-s2a-slice-design.md)).
+- An S2 mesh's embedded materials (`mhMaterial`) are not files; the walk follows their texture handles, so the diffuse, lightmap and environment textures join the closure.
+- The walk follows the preload packages the exe loads with a scene (`<scene>.preloadpackagerts`, `<scene>_lowend.preloadpackagerts`) and a dialog (`<dlog>.preloadpackagertd`): they bring in what no handle names (Jesse's free-walk blend graphs, their locomotion clips, the transition maps, environment maps); a dialog whose "Dialog to Scene Map" scene the slice lacks keeps its package out, as it never runs there.
+- The lightmap atlases come through the scene's `T3LightSceneInternalData` handles; each mesh agent's `Render Scene Lightmap Data` travels in its manifest keys and `telltale.keys`.
+- Textures write every file `ConvertedTexture.files` lists (layers, mips, raw texels); meshes and rigs branch on `T3MeshData` to `convertMeshS2` and `convertRigS2`.
+
 ### Season handling
 
-- Season-specific install facts go in `GameProfile`, slicer tables in `SliceSeason` (S1: the male-Jesse voice sets, the shipped `generatedLog10<i><A|B>` names; S2: empty until S2a), runtime facts in `GameSeason` ([runtime](runtime.md)).
+- Season-specific install facts go in `GameProfile`, slicer tables in `SliceSeason`, runtime facts in `GameSeason` ([runtime](runtime.md)).
+- `SliceSeason` holds the male-Jesse voice sets (S1 `JesseMale`, `JesseMale<n>`, `JesseMaleChores<n>`; S2 the first two, as S2 registers no `JesseMaleChores<n>`), the shipped choice logs' prefix (`generatedLog10`, `generatedLog20`), the files a season loads by names no Lua constant holds (S2: `dialog_system_settings.dss`, `LanguageLookup.llm` and Jesse's look textures `skM1_jesse201_{skin,hair,clothes}{A..F}.d3dtx`, which `PlayerChoice.lua` builds by concatenation) and whether the walk follows preload packages (S2 only).
 - New code that needs a slice path uses `convertedSlice(...)`, never `converted/s1/...`.
 
 ## How to check it
@@ -70,6 +79,7 @@ Its main product is a **slice**: one scene's or one whole episode's closure of c
 
 ## Open items
 
-- S2 readers: `.probe` (TetrahedralMeshData) and `.enl` codecs; the slicer carrying `T3MaterialData` mirrors.
-- An S2 slice must mount its episode's own sets: later episodes ship re-baked copies of scene meshes (Ep201's treasure-room interior differs from the winning Ep205 copy) that don't fit the scene's lightmap atlas.
+- S2 readers: `.probe` (TetrahedralMeshData) and `.enl` codecs.
+- S1 ships preload packages too; its slices don't follow them, since that would move every live S1 slice; doing so is a reslice of its own.
+- Which UI and logic scenes S2's Lua adds to the treasure room (`--add-scenes`, as the S1 treehouse slice has) is S2c's to trace.
 - Clip gaps that are true data absences (agents a chore names that its scene lacks) stay listed in `audit.json`.

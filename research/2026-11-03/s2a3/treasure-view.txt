@@ -1,0 +1,20 @@
+# S2a slice check: one oracle frame of the treasure room with its camera, for
+# a side-by-side against the slice's meshes rendered from the same view.
+# From a cold start, debug-start the treasure room at 1/30 s, align on
+# cs_Enter_1's time ${T}, capture the frame after one step, then dump the
+# state (every agent's world transform, the camera's name) and the camera's
+# field of view.
+#   OUT=<local prefix> T=3.5 MCSM_SEASON=2 dart tools/oracle/harness.dart run research/2026-11-03/s2a3/treasure-view.txt
+restart
+dt 0.0333333
+debug-start Minecraft201 "Treasure Room Intro"
+wait "(H.controller_time('Lukas', 'cs_Enter_1') or 0) > 0" 120
+pause
+seek "H.controller_time('Lukas', 'cs_Enter_1')" ${T} 0.0333333
+sleep 4
+capture ${OUT} 1 - "return H.controller_time('Lukas', 'cs_Enter_1')"
+step 1 0.0333333
+capture-stop
+capture-flush
+h state > ${OUT}-state.json
+lua 'local s = H.state() local n = s.camera return n, AgentGetProperty(n, "Field of View"), AgentGetProperty(n, "Field of View Scale"), AgentGetProperty(n, "Aspect Ratio"), H.controller_time("Lukas", "cs_Enter_1")'

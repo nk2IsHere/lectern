@@ -28,13 +28,16 @@ All traced from S2's Lua (the winning `PlayerChoice.lua`, `SaveLoad.lua`) and ex
 S1's rules (scenes, chores, dialogs, Lua-named files, styles, props, sounds and banks, fonts) apply unchanged; these additions only fire on S2 data.
 
 - **Mesh internal resources:** an S2 mesh's materials are PropertySets embedded in the mesh, named by `mhMaterial`.
-  The walk follows each one's handles (diffuse, normal, lightmap and environment textures) and treats their names as embedded, like embedded chores, so they are not reported as missing files.
+  The walk follows each one's handles (diffuse, normal and environment textures) and treats their names as embedded, like embedded chores, so they are not reported as missing files.
 - **Lightmap pages:** the scene's `T3LightSceneInternalData` lists each quality's atlas pages by handle, so they are followed as handles; each mesh agent's `Render Scene Lightmap Data` (page, scale, offset per quality) travels in the manifest's agent keys and the `.fscene`'s `telltale.keys`.
 - **Preload packages:** the exe preloads `<scene>.preloadpackagerts` (and `<scene>_lowend` at low quality) for a scene and `<dlog>.preloadpackagertd` for a dialog; each lists the resources it loads by name, with their class and render qualities.
-  The walk adds the packages of every walked scene and dialog and follows their resources, which brings in what no handle names: Jesse's three free-walk blend graphs (`.bgh`), the locomotion clips they play, and the environment maps the materials sample.
-  A resource whose name the install does not know is listed as unresolved (`preload`, `name not in install`).
+  The walk adds the packages of every walked scene and dialog and follows their resources, which brings in what no handle names: Jesse's three free-walk blend graphs (`.bgh`), the locomotion clips they play, the transition maps (`.tmap`) and the environment maps the materials sample.
+  A dialog whose "Dialog to Scene Map" scene the slice lacks never runs in it (the slice ends where that scene opens), so its package stays out; otherwise every Ep201 dialog the Lua names would pull in its scene's meshes.
+  S1 ships preload packages too, but its slices don't follow them (`SliceSeason.preloadPackages`): following them would move every live S1 slice, which is a reslice of its own.
+  A resource whose name the boot does not know goes the way of an unnamed handle of its class: a sound event becomes a reference, anything else an unresolved handle.
 - **Records:** the new kinds are written as typed JSON beside S1's: `preloadpackagerts`, `preloadpackagertd`, `dss`, `llm`, `bgh`.
-- `.enl`, `.probe` and `.tmap` are not reached from the treasure room; R5 says where they go.
+- `.enl` and `.probe` are not reached from the treasure room; R5 says where they go.
+- The slice command takes `--add-scenes` like S1's treehouse slice; which UI and logic scenes S2's Lua adds there is S2c's to trace, so the slice is made without them.
 
 ## R4. Conversions
 
@@ -49,7 +52,7 @@ S1's rules (scenes, chores, dialogs, Lua-named files, styles, props, sounds and 
 - Textures may add `<stem>.layer<k>[.mip<j>].png` and `<stem>.bin` ([textures](../../formats/telltale/visual/textures.md)).
 - Mesh GLBs carry `uvSets`, shadow batches, lightmap members and material properties in extras.
 - The Enlighten slot: a scene with `.enl` data gets `enlighten/<scene>/` per the S2h design's R3 (E1); the treasure room has none, so this slice writes no such directory and the slicer leaves an `enl` file kind it meets unconverted and listed.
-- S2's `.probe` files and transition maps (`.tmap`) wait for S2d and S2c, which own their readers.
+- S2's `.probe` files wait for S2d; transition maps (`.tmap`) are carried as files for S2c, which owns their reader.
 
 ## Size
 

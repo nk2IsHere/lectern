@@ -52,6 +52,7 @@ S2 differs from S1:
 
 - Slice 0 holds the direct light: RGB zero in shadow (70–80 % of texels) and a small alpha (1–63).
 - Slices 1 and 2 cover every chart (neutral grey (126, 127, 126) where empty); their meaning is open. [INF]
+- Read as stored, slice 0 lights the treasure room cyan; read blue-first it gives the exe's warm light, so the exe's sampling probably swaps red and blue (`data/evidence/s2a3/interior_exe_vs_slice.png`). [INF]
 - A mesh's lightmap UV (texture coordinate set 5) maps into its scene's atlas page as uv × `mTextureScale` + `mTextureOffset` of its `MeshSceneLightmapData` entry, with no flip: the chandelier's charts land on its chart blocks in atlas 00, and the interior's lighting is continuous across its UV seams.
 - That holds for the scene's own episode copy of the mesh: Ep201's `adv_orderHallTreasureRoom201_meshesAInterior.d3dmesh` (1,386,631 bytes) is a different mesh from the winning Ep202–205 copy (598,043 bytes), whose UVs don't fit Ep201's atlas.
 
