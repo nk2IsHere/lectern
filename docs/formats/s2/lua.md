@@ -2,7 +2,7 @@
 
 How S2's `Minecraft2.exe` builds and patches Lua 5.2.3: the x64 build's integers, its float arithmetic, the VS2015 UCRT's text and float maths, and the engine's patches.
 S1's GameApp.exe is in [lua-runtime.md](../telltale/lua-runtime.md); the port's profile for S2 is `LuaProfile.minecraft2` ([runtime](../../areas/runtime.md)).
-Unless a line says otherwise, every behaviour below was also checked against the running exe with a probe of about 110,000 cases, whose output our profile reproduces line for line. [ORACLE2 probe]
+Unless a line says otherwise, every behaviour below was also checked against the running exe with a probe of about 95,000 cases, whose output our profile reproduces line for line. [ORACLE2 probe]
 
 ## Build [EXE2]
 

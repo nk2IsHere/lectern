@@ -2,7 +2,7 @@
 
 **Question.** How does S2's Lua differ from S1's (numbers, text, maths, integers), and which engine functions do S2's scripts need that the port lacks?
 
-**Answer.** The engine's patches are S1's, on an x64 build with a 64-bit `lua_Integer`, float arithmetic and the VS2015 UCRT; a probe of about 110,000 cases now prints the same in the exe and in `LuaProfile.minecraft2`. Of 233 unbound names, 53 are bound, 11 run on the treasure room's path, and the rest are ordered by need.
+**Answer.** The engine's patches are S1's, on an x64 build with a 64-bit `lua_Integer`, float arithmetic and the VS2015 UCRT; a probe of about 95,000 cases now prints the same in the exe and in `LuaProfile.minecraft2`. Of 233 unbound names, 53 are bound, 11 run on the treasure room's path, and the rest are ordered by need.
 
 **Docs.** docs/formats/s2/lua.md, docs/formats/s2/bindings.md; the design is docs/superpowers/specs/2026-11-03-s2c-lua-profile-design.md.
 

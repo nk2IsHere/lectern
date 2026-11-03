@@ -22,7 +22,7 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 ### Lua
 
 - `gameApp` adds the exe's patches: non-raising `error`, no-op `print`, the engine `require` searcher, `table.getn/find/contains`, `math.mod`, xorshift `math.random` on the engine generator, the static MSVC CRT's number text, x87 `%` and `tonumber`.
-- `minecraft2` has the same patches on the x64 build: a 64-bit `lua_Integer`, float `%`, `^`, `tonumber` and math library (the UCRT's float functions), NaN operands passed on, the UCRT's number text and `gmtime`; a probe of about 110,000 cases matches the exe line for line ([s2/lua.md](../formats/s2/lua.md)).
+- `minecraft2` has the same patches on the x64 build: a 64-bit `lua_Integer`, float `%`, `^`, `tonumber` and math library (the UCRT's float functions), NaN operands passed on, the UCRT's number text and `gmtime`; a probe of about 95,000 cases matches the exe line for line ([s2/lua.md](../formats/s2/lua.md)).
 - Text chunks (Script nodes, visibility conditions, `DoString`, edited `.lua` files) need a VM built with `compiler: const NativeLuaCompiler()`; pure-Dart contexts still run bytecode.
 - The engine API is natives on `LuaThread` in C-API style; script threads are `vm.newThread(fn)` plus `resume`.
 - The reference oracle is PUC-Rio 5.2.3 built with the exe's number configuration into `$MCSM_DATA/tools/lua52f/`.
