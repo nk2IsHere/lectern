@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:test/test.dart';
 
 import 'support/session_fixture.dart';
@@ -42,9 +45,37 @@ void main() {
     ]);
   });
 
+  // test/support/s2_vector_delta.lua run in Minecraft2.exe (the S2 Wine
+  // oracle) printed 308 lines with this FNV-1a fingerprint; the first ones
+  // are kept readable.
+  test('VectorGetYawDelta and VectorGetRollDelta match the exe', () {
+    f = SessionFixture(season: 's2');
+    final src = File('test/support/s2_vector_delta.lua').readAsStringSync();
+    f.run('rec((function() $src end)())');
+    final text = f.out.single;
+    expect(text.split('\n').take(5), [
+      'f1 -13176795p1 +0',
+      'f2 13176795p1 +0',
+      'f3 13176795p2 13176795p2',
+      'f4 13176795p2 13176375p2',
+      'f5 +0 +0',
+    ]);
+    expect(_fnv64(text), '649023128e6bb426');
+  });
+
   test('S1 sessions leave them unbound', () {
     f = SessionFixture();
     f.run('rec(AgentFindInScene == nil, IsEngineWin10 == nil)');
     expect(f.out, ['true true']);
   });
+}
+
+String _fnv64(String text) {
+  var h = 0xcbf29ce484222325;
+  for (final b in utf8.encode(text)) {
+    h ^= b;
+    h *= 0x100000001b3;
+  }
+  String half(int v) => v.toRadixString(16).padLeft(8, '0');
+  return half((h >>> 32) & 0xFFFFFFFF) + half(h & 0xFFFFFFFF);
 }

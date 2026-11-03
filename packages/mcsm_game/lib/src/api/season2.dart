@@ -2,10 +2,12 @@
 // that need no S2 slice and no new subsystem, traced in the exe
 // (formats/s2/bindings.md); the rest are the plan in docs/areas/s2.md.
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../lua/objects.dart';
 import '../scenes/scenes.dart';
 import '../session/session.dart';
+import '../util/math3d.dart';
 import 'math.dart';
 
 /// Binds the S2-only engine functions into [ctx] (called for S2 sessions
@@ -86,6 +88,23 @@ void bindSeason2Api(LuaContext ctx) {
     return 1;
   });
 
+  // The signed angle from a to c about an axis, all in float: both
+  // normalised (a length below 1e-20 left as it is), axis · (a × c) and
+  // a · c in the exe's order, then the CRT's atan2f (formats/s2/bindings.md,
+  // "Vector deltas"). VectorGetYawDelta replaces S1's double version.
+  for (final (name, ax, ay, az) in const [
+    ('VectorGetYawDelta', 0.0, 1.0, 0.0),
+    ('VectorGetRollDelta', 0.0, 0.0, 1.0),
+  ]) {
+    b(name, (L) {
+      final a = luaToVec(ctx.objects, L.arg(1));
+      final c = luaToVec(ctx.objects, L.arg(2));
+      L.setTop(0);
+      L.push(_delta(a, c, ax, ay, az));
+      return 1;
+    });
+  }
+
   // GameMode returns its arguments unchanged.
   b('GameMode', (L) => L.getTop());
 
@@ -105,6 +124,29 @@ void bindSeason2Api(LuaContext ctx) {
     });
   }
 }
+
+double _delta(Vec? a, Vec? c, double ax, double ay, double az) {
+  double r(double v) => ucrt.r32(v);
+  (double, double, double) unit(Vec? v) {
+    final x = v?.x ?? 0.0, y = v?.y ?? 0.0, z = v?.z ?? 0.0;
+    final len2 = r(r(r(y * y) + r(x * x)) + r(z * z));
+    final s = r(
+      1.0 / (r(len2 - 9.999999682655225e-21) >= 0 ? r(_sqrt(len2)) : 1.0),
+    );
+    return (r(x * s), r(y * s), r(z * s));
+  }
+
+  final (px, py, pz) = unit(a);
+  final (qx, qy, qz) = unit(c);
+  final k0 = r(r(qz * py) - r(qy * pz));
+  final k1 = r(r(qx * pz) - r(qz * px));
+  final k2 = r(r(qy * px) - r(qx * py));
+  final dot = r(r(r(qy * py) + r(qx * px)) + r(qz * pz));
+  final cross = r(r(r(ay * k1) + r(ax * k0)) + r(k2 * az));
+  return ucrt.atan2f(cross, dot);
+}
+
+double _sqrt(double v) => ucrt.sqrtf(v);
 
 /// No-ops in Minecraft2.exe (formats/s2/bindings.md, "No-ops and
 /// constants").
