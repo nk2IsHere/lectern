@@ -1,23 +1,18 @@
 import 'dart:io';
 
 import 'package:mcsm_enlighten/mcsm_enlighten.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
-/// Needs the extracted .enl files and Minecraft2.exe (never in git); skips
+/// Needs the extracted .enl files under the data dir and Minecraft2.exe
+/// ($MCSM_S2_EXE, else s2/ beside the data dir; never in git); skips
 /// without them.
 void main() {
-  final repo = Directory.current.parent.parent.path;
-  String data() {
-    final env = Platform.environment['MCSM_DATA'];
-    if (env != null) return env;
-    final local = '$repo/data';
-    return Directory('$local/s2enl').existsSync()
-        ? local
-        : '/Users/nk2/Desktop/mcsm/data';
-  }
-
-  final enl = File('${data()}/s2enl/adv_rivalTown.enl');
-  final exe = File('${File(data()).parent.path}/s2/Minecraft2.exe');
+  final enl = File(mcsmPath('s2enl/adv_rivalTown.enl'));
+  final exe = File(
+    Platform.environment['MCSM_S2_EXE'] ??
+        '${Directory(mcsmData()).parent.path}/s2/Minecraft2.exe',
+  );
   test(
     'rivalTown lights up',
     () {
