@@ -32,8 +32,10 @@ const comparedKinds = [
 ];
 
 /// Kinds reported but left out of the verdict: the harness sees a chore's
-/// end only from a Stop or Kill, never from running out.
-const informationalKinds = {'chore_end'};
+/// end only from a Stop or Kill, never from running out, and an FMOD stop
+/// only when a stopped channel had 0.5 s or more left (a StopChannel rings
+/// out otherwise), where the session logs the bridge's StopChannel.
+const informationalKinds = {'chore_end', 'voice_stop', 'sound_stop'};
 
 /// The exe's events from the anchor ([anchorIndex]) on, named as the port
 /// names them: sounds by event path through the slice's `audio/events.json`
@@ -103,9 +105,10 @@ List<LogEvent> portEvents(Iterable<Map<String, Object?>> lines, String anchor) {
       // FMOD, as the harness's FMOD hooks see the exe's).
       case 'sound' when e['bridge'] == true:
         final name = '${e['event']}';
+        final state = e['state'] == 'start' ? 'start' : 'stop';
         final kind = name.startsWith('event:/Langs/')
-            ? 'voice_${e['state']}'
-            : 'sound_${e['state']}';
+            ? 'voice_$state'
+            : 'sound_$state';
         out.add(LogEvent(kind, name, t));
       case 'scene_open' || 'scene_close':
         out.add(LogEvent(type!, _lc(e['scene']), t));

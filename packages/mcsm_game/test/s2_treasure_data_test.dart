@@ -1,0 +1,84 @@
+@Tags(['slicedata'])
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:mcsm_audio/mcsm_audio.dart';
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:test/test.dart';
+
+import '../tool/oracle_events/bridge_log.dart';
+import '../tool/oracle_events/compare.dart';
+
+/// The treasure room from its debug start through the first choice and
+/// past it (S2c's acceptance): the recorded route replayed with the audio
+/// bridge, against the exe's event log of the same start
+/// (research/2026-11-03/s2c2/treasure-reference.txt). The reference holds
+/// `route.jsonl` (debug_run.dart --choose=1) and `oracle_events.jsonl`.
+void main() {
+  final slice =
+      Platform.environment['MCSM_S2_SLICE'] ??
+      mcsmPath('converted/s2/slices/adv_orderHallTreasureRoom201');
+  final ref =
+      Platform.environment['MCSM_S2C_REF'] ?? mcsmPath('reference/s2c/current');
+  final manifest = File('$slice/manifest.json');
+  final skip = !manifest.existsSync()
+      ? 'no S2 slice at $slice'
+      : !manifest.readAsStringSync().contains('ui_dialog.scene')
+      ? 'the S2 slice lacks the added scenes (--add-scenes)'
+      : !File('$ref/oracle_events.jsonl').existsSync()
+      ? 'no S2c reference at $ref'
+      : false;
+
+  test('chores, subtitles and voices land on the exe\'s frames', () {
+    final replay = InputReplay.file('$ref/route.jsonl');
+    late final GameSession g;
+    g = GameSession(slice, time: () => replay.seed + g.clock.floor());
+    replay.bootWindow(g);
+    bootStart(g, replay.start!);
+    final audio = SliceAudio.load(slice);
+    final bridge = AudioBridge(
+      g.runtime,
+      audio.banks,
+      BridgeLog(g.runtime.log),
+      symbols: audio.symbols,
+      agentLive: (a) => g.scenes.findAgent(a)?.alive ?? false,
+      entryLive: g.scenes.isLive,
+      scenes: GameAudioScenes(g),
+    );
+    while (true) {
+      final dt = replay.beforeTick(g);
+      if (dt == null) break;
+      g.tick(dt);
+      bridge.update();
+    }
+    const anchor = 'env_orderHallTreasureRoom_intro_cs_Enter_1.chore';
+    final names =
+        (jsonDecode(File('$slice/audio/events.json').readAsStringSync()) as Map)
+            .cast<String, String>();
+    final oracle = oracleEvents(
+      readJsonLines('$ref/oracle_events.jsonl'),
+      anchor,
+      names,
+    );
+    final port = portEvents(g.runtime.log.lines, anchor);
+    // The exe's log ends 15 s of wall clock after the click.
+    final until = oracle.last.t - 0.05;
+    final reports = compareLogs(oracle, port, until: until);
+    for (final r in reports) {
+      if (!const [
+        'chore_start',
+        'line_start',
+        'voice_start',
+      ].contains(r.kind)) {
+        continue;
+      }
+      expect(r.matched, isNotEmpty, reason: r.kind);
+      expect(r.onlyOracle, isEmpty, reason: '${r.kind}: exe only');
+      expect(r.onlyPort, isEmpty, reason: '${r.kind}: port only');
+      expect(r.late(1 / 60), isEmpty, reason: '${r.kind}: off by a frame');
+    }
+  }, skip: skip);
+}
