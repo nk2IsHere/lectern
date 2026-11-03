@@ -119,13 +119,14 @@ extension GameSessionState on GameSession {
       ..ref(snapInput)
       ..ref(snapStyle)
       ..ref(snapEvents);
-    // S2's own state (the scenes' agent priorities, running, free walk)
-    // follows S1's fields, only on S2.
+    // S2's own state (the scenes' agent priorities, running, free walk,
+    // Enlighten's solver state) follows S1's fields, only on S2.
     if (runtime.engine.minecraft2) {
       w
         ..map(season2.agentPriority, w.str, w.int_)
         ..iter(season2.running, w.ref)
         ..boolean(season2.freewalk);
+      enlightenOf(this).snapWrite(w);
     }
   }
 
@@ -249,6 +250,7 @@ extension GameSessionState on GameSession {
       r.mapInto(season2.agentPriority, r.str, r.int_);
       r.setInto(season2.running, r.ref<GameAgent>);
       season2.freewalk = r.boolean();
+      enlightenOf(this).snapRead(r);
     }
     _choreLayers.clear();
     _choreCameraMemo.clear();

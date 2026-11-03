@@ -121,11 +121,18 @@ class EnlightenUpdate {
       ..boolean(disabled)
       ..boolean(textureFlag)
       ..boolean(lightmapsFlag)
-      ..int_(_live.length);
+      ..int_(_live.length + _pending.length);
     for (final l in _live.values) {
       w
         ..str(l.scene.nameLower)
         ..bytes(l.solver.saveState());
+    }
+    // States restored for scenes whose solver hasn't opened yet (a session
+    // snapshotted again before its first frame writes what it read).
+    for (final MapEntry(:key, :value) in _pending.entries) {
+      w
+        ..str(key)
+        ..bytes(value);
     }
   }
 

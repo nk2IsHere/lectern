@@ -41,6 +41,7 @@ import '../api/selectable.dart';
 import '../api/subtitles.dart';
 import '../api/threads.dart';
 import '../api/transforms.dart';
+import '../enlighten/enlighten_update.dart';
 import '../input/input.dart';
 import '../input/input_dispatch.dart';
 import '../input/pad.dart';

@@ -126,6 +126,65 @@ void main() {
     final out = Platform.environment['MCSM_ENL_REPORT'];
     if (out != null) File(out).writeAsStringSync(report.toString());
   }, skip: skip);
+
+  test('a session restored mid-scene plays on byte for byte', () {
+    // Taken three frames after the sun's change, while the bounce still
+    // converges; then five frames, a point light switched on and four
+    // more, in the original and in a fresh session read from the snapshot.
+    final reg = gameSnapRegistry();
+    GameSession make() {
+      late final GameSession g;
+      g = GameSession(slice, time: () => fixedTimeSeed + g.clock.floor());
+      return g;
+    }
+
+    const dt = 0.0333333;
+    List<Uint8List> playOn(GameSession g) {
+      final e = enlightenOf(g);
+      final outs = <Uint8List>[];
+      for (var f = 0; f < 10; f++) {
+        if (f == 5) g.lua.sm.doString(_pointOn);
+        g.tick(dt);
+        for (final l in e.live) {
+          final s = l.solver..wait();
+          for (var k = 0; k < s.systems.length; k++) {
+            outs.add(Uint8List.fromList(s.output(k)));
+          }
+        }
+      }
+      return outs;
+    }
+
+    final a = make();
+    a.bootDebugEntry(a.bootEpisodeSet, 'RivalTown', null);
+    var active = false;
+    for (var i = 0; i < 3000 && !active; i++) {
+      a.tick(dt);
+      active = a.scenes.scenes.any(
+        (s) => s.name == 'adv_rivalTown.scene' && s.active,
+      );
+    }
+    for (var i = 0; i < 150; i++) {
+      a.tick(dt);
+    }
+    a.lua.sm.doString(_sunHalf);
+    for (var i = 0; i < 3; i++) {
+      a.tick(dt);
+    }
+    final body = a.writeSnapshot(reg);
+    final want = playOn(a);
+    expect(want, hasLength(30));
+
+    final b = make()..readSnapshot(reg, body);
+    expect(b.writeSnapshot(reg), body, reason: 're-snapshot');
+    final got = playOn(b);
+    expect(got.length, want.length);
+    for (var i = 0; i < want.length; i++) {
+      expect(got[i], want[i], reason: 'frame ${i ~/ 3} system ${i % 3}');
+    }
+    enlightenOf(a).dispose();
+    enlightenOf(b).dispose();
+  }, skip: skip);
 }
 
 const _sunHalf =
