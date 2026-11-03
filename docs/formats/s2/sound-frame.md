@@ -1,0 +1,43 @@
+# S2's sound frame: when Minecraft2.exe's sounds start
+
+Where in the frame Minecraft2.exe asks for sounds and when its audio thread starts them, so the port starts each kind of sound in the exe's frame.
+S1's sound rules are in [sound-runtime](../telltale/sound-runtime.md); the port's side is in [audio](../../areas/audio.md) and [s2](../../areas/s2.md).
+
+## The main thread's sound frame [EXE2 0x1401271f0, 0x14023c6e0, 0x14055da50]
+
+- The frame (0x1401271f0) runs `PlaybackController::UpdateAll` (0x140123cf0, called at 0x1401273d9), then, when dt > 0, the sound system's frame (0x14023c6e0 → 0x14055da50, called at 0x1401273f8), and only then the scene processor, the scripts, the chores' values, the Periodics and the render. [EXE2 0x1401273d9, 0x1401273f8]
+- So the sound frame sees this frame's controller times and contributions (chore sound and voice blocks, subtitle windows), but the property values the chores write, Lua's plays and the Periodics' requests (footsteps) of a frame only in the next frame's sound frame.
+- The sound frame first handles the audio thread's replies (0x14023f520 on +0x2e8), then runs its passes (the bank and request scheduler 0x14055ddc0, the three module play lists 0x1405685d0, 0x140568d90, 0x1405689b0, the bank map pass 0x14055f850 and others) while writing their messages into the audio thread's queue (+0x3a0), and signals the audio thread once at the end (SetEvent on +0x2c0 at 0x14055dc12). [EXE2 0x14055da93, 0x14055db29, 0x14055db4e, 0x14055dc12]
+- The queue is double-buffered (0x140553b90, 0x140553c50): the passes run only when the audio thread has taken the last frame's buffer; otherwise the whole sound frame waits a frame. [EXE2 0x14055db35, 0x140553b90, 0x140553c50]
+
+## The audio thread [EXE2 0x14056dd20, 0x14056d2d0, 0x14091a460, 0x14091c020]
+
+- The audio thread (named "Audio Thread", 0x14056d030; loop 0x14056dd20) waits on its event with a 20 ms timeout, takes the queued buffer, steps every channel's state machine (0x14091a460) and calls `Studio::System::update`. [EXE2 0x14056d030, 0x14056d320, 0x14056de6a]
+- An event channel's load check is always true (EventChannel's vtable 0x140d35bd8, slots 12 and 13), so it calls `EventInstance::start` (in `EventChannel::Play`, 0x14091c020) in its first step; a voice (EventDialogChannel) waits for its sound. [EXE2 0x140d35bd8, 0x14091c218]
+- Every FMOD start is on the audio thread, a few hundred microseconds into the frame whose sound frame asked for it, in the treasure room's whole run: so the frame of a start is the frame of the sound frame that sent it. [ORACLE2 ep201 Treasure Room Intro, research/2026-11-03/s2c3/treasure-probes.txt]
+
+## The module play lists [EXE2 0x1405685d0, 0x14060d680, 0x14023d4a0]
+
+- Each sound module instance (an event emitter, and two other module kinds with lists of their own) has a request level (+0x20: 3 set up and play, 2 play, 1 update the volume) and sits in its kind's list (head 0x1411372e0, tail 0x1411372e8, count 0x1411372d8 for the event emitters) while a request is pending; a request raises the level and appends the instance when it had none (0x14060d680). [EXE2 0x14060d680, 0x14060d090]
+- The sound frame's pass over a list (0x1405685d0) handles the first instance whose turn it is, plays its event through the sound system's play (0x14023c500) and unlinks it; unlinking clears its next pointer, so the pass ends there: one request per list per frame. [EXE2 0x1405687b9, 0x140568915, 0x14056898a]
+- The pass skips every instance while the sound system's bank flags say banks are loading (+0x2b4 set, +0x2b5 clear: 0x14023d4a0); the bank map pass clears +0x2b5 when it asks for banks, and the scheduler sets it when its load lists are empty again. [EXE2 0x14023d4a0, 0x14055fd39, 0x14055e93a]
+- In the treasure room's debug start the audio scene's emitters start one per frame in the scene's agent order, from the third frame after the intro chore's start: `audioScene_eventEmitterAmbience` (`amb_TreasureRoom`), then the nine `audio_mixEvent_*` (MUS, AMBext, AMBint, Walla, SFX, Langs, LANGSalt, LANGSalt2, NV), each with its play request in the sound frame of its start. [ORACLE2 ep201 Treasure Room Intro]
+
+## Footsteps [EXE2 0x1405d7b10, 0x1405d7bc0] [ORACLE2 ep201 Treasure Room Intro]
+
+- Footsteps2 (vtable 0x140ce3010, update 0x1405d7b10) is S1's: each foot monitor (0x1405d7bc0) takes the foot node's world position into the agent node's frame and plays a step through the sound system's play when the foot falls below Min Height after rising above Max Height. [EXE2 0x140ce3010]
+- The monitor reads the node's world transform as it stands (recomputing only a dirty node, 0x140090640), without mixing the skeleton first, so it sees the pose drawn in the last frame. [EXE2 0x1405d7c29, 0x1405d7c35] [INF]
+- Each step's play request comes from the Periodic step and starts in the next frame's sound frame; in the treasure room every one of the intro's footsteps is asked for one frame after the frame where the port's monitors see the step in this frame's pose, and starts the frame after that.
+
+## What starts when, against the frame of the request
+
+| Source | Asked for | Starts |
+|---|---|---|
+| Chore sounds and voices | the controllers' update of frame N | frame N |
+| Music, emitters' volumes and parameters, and other module properties a chore writes | frame N's chore values | frame N + 1 |
+| Lua's plays (`SoundPlayEventByName`, `SoundPlayEventByGuid`), sounds of chores Lua plays | frame N's scripts | frame N + 1 |
+| Footsteps | frame N's Periodics, from frame N − 1's pose | frame N + 1 |
+| Event emitters' plays | their list's turn | one per frame, after the scene's banks |
+| A music fade-out's end | the controller reaching 0 in frame N | its end flag in frame N + 1, the stop then |
+
+- All rows are [EXE2] in structure (the frame and sound frame order above) and [ORACLE2 ep201 Treasure Room Intro] in their frames.

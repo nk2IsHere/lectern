@@ -1,0 +1,101 @@
+part of 'bridge.dart';
+
+/// Minecraft2.exe's sound frame (formats/s2/sound-frame.md): it runs right
+/// after the controllers' update, before the scripts, the chores' values and
+/// the Periodics, so it starts this frame's chore sounds but sees what those
+/// later steps ask for (module properties the chores write, Lua's plays,
+/// footsteps) only in the next frame. The bridge, called after the whole
+/// frame, holds those commands and sends them at the next [AudioBridge.update].
+class _SoundFrame implements AudioSink {
+  /// The commands held for the next frame, in order.
+  final held = <AudioCommand>[];
+
+  @override
+  void command(AudioCommand c, {double? at}) => held.add(c);
+
+  /// Sends the held commands to [sink] at [now].
+  void flush(AudioSink sink, double now) {
+    if (held.isEmpty) return;
+    final cs = [...held];
+    held.clear();
+    for (final c in cs) {
+      sink.command(c, at: now);
+    }
+  }
+
+  void snapWrite(SnapWriter w) => w.list(held, (c) => _writeCommand(w, c));
+
+  void snapRead(SnapReader r) => r.listInto(held, () => _readCommand(r));
+}
+
+void _writeCommand(SnapWriter w, AudioCommand c) {
+  w.int_(c.id);
+  switch (c) {
+    case StartEvent(:final path, :final seek, :final voice, :final resync):
+      w
+        ..uint(0)
+        ..str(path)
+        ..f64(seek)
+        ..strOrNull(voice)
+        ..f64OrNull(resync);
+    case SetParameter(:final name, :final value):
+      w
+        ..uint(1)
+        ..str(name)
+        ..f64(value);
+    case SetVolume(:final volume):
+      w
+        ..uint(2)
+        ..f64(volume);
+    case StopChannel():
+      w.uint(3);
+    case SetPaused(:final paused):
+      w
+        ..uint(4)
+        ..boolean(paused);
+    case StopEvent(:final fade):
+      w
+        ..uint(5)
+        ..boolean(fade);
+    case SetSpatial(:final azimuth, :final distance, :final cone):
+      w
+        ..uint(6)
+        ..f64(azimuth)
+        ..f64(distance)
+        ..f64(cone);
+    case StartSnapshot(:final path):
+      w
+        ..uint(7)
+        ..str(path);
+    case SetSnapshotParameter(:final name, :final value):
+      w
+        ..uint(8)
+        ..str(name)
+        ..f64(value);
+    case StopSnapshot():
+      w.uint(9);
+  }
+}
+
+AudioCommand _readCommand(SnapReader r) {
+  final id = r.int_();
+  return switch (r.uint()) {
+    0 => StartEvent(
+      id,
+      r.str(),
+      seek: r.f64(),
+      voice: r.strOrNull(),
+      resync: r.f64OrNull(),
+    ),
+    1 => SetParameter(id, r.str(), r.f64()),
+    2 => SetVolume(id, r.f64()),
+    3 => StopChannel(id),
+    4 => SetPaused(id, r.boolean()),
+    5 => StopEvent(id, fade: r.boolean()),
+    6 => SetSpatial(id, r.f64(), r.f64(), r.f64()),
+    7 => StartSnapshot(id, r.str()),
+    8 => SetSnapshotParameter(id, r.str(), r.f64()),
+    9 => StopSnapshot(id),
+    final k => throw SnapError('audio command kind $k'),
+  };
+}

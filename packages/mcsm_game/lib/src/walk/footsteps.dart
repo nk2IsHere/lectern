@@ -5,6 +5,7 @@
 // updates in the frame's Periodic step, newest first.
 import 'package:mcsm_runtime/mcsm_runtime.dart' show FootstepSound;
 import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:vector_math/vector_math.dart' show Matrix4;
 
 import '../lua/objects.dart' show hex64, symbolOfLua;
 import '../scenes/scenes.dart';
@@ -21,6 +22,11 @@ class _Foot {
   /// A new monitor starts down, so a foot first has to rise
   /// above the max height.
   bool down = true;
+
+  /// S2: the foot's height and world position in the last frame's pose,
+  /// which Minecraft2.exe's monitor reads (null before the first frame).
+  double? lastH;
+  Vec? lastP;
 }
 
 /// One agent's Footsteps2 (an object of 0x90 bytes).
@@ -40,16 +46,36 @@ class Footsteps2 {
 
   /// A snapshot of the monitors.
   void snapWrite(SnapWriter w) {
+    final s2 = session.runtime.engine.minecraft2;
     w.str(_nodesKey);
     w.list(_feet, (f) {
       w.str(f.node);
       w.boolean(f.down);
+      if (s2) {
+        w.f64OrNull(f.lastH);
+        final p = f.lastP;
+        w.boolean(p != null);
+        if (p != null) {
+          w
+            ..f64(p.x)
+            ..f64(p.y)
+            ..f64(p.z);
+        }
+      }
     });
   }
 
   void snapRead(SnapReader r) {
+    final s2 = session.runtime.engine.minecraft2;
     _nodesKey = r.str();
-    r.listInto(_feet, () => _Foot(r.str())..down = r.boolean());
+    r.listInto(_feet, () {
+      final f = _Foot(r.str())..down = r.boolean();
+      if (s2) {
+        f.lastH = r.f64OrNull();
+        if (r.boolean()) f.lastP = Vec(r.f64(), r.f64(), r.f64());
+      }
+      return f;
+    });
   }
 
   /// The Foot Nodes value the monitors were built from.
@@ -83,21 +109,44 @@ class Footsteps2 {
     // (agent +0x54 → +0x20) is below 1e-6 (a paused scene).
     if (session.dt * agent.scene.timeScale < 1e-6) return true;
     final minH = _float(_minHeight, 0.05), maxH = _float(_maxHeight, 0.075);
+    // Minecraft2.exe's monitor reads the foot node's world transform without
+    // mixing the skeleton first, so it sees the pose drawn last frame
+    // (formats/s2/sound-frame.md, "Footsteps").
+    final s2 = session.runtime.engine.minecraft2;
     for (final f in _feet) {
       // The foot's height in the agent's frame: its world position taken
       // into the agent node's world transform, i.e. the joint's
       // position under the agent root, from the last drawn pose.
       final m = session.runtime.world.jointLocal(agent.name, f.node);
       if (m == null) continue;
-      final h = m.getTranslation().y;
+      var h = m.getTranslation().y;
+      Vec? at;
+      if (s2) {
+        final now = h, p = _footWorld(m);
+        final last = f.lastH;
+        at = f.lastP;
+        f
+          ..lastH = now
+          ..lastP = p;
+        if (last == null) continue;
+        h = last;
+      }
       if (f.down) {
         if (h > maxH) f.down = false;
       } else if (minH > h) {
         f.down = true;
-        _play(f);
+        _play(f, at ?? _footWorld(m));
       }
     }
     return true;
+  }
+
+  /// A foot joint's world position (its agent-local transform [m] under the
+  /// agent node).
+  Vec _footWorld(Matrix4 m) {
+    final t = m.getTranslation();
+    final (rp, rq) = agent.world;
+    return rp + rq.rotate(Vec(t.x, t.y, t.z));
   }
 
   /// Foot Nodes' key callback: the monitors are rebuilt, each down, for the
@@ -138,7 +187,7 @@ class Footsteps2 {
   /// with a material other than 1 the bank's `mMaterialMap` entry for it,
   /// else (material 1, or none in the map) the bank's own event. Ep105–108 scenes carry footstep walk boxes and banks with
   /// material entries (Ep107's lab: glass, material 17 → `fs_glass_Jesse`).
-  void _play(_Foot f) {
+  void _play(_Foot f, Vec p) {
     final selected = _sym(_get(_selected));
     Object? bank;
     if (selected.isNotEmpty) {
@@ -175,11 +224,6 @@ class Footsteps2 {
     }
     if (event.isEmpty && bank is Map) event = eventOf(bank['mEventName']);
     if (event.isEmpty || event == '0000000000000000') return;
-    final m = session.runtime.world.jointLocal(agent.name, f.node);
-    if (m == null) return;
-    final t = m.getTranslation();
-    final (rp, rq) = agent.world;
-    final p = rp + rq.rotate(Vec(t.x, t.y, t.z));
     final volume = _float(_volume, 1);
     session.runtime.footsteps.add(
       FootstepSound(agent.name, agent.scene.name, event, [

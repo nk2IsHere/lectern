@@ -10,6 +10,7 @@ import '../engine/libm.dart' as libm;
 import '../events/model.dart';
 
 part 'bridge_chores.dart';
+part 'bridge_frame.dart';
 part 'bridge_sources.dart';
 part 'bridge_space.dart';
 part 'bridge_types.dart';
@@ -278,6 +279,7 @@ class AudioBridge {
       w.doubles(v);
     }
     w.f64(l.timer);
+    if (rt.engine.minecraft2) _frame.snapWrite(w);
   }
 
   void snapRead(SnapReader r) {
@@ -368,6 +370,7 @@ class AudioBridge {
       ..originFrom = r.doubles()
       ..origin = r.doubles()
       ..timer = r.f64();
+    if (rt.engine.minecraft2) _frame.snapRead(r);
   }
 
   /// Starts every channel the bridge holds again on [sink] (a fresh output
@@ -431,28 +434,46 @@ class AudioBridge {
   }
 
   /// One frame of the sound system, in the exe's order: modules, then chore
-  /// blocks and channels, then the reverb.
+  /// blocks and channels, then the reverb. On S2 the modules, footsteps and
+  /// Lua's plays go out at the next frame ([_SoundFrame]).
   void update() {
     final now = rt.time;
     final dt = _last == null ? 0.0 : now - _last!;
     _last = now;
     _dt = dt;
+    final s2 = rt.engine.minecraft2;
+    final out = sink;
+    if (s2) _frame.flush(out, now);
     _updateListener(dt);
-    _updateFades(dt, now);
-    for (final e in _emitters) {
-      _updateEmitter(e, now);
-    }
-    for (final a in _ambience) {
-      _updateAmbience(a, now, dt);
-    }
-    for (final m in _music) {
-      _updateMusic(m, now);
+    if (s2) sink = _frame;
+    try {
+      _updateFades(dt, now);
+      for (final e in _emitters) {
+        _updateEmitter(e, now);
+      }
+      for (final a in _ambience) {
+        _updateAmbience(a, now, dt);
+      }
+      for (final m in _music) {
+        _updateMusic(m, now);
+      }
+      if (s2) {
+        _playFootsteps(now);
+        _playLuaSounds(now);
+      }
+    } finally {
+      sink = out;
     }
     _updateChoreSounds(now);
-    _playFootsteps(now);
-    _playLuaSounds(now);
+    if (!s2) {
+      _playFootsteps(now);
+      _playLuaSounds(now);
+    }
     _updateReverb(_reverb, now);
   }
+
+  /// S2's commands held for the next frame.
+  final _frame = _SoundFrame();
 
   /// The footsteps the game's Footsteps2 monitors fired this frame: each a
   /// one-shot of its bank's event at the foot's world position (3D only when

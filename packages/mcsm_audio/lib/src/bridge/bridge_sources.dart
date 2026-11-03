@@ -115,8 +115,14 @@ extension _BridgeSources on AudioBridge {
   /// unscaled frame dt): contribution += (0 − start) / time × dt, clamped to
   /// [0, 1]; the channel's volume follows it, 0 below 0.01. At 0 the
   /// fade-out ends the controller (flag 8), which stops the channel.
+  ///
+  /// On S2 the channel stops one frame after the contribution reaches 0: the
+  /// controller's next update takes the end flag, and the sound frame sees
+  /// the controller gone then (formats/s2/sound-frame.md).
   void _updateFades(double dt, double now) {
+    final s2 = rt.engine.minecraft2;
     for (final f in [..._fades]) {
+      final ended = f.contribution <= 0;
       f.contribution = (f.contribution - f.start / f.time * dt).clamp(0, 1);
       var vol = f.volume * f.contribution;
       if (vol < 0.01) vol = 0;
@@ -125,7 +131,7 @@ extension _BridgeSources on AudioBridge {
         ch.volume = vol;
         sink.command(SetVolume(ch.id, vol), at: now);
       }
-      if (f.contribution <= 0) {
+      if (f.contribution <= 0 && (!s2 || ended)) {
         _fades.remove(f);
         _stop(ch, now);
       }
