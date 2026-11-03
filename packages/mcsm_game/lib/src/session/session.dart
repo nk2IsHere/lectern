@@ -35,6 +35,7 @@ import '../api/resources.dart';
 import '../api/rest.dart';
 import '../api/saveload.dart';
 import '../api/scenes.dart';
+import '../api/season2.dart';
 import '../api/selectable.dart';
 import '../api/subtitles.dart';
 import '../api/threads.dart';

@@ -12,8 +12,10 @@ Map<String, Object?> _key(String name, String type, Object? value) => {
 };
 
 class SessionFixture {
-  /// [prepare] adds files to the slice before the session opens it.
+  /// [prepare] adds files to the slice before the session opens it;
+  /// [season] names the slice's season (none: S1's).
   SessionFixture({
+    String? season,
     bool openA = true,
     bool preload = false,
     UserStore? store,
@@ -21,6 +23,7 @@ class SessionFixture {
     void Function(SliceFixture)? prepare,
   }) {
     fx.json('manifest.json', {
+      'season': ?season,
       'scene': 'a.scene',
       'scenes': [
         {'name': 'a.scene', 'renderPriority': 0},

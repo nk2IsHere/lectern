@@ -1,0 +1,152 @@
+// Engine bindings only Minecraft2.exe's Lua gets (S2 sessions): the ones
+// that need no S2 slice and no new subsystem, traced in the exe
+// (formats/s2/bindings.md); the rest are the plan in docs/areas/s2.md.
+import 'package:mcsm_lua/mcsm_lua.dart';
+
+import '../lua/objects.dart';
+import '../scenes/scenes.dart';
+import '../session/session.dart';
+import 'math.dart';
+
+/// Binds the S2-only engine functions into [ctx] (called for S2 sessions
+/// only, so S1's state and its unbound names stay as they were).
+void bindSeason2Api(LuaContext ctx) {
+  final s = ctx.session;
+  final b = ctx.api.bind;
+
+  // `Agent::Find(name, scene)`: the agent of that name in that scene, as
+  // AgentFind is for the open scenes (formats/s2/bindings.md, "On the
+  // treasure room's path").
+  GameAgent? inScene(LuaThread L) {
+    final crc = ctx.objects.symbols.luaToSymbol(L.arg(1));
+    final sc = ctx.toScene(L.arg(2));
+    if (crc == 0 || sc == null) return null;
+    final name = L.arg(1);
+    for (final a in sc.agents) {
+      if (name is String ? a.name == name : symbolOfLua(a.name) == crc) {
+        return a;
+      }
+    }
+    return null;
+  }
+
+  b('AgentFindInScene', (L) {
+    final a = inScene(L);
+    L.setTop(0);
+    L.push(a == null ? null : ctx.agentTable(a));
+    return 1;
+  });
+  b('AgentExistsInScene', (L) {
+    final a = inScene(L);
+    L.setTop(0);
+    L.push(a != null);
+    return 1;
+  });
+
+  // The scene agent's properties in that scene's own set, as
+  // AgentGetSceneProperties has them for a live agent.
+  b('SceneGetAgentSceneProps', (L) {
+    final sc = ctx.toScene(L.arg(1));
+    final v = L.arg(2);
+    final name = v is String ? v : ctx.toAgent(v)?.name;
+    L.setTop(0);
+    GameAgent? a;
+    for (final x in sc?.agents ?? const <GameAgent>[]) {
+      if (x.name == name) a = x;
+    }
+    L.push(
+      a == null
+          ? null
+          : ctx.propSetTable(s.runtime.agentSceneSet(a.name, entry: a.data)),
+    );
+    return 1;
+  });
+
+  // The adapter's dedicated memory in MB: a fixed 8 GB card for every
+  // player (a ruling); Game.lua only tests it against 1024.
+  b('PlatformGetGPUMemory', (L) {
+    L.setTop(0);
+    L.push(8192.0);
+    return 1;
+  });
+
+  // Flushes the engine's performance monitor, which the port has none of.
+  b('FlushPerformanceMonitor', (L) {
+    L.setTop(0);
+    return 0;
+  });
+
+  // `-v` in float (`mulss` by -1, so 0 gives -0); a non-vector is the
+  // origin.
+  b('VectorNegate', (L) {
+    final v = luaToVec(ctx.objects, L.arg(1));
+    L.setTop(0);
+    final x = v?.x ?? 0.0, y = v?.y ?? 0.0, z = v?.z ?? 0.0;
+    L.push(ctx.objects.vectors.push(-x * 1.0, -y * 1.0, -z * 1.0));
+    return 1;
+  });
+
+  // GameMode returns its arguments unchanged.
+  b('GameMode', (L) => L.getTop());
+
+  // Functions whose body clears the arguments and returns nothing.
+  for (final n in _noOps) {
+    b(n, (L) {
+      L.setTop(0);
+      return 0;
+    });
+  }
+  // Functions whose body clears the arguments and returns a constant.
+  for (final MapEntry(key: n, value: v) in _constants.entries) {
+    b(n, (L) {
+      L.setTop(0);
+      L.push(v);
+      return 1;
+    });
+  }
+}
+
+/// No-ops in Minecraft2.exe (formats/s2/bindings.md, "No-ops and
+/// constants").
+const _noOps = [
+  'CursorEnableRelativeMode', 'DisableEpisode', 'EffectDevResetEffect',
+  'EffectDevToggleFeature', 'EffectEnableDevFeatures', 'EffectGetDevFeatures',
+  'IOSStorePurchase', 'IOSStoreRestoreTransactions',
+  'IOSStoreSetPaymentQueueCallback', 'IOSStoreVerifyReceipt',
+  'PlatformHideActivityIndicator', 'PlatformRatingEventNotify',
+  'PlatformRatingSetParameters', 'PlatformRatingSetStrings',
+  'PlatformShowActivityIndicator', 'RenderGetDebugRenderModes',
+  'SetBlockedAssetLogging', //
+];
+
+/// Constant results in Minecraft2.exe (same section).
+const _constants = <String, Object?>{
+  'BeginOffersEnumeration': false,
+  'BeginPurchaseEpisode': false,
+  'BeginUpdateEpisodes': false,
+  'DlgSetNodeIdle': false,
+  'DlgSetObjUserPropsValue': false,
+  'EffectHasDeveloperOptions': false,
+  'GetEpisodePriceString': false,
+  'IOSStoreCanMakePayments': false,
+  'InstallEpisode': false,
+  'IsEngineWin10': false,
+  'IsEpisodeAvailable': false,
+  'IsEpisodeDownloaded': false,
+  'IsEpisodePurchased': false,
+  'IsEpisodeUnlicensed': false,
+  'IsEpisodesUpdateAvailable': false,
+  'IsStoreEmpty': false,
+  'MountAllEpisodes': false,
+  'OffersEnumerationReady': false,
+  'PlatformCanUserMakePurchases': false,
+  'RenderGetDebugRenderEnabled': false,
+  'InputHasMouse': true,
+  'IsRegistered': true,
+  'LocalContentEnumerationReady': true,
+  'DlgAddNode': null,
+  'DlgCollectAllNodesInChain': null,
+  'DlgGetActorAgentNames': null,
+  'DlgObjectPropsGetToolProps': null,
+  'ResourceGetURL': null,
+};
