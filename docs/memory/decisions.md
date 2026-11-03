@@ -29,6 +29,9 @@ Specs live in `docs/superpowers/specs/`.
   The first slice is `adv_orderHallTreasureRoom201` from `cs_Enter` to its first timed choice, then the recap.
   S2's look is an exact trace of its SM5 shaders and post (HBAO, Bokeh DOF), as S1's.
   Acceptance per slice is the D1 standard.
+- **S2's look (2026-11-03, [design](../superpowers/specs/2026-11-03-s2d-look-design.md)).** S2's SM5 shaders are translated from the shipped bytecode by our own Dart translator at slice time (impellerc on the slicing machine).
+  The engine is patched for what S2's frame needs (texture arrays, 3D and buffer textures, formats, a larger uniform limit, compute) on Metal and Vulkan; S2 requires Metal or Vulkan, S1 keeps GLES.
+  Graphics quality follows the exe's own prefs: the oracle's values on desktops, the tablet's level chosen by measurement.
 - **Anti-aliasing is standard SMAA 1x (2026-10-19).** Picked by the game's `FX anti-aliasing` pref and Render Quality, after tone mapping and glow, before UI; not frame-matched to the exe.
   This covers anti-aliasing only.
 - **Render Quality stays a hidden pref (2026-10-18).** S1 has no menu entry for it; the F1 panel and `--render-quality` set it, it persists with the game's prefs, and only its DOF switches are applied; the level-1 frame is not ported.

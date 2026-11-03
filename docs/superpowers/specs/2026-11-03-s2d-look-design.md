@@ -81,7 +81,7 @@ Not goals: re-authoring shaders, our own lighting model, porting S2's look back 
 - The frame needs what Flutter GPU lacks: 2D array and 3D textures, buffer textures, unsigned-integer textures, R11G11B10 float, RGBA16 UNorm and D16 formats, 2× MSAA depth with per-sample reads, more than 6,208 bytes of uniforms per shader, and compute.
 - Default: patch the engine (`third_party/flutter_engine`, `third_party/flutter_gpu`, as earlier perf patches) for Metal and Vulkan: the texture types and formats, the uniform limit (16 KB, the GLES minimum), and compute pipelines with storage buffers and images.
 - With compute, the exe's 25 compute effects run translated as they are (skinning, depth reduction, cascades, culling, moment blurs, light clustering, Bokeh sprites, Enlighten dusters for S2h).
-- If compute is refused (owner question 1), each compute effect is rewritten as a fragment or vertex pass with the same arithmetic: skinning in the vertex stage, the reduction as a min/max mip chain, moment blurs as separable fragment passes, clustering per slice into a 3D target, cascades on the CPU after a one-frame readback (a known lag).
+- If compute were refused, each compute effect is rewritten as a fragment or vertex pass with the same arithmetic: skinning in the vertex stage, the reduction as a min/max mip chain, moment blurs as separable fragment passes, clustering per slice into a 3D target, cascades on the CPU after a one-frame readback (a known lag).
 
 ### R5. Lightmaps, Enlighten, probes, volumes
 
@@ -125,10 +125,11 @@ Order: L0 ∥ L1 → L2 → L3 → L4 ∥ L5 → L6. Total XL, above the roadmap
 6. **RenderDoc replay** needs DXVK's descriptor heap and buffers off; the frames are the same, but a DXVK update could change that.
 7. **Cost on the tablet.** The exe's high preset (HBAO medium, 4096 × 1024 MSAA cascades, a 16-layer moment array, clustered lights) is far heavier than S1's frame.
 
-## Questions for the owner (with the defaults work proceeds on)
+## Owner decisions (2026-11-03)
 
-1. **Engine scope.** Patch Impeller and Flutter GPU for texture arrays, 3D and buffer textures, the missing formats, a larger uniform limit and compute shaders (R4)? *Default: yes, on Metal and Vulkan.*
-2. **GLES fallback for S2.** S2's shaders need GLSL ES 3.10+, and compute is absent on GLES. *Default: S2 requires Metal or Vulkan at first; a GLES path (fragment substitutes, ES 3.1) is later work if wanted.*
-3. **Translator.** Our own pure-Dart DXBC→GLSL translator, or the DXVK project's dxbc-spirv library (C++, MIT, the oracle's own translator) behind a native wrapper? *Default: our own Dart translator; DXVK's SPIR-V dumps serve as the cross-check.*
-4. **The tablet.** S2's high preset may not reach 60 fps on the UHD 620. *Default: the exe's own graphics prefs (Render Quality, Texture Quality, HBAO preset, DOF and Bokeh quality, Glow Quality) in the F1 panel, the oracle's values on desktops, and the tablet's default chosen from T5's measurement among the exe's own levels.*
-5. **impellerc at slice time.** Slicing S2 needs the Flutter SDK's impellerc on the slicing machine. *Default: yes; the slicer finds it through `$MCSM_FLUTTER`.*
+1. **Engine scope:** Impeller and Flutter GPU are patched for texture arrays, 3D and buffer textures, the missing formats, a larger uniform limit and compute shaders (R4), on Metal and Vulkan; the compute fallbacks in R4 are not needed.
+2. **GLES:** S2 requires Metal or Vulkan; S1 keeps its GLES path, and an S2 GLES path is later work only if a device needs it.
+3. **Translator:** our own pure-Dart DXBC→GLSL translator, cross-checked against DXVK's SPIR-V dumps.
+4. **Presets:** the exe's own graphics prefs in the F1 panel, the oracle's values on desktops, the tablet's default chosen from T5's measurement among the exe's own levels.
+5. **impellerc at slice time:** yes; the slicer finds it through `$MCSM_FLUTTER`.
+
