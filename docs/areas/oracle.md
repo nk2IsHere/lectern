@@ -49,7 +49,8 @@ Use it only when the question is what the shipped game does and our data and cod
 - `events.log path=…` appends to its file, so a run that needs its own log takes a new path; `fetch` copies the directory back.
 - A `wait` returns after the frame that met it, and the following `pause` lands a frame later, so a click sent then is read two frames after the condition (`debug_run.dart` clicks so).
 - Event comparisons run at the port's frame time, `dt 0.033333335` (1/30 s in float): controller time accumulates in float in Minecraft2.exe, and `dt 0.0333333` moves a boundary-close block by a frame.
-- The treasure room's reference run (`research/2026-11-03/s2c2/treasure-reference.txt`) wraps `SceneAddWithOptions` from `every` to drop the next location's background add, as the slice drops it.
+- The treasure room's branch runs (`research/2026-11-03/s2c4/treasure-branch.txt`) do their work in `every`, after each frame: they make `ResourceExists` answer false for the next location's scene, as the slice lacks it, click each choice's button the frame after its input opens (no `wait`/`pause` round trip, whose landing frame follows the wall clock) and emit their own events with `H.emit`; an emitted event's `t` and `frame` are the harness's, so a value of that name is overwritten.
+- A wrapper installed from `every` is missing from a new Lua state until the end of its first frame, so a call the reset's script makes then (a `SceneOpen` in the next scene's script) is seen from the old state (its `LoadScript`) or the new state's first `every` instead.
 - Main-thread gdb breakpoints only; worker-thread breakpoints break gdb's step-over.
 
 ### Getting comparable frames

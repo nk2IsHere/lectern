@@ -81,7 +81,7 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 ### Seasons
 
 - `GameSeason` comes from the slice manifest's `season`: S1 holds the Lua exe profile, the first episode set (`Minecraft101`), the "Begin Episode" prefix and the new game's Player Choice (4); S2 holds its Lua profile and Player Choice 7, and its menu entries throw `UnsupportedError` until they are traced.
-- S2 sessions bind S2's own engine functions on top of S1's (`api/season2*.dart`) and set `ChoreEngine.minecraft2`: controller time in float, the audio bridge's chore-sound gate by the resource's contribution, a chore's lines ending when it is killed or ends, the style idles of `<guide>-IDLES.prop` with chores' StyleIdleTransitionsRes transitions ([s2/chores](../formats/s2/chores.md)), Footsteps2 on the last frame's pose and the bridge's S2 sound frame ([s2/sound-frame](../formats/s2/sound-frame.md)).
+- S2 sessions bind S2's own engine functions on top of S1's (`api/season2*.dart`) and set `ChoreEngine.minecraft2`: controller time in float, a controller pass that reaches chores played during it, additive weights by the slerp's formula, the audio bridge's start rules (a line with its resource's contribution and a millisecond into its block, a sound event once the time is past its block's start), a chore's lines ending when it is killed or ends, the style idles of `<guide>-IDLES.prop` with chores' StyleIdleTransitionsRes transitions ([s2/chores](../formats/s2/chores.md)), Footsteps2 on the last frame's pose and the bridge's S2 sound frame ([s2/sound-frame](../formats/s2/sound-frame.md)).
 - Everything else is S1's exe trace, checked against S2's on the treasure room's path ([s2](s2.md) "Playback").
 
 ## How to check it
@@ -96,6 +96,6 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 ## Open items
 
 - Untraced or inferred rules are marked `[INF]` in the formats docs; each is an open item there.
-- S2's engine names past the treasure room's first choice (S2c's successors in [s2](s2.md)); text chunks are compiled with GameApp.exe's constant folding, which differs from Minecraft2.exe's for a constant `%` or `^` (no S2 dialog text has one).
+- S2's engine names past the treasure room (S2c's successors in [s2](s2.md)); text chunks are compiled with GameApp.exe's constant folding, which differs from Minecraft2.exe's for a constant `%` or `^` (no S2 dialog text has one).
 - The Lua stack boxes every number; the heaviest sim scenes spend much of their tick there (a VM change, see [perf](perf.md)).
 - The main menu's own save UI and pruning of old run snapshots.

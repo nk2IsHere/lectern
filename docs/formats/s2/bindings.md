@@ -47,6 +47,22 @@ The port's S2-only bindings are `packages/mcsm_game/lib/src/api/season2.dart`, `
 - The UI and logic scenes S2's Lua adds on the path: logic, ui_overlay, ui_dialog, ui_inventory, ui_subtitle (at the episode boot), ui_reticle, ui_fryingPan, audio (the episode's first script), ui_notification (the choice) and ui_quicktimeEvent (with the next location's background add). [ORACLE2 ep201 Treasure Room Intro]
 - At 26.9 s the intro's dialog runs `Game_PreloadAndAddScene("BeaconTown")`, whose `SceneAddWithOptions(adv_beaconTown.scene, {agentPriority, async})` loads the next location in the background over about ten frames. [ORACLE2 ep201 Treasure Room Intro] [LOCAL Game.lua]
 
+## The treasure room's branches and its end [ORACLE2 ep201 Treasure Room branches] [LOCAL Game.lua, DialogChoices.lua]
+
+- After the first choice the scene is dialog to its end: three more timed choices (each three answers and the timer's "..."), no QTE and no free walk; no engine name the port had not bound runs on any of the four branches.
+- A choice's timer is `ui_dialog_timer` played at a time scale of its length over the time left in the choices' idle exchange (`ControllerGetLength − ControllerGetTime` of `DlgGetCurPlaybackController`); when it ends the Lua thread logs "Dialog Choice Timeout" and activates the default choice.
+- The intro's `cs_Enter2` start carries `Game - Load Script On End` = BeaconTown with the swap flag, so `OnStartNode` calls `Game_PreloadAndAddScene("BeaconTown", nil, instance)`: the next location is added in the background and, when that dialog instance ends, `Game_SwapScene` ends the treasure room.
+- With `adv_beaconTown.scene` missing (the slice's case, and the reference's, whose `ResourceExists` answers false for it), `Game_PreloadAndAddScene` starts the wait at once and `Game_SwapScene` takes the `Game_EndScene` path: `EndScene`, then `LoadScript("BeaconTown.lua")`, whose reset runs `SceneOpen(adv_beaconTown)` on the next frame; the slice ends there.
+- Dropping only the background add (`SceneAddWithOptions`), as the first reference did, leaves the wait unstarted: the exe stays in the treasure room in Navigate mode.
+
+## The save slot's event log on the path [ORACLE2 ep201 Treasure Room branches] [LOCAL SaveLoad.lua, GameOverrides.lua]
+
+- `Checkpoint("cs_enter2")` in the intro saves (`SaveMe(autosave)`); the save's `OnSave` starts the slot's log `_<slot>_id` and logs "Save Serial" 1, so the log holds the scene from there: "Executing Dialog Node" for each node, "Dialog Choice" (the choices node), "Button Press" (unkept), "Dialog Choice Time" (0.0667 s after a click two frames after the input opens), "Dialog Choice Timeout" and, at the end, "End Scene".
+- The Lua side logs the same calls on the same frames as the port on every branch (`CreateEventLogEvent` wrapped in the exe).
+- The exe's ids run ahead of the port's by 1 to 16 over a branch: around the save and before some node executions it numbers events the log does not keep and Lua does not make, so they come from the engine; which ones is not traced. [INF]
+- In the harness's debug start a fresh slot set after the project switch already has a save (Save Serial 1) when the button's script starts, from the episode's first frames; which code saves is not traced. [INF]
+  The branch reference therefore switches to a second fresh slot at the scene script's first frame, as the port's debug start has a slot with no saves.
+
 ## Playback: buttons' sounds and choice icons [EXE2 0x1404aca70, 0x1404ac500, 0x1404accb0, 0x1404b2cc0]
 
 - `SoundGetGuidFromProperty(props, key)` looks the key (a string, made a Symbol) up in the set and its parents and, when its value is a `SoundEventName`, returns the event GUID as a Symbol; otherwise nil.

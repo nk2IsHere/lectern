@@ -1,6 +1,6 @@
-# S2c: the treasure room's playback to the first choice
+# S2c: the treasure room's playback
 
-Status: implemented to its full acceptance (every kind of the event log on the exe's frames) in two rounds, the second planned under "The rest" below; facts in [s2/bindings](../../formats/s2/bindings.md), [s2/chores](../../formats/s2/chores.md) and [s2/lua](../../formats/s2/lua.md), behaviour in [s2](../../areas/s2.md).
+Status: implemented in three rounds: to the first choice with every kind of the event log on the exe's frames, then S2's sound frame and snapshots ("The rest"), then every branch to the scene's end ("Every branch to the scene's end"); facts in [s2/bindings](../../formats/s2/bindings.md), [s2/chores](../../formats/s2/chores.md) and [s2/lua](../../formats/s2/lua.md), behaviour in [s2](../../areas/s2.md).
 Part of the roadmap's S2c row ([roadmap](2026-11-02-s2-roadmap-proposal.md)), after the Lua profile ([design](2026-11-03-s2c-lua-profile-design.md)).
 
 ## Goal
@@ -33,7 +33,7 @@ The boot stopped at the first engine names the slice's empty `engine_api.json` l
 ## Verification
 
 - `oracle_events.dart` on the reference (`$MCSM_DATA/evidence/s2c2/oracle/ref`) and `debug_run.dart --choose=1`: chore starts, subtitles and voices equal to the frame through the choice and 9 s after it; chore sounds equal; the rest of the sounds are in "Open".
-- `test/s2_treasure_data_test.dart` replays the recorded route and checks the same against the stored reference.
+- The data test replays the recorded route and checks the same against the stored reference (now `test/s2_treasure_branches_data_test.dart`, below).
 - S1: the package suites, the corpus gate and the D1 reference unchanged.
 
 ## The rest: S2's sound frame order, line ends, stubs, snapshots
@@ -57,8 +57,25 @@ The plan, in order, each step traced in Minecraft2.exe and checked on the S2 ora
 - The footsteps at the intro chore's cut stay a named difference: they follow from the draw's lazy skeleton update by visibility, which waits for S2d (areas/s2.md, "Open items").
 - A parameter named exactly like a module key stays out on S2 only; S1's wider rule (any name ending in the key) is left as it is until S1 is checked against it.
 
+## Every branch to the scene's end
+
+The goal: the treasure room from its debug start to the scene's end on every branch, on S2's own Lua, with its event log and save slot's event log matching the S2 oracle's; the player's sim runs it.
+
+1. **The branches.** The scene has four timed choices (three answers and the timer's "..." each) and no QTE or free walk; four branches cover every answer of every choice: answer 1, 2 or 3 at each, or each timer left to run out. `debug_run.dart` takes the picks and plays to the slice's end; the harness's branch script clicks the same frames inside its per-frame Lua.
+2. **The scene's end.** The scene ends when `cs_Enter2`'s dialog ends (`Game_SwapScene("BeaconTown")`); the reference makes the next scene missing to the Lua as it is to the slice, so both take `Game_EndScene` to `BeaconTown.lua`'s `SceneOpen`, compared as the frame of that call.
+3. **Comparison.** The exe's events are timed by frame (its float total time drifts a frame over three minutes); both logs end at the scene's end; the save slot's event log is queried in the exe at the end and compared in order with the session's.
+4. **Fixes**, each from the oracle's runs: chore sound starts (sound events past their block's start whatever their contribution, lines a millisecond into their block), style transitions to a named next key only, the controller pass reaching chores played during it, additive weights by the slerp's formula (the camera's drift, reported from the renderer's frames), the replica's key order.
+5. **The player.** A data test runs the branch in `SimHost` with the replica, draw answers and native mixer, inline to the end and on its isolate past the first choice.
+
+### Rulings of the branches
+
+- The reference makes `ResourceExists` answer false for `adv_beaconTown.scene`: the slice's end is the next scene's `SceneOpen`, and dropping only its background add leaves the exe in the treasure room.
+- The reference switches to a second fresh save slot at the scene script's first frame: the harness's start already saved into the first one, the port's debug start has a slot with no saves.
+- Footsteps are reported apart until the renderer's visibility-driven pose updates land (the exe's Footsteps2 reads only drawn skeletons; the oracle's on-screen states bear it out), and so are the scene's first mix events, which the exe starts 0–4 frames late from run to run as its banks load.
+- The event logs are compared by content and order: the exe's ids run ahead from engine-side events the port does not make (untraced).
+- The slerp rule is set for S2 sessions only: S1's exe likely does the same, but changing it moves S1's corpus and D1 reference, which is the owner's call.
+
 ## Open
 
-- Sounds outside chores: footsteps start two frames after the port's, music and Lua-played UI sounds one frame after, the music's fade-out one frame longer; the scene's first music, ambience and mix events start one per frame in the exe, a frame earlier or later from run to run (sample loads). S2's sound frame order needs tracing (S2e).
-- At the choice the exe plays Axel's footsteps eight frames later than the port and none for Jesse: the poses at the intro chore's end differ.
-- CancelChoices' message, the rest of S2's dialog UI past the first choice, QTEs, and S2 snapshot codecs for the new style and scene state.
+- The footsteps of agents off screen (the renderer's pose updates); the engine-side event-log events; the code that saves in the debug start's first frames; S1's additive slerp.
+- CancelChoices' `mCancelGroup` reader; QTEs and the bindings of the scenes after the treasure room.

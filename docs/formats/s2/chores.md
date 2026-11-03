@@ -14,7 +14,23 @@ The port keeps these behind `ChoreEngine.minecraft2` and the S2 session's style 
 
 - A chore's voice line starts its `Langs/Character 2D` channel in the frame its subtitle opens, when the LanguageRes's own contribution turns positive, not at its block's first frame.
   Every LanguageRes in the treasure room's intro keys its contribution from 0 to 1 over 1e-4 s at its block start, so the two differ only when a frame lands inside that step: line 386232342's block starts at 24.43321 s and its contribution reaches 1 at 24.43331 s; float time is 24.43330 on step 733, and voice and subtitle start on step 734.
-- Chore sound events (`sfx_punch_touch_poke_light_cloth_5`, `imp_Body_Hits_02`) start in their block's first frame, as in S1.
+- A line also waits until a millisecond of its block has passed: lines whose block starts 0.45 ms and 0.72 ms before a frame (386232546 in `cs_thanksGuys_20`, 386232556 in `cs_Enter_7`) sound a frame after their subtitle on every branch that plays them, one 1.08 ms before it (`cs_thanksGuys_12`) with it. [ORACLE2 ep201 Treasure Room branches] [INF: a start position in whole milliseconds]
+- Chore sound events (`sfx_punch_touch_poke_light_cloth_5`, `imp_Body_Hits_02`) start in their block's first frame, as in S1, whatever their resource's contribution: `cs_thanksGuys_19`'s door slide (resource 174, block 5.059–6.625 s, contribution 0 until 6.073 s) starts in the frame its block begins. [ORACLE2 ep201 Treasure Room branches]
+- The block counts as begun only once the time is past its start: a block at 0 s does not start at the chore's first update (time 0) but a frame later (`cs_thanksGuys_19`'s stepped stone door at its start). [ORACLE2 ep201 Treasure Room branches]
+
+## The controller pass [EXE2 0x140123cf0, 0x1401248a0, 0x1404c7740, 0x1404871d0]
+
+- `PlaybackController::UpdateAll` (0x140123cf0) walks the global controller list (0x1410b92f8, linked at +0x28) once: a fresh controller (flag 4) only has the flag cleared, one that reached its end (flag 8) fires its callbacks (+0xb8) and stops (unless paused at the end, 0x20), any other is updated (0x1401248a0); a second walk only follows when one was deleted.
+- `Update` steps the time and, past the length, sets the end flag (8, or 0x28 with end-pause), so the callbacks fire on the next frame's pass, as in S1.
+- `ControllerWait` (0x1404c7740) puts the thread's resume on those callbacks (0x1404871d0) when the controller is active, so a waiting thread resumes inside the pass, nested.
+- The walk follows the list as it grows: a chore the resumed thread plays is appended and reached in the same walk, which clears its fresh flag, so it advances from the next frame on, a frame earlier than a walk over the list as it was.
+  `DialogChoices.lua`'s timer (`ui_dialog_timer`, played after `ChorePlayAndWait(ui_dialog_mouseShow)` returns) reaches its length, and the timed-out choice its default, one frame before such a walk would. [ORACLE2 ep201 Treasure Room, the first choice's timeout]
+
+## Additive weights [ORACLE2 ep201 Treasure Room Intro, cam_cutsceneChore]
+
+- An additive rotation at weight w is slerp(identity, q, w) by the slerp's own formula, q·sin(wθ)/sin θ plus the identity's share (θ the half-angle of q), not by axis and angle.
+- The camera's drift (`adv_everywhere_camDriftMoCap.chore`, `cam_cutscene_driftMocap_add.anm` at contribution 0.1) shows it: the exe's camera rotation is the cutscene key's (the S1 Catmull-Rom rules of [chore-values](../telltale/chore-values.md)) times slerp(identity, drift, 0.1), with the drift sampled at the cutscene chore's time less a frame, within 1e-9 over cs_Enter_1 3.17–4.17 s.
+- The nested chore's mix scales the drift by 0.1 and the camera's mix takes that at weight 1; through axis and angle that second step divides a tiny vector by √(1 − w²) of a float32 w and swung the drift's size by ±20 % in five-frame steps.
 
 ## Style idles [ORACLE2 ep201 Treasure Room Intro] [LOCAL]
 
@@ -25,9 +41,11 @@ The port keeps these behind `ChoreEngine.minecraft2` and the S2 session's style 
 - A chore's `Style Idle` keys change the idle at the key's frame, as in S1 (Olivia's AngryA at 8.996 s starts at 9.000).
 - **Transitions.** A chore carries one `StyleIdleTransitionsRes` resource per acting agent (class Symbol `aa9e970095a20b0e`, an embedded object), with blocks of 0.5 or 1.0 s and three values: a float that rises 0 → 1 over each block (the incoming idle's contribution), one that falls 1 → 0 (the outgoing idle's) and a string keyed `<idle>:Start Transition` at each block's start and `<idle>:End Transition` at its end. [LOCAL]
   - Each block starts half the incoming idle's transition time before its `Style Idle` key (Lukas's SmugA key at 2.375 s, block 1.875–2.875 s; Olivia's SmugA key at 4.896 s, block 4.646–5.146 s, her default 0.5 s).
-  - At a Start Transition the exe starts the agent's mood idle in that frame, the idle of the agent's next `Style Idle` key, and keeps the old one under it; at the End Transition the old one is stopped. [ORACLE2 ep201 Treasure Room Intro]
-  - The string's own name can be stale: Olivia's `AngryA:Start Transition` at 10.83 s comes after her AngryA key (8.996 s) and before her SternA key (17.65 s), and the exe starts SternA there.
-  - All 22 mood changes of the four characters from the intro's start to the first choice start on these frames, with the controller times above.
+  - At a Start Transition the exe starts the agent's mood idle in that frame and keeps the old one under it; at the End Transition the old one is stopped. [ORACLE2 ep201 Treasure Room Intro]
+  - The idle it starts is that of the agent's next `Style Idle` key when this transition or a later one of the resource names that idle, else the one this transition names; the string's own name can be stale. [ORACLE2 ep201 Treasure Room branches] [INF: the rule fits every transition of the four branches]
+    - Olivia's `AngryA:Start Transition` at 10.83 s in cs_Enter_1 comes after her AngryA key (8.996 s) and before her SternA key (17.65 s), which the transition at 17.40 s names, and the exe starts SternA there.
+    - Her `SternA:Start Transition` at 5.47 s in `cs_thanksGuys_1`, while SternA plays, starts nothing; her next key, HappyA at 8.72 s, which no transition names, starts at its key.
+  - Every mood change of the five characters on the four branches, from the intro's start to the scene's end, starts on the exe's frame with these rules and the controller times above.
 - Not traced: the exe code that reads the resource (`StyleIdleTransitionsResInst`'s float and string methods) and how the two curves weight the idles. [INF]
 
 ## A line ends with its chore [EXE2 0x14040b900, 0x14040bab0, 0x14040bcb0, 0x140124de0, 0x140124cb0, 0x140124570]
@@ -36,3 +54,9 @@ The port keeps these behind `ChoreEngine.minecraft2` and the S2 session's style 
 - A Subtitle also puts its teardown (0x14040bc90 → 0x14040bcb0) on its controller's end callbacks (+0xc0, set in 0x14040bab0); the teardown calls the destroy callback when the line is showing.
 - `PlaybackController::Kill` (0x140124de0) fires the kill callbacks (+0xb8), then 0x140124cb0 fires the stop callbacks (+0xc8, when it was playing) and the end callbacks (+0xc0); `Stop` (0x140124570) fires only the stop callbacks.
 - So a line whose chore is killed ends in that frame, before the next frame's resource update: at the first choice's jump the DlgManager kills `env_orderHallTreasureRoom_intro_cs_Enter_6` and Axel's and Olivia's lines (386232355, 386232356) end in the same frame. [ORACLE2 ep201 Treasure Room Intro]
+
+## Footsteps and visibility [ORACLE2 ep201 Treasure Room branches]
+
+- Footsteps2 reads foot nodes that only a drawn skeleton updates ([animation](../telltale/visual/animation.md) "Checked against the exe"), so an agent off screen steps late or not at all.
+- On branch 1, of the 254 footsteps a session plays with every skeleton posed, the exe plays 193 of the 206 that fall while the agent is on screen (`AgentIsOnScreen`) on the same frame and 7 of the 48 while it is off; the rest are the late or missing steps (research/2026-11-03/s2c4/footsteps.py, the probe run of `treasure-branch-probes.txt`).
+- So the port's footsteps wait for the renderer's visibility-driven pose updates; the comparisons report them apart.
