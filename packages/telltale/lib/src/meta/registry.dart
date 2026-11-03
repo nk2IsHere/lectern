@@ -6,6 +6,7 @@ import 'types/generated/s1_types.g.dart';
 import 'types/generated/s2_types.g.dart';
 import 'types/member.dart';
 import 'types/s2_alternate_types.dart';
+import 'types/s2_versions.dart';
 import 'types/unnamed_types.dart';
 
 const _unblocked = {
@@ -20,12 +21,19 @@ const _unblocked = {
   'Rect',
   'BoundingBox',
   'TRange<float>',
+  // S1's and S2's language lookup maps store it inline (the MSV6 version
+  // CRC of DlgIDSet needs it unblocked; formats/s2/data-files.md "`.llm`").
+  'TRange<unsignedint>',
   'TRect<float>',
   'LightType',
   'EnumRenderLightmapUVGenerationType',
   'ToolProps',
   'EnumBase',
   'KeyframedValueInterface',
+  // Empty IK bases with no class description: a ParticleInverseKinematics
+  // resource stores no bytes for them (formats/s2/data-files.md "Chores").
+  'InverseKinematicsBase',
+  'InverseKinematicsDerived',
   'float',
   'double',
 };
@@ -77,7 +85,7 @@ class MetaTypeRegistry {
   /// `--picks=tool/s2_picks.txt --fallback=...2015...`). S2 has no unnamed
   /// classes.
   static final MetaTypeRegistry s2 = MetaTypeRegistry(
-    versions: s2TypeVersions,
+    versions: {...s2TypeVersions, ...s2VersionFixes},
     members: s2TypeMembers,
     typeNames: [...s2TypeNames, ...extraTypeNames],
     alternates: s2AlternateTypes,
