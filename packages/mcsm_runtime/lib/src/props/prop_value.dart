@@ -78,6 +78,7 @@ final class PropSetChange {
     this.parents,
     this.writeTarget,
     this.flags,
+    this.tail,
   });
   final int id;
   final String? storeKey;
@@ -88,6 +89,10 @@ final class PropSetChange {
   final List<int>? parents;
   final int? writeTarget;
   final int? flags;
+
+  /// From this index on, [keys] were inserted since the last delta: the
+  /// replica moves each to the end of its order (null: none).
+  final int? tail;
 }
 
 /// A tracked [PropertyStore]'s changes between two [PropertyStore.takeDelta]

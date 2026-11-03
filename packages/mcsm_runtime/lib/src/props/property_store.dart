@@ -96,14 +96,12 @@ class PropertyStore {
         structClock++;
         sharedStructClock++;
       }
+      final tail = c.tail ?? c.keys.length;
       for (final (j, k) in c.keys.indexed) {
         _touch(k, s);
         final v = c.values[j];
-        if (v == null) {
-          s._keys.remove(k);
-        } else {
-          s._keys[k] = v;
-        }
+        if (v == null || j >= tail) s._keys.remove(k);
+        if (v != null) s._keys[k] = v;
       }
       if (c.parents case final ps?) {
         structClock++;

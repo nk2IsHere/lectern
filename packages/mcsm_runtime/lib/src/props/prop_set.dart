@@ -104,9 +104,10 @@ class PropSet {
   bool _queued = false, _sent = false, _all = false, _struct = false;
   Set<int>? _dirtyKeys;
 
-  /// Keys removed since the last delta: one added again sits at the end of
-  /// the game's key order, which only a whole set carries to the replica.
-  Set<int>? _removedKeys;
+  /// Keys inserted since the last delta (new, or added again after a
+  /// removal): they sit at the end of the key order in insertion order, and
+  /// the delta tells the replica to put them there.
+  Set<int>? _insertedKeys;
 
   // --- Containers changed in place --------------------------------------
   //
@@ -330,6 +331,7 @@ class PropSet {
   void create(int crc, String type, Object? value) {
     final t = _target(crc);
     if (t._keys.containsKey(crc)) return;
+    t._noteInsert(crc);
     t._keys[crc] = PropValue(type, value);
     t._ownContainer(crc, type, value);
     store._touch(crc, t);
@@ -377,7 +379,6 @@ class PropSet {
     if (!_keys.containsKey(crc)) return false;
     _mark(crc);
     _keys.remove(crc);
-    if (store._tracking && !_all) (_removedKeys ??= {}).add(crc);
     store._touch(crc, this);
     _noteKey(crc);
     _bump();

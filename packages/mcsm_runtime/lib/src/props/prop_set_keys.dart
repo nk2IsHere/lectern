@@ -59,6 +59,11 @@ extension PropSetKeys on PropSet {
     _enqueue();
   }
 
+  void _noteInsert(int crc) {
+    if (!store._tracking || _all) return;
+    (_insertedKeys ??= {}).add(crc);
+  }
+
   void _noteStruct() {
     if (!store._tracking) return;
     _struct = true;
@@ -73,8 +78,7 @@ extension PropSetKeys on PropSet {
   }
 
   PropSetChange _change() {
-    final full =
-        _all || !_sent || (_removedKeys?.any(_keys.containsKey) ?? false);
+    final full = _all || !_sent;
     final PropSetChange c;
     final parentIds = full || _struct
         ? [for (final p in parents) store._ref(p)]
@@ -96,6 +100,18 @@ extension PropSetKeys on PropSet {
       );
     } else {
       final dirty = _dirtyKeys ?? const <int>{};
+      final inserted = _insertedKeys;
+      // The keys inserted since the last delta and still here go last, in
+      // the set's order: the replica moves them to its end, so a key added
+      // again after a removal keeps the game's position.
+      final keys = inserted == null
+          ? [...dirty]
+          : [
+              for (final k in dirty)
+                if (!inserted.contains(k) || !_keys.containsKey(k)) k,
+              for (final k in _keys.keys)
+                if (inserted.contains(k)) k,
+            ];
       c = PropSetChange(
         id,
         storeKey,
@@ -104,13 +120,16 @@ extension PropSetKeys on PropSet {
         flags: _struct ? _flags : null,
         parents: parentIds,
         writeTarget: target,
-        keys: [...dirty],
-        values: [for (final k in dirty) _keys[k]],
+        keys: keys,
+        values: [for (final k in keys) _keys[k]],
+        tail: inserted == null
+            ? null
+            : keys.length - inserted.where(_keys.containsKey).length,
       );
     }
     _sent = true;
     _queued = _all = _struct = false;
-    _dirtyKeys = _removedKeys = null;
+    _dirtyKeys = _insertedKeys = null;
     return c;
   }
 
@@ -127,6 +146,7 @@ extension PropSetKeys on PropSet {
   }
 
   void _writeLocal(int crc, String type, Object? value) {
+    if (!_keys.containsKey(crc)) _noteInsert(crc);
     _keys[crc] = PropValue(type, value);
     _ownContainer(crc, type, value);
     store._touch(crc, this);
