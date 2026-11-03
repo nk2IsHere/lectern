@@ -9,6 +9,7 @@ part 'codecs_assets.dart';
 part 'codecs_assets_s2.dart';
 part 'codecs_dialog.dart';
 part 'codecs_events.dart';
+part 'codecs_material_s2.dart';
 part 'codecs_props.dart';
 part 'codecs_scene.dart';
 part 'codecs_style.dart';
@@ -45,6 +46,7 @@ void registerCoreCodecs() {
   _registerStyleCodecs();
   _registerAssetsCodecs();
   _registerAssetsS2Codecs();
+  _registerMaterialS2Codecs();
 }
 
 /// A `Flags` member's value (an int, or its object's `mFlags`).
