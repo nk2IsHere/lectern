@@ -184,6 +184,7 @@ extension GameSessionFrame on GameSession {
     flush();
     _step('render');
     runtime.finishWorld();
+    onRender?.call();
     // The layout of drawn texts resolves pending dialog text (the per-frame
     // caller is [INF]): shown agents of shown UI scenes.
     for (final t in [...texts.values]) {

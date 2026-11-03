@@ -12,6 +12,8 @@ dependencies:
     path: ../mcsm_math
   mcsm_chore:
     path: ../mcsm_chore
+  mcsm_enlighten:
+    path: ../mcsm_enlighten
   mcsm_flow:
     path: ../mcsm_flow
   mcsm_jobs:

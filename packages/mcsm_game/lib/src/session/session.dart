@@ -332,6 +332,10 @@ class GameSession implements SceneHooks {
   String phase = '';
   void Function(String phase)? onPhase;
 
+  /// Called at the render step once the world is final: S2's Enlighten
+  /// update, which the exe runs in the scene's render build.
+  void Function()? onRender;
+
   /// The player released the snapshot of a frame ([ReleaseOp]; the frame
   /// extractor's pose store).
   void Function(int frame)? onPoseRelease;

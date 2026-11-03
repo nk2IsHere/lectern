@@ -205,6 +205,11 @@ class EnlightenScene {
 
   int get lightCount => _count;
 
+  /// A copy of the added lights as the library takes them (`EnlLight`, 17
+  /// words each), for comparison with the exe's light structs.
+  Uint32List lightWords() =>
+      Uint32List.fromList(_u32.sublist(0, _count * n.lightWords));
+
   /// Hands the added lights to the next frames (waits for a running frame).
   void commitLights() => n.setLights(_p, _lights, _count);
 
