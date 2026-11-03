@@ -35,7 +35,10 @@ void collectMaterialCrcs(Object? json, Set<int> out) {
     case final Map m:
       final v = m['mMaterialCrc'];
       if (v is Map && v[r'$u64'] is String) {
-        out.add(int.parse(v[r'$u64'] as String, radix: 16));
+        // A 64-bit CRC above 2^63 is a negative Dart int.
+        out.add(
+          BigInt.parse(v[r'$u64'] as String, radix: 16).toSigned(64).toInt(),
+        );
       }
       for (final x in m.values) {
         collectMaterialCrcs(x, out);

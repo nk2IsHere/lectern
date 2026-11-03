@@ -238,11 +238,14 @@ class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
         '// Translated from DXBC by mcsm_convert (formats/s2/shaders.md).',
       )
       ..writeln('#ifdef IMPELLER_TARGET_OPENGLES')
-      ..writeln('// GLES has no derivative control; S2 needs Metal or Vulkan.')
+      ..writeln('// GLES lacks derivative control and these queries; impellerc')
+      ..writeln('// bundles always carry it, but S2 needs Metal or Vulkan.')
       ..writeln('#define dFdxCoarse dFdx')
       ..writeln('#define dFdyCoarse dFdy')
       ..writeln('#define dFdxFine dFdx')
       ..writeln('#define dFdyFine dFdy')
+      ..writeln('#define textureQueryLevels(s) 1')
+      ..writeln('#define textureSamples(s) 1')
       ..writeln('#endif')
       ..writeln('precision highp float;')
       ..writeln('precision highp int;');
