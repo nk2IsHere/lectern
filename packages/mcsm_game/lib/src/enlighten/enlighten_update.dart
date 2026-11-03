@@ -11,6 +11,7 @@ import 'package:mcsm_snap/mcsm_snap.dart';
 
 import '../scenes/scenes.dart';
 import '../session/session.dart';
+import 'enlighten_dusters.dart';
 import 'enlighten_lights.dart';
 import 'enlighten_materials.dart';
 
@@ -22,10 +23,13 @@ EnlightenUpdate enlightenOf(GameSession s) =>
 
 /// A scene with Enlighten data and its solver.
 class EnlightenLive {
-  EnlightenLive(this.scene, this.solver, this.materials);
+  EnlightenLive(this.scene, this.solver, this.materials, this.dusters);
   final GameScene scene;
   final EnlightenScene solver;
   final EnlightenMaterials materials;
+
+  /// The duster pass's requests and results (the renderer's side of it).
+  final EnlightenDusters dusters;
 }
 
 class EnlightenUpdate {
@@ -59,7 +63,8 @@ class EnlightenUpdate {
 
   /// Restored states (solver bytes, material table state) for scenes whose
   /// solver isn't open yet, by lower-cased scene name.
-  final _pending = <String, (String, Uint8List, EnlightenMaterials)>{};
+  final _pending =
+      <String, (String, Uint8List, EnlightenMaterials, EnlightenDusters)>{};
 
   /// The scenes with Enlighten data now open, in open order.
   Iterable<EnlightenLive> get live => _live.values;
@@ -79,10 +84,13 @@ class EnlightenUpdate {
         ..wait()
         ..clearLights();
       l.materials.flush(s);
-      gatherEnlightenLights(session, l.scene, s);
-      s
-        ..commitLights()
-        ..begin();
+      l.dusters
+        ..watch(session, l.scene)
+        ..committed.clear();
+      gatherEnlightenLights(session, l.scene, s, l.dusters.committed);
+      s.commitLights();
+      l.dusters.update(s);
+      s.begin();
       // The frame's draws come after its Enlighten update and queue their
       // material changes for the next one ([ORACLE2 adv_rivalTown]).
       l.materials.queue(session, l.scene, drawn);
@@ -109,11 +117,14 @@ class EnlightenUpdate {
         _none.add(sc.nameLower);
       } else {
         var m = EnlightenMaterials.load(dir);
-        if (_pending.remove(sc.nameLower) case (_, final b, final pm)?) {
+        var d = EnlightenDusters();
+        if (_pending.remove(sc.nameLower)
+            case (_, final b, final pm, final pd)?) {
           s.loadState(b);
           m = pm;
+          d = pd;
         }
-        _live[sc] = EnlightenLive(sc, s, m);
+        _live[sc] = EnlightenLive(sc, s, m, d);
       }
     }
   }
@@ -138,7 +149,8 @@ class EnlightenUpdate {
   /// A snapshot of the update between frames: the switches and each open
   /// scene's solver state (each system's bounce, input lighting, last
   /// output and dynamic materials: formats/s2/enlighten.md "The per-frame
-  /// maths", "Materials") with what its material instances have queued, so
+  /// maths", "Materials") with what its material instances have queued and
+  /// its duster requests and visibility, so
   /// a restored session's next frames are the bits the original's were.
   void snapWrite(SnapWriter w) {
     w
@@ -152,6 +164,7 @@ class EnlightenUpdate {
         ..str(l.scene.name)
         ..bytes(l.solver.saveState());
       l.materials.snapWrite(w);
+      l.dusters.snapWrite(w);
     }
     // States restored for scenes whose solver hasn't opened yet (a session
     // snapshotted again before its first frame writes what it read).
@@ -161,6 +174,7 @@ class EnlightenUpdate {
         ..str(value.$1)
         ..bytes(value.$2);
       value.$3.snapWrite(w);
+      value.$4.snapWrite(w);
     }
   }
 
@@ -176,10 +190,11 @@ class EnlightenUpdate {
       final live = _live.values.where((l) => l.scene.nameLower == name);
       if (live.isEmpty) {
         final m = EnlightenMaterials.load(_dir(scene))..snapRead(r);
-        _pending[name] = (scene, b, m);
+        _pending[name] = (scene, b, m, EnlightenDusters()..snapRead(r));
       } else {
         live.first.solver.loadState(b);
         live.first.materials.snapRead(r);
+        live.first.dusters.snapRead(r);
       }
     }
   }

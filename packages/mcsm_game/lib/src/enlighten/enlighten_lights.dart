@@ -32,9 +32,16 @@ final _shadow = symbolOfLua('EnvLight - Shadow Type');
 final _localPos = symbolOfLua('EnvLight - Local Position');
 final _localRot = symbolOfLua('EnvLight - Local Rotation');
 
-/// `EnvLight - Mobility`'s Moveable (formats/s2/enlighten.md "Light
-/// gather").
-const _moveable = 2;
+/// `EnvLight - Mobility`'s Static, which the scene's render light list
+/// leaves out (formats/s2/enlighten.md "Light gather").
+const _static = 0;
+
+final _lod = symbolOfLua('EnvLight - LOD Active');
+final _internal = symbolOfLua('__T3LightEnvInternalData__');
+
+/// The light quality level the lists are built for: 0, the high level the
+/// oracle runs at (its lightmap atlases are the `_hq` ones).
+const enlightenLightQuality = 0;
 
 /// The exe's thresholds: a point or spot light's radius, a light's
 /// Enlighten intensity and a light group's.
@@ -97,14 +104,21 @@ double _channel(Object? c, int i) => switch (c) {
 };
 
 /// Adds [scene]'s Enlighten lights to [out], in the scene's agent order:
-/// only Moveable EnvLights (the oracle's finding) that are enabled, in an
-/// enabled group, shown, with an Enlighten intensity of at least 1e-8, a
+/// EnvLights in the scene's render light list (not Static, their LOD active
+/// at the quality level, not baked into its lightmaps) that are enabled, in
+/// an enabled group, shown, with an Enlighten intensity of at least 1e-8, a
 /// group in the scene's light-group mask, a non-zero intensity, a positive
 /// dimmer, a colour of some luminance (0.3, 0.59, 0.11) and, for points and
 /// spots, a radius above the exe's threshold. Colour = ((intensity ×
 /// colour^2.2) × dimmer) × Enlighten intensity in float32, through the
-/// exe's powf. Returns the number added.
-int gatherEnlightenLights(GameSession s, GameScene scene, EnlightenScene out) {
+/// exe's powf. Returns the number added; [committed] gets their agents in
+/// order.
+int gatherEnlightenLights(
+  GameSession s,
+  GameScene scene,
+  EnlightenScene out, [
+  List<GameAgent>? committed,
+]) {
   var n = 0;
   final groupMask = enlightenGroupMask(s, scene);
   for (final a in scene.agents) {
@@ -114,7 +128,18 @@ int gatherEnlightenLights(GameSession s, GameScene scene, EnlightenScene out) {
     final p = s.propsOf(a);
     final type = p.get(_type);
     if (type == null) continue;
-    if (_enumOf(p.get(_mobility)?.value, 1) != _moveable) continue;
+    if (_enumOf(p.get(_mobility)?.value, 1) == _static) continue;
+    // T3LightEnvLOD bit 16 + q: the light is off at quality level q.
+    if (_flags(p.get(_lod)?.value, 0) & (1 << (16 + enlightenLightQuality)) !=
+        0) {
+      continue;
+    }
+    // The quality level's internal entry, bit 0: baked into the lightmaps.
+    if (p.get(_internal)?.value case {
+      'mEntryForQuality[$enlightenLightQuality]': {'mFlags': final num f},
+    } when f.toInt() & 1 != 0) {
+      continue;
+    }
     if (p.get(_enabled)?.value == false) continue;
     if (p.get(_enabledGroup)?.value == false) continue;
     final enl = f32(_num(p.get(_enlighten)?.value, 1));
@@ -153,6 +178,7 @@ int gatherEnlightenLights(GameSession s, GameScene scene, EnlightenScene out) {
         b,
         shadowed: _enumOf(p.get(_shadow)?.value, 0) != 0,
       );
+      committed?.add(a);
       n++;
       continue;
     }
@@ -188,6 +214,7 @@ int gatherEnlightenLights(GameSession s, GameScene scene, EnlightenScene out) {
         falloff: falloff,
       );
     }
+    committed?.add(a);
     n++;
   }
   return n;
