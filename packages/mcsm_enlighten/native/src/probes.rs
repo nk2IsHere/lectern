@@ -14,33 +14,9 @@
 //! the P probes' output indices (u32).
 
 use crate::enl::{i32_at, u16_at, u32_at, RadProbeSetCore};
-use crate::solve::pe_bytes;
+use crate::exe_tables::ShTable;
 
 const GATHER_SCALE: f32 = f32::from_bits(0x3391_a345);
-
-/// The probe solve's SH basis: 256 float4 in Minecraft2.exe's .rdata at
-/// `EXE_VA` (formats/s2/enlighten.md "The probe solve"); read from the exe,
-/// never stored in git.
-pub struct ShTable(pub [[f32; 4]; 256]);
-
-impl ShTable {
-    pub const EXE_VA: u64 = 0x1_40da_3280;
-
-    pub fn from_bytes(b: &[u8]) -> Option<ShTable> {
-        if b.len() < 4096 {
-            return None;
-        }
-        Some(ShTable(std::array::from_fn(|i| {
-            std::array::from_fn(|c| {
-                f32::from_le_bytes(b[16 * i + 4 * c..16 * i + 4 * c + 4].try_into().unwrap())
-            })
-        })))
-    }
-
-    pub fn from_exe(exe: &[u8]) -> Option<ShTable> {
-        pe_bytes(exe, Self::EXE_VA, 4096).and_then(Self::from_bytes)
-    }
-}
 
 /// The probe set's input list: per input workspace (GESH's GUID list,
 /// +0x10 + 16·N) the matching input lighting buffer, matched as the solve's

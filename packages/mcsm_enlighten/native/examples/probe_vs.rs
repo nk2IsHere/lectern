@@ -1,7 +1,8 @@
 //! probe_vs <scene> <dir>: our probe solve vs the emulator's (the research
 //! emulator's solve_probes) from the same input lighting buffers.
 use mcsm_enlighten::enl::EnlightenData;
-use mcsm_enlighten::probes::{probe_input_list, solve_probes, ShTable};
+use mcsm_enlighten::exe_tables::ShTable;
+use mcsm_enlighten::probes::{probe_input_list, solve_probes};
 use mcsm_enlighten::testdata::{enl, exe, ilb_from_dump};
 fn main() {
     let a: Vec<String> = std::env::args().collect();

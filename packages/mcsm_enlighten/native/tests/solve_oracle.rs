@@ -1,7 +1,8 @@
 //! The solve stage: the oracle's input lighting buffers of frame N → our
 //! RGBM output vs the oracle's output texture of frame N (adv_rivalTown).
 use mcsm_enlighten::enl::EnlightenData;
-use mcsm_enlighten::solve::{input_list, solve, DirTable, Scratch, SolveParams};
+use mcsm_enlighten::exe_tables::DirTable;
+use mcsm_enlighten::solve::{input_list, solve, Scratch, SolveParams};
 use mcsm_enlighten::testdata::{enl, exe, ilb_from_dump, oracle};
 mod common;
 

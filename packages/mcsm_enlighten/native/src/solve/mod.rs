@@ -15,8 +15,14 @@
 //!   input lighting buffer's entries − 1) padded to a multiple of 4, then
 //!   one neighbour mask byte per 2×2 output block.
 
+mod directional;
+mod kernel;
+
 use crate::enl::{i32_at, u16_at, u32_at, RadSystemCore};
-use crate::sse::{cvtps2dq, cvttss2si64, max, min, sat_u8};
+use crate::exe_tables::DirTable;
+use crate::sse::max;
+use directional::write_directional;
+use kernel::{hsum, rgbm, row_dot};
 
 const GATHER_SCALE: f32 = f32::from_bits(0x3391_a345); // 6.7817872e-08, the exe's constant
 const LUM_R: f32 = f32::from_bits(0x3e59_b3d0); // 0.2126
@@ -26,59 +32,6 @@ const INV_127_5: f32 = f32::from_bits(0x3c00_8081);
 const INV_255: f32 = f32::from_bits(0x3b80_8081);
 const MIN_LUM: f32 = f32::from_bits(0x3a83_126f); // 0.001
 const RGBM_FLOOR: f32 = f32::from_bits(0x3586_37bd); // 1e-6
-
-/// The solver's direction basis: 256 float4 in Minecraft2.exe's .rdata at
-/// `EXE_VA` (entry 0 is (0, 0, 0, 1); formats/s2/enlighten.md "The
-/// irradiance solve"); read from the exe, never stored in git.
-pub struct DirTable(pub [[f32; 4]; 256]);
-
-impl DirTable {
-    pub const EXE_VA: u64 = 0x1_40da_ae00;
-
-    /// From the raw table bytes (4096, little-endian f32).
-    pub fn from_bytes(b: &[u8]) -> Option<DirTable> {
-        if b.len() < 4096 {
-            return None;
-        }
-        let mut t = [[0f32; 4]; 256];
-        for (i, e) in t.iter_mut().enumerate() {
-            for (c, v) in e.iter_mut().enumerate() {
-                *v = f32::from_le_bytes(b[16 * i + 4 * c..16 * i + 4 * c + 4].try_into().unwrap());
-            }
-        }
-        Some(DirTable(t))
-    }
-
-    /// From Minecraft2.exe's bytes: maps the VA through the PE section table.
-    pub fn from_exe(exe: &[u8]) -> Option<DirTable> {
-        pe_bytes(exe, Self::EXE_VA, 4096).and_then(Self::from_bytes)
-    }
-}
-
-/// `len` bytes at virtual address `va` of a PE32+ image (file bytes).
-pub fn pe_bytes(exe: &[u8], va: u64, len: usize) -> Option<&[u8]> {
-    if exe.len() < 0x40 || &exe[..2] != b"MZ" {
-        return None;
-    }
-    let pe = u32_at(exe, 0x3c) as usize;
-    let nsec = u16_at(exe, pe + 6) as usize;
-    let opt = u16_at(exe, pe + 20) as usize;
-    let base = u64::from_le_bytes(exe[pe + 24 + 24..pe + 24 + 32].try_into().ok()?);
-    let rva = va.checked_sub(base)? as usize;
-    let st = pe + 24 + opt;
-    for i in 0..nsec {
-        let s = st + 40 * i;
-        let vsize = u32_at(exe, s + 8) as usize;
-        let vaddr = u32_at(exe, s + 12) as usize;
-        let rawsize = u32_at(exe, s + 16) as usize;
-        let rawptr = u32_at(exe, s + 20) as usize;
-        if rva >= vaddr && rva + len <= vaddr + vsize.max(rawsize) && rva + len <= vaddr + rawsize {
-            let o = rawptr + rva - vaddr;
-            return exe.get(o..o + len);
-        }
-    }
-    None
-}
 
 /// One system's input lighting buffer (CreateInputLightingBuffer, fp32):
 /// its workspace GUID and clusters + 1 + K float4 entries.
@@ -224,29 +177,6 @@ fn a4(x: usize) -> usize {
 #[inline(always)]
 fn a16(x: usize) -> usize {
     (x + 15) & !15
-}
-
-/// RGBM ×(1/scale) encode of one RGB value, as output format 6.
-#[inline]
-fn rgbm(v: [f32; 3]) -> [u8; 4] {
-    let m = max(max(v[0], v[1]), max(v[2], RGBM_FLOOR)) * 255.0;
-    let t = m + m;
-    let k = cvtps2dq(-0.5 - t) >> 1; // ceil(m) by the round-down trick
-    let a = -(k as f32) * INV_255;
-    let r = 1.0 / a;
-    [
-        sat_u8(cvtps2dq(r * v[0] * 255.0)),
-        sat_u8(cvtps2dq(r * v[1] * 255.0)),
-        sat_u8(cvtps2dq(r * v[2] * 255.0)),
-        sat_u8(cvtps2dq(a * 255.0)),
-    ]
-}
-
-/// The end-of-row reduction of a 4-lane accumulator (shufps 0x4e then
-/// 0xb1): (x1 + x3) + (x0 + x2).
-#[inline(always)]
-fn hsum(x: [f32; 4]) -> f32 {
-    (x[1] + x[3]) + (x[0] + x[2])
 }
 
 /// Solves one system: writes the irradiance slice and the directional slice
@@ -476,134 +406,5 @@ impl Worker {
             }
         }
         Ok(())
-    }
-}
-
-#[inline]
-fn row_dot<const DIR: bool>(
-    nib: &[u8],
-    dirb: &[u8],
-    soa: &[wide::f32x4],
-    dirs: &DirTable,
-) -> ([[f32; 4]; 3], [f32; 4]) {
-    use wide::{f32x4, i32x4};
-    let lo = i32x4::from([0, 8, 16, 24]);
-    let hi = i32x4::from([4, 12, 20, 28]);
-    let m15 = i32x4::from([15, 15, 15, 15]);
-    let (mut r, mut gr, mut b) = (f32x4::ZERO, f32x4::ZERO, f32x4::ZERO);
-    let mut d = f32x4::ZERO;
-    let nchunks = soa.len() / 16;
-    for c in 0..nchunks {
-        let bytes = &nib[8 * c..8 * c + 8];
-        let sc = &soa[16 * c..16 * c + 16];
-        // W0..W3 = the squared low/high nibbles of bytes 0..3 / 4..7 per
-        // lane (arithmetic shifts: the mask drops the sign bits)
-        let v0 = i32x4::splat(i32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]));
-        let v1 = i32x4::splat(i32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]));
-        let n0 = (v0 >> lo) & m15;
-        let n1 = (v0 >> hi) & m15;
-        let n2 = (v1 >> lo) & m15;
-        let n3 = (v1 >> hi) & m15;
-        let w0 = (n0 * n0).round_float();
-        let w1 = (n1 * n1).round_float();
-        let w2 = (n2 * n2).round_float();
-        let w3 = (n3 * n3).round_float();
-        r = r + sc[0] * w0 + sc[4] * w1 + sc[8] * w2 + sc[12] * w3;
-        gr = gr + sc[1] * w0 + sc[5] * w1 + sc[9] * w2 + sc[13] * w3;
-        b = b + sc[2] * w0 + sc[6] * w1 + sc[10] * w2 + sc[14] * w3;
-        if DIR {
-            let db = &dirb[16 * c..16 * c + 16];
-            let lw = [
-                (sc[3] * w0).to_array(),
-                (sc[7] * w1).to_array(),
-                (sc[11] * w2).to_array(),
-                (sc[15] * w3).to_array(),
-            ];
-            for (q, lq) in lw.iter().enumerate() {
-                for (l, x) in lq.iter().enumerate() {
-                    let t = &dirs.0[db[(q >> 1) * 8 + 2 * l + (q & 1)] as usize];
-                    d += f32x4::splat(*x) * f32x4::from(*t);
-                }
-            }
-        }
-    }
-    ([r.to_array(), gr.to_array(), b.to_array()], d.to_array())
-}
-
-/// The directional writer: each solved 2×2 block's value upsampled to its
-/// four texels with weights 9/16, 3/16, 3/16, 1/16 from its neighbours
-/// (missing ones extrapolated), clamped to [0, 1], ×255, truncated.
-fn write_directional(
-    p: &Precomp,
-    flags: &[u8],
-    blocks: &[[f32; 4]],
-    bw: usize,
-    bh: usize,
-    out: &mut [u8],
-    pitch: usize,
-) {
-    use wide::f32x4;
-    let nbr = p.neighbours();
-    let g = p.g;
-    let k255 = f32x4::splat(255.0);
-    let put = |out: &mut [u8], x: usize, y: usize, v: f32x4| {
-        let o = 4 * (y * pitch + x);
-        if o + 4 > out.len() {
-            return;
-        }
-        // minps(1, v) then maxps(0, ·): NaN passes through both
-        let m = v.to_array().map(|c| max(0.0, min(1.0, c)));
-        let t = (f32x4::from(m) * k255).to_array();
-        for c in 0..4 {
-            out[o + c] = cvttss2si64(t[c]) as u8;
-        }
-    };
-    let (c9, c3, c1) = (
-        f32x4::splat(0.5625),
-        f32x4::splat(0.1875),
-        f32x4::splat(0.0625),
-    );
-    for by in 0..bh {
-        for bx in 0..bw {
-            let i = by * bw + bx;
-            if flags[i] != 0 {
-                continue;
-            }
-            let at = |j: usize| f32x4::from(blocks[j]);
-            let c = at(i);
-            let mk = g.get(nbr + i).copied().unwrap_or(0);
-            let l = if mk & 1 != 0 { at(i - 1) } else { c };
-            let r = if mk & 2 != 0 { at(i + 1) } else { c };
-            let u = if mk & 4 != 0 { at(i - bw) } else { c };
-            let dn = if mk & 8 != 0 { at(i + bw) } else { c };
-            let ul = if mk & 0x10 != 0 {
-                at(i - bw - 1)
-            } else {
-                (u + l) - c
-            };
-            let dl = if mk & 0x20 != 0 {
-                at(i + bw - 1)
-            } else {
-                (dn + l) - c
-            };
-            let ur = if mk & 0x40 != 0 {
-                at(i - bw + 1)
-            } else {
-                (u + r) - c
-            };
-            let dr = if mk & 0x80 != 0 {
-                at(i + bw + 1)
-            } else {
-                (dn + r) - c
-            };
-            let cc = c * c9;
-            let (u3, l3, d3, r3) = (u * c3, l * c3, dn * c3, r * c3);
-            let lc = l3 + cc;
-            let rc = r3 + cc;
-            put(out, 2 * bx, 2 * by, (u3 + lc) + ul * c1);
-            put(out, 2 * bx, 2 * by + 1, (d3 + lc) + dl * c1);
-            put(out, 2 * bx + 1, 2 * by, (rc + u3) + ur * c1);
-            put(out, 2 * bx + 1, 2 * by + 1, (rc + d3) + dr * c1);
-        }
     }
 }

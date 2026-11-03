@@ -5,8 +5,9 @@
 
 use crate::bounce::resample_bounce;
 use crate::enl::{EnlightenData, SystemData};
+use crate::exe_tables::DirTable;
 use crate::input::{direct_input_lighting, input_lighting, LitLight, Materials};
-use crate::solve::{input_list, solve, DirTable, InputLighting, Scratch, SolveParams};
+use crate::solve::{input_list, solve, InputLighting, Scratch, SolveParams};
 
 /// One system's buffers (RenderEnlightenSystem's).
 pub struct SystemState {

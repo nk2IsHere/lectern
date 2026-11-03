@@ -3,7 +3,8 @@
 //! (adv_caveWonders: P0 as loaded, P1 with every Moveable light's Enlighten
 //! Intensity set to 1).
 use mcsm_enlighten::enl::EnlightenData;
-use mcsm_enlighten::probes::{probe_input_list, solve_probes, ShTable};
+use mcsm_enlighten::exe_tables::ShTable;
+use mcsm_enlighten::probes::{probe_input_list, solve_probes};
 use mcsm_enlighten::testdata::{enl, exe, ilb_from_dump, oracle};
 
 #[test]

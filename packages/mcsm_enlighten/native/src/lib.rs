@@ -11,6 +11,7 @@
 
 pub mod bounce;
 pub mod enl;
+pub mod exe_tables;
 pub mod ffi;
 pub mod input;
 pub mod probes;

@@ -5,9 +5,9 @@
 //! unsafe code of the crate is here, turning the caller's pointers into
 //! slices.
 use crate::enl::EnlightenData;
+use crate::exe_tables::{pe_bytes, DirTable};
 use crate::input::{falloff_table, Light, LitLight, Materials};
 use crate::scene::{Scene, SystemFrame};
-use crate::solve::DirTable;
 
 /// A light as the caller passes it: kind 0 = spot, 1 = point, 2 =
 /// directional. `shadowed`: a directional light that casts shadows gets its
@@ -294,7 +294,7 @@ pub unsafe extern "C" fn mcsm_enl_dir_table_from_exe(
             std::slice::from_raw_parts_mut(out, 4096),
         )
     };
-    match crate::solve::pe_bytes(exe, DirTable::EXE_VA, 4096) {
+    match pe_bytes(exe, DirTable::EXE_VA, 4096) {
         Some(b) => {
             out.copy_from_slice(b);
             true

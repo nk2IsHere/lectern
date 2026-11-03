@@ -5,9 +5,9 @@
 //! RenderEnlightenSystem sets). It ends with a hash of every output byte of
 //! every frame, so a speed change can show that it keeps the frames.
 use mcsm_enlighten::enl::EnlightenData;
+use mcsm_enlighten::exe_tables::DirTable;
 use mcsm_enlighten::input::{Light, LitLight, Materials};
 use mcsm_enlighten::scene::{Scene, SystemFrame};
-use mcsm_enlighten::solve::DirTable;
 use mcsm_enlighten::testdata::{enl, exe};
 use std::time::Instant;
 

@@ -4,9 +4,9 @@
 //! fed in), compared with the oracle's output textures frame by frame: the
 //! bounce converges over ~5 frames in both.
 use mcsm_enlighten::enl::EnlightenData;
+use mcsm_enlighten::exe_tables::DirTable;
 use mcsm_enlighten::input::{falloff_table, Light, LitLight, Materials};
 use mcsm_enlighten::scene::{Scene, SystemFrame};
-use mcsm_enlighten::solve::DirTable;
 use mcsm_enlighten::testdata::{enl, exe, oracle};
 use mcsm_enlighten::vis::{directional_visibility, VisCache};
 mod common;
