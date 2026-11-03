@@ -63,7 +63,7 @@ Uint8List _pack() {
   for (final w in [0, 0, 0]) {
     u32(w);
   }
-  u64(s2EngineEffectCrc);
+  u64(s2EngineProgramCrc);
   u32(0);
   u32(1);
   u32(0);

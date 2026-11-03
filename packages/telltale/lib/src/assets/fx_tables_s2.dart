@@ -76,9 +76,10 @@ final Set<int> s2ComputeEffects = {
     if (e.isCompute) e.id,
 };
 
-/// The CRC under which the packs file engine effects (formats/s2/shaders.md
-/// "How a material picks its programs").
-const s2EngineEffectCrc = 0x01ca05dd487b6523;
+/// The material CRC of engine-effect programs in the packs: 0, where the
+/// exe's lookup files them under 0x01ca05dd487b6523 [LOCAL fxpack_s2.py]
+/// (formats/s2/shaders.md "How a material picks its programs").
+const s2EngineProgramCrc = 0;
 
 /// Parameter [id]'s entry.
 FxParameter s2Parameter(int id) => s2Parameters[id];
