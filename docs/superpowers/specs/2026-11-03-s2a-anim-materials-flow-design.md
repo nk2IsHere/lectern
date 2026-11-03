@@ -43,6 +43,12 @@ Out of scope: rendering materials (S2d), playing the new nodes (S2c), `.enl`, `.
 - The chore and scene failures (`KeyframedValue<SoundEventName<2>>::Sample`, `ParticleInverseKinematics`, a `T3LightSceneInternalData` version) are fixed in the same type layer.
 - Facts go in `docs/formats/s2/` with tags.
 
+### R5. What turned up while implementing
+
+- The treasure room uses Jesse's three `.bgh` blend graphs, so their tail (a bool and a `KeyframedValue<int>`) is read here too.
+- One dialog-tool prop holds a value whose type no source names; as the set's last value its bytes are kept verbatim rather than guessed.
+- CancelChoices refuses to run in the runtime until S2c ports its message; StoryBoard runs as Marker, as the exe's update is the same code.
+
 ## Checks
 
 - `mcsm json s2 --check`: 0 failures over chore, scene, dlog, landb, prop, dss, llm, preload packages and every class the treasure room uses; every CSPK2 value of every `.anm` decodes.
