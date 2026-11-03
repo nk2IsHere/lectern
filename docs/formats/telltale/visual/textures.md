@@ -24,8 +24,36 @@ Fields, in order:
 
 S2 differs from S1:
 - Removed: import specular power, normal-map format.
-- Added: u32 depth and u32 array size after height; i32 multisample after gamma; a [b]4-byte swizzle (identity) after type; [b]DCArray<Symbol> array frame names before the toon regions.
+- Added: u32 depth and u32 array size after height; i32 multisample after gamma; a [b]4-byte swizzle after type; [b]DCArray<Symbol> array frame names before the toon regions.
 - Region headers gain a 6th field, the slice pitch.
+- Every winning texture and every copy in the archives (12,228 copies) reads with this layout, decodes and writes back byte for byte. [LOCAL research/2026-11-03/s2a1 s2_sweep.dart, mcsm json --check]
+
+### Regions and layers [LOCAL every S2 texture]
+
+- A region is one plane: face index = cube face (0–5) or array slice, mip as in S1; mips are stored smallest first.
+- A cube has 6 regions per mip, a 2D array one per slice and mip (the lightmap atlases: 3 slices, 1 mip each).
+- A 3D volume has one region per mip holding all depth slices: dataSize = depth × slicePitch.
+- Elsewhere the slice pitch equals the region's size.
+- The swizzle is identity (0, 1, 2, 3) on 6,241 textures and (3, 2, 1, 0) on 43, among them the water normal maps (`env_waterNormal1`); what the reversed order does in the shader is open. [INF]
+- `Gobo` and `Gobo_Window` are the only textures with array frame names (1 and 2).
+
+### Enum values [EXE2 0x1400a3190]
+
+- The surface-format enum description the exe builds at start-up gives: ARGB8 0, ARGB16 1, RGB565 2, ARGB1555 3, ARGB4 4, ARGB2101010 5, R16 6, RG16 7, RGBA16 8, RG8 9, RGBA8 10, A8 16, L8 17, AL8 18, L16 19, R16F 32, RG16F 33, RGBA16F 34, R32F 35, RG32F 36, RGBA32F 37, depth formats 48–54, DXT1 64, DXT3 65, DXT5 66, DXT5A 67, DXN 68, CTX1 69, BC6 70, BC7 71, then the mobile formats 80–128.
+- It names no format 11, which `color_FFF` (4 × 4, bytes 00 0F 0F CC per texel) uses; how the exe reads it is open. [INF]
+- Layouts: 2D 0, Cube 1, 3D 2, 2DArray 3, CubeArray 4; colour modes: Full 0, Black 1, Grayscale 2, GrayscaleAlpha 3; alpha modes: none 0, test 1, blend 2.
+
+### Decoding [LOCAL research/2026-11-03/s2a1 tex_reference_check.py]
+
+- Every format S2 uses decodes texel-exact against a reference: ffmpeg's DDS decoder for RGBA8, ARGB8 and L8; a decoder written from the D3D block-compression spec for DXT1 and DXT5 (endpoints widened by bit replication, interpolants rounded to nearest); IEEE half for RGBA16F; D3D's channel rules for A8 (0, 0, 0, a) and RG8 (r, g, 0, 1).
+- ffmpeg's own DXT decode differs from the spec decode by at most 2 levels, from its endpoint widening.
+
+### Lightmap atlases [LOCAL adv_orderHallTreasureRoom201]
+
+- Slice 0 holds the direct light: RGB zero in shadow (70–80 % of texels) and a small alpha (1–63).
+- Slices 1 and 2 cover every chart (neutral grey (126, 127, 126) where empty); their meaning is open. [INF]
+- A mesh's lightmap UV (texture coordinate set 5) maps into its scene's atlas page as uv × `mTextureScale` + `mTextureOffset` of its `MeshSceneLightmapData` entry, with no flip: the chandelier's charts land on its chart blocks in atlas 00, and the interior's lighting is continuous across its UV seams.
+- That holds for the scene's own episode copy of the mesh: Ep201's `adv_orderHallTreasureRoom201_meshesAInterior.d3dmesh` (1,386,631 bytes) is a different mesh from the winning Ep202–205 copy (598,043 bytes), whose UVs don't fit Ep201's atlas.
 
 ### Every S2 texture header [LOCAL research/2026-11-02/s2survey/tex_survey.dart]
 
@@ -86,7 +114,7 @@ All 6,284 S2 texture files (the archive winners) were read with the layout above
 - S1 lightmaps are per mesh: `<mesh>_000.d3dtx` (DXT1, type 17, HDR scale such as 1.6), used through mesh texture slot 1 and UV slot 9.
 - How the exe applies the HDR scale is not confirmed. [INF]
 - S2 lightmaps are per scene: `adv_<scene>_lm_atlasNN_{hq,mq,lq}.d3dtx`, DXT5 2D arrays of 3 slices, type 37 or 39, linear.
-- S2 meshes do not reference them; the mapping is in scene data (`MeshSceneLightmapData`, not decoded yet). [INF]
+- S2 meshes do not reference them; the scene's `MeshSceneLightmapData` gives each mesh, per light quality, an atlas page and a scale and offset ("Lightmap atlases" above). [LOCAL]
 
 ## Episodes sample their own texture copies [LOCAL]
 

@@ -137,16 +137,18 @@ Each slot indexes the 13 components; type codes are 1 F32, 3 U8N, 4 S16N, 8 U8, 
 ## D3DMesh, S2 (version 45238eef, mVersion 45; one file 9de722c0 v46) [LOCAL] [SRC TelltaleToolKit]
 
 The layout is proven by the version CRCs.
+Every winning mesh and every copy in the archives (23,271 copies, 6,849 skinned) reads with it, writes back byte for byte and converts. [LOCAL research/2026-11-03/s2a1 s2_sweep.dart, mcsm json --check]
 
 ### Members
 
 - String name; i32 version; bool tool props.
 - v45: i32 lightmap-UV type, f32 texel area, f32 global scale, i32 texcoord version, u32 width/height.
-- v46: f32 global scale, i32 texcoord version, u64 LOD-param CRC.
+- v46: f32 global scale, i32 texcoord version, u64 LOD-param CRC. [SRC TelltaleToolKit global.vdb.json]
+- The one v46 mesh, `obj_logoMinecraftSMJapan201`, also stores T3MeshLOD at version c73ac2d7: S2's 7db8ec92 members plus Flags `mFlags` after the sphere and u32 `mTextureAtlasWidth`, `mTextureAtlasHeight` after the batch count; that member list reproduces the CRC and reads the file exactly. [LOCAL vcrc solve]
 
 ### Custom part
 
-1. Materials as internal resources: `u32 n × {u64 name; u64 typeCrc(PropertySet); [b]PropertySet}`.
+1. Materials as internal resources: `u32 n × {u64 name; u64 typeCrc(PropertySet); [b]PropertySet}`; the PropertySet holds a `T3MaterialData`, whose members are followed by `u32 n × {u32 index; T3MaterialCompiledData}` (a BinaryBuffer inside is `u32 size; bytes`).
 2. u32 tool-data flag.
 3. [b]T3MeshData:
    - LODs: [b]DCArray<T3MeshLOD>, always 1; each LOD has:
@@ -172,7 +174,8 @@ The layout is proven by the version CRCs.
 
 - BoundingBox; Sphere; u32 usage.
 - u32 min/max vertex, base index (0), start index, primitive count, index count.
-- [b] texture-index pairs (empty; ends with a u32 that has bit 31 set).
+- [b] T3MeshTextureIndices: u32 (type, index) pairs until a u32 with bit 31 set; every shipped batch has none.
+- `BitSetBase<N>` (vertex streams, material requirements) is N blocked u32 words.
 - i32 material index; u32 adjacency start.
 
 ### Index buffers
@@ -180,18 +183,25 @@ The layout is proven by the version CRCs.
 - Indices are U16.
 - Buffer 0 (usage 10) holds the default batches; buffer 1 (usage 2) holds the shadow batches.
 
-### Vertex attributes
+### Vertex attributes [LOCAL research/2026-11-03/s2a1 s2_mesh_stats.dart, every S2 mesh] [SRC TelltaleToolLib]
+
+An attribute is `{i32 semantic; i32 format; u32 set; u32 buffer; u32 offset}`.
+Semantics: 0 position, 1 normal, 2 tangent, 3 blend weight, 4 blend index, 5 colour, 6 texture coordinate.
+Formats: 2 F32×2, 3 F32×3, 23 SN16×2, 24 UN16×2, 25 SN16×4, 26 UN16×4, 32 U8×4, 37 SN8×4, 38 UN8×4; index buffers are format 16 (U16), stride 2.
 
 | Attribute | Format | Notes |
 |---|---|---|
 | Position | F32×3 | |
-| Normal / tangent | SN16×4 (environment) or SN8×4 (skinned) | tangent w = ±1 |
-| Blend weights | UN16×4 | still rigid: (1,0,0,0) |
-| Blend indices | U8×4 | direct index into the LOD's bones (no ×3) |
+| Normal (set 0) | SN16×4 (environment) or SN8×4 (skinned) | unit length; w always 0 |
+| Normal (set 1) | SN16×4 or SN8×4 | on 117 meshes; meaning open [INF] |
+| Tangent | SN16×4 or SN8×4 | w = ±1 |
+| Blend weights | UN16×4 | sum to 1, some all-zero vertices; mostly one bone |
+| Blend indices | U8×4 | direct index into the LOD's bones (no ×3), always below the palette size |
 | Colour 0/1 | UN8×4 | |
-| UV0 | UN16×2 (characters), SN16×2 (blocks) or F32×2 | |
-| UV1–3 | F32×2 or SN16×2 | |
-| UV4–5 | SN16×2 | probably lightmap or Enlighten; unverified [INF] |
+| UV0 | UN16×2 (characters), SN16×2 (blocks) or F32×2 | quantised ones have a UV transform |
+| UV1–3 | F32×2, SN16×2 or UN16×2 | material UVs |
+| UV4 | SN16×2, −1 to 1, no transform | 960 meshes; probably Enlighten's [INF] |
+| UV5 | SN16×2, 0 to 1, no transform | the lightmap UV, 2,869 meshes ([textures](textures.md) "Lightmap atlases") |
 
 ### UV dequantisation
 
@@ -202,6 +212,7 @@ The layout is proven by the version CRCs.
 
 - Materials are embedded PropertySets with flags 0x4000000, with parents such as `material_character_base.prop`.
 - Keys: `Material - Diffuse Texture` / `Normal Map Texture` / `Specular Map Texture` / `Emissive Texture` / `Environment Map`, `Material - Emissive Color/Intensity`, `Enable Glow`, `Light Group Key`, `Enlighten Precompute`, `__T3MaterialData__` (compiled shader data).
+- Of the 220 distinct keys in S2's mesh materials, 29 are named by the exe's strings, alone, after `Material - ` or between that and ` Texture`; the rest are hashes only. [LOCAL]
 - Unused slots point at `color_000.d3dtx`, a 4×4 DXT1 placeholder.
 - A batch's textures are found by material index → `Handle<PropertySet>` → internal resource → texture handles.
 
