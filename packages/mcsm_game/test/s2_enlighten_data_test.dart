@@ -15,10 +15,13 @@ import 'package:test/test.dart';
 /// each a Lua call between frames followed by its frames; the stage tests'
 /// dumps, formats/s2/enlighten.md "The per-frame maths"). Each light toggled from Lua at frame k
 /// must give the oracle's gathered lights and output textures for the
-/// following frames, within the stage tests' tolerance (formats/s2/
+/// following frames within one RGBM step (directional ±1; formats/s2/
 /// enlighten.md "Acceptance in plain float maths"). The material buffers
-/// come from the oracle's dump: the game's per-material albedo is not
-/// traced yet (docs/areas/s2.md).
+/// are the session's own (the mesh materials' queued values, formats/s2/
+/// enlighten.md "Materials"): their colours must equal the dump's byte for
+/// byte; the w lanes and transparency, which the outputs don't read, differ
+/// where the exe never drew a mesh (the session counts every shown agent as
+/// drawn until the S2 renderer reports its draws).
 void main() {
   final slice =
       Platform.environment['MCSM_S2_ENL_SLICE'] ??
@@ -48,15 +51,34 @@ void main() {
     expect(sc, isNotNull);
     final solver = e.solverOf(sc!)!;
     final first = runs.first.$1;
-    for (var k = 0; k < 3; k++) {
-      solver.setMaterials(
-        k,
-        _body(File('$oracle/$first/alb_f1_$k.bin').readAsBytesSync()),
-        _body(File('$oracle/$first/emi_f1_$k.bin').readAsBytesSync()),
-      );
-    }
     for (var i = 0; i < 150; i++) {
       g.tick(dt);
+    }
+    for (var k = 0; k < 3; k++) {
+      // (buffer, dump, bytes per cluster, colour bytes)
+      for (final (w, name, per, colour) in [
+        (0, 'alb', 4, 3),
+        (1, 'emi', 8, 6),
+        (2, 'tra', 1, 0),
+      ]) {
+        final f = File('$oracle/$first/${name}_f1_$k.bin');
+        if (!f.existsSync()) continue;
+        final ours = solver.materialBuffer(k, w);
+        final want = _body(f.readAsBytesSync());
+        expect(ours.length, want.length);
+        var rest = 0;
+        for (var c = 0; c < want.length ~/ per; c++) {
+          for (var i = 0; i < per; i++) {
+            final (a, b) = (ours[per * c + i], want[per * c + i]);
+            if (i < colour) {
+              expect(a, b, reason: '$name sys$k cluster $c byte $i');
+            } else if (a != b) {
+              rest++;
+            }
+          }
+        }
+        report.writeln('$name sys$k: colours equal, $rest other bytes differ');
+      }
     }
     for (final (run, steps, lua) in runs) {
       if (lua != null) g.lua.sm.doString(lua);
@@ -84,7 +106,8 @@ void main() {
             'steps ($bad over 3), directional max $dmax',
           );
           expect(bad, 0, reason: '$run f$f sys$k irradiance');
-          expect(dmax, lessThanOrEqualTo(3), reason: '$run f$f sys$k');
+          expect(worst, lessThanOrEqualTo(1), reason: '$run f$f sys$k');
+          expect(dmax, lessThanOrEqualTo(1), reason: '$run f$f sys$k');
         }
       }
     }

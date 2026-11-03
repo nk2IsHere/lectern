@@ -12,6 +12,7 @@ import 'package:mcsm_snap/mcsm_snap.dart';
 import '../scenes/scenes.dart';
 import '../session/session.dart';
 import 'enlighten_lights.dart';
+import 'enlighten_materials.dart';
 
 final _updates = Expando<EnlightenUpdate>('enlighten');
 
@@ -21,9 +22,10 @@ EnlightenUpdate enlightenOf(GameSession s) =>
 
 /// A scene with Enlighten data and its solver.
 class EnlightenLive {
-  EnlightenLive(this.scene, this.solver);
+  EnlightenLive(this.scene, this.solver, this.materials);
   final GameScene scene;
   final EnlightenScene solver;
+  final EnlightenMaterials materials;
 }
 
 class EnlightenUpdate {
@@ -39,6 +41,14 @@ class EnlightenUpdate {
   /// update is skipped, so the solve stops where it was.
   bool disabled = false;
 
+  /// Whether the renderer drew [GameAgent]'s meshes this frame: a mesh's
+  /// material instances queue their Enlighten values when it is drawn
+  /// (formats/s2/enlighten.md "Materials"). The S2 renderer sets it; without
+  /// one every shown agent counts as drawn from its scene's first frame.
+  bool Function(GameAgent) drawn = _shown;
+
+  static bool _shown(GameAgent a) => !a.hidden;
+
   /// `RenderEnlightenTexture` and `RenderLightmaps` write flags no code
   /// reads (formats/s2/enlighten.md "Shader and Lua side"); kept for Lua.
   bool textureFlag = true, lightmapsFlag = true;
@@ -47,9 +57,9 @@ class EnlightenUpdate {
   final _none = <String>{};
   final _gone = <GameScene>[];
 
-  /// Restored solver states for scenes whose solver isn't open yet, by
-  /// lower-cased scene name.
-  final _pending = <String, Uint8List>{};
+  /// Restored states (solver bytes, material table state) for scenes whose
+  /// solver isn't open yet, by lower-cased scene name.
+  final _pending = <String, (String, Uint8List, EnlightenMaterials)>{};
 
   /// The scenes with Enlighten data now open, in open order.
   Iterable<EnlightenLive> get live => _live.values;
@@ -68,10 +78,14 @@ class EnlightenUpdate {
       final s = l.solver
         ..wait()
         ..clearLights();
+      l.materials.flush(s);
       gatherEnlightenLights(session, l.scene, s);
       s
         ..commitLights()
         ..begin();
+      // The frame's draws come after its Enlighten update and queue their
+      // material changes for the next one ([ORACLE2 adv_rivalTown]).
+      l.materials.queue(session, l.scene, drawn);
     }
   }
 
@@ -87,20 +101,29 @@ class EnlightenUpdate {
     _gone.clear();
     for (final sc in session.scenes.scenes) {
       if (_live.containsKey(sc) || _none.contains(sc.nameLower)) continue;
-      final stem = sc.name.endsWith('.scene')
-          ? sc.name.substring(0, sc.name.length - 6)
-          : sc.name;
-      final dir = '${session.slice.root}/enlighten/$stem';
+      final dir = _dir(sc.name);
       final s = File('$dir/manifest.json').existsSync()
           ? EnlightenScene.open(dir, threads: threads)
           : null;
       if (s == null) {
         _none.add(sc.nameLower);
       } else {
-        if (_pending.remove(sc.nameLower) case final b?) s.loadState(b);
-        _live[sc] = EnlightenLive(sc, s);
+        var m = EnlightenMaterials.load(dir);
+        if (_pending.remove(sc.nameLower) case (_, final b, final pm)?) {
+          s.loadState(b);
+          m = pm;
+        }
+        _live[sc] = EnlightenLive(sc, s, m);
       }
     }
+  }
+
+  /// A scene's Enlighten directory in the slice (`enlighten/<stem>`).
+  String _dir(String scene) {
+    final stem = scene.endsWith('.scene')
+        ? scene.substring(0, scene.length - 6)
+        : scene;
+    return '${session.slice.root}/enlighten/$stem';
   }
 
   /// [scene]'s output texture of system [system] for the frame just drawn
@@ -113,9 +136,10 @@ class EnlightenUpdate {
   }
 
   /// A snapshot of the update between frames: the switches and each open
-  /// scene's solver state (each system's bounce, input lighting and last
-  /// output: formats/s2/enlighten.md "The per-frame maths"), so a restored
-  /// session's next frames are the bits the original's were.
+  /// scene's solver state (each system's bounce, input lighting, last
+  /// output and dynamic materials: formats/s2/enlighten.md "The per-frame
+  /// maths", "Materials") with what its material instances have queued, so
+  /// a restored session's next frames are the bits the original's were.
   void snapWrite(SnapWriter w) {
     w
       ..boolean(disabled)
@@ -125,14 +149,18 @@ class EnlightenUpdate {
     for (final l in _live.values) {
       w
         ..str(l.scene.nameLower)
+        ..str(l.scene.name)
         ..bytes(l.solver.saveState());
+      l.materials.snapWrite(w);
     }
     // States restored for scenes whose solver hasn't opened yet (a session
     // snapshotted again before its first frame writes what it read).
     for (final MapEntry(:key, :value) in _pending.entries) {
       w
         ..str(key)
-        ..bytes(value);
+        ..str(value.$1)
+        ..bytes(value.$2);
+      value.$3.snapWrite(w);
     }
   }
 
@@ -143,12 +171,15 @@ class EnlightenUpdate {
     _pending.clear();
     for (var n = r.int_(); n > 0; n--) {
       final name = r.str();
+      final scene = r.str();
       final b = r.bytes();
       final live = _live.values.where((l) => l.scene.nameLower == name);
       if (live.isEmpty) {
-        _pending[name] = b;
+        final m = EnlightenMaterials.load(_dir(scene))..snapRead(r);
+        _pending[name] = (scene, b, m);
       } else {
         live.first.solver.loadState(b);
+        live.first.materials.snapRead(r);
       }
     }
   }
