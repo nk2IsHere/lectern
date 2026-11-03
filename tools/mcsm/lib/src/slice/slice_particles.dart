@@ -3,17 +3,12 @@ import 'dart:typed_data';
 import 'package:telltale/telltale.dart';
 
 /// A `.particle`'s per-animation property samples (1024 × 12 floats over
-/// normalised life: offset xyz, unused, a 2×2 corner matrix, colour RGBA;
-/// research/2026-10-13/REPORT-particles.md §1.3) read from its textures.
-///
-/// The exe's particle shader samples the textures, not the floats
-/// (`sParticlePositionMap`, `sParticleOrientationMap`, `sParticleColorMap`):
-/// texture i, row a holds floats 4i..4i+3 of animation a. Ep106's copies of
-/// the particles (fx_smoke 13 KB beside Ep105's 57 KB) ship with
-/// `mDataFlags` 0, so no `ParticlePropertySamples`; the textures are all
-/// there is, as ARGB8 (0, value / 255) and A16B16G16R16F (0x22), the
-/// formats Ep106-108 use (Ep101-105's copies use A8/DXT1/DXT5 beside their
-/// floats). Against Ep107-108's floats the textures are within 0.002.
+/// normalised life: offset xyz, unused, a 2×2 corner matrix, colour RGBA)
+/// read from its textures, which the exe's shader samples: texture i, row a
+/// holds floats 4i..4i+3 of animation a. Ep106's copies ship no float
+/// samples, so the textures are all there is; elsewhere they match the
+/// floats within 0.002 (see formats/telltale/visual/particles.md
+/// "`.particle`").
 ///
 /// Returns null for an animation the textures don't cover, or when the
 /// textures aren't the expected shape.

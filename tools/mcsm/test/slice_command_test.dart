@@ -210,7 +210,7 @@ void main() {
       final side =
           jsonDecode(File('$s/textures/red.json').readAsStringSync()) as Map;
       expect(side.keys, containsAll(['uvScale', 'specularGlossExponent']));
-      // The shadow apply's sRandomLookup joins every slice (plan 3e2).
+      // The shadow apply's sRandomLookup joins every slice.
       expect(File('$s/textures/random_lookup.png').existsSync(), isTrue);
       final lamp = agents.firstWhere((a) => a['name'] == 'Lamp');
       expect(lamp['kind'], 'light');

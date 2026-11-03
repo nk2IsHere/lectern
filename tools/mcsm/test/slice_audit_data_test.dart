@@ -60,9 +60,9 @@ void main() {
     // which only BlockBuilding.lua's BlockBuilding_ExportToChore adds (to
     // the characters it is given). No script, dialog or the exe calls that
     // function (no caller in any Ep101-106 script view or flow, no string in
-    // GameApp.exe): an authoring helper, so the chore never plays. Since
-    // 0371bdff the slicer no longer guesses a rig for it (it went to
-    // skM1_magnus); the characters' own chores bind the clip anyway.
+    // GameApp.exe): an authoring helper, so the chore never plays. The
+    // slicer guesses no rig for it; the characters' own chores bind the clip
+    // anyway.
     expect(
       {
         for (final g in gaps)
@@ -75,10 +75,8 @@ void main() {
         'ui_cubeStat_barPercentage.anm@default',
       },
     );
-    // 252 / 3 at reslice 6; the nested-chore walk (one agent per parent)
-    // and 0371bdff left 232 / 4 (the 2026-10-20 reslice onward). The
-    // 2026-10-27 reslice slices the Lua-named adv_keyArt101 (07900cbb), whose
-    // scene holds cam_ui_keyArt101, so its driftSlow clip binds: 232 / 3.
+    // The Lua-named adv_keyArt101's scene holds cam_ui_keyArt101, so its
+    // driftSlow clip binds.
     expect(audit['byReason'], {
       'agent not in its scene': 232,
       'agent runtime-only': 3,

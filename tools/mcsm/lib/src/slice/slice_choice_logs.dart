@@ -50,7 +50,8 @@ Map<String, Object?> eventStoreJson(
 ) {
   // Store order (the pages as `mPages` lists them, then the open page),
   // not id order: an event that ended inside an open one is stored first
-  // but numbered after it (0x5ec970).
+  // but numbered after it (see formats/telltale/engine-api/saves.md "Event
+  // logs").
   final events = <MetaObject>[
     for (final p in pages) ...(p.extra['events'] as List).cast<MetaObject>(),
     if (store.extra['page'] case final MetaObject open)

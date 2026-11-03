@@ -2,8 +2,9 @@ part of 'slice_job.dart';
 
 extension _SliceFsceneOut on SliceRun {
   SliceResult _fscenes() {
-    // The .fscene (plan 2d-2), built from the manifest exactly as a reader would see it:
-    // rig node indices from the rigs written above, joint indices from the skeletons.
+    // The .fscene, built from the manifest exactly as a reader would see it:
+    // rig node indices from the rigs written above, joint indices from the
+    // skeletons.
     final rigNodes = <String, Map<String, int>>{
       for (final a in assets)
         if (a['kind'] == 'rig' && a['status'] == 'converted')

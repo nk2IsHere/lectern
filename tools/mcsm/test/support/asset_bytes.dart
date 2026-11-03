@@ -644,7 +644,8 @@ Uint8List eventFevBytes({
 }
 
 /// A synthetic `.probe` (LightProbeData) in the layout of
-/// research/2026-10-10/sp3e/probe/probe.py (same as telltale's test support).
+/// formats/telltale/visual/shading.md "LightProbeData" (same as telltale's
+/// test support).
 Uint8List probeBytes({int t = 1, int p = 4}) {
   final blob = 72 * t + 80 * p;
   final data = 8 + 12 + blob;

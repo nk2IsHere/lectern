@@ -1,6 +1,6 @@
 part of 'slice_job.dart';
 
-/// An episode's scenes (plan episode-m0a Task 1), from its data: the 3D
+/// An episode's scenes, from its data: the 3D
 /// scenes of `logic_game_locations.prop` "Script to Scene Map" in map
 /// order, the dialog → scene map, and the main scene (the scene of the
 /// set config's "Episode - First Script").

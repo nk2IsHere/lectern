@@ -2,7 +2,7 @@ part of 'slice_job.dart';
 
 extension _SliceAudioOut on SliceRun {
   void _voice() {
-    // Audio (plan 2e): voice, the event table, the scene's banks.
+    // Audio: voice, the event table, the scene's banks.
     for (final w in (g.files['wav'] ?? const <String>{}).toList()..sort()) {
       final info = <String, Object?>{};
       asset(w, 'voice', () {

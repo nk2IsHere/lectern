@@ -52,18 +52,14 @@ class VfsSliceInput implements SliceInput {
 
 /// The files the main menu loads that an episode's boot doesn't hold.
 ///
-/// Every episode's slice also holds the main menu the episode ends in
-/// (`Game_EndEpisode("Menu", "Menu_Main")`), whose `SubProject_Switch`
-/// enables the Menu project's sets: Menu.prop's `SubProject - Resource
-/// Sets` = {Minecraft101, UI} (the set diff disables the episode's own).
-/// The key art (adv_keyArt101.scene) names files only Minecraft101 holds:
-/// the TownFair crowd's "Walk Animation - Idle" chores
-/// (adv_townFairHall_genericMaleA/B.chore), which the exe plays on the
-/// GenericMaleFair/GenericFemaleFair agents at the menu [ORACLE 2026-10-27,
-/// VM 1]. These are the files of the menu scenes' closure in the Menu boot
-/// that this boot can't resolve, each with the set the game needs enabled to
-/// load it ([sets]: the set its archive belongs to, or for a patch set the
-/// set owning its destination).
+/// Every episode's slice also holds the main menu the episode ends in, whose
+/// `SubProject_Switch` enables the Menu project's sets ({Minecraft101, UI}):
+/// the key art names files only Minecraft101 holds, the TownFair crowd's
+/// idle chores, which the exe plays at the menu [ORACLE menu key art]. These
+/// are the files of the menu scenes' closure in the Menu boot that this boot
+/// can't resolve, each with the set the game needs enabled to load it
+/// ([sets]: the set its archive belongs to, or for a patch set the set
+/// owning its destination; see formats/telltale/resdesc.md "Episode boot").
 class MenuFiles {
   MenuFiles(this.vfs, this.names, this.sets);
   final GameVfs vfs;

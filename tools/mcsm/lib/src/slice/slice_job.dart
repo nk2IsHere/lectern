@@ -36,7 +36,8 @@ String _stem(String n) =>
     n.contains('.') ? n.substring(0, n.lastIndexOf('.')) : n;
 
 /// Converts [scene]'s reference closure into `<outRoot>/slices/<scene stem>/` with a
-/// manifest (plan 2d-1). Files are converted one at a time; nothing is mass-exported.
+/// manifest (formats/port/slice.md). Files are converted one at a time;
+/// nothing is mass-exported.
 ///
 /// A null [scene] slices [episodeSet]'s whole episode ([EpisodeScenes]):
 /// every 3D scene walked like the main one, its agents tagged with their
@@ -147,8 +148,8 @@ class SliceRun {
             sceneSet: ep?.scenes ?? const [],
             dialogScenes: ep?.dialogs ?? const {},
             dialogChainScenes: ep?.chainScenes ?? const {},
-            // UI.lua's init adds ui_overlay.scene over every scene (the fades,
-            // REPORT-opening §7.4).
+            // UI.lua's init adds ui_overlay.scene over every scene (the
+            // fades).
             overlayScenes: [
               if (vfs.resolve('ui_overlay.scene') != null &&
                   !addedScenes.any(
@@ -202,8 +203,9 @@ class SliceRun {
     if (scene == null && episodeSet == null) {
       throw UsageException('a whole-episode slice needs --episode', '');
     }
-    // Mount what the game loads for this scene's episode (plan 2h); scenes held by
-    // no episode set (menus) keep the global view.
+    // Mount what the game loads for this scene's episode (formats/telltale/
+    // resdesc.md "Episode boot"); scenes held by no episode set (menus) keep
+    // the global view.
     final episode = episodeSet ?? inferEpisodeSet(inst, scene!);
     final profile = episode == null
         ? null
@@ -340,7 +342,7 @@ class SliceRun {
     );
     // Mesh families Lua swaps between by name (a prompt icon's "D3D Mesh":
     // ui_action_promptKeyboard<Key>): each member mesh gets the others as
-    // alternates in the scene (SP4f).
+    // alternates in the scene.
     final meshFamilies = [
       for (final f in luaFamilies(luaConstants, fileNames).values)
         if (f.any((n) => n.toLowerCase().endsWith('.d3dmesh')))
@@ -358,7 +360,7 @@ class SliceRun {
       }
     }
     final locationOf = {for (final d in vfs.sets) d.setName: d.logicalName};
-    // Props the boot reads (REPORT-boot Q4, Q6): those the game's Lua names
+    // Props the boot reads: those the game's Lua names
     // by string (project_audio, resourceSets, …), every set's config prop
     // (`<set>.prop`), and the `<Project>` location's props (project.prop, the
     // prefs' parent chain; ResourceLocationGetNames): walked as extra roots.
@@ -390,7 +392,7 @@ class SliceRun {
             if (c.contains('%')) (c, [...sc.strings, ...dialogLiterals]),
       ], fileNames),
       // Every input map of the mount: Lua names them by string, in any case
-      // and with or without the extension (REPORT-input Q1, plan 4d-2).
+      // and with or without the extension.
       for (final f in fileNames)
         if (f.toLowerCase().endsWith('.imap')) f,
     }.toList()..sort();

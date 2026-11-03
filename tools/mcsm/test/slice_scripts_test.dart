@@ -59,7 +59,8 @@ void main() {
   test(
     'the registration scan finds push name; push fn; push eax; mov ecx; call register',
     () {
-      // Two sites calling 0x401100 and one decoy calling elsewhere.
+      // Two sites calling the register function and one decoy calling
+      // elsewhere.
       final text = BytesBuilder();
       void site(int name, int fn, int target) {
         final at = 0x401000 + text.length;

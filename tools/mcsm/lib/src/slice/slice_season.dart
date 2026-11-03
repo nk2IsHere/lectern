@@ -1,7 +1,7 @@
 import 'package:telltale/telltale.dart';
 
 /// What the slicer takes from one season's traced Lua rather than from its
-/// data files. S2's entries stay empty until its scripts are traced (S2a):
+/// data files. S2's entries stay empty until its scripts are traced:
 /// an S2 slice enables no Jesse voice sets and carries no shipped choice
 /// logs.
 class SliceSeason {

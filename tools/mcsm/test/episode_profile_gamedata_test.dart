@@ -48,7 +48,8 @@ void main() {
       expect(sizeIn(ep, 'env_theEnd.dlog'), 2194);
       expect(sizeIn(global, 'skM1_jesse.prop'), 1581);
       expect(sizeIn(ep, 'skM1_jesse.prop'), 1319);
-      // The exe's winners (sp2h RE): PC_P_M101 is constant, enabled at boot, so
+      // The exe's winners (formats/telltale/resdesc.md "Resource sets in
+      // GameApp.exe"): PC_P_M101 is constant, enabled at boot, so
       // it beats the male patch PC_P_J101 at the same priority 550.
       String winner(String n) => ep.resolve(n)!.mount.set!.name;
       expect(winner('env_theEnd.dlog'), 'PC_P_M101');

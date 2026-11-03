@@ -8,7 +8,7 @@ import 'package:test/test.dart';
 
 import 'support/asset_bytes.dart';
 
-// Episode M0 (plan episode-m0a Task 1): `mcsm slice <install>
+// `mcsm slice <install>
 // --episode=<set>` slices the whole episode — every 3D scene of the
 // episode's "Script to Scene Map", plus its UI and logic scenes.
 void main() {
@@ -92,7 +92,7 @@ void main() {
           'fscene': 'scenes/a.fscene',
         },
         {'name': 'logic.scene', 'renderPriority': null, 'kind': 'logic'},
-        // UI scenes are scenes too (REPORT-ui-from-assets): own .fscene.
+        // UI scenes are scenes too: own .fscene.
         {
           'name': 'ui_x.scene',
           'renderPriority': null,

@@ -33,8 +33,8 @@ Set<String> luaNamedFiles(
   };
 }
 
-/// Files Lua builds by concatenation (REPORT-sp4f-montage Q4:
-/// `"ui_action_promptShow" .. "Timed" .. "Keyboard" .. dir`): for each
+/// Files Lua builds by concatenation
+/// (`"ui_action_promptShow" .. "Timed" .. "Keyboard" .. dir`): for each
 /// constant of at least 16 characters with an underscore, the chores,
 /// meshes, animations and props named the constant plus an alphanumeric
 /// suffix (at most 24 characters), at most 64 per constant — every QTE

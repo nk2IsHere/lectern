@@ -14,7 +14,7 @@ extension _SliceRecords on SliceRun {
       'amap',
       'imap',
       'style',
-      // Particle emitters' properties and sprites (REPORT-particles §1).
+      // Particle emitters' properties and sprites.
       'particle',
       'sprite',
     ]) {
@@ -77,7 +77,8 @@ extension _SliceRecords on SliceRun {
   }
 
   void _particles() {
-    // Particle properties for the runtime (REPORT-particles §1.3): each
+    // Particle properties for the runtime (formats/telltale/visual/
+    // particles.md "`.particle`"): each
     // animation's name and its 1024 × 12 baked float samples (offset xyz,
     // unused, a 2×2 corner matrix, colour RGBA over normalised life).
     for (final n
@@ -122,7 +123,7 @@ extension _SliceRecords on SliceRun {
   }
 
   void _flows() {
-    // Flows (plan 4c): each dlog in our flow format, its Symbols named from
+    // Flows: each dlog in our flow format, its Symbols named from
     // the records, the mount's Lua string constants, the performance chores'
     // file names and the dlog's own script literals.
     final dlogs = (g.files['dlog'] ?? const <String>{}).toList()..sort();
@@ -161,7 +162,7 @@ extension _SliceRecords on SliceRun {
 
   void _scripts() {
     final exeBytes = this.exeBytes;
-    // Scripts (plan 4d-1): the mount's .lua as shipped bytecode (+ views)
+    // Scripts: the mount's .lua as shipped bytecode (+ views)
     // with an index; the engine's Lua function names; Symbol names.
     asset('scripts', 'scripts', () {
       final r = writeSliceScripts(
@@ -183,7 +184,7 @@ extension _SliceRecords on SliceRun {
   }
 
   void _resourceSets() {
-    // The resource sets (REPORT-boot Q2): every description, its mode,
+    // The resource sets: every description, its mode,
     // priority and location, whether this boot enables it, and the scripts
     // and props it maps (ResourceSetResourceExists, ResourceLocationGetNames).
     asset('resource_sets', 'resource_sets', () {

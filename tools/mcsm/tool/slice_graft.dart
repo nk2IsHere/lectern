@@ -6,10 +6,9 @@
 //
 //   dart run tool/slice_graft.dart <fresh slice> <slice> <path regex>
 //
-// fix-ep108: the closing-credits dialogs (ui_credits1NN.dlog: flow, record,
-// English landb, ui_closingCredits103.chore) that the slicer missed in
-// every live slice. Run it on an APFS clone of a live slice (cp -c -R), then
-// swap the clone in; it never touches <fresh>.
+// For files a slicer fix adds (the closing-credits dialogs: flow, record,
+// English landb and chore). Run it on an APFS clone of a live slice
+// (cp -c -R), then swap the clone in; it never touches <fresh>.
 import 'dart:convert';
 import 'dart:io';
 

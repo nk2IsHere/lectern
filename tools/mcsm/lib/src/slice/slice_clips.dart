@@ -3,11 +3,11 @@ part of 'slice_job.dart';
 extension _SliceClips on SliceRun {
   void _clips() {
     // Clips: each distinct (animation, skeleton); a skeleton-less agent's
-    // clip is a prop clip, its sidecar only, at animations/_props/
-    // (REPORT-attachments §7.1).
+    // clip is a prop clip, its sidecar only, at animations/_props/ (see
+    // formats/port/slice.md "Clips").
     const props = '_props';
     // Animations the Lua plays by name (PlayAnimation: QuickTimeEvent_UI's
-    // skeleton-less arrows) convert as prop clips (plan 4d-2).
+    // skeleton-less arrows) convert as prop clips.
     final animations = [
       ...g.animations,
       for (final a in luaProps.where((n) => n.toLowerCase().endsWith('.anm')))

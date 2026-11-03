@@ -105,8 +105,8 @@ extension _SliceManifest on SliceRun {
               return null;
             }(),
             'kind': ?kind,
-            // UI scenes are drawn from their own assets too
-            // (REPORT-ui-from-assets): each gets its .fscene.
+            // UI scenes are drawn from their own assets too: each gets its
+            // .fscene.
             if (kind == '3d' || kind == 'ui') 'fscene': _fscenePath(sc),
           },
       ],

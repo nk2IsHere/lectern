@@ -4,8 +4,9 @@ extension _SliceTextures on SliceRun {
   void _textures() {
     // Textures (also gives meshes their sampler state).
     // Engine textures the look samples whatever the scene references: the
-    // shadow apply's sRandomLookup (plan 3e2, S2 §1c) and the SMAA lookups
-    // (sSMAAAreaLookup, sSMAASearchLookup; loaded by 0x4763a5/0x4764e5).
+    // shadow apply's sRandomLookup and the SMAA lookups (sSMAAAreaLookup,
+    // sSMAASearchLookup; see formats/port/slice.md "Textures, fonts, probes,
+    // skeletons, particles").
     final textures = {...?g.files['d3dtx']};
     for (final t in const [
       'random_lookup.d3dtx',
@@ -56,7 +57,8 @@ extension _SliceTextures on SliceRun {
   }
 
   void _probes() {
-    // LightEnv probes (REPORT-look-re §4): header JSON + the raw blob.
+    // LightEnv probes (see formats/telltale/visual/shading.md
+    // "LightProbeData"): header JSON + the raw blob.
     for (final p in (g.files['probe'] ?? const <String>{}).toList()..sort()) {
       asset(p, 'probe', () {
         final bytes =
