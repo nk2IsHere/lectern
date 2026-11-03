@@ -299,11 +299,17 @@ Byte-exact on S2 `204.bank` and S2 `Master Bank.bank`:
   This happens twice, both in `201 Music` (`MUS_Beacontown_126_C (Nell)`, "Distance" [0, 35], boxes [0, 30) and [0, 25)).
   They read as play-while-the-parameter-is-in-range conditions on the timeline placement.
   S1 never does this: all 472 of its parameter-box instruments have `INST.timeline` = zero. [LOCAL]
-- **What S2's events use that S1's don't** [LOCAL fmod_bank inventory tool]:
+- **What S2's events use that S1's don't** [LOCAL fmod_bank inventory tool]; how 1.09 plays them is in [fmod-runtime.md](fmod-runtime.md) "FMOD 1.09 (S2)":
+  - 5.1 strips (input layout 6): 22 of the 27 Master Bank buses, 60 event tracks, 34 master tracks and 704 input buses; 2 tracks are quad (layout 4);
+  - 760 surround panners with a 5.1 target (PAN mode 2, parameter 20 = 6) and 1 with a 3D blend;
   - built-in DSP type 33 (channelmix in 1.09's FMOD_DSP_TYPE) on 6 Master Bank mixer buses (Ambience, Music Score, SFX Episode …);
   - DSP 35 (objectpan) on 7 Ep205 crowd-walla events;
-  - DSP 36 (multiband EQ) on 15 events (e.g. `201/310_seaTempleExterior/SFX/sfx_temple_door_shut_1`);
-  - timelocked multi instruments: 197 uses in 150 events (e.g. `201/110_beaconTown/SFX/sfx_slime_bounce_1`).
+  - DSP 36 (multiband EQ) on 6 events (e.g. `201/310_seaTempleExterior/SFX/sfx_temple_door_shut_1`) and 9 Master Bank buses;
+  - the compressor's Linked parameter off once (`bus:/Voice/Langs ALT`);
+  - timelocked multi instruments: 197 uses in 150 events (e.g. `201/110_beaconTown/SFX/sfx_slime_bounce_1`);
+  - left trims on 187 timelocked placements in 156 events;
+  - loop count −1 on 1,459 timelocked singles (S1: only 5 async instruments).
+- Built-in tremolo (22) and distortion (9) replace S1's "FMOD Tremolo" and "FMOD Distortion" plugins; every other S2 DSP, instrument kind and modulator is one S1 already uses [LOCAL fmod_bank inventory tool].
 - **Empty single instruments:** 168 WAIBs (156 in `Common.bank`) have the zero waveform GUID.
   In every S2 bank every WAV is referenced and the WAV count equals the FSB5 sample count, so these instruments carry no audio.
 

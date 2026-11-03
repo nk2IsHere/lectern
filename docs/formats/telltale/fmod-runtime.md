@@ -1,6 +1,7 @@
 # FMOD Studio 1.06 runtime semantics
 
 How the game's FMOD 1.06.02 (`fmod.dll`, `fmodstudio.dll`) plays the bank model of [fmod-bank.md](fmod-bank.md): units, instrument properties, modulators, polyphony, snapshots, the built-in DSPs, the mixer and 3D events.
+What S2's FMOD 1.09.04 does differently, and its DSPs and 5.1 mixing, are in "FMOD 1.09 (S2)".
 How Telltale's engine drives FMOD is in [sound-runtime.md](sound-runtime.md).
 Oracle facts were measured by rendering events, synthetic signals and patched copies of the banks (single fields changed, the rest byte-exact) through the game's own libraries. [LOCAL research/2026-10-10/sp3d/oracle/render_event.py] [LOCAL research/2026-10-18/fmod-leftovers/render_poly.py]
 
@@ -265,6 +266,79 @@ How Telltale feeds the positions is in [sound-runtime.md](sound-runtime.md) "3D"
   `SFX_furnaceFire_3D` (`103`, the one S1 user) reads 180 for the event 3 m along +z of a listener at the origin, 90 at +x or +y, 0 at −z, 135 at (−2, 0, 2), and 149.50 at (5, 1, 7) from (1, 0, 0), the same with a unit forward.
 - S1's events have doppler scale 0 and Telltale sends no velocity, so doppler never acts. [LOCAL]
 - Untested: 3D blends between 0 and 1, and stereo mode 1 (discrete) in 3D (the 3D path always passes mode 0). [INF]
+
+## FMOD 1.09 (S2)
+
+S2 ships FMOD Studio 1.09.04 (`fmod64.dll`, `fmodstudio64.dll`, version 0x10904) [LOCAL].
+Measured offline with those DLLs: NOSOUND_NRT output at 48 kHz stereo, one 1,024-frame block per update, the final mix captured as float32 by a read-callback DSP at the head of the low-level master channel group, FMOD's random seed pinned through `FMOD_ADVANCEDSETTINGS.randomSeed` (120 bytes on x64, the seed last), which makes a seed repeat bit for bit [ORACLE fmod109] [LOCAL research/2026-11-03/s2e1].
+The game takes the device's speaker mode: Minecraft2.exe imports `System::getSoftwareFormat` but not `setSoftwareFormat` [LOCAL objdump of Minecraft2.exe]; the port mixes for a stereo device.
+
+### 5.1 mixing
+
+- 22 of the Master Bank's 27 buses have input layout 6 (5.1), the master and the reverb return among them; S1's are all stereo or mono [LOCAL].
+- A 5.1 bus mixes in 5.1: the low-level master channel group carries six channels (FL FR C LFE SL SR) on a stereo system [ORACLE fmod109].
+- A stereo signal reaches a 5.1 bus as FL and FR; a mono event's output (a mono master track) as FL and FR alike at the mono-to-stereo gain of 0.7071 [ORACLE fmod109 the treasure room's footsteps and `imp_Body_Hits_02`].
+- On a stereo device the output stage folds the 5.1 master: L = FL + 0.7071·C + 0.7071·SL, R = FR + 0.7071·C + 0.7071·SR, the LFE dropped [ORACLE fmod109 FMOD's own WAV writer against the 5.1 capture: equal-energy 5.1 content reads 1 + 2·0.7071 per side] [INF the C and SL coefficients apart, measured only together].
+- An event strip whose layout is 5.1 runs in the widest format of what feeds it: `sfx_idle_chicken_multi_1_3d`'s mono spawns on 5.1-layout tracks reach the tracks' surround panners as mono and leave them on all five speakers alike [ORACLE fmod109].
+- 760 event panners are in surround mode with a 5.1 target ("Output Speaker" 6), against S1's stereo targets; 4,385 keep S1's stereo target [LOCAL fmod_bank inventory tool].
+- A 5.1 bus's own panner at its defaults passes a 5.1 input unchanged [ORACLE fmod109 c51_pan_bus].
+
+### Surround panning [EXE2 fmod64.dll 0x1800e3920] [ORACLE fmod109]
+
+The PAN DSP's description is at 0x180198a50; its process callback recomputes the pan matrix at 0x1800e3ad0, which sends a 2D surround pan to 0x1800e3920 by input format: mono to 0x1800f3320, stereo to 0x1800f26d0 (distributed) or 0x1800e3850 (discrete) [EXE2 fmod64.dll 0x180198a50, 0x1800e3ad0, 0x1800e3920].
+The 5.1 speakers sit at FL −30°, FR 30°, C 0°, SL −110°, SR 110° (the table at 0x18015b344), sorted by angle into five pairs; the LFE takes no part in panning [EXE2 fmod64.dll 0x18015b344, 0x1800f9ba0].
+- **A point** pans by 2D VBAP between the pair around it, normalised to unit power: gains ∝ sin(b − θ) and sin(θ − a) for speakers at a and b [EXE2 fmod64.dll 0x1800f3f80].
+  At 45° FR .9616 and SR .2746; at 135° SL .4226 and SR .9063 [ORACLE fmod109].
+- **An arc** (extent e around direction d, its ends wrapped into [−180, 180)) is cut at the speakers (0x1800f11a0 intersects it with each pair); each piece pans as a point at its middle with weight (piece length / the pair's span), and the sum is normalised to unit power unless already within 1e-6 of it [EXE2 fmod64.dll 0x1800f33b0, 0x1800f11a0].
+  At d 0, e 90: C .7458, FL and FR .4709, SL and SR .0134 [ORACLE fmod109].
+- An extent of 360 or more puts gain/√5 on each of the five speakers; an extent of 0 is the point case [EXE2 fmod64.dll 0x1800f33b0].
+- **Stereo, distributed** (stereo mode 0): with rel = wrap(rotation − direction) and k = extent/360, each channel is one arc (direction + (rel − 90)·k for L when rel ≥ 0, extent 180·k) or two arcs weighted (rel + 180)/180 and −rel/180, summed unnormalised and brought to unit power together (0x1800f1430); R mirrors it [EXE2 fmod64.dll 0x1800f26d0, 0x1800f1430].
+  This is S1's stereo model on the 5.1 ring; at d 0, e 360, L is the arc −90 ± 90 [ORACLE fmod109].
+- **Stereo, discrete** (stereo mode 1): L and R are points at axis ∓ separation/2; direction, extent and rotation play no part [EXE2 fmod64.dll 0x1800e3850] [ORACLE fmod109].
+- **The LFE:** a mono source adds LFE level × gain to the LFE, a stereo one LFE level × gain × 0.7071 per channel; for a source without an LFE the level applies only with "LFE Upmix Enabled" (parameter 18) on [EXE2 fmod64.dll 0x1800e3ad0, 0x1800f2a8e].
+- A 180° pair (stereo speakers) uses S1's law, (√(2 − x²) ∓ x)/2 [EXE2 fmod64.dll 0x1800f21b0].
+- 65 mono and 14 stereo settings agree with the oracle's static matrices to 2e-4 [LOCAL mcsm_audio test/surround_test.dart].
+
+### Multiband EQ (DSP 36) [ORACLE fmod109]
+
+Five bands A–E in series, each filter type, frequency (20–22,000 Hz), Q (0.1–10) and gain (±30 dB); types 0 off, 1–3 low-pass 12/24/48 dB, 4–6 high-pass, 7 low shelf, 8 high shelf, 9 peaking, 10 band-pass, 11 notch, 12 all-pass [LOCAL dsp_info.py].
+- Every type is an RBJ-cookbook biquad; 24 and 48 dB are 2 and 4 identical sections at Q^(1/2) and Q^(1/4) (so every order is Q at the cut-off) [ORACLE fmod109].
+- Shelves ignore Q (S = 1, α = sin ω/√2) and use A = 10^(gain/40); peaking is RBJ's with A = 10^(gain/40) and α = sin ω/(2Q) [ORACLE fmod109].
+- A shelf or peak at 0 dB, and a disabled band, pass the input untouched [ORACLE fmod109].
+- The filters run in transposed direct form II; a parameter change interpolates the coefficients linearly, sample by sample, over the next block [ORACLE fmod109 a frequency and a gain step, the transient to 6e-5].
+- Every type at seven settings matches to 3e-5 on an impulse and the Master Bank's and an event's five-band settings to 5e-5 on noise (FMOD runs float32) [LOCAL mcsm_audio test/dsp109_test.dart].
+- On a 5.1 signal each channel is filtered alike [ORACLE fmod109 mb51].
+- The Master Bank's EQs (peaking 660 Hz, low shelf 40 Hz, high shelf 11 kHz, all at 0 dB) pass sound unchanged until a snapshot sets a gain [LOCAL].
+
+### Channel mix (DSP 33) [ORACLE fmod109]
+
+Parameter 0 is the output grouping (0 default … 4 all 5.1, 6 all LFE), 1–32 each channel's gain (−80–10 dB) [LOCAL dsp_info.py].
+- Groupings 0 and 4 scale each channel by its gain and keep the channel count; −80 dB is silence; grouping 6 silences a mono or stereo input [ORACLE fmod109].
+- A gain change ramps linearly over the 64 samples from the start of the block it lands in; a new channel mix ramps up from 0 the same way [ORACLE fmod109 cm_ramp].
+- The Master Bank's six (Ambience, Music Score, SFX Episode, Voice, the master, the reverb return) use grouping 4 with C, LFE or surround gains, which touch only 5.1 content [LOCAL].
+
+### Object pan (DSP 35) [ORACLE fmod109]
+
+- It hands its input to the output's object mixer; on an output without objects nothing of it is heard: Ep205's `AMB Crowd Walla_Murmur_Dist` renders silent at every position and sounds with its object panner bypassed, and the low-level DSP alone is silent too [ORACLE fmod109].
+- FMOD 1.09's PC outputs have no object support [INF], so S2's 7 object-panned crowd events (Ep205) would be silent in the shipped game.
+
+### Other DSPs on 5.1
+
+- The compressor sums all six channels' power and applies one gain; the limiter in linked mode takes the loudest channel [ORACLE fmod109 c51_comp, c51_lim].
+- Echo and the three-EQ run per channel [ORACLE fmod109 c51_echo, c51_eq3].
+- The SFX reverb on a 5.1 signal spreads one channel's input to every output channel (an impulse on FL comes out 16 dB lower on the others) [ORACLE fmod109 c51_rev_l]; `bus:/Reverb` stores wet and dry at −80 dB, so it is silent until a reverb snapshot raises them [LOCAL].
+- 1.09's compressor has a "Linked" parameter (6, default on); `bus:/Voice/Langs ALT` turns it off [LOCAL dsp_info.py, fmod_bank inventory tool].
+- The lowpass (DSP 3) is no longer bypassed at a cut-off of 22,000 Hz: there it renders as the two Butterworth biquads to 1e-6, a phase shift that S2's "LowPass CutOff" parameters leave on at their default (`sfx_punch_touch_poke_light_cloth_5`: −29 dB residual against a bypass, −75 dB without) [ORACLE fmod109 lp22k_noise, the treasure room's punch]; a new lowpass glides from its default 5,000 Hz over its first block [ORACLE fmod109 lp22k].
+- The PAN DSP has 21 parameters in 1.09 (18 LFE upmix, 19 overall gain, 20 the target speaker mode); 1.06's indices keep their meaning [LOCAL dsp_info.py].
+
+### Instruments and events [ORACLE fmod109]
+
+- A timelocked waveform plays once on a longer box: `source_bat_idle3` (0.11 s on a 0.25 s box, loop count 0) stops after its sound, where 1.06 repeated to fill [ORACLE fmod109] [INF a looping one (loop count −1) fills; no S2 box is longer than its looping sound by more than 10 ms].
+- S2's timelocked singles mostly have loop count −1 (1,459 of 5,364), and their events stay one-shot: `ui_press` and `sfx_punch_touch_poke_light_cloth_5` report isOneshot [ORACLE fmod109 event_info.py].
+- A timelocked multi (197 in 150 S2 events) picks an entry each time its box is entered (another per seed) and plays it as a timelocked single, cut at its box end [ORACLE fmod109 `vo aaron wolf puppy dog bark Multi`, `Revamp_DigSnow`].
+- The left trim (INST `leftTrimOffset`, 187 timelocked placements in 156 events) is the waveform frames a placement skips: `MUS_Season1Medley_134to098_A` starts its 3,274,316-frame waveform 54,000 frames in, on a box 54,000 frames shorter [ORACLE fmod109].
+- A streamed waveform starts eight blocks (8,192 frames) late in a non-real-time render, from its beginning [ORACLE fmod109].
+- A channel's sound fades in over its first 64 samples, and a mono event's first block plays about 2.4 dB louder than its later ones [ORACLE fmod109 `ui_press`, `imp_Body_Hits_02`] [INF the cause].
 
 ## Still unknown [INF]
 

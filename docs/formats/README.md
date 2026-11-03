@@ -17,6 +17,8 @@ A sentence may carry several tags, one per bracket: `[EXE 0x655f90] [ORACLE ep10
 | `[ORACLE <scenario>]` | observed in the running S1 exe through the harness; the scenario names the episode and scene, chore or moment (`[ORACLE ep108 adv_arenaFinal]`) |
 | `[ORACLE2 <scenario>]` | observed in the running S2 exe through the harness |
 | `[ORACLE fmod]` | measured with the game's own FMOD 1.06.02 libraries (`fmod.dll`, `fmodstudio.dll`) |
+| `[ORACLE fmod109]` | measured with S2's own FMOD 1.09.04 libraries (`fmod64.dll`, `fmodstudio64.dll`), the render oracle of `research/2026-11-03/s2e1` |
+| `[EXE2 <module> 0x…]` | traced in another S2 module, such as `[EXE2 fmod64.dll 0x…]` (x64, preferred base 0x180000000) |
 | `[LOCAL]`, `[LOCAL <what>]` | verified on our copy of the game's data, by a round trip, a sweep, a test or a script; `<what>` names the file, test or tool |
 | `[SRC <name>]` | from a named community tool or published source (reference only) |
 | `[FOOTAGE <what>]` | seen in public footage of the shipped game; footage is evidence only for the branch it shows |
