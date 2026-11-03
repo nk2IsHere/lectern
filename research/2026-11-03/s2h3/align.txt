@@ -1,0 +1,32 @@
+# Frame alignment of Enlighten (S2h risk 2): in Rival Town at a fixed dt,
+# capture each frame's own render around a change made by Lua between two
+# frames: run e sets the sun's Enlighten Intensity to 0 (a change only the
+# Enlighten texture shows), run h hides the trees (a change any frame's
+# draw shows). The first captured frame that differs from the one before
+# the change, in each run, says whether the Enlighten output a frame draws
+# is its own solve.
+#   VMD=<vm dir name> MCSM_SEASON=2 dart tools/oracle/harness.dart run research/2026-11-03/s2h3/align.txt
+restart
+dt 0.0333333
+debug-start Minecraft201 "Rival Town"
+wait "SceneIsActive('adv_rivalTown.scene')" 180
+step 150 0.0333333
+pause
+capture C:/mcsm/oracle/harness/${VMD}/e 1 7
+step 3 0.0333333
+lua 'AgentSetProperty("light_ENV_D_Key", "EnvLight - Enlighten Intensity", 0) return GetFrameNumber()'
+step 4 0.0333333
+capture-stop
+capture-flush
+restart
+dt 0.0333333
+debug-start Minecraft201 "Rival Town"
+wait "SceneIsActive('adv_rivalTown.scene')" 180
+step 150 0.0333333
+pause
+capture C:/mcsm/oracle/harness/${VMD}/h 1 7
+step 3 0.0333333
+lua 'local n = 0 for _, a in pairs(SceneGetAgents("adv_rivalTown.scene")) do if string.find(AgentGetName(a), "FoliageTrees") then AgentHide(a, true) n = n + 1 end end return GetFrameNumber(), n'
+step 4 0.0333333
+capture-stop
+capture-flush
