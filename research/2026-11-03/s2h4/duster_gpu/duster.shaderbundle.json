@@ -1,0 +1,17 @@
+{
+  "EnlightenDustersPoint": {
+    "type": "compute",
+    "file": "../../../../packages/mcsm_enlighten/shaders/enlighten_dusters_point.comp",
+    "targets": ["metal_desktop", "vulkan"]
+  },
+  "ReadbackQuadVertex": {
+    "type": "vertex",
+    "file": "../../../../packages/mcsm_enlighten/shaders/readback_quad.vert",
+    "targets": ["metal_desktop", "vulkan"]
+  },
+  "ReadbackWordsFragment": {
+    "type": "fragment",
+    "file": "../../../../packages/mcsm_enlighten/shaders/readback_words.frag",
+    "targets": ["metal_desktop", "vulkan"]
+  }
+}

@@ -1,0 +1,20 @@
+name: duster_gpu
+description: "Runs the Enlighten duster compute program on Flutter GPU over oracle dumps and compares the visibility."
+publish_to: none
+version: 0.1.0
+environment:
+  sdk: ^3.10.0
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_gpu:
+    sdk: flutter
+dependency_overrides:
+  # The mcsm9 Dart side (compute, layered textures); run.sh points this at
+  # third_party/flutter_gpu of a checkout that has it.
+  flutter_gpu:
+    path: FLUTTER_GPU
+flutter:
+  uses-material-design: false
+  assets:
+    - dgpu_generated/
