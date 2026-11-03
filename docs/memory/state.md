@@ -12,12 +12,13 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 - S1 is done: all eight episodes play from a new game to the main menu, and every reported bug is fixed or proven faithful.
 - The restructure ([design](../superpowers/specs/2026-11-02-restructure-design.md)) is done: docs, lint, every package group split and commented; the size and comment checks are strict everywhere, and the oracle harness reads its addresses from per-exe data files.
-- S2 is under way: the survey, the S2 exe harness (S2b) and Enlighten's research and design (S2h phase 1) are done; Enlighten's solver (`mcsm_enlighten`: loader, input lighting, solve, bounce, probes, within tolerance of the exe and under its 4 ms budget with two or more workers) is on main; S2a is done (every S2 class reads and round-trips; the treasure-room slice converts with 0 failures); S2c (playback) has started and S2d (the look) is in research; see [docs/areas/s2.md](../areas/s2.md).
+- S2 is under way: the survey, the S2 exe harness (S2b) and Enlighten's research and design (S2h phase 1) are done; Enlighten's solver (`mcsm_enlighten`: loader, input lighting, solve, bounce, probes, within tolerance of the exe and under its 4 ms budget with two or more workers) is on main; S2a is done (every S2 class reads and round-trips; the treasure-room slice converts with 0 failures); S2c plays the treasure room headless on S2's Lua through the first choice, with chores, lines and voices on the exe's frames; S2d (the look) is designed and its engine and shader phases are in progress; S2e (audio) has started; see [docs/areas/s2.md](../areas/s2.md).
 
 ## Live data
 
 - `main` is at the latest restructure landing; it is pushed to origin after every gate.
-- S2's live slice: `$MCSM_DATA/converted/s2/slices/adv_orderHallTreasureRoom201` at e055755b.
+- S2's live slice: `$MCSM_DATA/converted/s2/slices/adv_orderHallTreasureRoom201` at d8fab4ae, with the UI and logic scenes S2's Lua adds.
+- S2c reference for "unchanged" checks: `$MCSM_DATA/reference/s2c/current` (the treasure room to its first choice against the S2 oracle).
 - S1's live slices in `$MCSM_DATA/converted/s1/slices/`: ep101–ep104, ep108 and `adv_forestTreehouse` sliced at b1a15a44; ep105 and ep106 at dc4cdce1; ep107 at ff7adb42.
 - D1 reference for "unchanged" checks: `$MCSM_DATA/reference/d1/6b38a813/` (see [testing](../areas/testing.md)).
 - Regression corpus baseline: 6b38a813, 32 runs, with snapshots every 15,000 frames so checks run in chunks of at most about ten minutes; it holds through the whole restructure.
@@ -26,14 +27,14 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## In flight
 
-- s2c1: S2's Lua exe profile (identical to Minecraft2.exe on a 38-section probe) and the slice-free engine bindings; rebasing to land.
-- s2d1: S2d phase 1, research and design for S2's look (materials and SM5 shaders, lightmaps, probes, the frame).
+- s2d2: S2d L1, the Dart DXBC→GLSL translator and the slice's shader bundle (with an early go/no-go checkpoint).
+- eng9: S2d L0, engine patches on Metal and Vulkan, and Impeller's text-shadow cache keyed by content, as release mcsm9.
+- s2e1: S2e, FMOD 1.09's added DSPs and instruments in both mixers and a 1.09 render oracle.
 - Agents run up to three at a time.
 
 ## Next
 
-- S2c: the treasure room playing headless on S2's own Lua to the first choice, its event log matching the oracle's (the work order is in docs/areas/s2.md).
-- Engine release mcsm9 with the second performance run (see [goals](goals.md)): Impeller's text-shadow cache keyed by content.
+- S2c's rest: the timing of sounds outside chores, two line ends, snapshot codecs for S2's new state, the remaining stubs (docs/areas/s2.md).
 - Re-prune the docs after S2.
 
 ## Open for the owner
