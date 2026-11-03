@@ -12,6 +12,8 @@
 # snap (one step and F12), list (the hashes the capture draws with, to $OUT/list.txt), find <dir>
 # (`mcsm shaders find` on the Mac into <dir>), then replay <dir>.
 # CMP_T sets the cs_Enter_1 time (default 3.5 s); results go to data/evidence/s2d2/cmp[-$RDC_TAG].
+# RDC_FILE picks a capture (default the newest in rdc/); RDC_SPV=<variant> replays spv_variants.py's
+# SPIR-V instead of compiling the GLSL.
 set -uo pipefail
 cd "$(dirname "$0")/../../../.."
 R=$(pwd)
@@ -56,10 +58,10 @@ snap)
   ;;
 list)
   scp -q $S/rdc_cmp.py "$WH:$WSA/"
-  ws "cd $WSA && rm -rf lst && f=\$(ls -t rdc/*.rdc | head -1) && HOME=$WSA/home DISPLAY=${CMP_DISPLAY:-:90} RDC_IN=\$f RDC_GLSL=glsl RDC_OUT=lst RDC_LIST=1 \
+  ws "cd $WSA && rm -rf lst && f=${RDC_FILE:-\$(ls -t rdc/*.rdc | head -1)} && HOME=$WSA/home DISPLAY=${CMP_DISPLAY:-:90} RDC_IN=\$f RDC_GLSL=glsl RDC_OUT=lst RDC_LIST=1 \
     timeout 2400 $WC/renderdoc/renderdoc_1.46/bin/qrenderdoc --python $WSA/rdc_cmp.py > qrd.log 2>&1; tail -1 lst/log.txt"
   mkdir -p "$OUT${RDC_TAG:+-$RDC_TAG}"
-  scp -q "$WH:$WSA/lst/list.txt" "$WH:$WSA/lst/textures.json" "$OUT${RDC_TAG:+-$RDC_TAG}/"
+  scp -q "$WH:$WSA/lst/list.txt" "$WH:$WSA/lst/textures.json" "$WH:$WSA/lst/binds.json" "$OUT${RDC_TAG:+-$RDC_TAG}/"
   ;;
 find)
   dart run tools/mcsm/bin/mcsm.dart shaders find "$DATA/../s2" "$OUT${RDC_TAG:+-$RDC_TAG}/list.txt" --out="$1"; shift
@@ -91,10 +93,11 @@ replay)
   ws "rm -rf $WSA/glsl $WSA/cmp && mkdir -p $WSA/glsl"
   scp -q "$G"/* "$WH:$WSA/glsl/"
   scp -q $S/rdc_cmp.py "$WH:$WSA/"
-  ws "cd $WSA && f=\$(ls -t rdc/*.rdc | head -1) && HOME=$WSA/home DISPLAY=${CMP_DISPLAY:-:90} RDC_IN=\$f RDC_GLSL=glsl RDC_OUT=cmp RDC_ONLY=${RDC_ONLY:-} \
+  ws "cd $WSA && f=${RDC_FILE:-\$(ls -t rdc/*.rdc | head -1)} && HOME=$WSA/home DISPLAY=${CMP_DISPLAY:-:90} RDC_IN=\$f RDC_GLSL=glsl RDC_OUT=cmp RDC_ONLY=${RDC_ONLY:-} RDC_SPV=${RDC_SPV:-} \
     timeout 7200 $WC/renderdoc/renderdoc_1.46/bin/qrenderdoc --python $WSA/rdc_cmp.py > qrd.log 2>&1; tail -3 cmp/log.txt"
   O=$OUT${RDC_TAG:+-$RDC_TAG}
-  rm -rf "$O" && mkdir -p "$O"
+  # The list phase's files stay; the last replay's results go.
+  mkdir -p "$O" && rm -f "$O"/cmp.json "$O"/log.txt "$O"/*.png
   scp -q -r "$WH:$WSA/cmp/." "$O/"
   ;;
 stop)

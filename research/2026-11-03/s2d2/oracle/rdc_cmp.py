@@ -25,6 +25,9 @@ IN, GL, OUT = os.environ['RDC_IN'], os.environ['RDC_GLSL'], os.environ['RDC_OUT'
 # RDC_ONLY: a comma list of pack indices to compare (default: every shader).
 ONLY = {x for x in os.environ.get('RDC_ONLY', '').split(',') if x}
 LIST = os.environ.get('RDC_LIST') == '1'
+# RDC_SPV=<variant>: replace with <id>.<variant>.<stage>.spv (impellerc's own SPIR-V, rebound to DXVK's
+# bindings) instead of compiling our GLSL; GPU durations of the shader's draws are recorded too.
+SPV = os.environ.get('RDC_SPV')
 # skip.txt beside the script's working directory: ids an earlier check already proves.
 DONE = set(open('skip.txt').read().split()) if os.path.exists('skip.txt') else set()
 os.makedirs(OUT, exist_ok=True)
@@ -70,10 +73,14 @@ GLSL_FORMATS = {'R32_UINT': 'r32ui', 'R32_SINT': 'r32i', 'R32_FLOAT': 'r32f', 'R
                 'R8G8B8A8_UNORM': 'rgba8', 'R32G32_FLOAT': 'rg32f', 'R32G32_UINT': 'rg32ui', 'R16G16_FLOAT': 'rg16f'}
 
 
-def rebind(src, samplers, binds, push, uav_formats=None):
-    """Our GLSL with Impeller's declarations replaced by the DXVK module's descriptors."""
+def rebind(src, samplers, binds, push, uav_formats=None, for_impellerc=False):
+    """Our GLSL with Impeller's declarations replaced by the DXVK module's descriptors.
+
+    for_impellerc: the GLSL goes through impellerc (which defines its target and needs attributes at
+    0..n-1); the SPIR-V is rebound after (spv_variants.py)."""
     # Our attributes are numbered 0..n-1 (impellerc); DXVK's sit at their registers.
-    src = re.sub(r'layout\(location = \d+\) in (\w+) vsi(\d+);', r'layout(location = \2) in \1 vsi\2;', src)
+    if not for_impellerc:
+        src = re.sub(r'layout\(location = \d+\) in (\w+) vsi(\d+);', r'layout(location = \2) in \1 vsi\2;', src)
     out = []
     words = max([o // 4 + 1 for o, _ in push] or [1])
     out_head = ['#extension GL_EXT_nonuniform_qualifier : require',
@@ -126,9 +133,10 @@ def rebind(src, samplers, binds, push, uav_formats=None):
             # backend sees the GLSL.
             if samplers and 'sampler_heap' in binds:
                 out.insert(len(out), out_head[0])
-                out.append('#define IMPELLER_TARGET_VULKAN 1')
+                if not for_impellerc:
+                    out.append('#define IMPELLER_TARGET_VULKAN 1')
                 out += out_head[1:]
-            else:
+            elif not for_impellerc:
                 out.append('#define IMPELLER_TARGET_VULKAN 1')
     return '\n'.join(out)
 
@@ -353,6 +361,15 @@ def main():
     walk(ctl.GetRootActions())
     if LIST:
         json.dump({'samplers': sampler_states, 'calls': calls}, open(OUT + '/samplers.json', 'w'), indent=1)
+        # Each module's descriptor bindings and push-constant sampler members, for SPIR-V built
+        # elsewhere (impellerc) to be rebound to.
+        uavs = {}
+        for (st, sid), ds in draws.items():
+            if st == 'comp':
+                uavs[info[sid][2]] = {nm: GLSL_FORMATS[fmt] for _, outs in ds for _, _, _, nm, fmt in outs
+                                      if nm and fmt in GLSL_FORMATS}
+        json.dump({info[sid][2]: {'binds': info[sid][0], 'push': info[sid][1], 'uavFormats': uavs.get(info[sid][2], {})}
+                   for (_, sid) in draws if info[sid][2]}, open(OUT + '/binds.json', 'w'))
         names = sorted({info[sid][2] or '' for (_, sid) in draws})
         open(OUT + '/list.txt', 'w').write('\n'.join(n for n in names if n) + '\n')
         say('listed', len(names))
@@ -370,7 +387,8 @@ def main():
             rec['skip'] = 'proven by an earlier check'
             continue
         path = '%s/%s.%s' % (GL, idx, st)
-        if idx is None or not os.path.exists(path):
+        spv_path = '%s/%s.%s.%s.spv' % (GL, idx, SPV, st) if SPV else None
+        if idx is None or not os.path.exists(spv_path or path):
             rec['skip'] = 'no translation'
             continue
         src = open(path).read()
@@ -384,8 +402,12 @@ def main():
                         uav_formats[nm] = GLSL_FORMATS[fmt]
         glsl = rebind(src, samplers, binds, push, uav_formats)
         open('%s/%s.replay.%s' % (OUT, idx, st), 'w').write(glsl)
-        new, err = ctl.BuildTargetShader('main', rd.ShaderEncoding.GLSL, glsl.encode(), rd.ShaderCompileFlags(),
-                                         STAGES[st])
+        if spv_path:
+            new, err = ctl.BuildTargetShader('main', rd.ShaderEncoding.SPIRV, open(spv_path, 'rb').read(),
+                                             rd.ShaderCompileFlags(), STAGES[st])
+        else:
+            new, err = ctl.BuildTargetShader('main', rd.ShaderEncoding.GLSL, glsl.encode(), rd.ShaderCompileFlags(),
+                                             STAGES[st])
         if int(new) == 0:
             rec['skip'] = 'build failed: ' + err[:2000]
             say(idx, st, 'build failed', err[:2000])
@@ -446,6 +468,21 @@ def main():
                 c.update({'format': t.format.Name(), 'size': [t.width, t.height], 'mip': m, 'slice': sl,
                           'sample': smp, 'draws': len(eids)})
                 rec['targets'].append(c)
+        if SPV:
+            # GPU time of this shader's draws: the exe's, then ours (RenderDoc's EventGPUDuration).
+            eids = {e for e, _ in ds}
+            def gpu_ms():
+                # The least of five replays: one is as noisy as the clocks.
+                try:
+                    return min(sum(r.value.d for r in ctl.FetchCounters([rd.GPUCounter.EventGPUDuration])
+                                   if r.eventId in eids) for _ in range(5)) * 1000.0
+                except Exception as e:
+                    say('counters', repr(e))
+                    return None
+            rec['gpuMsExe'] = gpu_ms()
+            ctl.ReplaceResource(sid, new)
+            rec['gpuMsOurs'] = gpu_ms()
+            ctl.RemoveReplacement(sid)
         ctl.FreeTargetResource(new)
         if int(cid) != 0:
             ctl.FreeTargetResource(cid)
