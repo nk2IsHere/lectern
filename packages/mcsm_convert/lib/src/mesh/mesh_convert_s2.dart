@@ -13,11 +13,16 @@ import 'mesh_convert.dart';
 /// attribute, one primitive per default batch, the shadow batches as index
 /// accessors in the mesh extras, and each material's properties in its
 /// extras.
+///
+/// [blendMode] gives a material's `Material - Blend Mode` through its prop
+/// chain (the parents are other files); without it every material stays
+/// glTF's default, opaque.
 Uint8List convertMeshS2(
   MeshS2 mesh, {
   SkeletonInfo? skeleton,
   TextureBinding? Function(int textureCrc)? textures,
   SymbolNames? names,
+  int? Function(MetaPropertySet material)? blendMode,
 }) {
   final b = GltfBuilder();
   final added = addMeshS2(
@@ -26,6 +31,7 @@ Uint8List convertMeshS2(
     skeleton: skeleton,
     textures: textures,
     names: names,
+    blendMode: blendMode,
   );
   if (added.mesh == null) {
     // glTF meshes need >= 1 primitive: an empty source mesh becomes a named empty node.
@@ -55,6 +61,7 @@ Uint8List convertMeshS2(
   SkeletonInfo? skeleton,
   TextureBinding? Function(int textureCrc)? textures,
   SymbolNames? names,
+  int? Function(MetaPropertySet material)? blendMode,
 }) {
   final defaults = [
     for (final x in mesh.batches)
@@ -165,6 +172,7 @@ Uint8List convertMeshS2(
           (g) => g.entries.any((e) => e.$1 == key && e.$2 == true),
         ) ??
         false;
+    final mode = props == null ? null : blendMode?.call(props);
     return b.addMaterial({
       'name': '${mesh.name}#m$i',
       'pbrMetallicRoughness': {
@@ -177,6 +185,17 @@ Uint8List convertMeshS2(
             'index': textureIndex(diffuse),
             if (uvSets['uv0'] != 0) 'texCoord': uvSets['uv0'],
           },
+      },
+      // The same BlendMode enum as S1's sets, mapped as S1's are
+      // (formats/telltale/visual/materials.md "Blend states"): alpha-test
+      // modes cut, the blending ones blend (glTF has no additive mode).
+      if (mode != null) ...{
+        'alphaMode': switch (mode) {
+          <= 0 => 'OPAQUE',
+          2 || 3 || 4 => 'MASK',
+          _ => 'BLEND',
+        },
+        if (mode >= 2 && mode <= 4) 'alphaCutoff': 0.5,
       },
       'doubleSided': flag(materialDoubleSidedKey),
       'extras': {

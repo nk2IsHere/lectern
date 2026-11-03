@@ -5,6 +5,15 @@ bool _isS2Mesh(MetaFile f) =>
     (f.root as MetaObject).extra.containsKey('meshData');
 
 extension _SliceRigs on SliceRun {
+  /// An S2 material's `Material - Blend Mode` through its prop chain (its
+  /// parents are the material props), for the GLB's alpha mode.
+  int? _blendMode(MetaPropertySet material) =>
+      switch (chain.lookup(material, 'Material - Blend Mode')?.value) {
+        final MetaObject e => e['mVal'] as int?,
+        final int v => v,
+        _ => null,
+      };
+
   void _skeletons() {
     // Skeletons.
     for (final s in (g.files['skl'] ?? const <String>{}).toList()..sort()) {
@@ -84,6 +93,7 @@ extension _SliceRigs on SliceRun {
                 ],
                 name: key,
                 textures: bind,
+                blendMode: _blendMode,
                 names: CompositeSymbolNames([
                   syms,
                   for (final (_, f) in files)
@@ -124,6 +134,7 @@ extension _SliceRigs on SliceRun {
                 MeshS2.fromMeta(f),
                 textures: bind,
                 names: fileSymbolNames(f, syms),
+                blendMode: _blendMode,
               )
             : convertMeshS1(MeshS1.fromMeta(f), textures: bind, names: syms);
         checkGlb(glb);

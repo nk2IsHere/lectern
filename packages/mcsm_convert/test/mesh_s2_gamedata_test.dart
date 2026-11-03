@@ -66,4 +66,23 @@ void main() {
     },
     skip: skip,
   );
+
+  test('a material\'s blend mode picks its glTF alpha mode, S1\'s mapping', () {
+    // The treasure room's armour-stand glow: an alpha-blended material
+    // (material_environment_alpha.prop's Material - Blend Mode 1).
+    final m = MeshS2.fromMeta(
+      load('obj_glowArmorStandOrderHallTreasureRoom201.d3dmesh'),
+    );
+    String? alphaMode(int? Function(MetaPropertySet)? mode) {
+      final p = readGlb(convertMeshS2(m, names: names, blendMode: mode));
+      return ((p.json['materials'] as List).first as Map)['alphaMode']
+          as String?;
+    }
+
+    expect(alphaMode(null), isNull);
+    expect(alphaMode((_) => 0), 'OPAQUE');
+    expect(alphaMode((_) => 1), 'BLEND');
+    expect(alphaMode((_) => 3), 'MASK');
+    expect(alphaMode((_) => 8), 'BLEND');
+  }, skip: skip);
 }

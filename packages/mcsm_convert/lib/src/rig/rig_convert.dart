@@ -56,6 +56,7 @@ Uint8List convertRigS2(
   required String name,
   TextureBinding? Function(int textureCrc)? textures,
   SymbolNames? names,
+  int? Function(MetaPropertySet material)? blendMode,
 }) => _convertRig(skeleton, name, [
   for (final m in meshes)
     (
@@ -66,6 +67,7 @@ Uint8List convertRigS2(
         m.mesh,
         skeleton: skeleton,
         textures: textures,
+        blendMode: blendMode,
         names: names,
       ),
     ),
