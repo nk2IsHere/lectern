@@ -95,6 +95,12 @@ Future<void> waitUntil(
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+  // Frames run in the zone that first scheduled one: a platform message at
+  // startup (this suite's zone) or the first test's pump (that test's).
+  // Bound here, the sim is always stepped from a zone other than the
+  // test's, whatever the startup order.
+  // ignore: invalid_use_of_protected_member
+  binding.ensureFrameCallbacksRegistered();
   if (!gpuAvailable()) {
     test('needs a GPU', () => markTestSkipped('no Impeller GPU context'));
     return;
@@ -260,6 +266,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(s.runtime.time, stopped);
     expect(find.byType(DebugPanel), findsOneWidget);
+    // The dead session closes from the test's zone, as flutter_test's
+    // teardown may close it (its warm-up frame unmounts the app there).
+    await s.close().timeout(const Duration(seconds: 10));
 
     // ignore: avoid_print
     print('run dir: ${Directory(dump).parent.parent.path}');
