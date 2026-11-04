@@ -22,6 +22,13 @@ What is in flight right now is in [state.md](state.md).
 - S2a code that touches shipped packages waits for the restructure's code phases.
 - See [docs/areas/s2.md](../areas/s2.md).
 
+## One set of shaders for both seasons
+
+- S2 ships its effects as precompiled permutations (186 effects × static and dynamic feature bits, plus 486 node-compiled material CRCs; 68,865 distinct programs), so a translated slice's shader count grows with every combination it draws.
+- Fold them back: each effect written once as a shader with its features as flags (compile-time defines for the combinations a slice uses, or uniform branches where measured cheap), proven against the translated permutations by differential tests on random and captured inputs; materials generated from their node graphs if T3MaterialData carries enough of them.
+- S1's hand-ported .fmat shaders become the S1 effect set of the same framework, so both seasons share one look pipeline and the shader count is bounded by effects and materials, not combinations.
+- First step (owner, 2026-11-04: after the pause): measure, for the treasure room's and Rival Town's effects, how many distinct programs remain per effect once register names are normalised, and whether the material CRCs can be regenerated from T3MaterialData; then a design spec.
+
 ## 60 fps on the reference Mac
 
 - Every scene of every sliced episode holds frame time ≤ 16.7 ms at p99 and max (not p50) on the reference M2 Pro, measured per scene on a quiet machine with the scene benchmark.
