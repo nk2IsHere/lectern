@@ -40,6 +40,12 @@ CI is paused, so the local gate on macOS is the only automatic check.
 - `idlePins` lives only in a run's start, not in snapshots: replay from the boot (`--snapshots=off`) when the target is before the pin's chore.
 - `--fixed-idles` instead starts every idle at 0 at speed 1 on both sides (the S2g references, where the oracle run starts from the title).
 
+### Drive scripts
+
+- A comparison run past a free walk drives it with the game's own Lua: `debug_run.dart --drive=<file>` takes `[{"at": <Lua expression>, "do": <Lua code>}, …]`, tests the next step's condition after each frame and runs its code when it holds (`input/drive_script.dart`), and keeps the list in the route's start (`drive`), so replays take it too; never in normal play.
+- The exe takes the same file as harness `every` code (`research/2026-11-04/s2g1/drive_lua.py`, `DRIVE=<file>` to `run_newgame.sh`); steps quote with `"` only, and `H` (the harness table) is nil in the session, so `if H then H.emit(t) else print(…) end` records on both sides.
+- `--window=<w>x<h>` and `--cursor=<x>,<y>` give the run the oracle's window and pointer (1280x720, 0.5,0.5), which the reticle's screen-space selection reads.
+
 ### The regression corpus
 
 - `corpus.dart` replays 32 runs and diffs them frame by frame against `main`'s baseline: new games per episode and choice set (`ep101-A` … `ep108-B`, episode_probe routes recorded with `--record`), scripted routes and play-test routes with their stores; data lives in `$MCSM_DATA/corpus/`.
