@@ -2,7 +2,8 @@ import 'dart:typed_data';
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
-import '../light_env.dart';
+import '../camera_buffer.dart';
+import '../matrix_s2.dart';
 import 'frame_builder.dart';
 import 'frame_source.dart';
 import 'mesh_draws.dart';
@@ -33,11 +34,7 @@ final _scenes = Expando<S2ShadowSceneBounds>('s2 shadow scene');
 S2ShadowSceneBounds s2ShadowScene(S2Frame f) => _scenes[f] ??= _build(f);
 
 S2ShadowSceneBounds _build(S2Frame f) {
-  final planes = s2FrustumPlanes(
-    Float32List.sublistView(f.camera, 0, 64).toList(),
-  );
-  final keys = f.lights.keyDirections;
-  final dir = keys.isEmpty ? const [0.0, -1.0, 0.0] : keys.first;
+  final rect = _viewRect(f);
   final lo = [double.infinity, double.infinity, double.infinity];
   final hi = [-double.infinity, -double.infinity, -double.infinity];
   for (final a in f.source.agents) {
@@ -68,12 +65,36 @@ S2ShadowSceneBounds _build(S2Frame f) {
   }
   final groups = <String, List<S2MeshDraw>>{};
   final reach = <String, bool>{};
-  for (final d in s2MeshDraws(f, shadow: true)) {
+  final keyGroups = f.lights.keyLights.isEmpty
+      ? 0xff
+      : f.lights.keyLights.first.groups;
+  // The light environment's object list is the scene's render objects
+  // newest first, the agents' reverse order. [ORACLE2 ep201 Treasure Room
+  // Intro, eids 1624–1650: all fourteen casters in that order]
+  final draws = s2MeshDraws(f, shadow: true);
+  final agentOrder = <String, int>{};
+  for (final (i, a) in f.source.agents.indexed) {
+    agentOrder[a.name] = i;
+  }
+  final ordered = [for (final (i, d) in draws.indexed) (i, d)]
+    ..sort((x, y) {
+      final byAgent = agentOrder[y.$2.agent.name]!.compareTo(
+        agentOrder[x.$2.agent.name]!,
+      );
+      return byAgent != 0 ? byAgent : x.$1.compareTo(y.$1);
+    });
+  for (final (_, d) in ordered) {
     if (!_castsKeyShadow(d.agent)) continue;
+    // A caster's group must be one the key light lights (Groups).
+    // [EXE2 0x1407d8ab0: record +0x18 against the light's +0xa4]
+    if ((1 << d.group) & keyGroups == 0) continue;
     final box = d.mesh.boundingBox;
     if (box == null) continue;
     final key = '${d.agent.name}\u0000${d.stem}';
-    if (!(reach[key] ??= _reachesView(d.agent.world, box, planes, dir))) {
+    if (!(reach[key] ??= _overlaps(
+      _boxRect(d.agent.world, box, rect.$1),
+      rect.$2,
+    ))) {
       continue;
     }
     (groups[key] ??= []).add(d);
@@ -93,51 +114,67 @@ List<double> _toWorld(Float32List w, List<double> p) => [
     ),
 ];
 
-/// Whether a mesh's world box (its corners through [w]) can shadow the
-/// view: some point of it, moved along the light's direction [dir], lies
-/// inside the six [planes] (per plane the box's farthest corner, so the
-/// test errs toward casting). The oracle's frame draws 11 of its 14 casters
-/// by this rule; it leaves out three small ones the exe keeps and keeps
-/// three it leaves out (formats/s2/lighting.md "The key light's
-/// cascades"). [ORACLE2 ep201 Treasure Room Intro, eids 1624–1650] [INF]
-bool _reachesView(
-  Float32List w,
-  List<double> box,
-  List<double> planes,
-  List<double> dir,
-) {
-  final far = List<double>.filled(6, -double.infinity);
-  for (var k = 0; k < 8; k++) {
-    final c = _toWorld(w, [
-      box[(k & 1) * 3],
-      box[1 + ((k >> 1) & 1) * 3],
-      box[2 + ((k >> 2) & 1) * 3],
-    ]);
-    for (var p = 0; p < 6; p++) {
-      final d =
-          planes[p * 4] * c[0] +
-          planes[p * 4 + 1] * c[1] +
-          planes[p * 4 + 2] * c[2] +
-          planes[p * 4 + 3];
-      if (d > far[p]) far[p] = d;
+/// The oracle's frame draws exactly its fourteen casters, in its order, by
+/// this test with the group and order rules above.
+/// [ORACLE2 ep201 Treasure Room Intro, eids 1624–1650, pass 46]
+/// The key light's view rotation and the light-space x, y rectangle of the
+/// camera's frustum from its near to its far plane: the cascade camera's
+/// sides, which the exe fits around the view before culling the casters
+/// by their boxes (its depth reaches the whole scene box). [EXE2 0x1407d8ab0,
+/// 0x1407dbf80, 0x14037d930]
+(List<double>, List<double>) _viewRect(S2Frame f) {
+  final light = f.lights.keyLights.isEmpty ? null : f.lights.keyLights.first;
+  final rot = s2ViewMatrix(light?.rotation ?? const [0, 0, 0, 1], const [
+    0,
+    0,
+    0,
+  ]);
+  final cam = f.view;
+  final inv = s2MatrixInverse(s2ViewMatrix(cam.rotation, cam.position));
+  final ty = ucrt.tanf(_f(_f(cam.fovY) * 0.5)), tx = ty * cam.aspect;
+  final corners = <List<double>>[];
+  for (final d in [cam.near, cam.far]) {
+    for (final (sx, sy) in const [(-1, -1), (1, -1), (-1, 1), (1, 1)]) {
+      final v = [sx * tx * d, sy * ty * d, -d];
+      corners.add([
+        for (var j = 0; j < 3; j++)
+          v[0] * inv[j] + v[1] * inv[4 + j] + v[2] * inv[8 + j] + inv[12 + j],
+      ]);
     }
   }
-  var lo = 0.0, hi = double.infinity;
-  for (var p = 0; p < 6; p++) {
-    final k =
-        planes[p * 4] * dir[0] +
-        planes[p * 4 + 1] * dir[1] +
-        planes[p * 4 + 2] * dir[2];
-    if (k > 1e-6) {
-      if (far[p] < 0 && -far[p] / k > lo) lo = -far[p] / k;
-    } else if (k < -1e-6) {
-      if (far[p] / -k < hi) hi = far[p] / -k;
-    } else if (far[p] < 0) {
-      return false;
-    }
-  }
-  return lo <= hi;
+  return (rot, _rect(corners, rot));
 }
+
+/// x0, y0, x1, y1 of [points] through rotation [rot] (row vectors).
+List<double> _rect(List<List<double>> points, List<double> rot) {
+  final r = [
+    double.infinity,
+    double.infinity,
+    -double.infinity,
+    -double.infinity,
+  ];
+  for (final p in points) {
+    for (var k = 0; k < 2; k++) {
+      final v = p[0] * rot[k] + p[1] * rot[4 + k] + p[2] * rot[8 + k];
+      if (v < r[k]) r[k] = v;
+      if (v > r[k + 2]) r[k + 2] = v;
+    }
+  }
+  return r;
+}
+
+List<double> _boxRect(Float32List w, List<double> box, List<double> rot) =>
+    _rect([
+      for (var k = 0; k < 8; k++)
+        _toWorld(w, [
+          box[(k & 1) * 3],
+          box[1 + ((k >> 1) & 1) * 3],
+          box[2 + ((k >> 2) & 1) * 3],
+        ]),
+    ], rot);
+
+bool _overlaps(List<double> a, List<double> b) =>
+    a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
 
 /// Whether an agent's meshes cast the environment lights' shadows: `Render
 /// EnvLight Shadow Cast Enable` not off and no cinematic light rig (rigged agents take their shadows from the rig's
