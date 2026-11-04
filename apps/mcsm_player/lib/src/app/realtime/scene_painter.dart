@@ -10,8 +10,13 @@ class _ScenePainter extends CustomPainter {
     this.afterRender,
     this.onTiming,
     this.onRendered,
+    this.s2Paint,
     required this.viewportOf,
   });
+
+  /// S2's renderer's picture in the viewport, drawn instead of [scene]'s
+  /// render (null for S1; false until its first frame is done).
+  final bool Function(Canvas canvas, Rect viewport)? s2Paint;
   final Scene scene;
 
   /// The game's screen in a window of the given size (screenRect).
@@ -72,6 +77,13 @@ class _ScenePainter extends CustomPainter {
     // frame draws nothing, so it runs no shadow maps either: they would be
     // wasted, and would upload joints and shadow rows under frames still in
     // flight.
+    if (s2Paint case final p?) {
+      p(canvas, vp);
+      lap('paint.s2');
+      afterRender?.call(canvas, vp);
+      lap('paint.overlay');
+      return;
+    }
     final held = sceneHoldsFrame(scene, vp);
     if (!held) beforeRender?.call(camera: c, viewport: vp.size);
     lap('paint.shadows');

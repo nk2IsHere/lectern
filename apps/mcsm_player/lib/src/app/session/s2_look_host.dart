@@ -1,0 +1,103 @@
+import 'dart:ui' as ui;
+
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_look_scene/mcsm_look_scene.dart';
+
+/// S2's renderer in the player: each applied frame, S2's frame plan built
+/// from the replica (the frame source the checks compare with the oracle)
+/// and run on this GPU; the painter shows the last finished frame's back
+/// buffer. The S1 host keeps the scene's UI, particles and texts.
+class S2LookHost {
+  S2LookHost._(this.view, this.builder, this.runner, this._log)
+    : source = S2RuntimeFrameSource(
+        view.runtime,
+        cameraView: () => view.shownCamera,
+      );
+
+  /// The S2 renderer for [slice] when it is an S2 slice with shaders.
+  static S2LookHost? open(
+    GameView view,
+    String slice, {
+    required void Function(String) log,
+    S2RenderPrefs prefs = const S2RenderPrefs(),
+  }) {
+    final index = S2ShaderIndex.load(slice);
+    if (index == null) return null;
+    final runner = S2FrameRunner(S2Assets(slice, index))..warn = log;
+    return S2LookHost._(view, S2FrameBuilder(index, prefs: prefs), runner, log);
+  }
+
+  final GameView view;
+  final S2FrameBuilder builder;
+  final S2FrameRunner runner;
+  final S2RuntimeFrameSource source;
+  final void Function(String) _log;
+
+  bool _inFlight = false;
+  int skipped = 0;
+  ui.Image? _image;
+  Object? _shown;
+  final _warned = <String>{};
+
+  /// Builds and submits this frame's plan ([dt]: the frame's game step). A
+  /// frame still on the GPU is not overtaken: this one is skipped.
+  void frame(double dt) {
+    if (_inFlight) {
+      skipped++;
+      return;
+    }
+    source
+      ..scene = view.bottomScene
+      ..step = dt;
+    final S2FramePlan? plan;
+    try {
+      plan = builder.build(source);
+    } catch (e, st) {
+      _once('s2 frame build failed: $e\n$st');
+      return;
+    }
+    for (final w in builder.warnings) {
+      _once('s2: $w');
+    }
+    if (plan == null) return;
+    _inFlight = true;
+    runner
+        .run(plan, present: S2Targets.backbuffer)
+        .then(
+          (_) => _inFlight = false,
+          onError: (Object e, StackTrace st) {
+            _inFlight = false;
+            _once('s2 frame failed on the GPU: $e\n$st');
+          },
+        );
+  }
+
+  void _once(String m) {
+    if (_warned.add(m)) _log(m);
+  }
+
+  /// Draws the last finished frame into [viewport]; false before the first.
+  bool paint(ui.Canvas canvas, ui.Rect viewport) {
+    final t = runner.presented;
+    if (t == null) return false;
+    if (!identical(t, _shown)) {
+      _image?.dispose();
+      _image = t.asImage();
+      _shown = t;
+    }
+    final img = _image!;
+    canvas.drawImageRect(
+      img,
+      ui.Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+      viewport,
+      ui.Paint()..filterQuality = ui.FilterQuality.low,
+    );
+    return true;
+  }
+
+  void dispose() {
+    _image?.dispose();
+    _image = null;
+  }
+}

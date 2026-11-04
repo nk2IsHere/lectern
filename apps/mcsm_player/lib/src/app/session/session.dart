@@ -27,6 +27,7 @@ import '../../sim/sim_host.dart';
 import '../debug/fast_forward.dart';
 import '../debug/profiler.dart' show UiWork;
 import '../launch/args.dart';
+import 's2_look_host.dart';
 import 'scene_host.dart';
 import 'scene_hosts.dart';
 
@@ -431,6 +432,10 @@ class Session {
     // A single-scene slice's host is built now, before the first tick, as
     // the scene always was; an episode's hosts follow the game's scenes.
     if (!s.episode) await s.syncHosts();
+    // S2's slices draw with S2's own renderer (the exe's passes).
+    if (view.slice.season == 's2') {
+      s.s2 = S2LookHost.open(view, a.slice, log: log);
+    }
     s.debugCamera = switch (a.camera) {
       null => null,
       final c => PerspectiveCamera(
@@ -473,6 +478,10 @@ class Session {
   }
 
   final Runtime runtime;
+
+  /// S2's renderer, for an S2 slice: it draws the shown 3D scene instead
+  /// of the S1 host's look.
+  S2LookHost? s2;
 
   /// A game session runs until `--until`, the window closes, or the game
   /// opens a scene the slice lacks (its end).
@@ -712,6 +721,7 @@ class Session {
     // A RenderDelay hold starts (the light composer's RenderDelay(4) after a
     // camera switch is CameraCutDetector.lua's, run by the game).
     if (!view.rendered && presenting) rt.log.add(rt.time, 'held', const {});
+    if (s2 case final s? when shown && drawScene) s.frame(_dt);
     onTiming?.call('look', sw.elapsedMicroseconds / 1000);
     sw.reset();
     if (uiAssets || _over3d.isNotEmpty) _applyUi();

@@ -163,8 +163,18 @@ class S2FrameRunner {
     ],
   );
 
-  /// Records [plan] and submits it; completes when the GPU is done.
-  Future<bool> run(S2FramePlan plan) async {
+  /// The presentation copies [run] made of its `present` target, in turn,
+  /// so a picture on screen is never the one the next frame draws into.
+  final _presented = <gpu.Texture>[];
+  int _presentTurn = 0;
+
+  /// The last finished frame's copy of its `present` target.
+  gpu.Texture? presented;
+
+  /// Records [plan] and submits it; completes when the GPU is done. With
+  /// [present], the frame ends by copying that target into the next of
+  /// three presentation textures, [presented] once the GPU is done.
+  Future<bool> run(S2FramePlan plan, {String? present}) async {
     await assets.loadShaders(shadersOf(plan));
     _ensureTargets(plan);
     _ensureBuffers(plan);
@@ -180,9 +190,45 @@ class S2FrameRunner {
           _dispatch(cb, c, host);
       }
     }
+    gpu.Texture? copy;
+    final t = present == null ? null : targets[present];
+    if (t != null) {
+      copy = _presentCopy(t);
+      cb.copyTextureToTexture(
+        gpu.TextureRegion(t),
+        gpu.TextureDestinationRegion(copy),
+      );
+    }
     final done = Completer<bool>();
-    cb.submit(completionCallback: done.complete);
+    cb.submit(
+      completionCallback: (ok) {
+        if (ok && copy != null) presented = copy;
+        done.complete(ok);
+      },
+    );
     return done.future;
+  }
+
+  gpu.Texture _presentCopy(gpu.Texture t) {
+    final k = _presentTurn++ % 3;
+    if (k < _presented.length) {
+      final had = _presented[k];
+      if (had.width == t.width && had.height == t.height) return had;
+    }
+    final copy = gpu.gpuContext.createTexture(
+      gpu.StorageMode.devicePrivate,
+      t.width,
+      t.height,
+      format: t.format,
+      enableRenderTargetUsage: true,
+      enableShaderReadUsage: true,
+    );
+    if (k < _presented.length) {
+      _presented[k] = copy;
+    } else {
+      _presented.add(copy);
+    }
+    return copy;
   }
 
   void _render(gpu.CommandBuffer cb, S2RenderPassPlan r, gpu.HostBuffer host) {

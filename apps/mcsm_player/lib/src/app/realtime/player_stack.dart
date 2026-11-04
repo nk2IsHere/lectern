@@ -31,6 +31,7 @@ extension _PlayerStack on _PlayerAppState {
                     beforeRender: s.beforeRender,
                     onSize: s.setScreen,
                     afterRender: s.drawOverlay,
+                    s2Paint: s.s2?.paint,
                     viewportOf: _screen,
                     onTiming: _section,
                     onRendered: (scene, paced) {
