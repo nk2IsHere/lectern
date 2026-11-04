@@ -123,6 +123,7 @@ class Text2Params {
     String text,
     TextFont font, {
     (double, double)? Function(String texture)? imageSize,
+    bool s2 = false,
   }) => layoutText(
     text,
     font,
@@ -132,6 +133,7 @@ class Text2Params {
     vAlign: vAlign,
     maxLines: maxLines,
     imageSize: imageSize,
+    s2: s2,
   );
 
   /// `TextGetExtents` (formats/telltale/engine-api/frame.md): the laid-out

@@ -1,13 +1,13 @@
 import 'dart:typed_data';
 
 import '../camera_buffer.dart';
-import '../draw_buffers.dart';
 import '../frame_plan.dart';
 import '../simple_buffers.dart';
 import 'frame_builder.dart';
 import 'frame_source.dart';
 import 'frame_targets.dart';
 import 'mesh_resources.dart';
+import 'ui_text.dart' show s2SimpleObject;
 
 // The cursor: after FinalResolve, in its pass, Minecraft2.exe draws the
 // cursor texture as a SceneSimple_Texture quad over the back buffer through
@@ -91,11 +91,7 @@ void s2AddCursor(S2Frame f) {
   );
   final blocks = {
     'BufferCamera': camera.bytes,
-    'BufferObject': s2BufferObject(
-      f.index.members[3]!,
-      world,
-      S2ObjectInputs.fromKeys((_) => null),
-    ),
+    'BufferObject': s2SimpleObject(f.index.members[3]!, world),
     'BufferSimple': buildS2BufferSimple(
       S2SimpleParams(color: cursor.color),
       f.index.members[11]!,

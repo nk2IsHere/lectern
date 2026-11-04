@@ -223,6 +223,7 @@ TextLayout layoutText(
   int maxLines = 0,
   int page = 0,
   (double, double)? Function(String texture)? imageSize,
+  bool s2 = false,
 }) {
   final units = _markup(text, style);
   // An image element: width = texture width × Image Scale.
@@ -375,20 +376,27 @@ TextLayout layoutText(
     }
     metrics.add((
       width: w,
-      h: (above - below) * leading,
+      // S2 spaces lines by Leading but keeps a line's own height: its
+      // single-line texts sit as with Leading 1. [ORACLE2 ep201 Treasure
+      // Room Intro, first choice: the dialog buttons, Leading 0.9] [INF
+      // several lines]
+      h: (above - below) * (s2 && metrics.isEmpty ? 1 : leading),
       base: below.abs(),
       d: d,
     ));
   }
   var pageH = 0.0;
   for (final m in metrics) {
-    // The page applies Leading a second time (an exe quirk).
-    pageH += m.h * leading;
+    // The page applies Leading a second time (an exe quirk; GameApp.exe's).
+    pageH += s2 ? m.h : m.h * leading;
   }
 
   // Placement and the quads.
   final main = <TextQuad>[], shadows = <TextQuad>[];
-  final hu = 0.5 / font.pageWidth, hv = 0.5 / font.pageHeight;
+  // GameApp.exe's D3D9 half-texel offset; Minecraft2.exe's D3D11 has none.
+  // [ORACLE2 ep201 first choice: the dialog buttons' UVs]
+  final hu = s2 ? 0.0 : 0.5 / font.pageWidth;
+  final hv = s2 ? 0.0 : 0.5 / font.pageHeight;
   var y = vAlign == 2
       ? pageH * 0.5
       : vAlign == 3

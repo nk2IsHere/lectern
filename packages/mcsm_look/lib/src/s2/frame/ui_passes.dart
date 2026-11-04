@@ -123,18 +123,7 @@ void _draws(S2Frame u, int k, String target) {
   var order = 0;
   for (final d in s2MeshDraws(u)) {
     if (!s2MeshDrawInView(d, planes)) continue;
-    final draw = s2MeshDrawPlan(
-      u,
-      d,
-      passType: 0,
-      textures: {
-        // No linear depth in a UI view: the engine's black texel.
-        'Sampler_sAlphaMeshLinearDepth': (
-          S2ConstantTexture('R8G8B8A8_UNORM', Uint8List(4)),
-          null,
-        ),
-      },
-    );
+    final draw = s2MeshDrawPlan(u, d, passType: 0);
     if (draw == null) continue;
     final (key, _) = s2MeshBlendedKey(u, d);
     items.add((

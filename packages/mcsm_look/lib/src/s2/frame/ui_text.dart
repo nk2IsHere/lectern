@@ -9,7 +9,6 @@ import '../../text/text2_params.dart';
 import '../../text/text_layout.dart';
 import '../camera_buffer.dart';
 import '../constant_block.dart';
-import '../draw_buffers.dart';
 import '../frame_plan.dart';
 import '../simple_buffers.dart';
 import 'frame_builder.dart';
@@ -87,18 +86,21 @@ S2UiTextDraws? s2UiTextDraws(S2Frame u, S2SceneAgent a) {
   }
   // Lua strings are bytes: the dialog text is UTF-8.
   final decoded = utf8.decode(latin1.encode(text), allowMalformed: true);
-  final layout = p.layout(decoded, font);
+  // Drawn while its colour's alpha (times Text Alpha Multiply) shows or it
+  // has a background, as Text2's draw does (formats/telltale/visual/
+  // text.md "Draw state").
+  final alpha = p.style.color.w * s2Float(a.keys, 'Text Alpha Multiply', 1);
+  if (!p.background && alpha < 1e-6) return null;
+  final layout = p.layout(decoded, font, s2: true);
   if (layout.quads.isEmpty) return null;
   final camera = _placement(u, a, p);
   if (camera == null) return null;
   final (world, cam, depth) = camera;
-  final object = s2BufferObject(
-    u.index.members[3]!,
-    world,
-    S2ObjectInputs.fromKeys(a.keys),
-  );
+  final object = s2SimpleObject(u.index.members[3]!, world);
+  // Text Alpha Multiply in the colour's alpha. [INF: the capture's texts
+  // all have 1]
   final simple = buildS2BufferSimple(
-    const S2SimpleParams(color: [1, 1, 1, 1]),
+    S2SimpleParams(color: [1, 1, 1, s2Float(a.keys, 'Text Alpha Multiply', 1)]),
     u.index.members[11]!,
   ).bytes;
   final blocks = {
@@ -241,7 +243,9 @@ Uint8List _screenCamera(S2Frame u, double w, double h) {
     S2CameraView(
       rotation: const [0, 0, 0, 1],
       position: const [0, 0, 0],
-      fovY: math.pi / 240,
+      // Minus one game unit: the capture's screen camera has negative
+      // field-of-view tangents and a positive filter size.
+      fovY: -math.pi / 240,
       near: -1,
       far: -1,
       aspect: b.width / b.height,
@@ -346,4 +350,25 @@ S2DrawPlan? _draw(
     vertexResources: res(pass.vertex!),
     pixelResources: pass.pixel == null ? S2Resources() : res(pass.pixel!),
   );
+}
+
+/// BufferObject of a screen draw (a text, the cursor): its world rows, an
+/// identity last world and the members' defaults, which is all the exe's
+/// screen draws write. [ORACLE2 first choice, eids 3327, 3422]
+Uint8List s2SimpleObject(Map<String, S2Member> members, Float32List w) {
+  final b = S2ConstantBlock(members);
+  for (var r = 0; r < 3; r++) {
+    b.set('sWorldMatrix', [w[r], w[4 + r], w[8 + r], w[12 + r]], element: r);
+    b.set('sPrevWorldMatrix', [
+      for (var c = 0; c < 4; c++) c == r ? 1.0 : 0.0,
+    ], element: r);
+  }
+  b
+    ..put('sObjectBrushScaleByVertex', 1)
+    ..put('sObjectReflectionMipCount', 1)
+    ..set('sEnlightenUVTransform', const [1, 1, 0, 0])
+    ..set('sReflectionMatrix0', const [1, 0, 0])
+    ..set('sReflectionMatrix1', const [0, 1, 0, 0])
+    ..set('sReflectionMatrix2', const [0, 0, 1, 0]);
+  return b.bytes;
 }
