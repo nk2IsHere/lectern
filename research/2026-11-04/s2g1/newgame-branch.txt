@@ -28,7 +28,8 @@
 restart
 fmod on=true
 dt 0.033333335
-waitframes 200 300
+wait "H.imap_active('BootTitle')" 600
+waitframes 60 120
 thread 'BootTitle_OnButtonStart()'
 wait "SubProject_GetCurrent() == 'Menu' and rawget(_G, 'Menu_Main_Episodes') ~= nil" 600
 waitframes 90 300

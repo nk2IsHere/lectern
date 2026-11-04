@@ -96,7 +96,12 @@ List<String> compareEventLogs(
       );
       continue;
     }
-    if (x['tag'] != y['tag'] || !_sameData('${x['data']}', y['data'])) {
+    if (x['tag'] != y['tag'] ||
+        !_sameData(
+          '${x['data']}',
+          y['data'],
+          x['tag'] == 'Dialog Choice Time',
+        )) {
       out.add('exe ${x['tag']} ${x['data']} | port ${y['tag']} ${y['data']}');
     }
   }
@@ -124,7 +129,11 @@ List<int> eventLogIdOffsets(
   return (a, b);
 }
 
-bool _sameData(String exe, Object? port) {
+/// A choice's time is a difference of two float total times, whose size
+/// counts the time since the engine started, menus included, which a new
+/// game's session sets: it is the same within the float spacing of a total
+/// time up to 1024 s ([time]).
+bool _sameData(String exe, Object? port, [bool time = false]) {
   final sym = RegExp(r'^symbol: "(\d+)"$').firstMatch(exe);
   if (sym != null) {
     return port is String &&
@@ -133,6 +142,7 @@ bool _sameData(String exe, Object? port) {
   final x = double.tryParse(exe);
   if (x == null || port is! num) return false;
   final y = port.toDouble();
+  if (time && (x - y).abs() <= 1 / 16384) return true;
   return y == x ||
       (x - y).abs() <= 1e-13 * y.abs().clamp(1e-300, double.infinity);
 }
