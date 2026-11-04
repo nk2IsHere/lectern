@@ -19,12 +19,15 @@ import fxpack_s2 as fx  # noqa: E402
 def main():
     s = fx.inflate_zctt(open(sys.argv[1], 'rb').read())
     d = fx.parse(s, fx.ONE_SHADER_KINDS)
+    # Byte-identical shaders sit at several indices (FX_NewDepthOfFieldPrepareHalf's pixel shader
+    # is FX_HBAO_Atlas's); a dump names them all.
     by_hash = {}
     for i, sh in enumerate(d['shaders']):
         b = s[sh['offset']:sh['offset'] + sh['size']]
-        by_hash[hashlib.sha1(b[b.find(b'DXBC'):]).hexdigest()] = i
-    seen = {by_hash.get(hashlib.sha1(open(f, 'rb').read()).hexdigest())
-            for f in glob.glob(sys.argv[2] + '/*.dxbc')}
+        by_hash.setdefault(hashlib.sha1(b[b.find(b'DXBC'):]).hexdigest(), set()).add(i)
+    seen = set()
+    for f in glob.glob(sys.argv[2] + '/*.dxbc'):
+        seen |= by_hash.get(hashlib.sha1(open(f, 'rb').read()).hexdigest(), set())
     keys = sorted({(p['effect'], p['features']) for p in d['programs']
                    if p['materialCrc'] == 0 and p['quality'] == 0 and
                    all(k in seen for ps in p['passes'] for k in ps['shaders'] if k >= 0)})
