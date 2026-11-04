@@ -156,11 +156,7 @@ class S2FrameRunner {
               if (a.register == register)
                 gpu.VertexAttribute(
                   name: a.name,
-                  format: switch (format) {
-                    'R32G32B32A32_FLOAT' => gpu.VertexFormat.float32x4,
-                    'R32G32_FLOAT' => gpu.VertexFormat.float32x2,
-                    _ => gpu.VertexFormat.float32x3,
-                  },
+                  format: s2StreamFormat(format),
                 ),
           ],
         ),

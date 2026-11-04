@@ -156,3 +156,18 @@ S2Blend s2MaskedBlend(S2Blend b) {
       : (b.enabled ? b.alpha : const ['one', 'zero', 'add']);
   return S2Blend(enabled: true, color: colour, alpha: alphaOps, writeMask: 0xf);
 }
+
+/// The vertex format of a buffer-fed input in its DXGI name (the skinned
+/// streams: float3 positions, signed normalized byte normals and tangents).
+gpu.VertexFormat s2StreamFormat(String format) => switch (format) {
+  'R32G32B32A32_FLOAT' => gpu.VertexFormat.float32x4,
+  'R32G32B32_FLOAT' => gpu.VertexFormat.float32x3,
+  'R32G32_FLOAT' => gpu.VertexFormat.float32x2,
+  'R32_FLOAT' => gpu.VertexFormat.float32,
+  'R8G8B8A8_SNORM' => gpu.VertexFormat.snorm8x4,
+  'R8G8B8A8_UNORM' => gpu.VertexFormat.unorm8x4,
+  'R8G8B8A8_UINT' => gpu.VertexFormat.uint8x4,
+  'R16G16_SNORM' => gpu.VertexFormat.snorm16x2,
+  'R16G16B16A16_SNORM' => gpu.VertexFormat.snorm16x4,
+  _ => throw UnsupportedError('S2 stream format $format'),
+};
