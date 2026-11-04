@@ -5,8 +5,10 @@
 #   research/2026-11-03/s2r/oracle/frame.sh xvfb state fetch xvfb-stop clean   (outside the lock)
 # capture: the game with RenderDoc's layer and DXVK's descriptor heap and buffers off (so the
 # capture replays), the debug start "Treasure Room Intro" with Ellie's banner hidden, cs_Enter_1
-# sought to FRAME_T (default 3.5 s), FRAME_LUA run if set, one 1/30 s step captured by the harness
-# and by RenderDoc (F12). state: rdc_state.py over the capture on our own Xvfb. fetch: the results
+# sought to FRAME_T (default 3.5 s), FRAME_STEPS more 1/30 s steps if set (past the chore's end),
+# FRAME_LUA run if set, one 1/30 s step captured by the harness and by RenderDoc (F12);
+# FRAME_PRE_LUA runs before the debug start and FRAME_POST_LUA after the capture, its answer in
+# <out>/post_lua.json (e.g. a print hook installed before the start and read after). state: rdc_state.py over the capture on our own Xvfb. fetch: the results
 # to data/evidence/s2r/oracle/<FRAME_TAG, default a2>.
 set -uo pipefail
 cd "$(dirname "$0")/../../../.."
@@ -34,10 +36,12 @@ capture)
     RENDERDOC_CAPFILE=$WSA/rdc/Minecraft2 $WO start" || exit 1
   "${H[@]}" dt $DT
   "${H[@]}" every 'code=if AgentExists("obj_bannersEllie201") and not AgentIsHidden("obj_bannersEllie201") then AgentHide("obj_bannersEllie201", true) AgentSetWorldPos("obj_bannersEllie201", Vector(0, -1000, 0)) end'
+  [[ -n ${FRAME_PRE_LUA:-} ]] && "${H[@]}" lua "$(cat "$FRAME_PRE_LUA")"
   "${H[@]}" debug-start Minecraft201 "Treasure Room Intro" || exit 1
   "${H[@]}" wait "(H.controller_time('Lukas', 'cs_Enter_1') or 0) > 0" 120 || exit 1
   "${H[@]}" pause
   "${H[@]}" seek "H.controller_time('Lukas', 'cs_Enter_1')" ${FRAME_T:-3.5} $DT
+  [[ -n ${FRAME_STEPS:-} ]] && "${H[@]}" step "$FRAME_STEPS" $DT
   [[ -n ${FRAME_LUA:-} ]] && "${H[@]}" lua "$(cat "$FRAME_LUA")"
   sleep 4
   "${H[@]}" capture "$CW" 1 - "return H.controller_time('Lukas', 'cs_Enter_1')"
@@ -54,6 +58,8 @@ capture)
   done
   [[ $ok == 1 ]] || { echo "capture: no RenderDoc file after 120 s" >&2; exit 1; }
   "${H[@]}" fetch "$CW" "$OUT/exe"
+  [[ -n ${FRAME_POST_LUA:-} ]] && "${H[@]}" lua "$(cat "$FRAME_POST_LUA")" > "$OUT/post_lua.json"
+  "${H[@]}" dialog > "$OUT/dialog.json"
   ;;
 xvfb)
   ws "cd $WSA && (nohup $WC/tools/xvfb/usr/bin/Xvfb $DISP -screen 0 1280x800x24 -nolisten tcp -noreset > xvfb.log 2>&1 < /dev/null & echo \$! > xvfb.pid); sleep 2; cat xvfb.pid"
