@@ -20,6 +20,8 @@ dependencies:
     path: ../../packages/mcsm_convert
   mcsm_flow:
     path: ../../packages/mcsm_flow
+  mcsm_look:
+    path: ../../packages/mcsm_look
   scene: 0.4.1
 dev_dependencies:
   lints: ^6.1.0
