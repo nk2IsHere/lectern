@@ -10,6 +10,17 @@ extension GameSessionFrame on GameSession {
     }
   }
 
+  /// Every PathMover in creation order; a dead agent's is dropped.
+  void _updatePathMovers() {
+    for (final pm in [...pathMovers.values]) {
+      if (!pm.agent.alive) {
+        pathMovers.remove(pm.agent)?.stop();
+        continue;
+      }
+      pm.update(dt);
+    }
+  }
+
   /// NavCam::UpdateAll (frame step 18): an active NavCam (the
   /// scene camera, or "Always Active") updates; an inactive one pauses and,
   /// with "Reset on Activate", snaps when it next updates.
@@ -119,6 +130,10 @@ extension GameSessionFrame on GameSession {
     scenes.runSetup();
     _step('saveLoad');
     _processResetGame();
+    // S2's PathMovers are a list of their own, updated before the script
+    // step, so the triggers, chores and Lua of the frame see where the path
+    // put its walker (formats/s2/bindings.md, "Pathing and movers").
+    if (runtime.engine.minecraft2) _updatePathMovers();
     _step('scripts');
     scriptManagerStep();
     _step('flush3');
@@ -156,14 +171,8 @@ extension GameSessionFrame on GameSession {
       st.updateTransitions();
     }
     subtitles.update();
-    // PathMovers (Periodics, step 19), ahead of the DlgManager.
-    for (final pm in [...pathMovers.values]) {
-      if (!pm.agent.alive) {
-        pathMovers.remove(pm.agent)?.stop();
-        continue;
-      }
-      pm.update(dt);
-    }
+    // S1's PathMovers are Periodics (step 19), ahead of the DlgManager.
+    if (!runtime.engine.minecraft2) _updatePathMovers();
     dlg.update();
     if (preloader case final p?) _lookAhead(p);
     runtime.idle.step(dt);
