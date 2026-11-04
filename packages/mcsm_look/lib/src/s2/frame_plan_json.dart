@@ -134,6 +134,13 @@ Map<String, Object?> planToJson(
                       'first': g.firstIndex,
                       'count': g.indexCount,
                       'instances': g.instances,
+                      if (g.indirect case final r?) 'indirect': _ref(r),
+                      if (g.streams.isNotEmpty)
+                        'streams': {
+                          for (final MapEntry(:key, :value)
+                              in g.streams.entries)
+                            '$key': [_ref(value.$1), value.$2, value.$3],
+                        },
                     },
                     final S2InlineGeometry g => {
                       'inline': putBlob(g.bytes),
@@ -185,6 +192,7 @@ Map<String, Object?> planToJson(
             'dispatch': c.name,
             'shader': c.shader,
             'groups': c.groups,
+            if (c.indirect case final r?) 'indirect': _ref(r),
             'cs': res(c.resources),
           },
         },
