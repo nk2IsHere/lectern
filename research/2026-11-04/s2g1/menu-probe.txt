@@ -1,0 +1,6 @@
+# Where a restart of the S2 oracle lands, and what the main menu's new-game
+# path reads: the project, script, scenes, slot and the previous-game saves.
+restart
+dt 0.033333335
+waitframes 60 120
+lua 'return SubProject_GetCurrent(), ScriptManagerGetCurrentScriptName(), SceneGetActiveSceneNames(true), GetPreferences()["Saved Game Bundle"], PropertyGetKeys("cross_title_saves.prop"), rawget(_G, "Menu_SaveFileCreator") ~= nil, rawget(_G, "SaveFileImporter_GameHasPreviousGameData") and SaveFileImporter_GameHasPreviousGameData(), PlayerChoice_Get and PlayerChoice_Get(), GetFrameNumber()' > ${OUT}/menu.json

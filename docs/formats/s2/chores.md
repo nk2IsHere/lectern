@@ -60,3 +60,9 @@ The port keeps these behind `ChoreEngine.minecraft2` and the S2 session's style 
 - Footsteps2 reads foot nodes that only a drawn skeleton updates ([animation](../telltale/visual/animation.md) "Checked against the exe"), so an agent off screen steps late or not at all.
 - On branch 1, of the 254 footsteps a session plays with every skeleton posed, the exe plays 193 of the 206 that fall while the agent is on screen (`AgentIsOnScreen`) on the same frame and 7 of the 48 while it is off; the rest are the late or missing steps (research/2026-11-03/s2c4/footsteps.py, the probe run of `treasure-branch-probes.txt`).
 - So the port's footsteps wait for the renderer's visibility-driven pose updates; the comparisons report them apart.
+
+## The walk animator's forward [EXE2 0x14039c8e2, 0x14039e700, 0x14039e7bb] [ORACLE2 ep201 new game]
+
+- S2's WalkAnimator registers a key callback for "Walk Animation - Forward" in SetAgent; the callback returns for an equal value with a live forward, else kills the old forward, and for a hidden agent (+0x170) stops there with the value unset, so the forward chore is made when the show fires the callbacks again.
+- In the recap Axel, Lukas, Olivia and Petra are hidden until `cs_Enter_16` shows them 11.1 s in; the exe plays their `skM1_minecraftGM_walk.chore` forwards then, not at their setup.
+- S1's WalkAnimator likely does the same; the port keeps S1 as it was. [INF]

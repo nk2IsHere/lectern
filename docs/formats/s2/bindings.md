@@ -63,6 +63,20 @@ The port's S2-only bindings are `packages/mcsm_game/lib/src/api/season2.dart`, `
 - In the harness's debug start a fresh slot set after the project switch already has a save (Save Serial 1) when the button's script starts, from the episode's first frames; which code saves is not traced. [INF]
   The branch reference therefore switches to a second fresh slot at the scene script's first frame, as the port's debug start has a slot with no saves.
 
+## Scene swaps [EXE2 0x1404d5c40, 0x1404d4260, 0x140084640, 0x1400823ed, 0x1404d44f0, 0x1400c0370, 0x1400c0f7d, 0x1400d0720, 0x1404c2270, 0x1404e27f0, 0x1404d6c70] [ORACLE2 ep201 new game]
+
+S2's Game.lua moves between locations by adding the next scene in the background and swapping to it (`Game_AddScene`, `Game_PreloadAndAddScene`, `Game_SwapScene`); the recap → treasure room → BeaconTown path takes it.
+
+- `SceneGetAgentSceneProps(scene, name)` takes the scene as a resource handle: for a scene that is not open it answers the agent's set from the scene's file without opening it (`adv_beaconTown.scene`'s own agent: has `scene.prop`, its "Scene - Dialog Node" `cs_enter`); the same set comes back later, a value set on it kept; nil for an agent or scene the file lacks.
+  `Game_AddScene` refuses a scene whose scene agent's set lacks `scene.prop`, so without it no background add is made.
+- Each scene has an agent priority (+0x1dc): `SceneAddWithOptions`' `agentPriority` (1000 when absent), `SceneSetAgentPriorities({[scene] = n})` (a negative or unchanged value is skipped; a change rebuilds the name map).
+- The engine's agent name map (`Agent::Find`) holds one agent per name: a new agent replaces the entry only when its scene's priority is strictly higher, and the rebuild after a priority change walks every agent and replaces an entry only for a strictly higher priority; agents of a scene still loading or being removed are left out.
+  So once `Game_SwapScene` gives the next scene 1000 and the last one the next scene's old priority, the next scene's agents answer by name (the treasure room's Jesse over the recap's).
+- `SceneRemoveAsync(scene, callback)` queues the scene's remove with its async flag and the callback; the queue's processing takes the scene out of the active list at once and moves it to a list whose per-frame state machine destroys its agents over the next frames, then calls the callback; `SceneRemove` queues the same without the flag and removes at once.
+- `ScriptManagerSetCurrentScriptName(name)` stores the name `ScriptManagerGetCurrentScriptName` answers; `Game_SwapScene` sets the next scene's script, so a swap changes the current script without a LoadScript.
+- `RenderEffectPreloadRecordScene(scene)` returns false unless the effect preload recorder is on (development only).
+- `SceneRemoveOnCameraChangeCallback(scene, name)` erases the first camera-change callback of exactly that name and returns whether it found one.
+
 ## Playback: buttons' sounds and choice icons [EXE2 0x1404aca70, 0x1404ac500, 0x1404accb0, 0x1404b2cc0]
 
 - `SoundGetGuidFromProperty(props, key)` looks the key (a string, made a Symbol) up in the set and its parents and, when its value is a `SoundEventName`, returns the event GUID as a Symbol; otherwise nil.

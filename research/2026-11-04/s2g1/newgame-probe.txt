@@ -1,0 +1,28 @@
+# Exploration: a new game of Ep201 from the title as the menus start it
+# (Press Start, Play → the save file creator's Start Now with male Jesse 1
+# = Player Choice 7 → Episode 1's Start), each menu step dumped.
+#   OUT=<dir> SLOT=<new slot> VMD=<new VM dir> harness.dart --season=2 run newgame-probe.txt
+restart
+dt 0.033333335
+waitframes 200 300
+lua 'return ScriptManagerGetCurrentScriptName(), SceneGetActiveSceneNames(true), GetFrameNumber()' > ${OUT}/p0_title.json
+thread 'BootTitle_OnButtonStart()'
+wait "SubProject_GetCurrent() == 'Menu' and rawget(_G, 'Menu_Main_Episodes') ~= nil" 600
+waitframes 90 300
+lua 'return ScriptManagerGetCurrentScriptName(), SceneGetActiveSceneNames(true), PropertyIsLocal(GetPreferences(), "Render - Level Intensity"), GetPreferences()["Saved Game Bundle"], GetFrameNumber()' > ${OUT}/p1_menu.json
+lua 'GetPreferences()["Saved Game Bundle"] = "${SLOT}.bundle" return SaveFileImporter_GameHasPreviousGameData(), SaveFileImporter_SlotContainsPreviousGameData(), SaveLoad_GetSlot(), EventLog_GetLogName()' > ${OUT}/p2_slot.json
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+thread 'Menu_Main_Episodes()'
+waitframes 120 300
+lua 'return SceneGetActiveSceneNames(true), AgentExists("ui_saveFileConfig_appearance7"), GetFrameNumber()' > ${OUT}/p3_creator.json
+thread 'CreateEventLogEvent("Save File Creator Button Executed", "label_startNow", true) Menu_CharacterSelect(false, false, false)'
+waitframes 60 200
+thread 'Menu_CharacterSelect_Complete(7)'
+waitframes 150 300
+lua 'return SceneGetActiveSceneNames(true), PlayerChoice_Get(), SaveLoad_GetSlot(), SaveFileImporter_SlotContainsPreviousGameData(), GetFrameNumber()' > ${OUT}/p4_episodes.json
+thread 'Menu_Episodes_LogCommand("Start 1") Menu_Episodes_Start(1, true)'
+waitframes 150 300
+lua 'return SubProject_GetCurrent(), ScriptManagerGetCurrentScriptName(), SceneGetActiveSceneNames(true), GetFrameNumber()' > ${OUT}/p5_started.json
+waitframes 600 900
+lua 'return SubProject_GetCurrent(), ScriptManagerGetCurrentScriptName(), SceneGetActiveSceneNames(true), GetFrameNumber(), LogicGet("Episode 103 - Chose Magnus")' > ${OUT}/p6_recap.json
+events.log

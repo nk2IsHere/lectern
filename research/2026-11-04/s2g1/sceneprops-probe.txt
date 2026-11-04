@@ -1,0 +1,9 @@
+# SceneGetAgentSceneProps on a scene that is not open: what it answers and
+# whether the call opens or loads the scene.
+restart
+dt 0.033333335
+h switch '"Minecraft201"'
+wait "SubProject_GetCurrent() == 'Minecraft201' and H.debug_count() > 0" 180
+lua 'local before = SceneIsActive("adv_beaconTown.scene") local p = SceneGetAgentSceneProps("adv_beaconTown.scene", "adv_beaconTown.scene") local q = SceneGetAgentSceneProps("adv_beaconTown.scene", "Jesse") local r = SceneGetAgentSceneProps("adv_nosuchscene.scene", "adv_nosuchscene.scene") return before, p ~= nil, p and PropertyHasGlobal(p, "scene.prop"), p and tostring(PropertyGet(p, "Scene - Dialog")), p and tostring(PropertyGet(p, "Scene - Dialog Node")), q ~= nil, r ~= nil, SceneIsActive("adv_beaconTown.scene"), SceneGetActiveSceneNames(true)' > ${OUT}/sceneprops.json
+waitframes 5 30
+lua 'local p = SceneGetAgentSceneProps("adv_beaconTown.scene", "adv_beaconTown.scene") PropertySet(p, "Scene - Dialog Node", "mcsm_probe") local p2 = SceneGetAgentSceneProps("adv_beaconTown.scene", "adv_beaconTown.scene") return tostring(PropertyGet(p2, "Scene - Dialog Node")), SceneIsActive("adv_beaconTown.scene")' > ${OUT}/sceneprops2.json

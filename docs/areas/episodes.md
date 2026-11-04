@@ -50,6 +50,10 @@ This page holds the live table and the per-episode facts that are not format fac
 - **Ep108:** the end of the season unlocks achievement_50, shows the offline popup (online the exe shows the stats cube), rolls the closing credits with `mus_noMoreCreeperslinear`, loads WorldChickenZombie (picked by Ep101's choice), then the main menu with the TownFair key art.
 - **Every episode:** the credits dialogs, `TextGetNumLines`, the Text Render Layer, the key-art scene and the install's archive list in the manifest, the title's content refresh (`IsRunningGog` true) and choice registration's Evaluation A came with Ep108's bring-up.
 
+### Season 2
+
+- Ep201 is being brought up scene by scene ([s2](s2.md) "Episode 201"): a new game starts from the save file creator's Start Now (`exampleGameSave39`'s S1 choices) or a numbered outcome (`--choices=<nn>`), the recap's `PersistentLogic_SetGameLogic` sets the S1 logic from the slot's log, and scenes follow each other by swaps in one Lua state.
+
 ## How to check it
 
 - `dart run tool/episode_check.dart <n> --slice=<live slice>` from `packages/mcsm_game`, under the heavy lock; Broken must stay empty.
