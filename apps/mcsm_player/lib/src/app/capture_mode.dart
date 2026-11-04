@@ -51,7 +51,10 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
     end: a.until ?? double.infinity,
     finished: () => s.finished,
     time: () => s.runtime.time,
-    step: () => s.step(dt),
+    step: () async {
+      await s.s2?.settle();
+      await s.step(dt);
+    },
     apply: () => camera = s.apply(),
     shoot: (t) async {
       final cam = camera;

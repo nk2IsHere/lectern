@@ -34,7 +34,8 @@ class S2LookHost {
   final S2RuntimeFrameSource source;
   final void Function(String) _log;
 
-  bool _inFlight = false;
+  /// Frames submitted and not yet done on the GPU.
+  int _inFlight = 0;
   Future<void>? _pending;
 
   /// The replica frame the last plan was built from.
@@ -44,10 +45,13 @@ class S2LookHost {
   Object? _shown;
   final _warned = <String>{};
 
-  /// Builds and submits this frame's plan ([dt]: the frame's game step). A
-  /// frame still on the GPU is not overtaken: this one is skipped.
+  /// Builds and submits this frame's plan ([dt]: the frame's game step).
+  /// Every frame is built, as the exe's last-frame inputs (previous view
+  /// and world matrices, last frame's shadow maps) assume; only when two
+  /// frames are already on the GPU is this one skipped, since the runner
+  /// keeps three copies of each frame buffer.
   void frame(double dt) {
-    if (_inFlight) {
+    if (_inFlight >= 2) {
       skipped++;
       return;
     }
@@ -66,16 +70,24 @@ class S2LookHost {
     }
     _built = view.frame;
     if (plan == null) return;
-    _inFlight = true;
+    _inFlight++;
     _pending = runner
         .run(plan, present: S2Targets.backbuffer)
         .then(
-          (_) => _inFlight = false,
+          (_) => _inFlight--,
           onError: (Object e, StackTrace st) {
-            _inFlight = false;
+            _inFlight--;
             _once('s2 frame failed on the GPU: $e\n$st');
           },
         );
+  }
+
+  /// Waits for the frames on the GPU (a capture steps only after them, so
+  /// it never skips one).
+  Future<void> settle() async {
+    while (_inFlight > 0) {
+      await _pending;
+    }
   }
 
   /// A capture's picture of the replica's current frame: the frame on the
