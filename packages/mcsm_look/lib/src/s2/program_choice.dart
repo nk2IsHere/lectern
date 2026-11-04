@@ -24,7 +24,7 @@ const s2LineDepthAlphaTest = 1 << 28;
 const _fetches = 0x7 << 21;
 
 /// The level the exe's renderer runs at (its render-feature level is 9,
-/// which it maps to 1) and the PC platform bit. [EXE2 0x140173830]
+/// which it maps to 1) and the PC platform bit. [formats/s2/shaders.md]
 const s2RenderLevel = 1;
 const s2Platform = 2;
 
@@ -62,7 +62,7 @@ int s2StaticRequest({
 /// pass adds ([passBits], e.g. MESH_SHADOW_CASCADE), the blend mode's alpha
 /// test and variable alpha, and the line depth alpha test of translucent
 /// draws while NPR lines are on.
-/// [EXE2 0x14036a3b0] [ORACLE2 ep201 Treasure Room Intro]
+/// [formats/s2/frame.md] [ORACLE2 ep201 Treasure Room Intro]
 int s2DynamicRequest({
   int lightBits = 0,
   int passBits = 0,
@@ -81,7 +81,7 @@ const _varAlphaModes = {1, 2, 8, 9, 10};
 
 /// Whether a draw is translucent: a blend mode other than opaque (0) and
 /// alpha test (3), a set `Render Constant Alpha`, or `Render Force As
-/// Alpha`. [EXE2 0x14036a3b0]
+/// Alpha`. [formats/s2/frame.md]
 bool s2Translucent(
   int blendMode, {
   bool constantAlpha = false,
@@ -93,7 +93,7 @@ bool s2Translucent(
 /// buffer fetches unless its shader inputs ask for them (bit 16), and glow
 /// output unless it glows. Light models 0–11: Unlit, VertexLit, Diffuse,
 /// Phong, PhongGloss, Toon, two PBS, Cloth, Hair, Skin, Hybrid Cloth.
-/// [EXE2 0x1407bbcb0, 0x1401ca2b0]
+/// [formats/s2/shaders.md]
 int s2MaterialAllowedDynamic(
   S2MaterialSlot slot, {
   int lightModel = 3,
@@ -113,7 +113,7 @@ const _lightModelExcluded = [3, 3, 3, 3, 0, 3, 1, 1, 1, 1, 1, 1];
 /// implies, the effect's mask for the quality applies, then each remaining
 /// bit drops whose feature the quality, the platform or the level excludes,
 /// or whose required static bits are missing or excluded ones present.
-/// [EXE2 0x14012efd0, 0x14040ff60]
+/// [formats/s2/shaders.md]
 int s2NormalizeDynamic(
   int effect,
   int staticBits,
@@ -248,7 +248,7 @@ Map<String, S2Program> _family(
 /// alpha masked off, and an add (5) blends all of target 1 as it does
 /// target 0, alpha one/one in both; an opaque glowing draw writes target 1
 /// whole.
-/// [ORACLE2 ep201 Treasure Room Intro] [EXE2 0x14036a3b0]
+/// [ORACLE2 ep201 Treasure Room Intro] [formats/s2/frame.md]
 S2DrawState s2MeshDrawState(
   int effect, {
   int blendMode = 0,

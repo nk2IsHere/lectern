@@ -115,8 +115,8 @@ Future<void> main(List<String> args) async {
   final chore = _opt(args, 'chore') ?? 'cs_Enter_1';
   final want = double.parse(_opt(args, 'time') ?? '3.5333');
   S2FramePlan? plan;
-  // The capture harness's per-frame Lua (research/2026-11-03/s2r/oracle/
-  // frame.sh: Ellie's banner hidden and moved away), run before each tick.
+  // The capture harness's per-frame Lua (the s2r research tools' frame.sh:
+  // Ellie's banner hidden and moved away), run before each tick.
   final every = _opt(args, 'every') ?? _captureEvery;
   for (var i = 0; i < 20000 && g.runtime.time < 300; i++) {
     if (every.isNotEmpty) g.lua.sm.doString(every);

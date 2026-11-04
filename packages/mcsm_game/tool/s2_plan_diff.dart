@@ -1,6 +1,6 @@
 /// Compares two S2 frame plans pass by pass and draw by draw: ours (built
 /// from a session) against one replay_plan.py made from an oracle capture
-/// (research/2026-11-03/s2r/replay_plan.py). Targets match by first use;
+/// (the s2r research tools' replay_plan.py). Targets match by first use;
 /// constant blocks by bytes, member by member when they differ.
 library;
 

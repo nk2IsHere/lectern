@@ -1,5 +1,5 @@
 /// Checks S2's per-draw constant buffers and program choice against an
-/// oracle frame dump (research/2026-11-03/s2r/oracle/rdc_state.py): plays
+/// oracle frame dump (the s2r research tools' rdc_state.py): plays
 /// the debug start headless to the dump's chore time, then for each mesh
 /// draw of the given passes builds BufferObject, BufferInstance,
 /// BufferMaterialBase and BufferMaterialMain (mcsm_look draw_buffers.dart,

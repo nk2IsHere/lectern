@@ -22,7 +22,7 @@ class S2MaterialRuntime {
   final _sets = <String, PropSet?>{};
 
   /// Adds the runtime sets of [entry]'s meshes to [props], in mesh then
-  /// material order. [EXE2 0x140363ea0, 0x14067e680]
+  /// material order. [formats/s2/materials.md]
   void attach(SliceAgent entry, PropSet props) {
     for (final m in (entry.json['meshes'] as List?) ?? const []) {
       if (m is! Map || m['mesh'] is! String) continue;

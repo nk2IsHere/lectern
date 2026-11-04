@@ -11,7 +11,7 @@ import 'mesh_draws.dart';
 // ascending on a 64-bit key the mesh draw packs per pass (formats/s2/
 // frame.md "Which batches draw"). The list holds the scene's agents last
 // first, each agent's batches in order (the treasure room's tied blended
-// draws stand in that order). [EXE2 0x14036a3b0, 0x14052ab80, 0x14052b0c0]
+// draws stand in that order). [formats/s2/frame.md]
 // [ORACLE2 ep201 Treasure Room Intro]
 
 /// [draws] as the list holds them: agents last first, batches in order.
@@ -51,13 +51,13 @@ int _layer(S2MeshDraw d) =>
     0x8000;
 
 /// The opaque depth key (G-buffer, shadow maps): the depth fraction in ten
-/// bits, near first. [EXE2 0x14052a870]
+/// bits, near first. [formats/s2/frame.md]
 int _opaqueKey(double d) => (_fraction(d) * 1023).truncate() << 36;
 
 /// The blended key below its kind (3 for every blended draw, so left
 /// out): Render Layer, the depth fraction reversed in ten bits (far first)
 /// and the sub-index (the batch index + 2, clamped to ten bits, as S1's).
-/// [EXE2 0x14052a760]
+/// [formats/s2/frame.md]
 int _alphaKey(S2MeshDraw d, double depth) {
   final far = (ucrt.r32(1 - _fraction(depth)) * 1023).truncate();
   final sub = math.min(d.batchIndex + 2, 0x3ff);
@@ -67,7 +67,7 @@ int _alphaKey(S2MeshDraw d, double depth) {
 /// The main pass's opaque key: kind (2 for the alpha-test blend modes, else
 /// 0), Render Layer, then the program and the material instance. The exe
 /// takes bits 8–25 of their addresses there; the port ranks them by first
-/// use in list order instead. [EXE2 0x14052a8c0] [INF]
+/// use in list order instead. [formats/s2/frame.md] [INF]
 List<S2MeshDraw> _mainOrder(
   List<S2MeshDraw> list,
   String Function(S2MeshDraw) program,

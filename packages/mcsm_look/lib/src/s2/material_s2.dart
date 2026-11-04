@@ -115,7 +115,7 @@ class S2MaterialSlot {
   }
 
   /// Whether the material may write the glow target: channel bit 9 or a
-  /// glow-intensity parameter (property type 1). [EXE2 0x1407bbcb0]
+  /// glow-intensity parameter (property type 1). [formats/s2/shaders.md]
   bool get glows => channels[0] & 0x200 != 0 || ofType(1) != null;
 
   /// The pass of [passType] for a draw of `Material - Blend Mode`
@@ -332,7 +332,7 @@ S2MaterialBuffers s2MaterialBuffers(
     );
   }
   // Property type 3, the outline colour: the mesh's override, else the
-  // material's own key. [EXE2 0x1407b9240, 0x14035ea10]
+  // material's own key. [formats/s2/materials.md]
   final outline = s.ofType(3);
   if (outline != null) {
     final v =
@@ -360,7 +360,7 @@ S2MaterialBuffers s2MaterialBuffers(
       }
     }
     // The transform is built only once one of its keys has a value; until
-    // then the slot keeps what it held. [EXE2 0x1407bb400, 0x1407b9240]
+    // then the slot keeps what it held. [formats/s2/materials.md]
     if (!any || (t.scalarOffset0 < 0 && t.scalarOffset1 < 0)) continue;
     final m = s2UvTransform(parts);
     final b = buffers[t.buffer];
@@ -390,7 +390,7 @@ const _zero = '0000000000000000';
 /// The conversion a parameter's value goes through on its way to the
 /// buffers: [t] 2 scales by log2 10 (a specular power as an exponent), −2
 /// raises the first three scalars to 2.2 (a gamma colour), −1 neither.
-/// [EXE2 0x1407bb7b0]
+/// [formats/s2/materials.md]
 Float32List _converted(int t, int n, List<double> v) {
   final f = Float32List(n);
   final scale = t == 2 ? _log2of10 : 1.0;

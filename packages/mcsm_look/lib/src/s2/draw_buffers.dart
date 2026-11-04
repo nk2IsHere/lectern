@@ -87,7 +87,7 @@ class S2ObjectInputs {
   );
 
   /// sObjectAlpha: Constant Alpha × Multiply while Constant Alpha is set.
-  /// [EXE2 0x1403621f0, 0x14035ea10]
+  /// [formats/s2/shaders.md]
   double get objectAlpha =>
       alpha >= 0 ? ucrt.r32(ucrt.r32(alphaMultiply) * ucrt.r32(alpha)) : 1;
 }
@@ -101,10 +101,8 @@ class S2ObjectInputs {
 /// rotation and scale with its translation taken relative to this frame's:
 /// a still object's has none (the exe composes it from two matrices of the
 /// render object whose sources are not traced). [ORACLE2 ep201 Treasure
-/// Room Intro] Without reflection probes (none in the treasure
-/// room) the reflection rows stay identity and sReflectionIntensityShadow,
-/// which the exe never initialises there, is left zero.
-/// [EXE2 0x14052e760, 0x14035ea10, 0x1401a3980]
+/// Room Intro] Without reflection probes the reflection rows stay identity
+/// and sReflectionIntensityShadow, never initialised there, is left zero.
 Uint8List s2BufferObject(
   Map<String, S2Member> members,
   Float32List world,
@@ -162,7 +160,7 @@ Uint8List s2BufferObject(
 /// writes the mask (`Render Mask Write` 1) and does not test it (`Render
 /// Mask Test` ≠ 1), the reference 0x80 when the test is 2. Otherwise the
 /// exe leaves the mask unset; the oracle shows all ones there.
-/// [EXE2 0x14035ea10] [ORACLE2 ep201 Treasure Room Intro]
+/// [formats/s2/frame.md] [ORACLE2 ep201 Treasure Room Intro]
 (int, int) s2MeshStencil(int maskWrite, int maskTest) {
   if (maskWrite == 1 && maskTest != 1) return (maskTest == 2 ? 0x80 : 0, 0x80);
   return (0, 0xffffffff);
@@ -230,7 +228,7 @@ Uint8List s2BufferMeshBatch(
 final _gamma = ucrt.f32FromBits(0x400ccccd);
 
 /// a × b, row-major float32, as the exe multiplies its matrices.
-/// [EXE2 0x140329c40]
+/// [formats/s2/frame.md]
 Float32List _mul(Float32List a, Float32List b) {
   final o = Float32List(16);
   for (var i = 0; i < 4; i++) {

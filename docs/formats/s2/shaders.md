@@ -134,7 +134,7 @@ The port is `packages/mcsm_look/lib/src/s2/draw_buffers.dart`.
 - The mesh draw builds an object block (initialised by 0x1401a3980) from the render object and passes it with the world matrix to 0x14052e760.
 - The world matrix is scale(render scale) · the agent's world (row-vector, row-major; Matrix4 storage has the same layout); the rows of the 3×4 sWorldMatrix are its first three columns.
 - sPrevWorldMatrix is the product of two further matrices of the render object; on the oracle it holds the previous rotation with its translation relative to this frame's, so a still object's has none. [INF]
-- sObjectAlpha is `Render Constant Alpha` × `Render Constant Alpha Multiply` while Constant Alpha is ≥ 0 (its handler stores −1 and clears the flag for negative values), else 1.
+- sObjectAlpha is `Render Constant Alpha` × `Render Constant Alpha Multiply` while Constant Alpha is ≥ 0 (its handler stores −1 and clears the flag for negative values), else 1 [EXE2 0x1403621f0, 0x14035ea10].
 - sObjectMaterialTime is `Render Material Time`; sObjectRimBumpDepth `Render Rim Bump Scale`; sObjectDiffuseColor `Render Diffuse Color` raised to 2.2.
 - sRecieveShadowsIntensity is max(`Receive Shadow Intensity`, 0); sRecieveShadowsDoublesided 1 or 0 by `Receive Shadows Doublesided`.
 - The brush: near and far detail bias are `Render Brush Near/Far Detail Bias` × 10, the scale min(max(`Render Brush Scale` × 0.5, 0), 0.5) + 0.5 with `Render Brush Force Enable`, the scale-by-vertex 0 when `Render Brush Scale By Vertex` is set, else 1.

@@ -4,7 +4,7 @@ import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 /// The thirteen properties of a material UV transform, in the exe's order:
 /// each key is the transform's prefix, a space and one of these names.
-/// [EXE2 0x1401cd0a0, 0x1401cd880]
+/// [formats/s2/materials.md]
 const s2UvTransformParts = [
   'Move U',
   'Move V',
@@ -26,7 +26,7 @@ const s2UvTransformParts = [
 /// linear part row by row, then the translation. It composes, in row-vector
 /// order, the scale about its origin, the shear about its origin, the
 /// rotation (degrees) about its origin and the move, each step a float32
-/// 4×4 product in the exe's operand order. [EXE2 0x1401cdd70, 0x14052d8e0]
+/// 4×4 product in the exe's operand order. [formats/s2/materials.md]
 Float32List s2UvTransform(Float32List p) {
   double r(double x) => ucrt.r32(x);
   final scale = _identity()
@@ -76,7 +76,7 @@ Float32List _translate(double x, double y) => _identity()
   ..[13] = y;
 
 /// a × b, row-major, each sum taken left to right in float32.
-/// [EXE2 0x140329c40]
+/// [formats/s2/frame.md]
 Float32List _mul(Float32List a, Float32List b) {
   final o = Float32List(16);
   for (var i = 0; i < 4; i++) {
@@ -91,7 +91,7 @@ Float32List _mul(Float32List a, Float32List b) {
   return o;
 }
 
-/// [EXE2 0x1400408d0]
+/// [formats/s2/materials.md]
 void _normalize(Float32List q) {
   double r(double x) => ucrt.r32(x);
   final n = r(
@@ -107,7 +107,7 @@ void _normalize(Float32List q) {
 
 final _tiny = ucrt.f32FromBits(0x1e3ce508);
 
-/// [EXE2 0x14032a650]
+/// [formats/s2/materials.md]
 Float32List _fromQuaternion(Float32List q) {
   double r(double x) => ucrt.r32(x);
   final x = q[0], y = q[1], z = q[2], w = q[3];
