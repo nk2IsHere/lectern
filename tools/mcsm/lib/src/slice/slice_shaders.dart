@@ -63,6 +63,10 @@ String _shortPack(String file) => file
     .replaceFirst('.t3fxpack', '')
     .replaceFirst('_', '');
 
+/// SceneShadowMap's effect id and its MESH_SHADOW_CASCADE dynamic bit
+/// (formats/s2/shaders.md).
+const _sceneShadowMap = 12, _meshShadowCascade = 1 << 14;
+
 String _hex(int v, [int digits = 16]) =>
     v.toUnsigned(64).toRadixString(16).padLeft(digits, '0');
 
@@ -88,6 +92,16 @@ ShaderSliceSummary writeS2Shaders({
   final selected = selectS2Programs(packs, materialCrcs, s2FrameProgramKeys);
   final shaders = <String, Map<String, Object?>>{};
   final failed = <String, String>{};
+  // The key light's cascade shadow maps draw with depth clamp on, which the
+  // engine lacks: their vertex shaders clamp depth themselves
+  // (GlslTranslator.clampDepth).
+  final clamped = {
+    for (final s in selected)
+      if (s.program.key.effect == _sceneShadowMap &&
+          s.program.key.dynamicFeatures & _meshShadowCascade != 0)
+        for (final pass in s.program.passes)
+          if (pass.vertex >= 0) (s.pack, pass.vertex),
+  };
   String shader(int pack, int index) {
     final id = '${names[pack]}_$index';
     if (shaders.containsKey(id)) return id;
@@ -120,7 +134,9 @@ ShaderSliceSummary writeS2Shaders({
       ],
     };
     try {
-      final g = translateDxbc(blob.dxbc, blob.bindings);
+      final clamp = clamped.contains((pack, index));
+      final g = translateDxbc(blob.dxbc, blob.bindings, clampDepth: clamp);
+      if (clamp) rec['depthClamp'] = true;
       final rel = 'glsl/$id.${g.inputType}';
       _write(dir, 'shaders/$rel', utf8.encode(g.source));
       rec.addAll({

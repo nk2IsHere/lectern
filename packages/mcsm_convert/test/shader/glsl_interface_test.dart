@@ -53,6 +53,27 @@ void main() {
     },
   );
 
+  test('a depth-clamped vertex stage clamps its position depth to [0, w]', () {
+    Asm shader() => Asm(DxStage.vertex)
+      ..input('POSITION', 0)
+      ..output('SV_Position', 0, sv: 1)
+      ..ins(DxOp.dclInput, [
+        A.dst(DxReg.input, [0], 'xyzw'),
+      ])
+      ..ins(DxOp.dclOutputSiv, [
+        A.o(0),
+        [1],
+      ])
+      ..ins(DxOp.mov, [A.o(0), A.v(0)])
+      ..ins(DxOp.ret, []);
+    const clamp = 'gl_Position.z = clamp(gl_Position.z, 0.0, gl_Position.w);';
+    expect(
+      translateAndCompile(shader(), clampDepth: true).source,
+      contains(clamp),
+    );
+    expect(translateAndCompile(shader()).source, isNot(contains(clamp)));
+  });
+
   test('pixel inputs keep their interpolation and SV_Position.w is 1/w', () {
     final a = Asm(DxStage.pixel)
       ..input('TEXCOORD', 0)

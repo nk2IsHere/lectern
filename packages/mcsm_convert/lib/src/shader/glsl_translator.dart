@@ -184,17 +184,32 @@ GlslShader translateDxbc(
   Uint8List dxbc,
   List<FxBinding> bindings, {
   bool floatControls = false,
+  bool clampDepth = false,
 }) => GlslTranslator(
   DxProgram.decode(dxbc),
   bindings,
   floatControls: floatControls,
+  clampDepth: clampDepth,
 ).translate();
 
 class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
-  GlslTranslator(super.program, super.bindings, {this.floatControls = false});
+  GlslTranslator(
+    super.program,
+    super.bindings, {
+    this.floatControls = false,
+    this.clampDepth = false,
+  });
 
   /// Whether Vulkan keeps IEEE NaN, infinity and −0 ([glslPrologue]).
   final bool floatControls;
+
+  /// A vertex stage whose draws Direct3D rasterises with depth clamp on
+  /// (the key light's cascade shadow maps): the engine has no depth clamp,
+  /// so the position's depth is clamped to [0, w] per vertex instead, which
+  /// keeps occluders in front of the near plane in the map (pancaked) where
+  /// they would otherwise be clipped (formats/s2/lighting.md "The key
+  /// light's cascades").
+  final bool clampDepth;
 
   int temps = 0;
   final indexable = <int, int>{};
@@ -535,6 +550,11 @@ class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
         // (depth pre-pass, G-buffer, main) then rasterise the same pixels.
         head.writeln('invariant gl_Position;');
         store.writeln('  gl_Position = uintBitsToFloat($outputPrefix$r);');
+        if (clampDepth) {
+          store.writeln(
+            '  gl_Position.z = clamp(gl_Position.z, 0.0, gl_Position.w);',
+          );
+        }
       } else if (vertexLike && sv == 2) {
         needs.add('clip distances');
         for (final l in maskLanes(el.first.mask)) {
