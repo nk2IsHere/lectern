@@ -232,15 +232,16 @@ class S2ShaderIndex {
     int quality = 0,
   ]) {
     final want = features.toSet();
-    final found = (_engine[name] ??= [
-      for (final p in programs.values)
-        if (p.effectName == name && p.key.crc == _noMaterial) p,
-    ]).where(
-      (p) =>
-          p.key.quality == quality &&
-          p.features.length == want.length &&
-          p.features.every(want.contains),
-    );
+    final found =
+        (_engine[name] ??= [
+          for (final p in programs.values)
+            if (p.effectName == name && p.key.crc == _noMaterial) p,
+        ]).where(
+          (p) =>
+              p.key.quality == quality &&
+              p.features.length == want.length &&
+              p.features.every(want.contains),
+        );
     if (found.isEmpty) {
       throw StateError('no $name program with $want in $dir');
     }

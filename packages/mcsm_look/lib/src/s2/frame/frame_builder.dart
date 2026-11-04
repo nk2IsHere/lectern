@@ -68,6 +68,7 @@ class S2Frame {
       S2TargetSpec(context.width, context.height, 'R8G8B8A8_UNORM'),
     );
   }
+
   S2CameraState get cameraState => source.camera!;
 
   /// What the shadow and light-grid groups hand the main pass: the key

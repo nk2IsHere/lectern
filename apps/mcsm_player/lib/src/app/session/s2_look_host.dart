@@ -16,18 +16,10 @@ class S2LookHost {
         cameraView: () => view.shownCamera,
         // The drawn UI scenes with the draw answers' cameras, and their
         // texts as the player lays them out (S2's UI views).
-        uiScenes: () => s2UiSceneViews(
-          view.slice,
-          [
-            for (final s in view.active)
-              (
-                name: s.name,
-                hidden: s.hidden,
-                renderPriority: s.renderPriority,
-              ),
-          ],
-          (name) => view.cameras[name.toLowerCase()],
-        ),
+        uiScenes: () => s2UiSceneViews(view.slice, [
+          for (final s in view.active)
+            (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
+        ], (name) => view.cameras[name.toLowerCase()]),
         cursorOf: () => switch (view.cursorLook) {
           final look? when !view.cursorHidden => S2Cursor(
             x: view.cursor.x,
