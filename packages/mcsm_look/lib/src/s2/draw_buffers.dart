@@ -6,7 +6,7 @@ import 'constant_block.dart';
 import 'mesh_streams.dart';
 
 /// What BufferObject reads from a mesh agent, by the render property each
-/// field mirrors (formats/s2/frame.md "BufferObject").
+/// field mirrors (formats/s2/shaders.md "BufferObject").
 class S2ObjectInputs {
   const S2ObjectInputs({
     this.alpha = -1,
@@ -93,7 +93,7 @@ class S2ObjectInputs {
 }
 
 /// BufferObject for one mesh draw, member by member as the exe's fill
-/// writes it from the draw's object block (formats/s2/frame.md
+/// writes it from the draw's object block (formats/s2/shaders.md
 /// "BufferObject"). [world] and [prevWorld] are the agent's world matrices
 /// as Matrix4 storage (column-major, column vectors), which is the exe's
 /// row-major row-vector layout; the render scale is applied in object space

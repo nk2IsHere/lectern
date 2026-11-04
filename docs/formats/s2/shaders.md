@@ -62,15 +62,19 @@ Tools: `research/2026-11-03/s2d1/` (`fxpack_s2.py`, `dxbc_disasm.py`, `exe_table
 - Quality is a separate field, 0–3; the exe's technique names are T3_TECH_HIGH, MEDIUM, LOWPLUS, LOW (`_QHI`, `_QMD`, `_QLP`, `_QLO`). [INF]
 - Every Mesh program the oracle used in the treasure room has quality 0. [ORACLE2 ep201 Treasure Room Intro]
 
-## How a material picks its programs [LOCAL material_sweep, fxpack_s2.py] [ORACLE2 ep201 Treasure Room Intro]
+## How a draw picks its program [EXE2 0x14036a3b0, 0x14040dc20, 0x14040ff60, 0x14012efd0] [ORACLE2 ep201 Treasure Room Intro]
 
-- The loader files each program under (effect, static features, material CRC) through 0x14040fbc0 and then under its dynamic features (0x14040fe90); engine effects carry the CRC 0x01ca05dd487b6523, which the packs store as 0 on every engine-effect program. [LOCAL program_select.dart]
-- A material's `T3MaterialPassData.mMaterialCrc` is that CRC; its pass type picks the effects:
+The port is `packages/mcsm_look/lib/src/s2/program_choice.dart`; its rule tables are generated from the oracle's dump of the exe's tables (`research/2026-11-04/s2r/program_tables.py`).
 
-| pass type | effects of the programs with that CRC |
+### Families [LOCAL material_sweep, fxpack_s2.py, program_select.dart]
+
+- The loader files each program under (effect, static features, material CRC) through 0x14040fbc0 and then under its dynamic features (0x14040fe90); engine effects carry the CRC 0x01ca05dd487b6523, which the packs store as 0 on every engine-effect program.
+- A material's `T3MaterialPassData.mMaterialCrc` is that CRC; its pass type picks the effect:
+
+| pass type | effect |
 |---|---|
 | 0 | 0 Mesh |
-| 1, 2, 5 | 9 ScenePreZ, 12 SceneShadowMap, 13 SceneGBuffer (one CRC shared by the three pass types) |
+| 1, 2, 5 | 9 ScenePreZ, 12 SceneShadowMap, 13 SceneGBuffer (one CRC shared by the three pass types; taken in that order [INF]) |
 | 3 | 14 SceneGBufferLines |
 | 6 | 16 SceneToonOutline2 |
 | 7 | 11 SceneForceLinearDepth |
@@ -78,11 +82,77 @@ Tools: `research/2026-11-03/s2d1/` (`fxpack_s2.py`, `dxbc_disasm.py`, `exe_table
 | 9, 10 | 7, 8 the NPR line passes |
 | 11, 12 | no program in any pack |
 
+- One generic CRC, 0xbacd97ed15ee32ce, serves pass types 1, 2 and 5 of most opaque materials.
 - Of the treasure room's 414 pass CRCs, 146 have programs; the pass-0 CRCs of 68 material slots and the CRCs of pass types 11 and 12 have none.
-- Slot 1 of a material lacks pass type 3, so slot 1 is drawn without the line G-buffer pass; which slot the renderer takes is open. [INF]
-- One material CRC has hundreds of programs: the interior's 0x6d31eeed94d31b31 has 832 (four qualities × static × dynamic combinations); the treasure room's CRCs give 7,738 programs and 3,398 distinct shaders at quality 0, of which the whole intro compiled 41 Mesh shaders.
-- Several programs share one shader: for example the Mesh pixel shader 3791 serves ALLOW_HBAO with and without MESH_SPECULAR_ENVIRONMENT.
-- Each pass's `state`/`stateMask` words are zero in 80,404 of `_mem`'s passes; blending comes from the material's blend mode at draw time (the glow armour stand's pass blend mode 2 draws with source-alpha / one-minus-source-alpha into both targets). [ORACLE2 ep201 Treasure Room Intro]
+- A family holds every quality × static × dynamic combination (the interior's 0x6d31eeed94d31b31 has 832); several programs share one shader, e.g. the Mesh pixel shader 3791 serves ALLOW_HBAO with and without MESH_SPECULAR_ENVIRONMENT.
+- Each pass's `state`/`stateMask` words are zero in 80,404 of `_mem`'s passes; draw states come from the draw (below).
+- Which compiled slot a draw takes is chosen by the instance's creator (instance +0x70); slot 1 lacks pass type 3, so it is the material without the line G-buffer pass. Every draw of the treasure-room frame matches slot 0's programs. [INF]
+
+### Static and dynamic requests [EXE2 0x14036a3b0, 0x1407bbcb0, 0x1401ca2b0]
+
+- The mesh batch submission (0x14036a3b0) builds the dynamic request per material instance and pass: the pass list entry's bits, the frame's, the light group's, the render context's flags (+0x9c), VAR_SHADOW when shadows are received, the line flags 24–27 from the material's line keys; it then ANDs the context's mask (+0x20) and the instance's allowed mask (+0xfc).
+- The instance's allowed mask (0x1407bbcb0) is the complement of its light model's excluded bits (record +0x18 of the 12 light models at 0x1410e86c0: 3 for Unlit, VertexLit, Diffuse, Phong and Toon, 0 for PhongGloss, 1 for the PBS, Cloth, Hair, Skin and Hybrid Cloth models), less the rim light unless `Material - Light Rim Enable`, the buffer fetches 21–23 unless the shader inputs' bit 16, and GLOW_OUTPUT unless channel bit 9 or a glow-intensity parameter.
+- What the port asks: static SKINNING_ON | SKINNING_COMPUTE for skinned meshes, LGT_TEXTURE when the scene's lightmap data lists the mesh, ALLOW_HBAO; dynamic the light environment's bits, the pass's (MESH_SHADOW_CASCADE for the cascade pass, VAR_CAMERA_CLIP_PLANES for the light shadow passes), ALPHA_TEST for blend modes 2–4 and 10–14, VAR_ALPHA for 1, 2, 8–10, and VAR_LINE_DEPTH_ALPHA_TEST for translucent draws.
+- A draw is translucent when its blend mode is neither 0 nor 3, or `Render Constant Alpha` is set, or `Render Force As Alpha`. [EXE2 0x14036a3b0]
+- Whether the exe asks VAR_LINE_DEPTH_ALPHA_TEST of opaque draws is open: both programs exist and share their shaders.
+
+### The lookup's rules [EXE2 0x14012efd0, 0x14040ff60, 0x140173830] [ORACLE2 tables dump]
+
+- The lookup hashes the dynamic bits; when no program has them, 0x14012efd0 trims the request and looks again (the miss is cached).
+- Trimming: each static feature and each requested dynamic feature adds the dynamic bits it implies (feature record +0x28: ENV_KEY_LIGHT_SHADOW implies ENV_KEY_LIGHT, ENV_LIGHT_2X implies ENV_LIGHTING, ENV_LIGHT_3X both, SOFT_DEPTH_TEST VAR_ALPHA, the fetches their partners); the effect's dynamic mask for the quality applies (effect record +0x84 + 4q; Mesh 0x10e00fff, ScenePreZ ALPHA_TEST only, SceneGBuffer ALPHA_TEST | VAR_ALPHA | VAR_OUTPUT_DEPTH, SceneShadowMap bits 13–17).
+- Then each remaining bit drops when its feature excludes the quality (+0x30) or the platform (+0x34, PC is bit 2), when its required static bits (+0x18) are missing or its excluded ones (+0x20) present, or when the render level is outside its range (+0x38, +0x3c).
+- The level is 1 (0x140173830 maps the render-feature level 9 to 1): the ENV and Enlighten features, GLOW_OUTPUT and GBUFFER_OUTPUT need at least 1; VAR_RIM_LIGHT, VAR_SHADOW, VAR_SHARP_SHADOWS and STATIC_SHADOW_TEXTURE allow at most 0, so they never draw.
+- GLOW_OUTPUT is excluded at qualities 0 and 3, so the treasure room's quality-0 Mesh programs never carry it.
+- The effect record's static masks (+0x64 + 8q) allow Mesh SKINNING_*, LGT_TEXTURE, STATIC_SHADOW_TEXTURE, ALLOW_HBAO and TELLTALE_TOOL, and the depth effects only skinning; the port trims static requests by the same per-feature rules. [INF]
+- With no program after trimming the draw goes without one; the port then takes the family member with the most of the asked bits and no others.
+
+### Draw states [ORACLE2 ep201 Treasure Room Intro] [EXE2 0x14036a3b0]
+
+- Main pass (reversed depth): opaque and alpha-tested draws test equal against the pre-Z depth and write none; translucent draws test greater-equal and write none.
+- Translucent target 0 blends by blend mode: source alpha / one minus source alpha for 1, 2 and 10, one / one for add (5), and S1's table for the rest ([telltale/visual/materials](../telltale/visual/materials.md) "Blend states"); the alpha channel is zero / zero.
+- Target 1 (glow) is written whole by opaque glowing materials and masked off for others; a translucent glowing draw blends it like target 0 with alpha masked off (mask 7), and an add blends all of it.
+- Pre-Z and G-buffer write depth with greater-equal, shadow maps with less-equal.
+- A draw is double-sided, culling none, when the material's `Material - Double Sided` is set or its mesh batch's usage has bit 4.
+- The submission sets depth test from `Render Depth Test`, the function from `Render Depth Test Function` − 1, and the stencil from `Render Mask Write` and `Render Mask Test` (0x80 masks). [EXE2 0x14036ab95]
+
+### Checked [LOCAL s2_draw_check] [ORACLE2 ep201 Treasure Room Intro]
+
+- Over the 120 mesh draws of the frame dump's main, G-buffer and shadow passes, the port's choice draws with the exe's vertex and pixel shaders in 119, always with an exact key, given the light bits the exe's program names (the light environment is checked by `s2_light_check.dart`); every draw state matches.
+- The one miss: the foliage flowers' cascade shadow draw binds pixel shader 8859, which no program of its CRC pairs with its vertex shader 8799. Open.
+
+### What a slice ships [LOCAL slice_programs_s2.dart, s2_program_count.dart]
+
+- `selectS2DrawablePrograms` (tools/mcsm) keeps a material program when one of the slice's mesh passes draws its (effect, CRC), its static bits are what such a mesh asks for after trimming, and its dynamic bits are a set the trimming leaves unchanged; every request trims to such a set, so no draw misses its exact program while the packs hold it.
+- The treasure room's slice holds 8,272 programs and 3,648 shaders; the rule keeps 5,978 programs and 2,529 shaders (2,453 of them material shaders), HBAO on or off alike.
+
+## Per-draw constant buffers [EXE2 0x14052e760, 0x14035ea10] [ORACLE2 ep201 Treasure Room Intro]
+
+The port is `packages/mcsm_look/lib/src/s2/draw_buffers.dart`.
+
+### BufferObject [EXE2 0x14052e760, 0x14035ea10, 0x1401a3980, 0x14035a790]
+
+- The mesh draw builds an object block (initialised by 0x1401a3980) from the render object and passes it with the world matrix to 0x14052e760.
+- The world matrix is scale(render scale) · the agent's world (row-vector, row-major; Matrix4 storage has the same layout); the rows of the 3×4 sWorldMatrix are its first three columns.
+- sPrevWorldMatrix is the product of two further matrices of the render object; on the oracle it holds the previous rotation with its translation relative to this frame's, so a still object's has none. [INF]
+- sObjectAlpha is `Render Constant Alpha` × `Render Constant Alpha Multiply` while Constant Alpha is ≥ 0 (its handler stores −1 and clears the flag for negative values), else 1.
+- sObjectMaterialTime is `Render Material Time`; sObjectRimBumpDepth `Render Rim Bump Scale`; sObjectDiffuseColor `Render Diffuse Color` raised to 2.2.
+- sRecieveShadowsIntensity is max(`Receive Shadow Intensity`, 0); sRecieveShadowsDoublesided 1 or 0 by `Receive Shadows Doublesided`.
+- The brush: near and far detail bias are `Render Brush Near/Far Detail Bias` × 10, the scale min(max(`Render Brush Scale` × 0.5, 0), 0.5) + 0.5 with `Render Brush Force Enable`, the scale-by-vertex 0 when `Render Brush Scale By Vertex` is set, else 1.
+- The reflection rows are the reflection probe's matrix (identity without one), its colour sqrt(max(colour × intensity, 0)) × scale, its mip count 1 + ⌈log2 mips⌉; without a probe sReflectionIntensityShadow is never initialised (the oracle shows stack bytes).
+- sEnlightenUVTransform is the render object's Enlighten transform, (1, 1, 0, 0) by default.
+- sStencilRef and sStencilMask: 0 and 0x80 masked when `Render Mask Write` is 1 and `Render Mask Test` is not 1 (reference 0x80 for a test of 2); otherwise the mask is left unset (all ones on the oracle).
+- The scalars between members (51, 55, 58, 59) are not written.
+
+### BufferInstance [ORACLE2 ep201 Treasure Room Intro]
+
+- sLightmapTransform is the mesh's `Render Scene Lightmap Data` entry for quality 0: offset xy, scale zw; sLightmapPageIndex its page × 3.
+- sTexCoordTransform0–3 are the mesh's UV transforms per set as (offset, scale), (0, 0, 1, 1) without one.
+- sMeshPositionScale, sMeshPositionOffset and sMeshPositionWScale are the mesh's position decode; sBatchLightmapIntensity is 6 and sAlphaRef 0 in every draw of the capture.
+- The function that fills it is not traced; the page factor and the intensity rest on the capture.
+
+### Checked [LOCAL s2_draw_check]
+
+- Over the 117 draws that bind BufferObject and BufferInstance, every BufferInstance matches bit for bit, and BufferObject matches in every member but sReflectionIntensityShadow (stale in the exe) and the unwritten scalars, except the world matrices of 20 draws of animated objects (skulls, dragon head, prismarine, clouds), whose session poses differ from the exe's at that frame.
 
 ## Parameters [EXE2 0x14045c440] [ORACLE2 tables dump]
 

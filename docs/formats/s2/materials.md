@@ -68,7 +68,7 @@ The port is `packages/mcsm_look/lib/src/s2/preshader.dart` (`runS2PreShaders`).
   - n is 1, 2, 3, 4 and 4 for value types 0–4 (the table 0x1410e6d28 filled by 0x1401cd380).
   - The buffer is parameter buffer 0 (+0x3b8) when flag bit 1 is set, else buffer 1 (+0x3c8).
 - The interpreter 0x1409406e0 takes `(float4* result, state*, const float* time, const u8* code)`.
-- `time` points to a copy of a float at RenderObject_Mesh +0x2c0, zeroed when the mesh is built (0x140359d30); what writes it is open. [EXE2 0x1403605aa, 0x140359d30]
+- `time` points to a copy of the mesh's `Render Material Time` (render object +0x2e0, its handler 0x140361a10), the same value BufferObject's sObjectMaterialTime carries; it is 0 until a chore or script sets the key. [EXE2 0x1403605aa, 0x140361a10, 0x14035ea10]
 
 ### The byte code [EXE2 0x1409406e0, 0x1409420c0, 0x140942330, 0x140942460, 0x1409425a0]
 
@@ -139,6 +139,45 @@ The port is `packages/mcsm_look/lib/src/s2/preshader.dart` (`runS2PreShaders`).
 - Every result matches bit for bit, except NaN against NaN.
   Unicorn's softfloat returns the NaN with the larger significand (then the positive one) where two meet, while SSE hardware returns the destination's (Intel SDM vol. 1, 4.8.3.5).
   The port follows the hardware.
+
+## Parameter values [EXE2 0x1407b7dc0, 0x1407bb7b0, 0x1407b9240]
+
+How each parameter of a compiled slot gets its value; the port is `packages/mcsm_look/lib/src/s2/material_s2.dart` (`s2MaterialBuffers`).
+
+### Where the values come from [EXE2 0x1407b7dc0, 0x14067e480, 0x1401449c0]
+
+- When a material instance is set up (0x1407b7dc0), every parameter with a name whose `mScalarOffset` or `mPreShaderScalarOffset` is ≥ 0 gets a property callback (vtable 0x140d27b20) holding its index.
+- The key is the parameter's `mName`; when the material's `mRuntimeProperties` has an entry for that name (0x14067e480), the callback watches the entry's `mRuntimeName` on the mesh agent's properties instead.
+- Otherwise it watches `mName` on the material's own property set: the set the mesh embeds for the material, then its parents (the `material_*.prop` chain).
+- The same pattern serves the instance's own keys: `Material - Blend Mode`, `Material - Double Sided`, `Material - Light Rim Enable`, `Material - Shadow Cast Enable`, `Material - Shadow Receive Enable`, `Material - Visible`, `Material - Light Group Key`, the Enlighten albedo, emissive and transparency keys, the line keys, and `Material - Outline Color` when the slot has an outline parameter.
+- Textures get a callback per `T3MaterialTexture` (vtable 0x140d27ba0) the same way; a texture binds as `sMaterialInput<mTextureIndex>`.
+
+### The conversion [EXE2 0x1407bb7b0, 0x1401cd380, 0x1401738a0]
+
+- The callback hands the property's floats to 0x1407bb7b0, which takes n of them: 1, 2, 3, 4 and 4 for value types 0–4.
+- Each is multiplied by 1, or by log2 10 (3.321928, 0x40549a78) when `mPropertyType` is 2 (`Material - Specular Power`: the shader raises 2 to it).
+- With flag bit 0 the first min(n, 3) results are raised to 2.2 (`powf`, 0x400ccccd); the gate 0x1401738a0 is always true at the shipped render level.
+- The results go to parameter buffer 0 (Base) when flag bit 1 is set, else buffer 1 (Main), at `mScalarOffset`, and to the pre-shader inputs at `mPreShaderScalarOffset`; a changed input sets dirty bit 0x2000.
+- Buffer ids 27 and 28 (BufferMaterialBase, BufferMaterialMain) are uploaded with `mParameterBufferScalarSize[0]` and `[1]` scalars. [EXE2 0x1407b9240]
+
+### Renderer-filled parameters [EXE2 0x1407b7dc0, 0x1407b9240, 0x14035ea10]
+
+- At load the instance keeps, per property type 0–29, the index of the slot's parameter of that type (slot offset 0x1fc + 4 × type) and a bit set of the types present (+0x64).
+- Type 1 is `Material - Glow Intensity`, 2 `Material - Specular Power`, 7–21 and 24–29 the line keys (`Material - Crease Angle`, `Material - Minimum Line Width`, `Material - Generate Smooth`, `Material - Horizon Fade`, …); these read their keys like any parameter.
+- Type 3 (unnamed in the data) is the outline colour: at each draw it takes the mesh's `Toon Outline Color` when its `Override Toon Outline Color` is set, else the material's `Material - Outline Color`.
+- Types 22 and 23 take two and three floats from the mesh's line fields at each draw, and type 6 a texture's float at +0x1ac; no treasure-room material has them, and their sources are not traced.
+
+### UV transforms [EXE2 0x1407b7dc0, 0x1401cd880, 0x1401cdd70, 0x14052d8e0]
+
+- A `T3MaterialTransform2D` reads thirteen keys named `<mParameterPrefix> <part>`: the symbol is the prefix's CRC-64 carried on over a space and the part (0x1401cd880), for the parts Move U, Move V, Scale U, Scale V, Scale Origin U, Scale Origin V, Shear U, Shear V, Shear Origin U, Shear Origin V, Rotate Origin U, Rotate Origin V, Rotate (the table 0x1410e8588, filled by 0x1401cd0a0). [LOCAL: the keys of the treasure room's props match]
+- The parts start at zero; once a key has a value the update (0x1407b9240, dirty bit 0x10000) rebuilds the transform.
+- 0x14052d8e0 composes, as row-vector float32 4×4 products in this order: translate(−scale origin) · scale(U, V, 1) · translate(scale origin) · shear (row 1 col 0 = Shear U, row 0 col 1 = Shear V, translation −(Shear U · Shear Origin V), −(Shear V · Shear Origin U)) · translate(−rotate origin) · rotation about z (a quaternion from `sinf`/`cosf` of Rotate × π/180 × 0.5, normalised) · translate(rotate origin); the move is added to the translation row, then an identity product.
+- The six results (m00, m01, m10, m11, m30, m31) go to `mScalarOffset0` (four) and `mScalarOffset1` (two) of the transform's buffer (flag bit 1 as for parameters), and to its pre-shader offsets when ≥ 0.
+
+### Checked [LOCAL s2_draw_check] [ORACLE2 ep201 Treasure Room Intro]
+
+- `packages/mcsm_game/tool/s2_draw_check.dart` rebuilds both buffers for every mesh draw of the oracle's frame dump that binds them (22 BufferMaterialBase and their Main buffers) from a headless session at the dump's chore time.
+- Every Main buffer matches bit for bit, pre-shader results included; Base matches except scalar 3 of the banners whose material inherits `material_environment_foliage.prop`: the exe holds 0 where the prop's Vector2 key 633554e9ee5fc2bf gives (1, 1) to the vec2 at Base[2–3]. Why is open.
 
 ## The mirror (`mcsm.material/1`) [LOCAL material_sweep]
 
