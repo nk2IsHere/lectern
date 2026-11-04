@@ -55,19 +55,19 @@ String eventLogDump(EventLogger logger) {
   return const JsonEncoder.withIndent(' ').convert({'logs': logs});
 }
 
-/// The exe's slot log from the branch script's `scene_end` event in
-/// [oracleLines] (its QueryEventLog answers: `{id, tag, kind, data}`, a
-/// Symbol's data as `symbol: "<unsigned decimal CRC>"`, a number's as Lua's
-/// `tostring`), or null when the log has no such event.
+/// The exe's slot log in [oracleLines] (its QueryEventLog answers: `{id,
+/// tag, kind, data}`, a Symbol's data as `symbol: "<unsigned decimal
+/// CRC>"`, a number's as Lua's `tostring`): the run's end query when it
+/// made one (a run past scene swaps, which load the next location's script
+/// as the session's end dump sees it, areas/s2.md "How to check it"), else
+/// the branch script's first `scene_end`; null when it has neither.
 Map<String, Object?>? exeEventLog(Iterable<Map<String, Object?>> oracleLines) {
-  Map<String, Object?>? last;
+  Map<String, Object?>? end, last;
   for (final e in oracleLines) {
-    if (e['type'] == 'scene_end') return (e['log'] as Map?)?.cast();
-    // A run that ends in a scene swap (no LoadScript) queries the log at
-    // its end (areas/s2.md "How to check it").
+    if (e['type'] == 'scene_end') end ??= (e['log'] as Map?)?.cast();
     if (e['type'] == 'slot_log') last = (e['log'] as Map?)?.cast();
   }
-  return last;
+  return last ?? end;
 }
 
 /// The differences between the exe's slot log ([exe], [exeEventLog]) and

@@ -52,6 +52,21 @@ const ep201NewGameSegments = <Segment>[
   ),
 ];
 
+/// Ep201 to the caves: the new game's segments, then BeaconTown from its
+/// first chore to its swap (the comparison drive,
+/// areas/s2.md "Episode 201").
+const ep201BeaconTownSegments = <Segment>[
+  ...ep201NewGameSegments,
+  Segment(
+    'beacon town',
+    'env_beaconTown_cs_Enter_7.chore',
+    endScene: 'adv_beaconTown.scene',
+    // The swap's LoadScript of the caves' script is the branch script's
+    // `scene_end`, a frame before the close.
+    ignore: {'scene_close:adv_orderhalltreasureroom201.scene', 'scene_end:'},
+  ),
+];
+
 /// The differences of [reports] in the verdict's kinds (every kind but
 /// [informationalKinds]), one line each: `<segment>\t<kind>\t<what>`, what
 /// being `exe only <t> <name>`, `port only <t> <name>` or
@@ -70,4 +85,7 @@ List<String> segmentDifferences(String segment, List<KindReport> reports) => [
 ];
 
 /// The segment lists `oracle_events.dart --segments` knows.
-const segmentSets = {'ep201-newgame': ep201NewGameSegments};
+const segmentSets = {
+  'ep201-newgame': ep201NewGameSegments,
+  'ep201-beacontown': ep201BeaconTownSegments,
+};
