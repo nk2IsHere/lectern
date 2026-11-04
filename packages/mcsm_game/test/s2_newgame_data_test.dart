@@ -14,8 +14,9 @@ import '../tool/oracle_events/segments.dart';
 
 /// A new game of Ep201 from the menu's Start through the recap and the
 /// treasure room to BeaconTown, on every branch of the treasure room's
-/// choices: each reference branch's recorded route (debug_run.dart
-/// `--episode --stop=BeaconTown.lua --fixed-idles --choose=n,n,n,n`)
+/// choices, and on through BeaconTown's free walk to the caves: each
+/// reference run's recorded route (debug_run.dart `--episode --stop=<script>
+/// --fixed-idles --choose=…`, with its drive script for the free walk)
 /// replayed with the audio bridge against the exe's event log of the same
 /// run, scene by scene (segments.dart): every kind on the exe's frames but
 /// the residuals the branch's `residuals.txt` names (load-dependent starts),
@@ -49,8 +50,8 @@ void main() {
 
   for (final dir in branches.isEmpty ? [''] : branches) {
     final name = dir.split('/').last;
-    test('$name: the recap and the treasure room on the exe\'s frames, and '
-        'the slot\'s event log', () {
+    test('$name: each scene on the exe\'s frames, and the slot\'s event '
+        'log', () {
       final run = replayRoute(slice, '$dir/route.jsonl');
       final oracleLines = readJsonLines('$dir/oracle_events.jsonl');
       final residuals = File('$dir/residuals.txt').existsSync()
@@ -59,7 +60,12 @@ void main() {
                 if (l.trim().isNotEmpty && !l.startsWith('#')) l,
             }
           : <String>{};
-      for (final seg in ep201NewGameSegments) {
+      // A reference past BeaconTown names its segment set in segments.txt.
+      final set = File('$dir/segments.txt').existsSync()
+          ? File('$dir/segments.txt').readAsStringSync().trim()
+          : 'ep201-newgame';
+      expect(segmentSets[set], isNotNull, reason: 'segment set $set');
+      for (final seg in segmentSets[set]!) {
         final reports = seg.compare(oracleLines, run.lines, names);
         for (final r in reports) {
           if (informationalKinds.contains(r.kind)) continue;
