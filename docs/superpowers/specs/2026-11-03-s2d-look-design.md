@@ -137,6 +137,18 @@ Order: L0 ∥ L1 → L2 → L3 → L4 ∥ L5 → L6. Total XL, above the roadmap
 6. **RenderDoc replay** needs DXVK's descriptor heap and buffers off; the frames are the same, but a DXVK update could change that.
 7. **Cost on the tablet.** The exe's high preset (HBAO medium, 4096 × 1024 MSAA cascades, a 16-layer moment array, clustered lights) is far heavier than S1's frame.
 
+## Engine gaps for the next release
+
+The renderer works around these without patching the engine; one engine release closes them at the end of S2d. Each names what it affects, the workaround in place and the flutter_gpu API that would close it.
+
+| Gap | Affects | Workaround now | API needed |
+|---|---|---|---|
+| Depth clamp | The key light's cascade shadow maps, which the exe draws with depth clamp on, so occluders in front of a cascade's near plane land at depth 0 (pancaked) instead of being clipped | The cascade programs' vertex shaders clamp depth to [0, w] per vertex (`GlslTranslator.clampDepth`, marked `depthClamp` in `programs.json`); a triangle crossing the near plane then lies slightly farther than per-pixel clamping would put it | `RenderPass.setDepthClampEnabled(bool)` (Metal `setDepthClipMode(.clamp)`, Vulkan `depthClampEnable`) |
+| Colour write masks | The main pass's second target (glow mask): opaque draws without glow write it with mask 0, translucent glowing draws with mask 7 | None: the runner writes every channel (known difference on the glow mask) | `RenderPass.setColorWriteMask(int attachment, int mask)` |
+| Stencil views | CS_DepthReduction's first pass reads the G-buffer's stencil (3 where it drew) through a uint view of the D32S8 depth target | A constant texture of 3 stands in: every pixel counts as drawn, so sky pixels enter the depth range | `Texture.makeView(aspect: stencil)`, sampled as an unsigned integer texture |
+| Mip chains one level short | Impeller caps a texture's mips at the bit length of its smaller side minus one, so 209 treasure-room textures lose their 1 × 1 level | Uploads stop one level early; only the smallest level differs | `createTexture` accepting floor(log2(max side)) + 1 levels |
+| No depth bias setter | Draws whose state carries a depth bias (constant, slope-scaled, clamp) | The runner ignores the bias | `RenderPass.setDepthBias(constant, slopeScale, clamp)` |
+
 ## Owner decisions (2026-11-03)
 
 1. **Engine scope:** Impeller and Flutter GPU are patched for texture arrays, 3D and buffer textures, the missing formats, a larger uniform limit and compute shaders (R4), on Metal and Vulkan; the compute fallbacks in R4 are not needed.
