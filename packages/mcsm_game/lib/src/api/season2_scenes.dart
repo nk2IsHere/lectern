@@ -21,6 +21,28 @@ class Season2State {
   /// The engine's free-walk flag (SetFreewalkEnabled).
   bool freewalk = false;
 
+  /// The agents whose Mover AgentEnableMover disabled, by lower-cased name
+  /// (a destroyed agent's goes with it).
+  final disabledMovers = <String>{};
+
+  /// The input mapper's pressed event codes (InputMapperKeyPressed): a
+  /// begin adds its code, an end removes it, as each queued event is
+  /// dispatched; a mouse move (0x400, 0x401) with no motion adds nothing.
+  final pressedCodes = <int>{};
+
+  /// The pressed set's step for one dispatched event.
+  void notePressed(int code, int type, double x, double y) {
+    if (type == 1) {
+      pressedCodes.remove(code);
+      return;
+    }
+    if (type != 0 || pressedCodes.contains(code)) return;
+    bool still(double v) =>
+        v >= -9.999999974752427e-7 && v <= 9.999999974752427e-7;
+    if ((code == 0x400 || code == 0x401) && still(x) && still(y)) return;
+    pressedCodes.add(code);
+  }
+
   /// ScenePreload callbacks due at the end of this frame; empty between
   /// frames, so snapshots never hold one.
   final preloadCallbacks = <LuaFunction>[];

@@ -182,12 +182,18 @@ class WalkAnimator {
   }
 
   /// `AgentGetForwardAnimVelocity`: |relativeNode| × "Walk Speed
-  /// Scale".
+  /// Scale". Without a velocity source (no forward, or a chore forward
+  /// with no chore agent of the owner's own name, such as `default`) S1
+  /// answers 0 and S2 its constant forward speed, unscaled
+  /// (formats/s2/chores.md "The walk animator's forward").
   double get forwardAnimVelocity {
     _syncForward();
     final v = _clipVelocity();
-    return v == null ? 0 : f32(v.length * _num('Walk Speed Scale', 1));
+    if (v == null) return s.runtime.engine.minecraft2 ? _s2NoSourceSpeed : 0;
+    return f32(v.length * _num('Walk Speed Scale', 1));
   }
+
+  static final _s2NoSourceSpeed = f32(1.0805025100708008);
 
   /// Update, frame step 20. The forward's controller follows the motion:
   /// each moving frame Pauses it (active, paused and fresh, so UpdateAll

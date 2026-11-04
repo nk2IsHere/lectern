@@ -83,6 +83,39 @@ void bindSeason2Api(LuaContext ctx) {
     return 1;
   });
 
+  // AgentEnableMover(agent, on): the agent's Mover writes its node from the
+  // chores again, or no longer (formats/s2/bindings.md, "Pathing and
+  // movers").
+  s.runtime.world.moverDisabled = (a) =>
+      s.season2.disabledMovers.contains(a.toLowerCase());
+  b('AgentEnableMover', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    final on = L.getTop() >= 2 && L.arg(2) != null && L.arg(2) != false;
+    L.setTop(0);
+    if (a == null) return 0;
+    on
+        ? s.season2.disabledMovers.remove(a.nameLower)
+        : s.season2.disabledMovers.add(a.nameLower);
+    return 0;
+  });
+
+  // InputMapperKeyPressed(code): whether the mapper holds the event code as
+  // pressed (formats/s2/bindings.md, "Input").
+  b('InputMapperKeyPressed', (L) {
+    final code = (L.toNumber(1) ?? 0).toInt();
+    L.setTop(0);
+    L.push(s.season2.pressedCodes.contains(code));
+    return 1;
+  });
+
+  // GetTimeScale(): the engine's time scale, which only the debug HUD's
+  // SetTimeScale changes, so 1 (formats/s2/bindings.md).
+  b('GetTimeScale', (L) {
+    L.setTop(0);
+    L.push(1.0);
+    return 1;
+  });
+
   // AgentRotateToWorld(agent, v): v turned by the agent's world rotation
   // (no translation), nil without an agent (formats/s2/bindings.md,
   // "Pathing and movers").

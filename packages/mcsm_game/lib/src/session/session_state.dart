@@ -125,7 +125,9 @@ extension GameSessionState on GameSession {
       w
         ..map(season2.agentPriority, w.str, w.int_)
         ..iter(season2.running, w.ref)
-        ..boolean(season2.freewalk);
+        ..boolean(season2.freewalk)
+        ..strs(season2.disabledMovers)
+        ..iter(season2.pressedCodes, w.int_);
       enlightenOf(this).snapWrite(w);
       s2Visibility!.snapWrite(w);
     }
@@ -251,6 +253,8 @@ extension GameSessionState on GameSession {
       r.mapInto(season2.agentPriority, r.str, r.int_);
       r.setInto(season2.running, r.ref<GameAgent>);
       season2.freewalk = r.boolean();
+      r.setInto(season2.disabledMovers, r.str);
+      r.setInto(season2.pressedCodes, r.int_);
       enlightenOf(this).snapRead(r);
       s2Visibility!.snapRead(r);
     }

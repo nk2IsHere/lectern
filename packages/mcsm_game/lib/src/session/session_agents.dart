@@ -486,6 +486,7 @@ extension GameSessionAgents on GameSession {
     // Agent destruction kills its controllers: the path's waiter
     // resumes; the Style's idles and callbacks go with it.
     pathMovers.remove(a)?.stop();
+    season2.disabledMovers.remove(a.nameLower);
     style.agents.remove(a)?.dispose();
     runtime.engine.forgetAgent(a.name);
     runtime.world.forget(a.name);

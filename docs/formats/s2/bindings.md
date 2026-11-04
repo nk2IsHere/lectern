@@ -56,9 +56,16 @@ The port's S2-only bindings are `packages/mcsm_game/lib/src/api/season2.dart`, `
   The rest of the frame keeps S1's order: the controllers (0x140123cf0), input, scenes, scripts, chores, NavCams, the walk animators' pre-pass (0x14039b8f0), `Mover::UpdateAll` (0x1403be390), the triggers (0x140396500), the Periodics, the DlgManager and the walk animators (0x14039bb70). [EXE2 0x1401271f0]
   So a trigger fires in the frame the path brings its target in, a frame before the S1 order would; BeaconTown's four walks to their triggers land on the exe's frames with it. [ORACLE2 ep201 BeaconTown free walk]
 - `AgentRotateToWorld(agent, v)` returns v turned by the agent node's world rotation (+0x80, refreshed first when dirty), with no translation; nil without an agent. [EXE2 0x1404a1b30]
-- `AgentEnableMover(agent, on)` gets or creates the agent's `Mover` (the chore-placement component, 0xf0 bytes) and clears bit 4 of its flags (+0x10) for a true argument, sets it for a false one. [EXE2 0x1404a0890, 0x14009ae00]
+- `AgentEnableMover(agent, on)` gets or creates the agent's `Mover` (the chore-placement component, 0xf0 bytes) and clears bit 4 of its flags (+0x10) for a true argument, sets it for a false one; `Mover::UpdateAll` (0x1403be390, every Mover in its global list) skips the whole update of a Mover with the bit set, so the chores no longer write that agent's node. [EXE2 0x1404a0890, 0x14009ae00, 0x1403be78e–0x1403be798]
+  CombatCharacter.lua disables a fighter's Mover while its attack plays within the target's collision distance, so the attack chore doesn't push it into the target.
 - `DlgEvaluateGetNextChore(dlg, node)` answers nil when the dialog does not resolve or no node is given (the navigation's use paths pass none); with a node it pushes the chore handle an evaluation from that node (0x1402b0350) answers, or nil; which chore that is was not traced. [EXE2 0x1404fa7f0, 0x1404faa32–0x1404faa3a, 0x1402b0350]
 - PathTo places and faces the agent on the new path at once only when the mover already had a path (+0x88) when it was called; a path from standing first moves in the next update. [EXE2 0x140449daf–0x140449dba, 0x14044a440, 0x140449af0]
+
+## Input [EXE2 0x1404bc370, 0x140293aa0, 0x140292a20, 0x140292fb0]
+
+- The input mapper keeps a map of pressed event codes (0x1410ba5c0) that the dispatch updates for each queued event before the maps see it: a begin adds its code with its x and y (a mouse move, 0x400 or 0x401, only when either value is outside ±1e-6), an end removes it. [EXE2 0x140292d55, 0x140292fb0]
+- `InputMapperKeyPressed(code)` answers whether that map holds the code; Chase.lua reads W, A, S and D (or the left stick) through it each frame. [EXE2 0x1404bc370, 0x140293aa0]
+- `GetTimeScale()` is the engine's time scale, 1 unless the debug HUD's `SetTimeScale` changed it.
 
 ## The treasure room's branches and its end [ORACLE2 ep201 Treasure Room branches] [LOCAL Game.lua, DialogChoices.lua]
 

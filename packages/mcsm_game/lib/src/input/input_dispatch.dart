@@ -64,6 +64,11 @@ void dispatchInput(GameSession s) {
   // The count is re-read per event: events posted by handlers run now.
   for (var i = 0; i < input.queue.length; i++) {
     final e = input.queue[i];
+    // S2's mapper notes the event's code as pressed or released before the
+    // maps see it (formats/s2/bindings.md, "Input").
+    if (s.runtime.engine.minecraft2) {
+      s.season2.notePressed(e.code, e.type, e.x, e.y);
+    }
     var at = input.active.isEmpty ? null : input.active.first;
     while (at != null) {
       _handle(s, at, e);

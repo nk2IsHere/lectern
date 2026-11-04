@@ -92,6 +92,11 @@ class AgentWorld {
   /// default 1; the game session answers from its scenes).
   double Function(String agent) timeScaleOf = (_) => 1;
 
+  /// Whether the agent's Mover is disabled (S2's `AgentEnableMover(agent,
+  /// false)` sets its flag bit 4, and the Mover's update then writes
+  /// nothing; the game session answers, S1 never disables one).
+  bool Function(String agent) moverDisabled = (_) => false;
+
   /// A snapshot of the world: attachments, last poses, the Movers' own
   /// state and the attachment scan's progress. (What a replica was sent
   /// starts fresh: the replica does.)
@@ -418,11 +423,13 @@ class AgentWorld {
       for (final MapEntry(key: agent, value: s) in states.entries) {
         _poses[lowerName(agent)] = s.pose;
         _absolutePoses[lowerName(agent)] = s.absolutePose;
-        _move(agent, s, dt);
+        if (!moverDisabled(agent)) _move(agent, s, dt);
       }
       // A Mover whose agent left the states still drops its transient mix.
       for (final m in [..._movers.values]) {
-        if (!states.containsKey(m.agent)) _move(m.agent, null, dt);
+        if (!states.containsKey(m.agent) && !moverDisabled(m.agent)) {
+          _move(m.agent, null, dt);
+        }
       }
     }
     // The attachment scan reads every agent's Location Info. With
