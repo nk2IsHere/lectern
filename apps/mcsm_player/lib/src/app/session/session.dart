@@ -604,33 +604,9 @@ class Session {
   void drawOverlay(Canvas canvas, Rect rect) {
     // The 3D scene rendered: its view culling ends (LookBinding.afterRender).
     hosts.current?.look?.afterRender();
-    // The UI scenes over the 3D frame, each with its own camera.
-    for (final (i, (scene, camera, look)) in _uiDraws.indexed) {
-      // As the 3D painter does: update right before the render, so meshes
-      // the text passes built since apply() are drawn.
-      scene.update(_dt);
-      // A UI scene with nothing visible would draw a transparent frame: it
-      // isn't rendered (five or more UI scenes are active in play, most
-      // empty, each a full-window pass chain).
-      if (look == null && !_drawsAnything(scene)) {
-        scene.surface.forgetLastImage();
-        continue;
-      }
-      final paced = scene.pacedFrameCount;
-      // Another 3D scene: its render textures, shadow maps and view
-      // culling, as the shown scene's (beforeRender).
-      if (rect.width > 0 && rect.height > 0) {
-        look?.renderTextures(scene, aspect: rect.width / rect.height);
-      }
-      look?.beforeRender(
-        scene,
-        viewProjection: camera.getViewTransform(rect.size),
-      );
-      scene.render(camera, canvas, viewport: rect);
-      look?.afterRender();
-      if (scene.pacedFrameCount != paced) onTiming?.call('paced.ui', 1);
-      onUiRendered?.call(scene, i);
-    }
+    // The UI scenes over the 3D frame, each with its own camera; S2's
+    // renderer draws them in its own frame (its UI views).
+    if (s2 == null) _drawUiScenes(canvas, rect);
     final drawn = showCursor && !view.cursorHidden;
     // With the UI's assets the cursor is S1's own texture; the placeholder
     // ring otherwise.
@@ -659,6 +635,36 @@ class Session {
               .devicePixelRatio,
         );
       }
+    }
+  }
+
+  /// S1's UI scenes over the 3D frame, each with its own camera.
+  void _drawUiScenes(Canvas canvas, Rect rect) {
+    for (final (i, (scene, camera, look)) in _uiDraws.indexed) {
+      // As the 3D painter does: update right before the render, so meshes
+      // the text passes built since apply() are drawn.
+      scene.update(_dt);
+      // A UI scene with nothing visible would draw a transparent frame: it
+      // isn't rendered (five or more UI scenes are active in play, most
+      // empty, each a full-window pass chain).
+      if (look == null && !_drawsAnything(scene)) {
+        scene.surface.forgetLastImage();
+        continue;
+      }
+      final paced = scene.pacedFrameCount;
+      // Another 3D scene: its render textures, shadow maps and view
+      // culling, as the shown scene's (beforeRender).
+      if (rect.width > 0 && rect.height > 0) {
+        look?.renderTextures(scene, aspect: rect.width / rect.height);
+      }
+      look?.beforeRender(
+        scene,
+        viewProjection: camera.getViewTransform(rect.size),
+      );
+      scene.render(camera, canvas, viewport: rect);
+      look?.afterRender();
+      if (scene.pacedFrameCount != paced) onTiming?.call('paced.ui', 1);
+      onUiRendered?.call(scene, i);
     }
   }
 

@@ -7,12 +7,31 @@ import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 /// S2's renderer in the player: each applied frame, S2's frame plan built
 /// from the replica (the frame source the checks compare with the oracle)
 /// and run on this GPU; the painter shows the last finished frame's back
-/// buffer. The S1 host keeps the scene's UI, particles and texts.
+/// buffer, its UI scenes included. The S1 host keeps the scene's particles
+/// and world texts.
 class S2LookHost {
   S2LookHost._(this.view, this.builder, this.runner, this._log)
     : source = S2RuntimeFrameSource(
         view.runtime,
         cameraView: () => view.shownCamera,
+        // The drawn UI scenes with the draw answers' cameras, and their
+        // texts as the player lays them out (S2's UI views).
+        uiScenes: () => s2UiSceneViews(
+          view.slice,
+          [
+            for (final s in view.active)
+              (
+                name: s.name,
+                hidden: s.hidden,
+                renderPriority: s.renderPriority,
+              ),
+          ],
+          (name) => view.cameras[name.toLowerCase()],
+        ),
+        textOf: (name) => switch (view.findAgent(name)) {
+          final a? => view.resolveText(a),
+          null => null,
+        },
       );
 
   /// The S2 renderer for [slice] when it is an S2 slice with shaders.
