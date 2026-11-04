@@ -102,12 +102,21 @@ class WalkAnimator {
   /// here (Chore::Play doesn't play it either): it stays inactive until
   /// [update] pauses it on the first moving frame (see formats/telltale/
   /// engine-api/walking.md, "A chore-valued forward").
+  ///
+  /// Minecraft2.exe's key callback, past the equal-value return, makes
+  /// nothing for a hidden agent (its old controller killed, the value left
+  /// unset), so the forward is made when the show fires the callbacks again
+  /// (formats/s2/chores.md "The walk animator's forward").
   void _syncForward() {
     final value = _key('Walk Animation - Forward');
     final anm = Runtime.baseLayerAnim(value);
     final chore = anm == null ? Runtime.baseLayerChore(value) : null;
     if (anm == forwardAnm && chore == forwardChore) return;
     _killForward();
+    if (s.runtime.engine.minecraft2 && agent.hidden) {
+      forwardAnm = forwardChore = null;
+      return;
+    }
     forwardAnm = anm;
     forwardChore = chore;
     if (anm != null) {

@@ -49,10 +49,13 @@ void bindSeason2Api(LuaContext ctx) {
     return 1;
   });
 
-  // The scene agent's properties in that scene's own set, as
-  // AgentGetSceneProperties has them for a live agent.
+  // The agent's properties in that scene's own set, as
+  // AgentGetSceneProperties has them for a live agent; the scene is a
+  // resource handle, so a scene that is not open answers from its file
+  // (Game_AddScene asks before adding one) [ORACLE2 ep201 new game].
   b('SceneGetAgentSceneProps', (L) {
-    final sc = ctx.toScene(L.arg(1));
+    final a1 = L.arg(1);
+    final sc = ctx.toScene(a1);
     final v = L.arg(2);
     final name = v is String ? v : ctx.toAgent(v)?.name;
     L.setTop(0);
@@ -60,11 +63,23 @@ void bindSeason2Api(LuaContext ctx) {
     for (final x in sc?.agents ?? const <GameAgent>[]) {
       if (x.name == name) a = x;
     }
-    L.push(
-      a == null
-          ? null
-          : ctx.propSetTable(s.runtime.agentSceneSet(a.name, entry: a.data)),
-    );
+    if (a != null) {
+      L.push(ctx.propSetTable(s.runtime.agentSceneSet(a.name, entry: a.data)));
+      return 1;
+    }
+    final low = name?.toLowerCase();
+    final entry = sc == null || sc.active || low == null
+        ? null
+        : sc.agentData.where((d) => d.name.toLowerCase() == low).firstOrNull;
+    if (entry == null) {
+      L.push(null);
+      return 1;
+    }
+    final set = s.runtime.agentSceneSet(entry.name, entry: entry);
+    if (set.ownKeys.isEmpty && set.parents.isEmpty) {
+      s.runtime.fillAgentSet(set, entry.json);
+    }
+    L.push(ctx.propSetTable(set));
     return 1;
   });
 

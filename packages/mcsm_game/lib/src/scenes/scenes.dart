@@ -472,7 +472,33 @@ class SceneManager {
 
   GameAgent? findAgent(String name) {
     final l = _agents[lowerName(name)];
-    return l == null || l.isEmpty ? null : l.first;
+    if (l == null || l.isEmpty) return null;
+    final prio = agentPriorityOf;
+    if (prio == null || l.length == 1) return l.first;
+    var best = l.first;
+    var top = prio(best.scene);
+    for (var i = 1; i < l.length; i++) {
+      final p = prio(l[i].scene);
+      if (p > top) {
+        best = l[i];
+        top = p;
+      }
+    }
+    return best;
+  }
+
+  /// S2's agent priority of a scene (SceneAddWithOptions,
+  /// SceneSetAgentPriorities): the engine's name map holds, for each name,
+  /// the agent of the scene with the highest, a tie keeping the agent that
+  /// came first (formats/s2/bindings.md "Scene swaps"); null in S1 sessions,
+  /// where the first created always answers.
+  int Function(GameScene s)? agentPriorityOf;
+
+  /// A change of [agentPriorityOf]'s answers: names may resolve to other
+  /// agents.
+  void agentPrioritiesChanged() {
+    liveVersion++;
+    onLiveChanged?.call();
   }
 
   /// The last agent of [sc] named as the scene (case-insensitive), in the

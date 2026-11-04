@@ -219,6 +219,10 @@ extension _GameSessionWiring on GameSession {
       runtime.world.noteLocation(a.name, info);
     });
     scenes = SceneManager(slice, this);
+    if (season == GameSeason.s2) {
+      scenes.agentPriorityOf = (s) =>
+          season2.agentPriority[s.nameLower] ?? 1000;
+    }
     // Agents are (name, scene): a name resolves to the live
     // agent's own entry first.
     slice.liveAgent = (n) => scenes.findAgent(n)?.data;

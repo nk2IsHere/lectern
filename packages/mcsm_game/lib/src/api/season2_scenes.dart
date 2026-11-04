@@ -1,6 +1,9 @@
 // S2's scene, walk and property bindings on the treasure room's path,
 // traced in Minecraft2.exe (formats/s2/bindings.md "On the treasure room's
 // path"). Bound for S2 sessions only.
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../scenes/scenes.dart';
@@ -61,7 +64,11 @@ void bindSeason2Scenes(LuaContext ctx) {
       open: false,
     );
     L.setTop(0);
-    st.agentPriority[sceneFileName(name).toLowerCase()] = prio;
+    final key = sceneFileName(name).toLowerCase();
+    if ((st.agentPriority[key] ?? 1000) != prio) {
+      st.agentPriority[key] = prio;
+      s.scenes.agentPrioritiesChanged();
+    }
     s.scenes.add(name, code);
     return 0;
   });
@@ -77,16 +84,23 @@ void bindSeason2Scenes(LuaContext ctx) {
     L.setTop(0);
     if (t is! LuaTable) return 0;
     Object? k;
+    var changed = false;
     while (true) {
       final next = t.next(k);
       if (next == null) break;
       k = next.$1;
       final sc = ctx.toScene(k);
       final v = next.$2;
-      if (sc != null && v is double) {
-        st.agentPriority[sc.name.toLowerCase()] = v.truncate();
+      // A negative priority or the scene's own is left (the exe's test).
+      if (sc != null && v is double && v >= 0) {
+        final key = sc.name.toLowerCase();
+        if ((st.agentPriority[key] ?? 1000) != v.truncate()) {
+          st.agentPriority[key] = v.truncate();
+          changed = true;
+        }
       }
     }
+    if (changed) s.scenes.agentPrioritiesChanged();
     return 0;
   });
 
@@ -124,4 +138,65 @@ void bindSeason2Scenes(LuaContext ctx) {
     }
     return 0;
   });
+
+  // SceneRemoveAsync(scene [, callback]): the remove queue's entry with its
+  // async flag; the queue's processing takes the scene out of the active
+  // list at once and destroys its agents over the next frames, then calls
+  // the callback (formats/s2/bindings.md "Scene swaps"). The scene goes as
+  // SceneRemove's does here; the callback runs once it has gone, from a
+  // thread of its own.
+  b('SceneRemoveAsync', (L) {
+    final name = L.toStr(1);
+    final cb = L.arg(2);
+    L.setTop(0);
+    if (name == null) return 0;
+    s.scenes.remove(name);
+    if (cb is LuaFunction) {
+      ctx.sm.start(_afterRemove[ctx.vm] ??= _afterRemoveFn(ctx), [name, cb]);
+    }
+    return 0;
+  });
+
+  // The current script's name (ScriptManagerGetCurrentScriptName's), which
+  // Game_SwapScene sets for the scene it swaps to.
+  b('ScriptManagerSetCurrentScriptName', (L) {
+    final name = L.toStr(1);
+    L.setTop(0);
+    if (name != null) s.currentScript = name;
+    return 0;
+  });
+
+  // Records a scene for the effect preload lists, which only the
+  // recording build does: false.
+  b('RenderEffectPreloadRecordScene', (L) {
+    L.setTop(0);
+    L.push(false);
+    return 1;
+  });
+
+  // Removes the first camera-change callback of that name (exact case);
+  // whether one was removed.
+  b('SceneRemoveOnCameraChangeCallback', (L) {
+    final sc = ctx.toScene(L.arg(1));
+    final fn = L.toStr(2);
+    L.setTop(0);
+    L.push(sc != null && fn != null && sc.cameraCallbacks.remove(fn));
+    return 1;
+  });
 }
+
+/// The waiting function of [LuaContext]'s state for SceneRemoveAsync.
+final _afterRemove = Expando<LuaFunction>('after remove');
+
+LuaFunction _afterRemoveFn(LuaContext ctx) =>
+    ctx.vm.load(
+          Uint8List.fromList(
+            latin1.encode(
+              'local name, cb = ... '
+              'repeat WaitForNextFrame() until not SceneIsActive(name) '
+              'cb()',
+            ),
+          ),
+          '=SceneRemoveAsync',
+        )
+        as LuaFunction;
