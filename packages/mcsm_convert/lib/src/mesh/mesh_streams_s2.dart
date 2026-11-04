@@ -83,6 +83,11 @@ Uint8List encodeMeshStreamsS2(MeshS2 mesh) {
     'positionScale': mesh.data['mPositionScale'],
     'positionOffset': mesh.data['mPositionOffset'],
     'positionWScale': mesh.data['mPositionWScale'],
+    // The mesh's bounds as T3MeshData stores them: the cascade cull reads
+    // the sphere per batch and the shadow fit the box (formats/s2/
+    // lighting.md "The key light's cascades").
+    'boundingBox': _box(mesh.data['mBoundingBox']),
+    'boundingSphere': _sphere(mesh.data['mBoundingSphere']),
   };
   final json = utf8.encode(jsonEncode(header));
   final headLen = 12 + json.length;
@@ -93,6 +98,24 @@ Uint8List encodeMeshStreamsS2(MeshS2 mesh) {
     ..add(Uint8List(pad))
     ..add(payload.takeBytes());
   return out.takeBytes();
+}
+
+List<double>? _vec(Object? v) =>
+    v is List ? [for (final x in v) (x as num).toDouble()] : null;
+
+/// A BoundingBox as min then max, null when the mesh lacks one.
+List<double>? _box(Object? b) {
+  if (b is! MetaObject) return null;
+  final lo = _vec(b['mMin']), hi = _vec(b['mMax']);
+  return lo == null || hi == null ? null : [...lo, ...hi];
+}
+
+/// A Sphere as centre then radius, null when the mesh lacks one.
+List<double>? _sphere(Object? s) {
+  if (s is! MetaObject) return null;
+  final c = _vec(s['mCenter']);
+  final r = s['mRadius'];
+  return c == null || r is! num ? null : [...c, r.toDouble()];
 }
 
 Uint8List _u32s(List<int> v) {

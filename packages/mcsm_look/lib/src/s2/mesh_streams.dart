@@ -110,6 +110,13 @@ class S2MeshStreams {
   List<double> get positionOffset => _vec('positionOffset');
   List<double> get positionWScale => _vec('positionWScale');
 
+  /// The mesh's bounds as its T3MeshData stores them: box min then max,
+  /// sphere centre then radius; null in slices made before they were kept.
+  List<double>? get boundingBox =>
+      header['boundingBox'] == null ? null : _vec('boundingBox');
+  List<double>? get boundingSphere =>
+      header['boundingSphere'] == null ? null : _vec('boundingSphere');
+
   /// Vertex buffer [k]: (stride, bytes as stored).
   (int, Uint8List) vertexBuffer(int k) {
     final v = (header['vertexBuffers'] as List)[k] as Map;
