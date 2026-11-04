@@ -9,7 +9,7 @@ Proven-faithful behaviour and deliberate changes are [quirks](../quirks/README.m
 One file per entry: `KD-<area>-<slug>.md`, with frontmatter (`id`, `title`, `where`, `size`, `added`, `evidence`) and three short sections: **Difference**, **Evidence**, **Status**; at most 30 lines.
 Ids never change and are never reused.
 
-15 entries.
+16 entries.
 
 ## ep104
 
@@ -50,3 +50,9 @@ Ids never change and are never reused.
 | [KD-ep108-arena-walls-debug-start-light](KD-ep108-arena-walls-debug-start-light.md) | Ep108 adv_arenaWalls, cs_oldBuildersRollOut_18 from the "Arena Walls" debug start | The exe's Arena Walls debug start is much darker and has a dirt wall where a played path has brick | whole frame |
 | [KD-ep108-lava-race-extra-casters](KD-ep108-lava-race-extra-casters.md) | Ep108 adv_arenaLavaRace, amb_leapOverMoat_1 after 6.18 s | The port's type-3 shadow caster list also holds TNT and Green01 agents; the exe renders Jesse's map only | off-screen casters |
 | [KD-ep108-stop-the-match-speed](KD-ep108-stop-the-match-speed.md) | Ep108 adv_arenaWalls, cs_stopTheMatch_8 (new game A route) | The port plays cs_stopTheMatch_8 at about 0.95× speed where a forced exe play runs at 1.0× | about 5 % chore speed |
+
+## ep201
+
+| Id | Where | Difference | Size |
+|---|---|---|---|
+| [KD-ep201-fast-shader-form](KD-ep201-fast-shader-form.md) | S2, every scene (measured in Ep201 adv_orderHallTreasureRoom201, set A1 and the first choice) | S2's shaders run in the fast form, a level off the exact translation on a few pixels | under 0.25 % of a frame's pixels, almost all by 1–2 levels |
