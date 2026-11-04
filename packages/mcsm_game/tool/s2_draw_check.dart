@@ -183,6 +183,7 @@ Future<void> main(List<String> args) async {
       mat.slots[0]!,
       chain,
       mesh,
+      batch,
       lm != null,
       verbose,
     );
@@ -258,6 +259,7 @@ void _checkProgram(
   S2MaterialSlot slot,
   S2KeyValue chain,
   S2MeshStreams mesh,
+  S2MeshBatch batch,
   bool lightmapped,
   bool verbose,
 ) {
@@ -309,6 +311,46 @@ void _checkProgram(
       'blend=$blend',
     );
   }
+  final effect = s2PassEffect(passType)!;
+  final state = s2MeshDrawState(
+    effect,
+    blendMode: blend,
+    translucent: translucent,
+    doubleSided:
+        s2Bool(chain, _hex('Material - Double Sided'), false) ||
+        (batch.json['usage'] as int) & 4 != 0,
+    glows: slot.glows,
+  );
+  final diffs = _stateDiffs(state, r, effect);
+  stats.state(diffs.isEmpty);
+  if (diffs.isNotEmpty || verbose) {
+    stdout.writeln('$label state ${diffs.isEmpty ? 'ok' : diffs.join(', ')}');
+  }
+}
+
+/// Where [s] differs from the draw's recorded Vulkan state (DXVK's: front
+/// faces counter-clockwise under its flipped viewport, as D3D's clockwise).
+List<String> _stateDiffs(S2DrawState s, Map<String, Object?> r, int effect) {
+  final out = <String>[];
+  final raster = r['raster'] as Map, depth = r['depth'] as Map;
+  final cull = (raster['cull'] as String).toLowerCase();
+  if ((cull == 'nocull' ? 'none' : cull) != s.cull) out.add('cull $cull');
+  if (depth['write'] != s.depthWrite) out.add('depthWrite ${depth['write']}');
+  if ((depth['func'] as String).toLowerCase() != s.depthFunc.toLowerCase()) {
+    out.add('depthFunc ${depth['func']}');
+  }
+  final blends = (r['blends'] as List? ?? const []).cast<Map>();
+  for (var i = 0; i < blends.length && i < s.blends.length; i++) {
+    final b = blends[i], o = s.blends[i];
+    if (b['on'] != o.enabled || b['mask'] != o.writeMask) {
+      out.add('target$i on=${b['on']} mask=${b['mask']}');
+    } else if (o.enabled &&
+        '${(b['c'] as List).map((e) => '$e'.toLowerCase())}' !=
+            '${o.color.map((e) => e.toLowerCase())}') {
+      out.add('target$i ${b['c']}');
+    }
+  }
+  return out;
 }
 
 String _hex(String name) => s2SymbolConcat('0' * 16, name);
@@ -472,6 +514,9 @@ class _Stats {
     );
   }
 
+  var stateOk = 0, stateDiff = 0;
+  void state(bool ok) => ok ? stateOk++ : stateDiff++;
+
   void program(String label, bool ok, bool exact) {
     ok ? programOk++ : programDiff++;
     if (exact) programExact++;
@@ -491,5 +536,6 @@ class _Stats {
       '== programs: $programOk match the exe\'s shaders, $programDiff differ '
       '($programExact exact keys)',
     );
+    stdout.writeln('== draw states: $stateOk match, $stateDiff differ');
   }
 }

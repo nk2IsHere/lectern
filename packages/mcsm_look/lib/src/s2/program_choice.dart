@@ -240,10 +240,12 @@ Map<String, S2Program> _family(
 /// "Draw states"), in Direct3D 11 terms with the exe's reversed depth:
 /// the main pass tests equal against the pre-Z depth when opaque and
 /// greater-equal when translucent, writing none; pre-Z and G-buffer write
-/// depth with greater-equal; shadow maps with less-equal. Double-sided
-/// materials draw without culling. A translucent draw blends target 0 by
+/// depth with greater-equal; shadow maps with less-equal. A double-sided
+/// draw (the material's `Material - Double Sided`, or its batch's usage bit
+/// 4) draws without culling. A translucent draw blends target 0 by
 /// its blend mode and, when its material glows, target 1 by the same with
-/// alpha masked off; an opaque glowing draw writes target 1 whole.
+/// alpha masked off, and an add (5) blends all of target 1 as it does
+/// target 0; an opaque glowing draw writes target 1 whole.
 /// [ORACLE2 ep201 Treasure Room Intro] [EXE2 0x14036a3b0]
 S2DrawState s2MeshDrawState(
   int effect, {
@@ -273,7 +275,9 @@ S2DrawState s2MeshDrawState(
         depthFunc: 'greaterEqual',
         blends: [
           S2Blend(enabled: true, color: f, alpha: _alphaZero),
-          glows
+          blendMode == 5
+              ? S2Blend(enabled: true, color: f, alpha: _alphaZero)
+              : glows
               ? S2Blend(
                   enabled: true,
                   color: f,
