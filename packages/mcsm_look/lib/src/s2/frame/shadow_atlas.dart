@@ -22,8 +22,7 @@ class S2AtlasCell {
 /// layer, then row, then column; a shadow asked for again at its level
 /// keeps its cell, and when none is free the least recently asked-for
 /// shadows not asked for this frame are evicted (enough for the request,
-/// at most twice it). [EXE2 0x1401dfa50, 0x1401dfd30, 0x1401e0430,
-/// 0x1401e02e0, 0x1401e01d0, 0x1401dfcb0]
+/// at most twice it). [formats/s2/lighting.md]
 class S2ShadowAtlas {
   S2ShadowAtlas({this.size = 1024, this.layers = 16})
     : _occupied = List.filled(layers, 0);
@@ -50,7 +49,7 @@ class S2ShadowAtlas {
   S2AtlasCell cell(String owner) => cells[owner] ??= S2AtlasCell();
 
   /// The smallest level whose cell side is at least [resolution] texels
-  /// (coarsest first, from level 2). [EXE2 0x1401dfcb0]
+  /// (coarsest first, from level 2). [formats/s2/lighting.md]
   int levelFor(int resolution) {
     var level = 2;
     var side = (size - 0x30) >> 2;
@@ -81,7 +80,7 @@ class S2ShadowAtlas {
   }
 
   /// A cell of [level] for [c]: its side in texels, 0 when the atlas is
-  /// full of shadows asked for this frame. [EXE2 0x1401dfd30]
+  /// full of shadows asked for this frame. [formats/s2/lighting.md]
   int allocate(S2AtlasCell c, int level) {
     final n = 1 << level;
     final side = (size - (n - 1) * 16) ~/ n;
@@ -126,7 +125,7 @@ class S2ShadowAtlas {
 
   /// Frees the oldest shadows not asked for this frame until [most] cells
   /// are free or none are left; when fewer than [least] would come free,
-  /// frees none. [EXE2 0x1401e0430]
+  /// frees none. [formats/s2/lighting.md]
   int _evict(int least, int most) {
     final taken = <S2AtlasCell>[];
     var freed = 0;
@@ -156,7 +155,7 @@ S2ShadowAtlas s2ShadowAtlas(S2Frame f) =>
     _atlases[f.memory] ??= S2ShadowAtlas();
 
 /// A local light's lit area: a point light's sphere 4πr², a spot's cone
-/// base π(r·tan(θ/2))². [EXE2 0x1403d72ad]
+/// base π(r·tan(θ/2))². [formats/s2/lighting.md]
 double s2LocalShadowArea({
   required bool spot,
   required double radius,
@@ -171,8 +170,7 @@ double s2LocalShadowArea({
 }
 
 /// The resolution a local light's shadow asks for: the square root of its
-/// lit area times 16, 32 or 64 by its Shadow Quality. [EXE2 0x1403d72ad,
-/// 0x1404668c0]
+/// lit area times 16, 32 or 64 by its Shadow Quality. [formats/s2/lighting.md]
 int s2LocalShadowResolution({
   required bool spot,
   required double radius,
@@ -195,7 +193,7 @@ int s2LocalShadowResolution({
 
 /// A shadow's moment-blur filter radius: its softness times half its map's
 /// side over the square root of the area the map covers (BufferShadow
-/// clamps it to 4.5). [EXE2 0x14052d310]
+/// clamps it to 4.5). [formats/s2/lighting.md]
 double s2ShadowFilterRadius(double softness, double area, double side) =>
     _f(_f(_f(_f(softness) * 0.5) * _f(side)) / ucrt.sqrtf(_f(area)));
 

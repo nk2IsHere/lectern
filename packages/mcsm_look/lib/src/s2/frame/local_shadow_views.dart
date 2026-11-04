@@ -109,7 +109,7 @@ class S2LocalShadowView {
 
 /// The tetrahedral faces' tilt (the axis 27.37° off the horizontal) and
 /// fields of view: 145.98° and 128.05°, the exe's settings.
-/// [EXE2 0x14052d550, data 0x14102b468, 0x14102b46c]
+/// [formats/s2/lighting.md]
 final _tilt = _f(27.36780516 * 0.017453292519943295);
 final _fovA = _bits(0x4311fa7b), _fovB = _bits(0x43000ce4);
 
@@ -150,7 +150,7 @@ final _unturned = s2ViewMatrix(const [0, 0, 0, 1], const [0, 0, 0]);
 
 /// The camera's field of view as the exe stores it (degrees × 4/3, its
 /// units of 3/4°) and its fill turns it into radians (× π/240 in float32).
-/// [EXE2 0x14052d550] [ORACLE2 ep201 Treasure Room Intro, pass 4: the
+/// [formats/s2/lighting.md] [ORACLE2 ep201 Treasure Room Intro, pass 4: the
 /// faces' sTanCameraVFOV]
 double _fov(double degrees) {
   final units = _f(_f(degrees * 800) * _f(1 / 600));
@@ -164,7 +164,7 @@ double _near(S2EnvLight l) =>
 /// along +z and −z with the 128.05° field of view, faces 2 and 3 tilt up
 /// and look along −x and +x with 145.98° (aspects the ratio of the two
 /// half-angle tangents), packed into the map as its bottom and top halves
-/// and right and left halves. [EXE2 0x1407d74a0, 0x14052d550] [ORACLE2 ep201
+/// and right and left halves. [formats/s2/lighting.md] [ORACLE2 ep201
 /// Treasure Room Intro, passes 4, 9, 10 and eid 671]
 List<S2LocalShadowView> s2PointShadowViews(S2EnvLight l) {
   final s = ucrt.sinf(_tilt), c = ucrt.cosf(_tilt);
@@ -222,7 +222,7 @@ List<S2LocalShadowView> s2PointShadowViews(S2EnvLight l) {
 }
 
 /// A spot light's one view: the light's axes, its outer cone as the field
-/// of view, aspect 1, the whole map. [EXE2 0x1407d74a0]
+/// of view, aspect 1, the whole map. [formats/s2/lighting.md]
 S2LocalShadowView s2SpotShadowView(S2EnvLight l) => S2LocalShadowView(
   axes: [
     [for (final x in l.axisX) -x],

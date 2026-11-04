@@ -130,7 +130,7 @@ void _cascadeSet(
 /// from a camera at the scene's centre moved back along the light by 0.7 of
 /// the scene box's diagonal, the scene box, the light's softness, the set's
 /// lambda and count, the camera's clip range as the depth range, and the
-/// cascade side. [EXE2 0x1407d8ab0, 0x1407dbf80]
+/// cascade side. [formats/s2/frame.md]
 Uint8List _cascadeView(
   S2Frame f,
   S2EnvLight light,
@@ -173,7 +173,7 @@ Uint8List _cascadeView(
 
 /// The cascades' depth range: the camera's clip planes, narrowed by the
 /// scene's `LightEnv Shadow Min Distance` and `… Max Distance` when they
-/// are set, each kept 0.01 inside the other end. [EXE2 0x1407d8ab0]
+/// are set, each kept 0.01 inside the other end. [formats/s2/frame.md]
 (double, double) _depthRange(S2Frame f, double near, double far) {
   final keys = f.source.sceneKeys;
   final lo = _f(s2Float(keys, 'LightEnv Shadow Min Distance', 0));
@@ -243,7 +243,7 @@ void _casterPass(
 /// blur the cascade's filter width picks): horizontal from the cascade map
 /// into a temporary, vertical into the cascade's atlas layer (an array
 /// view from that layer). [ORACLE2 ep201 Treasure Room
-/// Intro, eids 1806–1961] [EXE2 0x1407d8ab0]
+/// Intro, eids 1806–1961] [formats/s2/frame.md]
 void _blurs(S2Frame f, List<int> layers, S2TextureRef cascadesTex) {
   final c = f.context;
   final temp = c.target(
@@ -265,7 +265,7 @@ void _blurs(S2Frame f, List<int> layers, S2TextureRef cascadesTex) {
   ];
   for (final (cascade, layer) in layers.indexed) {
     // The vertical pass writes the cascade's atlas layer by sIndex; the
-    // copy offset is its column of the cascade map. [EXE2 0x1407d8ab0]
+    // copy offset is its column of the cascade map. [formats/s2/frame.md]
     final simple = buildS2BufferSimple(
       S2SimpleParams(index: layer, copyOffset: [cascade * _cascadeSide, 0]),
       f.index.members[11]!,

@@ -34,7 +34,7 @@ const _clipPlanesBit = 1 << 13;
 /// it into moments in a temporary and its vertical pass writes them into the
 /// light's atlas cell. Lights draw layer by layer, the later-listed first
 /// within a layer, and MakeMipLevel_Array redraws a layer's cells' mips
-/// once its lights are drawn. [EXE2 0x1407daf80] [ORACLE2 ep201 Treasure
+/// once its lights are drawn. [formats/s2/lighting.md] [ORACLE2 ep201 Treasure
 /// Room Intro, passes 4–14]
 void s2AddLocalShadows(S2Frame f) {
   // The rigs' self-shadows come first. [ORACLE2 A2 and first choice, pass 3]
@@ -156,7 +156,7 @@ void _lightPasses(
     first.camera(_atlasSide, _atlasSide, clip: false, at: [x, y]),
   ).$1.bytes;
   // The blur's radius from the light's softness over its lit area.
-  // [EXE2 0x1403d72ad, 0x14052d310]
+  // [formats/s2/lighting.md]
   var radius = s2ShadowFilterRadius(
     l.shadowSoftness,
     s2LocalShadowArea(

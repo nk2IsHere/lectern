@@ -30,8 +30,7 @@ const _side = 504;
 /// half-diagonal away, fitted to the members' boxes; Blur4's horizontal and
 /// vertical passes turn the map into moments in the rig's own texture,
 /// which its members' main-pass draws read (Sampler_sEVSMShadow1) through
-/// BufferLightCin's world-to-shadow rows. [EXE2 0x1403d4800, 0x1407da6d0,
-/// 0x140190430, 0x14038d0c0]
+/// BufferLightCin's world-to-shadow rows. [formats/s2/lighting.md]
 void s2AddCinShadows(S2Frame f) {
   final rigs = <S2CinRig, List<S2MeshDraw>>{};
   for (final d in s2MeshDraws(f)) {
@@ -148,7 +147,7 @@ _RigView? _rigView(S2Frame f, S2CinRig rig, List<S2MeshDraw> draws) {
 
 /// The camera rotation that looks from [from] at [to]: yaw atan2(x, z),
 /// pitch −asin(y) of the unit direction, no roll, composed in double and
-/// normalised. [EXE2 0x140190430, 0x14038d0c0, 0x14038cca0, 0x1400408d0]
+/// normalised. [formats/s2/lighting.md]
 List<double> _lookRotation(List<double> from, List<double> to) {
   final d = [for (var i = 0; i < 3; i++) _f(to[i] - from[i])];
   final len2 = _f(_f(_f(d[0] * d[0]) + _f(d[1] * d[1])) + _f(d[2] * d[2]));
@@ -204,7 +203,7 @@ void _rigPasses(
   final c = f.context;
   final members = f.index.members[0]!;
   // A new camera's defaults beyond the projection: field of view −1 unit,
-  // the game's aspect, no last frame. [EXE2 0x14018fd70] [ORACLE2 A2 pass 3]
+  // the game's aspect, no last frame. [formats/s2/lighting.md] [ORACLE2 A2 pass 3]
   S2CameraView camera() => S2CameraView(
     rotation: const [0, 0, 0, 1],
     position: v.position,
@@ -255,7 +254,7 @@ void _rigPasses(
     const S2TargetSpec(_side, _side, 'R16G16B16A16_UNORM', storage: true),
   );
   // The blur's radius from the rig's softness over the camera's box.
-  // [EXE2 0x1407da6d0, 0x140466ce0, 0x14052d310]
+  // [formats/s2/lighting.md]
   final width = _f(2 / v.projection[0]), height = _f(2 / v.projection[5]);
   var radius = s2ShadowFilterRadius(
     s2Float(rig.keys, 'CinRig - Shadow Softness', 0),

@@ -86,7 +86,7 @@ S2ShadowSceneBounds _build(S2Frame f) {
   for (final (_, d) in ordered) {
     if (!_castsKeyShadow(d.agent)) continue;
     // A caster's group must be one the key light lights (Groups).
-    // [EXE2 0x1407d8ab0: record +0x18 against the light's +0xa4]
+    // [formats/s2/frame.md]
     if ((1 << d.group) & keyGroups == 0) continue;
     final box = d.mesh.boundingBox;
     if (box == null) continue;
@@ -120,8 +120,7 @@ List<double> _toWorld(Float32List w, List<double> p) => [
 /// The key light's view rotation and the light-space x, y rectangle of the
 /// camera's frustum from its near to its far plane: the cascade camera's
 /// sides, which the exe fits around the view before culling the casters
-/// by their boxes (its depth reaches the whole scene box). [EXE2 0x1407d8ab0,
-/// 0x1407dbf80, 0x14037d930]
+/// by their boxes (its depth reaches the whole scene box). [formats/s2/frame.md]
 (List<double>, List<double>) _viewRect(S2Frame f) {
   final light = f.lights.keyLights.isEmpty ? null : f.lights.keyLights.first;
   final rot = s2ViewMatrix(light?.rotation ?? const [0, 0, 0, 1], const [

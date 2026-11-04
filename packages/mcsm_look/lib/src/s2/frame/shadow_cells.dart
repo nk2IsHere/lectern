@@ -5,7 +5,7 @@ import 'shadow_atlas.dart';
 
 /// The key light's cascade sets by `EnvLight - Shadow Quality`: cascade
 /// count and split lambda (low, medium, high); other values draw none.
-/// [EXE2 0x1407d8ab0, data 0x141031770–0x14103178c]
+/// [formats/s2/frame.md]
 const s2CascadeSets = [(2, 0.3), (3, 0.4), (4, 0.6)];
 
 /// `EnvLight - Shadow Type` of a local light with its own shadow map;
@@ -28,7 +28,7 @@ final _frames = Expando<S2ShadowCells>('s2 shadow cells');
 /// light's cascades (level 0, a layer each; cells past the count given
 /// back), then each listed point or spot light with a per-light shadow and
 /// casters in list order, at the level its resolution asks for
-/// (s2LocalShadowResolution). [EXE2 0x1403d4800, 0x1407d8ab0, 0x1403d72ad]
+/// (s2LocalShadowResolution). [formats/s2/lighting.md]
 S2ShadowCells s2ShadowCells(S2Frame f) => _frames[f] ??= _allocate(f);
 
 S2ShadowCells _allocate(S2Frame f) {
