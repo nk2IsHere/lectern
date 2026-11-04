@@ -149,6 +149,7 @@ L2 to L6 are one piece of work, built in this order and checked as below.
 ### Next steps
 
 - The player's window: the picture is stretched wide in a window that isn't 16:9; FinalResolve must letterbox to the real window size as the exe's resolve does (owner's first run, 2026-11-04).
+- Scenes beyond the treasure room: in the owner's New Game run on the full Ep201 slice the recap and every scene after the treasure room draw nothing; find what the frame builder or runner assumes from the treasure room, make every scene draw, and add an acceptance frame per scene. The UI notification also draws without its background.
 1. Live slice: reslice the treasure room with the current slicer (`mcsm slice … --views`, `tools/toolchain/env.sh` sourced so impellerc is found); then recapture A1 and the first-choice frame with main's S2 harness (deployed) and the idle pins, and rerun the acceptance.
 2. The face's program (`mem_7578`, CRC d7ce24312bea55a8): the exe draws Jesse's head and eyes with a material of that CRC, which no copy of his meshes holds; the install's other holders are the Ep203 ghast's and Ep201's elder guardian's meshes. Find with the oracle which material the exe binds there, then make the slicer reach it.
 3. The armour stands' `Sampler_sMaterialInput3` (mem_3798) is unbound at some views: the material's fourth input is not resolved.
