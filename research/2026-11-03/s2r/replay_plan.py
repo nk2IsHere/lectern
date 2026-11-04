@@ -4,7 +4,8 @@
 # the port's S2 frame can be checked pass by pass apart from the CPU side.
 # Inputs: rdc_state.py's dump, mem_checksums.json (tools/mcsm/tool/xlate_one.dart --map), the slice
 # (shaders/programs.json, meshes/*.s2vtx, textures/*.bin) and match_meshes.py's meshes.json.
-# Writes <out>/plan.json and <out>/blob/<name>; targets not drawn yet start cleared.
+# Writes <out>/plan.json and <out>/blob/<name>; targets not drawn yet start cleared. With SKINNED=1
+# the GPU-skinned draws stay in, their skinned streams as named frame buffers (for checks).
 import glob
 import hashlib
 import json
@@ -14,6 +15,8 @@ import sys
 
 st, cmap_path, sl, out = sys.argv[1:5]
 first = int(sys.argv[5]) if len(sys.argv) > 5 else 0
+SKINNED = os.environ.get('SKINNED') == '1'
+gpu_buffers = {}
 last = int(sys.argv[6]) if len(sys.argv) > 6 else 10 ** 9
 cmap = json.load(open(cmap_path))
 programs = json.load(open(sl + '/shaders/programs.json'))
@@ -188,6 +191,19 @@ def state(r):
                         'mask': b['mask']} for b in r['blends']]}
 
 
+def inline_fits(r, d):
+    if any(a['binding'] != 0 for a in r.get('attributes', [])):
+        return False
+    vb = r['vbs'][0]
+    have = len(blob(vb['head'])) // max(vb['stride'], 1)
+    if not d['indexed']:
+        return d['numIndices'] <= have
+    idx = blob(r['ib']['range'])[:2 * d['numIndices']]
+    if len(idx) < 2 * d['numIndices']:
+        return False
+    return max(struct.unpack('<%dH' % d['numIndices'], idx)) + d['baseVertex'] < have
+
+
 passes, cur = [], None
 for r in records:
     if not (first <= r['pass'] <= last):
@@ -207,6 +223,9 @@ for r in records:
     ps = sid(r['stages'].get('Pixel', {}).get('shader'))
     if vs is None:
         warn.append('%d: vertex shader not in _mem' % r['eid'])
+        continue
+    if vs not in shaders or (ps and ps not in shaders):
+        warn.append('%d: %s/%s not in the slice' % (r['eid'], vs, ps))
         continue
     if cur is None or cur['pass'] != r['pass']:
         def att(o, depth=False):
@@ -228,7 +247,8 @@ for r in records:
     mnames = meshes.get(str(r['eid'])) or [None]
     m = mnames[0]
     used_bindings = {a['binding'] for a in r.get('attributes', [])}
-    if any(b < len(mnames) and mnames[b] == '?' for b in used_bindings) and m and m != '?':
+    gpu = {b for b in used_bindings if b < len(mnames) and mnames[b] == '?'}
+    if gpu and m and m != '?' and not SKINNED:
         # A vertex stream written on the GPU (compute skinning): not replayed yet.
         warn.append('%d: reads a GPU-written vertex stream' % r['eid'])
         continue
@@ -240,10 +260,23 @@ for r in records:
         k = next((k for k, ib in enumerate(ibs[stem]) if ib[d['indexOffset'] * 2: d['indexOffset'] * 2 + len(rng)] == rng), 0)
         geo = {'mesh': stem, 'ibuffer': k, 'first': d['indexOffset'], 'count': d['numIndices'],
                'instances': d['numInstances']}
+        if gpu:
+            # SKINNED=1 (checks only): the skinned stream as a frame buffer named by the GPU
+            # buffer and offset it sits at, its inputs by location.
+            geo['streams'] = {}
+            for a in r['attributes']:
+                if a['binding'] not in gpu:
+                    continue
+                vb = r['vbs'][a['binding']]
+                name = 'gpu%s@%d' % (vb['res'], vb['offset'])
+                gpu_buffers[name] = {'size': vb['size']}
+                geo['streams'][str(a['location'])] = [{'buffer': name, 'offset': a['offset']}, vb['stride'],
+                                                      a['format']]
     elif not r.get('vbs'):
         geo = {'vertices': d['numIndices'], 'instances': d['numInstances']}
-    elif r['vbs'][0] is not None and (not d['indexed'] or d['numIndices'] <= 12):
-        # A screen quad from an engine vertex buffer: its vertices (and indices) inline.
+    elif r['vbs'][0] is not None and inline_fits(r, d):
+        # An engine vertex buffer (a screen quad, a text's glyphs, the cursor): its vertices (and
+        # indices) inline, when every vertex read is in the dump's head of the buffer.
         vb = r['vbs'][0]
         regs = {str(a['location']): [a['format'], a['offset']] for a in r['attributes'] if a['binding'] == 0}
         geo = {'stride': vb['stride'], 'registers': regs, 'vertices': d['numIndices'],
@@ -264,7 +297,8 @@ for r in records:
                          'ps': resources(r['stages']['Pixel'], ps) if ps else {}})
 for p in passes:
     p.pop('pass', None)
-json.dump({'format': 'mcsm.s2frame/1', 'targets': targets, 'passes': passes}, open(out + '/plan.json', 'w'))
+json.dump({'format': 'mcsm.s2frame/1', 'targets': targets, 'passes': passes, 'buffers': gpu_buffers},
+          open(out + '/plan.json', 'w'))
 print('%d passes, %d draws, %d targets' % (len(passes), sum(len(p.get('draws', [])) for p in passes), len(targets)))
 for w in sorted(set(warn))[:40]:
     print('warn', w)
