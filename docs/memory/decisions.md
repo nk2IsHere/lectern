@@ -33,6 +33,9 @@ Specs live in `docs/superpowers/specs/`.
   Bundles ship with spirv-opt on and Metal's default math, keeping only preserved invariance: neither the optimiser, safe math nor Vulkan float controls changed a pixel or cost time in the backend checks.
   The engine is patched for what S2's frame needs (texture arrays, 3D and buffer textures, formats, a larger uniform limit, compute) on Metal and Vulkan; S2 requires Metal or Vulkan, S1 keeps GLES.
   Graphics quality follows the exe's own prefs: the oracle's values on desktops, the tablet's level chosen by measurement.
+- **Graphics in native, editable formats (2026-11-04, owner).** Every game material, the graphics pipeline, its shaders and the visual assets stay in the engine's native or a standard, editable form (glTF scenes, meshes and materials with extensions, standard images, readable GLSL effects), not as mirrors of the exe's tables or compiled blobs, so looks can be edited and replaced (a Vibrant Visuals mod among them, [goals](goals.md)).
+  The exe's layouts and the translated DXBC stay only as the test oracle; S2's current exe-table frame plan and DXBC bundles are a stepping stone to be replaced ([goals](goals.md) "One set of shaders for both seasons").
+  Our own formats stay where no standard exists (flows, chores, routes, snapshots).
 - **Anti-aliasing is standard SMAA 1x (2026-10-19).** Picked by the game's `FX anti-aliasing` pref and Render Quality, after tone mapping and glow, before UI; not frame-matched to the exe.
   This covers anti-aliasing only.
 - **Render Quality stays a hidden pref (2026-10-18).** S1 has no menu entry for it; the F1 panel and `--render-quality` set it, it persists with the game's prefs, and only its DOF switches are applied; the level-1 frame is not ported.
