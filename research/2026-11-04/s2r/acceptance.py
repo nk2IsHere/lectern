@@ -1,4 +1,4 @@
-"""acceptance.py <exe acc dir> <ours capture dir> <out dir> [--crop x,y,w,h --zoom k]: pairs each
+"""acceptance.py <exe acc dir> <ours capture dir> <out dir> [--start=<s>]: pairs each
 S2d acceptance frame (look.sh's acc/, frames.jsonl) with our capture of the same chore time
 (acceptance.sh: frame_<t>.png, t = 0.1333 - 0.0001 + meta) and writes exe | ours | diff side by
 sides to <out>/sbs_<frame>.png, then registers each pair with the D1 method
@@ -21,7 +21,7 @@ for line in open(os.path.join(exe_dir, 'frames.jsonl')):
     f = json.loads(line)
     first = first or f
     # Past the chore's end the chore time carries on by frame number.
-    t = 0.1333333 - 0.0001 + 1.16666555 + (f['frame'] - first['frame']) * f['fixed_dt']
+    t = float(opts.get('start', 0.1333333)) - 0.0001 + first['meta'][0] + (f['frame'] - first['frame']) * f['fixed_dt']
     ours = os.path.join(ours_dir, 'frame_%.2f.png' % t)
     exe = os.path.join(exe_dir, f['file'])
     if not os.path.exists(ours):

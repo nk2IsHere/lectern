@@ -1,0 +1,21 @@
+# S2d's acceptance set A1 with the exe's idle phases (testing.md "Idle phases"): the treasure room's
+# debug start ("Treasure Room Intro", male Jesse 1) with Ellie's banner hidden as look.sh hides it,
+# the idles' phases read after cs_Enter_1 starts, then cs_Enter_1 sought to 1.1 s and 2,700 frames at
+# 1/30 s saving every 30th with cs_Enter_1's time as each frame's meta, fetched to ${OUT}/acc.
+#   winelock.sh --s2 s2r tools/oracle/harness/idle_pins/run.sh research/2026-11-04/s2r/oracle/acc_pins.txt <out> PIN_AT=env_orderHallTreasureRoom_intro_cs_Enter_1.chore
+restart
+dt ${PIN_DT}
+h switch '"Minecraft201"'
+wait "SubProject_GetCurrent() == 'Minecraft201' and H.debug_count() > 0" 180
+lua 'PlayerChoice_Set(7) return PlayerChoice_Get()'
+every code='${IDLE_PINS} if AgentExists("obj_bannersEllie201") and not AgentIsHidden("obj_bannersEllie201") then AgentHide("obj_bannersEllie201", true) AgentSetWorldPos("obj_bannersEllie201", Vector(0, -1000, 0)) end'
+h debug_press '"Treasure Room Intro"'
+wait "rawget(_G, 'MCSM_PINS') ~= nil" 600
+pause
+lua 'return MCSM_PINS' > ${OUT}/idle_pins.json
+seek "H.controller_time('Lukas', 'cs_Enter_1')" 1.1 ${PIN_DT}
+capture C:\mcsm\oracle\harness\s2r_acc 30 - "return H.controller_time('Lukas', 'env_orderHallTreasureRoom_intro_cs_Enter_1.chore')"
+step 2700 ${PIN_DT}
+capture-stop
+capture-flush
+fetch C:\mcsm\oracle\harness\s2r_acc ${OUT}/acc
