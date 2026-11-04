@@ -213,6 +213,7 @@ extension GameSessionFrame on GameSession {
     while (preloaded.isNotEmpty && !_closed) {
       lua.sm.pcallMain(preloaded.removeAt(0), const []);
     }
+    if (!_closed) drive?.afterTick(this);
     phase = '';
   }
 

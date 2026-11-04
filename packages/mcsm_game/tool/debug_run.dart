@@ -45,6 +45,11 @@ exe reference's run ends; --fixed-idles: every idle starts at 0 at speed 1
 them; --pin-idles=<file>: the oracle's idle times and speeds
 (tools/oracle/harness/idle_pins.lua's output) set into the run after the
 frame its chore starts, and kept in the route's start (`idlePins`);
+--window=<w>x<h>, --cursor=<x>,<y>: the window and the host pointer (0–1),
+as the oracle's are (1280x720, 0.5,0.5), recorded in the route;
+--drive=<file>: a drive script (input/drive_script.dart: `[{"at": <Lua
+expr>, "do": <Lua>}, …]`) taken after the frames its conditions hold, kept
+in the route's start (`drive`);
 --idles-check=<n>: the pinned idles' times <n> frames after the pins, in
 <out>/idle_check.json (the harness script's idle_check.json to compare).
 ''';
@@ -91,6 +96,12 @@ void main(List<String> args) {
     log: (m) => logOut.writeln('${g.runtime.time.toStringAsFixed(3)} $m'),
     time: () => seed + g.clock.floor(),
   );
+  // The oracle's window and pointer (1280×720, the pointer at the
+  // centre: its free walk's rollovers come from what lies under it).
+  if (_opt(args, 'window') case final w?) {
+    final p = w.split('x').map(int.parse).toList();
+    g.setDevice(p[0], p[1]);
+  }
   final Map<String, Object?> start;
   if (episode) {
     final asked = _opt(args, 'episode') ?? 'random';
@@ -109,6 +120,10 @@ void main(List<String> args) {
     start['idlePins'] = jsonDecode(File(file).readAsStringSync());
     g.idlePins = IdlePins.fromJson(start['idlePins'])..attach(g);
   }
+  if (_opt(args, 'drive') case final file?) {
+    start['drive'] = jsonDecode(File(file).readAsStringSync());
+    g.drive = DriveScript.fromJson(start['drive']);
+  }
   if (args.contains('--fixed-idles')) {
     const fixed =
         'PropertySet("module_walk_animator.prop", "Idle Force Start", 0)';
@@ -116,6 +131,10 @@ void main(List<String> args) {
     g.runMain(fixed);
   }
   g.controls.focused = true;
+  if (_opt(args, 'cursor') case final c?) {
+    final p = c.split(',').map(double.parse).toList();
+    g.controls.hostCursor = (x: p[0], y: p[1]);
+  }
   // The route starts after the boot, as episode_probe's does: the boot's
   // own frames are the start's to replay.
   final route = File('$out/route.jsonl').openWrite();

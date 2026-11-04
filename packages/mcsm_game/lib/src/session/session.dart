@@ -66,6 +66,7 @@ import '../ui/text2.dart';
 import '../util/math3d.dart' show Quat, Vec;
 import '../walk/footsteps.dart';
 import '../walk/idle_pins.dart';
+import '../input/drive_script.dart';
 import '../walk/nav_cam.dart';
 import '../walk/path_mover.dart';
 import '../walk/triggers.dart';
@@ -382,6 +383,10 @@ class GameSession implements SceneHooks {
   /// The oracle's idle phases a comparison run sets (a run start's
   /// `idlePins`); null in play. Not in snapshots: a run's start sets it.
   IdlePins? idlePins;
+
+  /// A comparison run's drive script (a run start's `drive`); null in play.
+  /// Not in snapshots: a run's start sets it.
+  DriveScript? drive;
 
   /// The physics movers (api/combat.dart's PhysicsWorld), once made.
   Object? physicsWorld;

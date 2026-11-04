@@ -53,10 +53,12 @@ const informationalKinds = {
   'mix_load_start',
 };
 
-/// A sound start's kind: footsteps and the first second's mix events apart
-/// (see [informationalKinds]).
+/// A sound start's kind: footsteps (the Footsteps folder's and the Mojang
+/// step sounds Footsteps2 plays for townsfolk) and the first second's mix
+/// events apart (see [informationalKinds]).
 String _soundKind(String name, String state, double t) =>
-    state == 'start' && name.contains('/Footsteps/')
+    state == 'start' &&
+        (name.contains('/Footsteps/') || name.contains('/step/FS_'))
     ? 'footstep_start'
     : state == 'start' && name.startsWith('event:/Mix Events/') && t < 1
     ? 'mix_load_start'

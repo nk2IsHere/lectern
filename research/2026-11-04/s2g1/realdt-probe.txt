@@ -1,0 +1,6 @@
+# Whether the harness's real-dt pin holds: GetAverageFrameTime follows the
+# tick's wall-clock delta.
+restart
+dt 0.033333335
+waitframes 120 300
+lua 'return GetAverageFrameTime(), GetFrameTime(), GetFrameNumber()' > ${OUT}/realdt.json

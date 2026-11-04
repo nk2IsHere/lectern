@@ -1,6 +1,7 @@
 // How a run boots from its start (save/load spec R2–R3), shared by the
 // player, its snapshot shadow and the headless tools.
 import '../session/session.dart';
+import '../input/drive_script.dart';
 import '../walk/idle_pins.dart';
 
 /// Boots [g] as a run's start says (spec R2–R3): `continue` (the store's
@@ -8,11 +9,16 @@ import '../walk/idle_pins.dart';
 /// for a later episode, replaced by the set the game read), `debug` (a
 /// shipped debug menu button: `script`, `command`) or the slice seed;
 /// then its `lua`, if any, on the main state; its `idlePins` set the
-/// oracle's idle phases into the run.
+/// oracle's idle phases into the run, its `drive` the steps a comparison
+/// takes.
 void bootStart(GameSession g, Map<String, Object?> start) {
   // A comparison run's oracle idle phases (walk/idle_pins.dart).
   if (start['idlePins'] case final Object pins) {
     g.idlePins = IdlePins.fromJson(pins)..attach(g);
+  }
+  // A comparison run's drive script (input/drive_script.dart).
+  if (start['drive'] case final Object steps) {
+    g.drive = DriveScript.fromJson(steps);
   }
   final set = g.bootEpisodeSet;
   switch (start['kind']) {

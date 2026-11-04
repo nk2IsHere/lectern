@@ -1,0 +1,11 @@
+# Where the exe's cursor is in BeaconTown's free walk (its debug start).
+restart
+dt 0.033333335
+h switch '"Minecraft201"'
+wait "SubProject_GetCurrent() == 'Minecraft201' and H.debug_count() > 0" 180
+lua 'return H.debug_buttons()' > ${OUT}/buttons.json
+lua 'PlayerChoice_Set(7) return true'
+h debug_press 5
+wait "Game_GetMode() ~= nil and Game_GetMode().name == 'Navigate'" 600
+waitframes 30 60
+lua 'return CursorGetPos(), CursorIsVisible and CursorIsVisible() or nil, GetPreferences()["Enable Mouse Reticle"], Input_UseCursor and Input_UseCursor() or nil, RenderGetScreenResolution and RenderGetScreenResolution() or nil, GetPreferences()["Window Size"], GetPreferences()["Windowed"]' > ${OUT}/cursor.json
