@@ -11,20 +11,16 @@ import 'frame_targets.dart';
 import 'local_shadow_views.dart';
 import 'mesh_draws.dart';
 import 'post_draws.dart';
+import 'shadow_atlas.dart';
+import 'shadow_cells.dart';
 import 'shadow_mips.dart';
 
 double _f(double x) => ucrt.r32(x);
 
-/// A local light's dynamic shadow map's side and its cell in the moment
-/// atlas (the map and a 16-texel gutter): four cells to a 1024 layer.
+/// A local light's dynamic shadow map's side (the atlas cell of a level-1
+/// shadow, which the treasure room's lights take).
 /// [ORACLE2 ep201 Treasure Room Intro, eids 671–832]
-const _side = 504, _cell = 520, _atlasSide = 1024;
-
-/// The atlas layers the key light's cascades leave to local lights.
-const _firstLocalLayer = 4;
-
-/// `EnvLight - Shadow Type` of a light with its own shadow map.
-const _perLight = 2;
+const _side = 504, _atlasSide = 1024;
 
 /// VAR_CAMERA_CLIP_PLANES, which the local shadow maps' draws ask for.
 const _clipPlanesBit = 1 << 13;
@@ -34,69 +30,70 @@ const _clipPlanesBit = 1 << 13;
 const _filterRadius = 4.5;
 
 /// Local lights' dynamic shadows (formats/s2/lighting.md "Local lights'
-/// shadows"): for each listed point or spot light whose Shadow Type is per
-/// light and that has moving casters within its radius, the casters' default batches draw
-/// into a 2-sample 504 map (a point light's four tetrahedral faces packed in
-/// it, each clipped to its region), CS_EnvLightMakeEVSM_Blur4's horizontal
-/// pass turns it into moments in a temporary and its vertical pass writes
-/// them into the light's atlas cell, and MakeMipLevel_Array then redraws
-/// the cells' mips. Static casters are in the light's stationary layer.
+/// shadows"): each local light the frame's atlas allocation gave a cell
+/// (s2ShadowCells) draws its moving casters' default batches into a 2-sample
+/// 504 map (a point light's four tetrahedral faces packed in it, each
+/// clipped to its region), CS_EnvLightMakeEVSM_Blur4's horizontal pass turns
+/// it into moments in a temporary and its vertical pass writes them into the
+/// light's atlas cell. Lights draw layer by layer, the later-listed first
+/// within a layer, and MakeMipLevel_Array redraws a layer's cells' mips
+/// once its lights are drawn. [EXE2 0x1407daf80] [ORACLE2 ep201 Treasure
+/// Room Intro, passes 4–14]
 void s2AddLocalShadows(S2Frame f) {
-  final records = f.lights.records;
-  final cells = <int, List<S2AtlasRect>>{};
-  var next = 0;
-  for (final rec in records) {
-    final l = rec.light;
-    // Shadow Type 2 casts a per-light shadow map each frame; 3 (the sun
-    // strikes) has only its stationary layer. [ORACLE2 ep201 Treasure Room
-    // Intro: maps for propLight02–04 only]
-    if (l.type > S2LightType.spot || l.shadowType != _perLight) continue;
-    final casters = _casters(f, l);
-    if (casters.isEmpty) continue;
-    final layer = _firstLocalLayer + next ~/ 4;
-    if (layer >= 16) break;
-    // A layer's mips are made once its lights are drawn, before the next
-    // layer's. [ORACLE2 ep201 Treasure Room Intro, passes 5–8 and 11–14]
-    for (final done in [...cells.keys]) {
-      if (done != layer) s2AtlasMips(f, done, cells.remove(done)!);
-    }
-    final x = (next % 2) * _cell, y = ((next ~/ 2) % 2) * _cell;
-    next++;
-    final views = l.type == S2LightType.spot
-        ? [s2SpotShadowView(l)]
-        : s2PointShadowViews(l);
-    _lightPasses(f, l, views, casters, layer, x, y);
-    (cells[layer] ??= []).add((
-      x / _atlasSide,
-      y / _atlasSide,
-      (x + _side) / _atlasSide,
-      (y + _side) / _atlasSide,
-    ));
-    f.lightShadows[l.name] = S2LightShadow(
-      layer: layer,
-      scale: _side / _atlasSide,
-      offsetX: x / _atlasSide,
-      offsetY: y / _atlasSide,
-      matrices: l.type == S2LightType.spot
-          ? s2SpotShadowMatrix(l)
-          : s2PointShadowMatrices(l),
-    );
+  final alloc = s2ShadowCells(f);
+  final byLayer = <int, List<(S2EnvLight, S2AtlasCell)>>{};
+  for (final (l, cell) in alloc.local) {
+    (byLayer[cell.layer] ??= []).insert(0, (l, cell));
   }
-  for (final MapEntry(key: layer, value: rects) in cells.entries) {
-    s2AtlasMips(f, layer, rects);
+  for (final layer in byLayer.keys.toList()..sort()) {
+    final rects = <S2AtlasRect>[];
+    for (final (l, cell) in byLayer[layer]!) {
+      final x = (cell.offsetX * _atlasSide).round();
+      final y = (cell.offsetY * _atlasSide).round();
+      f.lightShadows[l.name] = S2LightShadow(
+        layer: layer,
+        scale: cell.scale,
+        offsetX: cell.offsetX,
+        offsetY: cell.offsetY,
+        matrices: l.type == S2LightType.spot
+            ? s2SpotShadowMatrix(l)
+            : s2PointShadowMatrices(l),
+      );
+      final casters = [
+        for (final d in s2LocalCasters(f, l))
+          if (d.agent.keys('Render Static') != true) d,
+      ];
+      if (casters.isEmpty) continue;
+      if (cell.side(_atlasSide) != _side) {
+        // Other levels draw with other SHADOW_RESOLUTION programs, not
+        // ported (the treasure room's lights all take 504 cells).
+        f.context.warnings.add('${l.name}: shadow cell level ${cell.level}');
+        continue;
+      }
+      final views = l.type == S2LightType.spot
+          ? [s2SpotShadowView(l)]
+          : s2PointShadowViews(l);
+      _lightPasses(f, l, views, casters, layer, x, y);
+      rects.add((
+        x / _atlasSide,
+        y / _atlasSide,
+        (x + _side) / _atlasSide,
+        (y + _side) / _atlasSide,
+      ));
+    }
+    if (rects.isNotEmpty) s2AtlasMips(f, layer, rects);
   }
 }
 
-/// The moving casters of light [l]: default batches of visible agents not
-/// marked `Render Static`, casting env shadows, in a light group the light
-/// lights (`Render EnvLight Group` among its Groups), whose bounding spheres
-/// reach the light's sphere; translucent ones too (the glass block casts).
-/// [ORACLE2 ep201 Treasure Room Intro, passes 4, 9, 10: one pedestal
-/// object each] [INF]
-List<S2MeshDraw> _casters(S2Frame f, S2EnvLight l) => [
+/// The casters of light [l]: default batches of visible agents casting env
+/// shadows, in a light group the light lights (`Render EnvLight Group`
+/// among its Groups), whose bounding spheres reach the light's sphere;
+/// translucent ones too (the glass block casts). The dynamic map draws the
+/// moving ones (not `Render Static`). [ORACLE2 ep201 Treasure Room Intro,
+/// passes 4, 9, 10: one pedestal object each] [INF]
+List<S2MeshDraw> s2LocalCasters(S2Frame f, S2EnvLight l) => [
   for (final d in s2MeshDraws(f))
-    if (d.agent.keys('Render Static') != true &&
-        d.agent.keys('Render EnvLight Shadow Cast Enable') != false &&
+    if (d.agent.keys('Render EnvLight Shadow Cast Enable') != false &&
         (1 << d.group) & l.groups != 0 &&
         _reaches(d, l.position, l.radius))
       d,

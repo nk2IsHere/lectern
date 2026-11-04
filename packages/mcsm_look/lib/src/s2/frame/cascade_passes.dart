@@ -5,6 +5,7 @@ import 'package:mcsm_math/ucrt.dart' as ucrt;
 import '../camera_buffer.dart';
 import '../constant_block.dart';
 import '../frame_plan.dart';
+import '../light_env_buffers.dart';
 import '../light_env_model.dart';
 import '../program_choice.dart';
 import '../shader_index.dart';
@@ -13,15 +14,12 @@ import '../simple_buffers.dart';
 import 'frame_builder.dart';
 import 'frame_targets.dart';
 import 'mesh_draws.dart';
+import 'shadow_atlas.dart';
 import 'shadow_casters.dart';
+import 'shadow_cells.dart';
 import 'shadow_mips.dart';
 
 double _f(double x) => ucrt.r32(x);
-
-/// The key light's cascade set by `EnvLight - Shadow Quality`: cascade
-/// count and split lambda (low, medium, high); other values draw none.
-/// [EXE2 0x1407d8ab0, data 0x141031770–0x14103178c]
-const _cascadeSets = [(2, 0.3), (3, 0.4), (4, 0.6)];
 
 /// One cascade's side in the cascade map and the moment atlas.
 const _cascadeSide = 1024;
@@ -39,21 +37,32 @@ const _cascades = 'shadowCascades', _blurArgs = 'cascadeBlurArgs';
 /// the fit picks has groups) turn each cascade into moments in its atlas
 /// layer, and MakeMipLevel_Array builds the layers' mips.
 void s2AddCascades(S2Frame f) {
-  final keys = f.lights.keyLights;
-  for (final (i, l) in keys.indexed) {
-    if (l.type != S2LightType.directional || l.shadowType == 0) continue;
-    if (l.shadowQuality < 0 || l.shadowQuality >= _cascadeSets.length) {
-      continue;
-    }
-    _cascadeSet(f, l, f.lights.keyDirections[i]);
-    // One cascade set fills the atlas's first layers. [ORACLE2]
-    return;
-  }
+  final cells = s2ShadowCells(f);
+  final key = cells.keyLight;
+  if (key == null || cells.cascades.isEmpty) return;
+  _cascadeSet(f, key, cells.keyDirection!, cells.cascades);
 }
 
-void _cascadeSet(S2Frame f, S2EnvLight light, List<double> dir) {
+void _cascadeSet(
+  S2Frame f,
+  S2EnvLight light,
+  List<double> dir,
+  List<S2AtlasCell> cells,
+) {
   final c = f.context;
-  final (count, lambda) = _cascadeSets[light.shadowQuality];
+  final count = cells.length;
+  final lambda = s2CascadeSets[light.shadowQuality].$2;
+  final layers = [for (final cell in cells) cell.layer];
+  // The main pass's key-light block takes the cascades' atlas layers; the
+  // matrices stay unfitted, the GPU fit's buffer holds them.
+  f.keyShadow = S2KeyShadow(
+    matrices: f.keyShadow.matrices.take(count).toList(),
+    viewports: f.keyShadow.viewports.take(count).toList(),
+    layers: layers,
+    fadeDistance: f.keyShadow.fadeDistance,
+    maxDistance: f.keyShadow.maxDistance,
+    distanceUnit: f.keyShadow.distanceUnit,
+  );
   final scene = s2ShadowScene(f);
   final view = _cascadeView(f, light, dir, scene, count, lambda);
   final camera = f.camera;
@@ -111,8 +120,8 @@ void _cascadeSet(S2Frame f, S2EnvLight light, List<double> dir) {
       );
   }
   _casterPass(f, casters, count, cascadesTex);
-  _blurs(f, count, cascadesTex);
-  for (var layer = 0; layer < count; layer++) {
+  _blurs(f, layers, cascadesTex);
+  for (final layer in layers) {
     s2AtlasMips(f, layer, const [s2WholeLayer]);
   }
 }
@@ -232,10 +241,10 @@ void _casterPass(
 /// Per cascade, the four moment blurs' horizontal and vertical passes, each
 /// dispatched from the arguments the fit wrote (zero groups but for the
 /// blur the cascade's filter width picks): horizontal from the cascade map
-/// into a temporary, vertical into the cascade's atlas layer (the array
-/// view from layer 0, the layer by sIndex). [ORACLE2 ep201 Treasure Room
+/// into a temporary, vertical into the cascade's atlas layer (an array
+/// view from that layer). [ORACLE2 ep201 Treasure Room
 /// Intro, eids 1806–1961] [EXE2 0x1407d8ab0]
-void _blurs(S2Frame f, int count, S2TextureRef cascadesTex) {
+void _blurs(S2Frame f, List<int> layers, S2TextureRef cascadesTex) {
   final c = f.context;
   final temp = c.target(
     'cascadeMomentTemp',
@@ -254,9 +263,11 @@ void _blurs(S2Frame f, int count, S2TextureRef cascadesTex) {
           'POST_SHADOW_SDSM',
         ]),
   ];
-  for (var cascade = 0; cascade < count; cascade++) {
+  for (final (cascade, layer) in layers.indexed) {
+    // The vertical pass writes the cascade's atlas layer by sIndex; the
+    // copy offset is its column of the cascade map. [EXE2 0x1407d8ab0]
     final simple = buildS2BufferSimple(
-      S2SimpleParams.cascadeBlur(cascade, _cascadeSide),
+      S2SimpleParams(index: layer, copyOffset: [cascade * _cascadeSide, 0]),
       f.index.members[11]!,
     ).bytes;
     for (final (j, prog) in progs.indexed) {
@@ -279,7 +290,7 @@ void _blurs(S2Frame f, int count, S2TextureRef cascadesTex) {
           },
           storage: {
             'u0': vertical
-                ? const S2ImageRef(S2Targets.shadowAtlas)
+                ? S2ImageRef(S2Targets.shadowAtlas, layer: layer)
                 : S2ImageRef(temp),
           },
         ),
