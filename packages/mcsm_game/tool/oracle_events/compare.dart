@@ -178,7 +178,9 @@ List<LogEvent> _toSceneEnd(List<LogEvent> events) {
 String _lc(Object? v) => '$v'.toLowerCase();
 
 /// The anchor's index in [all]: a chore's first start (`<name>.chore`), or
-/// a scene's last open (`<name>.scene`); -1 when absent.
+/// the first event of the frame of a scene's last open (`<name>.scene`; the
+/// two engines log a frame's opens and its chores in different orders);
+/// -1 when absent.
 int anchorIndex(List<Map<String, Object?>> all, String anchor) {
   final a = anchor.toLowerCase();
   final chore = a.endsWith('.chore');
@@ -190,6 +192,13 @@ int anchorIndex(List<Map<String, Object?>> all, String anchor) {
     } else if (e['type'] == 'scene_open' && _lc(e['scene']) == a) {
       at = i;
     }
+  }
+  if (at < 0) return at;
+  // The exe's events carry their frame, the session's their time.
+  final key = all[at]['frame'] != null ? 'frame' : 't';
+  final when = all[at][key];
+  while (at > 0 && all[at - 1][key] == when) {
+    at--;
   }
   return at;
 }
