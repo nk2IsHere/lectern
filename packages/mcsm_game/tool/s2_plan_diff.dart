@@ -63,15 +63,26 @@ class S2PlanDiff {
   };
 
   String _key(S2PassPlan p) => switch (p) {
+    // Mesh passes align by their attachments' formats: their first draw
+    // depends on the draw order, which is checked apart.
+    S2RenderPassPlan(:final draws)
+        when draws.isNotEmpty && draws[0].geometry is S2MeshGeometry =>
+      'm${[for (final a in [...p.colors, ?p.depth]) _formats[a.target]].join(',')}',
     S2RenderPassPlan(:final draws) =>
       draws.isEmpty ? 'r' : 'r${draws[0].vertex}/${draws[0].pixel}',
     S2DispatchPlan(:final shader) => 'c$shader',
   };
 
+  /// Target formats of both plans by name, for [_key].
+  final _formats = <String, String>{};
+
   /// Aligns [ours] with [exe] in order (a pass the other lacks is reported
   /// and skipped) and compares the aligned pairs.
   void compare(S2FramePlan ours0, S2FramePlan exe0) {
     final ours = _merged(ours0), exe = _merged(exe0);
+    for (final p in [ours, exe]) {
+      p.targets.forEach((k, v) => _formats[k] = v.format);
+    }
     var i = 0, j = 0;
     while (i < ours.passes.length || j < exe.passes.length) {
       if (i < ours.passes.length &&
@@ -83,7 +94,7 @@ class S2PlanDiff {
       // The nearer next match decides which side has the extra pass.
       final ki = i < ours.passes.length ? _key(ours.passes[i]) : null;
       var ahead = -1;
-      for (var k = j; k < exe.passes.length && k < j + 40; k++) {
+      for (var k = j; k < exe.passes.length; k++) {
         if (_key(exe.passes[k]) == ki) {
           ahead = k;
           break;
@@ -167,6 +178,10 @@ class S2PlanDiff {
           }
         }
         _check('draws', x.draws.length, y.draws.length);
+        if (x.draws.isNotEmpty && x.draws[0].geometry is S2MeshGeometry) {
+          _meshDraws(ours, exe, x.draws, y.draws);
+          return;
+        }
         for (var k = 0; k < x.draws.length && k < y.draws.length; k++) {
           _draw(ours, exe, x.draws[k], y.draws[k]);
         }
@@ -213,6 +228,55 @@ class S2PlanDiff {
   ) {
     _target(what, ours, exe, a.target, b.target);
     _check('$what mip/layer', [a.mip, a.layer], [b.mip, b.layer]);
+  }
+
+  /// Mesh draws matched by their batch (mesh, index buffer, first index):
+  /// each side's unmatched draws, how many matched draws stand in the exe's
+  /// order, then each matched pair.
+  void _meshDraws(
+    S2FramePlan ours,
+    S2FramePlan exe,
+    List<S2DrawPlan> a,
+    List<S2DrawPlan> b,
+  ) {
+    String key(S2DrawPlan d) => switch (d.geometry) {
+      S2MeshGeometry(:final mesh, :final ibuffer, :final firstIndex) =>
+        '$mesh ib$ibuffer @$firstIndex',
+      _ => d.label,
+    };
+    final exeAt = <String, int>{};
+    for (final (k, d) in b.indexed) {
+      exeAt.putIfAbsent(key(d), () => k);
+    }
+    final oursKeys = {for (final d in a) key(d)};
+    final pairs = <(S2DrawPlan, S2DrawPlan)>[];
+    for (final d in a) {
+      final k = exeAt[key(d)];
+      if (k == null) {
+        _check('draw ${d.label} (${key(d)})', 'drawn', 'not drawn');
+      } else {
+        pairs.add((d, b[k]));
+      }
+    }
+    for (final d in b) {
+      if (!oursKeys.contains(key(d))) {
+        _check('draw ${d.label} (${key(d)})', 'not drawn', 'drawn');
+      }
+    }
+    final order = [for (final (_, e) in pairs) exeAt[key(e)]!];
+    final sorted = [...order]..sort();
+    var inPlace = 0;
+    for (var k = 0; k < order.length; k++) {
+      if (order[k] == sorted[k]) inPlace++;
+    }
+    _check(
+      'order (matched draws in the exe\'s place)',
+      '$inPlace/${order.length}',
+      '${order.length}/${order.length}',
+    );
+    for (final (x, y) in pairs) {
+      _draw(ours, exe, x, y);
+    }
   }
 
   void _draw(S2FramePlan ours, S2FramePlan exe, S2DrawPlan a, S2DrawPlan b) {
@@ -309,7 +373,7 @@ class S2PlanDiff {
         _target('$at $name', ours, exe, x.target, y.target);
         _check('$at $name mip/layer', [x.mip, x.layer], [y.mip, y.layer]);
       } else {
-        _check('$at storage $name', x?.runtimeType, y?.runtimeType);
+        _check('$at storage $name', _storage(x), _storage(y));
       }
     }
   }
@@ -319,11 +383,17 @@ class S2PlanDiff {
     S2FileTexture(:final stem, :final srgb) =>
       'file $stem${srgb ? ' srgb' : ''}',
     S2TargetTexture(:final target) => 'target $target',
-    S2BufferTexture(:final format, :final bytes) =>
-      'buffer $format ${bytes.length}B',
+    // A replay plan holds GPU-written buffers inline; ours names them.
+    S2BufferTexture(:final format) => 'buffer $format',
     S2ConstantTexture(:final format, :final texel) => 'constant $format $texel',
-    S2BufferTextureRef(:final ref) =>
-      'bufferRef ${ref.buffer}+${ref.offset} ${ref.format}',
+    S2BufferTextureRef(:final ref) => 'buffer ${ref.format}',
+  };
+
+  String? _storage(S2StorageRef? s) => switch (s) {
+    null => null,
+    S2InlineBuffer(:final format) => 'buffer $format',
+    S2BufferRef(:final format) => 'buffer $format',
+    S2ImageRef() => 'image',
   };
 
   String? _sampler(S2SamplerState? s) => s == null
@@ -338,8 +408,9 @@ class S2PlanDiff {
         .firstOrNull
         ?.parameter;
     final members = param == null ? null : index.members[param];
-    final xu = Uint32List.sublistView(x, 0, x.length ~/ 4);
-    final yu = Uint32List.sublistView(y, 0, y.length ~/ 4);
+    // sublistView's bounds count the source's bytes.
+    final xu = Uint32List.sublistView(x, 0, x.length & ~3);
+    final yu = Uint32List.sublistView(y, 0, y.length & ~3);
     final n = xu.length < yu.length ? xu.length : yu.length;
     // Scalars no member covers (vec3 padding, the tail past the
     // parameter's size) keep stale bytes in the exe and are not compared.
