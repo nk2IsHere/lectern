@@ -16,9 +16,12 @@ opts = dict(a[2:].split('=', 1) for a in sys.argv[4:] if a.startswith('--'))
 reg = opts.get('register', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fov_register.py'))
 os.makedirs(out, exist_ok=True)
 rows = []
+first = None
 for line in open(os.path.join(exe_dir, 'frames.jsonl')):
     f = json.loads(line)
-    t = 0.1333333 - 0.0001 + f['meta'][0]
+    first = first or f
+    # Past the chore's end the chore time carries on by frame number.
+    t = 0.1333333 - 0.0001 + 1.16666555 + (f['frame'] - first['frame']) * f['fixed_dt']
     ours = os.path.join(ours_dir, 'frame_%.2f.png' % t)
     exe = os.path.join(exe_dir, f['file'])
     if not os.path.exists(ours):

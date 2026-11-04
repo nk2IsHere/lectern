@@ -1,7 +1,8 @@
 #!/bin/zsh
 # acceptance.sh <player binary> <slice> <out dir> [frames.jsonl]: S2d's acceptance set A1 in our
 # player. Captures the treasure room along the S2c branch-1 route (the debug start, 1/30 s frames)
-# at each acceptance frame's chore time (frames.jsonl's meta: cs_Enter_1's controller time; ours
+# at each acceptance frame's chore time (cs_Enter_1's controller time, frames.jsonl's meta, carried on
+# by frame number past the chore's end at the exe's fixed step; ours
 # starts cs_Enter_1 at runtime 0.1333 s, the route's chore_start), with Ellie's banner hidden as the
 # oracle's look.sh hides it, at the exe's 1280x800 back buffer. Then acceptance.py registers and
 # pairs each frame with the exe's. Unattended and silent; run it under the heavy lock.
@@ -14,7 +15,8 @@ route=${MCSM_S2_ROUTE:-$data/reference/s2c/current/branch-1/route.jsonl}
 # time first reaches it.
 at=$(python3 -c "
 import json,sys
-ts=[0.1333333-0.0001+json.loads(l)['meta'][0] for l in open('$acc')]
+fs=[json.loads(l) for l in open('$acc')]
+ts=[0.1333333-0.0001+1.16666555+(f['frame']-fs[0]['frame'])*f['fixed_dt'] for f in fs]
 print(','.join('%.4f'%t for t in ts))")
 mkdir -p $out
 MCSM_EVERY_LUA='if AgentExists("obj_bannersEllie201") and not AgentIsHidden("obj_bannersEllie201") then AgentHide("obj_bannersEllie201", true) AgentSetWorldPos("obj_bannersEllie201", Vector(0, -1000, 0)) end' \
