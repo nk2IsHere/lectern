@@ -15,6 +15,7 @@ class S2SceneAgent {
     this.visible = true,
     this.meshes = const [],
     this.bones,
+    this.text,
   });
   final String name;
   final S2KeyValue keys;
@@ -37,6 +38,10 @@ class S2SceneAgent {
   /// agent's root space as posed now, as CS_ApplySkinning reads them; null
   /// for an agent without a skeleton.
   final Float32List? Function(List<String> palette)? bones;
+
+  /// A Text2 agent's string as the game resolved it this frame (its dialog
+  /// text or `Text String`); null for an agent without text.
+  final String? text;
 }
 
 /// The camera the frame shows: its agent and keys, world placement, field
@@ -69,4 +74,12 @@ abstract interface class S2FrameSource {
 
   /// The frame's game-time step in seconds (scaled by the time scale).
   double get step;
+}
+
+/// A frame source that also draws UI scenes: each drawn UI scene as its own
+/// view (its camera, scene keys and agents), in the exe's drawing order,
+/// after the 3D frame's post and before FinalResolve
+/// (formats/s2/frame.md "UI scene views").
+abstract interface class S2UiViews {
+  List<S2FrameSource> get uiViews;
 }

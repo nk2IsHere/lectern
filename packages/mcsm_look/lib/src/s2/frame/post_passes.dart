@@ -7,6 +7,7 @@ import 'frame_builder.dart';
 import 'frame_targets.dart';
 import 'post_draws.dart';
 import 'post_rules.dart';
+import 'ui_passes.dart';
 
 export 'depth_passes.dart';
 export 'hbao_passes.dart';
@@ -147,6 +148,7 @@ void s2AddPost(S2Frame f) {
     textures: {...dofTextures, 'Sampler_sPostInput0': S2PostDraws.tex(colour)},
   );
   final resolved = _smaa(d, graded, camFull, sceneDepth);
+  s2AddUiViews(f, resolved);
   _finalResolve(f, d, resolved);
 }
 

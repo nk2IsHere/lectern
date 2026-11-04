@@ -22,6 +22,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
 
 import 's2_plan_diff.dart';
 
@@ -74,6 +75,30 @@ Future<void> main(List<String> args) async {
     g.runtime,
     cameraView: () => g.runtime.camera.current,
     step: double.parse(_opt(args, 'dt') ?? '0.0333333'),
+    // The UI scenes with their cameras as the draw answers give them, and
+    // their texts as the game resolved them this tick.
+    uiScenes: () => s2UiSceneViews(
+      g.runtime.slice,
+      [
+        for (final s in g.scenes.active)
+          (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
+      ],
+      (name) {
+        final cam = g.scenes.scene(name)?.camera;
+        if (cam == null) return null;
+        final clip = cameraClipPlanes(g, cam);
+        return CameraView(
+          cam.name,
+          cameraFov(g, cam),
+          near: clip.near,
+          far: clip.far,
+        );
+      },
+    ),
+    textOf: (name) => switch (g.scenes.findAgent(name)) {
+      final a? => g.textOf(a),
+      null => null,
+    },
   );
   final chore = _opt(args, 'chore') ?? 'cs_Enter_1';
   final want = double.parse(_opt(args, 'time') ?? '3.5333');

@@ -4,19 +4,42 @@ import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:vector_math/vector_math.dart' show Matrix4, Quaternion, Vector3;
 
+import '../sim/frame.dart' show sceneDrawOrder;
 import '../util/math3d.dart';
 
 /// S2's frame source over a [Runtime]: the headless session's (checks) and
 /// the player's replica (the realtime player) read alike, so what the
 /// player draws is what the checks compare with the oracle.
-class S2RuntimeFrameSource implements S2FrameSource {
+class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
   S2RuntimeFrameSource(
     this.runtime, {
     required this.cameraView,
     this.scene,
     this.step = 1 / 30,
+    this.uiScenes,
+    this.textOf,
   });
   final Runtime runtime;
+
+  /// The UI scenes drawn over the frame this frame, in drawing order: each
+  /// one's file and camera (the draw answers' cameras in the player).
+  List<(String, CameraView)> Function()? uiScenes;
+
+  /// A Text2 agent's resolved string this frame (null: none sent).
+  String? Function(String agent)? textOf;
+
+  @override
+  List<S2FrameSource> get uiViews => [
+    for (final (file, cam)
+        in uiScenes?.call() ?? const <(String, CameraView)>[])
+      S2RuntimeFrameSource(
+        runtime,
+        cameraView: () => cam,
+        scene: file,
+        step: step,
+        textOf: textOf,
+      ),
+  ];
 
   /// The shown camera this frame (the draw answers' in the player).
   CameraView? Function() cameraView;
@@ -99,10 +122,21 @@ class S2RuntimeFrameSource implements S2FrameSource {
     );
   }
 
+  /// Whether [a] belongs to this view's scene: the shown scene's entries
+  /// (a single-scene slice's main scene has no tag), or a UI view's own.
+  bool _inScene(SliceAgent a) {
+    final tag = a.scene?.toLowerCase();
+    if (tag == null) return !_uiView;
+    return tag == scene?.toLowerCase();
+  }
+
+  bool get _uiView => scene?.toLowerCase().startsWith('ui_') ?? false;
+
   @override
   Iterable<S2SceneAgent> get agents sync* {
     final live = _slice.liveAgent;
     for (final a in _slice.allAgents) {
+      if (!_inScene(a)) continue;
       if (live != null) {
         if (!identical(live(a.name.toLowerCase()), a)) continue;
       }
@@ -123,6 +157,7 @@ class S2RuntimeFrameSource implements S2FrameSource {
         visible: keys('Runtime: Visible') != false,
         meshes: meshes,
         bones: a.skeleton == null ? null : (palette) => _skin(a.name, palette),
+        text: _isText(a) ? textOf?.call(a.name) : null,
       );
     }
   }
@@ -142,6 +177,9 @@ class S2RuntimeFrameSource implements S2FrameSource {
     if (one == null && list == null) return null;
     return [?file(one)];
   }
+
+  static bool _isText(SliceAgent a) =>
+      a.props.any((p) => '$p'.toLowerCase() == 'module_text2.prop');
 
   static String _stem(String file) => file.endsWith('.d3dmesh')
       ? file.substring(0, file.length - '.d3dmesh'.length)
@@ -166,4 +204,26 @@ class S2RuntimeFrameSource implements S2FrameSource {
     }
     return out;
   }
+}
+
+/// The UI scenes drawn over the 3D frame, in the exe's scene order
+/// (sceneDrawOrder: Scene Render Layer, render priority, activation), each
+/// with its camera ([cameraOf]; a UI scene without one draws nothing).
+List<(String, CameraView)> s2UiSceneViews(
+  SliceIndex slice,
+  List<({String name, bool hidden, int renderPriority})> active,
+  CameraView? Function(String scene) cameraOf,
+) {
+  // The slice's scene list kinds them; a slice without kinds names them
+  // `ui_…`.
+  bool ui(String scene) =>
+      scene.toLowerCase().startsWith('ui_') ||
+      slice.sceneList.any(
+        (s) => s.name.toLowerCase() == scene.toLowerCase() && s.kind == 'ui',
+      );
+  return [
+    for (final i in sceneDrawOrder(slice, active))
+      if (ui(active[i].name))
+        if (cameraOf(active[i].name) case final c?) (active[i].name, c),
+  ];
 }

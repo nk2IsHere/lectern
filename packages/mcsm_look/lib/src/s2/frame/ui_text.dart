@@ -1,0 +1,347 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:vector_math/vector_math.dart' show Vector3;
+
+import '../../text/text2_params.dart';
+import '../../text/text_layout.dart';
+import '../camera_buffer.dart';
+import '../constant_block.dart';
+import '../draw_buffers.dart';
+import '../frame_plan.dart';
+import '../simple_buffers.dart';
+import 'frame_builder.dart';
+import 'frame_source.dart';
+import 'mesh_resources.dart';
+
+// A UI scene's Text2 agents as Minecraft2.exe draws them in its UI view:
+// the layout's quads (drop shadows, then glyphs) in one vertex buffer of
+// position, UV and colour, drawn twice per font page, the shadows with
+// SceneSimple_Texture_AlphaOnly (the page's alpha in the vertex colour) and
+// the glyphs with SceneSimple_Texture, both with VERTEX_COLOR, blended over
+// the frame without depth. A Screen text (orientation 0) projects its
+// anchor through the view's camera into the reference screen and draws
+// through an orthographic camera over it; a WorldXYZ text draws through the
+// view's camera. [ORACLE2 ep201 Treasure Room Intro, first choice: eids
+// 3327, 3343] (formats/s2/frame.md "UI scene views")
+
+/// One text's draws, with what the UI view sorts them by.
+class S2UiTextDraws {
+  S2UiTextDraws(this.layer, this.depth, this.shadows, this.glyphs);
+
+  /// `Text Render Layer` and the anchor's view depth.
+  final int layer;
+  final double depth;
+  final List<S2DrawPlan> shadows, glyphs;
+}
+
+final _fonts = <String, TextFont?>{};
+
+TextFont? _font(String dir, String file) =>
+    _fonts.putIfAbsent('$dir|$file', () {
+      final f = File('$dir/fonts/${_stem(file)}.json');
+      if (!f.existsSync()) return null;
+      return TextFont.fromJson(
+        jsonDecode(f.readAsStringSync()) as Map<String, Object?>,
+      );
+    });
+
+String _stem(String file) {
+  final slash = file.lastIndexOf('/');
+  final name = slash < 0 ? file : file.substring(slash + 1);
+  final dot = name.lastIndexOf('.');
+  return dot < 0 ? name : name.substring(0, dot);
+}
+
+/// The exe's text state: no culling or depth, the colour blended by its
+/// alpha with the target's alpha kept. [ORACLE2 first choice, eid 3327]
+const _textState = S2DrawState(
+  cull: 'none',
+  depthTest: false,
+  depthWrite: false,
+  depthFunc: 'always',
+  blends: [
+    S2Blend(
+      enabled: true,
+      color: ['srcAlpha', 'invSrcAlpha', 'add'],
+      alpha: ['zero', 'zero', 'add'],
+      writeMask: 7,
+    ),
+  ],
+);
+
+/// The draws of Text2 agent [a] in UI view [u], or null when it draws
+/// nothing (no text, no font, hidden, or fully transparent).
+S2UiTextDraws? s2UiTextDraws(S2Frame u, S2SceneAgent a) {
+  final text = a.text;
+  if (text == null || text.isEmpty || !a.visible) return null;
+  final p = Text2Params.read(a.keys);
+  final fontFile = p.fontFile;
+  if (fontFile == null) return null;
+  final font = _font(u.builder.assets.dir, fontFile);
+  if (font == null) {
+    u.context.warnings.add('${a.name}: no font $fontFile');
+    return null;
+  }
+  // Lua strings are bytes: the dialog text is UTF-8.
+  final decoded = utf8.decode(latin1.encode(text), allowMalformed: true);
+  final layout = p.layout(decoded, font);
+  if (layout.quads.isEmpty) return null;
+  final camera = _placement(u, a, p);
+  if (camera == null) return null;
+  final (world, cam, depth) = camera;
+  final object = s2BufferObject(
+    u.index.members[3]!,
+    world,
+    S2ObjectInputs.fromKeys(a.keys),
+  );
+  final simple = buildS2BufferSimple(
+    const S2SimpleParams(color: [1, 1, 1, 1]),
+    u.index.members[11]!,
+  ).bytes;
+  final blocks = {
+    'BufferCamera': cam,
+    'BufferObject': object,
+    'BufferSimple': simple,
+  };
+  final shadows = <S2DrawPlan>[], glyphs = <S2DrawPlan>[];
+  final pages = {for (final q in layout.quads) q.page}..remove(-1);
+  for (final page in pages.toList()..sort()) {
+    final quads = [
+      for (final q in layout.quads)
+        if (q.page == page) q,
+    ];
+    final (bytes, shadowCount) = _vertices(quads);
+    final glyphCount = quads.length - shadowCount;
+    final stem = '${_stem(fontFile)}_page$page';
+    final info = u.builder.assets.texture(stem);
+    if (info == null) {
+      u.context.warnings.add('${a.name}: no font page texture $stem');
+      continue;
+    }
+    final texture = S2FileTexture(stem, srgb: info.srgb);
+    final sampler = s2TextureSampler(info.samplerState);
+    for (final (shadow, first, count) in [
+      (true, 0, shadowCount),
+      (false, shadowCount, glyphCount),
+    ]) {
+      if (count == 0) continue;
+      final draw = _draw(
+        u,
+        '${a.name} ${shadow ? 'shadows' : 'glyphs'} p$page',
+        shadow ? 'SceneSimple_Texture_AlphaOnly' : 'SceneSimple_Texture',
+        bytes,
+        first,
+        count,
+        blocks,
+        texture,
+        sampler,
+      );
+      if (draw != null) (shadow ? shadows : glyphs).add(draw);
+    }
+  }
+  return S2UiTextDraws(
+    s2Float(a.keys, 'Text Render Layer', 0).toInt(),
+    depth,
+    shadows,
+    glyphs,
+  );
+}
+
+/// The text's world matrix (Matrix4 storage), the BufferCamera it draws
+/// through and its anchor's view depth: a Screen text's anchor projected
+/// into the reference screen (bottom left at the origin) with Text Scale ·
+/// Non-Proportional; a WorldXYZ text on its agent, over Pixels Per World
+/// Unit. Null when a Screen anchor is behind the camera.
+(Float32List, Uint8List, double)? _placement(
+  S2Frame u,
+  S2SceneAgent a,
+  Text2Params p,
+) {
+  final w = a.world;
+  final off = _vec3(a.keys('Text Offset'));
+  final ax = off.x * w[0] + off.y * w[4] + off.z * w[8] + w[12];
+  final ay = off.x * w[1] + off.y * w[5] + off.z * w[9] + w[13];
+  final az = off.x * w[2] + off.y * w[6] + off.z * w[10] + w[14];
+  final vp = Float32List.sublistView(u.camera, 0, 64);
+  // Row vectors: clip = (x, y, z, 1) · viewProj.
+  final cx = ax * vp[0] + ay * vp[4] + az * vp[8] + vp[12];
+  final cy = ax * vp[1] + ay * vp[5] + az * vp[9] + vp[13];
+  final cw = ax * vp[3] + ay * vp[7] + az * vp[11] + vp[15];
+  final np = p.nonProportional;
+  if (p.orientation != 0) {
+    final s =
+        p.textScale / (p.pixelsPerWorldUnit == 0 ? 100 : p.pixelsPerWorldUnit);
+    final m = Float32List(16);
+    for (var k = 0; k < 3; k++) {
+      final f = [np.x, np.y, np.z][k] * s;
+      for (var j = 0; j < 3; j++) {
+        m[k * 4 + j] = w[k * 4 + j] * f;
+      }
+    }
+    m
+      ..[12] = ax
+      ..[13] = ay
+      ..[14] = az
+      ..[15] = 1;
+    return (m, u.camera, cw);
+  }
+  if (cw <= 1e-6) return null;
+  final (rw, rh) = _referenceSize(a);
+  final tx = (cx / cw + 1) / 2 * rw, ty = (cy / cw + 1) / 2 * rh;
+  final s = p.textScale;
+  final m = Float32List(16)
+    ..[0] = s * np.x
+    ..[5] = s * np.y
+    ..[10] = s * np.z
+    ..[12] = tx
+    ..[13] = ty
+    ..[15] = 1;
+  return (m, _screenCamera(u, rw, rh), cw);
+}
+
+/// `Text Reference Screen Size`, S2's default 1920 × 1080. [ORACLE2 first
+/// choice: the button labels' ortho camera] [INF the default]
+(double, double) _referenceSize(S2SceneAgent a) =>
+    switch (a.keys('Text Reference Screen Size')) {
+      [final num x, final num y, ...] when x > 0 && y > 0 => (
+        x.toDouble(),
+        y.toDouble(),
+      ),
+      _ => (1920, 1080),
+    };
+
+Vector3 _vec3(Object? v) => switch (v) {
+  [final num x, final num y, final num z, ...] => Vector3(
+    x.toDouble(),
+    y.toDouble(),
+    z.toDouble(),
+  ),
+  {'x': final num x, 'y': final num y, 'z': final num z} => Vector3(
+    x.toDouble(),
+    y.toDouble(),
+    z.toDouble(),
+  ),
+  final Vector3 x => x,
+  _ => Vector3.zero(),
+};
+
+/// BufferCamera of the orthographic screen view over a [w] × [h] reference
+/// screen: an identity view, depth 0–100, and the exe's screen-camera
+/// values (clip planes −1, a field of view of 1 game unit, last view the
+/// default camera's). [ORACLE2 first choice, eid 3327]
+Uint8List _screenCamera(S2Frame u, double w, double h) {
+  final b = u.builder;
+  final (block, _) = buildS2BufferCamera(
+    u.index.members[0]!,
+    S2CameraView(
+      rotation: const [0, 0, 0, 1],
+      position: const [0, 0, 0],
+      fovY: math.pi / 240,
+      near: -1,
+      far: -1,
+      aspect: b.width / b.height,
+      width: b.width,
+      height: b.height,
+      view: _identity,
+      prevView: s2ViewMatrix(const [0, 0, 0, 1], const [0, 0, 0]),
+      projection: s2OrthoProjection(w, h),
+    ),
+  );
+  return block.bytes;
+}
+
+const _identity = <double>[1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+
+/// [quads]' vertices (corners TL, BL, BR, TR: position, UV, RGBA8 colour)
+/// and how many lead as shadows.
+(Uint8List, int) _vertices(List<TextQuad> quads) {
+  final b = ByteData(quads.length * 4 * 24);
+  var at = 0, shadows = 0;
+  int byte(double c) => (c.clamp(0.0, 1.0) * 255 + 0.5).floor();
+  for (final q in quads) {
+    if (q.shadow) shadows++;
+    final uv = [(q.u0, q.v0), (q.u0, q.v1), (q.u1, q.v1), (q.u1, q.v0)];
+    for (var k = 0; k < 4; k++) {
+      b
+        ..setFloat32(at, q.corners[k * 2], Endian.little)
+        ..setFloat32(at + 4, q.corners[k * 2 + 1], Endian.little)
+        ..setFloat32(at + 8, 0, Endian.little)
+        ..setFloat32(at + 12, uv[k].$1, Endian.little)
+        ..setFloat32(at + 16, uv[k].$2, Endian.little)
+        ..setUint8(at + 20, byte(q.color.x))
+        ..setUint8(at + 21, byte(q.color.y))
+        ..setUint8(at + 22, byte(q.color.z))
+        ..setUint8(at + 23, byte(q.color.w));
+      at += 24;
+    }
+  }
+  return (b.buffer.asUint8List(), shadows);
+}
+
+S2DrawPlan? _draw(
+  S2Frame u,
+  String label,
+  String effect,
+  Uint8List vertices,
+  int first,
+  int count,
+  Map<String, Uint8List> blocks,
+  S2TextureRef texture,
+  S2SamplerState sampler,
+) {
+  final prog = u.context.programOrNull(effect, const ['VERTEX_COLOR']);
+  if (prog == null) return null;
+  final pass = prog.passes.first;
+  final idx = ByteData(count * 12);
+  for (var q = 0; q < count; q++) {
+    final v = (first + q) * 4;
+    for (final (k, i) in const [0, 1, 2, 2, 3, 0].indexed) {
+      idx.setUint16((q * 6 + k) * 2, v + i, Endian.little);
+    }
+  }
+  S2Resources res(String id) {
+    final s = u.index.shaders[id]!;
+    final r = S2Resources();
+    for (final b in s.blocks) {
+      if (blocks[b.name] case final bytes?) r.blocks[b.name] = bytes;
+    }
+    for (final t in s.textures) {
+      r.textures[t.name] = texture;
+    }
+    for (final (slot, _) in s.samplers) {
+      r.samplers[slot] = sampler;
+    }
+    return r;
+  }
+
+  return S2DrawPlan(
+    label: label,
+    vertex: pass.vertex!,
+    pixel: pass.pixel,
+    geometry: S2InlineGeometry(
+      vertices,
+      24,
+      const {
+        0: ('R32G32B32_FLOAT', 0),
+        1: ('R32G32_FLOAT', 12),
+        2: ('R8G8B8A8_UNORM', 20),
+      },
+      count * 6,
+      indices: idx.buffer.asUint8List(),
+    ),
+    state: _textState,
+    viewport: [
+      0,
+      0,
+      u.context.width.toDouble(),
+      u.context.height.toDouble(),
+      0,
+      1,
+    ],
+    vertexResources: res(pass.vertex!),
+    pixelResources: pass.pixel == null ? S2Resources() : res(pass.pixel!),
+  );
+}

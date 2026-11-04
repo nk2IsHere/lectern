@@ -29,6 +29,7 @@ class S2CameraView {
     this.view,
     this.gameWidth,
     this.gameHeight,
+    this.projection,
   });
 
   /// Unit quaternion (x, y, z, w) and position of the camera agent.
@@ -68,7 +69,28 @@ class S2CameraView {
   /// view's): sInvGameSize and the HBAO buffer size keep the game's.
   /// [ORACLE2 ep201 Treasure Room Intro, eid 671]
   final int? gameWidth, gameHeight;
+
+  /// The projection when the view gives its own (the screen views' ortho;
+  /// s2OrthoProjection); null: [s2ProjectionMatrix].
+  final List<double>? projection;
 }
+
+/// Direct3D's off-centre orthographic projection over x in [0, [w]], y in
+/// [0, [h]] (or [h] to 0 with [yDown]) and depth [0, [depth]]: the exe's
+/// screen views (the UI texts' 1920 × 1080 reference screen, the cursor's
+/// back buffer). [ORACLE2 ep201 Treasure Room Intro, first choice: eids
+/// 3327, 3422]
+List<double> s2OrthoProjection(
+  double w,
+  double h, {
+  double depth = 100,
+  bool yDown = false,
+}) => [
+  _f(2 / w), 0, 0, 0, //
+  0, yDown ? _f(-2 / h) : _f(2 / h), 0, 0,
+  0, 0, _f(1 / depth), 0,
+  -1, yDown ? 1 : -1, -0.0, 1,
+];
 
 /// The camera's view matrix (row vectors, translation in the last row):
 /// the inverse of its world matrix turned half a turn about Y, as the exe's
@@ -128,7 +150,7 @@ List<double> s2ProjectionMatrix(S2CameraView v) {
 ) {
   final b = S2ConstantBlock(members);
   final view = v.view ?? s2ViewMatrix(v.rotation, v.position);
-  final proj = s2ProjectionMatrix(v);
+  final proj = v.projection ?? s2ProjectionMatrix(v);
   final prev = v.prevView ?? view;
   final viewProj = s2MatrixMultiply(view, proj);
   final invView = s2MatrixInverse(view);
