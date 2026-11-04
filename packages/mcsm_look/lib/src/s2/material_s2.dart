@@ -118,12 +118,20 @@ class S2MaterialSlot {
   /// glow-intensity parameter (property type 1). [EXE2 0x1407bbcb0]
   bool get glows => channels[0] & 0x200 != 0 || ofType(1) != null;
 
-  /// The pass of [passType], if the slot has one.
-  S2MaterialPass? pass(int passType) {
+  /// The pass of [passType] for a draw of `Material - Blend Mode`
+  /// [blendMode], if the slot has one: each pass type comes once per blend
+  /// class the material compiled (mMaterialBlendModes), and the draw takes
+  /// its class's, else the first. [ORACLE2 ep201 Treasure Room Intro, first
+  /// choice: the dialog buttons' class-2 programs] [INF class 3]
+  S2MaterialPass? pass(int passType, {int blendMode = 0}) {
+    final cls = s2BlendClass(blendMode);
+    S2MaterialPass? first;
     for (final p in passes) {
-      if (p.passType == passType) return p;
+      if (p.passType != passType) continue;
+      if (p.blendMode == cls) return p;
+      first ??= p;
     }
-    return null;
+    return first;
   }
 }
 
@@ -434,3 +442,13 @@ final List<int> _crcTable = List<int>.generate(256, (i) {
   }
   return crc;
 }, growable: false);
+
+/// The compiled blend class of `Material - Blend Mode` [mode]: 0 opaque, 1
+/// alpha test (3), 3 the alpha-tested blends (2, 4, 10–14), 2 the other
+/// blends (s2.md, the compiled mMaterialBlendModes bits). [INF class 3]
+int s2BlendClass(int mode) => switch (mode) {
+  0 => 0,
+  3 => 1,
+  2 || 4 || 10 || 11 || 12 || 13 || 14 => 3,
+  _ => 2,
+};

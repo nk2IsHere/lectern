@@ -330,6 +330,13 @@ int s2DrawLightBits(S2Frame f, int group, {S2CinRig? rig}) {
       (key >= 0 ? s2EnvKeyLight | s2EnvKeyLightShadow : 0);
 }
 
+/// Views whose draws take their material's pass of their blend class (a
+/// UI view's: the first choice's dialog buttons draw their class-2
+/// programs); the 3D view takes each pass type's first (the treasure room's
+/// Soluna draws its class-0 program, blended). [ORACLE2 ep201 Treasure Room
+/// Intro, cs_Enter_1 3.533 s and the first choice] [INF]
+final s2BlendClassViews = Expando<bool>('s2 blend-class views');
+
 /// The program [d] draws with in a material pass of [passType], with the
 /// pass's own dynamic bits [passBits].
 S2ProgramChoice? s2DrawProgram(
@@ -354,6 +361,7 @@ S2ProgramChoice? s2DrawProgram(
     blendMode: d.blendMode,
     translucent: d.translucent,
   ),
+  blendMode: s2BlendClassViews[f] == true ? d.blendMode : 0,
   allowedDynamic: s2MaterialAllowedDynamic(
     d.slot,
     lightModel: s2Enum(d.chain, 'Material - Light Model', 3),

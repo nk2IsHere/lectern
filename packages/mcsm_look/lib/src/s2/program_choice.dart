@@ -177,9 +177,10 @@ S2ProgramChoice? s2ChooseProgram(
   required int dynamicRequest,
   int allowedDynamic = 0xffffffff,
   int quality = 0,
+  int blendMode = 0,
 }) {
   final effect = s2PassEffect(passType);
-  final pass = slot.pass(passType);
+  final pass = slot.pass(passType, blendMode: blendMode);
   if (effect == null || pass == null) return null;
   final s = s2NormalizeStatic(effect, staticRequest, quality: quality);
   final d = s2NormalizeDynamic(

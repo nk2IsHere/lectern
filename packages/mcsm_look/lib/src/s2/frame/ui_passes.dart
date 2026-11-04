@@ -81,6 +81,7 @@ void s2AddUiViews(S2Frame f, String target) {
   for (final (k, view) in (src as S2UiViews).uiViews.indexed) {
     final u = s2ViewFrame(f, view);
     if (u == null) continue;
+    s2BlendClassViews[u] = true;
     _clustering(u, k);
     _draws(u, k, target);
   }
