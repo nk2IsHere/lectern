@@ -63,4 +63,8 @@ void s2AddMainPass(S2Frame f) {
     final draw = s2MeshDrawPlan(f, d, passType: 0);
     if (draw != null) pass.draws.add(draw);
   }
+  // Next frame's sPrevWorldMatrix: this frame's world of every drawn agent.
+  for (final d in s2MeshDraws(f)) {
+    f.memory.prevWorld[d.agent.name] = Float32List.fromList(d.agent.world);
+  }
 }

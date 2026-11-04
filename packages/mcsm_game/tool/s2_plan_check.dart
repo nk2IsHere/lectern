@@ -9,10 +9,11 @@
 /// dart run tool/s2_plan_check.dart <slice> <replay dir>
 ///     [--script=OrderHallTreasureRoom201] [--chore=cs_Enter_1]
 ///     [--time=3.5333] [--out=<dir>] [--prefs=<prefs.json>] [-v]
-///     [--hide-missing] [--summary] [--dt=0.0333333]
+///     [--hide-missing] [--summary] [--every=<lua>] [--dt=0.0333333]
 /// ```
 /// `--hide-missing` leaves out passes only one plan has (pass groups not
-/// built yet); `--summary` prints one line per aligned pass.
+/// built yet); `--summary` prints one line per aligned pass; `--every` is
+/// the Lua the capture's harness ran each frame (default: frame.sh's).
 library;
 
 import 'dart:convert';
@@ -23,6 +24,12 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 
 import 's2_plan_diff.dart';
+
+const _captureEvery =
+    'if AgentExists("obj_bannersEllie201") and not '
+    'AgentIsHidden("obj_bannersEllie201") then '
+    'AgentHide("obj_bannersEllie201", true) '
+    'AgentSetWorldPos("obj_bannersEllie201", Vector(0, -1000, 0)) end';
 
 String? _opt(List<String> args, String name) {
   for (final a in args) {
@@ -71,7 +78,11 @@ Future<void> main(List<String> args) async {
   final chore = _opt(args, 'chore') ?? 'cs_Enter_1';
   final want = double.parse(_opt(args, 'time') ?? '3.5333');
   S2FramePlan? plan;
+  // The capture harness's per-frame Lua (research/2026-11-03/s2r/oracle/
+  // frame.sh: Ellie's banner hidden and moved away), run before each tick.
+  final every = _opt(args, 'every') ?? _captureEvery;
   for (var i = 0; i < 20000 && g.runtime.time < 300; i++) {
+    if (every.isNotEmpty) g.lua.sm.doString(every);
     g.tick();
     // Every frame, as the player builds it: the plan carries the last
     // frame's view and the scene clock.

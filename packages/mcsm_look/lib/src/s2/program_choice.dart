@@ -245,7 +245,8 @@ Map<String, S2Program> _family(
 /// 4) draws without culling. A translucent draw blends target 0 by
 /// its blend mode and, when its material glows, target 1 by the same with
 /// alpha masked off, and an add (5) blends all of target 1 as it does
-/// target 0; an opaque glowing draw writes target 1 whole.
+/// target 0, alpha one/one in both; an opaque glowing draw writes target 1
+/// whole.
 /// [ORACLE2 ep201 Treasure Room Intro] [EXE2 0x14036a3b0]
 S2DrawState s2MeshDrawState(
   int effect, {
@@ -269,14 +270,16 @@ S2DrawState s2MeshDrawState(
         );
       }
       final f = _blendFactors(blendMode);
+      // An add blends alpha one/one too; the other modes leave alpha zero.
+      final a = blendMode == 5 ? f : _alphaZero;
       return S2DrawState(
         cull: cull,
         depthWrite: false,
         depthFunc: 'greaterEqual',
         blends: [
-          S2Blend(enabled: true, color: f, alpha: _alphaZero),
+          S2Blend(enabled: true, color: f, alpha: a),
           blendMode == 5
-              ? S2Blend(enabled: true, color: f, alpha: _alphaZero)
+              ? S2Blend(enabled: true, color: f, alpha: a)
               : glows
               ? S2Blend(
                   enabled: true,

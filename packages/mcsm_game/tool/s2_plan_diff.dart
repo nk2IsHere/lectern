@@ -369,7 +369,11 @@ class S2PlanDiff {
         _check('$at texture $name', _tex(x), _tex(y));
       }
     }
-    for (final s in {...a.samplers.keys, ...b.samplers.keys}) {
+    // The capture records a sampler only where the draw changed it, so a
+    // sampler it lacks is not compared.
+    for (final s in {...a.samplers.keys, ...b.samplers.keys}.where(
+      b.samplers.containsKey,
+    )) {
       _check(
         '$at sampler $s',
         _sampler(a.samplers[s]),

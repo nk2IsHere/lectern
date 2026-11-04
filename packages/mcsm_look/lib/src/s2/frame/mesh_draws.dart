@@ -30,6 +30,7 @@ class S2MeshDraw {
     this.lightmap,
     this.lightmapTexture,
     this.sphere,
+    this.meshBox,
   );
   final S2SceneAgent agent;
 
@@ -52,6 +53,9 @@ class S2MeshDraw {
 
   /// The batch's bounding sphere in world space.
   final S2Sphere sphere;
+
+  /// The mesh's bounding box in its own space (min, max).
+  final List<double> meshBox;
 
   S2MeshBatch get batch => mesh.batches[batchIndex];
   S2MaterialSlot get slot => material.slots[0]!;
@@ -99,6 +103,7 @@ List<S2MeshDraw> _collect(S2Frame f, bool shadow) {
       final mesh = assets.streams(stem);
       if (mesh == null) continue;
       final spheres = assets.spheres(stem, mesh);
+      final box = assets.box(stem, mesh);
       final lm = lightmaps['$stem.d3dmesh'];
       var kind = 0;
       for (final (i, b) in mesh.batches.indexed) {
@@ -121,6 +126,7 @@ List<S2MeshDraw> _collect(S2Frame f, bool shadow) {
             lm,
             lm == null ? null : _atlas(f, lm.page),
             _worldSphere(spheres[i], a.world),
+            box,
           ),
         );
       }
@@ -184,11 +190,47 @@ S2Sphere _worldSphere(S2Sphere s, Float32List w) {
   );
 }
 
-/// Whether [d]'s sphere reaches inside a view's six [planes]
-/// (s2FrustumPlanes), as the exe culls batches.
+/// Whether [d] reaches inside a view's six [planes] (s2FrustumPlanes): its
+/// mesh's box, through the agent's world matrix, has a corner inside each
+/// plane, and its batch's sphere reaches inside them all. The box test
+/// drops whole agents the batch spheres keep (the treasure room's lamps,
+/// skull, far wall, flowers and the clouds overhead).
 /// [ORACLE2 ep201 Treasure Room Intro] [INF]
 bool s2MeshDrawInView(S2MeshDraw d, List<double> planes) =>
+    s2BoxInView(d.meshBox, d.agent.world, planes) &&
     s2SphereInFrustum(planes, [d.sphere.x, d.sphere.y, d.sphere.z], d.sphere.r);
+
+/// Whether a box (min, max in its own space) under world matrix [w]
+/// (Matrix4 storage) has, for every one of the six [planes], a corner on
+/// the plane's inner side.
+bool s2BoxInView(List<double> box, Float32List w, List<double> planes) {
+  final corners = <List<double>>[
+    for (var k = 0; k < 8; k++)
+      () {
+        final x = box[k & 1 != 0 ? 3 : 0];
+        final y = box[k & 2 != 0 ? 4 : 1];
+        final z = box[k & 4 != 0 ? 5 : 2];
+        return [
+          x * w[0] + y * w[4] + z * w[8] + w[12],
+          x * w[1] + y * w[5] + z * w[9] + w[13],
+          x * w[2] + y * w[6] + z * w[10] + w[14],
+        ];
+      }(),
+  ];
+  for (var p = 0; p < 24; p += 4) {
+    if (!corners.any(
+      (c) =>
+          c[0] * planes[p] +
+              c[1] * planes[p + 1] +
+              c[2] * planes[p + 2] +
+              planes[p + 3] >=
+          0,
+    )) {
+      return false;
+    }
+  }
+  return true;
+}
 
 T _cached<T extends Object>(S2Frame f, String key, T Function() make) =>
     (_caches[f] ??= {}).putIfAbsent(key, make) as T;
@@ -229,12 +271,13 @@ S2MaterialBuffers s2DrawMaterial(S2Frame f, S2MeshDraw d) => _cached(
 );
 
 /// The light environment's dynamic bits for an agent of light [group]:
-/// environment lighting always, the key light when the group has one
-/// (groups 0–7). The shadow bit drops in the program lookup.
-/// [ORACLE2 ep201 Treasure Room Intro] [INF]
+/// environment lighting and, when the group has one, the key light (the
+/// shadow bit drops in the program lookup) for groups 0–7, the groups with
+/// slot masks and key lights; none above them (`obj_skydomeSoluna`, group
+/// 16, draws unlit). [ORACLE2 ep201 Treasure Room Intro] [INF]
 int s2DrawLightBits(S2Frame f, int group) {
-  final lights = f.lights;
-  final key = group < s2KeyLightGroups ? lights.keyOf[0][group] : -1;
+  if (group >= s2KeyLightGroups) return 0;
+  final key = f.lights.keyOf[0][group];
   return s2EnvLighting | (key >= 0 ? s2EnvKeyLight | s2EnvKeyLightShadow : 0);
 }
 

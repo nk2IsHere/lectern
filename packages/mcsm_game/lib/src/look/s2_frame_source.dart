@@ -108,11 +108,12 @@ class S2RuntimeFrameSource implements S2FrameSource {
       }
       final keys = _keys(a.name);
       final (p, q, world) = _placement(a.name);
-      final meshes = <String>[
-        for (final m in (a.json['meshes'] as List?) ?? const [])
-          if (m is Map && m['mesh'] is String)
-            (m['mesh'] as String).replaceFirst(RegExp(r'\.d3dmesh$'), ''),
-      ];
+      final meshes =
+          _meshes(keys) ??
+          <String>[
+            for (final m in (a.json['meshes'] as List?) ?? const [])
+              if (m is Map && m['mesh'] is String) _stem(m['mesh'] as String),
+          ];
       yield S2SceneAgent(
         name: a.name,
         keys: keys,
@@ -124,4 +125,24 @@ class S2RuntimeFrameSource implements S2FrameSource {
       );
     }
   }
+
+  /// The meshes the agent's render object follows now: `D3D Mesh List` when
+  /// it names any, else `D3D Mesh` (Lua swaps them with AgentSetProperty);
+  /// null when it has neither key.
+  static List<String>? _meshes(S2KeyValue keys) {
+    String? file(Object? v) =>
+        v is Map && v['file'] is String ? _stem(v['file'] as String) : null;
+    final list = keys('D3D Mesh List');
+    if (list is List) {
+      final out = [for (final v in list) ?file(v)];
+      if (out.isNotEmpty) return out;
+    }
+    final one = keys('D3D Mesh');
+    if (one == null && list == null) return null;
+    return [?file(one)];
+  }
+
+  static String _stem(String file) => file.endsWith('.d3dmesh')
+      ? file.substring(0, file.length - '.d3dmesh'.length)
+      : file;
 }
