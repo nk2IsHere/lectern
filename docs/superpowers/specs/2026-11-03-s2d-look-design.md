@@ -5,6 +5,8 @@ The approved [S2 roadmap](2026-11-02-s2-roadmap-proposal.md) decided the bar (ro
 Traced facts: [s2/shaders](../../formats/s2/shaders.md), [s2/lighting](../../formats/s2/lighting.md), [s2/frame](../../formats/s2/frame.md), [s2/materials](../../formats/s2/materials.md), [textures](../../formats/telltale/visual/textures.md).
 Tools: [`research/2026-11-03/s2d1/`](../../../research/2026-11-03/s2d1/).
 
+- The player's window: the picture is stretched wide in a window that isn't 16:9; FinalResolve must letterbox to the real window size as the exe's resolve does (owner's first run, 2026-11-04).
+
 ## What the exe does (summary of phase 1)
 
 **Shaders.** Minecraft2.exe draws with D3D11 and 171,288 offline-compiled SM 5.0 shaders in five `t3fxpack` packs.
