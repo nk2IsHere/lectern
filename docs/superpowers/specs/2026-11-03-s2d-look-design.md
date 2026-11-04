@@ -5,8 +5,6 @@ The approved [S2 roadmap](2026-11-02-s2-roadmap-proposal.md) decided the bar (ro
 Traced facts: [s2/shaders](../../formats/s2/shaders.md), [s2/lighting](../../formats/s2/lighting.md), [s2/frame](../../formats/s2/frame.md), [s2/materials](../../formats/s2/materials.md), [textures](../../formats/telltale/visual/textures.md).
 Tools: [`research/2026-11-03/s2d1/`](../../../research/2026-11-03/s2d1/).
 
-- The player's window: the picture is stretched wide in a window that isn't 16:9; FinalResolve must letterbox to the real window size as the exe's resolve does (owner's first run, 2026-11-04).
-
 ## What the exe does (summary of phase 1)
 
 **Shaders.** Minecraft2.exe draws with D3D11 and 171,288 offline-compiled SM 5.0 shaders in five `t3fxpack` packs.
@@ -150,6 +148,7 @@ L2 to L6 are one piece of work, built in this order and checked as below.
 
 ### Next steps
 
+- The player's window: the picture is stretched wide in a window that isn't 16:9; FinalResolve must letterbox to the real window size as the exe's resolve does (owner's first run, 2026-11-04).
 1. Live slice: reslice the treasure room with the current slicer (`mcsm slice … --views`, `tools/toolchain/env.sh` sourced so impellerc is found); then recapture A1 and the first-choice frame with main's S2 harness (deployed) and the idle pins, and rerun the acceptance.
 2. The face's program (`mem_7578`, CRC d7ce24312bea55a8): the exe draws Jesse's head and eyes with a material of that CRC, which no copy of his meshes holds; the install's other holders are the Ep203 ghast's and Ep201's elder guardian's meshes. Find with the oracle which material the exe binds there, then make the slicer reach it.
 3. The armour stands' `Sampler_sMaterialInput3` (mem_3798) is unbound at some views: the material's fourth input is not resolved.
