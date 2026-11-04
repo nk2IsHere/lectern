@@ -32,7 +32,9 @@ S1's sound rules are in [sound-runtime](../telltale/sound-runtime.md); the port'
 ## Footsteps [EXE2 0x1405d7b10, 0x1405d7bc0] [ORACLE2 ep201 Treasure Room Intro]
 
 - Footsteps2 (vtable 0x140ce3010, update 0x1405d7b10) is S1's: each foot monitor (0x1405d7bc0) takes the foot node's world position into the agent node's frame and plays a step through the sound system's play when the foot falls below Min Height after rising above Max Height. [EXE2 0x140ce3010]
-- The monitor reads the node's world transform as it stands (recomputing only a dirty node, 0x140090640), without mixing the skeleton first, so it sees the pose drawn in the last frame. [EXE2 0x1405d7c29, 0x1405d7c35] [INF]
+- The monitor reads the node's world transform as it stands (recomputing only a dirty node, 0x140090640), without mixing the skeleton first. [EXE2 0x1405d7c29, 0x1405d7c35]
+  - For a drawn agent it sees the pose of the last frame.
+  - For an agent off screen it sees the pose of the last frame whose render step mixed its skeleton ([frame](frame.md) "Skeletons mix only for drawn agents"); its root node is this frame's.
 - Each step's play request comes from the Periodic step and starts in the next frame's sound frame; in the treasure room every one of the intro's footsteps is asked for one frame after the frame where the port's monitors see the step in this frame's pose, and starts the frame after that.
 
 ## What starts when, against the frame of the request

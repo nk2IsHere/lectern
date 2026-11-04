@@ -59,7 +59,7 @@ The port keeps these behind `ChoreEngine.minecraft2` and the S2 session's style 
 
 - Footsteps2 reads foot nodes that only a drawn skeleton updates ([animation](../telltale/visual/animation.md) "Checked against the exe"), so an agent off screen steps late or not at all.
 - On branch 1, of the 254 footsteps a session plays with every skeleton posed, the exe plays 193 of the 206 that fall while the agent is on screen (`AgentIsOnScreen`) on the same frame and 7 of the 48 while it is off; the rest are the late or missing steps (research/2026-11-03/s2c4/footsteps.py, the probe run of `treasure-branch-probes.txt`).
-- So the port's footsteps wait for the renderer's visibility-driven pose updates; the comparisons report them apart.
+- The renderer's rule for which skeletons mix ([frame](frame.md) "Skeletons mix only for drawn agents") brings the port to 200 of the exe's 212 steps on its frames, with 13 steps landing early. The comparisons still report footsteps apart.
 
 ## The walk animator's forward [EXE2 0x14039c8e2, 0x14039e700, 0x14039e7bb] [ORACLE2 ep201 new game]
 

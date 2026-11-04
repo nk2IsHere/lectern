@@ -129,6 +129,24 @@ In order, at cs_Enter_1 = 1.0 s (frame 695) and at the first choice (frame 3969)
 - Samplers follow the texture's `.d3dtx` sampler state (wrap U/V, bit 8 filtered); material textures filter at 16× anisotropy and the lightmap at 1×; the moment atlas is linear, clamped, 16×; the gobo array (a white texel when no light has one) linear, wrapped, 16×; the alpha meshes' line depth (a transparent texel) point, wrapped. Every sampler's W is clamped and its maximum LOD 15.99609375. The capture records a sampler only where a draw changes it.
 - CS_ApplySkinning runs per skinned mesh any pass draws: 64 vertices a group; BufferMesh (vertex count and capacity, normal count, source stride 32, destination stride 12 + 4 per normal); the agent's BufferObject; the bone palette as three float4 rows per bone of posed · rest⁻¹ in the agent's root space (the treasure room's Jesse palettes agree within the session's pose differences, under 0.06); the mesh's first vertex buffer in; position, normal and tangent (signed bytes) out, which the skinned shadow programs read as TEXCOORD7.
 
+## Skeletons mix only for drawn agents [EXE2 0x140130ea0, 0x140130770, 0x14035e040, 0x14035e900, 0x14035ea10, 0x14036ce10, 0x140382c10, 0x140383b80, 0x140384720] [ORACLE2 ep201 Treasure Room branches]
+
+- The render step builds one list per active scene of its render objects whose flags (+0x40 and +0x44) share a bit of 0x70000, with no view test. [EXE2 0x140130770]
+- It then calls each listed object's animation update (RenderObjectInterface slot 7, `RenderObject_Mesh` 0x14035e900) twice. [EXE2 0x14013163f, 0x140133215]
+  - The first call passes "mix" only when the object's +0x2bd byte is set, that is, when it drew in its last draw build.
+  - Between the calls, the view test (slot 6, 0x14035e040) marks in each list entry the cameras whose frustum takes the object's sphere and then its box. [EXE2 0x14035e7f0–0x14035e83d]
+  - The second call mixes the objects whose +0x2bd is clear and that some camera now sees.
+- `_UpdateSkeletonAnimation` (0x14036ce10, run directly or as a SkeletonAnimationJob) updates attached parents first, then the SkeletonInstance (0x140382c10, guarded by the frame counter at +0x194). [EXE2 0x14036ce10, 0x140371f00, 0x14037cb20]
+  - With mix, it runs the pose mixer and writes the bone nodes (0x140383b80 → 0x1403835d0).
+  - Without, it only rebuilds the skinning matrices from the bone nodes as they stand (0x140384720), so those nodes keep the last mixed pose. [EXE2 0x140383b80, 0x140384720]
+- The draw build (slot 8, 0x14035ea10) sets +0x2bd when it submitted at least one draw and its fade/LOD state did not change this frame; otherwise it clears it. [EXE2 0x1403603e8–0x14036041c]
+- So a skeleton mixes in frame N when its agent drew in frame N − 1 or is in a camera's view in frame N; otherwise its bone nodes hold an older pose. Footsteps2 reads those nodes ([sound-frame](sound-frame.md) "Footsteps").
+- The port runs the rule at the session's render step (`S2Visibility`, `mcsm_game/lib/src/look/s2_visibility.dart`), in the headless session and in the player's sim alike.
+  - The view test there is the shown camera's frustum against each visible, unhidden agent's meshes: their stored box, then their stored sphere, unposed.
+  - "Drew last frame" stands as "was in view last frame": draws into shadow maps alone, and the fade/LOD reset, are left out. [INF]
+  - A slice without mesh bounds counts every shown agent as drawn.
+- On S2c's branch 1 the session then plays 213 footsteps against the exe's 212. 200 fall on the exe's frames: 196 of 205 for agents on screen and 4 of 8 off screen. The 13 others land 1 to 6 frames before the exe's, as an agent comes into view (research/2026-11-03/s2c4/footsteps.py on the work slice). [LOCAL debug_run.dart --choose=1,1,1,1]
+
 ## What S1's frame shares [LOCAL docs/formats/telltale/visual]
 
 - Kept in kind: a G-buffer pre-pass before the colour pass, glow on HDR colour, FX_PostColor, SMAA, the linear depth for depth of field.
