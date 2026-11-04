@@ -37,6 +37,16 @@ end
 
 H.season = 2
 
+-- The oracle's prefix keeps prefs with "Enable Subtitles" false, where a
+-- fresh install (project_general.prop) and the port have it true; it moves
+-- the dialog choices and shows the subtitles. Set to the shipped default
+-- whenever the harness loads, never saved (tools/oracle/wine/README.md
+-- "Subtitles are off in the oracle").
+pcall(function()
+  local p = G("GetPreferences") and GetPreferences()
+  if p and p["Enable Subtitles"] == false then p["Enable Subtitles"] = true end
+end)
+
 -- Whether the input map `name` ("Dialog" or "Dialog.imap") is active: a
 -- dialog's buttons take clicks only once DialogChoices.lua's EnableInput
 -- activated Dialog.imap, some frames after the choices show.

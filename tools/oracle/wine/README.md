@@ -233,6 +233,11 @@ lua 'GetPreferences()["Enable Subtitles"] = true return "on"'
 Subtitle.lua's key callback enables them (the choice block moves on the next
 frame when a choice is up). Don't SavePrefs: the prefix keeps its prefs.
 
+The S2 prefix's prefs have it false as well (checked at the treasure room's
+debug start); the S2 harness sets it true whenever its Lua loads
+(`harness_s2.lua`), so S2 runs show subtitles and place the dialog choices as
+a fresh install and the port do.
+
 ## S2: the fourth slot (`season2/`)
 
 S2's Minecraft2.exe (x64, D3D11) runs the same way with the S2 harness (`../harness/season2/`, built as `d3d11.dll`), in its own place: `$MCSM_WS_ROOT/agents/winecle-s2/` (the S2 survey's prefix, moved there 2026-11-02; `prefix/`, `logs/`, `run/`, `bin/wine-oracle-s2.sh`), Xvfb `:90`, harness port 7890. It never touches S1's prefixes, displays or ports. Design: `docs/superpowers/specs/2026-11-02-s2-harness-design.md`.

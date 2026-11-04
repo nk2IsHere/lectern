@@ -1,0 +1,20 @@
+# The treasure room's debug start ("Treasure Room Intro", male Jesse 1) at
+# the port's frame time, with each frame's camera from 1,600 to 1,900 frames
+# after the scene's script starts (cs_Enter_7's start and its first Active
+# Camera key): the scene's camera and the scene agent's "Active Camera", as
+# `cam` events; and the subtitle preference at the start and at the end.
+#   OUT=<local dir> VMD=<new VM dir> MCSM_SEASON=2 dart tools/oracle/harness.dart --timeout=900 run research/2026-11-04/s2g1/camera-cut-probe.txt
+restart
+dt 0.033333335
+h switch '"Minecraft201"'
+wait "SubProject_GetCurrent() == 'Minecraft201' and H.debug_count() > 0" 180
+lua 'PlayerChoice_Set(7) return PlayerChoice_Get(), GetPreferences()["Enable Subtitles"]' > ${OUT}/prefs_start.json
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+every code='if not rawget(_G, "ZC_P") and rawget(_G, "ScriptManagerGetCurrentScriptName") and ScriptManagerGetCurrentScriptName() == "OrderHallTreasureRoom201.lua" then ZC_P = GetFrameNumber() H.emit({type = "cam_start", frame = ZC_P}) end if rawget(_G, "ZC_P") and GetFrameNumber() > ZC_P + 1600 then local r = {type = "cam", frame = GetFrameNumber()} pcall(function() local cam = SceneGetCamera("adv_orderHallTreasureRoom201.scene") r.cam = cam and AgentGetName(cam) or "nil" end) pcall(function() r.active = tostring(AgentGetProperty("adv_orderHallTreasureRoom201.scene", "Active Camera")) end) H.emit(r) if GetFrameNumber() > ZC_P + 1900 then ZC_DONE = true end end'
+h debug_press '"Treasure Room Intro"'
+wait "rawget(_G, 'ZC_DONE') == true" 600
+pause
+lua 'return GetPreferences()["Enable Subtitles"], AgentGetProperty("logic_subtitles", "Subtitles - Force Off"), AgentGetProperty("logic_subtitles", "Subtitles - Force On")' > ${OUT}/prefs_end.json
+events.log
+every
+fetch C:/mcsm/oracle/harness/${VMD} ${OUT}/vm
