@@ -344,30 +344,50 @@ S2ProgramChoice? s2DrawProgram(
   S2MeshDraw d, {
   required int passType,
   int passBits = 0,
-}) => s2ChooseProgram(
-  f.index,
-  d.slot,
-  passType,
+}) {
   // Without the HBAO passes nothing writes their target, so meshes ask for
   // no HBAO. [INF]
-  staticRequest: s2StaticRequest(
+  final staticRequest = s2StaticRequest(
     skinned: d.mesh.skinned,
     lightmapped: d.lightmap != null,
     hbao: s2HbaoOn(f),
-  ),
-  dynamicRequest: s2DynamicRequest(
+  );
+  final dynamicRequest = s2DynamicRequest(
     lightBits: s2DrawLightBits(f, d.group, rig: d.cinRig),
     passBits: passBits,
     blendMode: d.blendMode,
     translucent: d.translucent,
-  ),
-  blendMode: s2BlendClassViews[f] == true ? d.blendMode : 0,
-  allowedDynamic: s2MaterialAllowedDynamic(
+  );
+  final blendMode = s2BlendClassViews[f] == true ? d.blendMode : 0;
+  // Per material slot and key chain (the slice's cached material keeps
+  // both from frame to frame).
+  final allowed = (_allowed[d.chain] ??= {})[d.slot] ??=
+      s2MaterialAllowedDynamic(
+        d.slot,
+        lightModel: s2Enum(d.chain, 'Material - Light Model', 3),
+        rimEnabled: s2Bool(d.chain, 'Material - Light Rim Enable', false),
+      );
+  // The choice is a function of these and the material slot, which the
+  // slice's cached material keeps from frame to frame.
+  final key = '$passType/$staticRequest/$dynamicRequest/$blendMode/$allowed';
+  final memo = _choices[d.slot] ??= {};
+  if (memo.containsKey(key)) return memo[key];
+  return memo[key] = s2ChooseProgram(
+    f.index,
     d.slot,
-    lightModel: s2Enum(d.chain, 'Material - Light Model', 3),
-    rimEnabled: s2Bool(d.chain, 'Material - Light Rim Enable', false),
-  ),
+    passType,
+    staticRequest: staticRequest,
+    dynamicRequest: dynamicRequest,
+    blendMode: blendMode,
+    allowedDynamic: allowed,
+  );
+}
+
+final _drawTextures = Expando<Map<String, (S2TextureRef, S2SamplerState?)>>(
+  's2 draw textures',
 );
+final _allowed = Expando<Map<S2MaterialSlot, int>>('s2 allowed bits');
+final _choices = Expando<Map<String, S2ProgramChoice?>>('s2 program choices');
 
 /// The light blocks of group [group], variant [variant]: BufferLightEnv,
 /// BufferLightAmbient and BufferLightEnvData_High (formats/s2/lighting.md).
@@ -450,14 +470,19 @@ S2DrawPlan? s2MeshDrawPlan(
           s2DrawLightBlocks(f, d.group, lightVariant)[name],
         _ => null,
       };
+  // The material's and lightmap's textures are the same in every pass the
+  // draw draws in.
+  final material = _drawTextures[d] ??= {
+    ..._materialTextures(f, d),
+    if (d.lightmapTexture case final lm?) 'Sampler_sLightMap0': _file(f, lm, 1),
+  };
   final engine = s2MeshEngineTextures(f);
   final cin = f.cinShadows[d.agent.name];
   final available = <String, (S2TextureRef, S2SamplerState?)>{
     ...engine,
     if (cin != null)
       'Sampler_sEVSMShadow1': (cin, engine['Sampler_sEVSMShadow1']?.$2),
-    ..._materialTextures(f, d),
-    if (d.lightmapTexture case final lm?) 'Sampler_sLightMap0': _file(f, lm, 1),
+    ...material,
     ...textures,
   };
   S2Resources resources(String id) {
@@ -529,14 +554,21 @@ S2DrawPlan? s2MeshDrawPlan(
   );
 }
 
-Map<String, S2Member> _members(S2ShaderIndex index, String name) {
-  for (final s in index.shaders.values) {
-    for (final b in s.blocks) {
-      if (b.name == name) return index.members[b.parameter]!;
-    }
-  }
-  throw StateError('no members for $name');
-}
+/// A constant buffer's member table by its block name, found once per index
+/// (a scan of every shader's blocks per draw cost more than the draw).
+Map<String, S2Member> _members(S2ShaderIndex index, String name) =>
+    (_memberTables[index] ??= {})[name] ??= () {
+      for (final s in index.shaders.values) {
+        for (final b in s.blocks) {
+          if (b.name == name) return index.members[b.parameter]!;
+        }
+      }
+      throw StateError('no members for $name');
+    }();
+
+final _memberTables = Expando<Map<String, Map<String, S2Member>>>(
+  's2 member tables',
+);
 
 /// [d]'s material inputs by shader name (`Sampler_sMaterialInput<i>`).
 Map<String, (S2TextureRef, S2SamplerState?)> _materialTextures(

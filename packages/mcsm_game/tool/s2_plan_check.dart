@@ -8,7 +8,8 @@
 /// ```
 /// dart run tool/s2_plan_check.dart <slice> <replay dir>
 ///     [--script=OrderHallTreasureRoom201] [--chore=cs_Enter_1]
-///     [--time=3.5333] [--steps=<n>] [--out=<dir>] [--prefs=<prefs.json>] [-v]
+///     [--time=3.5333] [--steps=<n>] [--out=<dir>] [--prefs=<prefs.json>]
+///     [--timings] [-v]
 ///     [--hide-missing] [--summary] [--every=<lua>] [--dt=0.0333333]
 /// ```
 /// `--hide-missing` leaves out passes only one plan has (pass groups not
@@ -115,6 +116,7 @@ Future<void> main(List<String> args) async {
   final chore = _opt(args, 'chore') ?? 'cs_Enter_1';
   final want = double.parse(_opt(args, 'time') ?? '3.5333');
   S2FramePlan? plan;
+  final totals = <String, double>{};
   // The capture harness's per-frame Lua (the s2r research tools' frame.sh:
   // Ellie's banner hidden and moved away), run before each tick.
   final every = _opt(args, 'every') ?? _captureEvery;
@@ -124,6 +126,7 @@ Future<void> main(List<String> args) async {
     // Every frame, as the player builds it: the plan carries the last
     // frame's view and the scene clock.
     plan = builder.build(source);
+    _sum(totals, builder.timings);
     final at = [
       for (final c in g.runtime.engine.playing)
         if (c.data.name.contains(chore)) c.controller.time,
@@ -136,6 +139,16 @@ Future<void> main(List<String> args) async {
     if (every.isNotEmpty) g.lua.sm.doString(every);
     g.tick();
     plan = builder.build(source);
+  }
+  if (args.contains('--timings')) {
+    // The builder's CPU time per pass group, averaged over the frames
+    // built (headless, JIT: a guide to where the time goes, not a measure).
+    final n = totals.remove('#') ?? 1;
+    for (final MapEntry(:key, :value) in totals.entries) {
+      stdout.writeln(
+        '${key.padRight(16)} ${(value / n).toStringAsFixed(2)} ms',
+      );
+    }
   }
   if (plan == null) {
     stderr.writeln('no camera at the chore time');
@@ -175,5 +188,13 @@ Future<void> main(List<String> args) async {
     }
 
     File('$out/plan.json').writeAsStringSync(jsonEncode(planToJson(plan, put)));
+  }
+}
+
+void _sum(Map<String, double> totals, Map<String, double> t) {
+  if (t.isEmpty) return;
+  totals['#'] = (totals['#'] ?? 0) + 1;
+  for (final MapEntry(:key, :value) in t.entries) {
+    totals[key] = (totals[key] ?? 0) + value;
   }
 }

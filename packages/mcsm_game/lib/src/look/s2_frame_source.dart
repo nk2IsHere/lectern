@@ -139,8 +139,21 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
 
   bool get _uiView => scene?.toLowerCase().startsWith('ui_') ?? false;
 
+  /// The agents as of [_agentsAt] (the runtime's time): a frame's pass
+  /// groups walk them several times, and each walk would place every agent
+  /// again.
+  List<S2SceneAgent>? _agents;
+  double? _agentsAt;
+
   @override
-  Iterable<S2SceneAgent> get agents sync* {
+  Iterable<S2SceneAgent> get agents {
+    final t = runtime.time;
+    if (_agents case final a? when _agentsAt == t) return a;
+    _agentsAt = t;
+    return _agents = _collect().toList(growable: false);
+  }
+
+  Iterable<S2SceneAgent> _collect() sync* {
     final live = _slice.liveAgent;
     for (final a in _slice.allAgents) {
       if (!_inScene(a)) continue;

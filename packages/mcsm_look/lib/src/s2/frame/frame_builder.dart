@@ -13,6 +13,7 @@ import '../shader_index.dart';
 import 'frame_context.dart';
 import 'frame_source.dart';
 import 'frame_targets.dart';
+import 'mesh_draws.dart';
 import 'mesh_passes.dart';
 import 'mesh_skinning.dart';
 import 'post_passes.dart';
@@ -164,6 +165,9 @@ class S2FrameBuilder {
   /// The last built frame's warnings (S2FrameContext.warnings).
   List<String> warnings = const [];
 
+  /// The last built frame's CPU time per pass group (ms), for profiles.
+  final timings = <String, double>{};
+
   /// The plan for the source's current frame, or null when no camera shows.
   S2FramePlan? build(S2FrameSource source) {
     // The scene's clock runs while the scene is active, shown or not, in
@@ -189,16 +193,28 @@ class S2FrameBuilder {
     final context = S2FrameContext(index, width: width, height: height);
     S2Targets.declare(context, backWidth: backWidth, backHeight: backHeight);
     final f = S2Frame(this, source, context, view, block.bytes);
-    s2AddSkinning(f);
-    s2AddLocalShadows(f);
-    s2AddGBuffer(f);
-    s2AddDepthPasses(f);
-    s2AddHbao(f);
-    s2AddCascades(f);
-    s2AddLightGrid(f);
-    s2AddMainPass(f);
-    s2AddPost(f);
-    s2FinishSkinning(f);
+    final sw = Stopwatch()..start();
+    void group(String name, void Function(S2Frame) add) {
+      add(f);
+      timings[name] = sw.elapsedMicroseconds / 1000;
+      sw.reset();
+    }
+
+    // The frame's mesh draws, collected once and shared by the groups.
+    group('collect', (f) {
+      s2MeshDraws(f);
+      s2MeshDraws(f, shadow: true);
+    });
+    group('skinning', s2AddSkinning);
+    group('localShadows', s2AddLocalShadows);
+    group('gbuffer', s2AddGBuffer);
+    group('depth', s2AddDepthPasses);
+    group('hbao', s2AddHbao);
+    group('cascades', s2AddCascades);
+    group('lightGrid', s2AddLightGrid);
+    group('main', s2AddMainPass);
+    group('post', s2AddPost);
+    group('skinningFinish', s2FinishSkinning);
     warnings = context.warnings;
     memory
       ..prevView = viewMatrix

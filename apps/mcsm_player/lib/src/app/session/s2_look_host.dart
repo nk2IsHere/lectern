@@ -72,6 +72,9 @@ class S2LookHost {
   /// The replica frame the last plan was built from.
   int _built = -1;
   int skipped = 0;
+
+  /// `--profile`'s sections: the builder's CPU time per pass group.
+  void Function(String section, double ms)? onTiming;
   ui.Image? _image;
   Object? _shown;
   final _warned = <String>{};
@@ -98,6 +101,11 @@ class S2LookHost {
     }
     for (final w in builder.warnings) {
       _once('s2: $w');
+    }
+    if (onTiming case final t?) {
+      for (final MapEntry(:key, :value) in builder.timings.entries) {
+        t('s2.$key', value);
+      }
     }
     _built = view.frame;
     if (plan == null) return;

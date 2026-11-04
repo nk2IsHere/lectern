@@ -434,7 +434,8 @@ class Session {
     if (!s.episode) await s.syncHosts();
     // S2's slices draw with S2's own renderer (the exe's passes).
     if (view.slice.season == 's2') {
-      s.s2 = S2LookHost.open(view, a.slice, log: log);
+      s.s2 = S2LookHost.open(view, a.slice, log: log)
+        ?..onTiming = (k, ms) => s.onTiming?.call(k, ms);
     }
     s.debugCamera = switch (a.camera) {
       null => null,
