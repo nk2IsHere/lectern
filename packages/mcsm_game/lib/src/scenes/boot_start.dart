@@ -1,7 +1,7 @@
 // How a run boots from its start (save/load spec R2–R3), shared by the
 // player, its snapshot shadow and the headless tools.
-import '../session/session.dart';
 import '../input/drive_script.dart';
+import '../session/session.dart';
 import '../walk/idle_pins.dart';
 
 /// Boots [g] as a run's start says (spec R2–R3): `continue` (the store's
