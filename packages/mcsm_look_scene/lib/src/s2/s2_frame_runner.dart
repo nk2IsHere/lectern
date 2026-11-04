@@ -9,6 +9,7 @@ import 'package:vector_math/vector_math.dart';
 
 import 's2_assets.dart';
 import 's2_gpu_state.dart';
+import 's2_uniform_ring.dart';
 
 part 's2_runner_compute.dart';
 part 's2_runner_srgb.dart';
@@ -40,7 +41,7 @@ class S2FrameRunner {
   final _views = <String, gpu.Texture>{};
   final _srgbTwins = <String, gpu.Texture>{};
   gpu.DeviceBuffer? _srgbStaging;
-  gpu.HostBuffer? _host;
+  S2UniformRing? _host;
 
   /// Every shader id [plan] uses.
   static Set<String> shadersOf(S2FramePlan plan) => {
@@ -181,7 +182,7 @@ class S2FrameRunner {
     await assets.loadShaders(shadersOf(plan));
     _ensureTargets(plan);
     _ensureBuffers(plan);
-    final host = _host ??= gpu.gpuContext.createHostBuffer();
+    final host = _host ??= S2UniformRing();
     host.reset();
     final cb = gpu.gpuContext.createCommandBuffer();
     for (final p in plan.passes) {
@@ -234,7 +235,7 @@ class S2FrameRunner {
     return copy;
   }
 
-  void _render(gpu.CommandBuffer cb, S2RenderPassPlan r, gpu.HostBuffer host) {
+  void _render(gpu.CommandBuffer cb, S2RenderPassPlan r, S2UniformRing host) {
     _srgbBefore(cb, r);
     final colors = [
       for (final c in r.colors)
@@ -288,7 +289,7 @@ class S2FrameRunner {
     _srgbAfter(cb, r);
   }
 
-  void _draw(gpu.RenderPass pass, S2DrawPlan d, gpu.HostBuffer host) {
+  void _draw(gpu.RenderPass pass, S2DrawPlan d, S2UniformRing host) {
     final vs = assets.shader(d.vertex);
     final fs = d.pixel == null ? null : assets.shader(d.pixel!);
     final g = d.geometry;
@@ -298,7 +299,7 @@ class S2FrameRunner {
   void _drawWith(
     gpu.RenderPass pass,
     S2DrawPlan d,
-    gpu.HostBuffer host,
+    S2UniformRing host,
     gpu.Shader vs,
     gpu.Shader? fs,
     S2Geometry g,
@@ -456,7 +457,7 @@ class S2FrameRunner {
     gpu.Shader shader,
     String id,
     S2Resources res,
-    gpu.HostBuffer host,
+    S2UniformRing host,
   ) {
     final info = assets.index.shaders[id]!;
     for (final b in info.blocks) {

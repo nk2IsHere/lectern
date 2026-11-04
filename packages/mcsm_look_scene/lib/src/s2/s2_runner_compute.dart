@@ -3,7 +3,7 @@ part of 's2_frame_runner.dart';
 /// The runner's compute passes: a translated compute shader bound as the
 /// exe binds its own, dispatched directly or from GPU-written arguments.
 extension _RunnerCompute on S2FrameRunner {
-  void _dispatch(gpu.CommandBuffer cb, S2DispatchPlan c, gpu.HostBuffer host) {
+  void _dispatch(gpu.CommandBuffer cb, S2DispatchPlan c, S2UniformRing host) {
     final shader = assets.shader(c.shader);
     final info = assets.index.shaders[c.shader]!;
     final pipeline = _computePipelines[c.shader] ??= gpu.gpuContext
