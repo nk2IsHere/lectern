@@ -17,6 +17,7 @@ import 'lua_names.dart';
 import 'slice_audio.dart';
 import 'slice_audit.dart';
 import 'slice_choice_logs.dart';
+import 'slice_drawable_s2.dart';
 import 'slice_particles.dart';
 import 'slice_scripts.dart';
 import 'slice_season.dart';

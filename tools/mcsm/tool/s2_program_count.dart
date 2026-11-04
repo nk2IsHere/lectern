@@ -1,12 +1,12 @@
 // Counts the programs and shaders selectS2DrawablePrograms keeps for a slice
-// (its programs.json, material mirrors, mesh streams and lightmap entries).
+// (its programs.json, material mirrors and mesh streams; s2DrawablePasses).
 // dart run tool/s2_program_count.dart <slice dir>
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:mcsm_convert/mcsm_convert.dart' show SelectedProgram;
 import 'package:mcsm_look/mcsm_look.dart' show s2Hex64;
+import 'package:mcsm_tool/src/slice/slice_drawable_s2.dart';
 import 'package:mcsm_tool/src/slice/slice_programs_s2.dart';
 import 'package:telltale/telltale.dart';
 
@@ -46,7 +46,9 @@ void main(List<String> args) {
     if (x is Map) {
       if (x[r'$type'] == 'MeshSceneLightmapData') {
         for (final e in (x['mEntries'] as List).cast<Map>()) {
-          lightmapped.add((e['mMeshName'] as Map)['name'] as String);
+          lightmapped.add(
+            ((e['mMeshName'] as Map)['name'] as String).toLowerCase(),
+          );
         }
         return;
       }
@@ -57,36 +59,10 @@ void main(List<String> args) {
   }
 
   walk(manifest);
-  final passes = <S2DrawablePass>[];
-  for (final f in Directory('$dir/meshes').listSync().whereType<File>()) {
-    if (!f.path.endsWith('.s2vtx')) continue;
-    final b = f.readAsBytesSync();
-    final n = ByteData.sublistView(b).getUint32(8, Endian.little);
-    final h = jsonDecode(utf8.decode(b.sublist(12, 12 + n))) as Map;
-    final stem = f.uri.pathSegments.last.replaceAll('.s2vtx', '');
-    final mf = File('$dir/materials/$stem.d3dmesh.json');
-    if (!mf.existsSync()) continue;
-    final skinned = (h['bones'] as List).isNotEmpty;
-    final lm = lightmapped.contains('$stem.d3dmesh');
-    for (final m
-        in ((jsonDecode(mf.readAsStringSync()) as Map)['materials'] as List)
-            .cast<Map>()) {
-      final md = (m['material'] as Map)['material'] as Map;
-      for (final c in ((md[r'$extra'] as Map)['compiled'] as List)) {
-        final data = (c is List ? c[1] : (c as Map)['data']) as Map;
-        for (final p in (data['mPasses'] as List).cast<Map>()) {
-          passes.add(
-            S2DrawablePass(
-              p['mPassType'] as int,
-              _signed((p['mMaterialCrc'] as Map)[r'$u64'] as String),
-              skinned,
-              lm,
-            ),
-          );
-        }
-      }
-    }
-  }
+  final passes = s2DrawablePasses(
+    dir,
+    lightmapped: (mesh) => lightmapped.contains(mesh.toLowerCase()),
+  );
   void report(String what, Iterable<SelectedProgram> ps) {
     final ids = {for (final p in ps) ...shadersOf[p]!};
     final material = ps.where(

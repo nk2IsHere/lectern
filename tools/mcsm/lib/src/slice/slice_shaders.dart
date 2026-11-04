@@ -5,6 +5,7 @@ import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:telltale/telltale.dart';
 
 import 'shader_frame_s2.g.dart';
+import 'slice_programs_s2.dart';
 
 /// The shader packs in the order their programs are looked up: the shared
 /// `_mem` pack first (formats/s2/shaders.md "The packs").
@@ -80,6 +81,7 @@ ShaderSliceSummary writeS2Shaders({
   required GameVfs vfs,
   required String dir,
   required Set<int> materialCrcs,
+  List<S2DrawablePass>? drawable,
 }) {
   final packs = <FxPack>[];
   final names = <String>[];
@@ -89,7 +91,17 @@ ShaderSliceSummary writeS2Shaders({
     packs.add(FxPack.open(f.open(), s2ComputeEffects));
     names.add(_shortPack(n));
   }
-  final selected = selectS2Programs(packs, materialCrcs, s2FrameProgramKeys);
+  // [drawable]: only the material programs the slice's meshes can draw
+  // (selectS2DrawablePrograms; a draw that still misses takes its family's
+  // nearest program, s2ChooseProgram), for either HBAO preference.
+  var selected = selectS2Programs(packs, materialCrcs, s2FrameProgramKeys);
+  if (drawable != null) {
+    selected = selectS2DrawablePrograms(
+      selected,
+      drawable,
+      hbao: const {true, false},
+    );
+  }
   final shaders = <String, Map<String, Object?>>{};
   final failed = <String, String>{};
   // The key light's cascade shadow maps draw with depth clamp on, which the
