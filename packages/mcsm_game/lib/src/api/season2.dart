@@ -8,7 +8,7 @@ import '../lua/objects.dart';
 import '../scenes/scenes.dart';
 import '../session/session.dart';
 import '../util/math3d.dart';
-import 'math.dart';
+import 'math.dart' show luaToVec, pushVec;
 import 'season2_boot.dart';
 import 'season2_enlighten.dart';
 import 'season2_playback.dart';
@@ -80,6 +80,32 @@ void bindSeason2Api(LuaContext ctx) {
       s.runtime.fillAgentSet(set, entry.json);
     }
     L.push(ctx.propSetTable(set));
+    return 1;
+  });
+
+  // AgentRotateToWorld(agent, v): v turned by the agent's world rotation
+  // (no translation), nil without an agent (formats/s2/bindings.md,
+  // "Pathing and movers").
+  b('AgentRotateToWorld', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    final v = luaToVec(ctx.objects, L.arg(2)) ?? Vec.zero;
+    L.setTop(0);
+    L.push(a == null ? null : pushVec(ctx.objects, a.world.$2.rotate(v)));
+    return 1;
+  });
+
+  // DlgEvaluateGetNextChore(dlg, node): nil with no node, as the use paths
+  // call it (formats/s2/bindings.md, "Pathing and movers"); the chore an
+  // evaluation from a node answers is not traced yet, so that case logs.
+  var nextChoreLogged = false;
+  b('DlgEvaluateGetNextChore', (L) {
+    final node = L.arg(2);
+    L.setTop(0);
+    if (node != null && !nextChoreLogged) {
+      nextChoreLogged = true;
+      s.log('ScriptError: DlgEvaluateGetNextChore with a node not implemented');
+    }
+    L.push(null);
     return 1;
   });
 

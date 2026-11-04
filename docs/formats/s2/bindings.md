@@ -47,11 +47,14 @@ The port's S2-only bindings are `packages/mcsm_game/lib/src/api/season2.dart`, `
 - The UI and logic scenes S2's Lua adds on the path: logic, ui_overlay, ui_dialog, ui_inventory, ui_subtitle (at the episode boot), ui_reticle, ui_fryingPan, audio (the episode's first script), ui_notification (the choice) and ui_quicktimeEvent (with the next location's background add). [ORACLE2 ep201 Treasure Room Intro]
 - At 26.9 s the intro's dialog runs `Game_PreloadAndAddScene("BeaconTown")`, whose `SceneAddWithOptions(adv_beaconTown.scene, {agentPriority, async})` loads the next location in the background over about ten frames. [ORACLE2 ep201 Treasure Room Intro] [LOCAL Game.lua]
 
-## Pathing [EXE2 0x1404e7e00, 0x140449d50, 0x1403f3ef0, 0x1403fa100, 0x1403fc270, 0x1403fc440, 0x1405c3380] [ORACLE2 ep201 BeaconTown free walk]
+## Pathing and movers [EXE2 0x1404e7e00, 0x140449d50, 0x1403f3ef0, 0x1403fa100, 0x1403fc270, 0x1403fc440, 0x1405c3380, 0x1404a1b30, 0x1404a0890] [ORACLE2 ep201 BeaconTown free walk]
 
 - `PathAgentTo` (0x1404e7e00) calls the PathMover's PathTo (0x140449d50), which reads the agent's cached path properties: byte +8 must be set or no path is built, +0x10 goes to the mover (+0xc0), and +0x14, the agent's "Walk Radius" (set by the key callback 0x1405c3cb0), is the radius handed to the path build. [EXE2 0x140449f45–0x140449f61, 0x1405c3380]
 - The walk-box path build (0x1403fa100) shrinks each portal by that radius at both ends for the A* crossing points, so a corner sits the radius away from the walk box's vertex along the portal edge; the line-of-sight prune (0x1403fc270, 0x1403fc440) and the closest-point retry are passed 0, so they test the full portals. [EXE2 0x1403fa291, 0x1403fa299, 0x1403fa7f0, 0x1403fa81e]
   The player's radius is 0.5 (Player.prop); with it the port's path to the mine from BeaconTown's free-walk start matches the exe's to 6e-5 m over 370 frames. [ORACLE2 ep201 BeaconTown free walk]
+- `AgentRotateToWorld(agent, v)` returns v turned by the agent node's world rotation (+0x80, refreshed first when dirty), with no translation; nil without an agent. [EXE2 0x1404a1b30]
+- `AgentEnableMover(agent, on)` gets or creates the agent's `Mover` (the chore-placement component, 0xf0 bytes) and clears bit 4 of its flags (+0x10) for a true argument, sets it for a false one. [EXE2 0x1404a0890, 0x14009ae00]
+- `DlgEvaluateGetNextChore(dlg, node)` answers nil when the dialog does not resolve or no node is given (the navigation's use paths pass none); with a node it pushes the chore handle an evaluation from that node (0x1402b0350) answers, or nil; which chore that is was not traced. [EXE2 0x1404fa7f0, 0x1404faa32–0x1404faa3a, 0x1402b0350]
 - PathTo places and faces the agent on the new path at once only when the mover already had a path (+0x88) when it was called; a path from standing first moves in the next update. [EXE2 0x140449daf–0x140449dba, 0x14044a440, 0x140449af0]
 
 ## The treasure room's branches and its end [ORACLE2 ep201 Treasure Room branches] [LOCAL Game.lua, DialogChoices.lua]
