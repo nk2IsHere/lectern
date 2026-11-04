@@ -70,8 +70,8 @@ class S2MeshDraw {
   /// `Render Force As Alpha` (program_choice.dart s2Translucent).
   late final bool translucent = s2Translucent(
     blendMode,
-    constantAlpha: s2Float(agent.keys, 'Render Constant Alpha', -1) >= 0,
-    forceAlpha: s2Bool(agent.keys, 'Render Force As Alpha', false),
+    constantAlpha: _agent.constantAlpha,
+    forceAlpha: _agent.forceAlpha,
   );
 
   /// Drawn without culling: `Material - Double Sided` or the batch's usage
@@ -82,16 +82,40 @@ class S2MeshDraw {
 
   /// The agent's light group (`Render EnvLight Group`, formats/s2/
   /// lighting.md "Light groups").
-  late final int group = s2Enum(agent.keys, 'Render EnvLight Group', 0);
+  late final int group = _agent.group;
 
   /// Whether the agent casts env-light shadows (`Render EnvLight Shadow
   /// Cast Enable` not off), read once for every light that asks.
-  late final bool castsEnvShadow =
-      agent.keys('Render EnvLight Shadow Cast Enable') != false;
+  bool get castsEnvShadow => _agent.castsEnvShadow;
+
+  /// The agent's key-derived values (_AgentKeys), set by [_collect].
+  late final _AgentKeys _agent;
 
   /// The agent's cinematic light rig, when `Render CinLight Rig` names one
   /// that is in the scene (set by [_collect]).
   S2CinRig? cinRig;
+}
+
+/// What a draw reads of its agent's keys, kept while they hold
+/// (s2AgentMemo).
+class _AgentKeys {
+  _AgentKeys(this._a)
+    : rig = _a.keys('Render CinLight Rig'),
+      lightmaps = _lightmaps(_a.keys),
+      constantAlpha = s2Float(_a.keys, 'Render Constant Alpha', -1) >= 0,
+      forceAlpha = s2Bool(_a.keys, 'Render Force As Alpha', false),
+      group = s2Enum(_a.keys, 'Render EnvLight Group', 0),
+      castsEnvShadow = _a.keys('Render EnvLight Shadow Cast Enable') != false;
+  final S2SceneAgent _a;
+  final Object? rig;
+  final Map<String, S2LightmapEntry> lightmaps;
+  final bool constantAlpha, forceAlpha, castsEnvShadow;
+  final int group;
+  final _hidden = <String, bool>{};
+
+  /// `Mesh <stem> - Visible` is off.
+  bool hidden(String stem) =>
+      _hidden[stem] ??= _a.keys('Mesh $stem - Visible') == false;
 }
 
 final _draws = Expando<Map<bool, List<S2MeshDraw>>>('s2 mesh draws');
@@ -110,10 +134,11 @@ List<S2MeshDraw> _collect(S2Frame f, bool shadow) {
   final rigs = _rigs(f);
   for (final a in f.source.agents) {
     if (!a.visible || a.meshes.isEmpty) continue;
-    final rig = rigs(a.keys('Render CinLight Rig'));
-    final lightmaps = _lightmaps(a.keys);
+    final keys = s2AgentMemo(f, a, 'mesh draws', () => _AgentKeys(a));
+    final rig = rigs(keys.rig);
+    final lightmaps = keys.lightmaps;
     for (final stem in a.meshes) {
-      if (a.keys('Mesh $stem - Visible') == false) continue;
+      if (keys.hidden(stem)) continue;
       final mesh = assets.streams(stem);
       if (mesh == null) continue;
       final spheres = assets.spheres(stem, mesh);
@@ -130,18 +155,20 @@ List<S2MeshDraw> _collect(S2Frame f, bool shadow) {
         }
         out.add(
           S2MeshDraw._(
-            a,
-            stem,
-            mesh,
-            i,
-            k,
-            m.$1,
-            m.$2,
-            lm,
-            lm == null ? null : _atlas(f, lm.page),
-            _worldSphere(spheres[i], a.world),
-            box,
-          )..cinRig = rig,
+              a,
+              stem,
+              mesh,
+              i,
+              k,
+              m.$1,
+              m.$2,
+              lm,
+              lm == null ? null : _atlas(f, lm.page),
+              _worldSphere(spheres[i], a.world),
+              box,
+            )
+            ..cinRig = rig
+            .._agent = keys,
         );
       }
     }

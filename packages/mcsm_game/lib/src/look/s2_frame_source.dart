@@ -205,24 +205,40 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
   List<SliceAgent>? _live;
   int _liveEpoch = -1;
 
+  /// Per agent: its keys' version and the meshes and visibility read then.
+  final _keyed = <String, (int, List<String>, bool)>{};
+
   Iterable<S2SceneAgent> _collect() sync* {
     for (final a in _liveEntries) {
-      final keys = _keys(a.name);
+      final view = runtime.properties(a.name);
+      Object? keys(String k) => view[k];
+      final version = view.set.deepVersion;
       final (p, q, world) = _placement(a.name);
-      final meshes =
+      // The meshes and visibility come from the keys: read again only when
+      // they change.
+      var memo = _keyed[a.name];
+      if (memo == null || memo.$1 != version) {
+        memo = _keyed[a.name] = (
+          version,
           _meshes(keys) ??
-          <String>[
-            for (final m in (a.json['meshes'] as List?) ?? const [])
-              if (m is Map && m['mesh'] is String) _stem(m['mesh'] as String),
-          ];
+              <String>[
+                for (final m in (a.json['meshes'] as List?) ?? const [])
+                  if (m is Map && m['mesh'] is String)
+                    _stem(m['mesh'] as String),
+              ],
+          keys('Runtime: Visible') != false,
+        );
+      }
+      final (_, meshes, visible) = memo;
       yield S2SceneAgent(
         name: a.name,
         keys: keys,
         position: p,
         rotation: q,
         world: world,
-        visible: keys('Runtime: Visible') != false,
+        visible: visible,
         meshes: meshes,
+        keysVersion: version,
         bones: a.skeleton == null ? null : (palette) => _skin(a.name, palette),
         text: _isText(a) ? textOf?.call(a.name) : null,
       );

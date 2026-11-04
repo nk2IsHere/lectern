@@ -32,6 +32,25 @@ class S2FrameMemory {
   double sceneTime = 0;
   final prevWorld = <String, Float32List>{};
   int frame = 0;
+
+  /// Values read from an agent's keys, kept from frame to frame while its
+  /// keys' version holds (s2AgentMemo).
+  final agentMemo = <String, (int, Object?)>{};
+}
+
+/// [make]'s value for agent [a] under [slot], computed again only when
+/// the agent's keys may have changed (S2SceneAgent.keysVersion) or the
+/// source can't tell; [make] must read nothing but [a]'s keys and data
+/// that never change.
+T s2AgentMemo<T>(S2Frame f, S2SceneAgent a, String slot, T Function() make) {
+  final v = a.keysVersion;
+  if (v == null) return make();
+  final key = '$slot ${a.name}';
+  final had = f.memory.agentMemo[key];
+  if (had != null && had.$1 == v) return had.$2 as T;
+  final value = make();
+  f.memory.agentMemo[key] = (v, value);
+  return value;
 }
 
 /// One frame being built: the source, the plan context, the camera view
@@ -109,7 +128,18 @@ class S2Frame {
     final envs = <S2Environment>[];
     final groups = <S2LightGroup>[];
     for (final a in source.agents) {
-      if (a.keys('EnvLight - Type') != null) {
+      // Which of the light kinds the agent is, from its keys.
+      final (isLight, isEnv, isGroup) = s2AgentMemo(
+        this,
+        a,
+        'light kinds',
+        () => (
+          a.keys('EnvLight - Type') != null,
+          a.keys('Env - Groups') != null,
+          a.keys('EnvLightGroup - Groups') != null,
+        ),
+      );
+      if (isLight) {
         lights.add(
           S2EnvLight.fromKeys(
             a.name,
@@ -120,10 +150,10 @@ class S2Frame {
           ),
         );
       }
-      if (a.keys('Env - Groups') != null) {
+      if (isEnv) {
         envs.add(S2Environment.fromKeys(a.keys));
       }
-      if (a.keys('EnvLightGroup - Groups') != null) {
+      if (isGroup) {
         groups.add(S2LightGroup.fromKeys(a.keys));
       }
     }

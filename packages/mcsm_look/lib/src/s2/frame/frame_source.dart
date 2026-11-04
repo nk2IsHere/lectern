@@ -16,9 +16,16 @@ class S2SceneAgent {
     this.meshes = const [],
     this.bones,
     this.text,
+    this.keysVersion,
   });
   final String name;
   final S2KeyValue keys;
+
+  /// A number that changes whenever any of [keys] may answer differently
+  /// (the runtime's property clock for the agent's sets and their parents);
+  /// null when the source can't tell, which turns off the frame's caches
+  /// of key-derived values for the agent.
+  final int? keysVersion;
 
   /// World position and unit rotation quaternion (x, y, z, w).
   final List<double> position, rotation;
