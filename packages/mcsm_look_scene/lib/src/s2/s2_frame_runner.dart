@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -12,6 +13,7 @@ import 's2_gpu_state.dart';
 import 's2_uniform_ring.dart';
 
 part 's2_runner_compute.dart';
+part 's2_runner_slots.dart';
 part 's2_runner_srgb.dart';
 part 's2_runner_resources.dart';
 
@@ -40,6 +42,19 @@ class S2FrameRunner {
   final _constants = <String, gpu.Texture>{};
   final _views = <String, gpu.Texture>{};
   final _srgbTwins = <String, gpu.Texture>{};
+
+  /// Targets whose sRGB twin holds newer bytes than the target, and whose
+  /// target holds newer bytes than the twin (s2_runner_srgb.dart).
+  final _baseStale = <String>{}, _twinStale = <String>{};
+  final _slots = Expando<Map<String, Object>>('S2 shader slots');
+  final _packed = Expando<Map<String, (gpu.VertexLayout, Uint8List)>>(
+    'S2 packed inline vertices',
+  );
+  final _samplers = <String, gpu.McsmSampler>{};
+
+  /// This frame's constant blocks already in the uniform ring, by block
+  /// identity and size.
+  final _uniformViews = HashMap<Uint8List, Map<int, gpu.BufferView>>.identity();
   gpu.DeviceBuffer? _srgbStaging;
   S2UniformRing? _host;
 
@@ -191,6 +206,7 @@ class S2FrameRunner {
     _ensureBuffers(plan);
     final host = _host ??= S2UniformRing();
     host.reset();
+    _uniformViews.clear();
     final cb = gpu.gpuContext.createCommandBuffer();
     _passLog = _passLogPath == null ? null : [];
     for (final p in plan.passes) {
@@ -199,11 +215,15 @@ class S2FrameRunner {
           _render(cb, r, host);
         case final S2DispatchPlan c:
           if (trace) warn?.call('s2 dispatch ${c.name} ${c.shader}');
+          _srgbCompute(cb, c);
           _dispatch(cb, c, host);
           _passLog?.add('compute ${c.name}');
       }
     }
     gpu.Texture? copy;
+    if (present != null && targets.containsKey(present)) {
+      _srgbSyncBase(cb, present);
+    }
     final t = present == null ? null : targets[present];
     if (t != null) {
       copy = _presentCopy(t);
@@ -337,12 +357,16 @@ class S2FrameRunner {
       if (g.streams.isNotEmpty) layout = _withStreams(layout, info, g);
       geometryKey = '${g.mesh}|${g.streams.keys.join(',')}';
     } else if (g is S2InlineGeometry) {
+      final dropped = assets.droppedInputs[d.vertex] ?? const <String>{};
+      // The same vertices (the screen quad) repack once per shader, so their
+      // device buffer is made once too.
       final Uint8List packed;
-      (layout, packed) = _inlinePacked(
-        assets.index.shaders[d.vertex]!,
-        g,
-        assets.droppedInputs[d.vertex] ?? const {},
-      );
+      (
+        layout,
+        packed,
+      ) = (_packed[g.bytes] ??=
+              {})['${d.vertex}|${dropped.length}|${g.stride}|${g.registers}'] ??=
+          _inlinePacked(assets.index.shaders[d.vertex]!, g, dropped);
       inlineVertices = packed;
       geometryKey =
           'inline${g.stride}:${g.registers.entries.map((e) => '${e.key}=${e.value}').join(',')}';
@@ -478,16 +502,10 @@ class S2FrameRunner {
   ) {
     final info = assets.index.shaders[id]!;
     for (final b in info.blocks) {
-      final bytes = res.blocks[b.name];
       // The declared rows only: the exe's buffers may be longer.
-      final want = b.rows * 16;
-      final data = Uint8List(want);
-      if (bytes != null) {
-        data.setRange(0, bytes.length < want ? bytes.length : want, bytes);
-      }
       pass.bindUniform(
-        shader.getUniformSlot(b.name),
-        host.emplace(ByteData.sublistView(data)),
+        _uniformSlot(shader, b.name),
+        _uniform(host, res.blocks[b.name], b.rows * 16),
       );
     }
     for (final t in info.textures) {
@@ -502,14 +520,14 @@ class S2FrameRunner {
           _ => (_inline(Uint8List(16)), 'R32G32B32A32_FLOAT'),
         };
         pass.bindTexelBuffer(
-          shader.getTexelBufferSlot(t.name),
+          _texelSlot(shader, t.name),
           view,
           s2PixelFormat(format),
         );
         continue;
       }
       pass.bindSeparateTexture(
-        shader.getSeparateTextureSlot(t.name),
+        _textureSlot(shader, t.name),
         _texture(ref, t.type),
       );
     }
@@ -517,10 +535,7 @@ class S2FrameRunner {
       final s =
           res.samplers[slot] ??
           S2SamplerState(compare: comparison ? 'lessEqual' : null);
-      pass.bindSeparateSampler(
-        shader.getSeparateSamplerSlot('s$slot'),
-        s2Sampler(s),
-      );
+      pass.bindSeparateSampler(_samplerSlot(shader, slot), _sampler(s));
     }
   }
 

@@ -213,17 +213,18 @@ extension S2RunnerResources on S2FrameRunner {
       h,
       enableRenderTargetUsage: false,
     );
-    final cb = gpu.gpuContext.createCommandBuffer()
-      ..copyTextureRegionToBuffer(
-        t,
-        buf,
-        x: 0,
-        y: 0,
-        width: w,
-        height: h,
-        mipLevel: mip,
-        slice: layer,
-      );
+    final cb = gpu.gpuContext.createCommandBuffer();
+    _srgbSyncBase(cb, name);
+    cb.copyTextureRegionToBuffer(
+      t,
+      buf,
+      x: 0,
+      y: 0,
+      width: w,
+      height: h,
+      mipLevel: mip,
+      slice: layer,
+    );
     cb.copyBufferToTexture(
       gpu.BufferView(buf, offsetInBytes: 0, lengthInBytes: bytes),
       gpu.TextureRegion(rgba),

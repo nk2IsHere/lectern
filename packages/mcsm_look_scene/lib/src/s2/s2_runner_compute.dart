@@ -11,18 +11,9 @@ extension _RunnerCompute on S2FrameRunner {
     final pass = cb.createComputePass()..bindPipeline(pipeline);
     final res = c.resources;
     for (final b in info.blocks) {
-      final bytes = res.blocks[b.name];
-      final data = Uint8List(b.rows * 16);
-      if (bytes != null) {
-        data.setRange(
-          0,
-          bytes.length < data.length ? bytes.length : data.length,
-          bytes,
-        );
-      }
       pass.bindUniform(
-        shader.getUniformSlot(b.name),
-        host.emplace(ByteData.sublistView(data)),
+        _uniformSlot(shader, b.name),
+        _uniform(host, res.blocks[b.name], b.rows * 16),
       );
     }
     for (final t in info.textures) {
@@ -37,14 +28,14 @@ extension _RunnerCompute on S2FrameRunner {
           _ => (_inline(Uint8List(16)), 'R32G32B32A32_FLOAT'),
         };
         pass.bindTexelBuffer(
-          shader.getTexelBufferSlot(t.name),
+          _texelSlot(shader, t.name),
           view,
           s2PixelFormat(format),
         );
         continue;
       }
       pass.bindSeparateTexture(
-        shader.getSeparateTextureSlot(t.name),
+        _textureSlot(shader, t.name),
         _texture(ref, t.type),
       );
     }
@@ -52,40 +43,31 @@ extension _RunnerCompute on S2FrameRunner {
       final s =
           res.samplers[slot] ??
           S2SamplerState(compare: comparison ? 'lessEqual' : null);
-      pass.bindSeparateSampler(
-        shader.getSeparateSamplerSlot('s$slot'),
-        s2Sampler(s),
-      );
+      pass.bindSeparateSampler(_samplerSlot(shader, slot), _sampler(s));
     }
     for (final MapEntry(key: name, value: ref) in res.storage.entries) {
       switch (ref) {
         case final S2ImageRef i:
           pass.bindStorageImage(
-            shader.getStorageImageSlot(name),
+            _imageSlot(shader, name),
             _imageView(i, array: (info.storage[name] ?? '').contains('Array')),
           );
         case final S2InlineBuffer b when b.format != null:
           pass.bindTexelBuffer(
-            shader.getTexelBufferSlot(name),
+            _texelSlot(shader, name),
             _inline(b.bytes),
             s2PixelFormat(b.format!),
           );
         case final S2InlineBuffer b:
-          pass.bindStorageBuffer(
-            shader.getStorageBufferSlot(name),
-            _inline(b.bytes),
-          );
+          pass.bindStorageBuffer(_bufferSlot(shader, name), _inline(b.bytes));
         case final S2BufferRef r when r.format != null:
           pass.bindTexelBuffer(
-            shader.getTexelBufferSlot(name),
+            _texelSlot(shader, name),
             _bufferView(r),
             s2PixelFormat(r.format!),
           );
         case final S2BufferRef r:
-          pass.bindStorageBuffer(
-            shader.getStorageBufferSlot(name),
-            _bufferView(r),
-          );
+          pass.bindStorageBuffer(_bufferSlot(shader, name), _bufferView(r));
       }
     }
     try {

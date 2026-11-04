@@ -57,27 +57,49 @@ extension _RunnerSrgb on S2FrameRunner {
       );
   }
 
-  /// Before render pass [r]: the twins its draws sample refreshed, and the
-  /// twins it draws into loaded when it keeps their contents.
+  /// Brings target [t]'s own bytes up to date when its twin holds newer
+  /// ones (drawn through an sRGB view since), before a pass reads or keeps
+  /// them as stored.
+  void _srgbSyncBase(gpu.CommandBuffer cb, String t) {
+    if (!_baseStale.remove(t)) return;
+    _copyBytes(cb, _twin(t), targets[t]!);
+    _passLog?.add('blit srgb out $t');
+  }
+
+  /// Brings [t]'s twin up to date when the target holds newer bytes.
+  void _srgbSyncTwin(gpu.CommandBuffer cb, String t) {
+    if (_srgbTwins.containsKey(t) && !_twinStale.remove(t)) return;
+    _twinStale.remove(t);
+    _copyBytes(cb, targets[t]!, _twin(t));
+    _passLog?.add('blit srgb in $t');
+  }
+
+  /// Before render pass [r]: the bytes its draws sample and the attachments
+  /// it keeps, in the view each is used through. The copies are lazy: a
+  /// target drawn through an sRGB view and then read through one (PostColor
+  /// into SMAA's final pass, SMAA's into FinalResolve) needs none.
   void _srgbBefore(gpu.CommandBuffer cb, S2RenderPassPlan r) {
-    final read = <String>{};
     for (final d in r.draws) {
       for (final res in [d.vertexResources, d.pixelResources]) {
         for (final t in res.textures.values) {
-          if (t is S2TargetTexture && t.srgb && _srgbCapable(t.target)) {
-            read.add(t.target);
+          if (t is! S2TargetTexture || !_srgbCapable(t.target)) continue;
+          if (t.srgb) {
+            _srgbSyncTwin(cb, t.target);
+          } else {
+            _srgbSyncBase(cb, t.target);
           }
         }
       }
     }
     for (final c in r.colors) {
-      if (c.srgb && c.clear == null && _srgbCapable(c.target)) {
-        read.add(c.target);
+      if (!_srgbCapable(c.target)) continue;
+      if (c.srgb) {
+        if (c.clear == null) _srgbSyncTwin(cb, c.target);
+      } else if (c.clear == null) {
+        _srgbSyncBase(cb, c.target);
+      } else {
+        _baseStale.remove(c.target);
       }
-    }
-    for (final t in read) {
-      _copyBytes(cb, targets[t]!, _twin(t));
-      _passLog?.add('blit srgb in $t');
     }
   }
 
@@ -85,13 +107,31 @@ extension _RunnerSrgb on S2FrameRunner {
   gpu.Texture _colorTexture(S2Attachment c) =>
       c.srgb && _srgbCapable(c.target) ? _twin(c.target) : targets[c.target]!;
 
-  /// After render pass [r]: what it drew through sRGB views back in the
-  /// targets.
+  /// After render pass [r]: which copy of each attachment is now the newer.
   void _srgbAfter(gpu.CommandBuffer cb, S2RenderPassPlan r) {
     for (final c in r.colors) {
-      if (c.srgb && _srgbCapable(c.target)) {
-        _copyBytes(cb, _twin(c.target), targets[c.target]!);
-        _passLog?.add('blit srgb out ${c.target}');
+      if (!_srgbCapable(c.target)) continue;
+      if (c.srgb) {
+        _baseStale.add(c.target);
+        _twinStale.remove(c.target);
+      } else {
+        _twinStale.add(c.target);
+      }
+    }
+  }
+
+  /// Before dispatch [c]: the targets it samples or writes, as stored; a
+  /// storage write leaves their twins behind.
+  void _srgbCompute(gpu.CommandBuffer cb, S2DispatchPlan c) {
+    for (final t in c.resources.textures.values) {
+      if (t is S2TargetTexture && _srgbCapable(t.target)) {
+        _srgbSyncBase(cb, t.target);
+      }
+    }
+    for (final st in c.resources.storage.values) {
+      if (st is S2ImageRef && _srgbCapable(st.target)) {
+        _srgbSyncBase(cb, st.target);
+        _twinStale.add(st.target);
       }
     }
   }
