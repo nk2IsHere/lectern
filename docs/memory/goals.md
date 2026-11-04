@@ -59,6 +59,12 @@ What is in flight right now is in [state.md](state.md).
 - A later, opt-in mod eases placement discontinuities at presentation only (detect a jump on a frame with no cut, ease it over a few frames, or hold a cut until blocking settles), so the sim stays exact and the mod can be switched off.
 - Design it through brainstorm → spec when mod work starts.
 
+## A Vibrant Visuals look (a mod)
+
+- A later, opt-in look modelled on Minecraft's [Vibrant Visuals](https://minecraft.wiki/w/Vibrant_Visuals) (owner, 2026-11-04): physically based block and character materials (colour, metalness, emissive, roughness, normal or height maps), directional sun and moon light with shadows, volumetric fog and light shafts, water reflections, emissive blocks as lights, bloom and colour grading.
+- It builds on the standard formats of "One set of shaders for both seasons": another effect set over the same glTF scenes and materials, chosen like today's `--look` switch, so the faithful look stays the default and untouched.
+- Design it through brainstorm → spec when mod work starts.
+
 ## Editor
 
 - A far-future editor for chores and gameplay with good UX.
