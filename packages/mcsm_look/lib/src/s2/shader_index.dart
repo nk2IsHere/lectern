@@ -45,9 +45,20 @@ class S2ProgramPass {
 }
 
 class S2Program {
-  S2Program(this.key, this.passes, this.samplers);
+  S2Program(
+    this.key,
+    this.passes,
+    this.samplers, {
+    this.effectName = '',
+    this.features = const [],
+  });
   final S2ProgramKey key;
   final List<S2ProgramPass> passes;
+
+  /// The effect's name (`FX_PostColor`, `Mesh`, …) and the names of the
+  /// feature bits its key sets.
+  final String effectName;
+  final List<String> features;
 
   /// The program's raw sampler records (`u32[3]` each).
   final List<List<int>> samplers;
@@ -196,6 +207,8 @@ class S2ShaderIndex {
           for (final s in (p['samplers'] as List? ?? const []))
             (s as List).cast<int>(),
         ],
+        effectName: p['effectName'] as String? ?? '',
+        features: (p['features'] as List? ?? const []).cast<String>(),
       );
     }
     final tables = j['tables'] as Map<String, Object?>;
@@ -209,6 +222,33 @@ class S2ShaderIndex {
     }
     return S2ShaderIndex._('$sliceDir/shaders', programs, shaders, members);
   }
+
+  /// The engine program of effect [name] (no material) with exactly the
+  /// [features] named, as the exe's engine passes ask for theirs by
+  /// effect and feature bits (formats/s2/shaders.md).
+  S2Program engine(
+    String name, [
+    Iterable<String> features = const [],
+    int quality = 0,
+  ]) {
+    final want = features.toSet();
+    final found = (_engine[name] ??= [
+      for (final p in programs.values)
+        if (p.effectName == name && p.key.crc == _noMaterial) p,
+    ]).where(
+      (p) =>
+          p.key.quality == quality &&
+          p.features.length == want.length &&
+          p.features.every(want.contains),
+    );
+    if (found.isEmpty) {
+      throw StateError('no $name program with $want in $dir');
+    }
+    return found.first;
+  }
+
+  final _engine = <String, List<S2Program>>{};
+  static const _noMaterial = '0000000000000000';
 
   /// The programs of [effect] and material [crc] (all features), for a
   /// draw's choice.
