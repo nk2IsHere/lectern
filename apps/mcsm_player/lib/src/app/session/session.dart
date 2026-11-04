@@ -607,7 +607,11 @@ class Session {
     // The UI scenes over the 3D frame, each with its own camera; S2's
     // renderer draws them in its own frame (its UI views).
     if (s2 == null) _drawUiScenes(canvas, rect);
-    final drawn = showCursor && !view.cursorHidden;
+    // S2's renderer draws the game's cursor in its frame, as the exe does.
+    final drawn =
+        showCursor &&
+        !view.cursorHidden &&
+        (s2 == null || view.cursorLook == null);
     // With the UI's assets the cursor is S1's own texture; the placeholder
     // ring otherwise.
     final look = uiAssets ? view.cursorLook : null;

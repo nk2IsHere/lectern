@@ -95,6 +95,18 @@ Future<void> main(List<String> args) async {
         );
       },
     ),
+    cursorOf: () => switch (g.controls.cursorLook) {
+      final look? when !g.controls.cursorHidden => S2Cursor(
+        x: g.controls.cursor.x,
+        y: g.controls.cursor.y,
+        texture: look.texture,
+        size: look.size,
+        offsetX: look.offsetX,
+        offsetY: look.offsetY,
+        color: look.color,
+      ),
+      _ => null,
+    },
     textOf: (name) => switch (g.scenes.findAgent(name)) {
       final a? => g.textOf(a),
       null => null,

@@ -18,6 +18,7 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
     this.step = 1 / 30,
     this.uiScenes,
     this.textOf,
+    this.cursorOf,
   });
   final Runtime runtime;
 
@@ -27,6 +28,12 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
 
   /// A Text2 agent's resolved string this frame (null: none sent).
   String? Function(String agent)? textOf;
+
+  /// The cursor the frame draws (null: none, or hidden).
+  S2Cursor? Function()? cursorOf;
+
+  @override
+  S2Cursor? get cursor => cursorOf?.call();
 
   @override
   List<S2FrameSource> get uiViews => [

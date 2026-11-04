@@ -7,6 +7,7 @@ import 'frame_builder.dart';
 import 'frame_targets.dart';
 import 'post_draws.dart';
 import 'post_rules.dart';
+import 'ui_cursor.dart';
 import 'ui_passes.dart';
 
 export 'depth_passes.dart';
@@ -150,6 +151,7 @@ void s2AddPost(S2Frame f) {
   final resolved = _smaa(d, graded, camFull, sceneDepth);
   s2AddUiViews(f, resolved);
   _finalResolve(f, d, resolved);
+  s2AddCursor(f);
 }
 
 double _distance(List<double> a, List<double> b) => math.sqrt(

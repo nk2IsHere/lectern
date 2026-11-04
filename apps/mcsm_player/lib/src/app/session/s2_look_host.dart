@@ -28,6 +28,18 @@ class S2LookHost {
           ],
           (name) => view.cameras[name.toLowerCase()],
         ),
+        cursorOf: () => switch (view.cursorLook) {
+          final look? when !view.cursorHidden => S2Cursor(
+            x: view.cursor.x,
+            y: view.cursor.y,
+            texture: look.texture,
+            size: look.size,
+            offsetX: look.offsetX,
+            offsetY: look.offsetY,
+            color: look.color,
+          ),
+          _ => null,
+        },
         textOf: (name) => switch (view.findAgent(name)) {
           final a? => view.resolveText(a),
           null => null,

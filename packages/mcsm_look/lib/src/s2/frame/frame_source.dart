@@ -82,4 +82,25 @@ abstract interface class S2FrameSource {
 /// (formats/s2/frame.md "UI scene views").
 abstract interface class S2UiViews {
   List<S2FrameSource> get uiViews;
+
+  /// The cursor the exe draws over the back buffer after FinalResolve,
+  /// null while hidden.
+  S2Cursor? get cursor;
+}
+
+/// The game's cursor: its position as a fraction of the window, its
+/// texture stem, size in pixels, hotspot offset and colour (Cursor Color).
+class S2Cursor {
+  const S2Cursor({
+    required this.x,
+    required this.y,
+    required this.texture,
+    required this.size,
+    this.offsetX = 0,
+    this.offsetY = 0,
+    this.color = const [1, 1, 1, 1],
+  });
+  final double x, y, size, offsetX, offsetY;
+  final String texture;
+  final List<double> color;
 }
