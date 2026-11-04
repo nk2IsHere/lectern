@@ -67,6 +67,18 @@ const ep201BeaconTownSegments = <Segment>[
   ),
 ];
 
+/// Ep201 to CaveWonders: then the caves' tunnels from their first chore to
+/// the swap to CaveWonders (the fights, the chase and its QTEs driven).
+const ep201CavesSegments = <Segment>[
+  ...ep201BeaconTownSegments,
+  Segment(
+    'cave tunnels',
+    'env_caveWondersTunnels_cs_wheresPetra_1.chore',
+    endScene: 'adv_caveWondersTunnels.scene',
+    ignore: {'scene_close:adv_beacontown.scene', 'scene_end:'},
+  ),
+];
+
 /// The differences of [reports] in the verdict's kinds (every kind but
 /// [informationalKinds]), one line each: `<segment>\t<kind>\t<what>`, what
 /// being `exe only <t> <name>`, `port only <t> <name>` or
@@ -88,4 +100,5 @@ List<String> segmentDifferences(String segment, List<KindReport> reports) => [
 const segmentSets = {
   'ep201-newgame': ep201NewGameSegments,
   'ep201-beacontown': ep201BeaconTownSegments,
+  'ep201-caves': ep201CavesSegments,
 };
