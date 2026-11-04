@@ -121,3 +121,18 @@ List<S2MeshDraw> s2SortTranslucent(S2Frame f, List<S2MeshDraw> draws) {
   msvcSort(v, (a, b) => key[a]! < key[b]!);
   return v;
 }
+
+/// The blended key of a draw on Render Layer [layer] at view depth
+/// [depth] with sub-index [sub] (the UI views' texts sort with their
+/// meshes by it). [EXE2 0x14052a760]
+int s2BlendedKey(int layer, double depth, int sub) {
+  final l = layer.clamp(-0x8000, 0x7fff) + 0x8000;
+  final far = (ucrt.r32(1 - _fraction(depth)) * 1023).truncate();
+  return (l << 10 | far) << 10 | math.min(sub, 0x3ff);
+}
+
+/// [d]'s blended key in [f]'s view, and its view depth.
+(int, double) s2MeshBlendedKey(S2Frame f, S2MeshDraw d) {
+  final depth = _depth(f, d);
+  return (_alphaKey(d, depth), depth);
+}
