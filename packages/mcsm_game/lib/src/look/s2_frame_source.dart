@@ -39,14 +39,20 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
   List<S2FrameSource> get uiViews => [
     for (final (file, cam)
         in uiScenes?.call() ?? const <(String, CameraView)>[])
-      S2RuntimeFrameSource(
-        runtime,
-        cameraView: () => cam,
-        scene: file,
-        step: step,
-        textOf: textOf,
-      ),
+      (_uiSources[file.toLowerCase()] ??= S2RuntimeFrameSource(
+          runtime,
+          cameraView: () => null,
+          scene: file,
+          textOf: textOf,
+        ))
+        ..cameraView = (() => cam)
+        ..step = step
+        ..textOf = textOf,
   ];
+
+  /// Each UI scene's source, kept from frame to frame so its agent caches
+  /// last (a new one each frame walked every slice agent again).
+  final _uiSources = <String, S2RuntimeFrameSource>{};
 
   /// The shown camera this frame (the draw answers' in the player).
   CameraView? Function() cameraView;
@@ -153,13 +159,54 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
     return _agents = _collect().toList(growable: false);
   }
 
-  Iterable<S2SceneAgent> _collect() sync* {
+  /// This view's scene's entries: the slice's entries filtered by scene,
+  /// again only when the scene or the entries change (run-time agents are
+  /// appended).
+  List<SliceAgent> get _sceneEntries {
+    final all = _slice.allAgents;
+    final n = all.length;
+    if (_entries == null || n != _entriesCount || scene != _entriesScene) {
+      _entries = [
+        for (final a in all)
+          if (_inScene(a)) a,
+      ];
+      _entriesCount = n;
+      _entriesScene = scene;
+      _live = null;
+    }
+    return _entries!;
+  }
+
+  List<SliceAgent>? _entries;
+  int _entriesCount = -1;
+  String? _entriesScene;
+
+  /// The scene's live entries: the game's agent for each name; cached while
+  /// the slice says its answers hold (SliceIndex.namesCacheable, agentEpoch).
+  List<SliceAgent> get _liveEntries {
+    final entries = _sceneEntries;
     final live = _slice.liveAgent;
-    for (final a in _slice.allAgents) {
-      if (!_inScene(a)) continue;
-      if (live != null) {
-        if (!identical(live(a.name.toLowerCase()), a)) continue;
-      }
+    if (live == null) return entries;
+    final cacheable = _slice.namesCacheable;
+    if (cacheable && _live != null && _liveEpoch == _slice.agentEpoch) {
+      return _live!;
+    }
+    final out = [
+      for (final a in entries)
+        if (identical(live(a.name.toLowerCase()), a)) a,
+    ];
+    if (cacheable) {
+      _live = out;
+      _liveEpoch = _slice.agentEpoch;
+    }
+    return out;
+  }
+
+  List<SliceAgent>? _live;
+  int _liveEpoch = -1;
+
+  Iterable<S2SceneAgent> _collect() sync* {
+    for (final a in _liveEntries) {
       final keys = _keys(a.name);
       final (p, q, world) = _placement(a.name);
       final meshes =
