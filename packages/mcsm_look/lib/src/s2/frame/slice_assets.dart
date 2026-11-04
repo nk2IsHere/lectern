@@ -27,7 +27,7 @@ class S2SliceAssets {
   final String dir;
   final _streams = <String, S2MeshStreams?>{};
   final _spheres = <String, List<S2Sphere>>{};
-  final _props = <String, Map<String, Object?>?>{};
+  final _props = <String, _Prop?>{};
   final _materials = <String, (S2Material, S2KeyValue)?>{};
   final _textures = <String, S2TextureInfo?>{};
 
@@ -245,26 +245,47 @@ class S2SliceAssets {
   }();
 
   static final _hexKey = RegExp(r'^[0-9a-f]{16}$');
-  static String _key(String k) =>
-      _hexKey.hasMatch(k) ? k : s2SymbolConcat('0' * 16, k);
 
+  /// Key names as their 16 hex digits, memoised: the frame asks the same
+  /// names of every material every frame.
+  static final _keys = <String, String>{};
+  static String _key(String k) =>
+      _keys[k] ??= _hexKey.hasMatch(k) ? k : s2SymbolConcat('0' * 16, k);
+
+  /// [key]'s value in prop [file]: its own keys first (the first entry of
+  /// a key, as the file lists them), then its parents depth first.
   Object? _propValue(String file, String key) {
     final p = _props.putIfAbsent(file, () {
       final f = File('$dir/json/prop/$file.json');
       if (!f.existsSync()) return null;
-      return (jsonDecode(f.readAsStringSync()) as Map)['root']
-          as Map<String, Object?>;
+      final root =
+          (jsonDecode(f.readAsStringSync()) as Map)['root']
+              as Map<String, Object?>;
+      final own = <String, Object?>{};
+      for (final e in (root['props'] as List).cast<Map>()) {
+        own.putIfAbsent(
+          s2Hex64((e['key'] as Map)[r'$sym'] as String),
+          () => e['value'],
+        );
+      }
+      return _Prop(own, [
+        for (final par in (root['parents'] as List? ?? const []).cast<Map>())
+          par['file'] as String,
+      ]);
     });
     if (p == null) return null;
-    for (final e in (p['props'] as List).cast<Map>()) {
-      if (s2Hex64((e['key'] as Map)[r'$sym'] as String) == key) {
-        return e['value'];
-      }
-    }
-    for (final par in (p['parents'] as List? ?? const []).cast<Map>()) {
-      final v = _propValue(par['file'] as String, key);
+    if (p.own.containsKey(key)) return p.own[key];
+    for (final par in p.parents) {
+      final v = _propValue(par, key);
       if (v != null) return v;
     }
     return null;
   }
+}
+
+/// A prop file's own keys (hex) and its parents' files, indexed once.
+class _Prop {
+  _Prop(this.own, this.parents);
+  final Map<String, Object?> own;
+  final List<String> parents;
 }

@@ -9,7 +9,7 @@
 /// dart run tool/s2_plan_check.dart <slice> <replay dir>
 ///     [--script=OrderHallTreasureRoom201] [--chore=cs_Enter_1]
 ///     [--time=3.5333] [--steps=<n>] [--out=<dir>] [--prefs=<prefs.json>]
-///     [--timings] [-v]
+///     [--timings] [--bench=<n>] [-v]
 ///     [--hide-missing] [--summary] [--every=<lua>] [--dt=0.0333333]
 /// ```
 /// `--hide-missing` leaves out passes only one plan has (pass groups not
@@ -140,7 +140,21 @@ Future<void> main(List<String> args) async {
     g.tick();
     plan = builder.build(source);
   }
-  if (args.contains('--timings')) {
+  // --bench=<n>: the last frame built n more times on the same state, its
+  // groups' CPU time averaged (the plan written is the one built before).
+  if (int.tryParse(_opt(args, 'bench') ?? '') case final n? when n > 0) {
+    totals.clear();
+    final sw = Stopwatch()..start();
+    for (var k = 0; k < n; k++) {
+      builder.build(source);
+      _sum(totals, builder.timings);
+    }
+    stdout.writeln(
+      'bench: ${(sw.elapsedMicroseconds / 1000 / n).toStringAsFixed(2)} ms '
+      'a frame over $n',
+    );
+  }
+  if (args.contains('--timings') || _opt(args, 'bench') != null) {
     // The builder's CPU time per pass group, averaged over the frames
     // built (headless, JIT: a guide to where the time goes, not a measure).
     final n = totals.remove('#') ?? 1;
