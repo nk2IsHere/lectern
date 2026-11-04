@@ -176,7 +176,7 @@ How each parameter of a compiled slot gets its value; the port is `packages/mcsm
 
 ### Checked [LOCAL s2_draw_check] [ORACLE2 ep201 Treasure Room Intro]
 
-- `packages/mcsm_game/tool/s2_draw_check.dart` rebuilds both buffers for every mesh draw of the oracle's frame dump that binds them (22 BufferMaterialBase and their Main buffers) from a headless session at the dump's chore time.
+- `packages/mcsm_game/tool/s2_draw_check.dart` rebuilds both buffers for every mesh draw of the oracle's frame dump that binds them (56 BufferMaterialBase, 44 BufferMaterialMain) from a headless session at the dump's chore time.
 - Every Main buffer matches bit for bit, pre-shader results included; Base matches except scalar 3 of the banners whose material inherits `material_environment_foliage.prop`: the exe holds 0 where the prop's Vector2 key 633554e9ee5fc2bf gives (1, 1) to the vec2 at Base[2–3]. Why is open.
 
 ## The mirror (`mcsm.material/1`) [LOCAL material_sweep]

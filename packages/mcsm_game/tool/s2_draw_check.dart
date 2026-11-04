@@ -153,6 +153,15 @@ Future<void> main(List<String> args) async {
       ),
       'BufferInstance': s2BufferInstance(index.members[4]!, mesh, lightmap: lm),
     };
+    final kin = [
+      for (final b in mesh.batches)
+        if (b.shadow == batch.shadow) b,
+    ];
+    ours['BufferMeshBatch'] = s2BufferMeshBatch(
+      index.members[22]!,
+      kin.indexOf(batch),
+      batch,
+    );
     final (mat, chain) = material;
     final mb = s2MaterialBuffers(
       mat,
@@ -170,6 +179,7 @@ Future<void> main(List<String> args) async {
       final members = switch (name) {
         'BufferObject' => index.members[3]!,
         'BufferInstance' => index.members[4]!,
+        'BufferMeshBatch' => index.members[22]!,
         _ => null,
       };
       stats.compare(label, name, mine, theirs, members, verbose);

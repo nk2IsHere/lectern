@@ -210,6 +210,23 @@ Uint8List s2BufferInstance(
   return b.bytes;
 }
 
+/// BufferMeshBatch for a shadow-pass draw: the batch's place among its
+/// mesh's batches of the same kind (shadow batches in the shadow passes),
+/// its first index and its triangle count, as unsigned integers; the
+/// adjacency start stays 0. [ORACLE2 ep201 Treasure Room Intro]
+Uint8List s2BufferMeshBatch(
+  Map<String, S2Member> members,
+  int batchIndex,
+  S2MeshBatch batch,
+) {
+  final b = S2ConstantBlock(members)
+    ..setUint('sMeshBatchIndex', [batchIndex])
+    ..setUint('sMeshBatchStartIndex', [batch.startIndex])
+    ..setUint('sMeshBatchNumPrimitives', [batch.numIndices ~/ 3])
+    ..setUint('sMeshBatchAdjacencyStartIndex', [0]);
+  return b.bytes;
+}
+
 final _gamma = ucrt.f32FromBits(0x400ccccd);
 
 /// a × b, row-major float32, as the exe multiplies its matrices.

@@ -150,6 +150,10 @@ The port is `packages/mcsm_look/lib/src/s2/draw_buffers.dart`.
 - sMeshPositionScale, sMeshPositionOffset and sMeshPositionWScale are the mesh's position decode; sBatchLightmapIntensity is 6 and sAlphaRef 0 in every draw of the capture.
 - The function that fills it is not traced; the page factor and the intensity rest on the capture.
 
+### BufferMeshBatch [ORACLE2 ep201 Treasure Room Intro]
+
+- The cascade shadow pass binds it (u32s): sMeshBatchIndex the batch's place among its mesh's shadow batches, sMeshBatchStartIndex its first index, sMeshBatchNumPrimitives its index count ÷ 3, sMeshBatchAdjacencyStartIndex 0; all 25 such draws match.
+
 ### Checked [LOCAL s2_draw_check]
 
 - Over the 117 draws that bind BufferObject and BufferInstance, every BufferInstance matches bit for bit, and BufferObject matches in every member but sReflectionIntensityShadow (stale in the exe) and the unwritten scalars, except the world matrices of 20 draws of animated objects (skulls, dragon head, prismarine, clouds), whose session poses differ from the exe's at that frame.
