@@ -8,7 +8,7 @@
 /// ```
 /// dart run tool/s2_plan_check.dart <slice> <replay dir>
 ///     [--script=OrderHallTreasureRoom201] [--chore=cs_Enter_1]
-///     [--time=3.5333] [--out=<dir>] [--prefs=<prefs.json>] [-v]
+///     [--time=3.5333] [--steps=<n>] [--out=<dir>] [--prefs=<prefs.json>] [-v]
 ///     [--hide-missing] [--summary] [--every=<lua>] [--dt=0.0333333]
 /// ```
 /// `--hide-missing` leaves out passes only one plan has (pass groups not
@@ -92,6 +92,13 @@ Future<void> main(List<String> args) async {
         if (c.data.name.contains(chore)) c.controller.time,
     ];
     if (at.isNotEmpty && at.first >= want - 1e-4) break;
+  }
+  // --steps: frames past the chore time, as frame.sh's FRAME_STEPS takes a
+  // capture past the chore's end.
+  for (var k = int.parse(_opt(args, 'steps') ?? '0'); k > 0; k--) {
+    if (every.isNotEmpty) g.lua.sm.doString(every);
+    g.tick();
+    plan = builder.build(source);
   }
   if (plan == null) {
     stderr.writeln('no camera at the chore time');
