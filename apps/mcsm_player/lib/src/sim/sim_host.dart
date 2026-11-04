@@ -56,6 +56,9 @@ int runTimeSeed(PlayerArgs a, InputReplay? replay, {DateTime? now}) =>
         : (now ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000);
 
 /// The game side of a player session.
+
+final _everyLua = Platform.environment['MCSM_EVERY_LUA'];
+
 class SimHost {
   SimHost._(this.game, this.args, this.extractor, this._log);
 
@@ -509,6 +512,11 @@ class SimHost {
     final counted = args.profile != null;
     final cpu0 = counted ? threadCpuNanos() : null;
     final counts0 = counted ? threadCounts() : null;
+    // MCSM_EVERY_LUA: Lua run before each tick, as the oracle harness's
+    // `every` hook runs it (tools/oracle; the S2 acceptance frames hide
+    // Ellie's banner this way), so a capture matches those frames.
+    if (_everyLua case final code? when code.isNotEmpty)
+      game.runSceneCode(code);
     game.tick(dt);
     if (cpu0 != null) {
       // The tick's own CPU time: against sim.tick, whether the thread ran

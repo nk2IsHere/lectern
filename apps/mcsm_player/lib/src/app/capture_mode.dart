@@ -79,17 +79,20 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
       Future<File> shoot(String suffix) async {
         final vp = screen();
         s.setScreen(vp.width, vp.height);
-        final image = await renderOffscreen(
-          s.shownScene,
-          cam,
-          a.width,
-          a.height,
-          2,
-          // Casters out of the camera's view are skipped, as in real time.
-          beforeRender: () => s.beforeRender(camera: cam, viewport: vp.size),
-          afterRender: s.drawOverlay,
-          viewport: vp,
-        );
+        final image = s.s2 != null
+            ? await _s2Shot(s, vp, a.width, a.height, dt)
+            : await renderOffscreen(
+                s.shownScene,
+                cam,
+                a.width,
+                a.height,
+                2,
+                // Casters out of the camera's view are skipped, as in real time.
+                beforeRender: () =>
+                    s.beforeRender(camera: cam, viewport: vp.size),
+                afterRender: s.drawOverlay,
+                viewport: vp,
+              );
         final png = await image.toByteData(format: ui.ImageByteFormat.png);
         return File('${out.path}/frame_${t.toStringAsFixed(2)}$suffix.png')
           ..writeAsBytesSync(png!.buffer.asUint8List());
@@ -119,6 +122,28 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
     '${s.runtime.log.lines.length} events, '
     'engine problems: $problems',
   );
+}
+
+/// S2's picture of this frame in [vp] of a [w]×[h] frame, the UI overlay
+/// over it.
+Future<ui.Image> _s2Shot(Session s, ui.Rect vp, int w, int h, double dt) async {
+  final shot = await s.s2!.finish(dt);
+  final rec = ui.PictureRecorder();
+  final canvas = ui.Canvas(rec)
+    ..drawRect(
+      ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
+      ui.Paint()..color = const ui.Color(0xFF000000),
+    );
+  if (shot != null) {
+    canvas.drawImageRect(
+      shot,
+      ui.Rect.fromLTWH(0, 0, shot.width.toDouble(), shot.height.toDouble()),
+      ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
+      ui.Paint(),
+    );
+  }
+  s.drawOverlay(canvas, vp);
+  return rec.endRecording().toImage(w, h);
 }
 
 /// The capture loop. The binding is applied after every step, as in real-time

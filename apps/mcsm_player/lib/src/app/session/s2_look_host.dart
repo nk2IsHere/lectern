@@ -35,6 +35,10 @@ class S2LookHost {
   final void Function(String) _log;
 
   bool _inFlight = false;
+  Future<void>? _pending;
+
+  /// The replica frame the last plan was built from.
+  int _built = -1;
   int skipped = 0;
   ui.Image? _image;
   Object? _shown;
@@ -60,9 +64,10 @@ class S2LookHost {
     for (final w in builder.warnings) {
       _once('s2: $w');
     }
+    _built = view.frame;
     if (plan == null) return;
     _inFlight = true;
-    runner
+    _pending = runner
         .run(plan, present: S2Targets.backbuffer)
         .then(
           (_) => _inFlight = false,
@@ -71,6 +76,17 @@ class S2LookHost {
             _once('s2 frame failed on the GPU: $e\n$st');
           },
         );
+  }
+
+  /// A capture's picture of the replica's current frame: the frame on the
+  /// GPU awaited, this frame built and run if it was skipped meanwhile.
+  Future<ui.Image?> finish(double dt) async {
+    await _pending;
+    if (_built != view.frame) {
+      frame(dt);
+      await _pending;
+    }
+    return runner.presented?.asImage();
   }
 
   void _once(String m) {
