@@ -68,6 +68,10 @@ Uint8List encodeMeshStreamsS2(MeshS2 mesh) {
           'maxVert': b.maxVert,
           'material': b.material,
           'usage': b.usage,
+          // Its bounds as T3MeshBatch stores them: the main view culls each
+          // batch by its sphere (formats/s2/frame.md "Which batches draw").
+          'box': _box(b.raw['mBoundingBox']),
+          'sphere': _sphere(b.raw['mBoundingSphere']),
         },
     ],
     'materials': [

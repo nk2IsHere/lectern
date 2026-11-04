@@ -7,10 +7,10 @@ import '../constant_block.dart';
 import '../material_s2.dart';
 import '../mesh_streams.dart';
 
-/// A batch's bounding sphere in its mesh's space: the centre of the box
-/// around the vertices its indices reach and half the box's diagonal, the
-/// sphere the exe culls a batch by. [ORACLE2 ep201 Treasure Room Intro]
-/// [INF]
+/// A batch's bounding sphere in its mesh's space: T3MeshBatch's stored
+/// mBoundingSphere, which the exe culls a batch by; for slices whose mesh
+/// streams predate it, the centre and half diagonal of the box around the
+/// vertices its indices reach. [ORACLE2 ep201 Treasure Room Intro]
 typedef S2Sphere = ({double x, double y, double z, double r});
 
 /// A texture's sampler state, type and colour space as its `.d3dtx`
@@ -51,9 +51,49 @@ class S2SliceAssets {
         ];
         return [
           for (final b in mesh.batches)
-            _sphere(ib[b.shadow ? 1 : 0], b, bd, stride, pos.offset),
+            _stored(b.json['sphere']) ??
+                _sphere(ib[b.shadow ? 1 : 0], b, bd, stride, pos.offset),
         ];
       });
+
+  /// The mesh's bounding box (min x, y, z, max x, y, z) as T3MeshData stores
+  /// it, else the box around all its vertices.
+  List<double> box(String stem, S2MeshStreams mesh) =>
+      _boxes.putIfAbsent(stem, () {
+        if (mesh.header['boundingBox'] case final List b) {
+          return [for (final x in b) (x as num).toDouble()];
+        }
+        final pos = mesh.attribute('POSITION', 0)!;
+        final (stride, bytes) = mesh.vertexBuffer(pos.buffer);
+        final bd = ByteData.sublistView(bytes);
+        final out = [
+          double.infinity,
+          double.infinity,
+          double.infinity,
+          -double.infinity,
+          -double.infinity,
+          -double.infinity,
+        ];
+        for (var at = pos.offset; at + 12 <= bytes.length; at += stride) {
+          for (var c = 0; c < 3; c++) {
+            final v = bd.getFloat32(at + 4 * c, Endian.little);
+            out[c] = math.min(out[c], v);
+            out[3 + c] = math.max(out[3 + c], v);
+          }
+        }
+        return out;
+      });
+
+  final _boxes = <String, List<double>>{};
+
+  static S2Sphere? _stored(Object? s) => s is List && s.length == 4
+      ? (
+          x: (s[0] as num).toDouble(),
+          y: (s[1] as num).toDouble(),
+          z: (s[2] as num).toDouble(),
+          r: (s[3] as num).toDouble(),
+        )
+      : null;
 
   static S2Sphere _sphere(
     Uint16List idx,
