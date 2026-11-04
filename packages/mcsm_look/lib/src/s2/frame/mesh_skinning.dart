@@ -20,24 +20,31 @@ void s2MarkSkinning(S2Frame f) => _skinAt[f] = f.context.passes.length;
 
 /// The vertex inputs a skinned draw of [d] reads from its mesh's skinned
 /// buffer, by the vertex shader's input registers: CS_ApplySkinning writes
-/// per vertex the world position (three floats), then the normal and
-/// tangent as signed bytes ([ORACLE2 ep201 Treasure Room Intro]; the shadow
-/// programs read the position as TEXCOORD7). Registers the mesh for this
-/// frame's skinning.
+/// per vertex the world position (three floats, read as TEXCOORD7), then the
+/// normal and tangent (and a second normal) as signed bytes, read as NORMAL
+/// and TANGENT; the other inputs (UVs, colours) come from the mesh's own
+/// streams. Registers the mesh for this frame's skinning. [ORACLE2 ep201
+/// Treasure Room Intro, first choice]
 Map<int, (S2BufferRef, int, String)> s2SkinnedStreams(
   S2Frame f,
   S2MeshDraw d,
   S2Shader vertex,
 ) {
   final s = _register(f, d);
-  final ref = S2BufferRef(s.buffer);
+  int? offset(S2Attribute a) => switch ((a.semantic, a.index)) {
+    ('TEXCOORD', 7) => 0,
+    ('NORMAL', 0) when s.normals > 0 => 12,
+    ('TANGENT', 0) when s.normals > 1 => 16,
+    ('NORMAL', 1) when s.normals > 2 => 20,
+    _ => null,
+  };
   return {
     for (final a in vertex.attributes)
-      if (a.semantic == 'TEXCOORD' && a.index >= 7 && a.index < 8 + s.normals)
+      if (offset(a) case final o?)
         a.register: (
-          ref,
+          S2BufferRef(s.buffer, offset: o),
           s.stride,
-          a.index == 7 ? 'R32G32B32_FLOAT' : 'R8G8B8A8_SNORM',
+          o == 0 ? 'R32G32B32_FLOAT' : 'R8G8B8A8_SNORM',
         ),
   };
 }
@@ -57,8 +64,8 @@ _Skinned _register(S2Frame f, S2MeshDraw d) {
   }();
 }
 
-/// CS_ApplySkinning for each skinned mesh the frame's passes drew, in the
-/// order they first asked for it, inserted where [s2MarkSkinning] marked:
+/// CS_ApplySkinning for each skinned mesh the frame's passes drew, agents
+/// and their meshes last first, inserted where [s2MarkSkinning] marked:
 /// 64 vertices a group; BufferMesh with the vertex count and capacity, the
 /// normal count and the source and destination strides; the agent's
 /// BufferObject; the bone palette's matrices; the mesh's first vertex
@@ -75,8 +82,19 @@ void s2FinishSkinning(S2Frame f) {
     for (final b in shader?.blocks ?? const <S2Block>[])
       if (b.name == 'BufferMesh') ...f.index.members[b.parameter]!,
   };
+  // The exe skins agents last first, each agent's meshes last first (the
+  // first-choice frame's 24 dispatches). [ORACLE2 ep201 Treasure Room
+  // Intro, first choice]
+  final agentAt = <String, int>{};
+  for (final (i, a) in f.source.agents.indexed) {
+    agentAt[a.name] = i;
+  }
+  int rank(_Skinned s) =>
+      (agentAt[s.draw.agent.name] ?? 0) * 4096 +
+      s.draw.agent.meshes.indexOf(s.draw.stem);
+  final order = all.values.toList()..sort((x, y) => rank(y).compareTo(rank(x)));
   final dispatches = <S2PassPlan>[];
-  for (final s in all.values) {
+  for (final s in order) {
     final d = s.draw;
     final palette = d.agent.bones?.call(d.mesh.bones);
     if (palette == null) {

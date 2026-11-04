@@ -1,0 +1,102 @@
+import 'dart:typed_data';
+
+import 'package:mcsm_math/ucrt.dart' as ucrt;
+
+import 'constant_block.dart';
+import 'light_env.dart';
+import 'light_env_model.dart';
+
+/// One light of a cinematic rig (`module_cin_light.prop`'s `CinLight - …`
+/// keys) with its world rotation.
+class S2CinLight {
+  S2CinLight(this.keys, this.rotation);
+  final S2KeyValue keys;
+
+  /// The light agent's world rotation (x, y, z, w).
+  final List<double> rotation;
+
+  double _f(String k, double d) => ucrt.r32(s2Float(keys, 'CinLight - $k', d));
+}
+
+/// A character's cinematic light rig (`Render CinLight Rig` names the rig
+/// agent, `module_cin_lightRig.prop`): its key, rim and fill lights and the
+/// rig's own keys. (formats/s2/lighting.md "Cinematic light rigs")
+class S2CinRig {
+  S2CinRig(this.keys, this.key, this.fill, this.rim);
+  final S2KeyValue keys;
+  final S2CinLight? key, fill, rim;
+
+  double _f(String k, double d) => ucrt.r32(s2Float(keys, 'CinRig - $k', d));
+
+  /// The intensity of the environment's light the rig keeps
+  /// (`CinRig - Intensity EnvLight`).
+  double get envIntensity => _f('Intensity EnvLight', 0);
+}
+
+/// BufferLightCin (parameter 7) for [rig] (formats/s2/lighting.md
+/// "BufferLightCin"): per slot (key, rim, fill) the colour^2.2 times the
+/// light's Intensity × Dimmer and the rig's `Intensity CinLight`, the
+/// diffuse and specular intensities, the wrap as (a, a · Wrap) with a =
+/// 1/(Wrap + 1), the shadow intensity, the direction (minus the light's
+/// local +Z in world space) and how much ambient occlusion darkens it
+/// (none for the key light, all for the others at HBAO participation 0);
+/// then the shadow fade over `Shadow Max Distance` f (inverse 1/(f − 0.7f),
+/// minimum −0.7f/(f − 0.7f)), the environment's share and the Enlighten
+/// intensity and saturation. [worldToShadow] is the rig shadow camera's
+/// three rows (zero until its pass is built). [ORACLE2 ep201 Treasure Room
+/// Intro, first choice]
+Uint8List s2LightCinBuffer(
+  Map<String, S2Member> members,
+  S2CinRig rig, {
+  List<double> worldToShadow = const [],
+}) {
+  final b = S2ConstantBlock(members);
+  final r = ucrt.r32;
+  final gamma = r(2.2);
+  final cinIntensity = rig._f('Intensity CinLight', 1);
+  for (final (slot, light) in [rig.key, rig.rim, rig.fill].indexed) {
+    if (light == null) continue;
+    final c = s2Vector(light.keys, 'CinLight - Color', const [1, 1, 1, 1]);
+    final lit = r(
+      r(light._f('Intensity', 1) * light._f('Dimmer', 1)) * cinIntensity,
+    );
+    b.set('sLightCinColor$slot', [
+      for (var i = 0; i < 3; i++) r(ucrt.powf(r(c[i]), gamma) * lit),
+    ]);
+    b.put('sLightCinDiffuseIntensity$slot', light._f('Intensity Diffuse', 1));
+    b.put('sLightCinSpecularIntensity$slot', light._f('Intensity Specular', 1));
+    final w = light._f('Wrap', 0);
+    final a = r(1 / r(w + 1));
+    b.set('sLightCinWrap$slot', [a, r(a * w)]);
+    b.put('sLightCinShadowIntensity$slot', light._f('Shadow Intensity', 0));
+    // Normalised as an EnvLight's direction (lighting.md "The light
+    // block").
+    final z = s2LightDirection(
+      s2Rotate([for (final x in light.rotation) r(x)], const [0, 0, 1]),
+    );
+    b.set('sLightCinDirection$slot', [for (final x in z) r(-x)]);
+    final hbao = s2Enum(light.keys, 'CinLight - HBAO Participation Type', 0);
+    b.put(
+      'sLightCinAmbientOcclusion$slot',
+      hbao == 1 ? 1 : (hbao == 2 || slot == 0 ? 0 : 1),
+    );
+  }
+  for (var i = 0; i < 3 && worldToShadow.length >= 12; i++) {
+    b.set(
+      'sLightCinWorldToShadow',
+      worldToShadow.sublist(i * 4, i * 4 + 4),
+      element: i,
+    );
+  }
+  final far = rig._f('Shadow Max Distance', 0);
+  if (far > 0) {
+    final near = r(far * r(0.7));
+    final inv = r(1 / r(far - near));
+    b.put('sLightCinShadowInvDeltaDistance', inv);
+    b.put('sLightCinShadowMinDistance', r(-r(inv * near)));
+  }
+  b.put('sLightCinLightEnvIntensity', rig.envIntensity);
+  b.put('sLightCinEnlightenIntensity', rig._f('Enlighten Intensity', 1));
+  b.put('sLightCinEnlightenSaturation', rig._f('Enlighten Saturation', 1));
+  return b.bytes;
+}

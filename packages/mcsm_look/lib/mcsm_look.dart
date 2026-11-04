@@ -37,6 +37,7 @@ export 'src/s2/frame/slice_assets.dart';
 export 'src/s2/frame_plan.dart';
 export 'src/s2/frame_plan_json.dart';
 export 'src/s2/hbao_buffers.dart';
+export 'src/s2/light_cin_buffers.dart';
 export 'src/s2/light_env.dart';
 export 'src/s2/light_env_buffers.dart';
 export 'src/s2/light_env_model.dart';

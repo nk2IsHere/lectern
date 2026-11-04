@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import '../constant_block.dart';
 import '../draw_buffers.dart';
 import '../frame_plan.dart';
+import '../light_cin_buffers.dart';
 import '../light_env.dart';
 import '../light_env_buffers.dart';
 import '../material_s2.dart';
@@ -82,6 +83,10 @@ class S2MeshDraw {
   /// The agent's light group (`Render EnvLight Group`, formats/s2/
   /// lighting.md "Light groups").
   late final int group = s2Enum(agent.keys, 'Render EnvLight Group', 0);
+
+  /// The agent's cinematic light rig, when `Render CinLight Rig` names one
+  /// that is in the scene (set by [_collect]).
+  S2CinRig? cinRig;
 }
 
 final _draws = Expando<Map<bool, List<S2MeshDraw>>>('s2 mesh draws');
@@ -97,8 +102,10 @@ List<S2MeshDraw> s2MeshDraws(S2Frame f, {bool shadow = false}) =>
 List<S2MeshDraw> _collect(S2Frame f, bool shadow) {
   final assets = f.builder.assets;
   final out = <S2MeshDraw>[];
+  final rigs = _rigs(f);
   for (final a in f.source.agents) {
     if (!a.visible || a.meshes.isEmpty) continue;
+    final rig = rigs(a.keys('Render CinLight Rig'));
     final lightmaps = _lightmaps(a.keys);
     for (final stem in a.meshes) {
       if (a.keys('Mesh $stem - Visible') == false) continue;
@@ -129,12 +136,41 @@ List<S2MeshDraw> _collect(S2Frame f, bool shadow) {
             lm == null ? null : _atlas(f, lm.page),
             _worldSphere(spheres[i], a.world),
             box,
-          ),
+          )..cinRig = rig,
         );
       }
     }
   }
   return out;
+}
+
+/// The frame's cinematic rigs by the Symbol `Render CinLight Rig` holds:
+/// the rig agent's keys and its key, fill and rim light agents (each named
+/// by a `CinRig - Light Agent …` Symbol). (formats/s2/lighting.md
+/// "Cinematic light rigs")
+S2CinRig? Function(Object?) _rigs(S2Frame f) {
+  final bySymbol = {
+    for (final a in f.source.agents) s2SymbolConcat('0' * 16, a.name): a,
+  };
+  S2SceneAgent? find(Object? v) => switch (v) {
+    {r'$sym': final String h} => bySymbol[s2Hex64(h)],
+    final String n => bySymbol[s2SymbolConcat('0' * 16, n)],
+    _ => null,
+  };
+  final cache = <String, S2CinRig?>{};
+  return (Object? v) {
+    final rig = find(v);
+    if (rig == null || !rig.visible) return null;
+    return cache.putIfAbsent(rig.name, () {
+      S2CinLight? light(String slot) {
+        final a = find(rig.keys('CinRig - Light Agent $slot'));
+        if (a == null || a.keys('CinLight - Enabled') == false) return null;
+        return S2CinLight(a.keys, a.rotation);
+      }
+
+      return S2CinRig(rig.keys, light('Key'), light('Fill'), light('Rim'));
+    });
+  };
 }
 
 /// The quality-0 entries of an agent's `Render Scene Lightmap Data` by
@@ -277,19 +313,17 @@ S2MaterialBuffers s2DrawMaterial(S2Frame f, S2MeshDraw d) => _cached(
 /// shadow bit drops in the program lookup) for groups 0–7, the groups with
 /// slot masks and key lights; none above them (`obj_skydomeSoluna`, group
 /// 16, draws unlit). [ORACLE2 ep201 Treasure Room Intro] [INF]
-int s2DrawLightBits(S2Frame f, int group) {
-  if (group >= s2KeyLightGroups) return 0;
-  // A view without any light, key light or environment (a UI scene's)
-  // draws unlit. [ORACLE2 ep201 Treasure Room Intro, first choice: the UI
-  // views' programs and their empty BufferLightEnv] [INF]
-  final env = f.lights;
-  if (env.records.isEmpty &&
-      env.keyLights.isEmpty &&
-      env.environment.every((e) => e == null)) {
-    return 0;
-  }
+int s2DrawLightBits(S2Frame f, int group, {S2CinRig? rig}) {
+  // A cinematic rig lights the agent instead, keeping the environment's
+  // lights only at a positive `CinRig - Intensity EnvLight`. [ORACLE2 ep201
+  // Treasure Room Intro, first choice] [INF]
+  final cin = rig == null ? 0 : s2CinLighting;
+  if (rig != null && rig.envIntensity <= 0) return cin;
+  if (group >= s2KeyLightGroups) return cin;
   final key = f.lights.keyOf[0][group];
-  return s2EnvLighting | (key >= 0 ? s2EnvKeyLight | s2EnvKeyLightShadow : 0);
+  return cin |
+      s2EnvLighting |
+      (key >= 0 ? s2EnvKeyLight | s2EnvKeyLightShadow : 0);
 }
 
 /// The program [d] draws with in a material pass of [passType], with the
@@ -311,7 +345,7 @@ S2ProgramChoice? s2DrawProgram(
     hbao: s2HbaoOn(f),
   ),
   dynamicRequest: s2DynamicRequest(
-    lightBits: s2DrawLightBits(f, d.group),
+    lightBits: s2DrawLightBits(f, d.group, rig: d.cinRig),
     passBits: passBits,
     blendMode: d.blendMode,
     translucent: d.translucent,
@@ -391,6 +425,15 @@ S2DrawPlan? s2MeshDrawPlan(
         ),
         'BufferMaterialBase' => s2DrawMaterial(f, d).baseBytes,
         'BufferMaterialMain' => s2DrawMaterial(f, d).mainBytes,
+        'BufferLightCin' when d.cinRig != null => _cached(
+          f,
+          'cin ${d.agent.name}',
+          () => s2LightCinBuffer(
+            f.index.members[7]!,
+            d.cinRig!,
+            worldToShadow: f.cinWorldToShadow[d.agent.name] ?? const [],
+          ),
+        ),
         'BufferLightEnv' || 'BufferLightAmbient' || 'BufferLightEnvData_High' =>
           s2DrawLightBlocks(f, d.group, lightVariant)[name],
         _ => null,

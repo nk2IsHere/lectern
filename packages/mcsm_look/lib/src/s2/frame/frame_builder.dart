@@ -59,6 +59,11 @@ class S2Frame {
   Map<String, S2LightShadow> lightShadows = {};
   S2TextureRef? lightDepthParameters, shadowCascades;
 
+  /// The cinematic rigs' shadow: the moment map the cin-lit draws read
+  /// (Sampler_sEVSMShadow1) and its world-to-shadow rows per rig agent.
+  S2TextureRef? cinShadow;
+  Map<String, List<double>> cinWorldToShadow = {};
+
   /// BufferScene for the frame (the G-buffer, shadow, main and final
   /// resolve passes bind it; formats/s2/frame.md "BufferScene").
   late final Uint8List scene = buildS2BufferScene(

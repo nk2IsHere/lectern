@@ -64,6 +64,15 @@ Map<String, (S2TextureRef, S2SamplerState?)> s2MeshEngineTextures(S2Frame f) =>
         ),
       ),
       'Sampler_HBAO': (const S2TargetTexture(S2Targets.hbao), null),
+      if (f.cinShadow case final t?)
+        'Sampler_sEVSMShadow1': (
+          t,
+          const S2SamplerState(
+            address: ['clamp', 'clamp', 'clamp'],
+            anisotropy: 16,
+            maxLod: s2MaxLod,
+          ),
+        ),
       'Sampler_sAlphaMeshLinearDepth': (
         S2ConstantTexture('R8G8B8A8_UNORM', Uint8List(4), type: 'texture2D'),
         const S2SamplerState(

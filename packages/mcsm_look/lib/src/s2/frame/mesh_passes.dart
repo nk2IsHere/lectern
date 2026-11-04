@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../frame_plan.dart';
 import '../light_env.dart';
+import '../program_choice.dart';
 import 'frame_builder.dart';
 import 'frame_targets.dart';
 import 'mesh_draws.dart';
@@ -27,8 +28,10 @@ List<S2MeshDraw> _opaque(S2Frame f) => [
 
 /// The G-buffer pass (SceneGBuffer, material pass type 5): the opaque
 /// batches' normals and motion into the G-buffer and their depth, cleared
-/// to 0 (reversed depth), stencil 3 where a lightmapped batch drew and 1
-/// elsewhere. [ORACLE2 ep201 Treasure Room Intro] [INF]
+/// to 0 (reversed depth), stencil 3 where a batch lit by a key light or a
+/// cinematic rig drew and 1 elsewhere (the sky dome and the glass block,
+/// environment-lit without a key light). [ORACLE2 ep201 Treasure Room
+/// Intro, first choice] [INF]
 void s2AddGBuffer(S2Frame f) {
   final pass = f.context.renderPass(
     'gbuffer',
@@ -42,7 +45,12 @@ void s2AddGBuffer(S2Frame f) {
       f,
       d,
       passType: 5,
-      stencilRef: d.lightmap != null ? 3 : 1,
+      stencilRef:
+          s2DrawLightBits(f, d.group, rig: d.cinRig) &
+                  (s2EnvKeyLight | s2CinLighting) !=
+              0
+          ? 3
+          : 1,
     );
     if (draw != null) pass.draws.add(draw);
   }
