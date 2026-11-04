@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import '../camera_buffer.dart';
 import '../frame_plan.dart';
 import '../light_env.dart';
+import '../msvc_sort.dart';
 import 'frame_builder.dart';
 import 'frame_source.dart';
 import 'frame_targets.dart';
@@ -37,11 +38,14 @@ const _slices = 16;
 /// The exe's blended UI state: the colour blended by its alpha over the
 /// post output with the target's alpha kept, tested against the 3D view's
 /// reversed depth. [ORACLE2 first choice, eids 3285–3367]
-S2DrawState _uiState(S2DrawState s, bool translucent) => S2DrawState(
+/// A blended draw writes depth only with `Render Depth Write Alpha` (the
+/// dialog timer's masks). [ORACLE2 first choice, eids 3312, 3314]
+S2DrawState _uiState(S2DrawState s, S2MeshDraw d) => S2DrawState(
   cull: s.cull,
   frontCounterClockwise: s.frontCounterClockwise,
   depthTest: true,
-  depthWrite: !translucent,
+  depthWrite:
+      !d.translucent || d.agent.keys('Render Depth Write Alpha') == true,
   depthFunc: 'greaterEqual',
   blends: const [
     S2Blend(
@@ -112,46 +116,52 @@ void _clustering(S2Frame u, int k) {
   );
 }
 
-/// The view's mesh batches in its frustum and its texts, by the blended key
-/// (a text's shadows and its glyphs as two draws of its Text Render Layer
-/// and anchor depth). [INF the texts' sub-indices]
+/// The view's mesh batches in its frustum and its texts, sorted as a render
+/// list: the agents last first, each agent's batches in order then its
+/// text's shadows and glyphs, by the blended key (`std::sort`). A Screen
+/// text sorts at depth 0, so after the view's meshes on its layer, its
+/// shadows (sub-index 0) before every glyph (1). [ORACLE2 first choice:
+/// the dialog's draw order] [INF the texts' key]
 void _draws(S2Frame u, int k, String target) {
   final planes = s2FrustumPlanes(
     Float32List.sublistView(u.camera, 0, 64).toList(),
   );
-  final items = <(int, int, S2DrawPlan)>[];
-  var order = 0;
+  final byAgent = <String, List<(int, S2DrawPlan)>>{};
   for (final d in s2MeshDraws(u)) {
     if (!s2MeshDrawInView(d, planes)) continue;
     final draw = s2MeshDrawPlan(u, d, passType: 0);
     if (draw == null) continue;
     final (key, _) = s2MeshBlendedKey(u, d);
-    items.add((
+    (byAgent[d.agent.name] ??= []).add((
       key,
-      order++,
-      _restate(draw, _uiState(draw.state, d.translucent)),
+      _restate(draw, _uiState(draw.state, d)),
     ));
   }
   for (final a in u.source.agents) {
     final t = s2UiTextDraws(u, a);
     if (t == null) continue;
+    final list = byAgent[a.name] ??= [];
     for (final s in t.shadows) {
-      items.add((s2BlendedKey(t.layer, t.depth, 0x3fe), order++, s));
+      list.add((s2BlendedKey(t.layer, t.depth, 0), s));
     }
     for (final g in t.glyphs) {
-      items.add((s2BlendedKey(t.layer, t.depth, 0x3ff), order++, g));
+      list.add((s2BlendedKey(t.layer, t.depth, 1), g));
     }
   }
+  // Agents in scene order, then the list's: last first.
+  final names = [
+    for (final a in u.source.agents)
+      if (byAgent.containsKey(a.name)) a.name,
+  ];
+  final items = [for (final n in names.reversed) ...byAgent[n]!];
   if (items.isEmpty) return;
-  items.sort(
-    (a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2),
-  );
+  msvcSort(items, (a, b) => a.$1 < b.$1);
   u.context
       .renderPass('ui $k ${u.cameraState.agent}', [
         S2Attachment(target, srgb: true),
       ], depth: const S2Attachment(S2Targets.depth))
       .draws
-      .addAll([for (final i in items) i.$3]);
+      .addAll([for (final i in items) i.$2]);
 }
 
 S2DrawPlan _restate(S2DrawPlan d, S2DrawState state) => S2DrawPlan(

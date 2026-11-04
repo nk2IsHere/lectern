@@ -148,7 +148,8 @@ S2UiTextDraws? s2UiTextDraws(S2Frame u, S2SceneAgent a) {
   }
   return S2UiTextDraws(
     s2Float(a.keys, 'Text Render Layer', 0).toInt(),
-    depth,
+    // A Screen text sorts at the screen's depth. [INF]
+    p.orientation == 0 ? 0 : depth,
     shadows,
     glyphs,
   );
