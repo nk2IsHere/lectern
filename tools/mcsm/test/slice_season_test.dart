@@ -22,6 +22,13 @@ void main() {
 
   test('S1 loads nothing by a name its Lua cannot spell', () {
     expect(SliceSeason.of(GameProfile.s1).extraRoots(), isEmpty);
+    expect(SliceSeason.of(GameProfile.s1).previousGameSaves(), isEmpty);
+  });
+
+  test("S2's new game reads the save file creator's example saves", () {
+    final saves = SliceSeason.of(GameProfile.s2).previousGameSaves();
+    expect(saves, contains('exampleGameSave39.estore'));
+    expect(saves.first, 'exampleGameSave01.estore');
   });
 
   test('S2: the traced Jesse voice sets, choice log names and extra roots', () {

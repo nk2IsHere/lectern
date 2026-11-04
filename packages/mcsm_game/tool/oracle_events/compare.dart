@@ -132,7 +132,17 @@ List<LogEvent> portEvents(Iterable<Map<String, Object?>> lines, String anchor) {
   final t0 = (all[at]['t']! as num).toDouble();
   final out = <LogEvent>[];
   final texted = <String, bool>{};
+  // The session logs an add of a scene already open (Reticle_Enable's
+  // SceneAdd of ui_reticle at each scene start); the harness only opens.
+  final open = <String>{};
+  final reopened = <Map<String, Object?>>{};
+  for (final e in all) {
+    final scene = _lc(e['scene']);
+    if (e['type'] == 'scene_open' && !open.add(scene)) reopened.add(e);
+    if (e['type'] == 'scene_close') open.remove(scene);
+  }
   for (final e in all.skip(at)) {
+    if (reopened.contains(e)) continue;
     final t = (e['t']! as num).toDouble() - t0;
     final type = e['type'] as String?;
     switch (type) {
@@ -172,6 +182,21 @@ List<LogEvent> _toSceneEnd(List<LogEvent> events) {
   return [
     for (final e in events)
       if (e.t < end.t - 1e-6 || identical(e, end)) e,
+  ];
+}
+
+/// [events] before [scene]'s first close's swap: up to the frame before the
+/// close, whose frame the remove was asked in and the next scene's dialog
+/// starts in, a frame earlier or later as its resources load.
+List<LogEvent> untilClose(List<LogEvent> events, String scene) {
+  final s = scene.toLowerCase();
+  final close = events
+      .where((e) => e.kind == 'scene_close' && e.name == s)
+      .firstOrNull;
+  if (close == null) return events;
+  return [
+    for (final e in events)
+      if (e.t < close.t - 1 / 30 - 1e-6) e,
   ];
 }
 

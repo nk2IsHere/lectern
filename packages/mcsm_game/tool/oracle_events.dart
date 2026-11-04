@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'oracle_events/compare.dart';
 import 'oracle_events/event_log_dump.dart';
+import 'oracle_events/segments.dart';
 
 const _usage = '''
 The exe's event log (the S2 harness's events.log) against a session's
@@ -12,10 +13,18 @@ in order from the anchor (a chore's first start or a scene's last open), with th
 difference of each kind's matched pairs.
 
 dart run tool/oracle_events.dart <oracle events.jsonl> <port events.jsonl>
-    <slice> --anchor=<chore|scene> [--until=<s>] [--tol=<s>] [--list]
+    <slice> --anchor=<chore|scene> [--until=<s>] [--until-close=<scene>]
+    [--ignore=<kind>:<name>,…] [--segments=<set>] [--tol=<s>] [--list]
     [--eventlog=<eventlog.json>]
 
 --until: compare up to this many seconds after the anchor.
+--until-close: compare up to the frame a scene closes (a swap to the next
+    location: the frames after it follow the next scene's loads).
+--ignore: <kind>:<name>,… left out on both sides (a scene_close the swap's
+    load-dependent frame puts on either side of the anchor).
+--segments=<set>: a multi-scene run scene by scene (oracle_events/
+    segments.dart: ep201-newgame), each segment's differences listed in the
+    form a reference's residuals.txt takes.
 --tol: the time a matched pair may differ by (default half a frame, 1/60 s:
     the exe's times are float, so the same frame can differ by 1e-5 s).
 --list: print every unmatched event and every pair over --tol.
@@ -48,8 +57,38 @@ void main(List<String> args) {
               as Map)
           .cast<String, String>();
   final oracleLines = readJsonLines(pos[0]);
-  final oracle = oracleEvents(oracleLines, anchor, names);
-  final port = portEvents(readJsonLines(pos[1]), anchor);
+  if (segmentSets[opt('segments')] case final segments?) {
+    final portLines = readJsonLines(pos[1]);
+    var same = true;
+    for (final seg in segments) {
+      final diffs = segmentDifferences(
+        seg.name,
+        seg.compare(oracleLines, portLines, names),
+      );
+      same &= diffs.isEmpty;
+      stdout.writeln('${seg.name}: ${diffs.length} differences');
+      for (final d in diffs) {
+        stdout.writeln('  $d');
+      }
+    }
+    stdout.writeln(same ? 'SAME' : 'DIFFERENT');
+    exitCode = same ? 0 : 1;
+    return;
+  }
+  var oracle = oracleEvents(oracleLines, anchor, names);
+  var port = portEvents(readJsonLines(pos[1]), anchor);
+  if (opt('until-close') case final scene?) {
+    oracle = untilClose(oracle, scene);
+    port = untilClose(port, scene);
+  }
+  // --ignore=<kind>:<name>,…: events left out on both sides.
+  final ignored = {
+    for (final i in (opt('ignore') ?? '').split(','))
+      if (i.contains(':')) i.toLowerCase(),
+  };
+  bool keep(LogEvent e) => !ignored.contains('${e.kind}:${e.name}');
+  oracle = oracle.where(keep).toList();
+  port = port.where(keep).toList();
   final reports = compareLogs(oracle, port, until: until);
   var ok = true;
   for (final r in reports) {

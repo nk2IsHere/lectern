@@ -6,7 +6,8 @@ import 'dart:convert';
 import 'package:mcsm_game/mcsm_game.dart';
 
 /// EventLog.lua's mEventTags, in its order (the branch script's query
-/// order).
+/// order), then the tags a new game's menus add or log to the slot (the
+/// save file creator's and Episode Select's).
 const eventLogTags = [
   'Executing Dialog Node',
   'Begin Episode',
@@ -21,6 +22,11 @@ const eventLogTags = [
   'End Scene',
   'Checkpoint',
   'Death',
+  'Previous Game Data Begin',
+  'Previous Game Data End',
+  'Save File Start Story',
+  'Save File Creator Button Executed',
+  'Episodes Menu Player Command',
 ];
 
 /// Each named log: its name, store and, tag by tag in [eventLogTags]' order
@@ -54,10 +60,14 @@ String eventLogDump(EventLogger logger) {
 /// Symbol's data as `symbol: "<unsigned decimal CRC>"`, a number's as Lua's
 /// `tostring`), or null when the log has no such event.
 Map<String, Object?>? exeEventLog(Iterable<Map<String, Object?>> oracleLines) {
+  Map<String, Object?>? last;
   for (final e in oracleLines) {
     if (e['type'] == 'scene_end') return (e['log'] as Map?)?.cast();
+    // A run that ends in a scene swap (no LoadScript) queries the log at
+    // its end (areas/s2.md "How to check it").
+    if (e['type'] == 'slot_log') last = (e['log'] as Map?)?.cast();
   }
-  return null;
+  return last;
 }
 
 /// The differences between the exe's slot log ([exe], [exeEventLog]) and

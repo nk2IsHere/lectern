@@ -20,7 +20,7 @@ dart run tool/debug_run.dart <slice> --script=<Script> --out=<dir>
     [--command=<Lua>] [--choose=<n>[,<n>...]] [--after=<s>] [--end]
     [--max=<s>] [--seed=<n>] [--values]
 dart run tool/debug_run.dart <slice> --episode[=<choices>] --out=<dir>
-    [--stop=<script> [--stop-frames=<n>]] [--choose=...] ...
+    [--stop=<script> [--stop-frames=<n>]] [--fixed-idles] [--choose=...] ...
 
 Writes <out>/events.jsonl (the runtime log, then the bridge's event starts
 and stops as `sound` lines with `bridge: true`), <out>/route.jsonl (the run
@@ -38,7 +38,9 @@ fixedTimeSeed); --values: the bridge's volumes, parameters and 3D values too
 <choices> as its `choices`, S2: the previous season's save number) in
 place of a debug start; --stop: end <stop-frames> frames (default 60)
 after the session's script becomes <script> (e.g. BeaconTown.lua), as the
-exe reference's run ends.
+exe reference's run ends; --fixed-idles: every idle starts at 0 at speed 1
+(module_walk_animator.prop's "Idle Force Start" 0), as the reference has
+them.
 ''';
 
 String? _opt(List<String> args, String name) {
@@ -91,6 +93,15 @@ void main(List<String> args) {
   } else {
     g.bootDebugEntry(g.bootEpisodeSet, script!, command);
     start = {'kind': 'debug', 'script': script, 'command': command};
+  }
+  // Idles' random start times and speeds come from the exe's unseeded
+  // global generator, whose state the whole session moves: the reference
+  // fixes them and so does the run (areas/s2.md "Episode 201").
+  if (args.contains('--fixed-idles')) {
+    const fixed =
+        'PropertySet("module_walk_animator.prop", "Idle Force Start", 0)';
+    start['lua'] = fixed;
+    g.runMain(fixed);
   }
   g.controls.focused = true;
   // The route starts after the boot, as episode_probe's does: the boot's
