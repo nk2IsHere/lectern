@@ -150,7 +150,7 @@ class S2SliceAssets {
     final raw = mesh.materialHandles[index];
     final handle = s2Hex64(raw.substring(math.max(0, raw.indexOf('-'))));
     final f = File('$dir/materials/$stem.d3dmesh.json');
-    if (!f.existsSync()) return null;
+    if (!f.existsSync()) return _propMaterial(handle);
     final mirror = jsonDecode(f.readAsStringSync()) as Map;
     for (final e in (mirror['materials'] as List).cast<Map>()) {
       if (s2Hex64(e['resource'] as String) != handle) continue;
@@ -180,6 +180,45 @@ class S2SliceAssets {
     }
     return null;
   });
+
+  /// A material a mesh names but does not embed (a character's): its
+  /// handle names the material prop (`<character>_<material>.prop`, which a
+  /// character's meshes share: body and arms draw with one clothes
+  /// material), the prop's compiled material is the draw's, and its chain
+  /// is the prop's own keys, then its parents. [LOCAL
+  /// skM1_axel201_body.d3dmesh, skM1_axel201_skM1_axel201_clothes_M.prop]
+  (S2Material, S2KeyValue)? _propMaterial(String handle) {
+    for (final (prop, material) in _materialProps) {
+      if (s2SymbolConcat('0' * 16, prop) != handle) continue;
+      return (
+        S2Material.fromJson(material),
+        (String key) => _propValue(prop, _key(key)),
+      );
+    }
+    return null;
+  }
+
+  /// Every material prop's compiled material (`materials/<prop>.json`).
+  late final List<(String, Map<String, Object?>)> _materialProps = () {
+    final out = <(String, Map<String, Object?>)>[];
+    final d = Directory('$dir/materials');
+    if (!d.existsSync()) return out;
+    for (final f in d.listSync().whereType<File>()) {
+      final name = f.uri.pathSegments.last;
+      if (!name.endsWith('.prop.json')) continue;
+      final j = jsonDecode(f.readAsStringSync()) as Map;
+      var list = j['materials'];
+      if (list is String) list = jsonDecode(list);
+      for (final e in (list as List).cast<Map>()) {
+        if (e['key'] != '__T3MaterialData__') continue;
+        out.add((
+          name.substring(0, name.length - '.json'.length),
+          (e['material'] as Map)['material'] as Map<String, Object?>,
+        ));
+      }
+    }
+    return out;
+  }();
 
   /// Embedded material props (own keys, parents) by mMaterialName, from
   /// the mesh and rig GLBs (skinned meshes' materials live in the rigs).
