@@ -9,7 +9,10 @@
 /// dart run tool/s2_plan_check.dart <slice> <replay dir>
 ///     [--script=OrderHallTreasureRoom201] [--chore=cs_Enter_1]
 ///     [--time=3.5333] [--out=<dir>] [--prefs=<prefs.json>] [-v]
+///     [--hide-missing] [--summary]
 /// ```
+/// `--hide-missing` leaves out passes only one plan has (pass groups not
+/// built yet); `--summary` prints one line per aligned pass.
 library;
 
 import 'dart:convert';
@@ -86,9 +89,21 @@ Future<void> main(List<String> args) async {
         as Map<String, Object?>,
     (name) => File('$replay/blob/$name').readAsBytesSync(),
   );
-  final diff = S2PlanDiff(index, verbose: args.contains('-v'))
-    ..compare(plan, exe);
-  diff.lines.forEach(stdout.writeln);
+  final diff = S2PlanDiff(
+    index,
+    verbose: args.contains('-v'),
+    hideMissing: args.contains('--hide-missing'),
+  )..compare(plan, exe);
+  if (args.contains('--summary')) {
+    for (final (name, same, differ) in diff.passes) {
+      stdout.writeln('$name: $same same, $differ differ');
+    }
+  } else {
+    diff.lines.forEach(stdout.writeln);
+  }
+  for (final w in builder.warnings) {
+    stdout.writeln('builder: $w');
+  }
   stdout.writeln('${diff.same} same, ${diff.differ} differ');
   if (_opt(args, 'out') case final out?) {
     Directory('$out/blob').createSync(recursive: true);

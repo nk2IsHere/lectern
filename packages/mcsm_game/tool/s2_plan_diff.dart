@@ -8,13 +8,37 @@ import 'dart:typed_data';
 
 import 'package:mcsm_look/mcsm_look.dart';
 
+/// Members the exe never writes, so their bytes are stale stack or last
+/// frame's (formats/s2/frame.md "Frame constant buffers", lighting.md
+/// "BufferShadow", shaders.md "Per-draw constant buffers").
+const s2Uninitialised = {
+  'BufferPost.sDofStrength',
+  'BufferShadow.sShadowMinDepth',
+  'BufferShadow.sShadowMaxDepth',
+  'BufferObject.sReflectionIntensityShadow',
+};
+
 /// What a plan check found.
 class S2PlanDiff {
-  S2PlanDiff(this.index, {this.verbose = false});
+  S2PlanDiff(
+    this.index, {
+    this.verbose = false,
+    this.hideMissing = false,
+    this.ignore = s2Uninitialised,
+  });
   final S2ShaderIndex index;
   final bool verbose;
+
+  /// Leave out passes only one side has (another pass group not built yet).
+  final bool hideMissing;
+
+  /// `Block.member` names whose bytes the exe never writes, left out.
+  final Set<String> ignore;
   final lines = <String>[];
   int same = 0, differ = 0;
+
+  /// Per aligned pass: exe pass name, same and differ counts.
+  final passes = <(String, int, int)>[];
 
   /// Ours-to-exe target names, fixed at first use.
   final _targets = <String, String>{};
@@ -46,7 +70,8 @@ class S2PlanDiff {
 
   /// Aligns [ours] with [exe] in order (a pass the other lacks is reported
   /// and skipped) and compares the aligned pairs.
-  void compare(S2FramePlan ours, S2FramePlan exe) {
+  void compare(S2FramePlan ours0, S2FramePlan exe0) {
+    final ours = _merged(ours0), exe = _merged(exe0);
     var i = 0, j = 0;
     while (i < ours.passes.length || j < exe.passes.length) {
       if (i < ours.passes.length &&
@@ -65,17 +90,70 @@ class S2PlanDiff {
         }
       }
       if (ahead < 0 && i < ours.passes.length) {
-        differ++;
-        _say('ours only: ${_name(ours.passes[i++])}');
+        final n = _name(ours.passes[i++]);
+        if (!hideMissing) {
+          differ++;
+          _say('ours only: $n');
+        }
       } else {
-        differ++;
-        _say('exe only:  ${_name(exe.passes[j++])}');
+        final n = _name(exe.passes[j++]);
+        if (!hideMissing) {
+          differ++;
+          _say('exe only:  $n');
+        }
       }
     }
   }
 
+  /// [p] with each render pass that continues the one before it (the same
+  /// attachments, nothing cleared) folded into it: DXVK splits a pass where
+  /// the exe made one, so passes compare as the exe recorded them.
+  S2FramePlan _merged(S2FramePlan p) {
+    final out = <S2PassPlan>[];
+    String atts(S2RenderPassPlan r) => [
+      for (final a in [...r.colors, ?r.depth])
+        '${a.target}@${a.mip}/${a.layer}',
+    ].join(',');
+    bool clears(S2RenderPassPlan r) =>
+        r.colors.any((a) => a.clear != null) ||
+        r.depth?.clearDepth != null ||
+        r.depth?.clearStencil != null;
+    for (final x in p.passes) {
+      final last = out.isEmpty ? null : out.last;
+      if (x is S2RenderPassPlan &&
+          last is S2RenderPassPlan &&
+          !clears(x) &&
+          atts(x) == atts(last) &&
+          x.draws.isNotEmpty &&
+          last.draws.isNotEmpty &&
+          x.draws[0].vertex == last.draws[0].vertex &&
+          x.draws[0].pixel == last.draws[0].pixel) {
+        out[out.length - 1] = S2RenderPassPlan(
+          last.name,
+          last.colors,
+          last.depth,
+          [...last.draws, ...x.draws],
+        );
+        continue;
+      }
+      out.add(x);
+    }
+    return S2FramePlan(p.targets, out, buffers: p.buffers);
+  }
+
   void _pass(S2FramePlan ours, S2FramePlan exe, S2PassPlan a, S2PassPlan b) {
     _say('${_name(a)} ~ ${b.name}');
+    final (s0, d0) = (same, differ);
+    _passBody(ours, exe, a, b);
+    passes.add((b.name, same - s0, differ - d0));
+  }
+
+  void _passBody(
+    S2FramePlan ours,
+    S2FramePlan exe,
+    S2PassPlan a,
+    S2PassPlan b,
+  ) {
     switch ((a, b)) {
       case (final S2RenderPassPlan x, final S2RenderPassPlan y):
         _check('colors', x.colors.length, y.colors.length);
@@ -263,20 +341,30 @@ class S2PlanDiff {
     final xu = Uint32List.sublistView(x, 0, x.length ~/ 4);
     final yu = Uint32List.sublistView(y, 0, y.length ~/ 4);
     final n = xu.length < yu.length ? xu.length : yu.length;
+    // Scalars no member covers (vec3 padding, the tail past the
+    // parameter's size) keep stale bytes in the exe and are not compared.
+    final owners = <int, String>{};
+    for (final MapEntry(:key, :value)
+        in (members ?? const <String, S2Member>{}).entries) {
+      final w = s2MemberWidth(value.type);
+      final count = value.count > 0 ? value.count : 1;
+      final stride = value.type == 7 ? 16 : 4;
+      for (var e = 0; e < count; e++) {
+        for (var c = 0; c < w; c++) {
+          owners[value.offset + e * stride + c] = key;
+        }
+      }
+    }
     final bad = <String>{};
     for (var k = 0; k < n; k++) {
       if (xu[k] == yu[k]) continue;
-      String? owner;
-      var best = -1;
-      for (final MapEntry(:key, :value)
-          in (members ?? const <String, S2Member>{}).entries) {
-        if (value.offset <= k && value.offset > best) {
-          (best, owner) = (value.offset, key);
-        }
-      }
-      bad.add(owner ?? '#$k');
+      final owner = members == null ? '#$k' : owners[k];
+      if (owner == null || ignore.contains('$name.$owner')) continue;
+      bad.add(owner);
     }
-    if (bad.isEmpty && x.length == y.length) {
+    final size = members == null ? n : s2BlockSize(members);
+    final short = xu.length < size || yu.length < size;
+    if (bad.isEmpty && !short) {
       same++;
       return;
     }
@@ -286,7 +374,10 @@ class S2PlanDiff {
       final xf = Float32List.sublistView(x, 0, n * 4),
           yf = Float32List.sublistView(y, 0, n * 4);
       for (var k = 0; k < n; k++) {
-        if (xu[k] != yu[k]) {
+        final owner = members == null ? '#$k' : owners[k];
+        if (xu[k] != yu[k] &&
+            owner != null &&
+            !ignore.contains('$name.$owner')) {
           _say('    [$k] ours ${xf[k]} exe ${yf[k]}');
         }
       }
