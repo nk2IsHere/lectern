@@ -108,9 +108,9 @@ class S2FrameContext {
     return p;
   }
 
-  /// A full-screen draw of [program]'s first pass into [into] (a new pass
-  /// over [colors] when [into] is null) over [viewport] (x, y, w, h; the
-  /// first colour target's size when null).
+  /// A full-screen draw of [program]'s pass [pass] (its first by default)
+  /// into [into] (a new pass over [colors] when [into] is null) over
+  /// [viewport] (x, y, w, h; the first colour target's size when null).
   S2DrawPlan screen(
     String name,
     S2Program program, {
@@ -124,14 +124,18 @@ class S2FrameContext {
     List<double>? viewport,
     S2DrawState state = s2ScreenState,
     int stencilRef = 0,
+    int pass = 0,
   }) {
-    final pass = into ?? renderPass(name, colors, depth: depth);
-    final first = pass.colors.isEmpty ? null : targets[pass.colors[0].target];
-    final mip = pass.colors.isEmpty ? 0 : pass.colors[0].mip;
+    final shaders = program.passes[pass];
+    final target = into ?? renderPass(name, colors, depth: depth);
+    final first = target.colors.isEmpty
+        ? null
+        : targets[target.colors[0].target];
+    final mip = target.colors.isEmpty ? 0 : target.colors[0].mip;
     final draw = S2DrawPlan(
       label: name,
-      vertex: program.passes[0].vertex!,
-      pixel: program.passes[0].pixel,
+      vertex: shaders.vertex!,
+      pixel: shaders.pixel,
       geometry: S2InlineGeometry(s2ScreenQuad, 24, const {
         0: ('R32G32B32_FLOAT', 0),
         1: ('R32G32B32_FLOAT', 12),
@@ -155,7 +159,7 @@ class S2FrameContext {
       ),
       stencilRef: stencilRef,
     );
-    pass.draws.add(draw);
+    target.draws.add(draw);
     return draw;
   }
 
