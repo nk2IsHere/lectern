@@ -5,6 +5,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_math/ucrt.dart' as ucrt;
 import 'package:vector_math/vector_math.dart';
 
 /// One `Font::GlyphInfo`: the UV rect on its page and the metrics in font
@@ -395,6 +396,10 @@ TextLayout layoutText(
   final main = <TextQuad>[], shadows = <TextQuad>[];
   // GameApp.exe's D3D9 half-texel offset; Minecraft2.exe's D3D11 has none.
   // [ORACLE2 ep201 first choice: the dialog buttons' UVs]
+  // Minecraft2.exe places the quads in float32, step by step (its shadow
+  // corners round apart from GameApp.exe's). [ORACLE2 ep201 first choice:
+  // the dialog buttons' shadow quads]
+  double f(double v) => s2 ? ucrt.r32(v) : v;
   final hu = s2 ? 0.0 : 0.5 / font.pageWidth;
   final hv = s2 ? 0.0 : 0.5 / font.pageHeight;
   var y = vAlign == 2
@@ -471,10 +476,10 @@ TextLayout layoutText(
         final gs = st.glyphScale;
         if (!u.isSpace) {
           TextQuad quad(double qx, double qy, Vector4 c, bool shadow) {
-            final top = qy + font.height * gs - g.yOffset * gs;
-            final bottom = top - g.height * gs;
-            final xl = qx + g.xOffset * gs;
-            final xr = xl + g.width * gs;
+            final top = f(f(qy + f(font.height * gs)) - f(g.yOffset * gs));
+            final bottom = f(top - f(g.height * gs));
+            final xl = f(qx + f(g.xOffset * gs));
+            final xr = f(xl + f(g.width * gs));
             final sk = st.skew * gs;
             return TextQuad(
               g.page,
@@ -492,8 +497,8 @@ TextLayout layoutText(
           if (st.shadowHeight > 0) {
             shadows.add(
               quad(
-                x + st.shadowHeight,
-                by - st.shadowHeight,
+                f(x + st.shadowHeight),
+                f(by - st.shadowHeight),
                 st.shadowColor,
                 true,
               ),
