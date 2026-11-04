@@ -15,6 +15,22 @@ import 'package:mcsm_look/mcsm_look.dart';
 /// A `.w` suffix names only the fourth lane of each element: the RGB
 /// tonemap coefficients fill x, y, z per channel and leave w.
 const s2Uninitialised = {
+  // CS_ApplySkinning's BufferMesh: only the counts and strides are written.
+  'BufferMesh.sMeshSrcVertexUVStride',
+  'BufferMesh.sMeshNormal0SrcOffset',
+  'BufferMesh.sMeshNormal1SrcOffset',
+  'BufferMesh.sMeshNormal2SrcOffset',
+  'BufferMesh.sMeshTexCoord0SrcOffset',
+  'BufferMesh.sMeshTexCoord1SrcOffset',
+  'BufferMesh.sMeshColor0SrcOffset',
+  'BufferMesh.sMeshColor1SrcOffset',
+  'BufferMesh.sMeshNormal0DstOffset',
+  'BufferMesh.sMeshNormal1DstOffset',
+  'BufferMesh.sMeshNormal2DstOffset',
+  'BufferMesh.sMeshTexCoord0DstOffset',
+  'BufferMesh.sMeshTexCoord1DstOffset',
+  'BufferMesh.sMeshColor0DstOffset ',
+  'BufferMesh.sMeshColor1DstOffset ',
   'BufferPost.sDofStrength',
   'BufferPost.sTonemapRGBToeCoeffs.w',
   'BufferPost.sTonemapRGBShoulderCoeffs.w',
@@ -266,26 +282,48 @@ class S2PlanDiff {
         '$mesh ib$ibuffer @$firstIndex',
       _ => d.label,
     };
+    // A draw matches the exe's draw of its batch; one whose mesh shares its
+    // vertex data with the one the capture names matches by its index range
+    // and shaders when that is unique.
+    String loose(S2DrawPlan d) => switch (d.geometry) {
+      S2MeshGeometry(:final firstIndex, :final indexCount) =>
+        '$firstIndex+$indexCount ${d.vertex}/${d.pixel}',
+      _ => d.label,
+    };
     final exeAt = <String, int>{};
     for (final (k, d) in b.indexed) {
       exeAt.putIfAbsent(key(d), () => k);
     }
-    final oursKeys = {for (final d in a) key(d)};
-    final pairs = <(S2DrawPlan, S2DrawPlan)>[];
+    final match = <S2DrawPlan, int>{};
     for (final d in a) {
-      final k = exeAt[key(d)];
-      if (k == null) {
+      if (exeAt[key(d)] case final k?) match[d] = k;
+    }
+    final taken = {...match.values};
+    final looseAt = <String, List<int>>{};
+    for (final (k, d) in b.indexed) {
+      if (!taken.contains(k)) (looseAt[loose(d)] ??= []).add(k);
+    }
+    for (final d in a) {
+      if (match.containsKey(d)) continue;
+      final c = looseAt[loose(d)];
+      if (c != null && c.length == 1) match[d] = c.first;
+    }
+    final matchedExe = {...match.values};
+    for (final d in a) {
+      if (!match.containsKey(d)) {
         _check('draw ${d.label} (${key(d)})', 'drawn', 'not drawn');
-      } else {
-        pairs.add((d, b[k]));
       }
     }
-    for (final d in b) {
-      if (!oursKeys.contains(key(d))) {
+    for (final (k, d) in b.indexed) {
+      if (!matchedExe.contains(k)) {
         _check('draw ${d.label} (${key(d)})', 'not drawn', 'drawn');
       }
     }
-    final order = [for (final (_, e) in pairs) exeAt[key(e)]!];
+    final pairs = [
+      for (final d in a)
+        if (match[d] case final k?) (d, b[k]),
+    ];
+    final order = [for (final d in a) ?match[d]];
     final sorted = [...order]..sort();
     var inPlace = 0;
     for (var k = 0; k < order.length; k++) {
