@@ -20,6 +20,10 @@ class Season2State {
 
   /// The engine's free-walk flag (SetFreewalkEnabled).
   bool freewalk = false;
+
+  /// ScenePreload callbacks due at the end of this frame; empty between
+  /// frames, so snapshots never hold one.
+  final preloadCallbacks = <LuaFunction>[];
 }
 
 void bindSeason2Scenes(LuaContext ctx) {

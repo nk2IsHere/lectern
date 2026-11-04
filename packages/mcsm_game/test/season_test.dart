@@ -11,14 +11,18 @@ void main() {
     expect(() => GameSeason.byName('s9'), throwsArgumentError);
   });
 
-  test('S2 has its Lua profile and refuses what is not traced yet', () {
+  test('S2 has its Lua profile and new game, and refuses what is not traced '
+      'yet', () {
     final s2 = GameSeason.byName('s2');
     expect(
       s2.need(s2.luaProfile, 'the Lua exe profile'),
       LuaProfile.minecraft2,
     );
+    expect(s2.firstEpisodeSet, 'Minecraft201');
+    expect(s2.newGameSave, 39);
+    expect(GameSeason.s1.newGameSave, isNull);
     expect(
-      () => s2.need(s2.firstEpisodeSet, 'the first episode set'),
+      () => s2.need(s2.beginEpisodePrefix, 'the "Begin Episode" event name'),
       throwsUnsupportedError,
     );
   });

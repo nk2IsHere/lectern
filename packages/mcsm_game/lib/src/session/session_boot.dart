@@ -82,6 +82,8 @@ extension GameSessionBoot on GameSession {
     required bool loaded,
   }) {
     if (!_closed) _shutdown();
+    // Callbacks of the old state's preloads go with it.
+    season2.preloadCallbacks.clear();
     lua = _newLua();
     _closed = false;
     lua.vm.globals
@@ -313,8 +315,7 @@ extension GameSessionBoot on GameSession {
   /// episodes' choices: `random` (the menu's Generated Choices ID), `A` or
   /// `B` (generatedLog10<n>A/B.estore), or `save` (the slot's own log).
   /// Returns what the game will read: `A`, `B`, `save`, or null for Ep101.
-  /// S2's menu steps are [_menuStartEpisodeS2]'s; there [choices] names the
-  /// previous season's outcome save.
+  /// S2's steps are [_menuStartEpisodeS2]'s.
   String? bootEpisode(String episodeSet, {String choices = 'random'}) {
     initEngine();
     _seedMenuState(episodeSet);

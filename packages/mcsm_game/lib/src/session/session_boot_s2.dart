@@ -7,19 +7,14 @@ part of 'session.dart';
 extension GameSessionBootS2 on GameSession {
   /// The menu's steps between Play and the episode's reset, in a system
   /// script state as the menu's: the save file creator's Start Now (its
-  /// button, the character select's `Menu_CharacterSelect_Complete` with
-  /// the season's Player Choice, `Menu_SaveFileCreator_StartNow`), then
-  /// Episode Select's `Start <n>` (`Menu_Episodes_LogCommand`,
-  /// `Menu_Episodes_Start`'s SetEpisode, `Menu_StartEpisode`'s EventLog_Start
-  /// and "Begin Episode", `Menu_LoadEpisode`'s EventLog_Save). The menus' UI
-  /// steps (chores, scene hides, waits) are left out.
+  /// button, `Menu_CharacterSelect_Complete` with the season's Player
+  /// Choice, `Menu_SaveFileCreator_StartNow`), then Episode Select's
+  /// `Start <n>` (its log command, SetEpisode, EventLog_Start, "Begin
+  /// Episode", EventLog_Save). The menus' UI steps are left out.
   ///
-  /// [choices] picks the previous season's outcome: a number `<nn>` copies
-  /// `exampleGameSave<nn>.estore` as the creator's questions end in it
-  /// (`Menu_SaveFileCreator_WriteAvailableSaveFileFromPropFile`, then
-  /// "Save File Creator Success" Customize; the questions' own events are
-  /// left out), anything else is Start Now's save. Returns the save's
-  /// number.
+  /// [choices] `<nn>` copies `exampleGameSave<nn>.estore` as the creator's
+  /// questions end in it (their own events left out); anything else is
+  /// Start Now's save. Returns `startnow` or the number, for a replay.
   String _menuStartEpisodeS2(String episodeSet, String choices) {
     final n = episodeNumber(episodeSet);
     final startNow = season.need(season.newGameSave, 'the new game save');
@@ -32,6 +27,10 @@ extension GameSessionBootS2 on GameSession {
       require("SaveLoad.lua")
       require("PlayerChoice.lua")
       require("SaveFileImporter.lua")
+      -- The Menu project's scripts load Subtitle.lua outside an episode,
+      -- which makes the subtitle size a local pref.
+      require("Subtitle.lua")
+      Subtitle_SetDefaultValue()
       local n, save, number = $n, "$save", $number
       CreateEventLogEvent("Save File Creator Button Executed", "label_startNow", true)
       PlayerChoice_Set(${season.newGamePlayerChoice.toInt()})
@@ -53,6 +52,6 @@ extension GameSessionBootS2 on GameSession {
       EventLog_Save()
     ''');
     log('episode start: $episodeSet, previous season from $save');
-    return '$number';
+    return picked == null ? 'startnow' : '$number';
   }
 }

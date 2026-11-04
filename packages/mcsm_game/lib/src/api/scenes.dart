@@ -35,7 +35,14 @@ void bindSceneApi(LuaContext ctx) {
   // (`Scene - Dialog` / `Scene - Dialog Node`) go to the preloader.
   b('ScenePreload', (L) {
     final name = str(L, 1);
+    // S2's Preload_Scene passes a callback for the preload's end, which
+    // the reference makes the end of the call's frame (s2/bindings.md
+    // "Scene swaps").
+    final done = L.arg(5);
     L.setTop(0);
+    if (done is LuaFunction && s.runtime.engine.minecraft2) {
+      s.season2.preloadCallbacks.add(done);
+    }
     if (name == null) return 0;
     final scene = s.scenes.scene(name);
     if (scene == null) return 0;

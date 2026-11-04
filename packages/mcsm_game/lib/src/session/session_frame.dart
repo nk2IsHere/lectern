@@ -205,6 +205,12 @@ extension GameSessionFrame on GameSession {
     if (render.delayTime > 0) {
       render.delayTime = render.delayTime > dt ? render.delayTime - dt : 0;
     }
+    // S2's scene preloads end here, the frame they were asked in (the
+    // reference's ruling: the exe's end follows its load speed).
+    final preloaded = season2.preloadCallbacks;
+    while (preloaded.isNotEmpty && !_closed) {
+      lua.sm.pcallMain(preloaded.removeAt(0), const []);
+    }
     phase = '';
   }
 

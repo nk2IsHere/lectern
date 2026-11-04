@@ -5,7 +5,8 @@ import '../session/session.dart';
 /// Boots [g] as a run's start says (spec R2–R3): `continue` (the store's
 /// latest checkpoint, or its `save`), `episode` (a new game; `choices`
 /// for a later episode, replaced by the set the game read), `debug` (a
-/// shipped debug menu button: `script`, `command`) or the slice seed.
+/// shipped debug menu button: `script`, `command`) or the slice seed;
+/// then its `lua`, if any, on the main state.
 void bootStart(GameSession g, Map<String, Object?> start) {
   final set = g.bootEpisodeSet;
   switch (start['kind']) {
@@ -32,4 +33,7 @@ void bootStart(GameSession g, Map<String, Object?> start) {
     default:
       g.boot();
   }
+  // A verification run's setup on the main state after the boot (the
+  // oracle comparisons' fixed idles, tool/debug_run.dart).
+  if (start['lua'] case final String code) g.runMain(code);
 }
