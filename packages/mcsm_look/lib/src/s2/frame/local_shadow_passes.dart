@@ -92,9 +92,9 @@ void s2AddLocalShadows(S2Frame f) {
 /// passes 4, 9, 10: one pedestal object each] [INF]
 List<S2MeshDraw> s2LocalCasters(S2Frame f, S2EnvLight l) => [
   for (final d in s2MeshDraws(f))
-    if (d.agent.keys('Render EnvLight Shadow Cast Enable') != false &&
-        (1 << d.group) & l.groups != 0 &&
-        _reaches(d, l.position, l.radius))
+    if ((1 << d.group) & l.groups != 0 &&
+        _reaches(d, l.position, l.radius) &&
+        d.castsEnvShadow)
       d,
 ];
 

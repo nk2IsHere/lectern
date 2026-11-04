@@ -84,6 +84,11 @@ class S2MeshDraw {
   /// lighting.md "Light groups").
   late final int group = s2Enum(agent.keys, 'Render EnvLight Group', 0);
 
+  /// Whether the agent casts env-light shadows (`Render EnvLight Shadow
+  /// Cast Enable` not off), read once for every light that asks.
+  late final bool castsEnvShadow =
+      agent.keys('Render EnvLight Shadow Cast Enable') != false;
+
   /// The agent's cinematic light rig, when `Render CinLight Rig` names one
   /// that is in the scene (set by [_collect]).
   S2CinRig? cinRig;
