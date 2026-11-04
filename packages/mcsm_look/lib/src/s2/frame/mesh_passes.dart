@@ -19,11 +19,11 @@ List<double> _cameraPlanes(S2Frame f) =>
 
 final _planes = Expando<List<double>>('s2 camera planes');
 
-/// The opaque batches in the camera's view, in the exe's draw order.
-List<S2MeshDraw> _opaque(S2Frame f) => s2SortOpaque(f, [
+/// The opaque batches in the camera's view.
+List<S2MeshDraw> _opaque(S2Frame f) => [
   for (final d in s2MeshDraws(f))
     if (!d.translucent && s2MeshDrawInView(d, _cameraPlanes(f))) d,
-]);
+];
 
 /// The G-buffer pass (SceneGBuffer, material pass type 5): the opaque
 /// batches' normals and motion into the G-buffer and their depth, cleared
@@ -37,7 +37,7 @@ void s2AddGBuffer(S2Frame f) {
     ],
     depth: const S2Attachment(S2Targets.depth, clearDepth: 0, clearStencil: 0),
   );
-  for (final d in _opaque(f)) {
+  for (final d in s2SortOpaque(f, _opaque(f))) {
     final draw = s2MeshDrawPlan(
       f,
       d,
@@ -61,7 +61,9 @@ void s2AddMainPass(S2Frame f) {
     for (final d in s2MeshDraws(f))
       if (d.translucent && s2MeshDrawInView(d, _cameraPlanes(f))) d,
   ]);
-  for (final d in [...s2SortMain(f, _opaque(f)), ...translucent]) {
+  String program(S2MeshDraw d) =>
+      s2DrawProgram(f, d, passType: 0)?.program?.passes.first.pixel ?? '';
+  for (final d in [...s2SortMain(f, _opaque(f), program), ...translucent]) {
     final draw = s2MeshDrawPlan(f, d, passType: 0);
     if (draw != null) pass.draws.add(draw);
   }
