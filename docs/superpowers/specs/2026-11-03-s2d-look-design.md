@@ -142,13 +142,13 @@ L2 to L6 are one piece of work, built in this order and checked as below.
 ### State (the treasure room)
 
 - The whole frame draws in the player from the replica: the plan check against the A2 capture stands at 3,313 same and 594 differing members (the camera's last bits, the scene clock, stale exe bytes, session state), against the first-choice capture at 4,334 and 1,103.
-- Set A1, recaptured on the oracle with the idle phases pinned (`research/2026-11-04/s2r/oracle/acc_pins.txt`): 87 of 90 frames at s = 1.000 ± 0.005 with the fast form; the three others are the choice's appearance (f1020) and two frames where ours plays the next shot (f1680, f1770: the oracle harness ran the dialog waits on the wall clock until main's fixed-step counter).
-- Real time on the reference Mac at the oracle's preset: the frame build takes about 5 ms of CPU, recording about 4 ms, the GPU about 6 ms; 76 frames a second are built and none skipped.
-- The treasure room's slice: 3,465 shaders (3,651 before the program cut), bundles 63 MB for Metal and 102 MB for Vulkan (78 and 128 MB before the cut and the fast form), `programs.json` about 9 MB.
+- Set A1, recaptured on the oracle with the idle phases pinned (`research/2026-11-04/s2r/oracle/acc_pins.txt`): 87 of 90 frames at s = 1.000 ± 0.005 on the current slice (fast form, program cut); the three others are the choice's appearance (f1020) and two frames where ours plays the next shot (f1680, f1770: the harness then ran the dialog waits on the wall clock; main's harness steps the counter and turns subtitles on, and A1 is to be recaptured with it).
+- Real time on the reference Mac at the oracle's preset (release player, measure lock, a loaded machine): the frame build takes about 7 ms of CPU at p50 (10 at p95) and command recording about 5 ms; the GPU is busy about 6 ms a frame (Metal System Trace) and almost no frame is skipped; the frame gap is 15.8 ms at p50 and 22.5 ms at p95, with 7 % of frames over 20 ms: the UI thread, not the GPU, is what is left.
+- The treasure room's slice: 3,465 shaders (3,651 before the program cut), bundles 63 MB for Metal and 102 MB for Vulkan (78 and 128 MB before the cut and the fast form), `programs.json` 11 MB.
 
 ### Next steps
 
-1. Live slice: reslice the treasure room with the current slicer (`mcsm slice … --views`, `tools/toolchain/env.sh` sourced so impellerc is found).
+1. Live slice: reslice the treasure room with the current slicer (`mcsm slice … --views`, `tools/toolchain/env.sh` sourced so impellerc is found); then recapture A1 and the first-choice frame with main's S2 harness (deployed) and the idle pins, and rerun the acceptance.
 2. The face's program (`mem_7578`, CRC d7ce24312bea55a8): the exe draws Jesse's head and eyes with a material of that CRC, which no copy of his meshes holds; the install's other holders are the Ep203 ghast's and Ep201's elder guardian's meshes. Find with the oracle which material the exe binds there, then make the slicer reach it.
 3. The armour stands' `Sampler_sMaterialInput3` (mem_3798) is unbound at some views: the material's fourth input is not resolved.
 4. Motion blur against a capture (the oracle's frame at cs_Enter_1 1.0 s is dumped in `data/evidence/s2r/oracle/mb`, not yet compared), Bokeh where a camera uses it, the HBAO 1× and 2× paths.
