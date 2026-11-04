@@ -31,15 +31,80 @@ In order, at cs_Enter_1 = 1.0 s (frame 695) and at the first choice (frame 3969)
 7. `CS_LightDepthParameters`, `CS_LightClustering` (the light grid for the clustered local lights).
 8. The main pass: `Mesh` programs into the R11G11B10 scene colour and the glow target with the scene depth (opaque, then the alpha-blended materials such as the glowing armour stand).
 9. Glow: `FX_GlowPrepare` (640 × 360), `FX_GaussianBlur` horizontal and vertical at three or four sizes, `FX_Glow` composited into the scene colour.
-10. `FX_MotionBlur`, `FX_NewDepthOfFieldPrepareAndMerge` (or the prepare and half passes), `FX_DepthOfFieldBlurH1x`/`V1x`.
+10. `FX_MotionBlur` (when the camera's motion blur is on), `FX_NewDepthOfFieldPrepareAndMerge` (or the prepare and half passes), `FX_DepthOfFieldBlurH1x`/`V1x`.
 11. `FX_PostColor` into R8G8B8A8 (tone mapping and colour; the Mesh passes have already multiplied by BufferCamera's sExposure).
 12. SMAA: `FX_SMAA_EdgeDetect`, `FX_SMAA_BlendWeight`, `FX_SMAA_Final`.
 13. A second `CS_LightClustering`, then `SceneSimple` draws over the frame (debug and simple primitives, nothing visible here).
 14. `FX_FinalResolve` into the back buffer, then the swap chain's blit.
 
-- No Bokeh pass runs in these frames, although the prefs' Bokeh quality is 3: Bokeh needs a camera with its depth of field set up for it. [INF]
+- No Bokeh pass runs in these frames, although the prefs' Bokeh quality is 3: Bokeh needs the camera's "Use Bokeh" (see Which post passes run).
 - The oracle's prefs: Render Quality 9, Texture Quality 0, HBAO Platform Preset 5, HBAO Deinterleaving Type 0, DOF Quality 2, Bokeh Quality 3, Bokeh Occlusion Type 3, Glow Quality 0, FX anti-aliasing on.
 - The frame at 3.533 s is byte-identical across two cold launches with the pinned seed, one with Ellie's banner hidden and one without (the banners are out of view there); the frame at 3.567 s across three.
+
+## Frame constant buffers [EXE2 0x14045c440] [LOCAL s2_scene_check.dart] [ORACLE2 ep201 Treasure Room Intro, cs_Enter_1 3.533 s]
+
+- Every block is laid out by the exe's member table (S2ShaderIndex.members); scalars no fill writes keep the previous frame's bytes, which no shader reads (the vec4 lanes past a vec3, the tail past the parameter's size, sDofStrength).
+- Which non-material blocks the treasure-room frame binds, by pass of the list above: BufferScene once (SceneGBuffer, the shadow maps, the main pass, FX_FinalResolve); BufferHBAO per HBAO draw (43); BufferShadow for the four local moment blurs and CS_ShadowCascades_Auto; BufferSimple for every moment blur; BufferPost twice, one per view (640 × 360: FX_GlowPrepare and the depth-of-field blurs; 1280 × 720: FX_NewDepthOfFieldPrepareAndMerge and FX_PostColor). No pass binds BufferGaussian: FX_GaussianBlur reads only BufferCamera.
+- Post and compute passes bind BufferCamera filled for their target: only sBackbufferParams (1/w, 1/h, 1/w, −1/h), sRelativePresentationScale (w/1280, h/720), sViewportInt (w, h, 0, 0) and sSharpDetailFilter (152.6575 · 1280/w here) change. Targets: glow 640 × 360, then the Gaussian pairs at 320 × 180, 160 × 90, 80 × 45; FX_Glow and the 3D passes 1280 × 720; the depth reduction 1280 × 720, 80 × 45, 5 × 3; light clustering 40 × 23 (32-pixel tiles).
+- The scene time (sMaterialSceneTime) is the scene's own clock: each frame adds the frame step times the scene's time scale while the scene is active, wrapping at 21600 s [EXE2 0x1400c0440]. In the A2 frame it reads 3.6666665, one 1/30 s step behind the runtime clock at the same chore time.
+
+## Colours [EXE2 0x140325940, 0x1401738a0]
+
+- Linear lighting is always on on PC, so scene and camera colours reach the buffers as `powf(c, 2.2f)` per channel (UCRT powf), alpha unchanged: fog colour, colour plane, shadow colour, vignette tint, radial blur tint.
+
+## Render settings [EXE2 0x14000e1d0–0x14000eeaa, 0x140173a70–0x140173d90]
+
+- Static "Render - …" settings with their defaults, overridden by the prefs file where it names them: DOF Quality 2; Bokeh Quality 3; Bokeh Occlusion Type 3; Glow Quality 0; HBAO Platform Preset 5; HBAO Deinterleaving Type 2; HBAO Blur Quality 2; HBAO Quality 3; HBAO Resolution 1; HBAO Normals Type 0; HBAO Blur Downsampled 0; HBAO Intensity Scale 1.0; DOF Near Gauss Width LQ/MQ/HQ 0.1/0.05/0.025; DOF Far Gauss Width LQ/MQ 0.1/0.05 and "DOF Near Gauss Far HQ" 0.025 (the far HQ width); Max New DoF Blur Radius Low/Medium/High 24/32/48; New DoF Blur Clamp Rescale 1; Use MRT DOF 0; Use Unrolled DOF 0; Level Black Point 0, White Point 1, Intensity 1.
+- The glow-quality query the post chain asks always answers 0 on PC (the old glow: FX_GlowPrepare, FX_GaussianBlur pairs, FX_Glow), whatever the setting.
+
+## BufferScene [EXE2 0x1407bf8e0, 0x140472870, 0x1401306e3]
+
+- The view gathers: fog (only when "Fog Enabled": colour rgb, alpha = "Fog Alpha" · colour alpha, near and far plane; zeros otherwise), the colour plane (when the scene's "FX Color Enabled" or the active camera's override is on, the camera's tint and opacity winning), "Shadow Color", the six LightEnv/LightCin shadow biases and bleed reductions, the moment atlas side (1024), the HDR flag (HDR targets and the scene's "After Effects Enabled"), the four NPR line keys, the global levels settings and the scene time.
+- The fill: sColorPlaneColor, sFogColor as gathered; sShadowColor rgb; sBrushMipBias −1; sFogParams (near, 1/(far − near), the span floored at 1e-6, so 1e6 with fog off); sShadowLightBleedReduction and sShadowCinLightBleedReduction; sShadowMomentDepthBias and sShadowCinMomentDepthBias the moment and depth biases times 0.001; sShadowAtlasResolution and its reciprocal; sHDRRange 6 or 1; sGlobalLevelScalar 1/(white − black), Adder −black·scalar, Intensity 1/max(intensity, 0.01); sNPRLineAlphaFalloff, AlphaBias, Falloff, Bias; sMaterialSceneTime.
+- sLineSamplingOffsets: sixteen fixed taps (the exe's constants 0x140d28590, …580, …570, …5a0 in that order). sTetrahedralMatrices: three columns (x, y, w) of four tetrahedral projections the exe builds once at start from fixed cameras (yaw 0, π, −π/2, π/2 at pitch ±0.4777); the port carries their bits [EXE2 0x14052bc90].
+- Bit for bit on the A2 frame given its scene time.
+
+## BufferPost [EXE2 0x1404716a0, 0x140525850, 0x140185b40, 0x140173b60]
+
+- The view builds post parameters from its defaults, then the scene's levels (white, black, intensity: copied whether or not "FX Levels Enabled" is on), tonemap keys, per-channel tonemap keys, bloom threshold and intensity, the camera's radial blur and motion blur keys, the camera's far plane and focal scale 1/(2·tan(fov·scale·π/360)), the target size, "FX Force Linear Depth Offset", and the depth-of-field block below; vignette tint, falloff, centre, corners last. The fill runs once per view.
+- Scene key handlers clamp as they store: tonemap intensity ≤ 0 stores 0; white point ≥ 1e-6; black point ≥ 0; pivots, strengths and far keys below 0 are ignored; signs store "value < 0"; per-channel keys ≥ 0. Camera handlers: radial in and out radius in [0, 1] (in below out), intensity and tint intensity in [0, 2], scale ≥ 0.
+- Depth of field, when the camera's "Depth Of Field Enabled" (its unnamed near, far, near falloff, far falloff, near max, far max keys, see Camera keys) or else the scene's "FX DOF Enabled" ("FX DOF Near" …) is on and the DOF quality is not 0: falloffs ≥ 0.01, maxes in [0.01, 1], far ≤ 0 takes the camera's far plane; the resolution fraction 0.25/0.5/0.75 for quality 1/2/3 and the quality's Gauss widths; the blur pixel scale max(width, height)·fraction of the back buffer; with the camera's "Use High Quality DOF" the far blur radius min(farMax, 0.5)·2·scale·farWidth and the near one nearMax·nearWidth·0.5·scale, each then clamped by the blur radius setting (rescale on: max·clamp(r/48, 0, 1), with max 24/32 for quality 1/2 and a plain [0, 48] clamp at 3). The camera's bokeh brightness, blur, min and max size keys replace the defaults (0.25, 0.25, 0.005, 0.025); the brightness delta (0.075), falloff and domain stay at their defaults. "FX DOF Vignette Max" and "FX DOF FOV Adjust Enabled" are read only here. "FX DOF Auto Focus Enabled" queries the scene's focus (not ported).
+- The fill: the FXAA reciprocals (−0.5, 0.5, −2, 2, 8, −4 over the target size), (1, −1, 0.25, −0.25); sTonemapParams (with intensity > 0.01: (t + white)/(white − black), …, 0, t with t = 1/intensity; else −t·black three times and t = 1/(white − black)); the toe, shoulder-minus-toe and cutoff of the near and far filmic curves and of each channel (transposed: lane c is channel c); the RGB white points repeat the scalar white points; levels as in BufferScene but from the scene keys; depth of field near and far plane over the far clip, ramps far/falloff (divided by the focal scale under FOV adjust), the sharp and blurry plane z values, scales and radii; sVignetteStart = centre, Range = max(corners − centre, 0); sRadialBlurInvDeltaRadius 1/max(out − in, 1e-6); sMotionBlurIntensity clamp(intensity/max(step·60, 1e-6), 0, 1); sScreenSpaceDepthScale 1, Offset 0.
+- Bit for bit on both A2 views.
+
+## Tonemap curves [EXE2 0x140912420, 0x1409126c0]
+
+- From black b ≥ 0, pivot p ≥ b + 0.001, white w ≥ p + 0.001, toe strength t = clamp(1 − toe, 0, 0.99), shoulder s = clamp(shoulder, 0, 0.99): with a positive sign k = (p − b)(1 − t)/((w − p)(1 − s) + (p − b)(1 − t)), toe ((1 − t)k, kb(t − 1), −t, p − (1 − t)b), shoulder (ks + 1 − k, kw(1 − s) + (k − 1)p − kp, s, (1 − s)w − p); with a negative sign k = (p − b)(1 − s)/((w − p)(1 − t) + (p − b)(1 − s)), toe (k, −kb, t, (1 − t)p − b), shoulder ((1 − k)(1 − s) − ks, kw − kp(1 − s) − (1 − k)p(1 − s), −s, w − (1 − s)p); the cutoff is p. Every step is one float32 operation in this order.
+
+## Camera keys [EXE2 0x1401923d0, 0x140195680]
+
+- Keys the game ships without names, by symbol: 07a3cf79cb7694b3 depth-of-field near, 6f816a37d1b2736e far, 0a4fdb1eac5c5993 near falloff, b616d291fd67899c far falloff, f13008a477ae9814 near max, e80f2151b587e5a1 far max, a78605bf8a5bb6d9 near clip, 68af6db96e0722fb far clip (matched by value to the cs_Enter_1 camera's animated keys).
+- The vertical field of view the HBAO setup uses is fov·scale·0.0130899 rad (π/240: the S2 "Field of View" is a 4:3 horizontal angle); the aspect is "Aspect Ratio" or, when not positive, the game's.
+
+## HBAO [EXE2 0x1404743e0, 0x140476770, 0x1408f8d00]
+
+- Presets: 3 turns HBAO off; 1–2 quality 2, no deinterleaving, half resolution, blur 2, downsampled blur; 4 quality 1, 2 × 2 layers, quarter resolution, per-pixel normals, blur 2, downsampled; 5 quality 2, 4 × 4 layers, half resolution, blur 2; 6 quality 3, 4 × 4, half, blur 3; 7 quality 4, 4 × 4, full, blur 3; other values use the separate settings. The treasure room (preset 5) runs the 4 × 4 path although its prefs say deinterleaving 0.
+- Setup (all passes): every member starts at −1; sUVToView (2/P00, −2/P11, −1/P00, 1/P11) from tan(fovY/2) and the target's aspect; full and layer texel sizes; target scale; sRadius = (h/(2·tan))·(R/2)/layers, sNegInvRadius2 −1/R², sMaxRadiusPixels width·percent/layers, sAngleBias, sAOmultiplier 2/(1 − bias), sIntensity scale·intensity, sNoiseTexSize 4, sBlurSharpness, sAlbedoMultiplier 1, sLuminanceInfluence "HBAO Luminance Scale", sMaxDistance, sDistanceFalloff, sHBAODepthRange far − near, sProjectionParams (1, near, far, 1/far), the AO and blur screen params (w, h, 1 + 1/w, 1 + 1/h) at the resolution divisor and blur downsampling.
+- Per pass: the depth and normal deinterleaves i = 0–3 set the offsets (2(i&1), i&~1) and its +x, +y neighbours; the exe's upload copies Offset01 into Offset11 too. Each of the 16 layer passes sets sJitter (cos a, sin a, r₂, 0), a = r₁·2π/directions (3, 4, 6, 8, 8 by quality) from a fixed table of 16 pairs. The 16 atlas draws set sLayerOffset ((i&1) + ((i>>1)&2), ((i>>2)&~1) + ((i>>1)&1)) times the layer size. Reinterleave and both blurs keep the last state.
+- All 43 of the A2 frame's blocks match bit for bit. The 1× and 2× paths are not ported.
+
+## BufferSimple [EXE2 0x14052dc50, 0x1407d8ab0]
+
+- The fill copies colour, clip plane, texture matrices, text smoothness, index, copy offset and size, and writes sPrimitiveParams (1/cos(π/sides), sin a, cos a, parameter) with a = clamp(angle/2, 0, 1.5707961); no sides give UCRT's negative NaN.
+- The key light's moment blurs bind, per cascade c, texture matrix (1, 0, 0, 1), colour (0, 0, 0, 1), copy offset (c·1024, 0), index c, no sides. The local lights' moment blurs bind the renderer's shared block (colour (0, 0, 0, 1), zeros), not written by their pass.
+
+## Matrices [EXE2 0x140328e60, 0x140329c40]
+
+- The exe's 4×4 inverse and product are straight-line SSE code; the port is generated from it (research/2026-11-04/s2r/sse_to_dart.py) and the inverse of the A2 camera's view matrix equals its sInvViewMatrix bit for bit.
+
+## Which post passes run [EXE2 0x140130ea0, 0x140183cc0, 0x140184490, 0x1401338c0]
+
+- Glow (FX_GlowPrepare at half size, FX_GaussianBlur pairs at ¼, ⅛, 1/16, FX_Glow): whenever the device's feature mask has its glow bit, so every frame on PC; bloom is passed in when "FX Bloom Intensity" > 0.
+- FX_PostColor features: POST_TONEMAP with "FX Tonemap Enabled", then POST_TONEMAP_FILMIC for type 2 (plus the DOF variant with "FX Tonemap DOF Enabled") or the intensity curve when intensity > 0.01; the RGB tonemap with "FX Tonemap RGB Enabled" (and its DOF flag); levels when "FX Levels Enabled" and the levels are not (0, 1, 1); radial blur with the camera's "FX Radial Blur Enabled"; POST_VIGNETTE_TINT with "FX Vignette Tint Enabled"; the new depth of field and its quality below.
+- Depth of field: on when the camera's "Depth Of Field Enabled" (or else the scene's "FX DOF Enabled") with near max + far max > 1e-6, and the DOF quality is not 0; the old DOF path is never taken on PC. Passes: FX_NewDepthOfFieldPrepareAndMerge (full size), a half-size copy, then FX_DepthOfFieldBlurH1x and V1x writing near and far targets together (the MRT path) at the quality's fraction (half size at 2). PostColor gains POST_NEW_DEPTH_OF_FIELD and the quality's flag.
+- Bokeh: after the depth of field when the camera's "Use Bokeh" is set (and the Bokeh quality allows); off in the treasure room.
+- Motion blur (FX_MotionBlur): with the camera's motion blur on and not delayed ("FX Delay Motion Blur"), suppressed when the camera moved or turned more than its thresholds since the last frame (where those thresholds are enabled); off in the treasure room.
+- SMAA: edge detect, blend weight and final at full size with anti-aliasing on.
 
 ## What S1's frame shares [LOCAL docs/formats/telltale/visual]
 
