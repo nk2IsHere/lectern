@@ -11,6 +11,7 @@ import 's2_assets.dart';
 import 's2_gpu_state.dart';
 
 part 's2_runner_compute.dart';
+part 's2_runner_srgb.dart';
 part 's2_runner_resources.dart';
 
 /// The slice's empty pixel shader, for depth-only draws (Direct3D's draws
@@ -37,6 +38,8 @@ class S2FrameRunner {
   final _pipelines = <String, gpu.RenderPipeline>{};
   final _constants = <String, gpu.Texture>{};
   final _views = <String, gpu.Texture>{};
+  final _srgbTwins = <String, gpu.Texture>{};
+  gpu.DeviceBuffer? _srgbStaging;
   gpu.HostBuffer? _host;
 
   /// Every shader id [plan] uses.
@@ -232,10 +235,11 @@ class S2FrameRunner {
   }
 
   void _render(gpu.CommandBuffer cb, S2RenderPassPlan r, gpu.HostBuffer host) {
+    _srgbBefore(cb, r);
     final colors = [
       for (final c in r.colors)
         gpu.ColorAttachment(
-          texture: targets[c.target]!,
+          texture: _colorTexture(c),
           mipLevel: c.mip,
           slice: c.layer,
           loadAction: c.clear != null
@@ -281,6 +285,7 @@ class S2FrameRunner {
       }
       _draw(pass, draw, host);
     }
+    _srgbAfter(cb, r);
   }
 
   void _draw(gpu.RenderPass pass, S2DrawPlan d, gpu.HostBuffer host) {

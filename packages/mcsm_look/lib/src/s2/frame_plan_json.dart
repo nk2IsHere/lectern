@@ -42,6 +42,7 @@ Map<String, Object?> planToJson(
             'mips': t.mips,
             'layer': t.layer,
             'layers': t.layers,
+            if (t.srgb) 'srgb': true,
           },
           S2BufferTexture(:final bytes, :final format) => {
             'buffer': putBlob(bytes),
@@ -91,6 +92,7 @@ Map<String, Object?> planToJson(
     'clear': a.clear,
     'clearDepth': a.clearDepth,
     'clearStencil': a.clearStencil,
+    if (a.srgb) 'srgb': true,
   };
   return {
     'format': 'mcsm.s2frame/1',
@@ -234,6 +236,7 @@ S2FramePlan planFromJson(
               mips: value['mips'] as int,
               layer: value['layer'] as int,
               layers: value['layers'] as int,
+              srgb: value['srgb'] == true,
             ),
             {'buffer': final String b} => S2BufferTexture(
               blob(b),
@@ -295,6 +298,7 @@ S2FramePlan planFromJson(
     clear: a['clear'] == null ? null : nums(a['clear']),
     clearDepth: (a['clearDepth'] as num?)?.toDouble(),
     clearStencil: a['clearStencil'] as int?,
+    srgb: a['srgb'] == true,
   );
   final targets = {
     for (final MapEntry(:key, :value) in (j['targets'] as Map).entries)

@@ -79,11 +79,21 @@ class S2PlanDiff {
     // depends on the draw order, which is checked apart.
     S2RenderPassPlan(:final draws)
         when draws.isNotEmpty && draws[0].geometry is S2MeshGeometry =>
-      'm${[for (final a in [...p.colors, ?p.depth]) _formats[a.target]].join(',')}',
+      'm${[
+        for (final a in [...p.colors, ?p.depth]) _formats[a.target],
+      ].join(',')}',
     S2RenderPassPlan(:final draws) =>
-      draws.isEmpty ? 'r' : 'r${draws[0].vertex}/${draws[0].pixel}',
-    S2DispatchPlan(:final shader) => 'c$shader',
+      draws.isEmpty
+          ? 'r'
+          : 'r${_same(draws[0].vertex)}/${_same(draws[0].pixel)}',
+    S2DispatchPlan(:final shader) => 'c${_same(shader)}',
   };
+
+  /// A shader by its DXBC checksum: byte-identical shaders at other pack
+  /// indices are one module to DXVK, so a capture names one for all.
+  String? _same(String? id) => id == null
+      ? null
+      : (index.shaders[id]?.json['checksum'] as String? ?? id);
 
   /// Target formats of both plans by name, for [_key].
   final _formats = <String, String>{};
@@ -293,7 +303,11 @@ class S2PlanDiff {
 
   void _draw(S2FramePlan ours, S2FramePlan exe, S2DrawPlan a, S2DrawPlan b) {
     final at = '${a.label}~${b.label}';
-    _check('$at shaders', '${a.vertex}/${a.pixel}', '${b.vertex}/${b.pixel}');
+    _check(
+      '$at shaders',
+      '${_same(a.vertex)}/${_same(a.pixel)}',
+      '${_same(b.vertex)}/${_same(b.pixel)}',
+    );
     _check('$at viewport', a.viewport, b.viewport);
     _check('$at stencil', a.stencilRef, b.stencilRef);
     _check('$at state', _state(a.state), _state(b.state));
@@ -374,9 +388,10 @@ class S2PlanDiff {
     }
     // The capture records a sampler only where the draw changed it, so a
     // sampler it lacks is not compared.
-    for (final s in {...a.samplers.keys, ...b.samplers.keys}.where(
-      b.samplers.containsKey,
-    )) {
+    for (final s in {
+      ...a.samplers.keys,
+      ...b.samplers.keys,
+    }.where(b.samplers.containsKey)) {
       _check(
         '$at sampler $s',
         _sampler(a.samplers[s]),

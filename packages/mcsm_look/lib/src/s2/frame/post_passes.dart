@@ -136,7 +136,12 @@ void s2AddPost(S2Frame f) {
       'FX_PostColor',
       choice.postColorFeatures(f.source.sceneKeys, cam.keys),
     ),
-    colors: [S2PostDraws.cleared(graded)],
+    // Written through an sRGB view: SMAA's final pass and FinalResolve
+    // read the result through sRGB views and the capture's texels are
+    // encoded, while the edge pass reads them as stored. [ORACLE2 A2
+    // capture: R8G8B8A8_SRGB views of these targets in passes 81 and 85,
+    // UNORM in 79; FinalResolve's output equals its input texel for texel]
+    colors: [S2PostDraws.cleared(graded, srgb: true)],
     depth: sceneDepth,
     blocks: {'BufferCamera': camFull, 'BufferPost': postFull},
     textures: {...dofTextures, 'Sampler_sPostInput0': S2PostDraws.tex(colour)},
@@ -185,7 +190,11 @@ void _depthOfField(
     'dofHalf',
     d.program('FX_NewDepthOfFieldPrepareHalf'),
     colors: [S2PostDraws.cleared(half)],
-    textures: {'Sampler_sPostInput0': S2PostDraws.tex(full)},
+    // Its pixel shader is byte-identical to FX_HBAO_Atlas's, which the
+    // capture names (DXVK keeps one module per hash), but its binding
+    // table reads parameter 70, NewDepthOfField. [ORACLE2 ep201 Treasure
+    // Room Intro]
+    textures: {'Sampler_NewDepthOfField': S2PostDraws.tex(full)},
   );
   final nearH = d.target('dofNearH', fw, fh, 'R16G16B16A16_FLOAT');
   final farH = d.target('dofFarH', fw, fh, 'R16G16B16A16_FLOAT');
@@ -256,11 +265,11 @@ String _smaa(
   d.draw(
     'smaaFinal',
     d.program('FX_SMAA_Final'),
-    colors: [S2PostDraws.cleared(out)],
+    colors: [S2PostDraws.cleared(out, srgb: true)],
     depth: sceneDepth,
     blocks: cam,
     textures: {
-      'Sampler_sPostInput0': S2PostDraws.tex(graded),
+      'Sampler_sPostInput0': S2PostDraws.tex(graded, srgb: true),
       'Sampler_sPostInput1': S2PostDraws.tex(weights),
     },
   );
@@ -279,10 +288,10 @@ void _finalResolve(S2Frame f, S2PostDraws d, String resolved) {
   d.draw(
     'finalResolve',
     d.program('FX_FinalResolve'),
-    colors: [S2PostDraws.cleared(S2Targets.backbuffer)],
+    colors: [S2PostDraws.cleared(S2Targets.backbuffer, srgb: true)],
     depth: S2Attachment(depth, clearDepth: 1, clearStencil: 0),
     blocks: {'BufferScene': f.scene},
-    textures: {'Sampler_sPostInput0': S2PostDraws.tex(resolved)},
+    textures: {'Sampler_sPostInput0': S2PostDraws.tex(resolved, srgb: true)},
     viewport: [
       x.toDouble(),
       y.toDouble(),

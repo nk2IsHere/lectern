@@ -82,9 +82,15 @@ class S2Attachment {
     this.clear,
     this.clearDepth,
     this.clearStencil,
+    this.srgb = false,
   });
   final String target;
   final int mip, layer;
+
+  /// Drawn through an sRGB view of an 8-bit RGBA target: written values are
+  /// encoded (and blended linear), as the exe's sRGB render-target views
+  /// do.
+  final bool srgb;
 
   /// A colour clear (RGBA), or null to load.
   final List<double>? clear;
@@ -144,9 +150,13 @@ class S2TargetTexture extends S2TextureRef {
     this.mips = 1,
     this.layer = 0,
     this.layers = 1,
+    this.srgb = false,
   });
   final String target;
   final int mip, mips, layer, layers;
+
+  /// Read through an sRGB view of an 8-bit RGBA target (texels decoded).
+  final bool srgb;
 }
 
 /// A texel buffer's contents (format as a DXGI name).

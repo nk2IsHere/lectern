@@ -228,9 +228,10 @@ class S2PostDraws {
   /// passes, which draw only where edges are, need it [ORACLE2 A2 capture:
   /// their targets read zero elsewhere], and the full-screen passes
   /// overwrite every texel anyway.
-  static S2Attachment cleared(String target) =>
-      S2Attachment(target, clear: const [0, 0, 0, 0]);
+  static S2Attachment cleared(String target, {bool srgb = false}) =>
+      S2Attachment(target, clear: const [0, 0, 0, 0], srgb: srgb);
 
-  /// The target [name] as a whole texture.
-  static S2TargetTexture tex(String name) => S2TargetTexture(name);
+  /// The target [name] as a whole texture ([srgb]: through an sRGB view).
+  static S2TargetTexture tex(String name, {bool srgb = false}) =>
+      S2TargetTexture(name, srgb: srgb);
 }

@@ -78,6 +78,9 @@ extension S2RunnerResources on S2FrameRunner {
         when type.startsWith('u') &&
             s2IsDepth(s2PixelFormat(_specs[t.target]!.format)) =>
       _constant('R32_UINT', Uint8List.fromList([3, 0, 0, 0]), type),
+    final S2TargetTexture t when t.srgb && _srgbCapable(t.target) => _twin(
+      t.target,
+    ),
     final S2TargetTexture t => _view(t, array: type.contains('Array')),
     final S2ConstantTexture c => _constant(c.format, c.texel, type),
     _ => _constant(
