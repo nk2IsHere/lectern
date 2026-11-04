@@ -381,7 +381,7 @@ class S2FrameRunner {
         ),
       );
     for (var i = 0; i < s.blends.length; i++) {
-      final b = s.blends[i];
+      final b = s2MaskedBlend(s.blends[i]);
       pass.setColorBlendEnable(b.enabled, colorAttachmentIndex: i);
       if (b.enabled) {
         pass.setColorBlendEquation(

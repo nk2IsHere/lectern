@@ -136,3 +136,23 @@ gpu.CullMode s2Cull(String c) => switch (c.toLowerCase()) {
   'front' => .frontFace,
   _ => .backFace,
 };
+
+/// [b] with its write mask folded into the blend: flutter_gpu has no colour
+/// write mask (the spec's engine gaps), so a masked-out half (RGB or alpha)
+/// blends as (zero, one, add), which keeps the target's value exactly. A
+/// mask that splits the colour channels (rare: none in the treasure room)
+/// keeps all three.
+S2Blend s2MaskedBlend(S2Blend b) {
+  final m = b.writeMask;
+  if (m == 0xf) return b;
+  const keep = ['zero', 'one', 'add'];
+  final rgb = m & 7 != 0;
+  final alpha = m & 8 != 0;
+  final colour = !rgb
+      ? keep
+      : (b.enabled ? b.color : const ['one', 'zero', 'add']);
+  final alphaOps = !alpha
+      ? keep
+      : (b.enabled ? b.alpha : const ['one', 'zero', 'add']);
+  return S2Blend(enabled: true, color: colour, alpha: alphaOps, writeMask: 0xf);
+}
