@@ -58,7 +58,7 @@ class PathMover {
   Controller? pathTo(Vec target) {
     final s2 = s.runtime.engine.minecraft2;
     // S2 places and faces at once only when the agent was already on a
-    // path. [EXE2 0x140449d50, 0x140449af0]
+    // path (formats/s2/bindings.md, "Pathing and movers").
     final wasPathing = controller != null;
     stop();
     max = _num('Max Path Length', 1000);
@@ -69,7 +69,7 @@ class PathMover {
     if (wb == null) return null;
     // S2's PathTo passes the agent's "Walk Radius" to the path build, so
     // corners keep that distance from the walk boxes' vertices along each
-    // portal; S1's passes 0. [EXE2 0x140449d50]
+    // portal; S1's passes 0.
     final r = s2 ? _num('Walk Radius', 0) : 0.0;
     final p = wb.path(agent.world.$1, target, r: r);
     if (p == null || p.length <= 0) return null;
