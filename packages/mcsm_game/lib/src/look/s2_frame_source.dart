@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
-import 'package:vector_math/vector_math.dart' show Quaternion, Vector3;
+import 'package:vector_math/vector_math.dart' show Matrix4, Quaternion, Vector3;
 
 import '../util/math3d.dart';
 
@@ -122,6 +122,7 @@ class S2RuntimeFrameSource implements S2FrameSource {
         world: world,
         visible: keys('Runtime: Visible') != false,
         meshes: meshes,
+        bones: a.skeleton == null ? null : (palette) => _skin(a.name, palette),
       );
     }
   }
@@ -145,4 +146,24 @@ class S2RuntimeFrameSource implements S2FrameSource {
   static String _stem(String file) => file.endsWith('.d3dmesh')
       ? file.substring(0, file.length - '.d3dmesh'.length)
       : file;
+
+  /// Per palette joint the rows of posed · rest⁻¹, both in the agent's root
+  /// space (World.jointLocal; the mesh is bound in its skeleton's rest
+  /// pose); identity rows for a joint the skeleton lacks.
+  Float32List _skin(String agent, List<String> palette) {
+    final out = Float32List(palette.length * 12);
+    for (final (k, joint) in palette.indexed) {
+      final posed = runtime.world.jointLocal(agent, joint);
+      final rest = runtime.world.jointLocal(agent, joint, pose: const {});
+      final m = posed == null || rest == null
+          ? Matrix4.identity()
+          : (posed * Matrix4.inverted(rest) as Matrix4);
+      for (var r = 0; r < 3; r++) {
+        for (var c = 0; c < 4; c++) {
+          out[k * 12 + r * 4 + c] = m.entry(r, c);
+        }
+      }
+    }
+    return out;
+  }
 }

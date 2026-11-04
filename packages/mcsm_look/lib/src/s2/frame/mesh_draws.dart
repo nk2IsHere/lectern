@@ -13,6 +13,7 @@ import '../shader_index.dart';
 import 'frame_builder.dart';
 import 'frame_source.dart';
 import 'mesh_resources.dart';
+import 'mesh_skinning.dart';
 import 'slice_assets.dart';
 
 /// One mesh batch an agent draws this frame, with what every pass's draw
@@ -418,6 +419,12 @@ S2DrawPlan? s2MeshDrawPlan(
     return r;
   }
 
+  // A skinned mesh draws from its CS_ApplySkinning output.
+  if (d.mesh.skinned && streams.isEmpty) {
+    if (f.index.shaders[pass.vertex!] case final vs?) {
+      streams = s2SkinnedStreams(f, d, vs);
+    }
+  }
   final mesh = S2MeshGeometry(
     d.stem,
     d.batch.shadow ? 1 : 0,

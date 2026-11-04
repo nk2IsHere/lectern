@@ -6,9 +6,11 @@ import 'frame_builder.dart';
 import 'frame_targets.dart';
 import 'mesh_draws.dart';
 import 'mesh_order.dart';
+import 'mesh_skinning.dart';
 
-/// CS_ApplySkinning for every posed mesh in view (formats/s2/frame.md).
-void s2AddSkinning(S2Frame f) {}
+/// CS_ApplySkinning for every skinned mesh the frame's passes draw, first
+/// in the frame (mesh_skinning.dart).
+void s2AddSkinning(S2Frame f) => s2MarkSkinning(f);
 
 /// The camera's six frustum planes (s2FrustumPlanes of BufferCamera's
 /// sViewProjectionMatrix, its first 16 floats).

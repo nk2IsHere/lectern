@@ -31,10 +31,12 @@ class S2SceneAgent {
   /// The mesh stems it draws (`meshes/<stem>.s2vtx`).
   final List<String> meshes;
 
-  /// The skeleton's skinning matrices for [mesh], when the agent is posed
-  /// (three rows of four floats per bone in the mesh's bone order); null for
-  /// a rigid agent.
-  final Float32List? Function(String mesh)? bones;
+  /// The skinning matrices of a skinned mesh's bone palette ([palette]:
+  /// its joints' symbols, 16 hex digits, in the mesh's order): per bone the
+  /// three rows of the 3 × 4 matrix taking the mesh's bind pose to the
+  /// agent's root space as posed now, as CS_ApplySkinning reads them; null
+  /// for an agent without a skeleton.
+  final Float32List? Function(List<String> palette)? bones;
 }
 
 /// The camera the frame shows: its agent and keys, world placement, field

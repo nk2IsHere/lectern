@@ -14,6 +14,7 @@ import 'frame_context.dart';
 import 'frame_source.dart';
 import 'frame_targets.dart';
 import 'mesh_passes.dart';
+import 'mesh_skinning.dart';
 import 'post_passes.dart';
 import 'shadow_passes.dart';
 import 'slice_assets.dart';
@@ -169,6 +170,7 @@ class S2FrameBuilder {
     s2AddLightGrid(f);
     s2AddMainPass(f);
     s2AddPost(f);
+    s2FinishSkinning(f);
     warnings = context.warnings;
     memory
       ..prevView = viewMatrix

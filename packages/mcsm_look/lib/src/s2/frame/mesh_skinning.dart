@@ -1,0 +1,119 @@
+import 'dart:typed_data';
+
+import '../constant_block.dart';
+import '../frame_plan.dart';
+import '../shader_index.dart';
+import 'frame_builder.dart';
+import 'mesh_draws.dart';
+
+/// One skinned mesh the frame's passes draw: the draw that first asked for
+/// it, its output buffer and that buffer's vertex stride.
+typedef _Skinned = ({S2MeshDraw draw, String buffer, int stride, int normals});
+
+final _skinned = Expando<Map<String, _Skinned>>('s2 skinned meshes');
+final _skinAt = Expando<int>('s2 skinning pass index');
+
+/// Marks where CS_ApplySkinning runs, first in the frame
+/// (formats/s2/frame.md "The pass list"); the dispatches go in there once
+/// the passes have asked for their skinned meshes ([s2FinishSkinning]).
+void s2MarkSkinning(S2Frame f) => _skinAt[f] = f.context.passes.length;
+
+/// The vertex inputs a skinned draw of [d] reads from its mesh's skinned
+/// buffer, by the vertex shader's input registers: CS_ApplySkinning writes
+/// per vertex the world position (three floats), then the normal and
+/// tangent as signed bytes ([ORACLE2 ep201 Treasure Room Intro]; the shadow
+/// programs read the position as TEXCOORD7). Registers the mesh for this
+/// frame's skinning.
+Map<int, (S2BufferRef, int, String)> s2SkinnedStreams(
+  S2Frame f,
+  S2MeshDraw d,
+  S2Shader vertex,
+) {
+  final s = _register(f, d);
+  final ref = S2BufferRef(s.buffer);
+  return {
+    for (final a in vertex.attributes)
+      if (a.semantic == 'TEXCOORD' && a.index >= 7 && a.index < 8 + s.normals)
+        a.register: (
+          ref,
+          s.stride,
+          a.index == 7 ? 'R32G32B32_FLOAT' : 'R8G8B8A8_SNORM',
+        ),
+  };
+}
+
+_Skinned _register(S2Frame f, S2MeshDraw d) {
+  final key = '${d.agent.name}/${d.stem}';
+  return (_skinned[f] ??= {})[key] ??= () {
+    // Normal, tangent and the second normal follow the blend indices at
+    // fixed source offsets 24, 28 and 32; each present adds 4 bytes out.
+    var normals = 0;
+    for (final a in d.mesh.attributes) {
+      if (a.buffer == 0 && a.offset >= 24 && a.offset <= 32) normals++;
+    }
+    final stride = 12 + 4 * normals;
+    final buffer = f.context.buffer('skin:$key', d.mesh.vertexCount * stride);
+    return (draw: d, buffer: buffer, stride: stride, normals: normals);
+  }();
+}
+
+/// CS_ApplySkinning for each skinned mesh the frame's passes drew, in the
+/// order they first asked for it, inserted where [s2MarkSkinning] marked:
+/// 64 vertices a group; BufferMesh with the vertex count and capacity, the
+/// normal count and the source and destination strides; the agent's
+/// BufferObject; the bone palette's matrices; the mesh's first vertex
+/// buffer in and the skinned buffer out. [ORACLE2 ep201 Treasure Room
+/// Intro]
+void s2FinishSkinning(S2Frame f) {
+  final at = _skinAt[f];
+  final all = _skinned[f];
+  if (at == null || all == null || all.isEmpty) return;
+  final program = f.context.programOrNull('CS_ApplySkinning');
+  if (program == null) return;
+  final shader = f.index.shaders[program.passes[0].compute!];
+  final members = <String, S2Member>{
+    for (final b in shader?.blocks ?? const <S2Block>[])
+      if (b.name == 'BufferMesh') ...f.index.members[b.parameter]!,
+  };
+  final dispatches = <S2PassPlan>[];
+  for (final s in all.values) {
+    final d = s.draw;
+    final palette = d.agent.bones?.call(d.mesh.bones);
+    if (palette == null) {
+      f.context.warnings.add('${d.agent.name}/${d.stem}: no skeleton pose');
+      continue;
+    }
+    final (srcStride, src) = d.mesh.vertexBuffer(0);
+    final n = d.mesh.vertexCount;
+    final mesh = S2ConstantBlock(members)
+      ..setUint('sMeshVertexCount', [n])
+      ..setUint('sMeshDstVertexCapacity', [n])
+      ..setUint('sMeshNormalCount', [s.normals])
+      ..setUint('sMeshSrcVertexStride', [srcStride])
+      ..setUint('sMeshDstVertexStride', [s.stride]);
+    dispatches.add(
+      S2DispatchPlan(
+        'skin ${d.agent.name}/${d.stem}',
+        program.passes[0].compute!,
+        [(n + 63) >> 6, 1, 1],
+        S2Resources(
+          blocks: {
+            'BufferMesh': mesh.bytes,
+            'BufferObject': s2DrawObjectBlock(f, d),
+          },
+          textures: {
+            'sSkinningBuffer': S2BufferTexture(
+              palette.buffer.asUint8List(),
+              'R32G32B32A32_FLOAT',
+            ),
+          },
+          storage: {
+            'RawT1': S2InlineBuffer(Uint8List.fromList(src)),
+            'RawU0': S2BufferRef(s.buffer),
+          },
+        ),
+      ),
+    );
+  }
+  f.context.passes.insertAll(at, dispatches);
+}
