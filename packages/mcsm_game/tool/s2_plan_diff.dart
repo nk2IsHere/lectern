@@ -52,6 +52,9 @@ class S2PlanDiff {
   /// Ours-to-exe target names, fixed at first use.
   final _targets = <String, String>{};
 
+  /// Ours-to-exe target names as the comparison paired them.
+  Map<String, String> get targetPairs => Map.unmodifiable(_targets);
+
   void _say(String s) => lines.add(s);
 
   bool _check(String what, Object? ours, Object? exe) {

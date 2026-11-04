@@ -120,6 +120,8 @@ Future<void> main(List<String> args) async {
   }
   stdout.writeln('${diff.same} same, ${diff.differ} differ');
   if (_opt(args, 'out') case final out?) {
+    Directory(out).createSync(recursive: true);
+    File('$out/targets.json').writeAsStringSync(jsonEncode(diff.targetPairs));
     Directory('$out/blob').createSync(recursive: true);
     var n = 0;
     String put(Uint8List b) {
