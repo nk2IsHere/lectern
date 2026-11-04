@@ -13,9 +13,9 @@ import '../mesh_streams.dart';
 /// [INF]
 typedef S2Sphere = ({double x, double y, double z, double r});
 
-/// A texture's sampler state and type as its `.d3dtx` stores them
-/// (formats/telltale/visual/textures.md "sampler state").
-typedef S2TextureInfo = ({int samplerState, int type});
+/// A texture's sampler state, type and colour space as its `.d3dtx`
+/// stores them (formats/telltale/visual/textures.md "sampler state").
+typedef S2TextureInfo = ({int samplerState, int type, bool srgb});
 
 /// What S2's mesh passes read of a slice besides its shaders: mesh streams
 /// and batch bounds, materials with their property chains, and texture
@@ -91,6 +91,7 @@ class S2SliceAssets {
     return (
       samplerState: (j['samplerState'] as int?) ?? 0x11,
       type: (j['type'] as int?) ?? 0,
+      srgb: j['colorSpace'] == 'srgb',
     );
   });
 
@@ -104,7 +105,10 @@ class S2SliceAssets {
     S2MeshStreams mesh,
     int index,
   ) => _materials.putIfAbsent('$stem#$index', () {
-    final handle = s2Hex64(mesh.materialHandles[index]);
+    // Older slices padded a negative handle's signed hex with zeros in
+    // front of its sign (`0-29ee…`).
+    final raw = mesh.materialHandles[index];
+    final handle = s2Hex64(raw.substring(math.max(0, raw.indexOf('-'))));
     final f = File('$dir/materials/$stem.d3dmesh.json');
     if (!f.existsSync()) return null;
     final mirror = jsonDecode(f.readAsStringSync()) as Map;

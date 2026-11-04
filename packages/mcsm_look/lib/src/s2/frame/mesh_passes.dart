@@ -1,10 +1,66 @@
+import 'dart:typed_data';
+
+import '../frame_plan.dart';
+import '../light_env.dart';
 import 'frame_builder.dart';
+import 'frame_targets.dart';
+import 'mesh_draws.dart';
+import 'mesh_order.dart';
 
 /// CS_ApplySkinning for every posed mesh in view (formats/s2/frame.md).
 void s2AddSkinning(S2Frame f) {}
 
-/// The G-buffer pass: opaque meshes' normals, motion and depth.
-void s2AddGBuffer(S2Frame f) {}
+/// The camera's six frustum planes (s2FrustumPlanes of BufferCamera's
+/// sViewProjectionMatrix, its first 16 floats).
+List<double> _cameraPlanes(S2Frame f) =>
+    _planes[f] ??= s2FrustumPlanes(Float32List.sublistView(f.camera, 0, 64));
 
-/// The main pass: every mesh lit, into the HDR target and the glow mask.
-void s2AddMainPass(S2Frame f) {}
+final _planes = Expando<List<double>>('s2 camera planes');
+
+/// The opaque batches in the camera's view, in the exe's draw order.
+List<S2MeshDraw> _opaque(S2Frame f) => s2SortOpaque(f, [
+  for (final d in s2MeshDraws(f))
+    if (!d.translucent && s2MeshDrawInView(d, _cameraPlanes(f))) d,
+]);
+
+/// The G-buffer pass (SceneGBuffer, material pass type 5): the opaque
+/// batches' normals and motion into the G-buffer and their depth, cleared
+/// to 0 (reversed depth), stencil 3 where a lightmapped batch drew and 1
+/// elsewhere. [ORACLE2 ep201 Treasure Room Intro] [INF]
+void s2AddGBuffer(S2Frame f) {
+  final pass = f.context.renderPass(
+    'gbuffer',
+    [
+      const S2Attachment(S2Targets.gbuffer, clear: [0, 0, 0, 0]),
+    ],
+    depth: const S2Attachment(S2Targets.depth, clearDepth: 0, clearStencil: 0),
+  );
+  for (final d in _opaque(f)) {
+    final draw = s2MeshDrawPlan(
+      f,
+      d,
+      passType: 5,
+      stencilRef: d.lightmap != null ? 3 : 1,
+    );
+    if (draw != null) pass.draws.add(draw);
+  }
+}
+
+/// The main pass (Mesh programs, material pass type 0): the opaque batches
+/// lit with an equal depth test against the G-buffer's depth, then the
+/// translucent ones blended, into the HDR target (cleared) and the glow
+/// mask over the G-buffer target. [ORACLE2 ep201 Treasure Room Intro]
+void s2AddMainPass(S2Frame f) {
+  final pass = f.context.renderPass('main', [
+    const S2Attachment(S2Targets.hdr, clear: [0, 0, 0, 0]),
+    const S2Attachment(S2Targets.gbuffer),
+  ], depth: const S2Attachment(S2Targets.depth));
+  final translucent = s2SortTranslucent(f, [
+    for (final d in s2MeshDraws(f))
+      if (d.translucent && s2MeshDrawInView(d, _cameraPlanes(f))) d,
+  ]);
+  for (final d in [...s2SortMain(f, _opaque(f)), ...translucent]) {
+    final draw = s2MeshDrawPlan(f, d, passType: 0);
+    if (draw != null) pass.draws.add(draw);
+  }
+}
