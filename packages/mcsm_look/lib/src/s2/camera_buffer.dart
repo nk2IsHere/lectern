@@ -1,0 +1,173 @@
+import 'package:mcsm_math/ucrt.dart' as ucrt;
+
+import 'constant_block.dart';
+import 'matrix_s2.dart';
+
+double _f(double x) => ucrt.r32(x);
+
+/// One render view as BufferCamera (parameter 0) is filled from it
+/// (formats/s2/frame.md "BufferCamera"): the camera's world rotation and
+/// position (Telltale frame), its vertical field of view in radians, clip
+/// planes, the aspect, the render target and viewport in pixels, the
+/// exposure key and the last frame's view matrix.
+class S2CameraView {
+  const S2CameraView({
+    required this.rotation,
+    required this.position,
+    required this.fovY,
+    required this.near,
+    required this.far,
+    required this.aspect,
+    required this.width,
+    required this.height,
+    this.viewport,
+    this.exposure = 0,
+    this.prevView,
+    this.reversedDepth = true,
+    this.hbaoScale = 0.5,
+    this.clipPlanes = const [],
+  });
+
+  /// Unit quaternion (x, y, z, w) and position of the camera agent.
+  final List<double> rotation, position;
+  final double fovY, near, far, aspect;
+
+  /// The render target's size in pixels.
+  final int width, height;
+
+  /// The view's viewport as the exe keeps it: width, height, x and y in
+  /// pixels (null: the whole target).
+  final List<int>? viewport;
+
+  /// The camera's exposure in stops (sExposure = 2^exposure).
+  final double exposure;
+
+  /// The last frame's view matrix (16 floats, memory order); null on the
+  /// view's first frame, when the exe uses this frame's.
+  final List<double>? prevView;
+
+  /// Depth from 1 at the near plane to 0 at the far one (the 3D views).
+  final bool reversedDepth;
+
+  /// The HBAO buffers' scale of the render size (the HBAO Resolution
+  /// setting: 0.5 at the oracle's).
+  final double hbaoScale;
+
+  /// Up to four user clip planes (a, b, c, d each).
+  final List<List<double>> clipPlanes;
+}
+
+/// The camera's view matrix (row vectors, translation in the last row):
+/// the inverse of its world matrix turned half a turn about Y, as the exe's
+/// cameras look along their local +Z with view space looking down −Z.
+List<double> s2ViewMatrix(List<double> q, List<double> p) {
+  final x = _f(q[0]), y = _f(q[1]), z = _f(q[2]), w = _f(q[3]);
+  final xx = _f(x * x), yy = _f(y * y), zz = _f(z * z);
+  final xy = _f(x * y), xz = _f(x * z), yz = _f(y * z);
+  final wx = _f(w * x), wy = _f(w * y), wz = _f(w * z);
+  double two(double a) => _f(a + a);
+  // The world matrix's rows are the rotated axes; X and Z flip sign for the
+  // half turn.
+  final m = [
+    -_f(1 - two(_f(yy + zz))), -two(_f(xy + wz)), -two(_f(xz - wy)), 0.0,
+    two(_f(xy - wz)), _f(1 - two(_f(xx + zz))), two(_f(yz + wx)), 0.0,
+    -two(_f(xz + wy)), -two(_f(yz - wx)), -_f(1 - two(_f(xx + yy))), 0.0,
+    _f(p[0]), _f(p[1]), _f(p[2]), 1.0,
+  ];
+  return s2MatrixInverse(m);
+}
+
+/// The projection: Direct3D's perspective with the camera's vertical
+/// angle and aspect, depth reversed for the 3D views.
+List<double> s2ProjectionMatrix(S2CameraView v) {
+  final t = ucrt.tanf(_f(_f(v.fovY) * 0.5));
+  final yScale = _f(1 / t), xScale = _f(yScale / _f(v.aspect));
+  final n = _f(v.near), f = _f(v.far);
+  final range = _f(f - n);
+  final a = v.reversedDepth ? _f(n / range) : _f(f / _f(n - f));
+  final b = v.reversedDepth ? _f(_f(f * n) / range) : _f(_f(f * n) / _f(n - f));
+  return [
+    xScale, 0, 0, 0, //
+    0, yScale, 0, 0,
+    0, 0, a, -1,
+    0, 0, b, 0,
+  ];
+}
+
+/// BufferCamera for [v], with [members] its member table
+/// (S2ShaderIndex.members[0]); also returns the view matrix, the next
+/// frame's [S2CameraView.prevView].
+(S2ConstantBlock, List<double>) buildS2BufferCamera(
+  Map<String, S2Member> members,
+  S2CameraView v,
+) {
+  final b = S2ConstantBlock(members);
+  final view = s2ViewMatrix(v.rotation, v.position);
+  final proj = s2ProjectionMatrix(v);
+  final prev = v.prevView ?? view;
+  final viewProj = s2MatrixMultiply(view, proj);
+  final invView = s2MatrixInverse(view);
+  b.set('sViewProjectionMatrix', viewProj);
+  b.set('sTransposeViewZ', [view[2], view[6], view[10], view[14]]);
+  final hfov = _f(_f(v.fovY) * _f(v.aspect));
+  final tanH = _f(ucrt.tanf(_f(hfov * 0.5)) * 2);
+  final tanV = _f(ucrt.tanf(_f(_f(v.fovY) * 0.5)) * 2);
+  b.put('sTanCameraHFOV', tanH);
+  b.put('sTanCameraVFOV', tanV);
+  final near = _f(v.near), far = _f(v.far);
+  b.put('sCameraNear', near);
+  b.put('sCameraFar', far);
+  b.put('sExposure', ucrt.powf(2, _f(v.exposure)));
+  b.put('sExposedColorToBuffer', 1);
+  b.put('sBufferToExposedColor', 1);
+  b.put('sCameraAspectRatio', _f(v.aspect));
+  final d = _f(1 / _f(far - near));
+  final fd = _f(d * far), nd = _f(d * near);
+  b.set(
+    'sUnprojectDepthParam',
+    v.reversedDepth ? [_f(1 - fd), nd] : [fd, -nd],
+  );
+  final iw = _f(1 / v.width), ih = _f(1 / v.height);
+  b.set('sInvGameSize', [iw, ih]);
+  b.set('sCameraPosition', [
+    _f(v.position[0]),
+    _f(v.position[1]),
+    _f(v.position[2]),
+    _f(_f(_f(200 * tanH) * iw) * far),
+  ]);
+  final vp = v.viewport ?? [v.width, v.height, 0, 0];
+  b.set('sViewport', [
+    _f(vp[0] * iw),
+    _f(vp[1] * ih),
+    _f(vp[2] * iw),
+    _f(vp[3] * ih),
+  ]);
+  b.setUint('sViewportInt', vp);
+  b.set('sBackbufferParams', [iw, ih, iw, -ih]);
+  b.set('sHBAOBufferParams', [
+    _f(v.width * v.hbaoScale),
+    _f(v.height * v.hbaoScale),
+    -1,
+    -1,
+  ]);
+  b.set('sProjectionMatrix', proj);
+  b.set('sViewMatrix', view);
+  b.set('sInvViewMatrix', invView);
+  b.set('sInvViewProjectionMatrix', s2MatrixInverse(viewProj));
+  b.set('sPrevViewProjectionMatrix', s2MatrixMultiply(prev, proj));
+  b.set('sViewToPrevViewMatrix', s2MatrixMultiply(invView, prev));
+  final h = _f(_f(tanH * far) * 800), vv = _f(_f(tanV * far) * 800);
+  b.set('sCameraFilterSize', [h > 0 ? _f(1 / h) : 0, vv > 0 ? _f(1 / vv) : 0]);
+  b.set('sRelativePresentationScale', [
+    _f(v.width * _f(1 / 1280)),
+    _f(v.height * _f(1 / 720)),
+  ]);
+  for (var i = 0; i < 4; i++) {
+    b.set(
+      'sCameraClipPlanes',
+      i < v.clipPlanes.length ? v.clipPlanes[i] : const [0, 0, 0, 1],
+      element: i,
+    );
+  }
+  return (b, view);
+}
