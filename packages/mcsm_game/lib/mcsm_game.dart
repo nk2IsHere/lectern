@@ -51,4 +51,5 @@ export 'src/ui/overlay.dart';
 export 'src/ui/render_area.dart';
 export 'src/ui/subtitles.dart';
 export 'src/util/math3d.dart';
+export 'src/walk/idle_pins.dart';
 export 'src/walk/walk_boxes.dart';

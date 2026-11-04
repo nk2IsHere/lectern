@@ -93,23 +93,35 @@ extension GameSessionAgents on GameSession {
   /// Range", a random time scale in it and a random start; otherwise scale
   /// 1 from max(force start, 0).
   void _randomiseIdle(GameAgent a, Controller c) {
-    final p = propsOf(a);
-    final force = switch (p.get(symbolOfLua('Idle Force Start'))?.value) {
-      final num v => v.toDouble(),
-      _ => -1.0,
-    };
-    final (lo, hi) = switch (p.get(symbolOfLua('Idle Scale Range'))?.value) {
-      {'min': final num a, 'max': final num b} => (a.toDouble(), b.toDouble()),
-      _ => (1.0, 1.0),
-    };
-    if (force < 0 && lo != hi) {
-      final u = rng.next() / 4294967296.0, v = rng.next() / 4294967296.0;
-      c.timeScale = f32(lo + (hi - lo) * u);
-      c.time = f32(v * c.length);
-    } else {
-      c.time = f32(math.max(force, 0));
+    if (!idleStartsRandom(a)) {
+      c.time = f32(math.max(_idleForceStart(a), 0));
+      return;
     }
+    final (lo, hi) = _idleScaleRange(a);
+    final u = rng.next() / 4294967296.0, v = rng.next() / 4294967296.0;
+    c.timeScale = f32(lo + (hi - lo) * u);
+    c.time = f32(v * c.length);
   }
+
+  /// Whether [a]'s idle starts at a random time and speed: "Idle Force
+  /// Start" < 0 and a real "Idle Scale Range".
+  bool idleStartsRandom(GameAgent a) {
+    final (lo, hi) = _idleScaleRange(a);
+    return _idleForceStart(a) < 0 && lo != hi;
+  }
+
+  double _idleForceStart(GameAgent a) =>
+      switch (propsOf(a).get(symbolOfLua('Idle Force Start'))?.value) {
+        final num v => v.toDouble(),
+        _ => -1.0,
+      };
+
+  (double, double) _idleScaleRange(GameAgent a) => switch (propsOf(
+    a,
+  ).get(symbolOfLua('Idle Scale Range'))?.value) {
+    {'min': final num a, 'max': final num b} => (a.toDouble(), b.toDouble()),
+    _ => (1.0, 1.0),
+  };
 
   /// `Agent::SetVisible`: the hidden flag (and, for a scene agent, its
   /// scene's).

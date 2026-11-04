@@ -63,6 +63,7 @@ import '../ui/subtitles.dart';
 import '../ui/text2.dart';
 import '../util/math3d.dart' show Quat, Vec;
 import '../walk/footsteps.dart';
+import '../walk/idle_pins.dart';
 import '../walk/nav_cam.dart';
 import '../walk/path_mover.dart';
 import '../walk/triggers.dart';
@@ -351,6 +352,10 @@ class GameSession implements SceneHooks {
 
   /// What S2's engine keeps beside S1's (S2 sessions only).
   final season2 = Season2State();
+
+  /// The oracle's idle phases a comparison run sets (a run start's
+  /// `idlePins`); null in play. Not in snapshots: a run's start sets it.
+  IdlePins? idlePins;
 
   /// The physics movers (api/combat.dart's PhysicsWorld), once made.
   Object? physicsWorld;

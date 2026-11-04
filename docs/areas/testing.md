@@ -31,6 +31,15 @@ CI is paused, so the local gate on macOS is the only automatic check.
 - All three tools start at the latest snapshot before their target; `--snapshots=off` replays in full (needed when a fix acts before the snapshot).
 - Episode-end and main-menu bugs usually come from `Menu_EndEpisode` → Credits → `Game_EndEpisode`; start there.
 
+### Idle phases
+
+- A WalkAnimator idle starts at a random time and speed from the engine's never-seeded second generator, whose state depends on everything drawn since launch ([lua-runtime](../formats/telltale/lua-runtime.md) "The engine's second generator"), so animated objects and their keys differ in phase from the oracle's; normal play keeps its own random start.
+- For a comparison, the oracle's phases go into the run: `tools/oracle/harness/idle_pins/run.sh <harness script> <out> PIN_AT=<chore>` (both seasons; `idle_pins.lua` as the script's `every` code, `treasure-room.txt` an S2 example) reads, after the frame `PIN_AT` first plays, every live WalkAnimator idle's time, and its time scale from its advance over the next 30 frames across loops (no engine function answers a scale), into `idle_pins.json`.
+- `debug_run.dart --pin-idles=<idle_pins.json>` sets them after the frame the run's log first shows that chore start, into every idle the run started at random ("Idle Force Start" < 0 with a real "Idle Scale Range"; a dialog's or style's idle starts alike on both sides), and keeps them in the route's start as `idlePins`, which `bootStart` (the tools and the player's `--route`) applies; `--idles-check=<n>` writes the pinned idles' times n frames later beside the harness script's `idle_check.json`.
+- In the treasure room's debug start, pinned at `env_orderHallTreasureRoom_intro_cs_Enter_1.chore`, the four random idles (the treasures, the skydome, its clouds, the redstone heart) are within 6e-6 s of the exe's 108 frames later.
+- `idlePins` lives only in a run's start, not in snapshots: replay from the boot (`--snapshots=off`) when the target is before the pin's chore.
+- `--fixed-idles` instead starts every idle at 0 at speed 1 on both sides (the S2g references, where the oracle run starts from the title).
+
 ### The regression corpus
 
 - `corpus.dart` replays 32 runs and diffs them frame by frame against `main`'s baseline: new games per episode and choice set (`ep101-A` … `ep108-B`, episode_probe routes recorded with `--record`), scripted routes and play-test routes with their stores; data lives in `$MCSM_DATA/corpus/`.

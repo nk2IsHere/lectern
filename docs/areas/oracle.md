@@ -55,6 +55,8 @@ Use it only when the question is what the shipped game does and our data and cod
 
 ### Getting comparable frames
 
+- Idle phases: `tools/oracle/harness/idle_pins/` reads the exe's random idle times and speeds at a chore's start for a run to take ([testing](testing.md) "Idle phases").
+
 - Align on chore time, not frame numbers or total game time (loads take different frame counts).
 - Random idle phases and particle spawns come from the exe's never-seeded generator: take the port's idle controller times from a capture and set them in the exe with `ControllerSetTime` and `ControllerSetTimeScale` before comparing.
 - Step across camera cuts at the route's dt: S1's light-rig cut detector goes by camera speed, so a coarse step can miss a cut the player's game saw.

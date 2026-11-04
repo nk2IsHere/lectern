@@ -1,5 +1,6 @@
 // A debug-menu start run headless to its first choice and a little past it,
 // for comparison with the exe's event log (usage: --help).
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
@@ -20,7 +21,8 @@ dart run tool/debug_run.dart <slice> --script=<Script> --out=<dir>
     [--command=<Lua>] [--choose=<n>[,<n>...]] [--after=<s>] [--end]
     [--max=<s>] [--seed=<n>] [--values]
 dart run tool/debug_run.dart <slice> --episode[=<choices>] --out=<dir>
-    [--stop=<script> [--stop-frames=<n>]] [--fixed-idles] [--choose=...] ...
+    [--stop=<script> [--stop-frames=<n>]] [--fixed-idles] [--pin-idles=<file>
+    [--idles-check=<n>]] [--choose=...] ...
 
 Writes <out>/events.jsonl (the runtime log, then the bridge's event starts
 and stops as `sound` lines with `bridge: true`), <out>/route.jsonl (the run
@@ -40,7 +42,11 @@ place of a debug start; --stop: end <stop-frames> frames (default 60)
 after the session's script becomes <script> (e.g. BeaconTown.lua), as the
 exe reference's run ends; --fixed-idles: every idle starts at 0 at speed 1
 (module_walk_animator.prop's "Idle Force Start" 0), as the reference has
-them.
+them; --pin-idles=<file>: the oracle's idle times and speeds
+(tools/oracle/harness/idle_pins.lua's output) set into the run after the
+frame its chore starts, and kept in the route's start (`idlePins`);
+--idles-check=<n>: the pinned idles' times <n> frames after the pins, in
+<out>/idle_check.json (the harness script's idle_check.json to compare).
 ''';
 
 String? _opt(List<String> args, String name) {
@@ -97,6 +103,12 @@ void main(List<String> args) {
   // Idles' random start times and speeds come from the exe's unseeded
   // global generator, whose state the whole session moves: the reference
   // fixes them and so does the run (areas/s2.md "Episode 201").
+  // The oracle's idle phases (tools/oracle/harness/idle_pins.lua), set
+  // into the run when their chore starts.
+  if (_opt(args, 'pin-idles') case final file?) {
+    start['idlePins'] = jsonDecode(File(file).readAsStringSync());
+    g.idlePins = IdlePins.fromJson(start['idlePins'])..attach(g);
+  }
   if (args.contains('--fixed-idles')) {
     const fixed =
         'PropertySet("module_walk_animator.prop", "Idle Force Start", 0)';
@@ -132,6 +144,7 @@ void main(List<String> args) {
       end = picks.isEmpty ? g.runtime.time : null;
     }
   });
+  final idlesCheck = int.tryParse(_opt(args, 'idles-check') ?? '');
   final clicker = ChoiceClicker(g, picks);
   var stopIn = -1;
   while (g.runtime.time < max && g.sliceEnded == null) {
@@ -149,6 +162,24 @@ void main(List<String> args) {
     }
     g.tick();
     bridge.update();
+    final pins = g.idlePins;
+    if (idlesCheck != null &&
+        pins?.appliedFrame != null &&
+        g.frame == pins!.appliedFrame! + idlesCheck) {
+      File('$out/idle_check.json').writeAsStringSync(
+        jsonEncode({
+          'frame': g.frame,
+          'rows': [
+            for (final a in pins.pinned)
+              {
+                'agent': a.name,
+                'scene': a.scene.name,
+                'time': a.baseLayers['Walk Animation - Idle']?.controller.time,
+              },
+          ],
+        }),
+      );
+    }
   }
   final clicked = clicker.clicks.isNotEmpty;
   recorder.detach();
