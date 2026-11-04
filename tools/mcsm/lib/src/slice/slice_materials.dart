@@ -112,6 +112,10 @@ extension _SliceMaterials on SliceRun {
         dir: dir,
         materialCrcs: materialCrcs,
         drawable: s2DrawablePasses(dir, lightmapped: _lightmapped()),
+        // The player's shaders take the fast form; MCSM_S2_EXACT_SHADERS=1
+        // slices the exact one, for comparisons with the oracle
+        // (formats/s2/shaders.md "Backend settings").
+        exact: Platform.environment['MCSM_S2_EXACT_SHADERS'] == '1',
       );
       for (final MapEntry(key: id, value: why) in s.failed.entries) {
         warnings.add('shader $id not translated: $why');

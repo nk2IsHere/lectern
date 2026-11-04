@@ -82,6 +82,7 @@ ShaderSliceSummary writeS2Shaders({
   required String dir,
   required Set<int> materialCrcs,
   List<S2DrawablePass>? drawable,
+  bool exact = false,
 }) {
   final packs = <FxPack>[];
   final names = <String>[];
@@ -147,7 +148,12 @@ ShaderSliceSummary writeS2Shaders({
     };
     try {
       final clamp = clamped.contains((pack, index));
-      final g = translateDxbc(blob.dxbc, blob.bindings, clampDepth: clamp);
+      final g = translateDxbc(
+        blob.dxbc,
+        blob.bindings,
+        clampDepth: clamp,
+        exact: exact,
+      );
       if (clamp) rec['depthClamp'] = true;
       final rel = 'glsl/$id.${g.inputType}';
       _write(dir, 'shaders/$rel', utf8.encode(g.source));

@@ -112,4 +112,20 @@ void main() {
     final on = translateDxbc(a.build(), testBindings, floatControls: true);
     expect(on.source, contains('spirv_execution_mode('));
   });
+
+  test('the fast form drops precise and the NaN rules, and still compiles', () {
+    final a = pixelShader(
+      (a) => a
+        ..ins(DxOp.max, [A.r(0), A.cb(0, 0), A.v(0)])
+        ..ins(DxOp.add, [A.r(1), A.r(0), A.v(0)], sat: true),
+    );
+    final exact = translateDxbc(a.build(), testBindings);
+    expect(exact.source, contains('precise uvec4 r0'));
+    expect(exact.source, contains('dxIsNan'));
+    final fast = translateAndCompile(a, exact: false);
+    expect(fast.source, isNot(contains('precise')));
+    expect(fast.source, isNot(contains('dxIsNan')));
+    expect(fast.source, contains('return max(a, b);'));
+    expect(fast.source, contains('greaterThan(x, vec4(0.0))'));
+  });
 }

@@ -8,6 +8,7 @@ import 'dxbc_program.dart';
 import 'glsl_alu.dart';
 import 'glsl_context.dart';
 import 'glsl_memory.dart';
+import 'glsl_prelude.dart';
 
 /// The patched engine impellerc's cap on one uniform block in bytes,
 /// Vulkan's minimum maxUniformBufferRange (areas/s2.md "The look").
@@ -185,11 +186,13 @@ GlslShader translateDxbc(
   List<FxBinding> bindings, {
   bool floatControls = false,
   bool clampDepth = false,
+  bool exact = true,
 }) => GlslTranslator(
   DxProgram.decode(dxbc),
   bindings,
   floatControls: floatControls,
   clampDepth: clampDepth,
+  exact: exact,
 ).translate();
 
 class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
@@ -198,7 +201,19 @@ class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
     super.bindings, {
     this.floatControls = false,
     this.clampDepth = false,
-  });
+    this.exact = true,
+  }) {
+    prelude = GlslPrelude(exact: exact);
+  }
+
+  /// The exact form: `precise` temporaries, so nothing is contracted or
+  /// reassociated past the shader's own order, and D3D's NaN rules for
+  /// min, max and saturate. Without it the temporaries are plain and the
+  /// helpers GLSL's own: impellerc's MSL then calls no `optnone` helper per
+  /// multiply and add, which costs Metal most of a shader's time, at a level
+  /// or so on some pixels (formats/s2/shaders.md "Backend settings"). The
+  /// oracle comparisons keep the exact form.
+  final bool exact;
 
   /// Whether Vulkan keeps IEEE NaN, infinity and −0 ([glslPrologue]).
   final bool floatControls;
@@ -443,10 +458,10 @@ class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
     _interface(c, face, load, store);
     final fn = StringBuffer()..writeln('void $mainName() {');
     for (var k = 0; k < temps; k++) {
-      fn.writeln('  precise uvec4 r$k = uvec4(0u);');
+      fn.writeln('  ${exact ? 'precise ' : ''}uvec4 r$k = uvec4(0u);');
     }
     for (final MapEntry(key: x, value: n) in indexable.entries) {
-      fn.writeln('  precise uvec4 x$x[$n];');
+      fn.writeln('  ${exact ? 'precise ' : ''}uvec4 x$x[$n];');
     }
     fn
       ..write(body)

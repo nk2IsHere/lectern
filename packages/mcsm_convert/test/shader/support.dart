@@ -53,8 +53,14 @@ GlslShader translateAndCompile(
   List<FxBinding> bindings = testBindings,
   List<String> targets = const ['--metal-desktop', '--vulkan'],
   bool clampDepth = false,
+  bool exact = true,
 }) {
-  final g = translateDxbc(a.build(), bindings, clampDepth: clampDepth);
+  final g = translateDxbc(
+    a.build(),
+    bindings,
+    clampDepth: clampDepth,
+    exact: exact,
+  );
   final imp = impellerc();
   if (imp != null) {
     final dir = Directory.systemTemp.createTempSync('dxbc_glsl');

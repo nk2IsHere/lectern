@@ -6,6 +6,13 @@
 /// [LOCAL DXVK shader dumps]. NaN tests look at the bits so that a compiler's
 /// fast-math assumptions cannot remove them.
 class GlslPrelude {
+  /// [exact]: D3D's NaN rules for min, max and saturate, as DXVK keeps them.
+  /// Without it they are the plain GLSL forms, which Metal compiles to a
+  /// single instruction (formats/s2/shaders.md "Backend settings"); a
+  /// saturate still maps NaN to 0, as a compare that keeps it from
+  /// spreading.
+  GlslPrelude({this.exact = true});
+  final bool exact;
   final _used = <String>{};
 
   /// A call of helper [name] at [n] lanes.
@@ -24,6 +31,11 @@ class GlslPrelude {
       if (!done.add(key)) return;
       final [name, ns] = key.split('/');
       final n = int.parse(ns);
+      final fast = exact ? null : _fastTemplate(name, n);
+      if (fast != null) {
+        out.writeln(fast);
+        return;
+      }
       for (final dep in _deps[name] ?? const <String>[]) {
         add('$dep/$n');
       }
@@ -43,6 +55,20 @@ class GlslPrelude {
     'dxFtoi': ['dxIsNan'],
     'dxFtou': ['dxMax'],
   };
+
+  /// The fast forms of the NaN-ruled helpers; null for the others.
+  static String? _fastTemplate(String name, int n) {
+    final f = n == 1 ? 'float' : 'vec$n';
+    return switch (name) {
+      'dxMin' => '$f dxMin($f a, $f b) { return min(a, b); }',
+      'dxMax' => '$f dxMax($f a, $f b) { return max(a, b); }',
+      'dxSat' =>
+        n == 1
+            ? 'float dxSat(float x) { return x > 0.0 ? min(x, 1.0) : 0.0; }'
+            : '$f dxSat($f x) { return mix($f(0.0), min(x, $f(1.0)), greaterThan(x, $f(0.0))); }',
+      _ => null,
+    };
+  }
 
   static String _template(String name, int n) {
     final f = n == 1 ? 'float' : 'vec$n';
