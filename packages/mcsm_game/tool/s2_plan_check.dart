@@ -9,7 +9,7 @@
 /// dart run tool/s2_plan_check.dart <slice> <replay dir>
 ///     [--script=OrderHallTreasureRoom201] [--chore=cs_Enter_1]
 ///     [--time=3.5333] [--out=<dir>] [--prefs=<prefs.json>] [-v]
-///     [--hide-missing] [--summary]
+///     [--hide-missing] [--summary] [--dt=0.0333333]
 /// ```
 /// `--hide-missing` leaves out passes only one plan has (pass groups not
 /// built yet); `--summary` prints one line per aligned pass.
@@ -61,9 +61,12 @@ Future<void> main(List<String> args) async {
     null,
   );
   g.controls.focused = true;
+  // The frame step the oracle's harness fixes (`dt 0.0333333`), which the
+  // exe's motion blur intensity and scene clock read.
   final source = S2RuntimeFrameSource(
     g.runtime,
     cameraView: () => g.runtime.camera.current,
+    step: double.parse(_opt(args, 'dt') ?? '0.0333333'),
   );
   final chore = _opt(args, 'chore') ?? 'cs_Enter_1';
   final want = double.parse(_opt(args, 'time') ?? '3.5333');

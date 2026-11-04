@@ -11,8 +11,17 @@ import 'package:mcsm_look/mcsm_look.dart';
 /// Members the exe never writes, so their bytes are stale stack or last
 /// frame's (formats/s2/frame.md "Frame constant buffers", lighting.md
 /// "BufferShadow", shaders.md "Per-draw constant buffers").
+///
+/// A `.w` suffix names only the fourth lane of each element: the RGB
+/// tonemap coefficients fill x, y, z per channel and leave w.
 const s2Uninitialised = {
   'BufferPost.sDofStrength',
+  'BufferPost.sTonemapRGBToeCoeffs.w',
+  'BufferPost.sTonemapRGBShoulderCoeffs.w',
+  'BufferPost.sTonemapRGBCutoffs.w',
+  'BufferPost.sTonemapRGBFarToeCoeffs.w',
+  'BufferPost.sTonemapRGBFarShoulderCoeffs.w',
+  'BufferPost.sTonemapRGBFarCutoffs.w',
   'BufferShadow.sShadowMinDepth',
   'BufferShadow.sShadowMaxDepth',
   'BufferObject.sReflectionIntensityShadow',
@@ -422,7 +431,8 @@ class S2PlanDiff {
       final stride = value.type == 7 ? 16 : 4;
       for (var e = 0; e < count; e++) {
         for (var c = 0; c < w; c++) {
-          owners[value.offset + e * stride + c] = key;
+          owners[value.offset + e * stride + c] =
+              c == 3 && ignore.contains('$name.$key.w') ? '$key.w' : key;
         }
       }
     }
