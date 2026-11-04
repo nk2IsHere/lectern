@@ -279,6 +279,15 @@ S2MaterialBuffers s2DrawMaterial(S2Frame f, S2MeshDraw d) => _cached(
 /// 16, draws unlit). [ORACLE2 ep201 Treasure Room Intro] [INF]
 int s2DrawLightBits(S2Frame f, int group) {
   if (group >= s2KeyLightGroups) return 0;
+  // A view without any light, key light or environment (a UI scene's)
+  // draws unlit. [ORACLE2 ep201 Treasure Room Intro, first choice: the UI
+  // views' programs and their empty BufferLightEnv] [INF]
+  final env = f.lights;
+  if (env.records.isEmpty &&
+      env.keyLights.isEmpty &&
+      env.environment.every((e) => e == null)) {
+    return 0;
+  }
   final key = f.lights.keyOf[0][group];
   return s2EnvLighting | (key >= 0 ? s2EnvKeyLight | s2EnvKeyLightShadow : 0);
 }
