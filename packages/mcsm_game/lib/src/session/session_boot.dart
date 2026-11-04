@@ -313,10 +313,14 @@ extension GameSessionBoot on GameSession {
   /// episodes' choices: `random` (the menu's Generated Choices ID), `A` or
   /// `B` (generatedLog10<n>A/B.estore), or `save` (the slot's own log).
   /// Returns what the game will read: `A`, `B`, `save`, or null for Ep101.
+  /// S2's menu steps are [_menuStartEpisodeS2]'s; there [choices] names the
+  /// previous season's outcome save.
   String? bootEpisode(String episodeSet, {String choices = 'random'}) {
     initEngine();
     _seedMenuState(episodeSet);
-    final used = _menuStartEpisode(episodeSet, choices);
+    final used = season.newGameSave != null
+        ? _menuStartEpisodeS2(episodeSet, choices)
+        : _menuStartEpisode(episodeSet, choices);
     // The menu's frames would have merged the input maps its scripts
     // activated (frame step 6), so its ResetGame finds them active and
     // InputMapperDeactivateAll turns them off; the episode's state
@@ -521,7 +525,10 @@ extension GameSessionBoot on GameSession {
     if (first is! String || first.isEmpty) {
       throw StateError('$episodeSet.prop has no "Episode - First Script"');
     }
-    loadScript('$first.lua', loaded: false);
+    // S1's names the script bare, S2's with its extension
+    // (Minecraft201.prop: PreviouslyOnMC201.lua).
+    final script = first.toLowerCase().endsWith('.lua') ? first : '$first.lua';
+    loadScript(script, loaded: false);
     preloader?.warm();
   }
 

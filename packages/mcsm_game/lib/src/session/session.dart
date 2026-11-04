@@ -72,6 +72,7 @@ import 'session_flow_host.dart';
 
 part 'session_agents.dart';
 part 'session_boot.dart';
+part 'session_boot_s2.dart';
 part 'session_chores.dart';
 part 'session_display.dart';
 part 'session_frame.dart';

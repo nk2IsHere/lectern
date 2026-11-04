@@ -1,8 +1,8 @@
 // What the runtime takes from one season's exe and menu scripts rather than
 // from its slice (the slice manifest's `season`). Season 2 has its Lua
-// profile (Minecraft2.exe's x64 build and VS2015 UCRT); its menu entries
-// stay empty until its menus are traced, and the runtime refuses an S2
-// slice where it would need one.
+// profile (Minecraft2.exe's x64 build and VS2015 UCRT) and the new game
+// its menus start (formats/s2/new-game.md); entries it lacks make the
+// runtime refuse an S2 slice where it would need one.
 import 'package:mcsm_lua/mcsm_lua.dart' show LuaProfile;
 
 class GameSeason {
@@ -12,6 +12,7 @@ class GameSeason {
     this.firstEpisodeSet,
     this.beginEpisodePrefix,
     required this.newGamePlayerChoice,
+    this.newGameSave,
   });
 
   /// `s1`, `s2`: the manifest's and the install folder's name.
@@ -35,6 +36,12 @@ class GameSeason {
   /// `choice > kChoicesPerGender` is male).
   final double newGamePlayerChoice;
 
+  /// The previous season's outcome a new game's slot starts from: S2's
+  /// save file creator copies `exampleGameSave<n>.estore` (Start Now: 39,
+  /// Menu_SaveFileCreator.lua); null where a new game reads the season's
+  /// own logs (S1's menu, [beginEpisodePrefix]).
+  final int? newGameSave;
+
   static const s1 = GameSeason._(
     's1',
     luaProfile: LuaProfile.gameApp,
@@ -45,7 +52,9 @@ class GameSeason {
   static const s2 = GameSeason._(
     's2',
     luaProfile: LuaProfile.minecraft2,
+    firstEpisodeSet: 'Minecraft201',
     newGamePlayerChoice: 7,
+    newGameSave: 39,
   );
   static const all = [s1, s2];
 

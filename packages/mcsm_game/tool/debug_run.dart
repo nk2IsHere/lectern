@@ -19,6 +19,8 @@ the button agent) and --after seconds more, or to the slice's end.
 dart run tool/debug_run.dart <slice> --script=<Script> --out=<dir>
     [--command=<Lua>] [--choose=<n>[,<n>...]] [--after=<s>] [--end]
     [--max=<s>] [--seed=<n>] [--values]
+dart run tool/debug_run.dart <slice> --episode[=<choices>] --out=<dir>
+    [--stop=<script> [--stop-frames=<n>]] [--choose=...] ...
 
 Writes <out>/events.jsonl (the runtime log, then the bridge's event starts
 and stops as `sound` lines with `bridge: true`), <out>/route.jsonl (the run
@@ -32,6 +34,11 @@ or --end runs to the slice's end; --max: give up after this many seconds
 (default 120, 600 to the end); --seed: the time() seed (default
 fixedTimeSeed); --values: the bridge's volumes, parameters and 3D values too
 (`sound_value` lines).
+--episode: a new game as the menu starts it (GameSession.bootEpisode;
+<choices> as its `choices`, S2: the previous season's save number) in
+place of a debug start; --stop: end <stop-frames> frames (default 60)
+after the session's script becomes <script> (e.g. BeaconTown.lua), as the
+exe reference's run ends.
 ''';
 
 String? _opt(List<String> args, String name) {
@@ -48,7 +55,11 @@ void main(List<String> args) {
   ];
   final script = _opt(args, 'script');
   final out = _opt(args, 'out');
-  if (args.contains('--help') || pos.isEmpty || script == null || out == null) {
+  final episode = args.contains('--episode') || _opt(args, 'episode') != null;
+  if (args.contains('--help') ||
+      pos.isEmpty ||
+      (script == null && !episode) ||
+      out == null) {
     stdout.write(_usage);
     return;
   }
@@ -57,7 +68,9 @@ void main(List<String> args) {
   final picks = [
     for (final p in (_opt(args, 'choose') ?? '').split(',')) ?int.tryParse(p),
   ];
-  final toEnd = args.contains('--end') || picks.length > 1;
+  final stop = _opt(args, 'stop')?.toLowerCase();
+  final stopFrames = int.tryParse(_opt(args, 'stop-frames') ?? '') ?? 60;
+  final toEnd = args.contains('--end') || picks.length > 1 || stop != null;
   final after = double.tryParse(_opt(args, 'after') ?? '') ?? 15;
   final max =
       double.tryParse(_opt(args, 'max') ?? '') ?? (toEnd ? 600.0 : 120.0);
@@ -70,7 +83,15 @@ void main(List<String> args) {
     log: (m) => logOut.writeln('${g.runtime.time.toStringAsFixed(3)} $m'),
     time: () => seed + g.clock.floor(),
   );
-  g.bootDebugEntry(g.bootEpisodeSet, script, command);
+  final Map<String, Object?> start;
+  if (episode) {
+    final asked = _opt(args, 'episode') ?? 'random';
+    final used = g.bootEpisode(g.bootEpisodeSet, choices: asked);
+    start = {'kind': 'episode', 'choices': used ?? asked};
+  } else {
+    g.bootDebugEntry(g.bootEpisodeSet, script!, command);
+    start = {'kind': 'debug', 'script': script, 'command': command};
+  }
   g.controls.focused = true;
   // The route starts after the boot, as episode_probe's does: the boot's
   // own frames are the start's to replay.
@@ -79,7 +100,7 @@ void main(List<String> args) {
     g,
     seed: seed,
     slice: slice,
-    start: {'kind': 'debug', 'script': script, 'command': command},
+    start: start,
     sink: route,
   );
   final audio = SliceAudio.load(slice);
@@ -101,9 +122,15 @@ void main(List<String> args) {
     }
   });
   final clicker = ChoiceClicker(g, picks);
+  var stopIn = -1;
   while (g.runtime.time < max && g.sliceEnded == null) {
     final e = end;
     if (e != null && g.runtime.time >= e) break;
+    if (stopIn < 0 && stop != null && g.currentScript.toLowerCase() == stop) {
+      stopIn = stopFrames;
+    }
+    if (stopIn == 0) break;
+    if (stopIn > 0) stopIn--;
     final clicked = clicker.clicks.length;
     clicker.beforeTick();
     if (!toEnd && clicker.clicks.length > clicked) {
