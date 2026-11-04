@@ -5,6 +5,7 @@ import '../constant_block.dart';
 import '../frame_plan.dart';
 import '../light_env.dart';
 import '../light_env_model.dart';
+import '../scene_buffers.dart';
 import '../shader_index.dart';
 import 'frame_context.dart';
 import 'frame_source.dart';
@@ -43,6 +44,18 @@ class S2Frame {
   S2RenderPrefs get prefs => builder.prefs;
   S2FrameMemory get memory => builder.memory;
   S2CameraState get cameraState => source.camera!;
+
+  /// BufferScene for the frame (the G-buffer, shadow, main and final
+  /// resolve passes bind it; formats/s2/frame.md "BufferScene").
+  late final Uint8List scene = buildS2BufferScene(
+    S2SceneFrame(
+      scene: source.sceneKeys,
+      camera: cameraState.keys,
+      sceneTime: memory.sceneTime,
+      prefs: prefs,
+    ),
+    index.members[1]!,
+  ).bytes;
 
   /// The frame's light environment (formats/s2/lighting.md "The frame's
   /// light list"): EnvLights, Environments and EnvLightGroups of the

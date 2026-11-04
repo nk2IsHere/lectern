@@ -30,6 +30,11 @@ abstract final class S2Targets {
   /// The main pass's HDR colour.
   static const hdr = 'hdr';
 
+  /// The frame buffer (16 bytes, one R32G32B32A32_FLOAT texel) the depth
+  /// reduction's last pass writes: the view's depth range, which the key
+  /// light's cascade fit reads as `sBufferDepthRange`.
+  static const depthRange = 'depthRange';
+
   /// The back buffer FinalResolve presents (the window's size).
   static const backbuffer = 'backbuffer';
 
