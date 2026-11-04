@@ -155,23 +155,35 @@ final _atlases = Expando<S2ShadowAtlas>('s2 shadow atlas');
 S2ShadowAtlas s2ShadowAtlas(S2Frame f) =>
     _atlases[f.memory] ??= S2ShadowAtlas();
 
+/// A local light's lit area: a point light's sphere 4πr², a spot's cone
+/// base π(r·tan(θ/2))². [EXE2 0x1403d72ad]
+double s2LocalShadowArea({
+  required bool spot,
+  required double radius,
+  required double outerAngle,
+}) {
+  final r = _f(radius);
+  if (spot) {
+    final x = _f(ucrt.tanf(_f(_f(outerAngle) * 0.5)) * r);
+    return _f(_f(x * ucrt.f32FromBits(0x40490fdb)) * x);
+  }
+  return _f(_f(r * ucrt.f32FromBits(0x41490fdb)) * r);
+}
+
 /// The resolution a local light's shadow asks for: the square root of its
-/// lit area (a point light's sphere 4πr², a spot's cone base π(r·tan(θ/2))²)
-/// times 16, 32 or 64 by its Shadow Quality. [EXE2 0x1403d72ad, 0x1404668c0]
+/// lit area times 16, 32 or 64 by its Shadow Quality. [EXE2 0x1403d72ad,
+/// 0x1404668c0]
 int s2LocalShadowResolution({
   required bool spot,
   required double radius,
   required double outerAngle,
   required int quality,
 }) {
-  final r = _f(radius);
-  double area;
-  if (spot) {
-    final x = _f(ucrt.tanf(_f(_f(outerAngle) * 0.5)) * r);
-    area = _f(_f(x * ucrt.f32FromBits(0x40490fdb)) * x);
-  } else {
-    area = _f(_f(r * ucrt.f32FromBits(0x41490fdb)) * r);
-  }
+  final area = s2LocalShadowArea(
+    spot: spot,
+    radius: radius,
+    outerAngle: outerAngle,
+  );
   final k = switch (quality) {
     0 => 16.0,
     1 => 32.0,
@@ -180,3 +192,14 @@ int s2LocalShadowResolution({
   };
   return _f(ucrt.sqrtf(area) * k).truncate();
 }
+
+/// A shadow's moment-blur filter radius: its softness times half its map's
+/// side over the square root of the area the map covers (BufferShadow
+/// clamps it to 4.5). [EXE2 0x14052d310]
+double s2ShadowFilterRadius(double softness, double area, double side) =>
+    _f(_f(_f(_f(softness) * 0.5) * _f(side)) / ucrt.sqrtf(_f(area)));
+
+/// The moment blur a filter radius draws with: Blur1–Blur4, the radius
+/// rounded up and kept to 4. [ORACLE2 ep201 Treasure Room Intro: radius 4.5
+/// draws Blur4, first choice: 2.67 Blur3] [INF]
+int s2ShadowBlur(double radius) => radius.ceil().clamp(1, 4);

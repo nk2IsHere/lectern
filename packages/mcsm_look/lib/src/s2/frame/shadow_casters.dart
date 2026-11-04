@@ -177,15 +177,11 @@ bool _overlaps(List<double> a, List<double> b) =>
     a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
 
 /// Whether an agent's meshes cast the environment lights' shadows: `Render
-/// EnvLight Shadow Cast Enable` not off and no cinematic light rig (rigged agents take their shadows from the rig's
-/// lights). The oracle's frame shows these rules on the treasure room's
-/// agents. [ORACLE2 ep201 Treasure Room Intro, pass 46] [INF]
-bool _castsKeyShadow(S2SceneAgent a) {
-  if (a.keys('Render EnvLight Shadow Cast Enable') == false) return false;
-  final rig = a.keys('Render CinLight Rig');
-  final sym = rig is Map ? rig[r'$sym'] : rig;
-  return sym == null || sym == '' || sym == '0000000000000000';
-}
+/// EnvLight Shadow Cast Enable` not off (rigged characters in a group the
+/// key light lights cast too). [ORACLE2 ep201 Treasure Room Intro, first
+/// choice: the characters' cascade draws]
+bool _castsKeyShadow(S2SceneAgent a) =>
+    a.keys('Render EnvLight Shadow Cast Enable') != false;
 
 /// CS_CullShadowCasters's mesh bounds: per batch the mesh's bounding
 /// sphere (local centre, radius) and the batch's first index and triangle

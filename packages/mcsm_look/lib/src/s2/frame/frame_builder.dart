@@ -83,6 +83,10 @@ class S2Frame {
   S2TextureRef? cinShadow;
   Map<String, List<double>> cinWorldToShadow = {};
 
+  /// Each rig member agent's rig shadow texture (a frame can have several
+  /// rigs, each with its own).
+  Map<String, S2TextureRef> cinShadows = {};
+
   /// BufferScene for the frame (the G-buffer, shadow, main and final
   /// resolve passes bind it; formats/s2/frame.md "BufferScene").
   late final Uint8List scene = buildS2BufferScene(

@@ -6,6 +6,7 @@ import '../light_env_buffers.dart';
 import '../light_env_model.dart';
 import '../shadow_buffers.dart';
 import '../simple_buffers.dart';
+import 'cin_shadow_passes.dart';
 import 'frame_builder.dart';
 import 'frame_targets.dart';
 import 'local_shadow_views.dart';
@@ -25,10 +26,6 @@ const _side = 504, _atlasSide = 1024;
 /// VAR_CAMERA_CLIP_PLANES, which the local shadow maps' draws ask for.
 const _clipPlanesBit = 1 << 13;
 
-/// The moment blur's filter radius the local lights' blurs bind (4.5 after
-/// BufferShadow's clamp in the treasure room; its source is not traced).
-const _filterRadius = 4.5;
-
 /// Local lights' dynamic shadows (formats/s2/lighting.md "Local lights'
 /// shadows"): each local light the frame's atlas allocation gave a cell
 /// (s2ShadowCells) draws its moving casters' default batches into a 2-sample
@@ -40,6 +37,8 @@ const _filterRadius = 4.5;
 /// once its lights are drawn. [EXE2 0x1407daf80] [ORACLE2 ep201 Treasure
 /// Room Intro, passes 4–14]
 void s2AddLocalShadows(S2Frame f) {
+  // The rigs' self-shadows come first. [ORACLE2 A2 and first choice, pass 3]
+  s2AddCinShadows(f);
   final alloc = s2ShadowCells(f);
   final byLayer = <int, List<(S2EnvLight, S2AtlasCell)>>{};
   for (final (l, cell) in alloc.local) {
@@ -156,23 +155,36 @@ void _lightPasses(
     members,
     first.camera(_atlasSide, _atlasSide, clip: false, at: [x, y]),
   ).$1.bytes;
+  // The blur's radius from the light's softness over its lit area.
+  // [EXE2 0x1403d72ad, 0x14052d310]
+  var radius = s2ShadowFilterRadius(
+    l.shadowSoftness,
+    s2LocalShadowArea(
+      spot: l.type == S2LightType.spot,
+      radius: l.radius,
+      outerAngle: l.outerAngle,
+    ),
+    _side.toDouble(),
+  );
+  if (radius > 4.5) radius = 4.5;
+  final blur = s2ShadowBlur(radius);
   final cam = f.view;
   final shadow = buildS2BufferShadow(
     S2ShadowView.momentBlur(
       cameraView: s2ViewMatrix(cam.rotation, cam.position),
       cameraFar: _f(cam.far),
-      filterRadius: _filterRadius,
+      filterRadius: radius,
       resolution: _side,
     ),
     f.index.members[9]!,
   ).bytes;
   final simple = s2SharedBufferSimple(f.index.members[11]!).bytes;
   final d = S2PostDraws(f);
-  final h = c.programOrNull('CS_EnvLightMakeEVSM_Blur4_H', [
+  final h = c.programOrNull('CS_EnvLightMakeEVSM_Blur${blur}_H', [
     'SHADOW_INPUT_2x',
     'SHADOW_RESOLUTION_MED',
   ]);
-  final v = c.programOrNull('CS_EnvLightMakeEVSM_Blur4_V', [
+  final v = c.programOrNull('CS_EnvLightMakeEVSM_Blur${blur}_V', [
     'POST_TEXTURE_ARRAY',
     'SHADOW_RESOLUTION_MED',
   ]);

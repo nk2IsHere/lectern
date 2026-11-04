@@ -450,8 +450,12 @@ S2DrawPlan? s2MeshDrawPlan(
           s2DrawLightBlocks(f, d.group, lightVariant)[name],
         _ => null,
       };
+  final engine = s2MeshEngineTextures(f);
+  final cin = f.cinShadows[d.agent.name];
   final available = <String, (S2TextureRef, S2SamplerState?)>{
-    ...s2MeshEngineTextures(f),
+    ...engine,
+    if (cin != null)
+      'Sampler_sEVSMShadow1': (cin, engine['Sampler_sEVSMShadow1']?.$2),
     ..._materialTextures(f, d),
     if (d.lightmapTexture case final lm?) 'Sampler_sLightMap0': _file(f, lm, 1),
     ...textures,
