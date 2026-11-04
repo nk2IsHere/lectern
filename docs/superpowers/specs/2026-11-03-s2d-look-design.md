@@ -1,6 +1,6 @@
 # S2d: S2's look from Minecraft2.exe's own shaders
 
-Status: phase 1 (research and design) done 2026-11-03; the implementation phases follow (docs/areas/s2.md).
+Status: design done; L1–L6 built for the treasure room (see "L2–L6": state and next steps); [s2](../../areas/s2.md) carries the area's state.
 The approved [S2 roadmap](2026-11-02-s2-roadmap-proposal.md) decided the bar (row S2d, Q6: an exact trace of S2's SM5 shaders and post, AA stays standard SMAA); this spec turns it into a route and lists the product questions it raises at the end, each with a default so work can go on.
 Traced facts: [s2/shaders](../../formats/s2/shaders.md), [s2/lighting](../../formats/s2/lighting.md), [s2/frame](../../formats/s2/frame.md), [s2/materials](../../formats/s2/materials.md), [textures](../../formats/telltale/visual/textures.md).
 Tools: [`research/2026-11-03/s2d1/`](../../../research/2026-11-03/s2d1/).
@@ -136,6 +136,26 @@ L2 to L6 are one piece of work, built in this order and checked as below.
 - **The player.** An S2 slice draws with `S2LookHost`: each applied frame is built and submitted (two may be on the GPU), the painter shows the last finished frame's back buffer; a capture waits for each frame. The S1 host keeps loading the scene for particles and what S2 does not draw yet.
 - **Checks.** T2 per pass: `s2_plan_check` against the A2 and first-choice captures, and our plan replayed on Metal against the capture's targets (`compare_targets.py`). T3: set A1 captured in the player along a route and registered with the D1 method (`research/2026-11-04/s2r/acceptance.sh`, `.py`), the treasure room's random idles pinned to the exe's (`idle_pins`). T4: D1 byte-identical and the S1 corpus. T5: the realtime player under the measure lock.
 - **Known differences** are recorded where the exe's state is not reproducible (heap-address bits in the opaque draw order) or not yet traced; the engine's gaps are listed below with their workarounds.
+- **Speed over bit-exactness** (owner decision 6). Slices carry the translator's fast form (plain temporaries, GLSL min/max, NaN-safe saturate): `precise` made impellerc's MSL call an unoptimised helper per multiply and add, and the fast form takes the treasure room's GPU time per frame from 18.4 to 5.9 ms at p50 for under 0.25 % of pixels a level or two off ([shaders](../../formats/s2/shaders.md) "Backend settings", KD-ep201-fast-shader-form). `MCSM_S2_EXACT_SHADERS=1` slices the exact form, and `translateDxbc(exact: true)` stays the default for the oracle checks.
+- **What a slice ships.** The material programs its meshes can draw (`selectS2DrawablePrograms` over `s2DrawablePasses`: each material mirror's compiled passes, skinning from the mesh streams, lightmapping counted both ways for meshes the scenes' lightmap data lists; material props both ways), for either HBAO preference, plus the frame's engine programs; a draw that still misses takes its family's nearest program.
+
+### State (the treasure room)
+
+- The whole frame draws in the player from the replica: the plan check against the A2 capture stands at 3,313 same and 594 differing members (the camera's last bits, the scene clock, stale exe bytes, session state), against the first-choice capture at 4,334 and 1,103.
+- Set A1, recaptured on the oracle with the idle phases pinned (`research/2026-11-04/s2r/oracle/acc_pins.txt`): 87 of 90 frames at s = 1.000 ± 0.005 with the fast form; the three others are the choice's appearance (f1020) and two frames where ours plays the next shot (f1680, f1770: the oracle harness ran the dialog waits on the wall clock until main's fixed-step counter).
+- Real time on the reference Mac at the oracle's preset: the frame build takes about 5 ms of CPU, recording about 4 ms, the GPU about 6 ms; 76 frames a second are built and none skipped.
+- The treasure room's slice: 3,465 shaders (3,651 before the program cut), bundles 63 MB for Metal and 102 MB for Vulkan (78 and 128 MB before the cut and the fast form), `programs.json` about 9 MB.
+
+### Next steps
+
+1. Live slice: reslice the treasure room with the current slicer (`mcsm slice … --views`, `tools/toolchain/env.sh` sourced so impellerc is found).
+2. The face's program (`mem_7578`, CRC d7ce24312bea55a8): the exe draws Jesse's head and eyes with a material of that CRC, which no copy of his meshes holds; the install's other holders are the Ep203 ghast's and Ep201's elder guardian's meshes. Find with the oracle which material the exe binds there, then make the slicer reach it.
+3. The armour stands' `Sampler_sMaterialInput3` (mem_3798) is unbound at some views: the material's fourth input is not resolved.
+4. Motion blur against a capture (the oracle's frame at cs_Enter_1 1.0 s is dumped in `data/evidence/s2r/oracle/mb`, not yet compared), Bokeh where a camera uses it, the HBAO 1× and 2× paths.
+5. The local shadow atlas's placements from earlier frames (the exe's allocator is ported; its history before the capture is not).
+6. Enlighten E6 in adv_rivalTown and Cave Wonders ([enlighten](../../formats/s2/enlighten.md) "The renderer's contract"; slices in `data/work/slice-s2h3`, `slice-s2h4`).
+7. The UI thread's remaining cost (p95 frame gap about 18.6 ms: the sim tick plus about 4 ms of command recording, mostly per-draw binds), the tablet preset from measurement, Vulkan on the workstation.
+8. The opaque draw order (the exe's sort key holds heap-address bits) stays a known difference.
 
 ## Risks
 
@@ -168,4 +188,5 @@ The renderer works around these without patching the engine; one engine release 
 3. **Translator:** our own pure-Dart DXBC→GLSL translator, cross-checked against DXVK's SPIR-V dumps.
 4. **Presets:** the exe's own graphics prefs in the F1 panel, the oracle's values on desktops, the tablet's default chosen from T5's measurement among the exe's own levels.
 5. **impellerc at slice time:** yes; the slicer uses the patched engine's impellerc (`MCSM_IMPELLERC`, or the newest engine build under the data root), since the SDK's refuses S2's shaders.
+6. **Exactness against speed (2026-11-04):** performance is not given up for one-pixel correctness; the bar is the D1 standard (s = 1.000 ± 0.005 on most frames, no visible failures), each trade measured per shader class, recorded in shaders.md and as a known difference, and the exact form kept behind a switch for the oracle checks.
 
