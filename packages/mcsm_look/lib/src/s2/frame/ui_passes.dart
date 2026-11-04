@@ -157,9 +157,18 @@ void _draws(S2Frame u, int k, String target) {
   if (items.isEmpty) return;
   msvcSort(items, (a, b) => a.$1 < b.$1);
   u.context
-      .renderPass('ui $k ${u.cameraState.agent}', [
-        S2Attachment(target, srgb: true),
-      ], depth: const S2Attachment(S2Targets.depth))
+      .renderPass(
+        'ui $k ${u.cameraState.agent}',
+        [S2Attachment(target, srgb: true)],
+        // Each view starts from a cleared (reversed) depth: its draws test
+        // GreaterEqual and its masks write it, which against the 3D view's
+        // depth would hide every UI mesh behind the scene. [INF]
+        depth: const S2Attachment(
+          S2Targets.depth,
+          clearDepth: 0,
+          clearStencil: 0,
+        ),
+      )
       .draws
       .addAll([for (final i in items) i.$2]);
 }
