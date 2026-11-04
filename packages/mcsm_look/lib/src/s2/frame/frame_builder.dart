@@ -1,0 +1,140 @@
+import 'dart:typed_data';
+
+import '../camera_buffer.dart';
+import '../constant_block.dart';
+import '../frame_plan.dart';
+import '../light_env.dart';
+import '../light_env_model.dart';
+import '../shader_index.dart';
+import 'frame_context.dart';
+import 'frame_source.dart';
+import 'frame_targets.dart';
+import 'mesh_passes.dart';
+import 'post_passes.dart';
+import 'shadow_passes.dart';
+
+/// What S2's frame keeps from one frame to the next: the last view matrix
+/// (motion vectors, the previous view-projection), the scene's own clock
+/// and each agent's last world matrix (BufferObject's previous world).
+class S2FrameMemory {
+  List<double>? prevView;
+
+  /// The scene clock (sMaterialSceneTime): the exe adds each frame's step
+  /// and wraps at six hours (formats/s2/frame.md "BufferScene").
+  double sceneTime = 0;
+  final prevWorld = <String, Float32List>{};
+  int frame = 0;
+}
+
+/// One frame being built: the source, the plan context, the camera view
+/// and blocks every group binds, the render settings and the light
+/// environment.
+class S2Frame {
+  S2Frame(this.builder, this.source, this.context, this.view, this.camera);
+  final S2FrameBuilder builder;
+  final S2FrameSource source;
+  final S2FrameContext context;
+  final S2CameraView view;
+
+  /// BufferCamera at the render size, as the 3D passes bind it.
+  final Uint8List camera;
+
+  S2ShaderIndex get index => builder.index;
+  S2RenderPrefs get prefs => builder.prefs;
+  S2FrameMemory get memory => builder.memory;
+  S2CameraState get cameraState => source.camera!;
+
+  /// The frame's light environment (formats/s2/lighting.md "The frame's
+  /// light list"): EnvLights, Environments and EnvLightGroups of the
+  /// scene's agents in scene order, against the view's frustum.
+  late final S2LightFrame lights = () {
+    final lights = <S2EnvLight>[];
+    final envs = <S2Environment>[];
+    final groups = <S2LightGroup>[];
+    for (final a in source.agents) {
+      if (a.keys('EnvLight - Type') != null) {
+        lights.add(
+          S2EnvLight.fromKeys(
+            a.name,
+            a.keys,
+            position: a.position,
+            rotation: a.rotation,
+            visible: a.visible,
+          ),
+        );
+      }
+      if (a.keys('Env - Groups') != null) {
+        envs.add(S2Environment.fromKeys(a.keys));
+      }
+      if (a.keys('EnvLightGroup - Groups') != null) {
+        groups.add(S2LightGroup.fromKeys(a.keys));
+      }
+    }
+    final vp = Float32List.sublistView(camera, 0, 64);
+    return s2BuildLightFrame(
+      lights: lights,
+      environments: envs,
+      lightGroups: groups,
+      viewPlanes: [s2FrustumPlanes(vp.sublist(0, 16))],
+    );
+  }();
+}
+
+/// Builds S2's frame plan from a frame source each frame, pass group by
+/// pass group in Minecraft2.exe's order (formats/s2/frame.md "The frame's
+/// passes"): skinning, local-light shadows, the G-buffer, linear depth and
+/// depth range, HBAO, the key light's cascades, the light grid, the main
+/// pass, glow, depth of field, PostColor, SMAA and FinalResolve.
+class S2FrameBuilder {
+  S2FrameBuilder(
+    this.index, {
+    this.prefs = const S2RenderPrefs(),
+    this.width = 1280,
+    this.height = 720,
+    this.backWidth = 1280,
+    this.backHeight = 800,
+  });
+  final S2ShaderIndex index;
+  final S2RenderPrefs prefs;
+
+  /// The 3D view's render size and the back buffer's.
+  final int width, height, backWidth, backHeight;
+  final memory = S2FrameMemory();
+
+  /// The plan for the source's current frame, or null when no camera shows.
+  S2FramePlan? build(S2FrameSource source) {
+    final cam = source.camera;
+    if (cam == null) return null;
+    memory.sceneTime = (memory.sceneTime + source.step) % 21600;
+    final view = S2CameraView(
+      rotation: cam.rotation,
+      position: cam.position,
+      // The game's field of view is in units of 3/4 degree (π/240 radians;
+      // formats/s2/frame.md "BufferCamera").
+      fovY: cam.fovDegrees * 3.141592653589793 / 240,
+      near: cam.near,
+      far: cam.far,
+      aspect: width / height,
+      width: width,
+      height: height,
+      prevView: memory.prevView,
+    );
+    final (block, viewMatrix) = buildS2BufferCamera(index.members[0]!, view);
+    final context = S2FrameContext(index, width: width, height: height);
+    S2Targets.declare(context, backWidth: backWidth, backHeight: backHeight);
+    final f = S2Frame(this, source, context, view, block.bytes);
+    s2AddSkinning(f);
+    s2AddLocalShadows(f);
+    s2AddGBuffer(f);
+    s2AddDepthPasses(f);
+    s2AddHbao(f);
+    s2AddCascades(f);
+    s2AddLightGrid(f);
+    s2AddMainPass(f);
+    s2AddPost(f);
+    memory
+      ..prevView = viewMatrix
+      ..frame += 1;
+    return context.plan;
+  }
+}

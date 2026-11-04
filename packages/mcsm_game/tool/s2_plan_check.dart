@@ -1,0 +1,104 @@
+/// Builds S2's frame plan from a headless session at a chore time (the
+/// frame builder over the runtime frame source, as the player builds it)
+/// and compares it with a replay plan made from an oracle capture of the
+/// same frame, pass by pass, draw by draw and member by member
+/// (s2_plan_diff.dart). Writes ours as a plan too, for the player's
+/// --s2-replay.
+///
+/// ```
+/// dart run tool/s2_plan_check.dart <slice> <replay dir>
+///     [--script=OrderHallTreasureRoom201] [--chore=cs_Enter_1]
+///     [--time=3.5333] [--out=<dir>] [--prefs=<prefs.json>] [-v]
+/// ```
+library;
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_look/mcsm_look.dart';
+
+import 's2_plan_diff.dart';
+
+String? _opt(List<String> args, String name) {
+  for (final a in args) {
+    if (a.startsWith('--$name=')) return a.substring(name.length + 3);
+  }
+  return null;
+}
+
+Future<void> main(List<String> args) async {
+  final pos = [
+    for (final a in args)
+      if (!a.startsWith('-')) a,
+  ];
+  if (pos.length < 2) {
+    stdout.writeln('usage: s2_plan_check.dart <slice> <replay dir> [options]');
+    return;
+  }
+  final slice = pos[0], replay = pos[1];
+  final index = S2ShaderIndex.load(slice)!;
+  final prefsFile = _opt(args, 'prefs');
+  final prefs = prefsFile == null
+      ? const S2RenderPrefs()
+      : S2RenderPrefs.fromPrefs(
+          (jsonDecode(File(prefsFile).readAsStringSync()) as Map).cast(),
+        );
+  final builder = S2FrameBuilder(index, prefs: prefs);
+  late final GameSession g;
+  g = GameSession(
+    slice,
+    log: (_) {},
+    time: () => fixedTimeSeed + g.clock.floor(),
+  );
+  g.bootDebugEntry(
+    g.bootEpisodeSet,
+    _opt(args, 'script') ?? 'OrderHallTreasureRoom201',
+    null,
+  );
+  g.controls.focused = true;
+  final source = S2RuntimeFrameSource(
+    g.runtime,
+    cameraView: () => g.runtime.camera.current,
+  );
+  final chore = _opt(args, 'chore') ?? 'cs_Enter_1';
+  final want = double.parse(_opt(args, 'time') ?? '3.5333');
+  S2FramePlan? plan;
+  for (var i = 0; i < 20000 && g.runtime.time < 300; i++) {
+    g.tick();
+    // Every frame, as the player builds it: the plan carries the last
+    // frame's view and the scene clock.
+    plan = builder.build(source);
+    final at = [
+      for (final c in g.runtime.engine.playing)
+        if (c.data.name.contains(chore)) c.controller.time,
+    ];
+    if (at.isNotEmpty && at.first >= want - 1e-4) break;
+  }
+  if (plan == null) {
+    stderr.writeln('no camera at the chore time');
+    exitCode = 1;
+    return;
+  }
+  final exe = planFromJson(
+    jsonDecode(File('$replay/plan.json').readAsStringSync())
+        as Map<String, Object?>,
+    (name) => File('$replay/blob/$name').readAsBytesSync(),
+  );
+  final diff = S2PlanDiff(index, verbose: args.contains('-v'))
+    ..compare(plan, exe);
+  diff.lines.forEach(stdout.writeln);
+  stdout.writeln('${diff.same} same, ${diff.differ} differ');
+  if (_opt(args, 'out') case final out?) {
+    Directory('$out/blob').createSync(recursive: true);
+    var n = 0;
+    String put(Uint8List b) {
+      final name = 'b${n++}';
+      File('$out/blob/$name').writeAsBytesSync(b);
+      return name;
+    }
+
+    File('$out/plan.json').writeAsStringSync(jsonEncode(planToJson(plan, put)));
+  }
+}
