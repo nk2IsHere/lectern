@@ -47,8 +47,9 @@ class EnlightenUpdate {
 
   /// Whether the renderer drew [GameAgent]'s meshes this frame: a mesh's
   /// material instances queue their Enlighten values when it is drawn
-  /// (formats/s2/enlighten.md "Materials"). The S2 renderer sets it; without
-  /// one every shown agent counts as drawn from its scene's first frame.
+  /// (formats/s2/enlighten.md "Materials"). The S2 bindings set it to the
+  /// render step's view test; a slice without mesh bounds counts every
+  /// shown agent as drawn from its scene's first frame.
   bool Function(GameAgent) drawn = _shown;
 
   static bool _shown(GameAgent a) => !a.hidden;

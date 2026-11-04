@@ -13,6 +13,9 @@ void bindSeason2Enlighten(LuaContext ctx) {
   // The session's render step runs the update (formats/s2/enlighten.md
   // "Where it runs").
   s.onRender = e.update;
+  // A mesh's materials queue when the renderer drew it this frame: the
+  // render step's view test (S2Visibility), which runs just before.
+  e.drawn = (a) => !a.hidden && (s.s2Visibility?.drawnLast(a.name) ?? true);
   bool on(Object? v) => v != null && v != false;
   // Each reads its first argument as a boolean, clears the stack and
   // returns nothing.
