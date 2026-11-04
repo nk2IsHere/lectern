@@ -69,6 +69,7 @@ abstract final class S2Targets {
           'R32G32B32A32_UINT',
           layers: 16,
           storage: true,
+          volume: true,
         ),
       )
       ..target(hdr, S2TargetSpec(w, h, 'R11G11B10_FLOAT'))
