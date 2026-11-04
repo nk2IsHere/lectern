@@ -16,6 +16,7 @@ import 'frame_targets.dart';
 import 'mesh_passes.dart';
 import 'mesh_skinning.dart';
 import 'post_passes.dart';
+import 'post_rules.dart';
 import 'shadow_passes.dart';
 import 'slice_assets.dart';
 
@@ -48,6 +49,24 @@ class S2Frame {
   S2ShaderIndex get index => builder.index;
   S2RenderPrefs get prefs => builder.prefs;
   S2FrameMemory get memory => builder.memory;
+
+  /// Which post passes run this frame (post_rules.dart), decided before
+  /// the main pass since the glow mask's target depends on it.
+  late final S2PostChoice postChoice = s2PostChoiceFor(this);
+
+  /// Where the main pass writes its glow mask: the G-buffer's target when
+  /// nothing reads the G-buffer after the main pass, else a target of its
+  /// own, since motion blur reads the G-buffer's motion vectors. The exe's
+  /// render-target pool picks a free target of the same kind [ORACLE2 A2
+  /// capture: the G-buffer's; the frame at cs_Enter_1 1.0 s, with motion
+  /// blur: another 1280×720 RGBA8 target].
+  String get glowMask {
+    if (!postChoice.motionBlur) return S2Targets.gbuffer;
+    return context.target(
+      'glowMask',
+      S2TargetSpec(context.width, context.height, 'R8G8B8A8_UNORM'),
+    );
+  }
   S2CameraState get cameraState => source.camera!;
 
   /// What the shadow and light-grid groups hand the main pass: the key

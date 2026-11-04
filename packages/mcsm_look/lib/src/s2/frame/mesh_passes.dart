@@ -58,14 +58,14 @@ void s2AddGBuffer(S2Frame f) {
 
 /// The main pass (Mesh programs, material pass type 0): the opaque batches
 /// lit with an equal depth test against the G-buffer's depth, then the
-/// translucent ones blended, into the HDR target and the glow mask in the
-/// G-buffer's target, both cleared: the capture's glow mask after the pass
+/// translucent ones blended, into the HDR target and the glow mask
+/// ([S2Frame.glowMask]), both cleared: the capture's glow mask after the pass
 /// is black wherever no glowing draw wrote, and opaque draws write it with
 /// mask 0, so the exe clears it first. [ORACLE2 ep201 Treasure Room Intro]
 void s2AddMainPass(S2Frame f) {
   final pass = f.context.renderPass('main', [
     const S2Attachment(S2Targets.hdr, clear: [0, 0, 0, 0]),
-    const S2Attachment(S2Targets.gbuffer, clear: [0, 0, 0, 0]),
+    S2Attachment(f.glowMask, clear: const [0, 0, 0, 0]),
   ], depth: const S2Attachment(S2Targets.depth));
   final translucent = s2SortTranslucent(f, [
     for (final d in s2MeshDraws(f))

@@ -26,20 +26,27 @@ final _black = S2ConstantTexture('R8G8B8A8_UNORM', Uint8List(4));
 /// (formats/s2/frame.md "The pass list", "Which post passes run"): glow,
 /// motion blur, depth of field, FX_PostColor, SMAA and FinalResolve into
 /// the back buffer.
-void s2AddPost(S2Frame f) {
-  final d = S2PostDraws(f);
-  final c = f.context;
+/// The frame's post choice, from the camera's movement since the last
+/// frame the builder saw (s2AddPost records it).
+S2PostChoice s2PostChoiceFor(S2Frame f) {
   final cam = f.cameraState;
-  final w = c.width, h = c.height, hw = w ~/ 2, hh = h ~/ 2;
   final last = _lastCamera[f.memory];
-  _lastCamera[f.memory] = (cam.position, cam.rotation);
-  final choice = S2PostChoice.of(
+  return S2PostChoice.of(
     f.source.sceneKeys,
     cam.keys,
     f.prefs,
     moved: last == null ? 0 : _distance(last.$1, cam.position),
     turnedDegrees: last == null ? 0 : s2TurnDegrees(last.$2, cam.rotation),
   );
+}
+
+void s2AddPost(S2Frame f) {
+  final d = S2PostDraws(f);
+  final c = f.context;
+  final cam = f.cameraState;
+  final w = c.width, h = c.height, hw = w ~/ 2, hh = h ~/ 2;
+  final choice = f.postChoice;
+  _lastCamera[f.memory] = (cam.position, cam.rotation);
   Uint8List post(int pw, int ph) => buildS2BufferPost(
     S2PostFrame(
       scene: f.source.sceneKeys,
@@ -70,7 +77,7 @@ void s2AddPost(S2Frame f) {
     blocks: {'BufferCamera': camHalf, 'BufferPost': postHalf},
     textures: {
       'Sampler_sPostInput0': S2PostDraws.tex(S2Targets.hdr),
-      'Sampler_sPostInput1': S2PostDraws.tex(S2Targets.gbuffer),
+      'Sampler_sPostInput1': S2PostDraws.tex(f.glowMask),
     },
   );
   final gauss = d.program('FX_GaussianBlur');
