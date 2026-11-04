@@ -175,6 +175,12 @@ class S2FrameRunner {
   /// its submission to the GPU's completion (ms; profiles).
   double lastRecordMs = 0, lastGpuMs = 0;
 
+  /// MCSM_S2_PASS_LOG: the last frame's GPU work in order, one encoder a
+  /// line (render passes, dispatches, the sRGB copies, the present copy), to
+  /// name a Metal System Trace's encoders.
+  static final _passLogPath = Platform.environment['MCSM_S2_PASS_LOG'];
+  List<String>? _passLog;
+
   /// Records [plan] and submits it; completes when the GPU is done. With
   /// [present], the frame ends by copying that target into the next of
   /// three presentation textures, [presented] once the GPU is done.
@@ -186,6 +192,7 @@ class S2FrameRunner {
     final host = _host ??= S2UniformRing();
     host.reset();
     final cb = gpu.gpuContext.createCommandBuffer();
+    _passLog = _passLogPath == null ? null : [];
     for (final p in plan.passes) {
       switch (p) {
         case final S2RenderPassPlan r:
@@ -193,6 +200,7 @@ class S2FrameRunner {
         case final S2DispatchPlan c:
           if (trace) warn?.call('s2 dispatch ${c.name} ${c.shader}');
           _dispatch(cb, c, host);
+          _passLog?.add('compute ${c.name}');
       }
     }
     gpu.Texture? copy;
@@ -203,6 +211,10 @@ class S2FrameRunner {
         gpu.TextureRegion(t),
         gpu.TextureDestinationRegion(copy),
       );
+    }
+    if (_passLog case final log?) {
+      if (t != null) log.add('blit present');
+      File(_passLogPath!).writeAsStringSync('${log.join('\n')}\n');
     }
     final done = Completer<bool>();
     lastRecordMs = record.elapsedMicroseconds / 1000;
@@ -241,6 +253,7 @@ class S2FrameRunner {
 
   void _render(gpu.CommandBuffer cb, S2RenderPassPlan r, S2UniformRing host) {
     _srgbBefore(cb, r);
+    _passLog?.add('render ${r.name} ${r.draws.length}');
     final colors = [
       for (final c in r.colors)
         gpu.ColorAttachment(

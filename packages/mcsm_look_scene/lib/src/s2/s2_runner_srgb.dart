@@ -77,6 +77,7 @@ extension _RunnerSrgb on S2FrameRunner {
     }
     for (final t in read) {
       _copyBytes(cb, targets[t]!, _twin(t));
+      _passLog?.add('blit srgb in $t');
     }
   }
 
@@ -90,6 +91,7 @@ extension _RunnerSrgb on S2FrameRunner {
     for (final c in r.colors) {
       if (c.srgb && _srgbCapable(c.target)) {
         _copyBytes(cb, _twin(c.target), targets[c.target]!);
+        _passLog?.add('blit srgb out ${c.target}');
       }
     }
   }
