@@ -412,7 +412,9 @@ class WalkBoxes {
         if (node.h == bestH) closest = node.next;
       }
       final u = _t[node.tri].dest[node.edge];
-      if (u == te) return WalkPath(_pull(node, st, en, r), st, en);
+      // The prune tests the unshrunk portals: S2's build passes 0 there
+      // whatever the radius. [EXE2 0x1403fa100]
+      if (u == te) return WalkPath(_pull(node, st, en, 0), st, en);
       if (!_usable(u)) continue;
       for (var k = 0; k < 3; k++) {
         final w = _t[u].dest[k];
