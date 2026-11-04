@@ -152,6 +152,18 @@ How each parameter of a compiled slot gets its value; the port is `packages/mcsm
 - The same pattern serves the instance's own keys: `Material - Blend Mode`, `Material - Double Sided`, `Material - Light Rim Enable`, `Material - Shadow Cast Enable`, `Material - Shadow Receive Enable`, `Material - Visible`, `Material - Light Group Key`, the Enlighten albedo, emissive and transparency keys, the line keys, and `Material - Outline Color` when the slot has an outline parameter.
 - Textures get a callback per `T3MaterialTexture` (vtable 0x140d27ba0) the same way; a texture binds as `sMaterialInput<mTextureIndex>`.
 
+### Runtime properties [EXE2 0x140363ea0, 0x14067e680, 0x14067e480, 0x140140cf0, 0x1401411b0] [ORACLE2 ep201 Treasure Room Intro]
+
+- A material instance's names follow its mesh and material: `mMaterialName` is `material_<mesh>_<material>` (its embedded prop is that name with `.prop`), `mRuntimePropertiesName` is `material_<mesh>_<material>_runtime.prop`, and each `T3MaterialRuntimeProperty` maps a parameter's `mName` (`Material - Diffuse Texture`) to the `mRuntimeName` `material_<mesh>_<material> - Diffuse Texture`. [LOCAL: the CRC-64 symbols of skM1_jesse201_body's material]
+- `mRuntimeProperties` is kept sorted by `mName`; the lookup is a binary search. [EXE2 0x14067e480]
+- When a mesh render object sets up its materials (0x140363ea0, from 0x1403646e0), it collects a handle to each instance's `mRuntimePropertiesName` set (the symbol at T3MaterialData +8), and those of its nested materials, recursively (0x14067e680).
+  - Sets it held before but no longer wants are removed from the agent's properties (0x1401411b0).
+  - Each new one is added to the agent's properties as a parent (0x140140cf0, which refuses a parent that would make a loop).
+  - The current ones are kept on the render object (+0x210), so a change of meshes adds and drops only the difference.
+- The agent therefore inherits every runtime key of its meshes' materials: `AgentHasProperty` finds them, and `AgentSetProperty` writes an override on the agent, which the instance's watch of `mRuntimeName` on the agent's properties sees (above). PlayerChoice_SetAllTextures sets the skin, hair and clothes `Diffuse Texture` keys this way; the exe's Jesse has the pauldron keys, set to his clothes texture with choice 7. [ORACLE2 ep201 Treasure Room Intro]
+- What fills the `_runtime.prop` set is not traced: no such file ships [LOCAL catalog]. The port puts each runtime key at the parameter's value in the material's chain [INF]: without a value the key would be missing and the draw would lose the material's own value.
+- The port: `mcsm_game`'s `S2MaterialRuntime`, at agent setup in S2 sessions, from the manifest's mesh list (a later mesh change is not followed yet).
+
 ### The conversion [EXE2 0x1407bb7b0, 0x1401cd380, 0x1401738a0]
 
 - The callback hands the property's floats to 0x1407bb7b0, which takes n of them: 1, 2, 3, 4 and 4 for value types 0–4.
