@@ -242,12 +242,17 @@ class S2Material {
 
 /// A 64-bit symbol or CRC as 16 lowercase hex digits; older slices wrote
 /// values above 2^63 as signed hex (`-23115c…`), which this reads too.
-String s2Hex64(String h) {
+String s2Hex64(String h) => _hex64[h] ??= () {
   final neg = h.startsWith('-');
   var v = BigInt.parse(neg ? h.substring(1) : h, radix: 16);
   if (neg) v = (BigInt.one << 64) - v;
   return v.toRadixString(16).padLeft(16, '0');
-}
+}();
+
+/// [s2Hex64] and [s2SymbolConcat] memoised: the frame asks the same
+/// symbols every frame, and BigInt parsing cost more than the frame's draws.
+final _hex64 = <String, String>{};
+final _concat = <String, Map<String, String>>{};
 
 /// A material's parameter buffers and textures for one draw.
 class S2MaterialBuffers {
@@ -425,7 +430,10 @@ String _hexOf(String name) => s2SymbolConcat(_zero, name);
 /// symbols are the CRC-64 of the lower-cased name, so a concatenation
 /// carries the CRC on (the exe builds UV transform keys this way). An all-
 /// zero prefix gives the symbol of [suffix] alone.
-String s2SymbolConcat(String prefix, String suffix) {
+String s2SymbolConcat(String prefix, String suffix) =>
+    (_concat[prefix] ??= {})[suffix] ??= _symbolConcat(prefix, suffix);
+
+String _symbolConcat(String prefix, String suffix) {
   var crc = BigInt.parse(prefix, radix: 16).toUnsigned(64).toSigned(64).toInt();
   for (final c in utf8.encode(suffix.toLowerCase())) {
     crc = _crcTable[((crc >>> 56) ^ c) & 0xff] ^ (crc << 8);
