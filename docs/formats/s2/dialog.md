@@ -24,3 +24,8 @@ Their layouts are in [dlg](../telltale/dlg.md); our flow form is in [flow](../po
 - In evaluation mode (3) it only counts; in mode 2 it does nothing.
 - The update does not read `mCancelGroup`; who does is not traced. [INF]
 - S2's `Dialog.lua` registers a node-begin callback for "cancel choices" (`Dialog_OnCancelChoicesBegin`, then `Callback_DialogOnCancelChoicesBegin`), which `DialogChoices.lua` handles in `Dialog_OnCancelChoice`: the dialog UI takes the choices down from Lua. [LOCAL S2 Lua strings]
+
+## Run-time differences from S1 [EXE2] [ORACLE2 ep201 BeaconTown cs_Enter]
+
+- A Wait's time condition laps QueryPerformanceCounter (the instance keeps the count it started at), so it counts wall time where the engine's dt is fixed; at play speed the two agree ([exe](exe.md) "Wall-clock delta").
+- A Jump to the parent (target class 3) from a child whose `mParent` names no node of the dialog (BeaconTown's farewell choices' post-choice child, copied from another choices node) lands after the node that owns the child: the exe plays `env_beaconTown_cs_Enter_12` in the frame the choice's child chain ends.

@@ -30,7 +30,10 @@ part of '../node_instances.dart';
 }
 
 /// The node owning the child chain [n] is in: walk `prev` to the chain head
-/// (a child id), then the child's `parent`.
+/// (a child id), then the child's `parent`; a `parent` naming no node of
+/// the dialog (BeaconTown's farewell choices' post-choice child) is the node
+/// whose child it is, where Minecraft2.exe's return lands
+/// [ORACLE2 ep201 BeaconTown cs_Enter].
 FlowNode? parentOf(FlowDoc dlg, FlowNode n) {
   var id = n.prev.id;
   for (var guard = 0; guard <= dlg.nodes.length; guard++) {
@@ -40,7 +43,7 @@ FlowNode? parentOf(FlowDoc dlg, FlowNode n) {
   }
   for (final o in dlg.nodes) {
     for (final c in nodeChildren(o)) {
-      if (c.id == id) return dlg.node(c.parent.id);
+      if (c.id == id) return dlg.node(c.parent.id) ?? o;
     }
   }
   return null;
