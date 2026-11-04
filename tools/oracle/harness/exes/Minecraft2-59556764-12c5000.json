@@ -9,6 +9,9 @@
     "frame_dt": "0x1410b4610",
     "total_time": "0x1410b462c",
     "fixed_dt": "0x1410b4634",
+    "real_dt": "0x1410b4624",
+    "real_dt_site": "0x14011c68d",
+    "iat_qpc": "0x140c09650",
     "input_gate": "0x1410b4599",
     "frame_fn": "0x1401271f0",
     "pump_fn": "0x140253400",
@@ -50,6 +53,7 @@
   },
   "bytes": {
     "frame_fn": "48 8b c4 53 56 57 48 81 ec a0 00 00 00",
+    "real_dt_site": "f3 0f 10 0d 83 2d f0 00",
     "pump_fn": "40 57 48 83 ec 70"
   }
 }

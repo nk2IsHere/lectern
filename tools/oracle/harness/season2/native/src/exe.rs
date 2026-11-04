@@ -26,6 +26,9 @@ pub struct Addrs {
     pub frame_dt: usize,
     pub total_time: usize,
     pub fixed_dt: usize,
+    pub real_dt: usize,
+    pub real_dt_site: usize,
+    pub iat_qpc: usize,
     pub input_gate: usize,
     pub frame_fn: usize,
     pub pump_fn: usize,
@@ -73,6 +76,9 @@ impl Addrs {
         frame_dt: 0,
         total_time: 0,
         fixed_dt: 0,
+        real_dt: 0,
+        real_dt_site: 0,
+        iat_qpc: 0,
         input_gate: 0,
         frame_fn: 0,
         pump_fn: 0,
@@ -120,6 +126,9 @@ impl Addrs {
             frame_dt: d.addr("frame_dt")?,
             total_time: d.addr("total_time")?,
             fixed_dt: d.addr("fixed_dt")?,
+            real_dt: d.addr("real_dt")?,
+            real_dt_site: d.addr("real_dt_site")?,
+            iat_qpc: d.addr("iat_qpc")?,
             input_gate: d.addr("input_gate")?,
             frame_fn: d.addr("frame_fn")?,
             pump_fn: d.addr("pump_fn")?,
@@ -190,7 +199,7 @@ pub fn check() -> Result<(), String> {
         .0 as usize;
     let found = exe_data::identify(base, read)?;
     let data = exe_data::select(EXES, &found, "Minecraft2.exe")?;
-    exe_data::check_sites(&data, &["frame_fn", "pump_fn"], read)?;
+    exe_data::check_sites(&data, &["frame_fn", "pump_fn", "real_dt_site"], read)?;
     let addrs = Addrs::from(&data)?;
     let _ = ADDRS.set(addrs);
     crate::log::line(&format!("exe data {}", data.id));

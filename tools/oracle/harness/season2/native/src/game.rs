@@ -188,6 +188,23 @@ pub fn install() {
         )
         .hook()
     };
+    // SAFETY: as above; the site is the instruction after the tick stores
+    // its wall-clock delta, a RIP-relative load whose bytes were checked.
+    let real_dt = unsafe {
+        Hooker::new(
+            exe::a().real_dt_site,
+            HookType::JmpBack(on_real_dt),
+            CallbackOption::None,
+            0,
+            HookFlags::empty(),
+        )
+        .hook()
+    };
+    match real_dt {
+        Ok(h) => std::mem::forget(h),
+        Err(e) => log::line(&format!("real dt hook failed: {e:?}")),
+    }
+    crate::clock::install();
     match (pump, frame) {
         (Ok(p), Ok(f)) => {
             // The hooks stay for the life of the process.
@@ -205,6 +222,17 @@ pub fn install() {
             p.err(),
             f.err()
         )),
+    }
+}
+
+/// The tick's wall-clock delta, which the engine keeps beside its game dt
+/// and some timers count (a dialog Wait's time condition): set to the fixed
+/// dt while one is set, so those timers follow the stepped frames as the
+/// game dt does (docs/formats/s2/exe.md "Tick").
+unsafe extern "win64" fn on_real_dt(_regs: *mut Registers, _user: usize) {
+    let fixed = exe::read_f32(exe::a().fixed_dt).unwrap_or(0.0);
+    if fixed > 0.0 {
+        exe::write_f32(exe::a().real_dt, fixed);
     }
 }
 
@@ -242,6 +270,7 @@ unsafe extern "win64" fn on_frame(_regs: *mut Registers, ori: usize, _user: usiz
         return 1;
     }
     crate::trace::mark("frame_begin");
+    crate::clock::frame_begin();
     crate::probe::frame_begin();
     // SAFETY: `ori` is the relocated original frame (no arguments, bool in al).
     let f: unsafe extern "C" fn() -> u8 = unsafe { std::mem::transmute(ori) };

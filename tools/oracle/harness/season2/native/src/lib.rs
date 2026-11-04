@@ -10,6 +10,7 @@
 #![cfg(all(windows, target_arch = "x86_64"))]
 
 mod capture;
+mod clock;
 mod commands;
 mod d3d;
 mod events;
