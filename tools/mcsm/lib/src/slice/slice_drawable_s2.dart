@@ -14,9 +14,9 @@ import 'slice_programs_s2.dart';
 /// (`meshes/<stem>.s2vtx`); a material prop's (a character's, named by a
 /// mesh's material handle, formats/s2/materials.md) is drawn by meshes not
 /// known here, so it counts as both ways, skinned and lightmapped. A mesh's
-/// own material is lightmapped when [lightmapped] names its file (the
-/// scenes' MeshSceneLightmapData entries, by name CRC); without that
-/// answer it counts both ways. The cut never drops a program a draw can
+/// own material counts unlightmapped only when [lightmapped] does not name
+/// its file (the scenes' MeshSceneLightmapData entries, by name CRC), else
+/// both ways. The cut never drops a program a draw can
 /// ask for.
 List<S2DrawablePass> s2DrawablePasses(
   String dir, {
@@ -34,7 +34,12 @@ List<S2DrawablePass> s2DrawablePasses(
     final skinned = mesh == null
         ? null
         : _skinned('$dir/meshes/${mesh.replaceAll('.d3dmesh', '.s2vtx')}');
-    final lm = mesh == null || lightmapped == null ? null : lightmapped(mesh);
+    // A mesh no lightmap data lists never draws lightmapped; one that is
+    // listed may still draw without (the runtime looks its entry up per
+    // agent), so it counts both ways.
+    final lm = mesh == null || lightmapped == null || lightmapped(mesh)
+        ? null
+        : false;
     final j = jsonDecode(f.readAsStringSync());
     for (final (type, crc) in _passes(j)) {
       for (final s in skinned == null ? const [false, true] : [skinned]) {
