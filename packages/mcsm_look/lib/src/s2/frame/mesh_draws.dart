@@ -12,6 +12,7 @@ import '../program_choice.dart';
 import '../shader_index.dart';
 import 'frame_builder.dart';
 import 'frame_source.dart';
+import 'hbao_passes.dart';
 import 'mesh_resources.dart';
 import 'mesh_skinning.dart';
 import 'slice_assets.dart';
@@ -293,9 +294,12 @@ S2ProgramChoice? s2DrawProgram(
   f.index,
   d.slot,
   passType,
+  // Without the HBAO passes nothing writes their target, so meshes ask for
+  // no HBAO. [INF]
   staticRequest: s2StaticRequest(
     skinned: d.mesh.skinned,
     lightmapped: d.lightmap != null,
+    hbao: s2HbaoOn(f),
   ),
   dynamicRequest: s2DynamicRequest(
     lightBits: s2DrawLightBits(f, d.group),
