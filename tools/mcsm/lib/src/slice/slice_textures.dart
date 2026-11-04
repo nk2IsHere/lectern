@@ -22,8 +22,15 @@ extension _SliceTextures on SliceRun {
         // With the shipped mip levels (`<stem>.mip<k>.png`), which the look
         // samples as the exe does (D3DTEXF_POINT mips for point-sampled
         // textures) instead of a generated chain.
-        final c = convertTexture(info, mips: true);
         final stem = safeFileName(_stem(t));
+        if (onlyLogic) {
+          write(
+            'textures/$stem.json',
+            utf8.encode(jsonText(textureSidecar(info))),
+          );
+          return ['textures/$stem.json'];
+        }
+        final c = convertTexture(info, mips: true);
         // The PNG, its mips and S2's further layers and raw texels
         // (ConvertedTexture.files); the sidecar listed second, as always.
         final files = c.files(stem);

@@ -50,6 +50,11 @@ String _wrap(int w) => switch (w) {
   _ => 'clamp',
 };
 
+/// [t]'s sidecar as [convertTexture] writes it without mips; S2's without
+/// decoding a texel (a headless slice keeps only the sidecars).
+Map<String, Object?> textureSidecar(TextureInfo t) =>
+    t.version == 9 ? _sidecarS2(t, 0) : convertTexture(t).sidecar;
+
 /// T3Texture (S1 v5) → PNG (mip 0) + sidecar describing what PNG can't hold,
 /// and with [mips] the shipped mip levels below it as PNGs: the exe uploads
 /// every stored level and samples them (a point-sampled texture with

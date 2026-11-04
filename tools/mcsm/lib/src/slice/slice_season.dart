@@ -7,6 +7,7 @@ class SliceSeason {
     required this.jesseMaleSets,
     required this.choiceLogPrefix,
     this.extraRoots = _none,
+    this.previousGameSaves = _none,
     this.preloadPackages = false,
     this.shaders = false,
   });
@@ -23,6 +24,12 @@ class SliceSeason {
   /// Files the season loads by a name no string constant holds, walked as
   /// extra roots when the boot has them.
   final List<String> Function() extraRoots;
+
+  /// The event stores a new game copies the previous season's choices from
+  /// (S2's Menu_SaveFileCreator.lua: `"exampleGameSave" ..
+  /// string.format("%02d", n)`, its Start Now taking 39, its random pick
+  /// any that exists), carried with their pages where the boot has them.
+  final List<String> Function() previousGameSaves;
 
   /// Whether the walk follows the scenes' and dialogs' preload packages
   /// (what the exe preloads with them). S1 ships them too, but its slices
@@ -60,6 +67,11 @@ class SliceSeason {
         'skM1_jesse201_$part$suffix.d3dtx',
   ];
 
+  static List<String> _s2PreviousGameSaves() => [
+    for (var n = 1; n < 100; n++)
+      'exampleGameSave${n.toString().padLeft(2, '0')}.estore',
+  ];
+
   static const s1 = SliceSeason._(
     jesseMaleSets: _s1Jesse,
     choiceLogPrefix: 'generatedLog10',
@@ -69,6 +81,7 @@ class SliceSeason {
     jesseMaleSets: _s2Jesse,
     choiceLogPrefix: 'generatedLog20',
     extraRoots: _s2Roots,
+    previousGameSaves: _s2PreviousGameSaves,
     preloadPackages: true,
     shaders: true,
   );

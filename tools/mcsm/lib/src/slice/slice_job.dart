@@ -57,6 +57,7 @@ SliceResult runSlice({
   String? unluacJar,
   GameProfile? season,
   bool onlyEnlighten = false,
+  bool onlyLogic = false,
 }) => SliceRun(
   installDir: installDir,
   scene: scene,
@@ -68,6 +69,7 @@ SliceResult runSlice({
   unluacJar: unluacJar,
   season: season,
   onlyEnlighten: onlyEnlighten,
+  onlyLogic: onlyLogic,
 ).run();
 
 /// One slice: what [runSlice]'s phases share (the mounted boot, its names,
@@ -84,6 +86,7 @@ class SliceRun {
     this.unluacJar,
     this.season,
     this.onlyEnlighten = false,
+    this.onlyLogic = false,
   });
   final String installDir;
   final String? scene;
@@ -98,6 +101,12 @@ class SliceRun {
   /// Only the Enlighten folders (`--only=enlighten`): the walk, then
   /// [_enlighten] alone.
   final bool onlyEnlighten;
+
+  /// What a headless session reads (`--only=logic`): no texels (each
+  /// texture's sidecar only), probes, Enlighten folders or shaders, which
+  /// only the look reads; an S2 episode's lightmaps would otherwise fill the
+  /// disk.
+  final bool onlyLogic;
 
   // The mount (run).
   late final GameInstall inst;
@@ -192,8 +201,10 @@ class SliceRun {
       }
       _textures();
       _fonts();
-      _probes();
-      _enlighten();
+      if (!onlyLogic) {
+        _probes();
+        _enlighten();
+      }
       _skeletons();
       _rigs();
       _meshes();
@@ -202,7 +213,7 @@ class SliceRun {
       _banks();
       _records();
       _materials();
-      _shaders();
+      if (!onlyLogic) _shaders();
       _estores();
       _particles();
       _flows();
@@ -235,6 +246,7 @@ class SliceRun {
     final fileNames = [for (final c in vfs.allCopies()) c.first.name];
     final syms = MapSymbolNames(fileNames);
     EpisodeScenes? ep;
+    var missingScenes = const <String>[];
     if (scene == null) {
       ep = episodeScenes(
         (n) => VfsSliceInput(vfs, syms, registry: reg).root(n),
@@ -248,14 +260,16 @@ class SliceRun {
           '',
         );
       }
+      // The shared location map names later episodes' scenes too (S2's
+      // lists adv_mushroomIsland, which only Ep202's boot holds); the
+      // episode never reaches a scene its boot lacks, so it stays out.
       final missing = ep.scenes.where((s) => vfs.resolve(s) == null).toList();
-      if (missing.isNotEmpty) {
+      if (missing.length == ep.scenes.length) {
         vfs.close();
-        throw UsageException(
-          '${missing.join(', ')} not in the $episode boot',
-          '',
-        );
+        throw UsageException('no scene of $episode is in its boot', '');
       }
+      ep.scenes.removeWhere(missing.contains);
+      missingScenes = missing;
       // The UI and logic scenes the episode's Lua adds: every one the boot holds.
       addedScenes = [
         ...addedScenes,
@@ -287,6 +301,8 @@ class SliceRun {
     }
     final allSyms = MapSymbolNames(allNames);
     final early = <String>[
+      for (final m in missingScenes)
+        'scene $m of the location map is not in the $episode boot',
       if (profile == null)
         'no episode set holds $main: the global mount is used and --jesse is not applied',
     ];

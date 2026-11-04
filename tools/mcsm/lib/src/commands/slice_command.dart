@@ -36,9 +36,10 @@ class SliceCommand extends Command<int> {
       )
       ..addOption(
         'only',
-        allowed: ['enlighten'],
+        allowed: ['enlighten', 'logic'],
         help:
-            'Write only this part: enlighten = each 3D scene\'s enlighten/ folder (blobs, manifest, material table) and the bases, for Enlighten checks.',
+            'Write only this part: enlighten = each 3D scene\'s enlighten/ folder (blobs, manifest, material table) and the bases, for Enlighten checks; '
+            'logic = what a headless session reads (texture sidecars without texels; no probes, Enlighten or shaders).',
       )
       ..addOption(
         'jesse',
@@ -97,6 +98,7 @@ class SliceCommand extends Command<int> {
       episodeSet: episode,
       jesse: JesseVoice.values.byName(argResults!['jesse'] as String),
       onlyEnlighten: argResults!['only'] == 'enlighten',
+      onlyLogic: argResults!['only'] == 'logic',
       addedScenes: [
         for (final n in ((argResults!['add-scenes'] as String?) ?? '').split(
           ',',

@@ -115,6 +115,8 @@ void main() {
     expect(pngPixels(c.layers[4].first, 1, 1), [255, 255, 0, 128]);
     expect(c.raw!.length, 6 * 8);
     expect(c.sidecar['rawFormat'], 'rgba16f');
+    // A headless slice's sidecar, without the texels, is the same.
+    expect(textureSidecar(t), c.sidecar);
     expect(c.files('t').map((f) => f.$1), [
       't.png',
       for (var k = 1; k < 6; k++) 't.layer$k.png',

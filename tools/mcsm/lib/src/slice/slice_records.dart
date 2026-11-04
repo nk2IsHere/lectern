@@ -38,19 +38,24 @@ extension _SliceRecords on SliceRun {
     final epNumber = ep == null
         ? null
         : episodeNumberOf(input.root, syms.nameOf, episode!);
-    for (final n
-        in epNumber == null
-            ? const <String>[]
-            : switch (SliceSeason.of(inst.profile).choiceLogPrefix) {
-                null => const <String>[],
-                final prefix => generatedChoiceLogs(
-                  epNumber,
-                  (n) => vfs.resolve(n) == null
-                      ? null
-                      : syms.nameOf(crc64OfName(n)),
-                  prefix: prefix,
-                ),
-              }) {
+    String? resolve(String n) =>
+        vfs.resolve(n) == null ? null : syms.nameOf(crc64OfName(n));
+    final season = SliceSeason.of(inst.profile);
+    for (final n in [
+      if (epNumber != null)
+        ...switch (season.choiceLogPrefix) {
+          null => const <String>[],
+          final prefix => generatedChoiceLogs(
+            epNumber,
+            resolve,
+            prefix: prefix,
+          ),
+        },
+      // The previous season's outcomes a new game imports (S2's save file
+      // creator); only an episode slice starts new games.
+      if (ep != null)
+        for (final n in season.previousGameSaves()) ?resolve(n),
+    ]) {
       record(n, 'estore');
       asset(n, 'estore', () {
         final f = need(n);

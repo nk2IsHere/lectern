@@ -43,45 +43,52 @@ ConvertedTexture _convertTextureS2(TextureInfo t, {required bool mips}) {
   }
   return ConvertedTexture(
     base.first,
-    {
-      'name': t.name,
-      'version': t.version,
-      'width': t.width,
-      'height': t.height,
-      'sourceFormat': t.format,
-      'type': t.type,
-      'colorSpace': t.gamma == 1 ? 'srgb' : 'linear',
-      'filter': t.pointSampled ? 'nearest' : 'linear',
-      'wrapU': _wrap(t.wrapU),
-      'wrapV': _wrap(t.wrapV),
-      'samplerState': t.sampler,
-      'alphaMode': t.alphaMode,
-      'colorMode': t.colorMode,
-      'hdrLightmapScale': t.hdrLightmapScale,
-      'importScale': t.importScale,
-      'specularGlossExponent': t.specularGlossExponent,
-      'toonGradientCutoff': t.toonGradientCutoff,
-      'uvOffset': t.uvOffset,
-      'uvScale': t.uvScale,
-      'mipCount': t.mipCount,
-      if (base.length > 1) 'mipFiles': base.length - 1,
-      'layout': _layoutNames[t.layout],
-      'depth': t.depth,
-      'arraySize': t.arraySize,
-      'layers': t.layers,
-      'swizzle': t.swizzle,
-      if (t.arrayFrameNames.isNotEmpty)
-        'arrayFrameNames': [for (final s in t.arrayFrameNames) hex64(s)],
-      if (rawFormat != null) ...{
-        'rawFile': true,
-        'rawFormat': rawFormat,
-        'rawLayout': 'layer-major, mips from 0, rows tightly packed',
-      },
-    },
+    _sidecarS2(t, base.length - 1),
     base.skip(1).toList(),
     layers,
     raw,
   );
+}
+
+/// The sidecar of an S2 texture whose PNGs carry [mipFiles] mips below the
+/// base (`<stem>.mip<k>.png`); its texels are not read.
+Map<String, Object?> _sidecarS2(TextureInfo t, int mipFiles) {
+  final rawFormat = _rawFormats[t.format];
+  return {
+    'name': t.name,
+    'version': t.version,
+    'width': t.width,
+    'height': t.height,
+    'sourceFormat': t.format,
+    'type': t.type,
+    'colorSpace': t.gamma == 1 ? 'srgb' : 'linear',
+    'filter': t.pointSampled ? 'nearest' : 'linear',
+    'wrapU': _wrap(t.wrapU),
+    'wrapV': _wrap(t.wrapV),
+    'samplerState': t.sampler,
+    'alphaMode': t.alphaMode,
+    'colorMode': t.colorMode,
+    'hdrLightmapScale': t.hdrLightmapScale,
+    'importScale': t.importScale,
+    'specularGlossExponent': t.specularGlossExponent,
+    'toonGradientCutoff': t.toonGradientCutoff,
+    'uvOffset': t.uvOffset,
+    'uvScale': t.uvScale,
+    'mipCount': t.mipCount,
+    if (mipFiles > 0) 'mipFiles': mipFiles,
+    'layout': _layoutNames[t.layout],
+    'depth': t.depth,
+    'arraySize': t.arraySize,
+    'layers': t.layers,
+    'swizzle': t.swizzle,
+    if (t.arrayFrameNames.isNotEmpty)
+      'arrayFrameNames': [for (final s in t.arrayFrameNames) hex64(s)],
+    if (rawFormat != null) ...{
+      'rawFile': true,
+      'rawFormat': rawFormat,
+      'rawLayout': 'layer-major, mips from 0, rows tightly packed',
+    },
+  };
 }
 
 /// S2-only uncompressed formats → RGBA8. RG8 (SMAA's area lookup) puts its
