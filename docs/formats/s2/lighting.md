@@ -137,9 +137,9 @@ Tools: `research/2026-11-03/s2d1/` (`dxbc_disasm.py`, `probe_s2.py`).
 - Shadow cameras have no last frame: their previous view is an unturned camera's at the origin; their sInvGameSize and HBAO size stay the game's.
 - Pass 3 ("Static ShadowMap") renders the cinematic rig's casters through an orthographic camera into its own 504 texture that this frame never reads; the port does not draw it.
 
-## Moment mips [ORACLE2 ep201 Treasure Room Intro, passes 5–8, 11–14, 49–64]
+## Moment mips [EXE2 0x1401a0d30] [ORACLE2 ep201 Treasure Room Intro, passes 5–8, 11–14, 49–64]
 
-- MakeMipLevel_Array redraws mips 1–4 of each finished atlas layer over the cells drawn (whole layers for cascades), quads of (clip xy, uv) in 16-byte vertices; the capture binds mip 0 for the first pass and mip 1 for the later ones; the vertex stage binds BufferCamera filled for the mip's size.
+- MakeMipLevel_Array redraws mips 1–4 of each finished atlas layer over the cells drawn (whole layers for cascades), quads of (clip xy, uv) in 16-byte vertices; each pass samples a one-mip view of level n − 1 (view slice, one slice, mip n − 1, one mip; the capture reports mip 1 for every pass after the first, a stale view in RenderDoc's reading); the vertex stage binds BufferCamera filled for the mip's size.
 
 ## Glow output [LOCAL dxbc_disasm.py, ps 1581] [ORACLE2 ep201 Treasure Room Intro]
 

@@ -32,10 +32,11 @@ const S2AtlasRect s2WholeLayer = (0, 0, 1, 1);
 }
 
 /// The moment atlas's mip chain for [layer] over [rects]: one
-/// MakeMipLevel_Array pass per mip 1..4, each sampling the level above.
-/// The oracle's capture binds mip 0 for the first pass and mip 1 for every
-/// later one (each pass's view is RenderDoc's), which the passes keep.
-/// [ORACLE2 ep201 Treasure Room Intro, passes 5–14 and 49–64]
+/// MakeMipLevel_Array pass per mip 1..4, each sampling the level above
+/// through a one-mip view of it (the exe's view takes mip n − 1; the
+/// capture reports mip 1 for every pass after the first, a stale view in
+/// RenderDoc's reading). [EXE2 0x1401a0d30] [ORACLE2 ep201 Treasure Room
+/// Intro, passes 5–14 and 49–64]
 void s2AtlasMips(S2Frame f, int layer, List<S2AtlasRect> rects) {
   final c = f.context;
   final prog = c.programOrNull('MakeMipLevel_Array');
@@ -78,7 +79,7 @@ void s2AtlasMips(S2Frame f, int layer, List<S2AtlasRect> rects) {
           textures: {
             'Sampler_sPostInput0': S2TargetTexture(
               S2Targets.shadowAtlas,
-              mip: mip == 1 ? 0 : 1,
+              mip: mip - 1,
               layer: layer,
             ),
           },
