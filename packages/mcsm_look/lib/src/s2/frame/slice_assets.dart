@@ -1,0 +1,187 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import '../constant_block.dart';
+import '../material_s2.dart';
+import '../mesh_streams.dart';
+
+/// A batch's bounding sphere in its mesh's space: the centre of the box
+/// around the vertices its indices reach and half the box's diagonal, the
+/// sphere the exe culls a batch by. [ORACLE2 ep201 Treasure Room Intro]
+/// [INF]
+typedef S2Sphere = ({double x, double y, double z, double r});
+
+/// A texture's sampler state and type as its `.d3dtx` stores them
+/// (formats/telltale/visual/textures.md "sampler state").
+typedef S2TextureInfo = ({int samplerState, int type});
+
+/// What S2's mesh passes read of a slice besides its shaders: mesh streams
+/// and batch bounds, materials with their property chains, and texture
+/// sampler states. Loaded on first use and kept.
+class S2SliceAssets {
+  S2SliceAssets(this.dir);
+
+  /// The slice directory (holding `meshes/`, `materials/`, `textures/`).
+  final String dir;
+  final _streams = <String, S2MeshStreams?>{};
+  final _spheres = <String, List<S2Sphere>>{};
+  final _props = <String, Map<String, Object?>?>{};
+  final _materials = <String, (S2Material, S2KeyValue)?>{};
+  final _textures = <String, S2TextureInfo?>{};
+
+  /// `meshes/<stem>.s2vtx`, null when the slice lacks it.
+  S2MeshStreams? streams(String stem) => _streams.putIfAbsent(stem, () {
+    final f = File('$dir/meshes/$stem.s2vtx');
+    return f.existsSync() ? S2MeshStreams.parse(f.readAsBytesSync()) : null;
+  });
+
+  /// Each batch's bounding sphere, in [S2MeshStreams.batches] order.
+  List<S2Sphere> spheres(String stem, S2MeshStreams mesh) =>
+      _spheres.putIfAbsent(stem, () {
+        final pos = mesh.attribute('POSITION', 0)!;
+        final (stride, bytes) = mesh.vertexBuffer(pos.buffer);
+        final bd = ByteData.sublistView(bytes);
+        final ib = [
+          for (var k = 0; k < 2; k++)
+            k < (mesh.header['indexBuffers'] as List).length
+                ? Uint16List.sublistView(mesh.indexBuffer(k))
+                : Uint16List(0),
+        ];
+        return [
+          for (final b in mesh.batches)
+            _sphere(ib[b.shadow ? 1 : 0], b, bd, stride, pos.offset),
+        ];
+      });
+
+  static S2Sphere _sphere(
+    Uint16List idx,
+    S2MeshBatch b,
+    ByteData bd,
+    int stride,
+    int offset,
+  ) {
+    final lo = [double.infinity, double.infinity, double.infinity];
+    final hi = [-double.infinity, -double.infinity, -double.infinity];
+    final end = math.min(b.startIndex + b.numIndices, idx.length);
+    for (var i = b.startIndex; i < end; i++) {
+      final at = idx[i] * stride + offset;
+      for (var c = 0; c < 3; c++) {
+        final v = bd.getFloat32(at + 4 * c, Endian.little);
+        if (v < lo[c]) lo[c] = v;
+        if (v > hi[c]) hi[c] = v;
+      }
+    }
+    if (lo[0] > hi[0]) return (x: 0, y: 0, z: 0, r: 0);
+    final dx = hi[0] - lo[0], dy = hi[1] - lo[1], dz = hi[2] - lo[2];
+    return (
+      x: (lo[0] + hi[0]) / 2,
+      y: (lo[1] + hi[1]) / 2,
+      z: (lo[2] + hi[2]) / 2,
+      r: math.sqrt(dx * dx + dy * dy + dz * dz) / 2,
+    );
+  }
+
+  /// The texture [stem]'s sampler state and type (`textures/<stem>.json`).
+  S2TextureInfo? texture(String stem) => _textures.putIfAbsent(stem, () {
+    final f = File('$dir/textures/$stem.json');
+    if (!f.existsSync()) return null;
+    final j = jsonDecode(f.readAsStringSync()) as Map;
+    return (
+      samplerState: (j['samplerState'] as int?) ?? 0x11,
+      type: (j['type'] as int?) ?? 0,
+    );
+  });
+
+  /// Material [index] of [mesh] ([stem]): its compiled data, from the
+  /// materials mirror by the mesh's material handle, and its property
+  /// chain (the embedded material's own keys, then its parent props in
+  /// order, depth first; formats/s2/materials.md "Where the values come
+  /// from").
+  (S2Material, S2KeyValue)? material(
+    String stem,
+    S2MeshStreams mesh,
+    int index,
+  ) => _materials.putIfAbsent('$stem#$index', () {
+    final handle = s2Hex64(mesh.materialHandles[index]);
+    final f = File('$dir/materials/$stem.d3dmesh.json');
+    if (!f.existsSync()) return null;
+    final mirror = jsonDecode(f.readAsStringSync()) as Map;
+    for (final e in (mirror['materials'] as List).cast<Map>()) {
+      if (s2Hex64(e['resource'] as String) != handle) continue;
+      final md = (e['material'] as Map)['material'] as Map<String, Object?>;
+      final name = s2Hex64((md['mMaterialName'] as Map)[r'$sym'] as String);
+      final m = _embedded[name] ?? const {};
+      final props = ((m['properties'] as Map?) ?? const {})
+          .cast<String, Object?>();
+      final own = <String, Object?>{
+        for (final MapEntry(:key, :value) in props.entries)
+          _key(key): (value as Map)['value'],
+      };
+      final parents = [
+        for (final p in (m['parents'] as List? ?? const [])) '$p',
+      ];
+      Object? chain(String key) {
+        final k = _key(key);
+        if (own.containsKey(k)) return own[k];
+        for (final p in parents) {
+          final v = _propValue(p, k);
+          if (v != null) return v;
+        }
+        return null;
+      }
+
+      return (S2Material.fromJson(md), chain);
+    }
+    return null;
+  });
+
+  /// Embedded material props (own keys, parents) by mMaterialName, from
+  /// the mesh and rig GLBs (skinned meshes' materials live in the rigs).
+  late final Map<String, Map> _embedded = () {
+    final out = <String, Map>{};
+    for (final sub in ['meshes', 'rigs']) {
+      final d = Directory('$dir/$sub');
+      if (!d.existsSync()) continue;
+      for (final f in d.listSync().whereType<File>()) {
+        if (!f.path.endsWith('.glb')) continue;
+        final glb = f.readAsBytesSync();
+        final n = ByteData.sublistView(glb).getUint32(12, Endian.little);
+        final gltf = jsonDecode(utf8.decode(glb.sublist(20, 20 + n))) as Map;
+        for (final m in (gltf['materials'] as List? ?? const []).cast<Map>()) {
+          final mat = (m['extras'] as Map?)?['material'] as Map?;
+          final v = (mat?['properties'] as Map?)?['__T3MaterialData__'];
+          if (v is! Map) continue;
+          final name = ((v['value'] as Map)['mMaterialName'] as Map)[r'$sym'];
+          out.putIfAbsent(s2Hex64(name as String), () => mat!);
+        }
+      }
+    }
+    return out;
+  }();
+
+  static final _hexKey = RegExp(r'^[0-9a-f]{16}$');
+  static String _key(String k) =>
+      _hexKey.hasMatch(k) ? k : s2SymbolConcat('0' * 16, k);
+
+  Object? _propValue(String file, String key) {
+    final p = _props.putIfAbsent(file, () {
+      final f = File('$dir/json/prop/$file.json');
+      if (!f.existsSync()) return null;
+      return (jsonDecode(f.readAsStringSync()) as Map)['root']
+          as Map<String, Object?>;
+    });
+    if (p == null) return null;
+    for (final e in (p['props'] as List).cast<Map>()) {
+      if (s2Hex64((e['key'] as Map)[r'$sym'] as String) == key) {
+        return e['value'];
+      }
+    }
+    for (final par in (p['parents'] as List? ?? const []).cast<Map>()) {
+      final v = _propValue(par['file'] as String, key);
+      if (v != null) return v;
+    }
+    return null;
+  }
+}

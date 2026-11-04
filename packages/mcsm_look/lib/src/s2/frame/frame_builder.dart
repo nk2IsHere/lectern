@@ -4,6 +4,7 @@ import '../camera_buffer.dart';
 import '../constant_block.dart';
 import '../frame_plan.dart';
 import '../light_env.dart';
+import '../light_env_buffers.dart';
 import '../light_env_model.dart';
 import '../scene_buffers.dart';
 import '../shader_index.dart';
@@ -13,6 +14,7 @@ import 'frame_targets.dart';
 import 'mesh_passes.dart';
 import 'post_passes.dart';
 import 'shadow_passes.dart';
+import 'slice_assets.dart';
 
 /// What S2's frame keeps from one frame to the next: the last view matrix
 /// (motion vectors, the previous view-projection), the scene's own clock
@@ -44,6 +46,15 @@ class S2Frame {
   S2RenderPrefs get prefs => builder.prefs;
   S2FrameMemory get memory => builder.memory;
   S2CameraState get cameraState => source.camera!;
+
+  /// What the shadow and light-grid groups hand the main pass: the key
+  /// light's cascades, each local light's shadow placement by name, and the
+  /// texel buffers CS_LightDepthParameters and the cascade fit write
+  /// (formats/s2/lighting.md "BufferLightEnv", "BufferLightEnvData"). The
+  /// defaults are the treasure room's unfitted key light and no buffers.
+  S2KeyShadow keyShadow = S2KeyShadow.unfitted();
+  Map<String, S2LightShadow> lightShadows = {};
+  S2TextureRef? lightDepthParameters, shadowCascades;
 
   /// BufferScene for the frame (the G-buffer, shadow, main and final
   /// resolve passes bind it; formats/s2/frame.md "BufferScene").
@@ -113,6 +124,11 @@ class S2FrameBuilder {
   /// The 3D view's render size and the back buffer's.
   final int width, height, backWidth, backHeight;
   final memory = S2FrameMemory();
+
+  /// The slice's meshes, materials and texture states the mesh passes read.
+  late final S2SliceAssets assets = S2SliceAssets(
+    index.dir.substring(0, index.dir.length - '/shaders'.length),
+  );
 
   /// The last built frame's warnings (S2FrameContext.warnings).
   List<String> warnings = const [];
