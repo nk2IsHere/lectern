@@ -124,7 +124,7 @@ List<S2MeshDraw> s2SortTranslucent(S2Frame f, List<S2MeshDraw> draws) {
 
 /// The blended key of a draw on Render Layer [layer] at view depth
 /// [depth] with sub-index [sub] (the UI views' texts sort with their
-/// meshes by it). [EXE2 0x14052a760]
+/// meshes by it; formats/s2/frame.md "Which batches draw").
 int s2BlendedKey(int layer, double depth, int sub) {
   final l = layer.clamp(-0x8000, 0x7fff) + 0x8000;
   final far = (ucrt.r32(1 - _fraction(depth)) * 1023).truncate();
