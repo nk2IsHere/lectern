@@ -47,6 +47,7 @@ class S2FrameRunner {
   /// target holds newer bytes than the twin (s2_runner_srgb.dart).
   final _baseStale = <String>{}, _twinStale = <String>{};
   final _slots = Expando<Map<String, Object>>('S2 shader slots');
+  final _fileTextures = Expando<gpu.Texture>('S2 file textures');
   final _packed = Expando<Map<String, (gpu.VertexLayout, Uint8List)>>(
     'S2 packed inline vertices',
   );

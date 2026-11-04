@@ -75,7 +75,13 @@ extension S2RunnerResources on S2FrameRunner {
   }
 
   gpu.Texture _texture(S2TextureRef? ref, String type) => switch (ref) {
-    final S2FileTexture f => assets.texture(f.stem, srgb: f.srgb),
+    // A plan's file textures are often the same objects frame to frame
+    // (the frame builder keeps a draw's textures), so the lookup by name
+    // runs once per object.
+    final S2FileTexture f => _fileTextures[f] ??= assets.texture(
+      f.stem,
+      srgb: f.srgb,
+    ),
     // The exe reads its depth target's stencil through a uint view, which
     // the engine can't make: the G-buffer's stencil value (3, every opaque
     // draw's reference) stands in (a known difference: sky pixels count).
