@@ -50,6 +50,10 @@ class S2FrameContext {
   final buffers = <String, S2BufferSpec>{};
   final passes = <S2PassPlan>[];
 
+  /// What the frame could not build as the exe does (a program the slice
+  /// lacks), for the checks and the player's log.
+  final warnings = <String>[];
+
   S2FramePlan get plan => S2FramePlan(targets, passes, buffers: buffers);
 
   /// Declares target [name] (or checks its earlier declaration matches).
@@ -77,6 +81,21 @@ class S2FrameContext {
     Iterable<String> features = const [],
     int quality = 0,
   ]) => index.engine(effect, features, quality);
+
+  /// [program], or null with a warning when the slice lacks it (the pass
+  /// is then left out rather than drawn with another program).
+  S2Program? programOrNull(
+    String effect, [
+    Iterable<String> features = const [],
+    int quality = 0,
+  ]) {
+    try {
+      return index.engine(effect, features, quality);
+    } on StateError catch (e) {
+      warnings.add(e.message);
+      return null;
+    }
+  }
 
   /// Starts a render pass; draws go into the returned pass's list.
   S2RenderPassPlan renderPass(

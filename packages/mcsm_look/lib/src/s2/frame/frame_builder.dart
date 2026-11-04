@@ -101,6 +101,9 @@ class S2FrameBuilder {
   final int width, height, backWidth, backHeight;
   final memory = S2FrameMemory();
 
+  /// The last built frame's warnings (S2FrameContext.warnings).
+  List<String> warnings = const [];
+
   /// The plan for the source's current frame, or null when no camera shows.
   S2FramePlan? build(S2FrameSource source) {
     final cam = source.camera;
@@ -132,6 +135,7 @@ class S2FrameBuilder {
     s2AddLightGrid(f);
     s2AddMainPass(f);
     s2AddPost(f);
+    warnings = context.warnings;
     memory
       ..prevView = viewMatrix
       ..frame += 1;
