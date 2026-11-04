@@ -127,6 +127,7 @@ extension GameSessionState on GameSession {
         ..iter(season2.running, w.ref)
         ..boolean(season2.freewalk);
       enlightenOf(this).snapWrite(w);
+      s2Visibility!.snapWrite(w);
     }
   }
 
@@ -251,6 +252,7 @@ extension GameSessionState on GameSession {
       r.setInto(season2.running, r.ref<GameAgent>);
       season2.freewalk = r.boolean();
       enlightenOf(this).snapRead(r);
+      s2Visibility!.snapRead(r);
     }
     _choreLayers.clear();
     _choreCameraMemo.clear();

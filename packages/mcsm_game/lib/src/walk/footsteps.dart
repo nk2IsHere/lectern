@@ -23,10 +23,16 @@ class _Foot {
   /// above the max height.
   bool down = true;
 
-  /// S2: the foot's height and world position in the last frame's pose,
-  /// which Minecraft2.exe's monitor reads (null before the first frame).
-  double? lastH;
-  Vec? lastP;
+  /// S2: the foot node as it stands, its height and position in the
+  /// agent's frame, which Minecraft2.exe's monitor reads: the pose of the
+  /// last frame whose render step mixed the skeleton (null before one).
+  double? nodeH;
+  Vec? nodeT;
+
+  /// S2: this frame's pose of the foot, which reaches the node if the
+  /// render step mixes the skeleton.
+  double? pendH;
+  Vec? pendT;
 }
 
 /// One agent's Footsteps2 (an object of 0x90 bytes).
@@ -48,19 +54,24 @@ class Footsteps2 {
   void snapWrite(SnapWriter w) {
     final s2 = session.runtime.engine.minecraft2;
     w.str(_nodesKey);
+    void vec(Vec? p) {
+      w.boolean(p != null);
+      if (p != null) {
+        w
+          ..f64(p.x)
+          ..f64(p.y)
+          ..f64(p.z);
+      }
+    }
+
     w.list(_feet, (f) {
       w.str(f.node);
       w.boolean(f.down);
       if (s2) {
-        w.f64OrNull(f.lastH);
-        final p = f.lastP;
-        w.boolean(p != null);
-        if (p != null) {
-          w
-            ..f64(p.x)
-            ..f64(p.y)
-            ..f64(p.z);
-        }
+        w.f64OrNull(f.nodeH);
+        vec(f.nodeT);
+        w.f64OrNull(f.pendH);
+        vec(f.pendT);
       }
     });
   }
@@ -68,11 +79,15 @@ class Footsteps2 {
   void snapRead(SnapReader r) {
     final s2 = session.runtime.engine.minecraft2;
     _nodesKey = r.str();
+    Vec? vec() => r.boolean() ? Vec(r.f64(), r.f64(), r.f64()) : null;
     r.listInto(_feet, () {
       final f = _Foot(r.str())..down = r.boolean();
       if (s2) {
-        f.lastH = r.f64OrNull();
-        if (r.boolean()) f.lastP = Vec(r.f64(), r.f64(), r.f64());
+        f
+          ..nodeH = r.f64OrNull()
+          ..nodeT = vec()
+          ..pendH = r.f64OrNull()
+          ..pendT = vec();
       }
       return f;
     });
@@ -110,26 +125,37 @@ class Footsteps2 {
     if (session.dt * agent.scene.timeScale < 1e-6) return true;
     final minH = _float(_minHeight, 0.05), maxH = _float(_maxHeight, 0.075);
     // Minecraft2.exe's monitor reads the foot node's world transform without
-    // mixing the skeleton first, so it sees the pose drawn last frame
-    // (formats/s2/sound-frame.md, "Footsteps").
+    // mixing the skeleton first, so it sees the pose of the last render step
+    // that mixed it: last frame's for a drawn agent, an older one for an
+    // agent off screen (formats/s2/sound-frame.md, "Footsteps";
+    // formats/s2/frame.md "Skeletons mix only for drawn agents").
     final s2 = session.runtime.engine.minecraft2;
+    final mixed = !s2 || session.s2SkeletonMixed(agent.name);
     for (final f in _feet) {
       // The foot's height in the agent's frame: its world position taken
       // into the agent node's world transform, i.e. the joint's
-      // position under the agent root, from the last drawn pose.
+      // position under the agent root.
       final m = session.runtime.world.jointLocal(agent.name, f.node);
       if (m == null) continue;
-      var h = m.getTranslation().y;
+      final t = m.getTranslation();
+      var h = t.y;
       Vec? at;
       if (s2) {
-        final now = h, p = _footWorld(m);
-        final last = f.lastH;
-        at = f.lastP;
+        if (mixed && f.pendH != null) {
+          f
+            ..nodeH = f.pendH
+            ..nodeT = f.pendT;
+        }
         f
-          ..lastH = now
-          ..lastP = p;
-        if (last == null) continue;
-        h = last;
+          ..pendH = h
+          ..pendT = Vec(t.x, t.y, t.z);
+        final node = f.nodeH, local = f.nodeT;
+        if (node == null || local == null) continue;
+        h = node;
+        // The node hangs under the agent's root node, which this frame's
+        // Movers already placed.
+        final (rp, rq) = agent.world;
+        at = rp + rq.rotate(local);
       }
       if (f.down) {
         if (h > maxH) f.down = false;

@@ -45,6 +45,7 @@ import '../enlighten/enlighten_update.dart';
 import '../input/input.dart';
 import '../input/input_dispatch.dart';
 import '../input/pad.dart';
+import '../look/s2_visibility.dart';
 import '../lua/objects.dart';
 import '../lua/script_manager.dart';
 import '../lua/slice_host.dart';
@@ -338,6 +339,23 @@ class GameSession implements SceneHooks {
   /// Called at the render step once the world is final: S2's Enlighten
   /// update, which the exe runs in the scene's render build.
   void Function()? onRender;
+
+  /// S2's view test at each render step, which decides whose skeletons
+  /// mix (Footsteps2 reads the result); S2 sessions only, from the first
+  /// render step.
+  S2Visibility? get s2Visibility => runtime.engine.minecraft2
+      ? _s2Visibility ??= S2Visibility(
+          runtime,
+          meshDir: '${slice.root}/meshes',
+          aspect: () => display.renderAspect,
+          hidden: (name) => scenes.findAgent(name)?.hidden ?? false,
+        )
+      : null;
+  S2Visibility? _s2Visibility;
+
+  /// Whether [agent]'s skeleton mixed in the last render step (always on
+  /// S1, whose Footsteps2 mixes it itself).
+  bool s2SkeletonMixed(String agent) => s2Visibility?.mixedLast(agent) ?? true;
 
   /// The player released the snapshot of a frame ([ReleaseOp]; the frame
   /// extractor's pose store).
