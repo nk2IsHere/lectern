@@ -31,19 +31,24 @@ extension S2RunnerResources on S2FrameRunner {
     final attrs = <gpu.VertexAttribute>[];
     var at = 0;
     for (final (a, f, offset) in inputs) {
-      final have = switch (f) {
-        'R32_FLOAT' => 1,
-        'R32G32_FLOAT' => 2,
-        'R32G32B32_FLOAT' => 3,
-        'R32G32B32A32_FLOAT' => 4,
+      // Floats, or unsigned normalized bytes (the UI texts' colours).
+      final (have, bytes) = switch (f) {
+        'R32_FLOAT' => (1, false),
+        'R32G32_FLOAT' => (2, false),
+        'R32G32B32_FLOAT' => (3, false),
+        'R32G32B32A32_FLOAT' => (4, false),
+        'R8G8B8A8_UNORM' => (4, true),
         _ => throw UnsupportedError('S2 vertex format $f'),
       };
       final n = width(a.type);
       for (var v = 0; v < vertices; v++) {
         for (var k = 0; k < n; k++) {
-          final x = k < have
-              ? src.getFloat32(v * g.stride + offset + 4 * k, Endian.little)
-              : (k == 3 ? 1.0 : 0.0);
+          final at0 = v * g.stride + offset;
+          final x = k >= have
+              ? (k == 3 ? 1.0 : 0.0)
+              : bytes
+              ? src.getUint8(at0 + k) / 255
+              : src.getFloat32(at0 + 4 * k, Endian.little);
           out.setFloat32(v * stride + at + 4 * k, x, Endian.little);
         }
       }
