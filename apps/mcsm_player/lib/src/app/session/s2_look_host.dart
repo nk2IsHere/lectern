@@ -79,6 +79,7 @@ class S2LookHost {
   void frame(double dt) {
     if (_inFlight >= 2) {
       skipped++;
+      onTiming?.call('count.s2.skipped', 1);
       return;
     }
     source
@@ -98,6 +99,9 @@ class S2LookHost {
       for (final MapEntry(:key, :value) in builder.timings.entries) {
         t('s2.$key', value);
       }
+      // The last finished frame's command recording and GPU time.
+      t('s2.record', runner.lastRecordMs);
+      t('s2.gpu', runner.lastGpuMs);
     }
     _built = view.frame;
     if (plan == null) return;

@@ -171,11 +171,16 @@ class S2FrameRunner {
   /// The last finished frame's copy of its `present` target.
   gpu.Texture? presented;
 
+  /// The last frame's CPU time recording its commands, and the time from
+  /// its submission to the GPU's completion (ms; profiles).
+  double lastRecordMs = 0, lastGpuMs = 0;
+
   /// Records [plan] and submits it; completes when the GPU is done. With
   /// [present], the frame ends by copying that target into the next of
   /// three presentation textures, [presented] once the GPU is done.
   Future<bool> run(S2FramePlan plan, {String? present}) async {
     await assets.loadShaders(shadersOf(plan));
+    final record = Stopwatch()..start();
     _ensureTargets(plan);
     _ensureBuffers(plan);
     final host = _host ??= S2UniformRing();
@@ -200,8 +205,11 @@ class S2FrameRunner {
       );
     }
     final done = Completer<bool>();
+    lastRecordMs = record.elapsedMicroseconds / 1000;
+    final onGpu = Stopwatch()..start();
     cb.submit(
       completionCallback: (ok) {
+        lastGpuMs = onGpu.elapsedMicroseconds / 1000;
         if (ok && copy != null) presented = copy;
         done.complete(ok);
       },
