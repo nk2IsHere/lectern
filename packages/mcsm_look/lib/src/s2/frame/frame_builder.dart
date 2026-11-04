@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:mcsm_math/ucrt.dart' as ucrt;
+
 import '../camera_buffer.dart';
 import '../constant_block.dart';
 import '../frame_plan.dart';
@@ -135,9 +137,12 @@ class S2FrameBuilder {
 
   /// The plan for the source's current frame, or null when no camera shows.
   S2FramePlan? build(S2FrameSource source) {
+    // The scene's clock runs while the scene is active, shown or not, in
+    // float32 (formats/s2/frame.md "Frame constant buffers").
+    final t = ucrt.r32(memory.sceneTime + ucrt.r32(source.step));
+    memory.sceneTime = t >= 21600 ? ucrt.r32(t - 21600) : t;
     final cam = source.camera;
     if (cam == null) return null;
-    memory.sceneTime = (memory.sceneTime + source.step) % 21600;
     final view = S2CameraView(
       rotation: cam.rotation,
       position: cam.position,
