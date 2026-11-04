@@ -45,6 +45,7 @@ import '../enlighten/enlighten_update.dart';
 import '../input/input.dart';
 import '../input/input_dispatch.dart';
 import '../input/pad.dart';
+import '../look/s2_material_runtime.dart';
 import '../look/s2_visibility.dart';
 import '../lua/objects.dart';
 import '../lua/script_manager.dart';
@@ -352,6 +353,13 @@ class GameSession implements SceneHooks {
         )
       : null;
   S2Visibility? _s2Visibility;
+
+  /// The material runtime sets S2 agents' meshes give them at setup; S2
+  /// sessions only.
+  S2MaterialRuntime? get s2MaterialRuntime => runtime.engine.minecraft2
+      ? _s2MaterialRuntime ??= S2MaterialRuntime(runtime)
+      : null;
+  S2MaterialRuntime? _s2MaterialRuntime;
 
   /// Whether [agent]'s skeleton mixed in the last render step (always on
   /// S1, whose Footsteps2 mixes it itself).

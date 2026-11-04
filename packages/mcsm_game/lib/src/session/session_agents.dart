@@ -372,6 +372,10 @@ extension GameSessionAgents on GameSession {
   }
 
   void _setUpAgent(GameAgent a) {
+    // S2: the mesh render object's setup gives the agent its materials'
+    // runtime sets as parents, before the Lua setup callbacks look for the
+    // keys (formats/s2/materials.md "Runtime properties").
+    s2MaterialRuntime?.attach(a.data, propsOf(a));
     // Agent setup registers SetVisible as the "Runtime: Visible" key
     // callback (see formats/telltale/engine-api/properties.md, "Engine key
     // callbacks from agent setup").

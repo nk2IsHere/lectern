@@ -22,6 +22,7 @@ export 'src/input/input_script.dart';
 export 'src/input/pad.dart';
 export 'src/input/qte_probe.dart';
 export 'src/look/s2_frame_source.dart';
+export 'src/look/s2_material_runtime.dart';
 export 'src/lua/containers.dart';
 export 'src/lua/objects.dart';
 export 'src/lua/script_manager.dart';
