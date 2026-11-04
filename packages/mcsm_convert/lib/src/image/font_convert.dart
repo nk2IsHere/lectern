@@ -7,7 +7,8 @@ import 'texture_convert.dart';
 /// A `.font` for the engine: its metrics and glyph table as JSON, and each
 /// texture page as a PNG.
 class ConvertedFont {
-  ConvertedFont(this.json, this.pages);
+  ConvertedFont(this.json, this.pageTextures)
+    : pages = [for (final t in pageTextures) t.png];
 
   /// `{name, unicode, height, base, fontScale, distanceField, pages,
   /// pageWidth, pageHeight,
@@ -16,6 +17,10 @@ class ConvertedFont {
   /// font pixels (`Font::GlyphInfo`).
   final Map<String, Object?> json;
   final List<Uint8List> pages;
+
+  /// The pages as converted textures (S2's carry their raw texels, which
+  /// its text draws sample as the exe uploads them).
+  final List<ConvertedTexture> pageTextures;
 }
 
 /// `Font` (S1): the glyph map and the embedded T3Texture pages, whose pixels
@@ -63,7 +68,7 @@ ConvertedFont convertFont(MetaFile f) {
     },
     [
       for (var i = 0; i < pages.length; i++)
-        convertTexture(TextureInfo.fromObject(pages[i], spans[i])).png,
+        convertTexture(TextureInfo.fromObject(pages[i], spans[i])),
     ],
   );
 }

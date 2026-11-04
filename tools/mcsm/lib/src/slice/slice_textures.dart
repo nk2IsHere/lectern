@@ -58,6 +58,21 @@ extension _SliceTextures on SliceRun {
           write('fonts/$stem/$i.png', c.pages[i]);
           out.add('fonts/$stem/$i.png');
         }
+        // S2's text draws sample each page as the exe uploads it: the page
+        // as a slice texture with its raw texels (formats/s2/frame.md "UI
+        // scene views").
+        if (SliceSeason.of(inst.profile).shaders) {
+          for (var i = 0; i < c.pageTextures.length; i++) {
+            final t = c.pageTextures[i];
+            final page = '${stem}_page$i';
+            for (final (rel, bytes) in t.files(page)) {
+              write('textures/$rel', bytes);
+              out.add('textures/$rel');
+            }
+            write('textures/$page.json', utf8.encode(jsonText(t.sidecar)));
+            out.add('textures/$page.json');
+          }
+        }
         write('fonts/$stem.json', utf8.encode(jsonText(c.json)));
         return ['fonts/$stem.json', ...out];
       });
