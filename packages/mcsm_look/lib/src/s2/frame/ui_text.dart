@@ -121,7 +121,9 @@ S2UiTextDraws? s2UiTextDraws(S2Frame u, S2SceneAgent a) {
       u.context.warnings.add('${a.name}: no font page texture $stem');
       continue;
     }
-    final texture = S2FileTexture(stem, srgb: info.srgb);
+    // Sampled through a UNORM view, whatever the page's gamma flag.
+    // [ORACLE2 first choice, eid 3327: BC3_UNORM]
+    final texture = S2FileTexture(stem);
     final sampler = s2TextureSampler(info.samplerState);
     for (final (shadow, first, count) in [
       (true, 0, shadowCount),

@@ -320,6 +320,10 @@ int s2DrawLightBits(S2Frame f, int group, {S2CinRig? rig}) {
   final cin = rig == null ? 0 : s2CinLighting;
   if (rig != null && rig.envIntensity <= 0) return cin;
   if (group >= s2KeyLightGroups) return cin;
+  // A view without any light or key light (a UI scene's: its light blocks
+  // are empty) draws unlit. [ORACLE2 ep201 Treasure Room Intro, first
+  // choice: the UI views' programs] [INF]
+  if (f.lights.records.isEmpty && f.lights.keyLights.isEmpty) return cin;
   final key = f.lights.keyOf[0][group];
   return cin |
       s2EnvLighting |
