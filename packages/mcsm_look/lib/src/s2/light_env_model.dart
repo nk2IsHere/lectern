@@ -23,8 +23,10 @@ class S2EnvLight {
     this.type = S2LightType.point,
     this.mobility = S2LightMobility.stationary,
     this.shadowType = 0,
+    this.shadowQuality = 0,
     this.lodBehavior = 0,
     required this.position,
+    this.rotation = const [0, 0, 0, 1],
     required this.axisX,
     required this.axisY,
     required this.axisZ,
@@ -42,6 +44,7 @@ class S2EnvLight {
     this.innerAngle = 0,
     this.outerAngle = 0,
     this.shadowModulated = 1,
+    this.shadowSoftness = 0,
     this.shadowNearClip = 0.2,
     this.shadowDepthBias = 0,
     this.priority = 0,
@@ -97,8 +100,10 @@ class S2EnvLight {
       type: _enum(key('EnvLight - Type'), 0),
       mobility: _enum(key('EnvLight - Mobility'), 1),
       shadowType: _enum(key('EnvLight - Shadow Type'), 0),
+      shadowQuality: _enum(key('EnvLight - Shadow Quality'), 0),
       lodBehavior: _enum(key('EnvLight - LOD Behavior'), 0),
       position: p,
+      rotation: world,
       axisX: s2Rotate(world, const [1, 0, 0]),
       axisY: s2Rotate(world, const [0, 1, 0]),
       axisZ: s2Rotate(world, const [0, 0, 1]),
@@ -118,6 +123,7 @@ class S2EnvLight {
       innerAngle: s2SpotAngle(f('Spot Angle Inner', 5)),
       outerAngle: s2SpotAngle(f('Spot Angle Outer', 45)),
       shadowModulated: f('Shadow Modulated Intensity', 1),
+      shadowSoftness: f('Shadow Softness', 0),
       shadowNearClip: f('Shadow Near Clip', 0.2),
       shadowDepthBias: f('Shadow Depth Bias', 0),
       priority: _num(key('EnvLight - Priority'), 0).toInt().toSigned(32),
@@ -137,6 +143,15 @@ class S2EnvLight {
   final String name;
   final int type, mobility, shadowType, lodBehavior;
 
+  /// `EnvLight - Shadow Quality` (0 low, 1 medium, 2 high), which sets a
+  /// key light's cascade count and split (formats/s2/lighting.md "The key
+  /// light's cascades").
+  final int shadowQuality;
+
+  /// The world rotation (quaternion x, y, z, w, float32): the agent node's
+  /// with the light's Local Rotation composed on.
+  final List<double> rotation;
+
   /// World position, and the light's world X, Y and Z axes (its rotation
   /// applied to the unit axes, [s2Rotate]; the exe normalises directions
   /// itself).
@@ -151,6 +166,9 @@ class S2EnvLight {
   /// Spot cone angles in radians, as the setters store them ([s2SpotAngle]).
   final double innerAngle, outerAngle;
   final double shadowModulated, shadowNearClip, shadowDepthBias;
+
+  /// `EnvLight - Shadow Softness` (block +0x90), the cascades' softness.
+  final double shadowSoftness;
   final int priority, groups;
 
   /// Bit 0 Enabled, bit 1 the agent's Runtime: Visible, bit 2 Enabled

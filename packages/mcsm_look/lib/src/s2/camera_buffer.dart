@@ -26,6 +26,9 @@ class S2CameraView {
     this.reversedDepth = true,
     this.hbaoScale = 0.5,
     this.clipPlanes = const [],
+    this.view,
+    this.gameWidth,
+    this.gameHeight,
   });
 
   /// Unit quaternion (x, y, z, w) and position of the camera agent.
@@ -55,6 +58,16 @@ class S2CameraView {
 
   /// Up to four user clip planes (a, b, c, d each).
   final List<List<double>> clipPlanes;
+
+  /// The view matrix when the camera's is given whole (a point light's
+  /// tetrahedral faces, whose axes come from fixed tables); null: from
+  /// [rotation] and [position] ([s2ViewMatrix]).
+  final List<double>? view;
+
+  /// The game's render size when it differs from the target's (a shadow
+  /// view's): sInvGameSize and the HBAO buffer size keep the game's.
+  /// [ORACLE2 ep201 Treasure Room Intro, eid 671]
+  final int? gameWidth, gameHeight;
 }
 
 /// The camera's view matrix (row vectors, translation in the last row):
@@ -69,10 +82,22 @@ List<double> s2ViewMatrix(List<double> q, List<double> p) {
   // The world matrix's rows are the rotated axes; X and Z flip sign for the
   // half turn.
   final m = [
-    -_f(1 - two(_f(yy + zz))), -two(_f(xy + wz)), -two(_f(xz - wy)), 0.0,
-    two(_f(xy - wz)), _f(1 - two(_f(xx + zz))), two(_f(yz + wx)), 0.0,
-    -two(_f(xz + wy)), -two(_f(yz - wx)), -_f(1 - two(_f(xx + yy))), 0.0,
-    _f(p[0]), _f(p[1]), _f(p[2]), 1.0,
+    -_f(1 - two(_f(yy + zz))),
+    -two(_f(xy + wz)),
+    -two(_f(xz - wy)),
+    0.0,
+    two(_f(xy - wz)),
+    _f(1 - two(_f(xx + zz))),
+    two(_f(yz + wx)),
+    0.0,
+    -two(_f(xz + wy)),
+    -two(_f(yz - wx)),
+    -_f(1 - two(_f(xx + yy))),
+    0.0,
+    _f(p[0]),
+    _f(p[1]),
+    _f(p[2]),
+    1.0,
   ];
   return s2MatrixInverse(m);
 }
@@ -102,7 +127,7 @@ List<double> s2ProjectionMatrix(S2CameraView v) {
   S2CameraView v,
 ) {
   final b = S2ConstantBlock(members);
-  final view = s2ViewMatrix(v.rotation, v.position);
+  final view = v.view ?? s2ViewMatrix(v.rotation, v.position);
   final proj = s2ProjectionMatrix(v);
   final prev = v.prevView ?? view;
   final viewProj = s2MatrixMultiply(view, proj);
@@ -123,12 +148,10 @@ List<double> s2ProjectionMatrix(S2CameraView v) {
   b.put('sCameraAspectRatio', _f(v.aspect));
   final d = _f(1 / _f(far - near));
   final fd = _f(d * far), nd = _f(d * near);
-  b.set(
-    'sUnprojectDepthParam',
-    v.reversedDepth ? [_f(1 - fd), nd] : [fd, -nd],
-  );
+  b.set('sUnprojectDepthParam', v.reversedDepth ? [_f(1 - fd), nd] : [fd, -nd]);
   final iw = _f(1 / v.width), ih = _f(1 / v.height);
-  b.set('sInvGameSize', [iw, ih]);
+  final gw = v.gameWidth ?? v.width, gh = v.gameHeight ?? v.height;
+  b.set('sInvGameSize', [_f(1 / gw), _f(1 / gh)]);
   b.set('sCameraPosition', [
     _f(v.position[0]),
     _f(v.position[1]),
@@ -145,8 +168,8 @@ List<double> s2ProjectionMatrix(S2CameraView v) {
   b.setUint('sViewportInt', vp);
   b.set('sBackbufferParams', [iw, ih, iw, -ih]);
   b.set('sHBAOBufferParams', [
-    _f(v.width * v.hbaoScale),
-    _f(v.height * v.hbaoScale),
+    _f(gw * v.hbaoScale),
+    _f(gh * v.hbaoScale),
     -1,
     -1,
   ]);
