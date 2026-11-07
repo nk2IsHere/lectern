@@ -69,11 +69,8 @@ String _shortPack(String file) => file
 /// (formats/s2/shaders.md).
 const _sceneShadowMap = 12, _meshShadowCascade = 1 << 14;
 
-/// The Mesh effect's id.
-const _mesh = 0;
-
 String _hex(int v, [int digits = 16]) =>
-    v.toUnsigned(64).toRadixString(16).padLeft(digits, '0');
+    BigInt.from(v).toUnsigned(64).toRadixString(16).padLeft(digits, '0');
 
 /// Writes an S2 slice's `shaders/` (formats/port/slice.md "shaders"):
 /// `glsl/<pack>_<index>.<stage>` (the translation, input to the bundle
@@ -87,7 +84,7 @@ ShaderSliceSummary writeS2Shaders({
   required Set<int> materialCrcs,
   List<S2DrawablePass>? drawable,
   bool exact = false,
-  NativeMesh? native,
+  bool nativeMesh = false,
 }) {
   final packs = <FxPack>[];
   final names = <String>[];
@@ -110,6 +107,7 @@ ShaderSliceSummary writeS2Shaders({
   }
   final shaders = <String, Map<String, Object?>>{};
   final failed = <String, String>{};
+  final native = nativeMesh ? NativeMesh.load(packs) : null;
   // The key light's cascade shadow maps draw with depth clamp on, which the
   // engine lacks: their vertex shaders clamp depth themselves
   // (GlslTranslator.clampDepth).
@@ -215,7 +213,9 @@ ShaderSliceSummary writeS2Shaders({
                 'pixel': shader(
                   s.pack,
                   pass.pixel,
-                  s.program.key.effect == _mesh ? s.program.key : null,
+                  s.program.key.effect == NativeMesh.meshEffect
+                      ? s.program.key
+                      : null,
                 ),
               if (pass.geometry >= 0) 'geometry': shader(s.pack, pass.geometry),
               if (pass.compute >= 0) 'compute': shader(s.pack, pass.compute),

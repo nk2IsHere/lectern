@@ -88,8 +88,9 @@ class FxProgramKey {
   final int materialCrc;
   final int quality;
 
-  String get crcHex =>
-      materialCrc.toUnsigned(64).toRadixString(16).padLeft(16, '0');
+  String get crcHex => BigInt.from(
+    materialCrc,
+  ).toUnsigned(64).toRadixString(16).padLeft(16, '0');
 
   @override
   bool operator ==(Object other) =>
