@@ -80,9 +80,57 @@ func vertexSource(_ locations: [Int], _ run: Int) -> String {
   return s + " return o;\n}\n"
 }
 
+func half(_ f: Float) -> UInt32 { UInt32(Float16(f).bitPattern) }
+
+/// BufferLightEnvData_High as the renderer fills it (formats/s2/lighting.md):
+/// 128 lights in groups of 128 entries, then two projection entries each.
+func lightBuffer(_ run: Int) -> [UInt32] {
+  var r = seed("lights", run)
+  var w = [UInt32](repeating: 0, count: 768 * 4)
+  func f(_ lo: Float, _ hi: Float) -> Float { lo + r.unit() * (hi - lo) }
+  for i in 0..<128 {
+    let spot = r.unit() < 0.4
+    for c in 0..<3 { w[i * 4 + c] = f(-1, 1).bitPattern }
+    let inv = f(0.3, 0.8) * (spot ? -1 : 1)
+    w[i * 4 + 3] = half(inv) | half(f(0.5, 3)) << 16
+    let a = (i + 128) * 4
+    for c in 0..<3 { w[a + c] = f(-1, 1).bitPattern }
+    w[a + 3] = half(f(-0.5, 0.5)) | half(f(0.5, 4)) << 16
+    let b = (i + 256) * 4
+    w[b] = r.next() & 0xffffff
+    w[b + 2] = half(f(0.5, 3))
+    w[b + 3] = half(f(0.5, 1)) | half(f(0, 0.5)) << 16
+    let c = (i + 384) * 4
+    w[c] = r.next()
+    w[c + 1] = r.next()
+    let none = r.unit() < 0.2
+    let layer: UInt32 = r.unit() < 0.2 ? 255 : r.next() & 3
+    let gobo: UInt32 = r.unit() < 0.4 ? 255 : r.next() & 3
+    w[c + 2] = none ? 65535 : layer | gobo << 8
+    w[c + 3] = (r.next() & 0x100) | (r.unit() < 0.3 ? half(f(0.5, 2)) << 16 : 0)
+    for e in 0..<2 {
+      let p = (2 * i + e + 512) * 4
+      for k in 0..<4 { w[p + k] = half(f(-1, 1)) | half(f(-1, 1)) << 16 }
+    }
+  }
+  return w
+}
+
+func textureBuffer(_ slot: Slot, _ run: Int) -> MTLTexture {
+  var r = seed(slot.name, run)
+  var v = [Float](repeating: 0, count: 1024)
+  for i in 0..<v.count { v[i] = r.unit() * 2 + 0.25 }
+  let buffer = device.makeBuffer(bytes: v, length: v.count * 4, options: .storageModeShared)!
+  let d = MTLTextureDescriptor.textureBufferDescriptor(
+    with: .rgba32Float, width: 256, resourceOptions: .storageModeShared, usage: .shaderRead)
+  return buffer.makeTexture(descriptor: d, offset: 0, bytesPerRow: 4096)!
+}
+
 func texture(_ slot: Slot, _ run: Int) -> MTLTexture {
+  if slot.type.contains("texture_buffer") { return textureBuffer(slot, run) }
+  let integer = slot.type.contains("<uint>")
   let d = MTLTextureDescriptor()
-  d.pixelFormat = .rgba32Float
+  d.pixelFormat = integer ? .rgba32Uint : .rgba32Float
   d.width = 64
   d.height = 64
   d.usage = .shaderRead
@@ -92,7 +140,7 @@ func texture(_ slot: Slot, _ run: Int) -> MTLTexture {
     d.arrayLength = 4
   } else if slot.type.contains("texture3d") {
     d.textureType = .type3D
-    d.depth = 8
+    d.depth = 17
   } else if slot.type.contains("texturecube") {
     d.textureType = .typeCube
   }
@@ -102,8 +150,8 @@ func texture(_ slot: Slot, _ run: Int) -> MTLTexture {
   let depth = d.depth
   for layer in 0..<layers {
     for z in 0..<depth {
-      var px = [Float](repeating: 0, count: 64 * 64 * 4)
-      for i in 0..<px.count { px[i] = r.unit() }
+      var px = [UInt32](repeating: 0, count: 64 * 64 * 4)
+      for i in 0..<px.count { px[i] = integer ? r.next() &* 2654435761 : r.unit().bitPattern }
       t.replace(region: MTLRegionMake3D(0, 0, z, 64, 64, 1), mipmapLevel: 0, slice: layer,
                 withBytes: px, bytesPerRow: 64 * 16, bytesPerImage: 64 * 64 * 16)
     }
@@ -142,9 +190,13 @@ func draw(_ src: String, _ run: Int) -> [Float] {
     switch s.kind {
     case "buffer":
       var r = seed(s.name, run)
-      var f = [Float](repeating: 0, count: 4096)
-      for i in 0..<f.count { f[i] = r.unit() }
-      e.setFragmentBytes(f, length: f.count * 4, index: s.index)
+      var f = [UInt32](repeating: 0, count: 4096)
+      for i in 0..<f.count { f[i] = r.unit().bitPattern }
+      if s.name == "cb5" { for i in 96..<100 { f[i] = 0xffffffff } }
+      let lights = lightBuffer(run)
+      if s.type.contains("BufferLightEnvData") { f.replaceSubrange(0..<lights.count, with: lights) }
+      let b = device.makeBuffer(bytes: f, length: f.count * 4, options: .storageModeShared)!
+      e.setFragmentBuffer(b, offset: 0, index: s.index)
     case "texture":
       e.setFragmentTexture(texture(s, run), index: s.index)
     default:
