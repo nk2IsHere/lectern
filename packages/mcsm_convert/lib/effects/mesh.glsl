@@ -37,6 +37,7 @@ struct SurfaceOut {
 #define TEX(n) texture(sampler2D(Sampler_sMaterialInput##n, Sampler_sMaterialInput##n##_S)
 #define SAMPLE(name, uv) texture(sampler2D(name, name##_S), uv)
 #define IN_FRAGCOORD vec4(gl_FragCoord.xyz, 1.0 / gl_FragCoord.w)
+#define IN_FRONT vec4(gl_FrontFacing ? 1.0 : 0.0)
 // SURFACE
 #ifdef SURFACE_UNLIT
 // A key may name light the shader never reads, and then doesn't declare.
@@ -181,14 +182,42 @@ vec3 lightmap(vec3 normal) {
 vec3 shadowNormal;
 
 #ifdef SURFACE_SPECULAR
+// Baked light's specular: GGX, with an exponential fresnel and no base reflectance.
+struct Specular {
+  float a2;
+  float ndv;
+  vec3 toEye;
+  vec3 normal;
+};
+
+float ggx(Specular b, vec3 L) {
+  vec3 h = normalize(b.toEye + L);
+  float ndh = clamp(dot(b.normal, h), 0.0, 1.0);
+  float ldh = clamp(dot(L, h), 0.0, 1.0);
+  float d = ndh * ndh * (b.a2 - 1.0) + 1.0;
+  float fresnel = exp2(ldh * (ldh * -5.55473 - 6.98316)) * 0.96;
+#ifdef SURFACE_DIELECTRIC
+  fresnel += 0.04;
+#endif
+  return b.a2 / (d * d * 3.14159) * fresnel / (b.ndv * (1.0 - b.a2) + b.a2);
+}
+
 // What every direct light adds to: its lobe around the reflection.
+Specular lit;
 vec3 reflection;
 float lobePower;
 vec3 directSpecular = vec3(0.0);
 float lightVisible = 0.0;
 
 float lobe(vec3 L) {
+#ifdef SURFACE_DIELECTRIC
+  // Water takes the full lobe from direct light too.
+  float ndl = clamp(dot(L, lit.normal), 0.0, 1.0);
+  float full = ggx(lit, L) * ndl / (ndl * (1.0 - lit.a2) + lit.a2);
+  return ndl > 0.0 ? full : 0.0;
+#else
   return exp2(lobePower * clamp(dot(L, reflection), 0.0, 1.0) - lobePower);
+#endif
 }
 #endif
 
@@ -395,26 +424,6 @@ vec3 environmentLight(uint i, vec3 position, vec3 normal, float ao,
 #endif
 
 #ifdef SURFACE_SPECULAR
-// Baked light's specular: GGX, with an exponential fresnel and no base reflectance.
-struct Specular {
-  float a2;
-  float ndv;
-  vec3 toEye;
-  vec3 normal;
-};
-
-float ggx(Specular b, vec3 L) {
-  vec3 h = normalize(b.toEye + L);
-  float ndh = clamp(dot(b.normal, h), 0.0, 1.0);
-  float ldh = clamp(dot(L, h), 0.0, 1.0);
-  float d = ndh * ndh * (b.a2 - 1.0) + 1.0;
-  float fresnel = exp2(ldh * (ldh * -5.55473 - 6.98316)) * 0.96;
-#ifdef SURFACE_DIELECTRIC
-  fresnel += 0.04;
-#endif
-  return b.a2 / (d * d * 3.14159) * fresnel / (b.ndv * (1.0 - b.a2) + b.a2);
-}
-
 // How much of the environment a gloss reflects at this angle.
 float environmentSpecular(float gloss, float ndv) {
   vec3 c = gloss * vec3(1.0416666, 0.475, 0.018229166) + vec3(0.0, 0.0, -0.015625);
@@ -527,6 +536,11 @@ void shaderMain() {
   vec3 dy = dFdyCoarse(position) + position;
 
 #ifdef SURFACE_SPECULAR
+  float rough = max(1.0 - m.gloss, 0.02);
+  lit.a2 = rough * rough;
+  lit.ndv = clamp(dot(toEye, normal), 0.0, 1.0);
+  lit.toEye = toEye;
+  lit.normal = normal;
   reflection = reflect(-toEye, normal);
 #ifdef SURFACE_SHEEN
 #ifdef LOBE_POWER
@@ -587,12 +601,7 @@ void shaderMain() {
   light += IN_COLOR0.xyz * ao;
 #endif
 #ifdef SURFACE_SPECULAR
-  Specular b;
-  float rough = max(1.0 - m.gloss, 0.02);
-  b.a2 = rough * rough;
-  b.ndv = clamp(dot(toEye, normal), 0.0, 1.0);
-  b.toEye = toEye;
-  b.normal = normal;
+  Specular b = lit;
   float environment = environmentSpecular(m.gloss, b.ndv);
   vec3 specular = directSpecular;
 #ifdef ENL_TEXTURE

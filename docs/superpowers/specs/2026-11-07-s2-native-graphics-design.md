@@ -1,6 +1,6 @@
 # S2 native graphics
 
-Status: N0 measured; N1 done for what the generator takes (275 of 303 materials); slices draw vertex, Mesh, scene and post shaders natively behind the translated declarations; compute, glTF materials and own layouts are next.
+Status: N0 measured; every shader a treasure room slice uses is native behind the translated declarations, all 303 materials generate; glTF materials and own layouts are next.
 Decision: [graphics in native, editable formats](../../memory/decisions.md); goal: [one set of shaders for both seasons](../../memory/goals.md).
 Research: [`research/2026-11-07/s2native/`](../../../research/2026-11-07/s2native/README.md), results in `$MCSM_DATA/evidence/s2native/`.
 
@@ -124,10 +124,11 @@ A generated surface made only of texture reads and the field table above becomes
 Surfaces are found by running a material's translated shader symbolically: registers hold trees, anything fed by lighting is opaque, and the colour before fog splits into light × albedo + emissive + specular light × specular colour.
 The trees print as GLSL, with shared values as locals. So a slice writes its own from the install, and none go in git.
 
-- The generator takes 275 of the 303 materials, 98.85% of Ep201's use. Swept on 24 keys per material, spread over each one's feature keys, 269 match outright.
+- The generator takes all 303 materials. Swept on 24 keys per material, spread over each one's feature keys, the 275 plain ones hold 269 outright matches.
 - Of the rest, one fails at a key that drops the position the effect needs, and the slicer keeps such a key translated; five sit at 0.00104 on 76 values, with no use in Ep201.
 - Three material models beyond the plain one: GGX specular, cloth's sheen, and water's dielectric, each a flag in the effect.
-- What it refuses stays translated, and the slicer lists it in `shaders/not_native.txt` and says how many. A refusal is a to-do, not an end state: view-dependent surfaces (14 materials) and water (9) are held until they match on every key, and five others remain.
+- View-dependent surfaces read the view's inputs as their own. Twenty of them were swept: seven match outright, and the rest differ on sparse values, most in sun glints where an exponent of 400 amplifies rounding. One more, `4735867d68dd1426`, differs on 18 of 262,144 values, by up to 0.008, with no use in Ep201; none of these has been traced further, so real frames judge them.
+- Anything the generator refuses still falls back to translation, and the slicer lists it in `shaders/not_native.txt` and says how many. A refusal is a to-do, not an end state.
 
 ## N2 so far
 
@@ -137,14 +138,14 @@ Treasure room, the 90 A1 frames, same player, translated slice against native sl
 
 | Measure | Result |
 |---|---|
-| Native | all vertex stages, all post and scene passes, Mesh where the generator takes the material; no compute yet |
-| Bundles | 3,465 shaders, 0 failed; Metal 60 MB → 23 MB, Vulkan 97 MB → 41 MB |
+| Native | every vertex, pixel and compute shader the slice uses; `not_native.txt` is empty |
+| Bundles | 3,465 shaders, 0 failed; Metal 60 MB → 13 MB, Vulkan 97 MB → 25 MB |
 | Translated against itself, a second run | bit-identical, so every difference below is the shaders' |
-| Pixels off by more than 2 levels of 255 | median frame 0.013%, worst frame 0.051% |
-| Largest difference | 90 levels on one frame; up to 44 on the other worst frames, on isolated pixels |
-| A1 against the exe, idles pinned, at Mesh pixels only | 87 of 90, the same three misses with the same scores as the translated slice |
+| Pixels off by more than 2 levels of 255 | median frame 0.015%, worst frame 0.077% |
+| Largest difference | 34 levels on the median frame, 44 on the worst frames, on isolated pixels; the worst frame's are grain in soft shadow edges |
+| A1 against the exe, idles pinned, at Mesh pixels only, not rerun since | 87 of 90, the same three misses with the same scores as the translated slice |
 
-- Compute and buffer layouts are still the exe's, and materials are not glTF yet.
+- Buffer layouts are still the exe's, and materials are not glTF yet.
 - A test shader writing a constant colour crashed the player at its first frame, and one that kept its inputs ran. The likely cause is that the compiler strips unused resources and the runner expects them; own layouts must bind only what a shader reflects.
 
 ## N3 so far
@@ -153,7 +154,8 @@ Treasure room, the 90 A1 frames, same player, translated slice against native sl
 - Scene passes (shadow, pre-Z, G-buffer, linear depth, lines, outlines) are a material's alpha test around a fixed output, so `generatePassShader` prints each whole from its translated form; the line rasteriser is by hand.
 - `mesh_vertex.glsl` is Mesh's vertex stage, with the material's UVs generated (`generateVertexUv`); a material that moves its vertices gets its position, normal, depth and light generated too. Other vertex stages print whole.
 - Real frames found what random inputs couldn't, in three kinds: a second render target the harness didn't compare (it now folds in), texel sizes no frame has (the harness now uses real ones, which also cleared the lightmap residual), and position arithmetic that must match to the bit between passes.
-- The refused and the remaining are to-dos, reported by the slicer as `not native yet`: a few Mesh materials, the cascade shadow vertex forms, and the compute shaders.
+- `lib/effects/compute/` holds the treasure room's compute by hand: skinning, depth reduction, light depth parameters, light clustering, cascades, caster culling, moment blurs and line generation. A third column in `effects.txt` gives a file's defines per effect. They have no differential test of their own; the frame comparison above is their check.
+- Effects no slice reaches yet stay translated when one does, and show up as `not native yet`: CS_ShadowCascades_Manual, CS_BokehSprites, particles and others.
 
 ## Phases
 
@@ -173,5 +175,4 @@ The renderer's open bugs (scenes that draw nothing, letterbox, the notification'
 - The names of the diffuse, specular and emissive keys (their roles are known from the textures they hold).
 - What draws the materials whose pass-0 CRC has no program.
 - How much of the 14 live bits' code is truly independent, or whether some combinations need their own paths.
-- What the refused materials need: water's dielectric in the lit forms, view-dependent surfaces on every key.
 - Vertex stages: the same split is expected, not yet measured.

@@ -209,3 +209,17 @@ impellerc's own output for our translations, swapped in for the exe's shaders on
 - Mesh's vertex stage lights: ambient at the normal into COLOR0, at the reflection into COLOR1, each by the light environment's baked scale.
 - Skinned vertices arrive in the world, position as TEXCOORD7 and normal and tangent as they are.
 - A material may move its vertices, by sine waves over vertex colour or a constant offset; those shaders take depth before the offset.
+
+## What the compute passes do [LOCAL dump_effects.dart]
+
+- Cascades (CS_ShadowCascades_Auto, one thread per cascade): the depth reduction's range, clamped by BufferShadow row 33, splits on `lambda * log + (1 - lambda) * uniform`, lambda in row 31's `w` and the count in row 32's `w`.
+- The cascade buffer has a row 0 of split depths over the far plane, then 13 rows per cascade after `13 * cascade`: 1 and 2 the fitted matrix's x and y, 3 and 6 its depth, 4 and 5 its texture form, 7 the blur width, 8 to 13 the clip planes.
+- Each cascade fits an orthographic box to its slice of the camera frustum in light space; rows 31 and 32 `xyz` are the scene's bounds, which limit the depth.
+- Blur width is `row 33 z * 0.5 * resolution / sqrt(box area)`, clamped to 4.5; rounded and capped at 4, it picks one of four pass pairs, whose indirect dispatch sizes are 24 words per cascade, the unused pairs zero.
+- Moment maps (CS_EnvLightMakeEVSM_Blur): the horizontal pass turns two MSAA depth samples into four moments and averages them, and each pass blurs a row or column in shared memory with tap weights `clamp(width + 0.5 - k, 0, 1) / (2 * width)`.
+- Caster culling (CS_CullShadowCasters): one thread per batch tests its bounding sphere against each cascade's six planes and writes five-word indirect draw arguments and the first cascade.
+- Light clustering (CS_LightClustering): one thread per 32-pixel froxel on logarithmic depth slices writes a 128-bit light mask; light rows hold the position and an inverse range as a half, negative for a spot, whose axis and cone cosine sit 128 rows on.
+- Skinning (CS_ApplySkinning): source vertices hold the position at 0, four 16-bit weights at 12, four bone bytes at 20 and packed normal, tangent and binormal at 24, 28 and 32; bones are three rows each.
+- Lines (CS_LineGeneration): one thread per triangle with adjacency, six indices with tips between the corners. An edge is a boundary when its tip meets the opposite corner, a crease between 50 and 179 degrees, and jagged when the triangle faces the eye and its neighbour doesn't.
+- Smooth lines run where the interpolated normal turns from the eye across two of a triangle's edges. A form with both creases and smooth lines has an empty body.
+- A line is six vertices, its quad's ends doubled, each a half-float clip position and a float position with a distance fade.

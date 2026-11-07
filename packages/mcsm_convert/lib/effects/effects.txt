@@ -27,3 +27,20 @@ FX_HBAO_DeinterleaveNormals post/hbao_deinterleave_normals.glsl
 FX_SMAA_BlendWeight post/smaa_blend.glsl
 FX_HBAOMediumQuality post/hbao.glsl
 SceneNPRLinesCS_Rasterize scene/npr_rasterize.glsl
+CS_LightDepthParameters compute/light_depth_parameters.glsl
+CS_DepthReduction_Pass0 compute/depth_reduction.glsl DEPTH_FIRST
+CS_DepthReduction_PassN compute/depth_reduction.glsl
+CS_DepthReduction_PassFinal compute/depth_reduction.glsl DEPTH_LAST
+CS_EnvLightMakeEVSM_Blur1_H compute/evsm_blur.glsl EVSM_RADIUS=1,EVSM_HORIZONTAL
+CS_EnvLightMakeEVSM_Blur1_V compute/evsm_blur.glsl EVSM_RADIUS=1
+CS_EnvLightMakeEVSM_Blur2_H compute/evsm_blur.glsl EVSM_RADIUS=2,EVSM_HORIZONTAL
+CS_EnvLightMakeEVSM_Blur2_V compute/evsm_blur.glsl EVSM_RADIUS=2
+CS_EnvLightMakeEVSM_Blur3_H compute/evsm_blur.glsl EVSM_RADIUS=3,EVSM_HORIZONTAL
+CS_EnvLightMakeEVSM_Blur3_V compute/evsm_blur.glsl EVSM_RADIUS=3
+CS_EnvLightMakeEVSM_Blur4_H compute/evsm_blur.glsl EVSM_RADIUS=4,EVSM_HORIZONTAL
+CS_EnvLightMakeEVSM_Blur4_V compute/evsm_blur.glsl EVSM_RADIUS=4
+CS_CullShadowCasters compute/cull_shadow_casters.glsl
+CS_ApplySkinning compute/apply_skinning.glsl
+CS_LightClustering compute/light_clustering.glsl
+CS_ShadowCascades_Auto compute/shadow_cascades.glsl
+CS_LineGeneration compute/line_generation.glsl

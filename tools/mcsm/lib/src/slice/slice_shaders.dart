@@ -232,7 +232,8 @@ ShaderSliceSummary writeS2Shaders({
               if (pass.pixel >= 0)
                 'pixel': shader(s.pack, pass.pixel, s.program.key),
               if (pass.geometry >= 0) 'geometry': shader(s.pack, pass.geometry),
-              if (pass.compute >= 0) 'compute': shader(s.pack, pass.compute),
+              if (pass.compute >= 0)
+                'compute': shader(s.pack, pass.compute, s.program.key),
             },
         ],
       },

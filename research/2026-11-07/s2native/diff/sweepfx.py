@@ -10,7 +10,7 @@ sys.path.insert(0, root)
 table = {}
 for line in open(root + '/effects.txt'):
     line = line.split('#')[0].split()
-    if line: table[line[0]] = line[1]
+    if len(line) >= 2 and line[1].startswith('post/') or len(line) >= 2 and line[1].startswith('scene/'): table[line[0]] = line[1]
 empty = work + '/empty.glsl'
 os.makedirs(work, exist_ok=True)
 open(empty, 'w').close()

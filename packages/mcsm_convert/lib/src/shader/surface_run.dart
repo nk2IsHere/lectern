@@ -21,7 +21,7 @@ const _roles = {
 };
 
 const _functions = {
-  'fma', 'dxSat', 'dxMax', 'dxMin', 'floor', 'fract', 'abs', 'sqrt', //
+  'fma', 'dxSat', 'dxMax', 'dxMin', 'floor', 'ceil', 'fract', 'abs', 'sqrt', //
   'inversesqrt', 'exp2', 'log2', 'sin', 'cos',
 };
 
@@ -300,6 +300,13 @@ class _Parser {
   }
 }
 
+const _vectorTests = {
+  'lessThan': '<',
+  'lessThanEqual': '<=',
+  'greaterThan': '>',
+  'greaterThanEqual': '>=',
+};
+
 int _channel(String c) {
   final i = _xyzw.indexOf(c);
   if (i < 0) throw SurfaceMismatch('swizzle $c');
@@ -327,6 +334,7 @@ class _Run {
   final bool generic;
   bool branched = false;
   final locals = <String, _Node>{};
+  final vectors = <String, List<_Node>>{};
   late final widths = <String, int>{
     for (final m in RegExp(r'in vec(\d) vsi(\d+);').allMatches(text))
       'v${m[2]}': int.parse(m[1]!),
@@ -340,6 +348,11 @@ class _Run {
   /// The register holding the pixel's position, which no varying declares.
   late final String? fragCoord = RegExp(
     r'(v\d+) = floatBitsToUint\(vec4\(gl_FragCoord',
+  ).firstMatch(text)?[1];
+
+  /// The register holding which side of the triangle is drawn.
+  late final String? frontFacing = RegExp(
+    r'(v\d+) = uvec4\(gl_FrontFacing',
   ).firstMatch(text)?[1];
   final buffers = <String, String>{};
   final varyings = <String, String>{};
@@ -357,6 +370,9 @@ class _Run {
       }
       if ((generic || view) && name == fragCoord) {
         return _Leaf('IN_FRAGCOORD', c);
+      }
+      if ((generic || view) && name == frontFacing) {
+        return _Leaf('IN_FRONT', c);
       }
       if (generic && name == instance) return _Leaf('IN_INSTANCE', c);
       if (semantic == 'TEXCOORD0') {
@@ -429,13 +445,22 @@ class _Run {
                 return _Select(mask.test, eval(a[1], i), eval(a[0], i));
               }
             }
+            // A mask made by a per-component comparison.
+            if (m is _ECall && _vectorTests.containsKey(m.name)) {
+              final test = _Cmp(
+                _vectorTests[m.name]!,
+                eval(m.args[0], i),
+                eval(m.args[1], i),
+              );
+              return _Select(test, eval(a[1], i), eval(a[0], i));
+            }
         }
         if (_functions.contains(n.name)) {
           return _Call(n.name, [for (final x in a) eval(x, i)]);
         }
         return _fw;
       case _EId():
-        return locals[n.name] ?? _fw;
+        return vectors[n.name]?[i] ?? locals[n.name] ?? _fw;
       case _EIndex():
         return _fw;
     }
@@ -580,6 +605,14 @@ class _Run {
       final t = RegExp(r'^float (\w+) = (.*);$').firstMatch(l);
       if (t != null) {
         locals[t[1]!] = eval(_Parser(_tokens(t[2]!)).expr(), 0);
+        continue;
+      }
+      final v = RegExp(r'^vec([234]) (\w+) = (.*);$').firstMatch(l);
+      if (v != null) {
+        final value = _Parser(_tokens(v[3]!)).expr();
+        vectors[v[2]!] = [
+          for (var c = 0; c < int.parse(v[1]!); c++) eval(value, c),
+        ];
         continue;
       }
       final c = discards.firstMatch(l);

@@ -45,7 +45,16 @@ class NativeMesh {
     final files = <String, String>{};
     for (final line in read('effects.txt').split('\n')) {
       final f = line.split('#').first.trim().split(RegExp(r'\s+'));
-      if (f.length == 2) files[f[0]] = read(f[1]);
+      // A third column is defines choosing the effect's variant of the file.
+      if (f.length >= 2) {
+        final defines = f.length > 2
+            ? f[2]
+                  .split(',')
+                  .map((d) => '#define ${d.replaceFirst('=', ' ')}\n')
+                  .join()
+            : '';
+        files[f[0]] = '$defines${read(f[1])}';
+      }
     }
     return NativeMesh._(
       read('mesh.glsl'),

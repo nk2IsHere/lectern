@@ -184,6 +184,38 @@ void main() {
     expect(s, isNot(contains('SURFACE_ANIMATED')));
   });
 
+  test('vector sin blocks, comparison masks and ceil read through', () {
+    final s = generateSurface(
+      shader('''
+  r1.xy = floatBitsToUint(ceil(uintBitsToFloat(cb4.data[1].xy)));
+  {
+    vec2 ts = sin(uintBitsToFloat(r1.xy));
+    r1.xy = floatBitsToUint(ts);
+  }
+  r2.xy = mix(uvec2(0u), uvec2(0xffffffffu), lessThan(vec2(0.0, 0.0), uintBitsToFloat(r1.xy)));
+  r0.xy = (r2.xy & r1.xy);
+  r0.z = cb4.data[1].z;
+  $fog
+'''),
+    )!;
+    expect(s, contains('SURFACE_UNLIT'));
+    expect(s, contains('sin('));
+    expect(s, contains('ceil('));
+  });
+
+  test('the drawn side reads as an input', () {
+    final s = generateSurface(
+      shader('''
+  r0.xyz = cb4.data[1].xyz;
+  $fog
+  r3.x = ((v9.x != 0u) ? 0x3f800000u : 0xbf800000u);
+  r3.y = floatBitsToUint((uintBitsToFloat(r3.x) * uintBitsToFloat(v6.z)));
+  o0.w = r3.y;
+''', head: '// v9 = uvec4(gl_FrontFacing ? 0xffffffffu : 0u);'),
+    )!;
+    expect(s, contains('IN_FRONT'));
+  });
+
   test('no fog step is no surface', () {
     expect(generateSurface(shader('  $tex3\n')), isNull);
   });

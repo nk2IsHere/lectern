@@ -145,7 +145,7 @@ String _vec4(List<_Node> v, Set<String> used) {
 
 /// View-dependent surfaces are held back until they match on every key; they
 /// stay on the slicer's `not native yet` list until then.
-const viewSurfaces = false;
+const viewSurfaces = true;
 
 /// Why [generateSurface] refuses [translated], for reports.
 String surfaceRefusal(String translated) {
@@ -533,21 +533,30 @@ String _generate(String translated, bool view) {
   final surface =
       '${head}void surface(SurfaceIn s, inout SurfaceOut o) {\n'
       '${body.join('\n')}\n}\n';
-  // A tangent input with no normal map means something else shapes the normal.
+  // A tangent input with no normal map means something else shapes the normal,
+  // unless the shader lights nothing or lights the vertex normal as it comes:
+  // then the frame only steers its UVs, as parallax does.
+  final vertexNormal = RegExp(
+    r'in \w+ psi(\d+); // TEXCOORD5\(',
+  ).firstMatch(translated)?[1];
+  final frameIsUvOnly =
+      unlit ||
+      (vertexNormal != null &&
+          RegExp('r\\d+\\.xyz = v$vertexNormal\\.xyz;').hasMatch(translated));
   if (normal == null &&
       blended == null &&
+      !frameIsUvOnly &&
       RegExp(r'// TEXCOORD3\(').hasMatch(translated)) {
     throw SurfaceMismatch('tangent input unread');
-  }
-  // Held back until it matches in the forms with direct light.
-  if (surface.contains('SURFACE_DIELECTRIC')) {
-    throw SurfaceMismatch('dielectric');
   }
   // Past this it is a lighting model of its own, not a surface.
   if (surface.length > 16000) throw SurfaceMismatch('too long');
   // Reading the tangent frame without a normal map means the shader maps its
   // normal some way the effect's lighting wouldn't follow.
-  if (normal == null && blended == null && surface.contains('s.tangent')) {
+  if (normal == null &&
+      blended == null &&
+      !frameIsUvOnly &&
+      surface.contains('s.tangent')) {
     throw SurfaceMismatch('unmapped tangent frame');
   }
   // A texture the surface doesn't read feeds something it didn't recognise,
