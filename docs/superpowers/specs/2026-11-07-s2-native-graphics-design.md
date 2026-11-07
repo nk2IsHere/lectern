@@ -1,0 +1,120 @@
+# S2 native graphics
+
+Status: design draft; measured, not yet built.
+Decision: [graphics in native, editable formats](../../memory/decisions.md); goal: [one set of shaders for both seasons](../../memory/goals.md).
+Research: [`research/2026-11-07/s2native/`](../../../research/2026-11-07/s2native/README.md), results in `$MCSM_DATA/evidence/s2native/`.
+
+S2's look works today by replaying the exe: DXBC translated to GLSL, keyed by the exe's program keys, filled through the exe's constant-buffer layouts.
+That proved the picture can be matched, but nothing in it can be read or edited.
+This design replaces it with a small readable shader set and standard materials, and keeps the translated programs as the test oracle.
+
+## What the packs really hold
+
+- 68,865 distinct shaders; 68,602 after renaming registers and naming slots by parameter; 46,971 with literals left out. They are not accidental duplicates.
+- Mesh is 65,641 of them (95%): 303 material CRCs, 14 live feature bits, about 230 combinations per material.
+- Everything else is about 3,200 shaders from 77 `.fx` source files; FX_PostColor (1,474, 15 live bits) and Particle (784, 6 live bits) are most of it.
+- At one feature key, 281 material CRCs give 272 distinct programs, 195 ignoring literals.
+- A material's own code is small and lighting is shared:
+
+| Feature key | Median length | Material's own (median) | Shared |
+|---|---|---|---|
+| ALLOW_HBAO, ENL_TEXTURE | 115 | 27 | about 70% |
+| + ENV_LIGHTING | 1,169 | 47 | about 96% |
+| + CIN_LIGHTING, ENV_KEY_LIGHT | 1,460 | 50 | about 96% |
+
+The worst materials own 130–240 instructions and sample up to 26–34 textures.
+T3MaterialData holds no node graph, so a material's logic exists only in its compiled shaders.
+
+## The shape of a Mesh shader
+
+Read from the interior material 0x6d31eeed94d31b31 and a second material at the same key (`dump_material.dart`):
+
+1. Framework: HBAO, then the light terms (vertex light, Enlighten's irradiance and direction, or the light environment: about 1,100 lines in the rich form).
+2. Surface: `albedo = texture(Input3, uv0).rgb + cb3[0].x * texture(Input4, sphereUV(reflect)).rgb`, times the object tint `cb2[8]`.
+3. Combine: `colour = light * albedo + emissive (cb4)`.
+4. Framework: height fog, desaturation, exposure, clamp to 4.
+
+The second material adds a normal map (Input1, before the lighting, with the tangent frame) and alpha from Input3's alpha times `cb2[6].x`.
+The surface part is the same lines at every feature key; only the framework around it grows.
+
+## The target
+
+### Materials are glTF
+
+Each material becomes a glTF material in its mesh's file:
+
+| S2 | glTF |
+|---|---|
+| diffuse input at its UV set | `baseColorTexture`, `KHR_texture_transform` for T3MaterialTransform2D |
+| normal input | `normalTexture` |
+| input alpha × object alpha | base colour alpha, `alphaMode` from Material - Blend Mode |
+| emissive parameter | `emissiveFactor`, `KHR_materials_emissive_strength` |
+| specular, sphere map, glow, outline, lightmap, Enlighten | our extension `MCSM_telltale_material` |
+
+A material whose surface fits those fields needs no code.
+A material that doesn't names a surface function in the extension.
+
+### Surface functions are readable GLSL
+
+One small file per distinct body that doesn't fit, shared by every material using it:
+
+```glsl
+// surfaces/sphere_add.glsl
+void surface(in SurfaceIn s, inout SurfaceOut o) {
+  o.albedo = texture(diffuse, s.uv0).rgb + param0 * texture(sphere, sphereUV(s.reflection)).rgb;
+}
+```
+
+`SurfaceIn`: UV sets, vertex colour, world position, tangent frame, view and reflection vectors, material time.
+`SurfaceOut`: albedo, alpha, tangent-space normal, emissive, specular, glow.
+The exact fields come from the extraction below.
+Pre-shaders (the small CPU programs) become plain expressions in the surface or stay as data on the material.
+
+### Effects are readable GLSL with flags
+
+- `effects/mesh.glsl`: the Mesh framework written once by hand, with its 14 live bits as flags, calling `surface()`.
+- The other scene passes (shadow map, G-buffer, pre-Z, outlines, lines) call the same `surface()` for alpha and normal.
+- Post, particle, compute and UI effects: one file per `.fx` source, about 77, most of them short.
+- Flags compile as defines for the combinations a slice uses; a flag becomes a uniform branch only where measured cheap.
+- Binding is by name through a small effect description, not by the exe's parameter ids or CRCs.
+
+### The renderer reads those
+
+The frame plan keeps its pass order (traced, and it is the look), but builds from materials and effects, not from program keys and the exe's buffer layouts.
+Constant-buffer layouts become ours.
+S1's .fmat shaders join as the S1 effect set in the same framework.
+
+### The oracle stays
+
+- The translated DXBC and `rdc_cmp`, `s2_plan_check` and the acceptance frames stay, outside the shipped path.
+- A differential test compares each readable effect and surface against its translated program on random and captured inputs, per feature combination a slice uses.
+- The bar is the D1 standard, not bit-exactness.
+
+## Extraction
+
+Surfaces are found by tool, not by reading 200 shaders:
+
+1. Take each CRC's shortest Mesh program.
+2. Slice its data flow backward from the combine step: what feeds albedo, alpha, normal and emissive, stopping at the framework's values.
+3. Classify the sliced bodies: a body made only of texture reads and the field table above is a plain glTF material; the rest cluster into surface functions.
+4. Emit the glTF fields or a GLSL draft; drafts are named and tidied by hand.
+
+## Phases
+
+| Phase | Work | Proof |
+|---|---|---|
+| N0 | Extraction prototype; how many materials are plain glTF, how many surfaces | counts over all 303 CRCs |
+| N1 | `effects/mesh.glsl` by hand for the treasure room's feature combinations; `SurfaceIn/Out` fixed | differential test against the translated programs |
+| N2 | Slicer writes glTF materials, extension and surfaces; renderer draws Mesh passes from them | A1 acceptance unchanged |
+| N3 | The other scene passes, post and compute effects as readable files | per-effect differential tests |
+| N4 | Exe tables, program keys and DXBC bundles leave the shipped path; size and draw count measured | A1, 60 fps |
+| N5 | S1's .fmat into the framework; one look pipeline | D1 and the corpus unchanged |
+
+The renderer's open bugs (scenes that draw nothing, letterbox, the notification's background) are fixed in the new form, not the old.
+
+## Open questions
+
+- What Input numbers mean across materials: Input3 and Input4 are diffuse and sphere map here; the extraction must show whether a number's role is fixed per CRC or global.
+- How much of the 14 live bits' code is truly independent, or whether some combinations need their own paths.
+- How close a hand-written framework gets to the translated programs before the D1 standard needs care with the order of operations.
+- Vertex stages: the same split is expected, not yet measured.

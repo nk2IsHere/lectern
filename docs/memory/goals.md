@@ -28,7 +28,7 @@ What is in flight right now is in [state.md](state.md).
 - Fold them back: each effect written once as a shader with its features as flags (compile-time defines for the combinations a slice uses, or uniform branches where measured cheap), proven against the translated permutations by differential tests on random and captured inputs; materials generated from their node graphs if T3MaterialData carries enough of them.
 - S1's hand-ported .fmat shaders become the S1 effect set of the same framework, so both seasons share one look pipeline and the shader count is bounded by effects and materials, not combinations.
 - Graphics end up in standard, extensible formats, not mirrors of the exe's tables (owner, 2026-11-04): glTF 2.0 meshes and scenes; glTF materials with KHR extensions where they fit and one extension of ours for what has none (lightmaps and their UV set, Enlighten, glow, the toon outline); standard images; readable GLSL effects referenced by name. The renderer reads those; the exe's layouts and the translated DXBC remain the test oracle that proves the readable form draws the same picture. Our own formats stay where no standard exists (flows, chores, routes, snapshots).
-- First step (owner, 2026-11-04: after the pause): measure, for the treasure room's and Rival Town's effects, how many distinct programs remain per effect once register names are normalised, and whether the material CRCs can be regenerated from T3MaterialData; then a design spec.
+- The [design](../superpowers/specs/2026-11-07-s2-native-graphics-design.md): measured (a material's own code is about 50 of a lit shader's 1,200–1,500 instructions), so Mesh becomes one flagged effect plus glTF materials and a few surface functions.
 
 ## 60 fps on the reference Mac
 
