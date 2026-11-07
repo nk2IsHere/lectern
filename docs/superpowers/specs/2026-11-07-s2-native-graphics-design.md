@@ -108,6 +108,18 @@ Surfaces are found by tool, not by reading 200 shaders:
 - The count leaves out instructions that mix in framework values (the environment map's reflection UV, normal mapping), so those roles sit in the framework's surface reads, driven by which inputs a material has.
 - 1,127 materials name a pass-0 CRC with no program in any pack; what draws them is open.
 
+## N1 so far (`research/2026-11-07/s2native/diff/`)
+
+- `diff.swift` draws two fragment shaders of one interface on identical inputs and compares every pixel: random buffers and textures by name, integer textures and texture buffers as declared, and a generated light buffer of real lights (positions, radii, cones, colours, shadow info, projections).
+- `sweep.py` runs a material's every feature key: the translated shader against `mesh.glsl` with that key's flags, buffers, samplers and varyings as defines.
+- `mesh.glsl`, about 430 lines by hand, matches all 256 keys of the interior material 0x6d31eeed94d31b31 within 1e-3 (mostly 1e-6); mutations through the light code are all caught.
+- What the shaders turned out to be, in lighting terms:
+  - a clustered loop over 128 environment lights (radius falloff, spot cones, gobos, moment shadows, a tetrahedral atlas for point lights);
+  - the key light over four shadow cascades; a key-shadow term that also darkens the environment lights and the lightmap;
+  - three cinematic rig lights sharing one moment shadow; with the rig on, scene light scales by the rig's balance and bounced light desaturates;
+  - Enlighten, a lightmap and non-linear L1 ambient as independent terms.
+- Random inputs can't reach every state; real frames stay the final check (N2).
+
 ## Phases
 
 | Phase | Work | Proof |

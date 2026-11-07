@@ -193,6 +193,9 @@ func draw(_ src: String, _ run: Int) -> [Float] {
       var f = [UInt32](repeating: 0, count: 4096)
       for i in 0..<f.count { f[i] = r.unit().bitPattern }
       if s.name == "cb5" { for i in 96..<100 { f[i] = 0xffffffff } }
+      if s.type.contains("BufferLightCin"), ProcessInfo.processInfo.environment["NO_CIN_SHADOW"] != nil {
+        f[12 * 4 + 1] = 0
+      }
       let lights = lightBuffer(run)
       if s.type.contains("BufferLightEnvData") { f.replaceSubrange(0..<lights.count, with: lights) }
       let b = device.makeBuffer(bytes: f, length: f.count * 4, options: .storageModeShared)!

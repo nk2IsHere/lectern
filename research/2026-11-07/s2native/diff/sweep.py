@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Every feature key of a material: its translated shader against mesh.glsl."""
+import concurrent.futures as cf, glob, os, re, subprocess, sys
+keys, body, work, diff, impellerc, include = sys.argv[1:7]
+seeds = sys.argv[7] if len(sys.argv) > 7 else '1'
+limit = int(sys.argv[8]) if len(sys.argv) > 8 else 0
+src = open(body).read()
+
+def compile_(name):
+    r = subprocess.run([impellerc, '--metal-desktop', '--metal-version=2.3', f'--sl={name}.metal',
+                        f'--spirv={name}.spv', f'--input={name}.frag', '--input-type=frag',
+                        f'--include={include}'], capture_output=True, text=True)
+    return (r.stdout + r.stderr).strip()
+
+def run(path):
+    t = open(path).read()
+    feats = [x.strip() for x in t.split('\n', 1)[0][3:].strip('[]').split(',') if x.strip()]
+    t = t.split('\n', 2)[2]
+    tag = os.path.basename(path)[2:-4]
+    a, b = f'{work}/a{tag}', f'{work}/b{tag}'
+    d = [f'#define {f}' for f in feats]
+    for m in re.finditer(r'uniform (\w+) \{[^}]*\} (cb\d+);', t): d.append(f'#define {m[1]}_B {m[2]}')
+    for m in re.finditer(r'sampler2D\w*\((Sampler_\w+), (s\d+)\)', t):
+        line = f'#define {m[1]}_S {m[2]}'
+        if line not in d: d.append(line)
+    for m in re.finditer(r'in vec4 (psi\d+); // (\w+)\(', t): d.append(f'#define IN_{m[2]} {m[1]}')
+    i, j = t.index('void shaderMain() {'), t.index('void main() {')
+    open(a + '.frag', 'w').write(t)
+    open(b + '.frag', 'w').write(t[:i] + '\n'.join(d) + '\n' + src + '\n' + t[j:])
+    e = compile_(a)
+    if e and not os.path.exists(a + '.metal'): return feats, 'translated: ' + e[:200]
+    e = compile_(b)
+    if not os.path.exists(b + '.metal'): return feats, 'native: ' + e[:300]
+    r = subprocess.run([diff, a + '.metal', b + '.metal', seeds], capture_output=True, text=True, timeout=300)
+    return feats, (r.stdout + r.stderr).strip()[-200:]
+
+paths = sorted(glob.glob(f'{keys}/k_*.txt'))
+if limit: paths = paths[:limit]
+good = bad = 0
+with cf.ThreadPoolExecutor(6) as ex:
+    for feats, out in ex.map(run, paths):
+        m = re.search(r'worst ([\d.e+-]+), over 1e-4: (\d+), NaN mismatches (\d+)', out)
+        ok = m and float(m[1]) < 1e-3 and m[3] == '0'
+        good += bool(ok); bad += not ok
+        if not ok: print(' '.join(feats), '=>', out[-160:])
+print(f'{good} good, {bad} bad of {len(paths)}')

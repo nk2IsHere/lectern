@@ -43,6 +43,13 @@ void main(List<String> args) {
       );
     }
 
+    if (args.length > 3 && args[3] == 'all') {
+      for (final key in keys) {
+        dump(key, mine[key]!, 'k_${key.replaceAll('|', '_')}');
+      }
+      print('dumped ${keys.length}');
+      return;
+    }
     print('keys ${keys.length}');
     for (final key in keys.take(3)) {
       final f = key.split('|');
