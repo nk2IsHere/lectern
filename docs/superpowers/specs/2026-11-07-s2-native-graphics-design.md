@@ -1,6 +1,6 @@
 # S2 native graphics
 
-Status: N0 measured, N1 done for what the generator takes (249 of 303 materials); N2's first step draws most of the treasure room natively on a branch; nothing in the shipped path yet.
+Status: N0 measured, N1 done for what the generator takes (249 of 303 materials); N2's first step ships: slices draw Mesh pixel shaders natively where the generator can, behind the translated declarations.
 Decision: [graphics in native, editable formats](../../memory/decisions.md); goal: [one set of shaders for both seasons](../../memory/goals.md).
 Research: [`research/2026-11-07/s2native/`](../../../research/2026-11-07/s2native/README.md), results in `$MCSM_DATA/evidence/s2native/`.
 
@@ -130,9 +130,9 @@ The trees print as GLSL. So a slice writes its own from the install, and none go
 - 34 materials, 0.4% of its use, match but for a residual in lightmap forms with direct lights: at most 0.16% on about 0.01% of values, well under one 8-bit level. Its cause is open; it is not the GGX lobe's rounding.
 - One material outside Ep201 fails, at a key that drops the position the effect needs; the slicer keeps such a key translated.
 
-## N2 so far (branch `fix-n2`)
+## N2 so far
 
-`MCSM_S2_NATIVE_MESH=1` makes the slicer replace a Mesh pixel shader's body with the effect and the material's generated surface, behind the translated declarations, and the existing player runs the slice unchanged.
+The slicer replaces a Mesh pixel shader's body with the effect and the material's generated surface, behind the translated declarations, and the player runs the slice unchanged. `MCSM_S2_TRANSLATED_MESH` keeps every shader translated, for comparisons.
 
 Treasure room, the 90 A1 frames, same player, translated slice against native slice:
 
@@ -143,6 +143,7 @@ Treasure room, the 90 A1 frames, same player, translated slice against native sl
 | Translated against itself, a second run | bit-identical, so every difference below is the shaders' |
 | Pixels off by more than 2 levels of 255 | median frame 0.005%, worst frame 0.034% |
 | Largest difference | 80 levels on one frame, a one-pixel line along a block's edge; 16 or less on the other worst frames |
+| A1 against the exe, idles pinned | 87 of 90, the same three misses with the same scores as the translated slice |
 
 - Vertex stages, the other passes and buffer layouts are still the exe's, and materials are not glTF yet.
 - A test shader writing a constant colour crashed the player at its first frame, and one that kept its inputs ran. The likely cause is that the compiler strips unused resources and the runner expects them; own layouts must bind only what a shader reflects.

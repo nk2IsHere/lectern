@@ -108,7 +108,9 @@ extension _SliceMaterials on SliceRun {
     if (!SliceSeason.of(inst.profile).shaders) return;
     asset('shaders', 'shaders', () {
       final s = writeS2Shaders(
-        nativeMesh: Platform.environment['MCSM_S2_NATIVE_MESH'] != null,
+        // MCSM_S2_TRANSLATED_MESH keeps every Mesh shader translated, the
+        // oracle's form, for comparisons.
+        nativeMesh: Platform.environment['MCSM_S2_TRANSLATED_MESH'] == null,
         vfs: vfs,
         dir: dir,
         materialCrcs: materialCrcs,
