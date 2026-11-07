@@ -6,7 +6,7 @@ import 'dart:typed_data';
 /// fed by the framework's lighting is opaque. The colour before fog is then
 /// light × albedo + emissive (+ specular light × specular colour), and the
 /// trees of what is left print as GLSL
-/// (docs/superpowers/specs/2026-11-07-s2-native-graphics-design.md).
+/// (the S2 native graphics spec).
 ///
 /// [translated] is the shader at a key without control flow around the
 /// material: ALLOW_HBAO with Enlighten when the material has it. Returns null

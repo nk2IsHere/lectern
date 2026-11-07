@@ -110,7 +110,7 @@ A generated surface made only of texture reads and the field table above becomes
 - Error is relative above 1, because random inputs reach values no frame does, where float rounding alone exceeds an absolute limit.
 - Random inputs miss whole branches, and a pass there means nothing until a mutation shows it. The harness forces two by hand: the alpha layer's tail, and `RIG_DIM`, where visibility falls under one.
 - `sweep.py` runs a material's feature keys, the translated shader against the effect with that key's flags, buffers, samplers and varyings as defines.
-- `mesh.glsl`, about 620 lines by hand, is the whole Mesh framework:
+- `packages/mcsm_convert/lib/effects/mesh.glsl`, about 620 lines by hand, is the whole Mesh framework:
   - a clustered loop over 128 environment lights (radius falloff, spot cones, gobos, moment shadows, a tetrahedral atlas for point lights);
   - the key light over four cascades, and a key-shadow term that also darkens the environment lights and the lightmap;
   - three rig lights sharing one moment shadow, with scene light scaled by the rig's balance and bounced light desaturated;

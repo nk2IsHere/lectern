@@ -10,7 +10,7 @@ good = bad = 0; gu = bu = 0
 for c in crcs:
     if only and c not in only: continue
     w = f'{work}/{c}'; os.makedirs(w, exist_ok=True)
-    r = subprocess.run(['python3', here + '/sweep.py', f'{keys}/{c}', here + '/mesh.glsl', w, diff, impellerc, lib, f'{surfaces}/{c}.glsl', '1'], capture_output=True, text=True, timeout=600)
+    r = subprocess.run(['python3', here + '/sweep.py', f'{keys}/{c}', here + '/../../../../packages/mcsm_convert/lib/effects/mesh.glsl', w, diff, impellerc, lib, f'{surfaces}/{c}.glsl', '1'], capture_output=True, text=True, timeout=600)
     lines = (r.stdout + r.stderr).strip().split('\n')
     last = lines[-1]
     ok = re.search(r', 0 bad of \d+$', last) is not None

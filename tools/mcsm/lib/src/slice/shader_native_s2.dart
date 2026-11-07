@@ -6,7 +6,7 @@ import 'package:telltale/telltale.dart';
 
 /// The hand-written Mesh effect with each material's generated surface,
 /// spliced into a translated pixel shader so it runs behind the same bindings
-/// (docs/superpowers/specs/2026-11-07-s2-native-graphics-design.md, N2).
+/// (the S2 native graphics spec, N2).
 ///
 /// The translated shader's declarations stay; only its body is replaced, so a
 /// slice can mix native and translated shaders, and a material the generator
