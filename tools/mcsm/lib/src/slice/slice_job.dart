@@ -14,6 +14,7 @@ import 'bank_map.dart';
 import 'episode_profile.dart';
 import 'exe_reg_table.dart';
 import 'lua_names.dart';
+import 'shader_native_s2.dart';
 import 'slice_audio.dart';
 import 'slice_audit.dart';
 import 'slice_choice_logs.dart';

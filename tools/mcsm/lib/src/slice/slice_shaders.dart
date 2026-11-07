@@ -5,6 +5,7 @@ import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:telltale/telltale.dart';
 
 import 'shader_frame_s2.g.dart';
+import 'shader_native_s2.dart';
 import 'slice_programs_s2.dart';
 
 /// The shader packs in the order their programs are looked up: the shared
@@ -68,6 +69,9 @@ String _shortPack(String file) => file
 /// (formats/s2/shaders.md).
 const _sceneShadowMap = 12, _meshShadowCascade = 1 << 14;
 
+/// The Mesh effect's id.
+const _mesh = 0;
+
 String _hex(int v, [int digits = 16]) =>
     v.toUnsigned(64).toRadixString(16).padLeft(digits, '0');
 
@@ -83,6 +87,7 @@ ShaderSliceSummary writeS2Shaders({
   required Set<int> materialCrcs,
   List<S2DrawablePass>? drawable,
   bool exact = false,
+  NativeMesh? native,
 }) {
   final packs = <FxPack>[];
   final names = <String>[];
@@ -115,7 +120,7 @@ ShaderSliceSummary writeS2Shaders({
         for (final pass in s.program.passes)
           if (pass.vertex >= 0) (s.pack, pass.vertex),
   };
-  String shader(int pack, int index) {
+  String shader(int pack, int index, [FxProgramKey? mesh]) {
     final id = '${names[pack]}_$index';
     if (shaders.containsKey(id)) return id;
     final p = packs[pack];
@@ -156,7 +161,15 @@ ShaderSliceSummary writeS2Shaders({
       );
       if (clamp) rec['depthClamp'] = true;
       final rel = 'glsl/$id.${g.inputType}';
-      _write(dir, 'shaders/$rel', utf8.encode(g.source));
+      final spliced = mesh == null
+          ? null
+          : native?.fragment(
+              g.source,
+              mesh.crcHex,
+              s2FeatureNames(mesh.staticFeatures, mesh.dynamicFeatures),
+            );
+      if (spliced != null) rec['native'] = true;
+      _write(dir, 'shaders/$rel', utf8.encode(spliced ?? g.source));
       rec.addAll({
         'glsl': rel,
         'uniformBytes': g.uniformBytes,
@@ -198,7 +211,12 @@ ShaderSliceSummary writeS2Shaders({
               'state': pass.state,
               'stateMask': ?pass.stateMask,
               if (pass.vertex >= 0) 'vertex': shader(s.pack, pass.vertex),
-              if (pass.pixel >= 0) 'pixel': shader(s.pack, pass.pixel),
+              if (pass.pixel >= 0)
+                'pixel': shader(
+                  s.pack,
+                  pass.pixel,
+                  s.program.key.effect == _mesh ? s.program.key : null,
+                ),
               if (pass.geometry >= 0) 'geometry': shader(s.pack, pass.geometry),
               if (pass.compute >= 0) 'compute': shader(s.pack, pass.compute),
             },

@@ -107,7 +107,9 @@ extension _SliceMaterials on SliceRun {
   void _shaders() {
     if (!SliceSeason.of(inst.profile).shaders) return;
     asset('shaders', 'shaders', () {
+      final nativeDir = Platform.environment['MCSM_S2_NATIVE_MESH'];
       final s = writeS2Shaders(
+        native: nativeDir == null ? null : NativeMesh.load(nativeDir),
         vfs: vfs,
         dir: dir,
         materialCrcs: materialCrcs,
