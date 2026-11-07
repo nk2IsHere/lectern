@@ -53,7 +53,9 @@ void bindSeason2Playback(LuaContext ctx) {
         ? (L.arg(2) as num).toDouble()
         : 1.0;
     L.setTop(0);
-    final hex = crc.toUnsigned(64).toRadixString(16).padLeft(16, '0');
+    final hex = BigInt.from(
+      crc,
+    ).toUnsigned(64).toRadixString(16).padLeft(16, '0');
     final event = crc == 0 ? null : s.slice.eventPath(hex);
     if (event != null) {
       s.runtime.luaSounds.add(LuaSound(event, volume));
