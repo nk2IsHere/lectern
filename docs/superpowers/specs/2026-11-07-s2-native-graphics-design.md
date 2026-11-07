@@ -1,6 +1,6 @@
 # S2 native graphics
 
-Status: design draft; measured, not yet built.
+Status: design draft; N0 measured, not yet built.
 Decision: [graphics in native, editable formats](../../memory/decisions.md); goal: [one set of shaders for both seasons](../../memory/goals.md).
 Research: [`research/2026-11-07/s2native/`](../../../research/2026-11-07/s2native/README.md), results in `$MCSM_DATA/evidence/s2native/`.
 
@@ -99,6 +99,15 @@ Surfaces are found by tool, not by reading 200 shaders:
 3. Classify the sliced bodies: a body made only of texture reads and the field table above is a plain glTF material; the rest cluster into surface functions.
 4. Emit the glTF fields or a GLSL draft; drafts are named and tidied by hand.
 
+## N0 results (`surfaces.dart`, Episode 201's materials)
+
+- Texture roles come from keys, not Input numbers: over Ep201's 14,932 materials 39 distinct texture sets stand behind 139 pass-0 CRCs, and five keys fill about 92%: diffuse (8648fa82d1dbee1a), `Material - Normal Map Texture`, specular (d5b57775db361670), emissive or glow (b3022ea7fd418b40), `Material - Environment Map`; unused ones hold the blank `color_000`.
+- So the common material is one template of five inputs, close to glTF's own: base colour, normal, specular (`KHR_materials_specular`), emissive, plus our environment map.
+- Taint from material inputs through each CRC's shortest Mesh shader: 303 CRCs give 132 bodies, median 9 material-only instructions (p90 18, max 134).
+- Weighted by real use, of the 13,805 materials with programs: five trivial bodies cover 98.2% (texture 85.4%, × colour 92.2%, texture with an alpha parameter 95.8%, then two more), and Ep201 uses 27 bodies of the 132.
+- The count leaves out instructions that mix in framework values (the environment map's reflection UV, normal mapping), so those roles sit in the framework's surface reads, driven by which inputs a material has.
+- 1,127 materials name a pass-0 CRC with no program in any pack; what draws them is open.
+
 ## Phases
 
 | Phase | Work | Proof |
@@ -114,7 +123,8 @@ The renderer's open bugs (scenes that draw nothing, letterbox, the notification'
 
 ## Open questions
 
-- What Input numbers mean across materials: Input3 and Input4 are diffuse and sphere map here; the extraction must show whether a number's role is fixed per CRC or global.
+- The names of the diffuse, specular and emissive keys (their roles are known from the textures they hold).
+- What draws the materials whose pass-0 CRC has no program.
 - How much of the 14 live bits' code is truly independent, or whether some combinations need their own paths.
 - How close a hand-written framework gets to the translated programs before the D1 standard needs care with the order of operations.
 - Vertex stages: the same split is expected, not yet measured.
