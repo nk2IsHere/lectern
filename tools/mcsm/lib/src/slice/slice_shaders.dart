@@ -107,7 +107,8 @@ ShaderSliceSummary writeS2Shaders({
   }
   final shaders = <String, Map<String, Object?>>{};
   final failed = <String, String>{};
-  final native = nativeMesh ? NativeMesh.load(packs) : null;
+  // The exact form is for comparing with the oracle, shader for shader.
+  final native = nativeMesh && !exact ? NativeMesh.load(packs) : null;
   // The key light's cascade shadow maps draw with depth clamp on, which the
   // engine lacks: their vertex shaders clamp depth themselves
   // (GlslTranslator.clampDepth).
