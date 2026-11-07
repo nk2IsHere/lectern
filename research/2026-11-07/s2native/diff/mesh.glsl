@@ -16,6 +16,10 @@ struct SurfaceIn {
   vec2 uv0;
   vec2 uv1;
   vec2 sphere;
+  vec4 color;
+  vec3 position;
+  vec3 vertexNormal;
+  vec4 tangent;
 };
 
 struct SurfaceOut {
@@ -23,10 +27,21 @@ struct SurfaceOut {
   vec3 emissive;
   float alpha;
   float glow;
+  vec3 specular;
+  float gloss;
 };
 
 #define TEX(n) texture(sampler2D(Sampler_sMaterialInput##n, Sampler_sMaterialInput##n##_S)
 // SURFACE
+#ifdef SURFACE_UNLIT
+// A key may name light the shader never reads, and then doesn't declare.
+#undef ENL_TEXTURE
+#undef LGT_TEXTURE
+#undef ENV_LIGHTING
+#undef ENV_KEY_LIGHT
+#undef CIN_LIGHTING
+#undef BufferLightAmbient_B
+#endif
 
 #ifdef HAS_HBAO
 float ambientOcclusion(vec2 fragCoord) {
@@ -98,21 +113,24 @@ float envShadow(vec4 stored, float z) {
 #endif
 
 #ifdef ENL_TEXTURE
-vec3 enlighten(vec3 normal, float scale) {
-  vec2 uv = IN_TEXCOORD2.zw;
-  vec4 direction = texture(sampler2DArray(Sampler_sEnlightenMap, Sampler_sEnlightenMap_S), vec3(uv, 1.0));
-  vec3 d = direction.xyz * 2.0 - 1.0;
-  float wrap = (dot(normal, d) * 0.5 + 0.5) / max(direction.w, 0.0001);
+vec3 enlightenBounce(vec2 uv) {
   vec4 irradiance = texture(sampler2DArray(Sampler_sEnlightenMap, Sampler_sEnlightenMap_S), vec3(uv, 0.0));
   vec3 rgb = irradiance.rgb * irradiance.a;
 #ifdef CIN_LIGHTING
   // The rig desaturates bounced light (the weights are luminance × 8).
   float luminance = dot(rgb, vec3(2.4, 4.72, 0.88));
-  vec3 bounce = CIN(13).y * (rgb * 8.0 - luminance) + luminance;
+  return CIN(13).y * (rgb * 8.0 - luminance) + luminance;
 #else
-  vec3 bounce = rgb * 8.0;
+  return rgb * 8.0;
 #endif
-  return bounce * (scale * wrap);
+}
+
+vec3 enlighten(vec3 normal, float scale) {
+  vec2 uv = IN_TEXCOORD2.zw;
+  vec4 direction = texture(sampler2DArray(Sampler_sEnlightenMap, Sampler_sEnlightenMap_S), vec3(uv, 1.0));
+  vec3 d = direction.xyz * 2.0 - 1.0;
+  float wrap = (dot(normal, d) * 0.5 + 0.5) / max(direction.w, 0.0001);
+  return enlightenBounce(uv) * (scale * wrap);
 }
 #endif
 
@@ -154,6 +172,21 @@ vec3 lightmap(vec3 normal) {
 }
 #endif
 
+// Key shadows fade on the surface as modelled, not as normal-mapped.
+vec3 shadowNormal;
+
+#ifdef SURFACE_SPECULAR
+// What every direct light adds to: its lobe around the reflection.
+vec3 reflection;
+float lobePower;
+vec3 directSpecular = vec3(0.0);
+float lightVisible = 0.0;
+
+float lobe(vec3 L) {
+  return exp2(lobePower * clamp(dot(L, reflection), 0.0, 1.0) - lobePower);
+}
+#endif
+
 #ifdef ENV_KEY_LIGHT
 // The key light's cascades: the first that holds the pixel decides.
 float cascadeShadow(vec3 position, vec3 dx, vec3 dy) {
@@ -183,11 +216,16 @@ vec3 keyLight(vec3 position, vec3 normal, float ao, vec3 dx, vec3 dy,
   float strength = LIGHT_ENV(2).w;
   float ndl = clamp(dot(LIGHT_ENV(2).xyz, normal), 0.0, 1.0);
   if (strength > 0.0) {
-    keyShadow = min(exp2(log2(ndl * (shadow - 1.0) + 1.0) * strength), 1.0);
+    float facing = clamp(dot(LIGHT_ENV(2).xyz, shadowNormal), 0.0, 1.0);
+    keyShadow = min(exp2(log2(facing * (shadow - 1.0) + 1.0) * strength), 1.0);
     shadow = 1.0;
   }
   float visible = LIGHT_ENV(4).w * (min(ao, shadow) - shadow) + shadow;
   float wrap = clamp(ndl * LIGHT_ENV(1).x + LIGHT_ENV(1).y, 0.0, 1.0);
+#ifdef SURFACE_SPECULAR
+  directSpecular += LIGHT_ENV(0).xyz * (visible * lobe(LIGHT_ENV(2).xyz) * LIGHT_ENV(1).z);
+  lightVisible += visible;
+#endif
   return wrap * LIGHT_ENV(0).xyz * (visible * LIGHT_ENV(0).w);
 }
 #endif
@@ -210,6 +248,10 @@ vec3 cinLight(int i, vec3 normal, float ao, float shadow) {
   float visible = direction.w * (min(ao, a) - a) + a;
   float n = clamp(dot(direction.xyz, normal), 0.0, 1.0);
   float wrap = clamp(n * shape.x + shape.y, 0.0, 1.0);
+#ifdef SURFACE_SPECULAR
+  directSpecular += colour.xyz * (visible * lobe(direction.xyz) * shape.z);
+  lightVisible += visible;
+#endif
   return wrap * colour.xyz * (visible * colour.w);
 }
 #endif
@@ -323,7 +365,7 @@ vec3 environmentLight(uint i, vec3 position, vec3 normal, float ao,
     }
     float keyStrength = hi16(info.w);
     if (keyStrength > 0.0) {
-      float ndl = clamp(attenuation * dot(L, normal), 0.0, 1.0);
+      float ndl = clamp(attenuation * dot(L, shadowNormal), 0.0, 1.0);
       float k = exp2(log2(ndl * (shadow - 1.0) + 1.0) * keyStrength);
       keyShadow = min(k, keyShadow);
       shadow = 1.0;
@@ -339,12 +381,88 @@ vec3 environmentLight(uint i, vec3 position, vec3 normal, float ao,
                      float((c.x >> 16) & 0xffu)) * 0.003921569;
   float ndl = clamp(dot(L, normal), 0.0, 1.0);
   float wrap = clamp(ndl * lo16(c.w) + hi16(c.w), 0.0, 1.0);
+#ifdef SURFACE_SPECULAR
+  directSpecular += (colour * colour * gobo) * (visible * attenuation * lobe(L) * hi16(c.z));
+  lightVisible += visible * attenuation;
+#endif
   return (colour * colour * gobo) * wrap * (lo16(c.z) * (visible * attenuation));
 }
 #endif
 
+#ifdef SURFACE_SPECULAR
+// Baked light's specular: GGX, with an exponential fresnel and no base reflectance.
+struct Specular {
+  float a2;
+  float ndv;
+  vec3 toEye;
+  vec3 normal;
+};
+
+float ggx(Specular b, vec3 L) {
+  vec3 h = normalize(b.toEye + L);
+  float ndh = clamp(dot(b.normal, h), 0.0, 1.0);
+  float ldh = clamp(dot(L, h), 0.0, 1.0);
+  float d = ndh * ndh * (b.a2 - 1.0) + 1.0;
+  float fresnel = exp2(ldh * (ldh * -5.55473 - 6.98316)) * 0.96;
+  return b.a2 / (d * d * 3.14159) * fresnel / (b.ndv * (1.0 - b.a2) + b.a2);
+}
+
+// How much of the environment a gloss reflects at this angle.
+float environmentSpecular(float gloss, float ndv) {
+  vec3 c = gloss * vec3(1.0416666, 0.475, 0.018229166) + vec3(0.0, 0.0, -0.015625);
+  return max(c.x * min(exp2(ndv * -9.28), c.y) + c.z, 0.0);
+}
+
+#ifdef ENL_TEXTURE
+vec3 enlightenSpecular(Specular b) {
+  vec2 uv = IN_TEXCOORD2.zw;
+  vec3 d = texture(sampler2DArray(Sampler_sEnlightenMap, Sampler_sEnlightenMap_S), vec3(uv, 1.0)).xyz * 2.0 - 1.0;
+  // A direction under the surface is pushed back up to its horizon.
+  vec3 l = b.normal * max(-dot(d, b.normal), 0.0) + d;
+  float lengthSquared = max(dot(l, l), 0.0001);
+  float rs = inversesqrt(lengthSquared);
+  vec3 L = l * rs;
+  float ndl = clamp(dot(L, b.normal), 0.0, 1.0);
+  float visible = ndl / (ndl * (1.0 - b.a2) + b.a2);
+  vec3 s = ggx(b, L) * visible * (lengthSquared * rs) * enlightenBounce(uv);
+  return ndl > 0.0 ? s : vec3(0.0);
+}
+#endif
+
+#ifdef LGT_TEXTURE
+vec3 lightmapSpecular(Specular b, float environment) {
+  vec2 uv = IN_TEXCOORD2.xy;
+  vec4 c = texture(sampler2DArray(Sampler_sLightMap0, Sampler_sLightMap0_S), vec3(uv, 0.0));
+  vec3 base = c.rgb * (c.a * 6.0);
+  base *= base;
+  vec4 sh = texture(sampler2DArray(Sampler_sLightMap0, Sampler_sLightMap0_S), vec3(uv, 1.0)) * 2.0 - 1.0;
+  float lengthSquared = dot(sh.xyz, sh.xyz);
+  float rs = inversesqrt(max(lengthSquared, 0.0001));
+  float len = rs * lengthSquared;
+  float diffuseRest = max((sh.w * 2.0 - len * 1.5256567) * 0.886227, 0.0);
+  return ggx(b, sh.xyz * rs) * (len * 1.829114) * base + environment * diffuseRest * base;
+}
+#endif
+#endif
+
 void shaderMain() {
   vec3 position = IN_TEXCOORD6.xyz;
+  SurfaceIn s;
+#ifdef IN_TEXCOORD0
+  s.uv0 = IN_TEXCOORD0.xy;
+  s.uv1 = IN_TEXCOORD0.zw;
+#endif
+  s.position = position;
+#ifdef IN_COLOR0
+  s.color = IN_COLOR0;
+#endif
+#ifdef IN_TEXCOORD5
+  s.vertexNormal = IN_TEXCOORD5.xyz;
+#endif
+#ifdef IN_TEXCOORD3
+  s.tangent = IN_TEXCOORD3;
+#endif
+#ifdef IN_TEXCOORD5
   // The shipped shaders normalise only for a surface that reflects, and then
   // every light term shares it; the rest read the interpolated normal as is.
 #ifdef SURFACE_REFLECTS
@@ -355,11 +473,39 @@ void shaderMain() {
 #ifdef TWO_SIDED
   normal = gl_FrontFacing ? normal : -normal;
 #endif
+#else
+  vec3 normal = vec3(0.0);
+#endif
+  shadowNormal = normal;
+#ifdef SURFACE_NORMAL
+  vec3 geometric = normalize(IN_TEXCOORD5.xyz);
+  shadowNormal = geometric;
+  vec3 tangent = normalize(IN_TEXCOORD3.xyz);
+  vec3 bitangent = cross(geometric, tangent) * IN_TEXCOORD3.w;
+  vec3 mapped = normalize(surfaceNormal(s));
+  normal = mapped.x * tangent + mapped.y * bitangent + mapped.z * geometric;
+#endif
   vec3 toEye = normalize(CAMERA(8).xyz - position);
+#ifdef SURFACE_REFLECTS
+  s.sphere = reflect(-toEye, normal).xy * 0.5 + 0.5;
+#endif
+  SurfaceOut m;
+  m.alpha = 1.0;
+  m.glow = 0.0;
+  m.emissive = vec3(0.0);
+  m.specular = vec3(0.0);
+  m.gloss = 0.0;
+  surface(s, m);
+#ifndef SURFACE_UNLIT
   float ao = ambientOcclusion(gl_FragCoord.xy);
   vec3 dx = dFdxCoarse(position) + position;
   vec3 dy = dFdyCoarse(position) + position;
 
+#ifdef SURFACE_SPECULAR
+  reflection = reflect(-toEye, normal);
+  float g2 = m.gloss * m.gloss;
+  lobePower = exp2(g2 * g2 * 10.0 + 1.528766);
+#endif
   vec3 direct = vec3(0.0);
   float keyShadow = 1.0;
 #ifdef ENV_KEY_LIGHT
@@ -381,10 +527,18 @@ void shaderMain() {
   }
 #endif
   vec3 light = direct * keyShadow;
+#ifdef SURFACE_SPECULAR
+  directSpecular *= keyShadow;
+  lightVisible *= keyShadow;
+#endif
   float bakedScale = LIGHT_ENV(6).w;
 #ifdef CIN_LIGHTING
   float cin = cinShadow(position);
   light *= CIN(12).z;
+#ifdef SURFACE_SPECULAR
+  directSpecular *= CIN(12).z;
+  lightVisible *= CIN(12).z;
+#endif
   light += cinLight(0, normal, ao, cin) + cinLight(3, normal, ao, cin)
          + cinLight(6, normal, ao, cin);
   bakedScale *= CIN(13).x;
@@ -401,20 +555,47 @@ void shaderMain() {
 #ifdef IN_COLOR0
   light += IN_COLOR0.xyz * ao;
 #endif
-
-  SurfaceIn s;
-  s.uv0 = IN_TEXCOORD0.xy;
-  s.uv1 = IN_TEXCOORD0.zw;
-#ifdef SURFACE_REFLECTS
-  s.sphere = reflect(-toEye, normal).xy * 0.5 + 0.5;
+#ifdef SURFACE_SPECULAR
+  Specular b;
+  float rough = max(1.0 - m.gloss, 0.02);
+  b.a2 = rough * rough;
+  b.ndv = clamp(dot(toEye, normal), 0.0, 1.0);
+  b.toEye = toEye;
+  b.normal = normal;
+  float environment = environmentSpecular(m.gloss, b.ndv);
+  vec3 specular = directSpecular;
+#ifdef ENL_TEXTURE
+  specular += enlightenSpecular(b) * (ao * bakedScale);
 #endif
-  SurfaceOut m;
-  m.alpha = 1.0;
-  m.glow = 0.0;
-  m.emissive = vec3(0.0);
-  surface(s, m);
+#ifdef LGT_TEXTURE
+  specular += lightmapSpecular(b, environment) * (ao * keyShadow);
+#endif
+#ifdef BufferLightAmbient_B
+  specular += ambient(reflect(-toEye, normal)) * environment * (ao * bakedScale);
+#endif
+#ifdef IN_COLOR1
+  specular += environment * ao * IN_COLOR1.xyz;
+#endif
+#ifdef MESH_SPECULAR_ENVIRONMENT
+  // The cube map, kept down to a floor where no light reaches.
+  vec4 cube = textureLod(samplerCube(Sampler_sEnvironmentMap, Sampler_sEnvironmentMap_S), reflection,
+                         (1.0 - m.gloss) * OBJECT(9).w);
+  vec3 sky = cube.rgb * OBJECT(9).xyz * cube.w;
+  sky *= sky;
+  float floorShare = OBJECT(11).w;
+  specular += environment * ao * (clamp(lightVisible, 0.0, 1.0) * (sky - sky * floorShare) + sky * floorShare);
+#endif
+#endif
+#endif
 
+#ifdef SURFACE_UNLIT
+  vec3 colour = m.emissive;
+#else
   vec3 colour = light * (m.albedo * OBJECT(8).xyz) + m.emissive;
+#ifdef SURFACE_SPECULAR
+  colour += specular * m.specular;
+#endif
+#endif
   colour = fog(colour, position - CAMERA(8).xyz);
 
   float luminance = dot(colour, vec3(0.3, 0.59, 0.11));

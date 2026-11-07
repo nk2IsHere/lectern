@@ -20,7 +20,7 @@ def run(path):
     a, b = f'{work}/a{tag}', f'{work}/b{tag}'
     d = [f'#define {f}' for f in feats]
     for m in re.finditer(r'uniform (\w+) \{[^}]*\} (cb\d+);', t): d.append(f'#define {m[1]}_B {m[2]}')
-    for m in re.finditer(r'sampler2D\w*\((Sampler_\w+), (s\d+)\)', t):
+    for m in re.finditer(r'sampler(?:2D\w*|Cube)\((Sampler_\w+), (s\d+)\)', t):
         line = f'#define {m[1]}_S {m[2]}'
         if line not in d: d.append(line)
     for m in re.finditer(r'in vec4 (psi\d+); // (\w+)\(', t): d.append(f'#define IN_{m[2]} {m[1]}')

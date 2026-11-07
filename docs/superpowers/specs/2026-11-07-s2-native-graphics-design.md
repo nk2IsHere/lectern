@@ -1,6 +1,6 @@
 # S2 native graphics
 
-Status: design draft; N0 measured; N1 matches the ten most used materials; N2's first step draws the treasure room with them on a branch; nothing in the shipped path yet.
+Status: N0 measured, N1 done for what the generator takes (249 of 303 materials); N2's first step draws most of the treasure room natively on a branch; nothing in the shipped path yet.
 Decision: [graphics in native, editable formats](../../memory/decisions.md); goal: [one set of shaders for both seasons](../../memory/goals.md).
 Research: [`research/2026-11-07/s2native/`](../../../research/2026-11-07/s2native/README.md), results in `$MCSM_DATA/evidence/s2native/`.
 
@@ -92,12 +92,8 @@ S1's .fmat shaders join as the S1 effect set in the same framework.
 
 ## Extraction
 
-Surfaces are found by tool, not by reading 200 shaders:
-
-1. Take each CRC's shortest Mesh program.
-2. Slice its data flow backward from the combine step: what feeds albedo, alpha, normal and emissive, stopping at the framework's values.
-3. Classify the sliced bodies: a body made only of texture reads and the field table above is a plain glTF material; the rest cluster into surface functions.
-4. Emit the glTF fields or a GLSL draft; drafts are named and tidied by hand.
+Surfaces are found by tool, not by reading 200 shaders; [below](#surfaces-are-generated-gen_surfacepy-surface_gendart-in-the-slicer) is how.
+A generated surface made only of texture reads and the field table above becomes a plain glTF material; the rest stay surface functions.
 
 ## N0 results (`surfaces.dart`, Episode 201's materials)
 
@@ -110,39 +106,46 @@ Surfaces are found by tool, not by reading 200 shaders:
 
 ## N1 so far (`research/2026-11-07/s2native/diff/`)
 
-- `diff.swift` draws two fragment shaders of one interface on identical inputs and compares every pixel: random buffers and textures by name, integer textures and texture buffers as declared, and a generated light buffer of real lights (positions, radii, cones, colours, shadow info, projections).
-- `sweep.py` runs a material's every feature key: the translated shader against `mesh.glsl` with that key's flags, buffers, samplers and varyings as defines.
-- `mesh.glsl`, about 440 lines by hand, with ten surface files in `surfaces/`, matches all 1,312 feature keys of Ep201's ten most used materials within 1e-3; those ten are 14,282 of its 14,932 materials (95.6%).
-- Mutations through the light code, the transparent ending and the alpha tail are all caught.
-- The harness fills the alpha layer's texture so its tail runs; random floats never reach it, and a pass there meant nothing until a mutation showed that.
-- Transparent forms have no clamp to 4, and `VAR_LINE_DEPTH_ALPHA_TEST` fades alpha by the layer in front.
-- A surface that reflects normalises the normal once for every light term; the others read the interpolated normal as is. So it is a property of the surface (`SURFACE_REFLECTS`), not of the framework.
-- `SurfaceIn` so far: `uv0`, `uv1`, `sphere`. `SurfaceOut` so far: `albedo`, `emissive`, `alpha`, `glow`.
-- What the shaders turned out to be, in lighting terms:
+- `diff.swift` draws two fragment shaders of one interface on identical inputs and compares every pixel, by name: random buffers and textures, integer textures and texture buffers as declared, and a generated light buffer of real lights.
+- Error is relative above 1, because random inputs reach values no frame does, where float rounding alone exceeds an absolute limit.
+- Random inputs miss whole branches, and a pass there means nothing until a mutation shows it. The harness forces two by hand: the alpha layer's tail, and `RIG_DIM`, where visibility falls under one.
+- `sweep.py` runs a material's feature keys, the translated shader against the effect with that key's flags, buffers, samplers and varyings as defines.
+- `mesh.glsl`, about 620 lines by hand, is the whole Mesh framework:
   - a clustered loop over 128 environment lights (radius falloff, spot cones, gobos, moment shadows, a tetrahedral atlas for point lights);
-  - the key light over four shadow cascades; a key-shadow term that also darkens the environment lights and the lightmap;
-  - three cinematic rig lights sharing one moment shadow; with the rig on, scene light scales by the rig's balance and bounced light desaturates;
-  - Enlighten, a lightmap and non-linear L1 ambient as independent terms.
-- Random inputs can't reach every state; real frames stay the final check (N2).
+  - the key light over four cascades, and a key-shadow term that also darkens the environment lights and the lightmap;
+  - three rig lights sharing one moment shadow, with scene light scaled by the rig's balance and bounced light desaturated;
+  - Enlighten, a lightmap and non-linear L1 ambient as independent terms;
+  - normal mapping and specular ([lighting](../../formats/s2/lighting.md) "Normal maps and specular"), unlit surfaces, alpha tests, transparent endings.
+- `SurfaceIn`: `uv0`, `uv1`, `sphere`, `color`, `position`, `vertexNormal`, `tangent`. `SurfaceOut`: `albedo`, `emissive`, `alpha`, `glow`, `specular`, `gloss`; a surface may add `surfaceNormal()`.
+- Mutations through the light, specular, transparent and alpha code are all caught.
+
+## Surfaces are generated (`gen_surface.py`; `surface_gen.dart` in the slicer)
+
+Surfaces are found by running a material's translated shader symbolically: registers hold trees, anything fed by lighting is opaque, and the colour before fog splits into light × albedo + emissive + specular light × specular colour.
+The trees print as GLSL. So a slice writes its own from the install, and none go in git.
+
+- The generator takes 249 of the 303 materials, 98.9% of Ep201's use; the Dart and Python versions agree on all 303.
+- It refuses what doesn't fit, and those materials keep their translation: a slice mixes both freely.
+- Swept on 24 keys per material, spread over each one's feature keys: 214 materials match outright, 98.4% of Ep201's use.
+- 34 materials, 0.4% of its use, match but for a residual in lightmap forms with direct lights: at most 0.16% on about 0.01% of values, well under one 8-bit level. Its cause is open; it is not the GGX lobe's rounding.
+- One material outside Ep201 fails, at a key that drops the position the effect needs; the slicer keeps such a key translated.
 
 ## N2 so far (branch `fix-n2`)
 
-First step, before any layout moves: `MCSM_S2_NATIVE_MESH=<dir>` makes the slicer replace a Mesh pixel shader's body with `mesh.glsl` and the material's surface, behind the translated declarations.
-A slice then mixes native and translated shaders, and the existing player runs it unchanged.
+`MCSM_S2_NATIVE_MESH=1` makes the slicer replace a Mesh pixel shader's body with the effect and the material's generated surface, behind the translated declarations, and the existing player runs the slice unchanged.
 
 Treasure room, the 90 A1 frames, same player, translated slice against native slice:
 
 | Measure | Result |
 |---|---|
-| Native shaders | 269 of 3,465; 800 of 6,464 Mesh programs; both backends compile, 0 failed |
-| Pixels the native shaders draw (a mutant painting them magenta) | median 87.4%, lowest 54.9% |
+| Native | 49 of 65 materials, 5,248 of 6,464 Mesh programs |
+| Bundles | 3,465 shaders, 0 failed; Metal 60 MB → 27 MB, Vulkan 97 MB → 46 MB |
 | Translated against itself, a second run | bit-identical, so every difference below is the shaders' |
-| Pixels off by more than 2 levels of 255 | median frame 0.004%, worst frame 0.034% |
+| Pixels off by more than 2 levels of 255 | median frame 0.005%, worst frame 0.034% |
 | Largest difference | 80 levels on one frame, a one-pixel line along a block's edge; 16 or less on the other worst frames |
 
-- Vertex stages, the other passes and buffer layouts are still the exe's.
-- Speed is not measured yet.
-- A mutant writing a constant colour crashed the player at its first frame, and one that kept its inputs ran. The likely cause is that the compiler strips unused resources and the runner expects them; own layouts must bind only what a shader reflects.
+- Vertex stages, the other passes and buffer layouts are still the exe's, and materials are not glTF yet.
+- A test shader writing a constant colour crashed the player at its first frame, and one that kept its inputs ran. The likely cause is that the compiler strips unused resources and the runner expects them; own layouts must bind only what a shader reflects.
 
 ## Phases
 
@@ -162,5 +165,6 @@ The renderer's open bugs (scenes that draw nothing, letterbox, the notification'
 - The names of the diffuse, specular and emissive keys (their roles are known from the textures they hold).
 - What draws the materials whose pass-0 CRC has no program.
 - How much of the 14 live bits' code is truly independent, or whether some combinations need their own paths.
-- How close a hand-written framework gets to the translated programs before the D1 standard needs care with the order of operations.
+- What the 54 refused materials need: mostly fresnel forms and masked specular, a few alpha-test shapes.
+- The lightmap forms' small residual.
 - Vertex stages: the same split is expected, not yet measured.

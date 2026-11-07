@@ -165,6 +165,20 @@ Tools: `research/2026-11-03/s2d1/` (`dxbc_disasm.py`, `probe_s2.py`).
 
 - MakeMipLevel_Array redraws mips 1–4 of each finished atlas layer over the cells drawn (whole layers for cascades), quads of (clip xy, uv) in 16-byte vertices; each pass samples a one-mip view of level n − 1 (view slice, one slice, mip n − 1, one mip; the capture reports mip 1 for every pass after the first, a stale view in RenderDoc's reading); the vertex stage binds BufferCamera filled for the mip's size.
 
+## Normal maps and specular [LOCAL research/2026-11-07/s2native/diff, CRC 0206c2340fcb1d29 and 248 others against mesh.glsl]
+
+- A normal map reads as `.wzy * 2 - 1`, normalised, over the frame `T = normalize(TEXCOORD3)`, `B = cross(N, T) * TEXCOORD3.w`, `N = normalize(TEXCOORD5)`; the result is not normalised again.
+- Key shadows (both the key light's and a local light's key strength) fade on the geometric normal, every other term on the mapped one.
+- A shader normalises TEXCOORD5 only when something needs it, a sphere map or a normal map; then all its light terms share that normal, otherwise they read the interpolated one as is.
+- `gloss` is a saturated material value; `rough = max(1 - gloss, 0.02)`, `a2 = rough²`.
+- Baked light has a GGX lobe: `D = a2 / (π (NdH² (a2 - 1) + 1)²)`, `F = 0.96 * exp2(LdH (LdH * -5.55473 - 6.98316))` with no base reflectance, and `1 / (NdV (1 - a2) + a2)`.
+  - Enlighten's direction is pushed up to the horizon first (`l = d + N max(-d·N, 0)`), adds `NdL / (NdL (1 - a2) + a2)` and scales by `|l|` and the same bounce as its diffuse, zero where `NdL` is zero.
+  - A lightmap's direction is the raw SH vector, scaled `|sh| * 1.829114`, with `max((sh.w * 2 - |sh| * 1.5256567) * 0.886227, 0)` of the map reflecting the environment.
+- Direct lights have a cheap lobe, the same for the key, local and rig lights: `exp2(p (sat(L·R) - 1))` with `p = exp2(gloss⁴ * 10 + 1.528766)`, times the light's visibility and a strength (`LightEnv[1].z`, a local light's high half of `.z`, a rig light's `.z` of its second row).
+- Environment reflection is `max(c.x * min(exp2(NdV * -9.28), c.y) + c.z, 0)` with `c = gloss * (1.0416666, 0.475, 0.018229166) + (0, 0, -0.015625)`; it scales ambient at the reflection vector, vertex specular (COLOR1) and the cube map.
+- `MESH_SPECULAR_ENVIRONMENT` reads `sEnvironmentMap` at LOD `(1 - gloss) * Object[9].w`; `rgb * Object[9].xyz * a`, squared, is the sky, kept to `Object[11].w` of itself where the summed visibility of every direct light is low.
+- Scene lights' specular and visibility take the key shadow and the rig's balance as their diffuse does; the rig's own are added after.
+
 ## Glow output [LOCAL dxbc_disasm.py, ps 1581] [ORACLE2 ep201 Treasure Room Intro]
 
 - Materials with a glow write a second target (the R8G8B8A8 glow mask): `o1 = (luminance(emissiveTexture · emissiveColour) · sExposedColorToBuffer, 0, 0, alpha)`.

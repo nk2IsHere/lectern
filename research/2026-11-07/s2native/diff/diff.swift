@@ -212,6 +212,14 @@ func draw(_ src: String, _ run: Int) -> [Float] {
       if s.type.contains("BufferLightCin"), ProcessInfo.processInfo.environment["NO_CIN_SHADOW"] != nil {
         f[12 * 4 + 1] = 0
       }
+      // RIG_DIM: the rig's lights follow ambient occlusion fully, so their sum
+      // falls under one, which three random lights almost never do.
+      if s.type.contains("BufferLightCin"), ProcessInfo.processInfo.environment["RIG_DIM"] != nil {
+        for light in [0, 3, 6] {
+          f[(light + 1) * 4 + 3] = Float(1).bitPattern
+          f[(light + 2) * 4 + 3] = Float(1).bitPattern
+        }
+      }
       let lights = lightBuffer(run)
       if s.type.contains("BufferLightEnvData") { f.replaceSubrange(0..<lights.count, with: lights) }
       let b = device.makeBuffer(bytes: f, length: f.count * 4, options: .storageModeShared)!
@@ -238,16 +246,23 @@ var over = 0
 var total = 0
 var nan = 0
 var sum: Double = 0
+var at = 0
+var pair: (Float, Float) = (0, 0)
 for run in 0..<runs {
   let x = draw(a, run), y = draw(b, run)
   for i in 0..<x.count {
     if x[i].isNaN != y[i].isNaN { nan += 1; continue }
     if x[i].isNaN { continue }
-    let d = abs(x[i] - y[i])
-    worst = max(worst, d)
+    // Relative above 1: random inputs reach values no frame does, where float
+    // rounding alone exceeds any absolute limit.
+    let d = abs(x[i] - y[i]) / max(1, abs(x[i]))
+    if d > worst { worst = d; at = i; pair = (x[i], y[i]) }
     sum += Double(abs(x[i]))
     if d > 1e-4 { over += 1 }
     total += 1
   }
 }
 print("values \(total), mean \(sum / Double(max(total, 1))), worst \(worst), over 1e-4: \(over), NaN mismatches \(nan)")
+if ProcessInfo.processInfo.environment["SHOW_WORST"] != nil {
+  print("worst at pixel \(at / 4), channel \(at % 4): \(pair.0) against \(pair.1)")
+}
