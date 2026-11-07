@@ -14,25 +14,21 @@ vec4 row(uint a, uint b) { return vec4(lo16(a), hi16(a), lo16(b), hi16(b)); }
 
 struct SurfaceIn {
   vec2 uv0;
-  vec3 reflection;
+  vec2 uv1;
+  vec2 sphere;
 };
 
 struct SurfaceOut {
   vec3 albedo;
   vec3 emissive;
+  float alpha;
+  float glow;
 };
 
-// The material: diffuse plus a sphere-mapped environment.
-SurfaceOut surface(SurfaceIn s) {
-  SurfaceOut o;
-  vec3 diffuse = texture(sampler2D(Sampler_sMaterialInput3, Sampler_sMaterialInput3_S), s.uv0).rgb;
-  vec2 sphere = s.reflection.xy * 0.5 + 0.5;
-  vec3 environment = texture(sampler2D(Sampler_sMaterialInput4, Sampler_sMaterialInput4_S), sphere).rgb;
-  o.albedo = MATERIAL_BASE(0).x * environment + diffuse;
-  o.emissive = MATERIAL_MAIN(1).xyz;
-  return o;
-}
+#define TEX(n) texture(sampler2D(Sampler_sMaterialInput##n, Sampler_sMaterialInput##n##_S)
+// SURFACE
 
+#ifdef HAS_HBAO
 float ambientOcclusion(vec2 fragCoord) {
   vec2 at = fragCoord * CAMERA(10).xy * CAMERA(11).xy;
   ivec2 i = ivec2(uvec2(max(at, vec2(0.0))));
@@ -43,6 +39,9 @@ float ambientOcclusion(vec2 fragCoord) {
   float c11 = texelFetch(Sampler_HBAO, i + ivec2(1, 1), 0).w;
   return min(1.0 - mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y), 1.0);
 }
+#else
+float ambientOcclusion(vec2 fragCoord) { return 1.0; }
+#endif
 
 vec3 fog(vec3 colour, vec3 toPixel) {
   vec3 fogColour = LIGHT_ENV(5).xyz;
@@ -346,7 +345,16 @@ vec3 environmentLight(uint i, vec3 position, vec3 normal, float ao,
 
 void shaderMain() {
   vec3 position = IN_TEXCOORD6.xyz;
+  // The shipped shaders normalise only for a surface that reflects, and then
+  // every light term shares it; the rest read the interpolated normal as is.
+#ifdef SURFACE_REFLECTS
   vec3 normal = normalize(IN_TEXCOORD5.xyz);
+#else
+  vec3 normal = IN_TEXCOORD5.xyz;
+#endif
+#ifdef TWO_SIDED
+  normal = gl_FrontFacing ? normal : -normal;
+#endif
   vec3 toEye = normalize(CAMERA(8).xyz - position);
   float ao = ambientOcclusion(gl_FragCoord.xy);
   vec3 dx = dFdxCoarse(position) + position;
@@ -396,8 +404,15 @@ void shaderMain() {
 
   SurfaceIn s;
   s.uv0 = IN_TEXCOORD0.xy;
-  s.reflection = reflect(-toEye, normal);
-  SurfaceOut m = surface(s);
+  s.uv1 = IN_TEXCOORD0.zw;
+#ifdef SURFACE_REFLECTS
+  s.sphere = reflect(-toEye, normal).xy * 0.5 + 0.5;
+#endif
+  SurfaceOut m;
+  m.alpha = 1.0;
+  m.glow = 0.0;
+  m.emissive = vec3(0.0);
+  surface(s, m);
 
   vec3 colour = light * (m.albedo * OBJECT(8).xyz) + m.emissive;
   colour = fog(colour, position - CAMERA(8).xyz);
@@ -406,5 +421,20 @@ void shaderMain() {
   colour = mix(colour, luminance * SCENE(0).xyz, SCENE(0).w);
   colour *= CAMERA(6).x;
 
-  o0 = floatBitsToUint(vec4(min(colour, vec3(4.0)), 1.0));
+#ifdef Sampler_sAlphaMeshLinearDepth_S
+  // Behind the transparent layer in front, this one fades by that layer's cover.
+  vec4 layer = texture(sampler2D(Sampler_sAlphaMeshLinearDepth, Sampler_sAlphaMeshLinearDepth_S),
+                       gl_FragCoord.xy * CAMERA(10).xy);
+  if (IN_TEXCOORD4.w >= layer.x + layer.y * 0.003921569 - 0.000001 && 0.0 >= layer.z) {
+    m.alpha *= 1.0 - layer.w;
+  }
+#endif
+#ifdef NO_CLAMP
+  o0 = floatBitsToUint(vec4(colour, m.alpha));
+#else
+  o0 = floatBitsToUint(vec4(min(colour, vec3(4.0)), m.alpha));
+#endif
+#ifdef HAS_O1
+  o1 = floatBitsToUint(vec4(CAMERA(6).y * m.glow, 0.0, 0.0, 0.0));
+#endif
 }

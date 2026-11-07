@@ -71,8 +71,19 @@ func vertexSource(_ locations: [Int], _ run: Int) -> String {
   for l in locations { s += " float4 v\(l) [[user(locn\(l))]];\n" }
   s += "};\nvertex V vmain(uint i [[vertex_id]]) {\n V o;\n"
   s += " float2 q = float2((i << 1) & 2, i & 2);\n o.p = float4(q * 2 - 1, 0.5, 1);\n"
+  let unit = Int(ProcessInfo.processInfo.environment["UNIT_LOCATION"] ?? "")
   for l in locations {
-    let c = (0..<12).map { _ in String(format: "%.6f", r.unit() * 2 - 1) }
+    var v = (0..<12).map { _ in r.unit() * 2 - 1 }
+    if l == unit {
+      // A normal: three corners close to one unit vector, as a real triangle's.
+      let n = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).squareRoot()
+      let base = [v[0] / n, v[1] / n, v[2] / n]
+      for corner in 0..<3 {
+        for k in 0..<3 { v[corner * 4 + k] = base[k] + (r.unit() - 0.5) * 0.002 }
+        v[corner * 4 + 3] = 0
+      }
+    }
+    let c = v.map { String(format: "%.6f", $0) }
     s += " { float4 t[3] = {float4(\(c[0...3].joined(separator: ","))), "
     s += "float4(\(c[4...7].joined(separator: ","))), float4(\(c[8...11].joined(separator: ",")))};"
     s += " o.v\(l) = t[i]; }\n"
@@ -152,6 +163,11 @@ func texture(_ slot: Slot, _ run: Int) -> MTLTexture {
     for z in 0..<depth {
       var px = [UInt32](repeating: 0, count: 64 * 64 * 4)
       for i in 0..<px.count { px[i] = integer ? r.next() &* 2654435761 : r.unit().bitPattern }
+      // The alpha layer's tail runs only where its z is zero, which random
+      // floats never are; blocks keep it zero under filtering too.
+      if slot.name.contains("AlphaMeshLinearDepth") {
+        for y in 0..<64 { for x in 0..<64 where (x / 8 + y / 8) % 2 == 0 { px[(y * 64 + x) * 4 + 2] = 0 } }
+      }
       t.replace(region: MTLRegionMake3D(0, 0, z, 64, 64, 1), mipmapLevel: 0, slice: layer,
                 withBytes: px, bytesPerRow: 64 * 16, bytesPerImage: 64 * 64 * 16)
     }

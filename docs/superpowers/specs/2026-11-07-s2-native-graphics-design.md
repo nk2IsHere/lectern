@@ -1,6 +1,6 @@
 # S2 native graphics
 
-Status: design draft; N0 measured, not yet built.
+Status: design draft; N0 measured; N1 matches the ten most used materials; nothing in the shipped path yet.
 Decision: [graphics in native, editable formats](../../memory/decisions.md); goal: [one set of shaders for both seasons](../../memory/goals.md).
 Research: [`research/2026-11-07/s2native/`](../../../research/2026-11-07/s2native/README.md), results in `$MCSM_DATA/evidence/s2native/`.
 
@@ -104,15 +104,20 @@ Surfaces are found by tool, not by reading 200 shaders:
 - Texture roles come from keys, not Input numbers: over Ep201's 14,932 materials 39 distinct texture sets stand behind 139 pass-0 CRCs, and five keys fill about 92%: diffuse (8648fa82d1dbee1a), `Material - Normal Map Texture`, specular (d5b57775db361670), emissive or glow (b3022ea7fd418b40), `Material - Environment Map`; unused ones hold the blank `color_000`.
 - So the common material is one template of five inputs, close to glTF's own: base colour, normal, specular (`KHR_materials_specular`), emissive, plus our environment map.
 - Taint from material inputs through each CRC's shortest Mesh shader: 303 CRCs give 132 bodies, median 9 material-only instructions (p90 18, max 134).
-- Weighted by real use, of the 13,805 materials with programs: five trivial bodies cover 98.2% (texture 85.4%, × colour 92.2%, texture with an alpha parameter 95.8%, then two more), and Ep201 uses 27 bodies of the 132.
+- Weighted by real use, of the 14,888 materials with programs: the top body covers 79.7% (one CRC alone, the interior's, 78.9%), five bodies 93.4% and twelve 97.5%, and Ep201 uses 55 bodies of the 132.
 - The count leaves out instructions that mix in framework values (the environment map's reflection UV, normal mapping), so those roles sit in the framework's surface reads, driven by which inputs a material has.
-- 1,127 materials name a pass-0 CRC with no program in any pack; what draws them is open.
+- 44 materials name a pass-0 CRC with no program in any pack; what draws them is open.
 
 ## N1 so far (`research/2026-11-07/s2native/diff/`)
 
 - `diff.swift` draws two fragment shaders of one interface on identical inputs and compares every pixel: random buffers and textures by name, integer textures and texture buffers as declared, and a generated light buffer of real lights (positions, radii, cones, colours, shadow info, projections).
 - `sweep.py` runs a material's every feature key: the translated shader against `mesh.glsl` with that key's flags, buffers, samplers and varyings as defines.
-- `mesh.glsl`, about 430 lines by hand, matches all 256 keys of the interior material 0x6d31eeed94d31b31 within 1e-3 (mostly 1e-6); mutations through the light code are all caught.
+- `mesh.glsl`, about 440 lines by hand, with ten surface files in `surfaces/`, matches all 1,312 feature keys of Ep201's ten most used materials within 1e-3; those ten are 14,282 of its 14,932 materials (95.6%).
+- Mutations through the light code, the transparent ending and the alpha tail are all caught.
+- The harness fills the alpha layer's texture so its tail runs; random floats never reach it, and a pass there meant nothing until a mutation showed that.
+- Transparent forms have no clamp to 4, and `VAR_LINE_DEPTH_ALPHA_TEST` fades alpha by the layer in front.
+- A surface that reflects normalises the normal once for every light term; the others read the interpolated normal as is. So it is a property of the surface (`SURFACE_REFLECTS`), not of the framework.
+- `SurfaceIn` so far: `uv0`, `uv1`, `sphere`. `SurfaceOut` so far: `albedo`, `emissive`, `alpha`, `glow`.
 - What the shaders turned out to be, in lighting terms:
   - a clustered loop over 128 environment lights (radius falloff, spot cones, gobos, moment shadows, a tetrahedral atlas for point lights);
   - the key light over four shadow cascades; a key-shadow term that also darkens the environment lights and the lightmap;

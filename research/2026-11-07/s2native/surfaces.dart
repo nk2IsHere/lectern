@@ -19,6 +19,9 @@ const packs = [
 ];
 const m = 1, f = 2;
 
+String hex(int crc) =>
+    BigInt.from(crc).toUnsigned(64).toRadixString(16).padLeft(16, '0');
+
 bool isDecl(int op) => (op >= 88 && op <= 106) || (op >= 143 && op <= 162);
 
 class Surface {
@@ -142,7 +145,7 @@ void main(List<String> args) {
       'clusters': list.length,
       'perCrc': {
         for (final MapEntry(:key, :value) in best.entries)
-          key.toUnsigned(64).toRadixString(16).padLeft(16, '0'): {
+          hex(key): {
             'ops': value.s.ops,
             'samples': value.s.samples,
             'inputs': value.s.inputs,
@@ -153,7 +156,7 @@ void main(List<String> args) {
           {
             'crcs': [
               for (final c in e.value)
-                c.toUnsigned(64).toRadixString(16).padLeft(16, '0'),
+                hex(c),
             ],
             'ops': best[e.value.first]!.s.ops,
             'samples': best[e.value.first]!.s.samples,
