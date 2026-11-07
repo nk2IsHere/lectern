@@ -37,12 +37,11 @@ uint repacked(uint bits, vec4 r0, vec4 r1, vec4 r2) {
 
 void shaderMain() {
   uint id = gl_GlobalInvocationID.x;
-  uvec4 mesh = BufferMesh_B.data[0];
-  if (id >= mesh.x) {
+  if (id >= Mesh.sMeshVertexCount) {
     return;
   }
-  uint from = id * mesh.w >> 2u;
-  uint to = id * BufferMesh_B.data[1].x >> 2u;
+  uint from = id * Mesh.sMeshSrcVertexStride >> 2u;
+  uint to = id * Mesh.sMeshDstVertexStride >> 2u;
 
   vec3 position = uintBitsToFloat(uvec3(t1_buf.d[from], t1_buf.d[from + 1u], t1_buf.d[from + 2u]));
   uvec3 skin = uvec3(t1_buf.d[from + 3u], t1_buf.d[from + 4u], t1_buf.d[from + 5u]);
@@ -52,7 +51,7 @@ void shaderMain() {
   vec4 m0 = blend(bones, 0, weights);
   vec4 m1 = blend(bones, 1, weights);
   vec4 m2 = blend(bones, 2, weights);
-  vec4 o0 = OBJECT(0), o1 = OBJECT(1), o2 = OBJECT(2);
+  vec4 o0 = Object.sWorldMatrix[0], o1 = Object.sWorldMatrix[1], o2 = Object.sWorldMatrix[2];
   vec4 r0 = inObject(m0, m1, m2, o0);
   vec4 r1 = inObject(m0, m1, m2, o1);
   vec4 r2 = inObject(m0, m1, m2, o2);
@@ -64,7 +63,7 @@ void shaderMain() {
   u0.d[to + 2u] = bits.z;
 
   // The mesh row counts how many of normal, tangent and binormal it has.
-  for (uint i = 0u; i < 3u && i < mesh.z; i++) {
+  for (uint i = 0u; i < 3u && i < Mesh.sMeshNormalCount; i++) {
     u0.d[to + 3u + i] = repacked(t1_buf.d[from + 6u + i], r0, r1, r2);
   }
 }

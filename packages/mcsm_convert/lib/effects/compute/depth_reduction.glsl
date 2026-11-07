@@ -17,7 +17,7 @@ vec4 source(ivec2 at) {
 #ifdef DEPTH_FIRST
   uint stencil = texelFetch(Sampler_sPostInput1, at, 0).y;
   if ((stencil & 3u) == 0u) return vec4(1.0, 1.0, 0.0, 0.0);
-  float near = CAMERA(5).z, far = CAMERA(5).w;
+  float near = Camera.sCameraNear, far = Camera.sCameraFar;
   float raw = texelFetch(Sampler_sPostOutput0, at, 0).x;
   float depth = clamp((raw * far - near) / (far - near), 0.0, 1.0);
   bool marked = (stencil & 2u) != 0u;
@@ -36,7 +36,7 @@ vec4 source(ivec2 at) {
 
 void shaderMain() {
   ivec2 at = ivec2(gl_WorkGroupID.xy) * 16 + ivec2(gl_LocalInvocationID.xy);
-  at = min(ivec2(BufferCamera_B.data[41].xy) - 1, at);
+  at = min(Camera.sViewportInt.xy - 1, at);
   uint me = gl_LocalInvocationIndex;
   put(me, source(at));
   memoryBarrierShared();

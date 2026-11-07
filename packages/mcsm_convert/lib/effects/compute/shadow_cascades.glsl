@@ -7,24 +7,24 @@
 float rangeLow, rangeHigh;
 
 float splitAt(float t) {
-  float lambda = SHADOW(31).w;
+  float lambda = Shadow.sShadowCascadeSplitLambda;
   float logarithmic = rangeLow * exp2(log2(rangeHigh / rangeLow) * t);
   float uniformStep = fma(rangeHigh - rangeLow, t, rangeLow);
   return fma(lambda, logarithmic, uniformStep * (1.0 - lambda));
 }
 
 vec3 frustumPoint(vec4 base, float z) {
-  vec4 p = fma(vec4(z), CAMERA(26), base) + CAMERA(27);
+  vec4 p = fma(vec4(z), Camera.sInvViewProjectionMatrix[2], base) + Camera.sInvViewProjectionMatrix[3];
   return p.xyz / p.w;
 }
 
 vec3 inLight(vec3 p) {
-  vec3 v = fma(p.zzz, SHADOW(22).xyz, fma(p.xxx, SHADOW(20).xyz, p.yyy * SHADOW(21).xyz));
-  return v + SHADOW(23).xyz;
+  vec3 v = fma(p.zzz, Shadow.sShadowViewMatrix[2].xyz, fma(p.xxx, Shadow.sShadowViewMatrix[0].xyz, p.yyy * Shadow.sShadowViewMatrix[1].xyz));
+  return v + Shadow.sShadowViewMatrix[3].xyz;
 }
 
 float sceneDepth(vec3 p) {
-  return -(fma(p.z, SHADOW(22).z, fma(p.x, SHADOW(20).z, SHADOW(21).z * p.y)) + SHADOW(23).z);
+  return -(fma(p.z, Shadow.sShadowViewMatrix[2].z, fma(p.x, Shadow.sShadowViewMatrix[0].z, Shadow.sShadowViewMatrix[1].z * p.y)) + Shadow.sShadowViewMatrix[3].z);
 }
 
 vec4 planeOf(vec4 p) {
@@ -33,12 +33,12 @@ vec4 planeOf(vec4 p) {
 
 void shaderMain() {
   int id = int(gl_GlobalInvocationID.x);
-  float cameraNear = CAMERA(5).z, cameraFar = CAMERA(5).w;
+  float cameraNear = Camera.sCameraNear, cameraFar = Camera.sCameraFar;
   float span = cameraFar - cameraNear;
   vec4 reduced = texelFetch(sBufferDepthRange, 0);
-  rangeLow = max(fma(reduced.y, span, cameraNear), SHADOW(33).x);
-  rangeHigh = min(fma(reduced.w, span, cameraNear), SHADOW(33).y);
-  float count = SHADOW(32).w;
+  rangeLow = max(fma(reduced.y, span, cameraNear), Shadow.sShadowMinDepth);
+  rangeHigh = min(fma(reduced.w, span, cameraNear), Shadow.sShadowMaxDepth);
+  float count = Shadow.sShadowCascadeCount;
 
   if (id == 0) {
     float toUnit = 1.0 / cameraFar;
@@ -50,10 +50,10 @@ void shaderMain() {
   float to = (splitAt(float(id + 1) / count) - cameraNear) / span;
 
   // The slice's eight corners, from the frustum's edges between its end planes.
-  vec2 ends = fma(vec2(-cameraNear), CAMERA(14).zw, CAMERA(15).zw);
+  vec2 ends = fma(vec2(-cameraNear), Camera.sProjectionMatrix[2].zw, Camera.sProjectionMatrix[3].zw);
   float nearZ = ends.x / ends.y;
   float farZ = 1.0 - nearZ;
-  vec4 c24 = CAMERA(24), c25 = CAMERA(25);
+  vec4 c24 = Camera.sInvViewProjectionMatrix[0], c25 = Camera.sInvViewProjectionMatrix[1];
   vec4 edges[4] = vec4[4](-c24 - c25, -c24 + c25, c24 + c25, c24 - c25);
   vec3 low = vec3(99999.0), high = vec3(-99999.0);
   for (int i = 0; i < 4; i++) {
@@ -65,7 +65,7 @@ void shaderMain() {
     high = max(high, max(a, b));
   }
 
-  vec3 s0 = SHADOW(31).xyz, s1 = SHADOW(32).xyz;
+  vec3 s0 = Shadow.sShadowSceneMin, s1 = Shadow.sShadowSceneMax;
   float sceneLow = 99999.0, sceneHigh = -99999.0;
   for (int i = 0; i < 8; i++) {
     float d = sceneDepth(vec3((i & 4) != 0 ? s1.x : s0.x, (i & 2) != 0 ? s1.y : s0.y, (i & 1) != 0 ? s1.z : s0.z));
@@ -87,7 +87,7 @@ void shaderMain() {
   // Rows of the light matrix put through the fit, kept by output row.
   vec4 x, y, z, depth, w;
   for (int i = 0; i < 4; i++) {
-    vec4 l = SHADOW(20 + i);
+    vec4 l = Shadow.sShadowViewMatrix[i];
     x[i] = fma(l.w, offset.x, l.x * scale.x);
     y[i] = fma(l.w, offset.y, l.y * scale.y);
     z[i] = fma(l.w, sceneOffset, l.z * sceneScale);
@@ -95,12 +95,12 @@ void shaderMain() {
     w[i] = l.w;
   }
 
-  float resolution = float(BufferShadow_B.data[37].y);
-  float width = clamp(SHADOW(33).z * 0.5 * resolution / sqrt(size.y * size.x), 0.0, 4.5);
+  float resolution = float(Shadow.sShadowMapResolution);
+  float width = clamp(Shadow.sShadowSoftness * 0.5 * resolution / sqrt(size.y * size.x), 0.0, 4.5);
   int radius = min(int(width + 0.5), 4);
 
   // Pass pairs of radius 1 to 4 each have two dispatch sizes; only one pair runs.
-  uint rows = BufferShadow_B.data[37].y;
+  uint rows = Shadow.sShadowMapResolution;
   uint sizes[6] = uint[6](1u, rows, 1u, rows, 1u, 1u);
   int live = max(radius, 1) - 1;
   for (int i = 0; i < 24; i++) {

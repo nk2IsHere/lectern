@@ -8,9 +8,10 @@ import 'package:telltale/telltale.dart';
 /// behind the same bindings (the S2 native graphics spec, N2 and N3): Mesh
 /// with each material's generated surface, and the files `effects.txt` names.
 ///
-/// The translated shader's declarations stay; only its body is replaced, so a
-/// slice can mix native and translated shaders, and what has no file, or a
-/// material the generator refuses, keeps its translation.
+/// The translated shader's varyings, textures and material buffers stay and
+/// its frame buffers become `buffers.glsl`'s, bound by the same names, so a
+/// slice can mix native and translated shaders; what has no file, or a material
+/// the generator refuses, keeps its translation.
 class NativeMesh {
   NativeMesh._(
     this._effect,
@@ -18,6 +19,7 @@ class NativeMesh {
     this._common,
     this._files,
     this._meshVertex,
+    this._buffers,
   );
 
   /// Finds each material's reference shader in [packs].
@@ -62,6 +64,7 @@ class NativeMesh {
       read('common.glsl'),
       files,
       read('mesh_vertex.glsl'),
+      EffectBuffers.parse(read('buffers.glsl')),
     );
   }
 
@@ -71,6 +74,7 @@ class NativeMesh {
   final String _effect;
   final Map<String, (FxPack, FxProgramKey, int)> _references;
   final String _common, _meshVertex;
+  final EffectBuffers _buffers;
 
   /// MCSM_S2_NATIVE_SKIP: effects and material CRCs to keep translated, for
   /// finding which one a difference in the frames comes from.
@@ -178,9 +182,15 @@ class NativeMesh {
     final start = translated.indexOf('void shaderMain() {');
     final end = translated.indexOf('void main() {');
     if (start < 0 || end < start) return null;
-    return '${translated.substring(0, start)}'
+    final head = translated
+        .substring(0, start)
+        .replaceAllMapped(
+          RegExp(r'uniform (\w+) \{[^}]*\} cb\d+;'),
+          (m) => _buffers.declarations[m[1]] ?? m[0]!,
+        );
+    return '$head'
         '${_defines(translated, features).join('\n')}\n'
-        '$body\n${translated.substring(end)}';
+        '${_buffers.named(body)}\n${translated.substring(end)}';
   }
 
   /// What the effect needs to know of this shader's interface.

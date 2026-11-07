@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Every feature key of a material: its translated shader against mesh.glsl."""
 import concurrent.futures as cf, glob, os, re, subprocess, sys
+from own import own
 keys, body, work, diff, impellerc, include, surface = sys.argv[1:8]
 seeds = sys.argv[8] if len(sys.argv) > 8 else '1'
 limit = int(sys.argv[9]) if len(sys.argv) > 9 else 0
@@ -35,7 +36,7 @@ def run(path):
     # glow target goes unseen.
     fold = lambda x: re.sub(r'(\n\s*pso1 = [^\n]*\n)', r'\1  pso0 += pso1 * 1.37;\n', x)
     open(a + '.frag', 'w').write(fold(t))
-    open(b + '.frag', 'w').write(fold(t[:i] + '\n'.join(d) + '\n' + src + '\n' + t[j:]))
+    open(b + '.frag', 'w').write(fold(own(t[:i]) + '\n'.join(d) + '\n' + src + '\n' + t[j:]))
     e = compile_(a)
     if e and not os.path.exists(a + '.metal'): return feats, 'translated: ' + e[:200]
     e = compile_(b)

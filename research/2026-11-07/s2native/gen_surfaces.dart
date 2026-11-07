@@ -7,6 +7,9 @@ import 'dart:io';
 import 'package:mcsm_convert/mcsm_convert.dart';
 
 void main(List<String> args) {
+  final buffers = EffectBuffers.parse(
+    File('packages/mcsm_convert/lib/effects/buffers.glsl').readAsStringSync(),
+  );
   final use = <String, int>{
     for (final e in jsonDecode(File(args[2]).readAsStringSync()) as List)
       (e as List)[0] as String: e[1] as int,
@@ -19,7 +22,7 @@ void main(List<String> args) {
     final text = f.readAsStringSync();
     final surface = generateSurface(text);
     if (surface != null) {
-      File('${args[1]}/$crc.glsl').writeAsStringSync(surface);
+      File('${args[1]}/$crc.glsl').writeAsStringSync(buffers.named(surface));
       done++;
       doneUse += use[crc] ?? 0;
     } else {

@@ -7,6 +7,9 @@ import 'dart:io';
 import 'package:mcsm_convert/mcsm_convert.dart';
 
 void main(List<String> args) {
+  final buffers = EffectBuffers.parse(
+    File('packages/mcsm_convert/lib/effects/buffers.glsl').readAsStringSync(),
+  );
   final used =
       jsonDecode(File('${args[0]}/../used.json').readAsStringSync())
           as Map<String, Object?>;
@@ -25,7 +28,7 @@ void main(List<String> args) {
       done++;
       File('${args[1]}/$effect/${name.replaceAll('.txt', '.glsl')}')
         ..parent.createSync(recursive: true)
-        ..writeAsStringSync(g);
+        ..writeAsStringSync(buffers.named(g));
     }
     print('$effect: $done generated, $refused refused ${why.take(3)}');
   }

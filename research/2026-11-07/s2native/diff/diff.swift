@@ -1,6 +1,6 @@
 // diff.swift: draws two fragment shaders with the same interface on identical
-// random inputs and compares every pixel. Resources are filled by name, so a
-// shader that drops an unused one still reads the same values.
+// random inputs and compares every pixel. Buffers are filled by type and the rest
+// by name, so a shader that drops an unused one still reads the same values.
 //   swiftc -O diff.swift -o diff && ./diff a.metal b.metal [seeds]
 import Foundation
 import Metal
@@ -205,10 +205,10 @@ func draw(_ src: String, _ run: Int) -> [Float] {
   for s in slots {
     switch s.kind {
     case "buffer":
-      var r = seed(s.name, run)
+      var r = seed(s.type, run)
       var f = [UInt32](repeating: 0, count: 4096)
       for i in 0..<f.count { f[i] = r.unit().bitPattern }
-      if s.name == "cb5" { for i in 96..<100 { f[i] = 0xffffffff } }
+      if s.type.contains("BufferLightEnv"), !s.type.contains("Data") { for i in 96..<100 { f[i] = 0xffffffff } }
       if s.type.contains("BufferLightCin"), ProcessInfo.processInfo.environment["NO_CIN_SHADOW"] != nil {
         f[12 * 4 + 1] = 0
       }

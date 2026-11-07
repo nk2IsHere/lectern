@@ -2,14 +2,14 @@
 // distance and by how far their depth is from this pixel's.
 #ifdef HBAO_VERTICAL
 #define AXIS(d) vec2(0.0, d)
-#define STEP HBAO(7).w
+#define STEP HBAO.sBlurScreenParams.w
 #else
 #define AXIS(d) vec2(d, 0.0)
-#define STEP HBAO(6).z
+#define STEP HBAO.sHBAOScreenParams.z
 #endif
 
 float weight(float depth, float centre, float falloff) {
-  float d = (depth - centre) * HBAO(8).z * HBAO(13).w;
+  float d = (depth - centre) * HBAO.sProjectionParams.z * HBAO.sBlurSharpness;
   return exp2(-d * d - falloff);
 }
 

@@ -9,7 +9,7 @@ float planeDistance(int row, vec3 at) {
 }
 
 float objectRow(int row, vec3 at) {
-  vec4 m = uintBitsToFloat(BufferObject_B.data[row]);
+  vec4 m = Object.sWorldMatrix[row];
   return fma(at.z, m.z, fma(at.y, m.y, at.x * m.x)) + m.w;
 }
 

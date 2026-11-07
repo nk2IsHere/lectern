@@ -1,5 +1,6 @@
 """sweeppass.py <effects dump> <generated passes> <work> <diff> <impellerc> <shader_lib>: each generated pass shader against
 its translated form; a line per effect, and every mismatch."""
+from own import own
 import concurrent.futures as cf, glob, os, re, subprocess, sys
 dump, gen, work, diff, impellerc, lib = sys.argv[1:7]
 root = os.path.dirname(os.path.abspath(__file__)) + '/../../../../packages/mcsm_convert/lib/effects'
@@ -24,7 +25,7 @@ def run(g):
     a, b = f'{w}/a{name[:-5]}', f'{w}/b{name[:-5]}'
     i, j = t.index('void shaderMain() {'), t.index('void main() {')
     open(a + '.frag', 'w').write(t)
-    open(b + '.frag', 'w').write(t[:i] + '\n'.join(d) + '\n' + common + open(g).read() + '\n' + t[j:])
+    open(b + '.frag', 'w').write(own(t[:i]) + '\n'.join(d) + '\n' + common + open(g).read() + '\n' + t[j:])
     compile_(a); e = compile_(b)
     if not os.path.exists(b + '.metal'): return effect, name, 'native: ' + e[-200:]
     r = subprocess.run([diff, a + '.metal', b + '.metal', '1'], capture_output=True, text=True, timeout=120)

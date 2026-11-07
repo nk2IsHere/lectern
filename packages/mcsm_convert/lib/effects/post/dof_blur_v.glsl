@@ -3,10 +3,10 @@ void shaderMain() {
   vec2 uv = IN_TEXCOORD0.xy;
   float stored = SAMPLE(Sampler_NewDofFarH1x, uv).w;
   float confusion = stored * 2.0 - 1.0;
-  float radius = POST(13).w, farRadius = POST(41).x, nearRadius = POST(13).x;
+  float radius = Post.sDofMaxCocRadiusPixels, farRadius = Post.sDofFarBlurRadius, nearRadius = Post.sDofNearBlurRadiusPixels;
   float farScale = farRadius / radius;
   float own = clamp(farScale * confusion * farRadius * 4.0, 0.0, 1.0);
-  float texel = CAMERA(10).y * POST(12).w;
+  float texel = Camera.sBackbufferParams.y * Post.sDofResolutionFraction;
   float sigma = max(farRadius * 0.33333334 * (abs(confusion) + 0.0001), 1.0);
   sigma *= sigma;
   float farGauss = inversesqrt(sigma * 6.28318), nearGauss = inversesqrt(nearRadius * 6.28318);

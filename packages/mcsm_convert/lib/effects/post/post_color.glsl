@@ -39,22 +39,22 @@ vec3 depthOfField(vec2 uv, vec3 scene) {
 
   float confusion = stored * 2.0 - 1.0;
   float amount = confusion < 0.0
-      ? clamp(confusion * POST(14).x, -1.0, 1.0) * min(POST(12).y, 0.05) * 20.0
-      : confusion * min(POST(12).x, 0.05) * 20.0;
+      ? clamp(confusion * Post.sDofFarRadiusRescale, -1.0, 1.0) * min(Post.sDepthOfFieldFarMax, 0.05) * 20.0
+      : confusion * min(Post.sDepthOfFieldNearMax, 0.05) * 20.0;
   amount = clamp(amount + amount, -1.0, 1.0);
 
-  float cover = clamp(near.a * POST(40).w, 0.0, 1.0) * min(POST(12).x, 0.05);
+  float cover = clamp(near.a * Post.sDofCoverageBoost, 0.0, 1.0) * min(Post.sDepthOfFieldNearMax, 0.05);
   vec3 layer = near.rgb * (cover * 20.0 / max(near.a, 0.001));
-  layer += (1.0 - POST(12).x) * max(amount, 0.0) * (scene * near.a - layer);
+  layer += (1.0 - Post.sDepthOfFieldNearMax) * max(amount, 0.0) * (scene * near.a - layer);
   return (abs(amount) * (far - scene) + scene) * (1.0 - cover * 20.0) + layer;
 }
 #endif
 
 #ifdef POST_TONEMAP
 vec3 tonemap(vec3 c) {
-  vec3 upper = vec3(greaterThanEqual(c, vec3(POST(9).x)));
-  vec3 a = POST(6).x * upper + POST(5).x, b = POST(6).y * upper + POST(5).y;
-  vec3 d = POST(6).z * upper + POST(5).z, e = POST(6).w * upper + POST(5).w;
+  vec3 upper = vec3(greaterThanEqual(c, vec3(Post.sTonemapCutoff)));
+  vec3 a = Post.sTonemapShoulderCoeff.x * upper + Post.sTonemapToeCoeff.x, b = Post.sTonemapShoulderCoeff.y * upper + Post.sTonemapToeCoeff.y;
+  vec3 d = Post.sTonemapShoulderCoeff.z * upper + Post.sTonemapToeCoeff.z, e = Post.sTonemapShoulderCoeff.w * upper + Post.sTonemapToeCoeff.w;
   return (c * a + b) / max(c * d + e, vec3(0.0001));
 }
 #endif
@@ -62,16 +62,16 @@ vec3 tonemap(vec3 c) {
 void shaderMain() {
   vec2 uv = IN_TEXCOORD0.xy;
   vec2 p = uv * 2.0 - 1.0;
-  float vignette = min(exp2(log2(dot(p, p) * 0.5) * POST(39).z), 1.0);
-  float amount = (vignette * POST(39).y + POST(39).x) * POST(16).w;
-  vec3 c = SAMPLE(Sampler_sPostInput0, uv).rgb * CAMERA(6).z;
+  float vignette = min(exp2(log2(dot(p, p) * 0.5) * Post.sVignetteFalloff), 1.0);
+  float amount = (vignette * Post.sVignetteRange + Post.sVignetteStart) * Post.sVignetteTint.w;
+  vec3 c = SAMPLE(Sampler_sPostInput0, uv).rgb * Camera.sBufferToExposedColor;
 #ifdef POST_NEW_DEPTH_OF_FIELD
   c = depthOfField(uv, c);
 #endif
   float luminance = dot(c, LUMINANCE);
 #ifdef POST_TONEMAP
-  c = tonemap(min(c, vec3(POST(37).w)));
+  c = tonemap(min(c, vec3(Post.sTonemapWhitePoint)));
 #endif
-  vec3 graded = amount * (POST(16).xyz * luminance - c) + c;
+  vec3 graded = amount * (Post.sVignetteTint.xyz * luminance - c) + c;
   OUT(o0, vec4(graded, sqrt(dot(graded, LUMINANCE))));
 }

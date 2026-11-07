@@ -10,5 +10,5 @@ void shaderMain() {
   float horizontal = right < bottom ? bottom : -right;
   float vertical = left < top ? top : -left;
   vec2 offset = abs(vertical) < abs(horizontal) ? vec2(horizontal, 0.0) : vec2(0.0, vertical);
-  OUT(o0, SAMPLE_LOD(Sampler_sPostInput0, offset * CAMERA(10).xy + uv));
+  OUT(o0, SAMPLE_LOD(Sampler_sPostInput0, offset * Camera.sBackbufferParams.xy + uv));
 }

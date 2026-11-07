@@ -1,6 +1,7 @@
 """sweepvs.py <effects dump> <work> <diff> <impellerc> <shader_lib> <effect> <body.glsl> [limit]: an effect's vertex shaders against a
 hand-written one. Both become fragment shaders: attributes arrive as varyings, and every output folds into one weighted sum, so a
 mistake in any of them shows."""
+from own import own
 import concurrent.futures as cf, glob, json, os, re, subprocess, sys
 dump, work, diff, impellerc, lib, effect, body = sys.argv[1:8]
 limit = int(sys.argv[8]) if len(sys.argv) > 8 else 0
@@ -62,7 +63,7 @@ def run(name):
     if os.environ.get('VS_WHOLE'):
         if not os.path.exists(uv): return name, 'refused'
         part = open(uv).read()
-    native = t[:i] + '\n'.join(d) + '\n' + common + part + '\n' + t[j:]
+    native = own(t[:i]) + '\n'.join(d) + '\n' + common + part + '\n' + t[j:]
     open(a + '.frag', 'w').write(as_fragment(t))
     open(b + '.frag', 'w').write(as_fragment(native))
     e = compile_(a)

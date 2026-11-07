@@ -18,7 +18,7 @@ void shaderMain() {
 // No line types: nothing to add to the count.
 void shaderMain() {
   if (gl_LocalInvocationID.x == 0u) {
-    imageAtomicAdd(u0, int(BufferMeshDynamicBatch_B.data[0].x) * 5, 0u);
+    imageAtomicAdd(u0, int(MeshDynamicBatch.sMeshLineGenerationBatchIndex) * 5, 0u);
   }
 }
 #else
@@ -26,7 +26,7 @@ vec3 points[6];
 vec3 eye;
 
 vec3 rotated(vec3 v) {
-  vec4 o0 = OBJECT(0), o1 = OBJECT(1), o2 = OBJECT(2);
+  vec4 o0 = Object.sWorldMatrix[0], o1 = Object.sWorldMatrix[1], o2 = Object.sWorldMatrix[2];
   return vec3(
     fma(v.z, o0.z, fma(v.y, o0.y, v.x * o0.x)),
     fma(v.z, o1.z, fma(v.y, o1.y, v.x * o1.x)),
@@ -38,9 +38,9 @@ vec3 unit(vec3 v) {
 }
 
 vec3 pointAt(uint index) {
-  uint at = index * BufferMesh_B.data[0].w >> 2u;
+  uint at = index * Mesh.sMeshSrcVertexStride >> 2u;
   vec3 p = uintBitsToFloat(uvec3(t0_buf.d[at], t0_buf.d[at + 1u], t0_buf.d[at + 2u]));
-  return vec3(OBJECT(0).w, OBJECT(1).w, OBJECT(2).w) + rotated(p);
+  return vec3(Object.sWorldMatrix[0].w, Object.sWorldMatrix[1].w, Object.sWorldMatrix[2].w) + rotated(p);
 }
 
 float separation(vec3 a, vec3 b) {
@@ -49,19 +49,19 @@ float separation(vec3 a, vec3 b) {
 }
 
 vec4 clipOf(vec3 p) {
-  vec4 v = fma(p.zzzz, CAMERA(2), fma(p.xxxx, CAMERA(0), p.yyyy * CAMERA(1)));
-  return v + CAMERA(3);
+  vec4 v = fma(p.zzzz, Camera.sViewProjectionMatrix[2], fma(p.xxxx, Camera.sViewProjectionMatrix[0], p.yyyy * Camera.sViewProjectionMatrix[1]));
+  return v + Camera.sViewProjectionMatrix[3];
 }
 
 // Lines thin out with distance, down to nothing at the far end of the fade.
 float fadeAt(vec3 p, float scale, float range) {
   vec3 v = p - eye;
   float d = sqrt(fma(v.z, v.z, fma(v.y, v.y, v.x * v.x)));
-  return 1.0 - max(fma(-SCENE(23).y, scale, d), 0.000001) / range;
+  return 1.0 - max(fma(-Scene.sNPRLineAlphaBias, scale, d), 0.000001) / range;
 }
 
 void writeVertex(uint slot, vec4 position, vec4 place) {
-  uint stride = BufferMesh_B.data[1].x;
+  uint stride = Mesh.sMeshDstVertexStride;
   uint at = slot * stride >> 2u;
   u0.d[at] = packHalf2x16(position.xy);
   u0.d[at + 1u] = packHalf2x16(position.zw);
@@ -95,7 +95,7 @@ ivec2 pairs[6];
 vec2 weights[6];
 
 vec3 normalAt(uint index) {
-  uint at = index * BufferMesh_B.data[0].w + BufferMesh_B.data[1].z >> 2u;
+  uint at = index * Mesh.sMeshSrcVertexStride + uint(Mesh.sMeshNormal0SrcOffset) >> 2u;
   int bits = int(t0_buf.d[at]);
   ivec3 b = ivec3(bitfieldExtract(bits, 0, 8), bitfieldExtract(bits, 8, 8), bitfieldExtract(bits, 16, 8));
   return unit(rotated(max(vec3(b) * 0.007874016, vec3(-1.0))));
@@ -144,12 +144,12 @@ void shaderMain() {
   if (gl_LocalInvocationID.x == 0u) {
     g1[0] = 0u;
   }
-  uint triangles = BufferMeshBatch_B.data[0].z;
-  uint first = min(triangles - 1u, gl_GlobalInvocationID.x) * 6u + BufferMeshBatch_B.data[0].w;
+  uint triangles = MeshBatch.sMeshBatchNumPrimitives;
+  uint first = min(triangles - 1u, gl_GlobalInvocationID.x) * 6u + MeshBatch.sMeshBatchAdjacencyStartIndex;
   memoryBarrierShared();
   barrier();
 
-  eye = CAMERA(8).xyz;
+  eye = Camera.sCameraPosition;
   for (int i = 0; i < 6; i++) {
     uint index = texelFetch(sBufferIndices, int(first) + i).x;
     points[i] = pointAt(index);
@@ -158,9 +158,9 @@ void shaderMain() {
 #endif
   }
 
-  float spread = 0.866043 / CAMERA(10).y;
-  float scale = 1.0 / CAMERA(5).y / CAMERA(10).y / spread;
-  float range = max(fma(SCENE(23).x, scale, -(scale * SCENE(23).y)), 0.01);
+  float spread = 0.866043 / Camera.sBackbufferParams.y;
+  float scale = 1.0 / Camera.sTanCameraVFOV / Camera.sBackbufferParams.y / spread;
+  float range = max(fma(Scene.sNPRLineAlphaFalloff, scale, -(scale * Scene.sNPRLineAlphaBias)), 0.01);
 
   uint lines = 0u;
 #ifdef VAR_JAGGED_LINES
@@ -211,14 +211,14 @@ void shaderMain() {
   memoryBarrierShared();
   barrier();
   if (gl_LocalInvocationID.x == 0u) {
-    g0[0] = imageAtomicAdd(u1, int(BufferMeshDynamicBatch_B.data[0].x) * 5, g1[0]);
+    g0[0] = imageAtomicAdd(u1, int(MeshDynamicBatch.sMeshLineGenerationBatchIndex) * 5, g1[0]);
   }
   memoryBarrierShared();
   memoryBarrier();
   barrier();
   uint slot = g0[0] + mine;
 
-  vec2 pixel = CAMERA(10).xy, width = CAMERA(36).zw;
+  vec2 pixel = Camera.sBackbufferParams.xy, width = Camera.sRelativePresentationScale;
   for (uint line = 0u; line < lines; line++) {
 #ifdef EDGE_LINES
     vec3 p0 = points[edges[line].x], p1 = points[edges[line].y];

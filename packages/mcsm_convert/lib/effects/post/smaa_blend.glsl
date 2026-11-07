@@ -1,6 +1,6 @@
 // SMAA's blending weights, with diagonal patterns: Jimenez et al., at this
 // game's search length, with its area and search lookups.
-#define M CAMERA(10).xy
+#define M Camera.sBackbufferParams.xy
 #define EDGE(uv) SAMPLE_LOD(Sampler_sPostInput0, uv)
 #define AREA(uv) SAMPLE_LOD(Sampler_sSMAAAreaLookup, uv).xy
 #define SEARCH(uv) SAMPLE_LOD(Sampler_sSMAASearchLookup, uv).x

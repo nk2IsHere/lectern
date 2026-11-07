@@ -1,12 +1,8 @@
 // The Mesh effect: the lit surface of every S2 material, written once.
-// Flags are the exe's feature defines; assemble.py gives each form its
-// buffers (…_B), samplers (…_S) and varyings (IN_…), still the exe's layouts.
-#define CAMERA(i) uintBitsToFloat(BufferCamera_B.data[i])
-#define SCENE(i) uintBitsToFloat(BufferScene_B.data[i])
-#define OBJECT(i) uintBitsToFloat(BufferObject_B.data[i])
+// Flags are the exe's feature defines; the slicer gives each form its material
+// buffers (…_B), samplers (…_S) and varyings (IN_…).
 #define MATERIAL_BASE(i) uintBitsToFloat(BufferMaterialBase_B.data[i])
 #define MATERIAL_MAIN(i) uintBitsToFloat(BufferMaterialMain_B.data[i])
-#define LIGHT_ENV(i) uintBitsToFloat(BufferLightEnv_B.data[i])
 
 float lo16(uint v) { return unpackHalf2x16(v).x; }
 float hi16(uint v) { return unpackHalf2x16(v >> 16).x; }
@@ -51,7 +47,7 @@ struct SurfaceOut {
 
 #ifdef HAS_HBAO
 float ambientOcclusion(vec2 fragCoord) {
-  vec2 at = fragCoord * CAMERA(10).xy * CAMERA(11).xy;
+  vec2 at = fragCoord * Camera.sBackbufferParams.xy * Camera.sHBAOBufferParams.xy;
   ivec2 i = ivec2(uvec2(max(at, vec2(0.0))));
   vec2 f = fract(at);
   float c00 = texelFetch(Sampler_HBAO, i, 0).w;
@@ -65,11 +61,11 @@ float ambientOcclusion(vec2 fragCoord) { return 1.0; }
 #endif
 
 vec3 fog(vec3 colour, vec3 toPixel) {
-  vec3 fogColour = LIGHT_ENV(5).xyz;
-  vec4 p = LIGHT_ENV(6);
+  vec3 fogColour = LightEnv.sLightEnvFogColor;
+  vec4 p = vec4(LightEnv.sLightEnvFogMinOpacity, LightEnv.sLightEnvFogHeightFalloff, LightEnv.sLightEnvFogDensity, LightEnv.sLightEnvEnlightenIntensity);
   float h = clamp(toPixel.y * p.y, -127.0, 127.0);
   float density = abs(h) > 0.000001 ? (1.0 - exp2(-h)) / h * p.z : p.z;
-  float distance = max(length(toPixel) - LIGHT_ENV(5).w, 0.0);
+  float distance = max(length(toPixel) - LightEnv.sLightEnvFogStartDistance, 0.0);
   float amount = max(exp2(-density * distance), p.x);
   return amount * (colour - fogColour) + fogColour;
 }
@@ -110,12 +106,11 @@ float momentShadow(vec4 stored, float z, float toHalf, float bleed) {
 
 #if defined(ENV_KEY_LIGHT) || defined(ENV_LIGHTING)
 float envShadow(vec4 stored, float z) {
-  return momentShadow(stored, z - SCENE(4).y, SCENE(4).x, SCENE(3).z);
+  return momentShadow(stored, z - Scene.sShadowMomentDepthBias.y, Scene.sShadowMomentDepthBias.x, Scene.sShadowLightBleedReduction);
 }
 #endif
 
 #ifdef CIN_LIGHTING
-#define CIN(i) uintBitsToFloat(BufferLightCin_B.data[i])
 #endif
 
 #ifdef ENL_TEXTURE
@@ -125,7 +120,7 @@ vec3 enlightenBounce(vec2 uv) {
 #ifdef CIN_LIGHTING
   // The rig desaturates bounced light (the weights are luminance × 8).
   float luminance = dot(rgb, vec3(2.4, 4.72, 0.88));
-  return CIN(13).y * (rgb * 8.0 - luminance) + luminance;
+  return LightCin.sLightCinEnlightenSaturation * (rgb * 8.0 - luminance) + luminance;
 #else
   return rgb * 8.0;
 #endif
@@ -141,7 +136,6 @@ vec3 enlighten(vec3 normal, float scale) {
 #endif
 
 #ifdef BufferLightAmbient_B
-#define AMBIENT(i) uintBitsToFloat(BufferLightAmbient_B.data[i])
 
 // A colour channel of the ambient light: Geomerics' non-linear L1 fit.
 float ambientChannel(vec4 sh, vec3 normal) {
@@ -156,12 +150,12 @@ float ambientChannel(vec4 sh, vec3 normal) {
 }
 
 vec3 ambient(vec3 normal) {
-  vec3 a = max(vec3(ambientChannel(AMBIENT(0), normal),
-                    ambientChannel(AMBIENT(1), normal),
-                    ambientChannel(AMBIENT(2), normal)), vec3(0.0));
+  vec3 a = max(vec3(ambientChannel(LightAmbient.sLightAmbientSHR, normal),
+                    ambientChannel(LightAmbient.sLightAmbientSHG, normal),
+                    ambientChannel(LightAmbient.sLightAmbientSHB, normal)), vec3(0.0));
 #ifdef CIN_LIGHTING
   float luminance = dot(a, vec3(0.3, 0.59, 0.11));
-  a = CIN(13).y * (a - luminance) + luminance;
+  a = LightCin.sLightCinEnlightenSaturation * (a - luminance) + luminance;
 #endif
   return a;
 }
@@ -224,7 +218,7 @@ float lobe(vec3 L) {
 #ifdef ENV_KEY_LIGHT
 // The key light's cascades: the first that holds the pixel decides.
 float cascadeShadow(vec3 position, vec3 dx, vec3 dy) {
-  if (BufferLightEnv_B.data[25].y == 0u) return 1.0;
+  if (LightEnv.sLightEnvKeyShadowArrayIndices == 0u) return 1.0;
   vec4 p = vec4(position, 1.0), px = vec4(dx, 1.0), py = vec4(dy, 1.0);
   for (int c = 0; c < 4; c++) {
     vec4 ru = texelFetch(sBufferShadowCascades, c * 13 + 4);
@@ -232,10 +226,10 @@ float cascadeShadow(vec3 position, vec3 dx, vec3 dy) {
     vec4 rz = texelFetch(sBufferShadowCascades, c * 13 + 6);
     vec3 at = vec3(dot(p, ru), dot(p, rv), dot(p, rz));
     if (min(min(at.z, at.y), at.x) >= 0.0 && 1.0 >= max(max(at.z, at.y), at.x)) {
-      vec4 place = LIGHT_ENV(c + 20);
+      vec4 place = LightEnv.sLightEnvKeyShadowViewports[c];
       vec2 gx = (vec2(dot(px, ru), dot(px, rv)) - at.xy) * place.xy;
       vec2 gy = (vec2(dot(py, ru), dot(py, rv)) - at.xy) * place.xy;
-      uint layer = (BufferLightEnv_B.data[25].y >> uint(c * 6)) & 63u;
+      uint layer = (LightEnv.sLightEnvKeyShadowArrayIndices >> uint(c * 6)) & 63u;
       vec4 stored = textureGrad(sampler2DArray(Sampler_sEVSMShadow0, Sampler_sEVSMShadow0_S),
                                 vec3(at.xy * place.xy + place.zw, float(layer)), gx, gy);
       return envShadow(stored, at.z);
@@ -247,37 +241,38 @@ float cascadeShadow(vec3 position, vec3 dx, vec3 dy) {
 vec3 keyLight(vec3 position, vec3 normal, float ao, vec3 dx, vec3 dy,
               inout float keyShadow) {
   float shadow = cascadeShadow(position, dx, dy);
-  float strength = LIGHT_ENV(2).w;
-  float ndl = clamp(dot(LIGHT_ENV(2).xyz, normal), 0.0, 1.0);
+  float strength = LightEnv.sLightEnvKeyShadowModulatedIntensity;
+  float ndl = clamp(dot(LightEnv.sLightEnvKeyDirection, normal), 0.0, 1.0);
   if (strength > 0.0) {
-    float facing = clamp(dot(LIGHT_ENV(2).xyz, shadowNormal), 0.0, 1.0);
+    float facing = clamp(dot(LightEnv.sLightEnvKeyDirection, shadowNormal), 0.0, 1.0);
     keyShadow = min(exp2(log2(facing * (shadow - 1.0) + 1.0) * strength), 1.0);
     shadow = 1.0;
   }
-  float visible = LIGHT_ENV(4).w * (min(ao, shadow) - shadow) + shadow;
-  float wrap = clamp(ndl * LIGHT_ENV(1).x + LIGHT_ENV(1).y, 0.0, 1.0);
+  float visible = LightEnv.sKeyLightHBAOParam * (min(ao, shadow) - shadow) + shadow;
+  float wrap = clamp(ndl * LightEnv.sLightEnvKeyWrap.x + LightEnv.sLightEnvKeyWrap.y, 0.0, 1.0);
 #ifdef SURFACE_SPECULAR
-  directSpecular += LIGHT_ENV(0).xyz * (visible * lobe(LIGHT_ENV(2).xyz) * LIGHT_ENV(1).z);
+  directSpecular += LightEnv.sLightEnvKeyColor * (visible * lobe(LightEnv.sLightEnvKeyDirection) * LightEnv.sLightEnvKeySpecularIntensity);
   lightVisible += visible;
 #endif
-  return wrap * LIGHT_ENV(0).xyz * (visible * LIGHT_ENV(0).w);
+  return wrap * LightEnv.sLightEnvKeyColor * (visible * LightEnv.sLightEnvKeyDiffuseIntensity);
 }
 #endif
 
 #ifdef CIN_LIGHTING
 // The cinematic rig's one shadow map, faded with distance.
 float cinShadow(vec3 position) {
-  if (CIN(12).y == 0.0) return 1.0;
+  if (LightCin.sLightCinShadowInvDeltaDistance == 0.0) return 1.0;
   vec4 p = vec4(position, 1.0);
-  vec2 uv = vec2(dot(p, CIN(9)), dot(p, CIN(10)));
+  vec2 uv = vec2(dot(p, LightCin.sLightCinWorldToShadow[0]), dot(p, LightCin.sLightCinWorldToShadow[1]));
   vec4 stored = texture(sampler2D(Sampler_sEVSMShadow1, Sampler_sEVSMShadow1_S), uv);
-  float s = momentShadow(stored, dot(p, CIN(11)) - SCENE(4).w, SCENE(4).z, SCENE(3).w);
-  float fade = clamp(IN_TEXCOORD4.w * CAMERA(5).w * CIN(12).y + CIN(12).x, 0.0, 1.0);
+  float s = momentShadow(stored, dot(p, LightCin.sLightCinWorldToShadow[2]) - Scene.sShadowCinMomentDepthBias.y, Scene.sShadowCinMomentDepthBias.x, Scene.sShadowCinLightBleedReduction);
+  float fade = clamp(IN_TEXCOORD4.w * Camera.sCameraFar * LightCin.sLightCinShadowInvDeltaDistance + LightCin.sLightCinShadowMinDistance, 0.0, 1.0);
   return fade * (1.0 - s) + s;
 }
 
-vec3 cinLight(int i, vec3 normal, float ao, float shadow) {
-  vec4 colour = CIN(i), shape = CIN(i + 1), direction = CIN(i + 2);
+// A rig light's three rows: colour and diffuse intensity; wrap, specular and
+// shadow intensity; direction and ambient occlusion.
+vec3 cinLight(vec4 colour, vec4 shape, vec4 direction, vec3 normal, float ao, float shadow) {
   float a = shape.w * (shadow - 1.0) + 1.0;
   float visible = direction.w * (min(ao, a) - a) + a;
   float n = clamp(dot(direction.xyz, normal), 0.0, 1.0);
@@ -291,8 +286,6 @@ vec3 cinLight(int i, vec3 normal, float ao, float shadow) {
 #endif
 
 #ifdef ENV_LIGHTING
-#define LIGHT_U(i) BufferLightEnvData_High_B.data[i]
-#define LIGHT_F(i) uintBitsToFloat(BufferLightEnvData_High_B.data[i])
 
 struct Projection {
   vec4 u, v, depth, w;
@@ -305,7 +298,7 @@ Projection projection(uint i, uvec4 info, vec3 L, bool spot) {
   const float S = 0.000015259022, H = 0.000007629511;
   float xlo = float(info.x & 0xffffu), xhi = float(info.x >> 16);
   float ylo = float(info.y & 0xffffu), yhi = float(info.y >> 16);
-  uvec4 a = LIGHT_U(int(i * 2u) + 512), b = LIGHT_U(int(i * 2u + 1u) + 512);
+  uvec4 a = LightEnvDataHigh.sLightEnvShadowMatrixData[int(i * 2u)], b = LightEnvDataHigh.sLightEnvShadowMatrixData[int(i * 2u + 1u)];
   Projection p;
   if (spot) {
     p.u = row(a.x, a.y);
@@ -323,27 +316,27 @@ Projection projection(uint i, uvec4 info, vec3 L, bool spot) {
   if (f0 == m) {
     p.atlas = vec4(xlo * S, xhi * H, ylo * S, xhi * H + yhi * S);
     p.depth = row(a.x, a.y);
-    p.u = SCENE(5);
-    p.v = SCENE(6);
-    p.w = SCENE(7);
+    p.u = Scene.sTetrahedralMatrices[0];
+    p.v = Scene.sTetrahedralMatrices[1];
+    p.w = Scene.sTetrahedralMatrices[2];
   } else if (f1 == m) {
     p.atlas = vec4(xlo * S, xhi * H, ylo * S, yhi * S);
     p.depth = row(a.z, a.w);
-    p.u = SCENE(8);
-    p.v = SCENE(9);
-    p.w = SCENE(10);
+    p.u = Scene.sTetrahedralMatrices[3];
+    p.v = Scene.sTetrahedralMatrices[4];
+    p.w = Scene.sTetrahedralMatrices[5];
   } else if (f2 == m) {
     p.atlas = vec4(xlo * H, xhi * S, ylo * S + xlo * H, yhi * S);
     p.depth = row(b.x, b.y);
-    p.u = SCENE(11);
-    p.v = SCENE(12);
-    p.w = SCENE(13);
+    p.u = Scene.sTetrahedralMatrices[6];
+    p.v = Scene.sTetrahedralMatrices[7];
+    p.w = Scene.sTetrahedralMatrices[8];
   } else {
     p.atlas = vec4(xlo * H, xhi * S, ylo * S, yhi * S);
     p.depth = row(b.z, b.w);
-    p.u = SCENE(14);
-    p.v = SCENE(15);
-    p.w = SCENE(16);
+    p.u = Scene.sTetrahedralMatrices[9];
+    p.v = Scene.sTetrahedralMatrices[10];
+    p.w = Scene.sTetrahedralMatrices[11];
   }
   return p;
 }
@@ -351,8 +344,8 @@ Projection projection(uint i, uvec4 info, vec3 L, bool spot) {
 // One environment light; keyShadow keeps the darkest key shadow.
 vec3 environmentLight(uint i, vec3 position, vec3 normal, float ao,
                       vec3 dx, vec3 dy, inout float keyShadow) {
-  uvec4 head = LIGHT_U(int(i));
-  vec3 lightPos = LIGHT_F(int(i)).xyz;
+  uvec4 head = LightEnvDataHigh.sLightEnvPositionData[int(i)];
+  vec3 lightPos = uintBitsToFloat(LightEnvDataHigh.sLightEnvPositionData[int(i)]).xyz;
   vec3 toLight = lightPos - position;
   float d2 = dot(toLight, toLight);
   float invRadius = lo16(head.w);
@@ -363,8 +356,8 @@ vec3 environmentLight(uint i, vec3 position, vec3 normal, float ao,
   vec3 L = rd * toLight;
   float cone = 1.0;
   if (spot) {
-    uint w = LIGHT_U(int(i) + 128).w;
-    vec3 axis = LIGHT_F(int(i) + 128).xyz;
+    uint w = LightEnvDataHigh.sLightEnvDirectionData[int(i)].w;
+    vec3 axis = uintBitsToFloat(LightEnvDataHigh.sLightEnvDirectionData[int(i)]).xyz;
     float c = clamp(hi16(w) * (dot(-L, axis) - lo16(w)), 0.0, 1.0);
     cone = c * c;
   }
@@ -372,7 +365,7 @@ vec3 environmentLight(uint i, vec3 position, vec3 normal, float ao,
   float falloff = exp2(log2(1.0 - min(abs(invRadius) * distance, 1.0)) * hi16(head.w));
   float attenuation = falloff * cone;
 
-  uvec4 info = LIGHT_U(int(i) + 384);
+  uvec4 info = LightEnvDataHigh.sLightEnvShadowViewportData[int(i)];
   vec3 gobo = vec3(1.0);
   float shadow = 1.0;
   if (int(info.z) != 65535) {
@@ -410,7 +403,7 @@ vec3 environmentLight(uint i, vec3 position, vec3 normal, float ao,
   float visible = aoFlag * (min(ao, shadow) - shadow) + shadow;
   if (!(visible > 0.0)) return vec3(0.0);
 
-  uvec4 c = LIGHT_U(int(i) + 256);
+  uvec4 c = LightEnvDataHigh.sLightEnvColorData[int(i)];
   vec3 colour = vec3(float(c.x & 0xffu), float((c.x >> 8) & 0xffu),
                      float((c.x >> 16) & 0xffu)) * 0.003921569;
   float ndl = clamp(dot(L, normal), 0.0, 1.0);
@@ -517,7 +510,7 @@ void shaderMain() {
   vec3 mapped = normalize(surfaceNormal(s));
   normal = mapped.x * tangent + mapped.y * bitangent + mapped.z * geometric;
 #endif
-  vec3 toEye = normalize(CAMERA(8).xyz - position);
+  vec3 toEye = normalize(Camera.sCameraPosition - position);
   s.normal = normal;
 #ifdef SURFACE_REFLECTS
   s.sphere = reflect(-toEye, normal).xy * 0.5 + 0.5;
@@ -560,7 +553,7 @@ void shaderMain() {
   vec2 depth = texelFetch(sLightEnvDepthParameters, 0).xy;
   float slice = min(max(log2(IN_TEXCOORD4.w) * depth.x + depth.y, 0.0), 16.0);
   ivec3 cell = ivec3(ivec2(gl_FragCoord.xy) >> 5, int(slice));
-  uvec4 mask = texelFetch(Sampler_sLightGrid, cell, 0) & BufferLightEnv_B.data[24];
+  uvec4 mask = texelFetch(Sampler_sLightGrid, cell, 0) & LightEnv.sLightEnvValidLightMask;
   for (int word = 0; word < 4; word++) {
     uint bits = mask[word];
     while (bits != 0u) {
@@ -576,17 +569,24 @@ void shaderMain() {
   directSpecular *= keyShadow;
   lightVisible *= keyShadow;
 #endif
-  float bakedScale = LIGHT_ENV(6).w;
+  float bakedScale = LightEnv.sLightEnvEnlightenIntensity;
 #ifdef CIN_LIGHTING
   float cin = cinShadow(position);
-  light *= CIN(12).z;
+  light *= LightCin.sLightCinLightEnvIntensity;
 #ifdef SURFACE_SPECULAR
-  directSpecular *= CIN(12).z;
-  lightVisible *= CIN(12).z;
+  directSpecular *= LightCin.sLightCinLightEnvIntensity;
+  lightVisible *= LightCin.sLightCinLightEnvIntensity;
 #endif
-  light += cinLight(0, normal, ao, cin) + cinLight(3, normal, ao, cin)
-         + cinLight(6, normal, ao, cin);
-  bakedScale *= CIN(13).x;
+  light += cinLight(vec4(LightCin.sLightCinColor0, LightCin.sLightCinDiffuseIntensity0),
+                    vec4(LightCin.sLightCinWrap0, LightCin.sLightCinSpecularIntensity0, LightCin.sLightCinShadowIntensity0),
+                    vec4(LightCin.sLightCinDirection0, LightCin.sLightCinAmbientOcclusion0), normal, ao, cin)
+         + cinLight(vec4(LightCin.sLightCinColor1, LightCin.sLightCinDiffuseIntensity1),
+                    vec4(LightCin.sLightCinWrap1, LightCin.sLightCinSpecularIntensity1, LightCin.sLightCinShadowIntensity1),
+                    vec4(LightCin.sLightCinDirection1, LightCin.sLightCinAmbientOcclusion1), normal, ao, cin)
+         + cinLight(vec4(LightCin.sLightCinColor2, LightCin.sLightCinDiffuseIntensity2),
+                    vec4(LightCin.sLightCinWrap2, LightCin.sLightCinSpecularIntensity2, LightCin.sLightCinShadowIntensity2),
+                    vec4(LightCin.sLightCinDirection2, LightCin.sLightCinAmbientOcclusion2), normal, ao, cin);
+  bakedScale *= LightCin.sLightCinEnlightenIntensity;
 #endif
 #ifdef ENL_TEXTURE
   light += enlighten(normal, ao * bakedScale);
@@ -619,10 +619,10 @@ void shaderMain() {
 #ifdef MESH_SPECULAR_ENVIRONMENT
   // The cube map, kept down to a floor where no light reaches.
   vec4 cube = textureLod(samplerCube(Sampler_sEnvironmentMap, Sampler_sEnvironmentMap_S), reflection,
-                         (1.0 - m.gloss) * OBJECT(9).w);
-  vec3 sky = cube.rgb * OBJECT(9).xyz * cube.w;
+                         (1.0 - m.gloss) * Object.sObjectReflectionMipCount);
+  vec3 sky = cube.rgb * Object.sObjectReflectionColor * cube.w;
   sky *= sky;
-  float floorShare = OBJECT(11).w;
+  float floorShare = Object.sReflectionIntensityShadow;
   specular += environment * ao * (clamp(lightVisible, 0.0, 1.0) * (sky - sky * floorShare) + sky * floorShare);
 #endif
 #endif
@@ -634,22 +634,22 @@ void shaderMain() {
 #ifdef SURFACE_UNTINTED
   vec3 colour = light * m.albedo + m.emissive;
 #else
-  vec3 colour = light * (m.albedo * OBJECT(8).xyz) + m.emissive;
+  vec3 colour = light * (m.albedo * Object.sObjectDiffuseColor) + m.emissive;
 #endif
 #ifdef SURFACE_SPECULAR
   colour += specular * m.specular;
 #endif
 #endif
-  colour = fog(colour, position - CAMERA(8).xyz);
+  colour = fog(colour, position - Camera.sCameraPosition);
 
   float luminance = dot(colour, vec3(0.3, 0.59, 0.11));
-  colour = mix(colour, luminance * SCENE(0).xyz, SCENE(0).w);
-  colour *= CAMERA(6).x;
+  colour = mix(colour, luminance * Scene.sColorPlaneColor.xyz, Scene.sColorPlaneColor.w);
+  colour *= Camera.sExposure;
 
 #ifdef Sampler_sAlphaMeshLinearDepth_S
   // Behind the transparent layer in front, this one fades by that layer's cover.
   vec4 layer = texture(sampler2D(Sampler_sAlphaMeshLinearDepth, Sampler_sAlphaMeshLinearDepth_S),
-                       gl_FragCoord.xy * CAMERA(10).xy);
+                       gl_FragCoord.xy * Camera.sBackbufferParams.xy);
   if (IN_TEXCOORD4.w >= layer.x + layer.y * 0.003921569 - 0.000001 && 0.0 >= layer.z) {
     m.alpha *= 1.0 - layer.w;
     m.glowAlpha *= 1.0 - layer.w;
@@ -661,6 +661,6 @@ void shaderMain() {
   o0 = floatBitsToUint(vec4(min(colour, vec3(4.0)), m.alpha));
 #endif
 #ifdef HAS_O1
-  o1 = floatBitsToUint(vec4(CAMERA(6).y * m.glow, 0.0, 0.0, m.glowAlpha));
+  o1 = floatBitsToUint(vec4(Camera.sExposedColorToBuffer * m.glow, 0.0, 0.0, m.glowAlpha));
 #endif
 }

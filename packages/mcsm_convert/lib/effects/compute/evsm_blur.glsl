@@ -44,9 +44,9 @@ float depthSample(ivec2 at, int s) {
 
 float blurWidth() {
 #ifdef POST_SHADOW_SDSM
-  return texelFetch(sBufferShadowCascades, int(BufferSimple_B.data[6].x) * 13 + 7).x;
+  return texelFetch(sBufferShadowCascades, int(Simple.sIndex) * 13 + 7).x;
 #else
-  return SHADOW(1).w;
+  return Shadow.sShadowFilterRadius;
 #endif
 }
 
@@ -54,7 +54,7 @@ void shaderMain() {
   ivec2 id = ivec2(gl_GlobalInvocationID.xy);
 #ifdef EVSM_HORIZONTAL
   int me = id.x;
-  ivec2 at = id + ivec2(BufferSimple_B.data[5].xy);
+  ivec2 at = id + ivec2(Simple.sCopyOffset);
   vec4 a = moments(depthSample(at, 1)) * 0.5;
   put(uint(me), fma(moments(depthSample(at, 0)), vec4(0.5), a));
 #else
@@ -76,7 +76,7 @@ void shaderMain() {
     sum += (get(max(me - k, 0)) + get(min(me + k, LAST))) * w;
   }
 
-  ivec2 to = id + ivec2(BufferCamera_B.data[41].zw);
+  ivec2 to = id + Camera.sViewportInt.zw;
 #ifdef POST_TEXTURE_ARRAY
   imageStore(u0, ivec3(to, 0), sum);
 #else

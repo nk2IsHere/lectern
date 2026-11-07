@@ -170,6 +170,15 @@ Treasure room, the 90 A1 frames, same player, translated slice against native sl
 
 The renderer's open bugs (scenes that draw nothing, letterbox, the notification's background) are fixed in the new form, not the old.
 
+## From here to no exe tables
+
+N1 and N3 left native code behind the translated declarations. What is left, in order, each step landing with frames unchanged against the step before:
+
+1. Own declarations. Done for the frame's buffers: `lib/effects/buffers.glsl` declares each as a plain uniform block with named fields; the exe's layouts are std140 already, and binding is by block name, so the bytes don't change. Effects read `Camera.field` instead of rows, generated code's rows are named as it is spliced (`EffectBuffers`), and frames stayed within 1 level of 255. Bundles grew with the names, Metal 13 MB → 21 MB and Vulkan 25 MB → 34 MB; left for the size work. Still the translated shader's: varyings, textures, outputs and the material buffers.
+2. Records from the effects. A shader's record (blocks, textures, samplers, attributes) comes from what the composed shader declares, so a native shader needs no translation at all at slice time beyond the generated surface.
+3. glTF materials (N2). The mirror gives way to glTF materials and `MCSM_telltale_material`, with parameters named by role and pre-shaders as expressions; surfaces read those names, not `MATERIAL_MAIN` rows.
+4. Programs by effect (N4). A draw picks an effect, its flags and a material's surface, not an exe program key; the exe's tables and the translated bundles move to the oracle's side.
+
 ## Open questions
 
 - The names of the diffuse, specular and emissive keys (their roles are known from the textures they hold).

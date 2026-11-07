@@ -20,19 +20,19 @@ vec3 inverseLength(vec3 v) {
 }
 
 bool reaches(Froxel f, int light) {
-  vec4 c0 = CAMERA(16), c1 = CAMERA(17), c2 = CAMERA(18);
-  vec4 place = uintBitsToFloat(BufferLightEnvData_High_B.data[light]);
-  float inverseRange = unpackHalf2x16(BufferLightEnvData_High_B.data[light].w).x;
+  vec4 c0 = Camera.sViewMatrix[0], c1 = Camera.sViewMatrix[1], c2 = Camera.sViewMatrix[2];
+  vec4 place = uintBitsToFloat(LightEnvDataHigh.sLightEnvPositionData[light]);
+  float inverseRange = unpackHalf2x16(LightEnvDataHigh.sLightEnvPositionData[light].w).x;
   float range = 1.0 / inverseRange;
-  vec3 at = fma(place.zzz, c2.xyz, fma(place.xxx, c0.xyz, c1.xyz * place.y)) + CAMERA(19).xyz;
+  vec3 at = fma(place.zzz, c2.xyz, fma(place.xxx, c0.xyz, c1.xyz * place.y)) + Camera.sViewMatrix[3].xyz;
   vec3 toFroxel = fma(f.centre, vec3(0.5), -at);
   if (closest(f, inverseLength(toFroxel), at) >= abs(range)) {
     return false;
   }
   // A negative range marks a spot; its axis and cone cosine sit 128 rows on.
   if (inverseRange < 0.0) {
-    vec4 spot = uintBitsToFloat(BufferLightEnvData_High_B.data[light + 128]);
-    float cone = unpackHalf2x16(BufferLightEnvData_High_B.data[light + 128].w).x;
+    vec4 spot = uintBitsToFloat(LightEnvDataHigh.sLightEnvDirectionData[light]);
+    float cone = unpackHalf2x16(LightEnvDataHigh.sLightEnvDirectionData[light].w).x;
     vec3 axis = fma(spot.zzz, c2.yzx, fma(spot.xxx, c0.yzx, c1.yzx * spot.y));
     float along = cone * abs(range);
     float across = abs(range) * sqrt(fma(-cone, cone, 1.0));
@@ -48,7 +48,7 @@ bool reaches(Froxel f, int light) {
 
 void shaderMain() {
   uvec3 id = gl_GlobalInvocationID;
-  if (any(greaterThanEqual(id.xy, BufferCamera_B.data[41].xy))) {
+  if (any(greaterThanEqual(ivec2(id.xy), Camera.sViewportInt.xy))) {
     return;
   }
   vec3 slices = texelFetch(sLightEnvDepthParameters, 0).xyz;
@@ -56,10 +56,10 @@ void shaderMain() {
   float near = id.z != 0u ? exp2((z - slices.y) / slices.x) : slices.z;
   float far = exp2((float(id.z + 1u) - slices.y) / slices.x);
 
-  vec4 c5 = CAMERA(5);
+  vec4 c5 = vec4(Camera.sTanCameraHFOV, Camera.sTanCameraVFOV, Camera.sCameraNear, Camera.sCameraFar);
   float halfHeight = c5.y * c5.w * 0.5;
-  float halfWidth = halfHeight * CAMERA(6).w;
-  vec2 texel = CAMERA(7).zw;
+  float halfWidth = halfHeight * Camera.sCameraAspectRatio;
+  vec2 texel = Camera.sInvGameSize;
   vec2 low = fma(vec2(id.xy) * 32.0 * texel, vec2(2.0, -2.0), vec2(-1.0, 1.0));
   vec2 high = fma(fma(vec2(id.xy), vec2(32.0), vec2(32.0)) * texel, vec2(2.0, -2.0), vec2(-1.0, 1.0));
   low *= vec2(halfWidth, halfHeight);
@@ -75,7 +75,7 @@ void shaderMain() {
   f.farTop = far * low.y;
 
   uvec4 words = uvec4(0u);
-  int count = int(min(BufferLightEnv_B.data[25].x, 128u));
+  int count = int(min(LightEnv.sLightEnvCount, 128u));
   for (int light = 0; light < count; light++) {
     if (reaches(f, light)) {
       words[light >> 5] |= 1u << (light & 31);

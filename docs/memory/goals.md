@@ -69,4 +69,5 @@ What is in flight right now is in [state.md](state.md).
 
 - A far-future editor for chores and gameplay with good UX.
 - Keep every format readable, editable and writable back (typed JSON, flow, glTF, Lua source or bytecode with its decompiled view).
+- All game assets editable, Enlighten's `.bin` data included (owner, 2026-11-07), after every S2 episode plays with no major glitches: natural forms where they exist, a documented layout for solver arrays.
 - Edited or decompiled Lua is checked for equivalence with differential traces against the original.

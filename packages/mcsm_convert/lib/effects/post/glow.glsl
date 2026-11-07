@@ -9,6 +9,6 @@ void shaderMain() {
   sum += level(SAMPLE(Sampler_sPostInput1, uv));
   sum += level(SAMPLE(Sampler_sPostInput3, uv));
   sum += level(SAMPLE(Sampler_sPostInput4, uv));
-  sum += SAMPLE(Sampler_sPostInput0, uv).rgb * CAMERA(6).z;
-  OUT(o0, vec4(sum * CAMERA(6).y, 1.0));
+  sum += SAMPLE(Sampler_sPostInput0, uv).rgb * Camera.sBufferToExposedColor;
+  OUT(o0, vec4(sum * Camera.sExposedColorToBuffer, 1.0));
 }

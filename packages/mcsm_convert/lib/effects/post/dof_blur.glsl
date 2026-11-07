@@ -4,8 +4,8 @@ void shaderMain() {
   vec2 uv = IN_TEXCOORD0.xy;
   float stored = SAMPLE(Sampler_NewDepthOfFieldHalf, uv).w;
   float confusion = stored * 2.0 - 1.0;
-  float texel = CAMERA(10).x * POST(12).w;
-  float radius = POST(13).w, farRadius = POST(41).x, nearRadius = POST(13).x;
+  float texel = Camera.sBackbufferParams.x * Post.sDofResolutionFraction;
+  float radius = Post.sDofMaxCocRadiusPixels, farRadius = Post.sDofFarBlurRadius, nearRadius = Post.sDofNearBlurRadiusPixels;
   float nearScale = nearRadius / radius, farScale = farRadius / radius;
   float own = clamp(farScale * (confusion * radius) * 4.0, 0.0, 1.0);
   float sigma = max(farRadius * 0.33333334 * (abs(confusion) + 0.0001), 1.0);
@@ -28,7 +28,7 @@ void shaderMain() {
     farSum += tap.rgb * w;
 
     float inNear = abs(i) < nearRadius ? 1.0 : 0.0;
-    float nearAlpha = clamp(nearScale * scaled * POST(13).y * 4.0, 0.0, 1.0) * inNear;
+    float nearAlpha = clamp(nearScale * scaled * Post.sDofInvNearBlurRadiusPixels * 4.0, 0.0, 1.0) * inNear;
     float nearW = nearGauss * exp2(-d2 / (nearRadius + nearRadius) * 1.442695) * inNear;
     nearSum += vec4(tap.rgb * nearAlpha, nearAlpha) * nearW;
   }

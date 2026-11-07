@@ -16,15 +16,15 @@ float ambientChannel(vec4 sh, vec3 normal) {
 }
 
 vec3 ambient(vec3 normal) {
-  vec3 a = max(vec3(ambientChannel(AMBIENT(0), normal),
-                    ambientChannel(AMBIENT(1), normal),
-                    ambientChannel(AMBIENT(2), normal)), vec3(0.0));
+  vec3 a = max(vec3(ambientChannel(LightAmbient.sLightAmbientSHR, normal),
+                    ambientChannel(LightAmbient.sLightAmbientSHG, normal),
+                    ambientChannel(LightAmbient.sLightAmbientSHB, normal)), vec3(0.0));
 #ifdef CIN_LIGHTING
   float luminance = dot(a, vec3(0.3, 0.59, 0.11));
-  a = CIN(13).y * (a - luminance) + luminance;
-  return a * (LIGHT_ENV(6).w * CIN(13).x);
+  a = LightCin.sLightCinEnlightenSaturation * (a - luminance) + luminance;
+  return a * (LightEnv.sLightEnvEnlightenIntensity * LightCin.sLightCinEnlightenIntensity);
 #else
-  return a * LIGHT_ENV(6).w;
+  return a * LightEnv.sLightEnvEnlightenIntensity;
 #endif
 }
 #endif
@@ -37,15 +37,15 @@ float row(vec3 v, vec4 r) {
 
 #ifndef IN_TEXCOORD7
 vec3 toWorld(vec3 v) {
-  return vec3(row(v, OBJECT(0)), row(v, OBJECT(1)), row(v, OBJECT(2)));
+  return vec3(row(v, Object.sWorldMatrix[0]), row(v, Object.sWorldMatrix[1]), row(v, Object.sWorldMatrix[2]));
 }
 #endif
 
 vec4 toClip(vec3 p) {
-  vec4 c = p.y * CAMERA(1);
-  c = fma(vec4(p.x), CAMERA(0), c);
-  c = fma(vec4(p.z), CAMERA(2), c);
-  return c + CAMERA(3);
+  vec4 c = p.y * Camera.sViewProjectionMatrix[1];
+  c = fma(vec4(p.x), Camera.sViewProjectionMatrix[0], c);
+  c = fma(vec4(p.z), Camera.sViewProjectionMatrix[2], c);
+  return c + Camera.sViewProjectionMatrix[3];
 }
 
 // A zero vector stays usable: the unit diagonal stands in for it.
@@ -64,8 +64,8 @@ void shaderMain() {
   vec3 normal = IN_NORMAL0;
 #else
   vec4 p = IN_POSITION0;
-  vec3 local = fma(p.xyz, INSTANCE(5).xyz, p.w * INSTANCE(7).xyz) + INSTANCE(6).xyz;
-  vec3 world = toWorld(local) + vec3(OBJECT(0).w, OBJECT(1).w, OBJECT(2).w);
+  vec3 local = fma(p.xyz, Instance.sMeshPositionScale, p.w * Instance.sMeshPositionWScale) + Instance.sMeshPositionOffset;
+  vec3 world = toWorld(local) + vec3(Object.sWorldMatrix[0].w, Object.sWorldMatrix[1].w, Object.sWorldMatrix[2].w);
   vec3 normal = unit(toWorld(IN_NORMAL0));
 #endif
 
@@ -78,17 +78,17 @@ void shaderMain() {
   OUT(V_COLOR1, surfaceSpecularLight());
 #endif
 #elif defined(BufferLightAmbient_B)
-  vec3 toEye = normalize(CAMERA(8).xyz - world);
+  vec3 toEye = normalize(Camera.sCameraPosition - world);
   OUT(V_COLOR0, vec4(ambient(normal), 0.0));
   OUT(V_COLOR1, vec4(ambient(reflect(-toEye, normal)), 0.0));
 #endif
 #ifdef V_TEXCOORD2
   vec2 lightmap = vec2(0.0), enlighten = vec2(0.0);
 #ifdef IN_TEXCOORD5
-  lightmap = IN_TEXCOORD5 * INSTANCE(0).zw + INSTANCE(0).xy;
+  lightmap = IN_TEXCOORD5 * Instance.sLightmapTransform.zw + Instance.sLightmapTransform.xy;
 #endif
 #ifdef IN_TEXCOORD4
-  enlighten = IN_TEXCOORD4 * OBJECT(10).xy + OBJECT(10).zw;
+  enlighten = IN_TEXCOORD4 * Object.sEnlightenUVTransform.xy + Object.sEnlightenUVTransform.zw;
 #endif
   OUT(V_TEXCOORD2, vec4(lightmap, enlighten));
 #endif
@@ -105,7 +105,7 @@ void shaderMain() {
 #ifdef SURFACE_ANIMATED
   OUT(V_TEXCOORD4, surfaceDepth());
 #else
-  float depth = -dot(vec4(world, 1.0), CAMERA(4)) / CAMERA(5).w;
+  float depth = -dot(vec4(world, 1.0), Camera.sTransposeViewZ) / Camera.sCameraFar;
   OUT(V_TEXCOORD4, vec4(0.0, 0.0, 0.0, min(depth, 1.0)));
 #endif
   OUT(V_TEXCOORD5, vec4(normal, 0.0));
