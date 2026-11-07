@@ -1,0 +1,37 @@
+// Depth of field's horizontal blur: far field into o1, kept to what is at least
+// as blurred as this pixel; near field premultiplied into o0.
+void shaderMain() {
+  vec2 uv = IN_TEXCOORD0.xy;
+  float stored = SAMPLE(Sampler_NewDepthOfFieldHalf, uv).w;
+  float confusion = stored * 2.0 - 1.0;
+  float texel = CAMERA(10).x * POST(12).w;
+  float radius = POST(13).w, farRadius = POST(41).x, nearRadius = POST(13).x;
+  float nearScale = nearRadius / radius, farScale = farRadius / radius;
+  float own = clamp(farScale * (confusion * radius) * 4.0, 0.0, 1.0);
+  float sigma = max(farRadius * 0.33333334 * (abs(confusion) + 0.0001), 1.0);
+  sigma *= sigma;
+  float farGauss = inversesqrt(sigma * 6.28318), nearGauss = inversesqrt(nearRadius * 6.28318);
+
+  vec4 nearSum = vec4(0.0);
+  vec3 farSum = vec3(0.0);
+  float farWeight = 0.0;
+  for (float i = -radius; i <= radius; i += 1.0) {
+    vec4 tap = SAMPLE_LOD(Sampler_NewDepthOfFieldHalf, vec2(texel * i, 0.0) + uv);
+    float theirs = tap.w * 2.0 - 1.0;
+    float scaled = theirs * radius;
+    float d2 = abs(i) * abs(i);
+    float gauss = farGauss * exp2(-d2 / (sigma + sigma) * 1.442695);
+    float reach = (abs(i) < farRadius ? 1.0 : 0.0) * (farScale * scaled <= 0.25 ? 1.0 : 0.0);
+    float common_ = min(abs(confusion), abs(theirs)) * reach;
+    float w = own * (1.0 - common_ * gauss) + gauss * common_;
+    farWeight += w;
+    farSum += tap.rgb * w;
+
+    float inNear = abs(i) < nearRadius ? 1.0 : 0.0;
+    float nearAlpha = clamp(nearScale * scaled * POST(13).y * 4.0, 0.0, 1.0) * inNear;
+    float nearW = nearGauss * exp2(-d2 / (nearRadius + nearRadius) * 1.442695) * inNear;
+    nearSum += vec4(tap.rgb * nearAlpha, nearAlpha) * nearW;
+  }
+  OUT(o0, nearSum);
+  OUT(o1, vec4(farSum / max(farWeight, 0.0001), stored));
+}

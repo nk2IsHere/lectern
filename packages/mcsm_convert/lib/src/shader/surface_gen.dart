@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+part 'surface_run.dart';
+
 /// A material's `surface()` from its translated Mesh pixel shader.
 ///
 /// The shader runs symbolically, each register component a tree, and anything
@@ -17,11 +19,141 @@ String? generateSurface(String translated) {
   } on SurfaceMismatch {
     // Most surfaces read textures and constants; a view-dependent one is
     // retried with the view's inputs as its own.
+    if (!viewSurfaces) return null;
     try {
       return _generate(translated, true);
     } on SurfaceMismatch {
       return null;
     }
+  }
+}
+
+/// A small material-specific pixel shader of a scene pass (shadow maps, depth,
+/// G-buffer) as plain GLSL: its alpha test and outputs, printed from the same
+/// symbolic run. Returns null for anything that doesn't reduce to expressions
+/// over its inputs, and it keeps its translation.
+String? generatePassShader(String translated) {
+  try {
+    if (translated.contains('while (')) return null;
+    _fwMemo.clear();
+    _exactFma = true;
+    final r = _Run(translated, false, generic: true)..run();
+    if (r.branched) return null;
+    final used = <String>{};
+    final lines = <String>[];
+    final targets = [
+      for (final t in RegExp(r'uvec4 (o\d+) = ').allMatches(translated)) t[1]!,
+    ];
+    final outputs = {
+      for (final o in targets) o: [for (var c = 0; c < 4; c++) r.get(o, c)],
+    };
+    _sizes.clear();
+    _resetTemps([
+      for (final c in r.clip)
+        if (c is _Select) c.test,
+      for (final v in outputs.values) ...v,
+    ]);
+    for (final c in r.clip) {
+      if (c is! _Select || _isFw(c.test)) return null;
+      lines.add('  if ${_text([c.test], used)} discard;');
+    }
+    for (final MapEntry(key: o, value: v) in outputs.entries) {
+      if (v.any(_isFw) || v.any(_hasBits)) return null;
+      lines.add('  OUT($o, ${_vec4(v, used)});');
+    }
+    return 'void shaderMain() {\n'
+        '${[..._tempLines, ...lines].join('\n')}\n}\n';
+  } on SurfaceMismatch {
+    return null;
+  } finally {
+    _exactFma = false;
+  }
+}
+
+/// The UV outputs of a material's translated vertex shader, as
+/// `vec4 surfaceUv()` and `surfaceUv1()`: the parts of the vertex stage that are
+/// the material's. Empty when it has none; null when one doesn't reduce to its
+/// inputs.
+String? generateVertexUv(String translated) {
+  try {
+    _fwMemo.clear();
+    _exactFma = true;
+    final r = _Run(translated, false, generic: true)..run();
+    final out = StringBuffer();
+    String? read(String semantic, int n, String type, String name) {
+      final m = RegExp(
+        'out vec\\d vso(\\d+); // $semantic\\(',
+      ).firstMatch(translated);
+      if (m == null) return null;
+      final v = [for (var c = 0; c < n; c++) r.get('o${m[1]}', c)];
+      if (v.any(_isFw) || v.any(_hasBits)) throw SurfaceMismatch('output');
+      _sizes.clear();
+      _resetTemps(v);
+      final text = n == 3 ? _vec(v, <String>{}) : _vec4(v, <String>{});
+      return '$type $name() {\n${_tempLines.map((l) => '$l\n').join()}'
+          '  return $text;\n}';
+    }
+
+    for (final (semantic, name) in const [
+      ('TEXCOORD0', 'surfaceUv'),
+      ('TEXCOORD1', 'surfaceUv1'),
+    ]) {
+      final t = read(semantic, 4, 'vec4', name);
+      if (t != null) out.writeln(t);
+    }
+    // A material may move its vertices, by a wave or an offset; the effect
+    // then takes the position, normal, depth and light from here.
+    final world = read('TEXCOORD6', 3, 'vec3', 'surfaceWorld');
+    if (world != null &&
+        (world.contains('MATERIAL_') || world.contains('sin('))) {
+      out
+        ..writeln('#define SURFACE_ANIMATED')
+        ..writeln(world)
+        ..writeln(read('TEXCOORD5', 3, 'vec3', 'surfaceWorldNormal'))
+        ..writeln(read('TEXCOORD4', 4, 'vec4', 'surfaceDepth'));
+      final light = read('COLOR0', 4, 'vec4', 'surfaceLight');
+      if (light != null) {
+        out
+          ..writeln(light)
+          ..writeln(read('COLOR1', 4, 'vec4', 'surfaceSpecularLight'));
+      }
+    }
+    return out.toString();
+  } on SurfaceMismatch {
+    return null;
+  } finally {
+    _exactFma = false;
+  }
+}
+
+/// A mask or bit pattern left in a tree has no value as a float.
+bool _hasBits(_Node n) => switch (n) {
+  _Num(:final value) => value.isNaN,
+  _Neg(:final a) => _hasBits(a),
+  _Bin(:final a, :final b) ||
+  _Cmp(:final a, :final b) => _hasBits(a) || _hasBits(b),
+  _Select(:final test, :final a, :final b) =>
+    _hasBits(test) || _hasBits(a) || _hasBits(b),
+  _Call(:final args) => args.any(_hasBits),
+  _ => false,
+};
+
+String _vec4(List<_Node> v, Set<String> used) {
+  final t = _text(v, used);
+  return v.every((x) => _same(x, v[0])) ? 'vec4($t)' : t;
+}
+
+/// View-dependent surfaces are held back until they match on every key; they
+/// stay on the slicer's `not native yet` list until then.
+const viewSurfaces = false;
+
+/// Why [generateSurface] refuses [translated], for reports.
+String surfaceRefusal(String translated) {
+  try {
+    _generate(translated, true);
+    return '';
+  } on SurfaceMismatch catch (e) {
+    return e.why;
   }
 }
 
@@ -32,487 +164,6 @@ class SurfaceMismatch implements Exception {
   @override
   String toString() => why;
 }
-
-const _xyzw = 'xyzw';
-
-/// What a view-dependent surface may read, and how many of its components.
-const _view = {
-  'TEXCOORD6': ('s.position', 3),
-  'TEXCOORD5': ('s.vertexNormal', 3),
-  'TEXCOORD3': ('s.tangent', 4),
-};
-
-const _roles = {
-  'BufferMaterialBase': 'MATERIAL_BASE',
-  'BufferMaterialMain': 'MATERIAL_MAIN',
-  'BufferObject': 'OBJECT',
-};
-
-const _functions = {
-  'fma', 'dxSat', 'dxMax', 'dxMin', 'floor', 'fract', 'abs', 'sqrt', //
-  'inversesqrt', 'exp2', 'log2', 'sin', 'cos',
-};
-
-// The values a register component can hold.
-sealed class _Node {
-  const _Node();
-}
-
-class _Fw extends _Node {
-  const _Fw();
-}
-
-class _Num extends _Node {
-  const _Num(this.value);
-  final double value;
-}
-
-class _Leaf extends _Node {
-  const _Leaf(this.base, this.component);
-  final String base;
-  final int component;
-}
-
-class _Neg extends _Node {
-  const _Neg(this.a);
-  final _Node a;
-}
-
-class _Bin extends _Node {
-  const _Bin(this.op, this.a, this.b);
-  final String op;
-  final _Node a, b;
-}
-
-class _Cmp extends _Node {
-  const _Cmp(this.op, this.a, this.b);
-  final String op;
-  final _Node a, b;
-}
-
-class _Select extends _Node {
-  const _Select(this.test, this.a, this.b);
-  final _Node test, a, b;
-}
-
-class _Call extends _Node {
-  const _Call(this.name, this.args);
-  final String name;
-  final List<_Node> args;
-}
-
-class _Tex extends _Node {
-  const _Tex(this.input, this.uv, this.component);
-  final int input, component;
-  final List<_Node> uv;
-}
-
-const _fw = _Fw();
-const _zero = _Num(0);
-
-bool _same(_Node a, _Node b) {
-  if (identical(a, b)) return true;
-  return switch ((a, b)) {
-    (_Fw(), _Fw()) => true,
-    (final _Num x, final _Num y) => x.value == y.value,
-    (final _Leaf x, final _Leaf y) =>
-      x.base == y.base && x.component == y.component,
-    (final _Neg x, final _Neg y) => _same(x.a, y.a),
-    (final _Bin x, final _Bin y) =>
-      x.op == y.op && _same(x.a, y.a) && _same(x.b, y.b),
-    (final _Cmp x, final _Cmp y) =>
-      x.op == y.op && _same(x.a, y.a) && _same(x.b, y.b),
-    (final _Select x, final _Select y) =>
-      _same(x.test, y.test) && _same(x.a, y.a) && _same(x.b, y.b),
-    (final _Call x, final _Call y) =>
-      x.name == y.name && _sameList(x.args, y.args),
-    (final _Tex x, final _Tex y) =>
-      x.input == y.input && x.component == y.component && _sameList(x.uv, y.uv),
-    _ => false,
-  };
-}
-
-bool _sameList(List<_Node> a, List<_Node> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (!_same(a[i], b[i])) return false;
-  }
-  return true;
-}
-
-// Expressions as the translator writes them.
-sealed class _Expr {
-  const _Expr();
-}
-
-class _ENum extends _Expr {
-  const _ENum(this.value);
-  final double value;
-}
-
-class _EId extends _Expr {
-  const _EId(this.name);
-  final String name;
-}
-
-class _ENeg extends _Expr {
-  const _ENeg(this.a);
-  final _Expr a;
-}
-
-class _EBin extends _Expr {
-  const _EBin(this.op, this.a, this.b);
-  final String op;
-  final _Expr a, b;
-}
-
-class _ECmp extends _Expr {
-  const _ECmp(this.op, this.a, this.b);
-  final String op;
-  final _Expr a, b;
-}
-
-class _ESelect extends _Expr {
-  const _ESelect(this.test, this.a, this.b);
-  final _Expr test, a, b;
-}
-
-class _ESwizzle extends _Expr {
-  const _ESwizzle(this.base, this.swizzle);
-  final _Expr base;
-  final String swizzle;
-}
-
-class _EIndex extends _Expr {
-  const _EIndex(this.base, this.index);
-  final _Expr base, index;
-}
-
-class _ECall extends _Expr {
-  const _ECall(this.name, this.args);
-  final String name;
-  final List<_Expr> args;
-}
-
-final _token = RegExp(
-  r'\s*(0x[0-9a-fA-F]+u?|\d+(?:\.\d*)?[eE][-+]?\d+|\d+\.\d*|\d+u?|'
-  r'[A-Za-z_]\w*|==|!=|<=|>=|&&|\|\||[-+*/()<>,.\[\]?:!&|^~])',
-);
-
-List<String> _tokens(String s) {
-  final out = <String>[];
-  var i = 0;
-  while (i < s.length) {
-    final m = _token.matchAsPrefix(s, i);
-    if (m == null) {
-      if (s.substring(i).trim().isEmpty) break;
-      throw SurfaceMismatch('token');
-    }
-    out.add(m[1]!);
-    i = m.end;
-  }
-  return out;
-}
-
-class _Parser {
-  _Parser(this.t);
-  final List<String> t;
-  int i = 0;
-
-  String? get peek => i < t.length ? t[i] : null;
-
-  String eat([String? want]) {
-    final v = peek;
-    if (v == null || (want != null && v != want)) {
-      throw SurfaceMismatch('want $want got $v');
-    }
-    i++;
-    return v;
-  }
-
-  _Expr expr() {
-    final c = compare();
-    if (peek != '?') return c;
-    eat();
-    final a = expr();
-    eat(':');
-    return _ESelect(c, a, expr());
-  }
-
-  _Expr compare() {
-    var a = add();
-    while (const {'==', '!=', '<', '>', '<=', '>='}.contains(peek)) {
-      final o = eat();
-      a = _ECmp(o, a, add());
-    }
-    return a;
-  }
-
-  _Expr add() {
-    var a = mul();
-    while (peek == '+' || peek == '-') {
-      final o = eat();
-      a = _EBin(o, a, mul());
-    }
-    return a;
-  }
-
-  _Expr mul() {
-    var a = unary();
-    while (peek == '*' || peek == '/') {
-      final o = eat();
-      a = _EBin(o, a, unary());
-    }
-    return a;
-  }
-
-  _Expr unary() {
-    if (peek != '-') return postfix();
-    eat();
-    return _ENeg(unary());
-  }
-
-  _Expr postfix() {
-    var a = primary();
-    while (peek == '.' || peek == '[') {
-      if (eat() == '.') {
-        a = _ESwizzle(a, eat());
-      } else {
-        final i = expr();
-        eat(']');
-        a = _EIndex(a, i);
-      }
-    }
-    return a;
-  }
-
-  _Expr primary() {
-    final v = eat();
-    if (v == '(') {
-      final a = expr();
-      eat(')');
-      return a;
-    }
-    if (RegExp(r'^\d').hasMatch(v)) {
-      if (v.startsWith('0x')) {
-        final bits = int.parse(v.replaceAll('u', '').substring(2), radix: 16);
-        final b = ByteData(4)..setUint32(0, bits);
-        return _ENum(b.getFloat32(0));
-      }
-      return _ENum(double.parse(v.replaceAll('u', '')));
-    }
-    if (peek != '(') return _EId(v);
-    eat();
-    final args = <_Expr>[];
-    while (peek != ')') {
-      args.add(expr());
-      if (peek == ',') eat();
-    }
-    eat(')');
-    return _ECall(v, args);
-  }
-}
-
-int _channel(String c) {
-  final i = _xyzw.indexOf(c);
-  if (i < 0) throw SurfaceMismatch('swizzle $c');
-  return i;
-}
-
-class _Run {
-  _Run(this.text, this.view) {
-    for (final m in RegExp(
-      r'uniform (\w+) \{[^}]*\} (cb\d+);',
-    ).allMatches(text)) {
-      buffers[m[2]!] = m[1]!;
-    }
-    for (final m in RegExp(r'in vec4 psi(\d+); // (\w+)\(').allMatches(text)) {
-      varyings['v${m[1]}'] = m[2]!;
-    }
-  }
-
-  final String text;
-  final bool view;
-  final buffers = <String, String>{};
-  final varyings = <String, String>{};
-  final registers = <(String, int), _Node>{};
-  final clip = <_Node>[];
-  List<_Node>? colour, normal;
-  _Node? gloss;
-
-  _Node get(String name, int c) {
-    if (RegExp(r'^v\d+$').hasMatch(name)) {
-      final semantic = varyings[name];
-      if (semantic == 'TEXCOORD0') {
-        return c < 2 ? _Leaf('s.uv0', c) : _Leaf('s.uv1', c - 2);
-      }
-      if (semantic == 'COLOR0' && c == 3) return const _Leaf('s.color', 3);
-      final v = _view[semantic];
-      if (view && v != null && c < v.$2) return _Leaf(v.$1, c);
-      return _fw;
-    }
-    return registers[(name, c)] ?? _zero;
-  }
-
-  _Node eval(_Expr n, int i) {
-    switch (n) {
-      case _ENum():
-        return _Num(n.value);
-      case _ENeg():
-        final a = eval(n.a, i);
-        return a is _Fw ? _fw : _Neg(a);
-      case _EBin():
-        return _Bin(n.op, eval(n.a, i), eval(n.b, i));
-      case _ECmp():
-        return _Cmp(n.op, eval(n.a, i), eval(n.b, i));
-      case _ESelect():
-        return _Select(eval(n.test, i), eval(n.a, i), eval(n.b, i));
-      case _ESwizzle():
-        final sw = n.swizzle;
-        final c = _channel(sw[sw.length > 1 ? i : 0]);
-        final b = n.base;
-        if (b is _EId) return get(b.name, c);
-        if (b is _EIndex) return buffer(b, c);
-        if (b is _ECall && b.name == 'texture') return texture(b, c);
-        return eval(b, c);
-      case _ECall():
-        final a = n.args;
-        switch (n.name) {
-          case 'floatBitsToUint' || 'uintBitsToFloat':
-            return eval(a[0], i);
-          case 'vec2' || 'vec3' || 'vec4' || 'uvec2' || 'uvec3' || 'uvec4':
-            return eval(a[a.length > 1 ? i : 0], 0);
-          case 'texture':
-            return texture(n, i);
-        }
-        if (_functions.contains(n.name)) {
-          return _Call(n.name, [for (final x in a) eval(x, i)]);
-        }
-        return _fw;
-      case _EId() || _EIndex():
-        return _fw;
-    }
-  }
-
-  /// `cbN.data[row]`, component [c].
-  _Node buffer(_EIndex b, int c) {
-    final base = b.base, index = b.index;
-    if (base is! _ESwizzle || base.base is! _EId || index is! _ENum) {
-      throw SurfaceMismatch('indexed buffer');
-    }
-    final name = buffers[(base.base as _EId).name];
-    final row = index.value.toInt();
-    final role = _roles[name];
-    if (role != null) return _Leaf('$role($row)', c);
-    if (name == 'BufferScene' && row == 24) return _Leaf('SCENE(24)', c);
-    if (name == 'BufferCamera') {
-      if (row == 6 && c == 1) return _Leaf('CAMERA(6)', c);
-      if (view && row == 8) return _Leaf('CAMERA(8)', c);
-    }
-    return _fw;
-  }
-
-  _Node texture(_ECall n, int c) {
-    final sampler = n.args[0];
-    if (sampler is! _ECall || sampler.args[0] is! _EId) return _fw;
-    final m = RegExp(
-      r'^Sampler_sMaterialInput(\d+)$',
-    ).firstMatch((sampler.args[0] as _EId).name);
-    if (m == null) return _fw;
-    return _Tex(int.parse(m[1]!), [eval(n.args[1], 0), eval(n.args[1], 1)], c);
-  }
-
-  void run() {
-    final body = text
-        .substring(
-          text.indexOf('void shaderMain() {'),
-          text.indexOf('void main() {'),
-        )
-        .split('\n')
-        .skip(1);
-    final light = buffers.entries
-        .where((e) => e.value == 'BufferLightEnv')
-        .map((e) => e.key)
-        .firstOrNull;
-    final fog = '(-uintBitsToFloat($light.data[5].xyz))';
-    var depth = 0;
-    final discards = RegExp(r'^if \((r\d+)\.([xyzw]) != 0u\) discard;$');
-    final statement = RegExp(r'^(\w+)\.([xyzw]+) = (.*);$');
-    final mapped = RegExp(
-      r'^floatBitsToUint\(fma\(uintBitsToFloat\((\w+)\.([xyzw]{3})\), '
-      r'vec3\(2\.0, 2\.0, 2\.0\), vec3\(-1\.0, -1\.0, -1\.0\)\)\)$',
-    );
-    final glossy = RegExp(
-      r'fma\(uintBitsToFloat\((\w+)\.([xyzw])+\), '
-      r'vec3\(1\.0416666, 0\.475, 0\.018229166\)',
-    );
-    for (final line in body) {
-      final l = line.trim();
-      if (l.startsWith('}')) depth--;
-      if (l.endsWith('{')) depth++;
-      final c = discards.firstMatch(l);
-      if (c != null && depth == 0) clip.add(get(c[1]!, _channel(c[2]!)));
-      final m = statement.firstMatch(l);
-      if (m == null) continue;
-      final d = m[1]!, mask = m[2]!, e = m[3]!;
-      final n = mapped.firstMatch(e);
-      if (n != null && normal == null) {
-        final read = [
-          for (final ch in n[2]!.split('')) get(n[1]!, _channel(ch)),
-        ];
-        if (read.every((x) => x is _Tex)) normal = read;
-      }
-      final q = glossy.firstMatch(e);
-      if (q != null && gloss == null) gloss = get(q[1]!, _channel(q[2]!));
-      if (colour == null && light != null && e.contains(fog)) {
-        // Fog's first step is often fused into the combine; with it zeroed
-        // the statement is the colour before fog.
-        final t = _Parser(
-          _tokens(e.replaceAll(fog, 'vec3(0.0, 0.0, 0.0)')),
-        ).expr();
-        colour = [for (var i = 0; i < 3; i++) eval(t, i)];
-      }
-      List<_Node> values;
-      try {
-        final tree = _Parser(_tokens(e)).expr();
-        values = [for (var i = 0; i < mask.length; i++) eval(tree, i)];
-      } on SurfaceMismatch {
-        values = List.filled(mask.length, _fw);
-      } on RangeError {
-        values = List.filled(mask.length, _fw);
-      } on FormatException {
-        values = List.filled(mask.length, _fw);
-      }
-      for (var i = 0; i < mask.length; i++) {
-        registers[(d, _channel(mask[i]))] = depth > 0 ? _fw : values[i];
-      }
-    }
-  }
-
-  bool get normalises {
-    final v = varyings.entries
-        .where((e) => e.value == 'TEXCOORD5')
-        .map((e) => e.key)
-        .firstOrNull;
-    return v != null &&
-        text.contains('uintBitsToFloat($v.z), uintBitsToFloat($v.z)');
-  }
-}
-
-final _fwMemo = Map<_Node, bool>.identity();
-
-bool _isFw(_Node n) => _fwMemo[n] ??= switch (n) {
-  _Fw() => true,
-  _Num() || _Leaf() => false,
-  _Neg(:final a) => _isFw(a),
-  _Bin(:final a, :final b) => _isFw(a) || _isFw(b),
-  _Cmp(:final a, :final b) => _isFw(a) || _isFw(b),
-  _Select(:final test, :final a, :final b) =>
-    _isFw(test) || _isFw(a) || _isFw(b),
-  _Call(:final args) => args.any(_isFw),
-  // A framework UV is the sphere map's.
-  _Tex() => false,
-};
 
 /// light × albedo + emissive: (albedo, emissive or null).
 (_Node, _Node?) _split(_Node n) {
@@ -558,7 +209,7 @@ List<_Node> _factors(_Node n) =>
     if (!_isFw(a)) return (_specular(b).$1, a);
   }
   final f = _factors(n);
-  if (f.where(_isFw).length != 1) throw SurfaceMismatch('specular shape');
+  if (!f.any(_isFw)) throw SurfaceMismatch('specular shape');
   final rest = f.where((x) => !_isFw(x)).toList();
   var k = 1.0;
   for (final x in rest.whereType<_Num>()) {
@@ -573,13 +224,13 @@ List<_Node> _factors(_Node n) =>
   return (_Bin('*', c, _Num(k)), null);
 }
 
-_Node _untint(_Node n) {
+_Node? _untint(_Node n) {
   bool tint(_Node x) => x is _Leaf && x.base == 'OBJECT(8)';
   if (n is _Bin && n.op == '*') {
     if (tint(n.b)) return n.a;
     if (tint(n.a)) return n.b;
   }
-  throw SurfaceMismatch('no object tint');
+  return null;
 }
 
 /// The colour with the zero that stood in for fog's first step taken out.
@@ -604,8 +255,68 @@ String _vec(List<_Node> ns, Set<String> used) {
   return ns.every((x) => _same(x, ns[0])) ? 'vec3($t)' : t;
 }
 
+/// Keeps the shader's fused operations: every pass of a mesh must compute the
+/// same position to the bit, or depth tests between them fail.
+var _exactFma = false;
+
+// Shared values print once, as locals: a shader's trees repeat whole texture
+// reads otherwise.
+final _refs = Map<_Node, int>.identity();
+final _sizes = Map<_Node, int>.identity();
+final _temps = Map<_Node, String>.identity();
+final _tempLines = <String>[];
+
+List<_Node> _children(_Node n) => switch (n) {
+  _Neg(:final a) => [a],
+  _Bin(:final a, :final b) || _Cmp(:final a, :final b) => [a, b],
+  _Select(:final test, :final a, :final b) => [test, a, b],
+  _Call(:final args) => args,
+  _Tex(:final uv) => uv,
+  _ => const [],
+};
+
+int _size(_Node n) =>
+    _sizes[n] ??= 1 + _children(n).fold(0, (a, c) => a + _size(c));
+
+void _count(_Node n) {
+  if (n is _Num || n is _Leaf || n is _Fw) return;
+  final seen = _refs[n] ?? 0;
+  _refs[n] = seen + 1;
+  if (seen == 0) _children(n).forEach(_count);
+}
+
+void _resetTemps(Iterable<_Node> roots) {
+  _refs.clear();
+  _temps.clear();
+  _tempLines.clear();
+  roots.forEach(_count);
+}
+
+/// The local standing for [n], made on first use, if [n] is worth one.
+String? _temp(_Node n, Set<String> used) {
+  if ((_refs[n] ?? 0) < 2 || _size(n) < 5 || n is _Cmp || _isFw(n)) {
+    return null;
+  }
+  final known = _temps[n];
+  if (known != null) return known;
+  final refs = _refs[n]!;
+  _refs[n] = 0;
+  final value = _text([n], used);
+  _refs[n] = refs;
+  final name = 't${_temps.length}';
+  _temps[n] = name;
+  _tempLines.add('  float $name = $value;');
+  return name;
+}
+
 /// One GLSL expression for parallel component trees.
 String _text(List<_Node> ns, Set<String> used) {
+  final temps = [for (final x in ns) _temp(x, used)];
+  if (temps.every((t) => t != null)) {
+    return ns.length == 1 || temps.toSet().length == 1
+        ? temps.first!
+        : 'vec${ns.length}(${temps.join(', ')})';
+  }
   final n = ns.first;
   final same = ns.every((x) => x.runtimeType == n.runtimeType);
   List<_Node> at(_Node Function(_Node) f) => [for (final x in ns) f(x)];
@@ -620,7 +331,7 @@ String _text(List<_Node> ns, Set<String> used) {
   if (same &&
       n is _Tex &&
       ns.cast<_Tex>().every(
-        (x) => x.input == n.input && _sameList(x.uv, n.uv),
+        (x) => x.input == n.input && x.name == n.name && _sameList(x.uv, n.uv),
       )) {
     final c = _channels(ns.cast<_Tex>().map((x) => x.component));
     return '${_textureHead(n, used)}.$c';
@@ -638,13 +349,24 @@ String _text(List<_Node> ns, Set<String> used) {
       for (var j = 0; j < n.args.length; j++)
         _text(at((x) => (x as _Call).args[j]), used),
     ];
-    if (n.name == 'fma') return '(${a[0]} * ${a[1]} + ${a[2]})';
+    if (n.name == 'fma') {
+      if (!_exactFma) return '(${a[0]} * ${a[1]} + ${a[2]})';
+      final t = ns.length == 1 ? 'float' : 'vec${ns.length}';
+      return 'fma($t(${a[0]}), $t(${a[1]}), $t(${a[2]}))';
+    }
     if (n.name == 'dxSat') return 'clamp(${a[0]}, 0.0, 1.0)';
     final name = const {'dxMax': 'max', 'dxMin': 'min'}[n.name] ?? n.name;
     return '$name(${a.join(', ')})';
   }
   if (same && n is _Select && ns.length > 1) {
-    throw SurfaceMismatch('vector select');
+    final selects = ns.cast<_Select>();
+    if (!selects.every((x) => _same(x.test, n.test))) {
+      throw SurfaceMismatch('vector select');
+    }
+    final t = _text([n.test], used);
+    final a = _text(at((x) => (x as _Select).a), used);
+    final b = _text(at((x) => (x as _Select).b), used);
+    return '($t ? vec${ns.length}($a) : vec${ns.length}($b))';
   }
   if (ns.length > 1) {
     final parts = ns.map((x) => _text([x], used)).join(', ');
@@ -672,6 +394,10 @@ bool _isSphere(_Node c) {
 
 String _textureHead(_Tex n, Set<String> used) {
   final uv = n.uv;
+  if (n.name != null) {
+    final u = _text([uv[0]], used), v = _text([uv[1]], used);
+    return 'SAMPLE(${n.name}, vec2($u, $v))';
+  }
   if (uv.every(_isSphere)) {
     used.add('sphere');
     return 'TEX(${n.input}), s.sphere)';
@@ -688,6 +414,7 @@ String _textureHead(_Tex n, Set<String> used) {
 
 String _generate(String translated, bool view) {
   _fwMemo.clear();
+  _sizes.clear();
   final r = _Run(translated, view)..run();
   // The effect needs the pixel's position, for fog at the least.
   if (!r.varyings.containsValue('TEXCOORD6')) {
@@ -697,12 +424,21 @@ String _generate(String translated, bool view) {
   if (colour == null) throw SurfaceMismatch('no fog anchor');
   final used = <String>{};
   final lines = <String>[];
+  _resetTemps([
+    ...colour,
+    for (final c in r.clip)
+      if (c is _Select) c.test,
+    ?r.gloss,
+    ?r.registers[('o0', 3)],
+    ?r.registers[('o1', 0)],
+    ?r.registers[('o1', 3)],
+  ]);
   for (final c in r.clip) {
     if (c is! _Select || _isFw(c.test)) throw SurfaceMismatch('clip shape');
     lines.add('  if ${_text([c.test], used)} discard;');
   }
   final unlit = !colour.any(_isFw);
-  var specular = false;
+  var specular = false, untinted = false;
   if (unlit) {
     lines.add(
       '  o.emissive = ${_vec(colour.map(_withoutFog).toList(), used)};',
@@ -713,7 +449,9 @@ String _generate(String translated, bool view) {
     final spec = <_Node?>[];
     for (final c in colour) {
       var (a, e) = _split(c);
-      albedo.add(_untint(a));
+      final tinted = _untint(a);
+      if (tinted == null) untinted = true;
+      albedo.add(tinted ?? a);
       _Node? s;
       if (e != null && _isFw(e)) (s, e) = _specular(e);
       emissive.add(e);
@@ -728,10 +466,12 @@ String _generate(String translated, bool view) {
     if (spec.any((x) => x != null)) {
       final gloss = r.gloss;
       if (spec.any((x) => x == null)) throw SurfaceMismatch('specular');
-      if (gloss == null) throw SurfaceMismatch('no gloss');
-      lines
-        ..add('  o.specular = ${_vec(spec.cast<_Node>(), used)};')
-        ..add('  o.gloss = ${_text([gloss], used)};');
+      final sheen = translated.contains('0.30557773');
+      if (gloss == null && !sheen) throw SurfaceMismatch('no gloss');
+      // Sheen's colour rows exist only in the forms that light it.
+      final colour = '  o.specular = ${_vec(spec.cast<_Node>(), used)};';
+      lines.add(sheen ? '#ifdef LOBE_POWER\n$colour\n#endif' : colour);
+      if (gloss != null) lines.add('  o.gloss = ${_text([gloss], used)};');
       specular = true;
     }
   }
@@ -743,29 +483,81 @@ String _generate(String translated, bool view) {
   final glow = r.registers[('o1', 0)];
   if (glow != null && !_same(glow, _zero)) {
     const camera = _Leaf('CAMERA(6)', 1);
-    if (glow is! _Bin ||
-        glow.op != '*' ||
-        !(_same(glow.a, camera) || _same(glow.b, camera))) {
-      throw SurfaceMismatch('glow shape');
-    }
-    final g = _same(glow.a, camera) ? glow.b : glow.a;
+    final factors = _factors(glow);
+    final at = factors.indexWhere((x) => _same(x, camera));
+    if (at < 0) throw SurfaceMismatch('glow shape');
+    factors.removeAt(at);
+    final g = factors.reduce((a, b) => _Bin('*', a, b));
     if (_isFw(g)) throw SurfaceMismatch('glow');
     lines.add('  o.glow = ${_text([g], used)};');
   }
+  // The glow target's alpha, blended like the colour's.
+  final glowAlpha = r.registers[('o1', 3)];
+  if (glowAlpha != null && !_same(glowAlpha, _zero)) {
+    if (_isFw(glowAlpha)) throw SurfaceMismatch('glow alpha');
+    lines.add('  o.glowAlpha = ${_text([glowAlpha], used)};');
+  }
+  final body = [..._tempLines, ...lines];
   final head = StringBuffer();
   if (specular) head.writeln('#define SURFACE_SPECULAR');
+  if (untinted) head.writeln('#define SURFACE_UNTINTED');
+  // Cloth's model: a fresnel sheen, with no gloss.
+  if (specular && translated.contains('0.30557773')) {
+    head.writeln('#define SURFACE_SHEEN');
+  }
+  // Water's model: the same lobes over a base reflectance of 4%.
+  if (specular && translated.contains('vec4(1.0416666')) {
+    head.writeln('#define SURFACE_DIELECTRIC');
+  }
   if (used.contains('sphere') || r.normalises) {
     head.writeln('#define SURFACE_REFLECTS');
   }
   if (unlit) head.writeln('#define SURFACE_UNLIT');
   final normal = r.normal;
-  if (normal != null) {
+  final blended = r.tangentNormal?.any(_isFw) ?? true ? null : r.tangentNormal;
+  if (normal != null || blended != null) {
+    // The tangent-space vector as the shader has it, scaled or blended; a
+    // plain map's own read if the run couldn't follow it.
+    _resetTemps(blended ?? normal!);
+    final value = blended != null
+        ? _text(blended, used)
+        : '${_text(normal!, used)} * 2.0 - 1.0';
     head
       ..writeln('#define SURFACE_NORMAL')
-      ..writeln('vec3 surfaceNormal(SurfaceIn s) {')
-      ..writeln('  return ${_text(normal, used)} * 2.0 - 1.0;')
+      ..writeln('vec3 surfaceNormal(SurfaceIn s) {');
+    _tempLines.forEach(head.writeln);
+    head
+      ..writeln('  return $value;')
       ..writeln('}');
   }
-  return '${head}void surface(SurfaceIn s, inout SurfaceOut o) {\n'
-      '${lines.join('\n')}\n}\n';
+  final surface =
+      '${head}void surface(SurfaceIn s, inout SurfaceOut o) {\n'
+      '${body.join('\n')}\n}\n';
+  // A tangent input with no normal map means something else shapes the normal.
+  if (normal == null &&
+      blended == null &&
+      RegExp(r'// TEXCOORD3\(').hasMatch(translated)) {
+    throw SurfaceMismatch('tangent input unread');
+  }
+  // Held back until it matches in the forms with direct light.
+  if (surface.contains('SURFACE_DIELECTRIC')) {
+    throw SurfaceMismatch('dielectric');
+  }
+  // Past this it is a lighting model of its own, not a surface.
+  if (surface.length > 16000) throw SurfaceMismatch('too long');
+  // Reading the tangent frame without a normal map means the shader maps its
+  // normal some way the effect's lighting wouldn't follow.
+  if (normal == null && blended == null && surface.contains('s.tangent')) {
+    throw SurfaceMismatch('unmapped tangent frame');
+  }
+  // A texture the surface doesn't read feeds something it didn't recognise,
+  // such as blended normal maps; better translated than quietly wrong.
+  for (final m in RegExp(
+    r'sampler2D\(Sampler_sMaterialInput(\d+),',
+  ).allMatches(translated)) {
+    if (!surface.contains('TEX(${m[1]})')) {
+      throw SurfaceMismatch('input ${m[1]} unread');
+    }
+  }
+  return surface;
 }

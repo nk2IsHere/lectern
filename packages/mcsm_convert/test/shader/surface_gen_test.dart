@@ -115,6 +115,75 @@ void main() {
     expect(s, contains('TEX(4), s.sphere).xyz'));
   });
 
+  test('a texture the surface does not read is refused', () {
+    final s = generateSurface(
+      shader('''
+  r5.xyz = floatBitsToUint((texture(sampler2D(Sampler_sMaterialInput1, s1), uintBitsToFloat(v0.xy))).xyz);
+  r9.xyz = floatBitsToUint((uintBitsToFloat(r9.xyz) * uintBitsToFloat(r5.xyz)));
+  r9.xyz = floatBitsToUint(dxSat(uintBitsToFloat(r9.xyz)));
+  r5.xyz = uvec3(0u);
+  $tex3
+  $tint
+  r0.xyz = floatBitsToUint((uintBitsToFloat(r9.xyz) * uintBitsToFloat(r1.xyz)));
+  $fog
+'''),
+    );
+    expect(s, isNull);
+  });
+
+  test('a pass shader prints its alpha test and outputs', () {
+    final s = generatePassShader('''
+uniform BufferMaterialBase { uvec4 data[1]; } cb0;
+layout(location = 0) in vec4 psi0; // TEXCOORD0(r0)
+uvec4 o0 = uvec4(0u);
+void shaderMain() {
+  r0.x = floatBitsToUint((texture(sampler2D(Sampler_sMaterialInput0, s0), uintBitsToFloat(v0.xy))).w);
+  r0.x = floatBitsToUint((uintBitsToFloat(r0.x) + (-uintBitsToFloat(cb0.data[0].x))));
+  r0.x = ((0.0 >= uintBitsToFloat(r0.x)) ? 0xffffffffu : 0u);
+  if (r0.x != 0u) discard;
+  o0.xyzw = v0.xyzw;
+  return;
+}
+void main() {
+}
+''')!;
+    expect(s, contains('discard;'));
+    expect(s, contains('OUT(o0, IN_TEXCOORD0.xyzw);'));
+  });
+
+  test('a pass shader with control flow is refused', () {
+    final s = generatePassShader('''
+uvec4 o0 = uvec4(0u);
+void shaderMain() {
+  while (true) {
+    break;
+  }
+  return;
+}
+void main() {
+}
+''');
+    expect(s, isNull);
+  });
+
+  test('a vertex shader gives its UVs, keeping fused operations', () {
+    final s = generateVertexUv('''
+uniform BufferInstance { uvec4 data[2]; } cb0;
+layout(location = 0) in vec2 vsi0; // TEXCOORD0(r0)
+layout(location = 0) out vec4 vso0; // TEXCOORD0(r0)
+uvec4 o0 = uvec4(0u);
+void shaderMain() {
+  o0.xy = floatBitsToUint(fma(uintBitsToFloat(v0.xy), uintBitsToFloat(cb0.data[1].zw), uintBitsToFloat(cb0.data[1].xy)));
+  return;
+}
+void main() {
+}
+''')!;
+    expect(s, contains('vec4 surfaceUv()'));
+    expect(s, contains('fma('));
+    expect(s, isNot(contains('SURFACE_ANIMATED')));
+  });
+
   test('no fog step is no surface', () {
     expect(generateSurface(shader('  $tex3\n')), isNull);
   });

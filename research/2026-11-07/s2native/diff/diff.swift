@@ -220,6 +220,12 @@ func draw(_ src: String, _ run: Int) -> [Float] {
           f[(light + 2) * 4 + 3] = Float(1).bitPattern
         }
       }
+      // The texel size: real, or searches run to coordinates no frame has,
+      // where one rounding moves a sample.
+      if s.type.contains("BufferCamera") {
+        f[40] = Float(1.0 / 1280.0).bitPattern
+        f[41] = Float(1.0 / 720.0).bitPattern
+      }
       let lights = lightBuffer(run)
       if s.type.contains("BufferLightEnvData") { f.replaceSubrange(0..<lights.count, with: lights) }
       let b = device.makeBuffer(bytes: f, length: f.count * 4, options: .storageModeShared)!
@@ -247,6 +253,7 @@ var total = 0
 var nan = 0
 var sum: Double = 0
 var at = 0
+var channels = [0, 0, 0, 0]
 var pair: (Float, Float) = (0, 0)
 for run in 0..<runs {
   let x = draw(a, run), y = draw(b, run)
@@ -258,11 +265,11 @@ for run in 0..<runs {
     let d = abs(x[i] - y[i]) / max(1, abs(x[i]))
     if d > worst { worst = d; at = i; pair = (x[i], y[i]) }
     sum += Double(abs(x[i]))
-    if d > 1e-4 { over += 1 }
+    if d > 1e-4 { over += 1; channels[i % 4] += 1 }
     total += 1
   }
 }
 print("values \(total), mean \(sum / Double(max(total, 1))), worst \(worst), over 1e-4: \(over), NaN mismatches \(nan)")
 if ProcessInfo.processInfo.environment["SHOW_WORST"] != nil {
-  print("worst at pixel \(at / 4), channel \(at % 4): \(pair.0) against \(pair.1)")
+  print("worst at pixel \(at / 4), channel \(at % 4): \(pair.0) against \(pair.1); over by channel \(channels)")
 }

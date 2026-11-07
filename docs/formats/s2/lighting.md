@@ -178,6 +178,9 @@ Tools: `research/2026-11-03/s2d1/` (`dxbc_disasm.py`, `probe_s2.py`).
 - Environment reflection is `max(c.x * min(exp2(NdV * -9.28), c.y) + c.z, 0)` with `c = gloss * (1.0416666, 0.475, 0.018229166) + (0, 0, -0.015625)`; it scales ambient at the reflection vector, vertex specular (COLOR1) and the cube map.
 - `MESH_SPECULAR_ENVIRONMENT` reads `sEnvironmentMap` at LOD `(1 - gloss) * Object[9].w`; `rgb * Object[9].xyz * a`, squared, is the sky, kept to `Object[11].w` of itself where the summed visibility of every direct light is low.
 - Scene lights' specular and visibility take the key shadow and the rig's balance as their diffuse does; the rig's own are added after.
+- Water's forms add a base reflectance: `F = 0.96 * exp2(…) + 0.04`, and the environment term becomes `e + (gloss * 0.25 + 0.75 - e) * 0.04` before its `max`.
+- A material may read its mapped normal for itself, as a rim term; two blended normal maps are one tangent-space vector over the same frame.
+- A glow target's alpha, where a material writes it, is its colour alpha, faded by the transparent layer in front the same way.
 
 ## Glow output [LOCAL dxbc_disasm.py, ps 1581] [ORACLE2 ep201 Treasure Room Intro]
 

@@ -123,6 +123,9 @@ extension _SliceMaterials on SliceRun {
       for (final MapEntry(key: id, value: why) in s.failed.entries) {
         warnings.add('shader $id not translated: $why');
       }
+      for (final what in s.refused) {
+        warnings.add('not native yet: $what');
+      }
       return ['shaders/programs.json'];
     });
   }

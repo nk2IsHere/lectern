@@ -131,6 +131,11 @@ class SliceCommand extends Command<int> {
           '${b.failed.length} failed',
         );
         failed += b.failed.length;
+        final left = File('${r.dir}/shaders/not_native.txt');
+        if (left.existsSync()) {
+          final n = left.readAsLinesSync().length;
+          if (n > 0) out.writeln('shaders: $n not native yet (${left.path})');
+        }
       }
     }
     return failed == 0 ? 0 : 1;

@@ -31,7 +31,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## Next (after the pause, in order)
 
-- S2 native graphics ([spec](../superpowers/specs/2026-11-07-s2-native-graphics-design.md)), the owner's first priority: slices draw Mesh pixel shaders from a hand-written effect and generated surfaces, 249 of 303 materials, A1 unchanged at 87 of 90. Next: the 54 refused materials, then glTF materials and our own buffer layouts.
+- S2 native graphics ([spec](../superpowers/specs/2026-11-07-s2-native-graphics-design.md)), the owner's first priority, until all shaders and graphics are native: vertex, Mesh, scene and post shaders are native, 275 of 303 materials. Next: the refused materials, compute, then glTF materials and our own buffer layouts. After shaders, Enlighten's `.bin` data into readable formats.
 - The S2 renderer's open items (the S2d spec's "L2–L6" next steps): A1 and the first-choice frame recaptured with main's harness, the face program the slice lacks, the UI thread's p95, motion blur and Bokeh, Enlighten's shading in Rival Town, the tablet preset; then one engine release for the gaps it lists.
 - Ep201 playback on from the caves (the S2g spec's "Where it stands" / "Next"): the exe's drive after a swap, the caves' reference, the NavCam follow gap.
 - Re-prune the docs after S2.

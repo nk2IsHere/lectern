@@ -4,21 +4,29 @@ import 'dart:isolate';
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:telltale/telltale.dart';
 
-/// The hand-written Mesh effect with each material's generated surface,
-/// spliced into a translated pixel shader so it runs behind the same bindings
-/// (the S2 native graphics spec, N2).
+/// Hand-written effects spliced into translated pixel shaders so they run
+/// behind the same bindings (the S2 native graphics spec, N2 and N3): Mesh
+/// with each material's generated surface, and the files `effects.txt` names.
 ///
 /// The translated shader's declarations stay; only its body is replaced, so a
-/// slice can mix native and translated shaders, and a material the generator
-/// refuses keeps its translation.
+/// slice can mix native and translated shaders, and what has no file, or a
+/// material the generator refuses, keeps its translation.
 class NativeMesh {
-  NativeMesh._(this._effect, this._references);
+  NativeMesh._(
+    this._effect,
+    this._references,
+    this._common,
+    this._files,
+    this._meshVertex,
+  );
 
   /// Finds each material's reference shader in [packs].
   factory NativeMesh.load(List<FxPack> packs) {
-    final uri = Isolate.resolvePackageUriSync(
-      Uri.parse('package:mcsm_convert/effects/mesh.glsl'),
-    );
+    String read(String path) => File.fromUri(
+      Isolate.resolvePackageUriSync(
+        Uri.parse('package:mcsm_convert/effects/$path'),
+      )!,
+    ).readAsStringSync();
     final references = <String, (FxPack, FxProgramKey, int)>{};
     for (final pack in packs) {
       final found = <String, (FxPack, FxProgramKey, int)>{};
@@ -34,7 +42,18 @@ class NativeMesh {
       }
       references.addAll(found);
     }
-    return NativeMesh._(File.fromUri(uri!).readAsStringSync(), references);
+    final files = <String, String>{};
+    for (final line in read('effects.txt').split('\n')) {
+      final f = line.split('#').first.trim().split(RegExp(r'\s+'));
+      if (f.length == 2) files[f[0]] = read(f[1]);
+    }
+    return NativeMesh._(
+      read('mesh.glsl'),
+      references,
+      read('common.glsl'),
+      files,
+      read('mesh_vertex.glsl'),
+    );
   }
 
   /// The Mesh effect's id.
@@ -42,6 +61,16 @@ class NativeMesh {
 
   final String _effect;
   final Map<String, (FxPack, FxProgramKey, int)> _references;
+  final String _common, _meshVertex;
+
+  /// MCSM_S2_NATIVE_SKIP: effects and material CRCs to keep translated, for
+  /// finding which one a difference in the frames comes from.
+  final _skip = (Platform.environment['MCSM_S2_NATIVE_SKIP'] ?? '')
+      .split(',')
+      .toSet();
+
+  /// Effect name → its source.
+  final Map<String, String> _files;
   final _surfaces = <String, String?>{};
 
   /// Materials the generator refused.
@@ -79,18 +108,67 @@ class NativeMesh {
     );
   });
 
+  /// A translated vertex shader of [effect], native where it can be: Mesh as
+  /// `mesh_vertex.glsl` around the material's UVs, the rest printed whole.
+  String? vertex(
+    String translated,
+    int effect,
+    String name,
+    List<String> features,
+  ) {
+    if (_skip.contains(name) || _skip.contains('vertex')) return null;
+    if (effect == meshEffect) {
+      final uv = generateVertexUv(translated);
+      if (uv != null) {
+        final body = _meshVertex.replaceFirst('// SURFACE', uv);
+        return _splice(translated, '$_common\n$body', features);
+      }
+    }
+    final whole = generatePassShader(translated);
+    return whole == null
+        ? null
+        : _splice(translated, '$_common\n$whole', features);
+  }
+
+  /// [translated] with the file of [effect] in place of its body, or null
+  /// when it has none.
+  String? effectFragment(
+    String translated,
+    String effect,
+    List<String> features,
+  ) {
+    if (_skip.contains(effect)) return null;
+    final file = _files[effect];
+    if (file != null) return _splice(translated, '$_common\n$file', features);
+    // A scene pass is a material's alpha test around a fixed output, so its
+    // body comes from the material, as a surface does.
+    if (!effect.startsWith('Scene')) return null;
+    final pass = generatePassShader(translated);
+    return pass == null
+        ? null
+        : _splice(translated, '$_common\n$pass', features);
+  }
+
   /// [translated] with the effect in place of its body, or null when the
   /// material [crc] has no surface.
   String? fragment(String translated, String crc, List<String> features) {
+    if (_skip.contains(crc)) return null;
     final surface = _surface(crc);
     if (surface == null) return null;
-    final start = translated.indexOf('void shaderMain() {');
-    final end = translated.indexOf('void main() {');
-    if (start < 0 || end < start) return null;
     // A key can drop the position its material's other keys have, and the
     // effect needs it, for fog at the least.
     if (!translated.contains('// TEXCOORD6(')) return null;
-    final body = _effect.replaceFirst('// SURFACE', surface);
+    return _splice(
+      translated,
+      _effect.replaceFirst('// SURFACE', surface),
+      features,
+    );
+  }
+
+  String? _splice(String translated, String body, List<String> features) {
+    final start = translated.indexOf('void shaderMain() {');
+    final end = translated.indexOf('void main() {');
+    if (start < 0 || end < start) return null;
     return '${translated.substring(0, start)}'
         '${_defines(translated, features).join('\n')}\n'
         '$body\n${translated.substring(end)}';
@@ -107,9 +185,27 @@ class NativeMesh {
     ).allMatches(t)) {
       d.add('#define ${m[1]}_S ${m[2]}');
     }
-    for (final m in RegExp(r'in vec4 (psi\d+); // (\w+)\(').allMatches(t)) {
+    for (final m in RegExp(r'in \w+ ([pv]si\d+); // (\w+)\(').allMatches(t)) {
       d.add('#define IN_${m[2]} ${m[1]}');
     }
+    for (final m in RegExp(r'out vec\d vso(\d+); // (\w+)\(').allMatches(t)) {
+      d.add('#define V_${m[2]} o${m[1]}');
+    }
+    final position = RegExp(r'gl_Position = [^\n]*?\b(o\d+)\b').firstMatch(t);
+    if (position != null) d.add('#define V_POSITION ${position[1]}');
+    final clip = RegExp(
+      r'gl_ClipDistance\[0\] = [^\n]*?\b(o\d+)\.',
+    ).firstMatch(t);
+    if (clip != null) d.add('#define V_CLIP ${clip[1]}');
+    final instance = RegExp(
+      r'(v\d+) = uvec4\(uint\(gl_InstanceIndex',
+    ).firstMatch(t);
+    if (instance != null) d.add('#define IN_INSTANCE ${instance[1]}');
+    // A sheen's lobe power is a material parameter, read where a form has it.
+    final lobe = RegExp(
+      r'fma\(uintBitsToFloat\((cb\d+\.data\[\d+\]\.\w)\), uintBitsToFloat\(r\d+\.\w\), \(-uintBitsToFloat\(\1\)\)\)',
+    ).firstMatch(t);
+    if (lobe != null) d.add('#define LOBE_POWER uintBitsToFloat(${lobe[1]})');
     if (!t.contains('vec3(4.0, 4.0, 4.0)')) d.add('#define NO_CLAMP');
     if (t.contains('Sampler_HBAO')) d.add('#define HAS_HBAO');
     if (t.contains('gl_FrontFacing')) d.add('#define TWO_SIDED');

@@ -31,8 +31,11 @@ const shaderManifestFormat = 'mcsm.shaders/1';
 
 /// What [writeS2Shaders] wrote.
 class ShaderSliceSummary {
-  ShaderSliceSummary(this.programs, this.shaders, this.failed);
+  ShaderSliceSummary(this.programs, this.shaders, this.failed, this.refused);
   final int programs, shaders;
+
+  /// What stays translated, a to-do each: `<stage> <effect or material>`.
+  final Set<String> refused;
 
   /// Shader id → why it did not translate.
   final Map<String, String> failed;
@@ -109,6 +112,7 @@ ShaderSliceSummary writeS2Shaders({
   final failed = <String, String>{};
   // The exact form is for comparing with the oracle, shader for shader.
   final native = nativeMesh && !exact ? NativeMesh.load(packs) : null;
+  final refused = <String>{};
   // The key light's cascade shadow maps draw with depth clamp on, which the
   // engine lacks: their vertex shaders clamp depth themselves
   // (GlslTranslator.clampDepth).
@@ -119,7 +123,7 @@ ShaderSliceSummary writeS2Shaders({
         for (final pass in s.program.passes)
           if (pass.vertex >= 0) (s.pack, pass.vertex),
   };
-  String shader(int pack, int index, [FxProgramKey? mesh]) {
+  String shader(int pack, int index, [FxProgramKey? program]) {
     final id = '${names[pack]}_$index';
     if (shaders.containsKey(id)) return id;
     final p = packs[pack];
@@ -160,14 +164,28 @@ ShaderSliceSummary writeS2Shaders({
       );
       if (clamp) rec['depthClamp'] = true;
       final rel = 'glsl/$id.${g.inputType}';
-      final spliced = mesh == null
-          ? null
-          : native?.fragment(
-              g.source,
-              mesh.crcHex,
-              s2FeatureNames(mesh.staticFeatures, mesh.dynamicFeatures),
-            );
-      if (spliced != null) rec['native'] = true;
+      final features = program == null
+          ? const <String>[]
+          : s2FeatureNames(program.staticFeatures, program.dynamicFeatures);
+      final name = program == null ? '' : s2Effects[program.effect].name ?? '';
+      final String? spliced;
+      if (program == null || native == null) {
+        spliced = null;
+      } else if (p.shaders[index].stage == FxStage.vertex) {
+        spliced = native.vertex(g.source, program.effect, name, features);
+      } else if (program.effect == NativeMesh.meshEffect) {
+        spliced = native.fragment(g.source, program.crcHex, features);
+      } else {
+        spliced = native.effectFragment(g.source, name, features);
+      }
+      if (spliced != null) {
+        rec['native'] = true;
+      } else if (native != null && program != null) {
+        final what = program.effect == NativeMesh.meshEffect
+            ? 'material ${program.crcHex}'
+            : name;
+        refused.add('${p.shaders[index].stage.name} $what');
+      }
       _write(dir, 'shaders/$rel', utf8.encode(spliced ?? g.source));
       rec.addAll({
         'glsl': rel,
@@ -209,15 +227,10 @@ ShaderSliceSummary writeS2Shaders({
             {
               'state': pass.state,
               'stateMask': ?pass.stateMask,
-              if (pass.vertex >= 0) 'vertex': shader(s.pack, pass.vertex),
+              if (pass.vertex >= 0)
+                'vertex': shader(s.pack, pass.vertex, s.program.key),
               if (pass.pixel >= 0)
-                'pixel': shader(
-                  s.pack,
-                  pass.pixel,
-                  s.program.key.effect == NativeMesh.meshEffect
-                      ? s.program.key
-                      : null,
-                ),
+                'pixel': shader(s.pack, pass.pixel, s.program.key),
               if (pass.geometry >= 0) 'geometry': shader(s.pack, pass.geometry),
               if (pass.compute >= 0) 'compute': shader(s.pack, pass.compute),
             },
@@ -279,7 +292,12 @@ ShaderSliceSummary writeS2Shaders({
     },
   };
   _write(dir, 'shaders/programs.json', utf8.encode(jsonEncode(manifest)));
-  return ShaderSliceSummary(programs.length, shaders.length, failed);
+  _write(
+    dir,
+    'shaders/not_native.txt',
+    utf8.encode(refused.map((r) => '$r\n').join()),
+  );
+  return ShaderSliceSummary(programs.length, shaders.length, failed, refused);
 }
 
 int _shortIndex(String short) =>
