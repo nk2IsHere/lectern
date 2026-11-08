@@ -487,6 +487,17 @@ class SceneManager {
     return best;
   }
 
+  /// The live agent [name] of the scene [scene] (a chore that carries its
+  /// scene binds there, ChoreInst.scene); null [scene]: [findAgent].
+  GameAgent? findAgentIn(String name, String? scene) {
+    if (scene == null) return findAgent(name);
+    final s = scene.toLowerCase();
+    for (final a in _agents[lowerName(name)] ?? const <GameAgent>[]) {
+      if (a.scene.name.toLowerCase() == s) return a;
+    }
+    return null;
+  }
+
   /// S2's agent priority of a scene (SceneAddWithOptions,
   /// SceneSetAgentPriorities): the engine's name map holds, for each name,
   /// the agent of the scene with the highest, a tie keeping the agent that

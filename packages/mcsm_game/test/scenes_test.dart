@@ -519,4 +519,59 @@ void main() {
     );
     g.close();
   });
+  // BeaconTown is added while the treasure room is live, and both hold the
+  // sky's agents: BeaconTown's own sky idle must outlive the treasure room.
+  test("a scene's own chore survives its twin's scene closing", () {
+    final g = SliceFixture();
+    g.json('manifest.json', {
+      'season': 's2',
+      'scene': 'a.scene',
+      'scenes': [
+        {'name': 'a.scene', 'renderPriority': 0, 'kind': '3d'},
+        {'name': 'b.scene', 'renderPriority': 0, 'kind': '3d'},
+      ],
+      'agents': [
+        for (final sc in ['a.scene', 'b.scene']) ...[
+          {'name': sc, 'kind': 'scene', 'skeleton': null, 'scene': sc},
+          {'name': 'Twin', 'kind': 'other', 'skeleton': null, 'scene': sc},
+        ],
+      ],
+    });
+    g.chore(
+      'idle.chore',
+      chore(
+        'idle.chore',
+        1,
+        [
+          resource(
+            resName: '3333333333333333',
+            agentResource: true,
+            flags: 0x8,
+            values: [
+              kv('float', 'k', [sample(0, 2.0, 1)]),
+            ],
+          ),
+        ],
+        [
+          ('Twin', [0]),
+        ],
+      ),
+    );
+    for (final n in ['_engine.lua', '_system.lua']) {
+      File('${g.path}/scripts/$n')
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync('X = 1');
+    }
+    final s2 = GameSession(g.path);
+    s2.runMain('SceneOpen("a"); SceneAdd("b")');
+    s2.scenes.process(s2.dt);
+    s2.scenes.process(s2.dt);
+    final h = s2.runtime.playChore('idle.chore', loop: true, scene: 'b.scene');
+    s2.runMain('SceneRemove("a")');
+    s2.scenes.process(s2.dt);
+    expect(s2.scenes.active.map((s) => s.name), isNot(contains('a.scene')));
+    expect(h.controller.finished, isFalse);
+    expect(s2.runtime.engine.playing.map((i) => i.controller), [h.controller]);
+    g.close();
+  });
 }

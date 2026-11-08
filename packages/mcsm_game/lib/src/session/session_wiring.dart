@@ -129,11 +129,15 @@ extension _GameSessionWiring on GameSession {
     // Every root chore names its chore for ControllerGetChore, the engine's
     // own plays too.
     runtime.chorePlayed.add((file, inst) => choreOf[inst.controller] ??= file);
-    // The agents each chore (and nested chore) found when it was played.
+    // The agents each chore (and nested chore) found when it was played; an
+    // agent's own chore found its own scene's, so a preloaded scene's sky
+    // idle lives on when the scene it was loaded under closes and takes its
+    // same-named sky agents with it.
     runtime.chorePlayed.add((_, inst) {
       void visit(ChoreInst i) {
         _playedOn[i.controller] = [
-          for (final ai in i.agents) ?scenes.findAgent(ai.sceneAgent),
+          for (final ai in i.agents)
+            ?scenes.findAgentIn(ai.sceneAgent, i.scene),
         ];
         for (final ai in i.agents) {
           for (final rb in ai.bindings) {

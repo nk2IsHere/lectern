@@ -27,11 +27,11 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## In flight
 
-- Ep201 in the player: a new game draws from the menu's start through the recap and the treasure room into BeaconTown's free walk (captures `$MCSM_DATA/work/n2-ab/ep4`); S2's music plays; the picture letterboxes.
+- Ep201 in the player: a new game draws from the menu's start through the recap and the treasure room into BeaconTown's free walk; S2's music plays; the picture letterboxes. The recap matches the exe's frames (sky, clouds, camera, disclaimer card, subtitles with their box and typing, the fades), as does the treasure room's tutorial notification; BeaconTown keeps its day sky after the treasure room closes.
 
 ## Next (in order)
 
-- Ep201 playable in the player, scene by scene past BeaconTown: the disclaimer card (white where the exe is black), the notification's box and its key glyphs, then the caves, CaveWonders and on, fixing what a capture of each shows.
+- Ep201 playable in the player, scene by scene: BeaconTown's free walk, then the caves, CaveWonders and on, fixing what a capture of each shows against the exe's frames.
 - The translated programs `not_native.txt` lists: the particle effects' sampler sets, FX_PostColor's unchecked feature mixes (radial blur, levels, other tonemaps), HBAO's reconstructed normals.
 - S2g: the caves' fights against the exe's reference `cw3` ([spec](../superpowers/specs/2026-11-04-s2g-ep201-design.md) "Next"); the NavCam lag's trace.
 - After S2 plays: fewer shader variants (features that only change values become uniform branches), all assets editable (Enlighten's data included).
