@@ -1,0 +1,27 @@
+# The new game's first seconds as the exe draws them (the disclaimer card,
+# the recap's start): from the menus as newgame-branch.txt starts it, the
+# back buffer every EVERY frames from the recap script's start, COUNT of them, over FRAMES frames.
+#   OUT=<local dir> VMD=<new VM dir> SLOT=<new slot> EVERY=60 COUNT=8 FRAMES=500 harness.dart --season=2 run opening-frames.txt
+restart
+dt 0.033333335
+wait "H.imap_active('BootTitle') and not ControllerIsPlaying(H.upvalue('BootTitle_OnButtonStart', 'mTitleController'))" 600
+thread 'BootTitle_OnButtonStart()'
+wait "SubProject_GetCurrent() == 'Menu' and rawget(_G, 'Menu_Main_Episodes') ~= nil" 600
+waitframes 90 300
+lua 'GetPreferences()["Saved Game Bundle"] = "${SLOT}.bundle" return true'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+thread 'Menu_Main_Episodes()'
+waitframes 120 300
+thread 'CreateEventLogEvent("Save File Creator Button Executed", "label_startNow", true) Menu_CharacterSelect(false, false, false)'
+waitframes 60 200
+thread 'Menu_CharacterSelect_Complete(7)'
+waitframes 150 300
+thread 'Menu_Episodes_LogCommand("Start 1") Menu_Episodes_Start(1, true)'
+wait "rawget(_G, 'ScriptManagerGetCurrentScriptName') and ScriptManagerGetCurrentScriptName() == 'PreviouslyOnMC201.lua'" 900
+capture C:/mcsm/oracle/harness/${VMD}/f ${EVERY} ${COUNT}
+waitframes ${FRAMES} 3000
+capture-stop
+capture-flush
+pause
+events.log
+fetch C:/mcsm/oracle/harness/${VMD} ${OUT}/vm

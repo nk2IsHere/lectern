@@ -59,7 +59,11 @@ class FrameHistory {
 
   /// After the 3D scene rendered: a new frame from its image, described by
   /// [meta]; null when the frame repeats the last one (paced, held, paused).
-  void painted(Scene scene, HistoryMeta? meta) {
+  /// [source]: the frame's image when another renderer drew it (S2's back
+  /// buffer, UI included), else the scene's own; a flutter_gpu texture,
+  /// which the shim's type is on native builds (its stub only the analyzer
+  /// sees).
+  void painted(Scene scene, HistoryMeta? meta, {Object? source}) {
     if (_open case final open? when onFrameDone != null) {
       onFrameDone!(_seq++, _textures[open]!, _meta[open]!);
     }
@@ -68,7 +72,8 @@ class FrameHistory {
     if (frozen) _seq++;
     _open = null;
     if (!enabled || frozen || meta == null) return;
-    final src = scene.surface.lastSwapchainColorTexture(0);
+    final src =
+        source as gpu.Texture? ?? scene.surface.lastSwapchainColorTexture(0);
     if (src == null) return;
     final slot = _ring.push();
     final dst = _textures[slot] ??= gpu.gpuContext.createTexture(

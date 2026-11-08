@@ -1,0 +1,23 @@
+# The recap's sky agents in the exe at a moment of the recap: from the menus
+# as newgame-branch.txt starts it, FRAMES frames after the recap script's
+# start, their light and render keys as JSON.
+#   OUT=<local dir> VMD=<new VM dir> SLOT=<new slot> FRAMES=810 harness.dart --season=2 run sky-probe.txt
+restart
+dt 0.033333335
+wait "H.imap_active('BootTitle') and not ControllerIsPlaying(H.upvalue('BootTitle_OnButtonStart', 'mTitleController'))" 600
+thread 'BootTitle_OnButtonStart()'
+wait "SubProject_GetCurrent() == 'Menu' and rawget(_G, 'Menu_Main_Episodes') ~= nil" 600
+waitframes 90 300
+lua 'GetPreferences()["Saved Game Bundle"] = "${SLOT}.bundle" return true'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+thread 'Menu_Main_Episodes()'
+waitframes 120 300
+thread 'CreateEventLogEvent("Save File Creator Button Executed", "label_startNow", true) Menu_CharacterSelect(false, false, false)'
+waitframes 60 200
+thread 'Menu_CharacterSelect_Complete(7)'
+waitframes 150 300
+thread 'Menu_Episodes_LogCommand("Start 1") Menu_Episodes_Start(1, true)'
+wait "rawget(_G, 'ScriptManagerGetCurrentScriptName') and ScriptManagerGetCurrentScriptName() == 'PreviouslyOnMC201.lua'" 900
+waitframes ${FRAMES} 3000
+pause
+lua 'local function str(v) if type(v) == "table" then return string.format("(%s,%s,%s,%s)", tostring(v.r or v.x), tostring(v.g or v.y), tostring(v.b or v.z), tostring(v.a or v.w)) end return tostring(v) end local out = {} for _, n in ipairs({"light_SKY_amb", "light_SKY_Soluna", "light_SKY_horizonSpot", "obj_skydome", "obj_skydomeStars", "obj_skydomeCloudGroupA"}) do local a = AgentFindInScene(n, "adv_previouslyOnMC201.scene") if a then local r = {} for _, k in ipairs({"EnvLight - Color", "EnvLight - Intensity", "EnvLight - Intensity Dimmer", "EnvLight - Enabled", "EnvLight - Enabled Group", "EnvLight - Groups", "EnvLight - Type", "EnvLight - Mobility", "Render Diffuse Color", "Render Lighting Groups", "Runtime: Visible", "Render Global Alpha Multiply", "Render After Effects"}) do local v = AgentGetProperty(a, k) if v ~= nil then r[k] = str(v) end end out[n] = r end end return out' > ${OUT}/sky.json

@@ -105,6 +105,16 @@ FsceneComponentRegistry telltaleRegistry() {
   return registry;
 }
 
+/// The importer's warnings, but for our own `MCSM_*` extensions: the slice's
+/// loaders read those themselves (formats/port/slice.md), so they are no
+/// missing functionality.
+void _importWarning(Object warning) {
+  final m = '$warning';
+  if (m.contains('"MCSM_')) return;
+  // ignore: avoid_print
+  print('glTF import: $m');
+}
+
 /// A GLB on disk as a scene document in flutter_scene's native frame (the same
 /// emitter as its build hook), with texture keys made absolute. A GLB that
 /// isn't on disk is an empty document (named once through [onMissingGlb]):
@@ -115,7 +125,10 @@ SceneDocument glbDocument(String path) {
     return SceneDocument();
   }
   final bytes = _read(path, 'glb');
-  final doc = _rekeyed(importGlbToSceneDocument(bytes), bytes);
+  final doc = _rekeyed(
+    importGlbToSceneDocument(bytes, onWarning: _importWarning),
+    bytes,
+  );
   rebaseTextureKeys(doc, dirOf(path));
   return doc;
 }

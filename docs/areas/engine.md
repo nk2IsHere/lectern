@@ -73,4 +73,5 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 - Bounding frames in flight in the embedder would make the Dart frame limiter unnecessary.
 - A Metal binary archive for the remaining pipeline-state compiles at first use.
 - Neither Linux nor Windows has been played by hand.
+- On Metal (mcsm9), every start logs 15 Impeller validation errors, "Could not create render pipeline for FramebufferBlend Pipeline: … a color attachment whose pixel format is MTLPixelFormatInvalid": the framebuffer-fetch pipelines of the advanced blend modes are built before a colour format is known. Nothing the player draws uses those modes; for the next engine release.
 - S2's additions: a texture view tracks its own subresources' layout on Vulkan, which holds while views rest in shader-read between passes; storage buffers and indirect draws aren't recorded into draw lists; a 3D texture is no render target and gets no Vulkan mip generation; Metal has no sampler LOD bias; storage-image format support and the vertex attribute divisor are per device; first-instance draws (0012) assume a step rate of one.

@@ -60,6 +60,8 @@ extension _PlayerStack on _PlayerAppState {
                                 render: _renderFacts(s),
                               )
                             : null,
+                        // S2's renderer draws the whole frame itself.
+                        source: s.s2?.runner.presented,
                       );
                     },
                   ),

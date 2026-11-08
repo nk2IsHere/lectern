@@ -3,6 +3,7 @@
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
+import '../scenes/season.dart';
 import '../session/session.dart';
 
 /// A `*`/`?` file mask as a case-insensitive pattern.
@@ -237,10 +238,14 @@ void bindBootApi(LuaContext ctx) {
   // RenderSetAspectRatio(number): the screen's aspect (float32); a change
   // resets the device, whose screen then follows it. Episodes set 16:9, the
   // menus the window's (see formats/telltale/visual/post.md, "Render area").
+  // S2 letterboxes to it with no force call: its episodes call only this
+  // (EpisodeSystem.lua), and the exe draws 1280x720 in a 1280x800 window.
+  // [ORACLE2 A2 capture] [INF the rule]
   b('RenderSetAspectRatio', (L) {
     final v = L.toNumber(1) ?? 0;
     L.setTop(0);
     s.display.renderAspect = f32(v.toDouble());
+    if (s.season == GameSeason.s2) s.display.forceAspect = true;
     return 0;
   });
   // RenderForce_16_by_9_AspectRatio(bool): the argument is read and ignored:
