@@ -10,6 +10,7 @@ import 'frame_source.dart';
 import 'frame_targets.dart';
 import 'mesh_draws.dart';
 import 'mesh_order.dart';
+import 'mesh_skinning.dart';
 import 'post_draws.dart';
 import 'ui_text.dart';
 
@@ -86,8 +87,13 @@ void s2AddUiViews(S2Frame f, String target) {
     final u = s2ViewFrame(f, view);
     if (u == null) continue;
     s2BlendClassViews[u] = true;
+    // A view's skinned meshes (the notification's box, sized by its bones)
+    // skin ahead of its passes. [ORACLE2 ep201 new game: the treasure
+    // room's tutorial notification] [INF where the exe skins them]
+    s2MarkSkinning(u);
     _clustering(u, k);
     _draws(u, k, target);
+    s2FinishSkinning(u);
   }
 }
 
@@ -116,12 +122,19 @@ void _clustering(S2Frame u, int k) {
   );
 }
 
+/// A text's sub-index in the blended key: past every batch's (its index
+/// plus 2), its glyphs one more.
+const _textSub = 0x3fe;
+
 /// The view's mesh batches in its frustum and its texts, sorted as a render
 /// list: the agents last first, each agent's batches in order then its
 /// text's shadows and glyphs, by the blended key (`std::sort`). A Screen
 /// text sorts at depth 0, so after the view's meshes on its layer, its
-/// shadows (sub-index 0) before every glyph (1). [ORACLE2 first choice:
-/// the dialog's draw order] [INF the texts' key]
+/// shadows before every glyph; a WorldXYZ text at its anchor's depth sorts
+/// after the batches at that depth, its sub-indexes past theirs (the
+/// notification's text over its box). [ORACLE2 first choice: the dialog's
+/// draw order] [ORACLE2 ep201 new game: the tutorial notification] [INF
+/// the texts' key]
 void _draws(S2Frame u, int k, String target) {
   final planes = s2FrustumPlanes(
     Float32List.sublistView(u.camera, 0, 64).toList(),
@@ -144,12 +157,14 @@ void _draws(S2Frame u, int k, String target) {
     // The box at the shadows' key, ahead of them in the list: the exe draws
     // box, shadows, glyphs. [ORACLE2 ep201 recap, eids 3685–3699] [INF its
     // key]
-    if (t.box case final b?) list.add((s2BlendedKey(t.layer, t.depth, 0), b));
+    if (t.box case final b?) {
+      list.add((s2BlendedKey(t.layer, t.depth, _textSub), b));
+    }
     for (final s in t.shadows) {
-      list.add((s2BlendedKey(t.layer, t.depth, 0), s));
+      list.add((s2BlendedKey(t.layer, t.depth, _textSub), s));
     }
     for (final g in t.glyphs) {
-      list.add((s2BlendedKey(t.layer, t.depth, 1), g));
+      list.add((s2BlendedKey(t.layer, t.depth, _textSub + 1), g));
     }
   }
   // Agents in scene order, then the list's: last first.

@@ -19,6 +19,21 @@ import 'mesh_resources.dart';
 import 'mesh_skinning.dart';
 import 'slice_assets.dart';
 
+final _visible = s2SymbolConcat('0' * 16, 'Material - Visible');
+
+/// A material instance's key [k] (hex) as its draw reads it: the mesh
+/// agent's value under the material's runtime name for it, else the
+/// material's own chain (formats/s2/materials.md "Parameter values"). A
+/// batch whose `Material - Visible` is false does not draw: the
+/// notification's box shows one of its three icons so. [ORACLE2 ep201 new
+/// game: the treasure room's tutorial notification]
+Object? _materialKey(S2Material m, S2KeyValue chain, S2SceneAgent a, String k) {
+  if (m.runtime[k] case final rt?) {
+    if (a.keys(rt) case final v?) return v;
+  }
+  return chain(k);
+}
+
 /// One mesh batch an agent draws this frame, with what every pass's draw
 /// of it reads: its material and property chain, lightmap, world bounding
 /// sphere, blend mode and light group.
@@ -82,6 +97,13 @@ class S2MeshDraw {
     constantAlpha: _agent.constantAlpha,
     forceAlpha: _agent.forceAlpha,
   );
+
+  /// Skinned: a mesh with bones whose batch has usage bit 1. A batch
+  /// without it draws its own positions at the agent (the notification
+  /// box's icons, their bone weights all zero, sit at the agent's origin).
+  /// [ORACLE2 ep201 new game: the treasure room's tutorial notification]
+  late final bool skinned =
+      mesh.skinned && (batch.json['usage'] as int) & 1 != 0;
 
   /// Drawn without culling: `Material - Double Sided` or the batch's usage
   /// bit 4. [ORACLE2 ep201 Treasure Room Intro]
@@ -167,6 +189,7 @@ List<S2MeshDraw> _collect(S2Frame f, bool shadow) {
           f.context.warnings.add('$stem batch $i: no material');
           continue;
         }
+        if (_materialKey(m.$1, m.$2, a, _visible) == false) continue;
         out.add(
           S2MeshDraw._(
               a,
@@ -394,7 +417,7 @@ S2ProgramChoice? s2DrawProgram(
   // Without the HBAO passes nothing writes their target, so meshes ask for
   // no HBAO. [INF]
   final staticRequest = s2StaticRequest(
-    skinned: d.mesh.skinned,
+    skinned: d.skinned,
     lightmapped: d.lightmap != null,
     hbao: s2HbaoOn(f),
   );
@@ -563,7 +586,7 @@ S2DrawPlan? s2MeshDrawPlan(
   }
 
   // A skinned mesh draws from its CS_ApplySkinning output.
-  if (d.mesh.skinned && streams.isEmpty) {
+  if (d.skinned && streams.isEmpty) {
     if (f.index.shaders[pass.vertex!] case final vs?) {
       streams = s2SkinnedStreams(f, d, vs);
     }

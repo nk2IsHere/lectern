@@ -182,10 +182,34 @@ class S2SliceAssets {
         return null;
       }
 
-      return (S2Material.fromRecord(e), chain);
+      // The base materials' runtime names under the instance's own: the
+      // disclaimer card's ui_fill reads its colour through
+      // material_ui_base's name for it (black on the agent), where the
+      // instance lists only its textures (formats/s2/materials.md
+      // "Runtime properties"). [ORACLE2 ep201 new
+      // game, the disclaimer card: eid 4426's BufferMaterialBase]
+      final runtime = {
+        for (final p in parents) ..._baseRuntime(p),
+        ...(e['runtime'] as Map).cast<String, String>(),
+      };
+      return (S2Material.fromRecord({...e, 'runtime': runtime}), chain);
     }
     return null;
   });
+
+  /// The runtime names of the material data prop [file] inherits (its
+  /// `__T3MaterialData__`, found through its parents).
+  Map<String, String> _baseRuntime(String file) {
+    final data = _propValue(file, _key('__T3MaterialData__'));
+    if (data is! Map) return const {};
+    return {
+      for (final r
+          in (data['mRuntimeProperties'] as List? ?? const []).cast<Map>())
+        s2Hex64((r['mName'] as Map)[r'$sym'] as String): s2Hex64(
+          (r['mRuntimeName'] as Map)[r'$sym'] as String,
+        ),
+    };
+  }
 
   /// A material a mesh names but does not embed (a character's): its
   /// handle names the material prop (`<character>_<material>.prop`, which a
