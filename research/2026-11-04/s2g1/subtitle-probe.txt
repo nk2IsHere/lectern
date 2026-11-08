@@ -1,0 +1,24 @@
+# The subtitle agent and its UI camera in the exe at a moment of the recap
+# (areas/s2.md, the subtitles' place): from the menus as newgame-branch.txt
+# starts it, FRAMES frames after the recap script's start, the text agent's
+# position, offset, scale and width and its scene camera's place and FOV.
+#   OUT=<local dir> VMD=<new VM dir> SLOT=<new slot> FRAMES=480 harness.dart --season=2 run subtitle-probe.txt
+restart
+dt 0.033333335
+wait "H.imap_active('BootTitle') and not ControllerIsPlaying(H.upvalue('BootTitle_OnButtonStart', 'mTitleController'))" 600
+thread 'BootTitle_OnButtonStart()'
+wait "SubProject_GetCurrent() == 'Menu' and rawget(_G, 'Menu_Main_Episodes') ~= nil" 600
+waitframes 90 300
+lua 'GetPreferences()["Saved Game Bundle"] = "${SLOT}.bundle" return true'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+thread 'Menu_Main_Episodes()'
+waitframes 120 300
+thread 'CreateEventLogEvent("Save File Creator Button Executed", "label_startNow", true) Menu_CharacterSelect(false, false, false)'
+waitframes 60 200
+thread 'Menu_CharacterSelect_Complete(7)'
+waitframes 150 300
+thread 'Menu_Episodes_LogCommand("Start 1") Menu_Episodes_Start(1, true)'
+wait "rawget(_G, 'ScriptManagerGetCurrentScriptName') and ScriptManagerGetCurrentScriptName() == 'PreviouslyOnMC201.lua'" 900
+waitframes ${FRAMES} 3000
+pause
+lua 'local o = "" pcall(function() local t = AgentFind("ui_subtitle_text") local c = SceneGetCamera("ui_subtitle.scene") o = "pos=" .. tostring(AgentGetWorldPos(t)) .. " lpos=" .. tostring(AgentGetPos(t)) .. " off=" .. tostring(AgentGetProperty(t, "Text Offset")) .. " scale=" .. tostring(AgentGetProperty(t, "Text Scale")) .. " width=" .. tostring(AgentGetProperty(t, "Text Width")) .. " cam=" .. tostring(c and AgentGetName(c)) .. " campos=" .. tostring(c and AgentGetWorldPos(c)) .. " camfov=" .. tostring(c and CameraGetFOV(c)) .. " valign=" .. tostring(AgentGetProperty(t, "Text Alignment Vertical")) .. " ref=" .. tostring(AgentGetProperty(t, "Text Reference Screen Size")) .. " aspect=" .. tostring(AgentGetProperty(c, "Aspect Ratio")) end) return o' > ${OUT}/subtitle.txt

@@ -521,7 +521,7 @@ void bindRestApi(LuaContext ctx) {
 
   /// A property write as Lua's (key callbacks included).
   void navKey(GameAgent cam, String key, Object? luaValue) =>
-      o.properties?.set(ctx.agentPropsRef(cam.name), key, luaValue);
+      o.properties?.set(ctx.agentPropsRef(cam), key, luaValue);
 
   // CameraSettle(cam [, b = true]): arg 2 only when there are exactly two;
   // the NavCam's snap flag = b, and with b an update now. No NavCam:

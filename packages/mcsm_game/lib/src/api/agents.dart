@@ -52,9 +52,7 @@ void bindAgentApi(LuaContext ctx) {
   });
   b('AgentGetProperties', (L) {
     final a = ctx.toAgent(L.arg(1));
-    L.push(
-      a == null ? null : ctx.objects.handleTable(ctx.agentPropsRef(a.name)),
-    );
+    L.push(a == null ? null : ctx.objects.handleTable(ctx.agentPropsRef(a)));
     return 1;
   });
   b('AgentGetRuntimeProperties', (L) {
@@ -128,11 +126,7 @@ void bindAgentApi(LuaContext ctx) {
   b('AgentSetProperty', (L) {
     final a = ctx.toAgent(L.arg(1));
     if (a != null) {
-      ctx.objects.properties?.set(
-        ctx.agentPropsRef(a.name),
-        L.arg(2),
-        L.arg(3),
-      );
+      ctx.objects.properties?.set(ctx.agentPropsRef(a), L.arg(2), L.arg(3));
     }
     return 0;
   });
@@ -158,7 +152,7 @@ void bindAgentApi(LuaContext ctx) {
     final a = ctx.toAgent(L.arg(1));
     if (a != null) {
       ctx.objects.properties?.set(
-        ctx.agentPropsRef(a.name),
+        ctx.agentPropsRef(a),
         ctx.objects.symbols.push(_selectable),
         L.arg(2),
       );

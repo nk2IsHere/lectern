@@ -20,6 +20,7 @@ class Text2Params {
     required this.maxLines,
     required this.orientation,
     required this.background,
+    required this.backgroundColor,
     required this.minWidth,
     required this.minHeight,
     required this.extrudeX,
@@ -89,6 +90,8 @@ class Text2Params {
       maxLines: number('Text Max Lines To Display', 0).toInt(),
       orientation: enumOf('Text Orientation', 0),
       background: v('Text Background') == true,
+      backgroundColor: vec4('Text Background Color', Vector4(0, 0, 0, 1))
+        ..w *= number('Text Background Alpha Multiply', 1),
       minWidth: number('Text Min Width', 0) * 100,
       minHeight: number('Text Min Height', 0) * 100,
       // Clamped ≥ 0 by their setters.
@@ -115,6 +118,9 @@ class Text2Params {
   /// 0 Screen, 1 WorldZ, 2 WorldXYZ.
   final int orientation;
   final bool background;
+
+  /// Text Background Color, its alpha × Background Alpha Multiply.
+  final Vector4 backgroundColor;
   final double textScale, pixelsPerWorldUnit;
   final Vector3 nonProportional;
 
@@ -122,6 +128,7 @@ class Text2Params {
   TextLayout layout(
     String text,
     TextFont font, {
+    int page = 0,
     (double, double)? Function(String texture)? imageSize,
     bool s2 = false,
   }) => layoutText(
@@ -132,6 +139,7 @@ class Text2Params {
     hAlign: hAlign,
     vAlign: vAlign,
     maxLines: maxLines,
+    page: page,
     imageSize: imageSize,
     s2: s2,
   );

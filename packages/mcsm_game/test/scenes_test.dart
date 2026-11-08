@@ -469,4 +469,54 @@ void main() {
     expect(twins.every((a) => s2.scenes.isLive(a.data)), isTrue);
     g.close();
   });
+  // Two open scenes' same-named agents are written through their own
+  // handles, as the exe's are: each scene's CameraLens.lua sets its own
+  // camera's Field of View every frame [ORACLE2 ep201 new game].
+  test('Lua writes a twin through its own handle', () {
+    final g = SliceFixture();
+    g.json('manifest.json', {
+      'season': 's2',
+      'scene': 'a.scene',
+      'scenes': [
+        {'name': 'a.scene', 'renderPriority': 0, 'kind': '3d'},
+        {'name': 'b.scene', 'renderPriority': 0, 'kind': '3d'},
+      ],
+      'agents': [
+        for (final sc in ['a.scene', 'b.scene']) ...[
+          {'name': sc, 'kind': 'scene', 'skeleton': null, 'scene': sc},
+          {
+            'name': 'Twin',
+            'kind': 'other',
+            'skeleton': null,
+            'scene': sc,
+            'keys': {'k': 1.0},
+          },
+        ],
+      ],
+    });
+    for (final n in ['_engine.lua', '_system.lua']) {
+      File('${g.path}/scripts/$n')
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync('X = 1');
+    }
+    final s2 = GameSession(g.path);
+    s2.runMain('SceneOpen("a"); SceneAdd("b")');
+    s2.scenes.process(s2.dt);
+    s2.scenes.process(s2.dt);
+    s2.runMain('''
+      AgentSetProperty(AgentFindInScene("Twin", "a.scene"), "k", 54.5)
+      AgentFindInScene("Twin", "b.scene").mProps["k"] = 50
+    ''');
+    s2.flush();
+    final k = symbolOfLua('k');
+    expect(
+      [
+        for (final sc in s2.scenes.active)
+          for (final a in sc.agents)
+            if (a.name == 'Twin') s2.propsOf(a).get(k)?.value,
+      ],
+      [54.5, 50.0],
+    );
+    g.close();
+  });
 }

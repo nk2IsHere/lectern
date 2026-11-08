@@ -18,6 +18,7 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
     this.step = 1 / 30,
     this.uiScenes,
     this.textOf,
+    this.lineOf,
     this.cursorOf,
   });
   final Runtime runtime;
@@ -28,6 +29,9 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
 
   /// A Text2 agent's resolved string this frame (null: none sent).
   String? Function(String agent)? textOf;
+
+  /// A Text2 agent's linked line's playback fraction (null: no line).
+  double? Function(String agent)? lineOf;
 
   /// The cursor the frame draws (null: none, or hidden).
   S2Cursor? Function()? cursorOf;
@@ -47,7 +51,8 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
         ))
         ..cameraView = (() => cam)
         ..step = step
-        ..textOf = textOf,
+        ..textOf = textOf
+        ..lineOf = lineOf,
   ];
 
   /// Each UI scene's source, kept from frame to frame so its agent caches
@@ -241,6 +246,7 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
         keysVersion: version,
         bones: a.skeleton == null ? null : (palette) => _skin(a.name, palette),
         text: _isText(a) ? textOf?.call(a.name) : null,
+        textLine: _isText(a) ? lineOf?.call(a.name) : null,
       );
     }
   }

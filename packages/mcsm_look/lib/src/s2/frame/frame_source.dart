@@ -16,6 +16,7 @@ class S2SceneAgent {
     this.meshes = const [],
     this.bones,
     this.text,
+    this.textLine,
     this.keysVersion,
   });
   final String name;
@@ -49,6 +50,10 @@ class S2SceneAgent {
   /// A Text2 agent's string as the game resolved it this frame (its dialog
   /// text or `Text String`); null for an agent without text.
   final String? text;
+
+  /// The playback fraction of the subtitle line the text shows
+  /// (`textLineProgress`); null when no line is linked.
+  final double? textLine;
 }
 
 /// The camera the frame shows: its agent and keys, world placement, field

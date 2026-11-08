@@ -397,7 +397,7 @@ void bindDialogApi(LuaContext ctx) {
   b('GameLogicGet', (L) {
     L.setTop(0);
     final a = props.gameLogicAgent;
-    L.push(a == null ? null : ctx.objects.handleTable(ctx.agentPropsRef(a)));
+    L.push(a == null ? null : ctx.objects.handleTable(ctx.namedPropsRef(a)));
     return 1;
   });
   b('GameLogicSetAgent', (L) {

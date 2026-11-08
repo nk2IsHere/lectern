@@ -144,12 +144,19 @@ class LuaContext {
       objects.cache.tableOf(a) ??
       objects.cache.push(
         a,
-        fields: {'mProps': objects.handleTable(agentPropsRef(a.name))},
+        fields: {'mProps': objects.handleTable(agentPropsRef(a))},
       );
 
   /// The agent's props handle (`agent.mProps`; one per set, which
-  /// persists across scene closes).
-  HandleRef agentPropsRef(String name) => setRef(session.agentProps(name));
+  /// persists across scene closes): its own entry's, so two open scenes'
+  /// same-named agents keep their own keys, as the exe's agent handles do
+  /// (the recap's camera and the hidden treasure room's: each scene's
+  /// CameraLens.lua sets its own camera's Field of View every frame).
+  /// [ORACLE2 ep201 new game]
+  HandleRef agentPropsRef(GameAgent a) => setRef(session.propsOf(a));
+
+  /// The props handle of the agent [name] finds.
+  HandleRef namedPropsRef(String name) => setRef(session.agentProps(name));
 
   final _setRefs = Map<PropSet, HandleRef>.identity();
 

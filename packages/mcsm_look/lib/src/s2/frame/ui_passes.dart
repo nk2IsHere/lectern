@@ -141,6 +141,10 @@ void _draws(S2Frame u, int k, String target) {
     final t = s2UiTextDraws(u, a);
     if (t == null) continue;
     final list = byAgent[a.name] ??= [];
+    // The box at the shadows' key, ahead of them in the list: the exe draws
+    // box, shadows, glyphs. [ORACLE2 ep201 recap, eids 3685–3699] [INF its
+    // key]
+    if (t.box case final b?) list.add((s2BlendedKey(t.layer, t.depth, 0), b));
     for (final s in t.shadows) {
       list.add((s2BlendedKey(t.layer, t.depth, 0), s));
     }

@@ -36,6 +36,10 @@ class S2LookHost {
           final a? => view.resolveText(a),
           null => null,
         },
+        lineOf: (name) => switch (view.findAgent(name)) {
+          final a? => view.textLineOf(a),
+          null => null,
+        },
       );
 
   /// The S2 renderer for [slice] when it is an S2 slice with shaders.

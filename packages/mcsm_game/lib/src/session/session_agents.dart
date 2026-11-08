@@ -195,7 +195,8 @@ extension GameSessionAgents on GameSession {
   /// The key callbacks agent setup binds on [a]'s props, by [kind]: 0
   /// "Runtime: Visible" (SetVisible), 1 "Scene: Location Info",
   /// 2 "Eye Look-At Properties", 3 "Idle Agent Remap", 4 base layer [arg]
-  /// (of [Runtime.baseLayerKeys]), 5 "Scene Time Scale", 6 "Camera Push".
+  /// (of [Runtime.baseLayerKeys]), 5 "Scene Time Scale", 6 "Camera Push",
+  /// 7 "Scene Render Priority".
   /// Each carries its recipe (snapshots).
   EngineKeyCallback _agentKey(GameAgent a, int kind, [int arg = 0]) {
     final EngineKeyCallback fn = switch (kind) {
@@ -218,6 +219,7 @@ extension GameSessionAgents on GameSession {
         _syncBaseLayer(a, k, propsOf(a).get(symbolOfLua(k))?.value);
       },
       5 => (PropSet _, int _) => _applySceneTimeScale(a),
+      7 => (PropSet _, int _) => _applySceneRenderPriority(a),
       _ => (PropSet _, int _) => _cameraPush(a),
     };
     return snapFn(fn, 'game.agentKey', [this, a, kind, arg]);
@@ -232,6 +234,18 @@ extension GameSessionAgents on GameSession {
     if (propsOf(a).get(symbolOfLua('Scene Time Scale'))?.value
         case final num v) {
       a.scene.timeScale = f32(v.toDouble());
+    }
+  }
+
+  /// A scene agent's "Scene Render Priority" onto its scene's draw order:
+  /// the treasure room intro's dialog rule raises ui_subtitle's to 215,
+  /// over ui_overlay's 210, and the exe draws the recap's lines over its
+  /// fades to black. [LOCAL env_orderHallTreasureRoom_intro.dlog] [ORACLE2
+  /// ep201 recap]
+  void _applySceneRenderPriority(GameAgent a) {
+    if (propsOf(a).get(symbolOfLua('Scene Render Priority'))?.value
+        case final num v) {
+      a.scene.renderPriority = v.toInt();
     }
   }
 
@@ -443,6 +457,8 @@ extension GameSessionAgents on GameSession {
     if (a.nameLower == a.scene.nameLower) {
       _applySceneTimeScale(a);
       onKey(a, symbolOfLua('Scene Time Scale'), _agentKey(a, 5));
+      _applySceneRenderPriority(a);
+      onKey(a, symbolOfLua('Scene Render Priority'), _agentKey(a, 7));
     }
     if (a.isCamera) {
       _cameraPush(a);

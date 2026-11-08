@@ -28,11 +28,14 @@ import 'mesh_resources.dart';
 
 /// One text's draws, with what the UI view sorts them by.
 class S2UiTextDraws {
-  S2UiTextDraws(this.layer, this.depth, this.shadows, this.glyphs);
+  S2UiTextDraws(this.layer, this.depth, this.box, this.shadows, this.glyphs);
 
   /// `Text Render Layer` and the anchor's view depth.
   final int layer;
   final double depth;
+
+  /// The Text Background box, drawn before the shadows.
+  final S2DrawPlan? box;
   final List<S2DrawPlan> shadows, glyphs;
 }
 
@@ -72,11 +75,15 @@ const _textState = S2DrawState(
 );
 
 /// The draws of Text2 agent [a] in UI view [u], or null when it draws
-/// nothing (no text, no font, hidden, or fully transparent).
+/// nothing (no text and no background, no font, hidden, or fully
+/// transparent). A background draws without text: `ui_overlay`'s fades are
+/// an empty text's box, its colour's alpha keyed by ui_overlay_fadeIn and
+/// ui_overlay_fadeOut. [LOCAL ui_overlay_fadeOut.chore, ui_overlay_text.prop]
 S2UiTextDraws? s2UiTextDraws(S2Frame u, S2SceneAgent a) {
-  final text = a.text;
-  if (text == null || text.isEmpty || !a.visible) return null;
+  if (!a.visible) return null;
   final p = Text2Params.read(a.keys);
+  final text = a.text ?? '';
+  if (text.isEmpty && !p.background) return null;
   final fontFile = p.fontFile;
   if (fontFile == null) return null;
   final font = _font(u.builder.assets.dir, fontFile);
@@ -91,8 +98,25 @@ S2UiTextDraws? s2UiTextDraws(S2Frame u, S2SceneAgent a) {
   // text.md "Draw state").
   final alpha = p.style.color.w * s2Float(a.keys, 'Text Alpha Multiply', 1);
   if (!p.background && alpha < 1e-6) return null;
-  final layout = p.layout(decoded, font, s2: true);
-  if (layout.quads.isEmpty) return null;
+  // The playback: a subtitle shows as much of its page as its line has
+  // played (formats/telltale/visual/text.md "Playback"), as S1's do.
+  // [ORACLE2 ep201 recap: the exe's frames type the line out]
+  final line = a.textLine;
+  final playback = textPlayback(
+    s2Float(a.keys, 'Text Percent To Display', 1),
+    line,
+  );
+  var layout = p.layout(decoded, font, s2: true);
+  final page = textPage(layout.pageQuads, playback, linked: line != null);
+  if (page != layout.page) {
+    layout = p.layout(decoded, font, page: page, s2: true);
+  }
+  final limit = textQuadLimit(
+    layout,
+    playback,
+    s2Float(a.keys, 'Text Playback Speed', 5),
+  );
+  if (layout.quads.isEmpty && !p.background) return null;
   final camera = _placement(u, a, p);
   if (camera == null) return null;
   final (world, cam, depth) = camera;
@@ -110,14 +134,15 @@ S2UiTextDraws? s2UiTextDraws(S2Frame u, S2SceneAgent a) {
   };
   final shadows = <S2DrawPlan>[], glyphs = <S2DrawPlan>[];
   final pages = {for (final q in layout.quads) q.page}..remove(-1);
-  for (final page in pages.toList()..sort()) {
+  for (final pg in pages.toList()..sort()) {
     final quads = [
       for (final q in layout.quads)
-        if (q.page == page) q,
+        if (q.page == pg && q.index < limit) q,
     ];
+    if (quads.isEmpty) continue;
     final (bytes, shadowCount) = _vertices(quads);
     final glyphCount = quads.length - shadowCount;
-    final stem = '${_stem(fontFile)}_page$page';
+    final stem = '${_stem(fontFile)}_page$pg';
     final info = u.builder.assets.texture(stem);
     if (info == null) {
       u.context.warnings.add('${a.name}: no font page texture $stem');
@@ -134,7 +159,7 @@ S2UiTextDraws? s2UiTextDraws(S2Frame u, S2SceneAgent a) {
       if (count == 0) continue;
       final draw = _draw(
         u,
-        '${a.name} ${shadow ? 'shadows' : 'glyphs'} p$page',
+        '${a.name} ${shadow ? 'shadows' : 'glyphs'} p$pg',
         shadow ? 'SceneSimple_Texture_AlphaOnly' : 'SceneSimple_Texture',
         bytes,
         first,
@@ -150,13 +175,18 @@ S2UiTextDraws? s2UiTextDraws(S2Frame u, S2SceneAgent a) {
     s2Float(a.keys, 'Text Render Layer', 0).toInt(),
     // A Screen text sorts at the screen's depth. [INF]
     p.orientation == 0 ? 0 : depth,
+    p.background ? _box(u, a, p, layout, blocks) : null,
     shadows,
     glyphs,
   );
 }
 
 /// The text's world matrix (Matrix4 storage), the BufferCamera it draws
-/// through and its anchor's view depth: a Screen text's anchor projected
+/// through and its anchor's view depth: the anchor is the agent's place
+/// plus Text Offset and, for any vertical alignment, the snap to the
+/// middle, top or bottom of its Extents box (formats/telltale/visual/
+/// text.md "Placement"; the subtitle sits 0.8 above its agent [ORACLE2 ep201
+/// recap, cs_Enter_16 16.03 s: eid 3685 at y 84.81]); a Screen text's anchor projected
 /// into the reference screen (bottom left at the origin) with Text Scale ·
 /// Non-Proportional; a WorldXYZ text on its agent, over Pixels Per World
 /// Unit. Null when a Screen anchor is behind the camera.
@@ -167,6 +197,12 @@ S2UiTextDraws? s2UiTextDraws(S2Frame u, S2SceneAgent a) {
 ) {
   final w = a.world;
   final off = _vec3(a.keys('Text Offset'));
+  if (p.vAlign >= 1 && p.vAlign <= 3) {
+    final lo = _vec3(a.keys('Extents Min')), hi = _vec3(a.keys('Extents Max'));
+    off.y += (lo.y + hi.y) / 2;
+    if (p.vAlign == 1) off.y += (hi.y - lo.y) / 2;
+    if (p.vAlign == 3) off.y -= (hi.y - lo.y) / 2;
+  }
   final ax = off.x * w[0] + off.y * w[4] + off.z * w[8] + w[12];
   final ay = off.x * w[1] + off.y * w[5] + off.z * w[9] + w[13];
   final az = off.x * w[2] + off.y * w[6] + off.z * w[10] + w[14];
@@ -261,6 +297,79 @@ Uint8List _screenCamera(S2Frame u, double w, double h) {
 }
 
 const _identity = <double>[1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+
+/// Text Background's box (formats/telltale/visual/text.md "Background
+/// box"): the layout's chamfered rectangle as float2 positions, drawn with
+/// SceneSimple (no features) in Text Background Color through the text's
+/// object and camera, blended as the glyphs. [ORACLE2 ep201 recap,
+/// cs_Enter_16 16.03 s: eid 3685, the subtitle's box (0, 0, 0, 0.9)]
+S2DrawPlan? _box(
+  S2Frame u,
+  S2SceneAgent a,
+  Text2Params p,
+  TextLayout layout,
+  Map<String, Uint8List> blocks,
+) {
+  final prog = u.context.programOrNull('SceneSimple');
+  if (prog == null) return null;
+  final pass = prog.passes.first;
+  final box = textBackgroundBox(
+    layout,
+    minWidth: p.minWidth,
+    minHeight: p.minHeight,
+    extrudeX: p.extrudeX,
+    extrudeY: p.extrudeY,
+    hAlign: p.hAlign,
+    vAlign: p.vAlign,
+  );
+  final v = ByteData(box.vertices.length * 4);
+  for (final (i, x) in box.vertices.indexed) {
+    v.setFloat32(i * 4, x, Endian.little);
+  }
+  final idx = ByteData(box.indices.length * 2);
+  for (final (i, x) in box.indices.indexed) {
+    idx.setUint16(i * 2, x, Endian.little);
+  }
+  final c = p.backgroundColor;
+  final own = {
+    ...blocks,
+    'BufferSimple': buildS2BufferSimple(
+      S2SimpleParams(color: [c.x, c.y, c.z, c.w]),
+      u.index.members[11]!,
+    ).bytes,
+  };
+  S2Resources res(String id) {
+    final r = S2Resources();
+    for (final b in u.index.shaders[id]!.blocks) {
+      if (own[b.name] case final bytes?) r.blocks[b.name] = bytes;
+    }
+    return r;
+  }
+
+  return S2DrawPlan(
+    label: '${a.name} background',
+    vertex: pass.vertex!,
+    pixel: pass.pixel,
+    geometry: S2InlineGeometry(
+      v.buffer.asUint8List(),
+      8,
+      const {0: ('R32G32_FLOAT', 0)},
+      box.indices.length,
+      indices: idx.buffer.asUint8List(),
+    ),
+    state: _textState,
+    viewport: [
+      0,
+      0,
+      u.context.width.toDouble(),
+      u.context.height.toDouble(),
+      0,
+      1,
+    ],
+    vertexResources: res(pass.vertex!),
+    pixelResources: pass.pixel == null ? S2Resources() : res(pass.pixel!),
+  );
+}
 
 /// [quads]' vertices (corners TL, BL, BR, TR: position, UV, RGBA8 colour)
 /// and how many lead as shadows.
