@@ -24,6 +24,11 @@ extension _SliceTextures on SliceRun {
         // textures) instead of a generated chain.
         final stem = safeFileName(_stem(t));
         if (onlyLogic) {
+          // S2's description is its KTX2 file; S1's its sidecar.
+          if (info.version == 9) {
+            write('textures/$stem.ktx2', textureKtx2S2(info));
+            return ['textures/$stem.ktx2'];
+          }
           write(
             'textures/$stem.json',
             utf8.encode(jsonText(textureSidecar(info))),
@@ -31,11 +36,14 @@ extension _SliceTextures on SliceRun {
           return ['textures/$stem.json'];
         }
         final c = convertTexture(info, mips: true);
-        // The PNG, its mips and S2's further layers and raw texels
-        // (ConvertedTexture.files); the sidecar listed second, as always.
+        // The PNG, its mips and S2's further layers and KTX2 file
+        // (ConvertedTexture.files); S1's sidecar listed second, as always.
         final files = c.files(stem);
         for (final (rel, bytes) in files) {
           write('textures/$rel', bytes);
+        }
+        if (c.ktx2 != null) {
+          return [for (final (rel, _) in files) 'textures/$rel'];
         }
         write('textures/$stem.json', utf8.encode(jsonText(c.sidecar)));
         return [
@@ -69,8 +77,10 @@ extension _SliceTextures on SliceRun {
               write('textures/$rel', bytes);
               out.add('textures/$rel');
             }
-            write('textures/$page.json', utf8.encode(jsonText(t.sidecar)));
-            out.add('textures/$page.json');
+            if (t.ktx2 == null) {
+              write('textures/$page.json', utf8.encode(jsonText(t.sidecar)));
+              out.add('textures/$page.json');
+            }
           }
         }
         write('fonts/$stem.json', utf8.encode(jsonText(c.json)));

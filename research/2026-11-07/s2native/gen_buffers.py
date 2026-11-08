@@ -20,7 +20,7 @@ def instance(name):
 
 lines = ['// The frame\'s constant buffers. The slicer swaps a translated shader\'s raw',
          '// block for its block here, by name; the renderer fills them by member name.',
-         '// Matrices are four rows.', '']
+         "// A matrix's [i] is its i-th stored row of four floats.", '']
 for id, p in sorted(buffers.items()):
     name = p['name']
     if not members[id]:
@@ -29,7 +29,7 @@ for id, p in sorted(buffers.items()):
     for m in sorted(members[id], key=lambda m: m['offset']):
         ty, off, count = m['type'], m['offset'], m['count']
         if ty == 7:
-            glsl, width, align, count = 'vec4', 4, 4, (count or 1) * 4
+            glsl, width, align = 'mat4', 16, 4
         else:
             glsl, width, align = TYPES[ty]
         if count:

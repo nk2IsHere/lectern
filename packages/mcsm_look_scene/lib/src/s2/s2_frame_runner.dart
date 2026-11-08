@@ -19,7 +19,7 @@ part 's2_runner_resources.dart';
 
 /// The slice's empty pixel shader, for depth-only draws (Direct3D's draws
 /// without a pixel shader; tools/mcsm slice_shaders.dart).
-const s2NullPixel = 'mcsm_null';
+const s2NullPixel = 'mcsm/null.frag';
 
 /// Runs an [S2FramePlan] on the GPU: creates its targets, then each pass in
 /// order with the translated shaders bound as the exe binds its own

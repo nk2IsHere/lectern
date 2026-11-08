@@ -31,7 +31,7 @@ Its main product is a **slice**: one scene's or one whole episode's closure of c
 ### Converting
 
 - Textures become PNG (our own encoder, BC1/BC3 decoders); meshes become `.glb`, skinned when converted against their skeleton, and every GLB is validated before it is written.
-- S2 textures add `<stem>.layer<k>.png` for cube faces, array slices and volume slices, `<stem>.bin` for RGBA16F's exact texels, and the layout, swizzle and colour mode in the sidecar; S2 meshes (`MeshS2`, `convertMeshS2`, `convertRigS2`) name their UV sets `uv<set>` (set 5 is the lightmap UV) and keep shadow batches and material properties in extras ([spec](../superpowers/specs/2026-11-03-s2a-textures-meshes-design.md)).
+- S2 textures add `<stem>.layer<k>.png` for cube faces, array slices and volume slices, and `<stem>.ktx2` with the texels as stored and the sidecar's values (no `.json`); S2 meshes (`MeshS2`, `convertMeshS2`, `convertRigS2`) name their UV sets `uv<set>` (set 5 is the lightmap UV), keep shadow batches and material properties in extras, and get their stored buffers in the glb (`withMeshStreamsS2`) ([spec](../superpowers/specs/2026-11-03-s2a-textures-meshes-design.md)).
 - glTF deviations are recorded in mesh extras (`uvSets`, `repairedZeroNormals`, `repairedZeroTangents`); source slots with no glTF semantic travel as `_SLOT<n>`.
 - Animations become glTF clips per (animation, skeleton) with the traced bone rule in `BoneAdjust`: local T = R·(S·Ts), S = |localPos|, Q replaces the rest rotation; don't re-derive it ([animation](../formats/telltale/visual/animation.md) "Animation → bone transforms").
 - Clip layers are `<name>` (pose), `#additive`, `#root` and `#root+additive`.
@@ -68,7 +68,7 @@ Its main product is a **slice**: one scene's or one whole episode's closure of c
 - Each 3D scene with an `.enl` of its name in the boot gets `enlighten/<scene>/` (its Enlighten blobs and a typed-JSON manifest) and the slice the solvers' direction bases, found in the exe by their shape (`slice_enlighten.dart`, `mcsm_convert/lib/src/enlighten/`; [slice](../formats/port/slice.md) "Enlighten").
 - Textures write every file `ConvertedTexture.files` lists (layers, mips, raw texels); meshes and rigs branch on `T3MeshData` to `convertMeshS2` and `convertRigS2`, each material's glTF alpha mode coming from its `Material - Blend Mode` through the prop chain, mapped as S1's sets are; CSPK2 clips convert through `convertAnimationS1`; every `T3MaterialData` of a prop or mesh goes to `materials/<file>.json` as its typed mirror.
 
-- The shader stage takes every program of the slice's material CRCs at quality 0 and the frame's engine programs from the `t3fxpack` packs, translates each shader's DXBC to GLSL (`mcsm_convert/lib/src/shader/`) and records them in `shaders/programs.json`; the slice command then builds impellerc bundles per backend (`--shader-bundle`, `--jobs`; impellerc from `$IMPELLERC` or `$MCSM_FLUTTER`) ([slice](../formats/port/slice.md) "shaders/", [s2](s2.md) "The look").
+- The shader stage takes every program of the slice's material CRCs at quality 0 and the frame's engine programs from the `t3fxpack` packs, translates each shader's DXBC to GLSL (`mcsm_convert/lib/src/shader/`), puts native code in where it reaches, and writes each program's stages under `shaders/programs/`; the slice command then builds impellerc bundles per backend and shard (`--shader-bundle`, `--jobs`; impellerc from `$IMPELLERC` or `$MCSM_FLUTTER`) ([slice](../formats/port/slice.md) "shaders/", [s2](s2.md) "The look").
 
 ### Season handling
 

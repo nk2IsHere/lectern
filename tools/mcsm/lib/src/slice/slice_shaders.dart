@@ -1,7 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
+import 'package:crypto/crypto.dart';
 import 'package:mcsm_convert/mcsm_convert.dart';
+import 'package:mcsm_look/mcsm_look.dart'
+    show S2SliceMaterials, s2EffectFolder, s2ProgramSamplers;
 import 'package:telltale/telltale.dart';
 
 import 'shader_frame_s2.g.dart';
@@ -19,15 +23,12 @@ const s2ShaderPacks = [
 ];
 
 /// The id of the empty pixel shader a slice carries for depth-only draws.
-const s2NullPixelShader = 'mcsm_null';
+const s2NullPixelShader = 'mcsm/null.frag';
 
 const _nullPixel = '''#version 460 core
 // Stands in for Direct3D's absent pixel shader in depth-only draws.
 void main() {}
 ''';
-
-/// The format tag of `shaders/programs.json`.
-const shaderManifestFormat = 'mcsm.shaders/1';
 
 /// What [writeS2Shaders] wrote.
 class ShaderSliceSummary {
@@ -75,12 +76,11 @@ const _sceneShadowMap = 12, _meshShadowCascade = 1 << 14;
 String _hex(int v, [int digits = 16]) =>
     BigInt.from(v).toUnsigned(64).toRadixString(16).padLeft(digits, '0');
 
-/// Writes an S2 slice's `shaders/` (formats/port/slice.md "shaders"):
-/// `glsl/<pack>_<index>.<stage>` (the translation, input to the bundle
-/// build, which removes it) and `programs.json`
-/// (every program keyed as the exe keys it, every shader's bindings and
-/// interface, and the exe's effect, feature, parameter and member tables).
-/// The bundle is built after, from the GLSL (shader_bundle.dart).
+/// Writes an S2 slice's `shaders/` (formats/port/slice.md "shaders"): each
+/// program's stages under `programs/<effect>/`, named by its key, native where
+/// the effects and generated code reach and translated elsewhere, and the
+/// frame buffers' `buffers.glsl`. The bundle is built after, from those files
+/// (shader_bundle.dart), which a renderer then finds by name: no index.
 ShaderSliceSummary writeS2Shaders({
   required GameVfs vfs,
   required String dir,
@@ -111,7 +111,18 @@ ShaderSliceSummary writeS2Shaders({
   final shaders = <String, Map<String, Object?>>{};
   final failed = <String, String>{};
   // The exact form is for comparing with the oracle, shader for shader.
-  final native = nativeMesh && !exact ? NativeMesh.load(packs) : null;
+  final materials = S2SliceMaterials(dir);
+  final native = nativeMesh && !exact
+      ? NativeMesh.load(
+          packs,
+          slots: [
+            for (final f in materials.files())
+              for (final m in materials.of(f))
+                for (final slot in (m['slots'] as Map).values)
+                  (slot as Map).cast<String, Object?>(),
+          ],
+        )
+      : null;
   final refused = <String>{};
   // The key light's cascade shadow maps draw with depth clamp on, which the
   // engine lacks: their vertex shaders clamp depth themselves
@@ -141,18 +152,6 @@ ShaderSliceSummary writeS2Shaders({
       'vertexInputs': ?(blob.vertexInputs == null
           ? null
           : _hex(blob.vertexInputs!)),
-      'bindings': [
-        for (final b in blob.bindings)
-          {
-            'parameter': b.parameter,
-            'name': b.parameter < s2Parameters.length
-                ? s2Parameters[b.parameter].name
-                : null,
-            'size': b.size,
-            'slot': b.slot,
-            'sampler': ?b.samplerSlot,
-          },
-      ],
     };
     try {
       final clamp = clamped.contains((pack, index));
@@ -172,11 +171,22 @@ ShaderSliceSummary writeS2Shaders({
       if (program == null || native == null) {
         spliced = null;
       } else if (p.shaders[index].stage == FxStage.vertex) {
-        spliced = native.vertex(g.source, program.effect, name, features);
+        spliced = native.vertex(
+          g.source,
+          program.effect,
+          name,
+          program.crcHex,
+          features,
+        );
       } else if (program.effect == NativeMesh.meshEffect) {
         spliced = native.fragment(g.source, program.crcHex, features);
       } else {
-        spliced = native.effectFragment(g.source, name, features);
+        spliced = native.effectFragment(
+          g.source,
+          name,
+          program.crcHex,
+          features,
+        );
       }
       if (spliced != null) {
         rec['native'] = true;
@@ -187,17 +197,9 @@ ShaderSliceSummary writeS2Shaders({
         refused.add('${p.shaders[index].stage.name} $what');
       }
       _write(dir, 'shaders/$rel', utf8.encode(spliced ?? g.source));
-      rec.addAll({
-        'glsl': rel,
-        'uniformBytes': g.uniformBytes,
-        'blocks': [for (final b in g.blocks) b.toJson()],
-        'textures': [for (final t in g.textures) t.toJson()],
-        'samplers': [for (final s in g.samplers) s.toJson()],
-        if (g.vertexInputs.isNotEmpty)
-          'attributes': [for (final a in g.vertexInputs) a.toJson()],
-        if (g.storage.isNotEmpty) 'storage': g.storage,
-        'engineNeeds': g.engineNeeds.toList()..sort(),
-      });
+      // The record is only where the source is: the renderer reads the rest
+      // from the source the bundle step keeps.
+      rec['glsl'] = rel;
     } on DxbcError catch (e) {
       failed[id] = e.message;
       rec['error'] = e.message;
@@ -238,61 +240,101 @@ ShaderSliceSummary writeS2Shaders({
         ],
       },
   ];
+  // Each program's stages as files named by its key, which is how a renderer
+  // finds them: `programs/<effect>/<crc>.q<quality>.s<static>.d<dynamic>.p<pass>.<stage>`.
+  // Each program's stages as text, to write and to compare.
+  Map<String, String>? stagesOf(Map<String, Object?> p) {
+    final out = <String, String>{};
+    final passes = (p['passes'] as List).cast<Map<String, Object?>>();
+    for (var i = 0; i < passes.length; i++) {
+      for (final stage in const ['vertex', 'pixel', 'geometry', 'compute']) {
+        final id = passes[i][stage] as String?;
+        if (id == null) continue;
+        final rel = shaders[id]?['glsl'] as String?;
+        if (rel == null) return null;
+        out['p$i.${rel.split('.').last}'] = File(
+          '$dir/shaders/$rel',
+        ).readAsStringSync();
+      }
+    }
+    return out;
+  }
+
+  int bits(int v) => v == 0 ? 0 : (v & 1) + bits(v >> 1);
+  final kept = <String, List<(int, int, Map<String, String>)>>{};
+  final ordered = [...programs]
+    ..sort((a, b) {
+      int count(Map p) =>
+          bits(int.parse(p['static'] as String, radix: 16)) +
+          bits(int.parse(p['dynamic'] as String, radix: 16));
+      return count(a).compareTo(count(b));
+    });
+  for (final p in ordered) {
+    final effect = s2EffectFolder(p['effect'] as int);
+    final key = '${p['crc']}.q${p['quality']}.s${p['static']}.d${p['dynamic']}';
+    // A post program's sampler set is code now; one that differs is refused.
+    // Mesh's follow the material and go unread (s2ProgramSamplers).
+    final features = (p['features'] as List).cast<String>();
+    final samplers = s2ProgramSamplers(
+      p['effectName'] as String? ?? '',
+      features,
+    );
+    if (p['effect'] != NativeMesh.meshEffect &&
+        jsonEncode(samplers) != jsonEncode(p['samplers'] ?? const [])) {
+      refused.add('sampler set of $effect ${features.join(' ')}');
+    }
+    final stages = stagesOf(p);
+    if (stages == null) continue;
+    // A material program the renderer's fallback (s2ChooseProgram: the
+    // family member with the most of the asked bits and no others) would
+    // replace with the same code is left out; engine programs are looked
+    // up exactly, so all stay.
+    final s = int.parse(p['static'] as String, radix: 16);
+    final d = int.parse(p['dynamic'] as String, radix: 16);
+    final family = kept['$effect/${p['crc']}/${p['quality']}'] ??= [];
+    if (p['crc'] != '0000000000000000') {
+      var best = -1;
+      final top = <Map<String, String>>[];
+      for (final (ks, kd, text) in family) {
+        if (ks & ~s != 0 || kd & ~d != 0) continue;
+        final score = bits(ks & s) * 64 + bits(kd & d);
+        if (score > best) {
+          best = score;
+          top.clear();
+        }
+        if (score == best) top.add(text);
+      }
+      final same =
+          top.isNotEmpty &&
+          top.every((t) => jsonEncode(t) == jsonEncode(stages));
+      if (same) continue;
+    }
+    family.add((s, d, stages));
+    for (final MapEntry(key: name, value: text) in stages.entries) {
+      _write(
+        dir,
+        'shaders/programs/$effect/$key.$name',
+        utf8.encode(_bodyOnce(dir, effect, text)),
+      );
+    }
+  }
   // Direct3D draws depth-only passes (shadow maps, pre-Z) without a pixel
   // shader; the engine needs one, so the slice carries an empty one.
-  _write(dir, 'shaders/glsl/$s2NullPixelShader.frag', utf8.encode(_nullPixel));
-  shaders[s2NullPixelShader] = {
-    'stage': 'pixel',
-    'glsl': 'glsl/$s2NullPixelShader.frag',
-    'uniformBytes': 0,
-    'blocks': const [],
-    'textures': const [],
-    'samplers': const [],
-    'engineNeeds': const [],
-  };
-  final manifest = {
-    'format': shaderManifestFormat,
-    'packs': [for (final n in names) s2ShaderPacks[_shortIndex(n)]],
-    'materialCrcs': [for (final c in materialCrcs.toList()..sort()) _hex(c)],
-    'programs': programs,
-    'shaders': shaders,
-    'tables': {
-      'effects': [
-        for (final e in s2Effects)
-          {
-            'id': e.id,
-            'name': e.name,
-            'file': e.file,
-            'defines': e.defines,
-            'kind': e.kind,
-          },
-      ],
-      'features': [
-        for (final f in s2Features)
-          {'bit': f.bit, 'define': f.define, 'short': f.short},
-      ],
-      'parameters': [
-        for (final p in s2Parameters)
-          {
-            'id': p.id,
-            'name': p.name,
-            'class': p.parameterClass.name,
-            'size': p.size,
-          },
-      ],
-      'members': [
-        for (final m in s2Members)
-          {
-            'name': m.name,
-            'buffer': m.buffer,
-            'type': m.valueType,
-            'count': m.count,
-            'offset': m.offset,
-          },
-      ],
-    },
-  };
-  _write(dir, 'shaders/programs.json', utf8.encode(jsonEncode(manifest)));
+  _write(dir, 'shaders/programs/mcsm/null.frag', utf8.encode(_nullPixel));
+  final glsl = Directory('$dir/shaders/glsl');
+  if (glsl.existsSync()) glsl.deleteSync(recursive: true);
+  // The frame buffers' layout, which the renderer fills by member name.
+  _write(
+    dir,
+    'shaders/buffers.glsl',
+    utf8.encode(
+      File.fromUri(
+        Isolate.resolvePackageUriSync(
+          Uri.parse('package:mcsm_convert/effects/buffers.glsl'),
+        )!,
+      ).readAsStringSync(),
+    ),
+  );
   _write(
     dir,
     'shaders/not_native.txt',
@@ -301,8 +343,20 @@ ShaderSliceSummary writeS2Shaders({
   return ShaderSliceSummary(programs.length, shaders.length, failed, refused);
 }
 
-int _shortIndex(String short) =>
-    s2ShaderPacks.indexWhere((p) => _shortPack(p) == short);
+/// [text] with its native body (between [bodyBegin] and [bodyEnd]) kept once
+/// as `programs/<effect>/bodies/<hash>.glsl` and included from there, by its
+/// path from the program tree's root (the bundle's include directory).
+String _bodyOnce(String dir, String effect, String text) {
+  final a = text.indexOf(bodyBegin), b = text.indexOf(bodyEnd);
+  if (a < 0 || b < a) return text;
+  final body = text.substring(a + bodyBegin.length, b);
+  final name = sha1.convert(utf8.encode(body)).toString().substring(0, 16);
+  final rel = '$effect/bodies/$name.glsl';
+  final f = File('$dir/shaders/programs/$rel');
+  if (!f.existsSync()) _write(dir, 'shaders/programs/$rel', utf8.encode(body));
+  return '${text.substring(0, a)}#include "$rel"\n'
+      '${text.substring(b + bodyEnd.length)}';
+}
 
 void _write(String dir, String rel, List<int> bytes) => File('$dir/$rel')
   ..parent.createSync(recursive: true)

@@ -149,6 +149,81 @@ class S2Material {
   final int flags;
   final Map<int, S2MaterialSlot> slots;
 
+  /// A material from its record in a slice (s2MaterialRecord).
+  static S2Material fromRecord(Map<String, Object?> r) => S2Material._(
+    r['name'] as String,
+    (r['runtime'] as Map).cast<String, String>(),
+    r['flags'] as int,
+    {
+      for (final MapEntry(:key, :value)
+          in (r['slots'] as Map).cast<String, Map>().entries)
+        int.parse(key): _recordSlot(value.cast<String, Object?>()),
+    },
+  );
+
+  static S2MaterialSlot _recordSlot(Map<String, Object?> d) {
+    List<Map> list(String k) => (d[k] as List).cast<Map>();
+    final code = d['preShaderCode'] as String?;
+    final rows = (d['rows'] as List).cast<int>();
+    return S2MaterialSlot._(
+      [
+        for (final p in list('parameters'))
+          S2MaterialParameter(
+            p['key'] as String,
+            p['property'] as int,
+            p['value'] as int,
+            p['flags'] as int,
+            p['row'] as int,
+            p['input'] as int,
+          ),
+      ],
+      [
+        for (final t in list('textures'))
+          S2MaterialTexture(
+            t['key'] as String,
+            t['file'] as String?,
+            t['input'] as int,
+            t['property'] as int,
+            (t['types'] as List).cast<int>(),
+          ),
+      ],
+      [
+        for (final t in list('transforms'))
+          S2MaterialTransform(
+            t['prefix'] as String,
+            t['flags'] as int,
+            (t['rows'] as List)[0] as int,
+            (t['rows'] as List)[1] as int,
+            (t['inputs'] as List)[0] as int,
+            (t['inputs'] as List)[1] as int,
+          ),
+      ],
+      [
+        for (final p in list('preShaders'))
+          S2PreShader(
+            p['value'] as int,
+            p['flags'] as int,
+            p['at'] as int,
+            p['row'] as int,
+          ),
+      ],
+      [
+        for (final p in list('passes'))
+          S2MaterialPass(
+            p['pass'] as int,
+            p['blend'] as int,
+            p['crc'] as String,
+          ),
+      ],
+      code == null ? Uint8List(0) : base64Decode(code),
+      (d['channels'] as List).cast<int>(),
+      (d['shaderInputs'] as List).cast<int>(),
+      d['flags'] as int,
+      rows,
+      d['inputs'] as int,
+    );
+  }
+
   static S2Material fromJson(Map<String, Object?> m) {
     String sym(Object? v) => s2Hex64((v as Map)[r'$sym'] as String);
     final compiled = (m[r'$extra'] as Map)['compiled'] as List;
@@ -256,7 +331,13 @@ final _concat = <String, Map<String, String>>{};
 
 /// A material's parameter buffers and textures for one draw.
 class S2MaterialBuffers {
-  S2MaterialBuffers(this.base, this.main, this.inputs, this.textures);
+  S2MaterialBuffers(
+    this.base,
+    this.main,
+    this.inputs,
+    this.textures, {
+    this.time = 0,
+  });
 
   /// BufferMaterialBase and BufferMaterialMain, sized by the slot.
   final Float32List base, main;
@@ -268,8 +349,22 @@ class S2MaterialBuffers {
   /// default names it; null: the property holds no texture).
   final Map<int, String?> textures;
 
-  Uint8List get baseBytes => base.buffer.asUint8List();
-  Uint8List get mainBytes => main.buffer.asUint8List();
+  /// `Render Material Time` for this draw.
+  final double time;
+
+  /// What a shader binds: the rows, then from the next row the pre-shader
+  /// inputs and the time, which generated shaders compute their values from.
+  late final Uint8List baseBytes = _bound(base);
+  late final Uint8List mainBytes = _bound(main);
+
+  Uint8List _bound(Float32List rows) {
+    final first = (rows.length + 3) & ~3;
+    final out = Float32List(first + inputs.length + 1)
+      ..setAll(0, rows)
+      ..setAll(first, inputs);
+    out[first + inputs.length] = time;
+    return out.buffer.asUint8List();
+  }
 }
 
 /// What the mesh agent gives a material at draw time.
@@ -387,7 +482,13 @@ S2MaterialBuffers s2MaterialBuffers(
       _ => t.file,
     };
   }
-  return S2MaterialBuffers(buffers[0], buffers[1], inputs, textures);
+  return S2MaterialBuffers(
+    buffers[0],
+    buffers[1],
+    inputs,
+    textures,
+    time: draw.time,
+  );
 }
 
 const _zero = '0000000000000000';

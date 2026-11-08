@@ -374,7 +374,7 @@ class _SliceData {
   final _props = <String, Map<String, Object?>?>{};
 
   S2MeshStreams? streams(String stem) => _streams.putIfAbsent(stem, () {
-    final f = File('$dir/meshes/$stem.s2vtx');
+    final f = File('$dir/meshes/$stem.glb');
     return f.existsSync() ? S2MeshStreams.parse(f.readAsBytesSync()) : null;
   });
 
@@ -410,13 +410,9 @@ class _SliceData {
     int index,
   ) {
     final handle = s2Hex64(mesh.materialHandles[index]);
-    final mirror =
-        jsonDecode(File('$dir/materials/$stem.d3dmesh.json').readAsStringSync())
-            as Map;
-    for (final e in (mirror['materials'] as List).cast<Map>()) {
+    for (final e in S2SliceMaterials(dir).of('$stem.d3dmesh')) {
       if (s2Hex64(e['resource'] as String) != handle) continue;
-      final md = (e['material'] as Map)['material'] as Map<String, Object?>;
-      final name = s2Hex64((md['mMaterialName'] as Map)[r'$sym'] as String);
+      final name = e['name'] as String;
       final m = _embedded[name] ?? const {};
       final props = ((m['properties'] as Map?) ?? const {})
           .cast<String, Object?>();
@@ -437,7 +433,7 @@ class _SliceData {
         return null;
       }
 
-      return (S2Material.fromJson(md), chain);
+      return (S2Material.fromRecord(e), chain);
     }
     return null;
   }

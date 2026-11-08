@@ -1,0 +1,112 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+/// A slice texture's description: an S1 sidecar (`textures/<stem>.json`), or
+/// for S2 what its KTX2 file (`textures/<stem>.ktx2`) says, in the sidecar's
+/// keys: size, levels, layers, layout and stored format from the header, the
+/// rest from its `telltale.` key-value data. Only the file's head is read.
+Map<String, Object?>? sliceTextureInfo(String dir, String stem) {
+  final json = File('$dir/textures/$stem.json');
+  if (json.existsSync()) {
+    return (jsonDecode(json.readAsStringSync()) as Map).cast<String, Object?>();
+  }
+  final ktx = File('$dir/textures/$stem.ktx2');
+  if (!ktx.existsSync()) return null;
+  final r = ktx.openSync();
+  try {
+    final head = r.readSync(80);
+    final kvdEnd = _u32(head, 56) + _u32(head, 60);
+    r.setPositionSync(0);
+    return S2Ktx2._parse(r.readSync(kvdEnd)).info;
+  } finally {
+    r.closeSync();
+  }
+}
+
+int _u32(Uint8List b, int at) =>
+    ByteData.sublistView(b).getUint32(at, Endian.little);
+
+/// A KTX2 file as S2's textures are written (mcsm_convert's encodeKtx2).
+class S2Ktx2 {
+  S2Ktx2._(this._bytes, this.info);
+
+  /// The whole file of texture [stem], null when the slice lacks one.
+  static S2Ktx2? open(String dir, String stem) {
+    final f = File('$dir/textures/$stem.ktx2');
+    return f.existsSync() ? _parse(f.readAsBytesSync()) : null;
+  }
+
+  static const _formats = {
+    37: 'rgba8',
+    43: 'rgba8',
+    44: 'argb8',
+    50: 'argb8',
+    9: 'l8',
+    16: 'rg8',
+    1000470001: 'a8',
+    97: 'rgba16f',
+    98: 'unknown32',
+    133: 'dxt1',
+    134: 'dxt1',
+    137: 'dxt5',
+    138: 'dxt5',
+  };
+
+  static S2Ktx2 _parse(Uint8List b) {
+    final d = ByteData.sublistView(b);
+    int u32(int at) => d.getUint32(at, Endian.little);
+    final vk = u32(12), width = u32(20), height = u32(24);
+    final depth = u32(28), layers = u32(32), faces = u32(36);
+    final levels = u32(40);
+    final values = <String, Object?>{};
+    final kvdAt = u32(56), kvdEnd = kvdAt + u32(60);
+    for (var at = kvdAt; at + 4 <= kvdEnd;) {
+      final n = u32(at);
+      final pair = Uint8List.sublistView(b, at + 4, at + 4 + n);
+      final split = pair.indexOf(0);
+      final key = utf8.decode(pair.sublist(0, split));
+      if (key.startsWith('telltale.')) {
+        final text = utf8.decode(pair.sublist(split + 1, n - 1));
+        values[key.substring('telltale.'.length)] = jsonDecode(text);
+      }
+      at += 4 + ((n + 3) & ~3);
+    }
+    final slices = (layers == 0 ? 1 : layers) * faces;
+    return S2Ktx2._(b, {
+      ...values,
+      'width': width,
+      'height': height,
+      'mipCount': levels,
+      'layout': faces == 6
+          ? 'cube'
+          : layers > 0
+          ? '2dArray'
+          : depth > 0
+          ? '3d'
+          : '2d',
+      'depth': 1,
+      'arraySize': layers == 0 ? 1 : layers,
+      'layers': slices,
+      'rawFormat': _formats[vk] ?? (throw FormatException('KTX2 format $vk')),
+    });
+  }
+
+  final Uint8List _bytes;
+
+  /// The texture's description, in the sidecar's keys (sliceTextureInfo).
+  final Map<String, Object?> info;
+
+  int get _levels => info['mipCount'] as int;
+  int get _slices => info['layers'] as int;
+
+  /// Level [level]'s image of layer, face or slice [slice], as stored.
+  Uint8List image(int level, int slice) {
+    if (level >= _levels) throw RangeError.range(level, 0, _levels - 1);
+    final d = ByteData.sublistView(_bytes);
+    final e = 80 + 24 * level;
+    final at = d.getUint64(e, Endian.little);
+    final n = d.getUint64(e + 8, Endian.little) ~/ _slices;
+    return Uint8List.sublistView(_bytes, at + n * slice, at + n * (slice + 1));
+  }
+}

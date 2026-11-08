@@ -1,6 +1,6 @@
 # S2 native graphics
 
-Status: N0 measured; every shader a treasure room slice uses is native behind the translated declarations, all 303 materials generate; glTF materials and own layouts are next.
+Status: no custom format defines a treasure room slice's graphics: meshes and materials in glTF, textures in KTX2 and PNG, shaders as GLSL with the engine's bundles, no index; particles stay ours, Enlighten waits. Speed work and the frames' oracle check (A1) come next.
 Decision: [graphics in native, editable formats](../../memory/decisions.md); goal: [one set of shaders for both seasons](../../memory/goals.md).
 Research: [`research/2026-11-07/s2native/`](../../../research/2026-11-07/s2native/README.md), results in `$MCSM_DATA/evidence/s2native/`.
 
@@ -157,6 +157,16 @@ Treasure room, the 90 A1 frames, same player, translated slice against native sl
 - `lib/effects/compute/` holds the treasure room's compute by hand: skinning, depth reduction, light depth parameters, light clustering, cascades, caster culling, moment blurs and line generation. A third column in `effects.txt` gives a file's defines per effect. They have no differential test of their own; the frame comparison above is their check.
 - Effects no slice reaches yet stay translated when one does, and show up as `not native yet`: CS_ShadowCascades_Manual, CS_BokehSprites, particles and others.
 
+## Programs by effect, as done
+
+Measured over the treasure room's 7,890 programs (58 effects): 49 effects have one draw state and one sampler set; the rest two. Draw states were already code (`s2MeshDrawState`); post sampler sets became `s2ProgramSamplers`, Mesh's follow the material and go unread.
+
+- The slice keeps the GLSL it compiled, a file per program stage named by the program's key, under its effect and bundle shard (formats/port/slice.md "shaders/"). Native bodies are kept once and included.
+- The renderer reads a shader's interface from its declarations (`s2ShaderRecordFromSource`): checked against every record of a slice before the records went, all 3,465 agreed.
+- Native vertex inputs are named by register and semantic; a block the compiler drops becomes a plain struct in the kept file.
+- A program the renderer's fallback would draw with the same code is left out: 15,600 entries became 8,265, Metal 34 MB and Vulkan 55 MB, against 22 and 36 with an index; the kept GLSL is 63 MB.
+- Frames stayed within 1 level of 255 at every step.
+
 ## Phases
 
 | Phase | Work | Proof |
@@ -172,12 +182,16 @@ The renderer's open bugs (scenes that draw nothing, letterbox, the notification'
 
 ## From here to no exe tables
 
+The goal (owner, 2026-11-07): no custom formats define S2's graphics. Particles have no standard form, so they stay ours, as readable values; light probes and Enlighten's data wait for the all-assets-editable goal.
+
 N1 and N3 left native code behind the translated declarations. What is left, in order, each step landing with frames unchanged against the step before:
 
 1. Own declarations. Done for the frame's buffers: `lib/effects/buffers.glsl` declares each as a plain uniform block with named fields; the exe's layouts are std140 already, and binding is by block name, so the bytes don't change. Effects read `Camera.field` instead of rows, generated code's rows are named as it is spliced (`EffectBuffers`), and frames stayed within 1 level of 255. Bundles grew with the names, Metal 13 MB → 21 MB and Vulkan 25 MB → 34 MB; left for the size work. Still the translated shader's: varyings, textures, outputs and the material buffers.
 2. Records from the effects. A shader's record (blocks, textures, samplers, attributes) comes from what the composed shader declares, so a native shader needs no translation at all at slice time beyond the generated surface.
-3. glTF materials (N2). The mirror gives way to glTF materials and `MCSM_telltale_material`, with parameters named by role and pre-shaders as expressions; surfaces read those names, not `MATERIAL_MAIN` rows.
-4. Programs by effect (N4). A draw picks an effect, its flags and a material's surface, not an exe program key; the exe's tables and the translated bundles move to the oracle's side.
+3. glTF materials (N2). Over the treasure room's 1,368 materials, a CRC fixes almost everything a compiled material holds: 80 of 81 CRCs have one parameter layout, and of 166 CRC-and-slot groups only 38 vary in their textures and 21 in their shader inputs. So a material splits in two: one template per distinct compiled body (parameters, transforms, pre-shaders, passes), shared in `materials/templates.json`, and a small glTF material in its mesh's file holding what differs, under `MCSM_telltale_material`. Done, with frames bit-identical; the slice's material files went from 33 MB to 2.3 MB. That file is a stage, not the end: no custom data stays around graphics (owner, 2026-11-07). Its contents leave for standard homes: parameter layouts into each surface's GLSL as a named block, pre-shaders into GLSL or the material's values, UV transforms into `KHR_texture_transform`, textures and alpha into glTF's own fields, passes into what the effect declares. Then `templates.json` goes, and what is left in the extension is only values no standard has a field for.
+4. Meshes in glTF only. Done: the stored buffers sit in the `.glb` under a mesh no node uses, the stored position as glTF's `POSITION` (the scene importer wants one), the rest as `_S2_` attributes; frames within 1 level. Was: `.s2vtx` folds into the mesh's `.glb`: its stored buffers go in the binary chunk as they are, with accessors over them (`KHR_mesh_quantization` covers the 11 stored formats the treasure room uses), batches as primitives and the decoded copy gone, so a mesh stops being stored twice. Every glb the player loads also goes through the scene importer, which must take the packed accessors. Open: what the fourth lane of a stored normal or tangent holds, and where the 183 meshes with no `.glb` of their own go, 175 of them with skinned names.
+5. Textures in a standard container. Done: 750 KTX2 files in the treasure room, `sliceTextureInfo` reading either form; frames within 1 level. Was: A slice's `textures/<stem>.json` (the exe's texture header) and `<stem>.bin` (exact texels a PNG can't hold: block-compressed formats, arrays, cubes) become KTX2, which holds those formats, mips, arrays and cubes; filter and wrap go to glTF samplers, and the few Telltale values with no field (HDR lightmap scale, toon gradient cutoff) to KTX2 key-values.
+6. Programs by effect (N4). Decided (owner, 2026-11-07): no index file at all; the slice ships the GLSL it compiled and the engine's bundles, a shader's bindings come from its GLSL, and what a program adds (its stages, draw states, sampler states) becomes code in the renderer. The record a shader carries today (`shaders/programs.json`: program keys, blocks, textures, samplers, vertex inputs; `build.json`: shard and entry) is custom data; its end is none. A native shader declares its whole interface in GLSL: frame blocks from `buffers.glsl`, material parameters as a named block from its surface, textures by role, vertex inputs by semantic, so names carry what the record says. The slicer compiles each (effect, surface, flags) the draws can ask for under an entry name made of those three, and the renderer derives that name from a draw and binds by the engine's reflection. The exe's rules for which features a draw asks for stay as traced code; its per-program sampler table becomes code too, or follows from the texture's values. The translated programs leave for an oracle-only slice mode. With this the template file's last users (passes, parameter rows, texture slots) move to the surface's GLSL and the material's glTF, and it goes.
 
 ## Open questions
 

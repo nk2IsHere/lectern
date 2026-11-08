@@ -6,6 +6,8 @@ import 'dart:typed_data';
 import '../constant_block.dart';
 import '../material_s2.dart';
 import '../mesh_streams.dart';
+import '../slice_materials.dart';
+import '../texture_file.dart';
 
 /// A batch's bounding sphere in its mesh's space: T3MeshBatch's stored
 /// mBoundingSphere, which the exe culls a batch by; for slices whose mesh
@@ -31,10 +33,17 @@ class S2SliceAssets {
   final _materials = <String, (S2Material, S2KeyValue)?>{};
   final _textures = <String, S2TextureInfo?>{};
 
-  /// `meshes/<stem>.s2vtx`, null when the slice lacks it.
+  /// Mesh [stem]'s stored streams (`meshes/<stem>.glb`), null when the slice
+  /// lacks them: a slice cut before glbs carried them has a mesh's look but
+  /// not its stored buffers, which its logic doesn't need.
   S2MeshStreams? streams(String stem) => _streams.putIfAbsent(stem, () {
-    final f = File('$dir/meshes/$stem.s2vtx');
-    return f.existsSync() ? S2MeshStreams.parse(f.readAsBytesSync()) : null;
+    final f = File('$dir/meshes/$stem.glb');
+    if (!f.existsSync()) return null;
+    try {
+      return S2MeshStreams.parse(f.readAsBytesSync());
+    } on FormatException {
+      return null;
+    }
   });
 
   /// Each batch's bounding sphere, in [S2MeshStreams.batches] order.
@@ -123,11 +132,10 @@ class S2SliceAssets {
     );
   }
 
-  /// The texture [stem]'s sampler state and type (`textures/<stem>.json`).
+  /// The texture [stem]'s sampler state and type (sliceTextureInfo).
   S2TextureInfo? texture(String stem) => _textures.putIfAbsent(stem, () {
-    final f = File('$dir/textures/$stem.json');
-    if (!f.existsSync()) return null;
-    final j = jsonDecode(f.readAsStringSync()) as Map;
+    final j = sliceTextureInfo(dir, stem);
+    if (j == null) return null;
     return (
       samplerState: (j['samplerState'] as int?) ?? 0x11,
       type: (j['type'] as int?) ?? 0,
@@ -149,17 +157,15 @@ class S2SliceAssets {
     // front of its sign (`0-29ee…`).
     final raw = mesh.materialHandles[index];
     final handle = s2Hex64(raw.substring(math.max(0, raw.indexOf('-'))));
-    final f = File('$dir/materials/$stem.d3dmesh.json');
-    if (!f.existsSync()) return _propMaterial(handle);
-    final mirror = jsonDecode(f.readAsStringSync()) as Map;
-    for (final e in (mirror['materials'] as List).cast<Map>()) {
+    final own = _sliceMaterials.of('$stem.d3dmesh');
+    if (own.isEmpty) return _propMaterial(handle);
+    for (final e in own) {
       if (s2Hex64(e['resource'] as String) != handle) continue;
-      final md = (e['material'] as Map)['material'] as Map<String, Object?>;
-      final name = s2Hex64((md['mMaterialName'] as Map)[r'$sym'] as String);
+      final name = e['name'] as String;
       final m = _embedded[name] ?? const {};
       final props = ((m['properties'] as Map?) ?? const {})
           .cast<String, Object?>();
-      final own = <String, Object?>{
+      final values = <String, Object?>{
         for (final MapEntry(:key, :value) in props.entries)
           _key(key): (value as Map)['value'],
       };
@@ -168,7 +174,7 @@ class S2SliceAssets {
       ];
       Object? chain(String key) {
         final k = _key(key);
-        if (own.containsKey(k)) return own[k];
+        if (values.containsKey(k)) return values[k];
         for (final p in parents) {
           final v = _propValue(p, k);
           if (v != null) return v;
@@ -176,7 +182,7 @@ class S2SliceAssets {
         return null;
       }
 
-      return (S2Material.fromJson(md), chain);
+      return (S2Material.fromRecord(e), chain);
     }
     return null;
   });
@@ -191,34 +197,22 @@ class S2SliceAssets {
     for (final (prop, material) in _materialProps) {
       if (s2SymbolConcat('0' * 16, prop) != handle) continue;
       return (
-        S2Material.fromJson(material),
+        S2Material.fromRecord(material),
         (String key) => _propValue(prop, _key(key)),
       );
     }
     return null;
   }
 
-  /// Every material prop's compiled material (`materials/<prop>.json`).
-  late final List<(String, Map<String, Object?>)> _materialProps = () {
-    final out = <(String, Map<String, Object?>)>[];
-    final d = Directory('$dir/materials');
-    if (!d.existsSync()) return out;
-    for (final f in d.listSync().whereType<File>()) {
-      final name = f.uri.pathSegments.last;
-      if (!name.endsWith('.prop.json')) continue;
-      final j = jsonDecode(f.readAsStringSync()) as Map;
-      var list = j['materials'];
-      if (list is String) list = jsonDecode(list);
-      for (final e in (list as List).cast<Map>()) {
-        if (e['key'] != '__T3MaterialData__') continue;
-        out.add((
-          name.substring(0, name.length - '.json'.length),
-          (e['material'] as Map)['material'] as Map<String, Object?>,
-        ));
-      }
-    }
-    return out;
-  }();
+  /// Every material prop's compiled material.
+  late final List<(String, Map<String, Object?>)> _materialProps = [
+    for (final name in _sliceMaterials.files())
+      if (name.endsWith('.prop'))
+        for (final e in _sliceMaterials.of(name))
+          if (e['key'] == '__T3MaterialData__') (name, e),
+  ];
+
+  late final _sliceMaterials = S2SliceMaterials(dir);
 
   /// Embedded material props (own keys, parents) by mMaterialName, from
   /// the mesh and rig GLBs (skinned meshes' materials live in the rigs).

@@ -3,6 +3,20 @@ import 'dart:typed_data';
 
 /// Minimal glTF 2.0 builder with one binary buffer, written as GLB.
 class GltfBuilder {
+  GltfBuilder();
+
+  /// Continues [glb]: its JSON and binary chunk, to add to.
+  GltfBuilder.fromGlb(Uint8List glb) {
+    final read = readGlb(glb);
+    json
+      ..clear()
+      ..addAll(read.json);
+    for (final k in const ['buffers', 'bufferViews', 'accessors']) {
+      json[k] ??= <Object?>[];
+    }
+    _bin.add(read.bin);
+  }
+
   final _bin = BytesBuilder();
   final Map<String, Object?> json = {
     'asset': {'version': '2.0', 'generator': 'mcsm_convert'},
@@ -10,6 +24,18 @@ class GltfBuilder {
     'bufferViews': <Object?>[],
     'accessors': <Object?>[],
   };
+
+  /// A buffer view over [bytes] as given; [stride] for interleaved vertices.
+  int addView(Uint8List bytes, {int? target, int? stride}) {
+    final v = _view(bytes, target: target);
+    if (stride != null) {
+      (_list('bufferViews')[v] as Map)['byteStride'] = stride;
+    }
+    return v;
+  }
+
+  /// An accessor as given, over a view from [addView].
+  int addAccessor(Map<String, Object?> a) => _accessor(a);
 
   List<Object?> _list(String k) => (json[k] ??= <Object?>[]) as List<Object?>;
 

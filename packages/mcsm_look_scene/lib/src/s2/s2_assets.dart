@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -11,8 +10,8 @@ import 's2_gpu_state.dart';
 /// shaders from the per-backend bundles
 /// (`shaders/bundle/<backend>/<k>.shaderbundle.gz`, formats/port/slice.md
 /// "shaders/"), the textures as
-/// stored (`textures/<stem>.bin`) and the meshes' shipped streams
-/// (`meshes/<stem>.s2vtx`).
+/// stored (`textures/<stem>.ktx2`) and the meshes' shipped streams
+/// (`meshes/<stem>.glb`).
 class S2Assets {
   S2Assets(this.slice, this.index, {String? backend})
     : backend =
@@ -24,13 +23,13 @@ class S2Assets {
   /// The bundle directory this player reads (`metal` or `vulkan`).
   final String backend;
 
-  final _shards = <int, gpu.ShaderLibrary>{};
+  final _shards = <String, gpu.ShaderLibrary>{};
   final _textures = <String, gpu.Texture>{};
   final _meshes = <String, S2GpuMesh>{};
 
-  /// Loads the bundle shards holding [ids] (shader ids `<pack>_<index>`).
+  /// Loads the bundle shards holding [ids] (shader ids `<effect>/<file>`).
   Future<void> loadShaders(Iterable<String> ids) async {
-    final want = <int>{};
+    final want = <String>{};
     for (final id in ids) {
       final s = index.shaders[id];
       final k = s?.shard;
@@ -62,10 +61,9 @@ class S2Assets {
     final key = '$stem|$srgb';
     final have = _textures[key];
     if (have != null) return have;
-    final side =
-        jsonDecode(File('$slice/textures/$stem.json').readAsStringSync())
-            as Map<String, Object?>;
-    final raw = File('$slice/textures/$stem.bin').readAsBytesSync();
+    final file =
+        S2Ktx2.open(slice, stem) ?? (throw StateError('no texture $stem'));
+    final side = file.info;
     final format = s2PixelFormat(side['rawFormat'] as String, srgb: srgb);
     final w = side['width'] as int, h = side['height'] as int;
     final shipped = side['mipCount'] as int;
@@ -94,28 +92,16 @@ class S2Assets {
       layers: type == gpu.TextureType.texture2DArray ? layers : 1,
       depth: type == gpu.TextureType.texture3D ? layers : 1,
     );
-    var at = 0;
     for (var l = 0; l < layers; l++) {
-      for (var m = 0; m < shipped; m++) {
-        final n = _levelBytes(format, w >> m, h >> m);
-        if (m < mips) {
-          t.overwrite(
-            ByteData.sublistView(raw, at, at + n),
-            mipLevel: m,
-            slice: l,
-          );
-        }
-        at += n;
+      for (var m = 0; m < mips; m++) {
+        t.overwrite(
+          ByteData.sublistView(file.image(m, l)),
+          mipLevel: m,
+          slice: l,
+        );
       }
     }
     return _textures[key] = t;
-  }
-
-  static int _levelBytes(gpu.PixelFormat f, int w, int h) {
-    w = w < 1 ? 1 : w;
-    h = h < 1 ? 1 : h;
-    final bw = f.blockWidth, bh = f.blockHeight;
-    return ((w + bw - 1) ~/ bw) * ((h + bh - 1) ~/ bh) * f.bytesPerBlock;
   }
 
   /// Vertex inputs each shader's compiled stage lacks (shader id → GLSL
@@ -133,7 +119,7 @@ class S2Assets {
 
   /// Mesh [stem]'s shipped streams on the GPU.
   S2GpuMesh mesh(String stem) => _meshes[stem] ??= S2GpuMesh(
-    S2MeshStreams.parse(File('$slice/meshes/$stem.s2vtx').readAsBytesSync()),
+    S2MeshStreams.parse(File('$slice/meshes/$stem.glb').readAsBytesSync()),
     droppedInputs,
   );
 }

@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_jobs/mcsm_jobs.dart' show lowerThreadQos, restoreThreadQos;
+import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_particles/mcsm_particles.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
@@ -182,13 +183,11 @@ class ParticleBinding {
   static ParticleTextureFilter? _filterOf(String slice, String png) =>
       _filters.putIfAbsent('$slice/textures/$png', () {
         final dot = png.lastIndexOf('.');
-        final f = File(
-          '$slice/textures/${dot < 0 ? png : png.substring(0, dot)}.json',
+        final info = sliceTextureInfo(
+          slice,
+          dot < 0 ? png : png.substring(0, dot),
         );
-        if (!f.existsSync()) return null;
-        return ParticleTextureFilter.fromJson(
-          jsonDecode(f.readAsStringSync()) as Map<String, Object?>,
-        );
+        return info == null ? null : ParticleTextureFilter.fromJson(info);
       });
   static final _filters = <String, ParticleTextureFilter?>{};
   static final _sprites = <String, Future<SpriteDef>>{};

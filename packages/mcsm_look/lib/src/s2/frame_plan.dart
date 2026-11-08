@@ -283,7 +283,7 @@ sealed class S2Geometry {
   const S2Geometry();
 }
 
-/// A mesh's shipped streams (`meshes/<stem>.s2vtx`): index buffer [ibuffer]
+/// A mesh's shipped streams (`meshes/<stem>.glb`): index buffer [ibuffer]
 /// from [firstIndex], [indexCount] indices.
 class S2MeshGeometry extends S2Geometry {
   const S2MeshGeometry(

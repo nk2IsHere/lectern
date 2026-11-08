@@ -1,9 +1,9 @@
 // The frame's constant buffers. The slicer swaps a translated shader's raw
 // block for its block here, by name; the renderer fills them by member name.
-// Matrices are four rows.
+// A matrix's [i] is its i-th stored row of four floats.
 
 uniform BufferCamera {
-  vec4 sViewProjectionMatrix[4];
+  mat4 sViewProjectionMatrix;
   vec4 sTransposeViewZ;
   float sTanCameraHFOV;
   float sTanCameraVFOV;
@@ -20,12 +20,12 @@ uniform BufferCamera {
   vec4 sViewport;
   vec4 sBackbufferParams;
   vec4 sHBAOBufferParams;
-  vec4 sProjectionMatrix[4];
-  vec4 sViewMatrix[4];
-  vec4 sInvViewMatrix[4];
-  vec4 sInvViewProjectionMatrix[4];
-  vec4 sPrevViewProjectionMatrix[4];
-  vec4 sViewToPrevViewMatrix[4];
+  mat4 sProjectionMatrix;
+  mat4 sViewMatrix;
+  mat4 sInvViewMatrix;
+  mat4 sInvViewProjectionMatrix;
+  mat4 sPrevViewProjectionMatrix;
+  mat4 sViewToPrevViewMatrix;
   vec2 sCameraFilterSize;
   vec2 sRelativePresentationScale;
   vec4 sCameraClipPlanes[4];
@@ -51,7 +51,7 @@ uniform BufferScene {
   float sGlobalLevelScalar;
   float sGlobalLevelAdder;
   float sGlobalLevelIntensity;
-  vec4 sLineSamplingOffsets[4];
+  mat4 sLineSamplingOffsets;
   float sNPRLineAlphaFalloff;
   float sNPRLineAlphaBias;
   float sNPRLineFalloff;
@@ -234,7 +234,7 @@ uniform BufferShadow {
   vec4 sShadowMatrix1[4];
   vec4 sShadowMatrix2[4];
   vec4 sShadowMatrix3[4];
-  vec4 sShadowViewMatrix[4];
+  mat4 sShadowViewMatrix;
   vec4 sShadowViewport;
   vec4 sShadowPCFKernel[4];
   vec4 sShadowTextureMatrix0;
@@ -445,8 +445,8 @@ uniform BufferMesh {
   int sMeshNormal2DstOffset;
   int sMeshTexCoord0DstOffset;
   int sMeshTexCoord1DstOffset;
-  int sMeshColor0DstOffset ;
-  int sMeshColor1DstOffset ;
+  int sMeshColor0DstOffset;
+  int sMeshColor1DstOffset;
 } Mesh;
 
 uniform BufferMeshBatch {

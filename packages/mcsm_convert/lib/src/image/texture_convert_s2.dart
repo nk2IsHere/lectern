@@ -44,23 +44,82 @@ ConvertedTexture _convertTextureS2(TextureInfo t, {required bool mips}) {
   ];
   final base = levels(0);
   final layers = [for (var l = 1; l < t.layers; l++) levels(l)];
-  final rawFormat = _rawFormats[t.format];
-  Uint8List? raw;
-  if (rawFormat != null) {
-    final b = BytesBuilder(copy: false);
-    for (var l = 0; l < t.layers; l++) {
-      for (var k = 0; k < t.mipCount && t.hasMip(k); k++) {
-        b.add(t.mip(k, layer: l));
-      }
-    }
-    raw = b.toBytes();
-  }
   return ConvertedTexture(
     base.first,
     _sidecarS2(t, base.length - 1),
     base.skip(1).toList(),
     layers,
-    raw,
+    null,
+    _ktx2(t, mipFiles: base.length - 1),
+  );
+}
+
+/// Sidecar keys KTX2's own header carries (size, levels, layers, layout).
+const _structural = {
+  'width',
+  'height',
+  'mipCount',
+  'layout',
+  'depth',
+  'arraySize',
+  'layers',
+  'rawFile',
+  'rawFormat',
+  'rawLayout',
+};
+
+/// [t] as stored in KTX2, the sidecar's other values as key-value data under
+/// `telltale.` keys; formats/s2/shaders.md "Surface formats to DXGI" gives
+/// the formats.
+Uint8List _ktx2(TextureInfo t, {int mipFiles = 0}) {
+  final srgb = t.gamma == 1;
+  final format = switch (_rawFormats[t.format]) {
+    'rgba8' => srgb ? Ktx2Format.rgba8Srgb : Ktx2Format.rgba8,
+    'argb8' => srgb ? Ktx2Format.bgra8Srgb : Ktx2Format.bgra8,
+    'dxt1' => srgb ? Ktx2Format.bc1Srgb : Ktx2Format.bc1,
+    'dxt5' => srgb ? Ktx2Format.bc3Srgb : Ktx2Format.bc3,
+    'l8' => Ktx2Format.r8,
+    'rg8' => Ktx2Format.rg8,
+    'a8' => Ktx2Format.a8,
+    'rgba16f' => Ktx2Format.rgba16f,
+    'unknown32' => Ktx2Format.r32ui,
+    final other => throw TelltaleFormatError(
+      'texture format ${other ?? t.format} has no KTX2 form yet',
+      source: t.name,
+    ),
+  };
+  // KTX2 halves a volume's depth at each level; one level is exact, and a
+  // stored volume with more hasn't been seen.
+  final volume = t.layout == TextureLayout.volume;
+  if (volume && t.mipCount > 1) {
+    throw TelltaleFormatError(
+      'volume texture with mips has no KTX2 form yet',
+      source: t.name,
+    );
+  }
+  final levels = [
+    for (var k = 0; k < t.mipCount && t.hasMip(k); k++)
+      () {
+        final b = BytesBuilder(copy: false);
+        for (var l = 0; l < t.layers; l++) {
+          b.add(t.mip(k, layer: l));
+        }
+        return b.toBytes();
+      }(),
+  ];
+  final sidecar = _sidecarS2(t, mipFiles);
+  return encodeKtx2(
+    format: format,
+    width: t.width,
+    height: t.height,
+    depth: volume ? t.layers : 0,
+    layers: t.layout == TextureLayout.array ? t.layers : 0,
+    faces: t.layout == TextureLayout.cube ? t.layers : 1,
+    levels: levels,
+    values: {
+      for (final MapEntry(:key, :value) in sidecar.entries)
+        if (!_structural.contains(key)) 'telltale.$key': jsonEncode(value),
+    },
   );
 }
 

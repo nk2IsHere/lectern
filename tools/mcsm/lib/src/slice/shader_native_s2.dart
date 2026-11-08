@@ -4,6 +4,8 @@ import 'dart:isolate';
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:telltale/telltale.dart';
 
+import 'shader_material_values.dart';
+
 /// Hand-written effects spliced into translated pixel shaders so they run
 /// behind the same bindings (the S2 native graphics spec, N2 and N3): Mesh
 /// with each material's generated surface, and the files `effects.txt` names.
@@ -12,6 +14,9 @@ import 'package:telltale/telltale.dart';
 /// its frame buffers become `buffers.glsl`'s, bound by the same names, so a
 /// slice can mix native and translated shaders; what has no file, or a material
 /// the generator refuses, keeps its translation.
+/// Around a native shader's body, for the slice to keep it once.
+const bodyBegin = '// BODY BEGIN', bodyEnd = '// BODY END';
+
 class NativeMesh {
   NativeMesh._(
     this._effect,
@@ -20,10 +25,14 @@ class NativeMesh {
     this._files,
     this._meshVertex,
     this._buffers,
+    this._values,
   );
 
   /// Finds each material's reference shader in [packs].
-  factory NativeMesh.load(List<FxPack> packs) {
+  factory NativeMesh.load(
+    List<FxPack> packs, {
+    Iterable<Map<String, Object?>> slots = const [],
+  }) {
     String read(String path) => File.fromUri(
       Isolate.resolvePackageUriSync(
         Uri.parse('package:mcsm_convert/effects/$path'),
@@ -65,6 +74,7 @@ class NativeMesh {
       files,
       read('mesh_vertex.glsl'),
       EffectBuffers.parse(read('buffers.glsl')),
+      MaterialValues(slots),
     );
   }
 
@@ -75,6 +85,7 @@ class NativeMesh {
   final Map<String, (FxPack, FxProgramKey, int)> _references;
   final String _common, _meshVertex;
   final EffectBuffers _buffers;
+  final MaterialValues _values;
 
   /// MCSM_S2_NATIVE_SKIP: effects and material CRCs to keep translated, for
   /// finding which one a difference in the frames comes from.
@@ -127,6 +138,7 @@ class NativeMesh {
     String translated,
     int effect,
     String name,
+    String crc,
     List<String> features,
   ) {
     if (_skip.contains(name) || _skip.contains('vertex')) return null;
@@ -134,13 +146,13 @@ class NativeMesh {
       final uv = generateVertexUv(translated);
       if (uv != null) {
         final body = _meshVertex.replaceFirst('// SURFACE', uv);
-        return _splice(translated, '$_common\n$body', features);
+        return _splice(translated, '$_common\n$body', crc, features);
       }
     }
     final whole = generatePassShader(translated);
     return whole == null
         ? null
-        : _splice(translated, '$_common\n$whole', features);
+        : _splice(translated, '$_common\n$whole', crc, features);
   }
 
   /// [translated] with the file of [effect] in place of its body, or null
@@ -148,18 +160,21 @@ class NativeMesh {
   String? effectFragment(
     String translated,
     String effect,
+    String crc,
     List<String> features,
   ) {
     if (_skip.contains(effect)) return null;
     final file = _files[effect];
-    if (file != null) return _splice(translated, '$_common\n$file', features);
+    if (file != null) {
+      return _splice(translated, '$_common\n$file', crc, features);
+    }
     // A scene pass is a material's alpha test around a fixed output, so its
     // body comes from the material, as a surface does.
     if (!effect.startsWith('Scene')) return null;
     final pass = generatePassShader(translated);
     return pass == null
         ? null
-        : _splice(translated, '$_common\n$pass', features);
+        : _splice(translated, '$_common\n$pass', crc, features);
   }
 
   /// [translated] with the effect in place of its body, or null when the
@@ -174,11 +189,17 @@ class NativeMesh {
     return _splice(
       translated,
       _effect.replaceFirst('// SURFACE', surface),
+      crc,
       features,
     );
   }
 
-  String? _splice(String translated, String body, List<String> features) {
+  String? _splice(
+    String translated,
+    String body,
+    String crc,
+    List<String> features,
+  ) {
     final start = translated.indexOf('void shaderMain() {');
     final end = translated.indexOf('void main() {');
     if (start < 0 || end < start) return null;
@@ -188,9 +209,32 @@ class NativeMesh {
           RegExp(r'uniform (\w+) \{[^}]*\} cb\d+;'),
           (m) => _buffers.declarations[m[1]] ?? m[0]!,
         );
-    return '$head'
-        '${_defines(translated, features).join('\n')}\n'
-        '${_buffers.named(body)}\n${translated.substring(end)}';
+    final (grown, valued) = _values.apply(crc, head, body);
+    // The body is the effect's code, the same for every program of a material
+    // and effect: a slice keeps it once (writeS2Shaders).
+    return _namedInputs(
+      '$grown'
+      '${_defines(translated, features).join('\n')}\n'
+      '$bodyBegin\n${_buffers.named(valued)}\n$bodyEnd\n'
+      '${translated.substring(end)}',
+    );
+  }
+
+  /// [glsl] with each vertex input named by its register and semantic
+  /// (`vsi3` → `vsi3_TEXCOORD0`), as its declaration's comment gives them, so
+  /// the name says what feeds it.
+  static String _namedInputs(String glsl) {
+    final names = {
+      for (final m in RegExp(
+        r'in \w+ vsi(\d+); // ([A-Z]+\d+)\(',
+      ).allMatches(glsl))
+        m[1]!: m[2]!,
+    };
+    if (names.isEmpty) return glsl;
+    return glsl.replaceAllMapped(RegExp(r'\bvsi(\d+)\b'), (m) {
+      final semantic = names[m[1]];
+      return semantic == null ? m[0]! : 'vsi${m[1]}_$semantic';
+    });
   }
 
   /// What the effect needs to know of this shader's interface.

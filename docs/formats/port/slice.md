@@ -18,15 +18,15 @@ How the walk finds files and how to run it is in [pipeline](../../areas/pipeline
 | `manifest.json` | the slice's index: agents, scenes, files, assets, references, unresolved (below) |
 | `scenes/<scene stem>.fscene` | one scene document per 3D scene and per UI scene (below) |
 | `rigs/<rig>.glb` | one character rig per (mesh prop, skeleton) (below) |
-| `meshes/<mesh stem>.glb` | every rigid mesh, and every mesh not used only by rigs |
-| `textures/<stem>.png`, `<stem>.json`, `<stem>.mip<k>.png` | mip 0, its sidecar, and the shipped mip levels 1… |
-| `textures/<stem>.layer<k>[.mip<j>].png`, `<stem>.bin` | S2: each further cube face, array slice or volume slice, and the exact texels of formats a PNG can't hold ([textures](../telltale/visual/textures.md)) |
+| `meshes/<mesh stem>.glb` | every rigid mesh, and every mesh not used only by rigs; S2: every mesh's stored buffers too, a rig's meshes in a glb of their own (S2 meshes, below) |
+| `textures/<stem>.png`, `<stem>.json`, `<stem>.mip<k>.png` | mip 0, its sidecar (S1), and the shipped mip levels 1… |
+| `textures/<stem>.layer<k>[.mip<j>].png`, `<stem>.ktx2` | S2: each further cube face, array slice or volume slice; the texture as stored, every level and layer, with its values, in KTX 2.0 (below) |
 | `skeletons/<skl stem>.json` | joints with parent, rest pose, scales, resource groups and mirror index |
 | `animations/<skl stem>/<anm stem>.glb` + `.json` | a clip per (animation, skeleton) and its sidecar (Clips, below) |
 | `animations/_props/<anm stem>.json` | a prop clip: the sidecar only, for an agent without a skeleton |
 | `json/<ext>/<file>.json` | typed-JSON records of logic files (the source name keeps its extension: `json/scene/adv_x.scene.json`) |
-| `materials/<file>.json` | S2: each prop's or mesh's `T3MaterialData` values as their typed mirror (below) |
-| `shaders/programs.json`, `shaders/build.json`, `shaders/bundle/<metal\|vulkan>/<k>.shaderbundle.gz` | S2: the programs the slice draws with and their translated shaders, bundled per backend (below) |
+| `materials/<file>.gltf` | S2: the material records of a material prop or a mesh with no glb, in a materials-only glTF (S2 materials, below) |
+| `shaders/programs/`, `shaders/buffers.glsl`, `shaders/bundle/<metal\|vulkan>/<effect>.<k>.shaderbundle.gz` | S2: every program's GLSL by its key, the frame buffers' layout, and the compiled bundles per backend (below) |
 | `estores/<file>.json` | the shipped choice logs an episode's Lua reads, merged into one event list |
 | `flows/<dlog stem>.flow.json` | each dialog in our flow format ([flow](flow.md)) |
 | `scripts/` | the mount's Lua: `<name>.luac` or `<name>.lua`, `view/<name>.lua` with `--views`, `index.json` |
@@ -180,7 +180,7 @@ The `.fscene` gives each agent the clips whose vias end in its name (and scene).
 
 ## Textures, fonts, probes, skeletons, particles
 
-- A texture sidecar holds `name`, `width`, `height`, `sourceFormat`, `type`, `colorSpace` (`srgb`/`linear`), `filter` (`nearest`/`linear`), `wrapU`, `wrapV`, `alphaMode`, `hdrLightmapScale`, `importScale`, `importSpecularPower`, `specularGlossExponent`, `toonGradientCutoff`, `uvOffset`, `uvScale`, `mipCount`, and `mipFiles` when shipped mips were written.
+- An S2 texture's KTX2 file carries the sidecar's values as key-value data under `telltale.<key>` (each a JSON value); size, levels, layers and layout are its header's. An S1 texture sidecar holds `name`, `width`, `height`, `sourceFormat`, `type`, `colorSpace` (`srgb`/`linear`), `filter` (`nearest`/`linear`), `wrapU`, `wrapV`, `alphaMode`, `hdrLightmapScale`, `importScale`, `importSpecularPower`, `specularGlossExponent`, `toonGradientCutoff`, `uvOffset`, `uvScale`, `mipCount`, and `mipFiles` when shipped mips were written.
 - Three engine textures are sliced whatever the scene references: `random_lookup.d3dtx` (the shadow apply's sRandomLookup) and `smaa_area_lookup.d3dtx` and `smaa_search_lookup.d3dtx` (sSMAAAreaLookup and sSMAASearchLookup). [EXE 0x4763a5, 0x4764e5]
 - A font JSON holds `name`, `unicode`, `height`, `base`, `fontScale`, `distanceField`, `pages`, `pageWidth`, `pageHeight` and `glyphs`; page `i` is `fonts/<stem>/<i>.png`.
 - A probe JSON is `{source, version, tetrahedra, probes, blob, layout}`, layout `tet72 pos12 ray12 sh56` (bytes per tetrahedron, position, ray and SH record in the blob).
@@ -209,11 +209,24 @@ The `.fscene` gives each agent the clips whose vias end in its name (and scene).
 
 ## shaders/
 
-- S2 slices only; written by the slicer's shader stage (`tools/mcsm/lib/src/slice/slice_shaders.dart`, `shader_bundle.dart`) from the install's `t3fxpack` packs ([shaders](../s2/shaders.md)).
-- `programs.json` (format `mcsm.shaders/1`, compact JSON): `packs` (the pack files in lookup order), `materialCrcs`, `programs` (each keyed as the exe keys it: `effect`, `effectName`, `static` and `dynamic` feature bits in hex, `features` by name, `crc`, `quality`, `pack` and `record`, raw `samplers`, and `passes` with `state`, `stateMask` and the shader ids `vertex`, `pixel`, `geometry`, `compute`), `shaders` (by id `<pack>_<index>`: `stage`, `pack`, `index`, `checksum` (the DXBC container's, DXVK's name for it), `vertexInputs`, the blob's `bindings` with parameter names, and from the translation `uniformBytes`, `blocks`, `samplers`, `attributes` (GLSL location, register, semantic) and `engineNeeds`, or `error`), and `tables` (the exe's effects, features, parameters and members).
-- The shipped blobs are not copied: `pack`, `index` and `checksum` find them in the packs, and `mcsm shaders find` regenerates any shader's GLSL.
-- `bundle/<metal|vulkan>/<k>.shaderbundle.gz`: impellerc shader bundles, gzip-compressed, each holding one backend (`metal_desktop` or `vulkan`); an entry is named `g<hash>` after its GLSL, so shaders that translate alike share it.
-- `build.json`: the impellerc used, its entry `options` (Metal invariance and safe math, spirv-opt), whether Apple's Metal compiler checked the MSL (`metalChecked`, macOS) and how many entries it refused (`metalErrors`), the shard and entry counts, bytes per backend, and per shader its `state` (`bundled` with `entry`, `shard` and, where Metal refuses the MSL, `metalError`; `failed` with impellerc's message; or `untranslated`).
+- S2 slices only; written by the slicer's shader stage (`tools/mcsm/lib/src/slice/slice_shaders.dart`, `shader_bundle.dart`) from the install's `t3fxpack` packs ([shaders](../s2/shaders.md)). No index: names say what each file is.
+- `programs/<effect>/<k>/<crc>.q<quality>.s<static>.d<dynamic>.p<pass>.<vert|frag|comp>`: each stage of each program the slice draws with, as GLSL, the editable form. `<effect>` is the exe's effect name, with `.<id>` after it when other effects share the name; `<crc>` is the material CRC (16 zeros for engine programs); `static` and `dynamic` are the feature words in hex; `<k>` is the bundle shard.
+- A program is left out when the renderer's fallback (the family member with the most of its features and no others) would draw it with the same code.
+- A native shader's declarations are in its file, its body in `programs/<effect>/bodies/<hash>.glsl`, included by its path from `programs/` (the bundle's include directory); a renderer reads a shader's interface from the declarations: blocks, textures, samplers paired by `<texture>_S`, vertex inputs `vsi<register>_<SEMANTIC><index>`, storage.
+- A block the compiler drops is a plain struct in the file, so the file declares what the shader binds.
+- `programs/mcsm/<k>/null.frag`: the empty pixel shader depth-only passes draw with.
+- `buffers.glsl`: the frame's constant buffers as named uniform blocks; the renderer fills them by member name at their std140 offsets.
+- `bundle/<metal|vulkan>/<effect>.<k>.shaderbundle.gz`: impellerc shader bundles, gzip-compressed, one backend each; an entry is named `<effect>/<file>`.
+- `build.log`: the impellerc used and what failed or Apple's compiler refused, as text.
+- `not_native.txt`: what is still translated, or a program whose sampler set the code's table doesn't give.
+
+## S2 meshes
+
+- A mesh's buffers as stored go in its glb's binary chunk, with accessors over them under a mesh no node uses, named `<mesh> streams`: a primitive per batch with its index range, the stored position as `POSITION` and the other attributes as `_S2_<SEMANTIC>_<set>`; batch and mesh values the renderer reads ride in `extras`.
+
+## S2 materials
+
+- Each material's record of named values goes under `MCSM_telltale_material` of the glTF material whose T3MeshMaterial handle matches it, or in `materials/<file>.gltf` ([materials](../s2/materials.md) "In a slice").
 
 ## resource_sets.json, engine_api.json, symbols.json
 

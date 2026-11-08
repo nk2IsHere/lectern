@@ -140,23 +140,30 @@ extension _SliceRigs on SliceRun {
         checkGlb(glb);
         final rel = 'meshes/${safeFileName(_stem(m))}.glb';
         write(rel, glb);
-        return [
+        return {
           rel,
           ..._s2Streams([(m, f)]),
-        ];
+        }.toList();
       });
     }
   }
 
-  /// S2 meshes' vertex states as shipped, for S2's own shaders
-  /// (`meshes/<stem>.s2vtx`, mcsm_convert's encodeMeshStreamsS2); S1 meshes
-  /// get none.
+  /// S2 meshes' vertex states as shipped, for S2's own shaders, added to
+  /// `meshes/<stem>.glb` (mcsm_convert's withMeshStreamsS2), a glb of their
+  /// own for a rig's meshes; S1 meshes get none.
   List<String> _s2Streams(List<(String, MetaFile)> files) => [
     for (final (m, f) in files)
       if (_isS2Mesh(f))
         () {
-          final rel = 'meshes/${safeFileName(_stem(m))}.s2vtx';
-          write(rel, encodeMeshStreamsS2(MeshS2.fromMeta(f)));
+          final rel = 'meshes/${safeFileName(_stem(m))}.glb';
+          final glb = File('$dir/$rel');
+          write(
+            rel,
+            withMeshStreamsS2(
+              glb.existsSync() ? glb.readAsBytesSync() : null,
+              MeshS2.fromMeta(f),
+            ),
+          );
           return rel;
         }(),
   ];

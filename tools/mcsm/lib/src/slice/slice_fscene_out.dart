@@ -9,8 +9,8 @@ extension _SliceFsceneOut on SliceRun {
       for (final a in assets)
         if (a['kind'] == 'rig' && a['status'] == 'converted')
           for (final o in (a['outputs'] as List).cast<String>())
-            // A rig's S2 mesh streams (`.s2vtx`) sit beside its GLB.
-            if (o.endsWith('.glb'))
+            // A rig's S2 mesh streams sit in glbs of their own in meshes/.
+            if (o.startsWith('rigs/') && o.endsWith('.glb'))
               o: {
                 for (final (i, n)
                     in (readGlb(File('$dir/$o').readAsBytesSync()).json['nodes']

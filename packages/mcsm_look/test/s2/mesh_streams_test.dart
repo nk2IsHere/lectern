@@ -1,0 +1,130 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:mcsm_look/mcsm_look.dart';
+import 'package:test/test.dart';
+
+/// A glb as withMeshStreamsS2 writes one: index buffer 0 at 0 (6 indices),
+/// index buffer 1 at 12 (3), a vertex buffer at 20 (stride 16, 2 vertices).
+Uint8List glb() {
+  final json = {
+    'asset': {'version': '2.0'},
+    'buffers': [
+      {'byteLength': 52},
+    ],
+    'bufferViews': [
+      {'buffer': 0, 'byteOffset': 0, 'byteLength': 12},
+      {'buffer': 0, 'byteOffset': 12, 'byteLength': 6},
+      {'buffer': 0, 'byteOffset': 20, 'byteLength': 32, 'byteStride': 16},
+    ],
+    'accessors': [
+      {'bufferView': 2, 'componentType': 5126, 'count': 2, 'type': 'VEC3'},
+      {
+        'bufferView': 2,
+        'byteOffset': 12,
+        'componentType': 5120,
+        'normalized': true,
+        'count': 2,
+        'type': 'VEC4',
+      },
+      {
+        'bufferView': 0,
+        'byteOffset': 4,
+        'componentType': 5123,
+        'count': 4,
+        'type': 'SCALAR',
+      },
+      {'bufferView': 1, 'componentType': 5123, 'count': 3, 'type': 'SCALAR'},
+    ],
+    'meshes': [
+      {
+        'name': 'a.d3dmesh streams',
+        'primitives': [
+          {
+            'attributes': {'POSITION': 0, '_S2_NORMAL_0': 1},
+            'indices': 3,
+            'extras': {
+              'batch': 1,
+              'shadow': true,
+              'material': 0,
+              'minVert': 0,
+              'maxVert': 1,
+            },
+          },
+          {
+            'attributes': {'POSITION': 0, '_S2_NORMAL_0': 1},
+            'indices': 2,
+            'extras': {
+              'batch': 0,
+              'shadow': false,
+              'material': 1,
+              'minVert': 0,
+              'maxVert': 1,
+            },
+          },
+        ],
+        'extras': {
+          'name': 'a.d3dmesh',
+          'bones': ['00000000000000ff'],
+          'materials': [
+            {'handle': 'aa'},
+          ],
+          'uvTransforms': {
+            '0': [1, 1, 0, 0],
+          },
+        },
+      },
+    ],
+  };
+  var text = utf8.encode(jsonEncode(json));
+  text = Uint8List.fromList([...text, ...List.filled(-text.length & 3, 0x20)]);
+  final bin = Uint8List.fromList(List.generate(52, (i) => i));
+  final out = Uint8List(28 + text.length + bin.length);
+  final d = ByteData.sublistView(out);
+  d.setUint32(0, 0x46546c67, Endian.little);
+  d.setUint32(4, 2, Endian.little);
+  d.setUint32(8, out.length, Endian.little);
+  d.setUint32(12, text.length, Endian.little);
+  d.setUint32(16, 0x4e4f534a, Endian.little);
+  out.setRange(20, 20 + text.length, text);
+  d.setUint32(20 + text.length, bin.length, Endian.little);
+  d.setUint32(24 + text.length, 0x004e4942, Endian.little);
+  out.setRange(28 + text.length, out.length, bin);
+  return out;
+}
+
+void main() {
+  final s = S2MeshStreams.parse(glb());
+
+  test('the streams mesh reads back as the stored header', () {
+    expect(s.name, 'a.d3dmesh');
+    expect(s.vertexCount, 2);
+    expect(s.skinned, isTrue);
+    expect(s.materialHandles, ['aa']);
+    expect(s.uvTransforms[0], [1, 1, 0, 0]);
+  });
+
+  test('attributes keep their stored format and place', () {
+    final n = s.attribute('NORMAL', 0)!;
+    expect(n.format, 'sn8x4');
+    expect(n.offset, 12);
+    expect(n.buffer, 0);
+    expect(s.attribute('POSITION', 0)!.format, 'f32x3');
+  });
+
+  test('batches come in order with their index ranges', () {
+    expect(s.batches.map((b) => b.shadow), [false, true]);
+    expect(s.batches[0].startIndex, 2);
+    expect(s.batches[0].numIndices, 4);
+    expect(s.batches[1].material, 0);
+  });
+
+  test('buffers are the stored bytes', () {
+    final (stride, bytes) = s.vertexBuffer(0);
+    expect(stride, 16);
+    expect(bytes.first, 20);
+    expect(bytes.length, 32);
+    expect(s.indexBuffer(1), [12, 13, 14, 15, 16, 17]);
+    expect(s.indexBuffer(0).length, 12);
+  });
+}

@@ -139,9 +139,8 @@ class WorldTextBinding {
   /// images; null when the slice lacks it.
   (double, double)? _textureSize(String t) =>
       _textureSizes.putIfAbsent('$_slice|${t.toLowerCase()}', () {
-        final f = File('$_slice/textures/${_stem(t)}.json');
-        if (!f.existsSync()) return null;
-        final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
+        final j = sliceTextureInfo(_slice, _stem(t));
+        if (j == null) return null;
         return (
           (j['width'] as num? ?? 0).toDouble(),
           (j['height'] as num? ?? 0).toDouble(),

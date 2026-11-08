@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -38,47 +37,27 @@ void main() {
     () async {
       final dir = Directory.systemTemp.createTempSync('s2_bundle');
       try {
-        Directory('${dir.path}/shaders/glsl').createSync(recursive: true);
-        File('${dir.path}/shaders/glsl/a.frag').writeAsStringSync(_glsl());
-        File(
-          '${dir.path}/shaders/glsl/b.frag',
-        ).writeAsStringSync(_glsl(floatControls: true));
+        final tree = '${dir.path}/shaders/programs/X';
+        Directory(tree).createSync(recursive: true);
+        File('$tree/a.frag').writeAsStringSync(_glsl());
+        File('$tree/b.frag').writeAsStringSync(_glsl(floatControls: true));
         // A typed UAV buffer with atomics beside a constant buffer: mcsm9's
         // impellerc gives the atomics' companion buffer a free Metal index.
-        File('${dir.path}/shaders/glsl/c.comp').writeAsStringSync(
+        File('$tree/c.comp').writeAsStringSync(
           '#version 460 core\n'
           'layout(local_size_x = 1) in;\n'
           'uniform B { uvec4 data[1]; } cb0;\n'
           'layout(r32ui) uniform uimageBuffer u0;\n'
           'void main() { imageAtomicAdd(u0, 0, cb0.data[0].x); }\n',
         );
-        File('${dir.path}/shaders/programs.json').writeAsStringSync(
-          jsonEncode({
-            'shaders': {
-              'mem_1': {'stage': 'pixel', 'glsl': 'glsl/a.frag'},
-              'mem_2': {'stage': 'pixel', 'glsl': 'glsl/b.frag'},
-              'mem_3': {'stage': 'compute', 'glsl': 'glsl/c.comp'},
-            },
-          }),
-        );
         final r = await buildS2ShaderBundle(dir.path, impellerc: imp!);
         expect(r.failed, isEmpty);
-        final build =
-            jsonDecode(
-                  File('${dir.path}/shaders/build.json').readAsStringSync(),
-                )
-                as Map;
-        final entryOf = {
-          for (final MapEntry(:key, :value)
-              in (build['shaders'] as Map).entries)
-            (value as Map)['entry']: key,
-        };
         final vk =
             decodeShaderBundle(
                   Uint8List.fromList(
                     gzip.decode(
                       File(
-                        '${dir.path}/shaders/bundle/vulkan/0.shaderbundle.gz',
+                        '${dir.path}/shaders/bundle/vulkan/X.0.shaderbundle.gz',
                       ).readAsBytesSync(),
                     ),
                   ),
@@ -89,15 +68,16 @@ void main() {
           final name = String.fromCharCodes((shader[0] as List).cast<int>());
           final backend = shader[5] as List;
           expect(backend[13], 1); // metal_options: invariance only
-          seen[entryOf[name] as String] = _floatControls(
+          seen[name] = _floatControls(
             Uint8List.fromList((backend[5] as List).cast<int>()),
           );
         }
-        expect(seen, {'mem_1': false, 'mem_2': true, 'mem_3': false});
+        expect(seen, {'X/a.frag': false, 'X/b.frag': true, 'X/c.comp': false});
+        // The sources moved under their shard, where a renderer finds them.
+        expect(File('$tree/0/a.frag').existsSync(), isTrue);
         if (Platform.isMacOS) {
-          final status = (build['shaders'] as Map).cast<String, Map>();
-          expect(status['mem_1']!['metalError'], isNull);
-          expect(status['mem_3']!['metalError'], isNull);
+          final log = File('${dir.path}/shaders/build.log').readAsStringSync();
+          expect(log, isNot(contains('metal X/')));
         }
       } finally {
         dir.deleteSync(recursive: true);

@@ -1,5 +1,10 @@
-import 'dart:convert';
+import 'dart:collection';
 import 'dart:io';
+
+import 'buffer_members.dart';
+import 'exe_tables_s2.g.dart';
+import 'program_samplers_s2.dart';
+import 'shader_source.dart';
 
 /// A program's key as Minecraft2.exe files it: effect, static and dynamic
 /// feature bits, material CRC and quality (formats/s2/shaders.md "How a
@@ -87,11 +92,14 @@ class S2Attribute {
     this.semantic,
     this.index,
     this.type,
-    this.register,
-  );
+    this.register, {
+    String? glslName,
+  }) : name = glslName ?? 'vsi$register';
   final int location, index, register;
   final String semantic, type;
-  String get name => 'vsi$register';
+
+  /// Its GLSL name: `vsi<register>`, or with its semantic in a native shader.
+  final String name;
 }
 
 /// One translated shader and where its bundle entry is.
@@ -100,12 +108,14 @@ class S2Shader {
     : stage = json['stage'] as String,
       blocks = [
         for (final b in (json['blocks'] as List? ?? const []).cast<Map>())
-          S2Block(
-            b['name'] as String,
-            b['parameter'] as int,
-            b['slot'] as int,
-            b['rows'] as int,
-          ),
+          // A block compiled out has no binding to fill.
+          if ((build?['bound'] as List?)?.contains(b['name']) ?? true)
+            S2Block(
+              b['name'] as String,
+              b['parameter'] as int,
+              b['slot'] as int,
+              b['rows'] as int,
+            ),
       ],
       textures = [
         for (final t in (json['textures'] as List? ?? const []).cast<Map>())
@@ -128,6 +138,7 @@ class S2Shader {
             a['index'] as int,
             a['type'] as String,
             a['register'] as int,
+            glslName: a['name'] as String?,
           ),
       ];
   final Map<String, Object?> json;
@@ -151,8 +162,8 @@ class S2Shader {
   /// The bundle entry (`g<hash>`) and shard, when it bundled.
   String? get entry =>
       build?['state'] == 'bundled' ? build!['entry'] as String : null;
-  int? get shard =>
-      build?['state'] == 'bundled' ? build!['shard'] as int : null;
+  String? get shard =>
+      build?['state'] == 'bundled' ? build!['shard'] as String : null;
 }
 
 /// An S2 slice's `shaders/` (formats/port/slice.md "shaders/"): every
@@ -170,56 +181,75 @@ class S2ShaderIndex {
   final Map<int, Map<String, ({int type, int count, int offset})>> members;
 
   static S2ShaderIndex? load(String sliceDir) {
-    final f = File('$sliceDir/shaders/programs.json');
-    if (!f.existsSync()) return null;
-    final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
-    final bf = File('$sliceDir/shaders/build.json');
-    final build = bf.existsSync()
-        ? ((jsonDecode(bf.readAsStringSync()) as Map)['shaders'] as Map)
-              .cast<String, Map<String, Object?>>()
-        : const <String, Map<String, Object?>>{};
-    final shaders = {
-      for (final MapEntry(key: id, value: s)
-          in (j['shaders'] as Map).cast<String, Map<String, Object?>>().entries)
-        id: S2Shader(s, build[id]),
-    };
-    final programs = <S2ProgramKey, S2Program>{};
-    for (final p in (j['programs'] as List).cast<Map<String, Object?>>()) {
+    final tree = Directory('$sliceDir/shaders/programs');
+    if (!tree.existsSync()) return null;
+    // `programs/<effect>/<shard>/<file>`: a shader's id is `<effect>/<file>`,
+    // its bundle `<effect>.<shard>`; a program's key and passes are in the
+    // file names (`<crc>.q<quality>.s<static>.d<dynamic>.p<pass>.<stage>`).
+    final build = <String, Map<String, Object?>>{};
+    final passes = <S2ProgramKey, Map<int, Map<String, String>>>{};
+    final name = RegExp(
+      r'^([0-9a-f]{16})\.q(\d+)\.s([0-9a-f]+)\.d([0-9a-f]+)\.p(\d+)\.(\w+)$',
+    );
+    for (final f in tree.listSync(recursive: true).whereType<File>()) {
+      final parts = f.path.substring(tree.path.length + 1).split('/');
+      if (parts.length != 3 || parts[1] == 'bodies') continue;
+      final [effect, shard, file] = parts;
+      final id = '$effect/$file';
+      build[id] = {
+        'state': 'bundled',
+        'entry': id,
+        'shard': '$effect.$shard',
+        'source': 'programs/$effect/$shard/$file',
+      };
+      final m = name.firstMatch(file);
+      final effectId = s2EffectFolderId(effect);
+      if (m == null || effectId == null) continue;
       final key = S2ProgramKey(
-        p['effect'] as int,
-        int.parse(p['static'] as String, radix: 16),
-        int.parse(p['dynamic'] as String, radix: 16),
-        p['crc'] as String,
-        p['quality'] as int,
+        effectId,
+        int.parse(m[3]!, radix: 16),
+        int.parse(m[4]!, radix: 16),
+        m[1]!,
+        int.parse(m[2]!),
       );
+      final stage = switch (m[6]) {
+        'vert' => 'vertex',
+        'comp' => 'compute',
+        'geom' => 'geometry',
+        _ => 'pixel',
+      };
+      ((passes[key] ??= {})[int.parse(m[5]!)] ??= {})[stage] = id;
+    }
+    final shaders = _SourceShaders('$sliceDir/shaders', build);
+    final programs = <S2ProgramKey, S2Program>{};
+    for (final MapEntry(:key, :value) in passes.entries) {
+      final effect = s2EffectNames[key.effect] ?? 'e${key.effect}';
+      final features = [
+        for (var b = 0; b < 52; b++)
+          if (key.staticBits >> b & 1 != 0) s2FeatureDefines[b] ?? 'F$b',
+        for (var b = 0; b < 31; b++)
+          if (key.dynamicBits >> b & 1 != 0)
+            s2FeatureDefines[52 + b] ?? 'F${52 + b}',
+      ];
       programs[key] = S2Program(
         key,
         [
-          for (final pass in (p['passes'] as List).cast<Map<String, Object?>>())
+          for (final i in value.keys.toList()..sort())
             S2ProgramPass(
-              pass['vertex'] as String?,
-              pass['pixel'] as String?,
-              pass['compute'] as String?,
-              (pass['state'] as List).cast<int>(),
+              value[i]!['vertex'],
+              value[i]!['pixel'],
+              value[i]!['compute'],
+              const [],
             ),
         ],
-        [
-          for (final s in (p['samplers'] as List? ?? const []))
-            (s as List).cast<int>(),
-        ],
-        effectName: p['effectName'] as String? ?? '',
-        features: (p['features'] as List? ?? const []).cast<String>(),
+        s2ProgramSamplers(effect, features),
+        effectName: effect,
+        features: features,
       );
     }
-    final tables = j['tables'] as Map<String, Object?>;
-    final members = <int, Map<String, ({int type, int count, int offset})>>{};
-    for (final m in (tables['members'] as List).cast<Map<String, Object?>>()) {
-      (members[m['buffer'] as int] ??= {})[m['name'] as String] = (
-        type: m['type'] as int,
-        count: (m['count'] ?? 1) as int,
-        offset: m['offset'] as int,
-      );
-    }
+    final members = s2BufferMembers(
+      File('$sliceDir/shaders/buffers.glsl').readAsStringSync(),
+    );
     return S2ShaderIndex._('$sliceDir/shaders', programs, shaders, members);
   }
 
@@ -255,4 +285,65 @@ class S2ShaderIndex {
   /// draw's choice.
   Iterable<S2Program> of(int effect, String crc) =>
       programs.values.where((p) => p.key.effect == effect && p.key.crc == crc);
+}
+
+/// Shaders by id, each record read from its kept source on first use
+/// (s2ShaderRecordFromSource); `build.json` says which source.
+class _SourceShaders extends MapBase<String, S2Shader> {
+  _SourceShaders(this._dir, this._build);
+  final String _dir;
+  final Map<String, Map<String, Object?>> _build;
+  final _read = <String, S2Shader?>{};
+
+  @override
+  S2Shader? operator [](Object? id) => _read.putIfAbsent('$id', () {
+    final b = _build[id];
+    final source = b?['source'] as String?;
+    if (b == null || source == null) return null;
+    final stage = switch (source.split('.').last) {
+      'vert' => 'vertex',
+      'comp' => 'compute',
+      'geom' => 'geometry',
+      _ => 'pixel',
+    };
+    final text = File('$_dir/$source').readAsStringSync();
+    return S2Shader(s2ShaderRecordFromSource(text, stage), b);
+  });
+
+  @override
+  Iterable<String> get keys =>
+      _build.keys.where((k) => _build[k]?['source'] != null);
+
+  @override
+  void operator []=(String key, S2Shader value) =>
+      throw UnsupportedError('read only');
+
+  @override
+  void clear() => throw UnsupportedError('read only');
+
+  @override
+  S2Shader? remove(Object? key) => throw UnsupportedError('read only');
+}
+
+/// The folder a program of [effect] goes in: the effect's name, with its id
+/// when other effects share the name; `e<id>` for an unnamed one.
+String s2EffectFolder(int effect) {
+  final name = s2EffectNames[effect];
+  if (name == null) return 'e$effect';
+  final shared = s2EffectNames.values.where((n) => n == name).length > 1;
+  return shared ? '$name.$effect' : name;
+}
+
+/// The effect id of a program folder ([s2EffectFolder]).
+int? s2EffectFolderId(String folder) {
+  final dot = folder.lastIndexOf('.');
+  if (dot > 0) return int.tryParse(folder.substring(dot + 1));
+  if (folder.startsWith('e')) {
+    final id = int.tryParse(folder.substring(1));
+    if (id != null) return id;
+  }
+  for (final MapEntry(:key, :value) in s2EffectNames.entries) {
+    if (value == folder) return key;
+  }
+  return null;
 }

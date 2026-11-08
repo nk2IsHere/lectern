@@ -49,10 +49,10 @@ List<(String?, int, MetaObject)> materialValues(Object? root) {
 }
 
 extension _SliceMaterials on SliceRun {
-  /// S2's compiled materials, as their typed mirror (materialToJson,
-  /// formats/s2/materials.md "The mirror"): one `materials/<file>.json` per
-  /// prop or mesh that holds any, which the look's shaders read. S1 has no
-  /// such values.
+  /// S2's compiled materials (formats/s2/materials.md "In a slice"): each one's
+  /// record of named values (s2MaterialRecord) in its mesh's glTF material, or
+  /// in a materials-only `.gltf` for a material prop or a mesh with no file.
+  /// S1 has no such values.
   void _materials() {
     final names = [...?g.files['prop'], ...?g.files['d3dmesh']]..sort();
     for (final n in names) {
@@ -66,10 +66,9 @@ extension _SliceMaterials on SliceRun {
       if (found.isEmpty) continue;
       asset(n, 'material', () {
         final symbols = fileSymbolNames(f, recordNames);
-        final rel = 'materials/${safeFileName(n)}.json';
         final mirror = {
           'source': n,
-          'materials': [
+          'materials': <Map<String, Object?>>[
             for (final (where, key, value) in found)
               {
                 'resource': ?where,
@@ -82,10 +81,43 @@ extension _SliceMaterials on SliceRun {
           ],
         };
         collectMaterialCrcs(mirror, materialCrcs);
-        write(rel, utf8.encode(jsonText(mirror)));
-        return [rel];
+        final own = [
+          for (final m in mirror['materials'] as List<Map<String, Object?>>)
+            s2MaterialRecord(m),
+        ];
+        return [_writeMaterials(n, own)];
       });
     }
+  }
+
+  /// Puts [own] where a reader finds it: in the mesh's glb when each has a
+  /// material there, else in a file of their own. Returns the file.
+  String _writeMaterials(String source, List<Map<String, Object?>> own) {
+    final name = safeFileName(source);
+    if (name.endsWith('.d3dmesh')) {
+      final rel = 'meshes/${name.replaceFirst(RegExp(r'\.d3dmesh$'), '')}.glb';
+      final glb = File('$dir/$rel');
+      if (glb.existsSync()) {
+        final merged = withS2Materials(glb.readAsBytesSync(), own);
+        if (merged != null) {
+          write(rel, merged);
+          return rel;
+        }
+      }
+    }
+    final rel = 'materials/$name.gltf';
+    final file = {
+      'asset': {'version': '2.0'},
+      'extensionsUsed': [s2MaterialExtension],
+      'materials': [
+        for (final m in own)
+          {
+            'extensions': {s2MaterialExtension: m},
+          },
+      ],
+    };
+    write(rel, utf8.encode(jsonText(file)));
+    return rel;
   }
 
   /// Whether a mesh file is lightmapped in the slice's scenes: its name CRC
@@ -126,7 +158,7 @@ extension _SliceMaterials on SliceRun {
       for (final what in s.refused) {
         warnings.add('not native yet: $what');
       }
-      return ['shaders/programs.json'];
+      return ['shaders/programs'];
     });
   }
 }

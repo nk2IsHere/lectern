@@ -1,107 +1,140 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:telltale/telltale.dart';
 
-/// The magic of an S2 mesh-stream file (`meshes/<stem>.s2vtx`).
-const meshStreamsMagic = 0x5632534d; // 'MS2V'
+import '../gltf/gltf_builder.dart';
 
-/// The format tag in its header.
-const meshStreamsFormat = 'mcsm.s2mesh/1';
+/// The mesh in a glb that holds an S2 mesh's buffers as stored.
+String meshStreamsName(String mesh) => '$mesh streams';
 
-/// An S2 D3DMesh's vertex state as shipped, for S2's own shaders
-/// (formats/port/slice.md "S2 mesh streams"): Minecraft2.exe binds the
-/// mesh's vertex and index buffers unchanged and its input layout converts
-/// the stored formats (SN16, UN8 and kin) as the GPU reads them, while the
-/// GLB beside it holds decoded, repaired floats for the scene graph
-/// (formats/telltale/visual/meshes.md "D3DMesh, S2").
+/// glTF's component type and whether it is normalised, per stored format.
+const _components = {
+  MeshS2Format.f32x2: (5126, false),
+  MeshS2Format.f32x3: (5126, false),
+  MeshS2Format.sn16x2: (5122, true),
+  MeshS2Format.un16x2: (5123, true),
+  MeshS2Format.sn16x4: (5122, true),
+  MeshS2Format.un16x4: (5123, true),
+  MeshS2Format.u8x4: (5121, false),
+  MeshS2Format.sn8x4: (5120, true),
+  MeshS2Format.un8x4: (5121, true),
+};
+
+/// The glTF attribute an S2 stored attribute goes under: application-specific
+/// (leading underscore), since the values are as stored, not glTF's. The
+/// position is plain floats, and every primitive needs one, so it is glTF's.
+String meshStreamAttribute(String semantic, int set) =>
+    semantic == 'position' && set == 0
+    ? 'POSITION'
+    : '_S2_${semantic.toUpperCase()}_$set';
+
+/// [glb] (a new file when null) with [mesh]'s vertex state as shipped, for S2's
+/// own shaders (formats/port/slice.md "S2 mesh streams"): Minecraft2.exe binds
+/// a mesh's vertex and index buffers unchanged and its input layout converts
+/// the stored formats as the GPU reads them, while the glb's own mesh holds
+/// decoded floats for the scene graph.
 ///
-/// Layout: `u32 magic 'MS2V', u32 version 1, u32 n`, n bytes of UTF-8 JSON
-/// (the header below), zero padding to a multiple of 16, then the payload:
-/// each index buffer and vertex buffer as stored, each starting on a
-/// multiple of 16 bytes at the offset its header entry gives.
-Uint8List encodeMeshStreamsS2(MeshS2 mesh) {
-  final payload = BytesBuilder(copy: false);
-  int put(Uint8List bytes) {
-    final at = payload.length;
-    payload.add(bytes);
-    final pad = (16 - payload.length % 16) % 16;
-    if (pad > 0) payload.add(Uint8List(pad));
-    return at;
-  }
-
-  final indexBuffers = [
-    for (final ib in mesh.indices)
-      {'offset': put(Uint8List.sublistView(_le16(ib))), 'count': ib.length},
+/// The buffers go in the binary chunk as stored, with accessors over them; an
+/// extra mesh no node uses has a primitive per batch, its index range and its
+/// stored attributes, so viewers never draw it. What the renderer needs beyond
+/// that rides as plain values in the primitives' and the mesh's extras.
+Uint8List withMeshStreamsS2(Uint8List? glb, MeshS2 mesh) {
+  final b = glb == null ? GltfBuilder() : GltfBuilder.fromGlb(glb);
+  final indexViews = [
+    for (final ib in mesh.indices) b.addView(_le16(ib), target: 34963),
   ];
-  final vertexBuffers = [
+  final vertexViews = [
     for (final (stride, bytes) in mesh.buffers)
-      {'offset': put(bytes), 'stride': stride, 'size': bytes.length},
+      b.addView(bytes, target: 34962, stride: stride),
   ];
-  // Dart's ints are signed 64-bit: a CRC above 2^63 goes through BigInt.
+  final attributes = <String, int>{};
+  for (final a in mesh.attributes) {
+    final (type, normalized) = _components[a.format]!;
+    final name = meshStreamAttribute(a.semantic.name, a.set);
+    attributes[name] = b.addAccessor({
+      'bufferView': vertexViews[a.buffer],
+      'byteOffset': a.offset,
+      'componentType': type,
+      if (normalized) 'normalized': true,
+      'count': mesh.vertexCount,
+      'type': a.format.count == 2
+          ? 'VEC2'
+          : a.format.count == 3
+          ? 'VEC3'
+          : 'VEC4',
+      if (name == 'POSITION') ...?_bounds(mesh, a),
+    });
+  }
   String hex(int v) =>
       BigInt.from(v).toUnsigned(64).toRadixString(16).padLeft(16, '0');
-  final header = {
-    'format': meshStreamsFormat,
-    'name': mesh.name,
-    'vertexCount': mesh.vertexCount,
-    'flags': mesh.flags,
-    'indexBuffers': indexBuffers,
-    'vertexBuffers': vertexBuffers,
-    'attributes': [
-      for (final a in mesh.attributes)
+  b.addMesh(
+    meshStreamsName(mesh.name),
+    [
+      for (final (i, batch) in mesh.batches.indexed)
         {
-          'semantic': a.semantic.name,
-          'format': a.format.name,
-          'set': a.set,
-          'buffer': a.buffer,
-          'offset': a.offset,
+          'attributes': attributes,
+          'indices': b.addAccessor({
+            'bufferView': indexViews[batch.shadow ? 1 : 0],
+            'byteOffset': batch.startIndex * 2,
+            'componentType': 5123,
+            'count': batch.numIndices,
+            'type': 'SCALAR',
+          }),
+          'extras': {
+            'batch': i,
+            'shadow': batch.shadow,
+            'usage': batch.usage,
+            'minVert': batch.minVert,
+            'maxVert': batch.maxVert,
+            'material': batch.material,
+            // Its bounds as T3MeshBatch stores them: the main view culls each
+            // batch by its sphere (formats/s2/frame.md "Which batches draw").
+            'box': ?_box(batch.raw['mBoundingBox']),
+            'sphere': ?_sphere(batch.raw['mBoundingSphere']),
+          },
         },
     ],
-    'batches': [
-      for (final b in mesh.batches)
-        {
-          'shadow': b.shadow,
-          'startIndex': b.startIndex,
-          'numIndices': b.numIndices,
-          'minVert': b.minVert,
-          'maxVert': b.maxVert,
-          'material': b.material,
-          'usage': b.usage,
-          // Its bounds as T3MeshBatch stores them: the main view culls each
-          // batch by its sphere (formats/s2/frame.md "Which batches draw").
-          'box': _box(b.raw['mBoundingBox']),
-          'sphere': _sphere(b.raw['mBoundingSphere']),
-        },
-    ],
-    'materials': [
-      for (final m in mesh.materials)
-        {'handle': hex(m.handle), 'baseName': hex(m.baseName)},
-    ],
-    'bones': [for (final b in mesh.bones) hex(b)],
-    'uvTransforms': {
-      for (final MapEntry(key: set, value: (scale, offset))
-          in mesh.uvTransforms.entries)
-        '$set': [...scale, ...offset],
+    extras: {
+      'name': mesh.name,
+      'flags': mesh.flags,
+      'materials': [
+        for (final m in mesh.materials)
+          {'handle': hex(m.handle), 'baseName': hex(m.baseName)},
+      ],
+      'bones': [for (final b in mesh.bones) hex(b)],
+      'uvTransforms': {
+        for (final MapEntry(key: set, value: (scale, offset))
+            in mesh.uvTransforms.entries)
+          '$set': [...scale, ...offset],
+      },
+      'positionScale': mesh.data['mPositionScale'],
+      'positionOffset': mesh.data['mPositionOffset'],
+      'positionWScale': mesh.data['mPositionWScale'],
+      // The mesh's bounds as T3MeshData stores them: the cascade cull reads
+      // the sphere per batch and the shadow fit the box (formats/s2/
+      // lighting.md "The key light's cascades").
+      'boundingBox': ?_box(mesh.data['mBoundingBox']),
+      'boundingSphere': ?_sphere(mesh.data['mBoundingSphere']),
     },
-    'positionScale': mesh.data['mPositionScale'],
-    'positionOffset': mesh.data['mPositionOffset'],
-    'positionWScale': mesh.data['mPositionWScale'],
-    // The mesh's bounds as T3MeshData stores them: the cascade cull reads
-    // the sphere per batch and the shadow fit the box (formats/s2/
-    // lighting.md "The key light's cascades").
-    'boundingBox': _box(mesh.data['mBoundingBox']),
-    'boundingSphere': _sphere(mesh.data['mBoundingSphere']),
-  };
-  final json = utf8.encode(jsonEncode(header));
-  final headLen = 12 + json.length;
-  final pad = (16 - headLen % 16) % 16;
-  final out = BytesBuilder(copy: false)
-    ..add(_u32s([meshStreamsMagic, 1, json.length]))
-    ..add(json)
-    ..add(Uint8List(pad))
-    ..add(payload.takeBytes());
-  return out.takeBytes();
+  );
+  return b.toGlb();
+}
+
+/// glTF's required min and max of a position, from the stored floats.
+Map<String, Object?>? _bounds(MeshS2 mesh, MeshS2Attribute a) {
+  if (a.format != MeshS2Format.f32x3 || mesh.vertexCount == 0) return null;
+  final (stride, bytes) = mesh.buffers[a.buffer];
+  final d = ByteData.sublistView(bytes);
+  final lo = List.filled(3, double.infinity);
+  final hi = List.filled(3, -double.infinity);
+  for (var v = 0; v < mesh.vertexCount; v++) {
+    for (var c = 0; c < 3; c++) {
+      final x = d.getFloat32(v * stride + a.offset + 4 * c, Endian.little);
+      if (x < lo[c]) lo[c] = x;
+      if (x > hi[c]) hi[c] = x;
+    }
+  }
+  return {'min': lo, 'max': hi};
 }
 
 List<double>? _vec(Object? v) =>
@@ -120,14 +153,6 @@ List<double>? _sphere(Object? s) {
   final c = _vec(s['mCenter']);
   final r = s['mRadius'];
   return c == null || r is! num ? null : [...c, r.toDouble()];
-}
-
-Uint8List _u32s(List<int> v) {
-  final b = ByteData(v.length * 4);
-  for (var i = 0; i < v.length; i++) {
-    b.setUint32(i * 4, v[i], Endian.little);
-  }
-  return b.buffer.asUint8List();
 }
 
 Uint8List _le16(Uint16List v) {

@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:telltale/telltale.dart';
 
 import 'bc.dart';
+import 'ktx2.dart';
 import 'png.dart';
 
 part 'texture_convert_s2.dart';
@@ -14,6 +16,7 @@ class ConvertedTexture {
     this.mips = const [],
     this.layers = const [],
     this.raw,
+    this.ktx2,
   ]);
   final Uint8List png;
   final Map<String, Object?> sidecar;
@@ -31,6 +34,10 @@ class ConvertedTexture {
   /// sidecar's `rawFile`), every layer and mip in region order.
   final Uint8List? raw;
 
+  /// S2's texture as stored, every level and layer with its values
+  /// (`<stem>.ktx2`); it replaces the sidecar and the raw texels.
+  final Uint8List? ktx2;
+
   /// The files a slice writes for [stem], in order, with their bytes.
   List<(String, Uint8List)> files(String stem) => [
     ('$stem.png', png),
@@ -41,7 +48,10 @@ class ConvertedTexture {
           k == 0 ? '$stem.layer${l + 1}.png' : '$stem.layer${l + 1}.mip$k.png',
           layers[l][k],
         ),
-    if (raw case final Uint8List r) ('$stem.bin', r),
+    if (ktx2 case final Uint8List k)
+      ('$stem.ktx2', k)
+    else if (raw case final Uint8List r)
+      ('$stem.bin', r),
   ];
 }
 
@@ -54,6 +64,9 @@ String _wrap(int w) => switch (w) {
 /// decoding a texel (a headless slice keeps only the sidecars).
 Map<String, Object?> textureSidecar(TextureInfo t) =>
     t.version == 9 ? _sidecarS2(t, 0) : convertTexture(t).sidecar;
+
+/// S2 texture [t] as KTX2 (texelsS2Ktx2), for a slice that writes no PNGs.
+Uint8List textureKtx2S2(TextureInfo t) => _ktx2(t);
 
 /// T3Texture (S1 v5) → PNG (mip 0) + sidecar describing what PNG can't hold,
 /// and with [mips] the shipped mip levels below it as PNGs: the exe uploads

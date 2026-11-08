@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -7,6 +6,7 @@ import 'package:mcsm_math/ucrt.dart' as ucrt;
 import '../constant_block.dart';
 import '../frame_plan.dart';
 import '../shader_index.dart';
+import '../texture_file.dart';
 import 'frame_builder.dart';
 import 'frame_context.dart';
 
@@ -127,10 +127,7 @@ class S2PostDraws {
 
   Map<String, Object?> _fileState(String stem) {
     final root = File(index.dir).parent.path;
-    final f = File('$root/textures/$stem.json');
-    return f.existsSync()
-        ? (jsonDecode(f.readAsStringSync()) as Map).cast<String, Object?>()
-        : const {};
+    return sliceTextureInfo(root, stem) ?? const {};
   }
 
   Map<int, S2SamplerState> _samplers(

@@ -42,8 +42,9 @@ class S2MeshBatch {
   final int startIndex, numIndices, minVert, maxVert, material;
 }
 
-/// An S2 mesh's vertex state as shipped (`meshes/<stem>.s2vtx`, written by
-/// mcsm_convert's encodeMeshStreamsS2).
+/// An S2 mesh's vertex state as shipped: the buffers as stored, in the mesh's
+/// glb under the mesh no node uses (mcsm_convert's withMeshStreamsS2), read
+/// back into the header the renderer works from.
 class S2MeshStreams {
   S2MeshStreams._(this.header, this._bytes, this._payload);
 
@@ -51,19 +52,125 @@ class S2MeshStreams {
   final Uint8List _bytes;
   final int _payload;
 
-  static const _magic = 0x5632534d;
+  static const _glb = 0x46546c67;
 
+  /// The streams in [bytes], a glb or just its head (the binary chunk is read
+  /// only when a buffer is asked for).
   static S2MeshStreams parse(Uint8List bytes) {
     final bd = ByteData.sublistView(bytes);
-    if (bytes.length < 12 || bd.getUint32(0, Endian.little) != _magic) {
-      throw const FormatException('not an S2 mesh-stream file');
+    if (bytes.length < 20 || bd.getUint32(0, Endian.little) != _glb) {
+      throw const FormatException('not a glb');
     }
-    final n = bd.getUint32(8, Endian.little);
-    final header =
-        jsonDecode(utf8.decode(Uint8List.sublistView(bytes, 12, 12 + n)))
+    final n = bd.getUint32(12, Endian.little);
+    final json =
+        jsonDecode(utf8.decode(Uint8List.sublistView(bytes, 20, 20 + n)))
             as Map<String, Object?>;
-    final payload = (12 + n + 15) & ~15;
-    return S2MeshStreams._(header, bytes, payload);
+    return S2MeshStreams._(_header(json), bytes, 28 + n);
+  }
+
+  static const _semantics = {
+    'POSITION': 'position',
+    'NORMAL': 'normal',
+    'TANGENT': 'tangent',
+    'BLENDWEIGHT': 'blendWeight',
+    'BLENDINDEX': 'blendIndex',
+    'COLOR': 'color',
+    'TEXCOORD': 'texCoord',
+  };
+
+  /// The stored format's name from its glTF component type and width.
+  static String _format(Map a) {
+    final width = switch (a['type']) {
+      'VEC2' => 2,
+      'VEC3' => 3,
+      _ => 4,
+    };
+    final norm = a['normalized'] == true;
+    final base = switch (a['componentType']) {
+      5126 => 'f32',
+      5122 => norm ? 'sn16' : 's16',
+      5123 => norm ? 'un16' : 'u16',
+      5120 => norm ? 'sn8' : 's8',
+      5121 => norm ? 'un8' : 'u8',
+      _ => throw FormatException('component type ${a['componentType']}'),
+    };
+    return '${base}x$width';
+  }
+
+  static Map<String, Object?> _header(Map<String, Object?> json) {
+    final meshes = (json['meshes'] as List? ?? const []).cast<Map>();
+    final mesh = meshes.firstWhere(
+      (m) => (m['name'] as String? ?? '').endsWith(' streams'),
+      orElse: () => throw const FormatException('no stored streams'),
+    );
+    final views = (json['bufferViews'] as List).cast<Map>();
+    final accessors = (json['accessors'] as List).cast<Map>();
+    final extras = (mesh['extras'] as Map).cast<String, Object?>();
+    final primitives = (mesh['primitives'] as List).cast<Map>().toList()
+      ..sort(
+        (a, b) =>
+            ((a['extras'] as Map)['batch'] as int) -
+            ((b['extras'] as Map)['batch'] as int),
+      );
+
+    final attributes = (primitives.first['attributes'] as Map)
+        .cast<String, int>();
+    final vertexViews = {
+      for (final i in attributes.values) accessors[i]['bufferView'] as int,
+    }.toList()..sort();
+    final indexViews = <bool, int>{
+      for (final p in primitives)
+        (p['extras'] as Map)['shadow'] as bool:
+            accessors[p['indices'] as int]['bufferView'] as int,
+    };
+    return {
+      ...extras,
+      'vertexCount': accessors[attributes.values.first]['count'],
+      'indexBuffers': [
+        for (final shadow in const [false, true])
+          if (indexViews[shadow] case final int v)
+            {
+              'offset': views[v]['byteOffset'] ?? 0,
+              'count': (views[v]['byteLength'] as int) ~/ 2,
+            },
+      ],
+      'vertexBuffers': [
+        for (final v in vertexViews)
+          {
+            'offset': views[v]['byteOffset'] ?? 0,
+            'stride': views[v]['byteStride'],
+            'size': views[v]['byteLength'],
+          },
+      ],
+      'attributes': [
+        for (final MapEntry(:key, :value) in attributes.entries)
+          () {
+            final m = key == 'POSITION'
+                ? RegExp(r'^(POSITION)()$').firstMatch(key)!
+                : RegExp(r'^_S2_([A-Z]+)_(\d+)$').firstMatch(key)!;
+            final a = accessors[value];
+            return {
+              'semantic': _semantics[m[1]]!,
+              'format': _format(a),
+              'set': m[2]!.isEmpty ? 0 : int.parse(m[2]!),
+              'buffer': vertexViews.indexOf(a['bufferView'] as int),
+              'offset': a['byteOffset'] ?? 0,
+            };
+          }(),
+      ],
+      'batches': [
+        for (final p in primitives)
+          () {
+            final e = (p['extras'] as Map).cast<String, Object?>();
+            final i = accessors[p['indices'] as int];
+            return {
+              ...e,
+              'startIndex': ((i['byteOffset'] as int?) ?? 0) ~/ 2,
+              'numIndices': i['count'],
+            };
+          }(),
+      ],
+    };
   }
 
   String get name => header['name'] as String;

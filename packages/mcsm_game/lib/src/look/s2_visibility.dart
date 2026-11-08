@@ -126,18 +126,18 @@ class S2Visibility {
     return s2FrustumPlanes(vp);
   }
 
-  /// A mesh's stored bounds from its `.s2vtx` header (the payload is not
+  /// A mesh's stored bounds from its glb's head (the binary chunk is not
   /// read).
   Float64List? _readBounds(String stem) {
-    final f = File('$_meshDir/$stem.s2vtx');
+    final f = File('$_meshDir/$stem.glb');
     if (!f.existsSync()) return null;
     final raf = f.openSync();
     try {
-      final head = raf.readSync(12);
-      if (head.length < 12) return null;
-      final n = ByteData.sublistView(head).getUint32(8, Endian.little);
+      final head = raf.readSync(20);
+      if (head.length < 20) return null;
+      final n = ByteData.sublistView(head).getUint32(12, Endian.little);
       raf.setPositionSync(0);
-      final s = S2MeshStreams.parse(raf.readSync(12 + n));
+      final s = S2MeshStreams.parse(raf.readSync(20 + n));
       final box = s.boundingBox, sphere = s.boundingSphere;
       if (box == null || sphere == null) return null;
       return Float64List.fromList([...box, ...sphere]);

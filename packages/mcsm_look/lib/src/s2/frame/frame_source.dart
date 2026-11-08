@@ -36,7 +36,7 @@ class S2SceneAgent {
   /// Whether the agent draws ("Runtime: Visible" and not hidden).
   final bool visible;
 
-  /// The mesh stems it draws (`meshes/<stem>.s2vtx`).
+  /// The mesh stems it draws (`meshes/<stem>.glb`).
   final List<String> meshes;
 
   /// The skinning matrices of a skinned mesh's bone palette ([palette]:

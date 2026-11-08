@@ -197,3 +197,10 @@ How each parameter of a compiled slot gets its value; the port is `packages/mcsm
 - An object is `{$type, <member>: value, …, $extra?}` with the exe's member names; Symbols are `{$sym, name?}`, handles `{$handle, file?}`, u64 values `{$u64}`, NaN floats `{$f32bits}`, raw bytes (the pre-shader buffer) `{$base64}`, and the compiled slots `$extra.compiled: [{slot, data}]`.
 - The code is `packages/telltale/lib/src/assets/material_s2.dart` (`materialToJson`, `materialFromJson`, `encodeMaterial`); the reader is the codec in `packages/telltale/lib/src/meta/codecs_material_s2.dart` (the bit sets: `codecs_assets_s2.dart`).
 - All 49,280 instances re-encode byte for byte from their mirror (bytes → mirror → JSON text → mirror → bytes), and all 289 props that carry one round-trip through `mcsm json s2 --check`.
+
+## In a slice [LOCAL material_record_s2.dart]
+
+- A slice stores each material as a record of named values (`s2MaterialRecord`), under the `MCSM_telltale_material` extension of the glTF material whose T3MeshMaterial handle matches it, in the mesh's `.glb`; a material prop, or a mesh with no `.glb`, gets a materials-only `materials/<file>.gltf`.
+- A record: `name`, `runtime` (parameter key → the agent key that overrides it), `flags`, and per compiled slot `parameters` (`key`, `property`, `value` type, `flags`, `row`, pre-shader `input`), `textures` (`key`, `file`, `input` index, `property`, `types`), `transforms` (`prefix`, `flags`, `rows`, `inputs`), `preShaders` (`value`, `flags`, `at`, `row`) with `preShaderCode` (the byte code, base64), `passes` (`pass`, `blend`, `crc`), `channels`, `shaderInputs`, `flags`, `rows` (Base and Main sizes) and `inputs`.
+- Keys and CRCs are 16 hex digits.
+- Generated shaders compute what pre-shaders write; the byte code stays for the rows a define reads directly and for translated programs.

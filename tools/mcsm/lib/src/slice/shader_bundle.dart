@@ -2,8 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
-
 import 'metal_check.dart';
 import 'shader_bundle_split.dart';
 
@@ -40,6 +38,15 @@ Map<String, Object> s2BundleEntry(String file, String stage) => {
   'targets': s2BundleBackends.keys.toList(),
   ...s2EntryOptions,
 };
+
+/// [glsl] with each uniform block not in [bound] made a plain struct with a
+/// private instance of the same name: code that still names it compiles, and
+/// nothing asks for a binding the compiled shader doesn't have.
+String unboundBlocksAsStructs(String glsl, Set<String> bound) =>
+    glsl.replaceAllMapped(RegExp(r'uniform (\w+) \{([^}]*)\} (\w+);'), (m) {
+      if (bound.contains(m[1])) return m[0]!;
+      return 'struct ${m[1]}_unbound {${m[2]}};\n${m[1]}_unbound ${m[3]};';
+    });
 
 /// Where engine builds live under the data root ([findS2Impellerc]).
 List<String> engineRoots(String data) => [
@@ -91,18 +98,18 @@ class ShaderBundleReport {
   final Map<String, int> bytes;
 }
 
-/// Builds the slice's shader bundles from `shaders/glsl/` with impellerc
-/// and records per shader where it went in `shaders/build.json`.
-///
-/// Each distinct translation is bundled once, as `g<hash>`, in shards of
-/// [shard] entries ([jobs] impellerc runs at a time); each shard is split
-/// into one gzip-compressed bundle per backend,
-/// `bundle/<metal|vulkan>/<k>.shaderbundle.gz`, as a player opens only its
-/// own. The GLSL is removed after (`mcsm shaders find` regenerates it).
-/// A failing shard is retried entry by entry; entries name their backends
-/// ("targets"), so GL is not compiled. On macOS each entry's MSL is also
-/// compiled with Apple's compiler, as the engine compiles it at run time; a
-/// shader whose MSL does not compile records `metalError`.
+/// Builds the slice's shader bundles from its program tree with impellerc:
+/// every file under `shaders/programs/<effect>/` is one entry, named
+/// `<effect>/<file>`, in shards of [shard] entries per effect ([jobs]
+/// impellerc runs at a time). Each shard is split into one gzip-compressed
+/// bundle per backend, `bundle/<metal|vulkan>/<effect>.<k>.shaderbundle.gz`,
+/// as a player opens only its own, and its sources move to
+/// `programs/<effect>/<k>/`, the editable form, where a renderer finds them.
+/// A block the compiler drops is made a plain struct there, so the source
+/// declares exactly what the shader binds. A failing shard is retried entry
+/// by entry; entries name their backends ("targets"), so GL is not compiled.
+/// On macOS each entry's MSL is also compiled with Apple's compiler, as the
+/// engine compiles it at run time. What failed goes to `shaders/build.log`.
 Future<ShaderBundleReport> buildS2ShaderBundle(
   String sliceDir, {
   required String impellerc,
@@ -110,36 +117,31 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
   int shard = 200,
 }) async {
   final root = '$sliceDir/shaders';
-  final manifest =
-      jsonDecode(File('$root/programs.json').readAsStringSync())
-          as Map<String, Object?>;
-  final shaders = (manifest['shaders'] as Map)
-      .cast<String, Map<String, Object?>>();
-  final status = <String, Map<String, Object?>>{};
+  final tree = Directory('$root/programs');
   final entries = <String, (String, String)>{}; // entry → (file, stage)
-  final entryOf = <String, String>{};
-  for (final MapEntry(key: id, value: s) in shaders.entries) {
-    if (s['glsl'] == null) {
-      status[id] = {'state': 'untranslated', 'error': s['error']};
-      continue;
-    }
-    final file = '$root/${s['glsl']}';
-    final e =
-        'g${sha1.convert(File(file).readAsBytesSync()).toString().substring(0, 16)}';
-    entries.putIfAbsent(e, () => (file, s['stage'] as String));
-    entryOf[id] = e;
+  for (final f in tree.listSync(recursive: true).whereType<File>()) {
+    final rel = f.path.substring(tree.path.length + 1);
+    // Bodies are included by programs, not entries of their own.
+    if (rel.split('/').contains('bodies')) continue;
+    entries[rel] = (f.path, rel.split('.').last);
   }
-  final todo = entries.keys.toList()..sort();
   final out = Directory('$root/bundle');
   if (out.existsSync()) out.deleteSync(recursive: true);
   for (final d in s2BundleBackends.values) {
     Directory('${out.path}/$d').createSync(recursive: true);
   }
   final failed = <String, String>{};
-  final shardOf = <String, int>{};
-  final groups = [
-    for (var i = 0; i < todo.length; i += shard)
-      todo.sublist(i, (i + shard).clamp(0, todo.length)),
+  final byEffect = <String, List<String>>{};
+  for (final e in entries.keys.toList()..sort()) {
+    (byEffect[e.split('/').first] ??= []).add(e);
+  }
+  final groups = <(String, List<String>)>[
+    for (final MapEntry(key: effect, value: all) in byEffect.entries)
+      for (var i = 0; i < all.length; i += shard)
+        (
+          '$effect.${i ~/ shard}',
+          all.sublist(i, (i + shard).clamp(0, all.length)),
+        ),
   ];
   var next = 0;
 
@@ -150,6 +152,7 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
     final r = await Process.run(impellerc, [
       '--sl=$file',
       '--shader-bundle=${jsonEncode(spec)}',
+      '--include=${tree.path}',
       ...s2ImpellercArgs,
     ]);
     if (r.exitCode == 0) return null;
@@ -168,9 +171,26 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
 
   final metal = MetalCompiler.find();
   final metalErrors = <String, String>{};
+  var bundled = 0;
 
-  Future<void> split(String full, int k, List<String> ids) async {
-    final bytes = File(full).readAsBytesSync();
+  Future<void> split(String full, String k, List<String> ids) async {
+    var bytes = File(full).readAsBytesSync();
+    // Blocks the compiler dropped leave the kept sources, and the shard is
+    // built again from them, so source and bundle agree.
+    var rewrote = false;
+    for (final MapEntry(key: e, value: msl) in metalSources(bytes).entries) {
+      final bound = metalBoundBlocks(msl).toSet();
+      final f = File(entries[e]!.$1);
+      final text = f.readAsStringSync();
+      final kept = unboundBlocksAsStructs(text, bound);
+      if (kept != text) {
+        f.writeAsStringSync(kept);
+        rewrote = true;
+      }
+    }
+    if (rewrote && await build(ids, full) == null) {
+      bytes = File(full).readAsBytesSync();
+    }
     // The engine compiles the MSL at run time; Apple's compiler checks it.
     if (metal != null) {
       for (final MapEntry(key: e, value: msl) in metalSources(bytes).entries) {
@@ -187,15 +207,22 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
       ).writeAsBytesSync(gzip.encode(one));
     }
     File(full).deleteSync();
+    // The sources move under their shard, where the renderer looks.
+    final shardDir = k.substring(k.lastIndexOf('.') + 1);
     for (final e in ids) {
-      shardOf[e] = k;
+      final (file, _) = entries[e]!;
+      final effect = e.substring(0, e.indexOf('/'));
+      final name = e.substring(e.indexOf('/') + 1);
+      final to = File('${tree.path}/$effect/$shardDir/$name')
+        ..parent.createSync(recursive: true);
+      File(file).renameSync(to.path);
     }
+    bundled += ids.length;
   }
 
   Future<void> worker() async {
     while (next < groups.length) {
-      final k = next++;
-      final ids = groups[k];
+      final (k, ids) = groups[next++];
       final full = '${out.path}/$k.shaderbundle';
       if (await build(ids, full) == null) {
         await split(full, k, ids);
@@ -216,54 +243,30 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
       if (good.isNotEmpty && await build(good, full) == null) {
         await split(full, k, good);
       }
+      // A source that didn't bundle goes, so no renderer looks for it.
+      for (final e in failed.keys) {
+        final f = File(entries[e]!.$1);
+        if (f.existsSync()) f.deleteSync();
+      }
     }
   }
 
   await Future.wait([for (var j = 0; j < jobs; j++) worker()]);
-  for (final MapEntry(key: id, value: e) in entryOf.entries) {
-    final k = shardOf[e];
-    status[id] = k != null
-        ? {
-            'state': 'bundled',
-            'entry': e,
-            'shard': k,
-            if (metalErrors[e] case final String m) 'metalError': m,
-          }
-        : {
-            'state': 'failed',
-            'entry': e,
-            'error': failed[e] ?? 'its shard failed',
-          };
-  }
-  final glsl = Directory('$root/glsl');
-  if (glsl.existsSync()) glsl.deleteSync(recursive: true);
   final bytes = {
     for (final d in s2BundleBackends.values)
       d: Directory(
         '${out.path}/$d',
       ).listSync().whereType<File>().fold(0, (s, f) => s + f.lengthSync()),
   };
-  final bundled = status.values.where((s) => s['state'] == 'bundled').length;
-  final failedIds = {
-    for (final MapEntry(key: id, value: s) in status.entries)
-      if (s['state'] == 'failed') id: s['error'] as String,
-  };
-  File('$root/build.json').writeAsStringSync(
-    const JsonEncoder.withIndent(' ').convert({
-      'impellerc': impellerc,
-      'backends': s2BundleBackends,
-      'options': s2EntryOptions,
-      'metalChecked': metal != null,
-      'metalErrors': metalErrors.length,
-      'shards': groups.length,
-      'entries': todo.length,
-      'bundled': bundled,
-      'failed': failedIds.length,
-      'bytes': bytes,
-      'shaders': Map.fromEntries(
-        status.entries.toList()..sort((a, b) => a.key.compareTo(b.key)),
-      ),
-    }),
+  File('$root/build.log').writeAsStringSync(
+    [
+      'impellerc $impellerc; ${entries.length} entries, $bundled bundled, '
+          '${failed.length} failed, Metal checked: ${metal != null}',
+      for (final MapEntry(:key, :value) in failed.entries)
+        'failed $key: $value',
+      for (final MapEntry(:key, :value) in metalErrors.entries)
+        'metal $key: $value',
+    ].join('\n'),
   );
-  return ShaderBundleReport(bundled, failedIds, bytes);
+  return ShaderBundleReport(bundled, failed, bytes);
 }

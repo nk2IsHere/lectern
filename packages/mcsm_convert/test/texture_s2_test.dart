@@ -113,14 +113,19 @@ void main() {
     final c = convertTexture(t);
     expect(c.layers.length, 5);
     expect(pngPixels(c.layers[4].first, 1, 1), [255, 255, 0, 128]);
-    expect(c.raw!.length, 6 * 8);
+    expect(c.raw, isNull);
     expect(c.sidecar['rawFormat'], 'rgba16f');
+    // KTX2: R16G16B16A16_SFLOAT, six faces, one level of 6 × 8 bytes.
+    final k = ByteData.sublistView(c.ktx2!);
+    expect(k.getUint32(12, Endian.little), 97);
+    expect(k.getUint32(36, Endian.little), 6);
+    expect(k.getUint64(80 + 8, Endian.little), 6 * 8);
     // A headless slice's sidecar, without the texels, is the same.
     expect(textureSidecar(t), c.sidecar);
     expect(c.files('t').map((f) => f.$1), [
       't.png',
       for (var k = 1; k < 6; k++) 't.layer$k.png',
-      't.bin',
+      't.ktx2',
     ]);
   });
 
@@ -140,6 +145,9 @@ void main() {
     for (var z = 0; z < 3; z++) {
       expect(t.mip(0, layer: z), [z, z, z, 255, z, z, z, 255]);
     }
-    expect(convertTexture(t).sidecar['layout'], '3d');
+    final c = convertTexture(t);
+    expect(c.sidecar['layout'], '3d');
+    // KTX2's pixel depth holds the slices.
+    expect(ByteData.sublistView(c.ktx2!).getUint32(28, Endian.little), 3);
   });
 }

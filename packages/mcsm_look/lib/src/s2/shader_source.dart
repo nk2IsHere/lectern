@@ -1,0 +1,94 @@
+import 'buffer_members.dart';
+import 'constant_block.dart';
+import 'exe_tables_s2.g.dart';
+
+/// A shader's record (the fields S2Shader reads) from the GLSL the slice kept
+/// for it: each fact is in a declaration. Blocks are named uniform blocks,
+/// sized by their rows or members; textures and storage by their names;
+/// samplers by `s#`, paired with textures where the code samples through
+/// them; vertex inputs by `vsi<register>_<SEMANTIC><index>` (a translated
+/// shader's by `vsi<register>` and the comment after it).
+Map<String, Object?> s2ShaderRecordFromSource(String source, String stage) {
+  final blocks = <Map<String, Object?>>[];
+  for (final m in RegExp(
+    r'uniform (\w+) \{([^}]*)\} (\w+);',
+  ).allMatches(source)) {
+    final rows = RegExp(r'^\s*uvec4 data\[(\d+)\];\s*$').firstMatch(m[2]!);
+    blocks.add({
+      'name': m[1],
+      'parameter': s2ParameterIds[m[1]],
+      'slot': int.tryParse(m[3]!.replaceFirst('cb', '')) ?? 0,
+      'rows': rows != null ? int.parse(rows[1]!) : _rows(m[1]!, source),
+    });
+  }
+  final textures = [
+    for (final m in RegExp(
+      r'uniform (\w*texture\w*) (\w+);(?: // t(\d+))?',
+    ).allMatches(source))
+      {
+        'name': m[2],
+        'type': m[1],
+        'parameter': s2ParameterIds[m[2]],
+        'slot': int.tryParse(m[3] ?? '') ?? 0,
+      },
+  ];
+  final samplers = [
+    for (final m in RegExp(
+      r'uniform sampler(Shadow)? s(\d+);',
+    ).allMatches(source))
+      {
+        'name': 's${m[2]}',
+        'slot': int.parse(m[2]!),
+        'comparison': m[1] != null,
+      },
+  ];
+  // Translated code names the pair where it samples; native code through a
+  // `<texture>_S` define.
+  final pairs = {
+    for (final m in RegExp(r'sampler\w*\((\w+), s(\d+)\)').allMatches(source))
+      m[1]!: int.parse(m[2]!),
+    for (final m in RegExp(r'#define (\w+)_S s(\d+)').allMatches(source))
+      m[1]!: int.parse(m[2]!),
+  };
+  // A native shader names an input by register and semantic; a translated
+  // one by register, with the semantic in the comment after it.
+  final attributes = [
+    for (final m in RegExp(
+      r'layout\(location = (\d+)\) in (\w+) vsi(\d+)(?:_([A-Z]+?)(\d+);|; // ([A-Z]+?)(\d+)\()',
+    ).allMatches(source))
+      {
+        'location': int.parse(m[1]!),
+        'register': int.parse(m[3]!),
+        'semantic': m[4] ?? m[6],
+        'index': int.parse(m[5] ?? m[7]!),
+        'type': m[2],
+        'name': m[4] == null ? 'vsi${m[3]}' : 'vsi${m[3]}_${m[4]}${m[5]}',
+      },
+  ];
+  final storage = <String, String>{
+    for (final m in RegExp(r'uniform (\w*image\w*) (\w+);').allMatches(source))
+      m[2]!: m[1]!,
+    for (final m in RegExp(r'buffer (Raw\w+) \{').allMatches(source))
+      m[1]!: 'buffer',
+  };
+  return {
+    'stage': stage,
+    'blocks': blocks,
+    'textures': textures,
+    'samplers': samplers,
+    if (attributes.isNotEmpty) 'attributes': attributes,
+    if (storage.isNotEmpty) 'storage': storage,
+    'bindings': [
+      for (final t in textures)
+        {'name': t['name'], 'size': 0, 'sampler': ?pairs[t['name']]},
+    ],
+  };
+}
+
+/// Rows of a frame buffer declared with its members (buffers.glsl's form).
+int _rows(String name, String source) {
+  final id = s2BufferIds[name];
+  if (id == null) return 0;
+  final members = s2BufferMembers(source)[id] ?? const <String, S2Member>{};
+  return (s2BlockSize(members) + 3) ~/ 4;
+}

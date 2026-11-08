@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../buffer_members.dart';
 import '../constant_block.dart';
 import '../draw_buffers.dart';
 import '../frame_plan.dart';
@@ -37,7 +38,7 @@ class S2MeshDraw {
   );
   final S2SceneAgent agent;
 
-  /// The mesh's stem (`meshes/<stem>.s2vtx`).
+  /// The mesh's stem (`meshes/<stem>.glb`).
   final String stem;
   final S2MeshStreams mesh;
 
@@ -586,21 +587,10 @@ S2DrawPlan? s2MeshDrawPlan(
   );
 }
 
-/// A constant buffer's member table by its block name, found once per index
-/// (a scan of every shader's blocks per draw cost more than the draw).
+/// A constant buffer's member table by its block name.
 Map<String, S2Member> _members(S2ShaderIndex index, String name) =>
-    (_memberTables[index] ??= {})[name] ??= () {
-      for (final s in index.shaders.values) {
-        for (final b in s.blocks) {
-          if (b.name == name) return index.members[b.parameter]!;
-        }
-      }
-      throw StateError('no members for $name');
-    }();
-
-final _memberTables = Expando<Map<String, Map<String, S2Member>>>(
-  's2 member tables',
-);
+    index.members[s2BufferIds[name]] ??
+    (throw StateError('no members for $name'));
 
 /// [d]'s material inputs by shader name (`Sampler_sMaterialInput<i>`).
 Map<String, (S2TextureRef, S2SamplerState?)> _materialTextures(

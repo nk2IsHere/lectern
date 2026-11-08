@@ -46,6 +46,18 @@ class MetalCompiler {
   }
 }
 
+/// The uniform blocks [msl] really binds: `constant Name& x [[buffer(n)]]`.
+List<String> metalBoundBlocks(Uint8List msl) {
+  final text = String.fromCharCodes(msl);
+  final found = {
+    for (final m in RegExp(
+      r'constant (\w+)&\s+\w+\s*\[\[buffer\(',
+    ).allMatches(text))
+      m[1]!,
+  };
+  return found.toList()..sort();
+}
+
 /// Each entry's `metal_desktop` source in an impellerc bundle.
 Map<String, Uint8List> metalSources(Uint8List bundle) {
   final out = <String, Uint8List>{};

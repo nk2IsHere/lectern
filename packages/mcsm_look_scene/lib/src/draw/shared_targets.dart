@@ -8,7 +8,6 @@
 // one per host: a host per scene (72 UI scenes are loaded at startup) each
 // holding its own full-screen chain cost gigabytes at a Retina window.
 
-import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -19,6 +18,7 @@ import 'package:flutter_scene/scene.dart';
 import 'package:flutter_scene/src/gpu/gpu.dart' as gpu_src;
 import 'package:flutter_scene/src/render/frame_transients.dart'
     show rendererSubmissions;
+import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show FileAssetBundle;
 
 /// The [keep] most recently used values by key (a size), made on demand.
@@ -79,10 +79,8 @@ Future<gpu.Texture> sharedFileTexture(
 /// (its sidecar's `mipFiles`; 0 for slices made before, or no sidecar).
 int textureMipFiles(String slice, String stem) =>
     _mipFiles.putIfAbsent('$slice|${stem.toLowerCase()}', () {
-      final f = File('$slice/textures/$stem.json');
-      if (!f.existsSync()) return 0;
-      final j = jsonDecode(f.readAsStringSync());
-      return j is Map ? (j['mipFiles'] as num? ?? 0).toInt() : 0;
+      final j = sliceTextureInfo(slice, stem);
+      return j == null ? 0 : (j['mipFiles'] as num? ?? 0).toInt();
     });
 final _mipFiles = <String, int>{};
 

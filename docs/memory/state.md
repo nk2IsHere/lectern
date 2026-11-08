@@ -17,7 +17,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 ## Live data
 
 - `main` is at the latest restructure landing; it is pushed to origin after every gate.
-- S2's live slice: `$MCSM_DATA/converted/s2/slices/adv_orderHallTreasureRoom201` at 2a3a41fc, with the UI and logic scenes S2's Lua adds and its shaders (3,465 programs in the fast form).
+- S2's live slice: `$MCSM_DATA/converted/s2/slices/adv_orderHallTreasureRoom201` at the latest main, with the UI and logic scenes S2's Lua adds and its shaders (3,465 programs in the fast form).
 - S2c reference for "unchanged" checks: `$MCSM_DATA/reference/s2c/current` → s2c4 (the treasure room's four branches to the scene's end against the S2 oracle).
 - S1's live slices in `$MCSM_DATA/converted/s1/slices/`: ep101–ep104, ep108 and `adv_forestTreehouse` sliced at b1a15a44; ep105 and ep106 at dc4cdce1; ep107 at ff7adb42.
 - D1 reference for "unchanged" checks: `$MCSM_DATA/reference/d1/6b38a813/` (see [testing](../areas/testing.md)).
@@ -31,7 +31,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## Next (after the pause, in order)
 
-- S2 native graphics ([spec](../superpowers/specs/2026-11-07-s2-native-graphics-design.md)), the owner's first priority, until all shaders and graphics are native: every shader the treasure room uses is native, compute included, and all 303 materials generate. Next: glTF materials and our own buffer layouts, and effects later episodes reach.
+- S2 native graphics ([spec](../superpowers/specs/2026-11-07-s2-native-graphics-design.md)), the owner's first priority: no custom format defines a treasure room slice's graphics any more (glTF meshes and materials, KTX2 textures, GLSL shaders with no index). Next: A1 against the exe, effects later episodes reach, then speed. A slice from this main needs a player from this main.
 - The S2 renderer's open items (the S2d spec's "L2–L6" next steps): A1 and the first-choice frame recaptured with main's harness, the face program the slice lacks, the UI thread's p95, motion blur and Bokeh, Enlighten's shading in Rival Town, the tablet preset; then one engine release for the gaps it lists.
 - Ep201 playback on from the caves (the S2g spec's "Where it stands" / "Next"): the exe's drive after a swap, the caves' reference, the NavCam follow gap.
 - Re-prune the docs after S2.

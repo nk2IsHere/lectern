@@ -1,6 +1,7 @@
 /// Converts Telltale assets into our engine's formats.
 library;
 
+export 'src/image/ktx2.dart';
 export 'src/image/png.dart';
 export 'src/image/bc.dart';
 export 'src/image/texture_convert.dart';
@@ -31,5 +32,6 @@ export 'src/shader/dxbc_opcodes.dart';
 export 'src/shader/dxbc_program.dart';
 export 'src/shader/glsl_geometry.dart';
 export 'src/shader/glsl_translator.dart';
+export 'src/shader/preshader_glsl.dart';
 export 'src/shader/program_select.dart';
 export 'src/shader/surface_gen.dart';

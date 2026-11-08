@@ -82,8 +82,22 @@ class EffectBuffers {
     final out = <int, _Scalar>{};
     var at = 0;
     for (final m in RegExp(r'(\w+) (\w+)(?:\[(\d+)\])?;').allMatches(fields)) {
-      final (kind, width) = _types[m[1]]!;
       final count = m[3] == null ? null : int.parse(m[3]!);
+      if (m[1] == 'mat4') {
+        // Four rows, each read by its index.
+        at = (at + 3) ~/ 4 * 4;
+        for (var e = 0; e < (count ?? 1); e++) {
+          for (var r = 0; r < 4; r++) {
+            final base = '$instance.${m[2]}${count == null ? '' : '[$e]'}[$r]';
+            for (var l = 0; l < 4; l++) {
+              out[at + e * 16 + r * 4 + l] = _Scalar(base, l, 4, 'f');
+            }
+          }
+        }
+        at += (count ?? 1) * 16;
+        continue;
+      }
+      final (kind, width) = _types[m[1]]!;
       final align = count != null || width >= 3 ? 4 : width;
       at = (at + align - 1) ~/ align * align;
       for (var e = 0; e < (count ?? 1); e++) {
