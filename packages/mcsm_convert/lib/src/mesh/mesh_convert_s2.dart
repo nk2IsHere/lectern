@@ -128,16 +128,16 @@ Uint8List convertMeshS2(
     uvSets['uv${a.set}'] = uvSets.length;
     used.add(a);
   }
-  // COLOR_n likewise contiguous, extras.colorSets naming `color<set>`.
-  final colorSets = <String, int>{};
+  // Vertex colour is data to S2's shaders (sway weights, a vertex alpha), not
+  // a tint: glTF's COLOR_n multiplies base colour, and black data would draw
+  // black, so it goes under a name of its own (`_COLOR_<set>`).
   for (final set in const [0, 1]) {
     if (mesh.attribute(MeshS2Semantic.color, set) case final a?
         when a.format == MeshS2Format.un8x4) {
-      attrs['COLOR_${colorSets.length}'] = b.addUByte4Accessor(
+      attrs['_COLOR_$set'] = b.addUByte4Accessor(
         mesh.bytes(a),
         normalized: true,
       );
-      colorSets['color$set'] = colorSets.length;
       used.add(a);
     }
   }
@@ -240,7 +240,6 @@ Uint8List convertMeshS2(
     extras: {
       'version': mesh.raw['mVersion'],
       if (uvSets.isNotEmpty) 'uvSets': uvSets,
-      if (colorSets.isNotEmpty) 'colorSets': colorSets,
       'attributes': [
         for (final a in mesh.attributes)
           {'semantic': a.semantic.name, 'set': a.set, 'format': a.format.name},
