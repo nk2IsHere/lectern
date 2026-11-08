@@ -21,12 +21,17 @@ Map<String, Object?> s2MaterialRecord(Map<String, Object?> entry) {
         sym(r['mName']): sym(r['mRuntimeName']),
     },
     'flags': m['mFlags'],
+    if (m['mLegacyBlendModeRuntimeProperty'] case final Map v
+        when v[r'$sym'] != null && s2Hex64(v[r'$sym'] as String) != _zero)
+      'legacyBlend': s2Hex64(v[r'$sym'] as String),
     'slots': {
       for (final c in compiled)
         '${c['slot']}': _slot((c['data'] as Map).cast<String, Object?>(), sym),
     },
   };
 }
+
+const _zero = '0000000000000000';
 
 Map<String, Object?> _slot(
   Map<String, Object?> d,

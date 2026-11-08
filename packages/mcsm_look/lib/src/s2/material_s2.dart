@@ -138,7 +138,13 @@ class S2MaterialSlot {
 /// A material as a mesh or material prop ships it (T3MaterialData), from the
 /// mirror's JSON (`materials/<mesh>.d3dmesh.json` entries' `material`).
 class S2Material {
-  S2Material._(this.name, this.runtime, this.flags, this.slots);
+  S2Material._(
+    this.name,
+    this.runtime,
+    this.flags,
+    this.slots, {
+    this.legacyBlend,
+  });
 
   /// mMaterialName (16 hex digits).
   final String name;
@@ -148,6 +154,12 @@ class S2Material {
   final Map<String, String> runtime;
   final int flags;
   final Map<int, S2MaterialSlot> slots;
+
+  /// mLegacyBlendModeRuntimeProperty (16 hex digits), null when unset: a
+  /// legacy material's blend mode is the mesh agent's value of this key
+  /// (the sky's stars set 5, additive), not `Material - Blend Mode`.
+  /// [ORACLE2 ep201 recap, the stars drawn One + One]
+  final String? legacyBlend;
 
   /// A material from its record in a slice (s2MaterialRecord).
   static S2Material fromRecord(Map<String, Object?> r) => S2Material._(
@@ -159,6 +171,7 @@ class S2Material {
           in (r['slots'] as Map).cast<String, Map>().entries)
         int.parse(key): _recordSlot(value.cast<String, Object?>()),
     },
+    legacyBlend: r['legacyBlend'] as String?,
   );
 
   static S2MaterialSlot _recordSlot(Map<String, Object?> d) {
@@ -242,8 +255,14 @@ class S2Material {
       },
       m['mFlags'] as int,
       slots,
+      legacyBlend: switch (m['mLegacyBlendModeRuntimeProperty']) {
+        final Map v when v[r'$sym'] != null => _nonZero(sym(v)),
+        _ => null,
+      },
     );
   }
+
+  static String? _nonZero(String hex) => hex == '0000000000000000' ? null : hex;
 
   static S2MaterialSlot _slot(
     Map<String, Object?> d,

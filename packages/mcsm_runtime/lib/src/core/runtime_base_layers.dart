@@ -25,6 +25,7 @@ extension RuntimeBaseLayers on Runtime {
         k,
         slice.agentValueOf(a, k),
         priority: priorities[k],
+        scene: a.scene,
         remap: Runtime.walkAnimatorRemap(
           a.name,
           slice.agentValueOf(a, 'Idle Agent Remap'),
@@ -49,6 +50,7 @@ extension RuntimeBaseLayers on Runtime {
     Object? value, {
     int? priority,
     Map<String, String>? remap,
+    String? scene,
   }) {
     switch (value) {
       case {'mhAnim': {'file': final String f}} when f.isNotEmpty:
@@ -57,6 +59,7 @@ extension RuntimeBaseLayers on Runtime {
           key,
           f,
           priority: priority ?? Runtime.baseLayerAnimPriority(key),
+          scene: scene,
         );
       case {'mhChore': {'file': final String f}} when f.isNotEmpty:
         if (slice.chore(f) == null) {
@@ -74,6 +77,7 @@ extension RuntimeBaseLayers on Runtime {
                   : Runtime.baseLayerPriority),
           loop: true,
           remap: remap ?? {'default': agent},
+          scene: scene,
         );
         if (engine.playing.last.agents.isEmpty) {
           log.add(time, 'warning', {'what': '$agent: $key $f drives no agent'});
@@ -94,6 +98,7 @@ extension RuntimeBaseLayers on Runtime {
     String key,
     String anm, {
     required int priority,
+    String? scene,
   }) {
     final clip = engine.clipFor(agent, anm);
     if (clip == null) {
@@ -102,7 +107,7 @@ extension RuntimeBaseLayers on Runtime {
     }
     final c = Controller(length: clip.length, priority: priority, looping: true)
       ..play();
-    engine.playClip(agent, anm, c, mover: true, owned: true);
+    engine.playClip(agent, anm, c, mover: true, owned: true, scene: scene);
     final h = ChoreHandle(anm, c, loop: true, scheduler: scheduler);
     _handles.add(h);
     c.onStopped.add(snapFn(handleGone(h), 'rt.handleGone', [this, h]));

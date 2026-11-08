@@ -50,7 +50,7 @@ What is in flight right now is in [state.md](state.md).
 
 ## One engine for both seasons
 
-- After S1 and S2 are both playable, unify them: one runtime, one renderer and one handling path.
+- After S1 and S2 are both playable, unify them: one runtime, one renderer and one handling path. The renderer merge (owner, 2026-11-08): S1's flutter_scene look and S2's exe-pass renderer become one, so both seasons run and are edited in one maintainable way.
 - S1's data, its UI included, is converted to S2's formats where they differ, not the other way round.
 
 ## Smooth transitions (a mod)

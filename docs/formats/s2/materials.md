@@ -164,6 +164,11 @@ How each parameter of a compiled slot gets its value; the port is `packages/mcsm
 - What fills the `_runtime.prop` set is not traced: no such file ships [LOCAL catalog]. The port puts each runtime key at the parameter's value in the material's chain [INF]: without a value the key would be missing and the draw would lose the material's own value.
 - The port: `mcsm_game`'s `S2MaterialRuntime`, at agent setup in S2 sessions, from the manifest's mesh list (a later mesh change is not followed yet).
 
+### Legacy blend modes [ORACLE2 ep201 recap, cs_Enter_16 16.03 s] [LOCAL obj_skydomeStars]
+
+- A legacy material (its prop's parent `module_legacy_material.prop`) names a key in `mLegacyBlendModeRuntimeProperty`, and the mesh agent's value of that key is its blend mode: the sky's `obj_skydomeStars` sets it (`2806db239fa7a80b`, a `BlendMode`) to 5 in every scene that has it, and the exe draws the stars One + One over the dome and leaves them out of the G-buffer pass, though their material compiled only blend mode 0 programs. Without it the stars draw opaque and black over the sky. [INF the fallback to `Material - Blend Mode` when the agent has no value]
+- A slice's material record carries the key as `legacyBlend`.
+
 ### The conversion [EXE2 0x1407bb7b0, 0x1401cd380, 0x1401738a0]
 
 - The callback hands the property's floats to 0x1407bb7b0, which takes n of them: 1, 2, 3, 4 and 4 for value types 0–4.

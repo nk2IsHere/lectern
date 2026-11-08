@@ -294,7 +294,8 @@ void registerChoreSnap(SnapRegistry reg) {
           ..str(o.anm)
           ..ref(o.controller)
           ..boolean(o.mover)
-          ..boolean(o.owned);
+          ..boolean(o.owned)
+          ..strOrNull(o.scene);
       },
       make: (r) => ClipLayer(
         r.str(),
@@ -302,6 +303,7 @@ void registerChoreSnap(SnapRegistry reg) {
         r.ref<Controller>(),
         mover: r.boolean(),
         owned: r.boolean(),
+        scene: r.strOrNull(),
       ),
     )
     // --- the slice's data, by reference --------------------------------

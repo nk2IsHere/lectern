@@ -4,8 +4,8 @@
 #   data/work/coordinator/winelock.sh --s2 s2r research/2026-11-03/s2r/oracle/frame.sh capture stop
 #   research/2026-11-03/s2r/oracle/frame.sh xvfb state fetch xvfb-stop clean   (outside the lock)
 # capture: the game with RenderDoc's layer and DXVK's descriptor heap and buffers off (so the
-# capture replays), the debug start "Treasure Room Intro" with Ellie's banner hidden, cs_Enter_1
-# sought to FRAME_T (default 3.5 s), FRAME_STEPS more 1/30 s steps if set (past the chore's end),
+# capture replays), the debug start FRAME_START (default "Treasure Room Intro") with Ellie's banner
+# hidden, FRAME_AGENT's (default Lukas) FRAME_CHORE (default cs_Enter_1) sought to FRAME_T (default 3.5 s), FRAME_STEPS more 1/30 s steps if set (past the chore's end),
 # FRAME_LUA run if set, one 1/30 s step captured by the harness and by RenderDoc (F12);
 # FRAME_PRE_LUA runs before the debug start and FRAME_POST_LUA after the capture, its answer in
 # <out>/post_lua.json (e.g. a print hook installed before the start and read after). state: rdc_state.py over the capture on our own Xvfb. fetch: the results
@@ -37,14 +37,15 @@ capture)
   "${H[@]}" dt $DT
   "${H[@]}" every 'code=if AgentExists("obj_bannersEllie201") and not AgentIsHidden("obj_bannersEllie201") then AgentHide("obj_bannersEllie201", true) AgentSetWorldPos("obj_bannersEllie201", Vector(0, -1000, 0)) end'
   [[ -n ${FRAME_PRE_LUA:-} ]] && "${H[@]}" lua "$(cat "$FRAME_PRE_LUA")"
-  "${H[@]}" debug-start Minecraft201 "Treasure Room Intro" || exit 1
-  "${H[@]}" wait "(H.controller_time('Lukas', 'cs_Enter_1') or 0) > 0" 120 || exit 1
+  CT="H.controller_time('${FRAME_AGENT:-Lukas}', '${FRAME_CHORE:-cs_Enter_1}')"
+  "${H[@]}" debug-start Minecraft201 "${FRAME_START:-Treasure Room Intro}" || exit 1
+  "${H[@]}" wait "($CT or 0) > 0" 300 || exit 1
   "${H[@]}" pause
-  "${H[@]}" seek "H.controller_time('Lukas', 'cs_Enter_1')" ${FRAME_T:-3.5} $DT
+  "${H[@]}" seek "$CT" ${FRAME_T:-3.5} $DT
   [[ -n ${FRAME_STEPS:-} ]] && "${H[@]}" step "$FRAME_STEPS" $DT
   [[ -n ${FRAME_LUA:-} ]] && "${H[@]}" lua "$(cat "$FRAME_LUA")"
   sleep 4
-  "${H[@]}" capture "$CW" 1 - "return H.controller_time('Lukas', 'cs_Enter_1')"
+  "${H[@]}" capture "$CW" 1 - "return $CT"
   "${H[@]}" step 1 $DT
   "${H[@]}" capture-stop
   "${H[@]}" capture-flush

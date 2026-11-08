@@ -1,0 +1,23 @@
+# The recap's sky agents in the exe at a moment of the recap: from the menus
+# as newgame-branch.txt starts it, FRAMES frames after the recap script's
+# start, their light and render keys as JSON.
+#   OUT=<local dir> VMD=<new VM dir> SLOT=<new slot> FRAMES=810 harness.dart --season=2 run sky-probe.txt
+restart
+dt 0.033333335
+wait "H.imap_active('BootTitle') and not ControllerIsPlaying(H.upvalue('BootTitle_OnButtonStart', 'mTitleController'))" 600
+thread 'BootTitle_OnButtonStart()'
+wait "SubProject_GetCurrent() == 'Menu' and rawget(_G, 'Menu_Main_Episodes') ~= nil" 600
+waitframes 90 300
+lua 'GetPreferences()["Saved Game Bundle"] = "${SLOT}.bundle" return true'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+thread 'Menu_Main_Episodes()'
+waitframes 120 300
+thread 'CreateEventLogEvent("Save File Creator Button Executed", "label_startNow", true) Menu_CharacterSelect(false, false, false)'
+waitframes 60 200
+thread 'Menu_CharacterSelect_Complete(7)'
+waitframes 150 300
+thread 'Menu_Episodes_LogCommand("Start 1") Menu_Episodes_Start(1, true)'
+wait "rawget(_G, 'ScriptManagerGetCurrentScriptName') and ScriptManagerGetCurrentScriptName() == 'PreviouslyOnMC201.lua'" 900
+waitframes ${FRAMES} 3000
+pause
+lua 'local out = {} for _, s in ipairs({"A", "B", "C", "D", "E", "F", "G", "H"}) do local n = "obj_skydomeCloudGroup" .. s local a = AgentFindInScene(n, "adv_previouslyOnMC201.scene") if a then out[n] = tostring(AgentIsHidden(a)) .. " vis=" .. tostring(AgentGetProperty(a, "Runtime: Visible")) .. " pos=" .. tostring(AgentGetWorldPos(a)) .. " alpha=" .. tostring(AgentGetProperty(a, "Render Global Alpha Multiply")) end end return out' > ${OUT}/clouds.json

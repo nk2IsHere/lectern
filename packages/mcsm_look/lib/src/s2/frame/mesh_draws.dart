@@ -64,8 +64,16 @@ class S2MeshDraw {
   S2MeshBatch get batch => mesh.batches[batchIndex];
   S2MaterialSlot get slot => material.slots[0]!;
 
-  /// `Material - Blend Mode` (0 opaque, 3 alpha test, …).
-  late final int blendMode = s2Enum(chain, 'Material - Blend Mode', 0);
+  /// `Material - Blend Mode` (0 opaque, 3 alpha test, …), or a legacy
+  /// material's blend key on the agent (S2Material.legacyBlend).
+  late final int blendMode = switch (material.legacyBlend) {
+    final k? => s2Enum(
+      _agent._a.keys,
+      k,
+      s2Enum(chain, 'Material - Blend Mode', 0),
+    ),
+    null => s2Enum(chain, 'Material - Blend Mode', 0),
+  };
 
   /// A blended draw: its blend mode, a set `Render Constant Alpha`, or
   /// `Render Force As Alpha` (program_choice.dart s2Translucent).

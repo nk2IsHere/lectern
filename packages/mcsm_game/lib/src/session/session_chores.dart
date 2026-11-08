@@ -33,7 +33,7 @@ extension GameSessionChores on GameSession {
     // Into the agent's own AnimationManager, linked with the Mover, as a base
     // layer is, so the clip poses the agent (see formats/telltale/engine-api/
     // saves.md, "PlayAnimation").
-    runtime.engine.playClip(a.name, name, c, mover: true);
+    runtime.engine.playClip(a.name, name, c, mover: true, scene: a.scene.name);
     return c;
   }
 

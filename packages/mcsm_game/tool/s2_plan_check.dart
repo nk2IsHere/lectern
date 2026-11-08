@@ -6,7 +6,7 @@
 /// --s2-replay.
 ///
 /// ```
-/// dart run tool/s2_plan_check.dart <slice> <replay dir>
+/// dart run tool/s2_plan_check.dart <slice> <replay dir, or - for ours only>
 ///     [--script=OrderHallTreasureRoom201] [--chore=cs_Enter_1]
 ///     [--time=3.5333] [--steps=<n>] [--out=<dir>] [--prefs=<prefs.json>]
 ///     [--timings] [--bench=<n>] [-v]
@@ -43,7 +43,7 @@ String? _opt(List<String> args, String name) {
 Future<void> main(List<String> args) async {
   final pos = [
     for (final a in args)
-      if (!a.startsWith('-')) a,
+      if (!a.startsWith('-') || a == '-') a,
   ];
   if (pos.length < 2) {
     stdout.writeln('usage: s2_plan_check.dart <slice> <replay dir> [options]');
@@ -72,30 +72,39 @@ Future<void> main(List<String> args) async {
   g.controls.focused = true;
   // The frame step the oracle's harness fixes (`dt 0.0333333`), which the
   // exe's motion blur intensity and scene clock read.
+  CameraView? view(String name) {
+    final cam = g.scenes.scene(name)?.camera;
+    if (cam == null) return null;
+    final clip = cameraClipPlanes(g, cam);
+    return CameraView(
+      cam.name,
+      cameraFov(g, cam),
+      near: clip.near,
+      far: clip.far,
+    );
+  }
+
+  // The shown 3D scene's camera, as the player's draw answers give it (an
+  // episode's recap has no chore camera of the S1 kind).
+  String? shownName() => firstDrawn3dScene(g.runtime.slice, [
+    for (final s in g.scenes.active)
+      (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
+  ]);
+  CameraView? shown() => switch (shownName()) {
+    final n? => view(n),
+    null => null,
+  };
+
   final source = S2RuntimeFrameSource(
     g.runtime,
-    cameraView: () => g.runtime.camera.current,
+    cameraView: () => g.runtime.camera.current ?? shown(),
     step: double.parse(_opt(args, 'dt') ?? '0.0333333'),
     // The UI scenes with their cameras as the draw answers give them, and
     // their texts as the game resolved them this tick.
-    uiScenes: () => s2UiSceneViews(
-      g.runtime.slice,
-      [
-        for (final s in g.scenes.active)
-          (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
-      ],
-      (name) {
-        final cam = g.scenes.scene(name)?.camera;
-        if (cam == null) return null;
-        final clip = cameraClipPlanes(g, cam);
-        return CameraView(
-          cam.name,
-          cameraFov(g, cam),
-          near: clip.near,
-          far: clip.far,
-        );
-      },
-    ),
+    uiScenes: () => s2UiSceneViews(g.runtime.slice, [
+      for (final s in g.scenes.active)
+        (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
+    ], view),
     cursorOf: () => switch (g.controls.cursorLook) {
       final look? when !g.controls.cursorHidden => S2Cursor(
         x: g.controls.cursor.x,
@@ -125,7 +134,7 @@ Future<void> main(List<String> args) async {
     g.tick();
     // Every frame, as the player builds it: the plan carries the last
     // frame's view and the scene clock.
-    plan = builder.build(source);
+    plan = builder.build(source..scene = shownName());
     _sum(totals, builder.timings);
     final at = [
       for (final c in g.runtime.engine.playing)
@@ -138,7 +147,7 @@ Future<void> main(List<String> args) async {
   for (var k = int.parse(_opt(args, 'steps') ?? '0'); k > 0; k--) {
     if (every.isNotEmpty) g.lua.sm.doString(every);
     g.tick();
-    plan = builder.build(source);
+    plan = builder.build(source..scene = shownName());
   }
   // --bench=<n>: the last frame built n more times on the same state, its
   // groups' CPU time averaged (the plan written is the one built before).
@@ -146,7 +155,7 @@ Future<void> main(List<String> args) async {
     totals.clear();
     final sw = Stopwatch()..start();
     for (var k = 0; k < n; k++) {
-      builder.build(source);
+      builder.build(source..scene = shownName());
       _sum(totals, builder.timings);
     }
     stdout.writeln(
@@ -169,30 +178,37 @@ Future<void> main(List<String> args) async {
     exitCode = 1;
     return;
   }
-  final exe = planFromJson(
-    jsonDecode(File('$replay/plan.json').readAsStringSync())
-        as Map<String, Object?>,
-    (name) => File('$replay/blob/$name').readAsBytesSync(),
-  );
-  final diff = S2PlanDiff(
-    index,
-    verbose: args.contains('-v'),
-    hideMissing: args.contains('--hide-missing'),
-  )..compare(plan, exe);
-  if (args.contains('--summary')) {
-    for (final (name, same, differ) in diff.passes) {
-      stdout.writeln('$name: $same same, $differ differ');
-    }
-  } else {
-    diff.lines.forEach(stdout.writeln);
-  }
   for (final w in builder.warnings) {
     stdout.writeln('builder: $w');
   }
-  stdout.writeln('${diff.same} same, ${diff.differ} differ');
+  // `-` for the replay dir: only our plan, for --s2-replay (a moment no
+  // oracle capture has a replay plan of).
+  S2PlanDiff? diff;
+  if (replay != '-') {
+    final exe = planFromJson(
+      jsonDecode(File('$replay/plan.json').readAsStringSync())
+          as Map<String, Object?>,
+      (name) => File('$replay/blob/$name').readAsBytesSync(),
+    );
+    diff = S2PlanDiff(
+      index,
+      verbose: args.contains('-v'),
+      hideMissing: args.contains('--hide-missing'),
+    )..compare(plan, exe);
+    if (args.contains('--summary')) {
+      for (final (name, same, differ) in diff.passes) {
+        stdout.writeln('$name: $same same, $differ differ');
+      }
+    } else {
+      diff.lines.forEach(stdout.writeln);
+    }
+    stdout.writeln('${diff.same} same, ${diff.differ} differ');
+  }
   if (_opt(args, 'out') case final out?) {
     Directory(out).createSync(recursive: true);
-    File('$out/targets.json').writeAsStringSync(jsonEncode(diff.targetPairs));
+    if (diff != null) {
+      File('$out/targets.json').writeAsStringSync(jsonEncode(diff.targetPairs));
+    }
     Directory('$out/blob').createSync(recursive: true);
     var n = 0;
     String put(Uint8List b) {

@@ -161,6 +161,7 @@ class ChoreEngine {
     int priority = 100,
     Map<String, String> remap = const {},
     bool start = true,
+    String? scene,
   }) {
     final file = slice.chore(chore);
     if (file == null) {
@@ -186,6 +187,7 @@ class ChoreEngine {
       loader: slice.chore,
       knownMissing: slice.isUnresolved,
       ruleTest: ruleTest,
+      scene: scene,
     );
     problems.addAll(inst.problems);
     // Every agent instance in the tree is controlled once the root plays, so
@@ -193,7 +195,7 @@ class ChoreEngine {
     // [INF]).
     final attached = [
       for (final ai in _agentInsts(inst))
-        if (ai.attach != null) ai,
+        if (ai.attach != null && live(ai.sceneAgent, inst.scene)) ai,
     ];
     if (start) {
       for (final ai in attached) {
@@ -420,11 +422,28 @@ class ChoreEngine {
     Controller controller, {
     bool mover = false,
     bool owned = false,
+    String? scene,
   }) {
-    final l = ClipLayer(agent, anm, controller, mover: mover, owned: owned);
+    final l = ClipLayer(
+      agent,
+      anm,
+      controller,
+      mover: mover,
+      owned: owned,
+      scene: scene,
+    );
     clipLayers.add(l);
     controller.onRemoved.add(stopClipFn(controller));
     return l;
+  }
+
+  /// Whether a chore or clip of [scene] drives [agent] now: always without a
+  /// scene; with one, while the name finds that scene's agent, so a hidden
+  /// scene's copy of a name leaves the shown one alone ([ChoreInst.scene]).
+  bool live(String agent, String? scene) {
+    if (scene == null) return true;
+    final own = slice.agent(agent, scene: scene);
+    return own == null || identical(own, slice.agent(agent));
   }
 
   /// [stopClip] of [controller] as its stop callback (with its recipe).

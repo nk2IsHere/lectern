@@ -30,6 +30,7 @@ extension GameSessionAgents on GameSession {
         a.name,
         propsOf(a).get(symbolOfLua('Idle Agent Remap'))?.value,
       ),
+      scene: a.scene.name,
     );
     if (h == null) return;
     a.baseLayers[key] = h;

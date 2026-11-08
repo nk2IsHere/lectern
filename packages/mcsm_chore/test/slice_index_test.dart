@@ -434,6 +434,22 @@ void main() {
       ]);
     });
 
+    // Two open scenes with an agent of the same name: an agent's own chore
+    // (its scene given) drives the name only while the name finds that
+    // scene's agent, so a hidden scene's idles leave the shown one's alone.
+    test('a scene-scoped chore drives a name only while its scene is live', () {
+      twoScenes();
+      final s = SliceIndex(dir.path);
+      final e = ChoreEngine(s);
+      final s2 = s.allAgents.firstWhere((a) => a.scene == 's2.scene');
+      s.liveAgent = (n) => n == 'a' ? s2 : null;
+      expect(e.live('A', null), isTrue);
+      expect(e.live('A', 's2.scene'), isTrue);
+      expect(e.live('A', 's1.scene'), isFalse);
+      // A name the scene has no agent of (a logic agent) stays driven.
+      expect(e.live('logic_game', 's1.scene'), isTrue);
+    });
+
     // Agent::Find sees live agents only: with the game's resolver set, a 3D
     // scene's agent that isn't live resolves to nothing by name (its scene's
     // sets are never written from another scene); the logic and UI agents

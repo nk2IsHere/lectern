@@ -44,6 +44,7 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 - One-frame placement pops at chore hand-overs fall inside RenderDelay holds in both games, so they stay in the sim state (and the corpus) and are not drawn.
 - Look-at runs from S1's own `GenerateLookAtTargets` through the solver; a target that doesn't exist at chore play never aims.
 - The detailed rules, with addresses and oracle evidence, are in [properties](../formats/telltale/engine-api/properties.md) "Chore-written values", [chore-values](../formats/telltale/chore-values.md) and [chore-mixing](../formats/telltale/chore-mixing.md).
+- An agent's own chores and clips (its walk animator's idle, its base layers, its style idles, `PlayAnimation`) carry its scene, and the engine applies them to a name only while the name finds that scene's agent (`ChoreEngine.live`): an episode can hold two open scenes with agents of the same name, and a hidden scene's idles would otherwise drive the shown scene's agents. Cutscene and dialog chores bind by name.
 
 ### The session
 

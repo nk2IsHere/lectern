@@ -32,6 +32,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
     final perAgent = <String, _Layer>{};
     for (final r in _roots) {
       for (final ai in r.agents) {
+        if (!live(ai.sceneAgent, r.scene)) continue;
         final sk = _skeleton(ai.sceneAgent);
         final parts = _gather(ai, sk).parts();
         // Each per-name mover mixer (absoluteNode, pathDistanceNode) enters
@@ -47,6 +48,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
     // movers only when linked with the Mover (AddAnimation: the base
     // layers' flags −1 keep bit 0x2, the forward clip's −3 clear it).
     for (final l in [...clipLayers]) {
+      if (!live(l.agent, l.scene)) continue;
       if (_clipLayerParts(l) case (final p, final pri)) {
         (perAgent[l.agent] ??= _layer(
           _skeleton(l.agent),
@@ -65,6 +67,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
     final perAgent = <String, _Layer>{};
     for (final r in _roots) {
       for (final ai in r.agents) {
+        if (!live(ai.sceneAgent, r.scene)) continue;
         final sk = _skeleton(ai.sceneAgent);
         // A skeleton-less agent has no pose (its prop clips and blocking are
         // values): nothing to gather (perf).
@@ -76,6 +79,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
       }
     }
     for (final l in [...clipLayers]) {
+      if (!live(l.agent, l.scene)) continue;
       final sk = _skeleton(l.agent);
       if (sk == null) continue;
       if (_clipLayerParts(l) case (final p, final pri)) {
@@ -187,7 +191,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
         final layer = _layer(sk);
         for (final r in _roots) {
           for (final ai in r.agents) {
-            if (ai.sceneAgent != agent) continue;
+            if (ai.sceneAgent != agent || !live(agent, r.scene)) continue;
             layer.addParts(
               _gather(ai, sk).parts(),
               priority: r.controller.priority,
@@ -196,7 +200,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
           }
         }
         for (final l in clipLayers) {
-          if (l.agent != agent) continue;
+          if (l.agent != agent || !live(agent, l.scene)) continue;
           if (_clipLayerParts(l) case (final p, final pri)) {
             layer.addParts(p, priority: pri);
           }

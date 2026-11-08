@@ -464,6 +464,7 @@ class AgentStyle {
         'Default': agent.name,
         'DEFAULT': agent.name,
       },
+      scene: agent.scene.name,
     );
     if (!live) {
       // A finished top leaves nothing to fade out.
@@ -535,6 +536,7 @@ class AgentStyle {
         'Default': agent.name,
         'DEFAULT': agent.name,
       },
+      scene: agent.scene.name,
     );
     final live = cur != null && !cur.controller.finished;
     if (live) h.controller.setTime(cur.controller.time);

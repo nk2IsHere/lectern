@@ -110,7 +110,8 @@ class ChoreInst {
   /// A top-level chore (`ChorePlay` → `CreateAgents`).
   /// [remap] holds the ChorePlay pairs {chore agent: scene agent}; [sceneAgent]
   /// finds scene agents (all exist when null); [bottomScene] names the
-  /// bottom scene for the `.scene` / audio-interface fallback.
+  /// bottom scene for the `.scene` / audio-interface fallback; [scene]: the
+  /// scene whose agents the chore drives ([scene]'s doc).
   ChoreInst(
     this.data, {
     Controller? controller,
@@ -120,7 +121,9 @@ class ChoreInst {
     ChoreLoader? loader,
     bool Function(String file)? knownMissing,
     RuleTest? ruleTest,
-  }) : controller =
+    String? scene,
+  }) : _scene = scene,
+       controller =
            controller ??
            Controller(length: data.length, endPause: data.endPause),
        parent = null,
@@ -204,18 +207,35 @@ class ChoreInst {
       _knownMissing = null,
       _ruleTest = null;
 
-  /// A snapshot of the chore's remap, agents and (a root's) problems.
+  /// A snapshot of the chore's remap, agents and (a root's) problems and
+  /// scene.
   void snapWrite(SnapWriter w) {
     w.map(_remap, w.str, w.str);
     w.list(agents, w.ref);
-    if (parent == null) w.strs(problems);
+    if (parent == null) {
+      w.strs(problems);
+      w.strOrNull(_scene);
+    }
   }
 
   void snapRead(SnapReader r) {
     r.mapInto(_remap, r.str, r.str);
     r.listInto(agents, r.ref<ChoreAgentInst>);
-    if (parent == null) r.listInto(problems, r.str);
+    if (parent == null) {
+      r.listInto(problems, r.str);
+      _scene = r.strOrNull();
+    }
   }
+
+  /// The scene whose agents an agent's own chore drives (its walk
+  /// animator's idle, its base layers, a style idle, a chore played on it):
+  /// in an episode two open scenes can hold agents of the same name (the
+  /// recap and the treasure room it adds), and the exe binds a chore's
+  /// agents in its own scene, so the engine applies this chore to a name
+  /// only while that scene's agent is the one the name finds; null: any
+  /// (cutscenes, dialogs). Nested chores take their root's.
+  String? get scene => parent?.scene ?? _scene;
+  String? _scene;
 
   int get snapDepth => _depth;
 

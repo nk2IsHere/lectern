@@ -129,7 +129,7 @@ class WalkAnimator {
         looping: true,
       )..ownContribution = 0;
       forward = c;
-      s.runtime.engine.playClip(agent.name, anm, c);
+      s.runtime.engine.playClip(agent.name, anm, c, scene: agent.scene.name);
       return;
     }
     if (chore == null || s.slice.chore(chore) == null) return;
@@ -139,6 +139,7 @@ class WalkAnimator {
       loop: true,
       remap: Runtime.walkAnimatorRemap(agent.name, _key('Idle Agent Remap')),
       start: false,
+      scene: agent.scene.name,
     );
     final c = h.controller..ownContribution = 0;
     _forwardHandle = h;

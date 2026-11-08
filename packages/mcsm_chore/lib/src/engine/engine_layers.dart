@@ -533,9 +533,13 @@ class ClipLayer {
     this.controller, {
     this.mover = false,
     this.owned = false,
+    this.scene,
   });
   final String agent, anm;
   final Controller controller;
+
+  /// The scene of the agent the clip plays on ([ChoreInst.scene]'s rule).
+  final String? scene;
 
   /// Linked with the Mover: the clip's movers reach the agent.
   final bool mover;

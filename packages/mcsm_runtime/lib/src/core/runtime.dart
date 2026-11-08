@@ -283,7 +283,8 @@ class Runtime {
 
   /// [start] false: `Chore::Play` alone, its controller never played (the
   /// WalkAnimator's forward chore, which its Update pauses when the agent
-  /// moves).
+  /// moves). [scene]: an agent's own chore, applied to that scene's agents
+  /// only (ChoreInst.scene).
   ChoreHandle playChore(
     String file, {
     int priority = 100,
@@ -291,10 +292,18 @@ class Runtime {
     double timeScale = 1,
     Map<String, String> remap = const {},
     bool start = true,
+    String? scene,
   }) {
-    final c = engine.play(file, priority: priority, remap: remap, start: start)
-      ..looping = loop
-      ..timeScale = timeScale;
+    final c =
+        engine.play(
+            file,
+            priority: priority,
+            remap: remap,
+            start: start,
+            scene: scene,
+          )
+          ..looping = loop
+          ..timeScale = timeScale;
     final inst = engine.playing.last;
     for (final f in [...chorePlayed]) {
       f(file, inst);
