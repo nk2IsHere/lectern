@@ -4,7 +4,7 @@ description: Where mcsm is now, on one page — phase, live data, in flight, nex
 type: project
 ---
 
-# State (2026-11-04)
+# State (2026-11-08)
 
 Rewrite this page when a landing changes what is live or in flight; never append to it.
 
@@ -16,29 +16,28 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## Live data
 
-- `main` is at the latest restructure landing; it is pushed to origin after every gate.
-- S2's live slice: `$MCSM_DATA/converted/s2/slices/adv_orderHallTreasureRoom201` at the latest main, with the UI and logic scenes S2's Lua adds and its shaders (3,465 programs in the fast form).
+- `main` is pushed to origin after every gate.
+- S2's live slices: the treasure room (`$MCSM_DATA/converted/s2/slices/adv_orderHallTreasureRoom201`, with the UI and logic scenes S2's Lua adds) and the whole episode (`ep201`), both at the latest main with native graphics (glTF meshes and materials, KTX2 textures, GLSL shaders); each one's `RESLICE_COMMAND.txt` names its commit. A slice from a main needs a player from that main.
 - S2c reference for "unchanged" checks: `$MCSM_DATA/reference/s2c/current` → s2c4 (the treasure room's four branches to the scene's end against the S2 oracle).
 - S1's live slices in `$MCSM_DATA/converted/s1/slices/`: ep101–ep104, ep108 and `adv_forestTreehouse` sliced at b1a15a44; ep105 and ep106 at dc4cdce1; ep107 at ff7adb42.
 - D1 reference for "unchanged" checks: `$MCSM_DATA/reference/d1/6b38a813/` (see [testing](../areas/testing.md)).
-- Regression corpus baseline: 6b38a813, 32 runs, with snapshots every 15,000 frames so checks run in chunks of at most about ten minutes; it holds through the whole restructure.
-- Engine release: `engine-deb287481e3c-mcsm9` (`third_party/flutter_engine/RELEASE`): S2's engine features on Metal and Vulkan, impellerc for S2's shaders, Impeller's text-shadow cache keyed by content.
+- Regression corpus baseline: 6b38a813, 32 runs, with snapshots every 15,000 frames.
+- Engine release: `engine-deb287481e3c-mcsm9` (`third_party/flutter_engine/RELEASE`).
 - CI: paused since 2026-10-21; the local gate is the only check.
 
 ## In flight
 
-- Nothing: the project is paused from 2026-11-04 for about a week (usage limits). No agents run.
+- Ep201 in the player: a new game draws from the menu's start through the recap and the treasure room into BeaconTown's free walk (captures `$MCSM_DATA/work/n2-ab/ep4`); S2's music plays; the picture letterboxes.
 
-## Next (after the pause, in order)
+## Next (in order)
 
-- S2 native graphics ([spec](../superpowers/specs/2026-11-07-s2-native-graphics-design.md)), the owner's first priority: no custom format defines a treasure room slice's graphics any more (glTF meshes and materials, KTX2 textures, GLSL shaders with no index). Next: A1 against the exe, effects later episodes reach, then speed. A slice from this main needs a player from this main.
-- The S2 renderer's open items (the S2d spec's "L2–L6" next steps): A1 and the first-choice frame recaptured with main's harness, the face program the slice lacks, the UI thread's p95, motion blur and Bokeh, Enlighten's shading in Rival Town, the tablet preset; then one engine release for the gaps it lists.
-- Ep201 playback on from the caves (the S2g spec's "Where it stands" / "Next"): the exe's drive after a swap, the caves' reference, the NavCam follow gap.
-- Re-prune the docs after S2.
+- Ep201 playable in the player, scene by scene past BeaconTown: the disclaimer card (white where the exe is black), the notification's box and its key glyphs, then the caves, CaveWonders and on, fixing what a capture of each shows.
+- The translated programs `not_native.txt` lists: the particle effects' sampler sets, FX_PostColor's unchecked feature mixes (radial blur, levels, other tonemaps), HBAO's reconstructed normals.
+- S2g: the caves' fights against the exe's reference `cw3` ([spec](../superpowers/specs/2026-11-04-s2g-ep201-design.md) "Next"); the NavCam lag's trace.
+- After S2 plays: fewer shader variants (features that only change values become uniform branches), all assets editable (Enlighten's data included).
 
 ## Open for the owner
 
-- Push main once GitHub is back (it is ahead of origin; GitHub was down on 2026-11-04).
 - S1's additive animation weights: S2 found the exe blends them with the slerp formula; switching S1 would move its corpus and D1 at float level.
 - Old agent scratch in data/work/coordinator/agents (about 14 GB: perf2, engine7, perf4, perf3).
 - Create the private repo's GitHub remote; until then `private/` commits are local.

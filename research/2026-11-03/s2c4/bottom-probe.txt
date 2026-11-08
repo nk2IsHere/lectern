@@ -1,0 +1,12 @@
+# The bottom scene and the music agents while the treasure room plays (formats/s2/sound-frame.md "Music and ambience").
+# OUT=<local dir> harness.dart --season=2 run bottom-probe.txt
+restart
+fmod on=true
+dt 0.033333335
+h switch '"Minecraft201"'
+wait "SubProject_GetCurrent() == 'Minecraft201' and H.debug_count() > 0" 180
+h debug_press '"Treasure Room Intro"'
+wait "rawget(_G, 'ScriptManagerGetCurrentScriptName') and ScriptManagerGetCurrentScriptName() == 'OrderHallTreasureRoom201.lua'" 900
+waitframes 240 400
+pause
+lua 'local b = SceneGetBottomScene() local out = {bottom = tostring(b), active = SceneGetActiveSceneNames(true), music = {}} for _, sn in ipairs(SceneGetActiveSceneNames(true)) do local ok, list = pcall(SceneGetAgents, sn) if ok and list then for _, a in pairs(list) do if AgentHasProperty(a, "Sound Music - Event Name") then out.music[#out.music + 1] = {scene = sn, agent = AgentGetName(a), play = AgentGetProperty(a, "Sound Music - Play"), ev = tostring(AgentGetProperty(a, "Sound Music - Event Name")), vis = SceneIsHidden and tostring(SceneIsHidden(sn)) or "?"} end end end end return out' > ${OUT}/bottom.json

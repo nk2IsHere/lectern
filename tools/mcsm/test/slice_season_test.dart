@@ -53,6 +53,9 @@ void main() {
     );
     expect(roots, contains('skM1_jesse201_skinA.d3dtx'));
     expect(roots, contains('skM1_jesse201_clothesF.d3dtx'));
-    expect(roots.where((r) => r.endsWith('.d3dtx')), hasLength(18));
+    // The recap's armour (PlayerChoice_SetArmor) and the iron chestplate.
+    expect(roots, contains('skM1_jesse201MagnusArmor_clothes.d3dtx'));
+    expect(roots, contains('skM1_jesse201_clothesAIronChestplate.d3dtx'));
+    expect(roots.where((r) => r.endsWith('.d3dtx')), hasLength(36));
   });
 }

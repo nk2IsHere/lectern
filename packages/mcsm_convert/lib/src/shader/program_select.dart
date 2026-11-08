@@ -12,8 +12,9 @@ class SelectedProgram {
 
 /// The programs a slice carries (areas/s2.md "The look"): every program of the slice's
 /// material CRCs at [quality], with all their static and dynamic feature
-/// combinations, and the engine programs whose (effect, static features)
-/// are in [frameKeys].
+/// combinations, and every engine program (no material) of the shared pack:
+/// a scene's camera picks its post features (FX_PostColor alone has 3,200
+/// combinations), so no one frame's set covers an episode.
 ///
 /// A CRC's programs come from the first pack that has any (the shared
 /// `_mem` pack first); the oracle's treasure-room intro drew only from it
@@ -22,8 +23,7 @@ class SelectedProgram {
 /// until then every combination the packs hold is kept.
 List<SelectedProgram> selectS2Programs(
   List<FxPack> packs,
-  Set<int> materialCrcs,
-  Iterable<(int, int)> frameKeys, {
+  Set<int> materialCrcs, {
   int quality = 0,
 }) {
   final out = <SelectedProgram>[];
@@ -36,7 +36,6 @@ List<SelectedProgram> selectS2Programs(
       }
     }
   }
-  final keys = {for (final (e, s) in frameKeys) (e, s)};
   final engineHome = packs.isEmpty ? -1 : 0;
   for (var p = 0; p < packs.length; p++) {
     final programs = packs[p].programs;
@@ -44,9 +43,7 @@ List<SelectedProgram> selectS2Programs(
       final k = programs[i].key;
       if (k.quality != quality) continue;
       final crc = k.materialCrc;
-      final take = crc == s2EngineProgramCrc
-          ? p == engineHome && keys.contains((k.effect, k.staticFeatures))
-          : home[crc] == p;
+      final take = crc == s2EngineProgramCrc ? p == engineHome : home[crc] == p;
       if (take) out.add(SelectedProgram(p, i, programs[i]));
     }
   }

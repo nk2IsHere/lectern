@@ -69,6 +69,13 @@ class S2LookHost {
   void Function(String section, double ms)? onTiming;
   ui.Image? _image;
   Object? _shown;
+
+  /// The painted viewport's width over height.
+  double? _aspect;
+
+  /// Sizes the back buffer for a window of [aspect] (a capture's, which
+  /// shoots the back buffer whole instead of painting it).
+  void fitWindow(double aspect) => _aspect = aspect;
   final _warned = <String>{};
 
   /// Builds and submits this frame's plan ([dt]: the frame's game step).
@@ -82,6 +89,7 @@ class S2LookHost {
       onTiming?.call('count.s2.skipped', 1);
       return;
     }
+    if (_aspect case final a?) builder.fitBackBuffer(a);
     source
       ..scene = view.bottomScene
       ..step = dt;
@@ -142,6 +150,9 @@ class S2LookHost {
 
   /// Draws the last finished frame into [viewport]; false before the first.
   bool paint(ui.Canvas canvas, ui.Rect viewport) {
+    // The next frames' back buffer takes the window's shape, as the exe's
+    // does, so FinalResolve letterboxes and nothing stretches.
+    if (viewport.height > 0) _aspect = viewport.width / viewport.height;
     final t = runner.presented;
     if (t == null) return false;
     if (!identical(t, _shown)) {

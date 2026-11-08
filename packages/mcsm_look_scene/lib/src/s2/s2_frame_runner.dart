@@ -32,6 +32,9 @@ class S2FrameRunner {
 
   /// Problems worth a log line.
   void Function(String)? warn;
+
+  /// Draws skipped so far, each named once.
+  final _failedDraws = <String>{};
   final _failed = <String>{};
 
   /// Prints each draw as it is recorded (`MCSM_S2_TRACE=1`).
@@ -293,9 +296,20 @@ class S2FrameRunner {
     // it (post passes read it as a texture meanwhile); Metal's tiles make a
     // texture read while it is also an attachment undefined, so such a pass
     // gets no depth attachment.
-    final d = r.draws.any((x) => x.state.depthTest || x.state.depthWrite)
+    // A pass that clears its depth keeps it: a shadow map's face with no
+    // casters is only that clear.
+    final d =
+        r.draws.any((x) => x.state.depthTest || x.state.depthWrite) ||
+            r.depth?.clearDepth != null ||
+            r.depth?.clearStencil != null
         ? r.depth
         : null;
+    // Nothing to bind (no colour, no depth to clear or test): the engine
+    // can't begin such a pass, and it would draw nothing.
+    if (colors.isEmpty && d == null) {
+      _srgbAfter(cb, r);
+      return;
+    }
     final pass = cb.createRenderPass(
       gpu.RenderTarget(
         colorAttachments: colors,
@@ -322,7 +336,15 @@ class S2FrameRunner {
       if (trace) {
         warn?.call('s2 draw ${draw.label} ${draw.vertex} ${draw.pixel}');
       }
-      _draw(pass, draw, host);
+      try {
+        _draw(pass, draw, host);
+      } on StateError catch (e) {
+        // A draw the slice can't feed (a missing shader input or resource)
+        // drops out, named once, and the rest of the frame still draws.
+        if (_failedDraws.add('${draw.label}: ${e.message}')) {
+          warn?.call('s2 draw skipped: ${draw.label}: ${e.message}');
+        }
+      }
     }
     _srgbAfter(cb, r);
   }

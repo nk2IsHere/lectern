@@ -103,6 +103,22 @@ void main() {
       expect(paused(r).last, (menu, false));
     });
 
+    test('S2: music in the hidden audio.scene plays though it is not the '
+        'bottom scene, and still pauses at time scale 0', () async {
+      manifest([music('audioScene_musicInterfaceaudio', 'dddd000000000002')]);
+      final (rt, b, r, sc, _) = pauseSetup();
+      rt.engine.minecraft2 = true;
+      sc
+        ..of['audioScene_musicInterfaceaudio'] = 'audio.scene'
+        ..bottom = 'adv_x.scene';
+      await run(rt, b, 0.2);
+      final id = r.of<StartEvent>().single.id;
+      expect(paused(r), isEmpty);
+      sc.scale['audio.scene'] = 0;
+      await run(rt, b, 0.2);
+      expect(paused(r), [(id, true)]);
+    });
+
     // Episode M0 (Task 3): an episode slice's scenes share agent names; a
     // module is its scene's entry, live while that scene is open.
     test('same-named music of two scenes: the next scene adopts the same '

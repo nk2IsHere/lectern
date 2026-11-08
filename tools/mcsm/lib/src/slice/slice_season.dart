@@ -65,6 +65,24 @@ class SliceSeason {
     for (final part in ['skin', 'hair', 'clothes'])
       for (final suffix in ['A', 'B', 'C', 'D', 'E', 'F'])
         'skM1_jesse201_$part$suffix.d3dtx',
+    // PlayerChoice_SetArmor sets his clothes to "skM1_jesse201" .. clothes
+    // .. "_clothes.d3dtx" for each kJesseOutfits entry, and the iron
+    // chestplate to "skM1_jesse201_clothes" .. suffix .. "IronChestplate"
+    // (PlayerChoice.lua); the recap puts Magnus's or Ellie's armour on him.
+    for (final clothes in _s2ArmorClothes)
+      'skM1_jesse201${clothes}_clothes.d3dtx',
+    for (final suffix in ['A', 'B', 'C', 'D', 'E', 'F'])
+      'skM1_jesse201_clothes${suffix}IronChestplate.d3dtx',
+  ];
+
+  /// kJesseOutfits' clothes names besides the iron chestplate
+  /// (PlayerChoice.lua).
+  static final _s2ArmorClothes = [
+    for (var n = 1; n <= 8; n++) 'Armored$n',
+    'EllieArmor',
+    'MagnusArmor',
+    'TimArmor',
+    'PremiumArmor',
   ];
 
   static List<String> _s2PreviousGameSaves() => [

@@ -64,6 +64,15 @@ void collectMaterialCrcs(Object? json, Set<int> out) {
   }
 }
 
+/// The hand-written effects' checked variants: the (effect, static
+/// features) the oracle's intro frame drew with, against which they were
+/// written; an effect the intro never drew was checked on its own A/B and
+/// counts as checked.
+final _introEffects = {for (final (e, _) in s2FrameProgramKeys) e};
+bool _checked(int effect, int staticFeatures) =>
+    !_introEffects.contains(effect) ||
+    s2FrameProgramKeys.contains((effect, staticFeatures));
+
 String _shortPack(String file) => file
     .replaceFirst('MC2_pc_Shaders', '')
     .replaceFirst('.t3fxpack', '')
@@ -100,7 +109,7 @@ ShaderSliceSummary writeS2Shaders({
   // [drawable]: only the material programs the slice's meshes can draw
   // (selectS2DrawablePrograms; a draw that still misses takes its family's
   // nearest program, s2ChooseProgram), for either HBAO preference.
-  var selected = selectS2Programs(packs, materialCrcs, s2FrameProgramKeys);
+  var selected = selectS2Programs(packs, materialCrcs);
   if (drawable != null) {
     selected = selectS2DrawablePrograms(
       selected,
@@ -186,6 +195,7 @@ ShaderSliceSummary writeS2Shaders({
           name,
           program.crcHex,
           features,
+          checked: _checked(program.effect, program.staticFeatures),
         );
       }
       if (spliced != null) {

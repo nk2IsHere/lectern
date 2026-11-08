@@ -24,6 +24,11 @@ S1's sound rules are in [sound-runtime](../telltale/sound-runtime.md); the port'
 - Every emitter asks for its setup and play (level 3) when its agent is set up (0x14060caa0 → 0x14060d090), whether its Play is set or not, so the list holds the open scenes' emitters in their setup order; one whose turn comes without Play set plays nothing but uses the turn. [EXE2 0x14060caa0, 0x14060cb41]
 - In the treasure room's debug start the list's turns go, one per frame from the intro chore's first frame: `audio_eventEmitter01`–`03` (no Play), then the audio scene's `audioScene_eventEmitterAmbience` (`amb_TreasureRoom`, whose Event Name the intro chore has set by then) and the nine `audio_mixEvent_*` (MUS, AMBext, AMBint, Walla, SFX, Langs, LANGSalt, LANGSalt2, NV), each played in the sound frame of its start; the banks were loaded by then, so the bank flags held nothing back. [ORACLE2 ep201 Treasure Room Intro]
 
+## Music and ambience [ORACLE2 ep201 Treasure Room Intro, research/2026-11-03/s2c4/bottom-probe.txt]
+
+- S2's music plays from `audio.scene`: in the treasure room's intro the playing track is `audioScene_musicInterfaceaudio`'s (Play true) in `audio.scene`, which is hidden, while `SceneGetBottomScene` is `adv_orderHallTreasureRoom201.scene`.
+- So S1's rule that a track pauses while its scene isn't the bottom scene ([sound-runtime](../telltale/sound-runtime.md) "Pause") doesn't hold in S2, or no S2 track would ever play; the time scale test stays. The ambience manager is taken to follow the music's rule, as it does in S1. [INF]
+
 ## Values [ORACLE2 ep201 Treasure Room Intro]
 
 - Each emitter instance gets its volume and every float of its agent named as one of the event's parameters before its start; the mix events' `Snap Volume` is one of them (an agent float, not the module's Volume, which stays the instance's volume, 1).

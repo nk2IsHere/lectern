@@ -144,13 +144,17 @@ class AudioBridge {
   }
 
   /// The music and ambience managers' rule (see the formats' "Pause"): a track
-  /// pauses while its scene's time scale is exactly 0 or its scene isn't
-  /// the bottom scene, and resumes in place otherwise.
+  /// pauses while its scene's time scale is exactly 0, and on S1 while its
+  /// scene isn't the bottom scene; it resumes in place otherwise. S2's
+  /// tracks live in the hidden audio.scene, never the bottom scene, and
+  /// play (formats/s2/sound-frame.md "Music and ambience").
   bool _trackPaused(String agent) {
     final sc = scenes;
     final s = _sceneOf(agent);
     if (sc == null || s == null) return false;
-    return sc.timeScale(s) == 0 || sc.bottom?.toLowerCase() != s.toLowerCase();
+    if (sc.timeScale(s) == 0) return true;
+    if (rt.engine.minecraft2) return false;
+    return sc.bottom?.toLowerCase() != s.toLowerCase();
   }
 
   void _setPaused(_Channel ch, bool paused, double now) =>

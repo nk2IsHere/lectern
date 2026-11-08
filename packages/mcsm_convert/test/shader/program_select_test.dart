@@ -36,7 +36,7 @@ Uint8List _pack(List<(int, int, int, int)> programs) {
 
 void main() {
   test(
-    'a CRC comes from the first pack that has it; the frame keys pick engine programs',
+    'a CRC comes from the first pack that has it; every engine program comes from the shared pack',
     () {
       final mem = FxPack.parse(
         _pack([
@@ -51,10 +51,10 @@ void main() {
         _pack([(0, 0x110, 7, 0), (0, 0x100, 9, 0), (26, 0x10, 0, 0)]),
         {},
       );
-      final sel = selectS2Programs([mem, ep2], {7, 9}, [(26, 0x10)]);
+      final sel = selectS2Programs([mem, ep2], {7, 9});
       expect(
         [for (final s in sel) (s.pack, s.index)],
-        [(0, 0), (0, 2), (1, 1)],
+        [(0, 0), (0, 2), (0, 3), (1, 1)],
       );
     },
   );

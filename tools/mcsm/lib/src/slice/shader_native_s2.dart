@@ -157,15 +157,21 @@ class NativeMesh {
 
   /// [translated] with the file of [effect] in place of its body, or null
   /// when it has none.
+  /// [checked]: whether the hand-written file was checked against the
+  /// exe on this variant's features; an unchecked one stays translated (a
+  /// file implements only the features it was written against, and an
+  /// absent feature would compile and quietly not apply).
   String? effectFragment(
     String translated,
     String effect,
     String crc,
-    List<String> features,
-  ) {
+    List<String> features, {
+    bool checked = true,
+  }) {
     if (_skip.contains(effect)) return null;
     final file = _files[effect];
     if (file != null) {
+      if (!checked) return null;
       return _splice(translated, '$_common\n$file', crc, features);
     }
     // A scene pass is a material's alpha test around a fixed output, so its

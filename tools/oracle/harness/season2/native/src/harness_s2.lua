@@ -219,4 +219,20 @@ function H.click(agent, button, action)
   return { agent = agent, codes = codes, kinds = kinds }
 end
 
+-- Values a run keeps across the engine's state resets (a drive script's
+-- step): each LoadScript makes a new state that loads this library afresh,
+-- so the DLL holds them between frames (game.rs after_frame) and hands them
+-- to the new state, whose table is still nil, before its first `every`.
+local kept = nil
+function H.keep(k, v)
+  kept = kept or {}
+  kept[k] = v
+  return v
+end
+function H.kept(k) return kept and kept[k] end
+function H.sync_kept(from)
+  if kept == nil then kept = type(from) == "table" and from or {} end
+  return kept
+end
+
 return H

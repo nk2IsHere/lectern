@@ -297,12 +297,28 @@ pub fn every(req: &Value, r: Reply) {
     r.ok(json!({"code": code}));
 }
 
+/// H.keep's values as the last state left them, for the next state
+/// (harness_s2.lua "Values a run keeps").
+static KEPT: Mutex<Value> = Mutex::new(Value::Null);
+
+/// Gives the current state the kept values when it has none yet, and takes
+/// back what it holds.
+fn sync_kept() {
+    let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+    match lua::call_h("sync_kept", &[kept.clone()]) {
+        Ok(v) => *kept = v,
+        Err(e) => log::line(&format!("sync_kept: {e}")),
+    }
+}
+
 fn after_frame() {
     let every = EVERY.lock().unwrap_or_else(|e| e.into_inner()).clone();
     if let Some(code) = every {
+        sync_kept();
         if let Err(e) = lua::eval(&code) {
             log::line(&format!("every: {e}"));
         }
+        sync_kept();
     }
     capture::frame_end();
     crate::events::drain_lua();

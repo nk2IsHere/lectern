@@ -144,7 +144,12 @@ List<S2MeshDraw> _collect(S2Frame f, bool shadow) {
       if (mesh == null) continue;
       final spheres = assets.spheres(stem, mesh);
       final box = assets.box(stem, mesh);
-      final lm = lightmaps['$stem.d3dmesh'];
+      // A lightmap entry counts only for a mesh with the lightmap UVs its
+      // vertex stage reads (TEXCOORD5): BeaconTown's built sand blocks have
+      // entries but no such stream, and no input layout could feed it. [INF]
+      final lm = mesh.attribute('TEXCOORD', 5) == null
+          ? null
+          : lightmaps['$stem.d3dmesh'];
       var kind = 0;
       for (final (i, b) in mesh.batches.indexed) {
         if (b.shadow != shadow) continue;

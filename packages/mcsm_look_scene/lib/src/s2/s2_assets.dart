@@ -54,6 +54,12 @@ class S2Assets {
     return lib[s.entry!] ?? (throw StateError('$id: no entry ${s.entry}'));
   }
 
+  /// Whether the slice has texture [stem].
+  bool hasTexture(String stem) =>
+      _textures.containsKey('$stem|false') ||
+      _textures.containsKey('$stem|true') ||
+      File('$slice/textures/$stem.ktx2').existsSync();
+
   /// Slice texture [stem] as stored, every mip and layer, sRGB when [srgb]
   /// (the exe's view of a gamma texture, formats/s2/shaders.md "Surface
   /// formats to DXGI").

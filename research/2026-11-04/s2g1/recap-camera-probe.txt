@@ -1,0 +1,27 @@
+# The recap's cameras in a new game (formats/s2/new-game.md "The recap and
+# the treasure room"): from the menus as newgame-branch.txt starts it, every
+# 30 frames for 80 s: the bottom scene, each 3D scene's SceneGetCamera and
+# its scene agent's "Active Camera", as `cam` events.
+#   OUT=<local dir> VMD=<new VM dir> SLOT=<new slot> harness.dart --season=2 run recap-camera-probe.txt
+restart
+dt 0.033333335
+wait "H.imap_active('BootTitle') and not ControllerIsPlaying(H.upvalue('BootTitle_OnButtonStart', 'mTitleController'))" 600
+thread 'BootTitle_OnButtonStart()'
+wait "SubProject_GetCurrent() == 'Menu' and rawget(_G, 'Menu_Main_Episodes') ~= nil" 600
+waitframes 90 300
+lua 'GetPreferences()["Saved Game Bundle"] = "${SLOT}.bundle" return true'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+every code='if rawget(_G, "SceneGetCamera") and rawget(_G, "Game_GetDebug") and GetFrameNumber() % 30 == 0 then local r = {type = "cam", frame = GetFrameNumber(), script = ScriptManagerGetCurrentScriptName()} pcall(function() local b = SceneGetBottomScene() r.bottom = tostring(b) end) for _, sn in ipairs({"adv_previouslyOnMC201.scene", "adv_orderHallTreasureRoom201.scene"}) do pcall(function() local c = SceneGetCamera(sn) r[sn] = c and AgentGetName(c) or "nil" end) pcall(function() r[sn .. " active"] = tostring(AgentGetProperty(sn, "Active Camera")) end) pcall(function() r[sn .. " hidden"] = SceneIsHidden(sn) end) end H.emit(r) end'
+thread 'Menu_Main_Episodes()'
+waitframes 120 300
+thread 'CreateEventLogEvent("Save File Creator Button Executed", "label_startNow", true) Menu_CharacterSelect(false, false, false)'
+waitframes 60 200
+thread 'Menu_CharacterSelect_Complete(7)'
+waitframes 150 300
+thread 'Menu_Episodes_LogCommand("Start 1") Menu_Episodes_Start(1, true)'
+wait "rawget(_G, 'ScriptManagerGetCurrentScriptName') and ScriptManagerGetCurrentScriptName() == 'PreviouslyOnMC201.lua'" 900
+waitframes 2400 2600
+pause
+events.log
+every
+fetch C:/mcsm/oracle/harness/${VMD} ${OUT}/vm

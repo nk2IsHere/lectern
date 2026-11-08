@@ -74,14 +74,25 @@ extension S2RunnerResources on S2FrameRunner {
     );
   }
 
+  /// A slice texture; one the slice lacks reads zeros, as an unbound
+  /// Direct3D 11 view does, and is named once, so the frame still draws.
+  gpu.Texture _file(S2FileTexture f, String type) {
+    if (assets.hasTexture(f.stem)) return assets.texture(f.stem, srgb: f.srgb);
+    if (_failedDraws.add('texture ${f.stem}')) {
+      warn?.call('s2: no texture ${f.stem} in the slice; it reads zeros');
+    }
+    return _constant(
+      type.startsWith('u') ? 'R32G32B32A32_UINT' : 'R8G8B8A8_UNORM',
+      Uint8List(type.startsWith('u') ? 16 : 4),
+      type,
+    );
+  }
+
   gpu.Texture _texture(S2TextureRef? ref, String type) => switch (ref) {
     // A plan's file textures are often the same objects frame to frame
     // (the frame builder keeps a draw's textures), so the lookup by name
     // runs once per object.
-    final S2FileTexture f => _fileTextures[f] ??= assets.texture(
-      f.stem,
-      srgb: f.srgb,
-    ),
+    final S2FileTexture f => _fileTextures[f] ??= _file(f, type),
     // The exe reads its depth target's stencil through a uint view, which
     // the engine can't make: the G-buffer's stencil value (3, every opaque
     // draw's reference) stands in (a known difference: sky pixels count).

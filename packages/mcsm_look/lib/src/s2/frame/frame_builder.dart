@@ -167,6 +167,15 @@ class S2Frame {
   }();
 }
 
+/// The back buffer for a window of [aspect] (width over height) around a
+/// [width] x [height] 3D view: the view grown along the window's longer
+/// side; null for no usable aspect.
+(int, int)? s2BackBufferFor(int width, int height, double aspect) {
+  if (!(aspect > 0) || !aspect.isFinite) return null;
+  if (aspect >= width / height) return ((height * aspect).round(), height);
+  return (width, (width / aspect).round());
+}
+
 /// Builds S2's frame plan from a frame source each frame, pass group by
 /// pass group in Minecraft2.exe's order (formats/s2/frame.md "The frame's
 /// passes"): skinning, local-light shadows, the G-buffer, linear depth and
@@ -184,8 +193,23 @@ class S2FrameBuilder {
   final S2ShaderIndex index;
   final S2RenderPrefs prefs;
 
-  /// The 3D view's render size and the back buffer's.
-  final int width, height, backWidth, backHeight;
+  /// The 3D view's render size.
+  final int width, height;
+
+  /// The back buffer's size: the window's in the exe, which FinalResolve
+  /// letterboxes the 3D view into ([fitBackBuffer]).
+  int backWidth, backHeight;
+
+  /// Sizes the back buffer to a window of [aspect] (width over height): the
+  /// 3D view's size grown along the window's longer side, so the picture
+  /// keeps its shape in any window.
+  void fitBackBuffer(double aspect) {
+    if (s2BackBufferFor(width, height, aspect) case (final w, final h)) {
+      backWidth = w;
+      backHeight = h;
+    }
+  }
+
   final memory = S2FrameMemory();
 
   /// The slice's meshes, materials and texture states the mesh passes read.
