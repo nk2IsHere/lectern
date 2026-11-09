@@ -137,7 +137,9 @@ class S2Frame {
     );
   }
 
-  S2CameraState get cameraState => source.camera!;
+  /// The source's camera, placed once: the world holds still while a frame
+  /// is built, and the opaque sort asks for it per draw.
+  late final S2CameraState cameraState = source.camera!;
 
   /// What the shadow and light-grid groups hand the main pass: the key
   /// light's cascades, each local light's shadow placement by name, and the
