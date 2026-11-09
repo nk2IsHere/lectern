@@ -5,7 +5,6 @@ import 'package:mcsm_math/ucrt.dart' as ucrt;
 import '../camera_buffer.dart';
 import '../matrix_s2.dart';
 import 'frame_builder.dart';
-import 'frame_source.dart';
 import 'mesh_draws.dart';
 
 double _f(double x) => ucrt.r32(x);
@@ -40,18 +39,21 @@ S2ShadowSceneBounds _build(S2Frame f) {
   for (final a in f.source.agents) {
     if (!a.visible) continue;
     for (final stem in a.meshes) {
-      if (a.keys('Mesh $stem - Visible') == false) continue;
+      if (s2MeshHidden(f, a, stem)) continue;
       final mesh = f.builder.assets.streams(stem);
       final box = mesh?.boundingBox;
       // Only meshes with shadow batches count (the sky's clouds have none
       // and stay out of the oracle's scene box). [ORACLE2 A2 capture]
-      if (box == null || !mesh!.batches.any((b) => b.shadow)) continue;
+      if (box == null || !mesh!.hasShadowBatches) continue;
+      final p = _point;
       for (var k = 0; k < 8; k++) {
-        final p = _toWorld(a.world, [
+        _toWorldInto(
+          a.world,
           box[(k & 1) * 3],
           box[1 + ((k >> 1) & 1) * 3],
           box[2 + ((k >> 2) & 1) * 3],
-        ]);
+          p,
+        );
         for (var i = 0; i < 3; i++) {
           if (_f(lo[i] - p[i]) >= 0) lo[i] = p[i];
           if (_f(hi[i] - p[i]) < 0) hi[i] = p[i];
@@ -63,8 +65,8 @@ S2ShadowSceneBounds _build(S2Frame f) {
     lo.fillRange(0, 3, 0);
     hi.fillRange(0, 3, 0);
   }
-  final groups = <String, List<S2MeshDraw>>{};
-  final reach = <String, bool>{};
+  final groups = <(String, String), List<S2MeshDraw>>{};
+  final reach = <(String, String), bool>{};
   final keyGroups = f.lights.keyLights.isEmpty
       ? 0xff
       : f.lights.keyLights.first.groups;
@@ -76,21 +78,21 @@ S2ShadowSceneBounds _build(S2Frame f) {
   for (final (i, a) in f.source.agents.indexed) {
     agentOrder[a.name] = i;
   }
-  final ordered = [for (final (i, d) in draws.indexed) (i, d)]
+  final rank = [for (final d in draws) agentOrder[d.agent.name]!];
+  final ordered = List.generate(draws.length, (i) => i)
     ..sort((x, y) {
-      final byAgent = agentOrder[y.$2.agent.name]!.compareTo(
-        agentOrder[x.$2.agent.name]!,
-      );
-      return byAgent != 0 ? byAgent : x.$1.compareTo(y.$1);
+      final byAgent = rank[y].compareTo(rank[x]);
+      return byAgent != 0 ? byAgent : x.compareTo(y);
     });
-  for (final (_, d) in ordered) {
-    if (!_castsKeyShadow(d.agent)) continue;
+  for (final i in ordered) {
+    final d = draws[i];
+    if (!d.castsEnvShadow) continue;
     // A caster's group must be one the key light lights (Groups).
     // [formats/s2/frame.md]
     if ((1 << d.group) & keyGroups == 0) continue;
     final box = d.mesh.boundingBox;
     if (box == null) continue;
-    final key = '${d.agent.name}\u0000${d.stem}';
+    final key = (d.agent.name, d.stem);
     if (!(reach[key] ??= _overlaps(
       _boxRect(d.agent.world, box, rect.$1),
       rect.$2,
@@ -103,6 +105,24 @@ S2ShadowSceneBounds _build(S2Frame f) {
     for (final g in groups.values) S2ShadowCaster(g),
   ]);
 }
+
+/// [_toWorld] of (x, y, z) into [out].
+void _toWorldInto(
+  Float32List w,
+  double x,
+  double y,
+  double z,
+  List<double> out,
+) {
+  for (var j = 0; j < 3; j++) {
+    out[j] = _f(
+      _f(_f(_f(x * w[j]) + _f(y * w[4 + j])) + _f(z * w[8 + j])) + w[12 + j],
+    );
+  }
+}
+
+/// [_toWorldInto]'s point, reused: the scene box takes eight per mesh.
+final _point = Float64List(3);
 
 /// A point through a world matrix (Matrix4 storage, the exe's row-vector
 /// layout), summed x, y, z, then translation, in float32.
@@ -175,17 +195,20 @@ List<double> _boxRect(Float32List w, List<double> box, List<double> rot) =>
 bool _overlaps(List<double> a, List<double> b) =>
     a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
 
-/// Whether an agent's meshes cast the environment lights' shadows: `Render
-/// EnvLight Shadow Cast Enable` not off (rigged characters in a group the
-/// key light lights cast too). [ORACLE2 ep201 Treasure Room Intro, first
-/// choice: the characters' cascade draws]
-bool _castsKeyShadow(S2SceneAgent a) =>
-    a.keys('Render EnvLight Shadow Cast Enable') != false;
-
 /// CS_CullShadowCasters's mesh bounds: per batch the mesh's bounding
 /// sphere (local centre, radius) and the batch's first index and triangle
 /// count. [ORACLE2 ep201 Treasure Room Intro, eids 1624–1650]
+/// Kept per mesh and batch list: the runner uploads a buffer once per
+/// object.
 Uint8List s2MeshBounds(S2ShadowCaster c) {
+  final mesh = c.draws.first.mesh;
+  final key = [for (final d in c.draws) d.batchIndex].join(',');
+  return (_bounds[mesh] ??= {})[key] ??= _meshBounds(c);
+}
+
+final _bounds = Expando<Map<String, Uint8List>>('s2 caster mesh bounds');
+
+Uint8List _meshBounds(S2ShadowCaster c) {
   final out = ByteData(c.draws.length * 32);
   for (final (i, d) in c.draws.indexed) {
     final s = d.mesh.boundingSphere ?? const [0.0, 0.0, 0.0, 0.0];

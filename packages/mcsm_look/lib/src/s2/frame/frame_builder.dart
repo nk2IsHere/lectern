@@ -34,8 +34,24 @@ class S2FrameMemory {
   int frame = 0;
 
   /// Values read from an agent's keys, kept from frame to frame while its
-  /// keys' version holds (s2AgentMemo).
-  final agentMemo = <String, (int, Object?)>{};
+  /// keys' version holds (s2AgentMemo), by slot and agent.
+  final agentMemo = <String, Map<String, (int, Object?)>>{};
+
+  /// Each light agent's EnvLight, kept while its keys' version, world
+  /// frame and visibility hold.
+  final lights = <String, _LightMemo>{};
+}
+
+typedef _LightMemo = (int, List<double>, List<double>, bool, S2EnvLight);
+
+/// Whether two lists hold the same doubles, signs of zero included (a
+/// float buffer keeps them).
+bool _same(List<double> a, List<double> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i] || a[i].isNegative != b[i].isNegative) return false;
+  }
+  return true;
 }
 
 /// [make]'s value for agent [a] under [slot], computed again only when
@@ -45,11 +61,11 @@ class S2FrameMemory {
 T s2AgentMemo<T>(S2Frame f, S2SceneAgent a, String slot, T Function() make) {
   final v = a.keysVersion;
   if (v == null) return make();
-  final key = '$slot ${a.name}';
-  final had = f.memory.agentMemo[key];
+  final memo = f.memory.agentMemo[slot] ??= {};
+  final had = memo[a.name];
   if (had != null && had.$1 == v) return had.$2 as T;
   final value = make();
-  f.memory.agentMemo[key] = (v, value);
+  memo[a.name] = (v, value);
   return value;
 }
 
@@ -139,22 +155,21 @@ class S2Frame {
           a.keys('EnvLightGroup - Groups') != null,
         ),
       );
-      if (isLight) {
-        lights.add(
-          S2EnvLight.fromKeys(
-            a.name,
-            a.keys,
-            position: a.position,
-            rotation: a.rotation,
-            visible: a.visible,
-          ),
+      if (isLight) lights.add(_light(memory.lights, a));
+      if (isEnv) {
+        envs.add(
+          s2AgentMemo(this, a, 'env', () => S2Environment.fromKeys(a.keys)),
         );
       }
-      if (isEnv) {
-        envs.add(S2Environment.fromKeys(a.keys));
-      }
       if (isGroup) {
-        groups.add(S2LightGroup.fromKeys(a.keys));
+        groups.add(
+          s2AgentMemo(
+            this,
+            a,
+            'light group',
+            () => S2LightGroup.fromKeys(a.keys),
+          ),
+        );
       }
     }
     final vp = Float32List.sublistView(camera, 0, 64);
@@ -165,6 +180,37 @@ class S2Frame {
       viewPlanes: [s2FrustumPlanes(vp.sublist(0, 16))],
     );
   }();
+}
+
+/// Agent [a]'s EnvLight, made again only when its keys, world frame or
+/// visibility changed.
+S2EnvLight _light(Map<String, _LightMemo> memos, S2SceneAgent a) {
+  S2EnvLight make() => S2EnvLight.fromKeys(
+    a.name,
+    a.keys,
+    position: a.position,
+    rotation: a.rotation,
+    visible: a.visible,
+  );
+  final v = a.keysVersion;
+  if (v == null) return make();
+  final had = memos[a.name];
+  if (had != null &&
+      had.$1 == v &&
+      had.$4 == a.visible &&
+      _same(had.$2, a.position) &&
+      _same(had.$3, a.rotation)) {
+    return had.$5;
+  }
+  final light = make();
+  memos[a.name] = (
+    v,
+    List.of(a.position),
+    List.of(a.rotation),
+    a.visible,
+    light,
+  );
+  return light;
 }
 
 /// The back buffer for a window of [aspect] (width over height) around a

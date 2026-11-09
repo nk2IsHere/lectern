@@ -219,10 +219,16 @@ class S2MeshStreams {
 
   /// The mesh's bounds as its T3MeshData stores them: box min then max,
   /// sphere centre then radius; null in slices made before they were kept.
-  List<double>? get boundingBox =>
-      header['boundingBox'] == null ? null : _vec('boundingBox');
-  List<double>? get boundingSphere =>
-      header['boundingSphere'] == null ? null : _vec('boundingSphere');
+  /// Read once (every frame's shadow scene asks); unmodifiable.
+  late final List<double>? boundingBox = header['boundingBox'] == null
+      ? null
+      : List.unmodifiable(_vec('boundingBox'));
+  late final List<double>? boundingSphere = header['boundingSphere'] == null
+      ? null
+      : List.unmodifiable(_vec('boundingSphere'));
+
+  /// Whether any batch is a shadow batch.
+  late final bool hasShadowBatches = batches.any((b) => b.shadow);
 
   /// Vertex buffer [k]: (stride, bytes as stored).
   (int, Uint8List) vertexBuffer(int k) {

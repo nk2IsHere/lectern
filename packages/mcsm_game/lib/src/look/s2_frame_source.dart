@@ -244,7 +244,9 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
         visible: visible,
         meshes: meshes,
         keysVersion: version,
-        bones: a.skeleton == null ? null : (palette) => _skin(a.name, palette),
+        bones: a.skeleton == null
+            ? null
+            : (palette) => _skin(a.name, a.skeleton!, palette),
         text: _isText(a) ? textOf?.call(a.name) : null,
         textLine: _isText(a) ? lineOf?.call(a.name) : null,
       );
@@ -267,24 +269,42 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
     return [?file(one)];
   }
 
-  static bool _isText(SliceAgent a) =>
-      a.props.any((p) => '$p'.toLowerCase() == 'module_text2.prop');
+  static bool _isText(SliceAgent a) => _texts[a] ??= a.props.any(
+    (p) => '$p'.toLowerCase() == 'module_text2.prop',
+  );
+
+  /// [_isText] per agent entry (its prop list never changes).
+  static final _texts = Expando<bool>('s2 text agents');
 
   static String _stem(String file) => file.endsWith('.d3dmesh')
       ? file.substring(0, file.length - '.d3dmesh'.length)
       : file;
 
+  /// Each agent's rest pose inverses by joint (null: no such joint), per
+  /// skeleton: the rest pose is the skeleton's alone.
+  final _restInverses = <(String, String), Map<String, Matrix4?>>{};
+
   /// Per palette joint the rows of posed · rest⁻¹, both in the agent's root
   /// space (World.jointLocal; the mesh is bound in its skeleton's rest
   /// pose); identity rows for a joint the skeleton lacks.
-  Float32List _skin(String agent, List<String> palette) {
+  Float32List _skin(String agent, String skeleton, List<String> palette) {
     final out = Float32List(palette.length * 12);
+    final rests = _restInverses[(agent, skeleton)] ??= {};
     for (final (k, joint) in palette.indexed) {
       final posed = runtime.world.jointLocal(agent, joint);
-      final rest = runtime.world.jointLocal(agent, joint, pose: const {});
-      final m = posed == null || rest == null
+      final inverse = rests.containsKey(joint)
+          ? rests[joint]
+          : rests[joint] = switch (runtime.world.jointLocal(
+              agent,
+              joint,
+              pose: const {},
+            )) {
+              final rest? => Matrix4.inverted(rest),
+              null => null,
+            };
+      final m = posed == null || inverse == null
           ? Matrix4.identity()
-          : (posed * Matrix4.inverted(rest) as Matrix4);
+          : (posed * inverse as Matrix4);
       for (var r = 0; r < 3; r++) {
         for (var c = 0; c < 4; c++) {
           out[k * 12 + r * 4 + c] = m.entry(r, c);

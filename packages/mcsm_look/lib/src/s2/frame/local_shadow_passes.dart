@@ -60,7 +60,7 @@ void s2AddLocalShadows(S2Frame f) {
       );
       final casters = [
         for (final d in s2LocalCasters(f, l))
-          if (d.agent.keys('Render Static') != true) d,
+          if (!d.isStatic) d,
       ];
       if (casters.isEmpty) continue;
       if (cell.side(_atlasSide) != _side) {

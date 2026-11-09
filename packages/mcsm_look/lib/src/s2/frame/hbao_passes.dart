@@ -146,6 +146,9 @@ void s2AddHbao(S2Frame f) {
 
 /// Whether HBAO draws this frame (the main pass binds its result only
 /// then).
-bool s2HbaoOn(S2Frame f) =>
+bool s2HbaoOn(S2Frame f) => _hbaoOn[f] ??=
     S2HbaoSettings.of(f.prefs) != null &&
     s2Bool(f.source.sceneKeys, 'HBAO Enabled', false);
+
+/// [s2HbaoOn] per frame: every mesh draw's program asks it.
+final _hbaoOn = Expando<bool>('s2 hbao on');

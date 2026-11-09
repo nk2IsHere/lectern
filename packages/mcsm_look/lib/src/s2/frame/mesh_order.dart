@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
-import '../constant_block.dart';
 import '../msvc_sort.dart';
 import 'frame_builder.dart';
 import 'mesh_draws.dart';
@@ -46,9 +45,7 @@ double _fraction(double d) {
   return ucrt.r32(c * ucrt.r32(0.005));
 }
 
-int _layer(S2MeshDraw d) =>
-    s2Float(d.agent.keys, 'Render Layer', 0).toInt().clamp(-0x8000, 0x7fff) +
-    0x8000;
+int _layer(S2MeshDraw d) => d.renderLayer;
 
 /// The opaque depth key (G-buffer, shadow maps): the depth fraction in ten
 /// bits, near first. [formats/s2/frame.md]
@@ -72,12 +69,13 @@ List<S2MeshDraw> _mainOrder(
   List<S2MeshDraw> list,
   String Function(S2MeshDraw) program,
 ) {
-  final programs = <String, int>{}, materials = <String, int>{};
+  final programs = <String, int>{}, materials = <(String, Object), int>{};
   final keys = <S2MeshDraw, (int, int, int, int)>{};
   for (final d in list) {
     final p = programs.putIfAbsent(program(d), () => programs.length);
     final m = materials.putIfAbsent(
-      '${d.agent.name}/${d.stem}/${d.batch.material}',
+      // The material object is the slice's one per mesh and index.
+      (d.agent.name, d.material),
       () => materials.length,
     );
     final kind = const {2, 3, 4, 10, 11, 12, 13, 14}.contains(d.blendMode)

@@ -9,7 +9,7 @@
 /// dart run tool/s2_plan_check.dart <slice> <replay dir, or - for ours only>
 ///     [--script=OrderHallTreasureRoom201] [--chore=cs_Enter_1]
 ///     [--time=3.5333] [--steps=<n>] [--out=<dir>] [--prefs=<prefs.json>]
-///     [--timings] [--bench=<n>] [-v]
+///     [--timings] [--bench=<n>] [--bench-ticks] [-v]
 ///     [--hide-missing] [--summary] [--every=<lua>] [--dt=0.0333333]
 /// ```
 /// `--hide-missing` leaves out passes only one plan has (pass groups not
@@ -150,12 +150,21 @@ Future<void> main(List<String> args) async {
     plan = builder.build(source..scene = shownName());
   }
   // --bench=<n>: the last frame built n more times on the same state, its
-  // groups' CPU time averaged (the plan written is the one built before).
+  // groups' CPU time averaged (the plan written is the one built before);
+  // with --bench-ticks, the game ticks before each, as the player's frames
+  // move it (the build's time only).
   if (int.tryParse(_opt(args, 'bench') ?? '') case final n? when n > 0) {
     totals.clear();
-    final sw = Stopwatch()..start();
+    final ticks = args.contains('--bench-ticks');
+    final sw = Stopwatch();
     for (var k = 0; k < n; k++) {
+      if (ticks) {
+        if (every.isNotEmpty) g.lua.sm.doString(every);
+        g.tick();
+      }
+      sw.start();
       builder.build(source..scene = shownName());
+      sw.stop();
       _sum(totals, builder.timings);
     }
     stdout.writeln(

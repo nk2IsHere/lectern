@@ -21,7 +21,10 @@ import 'mesh_resources.dart';
 import 'mesh_skinning.dart';
 import 'slice_assets.dart';
 
-final _visible = s2SymbolConcat('0' * 16, 'Material - Visible');
+/// The empty symbol, which names concatenate onto.
+const _zero16 = '0000000000000000';
+
+final _visible = s2SymbolConcat(_zero16, 'Material - Visible');
 
 /// A material instance's key [k] (hex) as its draw reads it: the mesh
 /// agent's value under the material's runtime name for it, else the
@@ -83,14 +86,16 @@ class S2MeshDraw {
 
   /// `Material - Blend Mode` (0 opaque, 3 alpha test, …), or a legacy
   /// material's blend key on the agent (S2Material.legacyBlend).
-  late final int blendMode = switch (material.legacyBlend) {
-    final k? => s2Enum(
-      _agent._a.keys,
-      k,
-      s2Enum(chain, 'Material - Blend Mode', 0),
-    ),
-    null => s2Enum(chain, 'Material - Blend Mode', 0),
-  };
+  /// Kept with the agent's keys: it reads them and the material's chain.
+  late final int blendMode = _agent.blendModes[material] ??=
+      switch (material.legacyBlend) {
+        final k? => s2Enum(
+          _agent._a.keys,
+          k,
+          s2Enum(chain, 'Material - Blend Mode', 0),
+        ),
+        null => s2Enum(chain, 'Material - Blend Mode', 0),
+      };
 
   /// A blended draw: its blend mode, a set `Render Constant Alpha`, or
   /// `Render Force As Alpha` (program_choice.dart s2Translucent).
@@ -110,7 +115,11 @@ class S2MeshDraw {
   /// Drawn without culling: `Material - Double Sided` or the batch's usage
   /// bit 4. [ORACLE2 ep201 Treasure Room Intro]
   late final bool doubleSided =
-      s2Bool(chain, 'Material - Double Sided', false) ||
+      (_agent.doubleSided[material] ??= s2Bool(
+        chain,
+        'Material - Double Sided',
+        false,
+      )) ||
       (batch.json['usage'] as int) & 4 != 0;
 
   /// Mirrored by its agent's render scale: `Render Global Scale` × `Render
@@ -130,6 +139,15 @@ class S2MeshDraw {
 
   /// The agent's key-derived values (_AgentKeys), set by [_collect].
   late final _AgentKeys _agent;
+
+  /// The draw's name in plans and warnings.
+  late final String label = '${agent.name}/$stem#${batch.startIndex}';
+
+  /// `Render Layer` biased to 0–0xffff, as the sort keys take it.
+  int get renderLayer => _agent.layer;
+
+  /// `Render Static`: only moving casters draw into local shadow maps.
+  bool get isStatic => _agent.isStatic;
 
   /// The agent's cinematic light rig, when `Render CinLight Rig` names one
   /// that is in the scene (set by [_collect]).
@@ -157,6 +175,102 @@ class _AgentKeys {
   /// `Mesh <stem> - Visible` is off.
   bool hidden(String stem) =>
       _hidden[stem] ??= _a.keys('Mesh $stem - Visible') == false;
+
+  late final int layer =
+      s2Float(_a.keys, 'Render Layer', 0).toInt().clamp(-0x8000, 0x7fff) +
+      0x8000;
+  late final bool isStatic = _a.keys('Render Static') == true;
+
+  /// BufferObject's key inputs (the world matrices are the frame's).
+  late final S2ObjectInputs objectInputs = S2ObjectInputs.fromKeys(_a.keys);
+
+  /// Each mesh's batches of a kind (default, shadow) as [_collect] keeps
+  /// them: what they read of the slice and of these keys only.
+  final _batches = [<String, _MeshBatches?>{}, <String, _MeshBatches?>{}];
+
+  /// Per material of the agent's meshes (by identity: the slice assets
+  /// keep one per mesh and material index): its buffers and its texture
+  /// inputs, which read only the material's chain and these keys.
+  final materials = Map<S2Material, S2MaterialBuffers>.identity();
+  final materialTextures =
+      Map<S2Material, Map<String, (S2TextureRef, S2SamplerState?)>>.identity();
+
+  /// BufferInstance per mesh stem.
+  final instances = <String, Uint8List>{};
+
+  /// Each material's blend mode and `Material - Double Sided`.
+  final blendModes = Map<S2Material, int>.identity();
+  final doubleSided = Map<S2Material, bool>.identity();
+}
+
+/// One mesh's batches of a kind on an agent, as its draws take them: the
+/// streams, batch spheres, box and lightmap entry, then per batch its
+/// index, its place among its kind, material and chain, or the warning it
+/// gives instead.
+class _MeshBatches {
+  _MeshBatches(this.mesh, this.spheres, this.box, this.lightmap, this.batches);
+  final S2MeshStreams mesh;
+  final List<S2Sphere> spheres;
+  final List<double> box;
+  final S2LightmapEntry? lightmap;
+  final List<_Batch> batches;
+}
+
+typedef _Batch = ({
+  int index,
+  int kind,
+  S2Material? material,
+  S2KeyValue? chain,
+  String? warning,
+});
+
+_MeshBatches? _meshBatches(
+  S2SliceAssets assets,
+  S2SceneAgent a,
+  _AgentKeys keys,
+  String stem,
+  bool shadow,
+) {
+  final mesh = assets.streams(stem);
+  if (mesh == null) return null;
+  // A lightmap entry counts only for a mesh with the lightmap UVs its
+  // vertex stage reads (TEXCOORD5): BeaconTown's built sand blocks have
+  // entries but no such stream, and no input layout could feed it. [INF]
+  final lm = mesh.attribute('TEXCOORD', 5) == null
+      ? null
+      : keys.lightmaps['$stem.d3dmesh'];
+  final batches = <_Batch>[];
+  var kind = 0;
+  for (final (i, b) in mesh.batches.indexed) {
+    if (b.shadow != shadow) continue;
+    final k = kind++;
+    final m = assets.material(stem, mesh, b.material);
+    if (m == null || m.$1.slots[0] == null) {
+      batches.add((
+        index: i,
+        kind: k,
+        material: null,
+        chain: null,
+        warning: '$stem batch $i: no material',
+      ));
+      continue;
+    }
+    if (_materialKey(m.$1, m.$2, a, _visible) == false) continue;
+    batches.add((
+      index: i,
+      kind: k,
+      material: m.$1,
+      chain: m.$2,
+      warning: null,
+    ));
+  }
+  return _MeshBatches(
+    mesh,
+    assets.spheres(stem, mesh),
+    assets.box(stem, mesh),
+    lm,
+    batches,
+  );
 }
 
 /// The render scale's axes (global × axis, each in float) multiplied y · x
@@ -170,7 +284,16 @@ bool _mirrored(S2KeyValue keys) {
 }
 
 final _draws = Expando<Map<bool, List<S2MeshDraw>>>('s2 mesh draws');
-final _caches = Expando<Map<String, Object>>('s2 mesh draw caches');
+
+_AgentKeys _agentKeys(S2Frame f, S2SceneAgent a) =>
+    s2AgentMemo(f, a, 'mesh draws', () => _AgentKeys(a));
+
+/// Whether agent [a]'s mesh [stem] is hidden (`Mesh <stem> - Visible`
+/// off), read once while its keys hold.
+bool s2MeshHidden(S2Frame f, S2SceneAgent a, String stem) =>
+    a.keysVersion == null
+    ? a.keys('Mesh $stem - Visible') == false
+    : _agentKeys(f, a).hidden(stem);
 
 /// Every mesh batch of the frame's visible agents, default batches or
 /// [shadow] batches, in agent then mesh then batch order, before any view
@@ -185,44 +308,34 @@ List<S2MeshDraw> _collect(S2Frame f, bool shadow) {
   final rigs = _rigs(f);
   for (final a in f.source.agents) {
     if (!a.visible || a.meshes.isEmpty) continue;
-    final keys = s2AgentMemo(f, a, 'mesh draws', () => _AgentKeys(a));
+    final keys = _agentKeys(f, a);
     final rig = rigs(keys.rig);
-    final lightmaps = keys.lightmaps;
+    final byStem = keys._batches[shadow ? 1 : 0];
     for (final stem in a.meshes) {
       if (keys.hidden(stem)) continue;
-      final mesh = assets.streams(stem);
-      if (mesh == null) continue;
-      final spheres = assets.spheres(stem, mesh);
-      final box = assets.box(stem, mesh);
-      // A lightmap entry counts only for a mesh with the lightmap UVs its
-      // vertex stage reads (TEXCOORD5): BeaconTown's built sand blocks have
-      // entries but no such stream, and no input layout could feed it. [INF]
-      final lm = mesh.attribute('TEXCOORD', 5) == null
-          ? null
-          : lightmaps['$stem.d3dmesh'];
-      var kind = 0;
-      for (final (i, b) in mesh.batches.indexed) {
-        if (b.shadow != shadow) continue;
-        final k = kind++;
-        final m = assets.material(stem, mesh, b.material);
-        if (m == null || m.$1.slots[0] == null) {
-          f.context.warnings.add('$stem batch $i: no material');
+      final mb = byStem.containsKey(stem)
+          ? byStem[stem]
+          : byStem[stem] = _meshBatches(assets, a, keys, stem, shadow);
+      if (mb == null) continue;
+      final lm = mb.lightmap;
+      for (final b in mb.batches) {
+        if (b.warning case final w?) {
+          f.context.warnings.add(w);
           continue;
         }
-        if (_materialKey(m.$1, m.$2, a, _visible) == false) continue;
         out.add(
           S2MeshDraw._(
               a,
               stem,
-              mesh,
-              i,
-              k,
-              m.$1,
-              m.$2,
+              mb.mesh,
+              b.index,
+              b.kind,
+              b.material!,
+              b.chain!,
               lm,
               lm == null ? null : _atlas(f, lm.page),
-              _worldSphere(spheres[i], a.world),
-              box,
+              _worldSphere(mb.spheres[b.index], a.world),
+              mb.box,
             )
             ..cinRig = rig
             .._agent = keys,
@@ -238,12 +351,14 @@ List<S2MeshDraw> _collect(S2Frame f, bool shadow) {
 /// by a `CinRig - Light Agent …` Symbol). (formats/s2/lighting.md
 /// "Cinematic light rigs")
 S2CinRig? Function(Object?) _rigs(S2Frame f) {
-  final bySymbol = {
-    for (final a in f.source.agents) s2SymbolConcat('0' * 16, a.name): a,
+  // Made on the first rig asked for: most agents name none.
+  Map<String, S2SceneAgent>? symbols;
+  Map<String, S2SceneAgent> bySymbol() => symbols ??= {
+    for (final a in f.source.agents) s2SymbolConcat(_zero16, a.name): a,
   };
   S2SceneAgent? find(Object? v) => switch (v) {
-    {r'$sym': final String h} => bySymbol[s2Hex64(h)],
-    final String n => bySymbol[s2SymbolConcat('0' * 16, n)],
+    {r'$sym': final String h} => bySymbol()[s2Hex64(h)],
+    final String n => bySymbol()[s2SymbolConcat(_zero16, n)],
     _ => null,
   };
   final cache = <String, S2CinRig?>{};
@@ -285,6 +400,15 @@ Map<String, S2LightmapEntry> _lightmaps(S2KeyValue keys) {
 /// The scene's lightmap atlas of [page] at quality 0: its
 /// T3LightSceneInternalData (scene key 196a7bbc07302422) page's texture.
 String? _atlas(S2Frame f, int page) {
+  final pages = _atlases[f] ??= {};
+  return pages.containsKey(page)
+      ? pages[page]
+      : pages[page] = _atlasOf(f, page);
+}
+
+final _atlases = Expando<Map<int, String?>>('s2 lightmap atlases');
+
+String? _atlasOf(S2Frame f, int page) {
   final v = f.source.sceneKeys('196a7bbc07302422');
   if (v is! Map) return null;
   final q = v['mEntryForQuality[0]'];
@@ -331,71 +455,74 @@ bool s2MeshDrawInView(S2MeshDraw d, List<double> planes) =>
 /// (Matrix4 storage) has, for every one of the six [planes], a corner on
 /// the plane's inner side.
 bool s2BoxInView(List<double> box, Float32List w, List<double> planes) {
-  final corners = <List<double>>[
-    for (var k = 0; k < 8; k++)
-      () {
-        final x = box[k & 1 != 0 ? 3 : 0];
-        final y = box[k & 2 != 0 ? 4 : 1];
-        final z = box[k & 4 != 0 ? 5 : 2];
-        return [
-          x * w[0] + y * w[4] + z * w[8] + w[12],
-          x * w[1] + y * w[5] + z * w[9] + w[13],
-          x * w[2] + y * w[6] + z * w[10] + w[14],
-        ];
-      }(),
-  ];
+  final c = _corners;
+  for (var k = 0; k < 8; k++) {
+    final x = box[k & 1 != 0 ? 3 : 0];
+    final y = box[k & 2 != 0 ? 4 : 1];
+    final z = box[k & 4 != 0 ? 5 : 2];
+    c[k * 3] = x * w[0] + y * w[4] + z * w[8] + w[12];
+    c[k * 3 + 1] = x * w[1] + y * w[5] + z * w[9] + w[13];
+    c[k * 3 + 2] = x * w[2] + y * w[6] + z * w[10] + w[14];
+  }
   for (var p = 0; p < 24; p += 4) {
-    if (!corners.any(
-      (c) =>
-          c[0] * planes[p] +
-              c[1] * planes[p + 1] +
-              c[2] * planes[p + 2] +
+    var inside = false;
+    for (var k = 0; k < 24 && !inside; k += 3) {
+      inside =
+          c[k] * planes[p] +
+              c[k + 1] * planes[p + 1] +
+              c[k + 2] * planes[p + 2] +
               planes[p + 3] >=
-          0,
-    )) {
-      return false;
+          0;
     }
+    if (!inside) return false;
   }
   return true;
 }
 
-T _cached<T extends Object>(S2Frame f, String key, T Function() make) =>
-    (_caches[f] ??= {}).putIfAbsent(key, make) as T;
+/// [s2BoxInView]'s corners, reused: it runs for every draw in every view.
+final _corners = Float64List(24);
+
+/// What a frame computes once per agent, mesh or light group and shares
+/// among its draws.
+class _FrameCaches {
+  final objects = <String, Uint8List>{};
+  final cin = <String, Uint8List>{};
+  final lights = <int, Map<int, Map<String, Uint8List>>>{};
+}
+
+final _caches = Expando<_FrameCaches>('s2 mesh draw caches');
+
+_FrameCaches _cachesOf(S2Frame f) => _caches[f] ??= _FrameCaches();
 
 /// BufferObject of [d]'s agent (formats/s2/shaders.md "BufferObject").
 Uint8List s2DrawObjectBlock(S2Frame f, S2MeshDraw d) =>
-    _cached(f, 'object ${d.agent.name}', () {
-      final prev = f.memory.prevWorld[d.agent.name];
-      return s2BufferObject(
-        f.index.members[3]!,
-        d.agent.world,
-        S2ObjectInputs.fromKeys(d.agent.keys),
-        prevWorld: prev,
-      );
-    });
+    _cachesOf(f).objects[d.agent.name] ??= s2BufferObject(
+      f.index.members[3]!,
+      d.agent.world,
+      d._agent.objectInputs,
+      prevWorld: f.memory.prevWorld[d.agent.name],
+    );
 
-/// BufferInstance of [d]'s mesh on its agent.
-Uint8List s2DrawInstanceBlock(S2Frame f, S2MeshDraw d) => _cached(
-  f,
-  'instance ${d.agent.name} ${d.stem}',
-  () {
-    return s2BufferInstance(f.index.members[4]!, d.mesh, lightmap: d.lightmap);
-  },
-);
+/// BufferInstance of [d]'s mesh on its agent: its mesh and lightmap entry
+/// only, so kept with the agent's keys.
+Uint8List s2DrawInstanceBlock(S2Frame f, S2MeshDraw d) =>
+    d._agent.instances[d.stem] ??= s2BufferInstance(
+      f.index.members[4]!,
+      d.mesh,
+      lightmap: d.lightmap,
+    );
 
-/// [d]'s material parameter buffers and texture files.
-S2MaterialBuffers s2DrawMaterial(S2Frame f, S2MeshDraw d) => _cached(
-  f,
-  'material ${d.agent.name} ${d.stem} ${d.batch.material}',
-  () => s2MaterialBuffers(
-    d.material,
-    materialKeys: d.chain,
-    agentKeys: d.agent.keys,
-    draw: S2MaterialDrawInputs(
-      time: s2Float(d.agent.keys, 'Render Material Time', 0),
-    ),
-  ),
-);
+/// [d]'s material parameter buffers and texture files, kept with the
+/// agent's keys (they read nothing else that changes).
+S2MaterialBuffers s2DrawMaterial(S2Frame f, S2MeshDraw d) =>
+    d._agent.materials[d.material] ??= s2MaterialBuffers(
+      d.material,
+      materialKeys: d.chain,
+      agentKeys: d.agent.keys,
+      draw: S2MaterialDrawInputs(
+        time: s2Float(d.agent.keys, 'Render Material Time', 0),
+      ),
+    );
 
 /// The light environment's dynamic bits for an agent of light [group]:
 /// environment lighting and, when the group has one, the key light (the
@@ -458,7 +585,7 @@ S2ProgramChoice? s2DrawProgram(
       );
   // The choice is a function of these and the material slot, which the
   // slice's cached material keeps from frame to frame.
-  final key = '$passType/$staticRequest/$dynamicRequest/$blendMode/$allowed';
+  final key = (passType, staticRequest, dynamicRequest, blendMode, allowed);
   final memo = _choices[d.slot] ??= {};
   if (memo.containsKey(key)) return memo[key];
   return memo[key] = s2ChooseProgram(
@@ -472,16 +599,15 @@ S2ProgramChoice? s2DrawProgram(
   );
 }
 
-final _drawTextures = Expando<Map<String, (S2TextureRef, S2SamplerState?)>>(
-  's2 draw textures',
-);
 final _allowed = Expando<Map<S2MaterialSlot, int>>('s2 allowed bits');
-final _choices = Expando<Map<String, S2ProgramChoice?>>('s2 program choices');
+final _choices = Expando<Map<(int, int, int, int, int), S2ProgramChoice?>>(
+  's2 program choices',
+);
 
 /// The light blocks of group [group], variant [variant]: BufferLightEnv,
 /// BufferLightAmbient and BufferLightEnvData_High (formats/s2/lighting.md).
 Map<String, Uint8List> s2DrawLightBlocks(S2Frame f, int group, int variant) =>
-    _cached(f, 'light $group $variant', () {
+    (_cachesOf(f).lights[group] ??= {})[variant] ??= () {
       final m = f.index.members;
       return <String, Uint8List>{
         'BufferLightEnv': s2LightEnvBuffer(
@@ -499,7 +625,7 @@ Map<String, Uint8List> s2DrawLightBlocks(S2Frame f, int group, int variant) =>
           shadows: f.lightShadows,
         ),
       };
-    });
+    }();
 
 /// The draw of [d] in a material pass of [passType]: its program's shaders
 /// with the blocks and textures they declare, from the frame (camera,
@@ -522,7 +648,7 @@ S2DrawPlan? s2MeshDrawPlan(
 }) {
   final choice = s2DrawProgram(f, d, passType: passType, passBits: passBits);
   final pass = choice?.program?.passes.first;
-  final label = '${d.agent.name}/${d.stem}#${d.batch.startIndex}';
+  final label = d.label;
   if (pass == null || pass.vertex == null) {
     f.context.warnings.add(
       '$label: no program for pass $passType (${choice?.key})',
@@ -546,34 +672,38 @@ S2DrawPlan? s2MeshDrawPlan(
         ),
         'BufferMaterialBase' => s2DrawMaterial(f, d).baseBytes,
         'BufferMaterialMain' => s2DrawMaterial(f, d).mainBytes,
-        'BufferLightCin' when d.cinRig != null => _cached(
-          f,
-          'cin ${d.agent.name}',
-          () => s2LightCinBuffer(
+        'BufferLightCin' when d.cinRig != null =>
+          _cachesOf(f).cin[d.agent.name] ??= s2LightCinBuffer(
             f.index.members[7]!,
             d.cinRig!,
             worldToShadow: f.cinWorldToShadow[d.agent.name] ?? const [],
           ),
-        ),
         'BufferLightEnv' || 'BufferLightAmbient' || 'BufferLightEnvData_High' =>
           s2DrawLightBlocks(f, d.group, lightVariant)[name],
         _ => null,
       };
-  // The material's and lightmap's textures are the same in every pass the
-  // draw draws in.
-  final material = _drawTextures[d] ??= {
-    ..._materialTextures(f, d),
-    if (d.lightmapTexture case final lm?) 'Sampler_sLightMap0': _file(f, lm, 1),
-  };
+  // The material's textures are the same in every pass and frame while the
+  // agent's keys hold.
+  final material = d._agent.materialTextures[d.material] ??= _materialTextures(
+    f,
+    d,
+  );
   final engine = s2MeshEngineTextures(f);
   final cin = f.cinShadows[d.agent.name];
-  final available = <String, (S2TextureRef, S2SamplerState?)>{
-    ...engine,
-    if (cin != null)
-      'Sampler_sEVSMShadow1': (cin, engine['Sampler_sEVSMShadow1']?.$2),
-    ...material,
-    ...textures,
-  };
+  // The draw's textures by name, the first that has it: [textures], the
+  // material's, the lightmap, the rig's shadow, the engine's.
+  (S2TextureRef, S2SamplerState?)? available(String name) {
+    if (textures[name] case final t?) return t;
+    if (material[name] case final t?) return t;
+    if (name == 'Sampler_sLightMap0') {
+      if (d.lightmapTexture case final lm?) return _file(f, lm, 1);
+    }
+    if (cin != null && name == 'Sampler_sEVSMShadow1') {
+      return (cin, engine['Sampler_sEVSMShadow1']?.$2);
+    }
+    return engine[name];
+  }
+
   S2Resources resources(String id) {
     final shader = f.index.shaders[id];
     final r = S2Resources();
@@ -586,20 +716,15 @@ S2DrawPlan? s2MeshDrawPlan(
         r.blocks[b.name] = bytes;
       }
     }
-    for (final b
-        in (shader.json['bindings'] as List? ?? const []).cast<Map>()) {
-      final name = b['name'] as String;
-      if (b['size'] != 0 || shader.textures.every((t) => t.name != name)) {
-        continue;
-      }
-      final t = available[name];
+    for (final (name, sampler) in _textureBindings(shader)) {
+      final t = available(name);
       if (t == null) {
         f.context.warnings.add('$label $id: no texture $name');
         continue;
       }
       r.textures[name] = t.$1;
-      if (b['sampler'] case final int s) {
-        if (t.$2 case final smp?) r.samplers[s] = smp;
+      if (sampler != null) {
+        if (t.$2 case final smp?) r.samplers[sampler] = smp;
       }
     }
     return r;
@@ -661,14 +786,33 @@ Map<String, (S2TextureRef, S2SamplerState?)> _materialTextures(
     if (file != null) 'Sampler_sMaterialInput$i': _file(f, _stem(file), 16),
 };
 
-/// A slice texture with the sampler its sampler state asks for.
-(S2TextureRef, S2SamplerState?) _file(S2Frame f, String stem, int aniso) {
-  final info = f.builder.assets.texture(stem);
-  return (
-    S2FileTexture(stem, srgb: info?.srgb ?? false),
-    s2TextureSampler(info?.samplerState ?? 0x11, anisotropy: aniso),
-  );
-}
+/// A slice texture with the sampler its sampler state asks for, kept: both
+/// come from the slice's texture file only.
+(S2TextureRef, S2SamplerState?) _file(S2Frame f, String stem, int aniso) =>
+    ((_files[f.builder.assets] ??= {})[aniso] ??= {})[stem] ??= () {
+      final info = f.builder.assets.texture(stem);
+      return (
+        S2FileTexture(stem, srgb: info?.srgb ?? false),
+        s2TextureSampler(info?.samplerState ?? 0x11, anisotropy: aniso),
+      );
+    }();
+
+final _files = Expando<Map<int, Map<String, (S2TextureRef, S2SamplerState?)>>>(
+  's2 file textures',
+);
+
+/// Each shader's texture bindings: name and sampler register (null: none)
+/// of every bound texture it declares, in its bindings' order.
+List<(String, int?)> _textureBindings(
+  S2Shader shader,
+) => _bindings[shader] ??= [
+  for (final b in (shader.json['bindings'] as List? ?? const []).cast<Map>())
+    if (b['size'] == 0 &&
+        shader.textures.any((t) => t.name == b['name'] as String))
+      (b['name'] as String, b['sampler'] is int ? b['sampler'] as int : null),
+];
+
+final _bindings = Expando<List<(String, int?)>>('s2 texture bindings');
 
 /// Adds a shadow pass's caster draws to [pass]: [d]raws (s2MeshDraws, the
 /// default batches for a local light's map, the shadow batches for the

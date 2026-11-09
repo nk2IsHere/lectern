@@ -13,6 +13,10 @@ typedef _Skinned = ({S2MeshDraw draw, String buffer, int stride, int normals});
 final _skinned = Expando<Map<String, _Skinned>>('s2 skinned meshes');
 final _skinAt = Expando<int>('s2 skinning pass index');
 
+/// Each mesh's first vertex buffer as CS_ApplySkinning reads it, one copy
+/// kept for every frame: the runner uploads a buffer once per object.
+final _sourceVertices = Expando<Uint8List>('s2 skinning source vertices');
+
 /// Marks where CS_ApplySkinning runs, first in the frame
 /// (formats/s2/frame.md "The pass list"); the dispatches go in there once
 /// the passes have asked for their skinned meshes ([s2FinishSkinning]).
@@ -126,7 +130,9 @@ void s2FinishSkinning(S2Frame f) {
             ),
           },
           storage: {
-            'RawT1': S2InlineBuffer(Uint8List.fromList(src)),
+            'RawT1': S2InlineBuffer(
+              _sourceVertices[d.mesh] ??= Uint8List.fromList(src),
+            ),
             'RawU0': S2BufferRef(s.buffer),
           },
         ),

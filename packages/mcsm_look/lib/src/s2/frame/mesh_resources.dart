@@ -37,53 +37,86 @@ S2SamplerState s2TextureSampler(int state, {int anisotropy = 16}) {
 /// white texel, linear, wrapped, 16×), HBAO, the alpha meshes' line depth
 /// (a transparent texel, point) and the light texel buffers the shadow
 /// groups hand over. [ORACLE2 ep201 Treasure Room Intro]
-Map<String, (S2TextureRef, S2SamplerState?)> s2MeshEngineTextures(S2Frame f) =>
-    {
-      'Sampler_sLightGrid': (
-        const S2TargetTexture(S2Targets.lightGrid, layers: 0),
-        null,
+/// Kept for the frame while the textures the shadow groups hand over stay
+/// the same (they set them as the frame is built).
+Map<String, (S2TextureRef, S2SamplerState?)> s2MeshEngineTextures(S2Frame f) {
+  final had = _engine[f];
+  if (had != null &&
+      identical(had.$1, f.cinShadow) &&
+      identical(had.$2, f.lightDepthParameters) &&
+      identical(had.$3, f.shadowCascades)) {
+    return had.$4;
+  }
+  final m = _engineTextures(f);
+  _engine[f] = (f.cinShadow, f.lightDepthParameters, f.shadowCascades, m);
+  return m;
+}
+
+final _engine =
+    Expando<
+      (
+        S2TextureRef?,
+        S2TextureRef?,
+        S2TextureRef?,
+        Map<String, (S2TextureRef, S2SamplerState?)>,
+      )
+    >('s2 engine textures');
+
+/// The gobo array's and the line depth's stand-in texels, one object each
+/// so the runner's lookups by object hold across draws and frames.
+final _gobo = S2ConstantTexture(
+  'R8G8B8A8_UNORM',
+  Uint8List.fromList(const [255, 255, 255, 255]),
+  type: 'texture2DArray',
+);
+final _lineDepth = S2ConstantTexture(
+  'R8G8B8A8_UNORM',
+  Uint8List(4),
+  type: 'texture2D',
+);
+
+Map<String, (S2TextureRef, S2SamplerState?)> _engineTextures(S2Frame f) => {
+  'Sampler_sLightGrid': (
+    const S2TargetTexture(S2Targets.lightGrid, layers: 0),
+    null,
+  ),
+  'Sampler_sEVSMShadow0': (
+    const S2TargetTexture(S2Targets.shadowAtlas, mips: 5, layers: 16),
+    const S2SamplerState(
+      address: ['clamp', 'clamp', 'clamp'],
+      anisotropy: 16,
+      maxLod: s2MaxLod,
+    ),
+  ),
+  'Sampler_sLightEnvShadowGoboMap': (
+    _gobo,
+    const S2SamplerState(
+      address: ['wrap', 'wrap', 'clamp'],
+      anisotropy: 16,
+      maxLod: s2MaxLod,
+    ),
+  ),
+  'Sampler_HBAO': (const S2TargetTexture(S2Targets.hbao), null),
+  if (f.cinShadow case final t?)
+    'Sampler_sEVSMShadow1': (
+      t,
+      const S2SamplerState(
+        address: ['clamp', 'clamp', 'clamp'],
+        anisotropy: 16,
+        maxLod: s2MaxLod,
       ),
-      'Sampler_sEVSMShadow0': (
-        const S2TargetTexture(S2Targets.shadowAtlas, mips: 5, layers: 16),
-        const S2SamplerState(
-          address: ['clamp', 'clamp', 'clamp'],
-          anisotropy: 16,
-          maxLod: s2MaxLod,
-        ),
-      ),
-      'Sampler_sLightEnvShadowGoboMap': (
-        S2ConstantTexture(
-          'R8G8B8A8_UNORM',
-          Uint8List.fromList(const [255, 255, 255, 255]),
-          type: 'texture2DArray',
-        ),
-        const S2SamplerState(
-          address: ['wrap', 'wrap', 'clamp'],
-          anisotropy: 16,
-          maxLod: s2MaxLod,
-        ),
-      ),
-      'Sampler_HBAO': (const S2TargetTexture(S2Targets.hbao), null),
-      if (f.cinShadow case final t?)
-        'Sampler_sEVSMShadow1': (
-          t,
-          const S2SamplerState(
-            address: ['clamp', 'clamp', 'clamp'],
-            anisotropy: 16,
-            maxLod: s2MaxLod,
-          ),
-        ),
-      'Sampler_sAlphaMeshLinearDepth': (
-        S2ConstantTexture('R8G8B8A8_UNORM', Uint8List(4), type: 'texture2D'),
-        const S2SamplerState(
-          minLinear: false,
-          magLinear: false,
-          mipLinear: false,
-          address: ['wrap', 'wrap', 'clamp'],
-          maxLod: s2MaxLod,
-        ),
-      ),
-      if (f.lightDepthParameters case final t?)
-        'sLightEnvDepthParameters': (t, null),
-      if (f.shadowCascades case final t?) 'sBufferShadowCascades': (t, null),
-    };
+    ),
+  'Sampler_sAlphaMeshLinearDepth': (
+    _lineDepth,
+    const S2SamplerState(
+      minLinear: false,
+      magLinear: false,
+      mipLinear: false,
+      address: ['wrap', 'wrap', 'clamp'],
+      maxLod: s2MaxLod,
+    ),
+  ),
+  if (f.lightDepthParameters case final t?)
+    'sLightEnvDepthParameters': (t, null),
+  if (f.shadowCascades case final t?) 'sBufferShadowCascades': (t, null),
+};
