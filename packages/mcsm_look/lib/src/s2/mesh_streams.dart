@@ -227,6 +227,24 @@ class S2MeshStreams {
       ? null
       : List.unmodifiable(_vec('boundingSphere'));
 
+  /// Each T3MeshBoneEntry's bind-pose sphere with its bone (16 hex digits):
+  /// what a rig's self-shadow volume poses; null in slices made before
+  /// they were kept.
+  late final List<({String bone, List<double> sphere})>? boneSpheres =
+      switch (header['boneBounds']) {
+        final List l => List.unmodifiable([
+          for (final e in l.cast<Map>())
+            if (e['sphere'] case final List s)
+              (
+                bone: e['bone'] as String,
+                sphere: List<double>.unmodifiable([
+                  for (final x in s) (x as num).toDouble(),
+                ]),
+              ),
+        ]),
+        _ => null,
+      };
+
   /// Whether any batch is a shadow batch.
   late final bool hasShadowBatches = batches.any((b) => b.shadow);
 

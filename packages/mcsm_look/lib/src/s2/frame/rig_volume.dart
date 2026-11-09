@@ -1,0 +1,116 @@
+import 'dart:typed_data';
+
+import 'package:mcsm_math/ucrt.dart' as ucrt;
+
+import 'frame_builder.dart';
+import 'frame_source.dart';
+
+double _f(double x) => ucrt.r32(x);
+
+/// What an agent's rig volume reads of its meshes, kept while its keys
+/// hold: one palette of every bone the meshes' bone entries name, each
+/// entry's bind-pose sphere with its palette index, and the box of the
+/// meshes that have no bone entries to pose.
+class _RigShape {
+  _RigShape(this.palette, this.bones, this.spheres, this.rest);
+  final List<String> palette;
+  final Int32List bones;
+
+  /// Centre x, y, z and radius per entry.
+  final Float64List spheres;
+
+  /// Min then max, or null when every mesh poses its entries.
+  final List<double>? rest;
+}
+
+_RigShape _shape(S2Frame f, S2SceneAgent a) {
+  final assets = f.builder.assets;
+  final palette = <String>[];
+  final index = <String, int>{};
+  final bones = <int>[];
+  final spheres = <double>[];
+  List<double>? rest;
+  for (final stem in a.meshes) {
+    final mesh = assets.streams(stem);
+    if (mesh == null) continue;
+    final entries = a.bones == null ? null : mesh.boneSpheres;
+    if (entries == null || entries.isEmpty) {
+      // A rigid mesh (or a slice without bone entries): its stored box, as
+      // the render object's box unions its meshes (formats/s2/lighting.md).
+      final b = assets.box(stem, mesh);
+      final r = rest ??= [...b];
+      for (var i = 0; i < 3; i++) {
+        if (b[i] < r[i]) r[i] = b[i];
+        if (b[3 + i] > r[3 + i]) r[3 + i] = b[3 + i];
+      }
+      continue;
+    }
+    for (final e in entries) {
+      bones.add(index[e.bone] ??= (palette..add(e.bone)).length - 1);
+      spheres.addAll(e.sphere);
+    }
+  }
+  return _RigShape(
+    palette,
+    Int32List.fromList(bones),
+    Float64List.fromList(spheres),
+    rest,
+  );
+}
+
+/// Agent [a]'s volume in its root space as a cinematic rig fits its
+/// self-shadow to it, into [out] (min x, y, z, max x, y, z); false when it
+/// has none. Every mesh of the agent counts, hidden ones too: each bone
+/// entry's bind-pose sphere moved through its bone's skinning matrix as
+/// posed now, as the box ± its radius; meshes without entries add their
+/// stored box. (formats/s2/lighting.md "Cinematic rig shadows")
+/// [ORACLE2 ep201 recap, tags shpig, mbgroup, recap16, mbjesse]
+bool s2RigVolume(S2Frame f, S2SceneAgent a, Float64List out) {
+  final s = s2AgentMemo(f, a, 'rig volume', () => _shape(f, a));
+  var any = false;
+  if (s.rest case final r?) {
+    for (var i = 0; i < 6; i++) {
+      out[i] = r[i];
+    }
+    any = true;
+  }
+  if (s.bones.isEmpty) return any;
+  final skin = a.bones!(s.palette);
+  if (skin == null) return any;
+  return s2PoseBoneSpheres(s.bones, s.spheres, skin, out, any: any);
+}
+
+/// Unions into [out] (min x, y, z, max x, y, z; taken as empty unless
+/// [any]) each bind-pose sphere of [spheres] (centre x, y, z, radius) moved
+/// through its bone's skinning rows in [skin] (12 floats a bone, [bones]
+/// the index of each sphere's) as the box ± its radius; whether [out]
+/// holds a box after. [ORACLE2 ep201 recap, tag shpig]
+bool s2PoseBoneSpheres(
+  Int32List bones,
+  Float64List spheres,
+  Float32List skin,
+  Float64List out, {
+  bool any = false,
+}) {
+  final c = spheres;
+  for (var e = 0; e < bones.length; e++) {
+    final m = bones[e] * 12;
+    final x = c[e * 4], y = c[e * 4 + 1], z = c[e * 4 + 2];
+    final r = c[e * 4 + 3];
+    for (var i = 0; i < 3; i++) {
+      final row = m + i * 4;
+      final p = _f(
+        _f(
+              _f(_f(x * skin[row]) + _f(y * skin[row + 1])) +
+                  _f(z * skin[row + 2]),
+            ) +
+            skin[row + 3],
+      );
+      final lo = _f(p - r), hi = _f(p + r);
+      if (!any || lo < out[i]) out[i] = lo;
+      if (!any || hi > out[3 + i]) out[3 + i] = hi;
+    }
+    any = true;
+  }
+  return any;
+}

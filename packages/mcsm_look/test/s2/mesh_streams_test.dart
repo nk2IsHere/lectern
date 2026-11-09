@@ -66,6 +66,13 @@ Uint8List glb() {
         'extras': {
           'name': 'a.d3dmesh',
           'bones': ['00000000000000ff'],
+          'boneBounds': [
+            {
+              'bone': '00000000000000ff',
+              'box': [-1, 0, -1, 1, 2, 1],
+              'sphere': [0, 1, 0, 1.5],
+            },
+          ],
           'materials': [
             {'handle': 'aa'},
           ],
@@ -102,6 +109,8 @@ void main() {
     expect(s.skinned, isTrue);
     expect(s.materialHandles, ['aa']);
     expect(s.uvTransforms[0], [1, 1, 0, 0]);
+    expect(s.boneSpheres!.single.bone, '00000000000000ff');
+    expect(s.boneSpheres!.single.sphere, [0, 1, 0, 1.5]);
   });
 
   test('attributes keep their stored format and place', () {

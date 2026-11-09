@@ -67,6 +67,34 @@ void main() {
     skip: skip,
   );
 
+  test('a skinned mesh\'s streams carry each bone entry\'s bind-pose '
+      'bounds (the rig self-shadow volume)', () {
+    final glb = readGlb(
+      withMeshStreamsS2(
+        null,
+        MeshS2.fromMeta(load('skM5_reuben201_dragonCostume.d3dmesh')),
+      ),
+    );
+    final streams = (glb.json['meshes'] as List).cast<Map>().firstWhere(
+      (m) => (m['name'] as String).endsWith(' streams'),
+    );
+    final bones = ((streams['extras'] as Map)['boneBounds'] as List)
+        .cast<Map>();
+    // The costume's body bone holds the 1.92 sphere that sets Reuben's
+    // volume in the exe. [ORACLE2 ep201 recap, tag shpig, pass 4]
+    expect(bones.map((b) => b['bone']), [
+      '65d5ebe568bb61ab',
+      '06c7ec4a9b429359',
+    ]);
+    expect(bones[1]['sphere'], [
+      0.00033843517303466797,
+      0.7345374822616577,
+      0.03790438175201416,
+      1.9213249683380127,
+    ]);
+    expect((bones[1]['box'] as List).length, 6);
+  }, skip: skip);
+
   test('a material\'s blend mode picks its glTF alpha mode, S1\'s mapping', () {
     // The treasure room's armour-stand glow: an alpha-blended material
     // (material_environment_alpha.prop's Material - Blend Mode 1).

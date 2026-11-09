@@ -115,6 +115,19 @@ Uint8List withMeshStreamsS2(Uint8List? glb, MeshS2 mesh) {
       // lighting.md "The key light's cascades").
       'boundingBox': ?_box(mesh.data['mBoundingBox']),
       'boundingSphere': ?_sphere(mesh.data['mBoundingSphere']),
+      // Each skinning bone's bounds in the bind pose as T3MeshBoneEntry
+      // stores them: a rig's self-shadow volume poses their spheres
+      // (formats/s2/lighting.md "Cinematic rig shadows").
+      'boneBounds': [
+        for (final e
+            in (mesh.data['mBones'] as List? ?? const []).cast<MetaObject>())
+          if (e['mBoneName'] case MetaSymbol(:final crc))
+            {
+              'bone': hex(crc),
+              'box': ?_box(e['mBoundingBox']),
+              'sphere': ?_sphere(e['mBoundingSphere']),
+            },
+      ],
     },
   );
   return b.toGlb();

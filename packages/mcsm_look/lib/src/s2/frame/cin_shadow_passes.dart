@@ -12,8 +12,10 @@ import '../matrix_s2.dart';
 import '../shadow_buffers.dart';
 import '../simple_buffers.dart';
 import 'frame_builder.dart';
+import 'frame_source.dart';
 import 'mesh_draws.dart';
 import 'post_draws.dart';
+import 'rig_volume.dart';
 import 'shadow_atlas.dart';
 
 double _f(double x) => ucrt.r32(x);
@@ -27,7 +29,8 @@ const _side = 504;
 /// `CinRig - Shadow Max Distance` of the view draws its members' default
 /// batches (the pre-Z programs) into a 504 map through an orthographic
 /// camera looking along its key light at the box from twice its
-/// half-diagonal away, fitted to the members' boxes; Blur4's horizontal and
+/// half-diagonal away, fitted to the members' posed volumes
+/// (s2RigVolume); Blur4's horizontal and
 /// vertical passes turn the map into moments in the rig's own texture,
 /// which its members' main-pass draws read (Sampler_sEVSMShadow1) through
 /// BufferLightCin's world-to-shadow rows. [formats/s2/lighting.md]
@@ -46,6 +49,9 @@ void s2AddCinShadows(S2Frame f) {
   }
 }
 
+/// A member's volume, filled per member (no allocation a frame).
+final _box = Float64List(6);
+
 /// A rig's shadow camera: view, projection, clip range and position.
 typedef _RigView = ({
   List<double> view,
@@ -59,13 +65,19 @@ _RigView? _rigView(S2Frame f, S2CinRig rig, List<S2MeshDraw> draws) {
   final lo = [double.infinity, double.infinity, double.infinity];
   final hi = [-double.infinity, -double.infinity, -double.infinity];
   final boxes = <List<List<double>>>[];
+  final box = _box;
+  S2SceneAgent? last;
   for (final d in draws) {
+    // One volume per member agent; its draws come together.
+    if (identical(d.agent, last)) continue;
+    last = d.agent;
+    if (!s2RigVolume(f, d.agent, box)) continue;
     final corners = [
       for (var k = 0; k < 8; k++)
         _toWorld(d.agent.world, [
-          d.meshBox[(k & 1) * 3],
-          d.meshBox[1 + ((k >> 1) & 1) * 3],
-          d.meshBox[2 + ((k >> 2) & 1) * 3],
+          box[(k & 1) * 3],
+          box[1 + ((k >> 1) & 1) * 3],
+          box[2 + ((k >> 2) & 1) * 3],
         ]),
     ];
     boxes.add(corners);
