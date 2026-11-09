@@ -42,4 +42,17 @@ void main() {
     expect(s2LightSortKey(light(1)) & 0xffff, 255);
     expect(s2LightSortKey(light(2)), greaterThan(s2LightSortKey(light(1))));
   });
+
+  test('light groups resolve as the exe resolves a draw\'s', () {
+    // eLightEnvGroup_None (-2) is none; Default (-1) and the groups clamp
+    // to 0–19.
+    expect(s2LightGroup(-2), isNull);
+    expect(s2LightGroup(-1), 0);
+    expect(s2LightGroup(3), 3);
+    expect(s2LightGroup(16), 16);
+    expect(s2LightGroup(25), 19);
+    expect(s2LightGroupMask(null, 0), 0);
+    expect(s2LightGroupMask(null, 0x5), 0x5);
+    expect(s2LightGroupMask(3, 0x1), 0x9);
+  });
 }

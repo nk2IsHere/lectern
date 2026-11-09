@@ -9,6 +9,22 @@ import 'msvc_sort.dart';
 /// Groups`), and the groups with their own ambient light and fog.
 const s2KeyLightGroups = 8, s2LightGroups = 20;
 
+/// The light group a draw takes from its agent's `Render EnvLight Group`:
+/// eLightEnvGroup_None (-2) is none (null), and the draw has no light
+/// environment; any other value clamps to 0–19, so eLightEnvGroup_Default
+/// (-1) is group 0. (A material's own `LightEnv Group` key, Default unless
+/// set, would take the place of the agent's; no S2 data sets one.)
+/// [formats/s2/lighting.md "Light groups"]
+int? s2LightGroup(int raw) =>
+    raw == -2 ? null : raw.clamp(0, s2LightGroups - 1);
+
+/// The light groups an agent counts in as a shadow caster: its `Render
+/// EnvLight Shadow Cast Groups` with its draws' [group] added (none for
+/// eLightEnvGroup_None). A light's casters are the agents whose mask meets
+/// its Groups. [formats/s2/lighting.md "Light groups"]
+int s2LightGroupMask(int? group, int shadowCastGroups) =>
+    shadowCastGroups | (group == null ? 0 : 1 << group);
+
 /// A point or spot light the frame lists, with what the list keeps beside
 /// it: its sort key, its slot in BufferLightEnvData and the render views
 /// whose frusta it touches.

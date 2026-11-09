@@ -22,47 +22,15 @@ void main() {
   final skip = !File('$slice/manifest.json').existsSync()
       ? 'no S2 slice at $slice'
       : false;
+  final episode =
+      Platform.environment['MCSM_S2_EP201_SLICE'] ??
+      mcsmPath('converted/s2/slices/ep201');
+  final skipEpisode = !File('$episode/manifest.json').existsSync()
+      ? 'no Ep201 slice at $episode'
+      : false;
 
   test('every agent warms, hidden ones too, and the frame is the same', () {
-    late final GameSession g;
-    g = GameSession(
-      slice,
-      log: (_) {},
-      time: () => fixedTimeSeed + g.clock.floor(),
-    );
-    g.bootDebugEntry(g.bootEpisodeSet, 'OrderHallTreasureRoom201', null);
-    g.controls.focused = true;
-    CameraView? view(String name) {
-      final cam = g.scenes.scene(name)?.camera;
-      if (cam == null) return null;
-      final clip = cameraClipPlanes(g, cam);
-      return CameraView(
-        cam.name,
-        cameraFov(g, cam),
-        near: clip.near,
-        far: clip.far,
-      );
-    }
-
-    List<({String name, bool hidden, int renderPriority})> scenes() => [
-      for (final s in g.scenes.active)
-        (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
-    ];
-    String? shown() => firstDrawn3dScene(g.runtime.slice, scenes());
-    final source = S2RuntimeFrameSource(
-      g.runtime,
-      cameraView: () =>
-          g.runtime.camera.current ??
-          switch (shown()) {
-            final n? => view(n),
-            null => null,
-          },
-      step: 0.0333333,
-    );
-    for (var i = 0; i < 90; i++) {
-      g.tick();
-    }
-    source.scene = shown();
+    final source = _entered(slice, 'OrderHallTreasureRoom201');
     expect(source.camera, isNotNull, reason: 'a camera shows');
 
     final index = S2ShaderIndex.load(slice)!;
@@ -86,4 +54,71 @@ void main() {
     expect(warmed.potentialDraws, isEmpty, reason: 'nothing left to prepare');
     expect(plain.potentialDraws, isNotEmpty);
   }, skip: skip);
+
+  // BeaconTown holds the struggle QTE's in-world prompts, hidden, whose
+  // `Render EnvLight Group` is eLightEnvGroup_None (-2): they warm with the
+  // rest and draw without a light environment (zeros in its blocks).
+  // [formats/s2/lighting.md "Light groups"]
+  test('BeaconTown warms, its prompts without a light group too', () {
+    final source = _entered(episode, 'BeaconTown');
+    const prompt = 'ui_quicktimeEventInworld_struggleMash';
+    final keys = source.agents.firstWhere((a) => a.name == prompt).keys;
+    expect(s2Enum(keys, 'Render EnvLight Group', 0), -2);
+
+    final index = S2ShaderIndex.load(episode)!;
+    final draws = S2FrameBuilder(index).sceneDraws(source);
+    final main = [
+      for (final d in draws)
+        if (d.label.startsWith('$prompt/') && d.pixel != null)
+          ?d.pixelResources.blocks['BufferLightEnv'],
+    ];
+    expect(main, isNotEmpty, reason: 'the prompt warms');
+    for (final b in main) {
+      expect(b.every((x) => x == 0), isTrue, reason: 'no light environment');
+    }
+  }, skip: skipEpisode);
+}
+
+/// A session of [slice] entered at [script] by the debug menu, 90 frames
+/// on, and the shown scene's frame source.
+S2RuntimeFrameSource _entered(String slice, String script) {
+  late final GameSession g;
+  g = GameSession(
+    slice,
+    log: (_) {},
+    time: () => fixedTimeSeed + g.clock.floor(),
+  );
+  g.bootDebugEntry(g.bootEpisodeSet, script, null);
+  g.controls.focused = true;
+  CameraView? view(String name) {
+    final cam = g.scenes.scene(name)?.camera;
+    if (cam == null) return null;
+    final clip = cameraClipPlanes(g, cam);
+    return CameraView(
+      cam.name,
+      cameraFov(g, cam),
+      near: clip.near,
+      far: clip.far,
+    );
+  }
+
+  List<({String name, bool hidden, int renderPriority})> scenes() => [
+    for (final s in g.scenes.active)
+      (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
+  ];
+  String? shown() => firstDrawn3dScene(g.runtime.slice, scenes());
+  final source = S2RuntimeFrameSource(
+    g.runtime,
+    cameraView: () =>
+        g.runtime.camera.current ??
+        switch (shown()) {
+          final n? => view(n),
+          null => null,
+        },
+    step: 0.0333333,
+  );
+  for (var i = 0; i < 90; i++) {
+    g.tick();
+  }
+  return source..scene = shown();
 }

@@ -87,9 +87,9 @@ S2ShadowSceneBounds _build(S2Frame f) {
   for (final i in ordered) {
     final d = draws[i];
     if (!d.castsEnvShadow) continue;
-    // A caster's group must be one the key light lights (Groups).
-    // [formats/s2/frame.md]
-    if ((1 << d.group) & keyGroups == 0) continue;
+    // A caster's groups must meet those the key light lights (Groups).
+    // [formats/s2/lighting.md "Light groups"]
+    if (d.groupMask & keyGroups == 0) continue;
     final box = d.mesh.boundingBox;
     if (box == null) continue;
     final key = (d.agent.name, d.stem);

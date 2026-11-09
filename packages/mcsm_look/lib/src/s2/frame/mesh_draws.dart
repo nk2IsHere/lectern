@@ -130,8 +130,12 @@ class S2MeshDraw {
   bool get mirrored => _agent.mirrored;
 
   /// The agent's light group (`Render EnvLight Group`, formats/s2/
-  /// lighting.md "Light groups").
-  late final int group = _agent.group;
+  /// lighting.md "Light groups"); null for eLightEnvGroup_None, which
+  /// draws without the light environment.
+  late final int? group = _agent.group;
+
+  /// The light groups the agent casts shadows in (s2LightGroupMask).
+  int get groupMask => _agent.groupMask;
 
   /// Whether the agent casts env-light shadows (`Render EnvLight Shadow
   /// Cast Enable` not off), read once for every light that asks.
@@ -162,14 +166,21 @@ class _AgentKeys {
       lightmaps = _lightmaps(_a.keys),
       constantAlpha = s2Float(_a.keys, 'Render Constant Alpha', -1) >= 0,
       forceAlpha = s2Bool(_a.keys, 'Render Force As Alpha', false),
-      group = s2Enum(_a.keys, 'Render EnvLight Group', 0),
+      group = s2LightGroup(s2Enum(_a.keys, 'Render EnvLight Group', 0)),
       castsEnvShadow = _a.keys('Render EnvLight Shadow Cast Enable') != false,
       mirrored = _mirrored(_a.keys);
   final S2SceneAgent _a;
   final Object? rig;
   final Map<String, S2LightmapEntry> lightmaps;
   final bool constantAlpha, forceAlpha, castsEnvShadow, mirrored;
-  final int group;
+  final int? group;
+  late final int groupMask = s2LightGroupMask(group, switch (_a.keys(
+    'Render EnvLight Shadow Cast Groups',
+  )) {
+    {'mFlags': final num n} => n.toInt(),
+    final num n => n.toInt(),
+    _ => 0,
+  });
   final _hidden = <String, bool>{};
 
   /// `Mesh <stem> - Visible` is off.
@@ -530,14 +541,15 @@ S2MaterialBuffers s2DrawMaterial(S2Frame f, S2MeshDraw d) =>
 /// environment lighting and, when the group has one, the key light (the
 /// shadow bit drops in the program lookup) for groups 0–7, the groups with
 /// slot masks and key lights; none above them (`obj_skydomeSoluna`, group
-/// 16, draws unlit). [ORACLE2 ep201 Treasure Room Intro] [INF]
-int s2DrawLightBits(S2Frame f, int group, {S2CinRig? rig}) {
+/// 16, draws unlit) [ORACLE2 ep201 Treasure Room Intro] [INF], nor without
+/// a group (eLightEnvGroup_None, formats/s2/lighting.md "Light groups").
+int s2DrawLightBits(S2Frame f, int? group, {S2CinRig? rig}) {
   // A cinematic rig lights the agent instead, keeping the environment's
   // lights only at a positive `CinRig - Intensity EnvLight`. [ORACLE2 ep201
   // Treasure Room Intro, first choice] [INF]
   final cin = rig == null ? 0 : s2CinLighting;
   if (rig != null && rig.envIntensity <= 0) return cin;
-  if (group >= s2KeyLightGroups) return cin;
+  if (group == null || group >= s2KeyLightGroups) return cin;
   // A view without any light or key light (a UI scene's: its light blocks
   // are empty) draws unlit. [ORACLE2 ep201 Treasure Room Intro, first
   // choice: the UI views' programs] [INF]
@@ -684,8 +696,16 @@ S2DrawPlan? s2MeshDrawPlan(
             d.cinRig!,
             worldToShadow: f.cinWorldToShadow[d.agent.name] ?? const [],
           ),
-        'BufferLightEnv' || 'BufferLightAmbient' || 'BufferLightEnvData_High' =>
-          s2DrawLightBlocks(f, d.group, lightVariant)[name],
+        'BufferLightEnv' ||
+        'BufferLightAmbient' ||
+        'BufferLightEnvData_High' => switch (d.group) {
+          final g? => s2DrawLightBlocks(f, g, lightVariant)[name],
+          // A draw without a light group gets no light environment from
+          // the exe, which leaves the slot unbound; an unbound D3D11
+          // constant buffer reads zeros. [formats/s2/lighting.md "Light
+          // groups"] [INF]
+          null => _unbound,
+        },
         _ => null,
       };
   // The material's textures are the same in every pass and frame while the
@@ -715,7 +735,10 @@ S2DrawPlan? s2MeshDrawPlan(
     final r = S2Resources();
     if (shader == null) return r;
     for (final b in shader.blocks) {
-      final bytes = block(b.name);
+      var bytes = block(b.name);
+      if (identical(bytes, _unbound)) {
+        bytes = _zeros[b.rows] ??= Uint8List(16 * b.rows);
+      }
       if (bytes == null) {
         f.context.warnings.add('$label $id: no ${b.name}');
       } else {
@@ -779,6 +802,11 @@ S2DrawPlan? s2MeshDrawPlan(
 final _meshBatchBlocks = Expando<Map<int, Uint8List>>('s2 mesh batch blocks');
 
 /// A constant buffer's member table by its block name.
+/// The light blocks of a draw without a light group (s2MeshDrawPlan): zeros
+/// of each block's size.
+final _unbound = Uint8List(0);
+final _zeros = <int, Uint8List>{};
+
 Map<String, S2Member> _members(S2ShaderIndex index, String name) =>
     index.members[s2BufferIds[name]] ??
     (throw StateError('no members for $name'));

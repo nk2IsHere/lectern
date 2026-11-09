@@ -85,14 +85,14 @@ void s2AddLocalShadows(S2Frame f) {
 }
 
 /// The casters of light [l]: default batches of visible agents casting env
-/// shadows, in a light group the light lights (`Render EnvLight Group`
-/// among its Groups), whose bounding spheres reach the light's sphere;
+/// shadows, in a light group the light lights (s2LightGroupMask meeting
+/// its Groups), whose bounding spheres reach the light's sphere;
 /// translucent ones too (the glass block casts). The dynamic map draws the
 /// moving ones (not `Render Static`). [ORACLE2 ep201 Treasure Room Intro,
 /// passes 4, 9, 10: one pedestal object each] [INF]
 List<S2MeshDraw> s2LocalCasters(S2Frame f, S2EnvLight l) => [
   for (final d in s2MeshDraws(f))
-    if ((1 << d.group) & l.groups != 0 &&
+    if (d.groupMask & l.groups != 0 &&
         _reaches(d, l.position, l.radius) &&
         d.castsEnvShadow)
       d,
