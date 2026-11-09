@@ -502,7 +502,7 @@ Uint8List s2DrawObjectBlock(S2Frame f, S2MeshDraw d) =>
       f.index.members[3]!,
       d.agent.world,
       d._agent.objectInputs,
-      prevWorld: f.memory.prevWorld[d.agent.name],
+      prevWorld: f.memory.lastWorld(d.agent),
     );
 
 /// BufferInstance of [d]'s mesh on its agent: its mesh and lightmap entry

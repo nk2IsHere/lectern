@@ -30,8 +30,28 @@ class S2FrameMemory {
   /// The scene clock (sMaterialSceneTime): the exe adds each frame's step
   /// and wraps at six hours (formats/s2/frame.md "BufferScene").
   double sceneTime = 0;
-  final prevWorld = <String, Float32List>{};
   int frame = 0;
+
+  /// Each agent's world as it last drew (BufferObject's last world), with
+  /// the property set it drew from: an agent of the same name in another
+  /// scene is another render object, with a last world of its own.
+  final _lastWorld = <String, (Object?, Float32List)>{};
+
+  /// [a]'s world as it last drew, or null when it has not drawn.
+  Float32List? lastWorld(S2SceneAgent a) => switch (_lastWorld[a.name]) {
+    (final set, final world) when identical(set, a.keysSet) => world,
+    _ => null,
+  };
+
+  /// Keeps [a]'s world as its last, reusing the kept matrix.
+  void keepWorld(S2SceneAgent a) {
+    final had = _lastWorld[a.name];
+    if (had != null && identical(had.$1, a.keysSet)) {
+      had.$2.setAll(0, a.world);
+    } else {
+      _lastWorld[a.name] = (a.keysSet, Float32List.fromList(a.world));
+    }
+  }
 
   /// Values read from an agent's keys, kept from frame to frame while its
   /// keys' version holds (s2AgentMemo), by slot and agent.

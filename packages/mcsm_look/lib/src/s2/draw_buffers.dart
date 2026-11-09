@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import 'constant_block.dart';
+import 'matrix_s2.dart';
 import 'mesh_streams.dart';
 
 /// What BufferObject reads from a mesh agent, by the render property each
@@ -97,12 +98,10 @@ class S2ObjectInputs {
 /// "BufferObject"). [world] and [prevWorld] are the agent's world matrices
 /// as Matrix4 storage (column-major, column vectors), which is the exe's
 /// row-major row-vector layout; the render scale is applied in object space
-/// first, as the exe does. sPrevWorldMatrix holds the previous frame's
-/// rotation and scale with its translation taken relative to this frame's:
-/// a still object's has none (the exe composes it from two matrices of the
-/// render object whose sources are not traced). [ORACLE2 ep201 Treasure
-/// Room Intro] Without reflection probes the reflection rows stay identity
-/// and sReflectionIntensityShadow, never initialised there, is left zero.
+/// first, as the exe does. sPrevWorldMatrix takes a world position to where
+/// it was last frame ([s2PrevWorldDelta]). Without reflection probes the
+/// reflection rows stay identity and sReflectionIntensityShadow, never
+/// initialised there, is left zero.
 Uint8List s2BufferObject(
   Map<String, S2Member> members,
   Float32List world,
@@ -116,14 +115,14 @@ Uint8List s2BufferObject(
     ..[10] = ucrt.r32(o.globalScale * o.axisScale[2])
     ..[15] = 1;
   final w = _mul(scale, world);
-  final p = prevWorld == null ? w : _mul(scale, prevWorld);
+  final p = s2PrevWorldDelta(world, prevWorld);
   for (var r = 0; r < 3; r++) {
     b.set('sWorldMatrix', [w[r], w[4 + r], w[8 + r], w[12 + r]], element: r);
     b.set('sPrevWorldMatrix', [
       p[r],
       p[4 + r],
       p[8 + r],
-      ucrt.r32(p[12 + r] - w[12 + r]),
+      p[12 + r],
     ], element: r);
   }
   b.put('sObjectAlpha', o.objectAlpha);
@@ -229,6 +228,31 @@ final _gamma = ucrt.f32FromBits(0x400ccccd);
 
 /// a × b, row-major float32, as the exe multiplies its matrices.
 /// [formats/s2/frame.md]
+/// The matrix BufferObject's sPrevWorldMatrix holds: [world]'s inverse
+/// times [prevWorld], the world the agent last drew with (its own when it
+/// has not drawn), in the exe's row-vector order and without the render
+/// scale (formats/s2/shaders.md "BufferObject"). The inverse is the rigid
+/// one; still objects come out as the exe's, rotations bit for bit.
+List<double> s2PrevWorldDelta(List<double> world, List<double>? prevWorld) =>
+    s2MatrixMultiply(_rigidInverse(world), prevWorld ?? world);
+
+/// The inverse of a rotation-and-translation [m] in memory order (row
+/// vectors): the rotation's transpose and −(t · Rᵀ), each sum in float32.
+List<double> _rigidInverse(List<double> m) {
+  final o = List<double>.filled(16, 0);
+  for (var i = 0; i < 3; i++) {
+    for (var j = 0; j < 3; j++) {
+      o[i * 4 + j] = m[j * 4 + i];
+    }
+    final x = ucrt.r32(m[12] * m[i * 4]);
+    final y = ucrt.r32(m[13] * m[i * 4 + 1]);
+    final z = ucrt.r32(m[14] * m[i * 4 + 2]);
+    o[12 + i] = -ucrt.r32(ucrt.r32(x + y) + z);
+  }
+  o[15] = 1;
+  return o;
+}
+
 Float32List _mul(Float32List a, Float32List b) {
   final o = Float32List(16);
   for (var i = 0; i < 4; i++) {

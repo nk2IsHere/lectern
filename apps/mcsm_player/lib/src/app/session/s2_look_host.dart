@@ -72,6 +72,14 @@ class S2LookHost {
   int _built = -1;
   int skipped = 0;
 
+  /// The game steps of frames skipped since the last built one, and the
+  /// replica frame last skipped: the next build steps them too, since its
+  /// motion vectors and scene clock span every step since the last build
+  /// (the exe builds every frame; formats/s2/frame.md "BufferPost":
+  /// sMotionBlurIntensity divides by the step).
+  double _carried = 0;
+  int _skippedFrame = -1;
+
   /// `--profile`'s sections: the builder's CPU time per pass group.
   void Function(String section, double ms)? onTiming;
   ui.Image? _image;
@@ -94,12 +102,15 @@ class S2LookHost {
     if (_inFlight >= 2) {
       skipped++;
       onTiming?.call('count.s2.skipped', 1);
+      _carried += dt;
+      _skippedFrame = view.frame;
       return;
     }
     if (_aspect case final a?) builder.fitBackBuffer(a);
     source
       ..scene = view.bottomScene
-      ..step = dt;
+      ..step = dt + _carried;
+    _carried = 0;
     final S2FramePlan? plan;
     try {
       plan = builder.build(source);
@@ -194,7 +205,8 @@ class S2LookHost {
   Future<ui.Image?> finish(double dt) async {
     await _pending;
     if (_built != view.frame) {
-      frame(dt);
+      // A skipped frame's step is carried already.
+      frame(_skippedFrame == view.frame ? 0 : dt);
       await _pending;
     }
     return runner.presented?.asImage();
