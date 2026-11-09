@@ -1,0 +1,45 @@
+# The recap's obj_skydomeSoluna in a new game (formats/s2/materials.md, "Legacy
+# textures"): from the menus as newgame-branch.txt starts it, every 30 frames
+# the legacy texture key "obj_skydomeSunA - Texture" on the recap's and the
+# treasure room's Soluna agents and where it resolves (`sol` events); at
+# FRAMES frames after the recap script's start the back buffer (a), then with
+# the treasure room's agent set to the sun (b), then with that put back and the
+# recap's agent set to the sun (c), with the probe's answer after each.
+#   OUT=<local dir> VMD=<new VM dir> SLOT=<new slot> FRAMES=1168 harness.dart --season=2 run soluna-probe.txt
+restart
+dt 0.033333335
+wait "H.imap_active('BootTitle') and not ControllerIsPlaying(H.upvalue('BootTitle_OnButtonStart', 'mTitleController'))" 600
+thread 'BootTitle_OnButtonStart()'
+wait "SubProject_GetCurrent() == 'Menu' and rawget(_G, 'Menu_Main_Episodes') ~= nil" 600
+waitframes 90 300
+lua 'GetPreferences()["Saved Game Bundle"] = "${SLOT}.bundle" return true'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+every code='if not rawget(_G, "MCSMP") then MCSMP = function() local K = "obj_skydomeSunA - Texture" local RT = "material_obj_skydomeSoluna_obj_skydomeSunA_runtime.prop" local out = {frame = GetFrameNumber()} local f = AgentFind("obj_skydomeSoluna") if f then pcall(function() out.find = tostring(AgentGetName(AgentGetScene(f))) end) out.find2 = tostring(AgentGetScene(f)) out.findval = tostring(AgentGetProperty(f, K)) end for i, sn in ipairs({"adv_previouslyOnMC201.scene", "adv_orderHallTreasureRoom201.scene"}) do local r = {} pcall(function() r.active = SceneIsActive(sn) r.hidden = SceneIsHidden(sn) end) local ok, err = pcall(function() local a = AgentFindInScene("obj_skydomeSoluna", sn) r.found = a ~= nil if not a then return end r.same = (a == f) local p = AgentGetProperties(a) r.props = tostring(p) r.val = tostring(AgentGetProperty(a, K)) r.has = AgentHasProperty(a, K) r.kp = tostring(PropertyGetKeyPropertySet(p, K)) r.islocal = PropertyIsLocal(p, K) r.rtparent = PropertyHasGlobal(p, RT) r.sp = tostring(AgentGetSceneProperties(a)) r.spval = tostring(PropertyGet(AgentGetSceneProperties(a), K)) r.rp = tostring(AgentGetRuntimeProperties(a)) r.rpval = tostring(PropertyGet(AgentGetRuntimeProperties(a), K)) r.vis = tostring(AgentGetProperty(a, "Runtime: Visible")) end) if not ok then r.err = tostring(err) end out["s" .. i] = r end pcall(function() out.rtval = tostring(PropertyGet(RT, K)) end) return out end end if rawget(_G, "ScriptManagerGetCurrentScriptName") and ScriptManagerGetCurrentScriptName() == "PreviouslyOnMC201.lua" and GetFrameNumber() % 30 == 0 then local ok, r = pcall(MCSMP) if ok then r.type = "sol" H.emit(r) else H.emit({type = "sol", err = tostring(r)}) end end'
+thread 'Menu_Main_Episodes()'
+waitframes 120 300
+thread 'CreateEventLogEvent("Save File Creator Button Executed", "label_startNow", true) Menu_CharacterSelect(false, false, false)'
+waitframes 60 200
+thread 'Menu_CharacterSelect_Complete(7)'
+waitframes 150 300
+thread 'Menu_Episodes_LogCommand("Start 1") Menu_Episodes_Start(1, true)'
+wait "rawget(_G, 'ScriptManagerGetCurrentScriptName') and ScriptManagerGetCurrentScriptName() == 'PreviouslyOnMC201.lua'" 900
+waitframes ${FRAMES} 3000
+pause
+lua 'if not rawget(_G, "MCSMP") then MCSMP = function() local K = "obj_skydomeSunA - Texture" local RT = "material_obj_skydomeSoluna_obj_skydomeSunA_runtime.prop" local out = {frame = GetFrameNumber()} local f = AgentFind("obj_skydomeSoluna") if f then pcall(function() out.find = tostring(AgentGetName(AgentGetScene(f))) end) out.find2 = tostring(AgentGetScene(f)) out.findval = tostring(AgentGetProperty(f, K)) end for i, sn in ipairs({"adv_previouslyOnMC201.scene", "adv_orderHallTreasureRoom201.scene"}) do local r = {} pcall(function() r.active = SceneIsActive(sn) r.hidden = SceneIsHidden(sn) end) local ok, err = pcall(function() local a = AgentFindInScene("obj_skydomeSoluna", sn) r.found = a ~= nil if not a then return end r.same = (a == f) local p = AgentGetProperties(a) r.props = tostring(p) r.val = tostring(AgentGetProperty(a, K)) r.has = AgentHasProperty(a, K) r.kp = tostring(PropertyGetKeyPropertySet(p, K)) r.islocal = PropertyIsLocal(p, K) r.rtparent = PropertyHasGlobal(p, RT) r.sp = tostring(AgentGetSceneProperties(a)) r.spval = tostring(PropertyGet(AgentGetSceneProperties(a), K)) r.rp = tostring(AgentGetRuntimeProperties(a)) r.rpval = tostring(PropertyGet(AgentGetRuntimeProperties(a), K)) r.vis = tostring(AgentGetProperty(a, "Runtime: Visible")) end) if not ok then r.err = tostring(err) end out["s" .. i] = r end pcall(function() out.rtval = tostring(PropertyGet(RT, K)) end) return out end end return MCSMP()' > ${OUT}/probe_a.json
+capture C:/mcsm/oracle/harness/${VMD}/a 1 2
+step 2 0.033333335
+capture-stop
+lua 'local a = AgentFindInScene("obj_skydomeSoluna", "adv_orderHallTreasureRoom201.scene") AgentSetProperty(a, "obj_skydomeSunA - Texture", "obj_skydomeSunA.d3dtx") return MCSMP()' > ${OUT}/probe_b0.json
+capture C:/mcsm/oracle/harness/${VMD}/b 1 2
+step 2 0.033333335
+capture-stop
+lua 'return MCSMP()' > ${OUT}/probe_b.json
+lua 'local a = AgentFindInScene("obj_skydomeSoluna", "adv_orderHallTreasureRoom201.scene") AgentSetProperty(a, "obj_skydomeSunA - Texture", "obj_skydomeMoonA.d3dtx") local b = AgentFindInScene("obj_skydomeSoluna", "adv_previouslyOnMC201.scene") AgentSetProperty(b, "obj_skydomeSunA - Texture", "obj_skydomeSunA.d3dtx") return MCSMP()' > ${OUT}/probe_c0.json
+capture C:/mcsm/oracle/harness/${VMD}/c 1 2
+step 2 0.033333335
+capture-stop
+lua 'return MCSMP()' > ${OUT}/probe_c.json
+capture-flush
+events.log
+every
+fetch C:/mcsm/oracle/harness/${VMD} ${OUT}/vm

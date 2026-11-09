@@ -170,6 +170,16 @@ How each parameter of a compiled slot gets its value; the port is `packages/mcsm
 - A legacy material (its prop's parent `module_legacy_material.prop`) names a key in `mLegacyBlendModeRuntimeProperty`, and the mesh agent's value of that key is its blend mode: the sky's `obj_skydomeStars` sets it (`2806db239fa7a80b`, a `BlendMode`) to 5 in every scene that has it, and the exe draws the stars One + One over the dome and leaves them out of the G-buffer pass, though their material compiled only blend mode 0 programs. Without it the stars draw opaque and black over the sky. [INF the fallback to `Material - Blend Mode` when the agent has no value]
 - A slice's material record carries the key as `legacyBlend`.
 
+### Legacy textures [ORACLE2 ep201 new game, the recap's town fair at night] [LOCAL obj_skydomeSoluna]
+
+- A legacy material's `mLegacyRenderTextureProperty` is the symbol of its texture's stem: `obj_skydomeSoluna`'s is `obj_skydomeSunA` (`fc86dbd2bcd049cc`).
+- Its `Material - Diffuse Texture` has the runtime name `<that stem> - Texture` (`obj_skydomeSunA - Texture`, `95a7775b9168855f`), S1's texture key, so the mesh agent's value of that key is the texture it draws, read per agent like any runtime key.
+- Scenes set it on their own agents: the recap's `obj_skydomeSoluna` to `obj_skydomeSunA.d3dtx`, the treasure room's and BeaconTown alley's to `obj_skydomeMoonA.d3dtx`.
+- Chores key it too: `env_orderHallTreasureRoom_intro_cs_Enter_16`, which the recap plays, keys the recap's Soluna to the sun at 22.25 s and to the moon at 24.24 s, and the exe draws the moon over the town fair at night from then on.
+  In the exe the recap's agent answers `AgentGetProperty(…, "obj_skydomeSunA - Texture")` with the sun until that key and with the moon after it, while the hidden treasure room's agent keeps its own value; setting the treasure room's agent to the sun leaves the recap's moon. [ORACLE2 ep201 new game: `research/2026-11-09/soluna/soluna-probe.txt`]
+- `PropertyGetKeyPropertySet` on either agent's properties answers the shared `material_obj_skydomeSoluna_obj_skydomeSunA_runtime.prop`, which holds the sun, whatever value the agent reads. [ORACLE2 same run]
+- A chore's handle reaches the agent as the file name alone, a Lua write as a handle with its file; the renderer takes either.
+
 ### The conversion [EXE2 0x1407bb7b0, 0x1401cd380, 0x1401738a0]
 
 - The callback hands the property's floats to 0x1407bb7b0, which takes n of them: 1, 2, 3, 4 and 4 for value types 0–4.
