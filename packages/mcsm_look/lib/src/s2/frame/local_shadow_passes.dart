@@ -24,7 +24,7 @@ double _f(double x) => ucrt.r32(x);
 const _side = 504, _atlasSide = 1024;
 
 /// VAR_CAMERA_CLIP_PLANES, which the local shadow maps' draws ask for.
-const _clipPlanesBit = 1 << 13;
+const s2LocalShadowClipPlanes = 1 << 13;
 
 /// Local lights' dynamic shadows (formats/s2/lighting.md "Local lights'
 /// shadows"): each local light the frame's atlas allocation gave a cell
@@ -137,7 +137,7 @@ void _lightPasses(
         f,
         d,
         passType: 2,
-        passBits: _clipPlanesBit,
+        passBits: s2LocalShadowClipPlanes,
         blocks: {'BufferCamera': camera.bytes},
         viewport: [...v.viewport, 0, 1],
       );

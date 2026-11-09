@@ -33,10 +33,31 @@ class S2SliceAssets {
   final _materials = <String, (S2Material, S2KeyValue)?>{};
   final _textures = <String, S2TextureInfo?>{};
 
+  /// CPU time spent reading the slice so far (ms), for profiles: a frame's
+  /// share shows the loads it waited for.
+  double loadMs = 0;
+  int _loading = 0;
+
+  /// [load]'s result, its time counted once however loads nest.
+  T _timed<T>(T Function() load) {
+    if (_loading > 0) return load();
+    _loading++;
+    final sw = Stopwatch()..start();
+    try {
+      return load();
+    } finally {
+      _loading--;
+      loadMs += sw.elapsedMicroseconds / 1000;
+    }
+  }
+
   /// Mesh [stem]'s stored streams (`meshes/<stem>.glb`), null when the slice
   /// lacks them: a slice cut before glbs carried them has a mesh's look but
   /// not its stored buffers, which its logic doesn't need.
-  S2MeshStreams? streams(String stem) => _streams.putIfAbsent(stem, () {
+  S2MeshStreams? streams(String stem) =>
+      _streams.putIfAbsent(stem, () => _timed(() => _readStreams(stem)));
+
+  S2MeshStreams? _readStreams(String stem) {
     final f = File('$dir/meshes/$stem.glb');
     if (!f.existsSync()) return null;
     try {
@@ -44,7 +65,7 @@ class S2SliceAssets {
     } on FormatException {
       return null;
     }
-  });
+  }
 
   /// Each batch's bounding sphere, in [S2MeshStreams.batches] order.
   List<S2Sphere> spheres(String stem, S2MeshStreams mesh) =>
@@ -134,7 +155,7 @@ class S2SliceAssets {
 
   /// The texture [stem]'s sampler state and type (sliceTextureInfo).
   S2TextureInfo? texture(String stem) => _textures.putIfAbsent(stem, () {
-    final j = sliceTextureInfo(dir, stem);
+    final j = _timed(() => sliceTextureInfo(dir, stem));
     if (j == null) return null;
     return (
       samplerState: (j['samplerState'] as int?) ?? 0x11,
@@ -152,17 +173,34 @@ class S2SliceAssets {
     String stem,
     S2MeshStreams mesh,
     int index,
-  ) => _materials.putIfAbsent('$stem#$index', () {
+  ) => _materials.putIfAbsent(
+    '$stem#$index',
+    () => _timed(() => _material(stem, mesh, index)),
+  );
+
+  (S2Material, S2KeyValue)? _material(
+    String stem,
+    S2MeshStreams mesh,
+    int index,
+  ) {
     // Older slices padded a negative handle's signed hex with zeros in
     // front of its sign (`0-29ee…`).
     final raw = mesh.materialHandles[index];
     final handle = s2Hex64(raw.substring(math.max(0, raw.indexOf('-'))));
-    final own = _sliceMaterials.of('$stem.d3dmesh');
+    final own = _ownMaterials[stem] ??= _sliceMaterials.of('$stem.d3dmesh');
     if (own.isEmpty) return _propMaterial(handle);
     for (final e in own) {
       if (s2Hex64(e['resource'] as String) != handle) continue;
       final name = e['name'] as String;
-      final m = _embedded[name] ?? const {};
+      // The mesh's own copy first, then the rigs' (a character's meshes'
+      // live there): copies of one material are the same wherever they
+      // are embedded [LOCAL ep201: none differ], and the slice-wide index
+      // reads every mesh and rig.
+      final m =
+          _embeddedIn(stem)[name] ??
+          _rigEmbedded[name] ??
+          _embedded[name] ??
+          const {};
       final props = ((m['properties'] as Map?) ?? const {})
           .cast<String, Object?>();
       final values = <String, Object?>{
@@ -195,7 +233,7 @@ class S2SliceAssets {
       return (S2Material.fromRecord({...e, 'runtime': runtime}), chain);
     }
     return null;
-  });
+  }
 
   /// The runtime names of the material data prop [file] inherits (its
   /// `__T3MaterialData__`, found through its parents).
@@ -230,7 +268,7 @@ class S2SliceAssets {
 
   /// Every material prop's compiled material.
   late final List<(String, Map<String, Object?>)> _materialProps = [
-    for (final name in _sliceMaterials.files())
+    for (final name in _sliceMaterials.propFiles())
       if (name.endsWith('.prop'))
         for (final e in _sliceMaterials.of(name))
           if (e['key'] == '__T3MaterialData__') (name, e),
@@ -247,20 +285,45 @@ class S2SliceAssets {
       if (!d.existsSync()) continue;
       for (final f in d.listSync().whereType<File>()) {
         if (!f.path.endsWith('.glb')) continue;
-        final glb = f.readAsBytesSync();
-        final n = ByteData.sublistView(glb).getUint32(12, Endian.little);
-        final gltf = jsonDecode(utf8.decode(glb.sublist(20, 20 + n))) as Map;
-        for (final m in (gltf['materials'] as List? ?? const []).cast<Map>()) {
-          final mat = (m['extras'] as Map?)?['material'] as Map?;
-          final v = (mat?['properties'] as Map?)?['__T3MaterialData__'];
-          if (v is! Map) continue;
-          final name = ((v['value'] as Map)['mMaterialName'] as Map)[r'$sym'];
-          out.putIfAbsent(s2Hex64(name as String), () => mat!);
-        }
+        _embeddedOf(f, out);
       }
     }
     return out;
   }();
+
+  /// The rigs' embedded material props, by mMaterialName.
+  late final Map<String, Map> _rigEmbedded = () {
+    final out = <String, Map>{};
+    final d = Directory('$dir/rigs');
+    if (!d.existsSync()) return out;
+    for (final f in d.listSync().whereType<File>()) {
+      if (f.path.endsWith('.glb')) _embeddedOf(f, out);
+    }
+    return out;
+  }();
+
+  /// Mesh [stem]'s own embedded material props, by mMaterialName.
+  Map<String, Map> _embeddedIn(String stem) => _ownEmbedded[stem] ??= () {
+    final f = File('$dir/meshes/$stem.glb');
+    return f.existsSync() ? _embeddedOf(f, {}) : const <String, Map>{};
+  }();
+
+  final _ownEmbedded = <String, Map<String, Map>>{};
+  final _ownMaterials = <String, List<Map<String, Object?>>>{};
+
+  /// Adds glb [f]'s embedded material props to [out] (the first of a name
+  /// kept); its JSON chunk only: the binary is the mesh's streams.
+  static Map<String, Map> _embeddedOf(File f, Map<String, Map> out) {
+    final gltf = readGlbHead(f);
+    for (final m in (gltf['materials'] as List? ?? const []).cast<Map>()) {
+      final mat = (m['extras'] as Map?)?['material'] as Map?;
+      final v = (mat?['properties'] as Map?)?['__T3MaterialData__'];
+      if (v is! Map) continue;
+      final name = ((v['value'] as Map)['mMaterialName'] as Map)[r'$sym'];
+      out.putIfAbsent(s2Hex64(name as String), () => mat!);
+    }
+    return out;
+  }
 
   static final _hexKey = RegExp(r'^[0-9a-f]{16}$');
 
@@ -273,24 +336,7 @@ class S2SliceAssets {
   /// [key]'s value in prop [file]: its own keys first (the first entry of
   /// a key, as the file lists them), then its parents depth first.
   Object? _propValue(String file, String key) {
-    final p = _props.putIfAbsent(file, () {
-      final f = File('$dir/json/prop/$file.json');
-      if (!f.existsSync()) return null;
-      final root =
-          (jsonDecode(f.readAsStringSync()) as Map)['root']
-              as Map<String, Object?>;
-      final own = <String, Object?>{};
-      for (final e in (root['props'] as List).cast<Map>()) {
-        own.putIfAbsent(
-          s2Hex64((e['key'] as Map)[r'$sym'] as String),
-          () => e['value'],
-        );
-      }
-      return _Prop(own, [
-        for (final par in (root['parents'] as List? ?? const []).cast<Map>())
-          par['file'] as String,
-      ]);
-    });
+    final p = _props.putIfAbsent(file, () => _timed(() => _readProp(file)));
     if (p == null) return null;
     if (p.own.containsKey(key)) return p.own[key];
     for (final par in p.parents) {
@@ -298,6 +344,25 @@ class S2SliceAssets {
       if (v != null) return v;
     }
     return null;
+  }
+
+  _Prop? _readProp(String file) {
+    final f = File('$dir/json/prop/$file.json');
+    if (!f.existsSync()) return null;
+    final root =
+        (jsonDecode(f.readAsStringSync()) as Map)['root']
+            as Map<String, Object?>;
+    final own = <String, Object?>{};
+    for (final e in (root['props'] as List).cast<Map>()) {
+      own.putIfAbsent(
+        s2Hex64((e['key'] as Map)[r'$sym'] as String),
+        () => e['value'],
+      );
+    }
+    return _Prop(own, [
+      for (final par in (root['parents'] as List? ?? const []).cast<Map>())
+        par['file'] as String,
+    ]);
   }
 }
 

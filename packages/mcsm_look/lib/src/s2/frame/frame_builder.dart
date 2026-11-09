@@ -266,7 +266,14 @@ class S2FrameBuilder {
   /// The last built frame's warnings (S2FrameContext.warnings).
   List<String> warnings = const [];
 
-  /// The last built frame's CPU time per pass group (ms), for profiles.
+  /// The draws agents seen for the first time in the last built frame
+  /// could make (s2PotentialDraws), for the runner to prepare before it
+  /// records the frame; empty when no new agent shows.
+  List<S2DrawPlan> potentialDraws = const [];
+  final _seen = <String>{};
+
+  /// The last built frame's CPU time per pass group (ms), for profiles, and
+  /// under `loads` the part of it spent reading the slice.
   final timings = <String, double>{};
 
   /// The plan for the source's current frame, or null when no camera shows.
@@ -294,6 +301,7 @@ class S2FrameBuilder {
     final context = S2FrameContext(index, width: width, height: height);
     S2Targets.declare(context, backWidth: backWidth, backHeight: backHeight);
     final f = S2Frame(this, source, context, view, block.bytes);
+    final loadsBefore = assets.loadMs;
     final sw = Stopwatch()..start();
     void group(String name, void Function(S2Frame) add) {
       add(f);
@@ -316,10 +324,30 @@ class S2FrameBuilder {
     group('main', s2AddMainPass);
     group('post', s2AddPost);
     group('skinningFinish', s2FinishSkinning);
+    group('potential', (f) => potentialDraws = _potential(f));
+    // The groups' share spent reading the slice (first uses).
+    timings['loads'] = assets.loadMs - loadsBefore;
     warnings = context.warnings;
     memory
       ..prevView = viewMatrix
       ..frame += 1;
     return context.plan;
+  }
+
+  /// [s2PotentialDraws] of the agents [f] draws that no frame drew before,
+  /// on a frame of its own, so [f]'s plan is untouched.
+  List<S2DrawPlan> _potential(S2Frame f) {
+    final fresh = {
+      for (final d in s2MeshDraws(f))
+        if (!_seen.contains(d.agent.name)) d.agent.name,
+      for (final d in s2MeshDraws(f, shadow: true))
+        if (!_seen.contains(d.agent.name)) d.agent.name,
+    };
+    if (fresh.isEmpty) return const [];
+    _seen.addAll(fresh);
+    final context = S2FrameContext(index, width: width, height: height);
+    S2Targets.declare(context, backWidth: backWidth, backHeight: backHeight);
+    final warm = S2Frame(this, f.source, context, f.view, f.camera);
+    return s2PotentialDraws(warm, fresh);
   }
 }

@@ -5,6 +5,7 @@ import '../light_env.dart';
 import '../program_choice.dart';
 import 'frame_builder.dart';
 import 'frame_targets.dart';
+import 'local_shadow_passes.dart';
 import 'mesh_draws.dart';
 import 'mesh_order.dart';
 import 'mesh_skinning.dart';
@@ -81,4 +82,32 @@ void s2AddMainPass(S2Frame f) {
   for (final d in s2MeshDraws(f)) {
     f.memory.prevWorld[d.agent.name] = Float32List.fromList(d.agent.world);
   }
+}
+
+/// The draws [agents]' batches could make in this view's mesh passes, unculled
+/// and whatever the lights: the G-buffer and main pass, a local light's
+/// map, a rig's shadow and the cascades. Their programs, meshes and
+/// textures are what a later frame of the scene may need first (a cut, an
+/// agent turning into view), for the runner to make ready ahead. Meant for
+/// a frame of its own: the draws register skinned buffers on its context.
+List<S2DrawPlan> s2PotentialDraws(S2Frame f, Set<String> agents) {
+  final out = <S2DrawPlan>[];
+  void add(S2DrawPlan? p) {
+    if (p != null) out.add(p);
+  }
+
+  for (final d in s2MeshDraws(f)) {
+    if (!agents.contains(d.agent.name)) continue;
+    if (!d.translucent) add(s2MeshDrawPlan(f, d, passType: 5));
+    add(s2MeshDrawPlan(f, d, passType: 0));
+    add(s2MeshDrawPlan(f, d, passType: 2, passBits: s2LocalShadowClipPlanes));
+    if (d.cinRig != null && !d.translucent) {
+      add(s2MeshDrawPlan(f, d, passType: 1));
+    }
+  }
+  for (final d in s2MeshDraws(f, shadow: true)) {
+    if (!agents.contains(d.agent.name)) continue;
+    add(s2MeshDrawPlan(f, d, passType: 2, passBits: s2MeshShadowCascade));
+  }
+  return out;
 }

@@ -68,13 +68,24 @@ class S2SliceMaterials {
     final raw = own.existsSync()
         ? (jsonDecode(own.readAsStringSync()) as Map).cast<String, Object?>()
         : stem != file && glb.existsSync()
-        ? _glbHead(glb)
+        ? readGlbHead(glb)
         : const <String, Object?>{};
     return [
       for (final m in (raw['materials'] as List? ?? const []).cast<Map>())
         if ((m['extensions'] as Map?)?[s2MaterialExtension] case final Map e)
           e.cast<String, Object?>(),
     ];
+  }
+
+  /// The material props with materials of their own (`<name>.prop`, in the
+  /// materials directory only: meshes hold no props), as [files] lists them.
+  Iterable<String> propFiles() sync* {
+    final own = Directory('$dir/materials');
+    if (!own.existsSync()) return;
+    for (final f in own.listSync().whereType<File>()) {
+      final n = f.uri.pathSegments.last;
+      if (n.endsWith('.prop.gltf')) yield n.substring(0, n.length - 5);
+    }
   }
 
   /// Every source file with materials in the slice.
@@ -91,24 +102,24 @@ class S2SliceMaterials {
     for (final f in meshes.listSync().whereType<File>()) {
       final n = f.uri.pathSegments.last;
       if (!n.endsWith('.glb')) continue;
-      final head = _glbHead(f);
+      final head = readGlbHead(f);
       final used = head['extensionsUsed'] as List?;
       if (used?.contains(s2MaterialExtension) ?? false) {
         yield '${n.substring(0, n.length - 4)}.d3dmesh';
       }
     }
   }
+}
 
-  /// A glb's JSON chunk, read without its binary.
-  static Map<String, Object?> _glbHead(File f) {
-    final r = f.openSync();
-    try {
-      final head = r.readSync(20);
-      final n = ByteData.sublistView(head).getUint32(12, Endian.little);
-      return (jsonDecode(utf8.decode(r.readSync(n))) as Map)
-          .cast<String, Object?>();
-    } finally {
-      r.closeSync();
-    }
+/// A glb's JSON chunk, read without its binary.
+Map<String, Object?> readGlbHead(File f) {
+  final r = f.openSync();
+  try {
+    final head = r.readSync(20);
+    final n = ByteData.sublistView(head).getUint32(12, Endian.little);
+    return (jsonDecode(utf8.decode(r.readSync(n))) as Map)
+        .cast<String, Object?>();
+  } finally {
+    r.closeSync();
   }
 }

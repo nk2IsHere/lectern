@@ -218,7 +218,6 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
       final view = runtime.properties(a.name);
       Object? keys(String k) => view[k];
       final version = view.set.deepVersion;
-      final (p, q, world) = _placement(a.name);
       // The meshes and visibility come from the keys: read again only when
       // they change.
       var memo = _keyed[a.name];
@@ -235,12 +234,10 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
         );
       }
       final (_, meshes, visible) = memo;
-      yield S2SceneAgent(
+      yield _PlacedLater(
+        this,
         name: a.name,
         keys: keys,
-        position: p,
-        rotation: q,
-        world: world,
         visible: visible,
         meshes: meshes,
         keysVersion: version,
@@ -314,6 +311,36 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
     return out;
   }
 }
+
+/// A frame source's agent, placed when its frame is first asked for: most
+/// agents (cameras, chores, triggers) draw nothing and are never asked, and
+/// the world does not move while a frame is built.
+class _PlacedLater extends S2SceneAgent {
+  _PlacedLater(
+    this._source, {
+    required super.name,
+    required super.keys,
+    super.visible,
+    super.meshes,
+    super.bones,
+    super.text,
+    super.textLine,
+    super.keysVersion,
+  }) : super(position: const [], rotation: const [], world: _noWorld);
+  final S2RuntimeFrameSource _source;
+
+  late final (List<double>, List<double>, Float32List) _placed = _source
+      ._placement(name);
+
+  @override
+  List<double> get position => _placed.$1;
+  @override
+  List<double> get rotation => _placed.$2;
+  @override
+  Float32List get world => _placed.$3;
+}
+
+final _noWorld = Float32List(16);
 
 /// The UI scenes drawn over the 3D frame, in the exe's scene order
 /// (sceneDrawOrder: Scene Render Layer, render priority, activation), each
