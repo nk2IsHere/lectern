@@ -252,11 +252,15 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
   }
 
   /// The meshes the agent's render object follows now: `D3D Mesh List` when
-  /// it names any, else `D3D Mesh` (Lua swaps them with AgentSetProperty);
-  /// null when it has neither key.
+  /// it names any, else `D3D Mesh` (Lua swaps them with AgentSetProperty,
+  /// whose handles carry their file; a chore's keyframed handle is the file
+  /// name itself); null when it has neither key.
   static List<String>? _meshes(S2KeyValue keys) {
-    String? file(Object? v) =>
-        v is Map && v['file'] is String ? _stem(v['file'] as String) : null;
+    String? file(Object? v) => switch (v) {
+      {'file': final String f} => _stem(f),
+      final String f when f.contains('.') => _stem(f),
+      _ => null,
+    };
     final list = keys('D3D Mesh List');
     if (list is List) {
       final out = [for (final v in list) ?file(v)];

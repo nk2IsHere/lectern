@@ -498,6 +498,12 @@ S2MaterialBuffers s2MaterialBuffers(
     textures[t.index] = switch (value(t.name)) {
       {'file': final String f} => f,
       {r'$handle': _} => null,
+      // A chore's keyframed handle reaches the agent as its file name: the
+      // recap's cs_Enter_16 keys the sky's `obj_skydomeSunA - Texture` from
+      // the sun to the moon at 24.24 s, and the exe draws the moon from then
+      // on. [ORACLE2 ep201 new game, the recap's town fair at night]
+      final String f when f.contains('.') => f,
+      final String _ => null,
       _ => t.file,
     };
   }
