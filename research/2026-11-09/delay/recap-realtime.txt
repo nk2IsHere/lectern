@@ -1,0 +1,308 @@
+# The recap in real time: the menus at a fixed dt, then the wall clock (dt 0)
+# from just before Episode 1's Start through the recap; the harness's frame
+# marks (wall clock) are fetched every second, every frame emits its dt.
+restart
+dt 0.033333335
+wait "H.imap_active('BootTitle') and not ControllerIsPlaying(H.upvalue('BootTitle_OnButtonStart', 'mTitleController'))" 600
+thread 'BootTitle_OnButtonStart()'
+wait "SubProject_GetCurrent() == 'Menu' and rawget(_G, 'Menu_Main_Episodes') ~= nil" 600
+waitframes 90 300
+lua 'GetPreferences()["Saved Game Bundle"] = "${SLOT}.bundle" return true'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+thread 'Menu_Main_Episodes()'
+waitframes 120 300
+thread 'CreateEventLogEvent("Save File Creator Button Executed", "label_startNow", true) Menu_CharacterSelect(false, false, false)'
+waitframes 60 200
+thread 'Menu_CharacterSelect_Complete(7)'
+waitframes 150 300
+dt 0
+waitframes 60 60
+every code='H.emit({type = "ft", dt = GetFrameTime(), s = (rawget(_G, "ScriptManagerGetCurrentScriptName") and ScriptManagerGetCurrentScriptName()) or ""})'
+waitframes 5 60
+trace > ${OUT}/tr_000.json
+lua 'H.emit({type = "mark", what = "start"}) return GetFrameNumber(), GetTotalTime()' > ${OUT}/start.json
+thread 'Menu_Episodes_LogCommand("Start 1") Menu_Episodes_Start(1, true)'
+sleep 1
+trace > ${OUT}/tr_001.json
+sleep 1
+trace > ${OUT}/tr_002.json
+sleep 1
+trace > ${OUT}/tr_003.json
+sleep 1
+trace > ${OUT}/tr_004.json
+sleep 1
+trace > ${OUT}/tr_005.json
+sleep 1
+trace > ${OUT}/tr_006.json
+sleep 1
+trace > ${OUT}/tr_007.json
+sleep 1
+trace > ${OUT}/tr_008.json
+sleep 1
+trace > ${OUT}/tr_009.json
+sleep 1
+trace > ${OUT}/tr_010.json
+sleep 1
+trace > ${OUT}/tr_011.json
+sleep 1
+trace > ${OUT}/tr_012.json
+sleep 1
+trace > ${OUT}/tr_013.json
+sleep 1
+trace > ${OUT}/tr_014.json
+sleep 1
+trace > ${OUT}/tr_015.json
+sleep 1
+trace > ${OUT}/tr_016.json
+sleep 1
+trace > ${OUT}/tr_017.json
+sleep 1
+trace > ${OUT}/tr_018.json
+sleep 1
+trace > ${OUT}/tr_019.json
+sleep 1
+trace > ${OUT}/tr_020.json
+sleep 1
+trace > ${OUT}/tr_021.json
+sleep 1
+trace > ${OUT}/tr_022.json
+sleep 1
+trace > ${OUT}/tr_023.json
+sleep 1
+trace > ${OUT}/tr_024.json
+sleep 1
+trace > ${OUT}/tr_025.json
+sleep 1
+trace > ${OUT}/tr_026.json
+sleep 1
+trace > ${OUT}/tr_027.json
+sleep 1
+trace > ${OUT}/tr_028.json
+sleep 1
+trace > ${OUT}/tr_029.json
+sleep 1
+trace > ${OUT}/tr_030.json
+sleep 1
+trace > ${OUT}/tr_031.json
+sleep 1
+trace > ${OUT}/tr_032.json
+sleep 1
+trace > ${OUT}/tr_033.json
+sleep 1
+trace > ${OUT}/tr_034.json
+sleep 1
+trace > ${OUT}/tr_035.json
+sleep 1
+trace > ${OUT}/tr_036.json
+sleep 1
+trace > ${OUT}/tr_037.json
+sleep 1
+trace > ${OUT}/tr_038.json
+sleep 1
+trace > ${OUT}/tr_039.json
+sleep 1
+trace > ${OUT}/tr_040.json
+sleep 1
+trace > ${OUT}/tr_041.json
+sleep 1
+trace > ${OUT}/tr_042.json
+sleep 1
+trace > ${OUT}/tr_043.json
+sleep 1
+trace > ${OUT}/tr_044.json
+sleep 1
+trace > ${OUT}/tr_045.json
+sleep 1
+trace > ${OUT}/tr_046.json
+sleep 1
+trace > ${OUT}/tr_047.json
+sleep 1
+trace > ${OUT}/tr_048.json
+sleep 1
+trace > ${OUT}/tr_049.json
+sleep 1
+trace > ${OUT}/tr_050.json
+sleep 1
+trace > ${OUT}/tr_051.json
+sleep 1
+trace > ${OUT}/tr_052.json
+sleep 1
+trace > ${OUT}/tr_053.json
+sleep 1
+trace > ${OUT}/tr_054.json
+sleep 1
+trace > ${OUT}/tr_055.json
+sleep 1
+trace > ${OUT}/tr_056.json
+sleep 1
+trace > ${OUT}/tr_057.json
+sleep 1
+trace > ${OUT}/tr_058.json
+sleep 1
+trace > ${OUT}/tr_059.json
+sleep 1
+trace > ${OUT}/tr_060.json
+sleep 1
+trace > ${OUT}/tr_061.json
+sleep 1
+trace > ${OUT}/tr_062.json
+sleep 1
+trace > ${OUT}/tr_063.json
+sleep 1
+trace > ${OUT}/tr_064.json
+sleep 1
+trace > ${OUT}/tr_065.json
+sleep 1
+trace > ${OUT}/tr_066.json
+sleep 1
+trace > ${OUT}/tr_067.json
+sleep 1
+trace > ${OUT}/tr_068.json
+sleep 1
+trace > ${OUT}/tr_069.json
+sleep 1
+trace > ${OUT}/tr_070.json
+sleep 1
+trace > ${OUT}/tr_071.json
+sleep 1
+trace > ${OUT}/tr_072.json
+sleep 1
+trace > ${OUT}/tr_073.json
+sleep 1
+trace > ${OUT}/tr_074.json
+sleep 1
+trace > ${OUT}/tr_075.json
+sleep 1
+trace > ${OUT}/tr_076.json
+sleep 1
+trace > ${OUT}/tr_077.json
+sleep 1
+trace > ${OUT}/tr_078.json
+sleep 1
+trace > ${OUT}/tr_079.json
+sleep 1
+trace > ${OUT}/tr_080.json
+sleep 1
+trace > ${OUT}/tr_081.json
+sleep 1
+trace > ${OUT}/tr_082.json
+sleep 1
+trace > ${OUT}/tr_083.json
+sleep 1
+trace > ${OUT}/tr_084.json
+sleep 1
+trace > ${OUT}/tr_085.json
+sleep 1
+trace > ${OUT}/tr_086.json
+sleep 1
+trace > ${OUT}/tr_087.json
+sleep 1
+trace > ${OUT}/tr_088.json
+sleep 1
+trace > ${OUT}/tr_089.json
+sleep 1
+trace > ${OUT}/tr_090.json
+sleep 1
+trace > ${OUT}/tr_091.json
+sleep 1
+trace > ${OUT}/tr_092.json
+sleep 1
+trace > ${OUT}/tr_093.json
+sleep 1
+trace > ${OUT}/tr_094.json
+sleep 1
+trace > ${OUT}/tr_095.json
+sleep 1
+trace > ${OUT}/tr_096.json
+sleep 1
+trace > ${OUT}/tr_097.json
+sleep 1
+trace > ${OUT}/tr_098.json
+sleep 1
+trace > ${OUT}/tr_099.json
+sleep 1
+trace > ${OUT}/tr_100.json
+sleep 1
+trace > ${OUT}/tr_101.json
+sleep 1
+trace > ${OUT}/tr_102.json
+sleep 1
+trace > ${OUT}/tr_103.json
+sleep 1
+trace > ${OUT}/tr_104.json
+sleep 1
+trace > ${OUT}/tr_105.json
+sleep 1
+trace > ${OUT}/tr_106.json
+sleep 1
+trace > ${OUT}/tr_107.json
+sleep 1
+trace > ${OUT}/tr_108.json
+sleep 1
+trace > ${OUT}/tr_109.json
+sleep 1
+trace > ${OUT}/tr_110.json
+sleep 1
+trace > ${OUT}/tr_111.json
+sleep 1
+trace > ${OUT}/tr_112.json
+sleep 1
+trace > ${OUT}/tr_113.json
+sleep 1
+trace > ${OUT}/tr_114.json
+sleep 1
+trace > ${OUT}/tr_115.json
+sleep 1
+trace > ${OUT}/tr_116.json
+sleep 1
+trace > ${OUT}/tr_117.json
+sleep 1
+trace > ${OUT}/tr_118.json
+sleep 1
+trace > ${OUT}/tr_119.json
+sleep 1
+trace > ${OUT}/tr_120.json
+sleep 1
+trace > ${OUT}/tr_121.json
+sleep 1
+trace > ${OUT}/tr_122.json
+sleep 1
+trace > ${OUT}/tr_123.json
+sleep 1
+trace > ${OUT}/tr_124.json
+sleep 1
+trace > ${OUT}/tr_125.json
+sleep 1
+trace > ${OUT}/tr_126.json
+sleep 1
+trace > ${OUT}/tr_127.json
+sleep 1
+trace > ${OUT}/tr_128.json
+sleep 1
+trace > ${OUT}/tr_129.json
+sleep 1
+trace > ${OUT}/tr_130.json
+sleep 1
+trace > ${OUT}/tr_131.json
+sleep 1
+trace > ${OUT}/tr_132.json
+sleep 1
+trace > ${OUT}/tr_133.json
+sleep 1
+trace > ${OUT}/tr_134.json
+sleep 1
+trace > ${OUT}/tr_135.json
+sleep 1
+trace > ${OUT}/tr_136.json
+sleep 1
+trace > ${OUT}/tr_137.json
+sleep 1
+trace > ${OUT}/tr_138.json
+sleep 1
+trace > ${OUT}/tr_139.json
+sleep 1
+trace > ${OUT}/tr_140.json
+lua 'return GetFrameNumber(), GetTotalTime(), ScriptManagerGetCurrentScriptName()' > ${OUT}/end.json
+every
+events.log
+pause

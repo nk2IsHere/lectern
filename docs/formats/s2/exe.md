@@ -58,6 +58,15 @@ The main loop as a whole was checked in the running exe through the harness.
 - No shipped Lua names the banners. [LOCAL]
 - Whether the game hides one elsewhere by the earlier choice is open. [INF]
 
+## The recap at the wall clock
+
+- From a new game's Episode 1 Start at the wall clock (`dt 0`) under Wine, the exe's frames take 33 ms; its only frames over the 0.1 s dt clamp are the three of the recap's blocking load (0.42, 0.23 and 0.64 s), before `adv_previouslyOnMC201.scene` opens.
+- From the recap's open on, its game time keeps up with the wall clock: the disclaimer chore `ui_fryingPan.chore` starts the next frame, `cs_Enter_16` 11.13 s of wall time after the open (11.23 s of game time), Lukas's first line at 11.49 s (11.55 s) and his fifth at 61.76 s (61.83 s); its next long frame is at the swap to the treasure room (0.18 s).
+- So the recap's shots and lines come at the same wall times as the game times the fixed-dt harness logs, counted from the open.
+  [ORACLE2 ep201 new game at the wall clock: research/2026-11-09/delay]
+- The 1.5 s capture set `$MCSM_DATA/evidence/s2g1/oracle/recap` names its frames by time from frame 990, 23 frames (0.77 s) after the recap's open at frame 967: its frame "39.0" is 39.77 s into the recap.
+  [ORACLE2 ep201 new game: `$MCSM_DATA/evidence/s2g1/oracle/recap.log`, its events and `f/frames.jsonl`]
+
 ## The save indicator
 
 - After an autosave the engine draws a chest with a down arrow at the right of the screen for a while measured on the wall clock; the `SetupSaveIndicator*` bindings are stubs.

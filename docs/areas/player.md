@@ -41,6 +41,7 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 - A frame whose first active 3D scene isn't the one shown when it was asked waits, so picture and sound switch scenes together.
 - A crash on the sim isolate fails its outstanding requests; the step that hears it shows "The game stopped" once with the panel still live, and closing the dead session ends quietly.
 - A preloaded scene parses on worker isolates and builds its GPU side paced over frames; every UI scene loads at startup under the loading screen.
+- A scene switch holds the game (no tick) while the new host loads, its pipelines prewarm and S2's renderer makes ready what every agent of the scene could draw, so a scene's loads land before its first game frame, as in the exe's blocking open, and none waits in play while the clamped dt loses the wall time.
 - On macOS a frame waits for the marker of two frames before on the engine's Metal queue, so Impeller never reuses a composite's buffers in flight ([perf](perf.md)).
 - Capture mode (`--capture=<dir> --at=<times>`) renders every requested frame inline with `events.jsonl` and a lockstep `audio.wav`; captures take `--start-at` and `--route`.
 - Capture frames are a pure function of the game state on the mcsm9 engine and later: Impeller's text-shadow cache reuses a blurred text only for the same text, style and sub-pixel position ([engine](engine.md) patch 0019); on an older engine it found shadows by the text frame's heap address, so an overlay text could draw another line's shadow.

@@ -26,3 +26,4 @@ Rules:
 | [2026-11-02/s2survey](2026-11-02/s2survey/README.md) | S2 survey probes: Lua, meta classes, dlogs, textures | formats/lua-and-resdesc.md, metastream-and-files.md, narrative.md, visual.md |
 | [2026-11-03/s2a1](2026-11-03/s2a1/README.md) | S2 textures and meshes: sweeps, reference decodes, renders, enum values, CRC solve | formats/telltale/visual/textures.md, meshes.md |
 | [2026-11-07/s2native](2026-11-07/s2native/README.md) | what S2's shader packs really hold, the measurement behind native graphics | memory/goals.md |
+| [2026-11-09/delay](2026-11-09/delay/README.md) | the recap's game time against the wall clock in the exe and the player | areas/s2.md, areas/perf.md |
