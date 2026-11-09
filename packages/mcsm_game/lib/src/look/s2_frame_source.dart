@@ -241,6 +241,7 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
         visible: visible,
         meshes: meshes,
         keysVersion: version,
+        keysSet: view.set,
         bones: a.skeleton == null
             ? null
             : (palette) => _skin(a.name, a.skeleton!, palette),
@@ -287,7 +288,18 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
   Float32List _skin(String agent, String skeleton, List<String> palette) {
     final out = Float32List(palette.length * 12);
     final rests = _restInverses[(agent, skeleton)] ??= {};
+    // An agent's meshes share its joints: each joint's rows are made once a
+    // frame (the world holds still while a frame is built).
+    if (_skinnedAt != runtime.time) {
+      _skinnedAt = runtime.time;
+      _jointRows.clear();
+    }
+    final rows = _jointRows[agent] ??= {};
     for (final (k, joint) in palette.indexed) {
+      if (rows[joint] case final r?) {
+        out.setRange(k * 12, k * 12 + 12, r);
+        continue;
+      }
       final posed = runtime.world.jointLocal(agent, joint);
       final inverse = rests.containsKey(joint)
           ? rests[joint]
@@ -307,9 +319,15 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
           out[k * 12 + r * 4 + c] = m.entry(r, c);
         }
       }
+      rows[joint] = Float32List.sublistView(out, k * 12, k * 12 + 12);
     }
     return out;
   }
+
+  /// This frame's joint rows by agent and joint ([_skin]), as of
+  /// [_skinnedAt] (the runtime's time).
+  final _jointRows = <String, Map<String, Float32List>>{};
+  double? _skinnedAt;
 }
 
 /// A frame source's agent, placed when its frame is first asked for: most
@@ -326,6 +344,7 @@ class _PlacedLater extends S2SceneAgent {
     super.text,
     super.textLine,
     super.keysVersion,
+    super.keysSet,
   }) : super(position: const [], rotation: const [], world: _noWorld);
   final S2RuntimeFrameSource _source;
 

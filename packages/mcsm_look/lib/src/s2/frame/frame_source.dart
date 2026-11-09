@@ -18,6 +18,7 @@ class S2SceneAgent {
     this.text,
     this.textLine,
     this.keysVersion,
+    this.keysSet,
   });
   final String name;
   final S2KeyValue keys;
@@ -27,6 +28,11 @@ class S2SceneAgent {
   /// null when the source can't tell, which turns off the frame's caches
   /// of key-derived values for the agent.
   final int? keysVersion;
+
+  /// What [keys] answers from (the agent's property set), when the source
+  /// can tell: a cache by name holds only while it is the same object, as
+  /// another scene may have an agent of the same name and version.
+  final Object? keysSet;
 
   /// World position and unit rotation quaternion (x, y, z, w).
   final List<double> position, rotation;

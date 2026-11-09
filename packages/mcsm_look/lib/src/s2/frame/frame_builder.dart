@@ -35,14 +35,21 @@ class S2FrameMemory {
 
   /// Values read from an agent's keys, kept from frame to frame while its
   /// keys' version holds (s2AgentMemo), by slot and agent.
-  final agentMemo = <String, Map<String, (int, Object?)>>{};
+  final agentMemo = <String, Map<String, (int, Object?, Object?)>>{};
 
   /// Each light agent's EnvLight, kept while its keys' version, world
   /// frame and visibility hold.
   final lights = <String, _LightMemo>{};
 }
 
-typedef _LightMemo = (int, List<double>, List<double>, bool, S2EnvLight);
+typedef _LightMemo = (
+  int,
+  Object?,
+  List<double>,
+  List<double>,
+  bool,
+  S2EnvLight,
+);
 
 /// Whether two lists hold the same doubles, signs of zero included (a
 /// float buffer keeps them).
@@ -63,9 +70,11 @@ T s2AgentMemo<T>(S2Frame f, S2SceneAgent a, String slot, T Function() make) {
   if (v == null) return make();
   final memo = f.memory.agentMemo[slot] ??= {};
   final had = memo[a.name];
-  if (had != null && had.$1 == v) return had.$2 as T;
+  if (had != null && had.$1 == v && identical(had.$3, a.keysSet)) {
+    return had.$2 as T;
+  }
   final value = make();
-  memo[a.name] = (v, value);
+  memo[a.name] = (v, value, a.keysSet);
   return value;
 }
 
@@ -197,14 +206,16 @@ S2EnvLight _light(Map<String, _LightMemo> memos, S2SceneAgent a) {
   final had = memos[a.name];
   if (had != null &&
       had.$1 == v &&
-      had.$4 == a.visible &&
-      _same(had.$2, a.position) &&
-      _same(had.$3, a.rotation)) {
-    return had.$5;
+      identical(had.$2, a.keysSet) &&
+      had.$5 == a.visible &&
+      _same(had.$3, a.position) &&
+      _same(had.$4, a.rotation)) {
+    return had.$6;
   }
   final light = make();
   memos[a.name] = (
     v,
+    a.keysSet,
     List.of(a.position),
     List.of(a.rotation),
     a.visible,

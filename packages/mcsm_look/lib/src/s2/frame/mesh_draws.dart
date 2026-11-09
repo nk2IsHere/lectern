@@ -665,11 +665,13 @@ S2DrawPlan? s2MeshDrawPlan(
         'BufferScene' => f.scene,
         'BufferObject' => s2DrawObjectBlock(f, d),
         'BufferInstance' => s2DrawInstanceBlock(f, d),
-        'BufferMeshBatch' => s2BufferMeshBatch(
-          _members(f.index, name),
-          d.kindIndex,
-          d.batch,
-        ),
+        // Per batch and place, kept: one object for every pass and frame.
+        'BufferMeshBatch' =>
+          (_meshBatchBlocks[d.batch] ??= {})[d.kindIndex] ??= s2BufferMeshBatch(
+            _members(f.index, name),
+            d.kindIndex,
+            d.batch,
+          ),
         'BufferMaterialBase' => s2DrawMaterial(f, d).baseBytes,
         'BufferMaterialMain' => s2DrawMaterial(f, d).mainBytes,
         'BufferLightCin' when d.cinRig != null =>
@@ -768,6 +770,8 @@ S2DrawPlan? s2MeshDrawPlan(
     stencilRef: stencilRef,
   );
 }
+
+final _meshBatchBlocks = Expando<Map<int, Uint8List>>('s2 mesh batch blocks');
 
 /// A constant buffer's member table by its block name.
 Map<String, S2Member> _members(S2ShaderIndex index, String name) =>
