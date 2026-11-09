@@ -121,6 +121,11 @@ class S2LookHost {
       t('s2.recordLoad', runner.lastLoadMs);
       t('s2.pipelines', runner.lastPipelineMs);
       t('s2.prepare', runner.lastPrepareMs);
+      t('s2.record.setup', runner.lastSetupMs);
+      t('s2.record.render', runner.lastRenderMs);
+      t('s2.record.compute', runner.lastComputeMs);
+      t('count.s2.draws', runner.lastDraws.toDouble());
+      t('count.s2.dispatches', runner.lastDispatches.toDouble());
     }
     _built = view.frame;
     if (plan == null) return;

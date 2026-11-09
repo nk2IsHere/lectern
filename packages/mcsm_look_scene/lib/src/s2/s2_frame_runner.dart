@@ -210,6 +210,11 @@ class S2FrameRunner {
   /// The last frame's CPU time loading assets (shards included) and
   /// creating pipelines (ms; profiles): the first-use work in its record.
   double lastLoadMs = 0, lastPipelineMs = 0;
+
+  /// The last frame's record split: targets and buffers, render passes,
+  /// dispatches (ms; profiles).
+  double lastSetupMs = 0, lastRenderMs = 0, lastComputeMs = 0;
+  int lastDraws = 0, lastDispatches = 0;
   double _pipelineMs = 0;
 
   /// MCSM_S2_PASS_LOG: the last frame's GPU work in order, one encoder a
@@ -224,6 +229,8 @@ class S2FrameRunner {
   Future<bool> run(S2FramePlan plan, {String? present}) async {
     final loadsBefore = assets.loadMs;
     _pipelineMs = 0;
+    // A prepare for this frame, if any, runs after this point and sets it.
+    lastPrepareMs = 0;
     await assets.loadShaders(shadersOf(plan));
     final record = Stopwatch()..start();
     _ensureTargets(plan);
@@ -233,17 +240,35 @@ class S2FrameRunner {
     _uniformViews.clear();
     final cb = gpu.gpuContext.createCommandBuffer();
     _passLog = _passLogPath == null ? null : [];
+    final setup = record.elapsedMicroseconds;
+    var computeUs = 0;
+    // Consecutive dispatches share one compute pass (an encoder each cost
+    // more than the dispatch), until anything else is recorded.
+    gpu.ComputePass? compute;
+    var draws = 0, dispatches = 0;
     for (final p in plan.passes) {
       switch (p) {
         case final S2RenderPassPlan r:
+          compute = null;
+          draws += r.draws.length;
           _render(cb, r, host);
         case final S2DispatchPlan c:
+          final at = record.elapsedMicroseconds;
           if (trace) warn?.call('s2 dispatch ${c.name} ${c.shader}');
+          final copies = _copies;
           _srgbCompute(cb, c);
-          _dispatch(cb, c, host);
+          if (_copies != copies) compute = null;
+          compute = _dispatch(cb, c, host, compute);
+          dispatches++;
           _passLog?.add('compute ${c.name}');
+          computeUs += record.elapsedMicroseconds - at;
       }
     }
+    lastDraws = draws;
+    lastDispatches = dispatches;
+    lastSetupMs = setup / 1000;
+    lastComputeMs = computeUs / 1000;
+    lastRenderMs = (record.elapsedMicroseconds - setup - computeUs) / 1000;
     gpu.Texture? copy;
     if (present != null && targets.containsKey(present)) {
       _srgbSyncBase(cb, present);
@@ -275,7 +300,8 @@ class S2FrameRunner {
     return done.future;
   }
 
-  /// The last [prepare]'s CPU time (ms; profiles).
+  /// The CPU time of the [prepare] that came with the last frame (ms;
+  /// profiles).
   double lastPrepareMs = 0;
 
   /// Makes ready what [draws] need before a frame records them: their
@@ -400,12 +426,13 @@ class S2FrameRunner {
               ),
       ),
     );
+    final state = _PassState();
     for (final draw in r.draws) {
       if (trace) {
         warn?.call('s2 draw ${draw.label} ${draw.vertex} ${draw.pixel}');
       }
       try {
-        _draw(pass, draw, host);
+        _draw(pass, draw, host, state);
       } on StateError catch (e) {
         // A draw the slice can't feed (a missing shader input or resource)
         // drops out, named once, and the rest of the frame still draws.
@@ -417,11 +444,16 @@ class S2FrameRunner {
     _srgbAfter(cb, r);
   }
 
-  void _draw(gpu.RenderPass pass, S2DrawPlan d, S2UniformRing host) {
+  void _draw(
+    gpu.RenderPass pass,
+    S2DrawPlan d,
+    S2UniformRing host,
+    _PassState state,
+  ) {
     final vs = assets.shader(d.vertex);
     final fs = d.pixel == null ? null : assets.shader(d.pixel!);
     final g = d.geometry;
-    return _drawWith(pass, d, host, vs, fs, g);
+    return _drawWith(pass, d, host, vs, fs, g, state);
   }
 
   /// Records [d] into [pass]; with no pass, only makes its pipeline and
@@ -432,8 +464,9 @@ class S2FrameRunner {
     S2UniformRing host,
     gpu.Shader vs,
     gpu.Shader? fs,
-    S2Geometry g,
-  ) {
+    S2Geometry g, [
+    _PassState? state,
+  ]) {
     gpu.VertexLayout layout;
     List<gpu.DeviceBuffer> slots = const [];
     S2GpuMesh? mesh;
@@ -495,11 +528,19 @@ class S2FrameRunner {
       ).firstMatch('$e');
       if (m == null) rethrow;
       if (!assets.dropInput(d.vertex, m[1]!)) rethrow;
-      _drawWith(pass, d, host, vs, fs, g);
+      _drawWith(pass, d, host, vs, fs, g, state);
       return;
     }
-    if (pass == null) return;
-    pass.clearBindings();
+    if (pass == null || state == null) return;
+    // The engine keeps a pass's bindings until they are cleared: a draw
+    // with the last draw's shaders and vertex slots rebinds only what
+    // changed (state.bound), any other starts from none.
+    final vertexSlots = switch (g) {
+      S2MeshGeometry() => slots.length + g.streams.length,
+      S2InlineGeometry() => 1,
+      _ => 0,
+    };
+    if (!state.sameShaders(vs, fs, vertexSlots)) pass.clearBindings();
     pass.bindPipeline(pipeline);
     final s = d.state;
     pass
@@ -517,12 +558,20 @@ class S2FrameRunner {
         s.topology == 'triangleStrip'
             ? gpu.PrimitiveType.triangleStrip
             : gpu.PrimitiveType.triangle,
-      )
-      ..setDepthWriteEnable(s.depthTest && s.depthWrite)
-      ..setDepthCompareOperation(
-        s.depthTest ? s2Compare(s.depthFunc) : gpu.CompareFunction.always,
-      )
-      ..setViewport(
+      );
+    // Depth, viewport and blends stay set on the pass until changed.
+    final depthWrite = s.depthTest && s.depthWrite;
+    if (depthWrite != state.depthWrite) {
+      pass.setDepthWriteEnable(state.depthWrite = depthWrite);
+    }
+    final compare = s.depthTest
+        ? s2Compare(s.depthFunc)
+        : gpu.CompareFunction.always;
+    if (compare != state.compare) {
+      pass.setDepthCompareOperation(state.compare = compare);
+    }
+    if (state.newViewport(d.viewport)) {
+      pass.setViewport(
         gpu.Viewport(
           x: d.viewport[0].round(),
           y: d.viewport[1].round(),
@@ -534,8 +583,10 @@ class S2FrameRunner {
           ),
         ),
       );
+    }
     for (var i = 0; i < s.blends.length; i++) {
       final b = s2MaskedBlend(s.blends[i]);
+      if (!state.newBlend(i, b)) continue;
       pass.setColorBlendEnable(b.enabled, colorAttachmentIndex: i);
       if (b.enabled) {
         pass.setColorBlendEquation(
@@ -551,8 +602,10 @@ class S2FrameRunner {
         );
       }
     }
-    _bind(pass, vs, d.vertex, d.vertexResources, host);
-    if (fs != null) _bind(pass, fs, d.pixel!, d.pixelResources, host);
+    _bind(pass, vs, d.vertex, d.vertexResources, host, state.vertex);
+    if (fs != null) {
+      _bind(pass, fs, d.pixel!, d.pixelResources, host, state.pixel);
+    }
     if (g is S2MeshGeometry) {
       for (var k = 0; k < slots.length; k++) {
         final b = slots[k];
@@ -600,24 +653,33 @@ class S2FrameRunner {
     }
   }
 
+  /// Binds [res] to [shader]'s interface; [bound] holds what this pass
+  /// bound last to each of its blocks, textures and samplers (in that
+  /// order), which is not sent again.
   void _bind(
     gpu.RenderPass pass,
     gpu.Shader shader,
     String id,
     S2Resources res,
     S2UniformRing host,
+    _Bound bound,
   ) {
     final info = assets.index.shaders[id]!;
     final slots = _slotsOf(shader, info);
-    for (var i = 0; i < info.blocks.length; i++) {
+    final last = bound.of(info);
+    final blocks = info.blocks.length, textures = info.textures.length;
+    for (var i = 0; i < blocks; i++) {
       final b = info.blocks[i];
       // The declared rows only: the exe's buffers may be longer.
+      final view = _uniform(host, res.blocks[b.name], b.rows * 16);
+      if (identical(last[i], view)) continue;
       pass.bindUniform(
         slots.uniforms[i] ??= _uniformSlot(shader, b.name),
-        _uniform(host, res.blocks[b.name], b.rows * 16),
+        view,
       );
+      last[i] = view;
     }
-    for (var i = 0; i < info.textures.length; i++) {
+    for (var i = 0; i < textures; i++) {
       final t = info.textures[i];
       final ref = res.textures[t.name];
       if (t.type == 'textureBuffer' || t.type == 'utextureBuffer') {
@@ -629,27 +691,41 @@ class S2FrameRunner {
           ),
           _ => (_inline(_zeroTexel), 'R32G32B32A32_FLOAT'),
         };
+        final key = (
+          view.buffer,
+          view.offsetInBytes,
+          view.lengthInBytes,
+          format,
+        );
+        if (last[blocks + i] == key) continue;
         pass.bindTexelBuffer(
           slots.textures[i] ??= _texelSlot(shader, t.name),
           view,
           s2PixelFormat(format),
         );
+        last[blocks + i] = key;
         continue;
       }
+      final texture = _texture(ref, t.type);
+      if (identical(last[blocks + i], texture)) continue;
       pass.bindSeparateTexture(
         slots.textures[i] ??= _textureSlot(shader, t.name),
-        _texture(ref, t.type),
+        texture,
       );
+      last[blocks + i] = texture;
     }
     for (var i = 0; i < info.samplers.length; i++) {
       final (slot, comparison) = info.samplers[i];
       final s =
           res.samplers[slot] ??
           (comparison ? s2DefaultCompareSampler : s2DefaultSampler);
+      final sampler = _sampler(s);
+      if (identical(last[blocks + textures + i], sampler)) continue;
       pass.bindSeparateSampler(
         slots.samplers[i] ??= _samplerSlot(shader, slot),
-        _sampler(s),
+        sampler,
       );
+      last[blocks + textures + i] = sampler;
     }
   }
 
@@ -659,6 +735,10 @@ class S2FrameRunner {
   final _vertexBuffers = Expando<gpu.DeviceBuffer>('S2 inline vertices');
   final _lastInline = <Object, Uint8List>{};
   final _inlineRings = <Object, List<gpu.DeviceBuffer?>>{};
+
+  /// Copies recorded so far (s2_runner_srgb.dart): a dispatch after one
+  /// opens a compute pass of its own.
+  int _copies = 0;
 }
 
 /// The texel buffer an input the plan leaves out reads (zeros).

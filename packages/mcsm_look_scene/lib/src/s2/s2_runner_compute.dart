@@ -3,7 +3,16 @@ part of 's2_frame_runner.dart';
 /// The runner's compute passes: a translated compute shader bound as the
 /// exe binds its own, dispatched directly or from GPU-written arguments.
 extension _RunnerCompute on S2FrameRunner {
-  void _dispatch(gpu.CommandBuffer cb, S2DispatchPlan c, S2UniformRing host) {
+  /// Records [c] into [into] when given (a pass the dispatches before it
+  /// opened, nothing recorded since), else into a new compute pass; returns
+  /// the pass. A barrier follows every dispatch, so later ones see its
+  /// writes as they would from a pass of their own.
+  gpu.ComputePass _dispatch(
+    gpu.CommandBuffer cb,
+    S2DispatchPlan c,
+    S2UniformRing host, [
+    gpu.ComputePass? into,
+  ]) {
     final shader = assets.shader(c.shader);
     final info = assets.index.shaders[c.shader]!;
     final pipeline = _computePipelines[c.shader] ??= () {
@@ -12,7 +21,7 @@ extension _RunnerCompute on S2FrameRunner {
       _pipelineMs += sw.elapsedMicroseconds / 1000;
       return p;
     }();
-    final pass = cb.createComputePass()..bindPipeline(pipeline);
+    final pass = (into ?? cb.createComputePass())..bindPipeline(pipeline);
     final res = c.resources;
     final slots = _slotsOf(shader, info);
     for (var i = 0; i < info.blocks.length; i++) {
@@ -95,5 +104,6 @@ extension _RunnerCompute on S2FrameRunner {
       if (_failed.add(c.shader)) warn?.call('S2 dispatch ${c.shader}: $e');
     }
     pass.barrier();
+    return pass;
   }
 }

@@ -62,6 +62,88 @@ extension _RunnerSlots on S2FrameRunner {
   }
 }
 
+/// What a render pass holds from its last draw: the engine keeps the
+/// bindings until they are cleared, and depth, viewport and blend state
+/// until they are set again, so a draw sends only what differs.
+class _PassState {
+  gpu.Shader? _vs, _fs;
+  int _vertexSlots = -1;
+  final vertex = _Bound(), pixel = _Bound();
+  bool? depthWrite;
+  gpu.CompareFunction? compare;
+  List<double>? _viewport;
+  final _blends = <S2Blend?>[];
+
+  /// Whether the draw's shaders and vertex slot count are the last draw's,
+  /// so the pass's bindings stand; else they are forgotten (the caller
+  /// clears the pass's).
+  bool sameShaders(gpu.Shader vs, gpu.Shader? fs, int vertexSlots) {
+    if (identical(vs, _vs) &&
+        identical(fs, _fs) &&
+        vertexSlots == _vertexSlots) {
+      return true;
+    }
+    _vs = vs;
+    _fs = fs;
+    _vertexSlots = vertexSlots;
+    vertex.clear();
+    pixel.clear();
+    return false;
+  }
+
+  /// Whether [v] differs from the viewport set last (and takes it).
+  bool newViewport(List<double> v) {
+    final had = _viewport;
+    if (had != null && had.length == v.length) {
+      var same = true;
+      for (var i = 0; i < v.length && same; i++) {
+        same = had[i] == v[i];
+      }
+      if (same) return false;
+    }
+    _viewport = v;
+    return true;
+  }
+
+  /// Whether attachment [i]'s blend [b] differs from the one set last (and
+  /// takes it).
+  bool newBlend(int i, S2Blend b) {
+    while (_blends.length <= i) {
+      _blends.add(null);
+    }
+    final had = _blends[i];
+    if (had != null &&
+        had.enabled == b.enabled &&
+        _sameOps(had.color, b.color) &&
+        _sameOps(had.alpha, b.alpha)) {
+      return false;
+    }
+    _blends[i] = b;
+    return true;
+  }
+
+  static bool _sameOps(List<String> a, List<String> b) =>
+      a.length == b.length && a[0] == b[0] && a[1] == b[1] && a[2] == b[2];
+}
+
+/// What a stage bound last per slot (blocks, textures, samplers in its
+/// interface's order), for one shader interface.
+class _Bound {
+  S2Shader? _info;
+  List<Object?> _last = const [];
+
+  void clear() => _info = null;
+
+  List<Object?> of(S2Shader info) {
+    if (identical(info, _info)) return _last;
+    _info = info;
+    return _last = List.filled(
+      info.blocks.length + info.textures.length + info.samplers.length,
+      null,
+    );
+  }
+}
+
 /// One shader's slots in its interface's order.
 class _ShaderSlots {
   _ShaderSlots(this.shader, S2Shader info)

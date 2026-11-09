@@ -64,11 +64,14 @@ class S2Assets {
   }
 
   /// Shader [id] (its shard loaded by [loadShaders]).
-  gpu.Shader shader(String id) {
+  gpu.Shader shader(String id) => _shaders[id] ??= () {
     final s = index.shaders[id] ?? (throw StateError('no S2 shader $id'));
     final lib = _shards[s.shard] ?? (throw StateError('$id: shard not loaded'));
     return lib[s.entry!] ?? (throw StateError('$id: no entry ${s.entry}'));
-  }
+  }();
+
+  /// [shader]'s answers (a shard, once loaded, stays).
+  final _shaders = <String, gpu.Shader>{};
 
   /// Whether the slice has texture [stem].
   bool hasTexture(String stem) =>

@@ -40,6 +40,7 @@ extension _RunnerSrgb on S2FrameRunner {
 
   /// Copies [from]'s bytes into [to] (same size, 4 bytes a texel).
   void _copyBytes(gpu.CommandBuffer cb, gpu.Texture from, gpu.Texture to) {
+    _copies++;
     final bytes = from.width * from.height * 4;
     final buf = _staging(bytes);
     cb
