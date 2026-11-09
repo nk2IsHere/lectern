@@ -74,7 +74,11 @@ class S2Program {
 class S2Block {
   S2Block(this.name, this.parameter, this.slot, this.rows);
   final String name;
-  final int parameter, slot, rows;
+
+  /// The exe's parameter id; null for a block of the renderer's own shaders
+  /// (the slice's stencil copy).
+  final int? parameter;
+  final int slot, rows;
 }
 
 /// A texture object (or texel buffer) a shader declares.
@@ -112,7 +116,7 @@ class S2Shader {
           if ((build?['bound'] as List?)?.contains(b['name']) ?? true)
             S2Block(
               b['name'] as String,
-              b['parameter'] as int,
+              b['parameter'] as int?,
               b['slot'] as int,
               b['rows'] as int,
             ),

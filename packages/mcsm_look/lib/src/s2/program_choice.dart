@@ -256,6 +256,7 @@ S2DrawState s2MeshDrawState(
   bool doubleSided = false,
   bool mirrored = false,
   bool glows = false,
+  S2Stencil? stencil,
 }) {
   final cull = doubleSided
       ? 'none'
@@ -269,6 +270,7 @@ S2DrawState s2MeshDrawState(
           cull: cull,
           depthWrite: false,
           depthFunc: 'equal',
+          stencil: stencil,
           blends: [
             const S2Blend(),
             S2Blend(writeMask: glows ? 0xf : 0),
@@ -282,6 +284,7 @@ S2DrawState s2MeshDrawState(
         cull: cull,
         depthWrite: false,
         depthFunc: 'greaterEqual',
+        stencil: stencil,
         blends: [
           S2Blend(enabled: true, color: f, alpha: a),
           blendMode == 5
@@ -297,12 +300,13 @@ S2DrawState s2MeshDrawState(
         ],
       );
     case 12:
-      return S2DrawState(cull: cull, depthFunc: 'lessEqual');
+      return S2DrawState(cull: cull, depthFunc: 'lessEqual', stencil: stencil);
     default:
       return S2DrawState(
         cull: cull,
         depthFunc: 'greaterEqual',
         blends: effect == 13 ? const [S2Blend()] : const [],
+        stencil: stencil,
       );
   }
 }

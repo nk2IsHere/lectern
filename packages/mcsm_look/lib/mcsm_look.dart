@@ -57,6 +57,7 @@ export 'src/s2/shader_source.dart';
 export 'src/s2/shadow_buffers.dart';
 export 'src/s2/simple_buffers.dart';
 export 'src/s2/slice_materials.dart';
+export 'src/s2/stencil_values.dart';
 export 'src/s2/texture_file.dart';
 export 'src/s2/tonemap_curve.dart';
 export 'src/s2/uv_transform_s2.dart';

@@ -15,6 +15,7 @@ import 's2_uniform_ring.dart';
 part 's2_runner_compute.dart';
 part 's2_runner_slots.dart';
 part 's2_runner_srgb.dart';
+part 's2_runner_stencil.dart';
 part 's2_runner_resources.dart';
 
 /// The slice's empty pixel shader, for depth-only draws (Direct3D's draws
@@ -70,6 +71,12 @@ class S2FrameRunner {
     'S2 constant textures by texel object',
   );
 
+  /// Each depth target's stencil copy, what its stencil can hold, and the
+  /// copy's draws by value (s2_runner_stencil.dart).
+  final _stencilCopies = <String, gpu.Texture>{};
+  final _stencilValues = <String, S2StencilValues>{};
+  final _stencilDraws = <int, S2DrawPlan>{};
+
   /// The constant textures standing in for an unreadable or missing input,
   /// by kind and shader type.
   final _standIns = <String, gpu.Texture>{};
@@ -90,6 +97,7 @@ class S2FrameRunner {
         ],
         final S2DispatchPlan c => [c.shader],
       },
+    ..._stencilCopyShaders,
   };
 
   void _ensureTargets(S2FramePlan plan) {
@@ -264,6 +272,7 @@ class S2FrameRunner {
           if (trace) warn?.call('s2 dispatch ${c.name} ${c.shader}');
           final copies = _copies;
           _srgbCompute(cb, c);
+          _stencilCompute(cb, c, host);
           if (_copies != copies) compute = null;
           compute = _dispatch(cb, c, host, compute);
           dispatches++;
@@ -400,7 +409,12 @@ class S2FrameRunner {
     // A pass that clears its depth keeps it: a shadow map's face with no
     // casters is only that clear.
     final d =
-        r.draws.any((x) => x.state.depthTest || x.state.depthWrite) ||
+        r.draws.any(
+              (x) =>
+                  x.state.depthTest ||
+                  x.state.depthWrite ||
+                  x.state.stencil != null,
+            ) ||
             r.depth?.clearDepth != null ||
             r.depth?.clearStencil != null
         ? r.depth
@@ -434,7 +448,9 @@ class S2FrameRunner {
       ),
     );
     final state = _PassState();
+    final stencil = d == null ? null : _stencilWrites(d);
     for (final draw in r.draws) {
+      stencil?.write(draw);
       if (trace) {
         warn?.call('s2 draw ${draw.label} ${draw.vertex} ${draw.pixel}');
       }
@@ -584,6 +600,15 @@ class S2FrameRunner {
         : gpu.CompareFunction.always;
     if (compare != state.compare) {
       pass.setDepthCompareOperation(state.compare = compare);
+    }
+    final stencil = s.stencil;
+    if (state.newStencil(stencil)) {
+      pass.setStencilConfig(
+        stencil == null ? s2NoStencil : s2StencilConfig(stencil),
+      );
+    }
+    if (stencil != null && d.stencilRef != state.stencilRef) {
+      pass.setStencilReference(state.stencilRef = d.stencilRef);
     }
     if (state.newViewport(d.viewport)) {
       pass.setViewport(

@@ -256,6 +256,26 @@ class S2Blend {
   final int writeMask;
 }
 
+/// A draw's stencil test, the same for both faces: the comparison of the
+/// draw's reference with the stored value (both under [readMask]), and the
+/// operation where the stencil and depth tests pass, writing [writeMask]'s
+/// bits; a failing test keeps the stored value.
+class S2Stencil {
+  const S2Stencil({
+    this.func = 'always',
+    this.passOp = 'keep',
+    this.readMask = 0xff,
+    this.writeMask = 0xff,
+  });
+
+  /// `always`, `equal`, … as [S2DrawState.depthFunc] names them.
+  final String func;
+
+  /// `keep` or `replace`.
+  final String passOp;
+  final int readMask, writeMask;
+}
+
 /// Raster and depth state of a draw.
 class S2DrawState {
   const S2DrawState({
@@ -269,6 +289,7 @@ class S2DrawState {
     this.slopeScaledDepthBias = 0,
     this.depthBiasClamp = 0,
     this.topology = 'triangleList',
+    this.stencil,
   });
   final String cull;
   final bool frontCounterClockwise, depthTest, depthWrite;
@@ -276,6 +297,9 @@ class S2DrawState {
   final List<S2Blend> blends;
   final double depthBias, slopeScaledDepthBias, depthBiasClamp;
   final String topology;
+
+  /// The stencil test, with [S2DrawPlan.stencilRef]; null: off.
+  final S2Stencil? stencil;
 }
 
 /// Where a draw's vertices come from.

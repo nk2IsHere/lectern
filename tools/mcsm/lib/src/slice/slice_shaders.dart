@@ -34,6 +34,32 @@ const _nullPixel = '''#version 460 core
 void main() {}
 ''';
 
+/// The ids of the shaders a slice carries for the renderer's stencil copies:
+/// a depth target's stencil copied into a uint texture, which Direct3D reads
+/// through a stencil view the engine can't make (the depth reduction reads
+/// the G-buffer's).
+const s2StencilCopyVertexShader = 'mcsm/stencil_copy.vert',
+    s2StencilCopyPixelShader = 'mcsm/stencil_copy.frag';
+
+/// The stencil copies' vertex stage: a triangle over the whole target, its
+/// clip-space corners given as positions (the engine's shader bundles need a
+/// vertex stage with an input).
+const s2StencilCopyVertexSource = '''#version 460 core
+layout(location = 0) in vec2 vsi0_POSITION0;
+void main() { gl_Position = vec4(vsi0_POSITION0, 0.0, 1.0); }
+''';
+
+/// The stencil copies' pixel stage: each copy draw tests the stencil for
+/// one value and writes it where the stencil holds it, in .y as Direct3D's
+/// stencil view of D32S8 has it.
+const s2StencilCopyPixelSource = '''#version 460 core
+uniform StencilCopy {
+  uvec4 data[1];
+} cb0;
+layout(location = 0) out uvec4 o0;
+void main() { o0 = uvec4(0u, cb0.data[0].x, 0u, 0u); }
+''';
+
 /// What [writeS2Shaders] wrote.
 class ShaderSliceSummary {
   ShaderSliceSummary(this.programs, this.shaders, this.failed, this.refused);
@@ -341,6 +367,16 @@ ShaderSliceSummary writeS2Shaders({
     dir,
     'shaders/programs/$s2DepthClampPixelShader',
     utf8.encode(depthClampPixelShader),
+  );
+  _write(
+    dir,
+    'shaders/programs/$s2StencilCopyVertexShader',
+    utf8.encode(s2StencilCopyVertexSource),
+  );
+  _write(
+    dir,
+    'shaders/programs/$s2StencilCopyPixelShader',
+    utf8.encode(s2StencilCopyPixelSource),
   );
   final glsl = Directory('$dir/shaders/glsl');
   if (glsl.existsSync()) glsl.deleteSync(recursive: true);

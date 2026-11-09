@@ -186,6 +186,10 @@ def state(r):
             'depthFunc': CMP.get(d['func']) or 'always',
             'depthBias': [ra['depthBias'][1], ra['depthBias'][3], ra['depthBias'][2]] if ra['depthBias'][0] else [0, 0, 0],
             'topology': 'triangleStrip' if r['topology'] == 'TriangleStrip' else 'triangleList',
+            # The front face's stencil test (rdc_state: function, pass operation, reference, compare and
+            # write masks); the capture keeps no fail operations, which the port takes as keep.
+            **({'stencil': {'func': CMP.get(d['front'][0]) or 'never', 'pass': d['front'][1].lower(),
+                            'read': d['front'][3], 'write': d['front'][4]}} if d['stencil'] else {}),
             'blends': [{'on': b['on'], 'color': [BLEND.get(x, x) for x in b['c'][:2]] + [OP.get(b['c'][2], 'add')],
                         'alpha': [BLEND.get(x, x) for x in b['a'][:2]] + [OP.get(b['a'][2], 'add')],
                         'mask': b['mask']} for b in r['blends']]}

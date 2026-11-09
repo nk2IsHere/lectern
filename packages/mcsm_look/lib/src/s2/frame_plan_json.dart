@@ -173,6 +173,13 @@ Map<String, Object?> planToJson(
                       d.state.depthBiasClamp,
                     ],
                     'topology': d.state.topology,
+                    if (d.state.stencil case final st?)
+                      'stencil': {
+                        'func': st.func,
+                        'pass': st.passOp,
+                        'read': st.readMask,
+                        'write': st.writeMask,
+                      },
                     'blends': [
                       for (final b in d.state.blends)
                         {
@@ -396,6 +403,15 @@ S2FramePlan planFromJson(
                   slopeScaledDepthBias: bias[1],
                   depthBiasClamp: bias[2],
                   topology: s['topology'] as String? ?? 'triangleList',
+                  stencil: switch (s['stencil']) {
+                    final Map st => S2Stencil(
+                      func: st['func'] as String,
+                      passOp: st['pass'] as String,
+                      readMask: st['read'] as int,
+                      writeMask: st['write'] as int,
+                    ),
+                    _ => null,
+                  },
                   blends: [
                     for (final b in (s['blends'] as List).cast<Map>())
                       S2Blend(

@@ -84,6 +84,31 @@ gpu.CompareFunction s2Compare(String c) => switch (c.toLowerCase()) {
   _ => throw UnsupportedError('compare $c'),
 };
 
+/// A Direct3D 11 stencil operation by the plan's name.
+gpu.StencilOperation s2StencilOp(String op) => switch (op.toLowerCase()) {
+  'keep' => .keep,
+  'zero' => .zero,
+  'replace' => .setToReferenceValue,
+  'incrsat' => .incrementClamp,
+  'decrsat' => .decrementClamp,
+  'invert' => .invert,
+  'incr' => .incrementWrap,
+  'decr' => .decrementWrap,
+  _ => throw UnsupportedError('stencil op $op'),
+};
+
+/// A plan's stencil test as the engine's config, both faces alike.
+gpu.StencilConfig s2StencilConfig(S2Stencil s) => gpu.StencilConfig(
+  compareFunction: s2Compare(s.func),
+  depthStencilPassOperation: s2StencilOp(s.passOp),
+  readMask: s.readMask,
+  writeMask: s.writeMask,
+);
+
+/// The engine's stencil config for draws without a test: always passes and
+/// keeps the stored value.
+final s2NoStencil = gpu.StencilConfig();
+
 /// A Direct3D 11 sampler state as the engine's whole sampler.
 gpu.McsmSampler s2Sampler(S2SamplerState s) => gpu.McsmSampler(
   minFilter: s.minLinear ? .linear : .nearest,

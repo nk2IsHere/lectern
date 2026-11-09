@@ -94,16 +94,19 @@ extension S2RunnerResources on S2FrameRunner {
     // runs once per object.
     final S2FileTexture f => _fileTextures[f] ??= _file(f, type),
     // The exe reads its depth target's stencil through a uint view, which
-    // the engine can't make: the G-buffer's stencil value (3, every opaque
-    // draw's reference) stands in (a known difference: sky pixels count).
+    // the engine can't make: the runner's copy of it (s2_runner_stencil.dart),
+    // or, from a slice without the copy's shaders, a stand-in that reads 0
+    // in .y, where the depth reduction reads the stencil, so it finds no
+    // drawn pixel and the cascades fit an empty range (a known difference).
     final S2TargetTexture t
         when type.startsWith('u') &&
             s2IsDepth(s2PixelFormat(_specs[t.target]!.format)) =>
-      _standIns['stencil $type'] ??= _constant(
-        'R32_UINT',
-        Uint8List.fromList([3, 0, 0, 0]),
-        type,
-      ),
+      _stencilCopies[t.target] ??
+          (_standIns['stencil $type'] ??= _constant(
+            'R32_UINT',
+            Uint8List.fromList([3, 0, 0, 0]),
+            type,
+          )),
     final S2TargetTexture t when t.srgb && _srgbCapable(t.target) => _twin(
       t.target,
     ),

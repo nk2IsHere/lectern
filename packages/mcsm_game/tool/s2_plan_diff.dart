@@ -373,6 +373,10 @@ class S2PlanDiff {
   String _state(S2DrawState s) =>
       '${s.cull} ccw${s.frontCounterClockwise} z${s.depthTest}/${s.depthWrite}/${s.depthFunc} '
       'bias${[s.depthBias, s.slopeScaledDepthBias, s.depthBiasClamp]} ${s.topology} '
+      '${switch (s.stencil) {
+        final st? => 'stencil ${st.func}/${st.passOp}/${st.readMask}/${st.writeMask} ',
+        null => '',
+      }}'
       '${[for (final b in s.blends) b.enabled ? '${b.color}${b.alpha}m${b.writeMask}' : 'off m${b.writeMask}']}';
 
   String _geometry(S2Geometry g) => switch (g) {

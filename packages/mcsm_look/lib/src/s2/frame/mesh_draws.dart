@@ -630,8 +630,9 @@ Map<String, Uint8List> s2DrawLightBlocks(S2Frame f, int group, int variant) =>
 /// The draw of [d] in a material pass of [passType]: its program's shaders
 /// with the blocks and textures they declare, from the frame (camera,
 /// scene, light environment), the draw (object, instance, material,
-/// lightmap) and [blocks] and [textures], which override; null with a
-/// warning when the slice has no program for it.
+/// lightmap) and [blocks] and [textures], which override, with [stencil]
+/// and [stencilRef] its stencil test; null with a warning when the slice
+/// has no program for it.
 S2DrawPlan? s2MeshDrawPlan(
   S2Frame f,
   S2MeshDraw d, {
@@ -640,6 +641,7 @@ S2DrawPlan? s2MeshDrawPlan(
   Map<String, Uint8List> blocks = const {},
   Map<String, (S2TextureRef, S2SamplerState?)> textures = const {},
   S2DrawState? state,
+  S2Stencil? stencil,
   int stencilRef = 0,
   List<double>? viewport,
   int instances = 1,
@@ -761,6 +763,7 @@ S2DrawPlan? s2MeshDrawPlan(
           doubleSided: d.doubleSided,
           mirrored: d.mirrored,
           glows: glows,
+          stencil: stencil,
         ),
     viewport:
         viewport ??

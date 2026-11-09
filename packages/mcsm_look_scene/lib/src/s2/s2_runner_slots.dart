@@ -74,6 +74,11 @@ class _PassState {
   List<double>? _viewport;
   final _blends = <S2Blend?>[];
 
+  /// The stencil test set last (none: the engine's default, off) and the
+  /// reference set last.
+  S2Stencil? _stencil;
+  int? stencilRef;
+
   /// Whether the draw's shaders and vertex slot count are the last draw's,
   /// so the pass's bindings stand; else they are forgotten (the caller
   /// clears the pass's).
@@ -119,6 +124,22 @@ class _PassState {
       return false;
     }
     _blends[i] = b;
+    return true;
+  }
+
+  /// Whether stencil test [s] differs from the one set last (and takes it).
+  bool newStencil(S2Stencil? s) {
+    final had = _stencil;
+    if (identical(had, s)) return false;
+    if (had != null &&
+        s != null &&
+        had.func == s.func &&
+        had.passOp == s.passOp &&
+        had.readMask == s.readMask &&
+        had.writeMask == s.writeMask) {
+      return false;
+    }
+    _stencil = s;
     return true;
   }
 

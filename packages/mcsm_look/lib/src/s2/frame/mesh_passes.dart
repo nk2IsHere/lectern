@@ -27,12 +27,22 @@ List<S2MeshDraw> _opaque(S2Frame f) => [
     if (!d.translucent && s2MeshDrawInView(d, _cameraPlanes(f))) d,
 ];
 
+/// The G-buffer's stencil test: every drawn pixel takes the draw's
+/// reference in its low seven bits. [ORACLE2 ep201 recap, cs_Enter_16
+/// 49.277 s, passes 17 and 19: always, replace, compare mask 0, write mask
+/// 0x7f]
+const s2GBufferStencil = S2Stencil(
+  passOp: 'replace',
+  readMask: 0,
+  writeMask: 0x7f,
+);
+
 /// The G-buffer pass (SceneGBuffer, material pass type 5): the opaque
 /// batches' normals and motion into the G-buffer and their depth, cleared
 /// to 0 (reversed depth), stencil 3 where a batch lit by a key light or a
 /// cinematic rig drew and 1 elsewhere (the sky dome and the glass block,
-/// environment-lit without a key light). [ORACLE2 ep201 Treasure Room
-/// Intro, first choice] [INF]
+/// environment-lit without a key light), which the depth reduction reads.
+/// [ORACLE2 ep201 Treasure Room Intro, first choice] [INF]
 void s2AddGBuffer(S2Frame f) {
   final pass = f.context.renderPass(
     'gbuffer',
@@ -46,6 +56,7 @@ void s2AddGBuffer(S2Frame f) {
       f,
       d,
       passType: 5,
+      stencil: s2GBufferStencil,
       stencilRef:
           s2DrawLightBits(f, d.group, rig: d.cinRig) &
                   (s2EnvKeyLight | s2CinLighting) !=
