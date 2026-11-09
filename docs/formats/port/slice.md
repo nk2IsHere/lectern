@@ -210,7 +210,7 @@ The `.fscene` gives each agent the clips whose vias end in its name (and scene).
 ## shaders/
 
 - S2 slices only; written by the slicer's shader stage (`tools/mcsm/lib/src/slice/slice_shaders.dart`, `shader_bundle.dart`) from the install's `t3fxpack` packs ([shaders](../s2/shaders.md)). No index: names say what each file is.
-- `programs/<effect>/<k>/<crc>.q<quality>.s<static>.d<dynamic>.p<pass>.<vert|frag|comp>`: each stage of each program the slice draws with, as GLSL, the editable form. `<effect>` is the exe's effect name, with `.<id>` after it when other effects share the name; `<crc>` is the material CRC (16 zeros for engine programs); `static` and `dynamic` are the feature words in hex; `<k>` is the bundle shard.
+- `programs/<effect>/<k>/<crc>.q<quality>.s<static>.d<dynamic>.p<pass>.<vert|frag|comp>`: each stage of each program the slice draws with, as GLSL, the editable form. `<effect>` is the exe's effect name, with `.<id>` after it when other effects share the name; `<crc>` is the material CRC (16 zeros for engine programs); `static` and `dynamic` are the feature words in hex; `<k>` is the bundle shard, 25 entries of the effect in name order (a player reads a whole shard for any one of its shaders).
 - A program is left out when the renderer's fallback (the family member with the most of its features and no others) would draw it with the same code.
 - A native shader's declarations are in its file, its body in `programs/<effect>/bodies/<hash>.glsl`, included by its path from `programs/` (the bundle's include directory); a renderer reads a shader's interface from the declarations: blocks, textures, samplers paired by `<texture>_S`, vertex inputs `vsi<register>_<SEMANTIC><index>`, storage.
 - A block the compiler drops is a plain struct in the file, so the file declares what the shader binds.
@@ -219,7 +219,8 @@ The `.fscene` gives each agent the clips whose vias end in its name (and scene).
 - `programs/mcsm/<k>/depth_clamp.frag`: the pixel shader depth-only draws of a depth-clamped vertex stage (the key light's cascades, which write `mcsmDepth` at location 15) draw with: their depth clamped per pixel, as Direct3D's depth clamp does ([s2/lighting](../s2/lighting.md) "The key light's cascades").
 - `buffers.glsl`: the frame's constant buffers as named uniform blocks; the renderer fills them by member name at their std140 offsets.
 - `bundle/<metal|vulkan>/<effect>.<k>.shaderbundle.gz`: impellerc shader bundles, gzip-compressed, one backend each; an entry is named `<effect>/<file>`.
-- `build.log`: the impellerc used and what failed or Apple's compiler refused, as text.
+- A Metal entry carries its MSL source and, when the slice was made on a Mac with Apple's Metal toolchain, that source compiled to a Metal library in `BackendShader.compiled` (engine patch 0004), with the flags the engine's run-time compile of the source uses (MSL 2.3, preserved invariance; the SDK's macOS as target); the engine loads the library and compiles the source only when there is none or it doesn't load (an older macOS). A library is a function of its source, flags and toolchain, so Mac slices of one commit and toolchain stay byte-identical; a slice made elsewhere has source-only Metal bundles.
+- `build.log`: the impellerc used, whether the Metal libraries were compiled, and what failed or Apple's compiler refused, as text.
 - `not_native.txt`: what is still translated, or a program whose sampler set the code's table doesn't give.
 
 ## S2 meshes

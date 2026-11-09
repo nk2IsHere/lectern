@@ -52,7 +52,7 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 
 - Events and `audio.wav` are bit-identical on macOS arm64, Linux x64 and Windows x64 for the D1 capture and a full Ep101 replay; route fingerprints and corpus fingerprints match Mac and Linux.
 - Frames differ only by GPU rounding; compare every frame, not one, when checking a backend.
-- A slice made on Linux is byte-identical to one made on the Mac.
+- A slice made on Linux is byte-identical to one made on the Mac, except S2's Metal bundles, which carry compiled libraries only when sliced on a Mac.
 
 ### Machines
 
