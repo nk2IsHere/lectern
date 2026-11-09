@@ -243,20 +243,25 @@ Map<String, S2Program> _family(
 /// greater-equal when translucent, writing none; pre-Z and G-buffer write
 /// depth with greater-equal; shadow maps with less-equal. A double-sided
 /// draw (the material's `Material - Double Sided`, or its batch's usage bit
-/// 4) draws without culling. A translucent draw blends target 0 by
-/// its blend mode and, when its material glows, target 1 by the same with
-/// alpha masked off, and an add (5) blends all of target 1 as it does
-/// target 0, alpha one/one in both; an opaque glowing draw writes target 1
-/// whole.
+/// 4) draws without culling, a [mirrored] one (a negative render scale)
+/// culls front faces. A translucent draw blends target 0 by its blend mode
+/// and, when its material glows, target 1 by the same with alpha masked
+/// off, and an add (5) blends all of target 1 as it does target 0, alpha
+/// one/one in both; an opaque glowing draw writes target 1 whole.
 /// [ORACLE2 ep201 Treasure Room Intro] [formats/s2/frame.md]
 S2DrawState s2MeshDrawState(
   int effect, {
   int blendMode = 0,
   bool translucent = false,
   bool doubleSided = false,
+  bool mirrored = false,
   bool glows = false,
 }) {
-  final cull = doubleSided ? 'none' : 'back';
+  final cull = doubleSided
+      ? 'none'
+      : mirrored
+      ? 'front'
+      : 'back';
   switch (effect) {
     case 0:
       if (!translucent) {

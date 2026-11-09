@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_math/ucrt.dart' as ucrt;
+
 import '../buffer_members.dart';
 import '../constant_block.dart';
 import '../draw_buffers.dart';
@@ -111,6 +113,13 @@ class S2MeshDraw {
       s2Bool(chain, 'Material - Double Sided', false) ||
       (batch.json['usage'] as int) & 4 != 0;
 
+  /// Mirrored by its agent's render scale: `Render Global Scale` × `Render
+  /// Axis Scale` has a negative product over its axes, and the exe culls
+  /// front faces in place of back ones (the dialog timer's right mask,
+  /// whose chore scales it by a negative x). [formats/s2/shaders.md "Draw
+  /// states"]
+  bool get mirrored => _agent.mirrored;
+
   /// The agent's light group (`Render EnvLight Group`, formats/s2/
   /// lighting.md "Light groups").
   late final int group = _agent.group;
@@ -136,17 +145,28 @@ class _AgentKeys {
       constantAlpha = s2Float(_a.keys, 'Render Constant Alpha', -1) >= 0,
       forceAlpha = s2Bool(_a.keys, 'Render Force As Alpha', false),
       group = s2Enum(_a.keys, 'Render EnvLight Group', 0),
-      castsEnvShadow = _a.keys('Render EnvLight Shadow Cast Enable') != false;
+      castsEnvShadow = _a.keys('Render EnvLight Shadow Cast Enable') != false,
+      mirrored = _mirrored(_a.keys);
   final S2SceneAgent _a;
   final Object? rig;
   final Map<String, S2LightmapEntry> lightmaps;
-  final bool constantAlpha, forceAlpha, castsEnvShadow;
+  final bool constantAlpha, forceAlpha, castsEnvShadow, mirrored;
   final int group;
   final _hidden = <String, bool>{};
 
   /// `Mesh <stem> - Visible` is off.
   bool hidden(String stem) =>
       _hidden[stem] ??= _a.keys('Mesh $stem - Visible') == false;
+}
+
+/// The render scale's axes (global × axis, each in float) multiplied y · x
+/// · z in float is negative (formats/s2/shaders.md "Draw states").
+bool _mirrored(S2KeyValue keys) {
+  final g = s2Float(keys, 'Render Global Scale', 1);
+  final a = s2Vector(keys, 'Render Axis Scale', const [1, 1, 1]);
+  final x = ucrt.r32(g * a[0]), y = ucrt.r32(g * a[1]);
+  final z = ucrt.r32(g * a[2]);
+  return ucrt.r32(ucrt.r32(y * x) * z) < 0;
 }
 
 final _draws = Expando<Map<bool, List<S2MeshDraw>>>('s2 mesh draws');
@@ -612,6 +632,7 @@ S2DrawPlan? s2MeshDrawPlan(
           blendMode: d.blendMode,
           translucent: d.translucent,
           doubleSided: d.doubleSided,
+          mirrored: d.mirrored,
           glows: glows,
         ),
     viewport:

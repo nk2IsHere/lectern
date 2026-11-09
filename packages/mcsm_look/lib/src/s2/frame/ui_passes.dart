@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../camera_buffer.dart';
+import '../constant_block.dart';
 import '../frame_plan.dart';
 import '../light_env.dart';
 import '../msvc_sort.dart';
@@ -126,30 +127,48 @@ void _clustering(S2Frame u, int k) {
 /// plus 2), its glyphs one more.
 const _textSub = 0x3fe;
 
-/// The view's mesh batches in its frustum and its texts, sorted as a render
-/// list: the agents last first, each agent's batches in order then its
-/// text's shadows and glyphs, by the blended key (`std::sort`). A Screen
-/// text sorts at depth 0, so after the view's meshes on its layer, its
-/// shadows before every glyph; a WorldXYZ text at its anchor's depth sorts
-/// after the batches at that depth, its sub-indexes past theirs (the
-/// notification's text over its box). [ORACLE2 first choice: the dialog's
-/// draw order] [ORACLE2 ep201 new game: the tutorial notification] [INF
-/// the texts' key]
+/// The render list a mesh draws in: the view's blended list (texts too),
+/// then `Render After Post-Effects`'s, then `Render After Anti-Aliasing`'s.
+/// Each is its own array, sorted alone and drawn after the one before, so
+/// the dialog timer's fill draws after the texts and after the masks that
+/// write depth over its ends, and the masks eat into it as they grow.
+/// [formats/s2/frame.md "UI scene views"] [ORACLE2 first choice: eids
+/// 3312, 3314 the masks, 3365, 3367 the fill] [INF After Anti-Aliasing's
+/// list after After Post-Effects']
+int _renderList(S2KeyValue keys) =>
+    s2Bool(keys, 'Render After Anti-Aliasing', false)
+    ? 2
+    : s2Bool(keys, 'Render After Post-Effects', false)
+    ? 1
+    : 0;
+
+/// The view's mesh batches in its frustum and its texts, sorted as render
+/// lists ([_renderList]), each as the exe sorts one: the agents last
+/// first, each agent's batches in order then its text's shadows and
+/// glyphs, by the blended key (`std::sort`). A Screen text sorts at depth
+/// 0, so after the view's meshes on its layer, its shadows before every
+/// glyph; a WorldXYZ text at its anchor's depth sorts after the batches at
+/// that depth, its sub-indexes past theirs (the notification's text over
+/// its box). [ORACLE2 first choice: the dialog's draw order] [ORACLE2
+/// ep201 new game: the tutorial notification] [INF the texts' key]
 void _draws(S2Frame u, int k, String target) {
   final planes = s2FrustumPlanes(
     Float32List.sublistView(u.camera, 0, 64).toList(),
   );
-  final byAgent = <String, List<(int, S2DrawPlan)>>{};
+  final lists = [
+    for (var i = 0; i < 3; i++) <String, List<(int, S2DrawPlan)>>{},
+  ];
   for (final d in s2MeshDraws(u)) {
     if (!s2MeshDrawInView(d, planes)) continue;
     final draw = s2MeshDrawPlan(u, d, passType: 0);
     if (draw == null) continue;
     final (key, _) = s2MeshBlendedKey(u, d);
-    (byAgent[d.agent.name] ??= []).add((
+    (lists[_renderList(d.agent.keys)][d.agent.name] ??= []).add((
       key,
       _restate(draw, _uiState(draw.state, d)),
     ));
   }
+  final byAgent = lists[0];
   for (final a in u.source.agents) {
     final t = s2UiTextDraws(u, a);
     if (t == null) continue;
@@ -167,14 +186,18 @@ void _draws(S2Frame u, int k, String target) {
       list.add((s2BlendedKey(t.layer, t.depth, _textSub + 1), g));
     }
   }
-  // Agents in scene order, then the list's: last first.
-  final names = [
-    for (final a in u.source.agents)
-      if (byAgent.containsKey(a.name)) a.name,
-  ];
-  final items = [for (final n in names.reversed) ...byAgent[n]!];
+  final items = <(int, S2DrawPlan)>[];
+  for (final list in lists) {
+    // Agents in scene order, then the list's: last first.
+    final names = [
+      for (final a in u.source.agents)
+        if (list.containsKey(a.name)) a.name,
+    ];
+    final sorted = [for (final n in names.reversed) ...list[n]!];
+    msvcSort(sorted, (a, b) => a.$1 < b.$1);
+    items.addAll(sorted);
+  }
   if (items.isEmpty) return;
-  msvcSort(items, (a, b) => a.$1 < b.$1);
   u.context
       .renderPass(
         'ui $k ${u.cameraState.agent}',

@@ -112,7 +112,7 @@ The port is `packages/mcsm_look/lib/src/s2/program_choice.dart`; its rule tables
 - Translucent target 0 blends by blend mode: source alpha / one minus source alpha for 1, 2 and 10, one / one for add (5), and S1's table for the rest ([telltale/visual/materials](../telltale/visual/materials.md) "Blend states"); the alpha channel is zero / zero.
 - Target 1 (glow) is written whole by opaque glowing materials and masked off for others; a translucent glowing draw blends it like target 0 with alpha masked off (mask 7), and an add blends all of it.
 - Pre-Z and G-buffer write depth with greater-equal, shadow maps with less-equal.
-- A draw is double-sided, culling none, when the material's `Material - Double Sided` is set or its mesh batch's usage has bit 4.
+- A draw is double-sided, culling none, when the material's `Material - Double Sided` is set or its mesh batch's usage has bit 4; otherwise it culls back faces, or front faces when its render scale mirrors it: the render object keeps `Render Global Scale` × `Render Axis Scale` per axis (+0x2ac–0x2b4, 0x14036cca0), and the draw culls front when y · x · z of those is negative (state field 4: 0 none, 1 back, 2 front) [EXE2 0x14036a82d–0x14036a84e, 0x14036ac26–0x14036ac6f]. The dialog timer's right mask, which `ui_dialog_timer.chore` scales by a negative x, draws so; ep201's key art mirrors `obj_matteMountainsWithTreesA` (x −1) the same way.
 - The submission sets depth test from `Render Depth Test`, the function from `Render Depth Test Function` − 1, and the stencil from `Render Mask Write` and `Render Mask Test` (0x80 masks). [EXE2 0x14036ab95]
 
 ### Checked [LOCAL s2_draw_check] [ORACLE2 ep201 Treasure Room Intro]
