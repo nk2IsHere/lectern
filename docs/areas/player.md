@@ -10,7 +10,7 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 
 - `lib/src/app/` — `capture_mode.dart`, `player_host.dart`, `run_trace.dart`, `gc_pacing.dart`, and:
   - `realtime/` — `realtime_mode.dart` (the real-time loop) with its parts: `realtime_tick.dart` (the tick's phases), `realtime_input.dart` (keys, cursor and pointer), `player_stack.dart`, `log_overlay.dart` and `panel_dock.dart` (the widgets), `realtime_debug.dart` (F1/F12/F7 actions and the panel view), `scene_painter.dart`;
-  - `session/` — `session.dart` (the player's session: hosts, steps, apply) with its parts, `scene_host.dart` and `scene_hosts.dart` (one flutter_scene scene per open 3D scene);
+  - `session/` — `session.dart` (the player's session: hosts, steps, apply) with its parts, `scene_host.dart` and `scene_hosts.dart` (one flutter_scene scene per open 3D scene), `s2_look_host.dart` (S2's renderer), `s2_plan_maker.dart` (S2's frame plan from a replica) and `s2_build_isolate.dart` (the S2 build isolate);
   - `launch/` — `args.dart`, `launcher.dart`, `launcher_settings.dart`;
   - `platform/` — `input_map.dart`, `metal_frames.dart` (the macOS frame limiter), `os_cursor.dart`, `objc.dart`, `viewport.dart`.
 - `lib/src/app/debug/` — the panel, dumps, fast-forward, frame history and review, frame recorder, glitch catcher, game info, saves, profiler, GPU bench and pass log, draw census.
@@ -33,7 +33,7 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 ### Starting
 
 - The launcher offers New game (choice sets random, A or B), Continue, the store's game saves, recent debug saves, the shipped debug menu and the input device (Auto, keyboard and mouse, or one connected controller; kept in `$MCSM_DATA/launcher.json`).
-- Command line: `--slice=`, `--start=episode|treehouse|continue`, `--choices=random|A|B|save`, `--load=<debug save>`, `--input-device=`, `--pad=on|off`, `--saves=off`, `--autopilot=on`, `--render-quality=<1-9>`, `--aa=`, `--glow=`, `--audio=on|off|mute`, `--mixer=native|dart`, `--sim=isolate|inline`, `--snapshots=`, `--ui-preload=`, `--preload=`, `--panel=on`.
+- Command line: `--slice=`, `--start=episode|treehouse|continue`, `--choices=random|A|B|save`, `--load=<debug save>`, `--input-device=`, `--pad=on|off`, `--saves=off`, `--autopilot=on`, `--render-quality=<1-9>`, `--aa=`, `--glow=`, `--audio=on|off|mute`, `--mixer=native|dart`, `--sim=isolate|inline`, `--s2-build=isolate|inline`, `--snapshots=`, `--ui-preload=`, `--preload=`, `--panel=on`.
 
 ### Real time and capture
 
@@ -42,6 +42,8 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 - A crash on the sim isolate fails its outstanding requests; the step that hears it shows "The game stopped" once with the panel still live, and closing the dead session ends quietly.
 - A preloaded scene parses on worker isolates and builds its GPU side paced over frames; every UI scene loads at startup under the loading screen.
 - A scene switch holds the game (no tick) while the new host loads, its pipelines prewarm and S2's renderer makes ready what every agent of the scene could draw, so a scene's loads land before its first game frame, as in the exe's blocking open, and none waits in play while the clamped dt loses the wall time.
+- S2's frame plan is built on the S2 build isolate when the sim runs on its own isolate (`--s2-build=isolate`, the default then): the UI forwards each snapshot and draw answer to the build isolate's replica just before its own replica applies it, holds its pose releases until the build isolate has applied that frame, posts the build replica's touches to the sim, and records each plan when it arrives; a frame is skipped, its step carried into the next, while three frames are between their build request and the GPU's end, and a plan waits until fewer than two frames are on the GPU.
+- An inline sim (a capture's default) builds S2's plans on the UI isolate, since its replica resolves texts live in the sim; a capture with `--sim=isolate` uses the build isolate and awaits each plan.
 - On macOS a frame waits for the marker of two frames before on the engine's Metal queue, so Impeller never reuses a composite's buffers in flight ([perf](perf.md)).
 - Capture mode (`--capture=<dir> --at=<times>`) renders every requested frame inline with `events.jsonl` and a lockstep `audio.wav`; captures take `--start-at` and `--route`.
 - Capture frames are a pure function of the game state on the mcsm9 engine and later: Impeller's text-shadow cache reuses a blurred text only for the same text, style and sub-pixel position ([engine](engine.md) patch 0019); on an older engine it found shadows by the text frame's heap address, so an overlay text could draw another line's shadow.

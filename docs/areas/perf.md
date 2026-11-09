@@ -20,7 +20,8 @@ Work now goes only to the heavy scenes (crowds and mesh-heavy shots) and to stru
 ### The process model
 
 - The game runs on its own isolate; the UI isolate keeps a replica and runs the binding, look, particles, world text and paint.
-- Both isolates share one heap and one isolate group: young collections stop both, so allocation on either side costs the other's tails.
+- S2's frame plan is built on a third isolate (the S2 build isolate) with a replica of its own, fed by the UI with each snapshot and draw answer just before the UI's replica applies it; the plan comes back through an identity-keeping codec and the UI isolate only records it ([spec](../superpowers/specs/2026-11-09-s2-plan-off-ui-design.md)).
+- All isolates share one heap and one isolate group: young collections stop them all, so allocation on any side costs the others' tails.
 - Per-frame structures have one writer; the sim hands the UI a snapshot each frame (packed float32 poses, deltas); a zero-copy ring of native slots is the designed next step if the copy matters.
 - The player's sim runs at about half the IPC of headless: other threads' cache and memory traffic and the group's scavenges, not waiting or clock.
 
@@ -38,6 +39,8 @@ Work now goes only to the heavy scenes (crowds and mesh-heavy shots) and to stru
 - S2's first frame of a scene reads only the slice files it needs (GLB heads, the materials directory, the rigs before the slice-wide material index); for agents new to the frame the builder lists the draws they could make and the runner makes their shards, pipelines, meshes and textures ready before recording, so a cut does not compile pipelines.
 - S2's slices carry every Metal shader compiled (the slicer's Metal libraries in the bundles' `compiled` field, patch 0004), in shards of 25 entries, so no S2 shader compiles at run time; what remains at a shader's first use is the pipeline-state compile (up to ~70 ms a frame on the owner's BeaconTown route). With the Metal caches cold for the slice's shaders, the route's `s2.pipelines` drop from 1.8 s (676 ms on one frame) to 0.17 s (72 ms) and its scene warm-up (`load.s2warm`) from 4.4 s to 2.1 s, and the recap's pipelines from 1.1 s to 11 ms; with warm caches, where macOS had kept the source compiles, the smaller shards still read less (a BeaconTown frame's replay 0.46–0.57 s against 0.57–0.72 s, the recap's warm-up 4.1 s against 4.1–4.3 s). In shards of 200 the libraries had made warm-cache loads slower (the recap's warm-up ~0.5 s), as a player reads a whole shard for any one of its shaders.
 - In real time a scene switch's hold also warms S2's renderer for the new scene: the draws of every agent with meshes, hidden ones and hidden meshes too (`S2FrameBuilder.sceneDraws`), made ready before the game ticks again (`load.s2warm`), as the exe reads a whole scene in its blocking open; the recap's first frame (1.3 s with warm shader caches, 4.7 s cold) and its cuts' first draws no longer stall play ([s2/exe](../formats/s2/exe.md) "The recap at the wall clock").
+- S2's frame plan is built on the S2 build isolate (above); the codec sends the objects the runner keys its GPU objects on once and names them by id after, so the UI's plan shares them as the builder's does, and the UI isolate decodes and records (`s2_plan_check --codec` sends every frame through it, plans unchanged).
+- S2's shader index answers `containsKey` by lookup (MapBase walked all its shaders, once per recorded draw: ~200 ms a frame in BeaconTown's heavy shots), and a frame places its camera once (the opaque sort placed it per comparison).
 - S2's recording binds by object (shader slot indices, sampler and texture objects, record pipeline keys), sends a pass only the state and bindings that changed since its last draw with the same shaders, shares one compute pass among consecutive dispatches, and reuses per-input buffers for per-frame texel data (skinning palettes).
 
 ### Where it stands (late October measurements, loaded machine)
@@ -47,14 +50,15 @@ Work now goes only to the heavy scenes (crowds and mesh-heavy shots) and to stru
 - UI-bound: TownFair, WildernessTile, the Ellie scenes; the remaining per-item work in look, binding and passes is spread thin.
 - The recaps are load-bound (paced GPU builds, worker parses and the GC they cause).
 - The shadow and glow work of 2026-10-31 added passes and CPU work, so a fresh per-scene measurement is due ([goals](../memory/goals.md)).
-- S2's Ep201 BeaconTown (owner's route, 305–350 s): frame gap p50 ~17 ms, the S2 build (`look`) ~8 ms and its recording ~3 ms; the heavy shots (375–390 s) still run at a gap p50 ~22 ms and p90 ~43 ms, with the build ~12 ms and the recording ~6 ms, all on the UI isolate.
+- S2's Ep201 BeaconTown on the owner's route (2026-11-10, the reference Mac with ~15 GB of swap in use; the display runs the loop at 120 Hz, and the route's frames step its recorded dt): in normal shots (305–350 s) 77–79 S2 pictures a second, the UI isolate's gap p50 8.6 ms; in the heavy shots (375–390 s) 53 pictures a second, gap p50 12 ms and p90 21 ms, the UI isolate spending per picture ~6.5 ms recording and ~1 ms decoding, the build isolate ~11 ms building and ~2.6 ms encoding.
+- The same shots building on the UI isolate (with the two fixes above): 59–60 and 41 pictures a second, gap p50 15.5 and 22 ms; without the fixes, 11 and 3.7.
 
 ## How to check it
 
 - Measure on a quiet machine through the measure lock, in short windows (`--start-at=t:<s> --until=<s>`), A against B interleaved on the same machine; note the load with each number.
 - Prove equivalence first: captures byte-identical (D1 and the capture sets), `route_bench --fingerprint` identical over several routes, `--mirror=1` clean, isolate-mode event logs identical.
 - `--profile=<dir>` writes `frames.jsonl` (every section, `load.*`, `gap`, `loop.lag`, `loop.untimed`, paint passes and draw counts), `stalls.jsonl`, `timings.jsonl` and `summary.txt`; the sim adds `sim.tick`, `sim.tickCpu`, `sim.tickIPC`.
-- S2 adds `s2.<group>` (the builder's pass groups, `s2.loads` its slice reads, `s2.potential`), `s2.record` (split into `.setup`, `.render`, `.compute`; it runs in a microtask, so it also shows in `loop.untimed`), `s2.recordLoad`, `s2.pipelines`, `s2.prepare` and `count.s2.draws`/`dispatches`; the runner's values are the previous frame's.
+- S2 adds `s2.<group>` (the builder's pass groups, `s2.loads` its slice reads, `s2.potential`), with the build isolate `s2.build` and `s2.encode` (its time per plan), `s2.decode`, `s2.forward` (the UI's), `count.s2.plans` (plans landing in that frame: they arrive between frames, so a frame may sum two) and `count.s2.planInts`, `s2.record` (split into `.setup`, `.render`, `.compute`; it runs in a microtask, so it also shows in `loop.untimed`), `s2.recordLoad`, `s2.pipelines`, `s2.prepare` and `count.s2.draws`/`dispatches`; the runner's values are the previous frame's.
 - The S2 builder headless: `dart run tool/s2_plan_check.dart <slice> - --script=… --chore=… --time=… --bench=<n> [--bench-ticks]` in `mcsm_game` (JIT; `--bench-ticks` moves the game between builds as the player does); a VM-service CPU profile of it finds the hot spots.
 - `--gpu-bench` gives Flutter GPU's CPU cost per draw, bind and pipeline switch.
 - Allocation rates come from `--verbose_gc` (headless `sim_gc_bench.dart`) or allocation traces on a profile build of the stock engine; Dart 3.13's allocation profile reports heap contents, not rates.
@@ -80,5 +84,7 @@ Work now goes only to the heavy scenes (crowds and mesh-heavy shots) and to stru
 - The heavy scenes listed above; the Lua VM's boxed numbers; the UI's spread-out per-item work; recap loads.
 - Retained or indirect command encoding for static items, if per-draw encode remains the UI's largest cost.
 - The fresh per-scene measurement after the 10-31 visual landings.
-- S2's heavy shots: the build and its recording together still exceed a 60 Hz frame; next are the frame source's per-agent placement and keys, the cascade and skinning groups, the remaining per-draw binds, and building the plan off the UI isolate (the plan is plain data).
+- S2's heavy shots reach 53 pictures a second, not 60: the build isolate spends ~13.5 ms a plan (build and encode) and the UI ~7.5 ms recording and decoding beside its own frames at the display's 120 Hz; next are the frame source's per-agent placement and keys, the cascade and skinning groups, the encode, and the remaining per-draw binds.
+- The build isolate's replica, slice index and builder add ~0.3–0.8 GB to the footprint.
+- BeaconTown's scene warm-up fails (`s2DrawLightBits` reads light group -2 for an agent only `sceneDraws` collects: RangeError), so its first frames still make their pipelines and textures in play; the same before the build isolate.
 - S2's first frame in a scene still reads and uploads its meshes and textures on the UI isolate (about a second at BeaconTown's entry), and decompresses its shader shards there; its pipeline-state compiles at first use remain (a Metal binary archive, [engine](engine.md) "Open items").

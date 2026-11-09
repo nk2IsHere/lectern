@@ -45,11 +45,17 @@ The plan for a given game frame stays byte-identical, captures stay deterministi
 
 ### Timing on the UI isolate
 
-- `S2LookHost.frame` keeps its decision point: the frame is skipped, and its step carried, when two frames are in flight; otherwise it asks the build isolate for this frame's plan with the frame's step (carry included) and the window's aspect.
-  A frame is in flight from its build request until the GPU finishes it, so the runner still never has more than two frames on the GPU when it records.
+- `S2LookHost.frame` keeps its decision point: the frame is skipped, and its step carried, when three frames are in flight; otherwise it asks the build isolate for this frame's plan with the frame's step (carry included) and the window's aspect.
+  A frame is in flight from its build request until the GPU finishes it; a plan that arrives while two frames are on the GPU waits for one to finish, so the runner still never records with more than two on the GPU (its three copies of each frame buffer and presentation texture).
+  Two in flight, as on the UI isolate, left a third of the heavy shots' frames unbuilt: the build's time counts against them.
 - The plan arrives as an event; it is decoded, its potential draws prepared and the frame run then.
 - A capture awaits the plan as it awaited the GPU (`settle`, `finish`).
-- Profiles add `s2.build` (the build isolate's wall time a frame), `s2.forward`, `s2.decode` and `count.s2.planInts`; the builder's pass groups (`s2.<group>`) come from the build isolate.
+- Profiles add `s2.build`, `s2.encode` (the build isolate's time a plan), `s2.forward`, `s2.decode`, `count.s2.plans` and `count.s2.planInts`; the builder's pass groups (`s2.<group>`) come from the build isolate.
+
+### Found on the way
+
+- A VM-service CPU profile of the heavy shots put 86 % of the UI isolate in the runner asking the shader index, once per draw, whether the slice has the depth-clamp pixel stage: the index's `containsKey` walked every shader. It now looks the key up.
+- The opaque sort placed the camera agent per comparison (a third of the build); a frame now places it once.
 
 ## Verification
 
