@@ -87,6 +87,12 @@ String? findS2Impellerc({List<String> engineRoots = const []}) {
   return best?.path;
 }
 
+/// Entries per shard. A player reads a whole shard for any one of its
+/// shaders, and a scene draws from a few in each (BeaconTown's frame: 116
+/// shaders in 59 shards of 200), so a shard stays small: with their Metal
+/// libraries that frame reads 26 MB at 25, 161 MB at 200.
+const s2ShardEntries = 25;
+
 /// What [buildS2ShaderBundle] built.
 class ShaderBundleReport {
   ShaderBundleReport(this.bundled, this.failed, this.bytes);
@@ -115,7 +121,7 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
   String sliceDir, {
   required String impellerc,
   int jobs = 4,
-  int shard = 200,
+  int shard = s2ShardEntries,
 }) async {
   final root = '$sliceDir/shaders';
   final tree = Directory('$root/programs');
