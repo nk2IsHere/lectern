@@ -74,8 +74,9 @@ Work now goes only to the heavy scenes (crowds and mesh-heavy shots) and to stru
 ## Open items
 
 - S2 scene swaps (the treasure room into BeaconTown, BeaconTown into the caves) take far too long in the player; not yet profiled.
+- A 13 s freeze at game time 302.08 s on the owner's route (`$MCSM_DATA/runs/20261109-075026/route.jsonl`), the same before and after the S2 builder work; almost all of it is `loop.untimed`, so it is not S2's build or recording.
 - The heavy scenes listed above; the Lua VM's boxed numbers; the UI's spread-out per-item work; recap loads.
 - Retained or indirect command encoding for static items, if per-draw encode remains the UI's largest cost.
 - The fresh per-scene measurement after the 10-31 visual landings.
 - S2's heavy shots: the build and its recording together still exceed a 60 Hz frame; next are the frame source's per-agent placement and keys, the cascade and skinning groups, the remaining per-draw binds, and building the plan off the UI isolate (the plan is plain data).
-- S2's first frame in a scene still reads and uploads its meshes and textures on the UI isolate (about a second at BeaconTown's entry); S2's shader bundles carry Metal source, so pipelines compile at run time.
+- S2's first frame in a scene still reads and uploads its meshes and textures on the UI isolate (about a second at BeaconTown's entry); S2's shader bundles carry Metal source, so pipelines compile at run time (up to 600 ms on a frame); precompiling them to metallib in the slicer, as S1's are, needs a reslice.
