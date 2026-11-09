@@ -34,6 +34,9 @@ Work now goes only to the heavy scenes (crowds and mesh-heavy shots) and to stru
 - The sim answers before its audio bridge; triggers, the attachment scan and the struct clock no longer recompute every frame; the manifest decodes lazily; each GLB is read once.
 - The native audio mixer renders in the device callback, so isolate stalls no longer cause underruns.
 - QTE starts: QuickTimeEvent.lua slows a scene for good when `GetFrameTime()` exceeds 34 ms at a prompt, so timer and UI chores the preloader would miss are prefetched; the binding is faithful to the exe's frame dt.
+- S2's frame builder keeps what an agent's keys give (materials, lights, blend modes, its meshes' batches) while the agent's property set and version hold, places agents lazily, and allocates nothing per draw for culling or texture lookup; its plans stay byte-identical (`s2_plan_check --out`).
+- S2's first frame of a scene reads only the slice files it needs (GLB heads, the materials directory, the rigs before the slice-wide material index); for agents new to the frame the builder lists the draws they could make and the runner makes their shards, pipelines, meshes and textures ready before recording, so a cut does not compile pipelines.
+- S2's recording binds by object (shader slot indices, sampler and texture objects, record pipeline keys), sends a pass only the state and bindings that changed since its last draw with the same shaders, shares one compute pass among consecutive dispatches, and reuses per-input buffers for per-frame texel data (skinning palettes).
 
 ### Where it stands (late October measurements, loaded machine)
 
@@ -42,12 +45,15 @@ Work now goes only to the heavy scenes (crowds and mesh-heavy shots) and to stru
 - UI-bound: TownFair, WildernessTile, the Ellie scenes; the remaining per-item work in look, binding and passes is spread thin.
 - The recaps are load-bound (paced GPU builds, worker parses and the GC they cause).
 - The shadow and glow work of 2026-10-31 added passes and CPU work, so a fresh per-scene measurement is due ([goals](../memory/goals.md)).
+- S2's Ep201 BeaconTown (owner's route, 305–350 s): frame gap p50 ~17 ms, the S2 build (`look`) ~8 ms and its recording ~3 ms; the heavy shots (375–390 s) still run at a gap p50 ~22 ms and p90 ~43 ms, with the build ~12 ms and the recording ~6 ms, all on the UI isolate.
 
 ## How to check it
 
 - Measure on a quiet machine through the measure lock, in short windows (`--start-at=t:<s> --until=<s>`), A against B interleaved on the same machine; note the load with each number.
 - Prove equivalence first: captures byte-identical (D1 and the capture sets), `route_bench --fingerprint` identical over several routes, `--mirror=1` clean, isolate-mode event logs identical.
 - `--profile=<dir>` writes `frames.jsonl` (every section, `load.*`, `gap`, `loop.lag`, `loop.untimed`, paint passes and draw counts), `stalls.jsonl`, `timings.jsonl` and `summary.txt`; the sim adds `sim.tick`, `sim.tickCpu`, `sim.tickIPC`.
+- S2 adds `s2.<group>` (the builder's pass groups, `s2.loads` its slice reads, `s2.potential`), `s2.record` (split into `.setup`, `.render`, `.compute`; it runs in a microtask, so it also shows in `loop.untimed`), `s2.recordLoad`, `s2.pipelines`, `s2.prepare` and `count.s2.draws`/`dispatches`; the runner's values are the previous frame's.
+- The S2 builder headless: `dart run tool/s2_plan_check.dart <slice> - --script=… --chore=… --time=… --bench=<n> [--bench-ticks]` in `mcsm_game` (JIT; `--bench-ticks` moves the game between builds as the player does); a VM-service CPU profile of it finds the hot spots.
 - `--gpu-bench` gives Flutter GPU's CPU cost per draw, bind and pipeline switch.
 - Allocation rates come from `--verbose_gc` (headless `sim_gc_bench.dart`) or allocation traces on a profile build of the stock engine; Dart 3.13's allocation profile reports heap contents, not rates.
 - `tools/profiler/bin/heap_report.dart` sums a heap snapshot's classes by retaining path; `sample <pid>` gives native stacks (symbols from the engine's dSYMs or `--split-debug-info`).
@@ -71,3 +77,5 @@ Work now goes only to the heavy scenes (crowds and mesh-heavy shots) and to stru
 - The heavy scenes listed above; the Lua VM's boxed numbers; the UI's spread-out per-item work; recap loads.
 - Retained or indirect command encoding for static items, if per-draw encode remains the UI's largest cost.
 - The fresh per-scene measurement after the 10-31 visual landings.
+- S2's heavy shots: the build and its recording together still exceed a 60 Hz frame; next are the frame source's per-agent placement and keys, the cascade and skinning groups, the remaining per-draw binds, and building the plan off the UI isolate (the plan is plain data).
+- S2's first frame in a scene still reads and uploads its meshes and textures on the UI isolate (about a second at BeaconTown's entry); S2's shader bundles carry Metal source, so pipelines compile at run time.
