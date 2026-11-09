@@ -215,6 +215,7 @@ The `.fscene` gives each agent the clips whose vias end in its name (and scene).
 - A native shader's declarations are in its file, its body in `programs/<effect>/bodies/<hash>.glsl`, included by its path from `programs/` (the bundle's include directory); a renderer reads a shader's interface from the declarations: blocks, textures, samplers paired by `<texture>_S`, vertex inputs `vsi<register>_<SEMANTIC><index>`, storage.
 - A block the compiler drops is a plain struct in the file, so the file declares what the shader binds.
 - `programs/mcsm/<k>/null.frag`: the empty pixel shader depth-only passes draw with.
+- `programs/mcsm/<k>/stencil_copy.vert` and `stencil_copy.frag`: the renderer's copy of a depth target's stencil into a uint texture, for the depth reduction's stencil read (a triangle from three clip-space positions; a `StencilCopy` block of one row whose `x` is the value written to `.y`).
 - `programs/mcsm/<k>/depth_clamp.frag`: the pixel shader depth-only draws of a depth-clamped vertex stage (the key light's cascades, which write `mcsmDepth` at location 15) draw with: their depth clamped per pixel, as Direct3D's depth clamp does ([s2/lighting](../s2/lighting.md) "The key light's cascades").
 - `buffers.glsl`: the frame's constant buffers as named uniform blocks; the renderer fills them by member name at their std140 offsets.
 - `bundle/<metal|vulkan>/<effect>.<k>.shaderbundle.gz`: impellerc shader bundles, gzip-compressed, one backend each; an entry is named `<effect>/<file>`.
