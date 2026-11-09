@@ -15,8 +15,9 @@ class _ScenePainter extends CustomPainter {
   });
 
   /// S2's renderer's picture in the viewport, drawn instead of [scene]'s
-  /// render (null for S1; false until its first frame is done).
-  final bool Function(Canvas canvas, Rect viewport)? s2Paint;
+  /// render (null for S1): true for a new frame, false for a repeat, null
+  /// until its first frame is done.
+  final bool? Function(Canvas canvas, Rect viewport)? s2Paint;
   final Scene scene;
 
   /// The game's screen in a window of the given size (screenRect).
@@ -78,8 +79,11 @@ class _ScenePainter extends CustomPainter {
     // wasted, and would upload joints and shadow rows under frames still in
     // flight.
     if (s2Paint case final p?) {
-      p(canvas, vp);
+      final fresh = p(canvas, vp);
       lap('paint.s2');
+      // The review's history and the frame recorder take S2's frames too,
+      // a repeated image as a paced one.
+      if (fresh != null) onRendered?.call(scene, !fresh);
       afterRender?.call(canvas, vp);
       lap('paint.overlay');
       return;

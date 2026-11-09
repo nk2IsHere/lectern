@@ -40,6 +40,7 @@ extension _PlayerStack on _PlayerAppState {
                           scene,
                           paced: paced,
                           shadow: () => shadowRecord(s.look),
+                          source: s.s2?.runner.presented,
                         );
                       }
                       // A new frame for the review's history: not a repeat

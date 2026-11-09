@@ -152,14 +152,17 @@ class S2LookHost {
     if (_warned.add(m)) _log(m);
   }
 
-  /// Draws the last finished frame into [viewport]; false before the first.
-  bool paint(ui.Canvas canvas, ui.Rect viewport) {
+  /// Draws the last finished frame into [viewport]: true when it is a new
+  /// one, false when it repeats the last painted, null before the first
+  /// (the review's history keeps each frame once).
+  bool? paint(ui.Canvas canvas, ui.Rect viewport) {
     // The next frames' back buffer takes the window's shape, as the exe's
     // does, so FinalResolve letterboxes and nothing stretches.
     if (viewport.height > 0) _aspect = viewport.width / viewport.height;
     final t = runner.presented;
-    if (t == null) return false;
-    if (!identical(t, _shown)) {
+    if (t == null) return null;
+    final fresh = !identical(t, _shown);
+    if (fresh) {
       _image?.dispose();
       _image = t.asImage();
       _shown = t;
@@ -171,7 +174,7 @@ class S2LookHost {
       viewport,
       ui.Paint()..filterQuality = ui.FilterQuality.low,
     );
-    return true;
+    return fresh;
   }
 
   void dispose() {

@@ -179,12 +179,15 @@ class FrameRecorder {
     Scene scene, {
     required bool paced,
     Map<String, Object?>? Function()? shadow,
+    Object? source,
   }) {
     final p = _pending;
     if (_dir == null || p == null) return;
     final stem = (p['n'] as int).toString().padLeft(4, '0');
     final name = '$stem.png';
-    final src = scene.surface.lastSwapchainColorTexture(0) as gpu.Texture?;
+    // [source]: S2's back buffer, the whole frame, when S2's renderer drew it.
+    final src =
+        (source ?? scene.surface.lastSwapchainColorTexture(0)) as gpu.Texture?;
     if (src != null && _images.length + _queue.length >= maxImages) {
       p['pngDropped'] = true;
     } else if (src != null) {
