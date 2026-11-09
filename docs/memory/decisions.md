@@ -79,6 +79,7 @@ Specs live in `docs/superpowers/specs/`.
 - **Native resolution (2026-10-20).** 3D renders at the window's native resolution; a GPU-bound pass is waste to find and cut, not a setting to trade away.
 - **One G-buffer pass, instancing where it pays (2026-10-25, [design](../superpowers/specs/2026-10-27-perf3-gbuffer-instancing-design.md)).** Solid geometry is drawn twice as in the exe (G-buffer, then the main passes), on every backend.
   Instanced draws exist for every pass with frames byte-identical; only the shadow maps' instancing is on by default, because the others measured slower on our engine.
+- **S2 motion blur at the player's frame rate (2026-11-09, the owner).** S2's FX_MotionBlur runs at the player's own step (about 60 fps), so fast pans blur less than in the exe's 1/30 s frames, as the exe's shader does at that rate ([frame](../formats/s2/frame.md) "Which post passes run"); the port does not emulate a 1/30 s blur.
 
 ## Process
 
