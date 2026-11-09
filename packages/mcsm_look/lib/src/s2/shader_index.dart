@@ -323,6 +323,11 @@ class _SourceShaders extends MapBase<String, S2Shader> {
   Iterable<String> get keys =>
       _build.keys.where((k) => _build[k]?['source'] != null);
 
+  // MapBase's walks [keys]: tens of thousands of shaders, for each draw the
+  // runner records (its depth-only pixel stage asks per draw).
+  @override
+  bool containsKey(Object? key) => _build[key]?['source'] != null;
+
   @override
   void operator []=(String key, S2Shader value) =>
       throw UnsupportedError('read only');
