@@ -13,9 +13,13 @@ import 's2_gpu_state.dart';
 /// stored (`textures/<stem>.ktx2`) and the meshes' shipped streams
 /// (`meshes/<stem>.glb`).
 class S2Assets {
-  S2Assets(this.slice, this.index, {String? backend})
+  S2Assets(this.slice, this.index, {String? backend, this.streams})
     : backend =
           backend ?? (Platform.isMacOS || Platform.isIOS ? 'metal' : 'vulkan');
+
+  /// Mesh streams already read (the frame builder's), so a mesh's GLB is
+  /// read and parsed once; null, or null for a stem: read here.
+  final S2MeshStreams? Function(String stem)? streams;
 
   final String slice;
   final S2ShaderIndex index;
@@ -24,6 +28,10 @@ class S2Assets {
   final String backend;
 
   final _shards = <String, gpu.ShaderLibrary>{};
+
+  /// CPU time spent loading shards, textures and meshes so far (ms), for
+  /// profiles: a frame's share shows the loads it waited for.
+  double loadMs = 0;
   final _textures = <String, gpu.Texture>{};
   final _meshes = <String, S2GpuMesh>{};
 
@@ -37,14 +45,22 @@ class S2Assets {
       if (!_shards.containsKey(k)) want.add(k);
     }
     for (final k in want) {
-      final gz = File('${index.dir}/bundle/$backend/$k.shaderbundle.gz');
-      final bytes = Uint8List.fromList(gzip.decode(gz.readAsBytesSync()));
-      final lib = await gpu.ShaderLibrary.fromBytes(
-        ByteData.sublistView(bytes),
-      );
-      if (lib == null) throw StateError('S2 shader shard $k did not load');
-      _shards[k] = lib;
+      // One load per shard, however many callers wait for it (a frame's
+      // and a prepare's).
+      await (_loadingShards[k] ??= _loadShard(k));
     }
+  }
+
+  final _loadingShards = <String, Future<void>>{};
+
+  Future<void> _loadShard(String k) async {
+    final sw = Stopwatch()..start();
+    final gz = File('${index.dir}/bundle/$backend/$k.shaderbundle.gz');
+    final bytes = Uint8List.fromList(gzip.decode(gz.readAsBytesSync()));
+    final lib = await gpu.ShaderLibrary.fromBytes(ByteData.sublistView(bytes));
+    if (lib == null) throw StateError('S2 shader shard $k did not load');
+    _shards[k] = lib;
+    loadMs += sw.elapsedMicroseconds / 1000;
   }
 
   /// Shader [id] (its shard loaded by [loadShaders]).
@@ -67,6 +83,7 @@ class S2Assets {
     final key = '$stem|$srgb';
     final have = _textures[key];
     if (have != null) return have;
+    final sw = Stopwatch()..start();
     final file =
         S2Ktx2.open(slice, stem) ?? (throw StateError('no texture $stem'));
     final side = file.info;
@@ -107,6 +124,7 @@ class S2Assets {
         );
       }
     }
+    loadMs += sw.elapsedMicroseconds / 1000;
     return _textures[key] = t;
   }
 
@@ -118,16 +136,24 @@ class S2Assets {
   bool dropInput(String shaderId, String name) {
     if (!(droppedInputs[shaderId] ??= {}).add(name)) return false;
     for (final m in _meshes.values) {
-      m._layouts.removeWhere((k, _) => k.startsWith('$shaderId|'));
+      m._layouts.remove(shaderId);
     }
     return true;
   }
 
   /// Mesh [stem]'s shipped streams on the GPU.
-  S2GpuMesh mesh(String stem) => _meshes[stem] ??= S2GpuMesh(
-    S2MeshStreams.parse(File('$slice/meshes/$stem.glb').readAsBytesSync()),
-    droppedInputs,
-  );
+  S2GpuMesh mesh(String stem) => _meshes[stem] ??= () {
+    final sw = Stopwatch()..start();
+    final m = S2GpuMesh(
+      streams?.call(stem) ??
+          S2MeshStreams.parse(
+            File('$slice/meshes/$stem.glb').readAsBytesSync(),
+          ),
+      droppedInputs,
+    );
+    loadMs += sw.elapsedMicroseconds / 1000;
+    return m;
+  }();
 }
 
 /// A mesh's vertex and index buffers as stored, and the vertex layouts its
@@ -155,7 +181,10 @@ class S2GpuMesh {
   final Map<String, Set<String>> _dropped;
   final List<gpu.DeviceBuffer> vertexBuffers;
   final List<gpu.DeviceBuffer> indexBuffers;
-  final _layouts = <String, (gpu.VertexLayout, List<gpu.DeviceBuffer>)>{};
+
+  /// By shader id, then the skipped registers (joined; empty: none).
+  final _layouts =
+      <String, Map<String, (gpu.VertexLayout, List<gpu.DeviceBuffer>)>>{};
   final _padded = <S2MeshAttribute, gpu.DeviceBuffer>{};
 
   /// The layout feeding [shader]'s attributes from this mesh's streams, and
@@ -165,12 +194,9 @@ class S2GpuMesh {
   (gpu.VertexLayout, List<gpu.DeviceBuffer>) layoutFor(
     String shaderId,
     S2Shader shader, {
-    Set<int> skip = const {},
-  }) => _layouts['$shaderId|${skip.join(',')}'] ??= _layout(
-    shader,
-    _dropped[shaderId] ?? const {},
-    skip,
-  );
+    Iterable<int> skip = const [],
+  }) => (_layouts[shaderId] ??= {})[skip.isEmpty ? '' : skip.join(',')] ??=
+      _layout(shader, _dropped[shaderId] ?? const {}, skip.toSet());
 
   (gpu.VertexLayout, List<gpu.DeviceBuffer>) _layout(
     S2Shader shader,

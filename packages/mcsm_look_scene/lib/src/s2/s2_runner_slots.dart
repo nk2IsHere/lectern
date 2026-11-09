@@ -43,12 +43,41 @@ extension _RunnerSlots on S2FrameRunner {
     }();
   }
 
-  /// [s] as the engine's sampler, one per distinct state.
-  gpu.McsmSampler _sampler(S2SamplerState s) => _samplers.putIfAbsent(
+  /// [s] as the engine's sampler, one per distinct state (looked up once per
+  /// state object: the plans reuse theirs from frame to frame).
+  gpu.McsmSampler _sampler(
+    S2SamplerState s,
+  ) => _samplerObjects[s] ??= _samplers.putIfAbsent(
     '${s.minLinear}${s.magLinear}${s.mipLinear}${s.address.join()}'
     '${s.anisotropy}${s.compare}${s.minLod}${s.maxLod}${s.lodBias}${s.border}',
     () => s2Sampler(s),
   );
+
+  /// [shader]'s slots by its interface's lists ([info]'s blocks, textures
+  /// and samplers), resolved on first use.
+  _ShaderSlots _slotsOf(gpu.Shader shader, S2Shader info) {
+    final had = _shaderSlots[info];
+    if (had != null && identical(had.shader, shader)) return had;
+    return _shaderSlots[info] = _ShaderSlots(shader, info);
+  }
 }
+
+/// One shader's slots in its interface's order.
+class _ShaderSlots {
+  _ShaderSlots(this.shader, S2Shader info)
+    : uniforms = List.filled(info.blocks.length, null),
+      textures = List.filled(info.textures.length, null),
+      samplers = List.filled(info.samplers.length, null);
+  final gpu.Shader shader;
+  final List<gpu.UniformSlot?> uniforms;
+
+  /// A texture's separate-texture or texel-buffer slot, by its type.
+  final List<gpu.StorageSlot?> textures;
+  final List<gpu.StorageSlot?> samplers;
+}
+
+/// The sampler a shader's sampler object gets when the plan names none.
+const s2DefaultSampler = S2SamplerState();
+const s2DefaultCompareSampler = S2SamplerState(compare: 'lessEqual');
 
 final _noBlock = Uint8List(0);

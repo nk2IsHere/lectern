@@ -51,8 +51,11 @@ class S2LookHost {
   }) {
     final index = S2ShaderIndex.load(slice);
     if (index == null) return null;
-    final runner = S2FrameRunner(S2Assets(slice, index))..warn = log;
-    return S2LookHost._(view, S2FrameBuilder(index, prefs: prefs), runner, log);
+    final builder = S2FrameBuilder(index, prefs: prefs);
+    final runner = S2FrameRunner(
+      S2Assets(slice, index, streams: builder.assets.streams),
+    )..warn = log;
+    return S2LookHost._(view, builder, runner, log);
   }
 
   final GameView view;
@@ -114,9 +117,20 @@ class S2LookHost {
       // The last finished frame's command recording and GPU time.
       t('s2.record', runner.lastRecordMs);
       t('s2.gpu', runner.lastGpuMs);
+      // Its first-use work: asset loads and pipeline creation.
+      t('s2.recordLoad', runner.lastLoadMs);
+      t('s2.pipelines', runner.lastPipelineMs);
+      t('s2.prepare', runner.lastPrepareMs);
     }
     _built = view.frame;
     if (plan == null) return;
+    // What agents new to the frame could draw is made ready first, so a cut
+    // to them later does not stall (this frame takes it instead).
+    if (builder.potentialDraws.isNotEmpty) {
+      runner.prepare(builder.potentialDraws).catchError((Object e) {
+        _once('s2 prepare failed: $e');
+      });
+    }
     _inFlight++;
     _pending = runner
         .run(plan, present: S2Targets.backbuffer)

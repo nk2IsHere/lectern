@@ -99,13 +99,19 @@ extension S2RunnerResources on S2FrameRunner {
     final S2TargetTexture t
         when type.startsWith('u') &&
             s2IsDepth(s2PixelFormat(_specs[t.target]!.format)) =>
-      _constant('R32_UINT', Uint8List.fromList([3, 0, 0, 0]), type),
+      _standIns['stencil $type'] ??= _constant(
+        'R32_UINT',
+        Uint8List.fromList([3, 0, 0, 0]),
+        type,
+      ),
     final S2TargetTexture t when t.srgb && _srgbCapable(t.target) => _twin(
       t.target,
     ),
     final S2TargetTexture t => _view(t, array: type.contains('Array')),
-    final S2ConstantTexture c => _constant(c.format, c.texel, type),
-    _ => _constant(
+    // Per texel object and type: the plans reuse their constant textures.
+    final S2ConstantTexture c =>
+      (_constantObjects[c] ??= {})[type] ??= _constant(c.format, c.texel, type),
+    _ => _standIns['zero $type'] ??= _constant(
       type.startsWith('u') ? 'R32G32B32A32_UINT' : 'R8G8B8A8_UNORM',
       Uint8List(type.startsWith('u') ? 16 : 4),
       type,
@@ -174,13 +180,36 @@ extension S2RunnerResources on S2FrameRunner {
     return gpu.BufferView(b, offsetInBytes: 0, lengthInBytes: b.sizeInBytes);
   }
 
-  /// A vertex buffer with [bytes] (a fresh one per draw: the repacked
-  /// vertices are made per draw).
+  /// A vertex buffer with [bytes], one per bytes object (the repacked
+  /// screen quad is the same object every frame).
   gpu.BufferView _inlineVertex(Uint8List bytes) {
-    final b = gpu.gpuContext.createDeviceBufferWithCopy(
-      ByteData.sublistView(bytes),
-    );
+    final b = _vertexBuffers[bytes] ??= gpu.gpuContext
+        .createDeviceBufferWithCopy(ByteData.sublistView(bytes));
     return gpu.BufferView(b, offsetInBytes: 0, lengthInBytes: b.sizeInBytes);
+  }
+
+  /// [bytes] for the input bound at [at] (a dispatch and its input name):
+  /// [_inline]'s buffer once the same object comes again, else the next of
+  /// three buffers kept for that input, overwritten, so an input the plan
+  /// makes anew each frame (a skinning palette) reuses its buffers instead
+  /// of making one a frame. Three, as for the plan's buffers: two frames on
+  /// the GPU at most and one recording.
+  gpu.BufferView _frameInline(Object at, Uint8List bytes) {
+    if (_inlineBuffers[bytes] != null) return _inline(bytes);
+    final last = _lastInline[at];
+    _lastInline[at] = bytes;
+    if (identical(last, bytes)) return _inline(bytes);
+    final data = bytes.isEmpty ? Uint8List(16) : bytes;
+    final ring = _inlineRings[at] ??= List.filled(3, null);
+    var b = ring[_frame];
+    if (b == null || b.sizeInBytes != data.length) {
+      b = ring[_frame] = gpu.gpuContext.createDeviceBuffer(
+        gpu.StorageMode.hostVisible,
+        data.length,
+      );
+    }
+    b.overwrite(ByteData.sublistView(data));
+    return gpu.BufferView(b, offsetInBytes: 0, lengthInBytes: data.length);
   }
 
   gpu.Texture _imageView(S2ImageRef i, {required bool array}) {

@@ -41,7 +41,11 @@ class S2FrameRunner {
   static final trace = Platform.environment['MCSM_S2_TRACE'] == '1';
   final targets = <String, gpu.Texture>{};
   final _specs = <String, S2TargetSpec>{};
-  final _pipelines = <String, gpu.RenderPipeline>{};
+  final _pipelines = <Object, gpu.RenderPipeline>{};
+
+  /// An inline geometry's register map as its pipeline key names it, per
+  /// map object (the post draws share a few).
+  final _registersKey = Expando<String>('S2 inline registers');
   final _constants = <String, gpu.Texture>{};
   final _views = <String, gpu.Texture>{};
   final _srgbTwins = <String, gpu.Texture>{};
@@ -51,10 +55,19 @@ class S2FrameRunner {
   final _baseStale = <String>{}, _twinStale = <String>{};
   final _slots = Expando<Map<String, Object>>('S2 shader slots');
   final _fileTextures = Expando<gpu.Texture>('S2 file textures');
-  final _packed = Expando<Map<String, (gpu.VertexLayout, Uint8List)>>(
+  final _packed = Expando<Map<Object, (gpu.VertexLayout, Uint8List)>>(
     'S2 packed inline vertices',
   );
   final _samplers = <String, gpu.McsmSampler>{};
+  final _samplerObjects = Expando<gpu.McsmSampler>('S2 samplers by state');
+  final _constantObjects = Expando<Map<String, gpu.Texture>>(
+    'S2 constant textures by texel object',
+  );
+
+  /// The constant textures standing in for an unreadable or missing input,
+  /// by kind and shader type.
+  final _standIns = <String, gpu.Texture>{};
+  final _shaderSlots = Expando<_ShaderSlots>('S2 shader slots by interface');
 
   /// This frame's constant blocks already in the uniform ring, by block
   /// identity and size.
@@ -194,6 +207,11 @@ class S2FrameRunner {
   /// its submission to the GPU's completion (ms; profiles).
   double lastRecordMs = 0, lastGpuMs = 0;
 
+  /// The last frame's CPU time loading assets (shards included) and
+  /// creating pipelines (ms; profiles): the first-use work in its record.
+  double lastLoadMs = 0, lastPipelineMs = 0;
+  double _pipelineMs = 0;
+
   /// MCSM_S2_PASS_LOG: the last frame's GPU work in order, one encoder a
   /// line (render passes, dispatches, the sRGB copies, the present copy), to
   /// name a Metal System Trace's encoders.
@@ -204,6 +222,8 @@ class S2FrameRunner {
   /// [present], the frame ends by copying that target into the next of
   /// three presentation textures, [presented] once the GPU is done.
   Future<bool> run(S2FramePlan plan, {String? present}) async {
+    final loadsBefore = assets.loadMs;
+    _pipelineMs = 0;
     await assets.loadShaders(shadersOf(plan));
     final record = Stopwatch()..start();
     _ensureTargets(plan);
@@ -242,6 +262,8 @@ class S2FrameRunner {
     }
     final done = Completer<bool>();
     lastRecordMs = record.elapsedMicroseconds / 1000;
+    lastLoadMs = assets.loadMs - loadsBefore;
+    lastPipelineMs = _pipelineMs;
     final onGpu = Stopwatch()..start();
     cb.submit(
       completionCallback: (ok) {
@@ -251,6 +273,52 @@ class S2FrameRunner {
       },
     );
     return done.future;
+  }
+
+  /// The last [prepare]'s CPU time (ms; profiles).
+  double lastPrepareMs = 0;
+
+  /// Makes ready what [draws] need before a frame records them: their
+  /// shaders' shards, pipelines, meshes and slice textures (the builder's
+  /// potential draws, S2FrameBuilder.potentialDraws), so the frame that
+  /// first records one (a cut) does not stall on them. A draw the slice
+  /// can't feed is left to the frame, which names the problem.
+  Future<void> prepare(List<S2DrawPlan> draws) async {
+    if (draws.isEmpty) return;
+    final sw = Stopwatch()..start();
+    bool bundled(String id) => assets.index.shaders[id]?.shard != null;
+    await assets.loadShaders({
+      for (final d in draws)
+        if (bundled(d.vertex) && bundled(d.pixel ?? s2NullPixel)) ...[
+          d.vertex,
+          d.pixel ?? s2NullPixel,
+        ],
+    });
+    final host = _host ??= S2UniformRing();
+    for (final d in draws) {
+      if (!bundled(d.vertex) || !bundled(d.pixel ?? s2NullPixel)) continue;
+      try {
+        final vs = assets.shader(d.vertex);
+        final fs = d.pixel == null ? null : assets.shader(d.pixel!);
+        _drawWith(null, d, host, vs, fs, d.geometry);
+        for (final (id, res) in [
+          (d.vertex, d.vertexResources),
+          (d.pixel, d.pixelResources),
+        ]) {
+          if (id == null) continue;
+          for (final t in assets.index.shaders[id]!.textures) {
+            if (res.textures[t.name] case final S2FileTexture f) {
+              _texture(f, t.type);
+            }
+          }
+        }
+      } on StateError {
+        continue;
+      } on Exception {
+        continue;
+      }
+    }
+    lastPrepareMs = sw.elapsedMicroseconds / 1000;
   }
 
   gpu.Texture _presentCopy(gpu.Texture t) {
@@ -356,54 +424,69 @@ class S2FrameRunner {
     return _drawWith(pass, d, host, vs, fs, g);
   }
 
+  /// Records [d] into [pass]; with no pass, only makes its pipeline and
+  /// vertex buffers ([prepare]).
   void _drawWith(
-    gpu.RenderPass pass,
+    gpu.RenderPass? pass,
     S2DrawPlan d,
     S2UniformRing host,
     gpu.Shader vs,
     gpu.Shader? fs,
     S2Geometry g,
   ) {
-    gpu.VertexLayout? layout;
+    gpu.VertexLayout layout;
     List<gpu.DeviceBuffer> slots = const [];
     S2GpuMesh? mesh;
     Uint8List? inlineVertices;
-    var geometryKey = '-';
+    // The pipeline's key: the shaders and what feeds the vertex stage (the
+    // mesh and the registers fed from frame buffers, or the inline layout).
+    final Object key;
     if (g is S2MeshGeometry) {
       mesh = assets.mesh(g.mesh);
       final info = assets.index.shaders[d.vertex]!;
-      (layout, slots) = mesh.layoutFor(
-        d.vertex,
-        info,
-        skip: g.streams.keys.toSet(),
-      );
-      if (g.streams.isNotEmpty) layout = _withStreams(layout, info, g);
-      geometryKey = '${g.mesh}|${g.streams.keys.join(',')}';
+      (layout, slots) = mesh.layoutFor(d.vertex, info, skip: g.streams.keys);
+      final streams = g.streams.isEmpty ? '' : g.streams.keys.join(',');
+      key = (d.vertex, d.pixel, g.mesh, streams);
+      if (g.streams.isNotEmpty && !_pipelines.containsKey(key)) {
+        layout = _withStreams(layout, info, g);
+      }
     } else if (g is S2InlineGeometry) {
       final dropped = assets.droppedInputs[d.vertex] ?? const <String>{};
+      final registers = _registersKey[g.registers] ??= g.registers.entries
+          .map((e) => '${e.key}=${e.value}')
+          .join(',');
       // The same vertices (the screen quad) repack once per shader, so their
       // device buffer is made once too.
       final Uint8List packed;
-      (
-        layout,
-        packed,
-      ) = (_packed[g.bytes] ??=
-              {})['${d.vertex}|${dropped.length}|${g.stride}|${g.registers}'] ??=
-          _inlinePacked(assets.index.shaders[d.vertex]!, g, dropped);
+      (layout, packed) =
+          (_packed[g.bytes] ??= {})[(
+            d.vertex,
+            dropped.length,
+            g.stride,
+            registers,
+          )] ??= _inlinePacked(
+            assets.index.shaders[d.vertex]!,
+            g,
+            dropped,
+          );
       inlineVertices = packed;
-      geometryKey =
-          'inline${g.stride}:${g.registers.entries.map((e) => '${e.key}=${e.value}').join(',')}';
+      key = (d.vertex, d.pixel, g.stride, registers);
     } else {
       layout = const gpu.VertexLayout(buffers: []);
+      key = (d.vertex, d.pixel);
     }
-    final key = '${d.vertex}|${d.pixel}|$geometryKey';
     gpu.RenderPipeline pipeline;
     try {
-      pipeline = _pipelines[key] ??= gpu.gpuContext.createRenderPipeline(
-        vs,
-        fs ?? assets.shader(s2NullPixel),
-        vertexLayout: layout,
-      );
+      pipeline = _pipelines[key] ??= () {
+        final sw = Stopwatch()..start();
+        final p = gpu.gpuContext.createRenderPipeline(
+          vs,
+          fs ?? assets.shader(s2NullPixel),
+          vertexLayout: layout,
+        );
+        _pipelineMs += sw.elapsedMicroseconds / 1000;
+        return p;
+      }();
     } on Exception catch (e) {
       // An input the translation declares but the compiled stage dropped
       // (unread, so spirv-opt removed it): leave it out of the layout.
@@ -415,6 +498,7 @@ class S2FrameRunner {
       _drawWith(pass, d, host, vs, fs, g);
       return;
     }
+    if (pass == null) return;
     pass.clearBindings();
     pass.bindPipeline(pipeline);
     final s = d.state;
@@ -524,14 +608,17 @@ class S2FrameRunner {
     S2UniformRing host,
   ) {
     final info = assets.index.shaders[id]!;
-    for (final b in info.blocks) {
+    final slots = _slotsOf(shader, info);
+    for (var i = 0; i < info.blocks.length; i++) {
+      final b = info.blocks[i];
       // The declared rows only: the exe's buffers may be longer.
       pass.bindUniform(
-        _uniformSlot(shader, b.name),
+        slots.uniforms[i] ??= _uniformSlot(shader, b.name),
         _uniform(host, res.blocks[b.name], b.rows * 16),
       );
     }
-    for (final t in info.textures) {
+    for (var i = 0; i < info.textures.length; i++) {
+      final t = info.textures[i];
       final ref = res.textures[t.name];
       if (t.type == 'textureBuffer' || t.type == 'utextureBuffer') {
         final (view, format) = switch (ref) {
@@ -540,29 +627,39 @@ class S2FrameRunner {
             _bufferView(r.ref),
             r.ref.format ?? 'R32G32B32A32_FLOAT',
           ),
-          _ => (_inline(Uint8List(16)), 'R32G32B32A32_FLOAT'),
+          _ => (_inline(_zeroTexel), 'R32G32B32A32_FLOAT'),
         };
         pass.bindTexelBuffer(
-          _texelSlot(shader, t.name),
+          slots.textures[i] ??= _texelSlot(shader, t.name),
           view,
           s2PixelFormat(format),
         );
         continue;
       }
       pass.bindSeparateTexture(
-        _textureSlot(shader, t.name),
+        slots.textures[i] ??= _textureSlot(shader, t.name),
         _texture(ref, t.type),
       );
     }
-    for (final (slot, comparison) in info.samplers) {
+    for (var i = 0; i < info.samplers.length; i++) {
+      final (slot, comparison) = info.samplers[i];
       final s =
           res.samplers[slot] ??
-          S2SamplerState(compare: comparison ? 'lessEqual' : null);
-      pass.bindSeparateSampler(_samplerSlot(shader, slot), _sampler(s));
+          (comparison ? s2DefaultCompareSampler : s2DefaultSampler);
+      pass.bindSeparateSampler(
+        slots.samplers[i] ??= _samplerSlot(shader, slot),
+        _sampler(s),
+      );
     }
   }
 
   final _computePipelines = <String, gpu.ComputePipeline>{};
 
   final _inlineBuffers = Expando<gpu.DeviceBuffer>('S2 inline buffer');
+  final _vertexBuffers = Expando<gpu.DeviceBuffer>('S2 inline vertices');
+  final _lastInline = <Object, Uint8List>{};
+  final _inlineRings = <Object, List<gpu.DeviceBuffer?>>{};
 }
+
+/// The texel buffer an input the plan leaves out reads (zeros).
+final _zeroTexel = Uint8List(16);
