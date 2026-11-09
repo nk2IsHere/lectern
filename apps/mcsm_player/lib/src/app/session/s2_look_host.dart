@@ -46,6 +46,11 @@ class S2LookHost {
   int _inFlight = 0;
   Future<void>? _pending;
 
+  /// The runs recorded and not yet done on the GPU. The runner keeps three
+  /// copies of each frame buffer and presentation texture: two frames on
+  /// the GPU besides the one being recorded (or shown), no more.
+  final _onGpu = <Future<void>>[];
+
   /// The replica frame the last plan was built from.
   int _built = -1;
   int skipped = 0;
@@ -75,9 +80,10 @@ class S2LookHost {
   /// Every frame is built, as the exe's last-frame inputs (previous view
   /// and world matrices, last frame's shadow maps) assume; only when two
   /// frames are already on their way is this one skipped, since the runner
-  /// keeps three copies of each frame buffer.
+  /// keeps three copies of each frame buffer. With the build isolate a
+  /// third may be building meanwhile: its plan waits for room on the GPU.
   void frame(double dt) {
-    if (_inFlight >= 2) {
+    if (_inFlight >= (_remote == null ? 2 : 3)) {
       skipped++;
       onTiming?.call('count.s2.skipped', 1);
       _carried += dt;
@@ -93,7 +99,10 @@ class S2LookHost {
       _inFlight++;
       _pending = r
           .build(step, _aspect)
-          .then(_run, onError: (Object e) => _once('s2 frame build failed: $e'))
+          .then(
+            _runWhenRoom,
+            onError: (Object e) => _once('s2 frame build failed: $e'),
+          )
           .whenComplete(() => _inFlight--);
       return;
     }
@@ -109,6 +118,18 @@ class S2LookHost {
     if (run == null) return;
     _inFlight++;
     _pending = run.whenComplete(() => _inFlight--);
+  }
+
+  /// Runs [b]'s plan once fewer than two frames are on the GPU (plans
+  /// arrive in order, and wait in it).
+  Future<void> _runWhenRoom(S2Built b) async {
+    while (_onGpu.length >= 2) {
+      await _onGpu.first;
+    }
+    final run = _run(b);
+    if (run == null) return;
+    _onGpu.add(run);
+    await run.whenComplete(() => _onGpu.remove(run));
   }
 
   /// Runs [b]'s plan, its potential draws made ready first; null when it
