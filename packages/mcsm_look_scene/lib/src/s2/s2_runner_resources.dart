@@ -193,9 +193,12 @@ extension S2RunnerResources on S2FrameRunner {
   /// three buffers kept for that input, overwritten, so an input the plan
   /// makes anew each frame (a skinning palette) reuses its buffers instead
   /// of making one a frame. Three, as for the plan's buffers: two frames on
-  /// the GPU at most and one recording.
+  /// the GPU at most and one recording. A name that comes twice in a frame
+  /// (an agent's casters share their cull's name) keeps the buffer to its
+  /// first: an overwrite would change what the first dispatch reads.
   gpu.BufferView _frameInline(Object at, Uint8List bytes) {
     if (_inlineBuffers[bytes] != null) return _inline(bytes);
+    if (!_ringUsed.add(at)) return _inline(bytes);
     final last = _lastInline[at];
     _lastInline[at] = bytes;
     if (identical(last, bytes)) return _inline(bytes);

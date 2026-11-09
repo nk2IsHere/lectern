@@ -238,6 +238,7 @@ class S2FrameRunner {
     final host = _host ??= S2UniformRing();
     host.reset();
     _uniformViews.clear();
+    _ringUsed.clear();
     final cb = gpu.gpuContext.createCommandBuffer();
     _passLog = _passLogPath == null ? null : [];
     final setup = record.elapsedMicroseconds;
@@ -734,6 +735,9 @@ class S2FrameRunner {
   final _inlineBuffers = Expando<gpu.DeviceBuffer>('S2 inline buffer');
   final _vertexBuffers = Expando<gpu.DeviceBuffer>('S2 inline vertices');
   final _lastInline = <Object, Uint8List>{};
+
+  /// The inputs given a per-input buffer this frame (_frameInline).
+  final _ringUsed = <Object>{};
   final _inlineRings = <Object, List<gpu.DeviceBuffer?>>{};
 
   /// Copies recorded so far (s2_runner_srgb.dart): a dispatch after one
