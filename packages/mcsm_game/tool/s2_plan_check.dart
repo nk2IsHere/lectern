@@ -11,7 +11,10 @@
 ///     [--time=3.5333] [--steps=<n>] [--out=<dir>] [--prefs=<prefs.json>]
 ///     [--timings] [--bench=<n>] [--bench-ticks] [-v]
 ///     [--hide-missing] [--summary] [--every=<lua>] [--dt=0.0333333]
+///     [--codec]
 /// ```
+/// `--codec`: every plan goes through a plan writer and reader kept across
+/// frames, as the player's build isolate sends it, and is used as read.
 /// `--hide-missing` leaves out passes only one plan has (pass groups not
 /// built yet); `--summary` prints one line per aligned pass; `--every` is
 /// the Lua the capture's harness ran each frame (default: frame.sh's).
@@ -122,6 +125,25 @@ Future<void> main(List<String> args) async {
       null => null,
     },
   );
+  final codec = args.contains('--codec');
+  final writer = S2PlanWriter(), reader = S2PlanReader();
+  final codecSw = Stopwatch();
+  var codecInts = 0, codecBytes = 0;
+  // The plan as the player's UI isolate gets it (with --codec).
+  S2FramePlan? built() {
+    final p = builder.build(source..scene = shownName());
+    if (!codec) return p;
+    codecSw.start();
+    final m = writer.write(p, builder.potentialDraws);
+    final (back, _) = reader.read(m);
+    codecSw.stop();
+    codecInts += m.ints.length;
+    for (final b in m.bytes) {
+      codecBytes += b.length;
+    }
+    return back;
+  }
+
   final chore = _opt(args, 'chore') ?? 'cs_Enter_1';
   final want = double.parse(_opt(args, 'time') ?? '3.5333');
   S2FramePlan? plan;
@@ -134,7 +156,7 @@ Future<void> main(List<String> args) async {
     g.tick();
     // Every frame, as the player builds it: the plan carries the last
     // frame's view and the scene clock.
-    plan = builder.build(source..scene = shownName());
+    plan = built();
     _sum(totals, builder.timings);
     final at = [
       for (final c in g.runtime.engine.playing)
@@ -147,7 +169,7 @@ Future<void> main(List<String> args) async {
   for (var k = int.parse(_opt(args, 'steps') ?? '0'); k > 0; k--) {
     if (every.isNotEmpty) g.lua.sm.doString(every);
     g.tick();
-    plan = builder.build(source..scene = shownName());
+    plan = built();
   }
   // --bench=<n>: the last frame built n more times on the same state, its
   // groups' CPU time averaged (the plan written is the one built before);
@@ -157,20 +179,44 @@ Future<void> main(List<String> args) async {
     totals.clear();
     final ticks = args.contains('--bench-ticks');
     final sw = Stopwatch();
+    codecSw.reset();
+    final decSw = Stopwatch();
+    codecInts = codecBytes = 0;
     for (var k = 0; k < n; k++) {
       if (ticks) {
         if (every.isNotEmpty) g.lua.sm.doString(every);
         g.tick();
       }
       sw.start();
-      builder.build(source..scene = shownName());
+      final p = builder.build(source..scene = shownName());
       sw.stop();
+      if (codec) {
+        codecSw.start();
+        final m = writer.write(p, builder.potentialDraws);
+        codecSw.stop();
+        decSw.start();
+        reader.read(m);
+        decSw.stop();
+        codecInts += m.ints.length;
+        for (final b in m.bytes) {
+          codecBytes += b.length;
+        }
+      }
       _sum(totals, builder.timings);
     }
     stdout.writeln(
       'bench: ${(sw.elapsedMicroseconds / 1000 / n).toStringAsFixed(2)} ms '
       'a frame over $n',
     );
+    if (codec) {
+      String ms(Stopwatch w) =>
+          (w.elapsedMicroseconds / 1000 / n).toStringAsFixed(2);
+      stdout.writeln(
+        'codec: ${ms(codecSw)} ms encode, ${ms(decSw)} ms decode a frame, '
+        '${codecInts ~/ n} ints and ${codecBytes ~/ n} new bytes a frame, '
+        'table ${writer.tableSize}',
+      );
+    }
   }
   if (args.contains('--timings') || _opt(args, 'bench') != null) {
     // The builder's CPU time per pass group, averaged over the frames

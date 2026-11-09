@@ -1,0 +1,194 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:mcsm_look/mcsm_look.dart';
+import 'package:test/test.dart';
+
+String _json(S2FramePlan? p) =>
+    p == null ? 'null' : jsonEncode(planToJson(p, base64Encode));
+
+String _drawsJson(List<S2DrawPlan> draws) => _json(
+  S2FramePlan(const {}, [S2RenderPassPlan('draws', const [], null, draws)]),
+);
+
+/// A frame's plan as the builder makes one: [shared] objects kept from frame
+/// to frame, the per-frame block made anew.
+S2FramePlan _plan(_Shared shared, int frame) {
+  final perFrame = Float32List.fromList([
+    frame.toDouble(),
+    1,
+    2,
+    3,
+  ]).buffer.asUint8List();
+  S2DrawPlan draw(String label, S2Geometry g) => S2DrawPlan(
+    vertex: 'vs$label',
+    pixel: label == 'b' ? null : 'ps$label',
+    geometry: g,
+    state: shared.state,
+    viewport: [0, 0, 1280, 720, 0, 1],
+    vertexResources: S2Resources(
+      blocks: {'BufferObject': perFrame, 'BufferScene': shared.scene},
+      storage: {'out': shared.ref, 'img': const S2ImageRef('hbao', mip: 1)},
+    ),
+    pixelResources: S2Resources(
+      textures: {
+        'Sampler_a': shared.file,
+        'Sampler_b': const S2TargetTexture('gbuffer', mips: 3, srgb: true),
+        'Sampler_c': shared.constant,
+        'Sampler_d': S2BufferTextureRef(shared.ref),
+        'Sampler_e': S2BufferTexture(shared.scene, 'R32_FLOAT'),
+      },
+      samplers: {
+        0: shared.sampler,
+        3: const S2SamplerState(compare: 'less'),
+      },
+    ),
+    label: label,
+    stencilRef: frame,
+  );
+  return S2FramePlan(
+    {
+      'gbuffer': const S2TargetSpec(1280, 720, 'R8G8B8A8_UNORM', mips: 3),
+      'grid': const S2TargetSpec(16, 8, 'R32_FLOAT', layers: 4, volume: true),
+    },
+    [
+      S2DispatchPlan(
+        'skin',
+        'cs1',
+        [4, 1, 1],
+        S2Resources(storage: {'in': S2InlineBuffer(shared.scene)}),
+        indirect: shared.ref,
+      ),
+      S2RenderPassPlan(
+        'main',
+        [
+          const S2Attachment('gbuffer', clear: [0, 0, 0, 1]),
+        ],
+        const S2Attachment('depth', clearDepth: 1, clearStencil: 0),
+        [draw('a', shared.mesh), draw('b', shared.quad)],
+      ),
+    ],
+    buffers: {'skinned': S2BufferSpec(64, initial: shared.scene)},
+  );
+}
+
+class _Shared {
+  final scene = Uint8List.fromList(List.generate(40, (i) => i));
+  final ref = const S2BufferRef('skinned', offset: 16, size: 32);
+  final file = const S2FileTexture('obj_tree', srgb: true);
+  final constant = S2ConstantTexture('R8G8B8A8_UNORM', Uint8List(4));
+  final sampler = const S2SamplerState(address: ['clamp', 'wrap', 'mirror']);
+  final state = const S2DrawState(
+    blends: [
+      S2Blend(enabled: true, color: ['srcAlpha', 'invSrcAlpha', 'add']),
+    ],
+    stencil: S2Stencil(func: 'equal', passOp: 'replace'),
+    depthBias: -2,
+  );
+  late final mesh = S2MeshGeometry(
+    'obj_tree',
+    1,
+    30,
+    600,
+    indirect: ref,
+    streams: {0: (ref, 12, 'R32G32B32_FLOAT')},
+  );
+  final quad = S2InlineGeometry(
+    Uint8List(64),
+    16,
+    const {0: ('R32G32_FLOAT', 0), 1: ('R32G32_FLOAT', 8)},
+    4,
+    indices: Uint8List(12),
+  );
+}
+
+void main() {
+  test('plans read back equal, frame after frame', () {
+    final shared = _Shared();
+    final w = S2PlanWriter(), r = S2PlanReader();
+    for (var f = 0; f < 100; f++) {
+      final plan = _plan(shared, f);
+      final extra = [(plan.passes[1] as S2RenderPassPlan).draws.first];
+      final (back, draws) = r.read(w.write(plan, extra));
+      expect(_json(back), _json(plan));
+      expect(_drawsJson(draws), _drawsJson(extra));
+    }
+    expect(r.read(w.write(null)).$1, isNull);
+  });
+
+  test('what the runner keys on stays the same objects', () {
+    final shared = _Shared();
+    final w = S2PlanWriter(), r = S2PlanReader();
+    List<S2DrawPlan> draws(S2FramePlan p) =>
+        (p.passes[1] as S2RenderPassPlan).draws;
+    final a = draws(r.read(w.write(_plan(shared, 0))).$1!).first;
+    final bs = draws(r.read(w.write(_plan(shared, 1))).$1!);
+    final b = bs.first;
+    final quad = bs.last.geometry as S2InlineGeometry;
+    expect(
+      quad.registers,
+      same(
+        (draws(r.read(w.write(_plan(shared, 2))).$1!).last.geometry
+                as S2InlineGeometry)
+            .registers,
+      ),
+    );
+    expect(
+      b.pixelResources.textures['Sampler_c'],
+      same(a.pixelResources.textures['Sampler_c']),
+    );
+    // One block bound by two draws of a frame is one object there too.
+    expect(
+      bs.last.vertexResources.blocks['BufferObject'],
+      same(b.vertexResources.blocks['BufferObject']),
+    );
+    expect(
+      b.pixelResources.textures['Sampler_a'],
+      same(a.pixelResources.textures['Sampler_a']),
+    );
+    expect(b.pixelResources.samplers[0], same(a.pixelResources.samplers[0]));
+    expect(
+      b.vertexResources.blocks['BufferScene'],
+      same(a.vertexResources.blocks['BufferScene']),
+    );
+    // Made anew each frame: a new block on the reader's side too.
+    expect(
+      b.vertexResources.blocks['BufferObject'],
+      isNot(same(a.vertexResources.blocks['BufferObject'])),
+    );
+  });
+
+  test('a block changed in place is sent again', () {
+    final shared = _Shared();
+    final w = S2PlanWriter(), r = S2PlanReader();
+    Uint8List scene(S2FramePlan p) => (p.passes[1] as S2RenderPassPlan)
+        .draws
+        .first
+        .vertexResources
+        .blocks['BufferScene']!;
+    final a = scene(r.read(w.write(_plan(shared, 0))).$1!);
+    shared.scene[5] = 99;
+    final plan = _plan(shared, 1);
+    final back = r.read(w.write(plan)).$1!;
+    expect(scene(back)[5], 99);
+    expect(scene(back), isNot(same(a)));
+    expect(_json(back), _json(plan));
+  });
+
+  test('unused objects are dropped on both sides and ids reused', () {
+    final w = S2PlanWriter(), r = S2PlanReader();
+    for (var f = 0; f < 10 * s2PlanKeep; f++) {
+      // A new set of shared objects every frame: none is used again.
+      final (back, _) = r.read(w.write(_plan(_Shared(), f)));
+      expect(back, isNotNull);
+    }
+    expect(w.tableSize, lessThan(40 * s2PlanKeep));
+    expect(r.tableSize, w.tableSize);
+    // Still in step after the drops.
+    final shared = _Shared();
+    for (var f = 0; f < 3; f++) {
+      final plan = _plan(shared, f);
+      expect(_json(r.read(w.write(plan)).$1), _json(plan));
+    }
+  });
+}
