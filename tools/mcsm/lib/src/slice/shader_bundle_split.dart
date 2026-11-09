@@ -95,10 +95,19 @@ const shaderBundleBackends = {
   'vulkan': 5,
 };
 
+/// The `BackendShader` field of a backend's compiled code (patch 0004's
+/// `compiled`: a Metal library the engine loads in place of the source).
+const backendShaderCompiled = 6;
+
 /// [bundle] with only the backends in [keep]: a player on Metal loads the
 /// `metal_desktop` copy and one on Vulkan the `vulkan` copy, so each can
-/// carry its own; what a player can load is unchanged.
-Uint8List keepShaderBundleBackends(Uint8List bundle, Set<String> keep) {
+/// carry its own; what a player can load is unchanged. [metalCompiled]
+/// (entry name → `.metallib`) fills `metal_desktop`'s `compiled` field.
+Uint8List keepShaderBundleBackends(
+  Uint8List bundle,
+  Set<String> keep, {
+  Map<String, Uint8List> metalCompiled = const {},
+}) {
   final r = _Reader(ByteData.sublistView(bundle));
   final b = fb.Builder(initialSize: bundle.length ~/ 2);
   final drop = {
@@ -111,6 +120,7 @@ Uint8List keepShaderBundleBackends(Uint8List bundle, Set<String> keep) {
     r.root,
     'ShaderBundle',
     (table, field) => table == 'Shader' && drop.contains(field),
+    metalCompiled: metalCompiled,
   );
   b.finish(root, 'IPSB');
   return b.buffer;
@@ -151,8 +161,10 @@ int _copy(
   fb.Builder b,
   int t,
   String table,
-  bool Function(String table, int field) skip,
-) {
+  bool Function(String table, int field) skip, {
+  Map<String, Uint8List> metalCompiled = const {},
+  Uint8List? compiled,
+}) {
   final fields = _schema[table]!;
   // A field this schema lacks would be dropped silently: impellerc's schema
   // grew, and [_schema] must follow it.
@@ -161,21 +173,24 @@ int _copy(
       '$table has ${r.fieldCount(t)} fields; the copier knows ${fields.length}',
     );
   }
+  // A shader's Metal library goes to its metal_desktop table.
+  Uint8List? metalLib;
+  if (table == 'Shader' && metalCompiled.isNotEmpty) {
+    final at = r.field(t, 0);
+    if (at != null) metalLib = metalCompiled[_string(r, r.deref(at))];
+  }
   // Children are written before the table that points at them.
   final offs = <int, int>{};
+  if (compiled != null) {
+    offs[backendShaderCompiled] = b.writeListUint8(compiled);
+  }
   for (var i = 0; i < fields.length; i++) {
     final at = r.field(t, i);
-    if (at == null || skip(table, i)) continue;
+    if (at == null || skip(table, i) || offs.containsKey(i)) continue;
     final (kind, child) = fields[i];
     switch (kind) {
       case _F.str:
-        final s = r.deref(at);
-        final n = r.u32(s);
-        offs[i] = b.writeString(
-          String.fromCharCodes(
-            r.d.buffer.asUint8List(r.d.offsetInBytes + s + 4, n),
-          ),
-        );
+        offs[i] = b.writeString(_string(r, r.deref(at)));
       case _F.bytes:
         final v = r.deref(at);
         offs[i] = b.writeListUint8(
@@ -189,12 +204,28 @@ int _copy(
           for (var k = 0; k < r.u32(v); k++) r.u32(v + 4 + 4 * k),
         ]);
       case _F.table:
-        offs[i] = _copy(r, b, r.deref(at), child!, skip);
+        offs[i] = _copy(
+          r,
+          b,
+          r.deref(at),
+          child!,
+          skip,
+          compiled: i == shaderBundleBackends['metal_desktop']
+              ? metalLib
+              : null,
+        );
       case _F.tables:
         final v = r.deref(at);
         final items = [
           for (var k = 0; k < r.u32(v); k++)
-            _copy(r, b, r.deref(v + 4 + 4 * k), child!, skip),
+            _copy(
+              r,
+              b,
+              r.deref(v + 4 + 4 * k),
+              child!,
+              skip,
+              metalCompiled: metalCompiled,
+            ),
         ];
         offs[i] = b.writeList(items);
       case _F.u8 || _F.u32 || _F.u64 || _F.boolean:
@@ -204,6 +235,7 @@ int _copy(
   b.startTable(fields.length);
   for (var i = 0; i < fields.length; i++) {
     final at = r.field(t, i);
+    if (offs.containsKey(i) && at == null) b.addOffset(i, offs[i]);
     if (at == null || skip(table, i)) continue;
     switch (fields[i].$1) {
       case _F.u8:
@@ -220,6 +252,10 @@ int _copy(
   }
   return b.endTable();
 }
+
+String _string(_Reader r, int s) => String.fromCharCodes(
+  r.d.buffer.asUint8List(r.d.offsetInBytes + s + 4, r.u32(s)),
+);
 
 /// [bundle] as nested lists (per table its fields by index), for checks.
 Object? decodeShaderBundle(Uint8List bundle) {

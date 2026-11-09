@@ -111,6 +111,44 @@ void main() {
     expect(vk[13], 3);
   });
 
+  test("a Metal library fills only metal_desktop's compiled field and "
+      'round-trips', () {
+    final x = _bundle();
+    final lib = Uint8List.fromList([0x4d, 0x54, 0x4c, 0x42, 1, 2, 3]);
+    final mtl = keepShaderBundleBackends(
+      x,
+      {'metal_desktop'},
+      metalCompiled: {'g0123': lib},
+    );
+    final shader = ((decodeShaderBundle(mtl) as List)[0] as List)[0] as List;
+    final backend = shader[shaderBundleBackends['metal_desktop']!] as List;
+    expect(backend[backendShaderCompiled], lib);
+    final orig = ((decodeShaderBundle(x) as List)[0] as List)[0] as List;
+    final want = [...(orig[2] as List)]..[backendShaderCompiled] = lib;
+    expect(jsonEncode(backend), jsonEncode(want));
+    // Copied again, the library stays; a shader without one gets none.
+    expect(
+      jsonEncode(
+        decodeShaderBundle(keepShaderBundleBackends(mtl, {'metal_desktop'})),
+      ),
+      jsonEncode(decodeShaderBundle(mtl)),
+    );
+    final vk = keepShaderBundleBackends(
+      x,
+      {'vulkan'},
+      metalCompiled: {'g0123': lib},
+    );
+    final vs = ((decodeShaderBundle(vk) as List)[0] as List)[0] as List;
+    expect((vs[5] as List)[backendShaderCompiled], isNull);
+    final other = keepShaderBundleBackends(
+      x,
+      {'metal_desktop'},
+      metalCompiled: {'other': lib},
+    );
+    final os = ((decodeShaderBundle(other) as List)[0] as List)[0] as List;
+    expect((os[2] as List)[backendShaderCompiled], isNull);
+  });
+
   test('a field the schema lacks is refused, not dropped', () {
     expect(
       () => keepShaderBundleBackends(_bundle(extraField: true), {'vulkan'}),

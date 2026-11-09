@@ -7,7 +7,7 @@ import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:telltale/telltale.dart';
 
-import '../slice/metal_check.dart';
+import '../slice/metal_compile.dart';
 import '../slice/shader_bundle.dart';
 import '../slice/slice_shaders.dart';
 import 'info_command.dart';
@@ -239,7 +239,11 @@ class _Compile extends Command<int> {
       for (final MapEntry(key: e, value: msl) in metalSources(
         f.readAsBytesSync(),
       ).entries) {
-        final err = await metal.check(msl, '${tmp.path}/m$k.metal');
+        final err = await metal.check(
+          msl,
+          '${tmp.path}/m$k.metal',
+          metalCompileFlags(s2EntryOptions),
+        );
         final rec = results[e.substring(1)]!;
         if (err != null) {
           rec['state'] = 'failed';

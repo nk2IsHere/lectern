@@ -75,9 +75,44 @@ void main() {
         expect(seen, {'X/a.frag': false, 'X/b.frag': true, 'X/c.comp': false});
         // The sources moved under their shard, where a renderer finds them.
         expect(File('$tree/0/a.frag').existsSync(), isTrue);
+        // Vulkan carries no library; on macOS each Metal entry carries its
+        // source and the library compiled from it.
+        for (final shader in (vk[0] as List).cast<List>()) {
+          expect((shader[5] as List)[backendShaderCompiled], isNull);
+        }
         if (Platform.isMacOS) {
           final log = File('${dir.path}/shaders/build.log').readAsStringSync();
           expect(log, isNot(contains('metal X/')));
+          final mtl =
+              decodeShaderBundle(
+                    Uint8List.fromList(
+                      gzip.decode(
+                        File(
+                          '${dir.path}/shaders/bundle/metal/X.0.shaderbundle.gz',
+                        ).readAsBytesSync(),
+                      ),
+                    ),
+                  )
+                  as List;
+          final libs = {
+            for (final shader in (mtl[0] as List).cast<List>())
+              String.fromCharCodes(
+                (shader[0] as List).cast<int>(),
+              ): String.fromCharCodes(
+                (((shader[2] as List)[backendShaderCompiled] as List)
+                        .cast<int>())
+                    .take(4),
+              ),
+          };
+          expect(libs, {
+            'X/a.frag': 'MTLB',
+            'X/b.frag': 'MTLB',
+            'X/c.comp': 'MTLB',
+          });
+          expect(
+            Directory('${dir.path}/shaders/bundle/X.0.metal').existsSync(),
+            isFalse,
+          );
         }
       } finally {
         dir.deleteSync(recursive: true);

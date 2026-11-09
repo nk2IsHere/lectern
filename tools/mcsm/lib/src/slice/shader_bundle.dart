@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
-import 'metal_check.dart';
+import 'metal_compile.dart';
 import 'shader_bundle_split.dart';
 
 /// The backends a slice carries, and the directory each goes to: S2 needs
@@ -108,8 +109,8 @@ class ShaderBundleReport {
 /// A block the compiler drops is made a plain struct there, so the source
 /// declares exactly what the shader binds. A failing shard is retried entry
 /// by entry; entries name their backends ("targets"), so GL is not compiled.
-/// On macOS each entry's MSL is also compiled with Apple's compiler, as the
-/// engine compiles it at run time. What failed goes to `shaders/build.log`.
+/// On macOS each Metal entry also carries its source compiled to a library
+/// (`compiled`, patch 0004). What failed goes to `shaders/build.log`.
 Future<ShaderBundleReport> buildS2ShaderBundle(
   String sliceDir, {
   required String impellerc,
@@ -191,17 +192,28 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
     if (rewrote && await build(ids, full) == null) {
       bytes = File(full).readAsBytesSync();
     }
-    // The engine compiles the MSL at run time; Apple's compiler checks it.
+    // Each entry's MSL compiled ahead, so the engine loads a library and
+    // compiles no source at run time; what Apple's compiler refuses keeps
+    // only its source, and the engine's run-time compile reports it.
+    final libs = <String, Uint8List>{};
     if (metal != null) {
+      final flags = metalCompileFlags(s2EntryOptions);
       for (final MapEntry(key: e, value: msl) in metalSources(bytes).entries) {
-        final err = await metal.check(msl, '${out.path}/$k.metal');
+        final (lib, err) = await metal.compile(
+          msl,
+          '${out.path}/$k.metal',
+          flags,
+        );
+        if (lib != null) libs[e] = lib;
         if (err != null) metalErrors[e] = err;
       }
-      final m = File('${out.path}/$k.metal');
-      if (m.existsSync()) m.deleteSync();
+      final m = Directory('${out.path}/$k.metal');
+      if (m.existsSync()) m.deleteSync(recursive: true);
     }
     for (final MapEntry(key: backend, value: d) in s2BundleBackends.entries) {
-      final one = keepShaderBundleBackends(bytes, {backend});
+      final one = keepShaderBundleBackends(bytes, {
+        backend,
+      }, metalCompiled: backend == 'metal_desktop' ? libs : const {});
       File(
         '${out.path}/$d/$k.shaderbundle.gz',
       ).writeAsBytesSync(gzip.encode(one));
@@ -261,7 +273,7 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
   File('$root/build.log').writeAsStringSync(
     [
       'impellerc $impellerc; ${entries.length} entries, $bundled bundled, '
-          '${failed.length} failed, Metal checked: ${metal != null}',
+          '${failed.length} failed, Metal compiled: ${metal != null}',
       for (final MapEntry(:key, :value) in failed.entries)
         'failed $key: $value',
       for (final MapEntry(:key, :value) in metalErrors.entries)
