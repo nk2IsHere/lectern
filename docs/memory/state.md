@@ -32,6 +32,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 ## Next (in order)
 
 - Ep201 playable in the player, scene by scene: BeaconTown's free walk, then the caves, CaveWonders and on, fixing what a capture of each shows against the exe's frames.
+- S2 scene swaps take far too long in the player (owner, 2026-11-09): profile a swap (`--profile`, `load.*` and the paced GPU builds) and bring it down, after the first graphics artifacts and the BeaconTown and mines bring-up.
 - The translated programs `not_native.txt` lists: the particle effects' sampler sets, FX_PostColor's unchecked feature mixes (radial blur, levels, other tonemaps), HBAO's reconstructed normals.
 - S2g: the caves' fights against the exe's reference `cw3` ([spec](../superpowers/specs/2026-11-04-s2g-ep201-design.md) "Next"); the NavCam lag's trace.
 - After S2 plays: fewer shader variants (features that only change values become uniform branches), all assets editable (Enlighten's data included).

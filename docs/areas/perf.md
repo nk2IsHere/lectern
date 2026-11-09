@@ -67,6 +67,7 @@ Work now goes only to the heavy scenes (crowds and mesh-heavy shots) and to stru
 
 ## Open items
 
+- S2 scene swaps (the treasure room into BeaconTown, BeaconTown into the caves) take far too long in the player; not yet profiled.
 - The heavy scenes listed above; the Lua VM's boxed numbers; the UI's spread-out per-item work; recap loads.
 - Retained or indirect command encoding for static items, if per-draw encode remains the UI's largest cost.
 - The fresh per-scene measurement after the 10-31 visual landings.
