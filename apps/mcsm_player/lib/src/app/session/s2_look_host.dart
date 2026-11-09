@@ -148,6 +148,39 @@ class S2LookHost {
         );
   }
 
+  /// Makes ready what every agent of [scene] could draw, shown or hidden
+  /// (S2FrameBuilder.sceneDraws), when the scene comes on screen (still
+  /// hidden, maybe, behind its opening black-out):
+  /// the switch's hold takes the shaders, meshes and textures the exe reads
+  /// in its blocking scene open, so the scene's later frames (the first
+  /// after a RenderDelay, a cut to new agents) don't stall play while the
+  /// game's clamped dt loses the wall time (formats/s2/exe.md "The recap
+  /// at the wall clock"). Timed as `load.s2warm`.
+  Future<void> warm(String scene) async {
+    final sw = Stopwatch()..start();
+    source
+      ..scene = scene
+      ..step = 0;
+    final List<S2DrawPlan> draws;
+    try {
+      draws = builder.sceneDraws(source);
+    } catch (e, st) {
+      _once('s2 scene warm-up failed: $e\n$st');
+      return;
+    }
+    try {
+      await runner.prepare(draws);
+    } catch (e) {
+      _once('s2 prepare failed: $e');
+    }
+    final ms = sw.elapsedMicroseconds / 1000;
+    onTiming?.call('load.s2warm', ms);
+    _log(
+      's2 warm-up $scene: ${draws.length} draws, '
+      '${ms.toStringAsFixed(1)} ms',
+    );
+  }
+
   /// Waits for the frames on the GPU (a capture steps only after them, so
   /// it never skips one).
   Future<void> settle() async {

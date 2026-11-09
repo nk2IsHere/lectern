@@ -91,6 +91,10 @@ class S2Frame {
   /// BufferCamera at the render size, as the 3D passes bind it.
   final Uint8List camera;
 
+  /// Whether the mesh draws take every agent with meshes, hidden ones and
+  /// hidden meshes too (S2FrameBuilder.sceneDraws); never for a drawn frame.
+  bool everyAgent = false;
+
   S2ShaderIndex get index => builder.index;
   S2RenderPrefs get prefs => builder.prefs;
   S2FrameMemory get memory => builder.memory;
@@ -293,25 +297,10 @@ class S2FrameBuilder {
     // float32 (formats/s2/frame.md "Frame constant buffers").
     final t = ucrt.r32(memory.sceneTime + ucrt.r32(source.step));
     memory.sceneTime = t >= 21600 ? ucrt.r32(t - 21600) : t;
-    final cam = source.camera;
-    if (cam == null) return null;
-    final view = S2CameraView(
-      rotation: cam.rotation,
-      position: cam.position,
-      // The game's field of view is in units of 3/4 degree (π/240 radians;
-      // formats/s2/frame.md "BufferCamera").
-      fovY: cam.fovDegrees * 3.141592653589793 / 240,
-      near: cam.near,
-      far: cam.far,
-      aspect: width / height,
-      width: width,
-      height: height,
-      prevView: memory.prevView,
-    );
-    final (block, viewMatrix) = buildS2BufferCamera(index.members[0]!, view);
-    final context = S2FrameContext(index, width: width, height: height);
-    S2Targets.declare(context, backWidth: backWidth, backHeight: backHeight);
-    final f = S2Frame(this, source, context, view, block.bytes);
+    final made = _frame(source);
+    if (made == null) return null;
+    final (f, viewMatrix) = made;
+    final context = f.context;
     final loadsBefore = assets.loadMs;
     final sw = Stopwatch()..start();
     void group(String name, void Function(S2Frame) add) {
@@ -343,6 +332,50 @@ class S2FrameBuilder {
       ..prevView = viewMatrix
       ..frame += 1;
     return context.plan;
+  }
+
+  /// A frame of [source]'s current camera on a context of its own, with
+  /// the view matrix the next frame keeps; null when no camera shows.
+  (S2Frame, List<double>)? _frame(S2FrameSource source) {
+    final cam = source.camera;
+    if (cam == null) return null;
+    final view = S2CameraView(
+      rotation: cam.rotation,
+      position: cam.position,
+      // The game's field of view is in units of 3/4 degree (π/240 radians;
+      // formats/s2/frame.md "BufferCamera").
+      fovY: cam.fovDegrees * 3.141592653589793 / 240,
+      near: cam.near,
+      far: cam.far,
+      aspect: width / height,
+      width: width,
+      height: height,
+      prevView: memory.prevView,
+    );
+    final (block, viewMatrix) = buildS2BufferCamera(index.members[0]!, view);
+    final context = S2FrameContext(index, width: width, height: height);
+    S2Targets.declare(context, backWidth: backWidth, backHeight: backHeight);
+    return (S2Frame(this, source, context, view, block.bytes), viewMatrix);
+  }
+
+  /// The draws every agent of [source]'s scene could make, shown or hidden
+  /// (s2PotentialDraws over a frame that collects hidden agents and meshes
+  /// too), for the runner to make ready when the scene comes on screen:
+  /// the exe reads a scene's meshes, textures and shaders in its blocking
+  /// scene open, and no frame of the scene's play waits on them after it
+  /// (formats/s2/exe.md "The recap at the wall clock").
+  /// Its agents count as seen, so no later frame lists them again. Empty
+  /// when no camera shows.
+  List<S2DrawPlan> sceneDraws(S2FrameSource source) {
+    final made = _frame(source);
+    if (made == null) return const [];
+    final f = made.$1..everyAgent = true;
+    final names = {
+      for (final d in s2MeshDraws(f)) d.agent.name,
+      for (final d in s2MeshDraws(f, shadow: true)) d.agent.name,
+    };
+    _seen.addAll(names);
+    return s2PotentialDraws(f, names);
   }
 
   /// [s2PotentialDraws] of the agents [f] draws that no frame drew before,

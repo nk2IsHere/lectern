@@ -94,6 +94,11 @@ extension _SessionStep on Session {
       final draw = await sim.draw(drawRequest);
       view.applyDraw(draw);
       _timings(draw.timings);
+      // S2's renderer warms the new scene in the hold too, after this draw
+      // answer, which brings the scene's camera (S2LookHost.warm).
+      if (s2 case final s? when _args.prewarm) {
+        if (hosts.current case final h?) await s.warm(h.sceneFile);
+      }
       _presentDue = true;
       return;
     }

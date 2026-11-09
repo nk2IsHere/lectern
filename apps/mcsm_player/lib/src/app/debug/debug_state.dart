@@ -175,7 +175,7 @@ class FrameSample {
       case 'load.prewarm':
         _put(FrameGroup.pipelines, _lessPipes(v));
         _uiTimed += v;
-      case 'load.host':
+      case 'load.host' || 'load.s2warm':
         _put(FrameGroup.load, v);
         _uiTimed += v;
       case 'paint.sceneUpdate':

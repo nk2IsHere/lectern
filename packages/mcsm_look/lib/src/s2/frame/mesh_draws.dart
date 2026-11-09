@@ -298,7 +298,8 @@ bool s2MeshHidden(S2Frame f, S2SceneAgent a, String stem) =>
 /// Every mesh batch of the frame's visible agents, default batches or
 /// [shadow] batches, in agent then mesh then batch order, before any view
 /// culls them. An agent draws while `Runtime: Visible` holds and a mesh
-/// while its `Mesh <stem> - Visible` is not false.
+/// while its `Mesh <stem> - Visible` is not false; a frame of
+/// [S2Frame.everyAgent] takes them all.
 List<S2MeshDraw> s2MeshDraws(S2Frame f, {bool shadow = false}) =>
     (_draws[f] ??= {})[shadow] ??= _collect(f, shadow);
 
@@ -306,13 +307,14 @@ List<S2MeshDraw> _collect(S2Frame f, bool shadow) {
   final assets = f.builder.assets;
   final out = <S2MeshDraw>[];
   final rigs = _rigs(f);
+  final every = f.everyAgent;
   for (final a in f.source.agents) {
-    if (!a.visible || a.meshes.isEmpty) continue;
+    if ((!a.visible && !every) || a.meshes.isEmpty) continue;
     final keys = _agentKeys(f, a);
     final rig = rigs(keys.rig);
     final byStem = keys._batches[shadow ? 1 : 0];
     for (final stem in a.meshes) {
-      if (keys.hidden(stem)) continue;
+      if (keys.hidden(stem) && !every) continue;
       final mb = byStem.containsKey(stem)
           ? byStem[stem]
           : byStem[stem] = _meshBatches(assets, a, keys, stem, shadow);
