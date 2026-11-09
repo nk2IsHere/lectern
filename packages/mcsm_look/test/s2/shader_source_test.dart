@@ -1,0 +1,32 @@
+import 'package:mcsm_look/mcsm_look.dart';
+import 'package:test/test.dart';
+
+void main() {
+  // A cascade caster's vertex stage as the slicer writes it (mcsm_convert's
+  // GlslTranslator.clampDepth): the runner draws its depth-only draws with
+  // the slice's depth-clamp pixel shader. [formats/s2/lighting.md "The key
+  // light's cascades"]
+  const clamped = '''#version 460 core
+layout(location = 0) in vec4 vsi0; // POSITION0(r0)
+invariant gl_Position;
+layout(location = 15) noperspective out float mcsmDepth;
+void main() {
+  gl_Position = vec4(0.0);
+  mcsmDepth = gl_Position.z / gl_Position.w;
+  gl_Position.z = clamp(gl_Position.z, 0.0, gl_Position.w);
+}
+''';
+
+  test('a depth-clamped vertex stage is marked for the per-pixel clamp', () {
+    final s = S2Shader(s2ShaderRecordFromSource(clamped, 'vertex'), null);
+    expect(s.depthClamp, isTrue);
+  });
+
+  test('other vertex stages are not', () {
+    final plain = clamped
+        .replaceAll(RegExp(r'.*mcsmDepth.*\n'), '')
+        .replaceAll(RegExp(r'.*clamp\(gl_Position.*\n'), '');
+    final s = S2Shader(s2ShaderRecordFromSource(plain, 'vertex'), null);
+    expect(s.depthClamp, isFalse);
+  });
+}

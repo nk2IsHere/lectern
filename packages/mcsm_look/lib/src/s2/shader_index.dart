@@ -151,6 +151,11 @@ class S2Shader {
   final List<(int, bool)> samplers;
   final List<S2Attribute> attributes;
 
+  /// A vertex stage that clamps depth per vertex and leaves the per-pixel
+  /// clamp to the slice's depth-clamp pixel shader (Direct3D's depth clamp,
+  /// the key light's cascades).
+  bool get depthClamp => json['depthClamp'] == true;
+
   /// Storage resources by name → `buffer` or the image type (`image2D`,
   /// `image2DArray`, `uimage3D`, `imageBuffer`, …).
   late final Map<String, String> storage = {

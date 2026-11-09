@@ -53,7 +53,8 @@ void main() {
     },
   );
 
-  test('a depth-clamped vertex stage clamps its position depth to [0, w]', () {
+  test('a depth-clamped vertex stage clamps its position depth to [0, w] '
+      'and hands the unclamped depth to the per-pixel clamp', () {
     Asm shader() => Asm(DxStage.vertex)
       ..input('POSITION', 0)
       ..output('SV_Position', 0, sv: 1)
@@ -67,11 +68,28 @@ void main() {
       ..ins(DxOp.mov, [A.o(0), A.v(0)])
       ..ins(DxOp.ret, []);
     const clamp = 'gl_Position.z = clamp(gl_Position.z, 0.0, gl_Position.w);';
+    const varying = 'layout(location = 15) noperspective out float mcsmDepth;';
+    // A whole triangle past the far plane keeps its own depth up to the
+    // clamp, per pixel as Direct3D clamps it, not pulled nearer per vertex.
+    final clamped = translateAndCompile(shader(), clampDepth: true).source;
+    expect(clamped, contains(clamp));
+    expect(clamped, contains(varying));
     expect(
-      translateAndCompile(shader(), clampDepth: true).source,
-      contains(clamp),
+      clamped.indexOf('mcsmDepth = gl_Position.z / gl_Position.w;'),
+      allOf(isNonNegative, lessThan(clamped.indexOf(clamp))),
     );
-    expect(translateAndCompile(shader()).source, isNot(contains(clamp)));
+    final plain = translateAndCompile(shader()).source;
+    expect(plain, isNot(contains(clamp)));
+    expect(plain, isNot(contains('mcsmDepth')));
+    expect(
+      depthClampPixelShader,
+      contains('layout(location = 15) noperspective in float mcsmDepth;'),
+    );
+    expect(
+      depthClampPixelShader,
+      contains('gl_FragDepth = clamp(mcsmDepth, 0.0, 1.0);'),
+    );
+    compileGlsl(depthClampPixelShader, 'frag');
   });
 
   test('pixel inputs keep their interpolation and SV_Position.w is 1/w', () {

@@ -14,6 +14,22 @@ import 'glsl_prelude.dart';
 /// Vulkan's minimum maxUniformBufferRange (areas/s2.md "The look").
 const impellercUniformLimit = 16384;
 
+/// The varying a depth-clamped vertex stage ([GlslTranslator.clampDepth])
+/// writes its unclamped depth to, and its location, past any stage's own
+/// outputs; [depthClampPixelShader] reads it.
+const depthClampVarying = 'mcsmDepth', depthClampLocation = 15;
+
+/// The pixel stage of a depth-clamped vertex stage's depth-only draws:
+/// Direct3D's depth clamp per pixel, the interpolated depth (screen-linear,
+/// as the rasteriser interpolates it) clamped to [0, 1].
+const depthClampPixelShader =
+    '''#version 460 core
+// Direct3D's depth clamp per pixel for depth-only draws: the vertex stage
+// keeps its triangles from being clipped, this clamps each pixel's depth.
+layout(location = $depthClampLocation) noperspective in float $depthClampVarying;
+void main() { gl_FragDepth = clamp($depthClampVarying, 0.0, 1.0); }
+''';
+
 /// A uniform block: a constant buffer as `uvec4 data[rows]`, named by its
 /// parameter.
 class GlslBlock {
@@ -220,10 +236,12 @@ class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
 
   /// A vertex stage whose draws Direct3D rasterises with depth clamp on
   /// (the key light's cascade shadow maps): the engine has no depth clamp,
-  /// so the position's depth is clamped to [0, w] per vertex instead, which
-  /// keeps occluders in front of the near plane in the map (pancaked) where
-  /// they would otherwise be clipped (formats/s2/lighting.md "The key
-  /// light's cascades").
+  /// so the position's depth is clamped to [0, w] per vertex, which keeps
+  /// the triangles from being clipped, and the unclamped depth goes to
+  /// [depthClampVarying] for [depthClampPixelShader] to clamp per pixel. A
+  /// per-vertex clamp alone moves a whole triangle that crosses the far
+  /// plane nearer the light (formats/s2/lighting.md "The key light's
+  /// cascades").
   final bool clampDepth;
 
   int temps = 0;
@@ -566,9 +584,15 @@ class GlslTranslator extends GlslEmitter with GlslAlu, GlslMemory {
         head.writeln('invariant gl_Position;');
         store.writeln('  gl_Position = uintBitsToFloat($outputPrefix$r);');
         if (clampDepth) {
-          store.writeln(
-            '  gl_Position.z = clamp(gl_Position.z, 0.0, gl_Position.w);',
+          head.writeln(
+            'layout(location = $depthClampLocation) noperspective out float '
+            '$depthClampVarying;',
           );
+          store
+            ..writeln('  $depthClampVarying = gl_Position.z / gl_Position.w;')
+            ..writeln(
+              '  gl_Position.z = clamp(gl_Position.z, 0.0, gl_Position.w);',
+            );
         }
       } else if (vertexLike && sv == 2) {
         needs.add('clip distances');

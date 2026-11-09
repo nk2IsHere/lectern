@@ -89,6 +89,30 @@ GlslShader translateAndCompile(
   return g;
 }
 
+/// Compiles [source] (a [stage] of `vert` or `frag`) for Metal and Vulkan
+/// when impellerc is present.
+void compileGlsl(String source, String stage) {
+  final imp = impellerc();
+  if (imp == null) return;
+  final dir = Directory.systemTemp.createTempSync('glsl');
+  try {
+    final f = File('${dir.path}/s.$stage')..writeAsStringSync(source);
+    for (final target in const ['--metal-desktop', '--vulkan']) {
+      final r = Process.runSync(imp, [
+        target,
+        '--input=${f.path}',
+        '--input-type=$stage',
+        '--sl=${f.path}.out',
+        '--spirv=${f.path}.spv',
+        '--metal-version=2.3',
+      ]);
+      expect(r.exitCode, 0, reason: '$target:\n${r.stdout}${r.stderr}');
+    }
+  } finally {
+    dir.deleteSync(recursive: true);
+  }
+}
+
 /// The body lines of [g] without indentation.
 List<String> bodyLines(GlslShader g) {
   final s = g.source;

@@ -25,6 +25,10 @@ const s2ShaderPacks = [
 /// The id of the empty pixel shader a slice carries for depth-only draws.
 const s2NullPixelShader = 'mcsm/null.frag';
 
+/// The id of the pixel shader a slice carries for the depth-only draws of a
+/// depth-clamped vertex stage (GlslTranslator.clampDepth).
+const s2DepthClampPixelShader = 'mcsm/depth_clamp.frag';
+
 const _nullPixel = '''#version 460 core
 // Stands in for Direct3D's absent pixel shader in depth-only draws.
 void main() {}
@@ -331,6 +335,13 @@ ShaderSliceSummary writeS2Shaders({
   // Direct3D draws depth-only passes (shadow maps, pre-Z) without a pixel
   // shader; the engine needs one, so the slice carries an empty one.
   _write(dir, 'shaders/programs/mcsm/null.frag', utf8.encode(_nullPixel));
+  // The key light's cascades draw with depth clamp on, which the engine
+  // lacks: their depth-only draws clamp per pixel here.
+  _write(
+    dir,
+    'shaders/programs/$s2DepthClampPixelShader',
+    utf8.encode(depthClampPixelShader),
+  );
   final glsl = Directory('$dir/shaders/glsl');
   if (glsl.existsSync()) glsl.deleteSync(recursive: true);
   // The frame buffers' layout, which the renderer fills by member name.

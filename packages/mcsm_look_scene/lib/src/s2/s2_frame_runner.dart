@@ -21,6 +21,12 @@ part 's2_runner_resources.dart';
 /// without a pixel shader; tools/mcsm slice_shaders.dart).
 const s2NullPixel = 'mcsm/null.frag';
 
+/// The slice's pixel shader for the depth-only draws of a depth-clamped
+/// vertex stage: Direct3D's depth clamp per pixel, which the engine lacks
+/// (tools/mcsm slice_shaders.dart; formats/s2/lighting.md "The key light's
+/// cascades"). A slice cut before it draws them with [s2NullPixel].
+const s2DepthClampPixel = 'mcsm/depth_clamp.frag';
+
 /// Runs an [S2FramePlan] on the GPU: creates its targets, then each pass in
 /// order with the translated shaders bound as the exe binds its own
 /// (constant buffers by block, textures and samplers apart, texel buffers),
@@ -76,11 +82,11 @@ class S2FrameRunner {
   S2UniformRing? _host;
 
   /// Every shader id [plan] uses.
-  static Set<String> shadersOf(S2FramePlan plan) => {
+  Set<String> shadersOf(S2FramePlan plan) => {
     for (final p in plan.passes)
       ...switch (p) {
         final S2RenderPassPlan r => [
-          for (final d in r.draws) ...[d.vertex, d.pixel ?? s2NullPixel],
+          for (final d in r.draws) ...[d.vertex, d.pixel ?? _depthOnly(d)],
         ],
         final S2DispatchPlan c => [c.shader],
       },
@@ -316,14 +322,14 @@ class S2FrameRunner {
     bool bundled(String id) => assets.index.shaders[id]?.shard != null;
     await assets.loadShaders({
       for (final d in draws)
-        if (bundled(d.vertex) && bundled(d.pixel ?? s2NullPixel)) ...[
+        if (bundled(d.vertex) && bundled(d.pixel ?? _depthOnly(d))) ...[
           d.vertex,
-          d.pixel ?? s2NullPixel,
+          d.pixel ?? _depthOnly(d),
         ],
     });
     final host = _host ??= S2UniformRing();
     for (final d in draws) {
-      if (!bundled(d.vertex) || !bundled(d.pixel ?? s2NullPixel)) continue;
+      if (!bundled(d.vertex) || !bundled(d.pixel ?? _depthOnly(d))) continue;
       try {
         final vs = assets.shader(d.vertex);
         final fs = d.pixel == null ? null : assets.shader(d.pixel!);
@@ -445,6 +451,14 @@ class S2FrameRunner {
     _srgbAfter(cb, r);
   }
 
+  /// The pixel stage of depth-only draw [d]: the depth-clamp one when its
+  /// vertex stage asks for it and the slice has it, else the empty one.
+  String _depthOnly(S2DrawPlan d) =>
+      (assets.index.shaders[d.vertex]?.depthClamp ?? false) &&
+          assets.index.shaders.containsKey(s2DepthClampPixel)
+      ? s2DepthClampPixel
+      : s2NullPixel;
+
   void _draw(
     gpu.RenderPass pass,
     S2DrawPlan d,
@@ -515,7 +529,7 @@ class S2FrameRunner {
         final sw = Stopwatch()..start();
         final p = gpu.gpuContext.createRenderPipeline(
           vs,
-          fs ?? assets.shader(s2NullPixel),
+          fs ?? assets.shader(_depthOnly(d)),
           vertexLayout: layout,
         );
         _pipelineMs += sw.elapsedMicroseconds / 1000;

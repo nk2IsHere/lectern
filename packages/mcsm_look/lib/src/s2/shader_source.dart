@@ -71,8 +71,14 @@ Map<String, Object?> s2ShaderRecordFromSource(String source, String stage) {
     for (final m in RegExp(r'buffer (Raw\w+) \{').allMatches(source))
       m[1]!: 'buffer',
   };
+  // A depth-clamped vertex stage (mcsm_convert's GlslTranslator.clampDepth)
+  // hands its unclamped depth to the slice's depth-clamp pixel shader.
+  final depthClamp = RegExp(
+    r'noperspective out float mcsmDepth;',
+  ).hasMatch(source);
   return {
     'stage': stage,
+    if (depthClamp) 'depthClamp': true,
     'blocks': blocks,
     'textures': textures,
     'samplers': samplers,
