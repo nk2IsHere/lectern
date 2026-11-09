@@ -4,67 +4,45 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 
+import 's2_build_isolate.dart';
+import 's2_plan_maker.dart';
+
 /// S2's renderer in the player: each applied frame, S2's frame plan built
 /// from the replica (the frame source the checks compare with the oracle)
 /// and run on this GPU; the painter shows the last finished frame's back
-/// buffer, its UI scenes included. The S1 host keeps the scene's particles
-/// and world texts.
+/// buffer, its UI scenes included. The plan is built on the S2 build
+/// isolate ([S2BuildIsolate]) when there is one, else here. The S1 host
+/// keeps the scene's particles and world texts.
 class S2LookHost {
-  S2LookHost._(this.view, this.builder, this.runner, this._log)
-    : source = S2RuntimeFrameSource(
-        view.runtime,
-        cameraView: () => view.shownCamera,
-        // The drawn UI scenes with the draw answers' cameras, and their
-        // texts as the player lays them out (S2's UI views).
-        uiScenes: () => s2UiSceneViews(view.slice, [
-          for (final s in view.active)
-            (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
-        ], (name) => view.cameras[name.toLowerCase()]),
-        cursorOf: () => switch (view.cursorLook) {
-          final look? when !view.cursorHidden => S2Cursor(
-            x: view.cursor.x,
-            y: view.cursor.y,
-            texture: look.texture,
-            size: look.size,
-            offsetX: look.offsetX,
-            offsetY: look.offsetY,
-            color: look.color,
-          ),
-          _ => null,
-        },
-        textOf: (name) => switch (view.findAgent(name)) {
-          final a? => view.resolveText(a),
-          null => null,
-        },
-        lineOf: (name) => switch (view.findAgent(name)) {
-          final a? => view.textLineOf(a),
-          null => null,
-        },
-      );
+  S2LookHost._(this.view, this.runner, this._log, this._maker, this._remote);
 
-  /// The S2 renderer for [slice] when it is an S2 slice with shaders.
-  static S2LookHost? open(
+  /// The S2 renderer for [slice] with its shader [index]: its plans built
+  /// by [remote] when given, else on this isolate.
+  static S2LookHost open(
     GameView view,
-    String slice, {
+    String slice,
+    S2ShaderIndex index, {
     required void Function(String) log,
     S2RenderPrefs prefs = const S2RenderPrefs(),
+    S2BuildIsolate? remote,
   }) {
-    final index = S2ShaderIndex.load(slice);
-    if (index == null) return null;
-    final builder = S2FrameBuilder(index, prefs: prefs);
+    final maker = remote == null
+        ? S2PlanMaker(view, index, prefs: prefs)
+        : null;
     final runner = S2FrameRunner(
-      S2Assets(slice, index, streams: builder.assets.streams),
+      S2Assets(slice, index, streams: maker?.builder.assets.streams),
     )..warn = log;
-    return S2LookHost._(view, builder, runner, log);
+    return S2LookHost._(view, runner, log, maker, remote);
   }
 
   final GameView view;
-  final S2FrameBuilder builder;
   final S2FrameRunner runner;
-  final S2RuntimeFrameSource source;
   final void Function(String) _log;
+  final S2PlanMaker? _maker;
+  final S2BuildIsolate? _remote;
 
-  /// Frames submitted and not yet done on the GPU.
+  /// Frames asked for and not yet done on the GPU (a build isolate's from
+  /// the request on).
   int _inFlight = 0;
   Future<void>? _pending;
 
@@ -96,7 +74,7 @@ class S2LookHost {
   /// Builds and submits this frame's plan ([dt]: the frame's game step).
   /// Every frame is built, as the exe's last-frame inputs (previous view
   /// and world matrices, last frame's shadow maps) assume; only when two
-  /// frames are already on the GPU is this one skipped, since the runner
+  /// frames are already on their way is this one skipped, since the runner
   /// keeps three copies of each frame buffer.
   void frame(double dt) {
     if (_inFlight >= 2) {
@@ -106,24 +84,45 @@ class S2LookHost {
       _skippedFrame = view.frame;
       return;
     }
-    if (_aspect case final a?) builder.fitBackBuffer(a);
-    source
-      ..scene = view.bottomScene
-      ..step = dt + _carried;
+    final step = dt + _carried;
     _carried = 0;
-    final S2FramePlan? plan;
+    if (_remote case final r?) {
+      _built = view.frame;
+      onTiming?.call('s2.forward', r.forwardMs);
+      r.forwardMs = 0;
+      _inFlight++;
+      _pending = r
+          .build(step, _aspect)
+          .then(_run, onError: (Object e) => _once('s2 frame build failed: $e'))
+          .whenComplete(() => _inFlight--);
+      return;
+    }
+    final S2Built built;
     try {
-      plan = builder.build(source);
+      built = _maker!.make(step, _aspect);
     } catch (e, st) {
       _once('s2 frame build failed: $e\n$st');
       return;
     }
-    for (final w in builder.warnings) {
+    _built = view.frame;
+    final run = _run(built);
+    if (run == null) return;
+    _inFlight++;
+    _pending = run.whenComplete(() => _inFlight--);
+  }
+
+  /// Runs [b]'s plan, its potential draws made ready first; null when it
+  /// has none.
+  Future<void>? _run(S2Built b) {
+    for (final w in b.warnings) {
       _once('s2: $w');
     }
     if (onTiming case final t?) {
-      for (final MapEntry(:key, :value) in builder.timings.entries) {
-        t('s2.$key', value);
+      for (final MapEntry(:key, :value) in b.timings.entries) {
+        t(
+          key.startsWith('count.') ? 'count.s2.${key.substring(6)}' : 's2.$key',
+          value,
+        );
       }
       // The last finished frame's command recording and GPU time.
       t('s2.record', runner.lastRecordMs);
@@ -138,22 +137,20 @@ class S2LookHost {
       t('count.s2.draws', runner.lastDraws.toDouble());
       t('count.s2.dispatches', runner.lastDispatches.toDouble());
     }
-    _built = view.frame;
-    if (plan == null) return;
+    final plan = b.plan;
+    if (plan == null) return null;
     // What agents new to the frame could draw is made ready first, so a cut
     // to them later does not stall (this frame takes it instead).
-    if (builder.potentialDraws.isNotEmpty) {
-      runner.prepare(builder.potentialDraws).catchError((Object e) {
+    if (b.potential.isNotEmpty) {
+      runner.prepare(b.potential).catchError((Object e) {
         _once('s2 prepare failed: $e');
       });
     }
-    _inFlight++;
-    _pending = runner
+    return runner
         .run(plan, present: S2Targets.backbuffer)
         .then(
-          (_) => _inFlight--,
+          (_) {},
           onError: (Object e, StackTrace st) {
-            _inFlight--;
             _once('s2 frame failed on the GPU: $e\n$st');
           },
         );
@@ -169,12 +166,12 @@ class S2LookHost {
   /// at the wall clock"). Timed as `load.s2warm`.
   Future<void> warm(String scene) async {
     final sw = Stopwatch()..start();
-    source
-      ..scene = scene
-      ..step = 0;
     final List<S2DrawPlan> draws;
     try {
-      draws = builder.sceneDraws(source);
+      draws = switch (_remote) {
+        final r? => await r.sceneDraws(scene),
+        null => _maker!.sceneDraws(scene),
+      };
     } catch (e, st) {
       _once('s2 scene warm-up failed: $e\n$st');
       return;
@@ -245,4 +242,7 @@ class S2LookHost {
     _image?.dispose();
     _image = null;
   }
+
+  /// Ends the build isolate, if any (the session closes).
+  void close() => _remote?.close();
 }

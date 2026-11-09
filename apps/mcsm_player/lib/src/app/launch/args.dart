@@ -12,7 +12,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--catch=on|off] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off] [--glow-mask=prepass|own] [--retained=on|off] [--gc=paced|vm] [--snapshots=on|off|read|write] [--instancing=on|all|off|<maps,gbuffer,colour>] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--catch=on|off] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--s2-build=isolate|inline] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off] [--glow-mask=prepass|own] [--retained=on|off] [--gc=paced|vm] [--snapshots=on|off|read|write] [--instancing=on|all|off|<maps,gbuffer,colour>] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -47,6 +47,7 @@ class PlayerArgs {
     this.panel = false,
     this.cull = 'on',
     this.sim = 'inline',
+    this.s2Build = 'inline',
     this.preload = true,
     this.snapshotRead = true,
     this.snapshotWrite = true,
@@ -191,6 +192,11 @@ class PlayerArgs {
   /// (its own isolate, real time's default: its tick overlaps the paint) or
   /// `inline` (this isolate, a capture's default and the fallback).
   final String sim;
+
+  /// `--s2-build`: where S2's frame plan is built — `isolate` (the S2
+  /// build isolate, the default with an isolate sim) or `inline` (the UI
+  /// isolate; always with an inline sim, whose texts resolve live).
+  final String s2Build;
 
   /// `--cull`: `on` (default) skips skinned agents wholly outside a pass's
   /// view (AgentBounds); `off` draws them all; `ab` (capture) writes each
@@ -379,6 +385,7 @@ class PlayerArgs {
         'panel',
         'cull',
         'sim',
+        's2-build',
         'preload',
         'snapshots',
         'mixer',
@@ -590,6 +597,15 @@ class PlayerArgs {
           (opts['capture'] == null ? 'isolate' : 'inline')) {
         final v when v == 'inline' || v == 'isolate' => v,
         final v => throw UsageError('--sim wants inline or isolate, got "$v"'),
+      },
+      // With the sim's isolate by default; an inline sim builds inline.
+      s2Build: switch (opts['s2-build'] ??
+          opts['sim'] ??
+          (opts['capture'] == null ? 'isolate' : 'inline')) {
+        final v when v == 'inline' || v == 'isolate' => v,
+        final v => throw UsageError(
+          '--s2-build wants inline or isolate, got "$v"',
+        ),
       },
       background: background,
       audioMuted: opts['audio'] == 'mute',

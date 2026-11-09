@@ -1,0 +1,298 @@
+// S2's frame plan built on an isolate of its own (the S2 build isolate):
+// it keeps a replica of the game in step with the UI's, fed with the same
+// snapshots and draw answers in the same order, builds each frame's plan
+// there and sends it back through the plan codec, so the UI isolate only
+// records it (docs/areas/perf.md "The process model").
+import 'dart:async';
+import 'dart:isolate';
+
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show SliceIndex;
+
+import '../../sim/isolate_sim.dart' show raiseThreadQos;
+import 's2_plan_maker.dart';
+
+/// The UI side of the S2 build isolate.
+class S2BuildIsolate {
+  S2BuildIsolate._(this._isolate, this._send, this._ports, this._post);
+
+  /// Spawns the build isolate over [slice]: its log lines go to [log]; the
+  /// ops its replica owes the sim (touches, log lines) and the pose
+  /// releases it allows go to [post].
+  static Future<S2BuildIsolate> spawn(
+    String slice, {
+    required void Function(String) log,
+    required void Function(InputOp op) post,
+    S2RenderPrefs prefs = const S2RenderPrefs(),
+  }) async {
+    final replies = ReceivePort(), errors = ReceivePort();
+    final isolate = await Isolate.spawn(
+      _main,
+      (replies.sendPort, slice, prefs),
+      onError: errors.sendPort,
+      debugName: 'mcsm s2 build',
+    );
+    final ready = Completer<SendPort>();
+    late final S2BuildIsolate b;
+    errors.listen((e) {
+      final m = e is List ? '${e.first}\n${e.length > 1 ? e[1] : ''}' : '$e';
+      if (!ready.isCompleted) {
+        ready.completeError(StateError('s2 build isolate: $m'));
+        return;
+      }
+      b._fail('s2 build isolate: $m');
+    });
+    replies.listen((m) {
+      switch (m) {
+        case ('ready', final SendPort p):
+          ready.complete(p);
+        case ('log', final String line):
+          log(line);
+        default:
+          b._reply(m);
+      }
+    });
+    final port = await ready.future;
+    return b = S2BuildIsolate._(isolate, port, [replies, errors], post);
+  }
+
+  final Isolate _isolate;
+  final SendPort _send;
+  final List<ReceivePort> _ports;
+  final void Function(InputOp op) _post;
+  final _reader = S2PlanReader();
+  int _ids = 0;
+  final _builds = <int, Completer<S2Built>>{};
+  final _warms = <int, Completer<List<S2DrawPlan>>>{};
+  String? _failed;
+
+  /// The UI replica's pose releases, held until this replica applied the
+  /// frame that allows them: neither replica may read a block the sim has
+  /// back.
+  final _held = <ReleaseOp>[];
+
+  /// The last snapshot frame this isolate's replica applied.
+  int applied = -1;
+
+  /// The UI's time forwarding snapshots and draw answers (ms, the copy a
+  /// SendPort makes), since last taken: profiles.
+  double forwardMs = 0;
+
+  void _fail(String m) {
+    _failed = m;
+    for (final c in _builds.values) {
+      c.completeError(StateError(m));
+    }
+    for (final c in _warms.values) {
+      c.completeError(StateError(m));
+    }
+    _builds.clear();
+    _warms.clear();
+  }
+
+  void _reply(Object? m) {
+    switch (m) {
+      case ('applied', final int frame, final List<InputOp> ops):
+        applied = frame;
+        ops.forEach(_post);
+        while (_held.isNotEmpty && _held.first.frame <= frame) {
+          _post(_held.removeAt(0));
+        }
+      case (
+        'built',
+        final int id,
+        final S2PlanMessage? message,
+        final List<String> warnings,
+        final Map<String, double> timings,
+        final String? error,
+      ):
+        // Read now, in arrival order: each message may name objects the
+        // next ones refer to.
+        final sw = Stopwatch()..start();
+        final read = message == null ? null : _reader.read(message);
+        final c = _builds.remove(id);
+        if (error != null) {
+          c?.completeError(StateError(error));
+          return;
+        }
+        c?.complete(
+          S2Built(
+            read?.$1,
+            potential: read?.$2 ?? const [],
+            warnings: warnings,
+            timings: {
+              ...timings,
+              'decode': sw.elapsedMicroseconds / 1000,
+              'count.planInts': (message?.ints.length ?? 0).toDouble(),
+              // Plans arrive between the UI's frames, so a profile frame
+              // may sum two: this counts them.
+              'count.plans': 1,
+            },
+          ),
+        );
+      case ('warmed', final int id, final S2PlanMessage? m, final String? e):
+        final draws = m == null ? null : _reader.read(m).$2;
+        final c = _warms.remove(id);
+        if (e != null) {
+          c?.completeError(StateError(e));
+        } else {
+          c?.complete(draws ?? const []);
+        }
+    }
+  }
+
+  /// Sends [f] to the build isolate's replica (before the UI's replica
+  /// applies it), without what the builder never reads.
+  void forward(FrameSnapshot f) {
+    final sw = Stopwatch()..start();
+    _send.send(('snap', _slim(f)));
+    forwardMs += sw.elapsedMicroseconds / 1000;
+  }
+
+  /// Sends the draw answers [d] (before the UI's replica applies them).
+  void forwardDraw(DrawFrame d) {
+    final sw = Stopwatch()..start();
+    _send.send(('draw', d));
+    forwardMs += sw.elapsedMicroseconds / 1000;
+  }
+
+  /// Holds the UI replica's [op] until this replica applied its frame.
+  void release(ReleaseOp op) {
+    if (op.frame <= applied) {
+      _post(op);
+    } else {
+      _held.add(op);
+    }
+  }
+
+  /// The plan of the frame forwarded last, with a game step of [step] and
+  /// the back buffer shaped for a window of [aspect] when known.
+  Future<S2Built> build(double step, double? aspect) {
+    if (_failed case final f?) return Future.error(StateError(f));
+    final id = ++_ids;
+    final c = _builds[id] = Completer<S2Built>();
+    _send.send(('build', id, (step, aspect)));
+    return c.future;
+  }
+
+  /// What every agent of [scene] could draw (S2FrameBuilder.sceneDraws).
+  Future<List<S2DrawPlan>> sceneDraws(String scene) {
+    if (_failed case final f?) return Future.error(StateError(f));
+    final id = ++_ids;
+    final c = _warms[id] = Completer<List<S2DrawPlan>>();
+    _send.send(('warm', id, scene));
+    return c.future;
+  }
+
+  void close() {
+    _fail('the s2 build isolate closed');
+    _isolate.kill();
+    for (final p in _ports) {
+      p.close();
+    }
+    // Nothing reads the pose blocks any more.
+    _held.forEach(_post);
+    _held.clear();
+  }
+
+  static Future<void> _main((SendPort, String, S2RenderPrefs) args) async {
+    final (reply, slice, prefs) = args;
+    final ops = <InputOp>[];
+    final view = GameView(SliceIndex(slice))
+      ..onInput = (op) {
+        // This replica's releases are the UI's (S2BuildIsolate.release).
+        if (op is! ReleaseOp) ops.add(op);
+      };
+    final index = S2ShaderIndex.load(slice);
+    if (index == null) throw StateError('no S2 shaders in $slice');
+    final maker = S2PlanMaker(view, index, prefs: prefs);
+    final writer = S2PlanWriter();
+    List<InputOp> takeOps() {
+      final out = [...ops];
+      ops.clear();
+      return out;
+    }
+
+    final port = ReceivePort();
+    reply.send(('ready', port.sendPort));
+    await for (final msg in port) {
+      switch (msg) {
+        case ('snap', final FrameSnapshot f):
+          view.apply(f);
+          reply.send(('applied', f.frame, takeOps()));
+        case ('draw', final DrawFrame d):
+          view.applyDraw(d);
+        case ('build', final int id, (final double step, final double? aspect)):
+          // The UI's frame waits on this: at the UI's QoS, as the sim's.
+          raiseThreadQos();
+          final sw = Stopwatch()..start();
+          try {
+            final b = maker.make(step, aspect);
+            final buildMs = sw.elapsedMicroseconds / 1000;
+            final m = writer.write(b.plan, b.potential);
+            reply.send((
+              'built',
+              id,
+              m,
+              b.warnings,
+              {
+                ...b.timings,
+                'build': buildMs,
+                'encode': sw.elapsedMicroseconds / 1000 - buildMs,
+              },
+              null,
+            ));
+          } catch (e, st) {
+            reply.send((
+              'built',
+              id,
+              null,
+              const <String>[],
+              const <String, double>{},
+              '$e\n$st',
+            ));
+          }
+          if (ops.isNotEmpty) reply.send(('applied', view.frame, takeOps()));
+        case ('warm', final int id, final String scene):
+          try {
+            final draws = maker.sceneDraws(scene);
+            reply.send(('warmed', id, writer.write(null, draws), null));
+          } catch (e, st) {
+            reply.send(('warmed', id, null, '$e\n$st'));
+          }
+          if (ops.isNotEmpty) reply.send(('applied', view.frame, takeOps()));
+      }
+    }
+  }
+}
+
+/// [f] without what the builder's replica never reads: the event log's
+/// tail, the game's phases and the sim's timings.
+FrameSnapshot _slim(FrameSnapshot f) => FrameSnapshot(
+  time: f.time,
+  frame: f.frame,
+  clock: f.clock,
+  props: f.props,
+  states: f.states,
+  stateOrder: f.stateOrder,
+  world: f.world,
+  skeletons: f.skeletons,
+  scenes: f.scenes,
+  liveAgents: f.liveAgents,
+  runtimeEntries: f.runtimeEntries,
+  propertyAgents: f.propertyAgents,
+  visibilityChanged: f.visibilityChanged,
+  preloadRequests: f.preloadRequests,
+  cameraCurrent: f.cameraCurrent,
+  rendered: f.rendered,
+  sliceEnded: f.sliceEnded,
+  focused: f.focused,
+  godMode: f.godMode,
+  renderQuality: f.renderQuality,
+  renderQualityPref: f.renderQualityPref,
+  antiAliasing: f.antiAliasing,
+  textureVersion: f.textureVersion,
+  textures: f.textures,
+  cursorSets: f.cursorSets,
+);

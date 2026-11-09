@@ -10,7 +10,7 @@ import 'package:flutter_scene/scene.dart';
 import 'package:flutter_scene/src/gpu/gpu.dart' as fsgpu;
 import 'package:mcsm_audio_out/mcsm_audio_out.dart';
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_look/mcsm_look.dart' show FinalAntiAliasing;
+import 'package:mcsm_look/mcsm_look.dart' show FinalAntiAliasing, S2ShaderIndex;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
@@ -27,6 +27,7 @@ import '../../sim/sim_host.dart';
 import '../debug/fast_forward.dart';
 import '../debug/profiler.dart' show UiWork;
 import '../launch/args.dart';
+import 's2_build_isolate.dart';
 import 's2_look_host.dart';
 import 'scene_host.dart';
 import 'scene_hosts.dart';
@@ -425,6 +426,24 @@ class Session {
     final view = GameView(SliceIndex(a.slice), log: sim.sharedLog)
       ..onInput = sim.post;
     if (sim case InlineSim(:final host)) view.liveText = host.liveText;
+    // S2's slices draw with S2's own renderer (the exe's passes); its plans
+    // are built on the S2 build isolate, whose replica hears every snapshot
+    // from the first.
+    final s2Index = view.slice.season == 's2'
+        ? S2ShaderIndex.load(a.slice)
+        : null;
+    S2BuildIsolate? s2Build;
+    if (s2Index != null && !sim.inline && a.s2Build == 'isolate') {
+      final b = s2Build = await S2BuildIsolate.spawn(
+        a.slice,
+        log: log,
+        post: sim.post,
+      );
+      view
+        ..onApply = b.forward
+        ..onApplyDraw = b.forwardDraw
+        ..onInput = (op) => op is ReleaseOp ? b.release(op) : sim.post(op);
+    }
     view.apply(await sim.snapshot());
     final s = Session._(sim, view, a, Scene(), log)
       ..pipelined = !sim.inline && a.capture == null
@@ -432,10 +451,9 @@ class Session {
     // A single-scene slice's host is built now, before the first tick, as
     // the scene always was; an episode's hosts follow the game's scenes.
     if (!s.episode) await s.syncHosts();
-    // S2's slices draw with S2's own renderer (the exe's passes).
-    if (view.slice.season == 's2') {
-      s.s2 = S2LookHost.open(view, a.slice, log: log)
-        ?..onTiming = (k, ms) => s.onTiming?.call(k, ms);
+    if (s2Index != null) {
+      s.s2 = S2LookHost.open(view, a.slice, s2Index, log: log, remote: s2Build)
+        ..onTiming = (k, ms) => s.onTiming?.call(k, ms);
     }
     s.debugCamera = switch (a.camera) {
       null => null,
@@ -584,6 +602,7 @@ class Session {
       // A dead sim: nothing to drain.
     }
     await sim.close();
+    s2?.close();
     await output?.dispose();
   }
 

@@ -96,8 +96,15 @@ class GameView {
   int textureOverrideVersion = 0;
   Map<int, TextureOverrides> _textures = const {};
 
+  /// Hear each snapshot and draw answer just before this replica applies
+  /// it, so another replica can be kept in step (the player's S2 build
+  /// isolate).
+  void Function(FrameSnapshot f)? onApply;
+  void Function(DrawFrame d)? onApplyDraw;
+
   /// Brings the replica to [f]'s frame.
   void apply(FrameSnapshot f) {
+    onApply?.call(f);
     for (final (name, json) in f.runtimeEntries) {
       slice.addRuntimeAgent(name, json);
     }
@@ -159,6 +166,7 @@ class GameView {
 
   /// Takes the game's answers for drawing this frame.
   void applyDraw(DrawFrame d) {
+    onApplyDraw?.call(d);
     shownCamera = d.shownCamera;
     shownHidden = d.shownHidden;
     cameras = d.cameras;
