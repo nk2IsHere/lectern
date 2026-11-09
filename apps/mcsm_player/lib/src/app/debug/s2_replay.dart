@@ -28,7 +28,9 @@ Future<void> runS2Replay(
   final ok = await runner.run(plan);
   log(
     's2 replay: ${plan.passes.length} passes, GPU ${ok ? 'done' : 'FAILED'} '
-    'in ${sw.elapsedMilliseconds} ms',
+    'in ${sw.elapsedMilliseconds} ms (record ${_ms(runner.lastRecordMs)}: '
+    'pipelines ${_ms(runner.lastPipelineMs)}, '
+    'loads ${_ms(runner.lastLoadMs)}; GPU ${_ms(runner.lastGpuMs)})',
   );
   final out = Directory('$dir/ours')..createSync(recursive: true);
   for (final name in plan.targets.keys) {
@@ -48,3 +50,5 @@ Future<void> runS2Replay(
   }
   log('s2 replay: targets in ${out.path}');
 }
+
+String _ms(double ms) => '${ms.toStringAsFixed(0)} ms';
