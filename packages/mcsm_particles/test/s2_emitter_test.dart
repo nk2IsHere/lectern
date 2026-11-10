@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'dart:typed_data';
 
 import 'package:mcsm_particles/mcsm_particles.dart';
@@ -47,6 +49,36 @@ void main() {
       for (var c = 0; c < 3; c++) {
         expect(q.position[c].abs(), lessThanOrEqualTo(1.0));
       }
+    }
+  });
+
+  test('a quad starts from its agent\'s world rotation (Particle Agent 3D '
+      'Rotation) [ORACLE2 ep201 Sea Temple Exterior cs_EXIT_1 2.2 s: '
+      'fx_shockwave\'s NORMAL1 is its agent\'s rotation]', () {
+    final e = S2Emitter(
+      _keys({
+        'Emitter - Max Particles': 2,
+        'Emitter - Pre Roll': true,
+        'Emitter - Geometry Type': 2,
+      }),
+      null,
+      null,
+      clockSeed: 4,
+    );
+    final turn = Quaternion.axisAngle(Vector3(1, 0, 0), math.pi / 2);
+    e.update(1 / 30, Matrix4.compose(Vector3(1, 2, 3), turn, Vector3.all(1)));
+    expect(e.spawned, isNotEmpty);
+    for (final q in e.spawned) {
+      final r = q.quaternion;
+      expect(
+        [r.x, r.y, r.z, r.w],
+        [
+          closeTo(turn.x, 1e-6),
+          closeTo(0, 1e-6),
+          closeTo(0, 1e-6),
+          closeTo(turn.w, 1e-6),
+        ],
+      );
     }
   });
 

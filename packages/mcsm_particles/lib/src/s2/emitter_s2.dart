@@ -38,6 +38,10 @@ class S2Emitter {
 
   /// The velocity turbulence new particles take this frame.
   final turbulence = Vector3.zero();
+
+  /// The agent's world rotation this frame: the 3D rotation path's
+  /// particles start from it under Particle Agent 3D Rotation.
+  final _agentRotation = Quaternion.identity();
   double _turbPhase = 1.1, _turbRate = 0, _turbMag = 0;
   final _turbPrev = Vector3.zero(), _turbNext = Vector3.zero();
 
@@ -92,7 +96,11 @@ class S2Emitter {
     // The emitter world: the agent's translation, its rotation when
     // inherited, then Local Position and Rotation.
     final m = Matrix4.identity()..setTranslation(agentWorld.getTranslation());
-    if (k.inheritRotation) m.setRotation(agentWorld.getRotation());
+    final rot = agentWorld.getRotation();
+    if (k.inheritRotation) m.setRotation(rot);
+    _agentRotation
+      ..setFromRotation(rot)
+      ..normalize();
     final local = Matrix4.compose(
       k.localPosition,
       k.localRotation,
@@ -522,6 +530,11 @@ class S2Emitter {
         if (k.rotationRandomDir) rng.unit();
       }
       if (e.length2 != 0) q.quaternion.setEuler(e.y, e.x, e.z);
+      // Particle Agent 3D Rotation: the agent's world rotation, then the
+      // angles' (formats/s2/particles.md "The spawn") [INF the order].
+      if (k.agent3dRotation) {
+        q.quaternion.setFrom(_agentRotation * q.quaternion);
+      }
       q
         ..rotation = k.rotationMin
         ..rotationSpeed = k.rotationSpeedMin;
