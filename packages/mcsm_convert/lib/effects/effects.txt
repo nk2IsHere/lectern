@@ -80,3 +80,24 @@ FX_BrushOutlineBlurPrepare post/brush_apply.glsl BRUSH_BLUR_PREPARE
 FX_BrushOutlineBlur post/brush_apply.glsl
 FX_NewGlowPresent post/new_glow.glsl
 FX_NewDepthOfFieldPrepare post/dof_prepare.glsl
+FX_NewGlowH.97 post/new_glow_blur.glsl GLOW_RADIUS=1
+FX_NewGlowH.98 post/new_glow_blur.glsl GLOW_RADIUS=7
+FX_NewGlowH.99 post/new_glow_blur.glsl GLOW_RADIUS=4
+FX_NewGlowH.100 post/new_glow_blur.glsl GLOW_RADIUS=8
+FX_NewGlowH.101 post/new_glow_blur.glsl GLOW_RADIUS=8
+FX_NewGlowH.102 post/new_glow_blur.glsl GLOW_RADIUS=8
+FX_NewGlowH.103 post/new_glow_blur.glsl GLOW_RADIUS=8
+FX_NewGlowV.105 post/new_glow_blur.glsl GLOW_RADIUS=1,GLOW_VERTICAL
+FX_NewGlowV.106 post/new_glow_blur.glsl GLOW_RADIUS=2,GLOW_VERTICAL
+FX_NewGlowV.107 post/new_glow_blur.glsl GLOW_RADIUS=2,GLOW_VERTICAL
+FX_NewGlowV.108 post/new_glow_blur.glsl GLOW_RADIUS=2,GLOW_VERTICAL
+FX_NewGlowV.114 post/new_glow_blur.glsl GLOW_RADIUS=6,GLOW_VERTICAL
+FX_NewGlowV.115 post/new_glow_blur.glsl GLOW_RADIUS=9,GLOW_VERTICAL
+FX_NewGlowV.116 post/new_glow_blur.glsl GLOW_RADIUS=12,GLOW_VERTICAL
+FX_NewGlowV.117 post/new_glow_blur.glsl GLOW_RADIUS=11,GLOW_VERTICAL
+FX_NewGlowV.118 post/new_glow_blur.glsl GLOW_RADIUS=9,GLOW_VERTICAL
+FX_NewGlowV.119 post/new_glow_blur.glsl GLOW_RADIUS=11,GLOW_VERTICAL
+FX_DepthOfFieldBlurHNear1x post/dof_split.glsl DOF_NEAR
+FX_DepthOfFieldBlurHFar1x post/dof_split.glsl
+FX_DepthOfFieldBlurVNear1x post/dof_split.glsl DOF_NEAR,DOF_VERTICAL
+FX_DepthOfFieldBlurVFar1x post/dof_split.glsl DOF_VERTICAL
