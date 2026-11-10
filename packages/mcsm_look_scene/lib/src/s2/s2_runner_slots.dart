@@ -34,14 +34,60 @@ extension _RunnerSlots on S2FrameRunner {
     final bytes = block != null && block.isEmpty
         ? _frameBlocks[block] ?? block
         : block;
+    return _uniformEntry(host, bytes, want).view;
+  }
+
+  /// [_uniform] of a stage's [i]th block through the entry the stage keeps
+  /// for it ([c]'s, a block of bytes, not a role's): a kept draw's blocks
+  /// bind without a lookup by block.
+  gpu.BufferView _stageUniform(S2UniformRing host, _StageInputs c, int i) {
+    final block = c.blocks[i];
+    if (block == null || block.isEmpty) {
+      // A role's view, found once a run for every stage that binds it.
+      final role = c.roles[i];
+      final want = c.bytes[i];
+      if (role != null && role.run == _runs && role.want == want) {
+        return role.view!;
+      }
+      final view = _uniform(host, block, want);
+      if (role != null) {
+        role
+          ..run = _runs
+          ..want = want
+          ..view = view;
+      }
+      return view;
+    }
+    final e = c.entries[i];
+    if (e != null) {
+      if (e.run == _runs) return e.view;
+      final store = _store;
+      if (store != null && e.epoch == store.epoch) {
+        e.run = _runs;
+        return e.view;
+      }
+    }
+    final made = c.entries[i] = _uniformEntry(host, block, c.bytes[i]);
+    return made.view;
+  }
+
+  /// The entry of [bytes] as a block of [want] bytes, its view written for
+  /// this run.
+  _UniformView _uniformEntry(S2UniformRing host, Uint8List? bytes, int want) {
     final key = bytes ?? _noBlock;
     final had = _uniformViews[key];
     _UniformView? at;
     for (var u = had; u != null; u = u.next) {
       if (u.want != want) continue;
-      if (u.run == _runs) return u.view;
+      if (u.run == _runs) return u;
       at = u;
       break;
+    }
+    final store = _store;
+    // A block placed for good binds its place again (its bytes never
+    // change once made, keepBlocks).
+    if (at != null && store != null && at.epoch == store.epoch) {
+      return at..run = _runs;
     }
     final Uint8List data;
     if (bytes != null && bytes.length >= want) {
@@ -50,18 +96,29 @@ extension _RunnerSlots on S2FrameRunner {
       data = Uint8List(want);
       if (bytes != null) data.setRange(0, bytes.length, bytes);
     }
+    // A block bound in the run before as well is placed for good: one made
+    // for a single frame stays in the ring.
+    if (at != null && store != null && at.run == _runs - 1) {
+      if (store.place(data) case final view?) {
+        return at
+          ..view = view
+          ..run = _runs
+          ..epoch = store.epoch;
+      }
+    }
     final view = host.emplace(data);
     if (at != null) {
       // A block bound in an earlier run: written to this run's ring again,
       // its entry kept (no map insert for the blocks a still frame binds
       // again).
-      at
+      return at
         ..view = view
-        ..run = _runs;
-    } else {
-      _uniformViews[key] = _UniformView(want, view, had)..run = _runs;
+        ..run = _runs
+        ..epoch = -1;
     }
-    return view;
+    final made = _UniformView(want, view, had)..run = _runs;
+    _uniformViews[key] = made;
+    return made;
   }
 
   /// [s] as the engine's sampler, one per distinct state (looked up once per
@@ -92,8 +149,8 @@ class _PassState {
   final vertex = _Bound(), pixel = _Bound();
   bool? depthWrite;
   gpu.CompareFunction? compare;
-  List<double>? _viewport;
-  final _blends = <S2Blend?>[];
+  gpu.Viewport? _viewport;
+  final _blends = <_FixedBlend?>[];
 
   /// The stencil test set last (none: the engine's default, off) and the
   /// reference set last.
@@ -157,33 +214,21 @@ class _PassState {
     _index = null;
   }
 
-  /// Whether [v] differs from the viewport set last (and takes it).
-  bool newViewport(List<double> v) {
-    final had = _viewport;
-    if (had != null && had.length == v.length) {
-      var same = true;
-      for (var i = 0; i < v.length && same; i++) {
-        same = had[i] == v[i];
-      }
-      if (same) return false;
-    }
+  /// Whether [v] differs from the viewport set last (and takes it): one
+  /// object per distinct viewport (_viewportOf).
+  bool newViewport(gpu.Viewport v) {
+    if (identical(_viewport, v)) return false;
     _viewport = v;
     return true;
   }
 
   /// Whether attachment [i]'s blend [b] differs from the one set last (and
-  /// takes it).
-  bool newBlend(int i, S2Blend b) {
+  /// takes it): one object per distinct blend (_fixedBlend).
+  bool newBlend(int i, _FixedBlend b) {
     while (_blends.length <= i) {
       _blends.add(null);
     }
-    final had = _blends[i];
-    if (had != null &&
-        had.enabled == b.enabled &&
-        _sameOps(had.color, b.color) &&
-        _sameOps(had.alpha, b.alpha)) {
-      return false;
-    }
+    if (identical(_blends[i], b)) return false;
     _blends[i] = b;
     return true;
   }
@@ -203,9 +248,6 @@ class _PassState {
     _stencil = s;
     return true;
   }
-
-  static bool _sameOps(List<String> a, List<String> b) =>
-      a.length == b.length && a[0] == b[0] && a[1] == b[1] && a[2] == b[2];
 }
 
 /// What a stage bound last per slot (blocks, textures, samplers in its
@@ -226,6 +268,14 @@ class _Bound {
   }
 }
 
+/// A frame role's view in the run that last bound it (S2FrameRole: its
+/// bytes the same for the whole run), shared by every stage that binds
+/// the role.
+final class _RoleView {
+  int run = -1, want = -1;
+  gpu.BufferView? view;
+}
+
 /// A block's view in a run's uniform ring for [want] bytes, and its views
 /// for other sizes (a block is mostly bound at one size: one lookup, no map
 /// a block a frame).
@@ -233,9 +283,10 @@ final class _UniformView {
   _UniformView(this.want, this.view, this.next);
   final int want;
 
-  /// The block's view in the ring of the run [run] that wrote it.
+  /// The block's view in the ring of the run [run] that wrote it, or in
+  /// the block store ([epoch]: the store's epoch then).
   gpu.BufferView view;
-  int run = -1;
+  int run = -1, epoch = -1;
   final _UniformView? next;
 }
 

@@ -21,24 +21,23 @@ extension _RunnerCompute on S2FrameRunner {
   ]) {
     // The shader's lookups once per shader id (the skinning's hundreds of
     // dispatches a frame share one).
-    final setup = _computeSetups[c.shader] ??= () {
-      final shader = assets.shader(c.shader);
-      final info = assets.index.shaders[c.shader]!;
-      final sw = Stopwatch()..start();
-      final p = _computePipelines[c.shader] ??= gpu.gpuContext
-          .createComputePipeline(shader);
-      _pipelineMs += sw.elapsedMicroseconds / 1000;
-      return _ComputeSetup(shader, info, p, _slotsOf(shader, info));
-    }();
+    final setup = _computeSetups[c.shader] ?? _computeSetupOf(c.shader);
     final shader = setup.shader, info = setup.info, slots = setup.slots;
     final pipeline = setup.pipeline;
-    final res = c.resources;
     // A kept dispatch (the same object frame after frame) keeps its
-    // reads and writes.
-    var access = c.runnerState;
-    if (access is! _Access || !identical(access.runner, this)) {
-      c.runnerState = access = _accessOf(c, info);
+    // inputs in its shader's order and its reads and writes.
+    var state = c.runnerState;
+    if (state is! _DispatchState ||
+        !identical(state.runner, this) ||
+        !identical(state.setup, setup)) {
+      c.runnerState = state = _DispatchState(
+        this,
+        setup,
+        c,
+        _accessOf(c, info),
+      );
     }
+    final access = state.access;
     final pass = into ?? cb.createComputePass();
     if (into == null) {
       _sinceBarrier.clear();
@@ -47,20 +46,24 @@ extension _RunnerCompute on S2FrameRunner {
       _sinceBarrier.clear();
     }
     pass.bindPipeline(pipeline);
-    for (var i = 0; i < info.blocks.length; i++) {
-      final b = info.blocks[i];
+    for (var i = 0; i < state.blocks.length; i++) {
       pass.bindUniform(
-        slots.uniforms[i] ??= _uniformSlot(shader, b.name),
-        _uniform(host, res.blocks[b.name], b.rows * 16),
+        slots.uniforms[i] ??= _uniformSlot(shader, info.blocks[i].name),
+        _uniform(host, state.blocks[i], state.sizes[i]),
       );
     }
-    for (var i = 0; i < info.textures.length; i++) {
+    for (var i = 0; i < state.textures.length; i++) {
       final t = info.textures[i];
-      final ref = res.textures[t.name];
+      final ref = state.textures[i];
       if (setup.texel[i]) {
         final (view, format) = switch (ref) {
+          // A palette bound by role takes this frame's bytes for it.
           final S2BufferTexture b => (
-            _frameInline(c.name, t.name, b.bytes),
+            _frameInline(
+              c.name,
+              t.name,
+              b.bytes.isEmpty ? _frameBlocks[b.bytes] ?? b.bytes : b.bytes,
+            ),
             b.format,
           ),
           final S2BufferTextureRef r => (
@@ -81,17 +84,13 @@ extension _RunnerCompute on S2FrameRunner {
         _texture(ref, t.type),
       );
     }
-    for (var i = 0; i < info.samplers.length; i++) {
-      final (slot, comparison) = info.samplers[i];
-      final s =
-          res.samplers[slot] ??
-          (comparison ? s2DefaultCompareSampler : s2DefaultSampler);
+    for (var i = 0; i < state.samplers.length; i++) {
       pass.bindSeparateSampler(
-        slots.samplers[i] ??= _samplerSlot(shader, slot),
-        _sampler(s),
+        slots.samplers[i] ??= _samplerSlot(shader, info.samplers[i].$1),
+        state.samplers[i],
       );
     }
-    for (final MapEntry(key: name, value: ref) in res.storage.entries) {
+    for (final (name, ref) in state.storage) {
       switch (ref) {
         case final S2ImageRef i:
           pass.bindStorageImage(
@@ -139,6 +138,24 @@ extension _RunnerCompute on S2FrameRunner {
     }
     _sinceBarrier.add(access);
     return pass;
+  }
+
+  /// [shader]'s lookups for its dispatches, made on its first (a closure
+  /// at the call made a context for every dispatch).
+  _ComputeSetup _computeSetupOf(String id) {
+    final shader = assets.shader(id);
+    final info = assets.index.shaders[id]!;
+    final sw = Stopwatch()..start();
+    final p = _computePipelines[id] ??= gpu.gpuContext.createComputePipeline(
+      shader,
+    );
+    _pipelineMs += sw.elapsedMicroseconds / 1000;
+    return _computeSetups[id] = _ComputeSetup(
+      shader,
+      info,
+      p,
+      _slotsOf(shader, info),
+    );
   }
 
   /// What [c] reads and writes on the GPU: targets and frame buffers by
@@ -200,6 +217,38 @@ final class _Access {
     reads.addAll(a.reads);
     writes.addAll(a.writes);
   }
+}
+
+/// What a runner keeps with a dispatch (S2DispatchPlan.runnerState): its
+/// blocks with the bytes each binds, textures and sampler objects in its
+/// shader's order, its storage inputs, found once by name, and its reads
+/// and writes. A plan's resources are not changed once made.
+final class _DispatchState {
+  _DispatchState(this.runner, this.setup, S2DispatchPlan c, this.access)
+    : blocks = [for (final b in setup.info.blocks) c.resources.blocks[b.name]],
+      sizes = [for (final b in setup.info.blocks) b.rows * 16],
+      textures = [
+        for (final t in setup.info.textures) c.resources.textures[t.name],
+      ],
+      samplers = [
+        for (final (slot, comparison) in setup.info.samplers)
+          runner._sampler(
+            c.resources.samplers[slot] ??
+                (comparison ? s2DefaultCompareSampler : s2DefaultSampler),
+          ),
+      ],
+      storage = [
+        for (final MapEntry(:key, :value) in c.resources.storage.entries)
+          (key, value),
+      ];
+  final S2FrameRunner runner;
+  final _ComputeSetup setup;
+  final _Access access;
+  final List<Uint8List?> blocks;
+  final List<int> sizes;
+  final List<S2TextureRef?> textures;
+  final List<gpu.McsmSampler> samplers;
+  final List<(String, S2StorageRef)> storage;
 }
 
 /// A compute shader's lookups for its dispatches: the shader, its

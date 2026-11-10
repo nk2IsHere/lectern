@@ -24,7 +24,8 @@ final class _DrawFixed {
       stencilConfig = d.state.stencil == null
           ? s2NoStencil
           : s2StencilConfig(d.state.stencil!),
-      blends = [for (final b in d.state.blends) _FixedBlend(s2MaskedBlend(b))],
+      blends = [for (final b in d.state.blends) _fixedBlend(s2MaskedBlend(b))],
+      viewport = _viewportOf(d.viewport),
       slotViews = [
         for (final b in setup.slots)
           gpu.BufferView(b, offsetInBytes: 0, lengthInBytes: b.sizeInBytes),
@@ -39,6 +40,10 @@ final class _DrawFixed {
   final gpu.StencilConfig stencilConfig;
   final List<_FixedBlend> blends;
 
+  /// The draw's viewport as the engine sets it: one object per distinct
+  /// viewport, so a pass compares the one it set last by identity.
+  final gpu.Viewport viewport;
+
   /// The mesh's own vertex buffers' views, by slot.
   final List<gpu.BufferView> slotViews;
 
@@ -46,6 +51,23 @@ final class _DrawFixed {
   /// buffer for an indirect draw, whose arguments' first index counts from
   /// the buffer's start, as the exe binds the whole index buffer.
   final gpu.BufferView? indexView;
+
+  /// The views of [g]'s streams in the plan buffers of each of the
+  /// runner's three frames, made once per frame slot while the buffers
+  /// stand (S2FrameRunner._bufferGen): a skinned mesh's streams are bound
+  /// every frame.
+  final _streamViews = List<List<gpu.BufferView>?>.filled(3, null);
+  int _streamGen = -1;
+
+  List<gpu.BufferView> streamViewsFor(S2FrameRunner r, S2MeshGeometry g) {
+    if (_streamGen != r._bufferGen) {
+      _streamViews.fillRange(0, 3, null);
+      _streamGen = r._bufferGen;
+    }
+    return _streamViews[r._frame] ??= [
+      for (final (ref, _, _) in g.streams.values) r._bufferView(ref),
+    ];
+  }
 
   static gpu.BufferView? _indexView(S2Geometry g, S2GpuMesh? mesh) {
     if (g is! S2MeshGeometry || mesh == null) return null;
@@ -59,6 +81,56 @@ final class _DrawFixed {
           );
   }
 }
+
+/// [v] as the engine's viewport, one object per distinct value list: a
+/// frame has a few, looked through in turn (a joined key was a string to
+/// build per draw made).
+gpu.Viewport _viewportOf(List<double> v) {
+  for (final (k, viewport) in _viewports) {
+    if (k.length != v.length) continue;
+    var same = true;
+    for (var i = 0; i < v.length && same; i++) {
+      same = k[i] == v[i];
+    }
+    if (same) return viewport;
+  }
+  final viewport = gpu.Viewport(
+    x: v[0].round(),
+    y: v[1].round(),
+    width: v[2].round(),
+    height: v[3].round(),
+    depthRange: gpu.DepthRange(
+      zNear: v.length > 4 ? v[4] : 0,
+      zFar: v.length > 5 ? v[5] : 1,
+    ),
+  );
+  _viewports.add((List.of(v), viewport));
+  return viewport;
+}
+
+final _viewports = <(List<double>, gpu.Viewport)>[];
+
+/// [b] as the engine sets it, one object per distinct blend (its switch,
+/// factors and operations), so a pass compares the one it set last by
+/// identity; a frame has a few, looked through in turn.
+_FixedBlend _fixedBlend(S2Blend b) {
+  for (final f in _blendsByValue) {
+    final k = f.blend;
+    if (k.enabled == b.enabled &&
+        _sameOps(k.color, b.color) &&
+        _sameOps(k.alpha, b.alpha)) {
+      return f;
+    }
+  }
+  final f = _FixedBlend(b);
+  _blendsByValue.add(f);
+  return f;
+}
+
+final _blendsByValue = <_FixedBlend>[];
+
+bool _sameOps(List<String> a, List<String> b) =>
+    a.length == b.length && a[0] == b[0] && a[1] == b[1] && a[2] == b[2];
 
 /// One attachment's blend as the engine sets it.
 final class _FixedBlend {
@@ -116,24 +188,11 @@ extension _RunnerRecord on S2FrameRunner {
     if (stencil != null && d.stencilRef != state.stencilRef) {
       pass.setStencilReference(state.stencilRef = d.stencilRef);
     }
-    if (state.newViewport(d.viewport)) {
-      pass.setViewport(
-        gpu.Viewport(
-          x: d.viewport[0].round(),
-          y: d.viewport[1].round(),
-          width: d.viewport[2].round(),
-          height: d.viewport[3].round(),
-          depthRange: gpu.DepthRange(
-            zNear: d.viewport.length > 4 ? d.viewport[4] : 0,
-            zFar: d.viewport.length > 5 ? d.viewport[5] : 1,
-          ),
-        ),
-      );
-    }
+    if (state.newViewport(fixed.viewport)) pass.setViewport(fixed.viewport);
     final blends = fixed.blends;
     for (var i = 0; i < blends.length; i++) {
       final b = blends[i];
-      if (!state.newBlend(i, b.blend)) continue;
+      if (!state.newBlend(i, b)) continue;
       pass.setColorBlendEnable(b.blend.enabled, colorAttachmentIndex: i);
       if (b.equation case final e?) {
         pass.setColorBlendEquation(e, colorAttachmentIndex: i);
@@ -153,10 +212,11 @@ extension _RunnerRecord on S2FrameRunner {
         }
       }
       var k = views.length;
-      for (final (ref, _, _) in g.streams.values) {
-        final view = _bufferView(ref);
-        if (state.newVertex(k, view)) pass.bindVertexBuffer(view, slot: k);
-        k++;
+      if (g.streams.isNotEmpty) {
+        for (final view in fixed.streamViewsFor(this, g)) {
+          if (state.newVertex(k, view)) pass.bindVertexBuffer(view, slot: k);
+          k++;
+        }
       }
       final ib = fixed.indexView!;
       if (state.newIndex(ib)) pass.bindIndexBuffer(ib, gpu.IndexType.int16);

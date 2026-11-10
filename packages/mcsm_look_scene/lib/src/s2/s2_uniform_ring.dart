@@ -84,3 +84,83 @@ class S2UniformRing {
     }
   }
 }
+
+/// Constant blocks that stay the same from frame to frame, written once
+/// into host-visible arenas that later frames bind again: a still shot's
+/// thousands of material, instance and batch blocks were copied into each
+/// frame's ring anew. A placement appends to the newest arena, so what a
+/// frame on the GPU reads is never written again; [flush] writes each
+/// arena's new bytes once a frame. Past [_limit] bytes placed the arenas
+/// start over ([epoch] moves on, and a view of an older epoch is placed
+/// again on its next use): blocks no frame binds any more are dropped
+/// with them.
+class S2BlockStore {
+  static const _arenaBytes = 4 << 20;
+  static const _limit = 48 << 20;
+
+  /// Bumped whenever the arenas start over: views placed before are not
+  /// bound again.
+  int epoch = 0;
+
+  final _arenas = <gpu.DeviceBuffer>[];
+
+  /// Each arena's bytes on the CPU, until it is full and written.
+  final _staging = <Uint8List?>[];
+
+  /// Each arena's bytes placed and not yet written.
+  final _from = <int>[], _to = <int>[];
+  int _offset = 0, _placed = 0;
+  late final int _align = gpu.gpuContext.minimumUniformByteAlignment;
+
+  /// [bytes] placed for good (until the arenas start over); null when it
+  /// is larger than an arena.
+  gpu.BufferView? place(Uint8List bytes) {
+    final n = bytes.length;
+    if (n > _arenaBytes) return null;
+    if (_placed + n > _limit) {
+      _arenas.clear();
+      _staging.clear();
+      _from.clear();
+      _to.clear();
+      _placed = 0;
+      epoch++;
+    }
+    var at = (_offset + _align - 1) ~/ _align * _align;
+    if (_arenas.isEmpty || at + n > _arenaBytes) {
+      _arenas.add(
+        gpu.gpuContext.createDeviceBuffer(
+          gpu.StorageMode.hostVisible,
+          _arenaBytes,
+        ),
+      );
+      _staging.add(Uint8List(_arenaBytes));
+      _from.add(0);
+      _to.add(0);
+      at = 0;
+    }
+    final k = _arenas.length - 1;
+    _staging[k]!.setRange(at, at + n, bytes);
+    if (_to[k] <= _from[k]) _from[k] = at;
+    _to[k] = at + n;
+    _offset = at + n;
+    _placed += n;
+    return gpu.BufferView(_arenas[k], offsetInBytes: at, lengthInBytes: n);
+  }
+
+  /// Writes the bytes placed since the last flush: before the frame that
+  /// binds them is submitted.
+  void flush() {
+    for (var k = 0; k < _arenas.length; k++) {
+      final from = _from[k], to = _to[k];
+      if (to <= from) continue;
+      final ok = _arenas[k].overwrite(
+        ByteData.sublistView(_staging[k]!, from, to),
+        destinationOffsetInBytes: from,
+      );
+      if (!ok) throw StateError('S2 block store write of ${to - from} bytes');
+      _from[k] = _to[k] = 0;
+      // A full arena takes no more: its CPU copy goes.
+      if (k < _arenas.length - 1) _staging[k] = null;
+    }
+  }
+}

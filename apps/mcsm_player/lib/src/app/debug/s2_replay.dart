@@ -23,7 +23,10 @@ Future<void> runS2Replay(
         as Map<String, Object?>,
     (name) => File('$dir/blob/$name').readAsBytesSync(),
   );
-  final runner = S2FrameRunner(S2Assets(slice, index))..warn = log;
+  // The plan's blocks are its own, read from its files: never changed.
+  final runner = S2FrameRunner(S2Assets(slice, index))
+    ..warn = log
+    ..keepBlocks = true;
   final sw = Stopwatch()..start();
   final ok = await runner.run(plan);
   log(
@@ -32,6 +35,33 @@ Future<void> runS2Replay(
     'pipelines ${_ms(runner.lastPipelineMs)}, '
     'loads ${_ms(runner.lastLoadMs)}; GPU ${_ms(runner.lastGpuMs)})',
   );
+  // MCSM_S2_REPLAY_BENCH=<n>: the plan recorded n times more, each after
+  // the last is done on the GPU, and the record's CPU time printed (a
+  // still frame's: every draw recorded before).
+  final bench = int.tryParse(
+    Platform.environment['MCSM_S2_REPLAY_BENCH'] ?? '',
+  );
+  if (bench != null && bench > 0) {
+    final record = <double>[], render = <double>[], compute = <double>[];
+    for (var i = 0; i < bench; i++) {
+      await runner.run(plan);
+      record.add(runner.lastRecordMs);
+      render.add(runner.lastRenderMs);
+      compute.add(runner.lastComputeMs);
+    }
+    String p(List<double> v, double q) {
+      final s = [...v]..sort();
+      return s[(s.length * q).floor().clamp(0, s.length - 1)].toStringAsFixed(
+        2,
+      );
+    }
+
+    log(
+      's2 replay bench: $bench runs, record p10 ${p(record, .1)} p50 '
+      '${p(record, .5)} p90 ${p(record, .9)} ms (render p50 '
+      '${p(render, .5)}, compute p50 ${p(compute, .5)})',
+    );
+  }
   final out = Directory('$dir/ours')..createSync(recursive: true);
   for (final name in plan.targets.keys) {
     final spec = plan.targets[name]!;

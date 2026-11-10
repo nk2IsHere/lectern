@@ -31,9 +31,14 @@ class S2LookHost {
     final maker = remote == null
         ? (S2PlanMaker(view, index, prefs: prefs)..builder.assets.warmRigs())
         : null;
-    final runner = S2FrameRunner(
-      S2Assets(slice, index, streams: maker?.builder.assets.streams),
-    )..warn = log;
+    final runner =
+        S2FrameRunner(
+            S2Assets(slice, index, streams: maker?.builder.assets.streams),
+          )
+          ..warn = log
+          // The build isolate's plans come through the codec: their blocks
+          // are never changed once read.
+          ..keepBlocks = remote != null;
     return S2LookHost._(view, runner, log, maker, remote);
   }
 

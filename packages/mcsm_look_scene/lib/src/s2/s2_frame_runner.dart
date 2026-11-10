@@ -100,6 +100,23 @@ class S2FrameRunner {
 
   /// The frame being recorded's role blocks (S2FramePlan.frameBlocks).
   Map<Uint8List, Uint8List> _frameBlocks = const {};
+
+  /// Each frame role's view in the run that last bound it, by its block.
+  final _roleViews = HashMap<Uint8List, _RoleView>.identity();
+
+  /// Whether the plans' byte blocks never change once made (plans read
+  /// through the plan codec, whose blocks are its own copies): a block
+  /// bound in two runs in a row is then written once into the block store
+  /// and bound from there after (s2_runner_slots.dart _uniform). A plan the
+  /// builder hands over directly may change a block in place between
+  /// frames, so its blocks are written to the ring each frame.
+  bool get keepBlocks => _store != null;
+  set keepBlocks(bool on) {
+    if (on == keepBlocks) return;
+    _store = on ? S2BlockStore() : null;
+  }
+
+  S2BlockStore? _store;
   gpu.DeviceBuffer? _srgbStaging;
   S2UniformRing? _host;
 
@@ -171,6 +188,10 @@ class S2FrameRunner {
       );
 
   final _buffers = <String, List<gpu.DeviceBuffer>>{};
+
+  /// Bumped whenever a plan buffer is made again: views of the buffers
+  /// kept with a draw (_DrawFixed.streamViews) hold until then.
+  int _bufferGen = 0;
   final _bufferSizes = <String, int>{};
   var _frame = 0;
 
@@ -182,6 +203,7 @@ class S2FrameRunner {
     _frame = (_frame + 1) % 3;
     for (final MapEntry(key: name, value: spec) in plan.buffers.entries) {
       if (_bufferSizes[name] != spec.size) {
+        _bufferGen++;
         _buffers[name] = [
           for (var i = 0; i < 3; i++)
             gpu.gpuContext.createDeviceBuffer(
@@ -346,6 +368,7 @@ class S2FrameRunner {
     lastPipelineMs = _pipelineMs;
     // The frame's constant blocks, written once.
     host.flush();
+    _store?.flush();
     final submitted = _gpuClock.elapsedMicroseconds;
     cb.submit(
       completionCallback: (ok) {
@@ -714,7 +737,7 @@ class S2FrameRunner {
     final blocks = c.blocks.length, textures = c.textures.length;
     for (var i = 0; i < blocks; i++) {
       // The declared rows only: the exe's buffers may be longer.
-      final view = _uniform(host, c.blocks[i], c.bytes[i]);
+      final view = _stageUniform(host, c, i);
       if (identical(last[i], view)) continue;
       pass.bindUniform(
         slots.uniforms[i] ??= _uniformSlot(shader, info.blocks[i].name),
@@ -727,26 +750,37 @@ class S2FrameRunner {
       final ref = c.textures[i];
       if (c.texel[i]) {
         final (view, format) = switch (ref) {
-          final S2BufferTexture b => (_inline(b.bytes), b.format),
+          final S2BufferTexture b => (
+            _inline(
+              b.bytes.isEmpty ? _frameBlocks[b.bytes] ?? b.bytes : b.bytes,
+            ),
+            b.format,
+          ),
           final S2BufferTextureRef r => (
             _bufferView(r.ref),
             r.ref.format ?? 'R32G32B32A32_FLOAT',
           ),
           _ => (_inline(_zeroTexel), 'R32G32B32A32_FLOAT'),
         };
-        final key = (
-          view.buffer,
-          view.offsetInBytes,
-          view.lengthInBytes,
-          format,
-        );
-        if (last[blocks + i] == key) continue;
+        final had = last[blocks + i];
+        if (had is _TexelBound &&
+            identical(had.buffer, view.buffer) &&
+            had.offset == view.offsetInBytes &&
+            had.length == view.lengthInBytes &&
+            had.format == format) {
+          continue;
+        }
         pass.bindTexelBuffer(
           slots.textures[i] ??= _texelSlot(shader, t.name),
           view,
           _formatOf(format),
         );
-        last[blocks + i] = key;
+        last[blocks + i] = _TexelBound(
+          view.buffer,
+          view.offsetInBytes,
+          view.lengthInBytes,
+          format,
+        );
         continue;
       }
       final texture = fresh
@@ -863,9 +897,28 @@ final class _StageInputs {
   int gen = -1;
   final List<Uint8List?> blocks;
   final List<int> bytes;
+
+  /// Each block's entry among the runner's views (s2_runner_slots.dart
+  /// _stageUniform), for blocks of bytes; and its role's view, for frame
+  /// roles.
+  late final entries = List<_UniformView?>.filled(blocks.length, null);
+  late final roles = [
+    for (final b in blocks)
+      b != null && S2FrameRole.of(b) != null
+          ? runner._roleViews[b] ??= _RoleView()
+          : null,
+  ];
   final List<S2TextureRef?> textures;
   final List<bool> texel;
   final List<gpu.McsmSampler> samplers;
+}
+
+/// A texel buffer a pass bound to a slot: its view and format.
+final class _TexelBound {
+  _TexelBound(this.buffer, this.offset, this.length, this.format);
+  final gpu.DeviceBuffer buffer;
+  final int offset, length;
+  final String format;
 }
 
 /// The texel buffer an input the plan leaves out reads (zeros).
