@@ -131,8 +131,9 @@ extension GameSessionFrame on GameSession {
     _step('saveLoad');
     _processResetGame();
     // S2's PathMovers are a list of their own, updated before the script
-    // step, so the triggers, chores and Lua of the frame see where the path
-    // put its walker (formats/s2/bindings.md, "Pathing and movers").
+    // step; the place each gives reaches its walker at the Movers below, so
+    // the triggers see it in this frame (formats/s2/bindings.md, "Pathing
+    // and movers").
     if (runtime.engine.minecraft2) _updatePathMovers();
     _step('scripts');
     scriptManagerStep();
@@ -161,6 +162,14 @@ extension GameSessionFrame on GameSession {
     // the nodes hold this frame's chore placement for everything after
     // (triggers, dialogs, WalkAnimators, EnginePostUpdate's cut detector).
     _step('movers');
+    // S2's PathMovers' places reach their agents' nodes here, so the script
+    // step, the chores and the NavCams of the frame read where the walker
+    // stood after the last frame [ORACLE2 BeaconTown free walk].
+    if (runtime.engine.minecraft2) {
+      for (final pm in [...pathMovers.values]) {
+        pm.place();
+      }
+    }
     runtime.updateMovers(dt: dt);
     // The skeleton poses (and the look-ats in them) as the exe's lazy
     // SkeletonInstance update mixes them at their first use in the frame,

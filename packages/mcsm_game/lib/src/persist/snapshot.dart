@@ -52,7 +52,7 @@ const realTimeLogLines = {'hitch', 'held', 'host', 'warning'};
 }
 
 /// The format version of a snapshot body.
-const gameSnapshotVersion = 9;
+const gameSnapshotVersion = 10;
 
 /// How many of the event log's last lines a snapshot keeps (a restored
 /// session's log starts with them, so a dump's log tail compares).
@@ -702,7 +702,13 @@ void _registerGame(SnapRegistry reg) {
           ..f64(o.dist)
           ..f64(o.max)
           ..f64(o.scale)
-          ..f64(o.speed);
+          ..f64(o.speed)
+          ..boolean(o.pending != null);
+        if (o.pending case (final p, final q)?) {
+          w
+            ..ref(p)
+            ..ref(q);
+        }
       },
       read: (r, o) {
         o
@@ -711,7 +717,8 @@ void _registerGame(SnapRegistry reg) {
           ..dist = r.f64()
           ..max = r.f64()
           ..scale = r.f64()
-          ..speed = r.f64();
+          ..speed = r.f64()
+          ..pending = r.boolean() ? (r.ref<Vec>(), r.ref<Quat>()) : null;
       },
     )
     ..codec<WalkPath>(

@@ -2,7 +2,9 @@
 // and plays a looping path controller; Update (a Periodic, frame step 19)
 // advances along it at the walk clip's speed and places and faces the agent;
 // arrival kills the controller, releasing its waiters (see
-// formats/telltale/engine-api/walking.md, "Pathing").
+// formats/telltale/engine-api/walking.md, "Pathing"). S2's PathMover writes
+// that place into its own transform value, which reaches the agent's node
+// at Mover::UpdateAll (formats/s2/bindings.md, "Pathing and movers").
 import 'dart:math' as math;
 
 import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
@@ -34,6 +36,17 @@ class PathMover {
   double speed = 5;
 
   bool get isPathing => controller?.playing ?? false;
+
+  /// S2: the place and facing the path last gave, not yet on the node.
+  (Vec, Quat)? pending;
+
+  /// S2's Mover::UpdateAll step: the pending place onto the agent's node.
+  void place() {
+    final p = pending;
+    if (p == null) return;
+    pending = null;
+    if (agent.alive) setWorld(agent, p.$1, p.$2);
+  }
 
   double _num(String key, double fallback) {
     final v = s.propsOf(agent).get(symbolOfLua(key))?.value;
@@ -115,7 +128,11 @@ class PathMover {
       final damp = _num('Turn Dampen', 12.5);
       rot = slerp(rot, target, math.min(dt * damp, 1));
     }
-    setWorld(agent, at, rot);
+    if (s.runtime.engine.minecraft2) {
+      pending = (at, rot);
+    } else {
+      setWorld(agent, at, rot);
+    }
   }
 }
 

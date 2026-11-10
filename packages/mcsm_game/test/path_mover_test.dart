@@ -127,4 +127,33 @@ void main() {
       expect(f.out, ['1000 1100', '90', 'nil']);
     },
   );
+
+  // S2's PathMover updates before the script step but writes its place into
+  // a value of its own, which reaches the node at the Movers: the frame's
+  // Lua reads where the walker stood after the last frame, the post-update
+  // the new place (formats/s2/bindings.md, "Pathing and movers") [ORACLE2
+  // ep201 Beacon Town - Freewalk].
+  test(
+    'S2: the script step reads the last frame\'s place, the post-update the new one',
+    () {
+      f.close();
+      f = SessionFixture(
+        season: 's2',
+        prepare: (fx) => fx.json('json/wbox/t.wbox.json', {'root': floor()}),
+      );
+      f.run('''
+      SceneSetWalkBoxes("a", "t.wbox"); AgentSetPos("Hero", Vector(0.2, 0, 0.8))
+      local function x() return math.floor(AgentGetWorldPos("Hero").x * 1000 + 0.5) end
+      PathAgentTo("Hero", Vector(1.8, 0, 0.2))
+      ThreadStart(function() while true do Yield() rec("script", x()) end end)
+      function EnginePostUpdate() rec("post", x()) end
+    ''');
+      f.session.postUpdate = true;
+      f.tick(2);
+      final d = (1 / 30) / 1.7088007490635062;
+      final x1 = ((0.2 + 1.6 * d) * 1000).round();
+      final x2 = ((0.2 + 3.2 * d) * 1000).round();
+      expect(f.out, ['script 200', 'post $x1', 'script $x1', 'post $x2']);
+    },
+  );
 }
