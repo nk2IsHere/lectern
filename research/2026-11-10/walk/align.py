@@ -2,7 +2,7 @@
 [--every=<n>]: places each captured exe frame on the port's run by the
 latest chore start before it that both runs have: the n-th start of a
 chore file in the exe is the n-th start of that file in the port (counted
-from each run's BeaconTown open), and the frame lies the same number of
+from each run's BeaconTown open, or --scene=<name>'s), and the frame lies the same number of
 1/30 s frames after it. Idle and style chores restart at random-free but
 load-dependent times, so only cutscene, dialog and action chores anchor
 (no `idle`, `style`, `blink`, `face_`, `walk` in the name). Prints one line
@@ -14,6 +14,7 @@ args = [a for a in sys.argv[1:] if not a.startswith('--')]
 opts = dict(a[2:].split('=', 1) for a in sys.argv[1:] if a.startswith('--'))
 exe_ev, exe_frames, port_ev = args
 DT = 0.033333335
+SCENE = opts.get('scene', 'beacontown').lower()
 SKIP = ('idle', 'style', 'blink', 'face_', 'walk', 'ui_', 'mood', 'look')
 
 
@@ -27,7 +28,7 @@ def starts(path, key):
     opened = False
     for line in open(path):
         e = json.loads(line)
-        if e.get('type') == 'scene_open' and 'beacontown' in str(e.get('scene', '')).lower():
+        if e.get('type') == 'scene_open' and SCENE in str(e.get('scene', '')).lower():
             opened = True
         if not opened or e.get('type') != 'chore_start':
             continue
