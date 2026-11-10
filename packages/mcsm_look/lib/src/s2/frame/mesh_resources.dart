@@ -35,7 +35,8 @@ S2SamplerState s2TextureSampler(int state, {int anisotropy = 16}) {
 /// with the sampler each takes: the light grid, the moment shadow atlas
 /// (linear, clamped, 16×), the gobo array (none in the oracle's frames: a
 /// white texel, linear, wrapped, 16×), HBAO, the alpha meshes' line depth
-/// (a transparent texel, point) and the light texel buffers the shadow
+/// (a transparent texel, point), the linear depth (point, clamped) and the
+/// light texel buffers the shadow
 /// groups hand over. [ORACLE2 ep201 Treasure Room Intro]
 /// Kept for the frame while the textures the shadow groups hand over stay
 /// the same (they set them as the frame is built).
@@ -131,6 +132,21 @@ Map<String, (S2TextureRef, S2SamplerState?)> _engineTextures(S2Frame f) => {
       magLinear: false,
       mipLinear: false,
       address: ['wrap', 'wrap', 'clamp'],
+      maxLod: s2MaxLod,
+    ),
+  ),
+  // The opaque view depth over the far plane (FX_CreateLinearDepth's R32
+  // target, made before the main pass), which the soft particles and the
+  // meshes that fade against the scene (the heckmouth's god rays) read;
+  // unbound it read zero and faded them out. An R32 target samples
+  // unfiltered. [ORACLE2 tag cwpit] [formats/s2/frame.md "Samplers"]
+  'Sampler_sLinearDepthMap': (
+    const S2TargetTexture(S2Targets.linearDepth),
+    const S2SamplerState(
+      minLinear: false,
+      magLinear: false,
+      mipLinear: false,
+      address: ['clamp', 'clamp', 'clamp'],
       maxLod: s2MaxLod,
     ),
   ),
