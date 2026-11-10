@@ -9,6 +9,8 @@
 /// `--build-from=<t>` builds every frame from t on and prints the builds'
 /// CPU time a frame (`--codec`: with the plan codec's encode and decode),
 /// after `--warm=<s>` seconds of frames built untimed (default 10).
+/// `--census=<file>` (with `--build-from`) writes every shader the built
+/// frames draw or dispatch, a line each: how many frames, then its id.
 ///
 /// ```
 /// dart run tool/s2_route_plan.dart <route.jsonl> --slice=<dir>
@@ -102,6 +104,8 @@ void main(List<String> args) {
   // over a stretch of the route, headless.
   final from = double.tryParse(_opt(args, 'build-from') ?? '');
   final codec = args.contains('--codec');
+  final censusFile = _opt(args, 'census');
+  final census = censusFile == null ? null : <String, int>{};
   // --warm=<s>: frames built untimed before --build-from (default 10 s).
   final warm = double.tryParse(_opt(args, 'warm') ?? '') ?? 10;
   final writer = S2PlanWriter(), reader = S2PlanReader();
@@ -128,6 +132,20 @@ void main(List<String> args) {
         builds++;
         // Draws the builder kept from its last frame (the same objects).
         final now = HashSet<S2DrawPlan>.identity();
+        if (census != null) {
+          final used = <String>{
+            for (final p in plan?.passes ?? const <S2PassPlan>[])
+              ...switch (p) {
+                S2RenderPassPlan(:final draws) => [
+                  for (final d in draws) ...[d.vertex, ?d.pixel],
+                ],
+                S2DispatchPlan(:final shader) => [shader],
+              },
+          };
+          for (final s in used) {
+            census[s] = (census[s] ?? 0) + 1;
+          }
+        }
         for (final p in plan?.passes ?? const <S2PassPlan>[]) {
           if (p is! S2RenderPassPlan) continue;
           for (final d in p.draws) {
@@ -216,6 +234,13 @@ void main(List<String> args) {
     for (final w in builder.warnings) {
       stdout.writeln('warning: $w');
     }
+  }
+  if (censusFile != null) {
+    File(censusFile).writeAsStringSync(
+      (census!.entries.toList()..sort((a, b) => b.value.compareTo(a.value)))
+          .map((e) => '${e.value}\t${e.key}\n')
+          .join(),
+    );
   }
 }
 
