@@ -328,9 +328,13 @@ class PropertyStore {
   /// The flush: the counter advances; each queued set runs its
   /// dirty records' callbacks in insertion order, up to 10 rounds while
   /// re-dirtied; sets queued meanwhile run in this flush. [run] gets the set,
-  /// the key and the callback.
-  void flush(void Function(PropSet set, int key, Object fn) run) {
-    counter++;
+  /// the key and the callback. [count] false continues the flush just run
+  /// (the counter stays), for work the session runs at its end.
+  void flush(
+    void Function(PropSet set, int key, Object fn) run, {
+    bool count = true,
+  }) {
+    if (count) counter++;
     var budget = 150 * (_pending.isEmpty ? 1 : _pending.length);
     while (_pending.isNotEmpty && budget-- > 0) {
       final s = _pending.removeFirst();

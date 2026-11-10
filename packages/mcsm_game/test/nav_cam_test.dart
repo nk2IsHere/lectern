@@ -132,6 +132,29 @@ void _navSlice(SliceFixture fx) {
       ],
     ),
   );
+  // A chore camera cut: the scene agent's "Active Camera" names cam2.
+  fx.chore(
+    'cut.chore',
+    chore(
+      'cut.chore',
+      1,
+      [
+        resource(
+          resName: '7777777777777777',
+          agentResource: true,
+          flags: 0x8,
+          values: [
+            kv('String', 'Active Camera', [
+              sample(0, 'cut.chore:cam2', 1),
+            ], flags: 0x05100000),
+          ],
+        ),
+      ],
+      [
+        ('a.scene', [0]),
+      ],
+    ),
+  );
 }
 
 /// NavCams: frame step 18 drives cameras made from module_nav_cam +
@@ -287,5 +310,31 @@ void main() {
       rec(CameraGetSettled("cam1"))
     ''');
     expect(f.out, ['5 1 2 3 6 false Hero', 'true']);
+  });
+
+  // A pan camera's rig is made and set up by ReticleCameraControl's
+  // camera-change callback; at a chore cut that callback is a key callback
+  // of flush #5, which runs the keys it writes before the NavCams update, so
+  // the new NavCam is posed in the cut's own frame [ORACLE2 Cave Wonders
+  // first chored walk].
+  test('a NavCam made at a chore camera cut updates in the cut\'s frame', () {
+    f.run('''
+      SceneAddOnCameraChangeCallback("a", "OnCam")
+      function OnCam(name)
+        if name ~= "cam2" or cam then return end
+        AgentSetPos("Hero", Vector(0.3, 0, 5))
+        cam = AgentCreate("navA", "t_nav.prop")
+        CameraSetNavChore(cam, "nav_track.chore")
+        CameraSetNavTarget(cam, "Hero")
+        AgentSetProperty(cam, "NavCam - Always Active", true)
+      end
+      CameraPush("cam1")
+      ChorePlay("cut.chore")
+    ''');
+    for (var i = 0; i < 10 && f.out.isEmpty; i++) {
+      f.tick();
+      f.run('if cam then rec(${r('AgentGetWorldPos(cam).x')}) end');
+    }
+    expect(f.out, ['300']);
   });
 }
