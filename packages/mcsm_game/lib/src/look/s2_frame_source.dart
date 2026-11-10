@@ -354,7 +354,14 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
     }
     final rows = _jointRows[agent] ??= {};
     final prefixes = _jointPrefixes[agent] ??= {};
-    for (final (k, joint) in palette.indexed) {
+    // The palette's names as one string object per name: a mesh's and a
+    // rig's palettes name the same joints with strings of their own, and a
+    // map lookup of an equal string that is not the same object compares
+    // its characters.
+    final names = _canonical[palette] ??= [
+      for (final j in palette) _jointNames.putIfAbsent(j, () => j),
+    ];
+    for (final (k, joint) in names.indexed) {
       if (rows[joint] case final r?) {
         out.setRange(k * 12, k * 12 + 12, r);
         continue;
@@ -385,6 +392,11 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
     }
     return out;
   }
+
+  /// One string object per joint name, and each palette's names as those
+  /// ([_skin]).
+  final _jointNames = <String, String>{};
+  final _canonical = Expando<List<String>>('s2 palette joint names');
 
   /// This frame's joint rows by agent and joint ([_skin]), as of
   /// [_skinnedAt] (the runtime's time).

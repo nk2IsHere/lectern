@@ -10,7 +10,8 @@
 /// CPU time a frame (`--codec`: with the plan codec's encode and decode),
 /// after `--warm=<s>` seconds of frames built untimed (default 10).
 /// `--census=<file>` (with `--build-from`) writes every shader the built
-/// frames draw or dispatch, a line each: how many frames, then its id.
+/// frames draw or dispatch, a line each: how many frames, then its id;
+/// `--clock=<file>` each frame's game time, which profile.dart windows by.
 ///
 /// ```
 /// dart run tool/s2_route_plan.dart <route.jsonl> --slice=<dir>
@@ -106,6 +107,10 @@ void main(List<String> args) {
   final codec = args.contains('--codec');
   final censusFile = _opt(args, 'census');
   final census = censusFile == null ? null : <String, int>{};
+  final clockFile = _opt(args, 'clock');
+  final clock = clockFile == null
+      ? null
+      : File(clockFile).openSync(mode: FileMode.append);
   // --warm=<s>: frames built untimed before --build-from (default 10 s).
   final warm = double.tryParse(_opt(args, 'warm') ?? '') ?? 10;
   final writer = S2PlanWriter(), reader = S2PlanReader();
@@ -119,6 +124,9 @@ void main(List<String> args) {
       if (dt == null) g.controls.focused = true;
       g.tick(dt ?? 1 / 30);
       source.step = dt ?? 1 / 30;
+      clock
+        ?..writeStringSync('{"t":${g.clock}}\n')
+        ..flushSync();
       if (from != null && g.clock < from && g.clock >= from - warm) {
         // Untimed: the builder (and a JIT) warmed up on the frames before.
         plan = builder.build(source..scene = shownName());
