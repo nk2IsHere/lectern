@@ -9,6 +9,7 @@ import 'post_draws.dart';
 import 'post_rules.dart';
 import 'ui_cursor.dart';
 import 'ui_passes.dart';
+import 'world_text.dart';
 
 export 'depth_passes.dart';
 export 'hbao_passes.dart';
@@ -139,7 +140,7 @@ void s2AddPost(S2Frame f) {
   if (choice.bokeh) c.warnings.add('Bokeh is not built');
 
   final graded = d.target('postColor', w, h, 'R8G8B8A8_UNORM');
-  d.draw(
+  final postColor = d.draw(
     'postColor',
     d.program(
       'FX_PostColor',
@@ -155,6 +156,7 @@ void s2AddPost(S2Frame f) {
     blocks: {'BufferCamera': camFull, 'BufferPost': postFull},
     textures: {...dofTextures, 'Sampler_sPostInput0': S2PostDraws.tex(colour)},
   );
+  if (postColor != null) s2AddWorldTexts(f, c.passes.last as S2RenderPassPlan);
   final resolved = _smaa(d, graded, camFull, sceneDepth);
   s2AddUiViews(f, resolved);
   _finalResolve(f, d, resolved);

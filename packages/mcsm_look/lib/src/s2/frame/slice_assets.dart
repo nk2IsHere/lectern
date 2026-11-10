@@ -17,7 +17,13 @@ typedef S2Sphere = ({double x, double y, double z, double r});
 
 /// A texture's sampler state, type and colour space as its `.d3dtx`
 /// stores them (formats/telltale/visual/textures.md "sampler state").
-typedef S2TextureInfo = ({int samplerState, int type, bool srgb});
+typedef S2TextureInfo = ({
+  int samplerState,
+  int type,
+  bool srgb,
+  int width,
+  int height,
+});
 
 /// What S2's mesh passes read of a slice besides its shaders: mesh streams
 /// and batch bounds, materials with their property chains, and texture
@@ -153,7 +159,7 @@ class S2SliceAssets {
     );
   }
 
-  /// The texture [stem]'s sampler state and type (sliceTextureInfo).
+  /// The texture [stem]'s sampler state, type and size (sliceTextureInfo).
   S2TextureInfo? texture(String stem) => _textures.putIfAbsent(stem, () {
     final j = _timed(() => sliceTextureInfo(dir, stem));
     if (j == null) return null;
@@ -161,6 +167,8 @@ class S2SliceAssets {
       samplerState: (j['samplerState'] as int?) ?? 0x11,
       type: (j['type'] as int?) ?? 0,
       srgb: j['colorSpace'] == 'srgb',
+      width: (j['width'] as int?) ?? 0,
+      height: (j['height'] as int?) ?? 0,
     );
   });
 

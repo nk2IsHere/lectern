@@ -10,6 +10,7 @@ import '../../text/text_layout.dart';
 import '../camera_buffer.dart';
 import '../constant_block.dart';
 import '../frame_plan.dart';
+import '../scene_buffers.dart' show s2Linear;
 import '../simple_buffers.dart';
 import 'frame_builder.dart';
 import 'frame_source.dart';
@@ -74,12 +75,42 @@ const _textState = S2DrawState(
   ],
 );
 
+/// A 3D scene's text state: tested against the scene's depth (reversed,
+/// GreaterEqual) without writing it, a constant depth bias of 16 (which
+/// the runner leaves out, an engine gap), blended as the UI's. [ORACLE2
+/// ep201 BeaconTown opening credits, cs_radarTalk_1 4.533 s: eids
+/// 2876–2886]
+const _worldTextState = S2DrawState(
+  cull: 'none',
+  depthTest: true,
+  depthWrite: false,
+  depthFunc: 'greaterEqual',
+  depthBias: 16,
+  blends: [
+    S2Blend(
+      enabled: true,
+      color: ['srcAlpha', 'invSrcAlpha', 'add'],
+      alpha: ['zero', 'zero', 'add'],
+      writeMask: 7,
+    ),
+  ],
+);
+
 /// The draws of Text2 agent [a] in UI view [u], or null when it draws
 /// nothing (no text and no background, no font, hidden, or fully
 /// transparent). A background draws without text: `ui_overlay`'s fades are
 /// an empty text's box, its colour's alpha keyed by ui_overlay_fadeIn and
 /// ui_overlay_fadeOut. [LOCAL ui_overlay_fadeOut.chore, ui_overlay_text.prop]
-S2UiTextDraws? s2UiTextDraws(S2Frame u, S2SceneAgent a) {
+///
+/// With [inScene] the text is one of a 3D scene's, drawn into its post
+/// colour ([s2AddWorldTexts]): its font pages read through their own colour
+/// space and it tests the scene's depth. [ORACLE2 ep201 BeaconTown opening
+/// credits: BC3_SRGB views there, BC3_UNORM in the subtitles' UI view]
+S2UiTextDraws? s2UiTextDraws(
+  S2Frame u,
+  S2SceneAgent a, {
+  bool inScene = false,
+}) {
   if (!a.visible) return null;
   final p = Text2Params.read(a.keys);
   final text = a.text ?? '';
@@ -106,10 +137,25 @@ S2UiTextDraws? s2UiTextDraws(S2Frame u, S2SceneAgent a) {
     s2Float(a.keys, 'Text Percent To Display', 1),
     line,
   );
-  var layout = p.layout(decoded, font, s2: true);
+  // Inline images (`<texture:dy>`, the tutorials' key glyphs) take their
+  // texture's size (formats/telltale/visual/text.md "Inline images").
+  (double, double)? imageSize(String name) {
+    final i = u.builder.assets.texture(_stem(name));
+    return i == null || i.width == 0
+        ? null
+        : (i.width.toDouble(), i.height.toDouble());
+  }
+
+  var layout = p.layout(decoded, font, imageSize: imageSize, s2: true);
   final page = textPage(layout.pageQuads, playback, linked: line != null);
   if (page != layout.page) {
-    layout = p.layout(decoded, font, page: page, s2: true);
+    layout = p.layout(
+      decoded,
+      font,
+      page: page,
+      imageSize: imageSize,
+      s2: true,
+    );
   }
   final limit = textQuadLimit(
     layout,
@@ -150,7 +196,7 @@ S2UiTextDraws? s2UiTextDraws(S2Frame u, S2SceneAgent a) {
     }
     // Sampled through a UNORM view, whatever the page's gamma flag.
     // [ORACLE2 first choice, eid 3327: BC3_UNORM]
-    final texture = S2FileTexture(stem);
+    final texture = S2FileTexture(stem, srgb: inScene && info.srgb);
     final sampler = s2TextureSampler(info.samplerState);
     for (final (shadow, first, count) in [
       (true, 0, shadowCount),
@@ -167,6 +213,44 @@ S2UiTextDraws? s2UiTextDraws(S2Frame u, S2SceneAgent a) {
         blocks,
         texture,
         sampler,
+        inScene ? _worldTextState : _textState,
+      );
+      if (draw != null) (shadow ? shadows : glyphs).add(draw);
+    }
+  }
+  // Each inline image draws as a glyph page of its own texture, after the
+  // font pages, its drop shadow with the shadows. [INF: the order among
+  // a text's pages and images is not captured]
+  final images = {
+    for (final q in layout.quads)
+      if (q.page == -1 && q.image != null && q.index < limit) q.image!,
+  };
+  for (final name in images) {
+    final quads = [
+      for (final q in layout.quads)
+        if (q.image == name && q.index < limit) q,
+    ];
+    final stem = _stem(name);
+    final info = u.builder.assets.texture(stem);
+    if (info == null) continue;
+    final (bytes, shadowCount) = _vertices(quads);
+    final sampler = s2TextureSampler(info.samplerState);
+    for (final (shadow, first, count) in [
+      (true, 0, shadowCount),
+      (false, shadowCount, quads.length - shadowCount),
+    ]) {
+      if (count == 0) continue;
+      final draw = _draw(
+        u,
+        '${a.name} ${shadow ? 'shadows' : 'glyphs'} $stem',
+        shadow ? 'SceneSimple_Texture_AlphaOnly' : 'SceneSimple_Texture',
+        bytes,
+        first,
+        count,
+        blocks,
+        S2FileTexture(stem, srgb: info.srgb),
+        sampler,
+        inScene ? _worldTextState : _textState,
       );
       if (draw != null) (shadow ? shadows : glyphs).add(draw);
     }
@@ -372,11 +456,17 @@ S2DrawPlan? _box(
 }
 
 /// [quads]' vertices (corners TL, BL, BR, TR: position, UV, RGBA8 colour)
-/// and how many lead as shadows.
+/// and how many lead as shadows. The colours go in linear, `powf(c, 2.2)`
+/// as the exe takes every colour on PC (formats/s2/frame.md "Colours"),
+/// alpha as it is: written through the targets' sRGB views they land as
+/// the text's own bytes, the credits' #ffff99 as (254, 254, 153) in the
+/// exe's frame. [ORACLE2 ep201 BeaconTown opening credits, cs_radarTalk_1
+/// 4.533 s] [ORACLE2 ep201 new game, BeaconTown's subtitles]
 (Uint8List, int) _vertices(List<TextQuad> quads) {
   final b = ByteData(quads.length * 4 * 24);
   var at = 0, shadows = 0;
   int byte(double c) => (c.clamp(0.0, 1.0) * 255 + 0.5).floor();
+  int linear(double c) => byte(s2Linear([c]).first);
   for (final q in quads) {
     if (q.shadow) shadows++;
     final uv = [(q.u0, q.v0), (q.u0, q.v1), (q.u1, q.v1), (q.u1, q.v0)];
@@ -387,9 +477,9 @@ S2DrawPlan? _box(
         ..setFloat32(at + 8, 0, Endian.little)
         ..setFloat32(at + 12, uv[k].$1, Endian.little)
         ..setFloat32(at + 16, uv[k].$2, Endian.little)
-        ..setUint8(at + 20, byte(q.color.x))
-        ..setUint8(at + 21, byte(q.color.y))
-        ..setUint8(at + 22, byte(q.color.z))
+        ..setUint8(at + 20, linear(q.color.x))
+        ..setUint8(at + 21, linear(q.color.y))
+        ..setUint8(at + 22, linear(q.color.z))
         ..setUint8(at + 23, byte(q.color.w));
       at += 24;
     }
@@ -407,6 +497,7 @@ S2DrawPlan? _draw(
   Map<String, Uint8List> blocks,
   S2TextureRef texture,
   S2SamplerState sampler,
+  S2DrawState state,
 ) {
   final prog = u.context.programOrNull(effect, const ['VERTEX_COLOR']);
   if (prog == null) return null;
@@ -448,7 +539,7 @@ S2DrawPlan? _draw(
       count * 6,
       indices: idx.buffer.asUint8List(),
     ),
-    state: _textState,
+    state: state,
     viewport: [
       0,
       0,
