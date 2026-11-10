@@ -13,12 +13,18 @@ void bindEventLogApi(LuaContext ctx) {
   final b = ctx.api.bind;
   final logs = s.events;
 
-  /// A store argument: a resource name (or handle) → its file name.
+  /// A store argument: a resource name (or handle) → its file name. A name
+  /// without an extension is the store's: S2's scripts query the slot's log
+  /// by `EventLog_GetLogName()` alone (Menu_Stats.lua, SaveFileImporter.lua)
+  /// and Minecraft2.exe answers from `<name>.estore` (formats/telltale/
+  /// engine-api/saves.md "Event logs").
   String? storeFile(Object? v) {
     final h = o.handleOf(v);
     final f = h?.file ?? (h != null ? s.fileOfCrc(h.crc) : null);
     if (f != null) return resourceFileOf(f);
-    if (v is String) return resourceFileOf(v);
+    if (v is String) {
+      return resourceFileOf(v.contains('.') ? v : '$v.estore');
+    }
     return null;
   }
 

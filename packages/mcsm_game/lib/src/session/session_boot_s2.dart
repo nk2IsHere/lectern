@@ -54,4 +54,26 @@ extension GameSessionBootS2 on GameSession {
     log('episode start: $episodeSet, previous season from $save');
     return picked == null ? 'startnow' : '$number';
   }
+
+  /// A debug start's previous season (docs/formats/s2/new-game.md "A debug
+  /// start"): the slot holds a new game's, the save file creator's Start
+  /// Now copy of `exampleGameSave<nn>`, and its choices go into the logic
+  /// before the button's command, as the episode's first script's
+  /// `PersistentLogic_SetGameLogic` does in a new game. [ORACLE2 ep201
+  /// Order Hall Treasure Room: the slot's "Previous Game Data Begin" is
+  /// exampleGameSave39.estore, "Episode 103 - Chose Magnus" true]
+  void _debugPreviousSeasonS2() {
+    final number = season.need(season.newGameSave, 'the new game save');
+    final save = 'exampleGameSave${number.toString().padLeft(2, '0')}.estore';
+    lua.sm.doString('''
+      require("SaveFileImporter.lua")
+      if not SaveFileImporter_SlotContainsPreviousGameData(SaveLoad_GetSlot()) then
+        SaveFileImporter_SavePreviousGameDataToSlot("$save")
+      end
+      if SubProject_IsEpisode() and type(rawget(_G, "PersistentLogic_SetGameLogic")) == "function" then
+        PersistentLogic_SetGameLogic()
+      end
+    ''');
+    log('debug start: previous season from $save');
+  }
 }

@@ -596,6 +596,7 @@ extension GameSessionBoot on GameSession {
       if (r.isNotEmpty && r.first == 'true') break;
       tick();
     }
+    if (season.newGameSave != null) _debugPreviousSeasonS2();
     if (command != null && command.isNotEmpty) lua.sm.doString(command);
     lua.sm.doString('Callback_DebugMenuLoadScript:Run(${_luaQuote(script)})');
     loadScript(script.endsWith('.lua') ? script : '$script.lua', loaded: false);
