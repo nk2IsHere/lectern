@@ -695,31 +695,8 @@ void _registerGame(SnapRegistry reg) {
       'game.PathMover',
       writeNew: (w, o) => w.ref(o.agent),
       make: (r) => PathMover(_session(r), r.ref<GameAgent>()),
-      write: (w, o) {
-        w
-          ..ref(o.path)
-          ..ref(o.controller)
-          ..f64(o.dist)
-          ..f64(o.max)
-          ..f64(o.scale)
-          ..f64(o.speed)
-          ..boolean(o.pending != null);
-        if (o.pending case (final p, final q)?) {
-          w
-            ..ref(p)
-            ..ref(q);
-        }
-      },
-      read: (r, o) {
-        o
-          ..path = r.ref<WalkPath?>()
-          ..controller = r.ref<Controller?>()
-          ..dist = r.f64()
-          ..max = r.f64()
-          ..scale = r.f64()
-          ..speed = r.f64()
-          ..pending = r.boolean() ? (r.ref<Vec>(), r.ref<Quat>()) : null;
-      },
+      write: (w, o) => o.snapWrite(w),
+      read: (r, o) => o.snapRead(r),
     )
     ..codec<WalkPath>(
       'game.WalkPath',

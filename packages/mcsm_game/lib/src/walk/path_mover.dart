@@ -10,6 +10,7 @@ import 'dart:math' as math;
 import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
 import 'package:mcsm_math/libm.dart' as libm;
+import 'package:mcsm_snap/mcsm_snap.dart';
 
 import '../lua/objects.dart' show symbolOfLua;
 import '../scenes/scenes.dart';
@@ -39,6 +40,29 @@ class PathMover {
 
   /// S2: the place and facing the path last gave, not yet on the node.
   (Vec, Quat)? pending;
+
+  void snapWrite(SnapWriter w) {
+    w
+      ..ref(path)
+      ..ref(controller)
+      ..f64(dist)
+      ..f64(max)
+      ..f64(scale)
+      ..f64(speed)
+      ..ref(pending?.$1)
+      ..ref(pending?.$2);
+  }
+
+  void snapRead(SnapReader r) {
+    path = r.ref<WalkPath?>();
+    controller = r.ref<Controller?>();
+    dist = r.f64();
+    max = r.f64();
+    scale = r.f64();
+    speed = r.f64();
+    final (p, q) = (r.ref<Vec?>(), r.ref<Quat?>());
+    pending = p == null || q == null ? null : (p, q);
+  }
 
   /// S2's Mover::UpdateAll step: the pending place onto the agent's node.
   void place() {
