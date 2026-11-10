@@ -173,7 +173,7 @@ ShaderSliceSummary writeS2Shaders({
         for (final pass in s.program.passes)
           if (pass.vertex >= 0) (s.pack, pass.vertex),
   };
-  String shader(int pack, int index, [FxProgramKey? program]) {
+  String shader(int pack, int index, [FxProgramKey? program, int pass = 0]) {
     final id = '${names[pack]}_$index';
     if (shaders.containsKey(id)) return id;
     final p = packs[pack];
@@ -226,6 +226,8 @@ ShaderSliceSummary writeS2Shaders({
           program.crcHex,
           features,
           checked: _checked(program.effect, program.staticFeatures),
+          pass: pass,
+          folder: s2EffectFolder(program.effect),
         );
       }
       if (spliced != null) {
@@ -265,17 +267,17 @@ ShaderSliceSummary writeS2Shaders({
         'record': s.index,
         if (s.program.samplers.isNotEmpty) 'samplers': s.program.samplers,
         'passes': [
-          for (final pass in s.program.passes)
+          for (final (i, pass) in s.program.passes.indexed)
             {
               'state': pass.state,
               'stateMask': ?pass.stateMask,
               if (pass.vertex >= 0)
-                'vertex': shader(s.pack, pass.vertex, s.program.key),
+                'vertex': shader(s.pack, pass.vertex, s.program.key, i),
               if (pass.pixel >= 0)
-                'pixel': shader(s.pack, pass.pixel, s.program.key),
+                'pixel': shader(s.pack, pass.pixel, s.program.key, i),
               if (pass.geometry >= 0) 'geometry': shader(s.pack, pass.geometry),
               if (pass.compute >= 0)
-                'compute': shader(s.pack, pass.compute, s.program.key),
+                'compute': shader(s.pack, pass.compute, s.program.key, i),
             },
         ],
       },

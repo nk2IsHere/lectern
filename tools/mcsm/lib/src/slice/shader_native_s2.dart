@@ -186,30 +186,44 @@ class NativeMesh {
   /// A file implements only the features it declares (`// Features:`),
   /// and an absent one would compile and quietly not apply, so a variant
   /// with any other feature stays translated. [checked]: for a file that
-  /// declares none, whether it was checked on this variant.
+  /// declares none, whether it was checked on this variant. [pass]: the
+  /// program's pass the shader draws, as `PASS`. [folder]: the effect's
+  /// folder name, which effects.txt may name instead of the effect.
   String? effectFragment(
     String translated,
     String effect,
     String crc,
     List<String> features, {
     bool checked = true,
+    int pass = 0,
+    String? folder,
   }) {
     if (_skip.contains(effect)) return null;
-    final file = _files[effect];
+    // Effects that share a name (the new glow's sizes) are told apart by
+    // their folder, `<name>.<id>`.
+    final key = _files.containsKey(folder) ? folder! : effect;
+    final file = _files[key];
     if (file != null) {
-      final handled = _handled[effect];
+      final handled = _handled[key];
       if (handled == null ? !checked : !handled.containsAll(features)) {
         return null;
       }
-      return _splice(translated, '$_common\n$file', crc, features);
+      // PASS: which of the program's passes, for an effect whose passes
+      // draw differently with the same features.
+      return _splice(
+        translated,
+        '#define PASS $pass\n$_common\n$file',
+        crc,
+        features,
+      );
     }
     // A scene pass is a material's alpha test around a fixed output, so its
     // body comes from the material, as a surface does.
     if (!effect.startsWith('Scene')) return null;
-    final pass = generatePassShader(translated);
-    return pass == null
+    final whole = generatePassShader(translated);
+    return whole == null
         ? null
-        : _splice(translated, '$_common\n$pass', crc, features);
+        : _splice(translated, '$_common\n$whole', crc, features);
   }
 
   /// [translated] with the effect in place of its body, or null when the

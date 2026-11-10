@@ -11,6 +11,11 @@ FX_FinalResolve post/final_resolve.glsl
 FX_GlowPrepare post/glow_prepare.glsl
 FX_Glow post/glow.glsl
 FX_GaussianBlur post/gaussian_blur.glsl
+FX_GaussianBlur_Glow post/gaussian_blur.glsl GAUSSIAN_PREMULTIPLY
+FX_GaussianBlur_Outline post/gaussian_blur.glsl GAUSSIAN_ALPHA
+FX_DepthOfFieldPrepare post/dof_prepare_old.glsl
+FX_BlurUp post/blur_up.glsl
+FX_RadialBlur post/radial_blur.glsl
 FX_MotionBlur post/motion_blur.glsl
 FX_NewDepthOfFieldPrepareHalf post/dof_prepare_half.glsl
 FX_NewDepthOfFieldPrepareAndMerge post/dof_prepare_merge.glsl
@@ -60,3 +65,11 @@ Particle particle/particle.glsl
 ParticleForceLinearDepth particle/particle.glsl
 Particle.vertex particle/particle_vertex.glsl
 ParticleForceLinearDepth.vertex particle/particle_vertex.glsl
+FX_CreateOutlineSrc post/outline.glsl OUTLINE_SOURCE
+FX_CreateOutlineSrcQuarter post/outline.glsl OUTLINE_QUARTER
+FX_CreateOutline post/outline.glsl
+FX_OcclusionFilter post/occlusion_filter.glsl
+FX_CreateBufferRGBM post/small.glsl SMALL_RGBM
+FX_StencilMaskRestore post/small.glsl SMALL_STENCIL_RESTORE
+FX_CompositeAlpha post/small.glsl SMALL_COMPOSITE_ALPHA
+FX_ApplyModulatedShadow post/small.glsl SMALL_MODULATED_SHADOW
