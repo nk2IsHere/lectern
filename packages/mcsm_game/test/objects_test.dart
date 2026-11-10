@@ -233,7 +233,11 @@ void main() {
           true,
           {r'$type': 'AnimOrChore', 'mhAnim': none, 'mhChore': none},
         ]);
-        expect(tt('ScriptEnum:DialogMode', 'Cutscene'), [false, null]);
+        // Any string, listed or not [ORACLE2 ScriptEnum:BlendTypes].
+        expect(tt('ScriptEnum:DialogMode', 'Cutscene'), [
+          true,
+          {r'$type': 'ScriptEnum:DialogMode', 'mCurValue': 'Cutscene'},
+        ]);
         expect(tt('bool', null), [false, null]);
       },
     );

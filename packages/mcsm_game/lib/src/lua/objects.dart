@@ -807,6 +807,12 @@ class LuaObjects {
             },
           );
         }
+        // A ScriptEnum takes any string as its value, listed or not
+        // (formats/telltale/engine-api/frame.md, "Typed values") [ORACLE2
+        // ep201 Beacon Town - Freewalk: ScriptEnum:BlendTypes].
+        if (type.startsWith('ScriptEnum:')) {
+          return (true, {r'$type': type, 'mCurValue': s});
+        }
         // An enum by its value name (FromString), 1-based.
         if (enumNames[type] case final names?) {
           final i = names.indexOf(s);

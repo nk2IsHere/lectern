@@ -1,0 +1,10 @@
+# A ScriptEnum key written from a Lua string: BeaconTown's "Scene - Blending
+# Type" (BlendCamera.lua's PropertyCreate with "Ease In and Out") and a new
+# key made the same way, then written again.
+#   harness.dart --season=2 run research/2026-11-10/navcam/scriptenum.txt
+restart
+dt 0.033333335
+debug-start Minecraft201 "Beacon Town - Freewalk"
+wait "Game_GetMode() ~= nil and Game_GetMode().name == 'Navigate'" 1500
+pause
+lua 'local sa = SceneGetSceneAgent("adv_beaconTown.scene") local p = AgentGetRuntimeProperties(sa) local v = AgentGetProperty(sa, "Scene - Blending Type") PropertyCreate(p, "mcsm enum probe", "ScriptEnum:BlendTypes", "Ease Out") local a = PropertyGet(p, "mcsm enum probe") PropertySet(p, "mcsm enum probe", "Linear") local b = PropertyGet(p, "mcsm enum probe") PropertySet(p, "mcsm enum probe", "Nonsense") local c = PropertyGet(p, "mcsm enum probe") return tostring(v), type(v), tostring(a), tostring(b), tostring(c)'
