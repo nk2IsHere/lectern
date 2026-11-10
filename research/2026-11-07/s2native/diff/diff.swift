@@ -59,6 +59,15 @@ guard let device = MTLCreateSystemDefaultDevice() else { fail("no Metal") }
 let queue = device.makeCommandQueue()!
 let size = 256
 
+let intWords: [String: [Int]] = {
+  var m: [String: [Int]] = [:]
+  for part in (ProcessInfo.processInfo.environment["INT_WORDS"] ?? "").split(separator: ";") {
+    let kv = part.split(separator: ":")
+    if kv.count == 2 { m[String(kv[0])] = kv[1].split(separator: ",").map { Int($0)! } }
+  }
+  return m
+}()
+
 func library(_ s: String) -> MTLLibrary {
   let o = MTLCompileOptions()
   o.languageVersion = .version2_3
@@ -102,7 +111,10 @@ func lightBuffer(_ run: Int) -> [UInt32] {
   for i in 0..<128 {
     let spot = r.unit() < 0.4
     for c in 0..<3 { w[i * 4 + c] = f(-1, 1).bitPattern }
-    let inv = f(0.3, 0.8) * (spot ? -1 : 1)
+    // LIGHT_REACH scales every light's radius: positions drawn from random
+    // matrices lie far from the unit box the lights fill, out of their reach.
+    let reach = Float(ProcessInfo.processInfo.environment["LIGHT_REACH"] ?? "") ?? 1
+    let inv = f(0.3, 0.8) / reach * (spot ? -1 : 1)
     w[i * 4 + 3] = half(inv) | half(f(0.5, 3)) << 16
     let a = (i + 128) * 4
     for c in 0..<3 { w[a + c] = f(-1, 1).bitPattern }
@@ -208,6 +220,12 @@ func draw(_ src: String, _ run: Int) -> [Float] {
       var r = seed(s.type, run)
       var f = [UInt32](repeating: 0, count: 4096)
       for i in 0..<f.count { f[i] = r.unit().bitPattern }
+      // INT_WORDS (the s2native2 sweep's int_words.py): integer members held
+      // small, as random floats' bits send a viewport size or an index far
+      // outside every texture.
+      let block = s.type.replacingOccurrences(of: "constant", with: "")
+        .trimmingCharacters(in: CharacterSet(charactersIn: ", "))
+      for w in intWords[block] ?? [] where w < f.count { f[w] = r.next() & 7 }
       if s.type.contains("BufferLightEnv"), !s.type.contains("Data") { for i in 96..<100 { f[i] = 0xffffffff } }
       if s.type.contains("BufferLightCin"), ProcessInfo.processInfo.environment["NO_CIN_SHADOW"] != nil {
         f[12 * 4 + 1] = 0
