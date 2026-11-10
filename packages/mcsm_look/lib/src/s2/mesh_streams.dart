@@ -46,26 +46,43 @@ class S2MeshBatch {
 /// glb under the mesh no node uses (mcsm_convert's withMeshStreamsS2), read
 /// back into the header the renderer works from.
 class S2MeshStreams {
-  S2MeshStreams._(this.header, this._bytes, this._payload);
+  S2MeshStreams._(this.header, this._head, this._payload, this._rest);
 
   final Map<String, Object?> header;
-  final Uint8List _bytes;
   final int _payload;
+
+  /// The glb as read: the whole file, or its head with [_rest] reading the
+  /// whole file at the first buffer asked for.
+  Uint8List _head;
+  Uint8List Function()? _rest;
+  Uint8List get _bytes {
+    if (_rest case final rest?) {
+      _rest = null;
+      _head = rest();
+    }
+    return _head;
+  }
 
   static const _glb = 0x46546c67;
 
-  /// The streams in [bytes], a glb or just its head (the binary chunk is read
-  /// only when a buffer is asked for).
-  static S2MeshStreams parse(Uint8List bytes) {
+  /// The streams in [bytes], a glb or just its head (then [rest] reads the
+  /// whole glb when a buffer is first asked for). [json]: the head's JSON
+  /// when the caller decoded it already.
+  static S2MeshStreams parse(
+    Uint8List bytes, {
+    Map<String, Object?>? json,
+    Uint8List Function()? rest,
+  }) {
     final bd = ByteData.sublistView(bytes);
     if (bytes.length < 20 || bd.getUint32(0, Endian.little) != _glb) {
       throw const FormatException('not a glb');
     }
     final n = bd.getUint32(12, Endian.little);
-    final json =
+    final head =
+        json ??
         jsonDecode(utf8.decode(Uint8List.sublistView(bytes, 20, 20 + n)))
             as Map<String, Object?>;
-    return S2MeshStreams._(_header(json), bytes, 28 + n);
+    return S2MeshStreams._(_header(head), bytes, 28 + n, rest);
   }
 
   static const _semantics = {

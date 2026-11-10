@@ -60,15 +60,19 @@ class S2SliceMaterials {
   S2SliceMaterials(this.dir);
   final String dir;
 
-  /// The material records of `<name>.d3dmesh` or `<name>.prop`.
-  List<Map<String, Object?>> of(String file) {
+  /// The material records of `<name>.d3dmesh` or `<name>.prop`; [head]
+  /// reads a mesh's glb head when the caller has it.
+  List<Map<String, Object?>> of(
+    String file, {
+    Map<String, Object?>? Function()? head,
+  }) {
     final stem = file.replaceFirst(RegExp(r'\.d3dmesh$'), '');
     final glb = File('$dir/meshes/$stem.glb');
     final own = File('$dir/materials/$file.gltf');
     final raw = own.existsSync()
         ? (jsonDecode(own.readAsStringSync()) as Map).cast<String, Object?>()
         : stem != file && glb.existsSync()
-        ? readGlbHead(glb)
+        ? head?.call() ?? readGlbHead(glb)
         : const <String, Object?>{};
     return [
       for (final m in (raw['materials'] as List? ?? const []).cast<Map>())

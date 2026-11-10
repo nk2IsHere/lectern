@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -33,6 +34,40 @@ class S2SliceAssets {
 
   /// The slice directory (holding `meshes/`, `materials/`, `textures/`).
   final String dir;
+
+  /// The last mesh glb head read, by stem: a mesh's streams, its material
+  /// records and its embedded material props are read one after another,
+  /// from the one head.
+  (String, Map<String, Object?>)? _lastHead;
+
+  /// Heads read elsewhere (a scene preload's, on worker isolates), by
+  /// stem, until a read of the mesh takes them ([seedHead]).
+  final _seeded = <String, Map<String, Object?>>{};
+
+  /// Gives mesh [stem]'s glb head JSON (all of it, or its streams mesh's
+  /// `materials` and its `materials`, which is what [materialHandles] and
+  /// the material reads need) read elsewhere, unless its handles are read
+  /// already.
+  void seedHead(String stem, Map<String, Object?> json) {
+    if (!_handles.containsKey(stem)) _seeded[stem] = json;
+  }
+
+  /// Whether mesh [stem]'s material handles are read or its head given.
+  bool hasHead(String stem) =>
+      _handles.containsKey(stem) || _seeded.containsKey(stem);
+
+  /// Mesh [stem]'s glb head JSON, [_lastHead]'s when it is [stem]'s.
+  Map<String, Object?> _headJson(String stem, File f) {
+    if (_seeded.remove(stem) case final json?) {
+      _lastHead = (stem, json);
+      return json;
+    }
+    if (_lastHead case (final s, final json) when s == stem) return json;
+    final json = readGlbHead(f);
+    _lastHead = (stem, json);
+    return json;
+  }
+
   final _streams = <String, S2MeshStreams?>{};
   final _spheres = <String, List<S2Sphere>>{};
   final _props = <String, _Prop?>{};
@@ -67,9 +102,40 @@ class S2SliceAssets {
     final f = File('$dir/meshes/$stem.glb');
     if (!f.existsSync()) return null;
     try {
-      return S2MeshStreams.parse(f.readAsBytesSync());
+      // The head alone: a scene's first frame and its warm-up's listing
+      // read every mesh's batches and materials, and only skinned meshes'
+      // and bounds-less batches' vertices.
+      final r = f.openSync();
+      final Uint8List head;
+      try {
+        final top = r.readSync(20);
+        if (top.length < 20) return null;
+        final n = ByteData.sublistView(top).getUint32(12, Endian.little);
+        head = Uint8List(20 + n)
+          ..setRange(0, 20, top)
+          ..setRange(20, 20 + n, r.readSync(n));
+      } finally {
+        r.closeSync();
+      }
+      final json = readGlbJson(head);
+      _lastHead = (stem, json);
+      return S2MeshStreams.parse(
+        head,
+        json: json,
+        rest: () => _timed(f.readAsBytesSync),
+      );
     } on FormatException {
       return null;
+    }
+  }
+
+  /// Reads mesh [stem]'s streams and its materials, as a draw of it reads
+  /// them (a scene's warm-up reads ahead a mesh at a time).
+  void read(String stem) {
+    final mesh = streams(stem);
+    if (mesh == null) return;
+    for (var i = 0; i < mesh.materialHandles.length; i++) {
+      material(stem, mesh, i);
     }
   }
 
@@ -181,21 +247,50 @@ class S2SliceAssets {
     String stem,
     S2MeshStreams mesh,
     int index,
+  ) => materialOf(stem, mesh.materialHandles, index);
+
+  /// [material] by the mesh's material [handles] (S2MeshStreams'
+  /// materialHandles, or [materialHandles]).
+  (S2Material, S2KeyValue)? materialOf(
+    String stem,
+    List<String> handles,
+    int index,
   ) => _materials.putIfAbsent(
     '$stem#$index',
-    () => _timed(() => _material(stem, mesh, index)),
+    () => _timed(() => _material(stem, handles[index])),
   );
 
-  (S2Material, S2KeyValue)? _material(
-    String stem,
-    S2MeshStreams mesh,
-    int index,
-  ) {
+  /// Mesh [stem]'s material handles (S2MeshStreams.materialHandles) from
+  /// its glb's head without the streams' header, which the game's
+  /// material runtime does not need; null when the slice lacks the mesh.
+  List<String>? materialHandles(String stem) => _handles.containsKey(stem)
+      ? _handles[stem]
+      : _handles[stem] = () {
+          final f = File('$dir/meshes/$stem.glb');
+          if (!f.existsSync()) return null;
+          final json = _timed(() => _headJson(stem, f));
+          for (final m in (json['meshes'] as List? ?? const []).cast<Map>()) {
+            if (!(m['name'] as String? ?? '').endsWith(' streams')) continue;
+            return [
+              for (final x
+                  in ((m['extras'] as Map)['materials'] as List).cast<Map>())
+                x['handle'] as String,
+            ];
+          }
+          return null;
+        }();
+
+  final _handles = <String, List<String>?>{};
+
+  (S2Material, S2KeyValue)? _material(String stem, String raw) {
     // Older slices padded a negative handle's signed hex with zeros in
     // front of its sign (`0-29ee…`).
-    final raw = mesh.materialHandles[index];
     final handle = s2Hex64(raw.substring(math.max(0, raw.indexOf('-'))));
-    final own = _ownMaterials[stem] ??= _sliceMaterials.of('$stem.d3dmesh');
+    final glb = File('$dir/meshes/$stem.glb');
+    final own = _ownMaterials[stem] ??= _sliceMaterials.of(
+      '$stem.d3dmesh',
+      head: () => _headJson(stem, glb),
+    );
     if (own.isEmpty) return _propMaterial(handle);
     for (final e in own) {
       if (s2Hex64(e['resource'] as String) != handle) continue;
@@ -299,8 +394,25 @@ class S2SliceAssets {
     return out;
   }();
 
-  /// The rigs' embedded material props, by mMaterialName.
-  late final Map<String, Map> _rigEmbedded = () {
+  /// The rigs' embedded material props, by mMaterialName: read on first
+  /// use, unless [warmRigs] read them already.
+  Map<String, Map> get _rigEmbedded => _rigs ??= _scanRigs(dir);
+  Map<String, Map>? _rigs;
+  Future<void>? _rigsLoading;
+
+  /// Reads the rigs' embedded material props on an isolate of their own:
+  /// the first character material a scene reads reads every rig's head
+  /// (Ep201's 180 rigs: ~0.5 s), in the recap's blocking open otherwise.
+  void warmRigs() {
+    if (_rigs != null || _rigsLoading != null) return;
+    final dir = this.dir;
+    _rigsLoading = Isolate.run(
+      () => _scanRigs(dir),
+      debugName: 's2 rig materials',
+    ).then((r) => _rigs ??= r, onError: (Object _) => null);
+  }
+
+  static Map<String, Map> _scanRigs(String dir) {
     final out = <String, Map>{};
     final d = Directory('$dir/rigs');
     if (!d.existsSync()) return out;
@@ -308,12 +420,14 @@ class S2SliceAssets {
       if (f.path.endsWith('.glb')) _embeddedOf(f, out);
     }
     return out;
-  }();
+  }
 
   /// Mesh [stem]'s own embedded material props, by mMaterialName.
   Map<String, Map> _embeddedIn(String stem) => _ownEmbedded[stem] ??= () {
     final f = File('$dir/meshes/$stem.glb');
-    return f.existsSync() ? _embeddedOf(f, {}) : const <String, Map>{};
+    return f.existsSync()
+        ? _embeddedOfHead(_headJson(stem, f), {})
+        : const <String, Map>{};
   }();
 
   final _ownEmbedded = <String, Map<String, Map>>{};
@@ -321,8 +435,14 @@ class S2SliceAssets {
 
   /// Adds glb [f]'s embedded material props to [out] (the first of a name
   /// kept); its JSON chunk only: the binary is the mesh's streams.
-  static Map<String, Map> _embeddedOf(File f, Map<String, Map> out) {
-    final gltf = readGlbHead(f);
+  static Map<String, Map> _embeddedOf(File f, Map<String, Map> out) =>
+      _embeddedOfHead(readGlbHead(f), out);
+
+  /// Adds the embedded material props of a glb's head JSON [gltf] to [out].
+  static Map<String, Map> _embeddedOfHead(
+    Map<String, Object?> gltf,
+    Map<String, Map> out,
+  ) {
     for (final m in (gltf['materials'] as List? ?? const []).cast<Map>()) {
       final mat = (m['extras'] as Map?)?['material'] as Map?;
       final v = (mat?['properties'] as Map?)?['__T3MaterialData__'];
