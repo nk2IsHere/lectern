@@ -275,7 +275,12 @@ Future<void> main(List<String> args) async {
     g = GameSession(
       slice,
       time: () => replay.seed + g.clock.floor(),
-      store: UserStore(replay.start!['store']! as String, writable: false),
+      // A run with saves off records no store: the replay keeps it in
+      // memory, as the player's does.
+      store: switch (replay.start?['store']) {
+        final String store => UserStore(store, writable: false),
+        _ => null,
+      },
       dt: 1 / 60,
       log: (_) {},
       // --preload: the real-time player's worker-isolate preloading.
