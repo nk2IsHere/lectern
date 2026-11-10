@@ -21,8 +21,9 @@ class S2ShadowCaster {
 class S2ShadowSceneBounds {
   S2ShadowSceneBounds(this.min, this.max, this.cascadeCasters);
 
-  /// The union of the drawn meshes' world boxes (their T3MeshData box's
-  /// eight corners through the agent's world matrix, in float32).
+  /// The union of the drawn shadow-casting meshes' world boxes (their
+  /// T3MeshData box's eight corners through the agent's world matrix, in
+  /// float32).
   final List<double> min, max;
   final List<S2ShadowCaster> cascadeCasters;
 }
@@ -38,7 +39,11 @@ S2ShadowSceneBounds _build(S2Frame f) {
   final hi = [-double.infinity, -double.infinity, -double.infinity];
   final boxes = _boxes[f.memory] ??= {};
   for (final a in f.source.agents) {
-    if (!a.visible) continue;
+    // Only the light environment's objects make the box: BeaconTown's sky
+    // dome (its shadow cast off) and beacon beams (their materials' cast
+    // off) stay out, and the exe's box there is the town's. [ORACLE2 ep201
+    // BeaconTown, tag walk2-struggle: BufferShadow's scene box]
+    if (!a.visible || !s2CastsEnvShadow(f, a)) continue;
     for (final stem in a.meshes) {
       if (s2MeshHidden(f, a, stem)) continue;
       final mesh = f.builder.assets.streams(stem);

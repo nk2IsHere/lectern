@@ -1,7 +1,8 @@
 // One thread per cascade, after the depth reduction: the frame's depth range
-// splits into cascades on a blend of logarithmic and uniform steps, each slice
-// of the camera frustum gets a fitted orthographic matrix, and the blur width
-// that matrix implies picks which blur passes run, as indirect dispatch sizes.
+// (MANUAL_DEPTH_RANGE: the camera's and the view's bounds alone) splits into
+// cascades on a blend of logarithmic and uniform steps, each slice of the
+// camera frustum gets a fitted orthographic matrix, and the blur width that
+// matrix implies picks which blur passes run, as indirect dispatch sizes.
 // Output per cascade, in rows after 13 * cascade: 1-3 the matrix, 4-5 its
 // texture form, 3 and 6 the depth row, 7 the blur width, 8-13 the clip planes.
 float rangeLow, rangeHigh;
@@ -35,9 +36,15 @@ void shaderMain() {
   int id = int(gl_GlobalInvocationID.x);
   float cameraNear = Camera.sCameraNear, cameraFar = Camera.sCameraFar;
   float span = cameraFar - cameraNear;
+#ifdef MANUAL_DEPTH_RANGE
+  // The scene's own bounds: the camera's clip range narrowed by the view's.
+  rangeLow = max(cameraNear, Shadow.sShadowMinDepth);
+  rangeHigh = min(cameraFar, Shadow.sShadowMaxDepth);
+#else
   vec4 reduced = texelFetch(sBufferDepthRange, 0);
   rangeLow = max(fma(reduced.y, span, cameraNear), Shadow.sShadowMinDepth);
   rangeHigh = min(fma(reduced.w, span, cameraNear), Shadow.sShadowMaxDepth);
+#endif
   float count = Shadow.sShadowCascadeCount;
 
   if (id == 0) {

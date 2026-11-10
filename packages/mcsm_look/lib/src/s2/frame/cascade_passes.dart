@@ -30,8 +30,8 @@ const _cascadeSide = 1024;
 const _cascades = 'shadowCascades', _blurArgs = 'cascadeBlurArgs';
 
 /// The key light's shadow cascades (formats/s2/lighting.md "The key light's
-/// cascades"): CS_ShadowCascades_Auto fits the cascades to the view's depth
-/// range on the GPU, CS_CullShadowCasters gives each caster batch its
+/// cascades"): CS_ShadowCascades_Auto (or _Manual) fits the cascades to the
+/// view's depth range on the GPU, CS_CullShadowCasters gives each caster batch its
 /// cascades as an indirect draw, the casters draw instanced into the
 /// cascade map, CS_EnvLightMakeEVSM_Blur*'s indirect pairs (only the one
 /// the fit picks has groups) turn each cascade into moments in its atlas
@@ -73,18 +73,31 @@ void _cascadeSet(
     S2BufferRef(_cascades, format: 'R32G32B32A32_FLOAT'),
   );
   f.shadowCascades = cascadesTex;
-  final auto = c.programOrNull('CS_ShadowCascades_Auto');
-  if (auto == null) return;
+  // The scene's `LightEnv Shadow Auto Depth Bounds` picks the fit: on, the
+  // depth reduction's range (CS_ShadowCascades_Auto); off, the camera's and
+  // the view's bounds alone (CS_ShadowCascades_Manual), so the cascades hold
+  // still as the view moves. [formats/s2/lighting.md "The key light's
+  // cascades"]
+  final auto = s2Bool(
+    f.source.sceneKeys,
+    'LightEnv Shadow Auto Depth Bounds',
+    true,
+  );
+  final fit = c.programOrNull(
+    auto ? 'CS_ShadowCascades_Auto' : 'CS_ShadowCascades_Manual',
+  );
+  if (fit == null) return;
   c.dispatch(
     'cascadeFit',
-    auto,
+    fit,
     [count, 1, 1],
     S2Resources(
       blocks: {'BufferCamera': camera, 'BufferShadow': view},
       textures: {
-        'sBufferDepthRange': S2BufferTextureRef(
-          S2BufferRef(S2Targets.depthRange, format: 'R32G32B32A32_FLOAT'),
-        ),
+        if (auto)
+          'sBufferDepthRange': S2BufferTextureRef(
+            S2BufferRef(S2Targets.depthRange, format: 'R32G32B32A32_FLOAT'),
+          ),
       },
       storage: {
         'u0': const S2BufferRef(_cascades, format: 'R32G32B32A32_FLOAT'),

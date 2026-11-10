@@ -43,4 +43,5 @@ CS_CullShadowCasters compute/cull_shadow_casters.glsl
 CS_ApplySkinning compute/apply_skinning.glsl
 CS_LightClustering compute/light_clustering.glsl
 CS_ShadowCascades_Auto compute/shadow_cascades.glsl
+CS_ShadowCascades_Manual compute/shadow_cascades.glsl MANUAL_DEPTH_RANGE
 CS_LineGeneration compute/line_generation.glsl

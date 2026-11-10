@@ -21,6 +21,7 @@ import 'mesh_resources.dart';
 import 'mesh_skinning.dart';
 import 'slice_assets.dart';
 
+part 'mesh_draw_casts.dart';
 part 'mesh_draw_kept.dart';
 part 'mesh_draw_rigs.dart';
 part 'mesh_draw_views.dart';
@@ -161,9 +162,9 @@ class S2MeshDraw {
   /// The light groups the agent casts shadows in (s2LightGroupMask).
   int get groupMask => _agent.groupMask;
 
-  /// Whether the agent casts env-light shadows (`Render EnvLight Shadow
-  /// Cast Enable` not off), read once for every light that asks.
-  bool get castsEnvShadow => _agent.castsEnvShadow;
+  /// Whether the agent casts env-light shadows ([s2CastsEnvShadow]), read
+  /// once for every light that asks.
+  bool get castsEnvShadow => _agent.castsEnvShadow && _agent.materialCasts!;
 
   /// The agent's key-derived values (_AgentKeys), set by [_collect].
   late final _AgentKeys _agent;
@@ -207,6 +208,10 @@ class _AgentKeys {
     _ => 0,
   });
   final _hidden = <String, bool>{};
+
+  /// Whether a material of the agent's meshes casts ([_materialCasts]),
+  /// set by the first frame that reads it.
+  bool? materialCasts;
 
   /// `Mesh <stem> - Visible` is off.
   bool hidden(String stem) =>
@@ -356,6 +361,7 @@ List<S2MeshDraw> _collect(S2Frame f, bool shadow) {
   for (final a in f.source.agents) {
     if ((!a.visible && !every) || a.meshes.isEmpty) continue;
     final keys = s2AgentMemoIn(memo, a, () => _AgentKeys(a));
+    keys.materialCasts ??= _materialCasts(assets, a);
     final rig = rigs(keys.rig);
     final byStem = keys._batches[shadow ? 1 : 0];
     final viewWorld = s2ViewWorld(a);
