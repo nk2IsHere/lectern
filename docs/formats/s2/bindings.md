@@ -117,6 +117,8 @@ Names Ep201's scenes after CaveWonders call that the port lacked; an unbound one
 - `DlgNodeGetNextNode(dlg, node)` (0x1404f83c0) finds the node by name or id and pushes the node table of the node its next link names, nil without one; Dialog.lua's `Dialog_GetTextInChain` walks a chain of text nodes with it.
 - `AgentIsAncestor(agent, ancestor)` (0x14049c030) walks up from the agent's node through its parents' agents: true on reaching the second agent, false at the root, nil without both agents; the end of the episode's cover flow asks it.
 - `Analytics_RecordEvent` (0x1404c71d0) clears its arguments and returns nothing.
+- The `kEventCode…` key constants are Assets.lua's, which ProjectInclude.lua and _system.lua require in tool builds only, so they are nil in the shipped game: Chase.lua's `InputMapperKeyPressed(kEventCodeW)` asks for no key, and a drive keys QTEs by code (W 87, S 83, A 65, D 68, E 69, Q 81). [LOCAL]
+- `PathAgentTo` returns a controller (`tostring` "Controller") where the port's returns a `T3 Object`; no shipped script reads it. A path at a point off the walk boxes stops at their edge on both sides within 3e-5 m (SeaTempleInteriorCenter's stairs). [ORACLE2 ep201 Sea Temple Int. Center]
 - `ControllerFind(name)` (0x1404c8d60) makes the name a Symbol and walks the engine's list of controllers (head 0x1410b92f8, next at +0x28) comparing each one's name Symbol (+0x48), keeping the last match; the constructor (0x140124020) appends to the list's tail, so the answer is the newest controller of that name, nil without one. The sea temple's peek (a dialog script setting its background chore's contribution) and its centre's QTE prompts ask it.
 
 ## No-ops and constants [EXE2]

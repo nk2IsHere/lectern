@@ -15,8 +15,8 @@ button): runs pass no picks to the clickers (debug_run --choose=0,…; the
 exe's rest/debug_frames.txt clicks nothing)."""
 import json, os, sys
 
-# QTE keys by code: W, S, A, D, E, Q (Assets.lua's kEventCodeW and the like are set only in
-# tool builds, so they are nil in the shipped game's Lua).
+# QTE keys by code: W, S, A, D, E, Q (kEventCodeW and the like are Assets.lua's, which
+# ProjectInclude.lua requires in tool builds only: nil in the shipped game's Lua).
 QTE = ('S2CW_QP = nil S2CW_QS = 0 S2CW_QL = -100 S2CW_QK = nil '
        'S2CW_Q = function() local keys = {up = 87, down = 83, left = 65, right = 68, a = 69, b = 69, x = 81, y = 81} '
        'for _, q in ipairs(QTE_GetQuickTimeAgents() or {}) do if q.mProps["QTE - Showing Next Prompt"] and q.promptsCurrent and q.promptsCurrent[1] then '
