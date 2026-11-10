@@ -55,6 +55,20 @@ void main() {
     );
   });
 
+  // Episode.lua's Inventory_InitItem names each item's mesh, which
+  // Crafting.lua puts on the table's slot with SetD3DMeshOnAgent.
+  test('Lua-named meshes, bare or with their extension', () {
+    final files = {'obj_stickCrafting.d3dmesh', 'obj_bone.d3dmesh'};
+    expect(
+      luaNamedFiles([
+        'obj_stickCrafting',
+        'obj_bone.d3dmesh',
+        'obj_none',
+      ], files.contains),
+      files,
+    );
+  });
+
   // Lua switches a scene's walk boxes by name: Ep104's maze dialog runs
   // SceneSetWalkBoxes("adv_farlandsMaze.scene", "adv_farlandsMazeTop.wbox").
   test('Lua-named walk boxes, bare or with their extension', () {
