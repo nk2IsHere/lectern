@@ -231,6 +231,11 @@ class S2FrameRunner {
   int lastDraws = 0, lastDispatches = 0;
   double _pipelineMs = 0;
 
+  /// CPU time making vertex layouts (padded stream copies included), and
+  /// in pipeline creations that failed and were retried (ms; profiles).
+  double _layoutMs = 0, _failedPipelineMs = 0;
+  final _clock = Stopwatch()..start();
+
   /// MCSM_S2_PASS_LOG: the last frame's GPU work in order, one encoder a
   /// line (render passes, dispatches, the sRGB copies, the present copy), to
   /// name a Metal System Trace's encoders.
@@ -321,6 +326,16 @@ class S2FrameRunner {
   /// pipeline creation.
   double lastPrepareMs = 0, lastPrepareLoadMs = 0, lastPreparePipelineMs = 0;
 
+  /// The last [prepare]'s vertex layouts, failed pipeline creations and
+  /// texture creation (ms; profiles).
+  double lastPrepareLayoutMs = 0,
+      lastPrepareFailedMs = 0,
+      lastPrepareTextureMs = 0;
+
+  /// The last [prepare]'s draws left to their frame (a draw the slice
+  /// can't feed).
+  int lastPrepareErrors = 0;
+
   /// Makes ready what [draws] need before a frame records them: their
   /// shaders' shards, pipelines, meshes and slice textures (the builder's
   /// potential draws, S2FrameBuilder.potentialDraws), so the frame that
@@ -340,12 +355,15 @@ class S2FrameRunner {
     });
     final host = _host ??= S2UniformRing();
     final pipelines0 = _pipelineMs;
+    final layouts0 = _layoutMs, failed0 = _failedPipelineMs;
+    var textureUs = 0, errors = 0;
     for (final d in draws) {
       if (!bundled(d.vertex) || !bundled(d.pixel ?? _depthOnly(d))) continue;
       try {
         final vs = assets.shader(d.vertex);
         final fs = d.pixel == null ? null : assets.shader(d.pixel!);
         _drawWith(null, d, host, vs, fs, d.geometry);
+        final at = sw.elapsedMicroseconds;
         for (final (id, res) in [
           (d.vertex, d.vertexResources),
           (d.pixel, d.pixelResources),
@@ -357,15 +375,22 @@ class S2FrameRunner {
             }
           }
         }
+        textureUs += sw.elapsedMicroseconds - at;
       } on StateError {
+        errors++;
         continue;
       } on Exception {
+        errors++;
         continue;
       }
     }
+    lastPrepareErrors = errors;
     lastPrepareMs = sw.elapsedMicroseconds / 1000;
     lastPrepareLoadMs = assets.loadMs - loads0;
     lastPreparePipelineMs = _pipelineMs - pipelines0;
+    lastPrepareLayoutMs = _layoutMs - layouts0;
+    lastPrepareFailedMs = _failedPipelineMs - failed0;
+    lastPrepareTextureMs = textureUs / 1000;
   }
 
   gpu.Texture _presentCopy(gpu.Texture t) {
@@ -513,12 +538,14 @@ class S2FrameRunner {
     if (g is S2MeshGeometry) {
       mesh = assets.mesh(g.mesh);
       final info = assets.index.shaders[d.vertex]!;
+      final at = _clock.elapsedMicroseconds;
       (layout, slots) = mesh.layoutFor(d.vertex, info, skip: g.streams.keys);
       final streams = g.streams.isEmpty ? '' : g.streams.keys.join(',');
       key = (d.vertex, d.pixel, g.mesh, streams);
       if (g.streams.isNotEmpty && !_pipelines.containsKey(key)) {
         layout = _withStreams(layout, info, g);
       }
+      _layoutMs += (_clock.elapsedMicroseconds - at) / 1000;
     } else if (g is S2InlineGeometry) {
       final dropped = assets.droppedInputs[d.vertex] ?? const <String>{};
       final registers = _registersKey[g.registers] ??= g.registers.entries
@@ -545,6 +572,7 @@ class S2FrameRunner {
       key = (d.vertex, d.pixel);
     }
     gpu.RenderPipeline pipeline;
+    final tried = _clock.elapsedMicroseconds;
     try {
       pipeline = _pipelines[key] ??= () {
         final sw = Stopwatch()..start();
@@ -557,6 +585,7 @@ class S2FrameRunner {
         return p;
       }();
     } on Exception catch (e) {
+      _failedPipelineMs += (_clock.elapsedMicroseconds - tried) / 1000;
       // An input the translation declares but the compiled stage dropped
       // (unread, so spirv-opt removed it): leave it out of the layout.
       final m = RegExp(

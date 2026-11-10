@@ -209,7 +209,11 @@ class S2LookHost {
     _log(
       's2 warm-up $scene: ${draws.length} draws, ${f(ms)} ms (listing '
       '${f(listed)}, loads ${f(runner.lastPrepareLoadMs)}, pipelines '
-      '${f(runner.lastPreparePipelineMs)})',
+      '${f(runner.lastPreparePipelineMs)}, failed pipelines '
+      '${f(runner.lastPrepareFailedMs)}, layouts '
+      '${f(runner.lastPrepareLayoutMs)}, textures '
+      '${f(runner.lastPrepareTextureMs)}, ${runner.lastPrepareErrors} draws '
+      'left to their frame)',
     );
   }
 
