@@ -559,6 +559,10 @@ class GameSession implements SceneHooks {
   /// [cameraChanged] or a "Chore" layer add's [_cameraCallbacks]).
   final _lastCalledCamera = <GameScene, GameAgent?>{};
 
+  /// S2 scenes whose "Chore" camera layer a played chore added since the
+  /// last callback flush (session_wiring.dart).
+  final _cameraLayerAdds = <GameScene>{};
+
   /// Whether [i] (or a nested chore of it, to depth 8) has an agent
   /// instance on the scene agent [lower].
   static bool _bindsAgent(ChoreInst i, String lower, int depth) {

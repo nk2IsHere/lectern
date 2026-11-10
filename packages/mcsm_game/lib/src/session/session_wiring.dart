@@ -169,7 +169,14 @@ extension _GameSessionWiring on GameSession {
     runtime.chorePlayed.add((_, inst) {
       for (final sc in [...scenes.active]) {
         if (GameSession._bindsAgent(inst, sc.name.toLowerCase(), 0)) {
-          _cameraCallbacks(sc);
+          if (runtime.engine.minecraft2) {
+            // Minecraft2.exe runs them at the next callback flush, so a
+            // camera idle a change callback plays (Camera.lua's SetCamIdle)
+            // is not called back from inside its own play (same section).
+            _cameraLayerAdds.add(sc);
+          } else {
+            _cameraCallbacks(sc);
+          }
         }
       }
     });

@@ -228,6 +228,7 @@ extension GameSessionFrame on GameSession {
       lua.sm.pcallMain(preloaded.removeAt(0), const []);
     }
     if (!_closed) drive?.afterTick(this);
+    _flushCameraLayerAdds();
     phase = '';
   }
 
@@ -238,7 +239,23 @@ extension GameSessionFrame on GameSession {
 
   /// A property-callback flush: Lua callbacks run as new threads
   /// with the key Symbol and the value re-read now.
-  void flush() => runtime.props.flush(runKeyCallback);
+  void flush() {
+    _flushCameraLayerAdds();
+    runtime.props.flush(runKeyCallback);
+  }
+
+  /// S2's "Chore" camera layer adds since the last flush: each scene's
+  /// camera-change callbacks once; a callback's own chore play waits for
+  /// the next flush.
+  void _flushCameraLayerAdds() {
+    if (_cameraLayerAdds.isEmpty) return;
+    final due = [..._cameraLayerAdds];
+    _cameraLayerAdds.clear();
+    for (final sc in due) {
+      if (_closed) return;
+      if (sc.active) _cameraCallbacks(sc);
+    }
+  }
 
   /// One key callback: an engine one is called; a Lua one runs as a new
   /// thread with the key Symbol and the value re-read from [set] now.
