@@ -135,3 +135,4 @@ CS_ComputeTest compute/small.glsl SMALL_COMPUTE_TEST
 CS_EnlightenMakeDusters_Point compute/dusters.glsl
 CS_EnlightenMakeDusters_Spot compute/dusters.glsl DUSTER_SPOT
 CS_EnlightenMakeDusters_Directional compute/dusters.glsl
+CS_BokehSprites compute/bokeh_sprites.glsl
