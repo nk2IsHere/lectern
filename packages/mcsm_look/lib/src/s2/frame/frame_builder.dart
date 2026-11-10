@@ -90,10 +90,18 @@ bool _same(List<double> a, List<double> b) {
 /// the agent's keys may have changed (S2SceneAgent.keysVersion) or the
 /// source can't tell; [make] must read nothing but [a]'s keys and data
 /// that never change.
-T s2AgentMemo<T>(S2Frame f, S2SceneAgent a, String slot, T Function() make) {
+T s2AgentMemo<T>(S2Frame f, S2SceneAgent a, String slot, T Function() make) =>
+    s2AgentMemoIn(f.memory.agentMemo[slot] ??= {}, a, make);
+
+/// [s2AgentMemo] in a slot's [memo] (S2FrameMemory.agentMemo), looked up
+/// once for a walk over every agent.
+T s2AgentMemoIn<T>(
+  Map<String, (int, Object?, Object?)> memo,
+  S2SceneAgent a,
+  T Function() make,
+) {
   final v = a.keysVersion;
   if (v == null) return make();
-  final memo = f.memory.agentMemo[slot] ??= {};
   final had = memo[a.name];
   if (had != null && had.$1 == v && identical(had.$3, a.keysSet)) {
     return had.$2 as T;
@@ -192,12 +200,12 @@ class S2Frame {
     final lights = <S2EnvLight>[];
     final envs = <S2Environment>[];
     final groups = <S2LightGroup>[];
+    final kinds = memory.agentMemo['light kinds'] ??= {};
     for (final a in source.agents) {
       // Which of the light kinds the agent is, from its keys.
-      final (isLight, isEnv, isGroup) = s2AgentMemo(
-        this,
+      final (isLight, isEnv, isGroup) = s2AgentMemoIn(
+        kinds,
         a,
-        'light kinds',
         () => (
           a.keys('EnvLight - Type') != null,
           a.keys('Env - Groups') != null,

@@ -21,11 +21,14 @@ List<double> _cameraPlanes(S2Frame f) =>
 
 final _planes = Expando<List<double>>('s2 camera planes');
 
-/// The opaque batches in the camera's view.
-List<S2MeshDraw> _opaque(S2Frame f) => [
+/// The opaque batches in the camera's view, culled once a frame for the
+/// G-buffer and the main pass.
+List<S2MeshDraw> _opaque(S2Frame f) => _opaques[f] ??= [
   for (final d in s2MeshDraws(f))
     if (!d.translucent && s2MeshDrawInView(d, _cameraPlanes(f))) d,
 ];
+
+final _opaques = Expando<List<S2MeshDraw>>('s2 opaque draws');
 
 /// The G-buffer's stencil test: every drawn pixel takes the draw's
 /// reference in its low seven bits. [ORACLE2 ep201 recap, cs_Enter_16
@@ -85,7 +88,13 @@ void s2AddMainPass(S2Frame f) {
       if (d.translucent && s2MeshDrawInView(d, _cameraPlanes(f))) d,
   ]);
   String program(S2MeshDraw d) =>
-      s2DrawProgram(f, d, passType: 0)?.program?.passes.first.pixel ?? '';
+      s2DrawProgram(
+        f,
+        d,
+        passType: 0,
+        keep: 'main',
+      )?.program?.passes.first.pixel ??
+      '';
   for (final d in [...s2SortMain(f, _opaque(f), program), ...translucent]) {
     final draw = s2MeshDrawPlan(f, d, passType: 0, keep: 'main');
     if (draw != null) pass.draws.add(draw);

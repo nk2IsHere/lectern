@@ -9,11 +9,16 @@ import 'light_env_model.dart';
 /// One light of a cinematic rig (`module_cin_light.prop`'s `CinLight - …`
 /// keys) with its world rotation.
 class S2CinLight {
-  S2CinLight(this.keys, this.rotation);
+  S2CinLight(this.keys, List<double> rotation) : _rotation = (() => rotation);
+
+  /// A light whose rotation is read when first asked for: placing a light
+  /// agent costs, and a rig out of view never asks.
+  S2CinLight.placed(this.keys, this._rotation);
   final S2KeyValue keys;
+  final List<double> Function() _rotation;
 
   /// The light agent's world rotation (x, y, z, w).
-  final List<double> rotation;
+  late final List<double> rotation = _rotation();
 
   double _f(String k, double d) => ucrt.r32(s2Float(keys, 'CinLight - $k', d));
 }

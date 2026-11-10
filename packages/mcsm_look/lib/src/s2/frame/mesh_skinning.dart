@@ -100,12 +100,17 @@ void s2FinishSkinning(S2Frame f) {
   for (final (i, a) in f.source.agents.indexed) {
     agentAt[a.name] = i;
   }
-  int rank(_Skinned s) =>
-      (agentAt[s.draw.agent.name] ?? 0) * 4096 +
-      s.draw.agent.meshes.indexOf(s.draw.stem);
-  final order = all.values.toList()..sort((x, y) => rank(y).compareTo(rank(x)));
+  // Each mesh's rank once, then sorted as by the ranks themselves.
+  final ranked = [
+    for (final s in all.values)
+      (
+        (agentAt[s.draw.agent.name] ?? 0) * 4096 +
+            s.draw.agent.meshes.indexOf(s.draw.stem),
+        s,
+      ),
+  ]..sort((x, y) => y.$1.compareTo(x.$1));
   final dispatches = <S2PassPlan>[];
-  for (final s in order) {
+  for (final (_, s) in ranked) {
     final d = s.draw;
     final palette = d.agent.bones?.call(d.mesh.bones);
     if (palette == null) {

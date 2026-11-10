@@ -1,0 +1,84 @@
+part of 'mesh_draws.dart';
+
+/// The frame's cinematic rigs by the Symbol `Render CinLight Rig` holds:
+/// the rig agent's keys and its key, fill and rim light agents (each named
+/// by a `CinRig - Light Agent …` Symbol). (formats/s2/lighting.md
+/// "Cinematic light rigs")
+S2CinRig? Function(Object?) _rigs(S2Frame f) {
+  // Made on the first rig asked for: most agents name none.
+  Map<String, S2SceneAgent>? symbols;
+  Map<String, S2SceneAgent> bySymbol() =>
+      symbols ??= {for (final a in f.source.agents) _symbolOf(a.name): a};
+  S2SceneAgent? find(Object? v) => switch (v) {
+    {r'$sym': final String h} => bySymbol()[s2Hex64(h)],
+    final String n => bySymbol()[_symbolOf(n)],
+    _ => null,
+  };
+  final cache = <String, S2CinRig?>{};
+  return (Object? v) {
+    final rig = find(v);
+    if (rig == null || !rig.visible) return null;
+    return cache.putIfAbsent(rig.name, () {
+      S2CinLight? light(String slot) {
+        final a = find(rig.keys('CinRig - Light Agent $slot'));
+        if (a == null || a.keys('CinLight - Enabled') == false) return null;
+        return S2CinLight.placed(a.keys, () => a.rotation);
+      }
+
+      return S2CinRig(rig.keys, light('Key'), light('Fill'), light('Rim'));
+    });
+  };
+}
+
+/// An agent name's Symbol, hashed once per name.
+String _symbolOf(String name) =>
+    _symbols[name] ??= s2SymbolConcat(_zero16, name);
+
+final _symbols = <String, String>{};
+
+/// The quality-0 entries of an agent's `Render Scene Lightmap Data` by
+/// mesh file name.
+Map<String, S2LightmapEntry> _lightmaps(S2KeyValue keys) {
+  final v = keys('Render Scene Lightmap Data');
+  if (v is! Map) return const {};
+  final out = <String, S2LightmapEntry>{};
+  for (final e in (v['mEntries'] as List? ?? const []).cast<Map>()) {
+    if (e['mLightQuality'] != 0) continue;
+    List<double> d(String k) => [
+      for (final x in e[k] as List) (x as num).toDouble(),
+    ];
+    out[(e['mMeshName'] as Map)['name'] as String] = S2LightmapEntry(
+      d('mTextureScale'),
+      d('mTextureOffset'),
+      e['mTexturePage'] as int,
+    );
+  }
+  return out;
+}
+
+/// The scene's lightmap atlas of [page] at quality 0: its
+/// T3LightSceneInternalData (scene key 196a7bbc07302422) page's texture.
+String? _atlas(S2Frame f, int page) {
+  final pages = _atlases[f] ??= {};
+  return pages.containsKey(page)
+      ? pages[page]
+      : pages[page] = _atlasOf(f, page);
+}
+
+final _atlases = Expando<Map<int, String?>>('s2 lightmap atlases');
+
+String? _atlasOf(S2Frame f, int page) {
+  final v = f.source.sceneKeys('196a7bbc07302422');
+  if (v is! Map) return null;
+  final q = v['mEntryForQuality[0]'];
+  if (q is! Map) return null;
+  final pages = q['mLightmapPages'] as List? ?? const [];
+  if (page >= pages.length) return null;
+  final file = ((pages[page] as Map)['mhTextureAtlas'] as Map?)?['file'];
+  return file is String ? _stem(file) : null;
+}
+
+String _stem(String file) {
+  final dot = file.lastIndexOf('.');
+  return dot < 0 ? file : file.substring(0, dot);
+}

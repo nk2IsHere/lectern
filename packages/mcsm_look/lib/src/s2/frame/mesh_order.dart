@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:math' as math;
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
@@ -69,39 +70,39 @@ List<S2MeshDraw> _mainOrder(
   List<S2MeshDraw> list,
   String Function(S2MeshDraw) program,
 ) {
-  final programs = <String, int>{}, materials = <(String, Object), int>{};
-  final keys = <S2MeshDraw, (int, int, int, int)>{};
-  for (final d in list) {
-    final p = programs.putIfAbsent(program(d), () => programs.length);
-    final m = materials.putIfAbsent(
-      // The material object is the slice's one per mesh and index.
-      (d.agent.name, d.material),
-      () => materials.length,
-    );
-    final kind = const {2, 3, 4, 10, 11, 12, 13, 14}.contains(d.blendMode)
-        ? 2
-        : 0;
-    keys[d] = (kind, _layer(d), p, m);
-  }
-  bool less(S2MeshDraw a, S2MeshDraw b) {
-    final x = keys[a]!, y = keys[b]!;
-    if (x.$1 != y.$1) return x.$1 < y.$1;
-    if (x.$2 != y.$2) return x.$2 < y.$2;
-    if (x.$3 != y.$3) return x.$3 < y.$3;
-    return x.$4 < y.$4;
-  }
+  final programs = <String, int>{};
+  // The material object is the slice's one per mesh and index.
+  final materials = <String, HashMap<Object, int>>{};
+  var nMaterials = 0;
+  // Kind, layer, program and material rank packed high to low (2, 16, 22
+  // and 22 bits): one integer compares as the four in turn.
+  final keys = [
+    for (final d in list)
+      (_alphaTestModes.contains(d.blendMode) ? 2 : 0) << 60 |
+          _layer(d) << 44 |
+          programs.putIfAbsent(program(d), () => programs.length) << 22 |
+          (materials[d.agent.name] ??= HashMap.identity()).putIfAbsent(
+            d.material,
+            () => nMaterials++,
+          ),
+  ];
+  return _sorted(list, keys);
+}
 
-  final v = [...list];
-  msvcSort(v, less);
-  return v;
+const _alphaTestModes = {2, 3, 4, 10, 11, 12, 13, 14};
+
+/// [list] sorted by [keys] (one per draw, ascending) with the exe's sort:
+/// its indices sort as the draws would, comparing the same keys.
+List<S2MeshDraw> _sorted(List<S2MeshDraw> list, List<int> keys) {
+  final order = List.generate(list.length, (i) => i);
+  msvcSort(order, (a, b) => keys[a] < keys[b]);
+  return [for (final i in order) list[i]];
 }
 
 /// The G-buffer's draw order: the opaque depth key over the list.
 List<S2MeshDraw> s2SortOpaque(S2Frame f, List<S2MeshDraw> draws) {
   final v = _listOrder(draws);
-  final key = {for (final d in v) d: _opaqueKey(_depth(f, d))};
-  msvcSort(v, (a, b) => key[a]! < key[b]!);
-  return v;
+  return _sorted(v, [for (final d in v) _opaqueKey(_depth(f, d))]);
 }
 
 /// The main pass's opaque order (see [_mainOrder]); [program] names a

@@ -36,6 +36,7 @@ S2ShadowSceneBounds _build(S2Frame f) {
   final rect = _viewRect(f);
   final lo = [double.infinity, double.infinity, double.infinity];
   final hi = [-double.infinity, -double.infinity, -double.infinity];
+  final boxes = _boxes[f.memory] ??= {};
   for (final a in f.source.agents) {
     if (!a.visible) continue;
     for (final stem in a.meshes) {
@@ -45,19 +46,12 @@ S2ShadowSceneBounds _build(S2Frame f) {
       // Only meshes with shadow batches count (the sky's clouds have none
       // and stay out of the oracle's scene box). [ORACLE2 A2 capture]
       if (box == null || !mesh!.hasShadowBatches) continue;
-      final p = _point;
-      for (var k = 0; k < 8; k++) {
-        _toWorldInto(
-          a.world,
-          box[(k & 1) * 3],
-          box[1 + ((k >> 1) & 1) * 3],
-          box[2 + ((k >> 2) & 1) * 3],
-          p,
-        );
-        for (var i = 0; i < 3; i++) {
-          if (_f(lo[i] - p[i]) >= 0) lo[i] = p[i];
-          if (_f(hi[i] - p[i]) < 0) hi[i] = p[i];
-        }
+      final m = _worldBox(boxes[a.name] ??= {}, stem, a.world, box);
+      // The mesh's own union first: taking the last least and the first
+      // greatest corner, as the union of all corners does.
+      for (var i = 0; i < 3; i++) {
+        if (_f(lo[i] - m.box[i]) >= 0) lo[i] = m.box[i];
+        if (_f(hi[i] - m.box[3 + i]) < 0) hi[i] = m.box[3 + i];
       }
     }
   }
@@ -94,7 +88,12 @@ S2ShadowSceneBounds _build(S2Frame f) {
     if (box == null) continue;
     final key = (d.agent.name, d.stem);
     if (!(reach[key] ??= _overlaps(
-      _boxRect(d.agent.world, box, rect.$1),
+      _worldBox(
+        boxes[d.agent.name] ??= {},
+        d.stem,
+        d.agent.world,
+        box,
+      ).rect(rect.$1),
       rect.$2,
     ))) {
       continue;
@@ -105,6 +104,80 @@ S2ShadowSceneBounds _build(S2Frame f) {
     for (final g in groups.values) S2ShadowCaster(g),
   ]);
 }
+
+/// A mesh's box through its agent's world matrix, kept from frame to frame
+/// while the matrix holds bit for bit: the union of its eight corners in
+/// float32 (min, max) and its light-space rectangle under the last rotation.
+class _WorldBox {
+  _WorldBox(this.world, this.box);
+  final Float32List world;
+  final Float64List box;
+  List<double>? _rot, _rect;
+  List<double>? _corners;
+
+  /// The corners' x, y rectangle through rotation [rot] ([_boxRect]).
+  List<double> rect(List<double> rot) {
+    if (_rot case final r? when _sameDoubles(r, rot)) return _rect!;
+    _rot = List.of(rot);
+    return _rect = _rect4(_corners!, rot);
+  }
+}
+
+/// The kept [_WorldBox] of mesh [stem] in [byStem] under [world], made
+/// again when the matrix moved.
+_WorldBox _worldBox(
+  Map<String, _WorldBox> byStem,
+  String stem,
+  Float32List world,
+  List<double> box,
+) {
+  final had = byStem[stem];
+  if (had != null && _sameBits(had.world, world)) return had;
+  final m = _WorldBox(Float32List.fromList(world), Float64List(6));
+  final lo = [double.infinity, double.infinity, double.infinity];
+  final hi = [-double.infinity, -double.infinity, -double.infinity];
+  final corners = <double>[];
+  final p = _point;
+  for (var k = 0; k < 8; k++) {
+    final x = box[(k & 1) * 3];
+    final y = box[1 + ((k >> 1) & 1) * 3];
+    final z = box[2 + ((k >> 2) & 1) * 3];
+    _toWorldInto(world, x, y, z, p);
+    for (var i = 0; i < 3; i++) {
+      if (_f(lo[i] - p[i]) >= 0) lo[i] = p[i];
+      if (_f(hi[i] - p[i]) < 0) hi[i] = p[i];
+    }
+    corners.addAll(_toWorld(world, [x, y, z]));
+  }
+  m.box.setAll(0, [...lo, ...hi]);
+  m._corners = corners;
+  return byStem[stem] = m;
+}
+
+/// Each agent's meshes' kept world boxes, by agent and mesh.
+final _boxes = Expando<Map<String, Map<String, _WorldBox>>>('s2 world boxes');
+
+bool _sameBits(Float32List a, Float32List b) {
+  if (a.length != b.length) return false;
+  final ia = Int32List.view(a.buffer, a.offsetInBytes, a.length);
+  final ib = Int32List.view(b.buffer, b.offsetInBytes, b.length);
+  for (var i = 0; i < ia.length; i++) {
+    if (ia[i] != ib[i]) return false;
+  }
+  return true;
+}
+
+bool _sameDoubles(List<double> a, List<double> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i] || a[i].isNegative != b[i].isNegative) return false;
+  }
+  return true;
+}
+
+/// [_rect] of eight points given as x, y, z triples.
+List<double> _rect4(List<double> xyz, List<double> rot) =>
+    _rect([for (var k = 0; k < 8; k++) xyz.sublist(k * 3, k * 3 + 3)], rot);
 
 /// [_toWorld] of (x, y, z) into [out].
 void _toWorldInto(
@@ -181,16 +254,6 @@ List<double> _rect(List<List<double>> points, List<double> rot) {
   }
   return r;
 }
-
-List<double> _boxRect(Float32List w, List<double> box, List<double> rot) =>
-    _rect([
-      for (var k = 0; k < 8; k++)
-        _toWorld(w, [
-          box[(k & 1) * 3],
-          box[1 + ((k >> 1) & 1) * 3],
-          box[2 + ((k >> 2) & 1) * 3],
-        ]),
-    ], rot);
 
 bool _overlaps(List<double> a, List<double> b) =>
     a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];

@@ -22,6 +22,7 @@ import 'mesh_skinning.dart';
 import 'slice_assets.dart';
 
 part 'mesh_draw_kept.dart';
+part 'mesh_draw_rigs.dart';
 part 'mesh_draw_views.dart';
 
 /// The empty symbol, which names concatenate onto.
@@ -308,7 +309,9 @@ bool _mirrored(S2KeyValue keys) {
 final _draws = Expando<Map<bool, List<S2MeshDraw>>>('s2 mesh draws');
 
 _AgentKeys _agentKeys(S2Frame f, S2SceneAgent a) =>
-    s2AgentMemo(f, a, 'mesh draws', () => _AgentKeys(a));
+    s2AgentMemo(f, a, _meshDrawsSlot, () => _AgentKeys(a));
+
+const _meshDrawsSlot = 'mesh draws';
 
 /// Whether agent [a]'s mesh [stem] is hidden (`Mesh <stem> - Visible`
 /// off), read once while its keys hold.
@@ -330,9 +333,10 @@ List<S2MeshDraw> _collect(S2Frame f, bool shadow) {
   final out = <S2MeshDraw>[];
   final rigs = _rigs(f);
   final every = f.everyAgent;
+  final memo = f.memory.agentMemo[_meshDrawsSlot] ??= {};
   for (final a in f.source.agents) {
     if ((!a.visible && !every) || a.meshes.isEmpty) continue;
-    final keys = _agentKeys(f, a);
+    final keys = s2AgentMemoIn(memo, a, () => _AgentKeys(a));
     final rig = rigs(keys.rig);
     final byStem = keys._batches[shadow ? 1 : 0];
     for (final stem in a.meshes) {
@@ -369,84 +373,6 @@ List<S2MeshDraw> _collect(S2Frame f, bool shadow) {
     }
   }
   return out;
-}
-
-/// The frame's cinematic rigs by the Symbol `Render CinLight Rig` holds:
-/// the rig agent's keys and its key, fill and rim light agents (each named
-/// by a `CinRig - Light Agent …` Symbol). (formats/s2/lighting.md
-/// "Cinematic light rigs")
-S2CinRig? Function(Object?) _rigs(S2Frame f) {
-  // Made on the first rig asked for: most agents name none.
-  Map<String, S2SceneAgent>? symbols;
-  Map<String, S2SceneAgent> bySymbol() => symbols ??= {
-    for (final a in f.source.agents) s2SymbolConcat(_zero16, a.name): a,
-  };
-  S2SceneAgent? find(Object? v) => switch (v) {
-    {r'$sym': final String h} => bySymbol()[s2Hex64(h)],
-    final String n => bySymbol()[s2SymbolConcat(_zero16, n)],
-    _ => null,
-  };
-  final cache = <String, S2CinRig?>{};
-  return (Object? v) {
-    final rig = find(v);
-    if (rig == null || !rig.visible) return null;
-    return cache.putIfAbsent(rig.name, () {
-      S2CinLight? light(String slot) {
-        final a = find(rig.keys('CinRig - Light Agent $slot'));
-        if (a == null || a.keys('CinLight - Enabled') == false) return null;
-        return S2CinLight(a.keys, a.rotation);
-      }
-
-      return S2CinRig(rig.keys, light('Key'), light('Fill'), light('Rim'));
-    });
-  };
-}
-
-/// The quality-0 entries of an agent's `Render Scene Lightmap Data` by
-/// mesh file name.
-Map<String, S2LightmapEntry> _lightmaps(S2KeyValue keys) {
-  final v = keys('Render Scene Lightmap Data');
-  if (v is! Map) return const {};
-  final out = <String, S2LightmapEntry>{};
-  for (final e in (v['mEntries'] as List? ?? const []).cast<Map>()) {
-    if (e['mLightQuality'] != 0) continue;
-    List<double> d(String k) => [
-      for (final x in e[k] as List) (x as num).toDouble(),
-    ];
-    out[(e['mMeshName'] as Map)['name'] as String] = S2LightmapEntry(
-      d('mTextureScale'),
-      d('mTextureOffset'),
-      e['mTexturePage'] as int,
-    );
-  }
-  return out;
-}
-
-/// The scene's lightmap atlas of [page] at quality 0: its
-/// T3LightSceneInternalData (scene key 196a7bbc07302422) page's texture.
-String? _atlas(S2Frame f, int page) {
-  final pages = _atlases[f] ??= {};
-  return pages.containsKey(page)
-      ? pages[page]
-      : pages[page] = _atlasOf(f, page);
-}
-
-final _atlases = Expando<Map<int, String?>>('s2 lightmap atlases');
-
-String? _atlasOf(S2Frame f, int page) {
-  final v = f.source.sceneKeys('196a7bbc07302422');
-  if (v is! Map) return null;
-  final q = v['mEntryForQuality[0]'];
-  if (q is! Map) return null;
-  final pages = q['mLightmapPages'] as List? ?? const [];
-  if (page >= pages.length) return null;
-  final file = ((pages[page] as Map)['mhTextureAtlas'] as Map?)?['file'];
-  return file is String ? _stem(file) : null;
-}
-
-String _stem(String file) {
-  final dot = file.lastIndexOf('.');
-  return dot < 0 ? file : file.substring(0, dot);
 }
 
 /// What a frame computes once per agent, mesh or light group and shares
@@ -562,27 +488,59 @@ int s2DrawLightBits(S2Frame f, int? group, {S2CinRig? rig}) {
 final s2BlendClassViews = Expando<bool>('s2 blend-class views');
 
 /// The program [d] draws with in a material pass of [passType], with the
-/// pass's own dynamic bits [passBits].
+/// pass's own dynamic bits [passBits]; the program of its draw kept in
+/// pass slot [keep] (s2MeshDrawPlan) when that draw asked the same.
 S2ProgramChoice? s2DrawProgram(
   S2Frame f,
   S2MeshDraw d, {
   required int passType,
   int passBits = 0,
+  String? keep,
 }) {
+  final (staticRequest, dynamicRequest, blendMode) = _requests(f, d, passBits);
+  if (keep != null) {
+    final had = d._batches.kept[keep]?[d.batchIndex];
+    if (had != null &&
+        had.inputs.asks(
+          d,
+          passType,
+          staticRequest,
+          dynamicRequest,
+          blendMode,
+        )) {
+      return had.inputs.choice;
+    }
+  }
+  return _program(f, d, passType, staticRequest, dynamicRequest, blendMode);
+}
+
+/// [d]'s static and dynamic program requests and the blend mode its view
+/// takes the program by.
+(int, int, int) _requests(S2Frame f, S2MeshDraw d, int passBits) => (
   // Without the HBAO passes nothing writes their target, so meshes ask for
   // no HBAO. [INF]
-  final staticRequest = s2StaticRequest(
+  s2StaticRequest(
     skinned: d.skinned,
     lightmapped: d.lightmap != null,
     hbao: s2HbaoOn(f),
-  );
-  final dynamicRequest = s2DynamicRequest(
+  ),
+  s2DynamicRequest(
     lightBits: s2DrawLightBits(f, d.group, rig: d.cinRig),
     passBits: passBits,
     blendMode: d.blendMode,
     translucent: d.translucent,
-  );
-  final blendMode = s2BlendClassViews[f] == true ? d.blendMode : 0;
+  ),
+  s2BlendClassViews[f] == true ? d.blendMode : 0,
+);
+
+S2ProgramChoice? _program(
+  S2Frame f,
+  S2MeshDraw d,
+  int passType,
+  int staticRequest,
+  int dynamicRequest,
+  int blendMode,
+) {
   // Per material slot and key chain (the slice's cached material keeps
   // both from frame to frame).
   final allowed = (_allowed[d.chain] ??= {})[d.slot] ??=
@@ -661,7 +619,18 @@ S2DrawPlan? s2MeshDrawPlan(
   Map<int, (S2BufferRef, int, String)> streams = const {},
   String? keep,
 }) {
-  final choice = s2DrawProgram(f, d, passType: passType, passBits: passBits);
+  final (staticRequest, dynamicRequest, blendMode) = _requests(f, d, passBits);
+  final kept = keep == null
+      ? null
+      : d._batches.kept[keep] ??= List.filled(d.mesh.batches.length, null);
+  final had = kept?[d.batchIndex];
+  // A kept draw's program again without its lookups: the same requests
+  // of the same batch under the same keys.
+  final choice =
+      had != null &&
+          had.inputs.asks(d, passType, staticRequest, dynamicRequest, blendMode)
+      ? had.inputs.choice
+      : _program(f, d, passType, staticRequest, dynamicRequest, blendMode);
   final pass = choice?.program?.passes.first;
   if (pass == null || pass.vertex == null) {
     f.context.warnings.add(
@@ -672,12 +641,12 @@ S2DrawPlan? s2MeshDrawPlan(
   final engine = s2MeshEngineTextures(f);
   final cin = f.cinShadows[d.agent.name];
   _DrawInputs? inputs;
-  List<_Kept?>? kept;
-  if (keep != null) {
+  if (kept != null) {
     inputs = _DrawInputs(
       f,
       d,
       choice!,
+      (staticRequest, dynamicRequest, blendMode),
       passType,
       blocks,
       textures,
@@ -691,10 +660,7 @@ S2DrawPlan? s2MeshDrawPlan(
       engine,
       cin,
     );
-    kept = d._batches.kept[keep] ??= List.filled(d.mesh.batches.length, null);
-    if (kept[d.batchIndex] case final had? when had.holds(inputs, f, d)) {
-      return had.again(f, d);
-    }
+    if (had != null && had.holds(inputs, f, d)) return had.again(f, d);
   }
   final label = d.label;
   final warnings = f.context.warnings.length;

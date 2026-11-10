@@ -41,6 +41,7 @@ final class _DrawInputs {
     S2Frame f,
     S2MeshDraw d,
     this.choice,
+    this.requests,
     this.passType,
     this.blocks,
     this.textures,
@@ -59,6 +60,9 @@ final class _DrawInputs {
       width = f.context.width,
       height = f.context.height;
   final S2ProgramChoice choice;
+
+  /// The static and dynamic requests and blend mode [choice] answers.
+  final (int, int, int) requests;
   final int passType, stencilRef, instances, width, height;
   final Map<String, Uint8List> blocks;
   final Map<String, (S2TextureRef, S2SamplerState?)> textures, engine;
@@ -71,6 +75,21 @@ final class _DrawInputs {
   final _AgentKeys agent;
   final String? lightmapTexture;
   final bool rig;
+
+  /// Whether [d] asks [choice]'s program: the same pass and requests under
+  /// the same keys (so the same batch, material and chain).
+  bool asks(
+    S2MeshDraw d,
+    int passType,
+    int staticRequest,
+    int dynamicRequest,
+    int blendMode,
+  ) =>
+      identical(agent, d._agent) &&
+      this.passType == passType &&
+      requests.$1 == staticRequest &&
+      requests.$2 == dynamicRequest &&
+      requests.$3 == blendMode;
 
   /// Whether a draw made from [o] would be the one made from these: the
   /// same objects (the frame's shared ones are kept from frame to frame),
