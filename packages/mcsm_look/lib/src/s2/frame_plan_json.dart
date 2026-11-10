@@ -46,7 +46,7 @@ Map<String, Object?> planToJson(
             if (t.srgb) 'srgb': true,
           },
           S2BufferTexture(:final bytes, :final format) => {
-            'buffer': putBlob(bytes),
+            'buffer': putBlob(p.block(bytes)),
             'format': format,
           },
           S2ConstantTexture(

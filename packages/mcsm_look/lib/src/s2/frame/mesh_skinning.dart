@@ -138,18 +138,34 @@ void s2FinishSkinning(S2Frame f) {
     }
     // A mesh posed as last frame, bit for bit, with the same BufferObject
     // skins the same: its dispatch is kept (the plan codec and the runner
-    // take it as before).
+    // take it as before). One posed anew binds its palette and BufferObject
+    // by role (S2FrameRole) from then on, so its dispatch stays the same
+    // object while its bytes change each frame; a role, once taken, stays.
     final object = s2DrawObjectBlock(f, d);
     final name = _names(d).$2;
     final had = kept[name];
-    if (had != null &&
-        identical(had.object, object) &&
+    final same =
+        had != null &&
         identical(had.plan.shader, shaderId) &&
-        identical(had.buffer, s.buffer) &&
-        _sameBits(had.palette, palette)) {
+        identical(had.buffer, s.buffer);
+    final still = same && _sameBits(had.palette, palette);
+    // The palette's bytes: last frame's object while they hold bit for bit.
+    final bytes = still ? had.bytes : palette.buffer.asUint8List();
+    if (same && had.roles) {
+      f.context
+        ..role(_paletteRole(name), bytes)
+        ..role(_objectRole(d), object);
+      had
+        ..palette = palette
+        ..bytes = bytes;
       dispatches.add(had.plan);
       continue;
     }
+    if (still && identical(had.object, object)) {
+      dispatches.add(had.plan);
+      continue;
+    }
+    final roles = same;
     final (srcStride, src) = d.mesh.vertexBuffer(0);
     final n = d.mesh.vertexCount;
     // The mesh's alone (its counts and strides): one block for every frame.
@@ -166,10 +182,15 @@ void s2FinishSkinning(S2Frame f) {
       shaderId,
       [(n + 63) >> 6, 1, 1],
       S2Resources(
-        blocks: {'BufferMesh': mesh, 'BufferObject': object},
+        blocks: {
+          'BufferMesh': mesh,
+          'BufferObject': roles
+              ? f.context.role(_objectRole(d), object)
+              : object,
+        },
         textures: {
           'sSkinningBuffer': S2BufferTexture(
-            palette.buffer.asUint8List(),
+            roles ? f.context.role(_paletteRole(name), bytes) : bytes,
             'R32G32B32A32_FLOAT',
           ),
         },
@@ -182,7 +203,7 @@ void s2FinishSkinning(S2Frame f) {
       ),
     );
     dispatches.add(plan);
-    kept[name] = _KeptSkin(object, s.buffer, palette, plan);
+    kept[name] = _KeptSkin(object, s.buffer, palette, bytes, plan, roles);
   }
   f.context.passes.insertAll(at, dispatches);
 }
@@ -231,14 +252,35 @@ List<_Skinned> _sorted(List<_Skinned> all, List<int> ranks) => [
     s,
 ];
 
-/// A skinned mesh's dispatch with what it was made from.
+/// A skinned mesh's dispatch with what it was made from: its BufferObject,
+/// output buffer, palette (and the palette's bytes as the plan binds them)
+/// and whether it binds the palette and BufferObject by role.
 final class _KeptSkin {
-  _KeptSkin(this.object, this.buffer, this.palette, this.plan);
+  _KeptSkin(
+    this.object,
+    this.buffer,
+    this.palette,
+    this.bytes,
+    this.plan,
+    this.roles,
+  );
   final Uint8List object;
   final String buffer;
-  final Float32List palette;
+  Float32List palette;
+  Uint8List bytes;
   final S2DispatchPlan plan;
+  final bool roles;
 }
+
+/// The role a skinning dispatch [name] binds its palette by.
+S2FrameRole _paletteRole(String name) =>
+    _paletteRoles[name] ??= S2FrameRole('palette $name');
+final _paletteRoles = <String, S2FrameRole>{};
+
+/// The role of [d]'s agent's BufferObject, as its moving draws bind it.
+S2FrameRole _objectRole(S2MeshDraw d) =>
+    _objectRoles[d.agent.name] ??= S2FrameRole('BufferObject ${d.agent.name}');
+final _objectRoles = <String, S2FrameRole>{};
 
 /// Whether [a] holds [b]'s floats bit for bit.
 bool _sameBits(Float32List a, Float32List b) {

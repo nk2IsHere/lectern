@@ -375,15 +375,21 @@ Object? Function(String key) s2GroupKeys(
   Object? Function(String key) groupDefaults,
 ) {
   final over = <String, Object?>{};
-  for (final k in s2GroupOverrides) {
-    final v = group('Emitters - $k');
-    if (v == null || _same(v, groupDefaults('Emitters - $k'))) continue;
-    over['Emitter - $k'] = v;
+  for (final (groupKey, entryKey) in _groupKeyNames) {
+    final v = group(groupKey);
+    if (v == null || _same(v, groupDefaults(groupKey))) continue;
+    over[entryKey] = v;
   }
   final on = group('Emitters - Enabled');
   if (on is bool) over['Emitter - Enabled'] = on;
   return (key) => over.containsKey(key) ? over[key] : entry(key);
 }
+
+/// Each [s2GroupOverrides] key's name on a group and on an emitter, made
+/// once: the step asks for them per emitter entry and frame.
+final _groupKeyNames = [
+  for (final k in s2GroupOverrides) ('Emitters - $k', 'Emitter - $k'),
+];
 
 /// A nested group's keys (`VFX Group Properties`) under its owner group
 /// [owner]: each `Emitters - …` key of [s2GroupOverrides] (and `Emitters -

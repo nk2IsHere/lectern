@@ -661,69 +661,25 @@ class AgentWorld {
     String joint, {
     Map<String, JointValue>? pose,
     Map<int, Matrix4>? prefixes,
-  }) {
+  }) => jointPoser(agent, pose: pose)?.local(joint, prefixes: prefixes);
+
+  /// [jointLocal]'s lookups for [agent] (its skeleton and pose), made once
+  /// for many joints: a skinning palette poses dozens a frame, and each
+  /// call looked the agent up again by name. Null without a skeleton.
+  JointPoser? jointPoser(String agent, {Map<String, JointValue>? pose}) {
     final stem = slice.agent(agent)?.skeleton;
     final sk = stem == null ? null : slice.skeleton(stem);
     if (sk == null) return null;
     final p = pose ?? _poses[lowerName(agent)] ?? const {};
-    int? find(String j) {
-      for (final (i, x) in sk.joints.indexed) {
-        if (x.name == j || symbolOf(x.name) == j || x.name == symbolOf(j)) {
-          return i;
-        }
-      }
-      return null;
-    }
-
-    // Per skeleton and name (the look-at input asks every frame; perf).
-    final byName = _jointIndex[sk] ??= {};
-    final i = byName.containsKey(joint)
-        ? byName[joint]
-        : (byName[joint] = find(joint));
-    if (i == null) return null;
-    // The chain from the root joint, per skeleton and joint (perf).
-    final chain = (_chains[sk] ??= {})[i] ??= () {
-      final up = <int>[];
-      for (var k = i; k >= 0; k = sk.joints[k].parent) {
-        up.add(k);
-      }
-      return Int32List.fromList(up.reversed.toList());
-    }();
     // The engine's pose over this skeleton: its values by joint index (the
     // same values its name lookup gives).
     final packed = poseJoints(p);
-    final byIndex = packed != null && identical(packed.$1, sk)
-        ? packed.$2
-        : null;
-    // `m = m * compose(...)` per joint, in place with one scratch matrix
-    // (the same floats).
-    final m = Matrix4.identity();
-    final t = _scratch;
-    var from = 0;
-    if (prefixes != null) {
-      for (var c = chain.length - 1; c >= 0; c--) {
-        if (prefixes[chain[c]] case final known?) {
-          m.setFrom(known);
-          from = c + 1;
-          break;
-        }
-      }
-    }
-    for (var c = from; c < chain.length; c++) {
-      final k = chain[c];
-      final j = sk.joints[k];
-      final v = byIndex != null ? byIndex[k] : (p[j.name] ?? j.rest);
-      t.setFromTranslationRotationScale(v.translation, v.rotation, _one);
-      m.multiply(t);
-      if (prefixes != null) prefixes[k] = m.clone();
-    }
-    return m;
+    return JointPoser._(
+      sk,
+      p,
+      packed != null && identical(packed.$1, sk) ? packed.$2 : null,
+    );
   }
-
-  static final _jointIndex = Expando<Map<String, int?>>('joint index');
-  static final _chains = Expando<Map<int, Int32List>>('joint chains');
-  static final _scratch = Matrix4.zero();
-  static final _one = Vector3(1, 1, 1);
 
   static Matrix4 _matrix(JointValue v) =>
       Matrix4.compose(v.translation, v.rotation, Vector3(1, 1, 1));
@@ -761,4 +717,71 @@ class _MoverState {
   _MoverState(this.agent, this.anchor, this.written);
   final String agent;
   final JointValue anchor, written;
+}
+
+/// One agent's skeleton under a pose, posing joints in its root space
+/// (AgentWorld.jointLocal).
+final class JointPoser {
+  JointPoser._(this._sk, this._pose, this._byIndex);
+  final SkeletonData _sk;
+  final Map<String, JointValue> _pose;
+  final List<JointValue>? _byIndex;
+
+  /// Joint [joint] (a name or its Symbol) in the agent's root space; null
+  /// without such a joint. [prefixes] as AgentWorld.jointLocal takes them.
+  Matrix4? local(String joint, {Map<int, Matrix4>? prefixes}) {
+    final sk = _sk;
+    int? find(String j) {
+      for (final (i, x) in sk.joints.indexed) {
+        if (x.name == j || symbolOf(x.name) == j || x.name == symbolOf(j)) {
+          return i;
+        }
+      }
+      return null;
+    }
+
+    // Per skeleton and name (the look-at input asks every frame; perf).
+    final byName = _jointIndex[sk] ??= {};
+    final i = byName.containsKey(joint)
+        ? byName[joint]
+        : (byName[joint] = find(joint));
+    if (i == null) return null;
+    // The chain from the root joint, per skeleton and joint (perf).
+    final chain = (_chains[sk] ??= {})[i] ??= () {
+      final up = <int>[];
+      for (var k = i; k >= 0; k = sk.joints[k].parent) {
+        up.add(k);
+      }
+      return Int32List.fromList(up.reversed.toList());
+    }();
+    final byIndex = _byIndex, p = _pose;
+    // `m = m * compose(...)` per joint, in place with one scratch matrix
+    // (the same floats).
+    final m = Matrix4.identity();
+    final t = _scratch;
+    var from = 0;
+    if (prefixes != null) {
+      for (var c = chain.length - 1; c >= 0; c--) {
+        if (prefixes[chain[c]] case final known?) {
+          m.setFrom(known);
+          from = c + 1;
+          break;
+        }
+      }
+    }
+    for (var c = from; c < chain.length; c++) {
+      final k = chain[c];
+      final j = sk.joints[k];
+      final v = byIndex != null ? byIndex[k] : (p[j.name] ?? j.rest);
+      t.setFromTranslationRotationScale(v.translation, v.rotation, _one);
+      m.multiply(t);
+      if (prefixes != null) prefixes[k] = m.clone();
+    }
+    return m;
+  }
+
+  static final _jointIndex = Expando<Map<String, int?>>('joint index');
+  static final _chains = Expando<Map<int, Int32List>>('joint chains');
+  static final _scratch = Matrix4.zero();
+  static final _one = Vector3(1, 1, 1);
 }

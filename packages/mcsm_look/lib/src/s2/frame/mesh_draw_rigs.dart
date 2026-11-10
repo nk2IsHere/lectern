@@ -27,9 +27,13 @@ S2CinRig? Function(Object?) _rigs(S2Frame f) {
         'cin rig lights',
         () => [for (final slot in _lightSlots) rig.keys(slot)],
       );
+      // The rig's and its lights' keys as of now (S2CinRig.stamp).
+      List<Object?>? stamp = [rig.keysSet, rig.keysVersion];
       S2CinLight? light(int i) {
         final a = find(named[i]);
+        stamp?.addAll([a?.keysSet, a?.keysVersion]);
         if (a == null) return null;
+        if (a.keysVersion == null) stamp = null;
         final on = s2AgentMemo(
           f,
           a,
@@ -39,7 +43,22 @@ S2CinRig? Function(Object?) _rigs(S2Frame f) {
         return on ? S2CinLight.placed(a.keys, () => a.rotation) : null;
       }
 
-      return S2CinRig(rig.keys, light(0), light(1), light(2));
+      final key = light(0), fill = light(1), rim = light(2);
+      if (rig.keysVersion == null) stamp = null;
+      return S2CinRig(
+        rig.keys,
+        key,
+        fill,
+        rim,
+        stamp: stamp,
+        // Read again only when the rig's keys change.
+        envIntensity: s2AgentMemo(
+          f,
+          rig,
+          'cin rig env',
+          () => ucrt.r32(s2Float(rig.keys, 'CinRig - Intensity EnvLight', 0)),
+        ),
+      );
     });
   };
 }

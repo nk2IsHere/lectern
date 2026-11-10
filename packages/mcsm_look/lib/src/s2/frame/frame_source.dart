@@ -19,8 +19,8 @@ class S2SceneAgent {
     this.textLine,
     this.keysVersion,
     this.keysSet,
-    this.textures,
-  });
+    S2TextureSwaps? textures,
+  }) : _textures = textures;
   final String name;
   final S2KeyValue keys;
 
@@ -64,7 +64,8 @@ class S2SceneAgent {
 
   /// The agent's texture swaps (the Shader* calls and chores' texture
   /// values); null while none touched it.
-  final S2TextureSwaps? textures;
+  S2TextureSwaps? get textures => _textures;
+  final S2TextureSwaps? _textures;
 }
 
 /// One agent's texture instances as the game left them: the texture each

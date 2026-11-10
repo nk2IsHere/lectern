@@ -199,7 +199,9 @@ class S2TargetTexture extends S2TextureRef {
   final bool srgb;
 }
 
-/// A texel buffer's contents (format as a DXGI name).
+/// A texel buffer's contents (format as a DXGI name); [bytes] may be a
+/// frame role's block (S2FrameRole), whose bytes the plan gives for the
+/// frame (S2FramePlan.block).
 class S2BufferTexture extends S2TextureRef {
   const S2BufferTexture(this.bytes, this.format);
   final Uint8List bytes;

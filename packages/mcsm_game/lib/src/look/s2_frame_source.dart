@@ -299,7 +299,7 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
             : (palette) => _skin(a.name, a.skeleton!, palette),
         text: _isText(a) ? textOf?.call(a.name) : null,
         textLine: _isText(a) ? lineOf?.call(a.name) : null,
-        textures: texturesOf?.call(a.name),
+        texturesOf: texturesOf,
       );
     }
   }
@@ -351,6 +351,7 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
       _skinnedAt = runtime.time;
       _jointRows.clear();
       _jointPrefixes.clear();
+      _posers.clear();
     }
     final rows = _jointRows[agent] ??= {};
     final prefixes = _jointPrefixes[agent] ??= {};
@@ -366,7 +367,11 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
         out.setRange(k * 12, k * 12 + 12, r);
         continue;
       }
-      final posed = runtime.world.jointLocal(agent, joint, prefixes: prefixes);
+      // The agent's skeleton and pose found once a frame, not per joint.
+      final poser = _posers.containsKey(agent)
+          ? _posers[agent]
+          : _posers[agent] = runtime.world.jointPoser(agent);
+      final posed = poser?.local(joint, prefixes: prefixes);
       final inverse = rests.containsKey(joint)
           ? rests[joint]
           : rests[joint] = switch (runtime.world.jointLocal(
@@ -403,6 +408,9 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
   final _jointRows = <String, Map<String, Float32List>>{};
   double? _skinnedAt;
 
+  /// This frame's joint posers by agent (World.jointPoser).
+  final _posers = <String, JointPoser?>{};
+
   /// This frame's posed chain products by agent and joint index
   /// (World.jointLocal's prefixes): an agent's joints share their chains.
   final _jointPrefixes = <String, Map<int, Matrix4>>{};
@@ -424,9 +432,17 @@ class _PlacedLater extends S2SceneAgent {
     super.textLine,
     super.keysVersion,
     super.keysSet,
-    super.textures,
-  }) : super(position: const [], rotation: const [], world: _noWorld);
+    S2TextureSwaps? Function(String name)? texturesOf,
+  }) : _texturesOf = texturesOf,
+       super(position: const [], rotation: const [], world: _noWorld);
   final S2RuntimeFrameSource _source;
+
+  /// The agent's texture swaps, asked for when a draw first reads them:
+  /// most agents of a frame draw nothing, and the lookup is by name.
+  final S2TextureSwaps? Function(String name)? _texturesOf;
+  @override
+  S2TextureSwaps? get textures => (_swaps ??= (_texturesOf?.call(name),)).$1;
+  (S2TextureSwaps?,)? _swaps;
 
   /// Drawn camera facing (`Camera Facing`).
   final bool facing;

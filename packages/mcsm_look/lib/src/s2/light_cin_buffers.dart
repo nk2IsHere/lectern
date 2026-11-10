@@ -27,16 +27,29 @@ class S2CinLight {
 /// agent, `module_cin_lightRig.prop`): its key, rim and fill lights and the
 /// rig's own keys. (formats/s2/lighting.md "Cinematic light rigs")
 class S2CinRig {
-  S2CinRig(this.keys, this.key, this.fill, this.rim);
+  S2CinRig(
+    this.keys,
+    this.key,
+    this.fill,
+    this.rim, {
+    this.stamp,
+    double? envIntensity,
+  }) : _envIntensity = envIntensity;
   final S2KeyValue keys;
   final S2CinLight? key, fill, rim;
+
+  /// What the rig's and its lights' keys are as of (their property sets
+  /// and versions), equal from frame to frame while none of them changes;
+  /// null when that can't be told.
+  final List<Object?>? stamp;
 
   double _f(String k, double d) => ucrt.r32(s2Float(keys, 'CinRig - $k', d));
 
   /// The intensity of the environment's light the rig keeps
   /// (`CinRig - Intensity EnvLight`), read once (every draw of the rig's
   /// members asks for it).
-  late final double envIntensity = _f('Intensity EnvLight', 0);
+  late final double envIntensity = _envIntensity ?? _f('Intensity EnvLight', 0);
+  final double? _envIntensity;
 }
 
 /// BufferLightCin (parameter 7) for [rig] (formats/s2/lighting.md
@@ -55,7 +68,30 @@ Uint8List s2LightCinBuffer(
   Map<String, S2Member> members,
   S2CinRig rig, {
   List<double> worldToShadow = const [],
-}) {
+}) => s2LightCinWithRows(members, s2LightCinBase(members, rig), worldToShadow);
+
+/// [base] (s2LightCinBase) with the rig shadow camera's rows
+/// [worldToShadow]: [base] itself when there are none yet, else a copy.
+Uint8List s2LightCinWithRows(
+  Map<String, S2Member> members,
+  Uint8List base,
+  List<double> worldToShadow,
+) {
+  if (worldToShadow.length < 12) return base;
+  final b = S2ConstantBlock(members)..bytes.setAll(0, base);
+  for (var i = 0; i < 3; i++) {
+    b.set(
+      'sLightCinWorldToShadow',
+      worldToShadow.sublist(i * 4, i * 4 + 4),
+      element: i,
+    );
+  }
+  return b.bytes;
+}
+
+/// [s2LightCinBuffer] without the shadow rows: what the rig's keys and
+/// its lights' keys and rotations give.
+Uint8List s2LightCinBase(Map<String, S2Member> members, S2CinRig rig) {
   final b = S2ConstantBlock(members);
   final r = ucrt.r32;
   final gamma = r(2.2);
@@ -85,13 +121,6 @@ Uint8List s2LightCinBuffer(
     b.put(
       'sLightCinAmbientOcclusion$slot',
       hbao == 1 ? 1 : (hbao == 2 || slot == 0 ? 0 : 1),
-    );
-  }
-  for (var i = 0; i < 3 && worldToShadow.length >= 12; i++) {
-    b.set(
-      'sLightCinWorldToShadow',
-      worldToShadow.sublist(i * 4, i * 4 + 4),
-      element: i,
     );
   }
   final far = rig._f('Shadow Max Distance', 0);
