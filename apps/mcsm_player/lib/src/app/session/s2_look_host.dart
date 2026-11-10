@@ -141,8 +141,21 @@ class S2LookHost {
   bool _paced = false;
   bool _closed = false;
 
-  /// Whether a plan was recorded since the UI's last frame ended.
-  bool _recordedThisFrame = false;
+  /// The recording time the plans recorded since the UI's last frame
+  /// ended took (each as the runner's last record took: what a record of
+  /// this shot costs).
+  double _recordedMs = 0;
+
+  /// The recording a UI frame takes before a plan waits for the frame's
+  /// end: a 60 Hz frame's.
+  static const _recordBudgetMs = 1000 / 60;
+
+  /// Whether a plan may be recorded now: the frame's first, or one that
+  /// still fits the frame's budget (a shot of a few hundred draws, ~7 ms a
+  /// record, records as plans land; the title shot's ~20 ms records one a
+  /// frame).
+  bool get _mayRecord =>
+      _recordedMs == 0 || _recordedMs + runner.lastRecordMs <= _recordBudgetMs;
 
   /// Whether a record waits for room on the GPU (it takes the newest plan
   /// when room comes).
@@ -151,9 +164,10 @@ class S2LookHost {
   /// The newest plan arrived and not yet recorded.
   _Waiting? _waiting;
 
-  /// Records at most one plan per UI frame, the newest arrived: a plan
-  /// that lands while this frame already recorded one waits for the frame's
-  /// end, and a newer one landing meanwhile replaces it. Plans arrive while
+  /// Records the newest plan arrived, and no more in a UI frame than its
+  /// recording budget allows: a plan that lands when the frame has spent it
+  /// waits for the frame's end, and a newer one landing meanwhile replaces
+  /// it. Plans arrive while
   /// the UI isolate records the one before, and of two recorded in one
   /// frame the screen shows only the last; its record held up the frame.
   /// Every frame is still built, so the builder's last-frame inputs and
@@ -169,12 +183,12 @@ class S2LookHost {
   /// registration, the renderer's first).
   void _frameEnded(Duration _) {
     if (_closed) return;
-    _recordedThisFrame = false;
+    _recordedMs = 0;
     if (_waiting == null) return;
     // After the messages already queued: a newer plan among them replaces
     // the waiting one first.
     Timer.run(() {
-      if (!_recordedThisFrame) _recordWaiting();
+      if (_mayRecord) _recordWaiting();
     });
   }
 
@@ -187,7 +201,7 @@ class S2LookHost {
       old.done.complete();
     }
     _waiting = w;
-    if (!_recordedThisFrame) _recordWaiting();
+    if (_mayRecord) _recordWaiting();
   }
 
   Future<void> _recordWaiting() async {
@@ -202,7 +216,8 @@ class S2LookHost {
     final w = _waiting;
     if (w == null) return;
     _waiting = null;
-    _recordedThisFrame = true;
+    // At least a little, so the frame's first record counts.
+    _recordedMs += runner.lastRecordMs > 0.01 ? runner.lastRecordMs : 0.01;
     onTiming?.call('s2.awaitPlan', w.arrivedUs / 1000);
     onTiming?.call(
       's2.awaitRoom',
