@@ -104,7 +104,10 @@ class S2Bucket {
 
   /// The box every vertex can reach (min xyz, max xyz in the bucket's
   /// space): each particle's place widened by its radius, the emitter's
-  /// Render Radius Bias, times Geometry Scale; null when empty.
+  /// Render Radius Bias, times Geometry Scale, and by the farthest offset
+  /// its `.particle` curves and camera bias move a vertex; null when empty.
+  /// The exe's box takes a factor of the emitter the port has not traced
+  /// [INF], so this one is wider rather than narrower.
   List<double>? box() {
     if (particles.isEmpty) return null;
     final b = [
@@ -117,7 +120,10 @@ class S2Bucket {
     ];
     for (final q in particles) {
       final k = q.emitter.keys;
-      final r = (2 * q.radius + k.radiusBias) * k.geometryScale;
+      final r =
+          (2 * q.radius + k.radiusBias) * k.geometryScale +
+          q.emitter.offsetReach +
+          k.cameraBias.abs();
       for (var c = 0; c < 3; c++) {
         b[c] = math.min(b[c], q.position[c] - r);
         b[c + 3] = math.max(b[c + 3], q.position[c] + r);

@@ -53,6 +53,18 @@ class S2Emitter {
   /// speed times Velocity Timescale Modifier).
   double timeScale = 1;
 
+  /// The farthest its `.particle` curves move a vertex (their position
+  /// offsets), for the bucket's box.
+  late final double offsetReach = () {
+    var m = 0.0;
+    for (final a in curves?.animations ?? const <CurveAnimation>[]) {
+      for (var c = 0; c < 3; c++) {
+        m = math.max(m, math.max(a.range[c].abs(), a.range[12 + c].abs()));
+      }
+    }
+    return m;
+  }();
+
   /// Particles of this emitter alive in its bucket.
   int live = 0;
 

@@ -37,6 +37,7 @@ S2FramePlan _plan(_Shared shared, int frame) {
         'Sampler_c': shared.constant,
         'Sampler_d': S2BufferTextureRef(shared.ref),
         'Sampler_e': S2BufferTexture(shared.scene, 'R32_FLOAT'),
+        'Sampler_f': shared.image,
       },
       samplers: {
         0: shared.sampler,
@@ -77,6 +78,12 @@ class _Shared {
   final ref = const S2BufferRef('skinned', offset: 16, size: 32);
   final file = const S2FileTexture('obj_tree', srgb: true);
   final constant = S2ConstantTexture('R8G8B8A8_UNORM', Uint8List(4));
+  final image = S2ConstantTexture(
+    'R8G8B8A8_UNORM',
+    Uint8List(32),
+    width: 4,
+    height: 2,
+  );
   final sampler = const S2SamplerState(address: ['clamp', 'wrap', 'mirror']);
   final state = const S2DrawState(
     blends: [
