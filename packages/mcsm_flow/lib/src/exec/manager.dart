@@ -447,6 +447,16 @@ class DlgManager {
     state.inputs[choiceId] = true;
   }
 
+  /// `DlgPreSelectChoice`: [selectChoice], then [id]'s choice pass at once,
+  /// so a choice the dialog UI picks before showing anything (the reticle's
+  /// verb) is taken in the update that registered it, not the next one
+  /// (formats/s2/bindings.md, "Past CaveWonders").
+  void preSelectChoice(int id, int choiceId) {
+    selectChoice(id, choiceId);
+    final inst = _instances[id];
+    if (inst != null) choicePass(inst);
+  }
+
   /// `DlgGetChoices`: [id]'s registered choices with an input condition (or,
   /// [timed], with a time condition), in registration order.
   List<DlgChoiceEntry> choices(int id, {bool timed = false}) {

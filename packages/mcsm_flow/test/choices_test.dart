@@ -188,6 +188,34 @@ void main() {
     },
   );
 
+  test('a choice pre-selected from choices-available is taken in that '
+      'update, a selected one in the next', () {
+    final took = <bool, int>{};
+    for (final pre in [true, false]) {
+      host.log.clear();
+      host.onCall = (f, args) {
+        if (f != 'avail') return;
+        final id = args.first! as int;
+        final choice = m.choices(id)[1].choiceId!;
+        pre ? m.preSelectChoice(id, choice) : m.selectChoice(id, choice);
+      };
+      final id = m.run(round(), DlgStart.parse('cs_test')!);
+      var frames = 0;
+      while (host.lines('call').isEmpty && frames++ < 30) {
+        frame();
+      }
+      var after = 0;
+      while (host.lines('play').last != 'play cs_2.chore @9900' &&
+          after++ < 5) {
+        frame();
+      }
+      took[pre] = after;
+      m.stop(id);
+      frame();
+    }
+    expect(took, {true: 0, false: 1});
+  });
+
   test('a pre-choice chain runs first: pre, choice, post', () {
     final id = toChoices(
       round(

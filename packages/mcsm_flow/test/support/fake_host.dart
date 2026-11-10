@@ -192,9 +192,14 @@ class FakeHost implements FlowHost {
     onDo?.call(text);
   }
 
+  /// Runs after each [callFunction] is logged (a test's Lua callback).
+  void Function(Object function, List<Object?> args)? onCall;
+
   @override
-  void callFunction(Object function, List<Object?> args) =>
-      log.add('call $function(${args.join(', ')})');
+  void callFunction(Object function, List<Object?> args) {
+    log.add('call $function(${args.join(', ')})');
+    onCall?.call(function, args);
+  }
 
   @override
   FlowThread startScript(String text) {

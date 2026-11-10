@@ -147,14 +147,14 @@ void bindSeason2Api(LuaContext ctx) {
   // DlgPreSelectChoice(dialog, choice id): the reticle's verb, chosen before
   // its choices show (DialogChoices.lua's pre-selected path). The exe's is
   // DlgSelectChoice's selection followed by a pass over the instance's
-  // pending and active choices (formats/s2/bindings.md, "Past CaveWonders");
-  // the port's choices node takes the input at its next update. Unbound, the
-  // dialog waited on a choice no UI showed.
+  // pending and active choices, so the verb's child runs in that frame
+  // (formats/s2/bindings.md, "Past CaveWonders"). Unbound, the dialog waited
+  // on a choice no UI showed.
   b('DlgPreSelectChoice', (L) {
     final id = (L.toNumber(1) ?? 0).truncate();
     final choice = (L.toNumber(2) ?? 0).truncate();
     L.setTop(0);
-    s.dlg.selectChoice(id, choice);
+    s.dlg.preSelectChoice(id, choice);
     return 0;
   });
 
