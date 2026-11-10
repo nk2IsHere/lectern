@@ -163,6 +163,10 @@ class S2DispatchPlan extends S2PassPlan {
 
   /// Group counts read on the GPU from three uints here (DispatchIndirect).
   final S2BufferRef? indirect;
+
+  /// What a frame runner keeps with this dispatch (its GPU reads and
+  /// writes): the runner's, not part of the plan.
+  Object? runnerState;
 }
 
 /// Where a texture or texel buffer a shader reads comes from.

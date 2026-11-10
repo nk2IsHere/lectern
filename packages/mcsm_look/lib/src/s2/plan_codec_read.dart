@@ -114,6 +114,10 @@ class S2PlanReader {
     final passes = <S2PassPlan>[];
     for (var n = _int(); n > 0; n--) {
       final tag = _int();
+      if (tag == s2TagRef) {
+        passes.add(_objects[_int()]! as S2DispatchPlan);
+        continue;
+      }
       final name = _string();
       if (tag == s2TagRender) {
         final colors = [for (var k = _int(); k > 0; k--) _attachment()!];
@@ -121,19 +125,18 @@ class S2PlanReader {
         final draws = [for (var k = _int(); k > 0; k--) _draw()];
         passes.add(S2RenderPassPlan(name, colors, depth, draws));
       } else {
-        _expect(tag, s2TagDispatch);
+        if (tag != s2TagDispatchKept) _expect(tag, s2TagDispatch);
         final shader = _string();
         final groups = [for (var k = _int(); k > 0; k--) _int()];
         final resources = _resources();
-        passes.add(
-          S2DispatchPlan(
-            name,
-            shader,
-            groups,
-            resources,
-            indirect: _bufferRef(),
-          ),
+        final c = S2DispatchPlan(
+          name,
+          shader,
+          groups,
+          resources,
+          indirect: _bufferRef(),
         );
+        passes.add(tag == s2TagDispatchKept ? _keep(c) : c);
       }
     }
     return S2FramePlan(

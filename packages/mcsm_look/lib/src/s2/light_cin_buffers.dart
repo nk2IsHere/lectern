@@ -34,8 +34,9 @@ class S2CinRig {
   double _f(String k, double d) => ucrt.r32(s2Float(keys, 'CinRig - $k', d));
 
   /// The intensity of the environment's light the rig keeps
-  /// (`CinRig - Intensity EnvLight`).
-  double get envIntensity => _f('Intensity EnvLight', 0);
+  /// (`CinRig - Intensity EnvLight`), read once (every draw of the rig's
+  /// members asks for it).
+  late final double envIntensity = _f('Intensity EnvLight', 0);
 }
 
 /// BufferLightCin (parameter 7) for [rig] (formats/s2/lighting.md

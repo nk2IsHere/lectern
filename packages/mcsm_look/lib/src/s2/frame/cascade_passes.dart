@@ -108,29 +108,59 @@ void _cascadeSet(
   final casters = scene.cascadeCasters;
   final cull = c.programOrNull('CS_CullShadowCasters');
   if (cull == null) return;
+  final shader = cull.passes[0].compute!;
+  final kept = f.memory.passMemo['cascadeCull'] ??= <_KeptCull?>[];
+  kept as List<_KeptCull?>;
   for (final (k, cs) in casters.indexed) {
+    final first = cs.draws.first;
+    final object = s2DrawObjectBlock(f, first);
+    final bounds = s2MeshBounds(cs);
+    if (kept.length <= k) kept.add(null);
+    // A caster set of the same agent, mesh batches and BufferObject in the
+    // same place as last frame dispatches the same: its dispatch is kept,
+    // so the plan codec and the runner take it as before.
+    final had = kept[k];
+    if (had != null &&
+        identical(had.object, object) &&
+        identical(had.bounds, bounds) &&
+        identical(had.plan.shader, shader) &&
+        had.count == cs.draws.length &&
+        had.agent == first.agent.name) {
+      c
+        ..buffer(had.args, had.count * 20)
+        ..buffer(had.start, had.count * 4)
+        ..passes.add(had.plan);
+      continue;
+    }
+    final args = 'casterArgs$k', start = 'casterStart$k';
     c
-      ..buffer('casterArgs$k', cs.draws.length * 20)
-      ..buffer('casterStart$k', cs.draws.length * 4)
+      ..buffer(args, cs.draws.length * 20)
+      ..buffer(start, cs.draws.length * 4)
       ..dispatch(
-        'cascadeCull ${cs.draws.first.agent.name}',
+        'cascadeCull ${first.agent.name}',
         cull,
         [cs.draws.length, 1, 1],
         S2Resources(
-          blocks: {'BufferObject': s2DrawObjectBlock(f, cs.draws.first)},
+          blocks: {'BufferObject': object},
           textures: {
             'sBufferIndirectArgs': cascadesTex,
-            'sBufferMeshBounds': S2BufferTexture(
-              s2MeshBounds(cs),
-              'R32G32B32A32_UINT',
-            ),
+            'sBufferMeshBounds': S2BufferTexture(bounds, 'R32G32B32A32_UINT'),
           },
           storage: {
-            'u0': S2BufferRef('casterArgs$k', format: 'R32_UINT'),
-            'u1': S2BufferRef('casterStart$k', format: 'R32_UINT'),
+            'u0': S2BufferRef(args, format: 'R32_UINT'),
+            'u1': S2BufferRef(start, format: 'R32_UINT'),
           },
         ),
       );
+    kept[k] = _KeptCull(
+      first.agent.name,
+      object,
+      bounds,
+      cs.draws.length,
+      args,
+      start,
+      c.passes.last as S2DispatchPlan,
+    );
   }
   _casterPass(f, casters, count, cascadesTex);
   _blurs(f, layers, cascadesTex);
@@ -340,3 +370,21 @@ Map<String, Uint8List> _declared(
   for (final b in index.shaders[prog.passes[0].compute!]!.blocks)
     b.name: ?offered[b.name],
 };
+
+/// A caster set's cull dispatch with what it was made from.
+final class _KeptCull {
+  _KeptCull(
+    this.agent,
+    this.object,
+    this.bounds,
+    this.count,
+    this.args,
+    this.start,
+    this.plan,
+  );
+  final String agent;
+  final Uint8List object, bounds;
+  final int count;
+  final String args, start;
+  final S2DispatchPlan plan;
+}

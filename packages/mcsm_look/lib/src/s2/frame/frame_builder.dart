@@ -66,6 +66,10 @@ class S2FrameMemory {
   /// that steps them).
   S2Particles? particles;
 
+  /// What a pass group keeps from frame to frame by its own slot name (the
+  /// cascades' cull dispatches, the skinning's), one lookup a frame.
+  final passMemo = <String, Object>{};
+
   /// Each agent's last BufferObject with what it was made from: its object
   /// inputs, world and last world (mesh_draws.dart s2DrawObjectBlock).
   final objectBlocks =
@@ -137,6 +141,12 @@ class S2Frame {
   final Uint8List camera;
 
   Uint8List? _cameraRole, _sceneRole;
+
+  /// What the mesh passes keep for this frame and ask for per draw (their
+  /// caches, skinned meshes, engine textures, HBAO switch), in fields of
+  /// the frame: an Expando lookup per draw was a weak table's hash.
+  Object? meshCaches, skinnedMeshes, engineTextures;
+  bool? hbaoOn;
 
   /// [camera] by role (S2FrameRole), as the mesh passes' kept draws bind it
   /// (s2MeshDrawPlan's `keep`).

@@ -361,7 +361,8 @@ List<S2MeshDraw> s2MeshDrawsOf(
 ) {
   final assets = f.builder.assets;
   final out = <S2MeshDraw>[];
-  final rigs = _rigs(f);
+  final caches = _cachesOf(f);
+  final rigs = caches.rigs ??= _rigs(f);
   final every = f.everyAgent;
   final memo = f.memory.agentMemo[_meshDrawsSlot] ??= {};
   for (final a in agents) {
@@ -433,11 +434,14 @@ class _FrameCaches {
   /// The same blocks by role, for the kept draws (mesh_draw_kept.dart).
   final cinRoles = <String, Uint8List>{};
   final lightRoles = <int, Map<int, Map<String, Uint8List>>>{};
+
+  /// The frame's rigs by the Symbol an agent names (mesh_draw_rigs.dart),
+  /// for both collections.
+  S2CinRig? Function(Object?)? rigs;
 }
 
-final _caches = Expando<_FrameCaches>('s2 mesh draw caches');
-
-_FrameCaches _cachesOf(S2Frame f) => _caches[f] ??= _FrameCaches();
+_FrameCaches _cachesOf(S2Frame f) =>
+    (f.meshCaches ??= _FrameCaches()) as _FrameCaches;
 
 /// BufferObject of [d]'s agent (formats/s2/shaders.md "BufferObject").
 Uint8List s2DrawObjectBlock(S2Frame f, S2MeshDraw d) =>

@@ -44,12 +44,12 @@ S2SamplerState s2TextureSampler(int state, {int anisotropy = 16}) {
 /// groups hand over the same objects from frame to frame), so the mesh
 /// passes' kept draws find the same map.
 Map<String, (S2TextureRef, S2SamplerState?)> s2MeshEngineTextures(S2Frame f) {
-  final had = _engine[f];
+  final had = f.engineTextures as _EngineTextures?;
   if (had != null &&
-      identical(had.$1, f.cinShadow) &&
-      identical(had.$2, f.lightDepthParameters) &&
-      identical(had.$3, f.shadowCascades)) {
-    return had.$4;
+      identical(had.cin, f.cinShadow) &&
+      identical(had.depth, f.lightDepthParameters) &&
+      identical(had.cascades, f.shadowCascades)) {
+    return had.map;
   }
   final m =
       (_engineMaps[f.memory] ??= {})[(
@@ -59,8 +59,20 @@ Map<String, (S2TextureRef, S2SamplerState?)> s2MeshEngineTextures(S2Frame f) {
       )] ??= _engineTextures(
         f,
       );
-  _engine[f] = (f.cinShadow, f.lightDepthParameters, f.shadowCascades, m);
+  f.engineTextures = _EngineTextures(
+    f.cinShadow,
+    f.lightDepthParameters,
+    f.shadowCascades,
+    m,
+  );
   return m;
+}
+
+/// The frame's engine textures with the handed-over textures they hold.
+final class _EngineTextures {
+  _EngineTextures(this.cin, this.depth, this.cascades, this.map);
+  final S2TextureRef? cin, depth, cascades;
+  final Map<String, (S2TextureRef, S2SamplerState?)> map;
 }
 
 final _engineMaps =
@@ -70,16 +82,6 @@ final _engineMaps =
         Map<String, (S2TextureRef, S2SamplerState?)>
       >
     >('s2 engine textures by input');
-
-final _engine =
-    Expando<
-      (
-        S2TextureRef?,
-        S2TextureRef?,
-        S2TextureRef?,
-        Map<String, (S2TextureRef, S2SamplerState?)>,
-      )
-    >('s2 engine textures');
 
 /// The gobo array's and the line depth's stand-in texels, one object each
 /// so the runner's lookups by object hold across draws and frames.

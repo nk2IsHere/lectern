@@ -19,16 +19,36 @@ S2CinRig? Function(Object?) _rigs(S2Frame f) {
     final rig = find(v);
     if (rig == null || !rig.visible) return null;
     return cache.putIfAbsent(rig.name, () {
-      S2CinLight? light(String slot) {
-        final a = find(rig.keys('CinRig - Light Agent $slot'));
-        if (a == null || a.keys('CinLight - Enabled') == false) return null;
-        return S2CinLight.placed(a.keys, () => a.rotation);
+      // The rig's light agents and whether each is on, read again only
+      // when the agents' keys change (s2AgentMemo).
+      final named = s2AgentMemo(
+        f,
+        rig,
+        'cin rig lights',
+        () => [for (final slot in _lightSlots) rig.keys(slot)],
+      );
+      S2CinLight? light(int i) {
+        final a = find(named[i]);
+        if (a == null) return null;
+        final on = s2AgentMemo(
+          f,
+          a,
+          'cin light on',
+          () => a.keys('CinLight - Enabled') != false,
+        );
+        return on ? S2CinLight.placed(a.keys, () => a.rotation) : null;
       }
 
-      return S2CinRig(rig.keys, light('Key'), light('Fill'), light('Rim'));
+      return S2CinRig(rig.keys, light(0), light(1), light(2));
     });
   };
 }
+
+const _lightSlots = [
+  'CinRig - Light Agent Key',
+  'CinRig - Light Agent Fill',
+  'CinRig - Light Agent Rim',
+];
 
 final _bySymbol = Expando<Map<String, S2SceneAgent>>('s2 agents by symbol');
 

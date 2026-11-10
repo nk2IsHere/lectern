@@ -40,6 +40,9 @@ const s2TagRender = 22, s2TagDispatch = 23;
 /// A draw by value, and a draw by value that both sides keep by id.
 const s2TagDraw = 24, s2TagDrawKept = 25;
 
+/// A dispatch by value that both sides keep by id.
+const s2TagDispatchKept = 26;
+
 /// How many messages an object may go unused before both sides drop it.
 const s2PlanKeep = 30;
 
@@ -95,10 +98,10 @@ class S2PlanWriter {
   var _bytes = <Uint8List>[];
   var _dropped = <int>[];
 
-  /// The draws sent by value in the last message and in this one: one
-  /// seen in both is kept.
-  var _lastDraws = HashSet<S2DrawPlan>.identity();
-  var _nowDraws = HashSet<S2DrawPlan>.identity();
+  /// The draws and dispatches sent by value in the last message and in this
+  /// one: one seen in both is kept.
+  var _lastDraws = HashSet<Object>.identity();
+  var _nowDraws = HashSet<Object>.identity();
 
   /// [plan] (null: no camera showed) and [draws] as one message.
   S2PlanMessage write(S2FramePlan? plan, [List<S2DrawPlan> draws = const []]) {
@@ -302,15 +305,26 @@ class S2PlanWriter {
           _int(r.draws.length);
           r.draws.forEach(_draw);
         case final S2DispatchPlan c:
-          _int(s2TagDispatch);
-          _string(c.name);
-          _string(c.shader);
-          _int(c.groups.length);
-          c.groups.forEach(_int);
-          _resources(c.resources);
-          _bufferRefOrNull(c.indirect);
+          _dispatch(c);
       }
     }
+  }
+
+  /// A dispatch as a draw goes: one sent in the last message and this one
+  /// (the builder keeps a still caster's cull and a still mesh's skinning)
+  /// is kept on both sides and named by id after.
+  void _dispatch(S2DispatchPlan c) {
+    if (_known(c)) return;
+    final again = _lastDraws.contains(c);
+    _nowDraws.add(c);
+    _int(again ? s2TagDispatchKept : s2TagDispatch);
+    _string(c.name);
+    _string(c.shader);
+    _int(c.groups.length);
+    c.groups.forEach(_int);
+    _resources(c.resources);
+    _bufferRefOrNull(c.indirect);
+    if (again) _keep(c);
   }
 
   void _targetSpec(S2TargetSpec s) {

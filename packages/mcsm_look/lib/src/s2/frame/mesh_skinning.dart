@@ -17,7 +17,6 @@ final class _SkinnedMeshes {
   final order = <_Skinned>[];
 }
 
-final _skinned = Expando<_SkinnedMeshes>('s2 skinned meshes');
 final _skinAt = Expando<int>('s2 skinning pass index');
 
 /// Each mesh's first vertex buffer as CS_ApplySkinning reads it, one copy
@@ -82,7 +81,7 @@ _Skinned _register(S2Frame f, S2MeshDraw d) {
   // By agent and mesh name (strings the frame keeps, their hashes cached):
   // every skinned draw of every pass asks, and a joined key was a new
   // string to build and hash each time.
-  final all = _skinned[f] ??= _SkinnedMeshes();
+  final all = (f.skinnedMeshes ??= _SkinnedMeshes()) as _SkinnedMeshes;
   final meshes = all.byAgent[d.agent.name] ??= {};
   return meshes[d.stem] ??= () {
     final (bufferName, _) = _names(d);
@@ -109,7 +108,7 @@ _Skinned _register(S2Frame f, S2MeshDraw d) {
 /// Intro]
 void s2FinishSkinning(S2Frame f) {
   final at = _skinAt[f];
-  final all = _skinned[f]?.order;
+  final all = (f.skinnedMeshes as _SkinnedMeshes?)?.order;
   if (at == null || all == null || all.isEmpty) return;
   final program = f.context.programOrNull('CS_ApplySkinning');
   if (program == null) return;
@@ -126,11 +125,29 @@ void s2FinishSkinning(S2Frame f) {
     agentAt[a.name] = i;
   }
   final dispatches = <S2PassPlan>[];
+  final shaderId = program.passes[0].compute!;
+  final kept =
+      (f.memory.passMemo['skinning'] ??= <String, _KeptSkin>{})
+          as Map<String, _KeptSkin>;
   for (final s in _lastFirst(all, agentAt)) {
     final d = s.draw;
     final palette = d.agent.bones?.call(d.mesh.bones);
     if (palette == null) {
       f.context.warnings.add('${d.agent.name}/${d.stem}: no skeleton pose');
+      continue;
+    }
+    // A mesh posed as last frame, bit for bit, with the same BufferObject
+    // skins the same: its dispatch is kept (the plan codec and the runner
+    // take it as before).
+    final object = s2DrawObjectBlock(f, d);
+    final name = _names(d).$2;
+    final had = kept[name];
+    if (had != null &&
+        identical(had.object, object) &&
+        identical(had.plan.shader, shaderId) &&
+        identical(had.buffer, s.buffer) &&
+        _sameBits(had.palette, palette)) {
+      dispatches.add(had.plan);
       continue;
     }
     final (srcStride, src) = d.mesh.vertexBuffer(0);
@@ -144,28 +161,28 @@ void s2FinishSkinning(S2Frame f) {
               ..setUint('sMeshSrcVertexStride', [srcStride])
               ..setUint('sMeshDstVertexStride', [s.stride]))
             .bytes;
-    dispatches.add(
-      S2DispatchPlan(
-        _names(d).$2,
-        program.passes[0].compute!,
-        [(n + 63) >> 6, 1, 1],
-        S2Resources(
-          blocks: {'BufferMesh': mesh, 'BufferObject': s2DrawObjectBlock(f, d)},
-          textures: {
-            'sSkinningBuffer': S2BufferTexture(
-              palette.buffer.asUint8List(),
-              'R32G32B32A32_FLOAT',
-            ),
-          },
-          storage: {
-            'RawT1': S2InlineBuffer(
-              _sourceVertices[d.mesh] ??= Uint8List.fromList(src),
-            ),
-            'RawU0': S2BufferRef(s.buffer),
-          },
-        ),
+    final plan = S2DispatchPlan(
+      name,
+      shaderId,
+      [(n + 63) >> 6, 1, 1],
+      S2Resources(
+        blocks: {'BufferMesh': mesh, 'BufferObject': object},
+        textures: {
+          'sSkinningBuffer': S2BufferTexture(
+            palette.buffer.asUint8List(),
+            'R32G32B32A32_FLOAT',
+          ),
+        },
+        storage: {
+          'RawT1': S2InlineBuffer(
+            _sourceVertices[d.mesh] ??= Uint8List.fromList(src),
+          ),
+          'RawU0': S2BufferRef(s.buffer),
+        },
       ),
     );
+    dispatches.add(plan);
+    kept[name] = _KeptSkin(object, s.buffer, palette, plan);
   }
   f.context.passes.insertAll(at, dispatches);
 }
@@ -213,3 +230,23 @@ List<_Skinned> _sorted(List<_Skinned> all, List<int> ranks) => [
   ]..sort((x, y) => y.$1.compareTo(x.$1)))
     s,
 ];
+
+/// A skinned mesh's dispatch with what it was made from.
+final class _KeptSkin {
+  _KeptSkin(this.object, this.buffer, this.palette, this.plan);
+  final Uint8List object;
+  final String buffer;
+  final Float32List palette;
+  final S2DispatchPlan plan;
+}
+
+/// Whether [a] holds [b]'s floats bit for bit.
+bool _sameBits(Float32List a, Float32List b) {
+  if (a.length != b.length) return false;
+  final ia = Int32List.view(a.buffer, a.offsetInBytes, a.length);
+  final ib = Int32List.view(b.buffer, b.offsetInBytes, b.length);
+  for (var i = 0; i < ia.length; i++) {
+    if (ia[i] != ib[i]) return false;
+  }
+  return true;
+}
