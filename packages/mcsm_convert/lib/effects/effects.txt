@@ -73,3 +73,10 @@ FX_CreateBufferRGBM post/small.glsl SMALL_RGBM
 FX_StencilMaskRestore post/small.glsl SMALL_STENCIL_RESTORE
 FX_CompositeAlpha post/small.glsl SMALL_COMPOSITE_ALPHA
 FX_ApplyModulatedShadow post/small.glsl SMALL_MODULATED_SHADOW
+FX_BrushOutline post/brush_outline.glsl
+FX_BrushOutline_Simple post/brush_outline.glsl BRUSH_SIMPLE
+FX_BrushOffsetApply post/brush_apply.glsl BRUSH_APPLY
+FX_BrushOutlineBlurPrepare post/brush_apply.glsl BRUSH_BLUR_PREPARE
+FX_BrushOutlineBlur post/brush_apply.glsl
+FX_NewGlowPresent post/new_glow.glsl
+FX_NewDepthOfFieldPrepare post/dof_prepare.glsl
