@@ -51,24 +51,8 @@ void main(List<String> args) {
   } else {
     replay.bootWindow(g);
   }
-  final start = replay.start!;
-  final set = g.bootEpisodeSet;
-  switch (start['kind']) {
-    case 'debug':
-      g.bootDebugEntry(
-        set,
-        start['script']! as String,
-        start['command'] as String?,
-      );
-    case 'episode':
-      g.bootEpisode(set, choices: start['choices'] as String? ?? 'random');
-    case 'continue':
-      g.bootContinue(set, save: start['save'] as String?);
-    case 'load':
-      g.bootLoadGame(set, start['bundle']! as String);
-    default:
-      g.boot();
-  }
+  // The route's start as the player boots it (its drive and idle pins).
+  bootStart(g, replay.start!);
   if (pre != null) {
     for (final x in g.lua.sm.doString(code(pre))) {
       print('pre: $x');

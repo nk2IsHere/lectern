@@ -1,0 +1,131 @@
+/// Replays a recorded route headless (as route_lua does) and at each given
+/// game time builds S2's frame plan as the player builds it, then prints
+/// its passes, each with its draws' labels (`--draws=<substring>` keeps
+/// the labels holding it; `--passes=<substring>` the passes), and the
+/// frame's warnings. The plan is built every frame from a second before
+/// each time on, so it carries the last frame's view as in play.
+///
+/// ```
+/// dart run tool/s2_route_plan.dart <route.jsonl> --slice=<dir>
+///     --at=<t>[,<t>...] [--draws=<text>] [--passes=<text>] [--lua=<chunk>]
+/// ```
+library;
+
+import 'dart:io';
+
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
+
+String? _opt(List<String> args, String name) {
+  for (final a in args) {
+    if (a.startsWith('--$name=')) return a.substring(name.length + 3);
+  }
+  return null;
+}
+
+void main(List<String> args) {
+  final pos = args.where((a) => !a.startsWith('--')).toList();
+  final slice = _opt(args, 'slice');
+  final atOpt = _opt(args, 'at');
+  if (pos.isEmpty || slice == null || atOpt == null) {
+    stdout.writeln(
+      'usage: s2_route_plan.dart <route.jsonl> --slice=<dir> --at=<t>,… '
+      '[--draws=<text>] [--passes=<text>] [--lua=<chunk>]',
+    );
+    return;
+  }
+  final replay = InputReplay.file(pos.first);
+  final ats = [for (final t in atOpt.split(',')) double.parse(t)]..sort();
+  final drawsLike = _opt(args, 'draws');
+  final passesLike = _opt(args, 'passes');
+  final lua = _opt(args, 'lua');
+  late final GameSession g;
+  g = GameSession(
+    slice,
+    time: () => replay.seed + g.clock.floor(),
+    dt: 1 / 60,
+    log: (_) {},
+  );
+  replay.bootWindow(g);
+  // The route's start as the player boots it (its drive and idle pins).
+  bootStart(g, replay.start!);
+  final builder = S2FrameBuilder(S2ShaderIndex.load(slice)!);
+  CameraView? view(String name) {
+    final cam = g.scenes.scene(name)?.camera;
+    if (cam == null) return null;
+    final clip = cameraClipPlanes(g, cam);
+    return CameraView(
+      cam.name,
+      cameraFov(g, cam),
+      near: clip.near,
+      far: clip.far,
+    );
+  }
+
+  List<({String name, bool hidden, int renderPriority})> active() => [
+    for (final s in g.scenes.active)
+      (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
+  ];
+  String? shownName() => firstDrawn3dScene(g.runtime.slice, active());
+  final source = S2RuntimeFrameSource(
+    g.runtime,
+    // The shown scene's camera, as the player's draw answers give it.
+    cameraView: () => switch (shownName()) {
+      final n? => view(n),
+      null => null,
+    },
+    uiScenes: () => s2UiSceneViews(g.runtime.slice, active(), view),
+    textOf: (name) => switch (g.scenes.findAgent(name)) {
+      final a? => g.textOf(a),
+      null => null,
+    },
+  );
+  for (final at in ats) {
+    S2FramePlan? plan;
+    while (g.clock < at) {
+      final dt = replay.beforeTick(g);
+      if (dt == null) g.controls.focused = true;
+      g.tick(dt ?? 1 / 30);
+      source.step = dt ?? 1 / 30;
+      if (g.clock >= at - 1) plan = builder.build(source..scene = shownName());
+    }
+    stdout.writeln('> t=${g.clock.toStringAsFixed(4)} frame=${g.frame}');
+    if (lua != null) {
+      for (final x in g.lua.sm.doString(lua)) {
+        stdout.writeln(x);
+      }
+    }
+    if (plan == null) continue;
+    // The shown camera and what decides its depth of field.
+    if (source.camera case final c?) {
+      final k = c.keys, sk = source.sceneKeys;
+      stdout.writeln(
+        'camera ${c.agent} fov ${c.fovDegrees} dof ${k('Depth Of Field Enabled')} '
+        'near ${k('07a3cf79cb7694b3')} far ${k('6f816a37d1b2736e')} '
+        'nearMax ${k('f13008a477ae9814')} farMax ${k('e80f2151b587e5a1')} '
+        'scene dof ${sk('FX DOF Enabled')} near ${sk('FX DOF Near')} '
+        'far ${sk('FX DOF Far')}',
+      );
+    }
+    for (final p in plan.passes) {
+      if (passesLike != null && !p.name.contains(passesLike)) continue;
+      if (p is S2RenderPassPlan) {
+        final draws = [
+          for (final d in p.draws)
+            if (drawsLike == null || d.label.contains(drawsLike)) d.label,
+        ];
+        if (drawsLike != null && draws.isEmpty) continue;
+        stdout.writeln('pass ${p.name}: ${p.draws.length} draws');
+        for (final d in draws) {
+          stdout.writeln('  $d');
+        }
+      } else {
+        stdout.writeln('pass ${p.name}');
+      }
+    }
+    for (final w in builder.warnings) {
+      stdout.writeln('warning: $w');
+    }
+  }
+}

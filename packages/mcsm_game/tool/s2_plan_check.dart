@@ -7,11 +7,10 @@
 ///
 /// ```
 /// dart run tool/s2_plan_check.dart <slice> <replay dir, or - for ours only>
-///     [--script=OrderHallTreasureRoom201] [--chore=cs_Enter_1]
-///     [--time=3.5333] [--steps=<n>] [--out=<dir>] [--prefs=<prefs.json>]
-///     [--timings] [--bench=<n>] [--bench-ticks] [-v]
-///     [--hide-missing] [--summary] [--every=<lua>] [--dt=0.0333333]
-///     [--codec]
+///     [--script=OrderHallTreasureRoom201] [--command=<button Lua>]
+///     [--chore=cs_Enter_1] [--time=3.5333] [--steps=<n>] [--out=<dir>]
+///     [--prefs=<prefs.json>] [--timings] [--bench=<n>] [--bench-ticks] [-v]
+///     [--hide-missing] [--summary] [--every=<lua>] [--dt=0.0333333] [--codec]
 /// ```
 /// `--codec`: every plan goes through a plan writer and reader kept across
 /// frames, as the player's build isolate sends it, and is used as read.
@@ -70,7 +69,7 @@ Future<void> main(List<String> args) async {
   g.bootDebugEntry(
     g.bootEpisodeSet,
     _opt(args, 'script') ?? 'OrderHallTreasureRoom201',
-    null,
+    _opt(args, 'command'),
   );
   g.controls.focused = true;
   // The frame step the oracle's harness fixes (`dt 0.0333333`), which the
