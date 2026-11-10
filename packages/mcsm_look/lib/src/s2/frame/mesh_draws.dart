@@ -112,9 +112,14 @@ class S2MeshDraw {
         null => s2Enum(chain, 'Material - Blend Mode', 0),
       };
 
-  /// The material's own `Material - Blend Mode` (s2BlendClassViews).
+  /// The blend mode the 3D view takes its material pass by
+  /// (s2BlendClassViews): 0 while a legacy material's blend key is set on
+  /// the agent, else the material's own `Material - Blend Mode`.
   late final int materialBlendMode = _agent.materialBlendModes[material] ??=
-      s2Enum(chain, 'Material - Blend Mode', 0);
+      switch (material.legacyBlend) {
+        final k? when _agent._a.keys(k) != null => 0,
+        _ => s2Enum(chain, 'Material - Blend Mode', 0),
+      };
 
   /// A blended draw: its blend mode, a set `Render Constant Alpha`, or
   /// `Render Force As Alpha` (program_choice.dart s2Translucent).
@@ -505,16 +510,14 @@ int s2DrawLightBits(S2Frame f, int? group, {S2CinRig? rig}) {
 }
 
 /// Views whose draws take their material's pass of their blend class (a
-/// UI view's: the first choice's dialog buttons draw their class-2
-/// programs); the 3D view takes the class of the material's own `Material -
-/// Blend Mode`, not a legacy material's blend key on the agent: the
-/// treasure room's Soluna (its material's mode 0, the agent's key 5) draws
-/// its class-0 program, blended, and BeaconTown's cracking block (its
-/// material's mode 1) its class-2 one, whose alpha is the cracks' (the
-/// class-0 one writes alpha 1: an opaque black cube). [ORACLE2 ep201
-/// Treasure Room Intro, cs_Enter_1 3.533 s and the first choice] [ORACLE2
-/// ep201 BeaconTown free walk, the clay struggle: tag walk2-struggle, eid
-/// 4724] [INF]
+/// UI view's: the dialog buttons' class-2 programs); the 3D view takes
+/// class 0 while a legacy material's blend key is set on the agent, else
+/// its material's own `Material - Blend Mode`'s: the Soluna (mode 5, key
+/// set) draws class 0, blended, and BeaconTown's cracking block (mode 1)
+/// class 2, whose alpha is the cracks' (class 0 writes alpha 1: an opaque
+/// black cube); only legacy materials compile all four classes. [ORACLE2
+/// ep201 Treasure Room Intro, cs_Enter_1 3.533 s and the first choice]
+/// [ORACLE2 ep201 BeaconTown free walk: tag walk2-struggle, eid 4724] [INF]
 final s2BlendClassViews = Expando<bool>('s2 blend-class views');
 
 /// The program [d] draws with in a material pass of [passType], with the
