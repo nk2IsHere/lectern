@@ -1,6 +1,6 @@
 # S2 native graphics
 
-Status: no custom format defines a treasure room slice's graphics: meshes and materials in glTF, textures in KTX2 and PNG, shaders as GLSL with the engine's bundles, no index; particles stay ours, Enlighten waits. Speed work and the frames' oracle check (A1) come next.
+Status: no custom format defines a treasure room slice's graphics: meshes and materials in glTF, textures in KTX2 and PNG, shaders as GLSL with the engine's bundles, no index; particles stay ours, Enlighten waits. Every shader Ep201 ships is native, every engine effect of the shared pack in all its variants, and the programs' sampler records are code. Speed work and the frames' oracle check (A1) come next.
 Decision: [graphics in native, editable formats](../../memory/decisions.md); goal: [one set of shaders for both seasons](../../memory/goals.md).
 Research: [`research/2026-11-07/s2native/`](../../../research/2026-11-07/s2native/README.md), results in `$MCSM_DATA/evidence/s2native/`.
 
@@ -155,11 +155,12 @@ Treasure room, the 90 A1 frames, same player, translated slice against native sl
 - `mesh_vertex.glsl` is Mesh's vertex stage, with the material's UVs generated (`generateVertexUv`); a material that moves its vertices gets its position, normal, depth and light generated too. Other vertex stages print whole.
 - Real frames found what random inputs couldn't, in three kinds: a second render target the harness didn't compare (it now folds in), texel sizes no frame has (the harness now uses real ones, which also cleared the lightmap residual), and position arithmetic that must match to the bit between passes.
 - `lib/effects/compute/` holds the treasure room's compute by hand: skinning, depth reduction, light depth parameters, light clustering, cascades, caster culling, moment blurs and line generation. A third column in `effects.txt` gives a file's defines per effect. They have no differential test of their own; the frame comparison above is their check.
-- Effects no slice reaches yet stay translated when one does, and show up as `not native yet`: CS_ShadowCascades_Manual, CS_BokehSprites, particles and others.
+- Every engine effect of the shared pack has its file now, in all its variants: particles (both stages: billboards, 2D and 3D facing, 3D rotation, smooth sheets, soft depth, vertex textures, clustered lighting), FX_PostColor's 768 feature mixes, HBAO at every quality and form, the old depth of field, the new glow's kernels, the brush look, FXAA, the line resolves, the old screen-space light passes, bokeh, Enlighten's dusters and the moment blurs. A file declares the features it implements (`// Features:`), and the slicer keeps any other variant translated.
+- Their check is the A/B sweep (`research/2026-11-10/s2native2/`): every shader of the effect's programs, translated and native, drawn or dispatched on the same random inputs (vertex stages as pixel stages with every output folded in; kernels with every written texture and buffer compared), integer members held small so viewports and indices land in the textures, lights within reach, and multisampled inputs filled per sample. A mutation of a light term, a blur weight or a resolution constant fails it; the duster kernels light few of their random dusters, and past four samples the line resolves read the same undefined samples in both forms.
 
 ## Programs by effect, as done
 
-Measured over the treasure room's 7,890 programs (58 effects): 49 effects have one draw state and one sampler set; the rest two. Draw states were already code (`s2MeshDrawState`); post sampler sets became `s2ProgramSamplers`, Mesh's follow the material and go unread.
+Measured over the treasure room's 7,890 programs (58 effects): 49 effects have one draw state and one sampler set; the rest two. Draw states were already code (`s2MeshDrawState`); every non-Mesh program's sampler set is `s2ProgramSamplers` (all 38,381 at quality 0 in the five packs; higher qualities move the shadow lookups' records), and Mesh's follow the material and go unread.
 
 - The slice keeps the GLSL it compiled, a file per program stage named by the program's key, under its effect and bundle shard (formats/port/slice.md "shaders/"). Native bodies are kept once and included.
 - The renderer reads a shader's interface from its declarations (`s2ShaderRecordFromSource`): checked against every record of a slice before the records went, all 3,465 agreed.
