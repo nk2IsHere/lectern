@@ -108,12 +108,13 @@ class S2Emitter {
     _prevPos.setFrom(pos);
     timeScale = velocity.length * k.velocityTimescale + k.timeScale;
     final dtS = dt * timeScale;
-    _updateTurbulence(dtS);
-    // Enabled's key callback: every disabled → enabled change re-seeds
-    // and restarts; disabling with Kill Particles kills them.
+    // Enabled's key callback, which fires when the key changes (and at
+    // setup, before the first update): every disabled → enabled change
+    // re-seeds and restarts; disabling with Kill Particles kills them.
     if (k.enabled && !_enabled) _enable();
     if (!k.enabled && _enabled && k.killOnDisable) killPending = true;
     _enabled = k.enabled;
+    _updateTurbulence(dtS);
     if (!k.enabled) {
       _preRolled = false;
       return;
