@@ -15,8 +15,6 @@ List<S2TargetTexture> _targetTexturesOf(S2DrawPlan d) => [
       if (t is S2TargetTexture) t,
 ];
 
-final _targetTextures = Expando<List<S2TargetTexture>>('S2 target textures');
-
 extension _RunnerSrgb on S2FrameRunner {
   bool _srgbCapable(String target) {
     final f = _specs[target]?.format;
@@ -96,7 +94,8 @@ extension _RunnerSrgb on S2FrameRunner {
   void _srgbBefore(gpu.CommandBuffer cb, S2RenderPassPlan r) {
     final seen = _srgbSeen..clear();
     for (final d in r.draws) {
-      for (final t in _targetTextures[d] ??= _targetTexturesOf(d)) {
+      final cache = _cacheOf(d);
+      for (final t in cache.targets ??= _targetTexturesOf(d)) {
         if (!seen.add(t) || !_srgbCapable(t.target)) continue;
         if (t.srgb) {
           _srgbSyncTwin(cb, t.target);

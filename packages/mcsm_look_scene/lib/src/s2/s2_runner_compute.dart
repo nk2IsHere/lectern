@@ -51,7 +51,7 @@ extension _RunnerCompute on S2FrameRunner {
       if (t.type == 'textureBuffer' || t.type == 'utextureBuffer') {
         final (view, format) = switch (ref) {
           final S2BufferTexture b => (
-            _frameInline((c.name, t.name), b.bytes),
+            _frameInline(c.name, t.name, b.bytes),
             b.format,
           ),
           final S2BufferTextureRef r => (
@@ -168,10 +168,15 @@ final class _Access {
 
   /// Whether [next] must wait for these: it reads or writes what these
   /// wrote, or writes what these read.
-  bool conflicts(_Access next) =>
-      next.reads.any(writes.contains) ||
-      next.writes.any(writes.contains) ||
-      next.writes.any(reads.contains);
+  bool conflicts(_Access next) {
+    for (final r in next.reads) {
+      if (writes.contains(r)) return true;
+    }
+    for (final w in next.writes) {
+      if (writes.contains(w) || reads.contains(w)) return true;
+    }
+    return false;
+  }
 
   void add(_Access a) {
     reads.addAll(a.reads);

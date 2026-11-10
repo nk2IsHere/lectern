@@ -208,7 +208,7 @@ extension S2RunnerResources on S2FrameRunner {
     return gpu.BufferView(b, offsetInBytes: 0, lengthInBytes: b.sizeInBytes);
   }
 
-  /// [bytes] for the input bound at [at] (a dispatch and its input name):
+  /// [bytes] for input [input] of dispatch [dispatch]:
   /// [_inline]'s buffer once the same object comes again, else the next of
   /// three buffers kept for that input, overwritten, so an input the plan
   /// makes anew each frame (a skinning palette) reuses its buffers instead
@@ -216,17 +216,20 @@ extension S2RunnerResources on S2FrameRunner {
   /// the GPU at most and one recording. A name that comes twice in a frame
   /// (an agent's casters share their cull's name) keeps the buffer to its
   /// first: an overwrite would change what the first dispatch reads.
-  gpu.BufferView _frameInline(Object at, Uint8List bytes) {
+  gpu.BufferView _frameInline(String dispatch, String input, Uint8List bytes) {
     if (_inlineBuffers[bytes] != null) return _inline(bytes);
-    if (!_ringUsed.add(at)) return _inline(bytes);
-    final last = _lastInline[at];
-    _lastInline[at] = bytes;
+    // By dispatch then input name (the same strings each frame): the
+    // skinning's hundreds of palettes a frame each looked up a pair.
+    final at = (_inlineSlots[dispatch] ??= {})[input] ??= _InlineSlot();
+    if (at.usedIn == _runs) return _inline(bytes);
+    at.usedIn = _runs;
+    final last = at.last;
+    at.last = bytes;
     if (identical(last, bytes)) return _inline(bytes);
     final data = bytes.isEmpty ? Uint8List(16) : bytes;
-    final ring = _inlineRings[at] ??= List.filled(3, null);
-    var b = ring[_frame];
+    var b = at.ring[_frame];
     if (b == null || b.sizeInBytes != data.length) {
-      b = ring[_frame] = gpu.gpuContext.createDeviceBuffer(
+      b = at.ring[_frame] = gpu.gpuContext.createDeviceBuffer(
         gpu.StorageMode.hostVisible,
         data.length,
       );
@@ -306,4 +309,12 @@ extension S2RunnerResources on S2FrameRunner {
     img.dispose();
     return data!.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
   }
+}
+
+/// A dispatch input's per-frame buffers ([S2RunnerResources._frameInline]):
+/// the bytes it bound last, the run that bound it, three buffers in turn.
+final class _InlineSlot {
+  Uint8List? last;
+  int usedIn = -1;
+  final ring = List<gpu.DeviceBuffer?>.filled(3, null);
 }

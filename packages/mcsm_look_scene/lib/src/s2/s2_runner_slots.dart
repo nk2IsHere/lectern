@@ -35,16 +35,20 @@ extension _RunnerSlots on S2FrameRunner {
         ? _frameBlocks[block] ?? block
         : block;
     final key = bytes ?? _noBlock;
-    return (_uniformViews[key] ??= {})[want] ??= () {
-      final Uint8List data;
-      if (bytes != null && bytes.length >= want) {
-        data = Uint8List.sublistView(bytes, 0, want);
-      } else {
-        data = Uint8List(want);
-        if (bytes != null) data.setRange(0, bytes.length, bytes);
-      }
-      return host.emplace(data);
-    }();
+    final had = _uniformViews[key];
+    for (var u = had; u != null; u = u.next) {
+      if (u.want == want) return u.view;
+    }
+    final Uint8List data;
+    if (bytes != null && bytes.length >= want) {
+      data = Uint8List.sublistView(bytes, 0, want);
+    } else {
+      data = Uint8List(want);
+      if (bytes != null) data.setRange(0, bytes.length, bytes);
+    }
+    final view = host.emplace(data);
+    _uniformViews[key] = _UniformView(want, view, had);
+    return view;
   }
 
   /// [s] as the engine's sampler, one per distinct state (looked up once per
@@ -167,6 +171,16 @@ class _Bound {
       null,
     );
   }
+}
+
+/// A block's view in this frame's uniform ring for [want] bytes, and its
+/// views for other sizes (a block is mostly bound at one size: one lookup,
+/// no map a block a frame).
+final class _UniformView {
+  _UniformView(this.want, this.view, this.next);
+  final int want;
+  final gpu.BufferView view;
+  final _UniformView? next;
 }
 
 /// One shader's slots in its interface's order.

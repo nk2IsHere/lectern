@@ -286,6 +286,10 @@ class S2Resources {
   final Map<String, S2TextureRef> textures;
   final Map<int, S2SamplerState> samplers;
   final Map<String, S2StorageRef> storage;
+
+  /// What a frame runner keeps with these (their bindings in a shader's
+  /// order): the runner's, not part of the plan.
+  Object? runnerState;
 }
 
 /// Blend state of one colour target.
@@ -432,4 +436,9 @@ class S2DrawPlan {
   final S2Resources vertexResources, pixelResources;
   final String label;
   final int stencilRef;
+
+  /// What a frame runner keeps with this draw (its pipeline, vertex
+  /// sources and targets read): the runner's, not part of the plan, so a
+  /// kept draw finds them without a lookup per frame.
+  Object? runnerState;
 }

@@ -87,7 +87,7 @@ class S2FrameRunner {
 
   /// This frame's constant blocks already in the uniform ring, by block
   /// identity and size.
-  final _uniformViews = HashMap<Uint8List, Map<int, gpu.BufferView>>.identity();
+  final _uniformViews = HashMap<Uint8List, _UniformView>.identity();
 
   /// The frame being recorded's role blocks (S2FramePlan.frameBlocks).
   Map<Uint8List, Uint8List> _frameBlocks = const {};
@@ -101,7 +101,10 @@ class S2FrameRunner {
       ...switch (p) {
         final S2RenderPassPlan r => [
           for (final d in r.draws)
-            if (_setups[d] == null) ...[d.vertex, d.pixel ?? _depthOnly(d)],
+            if (_cacheOf(d).setup == null) ...[
+              d.vertex,
+              d.pixel ?? _depthOnly(d),
+            ],
         ],
         final S2DispatchPlan c => [c.shader],
       },
@@ -274,7 +277,7 @@ class S2FrameRunner {
     host.reset();
     _uniformViews.clear();
     _frameBlocks = plan.frameBlocks;
-    _ringUsed.clear();
+    _runs++;
     final cb = gpu.gpuContext.createCommandBuffer();
     _passLog = _passLogPath == null ? null : [];
     final setup = record.elapsedMicroseconds;
@@ -537,7 +540,7 @@ class S2FrameRunner {
     // A draw recorded before (the builder keeps a still batch's draw, and
     // the codec reads it back as the same object) keeps its shaders,
     // pipeline and vertex buffers.
-    if (_setups[d] case final s?) {
+    if (_cacheOf(d).setup case final s?) {
       return _record(pass, d, host, s, state);
     }
     final vs = assets.shader(d.vertex);
@@ -626,7 +629,7 @@ class S2FrameRunner {
       return;
     }
     if (pass == null || state == null) return;
-    final setup = _setups[d] = (
+    final setup = _cacheOf(d).setup = (
       vs: vs,
       fs: fs,
       pipeline: pipeline,
@@ -788,9 +791,12 @@ class S2FrameRunner {
     S2UniformRing host,
     _Bound bound,
   ) {
-    var c = _stages[res];
-    if (c == null || !(identical(c.id, id) || c.id == id)) {
-      c = _stages[res] = _StageInputs(this, id, assets.index.shaders[id]!, res);
+    var c = res.runnerState;
+    if (c is! _StageInputs ||
+        !identical(c.runner, this) ||
+        !(identical(c.id, id) || c.id == id)) {
+      c = _StageInputs(this, id, assets.index.shaders[id]!, res);
+      res.runnerState = c;
     }
     final info = c.info;
     final slots = _slotsOf(shader, info);
@@ -852,31 +858,41 @@ class S2FrameRunner {
     }
   }
 
-  /// Each stage's inputs in its shader's interface order (_StageInputs),
-  /// by the stage's resources: a kept draw's are the same object frame
-  /// after frame.
-  final _stages = Expando<_StageInputs>('S2 stage inputs');
-
   final _computePipelines = <String, gpu.ComputePipeline>{};
 
   /// What the open compute pass's dispatches read and wrote since its last
   /// barrier (s2_runner_compute.dart).
   final _sinceBarrier = _Access();
 
-  /// What each draw recorded so far was set up with ([_drawWith]).
-  final _setups = Expando<_DrawSetup>('S2 draw setups');
+  /// What this runner keeps with draw [d] (S2DrawPlan.runnerState).
+  _DrawCache _cacheOf(S2DrawPlan d) {
+    final c = d.runnerState;
+    if (c is _DrawCache && identical(c.runner, this)) return c;
+    final made = _DrawCache(this);
+    d.runnerState = made;
+    return made;
+  }
 
   final _inlineBuffers = Expando<gpu.DeviceBuffer>('S2 inline buffer');
   final _vertexBuffers = Expando<gpu.DeviceBuffer>('S2 inline vertices');
-  final _lastInline = <Object, Uint8List>{};
 
-  /// The inputs given a per-input buffer this frame (_frameInline).
-  final _ringUsed = <Object>{};
-  final _inlineRings = <Object, List<gpu.DeviceBuffer?>>{};
+  /// Each dispatch input's per-frame buffers (_frameInline), and the runs
+  /// recorded so far (which run bound one last).
+  final _inlineSlots = <String, Map<String, _InlineSlot>>{};
+  int _runs = 0;
 
   /// Copies recorded so far (s2_runner_srgb.dart): a dispatch after one
   /// opens a compute pass of its own.
   int _copies = 0;
+}
+
+/// What a runner keeps with a draw: its setup once recorded, the target
+/// textures it reads (s2_runner_srgb.dart).
+final class _DrawCache {
+  _DrawCache(this.runner);
+  final S2FrameRunner runner;
+  _DrawSetup? setup;
+  List<S2TargetTexture>? targets;
 }
 
 /// A recorded draw's shaders, pipeline and vertex sources: functions of
@@ -896,7 +912,7 @@ typedef _DrawSetup = ({
 /// changed once made, and the runner's sampler for a state is always the
 /// same object, so a kept draw binds from these without a name lookup.
 final class _StageInputs {
-  _StageInputs(S2FrameRunner runner, this.id, this.info, S2Resources res)
+  _StageInputs(this.runner, this.id, this.info, S2Resources res)
     : blocks = [for (final b in info.blocks) res.blocks[b.name]],
       bytes = [for (final b in info.blocks) b.rows * 16],
       textures = [for (final t in info.textures) res.textures[t.name]],
@@ -911,6 +927,7 @@ final class _StageInputs {
                 (comparison ? s2DefaultCompareSampler : s2DefaultSampler),
           ),
       ];
+  final S2FrameRunner runner;
   final String id;
   final S2Shader info;
   final List<Uint8List?> blocks;
