@@ -60,4 +60,4 @@ The traced facts are in `docs/formats/telltale/visual/` ([shading](../formats/te
 - Particles: cross-bucket draw order, quad/rotation-3D geometry, sphere and cylinder spawn, affectors; point-sampled atlas mips.
 - Text2: CJK breaks, image markup, Max Lines/Percent To Display paging.
 - Measured residuals against the exe are listed as known differences, not chased.
-- S2's look is separate code beside S1's (`mcsm_look/lib/src/s2/`, `mcsm_look_scene/lib/src/s2/`, the player's `S2LookHost`), chosen by the slice's season; its state, checks and open items are in [s2](s2.md) and the [S2d spec](../superpowers/specs/2026-11-03-s2d-look-design.md).
+- S2's look is separate code beside S1's (`mcsm_look/lib/src/s2/`, `mcsm_look_scene/lib/src/s2/`, the player's `S2LookHost`), chosen by the slice's season; its state, checks and open items are in [s2](s2.md) and the [S2d spec](../superpowers/specs/2026-11-03-s2d-look-design.md). S2's particles are `mcsm_particles`' `lib/src/s2/` emitter drawn by S2's frame plan ([s2/particles](../formats/s2/particles.md)); S1's particle code is untouched by it.
