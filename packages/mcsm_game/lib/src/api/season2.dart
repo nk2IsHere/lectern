@@ -143,6 +143,46 @@ void bindSeason2Api(LuaContext ctx) {
     return 1;
   });
 
+  // DlgPreSelectChoice(dialog, choice id): the reticle's verb, chosen before
+  // its choices show (DialogChoices.lua's pre-selected path). The exe's is
+  // DlgSelectChoice's selection followed by a pass over the instance's
+  // pending and active choices (formats/s2/bindings.md, "Past CaveWonders");
+  // the port's choices node takes the input at its next update. Unbound, the
+  // dialog waited on a choice no UI showed.
+  b('DlgPreSelectChoice', (L) {
+    final id = (L.toNumber(1) ?? 0).truncate();
+    final choice = (L.toNumber(2) ?? 0).truncate();
+    L.setTop(0);
+    s.dlg.selectChoice(id, choice);
+    return 0;
+  });
+
+  // AgentIsAncestor(agent, ancestor): whether the second is a parent, or a
+  // parent's parent and so on, of the first; nil without both
+  // [EXE2 AgentIsAncestor]. The end of the episode's cover flow asks it.
+  b('AgentIsAncestor', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    final up = ctx.toAgent(L.arg(2));
+    L.setTop(0);
+    if (a == null || up == null) {
+      L.push(null);
+      return 1;
+    }
+    var p = a.parent;
+    while (p != null && p != up) {
+      p = p.parent;
+    }
+    L.push(p != null);
+    return 1;
+  });
+
+  // Analytics_RecordEvent: takes its arguments and returns nothing in the
+  // shipped exe [EXE2 Analytics_RecordEvent].
+  b('Analytics_RecordEvent', (L) {
+    L.setTop(0);
+    return 0;
+  });
+
   // The adapter's dedicated memory in MB: a fixed 8 GB card for every
   // player (a ruling); Game.lua only tests it against 1024.
   b('PlatformGetGPUMemory', (L) {

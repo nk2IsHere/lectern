@@ -7,6 +7,7 @@ import 'package:mcsm_snap/mcsm_snap.dart';
 import '../lua/objects.dart';
 import '../lua/script_manager.dart';
 import '../lua/script_thread.dart';
+import '../scenes/season.dart';
 import '../session/session.dart';
 import '../session/session_flow_host.dart';
 
@@ -320,6 +321,21 @@ void bindDialogApi(LuaContext ctx) {
     L.push(t);
     return 1;
   });
+  // DlgNodeGetNextNode(dlg, node): the node table of the node after it, or
+  // nil [EXE2 DlgNodeGetNextNode]. S2's Dialog_GetTextInChain walks a text
+  // chain with it (the end of the episode's stats); S1's scripts call it
+  // only from tools, so S1 sessions keep it unbound.
+  if (s.season == GameSeason.s2) {
+    b('DlgNodeGetNextNode', (L) {
+      final d = dlgOf(L.arg(1));
+      final start = startOf(L.arg(2));
+      L.setTop(0);
+      final node = d == null || start == null ? null : m.resolve(d, start).$1;
+      final next = node == null ? null : d!.node(node.next.id);
+      L.push(next == null ? null : nodeTable(d!, next.id));
+      return 1;
+    });
+  }
   // DlgChoicesGetDisplayProps(dlg, choicesNode): per included choice,
   // "dlg_id: <id>" → its presentation keys (module_dlg_choice_
   // presentation.prop), typed; nil when none (see formats/telltale/

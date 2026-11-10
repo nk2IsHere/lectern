@@ -107,6 +107,17 @@ S2's Game.lua moves between locations by adding the next scene in the background
 - On the treasure room's path Button.lua's key holds no `SoundEventName`, so the click plays no Lua sound, and the exe's only `ui_press` there is the button's emitter. [LOCAL] [ORACLE2 ep201 Treasure Room Intro]
 - `ChoreGoToPauseAndKill(chore, time [, agent, as …])` makes a PlaybackController, plays the chore at priority 9999999 with the remap pairs (from argument 3), sets it active, sets its time, plays it and sets its end flag (8), so the chore gives the pose at that time once and its next update ends it; it returns nothing.
 
+## Past CaveWonders [EXE2 0x1404f77b0, 0x1404f7820, 0x140503d90, 0x1406577f0, 0x1404f83c0, 0x14049c030, 0x1404c71d0]
+
+Names Ep201's scenes after CaveWonders call that the port lacked; an unbound one returns nothing.
+
+- `DlgSelectChoice(instance, id)` (0x1404f77b0) and `DlgPreSelectChoice(instance, id)` (0x1404f7820) share 0x140503d90: find the dialog instance, set the id's input in the input map only if the id is one of the instance's registered choice inputs (S1's rule, [dialog-choices](../telltale/dialog-choices.md)), and hand back the instance.
+- `DlgPreSelectChoice` then runs 0x1406577f0 on the instance, which reads its "dlg active instance choices" and "dlg pending instance choices" values (the keys CancelChoices clears, [dialog](dialog.md) "CancelChoices") and works through them; that it resolves the choice before the instance's next update is not traced [INF].
+- DialogChoices.lua calls it for the verb the player picked with the reticle (Reticle.lua's `Dialog_PreSelectChoice` before `Navigate_PathToAndUseAgent`): when the use reaches the verbs' choices node, its choices are never shown. Unbound, every use whose verbs come from a reticle choices node (the sea temple's imprint door, the guardian drops, the order hall's armour) waited on a choice no UI showed. [LOCAL DialogChoices.lua, Reticle.lua]
+- `DlgNodeGetNextNode(dlg, node)` (0x1404f83c0) finds the node by name or id and pushes the node table of the node its next link names, nil without one; Dialog.lua's `Dialog_GetTextInChain` walks a chain of text nodes with it.
+- `AgentIsAncestor(agent, ancestor)` (0x14049c030) walks up from the agent's node through its parents' agents: true on reaching the second agent, false at the root, nil without both agents; the end of the episode's cover flow asks it.
+- `Analytics_RecordEvent` (0x1404c71d0) clears its arguments and returns nothing.
+
 ## No-ops and constants [EXE2]
 
 - 17 bodies do nothing but clear their arguments (no-ops), and 28 return a fixed value (one more returns a fixed integer through the iOS store); the port binds the 45 so (`season2.dart`).
@@ -140,7 +151,7 @@ scenes (S2's scene options and agent priorities), walk (S2's locomotion state, w
 | `AgentExistsInScene` | S2 | real, 66 ins. [EXE2 0x14049a210] | 64: AutoFocuser, Beam, Button +23 | 572 | done |
 | `AgentFindInScene` | S2 | real, 87 ins. [EXE2 0x14049a020] | 77: AutoFocuser, Beam, Button +31 | 1402 | done |
 | `AgentImportAgentPropertyKeyValues` | S2 | real, 272 ins. [EXE2 0x1404a0080] | 2: Minecraft2ReticleCameraControl | 2 | done |
-| `AgentIsAncestor` | S1 | real, 149 ins. [EXE2 0x14049c030] | 3: CoverFlow, Widget |  | props |
+| `AgentIsAncestor` | S1 | real, 149 ins. [EXE2 0x14049c030] | 3: CoverFlow, Widget |  | done (S2) |
 | `AgentRotateToWorld` | S2 | real, 59 ins. [EXE2 0x1404a1b30] | 2: Button, CombatCharacter |  | walk |
 | `AgentSetName` | S1 | real, 56 ins. [EXE2 0x14049bf40] | 2: LightComposerCharacter |  | props |
 | `AgentSetRunning` | S2 | real, 55 ins. [EXE2 0x1404c4830] | 2: Minecraft2Navigate, Navigate | 2 | done |
@@ -174,7 +185,7 @@ scenes (S2's scene options and agent priorities), walk (S2's locomotion state, w
 | `DlgInsertNode` | S2 | real, 191 ins. [EXE2 0x140501ca0] | 22: DialogChoices, Reticle, Station |  | dialog-ui |
 | `DlgNodeSetScriptRuleVisibility` | S1 | real, 170 ins. [EXE2 0x1404ffc80] | 4: AutoPlay, Station |  | dialog-ui |
 | `DlgObjectPropsGetToolProps` | S2 | constant nil, 19 ins. [EXE2 0x1404fc350] | 2: DialogChoices, Reticle |  | done |
-| `DlgPreSelectChoice` | S2 | real, 51 ins. [EXE2 0x1404f7820] | 1: DialogChoices |  | dialog-ui |
+| `DlgPreSelectChoice` | S2 | real, 51 ins. [EXE2 0x1404f7820] | 1: DialogChoices |  | done |
 | `DlgResetConditionNodeElements` | S1 | real, 69 ins. [EXE2 0x140501b40] | 1: AutoPlay |  | dialog-ui |
 | `DlgResetSequenceNodeElements` | S1 | real, 70 ins. [EXE2 0x140501510] | 1: AutoPlay |  | dialog-ui |
 | `DlgSetNodeIdle` | S1 | constant false, 14 ins. [EXE2 0x140501c60] | 1: Tools |  | done |
