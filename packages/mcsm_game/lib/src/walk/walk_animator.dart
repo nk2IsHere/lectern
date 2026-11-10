@@ -14,6 +14,8 @@ import '../lua/objects.dart' show symbolOfLua;
 import '../scenes/scenes.dart';
 import '../session/session.dart';
 import '../util/math3d.dart';
+import 'blend_graph_data.dart';
+import 'locomotion.dart';
 
 /// The forward clip's priority after `WalkAnimatorUsePrioritiesVer2`.
 const walkPriority = -549;
@@ -34,7 +36,8 @@ class WalkAnimator {
       ..ref(_forwardHandle)
       ..ref(_forwardInst)
       ..ref(prevPos)
-      ..boolean(choreMoved);
+      ..boolean(choreMoved)
+      ..ref(loco);
   }
 
   void snapRead(SnapReader r) {
@@ -45,6 +48,24 @@ class WalkAnimator {
     _forwardInst = r.ref<ChoreInst?>();
     prevPos = r.ref<Vec>();
     choreMoved = r.boolean();
+    loco = r.ref<Locomotion?>();
+  }
+
+  /// S2's new walk animator, while "Locomotion Blend Graph Manager" names a
+  /// manager the slice has (its key callback makes it for a shown agent).
+  Locomotion? loco;
+
+  /// "Locomotion Blend Graph Manager" changed: the old walker goes and,
+  /// for a shown agent, a new one is made.
+  void syncLoco() {
+    if (!s.runtime.engine.minecraft2) return;
+    final file = GameSession.handleFile(_key('Locomotion Blend Graph Manager'));
+    if (file == loco?.bgmFile) return;
+    loco?.dispose();
+    loco = null;
+    if (file == null || agent.hidden) return;
+    final bgm = BlendGraphManager.load(s.slice.root, file);
+    if (bgm != null) loco = Locomotion(s, agent, file, bgm);
   }
 
   final GameSession s;
@@ -206,6 +227,18 @@ class WalkAnimator {
   /// walk].
   void update(double frameDt) {
     _syncForward();
+    syncLoco();
+    // The new walker in the player's free walk only fades the forward out
+    // (formats/s2/walk-animator.md "The frame").
+    if (loco case final l?) {
+      if (l.active) {
+        _fadeForwardOut(frameDt);
+        choreMoved = false;
+        prevPos = agent.world.$1;
+        return;
+      }
+      l.fadeOutInactive(frameDt);
+    }
     final dtS = frameDt * agent.scene.timeScale;
     if (dtS == 0) return;
     final (p, q) = agent.world;
@@ -258,5 +291,20 @@ class WalkAnimator {
     prevPos = p;
   }
 
-  void dispose() => _killForward();
+  void _fadeForwardOut(double dt) {
+    final f = forward;
+    if (f == null) return;
+    final c = f.ownContribution;
+    if (c <= 0) return;
+    final step = f32(dt / _num('Walk Animation - Fade Out Time', 0.1));
+    final n = math.max(f32(c - step), 0.0);
+    f.ownContribution = n;
+    if (n <= 0) f.time = 0;
+  }
+
+  void dispose() {
+    _killForward();
+    loco?.dispose();
+    loco = null;
+  }
 }

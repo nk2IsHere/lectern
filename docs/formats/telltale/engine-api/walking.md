@@ -44,6 +44,7 @@ The walk box file format is in [scene](../scene.md) "WalkBoxes (`.wbox`)".
 
 ## Direct control [EXE 0x95fbd8]
 
+- Minecraft2.exe's player walks by its new walk animator instead: DirectControl.lua only writes the stick's direction and speed, and blend graphs' root motion moves the player; see [s2/walk-animator](../../s2/walk-animator.md).
 - Direct control is Lua: DirectControl.lua steps the agent by `speedScale · AgentGetForwardAnimVelocity · GetFrameTime()`, clamps with `WalkBoxesPosOnWalkBoxes(…, 0, wb, 1)` and sets the position.
 - The walk clip's root motion never moves the agent: the WalkAnimator links it with flags −3, clearing the Mover bit. [EXE 0x95fbd8]
 

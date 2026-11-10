@@ -83,6 +83,7 @@ After the episode's reset to `_boot.lua`, Menu_Main.lua's start asks the localiz
 
 - The input mapper keeps a map of pressed event codes (0x1410ba5c0) that the dispatch updates for each queued event before the maps see it: a begin adds its code with its x and y (a mouse move, 0x400 or 0x401, only when either value is outside ±1e-6), an end removes it. [EXE2 0x140292d55, 0x140292fb0]
 - `InputMapperKeyPressed(code)` answers whether that map holds the code; Chase.lua reads W, A, S and D (or the left stick) through it each frame. [EXE2 0x1404bc370, 0x140293aa0]
+- `AgentSetRunning(agent, b)` sets the walk animator's running byte, which picks the run speed scale of the new walk animator; `SetFreewalkEnabled(b)` and `GetFreewalkEnabled()` write and read the free-walk flag it requires ([walk-animator](walk-animator.md)). [EXE2 0x1404c4830, 0x140497150, 0x1404971a0]
 - `GetTimeScale()` is the engine's time scale, 1 unless the debug HUD's `SetTimeScale` changed it.
 
 ## The treasure room's branches and its end [ORACLE2 ep201 Treasure Room branches] [LOCAL Game.lua, DialogChoices.lua]

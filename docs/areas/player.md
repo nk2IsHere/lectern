@@ -65,6 +65,10 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 - `--catch=on` reads back every frame and the window's own surface and flags bright one-frame patches into `<run>/caught/` (glitches that only the window shows).
 - `--profile=<dir>` writes per-frame sections, loads, gaps and loop lag ([perf](perf.md)).
 
+### Controls
+
+- The game's own input maps take the keys and the pad: in S2's free walk W/A/S/D, the arrows and the d-pad or the left stick walk Jesse camera-relative, Shift or the right bumper/trigger runs, and the reticle's click uses an object (Minecraft2Navigate.lua over the new walk animator, [s2/walk-animator](../formats/s2/walk-animator.md)).
+
 ### Pads
 
 - `packages/mcsm_pad` runs SDL3's gamepad subsystem on its own thread (SDL built from source and linked in; no unsafe of ours) and returns the pad in use each frame; every pad counts as an Xbox pad, by button position.

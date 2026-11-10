@@ -54,6 +54,11 @@ The shared serialization rules and the version-CRC rule are in [archives](../tel
 - In all three the keys run over the graph's parameter (−π to π for the start graph, step mode 1) and their values are entry indices, so they map a parameter value to the entry it selects. [INF]
 - The loop graph's `mMinVal` and `mMaxVal` hold uninitialised bytes (UTF-16 "raft"), kept as they are.
 
+## `.bgm` (`BlendGraphManager`) [LOCAL]
+
+- S2 ships one, `skM1_jesse_walk.bgm` (`mVersion` 34), which Player.prop names as "Locomotion Blend Graph Manager": mfTransitionTime 0.1, the idle `skM1_loco_jesseWalkStandA.anm`, the three free-walk graphs above, no algorithmic head turn, manual steering 100–700°/s, lean 50–100 %/s, walk and run speed scales 1.333 and 1.8.
+- It round-trips byte for byte; how the exe plays it is in [walk-animator](walk-animator.md).
+
 ## Not read yet [LOCAL]
 
 - `.probe` (`LightProbeData`, 18 files): `mTetrahedralMeshData` is not read; S1's 73 probes also leave trailing bytes for the meta reader, which is why S1 probes go through their own reader (`LightProbeData`).

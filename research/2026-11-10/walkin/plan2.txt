@@ -1,0 +1,18 @@
+# frames x y: forward walk, stop, right, stop, run forward, stop, back, stop,
+# diagonal, half stick
+10 0 0
+50 0 1
+40 0 0
+40 1 0
+40 0 0
+1 run
+50 0 1
+1 walk
+40 0 0
+40 0 -1
+40 0 0
+30 0 1
+30 0.7071 0.7071
+40 0 0
+40 0.5 0.5
+40 0 0

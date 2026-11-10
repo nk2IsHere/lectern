@@ -169,8 +169,24 @@ extension GameSessionFrame on GameSession {
     // step, the chores and the NavCams of the frame read where the walker
     // stood after the last frame [ORACLE2 BeaconTown free walk].
     if (runtime.engine.minecraft2) {
+      // The walk animators' pre-pass (S2's new walker steers and drives its
+      // blend graphs), then the Movers: its root motion moves the player
+      // (formats/s2/walk-animator.md "The frame").
+      final walkers = [
+        for (final wa in walkAnimators.values)
+          if (wa.agent.alive) wa..syncLoco(),
+      ];
+      // The pre-pass and the Movers take the frame time in float, times
+      // the scene's time scale.
+      double sdt(WalkAnimator wa) => f32(f32(dt) * wa.agent.scene.timeScale);
+      for (final wa in walkers) {
+        wa.loco?.prePass(sdt(wa));
+      }
       for (final pm in [...pathMovers.values]) {
         pm.place();
+      }
+      for (final wa in walkers) {
+        wa.loco?.move(sdt(wa));
       }
     }
     runtime.updateMovers(dt: dt);

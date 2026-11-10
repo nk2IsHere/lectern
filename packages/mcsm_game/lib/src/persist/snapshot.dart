@@ -29,6 +29,7 @@ import '../ui/subtitles.dart';
 import '../ui/text2.dart';
 import '../util/math3d.dart';
 import '../walk/footsteps.dart';
+import '../walk/locomotion.dart';
 import '../walk/nav_cam.dart';
 import '../walk/path_mover.dart';
 import '../walk/triggers.dart';
@@ -52,7 +53,7 @@ const realTimeLogLines = {'hitch', 'held', 'host', 'warning'};
 }
 
 /// The format version of a snapshot body.
-const gameSnapshotVersion = 10;
+const gameSnapshotVersion = 11;
 
 /// How many of the event log's last lines a snapshot keeps (a restored
 /// session's log starts with them, so a dump's log tail compares).
@@ -688,6 +689,15 @@ void _registerGame(SnapRegistry reg) {
       'game.WalkAnimator',
       writeNew: (w, o) => w.ref(o.agent),
       make: (r) => WalkAnimator.snapNew(_session(r), r.ref<GameAgent>()),
+      write: (w, o) => o.snapWrite(w),
+      read: (r, o) => o.snapRead(r),
+    )
+    ..codec<Locomotion>(
+      'game.Locomotion',
+      writeNew: (w, o) => w
+        ..ref(o.agent)
+        ..str(o.bgmFile),
+      make: (r) => Locomotion.restore(_session(r), r.ref<GameAgent>(), r.str()),
       write: (w, o) => o.snapWrite(w),
       read: (r, o) => o.snapRead(r),
     )
