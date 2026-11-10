@@ -129,6 +129,8 @@ extension _WalkProps on _Walk {
               switch (_ext(n)) {
                 case 'anm':
                   bind(n, agentName, 'prop:$propName@$agentName', agent.scene);
+                case 'bgm':
+                  _blendGraphs(n, agentName, propName, agent.scene);
                 case 'chore':
                   final c = roots[n.toLowerCase()];
                   if (c is MetaObject) {
@@ -148,6 +150,34 @@ extension _WalkProps on _Walk {
         }
       }
     }
+  }
+
+  /// An S2 blend graph manager an agent's props name ("Locomotion Blend
+  /// Graph Manager"): its idle clip and its start, loop and stop graphs'
+  /// entries play on that agent, a chore entry with `default` as the agent
+  /// (formats/s2/walk-animator.md "The blend graphs").
+  void _blendGraphs(String bgm, String agentName, String prop, String? scene) {
+    void follow(String file, String via) {
+      final r = roots[file.toLowerCase()] ?? _tryRoot(file);
+      if (r == null) return;
+      for (final crc in handleRefs(r).keys) {
+        final n = input.nameOf(crc);
+        if (n == null) continue;
+        switch (_ext(n)) {
+          case 'anm':
+            bind(n, agentName, '$via@$agentName', scene);
+          case 'bgh':
+            follow(n, 'bgh:$n');
+          case 'chore':
+            final c = roots[n.toLowerCase()] ?? _tryRoot(n);
+            if (c is MetaObject) {
+              process(c, n, {'default': agentName}, const {}, scene);
+            }
+        }
+      }
+    }
+
+    follow(bgm, 'prop:$prop:$bgm');
   }
 
   void _styleOnly() {

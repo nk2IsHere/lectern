@@ -17,13 +17,14 @@ extension _SliceRecords on SliceRun {
       // Particle emitters' properties and sprites.
       'particle',
       'sprite',
-      // S2: preload packages, the dialog settings, the language lookup map
-      // and blend graphs.
+      // S2: preload packages, the dialog settings, the language lookup map,
+      // blend graphs and their managers.
       'preloadpackagerts',
       'preloadpackagertd',
       'dss',
       'llm',
       'bgh',
+      'bgm',
       // S2: the overlays (save indicator, loading screen) Lua names.
       'overlay',
     ]) {
