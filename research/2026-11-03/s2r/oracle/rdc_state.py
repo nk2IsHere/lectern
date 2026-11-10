@@ -27,6 +27,8 @@ RW_BEFORE = []
 # Events whose bound textures are written out whole (every layer of mip 0), the inputs a pass check
 # needs that no render pass's targets hold (compute-written images): RDC_INPUTS=<eid,eid…>.
 FULL_VB = os.environ.get('RDC_FULL_VB') == '1'
+# RDC_FULL_VB_MAX: the largest buffer RDC_FULL_VB writes whole (a particle draw's ring chunk).
+FULL_VB_MAX = int(os.environ.get('RDC_FULL_VB_MAX') or 65536)
 INPUTS_AT = set(x for x in os.environ.get('RDC_INPUTS', '').split(',') if x)
 
 
@@ -166,7 +168,7 @@ def action(ctl, a, rec, tex):
         # The first vertices identify the mesh stream the draw reads.
         n = min(vb.byteSize, max(vb.byteStride, 1) * 64) if vb.byteSize else vb.byteStride * 64
         # RDC_FULL_VB=1: small buffers whole (a text's vertex colours).
-        if FULL_VB and vb.byteSize and vb.byteSize <= 65536:
+        if FULL_VB and vb.byteSize and vb.byteSize <= FULL_VB_MAX:
             n = vb.byteSize
         rec['vbs'].append({'res': int(vb.resourceId), 'offset': vb.byteOffset, 'stride': vb.byteStride,
                            'size': vb.byteSize,

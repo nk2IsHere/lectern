@@ -67,7 +67,7 @@ xvfb)
   ;;
 state)
   scp -q $S/rdc_state.py "$WH:$WSA/"
-  ws "cd $WSA && rm -rf st && f=\$(ls -t rdc/*.rdc | head -1) && HOME=$WSA/home DISPLAY=$DISP RDC_IN=\$f RDC_OUT=st RDC_INPUTS=${FRAME_INPUTS:-} RDC_FULL_VB=${FRAME_FULL_VB:-} \
+  ws "cd $WSA && rm -rf st && f=\$(ls -t rdc/*.rdc | head -1) && HOME=$WSA/home DISPLAY=$DISP RDC_IN=\$f RDC_OUT=st RDC_INPUTS=${FRAME_INPUTS:-} RDC_FULL_VB=${FRAME_FULL_VB:-} RDC_FULL_VB_MAX=${FRAME_FULL_VB_MAX:-} \
     timeout 3000 $WC/renderdoc/renderdoc_1.46/bin/qrenderdoc --python $WSA/rdc_state.py > qrd.log 2>&1; tail -2 st/log.txt; du -sh st"
   ;;
 fetch)
