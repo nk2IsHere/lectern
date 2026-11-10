@@ -57,7 +57,7 @@ guard let device = MTLCreateSystemDefaultDevice() else { fail("no Metal") }
 let queue = device.makeCommandQueue()!
 let size = 1024
 
-/// Integer words by block (int_words.py, in INT_WORDS), filled small.
+/// Integer words by block (int_words.py, in INT_WORDS), filled small (1 to 8: a zero viewport reads outside every texture).
 let intWords: [String: [Int]] = {
   var m: [String: [Int]] = [:]
   for part in (ProcessInfo.processInfo.environment["INT_WORDS"] ?? "").split(separator: ";") {
@@ -174,7 +174,7 @@ func dispatch(_ src: String, _ run: Int) -> [String: [Float]] {
       var v = [UInt32](repeating: 0, count: 65536)
       if !writes(s) {
         for i in 0..<v.count { v[i] = r.unit().bitPattern }
-        for w in intWords[type] ?? [] { v[w] = r.next() & 7 }
+        for w in intWords[type] ?? [] { v[w] = (r.next() & 7) + 1 }
       }
       let b = device.makeBuffer(bytes: v, length: v.count * 4, options: .storageModeShared)!
       e.setBuffer(b, offset: 0, index: s.index)
@@ -237,7 +237,12 @@ for run in 0..<runs {
       let d = abs(xs[i] - ys[i]) / max(1, abs(xs[i]))
       if d > worst || d.isNaN { worst = d.isNaN ? 1 : d }
       sum += Double(abs(xs[i]))
-      if d > 1e-4 { over += 1 }
+      if d > 1e-4 {
+        over += 1
+        if ProcessInfo.processInfo.environment["SHOW_WORST"] != nil, over <= 12 {
+          print("\(name)[\(i)]: \(xs[i]) against \(ys[i])")
+        }
+      }
       total += 1
     }
   }

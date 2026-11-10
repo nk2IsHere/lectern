@@ -8,6 +8,7 @@
 import 'dart:io';
 
 import 'package:mcsm_convert/mcsm_convert.dart';
+import 'package:mcsm_look/mcsm_look.dart' show s2EffectFolder;
 import 'package:mcsm_tool/src/slice/shader_native_s2.dart';
 import 'package:mcsm_tool/src/slice/slice_shaders.dart' show s2ShaderPacks;
 import 'package:telltale/telltale.dart';
@@ -27,7 +28,7 @@ void main(List<String> args) {
     final name = s2Effects[k.effect].name ?? 'e${k.effect}';
     if (want.isNotEmpty && !want.contains(name)) continue;
     final features = s2FeatureNames(k.staticFeatures, k.dynamicFeatures);
-    for (final pass in p.passes) {
+    for (final (pi, pass) in p.passes.indexed) {
       for (final i in [pass.vertex, pass.pixel, pass.compute]) {
         if (i < 0 || !seen.add(i)) continue;
         final stage = pack.shaders[i].stage;
@@ -40,7 +41,14 @@ void main(List<String> args) {
         }
         final b = stage == FxStage.vertex
             ? native.vertex(a, k.effect, name, k.crcHex, features)
-            : native.effectFragment(a, name, k.crcHex, features);
+            : native.effectFragment(
+                a,
+                name,
+                k.crcHex,
+                features,
+                pass: pi,
+                folder: s2EffectFolder(k.effect),
+              );
         final ext = switch (stage) {
           FxStage.vertex => 'vert',
           FxStage.compute => 'comp',

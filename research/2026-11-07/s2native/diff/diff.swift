@@ -225,7 +225,7 @@ func draw(_ src: String, _ run: Int) -> [Float] {
       // outside every texture.
       let block = s.type.replacingOccurrences(of: "constant", with: "")
         .trimmingCharacters(in: CharacterSet(charactersIn: ", "))
-      for w in intWords[block] ?? [] where w < f.count { f[w] = r.next() & 7 }
+      for w in intWords[block] ?? [] where w < f.count { f[w] = (r.next() & 7) + 1 }
       if s.type.contains("BufferLightEnv"), !s.type.contains("Data") { for i in 96..<100 { f[i] = 0xffffffff } }
       if s.type.contains("BufferLightCin"), ProcessInfo.processInfo.environment["NO_CIN_SHADOW"] != nil {
         f[12 * 4 + 1] = 0
