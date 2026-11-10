@@ -527,6 +527,12 @@ class S2FrameRunner {
     S2UniformRing host,
     _PassState state,
   ) {
+    // A draw recorded before (the builder keeps a still batch's draw, and
+    // the codec reads it back as the same object) keeps its shaders,
+    // pipeline and vertex buffers.
+    if (_setups[d] case final s?) {
+      return _record(pass, d, host, s, state);
+    }
     final vs = assets.shader(d.vertex);
     final fs = d.pixel == null ? null : assets.shader(d.pixel!);
     final g = d.geometry;
@@ -613,6 +619,27 @@ class S2FrameRunner {
       return;
     }
     if (pass == null || state == null) return;
+    final setup = _setups[d] = (
+      vs: vs,
+      fs: fs,
+      pipeline: pipeline,
+      mesh: mesh,
+      slots: slots,
+      inlineVertices: inlineVertices,
+    );
+    _record(pass, d, host, setup, state);
+  }
+
+  /// Records [d] into [pass] with its [setup].
+  void _record(
+    gpu.RenderPass pass,
+    S2DrawPlan d,
+    S2UniformRing host,
+    _DrawSetup setup,
+    _PassState state,
+  ) {
+    final (:vs, :fs, :pipeline, :mesh, :slots, :inlineVertices) = setup;
+    final g = d.geometry;
     // The engine keeps a pass's bindings until they are cleared: a draw
     // with the last draw's shaders and vertex slots rebinds only what
     // changed (state.bound), any other starts from none.
@@ -821,6 +848,9 @@ class S2FrameRunner {
 
   final _computePipelines = <String, gpu.ComputePipeline>{};
 
+  /// What each draw recorded so far was set up with ([_drawWith]).
+  final _setups = Expando<_DrawSetup>('S2 draw setups');
+
   final _inlineBuffers = Expando<gpu.DeviceBuffer>('S2 inline buffer');
   final _vertexBuffers = Expando<gpu.DeviceBuffer>('S2 inline vertices');
   final _lastInline = <Object, Uint8List>{};
@@ -833,6 +863,17 @@ class S2FrameRunner {
   /// opens a compute pass of its own.
   int _copies = 0;
 }
+
+/// A recorded draw's shaders, pipeline and vertex sources: functions of
+/// its shaders and geometry alone once its pipeline is made.
+typedef _DrawSetup = ({
+  gpu.Shader vs,
+  gpu.Shader? fs,
+  gpu.RenderPipeline pipeline,
+  S2GpuMesh? mesh,
+  List<gpu.DeviceBuffer> slots,
+  Uint8List? inlineVertices,
+});
 
 /// The texel buffer an input the plan leaves out reads (zeros).
 final _zeroTexel = Uint8List(16);
