@@ -81,6 +81,9 @@ class _ScenePainter extends CustomPainter {
     if (s2Paint case final p?) {
       final fresh = p(canvas, vp);
       lap('paint.s2');
+      // A picture not shown before: what the screen gains (a frame may
+      // record two plans and show only the last).
+      if (fresh ?? false) onTiming?.call('count.s2.shown', 1);
       // The review's history and the frame recorder take S2's frames too,
       // a repeated image as a paced one.
       if (fresh != null) onRendered?.call(scene, !fresh);

@@ -415,6 +415,11 @@ class _PlayerAppState extends State<PlayerApp>
     };
     s.traceDraw = _trace != null;
     widget.session.onTiming = _section;
+    // S2's plans recorded at most one a frame, the newest
+    // (MCSM_S2_PACE=off: every plan as it lands, as a capture does).
+    if (Platform.environment['MCSM_S2_PACE'] != 'off') {
+      s.s2?.paceToFrames();
+    }
     widget.debug.simInline = s.sim.inline;
     widget.debug.measureLag(_panel);
     if (_trace case final t?) {

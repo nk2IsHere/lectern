@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:flutter/scheduler.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
@@ -98,13 +100,25 @@ class S2LookHost {
       r.forwardMs = 0;
       _inFlight++;
       final asked = Stopwatch()..start();
-      _pending = r
-          .build(step, _aspect)
-          .then(
-            (b) => _runWhenRoom(b, asked),
-            onError: (Object e) => _once('s2 frame build failed: $e'),
-          )
-          .whenComplete(() => _inFlight--);
+      final built = r.build(step, _aspect);
+      if (!_paced) {
+        _pending = built
+            .then(
+              (b) => _runWhenRoom(b, asked),
+              onError: (Object e) => _once('s2 frame build failed: $e'),
+            )
+            .whenComplete(() => _inFlight--);
+        return;
+      }
+      final done = Completer<void>();
+      _pending = done.future.whenComplete(() => _inFlight--);
+      built.then(
+        (b) => _arrived(_Waiting(b, asked, done)),
+        onError: (Object e) {
+          _once('s2 frame build failed: $e');
+          done.complete();
+        },
+      );
       return;
     }
     final S2Built built;
@@ -119,6 +133,93 @@ class S2LookHost {
     if (run == null) return;
     _inFlight++;
     _pending = run.whenComplete(() => _inFlight--);
+  }
+
+  /// Whether at most one plan is recorded per UI frame, the newest
+  /// ([paceToFrames]): real time; not in captures, which await each plan in
+  /// turn.
+  bool _paced = false;
+  bool _closed = false;
+
+  /// Whether a plan was recorded since the UI's last frame ended.
+  bool _recordedThisFrame = false;
+
+  /// Whether a record waits for room on the GPU (it takes the newest plan
+  /// when room comes).
+  bool _awaitingRoom = false;
+
+  /// The newest plan arrived and not yet recorded.
+  _Waiting? _waiting;
+
+  /// Records at most one plan per UI frame, the newest arrived: a plan
+  /// that lands while this frame already recorded one waits for the frame's
+  /// end, and a newer one landing meanwhile replaces it. Plans arrive while
+  /// the UI isolate records the one before, and of two recorded in one
+  /// frame the screen shows only the last; its record held up the frame.
+  /// Every frame is still built, so the builder's last-frame inputs and
+  /// clocks run as the exe's; a plan not recorded only goes unshown, its
+  /// new agents' draws made ready all the same.
+  void paceToFrames() {
+    if (_remote == null || _paced) return;
+    _paced = true;
+    SchedulerBinding.instance.addPersistentFrameCallback(_frameEnded);
+  }
+
+  /// Runs after the frame's paint (persistent callbacks run in order of
+  /// registration, the renderer's first).
+  void _frameEnded(Duration _) {
+    if (_closed) return;
+    _recordedThisFrame = false;
+    if (_waiting == null) return;
+    // After the messages already queued: a newer plan among them replaces
+    // the waiting one first.
+    Timer.run(() {
+      if (!_recordedThisFrame) _recordWaiting();
+    });
+  }
+
+  void _arrived(_Waiting w) {
+    w.arrivedUs = w.asked.elapsedMicroseconds;
+    _report(w.built);
+    if (_waiting case final old?) {
+      onTiming?.call('count.s2.dropped', 1);
+      _prepare(old.built);
+      old.done.complete();
+    }
+    _waiting = w;
+    if (!_recordedThisFrame) _recordWaiting();
+  }
+
+  Future<void> _recordWaiting() async {
+    if (_awaitingRoom || _closed) return;
+    if (_onGpu.length >= 2) {
+      _awaitingRoom = true;
+      while (_onGpu.length >= 2) {
+        await _onGpu.first;
+      }
+      _awaitingRoom = false;
+    }
+    final w = _waiting;
+    if (w == null) return;
+    _waiting = null;
+    _recordedThisFrame = true;
+    onTiming?.call('s2.awaitPlan', w.arrivedUs / 1000);
+    onTiming?.call(
+      's2.awaitRoom',
+      (w.asked.elapsedMicroseconds - w.arrivedUs) / 1000,
+    );
+    final run = _record(w.built);
+    if (run == null) {
+      w.done.complete();
+      return;
+    }
+    _onGpu.add(run);
+    unawaited(
+      run.whenComplete(() {
+        _onGpu.remove(run);
+        w.done.complete();
+      }),
+    );
   }
 
   /// Runs [b]'s plan once fewer than two frames are on the GPU (plans
@@ -144,6 +245,12 @@ class S2LookHost {
   /// Runs [b]'s plan, its potential draws made ready first; null when it
   /// has none.
   Future<void>? _run(S2Built b) {
+    _report(b);
+    return _record(b);
+  }
+
+  /// [b]'s warnings and build timings.
+  void _report(S2Built b) {
     for (final w in b.warnings) {
       _once('s2: $w');
     }
@@ -154,7 +261,24 @@ class S2LookHost {
           value,
         );
       }
+    }
+  }
+
+  /// What agents new to [b]'s frame could draw, made ready, so a cut to
+  /// them later does not stall.
+  void _prepare(S2Built b) {
+    if (b.potential.isEmpty) return;
+    runner.prepare(b.potential).catchError((Object e) {
+      _once('s2 prepare failed: $e');
+    });
+  }
+
+  /// Records [b]'s plan and submits it, its potential draws made ready
+  /// first; null when it has none.
+  Future<void>? _record(S2Built b) {
+    if (onTiming case final t?) {
       // The last finished frame's command recording and GPU time.
+      t('count.s2.records', 1);
       t('s2.record', runner.lastRecordMs);
       t('s2.gpu', runner.lastGpuMs);
       t('s2.gpuOwn', runner.lastGpuOwnMs);
@@ -170,13 +294,8 @@ class S2LookHost {
     }
     final plan = b.plan;
     if (plan == null) return null;
-    // What agents new to the frame could draw is made ready first, so a cut
-    // to them later does not stall (this frame takes it instead).
-    if (b.potential.isNotEmpty) {
-      runner.prepare(b.potential).catchError((Object e) {
-        _once('s2 prepare failed: $e');
-      });
-    }
+    // This frame takes the preparing instead.
+    _prepare(b);
     return runner
         .run(plan, present: S2Targets.backbuffer)
         .then(
@@ -282,5 +401,18 @@ class S2LookHost {
   }
 
   /// Ends the build isolate, if any (the session closes).
-  void close() => _remote?.close();
+  void close() {
+    _closed = true;
+    _remote?.close();
+  }
+}
+
+/// A plan arrived from the build isolate with its request's clock, the
+/// arrival on it, and the completer that ends its frame's flight.
+final class _Waiting {
+  _Waiting(this.built, this.asked, this.done);
+  final S2Built built;
+  final Stopwatch asked;
+  final Completer<void> done;
+  int arrivedUs = 0;
 }
