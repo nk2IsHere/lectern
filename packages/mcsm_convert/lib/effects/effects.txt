@@ -101,3 +101,23 @@ FX_DepthOfFieldBlurHNear1x post/dof_split.glsl DOF_NEAR
 FX_DepthOfFieldBlurHFar1x post/dof_split.glsl
 FX_DepthOfFieldBlurVNear1x post/dof_split.glsl DOF_NEAR,DOF_VERTICAL
 FX_DepthOfFieldBlurVFar1x post/dof_split.glsl DOF_VERTICAL
+FX_MSAAResolveLines_Float_1x post/msaa_resolve_lines.glsl MSAA_SAMPLES=1,MSAA_CHANNELS=1
+FX_MSAAResolveLines_Float_2x post/msaa_resolve_lines.glsl MSAA_SAMPLES=2,MSAA_CHANNELS=1
+FX_MSAAResolveLines_Float_4x post/msaa_resolve_lines.glsl MSAA_SAMPLES=4,MSAA_CHANNELS=1
+FX_MSAAResolveLines_Float_8x post/msaa_resolve_lines.glsl MSAA_SAMPLES=8,MSAA_CHANNELS=1
+FX_MSAAResolveLines_Float_16x post/msaa_resolve_lines.glsl MSAA_SAMPLES=16,MSAA_CHANNELS=1
+FX_MSAAResolveLines_Float2_1x post/msaa_resolve_lines.glsl MSAA_SAMPLES=1,MSAA_CHANNELS=2
+FX_MSAAResolveLines_Float2_2x post/msaa_resolve_lines.glsl MSAA_SAMPLES=2,MSAA_CHANNELS=2
+FX_MSAAResolveLines_Float2_4x post/msaa_resolve_lines.glsl MSAA_SAMPLES=4,MSAA_CHANNELS=2
+FX_MSAAResolveLines_Float2_8x post/msaa_resolve_lines.glsl MSAA_SAMPLES=8,MSAA_CHANNELS=2
+FX_MSAAResolveLines_Float2_16x post/msaa_resolve_lines.glsl MSAA_SAMPLES=16,MSAA_CHANNELS=2
+FX_MSAAResolveLines_Float3_1x post/msaa_resolve_lines.glsl MSAA_SAMPLES=1,MSAA_CHANNELS=3
+FX_MSAAResolveLines_Float3_2x post/msaa_resolve_lines.glsl MSAA_SAMPLES=2,MSAA_CHANNELS=3
+FX_MSAAResolveLines_Float3_4x post/msaa_resolve_lines.glsl MSAA_SAMPLES=4,MSAA_CHANNELS=3
+FX_MSAAResolveLines_Float3_8x post/msaa_resolve_lines.glsl MSAA_SAMPLES=8,MSAA_CHANNELS=3
+FX_MSAAResolveLines_Float3_16x post/msaa_resolve_lines.glsl MSAA_SAMPLES=16,MSAA_CHANNELS=3
+FX_MSAAResolveLines_Float4_1x post/msaa_resolve_lines.glsl MSAA_SAMPLES=1,MSAA_CHANNELS=4
+FX_MSAAResolveLines_Float4_2x post/msaa_resolve_lines.glsl MSAA_SAMPLES=2,MSAA_CHANNELS=4
+FX_MSAAResolveLines_Float4_4x post/msaa_resolve_lines.glsl MSAA_SAMPLES=4,MSAA_CHANNELS=4
+FX_MSAAResolveLines_Float4_8x post/msaa_resolve_lines.glsl MSAA_SAMPLES=8,MSAA_CHANNELS=4
+FX_MSAAResolveLines_Float4_16x post/msaa_resolve_lines.glsl MSAA_SAMPLES=16,MSAA_CHANNELS=4
