@@ -297,14 +297,16 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
     if (_skinnedAt != runtime.time) {
       _skinnedAt = runtime.time;
       _jointRows.clear();
+      _jointPrefixes.clear();
     }
     final rows = _jointRows[agent] ??= {};
+    final prefixes = _jointPrefixes[agent] ??= {};
     for (final (k, joint) in palette.indexed) {
       if (rows[joint] case final r?) {
         out.setRange(k * 12, k * 12 + 12, r);
         continue;
       }
-      final posed = runtime.world.jointLocal(agent, joint);
+      final posed = runtime.world.jointLocal(agent, joint, prefixes: prefixes);
       final inverse = rests.containsKey(joint)
           ? rests[joint]
           : rests[joint] = switch (runtime.world.jointLocal(
@@ -332,6 +334,10 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
   /// [_skinnedAt] (the runtime's time).
   final _jointRows = <String, Map<String, Float32List>>{};
   double? _skinnedAt;
+
+  /// This frame's posed chain products by agent and joint index
+  /// (World.jointLocal's prefixes): an agent's joints share their chains.
+  final _jointPrefixes = <String, Map<int, Matrix4>>{};
 }
 
 /// A frame source's agent, placed when its frame is first asked for: most

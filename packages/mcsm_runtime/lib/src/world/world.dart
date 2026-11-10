@@ -652,11 +652,15 @@ class AgentWorld {
   /// [agent]'s skeleton joint [joint] (a name or its Symbol) in the agent's
   /// root space under [pose] (default: the last pose; joints it lacks are
   /// at rest): the chain from the root joint composed. Null without a
-  /// skeleton or such a joint.
+  /// skeleton or such a joint. [prefixes], kept by a caller across calls
+  /// for one agent and pose, holds each chain joint's product by joint
+  /// index: a later joint continues from its nearest ancestor's instead of
+  /// composing from the root again (the same products in the same order).
   Matrix4? jointLocal(
     String agent,
     String joint, {
     Map<String, JointValue>? pose,
+    Map<int, Matrix4>? prefixes,
   }) {
     final stem = slice.agent(agent)?.skeleton;
     final sk = stem == null ? null : slice.skeleton(stem);
@@ -695,12 +699,23 @@ class AgentWorld {
     // (the same floats).
     final m = Matrix4.identity();
     final t = _scratch;
-    for (var c = 0; c < chain.length; c++) {
+    var from = 0;
+    if (prefixes != null) {
+      for (var c = chain.length - 1; c >= 0; c--) {
+        if (prefixes[chain[c]] case final known?) {
+          m.setFrom(known);
+          from = c + 1;
+          break;
+        }
+      }
+    }
+    for (var c = from; c < chain.length; c++) {
       final k = chain[c];
       final j = sk.joints[k];
       final v = byIndex != null ? byIndex[k] : (p[j.name] ?? j.rest);
       t.setFromTranslationRotationScale(v.translation, v.rotation, _one);
       m.multiply(t);
+      if (prefixes != null) prefixes[k] = m.clone();
     }
     return m;
   }

@@ -17,6 +17,9 @@ final _skinAt = Expando<int>('s2 skinning pass index');
 /// kept for every frame: the runner uploads a buffer once per object.
 final _sourceVertices = Expando<Uint8List>('s2 skinning source vertices');
 
+/// Each mesh's BufferMesh for CS_ApplySkinning, kept for every frame.
+final _meshBlocks = Expando<Uint8List>('s2 skinning mesh blocks');
+
 /// Marks where CS_ApplySkinning runs, first in the frame
 /// (formats/s2/frame.md "The pass list"); the dispatches go in there once
 /// the passes have asked for their skinned meshes ([s2FinishSkinning]).
@@ -107,22 +110,22 @@ void s2FinishSkinning(S2Frame f) {
     }
     final (srcStride, src) = d.mesh.vertexBuffer(0);
     final n = d.mesh.vertexCount;
-    final mesh = S2ConstantBlock(members)
-      ..setUint('sMeshVertexCount', [n])
-      ..setUint('sMeshDstVertexCapacity', [n])
-      ..setUint('sMeshNormalCount', [s.normals])
-      ..setUint('sMeshSrcVertexStride', [srcStride])
-      ..setUint('sMeshDstVertexStride', [s.stride]);
+    // The mesh's alone (its counts and strides): one block for every frame.
+    final mesh = _meshBlocks[d.mesh] ??=
+        (S2ConstantBlock(members)
+              ..setUint('sMeshVertexCount', [n])
+              ..setUint('sMeshDstVertexCapacity', [n])
+              ..setUint('sMeshNormalCount', [s.normals])
+              ..setUint('sMeshSrcVertexStride', [srcStride])
+              ..setUint('sMeshDstVertexStride', [s.stride]))
+            .bytes;
     dispatches.add(
       S2DispatchPlan(
         'skin ${d.agent.name}/${d.stem}',
         program.passes[0].compute!,
         [(n + 63) >> 6, 1, 1],
         S2Resources(
-          blocks: {
-            'BufferMesh': mesh.bytes,
-            'BufferObject': s2DrawObjectBlock(f, d),
-          },
+          blocks: {'BufferMesh': mesh, 'BufferObject': s2DrawObjectBlock(f, d)},
           textures: {
             'sSkinningBuffer': S2BufferTexture(
               palette.buffer.asUint8List(),

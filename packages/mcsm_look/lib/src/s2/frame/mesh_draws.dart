@@ -509,12 +509,48 @@ _FrameCaches _cachesOf(S2Frame f) => _caches[f] ??= _FrameCaches();
 
 /// BufferObject of [d]'s agent (formats/s2/shaders.md "BufferObject").
 Uint8List s2DrawObjectBlock(S2Frame f, S2MeshDraw d) =>
-    _cachesOf(f).objects[d.agent.name] ??= s2BufferObject(
-      f.index.members[3]!,
-      d.agent.world,
-      d._agent.objectInputs,
-      prevWorld: f.memory.lastWorld(d.agent),
-    );
+    _cachesOf(f).objects[d.agent.name] ??= _objectBlock(f, d);
+
+/// [d]'s agent's BufferObject, the last frame's block again while its
+/// inputs hold (the same object inputs, world and last world, bit for bit):
+/// an agent that does not move keeps one block, which the plan codec and
+/// the runner send and upload once.
+Uint8List _objectBlock(S2Frame f, S2MeshDraw d) {
+  final a = d.agent;
+  final inputs = d._agent.objectInputs;
+  final prev = f.memory.lastWorld(a);
+  final kept = f.memory.objectBlocks[a.name];
+  if (kept != null &&
+      identical(kept.$1, inputs) &&
+      _sameBits(kept.$2, a.world) &&
+      (prev == null ? kept.$3 == null : _sameBits(kept.$3, prev))) {
+    return kept.$4;
+  }
+  final bytes = s2BufferObject(
+    f.index.members[3]!,
+    a.world,
+    inputs,
+    prevWorld: prev,
+  );
+  f.memory.objectBlocks[a.name] = (
+    inputs,
+    Float32List.fromList(a.world),
+    prev == null ? null : Float32List.fromList(prev),
+    bytes,
+  );
+  return bytes;
+}
+
+/// Whether [a] holds [b]'s floats bit for bit (signs of zero included).
+bool _sameBits(Float32List? a, Float32List b) {
+  if (a == null || a.length != b.length) return false;
+  final ia = Int32List.view(a.buffer, a.offsetInBytes, a.length);
+  final ib = Int32List.view(b.buffer, b.offsetInBytes, b.length);
+  for (var i = 0; i < ia.length; i++) {
+    if (ia[i] != ib[i]) return false;
+  }
+  return true;
+}
 
 /// BufferInstance of [d]'s mesh on its agent: its mesh and lightmap entry
 /// only, so kept with the agent's keys.

@@ -60,6 +60,11 @@ class S2FrameMemory {
   /// Each light agent's EnvLight, kept while its keys' version, world
   /// frame and visibility hold.
   final lights = <String, _LightMemo>{};
+
+  /// Each agent's last BufferObject with what it was made from: its object
+  /// inputs, world and last world (mesh_draws.dart s2DrawObjectBlock).
+  final objectBlocks =
+      <String, (Object, Float32List, Float32List?, Uint8List)>{};
 }
 
 typedef _LightMemo = (
