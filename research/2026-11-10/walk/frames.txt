@@ -1,0 +1,38 @@
+# Ep201 past BeaconTown's entry as the exe draws it: newgame-branch.txt's
+# new game with its drive (DRIVE_LUA), the back buffer every EVERY frames
+# from the first frame BeaconTown.lua runs (COUNT at most) until STOP's
+# script, each frame's meta the running script and the drive's step, so a
+# frame is placed on the port's run by the event log's chore starts.
+#   OUT=<local dir> VMD=<new VM dir> SLOT=<new slot> P1..P12=<picks> STOP=<script> FRAMES=<n> EVERY=<n> COUNT=<n> DRIVE_LUA=<code> harness.dart --season=2 run frames.txt
+restart
+fmod on=true
+dt 0.033333335
+wait "H.imap_active('BootTitle') and not ControllerIsPlaying(H.upvalue('BootTitle_OnButtonStart', 'mTitleController'))" 600
+thread 'BootTitle_OnButtonStart()'
+wait "SubProject_GetCurrent() == 'Menu' and rawget(_G, 'Menu_Main_Episodes') ~= nil" 600
+waitframes 90 300
+lua 'GetPreferences()["Saved Game Bundle"] = "${SLOT}.bundle" return SaveFileImporter_GameHasPreviousGameData(), SaveFileImporter_SlotContainsPreviousGameData(), SaveLoad_GetSlot(), EventLog_GetLogName()' > ${OUT}/slot.json
+lua 'H.keep("drive step", 0) return true'
+every code='if not rawget(_G, "S2G1_SO") then H.emit({type = "lua_state", script = rawget(_G, "ScriptManagerGetCurrentScriptName") and ScriptManagerGetCurrentScriptName() or nil}) end if not rawget(_G, "S2G1_SLOTLOG") then S2G1_SLOTLOG = function() local out = {} local ok, name = pcall(EventLog_GetLogName) out.name = name out.active = ok and EventLogActive(name) or false out.events = {} if ok then local store = FileSetExtension(name, "estore") for _, tag in ipairs({"Executing Dialog Node", "Begin Episode", "End Episode", "Save Serial", "Debug", "Dialog Choice", "Dialog Choice Time", "Dialog Choice Timeout", "Start Scene", "Start Scene Save", "End Scene", "Checkpoint", "Death", "Previous Game Data Begin", "Previous Game Data End", "Save File Start Story", "Save File Creator Button Executed", "Episodes Menu Player Command"}) do local r = ResourceExists(store) and QueryEventLog(store, {{tag = tag}}) or nil for _, e in ipairs(r or {}) do out.events[#out.events + 1] = {id = e.id, tag = tag, kind = type(e.data), data = tostring(e.data)} end end end return out end end if rawget(_G, "LoadScript") and not rawget(_G, "S2G1_SO") then local f = LoadScript LoadScript = function(n, ...) H.emit({type = "scene_end", script = n, log = S2G1_SLOTLOG()}) return f(n, ...) end S2G1_SO = true end if rawget(_G, "S2G1_PCB") then local l = S2G1_PCB S2G1_PCB = nil for _, fn in ipairs(l) do fn() end end if rawget(_G, "ScenePreload") and not rawget(_G, "S2G1_PL") then local f = ScenePreload ScenePreload = function(n, t, need, block, cb, ...) H.emit({type = "preload", scene = n, time = t, block = block and true or false, cb = type(cb)}) if type(cb) == "function" then local done = cb S2G1_PCB = rawget(_G, "S2G1_PCB") or {} table.insert(S2G1_PCB, function() H.emit({type = "preload_done", scene = n}) done() end) cb = nil end return f(n, t, need, block, cb, ...) end local g = SceneAddWithOptions SceneAddWithOptions = function(n, o, ...) H.emit({type = "scene_add", scene = n, async = type(o) == "table" and o.async and true or false, priority = type(o) == "table" and o.agentPriority or nil}) if type(o) == "table" and o.async then local c = {} for k, v in pairs(o) do c[k] = v end c.async = false o = c end return g(n, o, ...) end local r = SceneRemoveAsync SceneRemoveAsync = function(n, cb, ...) H.emit({type = "scene_remove_async", scene = n}) local w = cb if type(cb) == "function" then w = function(...) H.emit({type = "scene_remove_done", scene = n}) return cb(...) end end return r(n, w, ...) end S2G1_PL = true end local on = #H.choices() > 0 and H.imap_active("Dialog") if on then S2G1_R = (rawget(_G, "S2G1_R") or 0) + 1 if S2G1_R == 1 then S2G1_N = (rawget(_G, "S2G1_N") or 0) + 1 H.emit({type = "choices_shown", n = S2G1_N, choices = H.choices()}) elseif S2G1_R == 2 then local p = ({${P1}, ${P2}, ${P3}, ${P4}, ${P5}, ${P6}, ${P7}, ${P8}, ${P9}, ${P10}, ${P11}, ${P12}})[S2G1_N] if p and p > 0 then H.click("ui_dialog_mouse" .. p) H.emit({type = "click", n = S2G1_N, pick = p}) end end else S2G1_R = 0 end ${DRIVE_LUA}'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+thread 'Menu_Main_Episodes()'
+waitframes 120 300
+thread 'CreateEventLogEvent("Save File Creator Button Executed", "label_startNow", true) Menu_CharacterSelect(false, false, false)'
+waitframes 60 200
+thread 'Menu_CharacterSelect_Complete(7)'
+waitframes 150 300
+lua 'PropertySet("module_walk_animator.prop", "Idle Force Start", 0) return PropertyGet("module_walk_animator.prop", "Idle Force Start")' > ${OUT}/fixed_idles.json
+thread 'Menu_Episodes_LogCommand("Start 1") Menu_Episodes_Start(1, true)'
+wait "ScriptManagerGetCurrentScriptName() == 'BeaconTown.lua'" 1500
+capture C:/mcsm/oracle/harness/${VMD}/f ${EVERY} ${COUNT} "return ScriptManagerGetCurrentScriptName(), H.kept('drive step') or 0"
+wait "ScriptManagerGetCurrentScriptName() == '${STOP}'" 2700
+waitframes ${FRAMES} 900
+capture-stop
+capture-flush
+pause
+lua 'return GetFrameNumber(), GetTotalTime(), SceneGetActiveSceneNames(true), GetPreferences()["Saved Game Bundle"], ScriptManagerGetCurrentScriptName()' > ${OUT}/end.json
+lua 'return S2G1_SLOTLOG()' > ${OUT}/slot_log.json
+lua 'H.emit({type = "slot_log", script = ScriptManagerGetCurrentScriptName(), log = S2G1_SLOTLOG()}) return true'
+step 1 0.033333335
+events.log
+every
