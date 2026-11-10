@@ -421,6 +421,11 @@ List<S2MeshDraw> s2MeshDrawsOf(
 /// among its draws.
 class _FrameCaches {
   final objects = <String, Uint8List>{};
+
+  /// The agents whose BufferObject was made anew this frame over one they
+  /// had, and their blocks by role (mesh_draw_kept.dart).
+  final moved = <String>{};
+  final objectRoles = <String, Uint8List>{};
   final cin = <String, Uint8List>{};
 
   /// BufferLightCin by rig and shadow rows (identity): the rig's members'.
@@ -468,6 +473,7 @@ Uint8List _objectBlock(S2Frame f, S2MeshDraw d) {
     inputs,
     prevWorld: prev,
   );
+  if (kept != null) _cachesOf(f).moved.add(a.name);
   f.memory.objectBlocks[a.name] = (
     inputs,
     Float32List.fromList(a.world),
@@ -740,6 +746,12 @@ S2DrawPlan? s2MeshDrawPlan(
           return f.sceneRole();
         }(),
         'BufferScene' => f.scene,
+        // An agent that moves binds it by role, so its kept draws stay kept
+        // (a role, once taken, stays: its bytes are the block either way).
+        'BufferObject' when keep != null && _objectMoved(f, d) => () {
+          roles |= _objectRole;
+          return _objectRoleOf(f, d);
+        }(),
         'BufferObject' => object = s2DrawObjectBlock(f, d),
         'BufferInstance' => s2DrawInstanceBlock(f, d),
         // Per batch and place, kept: one object for every pass and frame.

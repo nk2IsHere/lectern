@@ -2,6 +2,7 @@ part of 'mesh_draws.dart';
 
 // The frame's own blocks a kept draw binds by role.
 const _cameraRole = 1, _sceneRole = 2, _lightRole = 4, _cinRole = 8;
+const _objectRole = 16;
 
 /// The light blocks of group [group], variant [variant] by role
 /// (s2DrawLightBlocks' blocks, named `<block> <group> <variant>`), for the
@@ -38,6 +39,26 @@ Uint8List _cinRoleOf(S2Frame f, S2MeshDraw d) =>
       S2FrameRole('BufferLightCin ${d.agent.name}'),
       _cinBlock(f, d),
     );
+
+/// BufferObject of [d]'s agent by role (`BufferObject <agent>`), for the
+/// kept draws of an agent that moves: its draws stay the same objects while
+/// their block changes each frame.
+Uint8List _objectRoleOf(S2Frame f, S2MeshDraw d) =>
+    _cachesOf(f).objectRoles[d.agent.name] ??= f.context.role(
+      _objectRoles[d.agent.name] ??= S2FrameRole(
+        'BufferObject ${d.agent.name}',
+      ),
+      s2DrawObjectBlock(f, d),
+    );
+
+final _objectRoles = <String, S2FrameRole>{};
+
+/// Whether [d]'s agent's BufferObject was made anew this frame over one it
+/// had (it moved, or its object inputs changed).
+bool _objectMoved(S2Frame f, S2MeshDraw d) {
+  s2DrawObjectBlock(f, d);
+  return _cachesOf(f).moved.contains(d.agent.name);
+}
 
 /// What s2MeshDrawPlan makes a draw from besides the blocks it keeps by
 /// role and its BufferObject: the program, the agent's key-derived values
@@ -158,6 +179,7 @@ final class _Kept {
       s2DrawLightRoles(f, d.group!, d.lightmap != null ? 1 : 2);
     }
     if (roles & _cinRole != 0) _cinRoleOf(f, d);
+    if (roles & _objectRole != 0) _objectRoleOf(f, d);
     return plan;
   }
 }
