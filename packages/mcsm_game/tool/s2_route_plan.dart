@@ -4,14 +4,19 @@
 /// the labels holding it; `--passes=<substring>` the passes), and the
 /// frame's warnings. The plan is built every frame from a second before
 /// each time on, so it carries the last frame's view as in play.
+/// `--out=<dir>` writes the last time's plan there (`plan.json`, `blob/`),
+/// for s2_plan_check's diff or the player's `--s2-replay`.
 ///
 /// ```
 /// dart run tool/s2_route_plan.dart <route.jsonl> --slice=<dir>
 ///     --at=<t>[,<t>...] [--draws=<text>] [--passes=<text>] [--lua=<chunk>]
+///     [--out=<dir>]
 /// ```
 library;
 
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
@@ -40,6 +45,7 @@ void main(List<String> args) {
   final drawsLike = _opt(args, 'draws');
   final passesLike = _opt(args, 'passes');
   final lua = _opt(args, 'lua');
+  final out = _opt(args, 'out');
   late final GameSession g;
   g = GameSession(
     slice,
@@ -104,6 +110,7 @@ void main(List<String> args) {
       }
     }
     if (plan == null) continue;
+    if (out != null && at == ats.last) _write(plan, out);
     // The shown camera and what decides its depth of field.
     if (source.camera case final c?) {
       final k = c.keys, sk = source.sceneKeys;
@@ -155,3 +162,16 @@ String _texture(S2TextureRef t) => switch (t) {
   S2FileTexture(:final stem) => stem,
   _ => '${t.runtimeType}',
 };
+
+/// [plan] as s2_plan_check's `--out` writes it.
+void _write(S2FramePlan plan, String out) {
+  Directory('$out/blob').createSync(recursive: true);
+  var n = 0;
+  String put(Uint8List b) {
+    final name = 'b${n++}';
+    File('$out/blob/$name').writeAsBytesSync(b);
+    return name;
+  }
+
+  File('$out/plan.json').writeAsStringSync(jsonEncode(planToJson(plan, put)));
+}
