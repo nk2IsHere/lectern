@@ -154,8 +154,11 @@ extension GameSessionFrame on GameSession {
     // empty: the keys they write (a pan camera's NavCams, made and set up in
     // ReticleCameraControl's callback) reach their callbacks before the
     // NavCams update (formats/telltale/engine-api/walking.md, "In
-    // Minecraft2.exe") [ORACLE2 Cave Wonders first chored walk].
-    runtime.props.flush(runKeyCallback, count: false);
+    // Minecraft2.exe") [ORACLE2 Cave Wonders first chored walk]. S1's order
+    // here is not traced against GameApp.exe and stays as it was.
+    if (runtime.engine.minecraft2) {
+      runtime.props.flush(runKeyCallback, count: false);
+    }
     _step('navcams');
     updateNavCams();
     // Mover::UpdateAll between the NavCams and the triggers:

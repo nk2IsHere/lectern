@@ -312,13 +312,17 @@ void main() {
     expect(f.out, ['5 1 2 3 6 false Hero', 'true']);
   });
 
-  // A pan camera's rig is made and set up by ReticleCameraControl's
+  // A pan camera's rig is made and set up by Minecraft2ReticleCameraControl's
   // camera-change callback; at a chore cut that callback is a key callback
   // of flush #5, which runs the keys it writes before the NavCams update, so
   // the new NavCam is posed in the cut's own frame [ORACLE2 Cave Wonders
   // first chored walk].
-  test('a NavCam made at a chore camera cut updates in the cut\'s frame', () {
-    f.run('''
+  test(
+    'S2: a NavCam made at a chore camera cut updates in the cut\'s frame',
+    () {
+      f.close();
+      f = SessionFixture(season: 's2', prepare: _navSlice);
+      f.run('''
       SceneAddOnCameraChangeCallback("a", "OnCam")
       function OnCam(name)
         if name ~= "cam2" or cam then return end
@@ -331,10 +335,11 @@ void main() {
       CameraPush("cam1")
       ChorePlay("cut.chore")
     ''');
-    for (var i = 0; i < 10 && f.out.isEmpty; i++) {
-      f.tick();
-      f.run('if cam then rec(${r('AgentGetWorldPos(cam).x')}) end');
-    }
-    expect(f.out, ['300']);
-  });
+      for (var i = 0; i < 10 && f.out.isEmpty; i++) {
+        f.tick();
+        f.run('if cam then rec(${r('AgentGetWorldPos(cam).x')}) end');
+      }
+      expect(f.out, ['300']);
+    },
+  );
 }
