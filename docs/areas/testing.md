@@ -38,6 +38,7 @@ CI is paused, so the local gate on macOS is the only automatic check.
 - `debug_run.dart --pin-idles=<idle_pins.json>` sets them after the frame the run's log first shows that chore start, into every idle the run started at random ("Idle Force Start" < 0 with a real "Idle Scale Range"; a dialog's or style's idle starts alike on both sides), and keeps them in the route's start as `idlePins`, which `bootStart` (the tools and the player's `--route`) applies; `--idles-check=<n>` writes the pinned idles' times n frames later beside the harness script's `idle_check.json`.
 - In the treasure room's debug start, pinned at `env_orderHallTreasureRoom_intro_cs_Enter_1.chore`, the four random idles (the treasures, the skydome, its clouds, the redstone heart) are within 6e-6 s of the exe's 108 frames later.
 - `idlePins` lives only in a run's start, not in snapshots: replay from the boot (`--snapshots=off`) when the target is before the pin's chore.
+- A scale read over the first 30 frames after the chore's start can come out a frame short (CaveWonders' gauntlet: 0.961 read, 0.9941 over the next 7,500 frames): check a pin against the exe's time later in the run.
 - `--fixed-idles` instead starts every idle at 0 at speed 1 on both sides (the S2g references, where the oracle run starts from the title).
 
 ### Drive scripts
