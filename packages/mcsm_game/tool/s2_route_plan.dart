@@ -6,14 +6,18 @@
 /// each time on, so it carries the last frame's view as in play.
 /// `--out=<dir>` writes the last time's plan there (`plan.json`, `blob/`),
 /// for s2_plan_check's diff or the player's `--s2-replay`.
+/// `--build-from=<t>` builds every frame from t on and prints the builds'
+/// CPU time a frame (`--codec`: with the plan codec's encode and decode),
+/// after `--warm=<s>` seconds of frames built untimed (default 10).
 ///
 /// ```
 /// dart run tool/s2_route_plan.dart <route.jsonl> --slice=<dir>
 ///     --at=<t>[,<t>...] [--draws=<text>] [--passes=<text>] [--lua=<chunk>]
-///     [--out=<dir>]
+///     [--out=<dir>] [--build-from=<t> [--codec]]
 /// ```
 library;
 
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -91,6 +95,18 @@ void main(List<String> args) {
       null => null,
     },
   );
+  // --build-from=<t>: plans built from t on instead of a second before
+  // each time, and their CPU time printed (with --codec, sent through the
+  // plan codec as the player's build isolate does): the player's frames
+  // over a stretch of the route, headless.
+  final from = double.tryParse(_opt(args, 'build-from') ?? '');
+  final codec = args.contains('--codec');
+  // --warm=<s>: frames built untimed before --build-from (default 10 s).
+  final warm = double.tryParse(_opt(args, 'warm') ?? '') ?? 10;
+  final writer = S2PlanWriter(), reader = S2PlanReader();
+  final buildSw = Stopwatch(), encodeSw = Stopwatch(), decodeSw = Stopwatch();
+  var builds = 0, draws = 0, kept = 0;
+  var lastDraws = HashSet<S2DrawPlan>.identity();
   for (final at in ats) {
     S2FramePlan? plan;
     while (g.clock < at) {
@@ -98,8 +114,36 @@ void main(List<String> args) {
       if (dt == null) g.controls.focused = true;
       g.tick(dt ?? 1 / 30);
       source.step = dt ?? 1 / 30;
-      if (g.clock >= at - 1) {
+      if (from != null && g.clock < from && g.clock >= from - warm) {
+        // Untimed: the builder (and a JIT) warmed up on the frames before.
         plan = builder.build(source..scene = shownName());
+        if (codec) {
+          plan = reader.read(writer.write(plan, builder.potentialDraws)).$1;
+        }
+      } else if (g.clock >= (from ?? at - 1)) {
+        buildSw.start();
+        plan = builder.build(source..scene = shownName());
+        buildSw.stop();
+        builds++;
+        // Draws the builder kept from its last frame (the same objects).
+        final now = HashSet<S2DrawPlan>.identity();
+        for (final p in plan?.passes ?? const <S2PassPlan>[]) {
+          if (p is! S2RenderPassPlan) continue;
+          for (final d in p.draws) {
+            draws++;
+            if (lastDraws.contains(d)) kept++;
+            now.add(d);
+          }
+        }
+        lastDraws = now;
+        if (codec) {
+          encodeSw.start();
+          final m = writer.write(plan, builder.potentialDraws);
+          encodeSw.stop();
+          decodeSw.start();
+          plan = reader.read(m).$1;
+          decodeSw.stop();
+        }
       } else {
         // The particles run every frame, drawn or not.
         builder.advanceParticles(source..scene = shownName());
@@ -109,6 +153,15 @@ void main(List<String> args) {
       '> t=${g.clock.toStringAsFixed(4)} frame=${g.frame} '
       'cursor ${g.controls.cursorHidden ? 'hidden' : 'shown'}',
     );
+    if (from != null && builds > 0) {
+      String ms(Stopwatch w) =>
+          (w.elapsedMicroseconds / 1000 / builds).toStringAsFixed(2);
+      stdout.writeln(
+        'built $builds frames: ${ms(buildSw)} ms a frame'
+        '${codec ? ', encode ${ms(encodeSw)}, decode ${ms(decodeSw)}' : ''}'
+        ', ${draws ~/ builds} draws a frame, ${kept ~/ builds} kept',
+      );
+    }
     if (lua != null) {
       for (final x in g.lua.sm.doString(lua)) {
         stdout.writeln(x);

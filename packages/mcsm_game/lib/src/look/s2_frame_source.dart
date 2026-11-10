@@ -363,12 +363,15 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
               final rest? => Matrix4.inverted(rest),
               null => null,
             };
+      // posed · rest⁻¹ in place (posed is the world's fresh matrix): the
+      // product `*` makes, without its copy and argument dispatch.
       final m = posed == null || inverse == null
           ? Matrix4.identity()
-          : (posed * inverse as Matrix4);
+          : (posed..multiply(inverse));
+      final e = m.storage;
       for (var r = 0; r < 3; r++) {
         for (var c = 0; c < 4; c++) {
-          out[k * 12 + r * 4 + c] = m.entry(r, c);
+          out[k * 12 + r * 4 + c] = e[c * 4 + r];
         }
       }
       rows[joint] = Float32List.sublistView(out, k * 12, k * 12 + 12);
