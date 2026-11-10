@@ -322,9 +322,10 @@ void bindDialogApi(LuaContext ctx) {
     return 1;
   });
   // DlgNodeGetNextNode(dlg, node): the node table of the node after it, or
-  // nil [EXE2 DlgNodeGetNextNode]. S2's Dialog_GetTextInChain walks a text
-  // chain with it (the end of the episode's stats); S1's scripts call it
-  // only from tools, so S1 sessions keep it unbound.
+  // nil (formats/s2/bindings.md, "Past CaveWonders"). S2's
+  // Dialog_GetTextInChain walks a text chain with it (the end of the
+  // episode's stats); S1's scripts call it only from tools, so S1 sessions
+  // keep it unbound.
   if (s.season == GameSeason.s2) {
     b('DlgNodeGetNextNode', (L) {
       final d = dlgOf(L.arg(1));

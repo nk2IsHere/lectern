@@ -12,7 +12,7 @@ import '../tool/oracle_events/compare.dart';
 
 /// Ep201 past CaveWonders from the shipped debug menu's starts: each
 /// reference run's recorded route (debug_run.dart from a debug start with
-/// the rest drive, research/2026-11-10/rest/rest_drive.py) replayed against
+/// the rest drive, areas/s2.md "Episode 201") replayed against
 /// the exe's event log of the same drive, segment by segment from each
 /// segment's anchor chore: every line starts and ends on the exe's frame
 /// and in its order, and the segment's cutscene and dialog chores start on

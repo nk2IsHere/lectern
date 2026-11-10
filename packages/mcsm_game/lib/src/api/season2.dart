@@ -163,7 +163,8 @@ void bindSeason2Api(LuaContext ctx) {
 
   // AgentIsAncestor(agent, ancestor): whether the second is a parent, or a
   // parent's parent and so on, of the first; nil without both
-  // [EXE2 AgentIsAncestor]. The end of the episode's cover flow asks it.
+  // (formats/s2/bindings.md,
+  // "Past CaveWonders"). The end of the episode's cover flow asks it.
   b('AgentIsAncestor', (L) {
     final a = ctx.toAgent(L.arg(1));
     final up = ctx.toAgent(L.arg(2));
@@ -182,8 +183,9 @@ void bindSeason2Api(LuaContext ctx) {
 
   // ControllerFind(chore name): the newest live controller playing that
   // chore, as the exe's list of controllers keeps them oldest first and the
-  // search takes the last match; nil without one [EXE2 ControllerFind]. The
-  // sea temple's peek and its centre's QTE prompts ask it.
+  // search takes the last match; nil without one (formats/s2/bindings.md,
+  // "Past CaveWonders"). The sea temple's peek and its centre's QTE prompts
+  // ask it.
   b('ControllerFind', (L) {
     final want = ctx.objects.symbols.luaToSymbol(L.arg(1));
     L.setTop(0);
@@ -197,7 +199,7 @@ void bindSeason2Api(LuaContext ctx) {
   });
 
   // Analytics_RecordEvent: takes its arguments and returns nothing in the
-  // shipped exe [EXE2 Analytics_RecordEvent].
+  // shipped exe (formats/s2/bindings.md, "Past CaveWonders").
   b('Analytics_RecordEvent', (L) {
     L.setTop(0);
     return 0;
