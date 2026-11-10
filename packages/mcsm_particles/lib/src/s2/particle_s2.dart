@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:vector_math/vector_math.dart';
 
+import 'affector_s2.dart';
 import 'emitter_s2.dart';
 
 /// One S2 particle as a bucket holds it: its emitter (whose keys the
@@ -16,6 +17,9 @@ class S2Particle {
   double rotation = 0, rotationSpeed = 0;
   double r = 0.5, g = 0.5, b = 0.5, a = 0.5;
   double animRow = 0.5;
+
+  /// Its bounce (PP Bounce), which a collision's reflected velocity takes.
+  double bounce = 1;
 
   /// The sprite animation's index, or `~frame` for Type Random's fixed
   /// frame.
@@ -73,9 +77,20 @@ class S2Bucket {
         continue;
       }
       final v = q.velocity, p = q.position;
-      final acc = k.acceleration;
-      v.setValues(acc.x * h + v.x, acc.y * h + v.y, acc.z * h + v.z);
+      final planes = e.group?.planes;
+      final hit = planes == null ? _free : _collide(q, planes, h);
+      if (hit == _killed) {
+        particles[i] = particles.last;
+        particles.removeLast();
+        e.live--;
+        continue;
+      }
+      // A particle that collided this step takes no acceleration, and
+      // stops when slower than 0.05.
+      final acc = k.acceleration, f = hit == _hit ? 0.0 : h;
+      v.setValues(acc.x * f + v.x, acc.y * f + v.y, acc.z * f + v.z);
       if (!localSpace) p.add(e.teleport);
+      if (hit == _hit && v.length < 0.05) v.setZero();
       final sw = k.speedWeight;
       p.setValues(
         sw * (h * v.x) + p.x,
@@ -101,6 +116,45 @@ class S2Bucket {
       e.killPending = false;
     }
   }
+
+  /// The collision planes' step for [q] (formats/s2/particles.md
+  /// "Affectors"): the first plane it is on the far side of moves it back
+  /// along its direction (1.01 times the way past, plus 0.001) and
+  /// reflects its velocity scaled by the plane's, its own and the
+  /// emitter's bounce; a particle more than 0.1 past along its direction
+  /// dies, as does one the plane's life drain ages past its life.
+  static int _collide(S2Particle q, List<S2CollisionPlane> planes, double h) {
+    final p = q.position, v = q.velocity, k = q.emitter.keys;
+    for (final pl in planes) {
+      final n = pl.normal;
+      final s = n.y * p.y + n.x * p.x + n.z * p.z + pl.d;
+      if (s < 0) continue;
+      final s2 = v.length2;
+      final len = s2 - 1e-20 < 0 ? 1.0 : math.sqrt(s2);
+      final dx = v.x / len, dy = v.y / len, dz = v.z / len;
+      var c = n.y * dy + n.x * dx + n.z * dz;
+      if (c - 1e-6 < 0) c = 1e-6;
+      var t = s / c;
+      if (t > 0.1) return _killed;
+      t = t * 1.01 + 0.001;
+      p.setValues(p.x - t * dx, p.y - t * dy, p.z - t * dz);
+      final b = pl.bounce * q.bounce * k.globalBounce;
+      final r = (v.x * n.x + v.y * n.y + v.z * n.z) * -2;
+      v.setValues(
+        (r * n.x + v.x) * b,
+        (r * n.y + v.y) * b,
+        (r * n.z + v.z) * b,
+      );
+      if (k.lifeUpdate > 0) {
+        q.age += q.life * pl.lifeDrain * h;
+        if (q.age > q.life) return _killed;
+      }
+      return _hit;
+    }
+    return _free;
+  }
+
+  static const _free = 0, _hit = 1, _killed = 2;
 
   /// The box every vertex can reach (min xyz, max xyz in the bucket's
   /// space): each particle's place widened by its radius, the emitter's

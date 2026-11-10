@@ -134,8 +134,20 @@ class S2Particles {
     _frame++;
     final dt = source.step;
     final group = source.propKeys('module_vfx_group.prop');
+    _groups.clear();
     for (final a in source.agents) {
-      final (emitter, list) = _kinds(a);
+      if (!_kinds(a).$3) continue;
+      final world = Matrix4.fromFloat32List(Float32List.fromList(a.world));
+      for (final g in s2AffectorGroups(a.keys)) {
+        s2AddAffector(
+          _groups.putIfAbsent(g, S2ParticleGroup.new),
+          a.keys,
+          world,
+        );
+      }
+    }
+    for (final a in source.agents) {
+      final (emitter, list, _) = _kinds(a);
       if (emitter) _update(a.name, a, a.keys, dt);
       if (list is! List || list.isEmpty || group == null) continue;
       for (final (i, h) in list.indexed) {
@@ -169,26 +181,32 @@ class S2Particles {
     }
   }
 
-  /// Per agent whether it is an emitter and its `VFX Properties`, read
-  /// again only when its keys may have changed: the frame's every agent is
-  /// asked, and few are either (a key read per agent per frame was most of
-  /// the step).
-  final _kindsOf = <String, (int, Object?, bool, Object?)>{};
+  /// Per agent whether it is an emitter, its `VFX Properties` and whether
+  /// it is a particle affector, read again only when its keys may have
+  /// changed: the frame's every agent is asked, and few are any (a key
+  /// read per agent per frame was most of the step).
+  final _kindsOf = <String, (int, Object?, (bool, Object?, bool))>{};
 
-  (bool, Object?) _kinds(S2SceneAgent a) {
+  (bool, Object?, bool) _kinds(S2SceneAgent a) {
     final v = a.keysVersion;
-    if (v == null) {
-      return (a.keys('Emitter - Enabled') != null, a.keys('VFX Properties'));
-    }
+    if (v == null) return _read(a);
     final had = _kindsOf[a.name];
     if (had != null && had.$1 == v && identical(had.$2, a.keysSet)) {
-      return (had.$3, had.$4);
+      return had.$3;
     }
-    final emitter = a.keys('Emitter - Enabled') != null;
-    final list = a.keys('VFX Properties');
-    _kindsOf[a.name] = (v, a.keysSet, emitter, list);
-    return (emitter, list);
+    final kinds = _read(a);
+    _kindsOf[a.name] = (v, a.keysSet, kinds);
+    return kinds;
   }
+
+  static (bool, Object?, bool) _read(S2SceneAgent a) => (
+    a.keys('Emitter - Enabled') != null,
+    a.keys('VFX Properties'),
+    a.keys('Affector - Type') != null,
+  );
+
+  /// This frame's particle groups by symbol, with their affectors.
+  final _groups = <String, S2ParticleGroup>{};
 
   void _update(String name, S2SceneAgent a, S2KeyValue value, double dt) {
     var slot = slots[name];
@@ -228,6 +246,10 @@ class S2Particles {
     }
     slot.seen = _frame;
     final e = slot.emitter;
+    e.group = switch (e.keys.particleGroup) {
+      final g? => _groups[g],
+      null => null,
+    };
     e.visible = a.visible || !e.keys.useAgentVisibility;
     e.update(dt, Matrix4.fromFloat32List(Float32List.fromList(a.world)));
   }
@@ -259,5 +281,6 @@ class S2Particles {
     k.twist,
     k.rotation3d,
     k.lighting,
+    k.particleGroup,
   ].join('|');
 }

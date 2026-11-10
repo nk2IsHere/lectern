@@ -75,6 +75,11 @@ class S2EmitterKeys {
   late double colorCorrection, lightingContribution, alphaRef, radiusBias;
   late double turbForce, turbSpeed, turbAngleScale, turbForceRandom;
   late bool turbLocal;
+  late double globalBounce, bounceMin, bounceMax;
+
+  /// `Emitter - Particle Group` (16 hex digits; null: none): the group
+  /// whose affectors its particles meet.
+  late String? particleGroup;
   late double linearDepthAlphaScale, linearDepthAlphaBias;
   late Vector2 spawnAngle;
   late Vector3 extentMin, extentMax, volumeSize, volumeOffset, sweep;
@@ -210,6 +215,13 @@ class S2EmitterKeys {
       0.5,
     );
     turbLocal = _bool('Emitter - Velocity Turbulence Local Space', true);
+    globalBounce = _num('Emitter - Global Bounce', 1);
+    bounceMin = _num('Emitter - PP Bounce Min', 1);
+    bounceMax = _num('Emitter - PP Bounce Max', 1);
+    particleGroup = switch (_sym(_value('Emitter - Particle Group'))) {
+      final s? when s != '0000000000000000' => s,
+      _ => null,
+    };
     final fld = _vec('Emitter - Force Linear Depth Alpha Scale Bias', [1, 0]);
     linearDepthAlphaScale = fld[0];
     linearDepthAlphaBias = fld[1];

@@ -4,6 +4,7 @@ import 'package:mcsm_math/ucrt.dart' as ucrt;
 import 'package:vector_math/vector_math.dart';
 
 import '../assets.dart';
+import 'affector_s2.dart';
 import 'keys_s2.dart';
 import 'particle_s2.dart';
 import 'xorshift_s2.dart';
@@ -73,6 +74,9 @@ class S2Emitter {
 
   /// The particles spawned this frame, for the bucket's AddParticles.
   final spawned = <S2Particle>[];
+
+  /// Its Particle Group's affectors this frame (null: none).
+  S2ParticleGroup? group;
 
   /// The update for [dt] seconds of game time (the frame step times Scene
   /// Time Scale) with the agent's [agentWorld] (exe frame; its rotation
@@ -259,8 +263,9 @@ class S2Emitter {
     final alpha =
         (rng.range(k.alphaMin, k.alphaMax) - aLin) * k.alphaRandom + aLin;
     final color = _color(t);
-    // Bounce, twist and twist speed draw whatever their keys.
-    rng.unit();
+    // Bounce, twist and twist speed draw whatever their keys; the bounce
+    // as a range [INF: every Ep201 emitter keeps PP Bounce at 1].
+    final bounce = rng.range(k.bounceMin, k.bounceMax);
     rng.unit();
     rng.unit();
     final speed = rng.range(k.speedMin, k.speedMax) * eff;
@@ -287,6 +292,7 @@ class S2Emitter {
     _rotation(q, life);
     q
       ..life = life
+      ..bounce = bounce
       ..age = age0
       ..sizeX = scale * k.scaleX * (sprite?.size.$1 ?? 1)
       ..sizeY = scale * k.scaleY * (sprite?.size.$2 ?? 1)
