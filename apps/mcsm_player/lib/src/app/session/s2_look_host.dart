@@ -455,20 +455,81 @@ class S2LookHost {
       early.addAll(_aheadDraws);
       _endAhead(scene, 'left to its switch');
     }
+    if (_remote case final r?) {
+      await _warmInChunks(r, scene, early, sw);
+      return;
+    }
     final List<S2DrawPlan> draws;
     try {
-      draws = [
-        ...early,
-        ...switch (_remote) {
-          final r? => await r.sceneDraws(scene),
-          null => _maker!.sceneDraws(scene),
-        },
-      ];
+      draws = [...early, ..._maker!.sceneDraws(scene)];
     } catch (e, st) {
       _once('s2 scene warm-up failed: $e\n$st');
       return;
     }
     await _prepareAll(draws, sw, scene, listed: sw.elapsedMicroseconds / 1000);
+  }
+
+  /// The build isolate's listing for a [warm] in chunks of about this many
+  /// milliseconds: the UI makes one chunk ready while the next is listed.
+  static const _warmChunkMs = 30.0;
+
+  /// [warm] with the build isolate: [scene]'s draws listed a chunk at a time
+  /// (S2PlanMaker.warmNext, going on from a background warm-up's place)
+  /// while the UI makes the chunk before ready, then the agents that
+  /// listing left out (S2PlanMaker.sceneDraws); the same draws as one
+  /// listing then one making ready, the two isolates' halves overlapped.
+  Future<void> _warmInChunks(
+    S2BuildIsolate r,
+    String scene,
+    List<S2DrawPlan> early,
+    Stopwatch sw,
+  ) async {
+    var count = 0, errors = 0;
+    var loadMs = 0.0, pipelineMs = 0.0, textureMs = 0.0;
+    Future<void> ready = Future.value();
+    void prepare(List<S2DrawPlan> draws) {
+      if (draws.isEmpty) return;
+      count += draws.length;
+      ready = ready.then((_) async {
+        try {
+          await runner.prepare(draws);
+        } catch (e) {
+          _once('s2 prepare failed: $e');
+        }
+        loadMs += runner.lastPrepareLoadMs;
+        pipelineMs += runner.lastPreparePipelineMs;
+        textureMs += runner.lastPrepareTextureMs;
+        errors += runner.lastPrepareErrors;
+      });
+    }
+
+    var listed = 0.0;
+    try {
+      prepare(early);
+      for (var done = false; !done;) {
+        final at = sw.elapsedMicroseconds;
+        final (draws, finished) = await r.warmNext(scene, _warmChunkMs);
+        listed += (sw.elapsedMicroseconds - at) / 1000;
+        prepare(draws);
+        done = finished;
+      }
+      final at = sw.elapsedMicroseconds;
+      final rest = await r.sceneDraws(scene);
+      listed += (sw.elapsedMicroseconds - at) / 1000;
+      prepare(rest);
+    } catch (e, st) {
+      _once('s2 scene warm-up failed: $e\n$st');
+    }
+    await ready;
+    final ms = sw.elapsedMicroseconds / 1000;
+    onTiming?.call('load.s2warm', ms);
+    String f(double v) => v.toStringAsFixed(1);
+    _log(
+      's2 warm-up $scene: $count draws, ${f(ms)} ms (listing ${f(listed)} '
+      'in chunks while the last made ready, loads ${f(loadMs)}, pipelines '
+      '${f(pipelineMs)}, textures ${f(textureMs)}, $errors draws left to '
+      'their frame)',
+    );
   }
 
   /// [warm]'s making ready of [draws], logged with the time [listed] took.
