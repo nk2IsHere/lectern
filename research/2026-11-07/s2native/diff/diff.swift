@@ -149,7 +149,54 @@ func textureBuffer(_ slot: Slot, _ run: Int) -> MTLTexture {
   return buffer.makeTexture(descriptor: d, offset: 0, bytesPerRow: 4096)!
 }
 
+/// A multisampled texture (four samples, the most this GPU takes in 32-bit
+/// float; reads past them are the same for both shaders), each
+/// sample filled by a draw with its own hash, as nothing else writes one.
+func multisampled(_ name: String, _ run: Int) -> MTLTexture {
+  let d = MTLTextureDescriptor()
+  d.textureType = .type2DMultisample
+  d.pixelFormat = .rgba32Float
+  d.width = 64
+  d.height = 64
+  d.sampleCount = 4
+  d.usage = [.renderTarget, .shaderRead]
+  d.storageMode = .private
+  let t = device.makeTexture(descriptor: d)!
+  var r = seed(name, run)
+  let k = (0..<4).map { _ in r.unit() * 997 + 13 }
+  let src = """
+  #include <metal_stdlib>
+  using namespace metal;
+  struct V { float4 p [[position]]; };
+  vertex V v(uint i [[vertex_id]]) { V o; float2 q = float2((i << 1) & 2, i & 2); o.p = float4(q * 2 - 1, 0.5, 1); return o; }
+  fragment float4 f(V i [[stage_in]], uint s [[sample_id]]) {
+    float2 p = i.p.xy + float(s) * 0.37;
+    return fract(sin(float4(dot(p, float2(\(k[0]), \(k[1]))), dot(p, float2(\(k[2]), 3.1)), dot(p, float2(1.7, \(k[3]))), p.x * 0.013 + p.y)) * 43758.5);
+  }
+  """
+  let lib = library(src)
+  let pd = MTLRenderPipelineDescriptor()
+  pd.vertexFunction = lib.makeFunction(name: "v")
+  pd.fragmentFunction = lib.makeFunction(name: "f")
+  pd.colorAttachments[0].pixelFormat = .rgba32Float
+  pd.rasterSampleCount = 4
+  let ps = try! device.makeRenderPipelineState(descriptor: pd)
+  let pass = MTLRenderPassDescriptor()
+  pass.colorAttachments[0].texture = t
+  pass.colorAttachments[0].loadAction = .clear
+  pass.colorAttachments[0].storeAction = .store
+  let cmd = queue.makeCommandBuffer()!
+  let e = cmd.makeRenderCommandEncoder(descriptor: pass)!
+  e.setRenderPipelineState(ps)
+  e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+  e.endEncoding()
+  cmd.commit()
+  cmd.waitUntilCompleted()
+  return t
+}
+
 func texture(_ slot: Slot, _ run: Int) -> MTLTexture {
+  if slot.type.contains("texture2d_ms") { return multisampled(slot.name, run) }
   if slot.type.contains("texture_buffer") { return textureBuffer(slot, run) }
   let integer = slot.type.contains("<uint>")
   let d = MTLTextureDescriptor()
