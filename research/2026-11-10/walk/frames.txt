@@ -1,9 +1,9 @@
 # Ep201 past BeaconTown's entry as the exe draws it: newgame-branch.txt's
 # new game with its drive (DRIVE_LUA), the back buffer every EVERY frames
-# from the first frame BeaconTown.lua runs (COUNT at most) until STOP's
+# from the first frame FROM's script runs (COUNT at most) until STOP's
 # script, each frame's meta the running script and the drive's step, so a
 # frame is placed on the port's run by the event log's chore starts.
-#   OUT=<local dir> VMD=<new VM dir> SLOT=<new slot> P1..P12=<picks> STOP=<script> FRAMES=<n> EVERY=<n> COUNT=<n> DRIVE_LUA=<code> harness.dart --season=2 run frames.txt
+#   OUT=<local dir> VMD=<new VM dir> SLOT=<new slot> P1..P12=<picks> FROM=<script> STOP=<script> FRAMES=<n> EVERY=<n> COUNT=<n> DRIVE_LUA=<code> harness.dart --season=2 run frames.txt
 restart
 fmod on=true
 dt 0.033333335
@@ -23,7 +23,7 @@ thread 'Menu_CharacterSelect_Complete(7)'
 waitframes 150 300
 lua 'PropertySet("module_walk_animator.prop", "Idle Force Start", 0) return PropertyGet("module_walk_animator.prop", "Idle Force Start")' > ${OUT}/fixed_idles.json
 thread 'Menu_Episodes_LogCommand("Start 1") Menu_Episodes_Start(1, true)'
-wait "ScriptManagerGetCurrentScriptName() == 'BeaconTown.lua'" 1500
+wait "ScriptManagerGetCurrentScriptName() == '${FROM}'" 5400
 capture C:/mcsm/oracle/harness/${VMD}/f ${EVERY} ${COUNT} "return ScriptManagerGetCurrentScriptName(), H.kept('drive step') or 0"
 wait "ScriptManagerGetCurrentScriptName() == '${STOP}'" 2700
 waitframes ${FRAMES} 900
