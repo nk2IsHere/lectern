@@ -1,0 +1,538 @@
+import 'dart:math' as math;
+
+import 'package:mcsm_math/ucrt.dart' as ucrt;
+import 'package:vector_math/vector_math.dart';
+
+import '../assets.dart';
+import 'keys_s2.dart';
+import 'particle_s2.dart';
+import 'xorshift_s2.dart';
+
+/// One S2 emitter as Minecraft2.exe runs it: enabled by its key callback
+/// (which seeds its generator), updated once a frame in the render step
+/// (the spawn rate, the accumulator and the spawn loop), its particles
+/// added to its bucket (formats/s2/particles.md "The emitter update",
+/// "The spawn"). The exe seeds from `Emitter - Random Seed` or, when 0, the
+/// clock; the port seeds a 0 from [clockSeed], fixed per emitter, so frames
+/// repeat.
+class S2Emitter {
+  S2Emitter(this.keys, this.curves, this.sprite, {required this.clockSeed});
+
+  /// This frame's keys (the caller replaces them when they change).
+  S2EmitterKeys keys;
+  final ParticleCurves? curves;
+  final SpriteDef? sprite;
+  final int clockSeed;
+
+  final rng = S2Xorshift();
+
+  /// The emitter's world as the update placed it (exe frame, the agent's
+  /// node with Local Position and Rotation), and last frame's.
+  final world = Matrix4.identity(), _prevWorld = Matrix4.identity();
+  final _prevPos = Vector3.zero();
+  final velocity = Vector3.zero();
+
+  /// The jump a world-space bucket adds to its particles this frame.
+  final teleport = Vector3.zero();
+
+  /// The velocity turbulence new particles take this frame.
+  final turbulence = Vector3.zero();
+  double _turbPhase = 1.1, _turbRate = 0, _turbMag = 0;
+  final _turbPrev = Vector3.zero(), _turbNext = Vector3.zero();
+
+  bool _enabled = false, _placed = false, _preRolled = false;
+  bool killPending = false;
+  double _acc = 0, _delay = 0, _burstElapsed = 0, _burstFrac = 0;
+  double _respawn = 0, _rateScale = 1;
+  int _counter = 0, _linear = 0;
+
+  /// The sprite frame Type Random's respawns and enables pick (~frame).
+  int fixedFrame = -1;
+
+  /// The effective time scale this frame (Time Scale, plus the emitter's
+  /// speed times Velocity Timescale Modifier).
+  double timeScale = 1;
+
+  /// Particles of this emitter alive in its bucket.
+  int live = 0;
+
+  /// Whether its agent shows (the fill skips its particles otherwise).
+  bool visible = true;
+
+  /// The particles spawned this frame, for the bucket's AddParticles.
+  final spawned = <S2Particle>[];
+
+  /// The update for [dt] seconds of game time (the frame step times Scene
+  /// Time Scale) with the agent's [agentWorld] (exe frame; its rotation
+  /// is dropped when Inherit Agent Rotation is off).
+  void update(double dt, Matrix4 agentWorld) {
+    final k = keys;
+    spawned.clear();
+    teleport.setZero();
+    // The emitter world: the agent's translation, its rotation when
+    // inherited, then Local Position and Rotation.
+    final m = Matrix4.identity()..setTranslation(agentWorld.getTranslation());
+    if (k.inheritRotation) m.setRotation(agentWorld.getRotation());
+    final local = Matrix4.compose(
+      k.localPosition,
+      k.localRotation,
+      Vector3.all(1),
+    );
+    world.setFrom(m * local as Matrix4);
+    final pos = world.getTranslation();
+    velocity.setZero();
+    if (_placed && dt > 0) {
+      velocity.setFrom((pos - _prevPos)..scale(1 / dt));
+      if (k.teleport >= 0 && velocity.length > k.teleport) {
+        teleport.setFrom(pos - _prevPos);
+      }
+    }
+    // The previous matrix follows the emitter while nothing lives (and on
+    // enable and after each spawning frame).
+    if (!_placed || (live == 0 && keys.spawnDistance == 0)) {
+      _prevWorld.setFrom(world);
+    }
+    _placed = true;
+    _prevPos.setFrom(pos);
+    timeScale = velocity.length * k.velocityTimescale + k.timeScale;
+    final dtS = dt * timeScale;
+    _updateTurbulence(dtS);
+    // Enabled's key callback: every disabled → enabled change re-seeds
+    // and restarts; disabling with Kill Particles kills them.
+    if (k.enabled && !_enabled) _enable();
+    if (!k.enabled && _enabled && k.killOnDisable) killPending = true;
+    _enabled = k.enabled;
+    if (!k.enabled) {
+      _preRolled = false;
+      return;
+    }
+    final max = maxCount;
+    final lifeMax = math.max(k.lifeMax, k.lifeMin);
+    final double rs;
+    final int pool;
+    final automatic = max > 0 && k.rate < 0;
+    if (automatic) {
+      rs = k.burst > 0 && k.burst < lifeMax
+          ? max / k.burst
+          : max / lifeMax * k.lifeUpdate;
+      pool = max;
+    } else if (k.rate > 0) {
+      rs = k.rate * k.lifeUpdate;
+      pool = (rs * lifeMax).truncate();
+    } else {
+      rs = 0;
+      pool = 0;
+    }
+    if (_counter >= max) _counter = math.max(max - 1, 0);
+    // A respawn's wait, then a fresh burst.
+    if (_respawn > 0) {
+      _respawn -= dtS;
+      if (_respawn > 0) return;
+      _restartBurst();
+      if (sprite case final s?) {
+        fixedFrame = ~(rng.next() % (s.columns * s.rows));
+      }
+    }
+    if (k.burst >= 0 && k.burst < _burstElapsed) {
+      if (k.lifeUpdate <= 0) return;
+      if (k.respawnDelay < 0) {
+        // A finished burst with nothing left alive disables the emitter.
+        if (live == 0) _enabled = false;
+      } else {
+        _respawn =
+            k.respawnDelay - rng.scaled(k.respawnDelay * k.respawnRandom);
+      }
+      return;
+    }
+    var step = dtS;
+    if (k.preRoll && !_preRolled) step += lifeMax;
+    _preRolled = true;
+    _delay += step;
+    if (_delay < k.spawnDelay) return;
+    if (k.spawnDistance > 0) {
+      final d = pos - _prevWorld.getTranslation();
+      _acc = d.length2 / k.spawnDistance;
+    }
+    if (k.burst >= 0) {
+      if (k.burst < 1e-6) {
+        _acc = pool.toDouble();
+        _burstElapsed = 1;
+        _burstFrac = 1;
+      } else {
+        final r = automatic ? rs : rs / k.burst;
+        _acc = r * _rateScale * step + _acc;
+        _burstElapsed += step;
+        _burstFrac = math.min(_burstElapsed / k.burst, 1);
+      }
+    } else {
+      _acc = rs * _rateScale * step + _acc;
+    }
+    if (automatic) _acc = math.min(_acc, max.toDouble());
+    _spawnLoop(step, max);
+    if (spawned.isNotEmpty) _prevWorld.setFrom(world);
+  }
+
+  /// MaxCount: round(Max · count scale · Max Particles Scale) ·
+  /// round(Stride · stride scale), round(x) = floor(x + 0.5), at LOD 0.
+  int get maxCount =>
+      (keys.maxParticles * keys.maxScale + 0.5).floor() *
+      (keys.stride + 0.5).floor();
+
+  void _enable() {
+    rng.seed(keys.randomSeed != 0 ? keys.randomSeed : clockSeed);
+    _restartBurst();
+    if (keys.randomizeInitial) _acc += rng.range(0, 0.99);
+    rng.unit(); // the emitter time (read by fills the port has not traced)
+    if (sprite case final s?) fixedFrame = ~(rng.next() % (s.columns * s.rows));
+    _prevWorld.setFrom(world);
+  }
+
+  void _restartBurst() {
+    _delay = 0;
+    _burstElapsed = 0;
+    _burstFrac = 0;
+    _counter = 0;
+    _acc = 0;
+  }
+
+  void _spawnLoop(double step, int max) {
+    final n = _acc.truncate();
+    if (n <= 0) return;
+    final dAge = step / _acc;
+    final invM = 1 / (max > 1 ? max - 1 : max).toDouble();
+    final invN = 1 / n;
+    var age = step;
+    for (var i = 0; i < n; i++) {
+      if (_counter >= max) break;
+      final f = 1 - (n - i - 1) * invN;
+      final t = _counter * invM;
+      _acc -= 1;
+      age -= dAge;
+      if (_spawn(age, t, f, max)) {
+        _counter++;
+        if (keys.burst < 0) _counter %= max;
+      }
+    }
+    _rateScale = rng.range(keys.rateScaleMin, keys.rateScaleMax);
+  }
+
+  bool _spawn(double age0, double t, double f, int max) {
+    final k = keys;
+    final life = rng.range(k.lifeMin, k.lifeMax);
+    final eff = k.effectScale;
+    final r = rng.range(k.scaleMin, k.scaleMax) * eff;
+    final lin = (k.scaleMin + (k.scaleMax - k.scaleMin) * t) * eff;
+    final scale = ((r - lin) * k.scaleRandom + lin) * (k.twist ? 0.5 : 1);
+    if (!(life > age0) || !(scale > 0)) return false;
+    final local = _volume(max);
+    final d = _cone();
+    final l2 = local.length2;
+    if (l2 >= 1e-20) {
+      final ph = local / math.sqrt(l2);
+      d.setFrom(
+        (ph - d)
+          ..scale(k.dirFromPosition)
+          ..add(d),
+      );
+    } else {
+      d.setFrom(
+        -d
+          ..scale(k.dirFromPosition)
+          ..add(d),
+      );
+    }
+    final intensity = rng.range(k.intensityMin, k.intensityMax);
+    final aLin = k.alphaMin + (k.alphaMax - k.alphaMin) * t;
+    final alpha =
+        (rng.range(k.alphaMin, k.alphaMax) - aLin) * k.alphaRandom + aLin;
+    final color = _color(t);
+    // Bounce, twist and twist speed draw whatever their keys.
+    rng.unit();
+    rng.unit();
+    rng.unit();
+    final speed = rng.range(k.speedMin, k.speedMax) * eff;
+    final q = S2Particle(this);
+    if (k.localSpace) {
+      q.position.setFrom(local);
+      q.velocity.setFrom(d..scale(speed));
+    } else {
+      final m = k.interpolate ? _lerpWorld(f) : world;
+      q.position.setFrom(m.transformed3(local));
+      q.velocity.setFrom(m.rotated3(d)..scale(speed));
+    }
+    q.velocity
+      ..add(velocity * k.inheritVelocity)
+      ..add(turbulence);
+    // Property animation: one of the emitter's set (or all).
+    final rows = curves?.animations.length ?? 0;
+    final table = _table(k.propertyAnimations, [
+      for (final a in curves?.animations ?? const <CurveAnimation>[]) a.name,
+    ]);
+    final pick = table.isEmpty ? 0 : table[rng.integer(0, table.length - 1)];
+    q.animRow = rows <= 0 ? 0.5 : pick / rows + 0.5 / rows;
+    _spriteFrame(q, t, life);
+    _rotation(q, life);
+    q
+      ..life = life
+      ..age = age0
+      ..sizeX = scale * k.scaleX * (sprite?.size.$1 ?? 1)
+      ..sizeY = scale * k.scaleY * (sprite?.size.$2 ?? 1)
+      ..r = color.x * intensity * 0.5
+      ..g = color.y * intensity * 0.5
+      ..b = color.z * intensity * 0.5
+      ..a = alpha * color.w * 0.5;
+    // AddParticles' pre-advance: no Particle Group force, so only v·age0;
+    // the rotation is not pre-advanced.
+    if (age0 > 1e-6) q.position.add(q.velocity * age0);
+    spawned.add(q);
+    return true;
+  }
+
+  Matrix4 _lerpWorld(double f) {
+    final out = Matrix4.zero();
+    for (var i = 0; i < 16; i++) {
+      out.storage[i] =
+          _prevWorld.storage[i] +
+          (world.storage[i] - _prevWorld.storage[i]) * f;
+    }
+    return out;
+  }
+
+  /// The spawn volume point (local): the shape's unit point scaled and
+  /// offset (formats/s2/particles.md "Spawn shapes").
+  Vector3 _volume(int max) {
+    final k = keys;
+    final eff = k.effectScale;
+    final Vector3 size, ctr;
+    if (k.volumeSize.length2 == 0 && k.volumeOffset.length2 == 0) {
+      size = (k.extentMax - k.extentMin)..scale(0.5 * eff);
+      ctr = (k.extentMin + k.extentMax)..scale(0.5 * eff);
+    } else {
+      size = k.volumeSize * eff;
+      ctr = k.volumeOffset * eff;
+    }
+    if (k.shape != 2 && k.shape != 3) size.scale(0.5);
+    final m = max.toDouble();
+    final raw = rng.unit();
+    final tp = ucrt.fmodf(
+      (((raw * m + 0.5).floorToDouble() - _counter) * k.orderRandom +
+              _counter) /
+          m *
+          k.stride,
+      1,
+    );
+    final sw = k.sweep, off = k.sweepOffset, rr = k.randomization;
+    double axis(int i, double s, double o) =>
+        rng.range(0, s) * rr[i] + (s * tp) * (1 - rr[i]) + o;
+    final u = Vector3.zero();
+    final th = k.thickness;
+    switch (k.shape) {
+      case 2 || 3:
+        final ang = axis(0, sw.x * 2 * math.pi, off.x * 2 * math.pi);
+        if (k.shape == 2) {
+          final h = axis(2, sw.z * 2, off.z * 2);
+          final rad = th * ucrt.fmodf(axis(1, sw.y, off.y), 1) + (1 - th);
+          final p = ucrt.acosf(ucrt.fmodf(h, 2) - 1);
+          u.setValues(
+            ucrt.sinf(ang) * ucrt.sinf(p),
+            ucrt.cosf(ang) * ucrt.sinf(p),
+            ucrt.cosf(p),
+          );
+          u.scale(rad);
+        } else {
+          final z =
+              (rng.range(0, 2 * sw.z) - 1) * rr.z +
+              (2 * sw.z * tp - 1) * (1 - rr.z) +
+              off.z;
+          final rad = th * ucrt.fmodf(axis(1, sw.y, off.y), 1) + (1 - th);
+          u.setValues(ucrt.sinf(ang) * rad, ucrt.cosf(ang) * rad, z);
+        }
+      default:
+        for (var i = 0; i < 3; i++) {
+          u[i] = (ucrt.fmodf(axis(i, sw[i], off[i]), 1) - 0.5) * 2;
+        }
+        final a = rng.next() % 3;
+        final s =
+            ((ucrt.fmodf(
+                          rng.range(0, sw[a]) * rr[a] +
+                              (sw[a] * tp) * (1 - rr[a]),
+                          1,
+                        ) +
+                        0.5)
+                    .floorToDouble() -
+                0.5) *
+            2;
+        u[a] = (1 - th) * s + th * u[a];
+    }
+    _taper(u);
+    return u
+      ..multiply(size)
+      ..add(ctr);
+  }
+
+  void _taper(Vector3 u) {
+    final tp = keys.taper;
+    if (tp.length2 == 0) return;
+    final base = u.clone();
+    for (var j = 0; j < 3; j++) {
+      final t = tp[j];
+      if (t == 0) continue;
+      final u01 = (1 + base[j]) * 0.5;
+      final a = 1 - (t + 1) * 0.5 * t.abs();
+      final b = 1 - (1 - t) * 0.5 * t.abs();
+      final f = (a - b) * u01 + b;
+      for (var o = 0; o < 3; o++) {
+        if (o != j) u[o] *= f;
+      }
+    }
+  }
+
+  /// The spawn cone around local +Z: two draws always.
+  Vector3 _cone() {
+    final ax = keys.spawnAngle.x, ay = keys.spawnAngle.y;
+    final a = math.max(ax, ay);
+    var c = 1.0, sx = 0.0, sy = 0.0;
+    if (ax >= 1e-6 || ay >= 1e-6) {
+      c = ucrt.cosf(a * 0.5 * 0.017453292);
+      sx = ax / a;
+      sy = ay / a;
+    }
+    final z = rng.unit() * (1 - c) + c;
+    final r = math.sqrt(1 - z * z);
+    final phi = rng.unit() * 6.2831854820251465;
+    final x = ucrt.cosf(phi) * r * sx, y = ucrt.sinf(phi) * r * sy;
+    final l2 = x * x + y * y + z * z;
+    final il = 1 / (l2 - 1e-20 >= 0 ? math.sqrt(l2) : 1);
+    return Vector3(x * il, y * il, z * il);
+  }
+
+  Vector4 _color(double t) {
+    final cs = keys.colors;
+    if (cs.isEmpty) return Vector4(1, 1, 1, 1);
+    final n = cs.length;
+    Vector4 lerp(double x) {
+      final i = x.floor().clamp(0, n - 1);
+      final j = math.min(i + 1, n - 1);
+      return cs[i] + (cs[j] - cs[i]) * (x - i);
+    }
+
+    if (n == 1) return cs[0].clone();
+    final span = (n - 1) - 1e-6;
+    return switch (keys.colorType) {
+      2 => lerp(rng.range(0, span)),
+      3 => cs[(rng.range(0, span) + 0.5).floor().clamp(0, n - 1)].clone(),
+      4 when keys.burst > 0 => lerp(span * _burstFrac),
+      4 || 5 => lerp(span * t),
+      _ => cs[0].clone(),
+    };
+  }
+
+  static List<int> _table(List<String> wanted, List<String> names) {
+    if (wanted.isEmpty) return [for (var i = 0; i < names.length; i++) i];
+    return [
+      for (final w in wanted)
+        if (names.indexOf(w) case final i when i >= 0) i,
+    ];
+  }
+
+  void _spriteFrame(S2Particle q, double t, double life) {
+    final runs = sprite?.animations ?? const <SpriteAnimation>[];
+    final k = keys;
+    if (k.animationType == 2) {
+      final s = sprite;
+      q.frameIndex = ~rng.integer(0, s == null ? 0 : s.columns * s.rows - 1);
+      q.frameRate = 1;
+      return;
+    }
+    final table = _table(k.spriteAnimations, [for (final a in runs) a.name]);
+    final n = table.length;
+    final idx = n == 0
+        ? -1
+        : table[switch (k.animationSelection) {
+            2 => _linear++ % n,
+            3 => ((n - 1) * t + 0.5).floor(),
+            4 => 0,
+            _ => rng.integer(0, n - 1),
+          }];
+    q.frameIndex = idx < 0 ? 0 : idx;
+    if (k.animationCycles > 0 && idx >= 0) {
+      final frames = runs[idx].count - (k.smooth ? 1 : 0);
+      q.frameRate = frames * k.animationCycles * (1 / life);
+    } else {
+      q.frameRate = k.animationRate;
+    }
+  }
+
+  void _rotation(S2Particle q, double life) {
+    final k = keys;
+    if (k.rotation3d) {
+      // The 3D path: three angles, three speeds and three directions into
+      // the particle's quaternion; the plain fields keep the minimums.
+      final e = Vector3.zero();
+      for (var i = 0; i < 3; i++) {
+        e[i] = k.rotationMin != k.rotationMax
+            ? rng.range(k.rotationMin, k.rotationMax) * k.rotationScalar[i]
+            : k.rotationMin * k.rotationScalar[i];
+      }
+      for (var i = 0; i < 3; i++) {
+        if (k.rotationSpeedMin != k.rotationSpeedMax) {
+          rng.range(k.rotationSpeedMin, k.rotationSpeedMax);
+        }
+      }
+      for (var i = 0; i < 3; i++) {
+        if (k.rotationRandomDir) rng.unit();
+      }
+      if (e.length2 != 0) q.quaternion.setEuler(e.y, e.x, e.z);
+      q
+        ..rotation = k.rotationMin
+        ..rotationSpeed = k.rotationSpeedMin;
+      return;
+    }
+    final rot =
+        (k.rotationMin != k.rotationMax
+            ? rng.range(k.rotationMin, k.rotationMax)
+            : k.rotationMin) *
+        k.rotationScalar.x;
+    var rs = k.rotationSpeedMin != k.rotationSpeedMax
+        ? rng.range(k.rotationSpeedMin, k.rotationSpeedMax)
+        : k.rotationSpeedMin;
+    if (k.rotationRandomDir && rng.scaled(1) > 0.5) rs = -rs;
+    q
+      ..rotation = rot
+      ..rotationSpeed = rs * k.rotationSpeedScalar.x * (1 / life);
+  }
+
+  /// The emitter's velocity turbulence: a random walk between unit
+  /// directions, run every update and added to new particles only.
+  void _updateTurbulence(double dtS) {
+    final k = keys;
+    final force = k.turbForce;
+    if (force == 0) {
+      turbulence.setZero();
+      return;
+    }
+    _turbPhase += dtS * _turbRate;
+    if (_turbPhase > 1) {
+      _turbPhase -= _turbPhase.floorToDouble();
+      _turbPrev.setFrom(_turbNext);
+      _turbNext
+        ..setValues(rng.unit() * 2 - 1, rng.unit() * 2 - 1, rng.unit() * 2 - 1)
+        ..normalize();
+      _turbRate = k.turbSpeed * (rng.unit() * 1.5 + 0.5);
+      _turbMag = (rng.unit() * force - force) * k.turbForceRandom + force;
+    }
+    final n = (_turbPrev + (_turbNext - _turbPrev) * _turbPhase)..normalize();
+    final axis = k.turbLocal
+        ? world.rotated3(Vector3(0, 0, 1))
+        : Vector3(0, 0, 1);
+    final r = s2Rotate(k.turbDirection, axis);
+    turbulence
+      ..setFrom(
+        (n - r)
+          ..scale(k.turbAngleScale)
+          ..add(r),
+      )
+      ..normalize()
+      ..scale(_turbMag);
+  }
+}
