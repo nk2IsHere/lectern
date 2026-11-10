@@ -113,6 +113,25 @@ void _navSlice(SliceFixture fx) {
       ],
     ),
   );
+  // A pan chore keying no transform (the dog-bone station's).
+  fx.chore(
+    'nav_empty.chore',
+    chore(
+      'nav_empty.chore',
+      1,
+      [
+        resource(
+          resName: '6666666666666666',
+          agentResource: true,
+          flags: 0x10,
+          values: [kv('Transform', 'absoluteNode', [])],
+        ),
+      ],
+      [
+        ('cam_x', [0]),
+      ],
+    ),
+  );
 }
 
 /// NavCams: frame step 18 drives cameras made from module_nav_cam +
@@ -236,6 +255,21 @@ void main() {
     f.tick();
     f.run('rec(${r('AgentGetWorldPos(cam).x')})');
     expect(f.out, ['0', '300']);
+  });
+
+  test('an animation keying no transform poses the camera at its parent', () {
+    navCam();
+    f.run('''
+      CameraSetNavChore(cam, "nav_empty.chore")
+      AgentSetPos("Other", Vector(1, 2, 3))
+      AgentAttach(cam, "Other")
+    ''');
+    f.tick();
+    f.run('''
+      local p = AgentGetWorldPos(cam)
+      rec(${r('p.x')}, ${r('p.y')}, ${r('p.z')})
+    ''');
+    expect(f.out, ['1000 2000 3000']);
   });
 
   test('the CameraSetNav* setters write the NavCam keys', () {
