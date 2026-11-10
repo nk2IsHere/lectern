@@ -293,7 +293,7 @@ class NativeMesh {
       d.add('#define ${m[1]}_B ${m[2]}');
     }
     for (final m in RegExp(
-      r'sampler(?:2D\w*|Cube)\((Sampler_\w+), (s\d+)\)',
+      r'sampler(?:2D\w*|Cube)\((\w+), (s\d+)\)',
     ).allMatches(t)) {
       d.add('#define ${m[1]}_S ${m[2]}');
     }
