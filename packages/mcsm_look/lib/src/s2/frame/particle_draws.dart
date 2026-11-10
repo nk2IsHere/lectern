@@ -105,7 +105,7 @@ S2ParticleDraw? _draw(
     for (final a in vs.attributes) a.register: ?attrs[(a.semantic, a.index)],
   };
   final blocks = _blocks(f, k, e, lit, b.localSpace);
-  final textures = _textures(f, ps, k, e, file);
+  final textures = _textures(f, ps, k, e, file, prog.samplers);
   S2Resources res(String? id) {
     final r = S2Resources();
     final s = id == null ? null : f.index.shaders[id];
@@ -253,16 +253,17 @@ Uint8List _unlitLightEnv(S2Frame f) => _unlit[f.index] ??=
 final _unlit = Expando<Uint8List>('s2 unlit particle light env');
 
 /// The bucket's textures: the sprite's atlas by its d3dtx sampler state,
-/// the property maps (position and orientation filtered by the program's
-/// sampler records, colour and rotation point-sampled), clamped, and for a
-/// lit bucket the light grid and depth parameters the lit meshes bind.
-/// [ORACLE2 tag pt-mine, eid 3201]
+/// the property maps (filtered where the program's sampler records say so:
+/// position, orientation and the 3D rotation map; the rest point-sampled),
+/// clamped, and for a lit bucket the light grid and depth parameters the
+/// lit meshes bind. [ORACLE2 tag pt-mine, eid 3201]
 Map<String, (S2TextureRef, S2SamplerState?)> _textures(
   S2Frame f,
   S2Particles ps,
   S2EmitterKeys k,
   S2Emitter e,
   S2ParticleFile? file,
+  List<List<int>> records,
 ) {
   final out = <String, (S2TextureRef, S2SamplerState?)>{
     ...s2MeshEngineTextures(f),
@@ -283,10 +284,23 @@ Map<String, (S2TextureRef, S2SamplerState?)> _textures(
     'Sampler_sParticleRotation3DMap',
   ];
   for (var i = 0; i < names.length && i < maps.length; i++) {
-    out[names[i]] = (maps[i], i < 2 ? _linearClamp : _pointClamp);
+    out[names[i]] = (
+      maps[i],
+      _filtered(records, _firstMapRecord + i) ? _linearClamp : _pointClamp,
+    );
   }
   return out;
 }
+
+/// The position map's parameter (Sampler_sParticlePositionMap, 119) less
+/// the first texture parameter's (44), as a sampler record names it; the
+/// other maps follow it.
+const _firstMapRecord = 75;
+
+/// Whether a program's sampler records filter parameter record [r].
+bool _filtered(List<List<int>> records, int r) => records.any(
+  (s) => s.length >= 3 && s[0] == r && s[2] & 0x100 != 0 && s[1] & 0x100 != 0,
+);
 
 const _linearClamp = S2SamplerState(
   address: ['clamp', 'clamp', 'clamp'],
