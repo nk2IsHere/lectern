@@ -69,14 +69,38 @@ void main() {
     final draws = S2FrameBuilder(index).sceneDraws(source);
     final main = [
       for (final d in draws)
-        if (d.label.startsWith('$prompt/') && d.pixel != null)
-          ?d.pixelResources.blocks['BufferLightEnv'],
+        if (d.label.startsWith('$prompt/') && d.pixel != null) d,
     ];
     expect(main, isNotEmpty, reason: 'the prompt warms');
-    for (final b in main) {
-      expect(b.every((x) => x == 0), isTrue, reason: 'no light environment');
+    for (final d in draws) {
+      expect(d.vertexResources.blocks, isEmpty, reason: 'no blocks to warm');
+      expect(d.pixelResources.blocks, isEmpty, reason: 'no blocks to warm');
     }
   }, skip: skipEpisode);
+
+  test('a warm-up a few agents at a time lists what one at once does, '
+      'and the frame is the same', () {
+    final source = _entered(slice, 'OrderHallTreasureRoom201');
+    final index = S2ShaderIndex.load(slice)!;
+    String labels(List<S2DrawPlan> ds) =>
+        [for (final d in ds) '${d.label} ${d.vertex} ${d.pixel}'].join('\n');
+    final whole = S2FrameBuilder(index).sceneDraws(source);
+    final paced = S2FrameBuilder(index);
+    final plain = S2FrameBuilder(index);
+    final warm = paced.warmScene(source, own: true)!;
+    final parts = <S2DrawPlan>[];
+    var chunks = 0;
+    while (!warm.done) {
+      parts.addAll(warm.next(budgetMs: 0));
+      chunks++;
+    }
+    expect(chunks, greaterThan(1));
+    expect(labels(parts), labels(whole));
+    String json(S2FramePlan p) =>
+        jsonEncode(planToJson(p, (bytes) => base64.encode(bytes)));
+    expect(json(paced.build(source)!), json(plain.build(source)!));
+    expect(paced.potentialDraws, isEmpty, reason: 'nothing left to prepare');
+  }, skip: skip);
 }
 
 /// A session of [slice] entered at [script] by the debug menu, 90 frames

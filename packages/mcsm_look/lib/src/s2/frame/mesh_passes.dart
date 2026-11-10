@@ -125,24 +125,47 @@ void s2AddMainPass(S2Frame f) {
 /// textures are what a later frame of the scene may need first (a cut, an
 /// agent turning into view), for the runner to make ready ahead. Meant for
 /// a frame of its own: the draws register skinned buffers on its context.
-List<S2DrawPlan> s2PotentialDraws(S2Frame f, Set<String> agents) {
+/// The draws carry no constant blocks: the runner makes ready what a draw
+/// needs ahead, and the blocks are a frame's (s2MeshDrawPlan's `needs`).
+List<S2DrawPlan> s2PotentialDraws(S2Frame f, Set<String> agents) =>
+    s2PotentialDrawsOf(
+      f,
+      [
+        for (final d in s2MeshDraws(f))
+          if (agents.contains(d.agent.name)) d,
+      ],
+      [
+        for (final d in s2MeshDraws(f, shadow: true))
+          if (agents.contains(d.agent.name)) d,
+      ],
+    );
+
+/// [s2PotentialDraws] of the mesh [draws] and shadow-batch [shadows].
+List<S2DrawPlan> s2PotentialDrawsOf(
+  S2Frame f,
+  List<S2MeshDraw> draws,
+  List<S2MeshDraw> shadows,
+) {
   final out = <S2DrawPlan>[];
-  void add(S2DrawPlan? p) {
+  void add(int passType, S2MeshDraw d, [int passBits = 0]) {
+    final p = s2MeshDrawPlan(
+      f,
+      d,
+      passType: passType,
+      passBits: passBits,
+      needs: true,
+    );
     if (p != null) out.add(p);
   }
 
-  for (final d in s2MeshDraws(f)) {
-    if (!agents.contains(d.agent.name)) continue;
-    if (!d.translucent) add(s2MeshDrawPlan(f, d, passType: 5));
-    add(s2MeshDrawPlan(f, d, passType: 0));
-    add(s2MeshDrawPlan(f, d, passType: 2, passBits: s2LocalShadowClipPlanes));
-    if (d.cinRig != null && !d.translucent) {
-      add(s2MeshDrawPlan(f, d, passType: 1));
-    }
+  for (final d in draws) {
+    if (!d.translucent) add(5, d);
+    add(0, d);
+    add(2, d, s2LocalShadowClipPlanes);
+    if (d.cinRig != null && !d.translucent) add(1, d);
   }
-  for (final d in s2MeshDraws(f, shadow: true)) {
-    if (!agents.contains(d.agent.name)) continue;
-    add(s2MeshDrawPlan(f, d, passType: 2, passBits: s2MeshShadowCascade));
+  for (final d in shadows) {
+    add(2, d, s2MeshShadowCascade);
   }
   return out;
 }

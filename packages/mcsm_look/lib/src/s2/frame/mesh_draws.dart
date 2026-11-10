@@ -351,15 +351,21 @@ bool s2MeshHidden(S2Frame f, S2SceneAgent a, String stem) =>
 /// while its `Mesh <stem> - Visible` is not false; a frame of
 /// [S2Frame.everyAgent] takes them all.
 List<S2MeshDraw> s2MeshDraws(S2Frame f, {bool shadow = false}) =>
-    (_draws[f] ??= {})[shadow] ??= _collect(f, shadow);
+    (_draws[f] ??= {})[shadow] ??= s2MeshDrawsOf(f, f.source.agents, shadow);
 
-List<S2MeshDraw> _collect(S2Frame f, bool shadow) {
+/// [s2MeshDraws] of [agents] only (a scene's warm-up lists a few agents at
+/// a time).
+List<S2MeshDraw> s2MeshDrawsOf(
+  S2Frame f,
+  Iterable<S2SceneAgent> agents,
+  bool shadow,
+) {
   final assets = f.builder.assets;
   final out = <S2MeshDraw>[];
   final rigs = _rigs(f);
   final every = f.everyAgent;
   final memo = f.memory.agentMemo[_meshDrawsSlot] ??= {};
-  for (final a in f.source.agents) {
+  for (final a in agents) {
     if ((!a.visible && !every) || a.meshes.isEmpty) continue;
     final keys = s2AgentMemoIn(memo, a, () => _AgentKeys(a));
     keys.materialCasts ??= _materialCasts(assets, a);
@@ -543,6 +549,7 @@ S2ProgramChoice? s2DrawProgram(
   required int passType,
   int passBits = 0,
   String? keep,
+  bool needs = false,
 }) {
   final (staticRequest, dynamicRequest, blendMode) = _requests(f, d, passBits);
   if (keep != null) {
@@ -649,7 +656,8 @@ Map<String, Uint8List> s2DrawLightBlocks(S2Frame f, int group, int variant) =>
 /// With a pass slot [keep] (the pass's name for its draws of a batch), the
 /// draw binds the frame's own blocks by role (S2FrameRole) and is kept: a
 /// later frame's draw of the batch in the same slot from the same inputs
-/// is the same object (mesh_draw_kept.dart).
+/// is the same object (mesh_draw_kept.dart). [needs]: only what the runner
+/// makes ready ahead (its shaders, geometry and textures), no blocks.
 S2DrawPlan? s2MeshDrawPlan(
   S2Frame f,
   S2MeshDraw d, {
@@ -665,6 +673,7 @@ S2DrawPlan? s2MeshDrawPlan(
   S2BufferRef? indirect,
   Map<int, (S2BufferRef, int, String)> streams = const {},
   String? keep,
+  bool needs = false,
 }) {
   final (staticRequest, dynamicRequest, blendMode) = _requests(f, d, passBits);
   final kept = keep == null
@@ -789,7 +798,7 @@ S2DrawPlan? s2MeshDrawPlan(
     final shader = f.index.shaders[id];
     final r = S2Resources();
     if (shader == null) return r;
-    for (final b in shader.blocks) {
+    for (final b in needs ? const <S2Block>[] : shader.blocks) {
       var bytes = block(b.name);
       if (identical(bytes, _unbound)) {
         bytes = _zeros[b.rows] ??= Uint8List(16 * b.rows);

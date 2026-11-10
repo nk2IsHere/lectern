@@ -120,7 +120,14 @@ T s2AgentMemoIn<T>(
 /// and blocks every group binds, the render settings and the light
 /// environment.
 class S2Frame {
-  S2Frame(this.builder, this.source, this.context, this.view, this.camera);
+  S2Frame(
+    this.builder,
+    this.source,
+    this.context,
+    this.view,
+    this.camera, {
+    S2FrameMemory? memory,
+  }) : _memory = memory;
   final S2FrameBuilder builder;
   final S2FrameSource source;
   final S2FrameContext context;
@@ -144,7 +151,11 @@ class S2Frame {
 
   S2ShaderIndex get index => builder.index;
   S2RenderPrefs get prefs => builder.prefs;
-  S2FrameMemory get memory => builder.memory;
+
+  /// The builder's memory, or a frame's own (a background scene's
+  /// warm-up, which must leave the drawn frames' memos alone).
+  S2FrameMemory get memory => _memory ?? builder.memory;
+  final S2FrameMemory? _memory;
 
   /// Which post passes run this frame (post_rules.dart), decided before
   /// the main pass since the glow mask's target depends on it.
@@ -396,7 +407,7 @@ class S2FrameBuilder {
 
   /// A frame of [source]'s current camera on a context of its own, with
   /// the view matrix the next frame keeps; null when no camera shows.
-  (S2Frame, List<double>)? _frame(S2FrameSource source) {
+  (S2Frame, List<double>)? _frame(S2FrameSource source, {S2FrameMemory? own}) {
     final cam = source.camera;
     if (cam == null) return null;
     final view = S2CameraView(
@@ -415,7 +426,10 @@ class S2FrameBuilder {
     final (block, viewMatrix) = buildS2BufferCamera(index.members[0]!, view);
     final context = S2FrameContext(index, width: width, height: height);
     S2Targets.declare(context, backWidth: backWidth, backHeight: backHeight);
-    return (S2Frame(this, source, context, view, block.bytes), viewMatrix);
+    return (
+      S2Frame(this, source, context, view, block.bytes, memory: own),
+      viewMatrix,
+    );
   }
 
   /// The draws every agent of [source]'s scene could make, shown or hidden
@@ -426,16 +440,28 @@ class S2FrameBuilder {
   /// (formats/s2/exe.md "The recap at the wall clock").
   /// Its agents count as seen, so no later frame lists them again. Empty
   /// when no camera shows.
-  List<S2DrawPlan> sceneDraws(S2FrameSource source) {
-    final made = _frame(source);
-    if (made == null) return const [];
+  List<S2DrawPlan> sceneDraws(S2FrameSource source) =>
+      warmScene(source)?.next() ?? const [];
+
+  /// [sceneDraws] a few agents at a time ([S2SceneWarm.next]), from a frame
+  /// of [source]'s camera now: a scene added in the background is made
+  /// ready over the frames before it shows, as the exe loads it then
+  /// (formats/s2/exe.md "Background loads"). [own]: the warm-up keeps its
+  /// memos apart from the drawn frames' (a hidden scene's agents share
+  /// names with the shown scene's). Null when no camera shows.
+  /// [skip]: agents listed already (by name), left out.
+  S2SceneWarm? warmScene(
+    S2FrameSource source, {
+    bool own = false,
+    Set<String> skip = const {},
+  }) {
+    final made = _frame(source, own: own ? S2FrameMemory() : null);
+    if (made == null) return null;
     final f = made.$1..everyAgent = true;
-    final names = {
-      for (final d in s2MeshDraws(f)) d.agent.name,
-      for (final d in s2MeshDraws(f, shadow: true)) d.agent.name,
-    };
-    _seen.addAll(names);
-    return s2PotentialDraws(f, names);
+    return S2SceneWarm._(this, f, [
+      for (final a in source.agents)
+        if (a.meshes.isNotEmpty && !skip.contains(a.name)) a,
+    ]);
   }
 
   /// [s2PotentialDraws] of the agents [f] draws that no frame drew before,
@@ -453,5 +479,66 @@ class S2FrameBuilder {
     S2Targets.declare(context, backWidth: backWidth, backHeight: backHeight);
     final warm = S2Frame(this, f.source, context, f.view, f.camera);
     return s2PotentialDraws(warm, fresh);
+  }
+}
+
+/// A scene's draws for the runner to make ready (S2FrameBuilder.warmScene),
+/// listed agent by agent over one frame of the scene: its agents as they
+/// were when it began, its light environment as then.
+class S2SceneWarm {
+  S2SceneWarm._(this._builder, this._frame, this._agents);
+  final S2FrameBuilder _builder;
+  final S2Frame _frame;
+  final List<S2SceneAgent> _agents;
+  int _next = 0;
+
+  /// The next agent's meshes read so far: an agent's meshes are read one
+  /// at a time before its draws are listed, so one with dozens of meshes
+  /// does not hold a frame's build up (BeaconTown's terrain).
+  int _read = 0;
+
+  /// Whether every agent is listed.
+  bool get done => _next >= _agents.length;
+
+  /// The agents listed so far, by name.
+  final listed = <String>{};
+
+  /// The next agents' draws: until [budgetMs] has passed (at least one
+  /// agent's), or every agent left. Listed agents count as seen, so no
+  /// later frame lists them again (S2FrameBuilder.potentialDraws).
+  List<S2DrawPlan> next({double? budgetMs}) {
+    final out = <S2DrawPlan>[];
+    final sw = Stopwatch()..start();
+    final f = _frame;
+    bool spent() =>
+        budgetMs != null && sw.elapsedMicroseconds >= budgetMs * 1000;
+    while (!done) {
+      final next = _agents[_next];
+      while (_read < next.meshes.length) {
+        try {
+          _builder.assets.read(next.meshes[_read++]);
+        } on Object {
+          // Left to the listing, which names the problem.
+        }
+        if (spent()) return out;
+      }
+      _read = 0;
+      final a = _agents[_next++];
+      listed.add(a.name);
+      try {
+        final draws = s2MeshDrawsOf(f, [a], false);
+        final shadows = s2MeshDrawsOf(f, [a], true);
+        if (draws.isNotEmpty || shadows.isNotEmpty) {
+          _builder._seen.add(a.name);
+          out.addAll(s2PotentialDrawsOf(f, draws, shadows));
+        }
+      } on Object catch (e) {
+        // An agent gone since the warm-up began, or one the slice can't
+        // feed: its first frame makes it ready instead.
+        f.context.warnings.add('${a.name}: not warmed: $e');
+      }
+      if (spent()) break;
+    }
+    return out;
   }
 }
