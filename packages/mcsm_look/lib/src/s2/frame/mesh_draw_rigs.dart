@@ -5,10 +5,10 @@ part of 'mesh_draws.dart';
 /// by a `CinRig - Light Agent …` Symbol). (formats/s2/lighting.md
 /// "Cinematic light rigs")
 S2CinRig? Function(Object?) _rigs(S2Frame f) {
-  // Made on the first rig asked for: most agents name none.
-  Map<String, S2SceneAgent>? symbols;
+  // Made on the first rig asked for (most agents name none), once a frame
+  // for both collections.
   Map<String, S2SceneAgent> bySymbol() =>
-      symbols ??= {for (final a in f.source.agents) _symbolOf(a.name): a};
+      _bySymbol[f] ??= {for (final a in f.source.agents) _symbolOf(a.name): a};
   S2SceneAgent? find(Object? v) => switch (v) {
     {r'$sym': final String h} => bySymbol()[s2Hex64(h)],
     final String n => bySymbol()[_symbolOf(n)],
@@ -29,6 +29,8 @@ S2CinRig? Function(Object?) _rigs(S2Frame f) {
     });
   };
 }
+
+final _bySymbol = Expando<Map<String, S2SceneAgent>>('s2 agents by symbol');
 
 /// An agent name's Symbol, hashed once per name.
 String _symbolOf(String name) =>

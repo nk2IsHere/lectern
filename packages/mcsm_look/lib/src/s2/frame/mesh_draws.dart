@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -415,6 +416,13 @@ List<S2MeshDraw> _collect(S2Frame f, bool shadow) {
 class _FrameCaches {
   final objects = <String, Uint8List>{};
   final cin = <String, Uint8List>{};
+
+  /// BufferLightCin by rig and shadow rows (identity): the rig's members'.
+  final cinByRig = HashMap<(S2CinRig, List<double>), Uint8List>(
+    equals: (a, b) => identical(a.$1, b.$1) && identical(a.$2, b.$2),
+    hashCode: (k) =>
+        Object.hash(identityHashCode(k.$1), identityHashCode(k.$2)),
+  );
   final lights = <int, Map<int, Map<String, Uint8List>>>{};
 
   /// The same blocks by role, for the kept draws (mesh_draw_kept.dart).

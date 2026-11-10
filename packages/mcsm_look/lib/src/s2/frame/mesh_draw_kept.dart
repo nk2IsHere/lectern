@@ -16,13 +16,21 @@ Map<String, Uint8List> s2DrawLightRoles(S2Frame f, int group, int variant) =>
         key: f.context.role(S2FrameRole('$key $group $variant'), value),
     };
 
-/// BufferLightCin of [d]'s agent under its rig.
-Uint8List _cinBlock(S2Frame f, S2MeshDraw d) =>
-    _cachesOf(f).cin[d.agent.name] ??= s2LightCinBuffer(
+/// BufferLightCin of [d]'s agent under its rig: one block for the rig's
+/// members that share its shadow rows (the block reads nothing else of the
+/// agent), made once a frame.
+Uint8List _cinBlock(S2Frame f, S2MeshDraw d) {
+  final caches = _cachesOf(f);
+  return caches.cin[d.agent.name] ??= () {
+    final rig = d.cinRig!;
+    final rows = f.cinWorldToShadow[d.agent.name] ?? const <double>[];
+    return caches.cinByRig[(rig, rows)] ??= s2LightCinBuffer(
       f.index.members[7]!,
-      d.cinRig!,
-      worldToShadow: f.cinWorldToShadow[d.agent.name] ?? const [],
+      rig,
+      worldToShadow: rows,
     );
+  }();
+}
 
 /// [_cinBlock] by role (`BufferLightCin <agent>`), for the kept draws.
 Uint8List _cinRoleOf(S2Frame f, S2MeshDraw d) =>

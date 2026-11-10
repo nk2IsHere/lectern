@@ -10,7 +10,14 @@ import 'mesh_draws.dart';
 /// it, its output buffer and that buffer's vertex stride.
 typedef _Skinned = ({S2MeshDraw draw, String buffer, int stride, int normals});
 
-final _skinned = Expando<Map<String, _Skinned>>('s2 skinned meshes');
+/// The frame's skinned meshes by agent then mesh, in the order the passes
+/// first asked for them, and that order.
+final class _SkinnedMeshes {
+  final byAgent = <String, Map<String, _Skinned>>{};
+  final order = <_Skinned>[];
+}
+
+final _skinned = Expando<_SkinnedMeshes>('s2 skinned meshes');
 final _skinAt = Expando<int>('s2 skinning pass index');
 
 /// Each mesh's first vertex buffer as CS_ApplySkinning reads it, one copy
@@ -56,13 +63,29 @@ Map<int, (S2BufferRef, int, String)> s2SkinnedStreams(
   };
 }
 
+/// A skinned mesh's output buffer and dispatch names, the same strings
+/// every frame: the plan codec looks each up by its hash, which a string
+/// keeps once computed.
+(String, String) _names(S2MeshDraw d) =>
+    (_skinNames[d.agent.name] ??= {})[d.stem] ??= (
+      'skin:${d.agent.name}/${d.stem}',
+      'skin ${d.agent.name}/${d.stem}',
+    );
+
+final _skinNames = <String, Map<String, (String, String)>>{};
+
 /// Registers [d]'s mesh for this frame's skinning, as [s2SkinnedStreams]
 /// does (a kept draw's, which reads its streams no more).
 void s2RegisterSkinning(S2Frame f, S2MeshDraw d) => _register(f, d);
 
 _Skinned _register(S2Frame f, S2MeshDraw d) {
-  final key = '${d.agent.name}/${d.stem}';
-  return (_skinned[f] ??= {})[key] ??= () {
+  // By agent and mesh name (strings the frame keeps, their hashes cached):
+  // every skinned draw of every pass asks, and a joined key was a new
+  // string to build and hash each time.
+  final all = _skinned[f] ??= _SkinnedMeshes();
+  final meshes = all.byAgent[d.agent.name] ??= {};
+  return meshes[d.stem] ??= () {
+    final (bufferName, _) = _names(d);
     // Normal, tangent and the second normal follow the blend indices at
     // fixed source offsets 24, 28 and 32; each present adds 4 bytes out.
     var normals = 0;
@@ -70,8 +93,10 @@ _Skinned _register(S2Frame f, S2MeshDraw d) {
       if (a.buffer == 0 && a.offset >= 24 && a.offset <= 32) normals++;
     }
     final stride = 12 + 4 * normals;
-    final buffer = f.context.buffer('skin:$key', d.mesh.vertexCount * stride);
-    return (draw: d, buffer: buffer, stride: stride, normals: normals);
+    final buffer = f.context.buffer(bufferName, d.mesh.vertexCount * stride);
+    final s = (draw: d, buffer: buffer, stride: stride, normals: normals);
+    all.order.add(s);
+    return s;
   }();
 }
 
@@ -84,7 +109,7 @@ _Skinned _register(S2Frame f, S2MeshDraw d) {
 /// Intro]
 void s2FinishSkinning(S2Frame f) {
   final at = _skinAt[f];
-  final all = _skinned[f];
+  final all = _skinned[f]?.order;
   if (at == null || all == null || all.isEmpty) return;
   final program = f.context.programOrNull('CS_ApplySkinning');
   if (program == null) return;
@@ -100,17 +125,8 @@ void s2FinishSkinning(S2Frame f) {
   for (final (i, a) in f.source.agents.indexed) {
     agentAt[a.name] = i;
   }
-  // Each mesh's rank once, then sorted as by the ranks themselves.
-  final ranked = [
-    for (final s in all.values)
-      (
-        (agentAt[s.draw.agent.name] ?? 0) * 4096 +
-            s.draw.agent.meshes.indexOf(s.draw.stem),
-        s,
-      ),
-  ]..sort((x, y) => y.$1.compareTo(x.$1));
   final dispatches = <S2PassPlan>[];
-  for (final (_, s) in ranked) {
+  for (final s in _lastFirst(all, agentAt)) {
     final d = s.draw;
     final palette = d.agent.bones?.call(d.mesh.bones);
     if (palette == null) {
@@ -130,7 +146,7 @@ void s2FinishSkinning(S2Frame f) {
             .bytes;
     dispatches.add(
       S2DispatchPlan(
-        'skin ${d.agent.name}/${d.stem}',
+        _names(d).$2,
         program.passes[0].compute!,
         [(n + 63) >> 6, 1, 1],
         S2Resources(
@@ -153,3 +169,47 @@ void s2FinishSkinning(S2Frame f) {
   }
   f.context.passes.insertAll(at, dispatches);
 }
+
+/// [all] ranked agents last first, each agent's meshes last first (by
+/// rank: the agent's place in the frame, then the mesh's in its list),
+/// through buckets per agent: a crowd's thousands of skinned meshes made
+/// a sort over every one of them most of the group. Ranks that repeat (an
+/// agent the frame does not list) take the sort over ranks as before, whose
+/// order among equal ranks is its own.
+List<_Skinned> _lastFirst(List<_Skinned> all, Map<String, int> agentAt) {
+  int rankOf(_Skinned s) =>
+      (agentAt[s.draw.agent.name] ?? 0) * 4096 +
+      s.draw.agent.meshes.indexOf(s.draw.stem);
+  final ranks = [for (final s in all) rankOf(s)];
+  final buckets = <int, List<int>>{};
+  for (var i = 0; i < all.length; i++) {
+    (buckets[ranks[i] ~/ 4096] ??= []).add(i);
+  }
+  final agents = buckets.keys.toList()..sort((a, b) => b.compareTo(a));
+  final out = <_Skinned>[];
+  for (final a in agents) {
+    final at = buckets[a]!;
+    // Few meshes an agent: by insertion, highest rank first.
+    for (var i = 1; i < at.length; i++) {
+      final x = at[i];
+      var j = i - 1;
+      while (j >= 0 && ranks[at[j]] < ranks[x]) {
+        at[j + 1] = at[j];
+        j--;
+      }
+      if (j >= 0 && ranks[at[j]] == ranks[x]) return _sorted(all, ranks);
+      at[j + 1] = x;
+    }
+    for (final i in at) {
+      out.add(all[i]);
+    }
+  }
+  return out;
+}
+
+List<_Skinned> _sorted(List<_Skinned> all, List<int> ranks) => [
+  for (final (_, s) in [
+    for (var i = 0; i < all.length; i++) (ranks[i], all[i]),
+  ]..sort((x, y) => y.$1.compareTo(x.$1)))
+    s,
+];

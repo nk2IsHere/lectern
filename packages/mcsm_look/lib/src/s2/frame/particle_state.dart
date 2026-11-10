@@ -135,10 +135,8 @@ class S2Particles {
     final dt = source.step;
     final group = source.propKeys('module_vfx_group.prop');
     for (final a in source.agents) {
-      if (a.keys('Emitter - Enabled') != null) {
-        _update(a.name, a, a.keys, dt);
-      }
-      final list = a.keys('VFX Properties');
+      final (emitter, list) = _kinds(a);
+      if (emitter) _update(a.name, a, a.keys, dt);
       if (list is! List || list.isEmpty || group == null) continue;
       for (final (i, h) in list.indexed) {
         final file = switch (h) {
@@ -169,6 +167,27 @@ class S2Particles {
     for (final b in buckets.values) {
       b.simulate(dt);
     }
+  }
+
+  /// Per agent whether it is an emitter and its `VFX Properties`, read
+  /// again only when its keys may have changed: the frame's every agent is
+  /// asked, and few are either (a key read per agent per frame was most of
+  /// the step).
+  final _kindsOf = <String, (int, Object?, bool, Object?)>{};
+
+  (bool, Object?) _kinds(S2SceneAgent a) {
+    final v = a.keysVersion;
+    if (v == null) {
+      return (a.keys('Emitter - Enabled') != null, a.keys('VFX Properties'));
+    }
+    final had = _kindsOf[a.name];
+    if (had != null && had.$1 == v && identical(had.$2, a.keysSet)) {
+      return (had.$3, had.$4);
+    }
+    final emitter = a.keys('Emitter - Enabled') != null;
+    final list = a.keys('VFX Properties');
+    _kindsOf[a.name] = (v, a.keysSet, emitter, list);
+    return (emitter, list);
   }
 
   void _update(String name, S2SceneAgent a, S2KeyValue value, double dt) {

@@ -73,17 +73,7 @@ S2ShadowSceneBounds _build(S2Frame f) {
   // newest first, the agents' reverse order. [ORACLE2 ep201 Treasure Room
   // Intro, eids 1624–1650: all fourteen casters in that order]
   final draws = s2MeshDraws(f, shadow: true);
-  final agentOrder = <String, int>{};
-  for (final (i, a) in f.source.agents.indexed) {
-    agentOrder[a.name] = i;
-  }
-  final rank = [for (final d in draws) agentOrder[d.agent.name]!];
-  final ordered = List.generate(draws.length, (i) => i)
-    ..sort((x, y) {
-      final byAgent = rank[y].compareTo(rank[x]);
-      return byAgent != 0 ? byAgent : x.compareTo(y);
-    });
-  for (final i in ordered) {
+  for (final i in _newestFirst(f, draws)) {
     final d = draws[i];
     if (!d.castsEnvShadow) continue;
     // A caster's groups must meet those the key light lights (Groups).
@@ -108,6 +98,42 @@ S2ShadowSceneBounds _build(S2Frame f) {
   return S2ShadowSceneBounds(lo, hi, [
     for (final g in groups.values) S2ShadowCaster(g),
   ]);
+}
+
+/// [draws]' indices with their agents in reverse order, each agent's draws
+/// in their own order. The draws come in agent order (s2MeshDraws), so its
+/// runs are taken last first, without a sort over every draw; a list out
+/// of agent order is sorted.
+List<int> _newestFirst(S2Frame f, List<S2MeshDraw> draws) {
+  final agentOrder = <String, int>{};
+  for (final (i, a) in f.source.agents.indexed) {
+    agentOrder[a.name] = i;
+  }
+  final rank = Int32List(draws.length);
+  var sorted = true;
+  for (var i = 0; i < draws.length; i++) {
+    rank[i] = agentOrder[draws[i].agent.name]!;
+    if (i > 0 && rank[i] < rank[i - 1]) sorted = false;
+  }
+  if (!sorted) {
+    return List.generate(draws.length, (i) => i)..sort((x, y) {
+      final byAgent = rank[y].compareTo(rank[x]);
+      return byAgent != 0 ? byAgent : x.compareTo(y);
+    });
+  }
+  final out = <int>[];
+  var end = draws.length;
+  while (end > 0) {
+    var start = end - 1;
+    while (start > 0 && rank[start - 1] == rank[end - 1]) {
+      start--;
+    }
+    for (var i = start; i < end; i++) {
+      out.add(i);
+    }
+    end = start;
+  }
+  return out;
 }
 
 /// A mesh's box through its agent's world matrix, kept from frame to frame
