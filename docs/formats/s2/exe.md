@@ -67,6 +67,14 @@ The main loop as a whole was checked in the running exe through the harness.
 - The 1.5 s capture set `$MCSM_DATA/evidence/s2g1/oracle/recap` names its frames by time from frame 990, 23 frames (0.77 s) after the recap's open at frame 967: its frame "39.0" is 39.77 s into the recap.
   [ORACLE2 ep201 new game: `$MCSM_DATA/evidence/s2g1/oracle/recap.log`, its events and `f/frames.jsonl`]
 
+## Background loads
+
+- Game.lua's `Game_PreloadAndAddScene` asks `Preload_Scene` for the next location with a callback that adds it (`SceneAddWithOptions` with `async`), hidden behind the shown scene; in the exe the preload's callback came 195 frames after the ask and the async add 319 frames later, about 4 frames apart from run to run, so both follow its load speed on the wall clock while the shown scene plays on. [ORACLE2 ep201 new game]
+- On Ep201's path the recap's open asks for the treasure room, and the treasure room's first dialog node, 0.1 s after its own switch, asks for BeaconTown, which shows about 227 s later. [LOCAL ep201 owner's route events]
+- The exe's open of a scene added so finds its resources loaded: the swap from the recap to the treasure room is one 0.18 s frame ("The recap at the wall clock"). [ORACLE2 ep201 new game at the wall clock]
+- Each Ep201 scene has a runtime preload package (`<scene>.preloadpackagerts`, PreloadPackage::RuntimeDataScene: resource keys); the recap's lists 46 chores and 43 clips, the beacon beams' idle (`obj_beamBeaconNonSegmented201_idleScroll.chore`, which starts when the beams show at 50.5 s) among them, and none of the style idles that start there. [LOCAL ep201 slice json/preloadpackagerts] That the exe loads it at the scene's open or preload is [INF].
+- The port keeps the reference's frames (the preload's callback at the end of the frame that asked, the async add at once, [s2](../../areas/s2.md) "Episode 201") and does the loads around them: a scene's preload reads its agents' mesh heads on worker isolates and their materials between frames, the player's sim waits for the worker reads before the tick that adds the scene, a scene's open and preload parse its runtime preload package's chores, and the player makes the added scene's draws ready over the frames before its switch ([perf](../../areas/perf.md)). [INF: that the exe's loading thread reads in the same order is not traced; the order changes only when things are read]
+
 ## The save indicator
 
 - After an autosave the engine draws a chest with a down arrow at the right of the screen for a while measured on the wall clock; the `SetupSaveIndicator*` bindings are stubs.
