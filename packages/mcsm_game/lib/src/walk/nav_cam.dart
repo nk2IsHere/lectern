@@ -168,12 +168,18 @@ class NavCam {
   }
 
   /// The animation's local pose at [t] through the controller's SetTime.
+  /// A track without keys poses the camera at its parent's frame: the
+  /// dog-bone station's pan chores key no transform, and the exe shows that
+  /// station from its parent's place, where the pan rig's horizontal camera
+  /// was attached keeping its world position at the origin. [ORACLE2 ep201
+  /// BeaconTown free walk, adv_beaconTown_stampyStacyIntro_wolfPuppy +23
+  /// frames] [INF the empty track's value as the identity]
   (Vec, Quat)? _poseAt(double t) {
     final c = controller, tr = transform;
     if (c == null || tr == null) return null;
     c.setTime(t);
     final v = tr.transformAt(c.time);
-    if (v == null) return null;
+    if (v == null) return tr.values.isEmpty ? (Vec.zero, Quat.identity) : null;
     final r = v.rotation, p = v.translation;
     return (Vec(p[0], p[1], p[2]), Quat(r[0], r[1], r[2], r[3]));
   }
