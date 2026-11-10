@@ -241,4 +241,48 @@ void main() {
     expect(l.quads.where((q) => q.image != null), isEmpty);
     expect(l.quads[1].left - l.quads[0].left, 37);
   });
+  test('^font:…^ lays its glyphs out in the named font and its pages; an '
+      'unknown name keeps the text\'s own font; ^font^ resets it', () {
+    // A larger font: height 100, base 80, advance 50, its own page 0.
+    final big = TextFont(
+      height: 100,
+      base: 80,
+      pageWidth: 512,
+      pageHeight: 512,
+      glyphs: {
+        for (final cp in [0, ...'AB'.runes])
+          cp: const FontGlyph(
+            page: 0,
+            left: 0,
+            right: 0.1,
+            top: 0,
+            bottom: 0.1,
+            xOffset: 0,
+            yOffset: 10,
+            width: 40,
+            height: 70,
+            advance: 50,
+          ),
+      },
+    );
+    TextFont? fontOf(String file) => file == 'Big.font' ? big : null;
+    final l = layoutText(
+      '^font:Big^AB^font:Missing.font^A^font^B',
+      _font(),
+      _style(),
+      fontOf: fontOf,
+    );
+    expect(
+      [for (final q in l.quads) q.font],
+      ['Big.font', 'Big.font', null, null],
+    );
+    // Advances 50 + 50 in Big, then 37 + 37 in the text's font.
+    expect(l.lines.single.width, closeTo(174, 1e-4));
+    // The line is as tall as the taller font's glyphs make it.
+    expect(l.lines.single.height, greaterThanOrEqualTo(100));
+    // Without a resolver the tag changes nothing.
+    final plain = layoutText('^font:Big^AB', _font(), _style());
+    expect(plain.quads.map((q) => q.font), [null, null]);
+    expect(plain.lines.single.width, closeTo(74, 1e-4));
+  });
 }

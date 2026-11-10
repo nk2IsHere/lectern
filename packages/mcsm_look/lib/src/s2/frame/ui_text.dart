@@ -146,7 +146,15 @@ S2UiTextDraws? s2UiTextDraws(
         : (i.width.toDouble(), i.height.toDouble());
   }
 
-  var layout = p.layout(decoded, font, imageSize: imageSize, s2: true);
+  // `^font:<name>^` markup's fonts (the credits' titles and headings).
+  TextFont? fontOf(String file) => _font(u.builder.assets.dir, file);
+  var layout = p.layout(
+    decoded,
+    font,
+    imageSize: imageSize,
+    fontOf: fontOf,
+    s2: true,
+  );
   final page = textPage(layout.pageQuads, playback, linked: line != null);
   if (page != layout.page) {
     layout = p.layout(
@@ -154,6 +162,7 @@ S2UiTextDraws? s2UiTextDraws(
       font,
       page: page,
       imageSize: imageSize,
+      fontOf: fontOf,
       s2: true,
     );
   }
@@ -179,16 +188,26 @@ S2UiTextDraws? s2UiTextDraws(
     'BufferSimple': simple,
   };
   final shadows = <S2DrawPlan>[], glyphs = <S2DrawPlan>[];
-  final pages = {for (final q in layout.quads) q.page}..remove(-1);
-  for (final pg in pages.toList()..sort()) {
+  // A font page per draw pair: the text's own font's pages first, then
+  // each markup font's in the order the text names them. [INF the order]
+  final pages = <(String?, int)>{
+    for (final q in layout.quads)
+      if (q.page != -1 && q.font == null) (null, q.page),
+  }.toList()..sort((a, b) => a.$2.compareTo(b.$2));
+  for (final q in layout.quads) {
+    if (q.page != -1 && q.font != null && !pages.contains((q.font, q.page))) {
+      pages.add((q.font, q.page));
+    }
+  }
+  for (final (pf, pg) in pages) {
     final quads = [
       for (final q in layout.quads)
-        if (q.page == pg && q.index < limit) q,
+        if (q.page == pg && q.font == pf && q.index < limit) q,
     ];
     if (quads.isEmpty) continue;
     final (bytes, shadowCount) = _vertices(quads);
     final glyphCount = quads.length - shadowCount;
-    final stem = '${_stem(fontFile)}_page$pg';
+    final stem = '${_stem(pf ?? fontFile)}_page$pg';
     final info = u.builder.assets.texture(stem);
     if (info == null) {
       u.context.warnings.add('${a.name}: no font page texture $stem');
@@ -205,7 +224,8 @@ S2UiTextDraws? s2UiTextDraws(
       if (count == 0) continue;
       final draw = _draw(
         u,
-        '${a.name} ${shadow ? 'shadows' : 'glyphs'} p$pg',
+        '${a.name} ${shadow ? 'shadows' : 'glyphs'} '
+        '${pf == null ? '' : '${_stem(pf)} '}p$pg',
         shadow ? 'SceneSimple_Texture_AlphaOnly' : 'SceneSimple_Texture',
         bytes,
         first,

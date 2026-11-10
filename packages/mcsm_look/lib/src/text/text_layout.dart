@@ -87,6 +87,8 @@ class TextLayoutStyle {
     this.glyphScale = 1,
     Vector4? imageColor,
     this.imageScale = 1,
+    this.font,
+    this.fontName,
   }) : imageColor = imageColor ?? Vector4(1, 1, 1, 1);
 
   Vector4 color, shadowColor;
@@ -96,6 +98,11 @@ class TextLayoutStyle {
   /// inline images' tint and size factor.
   Vector4 imageColor;
   double imageScale;
+
+  /// `^font:<name>^`'s font and its file (null: the text's own), a handle
+  /// in the exe's style record (formats/telltale/visual/text.md "Markup").
+  TextFont? font;
+  String? fontName;
 
   TextLayoutStyle copy() => TextLayoutStyle(
     color: color.clone(),
@@ -107,6 +114,8 @@ class TextLayoutStyle {
     glyphScale: glyphScale,
     imageColor: imageColor.clone(),
     imageScale: imageScale,
+    font: font,
+    fontName: fontName,
   );
 }
 
@@ -124,10 +133,15 @@ class TextQuad {
     this.color, {
     this.image,
     this.index = 0,
+    this.font,
   });
 
   /// A font page, or -1 for an inline image.
   final int page;
+
+  /// The font file of [page] when markup set one (`^font:…^`), else null:
+  /// the text's own font.
+  final String? font;
 
   /// The inline image's texture (`<name.d3dtx:dy>` markup), else null.
   final String? image;
@@ -213,7 +227,9 @@ class _Word {
 /// [imageSize]: an inline image texture's size in texels (null: unknown, the
 /// image takes no room and draws nothing).
 /// [page]: the Max Lines page laid out ([textPage] picks it), the
-/// others only counted. Not modelled: the CJK break rules, the `font` tag.
+/// others only counted. [fontOf] finds the font a `^font:<name>^` tag names
+/// (its file, `.font` added when missing); without it, or for a font it
+/// doesn't find, the tag changes nothing. Not modelled: the CJK break rules.
 TextLayout layoutText(
   String text,
   TextFont font,
@@ -224,14 +240,18 @@ TextLayout layoutText(
   int maxLines = 0,
   int page = 0,
   (double, double)? Function(String texture)? imageSize,
+  TextFont? Function(String file)? fontOf,
   bool s2 = false,
 }) {
-  final units = _markup(text, style);
+  final units = _markup(text, style, fontOf);
+  // Each glyph takes its metrics and page from its style's font: the
+  // markup's, else the text's [INF the per-glyph use].
+  TextFont fo(_Unit u) => u.style.font ?? font;
   // An image element: width = texture width × Image Scale.
   (double, double)? size(_Unit u) => imageSize?.call(u.image!);
   double adv(_Unit u) {
     if (u.isImage) return (size(u)?.$1 ?? 0) * u.style.imageScale;
-    final g = font.glyph(u.cp);
+    final g = fo(u).glyph(u.cp);
     if (u.isNewline || g == null || g.width <= 0) return 0;
     return g.advance * u.style.glyphScale * u.style.kerning;
   }
@@ -353,9 +373,12 @@ TextLayout layoutText(
     // An image element's descent is −1: it stays out of the line metrics;
     // a word's metrics come from its first glyph.
     _Unit? first(_Word e) => e.units.where((u) => !u.isImage).firstOrNull;
-    double descent(_Word e) =>
-        (font.height - font.base) * first(e)!.style.glyphScale;
-    double height(_Word e) => font.height * first(e)!.style.glyphScale;
+    double descent(_Word e) {
+      final u = first(e)!, f = fo(u);
+      return (f.height - f.base) * u.style.glyphScale;
+    }
+
+    double height(_Word e) => fo(first(e)!).height * first(e)!.style.glyphScale;
     final glyphWords = [
       for (final e in line)
         if (first(e) != null) e,
@@ -400,8 +423,6 @@ TextLayout layoutText(
   // corners round apart from GameApp.exe's). [ORACLE2 ep201 first choice:
   // the dialog buttons' shadow quads]
   double f(double v) => s2 ? ucrt.r32(v) : v;
-  final hu = s2 ? 0.0 : 0.5 / font.pageWidth;
-  final hv = s2 ? 0.0 : 0.5 / font.pageHeight;
   var y = vAlign == 2
       ? pageH * 0.5
       : vAlign == 3
@@ -421,9 +442,12 @@ TextLayout layoutText(
     for (final e in lines[li]) {
       minX = math.min(minX, x);
       maxX = math.max(maxX, x + e.width);
-      final s0 =
-          (e.units.where((u) => !u.isImage).firstOrNull ?? e.units.first).style;
-      final v = math.max((font.height - font.base) * s0.glyphScale - m.d, 0.0);
+      final u0 = e.units.where((u) => !u.isImage).firstOrNull ?? e.units.first;
+      final f0 = fo(u0);
+      final v = math.max(
+        (f0.height - f0.base) * u0.style.glyphScale - m.d,
+        0.0,
+      );
       final by = y + m.base - v;
       for (final u in e.units) {
         if (u.isNewline) continue;
@@ -470,13 +494,16 @@ TextLayout layoutText(
           x += adv(u);
           continue;
         }
-        final g = font.glyph(u.cp);
+        final gf = fo(u);
+        final g = gf.glyph(u.cp);
         if (g == null || g.width <= 0) continue;
         final st = u.style;
+        final hu = s2 ? 0.0 : 0.5 / gf.pageWidth;
+        final hv = s2 ? 0.0 : 0.5 / gf.pageHeight;
         final gs = st.glyphScale;
         if (!u.isSpace) {
           TextQuad quad(double qx, double qy, Vector4 c, bool shadow) {
-            final top = f(f(qy + f(font.height * gs)) - f(g.yOffset * gs));
+            final top = f(f(qy + f(gf.height * gs)) - f(g.yOffset * gs));
             final bottom = f(top - f(g.height * gs));
             final xl = f(qx + f(g.xOffset * gs));
             final xr = f(xl + f(g.width * gs));
@@ -491,6 +518,7 @@ TextLayout layoutText(
               g.bottom + hv,
               c,
               index: idx,
+              font: st.fontName,
             );
           }
 
@@ -636,7 +664,11 @@ int textQuadLimit(TextLayout layout, double p, double speed) {
 
 /// The markup pass: `\` escapes, `^name:value^` sets,
 /// `^name^` resets one field, `^^` resets all; `<texture:dy>` is an image.
-List<_Unit> _markup(String text, TextLayoutStyle base) {
+List<_Unit> _markup(
+  String text,
+  TextLayoutStyle base,
+  TextFont? Function(String file)? fontOf,
+) {
   final cps = text.runes.toList();
   final out = <_Unit>[];
   var cur = base.copy();
@@ -651,7 +683,7 @@ List<_Unit> _markup(String text, TextLayoutStyle base) {
       if (end < 0) break; // an unterminated tag is dropped
       final tag = String.fromCharCodes(cps.sublist(i + 1, end));
       i = end;
-      cur = _applyTag(tag, cur, base);
+      cur = _applyTag(tag, cur, base, fontOf);
       continue;
     }
     if (c == 0x3c) {
@@ -679,6 +711,7 @@ TextLayoutStyle _applyTag(
   String tag,
   TextLayoutStyle cur,
   TextLayoutStyle base,
+  TextFont? Function(String file)? fontOf,
 ) {
   if (tag.isEmpty) return base.copy();
   final colon = tag.indexOf(':');
@@ -703,6 +736,20 @@ TextLayoutStyle _applyTag(
       s.imageScale = value == null ? base.imageScale : num(value);
     case 'imageColor':
       s.imageColor = value == null ? base.imageColor.clone() : _color(value);
+    // The font resource of that name, `.font` added when the name lacks it
+    // (formats/telltale/visual/text.md "Markup"); a name no resource has
+    // (the credits' MenuGameplaySmall, which S2 doesn't ship) draws in the
+    // text's own font [INF: the exe's credits show those lines so].
+    case 'font':
+      final file = value == null || value.isEmpty
+          ? null
+          : value.toLowerCase().endsWith('.font')
+          ? value
+          : '$value.font';
+      final f = file == null ? null : fontOf?.call(file);
+      s
+        ..font = f ?? base.font
+        ..fontName = f == null ? base.fontName : file;
   }
   return s;
 }

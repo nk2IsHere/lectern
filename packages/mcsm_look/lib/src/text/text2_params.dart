@@ -130,6 +130,7 @@ class Text2Params {
     TextFont font, {
     int page = 0,
     (double, double)? Function(String texture)? imageSize,
+    TextFont? Function(String file)? fontOf,
     bool s2 = false,
   }) => layoutText(
     text,
@@ -141,6 +142,7 @@ class Text2Params {
     maxLines: maxLines,
     page: page,
     imageSize: imageSize,
+    fontOf: fontOf,
     s2: s2,
   );
 

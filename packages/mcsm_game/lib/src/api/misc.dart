@@ -170,7 +170,14 @@ void bindMiscApi(LuaContext ctx) {
           latin1.encode(s.textOf(a)),
           allowMalformed: true,
         );
-        e = p.extents(p.layout(text, font, imageSize: s.textureSize));
+        e = p.extents(
+          p.layout(
+            text,
+            font,
+            imageSize: s.textureSize,
+            fontOf: s.season.markupFonts ? s.fontOf : null,
+          ),
+        );
       }
     }
     L.setTop(0);
@@ -218,6 +225,7 @@ void bindMiscApi(LuaContext ctx) {
           hAlign: p.hAlign,
           vAlign: p.vAlign,
           imageSize: s.textureSize,
+          fontOf: s.season.markupFonts ? s.fontOf : null,
         ).lines.length;
       }
     }

@@ -13,6 +13,7 @@ class GameSeason {
     this.beginEpisodePrefix,
     required this.newGamePlayerChoice,
     this.newGameSave,
+    this.markupFonts = false,
   });
 
   /// `s1`, `s2`: the manifest's and the install folder's name.
@@ -42,6 +43,11 @@ class GameSeason {
   /// own logs (S1's menu, [beginEpisodePrefix]).
   final int? newGameSave;
 
+  /// Text layouts for Lua's queries take `^font:<name>^` markup's fonts, as
+  /// the season's renderer draws them (S2's; S1's UI text draw, and so its
+  /// menus' marked-up texts, keeps the text's own font).
+  final bool markupFonts;
+
   static const s1 = GameSeason._(
     's1',
     luaProfile: LuaProfile.gameApp,
@@ -55,6 +61,7 @@ class GameSeason {
     firstEpisodeSet: 'Minecraft201',
     newGamePlayerChoice: 7,
     newGameSave: 39,
+    markupFonts: true,
   );
   static const all = [s1, s2];
 
