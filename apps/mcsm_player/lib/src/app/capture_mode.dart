@@ -65,11 +65,18 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
         log('no active camera at $t s');
         return;
       }
-      if (!s.presenting) {
-        // The exe shows the frame before the camera switch here; capture
-        // renders this frame's state and flags it.
+      // A frame RenderDelay holds isn't drawn: the exe shows the last one
+      // drawn, and so does an S2 shot (the exe's captures of a camera cut's
+      // hold repeat the frame before the cut, CameraCutDetector.lua's
+      // RenderDelay(4) [ORACLE2 ep201 Beacon Town Alley, the map shop's
+      // cs_theSeaTemple_4 and _6]); S1's renders this frame's state and
+      // flags it. MCSM_CAPTURE_HELD=state renders an S2 held frame's state.
+      final held = !s.presenting;
+      if (held) {
         log('frame at $t s is held unrendered in the exe (RenderDelay)');
       }
+      final shotHeld =
+          held && Platform.environment['MCSM_CAPTURE_HELD'] != 'state';
       // Agents the game created since the last shot are realized, then
       // bound; the binding then asks for the meshes their "D3D Mesh" names
       // (the hint dots' ui_dot), which are realized and bound in turn. A
@@ -86,7 +93,7 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
         final vp = screen();
         s.setScreen(vp.width, vp.height);
         final image = s.s2 != null
-            ? await _s2Shot(s, vp, a.width, a.height, dt)
+            ? await _s2Shot(s, vp, a.width, a.height, dt, held: shotHeld)
             : await renderOffscreen(
                 s.shownScene,
                 cam,
@@ -131,9 +138,16 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
 }
 
 /// S2's picture of this frame in [vp] of a [w]×[h] frame, the UI overlay
-/// over it.
-Future<ui.Image> _s2Shot(Session s, ui.Rect vp, int w, int h, double dt) async {
-  final shot = await s.s2!.finish(dt);
+/// over it; with [held], the last frame drawn.
+Future<ui.Image> _s2Shot(
+  Session s,
+  ui.Rect vp,
+  int w,
+  int h,
+  double dt, {
+  bool held = false,
+}) async {
+  final shot = held ? await s.s2!.lastDrawn() : await s.s2!.finish(dt);
   final rec = ui.PictureRecorder();
   final canvas = ui.Canvas(rec)
     ..drawRect(

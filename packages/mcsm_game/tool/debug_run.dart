@@ -27,8 +27,9 @@ dart run tool/debug_run.dart <slice> --episode[=<choices>] --out=<dir>
 Writes <out>/events.jsonl (the runtime log, then the bridge's event starts
 and stops as `sound` lines with `bridge: true`), <out>/route.jsonl (the run
 as a route: route_check, route_bench and route_audio replay it),
-<out>/log.txt (the session log) and <out>/eventlog.json (the event logs'
-stored events at the end).
+<out>/log.txt (the session log), <out>/eventlog.json (the event logs'
+stored events at the end) and <out>/held.txt (the frames RenderDelay held
+undrawn, by frame number and time: the exe shows the frame before).
 --choose: each choice's button index in turn (1-based, ui_dialog_mouse<n>;
 0 lets its timer run out), taken as tool/oracle_events/choice_clicker.dart
 says; one index stops --after seconds after its click (default 15), a list
@@ -165,6 +166,7 @@ void main(List<String> args) {
   });
   final idlesCheck = int.tryParse(_opt(args, 'idles-check') ?? '');
   final clicker = ChoiceClicker(g, picks);
+  final held = StringBuffer();
   var stopIn = -1;
   while (g.runtime.time < max && g.sliceEnded == null) {
     final e = end;
@@ -181,6 +183,9 @@ void main(List<String> args) {
     }
     g.tick();
     bridge.update();
+    if (!g.render.drawn) {
+      held.writeln('${g.frame} ${g.runtime.time.toStringAsFixed(4)}');
+    }
     final pins = g.idlePins;
     if (idlesCheck != null &&
         pins?.appliedFrame != null &&
@@ -204,6 +209,7 @@ void main(List<String> args) {
   recorder.detach();
   File('$out/events.jsonl').writeAsStringSync(g.runtime.log.toJsonLines());
   File('$out/eventlog.json').writeAsStringSync(eventLogDump(g.events));
+  File('$out/held.txt').writeAsStringSync(held.toString());
   route.close();
   logOut
     ..writeln(

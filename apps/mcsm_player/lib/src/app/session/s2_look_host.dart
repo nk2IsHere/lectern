@@ -578,6 +578,13 @@ class S2LookHost {
     return runner.presented?.asImage();
   }
 
+  /// The last finished frame, built for none since (a frame RenderDelay
+  /// holds shows it).
+  Future<ui.Image?> lastDrawn() async {
+    await _pending;
+    return runner.presented?.asImage();
+  }
+
   void _once(String m) {
     if (_warned.add(m)) _log(m);
   }
