@@ -117,12 +117,12 @@ class ShaderBundleReport {
 /// by entry; entries name their backends ("targets"), so GL is not compiled.
 /// On macOS each Metal entry also carries its source compiled to a library
 /// (`compiled`, patch 0004). What failed goes to `shaders/build.log`.
-/// [effects]: build only these effects' shards again, keeping the rest.
 Future<ShaderBundleReport> buildS2ShaderBundle(
   String sliceDir, {
   required String impellerc,
   int jobs = 4,
   int shard = s2ShardEntries,
+  // Only these effects' shards built again, the rest kept.
   Set<String>? effects,
 }) async {
   final root = '$sliceDir/shaders';
