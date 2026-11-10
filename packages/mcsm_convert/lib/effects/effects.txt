@@ -18,14 +18,24 @@ FX_DepthOfFieldBlurH1x post/dof_blur.glsl
 FX_DepthOfFieldBlurV1x post/dof_blur_v.glsl
 FX_HBAO_DeinterleaveDepth post/hbao_deinterleave_depth.glsl
 FX_HBAO_Reinterleave post/hbao_reinterleave.glsl
+FX_HBAOBlurHorizontalNarrow post/hbao_blur.glsl HBAO_BLUR_NARROW
 FX_HBAOBlurHorizontalMedium post/hbao_blur.glsl
-FX_HBAOBlurVerticalMedium post/hbao_blur_v.glsl
+FX_HBAOBlurHorizontalWide post/hbao_blur.glsl HBAO_BLUR_WIDE
+FX_HBAOBlurHorizontalExtraWide post/hbao_blur.glsl HBAO_BLUR_EXTRA_WIDE
+FX_HBAOBlurVerticalNarrow post/hbao_blur.glsl HBAO_VERTICAL,HBAO_BLUR_NARROW
+FX_HBAOBlurVerticalMedium post/hbao_blur.glsl HBAO_VERTICAL
+FX_HBAOBlurVerticalWide post/hbao_blur.glsl HBAO_VERTICAL,HBAO_BLUR_WIDE
+FX_HBAOBlurVerticalExtraWide post/hbao_blur.glsl HBAO_VERTICAL,HBAO_BLUR_EXTRA_WIDE
 FX_PostColor post/post_color.glsl
 FX_SMAA_Final post/smaa_final.glsl
 FX_SMAA_EdgeDetect post/smaa_edge.glsl
 FX_HBAO_DeinterleaveNormals post/hbao_deinterleave_normals.glsl
 FX_SMAA_BlendWeight post/smaa_blend.glsl
-FX_HBAOMediumQuality post/hbao.glsl
+FX_HBAOLowestQuality post/hbao.glsl HBAO_DIRECTIONS=3,HBAO_STEPS=2
+FX_HBAOLowQuality post/hbao.glsl HBAO_DIRECTIONS=4,HBAO_STEPS=3
+FX_HBAOMediumQuality post/hbao.glsl HBAO_DIRECTIONS=6,HBAO_STEPS=4
+FX_HBAOHighQuality post/hbao.glsl HBAO_DIRECTIONS=8,HBAO_STEPS=4
+FX_HBAOHighestQuality post/hbao.glsl HBAO_DIRECTIONS=8,HBAO_STEPS=6
 SceneNPRLinesCS_Rasterize scene/npr_rasterize.glsl
 CS_LightDepthParameters compute/light_depth_parameters.glsl
 CS_DepthReduction_Pass0 compute/depth_reduction.glsl DEPTH_FIRST
