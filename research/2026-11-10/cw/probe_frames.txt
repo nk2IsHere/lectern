@@ -1,0 +1,29 @@
+# A debug start (BUTTON of Minecraft201) driven by DRIVE_LUA (with
+# run_debug.sh's EXTRA_EVERY: the joined idle_pins.lua with PIN_AT set),
+# choice 1 at every choice; the back buffer every frame from the drive's
+# first step (S2CW_F0, set by probe_drive.py's probe) + F1 for N1 frames
+# and from + F2 for N2 frames, each frame's meta its frame number and the
+# drive's step; the idle pins' table at the end (<OUT>/idle_pins.json, for
+# debug_run.dart --pin-idles).
+#   OUT=<local dir> VMD=<new VM dir> BUTTON=<debug button> F1= N1= F2= N2= DRIVE_LUA=<code> harness.dart --season=2 run probe_frames.txt
+restart
+fmod on=true
+dt 0.033333335
+lua 'H.keep("drive step", 0) return true'
+every code='local on = #H.choices() > 0 and H.imap_active("Dialog") if on then S2CW_R = (rawget(_G, "S2CW_R") or 0) + 1 if S2CW_R == 2 then H.click("ui_dialog_mouse1") H.emit({type = "click", pick = 1}) end else S2CW_R = 0 end ${DRIVE_LUA}'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+debug-start Minecraft201 "${BUTTON}"
+wait "rawget(_G, 'S2CW_F0') ~= nil and GetFrameNumber() >= S2CW_F0 + ${F1}" 3000
+capture C:/mcsm/oracle/harness/${VMD}/f1 1 ${N1} "return GetFrameNumber(), H.kept('drive step') or 0"
+waitframes ${N1} 600
+capture-stop
+wait "GetFrameNumber() >= S2CW_F0 + ${F2}" 3000
+capture C:/mcsm/oracle/harness/${VMD}/f2 1 ${N2} "return GetFrameNumber(), H.kept('drive step') or 0"
+waitframes ${N2} 600
+capture-stop
+capture-flush
+pause
+lua 'local p = AgentGetWorldPos(Game_GetPlayer()) return GetFrameNumber(), Game_GetMode() and Game_GetMode().name, p.x, p.y, p.z, ScriptManagerGetCurrentScriptName()' > ${OUT}/end.json
+lua 'return MCSM_PINS' > ${OUT}/idle_pins.json
+events.log
+every

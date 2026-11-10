@@ -8,7 +8,8 @@
 #   winelock.sh --s2 <name> research/2026-11-10/walk2/frame_drive.sh capture stop
 #   research/2026-11-10/walk2/frame_drive.sh xvfb state fetch xvfb-stop clean
 # FRAME_START (default "Beacon Town - Freewalk"), FRAME_TAG (out dir under
-# data/evidence/s2r/oracle).
+# data/evidence/s2r/oracle), FRAME_WAIT_T (the wait's bound in seconds,
+# default 900), FRAME_EVENTS=1 (the run's events into the fetched folder).
 set -uo pipefail
 cd "$(dirname "$0")/../../.."
 R=$(pwd)
@@ -46,8 +47,9 @@ capture)
   "${H[@]}" dt $DT
   "${H[@]}" lua 'H.keep("drive step", 0) return true'
   "${H[@]}" every "code=$BANNER $PICK $DRIVE_LUA"
+  [[ -n ${FRAME_EVENTS:-} ]] && "${H[@]}" events.log "path=$CW\\events.jsonl"
   "${H[@]}" debug-start Minecraft201 "${FRAME_START:-Beacon Town - Freewalk}" || exit 1
-  "${H[@]}" wait "${FRAME_WAIT}" 900 || exit 1
+  "${H[@]}" wait "${FRAME_WAIT}" ${FRAME_WAIT_T:-900} || exit 1
   "${H[@]}" pause
   [[ -n ${FRAME_STEPS:-} ]] && "${H[@]}" step "$FRAME_STEPS" $DT
   "${H[@]}" lua 'local p = AgentGetWorldPos("Jesse") return GetFrameNumber(), Game_GetMode() and Game_GetMode().name, p.x, p.y, p.z' > "$OUT/state.json"
