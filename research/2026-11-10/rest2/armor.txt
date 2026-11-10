@@ -1,0 +1,9 @@
+# Which armour a debug start's slot gives Jesse (PlayerChoice_GetArmor reads
+# the slot value "Jesse Armor Choice"):
+#   OUT=<dir> VMD=<new VM dir> BUTTON=<debug button> harness.dart --season=2 run armor.txt
+restart
+dt 0.033333335
+debug-start Minecraft201 "${BUTTON}"
+waitframes 30 600
+pause
+lua 'return SaveLoad_GetSlot(), tostring(SaveLoad_GetSlotValue("Jesse Armor Choice")), PlayerChoice_GetArmor()' > ${OUT}/armor.json

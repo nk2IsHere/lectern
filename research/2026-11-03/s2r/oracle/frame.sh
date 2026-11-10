@@ -10,6 +10,9 @@
 # FRAME_PRE_LUA runs before the debug start and FRAME_POST_LUA after the capture, its answer in
 # <out>/post_lua.json (e.g. a print hook installed before the start and read after). state: rdc_state.py over the capture on our own Xvfb. fetch: the results
 # to data/evidence/s2r/oracle/<FRAME_TAG, default a2>.
+# FRAME_DRIVE=<drive.json> drives the start (research/2026-11-04/s2g1/drive_lua.py, after each frame,
+# every idle at 0 at speed 1) to the chore, waiting up to FRAME_WAIT s (default 300); FRAME_WSA names
+# the workstation directory (default agents/s2r).
 set -uo pipefail
 cd "$(dirname "$0")/../../../.."
 R=$(pwd)
@@ -18,7 +21,7 @@ export PATH=$DATA/flutter/bin:$PATH PUB_CACHE=$DATA/pub-cache
 . tools/oracle/wine/season2/_s2.sh
 H=(dart tools/oracle/harness.dart)
 S=research/2026-11-03/s2r/oracle
-WSA=$MCSM_WS_ROOT/agents/s2r
+WSA=$MCSM_WS_ROOT/agents/${FRAME_WSA:-s2r}
 WC=$MCSM_WS_ROOT/agents/winecle
 TAG=${FRAME_TAG:-a2}
 OUT=$DATA/evidence/s2r/oracle/$TAG
@@ -35,11 +38,16 @@ capture)
     VK_ADD_IMPLICIT_LAYER_PATH=$WC/renderdoc-layer ENABLE_VULKAN_RENDERDOC_CAPTURE=1 \
     RENDERDOC_CAPFILE=$WSA/rdc/Minecraft2 $WO start" || exit 1
   "${H[@]}" dt $DT
-  "${H[@]}" every 'code=if AgentExists("obj_bannersEllie201") and not AgentIsHidden("obj_bannersEllie201") then AgentHide("obj_bannersEllie201", true) AgentSetWorldPos("obj_bannersEllie201", Vector(0, -1000, 0)) end'
+  EVERY='if AgentExists("obj_bannersEllie201") and not AgentIsHidden("obj_bannersEllie201") then AgentHide("obj_bannersEllie201", true) AgentSetWorldPos("obj_bannersEllie201", Vector(0, -1000, 0)) end'
+  if [[ -n ${FRAME_DRIVE:-} ]]; then
+    "${H[@]}" lua 'H.keep("drive step", 0) PropertySet("module_walk_animator.prop", "Idle Force Start", 0) return true'
+    EVERY="$EVERY if not rawget(_G, \"S2R_FI\") then S2R_FI = true PropertySet(\"module_walk_animator.prop\", \"Idle Force Start\", 0) end $(python3 research/2026-11-04/s2g1/drive_lua.py "$FRAME_DRIVE")"
+  fi
+  "${H[@]}" every "code=$EVERY"
   [[ -n ${FRAME_PRE_LUA:-} ]] && "${H[@]}" lua "$(cat "$FRAME_PRE_LUA")"
   CT="H.controller_time('${FRAME_AGENT:-Lukas}', '${FRAME_CHORE:-cs_Enter_1}')"
   "${H[@]}" debug-start Minecraft201 "${FRAME_START:-Treasure Room Intro}" || exit 1
-  "${H[@]}" wait "($CT or 0) > 0" 300 || exit 1
+  "${H[@]}" wait "($CT or 0) > 0" ${FRAME_WAIT:-300} || exit 1
   "${H[@]}" pause
   "${H[@]}" seek "$CT" ${FRAME_T:-3.5} $DT
   [[ -n ${FRAME_STEPS:-} ]] && "${H[@]}" step "$FRAME_STEPS" $DT

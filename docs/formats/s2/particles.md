@@ -61,6 +61,7 @@ Tools: `research/2026-11-10/particles/` (`particle_programs.dart`, `shader_effec
 - Colour: the PP Color set by type (2 lerp, 3 discrete, 4 burst life, 5 index, 6 key control), times intensity, alpha times the colour's; stored × 0.5.
 - Rotation (2D): RandRange when min ≠ max, × Rotation Scalar; speed likewise, its sign flipped when Random Dir and Rand(1) > 0.5, divided by life.
 - The 3D rotation path (Particle Agent 3D Rotation, a quad or strip, or an oriented streak, decided only when the Geometry Type setter runs, so not for a default sprite) keeps a quaternion per particle (the vertex's NORMAL1).
+- Under Particle Agent 3D Rotation that quaternion starts from the agent's world rotation: at the sea temple's exit (`env_seaTempleExterior_cs_EXIT_1`, 2.2 s) the shockwave bucket's four quads carry fx_shockwave's (0.7071, 0, 0, 0.7071), turned 90° about X so they lie flat, and fx_shockwave01's (0.0046, 0, 0, 1.0), with no angles of their own; how the angles' rotation composes with it is not traced [INF agent first]. [ORACLE2 ep201 Sea Temple Exterior: `$MCSM_DATA/evidence/s2r/oracle/rest2-exit`, eid 3307, stride 76]
 - Sprite frames: an animation of the emitter's set (or of all), its rate frames · Cycles / life when Cycles > 0, else Sprite Animation Rate; Type Random takes one fixed atlas frame.
 - AddParticles pre-advances a new particle by v · age0 (the Particle Group's force, none in Ep201, would add ½ G age0²), not its rotation [EXE2 0x14080ef50].
 

@@ -39,6 +39,21 @@ The port's S2-only bindings are `packages/mcsm_game/lib/src/api/season2.dart`, `
 - `ResourceEnableLowQualityPreload(on)` sets the preload packages' low-quality flag. [EXE2 0x1404d0170]
 - With these, S2's boot scripts run through and the treasure room's scene script opens its scene.
 
+## The menus [EXE2 0x14024ade0, 0x14024acd0, 0x14024b710, 0x14024b260, 0x140249870] [LOCAL Menu_Main.lua, Menu_Languages.lua]
+
+After the episode's reset to `_boot.lua`, Menu_Main.lua's start asks the localization registry and a few platform names; the port binds them (`season2_localization.dart`).
+
+- A language's flags (`mFlags`, +0x110 of the language): bit 2 installed, which `LocalizationSetInstalled` sets or clears (0x1404f3810) and `LocalizationGetAllInstalledLanguages` requires besides the resource set (0x14024acd0); bit 3 bidirectional (`LocalizationIsBidirectional`, 0x1404f3790; Arabic's 9). `LocalizationGetFlags` pushes them (0x1404f3880).
+- The data marks English alone installed, but in the exe every language's flags carry the bit after the boot (Arabic 13, the others 4) and all nine are listed; the port starts every language whose set exists installed. [ORACLE2 boot values; ep201 Sea Temple Exterior: `research/2026-11-10/rest2/loc_probe.lua`]
+- `LocalizationGetDownloadableLanguages(text, platform)` (0x1404f3c40) lists, in Symbol order, the languages whose `mPlatformToSyncFSLocation[platform]` isn't empty, leaving out the installed ones when `text` is true (0x14024ade0); on PC every language but English has a location: eight for `(false, "pc")`, none for `(true, "pc")` once all are installed [ORACLE2 ep201 Sea Temple Exterior].
+- `LocalizationGetDisplayText`, `GetLanguageStringName` push `mDisplayText` and `mName`; `GetSyncFSLocation(lang, platform)` the platform's location or "" (0x1404f3330, 0x140249870); `GetAudioSyncFSLocation(lang, platform, subgroup)` and `GetAudioSyncFSLocations(lang, platform)` one subgroup's or the platform's table (0x1404f3410, 0x1404f3560); every getter pushes nil for a language the registry lacks.
+- `LocalizationGetTextVersionNumber` and `LocalizationGetAudioVersionNumber` both read +0x118 of the language, `mVersionNumber`, so the audio version is the text's (Arabic 1/1, English 0/0 in the exe, where `mIndex` would give 17). [EXE2 0x1404f38f0, 0x1404f3960] [ORACLE2 ep201 Sea Temple Exterior]
+- `LocalizationGetScriptedProperties(lang)` finds or makes the language's PropertySet in the prefs' "Loc: Language States" and pushes it (0x1404f39d0, 0x14024b260); the port keeps one per language for the session, parented on `module_localization_language_state.prop`.
+- `FileGetExtension(name)` pushes the text after the last dot, "" without one. [EXE2 0x140506530, 0x140101a80]
+- `NetworkAPICloudCheckLocalSize(location)` pushes the cloud store's local size, 0 without its manager (the port: 0). [EXE2 0x14050e3e0]
+- `PlatformSupportsHLSVideo()` is true on Windows 8 or later with TTMediaEngine loaded (true in the oracle); the port, which plays no streamed video, answers false (a ruling). [EXE2 0x1404f2690, 0x1401def90]
+- With these the cave return's run reaches the menu and stays there with no script error; the menus' other pages (S2f) call more unbound names.
+
 ## Scenes and walking on the path [EXE2] [ORACLE2 ep201 Treasure Room Intro]
 
 - SceneAdd and SceneAddWithOptions share one helper; an absent `agentPriority` is 1000 and `callCallbacks` true. [EXE2 0x1404d8230, 0x1404d84c7]
@@ -215,7 +230,7 @@ scenes (S2's scene options and agent priorities), walk (S2's locomotion state, w
 | `FileCopy` | S1 | real, 122 ins. [EXE2 0x1405067b0] | 1: Tools |  | tools |
 | `FileDelete` | S1 | real, 66 ins. [EXE2 0x140506070] | 2: ChoreUtilities, Tools |  | tools |
 | `FileFindFirst` | S2 | real, 182 ins. [EXE2 0x140505a00] | 2: Tools, _resourcedescriptions_project |  | resources (boot) |
-| `FileGetExtension` | S1 | real, 55 ins. [EXE2 0x140506530] | 7: Assets, Menu_Languages, Tools |  | resources (boot) |
+| `FileGetExtension` | S1 | real, 55 ins. [EXE2 0x140506530] | 7: Assets, Menu_Languages, Tools |  | done |
 | `FileMakeWriteable` | S1 | real, 56 ins. [EXE2 0x140506980] | 2: Tools |  | tools |
 | `FlushPerformanceMonitor` | S2 | real, 12 ins. [EXE2 0x1404aaa80] | 1: LightComposerCommon | 15 | done |
 | `GameMode` | S1 | returns its arguments, 8 ins. [EXE2 0x1404c2530] | 4: Boot, BootTitle, EpisodeBoot +1 |  | done |
@@ -258,18 +273,18 @@ scenes (S2's scene options and agent priorities), walk (S2's locomotion state, w
 | `LocalContentEnumerationReady` | S1 | constant true, 14 ins. [EXE2 0x140506d90] | 2: LocalContentManager |  | done |
 | `LocalizationGetAllInstalledLanguages` | S2 | real, 106 ins. [EXE2 0x1404f3090] | 9: Menu_Languages, Menu_Main, PlayerChoice +2 |  | done |
 | `LocalizationGetAudioResourceSetName` | S2 | real, 32 ins. [EXE2 0x1404f3710] | 13: Menu_Languages, Menu_Main, PlayerChoice +2 |  | done |
-| `LocalizationGetAudioSyncFSLocation` | S2 | real, 76 ins. [EXE2 0x1404f3410] | 3: Menu_Languages |  | menus |
-| `LocalizationGetAudioSyncFSLocations` | S2 | real, 113 ins. [EXE2 0x1404f3560] | 5: Menu_Languages |  | menus |
-| `LocalizationGetAudioVersionNumber` | S2 | real, 27 ins. [EXE2 0x1404f3960] | 1: Menu_Languages |  | menus |
-| `LocalizationGetDisplayText` | S2 | real, 32 ins. [EXE2 0x1404f3230] | 7: Menu_Languages |  | menus |
-| `LocalizationGetDownloadableLanguages` | S2 | real, 135 ins. [EXE2 0x1404f3c40] | 4: Menu_Languages, Menu_Main |  | menus |
-| `LocalizationGetLanguageStringName` | S2 | real, 32 ins. [EXE2 0x1404f32b0] | 3: Menu_Languages |  | menus |
-| `LocalizationGetScriptedProperties` | S2 | real, 40 ins. [EXE2 0x1404f39d0] | 2: Menu_Languages |  | menus |
+| `LocalizationGetAudioSyncFSLocation` | S2 | real, 76 ins. [EXE2 0x1404f3410] | 3: Menu_Languages |  | done |
+| `LocalizationGetAudioSyncFSLocations` | S2 | real, 113 ins. [EXE2 0x1404f3560] | 5: Menu_Languages |  | done |
+| `LocalizationGetAudioVersionNumber` | S2 | real, 27 ins. [EXE2 0x1404f3960] | 1: Menu_Languages |  | done |
+| `LocalizationGetDisplayText` | S2 | real, 32 ins. [EXE2 0x1404f3230] | 7: Menu_Languages |  | done |
+| `LocalizationGetDownloadableLanguages` | S2 | real, 135 ins. [EXE2 0x1404f3c40] | 4: Menu_Languages, Menu_Main |  | done |
+| `LocalizationGetLanguageStringName` | S2 | real, 32 ins. [EXE2 0x1404f32b0] | 3: Menu_Languages |  | done |
+| `LocalizationGetScriptedProperties` | S2 | real, 40 ins. [EXE2 0x1404f39d0] | 2: Menu_Languages |  | done |
 | `LocalizationGetSubgroupResourceSetName` | S2 | real, 57 ins. [EXE2 0x1404f3a80] | 5: Assets, Menu_Languages, _system |  | done |
-| `LocalizationGetSyncFSLocation` | S2 | real, 57 ins. [EXE2 0x1404f3330] | 5: Menu_Languages |  | menus |
-| `LocalizationGetTextVersionNumber` | S2 | real, 27 ins. [EXE2 0x1404f38f0] | 3: Menu_Languages |  | menus |
-| `LocalizationIsBidirectional` | S2 | real, 29 ins. [EXE2 0x1404f3790] | 1: Menu_Saves |  | menus |
-| `LocalizationSetInstalled` | S2 | real, 25 ins. [EXE2 0x1404f3810] | 2: Menu_Languages |  | menus |
+| `LocalizationGetSyncFSLocation` | S2 | real, 57 ins. [EXE2 0x1404f3330] | 5: Menu_Languages |  | done |
+| `LocalizationGetTextVersionNumber` | S2 | real, 27 ins. [EXE2 0x1404f38f0] | 3: Menu_Languages |  | done |
+| `LocalizationIsBidirectional` | S2 | real, 29 ins. [EXE2 0x1404f3790] | 1: Menu_Saves |  | done |
+| `LocalizationSetInstalled` | S2 | real, 25 ins. [EXE2 0x1404f3810] | 2: Menu_Languages |  | done |
 | `LocalizationUpdateLanguages` | S2 | real, 51 ins. [EXE2 0x1404f3b60] | 1: ConnectedContentManager |  | menus |
 | `MountAllEpisodes` | S1 | constant false, 14 ins. [EXE2 0x140507040] | 2: LocalContentManager, PurchaseManager |  | done |
 | `MountEpisode` | S1 | real, 17 ins. [EXE2 0x140507000] | 1: LocalContentManager |  | resources |
@@ -278,7 +293,7 @@ scenes (S2's scene options and agent priorities), walk (S2's locomotion state, w
 | `NetworkAPIAddCredential` | S1 | real, 442 ins. [EXE2 0x14050bc10] | 3: UserManager_TTAuthentication |  | offline |
 | `NetworkAPIClearCredential` | S1 | real, 58 ins. [EXE2 0x14050d210] | 1: UserManager_TTAuthentication |  | offline |
 | `NetworkAPICloudCancelAll` | S1 | stores an engine flag, 12 ins. [EXE2 0x14050e3a0] | 2: DownloadManager, Menu_Download |  | offline |
-| `NetworkAPICloudCheckLocalSize` | S1 | real, 54 ins. [EXE2 0x14050e3e0] | 1: DownloadManager |  | offline |
+| `NetworkAPICloudCheckLocalSize` | S1 | real, 54 ins. [EXE2 0x14050e3e0] | 1: DownloadManager |  | done |
 | `NetworkAPICloudMountAllContent` | S1 | real, 27 ins. [EXE2 0x14050eb90] | 1: PurchaseManager |  | offline |
 | `NetworkAPICloudMountContent` | S1 | real, 53 ins. [EXE2 0x14050eab0] | 3: Menu_Languages, Menu_VideoMenu, PatchManager |  | offline |
 | `NetworkAPICloudSyncContent` | S1 | real, 324 ins. [EXE2 0x14050e5d0] | 4: DownloadManager, Menu_Languages, Menu_VideoMenu +1 |  | offline |
@@ -316,7 +331,7 @@ scenes (S2's scene options and agent priorities), walk (S2's locomotion state, w
 | `PlatformRequestExternalUserResource` | S1 | real, 58 ins. [EXE2 0x1404f2100] | 1: CrossTitleSaveManager |  | saves |
 | `PlatformRequestSignIn` | S1 | real, 49 ins. [EXE2 0x1404f0880] | 1: UserManager |  | offline |
 | `PlatformShowActivityIndicator` | S1 | no-op, 11 ins. [EXE2 0x1404f1420] | 2: Menu_DLC, PurchaseManager |  | done |
-| `PlatformSupportsHLSVideo` | S2 | real, 15 ins. [EXE2 0x1404f2690] | 2: Menu_VideoPlayer |  | menus |
+| `PlatformSupportsHLSVideo` | S2 | real, 15 ins. [EXE2 0x1404f2690] | 2: Menu_VideoPlayer |  | done |
 | `PreloadAsync` | S1 | real, 40 ins. [EXE2 0x1404cdd30] | 2: BootTitle |  | resources |
 | `PropertyClearGlobals` | S1 | real, 51 ins. [EXE2 0x1404c9aa0] | 2: Assets, CrossTitleSaveManager |  | props (boot) |
 | `PropertyIsContainer` | S1 | real, 78 ins. [EXE2 0x1404cc9d0] | 2: MenuUtils, Tools |  | props |

@@ -162,6 +162,7 @@ Ep102's Lua reads Ep101's choices this way.
 - `EventLogCreate(name, tags, resource, pageSize)` (0x777620) makes a log over the store at `resource`; EventLog.lua creates `logical:<User>/_<slot>_id.estore` first.
 - `EventLogActive(name)`, `EventLogRemove(name)` (the store stays) and `EventLogAddTags(name, tags, uploadTags)` manage logs.
 - `QueryEventLog(store, {{tag=, data=}, …})` (0x777f00) puts the queries into a std::map, sorted, one per (tag, data); a `data` is a double when `lua_isnumber`, else its Symbol.
+- In Minecraft2.exe a store named without its extension is its `.estore`: `QueryEventLog("_<slot>_id", …)` answers the slot's events, as S2's SaveFileImporter.lua and Menu_Stats.lua ask it. [ORACLE2 ep201 Order Hall Treasure Room]
   Then for each event of the store in order, for each query whose tag the event holds, each value equal to the data (or every value when the query has none) gives `{id = <id>, tag = "%llu" of the tag's CRC, data = <value>}`.
   Equality (0x932370) means the same kind and value. [EXE 0x932370]
   A Symbol value is pushed as a Symbol, numbers as numbers.

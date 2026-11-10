@@ -58,6 +58,8 @@ Use it only when the question is what the shipped game does and our data and cod
 - Idle phases: `tools/oracle/harness/idle_pins/` reads the exe's random idle times and speeds at a chore's start for a run to take ([testing](testing.md) "Idle phases").
 
 - Align on chore time, not frame numbers or total game time (loads take different frame counts).
+- An S2 capture of a frame RenderDelay holds repeats the last drawn picture (the render thread renders its last frame again): a camera cut inside a dialog exchange shows 5–6 frames after its key, CameraCutDetector.lua's `RenderDelay(4)` and the holds after it. The port's S2 captures show held frames the same way, and `debug_run.dart` writes them to `held.txt`. [ORACLE2 ep201 Beacon Town Alley]
+- An S2 debug start runs on the oracle's current save slot, the last new game's: its previous season (Start Now's exampleGameSave39) and its slot values (Jesse's armour, "Jesse Armor Choice") come from whichever run made it, so pin a slot value both runs read on both sides. [ORACLE2 ep201 Order Hall Treasure Room, Cave of Wonders Return]
 - Random idle phases and particle spawns come from the exe's never-seeded generator: take the port's idle controller times from a capture and set them in the exe with `ControllerSetTime` and `ControllerSetTimeScale` before comparing.
 - Step across camera cuts at the route's dt: S1's light-rig cut detector goes by camera speed, so a coarse step can miss a cut the player's game saw.
 - Long ambient chores keep running while a dialog waits: make the choice when the reporter did and set the ambient chore's time to the dump's.

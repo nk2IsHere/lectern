@@ -31,6 +31,7 @@ Layout is in layout pixels, y up.
 - Line height = (above − below) × Leading, with descents aligned to the smallest truncated descent; the page applies Leading again.
 - Horizontal alignment 1/2/3 puts a line at x0 = 0 / −w/2 / −w.
 - Vertical alignment 1/2/3 puts the block at y0 = 0 / H/2 / H.
+- Lua writes the alignments by value name too: Text Alignment Horizontal None 0, Left Justified 1, Centered 2, Right Justified 3; Vertical None 0, Top 1, Middle 2, Bottom 3 (the enums' name tables); S2's end-of-episode credits are "Right Justified" (Menu_Credits.lua's `Menu_ShowCreditsEnd`). [EXE2 0x140106821–0x1401068a1, 0x140106a11–0x140106a91]
 - The key setters store Text Shadow Height below 0.1 as 0, Text Width and Text Min Width/Height × 100, and clamp Text Extrude X/Y to ≥ 0. [EXE 0x6d19a0, 0x6d17c0, 0x6d1cf0, 0x6d1d30, 0x6d1d70]
 - Centred and right-aligned lines drop a trailing space (0x9bb020); the page applies Leading a second time (0x9bbedf). [EXE 0x9bb020, 0x9bbedf]
 
@@ -46,6 +47,10 @@ Layout is in layout pixels, y up.
 
 - Text2 markup is `^tag:value^`, `^tag^`, `^^`, `\x` and `<image:dy>`.
 - `^color:…^` takes `#rrggbb` or a colour name from the exe's table (0xa077a0), else white. [EXE 0xa077a0]
+- `^font:<name>^` sets the style's font to the font resource of that name, `.font` added when the name lacks it; `^font^` and `^^` go back to the text's own font; the tag table holds `font` beside the others in both exes. [EXE 0xa0651c] [EXE2 0x140956260, 0x140956290]
+- Each glyph takes its metrics and page from its style's font [INF]: S2's closing credits title `^font:GameplayDisplayLarge.font^^glyphScale:0.8^HERO IN RESIDENCE` is large in the exe's frames. [ORACLE2 ep201 Cave of Wonders Return, the end of the episode]
+- The credits name `MenuGameplaySmall.font`, which S2 doesn't ship; those lines draw in the text's own font in the exe's frames, as the port draws them [INF].
+- The port lays markup fonts out in S2 sessions and draws their pages in S2's UI text; S1's UI text draw keeps the text's font (S1 uses the tag in its menus only).
 
 ## Inline images [EXE 0x9f9ad0, 0xa05240, 0xa05380, 0x9fa7a0, 0xa05c30]
 

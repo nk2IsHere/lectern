@@ -23,3 +23,17 @@ The port runs the steps that write state (`session_boot_s2.dart`); the area page
 - The recap is the treasure room intro's `cs_Enter` chain, whose start node preloads the recap scene ("Preload - Scene for Node Chain"); its end swaps to the treasure room 2,257 frames (75.2 s) after the recap opened, in the same Lua state (`Game_SwapScene` with both scenes active: no LoadScript), and the treasure room's `cs_Enter2` follows.
 - Through the recap the bottom scene is `adv_previouslyOnMC201.scene`, its camera `cam_cutsceneChore`, which the intro's `cs_Enter_16` chore moves (its Active Camera names the shot: treehouse, endercon, the Witherstorm, beacontown, portal hall); the hidden treasure room's camera is its own `cam_cutsceneChore`. [ORACLE2 ep201 new game, research/2026-11-04/s2g1/recap-camera-probe.txt]
 - The treasure room's `Game_PreloadAndAddScene("BeaconTown")` preloads and adds `adv_beaconTown.scene` in the background; its end swaps to BeaconTown the same way, 7,834 frames after the recap opened on branch 1.
+
+## The previous season's choices [LOCAL SaveFileImporter.lua, CrossTitleSaveManager.lua, PersistentLogic.lua, ChoiceStats.lua] [ORACLE2 ep201 Order Hall Treasure Room]
+
+- The slot's event log carries them: "Previous Game Data Begin" (the source's name), every S1 "Executing Dialog Node", "Previous Game Data End".
+- They come from one of three places: Start Now's `exampleGameSave39.estore`, the creator's questions' `exampleGameSave<nn>`, or Import, which mounts S1's user space through `cross_title_saves.prop` (`CrossTitleSaveManager_Open`, the PC directory "Minecraft Story Mode", encrypted) and copies its `_saveslot<n>_id.estore` as "Local Save".
+- `PersistentLogic_SetGameLogic` (the episode's first script calls it) evaluates each key of `persistent.prop` up to the current episode with ChoiceStats against the slot's log and sets `logic_game_persistent.prop`: for Ep201 "Episode 101 - Build Choice String", "Episode 103 - Chose Magnus" and "Episode 105 - Demolished Ivor's House".
+- A slot without previous data gives every key its false or nil.
+
+## A debug start [ORACLE2 ep201 Order Hall Treasure Room]
+
+- The release build's project switch runs the episode's first script, whose scene function calls `PersistentLogic_SetGameLogic`; the exe harness's debug start calls it before the button's command, so a debug start applies whatever the current slot holds.
+- In the oracle the current slot is the last new game's, whose "Previous Game Data Begin" is `exampleGameSave39.estore`: after the order hall's debug start "Episode 103 - Chose Magnus" is true, "Demolished Ivor's House" false and the build choice nil, and the armour stand plays Magnus.
+- The port's debug start (`GameSession.bootDebugEntry` on S2) copies Start Now's save into the slot unless it already holds previous data, then runs `PersistentLogic_SetGameLogic`, before the button's command.
+- `QueryEventLog(EventLog_GetLogName())`, a log named without `.estore` (SaveFileImporter.lua, Menu_Stats.lua), answers from the slot's store, as with the extension.

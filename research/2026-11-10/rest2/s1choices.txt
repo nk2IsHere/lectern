@@ -1,0 +1,14 @@
+# What a debug start's save slot holds and which S1 choices it applies
+# (harness_s2.lua H.debug_press runs PersistentLogic_SetGameLogic before
+# the button): the slot's log name, its "Previous Game Data Begin" events
+# and their data, the number of S1 nodes, the first ones, and the
+# persistent logic keys after the start.
+#   OUT=<dir> VMD=<new VM dir> BUTTON=<debug button> harness.dart --season=2 run s1choices.txt
+restart
+dt 0.033333335
+lua 'local n = EventLog_GetLogName() local q = QueryEventLog(n, {{tag = "Previous Game Data Begin"}}) local e = QueryEventLog(n, {{tag = "Executing Dialog Node"}}) return "before", n, SaveLoad_GetSlot(), q and #q, e and #e'
+debug-start Minecraft201 "${BUTTON}"
+waitframes 30 600
+pause
+lua 'local n = EventLog_GetLogName() local q = QueryEventLog(n, {{tag = "Previous Game Data Begin"}}) local e = QueryEventLog(n, {{tag = "Executing Dialog Node"}}) local d = q and q[1] and q[1].data local f = {} for i = 1, 5 do f[i] = e and e[i] and tostring(e[i].data) end return n, SaveLoad_GetSlot(), q and #q, tostring(d), e and #e, f[1], f[2], f[3], f[4], f[5]' > ${OUT}/slot.json
+lua 'return LogicGet("Episode 101 - Build Choice String"), LogicGet("Episode 103 - Chose Magnus"), LogicGet("Episode 105 - Demolished Ivor" .. string.char(39) .. "s House"), PlayerChoice_Get and PlayerChoice_Get()' > ${OUT}/logic.json
