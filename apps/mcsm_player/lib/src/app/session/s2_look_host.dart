@@ -11,8 +11,8 @@ import 's2_plan_maker.dart';
 /// from the replica (the frame source the checks compare with the oracle)
 /// and run on this GPU; the painter shows the last finished frame's back
 /// buffer, its UI scenes included. The plan is built on the S2 build
-/// isolate ([S2BuildIsolate]) when there is one, else here. The S1 host
-/// keeps the scene's particles and world texts.
+/// isolate ([S2BuildIsolate]) when there is one, else here. The scene's S1
+/// host keeps only the agents' nodes (SceneHost.drawn).
 class S2LookHost {
   S2LookHost._(this.view, this.runner, this._log, this._maker, this._remote);
 
@@ -197,6 +197,7 @@ class S2LookHost {
       _once('s2 scene warm-up failed: $e\n$st');
       return;
     }
+    final listed = sw.elapsedMicroseconds / 1000;
     try {
       await runner.prepare(draws);
     } catch (e) {
@@ -204,9 +205,11 @@ class S2LookHost {
     }
     final ms = sw.elapsedMicroseconds / 1000;
     onTiming?.call('load.s2warm', ms);
+    String f(double v) => v.toStringAsFixed(1);
     _log(
-      's2 warm-up $scene: ${draws.length} draws, '
-      '${ms.toStringAsFixed(1)} ms',
+      's2 warm-up $scene: ${draws.length} draws, ${f(ms)} ms (listing '
+      '${f(listed)}, loads ${f(runner.lastPrepareLoadMs)}, pipelines '
+      '${f(runner.lastPreparePipelineMs)})',
     );
   }
 

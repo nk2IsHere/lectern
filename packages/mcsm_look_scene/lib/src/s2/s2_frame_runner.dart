@@ -317,8 +317,9 @@ class S2FrameRunner {
   }
 
   /// The CPU time of the [prepare] that came with the last frame (ms;
-  /// profiles).
-  double lastPrepareMs = 0;
+  /// profiles), and of its asset loads (shards, meshes, textures) and
+  /// pipeline creation.
+  double lastPrepareMs = 0, lastPrepareLoadMs = 0, lastPreparePipelineMs = 0;
 
   /// Makes ready what [draws] need before a frame records them: their
   /// shaders' shards, pipelines, meshes and slice textures (the builder's
@@ -328,6 +329,7 @@ class S2FrameRunner {
   Future<void> prepare(List<S2DrawPlan> draws) async {
     if (draws.isEmpty) return;
     final sw = Stopwatch()..start();
+    final loads0 = assets.loadMs;
     bool bundled(String id) => assets.index.shaders[id]?.shard != null;
     await assets.loadShaders({
       for (final d in draws)
@@ -337,6 +339,7 @@ class S2FrameRunner {
         ],
     });
     final host = _host ??= S2UniformRing();
+    final pipelines0 = _pipelineMs;
     for (final d in draws) {
       if (!bundled(d.vertex) || !bundled(d.pixel ?? _depthOnly(d))) continue;
       try {
@@ -361,6 +364,8 @@ class S2FrameRunner {
       }
     }
     lastPrepareMs = sw.elapsedMicroseconds / 1000;
+    lastPrepareLoadMs = assets.loadMs - loads0;
+    lastPreparePipelineMs = _pipelineMs - pipelines0;
   }
 
   gpu.Texture _presentCopy(gpu.Texture t) {

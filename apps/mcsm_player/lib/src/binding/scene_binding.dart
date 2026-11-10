@@ -41,6 +41,7 @@ class SceneBinding {
     JointValue? Function(String agent)? anchorOf,
     bool Function(String agent)? runtimeOnly,
     bool Function(String agent)? agentLive,
+    this.poses = true,
   }) : _sceneValues = sceneValues,
        _agentLive = agentLive,
        _localOf = localOf,
@@ -84,6 +85,10 @@ class SceneBinding {
   final Node root;
   final Log log;
   final Set<String> _agentNames;
+
+  /// Whether the game's poses are written into the agents' joint nodes:
+  /// off for a host that loads no rigs (SceneHost.drawn).
+  final bool poses;
 
   /// The scene's agent names (lower-cased): a host's first apply covers them
   /// all, so the game's start visibility (resolved through the prop chain)
@@ -279,7 +284,7 @@ class SceneBinding {
     Iterable<String> propertyAgents = const [],
     int Function(String agent)? versionOf,
   }) {
-    _applyPoses(states, versionOf);
+    if (poses) _applyPoses(states, versionOf);
     _applyPlacements(states);
     final touched = _touchedAgents(
       states,

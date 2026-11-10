@@ -448,13 +448,15 @@ class Session {
     final s = Session._(sim, view, a, Scene(), log)
       ..pipelined = !sim.inline && a.capture == null
       .._crashed = () => crashed;
-    // A single-scene slice's host is built now, before the first tick, as
-    // the scene always was; an episode's hosts follow the game's scenes.
-    if (!s.episode) await s.syncHosts();
+    // S2's slices draw with S2's own renderer (the exe's passes); before
+    // any host loads, as its hosts draw nothing.
     if (s2Index != null) {
       s.s2 = S2LookHost.open(view, a.slice, s2Index, log: log, remote: s2Build)
         ..onTiming = (k, ms) => s.onTiming?.call(k, ms);
     }
+    // A single-scene slice's host is built now, before the first tick, as
+    // the scene always was; an episode's hosts follow the game's scenes.
+    if (!s.episode) await s.syncHosts();
     s.debugCamera = switch (a.camera) {
       null => null,
       final c => PerspectiveCamera(

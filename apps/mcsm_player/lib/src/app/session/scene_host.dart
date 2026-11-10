@@ -28,6 +28,7 @@ class SceneHost {
     required bool sliceAfterEffects,
     required this.particles,
     required this.worldText,
+    required this.drawn,
     required SliceAgent? Function(String agent) entryOf,
     required void Function(String) log,
   }) : _entryOf = entryOf,
@@ -139,13 +140,19 @@ class SceneHost {
         for (final a in fresh) {
           _runtimeAgents.add(a.data);
           final json = a.data.json;
-          if (game.runtime
-                  .agentSet(a.name, entry: a.data)
-                  .get(symbolOfLua('Text String')) !=
-              null) {
+          if (drawn &&
+              game.runtime
+                      .agentSet(a.name, entry: a.data)
+                      .get(symbolOfLua('Text String')) !=
+                  null) {
             worldText.addAgent(a.data);
           }
-          final node = await loadRuntimeAgent(slice, a.name, json);
+          // A host that draws nothing realizes the agent's node alone.
+          final node = await loadRuntimeAgent(
+            slice,
+            a.name,
+            drawn ? json : {...json, 'outputs': const <String, Object?>{}},
+          );
           if (node == null) continue;
           final outputs = json['outputs'] as Map? ?? const {};
           await look?.attachAgent(node, [
@@ -200,6 +207,7 @@ class SceneHost {
   /// materials, then switched to by the binding. The exe loads it in the
   /// call; here it shows a frame or so later.
   void _realizeMissingMeshes(String slice) {
+    if (!drawn) binding.missingMeshes.clear();
     if (_meshing != null || binding.missingMeshes.isEmpty) return;
     final todo = [...binding.missingMeshes];
     binding.missingMeshes.clear();
@@ -295,19 +303,27 @@ class SceneHost {
   final ParticleBinding particles;
   final WorldTextBinding worldText;
 
+  /// Whether this host draws its scene: false when S2's renderer draws it
+  /// from the game's state and its own assets, so the host keeps only the
+  /// agents' nodes (the binding, the cameras) and loads no meshes,
+  /// textures, look, particles or texts.
+  final bool drawn;
+
   /// Whether the host has been applied once (a host is shown only then:
   /// no frame of a half-mounted scene).
   bool applied = false;
 
   /// [sceneFile]'s host. [episode]: the slice tags every 3D agent with its
   /// scene, and the host takes that scene's entries; otherwise every agent
-  /// and the main `.fscene` ([PlayerArgs.scenePath]).
+  /// and the main `.fscene` ([PlayerArgs.scenePath]). [drawn]: false for
+  /// a host whose scene another renderer draws ([SceneHost.drawn]).
   static Future<SceneHost> load(
     GameView game,
     PlayerArgs a,
     String sceneFile, {
     required bool episode,
     required void Function(String) log,
+    bool drawn = true,
   }) async {
     final runtime = game.runtime;
     final slice = runtime.slice;
@@ -336,7 +352,7 @@ class SceneHost {
         ? sceneFile.substring(0, sceneFile.length - 6)
         : sceneFile;
     final path = episode ? '${a.slice}/scenes/$stem.fscene' : a.scenePath;
-    final root = await loadSlice(path, nearest: true, log: log);
+    final root = await loadSlice(path, nearest: true, log: log, prefabs: drawn);
     if (loadPace() case final p?) await p;
     final lower = sceneFile.toLowerCase();
     final entries = episode
@@ -367,7 +383,7 @@ class SceneHost {
 
     LookBinding? look;
     TtSmaa? smaa;
-    if (a.telltaleLook) {
+    if (a.telltaleLook && drawn) {
       // The overlay (chores, driver), then the slice's keys and prop chain.
       // The slice never changes, so its answers (and the key Symbols) are
       // memoized; the overlay is read live every frame. An episode host
@@ -515,6 +531,7 @@ class SceneHost {
           anchorOf: runtime.world.anchor,
           runtimeOnly: slice.isRuntimeAgent,
           agentLive: (a) => game.findAgent(a) != null,
+          poses: drawn,
         )..applyRenderScales(
           entries.map((ag) => ag.name),
           episode
@@ -531,7 +548,7 @@ class SceneHost {
       slice: a.slice,
       look: look,
       log: log,
-      agents: episode ? entries : null,
+      agents: !drawn ? const [] : (episode ? entries : null),
     );
     return SceneHost._(
       sceneFile,
@@ -548,9 +565,10 @@ class SceneHost {
         a.slice,
         look: look,
         log: log,
-        agents: episode ? entries : null,
+        agents: !drawn ? const [] : (episode ? entries : null),
         ui: sceneFile.toLowerCase().startsWith('ui_'),
       ),
+      drawn: drawn,
       entryOf: entryOf,
       log: log,
     );
@@ -579,6 +597,7 @@ class SceneHost {
   Future<void> prewarm({double width = 0, double height = 0}) async {
     if (warmed) return;
     warmed = true;
+    if (!drawn) return;
     final l = look;
     // Their materials join the glow mask's alpha path, as the particles'
     // and texts' own do.

@@ -171,18 +171,20 @@ SceneDocument _rekeyed(SceneDocument doc, Uint8List bytes) {
 /// (`../rigs/x.glb` relative to the document) and realizes it with file-backed
 /// textures. A missing scene is an error naming the file; a missing GLB or
 /// texture is named and drawn as the exe does (nothing, the static black
-/// texture).
+/// texture). Without [prefabs] the agents' nodes and components load alone,
+/// with nothing to draw (a scene another renderer draws: S2's).
 Future<Node> loadSlice(
   String fscenePath, {
   required bool nearest,
   required Log log,
+  bool prefabs = true,
 }) async {
   final sw = Stopwatch()..start();
   // Parsing the document and its prefab GLBs is pure Dart: it runs on a
   // worker isolate, so a scene loaded ahead of time (ScenePreload, the UI
   // scenes) doesn't stall the frames drawn meanwhile. The result is the
   // same document (ids are seeded from the data).
-  final (doc, prefabs) = await _composeOnWorker(fscenePath);
+  final (doc, glbs) = await _composeOnWorker(fscenePath, prefabs);
   final composeMs = sw.elapsedMilliseconds;
   // A texture that exists but doesn't decode is only reported through debugPrint
   // (resource_realizer.dart `_preloadTexture`) and becomes a white placeholder.
@@ -239,7 +241,7 @@ Future<Node> loadSlice(
   final unculled = unculledSkinned(root);
   final c = _counts(root);
   log(
-    'loaded $fscenePath: $prefabs prefab GLBs; compose $composeMs ms, '
+    'loaded $fscenePath: $glbs prefab GLBs; compose $composeMs ms, '
     'realize $realizeMs ms (textures $texturesMs, geometry $geometryMs, '
     'nodes $nodesMs); ${c.nodes} nodes, ${c.meshes} mesh nodes, '
     '${c.skinned} skinned ($unculled unculled), ${c.foreign} telltale '
@@ -249,35 +251,40 @@ Future<Node> loadSlice(
 }
 
 /// [_compose] on a worker isolate. Its own function: the closure sent must
-/// capture nothing but the path.
-Future<(SceneDocument, int)> _composeOnWorker(String fscenePath) =>
+/// capture nothing but the path and the flag.
+Future<(SceneDocument, int)> _composeOnWorker(
+  String fscenePath,
+  bool prefabs,
+) =>
     // At utility QoS: a scene preloaded during play parses on the
     // efficiency cores.
     Isolate.run(() async {
       final qos = lowerThreadQos();
       try {
-        return await _compose(fscenePath);
+        return await _compose(fscenePath, prefabs);
       } finally {
         restoreThreadQos(qos);
       }
     }, debugName: 'fscene compose');
 
 /// [fscenePath]'s document with every prefab instance composed from its
-/// GLB, and the number of prefab GLBs loaded.
-Future<(SceneDocument, int)> _compose(String fscenePath) async {
+/// GLB (an empty document each without [prefabs]), and the number of
+/// prefab GLBs loaded.
+Future<(SceneDocument, int)> _compose(String fscenePath, bool prefabs) async {
   final doc = readFscene(utf8.decode(_read(fscenePath, 'scene')));
   final dir = dirOf(fscenePath);
-  var prefabs = 0;
+  var glbs = 0;
   final composed = await composeSceneAsync(
     doc,
     load: (ref) async {
-      prefabs++;
+      if (!prefabs) return SceneDocument();
+      glbs++;
       return glbDocument(joinPath(dir, ref.key));
     },
   );
   // A texture key that isn't on disk is served black by [FileAssetBundle]
   // (named there, on the main isolate).
-  return (composed, prefabs);
+  return (composed, glbs);
 }
 
 ({int nodes, int meshes, int skinned, int foreign}) _counts(Node root) {
