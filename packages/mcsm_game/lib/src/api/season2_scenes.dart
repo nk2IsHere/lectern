@@ -101,6 +101,7 @@ void bindSeason2Scenes(LuaContext ctx) {
       s.scenes.agentPrioritiesChanged();
     }
     s.scenes.add(name, code);
+    if (s.scenes.scene(name) case final sc?) s.s2ReadAheadFrom(sc.name);
     return 0;
   });
   b('SceneGetAgentPriority', (L) {

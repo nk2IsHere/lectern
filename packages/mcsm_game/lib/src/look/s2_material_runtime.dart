@@ -59,13 +59,23 @@ class S2MaterialRuntime {
   /// every mesh's head (BeaconTown: ~2,400 meshes, ~58 MB of JSON), which
   /// the exe reads on its loading thread while the shown scene plays
   /// (formats/s2/exe.md "Background loads").
-  Future<void> prefetchOnWorkers(Iterable<SliceAgent> entries, JobPool pool) {
+  Future<void> prefetchOnWorkers(
+    Iterable<SliceAgent> entries,
+    JobPool pool, {
+    JobPriority priority = JobPriority.preload,
+  }) {
     final jobs = <Future<void>>[];
-    final stems = <String>{
-      for (final e in entries)
-        for (final stem in _stems(e))
-          if (!_assets.hasHead(stem)) stem,
-    }.toList();
+    final stems = <String>[];
+    for (final stem in {for (final e in entries) ..._stems(e)}) {
+      if (_assets.hasHead(stem)) continue;
+      // A head a read-ahead has on the workers already is waited for, not
+      // read again.
+      if (_reading[stem] case final job?) {
+        jobs.add(job);
+      } else {
+        stems.add(stem);
+      }
+    }
     final root = runtime.slice.root;
     for (var at = 0; at < stems.length; at += 48) {
       final part = stems.sublist(at, math.min(at + 48, stems.length));
@@ -73,7 +83,7 @@ class S2MaterialRuntime {
       job = pool
           .run(
             _headsJob(root, part),
-            priority: JobPriority.preload,
+            priority: priority,
             label: 's2 mesh heads',
           )
           .then((heads) {
@@ -81,8 +91,16 @@ class S2MaterialRuntime {
               if (heads[i] case final h?) _assets.seedHead(part[i], h);
             }
           }, onError: (Object _) {})
-          .whenComplete(() => _loading.remove(job));
-      _loading.add(job);
+          .whenComplete(() {
+            _loading.remove(job);
+            for (final stem in part) {
+              _reading.remove(stem);
+            }
+          });
+      if (priority != JobPriority.background) _loading.add(job);
+      for (final stem in part) {
+        _reading[stem] = job;
+      }
       jobs.add(job);
     }
     return Future.wait(jobs);
@@ -114,6 +132,43 @@ class S2MaterialRuntime {
   }
 
   final _loading = <Future<void>>{};
+
+  /// The heads on the workers now, by mesh stem.
+  final _reading = <String, Future<void>>{};
+
+  /// The scenes [readAhead] began, by lower-case name.
+  final _readAhead = <String>{};
+
+  /// [scene]'s reads as [preloadScene] makes them, begun once the scene
+  /// whose dialogs load it is opened or added
+  /// (GameSessionReadAhead.s2ReadAheadFrom), long before its ScenePreload
+  /// asks one frame ahead of its add: the heads on one background worker,
+  /// then the materials between frames ([defer]).
+  /// Nothing waits on them; the scene's own preload later waits for the
+  /// heads still on the workers and reads only what is left. They fill
+  /// caches only, as the exe's loading thread reads a scene's resources
+  /// while the shown scene plays (formats/s2/exe.md "Background loads").
+  void readAhead(
+    String scene,
+    JobPool pool,
+    void Function(void Function() work) defer,
+  ) {
+    if (!_readAhead.add(scene.toLowerCase())) return;
+    final slice = runtime.slice;
+    final agents = [...slice.sceneAgents(scene)];
+    if (agents.isEmpty) return;
+    slice
+        .prefetchAgentJson(agents, priority: JobPriority.background)
+        .then(
+          (_) =>
+              prefetchOnWorkers(agents, pool, priority: JobPriority.background),
+        )
+        .then((_) {
+          for (final a in agents) {
+            defer(() => prefetch(a));
+          }
+        }, onError: (Object _) {});
+  }
 
   /// The head reads [prefetchOnWorkers] has running; null when none.
   Future<void>? get loading => _loading.isEmpty

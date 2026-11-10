@@ -247,3 +247,64 @@ extension _GameSessionWiring on GameSession {
     runtime.props.snapMarkBase();
   }
 }
+
+/// S2's reads of a scene ahead of its add.
+extension GameSessionReadAhead on GameSession {
+  /// Reads ahead what the scenes [scene]'s dialogs load at a node's end
+  /// ([s2ScenesLoadedFrom]) will read at their add, once [scene] is opened,
+  /// added or preloaded: Game_PreloadAndAddScene asks one frame before the
+  /// add, too late for its reads (S2MaterialRuntime.readAhead). Only fills
+  /// caches; the dialogs are read between frames, not in the tick that
+  /// adds [scene].
+  void s2ReadAheadFrom(String scene) {
+    final m = s2MaterialRuntime, p = preloader, pool = slice.jobs;
+    if (m == null || p == null || pool == null) return;
+    p.defer(() {
+      for (final next in s2ScenesLoadedFrom(slice, dialogs, scene)) {
+        m.readAhead(next, pool, p.defer);
+      }
+    });
+  }
+}
+
+/// The scenes [scene]'s dialogs (its `Dialog to Scene Map` entries in
+/// `logic_game_locations.prop`) load when one of their nodes ends: each
+/// node's `Game - Load Script On End` (Game.lua's OnStartNode preloads or
+/// adds its script's scene, Game_PreloadAndAddScene) through the `Script
+/// to Scene Map`. Read from the slice's files, so the game's own property
+/// sets stay as they are.
+List<String> s2ScenesLoadedFrom(
+  SliceIndex slice,
+  DialogLibrary dialogs,
+  String scene,
+) {
+  final locations = slice.prop('logic_game_locations.prop');
+  List<List> entries(String key) =>
+      switch (locations?[hex64(symbolOfLua(key))]) {
+        {r'$map': final List m} => [...m.whereType<List>()],
+        _ => const [],
+      };
+  final scenes = {
+    for (final e in entries('Script to Scene Map'))
+      if (e.length == 2) e[0]: e[1],
+  };
+  final out = <String>{};
+  final name = scene.toLowerCase();
+  for (final e in entries('Dialog to Scene Map')) {
+    if (e.length != 2 || e[0] is! String || '${e[1]}'.toLowerCase() != name) {
+      continue;
+    }
+    for (final n in dialogs.byName(e[0] as String)?.nodes ?? const []) {
+      final script = n.props.user?[_loadScriptKey]?.value;
+      if (script is! String || script.isEmpty) continue;
+      final stem = script.replaceFirst(
+        RegExp(r'\.lua$', caseSensitive: false),
+        '',
+      );
+      if (scenes[stem] case final String next) out.add(next);
+    }
+  }
+  return [...out];
+}
+
+final _loadScriptKey = symbolOfLua('Game - Load Script On End');

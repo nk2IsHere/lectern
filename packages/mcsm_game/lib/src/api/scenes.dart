@@ -58,6 +58,7 @@ void bindSceneApi(LuaContext ctx) {
     if (s.slice.jobs case final pool? when p != null) {
       s.s2MaterialRuntime?.preloadScene(scene.name, pool, p.defer);
     }
+    s.s2ReadAheadFrom(scene.name);
     final entry = s.slice.agent(scene.name, scene: scene.name);
     if (p == null || entry == null) return 0;
     final dlg = s.slice.agentValueOf(entry, 'Scene - Dialog');
@@ -85,11 +86,13 @@ void bindSceneApi(LuaContext ctx) {
     final pre = ctx.vm.globals.get('EngineOnScenePreOpen');
     if (pre is LuaFunction) ctx.sm.pcallMain(pre, [name]);
     s.scenes.open(name, code);
+    if (s.scenes.scene(name) case final sc?) s.s2ReadAheadFrom(sc.name);
     return 0;
   });
   b('SceneAdd', (L) {
     final (name, code) = queued(L, open: false);
     s.scenes.add(name, code);
+    if (s.scenes.scene(name) case final sc?) s.s2ReadAheadFrom(sc.name);
     return 0;
   });
   b('SceneRemove', (L) {
