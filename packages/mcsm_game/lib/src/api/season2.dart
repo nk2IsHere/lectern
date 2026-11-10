@@ -24,14 +24,17 @@ void bindSeason2Api(LuaContext ctx) {
 
   // `Agent::Find(name, scene)`: the agent of that name in that scene, as
   // AgentFind is for the open scenes (formats/s2/bindings.md, "On the
-  // treasure room's path").
+  // treasure room's path"). The name becomes a Symbol, so case does not
+  // count: ui_panicMeter's scene agent is ui_panicmeter, which the sea
+  // temple's light composer finds by its scene's name.
   GameAgent? inScene(LuaThread L) {
     final crc = ctx.objects.symbols.luaToSymbol(L.arg(1));
     final sc = ctx.toScene(L.arg(2));
     if (crc == 0 || sc == null) return null;
     final name = L.arg(1);
+    final lower = name is String ? name.toLowerCase() : null;
     for (final a in sc.agents) {
-      if (name is String ? a.name == name : symbolOfLua(a.name) == crc) {
+      if (lower != null ? a.nameLower == lower : symbolOfLua(a.name) == crc) {
         return a;
       }
     }

@@ -15,7 +15,7 @@ The port's S2-only bindings are `packages/mcsm_game/lib/src/api/season2.dart`, `
 
 ## On the treasure room's path [EXE2] [ORACLE2 ep201 Treasure Room Intro]
 
-- `AgentFindInScene(name, scene)` is AgentFind restricted to one scene: the name through the engine's Symbol conversion, the scene through its scene argument, `Agent::Find(name, scene)`, the agent or nil (1,402 calls). [EXE2 0x14049a020]
+- `AgentFindInScene(name, scene)` is AgentFind restricted to one scene: the name through the engine's Symbol conversion (so case does not count: the sea temple's light composer finds `ui_panicMeter`'s scene agent, `ui_panicmeter`, by its scene's name), the scene through its scene argument, `Agent::Find(name, scene)`, the agent or nil (1,402 calls). [EXE2 0x14049a020]
 - `AgentExistsInScene(name, scene)` is the same lookup returning a boolean (572 calls). [EXE2 0x14049a210]
 - `SceneGetAgentSceneProps(scene, name)` returns that agent's property set in the scene (Game.lua passes the scene's name twice, for the scene agent). [EXE2 0x1404d5c40]
 - `SceneAddWithOptions(name, options, fn, arg)` is SceneAdd's helper with an options table read for `agentPriority` (number), `callCallbacks` and `async` (booleans); SceneAdd passes no table. [EXE2 0x1404d4190, 0x1404d4140, 0x1404d8230]
