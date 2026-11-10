@@ -34,8 +34,11 @@ const s2TagState = 6, s2TagMesh = 7, s2TagInline = 8, s2TagScreen = 9;
 const s2TagFile = 10, s2TagTarget = 11, s2TagBufferTex = 12;
 const s2TagConstant = 13, s2TagBufferTexRef = 14, s2TagBufferRef = 15;
 const s2TagInlineBuffer = 16, s2TagImage = 17, s2TagTargetSpec = 18;
-const s2TagAttachment = 20, s2TagRegisters = 21;
+const s2TagRole = 19, s2TagAttachment = 20, s2TagRegisters = 21;
 const s2TagRender = 22, s2TagDispatch = 23;
+
+/// A draw by value, and a draw by value that both sides keep by id.
+const s2TagDraw = 24, s2TagDrawKept = 25;
 
 /// How many messages an object may go unused before both sides drop it.
 const s2PlanKeep = 30;
@@ -58,10 +61,12 @@ final class S2PlanIds {
 /// objects the frame runner keys its GPU objects and lookups on (byte
 /// blocks, samplers, file and constant textures, inline register maps) are
 /// sent once and then named by id, so the reader's plan shares them as the
-/// builder's does: a static block keeps its buffer, a block several draws
-/// bind is uploaded once a frame, a file texture keeps its lookup. A byte
-/// block named again is compared with the copy sent; one changed in place
-/// is sent again under a new id. Everything else goes by value: the builder
+/// builder's does. A byte block named again is compared with the copy
+/// sent; one changed in place is sent again under a new id. A frame role
+/// (S2FrameRole) is sent by name once, its bytes with each plan. A draw
+/// sent in two messages in a row (the builder keeps a still batch's draw
+/// from frame to frame) is kept on both sides and named by id after, so
+/// its resources cross once. Everything else goes by value: the builder
 /// makes most of it anew each frame.
 class S2PlanWriter {
   final _ids = HashMap<Object, int>.identity();
@@ -90,6 +95,11 @@ class S2PlanWriter {
   var _bytes = <Uint8List>[];
   var _dropped = <int>[];
 
+  /// The draws sent by value in the last message and in this one: one
+  /// seen in both is kept.
+  var _lastDraws = HashSet<S2DrawPlan>.identity();
+  var _nowDraws = HashSet<S2DrawPlan>.identity();
+
   /// [plan] (null: no camera showed) and [draws] as one message.
   S2PlanMessage write(S2FramePlan? plan, [List<S2DrawPlan> draws = const []]) {
     _message++;
@@ -97,6 +107,9 @@ class S2PlanWriter {
     _strings = [];
     _bytes = [];
     _dropped = [];
+    final last = _lastDraws;
+    _lastDraws = _nowDraws;
+    _nowDraws = last..clear();
     if (_message % s2PlanKeep == 0) _sweep();
     final restart = _stringIds.length >= s2PlanMaxStrings;
     if (restart) _stringIds.clear();
@@ -227,6 +240,13 @@ class S2PlanWriter {
       _int(s2TagNull);
       return;
     }
+    if (S2FrameRole.of(b) case final role?) {
+      if (_known(b)) return;
+      _int(s2TagRole);
+      _string(role.name);
+      _keep(b);
+      return;
+    }
     final id = _ids[b];
     if (id != null) {
       if (_checked[id] == _message || _same(_sent[id]!, b)) {
@@ -260,6 +280,11 @@ class S2PlanWriter {
       // its bytes go through the block check.
       _block(value.initial);
       _int(value.size);
+    }
+    _int(p.frameBlocks.length);
+    for (final MapEntry(:key, :value) in p.frameBlocks.entries) {
+      _block(key);
+      _block(value);
     }
     _int(p.passes.length);
     for (final pass in p.passes) {
@@ -312,6 +337,10 @@ class S2PlanWriter {
   }
 
   void _draw(S2DrawPlan d) {
+    if (_known(d)) return;
+    final again = _lastDraws.contains(d);
+    _nowDraws.add(d);
+    _int(again ? s2TagDrawKept : s2TagDraw);
     _string(d.vertex);
     _stringOrNull(d.pixel);
     _geometry(d.geometry);
@@ -321,6 +350,7 @@ class S2PlanWriter {
     _resources(d.pixelResources);
     _string(d.label);
     _int(d.stencilRef);
+    if (again) _keep(d);
   }
 
   void _resources(S2Resources r) {

@@ -26,8 +26,9 @@ Map<String, Object?> planToJson(
 ) {
   Map<String, Object?> res(S2Resources r) => {
     'blocks': {
+      // A frame role's bytes for this frame (S2FrameRole).
       for (final MapEntry(:key, :value) in r.blocks.entries)
-        key: putBlob(value),
+        key: putBlob(p.block(value)),
     },
     'textures': {
       for (final MapEntry(:key, :value) in r.textures.entries)

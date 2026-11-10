@@ -39,6 +39,9 @@ S2SamplerState s2TextureSampler(int state, {int anisotropy = 16}) {
 /// groups hand over. [ORACLE2 ep201 Treasure Room Intro]
 /// Kept for the frame while the textures the shadow groups hand over stay
 /// the same (they set them as the frame is built).
+/// One map per set of handed-over textures for every frame (the shadow
+/// groups hand over the same objects from frame to frame), so the mesh
+/// passes' kept draws find the same map.
 Map<String, (S2TextureRef, S2SamplerState?)> s2MeshEngineTextures(S2Frame f) {
   final had = _engine[f];
   if (had != null &&
@@ -47,10 +50,25 @@ Map<String, (S2TextureRef, S2SamplerState?)> s2MeshEngineTextures(S2Frame f) {
       identical(had.$3, f.shadowCascades)) {
     return had.$4;
   }
-  final m = _engineTextures(f);
+  final m =
+      (_engineMaps[f.memory] ??= {})[(
+        f.cinShadow,
+        f.lightDepthParameters,
+        f.shadowCascades,
+      )] ??= _engineTextures(
+        f,
+      );
   _engine[f] = (f.cinShadow, f.lightDepthParameters, f.shadowCascades, m);
   return m;
 }
+
+final _engineMaps =
+    Expando<
+      Map<
+        (S2TextureRef?, S2TextureRef?, S2TextureRef?),
+        Map<String, (S2TextureRef, S2SamplerState?)>
+      >
+    >('s2 engine textures by input');
 
 final _engine =
     Expando<

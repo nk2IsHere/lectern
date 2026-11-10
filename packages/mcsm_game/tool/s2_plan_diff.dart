@@ -187,7 +187,12 @@ class S2PlanDiff {
       }
       out.add(x);
     }
-    return S2FramePlan(p.targets, out, buffers: p.buffers);
+    return S2FramePlan(
+      p.targets,
+      out,
+      buffers: p.buffers,
+      frameBlocks: p.frameBlocks,
+    );
   }
 
   void _pass(S2FramePlan ours, S2FramePlan exe, S2PassPlan a, S2PassPlan b) {
@@ -408,7 +413,15 @@ class S2PlanDiff {
     S2Resources b,
   ) {
     for (final name in {...a.blocks.keys, ...b.blocks.keys}) {
-      final x = a.blocks[name], y = b.blocks[name];
+      // A frame role's bytes for this frame (S2FrameRole).
+      final x = switch (a.blocks[name]) {
+        final v? => ours.block(v),
+        null => null,
+      };
+      final y = switch (b.blocks[name]) {
+        final v? => exe.block(v),
+        null => null,
+      };
       if (x == null || y == null) {
         _check('$at block $name', x != null, y != null);
         continue;

@@ -56,6 +56,7 @@ void s2AddGBuffer(S2Frame f) {
       f,
       d,
       passType: 5,
+      keep: 'gbuffer',
       stencil: s2GBufferStencil,
       stencilRef:
           s2DrawLightBits(f, d.group, rig: d.cinRig) &
@@ -86,7 +87,7 @@ void s2AddMainPass(S2Frame f) {
   String program(S2MeshDraw d) =>
       s2DrawProgram(f, d, passType: 0)?.program?.passes.first.pixel ?? '';
   for (final d in [...s2SortMain(f, _opaque(f), program), ...translucent]) {
-    final draw = s2MeshDrawPlan(f, d, passType: 0);
+    final draw = s2MeshDrawPlan(f, d, passType: 0, keep: 'main');
     if (draw != null) pass.draws.add(draw);
   }
   // Next frame's sPrevWorldMatrix: this frame's world of every drawn agent,

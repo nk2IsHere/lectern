@@ -85,6 +85,9 @@ class S2FrameRunner {
   /// This frame's constant blocks already in the uniform ring, by block
   /// identity and size.
   final _uniformViews = HashMap<Uint8List, Map<int, gpu.BufferView>>.identity();
+
+  /// The frame being recorded's role blocks (S2FramePlan.frameBlocks).
+  Map<Uint8List, Uint8List> _frameBlocks = const {};
   gpu.DeviceBuffer? _srgbStaging;
   S2UniformRing? _host;
 
@@ -265,6 +268,7 @@ class S2FrameRunner {
     final host = _host ??= S2UniformRing();
     host.reset();
     _uniformViews.clear();
+    _frameBlocks = plan.frameBlocks;
     _ringUsed.clear();
     final cb = gpu.gpuContext.createCommandBuffer();
     _passLog = _passLogPath == null ? null : [];

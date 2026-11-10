@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:typed_data';
 
 import 'frame_plan.dart';
@@ -72,6 +73,7 @@ class S2PlanReader {
     final o = define(tag);
     return switch (tag) {
       s2TagBytes ||
+      s2TagRole ||
       s2TagSampler ||
       s2TagFile ||
       s2TagConstant ||
@@ -81,6 +83,7 @@ class S2PlanReader {
   }
 
   Uint8List? _block() => _value((tag) {
+    if (tag == s2TagRole) return S2FrameRole(_string()).block;
     _expect(tag, s2TagBytes);
     return _m.bytes[_int()];
   });
@@ -102,6 +105,11 @@ class S2PlanReader {
       final name = _string();
       final initial = _block();
       buffers[name] = S2BufferSpec(_int(), initial: initial);
+    }
+    final frameBlocks = HashMap<Uint8List, Uint8List>.identity();
+    for (var n = _int(); n > 0; n--) {
+      final role = _block()!;
+      frameBlocks[role] = _block()!;
     }
     final passes = <S2PassPlan>[];
     for (var n = _int(); n > 0; n--) {
@@ -128,7 +136,12 @@ class S2PlanReader {
         );
       }
     }
-    return S2FramePlan(targets, passes, buffers: buffers);
+    return S2FramePlan(
+      targets,
+      passes,
+      buffers: buffers,
+      frameBlocks: frameBlocks,
+    );
   }
 
   S2TargetSpec _targetSpec() => _value((tag) {
@@ -167,13 +180,16 @@ class S2PlanReader {
   });
 
   S2DrawPlan _draw() {
+    final tag = _int();
+    if (tag == s2TagRef) return _objects[_int()]! as S2DrawPlan;
+    if (tag != s2TagDrawKept) _expect(tag, s2TagDraw);
     final vertex = _string();
     final pixel = _stringOrNull();
     final geometry = _geometry();
     final state = _state();
     final viewport = _doubleList()!;
     final vr = _resources(), pr = _resources();
-    return S2DrawPlan(
+    final draw = S2DrawPlan(
       vertex: vertex,
       pixel: pixel,
       geometry: geometry,
@@ -184,6 +200,7 @@ class S2PlanReader {
       label: _string(),
       stencilRef: _int(),
     );
+    return tag == s2TagDrawKept ? _keep(draw) : draw;
   }
 
   S2Resources _resources() {

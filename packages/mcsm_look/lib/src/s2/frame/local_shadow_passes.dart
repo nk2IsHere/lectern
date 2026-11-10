@@ -130,8 +130,13 @@ void _lightPasses(
     depth: S2Attachment(map, clearDepth: 1, clearStencil: 0),
   );
   final members = f.index.members[0]!;
-  for (final v in views) {
+  for (final (i, v) in views.indexed) {
     final camera = buildS2BufferCamera(members, v.camera(side, side)).$1;
+    // The view's camera by role, so its casters' draws can be kept.
+    final slot = 'localShadow ${l.name} $i';
+    final blocks = {
+      'BufferCamera': c.role(S2FrameRole('BufferCamera $slot'), camera.bytes),
+    };
     for (final d in casters) {
       if (!v.reaches(d.sphere)) continue;
       final draw = s2MeshDrawPlan(
@@ -139,8 +144,9 @@ void _lightPasses(
         d,
         passType: 2,
         passBits: s2LocalShadowClipPlanes,
-        blocks: {'BufferCamera': camera.bytes},
+        blocks: blocks,
         viewport: [...v.viewport, 0, 1],
+        keep: slot,
       );
       if (draw != null) pass.draws.add(draw);
     }

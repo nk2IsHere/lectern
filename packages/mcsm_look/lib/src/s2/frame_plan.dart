@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:typed_data';
 
 /// What S2's frame draws, pass by pass, as plain data: built on the CPU from
@@ -7,8 +8,13 @@ import 'dart:typed_data';
 /// CPU side be compared with the exe's own buffers without a GPU
 /// (formats/s2/frame.md).
 class S2FramePlan {
-  S2FramePlan(this.targets, this.passes, {Map<String, S2BufferSpec>? buffers})
-    : buffers = buffers ?? {};
+  S2FramePlan(
+    this.targets,
+    this.passes, {
+    Map<String, S2BufferSpec>? buffers,
+    Map<Uint8List, Uint8List>? frameBlocks,
+  }) : buffers = buffers ?? {},
+       frameBlocks = frameBlocks ?? HashMap.identity();
 
   /// Every render target the frame uses, by name.
   final Map<String, S2TargetSpec> targets;
@@ -17,7 +23,37 @@ class S2FramePlan {
   /// GPU buffers the frame's passes write and read (the cascade and culling
   /// computes' outputs, indirect arguments, skinned vertices), by name.
   final Map<String, S2BufferSpec> buffers;
+
+  /// The bytes of each frame role the draws bind this frame, by the role's
+  /// block ([S2FrameRole.block]).
+  final Map<Uint8List, Uint8List> frameBlocks;
+
+  /// Constant block [b] of a draw as this frame binds it: a role's bytes
+  /// for the frame, any other block as it is.
+  Uint8List block(Uint8List b) => b.isEmpty ? frameBlocks[b] ?? b : b;
 }
+
+/// A constant block a draw names by its role in the frame (the camera's,
+/// the scene's, a light group's) rather than by its bytes, which change
+/// from frame to frame: a draw that binds only roles and blocks kept from
+/// frame to frame stays the same object while its agent holds still, and
+/// the plan codec sends it once. In a draw's resources a role stands as
+/// [block], an empty block of its own; the plan gives its bytes for the
+/// frame ([S2FramePlan.frameBlocks]). One role per name in an isolate.
+final class S2FrameRole {
+  factory S2FrameRole(String name) => _roles[name] ??= S2FrameRole._(name);
+  S2FrameRole._(this.name) {
+    _roleBlocks[block] = this;
+  }
+  final String name;
+  final Uint8List block = Uint8List(0);
+
+  /// The role [b] stands for, or null when it is a block of bytes.
+  static S2FrameRole? of(Uint8List b) => b.isEmpty ? _roleBlocks[b] : null;
+}
+
+final _roles = <String, S2FrameRole>{};
+final _roleBlocks = HashMap<Uint8List, S2FrameRole>.identity();
 
 /// A GPU buffer of [size] bytes, filled with [initial] at the start of the
 /// frame when given (the exe uploads it from the CPU), else left as the

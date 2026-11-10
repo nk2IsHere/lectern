@@ -69,7 +69,7 @@ void _cascadeSet(
   c
     ..buffer(_cascades, (count * 13 + 1) * 16)
     ..buffer(_blurArgs, count * 24 * 4);
-  final cascadesTex = S2BufferTextureRef(
+  const cascadesTex = S2BufferTextureRef(
     S2BufferRef(_cascades, format: 'R32G32B32A32_FLOAT'),
   );
   f.shadowCascades = cascadesTex;
@@ -221,22 +221,37 @@ void _casterPass(
         d,
         passType: 2,
         passBits: s2MeshShadowCascade,
-        textures: {
-          'sBufferShadowCascades': (cascadesTex, null),
-          'sBufferStartInstance': (
-            S2BufferTextureRef(
-              S2BufferRef('casterStart$k', format: 'R32_UINT'),
-            ),
-            null,
-          ),
-        },
+        textures: _casterTextures(k, cascadesTex),
         viewport: [0, 0, (_cascadeSide * count).toDouble(), 1024, 0, 1],
         indirect: S2BufferRef('casterArgs$k', offset: b * 20, size: 20),
+        keep: 'cascades',
       );
       if (draw != null) pass.draws.add(draw);
     }
   }
 }
+
+/// Caster set [k]'s textures: the cascades and its start instances, one
+/// map per set for every frame, so its draws can be kept.
+Map<String, (S2TextureRef, S2SamplerState?)> _casterTextures(
+  int k,
+  S2TextureRef cascadesTex,
+) {
+  while (_casterMaps.length <= k) {
+    _casterMaps.add({
+      'sBufferShadowCascades': (cascadesTex, null),
+      'sBufferStartInstance': (
+        S2BufferTextureRef(
+          S2BufferRef('casterStart${_casterMaps.length}', format: 'R32_UINT'),
+        ),
+        null,
+      ),
+    });
+  }
+  return _casterMaps[k];
+}
+
+final _casterMaps = <Map<String, (S2TextureRef, S2SamplerState?)>>[];
 
 /// Per cascade, the four moment blurs' horizontal and vertical passes, each
 /// dispatched from the arguments the fit wrote (zero groups but for the

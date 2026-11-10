@@ -230,4 +230,43 @@ void main() {
       expect(_json(r.read(w.write(plan)).$1), _json(plan));
     }
   });
+
+  // A draw the builder keeps from frame to frame binds the frame's camera by
+  // role; the plan gives the role's bytes each frame, and the draw crosses
+  // by value twice, then by id, reading back as the same object.
+  test('a kept draw crosses once and binds its roles anew', () {
+    final role = S2FrameRole('BufferCamera test');
+    final kept = S2DrawPlan(
+      vertex: 'vs',
+      pixel: 'ps',
+      geometry: const S2ScreenGeometry(3),
+      state: const S2DrawState(),
+      viewport: const [0, 0, 1, 1, 0, 1],
+      vertexResources: S2Resources(blocks: {'BufferCamera': role.block}),
+      pixelResources: S2Resources(),
+      label: 'kept',
+    );
+    final w = S2PlanWriter(), r = S2PlanReader();
+    final backs = <S2DrawPlan>[];
+    for (var f = 0; f < 5; f++) {
+      final camera = Uint8List.fromList([f, 1, 2, 3]);
+      final plan = S2FramePlan(
+        const {},
+        [
+          S2RenderPassPlan('main', const [], null, [kept]),
+        ],
+        frameBlocks: {role.block: camera},
+      );
+      final m = w.write(plan);
+      final (back, _) = r.read(m);
+      expect(_json(back), _json(plan));
+      final draw = (back!.passes.single as S2RenderPassPlan).draws.single;
+      expect(back.block(draw.vertexResources.blocks['BufferCamera']!), camera);
+      backs.add(draw);
+      if (f >= 2) expect(m.ints.length, lessThan(40), reason: 'sent by id');
+    }
+    expect(backs[1], isNot(same(backs[0])));
+    expect(backs[2], same(backs[1]));
+    expect(backs[4], same(backs[1]));
+  });
 }

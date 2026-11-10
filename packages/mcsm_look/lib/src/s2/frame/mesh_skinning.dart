@@ -56,6 +56,10 @@ Map<int, (S2BufferRef, int, String)> s2SkinnedStreams(
   };
 }
 
+/// Registers [d]'s mesh for this frame's skinning, as [s2SkinnedStreams]
+/// does (a kept draw's, which reads its streams no more).
+void s2RegisterSkinning(S2Frame f, S2MeshDraw d) => _register(f, d);
+
 _Skinned _register(S2Frame f, S2MeshDraw d) {
   final key = '${d.agent.name}/${d.stem}';
   return (_skinned[f] ??= {})[key] ??= () {

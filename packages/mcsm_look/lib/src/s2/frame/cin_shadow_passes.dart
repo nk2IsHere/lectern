@@ -233,6 +233,10 @@ void _rigPasses(
     gameHeight: c.height,
   );
   final camBytes = buildS2BufferCamera(members, camera()).$1.bytes;
+  // The rig camera by role, so its members' draws can be kept.
+  final blocks = {
+    'BufferCamera': c.role(S2FrameRole('BufferCamera cinShadow $k'), camBytes),
+  };
   final map = c.target(
     'localShadowMap',
     const S2TargetSpec(_side, _side, 'D16', samples: 2),
@@ -248,12 +252,10 @@ void _rigPasses(
       f,
       d,
       passType: 1,
-      blocks: {'BufferCamera': camBytes},
-      state: S2DrawState(
-        cull: d.doubleSided ? 'none' : 'back',
-        depthFunc: 'lessEqual',
-      ),
+      blocks: blocks,
+      state: d.doubleSided ? _twoSided : _oneSided,
       viewport: const [0, 0, 504.0, 504.0, 0, 1],
+      keep: 'cinShadow $k',
     );
     if (draw != null) pass.draws.add(draw);
   }
@@ -311,12 +313,24 @@ void _rigPasses(
     storage: {'u0': S2ImageRef(out)},
   );
   final w2s = _worldToShadow(s2MatrixMultiply(v.view, v.projection));
-  f.cinShadow ??= S2TargetTexture(out);
+  // One texture object per rig slot for every frame: the draws that read
+  // it can be kept.
+  while (_rigTextures.length <= k) {
+    _rigTextures.add(S2TargetTexture('cinShadow${_rigTextures.length}'));
+  }
+  final texture = _rigTextures[k];
+  f.cinShadow ??= texture;
   for (final dr in draws) {
     f.cinWorldToShadow[dr.agent.name] = w2s;
-    f.cinShadows[dr.agent.name] = S2TargetTexture(out);
+    f.cinShadows[dr.agent.name] = texture;
   }
 }
+
+final _rigTextures = <S2TargetTexture>[];
+
+/// A rig member's draw state, by `Material - Double Sided`.
+const _twoSided = S2DrawState(cull: 'none', depthFunc: 'lessEqual');
+const _oneSided = S2DrawState(depthFunc: 'lessEqual');
 
 /// BufferLightCin's world-to-shadow rows from the rig camera's
 /// view-projection (row vectors): x and y to texture space (half, y

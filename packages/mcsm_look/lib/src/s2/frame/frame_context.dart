@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:typed_data';
 
 import '../frame_plan.dart';
@@ -50,11 +51,21 @@ class S2FrameContext {
   final buffers = <String, S2BufferSpec>{};
   final passes = <S2PassPlan>[];
 
+  /// The frame roles' bytes ([S2FramePlan.frameBlocks]).
+  final frameBlocks = HashMap<Uint8List, Uint8List>.identity();
+
   /// What the frame could not build as the exe does (a program the slice
   /// lacks), for the checks and the player's log.
   final warnings = <String>[];
 
-  S2FramePlan get plan => S2FramePlan(targets, passes, buffers: buffers);
+  S2FramePlan get plan =>
+      S2FramePlan(targets, passes, buffers: buffers, frameBlocks: frameBlocks);
+
+  /// [role]'s block, with [bytes] as its bytes this frame.
+  Uint8List role(S2FrameRole role, Uint8List bytes) {
+    frameBlocks[role.block] = bytes;
+    return role.block;
+  }
 
   /// Declares target [name] (or checks its earlier declaration matches).
   String target(String name, S2TargetSpec spec) {

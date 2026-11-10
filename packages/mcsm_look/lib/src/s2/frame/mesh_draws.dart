@@ -21,6 +21,9 @@ import 'mesh_resources.dart';
 import 'mesh_skinning.dart';
 import 'slice_assets.dart';
 
+part 'mesh_draw_kept.dart';
+part 'mesh_draw_views.dart';
+
 /// The empty symbol, which names concatenate onto.
 const _zero16 = '0000000000000000';
 
@@ -55,6 +58,7 @@ class S2MeshDraw {
     this.lightmapTexture,
     this.sphere,
     this.meshBox,
+    this._batches,
   );
   final S2SceneAgent agent;
 
@@ -80,6 +84,9 @@ class S2MeshDraw {
 
   /// The mesh's bounding box in its own space (min, max).
   final List<double> meshBox;
+
+  /// The agent's batches of this mesh and kind, which keep its draws.
+  final _MeshBatches _batches;
 
   S2MeshBatch get batch => mesh.batches[batchIndex];
   S2MaterialSlot get slot => material.slots[0]!;
@@ -225,6 +232,10 @@ class _MeshBatches {
   final List<double> box;
   final S2LightmapEntry? lightmap;
   final List<_Batch> batches;
+
+  /// The draws kept from frame to frame, by pass slot and batch index
+  /// (s2MeshDrawPlan's `keep`).
+  final kept = <String, List<_Kept?>>{};
 }
 
 typedef _Batch = ({
@@ -349,6 +360,7 @@ List<S2MeshDraw> _collect(S2Frame f, bool shadow) {
               lm == null ? null : _atlas(f, lm.page),
               _worldSphere(mb.spheres[b.index], a.world),
               mb.box,
+              mb,
             )
             ..cinRig = rig
             .._agent = keys,
@@ -437,70 +449,16 @@ String _stem(String file) {
   return dot < 0 ? file : file.substring(0, dot);
 }
 
-/// [s] through the agent's world matrix (Matrix4 storage, the exe's
-/// row-vector layout), its radius by the largest axis scale.
-S2Sphere _worldSphere(S2Sphere s, Float32List w) {
-  double axis(int r) => math.sqrt(
-    w[r * 4] * w[r * 4] +
-        w[r * 4 + 1] * w[r * 4 + 1] +
-        w[r * 4 + 2] * w[r * 4 + 2],
-  );
-  final scale = math.max(axis(0), math.max(axis(1), axis(2)));
-  return (
-    x: s.x * w[0] + s.y * w[4] + s.z * w[8] + w[12],
-    y: s.x * w[1] + s.y * w[5] + s.z * w[9] + w[13],
-    z: s.x * w[2] + s.y * w[6] + s.z * w[10] + w[14],
-    r: s.r * scale,
-  );
-}
-
-/// Whether [d] reaches inside a view's six [planes] (s2FrustumPlanes): its
-/// mesh's box, through the agent's world matrix, has a corner inside each
-/// plane, and its batch's sphere reaches inside them all. The box test
-/// drops whole agents the batch spheres keep (the treasure room's lamps,
-/// skull, far wall, flowers and the clouds overhead).
-/// [ORACLE2 ep201 Treasure Room Intro] [INF]
-bool s2MeshDrawInView(S2MeshDraw d, List<double> planes) =>
-    s2BoxInView(d.meshBox, d.agent.world, planes) &&
-    s2SphereInFrustum(planes, [d.sphere.x, d.sphere.y, d.sphere.z], d.sphere.r);
-
-/// Whether a box (min, max in its own space) under world matrix [w]
-/// (Matrix4 storage) has, for every one of the six [planes], a corner on
-/// the plane's inner side.
-bool s2BoxInView(List<double> box, Float32List w, List<double> planes) {
-  final c = _corners;
-  for (var k = 0; k < 8; k++) {
-    final x = box[k & 1 != 0 ? 3 : 0];
-    final y = box[k & 2 != 0 ? 4 : 1];
-    final z = box[k & 4 != 0 ? 5 : 2];
-    c[k * 3] = x * w[0] + y * w[4] + z * w[8] + w[12];
-    c[k * 3 + 1] = x * w[1] + y * w[5] + z * w[9] + w[13];
-    c[k * 3 + 2] = x * w[2] + y * w[6] + z * w[10] + w[14];
-  }
-  for (var p = 0; p < 24; p += 4) {
-    var inside = false;
-    for (var k = 0; k < 24 && !inside; k += 3) {
-      inside =
-          c[k] * planes[p] +
-              c[k + 1] * planes[p + 1] +
-              c[k + 2] * planes[p + 2] +
-              planes[p + 3] >=
-          0;
-    }
-    if (!inside) return false;
-  }
-  return true;
-}
-
-/// [s2BoxInView]'s corners, reused: it runs for every draw in every view.
-final _corners = Float64List(24);
-
 /// What a frame computes once per agent, mesh or light group and shares
 /// among its draws.
 class _FrameCaches {
   final objects = <String, Uint8List>{};
   final cin = <String, Uint8List>{};
   final lights = <int, Map<int, Map<String, Uint8List>>>{};
+
+  /// The same blocks by role, for the kept draws (mesh_draw_kept.dart).
+  final cinRoles = <String, Uint8List>{};
+  final lightRoles = <int, Map<int, Map<String, Uint8List>>>{};
 }
 
 final _caches = Expando<_FrameCaches>('s2 mesh draw caches');
@@ -683,6 +641,10 @@ Map<String, Uint8List> s2DrawLightBlocks(S2Frame f, int group, int variant) =>
 /// lightmap) and [blocks] and [textures], which override, with [stencil]
 /// and [stencilRef] its stencil test; null with a warning when the slice
 /// has no program for it.
+/// With a pass slot [keep] (the pass's name for its draws of a batch), the
+/// draw binds the frame's own blocks by role (S2FrameRole) and is kept: a
+/// later frame's draw of the batch in the same slot from the same inputs
+/// is the same object (mesh_draw_kept.dart).
 S2DrawPlan? s2MeshDrawPlan(
   S2Frame f,
   S2MeshDraw d, {
@@ -697,25 +659,66 @@ S2DrawPlan? s2MeshDrawPlan(
   int instances = 1,
   S2BufferRef? indirect,
   Map<int, (S2BufferRef, int, String)> streams = const {},
+  String? keep,
 }) {
   final choice = s2DrawProgram(f, d, passType: passType, passBits: passBits);
   final pass = choice?.program?.passes.first;
-  final label = d.label;
   if (pass == null || pass.vertex == null) {
     f.context.warnings.add(
-      '$label: no program for pass $passType (${choice?.key})',
+      '${d.label}: no program for pass $passType (${choice?.key})',
     );
     return null;
   }
+  final engine = s2MeshEngineTextures(f);
+  final cin = f.cinShadows[d.agent.name];
+  _DrawInputs? inputs;
+  List<_Kept?>? kept;
+  if (keep != null) {
+    inputs = _DrawInputs(
+      f,
+      d,
+      choice!,
+      passType,
+      blocks,
+      textures,
+      state,
+      stencil,
+      stencilRef,
+      viewport,
+      instances,
+      indirect,
+      streams,
+      engine,
+      cin,
+    );
+    kept = d._batches.kept[keep] ??= List.filled(d.mesh.batches.length, null);
+    if (kept[d.batchIndex] case final had? when had.holds(inputs, f, d)) {
+      return had.again(f, d);
+    }
+  }
+  final label = d.label;
+  final warnings = f.context.warnings.length;
   final effect = s2PassEffect(passType)!;
   final glows = d.slot.glows;
   final lightVariant = d.lightmap != null ? 1 : 2;
+  // The frame's own blocks the draw binds by role, as _Kept.again binds
+  // them again.
+  var roles = 0;
+  Uint8List? object;
   Uint8List? block(String name) =>
       blocks[name] ??
       switch (name) {
+        'BufferCamera' when keep != null => () {
+          roles |= _cameraRole;
+          return f.cameraRole();
+        }(),
         'BufferCamera' => f.camera,
+        'BufferScene' when keep != null => () {
+          roles |= _sceneRole;
+          return f.sceneRole();
+        }(),
         'BufferScene' => f.scene,
-        'BufferObject' => s2DrawObjectBlock(f, d),
+        'BufferObject' => object = s2DrawObjectBlock(f, d),
         'BufferInstance' => s2DrawInstanceBlock(f, d),
         // Per batch and place, kept: one object for every pass and frame.
         'BufferMeshBatch' =>
@@ -726,15 +729,18 @@ S2DrawPlan? s2MeshDrawPlan(
           ),
         'BufferMaterialBase' => s2DrawMaterial(f, d).baseBytes,
         'BufferMaterialMain' => s2DrawMaterial(f, d).mainBytes,
-        'BufferLightCin' when d.cinRig != null =>
-          _cachesOf(f).cin[d.agent.name] ??= s2LightCinBuffer(
-            f.index.members[7]!,
-            d.cinRig!,
-            worldToShadow: f.cinWorldToShadow[d.agent.name] ?? const [],
-          ),
+        'BufferLightCin' when d.cinRig != null && keep != null => () {
+          roles |= _cinRole;
+          return _cinRoleOf(f, d);
+        }(),
+        'BufferLightCin' when d.cinRig != null => _cinBlock(f, d),
         'BufferLightEnv' ||
         'BufferLightAmbient' ||
         'BufferLightEnvData_High' => switch (d.group) {
+          final g? when keep != null => () {
+            roles |= _lightRole;
+            return s2DrawLightRoles(f, g, lightVariant)[name];
+          }(),
           final g? => s2DrawLightBlocks(f, g, lightVariant)[name],
           // A draw without a light group gets no light environment from
           // the exe, which leaves the slot unbound; an unbound D3D11
@@ -750,8 +756,6 @@ S2DrawPlan? s2MeshDrawPlan(
     f,
     d,
   );
-  final engine = s2MeshEngineTextures(f);
-  final cin = f.cinShadows[d.agent.name];
   // The draw's textures by name, the first that has it: [textures], the
   // material's, the lightmap, the rig's shadow, the engine's.
   (S2TextureRef, S2SamplerState?)? available(String name) {
@@ -796,9 +800,11 @@ S2DrawPlan? s2MeshDrawPlan(
   }
 
   // A skinned mesh draws from its CS_ApplySkinning output.
+  var skinned = false;
   if (d.skinned && streams.isEmpty) {
     if (f.index.shaders[pass.vertex!] case final vs?) {
       streams = s2SkinnedStreams(f, d, vs);
+      skinned = true;
     }
   }
   final mesh = S2MeshGeometry(
@@ -810,7 +816,7 @@ S2DrawPlan? s2MeshDrawPlan(
     indirect: indirect,
     streams: streams,
   );
-  return S2DrawPlan(
+  final plan = S2DrawPlan(
     label: label,
     vertex: pass.vertex!,
     pixel: pass.pixel,
@@ -833,6 +839,11 @@ S2DrawPlan? s2MeshDrawPlan(
     pixelResources: pass.pixel == null ? S2Resources() : resources(pass.pixel!),
     stencilRef: stencilRef,
   );
+  // A draw that warned is made again each frame, so its warnings are.
+  if (kept != null && f.context.warnings.length == warnings) {
+    kept[d.batchIndex] = _Kept(plan, inputs!, object, roles, skinned);
+  }
+  return plan;
 }
 
 final _meshBatchBlocks = Expando<Map<int, Uint8List>>('s2 mesh batch blocks');

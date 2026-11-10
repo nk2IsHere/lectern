@@ -116,6 +116,15 @@ class S2Frame {
   /// BufferCamera at the render size, as the 3D passes bind it.
   final Uint8List camera;
 
+  Uint8List? _cameraRole, _sceneRole;
+
+  /// [camera] by role (S2FrameRole), as the mesh passes' kept draws bind it
+  /// (s2MeshDrawPlan's `keep`).
+  Uint8List cameraRole() => _cameraRole ??= context.role(_camera, camera);
+
+  /// [scene] by role, as the kept draws bind it.
+  Uint8List sceneRole() => _sceneRole ??= context.role(_scene, scene);
+
   /// Whether the mesh draws take every agent with meshes, hidden ones and
   /// hidden meshes too (S2FrameBuilder.sceneDraws); never for a drawn frame.
   bool everyAgent = false;
@@ -221,6 +230,9 @@ class S2Frame {
     );
   }();
 }
+
+final _camera = S2FrameRole('BufferCamera');
+final _scene = S2FrameRole('BufferScene');
 
 /// Agent [a]'s EnvLight, made again only when its keys, world frame or
 /// visibility changed.

@@ -29,7 +29,11 @@ extension _RunnerSlots on S2FrameRunner {
 
   /// [bytes] as a block of [want] bytes (its declared rows; zero-padded when
   /// the plan's block is shorter), written once per frame.
-  gpu.BufferView _uniform(S2UniformRing host, Uint8List? bytes, int want) {
+  gpu.BufferView _uniform(S2UniformRing host, Uint8List? block, int want) {
+    // A frame role binds the frame's bytes for it (S2FrameRole).
+    final bytes = block != null && block.isEmpty
+        ? _frameBlocks[block] ?? block
+        : block;
     final key = bytes ?? _noBlock;
     return (_uniformViews[key] ??= {})[want] ??= () {
       final Uint8List data;
