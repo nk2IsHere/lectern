@@ -46,24 +46,59 @@ void s2AddCursor(S2Frame f) {
   if (src is! S2UiViews) return;
   final cursor = (src as S2UiViews).cursor;
   if (cursor == null) return;
-  final info = f.builder.assets.texture(cursor.texture);
-  final prog = f.context.programOrNull('SceneSimple_Texture');
-  if (info == null || prog == null) {
-    f.context.warnings.add('cursor ${cursor.texture}: not drawn');
-    return;
-  }
   final b = f.builder;
   final bw = b.backWidth, bh = b.backHeight;
   // The hotspot in back-buffer pixels, the quad from it by the cursor's
   // offset (the player's cursorRect). [INF the window fraction]
   final x = cursor.x * bw + cursor.offsetX;
   final y = cursor.y * bh - cursor.offsetY;
+  final draw = s2BackBufferQuad(
+    f,
+    'cursor',
+    [x, y, cursor.size, cursor.size],
+    texture: cursor.texture,
+    color: cursor.color,
+    state: _cursorState,
+  );
+  if (draw == null) {
+    f.context.warnings.add('cursor ${cursor.texture}: not drawn');
+    return;
+  }
+  f.context
+      .renderPass('cursor', [
+        const S2Attachment(S2Targets.backbuffer, srgb: true),
+      ])
+      .draws
+      .add(draw);
+}
+
+/// A quad over the back buffer in its pixels ([rect]: left, top, width,
+/// height), drawn through an orthographic camera of the back buffer as the
+/// cursor is: SceneSimple_Texture with [texture]'s [uv] rectangle (u0, v0,
+/// u1, v1, through BufferSimple's texture matrix), or SceneSimple in
+/// [color] without one. Null when the program or texture is missing.
+S2DrawPlan? s2BackBufferQuad(
+  S2Frame f,
+  String label,
+  List<double> rect, {
+  String? texture,
+  List<double> uv = const [0, 0, 1, 1],
+  List<double> color = const [1, 1, 1, 1],
+  required S2DrawState state,
+}) {
+  final info = texture == null ? null : f.builder.assets.texture(texture);
+  final prog = f.context.programOrNull(
+    texture == null ? 'SceneSimple' : 'SceneSimple_Texture',
+  );
+  if ((texture != null && info == null) || prog == null) return null;
+  final b = f.builder;
+  final bw = b.backWidth, bh = b.backHeight;
   final world = Float32List(16)
-    ..[0] = cursor.size
-    ..[5] = cursor.size
+    ..[0] = rect[2]
+    ..[5] = rect[3]
     ..[10] = 1
-    ..[12] = x
-    ..[13] = y
+    ..[12] = rect[0]
+    ..[13] = rect[1]
     ..[15] = 1;
   final (camera, _) = buildS2BufferCamera(
     f.index.members[0]!,
@@ -93,12 +128,18 @@ void s2AddCursor(S2Frame f) {
     'BufferCamera': camera.bytes,
     'BufferObject': s2SimpleObject(f.index.members[3]!, world),
     'BufferSimple': buildS2BufferSimple(
-      S2SimpleParams(color: cursor.color),
+      S2SimpleParams(
+        color: color,
+        textureMatrix0: [uv[2] - uv[0], 0, 0, uv[3] - uv[1]],
+        textureMatrix1: [uv[0], uv[1]],
+      ),
       f.index.members[11]!,
     ).bytes,
   };
-  final texture = S2FileTexture(cursor.texture, srgb: info.srgb);
-  final sampler = s2TextureSampler(info.samplerState, anisotropy: 1);
+  final tex = texture == null ? null : S2FileTexture(texture, srgb: info!.srgb);
+  final sampler = info == null
+      ? null
+      : s2TextureSampler(info.samplerState, anisotropy: 1);
   final pass = prog.passes.first;
   S2Resources res(String id) {
     final s = f.index.shaders[id]!;
@@ -106,33 +147,33 @@ void s2AddCursor(S2Frame f) {
     for (final blk in s.blocks) {
       if (blocks[blk.name] case final bytes?) r.blocks[blk.name] = bytes;
     }
-    for (final t in s.textures) {
-      r.textures[t.name] = texture;
-    }
-    for (final (slot, _) in s.samplers) {
-      r.samplers[slot] = sampler;
+    if (tex != null) {
+      for (final t in s.textures) {
+        r.textures[t.name] = tex;
+      }
+      for (final (slot, _) in s.samplers) {
+        r.samplers[slot] = sampler!;
+      }
     }
     return r;
   }
 
-  f.context
-      .renderPass('cursor', [
-        const S2Attachment(S2Targets.backbuffer, srgb: true),
-      ])
-      .draws
-      .add(
-        S2DrawPlan(
-          label: 'cursor',
-          vertex: pass.vertex!,
-          pixel: pass.pixel,
-          geometry: S2InlineGeometry(_quad, 16, const {
-            0: ('R32G32_FLOAT', 0),
-            1: ('R32G32_FLOAT', 8),
-          }, 4),
-          state: _cursorState,
-          viewport: [0, 0, bw.toDouble(), bh.toDouble(), 0, 1],
-          vertexResources: res(pass.vertex!),
-          pixelResources: pass.pixel == null ? S2Resources() : res(pass.pixel!),
-        ),
-      );
+  return S2DrawPlan(
+    label: label,
+    vertex: pass.vertex!,
+    pixel: pass.pixel,
+    // SceneSimple reads the position alone.
+    geometry: S2InlineGeometry(
+      _quad,
+      16,
+      tex == null
+          ? const {0: ('R32G32_FLOAT', 0)}
+          : const {0: ('R32G32_FLOAT', 0), 1: ('R32G32_FLOAT', 8)},
+      4,
+    ),
+    state: state,
+    viewport: [0, 0, bw.toDouble(), bh.toDouble(), 0, 1],
+    vertexResources: res(pass.vertex!),
+    pixelResources: pass.pixel == null ? S2Resources() : res(pass.pixel!),
+  );
 }

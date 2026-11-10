@@ -130,6 +130,7 @@ extension GameSessionState on GameSession {
         ..iter(season2.pressedCodes, w.int_);
       enlightenOf(this).snapWrite(w);
       s2Visibility!.snapWrite(w);
+      screenOverlays.snapWrite(w);
     }
   }
 
@@ -257,6 +258,7 @@ extension GameSessionState on GameSession {
       r.setInto(season2.pressedCodes, r.int_);
       enlightenOf(this).snapRead(r);
       s2Visibility!.snapRead(r);
+      screenOverlays.snapRead(r);
     }
     _choreLayers.clear();
     _choreCameraMemo.clear();

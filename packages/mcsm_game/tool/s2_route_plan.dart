@@ -94,6 +94,7 @@ void main(List<String> args) {
       final a? => g.textureOverridesOf(a),
       null => null,
     },
+    screenQuadsOf: () => g.screenOverlays.quads,
   );
   // --build-from=<t>: plans built from t on instead of a second before
   // each time, and their CPU time printed (with --codec, sent through the
@@ -153,6 +154,9 @@ void main(List<String> args) {
       '> t=${g.clock.toStringAsFixed(4)} frame=${g.frame} '
       'cursor ${g.controls.cursorHidden ? 'hidden' : 'shown'}',
     );
+    for (final q in g.screenOverlays.quads) {
+      stdout.writeln('  overlay $q');
+    }
     if (from != null && builds > 0) {
       String ms(Stopwatch w) =>
           (w.elapsedMicroseconds / 1000 / builds).toStringAsFixed(2);

@@ -3,7 +3,7 @@
 // is a replica Runtime over the player's own SliceIndex: properties, agent
 // states, placement and the event log; the rest (scenes, cameras, texts,
 // cursor, overlay) is the snapshot's.
-import 'package:mcsm_look/mcsm_look.dart' show FinalAntiAliasing;
+import 'package:mcsm_look/mcsm_look.dart' show FinalAntiAliasing, S2ScreenQuad;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import '../session/session.dart' show CursorLook, TextureOverrides;
@@ -67,6 +67,9 @@ class GameView {
   double aspect = 16 / 9;
   bool forceAspect = false;
   CursorLook? cursorLook;
+
+  /// S2's screen overlays' quads this frame.
+  List<S2ScreenQuad> screenQuads = const [];
   OverlayModel overlayModel = OverlayModel(const []);
 
   /// The active scenes in order.
@@ -175,6 +178,7 @@ class GameView {
     cursor = d.cursor;
     cursorHidden = d.cursorHidden;
     cursorLook = d.cursorLook;
+    screenQuads = d.screenQuads;
     overlayModel = d.overlay;
     aspect = d.aspect;
     forceAspect = d.forceAspect;

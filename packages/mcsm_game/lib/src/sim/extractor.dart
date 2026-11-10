@@ -391,6 +391,7 @@ class FrameExtractor {
       cursor: game.controls.cursor,
       cursorHidden: game.controls.cursorHidden,
       cursorLook: game.controls.cursorLook,
+      screenQuads: game.screenOverlays.quads,
       overlay: game.overlay(),
       timings: timings,
       aspect: game.display.renderAspect,

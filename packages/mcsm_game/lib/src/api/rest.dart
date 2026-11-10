@@ -50,16 +50,13 @@ void bindRestApi(LuaContext ctx) {
 
   // --- Saves -----------------------------------------------------------------
   b('SaveLoadPreSave', (L) {
-    s.saveDepth++;
+    s.beginSave();
     L.setTop(0);
     return 0;
   });
   b('SaveLoadPostSave', (L) {
     L.setTop(0);
-    if (s.saveDepth > 0 && --s.saveDepth == 0 && s.saveFinished.isNotEmpty) {
-      // DoStringImpl, synchronously; the engine leaves the code set.
-      ctx.sm.doString(s.saveFinished);
-    }
+    s.endSave();
     return 0;
   });
   b('SetSaveFinishedCallback', (L) {

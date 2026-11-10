@@ -21,6 +21,7 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
     this.lineOf,
     this.cursorOf,
     this.texturesOf,
+    this.screenQuadsOf,
   });
   final Runtime runtime;
 
@@ -42,6 +43,12 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
 
   @override
   S2Cursor? get cursor => cursorOf?.call();
+
+  /// The screen overlays' quads this frame (ScreenOverlays.quads).
+  List<S2ScreenQuad> Function()? screenQuadsOf;
+
+  @override
+  List<S2ScreenQuad> get screenQuads => screenQuadsOf?.call() ?? const [];
 
   @override
   List<S2FrameSource> get uiViews => [

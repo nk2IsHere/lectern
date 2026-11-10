@@ -46,6 +46,7 @@ class S2PlanMaker {
           ),
           _ => null,
         },
+        screenQuadsOf: () => view.screenQuads,
         textOf: (name) => switch (view.findAgent(name)) {
           final a? => view.resolveText(a),
           null => null,

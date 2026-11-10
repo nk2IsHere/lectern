@@ -9,6 +9,7 @@ import 'post_draws.dart';
 import 'post_rules.dart';
 import 'ui_cursor.dart';
 import 'ui_passes.dart';
+import 'ui_screen_overlays.dart';
 import 'world_text.dart';
 
 export 'depth_passes.dart';
@@ -160,6 +161,7 @@ void s2AddPost(S2Frame f) {
   final resolved = _smaa(d, graded, camFull, sceneDepth);
   s2AddUiViews(f, resolved);
   _finalResolve(f, d, resolved);
+  s2AddScreenOverlays(f);
   s2AddCursor(f);
 }
 

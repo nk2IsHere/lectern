@@ -66,6 +66,7 @@ import '../scenes/scenes.dart';
 import '../scenes/season.dart';
 import '../ui/overlay.dart';
 import '../ui/render_area.dart';
+import '../ui/screen_overlays.dart';
 import '../ui/style.dart';
 import '../ui/subtitles.dart';
 import '../ui/text2.dart';
@@ -417,6 +418,39 @@ class GameSession implements SceneHooks {
   /// code (see formats/telltale/engine-api/saves.md, "Script helpers").
   int saveDepth = 0;
   String saveFinished = '';
+
+  /// The overlay manager: the save indicator, the loading screen and
+  /// Lua's overlays (ui/screen_overlays.dart).
+  late final screenOverlays = ScreenOverlays(
+    (file) => OverlayData.load(slice.root, file),
+  );
+
+  /// A pref naming an overlay (`Save Overlay`, `Loading Screen Overlay`):
+  /// its file, null when unset.
+  String? overlayPref(String key) =>
+      switch (prefs.get(symbolOfLua(key))?.value) {
+        final String f when f.isNotEmpty => f,
+        {'file': final String f} => f,
+        _ => null,
+      };
+
+  /// A save's start (SaveLoadPreSave and the engine's saves): the first
+  /// of nested ones shows the Save Overlay pref's overlay
+  /// (formats/s2/overlays.md "The save indicator").
+  void beginSave() {
+    if (++saveDepth == 1) {
+      if (overlayPref('Save Overlay') case final f?) screenOverlays.show(f, 1);
+    }
+  }
+
+  /// A save's end: the last hides the save overlay (which stays its
+  /// minimum display time) and runs the SetSaveFinishedCallback code,
+  /// synchronously as DoStringImpl; the engine leaves the code set.
+  void endSave() {
+    if (saveDepth == 0 || --saveDepth != 0) return;
+    if (saveFinished.isNotEmpty) lua.sm.doString(saveFinished);
+    if (overlayPref('Save Overlay') case final f?) screenOverlays.show(f, 2);
+  }
 
   static final _executingDialogNode = symbolOfLua('Executing Dialog Node');
 

@@ -218,8 +218,7 @@ bool _excluded(GameSession s, GameScene scene) {
 /// inline … PostSave) that fills the bundle's
 /// `default.save` and copies the runtime sets into the bundle.
 void saveGameToBundle(LuaContext ctx, String bundle) {
-  final s = ctx.session;
-  s.saveDepth++;
+  final s = ctx.session..beginSave();
   final entries = s.resources.bundles[bundle]!;
   final save = s.resources.saveGames.putIfAbsent(bundle, SaveGame.new)
     ..snapFromStore = null
@@ -329,9 +328,7 @@ void saveGameToBundle(LuaContext ctx, String bundle) {
     save.runtimeSets[dlgStateName] = dlgStateName;
   }
   // PostSave.
-  if (s.saveDepth > 0 && --s.saveDepth == 0 && s.saveFinished.isNotEmpty) {
-    ctx.sm.doString(s.saveFinished);
-  }
+  s.endSave();
 }
 
 /// The load path's restore: the save's agent locations replace the pending

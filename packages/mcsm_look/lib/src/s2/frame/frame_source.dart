@@ -127,6 +127,33 @@ abstract interface class S2UiViews {
   /// The cursor the exe draws over the back buffer after FinalResolve,
   /// null while hidden.
   S2Cursor? get cursor;
+
+  /// The screen overlays' quads this frame (the save indicator, the
+  /// loading screen and its fade), in drawing order.
+  List<S2ScreenQuad> get screenQuads;
+}
+
+/// One quad of Minecraft2.exe's screen overlays (formats/s2/overlays.md):
+/// a rectangle of the game's view as fractions of its width and height
+/// from its top left, a texture stem (null: a plain colour), the texture's
+/// UV rectangle (u0, v0, u1, v1), the colour and the blend (0 opaque,
+/// 1 alpha).
+class S2ScreenQuad {
+  const S2ScreenQuad({
+    required this.rect,
+    this.texture,
+    this.uv = const [0, 0, 1, 1],
+    this.color = const [1, 1, 1, 1],
+    this.blend = 1,
+  });
+  final List<double> rect, uv, color;
+  final String? texture;
+  final int blend;
+
+  @override
+  String toString() =>
+      'S2ScreenQuad($texture, rect: $rect, uv: $uv, color: $color, '
+      'blend: $blend)';
 }
 
 /// The game's cursor: its position as a fraction of the window, its

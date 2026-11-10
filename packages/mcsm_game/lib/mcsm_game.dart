@@ -52,6 +52,7 @@ export 'src/sim/packed_pose.dart';
 export 'src/sim/pose_store.dart';
 export 'src/ui/overlay.dart';
 export 'src/ui/render_area.dart';
+export 'src/ui/screen_overlays.dart';
 export 'src/ui/subtitles.dart';
 export 'src/util/math3d.dart';
 export 'src/walk/idle_pins.dart';

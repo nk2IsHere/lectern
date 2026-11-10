@@ -2,7 +2,7 @@
 // frame (FrameSnapshot) and what the player sends the game before one
 // (FrameInput). Plain data: in one isolate the objects are shared; across
 // isolates a SendPort copies them.
-import 'package:mcsm_look/mcsm_look.dart' show FinalAntiAliasing;
+import 'package:mcsm_look/mcsm_look.dart' show FinalAntiAliasing, S2ScreenQuad;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import '../input/input.dart';
@@ -234,6 +234,7 @@ final class DrawFrame {
     this.cursor = (x: 0, y: 0),
     this.cursorHidden = false,
     this.cursorLook,
+    this.screenQuads = const [],
     required this.overlay,
     this.timings = const [],
     this.aspect = 16 / 9,
@@ -259,6 +260,9 @@ final class DrawFrame {
   final ({double x, double y}) cursor;
   final bool cursorHidden;
   final CursorLook? cursorLook;
+
+  /// S2's screen overlays' quads (the save indicator, the loading screen).
+  final List<S2ScreenQuad> screenQuads;
   final OverlayModel overlay;
 
   /// Sim sections timed since the snapshot (the audio bridge, loads).

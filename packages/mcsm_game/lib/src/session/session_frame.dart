@@ -211,6 +211,11 @@ extension GameSessionFrame on GameSession {
     // before this frame's draw.
     _checkLayerPops();
     render.drawn = !render.held;
+    // The overlays' render update, then the main thread's after the frame's
+    // render (formats/s2/overlays.md "The manager").
+    screenOverlays
+      ..render(dt)
+      ..afterRender(rendered: render.drawn);
     if (render.delay > 0) render.delay--;
     if (render.delayTime > 0) {
       render.delayTime = render.delayTime > dt ? render.delayTime - dt : 0;
