@@ -80,6 +80,10 @@ void main(List<String> args) {
       final a? => g.textOf(a),
       null => null,
     },
+    texturesOf: (name) => switch (g.scenes.findAgent(name)) {
+      final a? => g.textureOverridesOf(a),
+      null => null,
+    },
   );
   for (final at in ats) {
     S2FramePlan? plan;
@@ -90,7 +94,10 @@ void main(List<String> args) {
       source.step = dt ?? 1 / 30;
       if (g.clock >= at - 1) plan = builder.build(source..scene = shownName());
     }
-    stdout.writeln('> t=${g.clock.toStringAsFixed(4)} frame=${g.frame}');
+    stdout.writeln(
+      '> t=${g.clock.toStringAsFixed(4)} frame=${g.frame} '
+      'cursor ${g.controls.cursorHidden ? 'hidden' : 'shown'}',
+    );
     if (lua != null) {
       for (final x in g.lua.sm.doString(lua)) {
         stdout.writeln(x);
@@ -111,14 +118,27 @@ void main(List<String> args) {
     for (final p in plan.passes) {
       if (passesLike != null && !p.name.contains(passesLike)) continue;
       if (p is S2RenderPassPlan) {
-        final draws = [
-          for (final d in p.draws)
-            if (drawsLike == null || d.label.contains(drawsLike)) d.label,
-        ];
-        if (drawsLike != null && draws.isEmpty) continue;
+        if (drawsLike != null &&
+            !p.draws.any((d) => d.label.contains(drawsLike))) {
+          continue;
+        }
         stdout.writeln('pass ${p.name}: ${p.draws.length} draws');
-        for (final d in draws) {
-          stdout.writeln('  $d');
+        for (final d in p.draws) {
+          if (drawsLike != null && !d.label.contains(drawsLike)) continue;
+          stdout.writeln('  ${d.label}');
+          // With a draw filter: the draw's programs, state and textures.
+          if (drawsLike == null) continue;
+          final st = d.state;
+          stdout.writeln(
+            '    ${d.vertex} | ${d.pixel} depth ${st.depthTest} '
+            '${st.depthFunc} write ${st.depthWrite} cull ${st.cull} '
+            'blend ${st.blends.isEmpty ? '-' : '${st.blends.first.enabled} '
+                      '${st.blends.first.color}'}',
+          );
+          for (final MapEntry(:key, :value)
+              in d.pixelResources.textures.entries) {
+            stdout.writeln('    $key: ${_texture(value)}');
+          }
         }
       } else {
         stdout.writeln('pass ${p.name}');
@@ -129,3 +149,9 @@ void main(List<String> args) {
     }
   }
 }
+
+/// A texture reference in a line: its file stem or kind.
+String _texture(S2TextureRef t) => switch (t) {
+  S2FileTexture(:final stem) => stem,
+  _ => '${t.runtimeType}',
+};
