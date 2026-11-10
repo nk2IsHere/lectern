@@ -251,7 +251,9 @@ extension _GameSessionWiring on GameSession {
 /// S2's reads of a scene ahead of its add.
 extension GameSessionReadAhead on GameSession {
   /// Reads ahead what the scenes [scene]'s dialogs load at a node's end
-  /// ([s2ScenesLoadedFrom]) will read at their add, once [scene] is opened,
+  /// ([s2ScenesLoadedFrom]) will read at their add (their mesh heads and
+  /// materials, their agents' props, skeletons and base layers, their
+  /// preload package's chores), once [scene] is opened,
   /// added or preloaded: Game_PreloadAndAddScene asks one frame before the
   /// add, too late for its reads (S2MaterialRuntime.readAhead). Only fills
   /// caches; the dialogs are read between frames, not in the tick that
@@ -262,6 +264,12 @@ extension GameSessionReadAhead on GameSession {
     p.defer(() {
       for (final next in s2ScenesLoadedFrom(slice, dialogs, scene)) {
         m.readAhead(next, pool, p.defer);
+        // Its agents' props, skeletons and base layers and its preload
+        // package's chores, as its ScenePreload asks (else they load in
+        // the add's tick, which no longer waits for the heads).
+        p
+          ..scene(next)
+          ..scenePackage(next);
       }
     });
   }
