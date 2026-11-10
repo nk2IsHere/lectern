@@ -107,7 +107,7 @@ S2's Game.lua moves between locations by adding the next scene in the background
 - On the treasure room's path Button.lua's key holds no `SoundEventName`, so the click plays no Lua sound, and the exe's only `ui_press` there is the button's emitter. [LOCAL] [ORACLE2 ep201 Treasure Room Intro]
 - `ChoreGoToPauseAndKill(chore, time [, agent, as …])` makes a PlaybackController, plays the chore at priority 9999999 with the remap pairs (from argument 3), sets it active, sets its time, plays it and sets its end flag (8), so the chore gives the pose at that time once and its next update ends it; it returns nothing.
 
-## Past CaveWonders [EXE2 0x1404f77b0, 0x1404f7820, 0x140503d90, 0x1406577f0, 0x1404f83c0, 0x14049c030, 0x1404c71d0]
+## Past CaveWonders [EXE2 0x1404f77b0, 0x1404f7820, 0x140503d90, 0x1406577f0, 0x1404f83c0, 0x14049c030, 0x1404c71d0, 0x1404c8d60, 0x140124020]
 
 Names Ep201's scenes after CaveWonders call that the port lacked; an unbound one returns nothing.
 
@@ -117,6 +117,7 @@ Names Ep201's scenes after CaveWonders call that the port lacked; an unbound one
 - `DlgNodeGetNextNode(dlg, node)` (0x1404f83c0) finds the node by name or id and pushes the node table of the node its next link names, nil without one; Dialog.lua's `Dialog_GetTextInChain` walks a chain of text nodes with it.
 - `AgentIsAncestor(agent, ancestor)` (0x14049c030) walks up from the agent's node through its parents' agents: true on reaching the second agent, false at the root, nil without both agents; the end of the episode's cover flow asks it.
 - `Analytics_RecordEvent` (0x1404c71d0) clears its arguments and returns nothing.
+- `ControllerFind(name)` (0x1404c8d60) makes the name a Symbol and walks the engine's list of controllers (head 0x1410b92f8, next at +0x28) comparing each one's name Symbol (+0x48), keeping the last match; the constructor (0x140124020) appends to the list's tail, so the answer is the newest controller of that name, nil without one. The sea temple's peek (a dialog script setting its background chore's contribution) and its centre's QTE prompts ask it.
 
 ## No-ops and constants [EXE2]
 
@@ -168,7 +169,7 @@ scenes (S2's scene options and agent priorities), walk (S2's locomotion state, w
 | `ChoreGoToPauseAndKill` | S2 | real, 308 ins. [EXE2 0x1404b2cc0] | 24: DialogChoices, Menu_CrowdPlayMessaging, Reticle +2 |  | done |
 | `ChoreResourceRemoveAnimatedValue` | S1 | real, 109 ins. [EXE2 0x1404b1bd0] | 1: Tools |  | tools |
 | `ChoreSetAttachmentAgent` | S1 | real, 171 ins. [EXE2 0x1404b07b0] | 1: Tools |  | tools |
-| `ControllerFind` | S2 | real, 68 ins. [EXE2 0x1404c8d60] | 6: Chase, SeaTempleInteriorCenter, env_caveWondersTunnels (dlog) +1 |  | chores |
+| `ControllerFind` | S2 | real, 68 ins. [EXE2 0x1404c8d60] | 6: Chase, SeaTempleInteriorCenter, env_caveWondersTunnels (dlog) +1 |  | done |
 | `CreateSessionEventLog` | S2 | real, 211 ins. [EXE2 0x1404aa4c0] | 1: SessionLog |  | saves |
 | `CursorEnableRelativeMode` | S1 | no-op, 14 ins. [EXE2 0x1404b5730] | 1: Reticle |  | done |
 | `CursorGetPointOnAgent` | S2 | real, 283 ins. [EXE2 0x1404b5290] | 1: Build |  | input |

@@ -1,6 +1,7 @@
 // Engine bindings only Minecraft2.exe's Lua gets (S2 sessions): the ones
 // that need no S2 slice and no new subsystem, traced in the exe
 // (formats/s2/bindings.md); the rest are the plan in docs/areas/s2.md.
+import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
@@ -173,6 +174,22 @@ void bindSeason2Api(LuaContext ctx) {
       p = p.parent;
     }
     L.push(p != null);
+    return 1;
+  });
+
+  // ControllerFind(chore name): the newest live controller playing that
+  // chore, as the exe's list of controllers keeps them oldest first and the
+  // search takes the last match; nil without one [EXE2 ControllerFind]. The
+  // sea temple's peek and its centre's QTE prompts ask it.
+  b('ControllerFind', (L) {
+    final want = ctx.objects.symbols.luaToSymbol(L.arg(1));
+    L.setTop(0);
+    Controller? hit;
+    for (final c in s.runtime.engine.playing) {
+      final f = s.choreOf[c.controller] ?? c.data.name;
+      if (symbolOfLua(f) == want) hit = c.controller;
+    }
+    L.push(hit == null ? null : ctx.controllerTable(hit));
     return 1;
   });
 
