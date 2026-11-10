@@ -316,6 +316,9 @@ S2DrawState s2MeshDrawState(
 
 const _alphaZero = ['zero', 'zero', 'add'];
 
+/// The colour blend factors of blend mode [mode] (a particle bucket's too).
+List<String> s2BlendFactors(int mode) => _blendFactors(mode);
+
 /// Colour blend of a translucent blend mode: S1's table (formats/telltale/
 /// visual/materials.md "Blend states") but for add (5), which the oracle
 /// draws one/one.

@@ -86,6 +86,13 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
   @override
   S2KeyValue get sceneKeys => _keys(_sceneAgent);
 
+  @override
+  S2KeyValue? propKeys(String file) {
+    final m = _slice.prop(file);
+    if (m == null) return null;
+    return (k) => m[symbolOf(k)];
+  }
+
   S2KeyValue _keys(String agent) {
     final view = runtime.properties(agent);
     return (k) => view[k];

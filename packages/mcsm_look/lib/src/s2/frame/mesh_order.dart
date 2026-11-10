@@ -121,6 +121,27 @@ List<S2MeshDraw> s2SortTranslucent(S2Frame f, List<S2MeshDraw> draws) {
   return v;
 }
 
+/// The main pass's blended list with [others] in it (draws of the list
+/// that are not meshes, with their key below the kind: the particle
+/// buckets), sorted together by the blended key: the meshes stand first
+/// in the list, agents last first, then [others] in order [INF the
+/// buckets' place in the unsorted list]. Returns meshes and [others]'
+/// items in draw order.
+List<Object> s2SortBlendedWith(
+  S2Frame f,
+  List<S2MeshDraw> draws,
+  List<(int, Object)> others,
+) {
+  final v = <Object>[..._listOrder(draws), for (final o in others) o.$2];
+  final key = <Object, int>{
+    for (final d in v)
+      if (d is S2MeshDraw) d: _alphaKey(d, _depth(f, d)),
+    for (final o in others) o.$2: o.$1,
+  };
+  msvcSort(v, (a, b) => key[a]! < key[b]!);
+  return v;
+}
+
 /// The blended key of a draw on Render Layer [layer] at view depth
 /// [depth] with sub-index [sub] (the UI views' texts sort with their
 /// meshes by it; formats/s2/frame.md "Which batches draw").

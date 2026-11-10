@@ -9,6 +9,7 @@ import 'local_shadow_passes.dart';
 import 'mesh_draws.dart';
 import 'mesh_order.dart';
 import 'mesh_skinning.dart';
+import 'particle_draws.dart';
 
 /// CS_ApplySkinning for every skinned mesh the frame's passes draw, first
 /// in the frame (mesh_skinning.dart).
@@ -83,10 +84,11 @@ void s2AddMainPass(S2Frame f) {
     const S2Attachment(S2Targets.hdr, clear: [0, 0, 0, 0]),
     S2Attachment(f.glowMask, clear: const [0, 0, 0, 0]),
   ], depth: const S2Attachment(S2Targets.depth));
-  final translucent = s2SortTranslucent(f, [
+  final blended = [
     for (final d in s2MeshDraws(f))
       if (d.translucent && s2MeshDrawInCameraView(d, _cameraPlanes(f))) d,
-  ]);
+  ];
+  final particles = s2ParticleDraws(f);
   String program(S2MeshDraw d) =>
       s2DrawProgram(
         f,
@@ -95,8 +97,18 @@ void s2AddMainPass(S2Frame f) {
         keep: 'main',
       )?.program?.passes.first.pixel ??
       '';
-  for (final d in [...s2SortMain(f, _opaque(f), program), ...translucent]) {
+  for (final d in s2SortMain(f, _opaque(f), program)) {
     final draw = s2MeshDrawPlan(f, d, passType: 0, keep: 'main');
+    if (draw != null) pass.draws.add(draw);
+  }
+  // The blended list: meshes and particle buckets sorted together.
+  final translucent = particles.isEmpty
+      ? s2SortTranslucent(f, blended)
+      : s2SortBlendedWith(f, blended, particles);
+  for (final d in translucent) {
+    final draw = d is S2MeshDraw
+        ? s2MeshDrawPlan(f, d, passType: 0, keep: 'main')
+        : d as S2DrawPlan;
     if (draw != null) pass.draws.add(draw);
   }
   // Next frame's sPrevWorldMatrix: this frame's world of every drawn agent,

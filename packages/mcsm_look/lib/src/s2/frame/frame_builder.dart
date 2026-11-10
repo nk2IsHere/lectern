@@ -16,6 +16,7 @@ import 'frame_targets.dart';
 import 'mesh_draws.dart';
 import 'mesh_passes.dart';
 import 'mesh_skinning.dart';
+import 'particle_state.dart';
 import 'post_passes.dart';
 import 'post_rules.dart';
 import 'shadow_passes.dart';
@@ -60,6 +61,10 @@ class S2FrameMemory {
   /// Each light agent's EnvLight, kept while its keys' version, world
   /// frame and visibility hold.
   final lights = <String, _LightMemo>{};
+
+  /// The scenes' particle emitters and buckets (made with the first frame
+  /// that steps them).
+  S2Particles? particles;
 
   /// Each agent's last BufferObject with what it was made from: its object
   /// inputs, world and last world (mesh_draws.dart s2DrawObjectBlock).
@@ -344,6 +349,7 @@ class S2FrameBuilder {
     // float32 (formats/s2/frame.md "Frame constant buffers").
     final t = ucrt.r32(memory.sceneTime + ucrt.r32(source.step));
     memory.sceneTime = t >= 21600 ? ucrt.r32(t - 21600) : t;
+    advanceParticles(source);
     final made = _frame(source);
     if (made == null) return null;
     final (f, viewMatrix) = made;
@@ -380,6 +386,13 @@ class S2FrameBuilder {
       ..frame += 1;
     return context.plan;
   }
+
+  /// The particles' frame of [source]'s step: every emitter's update, then
+  /// every bucket's simulation, as the exe's render step runs them whether
+  /// or not a frame draws (a tool that builds plans only at chosen times
+  /// calls it on the frames between). [formats/s2/particles.md]
+  void advanceParticles(S2FrameSource source) =>
+      (memory.particles ??= S2Particles(assets.dir)).step(source);
 
   /// A frame of [source]'s current camera on a context of its own, with
   /// the view matrix the next frame keeps; null when no camera shows.

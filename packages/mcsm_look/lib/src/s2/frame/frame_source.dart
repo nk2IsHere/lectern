@@ -111,6 +111,10 @@ abstract interface class S2FrameSource {
 
   /// The frame's game-time step in seconds (scaled by the time scale).
   double get step;
+
+  /// A prop file's keys, its parents' included (a VFX group's entries,
+  /// `module_vfx_group.prop`'s defaults); null when the slice lacks it.
+  S2KeyValue? propKeys(String file);
 }
 
 /// A frame source that also draws UI scenes: each drawn UI scene as its own

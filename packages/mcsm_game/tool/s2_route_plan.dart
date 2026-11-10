@@ -98,7 +98,12 @@ void main(List<String> args) {
       if (dt == null) g.controls.focused = true;
       g.tick(dt ?? 1 / 30);
       source.step = dt ?? 1 / 30;
-      if (g.clock >= at - 1) plan = builder.build(source..scene = shownName());
+      if (g.clock >= at - 1) {
+        plan = builder.build(source..scene = shownName());
+      } else {
+        // The particles run every frame, drawn or not.
+        builder.advanceParticles(source..scene = shownName());
+      }
     }
     stdout.writeln(
       '> t=${g.clock.toStringAsFixed(4)} frame=${g.frame} '

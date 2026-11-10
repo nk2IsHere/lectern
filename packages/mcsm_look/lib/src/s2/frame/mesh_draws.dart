@@ -792,7 +792,7 @@ S2DrawPlan? s2MeshDrawPlan(
         r.blocks[b.name] = bytes;
       }
     }
-    for (final (name, sampler) in _textureBindings(shader)) {
+    for (final (name, sampler) in s2TextureBindings(shader)) {
       final t = available(name);
       if (t == null) {
         f.context.warnings.add('$label $id: no texture $name');
@@ -911,7 +911,7 @@ final _files = Expando<Map<int, Map<String, (S2TextureRef, S2SamplerState?)>>>(
 
 /// Each shader's texture bindings: name and sampler register (null: none)
 /// of every bound texture it declares, in its bindings' order.
-List<(String, int?)> _textureBindings(
+List<(String, int?)> s2TextureBindings(
   S2Shader shader,
 ) => _bindings[shader] ??= [
   for (final b in (shader.json['bindings'] as List? ?? const []).cast<Map>())

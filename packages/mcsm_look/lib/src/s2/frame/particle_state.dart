@@ -1,0 +1,244 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;
+import 'package:mcsm_particles/mcsm_particles.dart';
+import 'package:vector_math/vector_math.dart';
+
+import '../constant_block.dart';
+import '../frame_plan.dart';
+import 'frame_source.dart';
+
+/// A `.particle` file as the frame draws it: its baked curves (for the
+/// animation count) and its property maps rebuilt from them, each texel
+/// the float as the shipped map stores it (round(f · 255) in an
+/// R8G8B8A8_UNORM map, the half in an RGBA16F one; formats/s2/particles.md
+/// "`.particle`"), one texture object per file.
+class S2ParticleFile {
+  S2ParticleFile(this.curves, this.maps);
+  final ParticleCurves curves;
+
+  /// Position, orientation and colour maps, then the Rotation 3D map when
+  /// the file has four (its texels all (0, 0, 0, 1)).
+  final List<S2ConstantTexture> maps;
+
+  static S2ParticleFile? load(String slice, String file) {
+    final f = File('$slice/particles/$file.json');
+    if (!f.existsSync()) return null;
+    final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
+    final curves = ParticleCurves.fromJson(j);
+    // A slice cut before the maps were listed: three 8-bit maps.
+    final formats = [for (final m in (j['maps'] as List? ?? const [])) '$m'];
+    final fmts = formats.isEmpty
+        ? const ['R8G8B8A8_UNORM', 'R8G8B8A8_UNORM', 'R8G8B8A8_UNORM']
+        : formats;
+    final rows = curves.animations.length;
+    final maps = <S2ConstantTexture>[];
+    for (var i = 0; i < fmts.length; i++) {
+      final half = fmts[i] == 'R16G16B16A16_FLOAT';
+      final bytes = ByteData(1024 * (rows == 0 ? 1 : rows) * (half ? 8 : 4));
+      for (var a = 0; a < rows; a++) {
+        final s = curves.animations[a].samples;
+        for (var k = 0; k < 1024; k++) {
+          for (var c = 0; c < 4; c++) {
+            // The fourth map (Rotation 3D) is not among the floats.
+            final v = i < 3 ? s[k * 12 + i * 4 + c] : (c == 3 ? 1.0 : 0.0);
+            final t = (a * 1024 + k) * 4 + c;
+            if (half) {
+              bytes.setUint16(t * 2, _half(v), Endian.little);
+            } else {
+              bytes.setUint8(t, (v.clamp(0.0, 1.0) * 255).round());
+            }
+          }
+        }
+      }
+      maps.add(
+        S2ConstantTexture(
+          fmts[i],
+          bytes.buffer.asUint8List(),
+          width: 1024,
+          height: rows == 0 ? 1 : rows,
+        ),
+      );
+    }
+    return S2ParticleFile(curves, maps);
+  }
+
+  /// Float to half, rounded to nearest even (the maps' 16F texels are the
+  /// floats so rounded [LOCAL particle_maps.dart]).
+  static int _half(double v) {
+    final b = ByteData(4)..setFloat32(0, v, Endian.little);
+    final x = b.getUint32(0, Endian.little);
+    final sign = (x >> 16) & 0x8000;
+    var e = ((x >> 23) & 0xff) - 127 + 15;
+    var m = x & 0x7fffff;
+    if (e <= 0) return sign;
+    if (e >= 31) return sign | 0x7c00;
+    final round = m & 0x1fff;
+    m >>= 13;
+    if (round > 0x1000 || (round == 0x1000 && m & 1 == 1)) {
+      m++;
+      if (m == 0x400) {
+        m = 0;
+        e++;
+      }
+    }
+    return sign | e << 10 | m;
+  }
+}
+
+/// One emitter of the frame's scenes with what it was made from.
+class S2EmitterSlot {
+  S2EmitterSlot(this.name, this.emitter, this.keysSet, this.version);
+  final String name;
+  final S2Emitter emitter;
+  Object? keysSet;
+  int? version;
+  int seen = 0;
+  late S2Bucket bucket;
+}
+
+/// The frame's particle emitters and buckets, kept from frame to frame in
+/// the builder's memory: each emitter agent (module_particleemitter) and
+/// each entry of a VFX group's `VFX Properties`, updated once a frame in
+/// the source's agent order, then every bucket simulated (Minecraft2.exe's
+/// render-step order: the scene particle manager's updates, then the
+/// buckets' jobs; formats/s2/particles.md "The emitter update").
+class S2Particles {
+  S2Particles(this.slice);
+  final String slice;
+
+  final slots = <String, S2EmitterSlot>{};
+
+  /// Buckets by key, in the order they were made.
+  final buckets = <Object, S2Bucket>{};
+  int _frame = 0;
+
+  final _files = <String, S2ParticleFile?>{};
+  final _sprites = <String, SpriteDef?>{};
+
+  S2ParticleFile? file(String name) =>
+      _files.putIfAbsent(name, () => S2ParticleFile.load(slice, name));
+
+  SpriteDef? sprite(String name) => _sprites.putIfAbsent(name, () {
+    final f = File('$slice/json/sprite/$name.json');
+    if (!f.existsSync()) return null;
+    return SpriteDef.fromJson(
+      jsonDecode(f.readAsStringSync()) as Map<String, Object?>,
+    );
+  });
+
+  /// One frame of [step] seconds over [source]'s agents.
+  void step(S2FrameSource source) {
+    _frame++;
+    final dt = source.step;
+    final group = source.propKeys('module_vfx_group.prop');
+    for (final a in source.agents) {
+      if (a.keys('Emitter - Enabled') != null) {
+        _update(a.name, a, a.keys, dt);
+      }
+      final list = a.keys('VFX Properties');
+      if (list is! List || list.isEmpty || group == null) continue;
+      for (final (i, h) in list.indexed) {
+        final file = switch (h) {
+          {'file': final String f} when f.isNotEmpty => f,
+          final String f when f.isNotEmpty => f,
+          _ => null,
+        };
+        if (file == null) continue;
+        final entry = source.propKeys(file);
+        if (entry == null) continue;
+        _update('${a.name}#$i/$file', a, s2GroupKeys(entry, a.keys, group), dt);
+      }
+    }
+    // Emitters whose agent left the frame's scenes go with their particles.
+    final gone = [
+      for (final s in slots.values)
+        if (s.seen != _frame) s,
+    ];
+    for (final s in gone) {
+      slots.remove(s.name);
+      s.bucket.particles.removeWhere((q) => identical(q.emitter, s.emitter));
+      s.bucket.emitters.remove(s.emitter);
+    }
+    for (final s in slots.values) {
+      s.bucket.add(s.emitter);
+    }
+    buckets.removeWhere((_, b) => b.emitters.isEmpty);
+    for (final b in buckets.values) {
+      b.simulate(dt);
+    }
+  }
+
+  void _update(String name, S2SceneAgent a, S2KeyValue value, double dt) {
+    var slot = slots[name];
+    final version = a.keysVersion;
+    if (slot != null &&
+        !(identical(slot.keysSet, a.keysSet) &&
+            version != null &&
+            version == slot.version)) {
+      final keys = S2EmitterKeys(value);
+      if (keys.properties != slot.emitter.keys.properties ||
+          keys.sprite != slot.emitter.keys.sprite) {
+        slots.remove(name);
+        slot = null;
+      } else {
+        slot
+          ..emitter.keys = keys
+          ..keysSet = a.keysSet
+          ..version = version;
+      }
+    }
+    if (slot == null) {
+      final keys = S2EmitterKeys(value);
+      final props = keys.properties == null ? null : file(keys.properties!);
+      final sp = keys.sprite == null ? null : sprite(keys.sprite!);
+      final e = S2Emitter(
+        keys,
+        props?.curves,
+        sp,
+        // The exe's clock seed, fixed per emitter so frames repeat.
+        clockSeed: int.parse(symbolOf(name).substring(8), radix: 16) | 1,
+      );
+      slot = slots[name] = S2EmitterSlot(name, e, a.keysSet, version);
+      slot.bucket = buckets.putIfAbsent(
+        keys.uniqueBucket ? name : _bucketKey(keys),
+        () => S2Bucket(name, localSpace: keys.localSpace),
+      );
+    }
+    slot.seen = _frame;
+    final e = slot.emitter;
+    e.visible = a.visible || !e.keys.useAgentVisibility;
+    e.update(dt, Matrix4.fromFloat32List(Float32List.fromList(a.world)));
+  }
+
+  /// What a world-space bucket's key compares (formats/s2/particles.md
+  /// "Buckets").
+  static String _bucketKey(S2EmitterKeys k) => [
+    k.sort,
+    k.geometry,
+    k.pivotX,
+    k.pivotY,
+    k.renderLayer,
+    k.layerBias,
+    k.alphaRef,
+    k.alphaMode,
+    k.properties,
+    k.sprite,
+    k.envLightGroup,
+    k.maskTest,
+    k.faceDirection,
+    k.fog,
+    k.smooth,
+    k.lowResolution,
+    k.softDepth,
+    k.forceLinearDepthWrite,
+    k.linearDepthAlphaScale,
+    k.linearDepthAlphaBias,
+    k.depthTest,
+    k.twist,
+    k.rotation3d,
+    k.lighting,
+  ].join('|');
+}

@@ -35,6 +35,8 @@ export 'src/s2/frame/frame_source.dart';
 export 'src/s2/frame/frame_targets.dart';
 export 'src/s2/frame/mesh_draws.dart';
 export 'src/s2/frame/mesh_resources.dart';
+export 'src/s2/frame/particle_draws.dart';
+export 'src/s2/frame/particle_state.dart';
 export 'src/s2/frame/slice_assets.dart';
 export 'src/s2/frame_plan.dart';
 export 'src/s2/frame_plan_json.dart';
