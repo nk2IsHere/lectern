@@ -25,6 +25,19 @@ const enumNames = <String, List<String>>{
   ],
 };
 
+/// Enum types Lua may write by value name, their names in value order
+/// from 0: Text2's alignments (the exe's name tables, formats/telltale/
+/// visual/text.md "Wrap and lines").
+const enumNamesFrom0 = <String, List<String>>{
+  'EnumHTextAlignmentType': [
+    'None',
+    'Left Justified',
+    'Centered',
+    'Right Justified',
+  ],
+  'EnumVTextAlignmentType': ['None', 'Top', 'Middle', 'Bottom'],
+};
+
 // --- Symbols ----------------------------------------------------------------
 
 const int _poly = 0x42F0E1EBA9EA3693;
@@ -813,14 +826,19 @@ class LuaObjects {
         if (type.startsWith('ScriptEnum:')) {
           return (true, {r'$type': type, 'mCurValue': s});
         }
-        // An enum by its value name (FromString), 1-based.
-        if (enumNames[type] case final names?) {
-          final i = names.indexOf(s);
+        // An enum by its value name (FromString).
+        final from0 = enumNamesFrom0[type];
+        if (from0 != null || enumNames.containsKey(type)) {
+          final i = (from0 ?? enumNames[type]!).indexOf(s);
           return i < 0
               ? fail
               : (
                   true,
-                  {r'$type': type, 'mVal': i + 1, 'Baseclass_EnumBase': null},
+                  {
+                    r'$type': type,
+                    'mVal': from0 != null ? i : i + 1,
+                    'Baseclass_EnumBase': null,
+                  },
                 );
         }
         return fail;

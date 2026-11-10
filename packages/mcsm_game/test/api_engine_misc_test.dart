@@ -133,6 +133,20 @@ void main() {
     );
   });
 
+  test('a text alignment key takes its value name (None is 0)', () {
+    f.run('''
+      TextSetHorizAlign("Hero", 1); TextSetVertAlign("Hero", 1)
+      AgentSetProperty("Hero", "Text Alignment Horizontal", "Right Justified")
+      AgentSetProperty("Hero", "Text Alignment Vertical", "None")
+    ''');
+    final p = f.session.propsOf(f.session.scenes.findAgent('Hero')!);
+    int v(String k) => (p.get(symbolOfLua(k))!.value as Map)['mVal'] as int;
+    expect(
+      [v('Text Alignment Horizontal'), v('Text Alignment Vertical')],
+      [3, 0],
+    );
+  });
+
   test('the screen inside the device: episodes keep 16:9, the '
       'menus take the window\'s aspect from the prefs [ORACLE VM 1]', () {
     // The window sizes in the prefs follow the device.
