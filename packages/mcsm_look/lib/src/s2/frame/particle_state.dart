@@ -147,19 +147,28 @@ class S2Particles {
       }
     }
     for (final a in source.agents) {
-      final (emitter, list, _) = _kinds(a);
+      final (emitter, list, _, nested) = _kinds(a);
       if (emitter) _update(a.name, a, a.keys, dt);
-      if (list is! List || list.isEmpty || group == null) continue;
-      for (final (i, h) in list.indexed) {
-        final file = switch (h) {
-          {'file': final String f} when f.isNotEmpty => f,
-          final String f when f.isNotEmpty => f,
-          _ => null,
-        };
-        if (file == null) continue;
-        final entry = source.propKeys(file);
-        if (entry == null) continue;
-        _update('${a.name}#$i/$file', a, s2GroupKeys(entry, a.keys, group), dt);
+      if (group == null) continue;
+      _groupEntries(source, a, a.name, list, a.keys, group, dt);
+      // `VFX Group Properties`: groups the agent's group owns, each with its
+      // own entries, the owner's set keys (its Trigger Enable among them)
+      // pushed onto theirs.
+      if (nested is! List) continue;
+      for (final (i, file) in _handles(nested).indexed) {
+        final inner = source.propKeys(file);
+        if (inner == null) continue;
+        final keys = s2NestedGroupKeys(inner, a.keys, group);
+        final name = '${a.name}#g$i/$file';
+        _groupEntries(
+          source,
+          a,
+          name,
+          inner('VFX Properties'),
+          keys,
+          group,
+          dt,
+        );
       }
     }
     // Emitters whose agent left the frame's scenes go with their particles.
@@ -181,13 +190,41 @@ class S2Particles {
     }
   }
 
-  /// Per agent whether it is an emitter, its `VFX Properties` and whether
-  /// it is a particle affector, read again only when its keys may have
-  /// changed: the frame's every agent is asked, and few are any (a key
-  /// read per agent per frame was most of the step).
-  final _kindsOf = <String, (int, Object?, (bool, Object?, bool))>{};
+  /// The emitters of a VFX group's `VFX Properties` [list] on agent [a],
+  /// under the group's keys [keys] (formats/s2/particles.md "VFX groups").
+  void _groupEntries(
+    S2FrameSource source,
+    S2SceneAgent a,
+    String name,
+    Object? list,
+    S2KeyValue keys,
+    S2KeyValue defaults,
+    double dt,
+  ) {
+    if (list is! List) return;
+    for (final (i, file) in _handles(list).indexed) {
+      final entry = source.propKeys(file);
+      if (entry == null) continue;
+      _update('$name#$i/$file', a, s2GroupKeys(entry, keys, defaults), dt);
+    }
+  }
 
-  (bool, Object?, bool) _kinds(S2SceneAgent a) {
+  static List<String> _handles(List<Object?> list) => [
+    for (final h in list)
+      switch (h) {
+        {'file': final String f} when f.isNotEmpty => f,
+        final String f when f.isNotEmpty => f,
+        _ => '',
+      },
+  ];
+
+  /// Per agent whether it is an emitter, its `VFX Properties`, whether it
+  /// is a particle affector and its `VFX Group Properties`, read again only
+  /// when its keys may have changed: the frame's every agent is asked, and
+  /// few are any (a key read per agent per frame was most of the step).
+  final _kindsOf = <String, (int, Object?, (bool, Object?, bool, Object?))>{};
+
+  (bool, Object?, bool, Object?) _kinds(S2SceneAgent a) {
     final v = a.keysVersion;
     if (v == null) return _read(a);
     final had = _kindsOf[a.name];
@@ -199,10 +236,11 @@ class S2Particles {
     return kinds;
   }
 
-  static (bool, Object?, bool) _read(S2SceneAgent a) => (
+  static (bool, Object?, bool, Object?) _read(S2SceneAgent a) => (
     a.keys('Emitter - Enabled') != null,
     a.keys('VFX Properties'),
     a.keys('Affector - Type') != null,
+    a.keys('VFX Group Properties'),
   );
 
   /// This frame's particle groups by symbol, with their affectors.
@@ -251,6 +289,7 @@ class S2Particles {
       null => null,
     };
     e.visible = a.visible || !e.keys.useAgentVisibility;
+    e.agentVisible = a.visible;
     e.update(dt, Matrix4.fromFloat32List(Float32List.fromList(a.world)));
   }
 

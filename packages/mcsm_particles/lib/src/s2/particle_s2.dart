@@ -160,8 +160,9 @@ class S2Bucket {
   /// space): each particle's place widened by its radius, the emitter's
   /// Render Radius Bias, times Geometry Scale, and by the farthest offset
   /// its `.particle` curves and camera bias move a vertex; null when empty.
-  /// The exe's box takes a factor of the emitter the port has not traced
-  /// [INF], so this one is wider rather than narrower.
+  /// The exe's simulation makes a narrower box (formats/s2/particles.md
+  /// "Checked against the exe"), but how it culls a bucket by it is not
+  /// traced and it draws a bucket this box culls, so this one errs wide.
   List<double>? box() {
     if (particles.isEmpty) return null;
     final b = [

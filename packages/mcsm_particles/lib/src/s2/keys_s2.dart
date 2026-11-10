@@ -39,6 +39,7 @@ const s2GroupOverrides = [
   'Spawn Volume Size',
   'Teleport Threshold',
   'Time Scale',
+  'Trigger Enable',
 ];
 
 /// An S2 emitter's keys as Minecraft2.exe's key callbacks store them (the
@@ -57,7 +58,7 @@ class S2EmitterKeys {
   late bool smooth, softDepth, lowResolution, fog, depthTest, lighting;
   late bool forceUniqueBucket, orientByRotation, agent3dRotation;
   late bool geometryRotationPP, useAgentVisibility, forceLinearDepthWrite;
-  late int maxParticles, stride, maxFrom, randomSeed, alphaMode;
+  late int maxParticles, stride, maxFrom, randomSeed, alphaMode, trigger;
   late int geometry, sort, shape, colorType, animationType, animationSelection;
   late int renderLayer, layerBias, maskTest, envLightGroup;
   late double effectScale, timeScale, lifeUpdate, speedWeight, drag;
@@ -124,6 +125,7 @@ class S2EmitterKeys {
     geometryRotationPP = _bool('Emitter - Geometry Rotation PP', false);
     useAgentVisibility = _bool('Emitter - Use Agent Visibility', true);
     forceLinearDepthWrite = _bool('Emitter - Force Linear Depth Write', false);
+    trigger = _enum('Emitter - Trigger Enable', 1);
     maxParticles = _num('Emitter - Max Particles', 1).toInt();
     stride = _num('Emitter - Max Particle Stride', 1).toInt();
     maxFrom = _enum('Emitter - Max Particles From', 1);
@@ -383,8 +385,30 @@ Object? Function(String key) s2GroupKeys(
   return (key) => over.containsKey(key) ? over[key] : entry(key);
 }
 
+/// A nested group's keys (`VFX Group Properties`) under its owner group
+/// [owner]: each `Emitters - …` key of [s2GroupOverrides] (and `Emitters -
+/// Enabled`) the owner sets away from its module default replaces the
+/// nested group's, as the owner's setters push them on to the groups it
+/// owns (Trigger Enable traced; the others [INF]).
+Object? Function(String key) s2NestedGroupKeys(
+  Object? Function(String key) nested,
+  Object? Function(String key) owner,
+  Object? Function(String key) groupDefaults,
+) {
+  final over = <String, Object?>{};
+  for (final k in [...s2GroupOverrides, 'Enabled']) {
+    final v = owner('Emitters - $k');
+    if (v == null || _same(v, groupDefaults('Emitters - $k'))) continue;
+    over['Emitters - $k'] = v;
+  }
+  return (key) => over.containsKey(key) ? over[key] : nested(key);
+}
+
 bool _same(Object? a, Object? b) {
   if (a is num && b is num) return a == b;
+  if (a case {'mVal': final num x}) {
+    if (b case {'mVal': final num y}) return x == y;
+  }
   final fa = S2EmitterKeys._floats(a), fb = S2EmitterKeys._floats(b);
   if (fa != null && fb != null) {
     if (fa.length != fb.length) return false;

@@ -148,4 +148,51 @@ void main() {
     expect(s2Rotate(k.localRotation, Vector3(0, 0, 1)).y, closeTo(1, 1e-6));
     expect(k.effectScale, 2.0);
   });
+
+  test('AgentVisInvert enables a group\'s emitters when its agent hides, '
+      'and a finished burst stays off', () {
+    // obj_destructibleTntBlock: a VFX group owning fxg_explosionTNT, its
+    // Trigger Enable AgentVisInvert (3) pushed onto the nested group.
+    final defaults = <String, Object?>{
+      'Emitters - Trigger Enable': {'mVal': 4},
+      'Emitters - Enabled': true,
+    };
+    final owner = <String, Object?>{
+      'Emitters - Trigger Enable': {'mVal': 3},
+      'Emitters - Enabled': false,
+    };
+    final nested = <String, Object?>{'Emitters - Enabled': false};
+    final entry = <String, Object?>{
+      'Emitter - Enabled': false,
+      'Emitter - Max Particles': 3,
+      'Emitter - Spawn Burst Duration': 0.05,
+      'Emitter - PP Lifespan Min': 0.2,
+      'Emitter - PP Lifespan Max': 0.2,
+    };
+    final keys = s2GroupKeys(
+      (k) => entry[k],
+      s2NestedGroupKeys((k) => nested[k], (k) => owner[k], (k) => defaults[k]),
+      (k) => defaults[k],
+    );
+    final e = S2Emitter(S2EmitterKeys(keys), null, null, clockSeed: 3);
+    expect(e.keys.trigger, 3);
+    final b = S2Bucket('k', localSpace: false);
+    void frame() {
+      e.update(1 / 30, Matrix4.identity());
+      b.add(e);
+      b.simulate(1 / 30);
+    }
+
+    frame();
+    expect(b.particles, isEmpty, reason: 'off while the block shows');
+    e.agentVisible = false;
+    // The 0.05 s burst over its first two frames.
+    frame();
+    frame();
+    expect(b.particles, hasLength(3), reason: 'the burst at the hide');
+    for (var i = 0; i < 30; i++) {
+      frame();
+    }
+    expect(b.particles, isEmpty, reason: 'the burst is not repeated');
+  });
 }

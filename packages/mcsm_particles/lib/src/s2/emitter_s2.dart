@@ -41,7 +41,11 @@ class S2Emitter {
   double _turbPhase = 1.1, _turbRate = 0, _turbMag = 0;
   final _turbPrev = Vector3.zero(), _turbNext = Vector3.zero();
 
-  bool _enabled = false, _placed = false, _preRolled = false;
+  bool _enabled = false, _requested = false, _placed = false;
+  bool _preRolled = false;
+
+  /// Whether its agent shows (`Emitter - Trigger Enable` reads it).
+  bool agentVisible = true;
   bool killPending = false;
   double _acc = 0, _delay = 0, _burstElapsed = 0, _burstFrac = 0;
   double _respawn = 0, _rateScale = 1;
@@ -112,14 +116,19 @@ class S2Emitter {
     _prevPos.setFrom(pos);
     timeScale = velocity.length * k.velocityTimescale + k.timeScale;
     final dtS = dt * timeScale;
-    // Enabled's key callback, which fires when the key changes (and at
+    // Enabled's callback, which fires when the asked state changes (and at
     // setup, before the first update): every disabled → enabled change
-    // re-seeds and restarts; disabling with Kill Particles kills them.
-    if (k.enabled && !_enabled) _enable();
-    if (!k.enabled && _enabled && k.killOnDisable) killPending = true;
-    _enabled = k.enabled;
+    // re-seeds and restarts; disabling with Kill Particles kills them. A
+    // burst that finished stays off until the next change.
+    final want = requestedEnabled;
+    if (want && !_requested) _enable();
+    if (!want && _requested) {
+      if (_enabled && k.killOnDisable) killPending = true;
+      _enabled = false;
+    }
+    _requested = want;
     _updateTurbulence(dtS);
-    if (!k.enabled) {
+    if (!_enabled) {
       _preRolled = false;
       return;
     }
@@ -195,7 +204,18 @@ class S2Emitter {
       (keys.maxParticles * keys.maxScale + 0.5).floor() *
       (keys.stride + 0.5).floor();
 
+  /// The state Enabled's callback is asked for: with `Emitter - Trigger
+  /// Enable` AgentVis (2) or AgentVisInvert (3) the agent's visibility or
+  /// its inverse, which the trigger sets whenever the visibility changes;
+  /// otherwise `Emitter - Enabled` (formats/s2/particles.md "VFX groups").
+  bool get requestedEnabled => switch (keys.trigger) {
+    2 => agentVisible,
+    3 => !agentVisible,
+    _ => keys.enabled,
+  };
+
   void _enable() {
+    _enabled = true;
     rng.seed(keys.randomSeed != 0 ? keys.randomSeed : clockSeed);
     _restartBurst();
     if (keys.randomizeInitial) _acc += rng.range(0, 0.99);
