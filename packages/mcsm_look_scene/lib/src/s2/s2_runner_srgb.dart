@@ -27,6 +27,7 @@ extension _RunnerSrgb on S2FrameRunner {
     if (had != null && had.width == base.width && had.height == base.height) {
       return had;
     }
+    _texGen++;
     return _srgbTwins[target] = gpu.gpuContext.createTexture(
       gpu.StorageMode.devicePrivate,
       base.width,
@@ -92,11 +93,26 @@ extension _RunnerSrgb on S2FrameRunner {
   /// nothing (the G-buffer and main passes' thousands of draws share a
   /// few targets).
   void _srgbBefore(gpu.CommandBuffer cb, S2RenderPassPlan r) {
-    final seen = _srgbSeen..clear();
+    final pass = ++_srgbPass;
     for (final d in r.draws) {
+      // A draw's sRGB-capable inputs, found again only when a target was
+      // made since (_texGen): most draws read none.
       final cache = _cacheOf(d);
-      for (final t in cache.targets ??= _targetTexturesOf(d)) {
-        if (!seen.add(t) || !_srgbCapable(t.target)) continue;
+      var ts = cache.targets;
+      if (ts == null || cache.targetsGen != _texGen) {
+        ts = cache.targets = [
+          for (final t in _targetTexturesOf(d))
+            if (_srgbCapable(t.target)) t,
+        ];
+        cache.targetsGen = _texGen;
+      }
+      for (final t in ts) {
+        // Each target and view once a pass (a sync only ever clears a
+        // stale mark): by name, as many draws read the same target through
+        // texture objects of their own.
+        final seen = t.srgb ? _srgbSeenTwin : _srgbSeenBase;
+        if (seen[t.target] == pass) continue;
+        seen[t.target] = pass;
         if (t.srgb) {
           _srgbSyncTwin(cb, t.target);
         } else {

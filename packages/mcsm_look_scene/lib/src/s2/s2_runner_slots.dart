@@ -36,8 +36,12 @@ extension _RunnerSlots on S2FrameRunner {
         : block;
     final key = bytes ?? _noBlock;
     final had = _uniformViews[key];
+    _UniformView? at;
     for (var u = had; u != null; u = u.next) {
-      if (u.want == want) return u.view;
+      if (u.want != want) continue;
+      if (u.run == _runs) return u.view;
+      at = u;
+      break;
     }
     final Uint8List data;
     if (bytes != null && bytes.length >= want) {
@@ -47,7 +51,16 @@ extension _RunnerSlots on S2FrameRunner {
       if (bytes != null) data.setRange(0, bytes.length, bytes);
     }
     final view = host.emplace(data);
-    _uniformViews[key] = _UniformView(want, view, had);
+    if (at != null) {
+      // A block bound in an earlier run: written to this run's ring again,
+      // its entry kept (no map insert for the blocks a still frame binds
+      // again).
+      at
+        ..view = view
+        ..run = _runs;
+    } else {
+      _uniformViews[key] = _UniformView(want, view, had)..run = _runs;
+    }
     return view;
   }
 
@@ -101,7 +114,47 @@ class _PassState {
     _vertexSlots = vertexSlots;
     vertex.clear();
     pixel.clear();
+    forgetVertex();
     return false;
+  }
+
+  /// The vertex views bound last per slot and the index view, while the
+  /// pass's bindings stand.
+  final _vertexViews = List<gpu.BufferView?>.filled(16, null);
+  gpu.BufferView? _index;
+
+  /// Whether [v] differs from the view slot [slot] holds (and takes it).
+  bool newVertex(int slot, gpu.BufferView v) {
+    final had = _vertexViews[slot];
+    if (identical(had, v) ||
+        (had != null &&
+            identical(had.buffer, v.buffer) &&
+            had.offsetInBytes == v.offsetInBytes &&
+            had.lengthInBytes == v.lengthInBytes)) {
+      return false;
+    }
+    _vertexViews[slot] = v;
+    return true;
+  }
+
+  /// Whether [v] differs from the index view bound last (and takes it).
+  bool newIndex(gpu.BufferView v) {
+    final had = _index;
+    if (identical(had, v) ||
+        (had != null &&
+            identical(had.buffer, v.buffer) &&
+            had.offsetInBytes == v.offsetInBytes &&
+            had.lengthInBytes == v.lengthInBytes)) {
+      return false;
+    }
+    _index = v;
+    return true;
+  }
+
+  /// The vertex and index views are not known (cleared, or bound apart).
+  void forgetVertex() {
+    _vertexViews.fillRange(0, 16, null);
+    _index = null;
   }
 
   /// Whether [v] differs from the viewport set last (and takes it).
@@ -173,13 +226,16 @@ class _Bound {
   }
 }
 
-/// A block's view in this frame's uniform ring for [want] bytes, and its
-/// views for other sizes (a block is mostly bound at one size: one lookup,
-/// no map a block a frame).
+/// A block's view in a run's uniform ring for [want] bytes, and its views
+/// for other sizes (a block is mostly bound at one size: one lookup, no map
+/// a block a frame).
 final class _UniformView {
   _UniformView(this.want, this.view, this.next);
   final int want;
-  final gpu.BufferView view;
+
+  /// The block's view in the ring of the run [run] that wrote it.
+  gpu.BufferView view;
+  int run = -1;
   final _UniformView? next;
 }
 

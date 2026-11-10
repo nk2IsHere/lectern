@@ -208,6 +208,25 @@ extension S2RunnerResources on S2FrameRunner {
     return gpu.BufferView(b, offsetInBytes: 0, lengthInBytes: b.sizeInBytes);
   }
 
+  /// [bytes] as a draw's vertices or indices: their own device buffer once
+  /// the same object comes again in a later frame (the repacked screen
+  /// quad), else a view in this frame's uniform ring, so bytes a plan makes
+  /// anew each frame (an atlas mip's or a text's quads) take no buffer made
+  /// for one frame.
+  gpu.BufferView _drawBytes(
+    Uint8List bytes,
+    S2UniformRing host, {
+    required bool vertex,
+  }) {
+    final own = vertex ? _vertexBuffers[bytes] : _inlineBuffers[bytes];
+    final first = _firstRun[bytes];
+    if (own != null || (first != null && first != _runs)) {
+      return vertex ? _inlineVertex(bytes) : _inline(bytes);
+    }
+    _firstRun[bytes] ??= _runs;
+    return _uniform(host, bytes, bytes.length);
+  }
+
   /// [bytes] for input [input] of dispatch [dispatch]:
   /// [_inline]'s buffer once the same object comes again, else the next of
   /// three buffers kept for that input, overwritten, so an input the plan

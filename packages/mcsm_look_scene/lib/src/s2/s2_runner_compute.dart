@@ -19,16 +19,26 @@ extension _RunnerCompute on S2FrameRunner {
     S2UniformRing host, [
     gpu.ComputePass? into,
   ]) {
-    final shader = assets.shader(c.shader);
-    final info = assets.index.shaders[c.shader]!;
-    final pipeline = _computePipelines[c.shader] ??= () {
+    // The shader's lookups once per shader id (the skinning's hundreds of
+    // dispatches a frame share one).
+    final setup = _computeSetups[c.shader] ??= () {
+      final shader = assets.shader(c.shader);
+      final info = assets.index.shaders[c.shader]!;
       final sw = Stopwatch()..start();
-      final p = gpu.gpuContext.createComputePipeline(shader);
+      final p = _computePipelines[c.shader] ??= gpu.gpuContext
+          .createComputePipeline(shader);
       _pipelineMs += sw.elapsedMicroseconds / 1000;
-      return p;
+      return _ComputeSetup(shader, info, p, _slotsOf(shader, info));
     }();
+    final shader = setup.shader, info = setup.info, slots = setup.slots;
+    final pipeline = setup.pipeline;
     final res = c.resources;
-    final access = _accessOf(c, info);
+    // A kept dispatch (the same object frame after frame) keeps its
+    // reads and writes.
+    var access = c.runnerState;
+    if (access is! _Access || !identical(access.runner, this)) {
+      c.runnerState = access = _accessOf(c, info);
+    }
     final pass = into ?? cb.createComputePass();
     if (into == null) {
       _sinceBarrier.clear();
@@ -37,7 +47,6 @@ extension _RunnerCompute on S2FrameRunner {
       _sinceBarrier.clear();
     }
     pass.bindPipeline(pipeline);
-    final slots = _slotsOf(shader, info);
     for (var i = 0; i < info.blocks.length; i++) {
       final b = info.blocks[i];
       pass.bindUniform(
@@ -48,7 +57,7 @@ extension _RunnerCompute on S2FrameRunner {
     for (var i = 0; i < info.textures.length; i++) {
       final t = info.textures[i];
       final ref = res.textures[t.name];
-      if (t.type == 'textureBuffer' || t.type == 'utextureBuffer') {
+      if (setup.texel[i]) {
         final (view, format) = switch (ref) {
           final S2BufferTexture b => (
             _frameInline(c.name, t.name, b.bytes),
@@ -63,7 +72,7 @@ extension _RunnerCompute on S2FrameRunner {
         pass.bindTexelBuffer(
           slots.textures[i] ??= _texelSlot(shader, t.name),
           view,
-          s2PixelFormat(format),
+          _formatOf(format),
         );
         continue;
       }
@@ -87,13 +96,18 @@ extension _RunnerCompute on S2FrameRunner {
         case final S2ImageRef i:
           pass.bindStorageImage(
             slots.images[name] ??= _imageSlot(shader, name),
-            _imageView(i, array: (info.storage[name] ?? '').contains('Array')),
+            _imageView(
+              i,
+              array: setup.arrays[name] ??= (info.storage[name] ?? '').contains(
+                'Array',
+              ),
+            ),
           );
         case final S2InlineBuffer b when b.format != null:
           pass.bindTexelBuffer(
             slots.texels[name] ??= _texelSlot(shader, name),
             _inline(b.bytes),
-            s2PixelFormat(b.format!),
+            _formatOf(b.format!),
           );
         case final S2InlineBuffer b:
           pass.bindStorageBuffer(
@@ -104,7 +118,7 @@ extension _RunnerCompute on S2FrameRunner {
           pass.bindTexelBuffer(
             slots.texels[name] ??= _texelSlot(shader, name),
             _bufferView(r),
-            s2PixelFormat(r.format!),
+            _formatOf(r.format!),
           );
         case final S2BufferRef r:
           pass.bindStorageBuffer(
@@ -132,7 +146,7 @@ extension _RunnerCompute on S2FrameRunner {
   /// unless the shader declares it read-only. Textures and texel data the
   /// CPU fills (files, constants, inline texels) no dispatch writes.
   _Access _accessOf(S2DispatchPlan c, S2Shader info) {
-    final a = _Access();
+    final a = _Access(this);
     for (final t in c.resources.textures.values) {
       switch (t) {
         case S2TargetTexture(:final target):
@@ -159,6 +173,10 @@ extension _RunnerCompute on S2FrameRunner {
 /// pass's since its last barrier. Target and buffer names and inline bytes
 /// (compared by identity) do not collide.
 final class _Access {
+  _Access([this.runner]);
+
+  /// The runner whose dispatch this is (null: a pass's own).
+  final S2FrameRunner? runner;
   final reads = <Object>{}, writes = <Object>{};
 
   void clear() {
@@ -183,3 +201,25 @@ final class _Access {
     writes.addAll(a.writes);
   }
 }
+
+/// A compute shader's lookups for its dispatches: the shader, its
+/// interface, pipeline and slots, which of its textures are texel buffers
+/// and which storage images arrays.
+final class _ComputeSetup {
+  _ComputeSetup(this.shader, this.info, this.pipeline, this.slots)
+    : texel = [
+        for (final t in info.textures)
+          t.type == 'textureBuffer' || t.type == 'utextureBuffer',
+      ];
+  final gpu.Shader shader;
+  final S2Shader info;
+  final gpu.ComputePipeline pipeline;
+  final _ShaderSlots slots;
+  final List<bool> texel;
+  final arrays = <String, bool>{};
+}
+
+/// A plan's format name as the engine's format, converted once per name.
+gpu.PixelFormat _formatOf(String name) =>
+    _formats[name] ??= s2PixelFormat(name);
+final _formats = <String, gpu.PixelFormat>{};

@@ -61,6 +61,7 @@ extension _RunnerStencil on S2FrameRunner {
     final w = depth.width, h = depth.height;
     var copy = _stencilCopies[target];
     if (copy == null || copy.width != w || copy.height != h) {
+      _texGen++;
       copy = _stencilCopies[target] = gpu.gpuContext.createTexture(
         gpu.StorageMode.devicePrivate,
         w,
