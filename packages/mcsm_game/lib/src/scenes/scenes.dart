@@ -435,15 +435,6 @@ class SceneManager {
 
   Iterable<GameScene> get scenes => _scenes.values;
 
-  /// `Agent::Find`: every live agent of every scene; the first
-  /// created wins a name clash.
-  /// The live agents attached to [a] in the scene data.
-  Iterable<GameAgent> attachedTo(GameAgent a) => [
-    for (final s in active)
-      for (final x in s.agents)
-        if (x.attachedTo?.toLowerCase() == a.name.toLowerCase()) x,
-  ];
-
   /// The live agent whose manifest entry is [entry], else null.
   GameAgent? agentOf(SliceAgent entry) =>
       (_agents[lowerName(entry.name)] ?? const [])

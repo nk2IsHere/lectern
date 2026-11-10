@@ -169,9 +169,14 @@ void bindAgentApi(LuaContext ctx) {
           .agentRuntimeSet(a.name, entry: a.data)
           .setLocal(_visible, 'bool', !h);
     }
+    // The third argument walks the agent's live node children, so an
+    // agent attached at run time (Crafting.lua's highlight outline under
+    // its preview mesh) hides with it, and one detached does not.
+    // (formats/telltale/engine-api/properties.md "The agent chain")
+    // [ORACLE2 Cave Wonders crafting]
     if (recursive) {
-      for (final c in s.scenes.attachedTo(a)) {
-        hide(c, h, true);
+      for (final c in [...a.children]) {
+        if (c.alive) hide(c, h, true);
       }
     }
   }

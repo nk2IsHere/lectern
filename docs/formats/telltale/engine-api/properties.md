@@ -53,6 +53,8 @@ The frame steps and flushes named here (flush #1 to #6, frame step 9 and 10) are
 - **X's write target is R**: `agent.mProps[k] = v`, `AgentSetProperty`, `PropertyMakeLocal(agent.mProps, …)` and `PropertyRemove` land in R.
   So `PropertyIsLocal(agent.mProps, k)` is always false, and logic survives scene changes.
 - `AgentHide` writes "Runtime: Visible" into R; chores write the agent props through the AnimationManager, equality-guarded.
+- `AgentHide(agent, hide, true)` also walks the agent's live node children: a child node of the same agent (a bone) is descended into, a node of another agent gets the same visibility (set and written into its R when it differs) and its own children walked; so an agent attached at run time hides with its parent, and one detached does not. [EXE2 0x14049eb90, 0x1400835a0]
+  Crafting.lua's highlight outline, attached under its preview mesh by `AgentAttach`, is hidden in the exe by the mode's first `UnhighlightCoord` and again by each placement's, so the table shows no outline under the still pointer but for the roll-on's 24 frames. [ORACLE2 Cave Wonders crafting, probe events: `$MCSM_DATA/evidence/cw2/oracle/p1`]
 
 ### Engine key callbacks from agent setup [EXE 0x4ee612–0x4ee683, 0x4ebfa0, 0x6d8de0, 0x4ec9d0, 0x6d8fcc, 0x6b1fd0, 0x6b1210]
 
