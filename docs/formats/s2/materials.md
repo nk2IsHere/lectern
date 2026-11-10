@@ -170,6 +170,15 @@ How each parameter of a compiled slot gets its value; the port is `packages/mcsm
 - A legacy material (its prop's parent `module_legacy_material.prop`) names a key in `mLegacyBlendModeRuntimeProperty`, and the mesh agent's value of that key is its blend mode: the sky's `obj_skydomeStars` sets it (`2806db239fa7a80b`, a `BlendMode`) to 5 in every scene that has it, and the exe draws the stars One + One over the dome and leaves them out of the G-buffer pass, though their material compiled only blend mode 0 programs. Without it the stars draw opaque and black over the sky. [INF the fallback to `Material - Blend Mode` when the agent has no value]
 - A slice's material record carries the key as `legacyBlend`.
 
+### Blend classes [EXE2 0x1403689e0, 0x1401cd8d0, 0x14012fb10, 0x1407b9368, 0x1403621f0, 0x140362250] [LOCAL every Ep201 material]
+
+- A material instance takes its passes from one blend class: per mesh batch (default and shadow) and pass type up to 10, the pass of the material's compiled data whose `mBlendMode` is the class of the instance's blend mode, and none when that class has no pass of the type (no fallback to another class); a type-5 pass also needs the instance's `Material - Shadow Cast Enable`. The render object's pass bits are the union over its meshes' batches.
+- The class of blend mode m: 0 for −1, 0 and 5–7 (default, normal, add, multiply, inverse multiply), 1 for 3, 4 and 11–14 (the alpha-tested modes), 2 for 1, 8 and 9 (the alpha blends), 3 for 2 and 10 (the alpha blends with an alpha test). So the stars' and the Soluna's legacy key of 5 takes class 0.
+- The instance's blend mode is its own (the legacy key's value on the agent), else the material's `Material - Blend Mode`; while the render object is forced to alpha its alpha form takes over when the material compiled that form's class: −1 and 0 to 1, 3 to 2, 4 to 10, 5 to 8, others unchanged.
+- Forced to alpha: `Render Constant Alpha` set (≥ 0) and its product with a second factor (1 by default) in [0, 1). [INF the second factor's key]
+- `mMaterialBlendModes` (the compiled classes) equals the union of the passes' classes in all 28,014 compiled slots of Ep201's meshes and props.
+- Ep201's alpha-blended legacy and UI materials compile all four classes, and classes 2 and 3 have no type-5 (shadow) pass: BeaconTown's cracking block (`fx_blockBreak`, mode 1) and the clay struggle's in-world prompts (`ui_quicktimeEvent_struggleMashProgressFill`, `…Pointer`) cast no shadow ([lighting](lighting.md) "The key light's cascades").
+
 ### Legacy textures [ORACLE2 ep201 new game, the recap's town fair at night] [LOCAL obj_skydomeSoluna]
 
 - A legacy material's `mLegacyRenderTextureProperty` is the symbol of its texture's stem: `obj_skydomeSoluna`'s is `obj_skydomeSunA` (`fc86dbd2bcd049cc`).

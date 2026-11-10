@@ -118,21 +118,22 @@ class S2MaterialSlot {
   /// glow-intensity parameter (property type 1). [formats/s2/shaders.md]
   bool get glows => channels[0] & 0x200 != 0 || ofType(1) != null;
 
-  /// The pass of [passType] for a draw of `Material - Blend Mode`
-  /// [blendMode], if the slot has one: each pass type comes once per blend
-  /// class the material compiled (mMaterialBlendModes), and the draw takes
-  /// its class's, else the first. [ORACLE2 ep201 Treasure Room Intro, first
-  /// choice: the dialog buttons' class-2 programs] [INF class 3]
+  /// The pass of [passType] for a draw of blend mode [blendMode], if the
+  /// slot has one: each pass type comes once per blend class the material
+  /// compiled (mMaterialBlendModes), and the draw takes its class's or
+  /// none. [ORACLE2 ep201 Treasure Room Intro, first choice: the dialog
+  /// buttons' class-2 programs] [formats/s2/materials.md "Blend classes"]
   S2MaterialPass? pass(int passType, {int blendMode = 0}) {
     final cls = s2BlendClass(blendMode);
-    S2MaterialPass? first;
     for (final p in passes) {
-      if (p.passType != passType) continue;
-      if (p.blendMode == cls) return p;
-      first ??= p;
+      if (p.passType == passType && p.blendMode == cls) return p;
     }
-    return first;
+    return null;
   }
+
+  /// Whether the slot compiled blend class [cls] (mMaterialBlendModes,
+  /// which the passes' classes match in every Ep201 material).
+  bool compiles(int cls) => passes.any((p) => p.blendMode == cls);
 }
 
 /// A material as a mesh or material prop ships it (T3MaterialData), from the
@@ -577,12 +578,26 @@ final List<int> _crcTable = List<int>.generate(256, (i) {
   return crc;
 }, growable: false);
 
-/// The compiled blend class of `Material - Blend Mode` [mode]: 0 opaque, 1
-/// alpha test (3), 3 the alpha-tested blends (2, 4, 10–14), 2 the other
-/// blends (s2.md, the compiled mMaterialBlendModes bits). [INF class 3]
+/// The compiled blend class a material instance takes its passes of, for
+/// its blend mode [mode]: 0 for the modes without alpha (default, normal,
+/// add, multiply and inverse multiply: −1, 0, 5–7), 1 for the alpha-tested
+/// ones (3, 4, 11–14), 2 for the alpha blends (1, 8, 9), 3 for the alpha
+/// blends with an alpha test (2, 10). [formats/s2/materials.md "Blend classes"]
 int s2BlendClass(int mode) => switch (mode) {
-  0 => 0,
-  3 => 1,
-  2 || 4 || 10 || 11 || 12 || 13 || 14 => 3,
-  _ => 2,
+  1 || 8 || 9 => 2,
+  2 || 10 => 3,
+  3 || 4 || 11 || 12 || 13 || 14 => 1,
+  _ => 0,
+};
+
+/// The blend mode an instance forced to alpha draws in place of [mode]
+/// (`Render Constant Alpha` below 1): normal to alpha, alpha test to alpha
+/// with alpha test, inverse alpha test to its alpha form, add to alpha
+/// add; others keep theirs. [formats/s2/materials.md "Blend classes"]
+int s2AlphaBlendMode(int mode) => switch (mode) {
+  -1 || 0 => 1,
+  3 => 2,
+  4 => 10,
+  5 => 8,
+  _ => mode,
 };

@@ -22,6 +22,7 @@ import 'mesh_resources.dart';
 import 'mesh_skinning.dart';
 import 'slice_assets.dart';
 
+part 'mesh_draw_blend.dart';
 part 'mesh_draw_casts.dart';
 part 'mesh_draw_kept.dart';
 part 'mesh_draw_rigs.dart';
@@ -104,24 +105,16 @@ class S2MeshDraw {
   /// `Material - Blend Mode` (0 opaque, 3 alpha test, …), or a legacy
   /// material's blend key on the agent (S2Material.legacyBlend).
   /// Kept with the agent's keys: it reads them and the material's chain.
-  late final int blendMode = _agent.blendModes[material] ??=
-      switch (material.legacyBlend) {
-        final k? => s2Enum(
-          _agent._a.keys,
-          k,
-          s2Enum(chain, 'Material - Blend Mode', 0),
-        ),
-        null => s2Enum(chain, 'Material - Blend Mode', 0),
-      };
+  late final int blendMode = _agent.blendModes[material] ??= _blendMode(
+    _agent._a,
+    material,
+    chain,
+  );
 
-  /// The blend mode the 3D view takes its material pass by
-  /// (s2BlendClassViews): 0 while a legacy material's blend key is set on
-  /// the agent, else the material's own `Material - Blend Mode`.
-  late final int materialBlendMode = _agent.materialBlendModes[material] ??=
-      switch (material.legacyBlend) {
-        final k? when _agent._a.keys(k) != null => 0,
-        _ => s2Enum(chain, 'Material - Blend Mode', 0),
-      };
+  /// The blend mode the material instance takes its passes by
+  /// ([_passBlendMode]).
+  late final int passBlendMode = _agent.passBlendModes[material] ??=
+      _passBlendMode(_agent, slot, blendMode);
 
   /// A blended draw: its blend mode, a set `Render Constant Alpha`, or
   /// `Render Force As Alpha` (program_choice.dart s2Translucent).
@@ -191,6 +184,7 @@ class _AgentKeys {
     : rig = _a.keys('Render CinLight Rig'),
       lightmaps = _lightmaps(_a.keys),
       constantAlpha = s2Float(_a.keys, 'Render Constant Alpha', -1) >= 0,
+      alphaForced = _alphaForced(s2Float(_a.keys, 'Render Constant Alpha', -1)),
       forceAlpha = s2Bool(_a.keys, 'Render Force As Alpha', false),
       group = s2LightGroup(s2Enum(_a.keys, 'Render EnvLight Group', 0)),
       castsEnvShadow = _a.keys('Render EnvLight Shadow Cast Enable') != false,
@@ -200,6 +194,11 @@ class _AgentKeys {
   final Object? rig;
   final Map<String, S2LightmapEntry> lightmaps;
   final bool constantAlpha, forceAlpha, castsEnvShadow, depthTest, mirrored;
+
+  /// The render object's materials are forced to alpha: its constant alpha
+  /// is set and below 1 (times a second factor the port takes as 1).
+  /// [formats/s2/materials.md "Blend classes"] [INF the second factor]
+  final bool alphaForced;
   final int? group;
   late final int groupMask = s2LightGroupMask(group, switch (_a.keys(
     'Render EnvLight Shadow Cast Groups',
@@ -240,10 +239,10 @@ class _AgentKeys {
   /// BufferInstance per mesh stem.
   final instances = <String, Uint8List>{};
 
-  /// Each material's blend mode, its own `Material - Blend Mode` and
+  /// Each material's blend mode, the mode it takes its passes by and
   /// `Material - Double Sided`.
   final blendModes = Map<S2Material, int>.identity();
-  final materialBlendModes = Map<S2Material, int>.identity();
+  final passBlendModes = Map<S2Material, int>.identity();
   final doubleSided = Map<S2Material, bool>.identity();
 }
 
@@ -368,7 +367,7 @@ List<S2MeshDraw> s2MeshDrawsOf(
   for (final a in agents) {
     if ((!a.visible && !every) || a.meshes.isEmpty) continue;
     final keys = s2AgentMemoIn(memo, a, () => _AgentKeys(a));
-    keys.materialCasts ??= _materialCasts(assets, a);
+    keys.materialCasts ??= _materialCasts(assets, a, keys);
     final rig = rigs(keys.rig);
     final byStem = keys._batches[shadow ? 1 : 0];
     final viewWorld = s2ViewWorld(a);
@@ -529,17 +528,6 @@ int s2DrawLightBits(S2Frame f, int? group, {S2CinRig? rig}) {
       (key >= 0 ? s2EnvKeyLight | s2EnvKeyLightShadow : 0);
 }
 
-/// Views whose draws take their material's pass of their blend class (a
-/// UI view's: the dialog buttons' class-2 programs); the 3D view takes
-/// class 0 while a legacy material's blend key is set on the agent, else
-/// its material's own `Material - Blend Mode`'s: the Soluna (mode 5, key
-/// set) draws class 0, blended, and BeaconTown's cracking block (mode 1)
-/// class 2, whose alpha is the cracks' (class 0 writes alpha 1: an opaque
-/// black cube); only legacy materials compile all four classes. [ORACLE2
-/// ep201 Treasure Room Intro, cs_Enter_1 3.533 s and the first choice]
-/// [ORACLE2 ep201 BeaconTown free walk: tag walk2-struggle, eid 4724] [INF]
-final s2BlendClassViews = Expando<bool>('s2 blend-class views');
-
 /// The program [d] draws with in a material pass of [passType], with the
 /// pass's own dynamic bits [passBits]; the program of its draw kept in
 /// pass slot [keep] (s2MeshDrawPlan) when that draw asked the same.
@@ -584,7 +572,7 @@ S2ProgramChoice? s2DrawProgram(
     blendMode: d.blendMode,
     translucent: d.translucent,
   ),
-  s2BlendClassViews[f] == true ? d.blendMode : d.materialBlendMode,
+  d.passBlendMode,
 );
 
 S2ProgramChoice? _program(
