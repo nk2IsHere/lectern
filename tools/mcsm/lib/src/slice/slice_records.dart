@@ -92,7 +92,11 @@ extension _SliceRecords on SliceRun {
     // Particle properties for the runtime (formats/telltale/visual/
     // particles.md "`.particle`"): each
     // animation's name and its 1024 × 12 baked float samples (offset xyz,
-    // unused, a 2×2 corner matrix, colour RGBA over normalised life).
+    // unused, a 2×2 corner matrix, colour RGBA over normalised life). S2's
+    // renderer samples the embedded maps, each texel the float in the map's
+    // format (formats/s2/particles.md "`.particle`"), so S2 slices list the
+    // maps' formats.
+    final maps = SliceSeason.of(inst.profile).shaders;
     for (final n
         in (g.files['particle'] ?? const <String>{}).toList()..sort()) {
       asset(n, 'particle', () {
@@ -111,6 +115,11 @@ extension _SliceRecords on SliceRun {
           utf8.encode(
             jsonText({
               'name': root['mName'],
+              if (maps)
+                'maps': [
+                  for (final t in (root.extra['textures'] as List? ?? const []))
+                    if (t is MetaObject) _mapFormat(t['mSurfaceFormat']),
+                ],
               'animations': [
                 for (var i = 0; i < anims.length; i++)
                   {
@@ -267,3 +276,11 @@ extension _SliceRecords on SliceRun {
     });
   }
 }
+
+/// A `.particle` map's DXGI format by its T3Texture surface format (S2's
+/// maps are R8G8B8A8 or RGBA16F [LOCAL particle_maps.dart]).
+String _mapFormat(Object? surface) => switch (surface) {
+  0x22 => 'R16G16B16A16_FLOAT',
+  0x00 => 'B8G8R8A8_UNORM',
+  _ => 'R8G8B8A8_UNORM',
+};
