@@ -171,7 +171,7 @@ class NativeMesh {
     // A hand-written vertex stage: `<effect>.vertex` in effects.txt.
     final file = _files['$name.vertex'];
     if (file != null) {
-      return _handled['$name.vertex']?.containsAll(features) ?? false
+      return (_handled['$name.vertex'] ?? const {}).containsAll(features)
           ? _splice(translated, '$_common\n$file', crc, features)
           : null;
     }

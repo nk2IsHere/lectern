@@ -122,3 +122,11 @@ FX_MSAAResolveLines_Float4_4x post/msaa_resolve_lines.glsl MSAA_SAMPLES=4,MSAA_C
 FX_MSAAResolveLines_Float4_8x post/msaa_resolve_lines.glsl MSAA_SAMPLES=8,MSAA_CHANNELS=4
 FX_MSAAResolveLines_Float4_16x post/msaa_resolve_lines.glsl MSAA_SAMPLES=16,MSAA_CHANNELS=4
 FX_FXAA post/fxaa.glsl
+DirectionalLightShadow shadow/light_shadow.glsl LIGHT_DIRECTIONAL
+DirectionalLightShadow_High shadow/light_shadow.glsl LIGHT_DIRECTIONAL
+ProjectedTextureShadow shadow/light_shadow.glsl LIGHT_PROJECTED_SHADOW
+ProjectedTextureColor shadow/light_shadow.glsl LIGHT_PROJECTED_COLOR
+DirectionalLightShadow.vertex shadow/light_shadow_vertex.glsl
+DirectionalLightShadow_High.vertex shadow/light_shadow_vertex.glsl
+ProjectedTextureShadow.vertex shadow/light_shadow_vertex.glsl
+ProjectedTextureColor.vertex shadow/light_shadow_vertex.glsl
