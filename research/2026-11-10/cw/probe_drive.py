@@ -7,8 +7,10 @@ cursor and the agent; the crafting highlight's visibility and the cursor's
 pick in crafting; the chored movement's controller every 15 frames from
 F0 + 640 to F0 + 1300 with Jesse's place; the reticle's screen place and
 its pan cameras' angles every 5 frames from F0 + 720 to 1100; the scene
-camera every other frame from F0 + 1080 to 1100; and every agent whose name holds "gauntlet"
-at F0 + 7650 to 7670."""
+camera every other frame from F0 + 1080 to 1100; every agent whose name holds "gauntlet"
+at F0 + 7650 to 7670; the gauntlet's controllers at F0 + 40, 70 and 7660;
+each change of its idle controller, its visibility or a step back of the
+idle's time, and its idle's time every 150 frames."""
 import json, sys
 
 PROBE = (
@@ -32,6 +34,10 @@ PROBE = (
  'PRB_E(r .. " reticle " .. rp.x .. "," .. rp.y .. " camV=" .. rot(v) .. " camH=" .. rot(h)) end '
  'if r >= 1080 and r <= 1100 and r % 2 == 0 then local c = SceneGetCamera(AgentGetScene(Game_GetPlayer())) if c then local p = AgentGetWorldPos(c) local q = AgentGetWorldRot(c) '
  'PRB_E(r .. " camera " .. AgentGetName(c) .. " fov=" .. tostring(CameraGetFOV(c)) .. " pos=" .. p.x .. "," .. p.y .. "," .. p.z .. " rot=" .. q.x .. "," .. q.y .. "," .. q.z) end end '
+ 'if r == 40 or r == 70 or r == 7660 then local g = AgentFind("obj_gauntletPrismarine") for _, c in ipairs(g and AgentGetControllers(g) or {}) do local ch = ControllerGetChore(c) '
+ 'PRB_E(r .. " gauntlet controller " .. tostring(ch and ResourceGetName(ch)) .. " t=" .. tostring(ControllerGetTime(c)) .. " len=" .. tostring(ControllerGetLength(c)) .. " playing=" .. tostring(ControllerIsPlaying(c))) end end '
+ 'local g = AgentFind("obj_gauntletPrismarine") if g then local c = AgentGetWalkAnimatorIdleController(g) local t = c and ControllerGetTime(c) or -1 local hd = tostring(AgentIsHidden(g)) '
+ 'if c ~= PRB_GC or hd ~= PRB_GH or (PRB_GT and t < PRB_GT and PRB_GT - t < 10) then PRB_E(r .. " gauntlet idle " .. tostring(c) .. " t=" .. t .. " was=" .. tostring(PRB_GT) .. " hidden=" .. hd) end if r % 150 == 0 then PRB_E(r .. " gauntlet idle t=" .. t .. " hidden=" .. hd .. " mode=" .. tostring(Game_GetMode() and Game_GetMode().name)) end PRB_GC = c PRB_GH = hd PRB_GT = t end '
  'if r >= 7650 and r <= 7670 and r % 5 == 0 then for _, a in ipairs(SceneGetAgents(AgentGetScene(Game_GetPlayer()))) do local n = AgentGetName(a) '
  'if string.find(string.lower(n), "gauntlet") then local p = AgentGetWorldPos(a) local q = AgentGetWorldRot(a) '
  'PRB_E(r .. " agent " .. n .. " hidden=" .. tostring(AgentIsHidden(a)) .. " pos=" .. p.x .. "," .. p.y .. "," .. p.z .. " rot=" .. q.x .. "," .. q.y .. "," .. q.z) end end end '

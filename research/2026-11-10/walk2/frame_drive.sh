@@ -9,7 +9,8 @@
 #   research/2026-11-10/walk2/frame_drive.sh xvfb state fetch xvfb-stop clean
 # FRAME_START (default "Beacon Town - Freewalk"), FRAME_TAG (out dir under
 # data/evidence/s2r/oracle), FRAME_WAIT_T (the wait's bound in seconds,
-# default 900), FRAME_EVENTS=1 (the run's events into the fetched folder).
+# default 900), FRAME_EVENTS=1 (the run's events into the fetched folder),
+# FRAME_AT (a Lua expression: step on after the wait to capture that frame).
 set -uo pipefail
 cd "$(dirname "$0")/../../.."
 R=$(pwd)
@@ -52,6 +53,12 @@ capture)
   "${H[@]}" wait "${FRAME_WAIT}" ${FRAME_WAIT_T:-900} || exit 1
   "${H[@]}" pause
   [[ -n ${FRAME_STEPS:-} ]] && "${H[@]}" step "$FRAME_STEPS" $DT
+  if [[ -n ${FRAME_AT:-} ]]; then
+    # The frame the wait landed on follows the wall clock: step on to
+    # FRAME_AT (a Lua expression for the frame number to capture).
+    n=$("${H[@]}" lua "return (${FRAME_AT}) - GetFrameNumber() - 1" | tr -dc '0-9-')
+    [[ $n -gt 0 ]] && "${H[@]}" step "$n" $DT
+  fi
   "${H[@]}" lua 'local p = AgentGetWorldPos("Jesse") return GetFrameNumber(), Game_GetMode() and Game_GetMode().name, p.x, p.y, p.z' > "$OUT/state.json"
   sleep 4
   "${H[@]}" capture "$CW" 1 - "return GetFrameNumber()"
