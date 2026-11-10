@@ -99,7 +99,7 @@ void collectMaterialCrcs(Object? json, Set<int> out) {
 /// written; an effect the intro never drew was checked on its own A/B and
 /// counts as checked.
 final _introEffects = {for (final (e, _) in s2FrameProgramKeys) e};
-bool _checked(int effect, int staticFeatures) =>
+bool s2EffectChecked(int effect, int staticFeatures) =>
     !_introEffects.contains(effect) ||
     s2FrameProgramKeys.contains((effect, staticFeatures));
 
@@ -225,7 +225,7 @@ ShaderSliceSummary writeS2Shaders({
           name,
           program.crcHex,
           features,
-          checked: _checked(program.effect, program.staticFeatures),
+          checked: s2EffectChecked(program.effect, program.staticFeatures),
           pass: pass,
           folder: s2EffectFolder(program.effect),
         );
@@ -356,7 +356,7 @@ ShaderSliceSummary writeS2Shaders({
       _write(
         dir,
         'shaders/programs/$effect/$key.$name',
-        utf8.encode(_bodyOnce(dir, effect, text)),
+        utf8.encode(s2BodyOnce(dir, effect, text)),
       );
     }
   }
@@ -405,7 +405,7 @@ ShaderSliceSummary writeS2Shaders({
 /// [text] with its native body (between [bodyBegin] and [bodyEnd]) kept once
 /// as `programs/<effect>/bodies/<hash>.glsl` and included from there, by its
 /// path from the program tree's root (the bundle's include directory).
-String _bodyOnce(String dir, String effect, String text) {
+String s2BodyOnce(String dir, String effect, String text) {
   final a = text.indexOf(bodyBegin), b = text.indexOf(bodyEnd);
   if (a < 0 || b < a) return text;
   final body = text.substring(a + bodyBegin.length, b);

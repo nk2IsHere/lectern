@@ -117,11 +117,13 @@ class ShaderBundleReport {
 /// by entry; entries name their backends ("targets"), so GL is not compiled.
 /// On macOS each Metal entry also carries its source compiled to a library
 /// (`compiled`, patch 0004). What failed goes to `shaders/build.log`.
+/// [effects]: build only these effects' shards again, keeping the rest.
 Future<ShaderBundleReport> buildS2ShaderBundle(
   String sliceDir, {
   required String impellerc,
   int jobs = 4,
   int shard = s2ShardEntries,
+  Set<String>? effects,
 }) async {
   final root = '$sliceDir/shaders';
   final tree = Directory('$root/programs');
@@ -130,10 +132,22 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
     final rel = f.path.substring(tree.path.length + 1);
     // Bodies are included by programs, not entries of their own.
     if (rel.split('/').contains('bodies')) continue;
+    if (effects != null && !effects.contains(rel.split('/').first)) continue;
     entries[rel] = (f.path, rel.split('.').last);
   }
   final out = Directory('$root/bundle');
-  if (out.existsSync()) out.deleteSync(recursive: true);
+  if (effects == null) {
+    if (out.existsSync()) out.deleteSync(recursive: true);
+  } else {
+    // Only these effects' shards are built again: theirs go, the rest stay.
+    for (final f in out.listSync(recursive: true).whereType<File>()) {
+      // `<effect>.<k>.shaderbundle.gz`, where an effect's name may hold a
+      // dot of its own.
+      final name = f.path.substring(f.parent.path.length + 1);
+      final shardDot = name.lastIndexOf('.', name.indexOf('.shaderbundle') - 1);
+      if (effects.contains(name.substring(0, shardDot))) f.deleteSync();
+    }
+  }
   for (final d in s2BundleBackends.values) {
     Directory('${out.path}/$d').createSync(recursive: true);
   }
