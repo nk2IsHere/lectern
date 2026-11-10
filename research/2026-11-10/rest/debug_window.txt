@@ -1,0 +1,25 @@
+# debug_frames.txt's run with the capture from frame START on (every EVERY,
+# COUNT at most), for a window of consecutive frames:
+#   … START=<frame> harness.dart --season=2 run debug_window.txt
+# A debug start (BUTTON of Minecraft201) with every idle at 0 at speed 1
+# (debug_run.dart --fixed-idles), driven by DRIVE_LUA (which makes the
+# choices), the back buffer every EVERY frames (COUNT at most) for
+# FRAMES frames, each frame's meta its frame number and the drive's step.
+#   OUT=<local dir> VMD=<new VM dir> BUTTON=<debug button> FRAMES=<n> EVERY=<n> COUNT=<n> DRIVE_LUA=<code> harness.dart --season=2 run debug_frames.txt
+restart
+fmod on=true
+dt 0.033333335
+lua 'H.keep("drive step", 0) return true'
+every code='if not rawget(_G, "S2R_FI") then S2R_FI = true PropertySet("module_walk_animator.prop", "Idle Force Start", 0) end ${DRIVE_LUA}'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+lua 'PropertySet("module_walk_animator.prop", "Idle Force Start", 0) return true'
+debug-start Minecraft201 "${BUTTON}"
+wait "GetFrameNumber() >= ${START}" 3000
+capture C:/mcsm/oracle/harness/${VMD}/f ${EVERY} ${COUNT} "return GetFrameNumber(), H.kept('drive step') or 0"
+waitframes ${FRAMES} 3000
+capture-stop
+capture-flush
+pause
+lua 'local p = AgentGetWorldPos(Game_GetPlayer()) return GetFrameNumber(), Game_GetMode() and Game_GetMode().name, p.x, p.y, p.z, ScriptManagerGetCurrentScriptName()' > ${OUT}/end.json
+events.log
+every
