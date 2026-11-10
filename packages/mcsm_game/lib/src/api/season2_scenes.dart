@@ -8,6 +8,7 @@ import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../scenes/scenes.dart';
 import '../session/session.dart';
+import 'season2_localization.dart';
 
 /// What S2's engine keeps beside S1's for these bindings.
 class Season2State {
@@ -20,6 +21,10 @@ class Season2State {
 
   /// The engine's free-walk flag (SetFreewalkEnabled).
   bool freewalk = false;
+
+  /// The localization registry's state (installed bits, scripted
+  /// properties).
+  final localization = S2Localization();
 
   /// The agents whose Mover AgentEnableMover disabled, by lower-cased name
   /// (a destroyed agent's goes with it).

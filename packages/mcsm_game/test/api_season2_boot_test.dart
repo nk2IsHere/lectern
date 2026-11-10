@@ -10,17 +10,31 @@ void main() {
   late SessionFixture f;
   tearDown(() => f.close());
 
-  Map<String, Object?> lang(String name, String audio, Map<String, String> g) =>
-      {
-        r'$type': 'Localization::Language',
-        'mName': name,
-        'mSubgroupToResourceSetName': {
-          r'$map': [
-            for (final e in g.entries) [e.key, e.value],
-          ],
-        },
-        'mAudioResourceSetName': audio,
-      };
+  Map<String, Object?> map(Map<String, Object?> m) => {
+    r'$map': [
+      for (final e in m.entries) [e.key, e.value],
+    ],
+  };
+  Map<String, Object?> lang(
+    String name,
+    String audio,
+    Map<String, String> g, {
+    Map<String, String> sync = const {},
+    int flags = 0,
+  }) => {
+    r'$type': 'Localization::Language',
+    'mName': name,
+    'mDisplayText': '<$name.d3dtx>',
+    'mPlatformToSyncFSLocation': map(sync),
+    'mPlatformToSubgroupToAudioSyncFSLocation': map({
+      'pc': map({'201': '${name}201'}),
+    }),
+    'mSubgroupToResourceSetName': map(g),
+    'mAudioResourceSetName': audio,
+    'mVersionNumber': 1,
+    'mAudioVersionNumber': 2,
+    'mFlags': flags,
+  };
 
   void prepare(SliceFixture fx) {
     fx.json('resource_sets.json', [
@@ -53,7 +67,12 @@ void main() {
               r'$map': [
                 [
                   {r'$sym': hex64(symbolOfLua('french'))},
-                  lang('French', 'FrenchAudio', {'201': 'French201'}),
+                  lang(
+                    'French',
+                    'FrenchAudio',
+                    {'201': 'French201'},
+                    sync: {'pc': 'French', 'xbox': ''},
+                  ),
                 ],
                 [
                   {r'$sym': hex64(symbolOfLua('english'))},
@@ -61,7 +80,7 @@ void main() {
                 ],
                 [
                   {r'$sym': hex64(symbolOfLua('japanese'))},
-                  lang('Japanese', '', {}),
+                  lang('Japanese', '', {}, sync: {'pc': 'Japanese'}, flags: 8),
                 ],
               ],
             },
@@ -86,6 +105,43 @@ void main() {
         ResourceEnableLowQualityPreload(true))
     ''');
     expect(f.out, ['2 true true', 'FrenchAudio  nil', 'French201  nil', '4 4']);
+  });
+
+  test('the menus\' language queries', () {
+    f = SessionFixture(season: 's2', prepare: prepare);
+    f.run('''
+      local function names(t) local s = {} for i, v in ipairs(t) do for _, n in ipairs({"french", "english", "japanese"}) do if v == StringToSymbol(n) then s[i] = n end end end return table.concat(s, ",") end
+      rec(names(LocalizationGetDownloadableLanguages(false, "pc")),
+        names(LocalizationGetDownloadableLanguages(true, "pc")),
+        #LocalizationGetDownloadableLanguages(false, "xbox"))
+      LocalizationSetInstalled("french", false)
+      rec(names(LocalizationGetDownloadableLanguages(true, "pc")),
+        #LocalizationGetAllInstalledLanguages())
+      rec(LocalizationGetDisplayText("french"), LocalizationGetLanguageStringName("french"),
+        LocalizationGetDisplayText("bogus"))
+      rec(LocalizationGetSyncFSLocation("french", "pc"), LocalizationGetSyncFSLocation("french", "ps4") == "",
+        LocalizationGetAudioSyncFSLocation("french", "pc", "201"), LocalizationGetAudioSyncFSLocations("french", "pc")["201"])
+      rec(LocalizationGetTextVersionNumber("french"), LocalizationGetAudioVersionNumber("french"),
+        LocalizationIsBidirectional("japanese"), LocalizationIsBidirectional("french"))
+      local p = LocalizationGetScriptedProperties("french")
+      PropertyCreate(p, "Text Version Number", "int32")
+      PropertySet(p, "Text Version Number", 3)
+      rec(PropertyGet(LocalizationGetScriptedProperties("french"), "Text Version Number"))
+      rec(FileGetExtension("ui_menu.landb"), FileGetExtension("a.b.c"), FileGetExtension("none"),
+        NetworkAPICloudCheckLocalSize("French"), PlatformSupportsHLSVideo())
+    ''');
+    expect(f.out, [
+      // french (its set exists: installed) and japanese have a pc
+      // location; English has none; asking for text leaves the installed.
+      'french,japanese japanese 0',
+      'french,japanese 1',
+      '<French.d3dtx> French nil',
+      'French true French201 French201',
+      // The audio version is the text's field.
+      '1 1 true false',
+      '3',
+      'landb c  0 false',
+    ]);
   });
 
   test('ResourceSetReconfigure and ResourceSetGetAll', () {
