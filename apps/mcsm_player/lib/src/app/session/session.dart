@@ -121,6 +121,21 @@ class Session {
       for (final s in view.active)
         if (_is3d(s.name)) s.name,
     });
+    // A 3D scene added and not shown (the next location, added in the
+    // background): S2's renderer makes it ready over the frames before
+    // its switch, as the exe loads it then.
+    if (s2 case final s? when _args.prewarm) {
+      s.dropAhead({
+        for (final sc in view.active)
+          if (_is3d(sc.name)) sc.name.toLowerCase(),
+      });
+      for (final sc in view.active) {
+        if (!_is3d(sc.name) || sc.name.toLowerCase() == target?.toLowerCase()) {
+          continue;
+        }
+        s.ahead(sc.name);
+      }
+    }
     if (uiAssets) await _syncUi();
   }
 

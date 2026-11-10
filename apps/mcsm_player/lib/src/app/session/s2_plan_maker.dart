@@ -83,11 +83,49 @@ class S2PlanMaker {
   }
 
   /// What every agent of [scene] could draw, shown or hidden
-  /// (S2FrameBuilder.sceneDraws).
+  /// (S2FrameBuilder.sceneDraws): what its background warm-up has not
+  /// listed yet, when one began ([warmNext]), then the agents it left out
+  /// (made since it began, or found by a name the shown scene held then).
   List<S2DrawPlan> sceneDraws(String scene) {
+    final early = <S2DrawPlan>[];
+    var skip = const <String>{};
+    if (_warms.remove(scene.toLowerCase()) case final w?) {
+      early.addAll(w.next());
+      skip = w.listed;
+    }
     source
       ..scene = scene
       ..step = 0;
-    return builder.sceneDraws(source);
+    final rest = builder.warmScene(source, skip: skip)?.next();
+    return [...early, ...?rest];
+  }
+
+  /// Each scene's background warm-up (S2FrameBuilder.warmScene) until its
+  /// switch, by lower-case file, each over a source and memos of its own: the
+  /// drawn frames' source caches the shown scene's agents for the frame's
+  /// time, and the hidden scene's agents share names with the shown
+  /// scene's.
+  final _warms = <String, S2SceneWarm>{};
+
+  /// The next of [scene]'s draws to make ready while it is added and not
+  /// shown, listed until [budgetMs] has passed (at least one agent's), and
+  /// whether every agent is listed. The first call begins the warm-up from
+  /// the shown camera; no camera: nothing, done.
+  (List<S2DrawPlan>, bool) warmNext(String scene, double budgetMs) {
+    final key = scene.toLowerCase();
+    var w = _warms[key];
+    if (w == null) {
+      final own = S2RuntimeFrameSource(
+        view.runtime,
+        cameraView: () => view.shownCamera,
+        scene: scene,
+        step: 0,
+      );
+      w = builder.warmScene(own, own: true);
+      if (w == null) return (const [], true);
+      _warms[key] = w;
+    }
+    final draws = w.next(budgetMs: budgetMs);
+    return (draws, w.done);
   }
 }

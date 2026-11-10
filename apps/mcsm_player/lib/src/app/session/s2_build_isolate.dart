@@ -65,6 +65,7 @@ class S2BuildIsolate {
   int _ids = 0;
   final _builds = <int, Completer<S2Built>>{};
   final _warms = <int, Completer<List<S2DrawPlan>>>{};
+  final _aheads = <int, Completer<(List<S2DrawPlan>, bool)>>{};
   String? _failed;
 
   /// The UI replica's pose releases, held until this replica applied the
@@ -87,8 +88,12 @@ class S2BuildIsolate {
     for (final c in _warms.values) {
       c.completeError(StateError(m));
     }
+    for (final c in _aheads.values) {
+      c.completeError(StateError(m));
+    }
     _builds.clear();
     _warms.clear();
+    _aheads.clear();
   }
 
   void _reply(Object? m) {
@@ -139,6 +144,22 @@ class S2BuildIsolate {
         } else {
           c?.complete(draws ?? const []);
         }
+      case (
+        'ahead',
+        final int id,
+        final S2PlanMessage? m,
+        final bool done,
+        final double ms,
+        final String? e,
+      ):
+        final draws = m == null ? null : _reader.read(m).$2;
+        final c = _aheads.remove(id);
+        aheadMs += ms;
+        if (e != null) {
+          c?.completeError(StateError(e));
+        } else {
+          c?.complete((draws ?? const [], done));
+        }
     }
   }
 
@@ -185,6 +206,21 @@ class S2BuildIsolate {
     return c.future;
   }
 
+  /// The next of [scene]'s draws while it is added and not shown, listed
+  /// for about [budgetMs] between the frames' builds
+  /// (S2PlanMaker.warmNext), and whether every agent is listed.
+  Future<(List<S2DrawPlan>, bool)> warmNext(String scene, double budgetMs) {
+    if (_failed case final f?) return Future.error(StateError(f));
+    final id = ++_ids;
+    final c = _aheads[id] = Completer<(List<S2DrawPlan>, bool)>();
+    _send.send(('ahead', id, scene, budgetMs));
+    return c.future;
+  }
+
+  /// The build isolate's time listing [warmNext]'s draws and encoding them
+  /// (ms), since last taken: profiles.
+  double aheadMs = 0;
+
   void close() {
     _fail('the s2 build isolate closed');
     _isolate.kill();
@@ -207,6 +243,9 @@ class S2BuildIsolate {
     final index = S2ShaderIndex.load(slice);
     if (index == null) throw StateError('no S2 shaders in $slice');
     final maker = S2PlanMaker(view, index, prefs: prefs);
+    // The rigs' material props, read off this isolate before the first
+    // scene's warm-up needs them.
+    maker.builder.assets.warmRigs();
     final writer = S2PlanWriter();
     List<InputOp> takeOps() {
       final out = [...ops];
@@ -252,6 +291,17 @@ class S2BuildIsolate {
               const <String, double>{},
               '$e\n$st',
             ));
+          }
+          if (ops.isNotEmpty) reply.send(('applied', view.frame, takeOps()));
+        case ('ahead', final int id, final String scene, final double budget):
+          final sw = Stopwatch()..start();
+          try {
+            final (draws, done) = maker.warmNext(scene, budget);
+            final m = writer.write(null, draws);
+            final ms = sw.elapsedMicroseconds / 1000;
+            reply.send(('ahead', id, m, done, ms, null));
+          } catch (e, st) {
+            reply.send(('ahead', id, null, true, 0.0, '$e\n$st'));
           }
           if (ops.isNotEmpty) reply.send(('applied', view.frame, takeOps()));
         case ('warm', final int id, final String scene):

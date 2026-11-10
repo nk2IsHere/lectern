@@ -29,7 +29,7 @@ class S2LookHost {
     S2BuildIsolate? remote,
   }) {
     final maker = remote == null
-        ? S2PlanMaker(view, index, prefs: prefs)
+        ? (S2PlanMaker(view, index, prefs: prefs)..builder.assets.warmRigs())
         : null;
     final runner = S2FrameRunner(
       S2Assets(slice, index, streams: maker?.builder.assets.streams),
@@ -98,6 +98,11 @@ class S2LookHost {
       _built = view.frame;
       onTiming?.call('s2.forward', r.forwardMs);
       r.forwardMs = 0;
+      if (r.aheadMs > 0) {
+        // A background scene's listing and encoding since the last frame.
+        onTiming?.call('s2.aheadList', r.aheadMs);
+        r.aheadMs = 0;
+      }
       _inFlight++;
       final asked = Stopwatch()..start();
       final built = r.build(step, _aspect);
@@ -184,6 +189,7 @@ class S2LookHost {
   void _frameEnded(Duration _) {
     if (_closed) return;
     _recordedMs = 0;
+    _aheadStep();
     if (_waiting == null) return;
     // After the messages already queued: a newer plan among them replaces
     // the waiting one first.
@@ -321,6 +327,111 @@ class S2LookHost {
         );
   }
 
+  /// The scene whose draws are made ready in the background ([ahead]), the
+  /// draws listed and not yet ready, whether the listing is done, and the
+  /// scenes warmed so.
+  String? _ahead;
+  final _aheadDraws = <S2DrawPlan>[];
+  bool _aheadListed = false, _aheadListing = false, _aheadPreparing = false;
+  final _aheadDone = <String>{};
+  final _aheadWaiting = <String>[];
+  final _aheadClock = Stopwatch();
+  var _aheadCount = 0;
+
+  /// The build isolate's listing of a background scene, and the UI's
+  /// making ready, each frame (ms): a 60 Hz frame has room for little more
+  /// next to a heavy shot's build and record.
+  static const _aheadListMs = 2.0, _aheadPrepareMs = 2.0;
+
+  /// Makes [scene]'s draws ready over the frames while it is added and
+  /// not shown (real time, with the build isolate), a little each frame:
+  /// the exe loads a scene added in the background then, so its open finds
+  /// it loaded (formats/s2/exe.md "Background loads"); [warm] at the switch
+  /// does what is left. One scene at a time, each once.
+  void ahead(String scene) {
+    final key = scene.toLowerCase();
+    if (!_paced || _remote == null || _aheadDone.contains(key)) return;
+    if (_ahead?.toLowerCase() == key || _aheadWaiting.contains(key)) return;
+    if (_ahead != null) {
+      _aheadWaiting.add(key);
+      return;
+    }
+    _ahead = scene;
+    _aheadDraws.clear();
+    _aheadListed = false;
+    _aheadCount = 0;
+    _aheadClock
+      ..reset()
+      ..start();
+  }
+
+  /// A scene no longer added: its background warm-up stops.
+  void dropAhead(Set<String> active) {
+    _aheadWaiting.removeWhere((s) => !active.contains(s));
+    if (_ahead case final a? when !active.contains(a.toLowerCase())) {
+      _endAhead(a, 'dropped');
+    }
+  }
+
+  void _endAhead(String scene, String how) {
+    _aheadDone.add(scene.toLowerCase());
+    _ahead = null;
+    _aheadListing = _aheadPreparing = false;
+    _aheadDraws.clear();
+    _log(
+      's2 ahead $scene $how: $_aheadCount draws in '
+      '${_aheadClock.elapsedMilliseconds} ms',
+    );
+    if (_aheadWaiting.isNotEmpty) ahead(_aheadWaiting.removeAt(0));
+  }
+
+  /// One frame's background warm-up: the next agents listed on the build
+  /// isolate when few draws wait, and some of the waiting draws made ready.
+  void _aheadStep() {
+    final scene = _ahead, r = _remote;
+    if (scene == null || r == null) return;
+    if (!_aheadListed && !_aheadListing && _aheadDraws.length < 64) {
+      _aheadListing = true;
+      r
+          .warmNext(scene, _aheadListMs)
+          .then(
+            (got) {
+              _aheadListing = false;
+              if (_ahead != scene) return;
+              _aheadDraws.addAll(got.$1);
+              _aheadCount += got.$1.length;
+              _aheadListed = got.$2;
+            },
+            onError: (Object e) {
+              _aheadListing = false;
+              _once('s2 background warm-up failed: $e');
+              if (_ahead == scene) _endAhead(scene, 'failed');
+            },
+          );
+    }
+    if (_aheadPreparing) return;
+    if (_aheadDraws.isEmpty) {
+      if (_aheadListed && !_aheadListing) _endAhead(scene, 'ready');
+      return;
+    }
+    _aheadPreparing = true;
+    final sw = Stopwatch()..start();
+    // A copy: the list changes while the prepare awaits its shaders.
+    runner
+        .prepareSome(_aheadDraws.take(64).toList(), _aheadPrepareMs)
+        .then(
+          (n) {
+            _aheadPreparing = false;
+            onTiming?.call('s2.aheadPrepare', sw.elapsedMicroseconds / 1000);
+            if (_ahead == scene) _aheadDraws.removeRange(0, n);
+          },
+          onError: (Object e) {
+            _aheadPreparing = false;
+            _once('s2 background prepare failed: $e');
+          },
+        );
+  }
+
   /// Makes ready what every agent of [scene] could draw, shown or hidden
   /// (S2FrameBuilder.sceneDraws), when the scene comes on screen (still
   /// hidden, maybe, behind its opening black-out):
@@ -331,17 +442,42 @@ class S2LookHost {
   /// at the wall clock"). Timed as `load.s2warm`.
   Future<void> warm(String scene) async {
     final sw = Stopwatch()..start();
+    // A scene shown once is ready: no background warm-up when it is
+    // added again or hidden behind the next one.
+    _aheadDone.add(scene.toLowerCase());
+    // A background warm-up of the scene: what it listed and did not make
+    // ready yet goes first; the listing goes on from where it was.
+    final early = <S2DrawPlan>[];
+    if (_ahead?.toLowerCase() == scene.toLowerCase()) {
+      while (_aheadListing || _aheadPreparing) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      early.addAll(_aheadDraws);
+      _endAhead(scene, 'left to its switch');
+    }
     final List<S2DrawPlan> draws;
     try {
-      draws = switch (_remote) {
-        final r? => await r.sceneDraws(scene),
-        null => _maker!.sceneDraws(scene),
-      };
+      draws = [
+        ...early,
+        ...switch (_remote) {
+          final r? => await r.sceneDraws(scene),
+          null => _maker!.sceneDraws(scene),
+        },
+      ];
     } catch (e, st) {
       _once('s2 scene warm-up failed: $e\n$st');
       return;
     }
-    final listed = sw.elapsedMicroseconds / 1000;
+    await _prepareAll(draws, sw, scene, listed: sw.elapsedMicroseconds / 1000);
+  }
+
+  /// [warm]'s making ready of [draws], logged with the time [listed] took.
+  Future<void> _prepareAll(
+    List<S2DrawPlan> draws,
+    Stopwatch sw,
+    String scene, {
+    required double listed,
+  }) async {
     try {
       await runner.prepare(draws);
     } catch (e) {

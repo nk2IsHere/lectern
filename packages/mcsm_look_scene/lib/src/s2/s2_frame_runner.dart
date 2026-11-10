@@ -368,47 +368,25 @@ class S2FrameRunner {
   /// first records one (a cut) does not stall on them. A draw the slice
   /// can't feed is left to the frame, which names the problem.
   Future<void> prepare(List<S2DrawPlan> draws) async {
-    if (draws.isEmpty) return;
+    if (draws.isEmpty) {
+      lastPrepareMs = lastPrepareLoadMs = lastPreparePipelineMs = 0;
+      lastPrepareLayoutMs = lastPrepareFailedMs = lastPrepareTextureMs = 0;
+      lastPrepareErrors = 0;
+      return;
+    }
     final sw = Stopwatch()..start();
     final loads0 = assets.loadMs;
-    bool bundled(String id) => assets.index.shaders[id]?.shard != null;
     await assets.loadShaders({
       for (final d in draws)
-        if (bundled(d.vertex) && bundled(d.pixel ?? _depthOnly(d))) ...[
-          d.vertex,
-          d.pixel ?? _depthOnly(d),
-        ],
+        if (_bundled(d)) ...[d.vertex, d.pixel ?? _depthOnly(d)],
     });
-    final host = _host ??= S2UniformRing();
     final pipelines0 = _pipelineMs;
     final layouts0 = _layoutMs, failed0 = _failedPipelineMs;
     var textureUs = 0, errors = 0;
     for (final d in draws) {
-      if (!bundled(d.vertex) || !bundled(d.pixel ?? _depthOnly(d))) continue;
-      try {
-        final vs = assets.shader(d.vertex);
-        final fs = d.pixel == null ? null : assets.shader(d.pixel!);
-        _drawWith(null, d, host, vs, fs, d.geometry);
-        final at = sw.elapsedMicroseconds;
-        for (final (id, res) in [
-          (d.vertex, d.vertexResources),
-          (d.pixel, d.pixelResources),
-        ]) {
-          if (id == null) continue;
-          for (final t in assets.index.shaders[id]!.textures) {
-            if (res.textures[t.name] case final S2FileTexture f) {
-              _texture(f, t.type);
-            }
-          }
-        }
-        textureUs += sw.elapsedMicroseconds - at;
-      } on StateError {
-        errors++;
-        continue;
-      } on Exception {
-        errors++;
-        continue;
-      }
+      final (us, ok) = _prepareOne(d, sw);
+      textureUs += us;
+      if (!ok) errors++;
     }
     lastPrepareErrors = errors;
     lastPrepareMs = sw.elapsedMicroseconds / 1000;
@@ -417,6 +395,57 @@ class S2FrameRunner {
     lastPrepareLayoutMs = _layoutMs - layouts0;
     lastPrepareFailedMs = _failedPipelineMs - failed0;
     lastPrepareTextureMs = textureUs / 1000;
+  }
+
+  bool _bundled(S2DrawPlan d) {
+    bool bundled(String id) => assets.index.shaders[id]?.shard != null;
+    return bundled(d.vertex) && bundled(d.pixel ?? _depthOnly(d));
+  }
+
+  /// Makes [d]'s pipeline, mesh and slice textures ready (its shards
+  /// loaded); the texture time ([sw]'s microseconds) and whether the slice
+  /// could feed it.
+  (int, bool) _prepareOne(S2DrawPlan d, Stopwatch sw) {
+    if (!_bundled(d)) return (0, true);
+    try {
+      final vs = assets.shader(d.vertex);
+      final fs = d.pixel == null ? null : assets.shader(d.pixel!);
+      _drawWith(null, d, _host ??= S2UniformRing(), vs, fs, d.geometry);
+      final at = sw.elapsedMicroseconds;
+      for (final (id, res) in [
+        (d.vertex, d.vertexResources),
+        (d.pixel, d.pixelResources),
+      ]) {
+        if (id == null) continue;
+        for (final t in assets.index.shaders[id]!.textures) {
+          if (res.textures[t.name] case final S2FileTexture f) {
+            _texture(f, t.type);
+          }
+        }
+      }
+      return (sw.elapsedMicroseconds - at, true);
+    } on StateError {
+      return (0, false);
+    } on Exception {
+      return (0, false);
+    }
+  }
+
+  /// [prepare] of the first of [draws] until [budgetMs] has passed (at
+  /// least one): a scene added in the background is made ready a little
+  /// each frame. Returns how many it took.
+  Future<int> prepareSome(List<S2DrawPlan> draws, double budgetMs) async {
+    final sw = Stopwatch()..start();
+    var n = 0;
+    while (n < draws.length) {
+      final d = draws[n++];
+      if (_bundled(d)) {
+        await assets.loadShaders([d.vertex, d.pixel ?? _depthOnly(d)]);
+      }
+      _prepareOne(d, sw);
+      if (sw.elapsedMicroseconds >= budgetMs * 1000) break;
+    }
+    return n;
   }
 
   gpu.Texture _presentCopy(gpu.Texture t) {
