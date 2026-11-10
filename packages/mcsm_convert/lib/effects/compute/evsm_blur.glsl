@@ -1,24 +1,14 @@
 // Moment shadow maps, blurred: the horizontal pass turns two MSAA depth samples
 // into four moments, and both passes blur a row or column held in shared memory,
 // with fractional width by per-tap weights.
-#ifdef SHADOW_RESOLUTION_MED
+// Features: SHADOW_INPUT_2x POST_SHADOW_SDSM SHADOW_RESOLUTION_LOW SHADOW_RESOLUTION_MED POST_TEXTURE_ARRAY
+#ifdef SHADOW_RESOLUTION_LOW
+#define LAST 243
+#elif defined(SHADOW_RESOLUTION_MED)
 #define LAST 503
 #else
 #define LAST 1023
 #endif
-
-void put(uint slot, vec4 v) {
-  uvec4 bits = floatBitsToUint(v);
-  g0[slot * 4u] = bits.x;
-  g0[slot * 4u + 1u] = bits.y;
-  g0[slot * 4u + 2u] = bits.z;
-  g0[slot * 4u + 3u] = bits.w;
-}
-
-vec4 get(int slot) {
-  uint s = uint(slot) * 4u;
-  return uintBitsToFloat(uvec4(g0[s], g0[s + 1u], g0[s + 2u], g0[s + 3u]));
-}
 
 // Hamburger moments in the quantised basis the shadow lookups undo.
 vec4 moments(float z) {
@@ -32,7 +22,9 @@ vec4 moments(float z) {
 
 #ifdef EVSM_HORIZONTAL
 float depthSample(ivec2 at, int s) {
-#ifdef POST_SHADOW_SDSM
+#if defined(POST_SHADOW_SDSM) && defined(SHADOW_INPUT_2x)
+  return min(texelFetch(Sampler_sPostInput1, at, s).x, texelFetch(Sampler_sPostInput0, at, s).x);
+#elif defined(POST_SHADOW_SDSM)
   return texelFetch(Sampler_sPostInput0, at, s).x;
 #elif defined(SHADOW_INPUT_2x)
   return min(texelFetch(Sampler_sPostInput1, at, s).x, texelFetch(Sampler_sPostOutput0, at, s).x);
@@ -42,6 +34,36 @@ float depthSample(ivec2 at, int s) {
 }
 #endif
 
+void store(ivec2 id, vec4 v) {
+  ivec2 to = id + Camera.sViewportInt.zw;
+#ifdef POST_TEXTURE_ARRAY
+  imageStore(u0, ivec3(to, 0), v);
+#else
+  imageStore(u0, to, v);
+#endif
+}
+
+#if EVSM_RADIUS == 0
+// Blur0: the moments as they are.
+void shaderMain() {
+  ivec2 id = ivec2(gl_GlobalInvocationID.xy);
+  ivec2 at = id + ivec2(Simple.sCopyOffset);
+  vec4 a = moments(depthSample(at, 1)) * 0.5;
+  store(id, fma(moments(depthSample(at, 0)), vec4(0.5), a));
+}
+#else
+void put(uint slot, vec4 v) {
+  uvec4 bits = floatBitsToUint(v);
+  g0[slot * 4u] = bits.x;
+  g0[slot * 4u + 1u] = bits.y;
+  g0[slot * 4u + 2u] = bits.z;
+  g0[slot * 4u + 3u] = bits.w;
+}
+
+vec4 get(int slot) {
+  uint s = uint(slot) * 4u;
+  return uintBitsToFloat(uvec4(g0[s], g0[s + 1u], g0[s + 2u], g0[s + 3u]));
+}
 float blurWidth() {
 #ifdef POST_SHADOW_SDSM
   return texelFetch(sBufferShadowCascades, int(Simple.sIndex) * 13 + 7).x;
@@ -75,11 +97,6 @@ void shaderMain() {
     float w = clamp(width + 0.5 - float(k), 0.0, 1.0) * scale;
     sum += (get(max(me - k, 0)) + get(min(me + k, LAST))) * w;
   }
-
-  ivec2 to = id + Camera.sViewportInt.zw;
-#ifdef POST_TEXTURE_ARRAY
-  imageStore(u0, ivec3(to, 0), sum);
-#else
-  imageStore(u0, to, sum);
-#endif
+  store(id, sum);
 }
+#endif

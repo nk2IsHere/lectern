@@ -23,6 +23,7 @@ class NativeMesh {
     this._references,
     this._common,
     this._files,
+    this._handled,
     this._meshVertex,
     this._buffers,
     this._values,
@@ -54,6 +55,7 @@ class NativeMesh {
       references.addAll(found);
     }
     final files = <String, String>{};
+    final handled = <String, Set<String>>{};
     for (final line in read('effects.txt').split('\n')) {
       final f = line.split('#').first.trim().split(RegExp(r'\s+'));
       // A third column is defines choosing the effect's variant of the file.
@@ -64,7 +66,18 @@ class NativeMesh {
                   .map((d) => '#define ${d.replaceFirst('=', ' ')}\n')
                   .join()
             : '';
-        files[f[0]] = '$defines${read(f[1])}';
+        final text = read(f[1]);
+        files[f[0]] = '$defines$text';
+        // `// Features: A B …`: the program features the file implements,
+        // each checked on its A/B against the translated programs.
+        for (final m in RegExp(
+          r'^// Features:(.*)$',
+          multiLine: true,
+        ).allMatches(text)) {
+          (handled[f[0]] ??= {}).addAll(
+            m[1]!.trim().split(RegExp(r'\s+')).where((x) => x.isNotEmpty),
+          );
+        }
       }
     }
     return NativeMesh._(
@@ -72,6 +85,7 @@ class NativeMesh {
       references,
       read('common.glsl'),
       files,
+      handled,
       read('mesh_vertex.glsl'),
       EffectBuffers.parse(read('buffers.glsl')),
       MaterialValues(slots),
@@ -95,6 +109,9 @@ class NativeMesh {
 
   /// Effect name → its source.
   final Map<String, String> _files;
+
+  /// Effect name → the features its file declares it implements.
+  final Map<String, Set<String>> _handled;
   final _surfaces = <String, String?>{};
 
   /// Materials the generator refused.
@@ -133,7 +150,9 @@ class NativeMesh {
   });
 
   /// A translated vertex shader of [effect], native where it can be: Mesh as
-  /// `mesh_vertex.glsl` around the material's UVs, the rest printed whole.
+  /// `mesh_vertex.glsl` around the material's UVs, an effect with its own
+  /// vertex file (which declares its features) from it, the rest printed
+  /// whole.
   String? vertex(
     String translated,
     int effect,
@@ -149,6 +168,13 @@ class NativeMesh {
         return _splice(translated, '$_common\n$body', crc, features);
       }
     }
+    // A hand-written vertex stage: `<effect>.vertex` in effects.txt.
+    final file = _files['$name.vertex'];
+    if (file != null) {
+      return _handled['$name.vertex']?.containsAll(features) ?? false
+          ? _splice(translated, '$_common\n$file', crc, features)
+          : null;
+    }
     final whole = generatePassShader(translated);
     return whole == null
         ? null
@@ -157,10 +183,10 @@ class NativeMesh {
 
   /// [translated] with the file of [effect] in place of its body, or null
   /// when it has none.
-  /// [checked]: whether the hand-written file was checked against the
-  /// exe on this variant's features; an unchecked one stays translated (a
-  /// file implements only the features it was written against, and an
-  /// absent feature would compile and quietly not apply).
+  /// A file implements only the features it declares (`// Features:`),
+  /// and an absent one would compile and quietly not apply, so a variant
+  /// with any other feature stays translated. [checked]: for a file that
+  /// declares none, whether it was checked on this variant.
   String? effectFragment(
     String translated,
     String effect,
@@ -171,7 +197,10 @@ class NativeMesh {
     if (_skip.contains(effect)) return null;
     final file = _files[effect];
     if (file != null) {
-      if (!checked) return null;
+      final handled = _handled[effect];
+      if (handled == null ? !checked : !handled.containsAll(features)) {
+        return null;
+      }
       return _splice(translated, '$_common\n$file', crc, features);
     }
     // A scene pass is a material's alpha test around a fixed output, so its
