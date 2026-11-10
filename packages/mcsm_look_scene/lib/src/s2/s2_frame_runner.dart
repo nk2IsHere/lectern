@@ -221,6 +221,14 @@ class S2FrameRunner {
   /// its submission to the GPU's completion (ms; profiles).
   double lastRecordMs = 0, lastGpuMs = 0;
 
+  /// The last frame's GPU time of its own (ms; profiles): from its
+  /// submission or the previous frame's completion, whichever is later, to
+  /// its completion. Submission to completion counts the wait behind the
+  /// frame before it too, which with two frames on the GPU is most of it.
+  double lastGpuOwnMs = 0;
+  final _gpuClock = Stopwatch()..start();
+  int _lastDoneUs = 0;
+
   /// The last frame's CPU time loading assets (shards included) and
   /// creating pipelines (ms; profiles): the first-use work in its record.
   double lastLoadMs = 0, lastPipelineMs = 0;
@@ -310,10 +318,14 @@ class S2FrameRunner {
     lastRecordMs = record.elapsedMicroseconds / 1000;
     lastLoadMs = assets.loadMs - loadsBefore;
     lastPipelineMs = _pipelineMs;
-    final onGpu = Stopwatch()..start();
+    final submitted = _gpuClock.elapsedMicroseconds;
     cb.submit(
       completionCallback: (ok) {
-        lastGpuMs = onGpu.elapsedMicroseconds / 1000;
+        final now = _gpuClock.elapsedMicroseconds;
+        lastGpuMs = (now - submitted) / 1000;
+        final from = submitted > _lastDoneUs ? submitted : _lastDoneUs;
+        lastGpuOwnMs = (now - from) / 1000;
+        _lastDoneUs = now;
         if (ok && copy != null) presented = copy;
         done.complete(ok);
       },

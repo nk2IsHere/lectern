@@ -97,10 +97,11 @@ class S2LookHost {
       onTiming?.call('s2.forward', r.forwardMs);
       r.forwardMs = 0;
       _inFlight++;
+      final asked = Stopwatch()..start();
       _pending = r
           .build(step, _aspect)
           .then(
-            _runWhenRoom,
+            (b) => _runWhenRoom(b, asked),
             onError: (Object e) => _once('s2 frame build failed: $e'),
           )
           .whenComplete(() => _inFlight--);
@@ -121,11 +122,19 @@ class S2LookHost {
   }
 
   /// Runs [b]'s plan once fewer than two frames are on the GPU (plans
-  /// arrive in order, and wait in it).
-  Future<void> _runWhenRoom(S2Built b) async {
+  /// arrive in order, and wait in it). [asked] runs from its build
+  /// request: profiles split the frame's wait into the plan's
+  /// (`s2.awaitPlan`) and the GPU's room (`s2.awaitRoom`).
+  Future<void> _runWhenRoom(S2Built b, Stopwatch asked) async {
+    final arrived = asked.elapsedMicroseconds;
     while (_onGpu.length >= 2) {
       await _onGpu.first;
     }
+    onTiming?.call('s2.awaitPlan', arrived / 1000);
+    onTiming?.call(
+      's2.awaitRoom',
+      (asked.elapsedMicroseconds - arrived) / 1000,
+    );
     final run = _run(b);
     if (run == null) return;
     _onGpu.add(run);
@@ -148,6 +157,7 @@ class S2LookHost {
       // The last finished frame's command recording and GPU time.
       t('s2.record', runner.lastRecordMs);
       t('s2.gpu', runner.lastGpuMs);
+      t('s2.gpuOwn', runner.lastGpuOwnMs);
       // Its first-use work: asset loads and pipeline creation.
       t('s2.recordLoad', runner.lastLoadMs);
       t('s2.pipelines', runner.lastPipelineMs);
