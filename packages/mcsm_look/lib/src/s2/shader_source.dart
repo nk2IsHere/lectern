@@ -71,6 +71,12 @@ Map<String, Object?> s2ShaderRecordFromSource(String source, String stage) {
     for (final m in RegExp(r'buffer (Raw\w+) \{').allMatches(source))
       m[1]!: 'buffer',
   };
+  // Storage buffers the stage only reads: dispatches that share one need
+  // no barrier between them.
+  final readonly = [
+    for (final m in RegExp(r'readonly buffer (Raw\w+) \{').allMatches(source))
+      m[1]!,
+  ];
   // A depth-clamped vertex stage (mcsm_convert's GlslTranslator.clampDepth)
   // hands its unclamped depth to the slice's depth-clamp pixel shader.
   final depthClamp = RegExp(
@@ -84,6 +90,7 @@ Map<String, Object?> s2ShaderRecordFromSource(String source, String stage) {
     'samplers': samplers,
     if (attributes.isNotEmpty) 'attributes': attributes,
     if (storage.isNotEmpty) 'storage': storage,
+    if (readonly.isNotEmpty) 'readonly': readonly,
     'bindings': [
       for (final t in textures)
         {'name': t['name'], 'size': 0, 'sampler': ?pairs[t['name']]},

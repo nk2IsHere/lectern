@@ -168,6 +168,11 @@ class S2Shader {
       key as String: value as String,
   };
 
+  /// The storage buffers it only reads (`readonly buffer`).
+  late final Set<String> readonlyStorage = {
+    for (final n in (json['readonly'] as List?) ?? const []) n as String,
+  };
+
   /// The bundle entry (`g<hash>`) and shard, when it bundled.
   String? get entry =>
       build?['state'] == 'bundled' ? build!['entry'] as String : null;
@@ -304,8 +309,16 @@ class _SourceShaders extends MapBase<String, S2Shader> {
   final Map<String, Map<String, Object?>> _build;
   final _read = <String, S2Shader?>{};
 
+  // The runner asks for a shader several times a draw: a read one is
+  // found without a closure made per call.
   @override
-  S2Shader? operator [](Object? id) => _read.putIfAbsent('$id', () {
+  S2Shader? operator [](Object? id) {
+    final had = _read[id];
+    if (had != null || _read.containsKey(id)) return had;
+    return _read['$id'] = _load(id);
+  }
+
+  S2Shader? _load(Object? id) {
     final b = _build[id];
     final source = b?['source'] as String?;
     if (b == null || source == null) return null;
@@ -317,7 +330,7 @@ class _SourceShaders extends MapBase<String, S2Shader> {
     };
     final text = File('$_dir/$source').readAsStringSync();
     return S2Shader(s2ShaderRecordFromSource(text, stage), b);
-  });
+  }
 
   @override
   Iterable<String> get keys =>

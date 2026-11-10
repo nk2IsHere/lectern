@@ -7,6 +7,16 @@ part of 's2_frame_runner.dart';
 /// bytes go back to the target after the pass; a pass that samples through
 /// one samples the twin, refreshed from the target first. The copies go
 /// through a buffer, since a texture copy needs equal formats.
+/// A draw's target textures, its vertex stage's then its pixel stage's in
+/// binding order (a plan's draws are not changed once made).
+List<S2TargetTexture> _targetTexturesOf(S2DrawPlan d) => [
+  for (final res in [d.vertexResources, d.pixelResources])
+    for (final t in res.textures.values)
+      if (t is S2TargetTexture) t,
+];
+
+final _targetTextures = Expando<List<S2TargetTexture>>('S2 target textures');
+
 extension _RunnerSrgb on S2FrameRunner {
   bool _srgbCapable(String target) {
     final f = _specs[target]?.format;
@@ -79,16 +89,19 @@ extension _RunnerSrgb on S2FrameRunner {
   /// it keeps, in the view each is used through. The copies are lazy: a
   /// target drawn through an sRGB view and then read through one (PostColor
   /// into SMAA's final pass, SMAA's into FinalResolve) needs none.
+  /// Each texture object is looked at once a pass: a sync only ever clears
+  /// a stale mark, so a second look at the same target and view does
+  /// nothing (the G-buffer and main passes' thousands of draws share a
+  /// few targets).
   void _srgbBefore(gpu.CommandBuffer cb, S2RenderPassPlan r) {
+    final seen = _srgbSeen..clear();
     for (final d in r.draws) {
-      for (final res in [d.vertexResources, d.pixelResources]) {
-        for (final t in res.textures.values) {
-          if (t is! S2TargetTexture || !_srgbCapable(t.target)) continue;
-          if (t.srgb) {
-            _srgbSyncTwin(cb, t.target);
-          } else {
-            _srgbSyncBase(cb, t.target);
-          }
+      for (final t in _targetTextures[d] ??= _targetTexturesOf(d)) {
+        if (!seen.add(t) || !_srgbCapable(t.target)) continue;
+        if (t.srgb) {
+          _srgbSyncTwin(cb, t.target);
+        } else {
+          _srgbSyncBase(cb, t.target);
         }
       }
     }

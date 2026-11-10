@@ -43,7 +43,7 @@ extension _RunnerSlots on S2FrameRunner {
         data = Uint8List(want);
         if (bytes != null) data.setRange(0, bytes.length, bytes);
       }
-      return host.emplace(ByteData.sublistView(data));
+      return host.emplace(data);
     }();
   }
 
@@ -177,6 +177,13 @@ class _ShaderSlots {
       samplers = List.filled(info.samplers.length, null);
   final gpu.Shader shader;
   final List<gpu.UniformSlot?> uniforms;
+
+  /// A compute stage's storage slots by name, per kind (image, texel
+  /// buffer, buffer): the skinning's hundreds of dispatches a frame each
+  /// bind two, and the slot cache's keys are names joined with their kind.
+  final images = <String, gpu.StorageSlot>{};
+  final texels = <String, gpu.StorageSlot>{};
+  final buffers = <String, gpu.StorageSlot>{};
 
   /// A texture's separate-texture or texel-buffer slot, by its type.
   final List<gpu.StorageSlot?> textures;

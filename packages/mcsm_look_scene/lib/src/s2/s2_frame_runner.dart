@@ -60,6 +60,9 @@ class S2FrameRunner {
   /// Targets whose sRGB twin holds newer bytes than the target, and whose
   /// target holds newer bytes than the twin (s2_runner_srgb.dart).
   final _baseStale = <String>{}, _twinStale = <String>{};
+
+  /// The texture objects a pass's sRGB check has looked at.
+  final _srgbSeen = HashSet<S2TargetTexture>.identity();
   final _slots = Expando<Map<String, Object>>('S2 shader slots');
   final _fileTextures = Expando<gpu.Texture>('S2 file textures');
   final _packed = Expando<Map<Object, (gpu.VertexLayout, Uint8List)>>(
@@ -91,12 +94,14 @@ class S2FrameRunner {
   gpu.DeviceBuffer? _srgbStaging;
   S2UniformRing? _host;
 
-  /// Every shader id [plan] uses.
+  /// Every shader id [plan] uses that a draw recorded before (its shards
+  /// loaded then, and they stay) does not.
   Set<String> shadersOf(S2FramePlan plan) => {
     for (final p in plan.passes)
       ...switch (p) {
         final S2RenderPassPlan r => [
-          for (final d in r.draws) ...[d.vertex, d.pixel ?? _depthOnly(d)],
+          for (final d in r.draws)
+            if (_setups[d] == null) ...[d.vertex, d.pixel ?? _depthOnly(d)],
         ],
         final S2DispatchPlan c => [c.shader],
       },
@@ -322,6 +327,8 @@ class S2FrameRunner {
     lastRecordMs = record.elapsedMicroseconds / 1000;
     lastLoadMs = assets.loadMs - loadsBefore;
     lastPipelineMs = _pipelineMs;
+    // The frame's constant blocks, written once.
+    host.flush();
     final submitted = _gpuClock.elapsedMicroseconds;
     cb.submit(
       completionCallback: (ok) {
@@ -781,25 +788,28 @@ class S2FrameRunner {
     S2UniformRing host,
     _Bound bound,
   ) {
-    final info = assets.index.shaders[id]!;
+    var c = _stages[res];
+    if (c == null || !(identical(c.id, id) || c.id == id)) {
+      c = _stages[res] = _StageInputs(this, id, assets.index.shaders[id]!, res);
+    }
+    final info = c.info;
     final slots = _slotsOf(shader, info);
     final last = bound.of(info);
-    final blocks = info.blocks.length, textures = info.textures.length;
+    final blocks = c.blocks.length, textures = c.textures.length;
     for (var i = 0; i < blocks; i++) {
-      final b = info.blocks[i];
       // The declared rows only: the exe's buffers may be longer.
-      final view = _uniform(host, res.blocks[b.name], b.rows * 16);
+      final view = _uniform(host, c.blocks[i], c.bytes[i]);
       if (identical(last[i], view)) continue;
       pass.bindUniform(
-        slots.uniforms[i] ??= _uniformSlot(shader, b.name),
+        slots.uniforms[i] ??= _uniformSlot(shader, info.blocks[i].name),
         view,
       );
       last[i] = view;
     }
     for (var i = 0; i < textures; i++) {
       final t = info.textures[i];
-      final ref = res.textures[t.name];
-      if (t.type == 'textureBuffer' || t.type == 'utextureBuffer') {
+      final ref = c.textures[i];
+      if (c.texel[i]) {
         final (view, format) = switch (ref) {
           final S2BufferTexture b => (_inline(b.bytes), b.format),
           final S2BufferTextureRef r => (
@@ -831,22 +841,27 @@ class S2FrameRunner {
       );
       last[blocks + i] = texture;
     }
-    for (var i = 0; i < info.samplers.length; i++) {
-      final (slot, comparison) = info.samplers[i];
-      final s =
-          res.samplers[slot] ??
-          (comparison ? s2DefaultCompareSampler : s2DefaultSampler);
-      final sampler = _sampler(s);
+    for (var i = 0; i < c.samplers.length; i++) {
+      final sampler = c.samplers[i];
       if (identical(last[blocks + textures + i], sampler)) continue;
       pass.bindSeparateSampler(
-        slots.samplers[i] ??= _samplerSlot(shader, slot),
+        slots.samplers[i] ??= _samplerSlot(shader, info.samplers[i].$1),
         sampler,
       );
       last[blocks + textures + i] = sampler;
     }
   }
 
+  /// Each stage's inputs in its shader's interface order (_StageInputs),
+  /// by the stage's resources: a kept draw's are the same object frame
+  /// after frame.
+  final _stages = Expando<_StageInputs>('S2 stage inputs');
+
   final _computePipelines = <String, gpu.ComputePipeline>{};
+
+  /// What the open compute pass's dispatches read and wrote since its last
+  /// barrier (s2_runner_compute.dart).
+  final _sinceBarrier = _Access();
 
   /// What each draw recorded so far was set up with ([_drawWith]).
   final _setups = Expando<_DrawSetup>('S2 draw setups');
@@ -874,6 +889,36 @@ typedef _DrawSetup = ({
   List<gpu.DeviceBuffer> slots,
   Uint8List? inlineVertices,
 });
+
+/// A draw stage's inputs in its shader's interface order: its blocks with
+/// the bytes each binds, its textures (and which are texel buffers) and
+/// its sampler objects, found once by name. A plan's resources are not
+/// changed once made, and the runner's sampler for a state is always the
+/// same object, so a kept draw binds from these without a name lookup.
+final class _StageInputs {
+  _StageInputs(S2FrameRunner runner, this.id, this.info, S2Resources res)
+    : blocks = [for (final b in info.blocks) res.blocks[b.name]],
+      bytes = [for (final b in info.blocks) b.rows * 16],
+      textures = [for (final t in info.textures) res.textures[t.name]],
+      texel = [
+        for (final t in info.textures)
+          t.type == 'textureBuffer' || t.type == 'utextureBuffer',
+      ],
+      samplers = [
+        for (final (slot, comparison) in info.samplers)
+          runner._sampler(
+            res.samplers[slot] ??
+                (comparison ? s2DefaultCompareSampler : s2DefaultSampler),
+          ),
+      ];
+  final String id;
+  final S2Shader info;
+  final List<Uint8List?> blocks;
+  final List<int> bytes;
+  final List<S2TextureRef?> textures;
+  final List<bool> texel;
+  final List<gpu.McsmSampler> samplers;
+}
 
 /// The texel buffer an input the plan leaves out reads (zeros).
 final _zeroTexel = Uint8List(16);
