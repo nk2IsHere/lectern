@@ -185,6 +185,16 @@ The walk box file format is in [scene](../scene.md) "WalkBoxes (`.wbox`)".
 - The track solver samples the animation every 0.1 s, keeps the time whose camera has the target nearest its view axis (anywhere, and inside the frustum), then refines around the inside best with a tenth of the step while the step stays above 1e-4. [EXE 0x8106e0]
 - Lua may write a NavCam's `NavCam::EnumMode` by value name; the names number from 1 in value order (`eNone` is 1). [EXE 0x5cec32]
 
+### In Minecraft2.exe
+
+- `CameraSettle` (0x1404ad5f0) finds the agent's NavCam and calls 0x14043d130, which stores the snap flag (+0x172) and with true runs the NavCam's update (0x14043d150) at once. [EXE2 0x1404ad5f0, 0x14043d130]
+- The NavCam keeps its keys in members that key callbacks set (`MethodOptimizedImpl<NavCam, …>` per key type, registered at setup, 0x14043bdc0), so a Lua write reaches it at the next flush. [EXE2 0x14043bdc0]
+- A pan camera's rig (Minecraft2ReticleCameraControl.lua) is made in the camera-change callback of the cut to that camera: the two NavCams are created, given their animation, mode, target, dampen and limits, and the horizontal one attached to the camera's parent.
+  At a chore camera cut that callback runs in flush #5, which runs the keys it wrote before the frame's NavCam update ([properties](properties.md) "Key callbacks and flushes"), so both NavCams update in the cut's own frame: with their targets at the origin, each poses at its animation's time 0 (the vertical one 10° below the horizontal on CaveWonders' `cam_chored_move`), and the next frame damps toward the solved times. [ORACLE2 Cave Wonders first chored walk, `$MCSM_DATA/evidence/navcam/oracle/cw1`]
+  That first pose lasts: the reticle's proxies are placed from the camera itself each frame, so the vertical NavCam's track keeps the pitch it starts from.
+- `ResetThreaded` settles nothing at a cut: the rig's `SetCamera` thread starts the reset before `ReticleCameraControl_ActivateCamera` lists the new camera, so its loop finds no active camera and the reset ends at once, in the exe as in the port. [ORACLE2 Cave Wonders first chored walk]
+- A follow camera's player proxy is put each frame, in the reticle's script thread, at `AgentGetWorldPos(player, "NavCam - Target Agent Node")`; a walking player's PathMover moves the node only at the Movers, after the script step and the NavCams, so the proxy and the horizontal NavCam's track follow where the player stood after the last frame ([s2/bindings](../../s2/bindings.md) "Pathing and movers"). [ORACLE2 ep201 Beacon Town - Freewalk]
+
 ### The Ep102 ghast-fight pan cam
 
 - `cam_ghastCombat` (Field of View 60, `cam_pan.prop`, `Pan Cam - Keep Agent On Screen` true) sits on `cam_ghastCombat_parent`, which is on Jesse's own node, and takes cam_reticleV's pose every post-update. [LOCAL]

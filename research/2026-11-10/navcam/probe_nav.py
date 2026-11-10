@@ -4,8 +4,8 @@ code, on stdout. The probe notes the step's frame (S2CW_F0) and emits, as
 `probe` events in the exe (H.emit) or `PROBE` prints in the port:
 every CameraSettle with the camera's world pose and NavCam times before and
 after it; every ReticleCameraControl_Reset, _OnCameraChange and
-_InitializeCamera, ReticleController_SetScreenPos and
-AgentSetWorldPosFromLogicalScreenPos call; and from F0 + from to F0 + to
+_InitializeCamera call, and in the window every ReticleController_SetScreenPos
+and AgentSetWorldPosFromLogicalScreenPos call; and from F0 + from to F0 + to
 (every `every` frames after the first 60) the pan camera <cam>'s reticle
 NavCams (pose, animation time, min, max, locked), its proxies, the reticle's
 screen place, the scene camera and the player's NavCam target node."""
@@ -30,7 +30,7 @@ PROBE = (
  'wrap("ReticleCameraControl_Reset", function(o, ...) NCP(fr() .. " reset " .. tostring((...))) return o(...) end) '
  'wrap("ReticleCameraControl_OnCameraChange", function(o, n, ...) NCP(fr() .. " camchange " .. tostring(n)) return o(n, ...) end) '
  'wrap("ReticleCameraControl_InitializeCamera", function(o, c, ...) NCP(fr() .. " init " .. tostring(c and AgentGetName(c))) local r = o(c, ...) NCP(fr() .. " init done " .. tostring(c and AgentGetName(c))) return r end) '
- 'wrap("ReticleController_SetScreenPos", function(o, x, y, ...) NCP(fr() .. " setscreen " .. tostring(x) .. "," .. tostring(y)) return o(x, y, ...) end) '
+ 'wrap("ReticleController_SetScreenPos", function(o, x, y, ...) if fr() >= ' + str(lo) + ' and fr() <= ' + str(hi) + ' then NCP(fr() .. " setscreen " .. tostring(x) .. "," .. tostring(y)) end return o(x, y, ...) end) '
  'wrap("AgentSetWorldPosFromLogicalScreenPos", function(o, a, sp, d, c, ...) local r = o(a, sp, d, c, ...) local an = type(a) == "string" and a or (a and AgentGetName(a)) if string.find(an, "' + obj + '") and fr() >= ' + str(lo) + ' and fr() <= ' + str(hi) + ' then NCP(fr() .. " fromscreen " .. an .. " sp=" .. tostring(sp and sp.x) .. "," .. tostring(sp and sp.y) .. " d=" .. tostring(d) .. " via " .. tostring(c and AgentGetName(c)) .. " -> " .. v3(AgentGetWorldPos(a))) end return r end) '
  'Callback_OnPostUpdate:Add(function() local r = fr() '
  'if r >= ' + str(lo) + ' and r <= ' + str(hi) + ' and (r < ' + str(lo + 60) + ' or r % ' + str(ev) + ' == 0) then '

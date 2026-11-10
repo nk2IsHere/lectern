@@ -43,6 +43,8 @@ The frame steps and flushes named here (flush #1 to #6, frame step 9 and 10) are
 - A **flush** runs each dirty record's callbacks as new threads with `(key Symbol, value re-read now)`.
 - Two writes before a flush give one call.
 - The flush runs its queue first in, first out (0x42d460), and a Lua key callback runs as a new thread at once.
+- It loops while the queue is not empty, for at most 150 times the queue's length at its start, so the keys a callback writes run their callbacks in the same flush. [EXE 0x42d460–0x42d4a0]
+  In Minecraft2.exe a chore camera cut's change callbacks (the scene's "Active Camera" key callbacks, in flush #5) make and set up a pan camera's NavCams, and those NavCams take their animation, mode and target before the frame's NavCam update ([walking](walking.md) "NavCams"). [ORACLE2 Cave Wonders first chored walk]
 - The flush counter that every flush (`WaitForCallbacks`) advances is the global [0xdd97bc]. [EXE 0xdd97bc]
 - `PropProcessCallbacks(set, 1)` runs the dirty callbacks of the set and of every set that inherits from it within the call: `Scene::RestoreAgent`'s Location Info write (0x49cc0a) reaches the agent props' handler 0x4ebfa0 inside the call. [EXE 0x49cc0a, 0x4ebfa0] [INF reading of flag 1]
 - `PropertyHasKeyCallback(set, key [, fn])` with two arguments answers whether the key has any callback at all. [EXE 0x749c00]
