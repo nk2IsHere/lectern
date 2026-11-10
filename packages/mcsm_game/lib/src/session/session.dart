@@ -368,6 +368,13 @@ class GameSession implements SceneHooks {
       : null;
   S2MaterialRuntime? _s2MaterialRuntime;
 
+  /// What the next tick's queued scene adds wait for in real time: a
+  /// preloaded scene's reads on the workers (S2MaterialRuntime.loading),
+  /// so the add's tick reads none of them itself; null when nothing waits.
+  /// Waiting changes only when the tick runs, never what it does.
+  Future<void>? get loadsBeforeTick =>
+      scenes.addsQueued ? _s2MaterialRuntime?.loading : null;
+
   /// Whether [agent]'s skeleton mixed in the last render step (always on
   /// S1, whose Footsteps2 mixes it itself).
   bool s2SkeletonMixed(String agent) => s2Visibility?.mixedLast(agent) ?? true;
@@ -689,6 +696,7 @@ class GameSession implements SceneHooks {
   @override
   void sceneOpenFinished(GameScene s) {
     runtime.log.add(runtime.time, 'scene_open', {'scene': s.name});
+    preloader?.scenePackage(s.name);
     _hook('EngineOnSceneOpenFinished', s);
   }
 

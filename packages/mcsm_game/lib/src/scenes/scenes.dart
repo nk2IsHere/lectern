@@ -562,6 +562,9 @@ class SceneManager {
     _adds.add((name, code));
   }
 
+  /// Whether a scene add waits for the next frame's processing.
+  bool get addsQueued => _adds.isNotEmpty;
+
   void remove(String name) => _removes.add(name);
 
   /// Drops the queued opens, adds and removes (a boot's menu steps stand in

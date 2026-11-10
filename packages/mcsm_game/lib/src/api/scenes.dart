@@ -53,6 +53,11 @@ void bindSceneApi(LuaContext ctx) {
     }
     final p = s.preloader;
     p?.scene(scene.name);
+    p?.scenePackage(scene.name);
+    // S2: its agents' mesh and material reads ahead of its add.
+    if (s.slice.jobs case final pool? when p != null) {
+      s.s2MaterialRuntime?.preloadScene(scene.name, pool, p.defer);
+    }
     final entry = s.slice.agent(scene.name, scene: scene.name);
     if (p == null || entry == null) return 0;
     final dlg = s.slice.agentValueOf(entry, 'Scene - Dialog');

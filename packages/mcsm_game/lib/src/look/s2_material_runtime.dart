@@ -1,3 +1,7 @@
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:mcsm_jobs/mcsm_jobs.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
@@ -21,19 +25,138 @@ class S2MaterialRuntime {
   /// resource is.
   final _sets = <String, PropSet?>{};
 
+  /// Reads the slice's rigs' material props ahead, off this isolate
+  /// (S2SliceAssets.warmRigs): the first scene's character materials need
+  /// them.
+  void warmRigs() => _assets.warmRigs();
+
+  /// [entry]'s meshes' stems, in its mesh order.
+  static Iterable<String> _stems(SliceAgent entry) sync* {
+    for (final m in (entry.json['meshes'] as List?) ?? const []) {
+      if (m is! Map || m['mesh'] is! String) continue;
+      yield (m['mesh'] as String).replaceFirst(_d3dmesh, '');
+    }
+  }
+
+  static final _d3dmesh = RegExp(r'\.d3dmesh$', caseSensitive: false);
+
+  /// Reads [entry]'s meshes and materials as [attach] will, and makes no
+  /// set: a scene's preload reads them between frames, so its add finds
+  /// them read, as the exe loads an added scene's resources in the
+  /// background (formats/s2/exe.md "Background loads").
+  void prefetch(SliceAgent entry) {
+    for (final stem in _stems(entry)) {
+      final handles = _assets.materialHandles(stem);
+      if (handles == null) continue;
+      for (var i = 0; i < handles.length; i++) {
+        _assets.materialOf(stem, handles, i);
+      }
+    }
+  }
+
+  /// Reads [entries]' meshes' glb heads on [pool]'s workers, a few dozen
+  /// meshes a job, for [attach] to find: a scene add's agent setup reads
+  /// every mesh's head (BeaconTown: ~2,400 meshes, ~58 MB of JSON), which
+  /// the exe reads on its loading thread while the shown scene plays
+  /// (formats/s2/exe.md "Background loads").
+  Future<void> prefetchOnWorkers(Iterable<SliceAgent> entries, JobPool pool) {
+    final jobs = <Future<void>>[];
+    final stems = <String>{
+      for (final e in entries)
+        for (final stem in _stems(e))
+          if (!_assets.hasHead(stem)) stem,
+    }.toList();
+    final root = runtime.slice.root;
+    for (var at = 0; at < stems.length; at += 48) {
+      final part = stems.sublist(at, math.min(at + 48, stems.length));
+      late final Future<void> job;
+      job = pool
+          .run(
+            _headsJob(root, part),
+            priority: JobPriority.preload,
+            label: 's2 mesh heads',
+          )
+          .then((heads) {
+            for (var i = 0; i < part.length; i++) {
+              if (heads[i] case final h?) _assets.seedHead(part[i], h);
+            }
+          }, onError: (Object _) {})
+          .whenComplete(() => _loading.remove(job));
+      _loading.add(job);
+      jobs.add(job);
+    }
+    return Future.wait(jobs);
+  }
+
+  /// A preloaded [scene]'s reads ahead of its add (ScenePreload): its
+  /// agents' entries decoded, their meshes' heads read on [pool]'s workers
+  /// ([prefetchOnWorkers]), then their materials read between frames
+  /// ([defer]: the preloader's pump), so the add reads none; [loading]
+  /// covers them.
+  void preloadScene(
+    String scene,
+    JobPool pool,
+    void Function(void Function() work) defer,
+  ) {
+    final slice = runtime.slice;
+    final agents = [...slice.sceneAgents(scene)];
+    late final Future<void> chain;
+    chain = slice
+        .prefetchAgentJson(agents)
+        .then((_) => prefetchOnWorkers(agents, pool))
+        .then((_) {
+          for (final a in agents) {
+            defer(() => prefetch(a));
+          }
+        }, onError: (Object _) {})
+        .whenComplete(() => _loading.remove(chain));
+    _loading.add(chain);
+  }
+
+  final _loading = <Future<void>>{};
+
+  /// The head reads [prefetchOnWorkers] has running; null when none.
+  Future<void>? get loading => _loading.isEmpty
+      ? null
+      : Future.wait(_loading.toList()).then((_) {}, onError: (Object _) {});
+
+  /// The worker's half of [prefetchOnWorkers] (static: it must not capture
+  /// the runtime): each mesh's head cut to what the material reads take.
+  static List<Map<String, Object?>?> Function() _headsJob(
+    String root,
+    List<String> stems,
+  ) =>
+      () => [
+        for (final stem in stems)
+          () {
+            final f = File('$root/meshes/$stem.glb');
+            if (!f.existsSync()) return null;
+            final json = readGlbHead(f);
+            return <String, Object?>{
+              'meshes': [
+                for (final m
+                    in (json['meshes'] as List? ?? const []).cast<Map>())
+                  if ((m['name'] as String? ?? '').endsWith(' streams'))
+                    {
+                      'name': m['name'],
+                      'extras': {
+                        'materials': (m['extras'] as Map)['materials'],
+                      },
+                    },
+              ],
+              'materials': ?json['materials'],
+            };
+          }(),
+      ];
+
   /// Adds the runtime sets of [entry]'s meshes to [props], in mesh then
   /// material order. [formats/s2/materials.md]
   void attach(SliceAgent entry, PropSet props) {
-    for (final m in (entry.json['meshes'] as List?) ?? const []) {
-      if (m is! Map || m['mesh'] is! String) continue;
-      final stem = (m['mesh'] as String).replaceFirst(
-        RegExp(r'\.d3dmesh$', caseSensitive: false),
-        '',
-      );
-      final streams = _assets.streams(stem);
-      if (streams == null) continue;
-      for (var i = 0; i < streams.materialHandles.length; i++) {
-        final found = _assets.material(stem, streams, i);
+    for (final stem in _stems(entry)) {
+      final handles = _assets.materialHandles(stem);
+      if (handles == null) continue;
+      for (var i = 0; i < handles.length; i++) {
+        final found = _assets.materialOf(stem, handles, i);
         if (found == null) continue;
         final (material, chain) = found;
         final set = _sets.putIfAbsent(

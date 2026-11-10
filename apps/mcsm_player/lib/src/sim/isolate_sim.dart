@@ -273,6 +273,9 @@ class IsolateSim implements SimClient {
             final (dt, ops, req, trace) =
                 arg! as (double, List<InputOp>, DrawRequest, bool);
             host.input(ops);
+            // A scene add waits for its scene's reads on the workers (the
+            // exe's loading thread's), so its tick reads none of them.
+            await host.loadsBeforeTick();
             // Pipelined: the frame is presented about one frame from now.
             sink?.delay = dt;
             final core = host.tick(dt);

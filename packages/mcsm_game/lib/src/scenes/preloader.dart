@@ -4,6 +4,7 @@
 // miss still loads in place (a counted hitch).
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
@@ -221,6 +222,24 @@ class Preloader {
   /// slice's `<stem>_*.chore`, at most [limit]), which its scripts play by
   /// names they build when the moment comes (QuickTimeEvent_UI.lua's
   /// `ui_action_promptShowKeyboardDown` on a QTE's first frame).
+  /// A scene's runtime preload package (`<scene>.preloadpackagerts`, which
+  /// lists the chores and clips its open loads: the recap's has the
+  /// beacon beams' idle, which starts when they show at 50.5 s), its
+  /// chores parsed ahead (their clips follow); S2 slices only have them.
+  void scenePackage(String scene) => _defer(() {
+    final f = File(
+      '${slice.root}/json/preloadpackagerts/$scene.preloadpackagerts.json',
+    );
+    if (!f.existsSync()) return;
+    final root = (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map;
+    for (final r in (root['mResources'] as List? ?? const []).cast<Map>()) {
+      final name = (r['mResourceName'] as Map?)?['name'];
+      if (name is String && name.toLowerCase().endsWith('.chore')) {
+        choreFile(name);
+      }
+    }
+  });
+
   void uiScene(String scene, {int limit = 64}) {
     final name = scene.toLowerCase();
     if (!name.startsWith('ui_') || !name.endsWith('.scene')) return;
@@ -451,6 +470,10 @@ class Preloader {
 
   /// Whether chain work is waiting ([_defer]).
   bool get pending => _work.isNotEmpty || _pumping;
+
+  /// Runs [f] from the event loop, outside the frame, in the pump's
+  /// slices (preload work of the session's own: S2's material reads).
+  void defer(void Function() f) => _defer(f);
 
   void _defer(void Function() f) {
     _work.add(f);

@@ -467,6 +467,23 @@ class SimHost {
   /// restored bridge): [resync] before the next frame.
   bool _resyncPending = false;
 
+  /// Waits, at most [limit], for the reads the next tick's queued scene
+  /// adds need (GameSession.loadsBeforeTick: a preloaded scene's on the
+  /// workers), timed as `load.adds`: the add then reads none itself.
+  Future<void> loadsBeforeTick({
+    Duration limit = const Duration(seconds: 3),
+  }) async {
+    final w = game.loadsBeforeTick;
+    if (w == null) return;
+    final sw = Stopwatch()..start();
+    try {
+      await w.timeout(limit);
+    } on Object {
+      // Too slow, or failed: the tick reads what is missing itself.
+    }
+    _time('load.adds', sw.elapsedMicroseconds / 1000);
+  }
+
   /// One game frame of [dt] seconds.
   FrameSnapshot tick(double dt) {
     if (_resyncPending) {

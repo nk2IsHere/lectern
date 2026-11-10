@@ -44,6 +44,7 @@ extension _GameSessionWiring on GameSession {
       // S1's own preload signals cover what play needs (measured: far fewer
       // gaps over 33 ms). The warm is for a future loading screen.
       final p = preloader = Preloader(slice, () => dialogs.all, budgetBytes: 0);
+      s2MaterialRuntime?.warmRigs();
       // Children keep their parent's priority: a warm stays background.
       slice.onPrefetched = (kind, name, chore, priority) {
         // What a lookahead-only chore chains can be freed with it.
