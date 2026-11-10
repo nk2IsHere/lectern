@@ -239,7 +239,15 @@ class S2PlanReader {
       s2TagConstant => () {
         final texel = _block()!;
         final format = _string();
-        return S2ConstantTexture(format, texel, type: _string());
+        final type = _string();
+        final w = _int(), h = _int();
+        return S2ConstantTexture(
+          format,
+          texel,
+          type: type,
+          width: w == 0 ? null : w,
+          height: h == 0 ? null : h,
+        );
       }(),
       s2TagBufferTexRef => S2BufferTextureRef(_bufferRef()!),
       _ => throw StateError('s2 plan message: tag $tag is no texture'),

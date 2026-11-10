@@ -113,7 +113,10 @@ extension S2RunnerResources on S2FrameRunner {
     final S2TargetTexture t => _view(t, array: type.contains('Array')),
     // Per texel object and type: the plans reuse their constant textures.
     final S2ConstantTexture c =>
-      (_constantObjects[c] ??= {})[type] ??= _constant(c.format, c.texel, type),
+      (_constantObjects[c] ??= {})[type] ??= switch ((c.width, c.height)) {
+        (final int w, final int h) => _image(c.format, c.texel, w, h),
+        _ => _constant(c.format, c.texel, type),
+      },
     _ => _standIns['zero $type'] ??= _constant(
       type.startsWith('u') ? 'R32G32B32A32_UINT' : 'R8G8B8A8_UNORM',
       Uint8List(type.startsWith('u') ? 16 : 4),
@@ -171,6 +174,20 @@ extension S2RunnerResources on S2FrameRunner {
       t.overwrite(ByteData.sublistView(px));
       return t;
     }();
+  }
+
+  /// A [w] × [h] 2D texture of [texels] (a particle file's property map),
+  /// one per texel object (the plans keep each map's object).
+  gpu.Texture _image(String format, Uint8List texels, int w, int h) {
+    final t = gpu.gpuContext.createTexture(
+      gpu.StorageMode.devicePrivate,
+      w,
+      h,
+      format: s2PixelFormat(format),
+      enableRenderTargetUsage: false,
+    );
+    t.overwrite(ByteData.sublistView(texels));
+    return t;
   }
 
   /// A device buffer with [bytes], for a written buffer the plan never

@@ -203,12 +203,23 @@ class S2BufferTexture extends S2TextureRef {
 }
 
 /// A texture filled with constant texels, for an input a pass does not have
-/// yet (format as a DXGI name, the bytes of one texel).
+/// yet (format as a DXGI name, the bytes of one texel), or with [width] ×
+/// [height] texels the frame makes from data (a particle file's property
+/// maps), row by row in [texel].
 class S2ConstantTexture extends S2TextureRef {
-  const S2ConstantTexture(this.format, this.texel, {this.type = '2d'});
+  const S2ConstantTexture(
+    this.format,
+    this.texel, {
+    this.type = '2d',
+    this.width,
+    this.height,
+  });
   final String format;
   final Uint8List texel;
   final String type;
+
+  /// The size of an image from data; null: one texel everywhere.
+  final int? width, height;
 }
 
 /// A sampler state as Direct3D 11 describes it.

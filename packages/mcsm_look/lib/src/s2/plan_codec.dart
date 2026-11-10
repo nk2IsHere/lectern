@@ -396,12 +396,20 @@ class S2PlanWriter {
         _int(s2TagBufferTex);
         _block(bytes);
         _string(format);
-      case S2ConstantTexture(:final format, :final texel, :final type):
+      case S2ConstantTexture(
+        :final format,
+        :final texel,
+        :final type,
+        :final width,
+        :final height,
+      ):
         if (_known(t)) return;
         _int(s2TagConstant);
         _block(texel);
         _string(format);
         _string(type);
+        _int(width ?? 0);
+        _int(height ?? 0);
         _keep(t);
       case S2BufferTextureRef(:final ref):
         _int(s2TagBufferTexRef);
