@@ -54,6 +54,10 @@ class S2PlanMaker {
           final a? => view.textLineOf(a),
           null => null,
         },
+        texturesOf: (name) => switch (view.findAgent(name)) {
+          final a? => view.textureOverridesOf(a),
+          null => null,
+        },
       );
 
   final GameView view;

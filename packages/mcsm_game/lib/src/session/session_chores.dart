@@ -251,7 +251,7 @@ extension GameSessionChores on GameSession {
             if (t.textureFor(v.texture).toLowerCase() == want.toLowerCase()) {
               continue;
             }
-            t.override(v.texture, to);
+            t.overrideTexture(v.texture, to);
             textureOverrideVersion++;
           case textureKindVisible:
             final show = v.value;

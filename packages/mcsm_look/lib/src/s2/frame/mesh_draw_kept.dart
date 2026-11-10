@@ -33,9 +33,10 @@ Uint8List _cinRoleOf(S2Frame f, S2MeshDraw d) =>
 
 /// What s2MeshDrawPlan makes a draw from besides the blocks it keeps by
 /// role and its BufferObject: the program, the agent's key-derived values
-/// (which hold its instance, mesh batch and material blocks, material
-/// textures, blend mode and light group), the pass's overrides, the
-/// engine's textures, the rig's shadow and the lightmap.
+/// (which hold its instance, mesh batch and material blocks, blend mode and
+/// light group), its material textures as the agent's texture swaps leave
+/// them, the pass's overrides, the engine's textures, the rig's shadow and
+/// the lightmap.
 final class _DrawInputs {
   _DrawInputs(
     S2Frame f,
@@ -54,6 +55,7 @@ final class _DrawInputs {
     this.streams,
     this.engine,
     this.cin,
+    this.material,
   ) : agent = d._agent,
       lightmapTexture = d.lightmapTexture,
       rig = d.cinRig != null,
@@ -65,7 +67,12 @@ final class _DrawInputs {
   final (int, int, int) requests;
   final int passType, stencilRef, instances, width, height;
   final Map<String, Uint8List> blocks;
+
+  /// [textures] are the pass's overrides; [material] the material's inputs
+  /// as the agent's texture swaps leave them (the agent's own map, the
+  /// same object, while it has none).
   final Map<String, (S2TextureRef, S2SamplerState?)> textures, engine;
+  final Map<String, (S2TextureRef, S2SamplerState?)> material;
   final S2DrawState? state;
   final S2Stencil? stencil;
   final List<double>? viewport;
@@ -112,7 +119,8 @@ final class _DrawInputs {
       _sameBufferRef(indirect, o.indirect) &&
       _sameDoubles(viewport, o.viewport) &&
       _sameBlocks(blocks, o.blocks) &&
-      _sameTextures(textures, o.textures);
+      _sameTextures(textures, o.textures) &&
+      _sameTextures(material, o.material);
 }
 
 /// A draw kept in a pass slot with what it was made from: its inputs, its

@@ -20,8 +20,12 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
     this.textOf,
     this.lineOf,
     this.cursorOf,
+    this.texturesOf,
   });
   final Runtime runtime;
+
+  /// An agent's texture swaps (null: none touched it).
+  S2TextureSwaps? Function(String agent)? texturesOf;
 
   /// The UI scenes drawn over the frame this frame, in drawing order: each
   /// one's file and camera (the draw answers' cameras in the player).
@@ -52,7 +56,8 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
         ..cameraView = (() => cam)
         ..step = step
         ..textOf = textOf
-        ..lineOf = lineOf,
+        ..lineOf = lineOf
+        ..texturesOf = texturesOf,
   ];
 
   /// Each UI scene's source, kept from frame to frame so its agent caches
@@ -90,13 +95,43 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
   /// (GameAgent.world: the parent's frame, through the bone it hangs from,
   /// then the local placement, in the exe's float operation order), and
   /// the world matrix the draw buffers read (World.worldOf).
-  (List<double>, List<double>, Float32List) _placement(String agent) {
+  (List<double>, List<double>, Float32List) _placement(
+    String agent, {
+    bool facing = false,
+  }) {
     final (p, q) = _frame(agent, 0);
+    if (facing) {
+      if (_facingRotation() case final r?) {
+        return (
+          [p.x, p.y, p.z],
+          [r.x, r.y, r.z, r.w],
+          Float32List.fromList(
+            Matrix4.compose(
+              Vector3(p.x, p.y, p.z),
+              Quaternion(r.x, r.y, r.z, r.w),
+              Vector3(1, 1, 1),
+            ).storage,
+          ),
+        );
+      }
+    }
     return (
       [p.x, p.y, p.z],
       [q.x, q.y, q.z, q.w],
       Float32List.fromList(runtime.world.worldOf(agent).storage),
     );
+  }
+
+  /// A `Camera Facing` agent's world rotation (type 0, the only one ep201
+  /// uses: the hint dots): the shown camera's world rotation times 180°
+  /// about Y, its own rotation dropped, so a quad in its local XY faces the
+  /// viewer (formats/telltale/visual/materials.md "Camera Facing"); null
+  /// without a camera.
+  Quat? _facingRotation() {
+    final cam = cameraView();
+    if (cam == null) return null;
+    final (_, cq) = _frame(cam.agent, 0);
+    return cq * const Quat(0, 1, 0, 0);
   }
 
   (Vec, Quat) _frame(String agent, int depth) {
@@ -210,8 +245,9 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
   List<SliceAgent>? _live;
   int _liveEpoch = -1;
 
-  /// Per agent: its keys' version and the meshes and visibility read then.
-  final _keyed = <String, (int, List<String>, bool)>{};
+  /// Per agent: its keys' version and the meshes, visibility and camera
+  /// facing read then.
+  final _keyed = <String, (int, List<String>, bool, bool)>{};
 
   Iterable<S2SceneAgent> _collect() sync* {
     for (final a in _liveEntries) {
@@ -231,11 +267,13 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
                     _stem(m['mesh'] as String),
               ],
           keys('Runtime: Visible') != false,
+          keys('Camera Facing') == true,
         );
       }
-      final (_, meshes, visible) = memo;
+      final (_, meshes, visible, facing) = memo;
       yield _PlacedLater(
         this,
+        facing: facing,
         name: a.name,
         keys: keys,
         visible: visible,
@@ -247,6 +285,7 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
             : (palette) => _skin(a.name, a.skeleton!, palette),
         text: _isText(a) ? textOf?.call(a.name) : null,
         textLine: _isText(a) ? lineOf?.call(a.name) : null,
+        textures: texturesOf?.call(a.name),
       );
     }
   }
@@ -346,6 +385,7 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
 class _PlacedLater extends S2SceneAgent {
   _PlacedLater(
     this._source, {
+    this.facing = false,
     required super.name,
     required super.keys,
     super.visible,
@@ -355,11 +395,15 @@ class _PlacedLater extends S2SceneAgent {
     super.textLine,
     super.keysVersion,
     super.keysSet,
+    super.textures,
   }) : super(position: const [], rotation: const [], world: _noWorld);
   final S2RuntimeFrameSource _source;
 
+  /// Drawn camera facing (`Camera Facing`).
+  final bool facing;
+
   late final (List<double>, List<double>, Float32List) _placed = _source
-      ._placement(name);
+      ._placement(name, facing: facing);
 
   @override
   List<double> get position => _placed.$1;

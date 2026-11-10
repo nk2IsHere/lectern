@@ -139,7 +139,7 @@ void bindMiscApi(LuaContext ctx) {
       });
   shader('ShaderOverrideTexture', (t, L) {
     final old = texture(L, 2), tex = texture(L, 3);
-    if (old != null && tex != null) t.override(old, tex);
+    if (old != null && tex != null) t.overrideTexture(old, tex);
   });
   shader('ShaderOverrideAllTextures', (t, L) {
     if (texture(L, 2) case final tex?) t.overrideAll(tex);

@@ -96,7 +96,7 @@ class CursorLook {
 /// One agent's slot-0 texture instances as the Shader* calls left them (see
 /// formats/telltale/visual/materials.md, "Shader texture overrides"): an
 /// instance is known by its own (original) texture stem.
-class TextureOverrides {
+class TextureOverrides implements S2TextureSwaps {
   final _by = <String, String>{};
   String? _all;
   final _hidden = <String>{};
@@ -120,14 +120,16 @@ class TextureOverrides {
   }
 
   /// The texture the instance of [stem] draws with (a stem).
+  @override
   String textureFor(String stem) =>
       _by[stemOf(stem).toLowerCase()] ?? _all ?? stem;
 
   /// Whether the sets drawn with [stem]'s instance are hidden.
+  @override
   bool hidden(String stem) => _hidden.contains(stemOf(stem).toLowerCase());
 
   /// `ShaderOverrideTexture(a, old, new)`.
-  void override(String old, String texture) =>
+  void overrideTexture(String old, String texture) =>
       _by[stemOf(old).toLowerCase()] = stemOf(texture);
 
   /// `ShaderOverrideAllTextures(a, new)`: every instance.

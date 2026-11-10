@@ -25,7 +25,7 @@ final _planes = Expando<List<double>>('s2 camera planes');
 /// G-buffer and the main pass.
 List<S2MeshDraw> _opaque(S2Frame f) => _opaques[f] ??= [
   for (final d in s2MeshDraws(f))
-    if (!d.translucent && s2MeshDrawInView(d, _cameraPlanes(f))) d,
+    if (!d.translucent && s2MeshDrawInCameraView(d, _cameraPlanes(f))) d,
 ];
 
 final _opaques = Expando<List<S2MeshDraw>>('s2 opaque draws');
@@ -85,7 +85,7 @@ void s2AddMainPass(S2Frame f) {
   ], depth: const S2Attachment(S2Targets.depth));
   final translucent = s2SortTranslucent(f, [
     for (final d in s2MeshDraws(f))
-      if (d.translucent && s2MeshDrawInView(d, _cameraPlanes(f))) d,
+      if (d.translucent && s2MeshDrawInCameraView(d, _cameraPlanes(f))) d,
   ]);
   String program(S2MeshDraw d) =>
       s2DrawProgram(

@@ -123,6 +123,10 @@ Future<void> main(List<String> args) async {
       final a? => g.textOf(a),
       null => null,
     },
+    texturesOf: (name) => switch (g.scenes.findAgent(name)) {
+      final a? => g.textureOverridesOf(a),
+      null => null,
+    },
   );
   final codec = args.contains('--codec');
   final writer = S2PlanWriter(), reader = S2PlanReader();

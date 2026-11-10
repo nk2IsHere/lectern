@@ -89,6 +89,13 @@ class S2MeshDraw {
   /// The agent's batches of this mesh and kind, which keep its draws.
   final _MeshBatches _batches;
 
+  /// The matrix and batch sphere a camera's view test places the mesh by
+  /// ([s2MeshDrawInCameraView]): a skinned agent's world through its root
+  /// joint's skinning matrix, else the world and [sphere] (set by
+  /// [_collect]).
+  late final Float32List viewWorld;
+  late final S2Sphere viewSphere;
+
   S2MeshBatch get batch => mesh.batches[batchIndex];
   S2MaterialSlot get slot => material.slots[0]!;
 
@@ -104,6 +111,10 @@ class S2MeshDraw {
         ),
         null => s2Enum(chain, 'Material - Blend Mode', 0),
       };
+
+  /// The material's own `Material - Blend Mode` (s2BlendClassViews).
+  late final int materialBlendMode = _agent.materialBlendModes[material] ??=
+      s2Enum(chain, 'Material - Blend Mode', 0);
 
   /// A blended draw: its blend mode, a set `Render Constant Alpha`, or
   /// `Render Force As Alpha` (program_choice.dart s2Translucent).
@@ -176,11 +187,12 @@ class _AgentKeys {
       forceAlpha = s2Bool(_a.keys, 'Render Force As Alpha', false),
       group = s2LightGroup(s2Enum(_a.keys, 'Render EnvLight Group', 0)),
       castsEnvShadow = _a.keys('Render EnvLight Shadow Cast Enable') != false,
+      depthTest = _a.keys('Render Depth Test') != false,
       mirrored = _mirrored(_a.keys);
   final S2SceneAgent _a;
   final Object? rig;
   final Map<String, S2LightmapEntry> lightmaps;
-  final bool constantAlpha, forceAlpha, castsEnvShadow, mirrored;
+  final bool constantAlpha, forceAlpha, castsEnvShadow, depthTest, mirrored;
   final int? group;
   late final int groupMask = s2LightGroupMask(group, switch (_a.keys(
     'Render EnvLight Shadow Cast Groups',
@@ -217,8 +229,10 @@ class _AgentKeys {
   /// BufferInstance per mesh stem.
   final instances = <String, Uint8List>{};
 
-  /// Each material's blend mode and `Material - Double Sided`.
+  /// Each material's blend mode, its own `Material - Blend Mode` and
+  /// `Material - Double Sided`.
   final blendModes = Map<S2Material, int>.identity();
+  final materialBlendModes = Map<S2Material, int>.identity();
   final doubleSided = Map<S2Material, bool>.identity();
 }
 
@@ -339,6 +353,7 @@ List<S2MeshDraw> _collect(S2Frame f, bool shadow) {
     final keys = s2AgentMemoIn(memo, a, () => _AgentKeys(a));
     final rig = rigs(keys.rig);
     final byStem = keys._batches[shadow ? 1 : 0];
+    final viewWorld = s2ViewWorld(a);
     for (final stem in a.meshes) {
       if (keys.hidden(stem) && !every) continue;
       final mb = byStem.containsKey(stem)
@@ -351,6 +366,11 @@ List<S2MeshDraw> _collect(S2Frame f, bool shadow) {
           f.context.warnings.add(w);
           continue;
         }
+        if (a.textures case final swaps?
+            when !every && _swapHidden(b.material!, swaps)) {
+          continue;
+        }
+        final sphere = s2WorldSphere(mb.spheres[b.index], a.world);
         out.add(
           S2MeshDraw._(
               a,
@@ -362,12 +382,16 @@ List<S2MeshDraw> _collect(S2Frame f, bool shadow) {
               b.chain!,
               lm,
               lm == null ? null : _atlas(f, lm.page),
-              _worldSphere(mb.spheres[b.index], a.world),
+              sphere,
               mb.box,
               mb,
             )
             ..cinRig = rig
-            .._agent = keys,
+            .._agent = keys
+            ..viewWorld = viewWorld
+            ..viewSphere = identical(viewWorld, a.world)
+                ? sphere
+                : s2WorldSphere(mb.spheres[b.index], viewWorld),
         );
       }
     }
@@ -482,9 +506,15 @@ int s2DrawLightBits(S2Frame f, int? group, {S2CinRig? rig}) {
 
 /// Views whose draws take their material's pass of their blend class (a
 /// UI view's: the first choice's dialog buttons draw their class-2
-/// programs); the 3D view takes each pass type's first (the treasure room's
-/// Soluna draws its class-0 program, blended). [ORACLE2 ep201 Treasure Room
-/// Intro, cs_Enter_1 3.533 s and the first choice] [INF]
+/// programs); the 3D view takes the class of the material's own `Material -
+/// Blend Mode`, not a legacy material's blend key on the agent: the
+/// treasure room's Soluna (its material's mode 0, the agent's key 5) draws
+/// its class-0 program, blended, and BeaconTown's cracking block (its
+/// material's mode 1) its class-2 one, whose alpha is the cracks' (the
+/// class-0 one writes alpha 1: an opaque black cube). [ORACLE2 ep201
+/// Treasure Room Intro, cs_Enter_1 3.533 s and the first choice] [ORACLE2
+/// ep201 BeaconTown free walk, the clay struggle: tag walk2-struggle, eid
+/// 4724] [INF]
 final s2BlendClassViews = Expando<bool>('s2 blend-class views');
 
 /// The program [d] draws with in a material pass of [passType], with the
@@ -530,7 +560,7 @@ S2ProgramChoice? s2DrawProgram(
     blendMode: d.blendMode,
     translucent: d.translucent,
   ),
-  s2BlendClassViews[f] == true ? d.blendMode : 0,
+  s2BlendClassViews[f] == true ? d.blendMode : d.materialBlendMode,
 );
 
 S2ProgramChoice? _program(
@@ -640,6 +670,13 @@ S2DrawPlan? s2MeshDrawPlan(
   }
   final engine = s2MeshEngineTextures(f);
   final cin = f.cinShadows[d.agent.name];
+  // The material's textures are the same in every pass and frame while the
+  // agent's keys hold; an agent's texture swaps change them in between, so
+  // a kept draw compares them.
+  final swaps = d.agent.textures;
+  final material = swaps == null
+      ? d._agent.materialTextures[d.material] ??= _materialTextures(f, d)
+      : _materialTextures(f, d, swaps);
   _DrawInputs? inputs;
   if (kept != null) {
     inputs = _DrawInputs(
@@ -659,6 +696,7 @@ S2DrawPlan? s2MeshDrawPlan(
       streams,
       engine,
       cin,
+      material,
     );
     if (had != null && had.holds(inputs, f, d)) return had.again(f, d);
   }
@@ -716,12 +754,6 @@ S2DrawPlan? s2MeshDrawPlan(
         },
         _ => null,
       };
-  // The material's textures are the same in every pass and frame while the
-  // agent's keys hold.
-  final material = d._agent.materialTextures[d.material] ??= _materialTextures(
-    f,
-    d,
-  );
   // The draw's textures by name, the first that has it: [textures], the
   // material's, the lightmap, the rig's shadow, the engine's.
   (S2TextureRef, S2SamplerState?)? available(String name) {
@@ -796,6 +828,7 @@ S2DrawPlan? s2MeshDrawPlan(
           doubleSided: d.doubleSided,
           mirrored: d.mirrored,
           glows: glows,
+          depthTest: d._agent.depthTest,
           stencil: stencil,
         ),
     viewport:
@@ -824,17 +857,33 @@ Map<String, S2Member> _members(S2ShaderIndex index, String name) =>
     index.members[s2BufferIds[name]] ??
     (throw StateError('no members for $name'));
 
-/// [d]'s material inputs by shader name (`Sampler_sMaterialInput<i>`).
+/// [d]'s material inputs by shader name (`Sampler_sMaterialInput<i>`),
+/// each the texture its agent's [swaps] draw in place of the input's own.
 Map<String, (S2TextureRef, S2SamplerState?)> _materialTextures(
   S2Frame f,
-  S2MeshDraw d,
-) => {
+  S2MeshDraw d, [
+  S2TextureSwaps? swaps,
+]) => {
   for (final MapEntry(key: i, value: file) in s2DrawMaterial(
     f,
     d,
   ).textures.entries)
-    if (file != null) 'Sampler_sMaterialInput$i': _file(f, _stem(file), 16),
+    if (file != null)
+      'Sampler_sMaterialInput$i': _file(
+        f,
+        swaps?.textureFor(_stem(file)) ?? _stem(file),
+        16,
+      ),
 };
+
+/// Whether [swaps] hide a batch of material [m]: one of its inputs' own
+/// textures is hidden (ShaderHideTexture, a chore's texture visibility).
+bool _swapHidden(S2Material m, S2TextureSwaps swaps) {
+  for (final t in m.slots[0]!.textures) {
+    if (t.file case final file? when swaps.hidden(_stem(file))) return true;
+  }
+  return false;
+}
 
 /// A slice texture with the sampler its sampler state asks for, kept: both
 /// come from the slice's texture file only.

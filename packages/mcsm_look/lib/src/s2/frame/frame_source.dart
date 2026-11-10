@@ -19,6 +19,7 @@ class S2SceneAgent {
     this.textLine,
     this.keysVersion,
     this.keysSet,
+    this.textures,
   });
   final String name;
   final S2KeyValue keys;
@@ -60,6 +61,24 @@ class S2SceneAgent {
   /// The playback fraction of the subtitle line the text shows
   /// (`textLineProgress`); null when no line is linked.
   final double? textLine;
+
+  /// The agent's texture swaps (the Shader* calls and chores' texture
+  /// values); null while none touched it.
+  final S2TextureSwaps? textures;
+}
+
+/// One agent's texture instances as the game left them: the texture each
+/// material input draws in place of its own ([textureFor], by the input's
+/// own texture stem) and whether the batches drawing a texture are hidden.
+/// The verbs' and inventory's icons are ShaderOverrideTexture swaps of
+/// their meshes' placeholder textures. [ORACLE2 ep201 BeaconTown free walk:
+/// the statue's Look At eye, the bone's inventory icon]
+abstract interface class S2TextureSwaps {
+  /// The stem drawn in place of [stem] (itself when not swapped).
+  String textureFor(String stem);
+
+  /// Whether the batches drawn with [stem] are hidden.
+  bool hidden(String stem);
 }
 
 /// The camera the frame shows: its agent and keys, world placement, field

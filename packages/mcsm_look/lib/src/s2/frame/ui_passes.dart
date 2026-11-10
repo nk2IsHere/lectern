@@ -159,7 +159,7 @@ void _draws(S2Frame u, int k, String target) {
     for (var i = 0; i < 3; i++) <String, List<(int, S2DrawPlan)>>{},
   ];
   for (final d in s2MeshDraws(u)) {
-    if (!s2MeshDrawInView(d, planes)) continue;
+    if (!s2MeshDrawInCameraView(d, planes)) continue;
     final draw = s2MeshDrawPlan(u, d, passType: 0);
     if (draw == null) continue;
     final (key, _) = s2MeshBlendedKey(u, d);

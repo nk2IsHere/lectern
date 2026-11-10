@@ -2,7 +2,7 @@ part of 'mesh_draws.dart';
 
 /// [s] through the agent's world matrix (Matrix4 storage, the exe's
 /// row-vector layout), its radius by the largest axis scale.
-S2Sphere _worldSphere(S2Sphere s, Float32List w) {
+S2Sphere s2WorldSphere(S2Sphere s, Float32List w) {
   double axis(int r) => math.sqrt(
     w[r * 4] * w[r * 4] +
         w[r * 4 + 1] * w[r * 4 + 1] +
@@ -26,6 +26,47 @@ S2Sphere _worldSphere(S2Sphere s, Float32List w) {
 bool s2MeshDrawInView(S2MeshDraw d, List<double> planes) =>
     s2BoxInView(d.meshBox, d.agent.world, planes) &&
     s2SphereInFrustum(planes, [d.sphere.x, d.sphere.y, d.sphere.z], d.sphere.r);
+
+/// [s2MeshDrawInView] for a camera's view: a skinned agent's mesh box and
+/// batch spheres go through its world matrix after its `root` joint's
+/// skinning matrix (posed · rest⁻¹), so they follow the posed body: Nell,
+/// sitting at her stall, has her face 0.7 m below its rest place, and the
+/// rest bounds left her head, eyes and mouth out of the close-up, which
+/// the exe draws. [ORACLE2 ep201 BeaconTown free walk, Nell's shop]
+/// [formats/s2/frame.md "Which batches draw"]
+bool s2MeshDrawInCameraView(S2MeshDraw d, List<double> planes) =>
+    s2BoxInView(d.meshBox, d.viewWorld, planes) &&
+    s2SphereInFrustum(planes, [
+      d.viewSphere.x,
+      d.viewSphere.y,
+      d.viewSphere.z,
+    ], d.viewSphere.r);
+
+/// The `root` joint (its Symbol).
+const _rootJoint = '632fd7a5765ba466';
+
+/// [a]'s world matrix after its root joint's skinning matrix (one 3 × 4
+/// palette entry), or its world when it has no skeleton.
+Float32List s2ViewWorld(S2SceneAgent a) {
+  final bones = a.bones;
+  if (bones == null) return a.world;
+  final r = bones(const [_rootJoint]);
+  if (r == null || r.length < 12) return a.world;
+  final w = a.world;
+  final out = Float32List(16);
+  // out = W · S, S's rows r0..r2 and (0, 0, 0, 1); storage column-major.
+  for (var col = 0; col < 4; col++) {
+    for (var row = 0; row < 4; row++) {
+      var v = 0.0;
+      for (var k = 0; k < 3; k++) {
+        v += w[k * 4 + row] * r[k * 4 + col];
+      }
+      if (col == 3) v += w[12 + row];
+      out[col * 4 + row] = v;
+    }
+  }
+  return out;
+}
 
 /// Whether a box (min, max in its own space) under world matrix [w]
 /// (Matrix4 storage) has, for every one of the six [planes], a corner on
