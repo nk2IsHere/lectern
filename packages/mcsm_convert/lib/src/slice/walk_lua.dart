@@ -127,6 +127,7 @@ extension _WalkLua on _Walk {
       }
 
       final sorted = skeletons.toList()..sort();
+      final players = _playerSkeletons().toList()..sort();
       for (final anm in wanted.toList()..sort()) {
         var best = (0, 0.0);
         var at = <String>[];
@@ -142,12 +143,45 @@ extension _WalkLua on _Walk {
           best = score;
           at.add(skl);
         }
+        // The player's skeletons too, when the clip moves them as fully as
+        // its best match: Lua plays many `default` chores on the player
+        // (Crafting.lua's placements, `ChorePlayAndWait(chore, 100,
+        // "default", player)`), whatever rig the clip is named after.
+        for (final skl in players) {
+          if (best.$2 > 0 &&
+              !at.contains(skl) &&
+              animCover(anm, skl) >= best.$2) {
+            at.add(skl);
+          }
+        }
         for (final skl in at) {
           if (have.contains('${anm.toLowerCase()}|${skl.toLowerCase()}')) {
             continue;
           }
           attempted.add(anm.toLowerCase());
           bindings.add(AnimBinding(anm, skl, '', 'lua-agent:$skl'));
+        }
+      }
+    }
+  }
+
+  /// The skeletons of the agents the scenes name as their player
+  /// ("Scene - Player" on the scene agent, which Game.lua's Game_GetPlayer
+  /// reads). [LOCAL Game.lua]
+  Iterable<String> _playerSkeletons() sync* {
+    final key = crc64OfName('Scene - Player');
+    final seen = <String>{};
+    for (final a in agents) {
+      if (a.kind != AgentKind.scene) continue;
+      final name = chain.lookupCrc(a.localProps, key)?.value;
+      if (name is! String || name.isEmpty) continue;
+      for (final b in agents) {
+        if (b.name.toLowerCase() != name.toLowerCase()) continue;
+        if (tagged && b.scene?.toLowerCase() != a.scene?.toLowerCase()) {
+          continue;
+        }
+        if (b.skeleton case final skl? when seen.add(skl.toLowerCase())) {
+          yield skl;
         }
       }
     }
