@@ -534,9 +534,17 @@ class ClipLayer {
     this.mover = false,
     this.owned = false,
     this.scene,
+    this.blend,
   });
   final String agent, anm;
   final Controller controller;
+
+  /// S2's blend-graph entries: clips mixed as one normalised group
+  /// (Σw·v / Σw per joint, each entry weighted by its controller's own
+  /// contribution, at its own time), the result entering the agent at
+  /// [controller]'s priority and own contribution; [anm] is unused. See
+  /// formats/s2/walk-animator.md "Mixing".
+  final List<(String, Controller)>? blend;
 
   /// The scene of the agent the clip plays on ([ChoreInst.scene]'s rule).
   final String? scene;

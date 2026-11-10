@@ -100,6 +100,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
   /// A clip layer's parts and priority this frame, or null when it adds
   /// nothing.
   (_Parts, int)? _clipLayerParts(ClipLayer l) {
+    if (l.blend case final b?) return _blendLayerParts(l, b);
     final c = l.controller;
     final w = c.contribution;
     if (w < 1e-5) return null;

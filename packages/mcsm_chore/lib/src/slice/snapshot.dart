@@ -296,15 +296,33 @@ void registerChoreSnap(SnapRegistry reg) {
           ..boolean(o.mover)
           ..boolean(o.owned)
           ..strOrNull(o.scene);
+        // A blend layer (no clip name of its own; S2 only, so S1's bytes
+        // stay as they were) carries its entries.
+        if (o.anm.isEmpty) {
+          w.list(o.blend ?? const <(String, Controller)>[], (e) {
+            w
+              ..str(e.$1)
+              ..ref(e.$2);
+          });
+        }
       },
-      make: (r) => ClipLayer(
-        r.str(),
-        r.str(),
-        r.ref<Controller>(),
-        mover: r.boolean(),
-        owned: r.boolean(),
-        scene: r.strOrNull(),
-      ),
+      make: (r) {
+        final agent = r.str(), anm = r.str();
+        final c = r.ref<Controller>();
+        final mover = r.boolean(), owned = r.boolean();
+        final scene = r.strOrNull();
+        return ClipLayer(
+          agent,
+          anm,
+          c,
+          mover: mover,
+          owned: owned,
+          scene: scene,
+          blend: anm.isEmpty
+              ? r.list(() => (r.str(), r.ref<Controller>()))
+              : null,
+        );
+      },
     )
     // --- the slice's data, by reference --------------------------------
     ..codec<ChoreData>(

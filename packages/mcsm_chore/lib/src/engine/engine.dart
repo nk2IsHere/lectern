@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:io' show Platform;
+import 'dart:math' as math show sqrt;
 
 import 'package:mcsm_snap/mcsm_snap.dart';
 import 'package:vector_math/vector_math.dart';
@@ -22,6 +23,7 @@ import '../slice/slice_index.dart';
 import 'chore_inst.dart';
 import 'controller.dart';
 
+part 'engine_blend.dart';
 part 'engine_clips.dart';
 part 'engine_evaluate.dart';
 part 'engine_events.dart';
