@@ -121,3 +121,4 @@ FX_MSAAResolveLines_Float4_2x post/msaa_resolve_lines.glsl MSAA_SAMPLES=2,MSAA_C
 FX_MSAAResolveLines_Float4_4x post/msaa_resolve_lines.glsl MSAA_SAMPLES=4,MSAA_CHANNELS=4
 FX_MSAAResolveLines_Float4_8x post/msaa_resolve_lines.glsl MSAA_SAMPLES=8,MSAA_CHANNELS=4
 FX_MSAAResolveLines_Float4_16x post/msaa_resolve_lines.glsl MSAA_SAMPLES=16,MSAA_CHANNELS=4
+FX_FXAA post/fxaa.glsl
