@@ -12,10 +12,15 @@ class S2PlanReader {
   late S2PlanMessage _m;
   int _i = 0, _d = 0;
 
+  /// The writer's string table (S2PlanWriter: strings by id).
+  final _strings = <String>[];
+
   /// The plan (null: no camera showed) and the draws of [m].
   (S2FramePlan?, List<S2DrawPlan>) read(S2PlanMessage m) {
     _m = m;
     _i = _d = 0;
+    if (_int() != 0) _strings.clear();
+    _strings.addAll(m.strings);
     final plan = _int() == 0 ? null : _plan();
     final draws = [for (var n = _int(); n > 0; n--) _draw()];
     for (final id in m.dropped) {
@@ -30,12 +35,12 @@ class S2PlanReader {
 
   int _int() => _m.ints[_i++];
   double _double() => _m.doubles[_d++];
-  String _string() => _m.strings[_int()];
+  String _string() => _strings[_int()];
   bool _flag() => _int() != 0;
 
   String? _stringOrNull() {
     final k = _int();
-    return k < 0 ? null : _m.strings[k];
+    return k < 0 ? null : _strings[k];
   }
 
   int? _intOrNull() => _flag() ? _int() : null;

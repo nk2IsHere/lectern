@@ -175,6 +175,45 @@ void main() {
     expect(_json(back), _json(plan));
   });
 
+  test('a string crosses once and reads back as one object', () {
+    final shared = _Shared();
+    final w = S2PlanWriter(), r = S2PlanReader();
+    final first = w.write(_plan(shared, 0));
+    final a = r.read(first).$1!;
+    final next = w.write(_plan(shared, 1));
+    final b = r.read(next).$1!;
+    expect(first.strings, isNotEmpty);
+    expect(next.strings, isEmpty);
+    String vertex(S2FramePlan p) =>
+        (p.passes[1] as S2RenderPassPlan).draws.first.vertex;
+    expect(vertex(b), same(vertex(a)));
+    expect(_json(b), _json(_plan(shared, 1)));
+  });
+
+  test('the string tables start again together', () {
+    final w = S2PlanWriter(), r = S2PlanReader();
+    // More distinct strings than the tables hold, a frame's worth at a time.
+    var f = 0;
+    for (var n = 0; n < s2PlanMaxStrings + 2000; n += 1000, f++) {
+      final draws = [
+        for (var k = 0; k < 1000; k++)
+          S2DrawPlan(
+            vertex: 'vs${n + k}',
+            pixel: null,
+            geometry: _Shared().quad,
+            state: const S2DrawState(),
+            viewport: const [0, 0, 1, 1, 0, 1],
+            vertexResources: S2Resources(),
+            pixelResources: S2Resources(),
+            label: 'd',
+            stencilRef: 0,
+          ),
+      ];
+      final (_, back) = r.read(w.write(null, draws));
+      expect(_drawsJson(back), _drawsJson(draws));
+    }
+  });
+
   test('unused objects are dropped on both sides and ids reused', () {
     final w = S2PlanWriter(), r = S2PlanReader();
     for (var f = 0; f < 10 * s2PlanKeep; f++) {

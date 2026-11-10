@@ -17,6 +17,8 @@ final class S2PlanMessage {
   );
   final Int64List ints;
   final Float64List doubles;
+
+  /// The strings new to the reader's string table, in id order.
   final List<String> strings;
   final List<Uint8List> bytes;
 
@@ -37,6 +39,10 @@ const s2TagRender = 22, s2TagDispatch = 23;
 
 /// How many messages an object may go unused before both sides drop it.
 const s2PlanKeep = 30;
+
+/// How many strings both sides' string tables hold before the writer
+/// starts them again (a message says so first).
+const s2PlanMaxStrings = 1 << 16;
 
 /// The ids both sides give objects: a dropped id is reused, last dropped
 /// first, so the reader's table follows the writer's without being told.
@@ -62,6 +68,12 @@ class S2PlanWriter {
   final _objects = <Object?>[];
   final _lastUse = <int>[];
   final _sent = <Uint8List?>[];
+
+  /// Per id, the message in which its block was last sent or found the
+  /// same as sent: a plan is whole when it is written, so a block named
+  /// again in the same message (BufferCamera, BufferScene: once a draw) is
+  /// compared once.
+  final _checked = <int>[];
   final _table = S2PlanIds();
   int _message = 0;
 
@@ -70,6 +82,11 @@ class S2PlanWriter {
   var _doubles = Float64List(1024);
   int _nd = 0;
   var _strings = <String>[];
+
+  /// Every string sent by its id: the reader keeps the same table, so a
+  /// string crosses once and reads back as the same object each frame
+  /// (the runner's pipeline and binding lookups compare by identity first).
+  final _stringIds = <String, int>{};
   var _bytes = <Uint8List>[];
   var _dropped = <int>[];
 
@@ -81,6 +98,9 @@ class S2PlanWriter {
     _bytes = [];
     _dropped = [];
     if (_message % s2PlanKeep == 0) _sweep();
+    final restart = _stringIds.length >= s2PlanMaxStrings;
+    if (restart) _stringIds.clear();
+    _int(restart ? 1 : 0);
     if (plan == null) {
       _int(0);
     } else {
@@ -136,8 +156,12 @@ class S2PlanWriter {
   }
 
   void _string(String s) {
-    _int(_strings.length);
-    _strings.add(s);
+    var id = _stringIds[s];
+    if (id == null) {
+      _stringIds[s] = id = _stringIds.length;
+      _strings.add(s);
+    }
+    _int(id);
   }
 
   void _stringOrNull(String? s) {
@@ -189,10 +213,12 @@ class S2PlanWriter {
       _objects.add(null);
       _lastUse.add(0);
       _sent.add(null);
+      _checked.add(0);
     }
     _objects[id] = o;
     _lastUse[id] = _message;
     _sent[id] = copy;
+    _checked[id] = _message;
     _ids[o] = id;
   }
 
@@ -203,10 +229,11 @@ class S2PlanWriter {
     }
     final id = _ids[b];
     if (id != null) {
-      if (_same(_sent[id]!, b)) {
+      if (_checked[id] == _message || _same(_sent[id]!, b)) {
         _int(s2TagRef);
         _int(id);
         _lastUse[id] = _message;
+        _checked[id] = _message;
         return;
       }
       _drop(id);
