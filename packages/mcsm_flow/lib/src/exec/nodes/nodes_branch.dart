@@ -30,10 +30,13 @@ part of '../node_instances.dart';
 }
 
 /// The node owning the child chain [n] is in: walk `prev` to the chain head
-/// (a child id), then the child's `parent`; a `parent` naming no node of
-/// the dialog (BeaconTown's farewell choices' post-choice child) is the node
-/// whose child it is, where Minecraft2.exe's return lands
-/// [ORACLE2 ep201 BeaconTown cs_Enter].
+/// (a child id), then the node whose child it is. Minecraft2.exe returns
+/// there whatever the child's `parent` link names: a choices node whose
+/// children were copied from another keeps their links to the original, or
+/// to no node of the dialog, and the return still lands after the owner
+/// (BeaconTown's farewell choices [ORACLE2 ep201 BeaconTown cs_Enter], the
+/// rival treasure room's sneak talk [ORACLE2 ep201 Rival Town]). No S1
+/// dialog has such a child under a jump to its parent.
 FlowNode? parentOf(FlowDoc dlg, FlowNode n) {
   var id = n.prev.id;
   for (var guard = 0; guard <= dlg.nodes.length; guard++) {
@@ -43,7 +46,7 @@ FlowNode? parentOf(FlowDoc dlg, FlowNode n) {
   }
   for (final o in dlg.nodes) {
     for (final c in nodeChildren(o)) {
-      if (c.id == id) return dlg.node(c.parent.id) ?? o;
+      if (c.id == id) return o;
     }
   }
   return null;

@@ -25,7 +25,10 @@ Their layouts are in [dlg](../telltale/dlg.md); our flow form is in [flow](../po
 - The update does not read `mCancelGroup`; who does is not traced. [INF]
 - S2's `Dialog.lua` registers a node-begin callback for "cancel choices" (`Dialog_OnCancelChoicesBegin`, then `Callback_DialogOnCancelChoicesBegin`), which `DialogChoices.lua` handles in `Dialog_OnCancelChoice`: the dialog UI takes the choices down from Lua. [LOCAL S2 Lua strings]
 
-## Run-time differences from S1 [EXE2] [ORACLE2 ep201 BeaconTown cs_Enter]
+## Run-time differences from S1 [EXE2] [ORACLE2 ep201 BeaconTown cs_Enter, Rival Town]
 
 - A Wait's time condition laps QueryPerformanceCounter (the instance keeps the count it started at), so it counts wall time where the engine's dt is fixed; at play speed the two agree ([exe](exe.md) "Wall-clock delta").
-- A Jump to the parent (target class 3) from a child whose `mParent` names no node of the dialog (BeaconTown's farewell choices' post-choice child, copied from another choices node) lands after the node that owns the child: the exe plays `env_beaconTown_cs_Enter_12` in the frame the choice's child chain ends.
+- A Jump to the parent (target class 3) lands after the node that owns the child chain, whatever the child's `mParent` names; S1's GameApp.exe follows `mParent` ([dialog-runtime](../telltale/dialog-runtime.md) "Target"), and the two differ only for children copied from another choices node, which keep their old link:
+  - `mParent` naming no node of the dialog: BeaconTown's farewell choices' post-choice child; the exe plays `env_beaconTown_cs_Enter_12` in the frame the choice's child chain ends.
+  - `mParent` naming another node: the rival treasure room's first sneak-talk choices (`env_rivalTownTreasureRoom`, node `dec015ba548fdbe3`), whose children and post-choice child link to `cs_treasureRoom`'s choices (`e637b8a3658fb245`); after "This is so sad." the exe plays `env_rivalTownTreasureRoom_cs_sneakPetraTalk_7` 251 frames after `_3` started (the owner's Idle and 1 s Wait skipped), where following `mParent` ended the dialog in a free walk with nothing to use [ORACLE2 ep201 Rival Town, `$MCSM_DATA/evidence/rest/oracle/rt`].
+  - These two are Ep201's only children under a class 2 or 3 jump whose link and owner differ, and S1 has none [LOCAL]; class 2 is taken to resolve the same way [INF].

@@ -123,6 +123,32 @@ void main() {
       expect(begun(), ['1', '2', '20', '21', '4']);
     });
 
+    test('class 3 from a copied child: the owner\'s Wait, not the one its '
+        'parent link names', () {
+      // The rival treasure room's sneak talk: the choices' children keep the
+      // parent link of the node they were copied from [ORACLE2 ep201 Rival
+      // Town].
+      start(
+        doc([
+          startN(1, 'cs_test', 2),
+          condN(2, [caseC(0x50, 20, 7)], 3),
+          waitN(3, const [
+            TimeCondition(nullDlgObjId, durationClass: 2, seconds: 1),
+          ], 4),
+          markerN(4, 0),
+          condN(7, const [], 8),
+          waitN(8, const [
+            TimeCondition(nullDlgObjId, durationClass: 2, seconds: 1),
+          ], 9),
+          markerN(9, 0),
+          TextNode(hdr(20, next: link(21), prev: link(0x50)), langId: 1),
+          jumpN(21, 0, cls: 3, prev: link(20)),
+        ]),
+      );
+      frame();
+      expect(begun(), ['1', '2', '20', '21', '4']);
+    });
+
     test('a null target continues after the Jump', () {
       start(
         doc([
