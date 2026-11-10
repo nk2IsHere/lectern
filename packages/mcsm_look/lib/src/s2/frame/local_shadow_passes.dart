@@ -18,24 +18,33 @@ import 'shadow_mips.dart';
 
 double _f(double x) => ucrt.r32(x);
 
-/// A local light's dynamic shadow map's side (the atlas cell of a level-1
-/// shadow, which the treasure room's lights take).
-/// [ORACLE2 ep201 Treasure Room Intro, eids 671–832]
-const _side = 504, _atlasSide = 1024;
+const _atlasSide = 1024;
+
+/// The blurs' resolution feature for a light's map side, which is its
+/// atlas cell's: 1024 (level 0) none, 504 (level 1) MED, 244 (level 2)
+/// LOW. [ORACLE2 ep201 Treasure Room Intro, eids 671–832: 504 with MED]
+/// [ORACLE2 ep201 Cave Wonders Tunnels, cs_wheresPetra_1 6.933 s: the
+/// 1024 maps' blurs clamp to 1023] [INF LOW for 244]
+List<String> _resolution(int side) => switch (side) {
+  1024 => const [],
+  504 => const ['SHADOW_RESOLUTION_MED'],
+  _ => const ['SHADOW_RESOLUTION_LOW'],
+};
 
 /// VAR_CAMERA_CLIP_PLANES, which the local shadow maps' draws ask for.
 const s2LocalShadowClipPlanes = 1 << 13;
 
-/// Local lights' dynamic shadows (formats/s2/lighting.md "Local lights'
-/// shadows"): each local light the frame's atlas allocation gave a cell
-/// (s2ShadowCells) draws its moving casters' default batches into a 2-sample
-/// 504 map (a point light's four tetrahedral faces packed in it, each
-/// clipped to its region), CS_EnvLightMakeEVSM_Blur4's horizontal pass turns
-/// it into moments in a temporary and its vertical pass writes them into the
-/// light's atlas cell. Lights draw layer by layer, the later-listed first
-/// within a layer, and MakeMipLevel_Array redraws a layer's cells' mips
-/// once its lights are drawn. [formats/s2/lighting.md] [ORACLE2 ep201 Treasure
-/// Room Intro, passes 4–14]
+/// Local lights' shadows (formats/s2/lighting.md "Local lights' shadows"):
+/// each light the atlas allocation gave a cell (s2ShadowCells) has a
+/// 2-sample depth map as wide as its cell (a point light's four faces
+/// packed in it, each clipped to its region). The exe's horizontal blur
+/// takes the nearer of its moving casters' map and its static casters'
+/// cached map, also when nothing moves; the port draws both sets into one
+/// map bound as both inputs, which gives the same minimum. The vertical
+/// blur writes the light's atlas cell; lights draw layer by layer, the
+/// later-listed first, then the layer's mips. [ORACLE2 ep201 Treasure Room
+/// Intro, passes 4–14] [ORACLE2 ep201 Cave Wonders Tunnels, cs_wheresPetra_1
+/// 6.933 s: passes 5–27]
 void s2AddLocalShadows(S2Frame f) {
   // The rigs' self-shadows come first. [ORACLE2 A2 and first choice, pass 3]
   s2AddCinShadows(f);
@@ -58,26 +67,16 @@ void s2AddLocalShadows(S2Frame f) {
             ? s2SpotShadowMatrix(l)
             : s2PointShadowMatrices(l),
       );
-      final casters = [
-        for (final d in s2LocalCasters(f, l))
-          if (!d.isStatic) d,
-      ];
-      if (casters.isEmpty) continue;
-      if (cell.side(_atlasSide) != _side) {
-        // Other levels draw with other SHADOW_RESOLUTION programs, not
-        // ported (the treasure room's lights all take 504 cells).
-        f.context.warnings.add('${l.name}: shadow cell level ${cell.level}');
-        continue;
-      }
+      final side = cell.side(_atlasSide);
       final views = l.type == S2LightType.spot
-          ? [s2SpotShadowView(l)]
-          : s2PointShadowViews(l);
-      _lightPasses(f, l, views, casters, layer, x, y);
+          ? [s2SpotShadowView(l, side: side)]
+          : s2PointShadowViews(l, side: side);
+      _lightPasses(f, l, views, s2LocalCasters(f, l), layer, x, y, side);
       rects.add((
         x / _atlasSide,
         y / _atlasSide,
-        (x + _side) / _atlasSide,
-        (y + _side) / _atlasSide,
+        (x + side) / _atlasSide,
+        (y + side) / _atlasSide,
       ));
     }
     if (rects.isNotEmpty) s2AtlasMips(f, layer, rects);
@@ -87,9 +86,10 @@ void s2AddLocalShadows(S2Frame f) {
 /// The casters of light [l]: default batches of visible agents casting env
 /// shadows, in a light group the light lights (s2LightGroupMask meeting
 /// its Groups), whose bounding spheres reach the light's sphere;
-/// translucent ones too (the glass block casts). The dynamic map draws the
-/// moving ones (not `Render Static`). [ORACLE2 ep201 Treasure Room Intro,
-/// passes 4, 9, 10: one pedestal object each] [INF]
+/// translucent ones too (the glass block casts). The exe's dynamic map
+/// draws the moving ones (not `Render Static`), its cached map the static
+/// ones. [ORACLE2 ep201 Treasure Room Intro, passes 4, 9, 10: one pedestal
+/// object each] [INF]
 List<S2MeshDraw> s2LocalCasters(S2Frame f, S2EnvLight l) => [
   for (final d in s2MeshDraws(f))
     if (d.groupMask & l.groups != 0 &&
@@ -113,15 +113,16 @@ void _lightPasses(
   int layer,
   int x,
   int y,
+  int side,
 ) {
   final c = f.context;
   final map = c.target(
-    'localShadowMap',
-    const S2TargetSpec(_side, _side, 'D16', samples: 2),
+    'localShadowMap$side',
+    S2TargetSpec(side, side, 'D16', samples: 2),
   );
   final temp = c.target(
-    'localMomentTemp',
-    const S2TargetSpec(_side, _side, 'R16G16B16A16_UNORM', storage: true),
+    'localMomentTemp$side',
+    S2TargetSpec(side, side, 'R16G16B16A16_UNORM', storage: true),
   );
   final pass = c.renderPass(
     'localShadow ${l.name}',
@@ -130,7 +131,7 @@ void _lightPasses(
   );
   final members = f.index.members[0]!;
   for (final v in views) {
-    final camera = buildS2BufferCamera(members, v.camera(_side, _side)).$1;
+    final camera = buildS2BufferCamera(members, v.camera(side, side)).$1;
     for (final d in casters) {
       if (!v.reaches(d.sphere)) continue;
       final draw = s2MeshDrawPlan(
@@ -149,11 +150,11 @@ void _lightPasses(
   final first = views.first;
   final camera = buildS2BufferCamera(
     members,
-    first.camera(_side, _side, clip: false, at: const [0, 0]),
+    first.camera(side, side, clip: false, at: const [0, 0], side: side),
   ).$1.bytes;
   final cellCamera = buildS2BufferCamera(
     members,
-    first.camera(_atlasSide, _atlasSide, clip: false, at: [x, y]),
+    first.camera(_atlasSide, _atlasSide, clip: false, at: [x, y], side: side),
   ).$1.bytes;
   // The blur's radius from the light's softness over its lit area.
   // [formats/s2/lighting.md]
@@ -164,7 +165,7 @@ void _lightPasses(
       radius: l.radius,
       outerAngle: l.outerAngle,
     ),
-    _side.toDouble(),
+    side.toDouble(),
   );
   if (radius > 4.5) radius = 4.5;
   final blur = s2ShadowBlur(radius);
@@ -174,7 +175,7 @@ void _lightPasses(
       cameraView: s2ViewMatrix(cam.rotation, cam.position),
       cameraFar: _f(cam.far),
       filterRadius: radius,
-      resolution: _side,
+      resolution: side,
     ),
     f.index.members[9]!,
   ).bytes;
@@ -182,17 +183,17 @@ void _lightPasses(
   final d = S2PostDraws(f);
   final h = c.programOrNull('CS_EnvLightMakeEVSM_Blur${blur}_H', [
     'SHADOW_INPUT_2x',
-    'SHADOW_RESOLUTION_MED',
+    ..._resolution(side),
   ]);
   final v = c.programOrNull('CS_EnvLightMakeEVSM_Blur${blur}_V', [
     'POST_TEXTURE_ARRAY',
-    'SHADOW_RESOLUTION_MED',
+    ..._resolution(side),
   ]);
   if (h != null) {
     d.dispatch(
       'localBlurH ${l.name}',
       h,
-      const [1, _side, 1],
+      [1, side, 1],
       blocks: {
         'BufferCamera': camera,
         'BufferSimple': simple,
@@ -209,7 +210,7 @@ void _lightPasses(
     d.dispatch(
       'localBlurV ${l.name}',
       v,
-      const [_side, 1, 1],
+      [side, 1, 1],
       blocks: {'BufferCamera': cellCamera, 'BufferShadow': shadow},
       textures: {'Sampler_sPostOutput0': S2TargetTexture(temp)},
       storage: {'u0': S2ImageRef(S2Targets.shadowAtlas, layer: layer)},

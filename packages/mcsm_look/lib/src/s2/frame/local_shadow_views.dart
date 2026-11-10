@@ -11,8 +11,9 @@ double _f(double x) => ucrt.r32(x);
 double _bits(int b) => ucrt.f32FromBits(b);
 
 /// One camera of a local light's shadow map: its world axes and position,
-/// field of view (radians), aspect, clip range, its viewport in the 504
-/// map and up to three world clip planes through the light.
+/// field of view (radians), aspect, clip range, its viewport in the map
+/// (as wide as the light's atlas cell) and up to three world clip planes
+/// through the light.
 class S2LocalShadowView {
   S2LocalShadowView({
     required this.axes,
@@ -48,13 +49,14 @@ class S2LocalShadowView {
   ]);
 
   /// The view as BufferCamera's fill takes it over a [w]×[h] target, its
-  /// viewport the map's or, with [at], a 504 cell at that pixel; [clip]
+  /// viewport the map's or, with [at], a cell of [side] at that pixel; [clip]
   /// binds the clip planes (the casters' draws do, the blurs do not).
   S2CameraView camera(
     int w,
     int h, {
     bool clip = true,
     List<int>? at,
+    int side = 504,
     int gameWidth = 1280,
     int gameHeight = 720,
   }) => S2CameraView(
@@ -73,7 +75,7 @@ class S2LocalShadowView {
             viewport[0].toInt(),
             viewport[1].toInt(),
           ]
-        : [504, 504, at[0], at[1]],
+        : [side, side, at[0], at[1]],
     reversedDepth: false,
     clipPlanes: clip ? planes : const [],
     view: view,
@@ -166,7 +168,7 @@ double _near(S2EnvLight l) =>
 /// half-angle tangents), packed into the map as its bottom and top halves
 /// and right and left halves. [formats/s2/lighting.md] [ORACLE2 ep201
 /// Treasure Room Intro, passes 4, 9, 10 and eid 671]
-List<S2LocalShadowView> s2PointShadowViews(S2EnvLight l) {
+List<S2LocalShadowView> s2PointShadowViews(S2EnvLight l, {int side = 504}) {
   final s = ucrt.sinf(_tilt), c = ucrt.cosf(_tilt);
   double half(double deg) =>
       ucrt.tanf(_f(_f(_f(deg * _bits(0x3c8efa35)) * 0.5)));
@@ -194,11 +196,13 @@ List<S2LocalShadowView> s2PointShadowViews(S2EnvLight l) {
       [-c, -s, 0.0],
     ],
   ];
-  const viewports = <List<double>>[
-    [0, 252, 504, 252],
-    [0, 0, 504, 252],
-    [252, 0, 252, 504],
-    [0, 0, 252, 504],
+  // The bottom, top, right and left halves of the map.
+  final m = side.toDouble(), h = m / 2;
+  final viewports = <List<double>>[
+    [0, h, m, h],
+    [0, 0, m, h],
+    [h, 0, h, m],
+    [0, 0, h, m],
   ];
   return [
     for (var i = 0; i < 4; i++)
@@ -223,16 +227,17 @@ List<S2LocalShadowView> s2PointShadowViews(S2EnvLight l) {
 
 /// A spot light's one view: the light's axes, its outer cone as the field
 /// of view, aspect 1, the whole map. [formats/s2/lighting.md]
-S2LocalShadowView s2SpotShadowView(S2EnvLight l) => S2LocalShadowView(
-  axes: [
-    [for (final x in l.axisX) -x],
-    l.axisY,
-    [for (final x in l.axisZ) -x],
-  ],
-  position: l.position,
-  fovY: _fov(_f(l.outerAngle * _bits(0x42652ee0))),
-  aspect: 1,
-  near: _near(l),
-  far: l.radius,
-  viewport: const [0, 0, 504, 504],
-);
+S2LocalShadowView s2SpotShadowView(S2EnvLight l, {int side = 504}) =>
+    S2LocalShadowView(
+      axes: [
+        [for (final x in l.axisX) -x],
+        l.axisY,
+        [for (final x in l.axisZ) -x],
+      ],
+      position: l.position,
+      fovY: _fov(_f(l.outerAngle * _bits(0x42652ee0))),
+      aspect: 1,
+      near: _near(l),
+      far: l.radius,
+      viewport: [0, 0, side.toDouble(), side.toDouble()],
+    );
