@@ -10,6 +10,7 @@ class SliceSeason {
     this.previousGameSaves = _none,
     this.preloadPackages = false,
     this.shaders = false,
+    this.overlays = false,
   });
 
   /// The resource sets PlayerChoice.lua enables for male Jesse in the
@@ -39,6 +40,13 @@ class SliceSeason {
   /// Whether the slice carries the season's translated shaders (`shaders/`,
   /// areas/s2.md "The look"): S2 draws with its own SM5 shaders, S1 with our look's.
   final bool shaders;
+
+  /// Whether the slice carries the T3Overlay files the season's Lua names
+  /// (`"ui_autoSave.overlay"` for the Save Overlay pref, the loading screen,
+  /// the cloud-save icons) with their sprites and textures, for the save
+  /// indicator and the loading screen (formats/s2/overlays.md). S1 ships
+  /// them too; carrying them would move every live S1 slice.
+  final bool overlays;
 
   static List<String> _none() => const [];
 
@@ -102,6 +110,7 @@ class SliceSeason {
     previousGameSaves: _s2PreviousGameSaves,
     preloadPackages: true,
     shaders: true,
+    overlays: true,
   );
 
   static SliceSeason of(GameProfile game) => switch (game.id) {

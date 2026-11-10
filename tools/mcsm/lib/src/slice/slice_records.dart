@@ -24,6 +24,8 @@ extension _SliceRecords on SliceRun {
       'dss',
       'llm',
       'bgh',
+      // S2: the overlays (save indicator, loading screen) Lua names.
+      'overlay',
     ]) {
       for (final n in (g.files[ext] ?? const <String>{}).toList()..sort()) {
         record(n, ext);

@@ -14,14 +14,24 @@ List<String> _altMeshes(Iterable<String> meshes, List<Set<String>> families) {
 }
 
 /// The props, chores, dialogs, animations, input maps, textures and walk
-/// boxes Lua names by string: each constant as given (when it has one of
-/// those extensions) or with the extension appended, when [exists] (the
-/// mount resolves it).
+/// boxes Lua names by string, and the overlays with [overlays]: each
+/// constant as given (when it has one of those extensions) or with the
+/// extension appended, when [exists] (the mount resolves it).
 Set<String> luaNamedFiles(
   Iterable<String> constants,
-  bool Function(String) exists,
-) {
-  const exts = ['.prop', '.chore', '.dlog', '.anm', '.imap', '.d3dtx', '.wbox'];
+  bool Function(String) exists, {
+  bool overlays = false,
+}) {
+  final exts = [
+    '.prop',
+    '.chore',
+    '.dlog',
+    '.anm',
+    '.imap',
+    '.d3dtx',
+    '.wbox',
+    if (overlays) '.overlay',
+  ];
   return {
     for (final c in constants)
       for (final n in [

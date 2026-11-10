@@ -46,6 +46,8 @@ const _parsed = {
   // S2's preload packages list what a scene or dialog loads.
   'preloadpackagerts',
   'preloadpackagertd',
+  // S2's overlays name their sprites and background textures.
+  'overlay',
 };
 
 /// Extensions a Lua string names a file by, given or appended (as the
