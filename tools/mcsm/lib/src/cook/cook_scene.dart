@@ -1,0 +1,134 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:mcsm_convert/mcsm_convert.dart';
+import 'package:mcsm_render/mcsm_render.dart';
+
+import 'cook_geometry.dart';
+import 'cook_textures.dart';
+
+/// The meshes a scene's agents list (`telltale.agent` components' mesh
+/// lists name `<stem>.d3dmesh`; the slice has `meshes/<stem>.glb`).
+Set<String> sceneMeshStems(Map<String, Object?> fscene) {
+  final out = <String>{};
+  for (final node in ((fscene['nodes'] as Map?) ?? const {}).values) {
+    for (final c in ((node as Map)['components'] as List?) ?? const []) {
+      if ((c as Map)['type'] != 'telltale.agent') continue;
+      final list = ((c['properties'] as Map)['meshes'] as Map?)?['list'];
+      for (final e in (list as List?) ?? const []) {
+        final s = (e as Map)['s'];
+        if (s is String && s.endsWith('.d3dmesh')) {
+          out.add(s.substring(0, s.length - '.d3dmesh'.length));
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/// The texture stems [glbPath]'s glTF images name (`../textures/<stem>.…`).
+Set<String> meshTextureStems(String glbPath) {
+  final j = readGlb(File(glbPath).readAsBytesSync()).json;
+  return {
+    for (final img in (j['images'] as List?) ?? const [])
+      if ((img as Map)['uri'] case final String uri)
+        uri.split('/').last.split('.').first,
+  };
+}
+
+/// Mesh stem → slice-relative rig GLB, for the agents of [sceneFile]'s
+/// scene that have one (manifest.json's agents, `outputs.rig`).
+Map<String, String> _rigsByMesh(String slice, String sceneFile) {
+  final m =
+      jsonDecode(File('$slice/manifest.json').readAsStringSync())
+          as Map<String, Object?>;
+  String stem(String s) => s.toLowerCase().replaceAll(RegExp(r'\.scene$'), '');
+  final scene = stem(sceneFile.substring(0, sceneFile.length - 7));
+  // A one-scene slice's agents name no scene: they are the manifest's.
+  final main = m['scene'] is String ? stem(m['scene']! as String) : null;
+  final out = <String, String>{};
+  for (final a in (m['agents'] as List?) ?? const []) {
+    a as Map;
+    final own = a['scene'] is String ? stem(a['scene']! as String) : main;
+    if (own != scene) continue;
+    final rig = (a['outputs'] as Map?)?['rig'];
+    if (rig is! String) continue;
+    for (final e in (a['meshes'] as List?) ?? const []) {
+      final name = (e as Map)['mesh'];
+      if (name is String && name.endsWith('.d3dmesh')) {
+        out[name.substring(0, name.length - 8)] = rig;
+      }
+    }
+  }
+  return out;
+}
+
+String _hash(String path) =>
+    sha1.convert(File(path).readAsBytesSync()).toString();
+
+/// Whether `<out>/cooked.json` was cooked from exactly the inputs it lists
+/// as they are now.
+bool cookFresh(String slice, String out) {
+  final f = File('$out/cooked.json');
+  if (!f.existsSync()) return false;
+  final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
+  if (j['version'] != cookVersion) return false;
+  for (final MapEntry(:key, :value) in (j['inputs']! as Map).entries) {
+    final p = '$slice/$key';
+    if (!File(p).existsSync() || _hash(p) != value) return false;
+  }
+  return true;
+}
+
+/// Cooks scene [sceneFile] (`scenes/<name>.fscene`) of [slice] into [out]:
+/// its static meshes' pools and its material textures' arrays, with
+/// `cooked.json` describing them. Returns the cooked scene and the meshes
+/// left for later (no editable form yet).
+({CookedScene scene, List<String> skipped}) cookScene(
+  String slice,
+  String sceneFile,
+  String out,
+) {
+  Directory(out).createSync(recursive: true);
+  final fscene =
+      jsonDecode(File('$slice/scenes/$sceneFile').readAsStringSync())
+          as Map<String, Object?>;
+  final inputs = <String, String>{
+    'scenes/$sceneFile': _hash('$slice/scenes/$sceneFile'),
+    'manifest.json': _hash('$slice/manifest.json'),
+  };
+  final meshes = <String, MeshSource>{};
+  final textures = <String>{};
+  // A skinned agent's meshes are in its rig's GLB (the manifest's
+  // outputs.rig), one glTF mesh per Telltale mesh with the rig's skin.
+  final rigOf = _rigsByMesh(slice, sceneFile);
+  for (final stem in sceneMeshStems(fscene)) {
+    final rig = rigOf[stem];
+    final rel = rig ?? 'meshes/$stem.glb';
+    final p = '$slice/$rel';
+    if (!File(p).existsSync()) continue;
+    meshes[stem] = (path: p, mesh: rig == null ? null : '$stem.d3dmesh');
+    if (!inputs.containsKey(rel)) {
+      inputs[rel] = _hash(p);
+      textures.addAll(meshTextureStems(p));
+    }
+  }
+  final skipped = <String>[];
+  final geometry = cookGeometry(meshes, out, skipped);
+  final arrays = cookTextureArrays(slice, textures, out);
+  for (final a in arrays) {
+    for (final s in a.layers) {
+      inputs['textures/$s.ktx2'] = _hash('$slice/textures/$s.ktx2');
+    }
+  }
+  final scene = CookedScene(
+    scene: sceneFile,
+    inputs: inputs,
+    arrays: arrays,
+    pools: geometry.pools,
+    meshes: geometry.meshes,
+  );
+  File('$out/cooked.json').writeAsStringSync(jsonEncode(scene.toJson()));
+  return (scene: scene, skipped: skipped);
+}

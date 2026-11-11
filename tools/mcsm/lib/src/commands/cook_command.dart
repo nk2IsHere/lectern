@@ -1,0 +1,60 @@
+import 'dart:io';
+
+import 'package:args/command_runner.dart';
+
+import '../cook/cook_scene.dart';
+
+/// `mcsm cook <slice> [--scene=<name>] [--out=<dir>] [--force]`: derives
+/// the renderer's cooked cache from an editable slice (docs/superpowers/
+/// specs/2026-11-11-own-renderer-design.md "Data"). The slice itself is
+/// only read.
+class CookCommand extends Command<int> {
+  CookCommand(this.out) {
+    argParser
+      ..addOption('scene', help: 'Cook only this scene (file stem).')
+      ..addOption(
+        'out',
+        help: 'Where the cache goes (default: <slice>/cooked).',
+      )
+      ..addFlag('force', help: 'Cook even when the cache is fresh.');
+  }
+  final StringSink out;
+  @override
+  final name = 'cook';
+  @override
+  final description =
+      "Cook a slice's scenes for the renderer: geometry pools and texture "
+      'arrays.';
+
+  @override
+  Future<int> run() async {
+    final rest = argResults!.rest;
+    if (rest.isEmpty) throw UsageException('missing <slice>', usage);
+    final slice = rest.first;
+    final dest = (argResults!['out'] as String?) ?? '$slice/cooked';
+    final only = argResults!['scene'] as String?;
+    final scenes = [
+      for (final f in Directory('$slice/scenes').listSync())
+        if (f.path.endsWith('.fscene')) f.uri.pathSegments.last,
+    ]..sort();
+    for (final s in scenes) {
+      final stem = s.substring(0, s.length - '.fscene'.length);
+      if (only != null && stem != only) continue;
+      final dir = '$dest/$stem';
+      if (argResults!['force'] != true && cookFresh(slice, dir)) {
+        out.writeln('$stem: fresh');
+        continue;
+      }
+      final t = Stopwatch()..start();
+      final r = cookScene(slice, s, dir);
+      final c = r.scene;
+      out.writeln(
+        '$stem: ${c.meshes.length} meshes in ${c.pools.length} pools, '
+        '${c.arrays.fold(0, (n, a) => n + a.layers.length)} textures in '
+        '${c.arrays.length} arrays, ${r.skipped.length} meshes left '
+        '(no editable form), ${t.elapsedMilliseconds} ms',
+      );
+    }
+    return 0;
+  }
+}

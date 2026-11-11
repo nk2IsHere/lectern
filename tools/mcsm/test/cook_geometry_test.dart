@@ -1,0 +1,80 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:mcsm_convert/mcsm_convert.dart';
+import 'package:mcsm_tool/src/cook/cook_geometry.dart';
+import 'package:test/test.dart';
+
+/// A one-mesh GLB of [positions] (x, y, z per vertex) and two primitives
+/// over them, [interleaved] when the positions sit in a strided view.
+Uint8List _mesh(List<double> positions, {bool interleaved = false}) {
+  final b = GltfBuilder();
+  final n = positions.length ~/ 3;
+  final int pos;
+  if (interleaved) {
+    // Each position followed by one padding float: stride 16.
+    final data = Float32List(n * 4);
+    for (var v = 0; v < n; v++) {
+      data.setRange(v * 4, v * 4 + 3, positions, v * 3);
+    }
+    final view = b.addView(data.buffer.asUint8List(), stride: 16);
+    pos = b.addAccessor({
+      'bufferView': view,
+      'componentType': 5126,
+      'type': 'VEC3',
+      'count': n,
+    });
+  } else {
+    pos = b.addFloatAccessor(Float32List.fromList(positions), 'VEC3');
+  }
+  final a = b.addIndexAccessor(Uint16List.fromList([0, 1, 2]));
+  final c = b.addIndexAccessor(Uint16List.fromList([2, 1, 0]));
+  b.addMesh('m', [
+    {
+      'attributes': {'POSITION': pos},
+      'indices': a,
+      'material': 0,
+    },
+    {
+      'attributes': {'POSITION': pos},
+      'indices': c,
+      'material': 1,
+    },
+  ]);
+  return b.toGlb();
+}
+
+void main() {
+  test('meshes of one layout share a pool at their own base vertex', () {
+    final dir = Directory.systemTemp.createTempSync('cook');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    File(
+      '${dir.path}/a.glb',
+    ).writeAsBytesSync(_mesh([0, 0, 0, 1, 0, 0, 0, 1, 0]));
+    File('${dir.path}/b.glb').writeAsBytesSync(
+      _mesh([5, 5, 5, 6, 5, 5, 5, 6, 5, 9, 9, 9], interleaved: true),
+    );
+    final skipped = <String>[];
+    final r = cookGeometry(
+      {
+        'a': (path: '${dir.path}/a.glb', mesh: null),
+        'b': (path: '${dir.path}/b.glb', mesh: null),
+      },
+      dir.path,
+      skipped,
+    );
+    expect(skipped, isEmpty);
+    expect(r.pools, hasLength(1));
+    expect(r.pools.single.vertexCount, 7);
+    expect(r.pools.single.indexCount, 12);
+    final b = r.meshes['b']!;
+    expect([b[0].firstIndex, b[0].baseVertex, b[1].firstIndex], [6, 3, 9]);
+    expect([b[0].material, b[1].material], [0, 1]);
+    final pool = readGlb(
+      File('${dir.path}/${r.pools.single.file}').readAsBytesSync(),
+    );
+    final xs = Float32List.sublistView(pool.bin, 0, 7 * 12);
+    // b's vertex 1 is the pool's vertex 4, de-interleaved.
+    expect(xs.sublist(12, 15), [6, 5, 5]);
+  });
+}
