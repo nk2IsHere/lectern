@@ -4,7 +4,7 @@ description: Where mcsm is now, on one page — phase, live data, in flight, nex
 type: project
 ---
 
-# State (2026-11-08)
+# State (2026-11-11)
 
 Rewrite this page when a landing changes what is live or in flight; never append to it.
 
@@ -21,23 +21,26 @@ Rewrite this page when a landing changes what is live or in flight; never append
 - S2c reference for "unchanged" checks: `$MCSM_DATA/reference/s2c/current` → s2c4 (the treasure room's four branches to the scene's end against the S2 oracle).
 - S1's live slices in `$MCSM_DATA/converted/s1/slices/`: ep101–ep104, ep108 and `adv_forestTreehouse` sliced at b1a15a44; ep105 and ep106 at dc4cdce1; ep107 at ff7adb42.
 - D1 reference for "unchanged" checks: `$MCSM_DATA/reference/d1/6b38a813/` (see [testing](../areas/testing.md)).
-- Regression corpus baseline: 6b38a813, 32 runs, with snapshots every 15,000 frames.
+- Regression corpus baseline: 3b3fbfd6, 32 runs, with snapshots every 15,000 frames.
 - Engine release: `engine-deb287481e3c-mcsm9` (`third_party/flutter_engine/RELEASE`).
 - CI: paused since 2026-10-21; the local gate is the only check.
 
 ## In flight
 
-- Ep201 in the player: a new game draws from the menu's start through the recap and the treasure room into BeaconTown's free walk; S2's music plays; the picture letterboxes. The recap matches the exe's frames (sky, clouds, camera, disclaimer card, subtitles with their box and typing, the fades), as does the treasure room's tutorial notification; BeaconTown keeps its day sky after the treasure room closes.
+- Ep201 plays in the player from a new game to the menu reset; the owner's first playtest (2026-11-11, to before the gauntlet: "no game breaking bugs") was fixed overnight: crowd extras' shared skeletons (T-poses), S2's mirrored movers, the pause menu, block placing, Text2 Shrink To Fit, macOS pointer travel across mouse-look warps, culling by the render object's union box, drawing at the window's resolution, the cave reverb, snapshot automation, quad samples, footsteps, RenderDelay-held frames; about fifteen notes proved faithful (quirks). The live ep201 slice is at 743b0de6.
+- Our own renderer ([design](../superpowers/specs/2026-11-11-own-renderer-design.md)), built by the coordinator: one GPU scene for both seasons, change-driven rows, GPU culling into per-bucket indirect draws, a cook step over the editable slice, a frame graph; Metal and Vulkan only. R0 (the core, S2's G-buffer and cascades) is next.
 
 ## Next (in order)
 
-- Ep201 playable in the player, scene by scene: BeaconTown and the caves are captured against the exe's frames to CaveWonders' free walk (credits, glyphs, text colours, local lights' shadows, texture swaps, posed culling, hint dots, the struggle block and the station camera fixed); left there are S2's particles, the free walk's stripe shadows and the save and loading overlays ([s2](../areas/s2.md) "Open items"); then CaveWonders' drive and on.
-- S2 performance (owner, 2026-11-09): the heavy shots to a steady 60 pictures a second (on perf-title: BeaconTown from 383.4 s holds 77.5–78.5; the title shot's ~3,000 draws and 855 skinning dispatches show 43–48, its build (~17 ms with encoding), record (~13 ms) and GPU (~16 ms) each near a frame: next the kept draws' plans and the codec on the build isolate, draws not kept and the dispatches on the UI, and the GPU's draw count); S2's scene loads follow the exe's background loads (the switch into BeaconTown holds 73 ms instead of 4.6 s, its add in the treasure room 1.0 s instead of 2.2 s, the black hold before the recap 1.8 s instead of 3.0 s); left are BeaconTown's add, which the exe spreads over ~10 s, and the recap's own warm-up in its hold. S2's shaders ship compiled to metallib once Ep201 is resliced; the owner then checks the recap's motion blur in play.
-- The translated programs `not_native.txt` lists: the particle effects' sampler sets, FX_PostColor's unchecked feature mixes (radial blur, levels, other tonemaps), HBAO's reconstructed normals.
-- S2g: the caves' fights against the exe's reference `cw3` ([spec](../superpowers/specs/2026-11-04-s2g-ep201-design.md) "Next"); the NavCam lag's trace.
-- After S2 plays: fewer shader variants (features that only change values become uniform branches), all assets editable (Enlighten's data included).
+- The renderer's phases R0–R3: S2 first, then S1, then speed. At the owner's 3600 × 2074 window S2's heavy BeaconTown shots hold 55–59 pictures a second and the free walk 41–50 ([perf](../areas/perf.md)); the renderer is the answer to that.
+- Ep201's remaining known differences ([s2](../areas/s2.md) "Open items"), then CaveWonders' drive and the episode's end against the exe; the dump-23 picture stall if it recurs (the run trace now names the stage).
+- The engine batch ([engine](../areas/engine.md) "Open items": binding resend, sRGB views, the FramebufferBlend errors), released when enough has gathered.
+- After S2 plays: all assets editable (Enlighten's data included).
 
 ## Open for the owner
+
+- Ep201's slime-dive choice: keep the selection while the reticle sits between two shown verbs (a change from the exe, Q-ui-s2-reticle-verb-gap)?
+- A hand check of mouse aiming on the new build (macOS pointer travel; unattended runs can't move the pointer).
 
 - S1's additive animation weights: S2 found the exe blends them with the slerp formula; switching S1 would move its corpus and D1 at float level.
 - Old agent scratch in data/work/coordinator/agents (about 14 GB: perf2, engine7, perf4, perf3).
