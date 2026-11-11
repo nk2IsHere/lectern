@@ -316,6 +316,16 @@ S2EnvLight _light(Map<String, _LightMemo> memos, S2SceneAgent a) {
   return (width, (width / aspect).round());
 }
 
+/// The 3D view for a window of [width] x [height] pixels: the widest 16:9
+/// that fits it, as Minecraft2.exe's 1280 × 800 window draws a 1280 × 720
+/// view (formats/s2/frame.md "How the post passes bind"); null for an
+/// empty window. [INF the rule beyond that one window]
+(int, int)? s2ViewFor(int width, int height) {
+  if (width < 16 || height < 9) return null;
+  final w = width * 9 <= height * 16 ? width : (height * 16) ~/ 9;
+  return (w, (w * 9) ~/ 16);
+}
+
 /// Builds S2's frame plan from a frame source each frame, pass group by
 /// pass group in Minecraft2.exe's order (formats/s2/frame.md "The frame's
 /// passes"): skinning, local-light shadows, the G-buffer, linear depth and
@@ -334,7 +344,7 @@ class S2FrameBuilder {
   final S2RenderPrefs prefs;
 
   /// The 3D view's render size.
-  final int width, height;
+  int width, height;
 
   /// The back buffer's size: the window's in the exe, which FinalResolve
   /// letterboxes the 3D view into ([fitBackBuffer]).
@@ -345,6 +355,19 @@ class S2FrameBuilder {
   /// keeps its shape in any window.
   void fitBackBuffer(double aspect) {
     if (s2BackBufferFor(width, height, aspect) case (final w, final h)) {
+      backWidth = w;
+      backHeight = h;
+    }
+  }
+
+  /// Sizes the frame to a window of [w] x [h] pixels, as the exe sizes its
+  /// own from its window: the back buffer the window's, the 3D view the
+  /// widest 16:9 inside it ([s2ViewFor]), so the picture is drawn at the
+  /// screen's own resolution rather than scaled up from 1280 × 720.
+  void fitWindow(int w, int h) {
+    if (s2ViewFor(w, h) case (final vw, final vh)) {
+      width = vw;
+      height = vh;
       backWidth = w;
       backHeight = h;
     }

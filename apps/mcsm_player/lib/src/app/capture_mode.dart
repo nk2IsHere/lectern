@@ -27,8 +27,9 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
   );
   s.setScreen(screen().width, screen().height);
   // S2's back buffer is the window, as the exe's is: FinalResolve
-  // letterboxes the 3D view into it, and the shot fills the frame unscaled.
-  s.s2?.fitWindow(a.width / a.height);
+  // letterboxes the 3D view into it, and the shot fills the frame unscaled
+  // (1280x720 and 1280x800 give the oracle's 1280 × 720 view).
+  s.s2?.fitWindow(a.width, a.height);
   final out = Directory(a.capture!)..createSync(recursive: true);
   // --start-at: the game's logic headless to the target first (along
   // --route, as in real time); the capture, its audio.wav included, starts

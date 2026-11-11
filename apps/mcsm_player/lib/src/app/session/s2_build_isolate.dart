@@ -187,13 +187,13 @@ class S2BuildIsolate {
     }
   }
 
-  /// The plan of the frame forwarded last, with a game step of [step] and
-  /// the back buffer shaped for a window of [aspect] when known.
-  Future<S2Built> build(double step, double? aspect) {
+  /// The plan of the frame forwarded last, with a game step of [step],
+  /// sized as S2PlanMaker.make sizes it for [aspect] and [window].
+  Future<S2Built> build(double step, double? aspect, [(int, int)? window]) {
     if (_failed case final f?) return Future.error(StateError(f));
     final id = ++_ids;
     final c = _builds[id] = Completer<S2Built>();
-    _send.send(('build', id, (step, aspect)));
+    _send.send(('build', id, (step, aspect, window)));
     return c.future;
   }
 
@@ -262,12 +262,16 @@ class S2BuildIsolate {
           reply.send(('applied', f.frame, takeOps()));
         case ('draw', final DrawFrame d):
           view.applyDraw(d);
-        case ('build', final int id, (final double step, final double? aspect)):
+        case (
+          'build',
+          final int id,
+          (final double step, final double? aspect, final (int, int)? window),
+        ):
           // The UI's frame waits on this: at the UI's QoS, as the sim's.
           raiseThreadQos();
           final sw = Stopwatch()..start();
           try {
-            final b = maker.make(step, aspect);
+            final b = maker.make(step, aspect, window);
             final buildMs = sw.elapsedMicroseconds / 1000;
             final m = writer.write(b.plan, b.potential);
             reply.send((

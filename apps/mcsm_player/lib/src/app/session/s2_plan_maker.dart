@@ -68,10 +68,15 @@ class S2PlanMaker {
   final S2RuntimeFrameSource source;
 
   /// The replica's current frame with a game step of [step] (a skipped
-  /// frame's carried in), its back buffer shaped for a window of [aspect]
-  /// when known.
-  S2Built make(double step, double? aspect) {
-    if (aspect != null) builder.fitBackBuffer(aspect);
+  /// frame's carried in), sized to a [window] of that many pixels when
+  /// known (real time), else its back buffer shaped for a window of
+  /// [aspect] around the 1280 × 720 view (captures).
+  S2Built make(double step, double? aspect, [(int, int)? window]) {
+    if (window != null) {
+      builder.fitWindow(window.$1, window.$2);
+    } else if (aspect != null) {
+      builder.fitBackBuffer(aspect);
+    }
     source
       ..scene = view.bottomScene
       ..step = step;

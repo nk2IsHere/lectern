@@ -78,9 +78,25 @@ class S2LookHost {
   /// The painted viewport's width over height.
   double? _aspect;
 
-  /// Sizes the back buffer for a window of [aspect] (a capture's, which
-  /// shoots the back buffer whole instead of painting it).
-  void fitWindow(double aspect) => _aspect = aspect;
+  /// The window in pixels: in real time the painted viewport's physical
+  /// pixels (times the render scale), so the frame is drawn at the screen's
+  /// resolution as the exe draws at its window's (S2FrameBuilder.fitWindow);
+  /// a capture's `--size`.
+  (int, int)? _window;
+
+  /// The 3D view's scale against the screen's pixels (`--render-scale`, a
+  /// debug tool).
+  double renderScale = 1;
+
+  /// Sizes the frame for a window of [width] x [height] pixels (a
+  /// capture's, which shoots the back buffer whole instead of painting it).
+  void fitWindow(int width, int height) {
+    _aspect = width / height;
+    _window = (width, height);
+    _captured = true;
+  }
+
+  bool _captured = false;
   final _warned = <String>{};
 
   /// Builds and submits this frame's plan ([dt]: the frame's game step).
@@ -110,7 +126,7 @@ class S2LookHost {
       }
       _inFlight++;
       final asked = Stopwatch()..start();
-      final built = r.build(step, _aspect);
+      final built = r.build(step, _aspect, _window);
       if (!_paced) {
         _pending = built
             .then(
@@ -133,7 +149,7 @@ class S2LookHost {
     }
     final S2Built built;
     try {
-      built = _maker!.make(step, _aspect);
+      built = _maker!.make(step, _aspect, _window);
     } catch (e, st) {
       _once('s2 frame build failed: $e\n$st');
       return;
@@ -601,6 +617,12 @@ class S2LookHost {
     // The next frames' back buffer takes the window's shape, as the exe's
     // does, so FinalResolve letterboxes and nothing stretches.
     if (viewport.height > 0) _aspect = viewport.width / viewport.height;
+    if (!_captured && viewport.height > 0) {
+      final r =
+          ui.PlatformDispatcher.instance.views.first.devicePixelRatio *
+          renderScale;
+      _window = ((viewport.width * r).round(), (viewport.height * r).round());
+    }
     final t = runner.presented;
     if (t == null) return null;
     final fresh = !identical(t, _shown);

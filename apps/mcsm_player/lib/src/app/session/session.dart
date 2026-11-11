@@ -467,6 +467,7 @@ class Session {
     // any host loads, as its hosts draw nothing.
     if (s2Index != null) {
       s.s2 = S2LookHost.open(view, a.slice, s2Index, log: log, remote: s2Build)
+        ..renderScale = a.renderScale
         ..onTiming = (k, ms) => s.onTiming?.call(k, ms);
     }
     // A single-scene slice's host is built now, before the first tick, as
