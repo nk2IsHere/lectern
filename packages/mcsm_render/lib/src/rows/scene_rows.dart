@@ -1,25 +1,35 @@
 import 'row_layout.dart';
 
-/// One per drawn agent: what S2's BufferObject carries (formats/s2/
-/// shaders.md "BufferObject"), plus the agent's light set and its render
-/// object's union box (formats/s2/frame.md "Which batches draw": the exe
-/// culls an agent's render object as a whole).
+/// One per drawn agent. Its first members are S2's BufferObject member for
+/// member (effects/buffers.glsl; formats/s2/shaders.md "BufferObject"), so
+/// the effects' pulled form reads `Object.<member>` from this row unchanged;
+/// the renderer's own fields follow: the agent's light set, its flags and
+/// its render object's union box (formats/s2/frame.md "Which batches draw":
+/// the exe culls an agent's render object as a whole).
 final objectRow = RowLayout('ObjectRow', const [
-  RowField('world', FieldType.rows3x4),
-  RowField('prevWorld', FieldType.rows3x4),
-  RowField('diffuseColor', FieldType.vec3),
-  RowField('objectAlpha', FieldType.float),
-  RowField('materialTime', FieldType.float),
-  RowField('rimBumpDepth', FieldType.float),
-  RowField('receiveShadowsIntensity', FieldType.float),
-  RowField('receiveShadowsDoublesided', FieldType.float),
-  RowField('brushScale', FieldType.float),
-  RowField('brushNearDetailBias', FieldType.float),
-  RowField('brushFarDetailBias', FieldType.float),
-  RowField('brushScaleByVertex', FieldType.float),
-  RowField('enlightenUvTransform', FieldType.vec4),
-  RowField('stencilRef', FieldType.uint),
-  RowField('stencilMask', FieldType.uint),
+  RowField('sWorldMatrix', FieldType.rows3x4),
+  RowField('sPrevWorldMatrix', FieldType.rows3x4),
+  RowField('sObjectAlpha', FieldType.float),
+  RowField('sObjectMaterialTime', FieldType.float),
+  RowField('sRecieveShadowsIntensity', FieldType.float),
+  RowField('sRecieveShadowsDoublesided', FieldType.float),
+  RowField('sObjectBrushNearDetailBias', FieldType.float),
+  RowField('sObjectBrushFarDetailBias', FieldType.float),
+  RowField('sObjectBrushScale', FieldType.float),
+  RowField('sObjectBrushScaleByVertex', FieldType.float),
+  RowField('sObjectDiffuseColor', FieldType.vec3),
+  RowField('sObjectRimBumpDepth', FieldType.float),
+  RowField('sObjectReflectionColor', FieldType.vec3),
+  RowField('sObjectReflectionMipCount', FieldType.float),
+  RowField('sEnlightenUVTransform', FieldType.vec4),
+  RowField('sReflectionMatrix0', FieldType.vec3),
+  RowField('sReflectionIntensityShadow', FieldType.float),
+  RowField('sReflectionMatrix1', FieldType.vec3),
+  RowField('sReflectionMatrix2', FieldType.vec3),
+  RowField('pad0', FieldType.float),
+  RowField('sStencilRef', FieldType.sint),
+  RowField('sStencilMask', FieldType.sint),
+  // The renderer's own.
   RowField('lightSet', FieldType.uint),
   RowField('flags', FieldType.uint),
   RowField('boundsMin', FieldType.vec3),
@@ -37,15 +47,30 @@ abstract final class ObjectFlags {
   /// Shown this frame (`Runtime: Visible` and its scene shown).
   static const visible = 1 << 2;
 
-  /// Casts shadows (`Render Shadow Cast` style keys resolved by the feed).
+  /// Casts shadows.
   static const castsShadow = 1 << 3;
 }
 
-/// One per (agent, mesh batch): which object it belongs to, the material
-/// row it shades with, its pipeline bucket, where its triangles are in the
-/// cooked pool, and what S2's BufferInstance carries (lightmap place, UV
-/// set transforms, alpha reference).
+/// One per (agent, mesh batch). Its first members are S2's BufferInstance
+/// member for member (effects/buffers.glsl), read as `Instance.<member>` by
+/// the pulled effects; the position decode members stay at identity, as
+/// the cooked pools hold the editable form's float positions. The
+/// renderer's own fields follow: the object and material rows, the
+/// pipeline bucket, where the batch's triangles are in its cooked pool, its
+/// skinning output and its bounding sphere.
 final instanceRow = RowLayout('InstanceRow', const [
+  RowField('sLightmapTransform', FieldType.vec4),
+  RowField('sTexCoordTransform0', FieldType.vec4),
+  RowField('sTexCoordTransform1', FieldType.vec4),
+  RowField('sTexCoordTransform2', FieldType.vec4),
+  RowField('sTexCoordTransform3', FieldType.vec4),
+  RowField('sMeshPositionScale', FieldType.vec3),
+  RowField('sBatchLightmapIntensity', FieldType.float),
+  RowField('sMeshPositionOffset', FieldType.vec3),
+  RowField('sAlphaRef', FieldType.float),
+  RowField('sMeshPositionWScale', FieldType.vec3),
+  RowField('sLightmapPageIndex', FieldType.float),
+  // The renderer's own.
   RowField('object', FieldType.uint),
   RowField('material', FieldType.uint),
   RowField('bucket', FieldType.uint),
@@ -54,13 +79,6 @@ final instanceRow = RowLayout('InstanceRow', const [
   RowField('indexCount', FieldType.uint),
   RowField('baseVertex', FieldType.uint),
   RowField('skinOutput', FieldType.uint),
-  RowField('lightmapTransform', FieldType.vec4),
-  RowField('lightmapPage', FieldType.float),
-  RowField('lightmapIntensity', FieldType.float),
-  RowField('alphaRef', FieldType.float),
-  RowField('uvTransform0', FieldType.vec4),
-  RowField('uvTransform1', FieldType.vec4),
-  RowField('uvTransform2', FieldType.vec4),
   RowField('sphere', FieldType.vec4),
 ]);
 

@@ -10,6 +10,7 @@ library;
 enum FieldType {
   float(4, 'float', align: 4),
   uint(4, 'uint', align: 4),
+  sint(4, 'int', align: 4),
   vec2(8, 'vec2', align: 8),
   vec3(12, 'vec3'),
   vec4(16, 'vec4'),

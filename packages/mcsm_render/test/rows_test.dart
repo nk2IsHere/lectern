@@ -38,7 +38,13 @@ void main() {
       for (final l in [objectRow, instanceRow]) {
         expect(l.stride % 16, 0, reason: l.name);
       }
-      expect(objectRow['objectAlpha'], objectRow['diffuseColor'] + 12);
+      // The rows' leading members keep BufferObject's and BufferInstance's
+      // std140 offsets (effects/buffers.glsl), which std430 shares here.
+      expect(objectRow['sObjectDiffuseColor'], 128);
+      expect(objectRow['sObjectRimBumpDepth'], 140);
+      expect(objectRow['pad0'], 220);
+      expect(objectRow['sStencilRef'], 224);
+      expect(instanceRow['sLightmapPageIndex'], 124);
     });
   });
 
