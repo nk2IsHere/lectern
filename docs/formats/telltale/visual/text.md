@@ -52,9 +52,17 @@ Layout is in layout pixels, y up.
 - The credits name `MenuGameplaySmall.font`, which S2 doesn't ship; those lines draw in the text's own font in the exe's frames, as the port draws them [INF].
 - The port lays markup fonts out in S2 sessions and draws their pages in S2's UI text; S1's UI text draw keeps the text's font (S1 uses the tag in its menus only).
 
+### Shrink To Fit (S2) [EXE2 0x1408ee610, 0x1408edcb0, 0x140418c60, 0x140418c90, 0x1404186f0]
+
+- Minecraft2.exe's layout takes a scale that multiplies the text's Glyph Scale (+0x54) and the next key's value (+0x58, Image Scale [INF]); Text Width stays.
+- It lays the text out at scale 1; with Text Shrink To Fit (+0x13a) set, while the layout has more than one page (its page records at +0x98, 0x30 bytes each; Max Lines To Display lines a page, one page when that is 0) and the scale is above Text Shrink To Fit Minimum Scale (+0x13c), it subtracts 0.05 and lays out again.
+- The reticle's noun (`ui_reticle_Noun.prop`: Text Width 4, Max Lines 1, Shrink To Fit) keeps "StampyCat & StacyPlays" on its one line so; without the shrink, its second line ("StacyPlays") is a page that never shows. The settings' controls screen keeps "Move Reticle/ Camera" on two lines at full size (Shrink To Fit from `ui_textMenu.prop`, no line limit). [ORACLE2 ep201 BeaconTown free walk, the pause menu's Controls]
+- The key exists in S1's `module_text2.prop` too; whether GameApp.exe shrinks is not traced, so the port shrinks S2's texts only.
+
 ## Inline images [EXE 0x9f9ad0, 0xa05240, 0xa05380, 0x9fa7a0, 0xa05c30]
 
 - `<texture.d3dtx:dy>` is an element of the word like a glyph, with advance = texture width × Image Scale. [EXE 0x9f9ad0, 0xa05240]
+- The name may also come without `.d3dtx` (`<ui_notification_keyboardAndMouseShift:-20>`, S2's keyboard glyphs): everything between `<` and `>` up to its last colon names the texture. [LOCAL ui_episode_english.landb]
 - Image Scale is style +0x48, set by `^imageScale^` or the key Text Image Scale. [EXE 0xa05380]
 - The image's descent is −1, so it stays out of the line metrics. [EXE 0xa05c30]
 - dy × Image Scale is stored at +0x5c. [EXE 0xa05380]

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:test/test.dart';
 
@@ -79,5 +81,34 @@ void main() {
     });
     final e = p.extents(p.layout('ab', _font()));
     expect(e.maxX, 1000 + 4);
+  });
+
+  test('Shrink To Fit: S2 shrinks the glyphs 0.05 a step to one page', () {
+    // "ab ab ab" is 296 wide at scale 1 (8 advances of 37), over 200.
+    final keys = {
+      'Text Width': 2.0,
+      'Text Max Lines To Display': 1,
+      'Text Shrink To Fit': true,
+    };
+    final p = params(keys);
+    final font = _font();
+    final s1 = p.layout('ab ab ab', font);
+    final s2 = p.layout('ab ab ab', font, s2: true);
+    expect(s1.lines.length, 1);
+    expect(s1.pageCount, greaterThan(1));
+    expect(s2.pageCount, 1);
+    // The widest scale at which 8 advances fit in 200: 0.65 (192.4).
+    final right = s2.quads.map((q) => q.corners[4]).reduce(math.max);
+    expect(right, lessThan(200));
+    // Without Max Lines To Display the text is one page: no shrink.
+    final unpaged = params({...keys, 'Text Max Lines To Display': 0});
+    expect(unpaged.layout('ab ab ab', font, s2: true).lines.length, 2);
+    expect(
+      params({
+        ...keys,
+        'Text Shrink To Fit': false,
+      }).layout('ab ab ab', font, s2: true).pageCount,
+      greaterThan(1),
+    );
   });
 }

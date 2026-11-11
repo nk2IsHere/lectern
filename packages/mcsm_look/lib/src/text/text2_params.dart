@@ -3,6 +3,7 @@
 // layout"). Shared by the game (Lua's metrics) and the player (drawing).
 import 'dart:math' as math;
 
+import 'package:mcsm_math/ucrt.dart' as ucrt;
 import 'package:vector_math/vector_math.dart';
 
 import 'text_layout.dart';
@@ -28,6 +29,8 @@ class Text2Params {
     required this.textScale,
     required this.nonProportional,
     required this.pixelsPerWorldUnit,
+    this.shrinkToFit = false,
+    this.shrinkMinimumScale = 0.1,
   });
 
   factory Text2Params.read(Text2Value v) {
@@ -100,6 +103,8 @@ class Text2Params {
       textScale: number('Text Scale', 1),
       nonProportional: vec3('Text Scale Non-Proportional', Vector3(1, 1, 1)),
       pixelsPerWorldUnit: number('Text Pixels Per World Unit', 100),
+      shrinkToFit: v('Text Shrink To Fit') == true,
+      shrinkMinimumScale: number('Text Shrink To Fit Minimum Scale', 0.1),
     );
   }
 
@@ -124,7 +129,12 @@ class Text2Params {
   final double textScale, pixelsPerWorldUnit;
   final Vector3 nonProportional;
 
-  /// [text] laid out in [font] with these keys.
+  /// Text Shrink To Fit and its Minimum Scale (S2's layout, [layout]).
+  final bool shrinkToFit;
+  final double shrinkMinimumScale;
+
+  /// [text] laid out in [font] with these keys ([shrink]: Shrink To Fit
+  /// applies, S2's layout by default).
   TextLayout layout(
     String text,
     TextFont font, {
@@ -132,19 +142,37 @@ class Text2Params {
     (double, double)? Function(String texture)? imageSize,
     TextFont? Function(String file)? fontOf,
     bool s2 = false,
-  }) => layoutText(
-    text,
-    font,
-    style,
-    width: width,
-    hAlign: hAlign,
-    vAlign: vAlign,
-    maxLines: maxLines,
-    page: page,
-    imageSize: imageSize,
-    fontOf: fontOf,
-    s2: s2,
-  );
+    bool? shrink,
+  }) {
+    TextLayout at(TextLayoutStyle st, int lines, int pg) => layoutText(
+      text,
+      font,
+      st,
+      width: width,
+      hAlign: hAlign,
+      vAlign: vAlign,
+      maxLines: lines,
+      page: pg,
+      imageSize: imageSize,
+      fontOf: fontOf,
+      s2: s2,
+    );
+    if (!(shrink ?? s2) || !shrinkToFit) return at(style, maxLines, page);
+    // Shrink To Fit: while the text takes more than one page (Max Lines
+    // To Display lines each; one page when that is 0) and the scale is
+    // above its minimum, lay out again at 0.05 less, the scale
+    // multiplying Glyph Scale and Image Scale; Text Width stays.
+    // [formats/telltale/visual/text.md "Shrink To Fit (S2)"]
+    var scale = 1.0;
+    var st = style;
+    while (at(st, maxLines, 0).pageCount > 1 && scale > shrinkMinimumScale) {
+      scale = ucrt.r32(scale - ucrt.r32(0.05));
+      st = style.copy()
+        ..glyphScale = ucrt.r32(style.glyphScale * scale)
+        ..imageScale = ucrt.r32(style.imageScale * scale);
+    }
+    return at(st, maxLines, page);
+  }
 
   /// `TextGetExtents` (formats/telltale/engine-api/frame.md): the laid-out
   /// box R+0xc4..0xd0 — with a background, the box grown to Min Width/Height

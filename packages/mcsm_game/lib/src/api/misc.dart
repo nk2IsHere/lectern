@@ -7,6 +7,7 @@ import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show LuaSound;
 
 import '../lua/objects.dart' show symbolOfLua;
+import '../scenes/season.dart';
 import '../session/session.dart';
 
 void bindMiscApi(LuaContext ctx) {
@@ -176,6 +177,7 @@ void bindMiscApi(LuaContext ctx) {
             font,
             imageSize: s.textureSize,
             fontOf: s.season.markupFonts ? s.fontOf : null,
+            shrink: s.season == GameSeason.s2,
           ),
         );
       }

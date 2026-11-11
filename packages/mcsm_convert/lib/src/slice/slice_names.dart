@@ -288,16 +288,24 @@ Set<String> choreTextureNames(Object? root) {
 }
 
 /// The textures a language DB's lines name in Text2 image markup
-/// (`<name.d3dtx:dy>`; see formats/telltale/visual/text.md "Inline images").
+/// (`<name.d3dtx:dy>`, or `<name:dy>` without the extension, as S2's
+/// keyboard glyphs are written; see formats/telltale/visual/text.md "Inline
+/// images"), each with its `.d3dtx`.
 Set<String> landbTextImages(MetaObject landb) {
   final out = <String>{};
   final map = landb['mLanguageResources'];
   if (map is! MetaMap) return out;
-  final re = RegExp(r'<\s*([^<>:]+?\.d3dtx)\s*[:>]', caseSensitive: false);
+  // Text2 reads everything between `<` and `>` as an image, its name up to
+  // the last colon (text_layout.dart).
+  final re = RegExp(r'<([^<>]+)>');
   void scan(Object? o) {
     if (o is String) {
       for (final m in re.allMatches(o)) {
-        out.add(m.group(1)!.trim());
+        final body = m.group(1)!;
+        final colon = body.lastIndexOf(':');
+        final name = (colon < 0 ? body : body.substring(0, colon)).trim();
+        if (name.isEmpty) continue;
+        out.add(name.contains('.') ? name : '$name.d3dtx');
       }
     } else if (o is MetaObject) {
       o.fields.values.forEach(scan);
