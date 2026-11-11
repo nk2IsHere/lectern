@@ -57,7 +57,9 @@ class S2FrameRunner {
   /// Our renderer's cooked data: when set, the G-buffer pass draws what it
   /// can in pulled form (s2_runner_pulled.dart).
   S2Pulled? pulled;
-  final _pulledFrame = _PulledFrame();
+
+  /// Each pulled pass's frame (s2_runner_pulled.dart).
+  final _pulledFrames = <String, _PulledFrame>{};
 
   /// Prints each draw as it is recorded (`MCSM_S2_TRACE=1`).
   static final trace = Platform.environment['MCSM_S2_TRACE'] == '1';
@@ -320,7 +322,7 @@ class S2FrameRunner {
       await p.shaders.loadShaders({
         _pulledCull,
         for (final r in plan.passes.whereType<S2RenderPassPlan>())
-          if (r.name == 'gbuffer')
+          if (_pulledPasses.contains(r.name))
             for (final d in r.draws)
               for (final id in [d.vertex, d.pixel])
                 if (id != null && p.shaders.index.shaders.containsKey(id)) id,
@@ -583,8 +585,8 @@ class S2FrameRunner {
       return;
     }
     // A pulled pass's rows and culling go before the pass begins.
-    final prepared = pulled != null && r.name == 'gbuffer'
-        ? _pulledPrepare(cb, r.draws, host)
+    final prepared = pulled != null && _pulledPasses.contains(r.name)
+        ? _pulledPrepare(cb, r.name, r.draws, host)
         : null;
     final pass = cb.createRenderPass(
       gpu.RenderTarget(

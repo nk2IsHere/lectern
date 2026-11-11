@@ -94,7 +94,7 @@ void main() {
   });
 
   test('a pixel stage copies its material and samples arrays', () {
-    final g = pulledPixel(_pixel, location: 7);
+    final g = pulledPixel(_pixel, location: 7)!;
     expect(g, contains('PulledBufferMaterialBase cb0;'));
     expect(g, contains('uniform texture2DArray Sampler_sMaterialInput3;'));
     expect(g, contains('vec4 pulledTex3(uint unused, vec2 uv)'));
@@ -103,6 +103,40 @@ void main() {
     expect(g, contains('i < 2u'));
     expect(g, contains('uniform BufferPulledMaterials { uvec4 data[4096]; }'));
     expect(g, isNot(contains('buffer RawPulled')));
+  });
+
+  test("a pixel stage's Object reads come from the vertex stage", () {
+    final reads = pixelRowReads(
+      'Object.sObjectDiffuseColor * Object.sWorldMatrix[0].x + Object.nope',
+    );
+    expect(reads.object, ['sObjectDiffuseColor', 'sWorldMatrix']);
+    final v = rowVaryings(reads, 13);
+    expect(v.map((x) => x.$4), [
+      [13],
+      [12, 11, 10],
+    ]);
+    final px = pulledPixel(
+      _pixel.replaceFirst(
+        'uniform texture2D',
+        'uniform BufferObject {\n  vec3 sObjectDiffuseColor;\n} Object;\n'
+            'uniform texture2D',
+      ),
+      location: 15,
+      fromVertex: v,
+    )!;
+    expect(px, contains('flat in vec3 pulledObject_sObjectDiffuseColor;'));
+    expect(
+      px,
+      contains('Object.sWorldMatrix[2] = pulledObject_sWorldMatrix_2;'),
+    );
+    final vx = pulledVertex(_vertex, location: 15, toPixel: v)!;
+    expect(vx, contains('layout(location = 13) flat out vec3'));
+    expect(
+      vx,
+      contains(
+        'pulledObject_sObjectDiffuseColor = Object.sObjectDiffuseColor;',
+      ),
+    );
   });
 
   test("a body's TEX switches to the pulled form only when asked", () {

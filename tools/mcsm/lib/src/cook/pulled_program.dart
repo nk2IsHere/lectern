@@ -56,7 +56,15 @@ String _replaceBlock(String glsl, String block, String replacement) {
 /// its inputs are read from the cooked pools at the cluster's vertex, and
 /// the instance goes to the pixel stage as `vPulledInstance` at [location].
 /// Null when an input has no pool stream.
-String? pulledVertex(String glsl, {required int location}) {
+String? pulledVertex(
+  String glsl, {
+  required int location,
+  List<(String, String, String, List<int>)> toPixel = const [],
+}) {
+  // The hand-over's varyings sit above the program's own.
+  if (toPixel.isNotEmpty && _maxLocation(glsl, 'out') >= toPixel.last.$4.last) {
+    return null;
+  }
   final inputs = <(String, String, String)>[]; // (type, name, semantic)
   var out = glsl.replaceAllMapped(
     RegExp(r'layout\(location = \d+\) in (\w+) (vsi\d+_(\w+));[^\n]*'),
@@ -144,6 +152,18 @@ String? pulledVertex(String glsl, {required int location}) {
     )
     ..writeln()
     ..writeln('layout(location = $location) flat out uint vPulledInstance;')
+    ..write(
+      [
+        for (final (block, m, type, locs) in toPixel)
+          if (locs.length == 1)
+            'layout(location = ${locs.single}) flat out $type '
+                'pulled${block}_$m;\n'
+          else
+            for (var i = 0; i < locs.length; i++)
+              'layout(location = ${locs[i]}) flat out $type '
+                  'pulled${block}_${m}_$i;\n',
+      ].join(),
+    )
     // The pixel stage's material offsets in uvec4s (Base, Main, texture
     // layers) in the frame's material table.
     ..writeln(
@@ -159,6 +179,16 @@ String? pulledVertex(String glsl, {required int location}) {
     ..writeln('  vPulledInstance = instance;')
     ..writeln('  Instance = loadInstanceRow(instance);')
     ..writeln('  Object = loadObjectRow(Instance.object);')
+    ..write(
+      [
+        for (final (block, m, _, locs) in toPixel)
+          if (locs.length == 1)
+            '  pulled${block}_$m = $block.$m;\n'
+          else
+            for (var i = 0; i < locs.length; i++)
+              '  pulled${block}_${m}_$i = $block.$m[$i];\n',
+      ].join(),
+    )
     ..write(materialCopies)
     ..writeln(
       '  vPulledMaterial = uvec4(Instance.materialBase, Instance.materialMain, '
@@ -230,13 +260,56 @@ const _materialTable =
     'uniform BufferPulledMaterials { uvec4 data[$pulledMaterialRows]; } '
     'pulledMaterials;\n';
 
-String pulledPixel(String glsl, {required int location}) {
+String? pulledPixel(
+  String glsl, {
+  required int location,
+  List<(String, String, String, List<int>)> fromVertex = const [],
+}) {
+  if (fromVertex.isNotEmpty &&
+      _maxLocation(glsl, 'in') >= fromVertex.last.$4.last) {
+    return null;
+  }
   final (out0, copies) = _pulledMaterialBlocks(
     glsl,
     base: 'vPulledMaterial.x',
     main: 'vPulledMaterial.y',
   );
   var out = out0;
+  // The Object and Instance members it reads, from the vertex stage.
+  final viewFill = StringBuffer();
+  for (final block in const ['Object', 'Instance']) {
+    final members = [
+      for (final v in fromVertex)
+        if (v.$1 == block) v,
+    ];
+    final re = RegExp('uniform Buffer$block \\{[^}]*\\} $block;');
+    if (!re.hasMatch(out)) continue;
+    final decl = StringBuffer('struct Pulled${block}View {\n');
+    for (final (_, m, type, locs) in members) {
+      decl.writeln(
+        locs.length == 1 ? '  $type $m;' : '  $type $m[${locs.length}];',
+      );
+    }
+    if (members.isEmpty) decl.writeln('  float unused;');
+    decl.write('};\nPulled${block}View $block;\n');
+    for (final (_, m, type, locs) in members) {
+      if (locs.length == 1) {
+        decl.writeln(
+          'layout(location = ${locs.single}) flat in $type pulled${block}_$m;',
+        );
+        viewFill.writeln('  $block.$m = pulled${block}_$m;');
+      } else {
+        for (var i = 0; i < locs.length; i++) {
+          decl.writeln(
+            'layout(location = ${locs[i]}) flat in $type '
+            'pulled${block}_${m}_$i;',
+          );
+          viewFill.writeln('  $block.$m[$i] = pulled${block}_${m}_$i;');
+        }
+      }
+    }
+    out = out.replaceFirst(re, decl.toString());
+  }
   final textures = <int>[];
   out = out.replaceAllMapped(
     RegExp(r'uniform texture2D (Sampler_sMaterialInput(\d+));'),
@@ -264,7 +337,7 @@ String pulledPixel(String glsl, {required int location}) {
   final include = RegExp(r'#include "[^"]+"').firstMatch(out);
   if (include == null) return out;
   out = out.replaceRange(include.start, include.start, '$head$functions');
-  return out.replaceFirst('void main() {', 'void main() {\n$copies');
+  return out.replaceFirst('void main() {', 'void main() {\n$viewFill$copies');
 }
 
 /// A program body in pulled form: its `TEX(n)` reads a material input's
@@ -275,6 +348,55 @@ String pulledBody(String body) => body.replaceFirst(
   r'#define TEX(n) texture(sampler2D(Sampler_sMaterialInput##n, Sampler_sMaterialInput##n##_S)'
   '\n#endif',
 );
+
+/// The Object and Instance members a pixel stage reads ([text]: its source
+/// with its body): pixel stages can't read the row buffers on our engine, so
+/// the vertex stage hands each one over as a flat varying ([rowVaryings]).
+({List<String> object, List<String> instance}) pixelRowReads(String text) {
+  List<String> of(String block, RowLayout layout) => {
+    for (final m in RegExp('\\b$block\\.(\\w+)').allMatches(text))
+      if (layout.fields.any((f) => f.name == m[1])) m[1]!,
+  }.toList()..sort();
+  return (
+    object: of('Object', objectRow),
+    instance: of('Instance', instanceRow),
+  );
+}
+
+/// The flat varyings carrying [reads] from the vertex to the pixel stage,
+/// from location [top] down: (block, member, GLSL type, locations).
+List<(String, String, String, List<int>)> rowVaryings(
+  ({List<String> object, List<String> instance}) reads,
+  int top,
+) {
+  final out = <(String, String, String, List<int>)>[];
+  var at = top;
+  for (final (block, layout, names) in [
+    ('Object', objectRow, reads.object),
+    ('Instance', instanceRow, reads.instance),
+  ]) {
+    for (final n in names) {
+      final f = layout.fields.firstWhere((f) => f.name == n);
+      final count = f.type == FieldType.rows3x4 ? 3 : 1;
+      final type = f.type == FieldType.rows3x4 ? 'vec4' : f.type.glsl;
+      out.add((block, n, type, [for (var i = 0; i < count; i++) at - i]));
+      at -= count;
+    }
+  }
+  return out;
+}
+
+/// The highest varying location [glsl] declares itself (-1 when none).
+int _maxLocation(String glsl, String dir) {
+  var max = -1;
+  for (final m in RegExp(
+    'layout\\(location = (\\d+)\\) (?:flat )?$dir ',
+  ).allMatches(glsl)) {
+    final l = int.parse(m[1]!);
+    if (l > max) max = l;
+  }
+  return max;
+}
 
 /// Threads per workgroup of [pulledCullShader].
 const pulledCullGroup = 64;

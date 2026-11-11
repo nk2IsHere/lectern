@@ -4,12 +4,30 @@ import '../slice/shader_bundle.dart';
 import 'pulled_program.dart';
 
 /// The effects whose programs the renderer draws in pulled form (R0: the
-/// opaque geometry's depth and G-buffer passes).
-const pulledEffects = ['SceneGBuffer', 'ScenePreZ'];
+/// opaque geometry's depth and G-buffer passes and its main pass).
+const pulledEffects = ['SceneGBuffer', 'ScenePreZ', 'Mesh'];
 
 /// The varying location the instance index rides on, above any a program
 /// uses (S2's stages use at most 8).
 const pulledLocation = 15;
+
+/// The Object and Instance members pixel stage [frag] reads, with its
+/// body (`#include "<effect>/bodies/…"`, under [src]); none when absent.
+({List<String> object, List<String> instance}) _pixelReads(
+  String src,
+  String frag,
+) {
+  final f = File(frag);
+  if (!f.existsSync()) {
+    return (object: const <String>[], instance: const <String>[]);
+  }
+  var text = f.readAsStringSync();
+  final inc = RegExp(r'#include "([^"]+)"').firstMatch(text);
+  if (inc != null && File('$src/${inc[1]}').existsSync()) {
+    text += File('$src/${inc[1]}').readAsStringSync();
+  }
+  return pixelRowReads(text);
+}
 
 /// What [cookPrograms] made.
 class CookedPrograms {
@@ -52,11 +70,26 @@ Future<CookedPrograms> cookPrograms(
       }
       final name = parts.last;
       final text = f.readAsStringSync();
+      // A pixel stage's Object and Instance reads come from its vertex
+      // stage (the pair shares the file name but for the stage).
+      final stem = name.substring(0, name.lastIndexOf('.'));
+      final varyings = rowVaryings(
+        _pixelReads(src, '${f.parent.path}/$stem.frag'),
+        pulledLocation - 2,
+      );
       final String? pulled;
       if (name.endsWith('.vert')) {
-        pulled = pulledVertex(text, location: pulledLocation);
+        pulled = pulledVertex(
+          text,
+          location: pulledLocation,
+          toPixel: varyings,
+        );
       } else if (name.endsWith('.frag')) {
-        pulled = pulledPixel(text, location: pulledLocation);
+        pulled = pulledPixel(
+          text,
+          location: pulledLocation,
+          fromVertex: varyings,
+        );
       } else {
         continue;
       }

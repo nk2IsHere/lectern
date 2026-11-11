@@ -95,7 +95,14 @@ class _PoolGpu {
   final Map<String, gpu.BufferView> streams;
 }
 
-/// The pulled passes' per-frame scratch, kept by the runner.
+/// The render passes drawn in pulled form when the runner has cooked data
+/// (the own-renderer design, R0): the opaque geometry's G-buffer and main
+/// passes.
+const _pulledPasses = {'gbuffer', 'main'};
+
+/// A pulled pass's per-frame scratch and buffers, kept by the runner per
+/// pass: a frame's passes are prepared before the GPU runs the first, so
+/// none shares another's.
 class _PulledFrame {
   final instances = _Bytes(), objects = _Bytes(), materials = _Bytes();
   final clusters = _Bytes(), bases = _Bytes(), args = _Bytes();
@@ -277,6 +284,34 @@ String _stateKey(S2DrawState s) =>
     '${s.stencil == null ? '' : '${s.stencil!.func},${s.stencil!.passOp},${s.stencil!.readMask},${s.stencil!.writeMask}'}|'
     '${[for (final b in s.blends) '${b.enabled}${b.color}${b.alpha}'].join(';')}';
 
+/// The blocks a pulled draw reads from its rows, not from its bucket.
+const _rowBlocks = {
+  'BufferObject',
+  'BufferInstance',
+  'BufferMaterialBase',
+  'BufferMaterialMain',
+};
+
+/// A list compared by the identity of its items (a draw's frame blocks and
+/// texture references: the builder's roles and kept objects).
+class _IdentityKey {
+  _IdentityKey(this.items)
+    : hashCode = Object.hashAll([for (final i in items) identityHashCode(i)]);
+  final List<Object?> items;
+  @override
+  final int hashCode;
+  @override
+  bool operator ==(Object other) {
+    if (other is! _IdentityKey || other.items.length != items.length) {
+      return false;
+    }
+    for (var i = 0; i < items.length; i++) {
+      if (!identical(items[i], other.items[i])) return false;
+    }
+    return true;
+  }
+}
+
 final _pulledOnly = Platform.environment['MCSM_S2_PULLED_ONLY']?.split(',');
 
 String _samplerKey(S2SamplerState s) =>
@@ -291,6 +326,9 @@ extension _RunnerPulled on S2FrameRunner {
     final reason = switch (g) {
       S2MeshGeometry(streams: final st) when st.isNotEmpty => 'skinned',
       S2MeshGeometry(indirect: final i) when i != null => 'indirect',
+      // A blended draw's place in the pass is the picture: it keeps its
+      // record, after the pulled buckets (opaque draws test depth equal).
+      S2MeshGeometry() when d.state.blends.any((b) => b.enabled) => 'blended',
       S2MeshGeometry() when !p.shaders.index.shaders.containsKey(d.vertex) =>
         'no pulled vertex',
       S2MeshGeometry()
@@ -371,11 +409,20 @@ extension _RunnerPulled on S2FrameRunner {
       _stateKey(d.state),
       d.viewport.join(','),
       arrayKey,
-      // The bucket binds its first draw's samplers.
+      // The bucket binds its first draw's samplers and frame resources.
       [
-        for (final MapEntry(:key, :value) in d.pixelResources.samplers.entries)
-          '$key:${_samplerKey(value)}',
+        for (final res in [d.vertexResources, d.pixelResources])
+          for (final MapEntry(:key, :value) in res.samplers.entries)
+            '$key:${_samplerKey(value)}',
       ].join(';'),
+      _IdentityKey([
+        for (final res in [d.vertexResources, d.pixelResources]) ...[
+          for (final MapEntry(:key, :value) in res.blocks.entries)
+            if (!_rowBlocks.contains(key)) ...[key, value],
+          for (final MapEntry(:key, :value) in res.textures.entries)
+            if (!key.startsWith('Sampler_sMaterialInput')) ...[key, value],
+        ],
+      ]),
     );
     return _PulledDraw(
       key,
@@ -396,10 +443,11 @@ extension _RunnerPulled on S2FrameRunner {
   /// pulled.
   _PulledPrepared? _pulledPrepare(
     gpu.CommandBuffer cb,
+    String pass,
     List<S2DrawPlan> draws,
     S2UniformRing host,
   ) {
-    final f = _pulledFrame;
+    final f = _pulledFrames[pass] ??= _PulledFrame();
     final rest = <S2DrawPlan>[];
     final why = <String, int>{};
     final buckets = <Object, _PulledBucket>{};
@@ -735,11 +783,43 @@ extension _RunnerPulled on S2FrameRunner {
         pass.bindStorageBuffer(_bufferSlot(shader, name), view);
       }
       for (final t in info.textures) {
-        final tex = b.arrays[t.name];
-        if (tex == null) {
-          throw StateError('$id: no array for ${t.name}');
+        if (t.name.startsWith('Sampler_sMaterialInput')) {
+          final tex = b.arrays[t.name];
+          if (tex == null) {
+            throw StateError('$id: no array for ${t.name}');
+          }
+          pass.bindSeparateTexture(_textureSlot(shader, t.name), tex);
+          continue;
         }
-        pass.bindSeparateTexture(_textureSlot(shader, t.name), tex);
+        // A frame texture or texel buffer, as the draw's own record binds it.
+        final ref = res.textures[t.name];
+        if (t.type.contains('Buffer')) {
+          final (view, format) = switch (ref) {
+            final S2BufferTexture bt => (
+              _inline(
+                bt.bytes.isEmpty
+                    ? _frameBlocks[bt.bytes] ?? bt.bytes
+                    : bt.bytes,
+              ),
+              bt.format,
+            ),
+            final S2BufferTextureRef r => (
+              _bufferView(r.ref),
+              r.ref.format ?? 'R32G32B32A32_FLOAT',
+            ),
+            _ => (_inline(_zeroTexel), 'R32G32B32A32_FLOAT'),
+          };
+          pass.bindTexelBuffer(
+            _texelSlot(shader, t.name),
+            view,
+            _formatOf(format),
+          );
+          continue;
+        }
+        pass.bindSeparateTexture(
+          _textureSlot(shader, t.name),
+          _texture(ref, t.type),
+        );
       }
       for (final (slot, compare) in info.samplers) {
         pass.bindSeparateSampler(
