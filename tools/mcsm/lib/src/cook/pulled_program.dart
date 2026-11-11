@@ -24,14 +24,20 @@ import 'package:mcsm_render/mcsm_render.dart';
 }
 
 /// The storage block a pool stream is bound as: one per stream name.
-String poolBlock(String stream) => 'Pool${stream.replaceAll('_', '')}';
+/// Named `Raw…`, as the shader index lists storage blocks (shader_source
+/// .dart) and the runner binds them by that name.
+String poolBlock(String stream) => 'RawPool${stream.replaceAll('_', '')}';
+
+/// The material table's uvec4s a frame binds at most (64 KB, the engine's
+/// per-block limit).
+const pulledMaterialRows = 4096;
 
 /// Triangles per cluster: a pulled draw is one instanced draw of
 /// [clusterIndices] vertices per visible cluster.
 const clusterTriangles = 64, clusterIndices = 3 * clusterTriangles;
 
 const _rows = '''
-layout(std430) readonly buffer PulledInstances { uint d[]; } pulledInstances;
+layout(std430) readonly buffer RawPulledInstances { uint d[]; } pulledInstances;
 ''';
 
 /// [glsl] with [block]'s uniform declaration replaced by [replacement], or
@@ -65,7 +71,7 @@ String? pulledVertex(String glsl, {required int location}) {
     final s = poolStreamOf(semantic);
     if (s == null) return null;
     final block = poolBlock(s.stream);
-    final inst = block[0].toLowerCase() + block.substring(1);
+    final inst = 'pool${s.stream.replaceAll('_', '')}';
     if (blocks.add(block)) {
       final word = s.kind == 'unorm4' || s.kind == 'ushort4' ? 'uint' : 'float';
       reads.writeln(
@@ -98,11 +104,19 @@ String? pulledVertex(String glsl, {required int location}) {
         : '($value).${'xyzw'.substring(0, n)}';
     reads.writeln('  $name = $expr;');
   }
+  // A vertex stage may read its material too (foliage's sway): from the
+  // table at the instance's offsets.
+  final (withMaterials, materialCopies) = _pulledMaterialBlocks(
+    out,
+    base: '(Instance.materialBase / 4u)',
+    main: '(Instance.materialMain / 4u)',
+  );
+  out = withMaterials;
   out = _replaceBlock(
     out,
     'BufferObject',
     '${objectRow.glslStruct()}'
-        'layout(std430) readonly buffer PulledObjects { uint d[]; } pulledObjects;\n'
+        'layout(std430) readonly buffer RawPulledObjects { uint d[]; } pulledObjects;\n'
         '${objectRow.glslLoader('pulledObjects.d')}'
         'ObjectRow Object;',
   );
@@ -114,11 +128,12 @@ String? pulledVertex(String glsl, {required int location}) {
         'InstanceRow Instance;',
   );
   final declarations = StringBuffer()
+    ..write(materialCopies.isEmpty ? '' : _materialTable)
     ..writeln(
-      'layout(std430) readonly buffer PulledClusters { uint d[]; } pulledClusters;',
+      'layout(std430) readonly buffer RawPulledClusters { uint d[]; } pulledClusters;',
     )
     ..writeln(
-      'layout(std430) readonly buffer PoolIndices { uint d[]; } poolIndices;',
+      'layout(std430) readonly buffer RawPoolIndices { uint d[]; } poolIndices;',
     )
     ..write(
       reads
@@ -129,17 +144,31 @@ String? pulledVertex(String glsl, {required int location}) {
     )
     ..writeln()
     ..writeln('layout(location = $location) flat out uint vPulledInstance;')
+    // The pixel stage's material offsets in uvec4s (Base, Main, texture
+    // layers) in the frame's material table.
+    ..writeln(
+      'layout(location = ${location - 1}) flat out uvec4 vPulledMaterial;',
+    )
+    // The engine's bundle reader needs a vertex stage with an input (an
+    // empty input list crashes it; for the next engine batch): the vertex's
+    // place in its cluster comes as one, a float stream of 0 to 191.
+    ..writeln('layout(location = 0) in float pulledVertexId;')
     ..writeln('void pullVertex() {')
     ..writeln('  uint instance = pulledClusters.d[gl_InstanceIndex * 2];')
     ..writeln('  uint cluster = pulledClusters.d[gl_InstanceIndex * 2 + 1];')
     ..writeln('  vPulledInstance = instance;')
     ..writeln('  Instance = loadInstanceRow(instance);')
     ..writeln('  Object = loadObjectRow(Instance.object);')
+    ..write(materialCopies)
+    ..writeln(
+      '  vPulledMaterial = uvec4(Instance.materialBase, Instance.materialMain, '
+      'Instance.materialTextures, 0u) / 4u;',
+    )
     ..writeln(
       '  // Past the batch\'s end every vertex is its last index: degenerate.',
     )
     ..writeln(
-      '  uint local = min(cluster * ${clusterIndices}u + uint(gl_VertexIndex), '
+      '  uint local = min(cluster * ${clusterIndices}u + uint(pulledVertexId), '
       'Instance.indexCount - 1u);',
     )
     ..writeln(
@@ -157,17 +186,28 @@ String? pulledVertex(String glsl, {required int location}) {
   return out;
 }
 
-/// [glsl], a slice program's pixel stage, in pulled form: the instance
-/// comes from the vertex stage (`vPulledInstance` at [location]), the
-/// material blocks are copied from the material table at its offsets, and
+/// [glsl], a slice program's pixel stage, in pulled form: the material's
+/// offsets come from the vertex stage (`vPulledMaterial` at [location] − 1),
+/// the material blocks are copied from the frame's material table (a
+/// uniform block of [pulledMaterialRows] uvec4s: pixel stages can't bind
+/// storage buffers on our engine, and its unsigned texel buffers crash
+/// there; for the next engine batch) at those offsets, and
 /// each material texture input is a 2D array sampled at the material's
 /// layer (`TEX(n)` becomes `pulledTexN(0u, uv)`, see [pulledBody]).
-String pulledPixel(String glsl, {required int location}) {
+/// [glsl] with its material blocks (BufferMaterialBase, BufferMaterialMain)
+/// made plain values of the same name, and the code that fills them from
+/// the frame's material table at [base] and [main] (uvec4 offsets, GLSL
+/// expressions), for the start of main.
+(String, String) _pulledMaterialBlocks(
+  String glsl, {
+  required String base,
+  required String main,
+}) {
   var out = glsl;
   final copies = StringBuffer();
-  for (final (block, field) in const [
-    ('BufferMaterialBase', 'materialBase'),
-    ('BufferMaterialMain', 'materialMain'),
+  for (final (block, at) in [
+    ('BufferMaterialBase', base),
+    ('BufferMaterialMain', main),
   ]) {
     final re = RegExp('uniform $block \\{ uvec4 data\\[(\\d+)\\]; \\} (\\w+);');
     final m = re.firstMatch(out);
@@ -178,13 +218,25 @@ String pulledPixel(String glsl, {required int location}) {
       'struct Pulled$block { uvec4 data[$n]; };\nPulled$block $inst;',
     );
     copies.writeln('  for (uint i = 0u; i < ${n}u; i++) {');
-    copies.writeln('    uint w = pulledInstance.$field + i * 4u;');
-    copies.writeln(
-      '    $inst.data[i] = uvec4(pulledMaterials.d[w], pulledMaterials.d[w + 1u], '
-      'pulledMaterials.d[w + 2u], pulledMaterials.d[w + 3u]);',
-    );
+    copies.writeln('    $inst.data[i] = pulledMaterials.data[$at + i];');
     copies.writeln('  }');
   }
+  return (out, copies.toString());
+}
+
+/// The frame's material table as a stage declares it: a uniform block of
+/// [pulledMaterialRows] uvec4s.
+const _materialTable =
+    'uniform BufferPulledMaterials { uvec4 data[$pulledMaterialRows]; } '
+    'pulledMaterials;\n';
+
+String pulledPixel(String glsl, {required int location}) {
+  final (out0, copies) = _pulledMaterialBlocks(
+    glsl,
+    base: 'vPulledMaterial.x',
+    main: 'vPulledMaterial.y',
+  );
+  var out = out0;
   final textures = <int>[];
   out = out.replaceAllMapped(
     RegExp(r'uniform texture2D (Sampler_sMaterialInput(\d+));'),
@@ -197,28 +249,22 @@ String pulledPixel(String glsl, {required int location}) {
   for (final n in textures) {
     functions.writeln(
       'vec4 pulledTex$n(uint unused, vec2 uv) {\n'
-      '  float layer = float(pulledMaterials.d[pulledInstance.materialTextures + ${n}u]);\n'
+      '  float layer = float(pulledMaterials.data[vPulledMaterial.z + ${n ~/ 4}u]'
+      '[${n % 4}]);\n'
       '  return texture(sampler2DArray(Sampler_sMaterialInput$n, '
       'Sampler_sMaterialInput${n}_S), vec3(uv, layer));\n}',
     );
   }
   final head =
-      '${instanceRow.glslStruct()}$_rows'
-      'layout(std430) readonly buffer PulledMaterials { uint d[]; } pulledMaterials;\n'
-      '${instanceRow.glslLoader('pulledInstances.d')}'
-      'layout(location = $location) flat in uint vPulledInstance;\n'
-      'InstanceRow pulledInstance;\n'
+      '$_materialTable'
+      'layout(location = ${location - 1}) flat in uvec4 vPulledMaterial;\n'
       '#define PULLED_TEX\n';
   // Before the body's include: its TEX is ours (pulledBody), the functions
   // need the sampler defines above them.
   final include = RegExp(r'#include "[^"]+"').firstMatch(out);
   if (include == null) return out;
   out = out.replaceRange(include.start, include.start, '$head$functions');
-  return out.replaceFirst(
-    'void main() {',
-    'void main() {\n  pulledInstance = loadInstanceRow(vPulledInstance);\n'
-        '$copies',
-  );
+  return out.replaceFirst('void main() {', 'void main() {\n$copies');
 }
 
 /// A program body in pulled form: its `TEX(n)` reads a material input's

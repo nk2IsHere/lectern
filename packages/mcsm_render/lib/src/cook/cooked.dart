@@ -6,7 +6,7 @@ library;
 
 /// Bumped when the cooked files' meaning changes; a cache of another
 /// version is cooked again.
-const cookVersion = 2;
+const cookVersion = 3;
 
 /// Material textures of one (width, height, format, levels) group, as one
 /// KTX2 2D array: layer i is [layers][i]'s image, bytes as the slice has
@@ -88,6 +88,7 @@ class CookedBatch {
     required this.indexCount,
     required this.baseVertex,
     required this.material,
+    this.startIndex = -1,
   });
 
   factory CookedBatch.fromJson(List<Object?> j) => CookedBatch(
@@ -96,6 +97,7 @@ class CookedBatch {
     indexCount: j[2]! as int,
     baseVertex: j[3]! as int,
     material: j[4]! as int,
+    startIndex: j.length > 5 ? j[5]! as int : -1,
   );
 
   /// Index into [CookedScene.pools].
@@ -105,13 +107,28 @@ class CookedBatch {
   /// The primitive's material index in its mesh's glTF.
   final int material;
 
+  /// The shipped batch's first index in its mesh's index buffer
+  /// (T3MeshBatch mStartIndex, the primitive's extras), by which a draw of
+  /// the shipped streams finds its batch; -1 when the extras lack it.
+  final int startIndex;
+
   List<Object?> toJson() => [
     pool,
     firstIndex,
     indexCount,
     baseVertex,
     material,
+    startIndex,
   ];
+
+  /// The batch of [batches] that starts at shipped index [start] with
+  /// [count] indices, or null.
+  static CookedBatch? at(List<CookedBatch> batches, int start, int count) {
+    for (final b in batches) {
+      if (b.startIndex == start && b.indexCount == count) return b;
+    }
+    return null;
+  }
 }
 
 class CookedScene {

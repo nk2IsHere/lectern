@@ -126,6 +126,10 @@ typedef MeshSource = ({String path, String? mesh});
           indexCount: idx.length,
           baseVertex: baseVertex,
           material: (p['material'] as int?) ?? -1,
+          startIndex:
+              ((p['extras'] as Map?)?['telltale'] as Map?)?['mStartIndex']
+                  as int? ??
+              -1,
         ),
       );
       pool.indices.add(idx.buffer.asUint8List());

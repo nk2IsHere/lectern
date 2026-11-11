@@ -23,6 +23,8 @@ dependencies:
     path: ../mcsm_look
   mcsm_particles:
     path: ../mcsm_particles
+  mcsm_render:
+    path: ../mcsm_render
   mcsm_slice_scene:
     path: ../mcsm_slice_scene
   vector_math: ^2.1.4

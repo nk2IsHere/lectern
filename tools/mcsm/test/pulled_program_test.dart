@@ -52,8 +52,8 @@ void main() {
     expect(g, contains('vec4 vsi0_POSITION0;'));
     expect(g, contains('ObjectRow Object;'));
     expect(g, contains('InstanceRow Instance;'));
-    expect(g, contains('buffer PoolPOSITION { float d[]; }'));
-    expect(g, contains('buffer PoolUV5 { float d[]; }'));
+    expect(g, contains('buffer RawPoolPOSITION { float d[]; }'));
+    expect(g, contains('buffer RawPoolUV5 { float d[]; }'));
     // POSITION's three floats with D3D's w = 1.
     expect(
       g,
@@ -64,7 +64,26 @@ void main() {
     );
     expect(g, contains('flat out uint vPulledInstance'));
     expect(g, contains('void main() {\n  pullVertex();'));
-    expect(g, contains('min(cluster * 192u + uint(gl_VertexIndex)'));
+    expect(g, contains('min(cluster * 192u + uint(pulledVertexId)'));
+    expect(g, contains('in float pulledVertexId;'));
+  });
+
+  test("a vertex stage's material comes from the table at its instance", () {
+    final g = pulledVertex(
+      _vertex.replaceFirst(
+        'uvec4 v0',
+        'uniform BufferMaterialBase { uvec4 data[7]; } cb4;\nuvec4 v0',
+      ),
+      location: 15,
+    )!;
+    expect(g, contains('PulledBufferMaterialBase cb4;'));
+    expect(g, contains('uniform BufferPulledMaterials { uvec4 data[4096]; }'));
+    expect(
+      g,
+      contains(
+        'cb4.data[i] = pulledMaterials.data[(Instance.materialBase / 4u) + i];',
+      ),
+    );
   });
 
   test('an input with no pool stream refuses the program', () {
@@ -82,6 +101,8 @@ void main() {
     expect(g, contains('#define PULLED_TEX'));
     expect(g.indexOf('vec4 pulledTex3'), lessThan(g.indexOf('#include')));
     expect(g, contains('i < 2u'));
+    expect(g, contains('uniform BufferPulledMaterials { uvec4 data[4096]; }'));
+    expect(g, isNot(contains('buffer RawPulled')));
   });
 
   test("a body's TEX switches to the pulled form only when asked", () {

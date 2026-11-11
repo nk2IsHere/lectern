@@ -10,7 +10,8 @@ import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 /// target's first mip and layer as stored to `<dir>/ours/<target>.bin`, for
 /// checking the S2 frame's GPU side pass by pass against the exe's targets
 /// (the research tool replay_plan.py builds a plan from an oracle
-/// capture).
+/// capture). With `MCSM_S2_PULLED=<cooked dir>` the G-buffer pass is drawn
+/// in pulled form and the targets go to `<dir>/ours_pulled/`.
 Future<void> runS2Replay(
   String dir,
   String slice, {
@@ -29,6 +30,10 @@ Future<void> runS2Replay(
     ..keepBlocks = true
     // Its targets are read back after the runs.
     ..keepStores = true;
+  // MCSM_S2_PULLED=<cooked dir>: the G-buffer pass in our renderer's pulled
+  // form (the own-renderer design, R0), its targets to `ours_pulled/`.
+  final cooked = Platform.environment['MCSM_S2_PULLED'];
+  if (cooked != null) runner.pulled = S2Pulled(cooked);
   final sw = Stopwatch()..start();
   final ok = await runner.run(plan);
   log(
@@ -64,7 +69,8 @@ Future<void> runS2Replay(
       '${p(render, .5)}, compute p50 ${p(compute, .5)})',
     );
   }
-  final out = Directory('$dir/ours')..createSync(recursive: true);
+  final out = Directory('$dir/${cooked == null ? 'ours' : 'ours_pulled'}')
+    ..createSync(recursive: true);
   for (final name in plan.targets.keys) {
     final spec = plan.targets[name]!;
     if (spec.samples > 1) continue;

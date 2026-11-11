@@ -252,6 +252,13 @@ packages:
       relative: true
     source: path
     version: "0.0.0"
+  mcsm_render:
+    dependency: "direct main"
+    description:
+      path: "../mcsm_render"
+      relative: true
+    source: path
+    version: "0.0.0"
   mcsm_slice_scene:
     dependency: "direct main"
     description:

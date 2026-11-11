@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter_gpu/gpu.dart' as gpu;
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_render/mcsm_render.dart';
 import 'package:vector_math/vector_math.dart';
 
 import 's2_assets.dart';
@@ -13,6 +15,7 @@ import 's2_gpu_state.dart';
 import 's2_uniform_ring.dart';
 
 part 's2_runner_compute.dart';
+part 's2_runner_pulled.dart';
 part 's2_runner_record.dart';
 part 's2_runner_slots.dart';
 part 's2_runner_srgb.dart';
@@ -50,6 +53,10 @@ class S2FrameRunner {
   /// a frame (the replay bench's `ours`); else a frame's last use of its
   /// scene and back-buffer depth stores nothing (s2_runner_stores.dart).
   bool keepStores = false;
+
+  /// Our renderer's cooked data: when set, the G-buffer pass draws what it
+  /// can in pulled form (s2_runner_pulled.dart).
+  S2Pulled? pulled;
 
   /// Prints each draw as it is recorded (`MCSM_S2_TRACE=1`).
   static final trace = Platform.environment['MCSM_S2_TRACE'] == '1';
@@ -308,6 +315,15 @@ class S2FrameRunner {
     // A prepare for this frame, if any, runs after this point and sets it.
     lastPrepareMs = 0;
     await assets.loadShaders(shadersOf(plan));
+    if (pulled case final p?) {
+      await p.shaders.loadShaders({
+        for (final r in plan.passes.whereType<S2RenderPassPlan>())
+          if (r.name == 'gbuffer')
+            for (final d in r.draws)
+              for (final id in [d.vertex, d.pixel])
+                if (id != null && p.shaders.index.shaders.containsKey(id)) id,
+      });
+    }
     final record = Stopwatch()..start();
     _ensureTargets(plan);
     _ensureBuffers(plan);
@@ -590,10 +606,22 @@ class S2FrameRunner {
               ),
       ),
     );
-    final state = _PassState();
+    var state = _PassState();
     final stencil = d == null ? null : _stencilWrites(d);
-    for (final draw in r.draws) {
-      stencil?.write(draw);
+    var draws = r.draws;
+    final pulledPass = pulled != null && r.name == 'gbuffer';
+    if (pulledPass) {
+      // The stencil copy follows every draw of the pass, pulled or not.
+      for (final draw in draws) {
+        stencil?.write(draw);
+      }
+      draws = _pulledDraws(pass, draws, host);
+      // The pulled draws left the pass's bindings and state unknown.
+      pass.clearBindings();
+      state = _PassState();
+    }
+    for (final draw in draws) {
+      if (!pulledPass) stencil?.write(draw);
       if (trace) {
         warn?.call('s2 draw ${draw.label} ${draw.vertex} ${draw.pixel}');
       }
