@@ -420,12 +420,13 @@ String winePath(String p) {
 
 /// Runs tools/oracle/wine/wine-oracle.sh (deployed to $wineDir/bin) on the
 /// workstation, with its output on ours.
-/// MCSM_HARNESS_SEED passed on to the S2 oracle's start (RandomSeed(0)'s
-/// pinned clock seed; wine-oracle-s2.sh defaults it).
-String get seedEnv {
-  final v = Platform.environment['MCSM_HARNESS_SEED'];
-  return v == null ? '' : ' MCSM_HARNESS_SEED=$v';
-}
+/// MCSM_HARNESS_SEED and MCSM_HARNESS_LUA_SEED passed on to the S2 oracle's
+/// start (RandomSeed(0)'s pinned clock seed, Lua's string-hash seed;
+/// wine-oracle-s2.sh defaults them).
+String get seedEnv => [
+  for (final k in const ['MCSM_HARNESS_SEED', 'MCSM_HARNESS_LUA_SEED'])
+    if (Platform.environment[k] case final v?) ' $k=$v',
+].join();
 
 Future<int> wineOracle(List<String> args) async {
   final cmd = [
@@ -442,6 +443,8 @@ Future<int> wineOracle(List<String> args) async {
             'MCSM_WINE_INSTANCE': '$wineInstance',
             season == 2 ? 'MCSM_WINE_S2_DIR' : 'MCSM_WINE_DIR': wineDir,
             'MCSM_HARNESS_SEED': ?Platform.environment['MCSM_HARNESS_SEED'],
+            'MCSM_HARNESS_LUA_SEED':
+                ?Platform.environment['MCSM_HARNESS_LUA_SEED'],
           },
           mode: ProcessStartMode.inheritStdio,
         )

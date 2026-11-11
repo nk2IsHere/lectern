@@ -23,6 +23,7 @@ mod input;
 #[path = "../../../native/src/log.rs"]
 mod log;
 mod lua;
+mod lua_seed;
 mod probe;
 mod seed;
 #[path = "../../../native/src/server.rs"]
@@ -60,6 +61,7 @@ fn init() {
                 events::install();
                 seed::install();
                 seed::install_step();
+                lua_seed::install();
             }
             Err(e) => {
                 log::line(&format!("exe hooks off: {e}"));

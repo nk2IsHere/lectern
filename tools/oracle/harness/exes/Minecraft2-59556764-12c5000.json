@@ -49,11 +49,13 @@
     "random_seed_return": "0x1404c11f9",
     "qpc_seed_emitter_return": "0x1405c72d0",
     "qpc_seed_emitter2_return": "0x1406291fc",
-    "qpc_seed_audio_return": "0x14056d121"
+    "qpc_seed_audio_return": "0x14056d121",
+    "lua_seed_store": "0x140960e23"
   },
   "bytes": {
     "frame_fn": "48 8b c4 53 56 57 48 81 ec a0 00 00 00",
     "real_dt_site": "f3 0f 10 0d 83 2d f0 00",
-    "pump_fn": "40 57 48 83 ec 70"
+    "pump_fn": "40 57 48 83 ec 70",
+    "lua_seed_store": "89 43 50 48 8d 15 33 03 00 00 44 88 73 57"
   }
 }

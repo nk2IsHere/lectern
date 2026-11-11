@@ -67,6 +67,7 @@ pub struct Addrs {
     pub qpc_seed_emitter_return: usize,
     pub qpc_seed_emitter2_return: usize,
     pub qpc_seed_audio_return: usize,
+    pub lua_seed_store: usize,
 }
 
 impl Addrs {
@@ -117,6 +118,7 @@ impl Addrs {
         qpc_seed_emitter_return: 0,
         qpc_seed_emitter2_return: 0,
         qpc_seed_audio_return: 0,
+        lua_seed_store: 0,
     };
 
     fn from(d: &ExeData) -> Result<Addrs, String> {
@@ -167,6 +169,7 @@ impl Addrs {
             qpc_seed_emitter_return: d.addr("qpc_seed_emitter_return")?,
             qpc_seed_emitter2_return: d.addr("qpc_seed_emitter2_return")?,
             qpc_seed_audio_return: d.addr("qpc_seed_audio_return")?,
+            lua_seed_store: d.addr("lua_seed_store")?,
         })
     }
 }
@@ -199,7 +202,11 @@ pub fn check() -> Result<(), String> {
         .0 as usize;
     let found = exe_data::identify(base, read)?;
     let data = exe_data::select(EXES, &found, "Minecraft2.exe")?;
-    exe_data::check_sites(&data, &["frame_fn", "pump_fn", "real_dt_site"], read)?;
+    exe_data::check_sites(
+        &data,
+        &["frame_fn", "pump_fn", "real_dt_site", "lua_seed_store"],
+        read,
+    )?;
     let addrs = Addrs::from(&data)?;
     let _ = ADDRS.set(addrs);
     crate::log::line(&format!("exe data {}", data.id));

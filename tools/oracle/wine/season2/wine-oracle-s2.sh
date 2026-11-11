@@ -27,6 +27,10 @@ export MCSM_HARNESS_REAL_D3D11=${MCSM_HARNESS_REAL_D3D11:-'C:\mcsm\dxvk\dxvk_d3d
 # 1793318400 is the port's deterministic seed (mcsm_game fixedTimeSeed); 0 = the
 # real clock, as the shipped game.
 export MCSM_HARNESS_SEED=${MCSM_HARNESS_SEED:-1793318400}
+# Lua's string-hash seed, pinned by the harness (lua_seed.rs): each new Lua
+# state seeds it from time() and addresses, so pairs() over string keys
+# runs in a new order at every launch; 0 is the port's seed, off = the clock.
+export MCSM_HARNESS_LUA_SEED=${MCSM_HARNESS_LUA_SEED:-0}
 export DXVK_LOG_LEVEL=${DXVK_LOG_LEVEL:-warn}
 export DXVK_LOG_PATH=$LOGS
 GAME=$WINEPREFIX/drive_c/mcsm/s2

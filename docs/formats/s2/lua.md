@@ -13,6 +13,8 @@ Unless a line says otherwise, every behaviour below was also checked against the
 - `lua_Unsigned` is 32-bit, computed as d − floor(d · 2⁻³²) · 2³² in double and truncated to 64 bits, as in S1. [EXE2 0x14095c140]
 - A TValue is 16 bytes: the value at +0 and the type tag at +8. [EXE2 0x14096a2a6]
 - `luaL_argerror` finds a function's name in the globals table (`LUA_RIDX_GLOBALS`), as Lua 5.2.4 does, so the name it prints follows the globals' hash order, which the random string seed changes per launch (`'select'` or `'_G.select'`). [EXE2 0x140960c60]
+- Every new state's string-hash seed is stock 5.2.3's `makeseed` (0x140961390, called by `lua_newstate`): `luaS_hash` over the state's address, a stack address, `&luaO_nilobject` (0x140d3bb80) and `&lua_newstate` (0x140960d70), started from `time()` (0x140b4ca40); `lua_newstate` stores it in the global state at 0x140960e23. [EXE2 0x140961390, 0x140960e23]
+- So the hash layout of string keys, and with it `pairs`/`next` order over them, changes at every launch and with every new state (a new game made one at the menu and one at the episode's start, and none at the script changes from the recap to BeaconTown [ORACLE2 sched201 nav/oracle_s0, `lua_seed` and `lua_state` events]); the port hashes with seed 0 (`luaHashSeed`), and the oracle harness can pin the exe's seed to it (`luaseed`, [oracle](../../areas/oracle.md)).
 - The library tables are those of S1 (no `math.log10`): base 0x140d3c950, string 0x140d3d650, math 0x140d3dc40, os 0x140d3d420. [EXE2 0x140d3c950, 0x140d3d650, 0x140d3dc40, 0x140d3d420]
 
 ## Arithmetic [EXE2]
