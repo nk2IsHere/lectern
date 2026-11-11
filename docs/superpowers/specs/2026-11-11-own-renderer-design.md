@@ -58,10 +58,9 @@ The slice is unchanged in kind (per-mesh glTF, per-texture KTX2/PNG, materials i
 - The GPU scene lives on the UI isolate (Flutter GPU objects do). With per-frame work proportional to change, the S2 build isolate and its codec are no longer needed; they are removed once the new path carries every S2 pass, which also gives back their ~0.3–0.8 GB.
 - Per-frame Dart allocation is zero in steady state: typed views over preallocated buffers, rows by index, no per-draw objects. The test is `--verbose_gc` on the title shot: scavenges a second near zero while the camera holds.
 
-### Submission backends
+### Backends
 
-- **Indirect** (Metal, Vulkan): as above.
-- **Direct** (GLES, and a debugging aid on any backend): the same scene, culled on the CPU from the cached bounds, one draw per instance run with the same effects through an instance-rate vertex stream instead of storage reads. S1 on GLES (Windows/Linux fallback) needs it; S2 already requires Metal or Vulkan.
+- Metal on macOS, Vulkan on Windows and Linux; no GLES path (owner, 2026-11-11). The renderer uses indirect submission everywhere; S1's GLES fallback ends when S1's old path is removed in R2.
 
 ## Fidelity and checks
 
@@ -74,9 +73,8 @@ The slice is unchanged in kind (per-mesh glTF, per-texture KTX2/PNG, materials i
 
 1. **R0 Core.** GPU scene (instances, change feed, material rows, light-set rows), the cook step (geometry pools, texture arrays, material records) for S2, one-dispatch skinning, the culling compute and indirect submission, the frame graph runner. S2's G-buffer and cascade passes on it behind `--renderer=new`, compared with the old path's targets.
 2. **R1 S2 whole.** Main passes, local and cinematic shadows, HBAO, post, particles, UI and text passes on the new path; old | new captures over the playtest moments; then the old S2 builder, codec, build isolate and runner are deleted.
-3. **R2 S1.** S1's effects as an effect set (from the `.fmat` sources), S1's slices cooked into pools and arrays, S1's pass list in the graph; D1 and capture sets compared; flutter_scene stays for what isn't 3D game drawing until that moves too.
-4. **R3 Direct backend** for GLES; S1's old path removed once R2 and R3 hold.
-5. **R4 Speed.** Measure, then the passes freed from the exe's shape (HBAO layered, depth reduction, copies), alpha sorting on the GPU if needed.
+3. **R2 S1.** S1's effects as an effect set (from the `.fmat` sources), S1's slices cooked into pools and arrays, S1's pass list in the graph; D1 and capture sets compared (on Metal and on Vulkan); then S1's old path and its GLES fallback are removed; flutter_scene stays for what isn't 3D game drawing until that moves too.
+4. **R3 Speed.** Measure, then the passes freed from the exe's shape (HBAO layered, depth reduction, copies), alpha sorting on the GPU if needed.
 
 Each phase lands through the gate on its own, with the old path still selectable until its phase removes it.
 
@@ -86,7 +84,7 @@ Each phase lands through the gate on its own, with the old path still selectable
 - Per-instance divergent texture arrays inside one draw: sampling from arrays chosen per instance is uniform within a triangle, so derivatives hold; a sampler-array index must be dynamically uniform per draw on some drivers, so a bucket carries its array set and the cook keeps the per-bucket set small.
 - Change tracking must be complete: a key the feed misses leaves a stale row. Each row type gets a debug mode that recomputes everything every frame and compares (`MCSM_RENDER_VERIFY`).
 - Large slices: pools and arrays are made per scene; their memory against today's per-mesh buffers is measured in R0.
-- The direct backend doubles a part of the submission code; it stays small by sharing everything above submission.
+- A machine whose Vulkan driver lacks what the renderer uses (indirect draws, storage buffers in the vertex stage) can't run the game; the player says so at start instead of falling back. The UHD 620 laptop is the low end to check in R2.
 
 ## Plan (R0)
 
