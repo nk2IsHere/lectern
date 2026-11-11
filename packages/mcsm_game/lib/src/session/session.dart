@@ -350,13 +350,25 @@ class GameSession implements SceneHooks {
 
   /// S2's view test at each render step, which decides whose skeletons
   /// mix (Footsteps2 reads the result); S2 sessions only, from the first
-  /// render step.
+  /// render step. It looks through the shown (bottom) scene's camera at that
+  /// scene's agents, as the player draws them; the camera director follows
+  /// no camera in an episode.
   S2Visibility? get s2Visibility => runtime.engine.minecraft2
       ? _s2Visibility ??= S2Visibility(
           runtime,
           meshDir: '${slice.root}/meshes',
           aspect: () => display.renderAspect,
           hidden: (name) => scenes.findAgent(name)?.hidden ?? false,
+          camera: () => switch (scenes.bottomScene?.camera) {
+            final cam? => CameraView(
+              cam.name,
+              cameraFov(this, cam),
+              near: cameraClipPlanes(this, cam).near,
+              far: cameraClipPlanes(this, cam).far,
+            ),
+            null => runtime.camera.current,
+          },
+          scene: () => scenes.bottomScene?.name,
         )
       : null;
   S2Visibility? _s2Visibility;

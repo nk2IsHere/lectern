@@ -22,13 +22,20 @@ class S2Visibility {
     required String meshDir,
     double Function()? aspect,
     bool Function(String agent)? hidden,
+    CameraView? Function()? camera,
+    String? Function()? scene,
   }) : _meshDir = meshDir,
        _aspect = aspect ?? (() => 16 / 9),
        _hidden = hidden ?? ((_) => false),
+       _scene = scene,
        _source = S2RuntimeFrameSource(
          runtime,
-         cameraView: () => runtime.camera.current,
+         cameraView: camera ?? () => runtime.camera.current,
        );
+
+  /// The shown scene, whose agents the view test sees (an episode slice
+  /// tags every entry with its scene; null: the slice's main scene).
+  final String? Function()? _scene;
 
   final Runtime runtime;
   final String _meshDir;
@@ -66,6 +73,7 @@ class S2Visibility {
   /// s2MeshDrawInCameraView). An agent with a mesh the slice has no bounds
   /// for counts as in view.
   void update() {
+    if (_scene case final s?) _source.scene = s();
     final cam = _source.camera;
     final now = <String>{};
     if (cam != null) {
