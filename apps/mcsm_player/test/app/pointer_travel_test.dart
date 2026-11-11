@@ -102,8 +102,7 @@ void main() {
     expect(at(t), (0.52, 0.5));
   });
 
-  test('a warp time on another clock than the events is taken as untimed',
-      () {
+  test('a warp time on another clock than the events is taken as untimed', () {
     final t = PointerTravel()..event(110, 50, 800);
     t.sample();
     final id = t.set(0.5, 0.5);

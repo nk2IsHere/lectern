@@ -61,9 +61,8 @@ extension _PlayerInput on _PlayerAppState {
     // The macOS runner answers with when the pointer jumped and from where
     // ([uptime µs, x, y], the pointer events' clock); unattended, nothing.
     warp.then((r) {
-      double? n(int i) => r != null && r.length > i
-          ? (r[i] as num?)?.toDouble()
-          : null;
+      double? n(int i) =>
+          r != null && r.length > i ? (r[i] as num?)?.toDouble() : null;
       _travel.warped(
         id,
         tx: at.dx,
