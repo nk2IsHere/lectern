@@ -116,7 +116,7 @@ extension _PlayerStack on _PlayerAppState {
           s.sim.post(const PostOp(0x310, 1));
         },
         // Out of the game area: the next in-area event re-bases the drawn
-        // cursor (reentryOffset).
+        // cursor (PointerTravel.reenter).
         onEnter: (_) {
           _outside = true;
           _osCursor.over = true;

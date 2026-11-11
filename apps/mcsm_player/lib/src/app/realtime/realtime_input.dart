@@ -34,22 +34,61 @@ extension _PlayerInput on _PlayerAppState {
   /// frame): as the exe's SetCursorPos, the OS pointer is warped there while
   /// the game holds it, so it never pins at the window edge. Unfocused or
   /// with the F1 panel open, the drawn cursor jumps and follows the pointer
-  /// from there. (The sim reports each move with its frame.)
+  /// from there. Either way the pointer's travel since the frame's read
+  /// counts from the new place ([PointerTravel]). (The sim reports each
+  /// move with its frame.)
   void _cursorSet(double x, double y) {
-    if (warpsPointer(windowFocused: _windowFocused, panelOpen: _panel) &&
-        _size != Size.zero) {
-      final at = viewPoint(x, y, _screen(_size));
-      _cursorChannel.invokeMethod('warp', [at.dx, at.dy]);
-      _trace?.note({
-        'warp': [x, y],
-        'view': [at.dx, at.dy],
-      });
-      _point = (x, y);
-      _offset = (0, 0);
+    final id = _travel.set(x, y);
+    if (!warpsPointer(windowFocused: _windowFocused, panelOpen: _panel) ||
+        _size == Size.zero) {
       return;
     }
-    final p = _point;
-    if (p != null) _offset = (x - p.$1, y - p.$2);
+    final at = viewPoint(x, y, _screen(_size));
+    _trace?.note({
+      'warp': [x, y],
+      'view': [at.dx, at.dy],
+    });
+    final warp = _cursorChannel.invokeMethod<List<Object?>>('warp', [
+      at.dx,
+      at.dy,
+    ]);
+    if (!Platform.isMacOS) {
+      // The Windows and Linux runners can't say when the pointer jumped:
+      // events count from the target from now on.
+      _travel.warped(id, tx: at.dx, ty: at.dy);
+      return;
+    }
+    // The macOS runner answers with when the pointer jumped and from where
+    // ([uptime µs, x, y], the pointer events' clock); unattended, nothing.
+    warp.then((r) {
+      double? n(int i) => r != null && r.length > i
+          ? (r[i] as num?)?.toDouble()
+          : null;
+      _travel.warped(
+        id,
+        tx: at.dx,
+        ty: at.dy,
+        time: n(0)?.round(),
+        fromX: n(1),
+        fromY: n(2),
+      );
+      _trace?.note({'warped': r});
+    });
+  }
+
+  /// Before each frame: the game reads the cursor as the pointer's latest
+  /// event leaves it. Events handled while the last frame ran were placed
+  /// before its re-centring reached the anchor, so the cursor is posted
+  /// again from the current one.
+  void _sampleCursor() {
+    if (!_travel.sample() || _outside || _size == Size.zero) return;
+    final c = _travel.cursor(_travelArea(), _pixelRatio);
+    if (c != null) widget.session.sim.post(HostCursorOp(c.$1, c.$2));
+  }
+
+  TravelArea _travelArea() {
+    final r = _screen(_size);
+    return (left: r.left, top: r.top, width: r.width, height: r.height);
   }
 
   /// The game's screen in the window (screenRect): the menus fill it, the
@@ -77,37 +116,41 @@ extension _PlayerInput on _PlayerAppState {
     widget.session.sim.post(WindowOp(d.$1, d.$2));
   }
 
-  (double, double)? _cursorAt(Offset p) {
-    final q = renderAreaPoint(p, _screen(_size));
-    if (q == null) {
+  (double, double)? _cursorAt(PointerEvent e) {
+    final p = e.localPosition;
+    // A trackpad gesture's events keep the gesture's start position.
+    final placed =
+        e is! PointerPanZoomStartEvent &&
+        e is! PointerPanZoomUpdateEvent &&
+        e is! PointerPanZoomEndEvent;
+    if (placed) _travel.event(p.dx, p.dy, e.timeStamp.inMicroseconds);
+    if (renderAreaPoint(p, _screen(_size)) == null) {
       _outside = true;
       return null;
     }
+    final hidden = widget.session.view.cursorHidden;
     if (_outside) {
-      // Back in the render area: no jump, no look input.
-      final g = widget.session.view;
-      _offset = reentryOffset(
-        gameCursor: (g.cursor.x, g.cursor.y),
-        entry: q,
-        cursorHidden: g.cursorHidden,
-      );
+      // Back in the render area: hidden (mouse-look) the game's cursor
+      // keeps its place, as the exe's captured pointer never travels;
+      // visible it goes under the pointer.
+      final g = widget.session.view.cursor;
+      _travel.reenter(hidden ? (g.x, g.y) : null);
       _outside = false;
+    } else if (!hidden &&
+        !warpsPointer(windowFocused: _windowFocused, panelOpen: _panel)) {
+      // Without warps a visible cursor (menus, choices) sits under the
+      // pointer, as the exe's warped pointer would be.
+      _travel.free();
     }
-    _point = q;
-    _offset = cursorOffset(
-      _offset,
-      warping: warpsPointer(windowFocused: _windowFocused, panelOpen: _panel),
-      cursorHidden: widget.session.view.cursorHidden,
-    );
-    final x = (q.$1 + _offset.$1).clamp(0.0, 1.0);
-    final y = (q.$2 + _offset.$2).clamp(0.0, 1.0);
-    widget.session.sim.post(HostCursorOp(x, y));
-    return (x, y);
+    final c = _travel.cursor(_travelArea(), _pixelRatio);
+    if (c == null) return null;
+    widget.session.sim.post(HostCursorOp(c.$1, c.$2));
+    return c;
   }
 
   void _pointer(PointerEvent e) {
     final sim = widget.session.sim;
-    final at = _cursorAt(e.localPosition);
+    final at = _cursorAt(e);
     // Button state follows every event (held VKs too); events are posted
     // only inside the render area.
     final changes = e is PointerDownEvent || e is PointerUpEvent

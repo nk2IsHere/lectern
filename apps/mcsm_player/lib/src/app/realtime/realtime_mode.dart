@@ -42,6 +42,7 @@ import '../launch/args.dart' show InputDevice;
 import '../platform/input_map.dart';
 import '../platform/metal_frames.dart';
 import '../platform/os_cursor.dart';
+import '../platform/pointer_travel.dart';
 import '../platform/viewport.dart';
 import '../run_trace.dart';
 import '../session/session.dart';
@@ -456,9 +457,8 @@ class _PlayerAppState extends State<PlayerApp>
   final _buttons = ButtonTracker();
   final _trackpad = TrackpadWheel();
 
-  /// The pointer in the render area, and the virtual cursor's offset from it.
-  (double, double)? _point;
-  (double, double) _offset = (0, 0);
+  /// The game's cursor from the pointer's travel across the warps.
+  final _travel = PointerTravel();
 
   /// The pointer left the render area since its last event there.
   bool _outside = true;
@@ -567,6 +567,7 @@ class _PlayerAppState extends State<PlayerApp>
     _readPads(s);
     // A debug pause skips the frame (nothing recorded); the picture stays.
     if (gameDt > 0 && _simError == null) {
+      _sampleCursor();
       try {
         await s.step(gameDt);
       } catch (e) {

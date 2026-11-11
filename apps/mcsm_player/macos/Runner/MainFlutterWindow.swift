@@ -86,9 +86,19 @@ class MainFlutterWindow: NSWindow {
       let inView = NSPoint(x: a[0], y: view.isFlipped ? a[1] : view.bounds.height - a[1])
       let onScreen = window.convertPoint(toScreen: view.convert(inView, to: nil))
       let top = NSScreen.screens.first?.frame.height ?? 0
+      // The answer says when the pointer jumped and from where, so the
+      // player can tell events made before the warp (they arrive after it
+      // with the old position) from those after: [µs, x, y], the time on
+      // NSEvent.timestamp's clock (seconds since startup, which Flutter's
+      // pointer events carry as µs), the place in the view's coordinates.
+      let from = view.convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)
+      let at = ProcessInfo.processInfo.systemUptime
       CGWarpMouseCursorPosition(CGPoint(x: onScreen.x, y: top - onScreen.y))
       CGAssociateMouseAndMouseCursorPosition(1)
-      result(nil)
+      result([
+        at * 1_000_000, Double(from.x),
+        Double(view.isFlipped ? from.y : view.bounds.height - from.y),
+      ])
     }
 
     // Capture runs render offscreen: the window stays on screen (so frames
