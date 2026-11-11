@@ -99,8 +99,13 @@ Work in the coordinator's worktree `data/work/src-render` (branch `render`), new
 7. **Frame graph.** Target and pass declarations, the runner's allocation and barriers; the G-buffer, linear depth and cascade passes declared, the rest still recorded by the old runner into the same targets.
 8. **Compare and measure.** `--renderer=new` captures of the G-buffer and cascade atlas against the old path at the treasure room's acceptance frames and the playtest's BeaconTown moments; the title shot's record and GC numbers with the two passes on the new path.
 
+## R0 findings
+
+- **Slice measurement** (`research/2026-11-11/render/measure_cook.py` over the Ep201 slice of 743b0de6; `$MCSM_DATA/evidence/render/cook_measure_ep201.json`): per scene at most 51 MB of static geometry in the editable form (BeaconTown 46 MB, 2,606 batches over 2,363 meshes), 27 MB skinned, 149 MB of material textures, 15 vertex layouts and 26 texture groups (about 10 of them one texture each); the whole slice has 8,388 meshes, 1,123 material textures in 78 groups and 36 layouts. Pools and arrays are made per scene: the memory is small next to the player's footprint, and a scene add cooks or loads only its own.
+- **Two mesh forms.** A static mesh's GLB holds the editable glTF mesh (float position, normal, tangent, UVs, colours) and a `<name> streams` copy of the shipped packed streams, which today's S2 renderer draws. The cook reads the editable form; our effects take its float attributes, so the packed decode moves out of the shaders (within tolerance where the decode's rounding differs).
+- **Skinned meshes have only the streams copy** (no editable mesh, no glTF skin). R0 adds an editable skinned form to the slicer (glTF `JOINTS_0`/`WEIGHTS_0` and a skin), the cook reads it, and the streams copies are removed from the slice once nothing reads them ([no custom graphics data](../../memory/decisions.md)).
+
 ## Open questions (answered in R0 by measurement)
 
-- The pool and array granularity (per scene or per slice) that keeps memory flat across scene adds.
 - Whether the alpha-blended set stays small enough for CPU sorting in every Ep201 scene.
 - Which S2 passes need the exe's draw order for the picture (decals, equal-depth geometry) beyond alpha.
