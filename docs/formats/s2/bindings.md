@@ -86,6 +86,15 @@ After the episode's reset to `_boot.lua`, Menu_Main.lua's start asks the localiz
 - `AgentSetRunning(agent, b)` sets the walk animator's running byte, which picks the run speed scale of the new walk animator; `SetFreewalkEnabled(b)` and `GetFreewalkEnabled()` write and read the free-walk flag it requires ([walk-animator](walk-animator.md)). [EXE2 0x1404c4830, 0x140497150, 0x1404971a0]
 - `GetTimeScale()` is the engine's time scale, 1 unless the debug HUD's `SetTimeScale` changed it.
 
+### The cursor on an agent [EXE2 0x1404b5290, 0x1403dce60]
+
+- `CursorGetPointOnAgent(agent)` is where the cursor's ray enters the agent's Selectable box, in the world; Build.lua's GetSideFromAgent picks the face a block goes on from it, so a free build places no block without it.
+- The ray starts at the agent's scene camera and runs 10000 units through the cursor's pixel; both ends go into the agent's frame (less its position, rotated by its rotation's conjugate).
+- The box is the Selectable component's (min at +0x20, max at +0x2c), and it answers only while the component's byte +0x44 is set [INF: Game Selectable].
+- Each end gets an outcode (x below 4, above 8; y below 2, above 1; z below 0x10, above 0x20); when either end is inside, the answer is the ray's start (both branches store it); when the codes share a bit, the ray misses.
+- Otherwise each face the codes' exclusive or names is tried in the order x, y, z (below, then above): the parameter t = (plane − start) · (1 / d) with its other two coordinates start + t·d inside the face; the least t below 2 wins, its point start + t·d.
+- The point goes back to the world (rotated, plus the agent's position); no agent, camera, box or hit gives (0, 0, 0).
+
 ## The treasure room's branches and its end [ORACLE2 ep201 Treasure Room branches] [LOCAL Game.lua, DialogChoices.lua]
 
 - After the first choice the scene is dialog to its end: three more timed choices (each three answers and the timer's "..."), no QTE and no free walk; no engine name the port had not bound runs on any of the four branches.
@@ -190,7 +199,7 @@ scenes (S2's scene options and agent priorities), walk (S2's locomotion state, w
 | `ControllerFind` | S2 | real, 68 ins. [EXE2 0x1404c8d60] | 6: Chase, SeaTempleInteriorCenter, env_caveWondersTunnels (dlog) +1 |  | done |
 | `CreateSessionEventLog` | S2 | real, 211 ins. [EXE2 0x1404aa4c0] | 1: SessionLog |  | saves |
 | `CursorEnableRelativeMode` | S1 | no-op, 14 ins. [EXE2 0x1404b5730] | 1: Reticle |  | done |
-| `CursorGetPointOnAgent` | S2 | real, 283 ins. [EXE2 0x1404b5290] | 1: Build |  | input |
+| `CursorGetPointOnAgent` | S2 | real, 283 ins. [EXE2 0x1404b5290] | 1: Build |  | done |
 | `DeleteEventsInRange` | S2 | real, 77 ins. [EXE2 0x1404a9bd0] | 1: SaveFileImporter |  | saves |
 | `DisableEpisode` | S1 | no-op, 11 ins. [EXE2 0x140506fd0] | 2: LocalContentManager |  | done |
 | `DlgAddNode` | S1 | constant nil, 13 ins. [EXE2 0x1404ff0e0] | 8: DialogChoices, Reticle, Station +2 |  | done |

@@ -11,6 +11,7 @@ import '../session/session.dart';
 import '../util/math3d.dart';
 import 'math.dart' show luaToVec, pushVec;
 import 'season2_boot.dart';
+import 'season2_cursor.dart';
 import 'season2_enlighten.dart';
 import 'season2_localization.dart';
 import 'season2_overlays.dart';
@@ -253,6 +254,7 @@ void bindSeason2Api(LuaContext ctx) {
   bindSeason2Playback(ctx);
   bindSeason2Enlighten(ctx);
   bindSeason2Overlays(ctx);
+  bindSeason2Cursor(ctx);
 
   // GameMode returns its arguments unchanged.
   b('GameMode', (L) => L.getTop());
