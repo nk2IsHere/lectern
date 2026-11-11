@@ -1,6 +1,7 @@
 // The scene's depth range, in passes: each 16 × 16 group reduces to one texel of
 // (nearest, nearest marked, farthest, farthest marked), and the last pass to the
 // one value the cascades fit to.
+#extension GL_KHR_shader_subgroup_arithmetic : require
 void put(uint slot, vec4 v) {
   uvec4 bits = floatBitsToUint(v);
   g0[slot * 4u] = bits.x;
@@ -37,23 +38,24 @@ vec4 source(ivec2 at) {
 void shaderMain() {
   ivec2 at = ivec2(gl_WorkGroupID.xy) * 16 + ivec2(gl_LocalInvocationID.xy);
   at = min(Camera.sViewportInt.xy - 1, at);
-  uint me = gl_LocalInvocationIndex;
-  put(me, source(at));
+  // Each subgroup's nearest and farthest first, then thread 0 over the
+  // subgroups': minimum and maximum are exact in any order, so the group's
+  // texel is the pairwise tree's, at one barrier instead of nine.
+  vec4 v = source(at);
+  vec4 part = vec4(subgroupMin(v.xy), subgroupMax(v.zw));
+  if (subgroupElect()) put(gl_SubgroupID, part);
   memoryBarrierShared();
   barrier();
-  for (uint stride = 128u; stride > 0u; stride >>= 1u) {
-    if (me < stride) {
-      vec4 a = get(me), b = get(me + stride);
-      put(me, vec4(min(a.xy, b.xy), max(a.zw, b.zw)));
+  if (gl_LocalInvocationIndex == 0u) {
+    vec4 r = get(0u);
+    for (uint i = 1u; i < gl_NumSubgroups; i++) {
+      vec4 b = get(i);
+      r = vec4(min(r.xy, b.xy), max(r.zw, b.zw));
     }
-    memoryBarrierShared();
-    barrier();
-  }
-  if (me == 0u) {
 #ifdef DEPTH_LAST
-    imageStore(u0, 0, get(0u));
+    imageStore(u0, 0, r);
 #else
-    imageStore(u0, ivec2(gl_WorkGroupID.xy), get(0u));
+    imageStore(u0, ivec2(gl_WorkGroupID.xy), r);
 #endif
   }
 }
