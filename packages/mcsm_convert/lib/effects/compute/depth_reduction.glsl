@@ -2,6 +2,7 @@
 // (nearest, nearest marked, farthest, farthest marked), and the last pass to the
 // one value the cascades fit to.
 #extension GL_KHR_shader_subgroup_arithmetic : require
+// local_size: 8 8 1
 void put(uint slot, vec4 v) {
   uvec4 bits = floatBitsToUint(v);
   g0[slot * 4u] = bits.x;
@@ -36,12 +37,22 @@ vec4 source(ivec2 at) {
 }
 
 void shaderMain() {
-  ivec2 at = ivec2(gl_WorkGroupID.xy) * 16 + ivec2(gl_LocalInvocationID.xy);
-  at = min(Camera.sViewportInt.xy - 1, at);
-  // Each subgroup's nearest and farthest first, then thread 0 over the
-  // subgroups': minimum and maximum are exact in any order, so the group's
-  // texel is the pairwise tree's, at one barrier instead of nine.
-  vec4 v = source(at);
+  // Each of 8 x 8 threads takes 2 x 2 of the group's 16 x 16 pixels (four
+  // fetches a thread hide each other's latency; one a thread left the pass
+  // at 1.9 ms over a 3600 x 2025 view, two by two at 1.3 ms). Then each
+  // subgroup's nearest and farthest, then thread 0 over the subgroups':
+  // minimum and maximum are exact in any order, so the group's texel is
+  // the pairwise tree's, at one barrier instead of nine.
+  ivec2 base = ivec2(gl_WorkGroupID.xy) * 16 + ivec2(gl_LocalInvocationID.xy) * 2;
+  ivec2 last = Camera.sViewportInt.xy - 1;
+  vec4 a = source(min(last, base));
+  vec4 b = source(min(last, base + ivec2(1, 0)));
+  vec4 c = source(min(last, base + ivec2(0, 1)));
+  vec4 d = source(min(last, base + ivec2(1, 1)));
+  vec4 v = vec4(
+    min(min(a.xy, b.xy), min(c.xy, d.xy)),
+    max(max(a.zw, b.zw), max(c.zw, d.zw))
+  );
   vec4 part = vec4(subgroupMin(v.xy), subgroupMax(v.zw));
   if (subgroupElect()) put(gl_SubgroupID, part);
   memoryBarrierShared();

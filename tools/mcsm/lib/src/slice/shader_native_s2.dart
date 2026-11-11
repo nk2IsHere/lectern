@@ -252,12 +252,29 @@ class NativeMesh {
     final start = translated.indexOf('void shaderMain() {');
     final end = translated.indexOf('void main() {');
     if (start < 0 || end < start) return null;
-    final head = translated
+    var head = translated
         .substring(0, start)
         .replaceAllMapped(
           RegExp(r'uniform (\w+) \{[^}]*\} cb\d+;'),
           (m) => _buffers.declarations[m[1]] ?? m[0]!,
         );
+    // A compute effect may choose its own thread group (`// local_size: x
+    // y z`) for the same work per group in another shape; the dispatch's
+    // group counts are the exe's either way.
+    if (RegExp(
+          r'^// local_size: (\d+) (\d+) (\d+)$',
+          multiLine: true,
+        ).firstMatch(body)
+        case final m?) {
+      head = head.replaceFirst(
+        RegExp(
+          r'layout\(local_size_x = \d+, local_size_y = \d+, '
+          r'local_size_z = \d+\) in;',
+        ),
+        'layout(local_size_x = ${m[1]}, local_size_y = ${m[2]}, '
+        'local_size_z = ${m[3]}) in;',
+      );
+    }
     final (grown, valued) = _values.apply(crc, head, body);
     // The body is the effect's code, the same for every program of a material
     // and effect: a slice keeps it once (writeS2Shaders).
