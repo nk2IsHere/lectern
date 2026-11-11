@@ -71,7 +71,23 @@ typedef MeshSource = ({String path, String? mesh});
     final prims = (mesh['primitives']! as List).cast<Map<String, Object?>>();
     // Primitives of one mesh share one attribute set in our slices; the
     // pool is chosen by the first's layout and the vertices go in once.
-    final attrs = (prims.first['attributes']! as Map).cast<String, int>();
+    // The converter numbers TEXCOORD_n in each mesh's own set order and
+    // names the shipped set in extras.uvSets (`uv<set>` → n); a pool's
+    // streams are named by the shipped set (`UV<set>`), so two meshes whose
+    // TEXCOORD_1 are different sets never share a stream.
+    final uvSets = {
+      for (final MapEntry(:key, :value)
+          in (((mesh['extras'] as Map?)?['uvSets'] as Map?) ?? const {})
+              .entries)
+        'TEXCOORD_$value': 'UV${(key as String).substring(2)}',
+    };
+    final attrs = {
+      for (final MapEntry(:key, :value)
+          in (prims.first['attributes']! as Map).cast<String, int>().entries)
+        (uvSets[key] ??
+                (key.startsWith('TEXCOORD_') ? 'UV${key.substring(9)}' : key)):
+            value,
+    };
     final names = attrs.keys.toList()..sort();
     String shape(int i) {
       final a = acc[i];
