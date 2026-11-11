@@ -13,7 +13,7 @@ In free build each one steps the inventory's selection by one item, wrapping (In
 
 **Evidence.**
 The handler takes `wParam >> 16` and picks the code at 0x14093fcdb; nothing accumulates the delta.
-The port posts one code per mouse-wheel notch, and for a trackpad one per 40 points of travel (one wheel line as Flutter's macOS embedder sizes it; momentum dropped), so the owner's two-finger strokes at 623.8–627.9 s posted 6–17 codes each and the selection wrapped around the eight items (`$MCSM_DATA/evidence/ui201/probe/blocks.lua` output: icon 3 → 5 → 6 → 7 → 5).
+The port posts one code per mouse-wheel notch, and for a trackpad one per 40 points of travel (one wheel line as Flutter's macOS embedder sizes it; momentum dropped), so the owner's two-finger strokes at 623.8–627.9 s posted 6–17 codes each and the selection wrapped around the eight items (`$MCSM_DATA/evidence/ui201/probe/wheel_selection.txt`: icon 3 → 5 → 6 → 7 → 5).
 
 **Patch idea.**
 A coarser trackpad step (or one code per stroke) for lists that step one item per code.
