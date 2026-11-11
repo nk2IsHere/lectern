@@ -5,8 +5,8 @@ import 'package:args/command_runner.dart';
 import '../cook/cook_scene.dart';
 
 /// `mcsm cook <slice> [--scene=<name>] [--out=<dir>] [--force]`: derives
-/// the renderer's cooked cache from an editable slice (docs/superpowers/
-/// specs/2026-11-11-own-renderer-design.md "Data"). The slice itself is
+/// the renderer's cooked cache from an editable slice (the own-renderer
+/// design in docs/superpowers/specs, "Data"). The slice itself is
 /// only read.
 class CookCommand extends Command<int> {
   CookCommand(this.out) {

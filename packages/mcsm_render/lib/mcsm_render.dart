@@ -1,5 +1,5 @@
 /// Our own renderer's pure-Dart side: the GPU scene's rows and their
-/// layouts (docs/superpowers/specs/2026-11-11-own-renderer-design.md).
+/// layouts (the own-renderer design in docs/superpowers/specs).
 library;
 
 export 'src/cook/cooked.dart';

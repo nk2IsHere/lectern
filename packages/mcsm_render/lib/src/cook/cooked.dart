@@ -1,7 +1,7 @@
 /// The cook's output for one scene, as the renderer loads it: what the
 /// cooked files under `<slice>/cooked/<scene>/` hold and where each mesh
 /// batch and texture went. Derived from the editable slice and never edited
-/// (docs/superpowers/specs/2026-11-11-own-renderer-design.md "Data").
+/// (the own-renderer design in docs/superpowers/specs, "Data").
 library;
 
 /// Bumped when the cooked files' meaning changes; a cache of another
