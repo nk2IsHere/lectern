@@ -302,8 +302,8 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
         bones: skeleton == null
             ? null
             : (palette) => _skin(posed, skeleton, palette),
-        text: _isText(a) ? textOf?.call(a.name) : null,
-        textLine: _isText(a) ? lineOf?.call(a.name) : null,
+        text: _isText(a, view.set) ? textOf?.call(a.name) : null,
+        textLine: _isText(a, view.set) ? lineOf?.call(a.name) : null,
         texturesOf: texturesOf,
       );
     }
@@ -345,9 +345,16 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
     return [?file(one)];
   }
 
-  static bool _isText(SliceAgent a) => _texts[a] ??= a.props.any(
-    (p) => '$p'.toLowerCase() == 'module_text2.prop',
-  );
+  /// Whether [a] is a Text2 agent: its manifest's prop list names
+  /// module_text2.prop, or, for an agent the game made at run time (an
+  /// AgentCreate or AgentDuplicate: the pause menu's list buttons' labels),
+  /// whose entry lists no props, its property set [set] inherits it.
+  bool _isText(SliceAgent a, PropSet set) => _texts[a] ??= a.props.isNotEmpty
+      ? a.props.any((p) => '$p'.toLowerCase() == 'module_text2.prop')
+      : switch (runtime.props.resource('module_text2.prop')) {
+          final t? => set.isOrInherits(t),
+          null => false,
+        };
 
   /// [_isText] per agent entry (its prop list never changes).
   static final _texts = Expando<bool>('s2 text agents');

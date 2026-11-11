@@ -131,7 +131,9 @@ class S2Frame {
     this.view,
     this.camera, {
     S2FrameMemory? memory,
-  }) : _memory = memory;
+    S2CameraState? cameraState,
+  }) : _memory = memory,
+       _cameraState = cameraState;
   final S2FrameBuilder builder;
   final S2FrameSource source;
   final S2FrameContext context;
@@ -187,7 +189,11 @@ class S2Frame {
 
   /// The source's camera, placed once: the world holds still while a frame
   /// is built, and the opaque sort asks for it per draw.
-  late final S2CameraState cameraState = source.camera!;
+  late final S2CameraState cameraState = _cameraState ?? source.camera!;
+
+  /// A UI-only frame's stand-in for the source's camera (S2FrameBuilder
+  /// .build): its first drawn UI view's.
+  final S2CameraState? _cameraState;
 
   /// What the shadow and light-grid groups hand the main pass: the key
   /// light's cascades, each local light's shadow placement by name, and the
@@ -372,7 +378,7 @@ class S2FrameBuilder {
     memory.sceneTime = t >= 21600 ? ucrt.r32(t - 21600) : t;
     advanceParticles(source);
     final made = _frame(source);
-    if (made == null) return null;
+    if (made == null) return _uiOnly(source);
     final (f, viewMatrix) = made;
     final context = f.context;
     final loadsBefore = assets.loadMs;
@@ -414,6 +420,49 @@ class S2FrameBuilder {
   /// calls it on the frames between). [formats/s2/particles.md]
   void advanceParticles(S2FrameSource source) =>
       (memory.particles ??= S2Particles(assets.dir)).step(source);
+
+  /// The frame when no 3D camera shows (every 3D scene hidden, as the
+  /// pause menu's Menu_Open hides them, or none with a camera): the drawn
+  /// UI scenes over a cleared frame, FinalResolve, the screen overlays and
+  /// the cursor (s2AddUiOnlyPost); null when no UI view has a camera
+  /// either. [ORACLE2 ep201 BeaconTown free walk, Esc: the pause menu over
+  /// its own background, letterboxed as the 3D frame]
+  S2FramePlan? _uiOnly(S2FrameSource source) {
+    if (source is! S2UiViews) return null;
+    final cam = [
+      for (final v in (source as S2UiViews).uiViews) ?v.camera,
+    ].firstOrNull;
+    if (cam == null) return null;
+    final view = S2CameraView(
+      rotation: cam.rotation,
+      position: cam.position,
+      fovY: cam.fovDegrees * 3.141592653589793 / 240,
+      near: cam.near,
+      far: cam.far,
+      aspect: width / height,
+      width: width,
+      height: height,
+    );
+    final (block, _) = buildS2BufferCamera(index.members[0]!, view);
+    final context = S2FrameContext(index, width: width, height: height);
+    S2Targets.declare(context, backWidth: backWidth, backHeight: backHeight);
+    final f = S2Frame(
+      this,
+      source,
+      context,
+      view,
+      block.bytes,
+      cameraState: cam,
+    );
+    final sw = Stopwatch()..start();
+    s2AddUiOnlyPost(f);
+    timings
+      ..clear()
+      ..['post'] = sw.elapsedMicroseconds / 1000;
+    potentialDraws = const [];
+    warnings = context.warnings;
+    return context.plan;
+  }
 
   /// A frame of [source]'s current camera on a context of its own, with
   /// the view matrix the next frame keeps; null when no camera shows.

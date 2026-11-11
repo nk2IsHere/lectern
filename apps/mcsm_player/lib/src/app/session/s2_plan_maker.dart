@@ -27,7 +27,9 @@ class S2PlanMaker {
     : builder = S2FrameBuilder(index, prefs: prefs ?? const S2RenderPrefs()),
       source = S2RuntimeFrameSource(
         view.runtime,
-        cameraView: () => view.shownCamera,
+        // A hidden shown scene (the pause menu's SceneHide) draws no 3D
+        // view: the frame is its UI scenes alone.
+        cameraView: () => view.shownHidden ? null : view.shownCamera,
         // The drawn UI scenes with the draw answers' cameras, and their
         // texts as the player lays them out (S2's UI views).
         uiScenes: () => s2UiSceneViews(view.slice, [
@@ -117,7 +119,9 @@ class S2PlanMaker {
     if (w == null) {
       final own = S2RuntimeFrameSource(
         view.runtime,
-        cameraView: () => view.shownCamera,
+        // A hidden shown scene (the pause menu's SceneHide) draws no 3D
+        // view: the frame is its UI scenes alone.
+        cameraView: () => view.shownHidden ? null : view.shownCamera,
         scene: scene,
         step: 0,
       );

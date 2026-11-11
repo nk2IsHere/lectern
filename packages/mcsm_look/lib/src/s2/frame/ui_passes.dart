@@ -167,10 +167,15 @@ void _draws(S2Frame u, int k, String target) {
       _restate(draw, _uiState(draw.state, d)),
     ));
   }
-  final byAgent = lists[0];
   for (final a in u.source.agents) {
     final t = s2UiTextDraws(u, a);
     if (t == null) continue;
+    // A text goes to the blended list, or with `Text Render After
+    // Post-Effects` to list 7, After Anti-Aliasing's (the pause menu's
+    // button labels, over their buttons in After Post-Effects' list).
+    // [formats/s2/frame.md "UI scene views"]
+    final byAgent =
+        lists[s2Bool(a.keys, 'Text Render After Post-Effects', false) ? 2 : 0];
     final list = byAgent[a.name] ??= [];
     // The box at the shadows' key, ahead of them in the list: the exe draws
     // box, shadows, glyphs. [ORACLE2 ep201 recap, eids 3685–3699] [INF its

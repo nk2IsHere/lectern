@@ -165,6 +165,25 @@ void s2AddPost(S2Frame f) {
   s2AddCursor(f);
 }
 
+/// A frame with no 3D view (S2FrameBuilder's UI-only frame): the drawn UI
+/// scenes over the post output cleared to black, then FinalResolve, the
+/// screen overlays and the cursor, as after a 3D frame's post.
+/// [ORACLE2 ep201 BeaconTown free walk, the pause menu: letterboxed, black
+/// bars] [INF the clear colour under the UI: the pause menu's background
+/// covers it]
+void s2AddUiOnlyPost(S2Frame f) {
+  final d = S2PostDraws(f);
+  final c = f.context;
+  final out = d.target('smaaOut', c.width, c.height, 'R8G8B8A8_UNORM');
+  c.renderPass('uiClear', [
+    S2Attachment(out, clear: const [0, 0, 0, 1], srgb: true),
+  ]);
+  s2AddUiViews(f, out);
+  _finalResolve(f, d, out);
+  s2AddScreenOverlays(f);
+  s2AddCursor(f);
+}
+
 double _distance(List<double> a, List<double> b) => math.sqrt(
   math.pow(a[0] - b[0], 2) +
       math.pow(a[1] - b[1], 2) +

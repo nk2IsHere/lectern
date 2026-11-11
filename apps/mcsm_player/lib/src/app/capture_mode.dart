@@ -61,7 +61,8 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
     apply: () => camera = s.apply(),
     shoot: (t) async {
       final cam = camera;
-      if (cam == null) {
+      // S2's frame draws its UI scenes without a 3D camera (the pause menu).
+      if (cam == null && s.s2 == null) {
         log('no active camera at $t s');
         return;
       }
@@ -96,7 +97,7 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
             ? await _s2Shot(s, vp, a.width, a.height, dt, held: shotHeld)
             : await renderOffscreen(
                 s.shownScene,
-                cam,
+                cam!,
                 a.width,
                 a.height,
                 2,
