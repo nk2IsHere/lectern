@@ -6,7 +6,7 @@ library;
 
 /// Bumped when the cooked files' meaning changes; a cache of another
 /// version is cooked again.
-const cookVersion = 1;
+const cookVersion = 2;
 
 /// Material textures of one (width, height, format, levels) group, as one
 /// KTX2 2D array: layer i is [layers][i]'s image, bytes as the slice has
@@ -30,6 +30,7 @@ class CookedArray {
     layers: [for (final s in j['layers']! as List) s as String],
   );
 
+  /// The array's texture stem: `textures/<file>.ktx2` in the cooked scene.
   final String file;
   final int width, height, vkFormat, levels;
 

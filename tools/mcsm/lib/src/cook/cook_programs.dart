@@ -71,6 +71,8 @@ Future<CookedPrograms> cookPrograms(
       written[effect] = (written[effect] ?? 0) + 1;
     }
   }
+  // The shader index reads the slice's buffer declarations beside the tree.
+  File('$slice/shaders/buffers.glsl').copySync('$out/shaders/buffers.glsl');
   // The bundler rebuilds only these effects' shards and lists the rest.
   Directory('$out/shaders/bundle').createSync(recursive: true);
   final report = impellerc == null

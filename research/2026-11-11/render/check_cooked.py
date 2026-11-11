@@ -43,7 +43,7 @@ for stem in stems:
         if got != exp:
             bad += 1; print('MISMATCH', stem)
 for a in c['arrays'][:6]:
-    arr = open(os.path.join(cooked, a['file']), 'rb').read()
+    arr = open(os.path.join(cooked, 'textures', a['file'] + '.ktx2'), 'rb').read()
     lvl0 = struct.unpack_from('<QQ', arr, 80)
     per = lvl0[1] // len(a['layers'])
     for i, s in enumerate(a['layers'][:3]):

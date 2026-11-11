@@ -26,8 +26,9 @@ TextureGroup? textureGroup(String slice, String stem) {
   }
 }
 
-/// Writes one KTX2 array per group of [stems] into [outDir] (named by the
-/// group, so the same group in two scenes is two files) and returns them
+/// Writes one KTX2 array per group of [stems] into `[outDir]/textures/`
+/// (named by the group, so the same group in two scenes is two files) and
+/// returns them
 /// in a stable order: groups by size then format, layers by stem.
 List<CookedArray> cookTextureArrays(
   String slice,
@@ -67,17 +68,21 @@ List<CookedArray> cookTextureArrays(
           return b.toBytes();
         }(),
     ];
-    final name = 'array_${g.width}x${g.height}_${g.vk}_${g.levels}.ktx2';
-    File('$outDir/$name').writeAsBytesSync(
-      encodeKtx2(
-        format: format,
-        width: g.width,
-        height: g.height,
-        layers: layers.length,
-        levels: levels,
-        values: {'mcsm.layers': layers.join(',')},
-      ),
-    );
+    // `textures/<stem>.ktx2`, as a slice keeps its textures, so the
+    // renderer's texture loader reads an array as it reads any texture.
+    final name = 'array_${g.width}x${g.height}_${g.vk}_${g.levels}';
+    File('$outDir/textures/$name.ktx2')
+      ..parent.createSync(recursive: true)
+      ..writeAsBytesSync(
+        encodeKtx2(
+          format: format,
+          width: g.width,
+          height: g.height,
+          layers: layers.length,
+          levels: levels,
+          values: {'mcsm.layers': layers.join(',')},
+        ),
+      );
     out.add(
       CookedArray(
         file: name,
