@@ -63,11 +63,14 @@ const Map<String, List<(_F, String?)>> _schema = {
     (_F.u64, null),
     (_F.tables, 'ShaderUniformStructField'),
   ],
+  // The trailing boolean on these three is mcsm_unused (engine patch 0026:
+  // the stage declares the resource but never reads it).
   'ShaderUniformTexture': [
     (_F.str, null),
     (_F.u64, null),
     (_F.u64, null),
     (_F.u64, null),
+    (_F.boolean, null),
   ],
   'ShaderTexelBuffer': [
     (_F.str, null),
@@ -76,12 +79,14 @@ const Map<String, List<(_F, String?)>> _schema = {
     (_F.u64, null),
     (_F.u64, null),
     (_F.boolean, null),
+    (_F.boolean, null),
   ],
   'ShaderStorage': [
     (_F.str, null),
     (_F.u64, null),
     (_F.u64, null),
     (_F.u64, null),
+    (_F.boolean, null),
     (_F.boolean, null),
   ],
 };

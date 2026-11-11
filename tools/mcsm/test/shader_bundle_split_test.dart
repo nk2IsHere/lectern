@@ -37,15 +37,17 @@ Uint8List _bundle({bool extraField = false}) {
     b.addUint32(4, 9);
     final input = b.writeList([b.endTable()]);
     final tbname = b.writeString('sLightEnvDepthParameters');
-    b.startTable(6);
+    b.startTable(7);
     b.addOffset(0, tbname);
     b.addUint64(4, tag + 4);
     b.addBool(5, false);
+    b.addBool(6, true);
     final texel = b.writeList([b.endTable()]);
     final sepname = b.writeString('Sampler_sMaterialInput2');
-    b.startTable(4);
+    b.startTable(5);
     b.addOffset(0, sepname);
     b.addUint64(3, tag + 1);
+    b.addBool(4, true);
     final sep = b.writeList([b.endTable()]);
     final smpname = b.writeString('s0');
     b.startTable(4);
@@ -147,6 +149,15 @@ void main() {
     );
     final os = ((decodeShaderBundle(other) as List)[0] as List)[0] as List;
     expect((os[2] as List)[backendShaderCompiled], isNull);
+  });
+
+  test("a resource's unused mark (engine patch 0026) survives a split", () {
+    final one =
+        decodeShaderBundle(keepShaderBundleBackends(_bundle(), {'vulkan'}))
+            as List;
+    final vk = ((one[0] as List)[0] as List)[5] as List;
+    expect(((vk[10] as List)[0] as List)[6], 1);
+    expect(((vk[11] as List)[0] as List)[4], 1);
   });
 
   test('a field the schema lacks is refused, not dropped', () {
