@@ -22,7 +22,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 - S1's live slices in `$MCSM_DATA/converted/s1/slices/`: ep101–ep104, ep108 and `adv_forestTreehouse` sliced at b1a15a44; ep105 and ep106 at dc4cdce1; ep107 at ff7adb42.
 - D1 reference for "unchanged" checks: `$MCSM_DATA/reference/d1/6b38a813/` (see [testing](../areas/testing.md)).
 - Regression corpus baseline: 3b3fbfd6, 32 runs, with snapshots every 15,000 frames.
-- Engine release: `engine-deb287481e3c-mcsm9` (`third_party/flutter_engine/RELEASE`).
+- Engine release: `engine-deb287481e3c-mcsm10` (`third_party/flutter_engine/RELEASE`).
 - CI: paused since 2026-10-21; the local gate is the only check.
 
 ## In flight
@@ -34,7 +34,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 - The renderer's phases R0–R3: S2 first, then S1, then speed. At the owner's 3600 × 2074 window S2's heavy BeaconTown shots hold 55–59 pictures a second and the free walk 41–50 ([perf](../areas/perf.md)); the renderer is the answer to that.
 - Ep201's remaining known differences ([s2](../areas/s2.md) "Open items"), then CaveWonders' drive and the episode's end against the exe; the dump-23 picture stall if it recurs (the run trace now names the stage).
-- The engine batch ([engine](../areas/engine.md) "Open items": binding resend, sRGB views, the FramebufferBlend errors), released when enough has gathered.
+- Use mcsm10 ([engine](../areas/engine.md) "Open items"): drop the pulled passes' workarounds (the dummy vertex input, the uniform material table) and S2's sRGB twins.
 - After S2 plays: all assets editable (Enlighten's data included).
 
 ## Open for the owner
