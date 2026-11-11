@@ -259,9 +259,9 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
   List<SliceAgent>? _live;
   int _liveEpoch = -1;
 
-  /// Per agent: its keys' version and the meshes, visibility and camera
-  /// facing read then.
-  final _keyed = <String, (int, List<String>, bool, bool)>{};
+  /// Per agent: its keys' version and the meshes, visibility, camera
+  /// facing and shared skeleton's agent read then.
+  final _keyed = <String, (int, List<String>, bool, bool, String?)>{};
 
   Iterable<S2SceneAgent> _collect() sync* {
     for (final a in _liveEntries) {
@@ -282,9 +282,14 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
               ],
           keys('Runtime: Visible') != false,
           keys('Camera Facing') == true,
+          switch (keys('Render Share Skeleton With Agent')) {
+            final String s when s.isNotEmpty => s,
+            _ => null,
+          },
         );
       }
-      final (_, meshes, visible, facing) = memo;
+      final (_, meshes, visible, facing, share) = memo;
+      final (posed, skeleton) = _skeletonOf(a, share);
       yield _PlacedLater(
         this,
         facing: facing,
@@ -294,14 +299,30 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
         meshes: meshes,
         keysVersion: version,
         keysSet: view.set,
-        bones: a.skeleton == null
+        bones: skeleton == null
             ? null
-            : (palette) => _skin(a.name, a.skeleton!, palette),
+            : (palette) => _skin(posed, skeleton, palette),
         text: _isText(a) ? textOf?.call(a.name) : null,
         textLine: _isText(a) ? lineOf?.call(a.name) : null,
         texturesOf: texturesOf,
       );
     }
+  }
+
+  /// The agent whose pose skins [a]'s meshes, and its skeleton: the agent
+  /// `Render Share Skeleton With Agent` names (found by name, as the game
+  /// finds agents) when it has a skeleton, else [a] itself. The sharer's
+  /// meshes are skinned by the named agent's skeleton instance, bound in
+  /// that skeleton's rest pose, at the sharer's own placement (formats/
+  /// telltale/scene.md "Render Share Skeleton With Agent"): the crowds'
+  /// extras have no chores of their own.
+  (String, String?) _skeletonOf(SliceAgent a, String? share) {
+    if (share != null && share.toLowerCase() != a.name.toLowerCase()) {
+      if (_slice.agent(share) case final s? when s.skeleton != null) {
+        return (s.name, s.skeleton);
+      }
+    }
+    return (a.name, a.skeleton);
   }
 
   /// The meshes the agent's render object follows now: `D3D Mesh List` when
