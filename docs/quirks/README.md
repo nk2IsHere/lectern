@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-105 entries.
+107 entries.
 
 ## ep101
 
@@ -134,6 +134,13 @@ Residual differences found only by frame comparison go to [known-differences](..
 | [Q-ep108-walls-floor-point-sampling](Q-ep108-walls-floor-point-sampling.md) | enhancement | Ep108 adv_arenaWalls, cs_oldBuildersRollOut_18 at about 2.4 s | Point-sampled floor and hay textures shimmer as the camera steps |
 | [Q-ep108-walls-hearts-hidden](Q-ep108-walls-hearts-hidden.md) | enhancement | Ep108 adv_arenaWalls battle, from env_arenaWalls_battle_cs_respawnPit_1 | The health hearts disappear for the rest of the walls battle after the respawn |
 | [Q-ep108-wheat-untilled-plot](Q-ep108-wheat-untilled-plot.md) | story | Ep108 adv_snowyVillage, env_snowyVillage_cs_punchingWheat_1, use_wheat1_1 and use_wheat3_1 | Jesse replants wheat straight onto untilled dirt |
+
+## ep201
+
+| Id | Kind | Where | What |
+|---|---|---|---|
+| [Q-ep201-cave-entry-held-walk-pose](Q-ep201-cave-entry-held-walk-pose.md) | faithful | Ep201 adv_caveWonders, env_caveWonders_cs_Enter_1 from about 1 s on | Entering the Cave of Wonders, Jesse holds a mid-stride pose until the player walks |
+| [Q-ep201-spider-leap-knockback-snap](Q-ep201-spider-leap-knockback-snap.md) | faithful | Ep201 adv_caveWondersTunnels, the spider fight (skM0_action_spiderAttack, skM0_spiderReadytoJump_knockBackSuccess) | A leaping spider that lands its hit snaps to the ground, and a swing past its damage window passes through it |
 
 ## anim
 
