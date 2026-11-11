@@ -46,6 +46,27 @@ void main() {
     expect(a.chunks.single.$1, 11);
   });
 
+  test('Vorbis intra-layers multiply the channels', () {
+    final layers = Uint8List(4)
+      ..buffer.asByteData().setUint32(0, 4, Endian.little);
+    final f = Fsb5.parse(
+      writeFsb5(
+        codec: 15,
+        samples: [
+          (
+            rate: 48000,
+            channels: 1,
+            numSamples: 1000,
+            data: bytes(70, 1),
+            chunks: [(14, layers)],
+            name: null,
+          ),
+        ],
+      ),
+    );
+    expect(f.samples.single.channels, 4);
+  });
+
   test('stream sizes follow data offsets; names read', () {
     final f = Fsb5.parse(
       writeFsb5(

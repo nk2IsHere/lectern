@@ -107,6 +107,7 @@ class Fsb5 {
           : 0;
       var channels = _channels[mode >> 5 & 3];
       int? setup;
+      var layers = 1;
       for (final (type, payload) in raw[i].chunks) {
         final pd = ByteData.sublistView(payload);
         switch (type) {
@@ -116,8 +117,14 @@ class Fsb5 {
             rate = pd.getInt32(0, Endian.little);
           case 11 when payload.length >= 4:
             setup = pd.getUint32(0, Endian.little);
+          // Vorbis intra-layers: one Vorbis stream of channels × layers
+          // channels (S2's quad `AMB_Cave_CreakyDirty`) [SRC vgmstream
+          // fsb5.c] [ORACLE fmod109 its quad capture].
+          case 14 when payload.length >= 4:
+            layers = pd.getUint32(0, Endian.little);
         }
       }
+      if (layers > 1) channels *= layers;
       samples.add(
         Fsb5Sample(
           index: i,
