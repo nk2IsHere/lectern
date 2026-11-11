@@ -61,6 +61,44 @@ impl Snap {
         }
     }
 
+    /// SnapshotInstance.entryValue: the entry's automation at the
+    /// snapshot's parameters, else its stored value.
+    pub(crate) fn entry_value(&self, en: &SnapEntry) -> f64 {
+        let Some(p) = &en.auto else {
+            return en.value;
+        };
+        let mut r: Option<f64> = None;
+        for a in &p.autos {
+            let v = mapped(p, curve_at(&a.curve, self.input(a)));
+            r = Some(match r {
+                None => v,
+                Some(r) if p.ty == 1 => r + v,
+                Some(_) => v,
+            });
+        }
+        r.unwrap_or(en.value)
+    }
+
+    /// SnapshotInstance._input: the parameter by GUID, else by name.
+    fn input(&self, a: &Auto) -> f64 {
+        let d = self.def;
+        if let Some(i) = d
+            .snap_params
+            .iter()
+            .position(|sp| d.params[sp.1].guid == a.guid)
+        {
+            return self.values[i];
+        }
+        match d
+            .snap_params
+            .iter()
+            .position(|sp| a.name >= 0 && sp.0 == a.name)
+        {
+            Some(i) => self.values[i],
+            None => 0.0,
+        }
+    }
+
     pub(crate) fn intensity(&self) -> f64 {
         let d = self.def;
         let mut v = 1.0;

@@ -69,16 +69,17 @@ impl Sink for GraphSink<'_, '_> {
                 if en.target != owner || en.prop != index {
                     continue;
                 }
-                let from = v.or(ps.base).unwrap_or(en.value);
+                let value = s.entry_value(en);
+                let from = v.or(ps.base).unwrap_or(value);
                 if (index == 0 && ps.volume_type) || ps.gain_type {
-                    let g = db_gain(from) + (db_gain(en.value) - db_gain(from)) * k;
+                    let g = db_gain(from) + (db_gain(value) - db_gain(from)) * k;
                     v = Some(if g <= 0.0 {
                         -80.0
                     } else {
                         20.0 * log(g) / LN10
                     });
                 } else {
-                    v = Some(from + (en.value - from) * k);
+                    v = Some(from + (value - from) * k);
                 }
             }
         }

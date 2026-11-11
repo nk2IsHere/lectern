@@ -209,6 +209,8 @@ pub struct SnapEntry {
     pub target: i32,
     pub prop: i64,
     pub value: f64,
+    /// SnapshotInstance.automation: the entry's automated property.
+    pub auto: Option<Prop>,
 }
 
 pub struct Event {
@@ -555,10 +557,15 @@ impl<'a> Rd<'a> {
         });
         let priority = self.i64();
         let intensity = self.f64();
-        let snap = self.list(|r| SnapEntry {
-            target: r.i32(),
-            prop: r.i64(),
-            value: r.f64(),
+        let snap = self.list(|r| {
+            let (target, prop, value) = (r.i32(), r.i64(), r.f64());
+            let auto = if r.b() { Some(r.prop()) } else { None };
+            SnapEntry {
+                target,
+                prop,
+                value,
+                auto,
+            }
         });
         let intensity_prop = if self.b() { Some(self.prop()) } else { None };
         let snap_params = self.list(|r| (r.i32(), r.i32().max(0) as usize));

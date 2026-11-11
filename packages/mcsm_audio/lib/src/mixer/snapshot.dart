@@ -10,6 +10,11 @@ class SnapshotInstance {
     final s = (def.json['snapshot'] as Map?)?.cast<String, Object?>() ?? {};
     priority = (s['priority'] as num?)?.toInt() ?? 0;
     master = ((s['intensity'] as num?)?.toDouble() ?? 100) / 100;
+    final props = [
+      for (final p in (s['properties'] as List? ?? const []).cast<Map>())
+        PropertyDef.fromJson(p.cast()),
+    ];
+    _intensity = props.where((p) => p.index == 3).firstOrNull;
     entries = [
       for (final e in (s['entries'] as List? ?? const []).cast<Map>())
         (
@@ -18,11 +23,13 @@ class SnapshotInstance {
           (e['value'] as num).toDouble(),
         ),
     ];
-    final props = [
-      for (final p in (s['properties'] as List? ?? const []).cast<Map>())
-        PropertyDef.fromJson(p.cast()),
+    // An entry's automation is the property whose index is the entry's id.
+    automation = [
+      for (final e in (s['entries'] as List? ?? const []).cast<Map>())
+        props
+            .where((p) => p.index == e['id'] && p.automation.isNotEmpty)
+            .firstOrNull,
     ];
-    _intensity = props.where((p) => p.index == 3).firstOrNull;
   }
 
   final EventDef def;
@@ -32,6 +39,39 @@ class SnapshotInstance {
   late final int priority;
   late final double master;
   late final List<(String target, int property, double value)> entries;
+
+  /// Each entry's automated value, by its snapshot parameters (null: the
+  /// stored value): S2's mix events drive their nested snapshots so, the
+  /// "Snap Reverb" at −80 dB puts a reverb send at −80 dB where the entry
+  /// stores 0 [ORACLE fmod109 the tunnels' fight music with
+  /// MIXEvent_MUS and the cave reverb, data/evidence/audio201].
+  late final List<PropertyDef?> automation;
+
+  /// Entry [i]'s value now: its automation at the snapshot's parameters
+  /// (as EventInstance automates a property), else the stored value.
+  double entryValue(int i) {
+    final p = automation[i];
+    if (p == null) return entries[i].$3;
+    double? r;
+    for (final a in p.automation) {
+      final ui = a.curve.at(_input(a));
+      final v = p.mapping?.map(ui) ?? ui;
+      r = r == null
+          ? v
+          : p.isVolume
+          ? r + v
+          : v;
+    }
+    return r!;
+  }
+
+  double _input(AutomationDef a) {
+    for (final (p, v) in _params.values) {
+      if (p.guid == a.parameterGuid) return v;
+    }
+    return _params[a.parameterName?.toLowerCase()]?.$2 ?? 0;
+  }
+
   PropertyDef? _intensity;
   final _params = <String, (ParameterDef, double)>{};
   bool stopped = false;

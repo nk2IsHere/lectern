@@ -281,6 +281,62 @@ void main() {
       expect(started.single.stopped, isTrue);
       expect(p.problems, isEmpty);
     });
+
+    // S2's mix events drive their nested snapshots' entries through the
+    // snapshot's parameters: "MUS ME Reverb" stores its send at 0 dB and
+    // maps "MUS Reverb" −80 to −80 dB (FMOD 1.09).
+    test('an entry follows its automation at the snapshot\'s parameters', () {
+      final d = EventDef.fromJson({
+        'guid': 'snap',
+        'path': 'snapshot:/MUS Mix/MUS ME Reverb',
+        'kind': 'snapshot',
+        'masterTrack': {'guid': 'm', 'kind': 'MBUS', 'effects': []},
+        'parameters': [
+          {
+            'guid': 'p-rev',
+            'name': 'MUS Reverb',
+            'type': 0,
+            'minimum': -80.0,
+            'maximum': 10.0,
+            'defaultValue': -80.0,
+          },
+        ],
+        'snapshot': {
+          'priority': 5,
+          'intensity': 100.0,
+          'entries': [
+            {'id': 7, 'target': 'send', 'propertyIndex': 0, 'value': 0.0},
+          ],
+          'properties': [
+            {
+              'index': 7,
+              'method': 2,
+              'type': 1,
+              'mapping': [
+                [-42.0, -80.0],
+                [0.0, 0.0],
+                [10.0, 10.0],
+              ],
+              'automation': [
+                {
+                  'input': {'kind': 'parameter', 'guid': 'p-rev'},
+                  'curve': [
+                    {'x': -80.0, 'y': -42.0, 'shape': 0.0, 'type': 0},
+                    {'x': 0.0, 'y': 0.0, 'shape': 0.0, 'type': 0},
+                    {'x': 10.0, 'y': 10.0, 'shape': 0.0, 'type': 0},
+                  ],
+                },
+              ],
+              'modulators': <Object?>[],
+            },
+          ],
+        },
+      });
+      final s = SnapshotInstance(d, 0);
+      expect(s.entryValue(0), closeTo(-80, 1e-9));
+      s.setParameterGuid('p-rev', 0);
+      expect(s.entryValue(0), closeTo(0, 1e-9));
+    });
   });
 }
 

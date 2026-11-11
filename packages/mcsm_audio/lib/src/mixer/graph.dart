@@ -182,8 +182,9 @@ class MixerGraph implements StripSink {
         for (final s in _active) {
           final k = s.intensity;
           if (k <= 0) continue;
-          for (final (t, p, value) in s.entries) {
+          for (final (i, (t, p, _)) in s.entries.indexed) {
             if (t != owner || p != index) continue;
+            final value = s.entryValue(i);
             final from = v ?? _base[(owner, index)] ?? value;
             if ((index == 0 && _volumeType.contains(owner)) ||
                 _gainType.contains((owner, index))) {

@@ -374,15 +374,22 @@ class _Writer {
         (d.json['snapshot'] as Map?)?.cast<String, Object?>() ?? const {};
     i64((snap['priority'] as num?)?.toInt() ?? 0);
     f64(((snap['intensity'] as num?)?.toDouble() ?? 100) / 100);
+    final snapProps = [
+      for (final p in (snap['properties'] as List? ?? const []).cast<Map>())
+        PropertyDef.fromJson(p.cast()),
+    ];
     list((snap['entries'] as List? ?? const []).cast<Map>(), (e) {
       s(e['target'] as String);
       i64((e['propertyIndex'] as num).toInt());
       f64((e['value'] as num).toDouble());
+      // SnapshotInstance.automation.
+      final auto = snapProps
+          .where((p) => p.index == e['id'] && p.automation.isNotEmpty)
+          .firstOrNull;
+      u8(auto != null);
+      if (auto != null) prop(auto);
     });
-    final intensity = [
-      for (final p in (snap['properties'] as List? ?? const []).cast<Map>())
-        PropertyDef.fromJson(p.cast()),
-    ].where((p) => p.index == 3).firstOrNull;
+    final intensity = snapProps.where((p) => p.index == 3).firstOrNull;
     u8(intensity != null);
     if (intensity != null) prop(intensity);
     final byName = <String, int>{};
