@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-107 entries.
+109 entries.
 
 ## ep101
 
@@ -140,6 +140,8 @@ Residual differences found only by frame comparison go to [known-differences](..
 | Id | Kind | Where | What |
 |---|---|---|---|
 | [Q-ep201-cave-entry-held-walk-pose](Q-ep201-cave-entry-held-walk-pose.md) | faithful | Ep201 adv_caveWonders, env_caveWonders_cs_Enter_1 from about 1 s on | Entering the Cave of Wonders, Jesse holds a mid-stride pose until the player walks |
+| [Q-ep201-dog-bone-use-end-snap](Q-ep201-dog-bone-use-end-snap.md) | faithful | Ep201 adv_beaconTown free walk, the dog's station (env_beaconTown_use_dog_1, cam_station_dogBone) | Giving the puppy its bone, Jesse snaps from the petting pose to his idle at the chore's end, on the station camera |
+| [Q-ep201-leaves-split-faces](Q-ep201-leaves-split-faces.md) | faithful | Ep201 adv_beaconTown, the opening credits (env_beaconTown_cs_radarTalk_1 about 24.7 s) and every leaf block | The leaf blocks' faces stand apart at their corners |
 | [Q-ep201-spider-leap-knockback-snap](Q-ep201-spider-leap-knockback-snap.md) | faithful | Ep201 adv_caveWondersTunnels, the spider fight (skM0_action_spiderAttack, skM0_spiderReadytoJump_knockBackSuccess) | A leaping spider that lands its hit snaps to the ground, and a swing past its damage window passes through it |
 
 ## anim
