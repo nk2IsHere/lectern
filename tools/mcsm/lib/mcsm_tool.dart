@@ -4,13 +4,13 @@ import 'package:telltale/telltale.dart';
 import 'src/commands/cat_command.dart';
 import 'src/commands/catalog_command.dart';
 import 'src/commands/convert_command.dart';
+import 'src/commands/cook_command.dart';
 import 'src/commands/extract_command.dart';
 import 'src/commands/info_command.dart';
 import 'src/commands/json_command.dart';
 import 'src/commands/ls_command.dart';
 import 'src/commands/shaders_command.dart';
 import 'src/commands/slice_command.dart';
-import 'src/commands/cook_command.dart';
 import 'src/commands/verify_command.dart';
 
 CommandRunner<int> buildRunner({
