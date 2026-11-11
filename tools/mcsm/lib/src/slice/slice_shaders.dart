@@ -64,6 +64,17 @@ void main() { o0 = uvec4(0u, cb0.data[0].x, 0u, 0u); }
 /// frame in one dispatch, effects/compute/skin_batch.comp).
 const s2SkinBatchShader = 'mcsm/skin_batch.comp';
 
+/// The programs a slice carries of our own, by shader id (`mcsm/<file>`):
+/// the empty pixel stage Direct3D's depth-only passes lack, the cascades'
+/// depth clamp, the stencil copies and the batched skinning.
+Map<String, String> s2OwnPrograms() => {
+  s2NullPixelShader: _nullPixel,
+  s2DepthClampPixelShader: depthClampPixelShader,
+  s2StencilCopyVertexShader: s2StencilCopyVertexSource,
+  s2StencilCopyPixelShader: s2StencilCopyPixelSource,
+  s2SkinBatchShader: _effectFile('compute/skin_batch.comp'),
+};
+
 /// What [writeS2Shaders] wrote.
 class ShaderSliceSummary {
   ShaderSliceSummary(this.programs, this.shaders, this.failed, this.refused);
@@ -364,31 +375,9 @@ ShaderSliceSummary writeS2Shaders({
       );
     }
   }
-  // Direct3D draws depth-only passes (shadow maps, pre-Z) without a pixel
-  // shader; the engine needs one, so the slice carries an empty one.
-  _write(dir, 'shaders/programs/mcsm/null.frag', utf8.encode(_nullPixel));
-  // The key light's cascades draw with depth clamp on, which the engine
-  // lacks: their depth-only draws clamp per pixel here.
-  _write(
-    dir,
-    'shaders/programs/$s2DepthClampPixelShader',
-    utf8.encode(depthClampPixelShader),
-  );
-  _write(
-    dir,
-    'shaders/programs/$s2StencilCopyVertexShader',
-    utf8.encode(s2StencilCopyVertexSource),
-  );
-  _write(
-    dir,
-    'shaders/programs/$s2StencilCopyPixelShader',
-    utf8.encode(s2StencilCopyPixelSource),
-  );
-  _write(
-    dir,
-    'shaders/programs/$s2SkinBatchShader',
-    utf8.encode(_effectFile('compute/skin_batch.comp')),
-  );
+  for (final MapEntry(:key, :value) in s2OwnPrograms().entries) {
+    _write(dir, 'shaders/programs/$key', utf8.encode(value));
+  }
   final glsl = Directory('$dir/shaders/glsl');
   if (glsl.existsSync()) glsl.deleteSync(recursive: true);
   // The frame buffers' layout, which the renderer fills by member name.

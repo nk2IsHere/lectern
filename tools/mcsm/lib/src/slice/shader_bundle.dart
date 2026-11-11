@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'metal_compile.dart';
+import 'shader_bundle_cache.dart';
 import 'shader_bundle_split.dart';
 
 /// The backends a slice carries, and the directory each goes to: S2 needs
@@ -95,8 +96,12 @@ const s2ShardEntries = 25;
 
 /// What [buildS2ShaderBundle] built.
 class ShaderBundleReport {
-  ShaderBundleReport(this.bundled, this.failed, this.bytes);
+  ShaderBundleReport(this.bundled, this.failed, this.bytes, {this.cached = 0});
   final int bundled;
+
+  /// Of [bundled], the entries whose shard came from the cache (not
+  /// compiled again).
+  final int cached;
 
   /// Shader id → impellerc's message.
   final Map<String, String> failed;
@@ -124,6 +129,9 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
   int shard = s2ShardEntries,
   // Only these effects' shards built again, the rest kept.
   Set<String>? effects,
+  // Compiled shards kept by their sources (ShaderShardCache): a shard whose
+  // sources and tools are unchanged is copied, not compiled again.
+  String? cacheDir,
 }) async {
   final root = '$sliceDir/shaders';
   final tree = Directory('$root/programs');
@@ -192,9 +200,34 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
 
   final metal = MetalCompiler.find();
   final metalErrors = <String, String>{};
-  var bundled = 0;
+  var bundled = 0, cached = 0;
+  final cache = ShaderShardCache.open(cacheDir, impellerc, metal?.metal, {
+    'args': s2ImpellercArgs,
+    'options': '$s2EntryOptions',
+    'metalFlags': metalCompileFlags(s2EntryOptions),
+    'sdk': metal?.sdk,
+  });
 
-  Future<void> split(String full, String k, List<String> ids) async {
+  // The sources move under their shard, where the renderer looks.
+  void move(String k, List<String> ids) {
+    final shardDir = k.substring(k.lastIndexOf('.') + 1);
+    for (final e in ids) {
+      final (file, _) = entries[e]!;
+      final effect = e.substring(0, e.indexOf('/'));
+      final name = e.substring(e.indexOf('/') + 1);
+      final to = File('${tree.path}/$effect/$shardDir/$name')
+        ..parent.createSync(recursive: true);
+      File(file).renameSync(to.path);
+    }
+    bundled += ids.length;
+  }
+
+  Future<void> split(
+    String full,
+    String k,
+    List<String> ids, {
+    String? key,
+  }) async {
     var bytes = File(full).readAsBytesSync();
     // Blocks the compiler dropped leave the kept sources, and the shard is
     // built again from them, so source and bundle agree.
@@ -230,34 +263,59 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
       final m = Directory('${out.path}/$k.metal');
       if (m.existsSync()) m.deleteSync(recursive: true);
     }
+    final gz = <String, Uint8List>{};
     for (final MapEntry(key: backend, value: d) in s2BundleBackends.entries) {
       final one = keepShaderBundleBackends(bytes, {
         backend,
       }, metalCompiled: backend == 'metal_desktop' ? libs : const {});
-      File(
-        '${out.path}/$d/$k.shaderbundle.gz',
-      ).writeAsBytesSync(gzip.encode(one));
+      final z = gz[d] = Uint8List.fromList(gzip.encode(one));
+      File('${out.path}/$d/$k.shaderbundle.gz').writeAsBytesSync(z);
     }
     File(full).deleteSync();
-    // The sources move under their shard, where the renderer looks.
-    final shardDir = k.substring(k.lastIndexOf('.') + 1);
-    for (final e in ids) {
-      final (file, _) = entries[e]!;
-      final effect = e.substring(0, e.indexOf('/'));
-      final name = e.substring(e.indexOf('/') + 1);
-      final to = File('${tree.path}/$effect/$shardDir/$name')
-        ..parent.createSync(recursive: true);
-      File(file).renameSync(to.path);
+    if (key != null) {
+      cache!.store(
+        key,
+        gz,
+        {for (final e in ids) e: File(entries[e]!.$1).readAsStringSync()},
+        {
+          for (final e in ids)
+            if (metalErrors.containsKey(e)) e: metalErrors[e]!,
+        },
+      );
     }
-    bundled += ids.length;
+    move(k, ids);
   }
 
   Future<void> worker() async {
     while (next < groups.length) {
       final (k, ids) = groups[next++];
       final full = '${out.path}/$k.shaderbundle';
+      final key = cache?.key(
+        ids,
+        {
+          for (final e in ids)
+            e: {...s2BundleEntry(entries[e]!.$1, entries[e]!.$2)}
+              ..remove('file'),
+        },
+        {for (final e in ids) e: entries[e]!.$1},
+        tree.path,
+      );
+      if (key != null) {
+        if (cache!.lookup(key) case final hit?) {
+          for (final MapEntry(key: d, value: z) in hit.bundles.entries) {
+            File('${out.path}/$d/$k.shaderbundle.gz').writeAsBytesSync(z);
+          }
+          for (final e in ids) {
+            File(entries[e]!.$1).writeAsStringSync(hit.sources[e]!);
+          }
+          metalErrors.addAll(hit.metalErrors);
+          move(k, ids);
+          cached += ids.length;
+          continue;
+        }
+      }
       if (await build(ids, full) == null) {
-        await split(full, k, ids);
+        await split(full, k, ids, key: key);
         continue;
       }
       // Find the entries that fail, then bundle the rest of the shard.
@@ -300,5 +358,5 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
         'metal $key: $value',
     ].join('\n'),
   );
-  return ShaderBundleReport(bundled, failed, bytes);
+  return ShaderBundleReport(bundled, failed, bytes, cached: cached);
 }

@@ -5,6 +5,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 
 import '../slice/episode_profile.dart';
 import '../slice/shader_bundle.dart';
+import '../slice/shader_bundle_cache.dart';
 import '../slice/slice_job.dart';
 import '../util.dart';
 import 'info_command.dart';
@@ -124,6 +125,7 @@ class SliceCommand extends Command<int> {
         final b = await buildS2ShaderBundle(
           r.dir,
           impellerc: imp,
+          cacheDir: defaultShaderShardCache(),
           jobs: int.parse(argResults!['jobs'] as String),
         );
         out.writeln(

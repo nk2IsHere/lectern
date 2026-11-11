@@ -1,9 +1,13 @@
 // Rewrites an S2 slice's engine effects (every program of the shared pack
-// but Mesh's) as the current slicer would, and builds only their shards
-// again, for checking an effect change without a whole reslice. Run it on an
-// APFS clone of a slice (cp -c -R), never on a live one. Prints what stays
-// translated and every program whose sampler set the code misses.
-//   dart run tool/s2_effects_refresh.dart <s2 install> <slice clone> [--no-bundle]
+// but Mesh's) and its programs of our own (`mcsm/`) as the current slicer
+// would, and builds only the changed effects' shards again: an effect change
+// reaches a slice without a whole reslice. `--only=<effect>,…` rewrites just
+// those effect folders (a trailing `*` matches a prefix). Run it on an APFS
+// clone of a slice (cp -c -R), never on a live one, then replace the live
+// slice with the clone. Prints what stays translated and every program whose
+// sampler set the code misses.
+//   dart run tool/s2_effects_refresh.dart <s2 install> <slice clone>
+//       [--only=<effect>,…] [--no-bundle]
 import 'dart:convert';
 import 'dart:io';
 
@@ -11,6 +15,7 @@ import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_look/mcsm_look.dart'
     show s2EffectFolder, s2ProgramSamplers;
 import 'package:mcsm_tool/src/slice/shader_bundle.dart';
+import 'package:mcsm_tool/src/slice/shader_bundle_cache.dart';
 import 'package:mcsm_tool/src/slice/shader_native_s2.dart';
 import 'package:mcsm_tool/src/slice/slice_shaders.dart';
 import 'package:telltale/telltale.dart';
@@ -31,12 +36,24 @@ Future<void> main(List<String> args) async {
   final refused = <String>{};
   final folders = <String>{};
   var written = 0;
+  final only = [
+    for (final a in args)
+      if (a.startsWith('--only=')) ...a.substring(7).split(','),
+  ];
+  bool chosen(String folder) =>
+      only.isEmpty ||
+      only.any(
+        (o) => o.endsWith('*')
+            ? folder.startsWith(o.substring(0, o.length - 1))
+            : folder == o,
+      );
   for (final p in pack.programs) {
     final k = p.key;
     if (k.quality != 0 || k.crcHex != '0000000000000000') continue;
     if (k.effect == NativeMesh.meshEffect) continue;
     final name = s2Effects[k.effect].name ?? '';
     final folder = s2EffectFolder(k.effect);
+    if (!chosen(folder)) continue;
     final features = s2FeatureNames(k.staticFeatures, k.dynamicFeatures);
     final samplers = s2ProgramSamplers(name, features);
     if (jsonEncode(samplers) != jsonEncode(p.samplers)) {
@@ -99,6 +116,25 @@ Future<void> main(List<String> args) async {
     }
   }
   vfs.close();
+  // Our own programs: written again, flat, when one differs from the
+  // slice's (its shard's copy), and their shard built again.
+  final own = s2OwnPrograms();
+  final ownDir = Directory('${programs.path}/mcsm');
+  final had = {
+    if (ownDir.existsSync())
+      for (final f in ownDir.listSync(recursive: true).whereType<File>())
+        'mcsm/${f.path.split('/').last}': f.readAsStringSync(),
+  };
+  if (own.entries.any((e) => had[e.key] != e.value)) {
+    if (ownDir.existsSync()) ownDir.deleteSync(recursive: true);
+    for (final MapEntry(:key, :value) in own.entries) {
+      File('${programs.path}/$key')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(value);
+    }
+    folders.add('mcsm');
+    written += own.length;
+  }
   // The old shards' folders, now empty, go.
   for (final folder in folders) {
     for (final d in Directory(
@@ -123,6 +159,7 @@ Future<void> main(List<String> args) async {
     dir,
     impellerc: impellerc,
     effects: folders,
+    cacheDir: defaultShaderShardCache(),
   );
   print('bundled ${r.bundled}, failed ${r.failed.length}');
 }

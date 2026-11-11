@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import '../slice/shader_bundle.dart';
+import '../slice/shader_bundle_cache.dart';
 import 'pulled_program.dart';
 
 /// The effects whose programs the renderer draws in pulled form (R0: the
@@ -122,6 +123,7 @@ Future<CookedPrograms> cookPrograms(
           out,
           impellerc: impellerc,
           effects: {...pulledEffects, 'PulledCull'},
+          cacheDir: defaultShaderShardCache(),
         );
   return CookedPrograms(written, refused, report);
 }
