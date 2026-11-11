@@ -205,7 +205,7 @@ final _pulledForms = Expando<_PulledDraw>('pulled draws');
 /// A frame's pulled buffers, kept and overwritten: one set per frame in
 /// flight, as the runner keeps three frames' plan buffers.
 class _PulledFrameBuffers {
-  gpu.DeviceBuffer? instances, objects, clusters, args, bases;
+  gpu.DeviceBuffer? instances, objects, materials, clusters, args, bases;
 
   /// [bytes] (the first [length]) in [buffer], grown when too small.
   static gpu.BufferView put(
@@ -267,17 +267,6 @@ class _Bytes {
     length += 8;
   }
 }
-
-/// 0 to 191 as floats: a pulled vertex's place in its cluster (the pulled
-/// vertex stage's one input, pulled_program.dart).
-final _pulledVertexIds = () {
-  final f = Float32List(192);
-  for (var i = 0; i < 192; i++) {
-    f[i] = i.toDouble();
-  }
-  final b = gpu.gpuContext.createDeviceBufferWithCopy(ByteData.sublistView(f));
-  return gpu.BufferView(b, offsetInBytes: 0, lengthInBytes: b.sizeInBytes);
-}();
 
 /// What of a draw's state its bucket shares: the fields, not the object
 /// (the builder makes a state per draw).
@@ -620,7 +609,6 @@ extension _RunnerPulled on S2FrameRunner {
         '${rest.length} left to their records $why',
       );
     }
-    if (f.materials.length > 65536) return null;
     // Each bucket's cluster range, on a 256-byte boundary (Metal's offset
     // alignment), as many clusters as its instances have; the bases and the
     // indirect draws' arguments with their counts at zero.
@@ -680,10 +668,11 @@ extension _RunnerPulled on S2FrameRunner {
         clusterBytes * 2 + 256,
       );
     }
-    final materialView = _uniform(
-      host,
-      Uint8List.sublistView(f.materials.bytes, 0, f.materials.length),
-      65536,
+    final materialView = _PulledFrameBuffers.put(
+      () => slot.materials,
+      (b) => slot.materials = b,
+      f.materials.bytes,
+      f.materials.length,
     );
     // The cull: the camera's planes (the builder's, s2FrustumPlanes of
     // BufferCamera's view-projection) and the instance count.
@@ -781,19 +770,9 @@ extension _RunnerPulled on S2FrameRunner {
         .createRenderPipeline(
           vs,
           fs,
-          vertexLayout: const gpu.VertexLayout(
-            buffers: [
-              gpu.VertexBuffer(
-                strideInBytes: 4,
-                attributes: [
-                  gpu.VertexAttribute(
-                    name: 'pulledVertexId',
-                    format: gpu.VertexFormat.float32,
-                  ),
-                ],
-              ),
-            ],
-          ),
+          // A pulled vertex has no inputs: its place in its cluster is
+          // gl_VertexIndex (pulled_program.dart).
+          vertexLayout: const gpu.VertexLayout(buffers: []),
         );
     final pool = b.scene.pool(b.pool);
     final fixed = _DrawFixed(d, (
@@ -827,9 +806,7 @@ extension _RunnerPulled on S2FrameRunner {
       for (final block in info.blocks) {
         pass.bindUniform(
           _uniformSlot(shader, block.name),
-          block.name == 'BufferPulledMaterials'
-              ? materials
-              : _uniform(host, res.blocks[block.name], block.rows * 16),
+          _uniform(host, res.blocks[block.name], block.rows * 16),
         );
       }
       for (final name in info.storage.keys) {
@@ -902,7 +879,6 @@ extension _RunnerPulled on S2FrameRunner {
       }
     }
 
-    pass.bindVertexBuffer(_pulledVertexIds, slot: 0);
     stage(vs, d.vertex, d.vertexResources);
     if (d.pixel != null) stage(fs, d.pixel!, d.pixelResources);
     pass.drawIndirect(args);

@@ -64,8 +64,8 @@ void main() {
     );
     expect(g, contains('flat out uint vPulledInstance'));
     expect(g, contains('void main() {\n  pullVertex();'));
-    expect(g, contains('min(cluster * 192u + uint(pulledVertexId)'));
-    expect(g, contains('in float pulledVertexId;'));
+    expect(g, contains('min(cluster * 192u + uint(gl_VertexIndex)'));
+    expect(g, isNot(contains(' in float')));
   });
 
   test("a vertex stage's material comes from the table at its instance", () {
@@ -77,7 +77,7 @@ void main() {
       location: 15,
     )!;
     expect(g, contains('PulledBufferMaterialBase cb4;'));
-    expect(g, contains('uniform BufferPulledMaterials { uvec4 data[4096]; }'));
+    expect(g, contains('readonly buffer RawPulledMaterials { uvec4 data[]; }'));
     expect(
       g,
       contains(
@@ -101,8 +101,8 @@ void main() {
     expect(g, contains('#define PULLED_TEX'));
     expect(g.indexOf('vec4 pulledTex3'), lessThan(g.indexOf('#include')));
     expect(g, contains('i < 2u'));
-    expect(g, contains('uniform BufferPulledMaterials { uvec4 data[4096]; }'));
-    expect(g, isNot(contains('buffer RawPulled')));
+    expect(g, contains('readonly buffer RawPulledMaterials { uvec4 data[]; }'));
+    expect(g, isNot(contains('buffer RawPulledInstances')));
   });
 
   test("a pixel stage's Object reads come from the vertex stage", () {

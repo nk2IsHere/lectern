@@ -28,10 +28,6 @@ import 'package:mcsm_render/mcsm_render.dart';
 /// .dart) and the runner binds them by that name.
 String poolBlock(String stream) => 'RawPool${stream.replaceAll('_', '')}';
 
-/// The material table's uvec4s a frame binds at most (64 KB, the engine's
-/// per-block limit).
-const pulledMaterialRows = 4096;
-
 /// Triangles per cluster: a pulled draw is one instanced draw of
 /// [clusterIndices] vertices per visible cluster.
 const clusterTriangles = 64, clusterIndices = 3 * clusterTriangles;
@@ -169,10 +165,6 @@ String? pulledVertex(
     ..writeln(
       'layout(location = ${location - 1}) flat out uvec4 vPulledMaterial;',
     )
-    // The engine's bundle reader needs a vertex stage with an input (an
-    // empty input list crashes it; for the next engine batch): the vertex's
-    // place in its cluster comes as one, a float stream of 0 to 191.
-    ..writeln('layout(location = 0) in float pulledVertexId;')
     ..writeln('void pullVertex() {')
     ..writeln('  uint instance = pulledClusters.d[gl_InstanceIndex * 2];')
     ..writeln('  uint cluster = pulledClusters.d[gl_InstanceIndex * 2 + 1];')
@@ -198,7 +190,7 @@ String? pulledVertex(
       '  // Past the batch\'s end every vertex is its last index: degenerate.',
     )
     ..writeln(
-      '  uint local = min(cluster * ${clusterIndices}u + uint(pulledVertexId), '
+      '  uint local = min(cluster * ${clusterIndices}u + uint(gl_VertexIndex), '
       'Instance.indexCount - 1u);',
     )
     ..writeln(
@@ -219,9 +211,7 @@ String? pulledVertex(
 /// [glsl], a slice program's pixel stage, in pulled form: the material's
 /// offsets come from the vertex stage (`vPulledMaterial` at [location] − 1),
 /// the material blocks are copied from the frame's material table (a
-/// uniform block of [pulledMaterialRows] uvec4s: pixel stages can't bind
-/// storage buffers on our engine, and its unsigned texel buffers crash
-/// there; for the next engine batch) at those offsets, and
+/// storage block of uvec4s) at those offsets, and
 /// each material texture input is a 2D array sampled at the material's
 /// layer (`TEX(n)` becomes `pulledTexN(0u, uv)`, see [pulledBody]).
 /// [glsl] with its material blocks (BufferMaterialBase, BufferMaterialMain)
@@ -254,10 +244,10 @@ String? pulledVertex(
   return (out, copies.toString());
 }
 
-/// The frame's material table as a stage declares it: a uniform block of
-/// [pulledMaterialRows] uvec4s.
+/// The frame's material table as a stage declares it: a storage block of
+/// uvec4s (`Raw…`, as the runner binds storage blocks by name).
 const _materialTable =
-    'uniform BufferPulledMaterials { uvec4 data[$pulledMaterialRows]; } '
+    'layout(std430) readonly buffer RawPulledMaterials { uvec4 data[]; } '
     'pulledMaterials;\n';
 
 String? pulledPixel(
