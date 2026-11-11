@@ -60,6 +60,10 @@ layout(location = 0) out uvec4 o0;
 void main() { o0 = uvec4(0u, cb0.data[0].x, 0u, 0u); }
 ''';
 
+/// The id of our renderer's batched skinning (every skinned mesh of a
+/// frame in one dispatch, effects/compute/skin_batch.comp).
+const s2SkinBatchShader = 'mcsm/skin_batch.comp';
+
 /// What [writeS2Shaders] wrote.
 class ShaderSliceSummary {
   ShaderSliceSummary(this.programs, this.shaders, this.failed, this.refused);
@@ -380,6 +384,11 @@ ShaderSliceSummary writeS2Shaders({
     'shaders/programs/$s2StencilCopyPixelShader',
     utf8.encode(s2StencilCopyPixelSource),
   );
+  _write(
+    dir,
+    'shaders/programs/$s2SkinBatchShader',
+    utf8.encode(_effectFile('compute/skin_batch.comp')),
+  );
   final glsl = Directory('$dir/shaders/glsl');
   if (glsl.existsSync()) glsl.deleteSync(recursive: true);
   // The frame buffers' layout, which the renderer fills by member name.
@@ -416,6 +425,13 @@ String s2BodyOnce(String dir, String effect, String text) {
   return '${text.substring(0, a)}#include "$rel"\n'
       '${text.substring(b + bodyEnd.length)}';
 }
+
+/// An effects file of mcsm_convert's, as text.
+String _effectFile(String path) => File.fromUri(
+  Isolate.resolvePackageUriSync(
+    Uri.parse('package:mcsm_convert/effects/$path'),
+  )!,
+).readAsStringSync();
 
 void _write(String dir, String rel, List<int> bytes) => File('$dir/$rel')
   ..parent.createSync(recursive: true)

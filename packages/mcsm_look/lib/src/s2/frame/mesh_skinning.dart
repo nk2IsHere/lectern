@@ -6,15 +6,27 @@ import '../shader_index.dart';
 import 'frame_builder.dart';
 import 'mesh_draws.dart';
 
+part 'mesh_skin_batch.dart';
+
 /// One skinned mesh the frame's passes draw: the draw that first asked for
-/// it, its output buffer and that buffer's vertex stride.
-typedef _Skinned = ({S2MeshDraw draw, String buffer, int stride, int normals});
+/// it, its output buffer, the mesh's place in it (bytes; 0 but in the
+/// batch's shared buffer) and its vertex stride.
+typedef _Skinned = ({
+  S2MeshDraw draw,
+  String buffer,
+  int base,
+  int stride,
+  int normals,
+});
 
 /// The frame's skinned meshes by agent then mesh, in the order the passes
 /// first asked for them, and that order.
 final class _SkinnedMeshes {
   final byAgent = <String, Map<String, _Skinned>>{};
   final order = <_Skinned>[];
+
+  /// Whether the frame skins in one dispatch (mesh_skin_batch.dart).
+  bool? batched;
 }
 
 final _skinAt = Expando<int>('s2 skinning pass index');
@@ -55,7 +67,7 @@ Map<int, (S2BufferRef, int, String)> s2SkinnedStreams(
     for (final a in vertex.attributes)
       if (offset(a) case final o?)
         a.register: (
-          S2BufferRef(s.buffer, offset: o),
+          S2BufferRef(s.buffer, offset: s.base + o),
           s.stride,
           o == 0 ? 'R32G32B32_FLOAT' : 'R8G8B8A8_SNORM',
         ),
@@ -92,8 +104,16 @@ _Skinned _register(S2Frame f, S2MeshDraw d) {
       if (a.buffer == 0 && a.offset >= 24 && a.offset <= 32) normals++;
     }
     final stride = 12 + 4 * normals;
-    final buffer = f.context.buffer(bufferName, d.mesh.vertexCount * stride);
-    final s = (draw: d, buffer: buffer, stride: stride, normals: normals);
+    final batched = all.batched ??= _batched(f);
+    final s = (
+      draw: d,
+      buffer: batched
+          ? s2SkinBatchOut
+          : f.context.buffer(bufferName, d.mesh.vertexCount * stride),
+      base: batched ? _batchOut(f, d, stride) : 0,
+      stride: stride,
+      normals: normals,
+    );
     all.order.add(s);
     return s;
   }();
@@ -110,6 +130,11 @@ void s2FinishSkinning(S2Frame f) {
   final at = _skinAt[f];
   final all = (f.skinnedMeshes as _SkinnedMeshes?)?.order;
   if (at == null || all == null || all.isEmpty) return;
+  if ((f.skinnedMeshes as _SkinnedMeshes).batched ?? false) {
+    final batch = _finishBatched(f, all, s2SkinBatchShader);
+    if (batch != null) f.context.passes.insert(at, batch);
+    return;
+  }
   final program = f.context.programOrNull('CS_ApplySkinning');
   if (program == null) return;
   final shader = f.index.shaders[program.passes[0].compute!];
