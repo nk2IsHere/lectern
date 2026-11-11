@@ -85,4 +85,41 @@ class RowLayout {
     b.write('};\n');
     return b.toString();
   }
+
+  /// A GLSL function `<name> load<name>(uint row)` that reads row [row]
+  /// from [words], a storage buffer's `uint` array (`<instance>.d`): shaders
+  /// bind rows as raw words, so no struct layout rule of the compiler can
+  /// move a member.
+  String glslLoader(String words) {
+    final b = StringBuffer('$name load$name(uint row) {\n')
+      ..writeln('  uint b = row * ${stride ~/ 4}u;')
+      ..writeln('  $name r;');
+    String w(int i) => '$words[b + ${i}u]';
+    String floats(int at, int n) => n == 1
+        ? 'uintBitsToFloat(${w(at)})'
+        : 'uintBitsToFloat(uvec$n(${[for (var i = 0; i < n; i++) w(at + i)].join(', ')}))';
+    for (final f in fields) {
+      final at = this[f.name] ~/ 4;
+      final v = switch (f.type) {
+        FieldType.float => floats(at, 1),
+        FieldType.uint => w(at),
+        FieldType.sint => 'int(${w(at)})',
+        FieldType.vec2 => floats(at, 2),
+        FieldType.vec3 => floats(at, 3),
+        FieldType.vec4 => floats(at, 4),
+        FieldType.uvec4 =>
+          'uvec4(${[for (var i = 0; i < 4; i++) w(at + i)].join(', ')})',
+        FieldType.rows3x4 => null,
+      };
+      if (v != null) {
+        b.writeln('  r.${f.name} = $v;');
+      } else {
+        for (var r = 0; r < 3; r++) {
+          b.writeln('  r.${f.name}[$r] = ${floats(at + 4 * r, 4)};');
+        }
+      }
+    }
+    b.write('  return r;\n}\n');
+    return b.toString();
+  }
 }

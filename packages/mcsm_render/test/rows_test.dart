@@ -34,6 +34,29 @@ void main() {
       );
     });
 
+    test('the loader reads each member from its words', () {
+      final l = RowLayout('T', const [
+        RowField('a', FieldType.float),
+        RowField('n', FieldType.sint),
+        RowField('m', FieldType.rows3x4),
+      ]);
+      expect(
+        l.glslLoader('rows.d'),
+        'T loadT(uint row) {\n'
+        '  uint b = row * 16u;\n'
+        '  T r;\n'
+        '  r.a = uintBitsToFloat(rows.d[b + 0u]);\n'
+        '  r.n = int(rows.d[b + 1u]);\n'
+        '  r.m[0] = uintBitsToFloat(uvec4(rows.d[b + 4u], rows.d[b + 5u], '
+        'rows.d[b + 6u], rows.d[b + 7u]));\n'
+        '  r.m[1] = uintBitsToFloat(uvec4(rows.d[b + 8u], rows.d[b + 9u], '
+        'rows.d[b + 10u], rows.d[b + 11u]));\n'
+        '  r.m[2] = uintBitsToFloat(uvec4(rows.d[b + 12u], rows.d[b + 13u], '
+        'rows.d[b + 14u], rows.d[b + 15u]));\n'
+        '  return r;\n}\n',
+      );
+    });
+
     test('the scene rows keep whole slots', () {
       for (final l in [objectRow, instanceRow]) {
         expect(l.stride % 16, 0, reason: l.name);
