@@ -9,7 +9,7 @@ Proven-faithful behaviour and deliberate changes are [quirks](../quirks/README.m
 One file per entry: `KD-<area>-<slug>.md`, with frontmatter (`id`, `title`, `where`, `size`, `added`, `evidence`) and three short sections: **Difference**, **Evidence**, **Status**; at most 30 lines.
 Ids never change and are never reused.
 
-16 entries.
+18 entries.
 
 ## ep104
 
@@ -56,3 +56,10 @@ Ids never change and are never reused.
 | Id | Where | Difference | Size |
 |---|---|---|---|
 | [KD-ep201-fast-shader-form](KD-ep201-fast-shader-form.md) | S2, every scene (measured in Ep201 adv_orderHallTreasureRoom201, set A1 and the first choice) | S2's shaders run in the fast form, a level off the exact translation on a few pixels | under 0.25 % of a frame's pixels, almost all by 1–2 levels |
+| [KD-ep201-legend-button-frame](KD-ep201-legend-button-frame.md) | S2 pause menu, Settings and its sub-screens (Ep201) | The settings screens' "Previous Menu" legend button draws without its frame | one small mesh missing, the label and icon drawn |
+
+## input
+
+| Id | Where | Difference | Size |
+|---|---|---|---|
+| [KD-input-mouse-look-stale-pointer](KD-input-mouse-look-stale-pointer.md) | S2's mouse reticle (every free walk and reticle choice), on macOS | Mouse-look counts a stretch of pointer travel twice when an event from before the pointer's re-centring arrives after the game's | up to one frame's pointer travel added again, on most moving frames |
