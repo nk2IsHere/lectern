@@ -67,6 +67,19 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 - On Vulkan, the validation layer must stay clean (gpu_smoke, treehouse real time, Ep101 routes).
 - Windows and Linux builds and the cross-arch checksums are not checked by CI while it is paused; check changes on those paths on the workstation or the Windows VM by hand.
 
+## The mcsm10 batch (in progress)
+
+The owner's go (2026-11-11, [decisions](../memory/decisions.md) "Engine releases come in batches"): every engine change our own renderer needs, built for all six targets and released at once. Work happens on the engine checkout's `mcsm-engine` branch (`$MCSM_DATA/engine/flutter`), exported as patches 0023 on; each item's state is kept here until the release, then this section becomes the patch list and the open items below lose what it fixed.
+
+1. A vertex stage without inputs loads (the bundle reader takes a null input list as empty).
+2. Storage buffers bound to a pixel stage on Metal.
+3. Unsigned (`R32G32B32A32_UINT`) texel buffers bound to a pixel stage on Metal.
+4. More bindings per draw: Vulkan's `kMaxBindings` (32, `pipeline_vk.h`) and Metal's flat binding caches (32 slots, patch 0010) raised to what a pulled pass binds (a scene's material arrays, lightmap pages and frame textures: ~50).
+5. The binding resend: a pass keeps what it last sent to each storage and uniform slot and sends only changes (`McsmSendStorageBuffers`, the uniforms' `BindResource`).
+6. Indirect draws as leaf calls (answered without waiting for a pipeline, as `DrawCached`).
+7. sRGB texture views (Metal `newTextureViewWithPixelFormat:`, Vulkan mutable-format images), so S2's sRGB twins and their copies go.
+8. The FramebufferBlend pipelines built before a colour format is known (15 validation errors at every start).
+
 ## Open items
 
 - Vulkan's per-command-buffer and per-pass CPU cost is higher than GLES on the UHD 620.
