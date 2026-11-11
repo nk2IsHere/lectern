@@ -228,8 +228,15 @@ extension GameSessionFrame on GameSession {
     flush();
     _step('render');
     runtime.finishWorld();
-    s2Visibility?.update();
-    onRender?.call();
+    // A held frame skips S2's whole render step: the view test, the
+    // skeletons' mixing, the draws and the Enlighten update
+    // (formats/s2/frame.md "Held frames").
+    if (render.held && runtime.engine.minecraft2) {
+      s2Visibility?.skip();
+    } else {
+      s2Visibility?.update();
+      onRender?.call();
+    }
     // The layout of drawn texts resolves pending dialog text (the per-frame
     // caller is [INF]): shown agents of shown UI scenes.
     for (final t in [...texts.values]) {

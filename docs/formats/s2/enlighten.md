@@ -229,6 +229,7 @@ The header is 0xd0 bytes, with block records at +0x80, +0x90, +0xa0, +0xb0 and +
 
 - The main thread's frame (0x1401271f0) → 0x140127710 → 0x1401278a0 → 0x140130ea0 → the scene's render build 0x1403d4800 calls the Enlighten update 0x1401e3280 near its end, at 0x1403d65d5. [EXE2 0x1401271f0, 0x1403d65d5]
 - The build calls the update only for a scene with Enlighten data (scene +0xd0) and only while render feature 11 is both supported by the quality level's feature mask and not disabled (`[features + 0x10] & 0x800`, the bit `RenderEnlighten(false)` sets); otherwise no lights are gathered and no jobs run, so the solve's state stays as it was. [EXE2 0x1403d6597, 0x140173930]
+- A frame RenderDelay holds runs no render step, so no update and no draws ([frame](frame.md) "Held frames").
 - Breakpoints in the update hit only on the main thread. [ORACLE2 adv_beaconTownOutskirts]
 - The input lighting, solve and probe jobs run on the engine's job threads, with vtables 0x140c5c508, 0x140c5c528 and 0x140c5c548. [EXE2 0x140c5c508, 0x140c5c528, 0x140c5c548]
 - Their breakpoints hit on threads other than the main one. [ORACLE2 adv_beaconTownOutskirts]

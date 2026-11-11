@@ -181,7 +181,14 @@ In order, at cs_Enter_1 = 1.0 s (frame 695) and at the first choice (frame 3969)
   - The view test there is the shown camera's frustum against each visible, unhidden agent's render-object box (the union of its meshes' stored boxes) through its world after its root joint's skinning matrix, as the frame's camera views test it ("Which batches draw"); the object's own sphere is left out. [INF]
   - "Drew last frame" stands as "was in view last frame": draws into shadow maps alone, and the fade/LOD reset, are left out. [INF]
   - A slice without mesh bounds counts every shown agent as drawn.
-- On S2c's branch 1 the session then plays 213 footsteps against the exe's 212. 200 fall on the exe's frames: 196 of 205 for agents on screen and 4 of 8 off screen. The 13 others land 1 to 6 frames before the exe's, as an agent comes into view (research/2026-11-03/s2c4/footsteps.py on the work slice). [LOCAL debug_run.dart --choose=1,1,1,1]
+- On S2c's branch 1 the session then plays 210 footsteps against the exe's 212. 207 fall on the exe's frames: 201 of 204 for agents on screen and all 6 off screen; the 3 others (Axel at 45.0 s, Jesse at 146.2 s, Olivia at 149.1 s) are on screen, and 5 of the exe's have no match (research/2026-11-03/s2c4/footsteps.py on the live treasure-room slice; `$MCSM_DATA/evidence/sched201/footsteps/`, before skipping held frames 200 of 214). [LOCAL debug_run.dart --choose=1,1,1,1]
+
+## Held frames [EXE2 0x1404e0df0, 0x1401278a0, 0x1401278e4–0x1401278f6, 0x140127948]
+
+- `RenderDelay(n)` (0x1404e0df0) raises the render-skip counter `[0x1410b4560]` to at least n, as S1's does ([engine-api/saves](../telltale/engine-api/saves.md) "The render-skip counter").
+- The main frame's render path (0x1401278a0) takes one count while the counter is above 0 and then returns without calling the render step 0x140130ea0, so a held frame builds no render-object lists, mixes no skeleton, runs no view test, draws nothing (no Enlighten material changes queue) and runs no Enlighten update (the scene render build 0x1403d4800 is inside that step, "Skeletons mix only for drawn agents" and [enlighten](enlighten.md) "Where it runs").
+- At Cave Wonders' debug start the exe's first material changes come at its first Enlighten update and name only meshes of the opening shot; the port's session held frames 2–8 there, and running its view test and the queue on them added 161, 60 and 608 clusters of other meshes to the three systems' albedo; skipping them, its buffers match the exe's dump in systems 1 and 2 byte for byte and in 200 of system 0's 218 changed clusters. [ORACLE2 Cave Wonders debug start: sched201 enl/oracle_mat, s2h4 sweep-oracle adv_caveWonders]
+- The port's session skips its S2 render step on a frame RenderDelay holds: no view test (no skeleton counts as mixed), no Enlighten update and no queue; what drew in the last drawn frame stays marked for the next step's first pass.
 
 ## What S1's frame shares [LOCAL docs/formats/telltale/visual]
 

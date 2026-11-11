@@ -91,6 +91,15 @@ class S2Visibility {
     ready = true;
   }
 
+  /// A frame RenderDelay holds: Minecraft2.exe's frame skips the whole
+  /// render step (formats/s2/frame.md "Held frames"), so no skeleton mixes
+  /// and nothing draws; what drew in the last drawn frame stays marked for
+  /// the next step's first pass.
+  void skip() {
+    mixed = {};
+    ready = true;
+  }
+
   bool _agentInView(S2SceneAgent a, List<double> planes) {
     // `Render Cull` off: never culled, so drawn every frame it shows.
     if (a.keys('Render Cull') == false) return true;
