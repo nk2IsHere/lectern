@@ -1,5 +1,13 @@
 part of 's2_frame_runner.dart';
 
+/// A draw's target textures, its vertex stage's then its pixel stage's in
+/// binding order (a plan's draws are not changed once made).
+List<S2TargetTexture> _targetTexturesOf(S2DrawPlan d) => [
+  for (final res in [d.vertexResources, d.pixelResources])
+    for (final t in res.textures.values)
+      if (t is S2TargetTexture) t,
+];
+
 /// Which depth attachments a frame need not write back. On Metal's tiles a
 /// stored attachment is written out to memory at the end of each pass; the
 /// scene depth and the back buffer's depth are full-window D32S8 targets

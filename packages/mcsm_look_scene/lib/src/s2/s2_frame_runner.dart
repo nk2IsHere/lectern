@@ -72,16 +72,10 @@ class S2FrameRunner {
   final _registersKey = Expando<String>('S2 inline registers');
   final _constants = <String, gpu.Texture>{};
   final _views = <String, gpu.Texture>{};
-  final _srgbTwins = <String, gpu.Texture>{};
 
-  /// Targets whose sRGB twin holds newer bytes than the target, and whose
-  /// target holds newer bytes than the twin (s2_runner_srgb.dart).
-  final _baseStale = <String>{}, _twinStale = <String>{};
-
-  /// The pass number at which a pass's sRGB check last looked at each
-  /// target through an sRGB view and as stored.
-  final _srgbSeenTwin = <String, int>{}, _srgbSeenBase = <String, int>{};
-  int _srgbPass = 0;
+  /// Each sRGB-viewed target's view, with the texture it was made of
+  /// (s2_runner_srgb.dart).
+  final _srgbViews = <String, (gpu.Texture, gpu.Texture)>{};
   final _slots = Expando<Map<String, Object>>('S2 shader slots');
   final _fileTextures = Expando<gpu.Texture>('S2 file textures');
   final _packed = Expando<Map<Object, (gpu.VertexLayout, Uint8List)>>(
@@ -133,7 +127,6 @@ class S2FrameRunner {
   }
 
   S2BlockStore? _store;
-  gpu.DeviceBuffer? _srgbStaging;
   S2UniformRing? _host;
 
   /// Every shader id [plan] uses that a draw recorded before (its shards
@@ -359,7 +352,6 @@ class S2FrameRunner {
           final at = record.elapsedMicroseconds;
           if (trace) warn?.call('s2 dispatch ${c.name} ${c.shader}');
           final copies = _copies;
-          _srgbCompute(cb, c);
           _stencilCompute(cb, c, host);
           if (_copies != copies) compute = null;
           compute = _dispatch(cb, c, host, compute);
@@ -377,18 +369,10 @@ class S2FrameRunner {
     final t = present == null ? null : targets[present];
     if (t != null) {
       copy = _presentCopy(t);
-      // FinalResolve draws through an sRGB view: its bytes go from the
-      // twin into the presentation copy, not back into the target first
-      // (a read of the target, readTarget or a later pass, still brings
-      // it up to date).
-      if (_baseStale.contains(present)) {
-        _copyBytes(cb, _twin(present!), copy);
-      } else {
-        cb.copyTextureToTexture(
-          gpu.TextureRegion(t),
-          gpu.TextureDestinationRegion(copy),
-        );
-      }
+      cb.copyTextureToTexture(
+        gpu.TextureRegion(t),
+        gpu.TextureDestinationRegion(copy),
+      );
     }
     if (_passLog case final log?) {
       if (t != null) log.add('blit present');
@@ -545,7 +529,6 @@ class S2FrameRunner {
     S2UniformRing host, {
     bool store = true,
   }) {
-    _srgbBefore(cb, r);
     _passLog?.add('render ${r.name} ${r.draws.length}');
     final colors = [
       for (final c in r.colors)
@@ -580,10 +563,7 @@ class S2FrameRunner {
         : null;
     // Nothing to bind (no colour, no depth to clear or test): the engine
     // can't begin such a pass, and it would draw nothing.
-    if (colors.isEmpty && d == null) {
-      _srgbAfter(cb, r);
-      return;
-    }
+    if (colors.isEmpty && d == null) return;
     // A pulled pass's rows and culling go before the pass begins.
     final prepared = pulled != null && _pulledPasses.contains(r.name)
         ? _pulledPrepare(cb, r.name, r.draws, host)
@@ -644,7 +624,6 @@ class S2FrameRunner {
         }
       }
     }
-    _srgbAfter(cb, r);
   }
 
   /// The pixel stage of depth-only draw [d]: the depth-clamp one when its
@@ -891,25 +870,20 @@ class S2FrameRunner {
   final _inlineSlots = <String, Map<String, _InlineSlot>>{};
   int _runs = 0;
 
-  /// Copies recorded so far (s2_runner_srgb.dart): a dispatch after one
+  /// Copies recorded so far (s2_runner_stencil.dart): a dispatch after one
   /// opens a compute pass of its own.
   int _copies = 0;
 }
 
-/// What a runner keeps with a draw: its setup once recorded, the
-/// sRGB-capable target textures it reads (s2_runner_srgb.dart).
+/// What a runner keeps with a draw: its setup once recorded and the
+/// targets it reads.
 final class _DrawCache {
   _DrawCache(this.runner);
   final S2FrameRunner runner;
   _DrawSetup? setup;
-  List<S2TargetTexture>? targets;
 
   /// The targets it samples, by name (s2_runner_stores.dart).
   List<String>? reads;
-
-  /// The runner's _texGen when [targets] was found (its sRGB-capable
-  /// target textures).
-  int targetsGen = -1;
 
   /// Its state and geometry as the engine binds them (s2_runner_record.dart).
   _DrawFixed? fixed;
