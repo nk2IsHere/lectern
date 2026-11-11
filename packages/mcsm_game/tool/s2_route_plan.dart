@@ -16,7 +16,7 @@
 /// ```
 /// dart run tool/s2_route_plan.dart <route.jsonl> --slice=<dir>
 ///     --at=<t>[,<t>...] [--draws=<text>] [--passes=<text>] [--lua=<chunk>]
-///     [--out=<dir>] [--build-from=<t> [--codec]]
+///     [--out=<dir>] [--build-from=<t> [--codec] [--slow=<ms>]]
 /// ```
 library;
 
@@ -113,6 +113,9 @@ void main(List<String> args) {
       : File(clockFile).openSync(mode: FileMode.append);
   // --warm=<s>: frames built untimed before --build-from (default 10 s).
   final warm = double.tryParse(_opt(args, 'warm') ?? '') ?? 10;
+  // --slow=<ms>: each built frame that took longer, with its game time (a
+  // first-use read that holds the build).
+  final slowMs = double.tryParse(_opt(args, 'slow') ?? '');
   final writer = S2PlanWriter(), reader = S2PlanReader();
   final buildSw = Stopwatch(), encodeSw = Stopwatch(), decodeSw = Stopwatch();
   var builds = 0, draws = 0, kept = 0;
@@ -134,9 +137,17 @@ void main(List<String> args) {
           plan = reader.read(writer.write(plan, builder.potentialDraws)).$1;
         }
       } else if (g.clock >= (from ?? at - 1)) {
+        final at = buildSw.elapsedMicroseconds;
         buildSw.start();
         plan = builder.build(source..scene = shownName());
         buildSw.stop();
+        final ms = (buildSw.elapsedMicroseconds - at) / 1000;
+        if (slowMs != null && ms > slowMs) {
+          stdout.writeln(
+            'slow t=${g.clock.toStringAsFixed(4)} build '
+            '${ms.toStringAsFixed(1)} ms',
+          );
+        }
         builds++;
         // Draws the builder kept from its last frame (the same objects).
         final now = HashSet<S2DrawPlan>.identity();
