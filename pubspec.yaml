@@ -21,6 +21,7 @@ workspace:
   - packages/mcsm_pad
   - packages/mcsm_enlighten
   - packages/mcsm_snap
+  - packages/mcsm_render
   - apps/mcsm_shadow
   - tools/mcsm
   - tools/profiler

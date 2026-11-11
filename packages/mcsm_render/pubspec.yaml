@@ -1,0 +1,9 @@
+name: mcsm_render
+description: Our own renderer's pure-Dart side for both seasons — the GPU scene's packed rows (objects, instances, materials, light sets, skinning), the change feed that rewrites only what changed, the cook's data model and the frame graph's description.
+publish_to: none
+environment:
+  sdk: ^3.10.0
+resolution: workspace
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.33.0
