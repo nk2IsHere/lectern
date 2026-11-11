@@ -120,6 +120,14 @@ R0a showed the pulled form draws the G-buffer pass exactly and records it no slo
 2. **R0c: rows from the builder, kept.** For the pulled passes the builder emits each potential draw's rows (no camera cull, no sort, no per-draw plan object) only when the draw's inputs change; the plan carries the changed rows, the UI side keeps the rest. The builder's walk shrinks to the agents whose world, pose, visibility or keys changed (the change feed, step 2 above).
 3. **R0d: the cascades** (SceneShadowMap, instanced across the four cascades as the exe draws them) in the same form, the skinned meshes through one skinning dispatch into a shared output, then the timed comparison on the owner's route (step 8).
 
+## The Mesh effect, one program per lighting key (R1)
+
+Ep201's slice has 9,398 Mesh programs: 222 lighting feature keys (the exe's static and dynamic bits) times ~150 materials. A material's own code is small and separate in every body (`shaders/programs/Mesh/bodies/`): its pre-shader values (`materialValues`), its `SURFACE_*` flags (9 distinct sets in Ep201: REFLECTS, SPECULAR, NORMAL, ANIMATED, SHEEN, DIELECTRIC, UNLIT, UNTINTED …) and its `surface()`; the framework around them is the same text in every body.
+
+- **One program per lighting key.** The cook writes, per key, one program holding the framework once and every material's `materialValues_<n>` and `surface_<n>`, chosen per instance by a surface index in the material table; the main pass then splits by lighting key and render state only.
+- **Surface flags at run time.** `effects/mesh.glsl` and `mesh_vertex.glsl` test the flags through `SURF(X)`: in a program cooked for one material `SURF(X)` is a constant (`#define SURF_X 1/0`, the compiler drops the dead path, the arithmetic and bits are today's); in the merged form it reads the instance's material flag bits. Declarations under a flag become unconditional.
+- **Checks.** Old | merged captures on the playtest frames within tolerance (byte-identical where the compiler keeps the arithmetic); the cook time and bundle size against today's 26 min and ~590 MB; the main pass's buckets and record time against the plan's records.
+
 ## Open questions (answered in R0 by measurement)
 
 - Whether the alpha-blended set stays small enough for CPU sorting in every Ep201 scene.
