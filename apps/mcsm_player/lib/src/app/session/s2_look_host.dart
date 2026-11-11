@@ -62,6 +62,21 @@ class S2LookHost {
   int _built = -1;
   int skipped = 0;
 
+  /// Pictures painted for the first time so far (the run trace's `s2`).
+  int shown = 0;
+
+  /// What the next picture waits for now, for the run trace: room on the
+  /// GPU (two runs on it), a recording (a plan arrived), the plan (asked of
+  /// the builder), or null when no frame is on its way. A trace whose
+  /// pictures stop while its ticks go on names the stage that held them.
+  String? get waitingOn => _awaitingRoom || _onGpu.length >= 2
+      ? 'gpu'
+      : _waiting != null
+      ? 'record'
+      : _inFlight > _onGpu.length
+      ? 'plan'
+      : null;
+
   /// The game steps of frames skipped since the last built one, and the
   /// replica frame last skipped: the next build steps them too, since its
   /// motion vectors and scene clock span every step since the last build
@@ -627,6 +642,7 @@ class S2LookHost {
     if (t == null) return null;
     final fresh = !identical(t, _shown);
     if (fresh) {
+      shown++;
       _image?.dispose();
       _image = t.asImage();
       _shown = t;

@@ -5,9 +5,10 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// A real-time run's record for diagnosis: one JSON line per tick (times,
-/// focus, keys, cursor and warps, the player agent, the camera) in
-/// `trace.jsonl`, and the event log in `events.jsonl` (rewritten every
-/// 10 s), under `<root>/<yyyymmdd-hhmmss>/`. Off when [root] is missing.
+/// focus, keys, cursor and warps, the player agent, the camera, S2's
+/// pictures) in `trace.jsonl`, and the event log in `events.jsonl`
+/// (rewritten every 10 s), under `<root>/<yyyymmdd-hhmmss>/`. Off when
+/// [root] is missing.
 class RunTrace {
   RunTrace._(this.dir, this._sink);
 
@@ -44,6 +45,7 @@ class RunTrace {
     required double? audible,
     required bool windowFocused,
     required (double, double) window,
+    Map<String, Object?>? s2,
   }) {
     if (_closed) return;
     _sink.writeln(
@@ -64,6 +66,7 @@ class RunTrace {
         'jesse': game['jesse'],
         'camera': game['camera'],
         'cameraPos': game['cameraPos'],
+        's2': ?s2,
         if (_pending.isNotEmpty) 'events': [..._pending],
       }),
     );

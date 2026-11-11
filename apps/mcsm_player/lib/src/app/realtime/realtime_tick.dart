@@ -175,6 +175,16 @@ extension _PlayerTick on _PlayerAppState {
           audible: audible,
           windowFocused: _windowFocused,
           window: (_size.width, _size.height),
+          // S2's pictures so far, the frames skipped for want of room, and
+          // what the next picture waits for.
+          s2: switch (s.s2) {
+            final h? => {
+              'shown': h.shown,
+              'skipped': h.skipped,
+              'waiting': h.waitingOn,
+            },
+            null => null,
+          },
         );
       }
       t.maybeWriteEvents(s.runtime.time, s.runtime.log.lines);
