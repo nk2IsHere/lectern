@@ -5,8 +5,9 @@ import 'package:mcsm_look/mcsm_look.dart';
 import 'package:test/test.dart';
 
 /// A glb as withMeshStreamsS2 writes one: index buffer 0 at 0 (6 indices),
-/// index buffer 1 at 12 (3), a vertex buffer at 20 (stride 16, 2 vertices).
-Uint8List glb() {
+/// index buffer 1 at 12 (3), a vertex buffer at 20 (stride 16, 2 vertices);
+/// [box]: its stored bounding box; [flags]: T3MeshData's flags.
+Uint8List glb({List<num>? box, int? flags}) {
   final json = {
     'asset': {'version': '2.0'},
     'buffers': [
@@ -79,6 +80,8 @@ Uint8List glb() {
           'uvTransforms': {
             '0': [1, 1, 0, 0],
           },
+          'boundingBox': ?box,
+          'flags': ?flags,
         },
       },
     ],
@@ -135,5 +138,10 @@ void main() {
     expect(bytes.length, 32);
     expect(s.indexBuffer(1), [12, 13, 14, 15, 16, 17]);
     expect(s.indexBuffer(0).length, 12);
+  });
+
+  test("flags are T3MeshData's, bit 0 a deformable mesh", () {
+    expect(s.flags, 0);
+    expect(S2MeshStreams.parse(glb(flags: 0x21)).flags & 1, 1);
   });
 }

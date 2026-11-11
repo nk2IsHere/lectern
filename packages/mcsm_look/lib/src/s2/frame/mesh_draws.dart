@@ -100,6 +100,10 @@ class S2MeshDraw {
   late final Float32List viewWorld;
   late final S2Sphere viewSphere;
 
+  /// The box a camera's view test takes for the agent: the union of its
+  /// meshes' boxes (S2SliceAssets.unionBox), else [meshBox].
+  late final List<double> viewBox;
+
   S2MeshBatch get batch => mesh.batches[batchIndex];
   S2MaterialSlot get slot => material.slots[0]!;
 
@@ -190,11 +194,16 @@ class _AgentKeys {
       group = s2LightGroup(s2Enum(_a.keys, 'Render EnvLight Group', 0)),
       castsEnvShadow = _a.keys('Render EnvLight Shadow Cast Enable') != false,
       depthTest = _a.keys('Render Depth Test') != false,
+      cull = _a.keys('Render Cull') != false,
       mirrored = _mirrored(_a.keys);
   final S2SceneAgent _a;
   final Object? rig;
   final Map<String, S2LightmapEntry> lightmaps;
   final bool constantAlpha, forceAlpha, castsEnvShadow, depthTest, mirrored;
+
+  /// `Render Cull`: off, a camera's view keeps every batch (the title
+  /// shot's logo turns it off with its 1.8 scale).
+  final bool cull;
 
   /// The render object's materials are forced to alpha: its constant alpha
   /// is set and below 1 (times a second factor the port takes as 1).
@@ -373,6 +382,7 @@ List<S2MeshDraw> s2MeshDrawsOf(
     final rig = rigs(keys.rig);
     final byStem = keys._batches[shadow ? 1 : 0];
     final viewWorld = s2ViewWorld(a);
+    final union = assets.unionBox(a.meshes);
     for (final stem in a.meshes) {
       if (keys.hidden(stem) && !every) continue;
       final mb = byStem.containsKey(stem)
@@ -408,6 +418,7 @@ List<S2MeshDraw> s2MeshDrawsOf(
             ..cinRig = rig
             .._agent = keys
             ..viewWorld = viewWorld
+            ..viewBox = union ?? mb.box
             ..viewSphere = identical(viewWorld, a.world)
                 ? sphere
                 : s2WorldSphere(mb.spheres[b.index], viewWorld),

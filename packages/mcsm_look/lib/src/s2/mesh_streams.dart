@@ -218,6 +218,10 @@ class S2MeshStreams {
   late final List<String> bones = (header['bones'] as List).cast<String>();
   bool get skinned => bones.isNotEmpty;
 
+  /// T3MeshData's flags; bit 0 marks a deformable (skinned) mesh, every
+  /// mesh with bones in Ep201 and none without.
+  int get flags => (header['flags'] as int?) ?? 0;
+
   /// Texture coordinate set → (scale x, scale y, offset x, offset y).
   late final Map<int, List<double>> uvTransforms = {
     for (final MapEntry(key: k, value: v)

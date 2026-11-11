@@ -1,7 +1,10 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:test/test.dart';
+
+import 'mesh_streams_test.dart' show glb;
 
 /// An agent at [world] (Matrix4 storage) whose `root` joint's skinning
 /// rows are [root] (null: no skeleton).
@@ -40,6 +43,30 @@ void main() {
     expect(s.y, closeTo(2.04 + 1.82 - 0.69, 1e-5));
     expect(s.z, closeTo(12.95, 1e-5));
     expect(s.r, closeTo(0.2, 1e-6));
+  });
+
+  test("a camera's view tests the union of an agent's mesh boxes", () {
+    // BeaconPerson10's render object's box is the union of its eleven
+    // meshes' boxes. [ORACLE2 ep201 recap, cs_Enter_16 48.9 s]
+    final dir = Directory.systemTemp.createTempSync('mesh_view_test');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    Directory('${dir.path}/meshes').createSync();
+    File(
+      '${dir.path}/meshes/head.glb',
+    ).writeAsBytesSync(glb(box: [-0.25, 1.51, -0.25, 0.25, 2.02, 0.25]));
+    File(
+      '${dir.path}/meshes/arm.glb',
+    ).writeAsBytesSync(glb(box: [0.26, 1.25, -0.12, 1.01, 1.5, 0.13]));
+    final assets = S2SliceAssets(dir.path);
+    expect(assets.unionBox(['head', 'arm']), [
+      -0.25,
+      1.25,
+      -0.25,
+      1.01,
+      2.02,
+      0.25,
+    ]);
+    expect(assets.unionBox(['head', 'missing']), isNull);
   });
 
   test('an agent without a skeleton is culled at its world', () {

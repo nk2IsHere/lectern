@@ -1,0 +1,29 @@
+# The recap's crowd at the frame's right edge (cs_Enter_16 48.6-49.7 s) as
+# the exe draws it: a new game as recap-fov-probe.txt starts it, every frame
+# from the recap's script + F frames, COUNT frames; the event log places
+# them on cs_Enter_16's time.
+#   OUT=<local dir> VMD=<new VM dir> SLOT=<new slot> F=<frames> COUNT=<n> harness.dart --season=2 run recap-edge.txt
+restart
+dt 0.033333335
+wait "H.imap_active('BootTitle') and not ControllerIsPlaying(H.upvalue('BootTitle_OnButtonStart', 'mTitleController'))" 600
+thread 'BootTitle_OnButtonStart()'
+wait "SubProject_GetCurrent() == 'Menu' and rawget(_G, 'Menu_Main_Episodes') ~= nil" 600
+waitframes 90 300
+lua 'GetPreferences()["Saved Game Bundle"] = "${SLOT}.bundle" GetPreferences()["Enable Subtitles"] = true return true'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+thread 'Menu_Main_Episodes()'
+waitframes 120 300
+thread 'CreateEventLogEvent("Save File Creator Button Executed", "label_startNow", true) Menu_CharacterSelect(false, false, false)'
+waitframes 60 200
+thread 'Menu_CharacterSelect_Complete(7)'
+waitframes 150 300
+thread 'Menu_Episodes_LogCommand("Start 1") Menu_Episodes_Start(1, true)'
+wait "rawget(_G, 'ScriptManagerGetCurrentScriptName') and ScriptManagerGetCurrentScriptName() == 'PreviouslyOnMC201.lua'" 900
+waitframes ${F} 3000
+capture C:/mcsm/oracle/harness/${VMD}/f 1 ${COUNT}
+waitframes ${COUNT} 600
+capture-stop
+capture-flush
+pause
+events.log
+fetch C:/mcsm/oracle/harness/${VMD} ${OUT}/vm

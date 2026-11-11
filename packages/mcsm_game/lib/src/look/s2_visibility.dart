@@ -59,9 +59,12 @@ class S2Visibility {
   bool drawnLast(String agent) =>
       !ready || inView.contains(agent.toLowerCase());
 
-  /// The render step's view test: every shown agent with a mesh whose box
-  /// and sphere reach into the camera's frustum. An agent with a mesh the
-  /// slice has no bounds for counts as in view.
+  /// The render step's view test: every shown agent whose render object's
+  /// box, the union of its meshes' stored boxes, reaches into the camera's
+  /// frustum through its world after its root joint's skinning matrix, as
+  /// the frame's camera views test it (mesh_draw_views.dart
+  /// s2MeshDrawInCameraView). An agent with a mesh the slice has no bounds
+  /// for counts as in view.
   void update() {
     final cam = _source.camera;
     final now = <String>{};
@@ -81,30 +84,32 @@ class S2Visibility {
   }
 
   bool _agentInView(S2SceneAgent a, List<double> planes) {
-    for (final stem in a.meshes) {
-      if (a.keys('Mesh $stem - Visible') == false) continue;
-      final b = _bounds.putIfAbsent(stem, () => _readBounds(stem));
-      if (b == null) return true;
-      final w = a.world;
-      double axis(int r) => math.sqrt(
-        w[r * 4] * w[r * 4] +
-            w[r * 4 + 1] * w[r * 4 + 1] +
-            w[r * 4 + 2] * w[r * 4 + 2],
-      );
-      final scale = math.max(axis(0), math.max(axis(1), axis(2)));
-      final x = b[6], y = b[7], z = b[8];
-      final centre = [
-        x * w[0] + y * w[4] + z * w[8] + w[12],
-        x * w[1] + y * w[5] + z * w[9] + w[13],
-        x * w[2] + y * w[6] + z * w[10] + w[14],
-      ];
-      if (s2SphereInFrustum(planes, centre, b[9] * scale) &&
-          s2BoxInView(b.sublist(0, 6), w, planes)) {
-        return true;
+    // `Render Cull` off: never culled, so drawn every frame it shows.
+    if (a.keys('Render Cull') == false) return true;
+    final box = _unions.putIfAbsent(a.meshes.join('\n'), () {
+      final u = Float64List.fromList([
+        double.infinity,
+        double.infinity,
+        double.infinity,
+        -double.infinity,
+        -double.infinity,
+        -double.infinity,
+      ]);
+      for (final stem in a.meshes) {
+        final b = _bounds.putIfAbsent(stem, () => _readBounds(stem));
+        if (b == null) return null;
+        for (var c = 0; c < 3; c++) {
+          u[c] = math.min(u[c], b[c]);
+          u[3 + c] = math.max(u[3 + c], b[3 + c]);
+        }
       }
-    }
-    return false;
+      return u;
+    });
+    return box == null || s2BoxInView(box, s2ViewWorld(a), planes);
   }
+
+  /// Each mesh list's union box, by its stems; null when one lacks bounds.
+  final _unions = <String, Float64List?>{};
 
   /// The shown camera's six frustum planes, from the view and projection
   /// the frame's BufferCamera holds.

@@ -27,20 +27,24 @@ bool s2MeshDrawInView(S2MeshDraw d, List<double> planes) =>
     s2BoxInView(d.meshBox, d.agent.world, planes) &&
     s2SphereInFrustum(planes, [d.sphere.x, d.sphere.y, d.sphere.z], d.sphere.r);
 
-/// [s2MeshDrawInView] for a camera's view: a skinned agent's mesh box and
-/// batch spheres go through its world matrix after its `root` joint's
-/// skinning matrix (posed · rest⁻¹), so they follow the posed body: Nell,
-/// sitting at her stall, has her face 0.7 m below its rest place, and the
-/// rest bounds left her head, eyes and mouth out of the close-up, which
-/// the exe draws. [ORACLE2 ep201 BeaconTown free walk, Nell's shop]
-/// [formats/s2/frame.md "Which batches draw"]
+/// [s2MeshDrawInView] for a camera's view, as the exe tests an agent's
+/// render object: its box is the union of all its meshes' boxes
+/// ([S2MeshDraw.viewBox]) through its world after its `root` joint's
+/// skinning matrix, a deformable mesh's batches skip the sphere step, and
+/// with `Render Cull` off nothing is culled. Each mesh's own rest box and
+/// spheres dropped posed meshes the exe draws: a crowd extra's arm at the
+/// recap's edge, Jesse's raised hand, the title shot's scaled logo.
+/// [ORACLE2 ep201 recap, cs_Enter_16 48.9 s] [formats/s2/frame.md "Which
+/// batches draw"]
 bool s2MeshDrawInCameraView(S2MeshDraw d, List<double> planes) =>
-    s2BoxInView(d.meshBox, d.viewWorld, planes) &&
-    s2SphereInFrustum(planes, [
-      d.viewSphere.x,
-      d.viewSphere.y,
-      d.viewSphere.z,
-    ], d.viewSphere.r);
+    !d._agent.cull ||
+    s2BoxInView(d.viewBox, d.viewWorld, planes) &&
+        (d.mesh.flags & 1 != 0 ||
+            s2SphereInFrustum(planes, [
+              d.viewSphere.x,
+              d.viewSphere.y,
+              d.viewSphere.z,
+            ], d.viewSphere.r));
 
 /// The `root` joint (its Symbol).
 const _rootJoint = '632fd7a5765ba466';

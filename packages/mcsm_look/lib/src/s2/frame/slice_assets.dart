@@ -188,6 +188,35 @@ class S2SliceAssets {
 
   final _boxes = <String, List<double>>{};
 
+  /// The box around every mesh of a mesh list (null when one of them has no
+  /// streams): an agent's render object holds its `D3D Mesh List` together
+  /// and keeps this union, fixed, as the box the camera's view tests.
+  /// [ORACLE2 ep201 recap, cs_Enter_16 48.9 s: viewbox.gdb, BeaconPerson10's
+  /// eleven meshes' union is its render object's box]
+  List<double>? unionBox(List<String> stems) =>
+      _unions.putIfAbsent(stems.join('\n'), () {
+        final out = [
+          double.infinity,
+          double.infinity,
+          double.infinity,
+          -double.infinity,
+          -double.infinity,
+          -double.infinity,
+        ];
+        for (final stem in stems) {
+          final mesh = streams(stem);
+          if (mesh == null) return null;
+          final b = box(stem, mesh);
+          for (var c = 0; c < 3; c++) {
+            out[c] = math.min(out[c], b[c]);
+            out[3 + c] = math.max(out[3 + c], b[3 + c]);
+          }
+        }
+        return out;
+      });
+
+  final _unions = <String, List<double>?>{};
+
   static S2Sphere? _stored(Object? s) => s is List && s.length == 4
       ? (
           x: (s[0] as num).toDouble(),
