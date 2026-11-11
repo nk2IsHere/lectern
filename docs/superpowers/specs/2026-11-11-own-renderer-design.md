@@ -72,9 +72,9 @@ The slice is unchanged in kind (per-mesh glTF, per-texture KTX2/PNG, materials i
 
 ## Phases
 
-1. **R0 Core.** GPU scene (instances, change feed, material rows, light-set rows), geometry pools and texture arrays in the slicer for S2, one-dispatch skinning, the culling compute and indirect submission, the frame graph runner. S2's G-buffer and cascade passes on it behind `--renderer=new`, compared with the old path's targets.
+1. **R0 Core.** GPU scene (instances, change feed, material rows, light-set rows), the cook step (geometry pools, texture arrays, material records) for S2, one-dispatch skinning, the culling compute and indirect submission, the frame graph runner. S2's G-buffer and cascade passes on it behind `--renderer=new`, compared with the old path's targets.
 2. **R1 S2 whole.** Main passes, local and cinematic shadows, HBAO, post, particles, UI and text passes on the new path; old | new captures over the playtest moments; then the old S2 builder, codec, build isolate and runner are deleted.
-3. **R2 S1.** S1's effects as an effect set (from the `.fmat` sources), S1's slicer output in pools and arrays, S1's pass list in the graph; D1 and capture sets compared; flutter_scene stays for what isn't 3D game drawing until that moves too.
+3. **R2 S1.** S1's effects as an effect set (from the `.fmat` sources), S1's slices cooked into pools and arrays, S1's pass list in the graph; D1 and capture sets compared; flutter_scene stays for what isn't 3D game drawing until that moves too.
 4. **R3 Direct backend** for GLES; S1's old path removed once R2 and R3 hold.
 5. **R4 Speed.** Measure, then the passes freed from the exe's shape (HBAO layered, depth reduction, copies), alpha sorting on the GPU if needed.
 
@@ -83,7 +83,7 @@ Each phase lands through the gate on its own, with the old path still selectable
 ## Risks
 
 - Vertex pulling changes vertex shaders: Metal fast math can move bits; byte-identical holds only where the arithmetic is unchanged, otherwise the tolerance applies.
-- Per-instance divergent texture arrays inside one draw: sampling from arrays chosen per instance is uniform within a triangle, so derivatives hold; a sampler-array index must be dynamically uniform per draw on some drivers, so a bucket carries its array set and the slicer keeps the per-bucket set small.
+- Per-instance divergent texture arrays inside one draw: sampling from arrays chosen per instance is uniform within a triangle, so derivatives hold; a sampler-array index must be dynamically uniform per draw on some drivers, so a bucket carries its array set and the cook keeps the per-bucket set small.
 - Change tracking must be complete: a key the feed misses leaves a stale row. Each row type gets a debug mode that recomputes everything every frame and compares (`MCSM_RENDER_VERIFY`).
 - Large slices: pools and arrays are made per scene; their memory against today's per-mesh buffers is measured in R0.
 - The direct backend doubles a part of the submission code; it stays small by sharing everything above submission.
