@@ -96,9 +96,13 @@ class _PoolGpu {
 }
 
 /// The render passes drawn in pulled form when the runner has cooked data
-/// (the own-renderer design, R0): the opaque geometry's G-buffer and main
-/// passes.
-const _pulledPasses = {'gbuffer', 'main'};
+/// (the own-renderer design, R0): the opaque geometry's G-buffer pass, and
+/// with `MCSM_S2_PULLED_MAIN=1` its main pass, which doesn't pay until one
+/// Mesh effect of our own replaces the shipped programs' many variants.
+final _pulledPasses = {
+  'gbuffer',
+  if (Platform.environment['MCSM_S2_PULLED_MAIN'] == '1') 'main',
+};
 
 /// A pulled pass's per-frame scratch and buffers, kept by the runner per
 /// pass: a frame's passes are prepared before the GPU runs the first, so
