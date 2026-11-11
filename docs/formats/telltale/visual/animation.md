@@ -98,6 +98,7 @@ Files containing each type, out of 600 sampled per season:
 - A chore resource with `mFlags & 0x10000` sets controller bit 0x8000000 (0x6ed34e), which mirrors its animation.
 - Only the skeletal pose values read the bit: SkeletonPoseValue (0x83c6a0), CompressedSkeletonPoseKeys (0x843910) and `SkeletonPoseCompoundValue` (0x7e4750; built at run time, not a serialized S1 type).
 - `KeyframedValue<Transform>` (kind 3 bone, kind 4 mover, kind 9 root; 0x5bdde0) and properties ignore the bit.
+  Minecraft2.exe mirrors the absolute mover too ([s2/chores](../../s2/chores.md) "Mirrored movers").
 - Each bone's value goes to its skeleton entry's `mMirrorBoneIndex` (0x83c200, 0x843600); −1 drops it.
 - T.x, Q.y and Q.z are negated in stored space after evaluation and normalisation; additive deltas likewise.
   SkeletonPoseValue uses the sign −1.0 at 0xc2d028 in 0x83c310.

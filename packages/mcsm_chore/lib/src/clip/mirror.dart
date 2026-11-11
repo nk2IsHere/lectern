@@ -9,7 +9,7 @@ import '../mix/mixer.dart';
 // entry's mMirrorBoneIndex (−1 drops the bone) and reflects the evaluated
 // stored-space value in the x = 0 plane before the bone rule.
 // KeyframedValue<Transform> (bone, mover and root values) and properties
-// never read it.
+// never read it in S1; Minecraft2.exe mirrors the absolute mover too.
 
 /// The reflection in the x = 0 plane in stored (bone-normalised) space:
 /// T.x, Q.y and Q.z negated.
