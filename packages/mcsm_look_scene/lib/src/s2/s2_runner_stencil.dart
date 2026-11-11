@@ -9,8 +9,9 @@ const s2StencilCopyVertex = 'mcsm/stencil_copy.vert',
 /// key-lit ones mark the range the cascades fit; formats/s2/frame.md "How
 /// the post passes bind"), which the engine can't make (the spec's engine
 /// gaps). So before a dispatch reads one, the runner copies the stencil into
-/// an R32G32_UINT texture, the value in .y as Direct3D's view of D32S8 has
-/// it: one full-screen draw per value the stencil can hold, each testing for
+/// an R8G8_UINT texture, the value in .y as Direct3D's view of D32S8 has
+/// it (a uint read gives the same values as from Direct3D's 32-bit view, at
+/// a quarter of the bytes a full-window copy writes): one full-screen draw per value the stencil can hold, each testing for
 /// its value and writing it. Which values it can hold follows from the
 /// passes since the stencil's clear (S2StencilValues).
 extension _RunnerStencil on S2FrameRunner {
@@ -66,7 +67,7 @@ extension _RunnerStencil on S2FrameRunner {
         gpu.StorageMode.devicePrivate,
         w,
         h,
-        format: gpu.PixelFormat.r32g32UInt,
+        format: gpu.PixelFormat.r8g8UInt,
         enableRenderTargetUsage: true,
         enableShaderReadUsage: true,
       );

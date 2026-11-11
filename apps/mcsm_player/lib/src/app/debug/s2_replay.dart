@@ -26,7 +26,9 @@ Future<void> runS2Replay(
   // The plan's blocks are its own, read from its files: never changed.
   final runner = S2FrameRunner(S2Assets(slice, index))
     ..warn = log
-    ..keepBlocks = true;
+    ..keepBlocks = true
+    // Its targets are read back after the runs.
+    ..keepStores = true;
   final sw = Stopwatch()..start();
   final ok = await runner.run(plan);
   log(

@@ -17,6 +17,7 @@ part 's2_runner_record.dart';
 part 's2_runner_slots.dart';
 part 's2_runner_srgb.dart';
 part 's2_runner_stencil.dart';
+part 's2_runner_stores.dart';
 part 's2_runner_resources.dart';
 
 /// The slice's empty pixel shader, for depth-only draws (Direct3D's draws
@@ -44,6 +45,11 @@ class S2FrameRunner {
   /// Draws skipped so far, each named once.
   final _failedDraws = <String>{};
   final _failed = <String>{};
+
+  /// Whether every attachment is written back, for reading targets after
+  /// a frame (the replay bench's `ours`); else a frame's last use of its
+  /// scene and back-buffer depth stores nothing (s2_runner_stores.dart).
+  bool keepStores = false;
 
   /// Prints each draw as it is recorded (`MCSM_S2_TRACE=1`).
   static final trace = Platform.environment['MCSM_S2_TRACE'] == '1';
@@ -322,12 +328,13 @@ class S2FrameRunner {
     // more than the dispatch), until anything else is recorded.
     gpu.ComputePass? compute;
     var draws = 0, dispatches = 0;
+    final unstored = _depthUnstored(plan);
     for (final p in plan.passes) {
       switch (p) {
         case final S2RenderPassPlan r:
           compute = null;
           draws += r.draws.length;
-          _render(cb, r, host);
+          _render(cb, r, host, store: !unstored.contains(r));
         case final S2DispatchPlan c:
           final at = record.elapsedMicroseconds;
           if (trace) warn?.call('s2 dispatch ${c.name} ${c.shader}');
@@ -347,16 +354,21 @@ class S2FrameRunner {
     lastComputeMs = computeUs / 1000;
     lastRenderMs = (record.elapsedMicroseconds - setup - computeUs) / 1000;
     gpu.Texture? copy;
-    if (present != null && targets.containsKey(present)) {
-      _srgbSyncBase(cb, present);
-    }
     final t = present == null ? null : targets[present];
     if (t != null) {
       copy = _presentCopy(t);
-      cb.copyTextureToTexture(
-        gpu.TextureRegion(t),
-        gpu.TextureDestinationRegion(copy),
-      );
+      // FinalResolve draws through an sRGB view: its bytes go from the
+      // twin into the presentation copy, not back into the target first
+      // (a read of the target, readTarget or a later pass, still brings
+      // it up to date).
+      if (_baseStale.contains(present)) {
+        _copyBytes(cb, _twin(present!), copy);
+      } else {
+        cb.copyTextureToTexture(
+          gpu.TextureRegion(t),
+          gpu.TextureDestinationRegion(copy),
+        );
+      }
     }
     if (_passLog case final log?) {
       if (t != null) log.add('blit present');
@@ -507,7 +519,12 @@ class S2FrameRunner {
     return copy;
   }
 
-  void _render(gpu.CommandBuffer cb, S2RenderPassPlan r, S2UniformRing host) {
+  void _render(
+    gpu.CommandBuffer cb,
+    S2RenderPassPlan r,
+    S2UniformRing host, {
+    bool store = true,
+  }) {
     _srgbBefore(cb, r);
     _passLog?.add('render ${r.name} ${r.draws.length}');
     final colors = [
@@ -559,12 +576,16 @@ class S2FrameRunner {
                 depthLoadAction: d.clearDepth != null
                     ? gpu.LoadAction.clear
                     : gpu.LoadAction.load,
-                depthStoreAction: gpu.StoreAction.store,
+                depthStoreAction: store
+                    ? gpu.StoreAction.store
+                    : gpu.StoreAction.dontCare,
                 depthClearValue: d.clearDepth ?? 0,
                 stencilLoadAction: d.clearStencil != null
                     ? gpu.LoadAction.clear
                     : gpu.LoadAction.load,
-                stencilStoreAction: gpu.StoreAction.store,
+                stencilStoreAction: store
+                    ? gpu.StoreAction.store
+                    : gpu.StoreAction.dontCare,
                 stencilClearValue: d.clearStencil ?? 0,
               ),
       ),
@@ -845,6 +866,9 @@ final class _DrawCache {
   final S2FrameRunner runner;
   _DrawSetup? setup;
   List<S2TargetTexture>? targets;
+
+  /// The targets it samples, by name (s2_runner_stores.dart).
+  List<String>? reads;
 
   /// The runner's _texGen when [targets] was found (its sRGB-capable
   /// target textures).
