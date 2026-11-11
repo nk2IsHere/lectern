@@ -6,7 +6,7 @@ library;
 
 /// Bumped when the cooked files' meaning changes; a cache of another
 /// version is cooked again.
-const cookVersion = 3;
+const cookVersion = 4;
 
 /// Material textures of one (width, height, format, levels) group, as one
 /// KTX2 2D array: layer i is [layers][i]'s image, bytes as the slice has
@@ -89,6 +89,7 @@ class CookedBatch {
     required this.baseVertex,
     required this.material,
     this.startIndex = -1,
+    this.sphere = const [0, 0, 0, -1],
   });
 
   factory CookedBatch.fromJson(List<Object?> j) => CookedBatch(
@@ -98,6 +99,9 @@ class CookedBatch {
     baseVertex: j[3]! as int,
     material: j[4]! as int,
     startIndex: j.length > 5 ? j[5]! as int : -1,
+    sphere: j.length > 6
+        ? [for (final v in j[6]! as List) (v as num).toDouble()]
+        : const [0, 0, 0, -1],
   );
 
   /// Index into [CookedScene.pools].
@@ -112,6 +116,11 @@ class CookedBatch {
   /// the shipped streams finds its batch; -1 when the extras lack it.
   final int startIndex;
 
+  /// The batch's bounding sphere in mesh space (centre xyz, radius; T3MeshBatch
+  /// mBoundingSphere), which the GPU's culling tests; a negative radius:
+  /// unknown, never culled.
+  final List<double> sphere;
+
   List<Object?> toJson() => [
     pool,
     firstIndex,
@@ -119,6 +128,7 @@ class CookedBatch {
     baseVertex,
     material,
     startIndex,
+    sphere,
   ];
 
   /// The batch of [batches] that starts at shipped index [start] with

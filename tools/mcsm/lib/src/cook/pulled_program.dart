@@ -275,3 +275,59 @@ String pulledBody(String body) => body.replaceFirst(
   r'#define TEX(n) texture(sampler2D(Sampler_sMaterialInput##n, Sampler_sMaterialInput##n##_S)'
   '\n#endif',
 );
+
+/// Threads per workgroup of [pulledCullShader].
+const pulledCullGroup = 64;
+
+/// The pulled passes' culling compute stage, one thread per instance: an
+/// instance whose batch sphere (moved by its object's world, its radius by
+/// the matrix's Frobenius norm, which no axis's scale exceeds) lies outside
+/// one of the camera's planes is dropped; a kept one appends its clusters
+/// to its bucket's range (`RawPulledBuckets`: each bucket's first cluster)
+/// and counts them into the instance count of the bucket's indirect draw
+/// (`RawPulledArgs`: vertex count, instance count, first vertex, first
+/// instance per bucket, the counts zeroed by the CPU each frame). Culling
+/// only drops what draws no pixels, so the picture doesn't depend on it.
+String pulledCullShader() =>
+    '''
+#version 460 core
+layout(local_size_x = $pulledCullGroup, local_size_y = 1, local_size_z = 1) in;
+${objectRow.glslStruct()}
+layout(std430) readonly buffer RawPulledObjects { uint d[]; } pulledObjects;
+${objectRow.glslLoader('pulledObjects.d')}
+${instanceRow.glslStruct()}
+layout(std430) readonly buffer RawPulledInstances { uint d[]; } pulledInstances;
+${instanceRow.glslLoader('pulledInstances.d')}
+layout(std430) buffer RawPulledArgs { uint d[]; } pulledArgs;
+layout(std430) buffer RawPulledClusters { uint d[]; } pulledClusters;
+layout(std430) readonly buffer RawPulledBuckets { uint d[]; } pulledBuckets;
+uniform BufferPulledCull {
+  vec4 planes[6];
+  uvec4 counts;
+} cull;
+
+void main() {
+  uint i = gl_GlobalInvocationID.x;
+  if (i >= cull.counts.x) return;
+  InstanceRow inst = loadInstanceRow(i);
+  vec4 s = inst.sphere;
+  if (s.w >= 0.0) {
+    ObjectRow obj = loadObjectRow(inst.object);
+    vec4 r0 = obj.sWorldMatrix[0], r1 = obj.sWorldMatrix[1], r2 = obj.sWorldMatrix[2];
+    vec3 c = vec3(dot(r0.xyz, s.xyz) + r0.w, dot(r1.xyz, s.xyz) + r1.w,
+                  dot(r2.xyz, s.xyz) + r2.w);
+    float radius = s.w * sqrt(dot(r0.xyz, r0.xyz) + dot(r1.xyz, r1.xyz) +
+                              dot(r2.xyz, r2.xyz));
+    for (int k = 0; k < 6; k++) {
+      if (dot(cull.planes[k].xyz, c) + cull.planes[k].w < -radius) return;
+    }
+  }
+  uint n = (inst.indexCount + ${clusterIndices - 1}u) / ${clusterIndices}u;
+  uint at = atomicAdd(pulledArgs.d[inst.bucket * 4u + 1u], n);
+  uint base = pulledBuckets.d[inst.bucket] + at;
+  for (uint k = 0u; k < n; k++) {
+    pulledClusters.d[(base + k) * 2u] = i;
+    pulledClusters.d[(base + k) * 2u + 1u] = k;
+  }
+}
+''';

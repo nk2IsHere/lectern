@@ -130,6 +130,7 @@ typedef MeshSource = ({String path, String? mesh});
               ((p['extras'] as Map?)?['telltale'] as Map?)?['mStartIndex']
                   as int? ??
               -1,
+          sphere: _sphereOf(p),
         ),
       );
       pool.indices.add(idx.buffer.asUint8List());
@@ -152,6 +153,17 @@ typedef MeshSource = ({String path, String? mesh});
     );
   }
   return (pools: cooked, meshes: batches);
+}
+
+/// A primitive's bounding sphere from its T3MeshBatch extras (centre xyz,
+/// radius), or an unknown one.
+List<double> _sphereOf(Map<String, Object?> p) {
+  final t = (p['extras'] as Map?)?['telltale'] as Map?;
+  final s = t?['mBoundingSphere'] as Map?;
+  final c = s?['mCenter'] as List?;
+  final r = s?['mRadius'] as num?;
+  if (c == null || r == null) return const [0, 0, 0, -1];
+  return [for (final v in c) (v as num).toDouble(), r.toDouble()];
 }
 
 /// Accessor [a]'s elements, tightly packed (a strided view is

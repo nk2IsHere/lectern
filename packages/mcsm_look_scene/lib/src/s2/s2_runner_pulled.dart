@@ -98,7 +98,7 @@ class _PoolGpu {
 /// The pulled passes' per-frame scratch, kept by the runner.
 class _PulledFrame {
   final instances = _Bytes(), objects = _Bytes(), materials = _Bytes();
-  final clusters = _Bytes();
+  final clusters = _Bytes(), bases = _Bytes(), args = _Bytes();
   final objectAt = <Uint8List, int>{}, materialAt = <Uint8List, int>{};
   final indexCounts = <int>[];
   final slots = [
@@ -114,7 +114,7 @@ final _emptyObject = Uint8List(16);
 /// pool, state, arrays and samplers, drawn as one instanced draw of their
 /// clusters.
 class _PulledBucket {
-  _PulledBucket(this.first, this.scene, this.pool, this.arrays);
+  _PulledBucket(this.first, this.scene, this.pool, this.arrays, this.index);
   final S2DrawPlan first;
   final _CookedSceneGpu scene;
   final int pool;
@@ -122,9 +122,37 @@ class _PulledBucket {
   /// Each material texture input's array (by input name).
   final Map<String, gpu.Texture> arrays;
 
-  /// This frame's instances (row indices).
+  /// Its place in the frame's buckets: its indirect draw's.
+  final int index;
+
+  /// This frame's instances (row indices) and their clusters.
   final instances = <int>[];
+  int clusters = 0;
 }
+
+/// A pulled pass's frame, made before the pass begins ([_RunnerPulled]).
+class _PulledPrepared {
+  _PulledPrepared(
+    this.rest,
+    this.ranges,
+    this.instances,
+    this.objects,
+    this.materials,
+    this.args,
+    this.clusters,
+  );
+
+  /// The draws left to their own records.
+  final List<S2DrawPlan> rest;
+
+  /// Each bucket and its first cluster.
+  final List<(_PulledBucket, int)> ranges;
+  final gpu.BufferView instances, objects, materials, args;
+  final gpu.DeviceBuffer clusters;
+}
+
+/// The culling stage's shader id in the cooked tree.
+const _pulledCull = 'PulledCull/cull.comp';
 
 /// What a draw is in pulled form, made once per draw object (the builder
 /// keeps a still batch's draw from frame to frame): its bucket key, cooked
@@ -166,7 +194,7 @@ final _pulledForms = Expando<_PulledDraw>('pulled draws');
 /// A frame's pulled buffers, kept and overwritten: one set per frame in
 /// flight, as the runner keeps three frames' plan buffers.
 class _PulledFrameBuffers {
-  gpu.DeviceBuffer? instances, objects, clusters;
+  gpu.DeviceBuffer? instances, objects, clusters, args, bases;
 
   /// [bytes] (the first [length]) in [buffer], grown when too small.
   static gpu.BufferView put(
@@ -323,6 +351,13 @@ extension _RunnerPulled on S2FrameRunner {
         ..setFloat32(at + 8, 1, Endian.little)
         ..setFloat32(at + 12, 1, Endian.little);
     }
+    for (var k = 0; k < 4; k++) {
+      row.setFloat32(
+        instanceRow['sphere'] + k * 4,
+        batch.sphere[k],
+        Endian.little,
+      );
+    }
     row
       ..setUint32(instanceRow['firstIndex'], batch.firstIndex, Endian.little)
       ..setUint32(instanceRow['indexCount'], batch.indexCount, Endian.little)
@@ -352,14 +387,15 @@ extension _RunnerPulled on S2FrameRunner {
     );
   }();
 
-  /// Draws what it can of [draws] (one render pass's) in pulled form, as one
-  /// draw per bucket, and returns the rest for the plan's own records: a
-  /// draw is pulled when its mesh batch is cooked, its programs have pulled
-  /// forms, and it reads no skinning output or indirect arguments. A
-  /// draw's pulled form is made once; per frame its rows are copied into
-  /// buffers kept from frame to frame.
-  List<S2DrawPlan> _pulledDraws(
-    gpu.RenderPass pass,
+  /// Makes [draws]' (one render pass's) pulled frame before the pass
+  /// begins: their rows, each bucket's cluster range, and the culling
+  /// dispatch into [cb] that fills the ranges and the buckets' indirect
+  /// draws. A draw is pulled when its mesh batch is cooked, its programs
+  /// have pulled forms, and it reads no skinning output or indirect
+  /// arguments; the rest stay for the plan's own records. Null when none is
+  /// pulled.
+  _PulledPrepared? _pulledPrepare(
+    gpu.CommandBuffer cb,
     List<S2DrawPlan> draws,
     S2UniformRing host,
   ) {
@@ -375,6 +411,7 @@ extension _RunnerPulled on S2FrameRunner {
     f.materialAt.clear();
     var instanceCount = 0;
     final indexCounts = f.indexCounts..clear();
+    Uint8List? camera;
     int material(Uint8List? block) {
       if (block == null) return 0;
       final bytes = block.isEmpty ? _frameBlocks[block] ?? block : block;
@@ -397,7 +434,12 @@ extension _RunnerPulled on S2FrameRunner {
         c.scene!,
         c.batch!.pool,
         c.arrays,
+        buckets.length,
       );
+      if (camera == null) {
+        final cb0 = d.vertexResources.blocks['BufferCamera'];
+        camera = cb0 == null ? null : _frameBlocks[cb0] ?? cb0;
+      }
       final objectBlock = d.vertexResources.blocks['BufferObject'];
       final ob = objectBlock == null
           ? _emptyObject
@@ -447,33 +489,44 @@ extension _RunnerPulled on S2FrameRunner {
           at + instanceRow['materialMain'],
           material(block('BufferMaterialMain')),
         )
-        ..setUint32(at + instanceRow['materialTextures'], layerAt);
+        ..setUint32(at + instanceRow['materialTextures'], layerAt)
+        ..setUint32(at + instanceRow['bucket'], bucket.index);
       bucket.instances.add(instanceCount++);
+      bucket.clusters += (c.batch!.indexCount + 191) ~/ 192;
       indexCounts.add(c.batch!.indexCount);
     }
-    if (buckets.isEmpty) return rest;
+    if (buckets.isEmpty || camera == null) return null;
     if (S2FrameRunner.trace) {
       warn?.call(
         's2 pulled: $instanceCount draws in ${buckets.length} buckets, '
         '${rest.length} left to their records $why',
       );
     }
-    if (f.materials.length > 65536) return draws;
-    // The clusters, bucket by bucket: (instance, cluster) pairs, each
-    // bucket's range on a 256-byte boundary (Metal's offset alignment).
-    final ranges = <(_PulledBucket, int, int)>[];
+    if (f.materials.length > 65536) return null;
+    // Each bucket's cluster range, on a 256-byte boundary (Metal's offset
+    // alignment), as many clusters as its instances have; the bases and the
+    // indirect draws' arguments with their counts at zero.
+    final ranges = <(_PulledBucket, int)>[];
+    final bases = f.bases..reset();
+    final args = f.args..reset();
+    var next = 0;
     for (final b in buckets.values) {
-      while (f.clusters.length % 256 != 0) {
-        f.clusters.addUint32Pair(0, 0);
-      }
-      final start = f.clusters.length ~/ 8;
-      for (final i in b.instances) {
-        final n = (indexCounts[i] + 191) ~/ 192;
-        for (var k = 0; k < n; k++) {
-          f.clusters.addUint32Pair(i, k);
-        }
-      }
-      ranges.add((b, start, f.clusters.length ~/ 8 - start));
+      next = (next + 31) & ~31;
+      ranges.add((b, next));
+      bases.addUint32Pair(next, 0);
+      args
+        ..addUint32Pair(192, 0)
+        ..addUint32Pair(0, 0);
+      next += b.clusters;
+    }
+    // The bases, a uint each: the pairs above hold one in their first.
+    final baseWords = Uint8List(buckets.length * 4);
+    for (var i = 0; i < buckets.length; i++) {
+      baseWords.buffer.asByteData().setUint32(
+        i * 4,
+        bases.bytes.buffer.asByteData().getUint32(i * 8, Endian.little),
+        Endian.little,
+      );
     }
     final slot = f.slots[_runs % 3];
     final instanceView = _PulledFrameBuffers.put(
@@ -488,35 +541,101 @@ extension _RunnerPulled on S2FrameRunner {
       f.objects.bytes,
       f.objects.length,
     );
-    final clusterView = _PulledFrameBuffers.put(
-      () => slot.clusters,
-      (b) => slot.clusters = b,
-      f.clusters.bytes,
-      f.clusters.length,
+    final argsView = _PulledFrameBuffers.put(
+      () => slot.args,
+      (b) => slot.args = b,
+      args.bytes,
+      args.length,
     );
+    final basesView = _PulledFrameBuffers.put(
+      () => slot.bases,
+      (b) => slot.bases = b,
+      baseWords,
+      baseWords.length,
+    );
+    final clusterBytes = next * 8;
+    var clusters = slot.clusters;
+    if (clusters == null || clusters.sizeInBytes < clusterBytes) {
+      clusters = slot.clusters = gpu.gpuContext.createDeviceBuffer(
+        gpu.StorageMode.devicePrivate,
+        clusterBytes * 2 < 256 ? 256 : clusterBytes * 2,
+      );
+    }
     final materialView = _uniform(
       host,
       Uint8List.sublistView(f.materials.bytes, 0, f.materials.length),
       65536,
     );
-    for (final (b, start, count) in ranges) {
-      if (count == 0) continue;
+    // The cull: the camera's planes (the builder's, s2FrustumPlanes of
+    // BufferCamera's view-projection) and the instance count.
+    final planes = s2FrustumPlanes(Float32List.sublistView(camera, 0, 64));
+    final cull = ByteData(112);
+    for (var i = 0; i < 24; i++) {
+      cull.setFloat32(i * 4, planes[i], Endian.little);
+    }
+    cull.setUint32(96, instanceCount, Endian.little);
+    final shader = pulled!.shaders.shader(_pulledCull);
+    final pipeline = _computePipelines[_pulledCull] ??= gpu.gpuContext
+        .createComputePipeline(shader);
+    final clusterView = gpu.BufferView(
+      clusters,
+      offsetInBytes: 0,
+      lengthInBytes: clusters.sizeInBytes,
+    );
+    final compute = cb.createComputePass()..bindPipeline(pipeline);
+    compute
+      ..bindUniform(
+        _uniformSlot(shader, 'BufferPulledCull'),
+        _uniform(host, cull.buffer.asUint8List(), 112),
+      )
+      ..bindStorageBuffer(_bufferSlot(shader, 'RawPulledObjects'), objectView)
+      ..bindStorageBuffer(
+        _bufferSlot(shader, 'RawPulledInstances'),
+        instanceView,
+      )
+      ..bindStorageBuffer(_bufferSlot(shader, 'RawPulledArgs'), argsView)
+      ..bindStorageBuffer(_bufferSlot(shader, 'RawPulledClusters'), clusterView)
+      ..bindStorageBuffer(_bufferSlot(shader, 'RawPulledBuckets'), basesView)
+      ..dispatch((instanceCount + 63) ~/ 64);
+    return _PulledPrepared(
+      rest,
+      ranges,
+      instanceView,
+      objectView,
+      materialView,
+      argsView,
+      clusters,
+    );
+  }
+
+  /// Records [p]'s buckets into [pass]: one indirect draw each, of the
+  /// clusters the culling kept.
+  void _pulledRecord(
+    gpu.RenderPass pass,
+    _PulledPrepared p,
+    S2UniformRing host,
+  ) {
+    for (final (b, start) in p.ranges) {
+      if (b.clusters == 0) continue;
       _pulledBucket(
         pass,
         b,
         host,
         gpu.BufferView(
-          clusterView.buffer,
+          p.clusters,
           offsetInBytes: start * 8,
-          lengthInBytes: count * 8,
+          lengthInBytes: (b.clusters * 8 + 255) & ~255,
         ),
-        count,
-        instanceView,
-        objectView,
-        materialView,
+        gpu.BufferView(
+          p.args.buffer,
+          offsetInBytes: b.index * 16,
+          lengthInBytes: 16,
+        ),
+        p.instances,
+        p.objects,
+        p.materials,
       );
     }
-    return rest;
   }
 
   void _pulledBucket(
@@ -524,7 +643,7 @@ extension _RunnerPulled on S2FrameRunner {
     _PulledBucket b,
     S2UniformRing host,
     gpu.BufferView clusters,
-    int clusterCount,
+    gpu.BufferView args,
     gpu.BufferView instances,
     gpu.BufferView objects,
     gpu.BufferView materials,
@@ -632,6 +751,6 @@ extension _RunnerPulled on S2FrameRunner {
     pass.bindVertexBuffer(_pulledVertexIds, slot: 0);
     stage(vs, d.vertex, d.vertexResources);
     if (d.pixel != null) stage(fs, d.pixel!, d.pixelResources);
-    pass.draw(192, instanceCount: clusterCount);
+    pass.drawIndirect(args);
   }
 }

@@ -71,6 +71,11 @@ Future<CookedPrograms> cookPrograms(
       written[effect] = (written[effect] ?? 0) + 1;
     }
   }
+  // Our own culling stage, generated from the row layouts.
+  File('${dst.path}/PulledCull/cull.comp')
+    ..createSync(recursive: true)
+    ..writeAsStringSync(pulledCullShader());
+  written['PulledCull'] = 1;
   // The shader index reads the slice's buffer declarations beside the tree.
   File('$slice/shaders/buffers.glsl').copySync('$out/shaders/buffers.glsl');
   // The bundler rebuilds only these effects' shards and lists the rest.
@@ -80,7 +85,7 @@ Future<CookedPrograms> cookPrograms(
       : await buildS2ShaderBundle(
           out,
           impellerc: impellerc,
-          effects: pulledEffects.toSet(),
+          effects: {...pulledEffects, 'PulledCull'},
         );
   return CookedPrograms(written, refused, report);
 }

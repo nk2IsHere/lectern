@@ -318,6 +318,7 @@ class S2FrameRunner {
     await assets.loadShaders(shadersOf(plan));
     if (pulled case final p?) {
       await p.shaders.loadShaders({
+        _pulledCull,
         for (final r in plan.passes.whereType<S2RenderPassPlan>())
           if (r.name == 'gbuffer')
             for (final d in r.draws)
@@ -581,6 +582,10 @@ class S2FrameRunner {
       _srgbAfter(cb, r);
       return;
     }
+    // A pulled pass's rows and culling go before the pass begins.
+    final prepared = pulled != null && r.name == 'gbuffer'
+        ? _pulledPrepare(cb, r.draws, host)
+        : null;
     final pass = cb.createRenderPass(
       gpu.RenderTarget(
         colorAttachments: colors,
@@ -610,13 +615,14 @@ class S2FrameRunner {
     var state = _PassState();
     final stencil = d == null ? null : _stencilWrites(d);
     var draws = r.draws;
-    final pulledPass = pulled != null && r.name == 'gbuffer';
-    if (pulledPass) {
+    final pulledPass = prepared != null;
+    if (prepared != null) {
       // The stencil copy follows every draw of the pass, pulled or not.
       for (final draw in draws) {
         stencil?.write(draw);
       }
-      draws = _pulledDraws(pass, draws, host);
+      _pulledRecord(pass, prepared, host);
+      draws = prepared.rest;
       // The pulled draws left the pass's bindings and state unknown.
       pass.clearBindings();
       state = _PassState();
