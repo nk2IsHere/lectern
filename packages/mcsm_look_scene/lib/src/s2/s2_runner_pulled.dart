@@ -95,8 +95,23 @@ class _PoolGpu {
   final Map<String, gpu.BufferView> streams;
 }
 
+/// The pulled passes' per-frame scratch, kept by the runner.
+class _PulledFrame {
+  final instances = _Bytes(), objects = _Bytes(), materials = _Bytes();
+  final clusters = _Bytes();
+  final objectAt = <Uint8List, int>{}, materialAt = <Uint8List, int>{};
+  final indexCounts = <int>[];
+  final slots = [
+    _PulledFrameBuffers(),
+    _PulledFrameBuffers(),
+    _PulledFrameBuffers(),
+  ];
+}
+
+final _emptyObject = Uint8List(16);
+
 /// One pipeline bucket of a pulled pass: the draws that share programs,
-/// pool, state and texture arrays, drawn as one instanced draw of their
+/// pool, state, arrays and samplers, drawn as one instanced draw of their
 /// clusters.
 class _PulledBucket {
   _PulledBucket(this.first, this.scene, this.pool, this.arrays);
@@ -106,7 +121,112 @@ class _PulledBucket {
 
   /// Each material texture input's array (by input name).
   final Map<String, gpu.Texture> arrays;
+
+  /// This frame's instances (row indices).
   final instances = <int>[];
+}
+
+/// What a draw is in pulled form, made once per draw object (the builder
+/// keeps a still batch's draw from frame to frame): its bucket key, cooked
+/// batch, arrays, texture layers and instance row up to its per-frame
+/// fields. A draw that can't be pulled keeps why.
+class _PulledDraw {
+  _PulledDraw.refused(this.reason)
+    : key = null,
+      scene = null,
+      batch = null,
+      arrays = const {},
+      layers = Uint8List(0),
+      row = Uint8List(0);
+  _PulledDraw(
+    this.key,
+    this.scene,
+    this.batch,
+    this.arrays,
+    this.layers,
+    this.row,
+  ) : reason = null;
+  final String? reason;
+  final Object? key;
+  final _CookedSceneGpu? scene;
+  final CookedBatch? batch;
+  final Map<String, gpu.Texture> arrays;
+
+  /// The material inputs' array layers, a uint each, padded to 16 bytes.
+  final Uint8List layers;
+
+  /// The instance row: BufferInstance's bytes (texcoord transforms at
+  /// identity) and the batch's pool range; object and material offsets are
+  /// written per frame.
+  final Uint8List row;
+}
+
+final _pulledForms = Expando<_PulledDraw>('pulled draws');
+
+/// A frame's pulled buffers, kept and overwritten: one set per frame in
+/// flight, as the runner keeps three frames' plan buffers.
+class _PulledFrameBuffers {
+  gpu.DeviceBuffer? instances, objects, clusters;
+
+  /// [bytes] (the first [length]) in [buffer], grown when too small.
+  static gpu.BufferView put(
+    gpu.DeviceBuffer? Function() get,
+    void Function(gpu.DeviceBuffer) set,
+    Uint8List bytes,
+    int length,
+  ) {
+    var b = get();
+    final want = length < 16 ? 16 : length;
+    if (b == null || b.sizeInBytes < want) {
+      b = gpu.gpuContext.createDeviceBuffer(
+        gpu.StorageMode.hostVisible,
+        want * 2,
+      );
+      set(b);
+    }
+    b.overwrite(ByteData.sublistView(bytes, 0, length));
+    return gpu.BufferView(b, offsetInBytes: 0, lengthInBytes: want);
+  }
+}
+
+/// A growable byte buffer reused from frame to frame.
+class _Bytes {
+  Uint8List bytes = Uint8List(4096);
+  int length = 0;
+  late ByteData _data = ByteData.sublistView(bytes);
+
+  void reset() => length = 0;
+
+  void _room(int n) {
+    if (length + n <= bytes.length) return;
+    var size = bytes.length * 2;
+    while (size < length + n) {
+      size *= 2;
+    }
+    bytes = Uint8List(size)..setRange(0, length, bytes);
+    _data = ByteData.sublistView(bytes);
+  }
+
+  /// Appends [b] at the end, then zeros up to a 16-byte boundary.
+  void add(Uint8List b, [int? count]) {
+    final n = count ?? b.length;
+    _room(n + 16);
+    bytes.setRange(length, length + n, b);
+    length += n;
+    while (length % 16 != 0) {
+      bytes[length++] = 0;
+    }
+  }
+
+  void setUint32(int at, int v) => _data.setUint32(at, v, Endian.little);
+
+  void addUint32Pair(int a, int b) {
+    _room(8);
+    _data
+      ..setUint32(length, a, Endian.little)
+      ..setUint32(length + 4, b, Endian.little);
+    length += 8;
+  }
 }
 
 /// 0 to 191 as floats: a pulled vertex's place in its cluster (the pulled
@@ -136,179 +256,200 @@ String _samplerKey(S2SamplerState s) =>
     '${s.anisotropy}${s.compare}${s.minLod}${s.maxLod}${s.lodBias}${s.border}';
 
 extension _RunnerPulled on S2FrameRunner {
+  /// [d] in pulled form, made on its first frame and kept with it.
+  _PulledDraw _pulledOf(S2DrawPlan d) => _pulledForms[d] ??= () {
+    final p = pulled!;
+    final g = d.geometry;
+    final reason = switch (g) {
+      S2MeshGeometry(streams: final st) when st.isNotEmpty => 'skinned',
+      S2MeshGeometry(indirect: final i) when i != null => 'indirect',
+      S2MeshGeometry() when !p.shaders.index.shaders.containsKey(d.vertex) =>
+        'no pulled vertex',
+      S2MeshGeometry()
+          when d.pixel != null &&
+              !p.shaders.index.shaders.containsKey(d.pixel) =>
+        'no pulled pixel',
+      S2MeshGeometry()
+          when _pulledOnly != null &&
+              !_pulledOnly!.any((t) => d.label.contains(t)) =>
+        'not chosen',
+      S2MeshGeometry() => null,
+      _ => 'not a mesh',
+    };
+    if (reason != null) return _PulledDraw.refused(reason);
+    g as S2MeshGeometry;
+    final found = p.batch(g.mesh, g.firstIndex, g.indexCount);
+    if (found == null) return _PulledDraw.refused('not cooked');
+    final (scene, batch) = found;
+    // The material inputs' arrays, and each texture's layer.
+    final arrays = <String, gpu.Texture>{};
+    final layers = <int>[];
+    var arrayKey = '';
+    for (final MapEntry(:key, :value) in d.pixelResources.textures.entries) {
+      if (!key.startsWith('Sampler_sMaterialInput')) continue;
+      if (value is! S2FileTexture) continue;
+      final at = scene.scene.textureAt(value.stem);
+      if (at == null) continue;
+      final a = scene.scene.arrays[at.$1];
+      arrays[key] = scene.textures.texture(a.file, srgb: value.srgb);
+      final n = int.parse(key.substring('Sampler_sMaterialInput'.length));
+      while (layers.length <= n) {
+        layers.add(0);
+      }
+      layers[n] = at.$2;
+      arrayKey += '$key=${a.file}:${value.srgb};';
+    }
+    final layerBytes = Uint8List((layers.length * 4 + 15) & ~15);
+    for (var i = 0; i < layers.length; i++) {
+      layerBytes.buffer.asByteData().setUint32(i * 4, layers[i], Endian.little);
+    }
+    // The instance row: BufferInstance's bytes, the texcoord transforms at
+    // identity (the cooked UVs carry them), then the batch's range.
+    final row = ByteData(instanceRow.stride);
+    final ib = d.vertexResources.blocks['BufferInstance'];
+    final ibytes = ib == null || ib.isEmpty ? null : ib;
+    if (ibytes != null) {
+      row.buffer.asUint8List().setRange(
+        0,
+        ibytes.length.clamp(0, instanceRow['object']),
+        ibytes,
+      );
+    }
+    for (var t = 0; t < 4; t++) {
+      final at = instanceRow['sTexCoordTransform$t'];
+      row
+        ..setFloat32(at, 0, Endian.little)
+        ..setFloat32(at + 4, 0, Endian.little)
+        ..setFloat32(at + 8, 1, Endian.little)
+        ..setFloat32(at + 12, 1, Endian.little);
+    }
+    row
+      ..setUint32(instanceRow['firstIndex'], batch.firstIndex, Endian.little)
+      ..setUint32(instanceRow['indexCount'], batch.indexCount, Endian.little)
+      ..setUint32(instanceRow['baseVertex'], batch.baseVertex, Endian.little);
+    final key = (
+      d.vertex,
+      d.pixel,
+      scene.dir,
+      batch.pool,
+      d.stencilRef,
+      _stateKey(d.state),
+      d.viewport.join(','),
+      arrayKey,
+      // The bucket binds its first draw's samplers.
+      [
+        for (final MapEntry(:key, :value) in d.pixelResources.samplers.entries)
+          '$key:${_samplerKey(value)}',
+      ].join(';'),
+    );
+    return _PulledDraw(
+      key,
+      scene,
+      batch,
+      arrays,
+      layerBytes,
+      row.buffer.asUint8List(),
+    );
+  }();
+
   /// Draws what it can of [draws] (one render pass's) in pulled form, as one
   /// draw per bucket, and returns the rest for the plan's own records: a
   /// draw is pulled when its mesh batch is cooked, its programs have pulled
-  /// forms, and it reads no skinning output or indirect arguments.
+  /// forms, and it reads no skinning output or indirect arguments. A
+  /// draw's pulled form is made once; per frame its rows are copied into
+  /// buffers kept from frame to frame.
   List<S2DrawPlan> _pulledDraws(
     gpu.RenderPass pass,
     List<S2DrawPlan> draws,
     S2UniformRing host,
   ) {
-    final p = pulled!;
+    final f = _pulledFrame;
     final rest = <S2DrawPlan>[];
     final why = <String, int>{};
-    void leave(S2DrawPlan d, String reason) {
-      rest.add(d);
-      why[reason] = (why[reason] ?? 0) + 1;
-    }
-
     final buckets = <Object, _PulledBucket>{};
-    final instances = BytesBuilder(copy: false);
-    final objects = BytesBuilder(copy: false);
-    final materials = BytesBuilder(copy: false);
-    final objectRows = <Uint8List, int>{};
-    final materialAt = <Uint8List, int>{};
+    f.instances.reset();
+    f.objects.reset();
+    f.materials.reset();
+    f.clusters.reset();
+    f.objectAt.clear();
+    f.materialAt.clear();
     var instanceCount = 0;
-    final indexCounts = <int>[];
-    int words(BytesBuilder b) => b.length ~/ 4;
+    final indexCounts = f.indexCounts..clear();
     int material(Uint8List? block) {
       if (block == null) return 0;
       final bytes = block.isEmpty ? _frameBlocks[block] ?? block : block;
-      return materialAt[bytes] ??= () {
-        final at = words(materials);
-        materials.add(bytes);
-        while (materials.length % 16 != 0) {
-          materials.addByte(0);
-        }
+      return f.materialAt[bytes] ??= () {
+        final at = f.materials.length ~/ 4;
+        f.materials.add(bytes);
         return at;
       }();
     }
 
     for (final d in draws) {
-      final g = d.geometry;
-      final reason = switch (g) {
-        S2MeshGeometry(streams: final st) when st.isNotEmpty => 'skinned',
-        S2MeshGeometry(indirect: final i) when i != null => 'indirect',
-        S2MeshGeometry() when !p.shaders.index.shaders.containsKey(d.vertex) =>
-          'no pulled vertex',
-        S2MeshGeometry()
-            when d.pixel != null &&
-                !p.shaders.index.shaders.containsKey(d.pixel) =>
-          'no pulled pixel',
-        S2MeshGeometry() => null,
-        _ => 'not a mesh',
-      };
-      if (reason != null) {
-        leave(d, reason);
+      final c = _pulledOf(d);
+      if (c.reason case final r?) {
+        rest.add(d);
+        why[r] = (why[r] ?? 0) + 1;
         continue;
       }
-      // MCSM_S2_PULLED_ONLY=<text>[,<text>…]: only draws whose label holds
-      // one are pulled (narrowing a difference down).
-      if (_pulledOnly case final only?
-          when !only.any((t) => d.label.contains(t))) {
-        leave(d, 'not chosen');
-        continue;
-      }
-      g as S2MeshGeometry;
-      final found = p.batch(g.mesh, g.firstIndex, g.indexCount);
-      if (found == null) {
-        leave(d, 'not cooked');
-        continue;
-      }
-      final (scene, batch) = found;
-      // The material inputs' arrays, and each texture's layer.
-      final arrays = <String, gpu.Texture>{};
-      final layers = <int>[];
-      var arrayKey = '';
-      for (final MapEntry(:key, :value) in d.pixelResources.textures.entries) {
-        if (!key.startsWith('Sampler_sMaterialInput')) continue;
-        if (value is! S2FileTexture) continue;
-        final at = scene.scene.textureAt(value.stem);
-        if (at == null) continue;
-        final a = scene.scene.arrays[at.$1];
-        arrays[key] = scene.textures.texture(a.file, srgb: value.srgb);
-        final n = int.parse(key.substring('Sampler_sMaterialInput'.length));
-        while (layers.length <= n) {
-          layers.add(0);
-        }
-        layers[n] = at.$2;
-        arrayKey += '$key=${a.file}:${value.srgb};';
-      }
-      final key = (
-        d.vertex,
-        d.pixel,
-        scene.dir,
-        batch.pool,
-        d.stencilRef,
-        _stateKey(d.state),
-        d.viewport.join(','),
-        arrayKey,
-        // The bucket binds its first draw's samplers.
-        [
-          for (final MapEntry(:key, :value)
-              in d.pixelResources.samplers.entries)
-            '$key:${_samplerKey(value)}',
-        ].join(';'),
-      );
-      final bucket = buckets[key] ??= _PulledBucket(
+      final bucket = buckets[c.key!] ??= _PulledBucket(
         d,
-        scene,
-        batch.pool,
-        arrays,
+        c.scene!,
+        c.batch!.pool,
+        c.arrays,
       );
-      // The object row: BufferObject's bytes as they lead the row.
       final objectBlock = d.vertexResources.blocks['BufferObject'];
       final ob = objectBlock == null
-          ? Uint8List(objectRow.stride)
+          ? _emptyObject
           : objectBlock.isEmpty
           ? _frameBlocks[objectBlock] ?? objectBlock
           : objectBlock;
-      final object = objectRows[ob] ??= () {
-        final row = Uint8List(objectRow.stride)
-          ..setRange(0, ob.length.clamp(0, objectRow.stride), ob);
-        objects.add(row);
-        return objectRows.length;
+      final object = f.objectAt[ob] ??= () {
+        final i = f.objects.length ~/ objectRow.stride;
+        f.objects.add(ob, ob.length.clamp(0, objectRow.stride));
+        while (f.objects.length % objectRow.stride != 0) {
+          f.objects.add(Uint8List(16));
+        }
+        return i;
       }();
-      // The instance row: BufferInstance's bytes, the texcoord transforms
-      // at identity (the cooked UVs carry them), then our fields.
+      // A role-bound BufferInstance changes per frame; a kept one is in
+      // the cached row already.
+      final at = f.instances.length;
+      f.instances.add(c.row);
       final ib = d.vertexResources.blocks['BufferInstance'];
-      final row = ByteData(instanceRow.stride);
-      final ibytes = ib == null
-          ? null
-          : ib.isEmpty
-          ? _frameBlocks[ib] ?? ib
-          : ib;
-      if (ibytes != null) {
-        row.buffer.asUint8List().setRange(
-          0,
-          ibytes.length.clamp(0, instanceRow['object']),
-          ibytes,
-        );
+      if (ib != null && ib.isEmpty) {
+        final bytes = _frameBlocks[ib] ?? ib;
+        // All of BufferInstance but its texcoord transforms (kept at
+        // identity in the cached row).
+        final uv = instanceRow['sTexCoordTransform0'];
+        final past = instanceRow['sMeshPositionScale'];
+        final end = instanceRow['object'];
+        f.instances.bytes
+          ..setRange(at, at + bytes.length.clamp(0, uv), bytes)
+          ..setRange(
+            at + past,
+            at + bytes.length.clamp(past, end),
+            bytes,
+            past,
+          );
       }
-      for (var t = 0; t < 4; t++) {
-        final at = instanceRow['sTexCoordTransform$t'];
-        row
-          ..setFloat32(at, 0, Endian.little)
-          ..setFloat32(at + 4, 0, Endian.little)
-          ..setFloat32(at + 8, 1, Endian.little)
-          ..setFloat32(at + 12, 1, Endian.little);
-      }
-      final layerAt = words(materials);
-      for (final l in layers) {
-        materials.add(
-          Uint8List(4)..buffer.asByteData().setUint32(0, l, Endian.little),
-        );
-      }
-      while (materials.length % 16 != 0) {
-        materials.addByte(0);
-      }
-      void put(String f, int v) =>
-          row.setUint32(instanceRow[f], v, Endian.little);
-      put('object', object);
-      // A material block either stage declares: the vertex stage may read
-      // the material where the pixel stage doesn't (foliage's sway).
       Uint8List? block(String name) =>
           d.pixelResources.blocks[name] ?? d.vertexResources.blocks[name];
-      put('materialBase', material(block('BufferMaterialBase')));
-      put('materialMain', material(block('BufferMaterialMain')));
-      put('materialTextures', layerAt);
-      put('firstIndex', batch.firstIndex);
-      put('indexCount', batch.indexCount);
-      put('baseVertex', batch.baseVertex);
-      instances.add(row.buffer.asUint8List());
+      final layerAt = f.materials.length ~/ 4;
+      f.materials.add(c.layers);
+      f.instances
+        ..setUint32(at + instanceRow['object'], object)
+        ..setUint32(
+          at + instanceRow['materialBase'],
+          material(block('BufferMaterialBase')),
+        )
+        ..setUint32(
+          at + instanceRow['materialMain'],
+          material(block('BufferMaterialMain')),
+        )
+        ..setUint32(at + instanceRow['materialTextures'], layerAt);
       bucket.instances.add(instanceCount++);
-      indexCounts.add(batch.indexCount);
+      indexCounts.add(c.batch!.indexCount);
     }
     if (buckets.isEmpty) return rest;
     if (S2FrameRunner.trace) {
@@ -317,60 +458,55 @@ extension _RunnerPulled on S2FrameRunner {
         '${rest.length} left to their records $why',
       );
     }
-    // The clusters, bucket by bucket: (instance, cluster) pairs.
-    final clusters = BytesBuilder(copy: false);
-    final ranges = <_PulledBucket, (int, int)>{};
+    if (f.materials.length > 65536) return draws;
+    // The clusters, bucket by bucket: (instance, cluster) pairs, each
+    // bucket's range on a 256-byte boundary (Metal's offset alignment).
+    final ranges = <(_PulledBucket, int, int)>[];
     for (final b in buckets.values) {
-      // Each bucket's range binds at its own offset, which Metal wants on a
-      // 256-byte boundary: pad to it (32 pairs).
-      while (clusters.length % 256 != 0) {
-        clusters.addByte(0);
+      while (f.clusters.length % 256 != 0) {
+        f.clusters.addUint32Pair(0, 0);
       }
-      final start = clusters.length ~/ 8;
+      final start = f.clusters.length ~/ 8;
       for (final i in b.instances) {
         final n = (indexCounts[i] + 191) ~/ 192;
-        for (var c = 0; c < n; c++) {
-          clusters.add(
-            Uint8List(8)
-              ..buffer.asByteData().setUint32(0, i, Endian.little)
-              ..buffer.asByteData().setUint32(4, c, Endian.little),
-          );
+        for (var k = 0; k < n; k++) {
+          f.clusters.addUint32Pair(i, k);
         }
       }
-      ranges[b] = (start, clusters.length ~/ 8 - start);
+      ranges.add((b, start, f.clusters.length ~/ 8 - start));
     }
-    gpu.BufferView upload(Uint8List b) {
-      final buf = gpu.gpuContext.createDeviceBufferWithCopy(
-        ByteData.sublistView(b.isEmpty ? Uint8List(16) : b),
-      );
-      return gpu.BufferView(
-        buf,
-        offsetInBytes: 0,
-        lengthInBytes: buf.sizeInBytes,
-      );
-    }
-
-    final instanceView = upload(instances.toBytes());
-    final objectView = upload(objects.toBytes());
-    final materialBytes = materials.toBytes();
-    if (materialBytes.length > 65536) {
-      // Past one block's worth the rest draw as their plan says.
-      return draws;
-    }
-    final materialView = _uniform(host, materialBytes, 65536);
-    final clusterBytes = clusters.toBytes();
-    final clusterBuffer = gpu.gpuContext.createDeviceBufferWithCopy(
-      ByteData.sublistView(clusterBytes),
+    final slot = f.slots[_runs % 3];
+    final instanceView = _PulledFrameBuffers.put(
+      () => slot.instances,
+      (b) => slot.instances = b,
+      f.instances.bytes,
+      f.instances.length,
     );
-    for (final b in buckets.values) {
-      final (start, count) = ranges[b]!;
+    final objectView = _PulledFrameBuffers.put(
+      () => slot.objects,
+      (b) => slot.objects = b,
+      f.objects.bytes,
+      f.objects.length,
+    );
+    final clusterView = _PulledFrameBuffers.put(
+      () => slot.clusters,
+      (b) => slot.clusters = b,
+      f.clusters.bytes,
+      f.clusters.length,
+    );
+    final materialView = _uniform(
+      host,
+      Uint8List.sublistView(f.materials.bytes, 0, f.materials.length),
+      65536,
+    );
+    for (final (b, start, count) in ranges) {
       if (count == 0) continue;
       _pulledBucket(
         pass,
         b,
         host,
         gpu.BufferView(
-          clusterBuffer,
+          clusterView.buffer,
           offsetInBytes: start * 8,
           lengthInBytes: count * 8,
         ),

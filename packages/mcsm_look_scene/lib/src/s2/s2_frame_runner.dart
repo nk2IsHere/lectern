@@ -57,6 +57,7 @@ class S2FrameRunner {
   /// Our renderer's cooked data: when set, the G-buffer pass draws what it
   /// can in pulled form (s2_runner_pulled.dart).
   S2Pulled? pulled;
+  final _pulledFrame = _PulledFrame();
 
   /// Prints each draw as it is recorded (`MCSM_S2_TRACE=1`).
   static final trace = Platform.environment['MCSM_S2_TRACE'] == '1';
