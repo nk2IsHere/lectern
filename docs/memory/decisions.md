@@ -75,6 +75,7 @@ Specs live in `docs/superpowers/specs/`.
 - **Patched Flutter engine by default (2026-10-17).** `play.sh` builds on our patched engine (`third_party/flutter_engine`) whenever one is fetched or built; `.env` `MCSM_LOCAL_ENGINE=off` means stock.
   Built engines are published as release assets on the private engine repo (`$MCSM_ENGINE_REPO`); `third_party/flutter_engine/RELEASE` names the current one.
   Universal macOS apps are made only by `universal_app.sh`.
+- **Engine releases come in batches (2026-11-11, the owner).** An engine change found along the way (Impeller resending unchanged bindings each draw, the FramebufferBlend validation errors) is recorded in [engine](../areas/engine.md) "Open items" and waits until enough engine fixes have gathered to be worth a release; no release is cut for one such change, and work goes on without it meanwhile.
 - **Vulkan on Windows and Linux (2026-10-26, [design](../superpowers/specs/2026-10-26-mcsm8-vulkan-desktop-design.md)).** Impeller runs on Vulkan where a device works, GLES stays the fallback (`MCSM_RENDERER=gles`); macOS stays on Metal.
 - **Native resolution (2026-10-20).** 3D renders at the window's native resolution; a GPU-bound pass is waste to find and cut, not a setting to trade away.
 - **One G-buffer pass, instancing where it pays (2026-10-25, [design](../superpowers/specs/2026-10-27-perf3-gbuffer-instancing-design.md)).** Solid geometry is drawn twice as in the exe (G-buffer, then the main passes), on every backend.
