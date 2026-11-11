@@ -29,3 +29,4 @@ Rules:
 | [2026-11-09/delay](2026-11-09/delay/README.md) | the recap's game time against the wall clock in the exe and the player | areas/s2.md, areas/perf.md |
 | [2026-11-09/rigvol](2026-11-09/rigvol/README.md) | the volume a cinematic rig's self-shadow camera fits: posed bone spheres | formats/s2/lighting.md |
 | [2026-11-10/walkin](2026-11-10/walkin/README.md) | S2's direct control and new walk animator against the exe: drives, records, comparisons | formats/s2/walk-animator.md |
+| [2026-11-11/look201](2026-11-11/look201/README.md) | S2's crafting items and result preview against the exe | quirks/Q-ui-s2-crafting-item-sizes.md |

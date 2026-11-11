@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-115 entries.
+116 entries.
 
 ## ep101
 
@@ -193,6 +193,7 @@ Residual differences found only by frame comparison go to [known-differences](..
 | Id | Kind | Where | What |
 |---|---|---|---|
 | [Q-ui-reticle-verb-highlight-sticks](Q-ui-reticle-verb-highlight-sticks.md) | faithful | Reticle verb labels (e.g. Ep102 sorenCourtyard) | Reticle verb labels stay yellow after the reticle moves to another verb |
+| [Q-ui-s2-crafting-item-sizes](Q-ui-s2-crafting-item-sizes.md) | faithful | S2 crafting (Ep201 BeaconTown's table: the pumpkin pie and the cake; CaveWonders' table: the torch) | S2's crafting table shows the egg small, and the result preview stands each item on end and spins it at its own size (a huge cake, a thick torch) |
 | [Q-ui-s2-highlight-under-pointer](Q-ui-s2-highlight-under-pointer.md) | faithful | Ep201 BeaconTown, the statue's free build (its Exit button after "No, I want to change it.") and Wink's "Give bone" | S2's buttons and reticle verbs light up only under the pointer |
 | [Q-ui-s2-inventory-timeout](Q-ui-s2-inventory-timeout.md) | faithful | Ep201 BeaconTown, Wink's bone (use_dog) | The inventory stays hidden after a reticle choice until an item changes |
 | [Q-ui-s2-reticle-verb-gap](Q-ui-s2-reticle-verb-gap.md) | faithful | S2 reticle choices with several verbs (Ep201 BeaconTown, the slime dive's Bellyflop, Swan Dive, Double Twist) | S2's stacked reticle verbs have gaps between them, and the reticle in a gap drops the target and its verbs |

@@ -1,0 +1,17 @@
+# debug_frames.txt with the capture only from frame START: the back buffer
+# every EVERY frames (COUNT at most) from START to FRAMES.
+restart
+fmod on=true
+dt 0.033333335
+lua 'H.keep("drive step", 0) return true'
+every code='local on = #H.choices() > 0 and H.imap_active("Dialog") if on then S2CW_R = (rawget(_G, "S2CW_R") or 0) + 1 if S2CW_R == 2 then H.click("ui_dialog_mouse1") H.emit({type = "click", pick = 1}) end else S2CW_R = 0 end ${DRIVE_LUA}'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+debug-start Minecraft201 "${BUTTON}"
+waitframes ${START} 3000
+capture C:/mcsm/oracle/harness/${VMD}/f ${EVERY} ${COUNT} "return GetFrameNumber(), H.kept('drive step') or 0"
+waitframes ${FRAMES} 3000
+capture-stop
+capture-flush
+pause
+events.log
+every
