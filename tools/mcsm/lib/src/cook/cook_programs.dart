@@ -111,8 +111,11 @@ Future<CookedPrograms> cookPrograms(
   written['PulledCull'] = 1;
   // The shader index reads the slice's buffer declarations beside the tree.
   File('$slice/shaders/buffers.glsl').copySync('$out/shaders/buffers.glsl');
-  // The bundler rebuilds only these effects' shards and lists the rest.
-  Directory('$out/shaders/bundle').createSync(recursive: true);
+  // Every pulled program is generated again, so its bundles start afresh
+  // (a cook stopped half way leaves partial files).
+  final bundle = Directory('$out/shaders/bundle');
+  if (bundle.existsSync()) bundle.deleteSync(recursive: true);
+  bundle.createSync(recursive: true);
   final report = impellerc == null
       ? null
       : await buildS2ShaderBundle(

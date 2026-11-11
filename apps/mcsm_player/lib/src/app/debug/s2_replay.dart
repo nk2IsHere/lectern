@@ -19,10 +19,16 @@ Future<void> runS2Replay(
 }) async {
   final index =
       S2ShaderIndex.load(slice) ?? (throw StateError('$slice has no shaders/'));
+  final blobs = <String, Uint8List>{}, byContent = <String, Uint8List>{};
   final plan = planFromJson(
     jsonDecode(File('$dir/plan.json').readAsStringSync())
         as Map<String, Object?>,
-    (name) => File('$dir/blob/$name').readAsBytesSync(),
+    // One object per distinct content, as the codec keeps a block's identity
+    // in play (the files name each write, not each block).
+    (name) => blobs[name] ??= () {
+      final b = File('$dir/blob/$name').readAsBytesSync();
+      return byContent[base64.encode(b)] ??= b;
+    }(),
   );
   // The plan's blocks are its own, read from its files: never changed.
   final runner = S2FrameRunner(S2Assets(slice, index))

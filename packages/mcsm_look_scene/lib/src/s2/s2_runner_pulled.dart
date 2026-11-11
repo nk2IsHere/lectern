@@ -292,11 +292,26 @@ const _rowBlocks = {
   'BufferMaterialMain',
 };
 
-/// A list compared by the identity of its items (a draw's frame blocks and
-/// texture references: the builder's roles and kept objects).
+/// A texture reference as a bucket compares it: by what it names (a plan
+/// read from its files makes a reference object per draw), its bytes by
+/// identity (blocks and texels are kept objects).
+Object _textureKey(S2TextureRef ref) => switch (ref) {
+  S2FileTexture(:final stem, :final srgb) => 'f:$stem:$srgb',
+  final S2TargetTexture t =>
+    't:${t.target}:${t.mip}:${t.mips}:${t.layer}:${t.layers}:${t.srgb}',
+  final S2BufferTexture b => b.bytes,
+  final S2ConstantTexture c => c.texel,
+  final S2BufferTextureRef r =>
+    'r:${r.ref.buffer}:${r.ref.offset}:${r.ref.size}:${r.ref.format}',
+};
+
+/// A list compared by the identity of its items (a draw's frame blocks:
+/// the builder's roles and kept objects), its strings by value.
 class _IdentityKey {
   _IdentityKey(this.items)
-    : hashCode = Object.hashAll([for (final i in items) identityHashCode(i)]);
+    : hashCode = Object.hashAll([
+        for (final i in items) i is String ? i.hashCode : identityHashCode(i),
+      ]);
   final List<Object?> items;
   @override
   final int hashCode;
@@ -306,7 +321,8 @@ class _IdentityKey {
       return false;
     }
     for (var i = 0; i < items.length; i++) {
-      if (!identical(items[i], other.items[i])) return false;
+      final (a, b) = (items[i], other.items[i]);
+      if (a is String ? a != b : !identical(a, b)) return false;
     }
     return true;
   }
@@ -365,6 +381,15 @@ extension _RunnerPulled on S2FrameRunner {
       layers[n] = at.$2;
       arrayKey += '$key=${a.file}:${value.srgb};';
     }
+    // Every material input the pulled pixel stage declares needs a cooked
+    // array (a swapped or another scene's texture may have none).
+    final pixel = d.pixel == null ? null : p.shaders.index.shaders[d.pixel];
+    for (final t in pixel?.textures ?? const <S2TextureSlot>[]) {
+      if (t.name.startsWith('Sampler_sMaterialInput') &&
+          !arrays.containsKey(t.name)) {
+        return _PulledDraw.refused('texture not cooked');
+      }
+    }
     final layerBytes = Uint8List((layers.length * 4 + 15) & ~15);
     for (var i = 0; i < layers.length; i++) {
       layerBytes.buffer.asByteData().setUint32(i * 4, layers[i], Endian.little);
@@ -420,7 +445,10 @@ extension _RunnerPulled on S2FrameRunner {
           for (final MapEntry(:key, :value) in res.blocks.entries)
             if (!_rowBlocks.contains(key)) ...[key, value],
           for (final MapEntry(:key, :value) in res.textures.entries)
-            if (!key.startsWith('Sampler_sMaterialInput')) ...[key, value],
+            if (!key.startsWith('Sampler_sMaterialInput')) ...[
+              key,
+              _textureKey(value),
+            ],
         ],
       ]),
     );
