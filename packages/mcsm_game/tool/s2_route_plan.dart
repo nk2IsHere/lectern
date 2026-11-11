@@ -12,11 +12,14 @@
 /// `--census=<file>` (with `--build-from`) writes every shader the built
 /// frames draw or dispatch, a line each: how many frames, then its id;
 /// `--clock=<file>` each frame's game time, which profile.dart windows by.
+/// `--window=<w>x<h>` sizes the frame for a window of that many pixels as
+/// the player does (S2FrameBuilder.fitWindow; default 1280 × 720).
 ///
 /// ```
 /// dart run tool/s2_route_plan.dart <route.jsonl> --slice=<dir>
 ///     --at=<t>[,<t>...] [--draws=<text>] [--passes=<text>] [--lua=<chunk>]
-///     [--out=<dir>] [--build-from=<t> [--codec] [--slow=<ms>]]
+///     [--out=<dir>] [--window=<w>x<h>]
+///     [--build-from=<t> [--codec] [--slow=<ms>]]
 /// ```
 library;
 
@@ -64,6 +67,10 @@ void main(List<String> args) {
   // The route's start as the player boots it (its drive and idle pins).
   bootStart(g, replay.start!);
   final builder = S2FrameBuilder(S2ShaderIndex.load(slice)!);
+  if (RegExp(r'^(\d+)x(\d+)$').firstMatch(_opt(args, 'window') ?? '')
+      case final m?) {
+    builder.fitWindow(int.parse(m[1]!), int.parse(m[2]!));
+  }
   CameraView? view(String name) {
     final cam = g.scenes.scene(name)?.camera;
     if (cam == null) return null;
