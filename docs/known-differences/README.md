@@ -9,7 +9,7 @@ Proven-faithful behaviour and deliberate changes are [quirks](../quirks/README.m
 One file per entry: `KD-<area>-<slug>.md`, with frontmatter (`id`, `title`, `where`, `size`, `added`, `evidence`) and three short sections: **Difference**, **Evidence**, **Status**; at most 30 lines.
 Ids never change and are never reused.
 
-18 entries.
+19 entries.
 
 ## ep104
 
@@ -58,3 +58,4 @@ Ids never change and are never reused.
 | [KD-ep201-crafting-placement-pose](KD-ep201-crafting-placement-pose.md) | S2 crafting (Ep201 CaveWonders' torch, BeaconTown's cake) | At the crafting table Jesse's placing arm and the result preview's turn are a few frames off the exe's | the arm's reach a few frames ahead or behind on the same chore frame; the preview's turn about 15 frames apart |
 | [KD-ep201-fast-shader-form](KD-ep201-fast-shader-form.md) | S2, every scene (measured in Ep201 adv_orderHallTreasureRoom201, set A1 and the first choice) | S2's shaders run in the fast form, a level off the exact translation on a few pixels | under 0.25 % of a frame's pixels, almost all by 1–2 levels |
 | [KD-ep201-legend-button-frame](KD-ep201-legend-button-frame.md) | S2 pause menu, Settings and its sub-screens (Ep201) | The settings screens' "Previous Menu" legend button draws without its frame | one small mesh missing, the label and icon drawn |
+| [KD-ep201-scatter-loop-level](KD-ep201-scatter-loop-level.md) | Ep201 adv_caveWondersTunnels `sfx_Spider_scatter_lp` (dump 37 of the 2026-11-11 playtest); the 8 S2 scatterer events with 5.1 tracks, a 5.1 master with a stereo-mode PAN and a stereo input bus | S2's 5.1 scatter loops sound louder than FMOD 1.09 renders them | 8–11 dB per spawn on the loop alone; the playtest's window as a whole within about 1 dB |

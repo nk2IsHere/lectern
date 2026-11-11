@@ -232,6 +232,8 @@ The defaults are mix 100, rate 0.8, depth 3. [ORACLE fmod]
 - A snapshot without automation on its intensity property ignores its `Intensity` parameter: `jesseTreehouse` renders bit-identically at 30 and 100. [ORACLE fmod]
 - The intensity property (index 3) is a curve on its `Intensity` parameter (0..100), times the snapshot's own intensity %. [LOCAL]
 - Only non-treehouse snapshots carry an AHDSR on it (1 ms). [LOCAL]
+- An entry's value can be automated: the snapshot property whose index is the entry's id carries a curve on one of the snapshot's parameters and a mapping, evaluated as an event's automated property (volume-type curves add) [LOCAL] (S1: the SlowMo snapshots' 9; S2: 258, every `… ME Volume`, `ME Reverb`, `ME Comp` and `ME Multiband EQ` snapshot the mix events play).
+- FMOD applies the automated value, not the stored one: `MUS ME Reverb` stores its send at 0 dB and maps `MUS Reverb` −80 (the mix event's `Snap Reverb` default) to −80 dB, and the tunnels' fight music under the nine mix events and the cave reverb renders as with no send [ORACLE fmod109 cut37_Music against cut37_mR, data/evidence/audio201].
 
 ## 3D events [ORACLE fmod] [LOCAL research/2026-10-10/sp3d/oracle/render_3d.py] [LOCAL research/2026-10-10/sp3d/oracle/render_pan.py]
 
@@ -279,6 +281,7 @@ The game takes the device's speaker mode: Minecraft2.exe imports `System::getSof
 - A 5.1 bus mixes in 5.1: the low-level master channel group carries six channels (FL FR C LFE SL SR) on a stereo system [ORACLE fmod109].
 - A stereo signal reaches a 5.1 bus as FL and FR; a mono event's output (a mono master track) as FL and FR alike at the mono-to-stereo gain of 0.7071 [ORACLE fmod109 the treasure room's footsteps and `imp_Body_Hits_02`].
 - On a stereo device the output stage folds the 5.1 master: L = FL + 0.7071·C + 0.7071·SL, R = FR + 0.7071·C + 0.7071·SR, the LFE dropped [ORACLE fmod109 FMOD's own WAV writer against the 5.1 capture: equal-energy 5.1 content reads 1 + 2·0.7071 per side] [INF the C and SL coefficients apart, measured only together].
+- A quad strip (layout 4, `AMB_Cave_CreakyDirty`'s track, the only one in S2's banks) carries its quad waveform's four channels as FL, FR, SL and SR: the event's master capture holds those four, C and the LFE silent, and its surround PANs at extent 360 leave them in place (bypassing the master's changes nothing) [ORACLE fmod109 creaky --raw, data/evidence/audio201/ev] [LOCAL fmod_bank inventory].
 - An event strip whose layout is 5.1 runs in the widest format of what feeds it: `sfx_idle_chicken_multi_1_3d`'s mono spawns on 5.1-layout tracks reach the tracks' surround panners as mono and leave them on all five speakers alike [ORACLE fmod109].
 - 760 event panners are in surround mode with a 5.1 target ("Output Speaker" 6), against S1's stereo targets; 4,385 keep S1's stereo target [LOCAL fmod_bank inventory tool].
 - A 5.1 bus's own panner at its defaults passes a 5.1 input unchanged [ORACLE fmod109 c51_pan_bus].
@@ -326,7 +329,10 @@ Parameter 0 is the output grouping (0 default … 4 all 5.1, 6 all LFE), 1–32 
 
 - The compressor sums all six channels' power and applies one gain; the limiter in linked mode takes the loudest channel [ORACLE fmod109 c51_comp, c51_lim].
 - Echo and the three-EQ run per channel [ORACLE fmod109 c51_echo, c51_eq3].
-- The SFX reverb on a 5.1 signal spreads one channel's input to every output channel (an impulse on FL comes out 16 dB lower on the others) [ORACLE fmod109 c51_rev_l]; `bus:/Reverb` stores wet and dry at −80 dB, so it is silent until a reverb snapshot raises them [LOCAL].
+- The SFX reverb on a 5.1 signal takes the sum of all six channels and gives each of the six outputs (the LFE too) the same tail energy, uncorrelated between channels (correlations within ±0.01); dry is each channel × dry [ORACLE fmod109 rv51_imp_*, rv51_noise*, rv51_dry, data/evidence/audio201/rev51].
+  At the cave snapshot's settings (decay 4,100 ms, wet 0 dB, dry −80) noise at −10.8 dBFS on FL alone comes out at −20.8 dB on every channel, 5.9 dB under the stereo form's −14.9 dB per channel for the same input on L; on all six channels it comes out at −13.0 dB each (the six inputs add).
+  An impulse on any one channel gives the same tail on all six; its energy decays about 3.3 dB per 100 ms after the first 200 ms.
+- `bus:/Reverb` stores wet and dry at −80 dB, so it is silent until a reverb snapshot raises them; the cave snapshots (`snapshot:/Reverbs/Cave Wonders`) set wet 0 and dry −80, a wet-only tail [LOCAL].
 - 1.09's compressor has a "Linked" parameter (6, default on); `bus:/Voice/Langs ALT` turns it off [LOCAL dsp_info.py, fmod_bank inventory tool].
 - The lowpass (DSP 3) is no longer bypassed at a cut-off of 22,000 Hz: there it renders as the two Butterworth biquads to 1e-6, a phase shift that S2's "LowPass CutOff" parameters leave on at their default (`sfx_punch_touch_poke_light_cloth_5`: −29 dB residual against a bypass, −75 dB without) [ORACLE fmod109 lp22k_noise, the treasure room's punch]; a new lowpass glides from its default 5,000 Hz over its first block [ORACLE fmod109 lp22k].
 - The PAN DSP has 21 parameters in 1.09 (18 LFE upmix, 19 overall gain, 20 the target speaker mode); 1.06's indices keep their meaning [LOCAL dsp_info.py].

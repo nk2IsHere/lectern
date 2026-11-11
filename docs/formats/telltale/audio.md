@@ -48,7 +48,8 @@ Each sample has a u64 mode word:
 | 7–33 | data offset / 32 |
 | 34–63 | sample count |
 
-- Chunk types seen: 11 = Vorbis (setup CRC32 and seek table), 13 = peak, 4 = comment.
+- Chunk types seen: 11 = Vorbis (setup CRC32 and seek table), 13 = peak, 4 = comment, 14 = Vorbis intra-layers (u32 count).
+- With chunk 14 the sample is one Vorbis stream of mode-word channels × layers channels: S2's `AMB_Cave_CreakyDirty` (201.bank #291, 205.bank #282, the only ones in S2's 13 banks) says 1 channel and 4 layers and is a 4-channel (quad) stream at about 900 kbit/s; its packets decode as 4 channels with the mono setup's codebooks (no coupling), and read as mono they decode to clicks [SRC vgmstream fsb5.c] [ORACLE fmod109 its quad capture] [LOCAL data/evidence/audio201].
 - There are no loop chunks; loops live in the FMOD events.
 
 ## Lossless conversion paths [LOCAL]
@@ -135,5 +136,5 @@ Every voice file and bank sample of both seasons converts by these paths with 0 
 
 ## Open [INF]
 
-- FSB chunk types 5 and 14, and header word 0x1C.
+- FSB chunk type 5, and header word 0x1C.
 - What `.bankwavemap` is for.

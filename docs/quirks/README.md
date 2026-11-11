@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-116 entries.
+119 entries.
 
 ## ep101
 
@@ -139,8 +139,11 @@ Residual differences found only by frame comparison go to [known-differences](..
 
 | Id | Kind | Where | What |
 |---|---|---|---|
+| [Q-ep201-cave-ambience-twice](Q-ep201-cave-ambience-twice.md) | enhancement | Ep201 adv_caveWonders from env_caveWonders_cs_waitALlama_1 | The Cave of Wonders plays its creaky ambience twice once Lluna waits |
 | [Q-ep201-cave-entry-held-walk-pose](Q-ep201-cave-entry-held-walk-pose.md) | faithful | Ep201 adv_caveWonders, env_caveWonders_cs_Enter_1 from about 1 s on | Entering the Cave of Wonders, Jesse holds a mid-stride pose until the player walks |
+| [Q-ep201-crafting-sounds](Q-ep201-crafting-sounds.md) | enhancement | Ep201 adv_beaconTown crafting (and every crafting table) | Crafting plays only a cloth rustle and a placement click per slot, a press per pick and one sound for the result |
 | [Q-ep201-dog-bone-use-end-snap](Q-ep201-dog-bone-use-end-snap.md) | faithful | Ep201 adv_beaconTown free walk, the dog's station (env_beaconTown_use_dog_1, cam_station_dogBone) | Giving the puppy its bone, Jesse snaps from the petting pose to his idle at the chore's end, on the station camera |
+| [Q-ep201-freewalk-music-loud](Q-ep201-freewalk-music-loud.md) | enhancement | Ep201 adv_beaconTown, env_beaconTown_cs_beginFreewalk_3 into the free walk | BeaconTown's free-walk music comes in loud after the credits cue |
 | [Q-ep201-leaves-split-faces](Q-ep201-leaves-split-faces.md) | faithful | Ep201 adv_beaconTown, the opening credits (env_beaconTown_cs_radarTalk_1 about 24.7 s) and every leaf block | The leaf blocks' faces stand apart at their corners |
 | [Q-ep201-pan-camera-reentry-swing](Q-ep201-pan-camera-reentry-swing.md) | faithful | Ep201 adv_beaconTown free walk, cam_nav_180 (from cam_nav_approachingGate) | Walking back into a pan camera's area shows its old aim and swings round to Jesse |
 | [Q-ep201-spider-leap-knockback-snap](Q-ep201-spider-leap-knockback-snap.md) | faithful | Ep201 adv_caveWondersTunnels, the spider fight (skM0_action_spiderAttack, skM0_spiderReadytoJump_knockBackSuccess) | A leaping spider that lands its hit snaps to the ground, and a swing past its damage window passes through it |
