@@ -109,6 +109,14 @@ Work in the coordinator's worktree `data/work/src-render` (branch `render`), new
 
 - **R0a: the G-buffer pass in pulled form, byte-identical.** The S2 runner draws a plan's `gbuffer` pass through the cooked data (`MCSM_S2_PULLED=<cooked dir>`, `s2_runner_pulled.dart`): each draw's BufferObject and BufferInstance bytes become its rows, its material blocks go into the frame's material table, its textures map to array layers, its batch to the cooked batch by the shipped start index; draws sharing programs, pool, state, stencil reference, arrays and samplers form a bucket, drawn as one instanced draw of 64-triangle clusters. On the playtest's BeaconTown frame at 359.9 s (`s2_route_plan --out`, replayed with `--s2-replay`) 218 of the pass's 224 draws go through 14 pulled draws (the 6 skinned ones keep their records), and all 114 targets of the frame are byte-identical with the plan's own records (the glow mask differs between two plain runs too). Found on the way: a vertex stage can read its material (foliage's sway), so material blocks are rewritten in both stages; storage blocks are named `Raw…` as the shader index lists them; Metal wants each bucket's storage range on a 256-byte boundary; the engine gaps are in [engine](../../areas/engine.md) "Open items".
 
+## Plan (R0, after R0a)
+
+R0a showed the pulled form draws the G-buffer pass exactly and records it no slower; it saves nothing yet, because the builder still visits, culls and plans every draw each frame. The order that turns it into savings:
+
+1. **R0b: culling on the GPU.** A compute pass culls each instance's object (its render object's union box, as the exe does; Render Cull off never culled; deformables skip batch spheres) against the camera's planes and writes the visible clusters and one indirect draw's arguments per bucket; the pulled pass draws with `drawIndirect`. Rows then no longer depend on the camera.
+2. **R0c: rows from the builder, kept.** For the pulled passes the builder emits each potential draw's rows (no camera cull, no sort, no per-draw plan object) only when the draw's inputs change; the plan carries the changed rows, the UI side keeps the rest. The builder's walk shrinks to the agents whose world, pose, visibility or keys changed (the change feed, step 2 above).
+3. **R0d: the cascades** (SceneShadowMap, instanced across the four cascades as the exe draws them) in the same form, the skinned meshes through one skinning dispatch into a shared output, then the timed comparison on the owner's route (step 8).
+
 ## Open questions (answered in R0 by measurement)
 
 - Whether the alpha-blended set stays small enough for CPU sorting in every Ep201 scene.
