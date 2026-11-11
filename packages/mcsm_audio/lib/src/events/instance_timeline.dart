@@ -176,6 +176,9 @@ extension _EventTimeline on EventInstance {
         }
       }
       final (fk, down) = _format(s.reader.source, s.bus);
+      final rear = s.bus.wide && s.reader.source.channels >= 4
+          ? s.bus.input51
+          : null;
       // The waveform repeats to fill its box (a 3 s loop on a 10.2 s box
       // plays on without a gap) [O: FMOD 1.06, `SFX_Waterfall` plays
       // continuously, `SFX_metal_move_1` repeats its 0.41 s sound over its
@@ -204,6 +207,7 @@ extension _EventTimeline on EventInstance {
               ? null
               : Float32List.sublistView(gains, done, done + m),
           downmix: down,
+          rear: rear,
         );
         pos += m * s.rate;
         done += m;

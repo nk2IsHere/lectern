@@ -206,7 +206,7 @@ impl Dsp {
                 damp: [0.0; RV_LINES],
                 lp: [0.0; RV_LINES],
                 shelf: Shelf::default(),
-                cut_state: [0.0; 2],
+                cut_state: [0.0; 6],
                 cut_a: 1.0,
                 late_norm: 1.0,
                 early_norm: 1.0,
@@ -270,7 +270,7 @@ impl Dsp {
                 r.damp = [0.0; RV_LINES];
                 r.lp = [0.0; RV_LINES];
                 r.shelf = Shelf::default();
-                r.cut_state = [0.0; 2];
+                r.cut_state = [0.0; 6];
                 r.cut_a = 1.0;
                 r.late_norm = 1.0;
                 r.early_norm = 1.0;

@@ -41,6 +41,8 @@ impl Inst {
             *rate * dpow(2.0, *bend / 12.0)
         };
         let bus_mono = self.strips[bus].mono;
+        // A quad source's rear pair goes to a 5.1 strip's SL and SR.
+        let rear = self.strips[bus].wide && src.channels() >= 4;
         let (mut k, down) = src_format(src, bus_mono);
         let (mut gl, mut gr) = (1.0, 1.0);
         if let Some((l, r)) = *pan {
@@ -59,11 +61,17 @@ impl Inst {
             // to silence (Dart `_Voice.render`).
             let f0 = at.max(from);
             if f0 > at {
+                let st = &mut self.strips[bus];
                 let more = reader_add(
                     cx.sh,
                     &mut *cx.chunk,
                     reader,
-                    &mut self.strips[bus].input,
+                    &mut st.input,
+                    if rear {
+                        Some(&mut st.input51[..])
+                    } else {
+                        None
+                    },
                     at,
                     f0 - at,
                     &mut p,
@@ -83,11 +91,17 @@ impl Inst {
             let n = (frames - f0).min(64 - *faded);
             let g0 = *gain * k * (1.0 - *faded as f64 / 64.0);
             let g1 = *gain * k * (1.0 - (*faded + n) as f64 / 64.0);
+            let st = &mut self.strips[bus];
             let more = reader_add(
                 cx.sh,
                 &mut *cx.chunk,
                 reader,
-                &mut self.strips[bus].input,
+                &mut st.input,
+                if rear {
+                    Some(&mut st.input51[..])
+                } else {
+                    None
+                },
                 f0,
                 n,
                 &mut p,
@@ -108,11 +122,17 @@ impl Inst {
             *pos = p;
             return true;
         }
+        let st = &mut self.strips[bus];
         let more = reader_add(
             cx.sh,
             &mut *cx.chunk,
             reader,
-            &mut self.strips[bus].input,
+            &mut st.input,
+            if rear {
+                Some(&mut st.input51[..])
+            } else {
+                None
+            },
             at,
             frames - at,
             &mut p,

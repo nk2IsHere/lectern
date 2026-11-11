@@ -19,7 +19,7 @@ pub(crate) struct Reverb {
     pub(crate) damp: [f64; RV_LINES],
     pub(crate) lp: [f64; RV_LINES],
     pub(crate) shelf: Shelf,
-    pub(crate) cut_state: [f64; 2],
+    pub(crate) cut_state: [f64; 6],
     pub(crate) cut_a: f64,
     pub(crate) late_norm: f64,
     pub(crate) early_norm: f64,
@@ -169,6 +169,111 @@ pub(crate) fn rv_process(r: &mut Reverb, p: &[f64], buf: &mut [f32], frames: usi
         }
         buf[i * 2] = (dry * l0 + wl) as f32;
         buf[i * 2 + 1] = (dry * r0 + wr) as f32;
+        r.pre_pos = (r.pre_pos + 1) & mask;
+    }
+}
+
+/// Row `r` of the 8-point Hadamard matrix at column `j` (Dart `_row`).
+fn rv_row(r: usize, j: usize) -> f64 {
+    let mut b = r & j;
+    let mut p = 1.0;
+    while b != 0 {
+        if b & 1 == 1 {
+            p = -p;
+        }
+        b >>= 1;
+    }
+    p
+}
+
+/// The 5.1 form (Dart `SfxReverb.process51`): the six channels' sum in,
+/// six uncorrelated outputs at the measured 5.1 level, dry per channel.
+pub(crate) fn rv_process51(r: &mut Reverb, p: &[f64], buf: &mut [f32], frames: usize) {
+    let (wet, dry) = (db_gain(p[11]), db_gain(p[12]));
+    if wet == 0.0 && dry == 0.0 {
+        buf[..frames * 6].fill(0.0);
+        return;
+    }
+    let wet51 = dpow(10.0, opaque(-5.2) / 20.0);
+    let mix = dclamp(p[10], 0.0, 100.0) / 100.0;
+    let ge = cos(mix * PI / 2.0) * r.early_norm * wet * wet51;
+    let gl = sin(mix * PI / 2.0) * r.late_norm * wet * wet51;
+    let early = dround(dclamp(p[1], 0.0, 300.0) * RATE_F / 1000.0);
+    let shortest = *r.line_len.iter().min().unwrap();
+    let late = (early + dround(dclamp(p[2], 0.0, 100.0) * RATE_F / 1000.0) - shortest).max(0);
+    let diffusion = 0.7 * dclamp(p[5], 0.0, 100.0) / 100.0;
+    let cut = p[9] < 20000.0;
+    let s = 1.0 / (RV_LINES as f64).sqrt();
+    let mask = (RV_PRE - 1) as i64;
+    let mut y = [0.0f64; RV_LINES];
+    let ntaps = r.taps.len() / 3;
+    for i in 0..frames {
+        let mut sum = 0.0;
+        for c in 0..6 {
+            sum += buf[i * 6 + c] as f64;
+        }
+        r.pre[r.pre_pos as usize] = r.shelf.tick(sum / 2.0) as f32;
+        let mut e = [0.0f64; 6];
+        if ge != 0.0 {
+            for k in 0..ntaps {
+                let (t, a, b) = (r.taps[k * 3], r.taps[k * 3 + 1], r.taps[k * 3 + 2]);
+                let v = r.pre[((r.pre_pos - (early + dround(t * RATE_F / 1000.0))) & mask) as usize]
+                    as f64;
+                let alt = if k % 2 == 0 { v } else { -v };
+                e[0] += a * v;
+                e[1] += b * v;
+                e[2] += a * b.signum() * v;
+                e[3] += a * b.signum() * alt;
+                e[4] += a * alt;
+                e[5] += b * alt;
+            }
+        }
+        let mut x = r.pre[((r.pre_pos - late) & mask) as usize] as f64;
+        for k in 0..4 {
+            let pp = r.diff_pos[k];
+            let z = r.diff[k][pp] as f64;
+            let v = x + diffusion * z;
+            r.diff[k][pp] = v as f32;
+            x = z - diffusion * v;
+            r.diff_pos[k] = (pp + 1) % RV_DIFF[k];
+        }
+        let mut l = [0.0f64; 6];
+        for j in 0..RV_LINES {
+            let n = r.line[j].len() as i64;
+            let out = r.line[j][imod(r.line_pos[j] - r.line_len[j], n) as usize] as f64;
+            r.lp[j] = (1.0 - r.damp[j]) * out + r.damp[j] * r.lp[j];
+            y[j] = r.lp[j] * r.gain[j];
+            for (c, lc) in l.iter_mut().enumerate() {
+                *lc += rv_row(c + 2, j) * y[j];
+            }
+        }
+        let mut h = 1;
+        while h < RV_LINES {
+            let mut a = 0;
+            while a < RV_LINES {
+                for j in a..a + h {
+                    let (u, v) = (y[j], y[j + h]);
+                    y[j] = u + v;
+                    y[j + h] = u - v;
+                }
+                a += h << 1;
+            }
+            h <<= 1;
+        }
+        for j in 0..RV_LINES {
+            let n = r.line[j].len() as i64;
+            let at = imod(r.line_pos[j], n) as usize;
+            r.line[j][at] = (y[j] * s + x * (if j % 2 == 0 { 1.0 } else { -1.0 })) as f32;
+            r.line_pos[j] = imod(r.line_pos[j] + 1, n);
+        }
+        for c in 0..6 {
+            let mut w = ge * e[c] + gl * l[c] * s;
+            if cut {
+                r.cut_state[c] += (w - r.cut_state[c]) * r.cut_a;
+                w = r.cut_state[c];
+            }
+            buf[i * 6 + c] = (dry * buf[i * 6 + c] as f64 + w) as f32;
+        }
         r.pre_pos = (r.pre_pos + 1) & mask;
     }
 }

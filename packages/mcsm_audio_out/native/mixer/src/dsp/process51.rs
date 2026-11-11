@@ -46,11 +46,8 @@ impl Dsp {
                 buf[..frames * 6].fill(0.0);
                 true
             }
-            State::Reverb(_) => {
-                if p[11] > -80.0 || p[12] > -80.0 {
-                    return false;
-                }
-                buf[..frames * 6].fill(0.0);
+            State::Reverb(r) => {
+                reverb::rv_process51(r, p, buf, frames);
                 true
             }
             State::Compressor {

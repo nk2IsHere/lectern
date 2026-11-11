@@ -278,11 +278,18 @@ impl Inst {
                     }
                 }
                 let mut at_pos = pos;
+                let st = &mut self.strips[bus];
+                let rear = st.wide && s.reader.src.channels() >= 4;
                 reader_add(
                     cx.sh,
                     &mut *cx.chunk,
                     &mut s.reader,
-                    &mut self.strips[bus].input,
+                    &mut st.input,
+                    if rear {
+                        Some(&mut st.input51[..])
+                    } else {
+                        None
+                    },
                     at + lo - c + done,
                     m,
                     &mut at_pos,

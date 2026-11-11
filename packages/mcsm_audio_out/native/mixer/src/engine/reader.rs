@@ -259,6 +259,7 @@ pub(crate) fn reader_add(
     chunk: &mut [f32],
     rd: &mut Reader,
     out: &mut [f32],
+    mut rear: Option<&mut [f32]>,
     at: i64,
     n: i64,
     posp: &mut f64,
@@ -338,6 +339,27 @@ pub(crate) fn reader_add(
             }
         }
         let o = ((at + i) * 2) as usize;
+        // A quad source's third and fourth channels into a 5.1 strip's SL
+        // and SR (Dart `SourceReader._rears`).
+        if let Some(rb) = rear.as_deref_mut() {
+            if ch >= 4 {
+                let (sl0, sr0, sl1, sr1);
+                if lp {
+                    src_read(sh, rd, None, f, 1);
+                    let (a, b) = (rd.one[2] as f64, rd.one[3] as f64);
+                    src_read(sh, rd, None, if f + 1 < frames { f + 1 } else { 0 }, 1);
+                    (sl0, sr0, sl1, sr1) = (a, b, rd.one[2] as f64, rd.one[3] as f64);
+                } else {
+                    let k = ((f - base) * ch) as usize;
+                    let n = if f + 1 < frames { ch as usize } else { 0 };
+                    (sl0, sr0) = (chunk[k + 2] as f64, chunk[k + 3] as f64);
+                    (sl1, sr1) = (chunk[k + n + 2] as f64, chunk[k + n + 3] as f64);
+                }
+                let q = ((at + i) * 6) as usize;
+                rb[q + 4] = (rb[q + 4] as f64 + (sl0 + (sl1 - sl0) * frac) * g * pan_l) as f32;
+                rb[q + 5] = (rb[q + 5] as f64 + (sr0 + (sr1 - sr0) * frac) * g * pan_r) as f32;
+            }
+        }
         let mut l = (l0 + (l1 - l0) * frac) * g;
         let mut r = (r0 + (r1 - r0) * frac) * g;
         if downmix {

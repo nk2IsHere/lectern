@@ -33,7 +33,7 @@ Map<String, int> _compute(EventDef d) {
       final bus = i.outputBus ?? via ?? d.masterTrack.guid;
       if (bus != b.guid) return;
       final w = i.waveform;
-      if (w != null && w.channels > f) f = w.channels >= 6 ? 6 : 2;
+      if (w != null && w.channels > f) f = w.channels >= 4 ? 6 : 2;
       for (final (_, e) in i.entries) {
         inst(e, bus);
       }
@@ -50,14 +50,14 @@ Map<String, int> _compute(EventDef d) {
     }
     for (final t in strips) {
       if (t.output != b.guid || identical(t, b)) continue;
-      final g = ends51(t) ? 6 : (t.inputChannelLayout == 6 ? sources(t) : 2);
+      final g = ends51(t) ? 6 : (_wide(t) ? sources(t) : 2);
       if (g > f) f = g;
     }
     return f;
   }
 
   for (final b in strips) {
-    if (b.inputChannelLayout == 6) out[b.guid] = sources(b);
+    if (_wide(b)) out[b.guid] = sources(b);
   }
   // A strip under which a strip ends in 5.1 runs in 5.1.
   for (final t in [...d.tracks, ...d.returns]) {
@@ -72,6 +72,11 @@ Map<String, int> _compute(EventDef d) {
   }
   return out;
 }
+
+/// A 5.1 (6) or quad (4) layout: a quad strip runs as 5.1 with its four
+/// channels on FL FR SL SR [ORACLE fmod109 `AMB_Cave_CreakyDirty`'s
+/// master capture: FL, FR, SL and SR only].
+bool _wide(BusDef b) => b.inputChannelLayout == 6 || b.inputChannelLayout == 4;
 
 /// Strip [b] ends in 5.1: it runs in 5.1 ([format] 6) or has a surround PAN.
 bool ends51(BusDef b, [int? format]) =>

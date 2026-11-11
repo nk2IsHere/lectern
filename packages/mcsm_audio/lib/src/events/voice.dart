@@ -3,7 +3,9 @@ import 'dart:typed_data';
 import '../engine/pcm_source.dart';
 
 /// Reads [source] at a fractional frame position with linear interpolation
-/// (FMOD's default resampler) into stereo frames; mono plays dual-mono.
+/// (FMOD's default resampler) into stereo frames; mono plays dual-mono. A
+/// source of four or more channels (quad: FL FR SL SR) adds its third and
+/// fourth into [addInto]'s `rear`, a 5.1 buffer's SL and SR, when given.
 class SourceReader {
   SourceReader(this.source);
   final PcmSource source;
@@ -28,6 +30,7 @@ class SourceReader {
     bool downmix = false,
     double panL = 1,
     double panR = 1,
+    Float32List? rear,
   }) {
     final frames = source.frames;
     if (frames <= 0) return null;
@@ -76,6 +79,11 @@ class SourceReader {
         }
       }
       final o = (at + i) * 2;
+      if (rear != null && ch >= 4) {
+        final (sl0, sr0, sl1, sr1) = _rears(loop, f, first, frames, ch);
+        rear[(at + i) * 6 + 4] += (sl0 + (sl1 - sl0) * frac) * g * panL;
+        rear[(at + i) * 6 + 5] += (sr0 + (sr1 - sr0) * frac) * g * panR;
+      }
       var l = (l0 + (l1 - l0) * frac) * g, r = (r0 + (r1 - r0) * frac) * g;
       if (downmix) l = r = (l + r) * 0.7071067811865476;
       out[o] += l * panL;
@@ -83,5 +91,31 @@ class SourceReader {
       pos += rate;
     }
     return pos >= frames && !loop ? null : pos;
+  }
+
+  /// Channels 2 and 3 at frame [f] and the next (wrapping when [loop]).
+  (double, double, double, double) _rears(
+    bool loop,
+    int f,
+    int first,
+    int frames,
+    int ch,
+  ) {
+    if (loop) {
+      source.read(_one, f, 1);
+      final a = _one[2], b = _one[3];
+      source.read(_one, f + 1 < frames ? f + 1 : 0, 1);
+      return (a, b, _one[2], _one[3]);
+    }
+    final k = (f - first) * ch;
+    if (f + 1 < frames) {
+      return (
+        _chunk[k + 2],
+        _chunk[k + 3],
+        _chunk[k + ch + 2],
+        _chunk[k + ch + 3],
+      );
+    }
+    return (_chunk[k + 2], _chunk[k + 3], _chunk[k + 2], _chunk[k + 3]);
   }
 }

@@ -122,6 +122,8 @@ class _Voice extends _Sound {
     final r = bend == 0 ? rate : rate * libm.dpow(2, bend / 12);
     var (k, down) = _format(reader.source, bus);
     var gl = 1.0, gr = 1.0;
+    // A quad source's rear pair goes to a 5.1 strip's SL and SR.
+    final rear = bus.wide && reader.source.channels >= 4 ? bus.input51 : null;
     if (pan case (final l, final r)) {
       if (bus.mono) {
         // A mono bus hears the distance only.
@@ -152,6 +154,7 @@ class _Voice extends _Sound {
           downmix: down,
           panL: gl,
           panR: gr,
+          rear: rear,
         );
         if (next == null) return false;
         pos = next;
@@ -169,6 +172,7 @@ class _Voice extends _Sound {
         downmix: down,
         panL: gl,
         panR: gr,
+        rear: rear,
       );
       faded += n;
       fadeFrom = 0;
@@ -188,6 +192,7 @@ class _Voice extends _Sound {
       downmix: down,
       panL: gl,
       panR: gr,
+      rear: rear,
     );
     if (next == null) return false;
     pos = next;

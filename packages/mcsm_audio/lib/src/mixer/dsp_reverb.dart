@@ -44,7 +44,7 @@ class SfxReverb extends Dsp {
   final _damp = List.filled(_lines, 0.0);
   final _lp = List.filled(_lines, 0.0);
   final _shelf = _Shelf();
-  final _cutState = [0.0, 0.0];
+  final _cutState = List.filled(6, 0.0);
   double _cutA = 1;
   double _lateNorm = 1, _earlyNorm = 1;
 
@@ -153,15 +153,104 @@ class SfxReverb extends Dsp {
 
   double _delayed(int samples) => _pre[(_prePos - samples) & (_pre.length - 1)];
 
-  /// On a 5.1 bus (S2's `bus:/Reverb`) only the silent setting is known:
-  /// wet and dry both at −80 dB, as the bus stores them, give silence; any
-  /// other setting is reported and passes the input [I].
+  /// On a 5.1 bus (S2's `bus:/Reverb`, its snapshots' reverbs): the wet
+  /// input is all six channels' sum; each of the six outputs (the LFE too)
+  /// carries the reverb at equal energy, uncorrelated with the others, at
+  /// [_wet51] of the stereo form's level for the same input; the dry part
+  /// is each channel × dry [ORACLE fmod109 rv51_imp_*, rv51_noise*,
+  /// rv51_dry]. The outputs are the network's lines through rows 2–7 of
+  /// the 8-point Hadamard matrix (row 1, which feeds the input in, carries
+  /// more) and the early taps a, b, a·sign b and their alternations by tap
+  /// [I: decorrelated, equal and at the level measured].
   @override
   bool process51(Float32List buf, int frames) {
-    if (params[11] > -80 || params[12] > -80) return false;
-    buf.fillRange(0, frames * 6, 0);
+    final wet = dbGain(params[11]), dry = dbGain(params[12]);
+    if (wet == 0 && dry == 0) {
+      buf.fillRange(0, frames * 6, 0);
+      return true;
+    }
+    final mix = params[10].clamp(0, 100) / 100;
+    final ge = libm.cos(mix * math.pi / 2) * _earlyNorm * wet * _wet51;
+    final gl = libm.sin(mix * math.pi / 2) * _lateNorm * wet * _wet51;
+    final early = (params[1].clamp(0, 300) * mixRate / 1000).round();
+    final late = math.max(
+      0,
+      early +
+          (params[2].clamp(0, 100) * mixRate / 1000).round() -
+          _lineLen.reduce(math.min),
+    );
+    final diffusion = 0.7 * params[5].clamp(0, 100) / 100;
+    final cut = params[9] < 20000;
+    final s = 1 / math.sqrt(_lines);
+    final y = List.filled(_lines, 0.0);
+    final e = List.filled(6, 0.0), l = List.filled(6, 0.0);
+    for (var i = 0; i < frames; i++) {
+      var sum = 0.0;
+      for (var c = 0; c < 6; c++) {
+        sum += buf[i * 6 + c];
+      }
+      _pre[_prePos] = _shelf.tick(sum / 2);
+      e.fillRange(0, 6, 0);
+      if (ge != 0) {
+        for (final (k, (t, a, b)) in _taps.indexed) {
+          final v = _delayed(early + (t * mixRate / 1000).round());
+          final alt = k.isEven ? v : -v;
+          e[0] += a * v;
+          e[1] += b * v;
+          e[2] += a * b.sign * v;
+          e[3] += a * b.sign * alt;
+          e[4] += a * alt;
+          e[5] += b * alt;
+        }
+      }
+      var x = _delayed(late);
+      for (var k = 0; k < _diff.length; k++) {
+        final d = _diff[k], p = _diffPos[k];
+        final z = d[p];
+        final v = x + diffusion * z;
+        d[p] = v;
+        x = z - diffusion * v;
+        _diffPos[k] = (p + 1) % d.length;
+      }
+      l.fillRange(0, 6, 0);
+      for (var j = 0; j < _lines; j++) {
+        final d = _line[j];
+        final out = d[(_linePos[j] - _lineLen[j]) % d.length];
+        _lp[j] = (1 - _damp[j]) * out + _damp[j] * _lp[j];
+        y[j] = _lp[j] * _gain[j];
+        for (var c = 0; c < 6; c++) {
+          l[c] += _row(c + 2, j) * y[j];
+        }
+      }
+      _hadamard(y);
+      for (var j = 0; j < _lines; j++) {
+        final d = _line[j];
+        d[_linePos[j] % d.length] = y[j] * s + x * (j.isEven ? 1 : -1);
+        _linePos[j] = (_linePos[j] + 1) % d.length;
+      }
+      for (var c = 0; c < 6; c++) {
+        var w = ge * e[c] + gl * l[c] * s;
+        if (cut) w = _cutState[c] += (w - _cutState[c]) * _cutA;
+        buf[i * 6 + c] = dry * buf[i * 6 + c] + w;
+      }
+      _prePos = (_prePos + 1) & (_pre.length - 1);
+    }
     return true;
   }
+
+  /// Row [r] of the 8-point Hadamard matrix at column [j]: the parity of
+  /// the bits they share.
+  static double _row(int r, int j) {
+    var b = r & j, p = 1.0;
+    while (b != 0) {
+      if (b & 1 == 1) p = -p;
+      b >>= 1;
+    }
+    return p;
+  }
+
+  /// Each 5.1 output against the stereo form's per-channel level.
+  static final _wet51 = libm.dpow(10, -5.2 / 20);
 
   @override
   bool process(Float32List buf, int frames, {bool mono = false}) {

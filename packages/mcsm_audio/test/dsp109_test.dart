@@ -162,6 +162,40 @@ void main() {
       expect(buf[4799 * 6 + 1], 0);
       expect(buf[4799 * 6], lessThan(0.5));
     });
+
+    // The cave snapshot's setting (wet 0 dB, dry −80): FMOD's 5.1 reverb
+    // takes the six channels' sum and gives every channel the same
+    // uncorrelated tail; noise at −10.8 dBFS on FL alone comes out at
+    // −20.8 dB on each of the six [ORACLE fmod109 rv51_noiseL].
+    test('the SFX reverb spreads the channels\' sum to all six', () {
+      final r = SfxReverb();
+      const p = [4100.0, 15, 22, 5000, 56, 100, 100, 250, 0, 20000, 58.55];
+      for (var k = 0; k < p.length; k++) {
+        r.set(k, p[k].toDouble());
+      }
+      r
+        ..set(11, 0)
+        ..set(12, -80);
+      var s = 1;
+      final energy = List.filled(6, 0.0);
+      const n = 48000 * 6, from = 48000 * 3;
+      for (var at = 0; at < n; at += 1024) {
+        final buf = Float32List(6 * 1024);
+        for (var i = 0; i < 1024; i++) {
+          s = (s * 1664525 + 1013904223) & 0xFFFFFFFF;
+          buf[i * 6] = s / 4294967296.0 - 0.5;
+        }
+        r.process51(buf, 1024);
+        if (at < from) continue;
+        for (var i = 0; i < 1024 * 6; i++) {
+          energy[i % 6] += buf[i] * buf[i];
+        }
+      }
+      for (final e in energy) {
+        final db = 10 * math.log(e / (n - from)) / math.ln10;
+        expect(db, closeTo(-20.8, 1.0));
+      }
+    });
   });
 
   final dir = mcsmPath('evidence/s2e1/oracle/dsp');

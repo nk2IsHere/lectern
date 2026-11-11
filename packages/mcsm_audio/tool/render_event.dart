@@ -33,7 +33,8 @@ void main(List<String> args) {
     if (!File(key).existsSync()) {
       final r = Process.runSync('ffmpeg', [
         '-v', 'error', '-y', '-i', src, '-f', 'f32le', //
-        '-ac', '$channels', '-ar', '$rate', key,
+        // ffmpeg's -ac 4 remixes quad to 4.0 (FL FR FC BC); quad stays.
+        if (channels <= 2) ...['-ac', '$channels'], '-ar', '$rate', key,
       ]);
       if (r.exitCode != 0) {
         stderr.writeln('ffmpeg $src: ${r.stderr}');
@@ -57,7 +58,11 @@ void main(List<String> args) {
     if (!File(key).existsSync()) {
       final r = Process.runSync('ffmpeg', [
         '-v', 'error', '-y', '-i', src, '-f', 'f32le', //
-        '-ac', '${w.channels}', '-ar', '${w.rate}', key,
+        // ffmpeg's -ac 4 remixes quad to 4.0 (FL FR FC BC); quad stays.
+        if (w.channels <= 2) ...['-ac', '${w.channels}'],
+        '-ar',
+        '${w.rate}',
+        key,
       ]);
       if (r.exitCode != 0) {
         stderr.writeln('ffmpeg $src: ${r.stderr}');

@@ -90,6 +90,9 @@ class BusStrip {
   /// after a surround PAN, else 2.
   int get outputChannels => _wide || _surround >= 0 ? 6 : 2;
 
+  /// It mixes its input in 5.1 ([input51]).
+  bool get wide => _wide;
+
   /// The block's output is mono (dual-mono).
   bool outputMono = false;
   double? _gain;

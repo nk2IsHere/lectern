@@ -7,8 +7,10 @@
 ///
 /// usage: `dart run tool/native_parity.dart <slice> <out dir>`
 /// `[--every=n] [--offset=k] [--limit=n] [--seed=n] [--cache=dir] [--spatial]`
-/// `[--expect=<checksum>]`
+/// `[--expect=<checksum>]` `[--only=<regex>]` `[--session=<jsonl>]`
 /// (--spatial: only events whose sound depends on their 3D position;
+/// --only: only the events whose path matches; --session: a recorded
+/// session's commands in place of the generated script;
 /// --expect: fail unless the render's checksum, FNV-1a 64 of its float32
 /// bytes, is this one: CI's synthetic session has one checksum on every
 /// platform, as the maths is portable).
@@ -16,6 +18,7 @@
 /// they are (tool/synthetic_slice.dart writes such a slice for CI).
 library;
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -34,6 +37,10 @@ void main(List<String> args) {
   final offset = int.parse(_opt(args, 'offset') ?? '0');
   final limit = int.parse(_opt(args, 'limit') ?? '1000000');
   final seed = int.parse(_opt(args, 'seed') ?? '0');
+  final only = switch (_opt(args, 'only')) {
+    final String r => RegExp(r),
+    null => null,
+  };
   final cache =
       _opt(args, 'cache') ?? '${Directory.systemTemp.path}/mcsm-pcm-cache';
   Directory(cache).createSync(recursive: true);
@@ -66,7 +73,8 @@ void main(List<String> args) {
     if (!File(key).existsSync()) {
       final res = Process.runSync('ffmpeg', [
         '-v', 'error', '-y', '-i', src, '-f', 'f32le', //
-        '-ac', '$ch', '-ar', '$r', key,
+        // ffmpeg's -ac 4 remixes quad to 4.0 (FL FR FC BC); quad stays.
+        if (ch <= 2) ...['-ac', '$ch'], '-ar', '$r', key,
       ]);
       if (res.exitCode != 0) return null;
     }
@@ -128,6 +136,7 @@ void main(List<String> args) {
   final paths = events.entries
       .where((e) => e.value.kind != 'snapshot')
       .where((e) => !args.contains('--spatial') || e.value.spatial)
+      .where((e) => only == null || only.hasMatch(e.key))
       .toList();
   for (var i = offset; i < paths.length && k < limit; i += every, k++) {
     final MapEntry(key: path, value: def) = paths[i];
@@ -227,6 +236,18 @@ void main(List<String> args) {
       at += 4800 * (def.maxPolyphony + 2) + 96000;
     }
     t = at;
+  }
+  // --session: a recorded session's commands (route_audio.dart's or the
+  // player's audio_session.jsonl) in place of the generated script.
+  if (_opt(args, 'session') case final path?) {
+    script.clear();
+    for (final line in File(path).readAsLinesSync()) {
+      if (line.isEmpty) continue;
+      final j = jsonDecode(line) as Map<String, Object?>;
+      script.add((j['f']! as int, commandFromJson((j['c']! as Map).cast())));
+    }
+    t = script.map((c) => c.$1).fold(0, math.max);
+    st = 0;
   }
   // In time order; commands at the same frame keep their order (a start
   // before its first 3D position).
