@@ -332,6 +332,29 @@ class _IdentityKey {
   }
 }
 
+/// `MCSM_S2_PULLED_STATS=1`: every 120 prepares, their time (p50, p90)
+/// and how many draws' pulled forms were made new.
+class _PulledStats {
+  static final on = Platform.environment['MCSM_S2_PULLED_STATS'] == '1';
+  final _us = <int>[];
+  int made = 0;
+
+  void add(int us, void Function(String)? warn) {
+    if (!on) return;
+    _us.add(us);
+    if (_us.length < 120) return;
+    _us.sort();
+    warn?.call(
+      's2 pulled stats: prepare p50 ${_us[60] / 1000} ms p90 '
+      '${_us[108] / 1000} ms max ${_us.last / 1000} ms; $made forms made',
+    );
+    _us.clear();
+    made = 0;
+  }
+}
+
+final _pulledStats = _PulledStats();
+
 final _pulledOnly = Platform.environment['MCSM_S2_PULLED_ONLY']?.split(',');
 
 String _samplerKey(S2SamplerState s) =>
@@ -341,6 +364,7 @@ String _samplerKey(S2SamplerState s) =>
 extension _RunnerPulled on S2FrameRunner {
   /// [d] in pulled form, made on its first frame and kept with it.
   _PulledDraw _pulledOf(S2DrawPlan d) => _pulledForms[d] ??= () {
+    _pulledStats.made++;
     final p = pulled!;
     final g = d.geometry;
     final reason = switch (g) {
@@ -474,6 +498,20 @@ extension _RunnerPulled on S2FrameRunner {
   /// arguments; the rest stay for the plan's own records. Null when none is
   /// pulled.
   _PulledPrepared? _pulledPrepare(
+    gpu.CommandBuffer cb,
+    String pass,
+    List<S2DrawPlan> draws,
+    S2UniformRing host,
+  ) {
+    final clock = Stopwatch()..start();
+    try {
+      return _pulledPrepareTimed(cb, pass, draws, host);
+    } finally {
+      _pulledStats.add(clock.elapsedMicroseconds, warn);
+    }
+  }
+
+  _PulledPrepared? _pulledPrepareTimed(
     gpu.CommandBuffer cb,
     String pass,
     List<S2DrawPlan> draws,

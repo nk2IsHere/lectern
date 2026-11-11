@@ -56,11 +56,13 @@ Future<void> runS2Replay(
   );
   if (bench != null && bench > 0) {
     final record = <double>[], render = <double>[], compute = <double>[];
+    final gpuOwn = <double>[];
     for (var i = 0; i < bench; i++) {
       await runner.run(plan);
       record.add(runner.lastRecordMs);
       render.add(runner.lastRenderMs);
       compute.add(runner.lastComputeMs);
+      gpuOwn.add(runner.lastGpuOwnMs);
     }
     String p(List<double> v, double q) {
       final s = [...v]..sort();
@@ -72,7 +74,8 @@ Future<void> runS2Replay(
     log(
       's2 replay bench: $bench runs, record p10 ${p(record, .1)} p50 '
       '${p(record, .5)} p90 ${p(record, .9)} ms (render p50 '
-      '${p(render, .5)}, compute p50 ${p(compute, .5)})',
+      '${p(render, .5)}, compute p50 ${p(compute, .5)}); GPU p50 '
+      '${p(gpuOwn, .5)} p90 ${p(gpuOwn, .9)} ms',
     );
   }
   final out = Directory('$dir/${cooked == null ? 'ours' : 'ours_pulled'}')
