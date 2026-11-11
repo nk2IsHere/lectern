@@ -40,6 +40,11 @@ final class _SkinPool {
 final class _KeptBatch {
   _KeptBatch(String key) : role = S2FrameRole('skin batch $key');
   final S2FrameRole role;
+
+  /// The palettes and object rows, written in place each frame (a plan's
+  /// role bytes are copied when it is sent, before the next frame is
+  /// built): a new buffer a frame was megabytes of garbage a second.
+  Float32List texels = Float32List(0);
   Uint8List? meshes, groups;
   S2DispatchPlan? plan;
 
@@ -101,7 +106,8 @@ S2DispatchPlan? _finishBatched(S2Frame f, List<_Skinned> all, String id) {
   );
   // The palettes, then each mesh's object rows: BufferObject's world matrix,
   // its first member (three vec4s).
-  final texels = Float32List(floats);
+  if (keep.texels.length < floats) keep.texels = Float32List(floats * 2);
+  final texels = keep.texels;
   final rows = Uint32List(posed.length * 12);
   final groups = <int>[];
   var at = 0;
@@ -139,7 +145,10 @@ S2DispatchPlan? _finishBatched(S2Frame f, List<_Skinned> all, String id) {
   // frames keep the same skinned set), so the dispatch is kept too.
   final meshes = _same(keep.meshes, rowBytes) ? keep.meshes! : rowBytes;
   final groupTable = _same(keep.groups, groupBytes) ? keep.groups! : groupBytes;
-  final palettes = f.context.role(keep.role, texels.buffer.asUint8List());
+  final palettes = f.context.role(
+    keep.role,
+    Uint8List.sublistView(texels, 0, floats),
+  );
   final had = keep.plan;
   if (had != null &&
       identical(meshes, keep.meshes) &&
