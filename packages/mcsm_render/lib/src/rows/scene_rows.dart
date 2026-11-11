@@ -55,7 +55,7 @@ abstract final class ObjectFlags {
 /// member for member (effects/buffers.glsl), read as `Instance.<member>` by
 /// the pulled effects; the position decode members stay at identity, as
 /// the cooked pools hold the editable form's float positions. The
-/// renderer's own fields follow: the object and material rows, the
+/// renderer's own fields follow: the object row, the material's words, the
 /// pipeline bucket, where the batch's triangles are in its cooked pool, its
 /// skinning output and its bounding sphere.
 final instanceRow = RowLayout('InstanceRow', const [
@@ -72,7 +72,11 @@ final instanceRow = RowLayout('InstanceRow', const [
   RowField('sLightmapPageIndex', FieldType.float),
   // The renderer's own.
   RowField('object', FieldType.uint),
-  RowField('material', FieldType.uint),
+  // Word offsets in the material table: the material's BufferMaterialBase
+  // and BufferMaterialMain blocks and its texture inputs' array layers.
+  RowField('materialBase', FieldType.uint),
+  RowField('materialMain', FieldType.uint),
+  RowField('materialTextures', FieldType.uint),
   RowField('bucket', FieldType.uint),
   RowField('flags', FieldType.uint),
   RowField('firstIndex', FieldType.uint),

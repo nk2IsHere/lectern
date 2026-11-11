@@ -1,0 +1,95 @@
+import 'package:mcsm_tool/src/cook/pulled_program.dart';
+import 'package:test/test.dart';
+
+// Shaped like the slicer's native programs (header, defines, a body
+// include, main copying registers); no game shader text.
+const _vertex = '''
+#version 460 core
+uniform BufferObject {
+  vec4 sWorldMatrix[3];
+} Object;
+uniform BufferInstance {
+  vec4 sLightmapTransform;
+} Instance;
+uvec4 v0, v1, o0, o1;
+layout(location = 0) in vec4 vsi0_POSITION0; // POSITION0(r0)
+layout(location = 1) in vec2 vsi1_TEXCOORD5; // TEXCOORD5(r1)
+layout(location = 0) out vec4 vso0; // TEXCOORD2(r0)
+#define IN_POSITION0 vsi0_POSITION0
+#include "SceneGBuffer/bodies/x.glsl"
+
+void main() {
+  v0 = floatBitsToUint(vsi0_POSITION0);
+  shaderMain();
+}
+''';
+
+const _pixel = '''
+#version 460 core
+uniform BufferMaterialBase { uvec4 data[2]; } cb0;
+uniform texture2D Sampler_sMaterialInput3; // t0
+uniform sampler s0;
+layout(location = 0) in vec4 psi0; // TEXCOORD0(r0)
+#define BufferMaterialBase_B cb0
+#define Sampler_sMaterialInput3_S s0
+#include "SceneGBuffer/bodies/y.glsl"
+
+void main() {
+  shaderMain();
+}
+''';
+
+void main() {
+  test('pool streams by semantic', () {
+    expect(poolStreamOf('TEXCOORD5'), (stream: 'UV5', kind: 'vec2'));
+    expect(poolStreamOf('COLOR1')?.stream, '_COLOR_1');
+    expect(poolStreamOf('SV_VertexID'), isNull);
+  });
+
+  test('a vertex stage reads its inputs from the pools at its cluster', () {
+    final g = pulledVertex(_vertex, location: 7)!;
+    expect(g, isNot(contains('in vec4 vsi0_POSITION0')));
+    expect(g, contains('vec4 vsi0_POSITION0;'));
+    expect(g, contains('ObjectRow Object;'));
+    expect(g, contains('InstanceRow Instance;'));
+    expect(g, contains('buffer PoolPOSITION { float d[]; }'));
+    expect(g, contains('buffer PoolUV5 { float d[]; }'));
+    // POSITION's three floats with D3D's w = 1.
+    expect(
+      g,
+      contains(
+        'vsi0_POSITION0 = vec4(vec3(poolPOSITION.d[v * 3u], '
+        'poolPOSITION.d[v * 3u + 1u], poolPOSITION.d[v * 3u + 2u]), 1.0);',
+      ),
+    );
+    expect(g, contains('flat out uint vPulledInstance'));
+    expect(g, contains('void main() {\n  pullVertex();'));
+    expect(g, contains('min(cluster * 192u + uint(gl_VertexIndex)'));
+  });
+
+  test('an input with no pool stream refuses the program', () {
+    expect(
+      pulledVertex(_vertex.replaceAll('TEXCOORD5', 'PSIZE0'), location: 7),
+      isNull,
+    );
+  });
+
+  test('a pixel stage copies its material and samples arrays', () {
+    final g = pulledPixel(_pixel, location: 7);
+    expect(g, contains('PulledBufferMaterialBase cb0;'));
+    expect(g, contains('uniform texture2DArray Sampler_sMaterialInput3;'));
+    expect(g, contains('vec4 pulledTex3(uint unused, vec2 uv)'));
+    expect(g, contains('#define PULLED_TEX'));
+    expect(g.indexOf('vec4 pulledTex3'), lessThan(g.indexOf('#include')));
+    expect(g, contains('i < 2u'));
+  });
+
+  test("a body's TEX switches to the pulled form only when asked", () {
+    final b = pulledBody(
+      '#define TEX(n) texture(sampler2D(Sampler_sMaterialInput##n, '
+      'Sampler_sMaterialInput##n##_S)\nvoid shaderMain() {}\n',
+    );
+    expect(b, contains('#ifdef PULLED_TEX\n#define TEX(n) pulledTex##n(0u'));
+    expect(b, contains('#endif\nvoid shaderMain'));
+  });
+}

@@ -2,7 +2,9 @@ import 'dart:io';
 
 import 'package:args/command_runner.dart';
 
+import '../cook/cook_programs.dart';
 import '../cook/cook_scene.dart';
+import '../slice/shader_bundle.dart';
 
 /// `mcsm cook <slice> [--scene=<name>] [--out=<dir>] [--force]`: derives
 /// the renderer's cooked cache from an editable slice (the own-renderer
@@ -16,7 +18,11 @@ class CookCommand extends Command<int> {
         'out',
         help: 'Where the cache goes (default: <slice>/cooked).',
       )
-      ..addFlag('force', help: 'Cook even when the cache is fresh.');
+      ..addFlag('force', help: 'Cook even when the cache is fresh.')
+      ..addFlag(
+        'programs',
+        help: "Also generate and compile the slice's programs in pulled form.",
+      );
   }
   final StringSink out;
   @override
@@ -37,6 +43,20 @@ class CookCommand extends Command<int> {
       for (final f in Directory('$slice/scenes').listSync())
         if (f.path.endsWith('.fscene')) f.uri.pathSegments.last,
     ]..sort();
+    if (argResults!['programs'] == true) {
+      final t = Stopwatch()..start();
+      final impellerc = findS2Impellerc();
+      final p = await cookPrograms(slice, dest, impellerc: impellerc);
+      final r = p.report;
+      out.writeln(
+        'programs: ${p.written} pulled, ${p.refused.length} refused'
+        '${r == null ? ' (no impellerc: not compiled)' : ', ${r.bundled} bundled, ${r.failed.length} failed'}'
+        ', ${t.elapsedMilliseconds} ms',
+      );
+      for (final f in r?.failed.keys.take(5) ?? const <String>[]) {
+        out.writeln('  failed: $f');
+      }
+    }
     for (final s in scenes) {
       final stem = s.substring(0, s.length - '.fscene'.length);
       if (only != null && stem != only) continue;
