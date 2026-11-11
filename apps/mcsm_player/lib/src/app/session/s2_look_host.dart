@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/scheduler.dart';
@@ -39,6 +40,12 @@ class S2LookHost {
           // The build isolate's plans come through the codec: their blocks
           // are never changed once read.
           ..keepBlocks = remote != null;
+    // MCSM_S2_PULLED=<cooked dir>: our renderer's pulled G-buffer pass (the
+    // own-renderer design, R0) over a cooked cache (`mcsm cook`).
+    if (Platform.environment['MCSM_S2_PULLED'] case final cooked?) {
+      runner.pulled = S2Pulled(cooked);
+      log('s2: pulled G-buffer pass from $cooked');
+    }
     return S2LookHost._(view, runner, log, maker, remote);
   }
 

@@ -555,10 +555,11 @@ extension _RunnerPulled on S2FrameRunner {
     );
     final clusterBytes = next * 8;
     var clusters = slot.clusters;
-    if (clusters == null || clusters.sizeInBytes < clusterBytes) {
+    // A bucket's view is rounded up to 256 bytes past its last cluster.
+    if (clusters == null || clusters.sizeInBytes < clusterBytes + 256) {
       clusters = slot.clusters = gpu.gpuContext.createDeviceBuffer(
         gpu.StorageMode.devicePrivate,
-        clusterBytes * 2 < 256 ? 256 : clusterBytes * 2,
+        clusterBytes * 2 + 256,
       );
     }
     final materialView = _uniform(
@@ -624,7 +625,10 @@ extension _RunnerPulled on S2FrameRunner {
         gpu.BufferView(
           p.clusters,
           offsetInBytes: start * 8,
-          lengthInBytes: (b.clusters * 8 + 255) & ~255,
+          lengthInBytes: ((b.clusters * 8 + 255) & ~255).clamp(
+            8,
+            p.clusters.sizeInBytes - start * 8,
+          ),
         ),
         gpu.BufferView(
           p.args.buffer,
