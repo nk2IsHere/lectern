@@ -4,9 +4,8 @@
 // in whole pixels over the render size (quirk
 // Q-input-s2-reticle-pointer-speed). The port warps the host pointer only
 // when the frame's answer reaches the UI, and pointer events the OS made
-// before the warp arrive after it with pre-warp positions
-// (KD-input-mouse-look-stale-pointer): an event's time against the warp's
-// says which side of the warp its position is on.
+// before the warp arrive after it with pre-warp positions: an event's time
+// against the warp's says which side of the warp its position is on.
 //
 // Pure Dart (no Flutter types), so tools can replay recorded runs with it.
 
