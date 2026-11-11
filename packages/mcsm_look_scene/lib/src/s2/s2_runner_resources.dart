@@ -107,8 +107,9 @@ extension S2RunnerResources on S2FrameRunner {
             Uint8List.fromList([3, 0, 0, 0]),
             type,
           )),
-    final S2TargetTexture t when t.srgb && _srgbCapable(t.target) =>
-      _srgbView(t.target),
+    final S2TargetTexture t when t.srgb && _srgbCapable(t.target) => _srgbView(
+      t.target,
+    ),
     final S2TargetTexture t => _view(t, array: type.contains('Array')),
     // Per texel object and type: the plans reuse their constant textures.
     final S2ConstantTexture c =>

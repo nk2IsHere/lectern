@@ -11,15 +11,12 @@
 /// after `--warm=<s>` seconds of frames built untimed (default 10).
 /// `--census=<file>` (with `--build-from`) writes every shader the built
 /// frames draw or dispatch, a line each: how many frames, then its id;
-/// `--clock=<file>` each frame's game time, which profile.dart windows by.
-/// `--window=<w>x<h>` sizes the frame for a window of that many pixels as
-/// the player does (S2FrameBuilder.fitWindow; default 1280 × 720).
-///
+/// `--clock=<file>` each frame's game time, which profile.dart windows by;
+/// `--window=<w>x<h>` sizes the frame for that window as the player does.
 /// ```
 /// dart run tool/s2_route_plan.dart <route.jsonl> --slice=<dir>
 ///     --at=<t>[,<t>...] [--draws=<text>] [--passes=<text>] [--lua=<chunk>]
-///     [--out=<dir>] [--window=<w>x<h>]
-///     [--build-from=<t> [--codec] [--slow=<ms>]]
+///     [--out=<dir>] [--window=<w>x<h>] [--build-from=<t> [--codec] …]
 /// ```
 library;
 
