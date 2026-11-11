@@ -123,22 +123,12 @@ pub(crate) fn rv_process(r: &mut Reverb, p: &[f64], buf: &mut [f32], frames: usi
             }
         }
         let mut x = r.pre[((r.pre_pos - late) & mask) as usize] as f64;
-        for k in 0..4 {
-            let pp = r.diff_pos[k];
-            let z = r.diff[k][pp] as f64;
-            let v = x + diffusion * z;
-            r.diff[k][pp] = v as f32;
-            x = z - diffusion * v;
-            r.diff_pos[k] = (pp + 1) % RV_DIFF[k];
-        }
+        x = rv_diffuse(r, x, diffusion);
+        rv_read_lines(r, &mut y);
         let (mut ll, mut lr) = (0.0, 0.0);
-        for j in 0..RV_LINES {
-            let n = r.line[j].len() as i64;
-            let out = r.line[j][imod(r.line_pos[j] - r.line_len[j], n) as usize] as f64;
-            r.lp[j] = (1.0 - r.damp[j]) * out + r.damp[j] * r.lp[j];
-            y[j] = r.lp[j] * r.gain[j];
-            ll += (if j % 2 == 0 { 1.0 } else { -1.0 }) * y[j];
-            lr += (if j % 4 < 2 { 1.0 } else { -1.0 }) * y[j];
+        for (j, yj) in y.iter().enumerate() {
+            ll += (if j % 2 == 0 { 1.0 } else { -1.0 }) * yj;
+            lr += (if j % 4 < 2 { 1.0 } else { -1.0 }) * yj;
         }
         let mut h = 1;
         while h < RV_LINES {
@@ -153,12 +143,7 @@ pub(crate) fn rv_process(r: &mut Reverb, p: &[f64], buf: &mut [f32], frames: usi
             }
             h <<= 1;
         }
-        for j in 0..RV_LINES {
-            let n = r.line[j].len() as i64;
-            let at = imod(r.line_pos[j], n) as usize;
-            r.line[j][at] = (y[j] * s + x * (if j % 2 == 0 { 1.0 } else { -1.0 })) as f32;
-            r.line_pos[j] = imod(r.line_pos[j] + 1, n);
-        }
+        rv_write_lines(r, &y, x, s);
         let mut wl = ge * el + gl * ll * s;
         let mut wr = ge * er + gl * lr * s;
         if cut {
@@ -209,8 +194,8 @@ pub(crate) fn rv_process51(r: &mut Reverb, p: &[f64], buf: &mut [f32], frames: u
     let ntaps = r.taps.len() / 3;
     for i in 0..frames {
         let mut sum = 0.0;
-        for c in 0..6 {
-            sum += buf[i * 6 + c] as f64;
+        for v in &buf[i * 6..i * 6 + 6] {
+            sum += *v as f64;
         }
         r.pre[r.pre_pos as usize] = r.shelf.tick(sum / 2.0) as f32;
         let mut e = [0.0f64; 6];
@@ -229,22 +214,12 @@ pub(crate) fn rv_process51(r: &mut Reverb, p: &[f64], buf: &mut [f32], frames: u
             }
         }
         let mut x = r.pre[((r.pre_pos - late) & mask) as usize] as f64;
-        for k in 0..4 {
-            let pp = r.diff_pos[k];
-            let z = r.diff[k][pp] as f64;
-            let v = x + diffusion * z;
-            r.diff[k][pp] = v as f32;
-            x = z - diffusion * v;
-            r.diff_pos[k] = (pp + 1) % RV_DIFF[k];
-        }
+        x = rv_diffuse(r, x, diffusion);
+        rv_read_lines(r, &mut y);
         let mut l = [0.0f64; 6];
-        for j in 0..RV_LINES {
-            let n = r.line[j].len() as i64;
-            let out = r.line[j][imod(r.line_pos[j] - r.line_len[j], n) as usize] as f64;
-            r.lp[j] = (1.0 - r.damp[j]) * out + r.damp[j] * r.lp[j];
-            y[j] = r.lp[j] * r.gain[j];
+        for (j, yj) in y.iter().enumerate() {
             for (c, lc) in l.iter_mut().enumerate() {
-                *lc += rv_row(c + 2, j) * y[j];
+                *lc += rv_row(c + 2, j) * yj;
             }
         }
         let mut h = 1;
@@ -260,20 +235,48 @@ pub(crate) fn rv_process51(r: &mut Reverb, p: &[f64], buf: &mut [f32], frames: u
             }
             h <<= 1;
         }
-        for j in 0..RV_LINES {
-            let n = r.line[j].len() as i64;
-            let at = imod(r.line_pos[j], n) as usize;
-            r.line[j][at] = (y[j] * s + x * (if j % 2 == 0 { 1.0 } else { -1.0 })) as f32;
-            r.line_pos[j] = imod(r.line_pos[j] + 1, n);
-        }
-        for c in 0..6 {
+        rv_write_lines(r, &y, x, s);
+        for (c, o) in buf[i * 6..i * 6 + 6].iter_mut().enumerate() {
             let mut w = ge * e[c] + gl * l[c] * s;
             if cut {
                 r.cut_state[c] += (w - r.cut_state[c]) * r.cut_a;
                 w = r.cut_state[c];
             }
-            buf[i * 6 + c] = (dry * buf[i * 6 + c] as f64 + w) as f32;
+            *o = (dry * *o as f64 + w) as f32;
         }
         r.pre_pos = (r.pre_pos + 1) & mask;
+    }
+}
+
+/// The four diffusers on the late input.
+fn rv_diffuse(r: &mut Reverb, mut x: f64, diffusion: f64) -> f64 {
+    for (k, &len) in RV_DIFF.iter().enumerate() {
+        let pp = r.diff_pos[k];
+        let z = r.diff[k][pp] as f64;
+        let v = x + diffusion * z;
+        r.diff[k][pp] = v as f32;
+        x = z - diffusion * v;
+        r.diff_pos[k] = (pp + 1) % len;
+    }
+    x
+}
+
+/// Each line's damped, decayed output into `y`.
+fn rv_read_lines(r: &mut Reverb, y: &mut [f64; RV_LINES]) {
+    for (j, yj) in y.iter_mut().enumerate() {
+        let n = r.line[j].len() as i64;
+        let out = r.line[j][imod(r.line_pos[j] - r.line_len[j], n) as usize] as f64;
+        r.lp[j] = (1.0 - r.damp[j]) * out + r.damp[j] * r.lp[j];
+        *yj = r.lp[j] * r.gain[j];
+    }
+}
+
+/// The fed-back `y` plus the input `x` (alternating signs) into the lines.
+fn rv_write_lines(r: &mut Reverb, y: &[f64; RV_LINES], x: f64, s: f64) {
+    for (j, yj) in y.iter().enumerate() {
+        let n = r.line[j].len() as i64;
+        let at = imod(r.line_pos[j], n) as usize;
+        r.line[j][at] = (yj * s + x * (if j % 2 == 0 { 1.0 } else { -1.0 })) as f32;
+        r.line_pos[j] = imod(r.line_pos[j] + 1, n);
     }
 }
