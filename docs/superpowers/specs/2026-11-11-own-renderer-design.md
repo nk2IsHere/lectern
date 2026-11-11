@@ -1,0 +1,106 @@
+# Our own renderer
+
+Status: design (2026-11-11). The coordinator builds it; no agents.
+Decisions: [the same picture, our own way](../../memory/decisions.md), [graphics in native, editable formats](../../memory/decisions.md), [engine releases come in batches](../../memory/decisions.md).
+Owner's brief: one renderer for both seasons that (a) fits our performance profile and limits (Dart, Flutter GPU, Impeller) and (b) lets S1's look move onto it, so the two merge; the game's formats are compiled for Telltale's engine, so we convert them once into what suits us ("make it easy for us").
+
+## Why
+
+- S2 draws a frame the way Minecraft2.exe does: every frame a build isolate walks every agent and batch, makes a plan of ~3,000 draws (BeaconTown's title shot: G-buffer 1,114, main 1,165, cascades 452, local shadows 170) and 855 skinning dispatches, sends it through a codec, and the UI isolate records each draw ([perf](../../areas/perf.md)).
+  Each stage costs 11–14 ms at that size; the build allocates ~12 MB a plan, the isolate group's scavenges stop every isolate (~70 ms a second), and Impeller resends every binding each draw. At the owner's window the heavy shots hold 55–59 pictures a second and the free walk 41–50.
+- The draws are mostly unique meshes (746 static main-pass draws, 718 distinct meshes), so classic instancing buys ~4 %. But they share very little state: the title shot's 1,114 G-buffer draws use 10 pipelines, its 1,165 main draws 45, its 452 cascade draws 9; its 360 material textures fall in 31 (size, format, mip count) groups, 159 of them 16 × 16.
+- S1 draws on flutter_scene's scene graph with our own `.fmat` shaders and passes (`mcsm_look_scene`); S2 has a second, separate renderer (`mcsm_look/lib/src/s2`, `mcsm_look_scene/lib/src/s2`). Two renderers, ~40,000 lines, two ways to draw a mesh.
+
+The cost is per draw and per object per frame, on the CPU, in Dart. The design moves both to the GPU and to slice time.
+
+## Principles
+
+1. **The picture is the contract, not the procedure.** Frames match the exe's (byte-identical where the maths is unchanged; within the S2 compare tolerance where float order moves). Game state, timing and logic stay the exe's: what the game asks of the renderer (visibility for skeleton mixing, Enlighten's material queue, RenderDelay holds) is answered as now, separately from how we draw.
+2. **Work scales with change, not with the scene.** A still prop costs nothing per frame on the CPU. Per-frame CPU work is proportional to what moved or changed keys.
+3. **Few draws, few bindings.** A pass is a handful of indirect draws, one per pipeline bucket; the GPU culls and writes the arguments. The Dart side records tens of commands a frame, not thousands.
+4. **Slice time does the hard work.** The slicer emits data shaped for this renderer (merged geometry, texture arrays, material tables, our effect permutations), in glTF, KTX2 and GLSL ([no custom graphics data](../../memory/decisions.md)).
+5. **Nothing waits on an engine release.** Built on the engine we have (mcsm9: indirect draws and dispatches, storage buffers in render and compute passes, compute, 2D array and 3D textures, layered passes, first-instance draws, texel buffers); engine changes it would like go to engine.md's batch.
+6. **One renderer, two effect sets.** S1 and S2 share the scene, the GPU structures, the culling, the submission and the frame graph; they differ in their effects (shaders) and their pass lists.
+
+## The shape
+
+### Data, at slice time
+
+- **Geometry pools.** Per scene and vertex layout, every static mesh's vertices and indices are concatenated into one glTF buffer (a pool); a mesh is a (pool, first index, index count, base vertex) range, and a material batch a sub-range. Skinned meshes keep their bind-pose streams in a pool too; compute skinning writes posed vertices into a shared per-frame pool, not a buffer per mesh.
+- **Texture arrays.** Material textures are grouped by (width, height, format, mip count) and packed as KTX2 2D arrays, per slice; a material names (array, layer). Shipped data is not resampled or padded: a texture whose group is too small for an array stays a single-layer array. Lightmap atlases and generated per-agent textures (the LightEnv gobo map, 1,159 distinct per frame in the title shot) become rows in storage buffers where a shader can read them that way, since the shaders are ours.
+- **Material table.** Each material's constants (the T3MaterialData values, pre-shader results that don't change at run time, texture (array, layer) pairs, sampler state index) are packed once into a material record at slice time; run-time changes (chore texture swaps, tint, alpha) write that record's row.
+- **Effects.** Our GLSL ([S2 native graphics](2026-11-07-s2-native-graphics-design.md)): the mesh framework calls a surface function per material class; vertex inputs are pulled from the pools by index (`gl_VertexIndex`, `gl_InstanceIndex`), material and object data from storage buffers. A pipeline bucket is (effect permutation, surface, raster state); the slice lists every bucket its scenes use and the bundle compiles each.
+
+### The GPU scene, at run time
+
+- **Instances.** One instance per (agent, mesh batch): a row in an instance buffer holding its world matrix (or a skinning output range), material row, bucket id, light-set row, bounds, flags (pass masks, culling, Render Cull off, layer, alpha mode). Rows are added when an agent's meshes are first shown and freed when they go.
+- **Change feed.** The renderer subscribes to what the game snapshot already says changed: agents moved, posed, shown or hidden, keys changed (materials, lights, texture swaps, render layers). For each, it rewrites only that agent's rows (host-visible buffers written in place, double- or triple-buffered by frame in flight). No walk over unchanged agents.
+- **Lights.** Light environments, rigs and groups resolve to light-set rows (what a draw's BufferLightEnv/BufferLightCin carried); an instance points at its set. A set is recomputed when its lights' keys or rotations change, as the builder's kept rig blocks do now.
+- **Skinning.** One dispatch per frame over all posed meshes (a table of (palette range, source range, output range)); palettes are written by the sim's packed poses into one buffer.
+
+### Views and culling
+
+- A view is a camera (the main camera, each cascade, each local light face, the cinematic shadow, UI cameras), a set of pass masks and a target.
+- Per frame one compute pass culls every instance against every view (the exe's rule: an agent's render object as a whole, its union box; deformables skip batch spheres; Render Cull off is never culled), sorts survivors into per-(view, bucket) runs and writes indexed indirect arguments: one indirect draw per bucket with instance count = survivors, first instance = the run's start, each instance reading its row through a compacted index list.
+- Opaque order within a bucket doesn't change the picture (depth test). Alpha-blended draws keep a back-to-front order: those instances are few; they are sorted on the CPU from their (cheap, cached) view depth and drawn per instance, or by a GPU sort if they grow.
+- Game-facing visibility (which skeletons mix, which materials Enlighten queues, footstep audibility) stays on the CPU with today's tests ([frame](../../formats/s2/frame.md) "Skeletons mix only for drawn agents"), fed from the same instance bounds; it is game state and must match the exe's frame by frame.
+
+### Frame graph
+
+- Passes are declared once per effect set as a small graph: targets (sizes relative to the view, formats), reads and writes, and per geometry pass the view and pass mask. The runner allocates targets, orders barriers, merges compute work and records.
+- Freed from the exe's procedure where the picture allows: HBAO's 24 small passes become a few layered passes, the depth reduction does more per thread, sRGB twins are copied once (until the engine batch brings sRGB views), FinalResolve writes the presented image.
+- S2's pass list is [frame.md](../../formats/s2/frame.md)'s, expressed in the graph; S1's is [look](../../areas/look.md)'s (G-buffer, per-caster shadow atlas, occlusion filter, main passes with S1's four-light forward shading, glow, depth of field, FX_PostColor, SMAA, particles, world text).
+
+### Threads and memory
+
+- The GPU scene lives on the UI isolate (Flutter GPU objects do). With per-frame work proportional to change, the S2 build isolate and its codec are no longer needed; they are removed once the new path carries every S2 pass, which also gives back their ~0.3–0.8 GB.
+- Per-frame Dart allocation is zero in steady state: typed views over preallocated buffers, rows by index, no per-draw objects. The test is `--verbose_gc` on the title shot: scavenges a second near zero while the camera holds.
+
+### Submission backends
+
+- **Indirect** (Metal, Vulkan): as above.
+- **Direct** (GLES, and a debugging aid on any backend): the same scene, culled on the CPU from the cached bounds, one draw per instance run with the same effects through an instance-rate vertex stream instead of storage reads. S1 on GLES (Windows/Linux fallback) needs it; S2 already requires Metal or Vulkan.
+
+## Fidelity and checks
+
+- S2: the frame plan checks (`s2_plan_check`, `s2_route_plan`) become frame captures; acceptance is the existing S2 compare (exe | ours) at the treasure room's acceptance frames and the playtest moments, plus old-path | new-path captures on the owner's routes within tolerance.
+- S1: D1 and the capture sets old | new; where float order moves, the D1 reference is re-taken once with the new renderer after an old | new compare within tolerance, and that is said in the landing.
+- Game state: the corpus, the S2 data tests and route fingerprints stay unchanged (the renderer's change feed doesn't touch game state; the game-facing visibility keeps its own path).
+- Speed: the owner's route at 3600 × 2074 on the reference Mac, title shot, dump 5's shot and the free walk, through the measure lock; the goal is a steady 60 in all three, and per-frame CPU (UI isolate) under 4 ms in a still shot.
+
+## Phases
+
+1. **R0 Core.** GPU scene (instances, change feed, material rows, light-set rows), geometry pools and texture arrays in the slicer for S2, one-dispatch skinning, the culling compute and indirect submission, the frame graph runner. S2's G-buffer and cascade passes on it behind `--renderer=new`, compared with the old path's targets.
+2. **R1 S2 whole.** Main passes, local and cinematic shadows, HBAO, post, particles, UI and text passes on the new path; old | new captures over the playtest moments; then the old S2 builder, codec, build isolate and runner are deleted.
+3. **R2 S1.** S1's effects as an effect set (from the `.fmat` sources), S1's slicer output in pools and arrays, S1's pass list in the graph; D1 and capture sets compared; flutter_scene stays for what isn't 3D game drawing until that moves too.
+4. **R3 Direct backend** for GLES; S1's old path removed once R2 and R3 hold.
+5. **R4 Speed.** Measure, then the passes freed from the exe's shape (HBAO layered, depth reduction, copies), alpha sorting on the GPU if needed.
+
+Each phase lands through the gate on its own, with the old path still selectable until its phase removes it.
+
+## Risks
+
+- Vertex pulling changes vertex shaders: Metal fast math can move bits; byte-identical holds only where the arithmetic is unchanged, otherwise the tolerance applies.
+- Per-instance divergent texture arrays inside one draw: sampling from arrays chosen per instance is uniform within a triangle, so derivatives hold; a sampler-array index must be dynamically uniform per draw on some drivers, so a bucket carries its array set and the slicer keeps the per-bucket set small.
+- Change tracking must be complete: a key the feed misses leaves a stale row. Each row type gets a debug mode that recomputes everything every frame and compares (`MCSM_RENDER_VERIFY`).
+- Large slices: pools and arrays are made per scene; their memory against today's per-mesh buffers is measured in R0.
+- The direct backend doubles a part of the submission code; it stays small by sharing everything above submission.
+
+## Plan (R0)
+
+Work in the coordinator's worktree `data/work/src-render` (branch `render`), new code in a new package `packages/mcsm_render` (pure Dart: scene rows, change feed, frame graph description, culling inputs) and `packages/mcsm_render_gpu` (Flutter: buffers, pipelines, the runner); S2's old path stays default until R1 ends.
+
+1. **Measure the slice side.** A tool over Ep201's slice: per scene, the vertex layouts, the mesh count and bytes a pool would hold, the texture groups and the array memory, the buckets (effect permutation × surface × raster state) its materials need. Output in `research/2026-11-11/render/`; it settles the open questions on granularity.
+2. **Stable agents.** `S2FrameSource` gives stable agent records (one object per agent for its life, fields updated in place, a change counter for world, pose, visibility and keys) instead of new `S2SceneAgent`s each frame; the old builder reads the same records (no change to its plans: `s2_plan_check --out` identical).
+3. **Rows.** `mcsm_render`: instance, material, light-set and skin rows as packed `ByteData` layouts with one writer each; the change feed turns an agent's counters into row writes; `MCSM_RENDER_VERIFY` rebuilds every row and diffs.
+4. **Pools and arrays in the slicer.** The S2 slicer writes per-scene pools (glTF buffers with a range table in the scene's glTF) and texture arrays (KTX2), and the material records; old files stay beside them until R1 ends. A proof slice of the treasure room and BeaconTown.
+5. **Effects.** The G-buffer and shadow-map effects in pulled-vertex form (pool reads, instance rows), compiled per bucket; a differential test against the current programs on captured inputs.
+6. **Culling and submission.** The cull compute (instances × views → per-bucket runs, indexed indirect arguments, compacted instance lists); the runner's indirect draws per bucket; one-dispatch skinning.
+7. **Frame graph.** Target and pass declarations, the runner's allocation and barriers; the G-buffer, linear depth and cascade passes declared, the rest still recorded by the old runner into the same targets.
+8. **Compare and measure.** `--renderer=new` captures of the G-buffer and cascade atlas against the old path at the treasure room's acceptance frames and the playtest's BeaconTown moments; the title shot's record and GC numbers with the two passes on the new path.
+
+## Open questions (answered in R0 by measurement)
+
+- The pool and array granularity (per scene or per slice) that keeps memory flat across scene adds.
+- Whether the alpha-blended set stays small enough for CPU sorting in every Ep201 scene.
+- Which S2 passes need the exe's draw order for the picture (decals, equal-depth geometry) beyond alpha.
