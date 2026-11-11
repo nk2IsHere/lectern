@@ -12,7 +12,7 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
   - `realtime/` — `realtime_mode.dart` (the real-time loop) with its parts: `realtime_tick.dart` (the tick's phases), `realtime_input.dart` (keys, cursor and pointer), `player_stack.dart`, `log_overlay.dart` and `panel_dock.dart` (the widgets), `realtime_debug.dart` (F1/F12/F7 actions and the panel view), `scene_painter.dart`;
   - `session/` — `session.dart` (the player's session: hosts, steps, apply) with its parts, `scene_host.dart` and `scene_hosts.dart` (one flutter_scene scene per open 3D scene), `s2_look_host.dart` (S2's renderer), `s2_plan_maker.dart` (S2's frame plan from a replica) and `s2_build_isolate.dart` (the S2 build isolate);
   - `launch/` — `args.dart`, `launcher.dart`, `launcher_settings.dart`;
-  - `platform/` — `input_map.dart`, `metal_frames.dart` (the macOS frame limiter), `os_cursor.dart`, `objc.dart`, `viewport.dart`.
+  - `platform/` — `input_map.dart`, `pointer_travel.dart` (the game's cursor from the pointer's travel), `metal_frames.dart` (the macOS frame limiter), `os_cursor.dart`, `objc.dart`, `viewport.dart`.
 - `lib/src/app/debug/` — the panel, dumps, fast-forward, frame history and review, frame recorder, glitch catcher, game info, saves, profiler, GPU bench and pass log, draw census.
 - `lib/src/binding/` — the scene binding (`scene_binding.dart` with its parts: agents, joints, shared poses, camera facing, the apply phases), camera, particles, world text, the overlay view.
 - `lib/src/sim/` — `sim_host.dart` and `isolate_sim.dart` (the sim isolate), `sim_client.dart`, `audio_preload.dart`, `snapshot_shadow.dart`.
@@ -69,6 +69,8 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 ### Controls
 
 - The game's own input maps take the keys and the pad: in S2's free walk W/A/S/D, the arrows and the d-pad or the left stick walk Jesse camera-relative, Shift or the right bumper/trigger runs, and the reticle's click uses an object (Minecraft2Navigate.lua over the new walk animator, [s2/walk-animator](../formats/s2/walk-animator.md)).
+- The mouse: the game's cursor is the pointer in the 16:9 render area. When Lua moves it (CursorSetPos; S2's reticle re-centres it every frame) the runner warps the OS pointer there while the window has focus and the F1 panel is closed, as the exe's SetCursorPos; without a warp a hidden cursor keeps its offset from the pointer and a visible one goes under it.
+  The cursor follows the pointer's travel since the game's last read, in whole device pixels with the remainder carried, as the exe's GetCursorPos after its re-centring (`Q-input-s2-reticle-pointer-speed`): the macOS runner answers each warp with the time it jumped and the place it left, so an event stamped before the warp (which arrives after it with the old position) is placed by that jump, and the travel between the frame's read and the warp counts in the next read (`PointerTravel`). The Windows and Linux runners answer nothing; there events count from the warp's target.
 
 ### Pads
 
