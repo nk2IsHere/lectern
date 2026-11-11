@@ -52,7 +52,8 @@ class _ScenePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final c = camera;
-    if (c == null) return;
+    // S2's frame draws its UI scenes without a 3D camera (the pause menu).
+    if (c == null && s2Paint == null) return;
     final sw = Stopwatch()..start();
     void lap(String section) {
       onTiming?.call(section, sw.elapsedMicroseconds / 1000);
@@ -91,6 +92,7 @@ class _ScenePainter extends CustomPainter {
       lap('paint.overlay');
       return;
     }
+    if (c == null) return;
     final held = sceneHoldsFrame(scene, vp);
     if (!held) beforeRender?.call(camera: c, viewport: vp.size);
     lap('paint.shadows');
