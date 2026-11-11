@@ -128,6 +128,12 @@ Ep201's slice has 9,398 Mesh programs: 222 lighting feature keys (the exe's stat
 - **Surface flags at run time.** `effects/mesh.glsl` and `mesh_vertex.glsl` test the flags through `SURF(X)`: in a program cooked for one material `SURF(X)` is a constant (`#define SURF_X 1/0`, the compiler drops the dead path, the arithmetic and bits are today's); in the merged form it reads the instance's material flag bits. Declarations under a flag become unconditional.
 - **Checks.** Old | merged captures on the playtest frames within tolerance (byte-identical where the compiler keeps the arithmetic); the cook time and bundle size against today's 26 min and ~590 MB; the main pass's buckets and record time against the plan's records.
 
+- **Measured first: textures split the main pass more than programs do.** On the 359.9 s frame's 241 opaque main draws (estimated from the plan): 74 buckets as keyed today; 69 with programs merged per lighting key (7 keys in the frame) but each material input bound to one array per bucket; 39 with every material array bound at once; the rest split by per-draw textures (lightmap atlas pages, the alpha-mesh depth constant) and state. So the merged effect comes with a texture model of its own:
+  - every material array of a scene bound at fixed slots for the whole pass, the material row naming each input's (array, layer), the shader choosing the array by index (uniform within a triangle);
+  - the scene's lightmap pages cooked into one array, the instance row naming its page; per-draw constant textures as rows;
+  - the per-stage texture limit checked per backend (Metal on the reference Mac, Vulkan on the UHD 620) against the scenes' array counts (BeaconTown 27), arrays of the same size and format merged across mip counts if a scene needs fewer slots (each layer's levels clamped to its own count).
+  Then the main pass is a handful of buckets (lighting key × state) and pays as the G-buffer does.
+
 ## Open questions (answered in R0 by measurement)
 
 - Whether the alpha-blended set stays small enough for CPU sorting in every Ep201 scene.
