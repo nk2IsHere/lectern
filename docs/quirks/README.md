@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-112 entries.
+113 entries.
 
 ## ep101
 
@@ -192,6 +192,7 @@ Residual differences found only by frame comparison go to [known-differences](..
 | Id | Kind | Where | What |
 |---|---|---|---|
 | [Q-ui-reticle-verb-highlight-sticks](Q-ui-reticle-verb-highlight-sticks.md) | faithful | Reticle verb labels (e.g. Ep102 sorenCourtyard) | Reticle verb labels stay yellow after the reticle moves to another verb |
+| [Q-ui-s2-highlight-under-pointer](Q-ui-s2-highlight-under-pointer.md) | faithful | Ep201 BeaconTown, the statue's free build (its Exit button after "No, I want to change it.") and Wink's "Give bone" | S2's buttons and reticle verbs light up only under the pointer |
 | [Q-ui-s2-inventory-timeout](Q-ui-s2-inventory-timeout.md) | faithful | Ep201 BeaconTown, Wink's bone (use_dog) | The inventory stays hidden after a reticle choice until an item changes |
 | [Q-ui-stats-offline](Q-ui-stats-offline.md) | deviation | Episode ends (Menu_EndEpisode, every episode), PlatformIsConnectedToInternet | The port always answers offline to the episode-end internet check |
 | [Q-ui-two-line-choice-glyph-overlap](Q-ui-two-line-choice-glyph-overlap.md) | faithful | Ep105 adv_skylandTown, a two-line choice | A two-line choice text runs into the choice box's button glyph |
