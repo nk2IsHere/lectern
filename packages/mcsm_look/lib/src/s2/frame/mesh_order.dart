@@ -5,6 +5,7 @@ import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../msvc_sort.dart';
 import 'frame_builder.dart';
+import 'frame_source.dart';
 import 'mesh_draws.dart';
 
 // Each render list executes sorted: its instances in an array, std::sort
@@ -15,7 +16,30 @@ import 'mesh_draws.dart';
 // [ORACLE2 ep201 Treasure Room Intro]
 
 /// [draws] as the list holds them: agents last first, batches in order.
+/// The draws come with each agent's together (s2MeshDraws' order, kept by
+/// the filters), so the agents' runs are taken last first; a list where an
+/// agent comes back after another is grouped by name.
 List<S2MeshDraw> _listOrder(List<S2MeshDraw> draws) {
+  final starts = <int>[];
+  final seen = HashSet<S2SceneAgent>.identity();
+  S2SceneAgent? last;
+  for (var i = 0; i < draws.length; i++) {
+    final a = draws[i].agent;
+    if (identical(a, last)) continue;
+    if (!seen.add(a)) return _listOrderByName(draws);
+    starts.add(i);
+    last = a;
+  }
+  final out = <S2MeshDraw>[];
+  var end = draws.length;
+  for (var r = starts.length - 1; r >= 0; r--) {
+    out.addAll(draws.getRange(starts[r], end));
+    end = starts[r];
+  }
+  return out;
+}
+
+List<S2MeshDraw> _listOrderByName(List<S2MeshDraw> draws) {
   final byAgent = <String, List<S2MeshDraw>>{};
   for (final d in draws) {
     (byAgent[d.agent.name] ??= []).add(d);
@@ -71,21 +95,27 @@ List<S2MeshDraw> _mainOrder(
   String Function(S2MeshDraw) program,
 ) {
   final programs = <String, int>{};
-  // The material object is the slice's one per mesh and index.
+  // The material object is the slice's one per mesh and index; ranked per
+  // agent (its draws come together, the agent's table found once a run).
   final materials = <String, HashMap<Object, int>>{};
   var nMaterials = 0;
+  S2SceneAgent? last;
+  var ranks = HashMap<Object, int>.identity();
   // Kind, layer, program and material rank packed high to low (2, 16, 22
   // and 22 bits): one integer compares as the four in turn.
-  final keys = [
-    for (final d in list)
+  final keys = <int>[];
+  for (final d in list) {
+    if (!identical(d.agent, last)) {
+      last = d.agent;
+      ranks = materials[d.agent.name] ??= HashMap.identity();
+    }
+    keys.add(
       (_alphaTestModes.contains(d.blendMode) ? 2 : 0) << 60 |
           _layer(d) << 44 |
           programs.putIfAbsent(program(d), () => programs.length) << 22 |
-          (materials[d.agent.name] ??= HashMap.identity()).putIfAbsent(
-            d.material,
-            () => nMaterials++,
-          ),
-  ];
+          ranks.putIfAbsent(d.material, () => nMaterials++),
+    );
+  }
   return _sorted(list, keys);
 }
 

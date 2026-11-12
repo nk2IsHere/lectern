@@ -4,6 +4,7 @@ import '../frame_plan.dart';
 import '../light_env.dart';
 import '../program_choice.dart';
 import 'frame_builder.dart';
+import 'frame_source.dart';
 import 'frame_targets.dart';
 import 'local_shadow_passes.dart';
 import 'mesh_draws.dart';
@@ -114,7 +115,11 @@ void s2AddMainPass(S2Frame f) {
   // Next frame's sPrevWorldMatrix: this frame's world of every drawn agent,
   // kept after its draws as the exe's render object keeps it
   // (formats/s2/shaders.md "BufferObject").
+  S2SceneAgent? last;
   for (final d in s2MeshDraws(f)) {
+    // Once per agent: its draws come together.
+    if (identical(d.agent, last)) continue;
+    last = d.agent;
     f.memory.keepWorld(d.agent);
   }
 }
