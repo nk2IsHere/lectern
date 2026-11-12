@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'frame/frame_source.dart' show S2Prefs;
+
 /// One key's value on a property set, by its name or, for keys whose names
 /// the game does not ship, by its symbol as 16 lowercase hex digits (as
 /// PropertyView reads them); null when the set has no such key.
@@ -105,10 +107,10 @@ List<double> s2Vector(
   ];
 }
 
-/// The render settings the frame's buffers read: the user prefs the game
-/// saves (prefs.json: "Render - DOF Quality" and kin, as strings) and the
+/// The render settings the frame's buffers read: the game's prefs
+/// ("Render - DOF Quality" and kin, which S2's Options menu sets) and the
 /// hidden "Render - …" settings, whose values are the exe's static defaults
-/// unless a prefs map names them (formats/s2/frame.md "Render settings").
+/// unless the prefs name them (formats/s2/frame.md "Render settings").
 class S2RenderPrefs {
   const S2RenderPrefs({
     this.dofQuality = auto,
@@ -130,7 +132,13 @@ class S2RenderPrefs {
     this.levelBlack = 0,
     this.levelWhite = 1,
     this.levelIntensity = 1,
+    this.given = const {},
   });
+
+  /// The prefs these were made from by [S2RenderPrefs.fromPrefs] (the run's
+  /// own `--render-pref` choices), which the frame builder puts over the
+  /// game's prefs.
+  final Map<String, Object?> given;
 
   /// "Render - DOF Quality": 0 off, 1–3 low to high, or [auto].
   final int dofQuality;
@@ -186,10 +194,37 @@ class S2RenderPrefs {
           levelIntensity: levelIntensity,
         );
 
-  /// From the game's prefs (string values); keys it lacks keep the defaults.
-  factory S2RenderPrefs.fromPrefs(Map<String, Object?> prefs) {
-    int i(String k, int d) => int.tryParse('${prefs[k]}') ?? d;
-    double f(String k, double d) => double.tryParse('${prefs[k]}') ?? d;
+  /// From a map of prefs (the command line's and the launcher's `--render-pref`
+  /// strings); keys it lacks keep the defaults.
+  factory S2RenderPrefs.fromPrefs(Map<String, Object?> prefs) =>
+      S2RenderPrefs.fromKeys((k) => prefs[k], given: prefs);
+
+  /// These prefs' [given] keys over the [game]'s: each key is the run's own
+  /// choice, else the value the prefs file holds itself (one the player
+  /// set), else the static default. The prefs' inherited values don't
+  /// count: the exe overrides its static settings only where the prefs file
+  /// names them (formats/s2/frame.md "Render settings"), and
+  /// `project_render_system.prop` ships HBAO preset 0 and DOF 1.
+  S2RenderPrefs overGame(S2Prefs game) => S2RenderPrefs.fromKeys(
+    (k) => given[k] ?? game.value(k, own: true),
+    given: given,
+  );
+
+  /// From [read]: a pref's value as the game's prefs hold it (a number, an
+  /// enum's `{mVal: n}`, a bool) or as a string; null keeps the default.
+  factory S2RenderPrefs.fromKeys(
+    Object? Function(String key) read, {
+    Map<String, Object?> given = const {},
+  }) {
+    num? n(String k) => switch (read(k)) {
+      final num v => v,
+      final bool v => v ? 1 : 0,
+      {'mVal': final num v} => v,
+      final String v => num.tryParse(v),
+      _ => null,
+    };
+    int i(String k, int d) => n(k)?.toInt() ?? d;
+    double f(String k, double d) => n(k)?.toDouble() ?? d;
     return S2RenderPrefs(
       dofQuality: i('Render - DOF Quality', auto),
       bokehQuality: i('Render - Bokeh Quality', 3),
@@ -222,6 +257,7 @@ class S2RenderPrefs {
       levelBlack: f('Render - Level Black Point', 0),
       levelWhite: f('Render - Level White Point', 1),
       levelIntensity: f('Render - Level Intensity', 1),
+      given: given,
     );
   }
 }

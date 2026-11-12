@@ -116,6 +116,20 @@ abstract interface class S2FrameSource {
   /// A prop file's keys, its parents' included (a VFX group's entries,
   /// `module_vfx_group.prop`'s defaults); null when the slice lacks it.
   S2KeyValue? propKeys(String file);
+
+  /// The game's prefs (`GetPreferences`: the Options menu's "Render - …"
+  /// choices); null when the source has none.
+  S2Prefs? get prefs;
+}
+
+/// The game's prefs as the renderer reads them.
+abstract interface class S2Prefs {
+  /// A number that changes whenever a value may read differently.
+  int get version;
+
+  /// [key]'s value as the prefs inherit it; with [own], only a value the
+  /// prefs hold themselves (one the player set), else null.
+  Object? value(String key, {bool own = false});
 }
 
 /// A frame source that also draws UI scenes: each drawn UI scene as its own

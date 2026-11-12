@@ -165,7 +165,9 @@ class S2Frame {
 
   /// The builder's prefs at this frame's render size (S2RenderPrefs
   /// .atHeight: settings left to the size take its defaults).
-  late final S2RenderPrefs prefs = builder.prefs.atHeight(builder.height);
+  late final S2RenderPrefs prefs = builder
+      .prefsFor(source)
+      .atHeight(builder.height);
 
   /// The builder's memory, or a frame's own (a background scene's
   /// warm-up, which must leave the drawn frames' memos alone).
@@ -344,7 +346,30 @@ class S2FrameBuilder {
     this.backHeight = 800,
   });
   final S2ShaderIndex index;
-  final S2RenderPrefs prefs;
+
+  /// The render settings for a source without the game's prefs, and the
+  /// run's own choices ([S2RenderPrefs.given]) over the game's; set anew
+  /// when the player changes them.
+  S2RenderPrefs prefs;
+
+  /// The settings a frame of [source] draws with ([S2RenderPrefs.overGame]),
+  /// remade only when the game's prefs or the run's choices change.
+  S2RenderPrefs prefsFor(S2FrameSource source) {
+    final game = source.prefs;
+    if (game == null) return prefs;
+    final key = (game, game.version, prefs);
+    if (_prefsKey case final k?
+        when identical(k.$1, key.$1) &&
+            k.$2 == key.$2 &&
+            identical(k.$3, key.$3)) {
+      return _prefsMade!;
+    }
+    _prefsKey = key;
+    return _prefsMade = prefs.overGame(game);
+  }
+
+  (S2Prefs, int, S2RenderPrefs)? _prefsKey;
+  S2RenderPrefs? _prefsMade;
 
   /// Rows (the own-renderer design, R0c): the G-buffer's unskinned opaque
   /// batches go as kept rows (S2RenderPassPlan.rows), neither culled nor

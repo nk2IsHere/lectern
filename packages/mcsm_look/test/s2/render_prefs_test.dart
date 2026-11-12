@@ -1,0 +1,65 @@
+import 'package:mcsm_look/mcsm_look.dart';
+import 'package:test/test.dart';
+
+/// Prefs as a session holds them: the player's own values over inherited
+/// ones (the project's).
+class _Prefs implements S2Prefs {
+  _Prefs(this.own, this.inherited);
+  final Map<String, Object?> own, inherited;
+
+  @override
+  int get version => 0;
+
+  @override
+  Object? value(String key, {bool own = false}) =>
+      own ? this.own[key] : this.own[key] ?? inherited[key];
+}
+
+void main() {
+  test('reads the game\'s value forms', () {
+    final p = S2RenderPrefs.fromKeys(
+      (k) => switch (k) {
+        'Render - HBAO Platform Preset' => {'mVal': 6},
+        'Render - Bokeh Quality' => 2.0,
+        'Render - DOF Quality' => '1',
+        'Render - New DoF Blur Clamp Rescale' => false,
+        _ => null,
+      },
+    );
+    expect(p.hbaoPreset, 6);
+    expect(p.bokehQuality, 2);
+    expect(p.dofQuality, 1);
+    expect(p.dofClampRescale, isFalse);
+    expect(p.glowQuality, 0);
+  });
+
+  test('the run\'s choices over the player\'s over the defaults', () {
+    final game = _Prefs(
+      {'Render - Bokeh Quality': 0},
+      {
+        'Render - HBAO Platform Preset': {'mVal': 0},
+        'Render - Bokeh Quality': {'mVal': 2},
+        'Render - DOF Quality': {'mVal': 1},
+        'Render - Level Intensity': 1.25,
+      },
+    );
+    final none = const S2RenderPrefs().overGame(game);
+    expect(none.bokehQuality, 0, reason: 'the player set it');
+    // Inherited values are not the prefs file's: the static defaults hold.
+    expect(none.hbaoPreset, 5);
+    expect(none.levelIntensity, 1);
+    expect(
+      none.dofQuality,
+      S2RenderPrefs.auto,
+      reason: 'a size default holds until the player sets it',
+    );
+    expect(none.atHeight(2074).dofQuality, 1);
+    final run = S2RenderPrefs.fromPrefs({
+      'Render - Bokeh Quality': '3',
+      'Render - HBAO Platform Preset': '3',
+    }).overGame(game);
+    expect(run.bokehQuality, 3);
+    expect(run.hbaoPreset, 3);
+    expect(S2HbaoSettings.of(run), isNull);
+  });
+}

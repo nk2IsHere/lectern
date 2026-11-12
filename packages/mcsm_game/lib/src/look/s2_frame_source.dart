@@ -5,6 +5,7 @@ import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:vector_math/vector_math.dart' show Matrix4, Quaternion, Vector3;
 
+import '../lua/objects.dart' show symbolOfLua;
 import '../sim/frame.dart' show sceneDrawOrder;
 import '../util/math3d.dart';
 
@@ -100,6 +101,13 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
     if (m == null) return null;
     return (k) => m[symbolOf(k)];
   }
+
+  @override
+  S2Prefs? get prefs => switch (runtime.props.byStoreKey('prefs.prop')) {
+    null => null,
+    final p => _prefs?.set == p ? _prefs : _prefs = _RuntimePrefs(p),
+  };
+  _RuntimePrefs? _prefs;
 
   S2KeyValue _keys(String agent) {
     final view = runtime.properties(agent);
@@ -535,4 +543,20 @@ List<(String, CameraView)> s2UiSceneViews(
       if (ui(active[i].name))
         if (cameraOf(active[i].name) case final c?) (active[i].name, c),
   ];
+}
+
+/// The session's prefs set (`prefs.prop` in the property store, which both
+/// replicas keep) as S2Prefs.
+final class _RuntimePrefs implements S2Prefs {
+  _RuntimePrefs(this.set);
+  final PropSet set;
+
+  @override
+  int get version => set.deepVersion;
+
+  @override
+  Object? value(String key, {bool own = false}) {
+    final crc = symbolOfLua(key);
+    return (own ? set.own(crc) : set.get(crc))?.value;
+  }
 }
