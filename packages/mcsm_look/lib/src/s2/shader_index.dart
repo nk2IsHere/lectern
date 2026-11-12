@@ -275,6 +275,17 @@ class S2ShaderIndex {
     Iterable<String> features = const [],
     int quality = 0,
   ]) {
+    // Asked for by every engine pass a frame: each answer is kept by the
+    // names as asked (the programs never change).
+    final key = (name, quality, features.join('\u0000'));
+    final had = _engineFound[key];
+    if (had != null) return had;
+    return _engineFound[key] = _engineOf(name, features, quality);
+  }
+
+  final _engineFound = <(String, int, String), S2Program>{};
+
+  S2Program _engineOf(String name, Iterable<String> features, int quality) {
     final want = features.toSet();
     final found =
         (_engine[name] ??= [

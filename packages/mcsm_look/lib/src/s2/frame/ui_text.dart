@@ -112,7 +112,8 @@ S2UiTextDraws? s2UiTextDraws(
   bool inScene = false,
 }) {
   if (!a.visible) return null;
-  final p = Text2Params.read(a.keys);
+  // Its layout keys, read again only when its keys may have changed.
+  final p = s2AgentMemo(u, a, 'text params', () => Text2Params.read(a.keys));
   final text = a.text ?? '';
   if (text.isEmpty && !p.background) return null;
   final fontFile = p.fontFile;
