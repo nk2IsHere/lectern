@@ -363,26 +363,31 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
       ? file.substring(0, file.length - '.d3dmesh'.length)
       : file;
 
-  /// Each agent's rest pose inverses by joint (null: no such joint), per
-  /// skeleton: the rest pose is the skeleton's alone.
-  final _restInverses = <(String, String), Map<String, Matrix4?>>{};
-
   /// Per palette joint the rows of posed · rest⁻¹, both in the agent's root
   /// space (World.jointLocal; the mesh is bound in its skeleton's rest
   /// pose); identity rows for a joint the skeleton lacks.
   Float32List _skin(String agent, String skeleton, List<String> palette) {
     final out = Float32List(palette.length * 12);
-    final rests = _restInverses[(agent, skeleton)] ??= {};
     // An agent's meshes share its joints: each joint's rows are made once a
-    // frame (the world holds still while a frame is built).
-    if (_skinnedAt != runtime.time) {
-      _skinnedAt = runtime.time;
-      _jointRows.clear();
-      _jointPrefixes.clear();
-      _posers.clear();
+    // frame (the world holds still while a frame is built). One lookup per
+    // call finds the agent's tables (every skinned draw, rig volume and
+    // view placement asks).
+    final s = _skins[agent] ??= _AgentSkin();
+    final time = runtime.time;
+    if (s.at != time) {
+      s
+        ..at = time
+        ..rows.clear()
+        ..prefixes.clear()
+        ..posed = false
+        ..poser = null;
     }
-    final rows = _jointRows[agent] ??= {};
-    final prefixes = _jointPrefixes[agent] ??= {};
+    final rows = s.rows;
+    final prefixes = s.prefixes;
+    final rests = identical(s.restsOf, skeleton) || s.restsOf == skeleton
+        ? s.rests!
+        : (s.rests = (_restInverses[(agent, skeleton)] ??= {}));
+    s.restsOf = skeleton;
     // The palette's names as one string object per name: a mesh's and a
     // rig's palettes name the same joints with strings of their own, and a
     // map lookup of an equal string that is not the same object compares
@@ -390,26 +395,31 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
     final names = _canonical[palette] ??= [
       for (final j in palette) _jointNames.putIfAbsent(j, () => j),
     ];
-    for (final (k, joint) in names.indexed) {
+    for (var k = 0; k < names.length; k++) {
+      final joint = names[k];
       if (rows[joint] case final r?) {
         out.setRange(k * 12, k * 12 + 12, r);
         continue;
       }
       // The agent's skeleton and pose found once a frame, not per joint.
-      final poser = _posers.containsKey(agent)
-          ? _posers[agent]
-          : _posers[agent] = runtime.world.jointPoser(agent);
-      final posed = poser?.local(joint, prefixes: prefixes);
-      final inverse = rests.containsKey(joint)
-          ? rests[joint]
-          : rests[joint] = switch (runtime.world.jointLocal(
-              agent,
-              joint,
-              pose: const {},
-            )) {
-              final rest? => Matrix4.inverted(rest),
-              null => null,
-            };
+      if (!s.posed) {
+        s
+          ..poser = runtime.world.jointPoser(agent)
+          ..posed = true;
+      }
+      final posed = s.poser?.local(joint, prefixes: prefixes);
+      final inverse =
+          rests[joint] ??
+          (rests.containsKey(joint)
+              ? null
+              : rests[joint] = switch (runtime.world.jointLocal(
+                  agent,
+                  joint,
+                  pose: const {},
+                )) {
+                  final rest? => Matrix4.inverted(rest),
+                  null => null,
+                });
       // posed · rest⁻¹ in place (posed is the world's fresh matrix): the
       // product `*` makes, without its copy and argument dispatch.
       final m = posed == null || inverse == null
@@ -426,22 +436,31 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
     return out;
   }
 
+  /// Each agent's rest pose inverses by joint (null: no such joint), per
+  /// skeleton: the rest pose is the skeleton's alone.
+  final _restInverses = <(String, String), Map<String, Matrix4?>>{};
+
+  /// Each agent's joint tables ([_skin]).
+  final _skins = <String, _AgentSkin>{};
+
   /// One string object per joint name, and each palette's names as those
   /// ([_skin]).
   final _jointNames = <String, String>{};
   final _canonical = Expando<List<String>>('s2 palette joint names');
+}
 
-  /// This frame's joint rows by agent and joint ([_skin]), as of
-  /// [_skinnedAt] (the runtime's time).
-  final _jointRows = <String, Map<String, Float32List>>{};
-  double? _skinnedAt;
-
-  /// This frame's joint posers by agent (World.jointPoser).
-  final _posers = <String, JointPoser?>{};
-
-  /// This frame's posed chain products by agent and joint index
-  /// (World.jointLocal's prefixes): an agent's joints share their chains.
-  final _jointPrefixes = <String, Map<int, Matrix4>>{};
+/// One agent's joint tables as of the runtime's time [at] ([_skin]): its
+/// joint rows by joint, its posed chain products by joint index
+/// (World.jointLocal's prefixes: an agent's joints share their chains), its
+/// joint poser (World.jointPoser), and its skeleton's rest inverses.
+final class _AgentSkin {
+  double? at;
+  final rows = <String, Float32List>{};
+  final prefixes = <int, Matrix4>{};
+  bool posed = false;
+  JointPoser? poser;
+  String? restsOf;
+  Map<String, Matrix4?>? rests;
 }
 
 /// A frame source's agent, placed when its frame is first asked for: most
