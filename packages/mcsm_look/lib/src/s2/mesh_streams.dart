@@ -5,14 +5,8 @@ import 'dart:typed_data';
 /// meshes.md "Vertex attributes"): semantic name (`position`, `normal`,
 /// `tangent`, `blendWeight`, `blendIndex`, `color`, `texCoord`), stored
 /// format (`f32x3`, `sn16x2`, …), set, buffer and byte offset.
-class S2MeshAttribute {
-  S2MeshAttribute(
-    this.semantic,
-    this.format,
-    this.set,
-    this.buffer,
-    this.offset,
-  );
+class MeshAttribute {
+  MeshAttribute(this.semantic, this.format, this.set, this.buffer, this.offset);
   final String semantic, format;
   final int set, buffer, offset;
 
@@ -29,8 +23,8 @@ class S2MeshAttribute {
   };
 }
 
-class S2MeshBatch {
-  S2MeshBatch(this.json)
+class MeshBatch {
+  MeshBatch(this.json)
     : shadow = json['shadow'] as bool,
       startIndex = json['startIndex'] as int,
       numIndices = json['numIndices'] as int,
@@ -43,10 +37,10 @@ class S2MeshBatch {
 }
 
 /// An S2 mesh's vertex state as shipped: the buffers as stored, in the mesh's
-/// glb under the mesh no node uses (mcsm_convert's withMeshStreamsS2), read
+/// glb under the mesh no node uses (mcsm_convert's withMeshStreams), read
 /// back into the header the renderer works from.
-class S2MeshStreams {
-  S2MeshStreams._(this.header, this._head, this._payload, this._rest);
+class MeshStreams {
+  MeshStreams._(this.header, this._head, this._payload, this._rest);
 
   final Map<String, Object?> header;
   final int _payload;
@@ -68,7 +62,7 @@ class S2MeshStreams {
   /// The streams in [bytes], a glb or just its head (then [rest] reads the
   /// whole glb when a buffer is first asked for). [json]: the head's JSON
   /// when the caller decoded it already.
-  static S2MeshStreams parse(
+  static MeshStreams parse(
     Uint8List bytes, {
     Map<String, Object?>? json,
     Uint8List Function()? rest,
@@ -82,7 +76,7 @@ class S2MeshStreams {
         json ??
         jsonDecode(utf8.decode(Uint8List.sublistView(bytes, 20, 20 + n)))
             as Map<String, Object?>;
-    return S2MeshStreams._(_header(head), bytes, 28 + n, rest);
+    return MeshStreams._(_header(head), bytes, 28 + n, rest);
   }
 
   static const _semantics = {
@@ -193,9 +187,9 @@ class S2MeshStreams {
   String get name => header['name'] as String;
   int get vertexCount => header['vertexCount'] as int;
 
-  late final List<S2MeshAttribute> attributes = [
+  late final List<MeshAttribute> attributes = [
     for (final a in (header['attributes'] as List).cast<Map>())
-      S2MeshAttribute(
+      MeshAttribute(
         a['semantic'] as String,
         a['format'] as String,
         a['set'] as int,
@@ -204,9 +198,9 @@ class S2MeshStreams {
       ),
   ];
 
-  late final List<S2MeshBatch> batches = [
+  late final List<MeshBatch> batches = [
     for (final b in (header['batches'] as List).cast<Map<String, Object?>>())
-      S2MeshBatch(b),
+      MeshBatch(b),
   ];
 
   /// Each mesh material's internal-resource handle (hex), by material index.
@@ -288,7 +282,7 @@ class S2MeshStreams {
     return Uint8List.sublistView(_bytes, at, at + 2 * (v['count'] as int));
   }
 
-  S2MeshAttribute? attribute(String d3dSemantic, int index) {
+  MeshAttribute? attribute(String d3dSemantic, int index) {
     for (final a in attributes) {
       if (a.d3dSemantic == d3dSemantic && a.set == index) return a;
     }

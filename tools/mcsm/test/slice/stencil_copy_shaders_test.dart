@@ -8,12 +8,12 @@ void main() {
   // the triangle's one position input (a vertex stage without inputs
   // breaks the engine's shader bundle reader).
   test('the stencil copy shaders bind a position and one value block', () {
-    final vs = S2Shader(
-      s2ShaderRecordFromSource(s2StencilCopyVertexSource, 'vertex'),
+    final vs = ShaderRecord(
+      shaderRecordFromSource(s2StencilCopyVertexSource, 'vertex'),
       null,
     );
-    final fs = S2Shader(
-      s2ShaderRecordFromSource(s2StencilCopyPixelSource, 'pixel'),
+    final fs = ShaderRecord(
+      shaderRecordFromSource(s2StencilCopyPixelSource, 'pixel'),
       null,
     );
     expect(

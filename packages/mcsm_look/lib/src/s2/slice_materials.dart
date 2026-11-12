@@ -4,12 +4,15 @@ import 'dart:typed_data';
 
 /// The glTF extension a material's own values live under (the S2 native
 /// graphics spec, "From here to no exe tables").
-const s2MaterialExtension = 'MCSM_telltale_material';
+const materialExtension = 'MCSM_telltale_material';
 
 /// [glb] with [entries] under the extension of the materials whose
 /// T3MeshMaterial handle matches an entry's resource; null unless every entry
 /// finds one, so the caller can keep them in a file of their own.
-Uint8List? withS2Materials(Uint8List glb, List<Map<String, Object?>> entries) {
+Uint8List? withSliceMaterials(
+  Uint8List glb,
+  List<Map<String, Object?>> entries,
+) {
   final json = readGlbJson(glb);
   final byHandle = {for (final e in entries) e['resource']: e};
   final used = <Object?>{};
@@ -19,13 +22,13 @@ Uint8List? withS2Materials(Uint8List glb, List<Map<String, Object?>> entries) {
             as Map?)?[r'$handle'];
     final e = byHandle[handle];
     if (e == null) continue;
-    (m['extensions'] ??= <String, Object?>{})[s2MaterialExtension] = e;
+    (m['extensions'] ??= <String, Object?>{})[materialExtension] = e;
     used.add(handle);
   }
   if (used.length != byHandle.length) return null;
   json['extensionsUsed'] = [
     ...?(json['extensionsUsed'] as List?),
-    s2MaterialExtension,
+    materialExtension,
   ];
   return _replaceJson(glb, json);
 }
@@ -55,9 +58,9 @@ Uint8List _replaceJson(Uint8List glb, Map<String, Object?> json) {
   return out;
 }
 
-/// A slice's materials as written: each one's record (s2MaterialRecord).
-class S2SliceMaterials {
-  S2SliceMaterials(this.dir);
+/// A slice's materials as written: each one's record (materialRecord).
+class SliceMaterials {
+  SliceMaterials(this.dir);
   final String dir;
 
   /// The material records of `<name>.d3dmesh` or `<name>.prop`; [head]
@@ -76,7 +79,7 @@ class S2SliceMaterials {
         : const <String, Object?>{};
     return [
       for (final m in (raw['materials'] as List? ?? const []).cast<Map>())
-        if ((m['extensions'] as Map?)?[s2MaterialExtension] case final Map e)
+        if ((m['extensions'] as Map?)?[materialExtension] case final Map e)
           e.cast<String, Object?>(),
     ];
   }
@@ -108,7 +111,7 @@ class S2SliceMaterials {
       if (!n.endsWith('.glb')) continue;
       final head = readGlbHead(f);
       final used = head['extensionsUsed'] as List?;
-      if (used?.contains(s2MaterialExtension) ?? false) {
+      if (used?.contains(materialExtension) ?? false) {
         yield '${n.substring(0, n.length - 4)}.d3dmesh';
       }
     }

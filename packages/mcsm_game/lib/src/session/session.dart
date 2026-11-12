@@ -11,7 +11,7 @@ import 'package:mcsm_jobs/mcsm_jobs.dart';
 import 'package:mcsm_look/mcsm_look.dart'
     show
         FinalAntiAliasing,
-        S2TextureSwaps,
+        TextureSwaps,
         TextFont,
         finalAntiAliasingFor,
         sliceTextureInfo;

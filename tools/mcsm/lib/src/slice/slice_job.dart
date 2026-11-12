@@ -6,7 +6,7 @@ import 'package:args/command_runner.dart';
 import 'package:fmod_bank/fmod_bank.dart' show FevBank, StringTable;
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_look/mcsm_look.dart'
-    show s2MaterialExtension, s2MaterialRecord, withS2Materials;
+    show materialExtension, materialRecord, withSliceMaterials;
 import 'package:scene/scene.dart';
 import 'package:telltale/telltale.dart';
 

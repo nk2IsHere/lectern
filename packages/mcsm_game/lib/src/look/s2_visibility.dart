@@ -70,7 +70,7 @@ class S2Visibility {
   /// box, the union of its meshes' stored boxes, reaches into the camera's
   /// frustum through its world after its root joint's skinning matrix, as
   /// the frame's camera views test it (mesh_draw_views.dart
-  /// s2MeshDrawInCameraView). An agent with a mesh the slice has no bounds
+  /// meshDrawInCameraView). An agent with a mesh the slice has no bounds
   /// for counts as in view.
   void update() {
     if (_scene case final s?) _source.scene = s();
@@ -100,7 +100,7 @@ class S2Visibility {
     ready = true;
   }
 
-  bool _agentInView(S2SceneAgent a, List<double> planes) {
+  bool _agentInView(SceneAgent a, List<double> planes) {
     // `Render Cull` off: never culled, so drawn every frame it shows.
     if (a.keys('Render Cull') == false) return true;
     final box = _unions.putIfAbsent(a.meshes.join('\n'), () {
@@ -122,7 +122,7 @@ class S2Visibility {
       }
       return u;
     });
-    return box == null || s2BoxInView(box, s2ViewWorld(a), planes);
+    return box == null || boxInView(box, viewWorldOf(a), planes);
   }
 
   /// Each mesh list's union box, by its stems; null when one lacks bounds.
@@ -130,8 +130,8 @@ class S2Visibility {
 
   /// The shown camera's six frustum planes, from the view and projection
   /// the frame's BufferCamera holds.
-  List<double> _planes(S2CameraState cam) {
-    final view = S2CameraView(
+  List<double> _planes(CameraState cam) {
+    final view = CameraBufferView(
       rotation: cam.rotation,
       position: cam.position,
       fovY: cam.fovDegrees * math.pi / 240,
@@ -141,11 +141,11 @@ class S2Visibility {
       width: 1280,
       height: 720,
     );
-    final vp = s2MatrixMultiply(
-      s2ViewMatrix(cam.rotation, cam.position),
-      s2ProjectionMatrix(view),
+    final vp = matrixMultiply(
+      viewMatrix(cam.rotation, cam.position),
+      projectionMatrix(view),
     );
-    return s2FrustumPlanes(vp);
+    return frustumPlanes(vp);
   }
 
   /// A mesh's stored bounds from its glb's head (the binary chunk is not
@@ -159,7 +159,7 @@ class S2Visibility {
       if (head.length < 20) return null;
       final n = ByteData.sublistView(head).getUint32(12, Endian.little);
       raf.setPositionSync(0);
-      final s = S2MeshStreams.parse(raf.readSync(20 + n));
+      final s = MeshStreams.parse(raf.readSync(20 + n));
       final box = s.boundingBox, sphere = s.boundingSphere;
       if (box == null || sphere == null) return null;
       return Float64List.fromList([...box, ...sphere]);

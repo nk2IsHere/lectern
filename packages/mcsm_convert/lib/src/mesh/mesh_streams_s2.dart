@@ -38,7 +38,7 @@ String meshStreamAttribute(String semantic, int set) =>
 /// extra mesh no node uses has a primitive per batch, its index range and its
 /// stored attributes, so viewers never draw it. What the renderer needs beyond
 /// that rides as plain values in the primitives' and the mesh's extras.
-Uint8List withMeshStreamsS2(Uint8List? glb, MeshS2 mesh) {
+Uint8List withMeshStreams(Uint8List? glb, MeshS2 mesh) {
   final b = glb == null ? GltfBuilder() : GltfBuilder.fromGlb(glb);
   final indexViews = [
     for (final ib in mesh.indices) b.addView(_le16(ib), target: 34963),

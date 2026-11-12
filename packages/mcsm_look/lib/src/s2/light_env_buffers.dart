@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
-import 'constant_block.dart';
+import '../render/constant_block.dart';
 import 'light_env.dart';
 import 'light_env_model.dart';
 
@@ -10,9 +10,9 @@ import 'light_env_model.dart';
 /// (formats/s2/lighting.md "BufferLightEnvData"): its layer in the moment
 /// array (0xff none), its atlas viewport (scale, offset) and its shadow
 /// matrices, row-vector 4 × 4 row-major: one for a spot, four tetrahedral
-/// faces for a point ([s2SpotShadowMatrix], [s2PointShadowMatrices]).
-class S2LightShadow {
-  const S2LightShadow({
+/// faces for a point ([spotShadowMatrix], [pointShadowMatrices]).
+class LightShadow {
+  const LightShadow({
     required this.layer,
     required this.scale,
     required this.offsetX,
@@ -33,8 +33,8 @@ class S2LightShadow {
 /// the atlas viewport (offset x, offset y, scale) and the moment-array
 /// layer; and the fade and range distances, which the exe divides by a
 /// camera distance ([distanceUnit]).
-class S2KeyShadow {
-  const S2KeyShadow({
+class KeyShadow {
+  const KeyShadow({
     required this.matrices,
     required this.viewports,
     required this.layers,
@@ -46,7 +46,7 @@ class S2KeyShadow {
   /// Cascades the frame has not fitted: identity matrices, full viewports,
   /// layers 0…n − 1 and no range, as the treasure room's key light has them
   /// under `LightEnv Shadow Max Distance` 0. [ORACLE2]
-  factory S2KeyShadow.unfitted([int cascades = 4]) => S2KeyShadow(
+  factory KeyShadow.unfitted([int cascades = 4]) => KeyShadow(
     matrices: [
       for (var j = 0; j < cascades; j++)
         [1.0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
@@ -66,12 +66,12 @@ class S2KeyShadow {
 /// (position and radius, direction and cone, colour, shadow placement,
 /// shadow matrices). [shadows] gives a light's shadow by name; scalars the
 /// exe leaves alone (unused slots, a point light's direction) stay zero.
-Uint8List s2LightEnvDataHigh(
-  Map<String, S2Member> members,
-  S2LightFrame frame, {
-  Map<String, S2LightShadow> shadows = const {},
+Uint8List lightEnvDataHigh(
+  Map<String, BufferMember> members,
+  LightFrame frame, {
+  Map<String, LightShadow> shadows = const {},
 }) {
-  final out = Uint32List(s2BlockSize(members));
+  final out = Uint32List(blockSize(members));
   final f = Float32List.view(out.buffer);
   final pos = members['sLightEnvPositionData']!.offset;
   final dir = members['sLightEnvDirectionData']!.offset;
@@ -81,11 +81,11 @@ Uint8List s2LightEnvDataHigh(
   final r = ucrt.r32;
   for (final rec in frame.records) {
     final l = rec.light, s = rec.slot * 4;
-    final spot = l.type == S2LightType.spot;
+    final spot = l.type == LightType.spot;
     final sign = spot && frame.mode == 0 ? -1.0 : 1.0;
     f.setAll(pos + s, l.position);
     out[pos + s + 3] =
-        s2Half(r(r(1 / l.radius) * sign)) | s2Half(l.falloff) << 16;
+        floatToHalf(r(r(1 / l.radius) * sign)) | floatToHalf(l.falloff) << 16;
     final gamma = ucrt.r32(1.1);
     final c = [
       for (var i = 0; i < 3; i++) _byte(ucrt.powf(l.colour[i], gamma)),
@@ -99,17 +99,19 @@ Uint8List s2LightEnvDataHigh(
         _byte(l.nprBanding) << 24;
     final lit = r(l.intensity * l.dimmer);
     out[col + s + 2] =
-        s2Half(r(lit * l.diffuse)) | s2Half(r(lit * l.specular)) << 16;
+        floatToHalf(r(lit * l.diffuse)) |
+        floatToHalf(r(lit * l.specular)) << 16;
     final a = r(1 / r(l.wrap + 1));
-    out[col + s + 3] = s2Half(a) | s2Half(r(a * l.wrap)) << 16;
+    out[col + s + 3] = floatToHalf(a) | floatToHalf(r(a * l.wrap)) << 16;
     if (spot) {
-      final d = s2LightDirection(l.axisZ);
+      final d = lightDirection(l.axisZ);
       f.setAll(dir + s, d);
       final cosInner = ucrt.cosf(r(l.innerAngle * 0.5));
       final cosOuter = ucrt.cosf(r(l.outerAngle * 0.5));
       var edge = r(cosInner - _epsilon);
       if (!(r(cosOuter - edge) >= 0)) edge = cosOuter;
-      out[dir + s + 3] = s2Half(edge) | s2Half(r(1 / r(cosInner - edge))) << 16;
+      out[dir + s + 3] =
+          floatToHalf(edge) | floatToHalf(r(1 / r(cosInner - edge))) << 16;
     }
     _shadow(out, vp + s, mat + rec.slot * 8, l, frame, shadows[l.name]);
   }
@@ -122,11 +124,11 @@ void _shadow(
   Uint32List out,
   int at,
   int m,
-  S2EnvLight l,
-  S2LightFrame frame,
-  S2LightShadow? s,
+  EnvLight l,
+  LightFrame frame,
+  LightShadow? s,
 ) {
-  final modulated = s2LightShadowed(l, false)
+  final modulated = lightShadowed(l, false)
       ? ucrt.r32(
           (frame.mode - 2 >= 0 && frame.mode - 2 <= 1 ? 2.0 : 10.0) *
               l.shadowModulated,
@@ -134,7 +136,7 @@ void _shadow(
       : 0.0;
   final shadowed = s != null && s.layer & 0xff != 0xff;
   final gobo = s?.gobo ?? -1;
-  final layer = l.mobility == S2LightMobility.stationary
+  final layer = l.mobility == LightMobility.stationary
       ? l.shadowLayers[frame.quality] & 0xff
       : 0xff;
   int hbao;
@@ -148,7 +150,7 @@ void _shadow(
   }
   if (s != null && (shadowed || gobo >= 0)) {
     final x = s.matrices;
-    if (l.type == S2LightType.spot) {
+    if (l.type == LightType.spot) {
       _rows(out, m, x, 0, 0, 0, 1);
       _rows(out, m + 4, x, 0, 2, 0, 3);
     } else {
@@ -157,7 +159,7 @@ void _shadow(
     }
   }
   out[at + 2] = (shadowed ? s.layer & 0xff : 0xff) | (gobo & 0xff) << 8;
-  out[at + 3] = layer | hbao << 8 | s2Half(modulated) << 16;
+  out[at + 3] = layer | hbao << 8 | floatToHalf(modulated) << 16;
 }
 
 /// Packs column [c0] of the matrix at [b0] and column [c1] of the one at
@@ -176,7 +178,7 @@ void _rows(
     for (var i = 0; i < 4; i++) x[b1 + i * 4 + c1],
   ];
   for (var k = 0; k < 4; k++) {
-    out[at + k] = s2Half(v[2 * k]) | s2Half(v[2 * k + 1]) << 16;
+    out[at + k] = floatToHalf(v[2 * k]) | floatToHalf(v[2 * k + 1]) << 16;
   }
 }
 
@@ -192,18 +194,18 @@ void _rows(
 /// tile word's last three scalars; without a key light the modulated
 /// intensity, the fade and range distances and the cascade viewports; with
 /// a key light but no cascades the range distance and the viewports.
-Uint8List s2LightEnvBuffer(
-  Map<String, S2Member> members,
-  S2LightFrame frame, {
+Uint8List lightEnvBuffer(
+  Map<String, BufferMember> members,
+  LightFrame frame, {
   required int group,
   int view = 0,
   int variant = 1,
   required double cameraY,
-  S2KeyShadow? keyShadow,
+  KeyShadow? keyShadow,
 }) {
-  final b = S2ConstantBlock(members);
+  final b = ConstantBlock(members);
   final r = ucrt.r32;
-  final key = variant == 0 || group >= s2KeyLightGroups
+  final key = variant == 0 || group >= keyLightGroups
       ? -1
       : frame.keyOf[view][group];
   final l = key >= 0 ? frame.keyLights[key] : null;
@@ -222,7 +224,7 @@ Uint8List s2LightEnvBuffer(
       for (final x in frame.keyDirections[key]) -x,
     ]);
     b.set('sLightEnvKeyShadowModulatedIntensity', [
-      s2LightShadowed(l, false)
+      lightShadowed(l, false)
           ? r(
               (frame.mode - 2 >= 0 && frame.mode - 2 <= 1 ? 2.0 : 10.0) *
                   l.shadowModulated,
@@ -262,7 +264,7 @@ Uint8List s2LightEnvBuffer(
       b.set('sKeyLightHBAOParam', [l.hbao != 2 ? 1.0 : 0.0]);
     }
   }
-  final env = group < s2LightGroups ? frame.environment[group] : null;
+  final env = group < lightGroupCount ? frame.environment[group] : null;
   if (env != null && env.flags & 2 != 0) {
     final gamma = ucrt.r32(2.2);
     b.set('sLightEnvFogColor', [
@@ -283,12 +285,12 @@ Uint8List s2LightEnvBuffer(
     b.set('sLightEnvFogHeightFalloff', [_noFalloff]);
   }
   b.set('sLightEnvEnlightenIntensity', [
-    group < s2LightGroups ? frame.lightGroup[group]?.enlighten ?? 1.0 : 1.0,
+    group < lightGroupCount ? frame.lightGroup[group]?.enlighten ?? 1.0 : 1.0,
   ]);
   final v = variant == 0 ? 0 : view;
   final tile = ((v * 8 + 8) & 0x78) | group | (variant == 1 ? 0x80 : 0);
   b.set('sLightGroupTileIndices', [r(tile.toDouble() * _inv255)]);
-  if (variant != 0 && group < s2KeyLightGroups) {
+  if (variant != 0 && group < keyLightGroups) {
     final mask = (variant == 1 ? frame.maskAll : frame.maskMoving)[view][group];
     b.setBits('sLightEnvValidLightMask', mask);
   }
@@ -300,12 +302,12 @@ Uint8List s2LightEnvBuffer(
 
 /// BufferLightAmbient for light group [group]: its ambient light's first
 /// four coefficients per colour channel, band 0 then x, y, z.
-Uint8List s2LightAmbientBuffer(
-  Map<String, S2Member> members,
-  S2LightFrame frame,
+Uint8List lightAmbientBuffer(
+  Map<String, BufferMember> members,
+  LightFrame frame,
   int group,
 ) {
-  final b = S2ConstantBlock(members);
+  final b = ConstantBlock(members);
   final sh = frame.ambient[group];
   for (final (i, name) in [
     (0, 'sLightAmbientSHR'),
@@ -320,7 +322,7 @@ Uint8List s2LightAmbientBuffer(
 /// The f32 → f16 conversion the exe packs its halves with: round to
 /// nearest even, overflow to infinity, NaN to 0x7fff, and the hardware's
 /// five-bit shift count for the smallest values.
-int s2Half(double v) {
+int floatToHalf(double v) {
   final bits = ucrt.f32Bits(v);
   final sign = (bits >> 16) & 0x8000;
   final abs = bits & 0x7fffffff;
@@ -343,9 +345,9 @@ int s2Half(double v) {
 /// space, depth from the shadow near clip (at least 0.2) to the radius,
 /// relative to the light's position. The exe builds it through its camera
 /// code, which is not traced. [INF]
-List<double> s2SpotShadowMatrix(S2EnvLight l) {
-  final x = s2LightDirection(l.axisX), y = s2LightDirection(l.axisY);
-  final z = s2LightDirection(l.axisZ);
+List<double> spotShadowMatrix(EnvLight l) {
+  final x = lightDirection(l.axisX), y = lightDirection(l.axisY);
+  final z = lightDirection(l.axisZ);
   final cot = 1 / _tan(l.outerAngle * 0.5);
   final near = l.shadowNearClip - 0.2 >= 0 ? l.shadowNearClip : 0.2;
   final far = l.radius;
@@ -370,7 +372,7 @@ List<double> s2SpotShadowMatrix(S2EnvLight l) {
 /// float sine and cosine (whose cos(π/2) leaves the halves' subnormal
 /// residues the exe's have), scaled to the shadow near clip (at least 0.2)
 /// and radius. The exe builds them through its camera code. [INF]
-List<double> s2PointShadowMatrices(S2EnvLight l) {
+List<double> pointShadowMatrices(EnvLight l) {
   final r = ucrt.r32;
   final near = l.shadowNearClip - 0.2 >= 0 ? l.shadowNearClip : 0.2;
   final far = l.radius;

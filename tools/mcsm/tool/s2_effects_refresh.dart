@@ -12,8 +12,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_convert/mcsm_convert.dart';
-import 'package:mcsm_look/mcsm_look.dart'
-    show s2EffectFolder, s2ProgramSamplers;
+import 'package:mcsm_look/mcsm_look.dart' show effectFolder, programSamplers;
 import 'package:mcsm_tool/src/slice/shader_bundle.dart';
 import 'package:mcsm_tool/src/slice/shader_bundle_cache.dart';
 import 'package:mcsm_tool/src/slice/shader_native_s2.dart';
@@ -52,10 +51,10 @@ Future<void> main(List<String> args) async {
     if (k.quality != 0 || k.crcHex != '0000000000000000') continue;
     if (k.effect == NativeMesh.meshEffect) continue;
     final name = s2Effects[k.effect].name ?? '';
-    final folder = s2EffectFolder(k.effect);
+    final folder = effectFolder(k.effect);
     if (!chosen(folder)) continue;
     final features = s2FeatureNames(k.staticFeatures, k.dynamicFeatures);
-    final samplers = s2ProgramSamplers(name, features);
+    final samplers = programSamplers(name, features);
     if (jsonEncode(samplers) != jsonEncode(p.samplers)) {
       refused.add('sampler set of $folder ${features.join(' ')}');
     }

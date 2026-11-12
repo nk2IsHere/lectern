@@ -1,6 +1,6 @@
-import '../frame_plan.dart';
+import '../../render/frame_plan.dart';
+import '../../render/frame_source.dart';
 import 'frame_builder.dart';
-import 'frame_source.dart';
 import 'frame_targets.dart';
 import 'ui_cursor.dart';
 
@@ -12,7 +12,7 @@ import 'ui_cursor.dart';
 // picture and under the cursor. [INF the order against the cursor, which
 // the loading screen and the save indicator never show beside]
 
-S2DrawState _state(int blend) => S2DrawState(
+DrawState _state(int blend) => DrawState(
   cull: 'none',
   depthTest: false,
   depthWrite: false,
@@ -20,8 +20,8 @@ S2DrawState _state(int blend) => S2DrawState(
   topology: 'triangleStrip',
   blends: [
     blend == 0
-        ? const S2Blend(enabled: false)
-        : const S2Blend(
+        ? const Blend(enabled: false)
+        : const Blend(
             enabled: true,
             color: ['srcAlpha', 'invSrcAlpha', 'add'],
             alpha: ['srcAlpha', 'invSrcAlpha', 'add'],
@@ -31,20 +31,20 @@ S2DrawState _state(int blend) => S2DrawState(
 
 /// The source's screen overlay quads over the back buffer, placed in the
 /// game's view where FinalResolve puts it.
-void s2AddScreenOverlays(S2Frame f) {
+void addScreenOverlays(BuildFrame f) {
   final src = f.source;
-  if (src is! S2UiViews) return;
-  final quads = (src as S2UiViews).screenQuads;
+  if (src is! UiViews) return;
+  final quads = (src as UiViews).screenQuads;
   if (quads.isEmpty) return;
   final b = f.builder, c = f.context;
   final x0 = (b.backWidth - c.width - 1) ~/ 2;
   final y0 = (b.backHeight - c.height - 1) ~/ 2;
   final pass = c.renderPass('screenOverlays', [
-    const S2Attachment(S2Targets.backbuffer, srgb: true),
+    const Attachment(TargetNames.backbuffer, srgb: true),
   ]);
   for (final (i, q) in quads.indexed) {
     final r = q.rect;
-    final draw = s2BackBufferQuad(
+    final draw = backBufferQuad(
       f,
       'overlay $i ${q.texture ?? 'fill'}',
       [

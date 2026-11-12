@@ -1,0 +1,926 @@
+part of 'frame_runner.dart';
+
+/// Our renderer's cooked data for the passes it draws in pulled form
+/// (the own-renderer design in docs/superpowers/specs, R0): the cooked
+/// cache of a slice (`<slice>/cooked`: `shaders/`, and per scene its pools,
+/// texture arrays and `cooked.json`), loaded on first use.
+class Pulled {
+  Pulled(this.root)
+    : shaders = Assets(
+        root,
+        ShaderIndex.load(root) ??
+            (throw StateError('no cooked shaders in $root')),
+      );
+
+  final String root;
+
+  /// The pulled programs (`<root>/shaders`).
+  final Assets shaders;
+
+  /// Cooked scene by directory name, read on first use.
+  final _scenes = <String, _CookedSceneGpu>{};
+
+  /// Each mesh stem's cooked scene (any one: a mesh cooked into two scenes
+  /// is the same bytes in both).
+  late final Map<String, String> _sceneOf = () {
+    final out = <String, String>{};
+    for (final d in Directory(root).listSync().whereType<Directory>()) {
+      final f = File('${d.path}/cooked.json');
+      if (!f.existsSync()) continue;
+      final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
+      if (j['version'] != cookVersion) continue;
+      for (final stem in (j['meshes']! as Map).keys) {
+        out.putIfAbsent(stem as String, () => d.path.split('/').last);
+      }
+    }
+    return out;
+  }();
+
+  /// The batch of mesh [stem] that starts at shipped index [start] with
+  /// [count] indices, in its cooked scene, or null when not cooked.
+  (_CookedSceneGpu, CookedBatch)? batch(
+    String stem,
+    int start,
+    int count, {
+    bool shadow = false,
+  }) {
+    final name = _sceneOf[stem];
+    if (name == null) return null;
+    final s = _scenes[name] ??= _CookedSceneGpu('$root/$name', shaders.index);
+    final list = s.scene.meshes[stem];
+    final b = list == null
+        ? null
+        : CookedBatch.at(list, start, count, shadow: shadow);
+    return b == null ? null : (s, b);
+  }
+}
+
+/// One cooked scene on the GPU: its pools' index and stream buffers and
+/// its texture arrays, made on first use.
+class _CookedSceneGpu {
+  _CookedSceneGpu(this.dir, ShaderIndex index)
+    : scene = CookedScene.fromJson(
+        jsonDecode(File('$dir/cooked.json').readAsStringSync())
+            as Map<String, Object?>,
+      ),
+      textures = Assets(dir, index);
+
+  final String dir;
+  final CookedScene scene;
+
+  /// Loads the arrays as slice textures (`textures/<stem>.ktx2`).
+  final Assets textures;
+  final _pools = <int, _PoolGpu>{};
+
+  _PoolGpu pool(int i) => _pools[i] ??= () {
+    final parts = cookedPoolParts(
+      File('$dir/${scene.pools[i].file}').readAsBytesSync(),
+    );
+    gpu.BufferView view(Uint8List b) {
+      final buf = gpu.gpuContext.createDeviceBufferWithCopy(
+        ByteData.sublistView(b.isEmpty ? Uint8List(16) : b),
+      );
+      return gpu.BufferView(
+        buf,
+        offsetInBytes: 0,
+        lengthInBytes: buf.sizeInBytes,
+      );
+    }
+
+    return _PoolGpu(view(parts.indices), {
+      for (final MapEntry(:key, :value) in parts.streams.entries)
+        key: view(value),
+    });
+  }();
+}
+
+class _PoolGpu {
+  _PoolGpu(this.indices, this.streams);
+  final gpu.BufferView indices;
+
+  /// By stream name (`POSITION`, `UV5`, `_COLOR_1`, …).
+  final Map<String, gpu.BufferView> streams;
+}
+
+/// The render passes drawn in pulled form when the runner has cooked data
+/// (the own-renderer design, R0): the opaque geometry's G-buffer pass, and
+/// with `MCSM_S2_PULLED_MAIN=1` its main pass, which doesn't pay until one
+/// Mesh effect of our own replaces the shipped programs' many variants.
+final _pulledPasses = {
+  'gbuffer',
+  // The key light's cascades: their rows culled per cascade on the GPU
+  // (R0d; the builder makes them rows only with the pulled G-buffer).
+  'cascadeShadows',
+  if (Platform.environment['MCSM_S2_PULLED_MAIN'] == '1') 'main',
+};
+
+/// A pulled pass's per-frame scratch and buffers, kept by the runner per
+/// pass: a frame's passes are prepared before the GPU runs the first, so
+/// none shares another's.
+class _PulledFrame {
+  final instances = _Bytes(), objects = _Bytes(), materials = _Bytes();
+  final clusters = _Bytes(), bases = _Bytes(), args = _Bytes();
+
+  /// A cascade pass's rows' mesh boxes (8 floats an instance).
+  final boxes = _Bytes();
+
+  /// Each object row's block as the draws bind it (a role's is read again
+  /// each frame), and the rows' part as last made ([_KeptRows]).
+  final objectSources = <Uint8List>[];
+  _KeptRows? kept;
+  final objectAt = <Uint8List, int>{}, materialAt = <Uint8List, int>{};
+  final indexCounts = <int>[];
+  final slots = [
+    _PulledFrameBuffers(),
+    _PulledFrameBuffers(),
+    _PulledFrameBuffers(),
+  ];
+}
+
+final _emptyObject = Uint8List(16);
+
+/// One pipeline bucket of a pulled pass: the draws that share programs,
+/// pool, state, arrays and samplers, drawn as one instanced draw of their
+/// clusters.
+class _PulledBucket {
+  _PulledBucket(this.first, this.scene, this.pool, this.arrays, this.index);
+  final DrawPlan first;
+  final _CookedSceneGpu scene;
+  final int pool;
+
+  /// Each material texture input's array (by input name).
+  final Map<String, gpu.Texture> arrays;
+
+  /// Its place in the frame's buckets: its indirect draw's.
+  final int index;
+
+  /// This frame's instances (row indices) and their clusters.
+  final instances = <int>[];
+  int clusters = 0;
+}
+
+/// A pulled pass's frame, made before the pass begins ([_RunnerPulled]).
+class _PulledPrepared {
+  _PulledPrepared(
+    this.rest,
+    this.ranges,
+    this.instances,
+    this.objects,
+    this.materials,
+    this.args,
+    this.clusters,
+  );
+
+  /// The draws left to their own records.
+  final List<DrawPlan> rest;
+
+  /// Each bucket and its first cluster.
+  final List<(_PulledBucket, int)> ranges;
+  final gpu.BufferView instances, objects, materials, args;
+  final gpu.DeviceBuffer clusters;
+}
+
+/// Where InstanceRow.flags carries a skinned instance's output stride (in
+/// words) and its normal count (pulled_program.dart skinStrideShift).
+const _skinStrideShift = 8, _skinNormalsShift = 16;
+
+/// The culling stage's shader id in the cooked tree.
+const _pulledCull = 'PulledCull/cull.comp';
+
+/// What a draw is in pulled form, made once per draw object (the builder
+/// keeps a still batch's draw from frame to frame): its bucket key, cooked
+/// batch, arrays, texture layers and instance row up to its per-frame
+/// fields. A draw that can't be pulled keeps why.
+class _PulledDraw {
+  _PulledDraw.refused(this.reason)
+    : key = null,
+      scene = null,
+      batch = null,
+      arrays = const {},
+      layers = Uint8List(0),
+      row = Uint8List(0);
+  _PulledDraw(
+    this.key,
+    this.scene,
+    this.batch,
+    this.arrays,
+    this.layers,
+    this.row,
+  ) : reason = null;
+  final String? reason;
+  final Object? key;
+  final _CookedSceneGpu? scene;
+  final CookedBatch? batch;
+  final Map<String, gpu.Texture> arrays;
+
+  /// The material inputs' array layers, a uint each, padded to 16 bytes.
+  final Uint8List layers;
+
+  /// The instance row: BufferInstance's bytes (texcoord transforms at
+  /// identity) and the batch's pool range; object and material offsets are
+  /// written per frame.
+  final Uint8List row;
+}
+
+final _pulledForms = Expando<_PulledDraw>('pulled draws');
+
+/// A frame's pulled buffers, kept and overwritten: one set per frame in
+/// flight, as the runner keeps three frames' plan buffers.
+class _PulledFrameBuffers {
+  gpu.DeviceBuffer? instances, objects, materials, clusters, args, bases;
+  gpu.DeviceBuffer? boxes;
+
+  /// [bytes] (the first [length]) in [buffer], grown when too small.
+  static gpu.BufferView put(
+    gpu.DeviceBuffer? Function() get,
+    void Function(gpu.DeviceBuffer) set,
+    Uint8List bytes,
+    int length,
+  ) {
+    var b = get();
+    final want = length < 16 ? 16 : length;
+    if (b == null || b.sizeInBytes < want) {
+      b = gpu.gpuContext.createDeviceBuffer(
+        gpu.StorageMode.hostVisible,
+        want * 2,
+      );
+      set(b);
+    }
+    b.overwrite(ByteData.sublistView(bytes, 0, length));
+    return gpu.BufferView(b, offsetInBytes: 0, lengthInBytes: want);
+  }
+}
+
+/// What of a draw's state its bucket shares: the fields, not the object
+/// (the builder makes a state per draw).
+String _stateKey(DrawState s) =>
+    '${s.cull}|${s.frontCounterClockwise}|${s.depthTest}|${s.depthWrite}|'
+    '${s.depthFunc}|${s.topology}|${s.depthBias}|${s.slopeScaledDepthBias}|'
+    '${s.depthBiasClamp}|'
+    '${s.stencil == null ? '' : '${s.stencil!.func},${s.stencil!.passOp},${s.stencil!.readMask},${s.stencil!.writeMask}'}|'
+    '${[for (final b in s.blends) '${b.enabled}${b.color}${b.alpha}'].join(';')}';
+
+/// The blocks a pulled draw reads from its rows, not from its bucket.
+const _rowBlocks = {
+  'BufferObject',
+  'BufferInstance',
+  'BufferMaterialBase',
+  'BufferMaterialMain',
+};
+
+/// A texture reference as a bucket compares it: by what it names (a plan
+/// read from its files makes a reference object per draw), its bytes by
+/// identity (blocks and texels are kept objects).
+Object _textureKey(TextureRef ref) => switch (ref) {
+  FileTexture(:final stem, :final srgb) => 'f:$stem:$srgb',
+  final TargetTexture t =>
+    't:${t.target}:${t.mip}:${t.mips}:${t.layer}:${t.layers}:${t.srgb}',
+  final BufferTexture b => b.bytes,
+  final ConstantTexture c => c.texel,
+  final BufferTextureRef r =>
+    'r:${r.ref.buffer}:${r.ref.offset}:${r.ref.size}:${r.ref.format}',
+};
+
+final _pulledOnly = Platform.environment['MCSM_S2_PULLED_ONLY']?.split(',');
+
+String _samplerKey(SamplerState s) =>
+    '${s.minLinear}${s.magLinear}${s.mipLinear}${s.address.join()}'
+    '${s.anisotropy}${s.compare}${s.minLod}${s.maxLod}${s.lodBias}${s.border}';
+
+extension _RunnerPulled on FrameRunner {
+  /// [d] in pulled form, made on its first frame and kept with it.
+  _PulledDraw _pulledOf(DrawPlan d) => _pulledForms[d] ??= () {
+    _pulledStats.made++;
+    final p = pulled!;
+    final g = d.geometry;
+    final reason = switch (g) {
+      // A skinned batch reads the frame's skinning output: one buffer for
+      // all its streams (the batched or the mesh's own output).
+      DrawMeshGeometry(streams: final st)
+          when st.isNotEmpty &&
+              st.values.map((e) => e.$1.buffer).toSet().length != 1 =>
+        'skinned',
+      DrawMeshGeometry(indirect: final i) when i != null => 'indirect',
+      // A blended draw's place in the pass is the picture: it keeps its
+      // record, after the pulled buckets (opaque draws test depth equal).
+      DrawMeshGeometry() when d.state.blends.any((b) => b.enabled) => 'blended',
+      DrawMeshGeometry() when !p.shaders.index.shaders.containsKey(d.vertex) =>
+        'no pulled vertex',
+      DrawMeshGeometry()
+          when d.pixel != null &&
+              !p.shaders.index.shaders.containsKey(d.pixel) =>
+        'no pulled pixel',
+      DrawMeshGeometry()
+          when _pulledOnly != null &&
+              !_pulledOnly!.any((t) => d.label.contains(t)) =>
+        'not chosen',
+      DrawMeshGeometry() => null,
+      _ => 'not a mesh',
+    };
+    if (reason != null) return _PulledDraw.refused(reason);
+    g as DrawMeshGeometry;
+    // A shadow batch's indices are the mesh's shadow index buffer's.
+    final found = p.batch(
+      g.mesh,
+      g.firstIndex,
+      g.indexCount,
+      shadow: g.ibuffer == 1,
+    );
+    if (found == null) return _PulledDraw.refused('not cooked');
+    final (scene, batch) = found;
+    // The material inputs' arrays, and each texture's layer.
+    final arrays = <String, gpu.Texture>{};
+    final layers = <int>[];
+    var arrayKey = '';
+    for (final MapEntry(:key, :value) in d.pixelResources.textures.entries) {
+      if (!key.startsWith('Sampler_sMaterialInput')) continue;
+      if (value is! FileTexture) continue;
+      final at = scene.scene.textureAt(value.stem);
+      if (at == null) continue;
+      final a = scene.scene.arrays[at.$1];
+      arrays[key] = scene.textures.texture(a.file, srgb: value.srgb);
+      final n = int.parse(key.substring('Sampler_sMaterialInput'.length));
+      while (layers.length <= n) {
+        layers.add(0);
+      }
+      layers[n] = at.$2;
+      arrayKey += '$key=${a.file}:${value.srgb};';
+    }
+    // Every material input the pulled pixel stage declares needs a cooked
+    // array (a swapped or another scene's texture may have none).
+    final pixel = d.pixel == null ? null : p.shaders.index.shaders[d.pixel];
+    for (final t in pixel?.textures ?? const <TextureSlot>[]) {
+      if (t.name.startsWith('Sampler_sMaterialInput') &&
+          !arrays.containsKey(t.name)) {
+        return _PulledDraw.refused('texture not cooked');
+      }
+    }
+    final layerBytes = Uint8List((layers.length * 4 + 15) & ~15);
+    for (var i = 0; i < layers.length; i++) {
+      layerBytes.buffer.asByteData().setUint32(i * 4, layers[i], Endian.little);
+    }
+    // The instance row: BufferInstance's bytes, the texcoord transforms at
+    // identity (the cooked UVs carry them), then the batch's range.
+    final row = ByteData(instanceRow.stride);
+    final ib = d.vertexResources.blocks['BufferInstance'];
+    final ibytes = ib == null || ib.isEmpty ? null : ib;
+    if (ibytes != null) {
+      row.buffer.asUint8List().setRange(
+        0,
+        ibytes.length.clamp(0, instanceRow['object']),
+        ibytes,
+      );
+    }
+    for (var t = 0; t < 4; t++) {
+      final at = instanceRow['sTexCoordTransform$t'];
+      row
+        ..setFloat32(at, 0, Endian.little)
+        ..setFloat32(at + 4, 0, Endian.little)
+        ..setFloat32(at + 8, 1, Endian.little)
+        ..setFloat32(at + 12, 1, Endian.little);
+    }
+    // A skinned batch's output: its first word, its stride in words and
+    // its normal count (12 bytes and 4 a normal; pulled_program.dart), and
+    // no sphere test (its bind-pose sphere doesn't hold the pose; the
+    // builder culled it).
+    final skin = g.streams.isEmpty
+        ? null
+        : g.streams.values.reduce((a, b) => a.$1.offset <= b.$1.offset ? a : b);
+    for (var k = 0; k < 4; k++) {
+      row.setFloat32(
+        instanceRow['sphere'] + k * 4,
+        skin != null && k == 3 ? -1 : batch.sphere[k],
+        Endian.little,
+      );
+    }
+    if (skin case (final ref, final stride, _)) {
+      row
+        ..setUint32(instanceRow['skinOutput'], ref.offset ~/ 4, Endian.little)
+        ..setUint32(
+          instanceRow['flags'],
+          (stride ~/ 4) << _skinStrideShift |
+              ((stride - 12) ~/ 4) << _skinNormalsShift,
+          Endian.little,
+        );
+    }
+    row
+      ..setUint32(instanceRow['firstIndex'], batch.firstIndex, Endian.little)
+      ..setUint32(instanceRow['indexCount'], batch.indexCount, Endian.little)
+      ..setUint32(instanceRow['baseVertex'], batch.baseVertex, Endian.little);
+    final key = (
+      d.vertex,
+      d.pixel,
+      skin?.$1.buffer,
+      scene.dir,
+      batch.pool,
+      d.stencilRef,
+      _stateKey(d.state),
+      d.viewport.join(','),
+      arrayKey,
+      // The bucket binds its first draw's samplers and frame resources.
+      [
+        for (final res in [d.vertexResources, d.pixelResources])
+          for (final MapEntry(:key, :value) in res.samplers.entries)
+            '$key:${_samplerKey(value)}',
+      ].join(';'),
+      _IdentityKey([
+        for (final res in [d.vertexResources, d.pixelResources]) ...[
+          for (final MapEntry(:key, :value) in res.blocks.entries)
+            if (!_rowBlocks.contains(key)) ...[key, value],
+          for (final MapEntry(:key, :value) in res.textures.entries)
+            if (!key.startsWith('Sampler_sMaterialInput')) ...[
+              key,
+              _textureKey(value),
+            ],
+        ],
+      ]),
+    );
+    return _PulledDraw(
+      key,
+      scene,
+      batch,
+      arrays,
+      layerBytes,
+      row.buffer.asUint8List(),
+    );
+  }();
+
+  /// Makes [draws]' (one render pass's) pulled frame before the pass
+  /// begins: their rows, each bucket's cluster range, and the culling
+  /// dispatch into [cb] that fills the ranges and the buckets' indirect
+  /// draws. A draw is pulled when its mesh batch is cooked, its programs
+  /// have pulled forms, and it reads no skinning output or indirect
+  /// arguments; the rest stay for the plan's own records. Null when none is
+  /// pulled.
+  _PulledPrepared? _pulledPrepare(
+    gpu.CommandBuffer cb,
+    String pass,
+    List<DrawPlan> draws,
+    UniformRing host,
+    RowSet? rows,
+  ) {
+    final clock = Stopwatch()..start();
+    try {
+      return _pulledPrepareTimed(cb, pass, draws, host, rows);
+    } finally {
+      _pulledStats.add(clock.elapsedMicroseconds, warn);
+    }
+  }
+
+  _PulledPrepared? _pulledPrepareTimed(
+    gpu.CommandBuffer cb,
+    String pass,
+    List<DrawPlan> draws,
+    UniformRing host,
+    RowSet? rows,
+  ) {
+    // A pass whose rows carry bounds is culled per cascade
+    // (runner_cascades.dart); its rows come first in [draws].
+    final bounds = rows?.bounds;
+    final rowCount = rows?.plans.length ?? 0;
+
+    final f = _pulledFrames[pass] ??= _PulledFrame();
+    f.boxes.reset();
+    final rest = <DrawPlan>[];
+    final why = <String, int>{};
+    final buckets = <Object, _PulledBucket>{};
+    f.instances.reset();
+    f.objects.reset();
+    f.materials.reset();
+    f.clusters.reset();
+    f.objectAt.clear();
+    f.materialAt.clear();
+    f.objectSources.clear();
+    var instanceCount = 0;
+    final indexCounts = f.indexCounts..clear();
+    Uint8List? camera, cameraSource;
+    int material(Uint8List? block) {
+      if (block == null) return 0;
+      final bytes = block.isEmpty ? _frameBlocks[block] ?? block : block;
+      return f.materialAt[bytes] ??= () {
+        final at = f.materials.length ~/ 4;
+        f.materials.add(bytes);
+        return at;
+      }();
+    }
+
+    var keepable = true;
+    void add(int i) {
+      final d = draws[i];
+      final c = _pulledOf(d);
+      if (c.reason case final r?) {
+        why[r] = (why[r] ?? 0) + 1;
+        // A cascade row has no record form (no caster cull of its own):
+        // loud, for the cook to take it.
+        if (bounds != null && i < rowCount) {
+          if (_failedDraws.add('${d.label}: cascade row not pulled: $r')) {
+            warn?.call('s2 cascade row not pulled: ${d.label}: $r');
+          }
+          return;
+        }
+        rest.add(d);
+        return;
+      }
+      final bucket = buckets[c.key!] ??= _PulledBucket(
+        d,
+        c.scene!,
+        c.batch!.pool,
+        c.arrays,
+        buckets.length,
+      );
+      if (camera == null) {
+        final cb0 = d.vertexResources.blocks['BufferCamera'];
+        camera = cb0 == null ? null : _frameBlocks[cb0] ?? cb0;
+        cameraSource = cb0;
+      }
+      final objectBlock = d.vertexResources.blocks['BufferObject'];
+      final ob = objectBlock == null
+          ? _emptyObject
+          : objectBlock.isEmpty
+          ? _frameBlocks[objectBlock] ?? objectBlock
+          : objectBlock;
+      final object = f.objectAt[ob] ??= () {
+        f.objectSources.add(objectBlock ?? _emptyObject);
+        final i = f.objects.length ~/ objectRow.stride;
+        f.objects.add(ob, ob.length.clamp(0, objectRow.stride));
+        while (f.objects.length % objectRow.stride != 0) {
+          f.objects.add(Uint8List(16));
+        }
+        return i;
+      }();
+      // A role-bound BufferInstance changes per frame; a kept one is in
+      // the cached row already.
+      final at = f.instances.length;
+      f.instances.add(c.row);
+      if (bounds != null && i < rowCount) _cascadeRow(f, at, bounds, i);
+      final ib = d.vertexResources.blocks['BufferInstance'];
+      if (ib != null && ib.isEmpty) {
+        if (i < rowCount) keepable = false;
+        final bytes = _frameBlocks[ib] ?? ib;
+        // All of BufferInstance but its texcoord transforms (kept at
+        // identity in the cached row).
+        final uv = instanceRow['sTexCoordTransform0'];
+        final past = instanceRow['sMeshPositionScale'];
+        final end = instanceRow['object'];
+        f.instances.bytes
+          ..setRange(at, at + bytes.length.clamp(0, uv), bytes)
+          ..setRange(
+            at + past,
+            at + bytes.length.clamp(past, end),
+            bytes,
+            past,
+          );
+      }
+      Uint8List? block(String name) {
+        final b =
+            d.pixelResources.blocks[name] ?? d.vertexResources.blocks[name];
+        if (b != null && b.isEmpty && i < rowCount) keepable = false;
+        return b;
+      }
+
+      final layerAt = f.materials.length ~/ 4;
+      f.materials.add(c.layers);
+      f.instances
+        ..setUint32(at + instanceRow['object'], object)
+        ..setUint32(
+          at + instanceRow['materialBase'],
+          material(block('BufferMaterialBase')),
+        )
+        ..setUint32(
+          at + instanceRow['materialMain'],
+          material(block('BufferMaterialMain')),
+        )
+        ..setUint32(at + instanceRow['materialTextures'], layerAt)
+        ..setUint32(at + instanceRow['bucket'], bucket.index);
+      bucket.instances.add(instanceCount++);
+      bucket.clusters += (c.batch!.indexCount + 191) ~/ 192;
+      indexCounts.add(c.batch!.indexCount);
+    }
+
+    // The rows' part as last frame made it while the reader's rows are the
+    // same draws (the own-renderer design, R0c): only the objects' bytes
+    // are read again (a moving agent's BufferObject is its role's).
+    final kept = f.kept;
+    if (rows != null && kept != null && identical(kept.plans, rows.plans)) {
+      kept.restore(f, buckets, rest, why, indexCounts, _frameBlocks);
+      instanceCount = kept.instanceCount;
+      camera = kept.camera == null
+          ? null
+          : _frameBlocks[kept.camera!] ?? kept.camera;
+    } else {
+      for (var i = 0; i < rowCount; i++) {
+        add(i);
+      }
+      f.kept = rows != null && keepable
+          ? _KeptRows.of(
+              f,
+              rows.plans,
+              buckets,
+              rest,
+              why,
+              instanceCount,
+              cameraSource,
+            )
+          : null;
+    }
+    for (var i = rowCount; i < draws.length; i++) {
+      add(i);
+    }
+    if (buckets.isEmpty || (camera == null && bounds == null)) return null;
+    if (FrameRunner.trace) {
+      warn?.call(
+        's2 pulled: $instanceCount draws in ${buckets.length} buckets, '
+        '${rest.length} left to their records $why',
+      );
+    }
+    // Each bucket's cluster range, on a 256-byte boundary (Metal's offset
+    // alignment), as many clusters as its instances have; the bases and the
+    // indirect draws' arguments with their counts at zero.
+    final ranges = <(_PulledBucket, int)>[];
+    final bases = f.bases..reset();
+    final args = f.args..reset();
+    var next = 0;
+    for (final b in buckets.values) {
+      next = (next + 31) & ~31;
+      ranges.add((b, next));
+      bases.addUint32Pair(next, 0);
+      args
+        ..addUint32Pair(192, 0)
+        ..addUint32Pair(0, 0);
+      // A cascade row may draw into every cascade.
+      if (bounds != null) b.clusters *= _cascadeCount;
+      next += b.clusters;
+    }
+    // The bases, a uint each: the pairs above hold one in their first.
+    final baseWords = Uint8List(buckets.length * 4);
+    for (var i = 0; i < buckets.length; i++) {
+      baseWords.buffer.asByteData().setUint32(
+        i * 4,
+        bases.bytes.buffer.asByteData().getUint32(i * 8, Endian.little),
+        Endian.little,
+      );
+    }
+    final slot = f.slots[_runs % 3];
+    final instanceView = _PulledFrameBuffers.put(
+      () => slot.instances,
+      (b) => slot.instances = b,
+      f.instances.bytes,
+      f.instances.length,
+    );
+    final objectView = _PulledFrameBuffers.put(
+      () => slot.objects,
+      (b) => slot.objects = b,
+      f.objects.bytes,
+      f.objects.length,
+    );
+    final argsView = _PulledFrameBuffers.put(
+      () => slot.args,
+      (b) => slot.args = b,
+      args.bytes,
+      args.length,
+    );
+    final basesView = _PulledFrameBuffers.put(
+      () => slot.bases,
+      (b) => slot.bases = b,
+      baseWords,
+      baseWords.length,
+    );
+    final clusterBytes = next * 8;
+    var clusters = slot.clusters;
+    // A bucket's view is rounded up to 256 bytes past its last cluster.
+    if (clusters == null || clusters.sizeInBytes < clusterBytes + 256) {
+      clusters = slot.clusters = gpu.gpuContext.createDeviceBuffer(
+        gpu.StorageMode.devicePrivate,
+        clusterBytes * 2 + 256,
+      );
+    }
+    final materialView = _PulledFrameBuffers.put(
+      () => slot.materials,
+      (b) => slot.materials = b,
+      f.materials.bytes,
+      f.materials.length,
+    );
+    final clusterView = gpu.BufferView(
+      clusters,
+      offsetInBytes: 0,
+      lengthInBytes: clusters.sizeInBytes,
+    );
+    if (bounds != null) {
+      _cascadeCull(cb, host, f, slot, rows!.params!, instanceCount, (
+        objectView,
+        instanceView,
+        argsView,
+        clusterView,
+        basesView,
+      ));
+    } else {
+      // The cull: the camera's planes (the builder's, frustumPlanes of
+      // BufferCamera's view-projection) and the instance count.
+      final planes = frustumPlanes(Float32List.sublistView(camera!, 0, 64));
+      final cull = ByteData(112);
+      for (var i = 0; i < 24; i++) {
+        cull.setFloat32(i * 4, planes[i], Endian.little);
+      }
+      cull.setUint32(96, instanceCount, Endian.little);
+      final shader = pulled!.shaders.shader(_pulledCull);
+      final pipeline = _computePipelines[_pulledCull] ??= gpu.gpuContext
+          .createComputePipeline(shader);
+      final compute = cb.createComputePass()..bindPipeline(pipeline);
+      compute
+        ..bindUniform(
+          _uniformSlot(shader, 'BufferPulledCull'),
+          _uniform(host, cull.buffer.asUint8List(), 112),
+        )
+        ..bindStorageBuffer(_bufferSlot(shader, 'RawPulledObjects'), objectView)
+        ..bindStorageBuffer(
+          _bufferSlot(shader, 'RawPulledInstances'),
+          instanceView,
+        )
+        ..bindStorageBuffer(_bufferSlot(shader, 'RawPulledArgs'), argsView)
+        ..bindStorageBuffer(
+          _bufferSlot(shader, 'RawPulledClusters'),
+          clusterView,
+        )
+        ..bindStorageBuffer(_bufferSlot(shader, 'RawPulledBuckets'), basesView)
+        ..dispatch((instanceCount + 63) ~/ 64);
+    }
+    return _PulledPrepared(
+      rest,
+      ranges,
+      instanceView,
+      objectView,
+      materialView,
+      argsView,
+      clusters,
+    );
+  }
+
+  /// Records [p]'s buckets into [pass]: one indirect draw each, of the
+  /// clusters the culling kept.
+  void _pulledRecord(gpu.RenderPass pass, _PulledPrepared p, UniformRing host) {
+    for (final (b, start) in p.ranges) {
+      if (b.clusters == 0) continue;
+      _pulledBucket(
+        pass,
+        b,
+        host,
+        gpu.BufferView(
+          p.clusters,
+          offsetInBytes: start * 8,
+          lengthInBytes: ((b.clusters * 8 + 255) & ~255).clamp(
+            8,
+            p.clusters.sizeInBytes - start * 8,
+          ),
+        ),
+        gpu.BufferView(
+          p.args.buffer,
+          offsetInBytes: b.index * 16,
+          lengthInBytes: 16,
+        ),
+        p.instances,
+        p.objects,
+        p.materials,
+      );
+    }
+  }
+
+  void _pulledBucket(
+    gpu.RenderPass pass,
+    _PulledBucket b,
+    UniformRing host,
+    gpu.BufferView clusters,
+    gpu.BufferView args,
+    gpu.BufferView instances,
+    gpu.BufferView objects,
+    gpu.BufferView materials,
+  ) {
+    final p = pulled!;
+    final d = b.first;
+    final vs = p.shaders.shader(d.vertex);
+    final fs = d.pixel == null
+        ? assets.shader(_depthOnly(d))
+        : p.shaders.shader(d.pixel!);
+    final pipeline = _pipelines[('pulled', d.vertex, d.pixel)] ??= gpu
+        .gpuContext
+        .createRenderPipeline(
+          vs,
+          fs,
+          // A pulled vertex has no inputs: its place in its cluster is
+          // gl_VertexIndex (pulled_program.dart).
+          vertexLayout: const gpu.VertexLayout(buffers: []),
+        );
+    final pool = b.scene.pool(b.pool);
+    final fixed = _DrawFixed(d, (
+      vs: vs,
+      fs: fs,
+      pipeline: pipeline,
+      mesh: null,
+      slots: const [],
+      inlineVertices: null,
+    ));
+    pass
+      ..clearBindings()
+      ..bindPipeline(pipeline)
+      ..setCullMode(fixed.cull)
+      ..setWindingOrder(fixed.winding)
+      ..setPrimitiveType(gpu.PrimitiveType.triangle)
+      ..setDepthWriteEnable(fixed.depthWrite)
+      ..setDepthCompareOperation(fixed.compare)
+      ..setStencilConfig(fixed.stencilConfig)
+      ..setViewport(fixed.viewport);
+    if (d.state.stencil != null) pass.setStencilReference(d.stencilRef);
+    for (var i = 0; i < fixed.blends.length; i++) {
+      final f = fixed.blends[i];
+      pass.setColorBlendEnable(f.blend.enabled, colorAttachmentIndex: i);
+      if (f.equation case final e?) {
+        pass.setColorBlendEquation(e, colorAttachmentIndex: i);
+      }
+    }
+    void stage(gpu.Shader shader, String id, StageResources res) {
+      final info = p.shaders.index.shaders[id]!;
+      for (final block in info.blocks) {
+        pass.bindUniform(
+          _uniformSlot(shader, block.name),
+          _uniform(host, res.blocks[block.name], block.rows * 16),
+        );
+      }
+      for (final name in info.storage.keys) {
+        // `Raw<Name>` (pulled_program.dart), as the shader index lists them.
+        final n = name.toLowerCase().replaceFirst('raw', '');
+        final view = switch (n) {
+          'pulledclusters' => clusters,
+          'poolindices' => pool.indices,
+          'pulledinstances' => instances,
+          'pulledobjects' => objects,
+          'pulledmaterials' => materials,
+          'skinout' => _bufferView(
+            BufferRef(
+              (d.geometry as DrawMeshGeometry).streams.values.first.$1.buffer,
+            ),
+          ),
+          _ when n.startsWith('pool') =>
+            pool.streams.entries
+                .firstWhere(
+                  (e) => n == 'pool${e.key.replaceAll('_', '').toLowerCase()}',
+                  orElse: () => throw StateError('$id: no pool stream $name'),
+                )
+                .value,
+          _ => throw StateError('$id: unknown storage $name'),
+        };
+        pass.bindStorageBuffer(_bufferSlot(shader, name), view);
+      }
+      for (final t in info.textures) {
+        if (t.name.startsWith('Sampler_sMaterialInput')) {
+          final tex = b.arrays[t.name];
+          if (tex == null) {
+            throw StateError('$id: no array for ${t.name}');
+          }
+          pass.bindSeparateTexture(_textureSlot(shader, t.name), tex);
+          continue;
+        }
+        // A frame texture or texel buffer, as the draw's own record binds it.
+        final ref = res.textures[t.name];
+        if (t.type.contains('Buffer')) {
+          final (view, format) = switch (ref) {
+            final BufferTexture bt => (
+              _inline(
+                bt.bytes.isEmpty
+                    ? _frameBlocks[bt.bytes] ?? bt.bytes
+                    : bt.bytes,
+              ),
+              bt.format,
+            ),
+            final BufferTextureRef r => (
+              _bufferView(r.ref),
+              r.ref.format ?? 'R32G32B32A32_FLOAT',
+            ),
+            _ => (_inline(_zeroTexel), 'R32G32B32A32_FLOAT'),
+          };
+          pass.bindTexelBuffer(
+            _texelSlot(shader, t.name),
+            view,
+            _formatOf(format),
+          );
+          continue;
+        }
+        pass.bindSeparateTexture(
+          _textureSlot(shader, t.name),
+          _texture(ref, t.type),
+        );
+      }
+      for (final (slot, compare) in info.samplers) {
+        pass.bindSeparateSampler(
+          _samplerSlot(shader, slot),
+          _sampler(
+            res.samplers[slot] ??
+                (compare ? defaultCompareSampler : defaultSampler),
+          ),
+        );
+      }
+    }
+
+    stage(vs, d.vertex, d.vertexResources);
+    if (d.pixel != null) stage(fs, d.pixel!, d.pixelResources);
+    pass.drawIndirect(args);
+  }
+}

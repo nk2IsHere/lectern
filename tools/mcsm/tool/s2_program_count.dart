@@ -5,13 +5,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_convert/mcsm_convert.dart' show SelectedProgram;
-import 'package:mcsm_look/mcsm_look.dart' show s2Hex64;
+import 'package:mcsm_look/mcsm_look.dart' show symbolHex;
 import 'package:mcsm_tool/src/slice/slice_drawable_s2.dart';
 import 'package:mcsm_tool/src/slice/slice_programs_s2.dart';
 import 'package:telltale/telltale.dart';
 
 int _signed(String hex) =>
-    BigInt.parse(s2Hex64(hex), radix: 16).toSigned(64).toInt();
+    BigInt.parse(symbolHex(hex), radix: 16).toSigned(64).toInt();
 
 void main(List<String> args) {
   final dir = args.first;

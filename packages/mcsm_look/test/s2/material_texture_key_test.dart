@@ -10,7 +10,7 @@ const _diffuse = '8648fa82d1dbee1a'; // Material - Diffuse Texture
 const _runtime = '95a7775b9168855f'; // obj_skydomeSunA - Texture
 
 void main() {
-  final material = S2Material.fromRecord({
+  final material = T3Material.fromRecord({
     'name': 'aa0ad28db0fd3b09',
     'runtime': {_diffuse: _runtime},
     'flags': 5,
@@ -38,7 +38,7 @@ void main() {
     },
   });
 
-  String? drawn(Object? agentValue) => s2MaterialBuffers(
+  String? drawn(Object? agentValue) => materialBuffers(
     material,
     materialKeys: (_) => null,
     agentKeys: (k) => k == _runtime ? agentValue : null,

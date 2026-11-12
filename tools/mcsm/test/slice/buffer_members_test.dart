@@ -12,7 +12,7 @@ void main() {
         Uri.parse('package:mcsm_convert/effects/buffers.glsl'),
       )!,
     ).readAsStringSync();
-    final ours = s2BufferMembers(glsl);
+    final ours = bufferMembers(glsl);
     var checked = 0;
     for (final m in s2Members) {
       // Two exe names end in a space, which no GLSL name can.

@@ -7,24 +7,24 @@ part of 'mesh_draws.dart';
 /// and [stencilRef] its stencil test; null with a warning when the slice
 /// has no program for it.
 /// With a pass slot [keep] (the pass's name for its draws of a batch), the
-/// draw binds the frame's own blocks by role (S2FrameRole) and is kept: a
+/// draw binds the frame's own blocks by role (FrameRole) and is kept: a
 /// later frame's draw of the batch in the same slot from the same inputs
 /// is the same object (mesh_draw_kept.dart). [needs]: only what the runner
 /// makes ready ahead (its shaders, geometry and textures), no blocks.
-S2DrawPlan? s2MeshDrawPlan(
-  S2Frame f,
-  S2MeshDraw d, {
+DrawPlan? meshDrawPlan(
+  BuildFrame f,
+  MeshDraw d, {
   required int passType,
   int passBits = 0,
   Map<String, Uint8List> blocks = const {},
-  Map<String, (S2TextureRef, S2SamplerState?)> textures = const {},
-  S2DrawState? state,
-  S2Stencil? stencil,
+  Map<String, (TextureRef, SamplerState?)> textures = const {},
+  DrawState? state,
+  Stencil? stencil,
   int stencilRef = 0,
   List<double>? viewport,
   int instances = 1,
-  S2BufferRef? indirect,
-  Map<int, (S2BufferRef, int, String)> streams = const {},
+  BufferRef? indirect,
+  Map<int, (BufferRef, int, String)> streams = const {},
   String? keep,
   bool needs = false,
 }) {
@@ -69,7 +69,7 @@ S2DrawPlan? s2MeshDrawPlan(
     );
     return null;
   }
-  final engine = s2MeshEngineTextures(f);
+  final engine = meshEngineTextures(f);
   final cin = f.cinShadows[d.agent.name];
   // The material's textures are the same in every pass and frame while the
   // agent's keys hold; an agent's texture swaps change them in between, so
@@ -100,7 +100,7 @@ S2DrawPlan? s2MeshDrawPlan(
         cin,
         material,
       ) &&
-      (had.object == null || identical(had.object, s2DrawObjectBlock(f, d)))) {
+      (had.object == null || identical(had.object, drawObjectBlock(f, d)))) {
     had
       ..agentFrame = swaps == null ? _agentFrame(f, d) : null
       ..passBits = passBits;
@@ -158,33 +158,33 @@ S2DrawPlan? s2MeshDrawPlan(
   return made;
 }
 
-/// [s2MeshDrawPlan]'s draw made anew (no kept draw holds): apart, so the
+/// [meshDrawPlan]'s draw made anew (no kept draw holds): apart, so the
 /// kept draws' path makes none of its closures.
-S2DrawPlan _newMeshDrawPlan(
-  S2Frame f,
-  S2MeshDraw d,
-  S2ProgramPass pass,
+DrawPlan _newMeshDrawPlan(
+  BuildFrame f,
+  MeshDraw d,
+  ProgramPass pass,
   int passType,
   Map<String, Uint8List> blocks,
-  Map<String, (S2TextureRef, S2SamplerState?)> textures,
-  S2DrawState? state,
-  S2Stencil? stencil,
+  Map<String, (TextureRef, SamplerState?)> textures,
+  DrawState? state,
+  Stencil? stencil,
   int stencilRef,
   List<double>? viewport,
   int instances,
-  S2BufferRef? indirect,
-  Map<int, (S2BufferRef, int, String)> streams,
+  BufferRef? indirect,
+  Map<int, (BufferRef, int, String)> streams,
   String? keep,
   bool needs,
-  Map<String, (S2TextureRef, S2SamplerState?)> engine,
-  S2TextureRef? cin,
-  Map<String, (S2TextureRef, S2SamplerState?)> material,
+  Map<String, (TextureRef, SamplerState?)> engine,
+  TextureRef? cin,
+  Map<String, (TextureRef, SamplerState?)> material,
   List<_Kept?>? kept,
   _DrawInputs? inputs,
 ) {
   final label = d.label;
   final warnings = f.context.warnings.length;
-  final effect = s2PassEffect(passType)!;
+  final effect = passEffect(passType)!;
   final glows = d.slot.glows;
   final lightVariant = d.lightmap != null ? 1 : 2;
   // The frame's own blocks the draw binds by role, as _Kept.again binds
@@ -210,17 +210,17 @@ S2DrawPlan _newMeshDrawPlan(
           roles |= _objectRole;
           return _objectRoleOf(f, d);
         }(),
-        'BufferObject' => object = s2DrawObjectBlock(f, d),
-        'BufferInstance' => s2DrawInstanceBlock(f, d),
+        'BufferObject' => object = drawObjectBlock(f, d),
+        'BufferInstance' => drawInstanceBlock(f, d),
         // Per batch and place, kept: one object for every pass and frame.
         'BufferMeshBatch' =>
-          (_meshBatchBlocks[d.batch] ??= {})[d.kindIndex] ??= s2BufferMeshBatch(
+          (_meshBatchBlocks[d.batch] ??= {})[d.kindIndex] ??= bufferMeshBatch(
             _members(f.index, name),
             d.kindIndex,
             d.batch,
           ),
-        'BufferMaterialBase' => s2DrawMaterial(f, d).baseBytes,
-        'BufferMaterialMain' => s2DrawMaterial(f, d).mainBytes,
+        'BufferMaterialBase' => drawMaterial(f, d).baseBytes,
+        'BufferMaterialMain' => drawMaterial(f, d).mainBytes,
         'BufferLightCin' when d.cinRig != null && keep != null => () {
           roles |= _cinRole;
           return _cinRoleOf(f, d);
@@ -231,9 +231,9 @@ S2DrawPlan _newMeshDrawPlan(
         'BufferLightEnvData_High' => switch (d.group) {
           final g? when keep != null => () {
             roles |= _lightRole;
-            return s2DrawLightRoles(f, g, lightVariant)[name];
+            return drawLightRoles(f, g, lightVariant)[name];
           }(),
-          final g? => s2DrawLightBlocks(f, g, lightVariant)[name],
+          final g? => drawLightBlocks(f, g, lightVariant)[name],
           // A draw without a light group gets no light environment from
           // the exe, which leaves the slot unbound; an unbound D3D11
           // constant buffer reads zeros. [formats/s2/lighting.md "Light
@@ -244,7 +244,7 @@ S2DrawPlan _newMeshDrawPlan(
       };
   // The draw's textures by name, the first that has it: [textures], the
   // material's, the lightmap, the rig's shadow, the engine's.
-  (S2TextureRef, S2SamplerState?)? available(String name) {
+  (TextureRef, SamplerState?)? available(String name) {
     if (textures[name] case final t?) return t;
     if (material[name] case final t?) return t;
     if (name == 'Sampler_sLightMap0') {
@@ -256,11 +256,11 @@ S2DrawPlan _newMeshDrawPlan(
     return engine[name];
   }
 
-  S2Resources resources(String id) {
+  StageResources resources(String id) {
     final shader = f.index.shaders[id];
-    final r = S2Resources();
+    final r = StageResources();
     if (shader == null) return r;
-    for (final b in needs ? const <S2Block>[] : shader.blocks) {
+    for (final b in needs ? const <ShaderBlock>[] : shader.blocks) {
       var bytes = block(b.name);
       if (identical(bytes, _unbound)) {
         bytes = _zeros[b.rows] ??= Uint8List(16 * b.rows);
@@ -271,7 +271,7 @@ S2DrawPlan _newMeshDrawPlan(
         r.blocks[b.name] = bytes;
       }
     }
-    for (final (name, sampler) in s2TextureBindings(shader)) {
+    for (final (name, sampler) in textureBindings(shader)) {
       final t = available(name);
       if (t == null) {
         f.context.warnings.add('$label $id: no texture $name');
@@ -289,11 +289,11 @@ S2DrawPlan _newMeshDrawPlan(
   var skinned = false;
   if (d.skinned && streams.isEmpty) {
     if (f.index.shaders[pass.vertex!] case final vs?) {
-      streams = s2SkinnedStreams(f, d, vs);
+      streams = skinnedStreams(f, d, vs);
       skinned = true;
     }
   }
-  final mesh = S2MeshGeometry(
+  final mesh = DrawMeshGeometry(
     d.stem,
     d.batch.shadow ? 1 : 0,
     d.batch.startIndex,
@@ -302,14 +302,14 @@ S2DrawPlan _newMeshDrawPlan(
     indirect: indirect,
     streams: streams,
   );
-  final plan = S2DrawPlan(
+  final plan = DrawPlan(
     label: label,
     vertex: pass.vertex!,
     pixel: pass.pixel,
     geometry: mesh,
     state:
         state ??
-        s2MeshDrawState(
+        meshDrawState(
           effect,
           blendMode: d.blendMode,
           translucent: d.translucent,
@@ -323,7 +323,9 @@ S2DrawPlan _newMeshDrawPlan(
         viewport ??
         [0, 0, f.context.width.toDouble(), f.context.height.toDouble(), 0, 1],
     vertexResources: resources(pass.vertex!),
-    pixelResources: pass.pixel == null ? S2Resources() : resources(pass.pixel!),
+    pixelResources: pass.pixel == null
+        ? StageResources()
+        : resources(pass.pixel!),
     stencilRef: stencilRef,
   );
   // A draw that warned is made again each frame, so its warnings are.

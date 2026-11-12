@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import '../frame_plan.dart';
+import '../../render/frame_plan.dart';
 import 'frame_builder.dart';
 import 'frame_context.dart';
 import 'frame_targets.dart';
@@ -8,15 +8,15 @@ import 'post_draws.dart';
 
 /// One rectangle of a moment-atlas layer MakeMipLevel_Array redraws: x0,
 /// y0, x1, y1 in UV (0..1, y down) of the layer.
-typedef S2AtlasRect = (double, double, double, double);
+typedef AtlasRect = (double, double, double, double);
 
 /// The whole layer.
-const S2AtlasRect s2WholeLayer = (0, 0, 1, 1);
+const AtlasRect wholeLayer = (0, 0, 1, 1);
 
 /// MakeMipLevel_Array's quads: per rectangle four vertices of clip
 /// position and UV (two floats each), drawn as two triangles by U16
 /// indices 0 1 2 2 3 0 (formats/s2/lighting.md "Moment mips").
-(Uint8List, Uint8List) _quads(List<S2AtlasRect> rects) {
+(Uint8List, Uint8List) _quads(List<AtlasRect> rects) {
   final v = Float32List(rects.length * 16);
   final idx = Uint16List(rects.length * 6);
   for (final (i, (x0, y0, x1, y1)) in rects.indexed) {
@@ -37,53 +37,55 @@ const S2AtlasRect s2WholeLayer = (0, 0, 1, 1);
 /// capture reports mip 1 for every pass after the first, a stale view in
 /// RenderDoc's reading). [formats/s2/lighting.md] [ORACLE2 ep201 Treasure Room
 /// Intro, passes 5–14 and 49–64]
-void s2AtlasMips(S2Frame f, int layer, List<S2AtlasRect> rects) {
+void atlasMips(BuildFrame f, int layer, List<AtlasRect> rects) {
   final c = f.context;
   final prog = c.programOrNull('MakeMipLevel_Array');
   if (prog == null) return;
-  final atlas = c.targets[S2Targets.shadowAtlas]!;
+  final atlas = c.targets[TargetNames.shadowAtlas]!;
   final (verts, idx) = _quads(rects);
-  final d = S2PostDraws(f);
+  final d = PostDraws(f);
   for (var mip = 1; mip < atlas.mips; mip++) {
     final w = atlas.width >> mip, h = atlas.height >> mip;
     final pass = c.renderPass('atlasMip L$layer M$mip', [
-      S2Attachment(S2Targets.shadowAtlas, mip: mip, layer: layer),
+      Attachment(TargetNames.shadowAtlas, mip: mip, layer: layer),
     ]);
     pass.draws.add(
-      S2DrawPlan(
+      DrawPlan(
         label: 'atlasMip L$layer M$mip',
         vertex: prog.passes[0].vertex!,
         pixel: prog.passes[0].pixel,
-        geometry: S2InlineGeometry(
+        geometry: InlineGeometry(
           verts,
           16,
           const {0: ('R32G32_FLOAT', 0), 1: ('R32G32_FLOAT', 8)},
           rects.length * 6,
           indices: idx,
         ),
-        state: const S2DrawState(
+        state: const DrawState(
           cull: 'none',
           depthTest: false,
           depthWrite: false,
           depthFunc: 'always',
           blends: [
-            S2Blend(
+            Blend(
               color: ['zero', 'zero', 'add'],
               alpha: ['zero', 'zero', 'add'],
             ),
           ],
         ),
         viewport: [0, 0, w.toDouble(), h.toDouble(), 0, 1],
-        vertexResources: S2Resources(blocks: {'BufferCamera': d.camera(w, h)}),
-        pixelResources: S2Resources(
+        vertexResources: StageResources(
+          blocks: {'BufferCamera': d.camera(w, h)},
+        ),
+        pixelResources: StageResources(
           textures: {
-            'Sampler_sPostInput0': S2TargetTexture(
-              S2Targets.shadowAtlas,
+            'Sampler_sPostInput0': TargetTexture(
+              TargetNames.shadowAtlas,
               mip: mip - 1,
               layer: layer,
             ),
           },
-          samplers: {0: s2LinearClamp},
+          samplers: {0: linearClamp},
         ),
       ),
     );

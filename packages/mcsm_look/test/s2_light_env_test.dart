@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_look/src/s2/msvc_sort.dart';
+import 'package:mcsm_look/src/render/msvc_sort.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -19,18 +19,18 @@ void main() {
     }
   });
 
-  test('s2Half rounds as the exe converts', () {
-    expect(s2Half(1), 0x3c00);
-    expect(s2Half(-0.00862068965), 0xa06a);
-    expect(s2Half(65504), 0x7bff);
-    expect(s2Half(65520), 0x7c00);
-    expect(s2Half(double.nan), 0x7fff);
-    expect(s2Half(-4.7e-8), 0x8001);
-    expect(s2Half(0), 0);
+  test('floatToHalf rounds as the exe converts', () {
+    expect(floatToHalf(1), 0x3c00);
+    expect(floatToHalf(-0.00862068965), 0xa06a);
+    expect(floatToHalf(65504), 0x7bff);
+    expect(floatToHalf(65520), 0x7c00);
+    expect(floatToHalf(double.nan), 0x7fff);
+    expect(floatToHalf(-4.7e-8), 0x8001);
+    expect(floatToHalf(0), 0);
   });
 
   test('the sort key puts brighter lights first', () {
-    S2EnvLight light(double intensity) => S2EnvLight(
+    EnvLight light(double intensity) => EnvLight(
       name: 'l',
       position: const [0, 0, 0],
       axisX: const [1, 0, 0],
@@ -38,21 +38,21 @@ void main() {
       axisZ: const [0, 0, 1],
       intensity: intensity,
     );
-    expect(s2LightSortKey(light(1)) >> 16, 0x87ff);
-    expect(s2LightSortKey(light(1)) & 0xffff, 255);
-    expect(s2LightSortKey(light(2)), greaterThan(s2LightSortKey(light(1))));
+    expect(lightSortKey(light(1)) >> 16, 0x87ff);
+    expect(lightSortKey(light(1)) & 0xffff, 255);
+    expect(lightSortKey(light(2)), greaterThan(lightSortKey(light(1))));
   });
 
   test('light groups resolve as the exe resolves a draw\'s', () {
     // eLightEnvGroup_None (-2) is none; Default (-1) and the groups clamp
     // to 0–19.
-    expect(s2LightGroup(-2), isNull);
-    expect(s2LightGroup(-1), 0);
-    expect(s2LightGroup(3), 3);
-    expect(s2LightGroup(16), 16);
-    expect(s2LightGroup(25), 19);
-    expect(s2LightGroupMask(null, 0), 0);
-    expect(s2LightGroupMask(null, 0x5), 0x5);
-    expect(s2LightGroupMask(3, 0x1), 0x9);
+    expect(lightGroup(-2), isNull);
+    expect(lightGroup(-1), 0);
+    expect(lightGroup(3), 3);
+    expect(lightGroup(16), 16);
+    expect(lightGroup(25), 19);
+    expect(lightGroupMask(null, 0), 0);
+    expect(lightGroupMask(null, 0x5), 0x5);
+    expect(lightGroupMask(3, 0x1), 0x9);
   });
 }

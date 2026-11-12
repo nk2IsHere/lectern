@@ -90,7 +90,7 @@ Map<String, Object?> meshMaterial(String handle) => {
 
 void main() {
   test('a record names what the renderer reads', () {
-    final r = s2MaterialRecord(entry('a', 'x', 1));
+    final r = materialRecord(entry('a', 'x', 1));
     expect(r['name'], '00000000000000aa');
     final slot = (r['slots'] as Map)['0'] as Map;
     expect((slot['parameters'] as List).single, {
@@ -105,7 +105,7 @@ void main() {
     expect((slot['passes'] as List).single['crc'], '6254f51fdbda0d47');
     expect(slot['rows'], [0, 8]);
     expect(jsonEncode(r), isNot(contains(r'$type')));
-    final m = S2Material.fromRecord(r);
+    final m = T3Material.fromRecord(r);
     expect(m.slots[0]!.parameters.single.scalarOffset, 4);
     expect(m.slots[0]!.textures.single.index, 3);
   });
@@ -117,17 +117,17 @@ void main() {
       },
       [1, 2, 3, 4],
     );
-    final out = withS2Materials(source, [
+    final out = withSliceMaterials(source, [
       {'resource': 'b', 'mark': 1},
     ])!;
     final json = readGlbJson(out);
     final m = (json['materials'] as List).cast<Map>();
     expect(m[0]['extensions'], isNull);
-    expect((m[1]['extensions'] as Map)[s2MaterialExtension], {
+    expect((m[1]['extensions'] as Map)[materialExtension], {
       'resource': 'b',
       'mark': 1,
     });
-    expect(json['extensionsUsed'], [s2MaterialExtension]);
+    expect(json['extensionsUsed'], [materialExtension]);
     expect(out.sublist(out.length - 4), [1, 2, 3, 4]);
     expect(ByteData.sublistView(out).getUint32(8, Endian.little), out.length);
     expect(ByteData.sublistView(out).getUint32(12, Endian.little) % 4, 0);
@@ -138,7 +138,7 @@ void main() {
       'materials': [meshMaterial('a')],
     }, const []);
     expect(
-      withS2Materials(source, [
+      withSliceMaterials(source, [
         {'resource': 'z'},
       ]),
       isNull,
@@ -148,12 +148,12 @@ void main() {
   test('a slice reads records back from glbs and materials-only files', () {
     final dir = Directory.systemTemp.createTempSync('materials');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final mesh = s2MaterialRecord(entry('a', 'x', 1));
-    final prop = s2MaterialRecord(entry('b', 'y', 2));
+    final mesh = materialRecord(entry('a', 'x', 1));
+    final prop = materialRecord(entry('b', 'y', 2));
     Directory('${dir.path}/meshes').createSync();
     Directory('${dir.path}/materials').createSync();
     File('${dir.path}/meshes/m.glb').writeAsBytesSync(
-      withS2Materials(
+      withSliceMaterials(
         glb({
           'materials': [meshMaterial('a')],
         }, const []),
@@ -164,12 +164,12 @@ void main() {
       jsonEncode({
         'materials': [
           {
-            'extensions': {s2MaterialExtension: prop},
+            'extensions': {materialExtension: prop},
           },
         ],
       }),
     );
-    final read = S2SliceMaterials(dir.path);
+    final read = SliceMaterials(dir.path);
     expect(read.files().toSet(), {'m.d3dmesh', 'p.prop'});
     expect(jsonEncode(read.of('m.d3dmesh').single), jsonEncode(mesh));
     expect(jsonEncode(read.of('p.prop').single), jsonEncode(prop));

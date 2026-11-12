@@ -2,17 +2,17 @@ import 'dart:typed_data';
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
+import '../../render/constant_block.dart';
+import '../../render/frame_plan.dart';
+import '../../render/frame_source.dart';
 import '../camera_buffer.dart';
-import '../constant_block.dart';
-import '../frame_plan.dart';
+import '../exe_matrix.dart';
 import '../light_cin_buffers.dart';
 import '../light_env.dart';
 import '../light_env_model.dart';
-import '../matrix_s2.dart';
 import '../shadow_buffers.dart';
 import '../simple_buffers.dart';
 import 'frame_builder.dart';
-import 'frame_source.dart';
 import 'mesh_draws.dart';
 import 'post_draws.dart';
 import 'rig_volume.dart';
@@ -30,13 +30,13 @@ const _side = 504;
 /// batches (the pre-Z programs) into a 504 map through an orthographic
 /// camera looking along its key light at the box from twice its
 /// half-diagonal away, fitted to the members' posed volumes
-/// (s2RigVolume); Blur4's horizontal and
+/// (rigVolume); Blur4's horizontal and
 /// vertical passes turn the map into moments in the rig's own texture,
 /// which its members' main-pass draws read (Sampler_sEVSMShadow1) through
 /// BufferLightCin's world-to-shadow rows. [formats/s2/lighting.md]
-void s2AddCinShadows(S2Frame f) {
-  final rigs = <S2CinRig, List<S2MeshDraw>>{};
-  for (final d in s2MeshDraws(f)) {
+void addCinShadows(BuildFrame f) {
+  final rigs = <CinRig, List<MeshDraw>>{};
+  for (final d in meshDraws(f)) {
     final rig = d.cinRig;
     if (rig == null || rig.key == null) continue;
     (rigs[rig] ??= []).add(d);
@@ -61,17 +61,17 @@ typedef _RigView = ({
   double far,
 });
 
-_RigView? _rigView(S2Frame f, S2CinRig rig, List<S2MeshDraw> draws) {
+_RigView? _rigView(BuildFrame f, CinRig rig, List<MeshDraw> draws) {
   final lo = [double.infinity, double.infinity, double.infinity];
   final hi = [-double.infinity, -double.infinity, -double.infinity];
   final boxes = <List<List<double>>>[];
   final box = _box;
-  S2SceneAgent? last;
+  SceneAgent? last;
   for (final d in draws) {
     // One volume per member agent; its draws come together.
     if (identical(d.agent, last)) continue;
     last = d.agent;
-    if (!s2RigVolume(f, d.agent, box)) continue;
+    if (!rigVolume(f, d.agent, box)) continue;
     final corners = [
       for (var k = 0; k < 8; k++)
         _toWorld(d.agent.world, [
@@ -96,10 +96,10 @@ _RigView? _rigView(S2Frame f, S2CinRig rig, List<S2MeshDraw> draws) {
     _f(_f(_f(e[1] * e[1]) + _f(e[0] * e[0])) + _f(e[2] * e[2])),
   );
   // Only while the rig's sphere is in a view within its max distance.
-  final maxDistance = _f(s2Float(rig.keys, 'CinRig - Shadow Max Distance', 0));
+  final maxDistance = _f(keyFloat(rig.keys, 'CinRig - Shadow Max Distance', 0));
   final cam = f.view;
-  final view = s2ViewMatrix(cam.rotation, cam.position);
-  final planes = s2FrustumPlanes(
+  final view = viewMatrix(cam.rotation, cam.position);
+  final planes = frustumPlanes(
     Float32List.sublistView(f.camera, 0, 64).toList(),
   );
   for (var p = 0; p < 6; p++) {
@@ -124,15 +124,15 @@ _RigView? _rigView(S2Frame f, S2CinRig rig, List<S2MeshDraw> draws) {
   );
   if (_f(depth - maxDistance) >= 0) return null;
   final light = rig.key!;
-  final dir = s2LightDirection(
-    s2Rotate([for (final x in light.rotation) _f(x)], const [0, 0, 1]),
+  final dir = lightDirection(
+    quatRotate([for (final x in light.rotation) _f(x)], const [0, 0, 1]),
   );
   final two = _f(2);
   final pos = [
     for (var i = 0; i < 3; i++) _f(centre[i] - _f(_f(radius * dir[i]) * two)),
   ];
   final q = _lookRotation(pos, centre);
-  final v = s2ViewMatrix(q, pos);
+  final v = viewMatrix(q, pos);
   final mn = [double.infinity, double.infinity, double.infinity];
   final mx = [-double.infinity, -double.infinity, -double.infinity];
   for (final corners in boxes) {
@@ -206,9 +206,9 @@ List<double> _toWorld(Float32List w, List<double> p) => [
 ];
 
 void _rigPasses(
-  S2Frame f,
-  S2CinRig rig,
-  List<S2MeshDraw> draws,
+  BuildFrame f,
+  CinRig rig,
+  List<MeshDraw> draws,
   _RigView v,
   int k,
 ) {
@@ -216,7 +216,7 @@ void _rigPasses(
   final members = f.index.members[0]!;
   // A new camera's defaults beyond the projection: field of view −1 unit,
   // the game's aspect, no last frame. [formats/s2/lighting.md] [ORACLE2 A2 pass 3]
-  S2CameraView camera() => S2CameraView(
+  CameraBufferView camera() => CameraBufferView(
     rotation: const [0, 0, 0, 1],
     position: v.position,
     fovY: _f(-1 * _f(3.141592653589793 / 240)),
@@ -228,27 +228,27 @@ void _rigPasses(
     reversedDepth: false,
     view: v.view,
     projection: v.projection,
-    prevView: s2ViewMatrix(const [0, 0, 0, 1], const [0, 0, 0]),
+    prevView: viewMatrix(const [0, 0, 0, 1], const [0, 0, 0]),
     gameWidth: c.width,
     gameHeight: c.height,
   );
-  final camBytes = buildS2BufferCamera(members, camera()).$1.bytes;
+  final camBytes = buildBufferCamera(members, camera()).$1.bytes;
   // The rig camera by role, so its members' draws can be kept.
   final blocks = {
-    'BufferCamera': c.role(S2FrameRole('BufferCamera cinShadow $k'), camBytes),
+    'BufferCamera': c.role(FrameRole('BufferCamera cinShadow $k'), camBytes),
   };
   final map = c.target(
     'localShadowMap',
-    const S2TargetSpec(_side, _side, 'D16', samples: 2),
+    const TargetSpec(_side, _side, 'D16', samples: 2),
   );
   final pass = c.renderPass(
     'cinShadow $k',
     const [],
-    depth: S2Attachment(map, clearDepth: 1, clearStencil: 0),
+    depth: Attachment(map, clearDepth: 1, clearStencil: 0),
   );
   for (final d in draws) {
     if (d.translucent) continue;
-    final draw = s2MeshDrawPlan(
+    final draw = meshDrawPlan(
       f,
       d,
       passType: 1,
@@ -261,33 +261,33 @@ void _rigPasses(
   }
   final temp = c.target(
     'localMomentTemp',
-    const S2TargetSpec(_side, _side, 'R16G16B16A16_UNORM', storage: true),
+    const TargetSpec(_side, _side, 'R16G16B16A16_UNORM', storage: true),
   );
   final out = c.target(
     'cinShadow$k',
-    const S2TargetSpec(_side, _side, 'R16G16B16A16_UNORM', storage: true),
+    const TargetSpec(_side, _side, 'R16G16B16A16_UNORM', storage: true),
   );
   // The blur's radius from the rig's softness over the camera's box.
   // [formats/s2/lighting.md]
   final width = _f(2 / v.projection[0]), height = _f(2 / v.projection[5]);
-  var radius = s2ShadowFilterRadius(
-    s2Float(rig.keys, 'CinRig - Shadow Softness', 0),
+  var radius = shadowFilterRadius(
+    keyFloat(rig.keys, 'CinRig - Shadow Softness', 0),
     _f(width * height),
     _side.toDouble(),
   );
   if (radius > 4.5) radius = 4.5;
-  final blur = s2ShadowBlur(radius);
+  final blur = shadowBlur(radius);
   final cam = f.view;
-  final shadow = buildS2BufferShadow(
-    S2ShadowView.momentBlur(
-      cameraView: s2ViewMatrix(cam.rotation, cam.position),
+  final shadow = buildBufferShadow(
+    ShadowView.momentBlur(
+      cameraView: viewMatrix(cam.rotation, cam.position),
       cameraFar: _f(cam.far),
       filterRadius: radius,
       resolution: _side,
     ),
     f.index.members[9]!,
   ).bytes;
-  final d = S2PostDraws(f)
+  final d = PostDraws(f)
     ..dispatch(
       'cinBlurH $k',
       c.programOrNull('CS_EnvLightMakeEVSM_Blur${blur}_H', [
@@ -296,11 +296,11 @@ void _rigPasses(
       const [1, _side, 1],
       blocks: {
         'BufferCamera': camBytes,
-        'BufferSimple': s2SharedBufferSimple(f.index.members[11]!).bytes,
+        'BufferSimple': sharedBufferSimple(f.index.members[11]!).bytes,
         'BufferShadow': shadow,
       },
-      textures: {'Sampler_sPostOutput0': S2TargetTexture(map)},
-      storage: {'u0': S2ImageRef(temp)},
+      textures: {'Sampler_sPostOutput0': TargetTexture(map)},
+      storage: {'u0': ImageRef(temp)},
     );
   d.dispatch(
     'cinBlurV $k',
@@ -309,14 +309,14 @@ void _rigPasses(
     ]),
     const [_side, 1, 1],
     blocks: {'BufferCamera': camBytes, 'BufferShadow': shadow},
-    textures: {'Sampler_sPostOutput0': S2TargetTexture(temp)},
-    storage: {'u0': S2ImageRef(out)},
+    textures: {'Sampler_sPostOutput0': TargetTexture(temp)},
+    storage: {'u0': ImageRef(out)},
   );
-  final w2s = _worldToShadow(s2MatrixMultiply(v.view, v.projection));
+  final w2s = _worldToShadow(matrixMultiply(v.view, v.projection));
   // One texture object per rig slot for every frame: the draws that read
   // it can be kept.
   while (_rigTextures.length <= k) {
-    _rigTextures.add(S2TargetTexture('cinShadow${_rigTextures.length}'));
+    _rigTextures.add(TargetTexture('cinShadow${_rigTextures.length}'));
   }
   final texture = _rigTextures[k];
   f.cinShadow ??= texture;
@@ -326,11 +326,11 @@ void _rigPasses(
   }
 }
 
-final _rigTextures = <S2TargetTexture>[];
+final _rigTextures = <TargetTexture>[];
 
 /// A rig member's draw state, by `Material - Double Sided`.
-const _twoSided = S2DrawState(cull: 'none', depthFunc: 'lessEqual');
-const _oneSided = S2DrawState(depthFunc: 'lessEqual');
+const _twoSided = DrawState(cull: 'none', depthFunc: 'lessEqual');
+const _oneSided = DrawState(depthFunc: 'lessEqual');
 
 /// BufferLightCin's world-to-shadow rows from the rig camera's
 /// view-projection (row vectors): x and y to texture space (half, y

@@ -51,7 +51,7 @@ class S2PlanDiff {
     this.hideMissing = false,
     this.ignore = s2Uninitialised,
   });
-  final S2ShaderIndex index;
+  final ShaderIndex index;
   final bool verbose;
 
   /// Leave out passes only one side has (another pass group not built yet).
@@ -83,26 +83,25 @@ class S2PlanDiff {
     return false;
   }
 
-  String _name(S2PassPlan p) => switch (p) {
-    S2RenderPassPlan(:final draws) =>
+  String _name(PassPlan p) => switch (p) {
+    RenderPassPlan(:final draws) =>
       '${p.name} [${draws.isEmpty ? '-' : '${draws[0].vertex}/${draws[0].pixel}'} ×${draws.length}]',
-    S2DispatchPlan(:final shader, :final groups) =>
-      '${p.name} [$shader $groups]',
+    DispatchPlan(:final shader, :final groups) => '${p.name} [$shader $groups]',
   };
 
-  String _key(S2PassPlan p) => switch (p) {
+  String _key(PassPlan p) => switch (p) {
     // Mesh passes align by their attachments' formats: their first draw
     // depends on the draw order, which is checked apart.
-    S2RenderPassPlan(:final draws)
-        when draws.isNotEmpty && draws[0].geometry is S2MeshGeometry =>
+    RenderPassPlan(:final draws)
+        when draws.isNotEmpty && draws[0].geometry is DrawMeshGeometry =>
       'm${[
         for (final a in [...p.colors, ?p.depth]) _formats[a.target],
       ].join(',')}',
-    S2RenderPassPlan(:final draws) =>
+    RenderPassPlan(:final draws) =>
       draws.isEmpty
           ? 'r'
           : 'r${_same(draws[0].vertex)}/${_same(draws[0].pixel)}',
-    S2DispatchPlan(:final shader) => 'c${_same(shader)}',
+    DispatchPlan(:final shader) => 'c${_same(shader)}',
   };
 
   /// A shader by its DXBC checksum: byte-identical shaders at other pack
@@ -116,7 +115,7 @@ class S2PlanDiff {
 
   /// Aligns [ours] with [exe] in order (a pass the other lacks is reported
   /// and skipped) and compares the aligned pairs.
-  void compare(S2FramePlan ours0, S2FramePlan exe0) {
+  void compare(FramePlan ours0, FramePlan exe0) {
     final ours = _merged(ours0), exe = _merged(exe0);
     for (final p in [ours, exe]) {
       p.targets.forEach((k, v) => _formats[k] = v.format);
@@ -157,27 +156,27 @@ class S2PlanDiff {
   /// [p] with each render pass that continues the one before it (the same
   /// attachments, nothing cleared) folded into it: DXVK splits a pass where
   /// the exe made one, so passes compare as the exe recorded them.
-  S2FramePlan _merged(S2FramePlan p) {
-    final out = <S2PassPlan>[];
-    String atts(S2RenderPassPlan r) => [
+  FramePlan _merged(FramePlan p) {
+    final out = <PassPlan>[];
+    String atts(RenderPassPlan r) => [
       for (final a in [...r.colors, ?r.depth])
         '${a.target}@${a.mip}/${a.layer}',
     ].join(',');
-    bool clears(S2RenderPassPlan r) =>
+    bool clears(RenderPassPlan r) =>
         r.colors.any((a) => a.clear != null) ||
         r.depth?.clearDepth != null ||
         r.depth?.clearStencil != null;
     for (final x in p.passes) {
       final last = out.isEmpty ? null : out.last;
-      if (x is S2RenderPassPlan &&
-          last is S2RenderPassPlan &&
+      if (x is RenderPassPlan &&
+          last is RenderPassPlan &&
           !clears(x) &&
           atts(x) == atts(last) &&
           x.draws.isNotEmpty &&
           last.draws.isNotEmpty &&
           x.draws[0].vertex == last.draws[0].vertex &&
           x.draws[0].pixel == last.draws[0].pixel) {
-        out[out.length - 1] = S2RenderPassPlan(
+        out[out.length - 1] = RenderPassPlan(
           last.name,
           last.colors,
           last.depth,
@@ -187,7 +186,7 @@ class S2PlanDiff {
       }
       out.add(x);
     }
-    return S2FramePlan(
+    return FramePlan(
       p.targets,
       out,
       buffers: p.buffers,
@@ -195,21 +194,16 @@ class S2PlanDiff {
     );
   }
 
-  void _pass(S2FramePlan ours, S2FramePlan exe, S2PassPlan a, S2PassPlan b) {
+  void _pass(FramePlan ours, FramePlan exe, PassPlan a, PassPlan b) {
     _say('${_name(a)} ~ ${b.name}');
     final (s0, d0) = (same, differ);
     _passBody(ours, exe, a, b);
     passes.add((b.name, same - s0, differ - d0));
   }
 
-  void _passBody(
-    S2FramePlan ours,
-    S2FramePlan exe,
-    S2PassPlan a,
-    S2PassPlan b,
-  ) {
+  void _passBody(FramePlan ours, FramePlan exe, PassPlan a, PassPlan b) {
     switch ((a, b)) {
-      case (final S2RenderPassPlan x, final S2RenderPassPlan y):
+      case (final RenderPassPlan x, final RenderPassPlan y):
         _check('colors', x.colors.length, y.colors.length);
         for (var k = 0; k < x.colors.length && k < y.colors.length; k++) {
           _attachment('color$k', ours, exe, x.colors[k], y.colors[k]);
@@ -221,14 +215,14 @@ class S2PlanDiff {
           }
         }
         _check('draws', x.draws.length, y.draws.length);
-        if (x.draws.isNotEmpty && x.draws[0].geometry is S2MeshGeometry) {
+        if (x.draws.isNotEmpty && x.draws[0].geometry is DrawMeshGeometry) {
           _meshDraws(ours, exe, x.draws, y.draws);
           return;
         }
         for (var k = 0; k < x.draws.length && k < y.draws.length; k++) {
           _draw(ours, exe, x.draws[k], y.draws[k]);
         }
-      case (final S2DispatchPlan x, final S2DispatchPlan y):
+      case (final DispatchPlan x, final DispatchPlan y):
         _check('groups', x.groups, y.groups);
         _check('indirect', x.indirect != null, y.indirect != null);
         _resources('cs', x.shader, ours, exe, x.resources, y.resources);
@@ -237,13 +231,7 @@ class S2PlanDiff {
     }
   }
 
-  void _target(
-    String what,
-    S2FramePlan ours,
-    S2FramePlan exe,
-    String a,
-    String b,
-  ) {
+  void _target(String what, FramePlan ours, FramePlan exe, String a, String b) {
     final had = _targets[a];
     if (had == null) {
       _targets[a] = b;
@@ -264,10 +252,10 @@ class S2PlanDiff {
 
   void _attachment(
     String what,
-    S2FramePlan ours,
-    S2FramePlan exe,
-    S2Attachment a,
-    S2Attachment b,
+    FramePlan ours,
+    FramePlan exe,
+    Attachment a,
+    Attachment b,
   ) {
     _target(what, ours, exe, a.target, b.target);
     _check('$what mip/layer', [a.mip, a.layer], [b.mip, b.layer]);
@@ -277,21 +265,21 @@ class S2PlanDiff {
   /// each side's unmatched draws, how many matched draws stand in the exe's
   /// order, then each matched pair.
   void _meshDraws(
-    S2FramePlan ours,
-    S2FramePlan exe,
-    List<S2DrawPlan> a,
-    List<S2DrawPlan> b,
+    FramePlan ours,
+    FramePlan exe,
+    List<DrawPlan> a,
+    List<DrawPlan> b,
   ) {
-    String key(S2DrawPlan d) => switch (d.geometry) {
-      S2MeshGeometry(:final mesh, :final ibuffer, :final firstIndex) =>
+    String key(DrawPlan d) => switch (d.geometry) {
+      DrawMeshGeometry(:final mesh, :final ibuffer, :final firstIndex) =>
         '$mesh ib$ibuffer @$firstIndex',
       _ => d.label,
     };
     // A draw matches the exe's draw of its batch; one whose mesh shares its
     // vertex data with the one the capture names matches by its index range
     // and shaders when that is unique.
-    String loose(S2DrawPlan d) => switch (d.geometry) {
-      S2MeshGeometry(:final firstIndex, :final indexCount) =>
+    String loose(DrawPlan d) => switch (d.geometry) {
+      DrawMeshGeometry(:final firstIndex, :final indexCount) =>
         '$firstIndex+$indexCount ${d.vertex}/${d.pixel}',
       _ => d.label,
     };
@@ -299,7 +287,7 @@ class S2PlanDiff {
     for (final (k, d) in b.indexed) {
       exeAt.putIfAbsent(key(d), () => k);
     }
-    final match = <S2DrawPlan, int>{};
+    final match = <DrawPlan, int>{};
     for (final d in a) {
       if (exeAt[key(d)] case final k?) match[d] = k;
     }
@@ -344,7 +332,7 @@ class S2PlanDiff {
     }
   }
 
-  void _draw(S2FramePlan ours, S2FramePlan exe, S2DrawPlan a, S2DrawPlan b) {
+  void _draw(FramePlan ours, FramePlan exe, DrawPlan a, DrawPlan b) {
     final at = '${a.label}~${b.label}';
     _check(
       '$at shaders',
@@ -375,7 +363,7 @@ class S2PlanDiff {
     }
   }
 
-  String _state(S2DrawState s) =>
+  String _state(DrawState s) =>
       '${s.cull} ccw${s.frontCounterClockwise} z${s.depthTest}/${s.depthWrite}/${s.depthFunc} '
       'bias${[s.depthBias, s.slopeScaledDepthBias, s.depthBiasClamp]} ${s.topology} '
       '${switch (s.stencil) {
@@ -384,8 +372,8 @@ class S2PlanDiff {
       }}'
       '${[for (final b in s.blends) b.enabled ? '${b.color}${b.alpha}m${b.writeMask}' : 'off m${b.writeMask}']}';
 
-  String _geometry(S2Geometry g) => switch (g) {
-    S2MeshGeometry(
+  String _geometry(DrawGeometry g) => switch (g) {
+    DrawMeshGeometry(
       :final mesh,
       :final ibuffer,
       :final firstIndex,
@@ -393,27 +381,27 @@ class S2PlanDiff {
       :final instances,
     ) =>
       'mesh $mesh ib$ibuffer $firstIndex+$indexCount ×$instances',
-    S2InlineGeometry(
+    InlineGeometry(
       :final stride,
       :final vertexCount,
       :final instances,
       :final bytes,
     ) =>
       'inline $stride×$vertexCount ×$instances ${bytes.length}B',
-    S2ScreenGeometry(:final vertexCount, :final instances) =>
+    ScreenGeometry(:final vertexCount, :final instances) =>
       'screen $vertexCount ×$instances',
   };
 
   void _resources(
     String at,
     String shader,
-    S2FramePlan ours,
-    S2FramePlan exe,
-    S2Resources a,
-    S2Resources b,
+    FramePlan ours,
+    FramePlan exe,
+    StageResources a,
+    StageResources b,
   ) {
     for (final name in {...a.blocks.keys, ...b.blocks.keys}) {
-      // A frame role's bytes for this frame (S2FrameRole).
+      // A frame role's bytes for this frame (FrameRole).
       final x = switch (a.blocks[name]) {
         final v? => ours.block(v),
         null => null,
@@ -430,7 +418,7 @@ class S2PlanDiff {
     }
     for (final name in {...a.textures.keys, ...b.textures.keys}) {
       final x = a.textures[name], y = b.textures[name];
-      if (x is S2TargetTexture && y is S2TargetTexture) {
+      if (x is TargetTexture && y is TargetTexture) {
         _target('$at $name', ours, exe, x.target, y.target);
         _check(
           '$at $name range',
@@ -455,7 +443,7 @@ class S2PlanDiff {
     }
     for (final name in {...a.storage.keys, ...b.storage.keys}) {
       final x = a.storage[name], y = b.storage[name];
-      if (x is S2ImageRef && y is S2ImageRef) {
+      if (x is ImageRef && y is ImageRef) {
         _target('$at $name', ours, exe, x.target, y.target);
         _check('$at $name mip/layer', [x.mip, x.layer], [y.mip, y.layer]);
       } else {
@@ -464,25 +452,24 @@ class S2PlanDiff {
     }
   }
 
-  String? _tex(S2TextureRef? t) => switch (t) {
+  String? _tex(TextureRef? t) => switch (t) {
     null => null,
-    S2FileTexture(:final stem, :final srgb) =>
-      'file $stem${srgb ? ' srgb' : ''}',
-    S2TargetTexture(:final target) => 'target $target',
+    FileTexture(:final stem, :final srgb) => 'file $stem${srgb ? ' srgb' : ''}',
+    TargetTexture(:final target) => 'target $target',
     // A replay plan holds GPU-written buffers inline; ours names them.
-    S2BufferTexture(:final format) => 'buffer $format',
-    S2ConstantTexture(:final format, :final texel) => 'constant $format $texel',
-    S2BufferTextureRef(:final ref) => 'buffer ${ref.format}',
+    BufferTexture(:final format) => 'buffer $format',
+    ConstantTexture(:final format, :final texel) => 'constant $format $texel',
+    BufferTextureRef(:final ref) => 'buffer ${ref.format}',
   };
 
-  String? _storage(S2StorageRef? s) => switch (s) {
+  String? _storage(StorageRef? s) => switch (s) {
     null => null,
-    S2InlineBuffer(:final format) => 'buffer $format',
-    S2BufferRef(:final format) => 'buffer $format',
-    S2ImageRef() => 'image',
+    InlineBuffer(:final format) => 'buffer $format',
+    BufferRef(:final format) => 'buffer $format',
+    ImageRef() => 'image',
   };
 
-  String? _sampler(S2SamplerState? s) => s == null
+  String? _sampler(SamplerState? s) => s == null
       ? null
       : '${s.minLinear}/${s.magLinear}/${s.mipLinear} ${s.address} a${s.anisotropy} ${s.compare} '
             'lod${[s.minLod, s.maxLod, s.lodBias]}';
@@ -502,8 +489,8 @@ class S2PlanDiff {
     // parameter's size) keep stale bytes in the exe and are not compared.
     final owners = <int, String>{};
     for (final MapEntry(:key, :value)
-        in (members ?? const <String, S2Member>{}).entries) {
-      final w = s2MemberWidth(value.type);
+        in (members ?? const <String, BufferMember>{}).entries) {
+      final w = memberWidth(value.type);
       final count = value.count > 0 ? value.count : 1;
       final stride = value.type == 7 ? 16 : 4;
       for (var e = 0; e < count; e++) {
@@ -520,7 +507,7 @@ class S2PlanDiff {
       if (owner == null || ignore.contains('$name.$owner')) continue;
       bad.add(owner);
     }
-    final size = members == null ? n : s2BlockSize(members);
+    final size = members == null ? n : blockSize(members);
     final short = xu.length < size || yu.length < size;
     if (bad.isEmpty && !short) {
       same++;

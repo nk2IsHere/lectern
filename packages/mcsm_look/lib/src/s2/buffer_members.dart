@@ -1,8 +1,8 @@
-import 'constant_block.dart';
+import '../render/constant_block.dart';
 
 /// The parameter ids the renderer files the frame's buffers under (the exe's
 /// parameter table, formats/s2/shaders.md "Parameters").
-const s2BufferIds = {
+const bufferIds = {
   'BufferCamera': 0,
   'BufferScene': 1,
   'BufferScene_Tool': 2,
@@ -35,10 +35,10 @@ const s2BufferIds = {
 /// Each block's members as [glsl] (a slice's `shaders/buffers.glsl`)
 /// declares them, by parameter id: value type, array count (0 for one value)
 /// and offset in scalars under std140, the layout the shaders read.
-Map<int, Map<String, S2Member>> s2BufferMembers(String glsl) {
-  final out = <int, Map<String, S2Member>>{};
+Map<int, Map<String, BufferMember>> bufferMembers(String glsl) {
+  final out = <int, Map<String, BufferMember>>{};
   for (final b in RegExp(r'uniform (\w+) \{([^}]*)\}').allMatches(glsl)) {
-    final id = s2BufferIds[b[1]];
+    final id = bufferIds[b[1]];
     if (id == null) continue;
     final members = out[id] = {};
     var at = 0;

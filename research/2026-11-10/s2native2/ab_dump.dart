@@ -8,7 +8,7 @@
 import 'dart:io';
 
 import 'package:mcsm_convert/mcsm_convert.dart';
-import 'package:mcsm_look/mcsm_look.dart' show s2EffectFolder;
+import 'package:mcsm_look/mcsm_look.dart' show effectFolder;
 import 'package:mcsm_tool/src/slice/shader_native_s2.dart';
 import 'package:mcsm_tool/src/slice/slice_shaders.dart' show s2ShaderPacks;
 import 'package:telltale/telltale.dart';
@@ -47,7 +47,7 @@ void main(List<String> args) {
                 k.crcHex,
                 features,
                 pass: pi,
-                folder: s2EffectFolder(k.effect),
+                folder: effectFolder(k.effect),
               );
         final ext = switch (stage) {
           FxStage.vertex => 'vert',

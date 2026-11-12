@@ -5,8 +5,8 @@ double _f(double x) => ucrt.r32(x);
 /// One filmic tonemap curve's keys as the scene stores them: black and
 /// white point, pivot, shoulder and toe intensity, and whether "… Filmic
 /// Sign" was negative (formats/s2/frame.md "Tonemap curves").
-class S2TonemapKeys {
-  const S2TonemapKeys(
+class TonemapKeys {
+  const TonemapKeys(
     this.black,
     this.white,
     this.pivot,
@@ -21,8 +21,8 @@ class S2TonemapKeys {
 
 /// The curve's shader coefficients: the toe vector, the shoulder vector
 /// (the fill uploads it less the toe one) and the pivot it switches at.
-class S2TonemapCurve {
-  const S2TonemapCurve(this.toe, this.shoulder, this.cutoff);
+class TonemapCurve {
+  const TonemapCurve(this.toe, this.shoulder, this.cutoff);
   final List<double> toe, shoulder;
   final double cutoff;
 }
@@ -32,7 +32,7 @@ class S2TonemapCurve {
 /// pivot kept at least 0.001 above the black point and the white point
 /// 0.001 above it, toe and shoulder strengths clamped to [0, 0.99], and one
 /// of two piecewise rational forms picked by the sign.
-S2TonemapCurve solveS2Tonemap(S2TonemapKeys k) {
+TonemapCurve solveTonemap(TonemapKeys k) {
   final eps = _f(0.001);
   final b = k.black >= 0 ? _f(k.black) : 0.0;
   var p = _f(k.pivot);
@@ -62,7 +62,7 @@ S2TonemapCurve solveS2Tonemap(S2TonemapKeys k) {
       s,
       _f(_f(oms * w) - p),
     ];
-    return S2TonemapCurve(toe, shoulder, p);
+    return TonemapCurve(toe, shoulder, p);
   }
   final omt = _f(1 - t), oms = _f(1 - s);
   final a = _f(_f(p - b) * oms);
@@ -75,5 +75,5 @@ S2TonemapCurve solveS2Tonemap(S2TonemapKeys k) {
     -s,
     _f(w - _f(oms * p)),
   ];
-  return S2TonemapCurve(toe, shoulder, p);
+  return TonemapCurve(toe, shoulder, p);
 }

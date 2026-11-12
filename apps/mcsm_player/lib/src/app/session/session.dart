@@ -11,7 +11,7 @@ import 'package:flutter_scene/src/gpu/gpu.dart' as fsgpu;
 import 'package:mcsm_audio_out/mcsm_audio_out.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart'
-    show FinalAntiAliasing, S2ShaderIndex, S2RenderPrefs;
+    show FinalAntiAliasing, ShaderIndex, RenderPrefs;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
@@ -478,7 +478,7 @@ class Session {
     // are built on the S2 build isolate, whose replica hears every snapshot
     // from the first.
     final s2Index = view.slice.season == 's2'
-        ? S2ShaderIndex.load(a.slice)
+        ? ShaderIndex.load(a.slice)
         : null;
     S2BuildIsolate? s2Build;
     if (s2Index != null && !sim.inline && a.s2Build == 'isolate') {
@@ -486,7 +486,7 @@ class Session {
         a.slice,
         log: log,
         post: sim.post,
-        prefs: S2RenderPrefs.fromPrefs(a.renderPrefs),
+        prefs: RenderPrefs.fromPrefs(a.renderPrefs),
       );
       view
         ..onApply = b.forward
@@ -507,7 +507,7 @@ class Session {
               s2Index,
               log: log,
               remote: s2Build,
-              prefs: S2RenderPrefs.fromPrefs(a.renderPrefs),
+              prefs: RenderPrefs.fromPrefs(a.renderPrefs),
             )
             ..renderScale = a.renderScale
             ..onTiming = (k, ms) => s.onTiming?.call(k, ms);

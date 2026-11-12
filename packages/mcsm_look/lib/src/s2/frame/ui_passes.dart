@@ -1,13 +1,13 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../../render/constant_block.dart';
+import '../../render/frame_plan.dart';
+import '../../render/frame_source.dart';
+import '../../render/msvc_sort.dart';
 import '../camera_buffer.dart';
-import '../constant_block.dart';
-import '../frame_plan.dart';
 import '../light_env.dart';
-import '../msvc_sort.dart';
 import 'frame_builder.dart';
-import 'frame_source.dart';
 import 'frame_targets.dart';
 import 'mesh_draws.dart';
 import 'mesh_order.dart';
@@ -42,7 +42,7 @@ const _slices = 16;
 /// reversed depth. [ORACLE2 first choice, eids 3285–3367]
 /// A blended draw writes depth only with `Render Depth Write Alpha` (the
 /// dialog timer's masks). [ORACLE2 first choice, eids 3312, 3314]
-S2DrawState _uiState(S2DrawState s, S2MeshDraw d) => S2DrawState(
+DrawState _uiState(DrawState s, MeshDraw d) => DrawState(
   cull: s.cull,
   frontCounterClockwise: s.frontCounterClockwise,
   depthTest: true,
@@ -50,7 +50,7 @@ S2DrawState _uiState(S2DrawState s, S2MeshDraw d) => S2DrawState(
       !d.translucent || d.agent.keys('Render Depth Write Alpha') == true,
   depthFunc: 'greaterEqual',
   blends: const [
-    S2Blend(
+    Blend(
       enabled: true,
       color: ['srcAlpha', 'invSrcAlpha', 'add'],
       alpha: ['zero', 'zero', 'add'],
@@ -62,11 +62,11 @@ S2DrawState _uiState(S2DrawState s, S2MeshDraw d) => S2DrawState(
 /// A frame over one UI view's source: its camera's BufferCamera at the
 /// render size, its scene keys and light environment; the 3D frame's plan,
 /// builder and memory. Null when the view has no camera.
-S2Frame? s2ViewFrame(S2Frame f, S2FrameSource source) {
+BuildFrame? viewFrame(BuildFrame f, FrameSource source) {
   final cam = source.camera;
   if (cam == null) return null;
   final b = f.builder;
-  final view = S2CameraView(
+  final view = CameraBufferView(
     rotation: cam.rotation,
     position: cam.position,
     fovY: cam.fovDegrees * math.pi / 240,
@@ -76,49 +76,49 @@ S2Frame? s2ViewFrame(S2Frame f, S2FrameSource source) {
     width: b.width,
     height: b.height,
   );
-  final (block, _) = buildS2BufferCamera(f.index.members[0]!, view);
-  return S2Frame(b, source, f.context, view, block.bytes);
+  final (block, _) = buildBufferCamera(f.index.members[0]!, view);
+  return BuildFrame(b, source, f.context, view, block.bytes);
 }
 
 /// Every drawn UI view of [f]'s source over [target] (the post output).
-void s2AddUiViews(S2Frame f, String target) {
+void addUiViews(BuildFrame f, String target) {
   final src = f.source;
-  if (src is! S2UiViews) return;
-  for (final (k, view) in (src as S2UiViews).uiViews.indexed) {
-    final u = s2ViewFrame(f, view);
+  if (src is! UiViews) return;
+  for (final (k, view) in (src as UiViews).uiViews.indexed) {
+    final u = viewFrame(f, view);
     if (u == null) continue;
     // A view's skinned meshes (the notification's box, sized by its bones)
     // skin ahead of its passes. [ORACLE2 ep201 new game: the treasure
     // room's tutorial notification] [INF where the exe skins them]
-    s2MarkSkinning(u);
+    markSkinning(u);
     _clustering(u, k);
     _draws(u, k, target);
-    s2FinishSkinning(u);
+    finishSkinning(u);
   }
 }
 
 /// CS_LightClustering of the view's lights into the light grid, with the
 /// view's camera filled for the grid's size and its group 0 base light
-/// buffers, as the 3D view's (shadow_passes.dart s2AddLightGrid).
-void _clustering(S2Frame u, int k) {
+/// buffers, as the 3D view's (shadow_passes.dart addLightGrid).
+void _clustering(BuildFrame u, int k) {
   final c = u.context;
-  final grid = c.targets[S2Targets.lightGrid]!;
-  final d = S2PostDraws(u);
+  final grid = c.targets[TargetNames.lightGrid]!;
+  final d = PostDraws(u);
   d.dispatch(
     'uiLightClustering $k ${u.cameraState.agent}',
     d.program('CS_LightClustering'),
     [(grid.width + 3) ~/ 4, (grid.height + 3) ~/ 4, _slices ~/ 4],
     blocks: {
       'BufferCamera': d.camera(grid.width, grid.height),
-      ...s2DrawLightBlocks(u, 0, 0),
+      ...drawLightBlocks(u, 0, 0),
     },
     textures: {
-      'sLightEnvDepthParameters': S2BufferTexture(
+      'sLightEnvDepthParameters': BufferTexture(
         _uiDepthParameters,
         'R32G32B32A32_FLOAT',
       ),
     },
-    storage: {'u0': const S2ImageRef(S2Targets.lightGrid)},
+    storage: {'u0': const ImageRef(TargetNames.lightGrid)},
   );
 }
 
@@ -134,10 +134,10 @@ const _textSub = 0x3fe;
 /// [formats/s2/frame.md "UI scene views"] [ORACLE2 first choice: eids
 /// 3312, 3314 the masks, 3365, 3367 the fill] [INF After Anti-Aliasing's
 /// list after After Post-Effects']
-int _renderList(S2KeyValue keys) =>
-    s2Bool(keys, 'Render After Anti-Aliasing', false)
+int _renderList(KeyValue keys) =>
+    keyBool(keys, 'Render After Anti-Aliasing', false)
     ? 2
-    : s2Bool(keys, 'Render After Post-Effects', false)
+    : keyBool(keys, 'Render After Post-Effects', false)
     ? 1
     : 0;
 
@@ -150,47 +150,45 @@ int _renderList(S2KeyValue keys) =>
 /// that depth, its sub-indexes past theirs (the notification's text over
 /// its box). [ORACLE2 first choice: the dialog's draw order] [ORACLE2
 /// ep201 new game: the tutorial notification] [INF the texts' key]
-void _draws(S2Frame u, int k, String target) {
-  final planes = s2FrustumPlanes(
+void _draws(BuildFrame u, int k, String target) {
+  final planes = frustumPlanes(
     Float32List.sublistView(u.camera, 0, 64).toList(),
   );
-  final lists = [
-    for (var i = 0; i < 3; i++) <String, List<(int, S2DrawPlan)>>{},
-  ];
-  for (final d in s2MeshDraws(u)) {
-    if (!s2MeshDrawInCameraView(d, planes)) continue;
-    final draw = s2MeshDrawPlan(u, d, passType: 0);
+  final lists = [for (var i = 0; i < 3; i++) <String, List<(int, DrawPlan)>>{}];
+  for (final d in meshDraws(u)) {
+    if (!meshDrawInCameraView(d, planes)) continue;
+    final draw = meshDrawPlan(u, d, passType: 0);
     if (draw == null) continue;
-    final (key, _) = s2MeshBlendedKey(u, d);
+    final (key, _) = meshBlendedKey(u, d);
     (lists[_renderList(d.agent.keys)][d.agent.name] ??= []).add((
       key,
       _restate(draw, _uiState(draw.state, d)),
     ));
   }
   for (final a in u.source.agents) {
-    final t = s2UiTextDraws(u, a);
+    final t = uiTextDraws(u, a);
     if (t == null) continue;
     // A text goes to the blended list, or with `Text Render After
     // Post-Effects` to list 7, After Anti-Aliasing's (the pause menu's
     // button labels, over their buttons in After Post-Effects' list).
     // [formats/s2/frame.md "UI scene views"]
     final byAgent =
-        lists[s2Bool(a.keys, 'Text Render After Post-Effects', false) ? 2 : 0];
+        lists[keyBool(a.keys, 'Text Render After Post-Effects', false) ? 2 : 0];
     final list = byAgent[a.name] ??= [];
     // The box at the shadows' key, ahead of them in the list: the exe draws
     // box, shadows, glyphs. [ORACLE2 ep201 recap, eids 3685–3699] [INF its
     // key]
     if (t.box case final b?) {
-      list.add((s2BlendedKey(t.layer, t.depth, _textSub), b));
+      list.add((blendedKey(t.layer, t.depth, _textSub), b));
     }
     for (final s in t.shadows) {
-      list.add((s2BlendedKey(t.layer, t.depth, _textSub), s));
+      list.add((blendedKey(t.layer, t.depth, _textSub), s));
     }
     for (final g in t.glyphs) {
-      list.add((s2BlendedKey(t.layer, t.depth, _textSub + 1), g));
+      list.add((blendedKey(t.layer, t.depth, _textSub + 1), g));
     }
   }
-  final items = <(int, S2DrawPlan)>[];
+  final items = <(int, DrawPlan)>[];
   for (final list in lists) {
     // Agents in scene order, then the list's: last first.
     final names = [
@@ -205,12 +203,12 @@ void _draws(S2Frame u, int k, String target) {
   u.context
       .renderPass(
         'ui $k ${u.cameraState.agent}',
-        [S2Attachment(target, srgb: true)],
+        [Attachment(target, srgb: true)],
         // Each view starts from a cleared (reversed) depth: its draws test
         // GreaterEqual and its masks write it, which against the 3D view's
         // depth would hide every UI mesh behind the scene. [INF]
-        depth: const S2Attachment(
-          S2Targets.depth,
+        depth: const Attachment(
+          TargetNames.depth,
           clearDepth: 0,
           clearStencil: 0,
         ),
@@ -219,7 +217,7 @@ void _draws(S2Frame u, int k, String target) {
       .addAll([for (final i in items) i.$2]);
 }
 
-S2DrawPlan _restate(S2DrawPlan d, S2DrawState state) => S2DrawPlan(
+DrawPlan _restate(DrawPlan d, DrawState state) => DrawPlan(
   label: d.label,
   vertex: d.vertex,
   pixel: d.pixel,

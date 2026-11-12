@@ -86,15 +86,15 @@ Future<void> main(List<String> args) async {
                 math.pow(lastP[1] - cam.position[1], 2) +
                 math.pow(lastP[2] - cam.position[2], 2),
           );
-    final turned = lastQ == null ? 0.0 : s2TurnDegrees(lastQ, cam.rotation);
+    final turned = lastQ == null ? 0.0 : turnDegrees(lastQ, cam.rotation);
     lastP = cam.position;
     lastQ = cam.rotation;
     if (t < from) continue;
     if (t > to) break;
-    final choice = S2PostChoice.of(
+    final choice = PostChoice.of(
       source.sceneKeys,
       k,
-      const S2RenderPrefs(),
+      const RenderPrefs(),
       moved: moved,
       turnedDegrees: turned,
     );

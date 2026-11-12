@@ -66,7 +66,7 @@ void main(List<String> args) {
   // --rows: the G-buffer's opaque batches as kept rows (the player's form
   // with MCSM_S2_PULLED; the own-renderer design, R0c).
   // --render-pref=<key>=<value> (repeatable): a "Render - …" setting as
-  // the game's prefs would give it (S2RenderPrefs.fromPrefs).
+  // the game's prefs would give it (RenderPrefs.fromPrefs).
   final renderPrefs = <String, Object?>{
     for (final a in args)
       if (a.startsWith('--render-pref='))
@@ -74,9 +74,9 @@ void main(List<String> args) {
           a.indexOf('=', 14) + 1,
         ),
   };
-  final builder = S2FrameBuilder(
-    S2ShaderIndex.load(slice)!,
-    prefs: S2RenderPrefs.fromPrefs(renderPrefs),
+  final builder = FrameBuilder(
+    ShaderIndex.load(slice)!,
+    prefs: RenderPrefs.fromPrefs(renderPrefs),
   )..rows = args.contains('--rows');
   if (RegExp(r'^(\d+)x(\d+)$').firstMatch(_opt(args, 'window') ?? '')
       case final m?) {
@@ -134,12 +134,12 @@ void main(List<String> args) {
   // --slow=<ms>: each built frame that took longer, with its game time (a
   // first-use read that holds the build).
   final slowMs = double.tryParse(_opt(args, 'slow') ?? '');
-  final writer = S2PlanWriter(), reader = S2PlanReader();
+  final writer = PlanWriter(), reader = PlanReader();
   final buildSw = Stopwatch(), encodeSw = Stopwatch(), decodeSw = Stopwatch();
   var builds = 0, draws = 0, kept = 0;
-  var lastDraws = HashSet<S2DrawPlan>.identity();
+  var lastDraws = HashSet<DrawPlan>.identity();
   for (final at in ats) {
-    S2FramePlan? plan;
+    FramePlan? plan;
     while (g.clock < at) {
       final dt = replay.beforeTick(g);
       if (dt == null) g.controls.focused = true;
@@ -168,23 +168,23 @@ void main(List<String> args) {
         }
         builds++;
         // Draws the builder kept from its last frame (the same objects).
-        final now = HashSet<S2DrawPlan>.identity();
+        final now = HashSet<DrawPlan>.identity();
         if (census != null) {
           final used = <String>{
-            for (final p in plan?.passes ?? const <S2PassPlan>[])
+            for (final p in plan?.passes ?? const <PassPlan>[])
               ...switch (p) {
-                S2RenderPassPlan(:final draws) => [
+                RenderPassPlan(:final draws) => [
                   for (final d in draws) ...[d.vertex, ?d.pixel],
                 ],
-                S2DispatchPlan(:final shader) => [shader],
+                DispatchPlan(:final shader) => [shader],
               },
           };
           for (final s in used) {
             census[s] = (census[s] ?? 0) + 1;
           }
         }
-        for (final p in plan?.passes ?? const <S2PassPlan>[]) {
-          if (p is! S2RenderPassPlan) continue;
+        for (final p in plan?.passes ?? const <PassPlan>[]) {
+          if (p is! RenderPassPlan) continue;
           for (final d in p.draws) {
             draws++;
             if (lastDraws.contains(d)) kept++;
@@ -241,7 +241,7 @@ void main(List<String> args) {
     }
     for (final p in plan.passes) {
       if (passesLike != null && !p.name.contains(passesLike)) continue;
-      if (p is S2RenderPassPlan) {
+      if (p is RenderPassPlan) {
         if (drawsLike != null &&
             !p.draws.any((d) => d.label.contains(drawsLike))) {
           continue;
@@ -282,13 +282,13 @@ void main(List<String> args) {
 }
 
 /// A texture reference in a line: its file stem or kind.
-String _texture(S2TextureRef t) => switch (t) {
-  S2FileTexture(:final stem) => stem,
+String _texture(TextureRef t) => switch (t) {
+  FileTexture(:final stem) => stem,
   _ => '${t.runtimeType}',
 };
 
 /// [plan] as s2_plan_check's `--out` writes it.
-void _write(S2FramePlan plan, String out) {
+void _write(FramePlan plan, String out) {
   Directory('$out/blob').createSync(recursive: true);
   var n = 0;
   String put(Uint8List b) {

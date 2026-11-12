@@ -2,13 +2,13 @@ import 'dart:typed_data';
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
+import '../../render/constant_block.dart';
+import '../../render/frame_plan.dart';
+import '../../render/shader_index.dart';
 import '../camera_buffer.dart';
-import '../constant_block.dart';
-import '../frame_plan.dart';
 import '../light_env_buffers.dart';
 import '../light_env_model.dart';
 import '../program_choice.dart';
-import '../shader_index.dart';
 import '../shadow_buffers.dart';
 import '../simple_buffers.dart';
 import 'frame_builder.dart';
@@ -36,26 +36,26 @@ const _cascades = 'shadowCascades', _blurArgs = 'cascadeBlurArgs';
 /// cascade map, CS_EnvLightMakeEVSM_Blur*'s indirect pairs (only the one
 /// the fit picks has groups) turn each cascade into moments in its atlas
 /// layer, and MakeMipLevel_Array builds the layers' mips.
-void s2AddCascades(S2Frame f) {
-  final cells = s2ShadowCells(f);
+void addCascades(BuildFrame f) {
+  final cells = shadowCells(f);
   final key = cells.keyLight;
   if (key == null || cells.cascades.isEmpty) return;
   _cascadeSet(f, key, cells.keyDirection!, cells.cascades);
 }
 
 void _cascadeSet(
-  S2Frame f,
-  S2EnvLight light,
+  BuildFrame f,
+  EnvLight light,
   List<double> dir,
-  List<S2AtlasCell> cells,
+  List<AtlasCell> cells,
 ) {
   final c = f.context;
   final count = cells.length;
-  final lambda = s2CascadeSets[light.shadowQuality].$2;
+  final lambda = cascadeSets[light.shadowQuality].$2;
   final layers = [for (final cell in cells) cell.layer];
   // The main pass's key-light block takes the cascades' atlas layers; the
   // matrices stay unfitted, the GPU fit's buffer holds them.
-  f.keyShadow = S2KeyShadow(
+  f.keyShadow = KeyShadow(
     matrices: f.keyShadow.matrices.take(count).toList(),
     viewports: f.keyShadow.viewports.take(count).toList(),
     layers: layers,
@@ -63,14 +63,14 @@ void _cascadeSet(
     maxDistance: f.keyShadow.maxDistance,
     distanceUnit: f.keyShadow.distanceUnit,
   );
-  final scene = s2ShadowScene(f);
+  final scene = shadowScene(f);
   final view = _cascadeView(f, light, dir, scene, count, lambda);
   final camera = f.camera;
   c
     ..buffer(_cascades, (count * 13 + 1) * 16)
     ..buffer(_blurArgs, count * 24 * 4);
-  const cascadesTex = S2BufferTextureRef(
-    S2BufferRef(_cascades, format: 'R32G32B32A32_FLOAT'),
+  const cascadesTex = BufferTextureRef(
+    BufferRef(_cascades, format: 'R32G32B32A32_FLOAT'),
   );
   f.shadowCascades = cascadesTex;
   // The scene's `LightEnv Shadow Auto Depth Bounds` picks the fit: on, the
@@ -78,7 +78,7 @@ void _cascadeSet(
   // the view's bounds alone (CS_ShadowCascades_Manual), so the cascades hold
   // still as the view moves. [formats/s2/lighting.md "The key light's
   // cascades"]
-  final auto = s2Bool(
+  final auto = keyBool(
     f.source.sceneKeys,
     'LightEnv Shadow Auto Depth Bounds',
     true,
@@ -91,23 +91,23 @@ void _cascadeSet(
     'cascadeFit',
     fit,
     [count, 1, 1],
-    S2Resources(
+    StageResources(
       blocks: {'BufferCamera': camera, 'BufferShadow': view},
       textures: {
         if (auto)
-          'sBufferDepthRange': S2BufferTextureRef(
-            S2BufferRef(S2Targets.depthRange, format: 'R32G32B32A32_FLOAT'),
+          'sBufferDepthRange': BufferTextureRef(
+            BufferRef(TargetNames.depthRange, format: 'R32G32B32A32_FLOAT'),
           ),
       },
       storage: {
-        'u0': const S2BufferRef(_cascades, format: 'R32G32B32A32_FLOAT'),
-        'u1': const S2BufferRef(_blurArgs, format: 'R32_UINT'),
+        'u0': const BufferRef(_cascades, format: 'R32G32B32A32_FLOAT'),
+        'u1': const BufferRef(_blurArgs, format: 'R32_UINT'),
       },
     ),
   );
   // With rows the unskinned casters are rows of the cascade pass
   // (_cascadeRows) and only the skinned ones are culled and dispatched for
-  // here (s2ShadowScene keeps those alone then).
+  // here (shadowScene keeps those alone then).
   final casters = scene.cascadeCasters;
   final cull = c.programOrNull('CS_CullShadowCasters');
   if (cull == null) return;
@@ -116,8 +116,8 @@ void _cascadeSet(
   kept as List<_KeptCull?>;
   for (final (k, cs) in casters.indexed) {
     final first = cs.draws.first;
-    final object = s2DrawObjectBlock(f, first);
-    final bounds = s2MeshBounds(cs);
+    final object = drawObjectBlock(f, first);
+    final bounds = meshBounds(cs);
     if (kept.length <= k) kept.add(null);
     // A caster set of the same agent, mesh batches and BufferObject in the
     // same place as last frame dispatches the same: its dispatch is kept,
@@ -143,15 +143,15 @@ void _cascadeSet(
         'cascadeCull ${first.agent.name}',
         cull,
         [cs.draws.length, 1, 1],
-        S2Resources(
+        StageResources(
           blocks: {'BufferObject': object},
           textures: {
             'sBufferIndirectArgs': cascadesTex,
-            'sBufferMeshBounds': S2BufferTexture(bounds, 'R32G32B32A32_UINT'),
+            'sBufferMeshBounds': BufferTexture(bounds, 'R32G32B32A32_UINT'),
           },
           storage: {
-            'u0': S2BufferRef(args, format: 'R32_UINT'),
-            'u1': S2BufferRef(start, format: 'R32_UINT'),
+            'u0': BufferRef(args, format: 'R32_UINT'),
+            'u1': BufferRef(start, format: 'R32_UINT'),
           },
         ),
       );
@@ -162,13 +162,13 @@ void _cascadeSet(
       cs.draws.length,
       args,
       start,
-      c.passes.last as S2DispatchPlan,
+      c.passes.last as DispatchPlan,
     );
   }
   _casterPass(f, casters, count, cascadesTex);
   _blurs(f, layers, cascadesTex);
   for (final layer in layers) {
-    s2AtlasMips(f, layer, const [s2WholeLayer]);
+    atlasMips(f, layer, const [wholeLayer]);
   }
 }
 
@@ -178,10 +178,10 @@ void _cascadeSet(
 /// lambda and count, the camera's clip range as the depth range, and the
 /// cascade side. [formats/s2/frame.md]
 Uint8List _cascadeView(
-  S2Frame f,
-  S2EnvLight light,
+  BuildFrame f,
+  EnvLight light,
   List<double> dir,
-  S2ShadowSceneBounds scene,
+  ShadowSceneBounds scene,
   int count,
   double lambda,
 ) {
@@ -199,11 +199,11 @@ Uint8List _cascadeView(
   final cam = f.view;
   final near = _f(cam.near), far = _f(cam.far);
   final (minDepth, maxDepth) = _depthRange(f, near, far);
-  return buildS2BufferShadow(
-    S2ShadowView.cascades(
-      cameraView: s2ViewMatrix(cam.rotation, cam.position),
+  return buildBufferShadow(
+    ShadowView.cascades(
+      cameraView: viewMatrix(cam.rotation, cam.position),
       cameraFar: far,
-      lightView: s2ViewMatrix(light.rotation, pos),
+      lightView: viewMatrix(light.rotation, pos),
       sceneMin: lo,
       sceneMax: hi,
       softness: light.shadowSoftness,
@@ -220,10 +220,10 @@ Uint8List _cascadeView(
 /// The cascades' depth range: the camera's clip planes, narrowed by the
 /// scene's `LightEnv Shadow Min Distance` and `… Max Distance` when they
 /// are set, each kept 0.01 inside the other end. [formats/s2/frame.md]
-(double, double) _depthRange(S2Frame f, double near, double far) {
+(double, double) _depthRange(BuildFrame f, double near, double far) {
   final keys = f.source.sceneKeys;
-  final lo = _f(s2Float(keys, 'LightEnv Shadow Min Distance', 0));
-  final hi = _f(s2Float(keys, 'LightEnv Shadow Max Distance', 0));
+  final lo = _f(keyFloat(keys, 'LightEnv Shadow Min Distance', 0));
+  final hi = _f(keyFloat(keys, 'LightEnv Shadow Max Distance', 0));
   final eps = ucrt.f32FromBits(0x3c23d70a); // 0.01
   var a = near, b = far;
   if (lo > 0) {
@@ -244,32 +244,32 @@ Uint8List _cascadeView(
 /// cell of the 2-sample map; a caster's batches draw last first.
 /// [ORACLE2 ep201 Treasure Room Intro, pass 46]
 void _casterPass(
-  S2Frame f,
-  List<S2ShadowCaster> casters,
+  BuildFrame f,
+  List<ShadowCaster> casters,
   int count,
-  S2TextureRef cascadesTex,
+  TextureRef cascadesTex,
 ) {
   final c = f.context;
   final map = c.target(
     'cascadeMap',
-    S2TargetSpec(_cascadeSide * count, _cascadeSide, 'D16', samples: 2),
+    TargetSpec(_cascadeSide * count, _cascadeSide, 'D16', samples: 2),
   );
   final pass = c.renderPass(
     'cascadeShadows',
     const [],
-    depth: S2Attachment(map, clearDepth: 1, clearStencil: 0),
+    depth: Attachment(map, clearDepth: 1, clearStencil: 0),
   );
   for (final (k, cs) in casters.indexed) {
     for (var b = cs.draws.length - 1; b >= 0; b--) {
       final d = cs.draws[b];
-      final draw = s2MeshDrawPlan(
+      final draw = meshDrawPlan(
         f,
         d,
         passType: 2,
-        passBits: s2MeshShadowCascade,
+        passBits: meshShadowCascade,
         textures: _casterTextures(k, cascadesTex),
         viewport: [0, 0, (_cascadeSide * count).toDouble(), 1024, 0, 1],
-        indirect: S2BufferRef('casterArgs$k', offset: b * 20, size: 20),
+        indirect: BufferRef('casterArgs$k', offset: b * 20, size: 20),
         keep: 'cascades',
       );
       if (draw != null) pass.draws.add(draw);
@@ -282,15 +282,15 @@ void _casterPass(
 
 /// The unskinned casters as the cascade pass's rows (the own-renderer
 /// design, R0d): every one drawn for every cascade the GPU's culling gives
-/// it (the exe's caster test and the builder's reach, s2CasterReach), so
+/// it (the exe's caster test and the builder's reach, casterReach), so
 /// none is culled, grouped or dispatched for here; each row carries its
 /// mesh's bounding sphere and box, the set the light's rotation rows, the
 /// view's rectangle and the cascades' row count.
 void _cascadeRows(
-  S2Frame f,
-  S2RenderPassPlan pass,
+  BuildFrame f,
+  RenderPassPlan pass,
   int count,
-  S2TextureRef cascadesTex,
+  TextureRef cascadesTex,
 ) {
   final textures = _rowTextures[cascadesTex] ??= {
     'sBufferShadowCascades': (cascadesTex, null),
@@ -303,27 +303,27 @@ void _cascadeRows(
     0,
     1,
   ];
-  S2DrawPlan? Function(S2MeshDraw) plan(String keep) =>
-      (d) => s2MeshDrawPlan(
+  DrawPlan? Function(MeshDraw) plan(String keep) =>
+      (d) => meshDrawPlan(
         f,
         d,
         passType: 2,
-        passBits: s2MeshShadowCascade,
+        passBits: meshShadowCascade,
         textures: textures,
         viewport: viewport,
         keep: keep,
       );
-  final ids = <int>[], plans = <S2DrawPlan>[], drawn = <S2MeshDraw>[];
-  // Each agent's casters together, kept per agent (s2AgentRows). The
+  final ids = <int>[], plans = <DrawPlan>[], drawn = <MeshDraw>[];
+  // Each agent's casters together, kept per agent (agentRows). The
   // skinned casters stay the exe's per-caster form: as rows their maps
   // differed from it (Jesse's close-up at 410 s of the playtest route, 13 %
   // of the picture), not yet traced.
-  for (final (keep, draws) in [('cascadeRows', s2CascadeRowDraws(f))]) {
+  for (final (keep, draws) in [('cascadeRows', cascadeRowDraws(f))]) {
     final made = plan(keep);
-    var run = <S2MeshDraw>[];
+    var run = <MeshDraw>[];
     void flush() {
       if (run.isEmpty) return;
-      s2AgentRows(f, run, keep, made, ids, plans, drawn);
+      agentRows(f, run, keep, made, ids, plans, drawn);
       run = [];
     }
 
@@ -337,12 +337,12 @@ void _cascadeRows(
   for (var i = 0; i < drawn.length; i++) {
     final m = drawn[i].mesh;
     // The exe's caster test takes the mesh's sphere, none as zeros
-    // (s2MeshBounds).
+    // (meshBounds).
     bounds.setAll(i * 10, m.boundingSphere ?? const [0.0, 0.0, 0.0, 0.0]);
     bounds.setAll(i * 10 + 4, m.boundingBox!);
   }
-  final (rot, rect) = s2CasterReach(f);
-  pass.rows = S2RowSet(
+  final (rot, rect) = casterReach(f);
+  pass.rows = RowSet(
     ids,
     plans,
     bounds: bounds,
@@ -355,21 +355,20 @@ void _cascadeRows(
   );
 }
 
-final _rowTextures =
-    <S2TextureRef, Map<String, (S2TextureRef, S2SamplerState?)>>{};
+final _rowTextures = <TextureRef, Map<String, (TextureRef, SamplerState?)>>{};
 
 /// Caster set [k]'s textures: the cascades and its start instances, one
 /// map per set for every frame, so its draws can be kept.
-Map<String, (S2TextureRef, S2SamplerState?)> _casterTextures(
+Map<String, (TextureRef, SamplerState?)> _casterTextures(
   int k,
-  S2TextureRef cascadesTex,
+  TextureRef cascadesTex,
 ) {
   while (_casterMaps.length <= k) {
     _casterMaps.add({
       'sBufferShadowCascades': (cascadesTex, null),
       'sBufferStartInstance': (
-        S2BufferTextureRef(
-          S2BufferRef('casterStart${_casterMaps.length}', format: 'R32_UINT'),
+        BufferTextureRef(
+          BufferRef('casterStart${_casterMaps.length}', format: 'R32_UINT'),
         ),
         null,
       ),
@@ -378,7 +377,7 @@ Map<String, (S2TextureRef, S2SamplerState?)> _casterTextures(
   return _casterMaps[k];
 }
 
-final _casterMaps = <Map<String, (S2TextureRef, S2SamplerState?)>>[];
+final _casterMaps = <Map<String, (TextureRef, SamplerState?)>>[];
 
 /// Per cascade, the four moment blurs' horizontal and vertical passes, each
 /// dispatched from the arguments the fit wrote (zero groups but for the
@@ -386,11 +385,11 @@ final _casterMaps = <Map<String, (S2TextureRef, S2SamplerState?)>>[];
 /// into a temporary, vertical into the cascade's atlas layer (an array
 /// view from that layer). [ORACLE2 ep201 Treasure Room
 /// Intro, eids 1806–1961] [formats/s2/frame.md]
-void _blurs(S2Frame f, List<int> layers, S2TextureRef cascadesTex) {
+void _blurs(BuildFrame f, List<int> layers, TextureRef cascadesTex) {
   final c = f.context;
   final temp = c.target(
     'cascadeMomentTemp',
-    const S2TargetSpec(
+    const TargetSpec(
       _cascadeSide,
       _cascadeSide,
       'R16G16B16A16_UNORM',
@@ -408,8 +407,8 @@ void _blurs(S2Frame f, List<int> layers, S2TextureRef cascadesTex) {
   for (final (cascade, layer) in layers.indexed) {
     // The vertical pass writes the cascade's atlas layer by sIndex; the
     // copy offset is its column of the cascade map. [formats/s2/frame.md]
-    final simple = buildS2BufferSimple(
-      S2SimpleParams(index: layer, copyOffset: [cascade * _cascadeSide, 0]),
+    final simple = buildBufferSimple(
+      SimpleParams(index: layer, copyOffset: [cascade * _cascadeSide, 0]),
       f.index.members[11]!,
     ).bytes;
     for (final (j, prog) in progs.indexed) {
@@ -419,24 +418,24 @@ void _blurs(S2Frame f, List<int> layers, S2TextureRef cascadesTex) {
         'cascadeBlur C$cascade ${j ~/ 2 + 1}${vertical ? 'V' : 'H'}',
         prog,
         const [0, 0, 0],
-        S2Resources(
+        StageResources(
           blocks: _declared(f.index, prog, {
             'BufferCamera': f.camera,
             'BufferSimple': simple,
           }),
           textures: {
-            'Sampler_sPostInput0': S2TargetTexture(
+            'Sampler_sPostInput0': TargetTexture(
               vertical ? temp : 'cascadeMap',
             ),
             'sBufferShadowCascades': cascadesTex,
           },
           storage: {
             'u0': vertical
-                ? S2ImageRef(S2Targets.shadowAtlas, layer: layer)
-                : S2ImageRef(temp),
+                ? ImageRef(TargetNames.shadowAtlas, layer: layer)
+                : ImageRef(temp),
           },
         ),
-        indirect: S2BufferRef(
+        indirect: BufferRef(
           _blurArgs,
           offset: (cascade * 24 + j * 3) * 4,
           size: 12,
@@ -447,8 +446,8 @@ void _blurs(S2Frame f, List<int> layers, S2TextureRef cascadesTex) {
 }
 
 Map<String, Uint8List> _declared(
-  S2ShaderIndex index,
-  S2Program prog,
+  ShaderIndex index,
+  Program prog,
   Map<String, Uint8List> offered,
 ) => {
   for (final b in index.shaders[prog.passes[0].compute!]!.blocks)
@@ -470,5 +469,5 @@ final class _KeptCull {
   final Uint8List object, bounds;
   final int count;
   final String args, start;
-  final S2DispatchPlan plan;
+  final DispatchPlan plan;
 }

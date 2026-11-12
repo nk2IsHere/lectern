@@ -38,7 +38,7 @@ void main() {
     expect(info['alphaMode'], 2);
     expect(info['name'], 'a.d3dtx');
 
-    final file = S2Ktx2.open(dir.path, 'a')!;
+    final file = Ktx2.open(dir.path, 'a')!;
     expect(file.image(1, 1), image(1, 1));
     expect(file.image(0, 0), image(0, 0));
   });

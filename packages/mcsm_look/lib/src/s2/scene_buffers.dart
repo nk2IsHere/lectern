@@ -1,13 +1,13 @@
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
-import 'constant_block.dart';
+import '../render/constant_block.dart';
 
 double _f(double x) => ucrt.r32(x);
 
 /// The exe's sRGB-to-linear step on a colour's first three channels:
 /// `powf(c, 2.2f)` each, always taken on PC, where linear lighting is on
 /// (formats/s2/frame.md "Colours").
-List<double> s2Linear(List<double> c) => [
+List<double> gammaToLinear(List<double> c) => [
   for (var i = 0; i < c.length; i++)
     i < 3 ? ucrt.powf(_f(c[i]), _f(2.2)) : _f(c[i]),
 ];
@@ -15,21 +15,21 @@ List<double> s2Linear(List<double> c) => [
 /// What BufferScene (parameter 1) is built from for one frame: the scene
 /// agent's keys, the active camera's (its FX Color keys override the
 /// scene's colour plane), the render settings and the frame's state.
-class S2SceneFrame {
-  const S2SceneFrame({
+class SceneBufferFrame {
+  const SceneBufferFrame({
     required this.scene,
     required this.camera,
     required this.sceneTime,
-    this.prefs = const S2RenderPrefs(),
+    this.prefs = const RenderPrefs(),
     this.shadowAtlasResolution = 1024,
     this.hdrTargets = true,
   });
 
-  final S2KeyValue scene, camera;
+  final KeyValue scene, camera;
 
   /// The scene's own clock (seconds), sMaterialSceneTime.
   final double sceneTime;
-  final S2RenderPrefs prefs;
+  final RenderPrefs prefs;
 
   /// The moment shadow atlas's side in texels (the renderer's, 1024 on PC).
   final int shadowAtlasResolution;
@@ -52,46 +52,46 @@ class _SceneParams {
   double levelWhite = 1, levelBlack = 0, levelIntensity = 1, time = 0;
 }
 
-_SceneParams _gather(S2SceneFrame f) {
+_SceneParams _gather(SceneBufferFrame f) {
   final s = f.scene, c = f.camera;
   final p = _SceneParams();
-  if (s2Bool(s, 'Fog Enabled', false)) {
-    final col = s2Vector(s, 'Fog Color', const [1, 1, 1, 1]);
-    p.fog = s2Linear([
+  if (keyBool(s, 'Fog Enabled', false)) {
+    final col = keyVector(s, 'Fog Color', const [1, 1, 1, 1]);
+    p.fog = gammaToLinear([
       col[0],
       col[1],
       col[2],
-      _f(_f(s2Float(s, 'Fog Alpha', 1)) * _f(col[3])),
+      _f(_f(keyFloat(s, 'Fog Alpha', 1)) * _f(col[3])),
     ]);
-    p.fogNear = _f(s2Float(s, 'Fog Near Plane', 0));
-    p.fogFar = _f(s2Float(s, 'Fog Far Plane', 0));
+    p.fogNear = _f(keyFloat(s, 'Fog Near Plane', 0));
+    p.fogFar = _f(keyFloat(s, 'Fog Far Plane', 0));
   }
   // The camera's FX Color keys reach the scene as an override that wins
   // over the scene's own (formats/s2/frame.md "BufferScene").
-  final camColor = s2Bool(c, 'FX Color Enabled', false);
-  if (camColor || s2Bool(s, 'FX Color Enabled', false)) {
+  final camColor = keyBool(c, 'FX Color Enabled', false);
+  if (camColor || keyBool(s, 'FX Color Enabled', false)) {
     final from = camColor ? c : s;
-    final tint = s2Vector(from, 'FX Color Tint', const [1, 1, 1, 1]);
-    p.plane = s2Linear([
+    final tint = keyVector(from, 'FX Color Tint', const [1, 1, 1, 1]);
+    p.plane = gammaToLinear([
       tint[0],
       tint[1],
       tint[2],
-      s2Float(from, 'FX Color Opacity', 0),
+      keyFloat(from, 'FX Color Opacity', 0),
     ]);
   }
-  p.shadow = s2Linear(s2Vector(s, 'Shadow Color', const [0, 0, 0], n: 3));
-  p.momentBias = _f(s2Float(s, 'LightEnv Shadow Moment Bias', 0));
-  p.depthBias = _f(s2Float(s, 'LightEnv Shadow Depth Bias', 0));
-  p.bleed = _f(s2Float(s, 'LightEnv Shadow Light Bleed Reduction', 0));
-  p.cinMomentBias = _f(s2Float(s, 'LightCin Shadow Moment Bias', 0));
-  p.cinDepthBias = _f(s2Float(s, 'LightCin Shadow Depth Bias', 0));
-  p.cinBleed = _f(s2Float(s, 'LightCin Shadow Light Bleed Reduction', 0));
+  p.shadow = gammaToLinear(keyVector(s, 'Shadow Color', const [0, 0, 0], n: 3));
+  p.momentBias = _f(keyFloat(s, 'LightEnv Shadow Moment Bias', 0));
+  p.depthBias = _f(keyFloat(s, 'LightEnv Shadow Depth Bias', 0));
+  p.bleed = _f(keyFloat(s, 'LightEnv Shadow Light Bleed Reduction', 0));
+  p.cinMomentBias = _f(keyFloat(s, 'LightCin Shadow Moment Bias', 0));
+  p.cinDepthBias = _f(keyFloat(s, 'LightCin Shadow Depth Bias', 0));
+  p.cinBleed = _f(keyFloat(s, 'LightCin Shadow Light Bleed Reduction', 0));
   p.atlas = f.shadowAtlasResolution;
-  p.hdr = f.hdrTargets && s2Bool(s, 'After Effects Enabled', true);
-  p.nprFalloff = _f(s2Float(s, 'NPR Lines Falloff', 0));
-  p.nprBias = _f(s2Float(s, 'NPR Lines Bias', 0));
-  p.nprAlphaFalloff = _f(s2Float(s, 'NPR Lines Alpha Falloff', 0));
-  p.nprAlphaBias = _f(s2Float(s, 'NPR Lines Alpha Bias', 0));
+  p.hdr = f.hdrTargets && keyBool(s, 'After Effects Enabled', true);
+  p.nprFalloff = _f(keyFloat(s, 'NPR Lines Falloff', 0));
+  p.nprBias = _f(keyFloat(s, 'NPR Lines Bias', 0));
+  p.nprAlphaFalloff = _f(keyFloat(s, 'NPR Lines Alpha Falloff', 0));
+  p.nprAlphaBias = _f(keyFloat(s, 'NPR Lines Alpha Bias', 0));
   p.levelWhite = _f(f.prefs.levelWhite);
   p.levelBlack = _f(f.prefs.levelBlack);
   p.levelIntensity = _f(f.prefs.levelIntensity);
@@ -123,13 +123,13 @@ const _lineOffsets = [
 
 /// BufferScene for one frame, as the exe's view fill writes it
 /// (formats/s2/frame.md "BufferScene"); [members] is the buffer's member
-/// table (S2ShaderIndex.members[1]).
-S2ConstantBlock buildS2BufferScene(
-  S2SceneFrame frame,
-  Map<String, S2Member> members,
+/// table (ShaderIndex.members[1]).
+ConstantBlock buildBufferScene(
+  SceneBufferFrame frame,
+  Map<String, BufferMember> members,
 ) {
   final p = _gather(frame);
-  final b = S2ConstantBlock(members);
+  final b = ConstantBlock(members);
   final scalar = _f(1 / _f(p.levelWhite - p.levelBlack));
   b.put('sGlobalLevelScalar', scalar);
   b.put('sGlobalLevelAdder', -_f(p.levelBlack * scalar));

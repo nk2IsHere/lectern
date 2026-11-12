@@ -18,7 +18,7 @@ Future<void> runS2Replay(
   required void Function(String) log,
 }) async {
   final index =
-      S2ShaderIndex.load(slice) ?? (throw StateError('$slice has no shaders/'));
+      ShaderIndex.load(slice) ?? (throw StateError('$slice has no shaders/'));
   final blobs = <String, Uint8List>{}, byContent = <String, Uint8List>{};
   final plan = planFromJson(
     jsonDecode(File('$dir/plan.json').readAsStringSync())
@@ -31,7 +31,7 @@ Future<void> runS2Replay(
     }(),
   );
   // The plan's blocks are its own, read from its files: never changed.
-  final runner = S2FrameRunner(S2Assets(slice, index))
+  final runner = FrameRunner(Assets(slice, index))
     ..warn = log
     ..keepBlocks = true
     // Its targets are read back after the runs.
@@ -43,7 +43,7 @@ Future<void> runS2Replay(
     'off' => null,
     final c => c,
   };
-  if (cooked != null) runner.pulled = S2Pulled(cooked);
+  if (cooked != null) runner.pulled = Pulled(cooked);
   final sw = Stopwatch()..start();
   final ok = await runner.run(plan);
   log(

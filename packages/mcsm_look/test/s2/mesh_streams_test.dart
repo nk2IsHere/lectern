@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:test/test.dart';
 
-/// A glb as withMeshStreamsS2 writes one: index buffer 0 at 0 (6 indices),
+/// A glb as withMeshStreams writes one: index buffer 0 at 0 (6 indices),
 /// index buffer 1 at 12 (3), a vertex buffer at 20 (stride 16, 2 vertices);
 /// [box]: its stored bounding box; [flags]: T3MeshData's flags.
 Uint8List glb({List<num>? box, int? flags}) {
@@ -104,7 +104,7 @@ Uint8List glb({List<num>? box, int? flags}) {
 }
 
 void main() {
-  final s = S2MeshStreams.parse(glb());
+  final s = MeshStreams.parse(glb());
 
   test('the streams mesh reads back as the stored header', () {
     expect(s.name, 'a.d3dmesh');
@@ -142,6 +142,6 @@ void main() {
 
   test("flags are T3MeshData's, bit 0 a deformable mesh", () {
     expect(s.flags, 0);
-    expect(S2MeshStreams.parse(glb(flags: 0x21)).flags & 1, 1);
+    expect(MeshStreams.parse(glb(flags: 0x21)).flags & 1, 1);
   });
 }

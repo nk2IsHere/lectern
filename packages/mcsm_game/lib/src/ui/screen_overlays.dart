@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:mcsm_look/mcsm_look.dart' show S2ScreenQuad;
+import 'package:mcsm_look/mcsm_look.dart' show ScreenQuad;
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 import 'package:mcsm_snap/mcsm_snap.dart';
 
@@ -172,7 +172,7 @@ class ScreenOverlays {
   _Instance? _progress;
 
   /// The quads the last render update drew.
-  List<S2ScreenQuad> quads = const [];
+  List<ScreenQuad> quads = const [];
 
   _Instance? _find(String file, {bool create = false}) {
     final key = file.toLowerCase();
@@ -256,11 +256,11 @@ class ScreenOverlays {
           done = true;
         }
     }
-    final out = <S2ScreenQuad>[];
+    final out = <ScreenQuad>[];
     // The fade's black, under the overlays.
     if ((fromBlack && _value < 1) || black) {
       out.add(
-        S2ScreenQuad(
+        ScreenQuad(
           rect: const [0, 0, 1, 1],
           color: [0, 0, 0, fromBlack ? _f(1 - _value) : 1],
         ),
@@ -344,7 +344,7 @@ class ScreenOverlays {
     double dt,
     double a1,
     double a2,
-    List<S2ScreenQuad> out,
+    List<ScreenQuad> out,
   ) {
     final r = _f(i.remaining - dt);
     i.remaining = r >= 0 ? r : 0;
@@ -354,7 +354,7 @@ class ScreenOverlays {
       // Opaque, its colour scaled by the alpha (formats/s2/overlays.md
       // "Drawing").
       out.add(
-        S2ScreenQuad(
+        ScreenQuad(
           rect: const [0, 0, 1, 1],
           texture: bg,
           color: [a2, a2, a2, 1],
@@ -372,7 +372,7 @@ class ScreenOverlays {
       // grid is square; formats/s2/overlays.md "Drawing").
       final u0 = _f((cell % s.columns) * du), v0 = _f((cell ~/ s.rows) * dv);
       out.add(
-        S2ScreenQuad(
+        ScreenQuad(
           rect: [
             s.position[0],
             s.position[1],

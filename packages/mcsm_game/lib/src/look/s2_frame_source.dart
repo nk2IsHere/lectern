@@ -12,7 +12,7 @@ import '../util/math3d.dart';
 /// S2's frame source over a [Runtime]: the headless session's (checks) and
 /// the player's replica (the realtime player) read alike, so what the
 /// player draws is what the checks compare with the oracle.
-class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
+class S2RuntimeFrameSource implements FrameSource, UiViews {
   S2RuntimeFrameSource(
     this.runtime, {
     required this.cameraView,
@@ -28,7 +28,7 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
   final Runtime runtime;
 
   /// An agent's texture swaps (null: none touched it).
-  S2TextureSwaps? Function(String agent)? texturesOf;
+  TextureSwaps? Function(String agent)? texturesOf;
 
   /// The UI scenes drawn over the frame this frame, in drawing order: each
   /// one's file and camera (the draw answers' cameras in the player).
@@ -41,19 +41,19 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
   double? Function(String agent)? lineOf;
 
   /// The cursor the frame draws (null: none, or hidden).
-  S2Cursor? Function()? cursorOf;
+  GameCursor? Function()? cursorOf;
 
   @override
-  S2Cursor? get cursor => cursorOf?.call();
+  GameCursor? get cursor => cursorOf?.call();
 
   /// The screen overlays' quads this frame (ScreenOverlays.quads).
-  List<S2ScreenQuad> Function()? screenQuadsOf;
+  List<ScreenQuad> Function()? screenQuadsOf;
 
   @override
-  List<S2ScreenQuad> get screenQuads => screenQuadsOf?.call() ?? const [];
+  List<ScreenQuad> get screenQuads => screenQuadsOf?.call() ?? const [];
 
   @override
-  List<S2FrameSource> get uiViews => [
+  List<FrameSource> get uiViews => [
     for (final (file, cam)
         in uiScenes?.call() ?? const <(String, CameraView)>[])
       (_uiSources[file.toLowerCase()] ??= S2RuntimeFrameSource(
@@ -93,23 +93,23 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
   String? _sceneName;
 
   @override
-  S2KeyValue get sceneKeys => _keys(_sceneAgent);
+  KeyValue get sceneKeys => _keys(_sceneAgent);
 
   @override
-  S2KeyValue? propKeys(String file) {
+  KeyValue? propKeys(String file) {
     final m = _slice.prop(file);
     if (m == null) return null;
     return (k) => m[symbolOf(k)];
   }
 
   @override
-  S2Prefs? get prefs => switch (runtime.props.byStoreKey('prefs.prop')) {
+  GamePrefs? get prefs => switch (runtime.props.byStoreKey('prefs.prop')) {
     null => null,
     final p => _prefs?.set == p ? _prefs : _prefs = _RuntimePrefs(p),
   };
   _RuntimePrefs? _prefs;
 
-  S2KeyValue _keys(String agent) {
+  KeyValue _keys(String agent) {
     final view = runtime.properties(agent);
     return (k) => view[k];
   }
@@ -183,11 +183,11 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
   }
 
   @override
-  S2CameraState? get camera {
+  CameraState? get camera {
     final v = cameraView();
     if (v == null) return null;
     final (p, q, _) = _placement(v.agent);
-    return S2CameraState(
+    return CameraState(
       agent: v.agent,
       keys: _keys(v.agent),
       position: p,
@@ -211,11 +211,11 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
   /// The agents as of [_agentsAt] (the runtime's time): a frame's pass
   /// groups walk them several times, and each walk would place every agent
   /// again.
-  List<S2SceneAgent>? _agents;
+  List<SceneAgent>? _agents;
   double? _agentsAt;
 
   @override
-  Iterable<S2SceneAgent> get agents {
+  Iterable<SceneAgent> get agents {
     final t = runtime.time;
     if (_agents case final a? when _agentsAt == t) return a;
     _agentsAt = t;
@@ -272,7 +272,7 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
   /// facing and shared skeleton's agent read then.
   final _keyed = <String, (int, List<String>, bool, bool, String?)>{};
 
-  Iterable<S2SceneAgent> _collect() sync* {
+  Iterable<SceneAgent> _collect() sync* {
     for (final a in _liveEntries) {
       final view = runtime.properties(a.name);
       Object? keys(String k) => view[k];
@@ -339,7 +339,7 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
   /// it names any, else `D3D Mesh` (Lua swaps them with AgentSetProperty,
   /// whose handles carry their file; a chore's keyframed handle is the file
   /// name itself); null when it has neither key.
-  static List<String>? _meshes(S2KeyValue keys) {
+  static List<String>? _meshes(KeyValue keys) {
     String? file(Object? v) => switch (v) {
       {'file': final String f} => _stem(f),
       final String f when f.contains('.') => _stem(f),
@@ -482,7 +482,7 @@ final class _AgentSkin {
 /// A frame source's agent, placed when its frame is first asked for: most
 /// agents (cameras, chores, triggers) draw nothing and are never asked, and
 /// the world does not move while a frame is built.
-class _PlacedLater extends S2SceneAgent {
+class _PlacedLater extends SceneAgent {
   _PlacedLater(
     this._source, {
     this.facing = false,
@@ -495,17 +495,17 @@ class _PlacedLater extends S2SceneAgent {
     super.textLine,
     super.keysVersion,
     super.keysSet,
-    S2TextureSwaps? Function(String name)? texturesOf,
+    TextureSwaps? Function(String name)? texturesOf,
   }) : _texturesOf = texturesOf,
        super(position: const [], rotation: const [], world: _noWorld);
   final S2RuntimeFrameSource _source;
 
   /// The agent's texture swaps, asked for when a draw first reads them:
   /// most agents of a frame draw nothing, and the lookup is by name.
-  final S2TextureSwaps? Function(String name)? _texturesOf;
+  final TextureSwaps? Function(String name)? _texturesOf;
   @override
-  S2TextureSwaps? get textures => (_swaps ??= (_texturesOf?.call(name),)).$1;
-  (S2TextureSwaps?,)? _swaps;
+  TextureSwaps? get textures => (_swaps ??= (_texturesOf?.call(name),)).$1;
+  (TextureSwaps?,)? _swaps;
 
   /// Drawn camera facing (`Camera Facing`).
   final bool facing;
@@ -546,8 +546,8 @@ List<(String, CameraView)> s2UiSceneViews(
 }
 
 /// The session's prefs set (`prefs.prop` in the property store, which both
-/// replicas keep) as S2Prefs.
-final class _RuntimePrefs implements S2Prefs {
+/// replicas keep) as GamePrefs.
+final class _RuntimePrefs implements GamePrefs {
   _RuntimePrefs(this.set);
   final PropSet set;
 

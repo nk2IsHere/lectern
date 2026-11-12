@@ -15,12 +15,12 @@ void main() {
 
   test('a record names its legacy blend key', () {
     expect(
-      S2Material.fromRecord(record('2806db239fa7a80b')).legacyBlend,
+      T3Material.fromRecord(record('2806db239fa7a80b')).legacyBlend,
       '2806db239fa7a80b',
     );
   });
 
   test('a material without one has none', () {
-    expect(S2Material.fromRecord(record()).legacyBlend, isNull);
+    expect(T3Material.fromRecord(record()).legacyBlend, isNull);
   });
 }

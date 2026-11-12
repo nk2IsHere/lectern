@@ -52,14 +52,14 @@ Future<void> main(List<String> args) async {
     return;
   }
   final slice = pos[0], replay = pos[1];
-  final index = S2ShaderIndex.load(slice)!;
+  final index = ShaderIndex.load(slice)!;
   final prefsFile = _opt(args, 'prefs');
   final prefs = prefsFile == null
-      ? const S2RenderPrefs()
-      : S2RenderPrefs.fromPrefs(
+      ? const RenderPrefs()
+      : RenderPrefs.fromPrefs(
           (jsonDecode(File(prefsFile).readAsStringSync()) as Map).cast(),
         );
-  final builder = S2FrameBuilder(index, prefs: prefs);
+  final builder = FrameBuilder(index, prefs: prefs);
   late final GameSession g;
   g = GameSession(
     slice,
@@ -108,7 +108,7 @@ Future<void> main(List<String> args) async {
         (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
     ], view),
     cursorOf: () => switch (g.controls.cursorLook) {
-      final look? when !g.controls.cursorHidden => S2Cursor(
+      final look? when !g.controls.cursorHidden => GameCursor(
         x: g.controls.cursor.x,
         y: g.controls.cursor.y,
         texture: look.texture,
@@ -129,11 +129,11 @@ Future<void> main(List<String> args) async {
     },
   );
   final codec = args.contains('--codec');
-  final writer = S2PlanWriter(), reader = S2PlanReader();
+  final writer = PlanWriter(), reader = PlanReader();
   final codecSw = Stopwatch();
   var codecInts = 0, codecBytes = 0;
   // The plan as the player's UI isolate gets it (with --codec).
-  S2FramePlan? built() {
+  FramePlan? built() {
     final p = builder.build(source..scene = shownName());
     if (!codec) return p;
     codecSw.start();
@@ -149,7 +149,7 @@ Future<void> main(List<String> args) async {
 
   final chore = _opt(args, 'chore') ?? 'cs_Enter_1';
   final want = double.parse(_opt(args, 'time') ?? '3.5333');
-  S2FramePlan? plan;
+  FramePlan? plan;
   final totals = <String, double>{};
   // The capture harness's per-frame Lua (the s2r research tools' frame.sh:
   // Ellie's banner hidden and moved away), run before each tick.

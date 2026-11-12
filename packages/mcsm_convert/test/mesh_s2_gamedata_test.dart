@@ -70,7 +70,7 @@ void main() {
   test('a skinned mesh\'s streams carry each bone entry\'s bind-pose '
       'bounds (the rig self-shadow volume)', () {
     final glb = readGlb(
-      withMeshStreamsS2(
+      withMeshStreams(
         null,
         MeshS2.fromMeta(load('skM5_reuben201_dragonCostume.d3dmesh')),
       ),

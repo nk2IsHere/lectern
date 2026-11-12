@@ -1,5 +1,5 @@
-import '../frame_plan.dart';
-import '../msvc_sort.dart';
+import '../../render/frame_plan.dart';
+import '../../render/msvc_sort.dart';
 import 'frame_builder.dart';
 import 'mesh_order.dart';
 import 'ui_text.dart';
@@ -17,21 +17,21 @@ const _textSub = 0x3fe;
 /// credits, cs_radarTalk_1 4.533 s: pass 68, eid 2863 FX_PostColor, eids
 /// 2876–2886 the texts] Several texts sort as a render list by the blended
 /// key, as the UI views' do. [INF the order between texts]
-void s2AddWorldTexts(S2Frame f, S2RenderPassPlan into) {
-  final items = <(int, S2DrawPlan)>[];
+void addWorldTexts(BuildFrame f, RenderPassPlan into) {
+  final items = <(int, DrawPlan)>[];
   for (final a in f.source.agents.toList().reversed) {
     // Only Text2 agents carry a text (the frame source's rule).
     if (a.text == null || !a.visible) continue;
-    final t = s2UiTextDraws(f, a, inScene: true);
+    final t = uiTextDraws(f, a, inScene: true);
     if (t == null) continue;
     if (t.box case final b?) {
-      items.add((s2BlendedKey(t.layer, t.depth, _textSub), b));
+      items.add((blendedKey(t.layer, t.depth, _textSub), b));
     }
     for (final s in t.shadows) {
-      items.add((s2BlendedKey(t.layer, t.depth, _textSub), s));
+      items.add((blendedKey(t.layer, t.depth, _textSub), s));
     }
     for (final g in t.glyphs) {
-      items.add((s2BlendedKey(t.layer, t.depth, _textSub + 1), g));
+      items.add((blendedKey(t.layer, t.depth, _textSub + 1), g));
     }
   }
   if (items.isEmpty) return;

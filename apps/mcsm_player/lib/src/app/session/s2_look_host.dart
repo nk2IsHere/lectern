@@ -23,17 +23,17 @@ class S2LookHost {
   static S2LookHost open(
     GameView view,
     String slice,
-    S2ShaderIndex index, {
+    ShaderIndex index, {
     required void Function(String) log,
-    S2RenderPrefs prefs = const S2RenderPrefs(),
+    RenderPrefs prefs = const RenderPrefs(),
     S2BuildIsolate? remote,
   }) {
     final maker = remote == null
         ? (S2PlanMaker(view, index, prefs: prefs)..builder.assets.warmRigs())
         : null;
     final runner =
-        S2FrameRunner(
-            S2Assets(slice, index, streams: maker?.builder.assets.streams),
+        FrameRunner(
+            Assets(slice, index, streams: maker?.builder.assets.streams),
           )
           ..warn = log
           // The build isolate's plans come through the codec: their blocks
@@ -41,15 +41,15 @@ class S2LookHost {
           ..keepBlocks = remote != null;
     // Our renderer's pulled passes (the own-renderer design, R0) over the
     // slice's fresh cooked cache, or MCSM_S2_PULLED's (`off`: none).
-    if (s2PulledDir(slice) case final cooked?) {
-      runner.pulled = S2Pulled(cooked);
+    if (pulledDir(slice) case final cooked?) {
+      runner.pulled = Pulled(cooked);
       log('s2: pulled passes from $cooked');
     }
     return S2LookHost._(view, runner, log, maker, remote);
   }
 
   final GameView view;
-  final S2FrameRunner runner;
+  final FrameRunner runner;
   final void Function(String) _log;
   final S2PlanMaker? _maker;
   final S2BuildIsolate? _remote;
@@ -58,7 +58,7 @@ class S2LookHost {
   /// the F1 panel), over the game's prefs from the next frame built.
   void setPrefs(Map<String, String> prefs) {
     _remote?.setPrefs(prefs);
-    _maker?.builder.prefs = S2RenderPrefs.fromPrefs(prefs);
+    _maker?.builder.prefs = RenderPrefs.fromPrefs(prefs);
   }
 
   /// Frames asked for and not yet done on the GPU (a build isolate's from
@@ -108,7 +108,7 @@ class S2LookHost {
 
   /// The window in pixels: in real time the painted viewport's physical
   /// pixels (times the render scale), so the frame is drawn at the screen's
-  /// resolution as the exe draws at its window's (S2FrameBuilder.fitWindow);
+  /// resolution as the exe draws at its window's (FrameBuilder.fitWindow);
   /// a capture's `--size`.
   (int, int)? _window;
 
@@ -367,7 +367,7 @@ class S2LookHost {
     // This frame takes the preparing instead.
     _prepare(b);
     return runner
-        .run(plan, present: S2Targets.backbuffer)
+        .run(plan, present: TargetNames.backbuffer)
         .then(
           (_) {},
           onError: (Object e, StackTrace st) {
@@ -380,7 +380,7 @@ class S2LookHost {
   /// draws listed and not yet ready, whether the listing is done, and the
   /// scenes warmed so.
   String? _ahead;
-  final _aheadDraws = <S2DrawPlan>[];
+  final _aheadDraws = <DrawPlan>[];
   bool _aheadListed = false, _aheadListing = false, _aheadPreparing = false;
   final _aheadDone = <String>{};
   final _aheadWaiting = <String>[];
@@ -482,7 +482,7 @@ class S2LookHost {
   }
 
   /// Makes ready what every agent of [scene] could draw, shown or hidden
-  /// (S2FrameBuilder.sceneDraws), when the scene comes on screen (still
+  /// (FrameBuilder.sceneDraws), when the scene comes on screen (still
   /// hidden, maybe, behind its opening black-out):
   /// the switch's hold takes the shaders, meshes and textures the exe reads
   /// in its blocking scene open, so the scene's later frames (the first
@@ -496,7 +496,7 @@ class S2LookHost {
     _aheadDone.add(scene.toLowerCase());
     // A background warm-up of the scene: what it listed and did not make
     // ready yet goes first; the listing goes on from where it was.
-    final early = <S2DrawPlan>[];
+    final early = <DrawPlan>[];
     if (_ahead?.toLowerCase() == scene.toLowerCase()) {
       while (_aheadListing || _aheadPreparing) {
         await Future<void>.delayed(const Duration(milliseconds: 1));
@@ -508,7 +508,7 @@ class S2LookHost {
       await _warmInChunks(r, scene, early, sw);
       return;
     }
-    final List<S2DrawPlan> draws;
+    final List<DrawPlan> draws;
     try {
       draws = [...early, ..._maker!.sceneDraws(scene)];
     } catch (e, st) {
@@ -530,13 +530,13 @@ class S2LookHost {
   Future<void> _warmInChunks(
     S2BuildIsolate r,
     String scene,
-    List<S2DrawPlan> early,
+    List<DrawPlan> early,
     Stopwatch sw,
   ) async {
     var count = 0, errors = 0;
     var loadMs = 0.0, pipelineMs = 0.0, textureMs = 0.0;
     Future<void> ready = Future.value();
-    void prepare(List<S2DrawPlan> draws) {
+    void prepare(List<DrawPlan> draws) {
       if (draws.isEmpty) return;
       count += draws.length;
       ready = ready.then((_) async {
@@ -583,7 +583,7 @@ class S2LookHost {
 
   /// [warm]'s making ready of [draws], logged with the time [listed] took.
   Future<void> _prepareAll(
-    List<S2DrawPlan> draws,
+    List<DrawPlan> draws,
     Stopwatch sw,
     String scene, {
     required double listed,

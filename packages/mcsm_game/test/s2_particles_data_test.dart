@@ -28,7 +28,7 @@ void main() {
       : 'no Ep201 slice with the tunnels at $slice';
 
   test('the tunnels\' dust draws as the exe\'s', () {
-    final builder = S2FrameBuilder(S2ShaderIndex.load(slice)!);
+    final builder = FrameBuilder(ShaderIndex.load(slice)!);
     late final GameSession g;
     g = GameSession(
       slice,
@@ -67,20 +67,20 @@ void main() {
       return null;
     }
 
-    S2FramePlan? plan;
+    FramePlan? plan;
     for (var i = 0; i < 20000 && (chore() ?? 0) < 6.9333 - 1e-4; i++) {
       g.tick();
       plan = builder.build(source..scene = shown());
     }
     expect(chore(), greaterThanOrEqualTo(6.9333 - 1e-4));
-    final main = plan!.passes.whereType<S2RenderPassPlan>().firstWhere(
+    final main = plan!.passes.whereType<RenderPassPlan>().firstWhere(
       (p) => p.name == 'main',
     );
     final dust = main.draws.where((d) => d.label.contains('fx_dustFloat'));
     expect(dust, hasLength(1));
     final d = dust.single;
     expect(d.vertex, contains('s0000000001000.d00000000'));
-    final g0 = d.geometry as S2InlineGeometry;
+    final g0 = d.geometry as InlineGeometry;
     expect(g0.stride, 60);
     final n = g0.bytes.length ~/ 240;
     expect(n, inInclusiveRange(120, 180), reason: 'the exe drew 153');

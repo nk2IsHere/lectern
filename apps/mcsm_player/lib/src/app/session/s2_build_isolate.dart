@@ -24,7 +24,7 @@ class S2BuildIsolate {
     String slice, {
     required void Function(String) log,
     required void Function(InputOp op) post,
-    S2RenderPrefs prefs = const S2RenderPrefs(),
+    RenderPrefs prefs = const RenderPrefs(),
   }) async {
     final replies = ReceivePort(), errors = ReceivePort();
     final isolate = await Isolate.spawn(
@@ -61,11 +61,11 @@ class S2BuildIsolate {
   final SendPort _send;
   final List<ReceivePort> _ports;
   final void Function(InputOp op) _post;
-  final _reader = S2PlanReader();
+  final _reader = PlanReader();
   int _ids = 0;
   final _builds = <int, Completer<S2Built>>{};
-  final _warms = <int, Completer<List<S2DrawPlan>>>{};
-  final _aheads = <int, Completer<(List<S2DrawPlan>, bool)>>{};
+  final _warms = <int, Completer<List<DrawPlan>>>{};
+  final _aheads = <int, Completer<(List<DrawPlan>, bool)>>{};
   String? _failed;
 
   /// The UI replica's pose releases, held until this replica applied the
@@ -107,7 +107,7 @@ class S2BuildIsolate {
       case (
         'built',
         final int id,
-        final S2PlanMessage? message,
+        final PlanMessage? message,
         final List<String> warnings,
         final Map<String, double> timings,
         final String? error,
@@ -136,7 +136,7 @@ class S2BuildIsolate {
             },
           ),
         );
-      case ('warmed', final int id, final S2PlanMessage? m, final String? e):
+      case ('warmed', final int id, final PlanMessage? m, final String? e):
         final draws = m == null ? null : _reader.read(m).$2;
         final c = _warms.remove(id);
         if (e != null) {
@@ -147,7 +147,7 @@ class S2BuildIsolate {
       case (
         'ahead',
         final int id,
-        final S2PlanMessage? m,
+        final PlanMessage? m,
         final bool done,
         final double ms,
         final String? e,
@@ -201,11 +201,11 @@ class S2BuildIsolate {
     return c.future;
   }
 
-  /// What every agent of [scene] could draw (S2FrameBuilder.sceneDraws).
-  Future<List<S2DrawPlan>> sceneDraws(String scene) {
+  /// What every agent of [scene] could draw (FrameBuilder.sceneDraws).
+  Future<List<DrawPlan>> sceneDraws(String scene) {
     if (_failed case final f?) return Future.error(StateError(f));
     final id = ++_ids;
-    final c = _warms[id] = Completer<List<S2DrawPlan>>();
+    final c = _warms[id] = Completer<List<DrawPlan>>();
     _send.send(('warm', id, scene));
     return c.future;
   }
@@ -213,10 +213,10 @@ class S2BuildIsolate {
   /// The next of [scene]'s draws while it is added and not shown, listed
   /// for about [budgetMs] between the frames' builds
   /// (S2PlanMaker.warmNext), and whether every agent is listed.
-  Future<(List<S2DrawPlan>, bool)> warmNext(String scene, double budgetMs) {
+  Future<(List<DrawPlan>, bool)> warmNext(String scene, double budgetMs) {
     if (_failed case final f?) return Future.error(StateError(f));
     final id = ++_ids;
-    final c = _aheads[id] = Completer<(List<S2DrawPlan>, bool)>();
+    final c = _aheads[id] = Completer<(List<DrawPlan>, bool)>();
     _send.send(('ahead', id, scene, budgetMs));
     return c.future;
   }
@@ -236,7 +236,7 @@ class S2BuildIsolate {
     _held.clear();
   }
 
-  static Future<void> _main((SendPort, String, S2RenderPrefs) args) async {
+  static Future<void> _main((SendPort, String, RenderPrefs) args) async {
     final (reply, slice, prefs) = args;
     final ops = <InputOp>[];
     final view = GameView(SliceIndex(slice))
@@ -244,13 +244,13 @@ class S2BuildIsolate {
         // This replica's releases are the UI's (S2BuildIsolate.release).
         if (op is! ReleaseOp) ops.add(op);
       };
-    final index = S2ShaderIndex.load(slice);
+    final index = ShaderIndex.load(slice);
     if (index == null) throw StateError('no S2 shaders in $slice');
     final maker = S2PlanMaker(view, index, prefs: prefs);
     // The rigs' material props, read off this isolate before the first
     // scene's warm-up needs them.
     maker.builder.assets.warmRigs();
-    final writer = S2PlanWriter();
+    final writer = PlanWriter();
     List<InputOp> takeOps() {
       final out = [...ops];
       ops.clear();
@@ -267,7 +267,7 @@ class S2BuildIsolate {
         case ('draw', final DrawFrame d):
           view.applyDraw(d);
         case ('prefs', final Map<String, String> p):
-          maker.builder.prefs = S2RenderPrefs.fromPrefs(p);
+          maker.builder.prefs = RenderPrefs.fromPrefs(p);
         case (
           'build',
           final int id,

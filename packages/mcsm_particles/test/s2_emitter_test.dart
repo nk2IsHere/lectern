@@ -6,7 +6,7 @@ import 'package:mcsm_particles/mcsm_particles.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart';
 
-S2EmitterKeys _keys(Map<String, Object?> m) => S2EmitterKeys((k) => m[k]);
+EmitterKeys _keys(Map<String, Object?> m) => EmitterKeys((k) => m[k]);
 
 void main() {
   test('the generator: xorshift128 from the exe\'s seeding', () {
@@ -29,7 +29,7 @@ void main() {
   });
 
   test('a pre-rolled automatic emitter starts full, ages within life', () {
-    final e = S2Emitter(
+    final e = Emitter(
       _keys({
         'Emitter - Max Particles': 40,
         'Emitter - PP Lifespan Min': 20.0,
@@ -55,7 +55,7 @@ void main() {
   test('a quad starts from its agent\'s world rotation (Particle Agent 3D '
       'Rotation) [ORACLE2 ep201 Sea Temple Exterior cs_EXIT_1 2.2 s: '
       'fx_shockwave\'s NORMAL1 is its agent\'s rotation]', () {
-    final e = S2Emitter(
+    final e = Emitter(
       _keys({
         'Emitter - Max Particles': 2,
         'Emitter - Pre Roll': true,
@@ -83,7 +83,7 @@ void main() {
   });
 
   test('the simulation integrates velocity first', () {
-    final e = S2Emitter(
+    final e = Emitter(
       _keys({
         'Emitter - Global Acceleration': [0.0, -2.0, 0.0],
       }),
@@ -91,7 +91,7 @@ void main() {
       null,
       clockSeed: 1,
     );
-    final b = S2Bucket('k', localSpace: false);
+    final b = Bucket('k', localSpace: false);
     final q = S2Particle(e)
       ..sizeX = 1
       ..sizeY = 1
@@ -105,13 +105,13 @@ void main() {
   });
 
   test('the fill: four vertices, the exe\'s tangent, frame and colour', () {
-    final e = S2Emitter(
+    final e = Emitter(
       _keys({'Emitter - Global Alpha': 0.5}),
       null,
       null,
       clockSeed: 1,
     );
-    final b = S2Bucket('k', localSpace: false);
+    final b = Bucket('k', localSpace: false);
     final q = S2Particle(e)
       ..position.setValues(0, 0, 5)
       ..sizeX = 0.2
@@ -126,14 +126,14 @@ void main() {
       ..b = 0
       ..a = 0.5;
     b.particles.add(q);
-    const layout = S2ParticleLayout();
+    const layout = ParticleLayout();
     expect(layout.stride, 60);
-    expect(const S2ParticleLayout(lighting: true).stride, 64);
-    expect(const S2ParticleLayout(facing: true, rotation3d: true).stride, 92);
-    final (bytes, n) = s2FillBucket(
+    expect(const ParticleLayout(lighting: true).stride, 64);
+    expect(const ParticleLayout(facing: true, rotation3d: true).stride, 92);
+    final (bytes, n) = fillBucket(
       b,
       layout,
-      S2FillView(Vector3.zero(), Vector3(0, 0, 1)),
+      FillView(Vector3.zero(), Vector3(0, 0, 1)),
       run: (_) => (2, 3),
     );
     expect(n, 1);
@@ -151,7 +151,7 @@ void main() {
     expect(bytes.sublist(48, 52), [127, 63, 0, 63]);
     expect(at(3, 13), -1);
     expect(at(3, 14), 1);
-    expect(s2QuadIndices(2).buffer.asUint16List(), [
+    expect(quadIndices(2).buffer.asUint16List(), [
       0, 1, 2, 2, 3, 0, 4, 5, 6, 6, 7, 4, //
     ]);
   });
@@ -168,8 +168,8 @@ void main() {
       'Emitters - Spawn Volume Offset': [0.0, 0.0, 0.0],
       'Emitters - Effect Scale': -1.0,
     };
-    final k = S2EmitterKeys(
-      s2GroupKeys(
+    final k = EmitterKeys(
+      groupKeysOf(
         (key) => key == 'Emitter - Effect Scale' ? 2.0 : null,
         (key) => group[key],
         (key) => defaults[key],
@@ -177,7 +177,7 @@ void main() {
     );
     expect(k.volumeOffset, Vector3(0, 0, 0.15));
     // −90° about X takes the cone's +Z up (the torches' flames rise).
-    expect(s2Rotate(k.localRotation, Vector3(0, 0, 1)).y, closeTo(1, 1e-6));
+    expect(quatRotate(k.localRotation, Vector3(0, 0, 1)).y, closeTo(1, 1e-6));
     expect(k.effectScale, 2.0);
   });
 
@@ -201,14 +201,14 @@ void main() {
       'Emitter - PP Lifespan Min': 0.2,
       'Emitter - PP Lifespan Max': 0.2,
     };
-    final keys = s2GroupKeys(
+    final keys = groupKeysOf(
       (k) => entry[k],
-      s2NestedGroupKeys((k) => nested[k], (k) => owner[k], (k) => defaults[k]),
+      nestedGroupKeys((k) => nested[k], (k) => owner[k], (k) => defaults[k]),
       (k) => defaults[k],
     );
-    final e = S2Emitter(S2EmitterKeys(keys), null, null, clockSeed: 3);
+    final e = Emitter(EmitterKeys(keys), null, null, clockSeed: 3);
     expect(e.keys.trigger, 3);
-    final b = S2Bucket('k', localSpace: false);
+    final b = Bucket('k', localSpace: false);
     void frame() {
       e.update(1 / 30, Matrix4.identity());
       b.add(e);

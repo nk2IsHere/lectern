@@ -2,8 +2,8 @@ import 'dart:typed_data';
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
+import '../../render/frame_source.dart';
 import 'frame_builder.dart';
-import 'frame_source.dart';
 
 double _f(double x) => ucrt.r32(x);
 
@@ -23,7 +23,7 @@ class _RigShape {
   final List<double>? rest;
 }
 
-_RigShape _shape(S2Frame f, S2SceneAgent a) {
+_RigShape _shape(BuildFrame f, SceneAgent a) {
   final assets = f.builder.assets;
   final palette = <String>[];
   final index = <String, int>{};
@@ -65,8 +65,8 @@ _RigShape _shape(S2Frame f, S2SceneAgent a) {
 /// posed now, as the box ± its radius; meshes without entries add their
 /// stored box. (formats/s2/lighting.md "Cinematic rig shadows")
 /// [ORACLE2 ep201 recap, tags shpig, mbgroup, recap16, mbjesse]
-bool s2RigVolume(S2Frame f, S2SceneAgent a, Float64List out) {
-  final s = s2AgentMemo(f, a, 'rig volume', () => _shape(f, a));
+bool rigVolume(BuildFrame f, SceneAgent a, Float64List out) {
+  final s = agentMemo(f, a, 'rig volume', () => _shape(f, a));
   var any = false;
   if (s.rest case final r?) {
     for (var i = 0; i < 6; i++) {
@@ -77,7 +77,7 @@ bool s2RigVolume(S2Frame f, S2SceneAgent a, Float64List out) {
   if (s.bones.isEmpty) return any;
   final skin = a.bones!(s.palette);
   if (skin == null) return any;
-  return s2PoseBoneSpheres(s.bones, s.spheres, skin, out, any: any);
+  return poseBoneSpheres(s.bones, s.spheres, skin, out, any: any);
 }
 
 /// Unions into [out] (min x, y, z, max x, y, z; taken as empty unless
@@ -85,7 +85,7 @@ bool s2RigVolume(S2Frame f, S2SceneAgent a, Float64List out) {
 /// through its bone's skinning rows in [skin] (12 floats a bone, [bones]
 /// the index of each sphere's) as the box ± its radius; whether [out]
 /// holds a box after. [ORACLE2 ep201 recap, tag shpig]
-bool s2PoseBoneSpheres(
+bool poseBoneSpheres(
   Int32List bones,
   Float64List spheres,
   Float32List skin,

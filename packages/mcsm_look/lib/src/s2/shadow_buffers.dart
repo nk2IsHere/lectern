@@ -1,7 +1,7 @@
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
-import 'constant_block.dart';
-import 'matrix_s2.dart';
+import '../render/constant_block.dart';
+import 'exe_matrix.dart';
 
 double _f(double x) => ucrt.r32(x);
 
@@ -11,8 +11,8 @@ const _identity = <double>[1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 /// constructor's defaults (formats/s2/lighting.md "BufferShadow"): the
 /// frame's camera (its view matrix and far plane), four shadow matrices,
 /// the light's view, and the light's and the map's parameters.
-class S2ShadowView {
-  S2ShadowView({
+class ShadowView {
+  ShadowView({
     required this.cameraView,
     required this.cameraFar,
     this.matrices = const [_identity, _identity, _identity, _identity],
@@ -49,12 +49,12 @@ class S2ShadowView {
 
   /// A local light's moment blur (CS_EnvLightMakeEVSM_Blur*): the defaults
   /// with the frame's camera, the light's filter radius and the map's side.
-  factory S2ShadowView.momentBlur({
+  factory ShadowView.momentBlur({
     required List<double> cameraView,
     required double cameraFar,
     required double filterRadius,
     required int resolution,
-  }) => S2ShadowView(
+  }) => ShadowView(
     cameraView: cameraView,
     cameraFar: cameraFar,
     filterRadius: filterRadius,
@@ -65,7 +65,7 @@ class S2ShadowView {
   /// camera's view, the scene's bounds, the shadow softness, the split
   /// lambda, the cascade count, the camera's depth range and the atlas
   /// cell's side.
-  factory S2ShadowView.cascades({
+  factory ShadowView.cascades({
     required List<double> cameraView,
     required double cameraFar,
     required List<double> lightView,
@@ -77,7 +77,7 @@ class S2ShadowView {
     required double minDepth,
     required double maxDepth,
     required int resolution,
-  }) => S2ShadowView(
+  }) => ShadowView(
     cameraView: cameraView,
     cameraFar: cameraFar,
     lightView: lightView,
@@ -114,20 +114,18 @@ class S2ShadowView {
 
 /// BufferShadow from one shadow view, as the exe's fill writes it
 /// (formats/s2/lighting.md "BufferShadow"); [members] is
-/// S2ShaderIndex.members[9].
-S2ConstantBlock buildS2BufferShadow(
-  S2ShadowView v,
-  Map<String, S2Member> members,
+/// ShaderIndex.members[9].
+ConstantBlock buildBufferShadow(
+  ShadowView v,
+  Map<String, BufferMember> members,
 ) {
-  final b = S2ConstantBlock(members);
+  final b = ConstantBlock(members);
   final m = v.cameraView;
   var depthScale = _f(1 / _f(v.cameraFar));
   b.set('sShadowViewMatrix', v.lightView);
-  final inv = v.matricesInWorld ? null : s2MatrixInverse(m);
+  final inv = v.matricesInWorld ? null : matrixInverse(m);
   for (var i = 0; i < 4; i++) {
-    final s = inv == null
-        ? v.matrices[i]
-        : s2MatrixMultiply(inv, v.matrices[i]);
+    final s = inv == null ? v.matrices[i] : matrixMultiply(inv, v.matrices[i]);
     for (var r = 0; r < 4; r++) {
       b.set('sShadowMatrix$i', s.sublist(r * 4, r * 4 + 4), element: r);
     }

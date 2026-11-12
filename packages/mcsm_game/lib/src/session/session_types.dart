@@ -96,7 +96,7 @@ class CursorLook {
 /// One agent's slot-0 texture instances as the Shader* calls left them (see
 /// formats/telltale/visual/materials.md, "Shader texture overrides"): an
 /// instance is known by its own (original) texture stem.
-class TextureOverrides implements S2TextureSwaps {
+class TextureOverrides implements TextureSwaps {
   final _by = <String, String>{};
   String? _all;
   final _hidden = <String>{};

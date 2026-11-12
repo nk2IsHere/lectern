@@ -14,7 +14,7 @@ class GraphicsOption {
 }
 
 /// S2's options. Ambient occlusion's Low (preset 4: quarter size, 2 × 2
-/// layers) is left out until its path is built (S2HbaoSettings).
+/// layers) is left out until its path is built (HbaoSettings).
 const graphicsOptions = [
   GraphicsOption('Render - HBAO Platform Preset', 'Ambient occlusion', [
     (null, 'Default'),

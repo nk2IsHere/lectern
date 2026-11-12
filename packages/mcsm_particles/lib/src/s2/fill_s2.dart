@@ -13,8 +13,8 @@ import 'particle_s2.dart';
 /// NORMAL1 (the 3D rotation path), TEXCOORD2 (lighting) and TEXCOORD0
 /// (the corner), four vertices a particle (formats/s2/particles.md "The
 /// vertex fill").
-class S2ParticleLayout {
-  const S2ParticleLayout({
+class ParticleLayout {
+  const ParticleLayout({
     this.facing = false,
     this.rotation3d = false,
     this.lighting = false,
@@ -52,8 +52,8 @@ class S2ParticleLayout {
 
 /// The view a fill is for: the camera's place and its forward axis (the
 /// direction it looks along), in the bucket's space.
-class S2FillView {
-  const S2FillView(this.position, this.forward);
+class FillView {
+  const FillView(this.position, this.forward);
   final Vector3 position, forward;
 }
 
@@ -62,10 +62,10 @@ class S2FillView {
 /// four vertices each, the colour faded and packed as the exe's fill does.
 /// [frame] gives a particle's sprite run (start, count) for an animation
 /// index. Returns the vertex bytes and the particle count.
-(Uint8List, int) s2FillBucket(
-  S2Bucket bucket,
-  S2ParticleLayout layout,
-  S2FillView view, {
+(Uint8List, int) fillBucket(
+  Bucket bucket,
+  ParticleLayout layout,
+  FillView view, {
   required (int, int) Function(S2Particle q) run,
 }) {
   final ps = bucket.particles;
@@ -109,10 +109,10 @@ void _vertex(
   ByteData out,
   int at,
   int stride,
-  S2ParticleLayout layout,
+  ParticleLayout layout,
   S2Particle q,
   double d,
-  S2FillView view,
+  FillView view,
   (int, int) run,
 ) {
   final k = q.emitter.keys;
@@ -183,7 +183,7 @@ void _vertex(
 /// The fill's fade at depth [d]: near and far ramps, Global Alpha and the
 /// camera-angle alpha (only when Global Camera Angle Alpha is set; the
 /// port leaves it at 1, as no Ep201 emitter sets it).
-double _fade(S2EmitterKeys k, double d) {
+double _fade(EmitterKeys k, double d) {
   final near =
       ((d - k.fadeNearEnd) *
               (1 / math.max(k.fadeNearStart - k.fadeNearEnd, 0.001)))
@@ -197,7 +197,7 @@ double _fade(S2EmitterKeys k, double d) {
 
 /// Six u16 indices a quad for [count] particles (q: 4q, 4q+1, 4q+2, 4q+2,
 /// 4q+3, 4q), as the exe's shared quad index buffer.
-Uint8List s2QuadIndices(int count) {
+Uint8List quadIndices(int count) {
   final b = ByteData(count * 12);
   for (var q = 0; q < count; q++) {
     for (final (i, v) in const [0, 1, 2, 2, 3, 0].indexed) {

@@ -16,9 +16,9 @@ import 'package:mcsm_runtime/mcsm_runtime.dart';
 /// material's watch of the runtime key on the agent
 /// (formats/s2/materials.md "Runtime properties").
 class S2MaterialRuntime {
-  S2MaterialRuntime(this.runtime) : _assets = S2SliceAssets(runtime.slice.root);
+  S2MaterialRuntime(this.runtime) : _assets = SliceAssets(runtime.slice.root);
   final Runtime runtime;
-  final S2SliceAssets _assets;
+  final SliceAssets _assets;
 
   /// The runtime sets by material name (16 hex digits): one per material
   /// instance name, shared by the agents that draw it, as the exe's named
@@ -26,7 +26,7 @@ class S2MaterialRuntime {
   final _sets = <String, PropSet?>{};
 
   /// Reads the slice's rigs' material props ahead, off this isolate
-  /// (S2SliceAssets.warmRigs): the first scene's character materials need
+  /// (SliceAssets.warmRigs): the first scene's character materials need
   /// them.
   void warmRigs() => _assets.warmRigs();
 
@@ -225,7 +225,7 @@ class S2MaterialRuntime {
 
   /// Material [m]'s runtime set: each runtime key at the value its
   /// parameter has in the material's chain; null without runtime keys.
-  PropSet? _build(S2Material m, S2KeyValue chain) {
+  PropSet? _build(T3Material m, KeyValue chain) {
     if (m.runtime.isEmpty) return null;
     final set = runtime.props.named('material-runtime:${m.name}');
     for (final MapEntry(key: name, value: runtimeName) in m.runtime.entries) {

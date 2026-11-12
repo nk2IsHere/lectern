@@ -46,8 +46,8 @@ const s2GroupOverrides = [
 /// setters' clamps and conversions; formats/s2/particles.md "Keys"), read
 /// through [value] (the agent's or the VFX entry's keys) with the 181-key
 /// module's defaults.
-class S2EmitterKeys {
-  S2EmitterKeys(this._value) {
+class EmitterKeys {
+  EmitterKeys(this._value) {
     _load();
   }
 
@@ -362,14 +362,14 @@ class S2EmitterKeys {
 
 /// [v] turned by [q] as the exe turns a vector (the rotation matrix of
 /// [q]; vector_math's `Quaternion.rotated` turns by the inverse).
-Vector3 s2Rotate(Quaternion q, Vector3 v) =>
+Vector3 quatRotate(Quaternion q, Vector3 v) =>
     Matrix4.compose(Vector3.zero(), q, Vector3.all(1)).rotated3(v);
 
 /// [entry]'s keys under its VFX [group]: each [s2GroupOverrides] key the
 /// group sets away from its module default replaces the entry's
 /// `Emitter - …` key, and `Emitters - Enabled` gates the entry's own
 /// Enabled (the group's callbacks fire after the emitters' own).
-Object? Function(String key) s2GroupKeys(
+Object? Function(String key) groupKeysOf(
   Object? Function(String key) entry,
   Object? Function(String key) group,
   Object? Function(String key) groupDefaults,
@@ -396,7 +396,7 @@ final _groupKeyNames = [
 /// Enabled`) the owner sets away from its module default replaces the
 /// nested group's, as the owner's setters push them on to the groups it
 /// owns (Trigger Enable traced; the others [INF]).
-Object? Function(String key) s2NestedGroupKeys(
+Object? Function(String key) nestedGroupKeys(
   Object? Function(String key) nested,
   Object? Function(String key) owner,
   Object? Function(String key) groupDefaults,
@@ -415,7 +415,7 @@ bool _same(Object? a, Object? b) {
   if (a case {'mVal': final num x}) {
     if (b case {'mVal': final num y}) return x == y;
   }
-  final fa = S2EmitterKeys._floats(a), fb = S2EmitterKeys._floats(b);
+  final fa = EmitterKeys._floats(a), fb = EmitterKeys._floats(b);
   if (fa != null && fb != null) {
     if (fa.length != fb.length) return false;
     for (var i = 0; i < fa.length; i++) {

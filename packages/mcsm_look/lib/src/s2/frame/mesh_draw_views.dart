@@ -2,7 +2,7 @@ part of 'mesh_draws.dart';
 
 /// [s] through the agent's world matrix (Matrix4 storage, the exe's
 /// row-vector layout), its radius by the largest axis scale.
-S2Sphere s2WorldSphere(S2Sphere s, Float32List w) {
+BoundingSphere worldSphere(BoundingSphere s, Float32List w) {
   double axis(int r) => math.sqrt(
     w[r * 4] * w[r * 4] +
         w[r * 4 + 1] * w[r * 4 + 1] +
@@ -17,30 +17,30 @@ S2Sphere s2WorldSphere(S2Sphere s, Float32List w) {
   );
 }
 
-/// Whether [d] reaches inside a view's six [planes] (s2FrustumPlanes): its
+/// Whether [d] reaches inside a view's six [planes] (frustumPlanes): its
 /// mesh's box, through the agent's world matrix, has a corner inside each
 /// plane, and its batch's sphere reaches inside them all. The box test
 /// drops whole agents the batch spheres keep (the treasure room's lamps,
 /// skull, far wall, flowers and the clouds overhead).
 /// [ORACLE2 ep201 Treasure Room Intro] [INF]
-bool s2MeshDrawInView(S2MeshDraw d, List<double> planes) =>
-    s2BoxInView(d.meshBox, d.agent.world, planes) &&
-    s2SphereInFrustum(planes, [d.sphere.x, d.sphere.y, d.sphere.z], d.sphere.r);
+bool meshDrawInView(MeshDraw d, List<double> planes) =>
+    boxInView(d.meshBox, d.agent.world, planes) &&
+    sphereInFrustum(planes, [d.sphere.x, d.sphere.y, d.sphere.z], d.sphere.r);
 
-/// [s2MeshDrawInView] for a camera's view, as the exe tests an agent's
+/// [meshDrawInView] for a camera's view, as the exe tests an agent's
 /// render object: its box is the union of all its meshes' boxes
-/// ([S2MeshDraw.viewBox]) through its world after its `root` joint's
+/// ([MeshDraw.viewBox]) through its world after its `root` joint's
 /// skinning matrix, a deformable mesh's batches skip the sphere step, and
 /// with `Render Cull` off nothing is culled. Each mesh's own rest box and
 /// spheres dropped posed meshes the exe draws: a crowd extra's arm at the
 /// recap's edge, Jesse's raised hand, the title shot's scaled logo.
 /// [ORACLE2 ep201 recap, cs_Enter_16 48.9 s] [formats/s2/frame.md "Which
 /// batches draw"]
-bool s2MeshDrawInCameraView(S2MeshDraw d, List<double> planes) =>
+bool meshDrawInCameraView(MeshDraw d, List<double> planes) =>
     !d._agent.cull ||
-    s2BoxInView(d.viewBox, d.viewWorld, planes) &&
+    boxInView(d.viewBox, d.viewWorld, planes) &&
         (d.mesh.flags & 1 != 0 ||
-            s2SphereInFrustum(planes, [
+            sphereInFrustum(planes, [
               d.viewSphere.x,
               d.viewSphere.y,
               d.viewSphere.z,
@@ -51,7 +51,7 @@ const _rootJoint = '632fd7a5765ba466';
 
 /// [a]'s world matrix after its root joint's skinning matrix (one 3 × 4
 /// palette entry), or its world when it has no skeleton.
-Float32List s2ViewWorld(S2SceneAgent a) {
+Float32List viewWorldOf(SceneAgent a) {
   final bones = a.bones;
   if (bones == null) return a.world;
   final r = bones(const [_rootJoint]);
@@ -75,7 +75,7 @@ Float32List s2ViewWorld(S2SceneAgent a) {
 /// Whether a box (min, max in its own space) under world matrix [w]
 /// (Matrix4 storage) has, for every one of the six [planes], a corner on
 /// the plane's inner side.
-bool s2BoxInView(List<double> box, Float32List w, List<double> planes) {
+bool boxInView(List<double> box, Float32List w, List<double> planes) {
   final c = _corners;
   for (var k = 0; k < 8; k++) {
     final x = box[k & 1 != 0 ? 3 : 0];
@@ -100,5 +100,5 @@ bool s2BoxInView(List<double> box, Float32List w, List<double> planes) {
   return true;
 }
 
-/// [s2BoxInView]'s corners, reused: it runs for every draw in every view.
+/// [boxInView]'s corners, reused: it runs for every draw in every view.
 final _corners = Float64List(24);

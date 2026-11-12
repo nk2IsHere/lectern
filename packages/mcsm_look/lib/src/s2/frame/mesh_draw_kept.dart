@@ -5,28 +5,28 @@ const _cameraRole = 1, _sceneRole = 2, _lightRole = 4, _cinRole = 8;
 const _objectRole = 16;
 
 /// The light blocks of group [group], variant [variant] by role
-/// (s2DrawLightBlocks' blocks, named `<block> <group> <variant>`), for the
+/// (drawLightBlocks' blocks, named `<block> <group> <variant>`), for the
 /// kept draws.
-Map<String, Uint8List> s2DrawLightRoles(S2Frame f, int group, int variant) =>
+Map<String, Uint8List> drawLightRoles(BuildFrame f, int group, int variant) =>
     (_cachesOf(f).lightRoles[group] ??= {})[variant] ??= {
-      for (final MapEntry(:key, :value) in s2DrawLightBlocks(
+      for (final MapEntry(:key, :value) in drawLightBlocks(
         f,
         group,
         variant,
       ).entries)
-        key: f.context.role(S2FrameRole('$key $group $variant'), value),
+        key: f.context.role(FrameRole('$key $group $variant'), value),
     };
 
 /// BufferLightCin of [d]'s agent under its rig: one block for the rig's
 /// members that share its shadow rows (the block reads nothing else of the
 /// agent), made once a frame.
-Uint8List _cinBlock(S2Frame f, S2MeshDraw d) {
+Uint8List _cinBlock(BuildFrame f, MeshDraw d) {
   final caches = _cachesOf(f);
   return caches.cin[d.agent.name] ??= () {
     final rig = d.cinRig!;
     final rows = f.cinWorldToShadow[d.agent.name] ?? const <double>[];
     final members = f.index.members[7]!;
-    return caches.cinByRig[(rig, rows)] ??= s2LightCinWithRows(
+    return caches.cinByRig[(rig, rows)] ??= lightCinWithRows(
       members,
       caches.cinBases[rig] ??= _cinBase(f, members, rig),
       rows,
@@ -34,13 +34,17 @@ Uint8List _cinBlock(S2Frame f, S2MeshDraw d) {
   }();
 }
 
-/// [rig]'s BufferLightCin without its shadow rows (s2LightCinBase), kept
+/// [rig]'s BufferLightCin without its shadow rows (lightCinBase), kept
 /// from frame to frame while the rig's and its lights' keys (its stamp)
 /// and its lights' rotations hold: its keys and lights are read per key
 /// name, and most rigs and lights stand still.
-Uint8List _cinBase(S2Frame f, Map<String, S2Member> members, S2CinRig rig) {
+Uint8List _cinBase(
+  BuildFrame f,
+  Map<String, BufferMember> members,
+  CinRig rig,
+) {
   final stamp = rig.stamp;
-  if (stamp == null) return s2LightCinBase(members, rig);
+  if (stamp == null) return lightCinBase(members, rig);
   final kept = f.memory.passMemo['cin bases'] ??=
       HashMap<Object?, _CinBase>.identity();
   kept as Map<Object?, _CinBase>;
@@ -53,7 +57,7 @@ Uint8List _cinBase(S2Frame f, Map<String, S2Member> members, S2CinRig rig) {
       _sameRotations(had.rotations, rotations)) {
     return had.bytes;
   }
-  final bytes = s2LightCinBase(members, rig);
+  final bytes = lightCinBase(members, rig);
   kept[stamp.first] = (
     stamp: stamp,
     rotations: [
@@ -91,35 +95,33 @@ bool _sameRotations(List<List<double>?> a, List<List<double>?> b) {
 }
 
 /// [_cinBlock] by role (`BufferLightCin <agent>`), for the kept draws.
-Uint8List _cinRoleOf(S2Frame f, S2MeshDraw d) =>
+Uint8List _cinRoleOf(BuildFrame f, MeshDraw d) =>
     _cachesOf(f).cinRoles[d.agent.name] ??= f.context.role(
-      _cinRoles[d.agent.name] ??= S2FrameRole('BufferLightCin ${d.agent.name}'),
+      _cinRoles[d.agent.name] ??= FrameRole('BufferLightCin ${d.agent.name}'),
       _cinBlock(f, d),
     );
 
-final _cinRoles = <String, S2FrameRole>{};
+final _cinRoles = <String, FrameRole>{};
 
 /// BufferObject of [d]'s agent by role (`BufferObject <agent>`), for the
 /// kept draws of an agent that moves: its draws stay the same objects while
 /// their block changes each frame.
-Uint8List _objectRoleOf(S2Frame f, S2MeshDraw d) =>
+Uint8List _objectRoleOf(BuildFrame f, MeshDraw d) =>
     _cachesOf(f).objectRoles[d.agent.name] ??= f.context.role(
-      _objectRoles[d.agent.name] ??= S2FrameRole(
-        'BufferObject ${d.agent.name}',
-      ),
-      s2DrawObjectBlock(f, d),
+      _objectRoles[d.agent.name] ??= FrameRole('BufferObject ${d.agent.name}'),
+      drawObjectBlock(f, d),
     );
 
-final _objectRoles = <String, S2FrameRole>{};
+final _objectRoles = <String, FrameRole>{};
 
 /// Whether [d]'s agent's BufferObject was made anew this frame over one it
 /// had (it moved, or its object inputs changed).
-bool _objectMoved(S2Frame f, S2MeshDraw d) {
-  s2DrawObjectBlock(f, d);
+bool _objectMoved(BuildFrame f, MeshDraw d) {
+  drawObjectBlock(f, d);
   return _cachesOf(f).moved.contains(d.agent.name);
 }
 
-/// What s2MeshDrawPlan makes a draw from besides the blocks it keeps by
+/// What meshDrawPlan makes a draw from besides the blocks it keeps by
 /// role and its BufferObject: the program, the agent's key-derived values
 /// (which hold its instance, mesh batch and material blocks, blend mode and
 /// light group), its material textures as the agent's texture swaps leave
@@ -127,8 +129,8 @@ bool _objectMoved(S2Frame f, S2MeshDraw d) {
 /// the lightmap.
 final class _DrawInputs {
   _DrawInputs(
-    S2Frame f,
-    S2MeshDraw d,
+    BuildFrame f,
+    MeshDraw d,
     this.choice,
     this.requests,
     this.passType,
@@ -149,7 +151,7 @@ final class _DrawInputs {
       rig = d.cinRig != null,
       width = f.context.width,
       height = f.context.height;
-  final S2ProgramChoice choice;
+  final ProgramChoice choice;
 
   /// The static and dynamic requests and blend mode [choice] answers.
   final (int, int, int) requests;
@@ -159,27 +161,27 @@ final class _DrawInputs {
   /// [textures] are the pass's overrides; [material] the material's inputs
   /// as the agent's texture swaps leave them (the agent's own map, the
   /// same object, while it has none).
-  final Map<String, (S2TextureRef, S2SamplerState?)> textures, engine;
-  final Map<String, (S2TextureRef, S2SamplerState?)> material;
-  final S2DrawState? state;
-  final S2Stencil? stencil;
+  final Map<String, (TextureRef, SamplerState?)> textures, engine;
+  final Map<String, (TextureRef, SamplerState?)> material;
+  final DrawState? state;
+  final Stencil? stencil;
   final List<double>? viewport;
-  final S2BufferRef? indirect;
-  final Map<int, (S2BufferRef, int, String)> streams;
+  final BufferRef? indirect;
+  final Map<int, (BufferRef, int, String)> streams;
 
   /// Whether a pass asks with the same arguments as this draw was made
   /// with (the agent's own inputs apart: [_AgentFrame]).
   bool sameArgs(
     int passType,
     Map<String, Uint8List> blocks,
-    Map<String, (S2TextureRef, S2SamplerState?)> textures,
-    S2DrawState? state,
-    S2Stencil? stencil,
+    Map<String, (TextureRef, SamplerState?)> textures,
+    DrawState? state,
+    Stencil? stencil,
     int stencilRef,
     List<double>? viewport,
     int instances,
-    S2BufferRef? indirect,
-    Map<int, (S2BufferRef, int, String)> streams,
+    BufferRef? indirect,
+    Map<int, (BufferRef, int, String)> streams,
   ) =>
       this.passType == passType &&
       identical(this.state, state) &&
@@ -191,7 +193,7 @@ final class _DrawInputs {
       _sameDoubles(this.viewport, viewport) &&
       _sameBlocks(this.blocks, blocks) &&
       _sameTextures(this.textures, textures);
-  final S2TextureRef? cin;
+  final TextureRef? cin;
   final _AgentKeys agent;
   final String? lightmapTexture;
   final bool rig;
@@ -199,7 +201,7 @@ final class _DrawInputs {
   /// Whether [d] asks [choice]'s program: the same pass and requests under
   /// the same keys (so the same batch, material and chain).
   bool asks(
-    S2MeshDraw d,
+    MeshDraw d,
     int passType,
     int staticRequest,
     int dynamicRequest,
@@ -217,22 +219,22 @@ final class _DrawInputs {
   /// same; checked without making a new set (a kept draw's check, every
   /// frame).
   bool matches(
-    S2Frame f,
-    S2MeshDraw d,
-    S2ProgramChoice choice,
+    BuildFrame f,
+    MeshDraw d,
+    ProgramChoice choice,
     int passType,
     Map<String, Uint8List> blocks,
-    Map<String, (S2TextureRef, S2SamplerState?)> textures,
-    S2DrawState? state,
-    S2Stencil? stencil,
+    Map<String, (TextureRef, SamplerState?)> textures,
+    DrawState? state,
+    Stencil? stencil,
     int stencilRef,
     List<double>? viewport,
     int instances,
-    S2BufferRef? indirect,
-    Map<int, (S2BufferRef, int, String)> streams,
-    Map<String, (S2TextureRef, S2SamplerState?)> engine,
-    S2TextureRef? cin,
-    Map<String, (S2TextureRef, S2SamplerState?)> material,
+    BufferRef? indirect,
+    Map<int, (BufferRef, int, String)> streams,
+    Map<String, (TextureRef, SamplerState?)> engine,
+    TextureRef? cin,
+    Map<String, (TextureRef, SamplerState?)> material,
   ) =>
       identical(this.choice, choice) &&
       identical(agent, d._agent) &&
@@ -280,23 +282,23 @@ final class _AgentFrame {
   final Float32List? lastWorld;
   final int lightBits;
   final bool rig;
-  final S2TextureRef? cin;
-  final Map<String, (S2TextureRef, S2SamplerState?)> engine;
+  final TextureRef? cin;
+  final Map<String, (TextureRef, SamplerState?)> engine;
   final bool hbao;
   final int width, height;
 }
 
 /// [d]'s agent's [_AgentFrame] in frame [f], read once a frame per agent;
 /// last frame's object again while everything in it holds.
-_AgentFrame _agentFrame(S2Frame f, S2MeshDraw d) {
+_AgentFrame _agentFrame(BuildFrame f, MeshDraw d) {
   final k = d._agent;
   if (identical(k._frameOf, f)) return k._frameState!;
   final world = d.agent.world;
   final last = f.memory.lastWorld(d.agent);
-  final bits = s2DrawLightBits(f, d.group, rig: d.cinRig);
+  final bits = drawLightBits(f, d.group, rig: d.cinRig);
   final cin = f.cinShadows[d.agent.name];
-  final engine = s2MeshEngineTextures(f);
-  final hbao = s2HbaoOn(f);
+  final engine = meshEngineTextures(f);
+  final hbao = hbaoOn(f);
   final w = f.context.width, h = f.context.height;
   final prev = k._frameState;
   final now =
@@ -335,7 +337,7 @@ _AgentFrame _agentFrame(S2Frame f, S2MeshDraw d) {
 /// whether it registered its mesh's skinning.
 final class _Kept {
   _Kept(this.plan, this.inputs, this.object, this.roles, this.skinned);
-  final S2DrawPlan plan;
+  final DrawPlan plan;
   final _DrawInputs inputs;
   final Uint8List? object;
   final int roles;
@@ -349,12 +351,12 @@ final class _Kept {
 
   /// [plan] in frame [f], which takes what the draw's making would have
   /// added to it: the roles' bytes and the mesh's skinning.
-  S2DrawPlan again(S2Frame f, S2MeshDraw d) {
-    if (skinned) s2RegisterSkinning(f, d);
+  DrawPlan again(BuildFrame f, MeshDraw d) {
+    if (skinned) registerSkinning(f, d);
     if (roles & _cameraRole != 0) f.cameraRole();
     if (roles & _sceneRole != 0) f.sceneRole();
     if (roles & _lightRole != 0) {
-      s2DrawLightRoles(f, d.group!, d.lightmap != null ? 1 : 2);
+      drawLightRoles(f, d.group!, d.lightmap != null ? 1 : 2);
     }
     if (roles & _cinRole != 0) _cinRoleOf(f, d);
     if (roles & _objectRole != 0) _objectRoleOf(f, d);
@@ -362,7 +364,7 @@ final class _Kept {
   }
 }
 
-bool _sameBufferRef(S2BufferRef? a, S2BufferRef? b) =>
+bool _sameBufferRef(BufferRef? a, BufferRef? b) =>
     identical(a, b) ||
     (a != null &&
         b != null &&
@@ -391,8 +393,8 @@ bool _sameBlocks(Map<String, Uint8List> a, Map<String, Uint8List> b) {
 }
 
 bool _sameTextures(
-  Map<String, (S2TextureRef, S2SamplerState?)> a,
-  Map<String, (S2TextureRef, S2SamplerState?)> b,
+  Map<String, (TextureRef, SamplerState?)> a,
+  Map<String, (TextureRef, SamplerState?)> b,
 ) {
   if (identical(a, b)) return true;
   if (a.length != b.length) return false;

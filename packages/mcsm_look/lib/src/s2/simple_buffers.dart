@@ -1,14 +1,14 @@
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
-import 'constant_block.dart';
+import '../render/constant_block.dart';
 
 double _f(double x) => ucrt.r32(x);
 
 /// The parameters the exe's BufferSimple fill reads (formats/s2/frame.md
 /// "BufferSimple"): a texture matrix, a colour, a clip plane, a copy
 /// rectangle and index, and a primitive's side count, angle and parameter.
-class S2SimpleParams {
-  const S2SimpleParams({
+class SimpleParams {
+  const SimpleParams({
     this.textureMatrix0 = const [1, 0, 0, 1],
     this.textureMatrix1 = const [0, 0],
     this.color = const [0, 0, 0, 1],
@@ -25,8 +25,8 @@ class S2SimpleParams {
   /// One cascade's moment blurs (CS_EnvLightMakeEVSM_Blur* on the key
   /// light's atlas): the cascade's index and its cell's x offset in the
   /// atlas row of [resolution]-wide cells.
-  factory S2SimpleParams.cascadeBlur(int cascade, int resolution) =>
-      S2SimpleParams(index: cascade, copyOffset: [cascade * resolution, 0]);
+  factory SimpleParams.cascadeBlur(int cascade, int resolution) =>
+      SimpleParams(index: cascade, copyOffset: [cascade * resolution, 0]);
 
   final List<double> textureMatrix0, textureMatrix1, color, clipPlane;
   final double textSmoothness, primitiveAngle, primitiveParam;
@@ -35,12 +35,12 @@ class S2SimpleParams {
 }
 
 /// BufferSimple from [q] as the exe's fill writes it; [members] is
-/// S2ShaderIndex.members[11].
-S2ConstantBlock buildS2BufferSimple(
-  S2SimpleParams q,
-  Map<String, S2Member> members,
+/// ShaderIndex.members[11].
+ConstantBlock buildBufferSimple(
+  SimpleParams q,
+  Map<String, BufferMember> members,
 ) {
-  final b = S2ConstantBlock(members)
+  final b = ConstantBlock(members)
     ..set('sSimpleColor', q.color)
     ..put('sTextSmoothness', _f(q.textSmoothness))
     ..set('sClipPlane', q.clipPlane)
@@ -70,5 +70,5 @@ S2ConstantBlock buildS2BufferSimple(
 /// The BufferSimple the local lights' moment blurs bind: the renderer's
 /// shared one, not written by their pass (its writer is not traced); the
 /// treasure-room frame shows a black opaque colour and zeros elsewhere.
-S2ConstantBlock s2SharedBufferSimple(Map<String, S2Member> members) =>
-    S2ConstantBlock(members)..set('sSimpleColor', const [0, 0, 0, 1]);
+ConstantBlock sharedBufferSimple(Map<String, BufferMember> members) =>
+    ConstantBlock(members)..set('sSimpleColor', const [0, 0, 0, 1]);

@@ -71,7 +71,7 @@ void main() {
   test('a still object last drawn where it is: the exe\'s near-identity', () {
     for (final (world, prev) in still) {
       final w = _world(world);
-      for (final got in [s2PrevWorldDelta(w, w), s2PrevWorldDelta(w, null)]) {
+      for (final got in [prevWorldDelta(w, w), prevWorldDelta(w, null)]) {
         final bits = _rows(got);
         final want = Float32List.view(Uint32List.fromList(prev).buffer);
         for (var i = 0; i < 12; i++) {
@@ -93,7 +93,7 @@ void main() {
     ];
     final now = world(0.8660254, 0.5, 5, -3);
     final last = world(0.9396926, 0.3420201, 4, -2);
-    final d = s2PrevWorldDelta(now, last);
+    final d = prevWorldDelta(now, last);
     // The local point (1, 0, 0) is at (5.866, 1, -3.5) now and at
     // (4.940, 1, -2.342) last frame.
     final p = [5.8660254, 1.0, -3.5, 1.0];
@@ -107,16 +107,11 @@ void main() {
   });
 
   test('BufferObject writes the delta, not the last world', () {
-    final members = s2BufferMembers(
+    final members = bufferMembers(
       File('../mcsm_convert/lib/effects/buffers.glsl').readAsStringSync(),
     )[3]!;
     final w = Float32List.fromList(_world(still[0].$1));
-    final bytes = s2BufferObject(
-      members,
-      w,
-      const S2ObjectInputs(),
-      prevWorld: w,
-    );
+    final bytes = bufferObject(members, w, const ObjectInputs(), prevWorld: w);
     final at = members['sPrevWorldMatrix']!.offset;
     expect(
       Uint32List.view(bytes.buffer, bytes.offsetInBytes + at * 4, 12),
@@ -125,9 +120,9 @@ void main() {
   });
 
   test('an agent\'s last world is its own scene\'s, kept in place', () {
-    final memory = S2FrameMemory();
+    final memory = FrameMemory();
     final recap = Object(), room = Object();
-    S2SceneAgent jesse(Object set, double x) => S2SceneAgent(
+    SceneAgent jesse(Object set, double x) => SceneAgent(
       name: 'Jesse',
       keys: (_) => null,
       position: [x, 0, 0],

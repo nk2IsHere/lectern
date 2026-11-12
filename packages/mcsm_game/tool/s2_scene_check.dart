@@ -49,7 +49,7 @@ const _staleLanes = {
 /// [skip] names members the fill does not write.
 int _compare(
   String label,
-  S2ConstantBlock ours,
+  ConstantBlock ours,
   Uint8List exe,
   Set<String> skip,
 ) {
@@ -61,7 +61,7 @@ int _compare(
   final ms = ours.members.entries.toList()
     ..sort((x, y) => x.value.offset.compareTo(y.value.offset));
   for (final MapEntry(key: name, value: m) in ms) {
-    final width = s2MemberWidth(m.type);
+    final width = memberWidth(m.type);
     final rows = m.count > 0 ? m.count : 1;
     final stride = m.type == 7 ? 16 : 4;
     final diffs = <String>[];
@@ -136,13 +136,13 @@ Future<void> main(List<String> args) async {
   Object? camera(String k) => camView[k];
   final prefsFile = _opt(args, 'prefs');
   final prefs = prefsFile == null
-      ? const S2RenderPrefs()
-      : S2RenderPrefs.fromPrefs(
+      ? const RenderPrefs()
+      : RenderPrefs.fromPrefs(
           ((jsonDecode(File(prefsFile).readAsStringSync()) as List).first
                   as Map)
               .cast<String, Object?>(),
         );
-  final index = S2ShaderIndex.load(pos.first)!;
+  final index = ShaderIndex.load(pos.first)!;
   stdout.writeln(
     'frame at ${rt.time}: $chore at $at, camera ${view.agent}, '
     'scene $sceneName',
@@ -150,8 +150,13 @@ Future<void> main(List<String> args) async {
   var bad = 0;
   if (_opt(args, 'scene') case final hash?) {
     final time = double.tryParse(_opt(args, 'scene-time') ?? '') ?? rt.time;
-    final block = buildS2BufferScene(
-      S2SceneFrame(scene: scene, camera: camera, sceneTime: time, prefs: prefs),
+    final block = buildBufferScene(
+      SceneBufferFrame(
+        scene: scene,
+        camera: camera,
+        sceneTime: time,
+        prefs: prefs,
+      ),
       index.members[1]!,
     );
     bad += _compare('BufferScene', block, _blob(blobs, hash), {});
@@ -159,8 +164,8 @@ Future<void> main(List<String> args) async {
   for (final spec in _opts(args, 'post')) {
     final [hash, size] = spec.split('@');
     final [w, h] = size.split('x').map(int.parse).toList();
-    final block = buildS2BufferPost(
-      S2PostFrame(
+    final block = buildBufferPost(
+      PostFrame(
         scene: scene,
         camera: camera,
         near: view.near,
@@ -182,8 +187,8 @@ Future<void> main(List<String> args) async {
       for (final l in File(list).readAsLinesSync())
         if (l.trim().isNotEmpty) l.trim(),
     ];
-    final passes = buildS2BufferHbao(
-      S2HbaoFrame(
+    final passes = buildBufferHbao(
+      HbaoFrame(
         scene: scene,
         camera: camera,
         near: view.near,
@@ -210,8 +215,8 @@ Future<void> main(List<String> args) async {
   }
   final cascadeSimple = _opt(args, 'cascade-simple')?.split(',') ?? const [];
   for (var i = 0; i < cascadeSimple.length; i++) {
-    final block = buildS2BufferSimple(
-      S2SimpleParams.cascadeBlur(i, 1024),
+    final block = buildBufferSimple(
+      SimpleParams.cascadeBlur(i, 1024),
       index.members[11]!,
     );
     bad += _compare(
@@ -224,7 +229,7 @@ Future<void> main(List<String> args) async {
   if (_opt(args, 'shared-simple') case final hash?) {
     bad += _compare(
       'BufferSimple shared',
-      s2SharedBufferSimple(index.members[11]!),
+      sharedBufferSimple(index.members[11]!),
       _blob(blobs, hash),
       {},
     );
@@ -240,8 +245,8 @@ Future<void> main(List<String> args) async {
     final far = cf[cm['sCameraFar']!.offset];
     for (final spec in _opts(args, 'moment-blur')) {
       final [hash, res, radius] = spec.split('@');
-      final block = buildS2BufferShadow(
-        S2ShadowView.momentBlur(
+      final block = buildBufferShadow(
+        ShadowView.momentBlur(
           cameraView: viewMatrix,
           cameraFar: far,
           filterRadius: double.parse(radius),
@@ -264,8 +269,8 @@ Future<void> main(List<String> args) async {
       final sm = index.members[9]!;
       List<double> at(String n, int k) =>
           ef.sublist(sm[n]!.offset, sm[n]!.offset + k).toList();
-      final block = buildS2BufferShadow(
-        S2ShadowView.cascades(
+      final block = buildBufferShadow(
+        ShadowView.cascades(
           cameraView: viewMatrix,
           cameraFar: far,
           lightView: at('sShadowViewMatrix', 16),

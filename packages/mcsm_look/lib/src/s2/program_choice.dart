@@ -1,37 +1,37 @@
-import 'frame_plan.dart';
-import 'material_s2.dart';
-import 'shader_index.dart';
+import '../render/frame_plan.dart';
+import '../render/shader_index.dart';
+import 't3_material.dart';
 
-part 'program_tables_s2.g.dart';
+part 'program_tables.g.dart';
 
 /// Static feature bits (formats/s2/shaders.md "Features").
-const s2SkinningOn = 1 << 1;
-const s2SkinningCompute = 1 << 3;
-const s2LgtTexture = 1 << 4;
-const s2AllowHbao = 1 << 8;
+const skinningOn = 1 << 1;
+const skinningCompute = 1 << 3;
+const lgtTexture = 1 << 4;
+const allowHbao = 1 << 8;
 
 /// Dynamic feature bits (bit 52 + n of a program's features is bit n here).
-const s2RimLight = 1 << 0;
-const s2EnvLighting = 1 << 3;
-const s2CinLighting = 1 << 4;
-const s2EnvKeyLight = 1 << 5;
-const s2EnvKeyLightShadow = 1 << 6;
-const s2GlowOutput = 1 << 10;
-const s2MeshShadowCascade = 1 << 14;
-const s2AlphaTest = 1 << 17;
-const s2VarAlpha = 1 << 18;
-const s2LineDepthAlphaTest = 1 << 28;
+const rimLight = 1 << 0;
+const envLighting = 1 << 3;
+const cinLighting = 1 << 4;
+const envKeyLight = 1 << 5;
+const envKeyLightShadow = 1 << 6;
+const glowOutput = 1 << 10;
+const meshShadowCascade = 1 << 14;
+const alphaTest = 1 << 17;
+const programVarAlpha = 1 << 18;
+const lineDepthAlphaTest = 1 << 28;
 const _fetches = 0x7 << 21;
 
 /// The level the exe's renderer runs at (its render-feature level is 9,
 /// which it maps to 1) and the PC platform bit. [formats/s2/shaders.md]
-const s2RenderLevel = 1;
-const s2Platform = 2;
+const renderLevel = 1;
+const pcPlatformBit = 2;
 
 /// The effect whose programs draw a material pass of [passType]; pass types
 /// 1, 2 and 5 share one CRC across pre-Z, shadow map and G-buffer, matched
 /// to them in that order. Types 11 and 12 have no programs.
-int? s2PassEffect(int passType) => switch (passType) {
+int? passEffect(int passType) => switch (passType) {
   0 => 0,
   1 => 9,
   2 => 12,
@@ -47,14 +47,14 @@ int? s2PassEffect(int passType) => switch (passType) {
 
 /// The static features a mesh asks for: skinning (compute at quality 0),
 /// the scene lightmap when its mesh has an entry, HBAO.
-int s2StaticRequest({
+int staticRequest({
   bool skinned = false,
   bool lightmapped = false,
   bool hbao = true,
 }) =>
-    (skinned ? s2SkinningOn | s2SkinningCompute : 0) |
-    (lightmapped ? s2LgtTexture : 0) |
-    (hbao ? s2AllowHbao : 0);
+    (skinned ? skinningOn | skinningCompute : 0) |
+    (lightmapped ? lgtTexture : 0) |
+    (hbao ? allowHbao : 0);
 
 /// The dynamic features a draw asks for before the effect's rules trim
 /// them: what the agent's light environment grants ([lightBits]: env
@@ -63,7 +63,7 @@ int s2StaticRequest({
 /// test and variable alpha, and the line depth alpha test of translucent
 /// draws while NPR lines are on.
 /// [formats/s2/frame.md] [ORACLE2 ep201 Treasure Room Intro]
-int s2DynamicRequest({
+int dynamicRequest({
   int lightBits = 0,
   int passBits = 0,
   int blendMode = 0,
@@ -72,9 +72,9 @@ int s2DynamicRequest({
 }) =>
     lightBits |
     passBits |
-    (_alphaTestModes.contains(blendMode) ? s2AlphaTest : 0) |
-    (_varAlphaModes.contains(blendMode) ? s2VarAlpha : 0) |
-    (translucent && lines ? s2LineDepthAlphaTest : 0);
+    (_alphaTestModes.contains(blendMode) ? alphaTest : 0) |
+    (_varAlphaModes.contains(blendMode) ? programVarAlpha : 0) |
+    (translucent && lines ? lineDepthAlphaTest : 0);
 
 const _alphaTestModes = {2, 3, 4, 10, 11, 12, 13, 14};
 const _varAlphaModes = {1, 2, 8, 9, 10};
@@ -82,7 +82,7 @@ const _varAlphaModes = {1, 2, 8, 9, 10};
 /// Whether a draw is translucent: a blend mode other than opaque (0) and
 /// alpha test (3), a set `Render Constant Alpha`, or `Render Force As
 /// Alpha`. [formats/s2/frame.md]
-bool s2Translucent(
+bool drawsTranslucent(
   int blendMode, {
   bool constantAlpha = false,
   bool forceAlpha = false,
@@ -94,15 +94,15 @@ bool s2Translucent(
 /// output unless it glows. Light models 0–11: Unlit, VertexLit, Diffuse,
 /// Phong, PhongGloss, Toon, two PBS, Cloth, Hair, Skin, Hybrid Cloth.
 /// [formats/s2/shaders.md]
-int s2MaterialAllowedDynamic(
-  S2MaterialSlot slot, {
+int materialAllowedDynamic(
+  MaterialSlot slot, {
   int lightModel = 3,
   bool rimEnabled = false,
 }) {
   var m = ~_lightModelExcluded[lightModel.clamp(0, 11)] & 0xffffffff;
-  if (!rimEnabled) m &= ~s2RimLight;
+  if (!rimEnabled) m &= ~rimLight;
   if (slot.shaderInputs[0] & 0x10000 == 0) m &= ~_fetches;
-  if (!slot.glows) m &= ~s2GlowOutput;
+  if (!slot.glows) m &= ~glowOutput;
   return m;
 }
 
@@ -114,7 +114,7 @@ const _lightModelExcluded = [3, 3, 3, 3, 0, 3, 1, 1, 1, 1, 1, 1];
 /// bit drops whose feature the quality, the platform or the level excludes,
 /// or whose required static bits are missing or excluded ones present.
 /// [formats/s2/shaders.md]
-int s2NormalizeDynamic(
+int normalizeDynamic(
   int effect,
   int staticBits,
   int dynamicBits, {
@@ -138,7 +138,7 @@ int s2NormalizeDynamic(
 
 /// The same rules on static bits: the effect's static mask for the quality,
 /// then each feature's quality, platform, level and static requirements.
-int s2NormalizeStatic(int effect, int staticBits, {int quality = 0}) {
+int normalizeStatic(int effect, int staticBits, {int quality = 0}) {
   var s = staticBits & _effects[effect].$1[quality];
   for (var b = 0; b < 52; b++) {
     if (s >> b & 1 != 0 && !_featureOk(b, s, quality)) s &= ~(1 << b);
@@ -148,19 +148,19 @@ int s2NormalizeStatic(int effect, int staticBits, {int quality = 0}) {
 
 bool _featureOk(int f, int staticBits, int quality) {
   final (req, exc, _, q, plat, lo, hi) = _features[f];
-  if (q >> quality & 1 != 0 || plat >> s2Platform & 1 != 0) return false;
+  if (q >> quality & 1 != 0 || plat >> pcPlatformBit & 1 != 0) return false;
   if (staticBits & req != req || staticBits & exc != 0) return false;
-  if (lo >= 0 && s2RenderLevel < lo) return false;
-  if (hi >= 0 && s2RenderLevel > hi) return false;
+  if (lo >= 0 && renderLevel < lo) return false;
+  if (hi >= 0 && renderLevel > hi) return false;
   return true;
 }
 
 /// A draw's program: its key, the program (null when the slice has none in
 /// the family) and whether the exact key exists.
-class S2ProgramChoice {
-  const S2ProgramChoice(this.key, this.program, this.exact);
-  final S2ProgramKey key;
-  final S2Program? program;
+class ProgramChoice {
+  const ProgramChoice(this.key, this.program, this.exact);
+  final ProgramKey key;
+  final Program? program;
   final bool exact;
 }
 
@@ -169,9 +169,9 @@ class S2ProgramChoice {
 /// that exact key (the exe would skip the draw), the family member with the
 /// most of the asked dynamic bits and no others stands in, so a draw never
 /// goes without a program while its family has one.
-S2ProgramChoice? s2ChooseProgram(
-  S2ShaderIndex index,
-  S2MaterialSlot slot,
+ProgramChoice? chooseProgram(
+  ShaderIndex index,
+  MaterialSlot slot,
   int passType, {
   required int staticRequest,
   required int dynamicRequest,
@@ -179,21 +179,21 @@ S2ProgramChoice? s2ChooseProgram(
   int quality = 0,
   int blendMode = 0,
 }) {
-  final effect = s2PassEffect(passType);
+  final effect = passEffect(passType);
   final pass = slot.pass(passType, blendMode: blendMode);
   if (effect == null || pass == null) return null;
-  final s = s2NormalizeStatic(effect, staticRequest, quality: quality);
-  final d = s2NormalizeDynamic(
+  final s = normalizeStatic(effect, staticRequest, quality: quality);
+  final d = normalizeDynamic(
     effect,
     s,
     dynamicRequest & allowedDynamic,
     quality: quality,
   );
   final family = _family(index, effect, pass.crc, quality);
-  final key = S2ProgramKey(effect, s, d, pass.crc, quality);
+  final key = ProgramKey(effect, s, d, pass.crc, quality);
   final exact = family['$s/$d'];
-  if (exact != null) return S2ProgramChoice(key, exact, true);
-  S2Program? best;
+  if (exact != null) return ProgramChoice(key, exact, true);
+  Program? best;
   var bestScore = -1;
   for (final p in family.values) {
     final k = p.key;
@@ -204,7 +204,7 @@ S2ProgramChoice? s2ChooseProgram(
       bestScore = score;
     }
   }
-  return S2ProgramChoice(key, best, false);
+  return ProgramChoice(key, best, false);
 }
 
 int _bits(int v) {
@@ -215,20 +215,20 @@ int _bits(int v) {
   return n;
 }
 
-final _families = Expando<Map<String, Map<String, S2Program>>>();
+final _families = Expando<Map<String, Map<String, Program>>>();
 
 /// The programs of one (effect, CRC, quality) by "static/dynamic".
-Map<String, S2Program> _family(
-  S2ShaderIndex index,
+Map<String, Program> _family(
+  ShaderIndex index,
   int effect,
   String crc,
   int quality,
 ) {
   final all = _families[index] ??= () {
-    final m = <String, Map<String, S2Program>>{};
+    final m = <String, Map<String, Program>>{};
     for (final p in index.programs.values) {
       final k = p.key;
-      (m['${k.effect}/${s2Hex64(k.crc)}/${k.quality}'] ??=
+      (m['${k.effect}/${symbolHex(k.crc)}/${k.quality}'] ??=
               {})['${k.staticBits}/${k.dynamicBits}'] =
           p;
     }
@@ -249,7 +249,7 @@ Map<String, S2Program> _family(
 /// off, and an add (5) blends all of target 1 as it does target 0, alpha
 /// one/one in both; an opaque glowing draw writes target 1 whole; the main
 /// pass tests depth only with [depthTest]. [ORACLE2 ep201 Treasure Room Intro]
-S2DrawState s2MeshDrawState(
+DrawState meshDrawState(
   int effect, {
   int blendMode = 0,
   bool translucent = false,
@@ -257,7 +257,7 @@ S2DrawState s2MeshDrawState(
   bool mirrored = false,
   bool glows = false,
   bool depthTest = true,
-  S2Stencil? stencil,
+  Stencil? stencil,
 }) {
   final cull = doubleSided
       ? 'none'
@@ -267,48 +267,43 @@ S2DrawState s2MeshDrawState(
   switch (effect) {
     case 0:
       if (!translucent) {
-        return S2DrawState(
+        return DrawState(
           cull: cull,
           depthTest: depthTest,
           depthWrite: false,
           depthFunc: 'equal',
           stencil: stencil,
           blends: [
-            const S2Blend(),
-            S2Blend(writeMask: glows ? 0xf : 0),
+            const Blend(),
+            Blend(writeMask: glows ? 0xf : 0),
           ],
         );
       }
       final f = _blendFactors(blendMode);
       // An add blends alpha one/one too; the other modes leave alpha zero.
       final a = blendMode == 5 ? f : _alphaZero;
-      return S2DrawState(
+      return DrawState(
         cull: cull,
         depthTest: depthTest,
         depthWrite: false,
         depthFunc: 'greaterEqual',
         stencil: stencil,
         blends: [
-          S2Blend(enabled: true, color: f, alpha: a),
+          Blend(enabled: true, color: f, alpha: a),
           blendMode == 5
-              ? S2Blend(enabled: true, color: f, alpha: a)
+              ? Blend(enabled: true, color: f, alpha: a)
               : glows
-              ? S2Blend(
-                  enabled: true,
-                  color: f,
-                  alpha: _alphaZero,
-                  writeMask: 7,
-                )
-              : const S2Blend(writeMask: 0),
+              ? Blend(enabled: true, color: f, alpha: _alphaZero, writeMask: 7)
+              : const Blend(writeMask: 0),
         ],
       );
     case 12:
-      return S2DrawState(cull: cull, depthFunc: 'lessEqual', stencil: stencil);
+      return DrawState(cull: cull, depthFunc: 'lessEqual', stencil: stencil);
     default:
-      return S2DrawState(
+      return DrawState(
         cull: cull,
         depthFunc: 'greaterEqual',
-        blends: effect == 13 ? const [S2Blend()] : const [],
+        blends: effect == 13 ? const [Blend()] : const [],
         stencil: stencil,
       );
   }
@@ -317,7 +312,7 @@ S2DrawState s2MeshDrawState(
 const _alphaZero = ['zero', 'zero', 'add'];
 
 /// The colour blend factors of blend mode [mode] (a particle bucket's too).
-List<String> s2BlendFactors(int mode) => _blendFactors(mode);
+List<String> blendFactors(int mode) => _blendFactors(mode);
 
 /// Colour blend of a translucent blend mode: S1's table (formats/telltale/
 /// visual/materials.md "Blend states") but for add (5), which the oracle

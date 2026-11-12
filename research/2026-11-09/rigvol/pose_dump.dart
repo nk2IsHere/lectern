@@ -62,7 +62,7 @@ void main(List<String> args) {
     }
   }
   source.scene = shownName();
-  final assets = S2SliceAssets(slice);
+  final assets = SliceAssets(slice);
   final out = <String, Object?>{};
   for (final a in source.agents) {
     if (!names.contains(a.name) &&

@@ -1,13 +1,13 @@
 import 'dart:io';
 
-import 'package:mcsm_look/mcsm_look.dart' show S2MeshStreams, S2SliceMaterials;
+import 'package:mcsm_look/mcsm_look.dart' show MeshStreams, SliceMaterials;
 import 'package:telltale/telltale.dart';
 
 import 'slice_programs_s2.dart';
 
 /// The material passes a slice's meshes can draw (selectS2DrawablePrograms'
 /// input), read from what the slice wrote: each material's compiled passes
-/// (S2SliceMaterials: pass type and CRC) with what a mesh drawing it asks of the
+/// (SliceMaterials: pass type and CRC) with what a mesh drawing it asks of the
 /// static features. A mesh's own material is skinned when its streams name bones
 /// (`meshes/<stem>.glb`); a material prop's (a character's, named by a
 /// mesh's material handle, formats/s2/materials.md) is drawn by meshes not
@@ -21,7 +21,7 @@ List<S2DrawablePass> s2DrawablePasses(
   bool Function(String meshFile)? lightmapped,
 }) {
   final passes = <S2DrawablePass>[];
-  final materials = S2SliceMaterials(dir);
+  final materials = SliceMaterials(dir);
   for (final name in materials.files()) {
     final mesh = name.endsWith('.d3dmesh') ? name : null;
     final skinned = mesh == null
@@ -49,7 +49,7 @@ bool? _skinned(String path) {
   final f = File(path);
   if (!f.existsSync()) return null;
   try {
-    return S2MeshStreams.parse(f.readAsBytesSync()).skinned;
+    return MeshStreams.parse(f.readAsBytesSync()).skinned;
   } on FormatException {
     return null;
   }

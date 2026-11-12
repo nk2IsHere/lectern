@@ -1,6 +1,6 @@
 part of 'mesh_draws.dart';
 
-/// One agent's rows in a pass slot as last made ([s2AgentRows]): the frame
+/// One agent's rows in a pass slot as last made ([agentRows]): the frame
 /// they were made under, its draws, their row ids and plans, and one kept
 /// draw per distinct set of roles to register again.
 final class _AgentRows {
@@ -13,13 +13,13 @@ final class _AgentRows {
     this.registers,
   );
   final _AgentFrame frame;
-  final List<S2MeshDraw> draws;
+  final List<MeshDraw> draws;
 
   /// Each row's draw (a draw whose plan is null makes no row).
-  final List<S2MeshDraw> rowDraws;
+  final List<MeshDraw> rowDraws;
   final List<int> ids;
-  final List<S2DrawPlan> plans;
-  final List<(_Kept, S2MeshDraw)> registers;
+  final List<DrawPlan> plans;
+  final List<(_Kept, MeshDraw)> registers;
 }
 
 /// The rows of [draws] (one agent's, in their order) in pass slot [keep],
@@ -29,14 +29,14 @@ final class _AgentRows {
 /// design, R0c: an agent that holds costs a few comparisons, none of its
 /// batches visited); else each draw's [plan], which must be the pass's
 /// kept draw in [keep] for the agent's rows to be kept.
-void s2AgentRows(
-  S2Frame f,
-  List<S2MeshDraw> draws,
+void agentRows(
+  BuildFrame f,
+  List<MeshDraw> draws,
   String keep,
-  S2DrawPlan? Function(S2MeshDraw) plan,
+  DrawPlan? Function(MeshDraw) plan,
   List<int> ids,
-  List<S2DrawPlan> out, [
-  List<S2MeshDraw>? rowDraws,
+  List<DrawPlan> out, [
+  List<MeshDraw>? rowDraws,
 ]) {
   final first = draws.first;
   final keys = first._agent;
@@ -53,8 +53,8 @@ void s2AgentRows(
     rowDraws?.addAll(had.rowDraws);
     return;
   }
-  final rowIds = <int>[], plans = <S2DrawPlan>[], drawn = <S2MeshDraw>[];
-  final registers = <(_Kept, S2MeshDraw)>[];
+  final rowIds = <int>[], plans = <DrawPlan>[], drawn = <MeshDraw>[];
+  final registers = <(_Kept, MeshDraw)>[];
   final sets = <int>{};
   var keepable = first.agent.textures == null;
   for (final d in draws) {
@@ -89,7 +89,7 @@ void s2AgentRows(
   rowDraws?.addAll(drawn);
 }
 
-bool _sameDraws(List<S2MeshDraw> a, List<S2MeshDraw> b) {
+bool _sameDraws(List<MeshDraw> a, List<MeshDraw> b) {
   if (a.length != b.length) return false;
   for (var i = 0; i < a.length; i++) {
     if (!identical(a[i], b[i])) return false;

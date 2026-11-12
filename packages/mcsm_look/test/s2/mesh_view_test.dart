@@ -8,7 +8,7 @@ import 'mesh_streams_test.dart' show glb;
 
 /// An agent at [world] (Matrix4 storage) whose `root` joint's skinning
 /// rows are [root] (null: no skeleton).
-S2SceneAgent _agent(Float32List world, Float32List? root) => S2SceneAgent(
+SceneAgent _agent(Float32List world, Float32List? root) => SceneAgent(
   name: 'Nell',
   keys: (_) => null,
   position: const [0, 0, 0],
@@ -36,9 +36,9 @@ void main() {
   ]);
 
   test('a skinned agent is culled where its root joint is posed', () {
-    final w = s2ViewWorld(_agent(world, seated));
+    final w = viewWorldOf(_agent(world, seated));
     // The rest-pose eyelids' centre (0, 1.82, 0.25) lands 0.69 m lower.
-    final s = s2WorldSphere((x: 0.0, y: 1.82, z: 0.25, r: 0.2), w);
+    final s = worldSphere((x: 0.0, y: 1.82, z: 0.25, r: 0.2), w);
     expect(s.x, closeTo(-24.8, 1e-5));
     expect(s.y, closeTo(2.04 + 1.82 - 0.69, 1e-5));
     expect(s.z, closeTo(12.95, 1e-5));
@@ -57,7 +57,7 @@ void main() {
     File(
       '${dir.path}/meshes/arm.glb',
     ).writeAsBytesSync(glb(box: [0.26, 1.25, -0.12, 1.01, 1.5, 0.13]));
-    final assets = S2SliceAssets(dir.path);
+    final assets = SliceAssets(dir.path);
     expect(assets.unionBox(['head', 'arm']), [
       -0.25,
       1.25,
@@ -70,17 +70,17 @@ void main() {
   });
 
   test('an agent without a skeleton is culled at its world', () {
-    expect(identical(s2ViewWorld(_agent(world, null)), world), isTrue);
+    expect(identical(viewWorldOf(_agent(world, null)), world), isTrue);
   });
 
   test('the main pass tests depth only with Render Depth Test', () {
     for (final translucent in [false, true]) {
       expect(
-        s2MeshDrawState(0, translucent: translucent, blendMode: 1).depthTest,
+        meshDrawState(0, translucent: translucent, blendMode: 1).depthTest,
         isTrue,
       );
       expect(
-        s2MeshDrawState(
+        meshDrawState(
           0,
           translucent: translucent,
           blendMode: 1,

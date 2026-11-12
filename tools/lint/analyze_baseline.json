@@ -59,7 +59,6 @@
       "dart:unintended_html_in_doc_comment": 1
     },
     "packages/mcsm_look": {
-      "dart:directives_ordering": 4,
       "dart:prefer_final_locals": 1,
       "dart:unintended_html_in_doc_comment": 1
     },

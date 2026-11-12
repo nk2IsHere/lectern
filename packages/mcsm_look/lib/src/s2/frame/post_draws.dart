@@ -3,10 +3,10 @@ import 'dart:typed_data';
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
-import '../constant_block.dart';
-import '../frame_plan.dart';
-import '../shader_index.dart';
-import '../texture_file.dart';
+import '../../render/constant_block.dart';
+import '../../render/frame_plan.dart';
+import '../../render/shader_index.dart';
+import '../../render/texture_file.dart';
 import 'frame_builder.dart';
 import 'frame_context.dart';
 
@@ -24,7 +24,7 @@ const _filtered = 0x100;
 
 /// The samplers the post passes bind are clamped with the full mip range
 /// the exe gives every sampler (0 to 15.996).
-S2SamplerState _sampler(bool linear, {List<String>? address}) => S2SamplerState(
+SamplerState _sampler(bool linear, {List<String>? address}) => SamplerState(
   minLinear: linear,
   magLinear: linear,
   mipLinear: linear,
@@ -43,18 +43,18 @@ bool _targetFiltered(String format) =>
 /// comes from the texture (a target's format, a slice texture's sampler
 /// state, the engine's default textures' wrap) with the program's sampler
 /// records overriding the filter (formats/s2/frame.md "Post samplers").
-class S2PostDraws {
-  S2PostDraws(this.frame);
-  final S2Frame frame;
+class PostDraws {
+  PostDraws(this.frame);
+  final BuildFrame frame;
 
-  S2FrameContext get context => frame.context;
-  S2ShaderIndex get index => frame.index;
+  FrameContext get context => frame.context;
+  ShaderIndex get index => frame.index;
 
   static final _fileStates = <String, Map<String, Object?>>{};
 
   /// The program [effect] with [features], or null (with a warning) when
   /// the slice lacks it.
-  S2Program? program(String effect, [Iterable<String> features = const []]) =>
+  Program? program(String effect, [Iterable<String> features = const []]) =>
       context.programOrNull(effect, features);
 
   /// BufferCamera filled for a [w]×[h] target: the 3D view's block with the
@@ -62,7 +62,7 @@ class S2PostDraws {
   /// "Frame constant buffers").
   Uint8List camera(int w, int h) {
     final members = index.members[0]!;
-    final b = S2ConstantBlock(members);
+    final b = ConstantBlock(members);
     b.bytes.setAll(0, frame.camera);
     final s = b.scalars;
     final tanH = s[members['sTanCameraHFOV']!.offset];
@@ -97,13 +97,13 @@ class S2PostDraws {
     return null;
   }
 
-  S2SamplerState _stateFor(S2TextureRef t, S2Program prog, int? parameter) {
+  SamplerState _stateFor(TextureRef t, Program prog, int? parameter) {
     var linear = true;
     List<String>? address;
     switch (t) {
-      case S2TargetTexture(:final target):
+      case TargetTexture(:final target):
         linear = _targetFiltered(context.targets[target]!.format);
-      case S2FileTexture(:final stem):
+      case FileTexture(:final stem):
         final j = _fileStates[stem] ??= _fileState(stem);
         linear = j['filter'] != 'nearest';
         address = [
@@ -111,7 +111,7 @@ class S2PostDraws {
           j['wrapV'] == 'clamp' ? 'clamp' : 'wrap',
           'clamp',
         ];
-      case S2ConstantTexture():
+      case ConstantTexture():
         // The engine's default textures wrap [ORACLE2 A2 capture: the
         // depth of field's sAlphaMeshLinearDepth samples wrap, wrap, clamp].
         address = const ['wrap', 'wrap', 'clamp'];
@@ -130,10 +130,10 @@ class S2PostDraws {
     return sliceTextureInfo(root, stem) ?? const {};
   }
 
-  Map<int, S2SamplerState> _samplers(
+  Map<int, SamplerState> _samplers(
     String id,
-    S2Program prog,
-    Map<String, S2TextureRef> textures,
+    Program prog,
+    Map<String, TextureRef> textures,
   ) {
     final slots = _samplerSlots(id);
     return {
@@ -146,14 +146,14 @@ class S2PostDraws {
   /// A full-screen draw of [prog]'s pass [pass] over [colors] (or into
   /// [into]), binding the [blocks] and [textures] its shaders declare (a
   /// variant without depth of field declares fewer), with their samplers.
-  S2DrawPlan? draw(
+  DrawPlan? draw(
     String name,
-    S2Program? prog, {
-    List<S2Attachment> colors = const [],
-    S2Attachment? depth,
-    S2RenderPassPlan? into,
+    Program? prog, {
+    List<Attachment> colors = const [],
+    Attachment? depth,
+    RenderPassPlan? into,
     Map<String, Uint8List> blocks = const {},
-    Map<String, S2TextureRef> textures = const {},
+    Map<String, TextureRef> textures = const {},
     List<double>? viewport,
     int stencilRef = 0,
     int pass = 0,
@@ -171,7 +171,7 @@ class S2PostDraws {
     return context.screen(
       name,
       prog,
-      state: targets <= 1 ? s2ScreenState : _screenState(targets),
+      state: targets <= 1 ? screenState : _screenState(targets),
       colors: colors,
       depth: depth,
       into: into,
@@ -186,30 +186,30 @@ class S2PostDraws {
   }
 
   /// The post state with blending off on each of [n] colour targets.
-  static S2DrawState _screenState(int n) => S2DrawState(
-    cull: s2ScreenState.cull,
+  static DrawState _screenState(int n) => DrawState(
+    cull: screenState.cull,
     depthTest: false,
     depthWrite: false,
-    depthFunc: s2ScreenState.depthFunc,
-    topology: s2ScreenState.topology,
-    blends: List.filled(n, s2ScreenState.blends.first),
+    depthFunc: screenState.depthFunc,
+    topology: screenState.topology,
+    blends: List.filled(n, screenState.blends.first),
   );
 
   /// A compute dispatch of [prog] binding the [blocks] it declares.
   void dispatch(
     String name,
-    S2Program? prog,
+    Program? prog,
     List<int> groups, {
     Map<String, Uint8List> blocks = const {},
-    Map<String, S2TextureRef> textures = const {},
-    Map<String, S2StorageRef> storage = const {},
+    Map<String, TextureRef> textures = const {},
+    Map<String, StorageRef> storage = const {},
   }) {
     if (prog == null) return;
     context.dispatch(
       name,
       prog,
       groups,
-      S2Resources(
+      StageResources(
         blocks: _blocks(prog.passes[0].compute!, blocks),
         textures: {...textures},
         storage: {...storage},
@@ -219,16 +219,16 @@ class S2PostDraws {
 
   /// Declares a private target of the post chain.
   String target(String name, int w, int h, String format) =>
-      context.target(name, S2TargetSpec(w, h, format));
+      context.target(name, TargetSpec(w, h, format));
 
   /// A new target's attachment, cleared to transparent black: the SMAA
   /// passes, which draw only where edges are, need it [ORACLE2 A2 capture:
   /// their targets read zero elsewhere], and the full-screen passes
   /// overwrite every texel anyway.
-  static S2Attachment cleared(String target, {bool srgb = false}) =>
-      S2Attachment(target, clear: const [0, 0, 0, 0], srgb: srgb);
+  static Attachment cleared(String target, {bool srgb = false}) =>
+      Attachment(target, clear: const [0, 0, 0, 0], srgb: srgb);
 
   /// The target [name] as a whole texture ([srgb]: through an sRGB view).
-  static S2TargetTexture tex(String name, {bool srgb = false}) =>
-      S2TargetTexture(name, srgb: srgb);
+  static TargetTexture tex(String name, {bool srgb = false}) =>
+      TargetTexture(name, srgb: srgb);
 }

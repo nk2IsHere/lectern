@@ -8,14 +8,14 @@ part of 'mesh_skinning.dart';
 /// stream offsets and stay kept); its source vertices sit once per mesh in
 /// one source buffer; the frame's palettes and object rows go in one texel
 /// buffer bound by role.
-const s2SkinBatchShader = 'mcsm/skin_batch.comp';
+const skinBatchShader = 'mcsm/skin_batch.comp';
 
 /// The batch's output buffer: every skinned mesh's vertices at its base.
-const s2SkinBatchOut = 'skin:batch';
+const skinBatchOut = 'skin:batch';
 
 /// Whether the frame skins in one dispatch (the slice has the program).
-bool _batched(S2Frame f) =>
-    f.index.shaders.containsKey(s2SkinBatchShader) &&
+bool _batched(BuildFrame f) =>
+    f.index.shaders.containsKey(skinBatchShader) &&
     f.context.programOrNull('CS_ApplySkinning') != null;
 
 /// The batch's buffers kept by the builder: source vertices per mesh, an
@@ -32,32 +32,32 @@ final class _SkinPool {
   int outBytes = 0;
 
   /// Each batch's tables, dispatch and role, kept from frame to frame: the
-  /// main view's and each UI view's (s2AddUiViews skins a view's meshes in
+  /// main view's and each UI view's (addUiViews skins a view's meshes in
   /// a batch of its own), by the batch's first agent.
   final kept = <String, _KeptBatch>{};
 }
 
 final class _KeptBatch {
-  _KeptBatch(String key) : role = S2FrameRole('skin batch $key');
-  final S2FrameRole role;
+  _KeptBatch(String key) : role = FrameRole('skin batch $key');
+  final FrameRole role;
 
   /// The palettes and object rows, written in place each frame (a plan's
   /// role bytes are copied when it is sent, before the next frame is
   /// built): a new buffer a frame was megabytes of garbage a second.
   Float32List texels = Float32List(0);
   Uint8List? meshes, groups;
-  S2DispatchPlan? plan;
+  DispatchPlan? plan;
 
   /// The sources view [plan] binds.
   Uint8List? planSources;
 }
 
-_SkinPool _pool(S2Frame f) =>
+_SkinPool _pool(BuildFrame f) =>
     (f.memory.passMemo['skin batch'] ??= _SkinPool()) as _SkinPool;
 
 /// [d]'s mesh's place in the batch's output (bytes), made on its first
 /// use, [stride] bytes a vertex.
-int _batchOut(S2Frame f, S2MeshDraw d, int stride) {
+int _batchOut(BuildFrame f, MeshDraw d, int stride) {
   final pool = _pool(f);
   return (pool.outAt[d.agent.name] ??= {})[d.stem] ??= () {
     final at = pool.outBytes;
@@ -68,7 +68,7 @@ int _batchOut(S2Frame f, S2MeshDraw d, int stride) {
 
 /// [d]'s mesh's source vertices' place in the batch's sources (bytes),
 /// appended on the mesh's first use.
-int _batchSource(_SkinPool pool, S2MeshDraw d) => pool.sourceAt[d.mesh] ??= () {
+int _batchSource(_SkinPool pool, MeshDraw d) => pool.sourceAt[d.mesh] ??= () {
   final (_, src) = d.mesh.vertexBuffer(0);
   final at = pool.sourceBytes;
   final end = at + ((src.length + 3) & ~3);
@@ -86,7 +86,7 @@ int _batchSource(_SkinPool pool, S2MeshDraw d) => pool.sourceAt[d.mesh] ??= () {
 }();
 
 /// The frame's one skinning dispatch over [all], or null when none poses.
-S2DispatchPlan? _finishBatched(S2Frame f, List<_Skinned> all, String id) {
+DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {
   final pool = _pool(f);
   final posed = <(_Skinned, Float32List, Uint8List)>[];
   var floats = 0;
@@ -97,7 +97,7 @@ S2DispatchPlan? _finishBatched(S2Frame f, List<_Skinned> all, String id) {
       f.context.warnings.add('${d.agent.name}/${d.stem}: no skeleton pose');
       continue;
     }
-    posed.add((s, palette, s2DrawObjectBlock(f, d)));
+    posed.add((s, palette, drawObjectBlock(f, d)));
     floats += palette.length + 12;
   }
   if (posed.isEmpty) return null;
@@ -138,7 +138,7 @@ S2DispatchPlan? _finishBatched(S2Frame f, List<_Skinned> all, String id) {
     }
     at += 12;
   }
-  f.context.buffer(s2SkinBatchOut, pool.outBytes);
+  f.context.buffer(skinBatchOut, pool.outBytes);
   final rowBytes = rows.buffer.asUint8List();
   final groupBytes = Uint32List.fromList(groups).buffer.asUint8List();
   // The tables as last frame's objects while they hold byte for byte (most
@@ -160,19 +160,19 @@ S2DispatchPlan? _finishBatched(S2Frame f, List<_Skinned> all, String id) {
     ..meshes = meshes
     ..groups = groupTable
     ..planSources = pool.sourceView;
-  return keep.plan = S2DispatchPlan(
+  return keep.plan = DispatchPlan(
     'skin batch',
     id,
     [groups.length, 1, 1],
-    S2Resources(
+    StageResources(
       textures: {
-        'sSkinningBuffer': S2BufferTexture(palettes, 'R32G32B32A32_FLOAT'),
+        'sSkinningBuffer': BufferTexture(palettes, 'R32G32B32A32_FLOAT'),
       },
       storage: {
-        'RawSkinMeshes': S2InlineBuffer(meshes),
-        'RawSkinGroups': S2InlineBuffer(groupTable),
-        'RawSkinSources': S2InlineBuffer(pool.sourceView),
-        'RawSkinOut': S2BufferRef(s2SkinBatchOut),
+        'RawSkinMeshes': InlineBuffer(meshes),
+        'RawSkinGroups': InlineBuffer(groupTable),
+        'RawSkinSources': InlineBuffer(pool.sourceView),
+        'RawSkinOut': BufferRef(skinBatchOut),
       },
     ),
   );

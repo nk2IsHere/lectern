@@ -11,7 +11,7 @@ import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
 import 'package:test/test.dart';
 
 /// The scene warm-up the player runs when a scene comes on screen
-/// (S2FrameBuilder.sceneDraws): it lists the draws of every agent with
+/// (FrameBuilder.sceneDraws): it lists the draws of every agent with
 /// meshes, hidden ones too, as the exe reads a whole scene in its blocking
 /// open, and leaves the frames it is run before unchanged; the frame after
 /// it has no agent left to prepare.
@@ -33,9 +33,9 @@ void main() {
     final source = _entered(slice, 'OrderHallTreasureRoom201');
     expect(source.camera, isNotNull, reason: 'a camera shows');
 
-    final index = S2ShaderIndex.load(slice)!;
-    final warmed = S2FrameBuilder(index);
-    final plain = S2FrameBuilder(index);
+    final index = ShaderIndex.load(slice)!;
+    final warmed = FrameBuilder(index);
+    final plain = FrameBuilder(index);
     final draws = warmed.sceneDraws(source);
     final agents = {for (final d in draws) d.label.split('/').first};
     final hidden = {
@@ -46,7 +46,7 @@ void main() {
     final drawsHidden = hidden.intersection(agents);
     expect(drawsHidden, isNotEmpty, reason: 'hidden agents warm: $hidden');
 
-    String json(S2FramePlan p) =>
+    String json(FramePlan p) =>
         jsonEncode(planToJson(p, (bytes) => base64.encode(bytes)));
     final a = warmed.build(source)!;
     final b = plain.build(source)!;
@@ -63,10 +63,10 @@ void main() {
     final source = _entered(episode, 'BeaconTown');
     const prompt = 'ui_quicktimeEventInworld_struggleMash';
     final keys = source.agents.firstWhere((a) => a.name == prompt).keys;
-    expect(s2Enum(keys, 'Render EnvLight Group', 0), -2);
+    expect(keyEnum(keys, 'Render EnvLight Group', 0), -2);
 
-    final index = S2ShaderIndex.load(episode)!;
-    final draws = S2FrameBuilder(index).sceneDraws(source);
+    final index = ShaderIndex.load(episode)!;
+    final draws = FrameBuilder(index).sceneDraws(source);
     final main = [
       for (final d in draws)
         if (d.label.startsWith('$prompt/') && d.pixel != null) d,
@@ -81,14 +81,14 @@ void main() {
   test('a warm-up a few agents at a time lists what one at once does, '
       'and the frame is the same', () {
     final source = _entered(slice, 'OrderHallTreasureRoom201');
-    final index = S2ShaderIndex.load(slice)!;
-    String labels(List<S2DrawPlan> ds) =>
+    final index = ShaderIndex.load(slice)!;
+    String labels(List<DrawPlan> ds) =>
         [for (final d in ds) '${d.label} ${d.vertex} ${d.pixel}'].join('\n');
-    final whole = S2FrameBuilder(index).sceneDraws(source);
-    final paced = S2FrameBuilder(index);
-    final plain = S2FrameBuilder(index);
+    final whole = FrameBuilder(index).sceneDraws(source);
+    final paced = FrameBuilder(index);
+    final plain = FrameBuilder(index);
     final warm = paced.warmScene(source, own: true)!;
-    final parts = <S2DrawPlan>[];
+    final parts = <DrawPlan>[];
     var chunks = 0;
     while (!warm.done) {
       parts.addAll(warm.next(budgetMs: 0));
@@ -96,7 +96,7 @@ void main() {
     }
     expect(chunks, greaterThan(1));
     expect(labels(parts), labels(whole));
-    String json(S2FramePlan p) =>
+    String json(FramePlan p) =>
         jsonEncode(planToJson(p, (bytes) => base64.encode(bytes)));
     expect(json(paced.build(source)!), json(plain.build(source)!));
     expect(paced.potentialDraws, isEmpty, reason: 'nothing left to prepare');

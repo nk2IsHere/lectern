@@ -25,7 +25,7 @@ void main() {
       : 'no Ep201 slice at $slice';
 
   test('the recap\'s sky draws the moon once cs_Enter_16 keys it', () {
-    final builder = S2FrameBuilder(S2ShaderIndex.load(slice)!);
+    final builder = FrameBuilder(ShaderIndex.load(slice)!);
     late final GameSession g;
     g = GameSession(
       slice,
@@ -71,11 +71,11 @@ void main() {
     Set<String> sky() {
       final plan = builder.build(source..scene = shown())!;
       return {
-        for (final p in plan.passes.whereType<S2RenderPassPlan>())
+        for (final p in plan.passes.whereType<RenderPassPlan>())
           for (final d in p.draws)
             if (d.label.startsWith('obj_skydomeSoluna'))
               for (final t in d.pixelResources.textures.values)
-                if (t is S2FileTexture && t.stem.startsWith('obj_skydome'))
+                if (t is FileTexture && t.stem.startsWith('obj_skydome'))
                   t.stem,
       };
     }

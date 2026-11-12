@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """program_tables.py <fx_tables.bin> <exe_tables.json> <out.g.dart>: writes the feature and effect
-rules of Minecraft2.exe's shader tables, as packages/mcsm_look/lib/src/s2/program_tables_s2.g.dart.
+rules of Minecraft2.exe's shader tables, as packages/mcsm_look/lib/src/s2/program_tables.g.dart.
 
 fx_tables.bin is the oracle's dump of 0x1410d2000-0x1410dc000 (research/2026-11-03/s2d1/oracle/
 tables.gdb). Feature records (0x48 bytes from 0x1410d2680): +0x18 u64 required static bits, +0x20

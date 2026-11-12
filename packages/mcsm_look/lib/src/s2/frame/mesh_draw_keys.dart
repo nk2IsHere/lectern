@@ -7,7 +7,7 @@ part of 'mesh_draws.dart';
 /// the agent's draws, materials and kept plans as they were.
 _AgentKeys _agentKeysIn(
   Map<String, (int, Object?, Object?)> memo,
-  S2SceneAgent a,
+  SceneAgent a,
 ) {
   final v = a.keysVersion;
   if (v == null) return _AgentKeys(a);

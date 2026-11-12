@@ -11,7 +11,7 @@ void main() {
     Quaternion(-0.7071068, 0, 0, 0.7071068),
     Vector3.all(1),
   );
-  S2ParticleGroup collider({double bounce = 0}) {
+  ParticleGroup collider({double bounce = 0}) {
     final keys = <String, Object?>{
       'Affector - Type': {'mVal': 5},
       'Affector - Enabled': true,
@@ -20,14 +20,13 @@ void main() {
       ],
       'Collider - Bounce': bounce,
     };
-    expect(s2AffectorGroups((k) => keys[k]), ['9a176f3bcdbe8bb7']);
-    return S2ParticleGroup()
-      ..also((g) => s2AddAffector(g, (k) => keys[k], world));
+    expect(affectorGroups((k) => keys[k]), ['9a176f3bcdbe8bb7']);
+    return ParticleGroup()..also((g) => addAffector(g, (k) => keys[k], world));
   }
 
-  (S2Bucket, S2Particle) drip(S2ParticleGroup g, double y, double vy) {
-    final e = S2Emitter(
-      S2EmitterKeys(
+  (Bucket, S2Particle) drip(ParticleGroup g, double y, double vy) {
+    final e = Emitter(
+      EmitterKeys(
         (k) => {
           'Emitter - Global Acceleration': [0.0, -1.5, 0.0],
         }[k],
@@ -42,7 +41,7 @@ void main() {
       ..life = 2.3;
     q.position.setValues(3, y, 28);
     q.velocity.setValues(0, vy, 0);
-    final b = S2Bucket('k', localSpace: false)
+    final b = Bucket('k', localSpace: false)
       ..particles.add(q)
       ..emitters.add(e);
     return (b, q);

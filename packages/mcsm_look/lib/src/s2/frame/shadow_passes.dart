@@ -1,11 +1,11 @@
-import '../frame_plan.dart';
+import '../../render/frame_plan.dart';
 import 'frame_builder.dart';
 import 'frame_targets.dart';
 import 'mesh_draws.dart';
 import 'post_draws.dart';
 
-export 'cascade_passes.dart' show s2AddCascades;
-export 'local_shadow_passes.dart' show s2AddLocalShadows;
+export 'cascade_passes.dart' show addCascades;
+export 'local_shadow_passes.dart' show addLocalShadows;
 
 /// The clustered light grid's tile side in pixels and its depth slices
 /// (formats/s2/lighting.md "Local lights: the light grid").
@@ -22,16 +22,16 @@ const _depthParameters = 'lightDepthParameters';
 /// slices. Both bind BufferCamera filled for the grid's size and group 0's
 /// base light buffers (no key light, no slot mask: the grid holds every
 /// listed light). [ORACLE2 ep201 Treasure Room Intro, eids 2269, 2274]
-void s2AddLightGrid(S2Frame f) {
+void addLightGrid(BuildFrame f) {
   final c = f.context;
-  final d = S2PostDraws(f);
-  final grid = c.targets[S2Targets.lightGrid]!;
+  final d = PostDraws(f);
+  final grid = c.targets[TargetNames.lightGrid]!;
   final camera = d.camera(grid.width, grid.height);
-  final light = s2DrawLightBlocks(f, 0, 0);
+  final light = drawLightBlocks(f, 0, 0);
   final blocks = {'BufferCamera': camera, ...light};
   c.buffer(_depthParameters, 16);
-  const params = S2BufferRef(_depthParameters, format: 'R32G32B32A32_FLOAT');
-  f.lightDepthParameters = const S2BufferTextureRef(params);
+  const params = BufferRef(_depthParameters, format: 'R32G32B32A32_FLOAT');
+  f.lightDepthParameters = const BufferTextureRef(params);
   d
     ..dispatch(
       'lightDepthParameters',
@@ -45,8 +45,8 @@ void s2AddLightGrid(S2Frame f) {
       d.program('CS_LightClustering'),
       [(grid.width + 3) ~/ 4, (grid.height + 3) ~/ 4, _slices ~/ 4],
       blocks: blocks,
-      textures: {'sLightEnvDepthParameters': const S2BufferTextureRef(params)},
-      storage: {'u0': const S2ImageRef(S2Targets.lightGrid)},
+      textures: {'sLightEnvDepthParameters': const BufferTextureRef(params)},
+      storage: {'u0': const ImageRef(TargetNames.lightGrid)},
     );
   assert(grid.width == (c.width + _tile - 1) ~/ _tile);
 }

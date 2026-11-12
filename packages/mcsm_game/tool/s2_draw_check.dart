@@ -34,7 +34,7 @@ const _passTypes = {65: 0, 15: 5, 46: 2, 3: 2, 4: 2, 9: 2, 10: 2};
 /// Dynamic bits each oracle pass adds: the cascade shadow pass draws with
 /// MESH_SHADOW_CASCADE, the light shadow passes 4 and 9 with
 /// VAR_CAMERA_CLIP_PLANES.
-const _passBits = {46: s2MeshShadowCascade, 4: 1 << 13, 9: 1 << 13};
+const _passBits = {46: meshShadowCascade, 4: 1 << 13, 9: 1 << 13};
 
 Future<void> main(List<String> args) async {
   final pos = [
@@ -90,7 +90,7 @@ Future<void> main(List<String> args) async {
   }
   final rt = g.runtime;
   final sliceDir = _sliceDir(rt.slice.root);
-  final index = S2ShaderIndex.load(sliceDir)!;
+  final index = ShaderIndex.load(sliceDir)!;
   final byChecksum = {
     for (final MapEntry(:key, :value) in index.shaders.entries)
       if (value.json['checksum'] case final String c) c: key,
@@ -146,29 +146,29 @@ Future<void> main(List<String> args) async {
     final lm = lightmaps['$stem.d3dmesh'];
     final label = '$eid p${r['pass']} $agent b${batch.material}';
     final ours = <String, Uint8List>{
-      'BufferObject': s2BufferObject(
+      'BufferObject': bufferObject(
         index.members[3]!,
         world,
-        S2ObjectInputs.fromKeys(agentKey),
+        ObjectInputs.fromKeys(agentKey),
       ),
-      'BufferInstance': s2BufferInstance(index.members[4]!, mesh, lightmap: lm),
+      'BufferInstance': bufferInstance(index.members[4]!, mesh, lightmap: lm),
     };
     final kin = [
       for (final b in mesh.batches)
         if (b.shadow == batch.shadow) b,
     ];
-    ours['BufferMeshBatch'] = s2BufferMeshBatch(
+    ours['BufferMeshBatch'] = bufferMeshBatch(
       index.members[22]!,
       kin.indexOf(batch),
       batch,
     );
     final (mat, chain) = material;
-    final mb = s2MaterialBuffers(
+    final mb = materialBuffers(
       mat,
       materialKeys: chain,
       agentKeys: agentKey,
-      draw: S2MaterialDrawInputs(
-        time: s2Float(agentKey, 'Render Material Time', 0),
+      draw: MaterialDrawInputs(
+        time: keyFloat(agentKey, 'Render Material Time', 0),
       ),
     );
     ours['BufferMaterialBase'] = mb.baseBytes;
@@ -210,7 +210,7 @@ String _sliceDir(String root) {
   throw StateError('no S2 shaders under $root');
 }
 
-S2MeshBatch? _batch(S2MeshStreams mesh, int start, bool shadow) {
+MeshBatch? _batch(MeshStreams mesh, int start, bool shadow) {
   for (final b in mesh.batches) {
     if (b.startIndex == start && b.shadow == shadow) return b;
   }
@@ -221,7 +221,7 @@ S2MeshBatch? _batch(S2MeshStreams mesh, int start, bool shadow) {
 /// shader names its `cb#` slots' blocks.
 Map<String, Uint8List> _exeBlocks(
   Map<String, Object?> r,
-  S2ShaderIndex index,
+  ShaderIndex index,
   Map<String, String> byChecksum,
   String dump,
 ) {
@@ -240,8 +240,8 @@ Map<String, Uint8List> _exeBlocks(
 }
 
 /// The scene lightmap entries of quality 0 by mesh file name.
-Map<String, S2LightmapEntry> _lightmaps(Iterable<Map<String, Object?>> agents) {
-  final out = <String, S2LightmapEntry>{};
+Map<String, LightmapEntry> _lightmaps(Iterable<Map<String, Object?>> agents) {
+  final out = <String, LightmapEntry>{};
   for (final a in agents) {
     final v = (a['keys'] as Map?)?['Render Scene Lightmap Data'];
     if (v is! Map) continue;
@@ -250,7 +250,7 @@ Map<String, S2LightmapEntry> _lightmaps(Iterable<Map<String, Object?>> agents) {
       List<double> d(String k) => [
         for (final x in e[k] as List) (x as num).toDouble(),
       ];
-      out[(e['mMeshName'] as Map)['name'] as String] = S2LightmapEntry(
+      out[(e['mMeshName'] as Map)['name'] as String] = LightmapEntry(
         d('mTextureScale'),
         d('mTextureOffset'),
         e['mTexturePage'] as int,
@@ -264,12 +264,12 @@ void _checkProgram(
   _Stats stats,
   String label,
   Map<String, Object?> r,
-  S2ShaderIndex index,
+  ShaderIndex index,
   Map<String, String> byChecksum,
-  S2MaterialSlot slot,
-  S2KeyValue chain,
-  S2MeshStreams mesh,
-  S2MeshBatch batch,
+  MaterialSlot slot,
+  KeyValue chain,
+  MeshStreams mesh,
+  MeshBatch batch,
   bool lightmapped,
   bool verbose,
 ) {
@@ -279,8 +279,8 @@ void _checkProgram(
   String? id(String stage) =>
       byChecksum[('${stages[stage]?['shader']}').split('.').last];
   final vs = id('Vertex'), ps = id('Pixel');
-  final blend = s2Enum(chain, _hex('Material - Blend Mode'), 0);
-  final translucent = s2Translucent(blend);
+  final blend = keyEnum(chain, _hex('Material - Blend Mode'), 0);
+  final translucent = drawsTranslucent(blend);
   // The light environment's bits are this check's input: the exe's own
   // program for the draw names them; every other bit is chosen here.
   int? lightBits;
@@ -290,24 +290,24 @@ void _checkProgram(
       break;
     }
   }
-  final choice = s2ChooseProgram(
+  final choice = chooseProgram(
     index,
     slot,
     passType,
-    staticRequest: s2StaticRequest(
+    staticRequest: staticRequest(
       skinned: mesh.skinned,
       lightmapped: lightmapped,
     ),
-    dynamicRequest: s2DynamicRequest(
+    dynamicRequest: dynamicRequest(
       lightBits: lightBits ?? 0,
       passBits: _passBits[r['pass']] ?? 0,
       blendMode: blend,
       translucent: translucent,
     ),
-    allowedDynamic: s2MaterialAllowedDynamic(
+    allowedDynamic: materialAllowedDynamic(
       slot,
-      lightModel: s2Enum(chain, _hex('Material - Light Model'), 3),
-      rimEnabled: s2Bool(chain, _hex('Material - Light Rim Enable'), false),
+      lightModel: keyEnum(chain, _hex('Material - Light Model'), 3),
+      rimEnabled: keyBool(chain, _hex('Material - Light Rim Enable'), false),
     ),
   );
   final pass = choice?.program?.passes.first;
@@ -321,13 +321,13 @@ void _checkProgram(
       'blend=$blend',
     );
   }
-  final effect = s2PassEffect(passType)!;
-  final state = s2MeshDrawState(
+  final effect = passEffect(passType)!;
+  final state = meshDrawState(
     effect,
     blendMode: blend,
     translucent: translucent,
     doubleSided:
-        s2Bool(chain, _hex('Material - Double Sided'), false) ||
+        keyBool(chain, _hex('Material - Double Sided'), false) ||
         (batch.json['usage'] as int) & 4 != 0,
     glows: slot.glows,
   );
@@ -340,7 +340,7 @@ void _checkProgram(
 
 /// Where [s] differs from the draw's recorded Vulkan state (DXVK's: front
 /// faces counter-clockwise under its flipped viewport, as D3D's clockwise).
-List<String> _stateDiffs(S2DrawState s, Map<String, Object?> r, int effect) {
+List<String> _stateDiffs(DrawState s, Map<String, Object?> r, int effect) {
   final out = <String>[];
   final raster = r['raster'] as Map, depth = r['depth'] as Map;
   final cull = (raster['cull'] as String).toLowerCase();
@@ -363,19 +363,19 @@ List<String> _stateDiffs(S2DrawState s, Map<String, Object?> r, int effect) {
   return out;
 }
 
-String _hex(String name) => s2SymbolConcat('0' * 16, name);
+String _hex(String name) => symbolConcat('0' * 16, name);
 
 /// The slice's mesh streams and materials, with each material's property
 /// chain (its own keys, then its parent props in order, depth first).
 class _SliceData {
   _SliceData(this.dir);
   final String dir;
-  final _streams = <String, S2MeshStreams?>{};
+  final _streams = <String, MeshStreams?>{};
   final _props = <String, Map<String, Object?>?>{};
 
-  S2MeshStreams? streams(String stem) => _streams.putIfAbsent(stem, () {
+  MeshStreams? streams(String stem) => _streams.putIfAbsent(stem, () {
     final f = File('$dir/meshes/$stem.glb');
-    return f.existsSync() ? S2MeshStreams.parse(f.readAsBytesSync()) : null;
+    return f.existsSync() ? MeshStreams.parse(f.readAsBytesSync()) : null;
   });
 
   /// Embedded material props (own keys, parents) by mMaterialName, from
@@ -395,7 +395,7 @@ class _SliceData {
           final v = (mat?['properties'] as Map?)?['__T3MaterialData__'];
           if (v is! Map) continue;
           final name = ((v['value'] as Map)['mMaterialName'] as Map)[r'$sym'];
-          out.putIfAbsent(s2Hex64(name as String), () => mat!);
+          out.putIfAbsent(symbolHex(name as String), () => mat!);
         }
       }
     }
@@ -404,14 +404,10 @@ class _SliceData {
 
   /// Batch material [index] of [mesh]: its compiled data from the mirror
   /// (by the mesh's material handle) and its property chain.
-  (S2Material, S2KeyValue)? material(
-    String stem,
-    S2MeshStreams mesh,
-    int index,
-  ) {
-    final handle = s2Hex64(mesh.materialHandles[index]);
-    for (final e in S2SliceMaterials(dir).of('$stem.d3dmesh')) {
-      if (s2Hex64(e['resource'] as String) != handle) continue;
+  (T3Material, KeyValue)? material(String stem, MeshStreams mesh, int index) {
+    final handle = symbolHex(mesh.materialHandles[index]);
+    for (final e in SliceMaterials(dir).of('$stem.d3dmesh')) {
+      if (symbolHex(e['resource'] as String) != handle) continue;
       final name = e['name'] as String;
       final m = _embedded[name] ?? const {};
       final props = ((m['properties'] as Map?) ?? const {})
@@ -433,7 +429,7 @@ class _SliceData {
         return null;
       }
 
-      return (S2Material.fromRecord(e), chain);
+      return (T3Material.fromRecord(e), chain);
     }
     return null;
   }
@@ -450,7 +446,7 @@ class _SliceData {
     });
     if (p == null) return null;
     for (final e in (p['props'] as List).cast<Map>()) {
-      if (s2Hex64((e['key'] as Map)[r'$sym'] as String) == key) {
+      if (symbolHex((e['key'] as Map)[r'$sym'] as String) == key) {
         return e['value'];
       }
     }
@@ -474,7 +470,7 @@ class _Stats {
     String block,
     Uint8List mine,
     Uint8List theirs,
-    Map<String, S2Member>? members,
+    Map<String, BufferMember>? members,
     bool verbose,
   ) {
     final a = Uint32List.sublistView(mine);
@@ -489,7 +485,7 @@ class _Stats {
       for (final MapEntry(:key, :value) in members.entries) {
         final span = value.count > 0
             ? value.count * (value.type == 7 ? 16 : 4)
-            : s2MemberWidth(value.type);
+            : memberWidth(value.type);
         for (var k = 0; k < span; k++) {
           names[value.offset + k] = key;
         }

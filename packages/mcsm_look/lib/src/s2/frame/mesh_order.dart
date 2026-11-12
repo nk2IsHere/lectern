@@ -3,9 +3,9 @@ import 'dart:math' as math;
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
-import '../msvc_sort.dart';
+import '../../render/frame_source.dart';
+import '../../render/msvc_sort.dart';
 import 'frame_builder.dart';
-import 'frame_source.dart';
 import 'mesh_draws.dart';
 
 // Each render list executes sorted: its instances in an array, std::sort
@@ -16,13 +16,13 @@ import 'mesh_draws.dart';
 // [ORACLE2 ep201 Treasure Room Intro]
 
 /// [draws] as the list holds them: agents last first, batches in order.
-/// The draws come with each agent's together (s2MeshDraws' order, kept by
+/// The draws come with each agent's together (meshDraws' order, kept by
 /// the filters), so the agents' runs are taken last first; a list where an
 /// agent comes back after another is grouped by name.
-List<S2MeshDraw> _listOrder(List<S2MeshDraw> draws) {
+List<MeshDraw> _listOrder(List<MeshDraw> draws) {
   final starts = <int>[];
-  final seen = HashSet<S2SceneAgent>.identity();
-  S2SceneAgent? last;
+  final seen = HashSet<SceneAgent>.identity();
+  SceneAgent? last;
   for (var i = 0; i < draws.length; i++) {
     final a = draws[i].agent;
     if (identical(a, last)) continue;
@@ -30,7 +30,7 @@ List<S2MeshDraw> _listOrder(List<S2MeshDraw> draws) {
     starts.add(i);
     last = a;
   }
-  final out = <S2MeshDraw>[];
+  final out = <MeshDraw>[];
   var end = draws.length;
   for (var r = starts.length - 1; r >= 0; r--) {
     out.addAll(draws.getRange(starts[r], end));
@@ -39,8 +39,8 @@ List<S2MeshDraw> _listOrder(List<S2MeshDraw> draws) {
   return out;
 }
 
-List<S2MeshDraw> _listOrderByName(List<S2MeshDraw> draws) {
-  final byAgent = <String, List<S2MeshDraw>>{};
+List<MeshDraw> _listOrderByName(List<MeshDraw> draws) {
+  final byAgent = <String, List<MeshDraw>>{};
   for (final d in draws) {
     (byAgent[d.agent.name] ??= []).add(d);
   }
@@ -50,7 +50,7 @@ List<S2MeshDraw> _listOrderByName(List<S2MeshDraw> draws) {
 /// The draw's view depth: its mesh's bounding-sphere centre along the
 /// camera's forward axis (the render object's depth; which point the exe
 /// takes is not traced). [INF]
-double _depth(S2Frame f, S2MeshDraw d) {
+double _depth(BuildFrame f, MeshDraw d) {
   final p = f.cameraState.position, q = f.cameraState.rotation;
   // The camera looks along its local +Z (camera_buffer.dart).
   final x = q[0], y = q[1], z = q[2], w = q[3];
@@ -70,7 +70,7 @@ double _fraction(double d) {
   return ucrt.r32(c * ucrt.r32(0.005));
 }
 
-int _layer(S2MeshDraw d) => d.renderLayer;
+int _layer(MeshDraw d) => d.renderLayer;
 
 /// The opaque depth key (G-buffer, shadow maps): the depth fraction in ten
 /// bits, near first. [formats/s2/frame.md]
@@ -80,7 +80,7 @@ int _opaqueKey(double d) => (_fraction(d) * 1023).truncate() << 36;
 /// out): Render Layer, the depth fraction reversed in ten bits (far first)
 /// and the sub-index (the batch index + 2, clamped to ten bits, as S1's).
 /// [formats/s2/frame.md]
-int _alphaKey(S2MeshDraw d, double depth) {
+int _alphaKey(MeshDraw d, double depth) {
   final far = (ucrt.r32(1 - _fraction(depth)) * 1023).truncate();
   final sub = math.min(d.batchIndex + 2, 0x3ff);
   return (_layer(d) << 10 | far) << 10 | sub;
@@ -90,16 +90,16 @@ int _alphaKey(S2MeshDraw d, double depth) {
 /// 0), Render Layer, then the program and the material instance. The exe
 /// takes bits 8–25 of their addresses there; the port ranks them by first
 /// use in list order instead. [formats/s2/frame.md] [INF]
-List<S2MeshDraw> _mainOrder(
-  List<S2MeshDraw> list,
-  String Function(S2MeshDraw) program,
+List<MeshDraw> _mainOrder(
+  List<MeshDraw> list,
+  String Function(MeshDraw) program,
 ) {
   final programs = <String, int>{};
   // The material object is the slice's one per mesh and index; ranked per
   // agent (its draws come together, the agent's table found once a run).
   final materials = <String, HashMap<Object, int>>{};
   var nMaterials = 0;
-  S2SceneAgent? last;
+  SceneAgent? last;
   var ranks = HashMap<Object, int>.identity();
   // Kind, layer, program and material rank packed high to low (2, 16, 22
   // and 22 bits): one integer compares as the four in turn.
@@ -123,28 +123,28 @@ const _alphaTestModes = {2, 3, 4, 10, 11, 12, 13, 14};
 
 /// [list] sorted by [keys] (one per draw, ascending) with the exe's sort:
 /// its indices sort as the draws would, comparing the same keys.
-List<S2MeshDraw> _sorted(List<S2MeshDraw> list, List<int> keys) {
+List<MeshDraw> _sorted(List<MeshDraw> list, List<int> keys) {
   final order = List.generate(list.length, (i) => i);
   msvcSort(order, (a, b) => keys[a] < keys[b]);
   return [for (final i in order) list[i]];
 }
 
 /// The G-buffer's draw order: the opaque depth key over the list.
-List<S2MeshDraw> s2SortOpaque(S2Frame f, List<S2MeshDraw> draws) {
+List<MeshDraw> sortOpaque(BuildFrame f, List<MeshDraw> draws) {
   final v = _listOrder(draws);
   return _sorted(v, [for (final d in v) _opaqueKey(_depth(f, d))]);
 }
 
 /// The main pass's opaque order (see [_mainOrder]); [program] names a
 /// draw's program.
-List<S2MeshDraw> s2SortMain(
-  S2Frame f,
-  List<S2MeshDraw> draws,
-  String Function(S2MeshDraw d) program,
+List<MeshDraw> sortMain(
+  BuildFrame f,
+  List<MeshDraw> draws,
+  String Function(MeshDraw d) program,
 ) => _mainOrder(_listOrder(draws), program);
 
 /// The main pass's blended draws by the blended key.
-List<S2MeshDraw> s2SortTranslucent(S2Frame f, List<S2MeshDraw> draws) {
+List<MeshDraw> sortTranslucent(BuildFrame f, List<MeshDraw> draws) {
   final v = _listOrder(draws);
   final key = {for (final d in v) d: _alphaKey(d, _depth(f, d))};
   msvcSort(v, (a, b) => key[a]! < key[b]!);
@@ -157,15 +157,15 @@ List<S2MeshDraw> s2SortTranslucent(S2Frame f, List<S2MeshDraw> draws) {
 /// in the list, agents last first, then [others] in order [INF the
 /// buckets' place in the unsorted list]. Returns meshes and [others]'
 /// items in draw order.
-List<Object> s2SortBlendedWith(
-  S2Frame f,
-  List<S2MeshDraw> draws,
+List<Object> sortBlendedWith(
+  BuildFrame f,
+  List<MeshDraw> draws,
   List<(int, Object)> others,
 ) {
   final v = <Object>[..._listOrder(draws), for (final o in others) o.$2];
   final key = <Object, int>{
     for (final d in v)
-      if (d is S2MeshDraw) d: _alphaKey(d, _depth(f, d)),
+      if (d is MeshDraw) d: _alphaKey(d, _depth(f, d)),
     for (final o in others) o.$2: o.$1,
   };
   msvcSort(v, (a, b) => key[a]! < key[b]!);
@@ -175,14 +175,14 @@ List<Object> s2SortBlendedWith(
 /// The blended key of a draw on Render Layer [layer] at view depth
 /// [depth] with sub-index [sub] (the UI views' texts sort with their
 /// meshes by it; formats/s2/frame.md "Which batches draw").
-int s2BlendedKey(int layer, double depth, int sub) {
+int blendedKey(int layer, double depth, int sub) {
   final l = layer.clamp(-0x8000, 0x7fff) + 0x8000;
   final far = (ucrt.r32(1 - _fraction(depth)) * 1023).truncate();
   return (l << 10 | far) << 10 | math.min(sub, 0x3ff);
 }
 
 /// [d]'s blended key in [f]'s view, and its view depth.
-(int, double) s2MeshBlendedKey(S2Frame f, S2MeshDraw d) {
+(int, double) meshBlendedKey(BuildFrame f, MeshDraw d) {
   final depth = _depth(f, d);
   return (_alphaKey(d, depth), depth);
 }

@@ -1,6 +1,6 @@
 import 'package:mcsm_convert/mcsm_convert.dart' show SelectedProgram;
 import 'package:mcsm_look/mcsm_look.dart'
-    show s2NormalizeDynamic, s2NormalizeStatic, s2PassEffect, s2StaticRequest;
+    show normalizeDynamic, normalizeStatic, passEffect, staticRequest;
 import 'package:telltale/telltale.dart' show s2EngineProgramCrc;
 
 /// One material pass a slice's meshes can draw: the pass type, the CRC its
@@ -31,14 +31,14 @@ List<SelectedProgram> selectS2DrawablePrograms(
 }) {
   final statics = <(int, int), Set<int>>{};
   for (final p in passes) {
-    final effect = s2PassEffect(p.passType);
+    final effect = passEffect(p.passType);
     if (effect == null) continue;
     final set = statics[(effect, p.crc)] ??= {};
     for (final h in hbao) {
       set.add(
-        s2NormalizeStatic(
+        normalizeStatic(
           effect,
-          s2StaticRequest(
+          staticRequest(
             skinned: p.skinned,
             lightmapped: p.lightmapped,
             hbao: h,
@@ -65,7 +65,7 @@ bool _drawable(
   if (k.quality != quality) return false;
   final allowed = statics[(k.effect, k.materialCrc)];
   if (allowed == null || !allowed.contains(k.staticFeatures)) return false;
-  return s2NormalizeDynamic(
+  return normalizeDynamic(
         k.effect,
         k.staticFeatures,
         k.dynamicFeatures,

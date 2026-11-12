@@ -30,7 +30,7 @@ void main() {
   test('a rig volume is each posed bone sphere as a box, unioned', () {
     final out = Float64List(6);
     expect(
-      s2PoseBoneSpheres(Int32List.fromList([0, 1]), spheres, skin, out),
+      poseBoneSpheres(Int32List.fromList([0, 1]), spheres, skin, out),
       isTrue,
     );
     // The costume's body sphere (radius 1.92) holds the head one, so the
@@ -47,7 +47,7 @@ void main() {
 
   test('its corners through Reuben\'s world fill the exe\'s rig camera', () {
     final out = Float64List(6);
-    s2PoseBoneSpheres(Int32List.fromList([0, 1]), spheres, skin, out);
+    poseBoneSpheres(Int32List.fromList([0, 1]), spheres, skin, out);
     // Reuben's sWorldMatrix rows and the rig camera's sViewMatrix (row
     // vectors) and projection, as the capture holds them.
     const world = [

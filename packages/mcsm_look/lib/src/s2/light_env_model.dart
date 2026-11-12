@@ -1,9 +1,9 @@
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
-import 'constant_block.dart';
+import '../render/constant_block.dart';
 
 /// EnvLight types (`EnvLight - Type`).
-abstract final class S2LightType {
+abstract final class LightType {
   static const point = 0, spot = 1, directional = 2, ambient = 3;
 
   /// The type whose ambient light has a direction (spherical-harmonic lobe).
@@ -11,17 +11,17 @@ abstract final class S2LightType {
 }
 
 /// `EnvLight - Mobility`.
-abstract final class S2LightMobility {
+abstract final class LightMobility {
   static const static_ = 0, stationary = 1, moveable = 2;
 }
 
 /// An EnvLight as the exe's light block holds it (formats/s2/lighting.md
 /// "The light block"): its keys, in float32, and its world frame.
-class S2EnvLight {
-  S2EnvLight({
+class EnvLight {
+  EnvLight({
     required this.name,
-    this.type = S2LightType.point,
-    this.mobility = S2LightMobility.stationary,
+    this.type = LightType.point,
+    this.mobility = LightMobility.stationary,
     this.shadowType = 0,
     this.shadowQuality = 0,
     this.lodBehavior = 0,
@@ -60,9 +60,9 @@ class S2EnvLight {
   /// [rotation] as a quaternion x, y, z, w, the agent node's, as floats);
   /// [visible] is the agent's Runtime: Visible. The light's own Local
   /// Position and Rotation are composed onto the frame. [INF]
-  factory S2EnvLight.fromKeys(
+  factory EnvLight.fromKeys(
     String name,
-    S2KeyValue key, {
+    KeyValue key, {
     required List<double> position,
     required List<double> rotation,
     bool visible = true,
@@ -74,7 +74,7 @@ class S2EnvLight {
     final local = key('EnvLight - Local Position');
     final p = [for (final x in position) r(x)];
     if (local is List && local.length >= 3) {
-      final o = s2Rotate(q, [for (var i = 0; i < 3; i++) r(_d(local[i]))]);
+      final o = quatRotate(q, [for (var i = 0; i < 3; i++) r(_d(local[i]))]);
       for (var i = 0; i < 3; i++) {
         p[i] = r(p[i] + o[i]);
       }
@@ -95,7 +95,7 @@ class S2EnvLight {
       }
     }
     final nt = key('EnvLight - NPR Band Thresholds');
-    return S2EnvLight(
+    return EnvLight(
       name: name,
       type: _enum(key('EnvLight - Type'), 0),
       mobility: _enum(key('EnvLight - Mobility'), 1),
@@ -104,9 +104,9 @@ class S2EnvLight {
       lodBehavior: _enum(key('EnvLight - LOD Behavior'), 0),
       position: p,
       rotation: world,
-      axisX: s2Rotate(world, const [1, 0, 0]),
-      axisY: s2Rotate(world, const [0, 1, 0]),
-      axisZ: s2Rotate(world, const [0, 0, 1]),
+      axisX: quatRotate(world, const [1, 0, 0]),
+      axisY: quatRotate(world, const [0, 1, 0]),
+      axisZ: quatRotate(world, const [0, 0, 1]),
       colour: _colour(key('EnvLight - Color')),
       intensity: f('Intensity', 1),
       dimmer: f('Intensity Dimmer', 1),
@@ -120,8 +120,8 @@ class S2EnvLight {
       radius: f('Radius', 1),
       opacity: f('Opacity', 0),
       falloff: f('Distance Falloff', 2),
-      innerAngle: s2SpotAngle(f('Spot Angle Inner', 5)),
-      outerAngle: s2SpotAngle(f('Spot Angle Outer', 45)),
+      innerAngle: spotAngle(f('Spot Angle Inner', 5)),
+      outerAngle: spotAngle(f('Spot Angle Outer', 45)),
       shadowModulated: f('Shadow Modulated Intensity', 1),
       shadowSoftness: f('Shadow Softness', 0),
       shadowNearClip: f('Shadow Near Clip', 0.2),
@@ -153,7 +153,7 @@ class S2EnvLight {
   final List<double> rotation;
 
   /// World position, and the light's world X, Y and Z axes (its rotation
-  /// applied to the unit axes, [s2Rotate]; the exe normalises directions
+  /// applied to the unit axes, [quatRotate]; the exe normalises directions
   /// itself).
   final List<double> position, axisX, axisY, axisZ;
 
@@ -163,7 +163,7 @@ class S2EnvLight {
   final List<double> nprThresholds;
   final double wrap, radius, opacity, falloff;
 
-  /// Spot cone angles in radians, as the setters store them ([s2SpotAngle]).
+  /// Spot cone angles in radians, as the setters store them ([spotAngle]).
   final double innerAngle, outerAngle;
   final double shadowModulated, shadowNearClip, shadowDepthBias;
 
@@ -187,7 +187,7 @@ class S2EnvLight {
 
 /// A spot angle as the light's setters store it: degrees clamped to
 /// [0.1, 179], in radians (formats/s2/enlighten.md "Light gather").
-double s2SpotAngle(double degrees) {
+double spotAngle(double degrees) {
   final d = ucrt.r32(degrees);
   final c = d - _minAngle >= 0 ? d : _minAngle;
   return ucrt.r32((c - _maxAngle >= 0 ? _maxAngle : c) * _degToRad);
@@ -198,8 +198,8 @@ final _degToRad = ucrt.r32(0.0174532924);
 
 /// An Environment agent's fog (`Env - …` keys), as one light group's state
 /// takes it (formats/s2/lighting.md "Light groups").
-class S2Environment {
-  const S2Environment({
+class Environment {
+  const Environment({
     this.priority = 0,
     this.fogColour = const [1, 1, 1, 1],
     this.fogStart = 0,
@@ -211,10 +211,10 @@ class S2Environment {
     this.flags = 0x70003,
   });
 
-  factory S2Environment.fromKeys(S2KeyValue key) {
+  factory Environment.fromKeys(KeyValue key) {
     double f(String k, double d) => ucrt.r32(_num(key('Env - $k'), d));
     bool b(String k) => key('Env - $k') != false;
-    return S2Environment(
+    return Environment(
       priority: _num(key('Env - Priority'), 0).toInt().toSigned(32),
       fogColour: _colour(key('Env - Fog Color')),
       fogStart: f('Fog Start Distance', 0),
@@ -244,15 +244,15 @@ class S2Environment {
 }
 
 /// An EnvLightGroup agent (`EnvLightGroup - …` keys).
-class S2LightGroup {
-  const S2LightGroup({
+class LightGroup {
+  const LightGroup({
     this.priority = 0,
     this.enlighten = 1,
     this.groups = 1,
     this.enabled = true,
   });
 
-  factory S2LightGroup.fromKeys(S2KeyValue key) => S2LightGroup(
+  factory LightGroup.fromKeys(KeyValue key) => LightGroup(
     priority: _num(key('EnvLightGroup - Priority'), 0).toInt().toSigned(32),
     enlighten: ucrt.r32(_num(key('EnvLightGroup - Enlighten Intensity'), 1)),
     groups: _flags(key('EnvLightGroup - Groups'), 1),
@@ -292,7 +292,7 @@ List<double> _colour(Object? c) => [
 
 /// [v] turned by the quaternion [q] (x, y, z, w) in float32, in the exe's
 /// order: t = 2 (q × v), v + w t + q × t.
-List<double> s2Rotate(List<double> q, List<double> v) {
+List<double> quatRotate(List<double> q, List<double> v) {
   final r = ucrt.r32;
   final (qx, qy, qz, qw) = (q[0], q[1], q[2], q[3]);
   final two = 2.0;

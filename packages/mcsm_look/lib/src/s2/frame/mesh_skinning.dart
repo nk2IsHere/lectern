@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
-import '../constant_block.dart';
-import '../frame_plan.dart';
-import '../shader_index.dart';
+import '../../render/constant_block.dart';
+import '../../render/frame_plan.dart';
+import '../../render/shader_index.dart';
 import 'frame_builder.dart';
 import 'mesh_draws.dart';
 
@@ -12,7 +12,7 @@ part 'mesh_skin_batch.dart';
 /// it, its output buffer, the mesh's place in it (bytes; 0 but in the
 /// batch's shared buffer) and its vertex stride.
 typedef _Skinned = ({
-  S2MeshDraw draw,
+  MeshDraw draw,
   String buffer,
   int base,
   int stride,
@@ -40,8 +40,8 @@ final _meshBlocks = Expando<Uint8List>('s2 skinning mesh blocks');
 
 /// Marks where CS_ApplySkinning runs, first in the frame
 /// (formats/s2/frame.md "The pass list"); the dispatches go in there once
-/// the passes have asked for their skinned meshes ([s2FinishSkinning]).
-void s2MarkSkinning(S2Frame f) => _skinAt[f] = f.context.passes.length;
+/// the passes have asked for their skinned meshes ([finishSkinning]).
+void markSkinning(BuildFrame f) => _skinAt[f] = f.context.passes.length;
 
 /// The vertex inputs a skinned draw of [d] reads from its mesh's skinned
 /// buffer, by the vertex shader's input registers: CS_ApplySkinning writes
@@ -50,13 +50,13 @@ void s2MarkSkinning(S2Frame f) => _skinAt[f] = f.context.passes.length;
 /// and TANGENT; the other inputs (UVs, colours) come from the mesh's own
 /// streams. Registers the mesh for this frame's skinning. [ORACLE2 ep201
 /// Treasure Room Intro, first choice]
-Map<int, (S2BufferRef, int, String)> s2SkinnedStreams(
-  S2Frame f,
-  S2MeshDraw d,
-  S2Shader vertex,
+Map<int, (BufferRef, int, String)> skinnedStreams(
+  BuildFrame f,
+  MeshDraw d,
+  ShaderRecord vertex,
 ) {
   final s = _register(f, d);
-  int? offset(S2Attribute a) => switch ((a.semantic, a.index)) {
+  int? offset(Attribute a) => switch ((a.semantic, a.index)) {
     ('TEXCOORD', 7) => 0,
     ('NORMAL', 0) when s.normals > 0 => 12,
     ('TANGENT', 0) when s.normals > 1 => 16,
@@ -67,7 +67,7 @@ Map<int, (S2BufferRef, int, String)> s2SkinnedStreams(
     for (final a in vertex.attributes)
       if (offset(a) case final o?)
         a.register: (
-          S2BufferRef(s.buffer, offset: s.base + o),
+          BufferRef(s.buffer, offset: s.base + o),
           s.stride,
           o == 0 ? 'R32G32B32_FLOAT' : 'R8G8B8A8_SNORM',
         ),
@@ -77,7 +77,7 @@ Map<int, (S2BufferRef, int, String)> s2SkinnedStreams(
 /// A skinned mesh's output buffer and dispatch names, the same strings
 /// every frame: the plan codec looks each up by its hash, which a string
 /// keeps once computed.
-(String, String) _names(S2MeshDraw d) =>
+(String, String) _names(MeshDraw d) =>
     (_skinNames[d.agent.name] ??= {})[d.stem] ??= (
       'skin:${d.agent.name}/${d.stem}',
       'skin ${d.agent.name}/${d.stem}',
@@ -85,11 +85,11 @@ Map<int, (S2BufferRef, int, String)> s2SkinnedStreams(
 
 final _skinNames = <String, Map<String, (String, String)>>{};
 
-/// Registers [d]'s mesh for this frame's skinning, as [s2SkinnedStreams]
+/// Registers [d]'s mesh for this frame's skinning, as [skinnedStreams]
 /// does (a kept draw's, which reads its streams no more).
-void s2RegisterSkinning(S2Frame f, S2MeshDraw d) => _register(f, d);
+void registerSkinning(BuildFrame f, MeshDraw d) => _register(f, d);
 
-_Skinned _register(S2Frame f, S2MeshDraw d) {
+_Skinned _register(BuildFrame f, MeshDraw d) {
   // The draw's own entry once it asked in this frame (the draws are kept
   // from frame to frame); else by agent and mesh name (strings the frame
   // keeps, their hashes cached).
@@ -103,7 +103,7 @@ _Skinned _register(S2Frame f, S2MeshDraw d) {
   return s;
 }
 
-_Skinned _newSkinned(S2Frame f, _SkinnedMeshes all, S2MeshDraw d) {
+_Skinned _newSkinned(BuildFrame f, _SkinnedMeshes all, MeshDraw d) {
   final (bufferName, _) = _names(d);
   // Normal, tangent and the second normal follow the blend indices at
   // fixed source offsets 24, 28 and 32; each present adds 4 bytes out.
@@ -116,7 +116,7 @@ _Skinned _newSkinned(S2Frame f, _SkinnedMeshes all, S2MeshDraw d) {
   final s = (
     draw: d,
     buffer: batched
-        ? s2SkinBatchOut
+        ? skinBatchOut
         : f.context.buffer(bufferName, d.mesh.vertexCount * stride),
     base: batched ? _batchOut(f, d, stride) : 0,
     stride: stride,
@@ -127,26 +127,26 @@ _Skinned _newSkinned(S2Frame f, _SkinnedMeshes all, S2MeshDraw d) {
 }
 
 /// CS_ApplySkinning for each skinned mesh the frame's passes drew, agents
-/// and their meshes last first, inserted where [s2MarkSkinning] marked:
+/// and their meshes last first, inserted where [markSkinning] marked:
 /// 64 vertices a group; BufferMesh with the vertex count and capacity, the
 /// normal count and the source and destination strides; the agent's
 /// BufferObject; the bone palette's matrices; the mesh's first vertex
 /// buffer in and the skinned buffer out. [ORACLE2 ep201 Treasure Room
 /// Intro]
-void s2FinishSkinning(S2Frame f) {
+void finishSkinning(BuildFrame f) {
   final at = _skinAt[f];
   final all = (f.skinnedMeshes as _SkinnedMeshes?)?.order;
   if (at == null || all == null || all.isEmpty) return;
   if ((f.skinnedMeshes as _SkinnedMeshes).batched ?? false) {
-    final batch = _finishBatched(f, all, s2SkinBatchShader);
+    final batch = _finishBatched(f, all, skinBatchShader);
     if (batch != null) f.context.passes.insert(at, batch);
     return;
   }
   final program = f.context.programOrNull('CS_ApplySkinning');
   if (program == null) return;
   final shader = f.index.shaders[program.passes[0].compute!];
-  final members = <String, S2Member>{
-    for (final b in shader?.blocks ?? const <S2Block>[])
+  final members = <String, BufferMember>{
+    for (final b in shader?.blocks ?? const <ShaderBlock>[])
       if (b.name == 'BufferMesh') ...f.index.members[b.parameter]!,
   };
   // The exe skins agents last first, each agent's meshes last first (the
@@ -156,7 +156,7 @@ void s2FinishSkinning(S2Frame f) {
   for (final (i, a) in f.source.agents.indexed) {
     agentAt[a.name] = i;
   }
-  final dispatches = <S2PassPlan>[];
+  final dispatches = <PassPlan>[];
   final shaderId = program.passes[0].compute!;
   final kept =
       (f.memory.passMemo['skinning'] ??= <String, _KeptSkin>{})
@@ -171,9 +171,9 @@ void s2FinishSkinning(S2Frame f) {
     // A mesh posed as last frame, bit for bit, with the same BufferObject
     // skins the same: its dispatch is kept (the plan codec and the runner
     // take it as before). One posed anew binds its palette and BufferObject
-    // by role (S2FrameRole) from then on, so its dispatch stays the same
+    // by role (FrameRole) from then on, so its dispatch stays the same
     // object while its bytes change each frame; a role, once taken, stays.
-    final object = s2DrawObjectBlock(f, d);
+    final object = drawObjectBlock(f, d);
     final name = _names(d).$2;
     final had = kept[name];
     final same =
@@ -202,18 +202,18 @@ void s2FinishSkinning(S2Frame f) {
     final n = d.mesh.vertexCount;
     // The mesh's alone (its counts and strides): one block for every frame.
     final mesh = _meshBlocks[d.mesh] ??=
-        (S2ConstantBlock(members)
+        (ConstantBlock(members)
               ..setUint('sMeshVertexCount', [n])
               ..setUint('sMeshDstVertexCapacity', [n])
               ..setUint('sMeshNormalCount', [s.normals])
               ..setUint('sMeshSrcVertexStride', [srcStride])
               ..setUint('sMeshDstVertexStride', [s.stride]))
             .bytes;
-    final plan = S2DispatchPlan(
+    final plan = DispatchPlan(
       name,
       shaderId,
       [(n + 63) >> 6, 1, 1],
-      S2Resources(
+      StageResources(
         blocks: {
           'BufferMesh': mesh,
           'BufferObject': roles
@@ -221,16 +221,16 @@ void s2FinishSkinning(S2Frame f) {
               : object,
         },
         textures: {
-          'sSkinningBuffer': S2BufferTexture(
+          'sSkinningBuffer': BufferTexture(
             roles ? f.context.role(_paletteRole(name), bytes) : bytes,
             'R32G32B32A32_FLOAT',
           ),
         },
         storage: {
-          'RawT1': S2InlineBuffer(
+          'RawT1': InlineBuffer(
             _sourceVertices[d.mesh] ??= Uint8List.fromList(src),
           ),
-          'RawU0': S2BufferRef(s.buffer),
+          'RawU0': BufferRef(s.buffer),
         },
       ),
     );
@@ -300,19 +300,19 @@ final class _KeptSkin {
   final String buffer;
   Float32List palette;
   Uint8List bytes;
-  final S2DispatchPlan plan;
+  final DispatchPlan plan;
   final bool roles;
 }
 
 /// The role a skinning dispatch [name] binds its palette by.
-S2FrameRole _paletteRole(String name) =>
-    _paletteRoles[name] ??= S2FrameRole('palette $name');
-final _paletteRoles = <String, S2FrameRole>{};
+FrameRole _paletteRole(String name) =>
+    _paletteRoles[name] ??= FrameRole('palette $name');
+final _paletteRoles = <String, FrameRole>{};
 
 /// The role of [d]'s agent's BufferObject, as its moving draws bind it.
-S2FrameRole _objectRole(S2MeshDraw d) =>
-    _objectRoles[d.agent.name] ??= S2FrameRole('BufferObject ${d.agent.name}');
-final _objectRoles = <String, S2FrameRole>{};
+FrameRole _objectRole(MeshDraw d) =>
+    _objectRoles[d.agent.name] ??= FrameRole('BufferObject ${d.agent.name}');
+final _objectRoles = <String, FrameRole>{};
 
 /// Whether [a] holds [b]'s floats bit for bit.
 bool _sameBits(Float32List a, Float32List b) {

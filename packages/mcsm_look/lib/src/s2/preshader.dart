@@ -5,8 +5,8 @@ import 'package:mcsm_math/ucrt.dart' as ucrt;
 /// One pre-shader of a material's compiled data (T3MaterialPreShader): the
 /// value type of its result, its flags (bit 1 picks the parameter buffer),
 /// where its byte code starts and the scalar its result is written to.
-class S2PreShader {
-  const S2PreShader(this.valueType, this.flags, this.offset, this.scalarOffset);
+class PreShader {
+  const PreShader(this.valueType, this.flags, this.offset, this.scalarOffset);
   final int valueType, flags, offset, scalarOffset;
 
   /// The parameter buffer it writes: 0 when flag bit 1 is set, else 1.
@@ -18,8 +18,8 @@ class S2PreShader {
 
 /// The float functions the byte code calls, the exe's UCRT ones by default
 /// (packages/mcsm_math ucrt.dart); a check can stand others in.
-class S2PreShaderMath {
-  const S2PreShaderMath();
+class PreShaderMath {
+  const PreShaderMath();
   double sin(double x) => ucrt.sinf(x);
   double cos(double x) => ucrt.cosf(x);
   double tan(double x) => ucrt.tanf(x);
@@ -37,20 +37,20 @@ class S2PreShaderMath {
 /// material's inputs change (formats/s2/materials.md "Pre-shaders"): each
 /// program is a byte code over a stack of four-float values that shares one
 /// stack with the programs before it; at its end the top value is taken and
-/// its first [S2PreShader.width] scalars go to [buffers] at the program's
+/// its first [PreShader.width] scalars go to [buffers] at the program's
 /// scalar offset (none when that offset is negative).
 ///
 /// [inputs] are the pre-shader parameter scalars (mPreShaderScalarOffset),
 /// [time] the value the time opcode pushes. Every step is the exe's SSE
 /// instruction in its operand order, NaNs included, so results are its bits
 /// on any host.
-void runS2PreShaders(
+void runPreShaders(
   Uint8List code,
-  List<S2PreShader> shaders,
+  List<PreShader> shaders,
   Float32List inputs,
   double time,
   List<Float32List> buffers, {
-  S2PreShaderMath math = const S2PreShaderMath(),
+  PreShaderMath math = const PreShaderMath(),
 }) {
   final vm = _PreShaderVm(code, inputs, time, math);
   for (final s in shaders) {
@@ -96,7 +96,7 @@ class _PreShaderVm {
   final Uint8List code;
   final Uint32List inputs;
   final int time;
-  final S2PreShaderMath math;
+  final PreShaderMath math;
   final w = Uint32List(64 * 4);
   late final s = w.buffer.asFloat32List();
   int n = 0;

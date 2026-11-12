@@ -7,7 +7,7 @@ import 'package:test/test.dart';
 void main() {
   test('blend modes −1 to 14 map to the exe’s classes', () {
     expect(
-      [for (var m = -1; m <= 14; m++) s2BlendClass(m)],
+      [for (var m = -1; m <= 14; m++) blendClass(m)],
       [0, 0, 2, 3, 1, 1, 0, 0, 0, 2, 2, 3, 1, 1, 1, 1],
     );
   });
@@ -15,7 +15,7 @@ void main() {
   test('forced alpha turns normal, alpha test, inverse alpha test and add '
       'into their alpha forms', () {
     expect(
-      [for (var m = -1; m <= 14; m++) s2AlphaBlendMode(m)],
+      [for (var m = -1; m <= 14; m++) alphaBlendMode(m)],
       [1, 1, 1, 2, 2, 10, 8, 6, 7, 8, 9, 10, 11, 12, 13, 14],
     );
   });

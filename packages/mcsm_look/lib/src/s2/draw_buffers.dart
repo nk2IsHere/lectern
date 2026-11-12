@@ -2,14 +2,14 @@ import 'dart:typed_data';
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
-import 'constant_block.dart';
-import 'matrix_s2.dart';
+import '../render/constant_block.dart';
+import 'exe_matrix.dart';
 import 'mesh_streams.dart';
 
 /// What BufferObject reads from a mesh agent, by the render property each
 /// field mirrors (formats/s2/shaders.md "BufferObject").
-class S2ObjectInputs {
-  const S2ObjectInputs({
+class ObjectInputs {
+  const ObjectInputs({
     this.alpha = -1,
     this.alphaMultiply = 1,
     this.materialTime = 0,
@@ -60,31 +60,31 @@ class S2ObjectInputs {
 
   /// From a mesh agent's keys; keys it lacks keep the defaults above (the
   /// render object's own initial values).
-  factory S2ObjectInputs.fromKeys(
-    S2KeyValue keys, {
+  factory ObjectInputs.fromKeys(
+    KeyValue keys, {
     List<double> enlightenUvTransform = const [1, 1, 0, 0],
-  }) => S2ObjectInputs(
-    alpha: s2Float(keys, 'Render Constant Alpha', -1),
-    alphaMultiply: s2Float(keys, 'Render Constant Alpha Multiply', 1),
-    materialTime: s2Float(keys, 'Render Material Time', 0),
-    rimBumpScale: s2Float(keys, 'Render Rim Bump Scale', 0),
-    diffuseColor: s2Vector(keys, 'Render Diffuse Color', const [1, 1, 1, 1]),
-    receiveShadowsIntensity: s2Float(keys, 'Receive Shadow Intensity', 1),
-    receiveShadowsDoublesided: s2Bool(
+  }) => ObjectInputs(
+    alpha: keyFloat(keys, 'Render Constant Alpha', -1),
+    alphaMultiply: keyFloat(keys, 'Render Constant Alpha Multiply', 1),
+    materialTime: keyFloat(keys, 'Render Material Time', 0),
+    rimBumpScale: keyFloat(keys, 'Render Rim Bump Scale', 0),
+    diffuseColor: keyVector(keys, 'Render Diffuse Color', const [1, 1, 1, 1]),
+    receiveShadowsIntensity: keyFloat(keys, 'Receive Shadow Intensity', 1),
+    receiveShadowsDoublesided: keyBool(
       keys,
       'Receive Shadows Doublesided',
       false,
     ),
-    brushScale: s2Float(keys, 'Render Brush Scale', 0),
-    brushNearDetailBias: s2Float(keys, 'Render Brush Near Detail Bias', 0),
-    brushFarDetailBias: s2Float(keys, 'Render Brush Far Detail Bias', 0),
-    brushForceEnable: s2Bool(keys, 'Render Brush Force Enable', false),
-    brushScaleByVertex: s2Bool(keys, 'Render Brush Scale By Vertex', false),
-    maskWrite: s2Enum(keys, 'Render Mask Write', 0),
-    maskTest: s2Enum(keys, 'Render Mask Test', 0),
+    brushScale: keyFloat(keys, 'Render Brush Scale', 0),
+    brushNearDetailBias: keyFloat(keys, 'Render Brush Near Detail Bias', 0),
+    brushFarDetailBias: keyFloat(keys, 'Render Brush Far Detail Bias', 0),
+    brushForceEnable: keyBool(keys, 'Render Brush Force Enable', false),
+    brushScaleByVertex: keyBool(keys, 'Render Brush Scale By Vertex', false),
+    maskWrite: keyEnum(keys, 'Render Mask Write', 0),
+    maskTest: keyEnum(keys, 'Render Mask Test', 0),
     enlightenUvTransform: enlightenUvTransform,
-    globalScale: s2Float(keys, 'Render Global Scale', 1),
-    axisScale: s2Vector(keys, 'Render Axis Scale', const [1, 1, 1]),
+    globalScale: keyFloat(keys, 'Render Global Scale', 1),
+    axisScale: keyVector(keys, 'Render Axis Scale', const [1, 1, 1]),
   );
 
   /// sObjectAlpha: Constant Alpha × Multiply while Constant Alpha is set.
@@ -99,23 +99,23 @@ class S2ObjectInputs {
 /// as Matrix4 storage (column-major, column vectors), which is the exe's
 /// row-major row-vector layout; the render scale is applied in object space
 /// first, as the exe does. sPrevWorldMatrix takes a world position to where
-/// it was last frame ([s2PrevWorldDelta]). Without reflection probes the
+/// it was last frame ([prevWorldDelta]). Without reflection probes the
 /// reflection rows stay identity and sReflectionIntensityShadow, never
 /// initialised there, is left zero.
-Uint8List s2BufferObject(
-  Map<String, S2Member> members,
+Uint8List bufferObject(
+  Map<String, BufferMember> members,
   Float32List world,
-  S2ObjectInputs o, {
+  ObjectInputs o, {
   Float32List? prevWorld,
 }) {
-  final b = S2ConstantBlock(members);
+  final b = ConstantBlock(members);
   final scale = Float32List(16)
     ..[0] = ucrt.r32(o.globalScale * o.axisScale[0])
     ..[5] = ucrt.r32(o.globalScale * o.axisScale[1])
     ..[10] = ucrt.r32(o.globalScale * o.axisScale[2])
     ..[15] = 1;
   final w = _mul(scale, world);
-  final p = s2PrevWorldDelta(world, prevWorld);
+  final p = prevWorldDelta(world, prevWorld);
   for (var r = 0; r < 3; r++) {
     b.set('sWorldMatrix', [w[r], w[4 + r], w[8 + r], w[12 + r]], element: r);
     b.set('sPrevWorldMatrix', [
@@ -149,7 +149,7 @@ Uint8List s2BufferObject(
   b.set('sReflectionMatrix0', const [1, 0, 0]);
   b.set('sReflectionMatrix1', const [0, 1, 0]);
   b.set('sReflectionMatrix2', const [0, 0, 1]);
-  final (ref, mask) = s2MeshStencil(o.maskWrite, o.maskTest);
+  final (ref, mask) = meshStencil(o.maskWrite, o.maskTest);
   b.setUint('sStencilRef', [ref]);
   b.setUint('sStencilMask', [mask]);
   return b.bytes;
@@ -160,15 +160,15 @@ Uint8List s2BufferObject(
 /// Mask Test` ≠ 1), the reference 0x80 when the test is 2. Otherwise the
 /// exe leaves the mask unset; the oracle shows all ones there.
 /// [formats/s2/frame.md] [ORACLE2 ep201 Treasure Room Intro]
-(int, int) s2MeshStencil(int maskWrite, int maskTest) {
+(int, int) meshStencil(int maskWrite, int maskTest) {
   if (maskWrite == 1 && maskTest != 1) return (maskTest == 2 ? 0x80 : 0, 0x80);
   return (0, 0xffffffff);
 }
 
 /// One mesh's entry in the scene's `Render Scene Lightmap Data`
 /// (MeshSceneLightmapData::Entry) for the render quality.
-class S2LightmapEntry {
-  const S2LightmapEntry(this.scale, this.offset, this.page);
+class LightmapEntry {
+  const LightmapEntry(this.scale, this.offset, this.page);
   final List<double> scale, offset;
   final int page;
 }
@@ -180,14 +180,14 @@ class S2LightmapEntry {
 /// index is the page × 3 (one slice per lightmap basis) and the intensity
 /// 6 in every draw of the oracle capture; their sources in the exe are
 /// open. [ORACLE2 ep201 Treasure Room Intro] [LOCAL s2_draw_check]
-Uint8List s2BufferInstance(
-  Map<String, S2Member> members,
-  S2MeshStreams mesh, {
-  S2LightmapEntry? lightmap,
+Uint8List bufferInstance(
+  Map<String, BufferMember> members,
+  MeshStreams mesh, {
+  LightmapEntry? lightmap,
   double lightmapIntensity = 6,
   double alphaRef = 0,
 }) {
-  final b = S2ConstantBlock(members);
+  final b = ConstantBlock(members);
   if (lightmap != null) {
     b.set('sLightmapTransform', [...lightmap.offset, ...lightmap.scale]);
   }
@@ -211,12 +211,12 @@ Uint8List s2BufferInstance(
 /// mesh's batches of the same kind (shadow batches in the shadow passes),
 /// its first index and its triangle count, as unsigned integers; the
 /// adjacency start stays 0. [ORACLE2 ep201 Treasure Room Intro]
-Uint8List s2BufferMeshBatch(
-  Map<String, S2Member> members,
+Uint8List bufferMeshBatch(
+  Map<String, BufferMember> members,
   int batchIndex,
-  S2MeshBatch batch,
+  MeshBatch batch,
 ) {
-  final b = S2ConstantBlock(members)
+  final b = ConstantBlock(members)
     ..setUint('sMeshBatchIndex', [batchIndex])
     ..setUint('sMeshBatchStartIndex', [batch.startIndex])
     ..setUint('sMeshBatchNumPrimitives', [batch.numIndices ~/ 3])
@@ -233,8 +233,8 @@ final _gamma = ucrt.f32FromBits(0x400ccccd);
 /// has not drawn), in the exe's row-vector order and without the render
 /// scale (formats/s2/shaders.md "BufferObject"). The inverse is the rigid
 /// one; still objects come out as the exe's, rotations bit for bit.
-List<double> s2PrevWorldDelta(List<double> world, List<double>? prevWorld) =>
-    s2MatrixMultiply(_rigidInverse(world), prevWorld ?? world);
+List<double> prevWorldDelta(List<double> world, List<double>? prevWorld) =>
+    matrixMultiply(_rigidInverse(world), prevWorld ?? world);
 
 /// The inverse of a rotation-and-translation [m] in memory order (row
 /// vectors): the rotation's transpose and −(t · Rᵀ), each sum in float32.

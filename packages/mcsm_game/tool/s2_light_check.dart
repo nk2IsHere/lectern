@@ -46,7 +46,7 @@ Future<void> main(List<String> args) async {
     );
     return;
   }
-  final index = S2ShaderIndex.load(pos.first)!;
+  final index = ShaderIndex.load(pos.first)!;
   final checksums = (jsonDecode(File(sums).readAsStringSync()) as Map)
       .cast<String, int>();
   final eids = (_opt(args, 'eid') ?? '2307').split(',').map(int.parse).toSet();
@@ -77,9 +77,9 @@ Future<void> main(List<String> args) async {
   }
   final rt = g.runtime;
   final scene = g.scenes.bottomScene!;
-  final lights = <S2EnvLight>[];
-  final envs = <S2Environment>[];
-  final groups = <S2LightGroup>[];
+  final lights = <EnvLight>[];
+  final envs = <Environment>[];
+  final groups = <LightGroup>[];
   for (final a in scene.agents) {
     if (!a.alive) continue;
     final p = g.propsOf(a);
@@ -87,7 +87,7 @@ Future<void> main(List<String> args) async {
     if (key('EnvLight - Type') != null) {
       final (wp, wq) = a.world;
       lights.add(
-        S2EnvLight.fromKeys(
+        EnvLight.fromKeys(
           a.name,
           key,
           position: [wp.x, wp.y, wp.z],
@@ -96,9 +96,9 @@ Future<void> main(List<String> args) async {
         ),
       );
     }
-    if (key('Env - Groups') != null) envs.add(S2Environment.fromKeys(key));
+    if (key('Env - Groups') != null) envs.add(Environment.fromKeys(key));
     if (key('EnvLightGroup - Groups') != null) {
-      groups.add(S2LightGroup.fromKeys(key));
+      groups.add(LightGroup.fromKeys(key));
     }
   }
   final camera = rt.camera.current!;
@@ -125,8 +125,8 @@ Future<void> main(List<String> args) async {
     }
 
     final cam = Float32List.view(blob('BufferCamera')!.buffer);
-    final planes = s2FrustumPlanes(cam.sublist(0, 16));
-    final frame = s2BuildLightFrame(
+    final planes = frustumPlanes(cam.sublist(0, 16));
+    final frame = buildLightFrame(
       lights: lights,
       environments: envs,
       lightGroups: groups,
@@ -149,22 +149,22 @@ Future<void> main(List<String> args) async {
       index.members[15]!,
     );
     final ours = {
-      'BufferLightEnv': s2LightEnvBuffer(
+      'BufferLightEnv': lightEnvBuffer(
         index.members[6]!,
         frame,
         group: group,
         view: view,
         variant: variant,
         cameraY: cameraY,
-        keyShadow: S2KeyShadow.unfitted(),
+        keyShadow: KeyShadow.unfitted(),
       ),
-      'BufferLightAmbient': s2LightAmbientBuffer(
+      'BufferLightAmbient': lightAmbientBuffer(
         index.members[19]!,
         frame,
         group,
       ),
       if (blob('BufferLightEnvData_High') != null)
-        'BufferLightEnvData_High': s2LightEnvDataHigh(
+        'BufferLightEnvData_High': lightEnvDataHigh(
           index.members[15]!,
           frame,
           shadows: shadows,
@@ -189,33 +189,33 @@ Future<void> main(List<String> args) async {
 
 /// Each listed light's shadow placement as the capture holds it (layer,
 /// viewport, gobo) with matrices rebuilt from the light.
-Map<String, S2LightShadow> _shadowsFromCapture(
+Map<String, LightShadow> _shadowsFromCapture(
   Uint32List? data,
-  S2LightFrame frame,
-  Map<String, S2Member> members,
+  LightFrame frame,
+  Map<String, BufferMember> members,
 ) {
   if (data == null) return const {};
   final vp = members['sLightEnvShadowViewportData']!.offset;
-  final out = <String, S2LightShadow>{};
+  final out = <String, LightShadow>{};
   for (final rec in frame.records) {
     final w = data.sublist(vp + rec.slot * 4, vp + rec.slot * 4 + 4);
     if (w[2] & 0xff == 0xff && (w[2] >> 8) & 0xff == 0xff) continue;
     final l = rec.light;
-    out[l.name] = S2LightShadow(
+    out[l.name] = LightShadow(
       layer: w[2] & 0xff,
       scale: (w[0] & 0xffff) / 65535,
       offsetX: (w[1] & 0xffff) / 65535,
       offsetY: (w[1] >> 16) / 65535,
       gobo: (w[2] >> 8) & 0xff == 0xff ? -1 : (w[2] >> 8) & 0xff,
-      matrices: l.type == 1 ? s2SpotShadowMatrix(l) : s2PointShadowMatrices(l),
+      matrices: l.type == 1 ? spotShadowMatrix(l) : pointShadowMatrices(l),
     );
   }
   return out;
 }
 
 /// The BufferLightEnv members the exe leaves holding earlier bytes for this
-/// group's key light (s2LightEnvBuffer's notes); they are not compared.
-Set<String> _unwritten(S2LightFrame frame, int group, int view) {
+/// group's key light (lightEnvBuffer's notes); they are not compared.
+Set<String> _unwritten(LightFrame frame, int group, int view) {
   final k = frame.keyOf[view][group];
   final key = k >= 0 && frame.keyLights[k].flags & 7 == 7
       ? frame.keyLights[k]
@@ -238,7 +238,7 @@ Set<String> _unwritten(S2LightFrame frame, int group, int view) {
 /// compared, nor [unwritten] members.
 void _compare(
   String name,
-  Map<String, S2Member> members,
+  Map<String, BufferMember> members,
   Uint32List ours,
   Uint32List exe,
   int count,

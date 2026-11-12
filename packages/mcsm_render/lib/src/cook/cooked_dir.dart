@@ -9,7 +9,7 @@ import 'cooked.dart';
 /// compiled programs and every scene's `cooked.json` is of [cookVersion]
 /// (a stale or partial cache could leave a cascade row undrawable). The
 /// builder's rows and the runner's pulled passes go together by it.
-String? s2PulledDir(String slice, {Map<String, String>? environment}) {
+String? pulledDir(String slice, {Map<String, String>? environment}) {
   final env = (environment ?? Platform.environment)['MCSM_S2_PULLED'];
   if (env == 'off') return null;
   if (env != null && env.isNotEmpty) return env;

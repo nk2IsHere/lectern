@@ -3,39 +3,39 @@ import 'dart:typed_data';
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
+import '../../render/frame_source.dart';
 import '../camera_buffer.dart';
-import '../matrix_s2.dart';
+import '../exe_matrix.dart';
 import 'frame_builder.dart';
-import 'frame_source.dart';
 import 'mesh_draws.dart';
 
 double _f(double x) => ucrt.r32(x);
 
 /// One mesh of an agent casting the key light's shadow: its shadow batches
 /// in the mesh's order.
-class S2ShadowCaster {
-  S2ShadowCaster(this.draws);
-  final List<S2MeshDraw> draws;
+class ShadowCaster {
+  ShadowCaster(this.draws);
+  final List<MeshDraw> draws;
 }
 
 /// The light environment's scene box and the key light's casters
 /// (formats/s2/lighting.md "The key light's cascades").
-class S2ShadowSceneBounds {
-  S2ShadowSceneBounds(this.min, this.max, this.cascadeCasters);
+class ShadowSceneBounds {
+  ShadowSceneBounds(this.min, this.max, this.cascadeCasters);
 
   /// The union of the drawn shadow-casting meshes' world boxes (their
   /// T3MeshData box's eight corners through the agent's world matrix, in
   /// float32).
   final List<double> min, max;
-  final List<S2ShadowCaster> cascadeCasters;
+  final List<ShadowCaster> cascadeCasters;
 }
 
-final _scenes = Expando<S2ShadowSceneBounds>('s2 shadow scene');
+final _scenes = Expando<ShadowSceneBounds>('s2 shadow scene');
 
 /// The frame's shadow scene, built once per frame.
-S2ShadowSceneBounds s2ShadowScene(S2Frame f) => _scenes[f] ??= _build(f);
+ShadowSceneBounds shadowScene(BuildFrame f) => _scenes[f] ??= _build(f);
 
-S2ShadowSceneBounds _build(S2Frame f) {
+ShadowSceneBounds _build(BuildFrame f) {
   final rect = _viewRect(f);
   final lo = [double.infinity, double.infinity, double.infinity];
   final hi = [-double.infinity, -double.infinity, -double.infinity];
@@ -45,9 +45,9 @@ S2ShadowSceneBounds _build(S2Frame f) {
     // dome (its shadow cast off) and beacon beams (their materials' cast
     // off) stay out, and the exe's box there is the town's. [ORACLE2 ep201
     // BeaconTown, tag walk2-struggle: BufferShadow's scene box]
-    if (!a.visible || !s2CastsEnvShadow(f, a)) continue;
+    if (!a.visible || !castsEnvShadow(f, a)) continue;
     for (final stem in a.meshes) {
-      if (s2MeshHidden(f, a, stem)) continue;
+      if (meshHidden(f, a, stem)) continue;
       final mesh = f.builder.assets.streams(stem);
       final box = mesh?.boundingBox;
       // Only meshes with shadow batches count (the sky's clouds have none
@@ -66,7 +66,7 @@ S2ShadowSceneBounds _build(S2Frame f) {
     lo.fillRange(0, 3, 0);
     hi.fillRange(0, 3, 0);
   }
-  final groups = <(String, String), List<S2MeshDraw>>{};
+  final groups = <(String, String), List<MeshDraw>>{};
   final reach = <(String, String), bool>{};
   final keyGroups = f.lights.keyLights.isEmpty
       ? 0xff
@@ -74,13 +74,13 @@ S2ShadowSceneBounds _build(S2Frame f) {
   // The light environment's object list is the scene's render objects
   // newest first, the agents' reverse order. [ORACLE2 ep201 Treasure Room
   // Intro, eids 1624–1650: all fourteen casters in that order]
-  final draws = s2MeshDraws(f, shadow: true);
+  final draws = meshDraws(f, shadow: true);
   // A mesh's batches come together: its reach and group are looked up once
   // per run of the same agent and mesh.
-  S2SceneAgent? lastAgent;
+  SceneAgent? lastAgent;
   String? lastStem;
   var lastReach = false;
-  List<S2MeshDraw>? lastGroup;
+  List<MeshDraw>? lastGroup;
   for (final i in _newestFirst(f, draws)) {
     final d = draws[i];
     if (!d.castsEnvShadow) continue;
@@ -90,7 +90,7 @@ S2ShadowSceneBounds _build(S2Frame f) {
     final box = d.mesh.boundingBox;
     if (box == null) continue;
     // With rows the unskinned casters are the cascade pass's rows, their
-    // reach tested on the GPU (s2CascadeRowDraws).
+    // reach tested on the GPU (cascadeRowDraws).
     if (f.builder.rows && !d.skinned) continue;
     if (!identical(d.agent, lastAgent) || d.stem != lastStem) {
       lastAgent = d.agent;
@@ -110,21 +110,21 @@ S2ShadowSceneBounds _build(S2Frame f) {
     if (!lastReach) continue;
     lastGroup!.add(d);
   }
-  return S2ShadowSceneBounds(lo, hi, [
-    for (final g in groups.values) S2ShadowCaster(g),
+  return ShadowSceneBounds(lo, hi, [
+    for (final g in groups.values) ShadowCaster(g),
   ]);
 }
 
 /// [draws]' indices with their agents in reverse order, each agent's draws
-/// in their own order. The draws come in agent order (s2MeshDraws), so its
+/// in their own order. The draws come in agent order (meshDraws), so its
 /// runs are taken last first, without a sort over every draw; a list out
 /// of agent order is sorted.
-List<int> _newestFirst(S2Frame f, List<S2MeshDraw> draws) {
-  // Each agent's draws together (s2MeshDraws' order): its runs, last first,
+List<int> _newestFirst(BuildFrame f, List<MeshDraw> draws) {
+  // Each agent's draws together (meshDraws' order): its runs, last first,
   // without ranking every draw by name.
   final starts = <int>[];
-  final seen = HashSet<S2SceneAgent>.identity();
-  S2SceneAgent? last;
+  final seen = HashSet<SceneAgent>.identity();
+  SceneAgent? last;
   var runs = true;
   for (var i = 0; i < draws.length; i++) {
     final a = draws[i].agent;
@@ -151,7 +151,7 @@ List<int> _newestFirst(S2Frame f, List<S2MeshDraw> draws) {
 }
 
 /// Whether the runs starting at [starts] come in the frame's agent order.
-bool _inAgentOrder(S2Frame f, List<S2MeshDraw> draws, List<int> starts) {
+bool _inAgentOrder(BuildFrame f, List<MeshDraw> draws, List<int> starts) {
   var r = 0;
   for (final a in f.source.agents) {
     if (r == starts.length) return true;
@@ -160,7 +160,7 @@ bool _inAgentOrder(S2Frame f, List<S2MeshDraw> draws, List<int> starts) {
   return r == starts.length;
 }
 
-List<int> _newestFirstRanked(S2Frame f, List<S2MeshDraw> draws) {
+List<int> _newestFirstRanked(BuildFrame f, List<MeshDraw> draws) {
   final agentOrder = <String, int>{};
   for (final (i, a) in f.source.agents.indexed) {
     agentOrder[a.name] = i;
@@ -301,25 +301,25 @@ List<double> _toWorld(Float32List w, List<double> p) => [
 /// camera's frustum from its near to its far plane: the cascade camera's
 /// sides, which the exe fits around the view before culling the casters
 /// by their boxes (its depth reaches the whole scene box). [formats/s2/frame.md]
-(List<double>, List<double>) _viewRect(S2Frame f) =>
+(List<double>, List<double>) _viewRect(BuildFrame f) =>
     _rects[f] ??= _viewRectOf(f);
 
 final _rects = Expando<(List<double>, List<double>)>('s2 caster reach');
 
 /// The key light's rotation rows and the view's light-space rectangle the
 /// cascade casters' reach is tested by ([_viewRect]).
-(List<double>, List<double>) s2CasterReach(S2Frame f) => _viewRect(f);
+(List<double>, List<double>) casterReach(BuildFrame f) => _viewRect(f);
 
 /// The frame's unskinned key-light casters, the cascade pass's rows (the
 /// own-renderer design, R0d): the shadow batches that cast env-light
-/// shadows in a group the key light lights and have a box, in s2MeshDraws'
+/// shadows in a group the key light lights and have a box, in meshDraws'
 /// order, their reach left to the GPU's culling.
-List<S2MeshDraw> s2CascadeRowDraws(S2Frame f) {
+List<MeshDraw> cascadeRowDraws(BuildFrame f) {
   final keyGroups = f.lights.keyLights.isEmpty
       ? 0xff
       : f.lights.keyLights.first.groups;
   return [
-    for (final d in s2MeshDraws(f, shadow: true))
+    for (final d in meshDraws(f, shadow: true))
       if (!d.skinned &&
           d.castsEnvShadow &&
           d.groupMask & keyGroups != 0 &&
@@ -328,15 +328,15 @@ List<S2MeshDraw> s2CascadeRowDraws(S2Frame f) {
   ];
 }
 
-(List<double>, List<double>) _viewRectOf(S2Frame f) {
+(List<double>, List<double>) _viewRectOf(BuildFrame f) {
   final light = f.lights.keyLights.isEmpty ? null : f.lights.keyLights.first;
-  final rot = s2ViewMatrix(light?.rotation ?? const [0, 0, 0, 1], const [
+  final rot = viewMatrix(light?.rotation ?? const [0, 0, 0, 1], const [
     0,
     0,
     0,
   ]);
   final cam = f.view;
-  final inv = s2MatrixInverse(s2ViewMatrix(cam.rotation, cam.position));
+  final inv = matrixInverse(viewMatrix(cam.rotation, cam.position));
   final ty = ucrt.tanf(_f(_f(cam.fovY) * 0.5)), tx = ty * cam.aspect;
   final corners = <List<double>>[];
   for (final d in [cam.near, cam.far]) {
@@ -377,7 +377,7 @@ bool _overlaps(List<double> a, List<double> b) =>
 /// count. [ORACLE2 ep201 Treasure Room Intro, eids 1624–1650]
 /// Kept per mesh and batch list: the runner uploads a buffer once per
 /// object.
-Uint8List s2MeshBounds(S2ShadowCaster c) {
+Uint8List meshBounds(ShadowCaster c) {
   final mesh = c.draws.first.mesh;
   final key = [for (final d in c.draws) d.batchIndex].join(',');
   return (_bounds[mesh] ??= {})[key] ??= _meshBounds(c);
@@ -385,7 +385,7 @@ Uint8List s2MeshBounds(S2ShadowCaster c) {
 
 final _bounds = Expando<Map<String, Uint8List>>('s2 caster mesh bounds');
 
-Uint8List _meshBounds(S2ShadowCaster c) {
+Uint8List _meshBounds(ShadowCaster c) {
   final out = ByteData(c.draws.length * 32);
   for (final (i, d) in c.draws.indexed) {
     final s = d.mesh.boundingSphere ?? const [0.0, 0.0, 0.0, 0.0];

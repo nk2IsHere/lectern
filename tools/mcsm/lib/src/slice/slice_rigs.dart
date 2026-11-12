@@ -149,7 +149,7 @@ extension _SliceRigs on SliceRun {
   }
 
   /// S2 meshes' vertex states as shipped, for S2's own shaders, added to
-  /// `meshes/<stem>.glb` (mcsm_convert's withMeshStreamsS2), a glb of their
+  /// `meshes/<stem>.glb` (mcsm_convert's withMeshStreams), a glb of their
   /// own for a rig's meshes; S1 meshes get none.
   List<String> _s2Streams(List<(String, MetaFile)> files) => [
     for (final (m, f) in files)
@@ -159,7 +159,7 @@ extension _SliceRigs on SliceRun {
           final glb = File('$dir/$rel');
           write(
             rel,
-            withMeshStreamsS2(
+            withMeshStreams(
               glb.existsSync() ? glb.readAsBytesSync() : null,
               MeshS2.fromMeta(f),
             ),

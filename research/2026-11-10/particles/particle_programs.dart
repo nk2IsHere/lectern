@@ -23,9 +23,9 @@ void main(List<String> args) {
     if (k.quality != 0) continue;
     final feats = [
       for (var b = 0; b < 52; b++)
-        if (k.staticFeatures >> b & 1 != 0) s2FeatureDefines[b],
+        if (k.staticFeatures >> b & 1 != 0) featureDefines[b],
       for (var b = 0; b < 31; b++)
-        if (k.dynamicFeatures >> b & 1 != 0) s2FeatureDefines[52 + b],
+        if (k.dynamicFeatures >> b & 1 != 0) featureDefines[52 + b],
     ];
     final passes = [
       for (final s in p.passes)
@@ -35,7 +35,7 @@ void main(List<String> args) {
             'mask=${s.stateMask?.map((w) => w.toRadixString(16)).join(',')}',
     ];
     stdout.writeln(
-      '${s2EffectNames[k.effect]} s${k.staticFeatures.toRadixString(16)} '
+      '${effectNames[k.effect]} s${k.staticFeatures.toRadixString(16)} '
       'd${k.dynamicFeatures.toRadixString(16)} [${feats.join(' ')}] '
       'samplers=${p.samplers} ${passes.join(' | ')}',
     );

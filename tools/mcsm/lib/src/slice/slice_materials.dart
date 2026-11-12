@@ -50,7 +50,7 @@ List<(String?, int, MetaObject)> materialValues(Object? root) {
 
 extension _SliceMaterials on SliceRun {
   /// S2's compiled materials (formats/s2/materials.md "In a slice"): each one's
-  /// record of named values (s2MaterialRecord) in its mesh's glTF material, or
+  /// record of named values (materialRecord) in its mesh's glTF material, or
   /// in a materials-only `.gltf` for a material prop or a mesh with no file.
   /// S1 has no such values.
   void _materials() {
@@ -83,7 +83,7 @@ extension _SliceMaterials on SliceRun {
         collectMaterialCrcs(mirror, materialCrcs);
         final own = [
           for (final m in mirror['materials'] as List<Map<String, Object?>>)
-            s2MaterialRecord(m),
+            materialRecord(m),
         ];
         return [_writeMaterials(n, own)];
       });
@@ -98,7 +98,7 @@ extension _SliceMaterials on SliceRun {
       final rel = 'meshes/${name.replaceFirst(RegExp(r'\.d3dmesh$'), '')}.glb';
       final glb = File('$dir/$rel');
       if (glb.existsSync()) {
-        final merged = withS2Materials(glb.readAsBytesSync(), own);
+        final merged = withSliceMaterials(glb.readAsBytesSync(), own);
         if (merged != null) {
           write(rel, merged);
           return rel;
@@ -108,11 +108,11 @@ extension _SliceMaterials on SliceRun {
     final rel = 'materials/$name.gltf';
     final file = {
       'asset': {'version': '2.0'},
-      'extensionsUsed': [s2MaterialExtension],
+      'extensionsUsed': [materialExtension],
       'materials': [
         for (final m in own)
           {
-            'extensions': {s2MaterialExtension: m},
+            'extensions': {materialExtension: m},
           },
       ],
     };

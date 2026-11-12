@@ -1,7 +1,7 @@
 /// S1's look in flutter_scene: the TtMesh materials and their parameters.
 library;
 
-export 'package:mcsm_render/mcsm_render.dart' show s2PulledDir;
+export 'package:mcsm_render/mcsm_render.dart' show pulledDir;
 
 export 'src/binding/agent_bounds.dart';
 export 'src/binding/look_binding.dart';
@@ -15,7 +15,7 @@ export 'src/post/display_space.dart';
 export 'src/post/glow.dart';
 export 'src/post/post_color.dart';
 export 'src/post/smaa.dart';
-export 'src/s2/s2_assets.dart';
-export 'src/s2/s2_frame_runner.dart';
+export 'src/render/assets.dart';
+export 'src/render/frame_runner.dart';
 export 'src/shadows/gobo_color.dart';
 export 'src/shadows/shadows.dart';

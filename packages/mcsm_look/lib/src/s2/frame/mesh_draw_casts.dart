@@ -1,6 +1,6 @@
 part of 'mesh_draws.dart';
 
-final _castEnable = s2SymbolConcat(_zero16, 'Material - Shadow Cast Enable');
+final _castEnable = symbolConcat(_zero16, 'Material - Shadow Cast Enable');
 
 /// Whether agent [a] is in the light environment's object list, which
 /// the key light's cascades cast from and whose boxes make the scene box:
@@ -14,13 +14,13 @@ final _castEnable = s2SymbolConcat(_zero16, 'Material - Shadow Cast Enable');
 /// cascades, as in the exe's 114 caster draws. [formats/s2/lighting.md
 /// "The key light's cascades"] [ORACLE2 ep201 BeaconTown
 /// free walk: tag walk2-struggle, pass 37]
-bool s2CastsEnvShadow(S2Frame f, S2SceneAgent a) {
+bool castsEnvShadow(BuildFrame f, SceneAgent a) {
   final keys = _agentKeys(f, a);
   return keys.castsEnvShadow &&
       (keys.materialCasts ??= _materialCasts(f.builder.assets, a, keys));
 }
 
-bool _materialCasts(S2SliceAssets assets, S2SceneAgent a, _AgentKeys keys) {
+bool _materialCasts(SliceAssets assets, SceneAgent a, _AgentKeys keys) {
   for (final stem in a.meshes) {
     final mesh = assets.streams(stem);
     if (mesh == null) continue;

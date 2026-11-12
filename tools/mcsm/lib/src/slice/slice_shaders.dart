@@ -5,7 +5,7 @@ import 'dart:isolate';
 import 'package:crypto/crypto.dart';
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_look/mcsm_look.dart'
-    show S2SliceMaterials, s2EffectFolder, s2ProgramSamplers;
+    show SliceMaterials, effectFolder, programSamplers;
 import 'package:telltale/telltale.dart';
 
 import 'shader_frame_s2.g.dart';
@@ -62,7 +62,7 @@ void main() { o0 = uvec4(0u, cb0.data[0].x, 0u, 0u); }
 
 /// The id of our renderer's batched skinning (every skinned mesh of a
 /// frame in one dispatch, effects/compute/skin_batch.comp).
-const s2SkinBatchShader = 'mcsm/skin_batch.comp';
+const skinBatchShader = 'mcsm/skin_batch.comp';
 
 /// The programs a slice carries of our own, by shader id (`mcsm/<file>`):
 /// the empty pixel stage Direct3D's depth-only passes lack, the cascades'
@@ -72,7 +72,7 @@ Map<String, String> s2OwnPrograms() => {
   s2DepthClampPixelShader: depthClampPixelShader,
   s2StencilCopyVertexShader: s2StencilCopyVertexSource,
   s2StencilCopyPixelShader: s2StencilCopyPixelSource,
-  s2SkinBatchShader: _effectFile('compute/skin_batch.comp'),
+  skinBatchShader: _effectFile('compute/skin_batch.comp'),
 };
 
 /// What [writeS2Shaders] wrote.
@@ -153,7 +153,7 @@ ShaderSliceSummary writeS2Shaders({
   }
   // [drawable]: only the material programs the slice's meshes can draw
   // (selectS2DrawablePrograms; a draw that still misses takes its family's
-  // nearest program, s2ChooseProgram), for either HBAO preference.
+  // nearest program, chooseProgram), for either HBAO preference.
   var selected = selectS2Programs(packs, materialCrcs);
   if (drawable != null) {
     selected = selectS2DrawablePrograms(
@@ -165,7 +165,7 @@ ShaderSliceSummary writeS2Shaders({
   final shaders = <String, Map<String, Object?>>{};
   final failed = <String, String>{};
   // The exact form is for comparing with the oracle, shader for shader.
-  final materials = S2SliceMaterials(dir);
+  final materials = SliceMaterials(dir);
   final native = nativeMesh && !exact
       ? NativeMesh.load(
           packs,
@@ -242,7 +242,7 @@ ShaderSliceSummary writeS2Shaders({
           features,
           checked: s2EffectChecked(program.effect, program.staticFeatures),
           pass: pass,
-          folder: s2EffectFolder(program.effect),
+          folder: effectFolder(program.effect),
         );
       }
       if (spliced != null) {
@@ -327,12 +327,12 @@ ShaderSliceSummary writeS2Shaders({
       return count(a).compareTo(count(b));
     });
   for (final p in ordered) {
-    final effect = s2EffectFolder(p['effect'] as int);
+    final effect = effectFolder(p['effect'] as int);
     final key = '${p['crc']}.q${p['quality']}.s${p['static']}.d${p['dynamic']}';
     // A post program's sampler set is code now; one that differs is refused.
-    // Mesh's follow the material and go unread (s2ProgramSamplers).
+    // Mesh's follow the material and go unread (programSamplers).
     final features = (p['features'] as List).cast<String>();
-    final samplers = s2ProgramSamplers(
+    final samplers = programSamplers(
       p['effectName'] as String? ?? '',
       features,
     );
@@ -342,7 +342,7 @@ ShaderSliceSummary writeS2Shaders({
     }
     final stages = stagesOf(p);
     if (stages == null) continue;
-    // A material program the renderer's fallback (s2ChooseProgram: the
+    // A material program the renderer's fallback (chooseProgram: the
     // family member with the most of the asked bits and no others) would
     // replace with the same code is left out; engine programs are looked
     // up exactly, so all stay.

@@ -6,24 +6,24 @@ import 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;
 import 'package:mcsm_particles/mcsm_particles.dart';
 import 'package:vector_math/vector_math.dart';
 
-import '../constant_block.dart';
-import '../frame_plan.dart';
-import 'frame_source.dart';
+import '../../render/constant_block.dart';
+import '../../render/frame_plan.dart';
+import '../../render/frame_source.dart';
 
 /// A `.particle` file as the frame draws it: its baked curves (for the
 /// animation count) and its property maps rebuilt from them, each texel
 /// the float as the shipped map stores it (round(f · 255) in an
 /// R8G8B8A8_UNORM map, the half in an RGBA16F one; formats/s2/particles.md
 /// "`.particle`"), one texture object per file.
-class S2ParticleFile {
-  S2ParticleFile(this.curves, this.maps);
+class ParticleFile {
+  ParticleFile(this.curves, this.maps);
   final ParticleCurves curves;
 
   /// Position, orientation and colour maps, then the Rotation 3D map when
   /// the file has four (its texels all (0, 0, 0, 1)).
-  final List<S2ConstantTexture> maps;
+  final List<ConstantTexture> maps;
 
-  static S2ParticleFile? load(String slice, String file) {
+  static ParticleFile? load(String slice, String file) {
     final f = File('$slice/particles/$file.json');
     if (!f.existsSync()) return null;
     final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
@@ -34,7 +34,7 @@ class S2ParticleFile {
         ? const ['R8G8B8A8_UNORM', 'R8G8B8A8_UNORM', 'R8G8B8A8_UNORM']
         : formats;
     final rows = curves.animations.length;
-    final maps = <S2ConstantTexture>[];
+    final maps = <ConstantTexture>[];
     for (var i = 0; i < fmts.length; i++) {
       final half = fmts[i] == 'R16G16B16A16_FLOAT';
       final bytes = ByteData(1024 * (rows == 0 ? 1 : rows) * (half ? 8 : 4));
@@ -54,7 +54,7 @@ class S2ParticleFile {
         }
       }
       maps.add(
-        S2ConstantTexture(
+        ConstantTexture(
           fmts[i],
           bytes.buffer.asUint8List(),
           width: 1024,
@@ -62,7 +62,7 @@ class S2ParticleFile {
         ),
       );
     }
-    return S2ParticleFile(curves, maps);
+    return ParticleFile(curves, maps);
   }
 
   /// Float to half, rounded to nearest even (the maps' 16F texels are the
@@ -89,14 +89,14 @@ class S2ParticleFile {
 }
 
 /// One emitter of the frame's scenes with what it was made from.
-class S2EmitterSlot {
-  S2EmitterSlot(this.name, this.emitter, this.keysSet, this.version);
+class EmitterSlot {
+  EmitterSlot(this.name, this.emitter, this.keysSet, this.version);
   final String name;
-  final S2Emitter emitter;
+  final Emitter emitter;
   Object? keysSet;
   int? version;
   int seen = 0;
-  late S2Bucket bucket;
+  late Bucket bucket;
 }
 
 /// The frame's particle emitters and buckets, kept from frame to frame in
@@ -105,21 +105,21 @@ class S2EmitterSlot {
 /// the source's agent order, then every bucket simulated (Minecraft2.exe's
 /// render-step order: the scene particle manager's updates, then the
 /// buckets' jobs; formats/s2/particles.md "The emitter update").
-class S2Particles {
-  S2Particles(this.slice);
+class FrameParticles {
+  FrameParticles(this.slice);
   final String slice;
 
-  final slots = <String, S2EmitterSlot>{};
+  final slots = <String, EmitterSlot>{};
 
   /// Buckets by key, in the order they were made.
-  final buckets = <Object, S2Bucket>{};
+  final buckets = <Object, Bucket>{};
   int _frame = 0;
 
-  final _files = <String, S2ParticleFile?>{};
+  final _files = <String, ParticleFile?>{};
   final _sprites = <String, SpriteDef?>{};
 
-  S2ParticleFile? file(String name) =>
-      _files.putIfAbsent(name, () => S2ParticleFile.load(slice, name));
+  ParticleFile? file(String name) =>
+      _files.putIfAbsent(name, () => ParticleFile.load(slice, name));
 
   SpriteDef? sprite(String name) => _sprites.putIfAbsent(name, () {
     final f = File('$slice/json/sprite/$name.json');
@@ -130,7 +130,7 @@ class S2Particles {
   });
 
   /// One frame of [step] seconds over [source]'s agents.
-  void step(S2FrameSource source) {
+  void step(FrameSource source) {
     _frame++;
     final dt = source.step;
     final group = source.propKeys('module_vfx_group.prop');
@@ -138,12 +138,8 @@ class S2Particles {
     for (final a in source.agents) {
       if (!_kinds(a).$3) continue;
       final world = Matrix4.fromFloat32List(Float32List.fromList(a.world));
-      for (final g in s2AffectorGroups(a.keys)) {
-        s2AddAffector(
-          _groups.putIfAbsent(g, S2ParticleGroup.new),
-          a.keys,
-          world,
-        );
+      for (final g in affectorGroups(a.keys)) {
+        addAffector(_groups.putIfAbsent(g, ParticleGroup.new), a.keys, world);
       }
     }
     for (final a in source.agents) {
@@ -158,7 +154,7 @@ class S2Particles {
       for (final (i, file) in _handles(nested).indexed) {
         final inner = source.propKeys(file);
         if (inner == null) continue;
-        final keys = s2NestedGroupKeys(inner, a.keys, group);
+        final keys = nestedGroupKeys(inner, a.keys, group);
         final name = '${a.name}#g$i/$file';
         _groupEntries(
           source,
@@ -193,12 +189,12 @@ class S2Particles {
   /// The emitters of a VFX group's `VFX Properties` [list] on agent [a],
   /// under the group's keys [keys] (formats/s2/particles.md "VFX groups").
   void _groupEntries(
-    S2FrameSource source,
-    S2SceneAgent a,
+    FrameSource source,
+    SceneAgent a,
     String name,
     Object? list,
-    S2KeyValue keys,
-    S2KeyValue defaults,
+    KeyValue keys,
+    KeyValue defaults,
     double dt,
   ) {
     if (list is! List) return;
@@ -220,15 +216,15 @@ class S2Particles {
       }
       final entry = source.propKeys(file);
       if (entry == null) continue;
-      final groupKeys = s2GroupKeys(entry, keys, defaults);
+      final groupKeys = groupKeysOf(entry, keys, defaults);
       if (v != null) _groupKeysOf[id] = (v, a.keysSet, groupKeys);
       _update(id, a, groupKeys, dt);
     }
   }
 
-  /// Each group entry's keys ([s2GroupKeys]) with the keys version and set
+  /// Each group entry's keys ([groupKeysOf]) with the keys version and set
   /// of the agent they were read under.
-  final _groupKeysOf = <String, (int, Object?, S2KeyValue)>{};
+  final _groupKeysOf = <String, (int, Object?, KeyValue)>{};
 
   static List<String> _handles(List<Object?> list) => [
     for (final h in list)
@@ -245,7 +241,7 @@ class S2Particles {
   /// few are any (a key read per agent per frame was most of the step).
   final _kindsOf = <String, (int, Object?, (bool, Object?, bool, Object?))>{};
 
-  (bool, Object?, bool, Object?) _kinds(S2SceneAgent a) {
+  (bool, Object?, bool, Object?) _kinds(SceneAgent a) {
     final v = a.keysVersion;
     if (v == null) return _read(a);
     final had = _kindsOf[a.name];
@@ -257,7 +253,7 @@ class S2Particles {
     return kinds;
   }
 
-  static (bool, Object?, bool, Object?) _read(S2SceneAgent a) => (
+  static (bool, Object?, bool, Object?) _read(SceneAgent a) => (
     a.keys('Emitter - Enabled') != null,
     a.keys('VFX Properties'),
     a.keys('Affector - Type') != null,
@@ -265,16 +261,16 @@ class S2Particles {
   );
 
   /// This frame's particle groups by symbol, with their affectors.
-  final _groups = <String, S2ParticleGroup>{};
+  final _groups = <String, ParticleGroup>{};
 
-  void _update(String name, S2SceneAgent a, S2KeyValue value, double dt) {
+  void _update(String name, SceneAgent a, KeyValue value, double dt) {
     var slot = slots[name];
     final version = a.keysVersion;
     if (slot != null &&
         !(identical(slot.keysSet, a.keysSet) &&
             version != null &&
             version == slot.version)) {
-      final keys = S2EmitterKeys(value);
+      final keys = EmitterKeys(value);
       if (keys.properties != slot.emitter.keys.properties ||
           keys.sprite != slot.emitter.keys.sprite) {
         slots.remove(name);
@@ -287,20 +283,20 @@ class S2Particles {
       }
     }
     if (slot == null) {
-      final keys = S2EmitterKeys(value);
+      final keys = EmitterKeys(value);
       final props = keys.properties == null ? null : file(keys.properties!);
       final sp = keys.sprite == null ? null : sprite(keys.sprite!);
-      final e = S2Emitter(
+      final e = Emitter(
         keys,
         props?.curves,
         sp,
         // The exe's clock seed, fixed per emitter so frames repeat.
         clockSeed: int.parse(symbolOf(name).substring(8), radix: 16) | 1,
       );
-      slot = slots[name] = S2EmitterSlot(name, e, a.keysSet, version);
+      slot = slots[name] = EmitterSlot(name, e, a.keysSet, version);
       slot.bucket = buckets.putIfAbsent(
         keys.uniqueBucket ? name : _bucketKey(keys),
-        () => S2Bucket(name, localSpace: keys.localSpace),
+        () => Bucket(name, localSpace: keys.localSpace),
       );
     }
     slot.seen = _frame;
@@ -316,7 +312,7 @@ class S2Particles {
 
   /// What a world-space bucket's key compares (formats/s2/particles.md
   /// "Buckets").
-  static String _bucketKey(S2EmitterKeys k) => [
+  static String _bucketKey(EmitterKeys k) => [
     k.sort,
     k.geometry,
     k.pivotX,

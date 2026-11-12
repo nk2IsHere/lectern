@@ -57,7 +57,7 @@ List<CookedArray> cookTextureArrays(
       (f) => f.vk == g.vk,
       orElse: () => throw StateError('no KTX2 format for vkFormat ${g.vk}'),
     );
-    final files = [for (final s in layers) S2Ktx2.open(slice, s)!];
+    final files = [for (final s in layers) Ktx2.open(slice, s)!];
     final levels = [
       for (var k = 0; k < g.levels; k++)
         () {

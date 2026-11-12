@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_look_scene/mcsm_look_scene.dart' show s2PulledDir;
+import 'package:mcsm_look_scene/mcsm_look_scene.dart' show pulledDir;
 
 /// One frame's build: its plan (null when no camera shows), the draws of
 /// agents new to it for the runner to make ready first, the builder's
@@ -14,8 +14,8 @@ final class S2Built {
     this.warnings = const [],
     this.timings = const {},
   });
-  final S2FramePlan? plan;
-  final List<S2DrawPlan> potential;
+  final FramePlan? plan;
+  final List<DrawPlan> potential;
   final List<String> warnings;
   final Map<String, double> timings;
 }
@@ -26,11 +26,11 @@ final class S2Built {
 /// isolate (an inline sim) or on the build isolate over a replica kept in
 /// step with the UI's (S2BuildIsolate).
 class S2PlanMaker {
-  S2PlanMaker(this.view, S2ShaderIndex index, {S2RenderPrefs? prefs})
-    : builder = S2FrameBuilder(index, prefs: prefs ?? const S2RenderPrefs())
-        // The pulled passes (s2PulledDir, as S2LookHost decides them) take
+  S2PlanMaker(this.view, ShaderIndex index, {RenderPrefs? prefs})
+    : builder = FrameBuilder(index, prefs: prefs ?? const RenderPrefs())
+        // The pulled passes (pulledDir, as S2LookHost decides them) take
         // their opaque batches as kept rows (the own-renderer design, R0c).
-        ..rows = s2PulledDir(File(index.dir).parent.path) != null,
+        ..rows = pulledDir(File(index.dir).parent.path) != null,
       source = S2RuntimeFrameSource(
         view.runtime,
         // A hidden shown scene (the pause menu's SceneHide) draws no 3D
@@ -43,7 +43,7 @@ class S2PlanMaker {
             (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
         ], (name) => view.cameras[name.toLowerCase()]),
         cursorOf: () => switch (view.cursorLook) {
-          final look? when !view.cursorHidden => S2Cursor(
+          final look? when !view.cursorHidden => GameCursor(
             x: view.cursor.x,
             y: view.cursor.y,
             texture: look.texture,
@@ -70,7 +70,7 @@ class S2PlanMaker {
       );
 
   final GameView view;
-  final S2FrameBuilder builder;
+  final FrameBuilder builder;
   final S2RuntimeFrameSource source;
 
   /// The replica's current frame with a game step of [step] (a skipped
@@ -96,11 +96,11 @@ class S2PlanMaker {
   }
 
   /// What every agent of [scene] could draw, shown or hidden
-  /// (S2FrameBuilder.sceneDraws): what its background warm-up has not
+  /// (FrameBuilder.sceneDraws): what its background warm-up has not
   /// listed yet, when one began ([warmNext]), then the agents it left out
   /// (made since it began, or found by a name the shown scene held then).
-  List<S2DrawPlan> sceneDraws(String scene) {
-    final early = <S2DrawPlan>[];
+  List<DrawPlan> sceneDraws(String scene) {
+    final early = <DrawPlan>[];
     var skip = const <String>{};
     if (_warms.remove(scene.toLowerCase()) case final w?) {
       early.addAll(w.next());
@@ -113,18 +113,18 @@ class S2PlanMaker {
     return [...early, ...?rest];
   }
 
-  /// Each scene's background warm-up (S2FrameBuilder.warmScene) until its
+  /// Each scene's background warm-up (FrameBuilder.warmScene) until its
   /// switch, by lower-case file, each over a source and memos of its own: the
   /// drawn frames' source caches the shown scene's agents for the frame's
   /// time, and the hidden scene's agents share names with the shown
   /// scene's.
-  final _warms = <String, S2SceneWarm>{};
+  final _warms = <String, SceneWarm>{};
 
   /// The next of [scene]'s draws to make ready while it is added and not
   /// shown, listed until [budgetMs] has passed (at least one agent's), and
   /// whether every agent is listed. The first call begins the warm-up from
   /// the shown camera; no camera: nothing, done.
-  (List<S2DrawPlan>, bool) warmNext(String scene, double budgetMs) {
+  (List<DrawPlan>, bool) warmNext(String scene, double budgetMs) {
     final key = scene.toLowerCase();
     var w = _warms[key];
     if (w == null) {

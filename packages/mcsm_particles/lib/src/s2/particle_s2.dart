@@ -11,7 +11,7 @@ import 'emitter_s2.dart';
 /// rotation, its `.particle` animation row and its sprite frame run.
 class S2Particle {
   S2Particle(this.emitter);
-  final S2Emitter emitter;
+  final Emitter emitter;
   final position = Vector3.zero(), velocity = Vector3.zero();
   double sizeX = 0, sizeY = 0, life = 1, age = 0;
   double rotation = 0, rotationSpeed = 0;
@@ -37,8 +37,8 @@ class S2Particle {
 /// emitters of one setup, or one emitter of its own), in the order
 /// AddParticles appended them and the simulation's swap-removes left them
 /// (formats/s2/particles.md "Buckets", "The simulation").
-class S2Bucket {
-  S2Bucket(this.key, {required this.localSpace});
+class Bucket {
+  Bucket(this.key, {required this.localSpace});
 
   /// What the exe's bucket key compares (a world-space setup, or the
   /// emitter for a bucket of its own).
@@ -47,10 +47,10 @@ class S2Bucket {
   final particles = <S2Particle>[];
 
   /// The emitters whose particles it holds (each once).
-  final emitters = <S2Emitter>{};
+  final emitters = <Emitter>{};
 
   /// AddParticles: the update's new particles at the end.
-  void add(S2Emitter e) {
+  void add(Emitter e) {
     emitters.add(e);
     particles.addAll(e.spawned);
     e.live += e.spawned.length;

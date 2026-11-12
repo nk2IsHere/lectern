@@ -4,10 +4,10 @@ import 'package:mcsm_convert/mcsm_convert.dart';
 
 /// Moves a material's pre-shaders into its generated shaders: reads of the rows
 /// they write become their GLSL, computed from the raw inputs the renderer
-/// appends after the material buffer, then the material time (S2MaterialBuffers).
+/// appends after the material buffer, then the material time (MaterialBuffers).
 class MaterialValues {
   /// [slots] are the compiled slots of a slice's material records
-  /// (s2MaterialRecord), whichever material they come from.
+  /// (materialRecord), whichever material they come from.
   MaterialValues(Iterable<Map<String, Object?>> slots) {
     for (final t in slots) {
       for (final p in (t['passes'] as List).cast<Map>()) {

@@ -3,7 +3,7 @@ import 'package:test/test.dart';
 
 /// Prefs as a session holds them: the player's own values over inherited
 /// ones (the project's).
-class _Prefs implements S2Prefs {
+class _Prefs implements GamePrefs {
   _Prefs(this.own, this.inherited);
   final Map<String, Object?> own, inherited;
 
@@ -17,7 +17,7 @@ class _Prefs implements S2Prefs {
 
 void main() {
   test('reads the game\'s value forms', () {
-    final p = S2RenderPrefs.fromKeys(
+    final p = RenderPrefs.fromKeys(
       (k) => switch (k) {
         'Render - HBAO Platform Preset' => {'mVal': 6},
         'Render - Bokeh Quality' => 2.0,
@@ -43,23 +43,23 @@ void main() {
         'Render - Level Intensity': 1.25,
       },
     );
-    final none = const S2RenderPrefs().overGame(game);
+    final none = const RenderPrefs().overGame(game);
     expect(none.bokehQuality, 0, reason: 'the player set it');
     // Inherited values are not the prefs file's: the static defaults hold.
     expect(none.hbaoPreset, 5);
     expect(none.levelIntensity, 1);
     expect(
       none.dofQuality,
-      S2RenderPrefs.auto,
+      RenderPrefs.auto,
       reason: 'a size default holds until the player sets it',
     );
     expect(none.atHeight(2074).dofQuality, 1);
-    final run = S2RenderPrefs.fromPrefs({
+    final run = RenderPrefs.fromPrefs({
       'Render - Bokeh Quality': '3',
       'Render - HBAO Platform Preset': '3',
     }).overGame(game);
     expect(run.bokehQuality, 3);
     expect(run.hbaoPreset, 3);
-    expect(S2HbaoSettings.of(run), isNull);
+    expect(HbaoSettings.of(run), isNull);
   });
 }

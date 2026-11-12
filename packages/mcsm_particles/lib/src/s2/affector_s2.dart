@@ -7,7 +7,7 @@ import 'keys_s2.dart';
 /// collision planes, the only affector type Ep201's emitters meet besides
 /// the heckmouth's attractor and the next-time trailer's kill boxes, which
 /// the port does not run yet.
-class S2ParticleGroup {
+class ParticleGroup {
   final planes = <S2CollisionPlane>[];
 }
 
@@ -29,8 +29,8 @@ const s2AffectorCollisionPlane = 5;
 /// normal is the opposite of the agent's +Z turned by `Affector - Local
 /// Rotation`, plus the local position as the exe adds it (zero for every
 /// Ep201 collider); `Affector - Groups` names the groups it joins.
-void s2AddAffector(
-  S2ParticleGroup group,
+void addAffector(
+  ParticleGroup group,
   Object? Function(String key) value,
   Matrix4 agentWorld,
 ) {
@@ -54,7 +54,7 @@ void s2AddAffector(
   };
   final place = agentWorld.transformed3(local);
   final axis = agentWorld.rotated3(Vector3(0, 0, 1))..normalize();
-  final b = s2Rotate(rot, axis)..add(local);
+  final b = quatRotate(rot, axis)..add(local);
   final n = -b;
   final bounce = _num(value('Collider - Bounce'), 1);
   // Life Drain's setter keeps its value when given a negative one.
@@ -70,7 +70,7 @@ void s2AddAffector(
 }
 
 /// The symbols of the groups an affector of keys [value] joins.
-List<String> s2AffectorGroups(Object? Function(String key) value) => [
+List<String> affectorGroups(Object? Function(String key) value) => [
   for (final s in switch (value('Affector - Groups')) {
     final Iterable<Object?> l => l,
     _ => const <Object?>[],

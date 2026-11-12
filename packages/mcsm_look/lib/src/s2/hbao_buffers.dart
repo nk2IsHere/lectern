@@ -1,6 +1,6 @@
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
-import 'constant_block.dart';
+import '../render/constant_block.dart';
 
 double _f(double x) => ucrt.r32(x);
 
@@ -8,8 +8,8 @@ double _f(double x) => ucrt.r32(x);
 /// 1–2 and 4–7 replace the individual "Render - HBAO …" settings with fixed
 /// sets, 3 turns HBAO off, other values keep them (formats/s2/frame.md
 /// "HBAO").
-class S2HbaoSettings {
-  const S2HbaoSettings({
+class HbaoSettings {
+  const HbaoSettings({
     required this.quality,
     required this.deinterleaving,
     required this.resolution,
@@ -30,9 +30,9 @@ class S2HbaoSettings {
   final bool blurDownsampled;
 
   /// The settings [prefs] give, or null when the preset turns HBAO off.
-  static S2HbaoSettings? of(S2RenderPrefs prefs) => switch (prefs.hbaoPreset) {
+  static HbaoSettings? of(RenderPrefs prefs) => switch (prefs.hbaoPreset) {
     3 => null,
-    1 || 2 => const S2HbaoSettings(
+    1 || 2 => const HbaoSettings(
       quality: 2,
       deinterleaving: 0,
       resolution: 1,
@@ -40,7 +40,7 @@ class S2HbaoSettings {
       blurQuality: 2,
       blurDownsampled: true,
     ),
-    4 => const S2HbaoSettings(
+    4 => const HbaoSettings(
       quality: 1,
       deinterleaving: 1,
       resolution: 2,
@@ -48,7 +48,7 @@ class S2HbaoSettings {
       blurQuality: 2,
       blurDownsampled: true,
     ),
-    5 => const S2HbaoSettings(
+    5 => const HbaoSettings(
       quality: 2,
       deinterleaving: 2,
       resolution: 1,
@@ -56,7 +56,7 @@ class S2HbaoSettings {
       blurQuality: 2,
       blurDownsampled: false,
     ),
-    6 => const S2HbaoSettings(
+    6 => const HbaoSettings(
       quality: 3,
       deinterleaving: 2,
       resolution: 1,
@@ -64,7 +64,7 @@ class S2HbaoSettings {
       blurQuality: 3,
       blurDownsampled: false,
     ),
-    7 => const S2HbaoSettings(
+    7 => const HbaoSettings(
       quality: 4,
       deinterleaving: 2,
       resolution: 0,
@@ -72,7 +72,7 @@ class S2HbaoSettings {
       blurQuality: 3,
       blurDownsampled: false,
     ),
-    _ => S2HbaoSettings(
+    _ => HbaoSettings(
       quality: prefs.hbaoQuality,
       deinterleaving: prefs.hbaoDeinterleaving,
       resolution: prefs.hbaoResolution,
@@ -100,8 +100,8 @@ class S2HbaoSettings {
 /// What BufferHBAO (parameter 25) is built from: the scene agent's HBAO
 /// keys, the camera's field of view keys and clip planes, the render
 /// settings and the 3D target's size.
-class S2HbaoFrame {
-  const S2HbaoFrame({
+class HbaoFrame {
+  const HbaoFrame({
     required this.scene,
     required this.camera,
     required this.near,
@@ -109,21 +109,21 @@ class S2HbaoFrame {
     this.width = 1280,
     this.height = 720,
     this.defaultAspect = 16 / 9,
-    this.prefs = const S2RenderPrefs(),
+    this.prefs = const RenderPrefs(),
   });
 
-  final S2KeyValue scene, camera;
+  final KeyValue scene, camera;
   final double near, far;
   final int width, height;
 
   /// The aspect a camera whose "Aspect Ratio" is not positive takes.
   final double defaultAspect;
-  final S2RenderPrefs prefs;
+  final RenderPrefs prefs;
 }
 
 /// One HBAO pass's BufferHBAO: the effect it draws with and its index
 /// within that effect's run (layer or atlas draw).
-typedef S2HbaoPass = ({String effect, int index, S2ConstantBlock block});
+typedef HbaoPass = ({String effect, int index, ConstantBlock block});
 
 /// The directions per quality the jitter divides the circle by.
 const _directions = [3, 4, 6, 8, 8, 0];
@@ -140,16 +140,16 @@ const _jitter = [
 
 /// The values every HBAO pass starts from (the exe's setup), with the
 /// per-pass members still at its default −1.
-(int, int)? _base(S2HbaoFrame f, S2HbaoSettings hs, S2ConstantBlock b) {
+(int, int)? _base(HbaoFrame f, HbaoSettings hs, ConstantBlock b) {
   final s = f.scene, c = f.camera;
   final w = f.width, h = f.height;
   final fw = _f(w.toDouble()), fh = _f(h.toDouble());
-  var aspect = _f(s2Float(c, 'Aspect Ratio', 0));
+  var aspect = _f(keyFloat(c, 'Aspect Ratio', 0));
   if (!(aspect > 0)) aspect = _f(f.defaultAspect);
   final fov = _f(
     _f(
-          _f(s2Float(c, 'Field of View Scale', 1)) *
-              _f(s2Float(c, 'Field of View', 60)),
+          _f(keyFloat(c, 'Field of View Scale', 1)) *
+              _f(keyFloat(c, 'Field of View', 60)),
         ) *
         ucrt.f32FromBits(0x3c567750),
   );
@@ -179,25 +179,25 @@ const _jitter = [
   b.set('sUVToView', [_f(tanX * 2), _f(tanY * -2), _f(tanX * -1), tanY]);
   final perPixel = _f(fh / _f(tan * 2));
   final inv = _f(1 / _f(n.toDouble()));
-  final r = _f(s2Float(s, 'HBAO Radius', 1));
-  final bias = _f(s2Float(s, 'HBAO Hemisphere Bias', 0));
+  final r = _f(keyFloat(s, 'HBAO Radius', 1));
+  final bias = _f(keyFloat(s, 'HBAO Hemisphere Bias', 0));
   b.put('sNegInvRadius2', _f(-1 / _f(r * r)));
   b.put('sRadius', _f(_f(perPixel * _f(r * 0.5)) * inv));
   b.put(
     'sMaxRadiusPixels',
-    _f(inv * _f(fw * _f(s2Float(s, 'HBAO Max Radius Percent', 0.1)))),
+    _f(inv * _f(fw * _f(keyFloat(s, 'HBAO Max Radius Percent', 0.1)))),
   );
   b.put('sAOmultiplier', _f(2 / _f(1 - bias)));
   b.put('sAngleBias', bias);
   b.put('sNoiseTexSize', 4);
   b.put(
     'sIntensity',
-    _f(_f(f.prefs.hbaoIntensityScale) * _f(s2Float(s, 'HBAO Intensity', 1))),
+    _f(_f(f.prefs.hbaoIntensityScale) * _f(keyFloat(s, 'HBAO Intensity', 1))),
   );
-  b.put('sMaxDistance', _f(s2Float(s, 'HBAO Max Distance', 0)));
-  b.put('sDistanceFalloff', _f(s2Float(s, 'HBAO Distance Falloff', 0)));
-  b.put('sLuminanceInfluence', _f(s2Float(s, 'HBAO Luminance Scale', 0)));
-  b.put('sBlurSharpness', _f(s2Float(s, 'HBAO Blur Sharpness', 0)));
+  b.put('sMaxDistance', _f(keyFloat(s, 'HBAO Max Distance', 0)));
+  b.put('sDistanceFalloff', _f(keyFloat(s, 'HBAO Distance Falloff', 0)));
+  b.put('sLuminanceInfluence', _f(keyFloat(s, 'HBAO Luminance Scale', 0)));
+  b.put('sBlurSharpness', _f(keyFloat(s, 'HBAO Blur Sharpness', 0)));
   b.put('sAlbedoMultiplier', 1);
   final near = _f(f.near), far = _f(f.far);
   b.put('sHBAODepthRange', _f(far - near));
@@ -214,12 +214,12 @@ const _jitter = [
   return (lw, lh);
 }
 
-S2ConstantBlock _copy(S2ConstantBlock from) =>
-    S2ConstantBlock(from.members)..scalars.setAll(0, from.scalars);
+ConstantBlock _copy(ConstantBlock from) =>
+    ConstantBlock(from.members)..scalars.setAll(0, from.scalars);
 
 /// Writes a deinterleave pass's layer offsets; the exe uploads its
 /// Offset01 into Offset11 too (its copy reads the same field twice).
-void _offsets(S2ConstantBlock b, int i) {
+void _offsets(ConstantBlock b, int i) {
   final x = ((i & 1) * 2).toDouble(), y = (i & ~1).toDouble();
   b.set('sDeinterleaving_Offset00', [x, y]);
   b.set('sDeinterleaving_Offset10', [x + 1, y]);
@@ -230,21 +230,21 @@ void _offsets(S2ConstantBlock b, int i) {
 /// BufferHBAO for each HBAO pass of the frame in draw order, as the exe's
 /// HBAO setup and its 4×4-layer path write it (formats/s2/frame.md
 /// "HBAO"); empty when the scene's "HBAO Enabled" is off or the settings
-/// turn HBAO off. [members] is S2ShaderIndex.members[25]. Only the
+/// turn HBAO off. [members] is ShaderIndex.members[25]. Only the
 /// deinterleaved 4×4 path (presets 5–7) is built; others give an empty
 /// list.
-List<S2HbaoPass> buildS2BufferHbao(
-  S2HbaoFrame frame,
-  Map<String, S2Member> members,
+List<HbaoPass> buildBufferHbao(
+  HbaoFrame frame,
+  Map<String, BufferMember> members,
 ) {
-  final hs = S2HbaoSettings.of(frame.prefs);
-  if (hs == null || !s2Bool(frame.scene, 'HBAO Enabled', false)) return [];
-  final b = S2ConstantBlock(members);
+  final hs = HbaoSettings.of(frame.prefs);
+  if (hs == null || !keyBool(frame.scene, 'HBAO Enabled', false)) return [];
+  final b = ConstantBlock(members);
   b.scalars.fillRange(0, b.scalars.length, -1);
   final layer = _base(frame, hs, b);
   if (layer == null) return [];
   final (lw, lh) = layer;
-  final out = <S2HbaoPass>[];
+  final out = <HbaoPass>[];
   for (final effect in [
     'FX_HBAO_DeinterleaveDepth',
     'FX_HBAO_DeinterleaveNormals',

@@ -107,7 +107,7 @@ class PlayerArgs {
   final int? renderQuality;
 
   /// `--render-pref=<key>=<value>` (repeatable): S2's render settings as the
-  /// game's prefs name them ("Render - DOF Quality" …; S2RenderPrefs
+  /// game's prefs name them ("Render - DOF Quality" …; RenderPrefs
   /// .fromPrefs), the launcher's graphics options when not given; a setting
   /// left out follows the render size.
   Map<String, String> renderPrefs;

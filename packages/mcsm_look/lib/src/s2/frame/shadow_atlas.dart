@@ -8,7 +8,7 @@ double _f(double x) => ucrt.r32(x);
 /// whole layer, 1 a quarter, 2 a sixteenth), its cells' bits in the layer's
 /// 4 × 4 grid, its offset and scale in atlas UV and the frame it was last
 /// asked for (0: not in the cache's list).
-class S2AtlasCell {
+class AtlasCell {
   int layer = -1, level = 0, mask = 0, frame = 0;
   double offsetX = 0, offsetY = 0, scale = 0;
 
@@ -23,18 +23,18 @@ class S2AtlasCell {
 /// keeps its cell, and when none is free the least recently asked-for
 /// shadows not asked for this frame are evicted (enough for the request,
 /// at most twice it). [formats/s2/lighting.md]
-class S2ShadowAtlas {
-  S2ShadowAtlas({this.size = 1024, this.layers = 16})
+class ShadowAtlas {
+  ShadowAtlas({this.size = 1024, this.layers = 16})
     : _occupied = List.filled(layers, 0);
   final int size, layers;
   final List<int> _occupied;
   int _frame = 0;
 
   /// The cache's list, most recently asked-for first.
-  final _recent = <S2AtlasCell>[];
+  final _recent = <AtlasCell>[];
 
   /// Each shadow's cell by owner (a light's name, a cascade's).
-  final cells = <String, S2AtlasCell>{};
+  final cells = <String, AtlasCell>{};
 
   /// Starts a frame: owners not alive any more give their cells back.
   void beginFrame(Set<String> alive) {
@@ -46,7 +46,7 @@ class S2ShadowAtlas {
     }
   }
 
-  S2AtlasCell cell(String owner) => cells[owner] ??= S2AtlasCell();
+  AtlasCell cell(String owner) => cells[owner] ??= AtlasCell();
 
   /// The smallest level whose cell side is at least [resolution] texels
   /// (coarsest first, from level 2). [formats/s2/lighting.md]
@@ -60,14 +60,14 @@ class S2ShadowAtlas {
     return level;
   }
 
-  void _touch(S2AtlasCell c) {
+  void _touch(AtlasCell c) {
     if (c.frame != 0) _recent.remove(c);
     c.frame = _frame;
     _recent.insert(0, c);
   }
 
   /// Gives [c]'s cells back.
-  void release(S2AtlasCell c) {
+  void release(AtlasCell c) {
     if (c.layer >= 0) _occupied[c.layer] &= ~c.mask;
     if (c.frame != 0) _recent.remove(c);
     c
@@ -81,7 +81,7 @@ class S2ShadowAtlas {
 
   /// A cell of [level] for [c]: its side in texels, 0 when the atlas is
   /// full of shadows asked for this frame. [formats/s2/lighting.md]
-  int allocate(S2AtlasCell c, int level) {
+  int allocate(AtlasCell c, int level) {
     final n = 1 << level;
     final side = (size - (n - 1) * 16) ~/ n;
     if (c.layer >= 0) {
@@ -127,7 +127,7 @@ class S2ShadowAtlas {
   /// are free or none are left; when fewer than [least] would come free,
   /// frees none. [formats/s2/lighting.md]
   int _evict(int least, int most) {
-    final taken = <S2AtlasCell>[];
+    final taken = <AtlasCell>[];
     var freed = 0;
     while (_recent.isNotEmpty && freed < most) {
       final oldest = _recent.last;
@@ -148,15 +148,14 @@ class S2ShadowAtlas {
   }
 }
 
-final _atlases = Expando<S2ShadowAtlas>('s2 shadow atlas');
+final _atlases = Expando<ShadowAtlas>('s2 shadow atlas');
 
 /// The builder's atlas, kept across its frames.
-S2ShadowAtlas s2ShadowAtlas(S2Frame f) =>
-    _atlases[f.memory] ??= S2ShadowAtlas();
+ShadowAtlas shadowAtlas(BuildFrame f) => _atlases[f.memory] ??= ShadowAtlas();
 
 /// A local light's lit area: a point light's sphere 4πr², a spot's cone
 /// base π(r·tan(θ/2))². [formats/s2/lighting.md]
-double s2LocalShadowArea({
+double localShadowArea({
   required bool spot,
   required double radius,
   required double outerAngle,
@@ -171,13 +170,13 @@ double s2LocalShadowArea({
 
 /// The resolution a local light's shadow asks for: the square root of its
 /// lit area times 16, 32 or 64 by its Shadow Quality. [formats/s2/lighting.md]
-int s2LocalShadowResolution({
+int localShadowResolution({
   required bool spot,
   required double radius,
   required double outerAngle,
   required int quality,
 }) {
-  final area = s2LocalShadowArea(
+  final area = localShadowArea(
     spot: spot,
     radius: radius,
     outerAngle: outerAngle,
@@ -194,10 +193,10 @@ int s2LocalShadowResolution({
 /// A shadow's moment-blur filter radius: its softness times half its map's
 /// side over the square root of the area the map covers (BufferShadow
 /// clamps it to 4.5). [formats/s2/lighting.md]
-double s2ShadowFilterRadius(double softness, double area, double side) =>
+double shadowFilterRadius(double softness, double area, double side) =>
     _f(_f(_f(_f(softness) * 0.5) * _f(side)) / ucrt.sqrtf(_f(area)));
 
 /// The moment blur a filter radius draws with: Blur1–Blur4, the radius
 /// rounded up and kept to 4. [ORACLE2 ep201 Treasure Room Intro: radius 4.5
 /// draws Blur4, first choice: 2.67 Blur3] [INF]
-int s2ShadowBlur(double radius) => radius.ceil().clamp(1, 4);
+int shadowBlur(double radius) => radius.ceil().clamp(1, 4);

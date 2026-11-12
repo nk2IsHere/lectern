@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../camera_buffer.dart';
+import '../exe_matrix.dart';
 import '../light_env_model.dart';
-import '../matrix_s2.dart';
 import 'slice_assets.dart';
 
 double _f(double x) => ucrt.r32(x);
@@ -14,8 +14,8 @@ double _bits(int b) => ucrt.f32FromBits(b);
 /// field of view (radians), aspect, clip range, its viewport in the map
 /// (as wide as the light's atlas cell) and up to three world clip planes
 /// through the light.
-class S2LocalShadowView {
-  S2LocalShadowView({
+class LocalShadowView {
+  LocalShadowView({
     required this.axes,
     required this.position,
     required this.fovY,
@@ -41,7 +41,7 @@ class S2LocalShadowView {
 
   /// The view matrix: the inverse of the camera's world matrix (axes as
   /// rows, then the position), with the exe's 4 × 4 inverse.
-  late final List<double> view = s2MatrixInverse([
+  late final List<double> view = matrixInverse([
     ...axes[0], 0, //
     ...axes[1], 0,
     ...axes[2], 0,
@@ -51,7 +51,7 @@ class S2LocalShadowView {
   /// The view as BufferCamera's fill takes it over a [w]×[h] target, its
   /// viewport the map's or, with [at], a cell of [side] at that pixel; [clip]
   /// binds the clip planes (the casters' draws do, the blurs do not).
-  S2CameraView camera(
+  CameraBufferView camera(
     int w,
     int h, {
     bool clip = true,
@@ -59,7 +59,7 @@ class S2LocalShadowView {
     int side = 504,
     int gameWidth = 1280,
     int gameHeight = 720,
-  }) => S2CameraView(
+  }) => CameraBufferView(
     rotation: const [0, 0, 0, 1],
     position: position,
     fovY: fovY,
@@ -90,7 +90,7 @@ class S2LocalShadowView {
   /// Whether a world sphere reaches inside the view: in front of the near
   /// plane and short of the far one along −z, inside the field of view's
   /// four sides, and on the kept side of every clip plane. [INF]
-  bool reaches(S2Sphere s) {
+  bool reaches(BoundingSphere s) {
     final p = [s.x - position[0], s.y - position[1], s.z - position[2]];
     double dot(List<double> a) => p[0] * a[0] + p[1] * a[1] + p[2] * a[2];
     final depth = -dot(axes[2]);
@@ -148,7 +148,7 @@ final _normals = [
 ];
 
 /// The view matrix of a camera at the origin with no rotation.
-final _unturned = s2ViewMatrix(const [0, 0, 0, 1], const [0, 0, 0]);
+final _unturned = viewMatrix(const [0, 0, 0, 1], const [0, 0, 0]);
 
 /// The camera's field of view as the exe stores it (degrees × 4/3, its
 /// units of 3/4°) and its fill turns it into radians (× π/240 in float32).
@@ -159,7 +159,7 @@ double _fov(double degrees) {
   return _f(units * _f(3.141592653589793 / 240));
 }
 
-double _near(S2EnvLight l) =>
+double _near(EnvLight l) =>
     l.shadowNearClip - 0.2 >= 0 ? l.shadowNearClip : _f(0.2);
 
 /// A point light's four tetrahedral faces: faces 0 and 1 tilt down and look
@@ -168,7 +168,7 @@ double _near(S2EnvLight l) =>
 /// half-angle tangents), packed into the map as its bottom and top halves
 /// and right and left halves. [formats/s2/lighting.md] [ORACLE2 ep201
 /// Treasure Room Intro, passes 4, 9, 10 and eid 671]
-List<S2LocalShadowView> s2PointShadowViews(S2EnvLight l, {int side = 504}) {
+List<LocalShadowView> pointShadowViews(EnvLight l, {int side = 504}) {
   final s = ucrt.sinf(_tilt), c = ucrt.cosf(_tilt);
   double half(double deg) =>
       ucrt.tanf(_f(_f(_f(deg * _bits(0x3c8efa35)) * 0.5)));
@@ -206,7 +206,7 @@ List<S2LocalShadowView> s2PointShadowViews(S2EnvLight l, {int side = 504}) {
   ];
   return [
     for (var i = 0; i < 4; i++)
-      S2LocalShadowView(
+      LocalShadowView(
         axes: axes[i],
         position: p,
         fovY: _fov(i < 2 ? _fovB : _fovA),
@@ -227,17 +227,16 @@ List<S2LocalShadowView> s2PointShadowViews(S2EnvLight l, {int side = 504}) {
 
 /// A spot light's one view: the light's axes, its outer cone as the field
 /// of view, aspect 1, the whole map. [formats/s2/lighting.md]
-S2LocalShadowView s2SpotShadowView(S2EnvLight l, {int side = 504}) =>
-    S2LocalShadowView(
-      axes: [
-        [for (final x in l.axisX) -x],
-        l.axisY,
-        [for (final x in l.axisZ) -x],
-      ],
-      position: l.position,
-      fovY: _fov(_f(l.outerAngle * _bits(0x42652ee0))),
-      aspect: 1,
-      near: _near(l),
-      far: l.radius,
-      viewport: [0, 0, side.toDouble(), side.toDouble()],
-    );
+LocalShadowView spotShadowView(EnvLight l, {int side = 504}) => LocalShadowView(
+  axes: [
+    [for (final x in l.axisX) -x],
+    l.axisY,
+    [for (final x in l.axisZ) -x],
+  ],
+  position: l.position,
+  fovY: _fov(_f(l.outerAngle * _bits(0x42652ee0))),
+  aspect: 1,
+  near: _near(l),
+  far: l.radius,
+  viewport: [0, 0, side.toDouble(), side.toDouble()],
+);

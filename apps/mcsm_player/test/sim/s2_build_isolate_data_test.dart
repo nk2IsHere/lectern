@@ -26,7 +26,7 @@ final _route =
     Platform.environment['MCSM_S2_ROUTE'] ??
     mcsmPath('reference/s2c/current/branch-1/route.jsonl');
 
-String _json(S2FramePlan? p) =>
+String _json(FramePlan? p) =>
     p == null ? 'null' : jsonEncode(planToJson(p, base64Encode));
 
 void main() {
@@ -57,7 +57,7 @@ void main() {
         ..onApply = build.forward
         ..onApplyDraw = build.forwardDraw
         ..onInput = (op) => op is ReleaseOp ? build.release(op) : sim.post(op);
-      final here = S2PlanMaker(view, S2ShaderIndex.load(_slice)!);
+      final here = S2PlanMaker(view, ShaderIndex.load(_slice)!);
       view.apply(await sim.snapshot());
       sim.startAudio(null);
       var compared = 0;

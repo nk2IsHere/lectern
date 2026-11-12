@@ -16,11 +16,11 @@ import 'xorshift_s2.dart';
 /// "The spawn"). The exe seeds from `Emitter - Random Seed` or, when 0, the
 /// clock; the port seeds a 0 from [clockSeed], fixed per emitter, so frames
 /// repeat.
-class S2Emitter {
-  S2Emitter(this.keys, this.curves, this.sprite, {required this.clockSeed});
+class Emitter {
+  Emitter(this.keys, this.curves, this.sprite, {required this.clockSeed});
 
   /// This frame's keys (the caller replaces them when they change).
-  S2EmitterKeys keys;
+  EmitterKeys keys;
   final ParticleCurves? curves;
   final SpriteDef? sprite;
   final int clockSeed;
@@ -84,7 +84,7 @@ class S2Emitter {
   final spawned = <S2Particle>[];
 
   /// Its Particle Group's affectors this frame (null: none).
-  S2ParticleGroup? group;
+  ParticleGroup? group;
 
   /// The update for [dt] seconds of game time (the frame step times Scene
   /// Time Scale) with the agent's [agentWorld] (exe frame; its rotation
@@ -577,7 +577,7 @@ class S2Emitter {
     final axis = k.turbLocal
         ? world.rotated3(Vector3(0, 0, 1))
         : Vector3(0, 0, 1);
-    final r = s2Rotate(k.turbDirection, axis);
+    final r = quatRotate(k.turbDirection, axis);
     turbulence
       ..setFrom(
         (n - r)

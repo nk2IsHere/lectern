@@ -25,7 +25,7 @@ void main() {
       : 'no Ep201 slice with BeaconTown at $slice';
 
   test('the credits draw after FX_PostColor, depth-tested', () {
-    final builder = S2FrameBuilder(S2ShaderIndex.load(slice)!);
+    final builder = FrameBuilder(ShaderIndex.load(slice)!);
     late final GameSession g;
     g = GameSession(
       slice,
@@ -78,7 +78,7 @@ void main() {
     }
     expect(chore(), greaterThanOrEqualTo(4.5), reason: 'cs_radarTalk_1');
     final plan = builder.build(source..scene = shown())!;
-    final pass = plan.passes.whereType<S2RenderPassPlan>().singleWhere(
+    final pass = plan.passes.whereType<RenderPassPlan>().singleWhere(
       (p) => p.name == 'postColor',
     );
     final labels = [for (final d in pass.draws) d.label];

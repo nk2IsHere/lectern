@@ -28,7 +28,7 @@ Future<void> main(List<String> args) async {
   final st = _opt(args, 'st')!;
   final eid = int.parse(_opt(args, 'eid') ?? '2307');
   final want = double.parse(_opt(args, 'time') ?? '3.5333');
-  final index = S2ShaderIndex.load(slice)!;
+  final index = ShaderIndex.load(slice)!;
   late final GameSession g;
   g = GameSession(
     slice,
@@ -38,7 +38,7 @@ Future<void> main(List<String> args) async {
   g.bootDebugEntry(g.bootEpisodeSet, _opt(args, 'script')!, null);
   g.controls.focused = true;
   List<double>? prevView;
-  late S2ConstantBlock block;
+  late ConstantBlock block;
   for (var i = 0; i < 20000; i++) {
     g.tick();
     final view = g.runtime.camera.current;
@@ -46,9 +46,9 @@ Future<void> main(List<String> args) async {
     if (view != null && agent != null) {
       final (p, q) = agent.world;
       final aspect = 16 / 9;
-      final (b, v) = buildS2BufferCamera(
+      final (b, v) = buildBufferCamera(
         index.members[0]!,
-        S2CameraView(
+        CameraBufferView(
           rotation: [q.x, q.y, q.z, q.w],
           position: [p.x, p.y, p.z],
           fovY: view.fovDegrees * math.pi / 240,

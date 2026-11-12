@@ -18,7 +18,7 @@ void main() {
 ''';
 
   test('a depth-clamped vertex stage is marked for the per-pixel clamp', () {
-    final s = S2Shader(s2ShaderRecordFromSource(clamped, 'vertex'), null);
+    final s = ShaderRecord(shaderRecordFromSource(clamped, 'vertex'), null);
     expect(s.depthClamp, isTrue);
   });
 
@@ -26,12 +26,12 @@ void main() {
     final plain = clamped
         .replaceAll(RegExp(r'.*mcsmDepth.*\n'), '')
         .replaceAll(RegExp(r'.*clamp\(gl_Position.*\n'), '');
-    final s = S2Shader(s2ShaderRecordFromSource(plain, 'vertex'), null);
+    final s = ShaderRecord(shaderRecordFromSource(plain, 'vertex'), null);
     expect(s.depthClamp, isFalse);
   });
 
   test("an own block's rows come from its members' std140 layout", () {
-    final r = s2ShaderRecordFromSource('''
+    final r = shaderRecordFromSource('''
 uniform BufferMipLevel {
   ivec4 rect;
   vec4 size;
@@ -52,7 +52,7 @@ uniform BufferOdd {
 
   test("S1's blocks: the instance name on the next line, matrices by "
       'column, precision qualifiers', () {
-    final r = s2ShaderRecordFromSource('''
+    final r = shaderRecordFromSource('''
 uniform FrameInfo {
   mat4 camera_transform;
   vec3 camera_position;

@@ -5,9 +5,9 @@ import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart';
-import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// The converted Ep101 episode slice (dev data on the external drive).
 final episodePath =

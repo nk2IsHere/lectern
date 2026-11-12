@@ -30,7 +30,7 @@ void main() {
       : false;
 
   test('the timer\'s fill draws after its masks, the right mask mirrored', () {
-    final builder = S2FrameBuilder(S2ShaderIndex.load(slice)!);
+    final builder = FrameBuilder(ShaderIndex.load(slice)!);
     late final GameSession g;
     g = GameSession(
       slice,
@@ -91,7 +91,7 @@ void main() {
     expect((scale as List).first, greaterThan(4), reason: 'the masks grew');
 
     final plan = builder.build(source..scene = shown())!;
-    final pass = plan.passes.whereType<S2RenderPassPlan>().singleWhere(
+    final pass = plan.passes.whereType<RenderPassPlan>().singleWhere(
       (p) => p.name.startsWith('ui ') && p.name.endsWith(' cam_ui_dialog'),
     );
     final labels = [for (final d in pass.draws) d.label];

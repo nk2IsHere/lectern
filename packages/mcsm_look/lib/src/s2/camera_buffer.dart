@@ -1,7 +1,7 @@
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
-import 'constant_block.dart';
-import 'matrix_s2.dart';
+import '../render/constant_block.dart';
+import 'exe_matrix.dart';
 
 double _f(double x) => ucrt.r32(x);
 
@@ -10,8 +10,8 @@ double _f(double x) => ucrt.r32(x);
 /// position (Telltale frame), its vertical field of view in radians, clip
 /// planes, the aspect, the render target and viewport in pixels, the
 /// exposure key and the last frame's view matrix.
-class S2CameraView {
-  const S2CameraView({
+class CameraBufferView {
+  const CameraBufferView({
     required this.rotation,
     required this.position,
     required this.fovY,
@@ -62,7 +62,7 @@ class S2CameraView {
 
   /// The view matrix when the camera's is given whole (a point light's
   /// tetrahedral faces, whose axes come from fixed tables); null: from
-  /// [rotation] and [position] ([s2ViewMatrix]).
+  /// [rotation] and [position] ([viewMatrix]).
   final List<double>? view;
 
   /// The game's render size when it differs from the target's (a shadow
@@ -71,7 +71,7 @@ class S2CameraView {
   final int? gameWidth, gameHeight;
 
   /// The projection when the view gives its own (the screen views' ortho;
-  /// s2OrthoProjection); null: [s2ProjectionMatrix].
+  /// orthoProjection); null: [projectionMatrix].
   final List<double>? projection;
 }
 
@@ -80,7 +80,7 @@ class S2CameraView {
 /// screen views (the UI texts' 1920 × 1080 reference screen, the cursor's
 /// back buffer). [ORACLE2 ep201 Treasure Room Intro, first choice: eids
 /// 3327, 3422]
-List<double> s2OrthoProjection(
+List<double> orthoProjection(
   double w,
   double h, {
   double depth = 100,
@@ -95,7 +95,7 @@ List<double> s2OrthoProjection(
 /// The camera's view matrix (row vectors, translation in the last row):
 /// the inverse of its world matrix turned half a turn about Y, as the exe's
 /// cameras look along their local +Z with view space looking down −Z.
-List<double> s2ViewMatrix(List<double> q, List<double> p) {
+List<double> viewMatrix(List<double> q, List<double> p) {
   final x = _f(q[0]), y = _f(q[1]), z = _f(q[2]), w = _f(q[3]);
   final xx = _f(x * x), yy = _f(y * y), zz = _f(z * z);
   final xy = _f(x * y), xz = _f(x * z), yz = _f(y * z);
@@ -121,12 +121,12 @@ List<double> s2ViewMatrix(List<double> q, List<double> p) {
     _f(p[2]),
     1.0,
   ];
-  return s2MatrixInverse(m);
+  return matrixInverse(m);
 }
 
 /// The projection: Direct3D's perspective with the camera's vertical
 /// angle and aspect, depth reversed for the 3D views.
-List<double> s2ProjectionMatrix(S2CameraView v) {
+List<double> projectionMatrix(CameraBufferView v) {
   final t = ucrt.tanf(_f(_f(v.fovY) * 0.5));
   final yScale = _f(1 / t), xScale = _f(yScale / _f(v.aspect));
   final n = _f(v.near), f = _f(v.far);
@@ -142,18 +142,18 @@ List<double> s2ProjectionMatrix(S2CameraView v) {
 }
 
 /// BufferCamera for [v], with [members] its member table
-/// (S2ShaderIndex.members[0]); also returns the view matrix, the next
-/// frame's [S2CameraView.prevView].
-(S2ConstantBlock, List<double>) buildS2BufferCamera(
-  Map<String, S2Member> members,
-  S2CameraView v,
+/// (ShaderIndex.members[0]); also returns the view matrix, the next
+/// frame's [CameraBufferView.prevView].
+(ConstantBlock, List<double>) buildBufferCamera(
+  Map<String, BufferMember> members,
+  CameraBufferView v,
 ) {
-  final b = S2ConstantBlock(members);
-  final view = v.view ?? s2ViewMatrix(v.rotation, v.position);
-  final proj = v.projection ?? s2ProjectionMatrix(v);
+  final b = ConstantBlock(members);
+  final view = v.view ?? viewMatrix(v.rotation, v.position);
+  final proj = v.projection ?? projectionMatrix(v);
   final prev = v.prevView ?? view;
-  final viewProj = s2MatrixMultiply(view, proj);
-  final invView = s2MatrixInverse(view);
+  final viewProj = matrixMultiply(view, proj);
+  final invView = matrixInverse(view);
   b.set('sViewProjectionMatrix', viewProj);
   b.set('sTransposeViewZ', [view[2], view[6], view[10], view[14]]);
   final hfov = _f(_f(v.fovY) * _f(v.aspect));
@@ -198,9 +198,9 @@ List<double> s2ProjectionMatrix(S2CameraView v) {
   b.set('sProjectionMatrix', proj);
   b.set('sViewMatrix', view);
   b.set('sInvViewMatrix', invView);
-  b.set('sInvViewProjectionMatrix', s2MatrixInverse(viewProj));
-  b.set('sPrevViewProjectionMatrix', s2MatrixMultiply(prev, proj));
-  b.set('sViewToPrevViewMatrix', s2MatrixMultiply(invView, prev));
+  b.set('sInvViewProjectionMatrix', matrixInverse(viewProj));
+  b.set('sPrevViewProjectionMatrix', matrixMultiply(prev, proj));
+  b.set('sViewToPrevViewMatrix', matrixMultiply(invView, prev));
   final h = _f(_f(tanH * far) * 800), vv = _f(_f(tanV * far) * 800);
   b.set('sCameraFilterSize', [h > 0 ? _f(1 / h) : 0, vv > 0 ? _f(1 / vv) : 0]);
   b.set('sRelativePresentationScale', [

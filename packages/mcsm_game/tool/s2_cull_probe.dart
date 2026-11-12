@@ -1,7 +1,7 @@
 /// Replays a recorded route headless (as s2_route_plan does) and at each
 /// given game time checks the shown camera's view test for every skinned
 /// mesh against its posed vertices: per mesh, whether the view test
-/// (s2MeshDrawInCameraView's agent box and batch spheres) keeps it, whether any
+/// (meshDrawInCameraView's agent box and batch spheres) keeps it, whether any
 /// skinned vertex lands inside the frustum, and the vertices' screen box.
 /// A mesh the test drops while a vertex is on screen pops at the frame's
 /// edge (`--rigid`: rigid meshes too). `--agents=<text>` keeps the agents whose name holds it; `--all`
@@ -77,10 +77,10 @@ void main(List<String> args) {
       null => null,
     },
   );
-  final meshes = <String, S2MeshStreams?>{};
-  S2MeshStreams? mesh(String stem) => meshes.putIfAbsent(stem, () {
+  final meshes = <String, MeshStreams?>{};
+  MeshStreams? mesh(String stem) => meshes.putIfAbsent(stem, () {
     final f = File('$slice/meshes/$stem.glb');
-    return f.existsSync() ? S2MeshStreams.parse(f.readAsBytesSync()) : null;
+    return f.existsSync() ? MeshStreams.parse(f.readAsBytesSync()) : null;
   });
   for (final at in ats) {
     while (g.clock < at) {
@@ -96,10 +96,10 @@ void main(List<String> args) {
       'camera ${cam?.agent}',
     );
     if (cam == null) continue;
-    final vp = s2MatrixMultiply(
-      s2ViewMatrix(cam.rotation, cam.position),
-      s2ProjectionMatrix(
-        S2CameraView(
+    final vp = matrixMultiply(
+      viewMatrix(cam.rotation, cam.position),
+      projectionMatrix(
+        CameraBufferView(
           rotation: cam.rotation,
           position: cam.position,
           fovY: cam.fovDegrees * math.pi / 240,
@@ -111,12 +111,12 @@ void main(List<String> args) {
         ),
       ),
     );
-    final planes = s2FrustumPlanes(vp);
+    final planes = frustumPlanes(vp);
     for (final a in source.agents) {
       if (!a.visible || a.meshes.isEmpty) continue;
       if (a.bones == null && !rigid) continue;
       if (like != null && !a.name.contains(like)) continue;
-      final vw = s2ViewWorld(a);
+      final vw = viewWorldOf(a);
       for (final stem in a.meshes) {
         if (a.keys('Mesh $stem - Visible') == false) continue;
         final m = mesh(stem);
@@ -125,14 +125,14 @@ void main(List<String> args) {
         if (m.skinned != (a.bones != null)) continue;
         final palette = m.skinned ? a.bones!(m.bones) : _identity;
         if (palette == null) continue;
-        final boxIn = s2BoxInView(_union(a.meshes, mesh) ?? box, vw, planes);
+        final boxIn = boxInView(_union(a.meshes, mesh) ?? box, vw, planes);
         final spheres = [
           for (final b in m.batches.where((b) => !b.shadow))
             [for (final x in b.json['sphere'] as List) (x as num).toDouble()],
         ];
         final sphereIn = spheres.any((q) {
-          final s = s2WorldSphere((x: q[0], y: q[1], z: q[2], r: q[3]), vw);
-          return s2SphereInFrustum(planes, [s.x, s.y, s.z], s.r);
+          final s = worldSphere((x: q[0], y: q[1], z: q[2], r: q[3]), vw);
+          return sphereInFrustum(planes, [s.x, s.y, s.z], s.r);
         });
         final kept =
             a.keys('Render Cull') == false ||
@@ -155,7 +155,7 @@ void main(List<String> args) {
 }
 
 /// The box around every mesh of [stems] (the agent's render object's).
-List<double>? _union(List<String> stems, S2MeshStreams? Function(String) mesh) {
+List<double>? _union(List<String> stems, MeshStreams? Function(String) mesh) {
   final u = [
     double.infinity,
     double.infinity,
@@ -207,7 +207,7 @@ String _boxNdc(List<double> box, Float32List w, List<double> vp) {
 /// agent's [world] and the camera's [vp] (row vectors, column-major
 /// storage): how many land inside the clip volume and their NDC box.
 ({int inside, int count, double x0, double x1, double y0, double y1}) _posed(
-  S2MeshStreams m,
+  MeshStreams m,
   Float32List palette,
   Float32List world,
   List<double> vp,

@@ -16,7 +16,7 @@ void main(List<String> args) {
   for (final p in pack.programs) {
     for (final s in p.passes) {
       for (final i in s.shaders) {
-        (by[i] ??= {}).add(s2EffectNames[p.key.effect] ?? 'e${p.key.effect}');
+        (by[i] ??= {}).add(effectNames[p.key.effect] ?? 'e${p.key.effect}');
       }
     }
   }

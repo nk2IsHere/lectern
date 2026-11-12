@@ -1,11 +1,11 @@
-import '../frame_plan.dart';
+import '../../render/frame_plan.dart';
 import 'frame_context.dart';
 
 /// The targets more than one pass group of S2's frame shares, as
 /// Minecraft2.exe allocates them at the oracle's settings (formats/s2/
 /// frame.md "The frame's targets"); each group declares its own private
 /// ones.
-abstract final class S2Targets {
+abstract final class TargetNames {
   /// The 3D view's depth and stencil (reversed depth; stencil 3 where the
   /// G-buffer drew).
   static const depth = 'depth';
@@ -40,19 +40,19 @@ abstract final class S2Targets {
 
   /// Declares the shared targets for [c] at its render size.
   static void declare(
-    S2FrameContext c, {
+    FrameContext c, {
     int backWidth = 1280,
     int backHeight = 800,
   }) {
     final w = c.width, h = c.height;
     c
-      ..target(depth, S2TargetSpec(w, h, 'D32S8'))
-      ..target(gbuffer, S2TargetSpec(w, h, 'R8G8B8A8_UNORM'))
-      ..target(linearDepth, S2TargetSpec(w, h, 'R32_FLOAT'))
-      ..target(hbao, S2TargetSpec(w ~/ 2, h ~/ 2, 'R8G8B8A8_UNORM'))
+      ..target(depth, TargetSpec(w, h, 'D32S8'))
+      ..target(gbuffer, TargetSpec(w, h, 'R8G8B8A8_UNORM'))
+      ..target(linearDepth, TargetSpec(w, h, 'R32_FLOAT'))
+      ..target(hbao, TargetSpec(w ~/ 2, h ~/ 2, 'R8G8B8A8_UNORM'))
       ..target(
         shadowAtlas,
-        const S2TargetSpec(
+        const TargetSpec(
           1024,
           1024,
           'R16G16B16A16_UNORM',
@@ -63,7 +63,7 @@ abstract final class S2Targets {
       )
       ..target(
         lightGrid,
-        S2TargetSpec(
+        TargetSpec(
           (w + 31) ~/ 32,
           (h + 31) ~/ 32,
           'R32G32B32A32_UINT',
@@ -72,10 +72,7 @@ abstract final class S2Targets {
           volume: true,
         ),
       )
-      ..target(hdr, S2TargetSpec(w, h, 'R11G11B10_FLOAT'))
-      ..target(
-        backbuffer,
-        S2TargetSpec(backWidth, backHeight, 'R8G8B8A8_UNORM'),
-      );
+      ..target(hdr, TargetSpec(w, h, 'R11G11B10_FLOAT'))
+      ..target(backbuffer, TargetSpec(backWidth, backHeight, 'R8G8B8A8_UNORM'));
   }
 }

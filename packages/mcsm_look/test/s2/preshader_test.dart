@@ -22,7 +22,7 @@ String _key(int b) => _isNaN(b) ? 'nan' : '$b';
 
 /// Answers the UCRT calls as the emulated run did; a call it did not make
 /// (another argument or order) fails the case.
-class _Recorded extends S2PreShaderMath {
+class _Recorded extends PreShaderMath {
   _Recorded(List<dynamic> calls) {
     for (final c in calls) {
       _r['${c[0]} ${_key(c[1] as int)} ${_key(c[2] as int)}'] = c[3] as int;
@@ -86,13 +86,13 @@ void main() {
         );
         final shaders = [
           for (final s in (c['shaders'] as List).cast<List>())
-            S2PreShader(s[0] as int, s[1] as int, s[2] as int, s[3] as int),
+            PreShader(s[0] as int, s[1] as int, s[2] as int, s[3] as int),
         ];
         final buffers = [
           for (final b in (c['init'] as List).cast<List>()) _floats(b),
         ];
         try {
-          runS2PreShaders(
+          runPreShaders(
             code,
             shaders,
             _floats(c['inputs'] as List),
@@ -146,9 +146,9 @@ void main() {
       0x06, 0, 0x11, 0x01,
     ]);
     final bufs = [Float32List(2), Float32List(1)];
-    runS2PreShaders(
+    runPreShaders(
       code,
-      const [S2PreShader(0, 0, 0, 0), S2PreShader(0, 2, 13, 1)],
+      const [PreShader(0, 0, 0, 0), PreShader(0, 2, 13, 1)],
       Float32List.fromList([0.5, -2]),
       0,
       bufs,
