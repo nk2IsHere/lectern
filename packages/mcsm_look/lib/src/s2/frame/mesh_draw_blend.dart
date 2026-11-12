@@ -2,9 +2,9 @@ part of 'mesh_draws.dart';
 
 /// `Material - Blend Mode` of [m] on agent [a], or a legacy material's
 /// blend key on the agent (S2Material.legacyBlend).
-int _blendMode(S2SceneAgent a, S2Material m, S2KeyValue chain) =>
+int _blendMode(S2KeyValue agent, S2Material m, S2KeyValue chain) =>
     switch (m.legacyBlend) {
-      final k? => s2Enum(a.keys, k, s2Enum(chain, 'Material - Blend Mode', 0)),
+      final k? => s2Enum(agent, k, s2Enum(chain, 'Material - Blend Mode', 0)),
       null => s2Enum(chain, 'Material - Blend Mode', 0),
     };
 

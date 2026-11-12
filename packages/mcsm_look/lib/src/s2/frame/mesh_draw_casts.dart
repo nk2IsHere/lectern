@@ -28,9 +28,15 @@ bool _materialCasts(S2SliceAssets assets, S2SceneAgent a, _AgentKeys keys) {
       final m = assets.material(stem, mesh, b.material);
       final slot = m?.$1.slots[0];
       if (slot == null) continue;
-      final mode = _passBlendMode(keys, slot, _blendMode(a, m!.$1, m.$2));
+      final mode = _passBlendMode(
+        keys,
+        slot,
+        _blendMode(keys._read, m!.$1, m.$2),
+      );
       if (slot.pass(5, blendMode: mode) == null) continue;
-      if (_materialKey(m.$1, m.$2, a, _castEnable) != false) return true;
+      if (_materialKey(m.$1, m.$2, keys._read, _castEnable) != false) {
+        return true;
+      }
     }
   }
   return false;

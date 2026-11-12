@@ -24,6 +24,7 @@ import 'slice_assets.dart';
 
 part 'mesh_draw_blend.dart';
 part 'mesh_draw_casts.dart';
+part 'mesh_draw_keys.dart';
 part 'mesh_draw_kept.dart';
 part 'mesh_draw_plan.dart';
 part 'mesh_draw_rigs.dart';
@@ -40,9 +41,14 @@ final _visible = s2SymbolConcat(_zero16, 'Material - Visible');
 /// batch whose `Material - Visible` is false does not draw: the
 /// notification's box shows one of its three icons so. [ORACLE2 ep201 new
 /// game: the treasure room's tutorial notification]
-Object? _materialKey(S2Material m, S2KeyValue chain, S2SceneAgent a, String k) {
+Object? _materialKey(
+  S2Material m,
+  S2KeyValue chain,
+  S2KeyValue agent,
+  String k,
+) {
   if (m.runtime[k] case final rt?) {
-    if (a.keys(rt) case final v?) return v;
+    if (agent(rt) case final v?) return v;
   }
   return chain(k);
 }
@@ -119,7 +125,7 @@ class S2MeshDraw {
   /// material's blend key on the agent (S2Material.legacyBlend).
   /// Kept with the agent's keys: it reads them and the material's chain.
   late final int blendMode = _agent.blendModes[material] ??= _blendMode(
-    _agent._a,
+    _agent._read,
     material,
     chain,
   );
@@ -203,32 +209,55 @@ class _AgentKeys {
   Float32List? _placedWorld, _placedView;
   int _placed = 0;
 
-  _AgentKeys(this._a)
-    : rig = _a.keys('Render CinLight Rig'),
-      lightmaps = _lightmaps(_a.keys),
-      constantAlpha = s2Float(_a.keys, 'Render Constant Alpha', -1) >= 0,
-      alphaForced = _alphaForced(s2Float(_a.keys, 'Render Constant Alpha', -1)),
-      forceAlpha = s2Bool(_a.keys, 'Render Force As Alpha', false),
-      group = s2LightGroup(s2Enum(_a.keys, 'Render EnvLight Group', 0)),
-      castsEnvShadow = _a.keys('Render EnvLight Shadow Cast Enable') != false,
-      depthTest = _a.keys('Render Depth Test') != false,
-      cull = _a.keys('Render Cull') != false,
-      mirrored = _mirrored(_a.keys);
-  final S2SceneAgent _a;
-  final Object? rig;
-  final Map<String, S2LightmapEntry> lightmaps;
-  final bool constantAlpha, forceAlpha, castsEnvShadow, depthTest, mirrored;
+  _AgentKeys(this._a);
+
+  /// The agent as of the frame that last found these keys holding.
+  S2SceneAgent _a;
+
+  /// Every key read through [_read], with its value as read
+  /// ([_agentKeysIn] keeps these keys while all of them read the same).
+  final _reads = <String, Object?>{};
+
+  /// The agent's key [k], recorded: everything here, and every draw value
+  /// kept with these keys, reads the agent's keys through this.
+  Object? _read(String k) {
+    final v = _a.keys(k);
+    if (!_reads.containsKey(k)) _reads[k] = _snap(v);
+    return v;
+  }
+
+  /// Whether agent [a]'s keys read now as every recorded read did.
+  bool _holds(S2SceneAgent a) {
+    for (final MapEntry(:key, :value) in _reads.entries) {
+      if (!_same(value, a.keys(key))) return false;
+    }
+    return true;
+  }
+
+  late final Object? rig = _read('Render CinLight Rig');
+  late final Map<String, S2LightmapEntry> lightmaps = _lightmaps(_read);
+  late final bool constantAlpha =
+      s2Float(_read, 'Render Constant Alpha', -1) >= 0;
+  late final bool forceAlpha = s2Bool(_read, 'Render Force As Alpha', false);
+  late final bool castsEnvShadow =
+      _read('Render EnvLight Shadow Cast Enable') != false;
+  late final bool depthTest = _read('Render Depth Test') != false;
+  late final bool mirrored = _mirrored(_read);
 
   /// `Render Cull`: off, a camera's view keeps every batch (the title
   /// shot's logo turns it off with its 1.8 scale).
-  final bool cull;
+  late final bool cull = _read('Render Cull') != false;
 
   /// The render object's materials are forced to alpha: its constant alpha
   /// is set and below 1 (times a second factor the port takes as 1).
   /// [formats/s2/materials.md "Blend classes"] [INF the second factor]
-  final bool alphaForced;
-  final int? group;
-  late final int groupMask = s2LightGroupMask(group, switch (_a.keys(
+  late final bool alphaForced = _alphaForced(
+    s2Float(_read, 'Render Constant Alpha', -1),
+  );
+  late final int? group = s2LightGroup(
+    s2Enum(_read, 'Render EnvLight Group', 0),
+  );
+  late final int groupMask = s2LightGroupMask(group, switch (_read(
     'Render EnvLight Shadow Cast Groups',
   )) {
     {'mFlags': final num n} => n.toInt(),
@@ -243,15 +272,14 @@ class _AgentKeys {
 
   /// `Mesh <stem> - Visible` is off.
   bool hidden(String stem) =>
-      _hidden[stem] ??= _a.keys('Mesh $stem - Visible') == false;
+      _hidden[stem] ??= _read('Mesh $stem - Visible') == false;
 
   late final int layer =
-      s2Float(_a.keys, 'Render Layer', 0).toInt().clamp(-0x8000, 0x7fff) +
-      0x8000;
-  late final bool isStatic = _a.keys('Render Static') == true;
+      s2Float(_read, 'Render Layer', 0).toInt().clamp(-0x8000, 0x7fff) + 0x8000;
+  late final bool isStatic = _read('Render Static') == true;
 
   /// BufferObject's key inputs (the world matrices are the frame's).
-  late final S2ObjectInputs objectInputs = S2ObjectInputs.fromKeys(_a.keys);
+  late final S2ObjectInputs objectInputs = S2ObjectInputs.fromKeys(_read);
 
   /// Each mesh's batches of a kind (default, shadow) as [_collect] keeps
   /// them: what they read of the slice and of these keys only.
@@ -334,7 +362,7 @@ _MeshBatches? _meshBatches(
       ));
       continue;
     }
-    if (_materialKey(m.$1, m.$2, a, _visible) == false) continue;
+    if (_materialKey(m.$1, m.$2, keys._read, _visible) == false) continue;
     batches.add((
       index: i,
       kind: k,
@@ -365,7 +393,7 @@ bool _mirrored(S2KeyValue keys) {
 final _draws = Expando<Map<bool, List<S2MeshDraw>>>('s2 mesh draws');
 
 _AgentKeys _agentKeys(S2Frame f, S2SceneAgent a) =>
-    s2AgentMemo(f, a, _meshDrawsSlot, () => _AgentKeys(a));
+    _agentKeysIn(f.memory.agentMemo[_meshDrawsSlot] ??= {}, a);
 
 const _meshDrawsSlot = 'mesh draws';
 
@@ -399,7 +427,7 @@ List<S2MeshDraw> s2MeshDrawsOf(
   final memo = f.memory.agentMemo[_meshDrawsSlot] ??= {};
   for (final a in agents) {
     if ((!a.visible && !every) || a.meshes.isEmpty) continue;
-    final keys = s2AgentMemoIn(memo, a, () => _AgentKeys(a));
+    final keys = _agentKeysIn(memo, a);
     keys.materialCasts ??= _materialCasts(assets, a, keys);
     final rig = rigs(keys.rig);
     final byStem = keys._batches[shadow ? 1 : 0];
@@ -572,9 +600,9 @@ S2MaterialBuffers s2DrawMaterial(S2Frame f, S2MeshDraw d) =>
     d._agent.materials[d.material] ??= s2MaterialBuffers(
       d.material,
       materialKeys: d.chain,
-      agentKeys: d.agent.keys,
+      agentKeys: d._agent._read,
       draw: S2MaterialDrawInputs(
-        time: s2Float(d.agent.keys, 'Render Material Time', 0),
+        time: s2Float(d._agent._read, 'Render Material Time', 0),
       ),
     );
 

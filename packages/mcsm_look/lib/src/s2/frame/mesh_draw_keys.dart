@@ -1,0 +1,88 @@
+part of 'mesh_draws.dart';
+
+/// [a]'s [_AgentKeys] in [memo] (an agent memo slot): the kept one while its
+/// keys' version holds, and also when the version moved but every key it
+/// read reads the same ([_AgentKeys._holds]): a chore keying a property no
+/// draw reads (most of a beam's or a character's keys each frame) leaves
+/// the agent's draws, materials and kept plans as they were.
+_AgentKeys _agentKeysIn(
+  Map<String, (int, Object?, Object?)> memo,
+  S2SceneAgent a,
+) {
+  final v = a.keysVersion;
+  if (v == null) return _AgentKeys(a);
+  final had = memo[a.name];
+  if (had != null && identical(had.$3, a.keysSet)) {
+    final k = had.$2 as _AgentKeys;
+    if (had.$1 == v) return k;
+    if (k._holds(a)) {
+      k._a = a;
+      memo[a.name] = (v, k, a.keysSet);
+      return k;
+    }
+  }
+  final k = _AgentKeys(a);
+  memo[a.name] = (v, k, a.keysSet);
+  return k;
+}
+
+/// A value a key read gave, as [_same] compares it later: numbers, bools
+/// and strings as they are, lists and maps copied; anything else can't be
+/// compared and counts as changed ([_opaque]).
+Object? _snap(Object? v) => switch (v) {
+  null || num() || bool() || String() => v,
+  final List<Object?> l => _snapList(l),
+  final Map<Object?, Object?> m => _snapMap(m),
+  _ => _opaque,
+};
+
+Object _snapList(List<Object?> l) {
+  final out = <Object?>[];
+  for (final e in l) {
+    final s = _snap(e);
+    if (identical(s, _opaque)) return _opaque;
+    out.add(s);
+  }
+  return out;
+}
+
+Object _snapMap(Map<Object?, Object?> m) {
+  final out = <Object?, Object?>{};
+  for (final MapEntry(:key, :value) in m.entries) {
+    final s = _snap(value);
+    if (identical(s, _opaque)) return _opaque;
+    out[key] = s;
+  }
+  return out;
+}
+
+final _opaque = Object();
+
+/// Whether [now] reads as [snap] did: the same type of number with the same
+/// bits (a sign of zero shows in the blocks), the same bool or string, lists
+/// and maps the same throughout.
+bool _same(Object? snap, Object? now) {
+  if (identical(snap, _opaque)) return false;
+  if (snap == null || snap is bool || snap is String) return snap == now;
+  if (snap is double) {
+    return now is double && now == snap && now.isNegative == snap.isNegative;
+  }
+  if (snap is int) return now is int && now == snap;
+  if (snap is List<Object?>) {
+    if (now is! List<Object?> || now.length != snap.length) return false;
+    for (var i = 0; i < snap.length; i++) {
+      if (!_same(snap[i], now[i])) return false;
+    }
+    return true;
+  }
+  if (snap is Map<Object?, Object?>) {
+    if (now is! Map<Object?, Object?> || now.length != snap.length) {
+      return false;
+    }
+    for (final MapEntry(:key, :value) in snap.entries) {
+      if (!now.containsKey(key) || !_same(value, now[key])) return false;
+    }
+    return true;
+  }
+  return false;
+}
