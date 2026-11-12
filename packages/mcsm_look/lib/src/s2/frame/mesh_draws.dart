@@ -192,6 +192,10 @@ class S2MeshDraw {
 /// What a draw reads of its agent's keys, kept while they hold
 /// (s2AgentMemo).
 class _AgentKeys {
+  /// The frame [_frameState] was read in (mesh_draw_kept.dart _agentFrame).
+  Object? _frameOf;
+  _AgentFrame? _frameState;
+
   _AgentKeys(this._a)
     : rig = _a.keys('Render CinLight Rig'),
       lightmaps = _lightmaps(_a.keys),

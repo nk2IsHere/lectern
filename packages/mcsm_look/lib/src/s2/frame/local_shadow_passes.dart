@@ -91,12 +91,16 @@ void s2AddLocalShadows(S2Frame f) {
 /// ones. [ORACLE2 ep201 Treasure Room Intro, passes 4, 9, 10: one pedestal
 /// object each] [INF]
 List<S2MeshDraw> s2LocalCasters(S2Frame f, S2EnvLight l) => [
-  for (final d in s2MeshDraws(f))
-    if (d.groupMask & l.groups != 0 &&
-        _reaches(d, l.position, l.radius) &&
-        d.castsEnvShadow)
-      d,
+  for (final d in _envCasters[f] ??= [
+    for (final d in s2MeshDraws(f))
+      if (d.castsEnvShadow) d,
+  ])
+    if (d.groupMask & l.groups != 0 && _reaches(d, l.position, l.radius)) d,
 ];
+
+/// The frame's draws that cast env-light shadows, in frame order: every
+/// light's casters come from them (a scan of every draw per light was).
+final _envCasters = Expando<List<S2MeshDraw>>('s2 env-shadow casters');
 
 bool _reaches(S2MeshDraw d, List<double> p, double radius) {
   final s = d.sphere;
@@ -137,6 +141,7 @@ void _lightPasses(
     final blocks = {
       'BufferCamera': c.role(S2FrameRole('BufferCamera $slot'), camera.bytes),
     };
+    final viewport = [...v.viewport, 0.0, 1.0];
     for (final d in casters) {
       if (!v.reaches(d.sphere)) continue;
       final draw = s2MeshDrawPlan(
@@ -145,7 +150,7 @@ void _lightPasses(
         passType: 2,
         passBits: s2LocalShadowClipPlanes,
         blocks: blocks,
-        viewport: [...v.viewport, 0, 1],
+        viewport: viewport,
         keep: slot,
       );
       if (draw != null) pass.draws.add(draw);

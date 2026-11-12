@@ -33,6 +33,28 @@ S2DrawPlan? s2MeshDrawPlan(
       ? null
       : d._batches.kept[keep] ??= List.filled(d.mesh.batches.length, null);
   final had = kept?[d.batchIndex];
+  // A kept draw whose agent's frame is last frame's (the same object) and
+  // whose pass asks as before is this frame's draw: none of its inputs is
+  // read again.
+  if (had != null &&
+      d.agent.textures == null &&
+      had.passBits == passBits &&
+      had.agentFrame != null &&
+      identical(had.agentFrame, _agentFrame(f, d)) &&
+      had.inputs.sameArgs(
+        passType,
+        blocks,
+        textures,
+        state,
+        stencil,
+        stencilRef,
+        viewport,
+        instances,
+        indirect,
+        streams,
+      )) {
+    return had.again(f, d);
+  }
   // A kept draw's program again without its lookups: the same requests
   // of the same batch under the same keys.
   final choice =
@@ -79,6 +101,9 @@ S2DrawPlan? s2MeshDrawPlan(
         material,
       ) &&
       (had.object == null || identical(had.object, s2DrawObjectBlock(f, d)))) {
+    had
+      ..agentFrame = swaps == null ? _agentFrame(f, d) : null
+      ..passBits = passBits;
     return had.again(f, d);
   }
   final inputs = kept == null
@@ -102,7 +127,7 @@ S2DrawPlan? s2MeshDrawPlan(
           cin,
           material,
         );
-  return _newMeshDrawPlan(
+  final made = _newMeshDrawPlan(
     f,
     d,
     pass,
@@ -124,6 +149,13 @@ S2DrawPlan? s2MeshDrawPlan(
     kept,
     inputs,
   );
+  final k = kept?[d.batchIndex];
+  if (k != null && identical(k.plan, made)) {
+    k
+      ..agentFrame = swaps == null ? _agentFrame(f, d) : null
+      ..passBits = passBits;
+  }
+  return made;
 }
 
 /// [s2MeshDrawPlan]'s draw made anew (no kept draw holds): apart, so the

@@ -203,11 +203,32 @@ class S2Particles {
   ) {
     if (list is! List) return;
     for (final (i, file) in _handles(list).indexed) {
+      final id = '$name#$i/$file';
+      // The entry's keys under the group read again only when the agent's
+      // keys may have changed: the entry and the module defaults are the
+      // slice's props, and the group's keys are the agent's (or, nested,
+      // made from them); reading every override key per entry and frame
+      // was much of the step.
+      final v = a.keysVersion;
+      final had = _groupKeysOf[id];
+      if (v != null &&
+          had != null &&
+          had.$1 == v &&
+          identical(had.$2, a.keysSet)) {
+        _update(id, a, had.$3, dt);
+        continue;
+      }
       final entry = source.propKeys(file);
       if (entry == null) continue;
-      _update('$name#$i/$file', a, s2GroupKeys(entry, keys, defaults), dt);
+      final groupKeys = s2GroupKeys(entry, keys, defaults);
+      if (v != null) _groupKeysOf[id] = (v, a.keysSet, groupKeys);
+      _update(id, a, groupKeys, dt);
     }
   }
+
+  /// Each group entry's keys ([s2GroupKeys]) with the keys version and set
+  /// of the agent they were read under.
+  final _groupKeysOf = <String, (int, Object?, S2KeyValue)>{};
 
   static List<String> _handles(List<Object?> list) => [
     for (final h in list)

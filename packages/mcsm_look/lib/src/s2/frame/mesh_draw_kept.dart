@@ -166,6 +166,31 @@ final class _DrawInputs {
   final List<double>? viewport;
   final S2BufferRef? indirect;
   final Map<int, (S2BufferRef, int, String)> streams;
+
+  /// Whether a pass asks with the same arguments as this draw was made
+  /// with (the agent's own inputs apart: [_AgentFrame]).
+  bool sameArgs(
+    int passType,
+    Map<String, Uint8List> blocks,
+    Map<String, (S2TextureRef, S2SamplerState?)> textures,
+    S2DrawState? state,
+    S2Stencil? stencil,
+    int stencilRef,
+    List<double>? viewport,
+    int instances,
+    S2BufferRef? indirect,
+    Map<int, (S2BufferRef, int, String)> streams,
+  ) =>
+      this.passType == passType &&
+      identical(this.state, state) &&
+      identical(this.stencil, stencil) &&
+      identical(this.streams, streams) &&
+      this.stencilRef == stencilRef &&
+      this.instances == instances &&
+      _sameBufferRef(this.indirect, indirect) &&
+      _sameDoubles(this.viewport, viewport) &&
+      _sameBlocks(this.blocks, blocks) &&
+      _sameTextures(this.textures, textures);
   final S2TextureRef? cin;
   final _AgentKeys agent;
   final String? lightmapTexture;
@@ -230,6 +255,79 @@ final class _DrawInputs {
       _sameTextures(this.material, material);
 }
 
+/// What a frame gives an agent's draws besides its keys: its world and
+/// last world (which, with its keys, make its BufferObject), its light
+/// group's bits under its rig, its rig, its cinematic shadow,
+/// the engine textures, HBAO and the view's size. The same object from
+/// frame to frame while all of them hold (_agentFrame), so a kept draw
+/// whose agent's frame is the same object needs none of its inputs read
+/// again (the own-renderer design, R0c).
+final class _AgentFrame {
+  _AgentFrame(
+    this.world,
+    this.lastWorld,
+    this.lightBits,
+    this.rig,
+    this.cin,
+    this.engine,
+    this.hbao,
+    this.width,
+    this.height,
+  );
+  final Float32List world;
+  final Float32List? lastWorld;
+  final int lightBits;
+  final S2CinRig? rig;
+  final S2TextureRef? cin;
+  final Map<String, (S2TextureRef, S2SamplerState?)> engine;
+  final bool hbao;
+  final int width, height;
+}
+
+/// [d]'s agent's [_AgentFrame] in frame [f], read once a frame per agent;
+/// last frame's object again while everything in it holds.
+_AgentFrame _agentFrame(S2Frame f, S2MeshDraw d) {
+  final k = d._agent;
+  if (identical(k._frameOf, f)) return k._frameState!;
+  final world = d.agent.world;
+  final last = f.memory.lastWorld(d.agent);
+  final bits = s2DrawLightBits(f, d.group, rig: d.cinRig);
+  final cin = f.cinShadows[d.agent.name];
+  final engine = s2MeshEngineTextures(f);
+  final hbao = s2HbaoOn(f);
+  final w = f.context.width, h = f.context.height;
+  final prev = k._frameState;
+  final now =
+      prev != null &&
+          _sameBits(prev.world, world) &&
+          (last == null
+              ? prev.lastWorld == null
+              : _sameBits(prev.lastWorld, last)) &&
+          prev.lightBits == bits &&
+          identical(prev.rig, d.cinRig) &&
+          identical(prev.cin, cin) &&
+          identical(prev.engine, engine) &&
+          prev.hbao == hbao &&
+          prev.width == w &&
+          prev.height == h
+      ? prev
+      : _AgentFrame(
+          Float32List.fromList(world),
+          last == null ? null : Float32List.fromList(last),
+          bits,
+          d.cinRig,
+          cin,
+          engine,
+          hbao,
+          w,
+          h,
+        );
+  k
+    .._frameOf = f
+    .._frameState = now;
+  return now;
+}
+
 /// A draw kept in a pass slot with what it was made from: its inputs, its
 /// BufferObject (null: its shaders bind none), the roles it binds and
 /// whether it registered its mesh's skinning.
@@ -240,6 +338,12 @@ final class _Kept {
   final Uint8List? object;
   final int roles;
   final bool skinned;
+
+  /// The agent's frame and the pass bits the draw was last made or
+  /// checked under ([_agentFrame]; null for an agent with texture swaps,
+  /// which are checked each frame).
+  _AgentFrame? agentFrame;
+  int passBits = 0;
 
   /// [plan] in frame [f], which takes what the draw's making would have
   /// added to it: the roles' bytes and the mesh's skinning.
