@@ -2,10 +2,9 @@
 /// game time builds S2's frame plan as the player builds it, then prints
 /// its passes, each with its draws' labels (`--draws=<substring>` keeps
 /// the labels holding it; `--passes=<substring>` the passes), and the
-/// frame's warnings. The plan is built every frame from a second before
-/// each time on, so it carries the last frame's view as in play.
-/// `--out=<dir>` writes the last time's plan there (`plan.json`, `blob/`),
-/// for s2_plan_check's diff or the player's `--s2-replay`.
+/// frame's warnings, building every frame from a second before each time
+/// on (the last frame's view as in play). `--out=<dir>` writes the last
+/// time's plan (`plan.json`, `blob/`) for s2_plan_check or `--s2-replay`.
 /// `--build-from=<t>` builds every frame from t on and prints the builds'
 /// CPU time a frame (`--codec`: with the plan codec's encode and decode),
 /// after `--warm=<s>` seconds of frames built untimed (default 10).
@@ -16,7 +15,7 @@
 /// ```
 /// dart run tool/s2_route_plan.dart <route.jsonl> --slice=<dir>
 ///     --at=<t>[,<t>...] [--draws=<text>] [--passes=<text>] [--lua=<chunk>]
-///     [--out=<dir>] [--window=<w>x<h>] [--rows] [--render-pref=<key>=<value> …]
+///     [--out=<dir>] [--window=<w>x<h>] [--rows] [--render-pref=<k>=<v> …]
 ///     [--build-from=<t> [--codec] …]
 /// ```
 library;
