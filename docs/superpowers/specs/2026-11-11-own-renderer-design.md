@@ -150,6 +150,19 @@ Ep201's slice has 9,398 Mesh programs: 222 lighting feature keys (the exe's stat
   - the per-stage texture limit checked per backend (Metal on the reference Mac, Vulkan on the UHD 620) against the scenes' array counts (BeaconTown 27), arrays of the same size and format merged across mip counts if a scene needs fewer slots (each layer's levels clamped to its own count).
   Then the main pass is a handful of buckets (lighting key × state) and pays as the G-buffer does.
 
+## Passes of our own design (R1, R3), after the GPU counters
+
+The effects are native GLSL already, but written as line-for-line equivalents of the exe's programs: the same passes, thread layouts and data flow, so the same costs. A Metal GPU counter trace of the free walk at 3600 × 2074 (Instruments' Metal GPU Counters over the replayed plan, `pass_counters.py`) shows no pass saturating any unit (every limiter under ~60 %) and the large ones at low occupancy: the main pass 23 % (fragment), HBAO's layers 25 %, the cascades' blur 16 % (compute), depth of field ~40 %. They wait on latency with too few threads in flight, the cost of programs that hold everything live at once. The frame is 18.6 ms of GPU work: shadows 25 %, HBAO 22 %, main 16 %, depth of field 13 %, depth reduction 8 %, post colour and glow 7 %, SMAA 6 %.
+
+So the passes are redesigned for our GPUs, with the picture as the only thing that must match (captures on the playtest frames against today's, within tolerance; byte-identical where a pass keeps its arithmetic). Both targets count: Apple (Metal, tile-based) and the workstation's NVIDIA RTX (Vulkan); no design rests on one vendor's feature alone (tile memory, imageblocks), and each is profiled on both (Instruments' counters on the Mac, Nsight on the RTX).
+
+1. **The main pass: lighting of our own.** Today every opaque pixel runs the whole forward framework (the clustered light loop with a moment-shadow reconstruction per shadowed light, the cascades with filtered gradients, the rig's lights, Enlighten, lightmaps, specular) in one of ~9,400 programs. Ours splits material from lighting: the G-buffer pass also writes what lighting reads of the material (albedo, specular and gloss, the surface flags, the lightmap and Enlighten terms the material picks), from one program per lighting key with the materials as data (the merged program and texture model above); the opaque lighting then runs as compute over the screen in tiles, each tile looping only over the lights the light grid gives it, with the shadow lookups split out so no thread holds everything at once. Derivative-filtered lookups take their gradients from the G-buffer's neighbours as the quads did. Translucent draws keep the forward framework, merged per lighting key.
+2. **HBAO:** one pass (or two) of our own over the linear depth and normals, the same samples per pixel (directions, steps and jitter as the layers give them) without the four deinterleaves, sixteen layer passes and reinterleave; its blurs fused.
+3. **The shadow maps' blurs and the depth of field:** separable blurs shaped per GPU (rows in group memory where it pays, plain texture taps where the cache does), the per-frame weight tables computed once on the GPU.
+4. **Then** the depth reduction, SMAA, post colour and glow, as measured.
+
+Each step: counters and pass times before and after on both GPUs, captures against today's picture, then land.
+
 ## Open questions (answered in R0 by measurement)
 
 - Whether the alpha-blended set stays small enough for CPU sorting in every Ep201 scene.
