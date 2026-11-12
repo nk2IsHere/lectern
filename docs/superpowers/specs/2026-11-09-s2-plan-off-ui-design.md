@@ -14,13 +14,13 @@ The plan for a given game frame stays byte-identical, captures stay deterministi
 ### Where the plan is built
 
 - **Chosen:** a dedicated build isolate (`s2 build`) holding its own replica `GameView`, fed by the UI isolate with exactly the snapshots and draw answers the UI's replica applies, in the same order, each forwarded just before the UI applies it.
-  The build isolate runs the same `S2RuntimeFrameSource` and `S2FrameBuilder` over its replica as the UI did over its own, so its replica reads the same state at each build.
+  The build isolate runs the same `S2RuntimeFrameSource` and `FrameBuilder` over its replica as the UI did over its own, so its replica reads the same state at each build.
 - Rejected: building on the sim isolate.
   The sim's tick is ~5 ms at p50 and ~14 ms at p95 in BeaconTown; with a 12 ms build after it the sim's frame would no longer fit in 16.7 ms, and the UI waits on the sim.
 - Rejected: the sim sending its snapshots to the build isolate directly.
   The UI applies the sim's answers at several points (frames, held frames, `present`, `draw`, fast-forward snapshots), and a build must see exactly what the UI's replica saw; forwarding from the UI keeps that order for free, at the cost of one message copy on the UI.
 - Rejected: extracting only the frame source's inputs.
-  The builder reads keys lazily (any key of any agent, `S2KeyValue`), so an input list would be a second source of truth for what the plan reads.
+  The builder reads keys lazily (any key of any agent, `KeyValue`), so an input list would be a second source of truth for what the plan reads.
 - Inline sim (`--sim=inline`, a capture's default) keeps building on the UI isolate as before: its replica resolves texts live in the sim (`GameView.liveText`), which another isolate can't call.
   `--s2-build=isolate|inline` chooses; the default is `isolate` with an isolate sim.
 
@@ -35,7 +35,7 @@ The plan for a given game frame stays byte-identical, captures stay deterministi
 
 ### The plan across the boundary
 
-- **Chosen:** an identity-keeping codec (`S2PlanWriter` and `S2PlanReader` in `mcsm_look`).
+- **Chosen:** an identity-keeping codec (`PlanWriter` and `PlanReader` in `mcsm_look`).
   The writer flattens a plan into integer, double, string and byte tapes; objects of the plan's shared kinds (draw states, blends, stencils, samplers, texture and buffer references, geometry, register maps, target and buffer specs, attachments, byte blocks, strings) are sent once and then named by id, so the reader rebuilds the builder's sharing graph.
   The runner keys its caches on object identity (GPU buffers per inline byte block, textures per file reference, samplers per state, pipeline keys per register map); a plain copy per frame would miss them all and make a GPU buffer a frame per static block.
 - A byte block named again is compared with the copy sent before; one changed in place is sent again under a new id, so the reader never holds stale bytes.

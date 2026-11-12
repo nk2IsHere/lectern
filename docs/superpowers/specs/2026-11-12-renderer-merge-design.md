@@ -12,9 +12,9 @@ Decisions: [the same picture, our own way](../../memory/decisions.md), [graphics
 
 ## The shape
 
-S1 moves onto S2's machinery. S2's half is the newer one, proven against the exe and already shaped like the design: build isolate, kept draws, rows, GPU culling, cook. S1's half shrinks to an effect set and a pass list. The shared parts lose their `S2` names as they become shared, not before.
+S1 moves onto S2's machinery. S2's half is the newer one, proven against the exe and already shaped like the design: build isolate, kept draws, rows, GPU culling, cook. S1's half shrinks to an effect set and a pass list. The shared parts lose their `S2` names before S1's code uses them (M2's first step, owner 2026-11-13: no "s2" left in the look's shared code): `FramePlan`, `FrameRunner`, `ShaderIndex`, `ConstantBlock`, …, out of the `s2/` folders. Only what belongs to one season keeps its name, in a folder per season: its pass list, its constants from that game's keys, the tables generated from its exe.
 
-- **One frame source.** `S2FrameSource` and its runtime implementation (`mcsm_game` `S2RuntimeFrameSource`) already read the shared runtime: agents with keys, world, visibility, meshes, bone palettes, text and texture swaps. S1 reads the same source.
+- **One frame source.** `FrameSource` and its runtime implementation (`mcsm_game` `S2RuntimeFrameSource`) already read the shared runtime: agents with keys, world, visibility, meshes, bone palettes, text and texture swaps. S1 reads the same source.
   - S1's meshes come from its agents' keys, as its scene binding finds them today (render scales, alternate meshes, Location Info re-parenting).
   - Its bones come from its skeletons, in the palette order its rig GLBs name.
   - Where S1's binding does something the source lacks, the source gains it for both seasons.
@@ -44,7 +44,7 @@ Each phase lands through the gate. The old S1 path stays the default and selecta
    - The new path becomes S1's default, and D1 is re-taken if it moved (said in the landing).
    - Removed: S1's old path (scene binding nodes for drawing, `LookBinding`, TtShadows, TtGlow, post, instancing, the `.fmat` materials) and the GLES fallback.
    - flutter_scene stays only for what the player still uses outside 3D drawing, if anything.
-   - Shared types drop their `S2` prefix (`FramePlan`, `FrameRunner`, `FrameSource`), and the docs' areas merge: look and s2's renderer sections become one renderer page.
+   - The docs' areas merge: look and s2's renderer sections become one renderer page (the shared types lost their `S2` prefix in M2's first step).
 
 ## Carried in from R0–R3
 
@@ -77,11 +77,11 @@ Work in the coordinator's worktree `data/work/src-render` (branch `render`); eac
    - Outlines, shadow caster, occlusion and filter, particles and text.
    - S1's post programs as S1 has them first (exact); folded into S2's effects where M0 finds the same arithmetic once M2's captures hold.
    - Done (2026-11-13) as a cook step rather than hand-kept files: `mcsm cook --programs` on an S1 slice converts the GLSL flutter_scene's build emits from the `.fmat` sources (`cook/s1_programs.dart`: includes inlined, conditionals resolved but the backend's, textures paired with samplers, indexed vertex inputs, the instance attributes from a block `S1Object`), so the arithmetic is the emitted text's and the `.fmat` files stay the editable source until M4; the treehouse's 38 programs (TtMesh in its four forms with skinned, unskinned and depth vertex stages, its depth and shadow surfaces, outlines, particles, text) compile for Metal and Vulkan and the shader index reflects them (blocks with the instance name on the next line, std140 matrices: `shader_source.dart`). S1's own shaders convert the same way, from their bundles' manifests (`mcsm_look_scene/tt_*.shaderbundle.json`: glow, depth of field, post colour, SMAA, the shadow casters, occlusion and filters, the instanced stages) with flutter_scene's full-screen vertex stage; every other vertex input takes the indexed form too (`vsi<n>_INSTANCE<k>`). All 67 compile.
-   - Where they live: the shader index indexes every file under `shaders/programs/<folder>/<shard>/` as a shader by id and reflects its blocks, textures and samplers from the GLSL (`s2ShaderRecordFromSource`); only the exe's programs need the hashed key names. So S1's programs are complete GLSL files in folders of their own (`S1Mesh/0/opaque.vert` …), named by the builder by id, with std140 blocks of their own (sized as R3's own blocks are, `shader_source.dart`), not entries in the exe's buffer tables.
+   - Where they live: the shader index indexes every file under `shaders/programs/<folder>/<shard>/` as a shader by id and reflects its blocks, textures and samplers from the GLSL (`shaderRecordFromSource`); only the exe's programs need the hashed key names. So S1's programs are complete GLSL files in folders of their own (`S1Mesh/0/opaque.vert` …), named by the builder by id, with std140 blocks of their own (sized as R3's own blocks are, `shader_source.dart`), not entries in the exe's buffer tables.
 3. **M1b, the cook on S1 slices.**
    - `mcsm cook` reads an S1 slice: pools from its float glTF meshes, arrays from its PNGs.
    - S1 material records from the agents' props (`AgentLook`, `TtMaterial`).
-   - The S1 programs compiled into `cooked/` with the slice's shader index, so `S2ShaderIndex` (to become `ShaderIndex`) finds them.
+   - The S1 programs compiled into `cooked/` with the slice's shader index, so `ShaderIndex` (to become `ShaderIndex`) finds them.
    - Checked by `check_cooked.py`'s mesh and layer checks on the treehouse and Ep101.
    - Found (2026-11-13): S1's float glTF meshes cook into pools as they are (the treehouse: 992 meshes in 11 pools, 13 left without an editable form). Its textures are PNGs with per-level `mip<n>.png` files and a JSON sidecar, no KTX2, so they make no arrays yet. M2 draws S1 through the plan's records first (a texture bound per draw, as S2 did before its rows), so S1's arrays come with its rows: KTX2 layers from the decoded levels.
 4. **M1c, differential checks.**
@@ -102,3 +102,16 @@ M2 to M4 get their own plan once M1 lands, from what M0 and M1 find.
   - Its GaussianBlur (ps 4061) is `post/gaussian_blur.glsl`'s 1 4 6 4 1.
   - Its combine (ps 4056) adds the four levels at twice their stored peak as `post/glow.glsl` does.
   - What differs is S1's RGBM storage of the HDR colour (`tt_glow.glsl`'s encode and decode) and the √ · 0.25 display step where S2 has the exposure scale. So once M2's captures hold, S1's post folds into S2's effects with an `S1_RGBM` define for those reads and writes, instead of staying a second set; M1 converts S1's own as they are, so the pictures hold exactly first.
+
+## Plan (M2)
+
+0. **The shared code renamed.** `mcsm_look/lib/src/s2/` and `mcsm_look_scene/lib/src/s2/` become the renderer's own code without the season prefix (plans, codec, shader index, constant blocks, frame context, kept draws, rows, skinning; the runner, stores, pulled passes), their users in `mcsm_game` and the player following; S2's pass list, key reading and exe tables move to a season folder. Mechanical, one batch on its own, checked by the free walk's plans byte-identical before and after and the land gate.
+   Done (2026-11-13): `mcsm_look/lib/src/render/` (frame plan, JSON, codec, shader index and reflection, constant blocks, frame source, the exe's sort, stencil values, texture files) and `mcsm_look_scene/lib/src/render/` (the runner and its parts, assets, GPU state, uniform ring); S2's builder library, buffers, materials and tables stay in `mcsm_look/lib/src/s2/` without the prefix (files too: `t3_material.dart`, `exe_matrix.dart`, `exe_tables.g.dart` …); every S2/s2 prefix of mcsm_look, mcsm_look_scene and mcsm_render dropped (359 names, descriptive ones where a bare name would clash: `keyBool`, `T3Material`, `CameraBufferView`, `BoundingSphere` …). The plan JSON keeps its format tag `mcsm.s2frame/1` (stored plans read as before); the command-line flags and environment variables (`--s2-replay`, `MCSM_S2_PULLED`) and mcsm_game's and the player's S2 classes are unchanged.
+1. **The frame source.** S1 reads the runtime frame source (`S2RuntimeFrameSource` until step 0 renames it). Its agents, keys, meshes (`D3D Mesh List`, `D3D Mesh`, the manifest's), visibility, shared skeletons and text are generic Telltale. S1's additions (render scales, alternate meshes, Location Info re-parenting, as `scene_binding.dart` does them) go into the source for both seasons where S2's own data has them too.
+2. **Skinning: one for both seasons.** S1's skinned meshes are posed by S2's batched compute skinning (`mesh_skin_batch.dart`, from the source's bone palettes) and drawn by S1's unskinned vertex stages. The old path's joint-texture skinning in the vertex stage is not ported. Its float order differs (joint × inverse bind in Dart, against the palette's 3 × 4 rows), so skinned meshes compare within tolerance, not byte for byte.
+3. **The builder.** `mcsm_look/lib/src/s1/frame/`: an S1 frame builder emitting the shared plan types (`FramePlan`, `RenderPassPlan`, `DrawPlan`) on the build isolate, from `mcsm_look`'s S1 maths (`LookFrame`, `AgentLook`, `packLighting`, `materialParams`, the shadow fits, the occlusion filter, glow and post keys). It reuses the shared parts (frame context and targets, full-screen draws, kept draws by agent keys, mesh resources, UI views) and adds S1's passes in its order (the M0 census): the casters' shadow atlas, the G-buffer (DepthPrepass), the main opaque and translucent passes, glow, depth of field, PostColor, SMAA, the resolve.
+4. **Compared pass by pass.**
+   - First the main passes and the resolve, against the old path with its post off on both sides (`--glow=off --aa=off`, frames without depth of field).
+   - Then the shadows (atlas, occlusion, filter), then each post pass turned back on.
+   - On D1's treehouse frames and Ep101's route frames, through `--renderer=new` on S1 slices (`s1_route_plan` writes the plans headless, as `s2_route_plan` does).
+   - Byte-identical where nothing but the source of constants changed; within tolerance for skinned meshes and anything vertex pulling touches later.

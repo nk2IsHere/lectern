@@ -53,7 +53,7 @@ This file covers where the class is stored, its wire layout and our typed mirror
 ## Pre-shaders [EXE2 0x1407b9240, 0x1409406e0]
 
 Pre-shaders are small CPU programs that turn a material's inputs into parameter-buffer values before the material is drawn.
-The port is `packages/mcsm_look/lib/src/s2/preshader.dart` (`runS2PreShaders`).
+The port is `packages/mcsm_look/lib/src/s2/preshader.dart` (`runPreShaders`).
 
 ### When and how they run [EXE2 0x1407b9240, 0x14035ea10]
 
@@ -142,7 +142,7 @@ The port is `packages/mcsm_look/lib/src/s2/preshader.dart` (`runS2PreShaders`).
 
 ## Parameter values [EXE2 0x1407b7dc0, 0x1407bb7b0, 0x1407b9240]
 
-How each parameter of a compiled slot gets its value; the port is `packages/mcsm_look/lib/src/s2/material_s2.dart` (`s2MaterialBuffers`).
+How each parameter of a compiled slot gets its value; the port is `packages/mcsm_look/lib/src/s2/t3_material.dart` (`materialBuffers`).
 
 ### Where the values come from [EXE2 0x1407b7dc0, 0x14067e480, 0x1401449c0]
 
@@ -225,7 +225,7 @@ How each parameter of a compiled slot gets its value; the port is `packages/mcsm
 
 ## In a slice [LOCAL material_record_s2.dart]
 
-- A slice stores each material as a record of named values (`s2MaterialRecord`), under the `MCSM_telltale_material` extension of the glTF material whose T3MeshMaterial handle matches it, in the mesh's `.glb`; a material prop, or a mesh with no `.glb`, gets a materials-only `materials/<file>.gltf`.
+- A slice stores each material as a record of named values (`materialRecord`), under the `MCSM_telltale_material` extension of the glTF material whose T3MeshMaterial handle matches it, in the mesh's `.glb`; a material prop, or a mesh with no `.glb`, gets a materials-only `materials/<file>.gltf`.
 - A record: `name`, `runtime` (parameter key → the agent key that overrides it), `flags`, and per compiled slot `parameters` (`key`, `property`, `value` type, `flags`, `row`, pre-shader `input`), `textures` (`key`, `file`, `input` index, `property`, `types`), `transforms` (`prefix`, `flags`, `rows`, `inputs`), `preShaders` (`value`, `flags`, `at`, `row`) with `preShaderCode` (the byte code, base64), `passes` (`pass`, `blend`, `crc`), `channels`, `shaderInputs`, `flags`, `rows` (Base and Main sizes) and `inputs`.
 - Keys and CRCs are 16 hex digits.
 - Generated shaders compute what pre-shaders write; the byte code stays for the rows a define reads directly and for translated programs.

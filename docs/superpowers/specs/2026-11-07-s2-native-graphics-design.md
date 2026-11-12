@@ -161,10 +161,10 @@ Treasure room, the 90 A1 frames, same player, translated slice against native sl
 
 ## Programs by effect, as done
 
-Measured over the treasure room's 7,890 programs (58 effects): 49 effects have one draw state and one sampler set; the rest two. Draw states were already code (`s2MeshDrawState`); every non-Mesh program's sampler set is `s2ProgramSamplers` (all 38,381 at quality 0 in the five packs; higher qualities move the shadow lookups' records), and Mesh's follow the material and go unread.
+Measured over the treasure room's 7,890 programs (58 effects): 49 effects have one draw state and one sampler set; the rest two. Draw states were already code (`meshDrawState`); every non-Mesh program's sampler set is `programSamplers` (all 38,381 at quality 0 in the five packs; higher qualities move the shadow lookups' records), and Mesh's follow the material and go unread.
 
 - The slice keeps the GLSL it compiled, a file per program stage named by the program's key, under its effect and bundle shard (formats/port/slice.md "shaders/"). Native bodies are kept once and included.
-- The renderer reads a shader's interface from its declarations (`s2ShaderRecordFromSource`): checked against every record of a slice before the records went, all 3,465 agreed.
+- The renderer reads a shader's interface from its declarations (`shaderRecordFromSource`): checked against every record of a slice before the records went, all 3,465 agreed.
 - Native vertex inputs are named by register and semantic; a block the compiler drops becomes a plain struct in the kept file.
 - A program the renderer's fallback would draw with the same code is left out: 15,600 entries became 8,265, Metal 34 MB and Vulkan 55 MB, against 22 and 36 with an index; the kept GLSL is 63 MB.
 - Frames stayed within 1 level of 255 at every step.
