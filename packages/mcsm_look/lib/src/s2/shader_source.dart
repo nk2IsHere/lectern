@@ -11,7 +11,7 @@ import 'exe_tables_s2.g.dart';
 Map<String, Object?> s2ShaderRecordFromSource(String source, String stage) {
   final blocks = <Map<String, Object?>>[];
   for (final m in RegExp(
-    r'uniform (\w+) \{([^}]*)\} (\w+);',
+    r'uniform (\w+) \{([^}]*)\}\s*(\w+);',
   ).allMatches(source)) {
     final rows = RegExp(r'^\s*uvec4 data\[(\d+)\];\s*$').firstMatch(m[2]!);
     blocks.add({
@@ -112,7 +112,9 @@ int _rows(String name, String source) {
 
 /// The 16-byte rows of a block of our own (not one of the exe's buffers) by
 /// its members' std140 layout: scalars 4 bytes, vec2 8, vec3 and vec4 16
-/// aligned to their size (vec3 to 16), an array's elements 16 apart.
+/// aligned to their size (vec3 to 16), a matrix a row per column (mat4 4,
+/// mat3 3), an array's elements 16 apart. A precision qualifier before the
+/// type is skipped (flutter_scene's blocks, which S1's programs keep).
 int _std140Rows(String members) {
   var at = 0;
   for (final m in RegExp(
@@ -126,9 +128,15 @@ int _std140Rows(String members) {
       'vec3' || 'ivec3' || 'uvec3' => 12,
       _ => 16,
     };
+    final columns = switch (type) {
+      'mat4' || 'mat2x4' || 'mat3x4' || 'mat4x4' => 4,
+      'mat3' || 'mat3x3' || 'mat4x3' => 3,
+      'mat2' || 'mat2x2' => 2,
+      _ => 1,
+    };
     final align = n != null || width > 8 ? 16 : width;
     at = (at + align - 1) ~/ align * align;
-    at += n != null ? 16 * n : width;
+    at += n != null ? 16 * columns * n : (columns > 1 ? 16 * columns : width);
   }
   return (at + 15) ~/ 16;
 }

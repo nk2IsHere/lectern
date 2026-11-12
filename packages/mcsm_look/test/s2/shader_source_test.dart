@@ -49,4 +49,27 @@ uniform BufferOdd {
     expect(blocks['BufferMipLevel'], 2);
     expect(blocks['BufferOdd'], 4);
   });
+
+  test("S1's blocks: the instance name on the next line, matrices by "
+      'column, precision qualifiers', () {
+    final r = s2ShaderRecordFromSource('''
+uniform FrameInfo {
+  mat4 camera_transform;
+  vec3 camera_position;
+  float depth_bias;
+  vec4 depth_offset;
+}
+frame_info;
+uniform MaterialParams {
+  highp vec4 mode;
+  highp vec4 lm;
+}
+material_params;
+''', 'vertex');
+    final blocks = {
+      for (final b in r['blocks']! as List) (b as Map)['name']: b['rows'],
+    };
+    expect(blocks['FrameInfo'], 6);
+    expect(blocks['MaterialParams'], 2);
+  });
 }
