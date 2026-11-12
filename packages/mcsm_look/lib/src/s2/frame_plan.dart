@@ -163,9 +163,17 @@ class S2RenderPassPlan extends S2PassPlan {
 /// A pass's rows: each row's draw and its id, which holds while the builder
 /// keeps the draw's batch (a changed draw keeps its row's id).
 class S2RowSet {
-  S2RowSet(this.ids, this.plans);
+  S2RowSet(this.ids, this.plans, {this.bounds, this.params});
   final List<int> ids;
   final List<S2DrawPlan> plans;
+
+  /// Per row, what a pass's own culling reads besides the draw (10 floats a
+  /// row: the key light's casters, their mesh's bounding sphere and box).
+  final Float32List? bounds;
+
+  /// The pass's culling values this frame (the cascades' light rotation
+  /// rows, the view's rectangle, the cascade rows).
+  final Float32List? params;
 }
 
 /// A compute dispatch.

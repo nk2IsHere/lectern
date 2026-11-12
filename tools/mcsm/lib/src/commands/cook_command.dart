@@ -54,7 +54,7 @@ class CookCommand extends Command<int> {
         ', ${t.elapsedMilliseconds} ms',
       );
       for (final f in r?.failed.keys.take(5) ?? const <String>[]) {
-        out.writeln('  failed: $f');
+        out.writeln('  failed: $f: ${r!.failed[f]}');
       }
     }
     for (final s in scenes) {

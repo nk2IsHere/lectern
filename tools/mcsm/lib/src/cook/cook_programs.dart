@@ -5,8 +5,9 @@ import '../slice/shader_bundle_cache.dart';
 import 'pulled_program.dart';
 
 /// The effects whose programs the renderer draws in pulled form (R0: the
-/// opaque geometry's depth and G-buffer passes and its main pass).
-const pulledEffects = ['SceneGBuffer', 'ScenePreZ', 'Mesh'];
+/// opaque geometry's depth and G-buffer passes and its main pass; R0d: the
+/// shadow maps).
+const pulledEffects = ['SceneGBuffer', 'ScenePreZ', 'Mesh', 'SceneShadowMap'];
 
 /// The varying location the instance index rides on, above any a program
 /// uses (S2's stages use at most 8).
@@ -74,23 +75,20 @@ Future<CookedPrograms> cookPrograms(
       // A pixel stage's Object and Instance reads come from its vertex
       // stage (the pair shares the file name but for the stage).
       final stem = name.substring(0, name.lastIndexOf('.'));
+      // Both stages of a pair take the same locations, by the vertex's.
+      final vert = File('${f.parent.path}/$stem.vert');
+      final location = vert.existsSync()
+          ? pulledLocationFor(vert.readAsStringSync())
+          : pulledLocation;
       final varyings = rowVaryings(
         _pixelReads(src, '${f.parent.path}/$stem.frag'),
-        pulledLocation - 2,
+        location - 2,
       );
       final String? pulled;
       if (name.endsWith('.vert')) {
-        pulled = pulledVertex(
-          text,
-          location: pulledLocation,
-          toPixel: varyings,
-        );
+        pulled = pulledVertex(text, location: location, toPixel: varyings);
       } else if (name.endsWith('.frag')) {
-        pulled = pulledPixel(
-          text,
-          location: pulledLocation,
-          fromVertex: varyings,
-        );
+        pulled = pulledPixel(text, location: location, fromVertex: varyings);
       } else {
         continue;
       }
@@ -109,7 +107,10 @@ Future<CookedPrograms> cookPrograms(
   File('${dst.path}/PulledCull/cull.comp')
     ..createSync(recursive: true)
     ..writeAsStringSync(pulledCullShader());
-  written['PulledCull'] = 1;
+  File('${dst.path}/PulledCull/cull_cascades.comp')
+    ..createSync(recursive: true)
+    ..writeAsStringSync(pulledCascadeCullShader());
+  written['PulledCull'] = 2;
   // The shader index reads the slice's buffer declarations beside the tree.
   File('$slice/shaders/buffers.glsl').copySync('$out/shaders/buffers.glsl');
   // Every pulled program is generated again, so its bundles start afresh

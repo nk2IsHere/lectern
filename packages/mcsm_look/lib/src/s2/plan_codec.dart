@@ -140,6 +140,21 @@ class S2PlanWriter {
       sent.remove(id);
       _int(id);
     }
+    // A changed row's bounds go with it; the culling values every message.
+    final bounds = rows.bounds;
+    _int(bounds == null ? 0 : 1);
+    if (bounds != null) {
+      for (final i in changed) {
+        for (var k = 0; k < 10; k++) {
+          _double(bounds[i * 10 + k]);
+        }
+      }
+    }
+    final params = rows.params;
+    _int(params?.length ?? -1);
+    for (final v in params ?? Float32List(0)) {
+      _double(v);
+    }
   }
 
   /// [plan] (null: no camera showed) and [draws] as one message.

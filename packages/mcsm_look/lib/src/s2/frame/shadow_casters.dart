@@ -89,6 +89,9 @@ S2ShadowSceneBounds _build(S2Frame f) {
     if (d.groupMask & keyGroups == 0) continue;
     final box = d.mesh.boundingBox;
     if (box == null) continue;
+    // With rows the unskinned casters are the cascade pass's rows, their
+    // reach tested on the GPU (s2CascadeRowDraws).
+    if (f.builder.rows && !d.skinned) continue;
     if (!identical(d.agent, lastAgent) || d.stem != lastStem) {
       lastAgent = d.agent;
       lastStem = d.stem;
@@ -298,7 +301,34 @@ List<double> _toWorld(Float32List w, List<double> p) => [
 /// camera's frustum from its near to its far plane: the cascade camera's
 /// sides, which the exe fits around the view before culling the casters
 /// by their boxes (its depth reaches the whole scene box). [formats/s2/frame.md]
-(List<double>, List<double>) _viewRect(S2Frame f) {
+(List<double>, List<double>) _viewRect(S2Frame f) =>
+    _rects[f] ??= _viewRectOf(f);
+
+final _rects = Expando<(List<double>, List<double>)>('s2 caster reach');
+
+/// The key light's rotation rows and the view's light-space rectangle the
+/// cascade casters' reach is tested by ([_viewRect]).
+(List<double>, List<double>) s2CasterReach(S2Frame f) => _viewRect(f);
+
+/// The frame's unskinned key-light casters, the cascade pass's rows (the
+/// own-renderer design, R0d): the shadow batches that cast env-light
+/// shadows in a group the key light lights and have a box, in s2MeshDraws'
+/// order, their reach left to the GPU's culling.
+List<S2MeshDraw> s2CascadeRowDraws(S2Frame f) {
+  final keyGroups = f.lights.keyLights.isEmpty
+      ? 0xff
+      : f.lights.keyLights.first.groups;
+  return [
+    for (final d in s2MeshDraws(f, shadow: true))
+      if (!d.skinned &&
+          d.castsEnvShadow &&
+          d.groupMask & keyGroups != 0 &&
+          d.mesh.boundingBox != null)
+        d,
+  ];
+}
+
+(List<double>, List<double>) _viewRectOf(S2Frame f) {
   final light = f.lights.keyLights.isEmpty ? null : f.lights.keyLights.first;
   final rot = s2ViewMatrix(light?.rotation ?? const [0, 0, 0, 1], const [
     0,

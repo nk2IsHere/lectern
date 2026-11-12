@@ -42,24 +42,56 @@ class S2PlanReader {
     final mode = _int();
     if (mode == 0) return null;
     final table = _rowTables[pass] ??= LinkedHashMap();
-    if (mode == 2) table.clear();
+    final bounds = _rowBounds[pass] ??= {};
+    if (mode == 2) {
+      table.clear();
+      bounds.clear();
+    }
     var changed = mode == 2;
+    final ids = <int>[];
     for (var n = _int(); n > 0; n--) {
       final id = _int();
       table[id] = _draw();
+      ids.add(id);
       changed = true;
     }
     for (var n = _int(); n > 0; n--) {
-      table.remove(_int());
+      final id = _int();
+      table.remove(id);
+      bounds.remove(id);
       changed = true;
     }
-    final had = _rowSets[pass];
-    if (had != null && !changed) return had;
-    return _rowSets[pass] = S2RowSet(
-      table.keys.toList(growable: false),
-      table.values.toList(growable: false),
-    );
+    final hasBounds = _int() == 1;
+    if (hasBounds) {
+      for (final id in ids) {
+        bounds[id] = Float32List.fromList([
+          for (var k = 0; k < 10; k++) _double(),
+        ]);
+      }
+    }
+    final n = _int();
+    final params = n < 0
+        ? null
+        : Float32List.fromList([for (var k = 0; k < n; k++) _double()]);
+    var had = _rowSets[pass];
+    if (had == null || changed) {
+      final keys = table.keys.toList(growable: false);
+      Float32List? all;
+      if (hasBounds) {
+        all = Float32List(keys.length * 10);
+        for (var i = 0; i < keys.length; i++) {
+          all.setAll(i * 10, bounds[keys[i]]!);
+        }
+      }
+      had = S2RowSet(keys, table.values.toList(growable: false), bounds: all);
+    }
+    return _rowSets[pass] = params == null
+        ? had
+        : S2RowSet(had.ids, had.plans, bounds: had.bounds, params: params);
   }
+
+  /// Each pass's rows' bounds as sent, by pass and row id.
+  final _rowBounds = <String, Map<int, Float32List>>{};
 
   /// Objects in the table now (tests).
   int get tableSize => _objects.where((o) => o != null).length;

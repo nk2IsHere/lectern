@@ -14,6 +14,7 @@ import 's2_assets.dart';
 import 's2_gpu_state.dart';
 import 's2_uniform_ring.dart';
 
+part 's2_runner_cascades.dart';
 part 's2_runner_compute.dart';
 part 's2_runner_pulled.dart';
 part 's2_runner_record.dart';
@@ -314,6 +315,7 @@ class S2FrameRunner {
     if (pulled case final p?) {
       await p.shaders.loadShaders({
         _pulledCull,
+        _pulledCascadeCull,
         for (final r in plan.passes.whereType<S2RenderPassPlan>())
           if (_pulledPasses.contains(r.name))
             for (final d in r.allDraws)
@@ -566,7 +568,7 @@ class S2FrameRunner {
     if (colors.isEmpty && d == null) return;
     // A pulled pass's rows and culling go before the pass begins.
     final prepared = pulled != null && _pulledPasses.contains(r.name)
-        ? _pulledPrepare(cb, r.name, r.allDraws, host)
+        ? _pulledPrepare(cb, r.name, r.allDraws, host, r.rows)
         : null;
     final pass = cb.createRenderPass(
       gpu.RenderTarget(

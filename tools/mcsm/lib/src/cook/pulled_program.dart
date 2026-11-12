@@ -57,10 +57,9 @@ String? pulledVertex(
   required int location,
   List<(String, String, String, List<int>)> toPixel = const [],
 }) {
-  // The hand-over's varyings sit above the program's own.
-  if (toPixel.isNotEmpty && _maxLocation(glsl, 'out') >= toPixel.last.$4.last) {
-    return null;
-  }
+  // The hand-over's varyings and ours take locations the program's own
+  // don't.
+  if (_overlaps(glsl, 'out', location, toPixel)) return null;
   final inputs = <(String, String, String)>[]; // (type, name, semantic)
   var out = glsl.replaceAllMapped(
     RegExp(r'layout\(location = \d+\) in (\w+) (vsi\d+_(\w+));[^\n]*'),
@@ -167,7 +166,11 @@ String? pulledVertex(
     )
     ..writeln('void pullVertex() {')
     ..writeln('  uint instance = pulledClusters.d[gl_InstanceIndex * 2];')
+    // A cascade pass's cluster word carries the cascade in its top bits
+    // (pulledCascadeCullShader); the G-buffer's carries 0 there.
     ..writeln('  uint cluster = pulledClusters.d[gl_InstanceIndex * 2 + 1];')
+    ..writeln('  pulledCascade = cluster >> $cascadeShift;')
+    ..writeln('  cluster &= ${(1 << cascadeShift) - 1}u;')
     ..writeln('  vPulledInstance = instance;')
     ..writeln('  Instance = loadInstanceRow(instance);')
     ..writeln('  Object = loadObjectRow(Instance.object);')
@@ -205,6 +208,16 @@ String? pulledVertex(
     'void main() {',
     '$declarations\nvoid main() {\n  pullVertex();',
   );
+  // The body's CASCADE_INDEX reads the cascade the cluster carries
+  // (pulledBody), declared before the body's include.
+  final include = RegExp(r'#include "[^"]+"').firstMatch(out);
+  if (include != null) {
+    out = out.replaceRange(
+      include.start,
+      include.start,
+      '#define PULLED_CASCADE\nuint pulledCascade = 0u;\n',
+    );
+  }
   return out;
 }
 
@@ -255,8 +268,7 @@ String? pulledPixel(
   required int location,
   List<(String, String, String, List<int>)> fromVertex = const [],
 }) {
-  if (fromVertex.isNotEmpty &&
-      _maxLocation(glsl, 'in') >= fromVertex.last.$4.last) {
+  if (_overlaps(glsl, 'in', location, fromVertex)) {
     return null;
   }
   final (out0, copies) = _pulledMaterialBlocks(
@@ -332,12 +344,22 @@ String? pulledPixel(
 
 /// A program body in pulled form: its `TEX(n)` reads a material input's
 /// array through `pulledTexN` when the program says so (`PULLED_TEX`).
-String pulledBody(String body) => body.replaceFirst(
-  RegExp(r'#define TEX\(n\) [^\n]*'),
-  '#ifdef PULLED_TEX\n#define TEX(n) pulledTex##n(0u\n#else\n'
-  r'#define TEX(n) texture(sampler2D(Sampler_sMaterialInput##n, Sampler_sMaterialInput##n##_S)'
-  '\n#endif',
-);
+/// Its `CASCADE_INDEX` (a shadow program's cascade: the batch's start
+/// instance plus the instance) is the cascade the cluster carries in a
+/// pulled vertex stage (`PULLED_CASCADE`).
+String pulledBody(String body) => body
+    .replaceFirst(
+      RegExp(r'#define TEX\(n\) [^\n]*'),
+      '#ifdef PULLED_TEX\n#define TEX(n) pulledTex##n(0u\n#else\n'
+      r'#define TEX(n) texture(sampler2D(Sampler_sMaterialInput##n, Sampler_sMaterialInput##n##_S)'
+      '\n#endif',
+    )
+    .replaceFirstMapped(
+      RegExp(r'#define CASCADE_INDEX [^\n]*'),
+      (m) =>
+          '#ifdef PULLED_CASCADE\n#define CASCADE_INDEX (pulledCascade)\n'
+          '#else\n${m[0]}\n#endif',
+    );
 
 /// The Object and Instance members a pixel stage reads ([text]: its source
 /// with its body): pixel stages can't read the row buffers on our engine, so
@@ -376,17 +398,129 @@ List<(String, String, String, List<int>)> rowVaryings(
   return out;
 }
 
-/// The highest varying location [glsl] declares itself (-1 when none).
-int _maxLocation(String glsl, String dir) {
-  var max = -1;
+/// The varying locations [glsl] declares itself in direction [dir].
+Set<int> _locations(String glsl, String dir) => {
   for (final m in RegExp(
-    'layout\\(location = (\\d+)\\) (?:flat )?$dir ',
-  ).allMatches(glsl)) {
-    final l = int.parse(m[1]!);
-    if (l > max) max = l;
-  }
-  return max;
+    'layout\\(location = (\\d+)\\) (?:flat |noperspective )?\\w* ?$dir ',
+  ).allMatches(glsl))
+    int.parse(m[1]!),
+};
+
+/// Whether [glsl]'s own varyings ([dir]) take a location the pulled form
+/// adds: [location] (the instance), the one below (the material offsets)
+/// and [hand]'s.
+bool _overlaps(
+  String glsl,
+  String dir,
+  int location,
+  List<(String, String, String, List<int>)> hand,
+) {
+  final own = _locations(glsl, dir);
+  return own.contains(location) ||
+      own.contains(location - 1) ||
+      hand.any((h) => h.$4.any(own.contains));
 }
+
+/// The pulled varyings' top location for a program whose vertex stage is
+/// [vertex]: 15, or 14 when the program takes 15 itself (the shadow
+/// programs' clamped depth for mcsm/depth_clamp.frag).
+int pulledLocationFor(String vertex) =>
+    _locations(vertex, 'out').contains(15) ? 14 : 15;
+
+/// The bit a cluster word's cascade starts at (its cluster below).
+const cascadeShift = 28;
+
+/// The cascades CS_CullShadowCasters tests, whatever the set's count.
+/// [ORACLE2 ep201 Treasure Room Intro, pass 46]
+const _cascades = 4;
+
+/// The key light's cascades in pulled form, one thread per caster row: the
+/// exe's caster test (CS_CullShadowCasters: the mesh's bounding sphere,
+/// its centre through the object's world and its radius as stored, against
+/// each of the four cascades' six planes, rows 8–13 of the cascade's 13 in
+/// `RawPulledCascades`; a row past the buffer reads 0, as D3D's out of range
+/// fetch) gives the first and last cascade it touches, and every cascade
+/// from the first to the last draws it; before that the builder's caster
+/// reach (shadow_casters.dart): the mesh box's eight corners through the
+/// world in float, their light-space x and y through the light's rotation
+/// rows (`cull.rot`), must meet the view's rectangle (`cull.rect`). Each
+/// drawn cascade appends the row's clusters to its bucket with the cascade
+/// in the cluster word's top bits ([cascadeShift]). The row's sphere is the
+/// mesh's (InstanceRow.sphere) and its box `RawPulledBoxes` (8 floats a
+/// row: min xyz, max xyz).
+String pulledCascadeCullShader() =>
+    '''
+#version 460 core
+layout(local_size_x = $pulledCullGroup, local_size_y = 1, local_size_z = 1) in;
+${objectRow.glslStruct()}
+layout(std430) readonly buffer RawPulledObjects { uint d[]; } pulledObjects;
+${objectRow.glslLoader('pulledObjects.d')}
+${instanceRow.glslStruct()}
+layout(std430) readonly buffer RawPulledInstances { uint d[]; } pulledInstances;
+${instanceRow.glslLoader('pulledInstances.d')}
+layout(std430) buffer RawPulledArgs { uint d[]; } pulledArgs;
+layout(std430) buffer RawPulledClusters { uint d[]; } pulledClusters;
+layout(std430) readonly buffer RawPulledBuckets { uint d[]; } pulledBuckets;
+layout(std430) readonly buffer RawPulledBoxes { float d[]; } pulledBoxes;
+layout(std430) readonly buffer RawPulledCascades { vec4 d[]; } pulledCascades;
+uniform BufferPulledCascadeCull {
+  vec4 rot[2];
+  vec4 rect;
+  uvec4 counts;
+} cull;
+
+vec4 cascadeRow(uint row) {
+  return row < cull.counts.y ? pulledCascades.d[row] : vec4(0.0);
+}
+
+void main() {
+  uint i = gl_GlobalInvocationID.x;
+  if (i >= cull.counts.x) return;
+  InstanceRow inst = loadInstanceRow(i);
+  ObjectRow obj = loadObjectRow(inst.object);
+  vec4 r0 = obj.sWorldMatrix[0], r1 = obj.sWorldMatrix[1], r2 = obj.sWorldMatrix[2];
+  vec4 lo4 = vec4(1e38), hi4 = vec4(-1e38);
+  for (uint k = 0u; k < 8u; k++) {
+    vec3 p = vec3(pulledBoxes.d[i * 8u + (k & 1u) * 3u],
+                  pulledBoxes.d[i * 8u + 1u + ((k >> 1) & 1u) * 3u],
+                  pulledBoxes.d[i * 8u + 2u + ((k >> 2) & 1u) * 3u]);
+    vec3 w = vec3(fma(p.z, r0.z, fma(p.y, r0.y, p.x * r0.x)) + r0.w,
+                  fma(p.z, r1.z, fma(p.y, r1.y, p.x * r1.x)) + r1.w,
+                  fma(p.z, r2.z, fma(p.y, r2.y, p.x * r2.x)) + r2.w);
+    vec2 l = vec2(dot(w, cull.rot[0].xyz), dot(w, cull.rot[1].xyz));
+    lo4.xy = min(lo4.xy, l);
+    hi4.xy = max(hi4.xy, l);
+  }
+  if (!(lo4.x <= cull.rect.z && cull.rect.x <= hi4.x &&
+        lo4.y <= cull.rect.w && cull.rect.y <= hi4.y)) return;
+  vec4 s = inst.sphere;
+  vec3 at = vec3(fma(s.z, r0.z, fma(s.y, r0.y, s.x * r0.x)) + r0.w,
+                 fma(s.z, r1.z, fma(s.y, r1.y, s.x * r1.x)) + r1.w,
+                 fma(s.z, r2.z, fma(s.y, r2.y, s.x * r2.x)) + r2.w);
+  uint lo = ${_cascades}u, hi = 0u;
+  for (uint c = 0u; c < ${_cascades}u; c++) {
+    bool inside = true;
+    for (uint p = 8u; p <= 13u && inside; p++) {
+      vec4 plane = cascadeRow(c * 13u + p);
+      inside = plane.w + fma(plane.z, at.z, fma(plane.y, at.y, plane.x * at.x)) >= -s.w;
+    }
+    if (inside) {
+      lo = min(c, lo);
+      hi = max(c, hi);
+    }
+  }
+  if (hi < lo) return;
+  uint n = (inst.indexCount + ${clusterIndices - 1}u) / ${clusterIndices}u;
+  for (uint c = lo; c <= hi; c++) {
+    uint at2 = atomicAdd(pulledArgs.d[inst.bucket * 4u + 1u], n);
+    uint base = pulledBuckets.d[inst.bucket] + at2;
+    for (uint k = 0u; k < n; k++) {
+      pulledClusters.d[(base + k) * 2u] = i;
+      pulledClusters.d[(base + k) * 2u + 1u] = k | (c << ${cascadeShift}u);
+    }
+  }
+}
+''';
 
 /// Threads per workgroup of [pulledCullShader].
 const pulledCullGroup = 64;

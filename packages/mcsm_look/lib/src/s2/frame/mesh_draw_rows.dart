@@ -4,9 +4,19 @@ part of 'mesh_draws.dart';
 /// they were made under, its draws, their row ids and plans, and one kept
 /// draw per distinct set of roles to register again.
 final class _AgentRows {
-  _AgentRows(this.frame, this.draws, this.ids, this.plans, this.registers);
+  _AgentRows(
+    this.frame,
+    this.draws,
+    this.ids,
+    this.plans,
+    this.rowDraws,
+    this.registers,
+  );
   final _AgentFrame frame;
   final List<S2MeshDraw> draws;
+
+  /// Each row's draw (a draw whose plan is null makes no row).
+  final List<S2MeshDraw> rowDraws;
   final List<int> ids;
   final List<S2DrawPlan> plans;
   final List<(_Kept, S2MeshDraw)> registers;
@@ -25,8 +35,9 @@ void s2AgentRows(
   String keep,
   S2DrawPlan? Function(S2MeshDraw) plan,
   List<int> ids,
-  List<S2DrawPlan> out,
-) {
+  List<S2DrawPlan> out, [
+  List<S2MeshDraw>? rowDraws,
+]) {
   final first = draws.first;
   final keys = first._agent;
   final had = keys._rows[keep];
@@ -39,9 +50,10 @@ void s2AgentRows(
     }
     ids.addAll(had.ids);
     out.addAll(had.plans);
+    rowDraws?.addAll(had.rowDraws);
     return;
   }
-  final rowIds = <int>[], plans = <S2DrawPlan>[];
+  final rowIds = <int>[], plans = <S2DrawPlan>[], drawn = <S2MeshDraw>[];
   final registers = <(_Kept, S2MeshDraw)>[];
   final sets = <int>{};
   var keepable = first.agent.textures == null;
@@ -50,6 +62,7 @@ void s2AgentRows(
     if (p == null) continue;
     rowIds.add(d.rowId);
     plans.add(p);
+    drawn.add(d);
     final k = d._batches.kept[keep]?[d.batchIndex];
     if (k == null || !identical(k.plan, p)) {
       keepable = false;
@@ -69,11 +82,13 @@ void s2AgentRows(
           List.of(draws),
           rowIds,
           plans,
+          drawn,
           registers,
         )
       : null;
   ids.addAll(rowIds);
   out.addAll(plans);
+  rowDraws?.addAll(drawn);
 }
 
 bool _sameDraws(List<S2MeshDraw> a, List<S2MeshDraw> b) {

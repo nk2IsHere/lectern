@@ -101,6 +101,9 @@ class _PoolGpu {
 /// Mesh effect of our own replaces the shipped programs' many variants.
 final _pulledPasses = {
   'gbuffer',
+  // The key light's cascades: their rows culled per cascade on the GPU
+  // (R0d; the builder makes them rows only with the pulled G-buffer).
+  'cascadeShadows',
   if (Platform.environment['MCSM_S2_PULLED_MAIN'] == '1') 'main',
 };
 
@@ -110,6 +113,9 @@ final _pulledPasses = {
 class _PulledFrame {
   final instances = _Bytes(), objects = _Bytes(), materials = _Bytes();
   final clusters = _Bytes(), bases = _Bytes(), args = _Bytes();
+
+  /// A cascade pass's rows' mesh boxes (8 floats an instance).
+  final boxes = _Bytes();
   final objectAt = <Uint8List, int>{}, materialAt = <Uint8List, int>{};
   final indexCounts = <int>[];
   final slots = [
@@ -206,6 +212,7 @@ final _pulledForms = Expando<_PulledDraw>('pulled draws');
 /// flight, as the runner keeps three frames' plan buffers.
 class _PulledFrameBuffers {
   gpu.DeviceBuffer? instances, objects, materials, clusters, args, bases;
+  gpu.DeviceBuffer? boxes;
 
   /// [bytes] (the first [length]) in [buffer], grown when too small.
   static gpu.BufferView put(
@@ -491,10 +498,11 @@ extension _RunnerPulled on S2FrameRunner {
     String pass,
     List<S2DrawPlan> draws,
     S2UniformRing host,
+    S2RowSet? rows,
   ) {
     final clock = Stopwatch()..start();
     try {
-      return _pulledPrepareTimed(cb, pass, draws, host);
+      return _pulledPrepareTimed(cb, pass, draws, host, rows);
     } finally {
       _pulledStats.add(clock.elapsedMicroseconds, warn);
     }
@@ -505,8 +513,15 @@ extension _RunnerPulled on S2FrameRunner {
     String pass,
     List<S2DrawPlan> draws,
     S2UniformRing host,
+    S2RowSet? rows,
   ) {
+    // A pass whose rows carry bounds is culled per cascade
+    // (s2_runner_cascades.dart); its rows come first in [draws].
+    final bounds = rows?.bounds;
+    final rowCount = rows?.plans.length ?? 0;
+
     final f = _pulledFrames[pass] ??= _PulledFrame();
+    f.boxes.reset();
     final rest = <S2DrawPlan>[];
     final why = <String, int>{};
     final buckets = <Object, _PulledBucket>{};
@@ -529,11 +544,20 @@ extension _RunnerPulled on S2FrameRunner {
       }();
     }
 
-    for (final d in draws) {
+    for (var i = 0; i < draws.length; i++) {
+      final d = draws[i];
       final c = _pulledOf(d);
       if (c.reason case final r?) {
-        rest.add(d);
         why[r] = (why[r] ?? 0) + 1;
+        // A cascade row has no record form (no caster cull of its own):
+        // loud, for the cook to take it.
+        if (bounds != null && i < rowCount) {
+          if (_failedDraws.add('${d.label}: cascade row not pulled: $r')) {
+            warn?.call('s2 cascade row not pulled: ${d.label}: $r');
+          }
+          continue;
+        }
+        rest.add(d);
         continue;
       }
       final bucket = buckets[c.key!] ??= _PulledBucket(
@@ -565,6 +589,7 @@ extension _RunnerPulled on S2FrameRunner {
       // the cached row already.
       final at = f.instances.length;
       f.instances.add(c.row);
+      if (bounds != null && i < rowCount) _cascadeRow(f, at, bounds, i);
       final ib = d.vertexResources.blocks['BufferInstance'];
       if (ib != null && ib.isEmpty) {
         final bytes = _frameBlocks[ib] ?? ib;
@@ -602,7 +627,7 @@ extension _RunnerPulled on S2FrameRunner {
       bucket.clusters += (c.batch!.indexCount + 191) ~/ 192;
       indexCounts.add(c.batch!.indexCount);
     }
-    if (buckets.isEmpty || camera == null) return null;
+    if (buckets.isEmpty || (camera == null && bounds == null)) return null;
     if (S2FrameRunner.trace) {
       warn?.call(
         's2 pulled: $instanceCount draws in ${buckets.length} buckets, '
@@ -623,6 +648,8 @@ extension _RunnerPulled on S2FrameRunner {
       args
         ..addUint32Pair(192, 0)
         ..addUint32Pair(0, 0);
+      // A cascade row may draw into every cascade.
+      if (bounds != null) b.clusters *= _cascadeCount;
       next += b.clusters;
     }
     // The bases, a uint each: the pairs above hold one in their first.
@@ -674,37 +701,50 @@ extension _RunnerPulled on S2FrameRunner {
       f.materials.bytes,
       f.materials.length,
     );
-    // The cull: the camera's planes (the builder's, s2FrustumPlanes of
-    // BufferCamera's view-projection) and the instance count.
-    final planes = s2FrustumPlanes(Float32List.sublistView(camera, 0, 64));
-    final cull = ByteData(112);
-    for (var i = 0; i < 24; i++) {
-      cull.setFloat32(i * 4, planes[i], Endian.little);
-    }
-    cull.setUint32(96, instanceCount, Endian.little);
-    final shader = pulled!.shaders.shader(_pulledCull);
-    final pipeline = _computePipelines[_pulledCull] ??= gpu.gpuContext
-        .createComputePipeline(shader);
     final clusterView = gpu.BufferView(
       clusters,
       offsetInBytes: 0,
       lengthInBytes: clusters.sizeInBytes,
     );
-    final compute = cb.createComputePass()..bindPipeline(pipeline);
-    compute
-      ..bindUniform(
-        _uniformSlot(shader, 'BufferPulledCull'),
-        _uniform(host, cull.buffer.asUint8List(), 112),
-      )
-      ..bindStorageBuffer(_bufferSlot(shader, 'RawPulledObjects'), objectView)
-      ..bindStorageBuffer(
-        _bufferSlot(shader, 'RawPulledInstances'),
+    if (bounds != null) {
+      _cascadeCull(cb, host, f, slot, rows!.params!, instanceCount, (
+        objectView,
         instanceView,
-      )
-      ..bindStorageBuffer(_bufferSlot(shader, 'RawPulledArgs'), argsView)
-      ..bindStorageBuffer(_bufferSlot(shader, 'RawPulledClusters'), clusterView)
-      ..bindStorageBuffer(_bufferSlot(shader, 'RawPulledBuckets'), basesView)
-      ..dispatch((instanceCount + 63) ~/ 64);
+        argsView,
+        clusterView,
+        basesView,
+      ));
+    } else {
+      // The cull: the camera's planes (the builder's, s2FrustumPlanes of
+      // BufferCamera's view-projection) and the instance count.
+      final planes = s2FrustumPlanes(Float32List.sublistView(camera!, 0, 64));
+      final cull = ByteData(112);
+      for (var i = 0; i < 24; i++) {
+        cull.setFloat32(i * 4, planes[i], Endian.little);
+      }
+      cull.setUint32(96, instanceCount, Endian.little);
+      final shader = pulled!.shaders.shader(_pulledCull);
+      final pipeline = _computePipelines[_pulledCull] ??= gpu.gpuContext
+          .createComputePipeline(shader);
+      final compute = cb.createComputePass()..bindPipeline(pipeline);
+      compute
+        ..bindUniform(
+          _uniformSlot(shader, 'BufferPulledCull'),
+          _uniform(host, cull.buffer.asUint8List(), 112),
+        )
+        ..bindStorageBuffer(_bufferSlot(shader, 'RawPulledObjects'), objectView)
+        ..bindStorageBuffer(
+          _bufferSlot(shader, 'RawPulledInstances'),
+          instanceView,
+        )
+        ..bindStorageBuffer(_bufferSlot(shader, 'RawPulledArgs'), argsView)
+        ..bindStorageBuffer(
+          _bufferSlot(shader, 'RawPulledClusters'),
+          clusterView,
+        )
+        ..bindStorageBuffer(_bufferSlot(shader, 'RawPulledBuckets'), basesView)
+        ..dispatch((instanceCount + 63) ~/ 64);
+    }
     return _PulledPrepared(
       rest,
       ranges,

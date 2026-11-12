@@ -272,7 +272,78 @@ void _casterPass(
       if (draw != null) pass.draws.add(draw);
     }
   }
+  if (f.builder.rows) _cascadeRows(f, pass, count, cascadesTex);
 }
+
+/// The unskinned casters as the cascade pass's rows (the own-renderer
+/// design, R0d): every one drawn for every cascade the GPU's culling gives
+/// it (the exe's caster test and the builder's reach, s2CasterReach), so
+/// none is culled, grouped or dispatched for here; each row carries its
+/// mesh's bounding sphere and box, the set the light's rotation rows, the
+/// view's rectangle and the cascades' row count.
+void _cascadeRows(
+  S2Frame f,
+  S2RenderPassPlan pass,
+  int count,
+  S2TextureRef cascadesTex,
+) {
+  final textures = _rowTextures[cascadesTex] ??= {
+    'sBufferShadowCascades': (cascadesTex, null),
+  };
+  final viewport = <double>[
+    0,
+    0,
+    (_cascadeSide * count).toDouble(),
+    1024,
+    0,
+    1,
+  ];
+  S2DrawPlan? plan(S2MeshDraw d) => s2MeshDrawPlan(
+    f,
+    d,
+    passType: 2,
+    passBits: s2MeshShadowCascade,
+    textures: textures,
+    viewport: viewport,
+    keep: 'cascadeRows',
+  );
+  final ids = <int>[], plans = <S2DrawPlan>[], drawn = <S2MeshDraw>[];
+  var run = <S2MeshDraw>[];
+  void flush() {
+    if (run.isEmpty) return;
+    s2AgentRows(f, run, 'cascadeRows', plan, ids, plans, drawn);
+    run = [];
+  }
+
+  for (final d in s2CascadeRowDraws(f)) {
+    if (run.isNotEmpty && !identical(run.first.agent, d.agent)) flush();
+    run.add(d);
+  }
+  flush();
+  final bounds = Float32List(drawn.length * 10);
+  for (var i = 0; i < drawn.length; i++) {
+    final m = drawn[i].mesh;
+    // The exe's caster test takes the mesh's sphere, none as zeros
+    // (s2MeshBounds).
+    bounds.setAll(i * 10, m.boundingSphere ?? const [0.0, 0.0, 0.0, 0.0]);
+    bounds.setAll(i * 10 + 4, m.boundingBox!);
+  }
+  final (rot, rect) = s2CasterReach(f);
+  pass.rows = S2RowSet(
+    ids,
+    plans,
+    bounds: bounds,
+    params: Float32List.fromList([
+      rot[0], rot[4], rot[8], 0, //
+      rot[1], rot[5], rot[9], 0,
+      ...rect,
+      (count * 13 + 1).toDouble(), 0, 0, 0,
+    ]),
+  );
+}
+
+final _rowTextures =
+    <S2TextureRef, Map<String, (S2TextureRef, S2SamplerState?)>>{};
 
 /// Caster set [k]'s textures: the cascades and its start instances, one
 /// map per set for every frame, so its draws can be kept.
