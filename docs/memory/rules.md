@@ -64,7 +64,7 @@ Machine-specific values (hosts, paths, lock scripts) are in the private brief, n
 - Faithful findings from a report get a quirk entry in `docs/quirks/` with their evidence and a patch idea; the port stays faithful by default.
 - Cut jumps (camera or animation snaps at cuts) get a quick data or exe check; deep investigations only when the check points at us.
 - Don't regress what works: the D1 reference and route fingerprints stay identical unless a change means to move them, and the report says why.
-- A branch that touches the game (sim, chore engine, runtime, Lua bindings, slicer output) runs the regression corpus gate set before hand-in and lists every intended divergence in its expected note.
+- Landings run the land gate (`land-gate.sh`); the regression corpus gate set (`land-gate-corpus.sh`, about an hour) runs at the end of a major behaviour-changing effort (sim, chore engine, runtime, Lua bindings, slicer output), which lists every intended divergence in its expected note.
 - A range that `tools/lint/same_code.dart` proves comment- or layout-only needs no corpus run.
 - Middleware numerics (Enlighten and similar SDKs) use ordinary IEEE float maths and are accepted within a tolerance against the oracle; game logic (Lua, chores, dialog) stays exact.
 - A native library's own start-up gets a test against the real library, not only fakes.
