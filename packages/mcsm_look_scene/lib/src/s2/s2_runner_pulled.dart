@@ -123,6 +123,11 @@ class _PulledFrame {
 
   /// A cascade pass's rows' mesh boxes (8 floats an instance).
   final boxes = _Bytes();
+
+  /// Each object row's block as the draws bind it (a role's is read again
+  /// each frame), and the rows' part as last made ([_KeptRows]).
+  final objectSources = <Uint8List>[];
+  _KeptRows? kept;
   final objectAt = <Uint8List, int>{}, materialAt = <Uint8List, int>{};
   final indexCounts = <int>[];
   final slots = [
@@ -174,6 +179,10 @@ class _PulledPrepared {
   final gpu.BufferView instances, objects, materials, args;
   final gpu.DeviceBuffer clusters;
 }
+
+/// Where InstanceRow.flags carries a skinned instance's output stride (in
+/// words) and its normal count (pulled_program.dart skinStrideShift).
+const _skinStrideShift = 8, _skinNormalsShift = 16;
 
 /// The culling stage's shader id in the cooked tree.
 const _pulledCull = 'PulledCull/cull.comp';
@@ -242,46 +251,6 @@ class _PulledFrameBuffers {
   }
 }
 
-/// A growable byte buffer reused from frame to frame.
-class _Bytes {
-  Uint8List bytes = Uint8List(4096);
-  int length = 0;
-  late ByteData _data = ByteData.sublistView(bytes);
-
-  void reset() => length = 0;
-
-  void _room(int n) {
-    if (length + n <= bytes.length) return;
-    var size = bytes.length * 2;
-    while (size < length + n) {
-      size *= 2;
-    }
-    bytes = Uint8List(size)..setRange(0, length, bytes);
-    _data = ByteData.sublistView(bytes);
-  }
-
-  /// Appends [b] at the end, then zeros up to a 16-byte boundary.
-  void add(Uint8List b, [int? count]) {
-    final n = count ?? b.length;
-    _room(n + 16);
-    bytes.setRange(length, length + n, b);
-    length += n;
-    while (length % 16 != 0) {
-      bytes[length++] = 0;
-    }
-  }
-
-  void setUint32(int at, int v) => _data.setUint32(at, v, Endian.little);
-
-  void addUint32Pair(int a, int b) {
-    _room(8);
-    _data
-      ..setUint32(length, a, Endian.little)
-      ..setUint32(length + 4, b, Endian.little);
-    length += 8;
-  }
-}
-
 /// What of a draw's state its bucket shares: the fields, not the object
 /// (the builder makes a state per draw).
 String _stateKey(S2DrawState s) =>
@@ -312,52 +281,6 @@ Object _textureKey(S2TextureRef ref) => switch (ref) {
     'r:${r.ref.buffer}:${r.ref.offset}:${r.ref.size}:${r.ref.format}',
 };
 
-/// A list compared by the identity of its items (a draw's frame blocks:
-/// the builder's roles and kept objects), its strings by value.
-class _IdentityKey {
-  _IdentityKey(this.items)
-    : hashCode = Object.hashAll([
-        for (final i in items) i is String ? i.hashCode : identityHashCode(i),
-      ]);
-  final List<Object?> items;
-  @override
-  final int hashCode;
-  @override
-  bool operator ==(Object other) {
-    if (other is! _IdentityKey || other.items.length != items.length) {
-      return false;
-    }
-    for (var i = 0; i < items.length; i++) {
-      final (a, b) = (items[i], other.items[i]);
-      if (a is String ? a != b : !identical(a, b)) return false;
-    }
-    return true;
-  }
-}
-
-/// `MCSM_S2_PULLED_STATS=1`: every 120 prepares, their time (p50, p90)
-/// and how many draws' pulled forms were made new.
-class _PulledStats {
-  static final on = Platform.environment['MCSM_S2_PULLED_STATS'] == '1';
-  final _us = <int>[];
-  int made = 0;
-
-  void add(int us, void Function(String)? warn) {
-    if (!on) return;
-    _us.add(us);
-    if (_us.length < 120) return;
-    _us.sort();
-    warn?.call(
-      's2 pulled stats: prepare p50 ${_us[60] / 1000} ms p90 '
-      '${_us[108] / 1000} ms max ${_us.last / 1000} ms; $made forms made',
-    );
-    _us.clear();
-    made = 0;
-  }
-}
-
-final _pulledStats = _PulledStats();
-
 final _pulledOnly = Platform.environment['MCSM_S2_PULLED_ONLY']?.split(',');
 
 String _samplerKey(S2SamplerState s) =>
@@ -371,7 +294,12 @@ extension _RunnerPulled on S2FrameRunner {
     final p = pulled!;
     final g = d.geometry;
     final reason = switch (g) {
-      S2MeshGeometry(streams: final st) when st.isNotEmpty => 'skinned',
+      // A skinned batch reads the frame's skinning output: one buffer for
+      // all its streams (the batched or the mesh's own output).
+      S2MeshGeometry(streams: final st)
+          when st.isNotEmpty &&
+              st.values.map((e) => e.$1.buffer).toSet().length != 1 =>
+        'skinned',
       S2MeshGeometry(indirect: final i) when i != null => 'indirect',
       // A blended draw's place in the pass is the picture: it keeps its
       // record, after the pulled buckets (opaque draws test depth equal).
@@ -451,12 +379,29 @@ extension _RunnerPulled on S2FrameRunner {
         ..setFloat32(at + 8, 1, Endian.little)
         ..setFloat32(at + 12, 1, Endian.little);
     }
+    // A skinned batch's output: its first word, its stride in words and
+    // its normal count (12 bytes and 4 a normal; pulled_program.dart), and
+    // no sphere test (its bind-pose sphere doesn't hold the pose; the
+    // builder culled it).
+    final skin = g.streams.isEmpty
+        ? null
+        : g.streams.values.reduce((a, b) => a.$1.offset <= b.$1.offset ? a : b);
     for (var k = 0; k < 4; k++) {
       row.setFloat32(
         instanceRow['sphere'] + k * 4,
-        batch.sphere[k],
+        skin != null && k == 3 ? -1 : batch.sphere[k],
         Endian.little,
       );
+    }
+    if (skin case (final ref, final stride, _)) {
+      row
+        ..setUint32(instanceRow['skinOutput'], ref.offset ~/ 4, Endian.little)
+        ..setUint32(
+          instanceRow['flags'],
+          (stride ~/ 4) << _skinStrideShift |
+              ((stride - 12) ~/ 4) << _skinNormalsShift,
+          Endian.little,
+        );
     }
     row
       ..setUint32(instanceRow['firstIndex'], batch.firstIndex, Endian.little)
@@ -465,6 +410,7 @@ extension _RunnerPulled on S2FrameRunner {
     final key = (
       d.vertex,
       d.pixel,
+      skin?.$1.buffer,
       scene.dir,
       batch.pool,
       d.stencilRef,
@@ -544,9 +490,10 @@ extension _RunnerPulled on S2FrameRunner {
     f.clusters.reset();
     f.objectAt.clear();
     f.materialAt.clear();
+    f.objectSources.clear();
     var instanceCount = 0;
     final indexCounts = f.indexCounts..clear();
-    Uint8List? camera;
+    Uint8List? camera, cameraSource;
     int material(Uint8List? block) {
       if (block == null) return 0;
       final bytes = block.isEmpty ? _frameBlocks[block] ?? block : block;
@@ -557,7 +504,8 @@ extension _RunnerPulled on S2FrameRunner {
       }();
     }
 
-    for (var i = 0; i < draws.length; i++) {
+    var keepable = true;
+    void add(int i) {
       final d = draws[i];
       final c = _pulledOf(d);
       if (c.reason case final r?) {
@@ -568,10 +516,10 @@ extension _RunnerPulled on S2FrameRunner {
           if (_failedDraws.add('${d.label}: cascade row not pulled: $r')) {
             warn?.call('s2 cascade row not pulled: ${d.label}: $r');
           }
-          continue;
+          return;
         }
         rest.add(d);
-        continue;
+        return;
       }
       final bucket = buckets[c.key!] ??= _PulledBucket(
         d,
@@ -583,6 +531,7 @@ extension _RunnerPulled on S2FrameRunner {
       if (camera == null) {
         final cb0 = d.vertexResources.blocks['BufferCamera'];
         camera = cb0 == null ? null : _frameBlocks[cb0] ?? cb0;
+        cameraSource = cb0;
       }
       final objectBlock = d.vertexResources.blocks['BufferObject'];
       final ob = objectBlock == null
@@ -591,6 +540,7 @@ extension _RunnerPulled on S2FrameRunner {
           ? _frameBlocks[objectBlock] ?? objectBlock
           : objectBlock;
       final object = f.objectAt[ob] ??= () {
+        f.objectSources.add(objectBlock ?? _emptyObject);
         final i = f.objects.length ~/ objectRow.stride;
         f.objects.add(ob, ob.length.clamp(0, objectRow.stride));
         while (f.objects.length % objectRow.stride != 0) {
@@ -605,6 +555,7 @@ extension _RunnerPulled on S2FrameRunner {
       if (bounds != null && i < rowCount) _cascadeRow(f, at, bounds, i);
       final ib = d.vertexResources.blocks['BufferInstance'];
       if (ib != null && ib.isEmpty) {
+        if (i < rowCount) keepable = false;
         final bytes = _frameBlocks[ib] ?? ib;
         // All of BufferInstance but its texcoord transforms (kept at
         // identity in the cached row).
@@ -620,8 +571,13 @@ extension _RunnerPulled on S2FrameRunner {
             past,
           );
       }
-      Uint8List? block(String name) =>
-          d.pixelResources.blocks[name] ?? d.vertexResources.blocks[name];
+      Uint8List? block(String name) {
+        final b =
+            d.pixelResources.blocks[name] ?? d.vertexResources.blocks[name];
+        if (b != null && b.isEmpty && i < rowCount) keepable = false;
+        return b;
+      }
+
       final layerAt = f.materials.length ~/ 4;
       f.materials.add(c.layers);
       f.instances
@@ -639,6 +595,36 @@ extension _RunnerPulled on S2FrameRunner {
       bucket.instances.add(instanceCount++);
       bucket.clusters += (c.batch!.indexCount + 191) ~/ 192;
       indexCounts.add(c.batch!.indexCount);
+    }
+
+    // The rows' part as last frame made it while the reader's rows are the
+    // same draws (the own-renderer design, R0c): only the objects' bytes
+    // are read again (a moving agent's BufferObject is its role's).
+    final kept = f.kept;
+    if (rows != null && kept != null && identical(kept.plans, rows.plans)) {
+      kept.restore(f, buckets, rest, why, indexCounts, _frameBlocks);
+      instanceCount = kept.instanceCount;
+      camera = kept.camera == null
+          ? null
+          : _frameBlocks[kept.camera!] ?? kept.camera;
+    } else {
+      for (var i = 0; i < rowCount; i++) {
+        add(i);
+      }
+      f.kept = rows != null && keepable
+          ? _KeptRows.of(
+              f,
+              rows.plans,
+              buckets,
+              rest,
+              why,
+              instanceCount,
+              cameraSource,
+            )
+          : null;
+    }
+    for (var i = rowCount; i < draws.length; i++) {
+      add(i);
     }
     if (buckets.isEmpty || (camera == null && bounds == null)) return null;
     if (S2FrameRunner.trace) {
@@ -871,6 +857,11 @@ extension _RunnerPulled on S2FrameRunner {
           'pulledinstances' => instances,
           'pulledobjects' => objects,
           'pulledmaterials' => materials,
+          'skinout' => _bufferView(
+            S2BufferRef(
+              (d.geometry as S2MeshGeometry).streams.values.first.$1.buffer,
+            ),
+          ),
           _ when n.startsWith('pool') =>
             pool.streams.entries
                 .firstWhere(

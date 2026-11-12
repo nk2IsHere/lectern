@@ -105,7 +105,11 @@ void _cascadeSet(
       },
     ),
   );
-  final casters = scene.cascadeCasters;
+  // With rows every caster is a row of the cascade pass (_cascadeRows):
+  // none is culled or dispatched for here.
+  final casters = f.builder.rows
+      ? const <S2ShadowCaster>[]
+      : scene.cascadeCasters;
   final cull = c.programOrNull('CS_CullShadowCasters');
   if (cull == null) return;
   final shader = cull.passes[0].compute!;
@@ -272,7 +276,9 @@ void _casterPass(
       if (draw != null) pass.draws.add(draw);
     }
   }
-  if (f.builder.rows) _cascadeRows(f, pass, count, cascadesTex);
+  if (f.builder.rows) {
+    _cascadeRows(f, pass, count, cascadesTex, s2ShadowScene(f).cascadeCasters);
+  }
 }
 
 /// The unskinned casters as the cascade pass's rows (the own-renderer
@@ -286,6 +292,7 @@ void _cascadeRows(
   S2RenderPassPlan pass,
   int count,
   S2TextureRef cascadesTex,
+  List<S2ShadowCaster> skinned,
 ) {
   final textures = _rowTextures[cascadesTex] ??= {
     'sBufferShadowCascades': (cascadesTex, null),
@@ -298,28 +305,39 @@ void _cascadeRows(
     0,
     1,
   ];
-  S2DrawPlan? plan(S2MeshDraw d) => s2MeshDrawPlan(
-    f,
-    d,
-    passType: 2,
-    passBits: s2MeshShadowCascade,
-    textures: textures,
-    viewport: viewport,
-    keep: 'cascadeRows',
-  );
+  S2DrawPlan? Function(S2MeshDraw) plan(String keep) =>
+      (d) => s2MeshDrawPlan(
+        f,
+        d,
+        passType: 2,
+        passBits: s2MeshShadowCascade,
+        textures: textures,
+        viewport: viewport,
+        keep: keep,
+      );
   final ids = <int>[], plans = <S2DrawPlan>[], drawn = <S2MeshDraw>[];
-  var run = <S2MeshDraw>[];
-  void flush() {
-    if (run.isEmpty) return;
-    s2AgentRows(f, run, 'cascadeRows', plan, ids, plans, drawn);
-    run = [];
-  }
+  // Each agent's casters together, kept per agent (s2AgentRows): the
+  // unskinned ones, then the skinned ones the reach kept on the CPU
+  // (shadow_casters.dart: they pose only when they may cast), in a slot of
+  // their own (an agent may have both).
+  for (final (keep, draws) in [
+    ('cascadeRows', s2CascadeRowDraws(f)),
+    ('cascadeSkinned', [for (final cs in skinned) ...cs.draws]),
+  ]) {
+    final made = plan(keep);
+    var run = <S2MeshDraw>[];
+    void flush() {
+      if (run.isEmpty) return;
+      s2AgentRows(f, run, keep, made, ids, plans, drawn);
+      run = [];
+    }
 
-  for (final d in s2CascadeRowDraws(f)) {
-    if (run.isNotEmpty && !identical(run.first.agent, d.agent)) flush();
-    run.add(d);
+    for (final d in draws) {
+      if (run.isNotEmpty && !identical(run.first.agent, d.agent)) flush();
+      run.add(d);
+    }
+    flush();
   }
-  flush();
   final bounds = Float32List(drawn.length * 10);
   for (var i = 0; i < drawn.length; i++) {
     final m = drawn[i].mesh;

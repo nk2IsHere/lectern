@@ -147,4 +147,31 @@ void main() {
     expect(b, contains('#ifdef PULLED_TEX\n#define TEX(n) pulledTex##n(0u'));
     expect(b, contains('#endif\nvoid shaderMain'));
   });
+
+  test('a skinned vertex stage reads the skinning output', () {
+    final skinned = _vertex
+        .replaceFirst(
+          'in vec4 vsi0_POSITION0; // POSITION0(r0)',
+          'in vec3 vsi0_TEXCOORD7; // TEXCOORD7(r0)',
+        )
+        .replaceFirst(
+          'in vec2 vsi1_TEXCOORD5; // TEXCOORD5(r1)',
+          'in vec3 vsi1_NORMAL0; // NORMAL0(r1)',
+        )
+        .replaceAll('vsi0_POSITION0', 'vsi0_TEXCOORD7');
+    final g = pulledVertex(skinned, location: 7)!;
+    expect(g, contains('buffer RawSkinOut { uint d[]; } skinOut;'));
+    expect(g, contains('uint skinAt = Instance.skinOutput + idx * '));
+    expect(
+      g,
+      contains('vsi0_TEXCOORD7 = vec3(uintBitsToFloat(skinOut.d[skinAt])'),
+    );
+    // The normal from the output while the mesh's carries one, else its own.
+    expect(
+      g,
+      contains('(skinNormals >= 1u ? unpackSnorm4x8(skinOut.d[skinAt + 3u])'),
+    );
+    expect(g, contains('poolNORMAL.d[v * 3u]'));
+    expect(pulledVertex(_vertex, location: 7), isNot(contains('RawSkinOut')));
+  });
 }

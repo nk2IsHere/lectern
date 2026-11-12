@@ -16,7 +16,9 @@ import 's2_uniform_ring.dart';
 
 part 's2_runner_cascades.dart';
 part 's2_runner_compute.dart';
+part 's2_runner_kept.dart';
 part 's2_runner_pulled.dart';
+part 's2_runner_pulled_parts.dart';
 part 's2_runner_record.dart';
 part 's2_runner_slots.dart';
 part 's2_runner_srgb.dart';

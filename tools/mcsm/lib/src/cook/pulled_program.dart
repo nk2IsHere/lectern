@@ -23,6 +23,16 @@ import 'package:mcsm_render/mcsm_render.dart';
   };
 }
 
+/// A skinned mesh's output words past its position (CS_ApplySkinning's
+/// stride: 12 bytes and 4 a normal): the inputs read there while the
+/// mesh's output carries that many normals (the word's index less 2).
+/// [mesh_skinning.dart]
+const skinnedWords = {'NORMAL0': 3, 'TANGENT0': 4, 'NORMAL1': 5};
+
+/// Where InstanceRow.flags carries a skinned instance's output stride (in
+/// words) and its normal count; InstanceRow.skinOutput is its first word.
+const skinStrideShift = 8, skinNormalsShift = 16;
+
 /// The storage block a pool stream is bound as: one per stream name.
 /// Named `Raw…`, as the shader index lists storage blocks (shader_source
 /// .dart) and the runner binds them by that name.
@@ -70,7 +80,25 @@ String? pulledVertex(
   );
   final reads = StringBuffer();
   final blocks = <String>{};
+  // A skinned program reads its position (TEXCOORD7) from the frame's
+  // skinning output, and its normals there when the mesh's output carries
+  // them ([skinnedWords]); the rest from the pools.
+  final skinned = inputs.any((i) => i.$3 == 'TEXCOORD7');
+  String widen(String value, int have, int n) => n == have
+      ? value
+      : n > have
+      ? 'vec$n($value${', 0.0' * (n - have - 1)}, 1.0)'
+      : '($value).${'xyzw'.substring(0, n)}';
   for (final (type, name, semantic) in inputs) {
+    final n = int.parse(RegExp(r'\d$').firstMatch(type)?[0] ?? '1');
+    if (skinned && semantic == 'TEXCOORD7') {
+      final pos =
+          'vec3(uintBitsToFloat(skinOut.d[skinAt]), '
+          'uintBitsToFloat(skinOut.d[skinAt + 1u]), '
+          'uintBitsToFloat(skinOut.d[skinAt + 2u]))';
+      reads.writeln('  $name = ${widen(pos, 3, n)};');
+      continue;
+    }
     final s = poolStreamOf(semantic);
     if (s == null) return null;
     final block = poolBlock(s.stream);
@@ -94,18 +122,23 @@ String? pulledVertex(
             'float($inst.d[v * 2u + 1u] & 0xffffu), float($inst.d[v * 2u + 1u] >> 16))',
     };
     // An input wider than its stream takes D3D's defaults: w = 1.
-    final n = int.parse(RegExp(r'\d$').firstMatch(type)?[0] ?? '1');
     final have = switch (s.kind) {
       'vec3' => 3,
       'vec2' => 2,
       _ => 4,
     };
-    final expr = n == have
-        ? value
-        : n > have
-        ? 'vec$n($value${', 0.0' * (n - have - 1)}, 1.0)'
-        : '($value).${'xyzw'.substring(0, n)}';
-    reads.writeln('  $name = $expr;');
+    final word = skinned ? skinnedWords[semantic] : null;
+    if (word != null) {
+      // The skinning output's normal while the mesh's carries it (SNORM
+      // bytes), else the mesh's own stream as the record form binds it.
+      final either =
+          '(skinNormals >= ${word - 2}u ? '
+          'unpackSnorm4x8(skinOut.d[skinAt + ${word}u]) : '
+          '${widen(value, have, 4)})';
+      reads.writeln('  $name = ${widen(either, 4, n)};');
+      continue;
+    }
+    reads.writeln('  $name = ${widen(value, have, n)};');
   }
   // A vertex stage may read its material too (foliage's sway): from the
   // table at the instance's offsets.
@@ -137,6 +170,11 @@ String? pulledVertex(
     )
     ..writeln(
       'layout(std430) readonly buffer RawPoolIndices { uint d[]; } poolIndices;',
+    )
+    ..write(
+      skinned
+          ? 'layout(std430) readonly buffer RawSkinOut { uint d[]; } skinOut;\n'
+          : '',
     )
     ..write(
       reads
@@ -196,8 +234,14 @@ String? pulledVertex(
       '  uint local = min(cluster * ${clusterIndices}u + uint(gl_VertexIndex), '
       'Instance.indexCount - 1u);',
     )
-    ..writeln(
-      '  uint v = Instance.baseVertex + poolIndices.d[Instance.firstIndex + local];',
+    ..writeln('  uint idx = poolIndices.d[Instance.firstIndex + local];')
+    ..writeln('  uint v = Instance.baseVertex + idx;')
+    ..write(
+      skinned
+          ? '  uint skinNormals = (Instance.flags >> ${skinNormalsShift}u) & 0xfu;\n'
+                '  uint skinAt = Instance.skinOutput + idx * '
+                '((Instance.flags >> ${skinStrideShift}u) & 0xffu);\n'
+          : '',
     )
     ..write(
       reads.toString().split('\n').where((l) => l.startsWith('  ')).join('\n'),
