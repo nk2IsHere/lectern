@@ -209,6 +209,10 @@ class _AgentKeys {
   Float32List? _placedWorld, _placedView;
   int _placed = 0;
 
+  /// The mesh list [_union] (S2SliceAssets.unionBox) was made for.
+  List<String>? _unionOf;
+  List<double>? _union;
+
   _AgentKeys(this._a);
 
   /// The agent as of the frame that last found these keys holding.
@@ -432,7 +436,15 @@ List<S2MeshDraw> s2MeshDrawsOf(
     final rig = rigs(keys.rig);
     final byStem = keys._batches[shadow ? 1 : 0];
     final viewWorld = s2ViewWorld(a);
-    final union = assets.unionBox(a.meshes);
+    // The union of its meshes' boxes, kept while its mesh list holds.
+    final stems = a.meshes;
+    final List<double>? union;
+    if (keys._unionOf case final had? when _sameStems(had, stems)) {
+      union = keys._union;
+    } else {
+      union = keys._union = assets.unionBox(stems);
+      keys._unionOf = List.of(stems);
+    }
     // Whether the agent moved (its world or view matrix, bit for bit) since
     // its draws were placed: checked once per agent, not per draw.
     if (!_sameBits(keys._placedWorld, a.world) ||
@@ -575,12 +587,21 @@ Uint8List _objectBlock(S2Frame f, S2MeshDraw d) {
 }
 
 /// Whether [a] holds [b]'s floats bit for bit (signs of zero included).
+bool _sameStems(List<String> a, List<String> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
 bool _sameBits(Float32List? a, Float32List b) {
   if (a == null || a.length != b.length) return false;
-  final ia = Int32List.view(a.buffer, a.offsetInBytes, a.length);
-  final ib = Int32List.view(b.buffer, b.offsetInBytes, b.length);
-  for (var i = 0; i < ia.length; i++) {
-    if (ia[i] != ib[i]) return false;
+  // Equal floats of the same sign hold the same bits; a NaN counts as
+  // changed, which only remakes what it feeds (no views made per call).
+  for (var i = 0; i < a.length; i++) {
+    final x = a[i], y = b[i];
+    if (x != y || x.isNegative != y.isNegative) return false;
   }
   return true;
 }

@@ -290,6 +290,7 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
       }
       final (_, meshes, visible, facing, share) = memo;
       final (posed, skeleton) = _skeletonOf(a, share);
+      final text = _isText(a, view.set);
       yield _PlacedLater(
         this,
         facing: facing,
@@ -302,8 +303,8 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
         bones: skeleton == null
             ? null
             : (palette) => _skin(posed, skeleton, palette),
-        text: _isText(a, view.set) ? textOf?.call(a.name) : null,
-        textLine: _isText(a, view.set) ? lineOf?.call(a.name) : null,
+        text: text ? textOf?.call(a.name) : null,
+        textLine: text ? lineOf?.call(a.name) : null,
         texturesOf: texturesOf,
       );
     }
