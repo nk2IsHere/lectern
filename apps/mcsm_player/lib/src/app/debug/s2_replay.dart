@@ -37,8 +37,12 @@ Future<void> runS2Replay(
     // Its targets are read back after the runs.
     ..keepStores = true;
   // MCSM_S2_PULLED=<cooked dir>: the G-buffer pass in our renderer's pulled
-  // form (the own-renderer design, R0), its targets to `ours_pulled/`.
-  final cooked = Platform.environment['MCSM_S2_PULLED'];
+  // form (the own-renderer design, R0), its targets to `ours_pulled/`
+  // (`off`, as the player reads it: the plan's records).
+  final cooked = switch (Platform.environment['MCSM_S2_PULLED']) {
+    'off' => null,
+    final c => c,
+  };
   if (cooked != null) runner.pulled = S2Pulled(cooked);
   final sw = Stopwatch()..start();
   final ok = await runner.run(plan);
