@@ -33,6 +33,7 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 ### Starting
 
 - The launcher offers New game (choice sets random, A or B), Continue, the store's game saves, recent debug saves, the shipped debug menu and the input device (Auto, keyboard and mouse, or one connected controller; kept in `$MCSM_DATA/launcher.json`).
+- S2's graphics options (ambient occlusion, depth of field, bokeh; `launch/graphics_options.dart`) are the game's own prefs, which S2's Options menu sets too: the renderer reads `prefs.prop` from the replicas each frame. The launcher's choices and `--render-pref=<key>=<value>` go over them for the run; the F1 panel writes the game's prefs (saved, kept by a route as host changes) and the run's choice at once, so a change shows from the next frame. A default left unset follows the render size where it has a size rule (depth of field).
 - Command line: `--slice=`, `--start=episode|treehouse|continue`, `--choices=random|A|B|save`, `--load=<debug save>`, `--input-device=`, `--pad=on|off`, `--saves=off`, `--autopilot=on`, `--render-quality=<1-9>`, `--aa=`, `--glow=`, `--audio=on|off|mute`, `--mixer=native|dart`, `--sim=isolate|inline`, `--s2-build=isolate|inline`, `--snapshots=`, `--ui-preload=`, `--preload=`, `--panel=on`.
 
 ### Real time and capture
@@ -58,7 +59,7 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 
 ### Debug tools
 
-- F1 panel: pause (P), step ([), speed 1–8 (only while the panel is open), skip, restart at, god mode, autopilot, Render Quality, the frame graph and the tracer, game state (scenes, chores, agents, Lua threads, dialogs, choices, facts).
+- F1 panel: pause (P), step ([), speed 1–8 (only while the panel is open), skip, restart at, god mode, autopilot, Render Quality, S2's graphics options, the frame graph and the tracer, game state (scenes, chores, agents, Lua threads, dialogs, choices, facts).
 - F12 dump: `screenshot.png`, `state.json`, `route.jsonl`, a README with the reproduce command, and the window's last eight frames.
 - F5 debug save: a route and the moment's game save; a load replays the route and falls back to the game save.
 - F6 records the next ~2 s of painted frames, each UI layer and `frames.jsonl` (camera, lights, look objects, shadows) into `runs/<stamp>/frames/<n>/`.

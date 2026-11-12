@@ -74,7 +74,7 @@ The slice is unchanged in kind (per-mesh glTF, per-texture KTX2/PNG, materials i
 
 1. **R0 Core.** GPU scene (instances, change feed, material rows, light-set rows), the cook step (geometry pools, texture arrays, material records) for S2, one-dispatch skinning, the culling compute and indirect submission, the frame graph runner. S2's G-buffer and cascade passes on it behind `--renderer=new`, compared with the old path's targets.
 2. **R1 S2 whole.** Main passes, local and cinematic shadows, HBAO, post, particles, UI and text passes on the new path; old | new captures over the playtest moments; then the old S2 builder, codec, build isolate and runner are deleted.
-3. **R2 S1.** S1's effects as an effect set (from the `.fmat` sources), S1's slices cooked into pools and arrays, S1's pass list in the graph; D1 and capture sets compared (on Metal and on Vulkan); then S1's old path and its GLES fallback are removed; flutter_scene stays for what isn't 3D game drawing until that moves too.
+3. **R2 S1** (designed in detail in [the renderer merge](2026-11-12-renderer-merge-design.md)). S1's effects as an effect set (from the `.fmat` sources), S1's slices cooked into pools and arrays, S1's pass list in the graph; D1 and capture sets compared (on Metal and on Vulkan); then S1's old path and its GLES fallback are removed; flutter_scene stays for what isn't 3D game drawing until that moves too.
 4. **R3 Speed.** Measure, then the passes freed from the exe's shape (HBAO layered, depth reduction, copies), alpha sorting on the GPU if needed.
 
 Each phase lands through the gate on its own, with the old path still selectable until its phase removes it.
@@ -172,7 +172,7 @@ The exe's render settings become the player's graphics options, their defaults f
 1. **Every setting's paths built.** HBAO's presets 1–2 (no deinterleaving, half size), 4 (low quality, 2 × 2 layers, quarter size, normals rebuilt from depth) and 6–7 (high, highest) besides today's 5; depth of field's and bokeh's qualities; glow; the cascades' shadow resolution where the exe has a setting. Each path checked against the exe where the oracle can set the pref.
 2. **Measured per notch at the owner's 3600 × 2074 and a 1080p window, on both GPUs:** each setting's GPU cost and its picture difference against the exe's default.
 3. **Defaults by render size:** the exe's desktop values at its own sizes (the captures' look); above them the notches whose cost buys the least visible difference, from step 2.
-4. **The options:** in the launcher's graphics settings and the F1 panel, persisted with the game's prefs (`prefs.json`), a "default for this size" choice besides the explicit ones.
+4. **The options:** the game's own prefs (`prefs.prop`, which S2's Options menu sets), read by the renderer each frame; the launcher and `--render-pref` put the run's choices over them, the F1 panel writes them; a "default for this size" choice besides the explicit ones.
 
 ## Open questions (answered in R0 by measurement)
 
