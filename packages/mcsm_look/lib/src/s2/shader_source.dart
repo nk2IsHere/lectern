@@ -18,7 +18,11 @@ Map<String, Object?> s2ShaderRecordFromSource(String source, String stage) {
       'name': m[1],
       'parameter': s2ParameterIds[m[1]],
       'slot': int.tryParse(m[3]!.replaceFirst('cb', '')) ?? 0,
-      'rows': rows != null ? int.parse(rows[1]!) : _rows(m[1]!, source),
+      'rows': rows != null
+          ? int.parse(rows[1]!)
+          : s2BufferIds.containsKey(m[1])
+          ? _rows(m[1]!, source)
+          : _std140Rows(m[2]!),
     });
   }
   final textures = [
@@ -104,4 +108,27 @@ int _rows(String name, String source) {
   if (id == null) return 0;
   final members = s2BufferMembers(source)[id] ?? const <String, S2Member>{};
   return (s2BlockSize(members) + 3) ~/ 4;
+}
+
+/// The 16-byte rows of a block of our own (not one of the exe's buffers) by
+/// its members' std140 layout: scalars 4 bytes, vec2 8, vec3 and vec4 16
+/// aligned to their size (vec3 to 16), an array's elements 16 apart.
+int _std140Rows(String members) {
+  var at = 0;
+  for (final m in RegExp(
+    r'(\w+)\s+\w+(?:\[(\d+)\])?\s*;',
+  ).allMatches(members)) {
+    final type = m[1]!;
+    final n = int.tryParse(m[2] ?? '');
+    final width = switch (type) {
+      'float' || 'int' || 'uint' || 'bool' => 4,
+      'vec2' || 'ivec2' || 'uvec2' => 8,
+      'vec3' || 'ivec3' || 'uvec3' => 12,
+      _ => 16,
+    };
+    final align = n != null || width > 8 ? 16 : width;
+    at = (at + align - 1) ~/ align * align;
+    at += n != null ? 16 * n : width;
+  }
+  return (at + 15) ~/ 16;
 }

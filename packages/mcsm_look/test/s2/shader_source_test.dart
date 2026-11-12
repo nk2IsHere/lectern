@@ -29,4 +29,24 @@ void main() {
     final s = S2Shader(s2ShaderRecordFromSource(plain, 'vertex'), null);
     expect(s.depthClamp, isFalse);
   });
+
+  test("an own block's rows come from its members' std140 layout", () {
+    final r = s2ShaderRecordFromSource('''
+uniform BufferMipLevel {
+  ivec4 rect;
+  vec4 size;
+} level;
+uniform BufferOdd {
+  vec3 a;
+  float b;
+  vec2 c;
+  vec4 d[2];
+} odd;
+''', 'compute');
+    final blocks = {
+      for (final b in r['blocks']! as List) (b as Map)['name']: b['rows'],
+    };
+    expect(blocks['BufferMipLevel'], 2);
+    expect(blocks['BufferOdd'], 4);
+  });
 }
