@@ -478,20 +478,16 @@ const cascadeShift = 28;
 /// [ORACLE2 ep201 Treasure Room Intro, pass 46]
 const _cascades = 4;
 
-/// The key light's cascades in pulled form, one thread per caster row: the
-/// exe's caster test (CS_CullShadowCasters: the mesh's bounding sphere,
-/// its centre through the object's world and its radius as stored, against
-/// each of the four cascades' six planes, rows 8–13 of the cascade's 13 in
-/// `RawPulledCascades`; a row past the buffer reads 0, as D3D's out of range
-/// fetch) gives the first and last cascade it touches, and every cascade
-/// from the first to the last draws it; before that the builder's caster
-/// reach (shadow_casters.dart): the mesh box's eight corners through the
-/// world in float, their light-space x and y through the light's rotation
-/// rows (`cull.rot`), must meet the view's rectangle (`cull.rect`). Each
-/// drawn cascade appends the row's clusters to its bucket with the cascade
-/// in the cluster word's top bits ([cascadeShift]). The row's sphere is the
-/// mesh's (InstanceRow.sphere) and its box `RawPulledBoxes` (8 floats a
-/// row: min xyz, max xyz).
+/// The key light's cascades in pulled form, one thread per caster row.
+/// The builder's reach (shadow_casters.dart): the mesh box's corners
+/// through the world, their light-space x and y (`cull.rot`), must meet the
+/// view's rectangle (`cull.rect`). Then the exe's caster test
+/// (CS_CullShadowCasters): the mesh sphere (InstanceRow.sphere; its radius
+/// as stored) against each of the four cascades' planes, rows 8–13 of 13 in
+/// `RawPulledCascades` (past the buffer reads 0, as D3D's fetch), gives the
+/// first and last cascade, and each from the first to the last appends the
+/// row's clusters to its bucket with the cascade in the cluster word's top
+/// bits ([cascadeShift]). The boxes are `RawPulledBoxes` (8 floats a row).
 String pulledCascadeCullShader() =>
     '''
 #version 460 core
