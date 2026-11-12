@@ -146,6 +146,26 @@ class S2RenderPassPlan extends S2PassPlan {
   final List<S2Attachment> colors;
   final S2Attachment? depth;
   final List<S2DrawPlan> draws;
+
+  /// The pass's kept rows (the own-renderer design, R0c), drawn before
+  /// [draws]: draws neither culled nor ordered on the CPU, which the codec
+  /// sends only when they change and the runner draws in pulled form,
+  /// culled on the GPU. Null for a pass of [draws] only.
+  S2RowSet? rows;
+
+  /// Everything the pass draws: its [rows]' draws, then [draws].
+  late final List<S2DrawPlan> allDraws = switch (rows) {
+    null => draws,
+    final r => [...r.plans, ...draws],
+  };
+}
+
+/// A pass's rows: each row's draw and its id, which holds while the builder
+/// keeps the draw's batch (a changed draw keeps its row's id).
+class S2RowSet {
+  S2RowSet(this.ids, this.plans);
+  final List<int> ids;
+  final List<S2DrawPlan> plans;
 }
 
 /// A compute dispatch.

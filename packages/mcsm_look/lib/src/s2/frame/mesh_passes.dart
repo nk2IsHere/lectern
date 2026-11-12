@@ -56,22 +56,53 @@ void s2AddGBuffer(S2Frame f) {
     ],
     depth: const S2Attachment(S2Targets.depth, clearDepth: 0, clearStencil: 0),
   );
-  for (final d in s2SortOpaque(f, _opaque(f))) {
-    final draw = s2MeshDrawPlan(
-      f,
-      d,
-      passType: 5,
-      keep: 'gbuffer',
-      stencil: s2GBufferStencil,
-      stencilRef:
-          s2DrawLightBits(f, d.group, rig: d.cinRig) &
-                  (s2EnvKeyLight | s2CinLighting) !=
-              0
-          ? 3
-          : 1,
-    );
-    if (draw != null) pass.draws.add(draw);
+  S2DrawPlan? plan(S2MeshDraw d) => s2MeshDrawPlan(
+    f,
+    d,
+    passType: 5,
+    keep: 'gbuffer',
+    stencil: s2GBufferStencil,
+    stencilRef:
+        s2DrawLightBits(f, d.group, rig: d.cinRig) &
+                (s2EnvKeyLight | s2CinLighting) !=
+            0
+        ? 3
+        : 1,
+  );
+  if (!f.builder.rows) {
+    for (final d in s2SortOpaque(f, _opaque(f))) {
+      if (plan(d) case final draw?) pass.draws.add(draw);
+    }
+    return;
   }
+  // Rows: every unskinned opaque batch, unculled and in collection order;
+  // the skinned ones (their streams the frame's skinning output) and those
+  // of agents that turn culling off stay culled and ordered draws.
+  final ids = <int>[], rows = <S2DrawPlan>[];
+  final records = <S2MeshDraw>[];
+  // Each agent's row draws together (s2MeshDraws comes in agent runs), for
+  // s2AgentRows to keep as a whole.
+  var run = <S2MeshDraw>[];
+  void flush() {
+    if (run.isEmpty) return;
+    s2AgentRows(f, run, 'gbuffer', plan, ids, rows);
+    run = [];
+  }
+
+  for (final d in s2MeshDraws(f)) {
+    if (d.translucent) continue;
+    if (d.skinned || !d.viewCulled) {
+      if (s2MeshDrawInCameraView(d, _cameraPlanes(f))) records.add(d);
+      continue;
+    }
+    if (run.isNotEmpty && !identical(run.first.agent, d.agent)) flush();
+    run.add(d);
+  }
+  flush();
+  for (final d in s2SortOpaque(f, records)) {
+    if (plan(d) case final draw?) pass.draws.add(draw);
+  }
+  pass.rows = S2RowSet(ids, rows);
 }
 
 /// The main pass (Mesh programs, material pass type 0): the opaque batches

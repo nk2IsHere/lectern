@@ -133,8 +133,9 @@ Map<String, Object?> planToJson(
             'render': r.name,
             'colors': [for (final c in r.colors) att(c)],
             'depth': r.depth == null ? null : att(r.depth!),
+            // A pass's rows are its first draws (S2RenderPassPlan.allDraws).
             'draws': [
-              for (final d in r.draws)
+              for (final d in r.allDraws)
                 {
                   'label': d.label,
                   'vertex': d.vertex,

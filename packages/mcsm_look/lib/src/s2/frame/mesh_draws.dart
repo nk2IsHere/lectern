@@ -28,6 +28,7 @@ part 'mesh_draw_keys.dart';
 part 'mesh_draw_kept.dart';
 part 'mesh_draw_plan.dart';
 part 'mesh_draw_rigs.dart';
+part 'mesh_draw_rows.dart';
 part 'mesh_draw_views.dart';
 
 /// The empty symbol, which names concatenate onto.
@@ -195,6 +196,12 @@ class S2MeshDraw {
   /// that is in the scene (set by [_collect]).
   S2CinRig? cinRig;
 
+  /// The draw's row id in a pass of rows (S2RowSet): one per kept draw.
+  late final int rowId = _nextRowId++;
+
+  /// Whether a camera's view test may drop the draw (`Render Cull`).
+  bool get viewCulled => _agent.cull;
+
   /// The frame [skinEntry] was registered in, and the entry
   /// (mesh_skinning.dart): every pass's draw of a skinned batch asks for it.
   Object? skinFrame, skinEntry;
@@ -303,6 +310,9 @@ class _AgentKeys {
   /// BufferInstance per mesh stem.
   final instances = <String, Uint8List>{};
 
+  /// The agent's rows by pass slot (s2AgentRows).
+  final _rows = <String, _AgentRows?>{};
+
   /// Each material's blend mode, the mode it takes its passes by and
   /// `Material - Double Sided`.
   final blendModes = Map<S2Material, int>.identity();
@@ -399,6 +409,8 @@ bool _mirrored(S2KeyValue keys) {
 }
 
 final _draws = Expando<Map<bool, List<S2MeshDraw>>>('s2 mesh draws');
+
+int _nextRowId = 0;
 
 _AgentKeys _agentKeys(S2Frame f, S2SceneAgent a) =>
     _agentKeysIn(f.memory.agentMemo[_meshDrawsSlot] ??= {}, a);

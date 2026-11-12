@@ -16,7 +16,7 @@
 /// ```
 /// dart run tool/s2_route_plan.dart <route.jsonl> --slice=<dir>
 ///     --at=<t>[,<t>...] [--draws=<text>] [--passes=<text>] [--lua=<chunk>]
-///     [--out=<dir>] [--window=<w>x<h>] [--build-from=<t> [--codec] …]
+///     [--out=<dir>] [--window=<w>x<h>] [--rows] [--build-from=<t> [--codec] …]
 /// ```
 library;
 
@@ -63,7 +63,10 @@ void main(List<String> args) {
   replay.bootWindow(g);
   // The route's start as the player boots it (its drive and idle pins).
   bootStart(g, replay.start!);
-  final builder = S2FrameBuilder(S2ShaderIndex.load(slice)!);
+  // --rows: the G-buffer's opaque batches as kept rows (the player's form
+  // with MCSM_S2_PULLED; the own-renderer design, R0c).
+  final builder = S2FrameBuilder(S2ShaderIndex.load(slice)!)
+    ..rows = args.contains('--rows');
   if (RegExp(r'^(\d+)x(\d+)$').firstMatch(_opt(args, 'window') ?? '')
       case final m?) {
     builder.fitWindow(int.parse(m[1]!), int.parse(m[2]!));

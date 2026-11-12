@@ -35,7 +35,7 @@ extension _RunnerStores on S2FrameRunner {
           for (final c in r.colors) {
             used.add(c.target);
           }
-          for (final d in r.draws) {
+          for (final d in r.allDraws) {
             used.addAll(_targetsRead(d));
           }
           final d = r.depth;

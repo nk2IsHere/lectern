@@ -135,7 +135,7 @@ class S2FrameRunner {
     for (final p in plan.passes)
       ...switch (p) {
         final S2RenderPassPlan r => [
-          for (final d in r.draws)
+          for (final d in r.allDraws)
             if (_cacheOf(d).setup == null) ...[
               d.vertex,
               d.pixel ?? _depthOnly(d),
@@ -316,7 +316,7 @@ class S2FrameRunner {
         _pulledCull,
         for (final r in plan.passes.whereType<S2RenderPassPlan>())
           if (_pulledPasses.contains(r.name))
-            for (final d in r.draws)
+            for (final d in r.allDraws)
               for (final id in [d.vertex, d.pixel])
                 if (id != null && p.shaders.index.shaders.containsKey(id)) id,
       });
@@ -346,7 +346,7 @@ class S2FrameRunner {
       switch (p) {
         case final S2RenderPassPlan r:
           compute = null;
-          draws += r.draws.length;
+          draws += r.allDraws.length;
           _render(cb, r, host, store: !unstored.contains(r));
         case final S2DispatchPlan c:
           final at = record.elapsedMicroseconds;
@@ -529,7 +529,7 @@ class S2FrameRunner {
     S2UniformRing host, {
     bool store = true,
   }) {
-    _passLog?.add('render ${r.name} ${r.draws.length}');
+    _passLog?.add('render ${r.name} ${r.allDraws.length}');
     final colors = [
       for (final c in r.colors)
         gpu.ColorAttachment(
@@ -551,7 +551,7 @@ class S2FrameRunner {
     // A pass that clears its depth keeps it: a shadow map's face with no
     // casters is only that clear.
     final d =
-        r.draws.any(
+        r.allDraws.any(
               (x) =>
                   x.state.depthTest ||
                   x.state.depthWrite ||
@@ -566,7 +566,7 @@ class S2FrameRunner {
     if (colors.isEmpty && d == null) return;
     // A pulled pass's rows and culling go before the pass begins.
     final prepared = pulled != null && _pulledPasses.contains(r.name)
-        ? _pulledPrepare(cb, r.name, r.draws, host)
+        ? _pulledPrepare(cb, r.name, r.allDraws, host)
         : null;
     final pass = cb.createRenderPass(
       gpu.RenderTarget(
@@ -596,7 +596,7 @@ class S2FrameRunner {
     );
     var state = _PassState();
     final stencil = d == null ? null : _stencilWrites(d);
-    var draws = r.draws;
+    var draws = r.allDraws;
     final pulledPass = prepared != null;
     if (prepared != null) {
       // The stencil copy follows every draw of the pass, pulled or not.

@@ -276,4 +276,33 @@ void main() {
     expect(backs[2], same(backs[1]));
     expect(backs[4], same(backs[1]));
   });
+
+  test('a pass\'s rows cross when they change, and are kept between', () {
+    final shared = _Shared();
+    final w = S2PlanWriter(), r = S2PlanReader();
+    final base = (_plan(shared, 0).passes[1] as S2RenderPassPlan).draws;
+    final a = base.first, b = base.last;
+    final c = (_plan(shared, 1).passes[1] as S2RenderPassPlan).draws.first;
+    S2FramePlan plan(List<int> ids, List<S2DrawPlan> rows) =>
+        S2FramePlan(const {}, [
+          S2RenderPassPlan('gbuffer', const [], null, [])
+            ..rows = S2RowSet(ids, rows),
+        ]);
+    S2RowSet rowsOf((S2FramePlan?, List<S2DrawPlan>) m) =>
+        (m.$1!.passes.single as S2RenderPassPlan).rows!;
+    final first = rowsOf(r.read(w.write(plan([1, 2], [a, b]))));
+    expect(first.ids, [1, 2]);
+    expect(_drawsJson(first.plans), _drawsJson([a, b]));
+    // Nothing changed: no draw crosses, and the reader's set is the same.
+    final m = w.write(plan([1, 2], [a, b]));
+    expect(m.ints.length, lessThan(40));
+    expect(rowsOf(r.read(m)), same(first));
+    // Row 1 changed, row 2 gone, row 3 new.
+    final next = rowsOf(r.read(w.write(plan([1, 3], [c, b]))));
+    expect(next.ids, [1, 3]);
+    expect(_drawsJson(next.plans), _drawsJson([c, b]));
+    // A new writer starts the reader's table afresh.
+    final fresh = rowsOf(r.read(S2PlanWriter().write(plan([4], [a]))));
+    expect(fresh.ids, [4]);
+  });
 }

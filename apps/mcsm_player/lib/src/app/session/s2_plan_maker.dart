@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 
@@ -24,7 +26,10 @@ final class S2Built {
 /// step with the UI's (S2BuildIsolate).
 class S2PlanMaker {
   S2PlanMaker(this.view, S2ShaderIndex index, {S2RenderPrefs? prefs})
-    : builder = S2FrameBuilder(index, prefs: prefs ?? const S2RenderPrefs()),
+    : builder = S2FrameBuilder(index, prefs: prefs ?? const S2RenderPrefs())
+        // The pulled G-buffer (MCSM_S2_PULLED, S2LookHost) takes its opaque
+        // batches as kept rows (the own-renderer design, R0c).
+        ..rows = Platform.environment['MCSM_S2_PULLED'] != null,
       source = S2RuntimeFrameSource(
         view.runtime,
         // A hidden shown scene (the pause menu's SceneHide) draws no 3D

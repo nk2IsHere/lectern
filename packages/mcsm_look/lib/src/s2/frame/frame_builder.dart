@@ -343,6 +343,11 @@ class S2FrameBuilder {
   final S2ShaderIndex index;
   final S2RenderPrefs prefs;
 
+  /// Rows (the own-renderer design, R0c): the G-buffer's unskinned opaque
+  /// batches go as kept rows (S2RenderPassPlan.rows), neither culled nor
+  /// ordered here, for a runner that draws them in pulled form.
+  bool rows = false;
+
   /// The 3D view's render size.
   int width, height;
 

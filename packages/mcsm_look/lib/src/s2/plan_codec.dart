@@ -103,6 +103,45 @@ class S2PlanWriter {
   var _lastDraws = HashSet<Object>.identity();
   var _nowDraws = HashSet<Object>.identity();
 
+  /// Each pass's rows as sent, by pass and row id, with the message they
+  /// were last named in ([_rows]).
+  final _sentRows = <String, Map<int, (S2DrawPlan, int)>>{};
+
+  /// [r]'s rows as a change to what the reader has: the rows whose draw is
+  /// not the one sent under their id, then the ids gone since; the first
+  /// time a pass's rows are sent, the reader starts its table afresh.
+  void _rows(S2RenderPassPlan r) {
+    final rows = r.rows;
+    if (rows == null) {
+      _int(0);
+      return;
+    }
+    final fresh = !_sentRows.containsKey(r.name);
+    final sent = _sentRows[r.name] ??= {};
+    _int(fresh ? 2 : 1);
+    final changed = <int>[];
+    for (var i = 0; i < rows.ids.length; i++) {
+      final id = rows.ids[i], plan = rows.plans[i];
+      final had = sent[id];
+      if (had == null || !identical(had.$1, plan)) changed.add(i);
+      sent[id] = (plan, _message);
+    }
+    _int(changed.length);
+    for (final i in changed) {
+      _int(rows.ids[i]);
+      _draw(rows.plans[i]);
+    }
+    final gone = [
+      for (final MapEntry(:key, :value) in sent.entries)
+        if (value.$2 != _message) key,
+    ];
+    _int(gone.length);
+    for (final id in gone) {
+      sent.remove(id);
+      _int(id);
+    }
+  }
+
   /// [plan] (null: no camera showed) and [draws] as one message.
   S2PlanMessage write(S2FramePlan? plan, [List<S2DrawPlan> draws = const []]) {
     _message++;
@@ -304,6 +343,7 @@ class S2PlanWriter {
           }
           _int(r.draws.length);
           r.draws.forEach(_draw);
+          _rows(r);
         case final S2DispatchPlan c:
           _dispatch(c);
       }

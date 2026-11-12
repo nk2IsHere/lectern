@@ -31,6 +31,36 @@ class S2PlanReader {
     return (plan, draws);
   }
 
+  /// Each pass's rows as the writer sent them, by pass and row id, in the
+  /// order they came, and the set last made of them.
+  final _rowTables = <String, LinkedHashMap<int, S2DrawPlan>>{};
+  final _rowSets = <String, S2RowSet>{};
+
+  /// A pass's rows (S2PlanWriter._rows): its table with this message's
+  /// changes, as a set made again only when something changed.
+  S2RowSet? _rows(String pass) {
+    final mode = _int();
+    if (mode == 0) return null;
+    final table = _rowTables[pass] ??= LinkedHashMap();
+    if (mode == 2) table.clear();
+    var changed = mode == 2;
+    for (var n = _int(); n > 0; n--) {
+      final id = _int();
+      table[id] = _draw();
+      changed = true;
+    }
+    for (var n = _int(); n > 0; n--) {
+      table.remove(_int());
+      changed = true;
+    }
+    final had = _rowSets[pass];
+    if (had != null && !changed) return had;
+    return _rowSets[pass] = S2RowSet(
+      table.keys.toList(growable: false),
+      table.values.toList(growable: false),
+    );
+  }
+
   /// Objects in the table now (tests).
   int get tableSize => _objects.where((o) => o != null).length;
 
@@ -123,7 +153,9 @@ class S2PlanReader {
         final colors = [for (var k = _int(); k > 0; k--) _attachment()!];
         final depth = _attachment();
         final draws = [for (var k = _int(); k > 0; k--) _draw()];
-        passes.add(S2RenderPassPlan(name, colors, depth, draws));
+        passes.add(
+          S2RenderPassPlan(name, colors, depth, draws)..rows = _rows(name),
+        );
       } else {
         if (tag != s2TagDispatchKept) _expect(tag, s2TagDispatch);
         final shader = _string();
