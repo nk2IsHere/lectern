@@ -363,6 +363,15 @@ final class RenderQualityOp extends InputOp {
   final int value;
 }
 
+/// A graphics pref the player set (the F1 panel): [key] to [value] in the
+/// game's prefs (null: the player's value removed, so the default holds),
+/// saved ([GameSession.hostPref]).
+final class PrefOp extends InputOp {
+  const PrefOp(this.key, this.value);
+  final String key;
+  final num? value;
+}
+
 final class FlagOp extends InputOp {
   const FlagOp(this.name, this.value);
   final String name;

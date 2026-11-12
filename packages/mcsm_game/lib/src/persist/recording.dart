@@ -10,16 +10,25 @@ import '../input/pad.dart';
 import '../session/session.dart';
 
 /// A change the host made to the game outside its input
-/// ([GameSession.onHostChange]): a replica's touch or a Render Quality
-/// change. A route line keeps them in order (`host`), and the replay makes
+/// ([GameSession.onHostChange]): a replica's touch, a Render Quality
+/// change or a graphics pref the player set (the F1 panel). A route line keeps them in order (`host`), and the replay makes
 /// them again before the frame, where the host made them.
 final class HostChange {
   const HostChange.touch(String this.kind, String this.agent, this.entry)
-    : renderQuality = null;
+    : renderQuality = null,
+      pref = null,
+      value = null;
   const HostChange.renderQuality(int this.renderQuality)
     : kind = null,
       agent = null,
-      entry = null;
+      entry = null,
+      pref = null,
+      value = null;
+  const HostChange.pref(String this.pref, this.value)
+    : kind = null,
+      agent = null,
+      entry = null,
+      renderQuality = null;
 
   /// A touch: `view` or `set`, the agent's name and its entry index.
   final String? kind, agent;
@@ -28,9 +37,15 @@ final class HostChange {
   /// A Render Quality change: the value.
   final int? renderQuality;
 
-  Object toJson() => renderQuality != null
-      ? {'renderQuality': renderQuality}
-      : [kind, agent, ?entry];
+  /// A pref the player set: its key and value (null: removed).
+  final String? pref;
+  final num? value;
+
+  Object toJson() => switch ((renderQuality, pref)) {
+    (final int q, _) => {'renderQuality': q},
+    (_, final String k) => {'pref': k, 'value': value},
+    _ => [kind, agent, ?entry],
+  };
 
   /// Makes the change in [session] again (the replay).
   static void apply(GameSession session, Object? json) {
@@ -39,6 +54,8 @@ final class HostChange {
         session.touch(kind, agent, rest.isEmpty ? null : rest.first as int);
       case {'renderQuality': final num v}:
         session.hostRenderQuality(v.toInt());
+      case {'pref': final String k, 'value': final num? v}:
+        session.hostPref(k, v);
     }
   }
 }

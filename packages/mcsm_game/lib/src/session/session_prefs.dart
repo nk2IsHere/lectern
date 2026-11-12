@@ -108,6 +108,28 @@ extension GameSessionPrefs on GameSession {
     return true;
   }
 
+  /// A graphics pref the player set outside the game's menus (the F1
+  /// panel's "Render - …" choices): written as S2's Options menu writes its
+  /// toggles (`PropertySet` on the prefs, so the key's callbacks run; a
+  /// local int key when the prefs lack it), saved, and recorded as a host
+  /// change the replay makes again (formats/s2 Menu_Options.lua's
+  /// ListToggles over "Render - HBAO Platform Preset", "Render - DOF
+  /// Quality", "Render - Bokeh Quality"). A null [value] removes the
+  /// player's own value, so the default (or the renderer's size default)
+  /// holds again.
+  void hostPref(String key, num? value) {
+    final crc = symbolOfLua(key);
+    if (value == null) {
+      prefs.removeKey(crc);
+    } else if (prefs.has(crc)) {
+      lua.writeProp(prefs, crc, value.toDouble());
+    } else {
+      prefs.setLocal(crc, 'int32', value.toInt());
+    }
+    savePrefs();
+    onHostChange?.call(HostChange.pref(key, value));
+  }
+
   /// The player's Render Quality control (the F1 panel): [changeRenderQuality]
   /// as a host change the input recorder keeps.
   void hostRenderQuality(int value) {

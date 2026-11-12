@@ -430,6 +430,8 @@ Map<String, bool> applyInput(GameSession game, Iterable<InputOp> ops) {
         rt.log.add(t, type, fields);
       case RenderQualityOp(:final value):
         game.hostRenderQuality(value);
+      case PrefOp(:final key, :final value):
+        game.hostPref(key, value);
       case FlagOp(:final name, :final value):
         if (name == 'godMode') {
           game.godMode = value;
