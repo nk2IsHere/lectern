@@ -156,12 +156,23 @@ The effects are native GLSL already, but written as line-for-line equivalents of
 
 So the passes are redesigned for our GPUs, with the picture as the only thing that must match (captures on the playtest frames against today's, within tolerance; byte-identical where a pass keeps its arithmetic). Both targets count: Apple (Metal, tile-based) and the workstation's NVIDIA RTX (Vulkan); no design rests on one vendor's feature alone (tile memory, imageblocks), and each is profiled on both (Instruments' counters on the Mac, Nsight on the RTX).
 
-1. **The main pass: lighting of our own.** Today every opaque pixel runs the whole forward framework (the clustered light loop with a moment-shadow reconstruction per shadowed light, the cascades with filtered gradients, the rig's lights, Enlighten, lightmaps, specular) in one of ~9,400 programs. Ours splits material from lighting: the G-buffer pass also writes what lighting reads of the material (albedo, specular and gloss, the surface flags, the lightmap and Enlighten terms the material picks), from one program per lighting key with the materials as data (the merged program and texture model above); the opaque lighting then runs as compute over the screen in tiles, each tile looping only over the lights the light grid gives it, with the shadow lookups split out so no thread holds everything at once. Derivative-filtered lookups take their gradients from the G-buffer's neighbours as the quads did. Translucent draws keep the forward framework, merged per lighting key.
+1. **The main pass (the exe's `Mesh` effect, its lit geometry; not GPU mesh shaders): lighting of our own.** Today every opaque pixel runs the whole forward framework (the clustered light loop with a moment-shadow reconstruction per shadowed light, the cascades with filtered gradients, the rig's lights, Enlighten, lightmaps, specular) in one of ~9,400 programs. Ours splits material from lighting: the G-buffer pass also writes what lighting reads of the material (albedo, specular and gloss, the surface flags, the lightmap and Enlighten terms the material picks), from one program per lighting key with the materials as data (the merged program and texture model above); the opaque lighting then runs as compute over the screen in tiles, each tile looping only over the lights the light grid gives it, with the shadow lookups split out so no thread holds everything at once. Derivative-filtered lookups take their gradients from the G-buffer's neighbours as the quads did. Translucent draws keep the forward framework, merged per lighting key.
 2. **HBAO:** one pass (or two) of our own over the linear depth and normals, the same samples per pixel (directions, steps and jitter as the layers give them) without the four deinterleaves, sixteen layer passes and reinterleave; its blurs fused.
 3. **The shadow maps' blurs and the depth of field:** separable blurs shaped per GPU (rows in group memory where it pays, plain texture taps where the cache does), the per-frame weight tables computed once on the GPU.
 4. **Then** the depth reduction, SMAA, post colour and glow, as measured.
 
 Each step: counters and pass times before and after on both GPUs, captures against today's picture, then land.
+
+Measured on the way (2026-11-12): HBAO's sixteen layers as one compute dispatch (the same samples, its result within 37 pixels of the layers') took 4.4 ms against the layer passes' 2.9 on the Mac, and the atlas's mips as dispatches 0.8 against 0.7 ms (and not byte-identical): the deinterleaved fragment form is close to the AO's own work (~24 depth taps a pixel at full size), and the passes' arithmetic, not their layout, is most of the frame. So the exact-picture work above is worth ~2–3 ms, and the larger lever is the quality settings.
+
+## Quality settings (2026-11-12, owner: exposed, tuned for high resolutions)
+
+The exe's render settings become the player's graphics options, their defaults following the render size ([decisions](../../memory/decisions.md)).
+
+1. **Every setting's paths built.** HBAO's presets 1–2 (no deinterleaving, half size), 4 (low quality, 2 × 2 layers, quarter size, normals rebuilt from depth) and 6–7 (high, highest) besides today's 5; depth of field's and bokeh's qualities; glow; the cascades' shadow resolution where the exe has a setting. Each path checked against the exe where the oracle can set the pref.
+2. **Measured per notch at the owner's 3600 × 2074 and a 1080p window, on both GPUs:** each setting's GPU cost and its picture difference against the exe's default.
+3. **Defaults by render size:** the exe's desktop values at its own sizes (the captures' look); above them the notches whose cost buys the least visible difference, from step 2.
+4. **The options:** in the launcher's graphics settings and the F1 panel, persisted with the game's prefs (`prefs.json`), a "default for this size" choice besides the explicit ones.
 
 ## Open questions (answered in R0 by measurement)
 
