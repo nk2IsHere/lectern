@@ -28,9 +28,13 @@ void s2AddHbao(S2Frame f) {
     ),
     f.index.members[25]!,
   );
-  if (settings == null || blocks.isEmpty) return;
-  final d = S2PostDraws(f);
   final c = f.context;
+  if (settings == null) {
+    if (s2HbaoOn(f)) _hbaoCleared(f);
+    return;
+  }
+  if (blocks.isEmpty) return;
+  final d = S2PostDraws(f);
   final n = settings.layersPerSide;
   final w = c.width, h = c.height;
   // The layers cover the size padded to a multiple of the layer count.
@@ -144,8 +148,22 @@ void s2AddHbao(S2Frame f) {
   );
 }
 
-/// Whether HBAO draws this frame (the main pass binds its result only
-/// then).
-bool s2HbaoOn(S2Frame f) => f.hbaoOn ??=
-    S2HbaoSettings.of(f.prefs) != null &&
-    s2Bool(f.source.sceneKeys, 'HBAO Enabled', false);
+/// Whether the main pass reads HBAO's result this frame: the scene's
+/// "HBAO Enabled". With the settings' HBAO off (preset 3) its programs stay
+/// the HBAO ones over a target cleared to zero ([_hbaoCleared]), so no
+/// program without the HBAO bit is needed.
+bool s2HbaoOn(S2Frame f) =>
+    f.hbaoOn ??= s2Bool(f.source.sceneKeys, 'HBAO Enabled', false);
+
+/// HBAO off by the settings: [S2Targets.hbao] cleared to zero and no pass
+/// drawing into it. The Mesh effect's term is `min(1 - texel, 1)`, exactly
+/// 1 over a zero texel, as the programs without the HBAO bit give it
+/// (effects/mesh.glsl `ambientOcclusion`). The target covers the texels
+/// that term reads: half size (BufferCamera's sHBAOBufferParams) and one
+/// more for the bilinear neighbours.
+void _hbaoCleared(S2Frame f) {
+  final c = f.context;
+  final w = (c.width + 1) ~/ 2 + 1, h = (c.height + 1) ~/ 2 + 1;
+  c.targets[S2Targets.hbao] = S2TargetSpec(w, h, 'R8G8B8A8_UNORM');
+  c.renderPass('hbaoCleared', [S2PostDraws.cleared(S2Targets.hbao)]);
+}
