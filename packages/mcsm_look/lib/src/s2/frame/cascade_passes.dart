@@ -105,11 +105,10 @@ void _cascadeSet(
       },
     ),
   );
-  // With rows every caster is a row of the cascade pass (_cascadeRows):
-  // none is culled or dispatched for here.
-  final casters = f.builder.rows
-      ? const <S2ShadowCaster>[]
-      : scene.cascadeCasters;
+  // With rows the unskinned casters are rows of the cascade pass
+  // (_cascadeRows) and only the skinned ones are culled and dispatched for
+  // here (s2ShadowScene keeps those alone then).
+  final casters = scene.cascadeCasters;
   final cull = c.programOrNull('CS_CullShadowCasters');
   if (cull == null) return;
   final shader = cull.passes[0].compute!;
@@ -277,7 +276,7 @@ void _casterPass(
     }
   }
   if (f.builder.rows) {
-    _cascadeRows(f, pass, count, cascadesTex, s2ShadowScene(f).cascadeCasters);
+    _cascadeRows(f, pass, count, cascadesTex);
   }
 }
 
@@ -292,7 +291,6 @@ void _cascadeRows(
   S2RenderPassPlan pass,
   int count,
   S2TextureRef cascadesTex,
-  List<S2ShadowCaster> skinned,
 ) {
   final textures = _rowTextures[cascadesTex] ??= {
     'sBufferShadowCascades': (cascadesTex, null),
@@ -316,14 +314,11 @@ void _cascadeRows(
         keep: keep,
       );
   final ids = <int>[], plans = <S2DrawPlan>[], drawn = <S2MeshDraw>[];
-  // Each agent's casters together, kept per agent (s2AgentRows): the
-  // unskinned ones, then the skinned ones the reach kept on the CPU
-  // (shadow_casters.dart: they pose only when they may cast), in a slot of
-  // their own (an agent may have both).
-  for (final (keep, draws) in [
-    ('cascadeRows', s2CascadeRowDraws(f)),
-    ('cascadeSkinned', [for (final cs in skinned) ...cs.draws]),
-  ]) {
+  // Each agent's casters together, kept per agent (s2AgentRows). The
+  // skinned casters stay the exe's per-caster form: as rows their maps
+  // differed from it (Jesse's close-up at 410 s of the playtest route, 13 %
+  // of the picture), not yet traced.
+  for (final (keep, draws) in [('cascadeRows', s2CascadeRowDraws(f))]) {
     final made = plan(keep);
     var run = <S2MeshDraw>[];
     void flush() {

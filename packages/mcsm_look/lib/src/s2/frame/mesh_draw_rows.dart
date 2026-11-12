@@ -68,13 +68,11 @@ void s2AgentRows(
       keepable = false;
       continue;
     }
-    // What again() registers: the roles, the light blocks' variant (by
-    // lightmap) and the skinning.
-    final set =
-        k.roles |
-        (d.lightmap != null ? 1 << 20 : 0) |
-        (k.skinned ? 1 << 21 : 0);
-    if (sets.add(set)) registers.add((k, d));
+    // What again() registers: the roles and the light blocks' variant (by
+    // lightmap), once per set; the skinning is per mesh, so every skinned
+    // row registers its own.
+    final set = k.roles | (d.lightmap != null ? 1 << 20 : 0);
+    if (k.skinned || sets.add(set)) registers.add((k, d));
   }
   keys._rows[keep] = keepable
       ? _AgentRows(
