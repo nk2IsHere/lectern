@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../launch/graphics_options.dart';
 import 'debug_state.dart';
 import 'game_info.dart';
 import 'profiler.dart' show UiWork;
@@ -50,6 +51,8 @@ class DebugPanel extends StatefulWidget {
     this.onGodMode,
     this.renderQuality,
     this.onRenderQuality,
+    this.graphicsPref,
+    this.onGraphicsPref,
     this.info = const [],
     this.debugSaves = const [],
     this.gameSaves = const [],
@@ -91,6 +94,11 @@ class DebugPanel extends StatefulWidget {
   /// it, so the panel sets it (saved with the prefs, applied at once).
   final ({int pref, int level})? renderQuality;
   final void Function(int value)? onRenderQuality;
+
+  /// The graphics options (GraphicsOptionsView): a key's current choice,
+  /// and setting one; null without them (S1).
+  final int? Function(String key)? graphicsPref;
+  final void Function(String key, int? value)? onGraphicsPref;
 
   final DebugState state;
   final DebugStatus status;
@@ -522,6 +530,12 @@ class _DebugPanelState extends State<DebugPanel> {
                         ),
                       ),
                     ],
+                  ),
+                if (widget.graphicsPref case final g?)
+                  GraphicsOptionsView(
+                    value: g,
+                    onChanged: widget.onGraphicsPref,
+                    dense: true,
                   ),
                 if (st.lastDump case final p?)
                   SelectableText('dump: $p', style: small),

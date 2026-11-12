@@ -344,6 +344,8 @@ extension _PlayerDebugActions on _PlayerAppState {
         }),
         renderQuality: s2.renderQuality,
         onRenderQuality: (v) => _panelSet(() => s2.renderQualityPref = v),
+        graphicsPref: s2.s2 == null ? null : s2.graphicsPref,
+        onGraphicsPref: (k, v) => _panelSet(() => s2.setGraphicsPref(k, v)),
         onRestart: _restart,
         onLauncher: widget.onLauncher,
         info: _gameInfo(),

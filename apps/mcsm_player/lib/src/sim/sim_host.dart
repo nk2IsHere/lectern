@@ -433,7 +433,8 @@ class SimHost {
               // would land at other frames (when this run's player happens
               // to read an agent first).
               TouchOp() ||
-              RenderQualityOp() => false,
+              RenderQualityOp() ||
+              PrefOp() => false,
               FlagOp(:final name) => name != 'godMode',
               _ => true,
             },

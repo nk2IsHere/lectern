@@ -178,6 +178,10 @@ class S2BuildIsolate {
     forwardMs += sw.elapsedMicroseconds / 1000;
   }
 
+  /// The run's own render settings anew (the F1 panel; the builder puts
+  /// them over the game's prefs from its next frame).
+  void setPrefs(Map<String, String> prefs) => _send.send(('prefs', prefs));
+
   /// Holds the UI replica's [op] until this replica applied its frame.
   void release(ReleaseOp op) {
     if (op.frame <= applied) {
@@ -262,6 +266,8 @@ class S2BuildIsolate {
           reply.send(('applied', f.frame, takeOps()));
         case ('draw', final DrawFrame d):
           view.applyDraw(d);
+        case ('prefs', final Map<String, String> p):
+          maker.builder.prefs = S2RenderPrefs.fromPrefs(p);
         case (
           'build',
           final int id,

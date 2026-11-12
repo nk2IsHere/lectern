@@ -231,6 +231,11 @@ class _PlayerHostState extends State<PlayerHost> {
       await s.preloadUi();
     }
     if (!mounted) return;
+    // The F1 panel's graphics choices are kept as the launcher's (a
+    // launcher run's only, as the launcher's own are).
+    if (widget.args.launcher) {
+      s.onRenderPrefs = (p) => _settings.renderPrefs = p;
+    }
     setState(() {
       _session = s;
       _generation++;

@@ -316,6 +316,38 @@ class Session {
       (pref: view.renderQualityPref, level: view.renderQuality);
   set renderQualityPref(int value) => sim.post(RenderQualityOp(value));
 
+  /// A graphics option's value for the F1 panel ("Render - …"): the run's
+  /// own choice, else the player's in the game's prefs; null: its default.
+  int? graphicsPref(String key) {
+    if (_args.renderPrefs[key] case final v?) return int.tryParse(v);
+    final prefs = view.runtime.props.byStoreKey('prefs.prop');
+    return switch (prefs?.own(symbolOfLua(key))?.value) {
+      final num v => v.toInt(),
+      _ => null,
+    };
+  }
+
+  /// Sets a graphics option from the F1 panel: into the game's prefs, saved
+  /// as S2's Options menu saves its toggles (a replaying route keeps its
+  /// own prefs and drops it), and as the run's own choice, so the renderer
+  /// takes it from the next frame either way. Null returns the option to
+  /// its default. [onRenderPrefs] hears the run's choices.
+  void setGraphicsPref(String key, int? value) {
+    sim.post(PrefOp(key, value));
+    final p = {..._args.renderPrefs};
+    if (value == null) {
+      p.remove(key);
+    } else {
+      p[key] = '$value';
+    }
+    _args.renderPrefs = p;
+    s2?.setPrefs(p);
+    onRenderPrefs?.call(p);
+  }
+
+  /// The run's own render settings changed (the launcher keeps them).
+  void Function(Map<String, String> prefs)? onRenderPrefs;
+
   /// The game's phases of the last tick (ms), for the frame graph.
   void Function(List<(String, double)> phases)? onPhases;
 

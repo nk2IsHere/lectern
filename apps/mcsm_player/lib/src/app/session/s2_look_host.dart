@@ -54,6 +54,13 @@ class S2LookHost {
   final S2PlanMaker? _maker;
   final S2BuildIsolate? _remote;
 
+  /// The run's own render settings anew (`--render-pref`'s keys, changed by
+  /// the F1 panel), over the game's prefs from the next frame built.
+  void setPrefs(Map<String, String> prefs) {
+    _remote?.setPrefs(prefs);
+    _maker?.builder.prefs = S2RenderPrefs.fromPrefs(prefs);
+  }
+
   /// Frames asked for and not yet done on the GPU (a build isolate's from
   /// the request on).
   int _inFlight = 0;
