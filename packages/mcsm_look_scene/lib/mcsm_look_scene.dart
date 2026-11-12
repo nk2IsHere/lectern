@@ -14,6 +14,7 @@ export 'src/post/glow.dart';
 export 'src/post/post_color.dart';
 export 'src/post/smaa.dart';
 export 'src/s2/s2_assets.dart';
+export 'package:mcsm_render/mcsm_render.dart' show s2PulledDir;
 export 'src/s2/s2_frame_runner.dart';
 export 'src/shadows/gobo_color.dart';
 export 'src/shadows/shadows.dart';

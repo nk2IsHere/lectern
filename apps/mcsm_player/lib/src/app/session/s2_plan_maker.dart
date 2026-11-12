@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_look_scene/mcsm_look_scene.dart' show s2PulledDir;
 
 /// One frame's build: its plan (null when no camera shows), the draws of
 /// agents new to it for the runner to make ready first, the builder's
@@ -27,9 +28,9 @@ final class S2Built {
 class S2PlanMaker {
   S2PlanMaker(this.view, S2ShaderIndex index, {S2RenderPrefs? prefs})
     : builder = S2FrameBuilder(index, prefs: prefs ?? const S2RenderPrefs())
-        // The pulled G-buffer (MCSM_S2_PULLED, S2LookHost) takes its opaque
-        // batches as kept rows (the own-renderer design, R0c).
-        ..rows = Platform.environment['MCSM_S2_PULLED'] != null,
+        // The pulled passes (s2PulledDir, as S2LookHost decides them) take
+        // their opaque batches as kept rows (the own-renderer design, R0c).
+        ..rows = s2PulledDir(File(index.dir).parent.path) != null,
       source = S2RuntimeFrameSource(
         view.runtime,
         // A hidden shown scene (the pause menu's SceneHide) draws no 3D
