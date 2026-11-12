@@ -194,6 +194,10 @@ class S2MeshDraw {
   /// The agent's cinematic light rig, when `Render CinLight Rig` names one
   /// that is in the scene (set by [_collect]).
   S2CinRig? cinRig;
+
+  /// The frame [skinEntry] was registered in, and the entry
+  /// (mesh_skinning.dart): every pass's draw of a skinned batch asks for it.
+  Object? skinFrame, skinEntry;
 }
 
 /// What a draw reads of its agent's keys, kept while they hold

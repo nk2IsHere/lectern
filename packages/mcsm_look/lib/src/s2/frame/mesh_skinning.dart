@@ -90,33 +90,40 @@ final _skinNames = <String, Map<String, (String, String)>>{};
 void s2RegisterSkinning(S2Frame f, S2MeshDraw d) => _register(f, d);
 
 _Skinned _register(S2Frame f, S2MeshDraw d) {
-  // By agent and mesh name (strings the frame keeps, their hashes cached):
-  // every skinned draw of every pass asks, and a joined key was a new
-  // string to build and hash each time.
+  // The draw's own entry once it asked in this frame (the draws are kept
+  // from frame to frame); else by agent and mesh name (strings the frame
+  // keeps, their hashes cached).
+  if (identical(d.skinFrame, f)) return d.skinEntry! as _Skinned;
   final all = (f.skinnedMeshes ??= _SkinnedMeshes()) as _SkinnedMeshes;
   final meshes = all.byAgent[d.agent.name] ??= {};
-  return meshes[d.stem] ??= () {
-    final (bufferName, _) = _names(d);
-    // Normal, tangent and the second normal follow the blend indices at
-    // fixed source offsets 24, 28 and 32; each present adds 4 bytes out.
-    var normals = 0;
-    for (final a in d.mesh.attributes) {
-      if (a.buffer == 0 && a.offset >= 24 && a.offset <= 32) normals++;
-    }
-    final stride = 12 + 4 * normals;
-    final batched = all.batched ??= _batched(f);
-    final s = (
-      draw: d,
-      buffer: batched
-          ? s2SkinBatchOut
-          : f.context.buffer(bufferName, d.mesh.vertexCount * stride),
-      base: batched ? _batchOut(f, d, stride) : 0,
-      stride: stride,
-      normals: normals,
-    );
-    all.order.add(s);
-    return s;
-  }();
+  final s = meshes[d.stem] ??= _newSkinned(f, all, d);
+  d
+    ..skinFrame = f
+    ..skinEntry = s;
+  return s;
+}
+
+_Skinned _newSkinned(S2Frame f, _SkinnedMeshes all, S2MeshDraw d) {
+  final (bufferName, _) = _names(d);
+  // Normal, tangent and the second normal follow the blend indices at
+  // fixed source offsets 24, 28 and 32; each present adds 4 bytes out.
+  var normals = 0;
+  for (final a in d.mesh.attributes) {
+    if (a.buffer == 0 && a.offset >= 24 && a.offset <= 32) normals++;
+  }
+  final stride = 12 + 4 * normals;
+  final batched = all.batched ??= _batched(f);
+  final s = (
+    draw: d,
+    buffer: batched
+        ? s2SkinBatchOut
+        : f.context.buffer(bufferName, d.mesh.vertexCount * stride),
+    base: batched ? _batchOut(f, d, stride) : 0,
+    stride: stride,
+    normals: normals,
+  );
+  all.order.add(s);
+  return s;
 }
 
 /// CS_ApplySkinning for each skinned mesh the frame's passes drew, agents
