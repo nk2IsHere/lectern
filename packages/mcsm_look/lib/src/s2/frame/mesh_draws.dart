@@ -49,7 +49,9 @@ Object? _materialKey(S2Material m, S2KeyValue chain, S2SceneAgent a, String k) {
 
 /// One mesh batch an agent draws this frame, with what every pass's draw
 /// of it reads: its material and property chain, lightmap, world bounding
-/// sphere, blend mode and light group.
+/// sphere, blend mode and light group. Kept from frame to frame while the
+/// agent's keys hold (the own-renderer design, R0c): each frame takes the
+/// frame's agent, and its spheres again when the agent moved.
 class S2MeshDraw {
   S2MeshDraw._(
     this.agent,
@@ -65,7 +67,9 @@ class S2MeshDraw {
     this.meshBox,
     this._batches,
   );
-  final S2SceneAgent agent;
+
+  /// The frame's agent (the frame source makes one per frame).
+  S2SceneAgent agent;
 
   /// The mesh's stem (`meshes/<stem>.glb`).
   final String stem;
@@ -85,7 +89,7 @@ class S2MeshDraw {
   final String? lightmapTexture;
 
   /// The batch's bounding sphere in world space.
-  final S2Sphere sphere;
+  S2Sphere sphere;
 
   /// The mesh's bounding box in its own space (min, max).
   final List<double> meshBox;
@@ -97,12 +101,15 @@ class S2MeshDraw {
   /// ([s2MeshDrawInCameraView]): a skinned agent's world through its root
   /// joint's skinning matrix, else the world and [sphere] (set by
   /// [_collect]).
-  late final Float32List viewWorld;
-  late final S2Sphere viewSphere;
+  late Float32List viewWorld;
+  late S2Sphere viewSphere;
 
   /// The box a camera's view test takes for the agent: the union of its
   /// meshes' boxes (S2SliceAssets.unionBox), else [meshBox].
-  late final List<double> viewBox;
+  late List<double> viewBox;
+
+  /// The world and view matrices [sphere] and [viewSphere] were placed by.
+  Float32List? _placedWorld, _placedView;
 
   S2MeshBatch get batch => mesh.batches[batchIndex];
   S2MaterialSlot get slot => material.slots[0]!;
@@ -271,6 +278,10 @@ class _MeshBatches {
   /// The draws kept from frame to frame, by pass slot and batch index
   /// (s2MeshDrawPlan's `keep`).
   final kept = <String, List<_Kept?>>{};
+
+  /// The batches' mesh draws, by batch index, kept while the agent's keys
+  /// hold (s2MeshDrawsOf).
+  late final List<S2MeshDraw?> draws = List.filled(mesh.batches.length, null);
 }
 
 typedef _Batch = ({
@@ -399,9 +410,10 @@ List<S2MeshDraw> s2MeshDrawsOf(
             when !every && _swapHidden(b.material!, swaps)) {
           continue;
         }
-        final sphere = s2WorldSphere(mb.spheres[b.index], a.world);
-        out.add(
-          S2MeshDraw._(
+        final had = mb.draws[b.index];
+        final d =
+            had ??
+            (S2MeshDraw._(
               a,
               stem,
               mb.mesh,
@@ -411,23 +423,44 @@ List<S2MeshDraw> s2MeshDrawsOf(
               b.chain!,
               lm,
               lm == null ? null : _atlas(f, lm.page),
-              sphere,
+              s2WorldSphere(mb.spheres[b.index], a.world),
               mb.box,
               mb,
-            )
-            ..cinRig = rig
-            .._agent = keys
+            ).._agent = keys);
+        mb.draws[b.index] = d;
+        d
+          ..agent = a
+          ..cinRig = rig
+          ..viewBox = union ?? mb.box;
+        // The spheres again only when the agent's world or view matrix
+        // moved (bit for bit): most agents stand still.
+        final worldSame = _sameBits(d._placedWorld, a.world);
+        if (had != null && !worldSame) {
+          d.sphere = s2WorldSphere(mb.spheres[b.index], a.world);
+        }
+        if (!worldSame || !_sameBits(d._placedView, viewWorld)) {
+          d
             ..viewWorld = viewWorld
-            ..viewBox = union ?? mb.box
             ..viewSphere = identical(viewWorld, a.world)
-                ? sphere
-                : s2WorldSphere(mb.spheres[b.index], viewWorld),
-        );
+                ? d.sphere
+                : s2WorldSphere(mb.spheres[b.index], viewWorld);
+        } else {
+          d.viewWorld = viewWorld;
+        }
+        d
+          .._placedWorld = _copyOf(d._placedWorld, a.world)
+          .._placedView = _copyOf(d._placedView, viewWorld);
+        out.add(d);
       }
     }
   }
   return out;
 }
+
+/// [now] copied into [into] (made when null or of another length).
+Float32List _copyOf(Float32List? into, Float32List now) =>
+    (into != null && into.length == now.length ? into : Float32List(now.length))
+      ..setAll(0, now);
 
 /// What a frame computes once per agent, mesh or light group and shares
 /// among its draws.
