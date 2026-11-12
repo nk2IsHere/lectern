@@ -162,7 +162,10 @@ class S2Frame {
   bool everyAgent = false;
 
   S2ShaderIndex get index => builder.index;
-  S2RenderPrefs get prefs => builder.prefs;
+
+  /// The builder's prefs at this frame's render size (S2RenderPrefs
+  /// .atHeight: settings left to the size take its defaults).
+  late final S2RenderPrefs prefs = builder.prefs.atHeight(builder.height);
 
   /// The builder's memory, or a frame's own (a background scene's
   /// warm-up, which must leave the drawn frames' memos alone).

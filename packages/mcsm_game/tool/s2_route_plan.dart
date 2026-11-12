@@ -16,7 +16,8 @@
 /// ```
 /// dart run tool/s2_route_plan.dart <route.jsonl> --slice=<dir>
 ///     --at=<t>[,<t>...] [--draws=<text>] [--passes=<text>] [--lua=<chunk>]
-///     [--out=<dir>] [--window=<w>x<h>] [--rows] [--build-from=<t> [--codec] …]
+///     [--out=<dir>] [--window=<w>x<h>] [--rows] [--render-pref=<key>=<value> …]
+///     [--build-from=<t> [--codec] …]
 /// ```
 library;
 
@@ -65,8 +66,19 @@ void main(List<String> args) {
   bootStart(g, replay.start!);
   // --rows: the G-buffer's opaque batches as kept rows (the player's form
   // with MCSM_S2_PULLED; the own-renderer design, R0c).
-  final builder = S2FrameBuilder(S2ShaderIndex.load(slice)!)
-    ..rows = args.contains('--rows');
+  // --render-pref=<key>=<value> (repeatable): a "Render - …" setting as
+  // the game's prefs would give it (S2RenderPrefs.fromPrefs).
+  final renderPrefs = <String, Object?>{
+    for (final a in args)
+      if (a.startsWith('--render-pref='))
+        a.substring(14, a.indexOf('=', 14)): a.substring(
+          a.indexOf('=', 14) + 1,
+        ),
+  };
+  final builder = S2FrameBuilder(
+    S2ShaderIndex.load(slice)!,
+    prefs: S2RenderPrefs.fromPrefs(renderPrefs),
+  )..rows = args.contains('--rows');
   if (RegExp(r'^(\d+)x(\d+)$').firstMatch(_opt(args, 'window') ?? '')
       case final m?) {
     builder.fitWindow(int.parse(m[1]!), int.parse(m[2]!));

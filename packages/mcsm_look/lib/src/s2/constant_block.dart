@@ -111,7 +111,7 @@ List<double> s2Vector(
 /// unless a prefs map names them (formats/s2/frame.md "Render settings").
 class S2RenderPrefs {
   const S2RenderPrefs({
-    this.dofQuality = 2,
+    this.dofQuality = auto,
     this.bokehQuality = 3,
     this.bokehOcclusion = 3,
     this.glowQuality = 0,
@@ -132,7 +132,7 @@ class S2RenderPrefs {
     this.levelIntensity = 1,
   });
 
-  /// "Render - DOF Quality": 0 off, 1–3 low to high.
+  /// "Render - DOF Quality": 0 off, 1–3 low to high, or [auto].
   final int dofQuality;
   final int bokehQuality, bokehOcclusion, glowQuality;
   final int hbaoPreset, hbaoDeinterleaving, hbaoBlurQuality, hbaoQuality;
@@ -149,12 +149,49 @@ class S2RenderPrefs {
   /// "Render - Level Black Point", "… White Point", "… Intensity".
   final double levelBlack, levelWhite, levelIntensity;
 
+  /// A setting the player leaves to the render size ([atHeight]).
+  static const auto = -1;
+
+  /// The render height from which the size defaults turn to high-resolution
+  /// values ([atHeight]).
+  static const highHeight = 1440;
+
+  /// These prefs at a render [height] (the 3D view's): a setting left
+  /// [auto] takes its default for that size (decisions: quality settings
+  /// tuned for high resolutions). At the exe's own sizes the defaults are
+  /// its desktop values; from [highHeight] the depth of field runs at low
+  /// quality, its quarter-size blur as wide in pixels as the exe's
+  /// half-size one at 1080p (and 1.7 ms less GPU work at 3600 x 2074).
+  S2RenderPrefs atHeight(int height) => dofQuality != auto
+      ? this
+      : S2RenderPrefs(
+          dofQuality: height >= highHeight ? 1 : 2,
+          bokehQuality: bokehQuality,
+          bokehOcclusion: bokehOcclusion,
+          glowQuality: glowQuality,
+          hbaoPreset: hbaoPreset,
+          hbaoDeinterleaving: hbaoDeinterleaving,
+          hbaoBlurQuality: hbaoBlurQuality,
+          hbaoQuality: hbaoQuality,
+          hbaoResolution: hbaoResolution,
+          hbaoNormals: hbaoNormals,
+          hbaoBlurDownsampled: hbaoBlurDownsampled,
+          hbaoIntensityScale: hbaoIntensityScale,
+          dofNearGauss: dofNearGauss,
+          dofFarGauss: dofFarGauss,
+          dofMaxBlur: dofMaxBlur,
+          dofClampRescale: dofClampRescale,
+          levelBlack: levelBlack,
+          levelWhite: levelWhite,
+          levelIntensity: levelIntensity,
+        );
+
   /// From the game's prefs (string values); keys it lacks keep the defaults.
   factory S2RenderPrefs.fromPrefs(Map<String, Object?> prefs) {
     int i(String k, int d) => int.tryParse('${prefs[k]}') ?? d;
     double f(String k, double d) => double.tryParse('${prefs[k]}') ?? d;
     return S2RenderPrefs(
-      dofQuality: i('Render - DOF Quality', 2),
+      dofQuality: i('Render - DOF Quality', auto),
       bokehQuality: i('Render - Bokeh Quality', 3),
       bokehOcclusion: i('Render - Bokeh Occlusion Type', 3),
       glowQuality: i('Render - Glow Quality', 0),
