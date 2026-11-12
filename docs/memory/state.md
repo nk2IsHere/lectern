@@ -4,7 +4,7 @@ description: Where mcsm is now, on one page — phase, live data, in flight, nex
 type: project
 ---
 
-# State (2026-11-11)
+# State (2026-11-12)
 
 Rewrite this page when a landing changes what is live or in flight; never append to it.
 
@@ -28,11 +28,11 @@ Rewrite this page when a landing changes what is live or in flight; never append
 ## In flight
 
 - Ep201 plays in the player from a new game to the menu reset; the owner's first playtest (2026-11-11, to before the gauntlet: "no game breaking bugs") was fixed overnight: crowd extras' shared skeletons (T-poses), S2's mirrored movers, the pause menu, block placing, Text2 Shrink To Fit, macOS pointer travel across mouse-look warps, culling by the render object's union box, drawing at the window's resolution, the cave reverb, snapshot automation, quad samples, footsteps, RenderDelay-held frames; about fifteen notes proved faithful (quirks). The live ep201 slice is at 743b0de6, its depth reduction and own programs (batched skinning) refreshed from a1e403c4 (no reslice: `s2_effects_refresh --only`).
-- Our own renderer ([design](../superpowers/specs/2026-11-11-own-renderer-design.md)), built by the coordinator: one GPU scene for both seasons, change-driven rows, GPU culling, a cook step over the editable slice; Metal and Vulkan only. In: the cook (pools, arrays, pulled programs, the meshes' shadow batches), sRGB views, skinning in one dispatch, the faster depth reduction, compiled shader shards cached by their sources, a builder that keeps an agent's draws and plans while the keys they read hold (the free walk headless 9.0–9.3 ms a frame, from 11.7–12.3), the cascades' moment blurs in 256-lane rows (2.1 → 1.8 ms), the G-buffer and the unskinned cascade casters as rows culled on the GPU (R0c, R0d; on by default from the slice's cooked cache, pixel-identical on the free walk), and the first graphics option (depth of field, its default following the render size). At the owner's 3600 × 2074 the free walk is held by the GPU: 18.6 ms of passes a frame (shadows 25 %, HBAO 22 %, main 16 %, depth of field 13 %), mostly the exe's algorithms' own work at full size ([perf](../areas/perf.md)).
+- Our own renderer ([design](../superpowers/specs/2026-11-11-own-renderer-design.md)), built by the coordinator: one GPU scene for both seasons, change-driven rows, GPU culling, a cook step over the editable slice; Metal and Vulkan only. S2 is on it (R0–R3: the cook, kept draws and rows, the G-buffer and unskinned cascade casters culled on the GPU from the slice's cooked cache, pixel-identical on the free walk). Now the S1–S2 merge ([design](../superpowers/specs/2026-11-12-renderer-merge-design.md)): S1 onto S2's builder, runner and cook (M0 inventory under way). Graphics options are the game's own prefs (S2's Options menu, the launcher, the F1 panel): HBAO Off to Ultra, depth of field (its default following the render size), bokeh. At the owner's 3600 × 2074 the free walk is 12.1 ms of GPU work a frame on the M2 Pro (8.7 with HBAO off) and 4.9–5.7 ms on the workstation's RTX 4060 Ti ([perf](../areas/perf.md)).
 
 ## Next (in order)
 
-- The S1–S2 renderer merge (one renderer for both seasons, [goals](goals.md)); with it the rest of the quality settings (HBAO's lower presets need the Mesh programs without the HBAO bit and the exe's 1× and 2 × 2 paths; the F1 panel's live choice through the game's prefs), an NVIDIA (Vulkan, Nsight) baseline beside the Mac's, and our own lit-geometry shader (R1).
+- The S1–S2 renderer merge, M0 to M4 ([design](../superpowers/specs/2026-11-12-renderer-merge-design.md)); with it HBAO's lower presets (the exe's 1× and 2 × 2 paths), per-pass GPU timestamps for both backends (engine batch), and our own lit-geometry shader (R1) after M3.
 - Ep201's remaining known differences ([s2](../areas/s2.md) "Open items"), then CaveWonders' drive and the episode's end against the exe; the dump-23 picture stall if it recurs (the run trace now names the stage).
 - The next engine batch gathers in [engine](../areas/engine.md) "Open items" (stencil views, release encoder labels).
 - After S2 plays: all assets editable (Enlighten's data included).

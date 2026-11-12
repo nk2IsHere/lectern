@@ -62,3 +62,40 @@ Each phase lands through the gate. The old S1 path stays the default and selecta
 - **S1's frame on the build isolate.** S1's look runs today on the UI isolate's replica. On the build isolate, its inputs (Lua's light composer results, LightEnv probes, chore texture values) must be in the replica the build isolate keeps. M0 lists them, and anything missing becomes part of the snapshot both replicas apply.
 - **flutter_scene behaviours S1's picture depends on.** These include P1's draw order among equal-depth surfaces, its blend and depth state defaults, and the joint texture's precision. The M2 captures find them per pass, and each is written down where the new path reproduces it.
 - **The GLES-only machines.** They lose S1 at M4, as decided. The player says so at start.
+
+## Plan (M0, M1)
+
+Work in the coordinator's worktree `data/work/src-render` (branch `render`); each step lands through the gate.
+
+1. **M0 inventory.**
+   - Run the draw census (`MCSM_DRAW_CENSUS=<file>,90`) on D1's treehouse capture and Ep101's TownFair.
+   - Read S1's pass order and inputs from `LookBinding`, `TtShadows`, `TtGlow` and the post classes.
+   - Write `research/2026-11-12/merge/s1_frame.md`: per pass its targets, programs, blocks and draw counts; per TtMesh parameter its source in `mcsm_look`.
+   - Map each S1 post shader against S2's effects that do the same arithmetic. S1's GlowPrepare is S2's `post/glow_prepare.glsl` up to the input decode (RGBM against exposure).
+2. **M1a, the S1 effect set's frame.**
+   - `effects/s1/` beside S2's: TtMesh as one GLSL program family (its four blend forms as defines), its 40 parameters as the block `BufferTtMesh`, the lights, fog and SH as the `.fmat` has them.
+   - Outlines, shadow caster, occlusion and filter, particles and text.
+   - S1's post programs reuse S2's effects where M0 finds the same arithmetic, with defines where the inputs differ.
+3. **M1b, the cook on S1 slices.**
+   - `mcsm cook` reads an S1 slice: pools from its float glTF meshes, arrays from its PNGs.
+   - S1 material records from the agents' props (`AgentLook`, `TtMaterial`).
+   - The S1 programs compiled into `cooked/` with the slice's shader index, so `S2ShaderIndex` (to become `ShaderIndex`) finds them.
+   - Checked by `check_cooked.py`'s mesh and layer checks on the treehouse and Ep101.
+4. **M1c, differential checks.**
+   - Each S1 program, drawn by the runner from a hand-made plan of one draw, against the old path's `.fmat` output on the same constants (a capture of one mesh in the treehouse).
+   - Byte-identical where the arithmetic is kept; within tolerance where vertex pulling changes it.
+
+M2 to M4 get their own plan once M1 lands, from what M0 and M1 find.
+
+## M0 findings
+
+- **S1's frames are small.** Census by `research/2026-11-12/merge/census_summary.py` (2026-11-12, in real time on the reference Mac).
+  - D1's treehouse frames hold 145–252 draws. The heaviest has 167 opaque, 34 G-buffer (DepthPrepass), 25 shadow-map, 6 translucent and 13 post draws, over 6 pipelines, 173 materials, 87 textures and 23 agents.
+  - Ep101's route from 900 s (the forest stage, the treehouse, the wilderness) peaks at 1,409 draws, of which 1,119 are per-caster shadow-map draws (1,148 skinned in all), with 190 opaque and 20 translucent, over 9 pipelines and 444 materials.
+  - No draw is instanced (the instanced colour pass is off, as perf.md records).
+  - So S1's cost is its shadow casters, drawn once per light and caster. That is the work S2's rows and GPU culling already take off the CPU for the cascades, and it is M2's first target after the picture holds.
+- **S1's post is S2's old post with another storage.**
+  - S1's GlowPrepare (ps 4054) is S2's `post/glow_prepare.glsl`: threshold and intensity against the glow mask, × 0.5, the peak kept in alpha.
+  - Its GaussianBlur (ps 4061) is `post/gaussian_blur.glsl`'s 1 4 6 4 1.
+  - Its combine (ps 4056) adds the four levels at twice their stored peak as `post/glow.glsl` does.
+  - What differs is S1's RGBM storage of the HDR colour (`tt_glow.glsl`'s encode and decode) and the √ · 0.25 display step where S2 has the exposure scale. M1's post programs are S2's effects with an `S1_RGBM` define for those reads and writes, not a second set.

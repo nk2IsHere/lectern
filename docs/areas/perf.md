@@ -120,6 +120,7 @@ Work now goes only to the heavy scenes (crowds and mesh-heavy shots) and to stru
 - `tools/profiler/bin/heap_report.dart` sums a heap snapshot's classes by retaining path; `sample <pid>` gives native stacks (symbols from the engine's dSYMs or `--split-debug-info`).
 - `MCSM_GPU_PASS_LOG` plus `tools/profiler/gpu_trace.sh` time GPU passes; per-pass times inflate when the GPU has slack.
 - Real-GPU Linux A/B runs on the workstation (headless compositor at 60 Hz, cores pinned for headless benches) compare pairs on that machine only.
+- The NVIDIA baseline (2026-11-12, the workstation's RTX 4060 Ti on Vulkan, mcsm10): the free walk's plan at 425 s and 3600 × 2074 replays at a GPU p50 of 4.9–5.7 ms (the M2 Pro's: 12.1), its back buffer within rounding of the Mac's (0.17 % of pixels more than 8 levels apart). HBAO off saves 0.9 ms there (3.4 on the Mac), Ultra adds 0.7. The replay needs only the plan's textures and meshes, the shaders without the Metal bundles, the manifest, materials, rigs and skeletons (~0.9 GB of the slice). Per-pass times there wait for GPU timestamps ([engine](engine.md) "Open items").
 
 ### Diagnosing a long frame gap
 
