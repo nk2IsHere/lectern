@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
@@ -5,6 +6,7 @@ import 'package:mcsm_math/ucrt.dart' as ucrt;
 import '../camera_buffer.dart';
 import '../matrix_s2.dart';
 import 'frame_builder.dart';
+import 'frame_source.dart';
 import 'mesh_draws.dart';
 
 double _f(double x) => ucrt.r32(x);
@@ -73,6 +75,12 @@ S2ShadowSceneBounds _build(S2Frame f) {
   // newest first, the agents' reverse order. [ORACLE2 ep201 Treasure Room
   // Intro, eids 1624–1650: all fourteen casters in that order]
   final draws = s2MeshDraws(f, shadow: true);
+  // A mesh's batches come together: its reach and group are looked up once
+  // per run of the same agent and mesh.
+  S2SceneAgent? lastAgent;
+  String? lastStem;
+  var lastReach = false;
+  List<S2MeshDraw>? lastGroup;
   for (final i in _newestFirst(f, draws)) {
     final d = draws[i];
     if (!d.castsEnvShadow) continue;
@@ -81,19 +89,23 @@ S2ShadowSceneBounds _build(S2Frame f) {
     if (d.groupMask & keyGroups == 0) continue;
     final box = d.mesh.boundingBox;
     if (box == null) continue;
-    final key = (d.agent.name, d.stem);
-    if (!(reach[key] ??= _overlaps(
-      _worldBox(
-        boxes[d.agent.name] ??= {},
-        d.stem,
-        d.agent.world,
-        box,
-      ).rect(rect.$1),
-      rect.$2,
-    ))) {
-      continue;
+    if (!identical(d.agent, lastAgent) || d.stem != lastStem) {
+      lastAgent = d.agent;
+      lastStem = d.stem;
+      final key = (d.agent.name, d.stem);
+      lastReach = reach[key] ??= _overlaps(
+        _worldBox(
+          boxes[d.agent.name] ??= {},
+          d.stem,
+          d.agent.world,
+          box,
+        ).rect(rect.$1),
+        rect.$2,
+      );
+      lastGroup = lastReach ? groups[key] ??= [] : null;
     }
-    (groups[key] ??= []).add(d);
+    if (!lastReach) continue;
+    lastGroup!.add(d);
   }
   return S2ShadowSceneBounds(lo, hi, [
     for (final g in groups.values) S2ShadowCaster(g),
@@ -105,6 +117,47 @@ S2ShadowSceneBounds _build(S2Frame f) {
 /// runs are taken last first, without a sort over every draw; a list out
 /// of agent order is sorted.
 List<int> _newestFirst(S2Frame f, List<S2MeshDraw> draws) {
+  // Each agent's draws together (s2MeshDraws' order): its runs, last first,
+  // without ranking every draw by name.
+  final starts = <int>[];
+  final seen = HashSet<S2SceneAgent>.identity();
+  S2SceneAgent? last;
+  var runs = true;
+  for (var i = 0; i < draws.length; i++) {
+    final a = draws[i].agent;
+    if (identical(a, last)) continue;
+    if (!seen.add(a)) {
+      runs = false;
+      break;
+    }
+    starts.add(i);
+    last = a;
+  }
+  if (runs && _inAgentOrder(f, draws, starts)) {
+    final out = <int>[];
+    var end = draws.length;
+    for (var r = starts.length - 1; r >= 0; r--) {
+      for (var i = starts[r]; i < end; i++) {
+        out.add(i);
+      }
+      end = starts[r];
+    }
+    return out;
+  }
+  return _newestFirstRanked(f, draws);
+}
+
+/// Whether the runs starting at [starts] come in the frame's agent order.
+bool _inAgentOrder(S2Frame f, List<S2MeshDraw> draws, List<int> starts) {
+  var r = 0;
+  for (final a in f.source.agents) {
+    if (r == starts.length) return true;
+    if (identical(draws[starts[r]].agent, a)) r++;
+  }
+  return r == starts.length;
+}
+
+List<int> _newestFirstRanked(S2Frame f, List<S2MeshDraw> draws) {
   final agentOrder = <String, int>{};
   for (final (i, a) in f.source.agents.indexed) {
     agentOrder[a.name] = i;
