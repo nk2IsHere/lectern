@@ -1,0 +1,239 @@
+import 'dart:io';
+
+import '../slice/shader_bundle.dart';
+import '../slice/shader_bundle_cache.dart';
+
+/// One of S1's programs in the effect form (the renderer merge's design,
+/// M1a): [emitted], the GLSL flutter_scene's build makes from an S1 `.fmat`
+/// (the player's build leaves it in mcsm_look_scene's `build/fmat`), as the
+/// shader index reflects and the runner binds it, its arithmetic unchanged.
+/// Includes are inlined and conditionals resolved but the backend's, so the
+/// index sees exactly what is compiled; a `uniform sampler2D` becomes a
+/// texture and a sampler paired by `#define <texture>_S s<n>`; vertex inputs
+/// take the indexed form, copied into globals of their old names (also
+/// struct fields'); the instance attributes come from the block `S1Object`;
+/// the keep-alive terms (a zero uniform keeping unread inputs bound) are 0.
+String s1Program(String emitted, {required List<String> includeDirs}) {
+  final lines = <String>[];
+  _preprocess(emitted, <String>{}, lines, includeDirs);
+  return _vertexInputs(_keepAlive(_samplers(lines.join('\n'))));
+}
+
+/// The emitted programs of [emittedDir] in the effect form under
+/// `<out>/shaders/programs/S1/` (flat: the bundler shards them, each shard
+/// a folder the shader index reads), compiled with [impellerc] into
+/// `<out>/shaders/bundle/` when given. Returns the programs written and the
+/// compile report.
+Future<(int, ShaderBundleReport?)> cookS1Programs(
+  String emittedDir,
+  String out, {
+  required List<String> includeDirs,
+  String? impellerc,
+}) async {
+  final dst = Directory('$out/shaders/programs/S1');
+  if (dst.existsSync()) dst.deleteSync(recursive: true);
+  dst.createSync(recursive: true);
+  var n = 0;
+  for (final f in Directory(emittedDir).listSync().whereType<File>()) {
+    final name = f.uri.pathSegments.last;
+    if (!name.endsWith('.vert') && !name.endsWith('.frag')) continue;
+    File('${dst.path}/$name').writeAsStringSync(
+      s1Program(f.readAsStringSync(), includeDirs: includeDirs),
+    );
+    n++;
+  }
+  // The shader index reads the slice's buffer declarations beside the tree;
+  // S1's blocks are its programs' own.
+  File('$out/shaders/buffers.glsl')
+    ..createSync(recursive: true)
+    ..writeAsStringSync('');
+  // Every program is written again, so its bundles start afresh.
+  final bundle = Directory('$out/shaders/bundle');
+  if (bundle.existsSync()) bundle.deleteSync(recursive: true);
+  bundle.createSync(recursive: true);
+  final report = impellerc == null
+      ? null
+      : await buildS2ShaderBundle(
+          out,
+          impellerc: impellerc,
+          effects: {'S1'},
+          cacheDir: defaultShaderShardCache(),
+        );
+  return (n, report);
+}
+
+const _attributes = {
+  'position': ('vec3', 'POSITION0'),
+  'normal': ('vec3', 'NORMAL0'),
+  'texture_coords': ('vec2', 'TEXCOORD0'),
+  'texture_coords_1': ('vec2', 'TEXCOORD1'),
+  'color': ('vec4', 'COLOR0'),
+  'tangent': ('vec4', 'TANGENT0'),
+  'joints': ('vec4', 'BLENDINDICES0'),
+  'weights': ('vec4', 'BLENDWEIGHT0'),
+};
+
+const _instance = [
+  'model_transform_0',
+  'model_transform_1',
+  'model_transform_2',
+  'model_transform_3',
+  'instance_color',
+];
+
+String _samplers(String text) {
+  final names = [
+    for (final m in RegExp(
+      r'^uniform sampler2D (\w+);',
+      multiLine: true,
+    ).allMatches(text))
+      m[1]!,
+  ];
+  for (final (i, name) in names.indexed) {
+    text = text
+        .replaceAll(
+          RegExp('^uniform sampler2D $name;', multiLine: true),
+          'uniform texture2D $name;\nuniform sampler s$i;\n'
+          '#define ${name}_S s$i',
+        )
+        .replaceAllMapped(
+          RegExp(
+            r'\b(texture|textureLod|textureGrad)\('
+            '$name,',
+          ),
+          (m) => '${m[1]}(sampler2D($name, ${name}_S),',
+        );
+  }
+  return text;
+}
+
+String _keepAlive(String text) => text
+    .replaceAll(
+      RegExp(r'uniform (Vertex|Fragment)KeepAlive \{[^}]*\}\s*\w+;\n?'),
+      '',
+    )
+    .replaceAll(
+      RegExp(r'\b(vertex|fragment)_keep_alive\.keep_alive\.x\b'),
+      '0.0',
+    );
+
+String _vertexInputs(String text) {
+  var loc = 0;
+  final copies = <String>[];
+  for (final MapEntry(key: name, value: (ty, sem)) in _attributes.entries) {
+    final decl = RegExp('^in $ty $name;', multiLine: true);
+    if (!decl.hasMatch(text)) continue;
+    text = text.replaceAll(
+      decl,
+      'layout(location = $loc) in $ty vsi${loc}_$sem;\n$ty $name;',
+    );
+    copies.add('  $name = vsi${loc}_$sem;');
+    loc++;
+  }
+  if (copies.isNotEmpty) {
+    text = text.replaceFirst(
+      RegExp(r'^void main\(\) \{', multiLine: true),
+      'void main() {\n${copies.join('\n')}',
+    );
+  }
+  if (RegExp(r'^in vec4 model_transform_0;', multiLine: true).hasMatch(text)) {
+    for (final n in _instance) {
+      text = text.replaceAll(RegExp('^in vec4 $n;\n', multiLine: true), '');
+    }
+    text =
+        'uniform S1Object {\n'
+        '${_instance.map((n) => '  vec4 $n;\n').join()}'
+        '}\ns1_object;\n'
+        '${_instance.map((n) => '#define $n s1_object.$n\n').join()}'
+        '$text';
+  }
+  return text;
+}
+
+/// A conditional's value, or null when it names the backend (kept as is).
+bool? _evaluate(String expr, Set<String> defined) {
+  if (expr.contains('IMPELLER_')) return null;
+  // `defined(X)`, `!`, `&&` and `||`: all flutter_scene's conditionals use.
+  bool term(String t) {
+    t = t.trim();
+    if (t.startsWith('!')) return !term(t.substring(1));
+    final m = RegExp(r'^defined\s*\(\s*(\w+)\s*\)$').firstMatch(t);
+    if (m != null) return defined.contains(m[1]);
+    throw FormatException('conditional not understood: $expr');
+  }
+
+  return expr.split('||').any((a) => a.split('&&').every(term));
+}
+
+void _preprocess(
+  String text,
+  Set<String> defined,
+  List<String> out,
+  List<String> includeDirs,
+) {
+  // (active, an earlier branch taken, kept for the backend)
+  final stack = <(bool, bool, bool)>[];
+  bool activeIn(Iterable<(bool, bool, bool)> s) => s.every((e) => e.$1);
+  for (final line in text.replaceAll('\\\n', ' ').split('\n')) {
+    final d = line.trim();
+    final active = activeIn(stack);
+    final m = RegExp(
+      r'^#\s*(ifdef|ifndef|if|elif|else|endif)\b\s*(.*)$',
+    ).firstMatch(d);
+    if (m != null) {
+      final expr = m[2]!.split('//').first.trim();
+      switch (m[1]) {
+        case 'ifdef' || 'ifndef' || 'if':
+          final v = switch (m[1]) {
+            'ifdef' => _evaluate('defined($expr)', defined),
+            'ifndef' => _evaluate('!defined($expr)', defined),
+            _ => _evaluate(expr, defined),
+          };
+          stack.add((v ?? true, v ?? false, v == null));
+          if (v == null && active) out.add(line);
+        case 'elif':
+          final (_, taken, kept) = stack.removeLast();
+          if (kept) {
+            stack.add((true, true, true));
+            if (activeIn(stack)) out.add(line);
+          } else {
+            final v = !taken && (_evaluate(expr, defined) ?? false);
+            stack.add((v, taken || v, false));
+          }
+        case 'else':
+          final (_, taken, kept) = stack.removeLast();
+          stack.add((kept || !taken, true, kept));
+          if (kept && activeIn(stack.take(stack.length - 1))) out.add(line);
+        default:
+          final (_, _, kept) = stack.removeLast();
+          if (kept && activeIn(stack)) out.add(line);
+      }
+      continue;
+    }
+    if (!active) continue;
+    final inc = RegExp(r'^#\s*include\s*[<"]([\w./]+)[>"]').firstMatch(d);
+    if (inc != null) {
+      final name = inc[1]!;
+      // Each include once (all of flutter_scene's are guarded).
+      if (defined.add('include:$name')) {
+        final file = includeDirs
+            .map((dir) => File('$dir/$name'))
+            .firstWhere(
+              (f) => f.existsSync(),
+              orElse: () => throw StateError('no include $name'),
+            );
+        out.add('// ---- $name ----');
+        _preprocess(file.readAsStringSync(), defined, out, includeDirs);
+        out.add('// ---- end $name ----');
+      }
+      continue;
+    }
+    if (RegExp(r'^#\s*define\s+(\w+)').firstMatch(d) case final dm?) {
+      defined.add(dm[1]!);
+    }
+    if (RegExp(r'^#\s*undef\s+(\w+)').firstMatch(d) case final um?) {
+      defined.remove(um[1]!);
+    }
+    out.add(line);
+  }
+}

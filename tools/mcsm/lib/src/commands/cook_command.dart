@@ -4,6 +4,7 @@ import 'package:args/command_runner.dart';
 
 import '../cook/cook_programs.dart';
 import '../cook/cook_scene.dart';
+import '../cook/s1_programs.dart';
 import '../slice/shader_bundle.dart';
 
 /// `mcsm cook <slice> [--scene=<name>] [--out=<dir>] [--force]`: derives
@@ -22,6 +23,12 @@ class CookCommand extends Command<int> {
       ..addFlag(
         'programs',
         help: "Also generate and compile the slice's programs in pulled form.",
+      )
+      ..addOption(
+        's1-emitted',
+        help:
+            "An S1 slice's programs: the GLSL flutter_scene's build emits "
+            "from S1's .fmat materials (default: mcsm_look_scene's build).",
       );
   }
   final StringSink out;
@@ -43,7 +50,31 @@ class CookCommand extends Command<int> {
       for (final f in Directory('$slice/scenes').listSync())
         if (f.path.endsWith('.fscene')) f.uri.pathSegments.last,
     ]..sort();
-    if (argResults!['programs'] == true) {
+    if (argResults!['programs'] == true && _season(slice) == 's1') {
+      final t = Stopwatch()..start();
+      final impellerc = findS2Impellerc();
+      final repo = _repo();
+      final emitted =
+          (argResults!['s1-emitted'] as String?) ??
+          '$repo/packages/mcsm_look_scene/build/fmat/materials';
+      final (n, r) = await cookS1Programs(
+        emitted,
+        dest,
+        includeDirs: [
+          '$repo/third_party/flutter_scene/shaders',
+          if (impellerc != null) '${File(impellerc).parent.path}/shader_lib',
+        ],
+        impellerc: impellerc,
+      );
+      out.writeln(
+        'S1 programs: $n'
+        '${r == null ? ' (no impellerc: not compiled)' : ', ${r.bundled} bundled, ${r.failed.length} failed'}'
+        ', ${t.elapsedMilliseconds} ms',
+      );
+      for (final f in r?.failed.keys.take(5) ?? const <String>[]) {
+        out.writeln('  failed: $f: ${r!.failed[f]}');
+      }
+    } else if (argResults!['programs'] == true) {
       final t = Stopwatch()..start();
       final impellerc = findS2Impellerc();
       final p = await cookPrograms(slice, dest, impellerc: impellerc);
@@ -77,4 +108,25 @@ class CookCommand extends Command<int> {
     }
     return 0;
   }
+}
+
+/// The slice's season (`s1`, `s2`) from its manifest.
+String? _season(String slice) {
+  final m = RegExp(
+    r'"season"\s*:\s*"(\w+)"',
+  ).firstMatch(File('$slice/manifest.json').readAsStringSync());
+  return m?[1];
+}
+
+/// The repository this tool runs from: the nearest directory up from here
+/// holding `third_party/flutter_scene`.
+String _repo() {
+  var d = Directory.current.absolute;
+  while (!Directory('${d.path}/third_party/flutter_scene').existsSync()) {
+    if (d.parent.path == d.path) {
+      throw StateError('not inside the mcsm repository');
+    }
+    d = d.parent;
+  }
+  return d.path;
 }
