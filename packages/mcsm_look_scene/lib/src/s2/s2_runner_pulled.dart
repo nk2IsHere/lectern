@@ -38,12 +38,19 @@ class S2Pulled {
 
   /// The batch of mesh [stem] that starts at shipped index [start] with
   /// [count] indices, in its cooked scene, or null when not cooked.
-  (_CookedSceneGpu, CookedBatch)? batch(String stem, int start, int count) {
+  (_CookedSceneGpu, CookedBatch)? batch(
+    String stem,
+    int start,
+    int count, {
+    bool shadow = false,
+  }) {
     final name = _sceneOf[stem];
     if (name == null) return null;
     final s = _scenes[name] ??= _CookedSceneGpu('$root/$name', shaders.index);
     final list = s.scene.meshes[stem];
-    final b = list == null ? null : CookedBatch.at(list, start, count);
+    final b = list == null
+        ? null
+        : CookedBatch.at(list, start, count, shadow: shadow);
     return b == null ? null : (s, b);
   }
 }
@@ -384,7 +391,13 @@ extension _RunnerPulled on S2FrameRunner {
     };
     if (reason != null) return _PulledDraw.refused(reason);
     g as S2MeshGeometry;
-    final found = p.batch(g.mesh, g.firstIndex, g.indexCount);
+    // A shadow batch's indices are the mesh's shadow index buffer's.
+    final found = p.batch(
+      g.mesh,
+      g.firstIndex,
+      g.indexCount,
+      shadow: g.ibuffer == 1,
+    );
     if (found == null) return _PulledDraw.refused('not cooked');
     final (scene, batch) = found;
     // The material inputs' arrays, and each texture's layer.

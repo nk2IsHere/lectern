@@ -6,7 +6,7 @@ library;
 
 /// Bumped when the cooked files' meaning changes; a cache of another
 /// version is cooked again.
-const cookVersion = 4;
+const cookVersion = 5;
 
 /// Material textures of one (width, height, format, levels) group, as one
 /// KTX2 2D array: layer i is [layers][i]'s image, bytes as the slice has
@@ -90,6 +90,7 @@ class CookedBatch {
     required this.material,
     this.startIndex = -1,
     this.sphere = const [0, 0, 0, -1],
+    this.shadow = false,
   });
 
   factory CookedBatch.fromJson(List<Object?> j) => CookedBatch(
@@ -102,6 +103,7 @@ class CookedBatch {
     sphere: j.length > 6
         ? [for (final v in j[6]! as List) (v as num).toDouble()]
         : const [0, 0, 0, -1],
+    shadow: j.length > 7 && j[7] == true,
   );
 
   /// Index into [CookedScene.pools].
@@ -129,13 +131,28 @@ class CookedBatch {
     material,
     startIndex,
     sphere,
+    shadow,
   ];
 
+  /// A shadow batch: its indices are the mesh's shadow index buffer's
+  /// (index buffer 1; the editable mesh's `shadowBatches`).
+  final bool shadow;
+
   /// The batch of [batches] that starts at shipped index [start] with
-  /// [count] indices, or null.
-  static CookedBatch? at(List<CookedBatch> batches, int start, int count) {
+  /// [count] indices of the default batches' index buffer, or of the shadow
+  /// batches' with [shadow], or null.
+  static CookedBatch? at(
+    List<CookedBatch> batches,
+    int start,
+    int count, {
+    bool shadow = false,
+  }) {
     for (final b in batches) {
-      if (b.startIndex == start && b.indexCount == count) return b;
+      if (b.startIndex == start &&
+          b.indexCount == count &&
+          b.shadow == shadow) {
+        return b;
+      }
     }
     return null;
   }

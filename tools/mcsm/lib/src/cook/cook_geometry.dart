@@ -136,6 +136,30 @@ typedef MeshSource = ({String path, String? mesh});
       pool.indices.add(idx.buffer.asUint8List());
       pool.indexCount += idx.length;
     }
+    // The shadow batches (the shadow maps' own index buffer): the mesh's
+    // extras name each one's indices and batch record.
+    for (final s
+        in ((mesh['extras'] as Map?)?['shadowBatches'] as List?) ?? const []) {
+      final b = s as Map;
+      final idx = _indices(glb.bin, acc[b['indices']! as int], views);
+      final t = b['telltale'] as Map?;
+      out.add(
+        CookedBatch(
+          pool: order.indexOf(layout),
+          firstIndex: pool.indexCount,
+          indexCount: idx.length,
+          baseVertex: baseVertex,
+          material: (b['material'] as int?) ?? -1,
+          startIndex: t?['mStartIndex'] as int? ?? -1,
+          sphere: _sphereOf({
+            'extras': {'telltale': t},
+          }),
+          shadow: true,
+        ),
+      );
+      pool.indices.add(idx.buffer.asUint8List());
+      pool.indexCount += idx.length;
+    }
     batches[stem] = out;
   }
   final cooked = <CookedPool>[];
