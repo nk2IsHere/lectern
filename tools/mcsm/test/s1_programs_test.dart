@@ -35,6 +35,7 @@ void main() {
 #endif
 ''');
     final out = s1Program(
+      vertex: true,
       '''
 uniform sampler2D diffuse_map;
 #include <body.glsl>

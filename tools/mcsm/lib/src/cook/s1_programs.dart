@@ -13,13 +13,20 @@ import '../slice/shader_bundle_cache.dart';
 /// take the indexed form, copied into globals of their old names (also
 /// struct fields'); the instance attributes come from the block `S1Object`;
 /// the keep-alive terms (a zero uniform keeping unread inputs bound) are 0.
-String s1Program(String emitted, {required List<String> includeDirs}) {
+String s1Program(
+  String emitted, {
+  required List<String> includeDirs,
+  bool vertex = false,
+}) {
   final lines = <String>[];
   _preprocess(emitted, <String>{}, lines, includeDirs);
-  return _vertexInputs(_keepAlive(_samplers(lines.join('\n'))));
+  final text = _keepAlive(_samplers(lines.join('\n')));
+  return vertex ? _vertexInputs(text) : text;
 }
 
-/// The emitted programs of [emittedDir] in the effect form under
+/// The emitted programs of [emittedDir] and S1's own shaders ([sources]:
+/// a program's name to its GLSL file, `.vert` or `.frag` by [stages]) in
+/// the effect form under
 /// `<out>/shaders/programs/S1/` (flat: the bundler shards them, each shard
 /// a folder the shader index reads), compiled with [impellerc] into
 /// `<out>/shaders/bundle/` when given. Returns the programs written and the
@@ -28,6 +35,8 @@ Future<(int, ShaderBundleReport?)> cookS1Programs(
   String emittedDir,
   String out, {
   required List<String> includeDirs,
+  Map<String, String> sources = const {},
+  Map<String, String> stages = const {},
   String? impellerc,
 }) async {
   final dst = Directory('$out/shaders/programs/S1');
@@ -38,7 +47,21 @@ Future<(int, ShaderBundleReport?)> cookS1Programs(
     final name = f.uri.pathSegments.last;
     if (!name.endsWith('.vert') && !name.endsWith('.frag')) continue;
     File('${dst.path}/$name').writeAsStringSync(
-      s1Program(f.readAsStringSync(), includeDirs: includeDirs),
+      s1Program(
+        f.readAsStringSync(),
+        includeDirs: includeDirs,
+        vertex: name.endsWith('.vert'),
+      ),
+    );
+    n++;
+  }
+  for (final MapEntry(key: name, value: file) in sources.entries) {
+    File('${dst.path}/$name.${stages[name] ?? 'frag'}').writeAsStringSync(
+      s1Program(
+        File(file).readAsStringSync(),
+        includeDirs: includeDirs,
+        vertex: stages[name] == 'vert',
+      ),
     );
     n++;
   }
@@ -62,15 +85,17 @@ Future<(int, ShaderBundleReport?)> cookS1Programs(
   return (n, report);
 }
 
+/// The vertex inputs by name and their semantics (the type is the
+/// declaration's: the fullscreen stage's position is a vec2).
 const _attributes = {
-  'position': ('vec3', 'POSITION0'),
-  'normal': ('vec3', 'NORMAL0'),
-  'texture_coords': ('vec2', 'TEXCOORD0'),
-  'texture_coords_1': ('vec2', 'TEXCOORD1'),
-  'color': ('vec4', 'COLOR0'),
-  'tangent': ('vec4', 'TANGENT0'),
-  'joints': ('vec4', 'BLENDINDICES0'),
-  'weights': ('vec4', 'BLENDWEIGHT0'),
+  'position': 'POSITION0',
+  'normal': 'NORMAL0',
+  'texture_coords': 'TEXCOORD0',
+  'texture_coords_1': 'TEXCOORD1',
+  'color': 'COLOR0',
+  'tangent': 'TANGENT0',
+  'joints': 'BLENDINDICES0',
+  'weights': 'BLENDWEIGHT0',
 };
 
 const _instance = [
@@ -120,22 +145,19 @@ String _keepAlive(String text) => text
 String _vertexInputs(String text) {
   var loc = 0;
   final copies = <String>[];
-  for (final MapEntry(key: name, value: (ty, sem)) in _attributes.entries) {
-    final decl = RegExp('^in $ty $name;', multiLine: true);
-    if (!decl.hasMatch(text)) continue;
-    text = text.replaceAll(
-      decl,
-      'layout(location = $loc) in $ty vsi${loc}_$sem;\n$ty $name;',
-    );
-    copies.add('  $name = vsi${loc}_$sem;');
-    loc++;
+  String indexed(String ty, String name, String semantic) {
+    final at = loc++;
+    copies.add('  $name = vsi${at}_$semantic;');
+    return 'layout(location = $at) in $ty vsi${at}_$semantic;\n$ty $name;';
   }
-  if (copies.isNotEmpty) {
-    text = text.replaceFirst(
-      RegExp(r'^void main\(\) \{', multiLine: true),
-      'void main() {\n${copies.join('\n')}',
+
+  for (final MapEntry(key: name, value: sem) in _attributes.entries) {
+    text = text.replaceAllMapped(
+      RegExp('^in (\\w+) $name;', multiLine: true),
+      (m) => indexed(m[1]!, name, sem),
     );
   }
+  // flutter_scene's instance attributes come from a block of S1's own.
   if (RegExp(r'^in vec4 model_transform_0;', multiLine: true).hasMatch(text)) {
     for (final n in _instance) {
       text = text.replaceAll(RegExp('^in vec4 $n;\n', multiLine: true), '');
@@ -146,6 +168,19 @@ String _vertexInputs(String text) {
         '}\ns1_object;\n'
         '${_instance.map((n) => '#define $n s1_object.$n\n').join()}'
         '$text';
+  }
+  // Any other input (the instanced stages' own per-instance attributes):
+  // the indexed form too, so no location is left to the compiler to clash.
+  var k = 0;
+  text = text.replaceAllMapped(
+    RegExp(r'^in (\w+) ((?!vsi\d)\w+);', multiLine: true),
+    (m) => indexed(m[1]!, m[2]!, 'INSTANCE${k++}'),
+  );
+  if (copies.isNotEmpty) {
+    text = text.replaceFirst(
+      RegExp(r'^void main\(\) \{', multiLine: true),
+      'void main() {\n${copies.join('\n')}',
+    );
   }
   return text;
 }

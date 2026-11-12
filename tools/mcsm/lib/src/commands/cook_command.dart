@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
@@ -57,13 +58,35 @@ class CookCommand extends Command<int> {
       final emitted =
           (argResults!['s1-emitted'] as String?) ??
           '$repo/packages/mcsm_look_scene/build/fmat/materials';
+      // S1's own shaders (the look's post, shadows and instancing), by
+      // their bundles' manifests, and flutter_scene's full-screen stage
+      // its post passes draw with.
+      final look = '$repo/packages/mcsm_look_scene';
+      final sources = <String, String>{
+        'FullscreenVertex':
+            '$repo/third_party/flutter_scene/shaders/flutter_scene_fullscreen.vert',
+      };
+      final stages = <String, String>{'FullscreenVertex': 'vert'};
+      for (final f in Directory(look).listSync().whereType<File>()) {
+        if (!f.path.endsWith('.shaderbundle.json')) continue;
+        final m = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
+        for (final MapEntry(:key, :value) in m.entries) {
+          final e = value! as Map<String, Object?>;
+          sources[key] = '$look/${e['file']}';
+          stages[key] = e['type'] == 'vertex' ? 'vert' : 'frag';
+        }
+      }
       final (n, r) = await cookS1Programs(
         emitted,
         dest,
         includeDirs: [
+          '$look/shaders',
+          look,
           '$repo/third_party/flutter_scene/shaders',
           if (impellerc != null) '${File(impellerc).parent.path}/shader_lib',
         ],
+        sources: sources,
+        stages: stages,
         impellerc: impellerc,
       );
       out.writeln(
