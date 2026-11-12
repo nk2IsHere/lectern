@@ -23,7 +23,14 @@ class Launcher extends StatelessWidget {
     this.inputDevice = InputDevice.auto,
     this.pads = const [],
     this.onInputDevice,
+    this.renderPrefs = const {},
+    this.onRenderPref,
   });
+
+  /// The graphics options (S2's render settings by pref name; kept across
+  /// launches), and the choice of one ([value] null: the size's default).
+  final Map<String, String> renderPrefs;
+  final void Function(String key, String? value)? onRenderPref;
 
   /// The Input choice: the device the game is played with (kept across
   /// launches).
@@ -163,6 +170,33 @@ class Launcher extends StatelessWidget {
                         'are ignored.',
                 }, style: small),
               ),
+              Row(
+                children: [
+                  Text('Depth of field', style: text.labelLarge),
+                  const SizedBox(width: 12),
+                  DropdownButton<String?>(
+                    value: renderPrefs[_dofKey],
+                    onChanged: onRenderPref == null
+                        ? null
+                        : (v) => onRenderPref!(_dofKey, v),
+                    items: const [
+                      DropdownMenuItem(value: null, child: Text('Auto')),
+                      DropdownMenuItem(value: '0', child: Text('Off')),
+                      DropdownMenuItem(value: '1', child: Text('Low')),
+                      DropdownMenuItem(value: '2', child: Text('Medium')),
+                      DropdownMenuItem(value: '3', child: Text('High')),
+                    ],
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 4),
+                child: Text(
+                  'S2. Auto: the original game\'s Medium, Low from a render '
+                  'height of 1440 (as wide a blur in pixels, less GPU work).',
+                  style: small,
+                ),
+              ),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -239,3 +273,6 @@ class Launcher extends StatelessWidget {
     );
   }
 }
+
+/// The depth of field's quality pref (S2RenderPrefs.fromPrefs).
+const _dofKey = 'Render - DOF Quality';

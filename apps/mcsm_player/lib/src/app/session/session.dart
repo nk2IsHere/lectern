@@ -10,7 +10,8 @@ import 'package:flutter_scene/scene.dart';
 import 'package:flutter_scene/src/gpu/gpu.dart' as fsgpu;
 import 'package:mcsm_audio_out/mcsm_audio_out.dart';
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_look/mcsm_look.dart' show FinalAntiAliasing, S2ShaderIndex;
+import 'package:mcsm_look/mcsm_look.dart'
+    show FinalAntiAliasing, S2ShaderIndex, S2RenderPrefs;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
@@ -453,6 +454,7 @@ class Session {
         a.slice,
         log: log,
         post: sim.post,
+        prefs: S2RenderPrefs.fromPrefs(a.renderPrefs),
       );
       view
         ..onApply = b.forward
@@ -466,9 +468,17 @@ class Session {
     // S2's slices draw with S2's own renderer (the exe's passes); before
     // any host loads, as its hosts draw nothing.
     if (s2Index != null) {
-      s.s2 = S2LookHost.open(view, a.slice, s2Index, log: log, remote: s2Build)
-        ..renderScale = a.renderScale
-        ..onTiming = (k, ms) => s.onTiming?.call(k, ms);
+      s.s2 =
+          S2LookHost.open(
+              view,
+              a.slice,
+              s2Index,
+              log: log,
+              remote: s2Build,
+              prefs: S2RenderPrefs.fromPrefs(a.renderPrefs),
+            )
+            ..renderScale = a.renderScale
+            ..onTiming = (k, ms) => s.onTiming?.call(k, ms);
     }
     // A single-scene slice's host is built now, before the first tick, as
     // the scene always was; an episode's hosts follow the game's scenes.

@@ -63,12 +63,14 @@ class PlayerArgs {
     this.audioMuted = false,
     this.mixer = 'native',
     this.renderQuality,
+    Map<String, String>? renderPrefs,
+    this.renderPrefsGiven = false,
     this.aa,
     this.pad = true,
     this.autopilotPad = false,
     this.inputDeviceGiven = false,
     this.inputDevice = InputDevice.auto,
-  });
+  }) : renderPrefs = renderPrefs ?? {};
 
   /// `--input-device=auto|kbm|pad[:<name or number>]` (the launcher's Input
   /// choice; its saved choice when not given): `auto` as the exe (any
@@ -103,6 +105,15 @@ class PlayerArgs {
   /// formats/telltale/visual/post.md, "Render Quality"), without touching the prefs. Null: the prefs decide (the
   /// store's value, else 7), so captures without a store draw the top level.
   final int? renderQuality;
+
+  /// `--render-pref=<key>=<value>` (repeatable): S2's render settings as the
+  /// game's prefs name them ("Render - DOF Quality" …; S2RenderPrefs
+  /// .fromPrefs), the launcher's graphics options when not given; a setting
+  /// left out follows the render size.
+  Map<String, String> renderPrefs;
+
+  /// `--render-pref` was on the command line (it beats the launcher's).
+  final bool renderPrefsGiven;
 
   /// `--aa=game|smaa|fxaa|off`: the frame's final anti-aliasing in place of
   /// the game's choice (the prefs' "FX anti-aliasing" and the render quality
@@ -348,9 +359,17 @@ class PlayerArgs {
     Map<String, String> env = const {},
   }) {
     final opts = <String, String>{};
+    final renderPrefs = <String, String>{};
     for (final a in argv) {
       final m = RegExp(r'^--([a-z-]+)=(.*)$').firstMatch(a);
       if (m == null) throw UsageError('bad argument "$a"');
+      // Repeatable: one S2 render setting each.
+      if (m[1] == 'render-pref') {
+        final kv = m[2]!, eq = kv.indexOf('=');
+        if (eq < 1) throw UsageError('--render-pref wants <key>=<value>');
+        renderPrefs[kv.substring(0, eq)] = kv.substring(eq + 1);
+        continue;
+      }
       if (!const {
         'slice',
         'scene',
@@ -633,6 +652,8 @@ class PlayerArgs {
         'off' => false,
         final v => throw UsageError('--prewarm wants on or off, got "$v"'),
       },
+      renderPrefs: renderPrefs,
+      renderPrefsGiven: renderPrefs.isNotEmpty,
       renderQuality: switch (opts['render-quality']) {
         null => null,
         final v => switch (int.tryParse(v)) {

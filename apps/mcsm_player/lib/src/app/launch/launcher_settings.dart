@@ -32,4 +32,13 @@ class LauncherSettings {
   /// The Input device (Auto when never chosen).
   InputDevice get inputDevice => InputDevice.fromJson(_read()['input']);
   set inputDevice(InputDevice d) => _write('input', d.toJson());
+
+  /// The graphics options: S2's render settings by the game's pref names
+  /// (none chosen: each follows the render size).
+  Map<String, String> get renderPrefs => {
+    for (final MapEntry(:key, :value)
+        in ((_read()['renderPrefs'] as Map?) ?? const {}).entries)
+      '$key': '$value',
+  };
+  set renderPrefs(Map<String, String> p) => _write('renderPrefs', p);
 }

@@ -133,6 +133,10 @@ class _PlayerHostState extends State<PlayerHost> {
     if (!a.inputDeviceGiven && a.launcher) {
       a.inputDevice = _settings.inputDevice;
     }
+    // Its graphics options likewise.
+    if (!a.renderPrefsGiven && a.launcher) {
+      a.renderPrefs = _settings.renderPrefs;
+    }
     if (a.profile case final dir?) debug.profiler = FrameProfiler(dir);
     _devicesTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && _launcher) setState(() {});
@@ -252,6 +256,17 @@ class _PlayerHostState extends State<PlayerHost> {
               onInputDevice: (d) => setState(() {
                 widget.args.inputDevice = d;
                 _settings.inputDevice = d;
+              }),
+              renderPrefs: widget.args.renderPrefs,
+              onRenderPref: (key, value) => setState(() {
+                final p = {...widget.args.renderPrefs};
+                if (value == null) {
+                  p.remove(key);
+                } else {
+                  p[key] = value;
+                }
+                widget.args.renderPrefs = p;
+                _settings.renderPrefs = p;
               }),
               onNewGame: (choices) => _launch(
                 null,
