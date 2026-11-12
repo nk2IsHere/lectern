@@ -28,7 +28,6 @@ S2DrawPlan? s2MeshDrawPlan(
   String? keep,
   bool needs = false,
 }) {
-  final (staticRequest, dynamicRequest, blendMode) = _requests(f, d, passBits);
   final kept = keep == null
       ? null
       : d._batches.kept[keep] ??= List.filled(d.mesh.batches.length, null);
@@ -55,6 +54,7 @@ S2DrawPlan? s2MeshDrawPlan(
       )) {
     return had.again(f, d);
   }
+  final (staticRequest, dynamicRequest, blendMode) = _requests(f, d, passBits);
   // A kept draw's program again without its lookups: the same requests
   // of the same batch under the same keys.
   final choice =

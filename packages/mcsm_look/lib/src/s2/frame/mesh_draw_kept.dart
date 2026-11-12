@@ -257,7 +257,9 @@ final class _DrawInputs {
 
 /// What a frame gives an agent's draws besides its keys: its world and
 /// last world (which, with its keys, make its BufferObject), its light
-/// group's bits under its rig, its rig, its cinematic shadow,
+/// group's bits under its rig, whether it has a rig (the rig's lighting is
+/// in the bits and its block bound by role; the frame makes its rig objects
+/// anew), its cinematic shadow,
 /// the engine textures, HBAO and the view's size. The same object from
 /// frame to frame while all of them hold (_agentFrame), so a kept draw
 /// whose agent's frame is the same object needs none of its inputs read
@@ -277,7 +279,7 @@ final class _AgentFrame {
   final Float32List world;
   final Float32List? lastWorld;
   final int lightBits;
-  final S2CinRig? rig;
+  final bool rig;
   final S2TextureRef? cin;
   final Map<String, (S2TextureRef, S2SamplerState?)> engine;
   final bool hbao;
@@ -304,7 +306,7 @@ _AgentFrame _agentFrame(S2Frame f, S2MeshDraw d) {
               ? prev.lastWorld == null
               : _sameBits(prev.lastWorld, last)) &&
           prev.lightBits == bits &&
-          identical(prev.rig, d.cinRig) &&
+          prev.rig == (d.cinRig != null) &&
           identical(prev.cin, cin) &&
           identical(prev.engine, engine) &&
           prev.hbao == hbao &&
@@ -315,7 +317,7 @@ _AgentFrame _agentFrame(S2Frame f, S2MeshDraw d) {
           Float32List.fromList(world),
           last == null ? null : Float32List.fromList(last),
           bits,
-          d.cinRig,
+          d.cinRig != null,
           cin,
           engine,
           hbao,

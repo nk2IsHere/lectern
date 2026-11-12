@@ -108,8 +108,9 @@ class S2MeshDraw {
   /// meshes' boxes (S2SliceAssets.unionBox), else [meshBox].
   late List<double> viewBox;
 
-  /// The world and view matrices [sphere] and [viewSphere] were placed by.
-  Float32List? _placedWorld, _placedView;
+  /// The agent's placement ([_AgentKeys._placed]) [sphere] and
+  /// [viewSphere] were placed at.
+  int _placedAt = -1;
 
   S2MeshBatch get batch => mesh.batches[batchIndex];
   S2MaterialSlot get slot => material.slots[0]!;
@@ -195,6 +196,12 @@ class _AgentKeys {
   /// The frame [_frameState] was read in (mesh_draw_kept.dart _agentFrame).
   Object? _frameOf;
   _AgentFrame? _frameState;
+
+  /// The world and view matrices the agent's draws were last placed by,
+  /// and a count of its moves: a kept draw places its spheres again only
+  /// when its count is behind (s2MeshDrawsOf).
+  Float32List? _placedWorld, _placedView;
+  int _placed = 0;
 
   _AgentKeys(this._a)
     : rig = _a.keys('Render CinLight Rig'),
@@ -398,6 +405,15 @@ List<S2MeshDraw> s2MeshDrawsOf(
     final byStem = keys._batches[shadow ? 1 : 0];
     final viewWorld = s2ViewWorld(a);
     final union = assets.unionBox(a.meshes);
+    // Whether the agent moved (its world or view matrix, bit for bit) since
+    // its draws were placed: checked once per agent, not per draw.
+    if (!_sameBits(keys._placedWorld, a.world) ||
+        !_sameBits(keys._placedView, viewWorld)) {
+      keys
+        .._placedWorld = _copyOf(keys._placedWorld, a.world)
+        .._placedView = _copyOf(keys._placedView, viewWorld)
+        .._placed += 1;
+    }
     for (final stem in a.meshes) {
       if (keys.hidden(stem) && !every) continue;
       final mb = byStem.containsKey(stem)
@@ -436,24 +452,19 @@ List<S2MeshDraw> s2MeshDrawsOf(
           ..agent = a
           ..cinRig = rig
           ..viewBox = union ?? mb.box;
-        // The spheres again only when the agent's world or view matrix
-        // moved (bit for bit): most agents stand still.
-        final worldSame = _sameBits(d._placedWorld, a.world);
-        if (had != null && !worldSame) {
-          d.sphere = s2WorldSphere(mb.spheres[b.index], a.world);
-        }
-        if (!worldSame || !_sameBits(d._placedView, viewWorld)) {
+        // The spheres again only when the agent moved since the draw was
+        // last placed: most agents stand still.
+        if (d._placedAt != keys._placed) {
+          if (had != null) {
+            d.sphere = s2WorldSphere(mb.spheres[b.index], a.world);
+          }
           d
-            ..viewWorld = viewWorld
             ..viewSphere = identical(viewWorld, a.world)
                 ? d.sphere
-                : s2WorldSphere(mb.spheres[b.index], viewWorld);
-        } else {
-          d.viewWorld = viewWorld;
+                : s2WorldSphere(mb.spheres[b.index], viewWorld)
+            .._placedAt = keys._placed;
         }
-        d
-          .._placedWorld = _copyOf(d._placedWorld, a.world)
-          .._placedView = _copyOf(d._placedView, viewWorld);
+        d.viewWorld = viewWorld;
         out.add(d);
       }
     }
@@ -601,9 +612,19 @@ S2ProgramChoice? s2DrawProgram(
   String? keep,
   bool needs = false,
 }) {
+  final had = keep == null ? null : d._batches.kept[keep]?[d.batchIndex];
+  // A kept draw whose agent's frame is last frame's asks as it did
+  // (s2MeshDrawPlan's shortcut): its requests are not read again.
+  if (had != null &&
+      d.agent.textures == null &&
+      had.passBits == passBits &&
+      had.inputs.passType == passType &&
+      had.agentFrame != null &&
+      identical(had.agentFrame, _agentFrame(f, d))) {
+    return had.inputs.choice;
+  }
   final (staticRequest, dynamicRequest, blendMode) = _requests(f, d, passBits);
   if (keep != null) {
-    final had = d._batches.kept[keep]?[d.batchIndex];
     if (had != null &&
         had.inputs.asks(
           d,
