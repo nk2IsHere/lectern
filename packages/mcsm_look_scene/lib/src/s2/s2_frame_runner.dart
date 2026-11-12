@@ -305,6 +305,14 @@ class S2FrameRunner {
   static final _passLogPath = Platform.environment['MCSM_S2_PASS_LOG'];
   List<String>? _passLog;
 
+  /// MCSM_S2_SPLIT_PASSES=1 (a profiling aid): each pass of the plan in a
+  /// command buffer of its own, submitted in order, so a GPU trace that
+  /// times submissions (Nsight Systems' Vulkan workload trace, where a
+  /// release engine labels no pass) times each pass; the pass log names
+  /// them in the same order.
+  static final _splitPasses =
+      Platform.environment['MCSM_S2_SPLIT_PASSES'] == '1';
+
   /// Records [plan] and submits it; completes when the GPU is done. With
   /// [present], the frame ends by copying that target into the next of
   /// three presentation textures, [presented] once the GPU is done.
@@ -337,7 +345,8 @@ class S2FrameRunner {
     }
     _frameBlocks = plan.frameBlocks;
     _runs++;
-    final cb = gpu.gpuContext.createCommandBuffer();
+    var cb = gpu.gpuContext.createCommandBuffer();
+    final cbs = [cb];
     _passLog = _passLogPath == null ? null : [];
     final setup = record.elapsedMicroseconds;
     var computeUs = 0;
@@ -347,6 +356,10 @@ class S2FrameRunner {
     var draws = 0, dispatches = 0;
     final unstored = _depthUnstored(plan);
     for (final p in plan.passes) {
+      if (_splitPasses && !identical(p, plan.passes.first)) {
+        cbs.add(cb = gpu.gpuContext.createCommandBuffer());
+        compute = null;
+      }
       switch (p) {
         case final S2RenderPassPlan r:
           compute = null;
@@ -390,6 +403,9 @@ class S2FrameRunner {
     host.flush();
     _store?.flush();
     final submitted = _gpuClock.elapsedMicroseconds;
+    for (final c in cbs) {
+      if (!identical(c, cb)) c.submit();
+    }
     cb.submit(
       completionCallback: (ok) {
         final now = _gpuClock.elapsedMicroseconds;
