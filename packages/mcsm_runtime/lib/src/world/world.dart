@@ -730,6 +730,19 @@ final class JointPoser {
   /// Joint [joint] (a name or its Symbol) in the agent's root space; null
   /// without such a joint. [prefixes] as AgentWorld.jointLocal takes them.
   Matrix4? local(String joint, {Map<int, Matrix4>? prefixes}) {
+    final i = indexOf(joint);
+    return i == null ? null : localAt(i, prefixes: prefixes);
+  }
+
+  /// The skeleton the joints' indices ([indexOf]) are of.
+  Object get skeleton => _sk;
+
+  /// How many joints the skeleton has.
+  int get jointCount => _sk.joints.length;
+
+  /// Joint [joint]'s (a name or its Symbol) index in the skeleton; null
+  /// without such a joint.
+  int? indexOf(String joint) {
     final sk = _sk;
     int? find(String j) {
       for (final (i, x) in sk.joints.indexed) {
@@ -742,18 +755,23 @@ final class JointPoser {
 
     // Per skeleton and name (the look-at input asks every frame; perf).
     final byName = _jointIndex[sk] ??= {};
-    final i = byName.containsKey(joint)
+    return byName.containsKey(joint)
         ? byName[joint]
         : (byName[joint] = find(joint));
-    if (i == null) return null;
+  }
+
+  /// Joint [i] ([indexOf]) in the agent's root space, as [local].
+  Matrix4 localAt(int i, {Map<int, Matrix4>? prefixes}) {
+    final sk = _sk;
     // The chain from the root joint, per skeleton and joint (perf).
-    final chain = (_chains[sk] ??= {})[i] ??= () {
-      final up = <int>[];
-      for (var k = i; k >= 0; k = sk.joints[k].parent) {
-        up.add(k);
-      }
-      return Int32List.fromList(up.reversed.toList());
-    }();
+    final chain = (_chains[sk] ??= List.filled(sk.joints.length, null))[i] ??=
+        () {
+          final up = <int>[];
+          for (var k = i; k >= 0; k = sk.joints[k].parent) {
+            up.add(k);
+          }
+          return Int32List.fromList(up.reversed.toList());
+        }();
     final byIndex = _byIndex, p = _pose;
     // `m = m * compose(...)` per joint, in place with one scratch matrix
     // (the same floats).
@@ -781,7 +799,7 @@ final class JointPoser {
   }
 
   static final _jointIndex = Expando<Map<String, int?>>('joint index');
-  static final _chains = Expando<Map<int, Int32List>>('joint chains');
+  static final _chains = Expando<List<Int32List?>>('joint chains');
   static final _scratch = Matrix4.zero();
   static final _one = Vector3(1, 1, 1);
 }

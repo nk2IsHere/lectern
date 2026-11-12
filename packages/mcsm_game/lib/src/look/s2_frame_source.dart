@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:mcsm_look/mcsm_look.dart';
@@ -370,98 +371,104 @@ class S2RuntimeFrameSource implements S2FrameSource, S2UiViews {
   Float32List _skin(String agent, String skeleton, List<String> palette) {
     final out = Float32List(palette.length * 12);
     // An agent's meshes share its joints: each joint's rows are made once a
-    // frame (the world holds still while a frame is built). One lookup per
-    // call finds the agent's tables (every skinned draw, rig volume and
-    // view placement asks).
+    // frame (the world holds still while a frame is built), kept by joint
+    // index in the agent's table, stamped with the frame they were made in.
     final s = _skins[agent] ??= _AgentSkin();
     final time = runtime.time;
     if (s.at != time) {
       s
         ..at = time
-        ..rows.clear()
+        ..frame += 1
         ..prefixes.clear()
-        ..posed = false
-        ..poser = null;
+        ..poser = runtime.world.jointPoser(agent);
     }
-    final rows = s.rows;
-    final prefixes = s.prefixes;
-    final rests = identical(s.restsOf, skeleton) || s.restsOf == skeleton
-        ? s.rests!
-        : (s.rests = (_restInverses[(agent, skeleton)] ??= {}));
-    s.restsOf = skeleton;
-    // The palette's names as one string object per name: a mesh's and a
-    // rig's palettes name the same joints with strings of their own, and a
-    // map lookup of an equal string that is not the same object compares
-    // its characters.
-    final names = _canonical[palette] ??= [
-      for (final j in palette) _jointNames.putIfAbsent(j, () => j),
-    ];
-    for (var k = 0; k < names.length; k++) {
-      final joint = names[k];
-      if (rows[joint] case final r?) {
-        out.setRange(k * 12, k * 12 + 12, r);
+    final poser = s.poser;
+    if (poser == null) {
+      for (var k = 0; k < palette.length; k++) {
+        out
+          ..[k * 12] = 1
+          ..[k * 12 + 5] = 1
+          ..[k * 12 + 10] = 1;
+      }
+      return out;
+    }
+    if (!identical(s.skeleton, poser.skeleton) || s.skeletonName != skeleton) {
+      final n = poser.jointCount;
+      s
+        ..skeleton = poser.skeleton
+        ..skeletonName = skeleton
+        ..indices.clear()
+        ..table = Float32List(n * 12)
+        ..stamps = Int32List(n)
+        ..rests = List.filled(n, null)
+        ..restRead = Uint8List(n);
+    }
+    // Each palette's joint indices, found once (its names may be Symbols).
+    final idx = s.indices[palette] ??= Int32List.fromList([
+      for (final j in palette) poser.indexOf(j) ?? -1,
+    ]);
+    final table = s.table, stamps = s.stamps;
+    for (var k = 0; k < idx.length; k++) {
+      final i = idx[k];
+      if (i < 0) {
+        out
+          ..[k * 12] = 1
+          ..[k * 12 + 5] = 1
+          ..[k * 12 + 10] = 1;
         continue;
       }
-      // The agent's skeleton and pose found once a frame, not per joint.
-      if (!s.posed) {
-        s
-          ..poser = runtime.world.jointPoser(agent)
-          ..posed = true;
-      }
-      final posed = s.poser?.local(joint, prefixes: prefixes);
-      final inverse =
-          rests[joint] ??
-          (rests.containsKey(joint)
-              ? null
-              : rests[joint] = switch (runtime.world.jointLocal(
-                  agent,
-                  joint,
-                  pose: const {},
-                )) {
-                  final rest? => Matrix4.inverted(rest),
-                  null => null,
-                });
-      // posed · rest⁻¹ in place (posed is the world's fresh matrix): the
-      // product `*` makes, without its copy and argument dispatch.
-      final m = posed == null || inverse == null
-          ? Matrix4.identity()
-          : (posed..multiply(inverse));
-      final e = m.storage;
-      for (var r = 0; r < 3; r++) {
-        for (var c = 0; c < 4; c++) {
-          out[k * 12 + r * 4 + c] = e[c * 4 + r];
+      if (stamps[i] != s.frame) {
+        stamps[i] = s.frame;
+        if (s.restRead[i] == 0) {
+          s.restRead[i] = 1;
+          s.rests[i] = switch (runtime.world.jointLocal(
+            agent,
+            palette[k],
+            pose: const {},
+          )) {
+            final rest? => Matrix4.inverted(rest),
+            null => null,
+          };
+        }
+        final inverse = s.rests[i];
+        // posed · rest⁻¹ in place (posed is the world's fresh matrix): the
+        // product `*` makes, without its copy and argument dispatch.
+        final m = inverse == null
+            ? Matrix4.identity()
+            : (poser.localAt(i, prefixes: s.prefixes)..multiply(inverse));
+        final e = m.storage;
+        for (var r = 0; r < 3; r++) {
+          for (var c = 0; c < 4; c++) {
+            table[i * 12 + r * 4 + c] = e[c * 4 + r];
+          }
         }
       }
-      rows[joint] = Float32List.sublistView(out, k * 12, k * 12 + 12);
+      out.setRange(k * 12, k * 12 + 12, table, i * 12);
     }
     return out;
   }
 
-  /// Each agent's rest pose inverses by joint (null: no such joint), per
-  /// skeleton: the rest pose is the skeleton's alone.
-  final _restInverses = <(String, String), Map<String, Matrix4?>>{};
-
   /// Each agent's joint tables ([_skin]).
   final _skins = <String, _AgentSkin>{};
-
-  /// One string object per joint name, and each palette's names as those
-  /// ([_skin]).
-  final _jointNames = <String, String>{};
-  final _canonical = Expando<List<String>>('s2 palette joint names');
 }
 
-/// One agent's joint tables as of the runtime's time [at] ([_skin]): its
-/// joint rows by joint, its posed chain products by joint index
-/// (World.jointLocal's prefixes: an agent's joints share their chains), its
-/// joint poser (World.jointPoser), and its skeleton's rest inverses.
+/// One agent's joints as of the runtime's time [at] ([_skin]): its joint
+/// poser (World.jointPoser), its posed chain products by joint index
+/// (World.jointLocal's prefixes: an agent's joints share their chains), and
+/// per joint of its skeleton the rows of posed · rest⁻¹ (made in [frame]
+/// when its stamp is [frame]) and its rest inverse, read once.
 final class _AgentSkin {
   double? at;
-  final rows = <String, Float32List>{};
-  final prefixes = <int, Matrix4>{};
-  bool posed = false;
+  int frame = 0;
   JointPoser? poser;
-  String? restsOf;
-  Map<String, Matrix4?>? rests;
+  final prefixes = <int, Matrix4>{};
+  Object? skeleton;
+  String? skeletonName;
+  final indices = HashMap<List<String>, Int32List>.identity();
+  Float32List table = Float32List(0);
+  Int32List stamps = Int32List(0);
+  List<Matrix4?> rests = const [];
+  Uint8List restRead = Uint8List(0);
 }
 
 /// A frame source's agent, placed when its frame is first asked for: most
