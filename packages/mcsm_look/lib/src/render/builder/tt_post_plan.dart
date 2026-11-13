@@ -82,6 +82,7 @@ extension _TtPostPlan on TtFrameBuilder {
     required String output,
     required bool ui,
     required bool aaRun,
+    bool prepass = false,
   }) {
     final sc = frame.scene;
     // The frame's final anti-aliasing (the prefs at render quality level 0)
@@ -136,10 +137,11 @@ extension _TtPostPlan on TtFrameBuilder {
     // display steps go float for the frame and PostColor rounds to 8 bits.
     final carry = post != null && glow;
     final steps = <List<PassPlan> Function(String input, String output)>[
-      if (glow) (i, o) => _glowPasses(sets, sc, i, o, targets, carry),
+      if (glow) (i, o) => _glowPasses(sets, sc, i, o, targets, carry, prepass),
       if (dof != null)
         (i, o) => [
-          _linearDepth(sets, targets, camera, far),
+          // The occlusion pass wrote it when it drew the prepass.
+          if (!prepass) _linearDepth(sets, targets, camera, far),
           ..._dofPasses(dof, i, o, targets),
         ],
       if (post != null)
@@ -233,6 +235,7 @@ extension _TtPostPlan on TtFrameBuilder {
     String output,
     Map<String, TargetSpec> targets,
     bool carry,
+    bool prepass,
   ) {
     int at(int v) => v < 1 ? 1 : v;
     final w = width, h = height;
@@ -275,7 +278,7 @@ extension _TtPostPlan on TtFrameBuilder {
       ],
     );
     final passes = <PassPlan>[
-      _glowMask(sets),
+      _glowMask(sets, prepass),
       // S1: T2 = E(√C·0.25) of the unclamped scene colour.
       step('glow_rgbm', 'glow_t2', 'S1/TtGlowRgbmFragment.frag', {
         'scene_color': const TargetTexture('hdr'),
@@ -660,8 +663,11 @@ extension _TtPostPlan on TtFrameBuilder {
 
   /// The mask: every opaque-path set writes its g over its own depth (the
   /// nearest wins), then the alpha-path sets with a glow add theirs over
-  /// that depth without writing it (`g + m − g·m`, MAX's stand-in).
-  RenderPassPlan _glowMask(List<_GlowSet> sets) {
+  /// that depth without writing it (`g + m − g·m`, MAX's stand-in). Over
+  /// the occlusion pass's opaque [prepass], only the sets with a glow or an
+  /// emissive term draw, tested against its depth without writing it (the
+  /// look's mask over the prepass).
+  RenderPassPlan _glowMask(List<_GlowSet> sets, bool prepass) {
     DrawPlan draw(_GlowSet s, bool over) {
       final e = s.emissive;
       final StageResources pixel;
@@ -714,7 +720,8 @@ extension _TtPostPlan on TtFrameBuilder {
         state: DrawState(
           cull: s.doubleSided ? 'none' : 'back',
           frontCounterClockwise: true,
-          depthWrite: !over,
+          depthWrite: !over && !prepass,
+          depthFunc: 'lessEqual',
           blends: [
             over
                 ? const Blend(
@@ -736,10 +743,14 @@ extension _TtPostPlan on TtFrameBuilder {
       [
         const Attachment('glow_mask', clear: [0, 0, 0, 0]),
       ],
-      const Attachment('glow_depth', clearDepth: 1, clearStencil: 0),
+      prepass
+          ? const Attachment('depth')
+          : const Attachment('glow_depth', clearDepth: 1, clearStencil: 0),
       [
         for (final s in sets)
-          if (s.opaque) draw(s, false),
+          if (s.opaque &&
+              (!prepass || s.glow > 0 || (s.emissive?.scale ?? 0) > 0))
+            draw(s, false),
         for (final s in sets)
           if (!s.opaque && s.glow > 0 && s.emissive != null) draw(s, true),
       ],

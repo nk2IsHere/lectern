@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -34,6 +35,7 @@ import '../frame_source.dart';
 import '../texture_file.dart';
 import 'tt_camera.dart';
 
+part 'tt_kept.dart';
 part 'tt_outline_plan.dart';
 part 'tt_particle_plan.dart';
 part 'tt_post_plan.dart';
@@ -68,6 +70,10 @@ class TtFrameBuilder {
   /// Each texture's address modes (U, V, W) by lower-case stem.
   final _address = <String, List<String>>{};
   final _objects = <String, LookObject>{};
+
+  /// Last frame's kept draws and their roles by place (tt_kept.dart).
+  final _kept = <String, DrawPlan>{};
+  final _keptRoles = <String, Map<String, FrameRole>>{};
 
   /// The frame's final anti-aliasing run so far (tt_views.dart).
   bool _aaOpen = true, _aaStarted = false;
@@ -177,8 +183,12 @@ class TtFrameBuilder {
     targets
       ..['hdr'] ??= TargetSpec(width, height, 'R16G16B16A16_FLOAT')
       ..['depth'] ??= TargetSpec(width, height, 'D32_FLOAT_S8X24_UINT')
+      ..['scene_depth'] ??= TargetSpec(width, height, 'D32_FLOAT_S8X24_UINT')
       ..[output] ??= TargetSpec(width, height, 'R8G8B8A8_UNORM');
     final shadows = _shadowPasses(shadowAgents, frame, camera, targets);
+    // The occlusion pass draws the opaque depth prepass (into `depth`, which
+    // the main pass leaves for the glow mask).
+    final prepass = shadows.any((p) => p.name == 'occlusion');
     return [
       ...shadows,
       RenderPassPlan(
@@ -191,7 +201,7 @@ class TtFrameBuilder {
             clear: view ? const [0, 0, 0, 0] : const [0, 0, 0, 1],
           ),
         ],
-        const Attachment('depth', clearDepth: 1, clearStencil: 0),
+        const Attachment('scene_depth', clearDepth: 1, clearStencil: 0),
         [
           ...draws,
           // Back to front by the look's sort key (Render Layer, then the
@@ -213,6 +223,7 @@ class TtFrameBuilder {
         output: output,
         ui: ui,
         aaRun: aaRun,
+        prepass: prepass,
       ),
     ];
   }

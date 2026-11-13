@@ -346,13 +346,24 @@ extension _TtShadowPlan on TtFrameBuilder {
     final gobo = goboTexture == null
         ? TtFrameBuilder._white
         : FileTexture(goboTexture);
+    // The pass is also the frame's opaque depth prepass: it writes the
+    // linear depth the depth of field reads, and the glow mask draws over
+    // its depth (TtShadows' merged pass, the look's default on macOS).
+    targets['linear_depth'] = TargetSpec(width, height, 'R32_FLOAT');
+    final f = camera.forward;
+    final prepass = Float32List.fromList([
+      f.x,
+      f.y,
+      f.z,
+      0,
+    ]).buffer.asUint8List();
     final occlusion = <DrawPlan>[
       for (final c in agents)
         for (final set in c.sets)
           if (!set.hull)
             receiving.contains(set)
-                ? _occlusionDraw(set, info, atlas, gobo)
-                : _occlusionDraw(set, zeroInfo, null, null),
+                ? _occlusionDraw(set, info, atlas, gobo, prepass)
+                : _occlusionDraw(set, zeroInfo, null, null, prepass),
     ];
     return [
       if (count > 0)
@@ -368,6 +379,7 @@ extension _TtShadowPlan on TtFrameBuilder {
         'occlusion',
         [
           const Attachment('occ_a', clear: [0, 0, 0, 0]),
+          Attachment('linear_depth', clear: [camera.far, 0, 0, 1]),
           const Attachment('occ_centre', clear: [0, 0, 0, 0]),
         ],
         const Attachment('depth', clearDepth: 1, clearStencil: 0),
@@ -399,20 +411,25 @@ extension _TtShadowPlan on TtFrameBuilder {
     Uint8List info,
     TextureRef? atlas,
     TextureRef? gobo,
+    Uint8List prepass,
   ) => DrawPlan(
     label: 'occlusion ${set.draw.label}',
     vertex: set.draw.vertex,
-    pixel: 'S1/TtShadowOcclusion8Fragment.frag',
+    pixel: 'S1/TtShadowOcclusion8DepthFragment.frag',
     geometry: set.draw.geometry,
     state: DrawState(
       cull: set.doubleSided ? 'none' : 'back',
       frontCounterClockwise: true,
-      blends: const [Blend(), Blend()],
+      blends: const [Blend(), Blend(), Blend()],
     ),
     viewport: [0, 0, width.toDouble(), height.toDouble(), 0, 1],
     vertexResources: set.draw.vertexResources,
     pixelResources: StageResources(
-      blocks: {'TtDepthParams': _depthParams(set.params), 'TtShadowInfo': info},
+      blocks: {
+        'TtDepthParams': _depthParams(set.params),
+        'TtShadowInfo': info,
+        'TtPrepassInfo': prepass,
+      },
       textures: {
         'diffuse_map': set.draw.pixelResources.textures['diffuse_map']!,
         'tt_shadow_atlas': atlas ?? TtFrameBuilder._white,

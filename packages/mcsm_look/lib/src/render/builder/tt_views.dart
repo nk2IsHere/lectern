@@ -70,7 +70,9 @@ extension _TtViews on TtFrameBuilder {
           ),
         );
     }
-    return FramePlan(targets, passes);
+    final frameBlocks = HashMap<Uint8List, Uint8List>.identity();
+    _keepDraws(passes, frameBlocks);
+    return FramePlan(targets, passes, frameBlocks: frameBlocks);
   }
 
   /// Whether the scene of [sc] takes the frame's final anti-aliasing: the
