@@ -155,6 +155,29 @@ class _Layer {
   static MixParts<JointValue>? _mixed(List<MixEntry<JointValue>>? l) =>
       l == null || l.isEmpty ? null : mixJointParts(l, const JointOps());
 
+  /// The velocity mixer's parts: the Mover steps by lerp(0, rel.t, w) with
+  /// w the shown group's weight not capped at 1, so a resource contribution
+  /// curve that overshoots (a smooth 0-1-1-0 curve peaks at 1.125) speeds
+  /// the root motion up (formats/telltale/engine-api/walking.md, "The
+  /// Mover's relativeNode").
+  static MixParts<JointValue>? _mixedVelocity(List<MixEntry<JointValue>>? l) {
+    final parts = _mixed(l);
+    if (parts == null || !parts.hasMain) return parts;
+    int? top;
+    var w = 0.0;
+    for (final e in l!) {
+      if (e.additive || !(e.weight >= 1e-5)) continue;
+      if (top == null || e.priority > top) {
+        top = e.priority;
+        w = e.weight;
+      } else if (e.priority == top && e.weight > w) {
+        w = e.weight;
+      }
+    }
+    if (w > 1) parts.coverage = w;
+    return parts;
+  }
+
   /// The layer's mixes; the joints are mixed where the parts are used
   /// ([addParts], [ChoreEngine._finish]).
   _Parts parts() {
@@ -167,7 +190,7 @@ class _Layer {
       _propOps ?? const {},
       _mixed(_mover),
       _mixed(_path),
-      _mixed(_relative),
+      _mixedVelocity(_relative),
       _mixed(_transient),
       private == null || private.isEmpty
           ? const {}

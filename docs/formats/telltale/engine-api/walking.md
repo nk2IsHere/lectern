@@ -65,6 +65,9 @@ The walk box file format is in [scene](../scene.md) "WalkBoxes (`.wbox`)".
 - `relativeNode` values, and every kind-4 value of a relative resource (mFlags & 0x20000), go to the velocity mixer +0x78, never the absolute one.
 - The Mover integrates it first each frame: `anchor.t += node.q · lerp(0, rel.t, w) · dt · scene scale`, with the rotation dropped.
 - w is the controller's contribution; the controller's time scale doesn't enter.
+- w is not capped at 1, unlike a pose group's weight ([chore-mixing](../chore-mixing.md)): a resource `contribution` curve keyed 0, 1, 1, 0 in smooth mode (3) overshoots to 1.125 between its 1 keys, and the root motion speeds up by that much.
+  Ep201 caves, Jesse's `skM1_jesseHoldSwordReady_quickAttackB.chore` (contribution keys 0, 0.0714, 0.9038, 1.0667): his steps over frames 183–197 of the fight are the relativeNode key × the uncapped curve × dt to 5 decimals, about 7 % further in all than at w ≤ 1. [ORACLE s2g1 cw16]
+  With more than one entry the shown group's largest weight is the w, as for poses but uncapped. [INF]
 - A paused controller, or one under a paused parent, adds nothing.
   [ORACLE ep103 SorenInterior]
 
