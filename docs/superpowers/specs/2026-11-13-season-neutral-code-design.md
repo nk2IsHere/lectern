@@ -1,6 +1,6 @@
 # Season-neutral code
 
-Status: design (2026-11-13). The coordinator builds it; no agents.
+Status: N1–N5 done (2026-11-13); the data names wait for the next reslice and recook. The coordinator builds it; no agents.
 Owner, 2026-11-13: "we really should generify things as much as possible *now* so we don't have problems *later*"; "scan all packages".
 Decisions: [fidelity to the shipped exe](../../memory/decisions.md); the renderer's naming rule (code by function, no season folders or prefixes) widened to every package.
 
@@ -77,7 +77,7 @@ A third exe (or S1's own trace of a binding S2 traced first) would need every on
 - Both exes use the same classes (ParticleEmitter, ParticleProperties, ParticleSprite) with different behaviour, so the models are named by exe.
 - **Target:**
   - `mcsm_particles` exports the shared files (`ParticleCurves`, `SpriteDef`, the stable merge sort) and one library per model: `gameapp.dart` and `minecraft2.dart`, each with the exe's own names (`Particle`, `Emitter`, `Bucket`, `Xorshift`, `CollisionPlane`).
-  - One host (N3b): emitter discovery (`module_particleemitter.prop` agents, VFX group entries), liveness, param re-reads on key changes and the emitter's world are written twice today, once over `Runtime` (`RuntimeParticles`) and once over `FrameSource` (`FrameParticles`). They become one host over `FrameSource`, with per-model emitters behind one interface. What stays per model: the step's dt (GameApp.exe's per game frame, Minecraft2.exe's per render step with the frames it skipped carried), the bone-attached emitter's one-frame lag (traced in GameApp.exe), the fill (vertices against maps). Checked by D1 byte-identical and S2's particle data tests.
+  - The hosts stay two (decided after reading both, 2026-11-13). Every step of them is traced per exe: GameApp.exe's finds its emitters once from the slice's prop lists, overrides two group keys, keeps an emitter's state while its agent is dead and gives each emitter its own bucket; Minecraft2.exe's finds them each frame from the agents' keys, overrides a list of group keys through nested groups, drops an emitter and its particles when its agent leaves the frame and shares buckets by key; their dt and the bone-attached lag differ too. A shared host would share only the loop over the agents.
 
 ### mcsm_look and mcsm_look_scene
 
@@ -118,7 +118,7 @@ Each phase lands through the gate. The checks are the ones that say "unchanged":
 
 1. **N1, rules and bindings.** `EngineRules` with its two presets replaces every `minecraft2` read and every season test in behaviour. The Lua bindings move to their domain files behind the exe's list and `tracedIn`, with a test that each season's bound-name set equals today's.
 2. **N2, game runtime parts.** Drawn agents, material runtime props, style idles, the new game: renamed and chosen by rule or data.
-3. **N3, particles.** The two models are renamed, `ParticleHost` is built over `FrameSource`, and both builders fill from it. The checks are S2's particle data tests, D1 (its particles), and Ep101 and Ep106 route frames against the last good build.
+3. **N3, particles.** One library per exe model over the shared particle files; the hosts stay two (above). Checked by S2's particle tests and D1.
 4. **N4, pipeline names.** Readers, converters, slicer parts and cook, identifiers only: no string a slice or a cooked file holds changes, so the analyzer and the tests check it. Two names live in data and change with the next reslice or recook: the `_S2_<SEMANTIC>` glTF attribute prefix of T3 meshes (slicer and `mesh_streams.dart`), and the `S1Object` uniform block of the cooked Telltale-effects programs (`tt_programs.dart` and the `tt_*` builder).
 5. **N5, tools, look folders and the player's plan-maker choice.** Then the docs (`docs/areas/*` code lists) and a final scan that finds no season names outside rule 4.
 
