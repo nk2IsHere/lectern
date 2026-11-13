@@ -1,0 +1,320 @@
+part of 'tt_frame_builder.dart';
+
+/// S1's Text2 agents in the 3D scene on the renderer
+/// (formats/telltale/visual/text.md), as the player's world texts draw them
+/// through flutter_scene: WorldXYZ texts (orientation 2) in the world and
+/// Screen texts (0) on a plane parallel to the image plane at their
+/// anchor's depth; per font page (and inline image) their shadows, then
+/// their glyphs (TtText, TtTextScreen), over an optional background box
+/// (TtTextBox), at their `Text Render Layer` + 0.45 / 0.5 / 0.6 among the
+/// blended meshes.
+extension _TtTextPlan on TtFrameBuilder {
+  /// The texts' draws with their sort keys.
+  List<(double, DrawPlan)> _textDraws(
+    FrameSource source,
+    TtCamera camera,
+    Uint8List frameInfo,
+    Uint8List viewInfo,
+    double exposure,
+  ) {
+    final out = <(double, DrawPlan)>[];
+    final object = TtFrameBuilder._objectBlock(Matrix4.identity());
+    for (final a in source.agents) {
+      final raw = a.text;
+      if (raw == null || !a.visible) continue;
+      final p = Text2Params.read(a.keys);
+      final fontFile = p.fontFile;
+      // Lua strings are bytes: the dialog text is UTF-8.
+      final text = utf8.decode(latin1.encode(raw), allowMalformed: true);
+      final color = p.style.color;
+      final alphaMul = _num(a.keys('Text Alpha Multiply'), 1);
+      // The box draws on empty text when it has a minimum size, whatever the
+      // text alpha (text.md "Draw state").
+      final boxOnly =
+          p.background &&
+          text.isEmpty &&
+          (p.minWidth >= 1e-6 || p.minHeight >= 1e-6);
+      if (fontFile == null ||
+          !(boxOnly ||
+              (text.isNotEmpty &&
+                  (p.background || color.w * alphaMul >= 1e-6)))) {
+        continue;
+      }
+      final screen = p.orientation == 0;
+      if (p.orientation != 2 && !screen) continue;
+      final font = _fontOf(fontFile);
+      if (font == null) continue;
+      final model = _textModel(a, p, camera, screen);
+      if (model == null) continue;
+      final line = a.textLine;
+      final playback = textPlayback(
+        _num(a.keys('Text Percent To Display'), 1),
+        line,
+      );
+      (double, double)? imageSize(String name) {
+        final info = sliceTextureInfo(slice, _stemOf(name));
+        return switch (info) {
+          {'width': final num w, 'height': final num h} => (
+            w.toDouble(),
+            h.toDouble(),
+          ),
+          _ => null,
+        };
+      }
+
+      var layout = p.layout(text, font, imageSize: imageSize);
+      final page = textPage(layout.pageQuads, playback, linked: line != null);
+      if (page != layout.page) {
+        layout = p.layout(text, font, page: page, imageSize: imageSize);
+      }
+      final limit = textQuadLimit(
+        layout,
+        playback,
+        _num(a.keys('Text Playback Speed'), 5),
+      );
+      final layer = _num(a.keys('Text Render Layer'), 0);
+      // Back faces culled unless Double Sided (module_text2 default true).
+      final cull = screen || a.keys('Text Double Sided') != false
+          ? 'none'
+          : 'back';
+      DrawPlan draw(
+        String label,
+        String pixel,
+        Float32List vertices,
+        int count,
+        Float32List params,
+        TextureRef texture, {
+        bool depthTest = true,
+        String cull = 'none',
+      }) => DrawPlan(
+        label: label,
+        vertex: 'S1/UnskinnedVertex.vert',
+        pixel: pixel,
+        geometry: InlineGeometry(
+          vertices.buffer.asUint8List(),
+          72,
+          _TtParticlePlan._registers,
+          count,
+        ),
+        state: DrawState(
+          cull: cull,
+          frontCounterClockwise: true,
+          depthTest: depthTest,
+          depthWrite: false,
+          blends: const [
+            Blend(
+              enabled: true,
+              color: ['one', 'invSrcAlpha', 'add'],
+              alpha: ['one', 'invSrcAlpha', 'add'],
+            ),
+          ],
+        ),
+        viewport: [0, 0, width.toDouble(), height.toDouble(), 0, 1],
+        vertexResources: StageResources(
+          blocks: {'S1Object': object, 'FrameInfo': frameInfo},
+        ),
+        pixelResources: StageResources(
+          blocks: {
+            'ViewInfo': viewInfo,
+            'MaterialParams': params.buffer.asUint8List(),
+          },
+          textures: {'diffuse_map': texture},
+          samplers: {0: _textSampler},
+        ),
+      );
+      if (p.background) {
+        final box = textBackgroundBox(
+          layout,
+          minWidth: p.minWidth,
+          minHeight: p.minHeight,
+          extrudeX: p.extrudeX,
+          extrudeY: p.extrudeY,
+          hAlign: p.hAlign,
+          vAlign: p.vAlign,
+        );
+        final n = box.indices.length;
+        final v = Float32List(n * 18);
+        for (var k = 0; k < n; k++) {
+          final i = box.indices[k];
+          _vertex(v, k, model, box.vertices[i * 2], box.vertices[i * 2 + 1]);
+          v.fillRange(k * 18 + 10, k * 18 + 14, 1);
+        }
+        final bg = p.backgroundColor;
+        out.add((
+          layer + 0.45,
+          draw(
+            '${a.name} box',
+            'S1/TtTextBox.frag',
+            v,
+            n,
+            Float32List.fromList([bg.x, bg.y, bg.z, bg.w, exposure, 1, 0, 0]),
+            TtFrameBuilder._white,
+            depthTest: false,
+          ),
+        ));
+      }
+      final groups = <(int, bool, String?), List<TextQuad>>{};
+      for (final q in layout.quads) {
+        if (q.index >= limit) continue;
+        (groups[(q.page, q.shadow, q.image?.toLowerCase())] ??= []).add(q);
+      }
+      for (final MapEntry(key: (pg, shadow, image), value: quads)
+          in groups.entries) {
+        // A font page from the slice's fonts/ (by a path from textures/),
+        // an inline image from textures/.
+        final texture = image == null
+            ? FileTexture('../fonts/${_stemOf(fontFile)}/$pg')
+            : FileTexture(_stemOf(image));
+        out.add((
+          layer + (shadow ? 0.5 : 0.6),
+          draw(
+            '${a.name} ${shadow ? 'shadows' : 'glyphs'} ${image ?? 'p$pg'}',
+            screen ? 'S1/TtTextScreen.frag' : 'S1/TtText.frag',
+            _quadVertices(quads, model),
+            quads.length * 6,
+            Float32List.fromList([exposure, alphaMul, shadow ? 1 : 0, 0]),
+            texture,
+            depthTest: !screen,
+            cull: cull,
+          ),
+        ));
+      }
+    }
+    return out;
+  }
+
+  /// The text's model matrix (layout pixels → the Telltale world): WorldXYZ
+  /// its agent's world through Text Offset, scaled by Non-Proportional ·
+  /// Text Scale / Pixels Per World Unit; Screen a plane parallel to the
+  /// image plane at the anchor's view depth d, 2·d·tan(fov/2) / the
+  /// reference height world units a pixel (text.md "Screen text"); null
+  /// behind the camera.
+  Matrix4? _textModel(
+    SceneAgent a,
+    Text2Params p,
+    TtCamera camera,
+    bool screen,
+  ) {
+    final off = _vec3(a.keys('Text Offset'));
+    // The Selectable extents snap for any vertical alignment.
+    if (p.vAlign >= 1 && p.vAlign <= 3) {
+      final lo = _vec3(a.keys('Extents Min'));
+      final hi = _vec3(a.keys('Extents Max'));
+      off.y += (lo.y + hi.y) / 2;
+      if (p.vAlign == 1) off.y += (hi.y - lo.y) / 2;
+      if (p.vAlign == 3) off.y -= (hi.y - lo.y) / 2;
+    }
+    final world = Matrix4.fromFloat32List(Float32List.fromList(a.world));
+    final np = p.nonProportional;
+    if (!screen) {
+      final ppwu = p.pixelsPerWorldUnit == 0 ? 100 : p.pixelsPerWorldUnit;
+      final s = p.textScale / ppwu;
+      return world
+        ..translateByVector3(off)
+        ..scaleByVector3(Vector3(np.x * s, np.y * s, np.z * s));
+    }
+    Vector3 mirror(Vector3 x) => Vector3(x.x, x.y, -x.z);
+    final anchor = world.transformed3(off);
+    final fwd = camera.forward.normalized();
+    final right = camera.up.cross(fwd)..normalize();
+    final up = fwd.cross(right)..normalize();
+    final d = (mirror(anchor) - camera.position).dot(fwd);
+    if (d <= 1e-6) return null;
+    final refH = switch (a.keys('Text Reference Screen Size')) {
+      final Vector2 v => v.y,
+      {'y': final num y} => y.toDouble(),
+      final List<Object?> l when l.length > 1 && l[1] is num =>
+        (l[1]! as num).toDouble(),
+      _ => 600.0,
+    };
+    final k =
+        2 *
+        d *
+        libm.tan(camera.fovDegrees * math.pi / 240 / 2) /
+        (refH == 0 ? 600 : refH) *
+        p.textScale;
+    final r = mirror(right)..scale(k * np.x);
+    final u = mirror(up)..scale(k * np.y);
+    final f = mirror(fwd)..scale(k * np.z);
+    return Matrix4.columns(
+      Vector4(r.x, r.y, r.z, 0),
+      Vector4(u.x, u.y, u.z, 0),
+      Vector4(f.x, f.y, f.z, 0),
+      Vector4(anchor.x, anchor.y, anchor.z, 1),
+    );
+  }
+
+  TextFont? _fontOf(String file) => _textFonts.putIfAbsent('$slice|$file', () {
+    final f = File('$slice/fonts/${_stemOf(file)}.json');
+    if (!f.existsSync()) return null;
+    return TextFont.fromJson(
+      jsonDecode(f.readAsStringSync()) as Map<String, Object?>,
+    );
+  });
+
+  /// [quads] as triangles (corner order 0, 2, 1, 2, 0, 3) in the meshes'
+  /// 72-byte layout, their colours saturated.
+  static Float32List _quadVertices(List<TextQuad> quads, Matrix4 model) {
+    const order = [0, 2, 1, 2, 0, 3];
+    final out = Float32List(quads.length * 6 * 18);
+    var k = 0;
+    for (final q in quads) {
+      final us = [q.u0, q.u0, q.u1, q.u1];
+      final vs = [q.v0, q.v1, q.v1, q.v0];
+      for (final i in order) {
+        _vertex(out, k, model, q.corners[i * 2], q.corners[i * 2 + 1]);
+        out
+          ..[k * 18 + 6] = us[i]
+          ..[k * 18 + 7] = vs[i]
+          ..[k * 18 + 10] = q.color.x.clamp(0.0, 1.0)
+          ..[k * 18 + 11] = q.color.y.clamp(0.0, 1.0)
+          ..[k * 18 + 12] = q.color.z.clamp(0.0, 1.0)
+          ..[k * 18 + 13] = q.color.w.clamp(0.0, 1.0);
+        k++;
+      }
+    }
+    return out;
+  }
+
+  /// Vertex [k]'s position (the layout point through [model], mirrored
+  /// into flutter_scene's frame) and normal (0, 0, 1).
+  static void _vertex(Float32List v, int k, Matrix4 model, double x, double y) {
+    final p = model.transformed3(Vector3(x, y, 0));
+    v
+      ..[k * 18] = p.x
+      ..[k * 18 + 1] = p.y
+      ..[k * 18 + 2] = -p.z
+      ..[k * 18 + 5] = 1;
+  }
+
+  // Sampler word 0x11: wrap, point-sampled (the noFilter font).
+  static const _textSampler = SamplerState(
+    minLinear: false,
+    magLinear: false,
+    mipLinear: false,
+  );
+
+  static double _num(Object? v, double d) => v is num ? v.toDouble() : d;
+
+  static Vector3 _vec3(Object? v) => switch (v) {
+    final Vector3 x => x.clone(),
+    {'x': final num x, 'y': final num y, 'z': final num z} => Vector3(
+      x.toDouble(),
+      y.toDouble(),
+      z.toDouble(),
+    ),
+    final List<Object?> l when l.length >= 3 && l.every((e) => e is num) =>
+      Vector3(
+        (l[0]! as num).toDouble(),
+        (l[1]! as num).toDouble(),
+        (l[2]! as num).toDouble(),
+      ),
+    _ => Vector3.zero(),
+  };
+
+  static String _stemOf(String file) {
+    final name = file.split(RegExp(r'[/\\]')).last;
+    final dot = name.lastIndexOf('.');
+    return dot < 0 ? name : name.substring(0, dot);
+  }
+}

@@ -45,14 +45,12 @@ extension _TtParticlePlan on TtFrameBuilder {
               pixel: b.additive
                   ? 'S1/TtParticleAdd.frag'
                   : 'S1/TtParticle.frag',
-              geometry: InlineGeometry(_vertices(b), 72, const {
-                0: ('R32G32B32_FLOAT', 0),
-                1: ('R32G32B32_FLOAT', 12),
-                2: ('R32G32_FLOAT', 24),
-                3: ('R32G32_FLOAT', 32),
-                4: ('R32G32B32A32_FLOAT', 40),
-                5: ('R32G32B32A32_FLOAT', 56),
-              }, b.count * 6),
+              geometry: InlineGeometry(
+                _vertices(b),
+                72,
+                _registers,
+                b.count * 6,
+              ),
               state: const DrawState(
                 cull: 'none',
                 depthWrite: false,
@@ -80,6 +78,17 @@ extension _TtParticlePlan on TtFrameBuilder {
             ),
     ];
   }
+
+  /// The meshes' 72-byte vertex layout (position, normal, two UV sets,
+  /// colour, tangent) as InlineGeometry registers.
+  static const _registers = {
+    0: ('R32G32B32_FLOAT', 0),
+    1: ('R32G32B32_FLOAT', 12),
+    2: ('R32G32_FLOAT', 24),
+    3: ('R32G32_FLOAT', 32),
+    4: ('R32G32B32A32_FLOAT', 40),
+    5: ('R32G32B32A32_FLOAT', 56),
+  };
 
   /// The atlas's sampling from its T3Texture sidecar (`filter`, `mipCount`,
   /// `wrapU`/`wrapV`; none: point-sampled, repeat), as the exe samples the

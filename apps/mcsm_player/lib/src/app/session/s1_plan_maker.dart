@@ -31,6 +31,15 @@ class S1PlanMaker implements PlanMaker {
       view.runtime,
       // A hidden shown scene (the pause menu's SceneHide) draws no 3D view.
       cameraView: () => view.shownHidden ? null : view.shownCamera,
+      // The texts as the game resolved them, and their lines' playback.
+      textOf: (name) => switch (view.findAgent(name)) {
+        final a? => view.resolveText(a),
+        null => null,
+      },
+      lineOf: (name) => switch (view.findAgent(name)) {
+        final a? => view.textLineOf(a),
+        null => null,
+      },
     )..particleEmitters = particles;
     return S1PlanMaker._(view, slice, TtFrameBuilder(slice), source, particles);
   }

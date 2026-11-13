@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -26,6 +27,8 @@ import '../../post/rgba_png.dart';
 import '../../shadows/gobo.dart';
 import '../../shadows/occlusion_filter.dart';
 import '../../shadows/shadows.dart';
+import '../../text/text2_params.dart';
+import '../../text/text_layout.dart';
 import '../frame_plan.dart';
 import '../frame_source.dart';
 import '../texture_file.dart';
@@ -35,6 +38,7 @@ part 'tt_outline_plan.dart';
 part 'tt_particle_plan.dart';
 part 'tt_post_plan.dart';
 part 'tt_shadow_plan.dart';
+part 'tt_text_plan.dart';
 
 /// S1's frame on the renderer (the renderer merge's M2): built from the
 /// frame source as S1's look draws it on flutter_scene, through S1's
@@ -53,6 +57,7 @@ class TtFrameBuilder {
   bool antiAliasing = true;
 
   final _glbs = <String, _Glb?>{};
+  final _textFonts = <String, TextFont?>{};
   final _objects = <String, LookObject>{};
 
   /// The plan for [source]'s frame lit by [frame] (S1's look: its lights,
@@ -121,6 +126,10 @@ class TtFrameBuilder {
         glowSets,
       );
     }
+    // The 3D scene's texts among the blended draws (by their render layer).
+    translucent.addAll(
+      _textDraws(source, camera, frameInfo, viewInfo, exposure),
+    );
     final targets = {
       'hdr': TargetSpec(width, height, 'R16G16B16A16_FLOAT'),
       'depth': TargetSpec(width, height, 'D32_FLOAT_S8X24_UINT'),

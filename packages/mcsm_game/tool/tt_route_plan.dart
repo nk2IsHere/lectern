@@ -84,6 +84,11 @@ Future<void> main(List<String> args) async {
       null => null,
     },
     scene: shown(),
+    // The texts as the game resolves them.
+    textOf: (name) => switch (g.scenes.findAgent(name)) {
+      final a? => g.textOf(a),
+      null => null,
+    },
   );
   final builder = TtFrameBuilder(slice)
     ..antiAliasing = _opt(args, 'aa') != 'off';
