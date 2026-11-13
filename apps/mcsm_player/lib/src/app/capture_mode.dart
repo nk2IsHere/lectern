@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_game/mcsm_game.dart' show WindowOp;
-import 'package:mcsm_look_scene/mcsm_look_scene.dart' show AgentBounds;
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
 
 import 'debug/fast_forward.dart';
@@ -14,7 +13,6 @@ import 'session/session.dart';
 /// Plays the D1 target on a fixed 1/60 s step and writes `frame_<t>.png` at
 /// each `--at` time plus `events.jsonl` into the capture directory.
 Future<void> runCapture(PlayerArgs a, {required Log log}) async {
-  AgentBounds.enabled = a.cull != 'off';
   final s = await Session.open(a, log: log, startAt: a.startAt);
   // The capture's size is the game's device (the window, WindowOp); the
   // screen inside it follows the game's aspect (screenRect).
@@ -25,7 +23,6 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
     aspect: s.view.aspect,
     force: s.view.forceAspect,
   );
-  s.setScreen(screen().width, screen().height);
   // S2's back buffer is the window, as the exe's is: FinalResolve
   // letterboxes the 3D view into it, and the shot fills the frame unscaled
   // (1280x720 and 1280x800 give the oracle's 1280 × 720 view).
@@ -62,65 +59,29 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
     apply: () => camera = s.apply(),
     shoot: (t) async {
       final cam = camera;
-      // S2's frame draws its UI scenes without a 3D camera (the pause menu).
-      if (cam == null && s.s2 == null) {
-        log('no active camera at $t s');
-        return;
-      }
       // A frame RenderDelay holds isn't drawn: the exe shows the last one
-      // drawn, and so does an S2 shot (the exe's captures of a camera cut's
+      // drawn, and so does a shot (the exe's captures of a camera cut's
       // hold repeat the frame before the cut, CameraCutDetector.lua's
       // RenderDelay(4) [ORACLE2 ep201 Beacon Town Alley, the map shop's
-      // cs_theSeaTemple_4 and _6]); S1's renders this frame's state and
-      // flags it. MCSM_CAPTURE_HELD=state renders an S2 held frame's state.
+      // cs_theSeaTemple_4 and _6]). MCSM_CAPTURE_HELD=state renders a held
+      // frame's state.
       final held = !s.presenting;
       if (held) {
         log('frame at $t s is held unrendered in the exe (RenderDelay)');
       }
       final shotHeld =
           held && Platform.environment['MCSM_CAPTURE_HELD'] != 'state';
-      // Agents the game created since the last shot are realized, then
-      // bound; the binding then asks for the meshes their "D3D Mesh" names
-      // (the hint dots' ui_dot), which are realized and bound in turn. A
-      // capture's frames give the loads no time between shots, so without
-      // this a dot drew its fresh mesh unbound and unlit (both its sets, the
-      // touch one too) where real time draws it right a frame later.
+      // Agents the game created since the last shot are realized and bound
+      // (their nodes: a capture's frames give the loads no time between
+      // shots, where real time has them a frame later).
       for (var i = 0; i < 8 && await s.settleRuntimeAgents(); i++) {
         camera = s.apply() ?? cam;
       }
-      await s.settleTexts();
-      await s.settleTextures();
-      s.dumpUi('t=$t');
-      Future<File> shoot(String suffix) async {
-        final vp = screen();
-        s.setScreen(vp.width, vp.height);
-        final image = s.s2 != null
-            ? await _s2Shot(s, vp, a.width, a.height, dt, held: shotHeld)
-            : await renderOffscreen(
-                s.shownScene,
-                cam!,
-                a.width,
-                a.height,
-                2,
-                // Casters out of the camera's view are skipped, as in real time.
-                beforeRender: () =>
-                    s.beforeRender(camera: cam, viewport: vp.size),
-                afterRender: s.drawOverlay,
-                viewport: vp,
-              );
-        final png = await image.toByteData(format: ui.ImageByteFormat.png);
-        return File('${out.path}/frame_${t.toStringAsFixed(2)}$suffix.png')
-          ..writeAsBytesSync(png!.buffer.asUint8List());
-      }
-
-      // --cull=ab/aa: the same state drawn unculled first, then culled (ab)
-      // or unculled again (aa, the control).
-      if (a.cull == 'ab' || a.cull == 'aa') {
-        AgentBounds.enabled = false;
-        await shoot('.nocull');
-        AgentBounds.enabled = a.cull == 'ab';
-      }
-      final f = await shoot('');
+      final vp = screen();
+      final image = await _s2Shot(s, vp, a.width, a.height, dt, held: shotHeld);
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      final f = File('${out.path}/frame_${t.toStringAsFixed(2)}.png')
+        ..writeAsBytesSync(png!.buffer.asUint8List());
       log('frame ${f.path} (camera ${s.runtime.camera.current?.agent})');
     },
   );

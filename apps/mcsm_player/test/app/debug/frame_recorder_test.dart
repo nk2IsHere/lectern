@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_player/src/app/debug/debug_state.dart';
 import 'package:mcsm_player/src/app/debug/frame_recorder.dart';
 import 'package:vector_math/vector_math.dart';
@@ -75,7 +74,7 @@ void main() {
     expect(r.recording, isFalse);
   });
 
-  test('a light and a look object as the log writes them', () {
+  test('a light as the log writes it', () {
     final l = _light('light_key');
     expect(lightRecord(l), {
       'name': 'light_key',
@@ -89,33 +88,6 @@ void main() {
       'diffuse': 1.0,
       'pos': [1.0, 2.0, 3.0],
       'dir': [0.0, 0.0, 1.0],
-    });
-    final o = LookObject('Zombie01', 'b', lightmapped: false)
-      ..center = Vector3(0.123456789, 1, 2)
-      ..radius = 1.5;
-    final j = objectRecord(
-      LookObjectView(
-        o,
-        null,
-        {'light_r': Vector4(1, 2, 3, 4)},
-        const [],
-        shown: true,
-      ),
-      mismatch: ['light_r'],
-      sharedWith: ['Zombie02|b'],
-    );
-    expect(j, {
-      'agent': 'Zombie01',
-      'group': 'b',
-      'center': [0.12346, 1.0, 2.0],
-      'radius': 1.5,
-      'reused': false,
-      'prevSlot0': null,
-      'packed': {
-        'light_r': [1.0, 2.0, 3.0, 4.0],
-      },
-      'mismatch': ['light_r'],
-      'sharedWith': ['Zombie02|b'],
     });
   });
 

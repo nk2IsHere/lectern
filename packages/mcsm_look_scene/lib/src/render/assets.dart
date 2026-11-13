@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_gpu/gpu.dart' as gpu;
 import 'package:mcsm_look/mcsm_look.dart';
 
-import '../draw/shared_targets.dart';
+import 'shared_targets.dart';
 import 'gpu_state.dart';
 import 'tt_meshes.dart';
 

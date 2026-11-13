@@ -1,5 +1,5 @@
 name: mcsm_look_scene
-description: "S1's look in flutter_scene: the TtMesh .fmat families and the binding that swaps a loaded slice's materials and feeds them mcsm_look's per-frame constants."
+description: "The renderer's runner on Flutter GPU (both seasons' frame plans) and the S1 shader sources the cook compiles."
 publish_to: none
 environment:
   sdk: ^3.10.0
@@ -16,7 +16,6 @@ dependencies:
   # PATCHES.md G9), which flutter_scene's analyzer stub lacks.
   flutter_gpu:
     sdk: flutter
-  hooks: ^2.0.0
   mcsm_jobs:
     path: ../mcsm_jobs
   mcsm_look:
@@ -35,20 +34,3 @@ dev_dependencies:
 dependency_overrides:
   flutter_gpu:
     path: ../../third_party/flutter_gpu
-flutter:
-  assets:
-    - flutter_scene_generated/
-    - path: flutter_scene_generated/metal_ios/
-      platforms:
-        - ios
-    - path: flutter_scene_generated/metal_desktop/
-      platforms:
-        - macos
-    - path: flutter_scene_generated/opengl_es_vulkan/
-      platforms:
-        - android
-        - linux
-        - windows
-    - path: flutter_scene_generated/opengl_es/
-      platforms:
-        - web

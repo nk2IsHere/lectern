@@ -15,7 +15,6 @@ import 'package:flutter_scene/scene.dart';
 // native, but its analyzer stub has no texture-to-texture copy).
 import 'package:flutter_gpu/gpu.dart' as gpu;
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:vector_math/vector_math.dart';
 
 /// A number rounded to 5 decimals for the log (flips are large; noise isn't
@@ -37,44 +36,6 @@ Map<String, Object?> lightRecord(TtLight l) => {
   'pos': v5(l.position.storage),
   'dir': v5(l.direction.storage),
 };
-
-/// One look object's inputs and result: its bounds, whether the solve was
-/// reused, its slots (light, fade, lit), SH, probe and the constants packed
-/// for its materials. [mismatch]: packed keys whose value differs from
-/// what the object's materials hold at paint time (another writer);
-/// [sharedWith]: other objects using one of its materials.
-Map<String, Object?> objectRecord(
-  LookObjectView o, {
-  List<String> mismatch = const [],
-  List<String> sharedWith = const [],
-}) {
-  final l = o.look;
-  final lit = l.lighting;
-  return {
-    'agent': l.agent,
-    'group': l.group,
-    if (l.lightmapped) 'lightmapped': true,
-    'center': v5(l.center.storage),
-    'radius': r5(l.radius),
-    'reused': l.reused,
-    'prevSlot0': l.previousSlot0?.name,
-    if (l.probePoint case final p?)
-      'probe': {'cell': l.probeCell, 'at': v5(p.storage)},
-    if (lit != null) ...{
-      'slots': [
-        for (final s in lit.slots)
-          {'light': s.light.name, 'fade': r5(s.fade), 'lit': s.lit},
-      ],
-      'sh': [for (final c in lit.sh) v5(c.storage)],
-      'shMin': v5(lit.shMin.storage),
-      'shadowLight': lit.shadowLight?.name,
-    },
-    if (o.packed case final p?)
-      'packed': {for (final e in p.entries) e.key: v5(e.value.storage)},
-    if (mismatch.isNotEmpty) 'mismatch': mismatch,
-    if (sharedWith.isNotEmpty) 'sharedWith': sharedWith,
-  };
-}
 
 /// Whether a Telltale-frame sphere is in [viewProjection]'s frustum
 /// (flutter_scene's world is the Telltale frame mirrored in z).
@@ -111,7 +72,6 @@ class FrameRecorder {
 
   /// This tick's record, waiting for its paint (or the next tick).
   Map<String, Object?>? _pending;
-  List<(String, PreprocessedMaterial, Map<String, Vector4>)> _checks = [];
 
   /// Frames copied off the GPU, waiting to be scaled.
   final _images = <(String, gpu.Texture)>[];
@@ -157,12 +117,7 @@ class FrameRecorder {
   }
 
   /// One applied game frame: [record] is built only while recording.
-  /// [checks] are (object id, material, packed) to verify at paint.
-  void tick(
-    Map<String, Object?> Function() record, {
-    List<(String, PreprocessedMaterial, Map<String, Vector4>)> Function()?
-    checks,
-  }) {
+  void tick(Map<String, Object?> Function() record) {
     if (_dir == null) return;
     _flushPending();
     if (_clock.elapsedMicroseconds > _seconds * 1e6) {
@@ -170,57 +125,25 @@ class FrameRecorder {
       return;
     }
     _pending = {'n': _n++, ...record()};
-    _checks = checks?.call() ?? [];
   }
 
-  /// After the scene rendered this paint: the frame's image (a GPU copy of
-  /// the swapchain texture) and the paint-time check of its materials.
-  void painted(
-    Scene scene, {
-    required bool paced,
-    Map<String, Object?>? Function()? shadow,
-    Object? source,
-  }) {
+  /// After the frame painted: its image (a GPU copy of the renderer's back
+  /// buffer, [source]).
+  void painted(Scene scene, {required bool paced, Object? source}) {
     final p = _pending;
     if (_dir == null || p == null) return;
     final stem = (p['n'] as int).toString().padLeft(4, '0');
     final name = '$stem.png';
-    // [source]: S2's back buffer, the whole frame, when S2's renderer drew it.
-    final src =
-        (source ?? scene.surface.lastSwapchainColorTexture(0)) as gpu.Texture?;
+    final src = source as gpu.Texture?;
     if (src != null && _images.length + _queue.length >= maxImages) {
       p['pngDropped'] = true;
     } else if (src != null) {
       _copy(src, name);
       p['png'] = name;
-      _layerStem = stem;
     }
     p['painted'] = true;
     if (paced) p['paced'] = true;
-    if (shadow?.call() case final sh?) p['shadow'] = sh;
-    final bad = <String, List<String>>{};
-    for (final (id, m, packed) in _checks) {
-      for (final MapEntry(:key, :value) in packed.entries) {
-        if (m.parameters.getVec4(key) != value) (bad[id] ??= []).add(key);
-      }
-    }
-    if (bad.isNotEmpty) p['paintMismatch'] = bad;
     _flushPending();
-    _drain();
-  }
-
-  /// The frame [painted] last copied ('NNNN'); its UI layers take its name.
-  String? _layerStem;
-
-  /// After a UI scene rendered over the frame [painted] last copied: that
-  /// scene's own image (each UI scene renders into its own surface, which
-  /// the 3D frame's copy doesn't hold), as `NNNN.<tag>.png`.
-  void paintedLayer(Scene scene, String tag) {
-    final stem = _layerStem;
-    if (_dir == null || stem == null) return;
-    final src = scene.surface.lastSwapchainColorTexture(0) as gpu.Texture?;
-    if (src == null) return;
-    _copy(src, '$stem.$tag.png');
     _drain();
   }
 
@@ -421,10 +344,8 @@ int _crc32(List<List<int>> parts) {
   return c ^ 0xffffffff;
 }
 
-/// The record of one applied frame: time, dt, camera, the lights, the
-/// shadow light and fits, and every shown look object in [camera]'s view
-/// (characters and props; lightmapped sets excluded).
-Map<String, Object?> lookFrameRecord({
+/// The record of one applied frame: time, dt and camera.
+Map<String, Object?> frameRecord({
   required double t,
   required int frame,
   required double dt,
@@ -432,109 +353,23 @@ Map<String, Object?> lookFrameRecord({
   required bool presented,
   String? cameraAgent,
   Camera? camera,
-  Matrix4? viewProjection,
-  LookBinding? look,
-}) {
-  final objects = <Map<String, Object?>>[];
-  if (look != null) {
-    final views = [
-      for (final o in look.debugObjects())
-        if (o.shown &&
-            !o.look.lightmapped &&
-            sphereInView(o.look.center, o.look.radius, viewProjection))
-          o,
-    ];
-    // Which objects share a material (one parameter block, two writers).
-    final owners = <PreprocessedMaterial, List<String>>{};
-    for (final o in look.debugObjects()) {
-      for (final m in o.materials) {
-        (owners[m] ??= []).add('${o.look.agent}|${o.look.group}');
-      }
-    }
-    for (final o in views) {
-      final id = '${o.look.agent}|${o.look.group}';
-      final shared = <String>{
-        for (final m in o.materials)
-          for (final w in owners[m]!)
-            if (w != id) w,
-      };
-      final mismatch = <String>{
-        if (o.packed case final p?)
-          for (final m in o.materials)
-            for (final MapEntry(:key, :value) in p.entries)
-              if (m.parameters.getVec4(key) != value) key,
-      };
-      objects.add(
-        objectRecord(
-          o,
-          mismatch: mismatch.toList(),
-          sharedWith: shared.toList(),
-        ),
-      );
-    }
-  }
-  return {
-    'frame': frame,
-    't': r5(t),
-    'dt': r5(dt),
-    'wall': r5(wall),
-    'presented': presented,
-    'camera': {
-      'agent': cameraAgent,
-      if (camera != null) ...{
-        'eye': v5(camera.position.storage),
-        'forward': v5(camera.forward.storage),
-        'up': v5(camera.up.storage),
-        if (camera.projection case final PerspectiveProjection p) ...{
-          'fovY': r5(p.fovRadiansY * radians2Degrees),
-          'near': r5(p.near),
-          'far': r5(p.far),
-        },
+}) => {
+  'frame': frame,
+  't': r5(t),
+  'dt': r5(dt),
+  'wall': r5(wall),
+  'presented': presented,
+  'camera': {
+    'agent': cameraAgent,
+    if (camera != null) ...{
+      'eye': v5(camera.position.storage),
+      'forward': v5(camera.forward.storage),
+      'up': v5(camera.up.storage),
+      if (camera.projection case final PerspectiveProjection p) ...{
+        'fovY': r5(p.fovRadiansY * radians2Degrees),
+        'near': r5(p.near),
+        'far': r5(p.far),
       },
     },
-    if (look != null) ...{
-      'exposure': r5(look.exposure),
-      // The game's Render Quality level as the look drew it (0 top).
-      'renderQuality': look.renderQuality,
-      'lights': [for (final l in look.frame.lights) lightRecord(l)],
-    },
-    'objects': objects,
-  };
-}
-
-/// The shadow pass as this paint drew it: the casters drawn (atlas tile
-/// order), the shadow light and each drawn caster's fit.
-Map<String, Object?>? shadowRecord(LookBinding? look) {
-  final sh = look?.shadows;
-  if (sh == null) return null;
-  return {
-    'count': sh.count,
-    'casters': sh.drawn,
-    'drawn': sh.occlusionDrawn,
-    'dir': v5(sh.light.direction.storage),
-    'intensity': r5(sh.light.intensity),
-    'fits': {
-      for (final a in sh.drawn)
-        if (sh.debugFits[a] case final f?)
-          a: {
-            'min': v5(f.min.storage),
-            'max': v5(f.max.storage),
-            'near': r5(f.near),
-            'far': r5(f.far),
-          },
-    },
-  };
-}
-
-/// The paint-time check of [look]'s shown objects: each one's materials
-/// against the constants packed for it this tick.
-List<(String, PreprocessedMaterial, Map<String, Vector4>)> lookChecks(
-  LookBinding? look,
-) => [
-  if (look != null)
-    for (final o in look.debugObjects())
-      if (o.shown && !o.look.lightmapped)
-        if (o.packed case final p?)
-          for (final m in o.materials)
-            ('${o.look.agent}|${o.look.group}', m, p),
-];
+  },
+};

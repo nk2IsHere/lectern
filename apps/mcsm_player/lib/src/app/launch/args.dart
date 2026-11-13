@@ -12,7 +12,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--catch=on|off] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--s2-build=isolate|inline] [--renderer=old|new] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off] [--glow-mask=prepass|own] [--retained=on|off] [--gc=paced|vm] [--snapshots=on|off|read|write] [--instancing=on|all|off|<maps,gbuffer,colour>] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--catch=on|off] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--sim=inline|isolate] [--s2-build=isolate|inline] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--window=WxH] [--render-quality=<1-9>] [--gc=paced|vm] [--snapshots=on|off|read|write] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -23,9 +23,7 @@ class PlayerArgs {
     this.height,
     this.until,
     this.audio,
-    this.telltaleLook,
     this.camera,
-    this.glow,
     this.input,
     this.seed,
     this.startAt,
@@ -36,7 +34,6 @@ class PlayerArgs {
     this.background = false,
     this.start,
     this.choices,
-    this.ui,
     this.saves,
     this.load,
     this.recordFrames = const [],
@@ -45,28 +42,20 @@ class PlayerArgs {
     this.reviewAt,
     this.dumpAt,
     this.panel = false,
-    this.cull = 'on',
     this.sim = 'inline',
     this.s2Build = 'inline',
-    this.newRenderer = false,
     this.preload = true,
     this.snapshotRead = true,
     this.snapshotWrite = true,
     this.snapshotWriteAsked = false,
     this.prewarm = false,
-    this.uiPreload = false,
-    this.sharedTargets = true,
-    this.glowMaskOverPrepass = true,
-    this.retainedDraws = true,
     this.gcPaced = true,
-    this.instancing = const {'maps'},
     this.renderScale = 1,
     this.audioMuted = false,
     this.mixer = 'native',
     this.renderQuality,
     Map<String, String>? renderPrefs,
     this.renderPrefsGiven = false,
-    this.aa,
     this.pad = true,
     this.autopilotPad = false,
     this.inputDeviceGiven = false,
@@ -116,63 +105,23 @@ class PlayerArgs {
   /// `--render-pref` was on the command line (it beats the launcher's).
   final bool renderPrefsGiven;
 
-  /// `--aa=game|smaa|fxaa|off`: the frame's final anti-aliasing in place of
-  /// the game's choice (the prefs' "FX anti-aliasing" and the render quality
-  /// level; see formats/telltale/visual/post.md, "Anti-aliasing"). Null (game):
-  /// the game decides — SMAA at the top level, as the shipped PC game.
-  final String? aa;
-
   /// `--mixer=native|dart`: the
   /// audio renders in the native mixer (default: off the Dart heap, in the
   /// output device's callback in real time) or in mcsm_audio's Dart engine
   /// (the reference). Both render the same bits.
   final String mixer;
 
-  /// `--prewarm=on|off`: a 3D or UI scene's render pipelines are built when
-  /// it is first shown (the switch, under the game's black-out), by one
-  /// offscreen frame thrown away (LookBinding.prewarm), rather than on each
-  /// item's first draw in play. Real time's default is on, a capture's off
-  /// (its frames are the same either way).
+  /// `--prewarm=on|off`: the renderer makes a scene ready (its draws'
+  /// pipelines and resources) when the game adds it, over the frames before
+  /// its switch, rather than on each draw's first use in play. Real time's
+  /// default is on, a capture's off (its frames are the same either way).
   final bool prewarm;
-
-  /// `--ui-preload=on|off`: every UI scene's host loads (and, with
-  /// [prewarm], warms up) before play starts, rather than the first time
-  /// the game opens the scene, mid-play. Real time's default is on; a
-  /// capture loads hosts as the game opens them.
-  final bool uiPreload;
-
-  /// One set of intermediate render targets shared by every scene, and the
-  /// targets of a scene that stopped drawing released (`--shared-targets`,
-  /// default on; flutter_scene P11, mcsm_look_scene shared_targets.dart).
-  final bool sharedTargets;
-
-  /// The glow mask as the exe draws it, over the frame's depth prepass with
-  /// only the glow items (`--glow-mask=prepass`, the default; macOS, where
-  /// the occlusion pass draws the prepass), or every opaque item into the
-  /// mask's own depth (`own`; mcsm_look_scene TtGlow.maskOverPrepass).
-  final bool glowMaskOverPrepass;
-
-  /// Retained draws for the shadow occlusion pass (`--retained=on`, the
-  /// default; the mcsm6 engine's draw lists, otherwise ignored): each static
-  /// item's draw recorded once and replayed, byte-identical to encoding it
-  /// (mcsm_look_scene retained_occlusion.dart).
-  final bool retainedDraws;
 
   /// `--gc=paced` (the default): the Dart VM runs no idle-time collections
   /// (frames run at its normal thresholds; idle time is let through only
   /// while GPU memory awaiting finalization grows: gc_pacing.dart);
   /// `--gc=vm` leaves it to the VM's own policy.
   final bool gcPaced;
-
-  /// Instanced draws: a second copy of every skin's joints in one texture a
-  /// frame (flutter_scene P36 JointPool), and draws that differ only per
-  /// agent merged into instanced draws in the shadow maps, the G-buffer and
-  /// the colour pass (mcsm_look_scene). `--instancing=on` (the default) is
-  /// the shadow maps only: measured on the M2 Pro and the Linux RTX, the
-  /// G-buffer's and the colour pass's instanced draws cost more than the
-  /// draws they replace; `all`, `off` or a list of `maps`, `gbuffer`,
-  /// `colour` for A/B checks.
-  final Set<String> instancing;
 
   /// The 3D scenes' render resolution as a fraction of the window's pixels
   /// (`--render-scale=<0.25-1>`, default 1: the window's pixels, as the exe
@@ -209,17 +158,6 @@ class PlayerArgs {
   /// build isolate, the default with an isolate sim) or `inline` (the UI
   /// isolate; always with an inline sim, whose texts resolve live).
   final String s2Build;
-
-  /// `--renderer=new`: an S1 slice's frame, its UI scenes included,
-  /// through the renderer S2 draws with (S1's builder, the renderer
-  /// merge's M3); `old` (default): S1's look on flutter_scene.
-  final bool newRenderer;
-
-  /// `--cull`: `on` (default) skips skinned agents wholly outside a pass's
-  /// view (AgentBounds); `off` draws them all; `ab` (capture) writes each
-  /// frame both ways from one state (`frame_<t>.png` culled,
-  /// `frame_<t>.nocull.png` not), `aa` both unculled (the control).
-  final String cull;
 
   /// `--panel=on`: the F1 debug panel starts open (profiling it unattended).
   final bool panel;
@@ -269,11 +207,6 @@ class PlayerArgs {
       route == null &&
       input == null;
 
-  /// How the UI draws (`--ui`): `assets` (the UI scenes' own meshes,
-  /// or `overlay` (the placeholder 2D overlay);
-  /// null: assets when the slice has UI scenes' .fscene files.
-  final String? ui;
-
   /// Where the game starts (`--start`): `episode` (a new game: the
   /// prologue), `continue` (the store's latest save, as the
   /// main menu's Continue) or `treehouse` (the slice
@@ -302,18 +235,10 @@ class PlayerArgs {
   /// Play (real time) or render (capture: `audio.wav`) the audio.
   final bool audio;
 
-  /// S1's look (mcsm_look's TtMesh materials, default) or flutter_scene's PBR
-  /// default (`--look=pbr`, for comparison).
-  final bool telltaleLook;
-
   /// A debug view instead of the runtime's camera: eye and target in the
   /// Telltale world frame, vertical field of view in degrees (e.g. a sun
   /// check); null: the scene's cameras.
   final ({List<double> eye, List<double> target, double fovDegrees})? camera;
-
-  /// The glow render feature (feature 4, on on PC);
-  /// `--glow=off` for comparisons.
-  final bool glow;
 
   /// An input script (mcsm_game's InputScript) fed to the session.
   final String? input;
@@ -384,9 +309,7 @@ class PlayerArgs {
         'size',
         'until',
         'audio',
-        'look',
         'camera',
-        'glow',
         'input',
         'seed',
         'start-at',
@@ -399,7 +322,6 @@ class PlayerArgs {
         'input-device',
         'start',
         'choices',
-        'ui',
         'saves',
         'load',
         'record-frames',
@@ -408,23 +330,15 @@ class PlayerArgs {
         'review-at',
         'dump-at',
         'panel',
-        'cull',
         'sim',
         's2-build',
-        'renderer',
         'preload',
         'snapshots',
         'mixer',
         'prewarm',
-        'ui-preload',
-        'shared-targets',
-        'glow-mask',
-        'retained',
         'gc',
-        'instancing',
         'render-scale',
         'render-quality',
-        'aa',
         // Read by MainFlutterWindow.swift (an unattended window's size).
         'window',
         // Read by the runners (the Dart VM's new-generation size, MB; the
@@ -494,11 +408,6 @@ class PlayerArgs {
         'off' => false,
         final v => throw UsageError('--audio wants on, off or mute, got "$v"'),
       },
-      switch (opts['look'] ?? 'telltale') {
-        'telltale' => true,
-        'pbr' => false,
-        final v => throw UsageError('--look wants telltale or pbr, got "$v"'),
-      },
       switch (opts['camera']) {
         null => null,
         final v => () {
@@ -520,11 +429,6 @@ class PlayerArgs {
             fovDegrees: num(parts[2], '--camera fovY'),
           );
         }(),
-      },
-      switch (opts['glow'] ?? 'on') {
-        'on' => true,
-        'off' => false,
-        final v => throw UsageError('--glow wants on or off, got "$v"'),
       },
       opts['input'],
       switch (opts['seed']) {
@@ -549,11 +453,6 @@ class PlayerArgs {
         ),
       },
       profile: opts['profile'],
-      ui: switch (opts['ui']) {
-        null => null,
-        final v when v == 'assets' || v == 'overlay' => v,
-        final v => throw UsageError('--ui wants assets or overlay, got "$v"'),
-      },
       start: switch (opts['start']) {
         null => null,
         final v when const {'episode', 'treehouse', 'continue'}.contains(v) =>
@@ -610,10 +509,6 @@ class PlayerArgs {
         null => null,
         final t => num(t, '--dump-at'),
       },
-      cull: switch (opts['cull'] ?? 'on') {
-        final v when const {'on', 'off', 'ab', 'aa'}.contains(v) => v,
-        final v => throw UsageError('--cull wants on, off, ab or aa, got "$v"'),
-      },
       panel: switch (opts['panel'] ?? 'off') {
         'on' => true,
         'off' => false,
@@ -632,11 +527,6 @@ class PlayerArgs {
         final v => throw UsageError(
           '--s2-build wants inline or isolate, got "$v"',
         ),
-      },
-      newRenderer: switch (opts['renderer'] ?? 'old') {
-        'new' => true,
-        'old' => false,
-        final v => throw UsageError('--renderer wants new or old, got "$v"'),
       },
       background: background,
       audioMuted: opts['audio'] == 'mute',
@@ -673,55 +563,14 @@ class PlayerArgs {
           _ => throw UsageError('--render-quality wants 1 to 9, got "$v"'),
         },
       },
-      aa: switch (opts['aa'] ?? 'game') {
-        'game' => null,
-        final v when const {'smaa', 'fxaa', 'off'}.contains(v) => v,
-        final v => throw UsageError(
-          '--aa wants game, smaa, fxaa or off, got "$v"',
-        ),
-      },
-      uiPreload: switch (opts['ui-preload'] ??
-          (opts['capture'] == null ? 'on' : 'off')) {
-        'on' => true,
-        'off' => false,
-        final v => throw UsageError('--ui-preload wants on or off, got "$v"'),
-      },
       renderScale: switch (double.tryParse(opts['render-scale'] ?? '1')) {
         final v? when v >= 0.25 && v <= 1 => v,
         _ => throw UsageError('--render-scale wants 0.25 to 1'),
-      },
-      sharedTargets: switch (opts['shared-targets'] ?? 'on') {
-        'on' => true,
-        'off' => false,
-        final v => throw UsageError(
-          '--shared-targets wants on or off, got "$v"',
-        ),
-      },
-      retainedDraws: switch (opts['retained'] ?? 'on') {
-        'on' => true,
-        'off' => false,
-        final v => throw UsageError('--retained wants on or off, got "$v"'),
       },
       gcPaced: switch (opts['gc'] ?? 'paced') {
         'paced' => true,
         'vm' => false,
         final v => throw UsageError('--gc wants paced or vm, got "$v"'),
-      },
-      instancing: switch (opts['instancing'] ?? 'on') {
-        'on' => const {'maps'},
-        'all' => const {'maps', 'gbuffer', 'colour'},
-        'off' => const <String>{},
-        final v
-            when v
-                .split(',')
-                .every(
-                  (p) => const {'maps', 'gbuffer', 'colour'}.contains(p),
-                ) =>
-          v.split(',').toSet(),
-        final v => throw UsageError(
-          '--instancing wants on, all, off or a list of maps, gbuffer, colour; '
-          'got "$v"',
-        ),
       },
       autopilotPad: opts['autopilot'] == 'pad',
       inputDeviceGiven: opts['input-device'] != null,
@@ -736,13 +585,6 @@ class PlayerArgs {
         'on' => true,
         'off' => false,
         final v => throw UsageError('--pad wants on or off, got "$v"'),
-      },
-      glowMaskOverPrepass: switch (opts['glow-mask'] ?? 'prepass') {
-        'prepass' => true,
-        'own' => false,
-        final v => throw UsageError(
-          '--glow-mask wants prepass or own, got "$v"',
-        ),
       },
     );
   }

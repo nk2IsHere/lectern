@@ -26,12 +26,9 @@ extension _PlayerStack on _PlayerAppState {
                 child: CustomPaint(
                   painter: _ScenePainter(
                     s.shownScene,
-                    _camera,
+                    paintFrame: s.s2!.paint,
                     held: !s.presenting,
-                    beforeRender: s.beforeRender,
-                    onSize: s.setScreen,
                     afterRender: s.drawOverlay,
-                    s2Paint: s.s2?.paint,
                     viewportOf: _screen,
                     onTiming: _section,
                     onRendered: (scene, paced) {
@@ -39,7 +36,6 @@ extension _PlayerStack on _PlayerAppState {
                         _frames.painted(
                           scene,
                           paced: paced,
-                          shadow: () => shadowRecord(s.look),
                           source: s.s2?.runner.presented,
                         );
                       }

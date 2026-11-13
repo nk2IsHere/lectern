@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui show Image, instantiateImageCodec;
-import 'dart:ui' show Canvas, Rect, Size;
+import 'dart:ui' show Canvas, Rect;
 
 import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:flutter_scene/scene.dart';
@@ -10,18 +10,14 @@ import 'package:flutter_scene/scene.dart';
 import 'package:flutter_scene/src/gpu/gpu.dart' as fsgpu;
 import 'package:mcsm_audio_out/mcsm_audio_out.dart';
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_look/mcsm_look.dart'
-    show FinalAntiAliasing, ShaderIndex, RenderPrefs;
-import 'package:mcsm_look_scene/mcsm_look_scene.dart';
+import 'package:mcsm_look/mcsm_look.dart' show ShaderIndex, RenderPrefs;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
-import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
+import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show Log;
 import 'package:vector_math/vector_math.dart' show Vector3;
 
 import '../../binding/camera.dart';
 import '../../binding/overlay_view.dart';
-import '../../binding/particles.dart';
 import '../../binding/scene_binding.dart';
-import '../../binding/world_text.dart';
 import '../../sim/isolate_sim.dart';
 import '../../sim/sim_client.dart';
 import '../../sim/sim_host.dart';
@@ -69,11 +65,13 @@ class Session {
       (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
   ]);
 
-  /// The other 3D scenes drawn this frame (active, not hidden, besides the
-  /// shown one; the exe draws every scene record: the Ep102 recap's
-  /// `adv_previouslyOnMC102` over the Ep101 copy it added), as of the last
-  /// [syncHosts].
-  var _over3d = <SceneHost>[];
+  /// Whether [scene] is a UI scene with its own assets.
+  bool _isUi(String scene) => view.slice.sceneList.any(
+    (s) =>
+        s.kind == 'ui' &&
+        s.fscene != null &&
+        s.name.toLowerCase() == scene.toLowerCase(),
+  );
 
   /// After a game tick: preloads the scenes the game asked for, shows the
   /// current one (loading it now when no preload covered it: the game's
@@ -102,23 +100,9 @@ class Session {
     if (!identical(h, shown)) {
       onTiming?.call('load.host', sw.elapsedMicroseconds / 1000);
     }
-    // Its pipelines build at the switch, under the game's black-out, not on
-    // each item's first draw in play.
-    if (h != null && _args.prewarm) await _prewarm(h);
     if (episode && h != null && !identical(h, shown)) {
       runtime.log.add(runtime.time, 'host', {'scene': h.sceneFile});
     }
-    // The other drawn 3D scenes: SceneLoader preloaded them, else they
-    // load now (the game's sounds wait for them: switchesShown).
-    final over = <SceneHost>[];
-    for (final s in view.active) {
-      if (s.hidden || !_is3d(s.name)) continue;
-      if (s.name.toLowerCase() == target?.toLowerCase()) continue;
-      final o = await hosts.ensure(s.name);
-      if (_args.prewarm) await _prewarm(o);
-      over.add(o);
-    }
-    _over3d = over;
     hosts.retain({
       for (final s in view.active)
         if (_is3d(s.name)) s.name,
@@ -138,133 +122,25 @@ class Session {
         s.ahead(sc.name);
       }
     }
-    if (uiAssets) await _syncUi();
   }
 
-  /// Whether the UI scenes draw from their own assets: `--ui=assets`, by default when the slice has UI .fscene files.
-  late final bool uiAssets =
-      _args.ui != 'overlay' &&
-      view.slice.sceneList.any((s) => s.kind == 'ui' && s.fscene != null);
-
-  /// The UI scenes' hosts (one per active UI scene with a .fscene), by
-  /// lower-cased scene file; each draws over the 3D frame in the exe's
-  /// scene order (layer, render priority, activation).
-  final _ui = <String, SceneHost>{};
-  final _uiLoading = <String, Future<SceneHost>>{};
-
-  /// Loads and warms up the host of every UI scene the slice has, before
-  /// play (real time): a UI scene the game opened for the first time would
-  /// load in that frame's tick (a few hundred ms for the bigger ones).
-  /// The episode slice holds the UI scenes its resource sets mount, so
-  /// each is one the episode can open. Parsing runs on worker isolates
-  /// ([loadSlice]), a few hosts at a time; the GPU side and the warm-up
-  /// frames run here, one host at a time. Returns how many it loaded.
-  Future<int> preloadUi() async {
-    if (!episode || !uiAssets) return 0;
-    final names = [
-      for (final s in view.slice.sceneList)
-        if (s.kind == 'ui' && s.fscene != null) s.name,
-    ];
-    final sw = Stopwatch()..start();
-    var next = 0, loaded = 0;
-    Future<void> worker() async {
-      while (next < names.length) {
-        final name = names[next++];
-        final key = name.toLowerCase();
-        if (_ui.containsKey(key)) continue;
-        final h = await (_uiLoading[key] ??= _loadHost(name));
-        _uiLoading.remove(key);
-        _ui[key] ??= h;
-        loaded++;
-      }
-    }
-
-    await Future.wait([for (var i = 0; i < 4; i++) worker()]);
-    final loadMs = sw.elapsedMilliseconds;
-    if (_args.prewarm) {
-      for (final h in _ui.values) {
-        await _prewarm(h);
-      }
-    }
-    _log(
-      'ui preload: $loaded UI scene hosts in ${sw.elapsedMilliseconds} ms '
-      '(load $loadMs ms, prewarm ${sw.elapsedMilliseconds - loadMs} ms)',
-    );
-    return loaded;
-  }
+  /// Whether the UI scenes draw from their own assets (the slice has UI
+  /// .fscene files): else the overlay paints the game's texts itself.
+  late final bool uiAssets = view.slice.sceneList.any(
+    (s) => s.kind == 'ui' && s.fscene != null,
+  );
 
   final _uiNoted = <String>{};
 
-  /// Realizes every pending runtime-created agent of the shown hosts
+  /// Realizes every pending runtime-created agent of the shown host
   /// (capture frames).
   Future<bool> settleRuntimeAgents() async {
     var any = false;
-    for (final h in [?hosts.current, ..._over3d, ..._ui.values]) {
+    if (hosts.current case final h?) {
       if (await h.settleRuntimeAgents(view, _args.slice)) any = true;
     }
     return any;
   }
-
-  /// Diagnostics (`MCSM_UI_DUMP=<file>`): each UI host's mesh nodes with
-  /// their effective visibility and world position, appended per call.
-  void dumpUi(String tag) {
-    final path = Platform.environment['MCSM_UI_DUMP'];
-    if (path == null) return;
-    final b = StringBuffer('== $tag\n');
-    for (final MapEntry(:key, value: h) in _ui.entries) {
-      final active = view.active.any(
-        (s) => s.name.toLowerCase() == key && !s.hidden,
-      );
-      b.writeln('-- $key active=$active');
-      void walk(Node n, bool vis, String path) {
-        final v = vis && n.visible;
-        if (n.mesh != null) {
-          final t = n.globalTransform.getTranslation();
-          final sc = n.globalTransform.getMaxScaleOnAxis();
-          b.writeln(
-            '  ${v ? 'V' : '-'} $path/${n.name} '
-            '(${t.x.toStringAsFixed(2)}, ${t.y.toStringAsFixed(2)}, '
-            '${t.z.toStringAsFixed(2)}) s=${sc.toStringAsFixed(2)}',
-          );
-        }
-        for (final c in n.children) {
-          walk(c, v, n.name);
-        }
-      }
-
-      walk(h.binding.root, true, '');
-      for (final MapEntry(key: n, value: t) in h.worldText.debugTexts.entries) {
-        if (t != null && t.isNotEmpty) b.writeln('  built $n: $t');
-      }
-      for (final c in h.scene.root.children) {
-        if (!c.name.startsWith('text:')) continue;
-        b.writeln(
-          '  text ${c.name} visible=${c.visible} parts=${[for (final m in c.children) '${m.name}:${m.visible}:${m.renderOrder}']}',
-        );
-      }
-    }
-    File(path).writeAsStringSync(b.toString(), mode: FileMode.append);
-  }
-
-  /// Capture frames: every text pass finished for this frame's state.
-  Future<void> settleTexts() async {
-    await worldText?.settle();
-    for (final h in [..._over3d, ..._ui.values]) {
-      await h.worldText.settle();
-    }
-  }
-
-  /// Waits for every shown look's pending texture swaps (a capture renders
-  /// the frame's state, not whatever has loaded by then).
-  Future<void> settleTextures() async {
-    for (final h in [?hosts.current, ..._over3d, ..._ui.values]) {
-      await h.look?.settleTextures();
-    }
-  }
-
-  /// This frame's draws over the shown scene (UI scenes, other 3D scenes),
-  /// in the exe's scene order (set by [apply]): the 3D ones with their look.
-  var _uiDraws = <(Scene, Camera, LookBinding?)>[];
 
   /// The current host's scene (rendered), else an empty one.
   Scene get scene => hosts.current?.scene ?? _blank;
@@ -373,50 +249,6 @@ class Session {
   /// The real-time audio output (the sim's bridge plays into it).
   AudioOutput? output;
 
-  /// S1's look (null with `--look=pbr`): the current host's.
-  LookBinding? get look => hosts.current?.look;
-
-  /// The particle emitters (the current host's).
-  ParticleBinding? get particles => hosts.current?.particles;
-
-  /// World-space Text2 agents (the signpost; the current host's).
-  WorldTextBinding? get worldText => hosts.current?.worldText;
-
-  /// After the scene's tick, before its render: the look's view culling,
-  /// shadow maps and occlusion buffer (LookBinding.beforeRender; casters out
-  /// of [camera]'s view over [viewport] are skipped).
-  void beforeRender({Camera? camera, Size? viewport}) {
-    if (!drawScene) return;
-    // The frame's render-to-texture targets first (before the scene's own
-    // views; see formats/telltale/visual/materials.md, "Render to texture and
-    // camera Exclude Agents"), seeing this tick's state; the window's aspect is
-    // the frame viewport's.
-    if (viewport != null && viewport.width > 0 && viewport.height > 0) {
-      look?.renderTextures(
-        scene,
-        aspect: viewport.width / viewport.height,
-        sceneName: hosts.current?.sceneFile,
-      );
-    }
-    look?.beforeRender(
-      scene,
-      viewProjection: camera == null || viewport == null
-          ? null
-          : camera.getViewTransform(viewport),
-    );
-  }
-
-  /// The render size (the shadow receivers read sRandomLookup per pixel).
-  void setScreen(double width, double height) {
-    if (_screen == (width, height)) return;
-    _screen = (width, height);
-    for (final h in [...hosts.all, ..._ui.values]) {
-      h.look?.setScreen(width * h.renderScale, height * h.renderScale);
-    }
-  }
-
-  (double, double)? _screen;
-
   /// Whether the last applied frame is presented: RenderDelay (the light
   /// composer's after a camera switch, CameraLens's, …) holds frames
   /// unrendered (the exe draws nothing, so the previous frame stays on
@@ -447,11 +279,19 @@ class Session {
     await Scene.initializeStaticResources();
     await Scene.preload();
     // The backend Flutter GPU renders on (mcsm8 engines say: metal, vulkan
-    // or gles), in the log once.
+    // or gles), in the log once. The renderer needs Metal or Vulkan (its
+    // passes bind several targets, storage and compute): a GLES device
+    // can't play (the renderer merge's design, "The GLES-only machines").
     log(
       'renderer: ${fsgpu.mcsmBackend ?? 'unknown (not an mcsm8 engine)'}, '
       'engine features ${fsgpu.mcsmEngineFeatures}',
     );
+    if (fsgpu.mcsmBackend == 'gles') {
+      throw StateError(
+        'this device renders only with OpenGL ES: the game needs Metal or '
+        'Vulkan',
+      );
+    }
     final chosen = (
       route: route,
       script: script,
@@ -475,34 +315,29 @@ class Session {
     final view = GameView(SliceIndex(a.slice), log: sim.sharedLog)
       ..onInput = sim.post;
     if (sim case InlineSim(:final host)) view.liveText = host.liveText;
-    // S2's slices draw with S2's own renderer (the exe's passes); its plans
-    // are built on the S2 build isolate, whose replica hears every snapshot
-    // from the first.
-    final s2Index = view.slice.season == 's2'
-        ? ShaderIndex.load(a.slice)
-        : null;
-    // `--renderer=new`: an S1 slice's 3D frame through the renderer S2 draws
-    // with (S1's builder over a replica), over the S1 programs its cook
-    // wrote (`mcsm cook <slice> --programs`: cooked/).
-    final s1Index = s2Index == null && a.newRenderer
+    // The renderer draws the frame: S2's slices with S2's own passes over
+    // their shaders, S1's with S1's builder over the programs its cook
+    // wrote (`mcsm cook <slice> --programs`: cooked/). Its plans are built
+    // on the build isolate, whose replica hears every snapshot from the
+    // first.
+    final s1 = view.slice.season != 's2';
+    final index = s1
         ? ShaderIndex.load('${a.slice}/cooked') ?? ShaderIndex.load(a.slice)
-        : null;
-    if (s2Index == null && a.newRenderer && s1Index == null) {
-      log(
-        'renderer: ${a.slice} has no cooked S1 programs '
-        '(mcsm cook --programs): the old look draws',
+        : ShaderIndex.load(a.slice);
+    if (index == null) {
+      throw StateError(
+        '${a.slice} has no ${s1 ? 'cooked S1 programs (mcsm cook <slice> '
+                  '--programs)' : 'S2 shaders'}: the renderer cannot draw it',
       );
     }
     S2BuildIsolate? s2Build;
-    if ((s2Index != null || s1Index != null) &&
-        !sim.inline &&
-        a.s2Build == 'isolate') {
+    if (!sim.inline && a.s2Build == 'isolate') {
       final b = s2Build = await S2BuildIsolate.spawn(
         a.slice,
         log: log,
         post: sim.post,
         prefs: RenderPrefs.fromPrefs(a.renderPrefs),
-        s1: s1Index != null,
+        s1: s1,
       );
       view
         ..onApply = b.forward
@@ -513,40 +348,32 @@ class Session {
     final s = Session._(sim, view, a, Scene(), log)
       ..pipelined = !sim.inline && a.capture == null
       .._crashed = () => crashed;
-    // S2's slices draw with S2's own renderer (the exe's passes); before
-    // any host loads, as its hosts draw nothing.
-    if (s2Index != null) {
-      s.s2 =
-          S2LookHost.open(
-              view,
-              a.slice,
-              s2Index,
-              log: log,
-              remote: s2Build,
-              prefs: RenderPrefs.fromPrefs(a.renderPrefs),
-            )
-            ..renderScale = a.renderScale
-            ..onTiming = (k, ms) => s.onTiming?.call(k, ms);
-    }
-    if (s1Index != null) {
-      s.s2 =
-          S2LookHost.openWith(
-              view,
-              a.slice,
-              s1Index,
-              s2Build == null
-                  ? await S1PlanMaker.open(view, a.slice, log: log)
-                  : null,
-              remote: s2Build,
-              log: log,
-            )
-            ..renderScale = a.renderScale
-            ..onTiming = (k, ms) => s.onTiming?.call(k, ms);
-      log(
-        'renderer: S1 through the new renderer (its UI scenes included; plans '
-        '${s2Build == null ? 'on this isolate' : 'on the build isolate'})',
-      );
-    }
+    // Before any host loads, as the hosts draw nothing.
+    s.s2 =
+        (s1
+              ? S2LookHost.openWith(
+                  view,
+                  a.slice,
+                  index,
+                  s2Build == null
+                      ? await S1PlanMaker.open(view, a.slice, log: log)
+                      : null,
+                  remote: s2Build,
+                  log: log,
+                )
+              : S2LookHost.open(
+                  view,
+                  a.slice,
+                  index,
+                  log: log,
+                  remote: s2Build,
+                  prefs: RenderPrefs.fromPrefs(a.renderPrefs),
+                ))
+          ..renderScale = a.renderScale
+          ..onTiming = (k, ms) => s.onTiming?.call(k, ms);
+    log(
+      'renderer: plans ${s2Build == null ? 'on this isolate' : 'on the build isolate'}',
+    );
     // A single-scene slice's host is built now, before the first tick, as
     // the scene always was; an episode's hosts follow the game's scenes.
     if (!s.episode) await s.syncHosts();
@@ -593,8 +420,7 @@ class Session {
 
   final Runtime runtime;
 
-  /// S2's renderer, for an S2 slice: it draws the shown 3D scene instead
-  /// of the S1 host's look.
+  /// The renderer (S2's look host, either season's plans).
   S2LookHost? s2;
 
   /// A game session runs until `--until`, the window closes, or the game
@@ -652,13 +478,6 @@ class Session {
     _timings(core.timings);
     // The game's scene changes reach the hosts before anything draws.
     if (episode) await syncHosts();
-    final sw = Stopwatch()..start();
-    // On the raw frame dt, paused or not.
-    particles?.step(dt);
-    for (final h in _over3d) {
-      h.particles.step(dt);
-    }
-    onTiming?.call('particles', sw.elapsedMicroseconds / 1000);
     final pendingAfter = sim.after(trace: traceDraw);
     final after = pendingAfter is AfterFrame
         ? pendingAfter
@@ -670,14 +489,17 @@ class Session {
   /// The run trace's game fields of the last step (real time).
   Map<String, Object?>? trace;
 
-  /// What the player draws: the shown host and the UI hosts.
+  /// What the player draws: the shown host's scene, and the other 3D
+  /// scenes (drawn over it or preloaded) and the active UI scenes, whose
+  /// cameras and texts the renderer reads from the draw answers.
   DrawRequest get drawRequest => DrawRequest(
     hosts.current?.sceneFile,
     {
-      ..._ui.keys,
-      for (final k in hosts.keys)
-        if (k != hosts.current?.sceneFile.toLowerCase()) k,
-    },
+      for (final sc in view.active)
+        if ((uiAssets && _isUi(sc.name)) || (!sc.hidden && _is3d(sc.name)))
+          sc.name.toLowerCase(),
+      for (final k in hosts.keys) k,
+    }..remove(hosts.current?.sceneFile.toLowerCase()),
     texts: view.liveText == null,
     // A frame asked for ahead shows the host its own scene list picks.
     predictShown: pipelined && episode,
@@ -701,27 +523,9 @@ class Session {
     await output?.dispose();
   }
 
-  /// Each UI scene once it rendered over the frame (the frame recorder's
-  /// UI layers).
-  void Function(Scene scene, int index)? onUiRendered;
-
-  /// Whether any of [scene]'s render items is visible (its node chain and
-  /// its primitive), as of the scene's last update.
-  static bool _drawsAnything(Scene scene) {
-    for (final i in scene.renderScene.items) {
-      if (i.visible && i.primitiveVisible) return true;
-    }
-    return false;
-  }
-
   /// Draws the UI overlay over the scene in [rect]: with a game session its
   /// overlay model (texts, timer, fade, cursor); else `ui_overlay`'s fade.
   void drawOverlay(Canvas canvas, Rect rect) {
-    // The 3D scene rendered: its view culling ends (LookBinding.afterRender).
-    hosts.current?.look?.afterRender();
-    // The UI scenes over the 3D frame, each with its own camera; the
-    // renderer draws them in its own frame (its UI views).
-    if (s2 == null) _drawUiScenes(canvas, rect);
     // S2's renderer draws the game's cursor in its frame, as the exe does;
     // S1's leaves it to this overlay.
     final drawn =
@@ -758,36 +562,6 @@ class Session {
     }
   }
 
-  /// S1's UI scenes over the 3D frame, each with its own camera.
-  void _drawUiScenes(Canvas canvas, Rect rect) {
-    for (final (i, (scene, camera, look)) in _uiDraws.indexed) {
-      // As the 3D painter does: update right before the render, so meshes
-      // the text passes built since apply() are drawn.
-      scene.update(_dt);
-      // A UI scene with nothing visible would draw a transparent frame: it
-      // isn't rendered (five or more UI scenes are active in play, most
-      // empty, each a full-window pass chain).
-      if (look == null && !_drawsAnything(scene)) {
-        scene.surface.forgetLastImage();
-        continue;
-      }
-      final paced = scene.pacedFrameCount;
-      // Another 3D scene: its render textures, shadow maps and view
-      // culling, as the shown scene's (beforeRender).
-      if (rect.width > 0 && rect.height > 0) {
-        look?.renderTextures(scene, aspect: rect.width / rect.height);
-      }
-      look?.beforeRender(
-        scene,
-        viewProjection: camera.getViewTransform(rect.size),
-      );
-      scene.render(camera, canvas, viewport: rect);
-      look?.afterRender();
-      if (scene.pacedFrameCount != paced) onTiming?.call('paced.ui', 1);
-      onUiRendered?.call(scene, i);
-    }
-  }
-
   /// The cursor textures by stem, decoded from the slice's PNGs on first
   /// use (null: missing).
   final _cursorImages = <String, ui.Image?>{};
@@ -821,7 +595,6 @@ class Session {
       versionOf: (agent) => propertyVersion(rt, agent),
     );
     host.syncRuntimeAgents(view, _args.slice);
-    host.applyTextures(view);
     onTiming?.call('binding', sw.elapsedMicroseconds / 1000);
     _draw();
     sw.reset();
@@ -839,11 +612,6 @@ class Session {
     drawScene = !(episode && view.shownHidden);
     host.applied = true;
     binding.faceCamera(camera is PerspectiveCamera ? camera : null);
-    if (look case final l?) {
-      // The game's Render Quality level (the look applies the DOF switches).
-      l.renderQuality = view.renderQuality;
-      l.update(activeCamera: camView?.agent, dt: _dt, camera: camera);
-    }
     // A RenderDelay hold starts (the light composer's RenderDelay(4) after a
     // camera switch is CameraCutDetector.lua's, run by the game).
     if (!view.rendered && presenting) rt.log.add(rt.time, 'held', const {});
@@ -859,31 +627,10 @@ class Session {
     }
     onTiming?.call('look', sw.elapsedMicroseconds / 1000);
     sw.reset();
-    if (uiAssets || _over3d.isNotEmpty) _applyUi();
-    _assignAntiAliasing(camera != null);
-    onTiming?.call('ui.apply', sw.elapsedMicroseconds / 1000);
-    sw.reset();
     view.visibilityChanged.clear();
-    particles?.apply(
-      camera is PerspectiveCamera ? camera : null,
-      viewProjection: switch ((_screen, camera)) {
-        ((final w, final hh), final Camera c) when w > 0 && hh > 0 =>
-          c.getViewTransform(Size(w, hh)),
-        _ => null,
-      },
-    );
-    onTiming?.call('particles', sw.elapsedMicroseconds / 1000);
-    sw.reset();
-    worldText?.apply(camera: camera is PerspectiveCamera ? camera : null);
-    onTiming?.call('worldText', sw.elapsedMicroseconds / 1000);
-    sw.reset();
-    _preApplyHosts();
-    onTiming?.call('look.preApply', sw.elapsedMicroseconds / 1000);
     presenting = shown;
     return camera;
   }
-
-  static const _preApplyBudget = Duration(microseconds: 800);
 
   /// Whether a capture's shot is due within a second of [t].
   bool _shotSoon(double t) => _args.at.any((at) => at >= t && at - t < 1);

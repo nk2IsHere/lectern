@@ -24,53 +24,12 @@ extension _PlayerTick on _PlayerAppState {
           'max ${g.last.toStringAsFixed(1)} ms, >40 ms: ${g.where((x) => x > 40).length}',
         );
       }
-      if (s.look?.shadows case final sh? when sh.timedFrames > 0) {
-        widget.log?.call(
-          'shadow pass CPU per frame: '
-          '${(sh.timedUs / sh.timedFrames / 1000).toStringAsFixed(2)} ms '
-          '(${sh.casters} casters)',
-        );
-        widget.log?.call(
-          'shadow atlas layouts: ${sh.layouts.join(' → ')} (largest '
-          '${sh.largestTiles} tiles, ${sh.largestTiles * 4} MB)',
-        );
-        widget.log?.call(
-          'occlusion pass with the depth prepass: ${sh.mergedFrames} '
-          'frames; apart: ${sh.mergeMisses}',
-        );
-        if (sh.retainedRecorded > 0) {
-          widget.log?.call(
-            'occlusion draws retained: ${sh.retainedRecorded} recorded, '
-            '${sh.retainedReplayed} replayed',
-          );
-        }
-        if (sh.mapsInstancedDraws + sh.gbufferInstancedDraws > 0) {
-          widget.log?.call(
-            'instanced: shadow maps ${sh.mapsInstancedDraws} draws of '
-            '${sh.mapsInstances} instances, G-buffer '
-            '${sh.gbufferInstancedDraws} draws of ${sh.gbufferInstances}',
-          );
-        }
-      }
-      widget.log?.call(
-        'instanced colour pass: ${TtMeshInstancer.note}, '
-        '${TtMeshInstancer.instance?.draws ?? 0} draws of '
-        '${TtMeshInstancer.instance?.instances ?? 0} TtMesh instances; '
-        'single: ${TtMeshInstancer.instance?.rejected}',
-      );
       if (JointPool.enabled) {
         final p = JointPool.instance;
         widget.log?.call(
           'joint pool: ${p.claims} claims, ${p.directWrites} direct writes, '
           '${p.rowUploads} row uploads, ${p.overflows} overflows, '
           '${p.stale} stale, edge ${p.edge}',
-        );
-      }
-      if (s.look?.glow case final g?
-          when g.overPrepassFrames + g.ownDepthFrames > 0) {
-        widget.log?.call(
-          'glow mask over the depth prepass: ${g.overPrepassFrames} '
-          'frames; with its own depth: ${g.ownDepthFrames}',
         );
       }
       // The render targets held now (flutter_scene P18), largest first.
@@ -110,12 +69,6 @@ extension _PlayerTick on _PlayerAppState {
         '${GpuWriteHazards.total}'
         '${GpuWriteHazards.counts.isEmpty ? '' : ' ${GpuWriteHazards.counts}'}',
       );
-      if (s.look case final l? when l.timedFrames > 0) {
-        widget.log?.call(
-          'look update per frame (refresh, lights, solve, apply): '
-          '${[for (final t in l.timing) (t / l.timedFrames / 1000).toStringAsFixed(2)].join(' / ')} ms',
-        );
-      }
       // A bounded run (--until) closes its window when done.
       if (until != null) {
         _trace?.close(s.runtime.log.toJsonLines());
@@ -208,7 +161,7 @@ extension _PlayerTick on _PlayerAppState {
     }
     if (_frames.recording) {
       _frames.tick(
-        () => lookFrameRecord(
+        () => frameRecord(
           t: s.runtime.time,
           frame: s.view.frame,
           dt: gameDt,
@@ -216,10 +169,7 @@ extension _PlayerTick on _PlayerAppState {
           presented: s.presenting,
           cameraAgent: s.runtime.camera.current?.agent,
           camera: camera,
-          viewProjection: camera?.getViewTransform(_screen(_size).size),
-          look: s.look,
         ),
-        checks: () => lookChecks(s.look),
       );
     }
   }

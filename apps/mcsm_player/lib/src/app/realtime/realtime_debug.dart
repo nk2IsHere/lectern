@@ -23,14 +23,13 @@ extension _PlayerDebugActions on _PlayerAppState {
     return _info;
   }
 
-  /// The camera and scene fog the 3D frame was drawn with, for the review's
-  /// history (HistoryMeta.render).
+  /// The camera the 3D frame was drawn with, for the review's history
+  /// (HistoryMeta.render).
   Map<String, Object?> _renderFacts(Session s) {
     List<double> v(Vector3 x) => [
       for (final c in [x.x, x.y, x.z]) (c * 1000).roundToDouble() / 1000,
     ];
     final cam = _camera;
-    final fog = s.look?.sceneFog;
     return {
       if (cam is PerspectiveCamera) ...{
         'eye': v(cam.position),
@@ -39,54 +38,20 @@ extension _PlayerDebugActions on _PlayerAppState {
         'near': cam.fovNear,
         'far': cam.fovFar,
       },
-      if (fog != null) ...{
-        'fogOn': fog.enabled,
-        'fogNear': fog.near,
-        'fogFar': fog.far,
-      },
     };
   }
 
   Future<void> _dump() async {
     final s = widget.session;
-    final cam = _camera;
     final dir = _trace?.dir;
     if (dir == null) return;
-    List<int>? png;
-    if (!s.presenting) {
-      // A held frame (RenderDelay) shows the last presented image; the scene
-      // already holds the next shot's poses, which the old camera would show
-      // from the wrong side. The screenshot is what the window shows.
-      final boundary =
-          _sceneKey.currentContext?.findRenderObject()
-              as RenderRepaintBoundary?;
-      final image = await boundary?.toImage();
-      final bytes = await image?.toByteData(format: ui.ImageByteFormat.png);
-      png = bytes?.buffer.asUint8List();
-    } else if (cam != null) {
-      // 1280 wide in the window's shape, the game's screen inside it.
-      final h = _size.isEmpty
-          ? 720
-          : (1280 * _size.height / _size.width).round();
-      final vp = screenRect(
-        Size(1280, h.toDouble()),
-        1,
-        aspect: s.view.aspect,
-        force: s.view.forceAspect,
-      );
-      final image = await renderOffscreen(
-        s.shownScene,
-        cam,
-        1280,
-        h,
-        2,
-        beforeRender: () => s.beforeRender(camera: cam, viewport: vp.size),
-        afterRender: s.drawOverlay,
-        viewport: vp,
-      );
-      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      png = bytes?.buffer.asUint8List();
-    }
+    // The screenshot is what the window shows (a held frame: the last
+    // presented image).
+    final boundary =
+        _sceneKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    final image = await boundary?.toImage();
+    final bytes = await image?.toByteData(format: ui.ImageByteFormat.png);
+    final png = bytes?.buffer.asUint8List();
     final String out;
     try {
       out = await s.sim.dump(

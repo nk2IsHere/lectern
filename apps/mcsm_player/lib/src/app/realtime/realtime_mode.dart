@@ -17,11 +17,8 @@ import 'package:flutter_scene/src/render/frame_transients.dart'
 import 'package:flutter_scene/src/render/pipeline_stalls.dart';
 import 'package:mcsm_game/mcsm_game.dart'
     show FocusOp, HostCursorOp, InputReplay, KeyOp, PadOp, PostOp, WindowOp;
-import 'package:mcsm_look_scene/mcsm_look_scene.dart'
-    show TtMeshInstancer, sceneHoldsFrame;
 import 'package:mcsm_pad/mcsm_pad.dart' show HostPads, PadDevice;
 import 'package:mcsm_paths/mcsm_paths.dart';
-import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show renderOffscreen;
 import 'package:vector_math/vector_math.dart' show Vector3;
 
 import '../debug/debug_panel.dart';
@@ -31,7 +28,6 @@ import '../debug/frame_history.dart';
 import '../debug/frame_recorder.dart';
 import '../debug/game_info.dart';
 import '../debug/glitch_catcher.dart';
-import '../debug/gpu_stress.dart';
 import '../debug/issue.dart';
 import '../debug/profiler.dart' show FrameProfiler, UiWork;
 import '../debug/review_view.dart';
@@ -378,22 +374,6 @@ class _PlayerAppState extends State<PlayerApp>
         };
       }
     }
-    widget.session.onUiRendered = (scene, i) {
-      _frames.paintedLayer(scene, 'ui$i');
-      _history.paintedLayer(scene);
-      // --profile: the UI and other scenes drawn over the 3D frame, and
-      // their draw calls.
-      final p = widget.debug.profiler;
-      if (p == null) return;
-      p.add('count.ui', 1);
-      num draws = 0;
-      for (final v in scene.renderStats.latest?.views ?? const []) {
-        for (final pass in v.passes) {
-          draws += pass.counters.draws;
-        }
-      }
-      p.add('draws.ui', draws.toDouble());
-    };
     _limiter = MetalFrameLimiter.create();
     if (widget.keepTicking) {
       _watchdog = Timer.periodic(const Duration(milliseconds: 16), (_) {

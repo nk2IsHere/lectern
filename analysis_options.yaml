@@ -14,7 +14,6 @@ analyzer:
     - "**/build/**"
     # Flutter packages: `flutter analyze` covers them, against the Flutter SDK.
     - apps/mcsm_player/**
-    - apps/render_proof/**
     - packages/mcsm_audio_out/**
     - packages/mcsm_look_scene/**
     - packages/mcsm_slice_scene/**

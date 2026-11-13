@@ -225,11 +225,6 @@ class _PlayerHostState extends State<PlayerHost> {
         return _open(null, none: true, start: fallback);
       }
     }
-    // Every UI scene's host, before play (under the loading screen).
-    if (widget.args.uiPreload) {
-      setState(() => _status = 'loading the UI scenes…');
-      await s.preloadUi();
-    }
     if (!mounted) return;
     // The F1 panel's graphics choices are kept as the launcher's (a
     // launcher run's only, as the launcher's own are).

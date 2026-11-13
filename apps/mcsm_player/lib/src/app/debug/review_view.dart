@@ -260,8 +260,8 @@ class _ReviewViewState extends State<ReviewView> {
     if (out != null) widget.onClose();
   }
 
-  /// [image] with [marks] drawn, as a PNG (read back through a Picture,
-  /// which works on GLES too; encoded on a worker isolate).
+  /// [image] with [marks] drawn, as a PNG (read back through a Picture;
+  /// encoded on a worker isolate).
   Future<Uint8List> _png(
     ui.Image image,
     List<Mark> marks, {

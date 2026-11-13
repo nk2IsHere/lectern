@@ -41,20 +41,6 @@ void main() {
     },
   );
 
-  test('--ui-preload: real time loads the UI scenes before play, a capture '
-      'as the game opens them; on or off chooses', () {
-    expect(PlayerArgs.parse(['--slice=/s']).uiPreload, isTrue);
-    expect(PlayerArgs.parse(['--slice=/s', '--capture=/o']).uiPreload, isFalse);
-    expect(
-      PlayerArgs.parse(['--slice=/s', '--ui-preload=off']).uiPreload,
-      isFalse,
-    );
-    expect(
-      () => PlayerArgs.parse(['--slice=/s', '--ui-preload=later']),
-      throwsA(isA<UsageError>()),
-    );
-  });
-
   test('real time: defaults', () {
     final a = PlayerArgs.parse(['--slice=/d/s/x']);
     expect((a.capture, a.width, a.height, a.until), (null, 1280, 720, null));
@@ -93,19 +79,6 @@ void main() {
     expect(PlayerArgs.parse(['--slice=/s'], env: const {}).audio, isTrue);
   });
 
-  test('look: the Telltale look by default; --look=pbr keeps flutter_scene\'s '
-      'materials; anything else is a usage error', () {
-    expect(PlayerArgs.parse(['--slice=/s']).telltaleLook, isTrue);
-    expect(
-      PlayerArgs.parse(['--slice=/s', '--look=pbr']).telltaleLook,
-      isFalse,
-    );
-    expect(
-      () => PlayerArgs.parse(['--slice=/s', '--look=toon']),
-      throwsA(isA<UsageError>()),
-    );
-  });
-
   test('camera: --camera=<eye>:<target>:<fovY°> overrides the runtime\'s '
       'camera (Telltale frame; a debug view); none by default', () {
     expect(PlayerArgs.parse(['--slice=/s']).camera, isNull);
@@ -123,16 +96,6 @@ void main() {
         reason: bad,
       );
     }
-  });
-
-  test('glow: the render feature on by default; '
-      '--glow=off turns it off', () {
-    expect(PlayerArgs.parse(['--slice=/s']).glow, isTrue);
-    expect(PlayerArgs.parse(['--slice=/s', '--glow=off']).glow, isFalse);
-    expect(
-      () => PlayerArgs.parse(['--slice=/s', '--glow=maybe']),
-      throwsA(isA<UsageError>()),
-    );
   });
 
   test('usage errors', () {
@@ -206,15 +169,6 @@ void main() {
     ]);
     expect(
       () => PlayerArgs.parse(['--slice=/s', '--choices=C']),
-      throwsA(isA<UsageError>()),
-    );
-  });
-
-  test('ui: assets or overlay; unset is null', () {
-    expect(PlayerArgs.parse(['--slice=/s']).ui, isNull);
-    expect(PlayerArgs.parse(['--slice=/s', '--ui=overlay']).ui, 'overlay');
-    expect(
-      () => PlayerArgs.parse(['--slice=/s', '--ui=flat']),
       throwsA(isA<UsageError>()),
     );
   });
@@ -303,36 +257,29 @@ void main() {
     );
   });
 
-  test('--panel opens the F1 panel; --cull picks the view culling (ab/aa '
-      'for captures); --window is the unattended window\'s size', () {
-    final d = PlayerArgs.parse(['--slice=/s']);
-    expect((d.panel, d.cull), (false, 'on'));
+  test('--panel opens the F1 panel; --window is the unattended window\'s '
+      'size; the old look\'s options are gone', () {
+    expect(PlayerArgs.parse(['--slice=/s']).panel, isFalse);
     final a = PlayerArgs.parse([
       '--slice=/s',
       '--panel=on',
-      '--cull=ab',
       '--window=1414x796',
     ]);
-    expect((a.panel, a.cull), (true, 'ab'));
-    expect(
-      () => PlayerArgs.parse(['--slice=/s', '--cull=maybe']),
-      throwsA(isA<UsageError>()),
-    );
+    expect(a.panel, isTrue);
+    for (final o in [
+      '--look=pbr',
+      '--glow=off',
+      '--cull=ab',
+      '--renderer=new',
+    ]) {
+      expect(
+        () => PlayerArgs.parse(['--slice=/s', o]),
+        throwsA(isA<UsageError>()),
+        reason: o,
+      );
+    }
     expect(
       () => PlayerArgs.parse(['--slice=/s', '--panel=yes']),
-      throwsA(isA<UsageError>()),
-    );
-  });
-
-  test('--glow-mask: the exe\'s mask over the depth prepass by default; '
-      'own keeps the earlier one', () {
-    expect(PlayerArgs.parse(['--slice=/s']).glowMaskOverPrepass, isTrue);
-    expect(
-      PlayerArgs.parse(['--slice=/s', '--glow-mask=own']).glowMaskOverPrepass,
-      isFalse,
-    );
-    expect(
-      () => PlayerArgs.parse(['--slice=/s', '--glow-mask=both']),
       throwsA(isA<UsageError>()),
     );
   });

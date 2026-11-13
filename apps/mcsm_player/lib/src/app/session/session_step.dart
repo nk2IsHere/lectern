@@ -85,12 +85,6 @@ extension _SessionStep on Session {
       );
       // Drawn now without the bridge (the game's sounds); `present` runs
       // them at the next step, once this picture was painted.
-      final sw = Stopwatch()..start();
-      particles?.step(f.dt);
-      for (final h in _over3d) {
-        h.particles.step(f.dt);
-      }
-      onTiming?.call('particles', sw.elapsedMicroseconds / 1000);
       final draw = await sim.draw(drawRequest);
       view.applyDraw(draw);
       _timings(draw.timings);
@@ -105,16 +99,9 @@ extension _SessionStep on Session {
     if (pipelined) {
       // Awaited by the next step; a sim crash before then must not be an
       // uncaught error (the zone would end the app): the step shows it.
-      // Asked before this frame's particles step (they post nothing to the
-      // game), so the sim's tick starts as soon as the hosts synced.
+      // Asked as soon as the hosts synced, so the sim's tick starts then.
       (_next = sim.frame(dt, drawRequest, trace: traceDraw)).ignore();
     }
-    final sw = Stopwatch()..start();
-    particles?.step(f.dt);
-    for (final h in _over3d) {
-      h.particles.step(f.dt);
-    }
-    onTiming?.call('particles', sw.elapsedMicroseconds / 1000);
     final (after, draw) = (f.after!, f.draw!);
     final drawSw = Stopwatch()..start();
     view.applyDraw(draw);

@@ -13,10 +13,6 @@
     "apps/mcsm_shadow": {
       "dart:unawaited_futures": 1
     },
-    "apps/render_proof": {
-      "flutter:directives_ordering": 1,
-      "flutter:unawaited_futures": 1
-    },
     "packages/fmod_bank": {
       "dart:directives_ordering": 2,
       "dart:prefer_final_locals": 1,
