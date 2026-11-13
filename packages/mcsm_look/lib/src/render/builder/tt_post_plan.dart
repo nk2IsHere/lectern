@@ -1,0 +1,623 @@
+part of 'tt_frame_builder.dart';
+
+/// One set of the frame as S1's glow mask draws it: the main pass's draw,
+/// whether it is on the opaque path, its glow g (the material's or its
+/// texture instance's Glow Intensity × the agent's vertex alpha × the
+/// instance's alpha; 0 off the glow draws) and, for SceneGlow's emissive
+/// variants, their term.
+class _GlowSet {
+  _GlowSet(this.draw, this.opaque, this.doubleSided, this.glow, this.emissive);
+  final DrawPlan draw;
+  final bool opaque, doubleSided;
+  final double glow;
+  final _GlowEmissive? emissive;
+}
+
+/// SceneGlow's emissive variant of a set (ps 3949–3951): g = constant +
+/// emissive.r · [scale], × the alpha-test factor ([alpha] 1) or diffuse.a
+/// ([alpha] 2), the diffuse sampled with the set's UV keys.
+class _GlowEmissive {
+  _GlowEmissive(this.map, this.scale, this.alpha);
+  final TextureRef map;
+  final double scale;
+  final int alpha;
+}
+
+/// S1's display steps after the resolve, as its look runs them on
+/// flutter_scene (formats/telltale/visual/post.md "Passes"): the glow (the
+/// mask, CreateBufferRGBM, GlowPrepare, three separable RGBM blurs and the
+/// composite), the depth of field over the opaque prepass's linear depth,
+/// then FX_PostColor.
+extension _TtPostPlan on TtFrameBuilder {
+  /// The set's glow entry as the look's glow update makes it, or null when
+  /// it draws only its depth into the mask.
+  static _GlowSet glowSet(
+    DrawPlan draw,
+    TtMaterial tt,
+    AgentLook look,
+    int mode,
+    bool opaque,
+    bool doubleSided,
+    double emissiveKey,
+  ) {
+    final inst = look.textureInstance(tt.diffuseTexture);
+    final g =
+        (inst.glow >= 0 ? inst.glow : tt.glowIntensity) *
+        look.vertexAlpha *
+        inst.alpha;
+    final em = tt.emissive;
+    final glows = g > 0 || (em != null && opaque);
+    if (!glows) return _GlowSet(draw, opaque, doubleSided, 0, null);
+    _GlowEmissive? emissive;
+    // An alpha-tested opaque set glows only where its texture passes the
+    // test (SceneGlow's ALPHA_TEST variant), not as a box round the set.
+    if (em != null || !opaque || modeAlphaTests(mode)) {
+      final alphaTest = opaque
+          ? modeAlphaTests(mode)
+          : modeAlphaTests(mode) && !modeHasVarAlpha(mode);
+      emissive = _GlowEmissive(
+        TtFrameBuilder._file(em, white: true),
+        em != null ? ttEmissiveIntensity * emissiveKey / 2 : 0,
+        alphaTest
+            ? 1
+            : modeHasVarAlpha(mode) && !opaque
+            ? 2
+            : 0,
+      );
+    }
+    return _GlowSet(draw, opaque, doubleSided, g, emissive);
+  }
+
+  /// The passes after the main pass: the resolve and the display steps, the
+  /// last into the back buffer.
+  List<PassPlan> _displayPasses(
+    LookFrame frame,
+    List<_GlowSet> sets,
+    Map<String, TargetSpec> targets,
+    TtCamera camera,
+    String cameraAgent,
+    double far,
+  ) {
+    final sc = frame.scene;
+    // The render camera's DOF keys when it has DOF on, else the scene's.
+    final dof = dofFor(
+      afterEffects: sc.afterEffectsEnabled,
+      camera: DofKeys.camera(frame.valueOf, cameraAgent),
+      scene: sc.dof,
+      vignetteMax: sc.dofVignetteMax,
+      clipFar: switch (frame.valueOf(cameraAgent, 'Clip Plane - Far')) {
+        final num n => n.toDouble(),
+        _ => 600,
+      },
+      width: width,
+      height: height,
+    );
+    final visible = [
+      for (final s in sets)
+        if (s.glow > 0 || s.emissive != null) ...[
+          s.glow,
+          if ((s.emissive?.scale ?? 0) > 0) 1.0,
+        ],
+    ];
+    final glow = glowEnabled(
+      sc.afterEffectsEnabled,
+      visible,
+      bloomIntensity: sc.bloomIntensity,
+    );
+    final post = postColorFor(sc);
+    // The glow combine hands FX_PostColor its unclamped colour when both
+    // run (S1's RGBM target holds up to 16; PostColor saturates last): the
+    // display steps go float for the frame and PostColor rounds to 8 bits.
+    final carry = post != null && glow;
+    final steps = <List<PassPlan> Function(String input, String output)>[
+      if (glow) (i, o) => _glowPasses(sets, sc, i, o, targets, carry),
+      if (dof != null)
+        (i, o) => [
+          _linearDepth(sets, targets, camera, far),
+          ..._dofPasses(dof, i, o, targets),
+        ],
+      if (post != null)
+        (i, o) {
+          final u = post.uniforms();
+          u[6] = carry ? 1 : 0;
+          return [
+            RenderPassPlan(
+              'post_color',
+              [Attachment(o)],
+              null,
+              [
+                _fullscreen(
+                  'post_color',
+                  'S1/TtPostColorFragment.frag',
+                  TargetSpec(width, height, 'R8G8B8A8_UNORM'),
+                  StageResources(
+                    blocks: {'PostColorInfo': u.buffer.asUint8List()},
+                    textures: {'input_color': TargetTexture(i)},
+                    samplers: {0: _linearClamp},
+                  ),
+                ),
+              ],
+            ),
+          ];
+        },
+    ];
+    var current = steps.isEmpty ? 'backbuffer' : 'display0';
+    final passes = <PassPlan>[
+      RenderPassPlan(
+        'resolve',
+        [
+          Attachment(current, clear: const [0, 0, 0, 1]),
+        ],
+        null,
+        [_resolve()],
+      ),
+    ];
+    for (final (k, step) in steps.indexed) {
+      final out = k == steps.length - 1 ? 'backbuffer' : 'display${k + 1}';
+      for (final n in [current, out]) {
+        targets[n] ??= TargetSpec(
+          width,
+          height,
+          carry ? 'R16G16B16A16_FLOAT' : 'R8G8B8A8_UNORM',
+        );
+      }
+      passes.addAll(step(current, out));
+      current = out;
+    }
+    return passes;
+  }
+
+  List<PassPlan> _glowPasses(
+    List<_GlowSet> sets,
+    SceneLook sc,
+    String input,
+    String output,
+    Map<String, TargetSpec> targets,
+    bool carry,
+  ) {
+    int at(int v) => v < 1 ? 1 : v;
+    final w = width, h = height;
+    targets
+      ..['glow_mask'] = TargetSpec(w, h, 'R8G8B8A8_UNORM')
+      ..['glow_depth'] = TargetSpec(w, h, 'D32_FLOAT_S8X24_UINT')
+      ..['glow_t2'] = TargetSpec(w, h, 'R8G8B8A8_UNORM')
+      ..['glow_l1'] = TargetSpec(at(w ~/ 2), at(h ~/ 2), 'R8G8B8A8_UNORM');
+    for (final (k, d) in const [4, 8, 16].indexed) {
+      for (final n in ['glow_tmp$k', 'glow_level$k']) {
+        targets[n] = TargetSpec(at(w ~/ d), at(h ~/ d), 'R16G16B16A16_FLOAT');
+      }
+    }
+    TargetSpec t(String n) => targets[n]!;
+    Uint8List vec4(double x, double y) =>
+        Float32List.fromList([x, y, 0, 0]).buffer.asUint8List();
+    RenderPassPlan step(
+      String name,
+      String target,
+      String pixel,
+      Map<String, TextureRef> textures, [
+      Map<String, Uint8List> blocks = const {},
+    ]) => RenderPassPlan(
+      name,
+      [Attachment(target)],
+      null,
+      [
+        _fullscreen(
+          name,
+          pixel,
+          t(target),
+          StageResources(
+            blocks: blocks,
+            textures: textures,
+            samplers: {
+              for (var i = 0; i < textures.length; i++) i: _linearClamp,
+            },
+          ),
+        ),
+      ],
+    );
+    final passes = <PassPlan>[
+      _glowMask(sets),
+      // S1: T2 = E(√C·0.25) of the unclamped scene colour.
+      step('glow_rgbm', 'glow_t2', 'S1/TtGlowRgbmFragment.frag', {
+        'scene_color': const TargetTexture('hdr'),
+      }),
+      // S2: L1 at W/2.
+      step(
+        'glow_prepare',
+        'glow_l1',
+        'S1/TtGlowPrepareFragment.frag',
+        {
+          'rgbm_color': const TargetTexture('glow_t2'),
+          'glow_mask': const TargetTexture('glow_mask'),
+        },
+        {'GlowPrepareInfo': vec4(sc.bloomThreshold, sc.bloomIntensity)},
+      ),
+    ];
+    // S3–S5: each level blurs the one above into half its size, then
+    // vertically in place (offsets in destination texels).
+    var source = 'glow_l1';
+    for (var k = 0; k < 3; k++) {
+      final tmp = 'glow_tmp$k', level = 'glow_level$k';
+      passes
+        ..add(
+          step(
+            '${tmp}_h',
+            tmp,
+            'S1/TtGlowBlurFragment.frag',
+            {'source_level': TargetTexture(source)},
+            {'GlowBlurInfo': vec4(1 / t(tmp).width, 0)},
+          ),
+        )
+        ..add(
+          step(
+            '${level}_v',
+            level,
+            'S1/TtGlowBlurFragment.frag',
+            {'source_level': TargetTexture(tmp)},
+            {'GlowBlurInfo': vec4(0, 1 / t(level).height)},
+          ),
+        );
+      source = level;
+    }
+    // S6: the composite, in display space.
+    passes.add(
+      step(
+        'glow_composite',
+        output,
+        'S1/TtGlowCompositeFragment.frag',
+        {
+          'input_color': TargetTexture(input),
+          'rgbm_color': const TargetTexture('glow_t2'),
+          'level1': const TargetTexture('glow_l1'),
+          'level2': const TargetTexture('glow_level0'),
+          'level3': const TargetTexture('glow_level1'),
+          'level4': const TargetTexture('glow_level2'),
+        },
+        {'CompositeInfo': vec4(carry ? 16 : 1, 0)},
+      ),
+    );
+    return passes;
+  }
+
+  /// The opaque prepass's linear depth (view depth along the camera's
+  /// forward, cleared to the far plane): the opaque sets through TtMesh's
+  /// depth surface (its alpha cut), as flutter_scene's prepass draws them;
+  /// alpha draws that write depth never reach it.
+  RenderPassPlan _linearDepth(
+    List<_GlowSet> sets,
+    Map<String, TargetSpec> targets,
+    TtCamera camera,
+    double far,
+  ) {
+    targets['linear_depth'] = TargetSpec(width, height, 'R32_FLOAT');
+    final f = camera.forward;
+    final info = Float32List.fromList([f.x, f.y, f.z, 0]).buffer.asUint8List();
+    return RenderPassPlan(
+      'linear_depth',
+      [
+        Attachment('linear_depth', clear: [far, 0, 0, 1]),
+      ],
+      const Attachment('depth', clearDepth: 1, clearStencil: 0),
+      [
+        for (final s in sets)
+          if (s.opaque)
+            DrawPlan(
+              label: 'linear depth ${s.draw.label}',
+              vertex: s.draw.vertex,
+              pixel: 'S1/TtMeshDepthSurface.frag',
+              geometry: s.draw.geometry,
+              state: DrawState(
+                cull: s.doubleSided ? 'none' : 'back',
+                frontCounterClockwise: true,
+                blends: const [Blend()],
+              ),
+              viewport: [0, 0, width.toDouble(), height.toDouble(), 0, 1],
+              vertexResources: s.draw.vertexResources,
+              pixelResources: StageResources(
+                blocks: {...s.draw.pixelResources.blocks, 'DepthInfo': info},
+                textures: s.draw.pixelResources.textures,
+                samplers: s.draw.pixelResources.samplers,
+              ),
+            ),
+      ],
+    );
+  }
+
+  /// S1's DOF chain (post passes 39, 41, 42/43, 46/47) and FX_PostColor's
+  /// DOF composite, all RGBA8 at the render quality's sizes (level 0).
+  List<PassPlan> _dofPasses(
+    DofParams p,
+    String input,
+    String output,
+    Map<String, TargetSpec> targets,
+  ) {
+    const q = 0;
+    final w = width, h = height;
+    int at(double v) => v < 1 ? 1 : v.toInt();
+    final bw = DofParams.blurWidthsAt(q), bh = DofParams.blurHeightsAt(q);
+    final f2 = DofParams.far2At(q);
+    targets
+      ..['dof_full'] = TargetSpec(w, h, 'R8G8B8A8_UNORM')
+      ..['dof_half'] = TargetSpec(at(w / 2), at(h / 2), 'R8G8B8A8_UNORM');
+    for (final (n, fw, fh) in [
+      ('dof_near_h', bw.nearH, bh.nearH),
+      ('dof_far_h', bw.farH, bh.farH),
+      ('dof_near_v', bw.nearV, bh.nearV),
+      ('dof_far_v', bw.farV, bh.farV),
+      ('dof_far_h2', f2.hw, f2.hh),
+      ('dof_far_v2', f2.vw, f2.vh),
+    ]) {
+      targets[n] = TargetSpec(
+        at((w * fw).toInt().toDouble()),
+        at((h * fh).toInt().toDouble()),
+        'R8G8B8A8_UNORM',
+      );
+    }
+    TargetSpec t(String n) => targets[n]!;
+    final info = p.uniforms().buffer.asUint8List();
+    Uint8List blur(double sx, double sy, int mode, int radius, List<double> w) {
+      double at(int i) => i < w.length ? w[i] : 0;
+      return Float32List.fromList([
+        sx, sy, 0, 0, //
+        mode.toDouble(), radius.toDouble(), 0, 0, //
+        at(0), at(1), at(2), at(3), //
+        at(4), at(5), 0, 0,
+      ]).buffer.asUint8List();
+    }
+
+    RenderPassPlan step(
+      String target,
+      String pixel,
+      Map<String, TextureRef> textures,
+      Map<String, Uint8List> blocks, {
+      Set<String> point = const {},
+    }) => RenderPassPlan(
+      target,
+      [Attachment(target)],
+      null,
+      [
+        _fullscreen(
+          target,
+          pixel,
+          t(target),
+          StageResources(
+            blocks: blocks,
+            textures: textures,
+            samplers: {
+              for (final (i, n) in textures.keys.indexed)
+                i: point.contains(n) ? _pointClamp : _linearClamp,
+            },
+          ),
+        ),
+      ],
+    );
+    final near = dofGaussianWeights(5);
+    final rf = DofParams.resolutionFractionAt(q);
+    final hx = rf / t('dof_near_h').width, vy = rf / t('dof_near_v').height;
+    const blurShader = 'S1/TtDofBlurFragment.frag';
+    final passes = [
+      // Pass 39: colour + coc at full size (depth read at the pixel).
+      step(
+        'dof_full',
+        'S1/TtDofPrepareFragment.frag',
+        {
+          'input_color': TargetTexture(input),
+          'input_depth': const TargetTexture('linear_depth'),
+        },
+        {'DofInfo': info},
+        point: const {'input_depth'},
+      ),
+      // Pass 41: half size.
+      step('dof_half', 'S1/TtDofCopyFragment.frag', {
+        'source_image': const TargetTexture('dof_full'),
+      }, const {}),
+      // Passes 42/43: steps are the target's texel × the resolution
+      // fraction.
+      step(
+        'dof_near_h',
+        blurShader,
+        {'source_image': const TargetTexture('dof_half')},
+        {'DofInfo': info, 'DofBlurInfo': blur(hx, 0, 0, 5, near)},
+      ),
+      step(
+        'dof_far_h',
+        blurShader,
+        {'source_image': const TargetTexture('dof_half')},
+        {'DofInfo': info, 'DofBlurInfo': blur(hx, 0, 1, 5, near)},
+      ),
+      step(
+        'dof_near_v',
+        blurShader,
+        {'source_image': const TargetTexture('dof_near_h')},
+        {'DofInfo': info, 'DofBlurInfo': blur(0, vy, 2, 5, near)},
+      ),
+      step(
+        'dof_far_v',
+        blurShader,
+        {'source_image': const TargetTexture('dof_far_h')},
+        {'DofInfo': info, 'DofBlurInfo': blur(0, vy, 1, 5, near)},
+      ),
+    ];
+    // Passes 46/47 (DOF_FAR_BLUR_4x): only when Max - Far > 0.5; the
+    // composite weighs them by 0 otherwise.
+    var farV2 = 'dof_far_v';
+    if (p.farTwice) {
+      final ff = DofParams.farResolutionFractionAt(q);
+      final r = DofParams.farBlurRadiusAt(q);
+      final far = dofGaussianWeights(r);
+      passes
+        ..add(
+          step(
+            'dof_far_h2',
+            blurShader,
+            {'source_image': const TargetTexture('dof_far_v')},
+            {
+              'DofInfo': info,
+              'DofBlurInfo': blur(ff / t('dof_far_h2').width, 0, 1, r, far),
+            },
+          ),
+        )
+        ..add(
+          step(
+            'dof_far_v2',
+            blurShader,
+            {'source_image': const TargetTexture('dof_far_h2')},
+            {
+              'DofInfo': info,
+              'DofBlurInfo': blur(0, ff / t('dof_far_v2').height, 1, r, far),
+            },
+          ),
+        );
+      farV2 = 'dof_far_v2';
+    }
+    targets[output] ??= TargetSpec(w, h, 'R8G8B8A8_UNORM');
+    passes.add(
+      RenderPassPlan(
+        'dof_composite',
+        [Attachment(output)],
+        null,
+        [
+          _fullscreen(
+            'dof_composite',
+            'S1/TtDofCompositeFragment.frag',
+            t(output),
+            StageResources(
+              blocks: {'DofInfo': info},
+              textures: {
+                'input_color': TargetTexture(input),
+                'dof_full': const TargetTexture('dof_full'),
+                'near_v': const TargetTexture('dof_near_v'),
+                'far_v1': const TargetTexture('dof_far_v'),
+                'far_v2': TargetTexture(farV2),
+              },
+              samplers: {for (var i = 0; i < 5; i++) i: _linearClamp},
+            ),
+          ),
+        ],
+      ),
+    );
+    return passes;
+  }
+
+  /// The mask: every opaque-path set writes its g over its own depth (the
+  /// nearest wins), then the alpha-path sets with a glow add theirs over
+  /// that depth without writing it (`g + m − g·m`, MAX's stand-in).
+  RenderPassPlan _glowMask(List<_GlowSet> sets) {
+    DrawPlan draw(_GlowSet s, bool over) {
+      final e = s.emissive;
+      final StageResources pixel;
+      if (e != null) {
+        final uv = s.draw.pixelResources.blocks['MaterialParams']!.buffer
+            .asFloat32List(7 * 16, 4);
+        pixel = StageResources(
+          blocks: {
+            'GlowEmissiveInfo': Float32List.fromList([
+              s.glow,
+              e.scale,
+              e.alpha.toDouble(),
+              0,
+              ...uv,
+            ]).buffer.asUint8List(),
+          },
+          textures: {
+            'emissive_map': e.map,
+            'diffuse_map': s.draw.pixelResources.textures['diffuse_map']!,
+          },
+          samplers: {
+            0: const SamplerState(
+              minLinear: false,
+              magLinear: false,
+              mipLinear: false,
+            ),
+            1: s.draw.pixelResources.samplers[0]!,
+          },
+        );
+      } else {
+        final g = s.glow;
+        pixel = StageResources(
+          blocks: {
+            'MaskInfo': Float32List.fromList([
+              g,
+              g,
+              g,
+              g == 0 ? 1 : g,
+            ]).buffer.asUint8List(),
+          },
+        );
+      }
+      return DrawPlan(
+        label: 'glow mask ${s.draw.label}',
+        vertex: s.draw.vertex,
+        pixel: e != null
+            ? 'S1/TtGlowEmissiveMaskFragment.frag'
+            : 'S1/MaskFragment.frag',
+        geometry: s.draw.geometry,
+        state: DrawState(
+          cull: s.doubleSided ? 'none' : 'back',
+          frontCounterClockwise: true,
+          depthWrite: !over,
+          blends: [
+            over
+                ? const Blend(
+                    enabled: true,
+                    color: ['one', 'invSrcColor', 'add'],
+                    alpha: ['one', 'invSrcAlpha', 'add'],
+                  )
+                : const Blend(),
+          ],
+        ),
+        viewport: [0, 0, width.toDouble(), height.toDouble(), 0, 1],
+        vertexResources: s.draw.vertexResources,
+        pixelResources: pixel,
+      );
+    }
+
+    return RenderPassPlan(
+      'glow_mask',
+      [
+        const Attachment('glow_mask', clear: [0, 0, 0, 0]),
+      ],
+      const Attachment('glow_depth', clearDepth: 1, clearStencil: 0),
+      [
+        for (final s in sets)
+          if (s.opaque) draw(s, false),
+        for (final s in sets)
+          if (!s.opaque && s.glow > 0 && s.emissive != null) draw(s, true),
+      ],
+    );
+  }
+
+  DrawPlan _fullscreen(
+    String label,
+    String pixel,
+    TargetSpec target,
+    StageResources resources,
+  ) => DrawPlan(
+    label: label,
+    vertex: 'S1/FullscreenVertex.vert',
+    pixel: pixel,
+    geometry: InlineGeometry(TtFrameBuilder._quad, 8, const {
+      0: ('R32G32_FLOAT', 0),
+    }, 6),
+    state: const DrawState(
+      cull: 'none',
+      depthTest: false,
+      depthWrite: false,
+      blends: [Blend()],
+    ),
+    viewport: [0, 0, target.width.toDouble(), target.height.toDouble(), 0, 1],
+    vertexResources: StageResources(),
+    pixelResources: resources,
+  );
+
+  static const _linearClamp = SamplerState(
+    mipLinear: false,
+    address: ['clamp', 'clamp', 'clamp'],
+  );
+  static const _pointClamp = SamplerState(
+    minLinear: false,
+    magLinear: false,
+    mipLinear: false,
+    address: ['clamp', 'clamp', 'clamp'],
+  );
+}

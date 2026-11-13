@@ -16,6 +16,9 @@ import '../../materials/agent_look.dart';
 import '../../materials/draw_constants.dart';
 import '../../materials/materials.dart';
 import '../../materials/pack.dart';
+import '../../post/depth_of_field.dart';
+import '../../post/glow.dart';
+import '../../post/post_color.dart';
 import '../../shadows/gobo.dart';
 import '../../shadows/occlusion_filter.dart';
 import '../../shadows/shadows.dart';
@@ -23,6 +26,7 @@ import '../frame_plan.dart';
 import '../frame_source.dart';
 import 'tt_camera.dart';
 
+part 'tt_post_plan.dart';
 part 'tt_shadow_plan.dart';
 
 /// S1's frame on the renderer (the renderer merge's M2): built from the
@@ -89,6 +93,7 @@ class TtFrameBuilder {
     final draws = <DrawPlan>[];
     final translucent = <(double, DrawPlan)>[];
     final shadowAgents = <_ShadowAgent>[];
+    final glowSets = <_GlowSet>[];
     for (final a in source.agents) {
       if (!a.visible || a.meshes.isEmpty) continue;
       _agentDraws(
@@ -102,6 +107,7 @@ class TtFrameBuilder {
         draws,
         translucent,
         shadowAgents,
+        glowSets,
       );
     }
     final targets = {
@@ -127,14 +133,7 @@ class TtFrameBuilder {
             d,
         ],
       ),
-      RenderPassPlan(
-        'resolve',
-        [
-          const Attachment('backbuffer', clear: [0, 0, 0, 1]),
-        ],
-        null,
-        [_resolve()],
-      ),
+      ..._displayPasses(frame, glowSets, targets, camera, cam.agent, cam.far),
     ]);
   }
 
@@ -149,6 +148,7 @@ class TtFrameBuilder {
     List<DrawPlan> out,
     List<(double, DrawPlan)> translucent,
     List<_ShadowAgent> shadowAgents,
+    List<_GlowSet> glowSets,
   ) {
     final look = frame.agent(a.name);
     final world = TtCamera.mirrored(a.world);
@@ -266,6 +266,9 @@ class TtFrameBuilder {
       final (vs, ps) = _programs(kind, look.blendDepthWrite, skinned);
       final spec = ttSpec(tt, look);
       final specOn = specularOn(spec, solved[o]!);
+      final emissiveKey = look.emissiveIntensity(
+        tt.emissive?.split(RegExp(r'[/\\]')).last,
+      );
       final values = {
         ..._defaults,
         ...lighting[o]!,
@@ -279,9 +282,7 @@ class TtFrameBuilder {
           plane,
           mode: mode,
           instance: look.textureInstance(tt.diffuseTexture),
-          emissiveKey: look.emissiveIntensity(
-            tt.emissive?.split(RegExp(r'[/\\]')).last,
-          ),
+          emissiveKey: emissiveKey,
         ),
       };
       // One MaterialParams buffer for both stages (the shadows write theirs).
@@ -365,6 +366,17 @@ class TtFrameBuilder {
               4: const SamplerState(),
             },
           ),
+        ),
+      );
+      glowSets.add(
+        _TtPostPlan.glowSet(
+          plan.$1,
+          tt,
+          look,
+          mode,
+          kind == DrawBlend.opaque,
+          prim.doubleSided,
+          emissiveKey,
         ),
       );
       if (kind == DrawBlend.opaque) {
