@@ -12,7 +12,7 @@ extension _TtTextures on TtFrameBuilder {
   };
 
   static String _fileStem(String path) {
-    final name = path.split(RegExp(r'[/\\]')).last;
+    final name = path.split(_slashes).last;
     final dot = name.lastIndexOf('.');
     return dot < 0 ? name : name.substring(0, dot);
   }

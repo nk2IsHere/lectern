@@ -26,6 +26,21 @@ extension _TtKept on TtFrameBuilder {
         if (d.geometry is! DrawMeshGeometry) continue;
         final n = seen[d.label] = (seen[d.label] ?? 0) + 1;
         final key = '${p.name}#$k|${d.label}#$n';
+        // The same draw as last frame's here (an agent the builder kept
+        // whole): last frame's kept draw, its blocks' bytes as they were.
+        if (_keptFor[d] case (
+          final at,
+          final use,
+          final bytes,
+        ) when at == key && identical(_kept[key], use)) {
+          for (final (role, b) in bytes) {
+            frameBlocks[role] = b;
+          }
+          draws[i] = use;
+          now[key] = use;
+          continue;
+        }
+        final bytes = <(Uint8List, Uint8List)>[];
         final fresh = DrawPlan(
           label: d.label,
           vertex: d.vertex,
@@ -33,12 +48,16 @@ extension _TtKept on TtFrameBuilder {
           geometry: d.geometry,
           state: d.state,
           viewport: d.viewport,
-          vertexResources: _roled(key, 'v', d.vertexResources, frameBlocks),
-          pixelResources: _roled(key, 'p', d.pixelResources, frameBlocks),
+          vertexResources: _roled(key, 'v', d.vertexResources, bytes),
+          pixelResources: _roled(key, 'p', d.pixelResources, bytes),
           stencilRef: d.stencilRef,
         );
+        for (final (role, b) in bytes) {
+          frameBlocks[role] = b;
+        }
         final old = _kept[key];
         final use = old != null && _sameShape(old, fresh) ? old : fresh;
+        _keptFor[d] = (key, use, bytes);
         draws[i] = use;
         now[key] = use;
       }
@@ -49,25 +68,28 @@ extension _TtKept on TtFrameBuilder {
   }
 
   /// [r] with each block bound through its role (one per [key], stage and
-  /// block name, made once), this frame's bytes into [frameBlocks].
+  /// block name, made once; a block that is a role already stays), this
+  /// frame's bytes added to [bytes].
   StageResources _roled(
     String key,
     String stage,
     StageResources r,
-    Map<Uint8List, Uint8List> frameBlocks,
+    List<(Uint8List, Uint8List)> bytes,
   ) {
     if (r.blocks.isEmpty) return r;
     final roles = _keptRoles[key] ??= {};
     return StageResources(
       blocks: {
-        for (final MapEntry(key: name, value: bytes) in r.blocks.entries)
-          name: () {
-            final role = roles['$stage $name'] ??= FrameRole(
-              'S1 $key $stage $name',
-            );
-            frameBlocks[role.block] = bytes;
-            return role.block;
-          }(),
+        for (final MapEntry(key: name, value: b) in r.blocks.entries)
+          name: FrameRole.of(b) != null
+              ? b
+              : () {
+                  final role = roles['$stage $name'] ??= FrameRole(
+                    'S1 $key $stage $name',
+                  );
+                  bytes.add((role.block, b));
+                  return role.block;
+                }(),
       },
       textures: r.textures,
       samplers: r.samplers,
@@ -140,13 +162,17 @@ extension _TtKept on TtFrameBuilder {
     for (final MapEntry(:key, :value) in a.blocks.entries) {
       if (!identical(b.blocks[key], value)) return false;
     }
-    for (final MapEntry(:key, :value) in a.textures.entries) {
-      final o = b.textures[key];
-      if (o == null || !_sameTexture(value, o)) return false;
+    if (!identical(a.textures, b.textures)) {
+      for (final MapEntry(:key, :value) in a.textures.entries) {
+        final o = b.textures[key];
+        if (o == null || !_sameTexture(value, o)) return false;
+      }
     }
-    for (final MapEntry(:key, :value) in a.samplers.entries) {
-      final o = b.samplers[key];
-      if (o == null || !_sameSampler(value, o)) return false;
+    if (!identical(a.samplers, b.samplers)) {
+      for (final MapEntry(:key, :value) in a.samplers.entries) {
+        final o = b.samplers[key];
+        if (o == null || !_sameSampler(value, o)) return false;
+      }
     }
     return true;
   }

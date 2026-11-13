@@ -46,6 +46,10 @@ class _ShadowAgent {
   final List<Vector3>? corners;
   final Set<String> groups;
   final sets = <_ShadowSet>[];
+
+  /// Out of the view, it only casts: no occlusion draw (its sets are in no
+  /// main pass either).
+  bool inView = true;
 }
 
 /// S1's shadows on the renderer, as TtShadows draws them on flutter_scene
@@ -171,6 +175,7 @@ extension _TtShadowPlan on TtFrameBuilder {
     final shadowColor = frame.scene.shadowColor;
     final receiving = Set<_ShadowSet>.identity();
     for (final c in agents) {
+      if (!c.inView) continue;
       for (final s in c.sets) {
         var mask = 0;
         for (final (k, l) in lights.indexed) {
@@ -359,11 +364,12 @@ extension _TtShadowPlan on TtFrameBuilder {
     ]).buffer.asUint8List();
     final occlusion = <DrawPlan>[
       for (final c in agents)
-        for (final set in c.sets)
-          if (!set.hull)
-            receiving.contains(set)
-                ? _occlusionDraw(set, info, atlas, gobo, prepass)
-                : _occlusionDraw(set, zeroInfo, null, null, prepass),
+        if (c.inView)
+          for (final set in c.sets)
+            if (!set.hull)
+              receiving.contains(set)
+                  ? _occlusionDraw(set, info, atlas, gobo, prepass)
+                  : _occlusionDraw(set, zeroInfo, null, null, prepass),
     ];
     return [
       if (count > 0)
@@ -536,9 +542,11 @@ extension _TtShadowPlan on TtFrameBuilder {
   /// [r]'s vertex stage drawn from another camera ([vp], [eye]; the
   /// flutter_scene frame): its FrameInfo's camera members replaced
   /// (unskinned: from float 0, skinned: after the model matrix).
-  static StageResources _withCamera(StageResources r, Matrix4 vp, Vector3 eye) {
+  /// A frame role's block reads its bytes for this frame.
+  StageResources _withCamera(StageResources r, Matrix4 vp, Vector3 eye) {
+    final block = r.blocks['FrameInfo']!;
     final info = Float32List.fromList(
-      r.blocks['FrameInfo']!.buffer.asFloat32List(),
+      (_frameBlocks[block] ?? block).buffer.asFloat32List(),
     );
     final at = info.length == 44 ? 16 : 0;
     info

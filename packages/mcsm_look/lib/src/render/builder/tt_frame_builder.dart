@@ -35,6 +35,8 @@ import '../frame_source.dart';
 import '../texture_file.dart';
 import 'tt_camera.dart';
 
+part 'tt_agent_draws.dart';
+part 'tt_glb.dart';
 part 'tt_kept.dart';
 part 'tt_outline_plan.dart';
 part 'tt_particle_plan.dart';
@@ -74,6 +76,101 @@ class TtFrameBuilder {
   /// Last frame's kept draws and their roles by place (tt_kept.dart).
   final _kept = <String, DrawPlan>{};
   final _keptRoles = <String, Map<String, FrameRole>>{};
+
+  /// A draw the builder made, by its object: where it was kept last frame,
+  /// the draw kept and its role bytes then.
+  final _keptFor = Expando<(String, DrawPlan, List<(Uint8List, Uint8List)>)>();
+
+  /// Each set's constants block (defaults and ttDrawConstants) with what
+  /// made it, by agent and set.
+  final _constants =
+      <
+        (String, String),
+        ({
+          AgentLook look,
+          SceneLook scene,
+          double exposure,
+          bool specOn,
+          int mode,
+          Vector4 plane,
+          Float32List base,
+        })
+      >{};
+
+  /// Writes [m]'s MaterialParams members into [params].
+  static void _put(Float32List params, Map<String, Vector4> m) {
+    for (final MapEntry(:key, :value) in m.entries) {
+      if (_paramAt[key] case final i?) params.setAll(i * 4, value.storage);
+    }
+  }
+
+  /// The mesh draws' pieces that hold from frame to frame, one object each
+  /// (allocated once; the kept draws compare them by identity first).
+  final _states = <(bool, bool, bool, DrawBlend), DrawState>{};
+  final _samplers = Expando<Map<int, SamplerState>>();
+  final _textureMaps = Expando<Map<TextureRef, Map<String, TextureRef>>>();
+  List<double> get _viewport =>
+      _viewportOf.$1 == width && _viewportOf.$2 == height
+      ? _viewportOf.$3
+      : (_viewportOf = (
+          width,
+          height,
+          [0, 0, width.toDouble(), height.toDouble(), 0, 1],
+        )).$3;
+  (int, int, List<double>) _viewportOf = (0, 0, const []);
+
+  DrawState _stateOf(
+    bool doubleSided,
+    bool depthTest,
+    bool depthWrite,
+    DrawBlend kind,
+  ) => _states[(doubleSided, depthTest, depthWrite, kind)] ??= DrawState(
+    cull: doubleSided ? 'none' : 'back',
+    frontCounterClockwise: true,
+    depthTest: depthTest,
+    depthWrite: depthWrite,
+    depthFunc: 'lessEqual',
+    blends: [_blend(kind)],
+  );
+
+  /// A set's textures with [diffuse] (its own or a swap).
+  Map<String, TextureRef> _texturesOf(TtMaterial tt, TextureRef diffuse) =>
+      (_textureMaps[tt] ??= {})[diffuse] ??= {
+        'diffuse_map': diffuse,
+        'light_map': _file(tt.lightmap),
+        'emissive_map': _file(tt.emissive),
+        'aux_map': _file(tt.environment ?? tt.normalMap ?? tt.detail),
+        'tt_occlusion': _black,
+      };
+
+  /// Each agent's sets, bounds and draws as last made, by agent and look
+  /// frame (tt_agent_draws.dart).
+  final _agentMemos = <(String, LookFrame), _AgentMemo>{};
+
+  static bool _sameFloats(Float32List a, Float32List b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  /// Each manifest entry's meshes as its scene loads them (shown or not).
+  final _loaded = Expando<Map<String, bool>>();
+
+  /// This frame's role bytes (FramePlan.frameBlocks), from _framePlan on.
+  Map<Uint8List, Uint8List> _frameBlocks = HashMap.identity();
+
+  /// [name]'s role, its bytes [bytes] this frame.
+  Uint8List _role(String name, Uint8List bytes) {
+    final r = FrameRole(name);
+    _frameBlocks[r.block] = bytes;
+    return r.block;
+  }
+
+  /// This scene's view frustum and shadow-casting lights (_scenePasses).
+  Frustum _frustum = Frustum();
+  List<TtLight> _castLights = const [];
 
   /// The frame's final anti-aliasing run so far (tt_views.dart).
   bool _aaOpen = true, _aaStarted = false;
@@ -142,14 +239,26 @@ class TtFrameBuilder {
       frame.scene,
       camera: CameraFxColor.read(frame.valueOf, cam.agent),
     );
-    final frameInfo = _frameInfo(camera);
-    final viewInfo = _vec4s([
-      Vector4(camera.forward.x, camera.forward.y, camera.forward.z, 0),
-    ]);
+    // The camera's blocks as frame roles (their bytes this frame's): a draw
+    // kept from frame to frame binds them as they are now.
+    final frameInfo = _role('S1 FrameInfo $label', _frameInfo(camera));
+    final viewInfo = _role(
+      'S1 ViewInfo $label',
+      _vec4s([
+        Vector4(camera.forward.x, camera.forward.y, camera.forward.z, 0),
+      ]),
+    );
     final draws = <DrawPlan>[];
     final translucent = <(double, DrawPlan)>[];
     final shadowAgents = <_ShadowAgent>[];
     final glowSets = <_GlowSet>[];
+    // The view's frustum (flutter_scene frame) and the lights that cast,
+    // for the agents out of view (_agentDraws).
+    _frustum = Frustum.matrix(camera.transform);
+    _castLights = [
+      ...shadowLights(frame.lights),
+      ...mapShadowLights(frame.lights),
+    ];
     for (final a in source.agents) {
       if (!a.visible || a.meshes.isEmpty) continue;
       _agentDraws(
@@ -226,340 +335,6 @@ class TtFrameBuilder {
         prepass: prepass,
       ),
     ];
-  }
-
-  void _agentDraws(
-    SceneAgent a,
-    LookFrame frame,
-    double exposure,
-    Vector4 plane,
-    Uint8List frameInfo,
-    Uint8List viewInfo,
-    TtCamera camera,
-    List<DrawPlan> out,
-    List<(double, DrawPlan)> translucent,
-    List<_ShadowAgent> shadowAgents,
-    List<_GlowSet> glowSets,
-  ) {
-    final look = frame.agent(a.name);
-    final world = TtCamera.mirrored(a.world);
-    final scale = renderScale(frame.valueOf, a.name);
-    final plain = _objectBlock(
-      scale.x == 1 && scale.y == 1 && scale.z == 1
-          ? world
-          : world * Matrix4.diagonal3(scale),
-    );
-    // The draws, then their objects' bounds (one per light group and
-    // family, as LookBinding groups them) and lighting.
-    final sets = <(String, TtMaterial, int, LookObject, _Prim)>[];
-    // The outline hulls (mesh, hull material, primitive, its set's key) and
-    // the sets by `<mesh>|<material>`.
-    final hulls = <(String, TtMaterial, _Prim, String)>[];
-    final setIndex = <String, int>{};
-    final bounds = <LookObject, (Vector3, double)>{};
-    final skinnedObjects = <LookObject>{};
-    // A skinned agent's meshes are its rig's (the manifest's outputs.rig:
-    // one glTF mesh per Telltale mesh, with the rig's skin).
-    final rig = switch (frame.entry(a.name)?.json['outputs']) {
-      {'rig': final String r} when a.bones != null => r,
-      _ => null,
-    };
-    // The meshes shown: each one's `Mesh <stem> - Visible` key when set
-    // (S1's Mouth.lua swaps the mouths with them; chores hide a head), else
-    // as the scene loads it (the manifest's visible flag: a rig's other
-    // mouths and helmets start hidden), as the look's binding applies them.
-    final loaded = {
-      for (final m
-          in ((frame.entry(a.name)?.json['meshes'] as List?) ?? const [])
-              .cast<Map>())
-        if (m['mesh'] case final String file)
-          file.toLowerCase().replaceFirst(RegExp(r'\.d3dmesh$'), ''):
-              m['visible'] != false,
-    };
-    bool shown(String stem) => switch (a.keys('Mesh $stem - Visible')) {
-      final bool v => v,
-      _ => loaded[stem.toLowerCase()] ?? true,
-    };
-    final wanted = {
-      for (final m in a.meshes)
-        if (shown(m)) m.toLowerCase(),
-    };
-    // The agent's mesh bounds by D3DMesh name and its rig's inverse binds
-    // (the shadow casters' boxes).
-    final meshBounds = <String, MeshBounds>{};
-    Map<String, Matrix4>? binds;
-    for (final stem in rig == null ? a.meshes : [rig]) {
-      final file = rig == null ? 'meshes/$stem.glb' : stem;
-      final mesh = file.substring(0, file.length - 4);
-      final key = mesh.toLowerCase();
-      final glb = _glbs.containsKey(key)
-          ? _glbs[key]
-          : _glbs[key] = _Glb.read('$slice/$file');
-      if (glb == null || glb.skinned != (rig != null)) continue;
-      meshBounds.addAll(glb.bounds);
-      if (rig != null) binds = glb.binds;
-      if (rig == null && !wanted.contains(stem.toLowerCase())) continue;
-      for (final (k, prim) in glb.primitives.indexed) {
-        if (rig != null && !wanted.contains(prim.mesh)) continue;
-        final name = prim.material;
-        final tt = name == null ? null : glb.materials[name];
-        if (tt == null) continue;
-        // An outline hull draws after its set ([_hullDraw]).
-        if (tt.outlineHull || name!.endsWith(' hull')) {
-          hulls.add((
-            rig == null ? '$stem#$k' : '$mesh#$k',
-            tt,
-            prim,
-            '${rig == null ? stem : prim.mesh}|${name!.substring(0, name.length - 5)}',
-          ));
-          continue;
-        }
-        setIndex['${rig == null ? stem : prim.mesh}|$name'] = sets.length;
-        final mode = ttDrawMode(tt, look);
-        if (!look.textureVisible(tt.diffuseTexture)) continue;
-        // A Shader* call hides the set (its texture by either name).
-        if (a.textures case final sw?
-            when _TtTextures._textureNames(tt).any(sw.hidden)) {
-          continue;
-        }
-        final group = look.groupFor(tt.diffuseTexture);
-        final lightmapped = tt.family == Family.lightmapped;
-        final o = _objects.putIfAbsent(
-          '${a.name}|$group|$lightmapped',
-          () => LookObject(a.name, group, lightmapped: lightmapped),
-        );
-        sets.add((rig == null ? '$stem#$k' : '$mesh#$k', tt, mode, o, prim));
-        // Its bound (LookBinding._bound): the material's sphere through
-        // the agent's world, merged per group.
-        final s = tt.sphereCenter;
-        final v = _transform(a.world, s);
-        final (c, r) = bounds[o] ?? (Vector3.zero(), 0.0);
-        bounds[o] = (c, mergeSphere(c, r, v, tt.sphereRadius));
-        if (rig != null) skinnedObjects.add(o);
-      }
-    }
-    final lighting = <LookObject, Map<String, Vector4>>{};
-    Vector3? lightEnvPoint;
-    final solved = <LookObject, ObjectLighting>{};
-    for (final MapEntry(key: o, value: (c, r)) in bounds.entries) {
-      // 1.1f for a render object with a skinned mesh (LookBinding._bound,
-      // formats/telltale/visual/shading.md "The 1.1 radius factor").
-      o
-        ..center = c.clone()
-        ..radius = skinnedObjects.contains(o) ? _f32(_f32(r) * _f32(1.1)) : r;
-      // The LightEnv point, only where the solve samples the probes: the
-      // agent's `Render LightEnv Node` joint (default the head), else its
-      // root, as the look reads it (LookBinding's lightEnvNode).
-      final p =
-          frame.probes == null || !frame.scene.lightEnvEnabled || !look.lightEnv
-          ? null
-          : lightEnvPoint ??= _lightEnvPoint(a, look, scale);
-      final l = solved[o] = frame.solve(o, lightEnvPoint: p);
-      lighting[o] = packLighting(l);
-    }
-    // The agent's view depth for the alpha sort: its bounds' centre (the
-    // look's agent mid point), along the camera's forward, over 0–200.
-    final mid = bounds.values.isEmpty
-        ? Vector3(a.position[0], a.position[1], a.position[2])
-        : bounds.values.first.$1;
-    final depth = (Vector3(mid.x, mid.y, -mid.z) - camera.position)
-        .dot(camera.forward)
-        .clamp(0.0, 200.0);
-    final q = ((1 - depth * 0.005) * 4095).floor();
-    final caster = _ShadowAgent(
-      look,
-      _casterCorners(a, scale, [
-        for (final m
-            in ((frame.entry(a.name)?.json['meshes'] as List?) ?? const [])
-                .cast<Map>())
-          if (m['mesh'] case final String name) ?meshBounds[name],
-      ], binds),
-      {for (final (_, tt, _, _, _) in sets) look.groupFor(tt.diffuseTexture)},
-    );
-    // A draw's vertex stage: S1Object (a palette set's own placement) or
-    // the skinned stage's joints, with the draw's block.
-    StageResources vertexOf(_Prim prim, TtMaterial tt, Uint8List params) =>
-        switch (prim.palette) {
-          null => StageResources(
-            blocks: {
-              'S1Object': switch (tt.localTransform) {
-                final lt? => _objectBlock(
-                  _paletteSet(lt, world, scale, a.name, frame, camera),
-                ),
-                null => plain,
-              },
-              'MaterialParams': params,
-              'FrameInfo': frameInfo,
-            },
-          ),
-          final palette => _skinnedResources(
-            a,
-            palette,
-            prim.inverseBinds,
-            camera,
-            params,
-          ),
-        };
-    final setPlans = <DrawPlan>[];
-    // The alpha sort key of set [sub]: Render Layer, then the agent's view
-    // depth, then the set.
-    double orderOf(int sub) =>
-        look.renderLayer + 0.4 * (q * 1024 + math.min(sub, 1023)) / 4194304;
-    for (final (sub, (mesh, tt, mode, o, prim)) in sets.indexed) {
-      final kind = ttDrawBlend(tt, mode, look);
-      final skinned = prim.palette != null;
-      final (vs, ps) = _programs(kind, look.blendDepthWrite, skinned);
-      final spec = ttSpec(tt, look);
-      final specOn = specularOn(spec, solved[o]!);
-      final emissiveKey = look.emissiveIntensity(
-        tt.emissive?.split(RegExp(r'[/\\]')).last,
-      );
-      final values = {
-        ..._defaults,
-        ...lighting[o]!,
-        ...ttDrawConstants(
-          tt,
-          look,
-          frame.scene,
-          exposure,
-          spec,
-          specOn,
-          plane,
-          mode: mode,
-          instance: look.textureInstance(tt.diffuseTexture),
-          emissiveKey: emissiveKey,
-        ),
-      };
-      // One MaterialParams buffer for both stages (the shadows write theirs).
-      final params = Float32List(_params.length * 4);
-      for (final (i, k) in _params.indexed) {
-        params.setAll(i * 4, values[k]!.storage);
-      }
-      final paramBytes = params.buffer.asUint8List();
-      final plan = (
-        DrawPlan(
-          label: '${a.name}/$mesh',
-          vertex: vs,
-          pixel: ps,
-          geometry: DrawMeshGeometry(mesh, 0, 0, prim.indices),
-          state: DrawState(
-            cull: prim.doubleSided ? 'none' : 'back',
-            frontCounterClockwise: true,
-            depthTest: look.renderDepthTest,
-            depthWrite:
-                kind == DrawBlend.opaque ||
-                (kind == DrawBlend.blend && look.blendDepthWrite),
-            depthFunc: 'lessEqual',
-            blends: [_blend(kind)],
-          ),
-          viewport: [0, 0, width.toDouble(), height.toDouble(), 0, 1],
-          vertexResources: vertexOf(prim, tt, paramBytes),
-          pixelResources: StageResources(
-            blocks: {'ViewInfo': viewInfo, 'MaterialParams': paramBytes},
-            textures: {
-              'diffuse_map': _diffuseOf(a, look, tt),
-              'light_map': _file(tt.lightmap),
-              'emissive_map': _file(tt.emissive),
-              'aux_map': _file(tt.environment ?? tt.normalMap ?? tt.detail),
-              'tt_occlusion': _black,
-            },
-            samplers: {
-              0: SamplerState(
-                minLinear: false,
-                magLinear: false,
-                mipLinear: false,
-                address: [
-                  tt.diffuseClampU ? 'clamp' : 'wrap',
-                  tt.diffuseClampV ? 'clamp' : 'wrap',
-                  'wrap',
-                ],
-              ),
-              1: const SamplerState(
-                mipLinear: false,
-                address: ['clamp', 'clamp', 'clamp'],
-              ),
-              2: _pointSampler(tt.emissive),
-              3: _pointSampler(tt.environment ?? tt.normalMap ?? tt.detail),
-              4: const SamplerState(),
-            },
-          ),
-        ),
-      );
-      glowSets.add(
-        _TtPostPlan.glowSet(
-          plan.$1,
-          tt,
-          look,
-          mode,
-          kind == DrawBlend.opaque,
-          prim.doubleSided,
-          emissiveKey,
-        ),
-      );
-      if (kind == DrawBlend.opaque) {
-        out.add(plan.$1);
-        caster.sets.add(
-          _ShadowSet(
-            look,
-            tt,
-            look.groupFor(tt.diffuseTexture),
-            prim.doubleSided,
-            plan.$1,
-            params,
-          ),
-        );
-      } else {
-        translucent.add((orderOf(sub), plan.$1));
-      }
-      setPlans.add(plan.$1);
-    }
-    for (final (mesh, tt, prim, key) in hulls) {
-      if (!outlineDrawn(
-        tt.flags,
-        colorWrite: look.renderColorWrite,
-        toonOutline: look.toonOutline,
-      )) {
-        continue;
-      }
-      final si = setIndex[key];
-      final readsAlpha =
-          modeAlphaTests(tt.alphaMode) || modeHasVarAlpha(tt.alphaMode);
-      final (d, params) = _hullDraw(
-        label: '${a.name}/$mesh',
-        mesh: mesh,
-        tt: tt,
-        look: look,
-        prim: prim,
-        vertex: (p) => vertexOf(prim, tt, p),
-        set: readsAlpha && si != null ? setPlans[si] : null,
-        frame: frame,
-        exposure: exposure,
-        plane: plane,
-        camera: camera,
-      );
-      if (tt.blend) {
-        // Under its set: in Main_Alpha the hulls draw before their sets.
-        translucent.add((orderOf(si ?? 0) - 1e-9, d));
-        continue;
-      }
-      out.add(d);
-      // Its receivers' shadow like the mesh's; the glow mask's depth.
-      caster.sets.add(
-        _ShadowSet(
-          look,
-          tt,
-          look.groupFor(tt.diffuseTexture),
-          prim.doubleSided,
-          d,
-          params,
-          shadowAt: _outlineParams.indexOf('shadow'),
-          occlusionSampler: 1,
-          hull: true,
-        ),
-      );
-      glowSets.add(_GlowSet(d, true, prim.doubleSided, 0, null));
-    }
-    if (caster.sets.isNotEmpty) shadowAgents.add(caster);
   }
 
   /// The TtMesh programs for a draw of [kind]: opaque, alpha blend (with
@@ -776,10 +551,15 @@ class TtFrameBuilder {
 
   static TextureRef _file(String? path, {bool white = false}) {
     if (path == null) return white ? _white : _black;
-    final name = path.split('/').last;
-    final dot = name.lastIndexOf('.');
-    return FileTexture(dot < 0 ? name : name.substring(0, dot));
+    // One object per file: the plan codec and the runner key on identity.
+    return _files[path] ??= () {
+      final name = path.split('/').last;
+      final dot = name.lastIndexOf('.');
+      return FileTexture(dot < 0 ? name : name.substring(0, dot));
+    }();
   }
+
+  static final _files = <String, FileTexture>{};
 
   static Uint8List _frameInfo(TtCamera c) {
     final b = Float32List(28);
@@ -813,142 +593,3 @@ class TtFrameBuilder {
         ).storage,
       );
 }
-
-/// One glTF primitive as the builder draws it: its material's name, its
-/// index count and whether its material is double-sided.
-typedef _Prim = ({
-  String? material,
-  int indices,
-  bool doubleSided,
-  String mesh,
-  List<String>? palette,
-  List<Matrix4>? inverseBinds,
-});
-
-/// A mesh GLB as the builder reads it: its primitives in mesh then
-/// primitive order (as tt_meshes.dart names them), the materials, and
-/// whether it is skinned.
-class _Glb {
-  _Glb(this.primitives, this.materials, this.skinned, this.bounds, this.binds);
-  final List<_Prim> primitives;
-  final Map<String, TtMaterial> materials;
-  final bool skinned;
-
-  /// Each mesh's stored bounds by D3DMesh name, and the skins' inverse
-  /// binds by joint (the last skin's for a joint in several).
-  final Map<String, MeshBounds> bounds;
-  final Map<String, Matrix4> binds;
-
-  static _Glb? read(String path) {
-    final GlbSource g;
-    try {
-      g = GlbSource.read(path);
-    } on Object {
-      return null;
-    }
-    final mats = ((g.json['materials'] as List?) ?? const []).cast<Map>();
-    final accessors = ((g.json['accessors'] as List?) ?? const []).cast<Map>();
-    final nodes = ((g.json['nodes'] as List?) ?? const []).cast<Map>();
-    final skins = ((g.json['skins'] as List?) ?? const []).cast<Map>();
-    // Each mesh's skin palette: its node's skin's joints by name (16 hex
-    // digits, the skeleton's Symbols).
-    // And its inverse bind matrices (glTF's column-major MAT4s, the
-    // Telltale frame), from the binary chunk.
-    final accessorsAll = accessors;
-    final views = ((g.json['bufferViews'] as List?) ?? const []).cast<Map>();
-    List<Matrix4> binds(int accessor) {
-      final acc = accessorsAll[accessor];
-      final view = views[acc['bufferView'] as int];
-      final bin = 20 + g.jsonLength + 8;
-      final at =
-          bin +
-          ((view['byteOffset'] as int?) ?? 0) +
-          ((acc['byteOffset'] as int?) ?? 0);
-      final f = ByteData.sublistView(g.bytes);
-      return [
-        for (var k = 0; k < (acc['count'] as int); k++)
-          Matrix4.fromList([
-            for (var i = 0; i < 16; i++)
-              f.getFloat32(at + (k * 16 + i) * 4, Endian.little),
-          ]),
-      ];
-    }
-
-    final bindsBySkin = <int, List<Matrix4>>{};
-    final meshBinds = <int, List<Matrix4>>{
-      for (final n in nodes)
-        if (n['mesh'] case final int m)
-          if (n['skin'] case final int sk)
-            if (skins[sk]['inverseBindMatrices'] case final int a)
-              m: bindsBySkin[sk] ??= binds(a),
-    };
-    final palettes = <int, List<String>>{
-      for (final n in nodes)
-        if (n['mesh'] case final int m)
-          if (n['skin'] case final int sk)
-            m: [
-              for (final j in (skins[sk]['joints'] as List).cast<int>())
-                nodes[j]['name'] as String,
-            ],
-    };
-    final meshes = ((g.json['meshes'] as List?) ?? const []).cast<Map>();
-    return _Glb(
-      [
-        for (final (mi, m) in meshes.indexed)
-          for (final p in (m['primitives'] as List).cast<Map>())
-            (
-              mesh: (m['name'] as String? ?? '').toLowerCase().replaceFirst(
-                RegExp(r'\.d3dmesh$'),
-                '',
-              ),
-              palette: palettes[mi],
-              inverseBinds: meshBinds[mi],
-              material: switch (p['material']) {
-                final int i => mats[i]['name'] as String?,
-                _ => null,
-              },
-              indices: accessors[p['indices'] as int]['count'] as int,
-              doubleSided: switch (p['material']) {
-                final int i => mats[i]['doubleSided'] == true,
-                _ => false,
-              },
-            ),
-      ],
-      TtMaterial.fromGlb(g),
-      ((g.json['skins'] as List?) ?? const []).isNotEmpty,
-      MeshBounds.fromGlb(g),
-      {
-        for (final (sk, skin) in skins.indexed)
-          if (skin['inverseBindMatrices'] case final int a)
-            for (final (i, j) in (skin['joints'] as List).cast<int>().indexed)
-              nodes[j]['name'] as String: (bindsBySkin[sk] ??= binds(a))[i],
-      },
-    );
-  }
-}
-
-/// The TtMesh MaterialParams block's members in the material's order
-/// (tt_mesh.fmat), and the defaults of those no constant writes.
-const _params = [
-  'mode', 'lm', 'misc', 'diffuse_color', 'ambient_color', 'fog_color', //
-  'fog_params', 'uv_xform', 'sh0', 'sh1', 'sh2', 'sh3', 'sh4', 'sh5', 'sh6',
-  'sh7', 'sh8', 'sh_min', 'cc_params', 'color_plane', 'light_px', 'light_py',
-  'light_pz', 'light_r', 'light_g', 'light_b', 'light_cc', 'light_min',
-  'light_inv', 'light_wa', 'light_wb', 'light_sr', 'light_sg', 'light_sb',
-  'spec', 'spec_color', 'aux', 'detail_xform', 'detail_move', 'uv_rot',
-  'shadow', 'shadow_light', 'shadow_screen', 'shadow_color',
-];
-final _defaults = {
-  for (final k in _params) k: Vector4.zero(),
-  'lm': Vector4(1, 0.5, 1, 0),
-  'misc': Vector4(1, 1, 0, 0),
-  'diffuse_color': Vector4(1, 1, 1, 1),
-  'fog_params': Vector4(0, 1, 0, 0),
-  'uv_xform': Vector4(1, 1, 0, 0),
-  'light_wa': Vector4(1, 1, 1, 1),
-  'spec': Vector4(1, 0, 0, 0),
-  'detail_xform': Vector4(1, 0, 0, 1),
-  'uv_rot': Vector4(1, 0, 0, 1),
-  'shadow_light': Vector4(0, 1, 0, 1),
-  'shadow_screen': Vector4(0.015625, 0.027778, 1024, 0),
-};

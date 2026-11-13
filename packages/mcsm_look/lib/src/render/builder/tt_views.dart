@@ -28,6 +28,7 @@ extension _TtViews on TtFrameBuilder {
   ) {
     _aaOpen = true;
     _aaStarted = false;
+    _frameBlocks = HashMap<Uint8List, Uint8List>.identity();
     final targets = <String, TargetSpec>{};
     final passes = <PassPlan>[];
     final shown = _scenePasses(source, frame, targets, output: 'backbuffer');
@@ -70,9 +71,8 @@ extension _TtViews on TtFrameBuilder {
           ),
         );
     }
-    final frameBlocks = HashMap<Uint8List, Uint8List>.identity();
-    _keepDraws(passes, frameBlocks);
-    return FramePlan(targets, passes, frameBlocks: frameBlocks);
+    _keepDraws(passes, _frameBlocks);
+    return FramePlan(targets, passes, frameBlocks: _frameBlocks);
   }
 
   /// Whether the scene of [sc] takes the frame's final anti-aliasing: the
