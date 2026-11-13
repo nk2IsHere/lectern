@@ -1,8 +1,9 @@
 /// `tt_route_plan.dart --slice=DIR --at=T --out=DIR [--window=WxH]
-/// [--input=SCRIPT]`:
+/// [--input=SCRIPT] [--scene=SET:SCRIPT]`:
 /// S1's frame plan (TtFrameBuilder, the renderer merge's M2) off a headless
 /// session of [slice]'s seed scene (as the D1 capture boots it, with its
-/// input script when given: D1's `d1_pick.json`) at time t,
+/// input script when given: D1's `d1_pick.json`), or of a scene entered as
+/// the debug menu enters it (`--scene=Minecraft101:ForestStage`), at time t,
 /// written as `s2_route_plan --out` writes S2's, for the player's
 /// `--s2-replay` with S1's cooked programs.
 library;
@@ -34,8 +35,13 @@ void main(List<String> args) {
     return;
   }
   final g = GameSession(slice, timeSeed: fixedTimeSeed, dt: 1 / 60, log: (_) {})
-    ..boot()
     ..controls.focused = true;
+  switch (_opt(args, 'scene')?.split(':')) {
+    case [final set, final script]:
+      g.bootDebugScene(set, script);
+    default:
+      g.boot();
+  }
   CameraView? view(String name) {
     final cam = g.scenes.scene(name)?.camera;
     if (cam == null) return null;
@@ -65,14 +71,6 @@ void main(List<String> args) {
   Object? valueOf(String agent, String key) =>
       g.runtime.properties(agent)[key] ??
       g.runtime.slice.agentValue(agent, key);
-  final peek = SceneLook.read(g.runtime.slice, valueOf);
-  final frame = LookFrame(
-    g.runtime.slice,
-    valueOf,
-    probes: peek.probeFile == null
-        ? null
-        : ProbeSet.load(slice, peek.probeFile!),
-  );
   final builder = TtFrameBuilder(slice);
   if (RegExp(r'^(\d+)x(\d+)$').firstMatch(_opt(args, 'window') ?? '')
       case final m?) {
@@ -92,6 +90,16 @@ void main(List<String> args) {
     g.tick(1 / 60);
   }
   source.scene = shown();
+  // The shown scene's look: its lights, keys and probes.
+  final peek = SceneLook.read(g.runtime.slice, valueOf, scene: source.scene);
+  final frame = LookFrame(
+    g.runtime.slice,
+    valueOf,
+    sceneName: source.scene,
+    probes: peek.probeFile == null
+        ? null
+        : ProbeSet.load(slice, peek.probeFile!),
+  );
   final plan = builder.build(source, frame);
   if (plan == null) {
     stdout.writeln('no camera at ${g.runtime.time}');

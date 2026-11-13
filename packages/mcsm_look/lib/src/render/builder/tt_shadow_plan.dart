@@ -41,9 +41,10 @@ class _ShadowAgent {
 /// tile of an R32F atlas, the occlusion pass over every opaque TtMesh set
 /// into the occlusion buffer (packed depth and occlusion, plus the centre
 /// depth), FX_OcclusionFilter horizontally then vertically, and the
-/// receivers' shadow constants reading the filtered buffer. Not yet: type-9
-/// cascades, projectors (gobos) and the screen tiles (the maps then apply
-/// wherever they reach, as `MCSM_SHADOW_TILES=off`).
+/// receivers' shadow constants reading the filtered buffer. A type-9 light
+/// draws its cascades instead, each holding every caster. Not yet:
+/// projectors (gobos) and the screen tiles (the maps then apply wherever
+/// they reach, as `MCSM_SHADOW_TILES=off`).
 extension _TtShadowPlan on TtFrameBuilder {
   static const _tile = 1024;
   static const _maxCasters = 64, _maxLights = 12;
@@ -72,16 +73,60 @@ extension _TtShadowPlan on TtFrameBuilder {
     if (lights.isEmpty) return const [];
     final lead = lights.first;
     final rows = Float32List(4 * 4 * (_lightRow + _maxLights));
-    // Each map: its light, caster and light matrix.
-    final maps = <(int, _ShadowAgent, ShadowFit)>[];
+    final sc = ScreenCamera.fromViewProjection(camera.transform);
+    // Each map: its light, cascade (−1: a type-3 caster's), fit, casters
+    // and eye (flutter_scene frame). The type-3 maps first, then the
+    // cascades, as TtShadows lays them out.
+    final maps = <(int, int, ShadowFit, List<_ShadowAgent>, Vector3)>[];
+    List<_ShadowAgent> castersOf(TtLight l) => [
+      for (final c in agents)
+        if (c.corners != null &&
+            castsFor(c.look, l, c.groups) &&
+            c.sets.any((s) => s.casts))
+          c,
+    ];
     for (final (k, l) in lights.indexed) {
       if (l.type != 3 || !l.on) continue;
-      for (final c in agents) {
-        final corners = c.corners;
-        if (corners == null || !castsFor(c.look, l, c.groups)) continue;
-        if (!c.sets.any((s) => s.casts)) continue;
+      for (final c in castersOf(l)) {
         if (maps.length == _maxCasters) break;
-        maps.add((k, c, fitCaster(corners, l.direction, l.shadowBias)));
+        final corners = c.corners!;
+        final mid = (corners[0] + corners[7]) * 0.5;
+        maps.add((
+          k,
+          -1,
+          fitCaster(corners, l.direction, l.shadowBias),
+          [c],
+          Vector3(mid.x, mid.y, -mid.z),
+        ));
+      }
+    }
+    for (final (k, l) in lights.indexed) {
+      if (l.type != 9 || !l.on) continue;
+      final casters = castersOf(l);
+      if (casters.isEmpty || !(sc.near > 0) || !(sc.far > sc.near)) continue;
+      final mn = casters.first.corners!.first.clone();
+      final mx = mn.clone();
+      for (final c in casters) {
+        for (final p in c.corners!) {
+          Vector3.min(mn, p, mn);
+          Vector3.max(mx, p, mx);
+        }
+      }
+      final splits = cascadeSplits(
+        sc.near,
+        sc.far,
+        l.shadowMaxDistance,
+        l.shadowCascades,
+      );
+      // From the last cascade to the first, as the exe walks them.
+      for (var j = splits.length - 1; j >= 0; j--) {
+        final (a, b) = splits[j];
+        final slice = [
+          for (final p in sc.sliceCorners(a, b)) Vector3(p.x, p.y, -p.z),
+        ];
+        final fit = fitCascade(slice, mn, mx, l.direction, l.shadowBias);
+        if (fit == null || maps.length == _maxCasters) continue;
+        maps.add((k, j, fit, casters, Vector3.zero()));
       }
     }
     final count = maps.length;
@@ -152,7 +197,7 @@ extension _TtShadowPlan on TtFrameBuilder {
     // offset and bias").
     const s = 1022 / 1024;
     final casterDraws = <DrawPlan>[];
-    for (final (i, (k, c, fit)) in maps.indexed) {
+    for (final (i, (k, cascade, fit, casters, eye)) in maps.indexed) {
       final toNdc = lightNdc(fit);
       final sample = Matrix4.identity()
         ..setRow(0, Vector4(0.5 * s, 0, 0, 0.5 * s))
@@ -167,12 +212,9 @@ extension _TtShadowPlan on TtFrameBuilder {
         tx.toDouble(),
         ty.toDouble(),
         cols.toDouble(),
-        atlasRows + 16.0 * k,
+        atlasRows + 16.0 * k + 256.0 * (cascade + 1),
       ]);
-      final corners = c.corners!;
-      final mid = (corners[0] + corners[7]) * 0.5;
-      final eye = Vector3(mid.x, mid.y, -mid.z);
-      for (final set in c.sets) {
+      for (final set in [for (final c in casters) ...c.sets]) {
         if (!set.casts) continue;
         casterDraws.add(
           DrawPlan(
@@ -216,7 +258,6 @@ extension _TtShadowPlan on TtFrameBuilder {
     }
     // The render camera's row: screen right, the planar view depth, 1/far
     // and the map count (no screen tiles: z, w 0), screen up.
-    final sc = ScreenCamera.fromViewProjection(camera.transform);
     final up = camera.transform.getRow(1);
     final u = Vector3(up.x, up.y, up.z)..normalize();
     final d = sc.depthRow;

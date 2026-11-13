@@ -8,6 +8,7 @@ import '../../frame/frames.dart';
 import '../../frame/glb_source.dart';
 import '../../frame/look_frame.dart';
 import '../../frame/scene_look.dart';
+import '../../lighting/light.dart';
 import '../../lighting/lighting.dart';
 import '../../lighting/specular.dart';
 import '../../materials/agent_look.dart';
