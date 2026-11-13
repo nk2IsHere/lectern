@@ -14,9 +14,13 @@ import '../../materials/agent_look.dart';
 import '../../materials/draw_constants.dart';
 import '../../materials/materials.dart';
 import '../../materials/pack.dart';
+import '../../shadows/occlusion_filter.dart';
+import '../../shadows/shadows.dart';
 import '../frame_plan.dart';
 import '../frame_source.dart';
 import 'tt_camera.dart';
+
+part 'tt_shadow_plan.dart';
 
 /// S1's frame on the renderer (the renderer merge's M2): built from the
 /// frame source as S1's look draws it on flutter_scene, through S1's
@@ -81,6 +85,7 @@ class TtFrameBuilder {
     ]);
     final draws = <DrawPlan>[];
     final translucent = <(double, DrawPlan)>[];
+    final shadowAgents = <_ShadowAgent>[];
     for (final a in source.agents) {
       if (!a.visible || a.meshes.isEmpty) continue;
       _agentDraws(
@@ -93,40 +98,41 @@ class TtFrameBuilder {
         camera,
         draws,
         translucent,
+        shadowAgents,
       );
     }
-    return FramePlan(
-      {
-        'hdr': TargetSpec(width, height, 'R16G16B16A16_FLOAT'),
-        'depth': TargetSpec(width, height, 'D32_FLOAT_S8X24_UINT'),
-        'backbuffer': TargetSpec(width, height, 'R8G8B8A8_UNORM'),
-      },
-      [
-        RenderPassPlan(
-          'main',
-          [
-            const Attachment('hdr', clear: [0, 0, 0, 1]),
-          ],
-          const Attachment('depth', clearDepth: 1, clearStencil: 0),
-          [
-            ...draws,
-            // Back to front by the look's sort key (Render Layer, then the
-            // agent's view depth, then the set).
-            for (final (_, d)
-                in translucent..sort((a, b) => a.$1.compareTo(b.$1)))
-              d,
-          ],
-        ),
-        RenderPassPlan(
-          'resolve',
-          [
-            const Attachment('backbuffer', clear: [0, 0, 0, 1]),
-          ],
-          null,
-          [_resolve()],
-        ),
-      ],
-    );
+    final targets = {
+      'hdr': TargetSpec(width, height, 'R16G16B16A16_FLOAT'),
+      'depth': TargetSpec(width, height, 'D32_FLOAT_S8X24_UINT'),
+      'backbuffer': TargetSpec(width, height, 'R8G8B8A8_UNORM'),
+    };
+    final shadows = _shadowPasses(shadowAgents, frame, camera, targets);
+    return FramePlan(targets, [
+      ...shadows,
+      RenderPassPlan(
+        'main',
+        [
+          const Attachment('hdr', clear: [0, 0, 0, 1]),
+        ],
+        const Attachment('depth', clearDepth: 1, clearStencil: 0),
+        [
+          ...draws,
+          // Back to front by the look's sort key (Render Layer, then the
+          // agent's view depth, then the set).
+          for (final (_, d)
+              in translucent..sort((a, b) => a.$1.compareTo(b.$1)))
+            d,
+        ],
+      ),
+      RenderPassPlan(
+        'resolve',
+        [
+          const Attachment('backbuffer', clear: [0, 0, 0, 1]),
+        ],
+        null,
+        [_resolve()],
+      ),
+    ]);
   }
 
   void _agentDraws(
@@ -139,6 +145,7 @@ class TtFrameBuilder {
     TtCamera camera,
     List<DrawPlan> out,
     List<(double, DrawPlan)> translucent,
+    List<_ShadowAgent> shadowAgents,
   ) {
     final look = frame.agent(a.name);
     final world = TtCamera.mirrored(a.world);
@@ -179,6 +186,10 @@ class TtFrameBuilder {
       for (final m in a.meshes)
         if (shown(m)) m.toLowerCase(),
     };
+    // The agent's mesh bounds by D3DMesh name and its rig's inverse binds
+    // (the shadow casters' boxes).
+    final meshBounds = <String, MeshBounds>{};
+    Map<String, Matrix4>? binds;
     for (final stem in rig == null ? a.meshes : [rig]) {
       final file = rig == null ? 'meshes/$stem.glb' : stem;
       final mesh = file.substring(0, file.length - 4);
@@ -187,6 +198,8 @@ class TtFrameBuilder {
           ? _glbs[key]
           : _glbs[key] = _Glb.read('$slice/$file');
       if (glb == null || glb.skinned != (rig != null)) continue;
+      meshBounds.addAll(glb.bounds);
+      if (rig != null) binds = glb.binds;
       if (rig == null && !wanted.contains(stem.toLowerCase())) continue;
       for (final (k, prim) in glb.primitives.indexed) {
         if (rig != null && !wanted.contains(prim.mesh)) continue;
@@ -234,13 +247,23 @@ class TtFrameBuilder {
         .dot(camera.forward)
         .clamp(0.0, 200.0);
     final q = ((1 - depth * 0.005) * 4095).floor();
+    final caster = _ShadowAgent(
+      look,
+      _casterCorners(a, scale, [
+        for (final m
+            in ((frame.entry(a.name)?.json['meshes'] as List?) ?? const [])
+                .cast<Map>())
+          if (m['mesh'] case final String name) ?meshBounds[name],
+      ], binds),
+      {for (final (_, tt, _, _, _) in sets) look.groupFor(tt.diffuseTexture)},
+    );
     for (final (sub, (mesh, tt, mode, o, prim)) in sets.indexed) {
       final kind = ttDrawBlend(tt, mode, look);
       final skinned = prim.palette != null;
       final (vs, ps) = _programs(kind, look.blendDepthWrite, skinned);
       final spec = ttSpec(tt, look);
       final specOn = specularOn(spec, solved[o]!);
-      final params = {
+      final values = {
         ..._defaults,
         ...lighting[o]!,
         ...ttDrawConstants(
@@ -258,6 +281,12 @@ class TtFrameBuilder {
           ),
         ),
       };
+      // One MaterialParams buffer for both stages (the shadows write theirs).
+      final params = Float32List(_params.length * 4);
+      for (final (i, k) in _params.indexed) {
+        params.setAll(i * 4, values[k]!.storage);
+      }
+      final paramBytes = params.buffer.asUint8List();
       final plan = (
         DrawPlan(
           label: '${a.name}/$mesh',
@@ -284,7 +313,7 @@ class TtFrameBuilder {
                   ),
                   null => plain,
                 },
-                'MaterialParams': _vec4s([for (final k in _params) params[k]!]),
+                'MaterialParams': paramBytes,
                 'FrameInfo': frameInfo,
               },
             ),
@@ -293,14 +322,11 @@ class TtFrameBuilder {
               palette,
               prim.inverseBinds,
               camera,
-              _vec4s([for (final k in _params) params[k]!]),
+              paramBytes,
             ),
           },
           pixelResources: StageResources(
-            blocks: {
-              'ViewInfo': viewInfo,
-              'MaterialParams': _vec4s([for (final k in _params) params[k]!]),
-            },
+            blocks: {'ViewInfo': viewInfo, 'MaterialParams': paramBytes},
             textures: {
               'diffuse_map': _file(tt.diffuseFile, white: true),
               'light_map': _file(tt.lightmap),
@@ -340,12 +366,23 @@ class TtFrameBuilder {
       );
       if (kind == DrawBlend.opaque) {
         out.add(plan.$1);
+        caster.sets.add(
+          _ShadowSet(
+            look,
+            tt,
+            look.groupFor(tt.diffuseTexture),
+            prim.doubleSided,
+            plan.$1,
+            params,
+          ),
+        );
       } else {
         final order =
             look.renderLayer + 0.4 * (q * 1024 + math.min(sub, 1023)) / 4194304;
         translucent.add((order, plan.$1));
       }
     }
+    if (caster.sets.isNotEmpty) shadowAgents.add(caster);
   }
 
   /// The TtMesh programs for a draw of [kind]: opaque, alpha blend (with
@@ -641,10 +678,15 @@ typedef _Prim = ({
 /// primitive order (as tt_meshes.dart names them), the materials, and
 /// whether it is skinned.
 class _Glb {
-  _Glb(this.primitives, this.materials, this.skinned);
+  _Glb(this.primitives, this.materials, this.skinned, this.bounds, this.binds);
   final List<_Prim> primitives;
   final Map<String, TtMaterial> materials;
   final bool skinned;
+
+  /// Each mesh's stored bounds by D3DMesh name, and the skins' inverse
+  /// binds by joint (the last skin's for a joint in several).
+  final Map<String, MeshBounds> bounds;
+  final Map<String, Matrix4> binds;
 
   static _Glb? read(String path) {
     final GlbSource g;
@@ -723,6 +765,13 @@ class _Glb {
       ],
       TtMaterial.fromGlb(g),
       ((g.json['skins'] as List?) ?? const []).isNotEmpty,
+      MeshBounds.fromGlb(g),
+      {
+        for (final (sk, skin) in skins.indexed)
+          if (skin['inverseBindMatrices'] case final int a)
+            for (final (i, j) in (skin['joints'] as List).cast<int>().indexed)
+              nodes[j]['name'] as String: (bindsBySkin[sk] ??= binds(a))[i],
+      },
     );
   }
 }

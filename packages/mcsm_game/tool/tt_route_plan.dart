@@ -107,7 +107,11 @@ void main(List<String> args) {
   }
 
   File('$out/plan.json').writeAsStringSync(jsonEncode(planToJson(plan, put)));
-  final draws = (plan.passes.first as RenderPassPlan).draws.length;
+  final draws = plan.passes
+      .whereType<RenderPassPlan>()
+      .firstWhere((p) => p.name == 'main')
+      .draws
+      .length;
   stdout.writeln(
     't ${g.runtime.time.toStringAsFixed(3)}: ${source.camera?.agent}, '
     '$draws main draws, ${builder.width}x${builder.height} → $out',
