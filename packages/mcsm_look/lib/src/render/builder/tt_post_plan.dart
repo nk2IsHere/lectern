@@ -27,8 +27,8 @@ class _GlowEmissive {
 /// flutter_scene (formats/telltale/visual/post.md "Passes"): the glow (the
 /// mask, CreateBufferRGBM, GlowPrepare, three separable RGBM blurs and the
 /// composite), the depth of field over the opaque prepass's linear depth,
-/// FX_PostColor, then SMAA. Not ported: S1's FXAA (the level-1 final
-/// pass; the old path stands flutter_scene's in).
+/// FX_PostColor, then SMAA (or FXAA: flutter_scene's stands in for S1's
+/// level-1 pass, as in the look).
 extension _TtPostPlan on TtFrameBuilder {
   /// The set's glow entry as the look's glow update makes it, or null when
   /// it draws only its depth into the mask.
@@ -83,26 +83,26 @@ extension _TtPostPlan on TtFrameBuilder {
     final sc = frame.scene;
     // The frame's final anti-aliasing (the prefs at render quality level 0)
     // where this scene takes it.
-    final smaa =
-        antiAliasing &&
-        sceneTakesAntiAliasing(
+    final aa =
+        !sceneTakesAntiAliasing(
           hasCamera: true,
           afterEffectsEnabled: sc.afterEffectsEnabled,
           fxAntiAliasing: sc.fxAntiAliasing,
-        ) &&
-        finalAntiAliasingFor(
-              prefOn: switch (prefs?.value('FX anti-aliasing')) {
-                final bool b => b,
-                _ => true,
-              },
-              type: switch (prefs?.value('FX anti-aliasing Type')) {
-                final num n => n.toInt(),
-                _ => 0,
-              },
-              level: 0,
-            ) ==
-            FinalAntiAliasing.smaa;
-    final lookups = smaa ? _smaaLookups(slice) : null;
+        )
+        ? FinalAntiAliasing.none
+        : antiAliasing ??
+              finalAntiAliasingFor(
+                prefOn: switch (prefs?.value('FX anti-aliasing')) {
+                  final bool b => b,
+                  _ => true,
+                },
+                type: switch (prefs?.value('FX anti-aliasing Type')) {
+                  final num n => n.toInt(),
+                  _ => 0,
+                },
+                level: 0,
+              );
+    final lookups = aa == FinalAntiAliasing.smaa ? _smaaLookups(slice) : null;
     // The render camera's DOF keys when it has DOF on, else the scene's.
     final dof = dofFor(
       afterEffects: sc.afterEffectsEnabled,
@@ -165,6 +165,35 @@ extension _TtPostPlan on TtFrameBuilder {
           ];
         },
       if (lookups != null) (i, o) => _smaaPasses(lookups, i, o, targets),
+      // S1's level-1 FXAA is not ported: flutter_scene's stands in, as in
+      // the look.
+      if (aa == FinalAntiAliasing.fxaa)
+        (i, o) => [
+          RenderPassPlan(
+            'fxaa',
+            [Attachment(o)],
+            null,
+            [
+              _fullscreen(
+                'fxaa',
+                'S1/FxaaFragment.frag',
+                TargetSpec(width, height, 'R8G8B8A8_UNORM'),
+                StageResources(
+                  blocks: {
+                    'FxaaInfo': Float32List.fromList([
+                      1 / width,
+                      1 / height,
+                      0,
+                      0,
+                    ]).buffer.asUint8List(),
+                  },
+                  textures: {'scene_color': TargetTexture(i)},
+                  samplers: {0: _linearClamp},
+                ),
+              ),
+            ],
+          ),
+        ],
     ];
     var current = steps.isEmpty ? 'backbuffer' : 'display0';
     final passes = <PassPlan>[

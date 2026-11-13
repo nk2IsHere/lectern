@@ -78,11 +78,15 @@ class CookCommand extends Command<int> {
       // (their materials have no vertex stage of their own).
       sources['UnskinnedVertex'] =
           '$repo/third_party/flutter_scene/shaders/flutter_scene_unskinned.vert';
+      // and its FXAA, which stands in for S1's level-1 final pass.
+      sources['FxaaFragment'] =
+          '$repo/third_party/flutter_scene/shaders/flutter_scene_fxaa.frag';
       final stages = <String, String>{
         'FullscreenVertex': 'vert',
         'FlutterSceneResolve': 'frag',
         'MaskFragment': 'frag',
         'UnskinnedVertex': 'vert',
+        'FxaaFragment': 'frag',
       };
       for (final f in Directory(look).listSync().whereType<File>()) {
         if (!f.path.endsWith('.shaderbundle.json')) continue;

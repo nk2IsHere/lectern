@@ -53,9 +53,9 @@ class TtFrameBuilder {
   final String slice;
   int width, height;
 
-  /// Whether the frame's final anti-aliasing runs as the prefs pick it
-  /// (off: none, for comparisons against captures without it).
-  bool antiAliasing = true;
+  /// The frame's final anti-aliasing where its scene takes it: null as the
+  /// prefs pick it, else this one (comparisons against captures).
+  FinalAntiAliasing? antiAliasing;
 
   final _glbs = <String, _Glb?>{};
   final _textFonts = <String, TextFont?>{};

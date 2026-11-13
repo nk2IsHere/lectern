@@ -1,5 +1,6 @@
 /// `tt_route_plan.dart --slice=DIR --at=T --out=DIR [--window=WxH]
-/// [--input=SCRIPT] [--scene=SET:SCRIPT] [--route=RECORDING] [--aa=off]`:
+/// [--input=SCRIPT] [--scene=SET:SCRIPT] [--route=RECORDING]
+/// [--aa=off|smaa|fxaa]`:
 /// S1's frame plan (TtFrameBuilder, the renderer merge's M2) off a headless
 /// session of [slice]'s seed scene (as the D1 capture boots it, with its
 /// input script when given: D1's `d1_pick.json`), or of a scene entered as
@@ -95,7 +96,12 @@ Future<void> main(List<String> args) async {
     },
   );
   final builder = TtFrameBuilder(slice)
-    ..antiAliasing = _opt(args, 'aa') != 'off';
+    ..antiAliasing = switch (_opt(args, 'aa')) {
+      'off' => FinalAntiAliasing.none,
+      'smaa' => FinalAntiAliasing.smaa,
+      'fxaa' => FinalAntiAliasing.fxaa,
+      _ => null,
+    };
   if (RegExp(r'^(\d+)x(\d+)$').firstMatch(_opt(args, 'window') ?? '')
       case final m?) {
     builder
