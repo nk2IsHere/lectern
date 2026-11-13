@@ -10,8 +10,11 @@ class _ShadowSet {
     this.group,
     this.doubleSided,
     this.draw,
-    this.params,
-  );
+    this.params, {
+    this.shadowAt = _TtShadowPlan._shadow,
+    this.occlusionSampler = 4,
+    this.hull = false,
+  });
   final AgentLook look;
   final TtMaterial tt;
   final String group;
@@ -19,9 +22,18 @@ class _ShadowSet {
   final DrawPlan draw;
   final Float32List params;
 
+  /// Its block's `shadow` member (vec4 index; `shadow_light`,
+  /// `shadow_screen` and `shadow_color` follow), and the sampler slot of
+  /// its `tt_occlusion`.
+  final int shadowAt, occlusionSampler;
+
+  /// An outline hull: it receives like its mesh but is no TtMesh surface,
+  /// so it neither casts nor draws into the occlusion buffer.
+  final bool hull;
+
   /// CastShadows (mFlags 0x100): a set without it stays out of every map
   /// (formats/telltale/visual/materials.md "TriangleSet mFlags").
-  bool get casts => tt.flags & 0x100 != 0;
+  bool get casts => !hull && tt.flags & 0x100 != 0;
 }
 
 /// A visible agent with opaque TtMesh sets: its box corners this frame
@@ -55,7 +67,6 @@ extension _TtShadowPlan on TtFrameBuilder {
   // Members of TtMesh's MaterialParams (_params' indices).
   static const _mode = 0, _lm = 1, _uvXform = 7;
   static const _shadow = 40, _shadowLight = 41, _shadowScreen = 42;
-  static const _shadowColor = 43;
 
   /// The passes before the main pass; writes the receivers' constants and
   /// occlusion texture into their main draws and the targets into [targets].
@@ -169,7 +180,7 @@ extension _TtShadowPlan on TtFrameBuilder {
         for (final (i, (g, _)) in gobos.indexed) {
           if (receivesFor(s.look, g, s.group)) goboMask |= 1 << i;
         }
-        s.params.setAll(_shadowColor * 4, [
+        s.params.setAll((s.shadowAt + 3) * 4, [
           shadowColor.x,
           shadowColor.y,
           shadowColor.z,
@@ -182,14 +193,19 @@ extension _TtShadowPlan on TtFrameBuilder {
             : s.look.receiveShadowIntensity;
         final toward = -lead.direction;
         s.params
-          ..setAll(_shadow * 4, [
+          ..setAll(s.shadowAt * 4, [
             drawn ? 1 : 0,
             mask != 0 ? 1 : 2,
             lead.intensity,
             s.look.receiveShadowsDoublesided ? 1 : 0,
           ])
-          ..setAll(_shadowLight * 4, [toward.x, toward.y, toward.z, intensity])
-          ..setAll(_shadowScreen * 4, [
+          ..setAll((s.shadowAt + 1) * 4, [
+            toward.x,
+            toward.y,
+            toward.z,
+            intensity,
+          ])
+          ..setAll((s.shadowAt + 2) * 4, [
             20 / w,
             20 / h,
             1024,
@@ -199,7 +215,7 @@ extension _TtShadowPlan on TtFrameBuilder {
           s.draw.pixelResources.textures['tt_occlusion'] = const TargetTexture(
             'occ_c',
           );
-          s.draw.pixelResources.samplers[4] = _nearestClamp;
+          s.draw.pixelResources.samplers[s.occlusionSampler] = _nearestClamp;
         }
       }
     }
@@ -336,9 +352,10 @@ extension _TtShadowPlan on TtFrameBuilder {
     final occlusion = <DrawPlan>[
       for (final c in agents)
         for (final set in c.sets)
-          receiving.contains(set)
-              ? _occlusionDraw(set, info, atlas, gobo)
-              : _occlusionDraw(set, zeroInfo, null, null),
+          if (!set.hull)
+            receiving.contains(set)
+                ? _occlusionDraw(set, info, atlas, gobo)
+                : _occlusionDraw(set, zeroInfo, null, null),
     ];
     return [
       if (count > 0)

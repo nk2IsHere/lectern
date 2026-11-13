@@ -16,6 +16,7 @@ import '../../lighting/specular.dart';
 import '../../materials/agent_look.dart';
 import '../../materials/draw_constants.dart';
 import '../../materials/materials.dart';
+import '../../materials/outline.dart';
 import '../../materials/pack.dart';
 import '../../post/anti_aliasing.dart';
 import '../../post/depth_of_field.dart';
@@ -30,6 +31,7 @@ import '../frame_source.dart';
 import '../texture_file.dart';
 import 'tt_camera.dart';
 
+part 'tt_outline_plan.dart';
 part 'tt_particle_plan.dart';
 part 'tt_post_plan.dart';
 part 'tt_shadow_plan.dart';
@@ -179,6 +181,10 @@ class TtFrameBuilder {
     // The draws, then their objects' bounds (one per light group and
     // family, as LookBinding groups them) and lighting.
     final sets = <(String, TtMaterial, int, LookObject, _Prim)>[];
+    // The outline hulls (mesh, hull material, primitive, its set's key) and
+    // the sets by `<mesh>|<material>`.
+    final hulls = <(String, TtMaterial, _Prim, String)>[];
+    final setIndex = <String, int>{};
     final bounds = <LookObject, (Vector3, double)>{};
     final skinnedObjects = <LookObject>{};
     // A skinned agent's meshes are its rig's (the manifest's outputs.rig:
@@ -226,7 +232,18 @@ class TtFrameBuilder {
         if (rig != null && !wanted.contains(prim.mesh)) continue;
         final name = prim.material;
         final tt = name == null ? null : glb.materials[name];
-        if (tt == null || name!.endsWith(' hull')) continue;
+        if (tt == null) continue;
+        // An outline hull draws after its set ([_hullDraw]).
+        if (tt.outlineHull || name!.endsWith(' hull')) {
+          hulls.add((
+            rig == null ? '$stem#$k' : '$mesh#$k',
+            tt,
+            prim,
+            '${rig == null ? stem : prim.mesh}|${name!.substring(0, name.length - 5)}',
+          ));
+          continue;
+        }
+        setIndex['${rig == null ? stem : prim.mesh}|$name'] = sets.length;
         final mode = ttDrawMode(tt, look);
         if (!look.textureVisible(tt.diffuseTexture)) continue;
         final group = look.groupFor(tt.diffuseTexture);
@@ -278,6 +295,35 @@ class TtFrameBuilder {
       ], binds),
       {for (final (_, tt, _, _, _) in sets) look.groupFor(tt.diffuseTexture)},
     );
+    // A draw's vertex stage: S1Object (a palette set's own placement) or
+    // the skinned stage's joints, with the draw's block.
+    StageResources vertexOf(_Prim prim, TtMaterial tt, Uint8List params) =>
+        switch (prim.palette) {
+          null => StageResources(
+            blocks: {
+              'S1Object': switch (tt.localTransform) {
+                final lt? => _objectBlock(
+                  _paletteSet(lt, world, scale, a.name, frame, camera),
+                ),
+                null => plain,
+              },
+              'MaterialParams': params,
+              'FrameInfo': frameInfo,
+            },
+          ),
+          final palette => _skinnedResources(
+            a,
+            palette,
+            prim.inverseBinds,
+            camera,
+            params,
+          ),
+        };
+    final setPlans = <DrawPlan>[];
+    // The alpha sort key of set [sub]: Render Layer, then the agent's view
+    // depth, then the set.
+    double orderOf(int sub) =>
+        look.renderLayer + 0.4 * (q * 1024 + math.min(sub, 1023)) / 4194304;
     for (final (sub, (mesh, tt, mode, o, prim)) in sets.indexed) {
       final kind = ttDrawBlend(tt, mode, look);
       final skinned = prim.palette != null;
@@ -326,27 +372,7 @@ class TtFrameBuilder {
             blends: [_blend(kind)],
           ),
           viewport: [0, 0, width.toDouble(), height.toDouble(), 0, 1],
-          vertexResources: switch (prim.palette) {
-            null => StageResources(
-              blocks: {
-                'S1Object': switch (tt.localTransform) {
-                  final lt? => _objectBlock(
-                    _paletteSet(lt, world, scale, a.name, frame, camera),
-                  ),
-                  null => plain,
-                },
-                'MaterialParams': paramBytes,
-                'FrameInfo': frameInfo,
-              },
-            ),
-            final palette => _skinnedResources(
-              a,
-              palette,
-              prim.inverseBinds,
-              camera,
-              paramBytes,
-            ),
-          },
+          vertexResources: vertexOf(prim, tt, paramBytes),
           pixelResources: StageResources(
             blocks: {'ViewInfo': viewInfo, 'MaterialParams': paramBytes},
             textures: {
@@ -410,10 +436,55 @@ class TtFrameBuilder {
           ),
         );
       } else {
-        final order =
-            look.renderLayer + 0.4 * (q * 1024 + math.min(sub, 1023)) / 4194304;
-        translucent.add((order, plan.$1));
+        translucent.add((orderOf(sub), plan.$1));
       }
+      setPlans.add(plan.$1);
+    }
+    for (final (mesh, tt, prim, key) in hulls) {
+      if (!outlineDrawn(
+        tt.flags,
+        colorWrite: look.renderColorWrite,
+        toonOutline: look.toonOutline,
+      )) {
+        continue;
+      }
+      final si = setIndex[key];
+      final readsAlpha =
+          modeAlphaTests(tt.alphaMode) || modeHasVarAlpha(tt.alphaMode);
+      final (d, params) = _hullDraw(
+        label: '${a.name}/$mesh',
+        mesh: mesh,
+        tt: tt,
+        look: look,
+        prim: prim,
+        vertex: (p) => vertexOf(prim, tt, p),
+        set: readsAlpha && si != null ? setPlans[si] : null,
+        frame: frame,
+        exposure: exposure,
+        plane: plane,
+        camera: camera,
+      );
+      if (tt.blend) {
+        // Under its set: in Main_Alpha the hulls draw before their sets.
+        translucent.add((orderOf(si ?? 0) - 1e-9, d));
+        continue;
+      }
+      out.add(d);
+      // Its receivers' shadow like the mesh's; the glow mask's depth.
+      caster.sets.add(
+        _ShadowSet(
+          look,
+          tt,
+          look.groupFor(tt.diffuseTexture),
+          prim.doubleSided,
+          d,
+          params,
+          shadowAt: _outlineParams.indexOf('shadow'),
+          occlusionSampler: 1,
+          hull: true,
+        ),
+      );
+      glowSets.add(_GlowSet(d, true, prim.doubleSided, 0, null));
     }
     if (caster.sets.isNotEmpty) shadowAgents.add(caster);
   }

@@ -11,7 +11,15 @@ import 'package:vector_math/vector_math.dart';
 /// and projection (`_matrix4LookAt`, `_matrix4Perspective` without reversed
 /// depth: the same arithmetic, so the same bits).
 class TtCamera {
-  TtCamera._(this.position, this.forward, this.up, this.transform);
+  TtCamera._(
+    this.position,
+    this.forward,
+    this.up,
+    this.transform,
+    this.fovDegrees,
+    this.near,
+    this.far,
+  );
 
   /// The camera for the agent's Telltale-frame [world] (column-major), a
   /// vertical field of view of [fovDegrees] × π/240 (S1's), clip planes
@@ -40,6 +48,9 @@ class TtCamera {
       ((eye + forward) - eye).normalized(),
       up,
       projection * view,
+      fovDegrees,
+      near,
+      far,
     );
   }
 
@@ -55,6 +66,10 @@ class TtCamera {
 
   /// Projection × view (`FrameInfo.camera_transform`).
   final Matrix4 transform;
+
+  /// The vertical field of view (S1's degrees: × π/240 in radians) and the
+  /// clip planes.
+  final double fovDegrees, near, far;
 
   /// A Telltale-frame matrix in flutter_scene's mirrored frame: F·M·F.
   static Matrix4 mirrored(Float32List world) {
