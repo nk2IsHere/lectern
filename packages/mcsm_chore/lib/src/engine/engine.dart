@@ -22,6 +22,7 @@ import '../model/symbol.dart';
 import '../slice/slice_index.dart';
 import 'chore_inst.dart';
 import 'controller.dart';
+import 'engine_rules.dart';
 
 part 'engine_blend.dart';
 part 'engine_clips.dart';
@@ -252,7 +253,7 @@ class ChoreEngine {
     _pathDt = dt > 0 ? dt : 0;
     if (dt <= 0) return;
     _dt = dt;
-    final f = minecraft2;
+    final f = rules.floatControllerClock;
     _advancing = true;
     for (final r in [..._roots]) {
       r.controller.advance(dt, f);
@@ -265,7 +266,7 @@ class ChoreEngine {
     // frame ahead of a pass over the list as it was; formats/s2/chores.md
     // "The controller pass") [ORACLE2 ep201 Treasure Room, the first
     // choice's timeout].
-    if (f) {
+    if (rules.controllerPassVisitsAdded) {
       for (var i = 0; i < _passAdded.length; i++) {
         _passAdded[i].controller.advance(dt, f);
       }
@@ -277,11 +278,8 @@ class ChoreEngine {
     }
   }
 
-  /// The engine behaves as Minecraft2.exe's (S2 sessions): controllers
-  /// step their time in float ([Controller.advance]) and the audio bridge
-  /// gates a chore sound's block by its resource's contribution, and a
-  /// chore's lines end when it goes.
-  bool minecraft2 = false;
+  /// The exe's engine rules this engine and its session follow.
+  EngineRules rules = EngineRules.gameApp;
 
   /// Inside [advance]'s pass over the roots, and the roots played meanwhile.
   bool _advancing = false;

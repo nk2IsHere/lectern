@@ -472,7 +472,7 @@ class Preloader {
   bool get pending => _work.isNotEmpty || _pumping;
 
   /// Runs [f] from the event loop, outside the frame, in the pump's
-  /// slices (preload work of the session's own: S2's material reads).
+  /// slices (preload work of the session's own: T3 material reads).
   void defer(void Function() f) => _defer(f);
 
   void _defer(void Function() f) {

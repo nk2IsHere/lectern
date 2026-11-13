@@ -1,18 +1,18 @@
-// S2's localization registry and its Lua names, traced in Minecraft2.exe
+// The localization registry and its Lua names, traced in Minecraft2.exe
 // (formats/s2/bindings.md "The boot", "The menus"): the boot's installed
 // languages and resource-set names, and the menus' language queries and
 // the other names Menu_Main.lua's start calls after the reset to the menu.
-// Bound for S2 sessions only.
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import '../lua/objects.dart';
+import '../scenes/season.dart' show GameExe;
 import '../session/session.dart';
 
 /// One `Localization::Language` of `project_localization.prop`'s
 /// "Loc: Languages" (the exe's language registry, loaded at start).
-class S2Language {
-  S2Language({
+class LocLanguage {
+  LocLanguage({
     required this.crc,
     required this.name,
     required this.displayText,
@@ -52,10 +52,10 @@ Map<String, String> _strings(Object? v) => {
 /// The registry in the map's order (by Symbol, as the exe's std::map). A
 /// language whose resource set exists is installed from the start: the boot
 /// lists all nine, where the data marks English alone. [ORACLE2 boot values]
-List<S2Language> s2Languages(GameSession s) {
+List<LocLanguage> locLanguages(GameSession s) {
   final set = s.runtime.props.resource('project_localization.prop');
   final v = set?.get(symbolOfLua('Loc: Languages'))?.value;
-  final out = <S2Language>[];
+  final out = <LocLanguage>[];
   if (v is! Map) return out;
   for (final e in (v[r'$map'] as List? ?? const []).cast<List>()) {
     final key = (e[0] as Map)[r'$sym'] as String;
@@ -63,7 +63,7 @@ List<S2Language> s2Languages(GameSession s) {
     final crc = PropertyStore.parseKey(key);
     final flags = (lang['mFlags'] as num?)?.toInt() ?? 0;
     out.add(
-      S2Language(
+      LocLanguage(
         crc: crc,
         name: lang['mName'] as String? ?? '',
         displayText: lang['mDisplayText'] as String? ?? '',
@@ -93,17 +93,17 @@ int _unsigned(int a, int b) =>
 
 /// The session's registry and each language's scripted properties, kept
 /// across the Lua resets as the exe keeps them.
-class S2Localization {
-  List<S2Language>? languages;
+class Localization {
+  List<LocLanguage>? languages;
   final states = <int, PropSet>{};
 }
 
-void bindSeason2Localization(LuaContext ctx) {
+void bindLocalizationApi(LuaContext ctx) {
   final s = ctx.session;
-  final b = ctx.api.bind;
-  final loc = s.season2.localization;
-  List<S2Language> langs() => loc.languages ??= s2Languages(s);
-  S2Language? lang(Object? v) {
+  final b = ctx.api.tracedIn(GameExe.minecraft2);
+  final loc = s.localization;
+  List<LocLanguage> langs() => loc.languages ??= locLanguages(s);
+  LocLanguage? lang(Object? v) {
     final crc = ctx.objects.symbols.luaToSymbol(v);
     for (final l in langs()) {
       if (l.crc == crc) return l;
@@ -111,7 +111,7 @@ void bindSeason2Localization(LuaContext ctx) {
     return null;
   }
 
-  void list(LuaThread L, Iterable<S2Language> ls) {
+  void list(LuaThread L, Iterable<LocLanguage> ls) {
     final t = LuaTable();
     var i = 1;
     for (final l in ls) {
@@ -144,7 +144,7 @@ void bindSeason2Localization(LuaContext ctx) {
     return 1;
   });
   // The getters push nil for a language the registry lacks.
-  void field(String name, Object? Function(S2Language l) get) => b(name, (L) {
+  void field(String name, Object? Function(LocLanguage l) get) => b(name, (L) {
     final l = lang(L.arg(1));
     L.setTop(0);
     L.push(l == null ? null : get(l));

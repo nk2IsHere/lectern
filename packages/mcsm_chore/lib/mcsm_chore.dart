@@ -8,6 +8,7 @@ export 'src/clip/skeleton_pose.dart';
 export 'src/engine/chore_inst.dart';
 export 'src/engine/controller.dart';
 export 'src/engine/engine.dart';
+export 'src/engine/engine_rules.dart';
 export 'src/mix/groups.dart';
 export 'src/mix/location_info.dart';
 export 'src/mix/lookat.dart';

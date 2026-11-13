@@ -1,10 +1,11 @@
-// S2's cursor queries on an agent (formats/s2/bindings.md "The cursor on an
-// agent"): where the cursor's ray meets the agent's Selectable box, which
+// The cursor queries on an agent, traced in Minecraft2.exe
+// (formats/s2/bindings.md "The cursor on an agent"): where the cursor's ray meets the agent's Selectable box, which
 // Build.lua's GetSideFromAgent turns into the face a block goes on.
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
 import '../scenes/scenes.dart';
+import '../scenes/season.dart' show GameExe;
 import '../session/session.dart';
 import '../util/math3d.dart';
 import 'math.dart' show pushVec;
@@ -13,14 +14,14 @@ import 'selectable.dart' show selectableBox;
 
 final _gameSelectable = symbolOfLua('Game Selectable');
 
-void bindSeason2Cursor(LuaContext ctx) {
+void bindCursorApi(LuaContext ctx) {
   final s = ctx.session;
   // CursorGetPointOnAgent(agent): the world point where the ray from the
   // agent's scene camera through the cursor, 10000 units long, enters the
   // agent's Selectable box; (0, 0, 0) without an agent, camera or
   // selectable box, or when the ray misses it. [formats/s2/bindings.md
   // "The cursor on an agent"]
-  ctx.api.bind('CursorGetPointOnAgent', (L) {
+  ctx.api.bind('CursorGetPointOnAgent', tracedIn: GameExe.minecraft2, (L) {
     final a = ctx.toAgent(L.arg(1));
     L.setTop(0);
     final p = a == null ? null : _pointOnAgent(s, a);

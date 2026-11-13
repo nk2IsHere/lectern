@@ -144,16 +144,16 @@ class AudioBridge {
   }
 
   /// The music and ambience managers' rule (see the formats' "Pause"): a track
-  /// pauses while its scene's time scale is exactly 0, and on S1 while its
-  /// scene isn't the bottom scene; it resumes in place otherwise. S2's
-  /// tracks live in the hidden audio.scene, never the bottom scene, and
+  /// pauses while its scene's time scale is exactly 0, and with
+  /// [EngineRules.musicPausesOffBottomScene] while its scene isn't the
+  /// bottom scene; it resumes in place otherwise. S2's tracks live in the hidden audio.scene, never the bottom scene, and
   /// play (formats/s2/sound-frame.md "Music and ambience").
   bool _trackPaused(String agent) {
     final sc = scenes;
     final s = _sceneOf(agent);
     if (sc == null || s == null) return false;
     if (sc.timeScale(s) == 0) return true;
-    if (rt.engine.minecraft2) return false;
+    if (!rt.engine.rules.musicPausesOffBottomScene) return false;
     return sc.bottom?.toLowerCase() != s.toLowerCase();
   }
 
@@ -283,7 +283,7 @@ class AudioBridge {
       w.doubles(v);
     }
     w.f64(l.timer);
-    if (rt.engine.minecraft2) _frame.snapWrite(w, _emitters, _music);
+    if (rt.engine.rules.soundFrame) _frame.snapWrite(w, _emitters, _music);
   }
 
   void snapRead(SnapReader r) {
@@ -374,7 +374,7 @@ class AudioBridge {
       ..originFrom = r.doubles()
       ..origin = r.doubles()
       ..timer = r.f64();
-    if (rt.engine.minecraft2) _frame.snapRead(r, _emitters, _music);
+    if (rt.engine.rules.soundFrame) _frame.snapRead(r, _emitters, _music);
   }
 
   /// Starts every channel the bridge holds again on [sink] (a fresh output
@@ -438,31 +438,32 @@ class AudioBridge {
   }
 
   /// One frame of the sound system, in the exe's order: modules, then chore
-  /// blocks and channels, then the reverb. On S2 the modules, footsteps and
-  /// Lua's plays go out at the next frame ([_SoundFrame]).
+  /// blocks and channels, then the reverb. With the sound frame
+  /// ([EngineRules.soundFrame]) the modules, footsteps and Lua's plays go
+  /// out at the next frame ([_SoundFrame]).
   void update() {
     final now = rt.time;
     final dt = _last == null ? 0.0 : now - _last!;
     _last = now;
     _dt = dt;
-    final s2 = rt.engine.minecraft2;
+    final deferred = rt.engine.rules.soundFrame;
     final out = sink;
-    if (s2) _frame.flush(out, now);
+    if (deferred) _frame.flush(out, now);
     _updateListener(dt);
-    if (s2) sink = _frame;
+    if (deferred) sink = _frame;
     try {
       _updateFades(dt, now);
       for (final e in _emitters) {
         _updateEmitter(e, now);
       }
-      if (s2) _frame.emitterTurn(this, now);
+      if (deferred) _frame.emitterTurn(this, now);
       for (final a in _ambience) {
         _updateAmbience(a, now, dt);
       }
       for (final m in _music) {
         _updateMusic(m, now);
       }
-      if (s2) {
+      if (deferred) {
         _playFootsteps(now);
         _playLuaSounds(now);
       }
@@ -470,14 +471,14 @@ class AudioBridge {
       sink = out;
     }
     _updateChoreSounds(now);
-    if (!s2) {
+    if (!deferred) {
       _playFootsteps(now);
       _playLuaSounds(now);
     }
     _updateReverb(_reverb, now);
   }
 
-  /// S2's commands held for the next frame.
+  /// The sound frame's commands, held for the next frame.
   final _frame = _SoundFrame();
 
   /// The footsteps the game's Footsteps2 monitors fired this frame: each a

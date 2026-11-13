@@ -83,7 +83,7 @@ extension GameSessionBoot on GameSession {
   }) {
     if (!_closed) _shutdown();
     // Callbacks of the old state's preloads go with it.
-    season2.preloadCallbacks.clear();
+    preloadCallbacks.clear();
     lua = _newLua();
     _closed = false;
     lua.vm.globals
@@ -315,12 +315,12 @@ extension GameSessionBoot on GameSession {
   /// episodes' choices: `random` (the menu's Generated Choices ID), `A` or
   /// `B` (generatedLog10<n>A/B.estore), or `save` (the slot's own log).
   /// Returns what the game will read: `A`, `B`, `save`, or null for Ep101.
-  /// S2's steps are [_menuStartEpisodeS2]'s.
+  /// The save file creator's steps are [_saveCreatorStart]'s.
   String? bootEpisode(String episodeSet, {String choices = 'random'}) {
     initEngine();
     _seedMenuState(episodeSet);
     final used = season.newGameSave != null
-        ? _menuStartEpisodeS2(episodeSet, choices)
+        ? _saveCreatorStart(episodeSet, choices)
         : _menuStartEpisode(episodeSet, choices);
     // The menu's frames would have merged the input maps its scripts
     // activated (frame step 6), so its ResetGame finds them active and
@@ -596,7 +596,7 @@ extension GameSessionBoot on GameSession {
       if (r.isNotEmpty && r.first == 'true') break;
       tick();
     }
-    if (season.newGameSave != null) _debugPreviousSeasonS2();
+    if (season.newGameSave != null) _debugPreviousSeasonSave();
     if (command != null && command.isNotEmpty) lua.sm.doString(command);
     lua.sm.doString('Callback_DebugMenuLoadScript:Run(${_luaQuote(script)})');
     loadScript(script.endsWith('.lua') ? script : '$script.lua', loaded: false);

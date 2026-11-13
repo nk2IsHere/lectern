@@ -1,8 +1,12 @@
 // Scene, agent-lookup and script-loading bindings.
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
 import '../scenes/scenes.dart';
+import '../scenes/season.dart' show GameExe;
 import '../session/session.dart';
 
 /// `SceneOpen`, `SceneAdd`, `SceneRemove`, the scene queries,
@@ -40,8 +44,8 @@ void bindSceneApi(LuaContext ctx) {
     // "Scene swaps").
     final done = L.arg(5);
     L.setTop(0);
-    if (done is LuaFunction && s.runtime.engine.minecraft2) {
-      s.season2.preloadCallbacks.add(done);
+    if (done is LuaFunction && s.runtime.engine.rules.preloadEndCallbacks) {
+      s.preloadCallbacks.add(done);
     }
     if (name == null) return 0;
     final scene = s.scenes.scene(name);
@@ -54,11 +58,11 @@ void bindSceneApi(LuaContext ctx) {
     final p = s.preloader;
     p?.scene(scene.name);
     p?.scenePackage(scene.name);
-    // S2: its agents' mesh and material reads ahead of its add.
+    // Its agents' mesh and material reads ahead of its add (T3 materials).
     if (s.slice.jobs case final pool? when p != null) {
-      s.s2MaterialRuntime?.preloadScene(scene.name, pool, p.defer);
+      s.materialRuntime?.preloadScene(scene.name, pool, p.defer);
     }
-    s.s2ReadAheadFrom(scene.name);
+    s.readAheadFrom(scene.name);
     final entry = s.slice.agent(scene.name, scene: scene.name);
     if (p == null || entry == null) return 0;
     final dlg = s.slice.agentValueOf(entry, 'Scene - Dialog');
@@ -86,13 +90,13 @@ void bindSceneApi(LuaContext ctx) {
     final pre = ctx.vm.globals.get('EngineOnScenePreOpen');
     if (pre is LuaFunction) ctx.sm.pcallMain(pre, [name]);
     s.scenes.open(name, code);
-    if (s.scenes.scene(name) case final sc?) s.s2ReadAheadFrom(sc.name);
+    if (s.scenes.scene(name) case final sc?) s.readAheadFrom(sc.name);
     return 0;
   });
   b('SceneAdd', (L) {
     final (name, code) = queued(L, open: false);
     s.scenes.add(name, code);
-    if (s.scenes.scene(name) case final sc?) s.s2ReadAheadFrom(sc.name);
+    if (s.scenes.scene(name) case final sc?) s.readAheadFrom(sc.name);
     return 0;
   });
   b('SceneRemove', (L) {
@@ -194,6 +198,191 @@ void bindSceneApi(LuaContext ctx) {
     L.push(name == null ? null : luaString(name));
     return 1;
   });
+
+  // `Agent::Find(name, scene)`: the agent of that name in that scene, as
+  // AgentFind is for the open scenes (formats/s2/bindings.md, "On the
+  // treasure room's path"). The name becomes a Symbol, so case does not
+  // count: ui_panicMeter's scene agent is ui_panicmeter, which the sea
+  // temple's light composer finds by its scene's name.
+  GameAgent? inScene(LuaThread L) {
+    final crc = ctx.objects.symbols.luaToSymbol(L.arg(1));
+    final sc = ctx.toScene(L.arg(2));
+    if (crc == 0 || sc == null) return null;
+    final name = L.arg(1);
+    final lower = name is String ? name.toLowerCase() : null;
+    for (final a in sc.agents) {
+      if (lower != null ? a.nameLower == lower : symbolOfLua(a.name) == crc) {
+        return a;
+      }
+    }
+    return null;
+  }
+
+  // Traced in Minecraft2.exe only (formats/s2/bindings.md); on another exe
+  // the names keep the bindings above or their stubs.
+  final mc2 = ctx.api.tracedIn(GameExe.minecraft2);
+  mc2('AgentFindInScene', (L) {
+    final a = inScene(L);
+    L.setTop(0);
+    L.push(a == null ? null : ctx.agentTable(a));
+    return 1;
+  });
+  mc2('AgentExistsInScene', (L) {
+    final a = inScene(L);
+    L.setTop(0);
+    L.push(a != null);
+    return 1;
+  });
+  // The agent's properties in that scene's own set, as
+  // AgentGetSceneProperties has them for a live agent; the scene is a
+  // resource handle, so a scene that is not open answers from its file
+  // (Game_AddScene asks before adding one) [ORACLE2 ep201 new game].
+  mc2('SceneGetAgentSceneProps', (L) {
+    final a1 = L.arg(1);
+    final sc = ctx.toScene(a1);
+    final v = L.arg(2);
+    final name = v is String ? v : ctx.toAgent(v)?.name;
+    L.setTop(0);
+    GameAgent? a;
+    for (final x in sc?.agents ?? const <GameAgent>[]) {
+      if (x.name == name) a = x;
+    }
+    if (a != null) {
+      L.push(ctx.propSetTable(s.runtime.agentSceneSet(a.name, entry: a.data)));
+      return 1;
+    }
+    final low = name?.toLowerCase();
+    final entry = sc == null || sc.active || low == null
+        ? null
+        : sc.agentData.where((d) => d.name.toLowerCase() == low).firstOrNull;
+    if (entry == null) {
+      L.push(null);
+      return 1;
+    }
+    final set = s.runtime.agentSceneSet(entry.name, entry: entry);
+    if (set.ownKeys.isEmpty && set.parents.isEmpty) {
+      s.runtime.fillAgentSet(set, entry.json);
+    }
+    L.push(ctx.propSetTable(set));
+    return 1;
+  });
+  // The top camera of the scene's first camera layer (the bottom of its
+  // layer list), where SceneGetCamera answers the top layer's: the Lua
+  // layer the scene's start pushed, so a chore's camera never answers.
+  mc2('SceneGetSceneCamera', (L) {
+    final sc = ctx.toScene(L.arg(1));
+    L.setTop(0);
+    GameAgent? cam;
+    for (final c in sc?.cameraLayer ?? const <GameAgent>[]) {
+      if (c.alive) {
+        cam = c;
+        break;
+      }
+    }
+    L.push(cam == null ? null : ctx.agentTable(cam));
+    return 1;
+  });
+  // SceneAdd's helper with an options table: `agentPriority` (1000 when
+  // absent), `callCallbacks` and `async`; the entry function and its
+  // argument follow the table. An async add opens as a plain add here.
+  mc2('SceneAddWithOptions', (L) {
+    final n = L.getTop();
+    final name = L.toStr(1) ?? '';
+    final opts = L.arg(2);
+    var prio = 1000;
+    if (opts is LuaTable) {
+      final p = opts.get('agentPriority');
+      if (p is double) prio = p.truncate();
+    }
+    final code = sceneCode(
+      name,
+      n >= 3 ? n - 1 : 1,
+      L.arg(3),
+      n >= 4 ? L.toStr(4) : null,
+      open: false,
+    );
+    L.setTop(0);
+    final key = sceneFileName(name).toLowerCase();
+    if ((s.agentPriority[key] ?? 1000) != prio) {
+      s.agentPriority[key] = prio;
+      s.scenes.agentPrioritiesChanged();
+    }
+    s.scenes.add(name, code);
+    if (s.scenes.scene(name) case final sc?) s.readAheadFrom(sc.name);
+    return 0;
+  });
+  mc2('SceneGetAgentPriority', (L) {
+    final sc = ctx.toScene(L.arg(1));
+    L.setTop(0);
+    if (sc == null) return 0;
+    L.push((s.agentPriority[sc.name.toLowerCase()] ?? 1000).toDouble());
+    return 1;
+  });
+  mc2('SceneSetAgentPriorities', (L) {
+    final t = L.arg(1);
+    L.setTop(0);
+    if (t is! LuaTable) return 0;
+    Object? k;
+    var changed = false;
+    while (true) {
+      final next = t.next(k);
+      if (next == null) break;
+      k = next.$1;
+      final sc = ctx.toScene(k);
+      final v = next.$2;
+      // A negative priority or the scene's own is left (the exe's test).
+      if (sc != null && v is double && v >= 0) {
+        final key = sc.name.toLowerCase();
+        if ((s.agentPriority[key] ?? 1000) != v.truncate()) {
+          s.agentPriority[key] = v.truncate();
+          changed = true;
+        }
+      }
+    }
+    if (changed) s.scenes.agentPrioritiesChanged();
+    return 0;
+  });
+  // SceneRemoveAsync(scene [, callback]): the remove queue's entry with its
+  // async flag; the queue's processing takes the scene out of the active
+  // list at once and destroys its agents over the next frames, then calls
+  // the callback (formats/s2/bindings.md "Scene swaps"). The scene goes as
+  // SceneRemove's does here; the callback runs once it has gone, from a
+  // thread of its own.
+  mc2('SceneRemoveAsync', (L) {
+    final name = L.toStr(1);
+    final cb = L.arg(2);
+    L.setTop(0);
+    if (name == null) return 0;
+    s.scenes.remove(name);
+    if (cb is LuaFunction) {
+      ctx.sm.start(_afterRemove[ctx.vm] ??= _afterRemoveFn(ctx), [name, cb]);
+    }
+    return 0;
+  });
+  // The current script's name (ScriptManagerGetCurrentScriptName's), which
+  // Game_SwapScene sets for the scene it swaps to.
+  mc2('ScriptManagerSetCurrentScriptName', (L) {
+    final name = L.toStr(1);
+    L.setTop(0);
+    if (name != null) s.currentScript = name;
+    return 0;
+  });
+  // Records a scene for the effect preload lists, which only the
+  // recording build does: false.
+  mc2('RenderEffectPreloadRecordScene', (L) {
+    L.setTop(0);
+    L.push(false);
+    return 1;
+  });
+  // Removes the first camera-change callback of that name (exact case);
+  // whether one was removed.
+  mc2('SceneRemoveOnCameraChangeCallback', (L) {
+    final sc = ctx.toScene(L.arg(1));
+    final fn = L.toStr(2);
+    L.setTop(0);
+    L.push(sc != null && fn != null && sc.cameraCallbacks.remove(fn));
+    return 1;
+  });
 }
 
 /// `Agent::Find` by Symbol: a string or number names the agent; a Symbol
@@ -207,3 +396,19 @@ GameAgent? _findBySymbol(GameSession s, Object? arg, int crc) {
   }
   return null;
 }
+
+/// The waiting function of [LuaContext]'s state for SceneRemoveAsync.
+final _afterRemove = Expando<LuaFunction>('after remove');
+
+LuaFunction _afterRemoveFn(LuaContext ctx) =>
+    ctx.vm.load(
+          Uint8List.fromList(
+            latin1.encode(
+              'local name, cb = ... '
+              'repeat WaitForNextFrame() until not SceneIsActive(name) '
+              'cb()',
+            ),
+          ),
+          '=SceneRemoveAsync',
+        )
+        as LuaFunction;

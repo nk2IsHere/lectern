@@ -420,7 +420,7 @@ class Session {
 
   final Runtime runtime;
 
-  /// The renderer (S2's look host, either season's plans).
+  /// The renderer (either season's plans).
   RenderHost? renderer;
 
   /// A game session runs until `--until`, the window closes, or the game

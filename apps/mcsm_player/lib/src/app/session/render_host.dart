@@ -27,7 +27,7 @@ class RenderHost {
     this.everyFrame = true,
   });
 
-  /// The S2 renderer for [slice] with its shader [index]: its plans built
+  /// The renderer for [slice] with its shader [index]: its plans built
   /// by [remote] when given, else on this isolate.
   static RenderHost open(
     GameView view,

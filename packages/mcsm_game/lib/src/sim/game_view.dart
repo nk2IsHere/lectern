@@ -68,7 +68,7 @@ class GameView {
   bool forceAspect = false;
   CursorLook? cursorLook;
 
-  /// S2's screen overlays' quads this frame.
+  /// The screen overlays' quads this frame.
   List<ScreenQuad> screenQuads = const [];
   OverlayModel overlayModel = OverlayModel(const []);
 
@@ -100,7 +100,7 @@ class GameView {
   Map<int, TextureOverrides> _textures = const {};
 
   /// Hear each snapshot and draw answer just before this replica applies
-  /// it, so another replica can be kept in step (the player's S2 build
+  /// it, so another replica can be kept in step (the player's build
   /// isolate).
   void Function(FrameSnapshot f)? onApply;
   void Function(DrawFrame d)? onApplyDraw;

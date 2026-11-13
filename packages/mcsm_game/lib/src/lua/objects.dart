@@ -3,9 +3,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:mcsm_snap/mcsm_snap.dart';
-
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_snap/mcsm_snap.dart';
 
 import 'containers.dart';
 
@@ -136,8 +135,8 @@ class SymbolType {
   /// `LuaToSymbol`: a string or number → its Symbol; a Symbol →
   /// itself; anything else → the empty Symbol.
   int luaToSymbol(Object? v) => switch (v) {
-    String s => symbolOfLua(s),
-    double d => symbolOfLua(numberToString(d, vm.profile)),
+    final String s => symbolOfLua(s),
+    final double d => symbolOfLua(numberToString(d, vm.profile)),
     LuaUserdata(payload: SymbolValue(:final crc)) => crc,
     _ => 0,
   };
@@ -769,14 +768,14 @@ class LuaObjects {
     }.contains(type);
     final isFloat = type == 'float' || type == 'double';
     switch (lua) {
-      case double n:
+      case final double n:
         if (isFloat) return (true, f32(n));
         if (isInt) return (true, numberToInt(n, LuaProfile.gameApp));
         if (type == 'String') return (true, numberToString(n, vm.profile));
         return fail;
-      case bool b:
+      case final bool b:
         return type == 'bool' ? (true, b) : fail;
-      case String s:
+      case final String s:
         if (isInt) return (true, cAtoi(s));
         if (isFloat) return (true, f32(cAtof(s)));
         if (type == 'bool') {
@@ -842,7 +841,7 @@ class LuaObjects {
                 );
         }
         return fail;
-      case LuaUserdata u:
+      case final LuaUserdata u:
         final v = vectors.of(u);
         if (v != null) {
           return type == 'Vector3'
@@ -855,7 +854,7 @@ class LuaObjects {
               : fail;
         }
         return fail;
-      case LuaTable t:
+      case final LuaTable t:
         final h = handleOf(t);
         if (h != null) {
           if (type.startsWith('Handle<')) {

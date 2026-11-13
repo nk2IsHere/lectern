@@ -77,16 +77,16 @@ extension _BridgeChores on AudioBridge {
       // or not, so a block at 0 s waits a frame after the chore's first
       // update (formats/s2/chores.md "Chore sounds")
       // [ORACLE2 ep201 Treasure Room branches].
-      final s2 = rt.engine.minecraft2;
+      final follow = rt.engine.rules.lineSoundsFollowBlock;
       final line = b.resource.kind == ResourceKind.languageRes;
-      final c = s2 && line ? b.contribution : inst.controller.contribution;
-      final strict = s2 && !line;
+      final c = follow && line ? b.contribution : inst.controller.contribution;
+      final strict = follow && !line;
       final paused = inst.controller.paused;
       final snapshot = b.resource.kind == ResourceKind.soundSnapshot;
       for (final (i, (s, e)) in b.resource.blocks.indexed) {
         final due = strict
             ? s < t
-            : s <= t && (!s2 || !line || t - s >= _lineStartLead);
+            : s <= t && (!follow || !line || t - s >= _lineStartLead);
         if (due && t < e && c > 0) {
           if (!w.triggered.containsKey(i)) w.triggered[i] = _startChore(b, now);
         } else if (w.triggered.containsKey(i)) {

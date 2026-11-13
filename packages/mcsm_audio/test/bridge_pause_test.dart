@@ -107,7 +107,7 @@ void main() {
         'bottom scene, and still pauses at time scale 0', () async {
       manifest([music('audioScene_musicInterfaceaudio', 'dddd000000000002')]);
       final (rt, b, r, sc, _) = pauseSetup();
-      rt.engine.minecraft2 = true;
+      rt.engine.rules = EngineRules.minecraft2;
       sc
         ..of['audioScene_musicInterfaceaudio'] = 'audio.scene'
         ..bottom = 'adv_x.scene';

@@ -23,13 +23,13 @@ class _Foot {
   /// above the max height.
   bool down = true;
 
-  /// S2: the foot node as it stands, its height and position in the
+  /// With [EngineRules.skeletonsMixWhenDrawn]: the foot node as it stands, its height and position in the
   /// agent's frame, which Minecraft2.exe's monitor reads: the pose of the
   /// last frame whose render step mixed the skeleton (null before one).
   double? nodeH;
   Vec? nodeT;
 
-  /// S2: this frame's pose of the foot, which reaches the node if the
+  /// With [EngineRules.skeletonsMixWhenDrawn]: this frame's pose of the foot, which reaches the node if the
   /// render step mixes the skeleton.
   double? pendH;
   Vec? pendT;
@@ -52,7 +52,7 @@ class Footsteps2 {
 
   /// A snapshot of the monitors.
   void snapWrite(SnapWriter w) {
-    final s2 = session.runtime.engine.minecraft2;
+    final lazy = session.runtime.engine.rules.skeletonsMixWhenDrawn;
     w.str(_nodesKey);
     void vec(Vec? p) {
       w.boolean(p != null);
@@ -67,7 +67,7 @@ class Footsteps2 {
     w.list(_feet, (f) {
       w.str(f.node);
       w.boolean(f.down);
-      if (s2) {
+      if (lazy) {
         w.f64OrNull(f.nodeH);
         vec(f.nodeT);
         w.f64OrNull(f.pendH);
@@ -77,12 +77,12 @@ class Footsteps2 {
   }
 
   void snapRead(SnapReader r) {
-    final s2 = session.runtime.engine.minecraft2;
+    final lazy = session.runtime.engine.rules.skeletonsMixWhenDrawn;
     _nodesKey = r.str();
     Vec? vec() => r.boolean() ? Vec(r.f64(), r.f64(), r.f64()) : null;
     r.listInto(_feet, () {
       final f = _Foot(r.str())..down = r.boolean();
-      if (s2) {
+      if (lazy) {
         f
           ..nodeH = r.f64OrNull()
           ..nodeT = vec()
@@ -129,8 +129,8 @@ class Footsteps2 {
     // that mixed it: last frame's for a drawn agent, an older one for an
     // agent off screen (formats/s2/sound-frame.md, "Footsteps";
     // formats/s2/frame.md "Skeletons mix only for drawn agents").
-    final s2 = session.runtime.engine.minecraft2;
-    final mixed = !s2 || session.s2SkeletonMixed(agent.name);
+    final lazy = session.runtime.engine.rules.skeletonsMixWhenDrawn;
+    final mixed = !lazy || session.skeletonMixed(agent.name);
     for (final f in _feet) {
       // The foot's height in the agent's frame: its world position taken
       // into the agent node's world transform, i.e. the joint's
@@ -140,7 +140,7 @@ class Footsteps2 {
       final t = m.getTranslation();
       var h = t.y;
       Vec? at;
-      if (s2) {
+      if (lazy) {
         if (mixed && f.pendH != null) {
           f
             ..nodeH = f.pendH

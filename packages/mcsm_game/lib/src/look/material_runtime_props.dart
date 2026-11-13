@@ -5,7 +5,7 @@ import 'package:mcsm_jobs/mcsm_jobs.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
-/// The runtime property sets an S2 agent's meshes give it: each material
+/// The runtime property sets an agent's T3 meshes give it: each material
 /// instance's `<material name>_runtime.prop` (the T3MaterialData's
 /// `mRuntimePropertiesName`) holds its runtime keys (`mRuntimeName`, the
 /// material name with ` - ` and the parameter's own name, such as
@@ -15,8 +15,9 @@ import 'package:mcsm_runtime/mcsm_runtime.dart';
 /// (PlayerChoice_SetAllTextures), and a set reaches the draw through the
 /// material's watch of the runtime key on the agent
 /// (formats/s2/materials.md "Runtime properties").
-class S2MaterialRuntime {
-  S2MaterialRuntime(this.runtime) : _assets = SliceAssets(runtime.slice.root);
+class MaterialRuntimeProps {
+  MaterialRuntimeProps(this.runtime)
+    : _assets = SliceAssets(runtime.slice.root);
   final Runtime runtime;
   final SliceAssets _assets;
 
@@ -81,11 +82,7 @@ class S2MaterialRuntime {
       final part = stems.sublist(at, math.min(at + 48, stems.length));
       late final Future<void> job;
       job = pool
-          .run(
-            _headsJob(root, part),
-            priority: priority,
-            label: 's2 mesh heads',
-          )
+          .run(_headsJob(root, part), priority: priority, label: 'mesh heads')
           .then((heads) {
             for (var i = 0; i < part.length; i++) {
               if (heads[i] case final h?) _assets.seedHead(part[i], h);
@@ -141,7 +138,7 @@ class S2MaterialRuntime {
 
   /// [scene]'s reads as [preloadScene] makes them, begun once the scene
   /// whose dialogs load it is opened or added
-  /// (GameSessionReadAhead.s2ReadAheadFrom), long before its ScenePreload
+  /// (GameSessionReadAhead.readAheadFrom), long before its ScenePreload
   /// asks one frame ahead of its add: the heads on one background worker,
   /// then the materials between frames ([defer]).
   /// Nothing waits on them; the scene's own preload later waits for the

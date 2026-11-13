@@ -9,8 +9,14 @@
 /// it), at time t,
 /// written as the S2 builder's `--out` writes its plans, for the player's
 /// `--plan-replay` with S1's cooked programs.
+/// `--build-from=<f>` builds every frame from f to t as the player's build
+/// isolate does (`--codec`: with the plan codec's encode and decode), after
+/// `--warm=<s>` seconds built untimed (default 10), and prints their CPU
+/// time a frame; under `dart --verbose_gc` its collections are the
+/// builder's own allocation.
 library;
 
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -30,10 +36,11 @@ Future<void> ttRoutePlan(List<String> args) async {
   final slice = _opt(args, 'slice');
   final at = double.tryParse(_opt(args, 'at') ?? '');
   final out = _opt(args, 'out');
-  if (slice == null || at == null || out == null) {
+  final from = double.tryParse(_opt(args, 'build-from') ?? '');
+  if (slice == null || at == null || (out == null && from == null)) {
     stdout.writeln(
       'usage: route_plan.dart --slice=<dir> --at=<t> --out=<dir> '
-      '[--window=WxH]',
+      '[--window=WxH] [--build-from=<t> [--codec] [--warm=<s>]]',
     );
     return;
   }
@@ -128,13 +135,6 @@ Future<void> ttRoutePlan(List<String> args) async {
     agents: g.runtime.slice.allAgents,
   );
   source.particleEmitters = particles;
-  while (g.runtime.time < at) {
-    script?.beforeTick();
-    final dt = replay?.beforeTick(g) ?? 1 / 60;
-    g.tick(dt);
-    particles.step(dt);
-  }
-  source.scene = shown();
   // S1's look keys in a scene: the agent's properties, then its static
   // values, through its entry there where the slice tags them (the
   // player's look reads them so).
@@ -147,31 +147,102 @@ Future<void> ttRoutePlan(List<String> args) async {
             : sliceIndex.agentValueOf(e, key));
   };
 
-  // A scene's look: its lights, keys and probes.
-  LookFrame frameOf(String? scene) {
+  // A scene's look (its lights, keys and probes), made when first shown and
+  // re-read per agent as its property sets move, as TtPlanMaker keeps it.
+  final frames = <String?, LookFrame>{};
+  LookFrame frameOf(String? scene) => frames.putIfAbsent(scene, () {
     final valueOf = valuesIn(scene);
     final peek = SceneLook.read(sliceIndex, valueOf, scene: scene);
     return LookFrame(
       sliceIndex,
       valueOf,
+      versionOf: (agent) => g.runtime
+          .agentSet(
+            agent,
+            entry: scene == null ? null : sliceIndex.agent(agent, scene: scene),
+          )
+          .deepVersion,
       sceneName: scene,
       probes: peek.probeFile == null
           ? null
           : ProbeSet.load(slice, peek.probeFile!),
     );
+  });
+
+  // The shown scene, then the UI scenes and other 3D scenes drawn over it.
+  FramePlan? build(double step) {
+    source
+      ..scene = shown()
+      ..step = step;
+    final over = layerSceneViews(sliceIndex, active(), source.scene, view);
+    source.uiScenes = () => [for (final (n, c, _) in over) (n, c)];
+    return builder.build(
+      source,
+      frameOf(source.scene),
+      views: [
+        for (final (i, v) in source.uiViews.indexed)
+          TtView(over[i].$1, v, frameOf(over[i].$1), ui: over[i].$3),
+      ],
+    );
   }
 
-  // The UI scenes and other 3D scenes drawn over the shown one.
-  final over = layerSceneViews(sliceIndex, active(), source.scene, view);
-  source.uiScenes = () => [for (final (n, c, _) in over) (n, c)];
-  final plan = builder.build(
-    source,
-    frameOf(source.scene),
-    views: [
-      for (final (i, v) in source.uiViews.indexed)
-        TtView(over[i].$1, v, frameOf(over[i].$1), ui: over[i].$3),
-    ],
-  );
+  final codec = args.contains('--codec');
+  final warm = double.tryParse(_opt(args, 'warm') ?? '') ?? 10;
+  final writer = PlanWriter(), reader = PlanReader();
+  final buildSw = Stopwatch(), encodeSw = Stopwatch(), decodeSw = Stopwatch();
+  var builds = 0, draws = 0, kept = 0;
+  var lastDraws = HashSet<DrawPlan>.identity();
+  while (g.runtime.time < at) {
+    script?.beforeTick();
+    final dt = replay?.beforeTick(g) ?? 1 / 60;
+    g.tick(dt);
+    particles.step(dt);
+    final t = g.runtime.time;
+    if (from == null || t < from - warm) continue;
+    if (t < from) {
+      // Untimed: the builder (and a JIT) warmed up on the frames before.
+      final p = build(dt);
+      if (codec) reader.read(writer.write(p, const []));
+      continue;
+    }
+    buildSw.start();
+    var p = build(dt);
+    buildSw.stop();
+    builds++;
+    // Draws the builder kept from its last frame (the same objects).
+    final now = HashSet<DrawPlan>.identity();
+    for (final pass in p?.passes ?? const <PassPlan>[]) {
+      if (pass is! RenderPassPlan) continue;
+      for (final d in pass.draws) {
+        draws++;
+        if (lastDraws.contains(d)) kept++;
+        now.add(d);
+      }
+    }
+    lastDraws = now;
+    if (codec) {
+      encodeSw.start();
+      final m = writer.write(p, const []);
+      encodeSw.stop();
+      decodeSw.start();
+      p = reader.read(m).$1;
+      decodeSw.stop();
+    }
+  }
+  if (from != null) {
+    String ms(Stopwatch w) =>
+        (w.elapsedMicroseconds / 1000 / (builds == 0 ? 1 : builds))
+            .toStringAsFixed(2);
+    stdout.writeln(
+      'built $builds frames: ${ms(buildSw)} ms a frame'
+      '${codec ? ', encode ${ms(encodeSw)}, decode ${ms(decodeSw)}' : ''}'
+      ', ${draws ~/ (builds == 0 ? 1 : builds)} draws a frame, '
+      '${kept ~/ (builds == 0 ? 1 : builds)} kept',
+    );
+    if (out == null) return;
+  }
+  // The source's default step.
+  final plan = build(1 / 30);
   if (plan == null) {
     stdout.writeln('no camera at ${g.runtime.time}');
     exitCode = 1;
@@ -186,13 +257,13 @@ Future<void> ttRoutePlan(List<String> args) async {
   }
 
   File('$out/plan.json').writeAsStringSync(jsonEncode(planToJson(plan, put)));
-  final draws = plan.passes
+  final mainDraws = plan.passes
       .whereType<RenderPassPlan>()
       .firstWhere((p) => p.name == 'main')
       .draws
       .length;
   stdout.writeln(
     't ${g.runtime.time.toStringAsFixed(3)}: ${source.camera?.agent}, '
-    '$draws main draws, ${builder.width}x${builder.height} → $out',
+    '$mainDraws main draws, ${builder.width}x${builder.height} → $out',
   );
 }

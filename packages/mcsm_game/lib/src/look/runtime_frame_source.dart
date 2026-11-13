@@ -11,7 +11,7 @@ import '../sim/frame.dart' show isHosted3d, sceneDrawOrder;
 import '../util/math3d.dart';
 import 'runtime_particles.dart';
 
-/// S2's frame source over a [Runtime]: the headless session's (checks) and
+/// The frame source over a [Runtime]: the headless session's (checks) and
 /// the player's replica (the realtime player) read alike, so what the
 /// player draws is what the checks compare with the oracle.
 class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
@@ -405,7 +405,7 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
         };
 
   /// [_isText] per agent entry (its prop list never changes).
-  static final _texts = Expando<bool>('s2 text agents');
+  static final _texts = Expando<bool>('text agents');
 
   static String _stem(String file) => file.endsWith('.d3dmesh')
       ? file.substring(0, file.length - '.d3dmesh'.length)

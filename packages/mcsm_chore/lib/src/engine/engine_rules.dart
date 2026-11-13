@@ -1,0 +1,194 @@
+/// Where the two exes' engines behave differently, one named rule each,
+/// read by the chore engine, the audio bridge and the game; a session picks
+/// its exe's preset ([gameApp], [minecraft2]) once. A rule's source is the
+/// trace its doc cites; a rule not traced in an exe keeps that exe's
+/// behaviour as it was ported.
+final class EngineRules {
+  const EngineRules._({
+    required this.floatControllerClock,
+    required this.controllerPassVisitsAdded,
+    required this.linesEndWithChore,
+    required this.mirroredAbsoluteMovers,
+    required this.exactJointSlerp,
+    required this.soundFrame,
+    required this.exactParameterSkip,
+    required this.lineSoundsFollowBlock,
+    required this.musicPausesOffBottomScene,
+    required this.listedPathMovers,
+    required this.pathWalkRadius,
+    required this.cameraCutKeyFlush,
+    required this.cameraLayerAtNextFlush,
+    required this.blendGraphWalkers,
+    required this.hiddenAgentsGetNoForward,
+    required this.walkSpeedWithoutSource,
+    required this.skeletonsMixWhenDrawn,
+    required this.mapperNotesPressed,
+    required this.styleIdleGuides,
+    required this.preloadEndCallbacks,
+    required this.sceneAgentPriorities,
+    required this.aspectSetForces,
+    required this.textShrinksToFit,
+  });
+
+  /// Controllers step their time in float (Controller.advance's
+  /// `floatTime`; formats/s2/chores.md "The controller's time").
+  final bool floatControllerClock;
+
+  /// The controller pass walks the list as it grows: a chore played from
+  /// an end callback in the pass is visited in it, which clears its fresh
+  /// flag (formats/s2/chores.md "The controller pass") [ORACLE2 ep201
+  /// Treasure Room, the first choice's timeout].
+  final bool controllerPassVisitsAdded;
+
+  /// A root chore's lines end when it goes (formats/s2/chores.md "A line
+  /// ends with its chore").
+  final bool linesEndWithChore;
+
+  /// A mirrored resource's (mFlags & 0x10000) absolute mover is mirrored
+  /// too, after its targeted blocking (formats/s2/chores.md "Mirrored
+  /// movers").
+  final bool mirroredAbsoluteMovers;
+
+  /// Joint rotations blend with the exact slerp formula
+  /// (formats/s2/chores.md "Additive weights"; not traced in GameApp.exe).
+  final bool exactJointSlerp;
+
+  /// The sound frame: the modules' play lists, footsteps and Lua's plays go
+  /// out at the next frame, an emitter's setup and play take their turn in
+  /// the play list, a fade's stop and a fresh music fade-in come a frame
+  /// later (formats/s2/sound-frame.md).
+  final bool soundFrame;
+
+  /// A sound's agent parameters skip the reserved names by exact match
+  /// rather than by suffix (formats/s2/sound-frame.md "Values").
+  final bool exactParameterSkip;
+
+  /// A chore line's channel starts with its block's contribution, a
+  /// millisecond into its block, and a sound event strictly after its
+  /// block's start (formats/s2/chores.md "Chore sounds") [ORACLE2 ep201
+  /// Treasure Room branches].
+  final bool lineSoundsFollowBlock;
+
+  /// A music or ambience track pauses while its scene is not the bottom
+  /// scene, besides at time scale 0 (formats/telltale/sound-runtime.md;
+  /// formats/s2/sound-frame.md "Music and ambience").
+  final bool musicPausesOffBottomScene;
+
+  /// PathMovers are a list of their own, updated before the script step,
+  /// their places reaching the walker at the Movers; a PathTo places and
+  /// faces at once only when the agent was already pathing
+  /// (formats/s2/bindings.md "Pathing and movers"); else they are
+  /// Periodics (step 19) ahead of the DlgManager.
+  final bool listedPathMovers;
+
+  /// PathTo builds its path with the agent's "Walk Radius" (else 0)
+  /// (formats/s2/bindings.md "Pathing and movers").
+  final bool pathWalkRadius;
+
+  /// A chore camera cut's change callbacks run in a key-callback flush
+  /// before the NavCams update (formats/telltale/engine-api/walking.md "In
+  /// Minecraft2.exe") [ORACLE2 Cave Wonders first chored walk].
+  final bool cameraCutKeyFlush;
+
+  /// The Chore camera layer's callbacks run at the next callback flush,
+  /// not inside the chore's play (formats/telltale/engine-api/scenes.md
+  /// "The Chore camera layer").
+  final bool cameraLayerAtNextFlush;
+
+  /// Walk animators drive "Locomotion Blend Graph Manager" walkers with a
+  /// pre-pass before the Movers (formats/s2/walk-animator.md "The frame").
+  final bool blendGraphWalkers;
+
+  /// A hidden agent's WalkAnimator makes no forward; the show's callbacks
+  /// make it (formats/s2/chores.md "The walk animator's forward").
+  final bool hiddenAgentsGetNoForward;
+
+  /// `AgentGetForwardAnimVelocity` without a velocity source
+  /// (formats/s2/chores.md "The walk animator's forward").
+  final double walkSpeedWithoutSource;
+
+  /// A skeleton mixes only in a render step where its agent drew last
+  /// frame or passes the view test, and a held frame skips the render step
+  /// (formats/s2/frame.md "Skeletons mix only for drawn agents", "Held
+  /// frames").
+  final bool skeletonsMixWhenDrawn;
+
+  /// The input mapper notes each event's code as pressed or released
+  /// before the maps see it (formats/s2/bindings.md "Input").
+  final bool mapperNotesPressed;
+
+  /// Style idles come from `<guide>-IDLES.prop` guides with transition
+  /// resources, each starting at priority −600 (formats/s2/chores.md
+  /// "Style idles") [ORACLE2 ep201 Treasure Room Intro].
+  final bool styleIdleGuides;
+
+  /// ScenePreload's end callback runs at the end of the call's frame
+  /// (formats/s2/bindings.md "Scene swaps").
+  final bool preloadEndCallbacks;
+
+  /// Scenes order their agents by `SceneSetAgentPriorities`
+  /// (formats/s2/bindings.md "On the treasure room's path").
+  final bool sceneAgentPriorities;
+
+  /// `RenderSetAspectRatio` forces the aspect (formats/s2/bindings.md "The
+  /// boot").
+  final bool aspectSetForces;
+
+  /// Text2 shrinks a text to fit its box (formats/telltale/visual/text.md).
+  final bool textShrinksToFit;
+
+  /// GameApp.exe's engine (S1).
+  static const gameApp = EngineRules._(
+    floatControllerClock: false,
+    controllerPassVisitsAdded: false,
+    linesEndWithChore: false,
+    mirroredAbsoluteMovers: false,
+    exactJointSlerp: false,
+    soundFrame: false,
+    exactParameterSkip: false,
+    lineSoundsFollowBlock: false,
+    musicPausesOffBottomScene: true,
+    listedPathMovers: false,
+    pathWalkRadius: false,
+    cameraCutKeyFlush: false,
+    cameraLayerAtNextFlush: false,
+    blendGraphWalkers: false,
+    hiddenAgentsGetNoForward: false,
+    walkSpeedWithoutSource: 0,
+    skeletonsMixWhenDrawn: false,
+    mapperNotesPressed: false,
+    styleIdleGuides: false,
+    preloadEndCallbacks: false,
+    sceneAgentPriorities: false,
+    aspectSetForces: false,
+    textShrinksToFit: false,
+  );
+
+  /// Minecraft2.exe's engine (S2).
+  static const minecraft2 = EngineRules._(
+    floatControllerClock: true,
+    controllerPassVisitsAdded: true,
+    linesEndWithChore: true,
+    mirroredAbsoluteMovers: true,
+    exactJointSlerp: true,
+    soundFrame: true,
+    exactParameterSkip: true,
+    lineSoundsFollowBlock: true,
+    musicPausesOffBottomScene: false,
+    listedPathMovers: true,
+    pathWalkRadius: true,
+    cameraCutKeyFlush: true,
+    cameraLayerAtNextFlush: true,
+    blendGraphWalkers: true,
+    hiddenAgentsGetNoForward: true,
+    // f32(1.0805025100708008), the walker's constant forward speed.
+    walkSpeedWithoutSource: 1.0805025100708008,
+    skeletonsMixWhenDrawn: true,
+    mapperNotesPressed: true,
+    styleIdleGuides: true,
+    preloadEndCallbacks: true,
+    sceneAgentPriorities: true,
+    aspectSetForces: true,
+    textShrinksToFit: true,
+  );
+}

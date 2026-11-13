@@ -107,7 +107,7 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
   );
 }
 
-/// S2's picture of this frame in [vp] of a [w]×[h] frame, the UI overlay
+/// The renderer's picture of this frame in [vp] of a [w]×[h] frame, the UI overlay
 /// over it; with [held], the last frame drawn.
 Future<ui.Image> _planShot(
   Session s,

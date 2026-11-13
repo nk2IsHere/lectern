@@ -1,7 +1,7 @@
 # A new game of Season 2
 
 How Minecraft2.exe's menus start a new season, from the title to the first episode's first script, and what the slot holds then.
-The port runs the steps that write state (`session_boot_s2.dart`); the area page is [s2](../../areas/s2.md).
+The port runs the steps that write state (`session_save_creator.dart`); the area page is [s2](../../areas/s2.md).
 
 ## From the title to the episode [LOCAL BootTitle.lua, Menu_Main.lua, Menu_SaveFileCreator.lua, Menu_Episodes.lua, UI_CarouselElementEpisode.lua] [ORACLE2 ep201 new game]
 

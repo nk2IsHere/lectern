@@ -387,10 +387,10 @@ extension GameSessionAgents on GameSession {
   }
 
   void _setUpAgent(GameAgent a) {
-    // S2: the mesh render object's setup gives the agent its materials'
+    // With T3 materials, the mesh render object's setup gives the agent its materials'
     // runtime sets as parents, before the Lua setup callbacks look for the
     // keys (formats/s2/materials.md "Runtime properties").
-    s2MaterialRuntime?.attach(a.data, propsOf(a));
+    materialRuntime?.attach(a.data, propsOf(a));
     // Agent setup registers SetVisible as the "Runtime: Visible" key
     // callback (see formats/telltale/engine-api/properties.md, "Engine key
     // callbacks from agent setup").
@@ -503,7 +503,7 @@ extension GameSessionAgents on GameSession {
     // Agent destruction kills its controllers: the path's waiter
     // resumes; the Style's idles and callbacks go with it.
     pathMovers.remove(a)?.stop();
-    season2.disabledMovers.remove(a.nameLower);
+    disabledMovers.remove(a.nameLower);
     style.agents.remove(a)?.dispose();
     runtime.engine.forgetAgent(a.name);
     runtime.world.forget(a.name);

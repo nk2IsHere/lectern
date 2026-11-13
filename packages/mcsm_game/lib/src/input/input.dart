@@ -108,6 +108,25 @@ class InputMappers {
   /// The queued events (the exe's RawEvent array).
   final queue = <InputEvent>[];
 
+  /// The pressed event codes (InputMapperKeyPressed): a begin adds its
+  /// code, an end removes it, as each queued event is dispatched; a mouse
+  /// move (0x400, 0x401) with no motion adds nothing
+  /// ([EngineRules.mapperNotesPressed]; formats/s2/bindings.md "Input").
+  final pressedCodes = <int>{};
+
+  /// The pressed set's step for one dispatched event.
+  void notePressed(int code, int type, double x, double y) {
+    if (type == 1) {
+      pressedCodes.remove(code);
+      return;
+    }
+    if (type != 0 || pressedCodes.contains(code)) return;
+    bool still(double v) =>
+        v >= -9.999999974752427e-7 && v <= 9.999999974752427e-7;
+    if ((code == 0x400 || code == 0x401) && still(x) && still(y)) return;
+    pressedCodes.add(code);
+  }
+
   final _maps = <String, List<InputMapping>>{};
 
   /// A snapshot of the maps' state: the active and pending lists, the

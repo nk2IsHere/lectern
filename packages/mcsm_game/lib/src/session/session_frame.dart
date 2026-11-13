@@ -104,7 +104,7 @@ extension GameSessionFrame on GameSession {
     runtime.advanceControllers(dt);
     if (dt > 0) {
       for (final c in [...animations]) {
-        c.advance(dt, runtime.engine.minecraft2);
+        c.advance(dt, runtime.engine.rules.floatControllerClock);
         if (c.finished) animations.remove(c);
       }
       lua.reapControllers();
@@ -130,11 +130,11 @@ extension GameSessionFrame on GameSession {
     scenes.runSetup();
     _step('saveLoad');
     _processResetGame();
-    // S2's PathMovers are a list of their own, updated before the script
-    // step; the place each gives reaches its walker at the Movers below, so
+    // Listed PathMovers ([EngineRules.listedPathMovers]) update before the
+    // script step; the place each gives reaches its walker at the Movers below, so
     // the triggers see it in this frame (formats/s2/bindings.md, "Pathing
     // and movers").
-    if (runtime.engine.minecraft2) _updatePathMovers();
+    if (runtime.engine.rules.listedPathMovers) _updatePathMovers();
     _step('scripts');
     scriptManagerStep();
     _step('flush3');
@@ -154,9 +154,9 @@ extension GameSessionFrame on GameSession {
     // empty: the keys they write (a pan camera's NavCams, made and set up in
     // ReticleCameraControl's callback) reach their callbacks before the
     // NavCams update (formats/telltale/engine-api/walking.md, "In
-    // Minecraft2.exe") [ORACLE2 Cave Wonders first chored walk]. S1's order
-    // here is not traced against GameApp.exe and stays as it was.
-    if (runtime.engine.minecraft2) {
+    // Minecraft2.exe") [ORACLE2 Cave Wonders first chored walk]
+    // ([EngineRules.cameraCutKeyFlush]).
+    if (runtime.engine.rules.cameraCutKeyFlush) {
       runtime.props.flush(runKeyCallback, count: false);
     }
     _step('navcams');
@@ -165,11 +165,11 @@ extension GameSessionFrame on GameSession {
     // the nodes hold this frame's chore placement for everything after
     // (triggers, dialogs, WalkAnimators, EnginePostUpdate's cut detector).
     _step('movers');
-    // S2's PathMovers' places reach their agents' nodes here, so the script
+    // Listed PathMovers' places reach their agents' nodes here, so the script
     // step, the chores and the NavCams of the frame read where the walker
     // stood after the last frame [ORACLE2 BeaconTown free walk].
-    if (runtime.engine.minecraft2) {
-      // The walk animators' pre-pass (S2's new walker steers and drives its
+    if (runtime.engine.rules.blendGraphWalkers) {
+      // The walk animators' pre-pass (the blend-graph walker steers and drives its
       // blend graphs), then the Movers: its root motion moves the player
       // (formats/s2/walk-animator.md "The frame").
       final walkers = [
@@ -201,13 +201,13 @@ extension GameSessionFrame on GameSession {
     for (final p in [...periodics]) {
       if (!p()) periodics.remove(p);
     }
-    // S2's style idle transitions (none on S1).
+    // The style idle guides' transitions (none without them).
     if (snapStyle case final st? when st.transitions.isNotEmpty) {
       st.updateTransitions();
     }
     subtitles.update();
-    // S1's PathMovers are Periodics (step 19), ahead of the DlgManager.
-    if (!runtime.engine.minecraft2) _updatePathMovers();
+    // Unlisted PathMovers are Periodics (step 19), ahead of the DlgManager.
+    if (!runtime.engine.rules.listedPathMovers) _updatePathMovers();
     dlg.update();
     if (preloader case final p?) _lookAhead(p);
     runtime.idle.step(dt);
@@ -228,13 +228,14 @@ extension GameSessionFrame on GameSession {
     flush();
     _step('render');
     runtime.finishWorld();
-    // A held frame skips S2's whole render step: the view test, the
+    // With [EngineRules.skeletonsMixWhenDrawn] a held frame skips the whole
+    // render step: the view test, the
     // skeletons' mixing, the draws and the Enlighten update
     // (formats/s2/frame.md "Held frames").
-    if (render.held && runtime.engine.minecraft2) {
-      s2Visibility?.skip();
+    if (render.held && runtime.engine.rules.skeletonsMixWhenDrawn) {
+      drawnAgents?.skip();
     } else {
-      s2Visibility?.update();
+      drawnAgents?.update();
       onRender?.call();
     }
     // The layout of drawn texts resolves pending dialog text (the per-frame
@@ -263,9 +264,10 @@ extension GameSessionFrame on GameSession {
       render.delayTime = render.delayTime > dt ? render.delayTime - dt : 0;
     }
     idlePins?.afterTick(this);
-    // S2's scene preloads end here, the frame they were asked in (the
+    // Scene preloads' end callbacks ([EngineRules.preloadEndCallbacks]) run
+    // here, the frame they were asked in (the
     // reference's ruling: the exe's end follows its load speed).
-    final preloaded = season2.preloadCallbacks;
+    final preloaded = preloadCallbacks;
     while (preloaded.isNotEmpty && !_closed) {
       lua.sm.pcallMain(preloaded.removeAt(0), const []);
     }
@@ -286,7 +288,8 @@ extension GameSessionFrame on GameSession {
     runtime.props.flush(runKeyCallback);
   }
 
-  /// S2's "Chore" camera layer adds since the last flush: each scene's
+  /// The "Chore" camera layer adds since the last flush
+  /// ([EngineRules.cameraLayerAtNextFlush]): each scene's
   /// camera-change callbacks once; a callback's own chore play waits for
   /// the next flush.
   void _flushCameraLayerAdds() {

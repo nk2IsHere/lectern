@@ -6,6 +6,7 @@ import 'package:mcsm_snap/mcsm_snap.dart';
 import '../lua/objects.dart';
 import '../lua/script_manager.dart';
 import '../lua/script_thread.dart';
+import '../scenes/season.dart' show GameExe;
 import '../session/session.dart';
 
 /// A chore name as `LuaToHandle_Chore` resolves it: a handle's file, or a
@@ -186,6 +187,26 @@ void bindChoreApi(LuaContext ctx) {
       L.toNumber(2) ?? 0,
       pauseAtEnd: p != null && p != false,
     );
+  });
+
+  // Traced in Minecraft2.exe only (formats/s2/bindings.md); on another exe
+  // the names keep the bindings above or their stubs.
+  final mc2 = ctx.api.tracedIn(GameExe.minecraft2);
+  // ControllerFind(chore name): the newest live controller playing that
+  // chore, as the exe's list of controllers keeps them oldest first and the
+  // search takes the last match; nil without one (formats/s2/bindings.md,
+  // "Past CaveWonders"). The sea temple's peek and its centre's QTE prompts
+  // ask it.
+  mc2('ControllerFind', (L) {
+    final want = ctx.objects.symbols.luaToSymbol(L.arg(1));
+    L.setTop(0);
+    Controller? hit;
+    for (final c in s.runtime.engine.playing) {
+      final f = s.choreOf[c.controller] ?? c.data.name;
+      if (symbolOfLua(f) == want) hit = c.controller;
+    }
+    L.push(hit == null ? null : ctx.controllerTable(hit));
+    return 1;
   });
 }
 

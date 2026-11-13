@@ -1,9 +1,9 @@
-// S2 bindings on the treasure room's path to and past its first choice: the
-// UI buttons' sounds and the dialog choices' crowd-play icons, traced in
-// Minecraft2.exe (formats/s2/bindings.md, "Playback: buttons' sounds and
+// The UI buttons' sounds and the dialog choices' crowd-play icons, traced
+// in Minecraft2.exe (formats/s2/bindings.md, "Playback: buttons' sounds and
 // choice icons").
 import 'package:mcsm_runtime/mcsm_runtime.dart' show LuaSound;
 
+import '../scenes/season.dart' show GameExe;
 import '../session/session.dart';
 import 'chores.dart' show choreFileOf;
 
@@ -17,9 +17,9 @@ String? _eventGuid(Object? v) => switch (v) {
 };
 
 /// Binds the S2 playback names into [ctx] (S2 sessions only).
-void bindSeason2Playback(LuaContext ctx) {
+void bindPlaybackApi(LuaContext ctx) {
   final s = ctx.session;
-  final b = ctx.api.bind;
+  final b = ctx.api.tracedIn(GameExe.minecraft2);
 
   // SoundGetGuidFromProperty(props, key): the event GUID of the set's
   // SoundEventName value under key (parents searched), as a Symbol; nil when

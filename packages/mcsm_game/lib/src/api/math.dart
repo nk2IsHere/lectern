@@ -4,8 +4,11 @@ import 'dart:math' as math;
 
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_math/libm.dart' as libm;
+import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../lua/objects.dart';
+import '../scenes/season.dart' show GameExe;
+import '../session/session.dart';
 import '../util/math3d.dart';
 
 /// `LuaToVector3`: a Vector3 userdata; a string or
@@ -199,3 +202,59 @@ double _tonumber(Object? v) => switch (v) {
   final String s => stringToNumber(s) ?? 0,
   _ => 0,
 };
+
+/// The vector names Minecraft2.exe computes in float (formats/s2/bindings.md
+/// "Vector deltas"), over [bindMathApi]'s on that exe; bound after it.
+void bindFloatVectorApi(LuaContext ctx) {
+  final o = ctx.objects;
+  final mc2 = ctx.api.tracedIn(GameExe.minecraft2);
+  // `-v` in float (`mulss` by -1, so 0 gives -0); a non-vector is the
+  // origin.
+  mc2('VectorNegate', (L) {
+    final v = luaToVec(o, L.arg(1));
+    L.setTop(0);
+    final x = v?.x ?? 0.0, y = v?.y ?? 0.0, z = v?.z ?? 0.0;
+    L.push(o.vectors.push(-x * 1.0, -y * 1.0, -z * 1.0));
+    return 1;
+  });
+
+  // The signed angle from a to c about an axis, all in float: both
+  // normalised (a length below 1e-20 left as it is), axis · (a × c) and
+  // a · c in the exe's order, then the CRT's atan2f (formats/s2/bindings.md,
+  // "Vector deltas"). VectorGetYawDelta replaces [bindMathApi]'s double version on that exe.
+  for (final (name, ax, ay, az) in const [
+    ('VectorGetYawDelta', 0.0, 1.0, 0.0),
+    ('VectorGetRollDelta', 0.0, 0.0, 1.0),
+  ]) {
+    mc2(name, (L) {
+      final a = luaToVec(o, L.arg(1));
+      final c = luaToVec(o, L.arg(2));
+      L.setTop(0);
+      L.push(_delta(a, c, ax, ay, az));
+      return 1;
+    });
+  }
+}
+
+double _delta(Vec? a, Vec? c, double ax, double ay, double az) {
+  double r(double v) => ucrt.r32(v);
+  (double, double, double) unit(Vec? v) {
+    final x = v?.x ?? 0.0, y = v?.y ?? 0.0, z = v?.z ?? 0.0;
+    final len2 = r(r(r(y * y) + r(x * x)) + r(z * z));
+    final s = r(
+      1.0 / (r(len2 - 9.999999682655225e-21) >= 0 ? r(_sqrt(len2)) : 1.0),
+    );
+    return (r(x * s), r(y * s), r(z * s));
+  }
+
+  final (px, py, pz) = unit(a);
+  final (qx, qy, qz) = unit(c);
+  final k0 = r(r(qz * py) - r(qy * pz));
+  final k1 = r(r(qx * pz) - r(qz * px));
+  final k2 = r(r(qy * px) - r(qx * py));
+  final dot = r(r(r(qy * py) + r(qx * px)) + r(qz * pz));
+  final cross = r(r(r(ay * k1) + r(ax * k0)) + r(k2 * az));
+  return ucrt.atan2f(cross, dot);
+}
+
+double _sqrt(double v) => ucrt.sqrtf(v);

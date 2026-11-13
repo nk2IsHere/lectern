@@ -5,6 +5,7 @@ import 'package:mcsm_math/libm.dart' as libm;
 
 import '../lua/objects.dart';
 import '../scenes/scenes.dart';
+import '../scenes/season.dart' show GameExe;
 import '../session/session.dart';
 import '../util/math3d.dart';
 import '../walk/path_mover.dart';
@@ -296,5 +297,46 @@ void bindPathingApi(LuaContext ctx) {
     final wa = a == null ? null : s.walkAnimators[a];
     if (wa != null) wa.prevPos = v;
     return 0;
+  });
+
+  // Traced in Minecraft2.exe only (formats/s2/bindings.md); on another exe
+  // the names keep the bindings above or their stubs.
+  final mc2 = ctx.api.tracedIn(GameExe.minecraft2);
+  // AgentEnableMover(agent, on): the agent's Mover writes its node from the
+  // chores again, or no longer (formats/s2/bindings.md, "Pathing and
+  // movers").
+  if (ctx.api.takes('AgentEnableMover', tracedIn: GameExe.minecraft2)) {
+    s.runtime.world.moverDisabled = (a) =>
+        s.disabledMovers.contains(a.toLowerCase());
+  }
+  mc2('AgentEnableMover', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    final on = L.getTop() >= 2 && L.arg(2) != null && L.arg(2) != false;
+    L.setTop(0);
+    if (a == null) return 0;
+    on
+        ? s.disabledMovers.remove(a.nameLower)
+        : s.disabledMovers.add(a.nameLower);
+    return 0;
+  });
+
+  // The byte the walk animation reads to pick run cycles; Navigate's own
+  // Lua swaps the walk props.
+  mc2('AgentSetRunning', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    final on = L.arg(2) != null && L.arg(2) != false;
+    L.setTop(0);
+    if (a != null) on ? s.running.add(a) : s.running.remove(a);
+    return 0;
+  });
+  mc2('SetFreewalkEnabled', (L) {
+    s.freewalk = L.arg(1) != null && L.arg(1) != false;
+    L.setTop(0);
+    return 0;
+  });
+  mc2('GetFreewalkEnabled', (L) {
+    L.setTop(0);
+    L.push(s.freewalk);
+    return 1;
   });
 }

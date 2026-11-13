@@ -4,7 +4,7 @@ part of 'session.dart';
 /// Play (`Menu_Main_Episodes`) opens the save file creator, which copies the
 /// previous season's choices into the slot's event log, then Episode
 /// Select's Start begins the episode.
-extension GameSessionBootS2 on GameSession {
+extension GameSessionSaveCreator on GameSession {
   /// The menu's steps between Play and the episode's reset, in a system
   /// script state as the menu's: the save file creator's Start Now (its
   /// button, `Menu_CharacterSelect_Complete` with the season's Player
@@ -15,7 +15,7 @@ extension GameSessionBootS2 on GameSession {
   /// [choices] `<nn>` copies `exampleGameSave<nn>.estore` as the creator's
   /// questions end in it (their own events left out); anything else is
   /// Start Now's save. Returns `startnow` or the number, for a replay.
-  String _menuStartEpisodeS2(String episodeSet, String choices) {
+  String _saveCreatorStart(String episodeSet, String choices) {
     final n = episodeNumber(episodeSet);
     final startNow = season.need(season.newGameSave, 'the new game save');
     final picked = int.tryParse(choices);
@@ -62,7 +62,7 @@ extension GameSessionBootS2 on GameSession {
   /// `PersistentLogic_SetGameLogic` does in a new game. [ORACLE2 ep201
   /// Order Hall Treasure Room: the slot's "Previous Game Data Begin" is
   /// exampleGameSave39.estore, "Episode 103 - Chose Magnus" true]
-  void _debugPreviousSeasonS2() {
+  void _debugPreviousSeasonSave() {
     final number = season.need(season.newGameSave, 'the new game save');
     final save = 'exampleGameSave${number.toString().padLeft(2, '0')}.estore';
     lua.sm.doString('''

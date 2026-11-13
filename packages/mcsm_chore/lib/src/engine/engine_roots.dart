@@ -7,7 +7,7 @@ extension ChoreEngineRoots on ChoreEngine {
   /// transient keys mirror R) until it is killed, and `ControllerPlay`
   /// resumes it [ORACLE harness ControllerStop held keys].
   void Function() _rootRemovedFn(ChoreInst inst) => () {
-    if (minecraft2) _endLinesOf(inst);
+    if (rules.linesEndWithChore) _endLinesOf(inst);
     if (_roots.remove(inst)) {
       _playingVersion++;
       for (final f in [...rootRemoved]) {

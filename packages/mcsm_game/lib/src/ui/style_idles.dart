@@ -23,7 +23,7 @@ final _transitionTimeKey = symbolOfLua('Style Idle- Transition Time Override');
 final _entries = Expando<PropSet>('style idle entry');
 
 /// The idle entry [idle] of guide [guide] (`<guide>-IDLES.prop`), or null.
-PropSet? s2IdleEntry(GameSession s, String guide, String idle) {
+PropSet? guideIdleEntry(GameSession s, String guide, String idle) {
   final props = s.runtime.props.resource('$guide-IDLES.prop');
   final v = props?.get(symbolOfLua(idle))?.value;
   if (v is! Map<Object?, Object?>) return null;
@@ -35,13 +35,13 @@ PropSet? s2IdleEntry(GameSession s, String guide, String idle) {
 }
 
 /// The entry's idle chore file (`Style Idle- Mood Idle`), or null.
-String? s2IdleChore(PropSet entry) => switch (entry.get(_idleKey)?.value) {
+String? guideIdleChore(PropSet entry) => switch (entry.get(_idleKey)?.value) {
   {'mhChore': {'file': final String f}} when f.isNotEmpty => f,
   _ => null,
 };
 
 /// The entry's cross-fade time when set (≥ 0), else null.
-double? s2TransitionTime(PropSet entry) =>
+double? guideTransitionTime(PropSet entry) =>
     switch (entry.get(_transitionTimeKey)?.value) {
       final num v when v >= 0 => v.toDouble(),
       _ => null,

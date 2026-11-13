@@ -23,7 +23,7 @@ void main() {
   test('a scene names the scenes its dialogs load', () {
     final g = GameSession(episode, timeSeed: 5);
     List<String> from(String scene) =>
-        s2ScenesLoadedFrom(g.slice, g.dialogs, scene);
+        scenesLoadedFrom(g.slice, g.dialogs, scene);
     expect(from('adv_orderHallTreasureRoom201.scene'), [
       'adv_beaconTown.scene',
     ]);

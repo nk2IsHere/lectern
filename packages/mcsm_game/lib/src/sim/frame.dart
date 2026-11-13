@@ -266,7 +266,7 @@ final class DrawFrame {
   final bool cursorHidden;
   final CursorLook? cursorLook;
 
-  /// S2's screen overlays' quads (the save indicator, the loading screen).
+  /// The screen overlays' quads (the save indicator, the loading screen).
   final List<ScreenQuad> screenQuads;
   final OverlayModel overlay;
 

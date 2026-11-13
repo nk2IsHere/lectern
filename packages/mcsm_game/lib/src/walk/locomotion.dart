@@ -1,4 +1,5 @@
-// S2's new walk animator for the player's direct control (Walk Animator 2):
+// The blend-graph walk animator for the player's direct control (Walk
+// Animator 2, [EngineRules.blendGraphWalkers]):
 // DirectControl.lua writes "Player - Current Direction" and "Player - Current
 // Speed"; the walker's pre-pass turns them into the blend graphs' parameters,
 // a steering yaw and the graphs' requests and fades; the Mover then moves the
@@ -165,7 +166,7 @@ class Locomotion {
 
   /// IsActive(2): the player's free walk.
   bool get active {
-    if (!_useNew || !s.season2.freewalk) return false;
+    if (!_useNew || !s.freewalk) return false;
     final spd = _speed;
     if (spd >= -1.000001 && spd <= -0.999999) return false;
     if (s.runtime.states[agent.name]?.mover != null) return false;
@@ -176,7 +177,7 @@ class Locomotion {
   /// IsBGMActive(2).
   bool get bgmActive => _useNew && bgmi.state != bgmInactive;
 
-  bool get running => s.season2.running.contains(agent);
+  bool get running => s.running.contains(agent);
   double get speedScale => running ? bgm.runScale : bgm.walkScale;
 
   /// The pre-pass (before Mover::UpdateAll): Steer when active.

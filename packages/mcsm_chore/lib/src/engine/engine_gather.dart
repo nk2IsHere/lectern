@@ -515,7 +515,7 @@ extension _ChoreGather on ChoreEngine {
                 // 0x10000) absolute mover too, after its targeted blocking:
                 // the editor bakes T for the mirrored result (formats/s2/
                 // chores.md, "Mirrored movers").
-                if (minecraft2 && r.flags & 0x10000 != 0) {
+                if (rules.mirroredAbsoluteMovers && r.flags & 0x10000 != 0) {
                   value = mirrorStored(value);
                 }
                 to.add(

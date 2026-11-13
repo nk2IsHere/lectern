@@ -1,5 +1,5 @@
-// Which agents S2's renderer sees each frame, and so whose skeletons it
-// mixes: Minecraft2.exe mixes a skeleton's pose only in the render step of
+// Which agents the renderer sees each frame, and so whose skeletons it
+// mixes ([EngineRules.skeletonsMixWhenDrawn]): Minecraft2.exe mixes a skeleton's pose only in the render step of
 // a frame where its render object drew in the last frame or passes this
 // frame's view test, so off-screen characters keep a stale pose, which
 // Footsteps2 reads (formats/s2/frame.md "Skeletons mix only for drawn
@@ -16,8 +16,8 @@ import 'package:mcsm_snap/mcsm_snap.dart';
 import 'runtime_frame_source.dart';
 
 /// The frame's view test and the skeletons it lets mix.
-class S2Visibility {
-  S2Visibility(
+class DrawnAgents {
+  DrawnAgents(
     this.runtime, {
     required String meshDir,
     double Function()? aspect,

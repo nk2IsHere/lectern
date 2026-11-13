@@ -11,6 +11,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_chore/mcsm_chore.dart' show EngineRules;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_lua/mcsm_lua.dart' show LuaProfile;
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -51,7 +52,7 @@ void main() {
       final game = host.game;
       expect(game.season, GameSeason.s2);
       expect(game.season.luaProfile, LuaProfile.minecraft2);
-      expect(game.runtime.engine.minecraft2, isTrue);
+      expect(game.runtime.engine.rules, same(EngineRules.minecraft2));
       final sim = InlineSim(host);
       final view = GameView(SliceIndex(_slice), log: sim.sharedLog)
         ..onInput = sim.post

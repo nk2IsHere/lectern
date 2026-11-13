@@ -324,19 +324,17 @@ void bindDialogApi(LuaContext ctx) {
   // DlgNodeGetNextNode(dlg, node): the node table of the node after it, or
   // nil (formats/s2/bindings.md, "Past CaveWonders"). S2's
   // Dialog_GetTextInChain walks a text chain with it (the end of the
-  // episode's stats); S1's scripts call it only from tools, so S1 sessions
-  // keep it unbound.
-  if (s.season == GameSeason.s2) {
-    b('DlgNodeGetNextNode', (L) {
-      final d = dlgOf(L.arg(1));
-      final start = startOf(L.arg(2));
-      L.setTop(0);
-      final node = d == null || start == null ? null : m.resolve(d, start).$1;
-      final next = node == null ? null : d!.node(node.next.id);
-      L.push(next == null ? null : nodeTable(d!, next.id));
-      return 1;
-    });
-  }
+  // episode's stats); GameApp.exe's is not traced (S1's scripts call it
+  // only from tools), so there it stays a stub.
+  b('DlgNodeGetNextNode', tracedIn: GameExe.minecraft2, (L) {
+    final d = dlgOf(L.arg(1));
+    final start = startOf(L.arg(2));
+    L.setTop(0);
+    final node = d == null || start == null ? null : m.resolve(d, start).$1;
+    final next = node == null ? null : d!.node(node.next.id);
+    L.push(next == null ? null : nodeTable(d!, next.id));
+    return 1;
+  });
   // DlgChoicesGetDisplayProps(dlg, choicesNode): per included choice,
   // "dlg_id: <id>" → its presentation keys (module_dlg_choice_
   // presentation.prop), typed; nil when none (see formats/telltale/
@@ -430,6 +428,38 @@ void bindDialogApi(LuaContext ctx) {
     s.log(
       'ScriptError: RulesExecute($name): rules resources are not in the slice',
     );
+    return 0;
+  });
+
+  // Traced in Minecraft2.exe only (formats/s2/bindings.md); on another exe
+  // the names keep the bindings above or their stubs.
+  final mc2 = ctx.api.tracedIn(GameExe.minecraft2);
+  // DlgEvaluateGetNextChore(dlg, node): nil with no node, as the use paths
+  // call it (formats/s2/bindings.md, "Pathing and movers"); the chore an
+  // evaluation from a node answers is not traced yet, so that case logs.
+  var nextChoreLogged = false;
+  mc2('DlgEvaluateGetNextChore', (L) {
+    final node = L.arg(2);
+    L.setTop(0);
+    if (node != null && !nextChoreLogged) {
+      nextChoreLogged = true;
+      s.log('ScriptError: DlgEvaluateGetNextChore with a node not implemented');
+    }
+    L.push(null);
+    return 1;
+  });
+
+  // DlgPreSelectChoice(dialog, choice id): the reticle's verb, chosen before
+  // its choices show (DialogChoices.lua's pre-selected path). The exe's is
+  // DlgSelectChoice's selection followed by a pass over the instance's
+  // pending and active choices, so the verb's child runs in that frame
+  // (formats/s2/bindings.md, "Past CaveWonders"). Unbound, the dialog waited
+  // on a choice no UI showed.
+  mc2('DlgPreSelectChoice', (L) {
+    final id = (L.toNumber(1) ?? 0).truncate();
+    final choice = (L.toNumber(2) ?? 0).truncate();
+    L.setTop(0);
+    s.dlg.preSelectChoice(id, choice);
     return 0;
   });
 }

@@ -25,23 +25,27 @@ import '../api/agents.dart';
 import '../api/boot.dart';
 import '../api/chores.dart';
 import '../api/combat.dart';
+import '../api/cursor.dart';
 import '../api/dialog.dart';
 import '../api/engine_misc.dart';
+import '../api/enlighten.dart';
 import '../api/event_log.dart';
 import '../api/frame.dart';
 import '../api/idle.dart';
 import '../api/lifecycle.dart';
+import '../api/localization.dart';
 import '../api/math.dart';
 import '../api/misc.dart';
+import '../api/overlays.dart';
 import '../api/pathing.dart';
+import '../api/platform.dart';
+import '../api/playback.dart';
 import '../api/properties.dart';
 import '../api/registry.dart';
 import '../api/resources.dart';
 import '../api/rest.dart';
 import '../api/saveload.dart';
 import '../api/scenes.dart';
-import '../api/season2.dart';
-import '../api/season2_scenes.dart';
 import '../api/selectable.dart';
 import '../api/subtitles.dart';
 import '../api/threads.dart';
@@ -51,8 +55,8 @@ import '../input/drive_script.dart';
 import '../input/input.dart';
 import '../input/input_dispatch.dart';
 import '../input/pad.dart';
-import '../look/s2_material_runtime.dart';
-import '../look/s2_visibility.dart';
+import '../look/material_runtime_props.dart';
+import '../look/drawn_agents.dart';
 import '../lua/objects.dart';
 import '../lua/script_manager.dart';
 import '../lua/slice_host.dart';
@@ -82,7 +86,7 @@ import 'session_flow_host.dart';
 
 part 'session_agents.dart';
 part 'session_boot.dart';
-part 'session_boot_s2.dart';
+part 'session_save_creator.dart';
 part 'session_chores.dart';
 part 'session_display.dart';
 part 'session_frame.dart';
@@ -205,6 +209,9 @@ class GameSession implements SceneHooks {
 
   /// The engine's registered Lua names (the slice's `engine_api.json`).
   late final List<String> engineNames;
+
+  /// [engineNames] as a set, for the bindings' exe test.
+  late final Set<String> engineNameSet = engineNames.toSet();
   late final Runtime runtime;
   late final DialogLibrary dialogs;
   late final DlgManager dlg;
@@ -348,13 +355,13 @@ class GameSession implements SceneHooks {
   /// update, which the exe runs in the scene's render build.
   void Function()? onRender;
 
-  /// S2's view test at each render step, which decides whose skeletons
-  /// mix (Footsteps2 reads the result); S2 sessions only, from the first
-  /// render step. It looks through the shown (bottom) scene's camera at that
+  /// The view test at each render step, which decides whose skeletons mix
+  /// (Footsteps2 reads the result), under
+  /// [EngineRules.skeletonsMixWhenDrawn], from the first render step. It looks through the shown (bottom) scene's camera at that
   /// scene's agents, as the player draws them; the camera director follows
   /// no camera in an episode.
-  S2Visibility? get s2Visibility => runtime.engine.minecraft2
-      ? _s2Visibility ??= S2Visibility(
+  DrawnAgents? get drawnAgents => runtime.engine.rules.skeletonsMixWhenDrawn
+      ? _drawnAgents ??= DrawnAgents(
           runtime,
           meshDir: '${slice.root}/meshes',
           aspect: () => display.renderAspect,
@@ -371,25 +378,28 @@ class GameSession implements SceneHooks {
           scene: () => scenes.bottomScene?.name,
         )
       : null;
-  S2Visibility? _s2Visibility;
+  DrawnAgents? _drawnAgents;
 
-  /// The material runtime sets S2 agents' meshes give them at setup; S2
-  /// sessions only.
-  S2MaterialRuntime? get s2MaterialRuntime => runtime.engine.minecraft2
-      ? _s2MaterialRuntime ??= S2MaterialRuntime(runtime)
-      : null;
-  S2MaterialRuntime? _s2MaterialRuntime;
+  /// The material runtime sets agents' meshes give them at setup, for a
+  /// slice with T3MaterialData materials (`materials/`).
+  MaterialRuntimeProps? get materialRuntime =>
+      _materialData ? _materialRuntime ??= MaterialRuntimeProps(runtime) : null;
+  MaterialRuntimeProps? _materialRuntime;
+  late final bool _materialData = Directory(
+    '${slice.root}/materials',
+  ).existsSync();
 
   /// What the next tick's queued scene adds wait for in real time: a
-  /// preloaded scene's reads on the workers (S2MaterialRuntime.loading),
+  /// preloaded scene's reads on the workers (MaterialRuntimeProps.loading),
   /// so the add's tick reads none of them itself; null when nothing waits.
   /// Waiting changes only when the tick runs, never what it does.
   Future<void>? get loadsBeforeTick =>
-      scenes.addsQueued ? _s2MaterialRuntime?.loading : null;
+      scenes.addsQueued ? _materialRuntime?.loading : null;
 
-  /// Whether [agent]'s skeleton mixed in the last render step (always on
-  /// S1, whose Footsteps2 mixes it itself).
-  bool s2SkeletonMixed(String agent) => s2Visibility?.mixedLast(agent) ?? true;
+  /// Whether [agent]'s skeleton mixed in the last render step (always
+  /// without [EngineRules.skeletonsMixWhenDrawn], where Footsteps2 mixes it
+  /// itself).
+  bool skeletonMixed(String agent) => drawnAgents?.mixedLast(agent) ?? true;
 
   /// The player released the snapshot of a frame ([ReleaseOp]; the frame
   /// extractor's pose store).
@@ -402,8 +412,27 @@ class GameSession implements SceneHooks {
   /// `GameSetName`/`GameGetName`.
   String gameName = '';
 
-  /// What S2's engine keeps beside S1's (S2 sessions only).
-  final season2 = Season2State();
+  /// Each added scene's agent priority (SceneAddWithOptions'
+  /// `agentPriority`, 1000 unless given), by lower-cased name.
+  final agentPriority = <String, int>{};
+
+  /// The walk-animation component's running byte (AgentSetRunning).
+  final running = <GameAgent>{};
+
+  /// The engine's free-walk flag (SetFreewalkEnabled).
+  bool freewalk = false;
+
+  /// The localization registry's state (installed bits, scripted
+  /// properties).
+  final localization = Localization();
+
+  /// The agents whose Mover AgentEnableMover disabled, by lower-cased name
+  /// (a destroyed agent's goes with it).
+  final disabledMovers = <String>{};
+
+  /// ScenePreload callbacks due at the end of this frame; empty between
+  /// frames, so snapshots never hold one.
+  final preloadCallbacks = <LuaFunction>[];
 
   /// The oracle's idle phases a comparison run sets (a run start's
   /// `idlePins`); null in play. Not in snapshots: a run's start sets it.
@@ -578,8 +607,9 @@ class GameSession implements SceneHooks {
   /// [cameraChanged] or a "Chore" layer add's [_cameraCallbacks]).
   final _lastCalledCamera = <GameScene, GameAgent?>{};
 
-  /// S2 scenes whose "Chore" camera layer a played chore added since the
-  /// last callback flush (session_wiring.dart).
+  /// Scenes whose "Chore" camera layer a played chore added since the last
+  /// callback flush ([EngineRules.cameraLayerAtNextFlush];
+  /// session_wiring.dart).
   final _cameraLayerAdds = <GameScene>{};
 
   /// Whether [i] (or a nested chore of it, to depth 8) has an agent

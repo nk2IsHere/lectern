@@ -1,4 +1,4 @@
-// S2's frame plan built on an isolate of its own (the S2 build isolate):
+// Each frame's plan built on an isolate of its own (the build isolate):
 // it keeps a replica of the game in step with the UI's, fed with the same
 // snapshots and draw answers in the same order, builds each frame's plan
 // there and sends it back through the plan codec, so the UI isolate only

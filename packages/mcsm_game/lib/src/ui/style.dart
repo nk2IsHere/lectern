@@ -17,7 +17,7 @@ import 'package:mcsm_snap/mcsm_snap.dart';
 import '../lua/objects.dart' show symbolOfLua;
 import '../scenes/scenes.dart';
 import '../session/session.dart';
-import 'style_s2.dart';
+import 'style_idles.dart';
 
 /// The Style keys of index [i] (1–5).
 String _guideKey(int i) => i == 1 ? 'Style Guide' : 'Style Guide$i';
@@ -39,13 +39,13 @@ class StyleSystem {
   StyleSystem(this.s);
   final GameSession s;
 
-  /// S2's transitions follow S1's fields, only on S2.
+  /// The guides' transitions follow, with [EngineRules.styleIdleGuides].
   void snapWrite(SnapWriter w) {
     w
       ..list(persistent, w.boolean)
       ..boolean(manual)
       ..map(agents, w.ref, w.ref);
-    if (s.runtime.engine.minecraft2) w.list(transitions, w.ref);
+    if (s.runtime.engine.rules.styleIdleGuides) w.list(transitions, w.ref);
   }
 
   void snapRead(SnapReader r) {
@@ -55,7 +55,7 @@ class StyleSystem {
     }
     manual = r.boolean();
     r.mapInto(agents, r.ref<GameAgent>, r.ref<AgentStyle>);
-    if (s.runtime.engine.minecraft2) {
+    if (s.runtime.engine.rules.styleIdleGuides) {
       r.listInto(transitions, r.ref<StyleTransition>);
     }
   }
@@ -65,10 +65,10 @@ class StyleSystem {
   final agents = <GameAgent, AgentStyle>{};
   final _guides = <String, Map<String, Object?>?>{};
 
-  /// S2's playing StyleIdleTransitionsRes bindings ([updateTransitions]).
+  /// The playing StyleIdleTransitionsRes bindings ([updateTransitions]).
   final transitions = <StyleTransition>[];
 
-  /// Each frame's step 19 (S2): a transition value at the resource's time
+  /// Each frame's step 19 ([EngineRules.styleIdleGuides]): a transition value at the resource's time
   /// starts or ends its agent's mood cross-fade, and the fading idles take
   /// the resource's Incoming and Outgoing curves.
   void updateTransitions() {
@@ -100,7 +100,7 @@ class StyleSystem {
   /// keys in a nested chore (a master cut's original) register like the
   /// chore's own (see formats "Registration").
   void chorePlayed(ChoreInst inst) {
-    if (s.runtime.engine.minecraft2) {
+    if (s.runtime.engine.rules.styleIdleGuides) {
       transitions.addAll(
         styleTransitionsOf(s, inst, (a) => agents.containsKey(a)),
       );
@@ -414,14 +414,14 @@ class AgentStyle {
     Map<String, Object?>? group;
     Map<String, Object?>? cls;
     final low = idle.toLowerCase();
-    double? s2Fade;
+    double? guideFade;
     if (low.endsWith('.chore') || low.endsWith('.anm')) {
       file = idle;
-    } else if (idle.isNotEmpty && s.runtime.engine.minecraft2) {
+    } else if (idle.isNotEmpty && s.runtime.engine.rules.styleIdleGuides) {
       className = idle;
-      final entry = s2IdleEntry(s, guideName, idle);
-      file = entry == null ? null : s2IdleChore(entry);
-      s2Fade = entry == null ? null : s2TransitionTime(entry);
+      final entry = guideIdleEntry(s, guideName, idle);
+      file = entry == null ? null : guideIdleChore(entry);
+      guideFade = entry == null ? null : guideTransitionTime(entry);
     } else if (idle.isNotEmpty) {
       final m = RegExp(r'^(.*)\((.*)\)$').firstMatch(idle);
       className = m == null ? idle : m[1]!.trim();
@@ -449,9 +449,9 @@ class AgentStyle {
     // previous; Fix Pop demotes the body slot's previous to −601.
     final live = prev != null && !prev.controller.finished;
     var priority = _basePriority;
-    // S2 starts every style idle at −600 [ORACLE2 ep201 Treasure Room
-    // Intro].
-    if (live && i == 1 && !s.runtime.engine.minecraft2) {
+    // With style idle guides every style idle starts at −600 [ORACLE2 ep201
+    // Treasure Room Intro].
+    if (live && i == 1 && !s.runtime.engine.rules.styleIdleGuides) {
       priority = prev.controller.priority + 1;
     }
     if (live && i == 2) prev.controller.priority = -601;
@@ -475,7 +475,7 @@ class AgentStyle {
     // A change crossfades: the group's override, else the
     // transition time; an instant class changes at once.
     final override =
-        s2Fade ??
+        guideFade ??
         switch (group?['mIdleTransitionTimeOverride']) {
           final num v when v >= 0 => v.toDouble(),
           _ => _transitionTime,
@@ -524,8 +524,8 @@ class AgentStyle {
       return;
     }
     final guideName = _str(_guideKey(1));
-    final entry = s2IdleEntry(s, guideName, to);
-    final file = entry == null ? null : s2IdleChore(entry);
+    final entry = guideIdleEntry(s, guideName, to);
+    final file = entry == null ? null : guideIdleChore(entry);
     if (file == null) return;
     final h = s.runtime.playChore(
       file,

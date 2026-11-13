@@ -48,6 +48,8 @@ class LuaContext {
       log: session.log,
       calls: session.apiCalls,
       bound: session.apiBound,
+      exe: session.season.exe,
+      exeNames: session.engineNameSet,
     )..registerAll(session.engineNames);
     bindThreadApi(
       vm,
@@ -77,8 +79,13 @@ class LuaContext {
     bindEngineMiscApi(this);
     bindEventLogApi(this);
     bindSaveLoadApi(this);
-    // Minecraft2.exe's own functions (formats/s2/bindings.md).
-    if (session.season == GameSeason.s2) bindSeason2Api(this);
+    bindFloatVectorApi(this);
+    bindLocalizationApi(this);
+    bindPlaybackApi(this);
+    bindEnlightenApi(this);
+    bindOverlayApi(this);
+    bindCursorApi(this);
+    bindPlatformApi(this);
     // ScriptManager_Init's five init chunks (see formats/telltale/
     // engine-api/frame.md, "Boot and resets").
     for (final chunk in _initChunks) {

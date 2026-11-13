@@ -412,7 +412,8 @@ class WalkBoxes {
         if (node.h == bestH) closest = node.next;
       }
       final u = _t[node.tri].dest[node.edge];
-      // The prune tests the unshrunk portals: S2's build passes 0 there
+      // The prune tests the unshrunk portals: Minecraft2.exe's build passes 0
+      // there
       // whatever the radius (formats/s2/bindings.md, "Pathing and movers").
       if (u == te) return WalkPath(_pull(node, st, en, 0), st, en);
       if (!_usable(u)) continue;

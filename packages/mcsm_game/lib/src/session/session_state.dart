@@ -119,19 +119,22 @@ extension GameSessionState on GameSession {
       ..ref(snapInput)
       ..ref(snapStyle)
       ..ref(snapEvents);
-    // S2's own state (the scenes' agent priorities, running, free walk,
-    // Enlighten's solver state) follows S1's fields, only on S2.
-    if (runtime.engine.minecraft2) {
-      w
-        ..map(season2.agentPriority, w.str, w.int_)
-        ..iter(season2.running, w.ref)
-        ..boolean(season2.freewalk)
-        ..strs(season2.disabledMovers)
-        ..iter(season2.pressedCodes, w.int_);
-      enlightenOf(this).snapWrite(w);
-      s2Visibility!.snapWrite(w);
-      screenOverlays.snapWrite(w);
+    // The engine parts only some exes have, each where its rule or binding
+    // is (none of them on GameApp.exe's), in a fixed order.
+    final rules = runtime.engine.rules, api = lua.api;
+    if (rules.sceneAgentPriorities) {
+      w.map(agentPriority, w.str, w.int_);
     }
+    if (rules.blendGraphWalkers) {
+      w
+        ..iter(running, w.ref)
+        ..boolean(freewalk);
+    }
+    if (api.isBound('AgentEnableMover')) w.strs(disabledMovers);
+    if (rules.mapperNotesPressed) w.iter(input.pressedCodes, w.int_);
+    if (api.isBound('RenderEnlighten')) enlightenOf(this).snapWrite(w);
+    drawnAgents?.snapWrite(w);
+    if (api.isBound('OverlayShow')) screenOverlays.snapWrite(w);
   }
 
   void snapRead(SnapReader r) {
@@ -250,16 +253,21 @@ extension GameSessionState on GameSession {
     if (style != null) same(style, this.style, 'the style system');
     final events = r.ref<EventLogger?>();
     if (events != null) same(events, this.events, 'the event logger');
-    if (runtime.engine.minecraft2) {
-      r.mapInto(season2.agentPriority, r.str, r.int_);
-      r.setInto(season2.running, r.ref<GameAgent>);
-      season2.freewalk = r.boolean();
-      r.setInto(season2.disabledMovers, r.str);
-      r.setInto(season2.pressedCodes, r.int_);
-      enlightenOf(this).snapRead(r);
-      s2Visibility!.snapRead(r);
-      screenOverlays.snapRead(r);
+    final rules = runtime.engine.rules, api = lua.api;
+    if (rules.sceneAgentPriorities) {
+      r.mapInto(agentPriority, r.str, r.int_);
     }
+    if (rules.blendGraphWalkers) {
+      r.setInto(running, r.ref<GameAgent>);
+      freewalk = r.boolean();
+    }
+    if (api.isBound('AgentEnableMover')) {
+      r.setInto(disabledMovers, r.str);
+    }
+    if (rules.mapperNotesPressed) r.setInto(this.input.pressedCodes, r.int_);
+    if (api.isBound('RenderEnlighten')) enlightenOf(this).snapRead(r);
+    drawnAgents?.snapRead(r);
+    if (api.isBound('OverlayShow')) screenOverlays.snapRead(r);
     _choreLayers.clear();
     _choreCameraMemo.clear();
   }

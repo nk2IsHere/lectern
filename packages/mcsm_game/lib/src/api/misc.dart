@@ -7,7 +7,7 @@ import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show LuaSound;
 
 import '../lua/objects.dart' show symbolOfLua;
-import '../scenes/season.dart';
+import '../scenes/season.dart' show GameExe;
 import '../session/session.dart';
 
 void bindMiscApi(LuaContext ctx) {
@@ -177,7 +177,7 @@ void bindMiscApi(LuaContext ctx) {
             font,
             imageSize: s.textureSize,
             fontOf: s.season.markupFonts ? s.fontOf : null,
-            shrink: s.season == GameSeason.s2,
+            shrink: s.runtime.engine.rules.textShrinksToFit,
           ),
         );
       }
@@ -294,5 +294,17 @@ void bindMiscApi(LuaContext ctx) {
   b('InputMapperDeactivateAll', (L) {
     s.input.deactivateAll();
     return 0;
+  });
+
+  // Traced in Minecraft2.exe only (formats/s2/bindings.md); on another exe
+  // the names keep the bindings above or their stubs.
+  final mc2 = ctx.api.tracedIn(GameExe.minecraft2);
+  // InputMapperKeyPressed(code): whether the mapper holds the event code as
+  // pressed (formats/s2/bindings.md, "Input").
+  mc2('InputMapperKeyPressed', (L) {
+    final code = (L.toNumber(1) ?? 0).toInt();
+    L.setTop(0);
+    L.push(s.input.pressedCodes.contains(code));
+    return 1;
   });
 }

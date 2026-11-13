@@ -51,14 +51,14 @@ class WalkAnimator {
     loco = r.ref<Locomotion?>();
   }
 
-  /// S2's new walk animator, while "Locomotion Blend Graph Manager" names a
+  /// The blend-graph walker ([EngineRules.blendGraphWalkers]), while "Locomotion Blend Graph Manager" names a
   /// manager the slice has (its key callback makes it for a shown agent).
   Locomotion? loco;
 
   /// "Locomotion Blend Graph Manager" changed: the old walker goes and,
   /// for a shown agent, a new one is made.
   void syncLoco() {
-    if (!s.runtime.engine.minecraft2) return;
+    if (!s.runtime.engine.rules.blendGraphWalkers) return;
     final file = GameSession.handleFile(_key('Locomotion Blend Graph Manager'));
     if (file == loco?.bgmFile) return;
     loco?.dispose();
@@ -132,7 +132,7 @@ class WalkAnimator {
     // Minecraft2.exe's key callback makes nothing for a hidden agent, so
     // the show's callbacks make the forward (formats/s2/chores.md "The walk
     // animator's forward").
-    if (s.runtime.engine.minecraft2 && agent.hidden) {
+    if (s.runtime.engine.rules.hiddenAgentsGetNoForward && agent.hidden) {
       forwardAnm = forwardChore = null;
       return;
     }
@@ -205,17 +205,15 @@ class WalkAnimator {
 
   /// `AgentGetForwardAnimVelocity`: |relativeNode| × "Walk Speed
   /// Scale". Without a velocity source (no forward, or a chore forward
-  /// with no chore agent of the owner's own name, such as `default`) S1
-  /// answers 0 and S2 its constant forward speed, unscaled
+  /// with no chore agent of the owner's own name, such as `default`) the
+  /// rule's [EngineRules.walkSpeedWithoutSource], unscaled
   /// (formats/s2/chores.md "The walk animator's forward").
   double get forwardAnimVelocity {
     _syncForward();
     final v = _clipVelocity();
-    if (v == null) return s.runtime.engine.minecraft2 ? _s2NoSourceSpeed : 0;
+    if (v == null) return f32(s.runtime.engine.rules.walkSpeedWithoutSource);
     return f32(v.length * _num('Walk Speed Scale', 1));
   }
-
-  static final _s2NoSourceSpeed = f32(1.0805025100708008);
 
   /// Update, frame step 20. The forward's controller follows the motion:
   /// each moving frame Pauses it (active, paused and fresh, so UpdateAll

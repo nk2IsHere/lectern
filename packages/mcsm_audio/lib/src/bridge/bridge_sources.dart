@@ -19,7 +19,9 @@ extension _BridgeSources on AudioBridge {
         _float(e.agent, e.snapshot ? '${pre}Intensity' : '${pre}Volume') ?? 1;
     // Minecraft2.exe asks for every emitter's setup and play as its agent
     // is set up, Play or not, so it takes its turn in the play list there.
-    if (rt.engine.minecraft2 && !e.snapshot) _frame.setUp(e, _live(e.agent));
+    if (rt.engine.rules.soundFrame && !e.snapshot) {
+      _frame.setUp(e, _live(e.agent));
+    }
     final dirty3 = e.first || sym != e.name;
     final dirty2 = dirty3 || play != e.play || looping != e.looping;
     e
@@ -32,7 +34,7 @@ extension _BridgeSources on AudioBridge {
       if (looping || !play) _stopEmitter(e, now);
       // Minecraft2.exe plays an event emitter when its turn in the play list
       // comes ([_SoundFrame.emitterTurn]).
-      if (play && !e.snapshot && rt.engine.minecraft2) {
+      if (play && !e.snapshot && rt.engine.rules.soundFrame) {
         _frame.request(e, play: true);
       } else if (play) {
         _startEmitter(e, name, now);
@@ -48,7 +50,7 @@ extension _BridgeSources on AudioBridge {
         if (!ch.snapshot) _setPaused(ch, paused, now);
       }
     }
-    if (rt.engine.minecraft2 && !e.snapshot) {
+    if (rt.engine.rules.soundFrame && !e.snapshot) {
       // A changed volume or parameter is a request too: its values go out
       // at its turn (formats/s2/sound-frame.md, "The module play lists").
       if (_emitterChanged(e, volume)) _frame.request(e);
@@ -90,7 +92,7 @@ extension _BridgeSources on AudioBridge {
     if (e.paused && !ch.snapshot) _setPaused(ch, true, now);
   }
 
-  /// S2: the play list's turn for [e]: a play asked for starts its event as
+  /// The sound frame's play-list turn for [e]: a play asked for starts its event as
   /// it stands now; then its volume and parameters go out, as the exe's play
   /// sets them before the start.
   void _emitterTurn(_Emitter e, bool play, double now) {
@@ -134,8 +136,9 @@ extension _BridgeSources on AudioBridge {
   }
 
   /// Every float of [agent] named like one of the event's game-controlled
-  /// parameters (module keys excluded) as that parameter. On S2 only a
-  /// parameter named as a module key is left out: the mix events' "Snap
+  /// parameters (module keys excluded) as that parameter. With
+  /// [EngineRules.exactParameterSkip] only a parameter named as a module
+  /// key is left out: the mix events' "Snap
   /// Volume" is sent as Minecraft2.exe sends it (formats/s2/sound-frame.md,
   /// "Values").
   /// With [dry], only whether a value would change.
@@ -146,12 +149,12 @@ extension _BridgeSources on AudioBridge {
     double now, {
     bool dry = false,
   }) {
-    final s2 = rt.engine.minecraft2;
+    final exact = rt.engine.rules.exactParameterSkip;
     for (final p in ch.def.parameters) {
       if (p.type != 0) continue;
       final n = p.name.toLowerCase();
       if (AudioBridge._reserved.contains(n) && n != 'stop trigger') continue;
-      if (skip.any((s) => s2 ? n == s : n.endsWith(s))) continue;
+      if (skip.any((s) => exact ? n == s : n.endsWith(s))) continue;
       final v = _float(agent, p.name);
       if (v == null) continue;
       if (dry) {
@@ -180,11 +183,11 @@ extension _BridgeSources on AudioBridge {
   /// [0, 1]; the channel's volume follows it, 0 below 0.01. At 0 the
   /// fade-out ends the controller (flag 8), which stops the channel.
   ///
-  /// On S2 the channel stops one frame after the contribution reaches 0: the
+  /// With the sound frame the channel stops one frame after the contribution reaches 0: the
   /// controller's next update takes the end flag, and the sound frame sees
   /// the controller gone then (formats/s2/sound-frame.md).
   void _updateFades(double dt, double now) {
-    final s2 = rt.engine.minecraft2;
+    final lateStop = rt.engine.rules.soundFrame;
     for (final f in [..._fades]) {
       final ended = f.contribution <= 0;
       f.contribution = (f.contribution - f.start / f.time * dt).clamp(0, 1);
@@ -195,7 +198,7 @@ extension _BridgeSources on AudioBridge {
         ch.volume = vol;
         sink.command(SetVolume(ch.id, vol), at: now);
       }
-      if (f.contribution <= 0 && (!s2 || ended)) {
+      if (f.contribution <= 0 && (!lateStop || ended)) {
         _fades.remove(f);
         _stop(ch, now);
       }
@@ -297,12 +300,12 @@ extension _BridgeSources on AudioBridge {
       m.paused = paused;
       _setPaused(ch, paused, now);
     }
-    // The fade-in steps from the frame after the channel's start; on S2 a
-    // frame later, as the controller FadeIn makes in the sound frame takes
+    // The fade-in steps from the frame after the channel's start; with the
+    // sound frame a frame later, as the controller FadeIn makes in the sound frame takes
     // its first update's pass only to clear its update flag
     // (formats/s2/sound-frame.md).
     if (m.fresh) {
-      if (!rt.engine.minecraft2 || !_frame.freshMusic.add(m)) {
+      if (!rt.engine.rules.soundFrame || !_frame.freshMusic.add(m)) {
         m.fresh = false;
         _frame.freshMusic.remove(m);
       }

@@ -177,7 +177,7 @@ In order, at cs_Enter_1 = 1.0 s (frame 695) and at the first choice (frame 3969)
   - Without, it only rebuilds the skinning matrices from the bone nodes as they stand (0x140384720), so those nodes keep the last mixed pose. [EXE2 0x140383b80, 0x140384720]
 - The draw build (slot 8, 0x14035ea10) sets +0x2bd when it submitted at least one draw and its fade/LOD state did not change this frame; otherwise it clears it. [EXE2 0x1403603e8–0x14036041c]
 - So a skeleton mixes in frame N when its agent drew in frame N − 1 or is in a camera's view in frame N; otherwise its bone nodes hold an older pose. Footsteps2 reads those nodes ([sound-frame](sound-frame.md) "Footsteps").
-- The port runs the rule at the session's render step (`S2Visibility`, `mcsm_game/lib/src/look/s2_visibility.dart`), in the headless session and in the player's sim alike.
+- The port runs the rule at the session's render step (`DrawnAgents`, `mcsm_game/lib/src/look/drawn_agents.dart`), in the headless session and in the player's sim alike.
   - The view test there is the shown camera's frustum against each visible, unhidden agent's render-object box (the union of its meshes' stored boxes) through its world after its root joint's skinning matrix, as the frame's camera views test it ("Which batches draw"); the object's own sphere is left out. [INF]
   - "Drew last frame" stands as "was in view last frame": draws into shadow maps alone, and the fade/LOD reset, are left out. [INF]
   - A slice without mesh bounds counts every shown agent as drawn.

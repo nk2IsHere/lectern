@@ -1,11 +1,13 @@
-// S2's overlay names (formats/s2/overlays.md "Lua"): OverlayShow and the
+// The overlay names, traced in Minecraft2.exe (formats/s2/overlays.md
+// "Lua"): OverlayShow and the
 // loading screen's show and hide queue requests for the overlay manager's
 // render update; OverlayIsShowing answers the main thread's flag.
+import '../scenes/season.dart' show GameExe;
 import '../session/session.dart';
 
-void bindSeason2Overlays(LuaContext ctx) {
+void bindOverlayApi(LuaContext ctx) {
   final s = ctx.session;
-  final b = ctx.api.bind;
+  final b = ctx.api.tracedIn(GameExe.minecraft2);
   final o = s.screenOverlays;
   bool on(Object? v) => v != null && v != false;
 

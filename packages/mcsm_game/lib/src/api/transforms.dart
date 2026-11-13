@@ -13,6 +13,7 @@ import 'package:vector_math/vector_math.dart' show Quaternion;
 
 import '../lua/objects.dart';
 import '../scenes/scenes.dart';
+import '../scenes/season.dart' show GameExe;
 import '../session/session.dart';
 import '../util/math3d.dart';
 import 'math.dart';
@@ -473,5 +474,38 @@ void bindTransformApi(LuaContext ctx) {
       sp.setLocal(_location, 'LocationInfo', m);
     }
     return none(L);
+  });
+
+  // Traced in Minecraft2.exe only (formats/s2/bindings.md); on another exe
+  // the names keep the bindings above or their stubs.
+  final mc2 = ctx.api.tracedIn(GameExe.minecraft2);
+  // AgentRotateToWorld(agent, v): v turned by the agent's world rotation
+  // (no translation), nil without an agent (formats/s2/bindings.md,
+  // "Pathing and movers").
+  mc2('AgentRotateToWorld', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    final v = luaToVec(ctx.objects, L.arg(2)) ?? Vec.zero;
+    L.setTop(0);
+    L.push(a == null ? null : pushVec(ctx.objects, a.world.$2.rotate(v)));
+    return 1;
+  });
+  // AgentIsAncestor(agent, ancestor): whether the second is a parent, or a
+  // parent's parent and so on, of the first; nil without both
+  // (formats/s2/bindings.md,
+  // "Past CaveWonders"). The end of the episode's cover flow asks it.
+  mc2('AgentIsAncestor', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    final up = ctx.toAgent(L.arg(2));
+    L.setTop(0);
+    if (a == null || up == null) {
+      L.push(null);
+      return 1;
+    }
+    var p = a.parent;
+    while (p != null && p != up) {
+      p = p.parent;
+    }
+    L.push(p != null);
+    return 1;
   });
 }

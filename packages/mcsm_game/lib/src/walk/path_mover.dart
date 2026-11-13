@@ -2,8 +2,8 @@
 // and plays a looping path controller; Update (a Periodic, frame step 19)
 // advances along it at the walk clip's speed and places and faces the agent;
 // arrival kills the controller, releasing its waiters (see
-// formats/telltale/engine-api/walking.md, "Pathing"). S2's PathMover writes
-// that place into its own transform value, which reaches the agent's node
+// formats/telltale/engine-api/walking.md, "Pathing"). A listed PathMover
+// ([EngineRules.listedPathMovers]) writes that place into its own transform value, which reaches the agent's node
 // at Mover::UpdateAll (formats/s2/bindings.md, "Pathing and movers").
 import 'dart:math' as math;
 
@@ -38,7 +38,8 @@ class PathMover {
 
   bool get isPathing => controller?.playing ?? false;
 
-  /// S2: the place and facing the path last gave, not yet on the node.
+  /// A listed PathMover's place and facing the path last gave, not yet on
+  /// the node.
   (Vec, Quat)? pending;
 
   void snapWrite(SnapWriter w) {
@@ -64,7 +65,7 @@ class PathMover {
     pending = p == null || q == null ? null : (p, q);
   }
 
-  /// S2's Mover::UpdateAll step: the pending place onto the agent's node.
+  /// A listed PathMover's Mover::UpdateAll step: the pending place onto the agent's node.
   void place() {
     final p = pending;
     if (p == null) return;
@@ -93,9 +94,9 @@ class PathMover {
 
   /// PathTo: the controller, or null.
   Controller? pathTo(Vec target) {
-    final s2 = s.runtime.engine.minecraft2;
-    // S2 places and faces at once only when the agent was already on a
-    // path (formats/s2/bindings.md, "Pathing and movers").
+    final rules = s.runtime.engine.rules;
+    // A listed PathMover places and faces at once only when the agent was
+    // already on a path (formats/s2/bindings.md, "Pathing and movers").
     final wasPathing = controller != null;
     stop();
     max = _num('Max Path Length', 1000);
@@ -104,10 +105,9 @@ class PathMover {
     }
     final wb = s.walkBoxesOf(agent);
     if (wb == null) return null;
-    // S2's PathTo passes the agent's "Walk Radius" to the path build, so
-    // corners keep that distance from the walk boxes' vertices along each
-    // portal; S1's passes 0.
-    final r = s2 ? _num('Walk Radius', 0) : 0.0;
+    // [EngineRules.pathWalkRadius]: corners keep the agent's "Walk Radius"
+    // from the walk boxes' vertices along each portal.
+    final r = rules.pathWalkRadius ? _num('Walk Radius', 0) : 0.0;
     final p = wb.path(agent.world.$1, target, r: r);
     if (p == null || p.length <= 0) return null;
     final c = Controller(length: 1, priority: pathPriority, looping: true)
@@ -116,7 +116,7 @@ class PathMover {
     controller = c;
     path = p;
     dist = 0;
-    if (!s2 || wasPathing) _placeAndFace(s.dt);
+    if (!rules.listedPathMovers || wasPathing) _placeAndFace(s.dt);
     return c;
   }
 
@@ -152,7 +152,7 @@ class PathMover {
       final damp = _num('Turn Dampen', 12.5);
       rot = slerp(rot, target, math.min(dt * damp, 1));
     }
-    if (s.runtime.engine.minecraft2) {
+    if (s.runtime.engine.rules.listedPathMovers) {
       pending = (at, rot);
     } else {
       setWorld(agent, at, rot);

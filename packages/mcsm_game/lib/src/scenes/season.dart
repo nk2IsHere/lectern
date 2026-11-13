@@ -3,12 +3,18 @@
 // profile (Minecraft2.exe's x64 build and VS2015 UCRT) and the new game
 // its menus start (formats/s2/new-game.md); entries it lacks make the
 // runtime refuse an S2 slice where it would need one.
+import 'package:mcsm_chore/mcsm_chore.dart' show EngineRules;
 import 'package:mcsm_lua/mcsm_lua.dart' show LuaProfile;
+
+/// The exe a binding or rule was traced in.
+enum GameExe { gameApp, minecraft2 }
 
 class GameSeason {
   const GameSeason._(
     this.name, {
+    required this.exe,
     this.luaProfile,
+    required this.engineRules,
     this.firstEpisodeSet,
     this.beginEpisodePrefix,
     required this.newGamePlayerChoice,
@@ -19,10 +25,16 @@ class GameSeason {
   /// `s1`, `s2`: the manifest's and the install folder's name.
   final String name;
 
+  /// The season's exe.
+  final GameExe exe;
+
   /// The Lua build the season's exe behaves like (S1: GameApp.exe's
   /// patches and old static MSVC CRT, formats/telltale/lua-runtime.md; S2:
   /// Minecraft2.exe's x64 build, formats/s2/lua.md).
   final LuaProfile? luaProfile;
+
+  /// Where the season's exe's engine behaves differently from the other's.
+  final EngineRules engineRules;
 
   /// The episode set a slice without one boots: the season's first episode.
   final String? firstEpisodeSet;
@@ -50,14 +62,18 @@ class GameSeason {
 
   static const s1 = GameSeason._(
     's1',
+    exe: GameExe.gameApp,
     luaProfile: LuaProfile.gameApp,
+    engineRules: EngineRules.gameApp,
     firstEpisodeSet: 'Minecraft101',
     beginEpisodePrefix: 'Minecraft10',
     newGamePlayerChoice: 4,
   );
   static const s2 = GameSeason._(
     's2',
+    exe: GameExe.minecraft2,
     luaProfile: LuaProfile.minecraft2,
+    engineRules: EngineRules.minecraft2,
     firstEpisodeSet: 'Minecraft201',
     newGamePlayerChoice: 7,
     newGameSave: 39,

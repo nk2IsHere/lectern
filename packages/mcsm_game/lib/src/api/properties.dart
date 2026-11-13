@@ -4,6 +4,7 @@ import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import '../lua/containers.dart';
 import '../lua/objects.dart';
+import '../scenes/season.dart' show GameExe;
 import '../session/session.dart';
 
 /// A type name as `PropertyCreate` takes it (looked up by Symbol, so
@@ -326,6 +327,25 @@ void bindPropertyApi(LuaContext ctx) {
       c.set(v, key: k);
     } else {
       c.set(v, index: (L.toNumber(2) ?? -1).truncate());
+    }
+    return 0;
+  });
+
+  // Traced in Minecraft2.exe only (formats/s2/bindings.md); on another exe
+  // the names keep the bindings above or their stubs.
+  final mc2 = ctx.api.tracedIn(GameExe.minecraft2);
+  // AgentImportAgentPropertyKeyValues(to, from, prop): every key of the
+  // property set [prop] (its parents' too) takes from's value on to.
+  mc2('AgentImportAgentPropertyKeyValues', (L) {
+    final to = ctx.toAgent(L.arg(1)), from = ctx.toAgent(L.arg(2));
+    final keys = ctx.toPropSet(L.arg(3))?.keys() ?? const <int>[];
+    L.setTop(0);
+    if (to == null || from == null) return 0;
+    final s = ctx.session;
+    final src = s.agentProps(from.name), dst = s.agentProps(to.name);
+    for (final k in keys) {
+      final v = src.get(k);
+      if (v != null) dst.set(k, v.value);
     }
     return 0;
   });

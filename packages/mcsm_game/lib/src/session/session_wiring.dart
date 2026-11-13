@@ -11,8 +11,8 @@ extension _GameSessionWiring on GameSession {
         : const [];
     runtime = Runtime(slice, nodes: _SessionNodes(this))
       ..camera.logChanges = false;
-    // Minecraft2.exe's engine rules (formats/s2/chores.md).
-    runtime.engine.minecraft2 = identical(season, GameSeason.s2);
+    // The season's exe's engine rules.
+    runtime.engine.rules = season.engineRules;
     // Attachment targets are the live scenes' agents (AgentDuplicate's too).
     runtime.world.agentExists = (a) => scenes.findAgent(a) != null;
     // Names resolve to the live agents ([SliceIndex.liveAgent]): the world's
@@ -44,7 +44,7 @@ extension _GameSessionWiring on GameSession {
       // S1's own preload signals cover what play needs (measured: far fewer
       // gaps over 33 ms). The warm is for a future loading screen.
       final p = preloader = Preloader(slice, () => dialogs.all, budgetBytes: 0);
-      s2MaterialRuntime?.warmRigs();
+      materialRuntime?.warmRigs();
       // Children keep their parent's priority: a warm stays background.
       slice.onPrefetched = (kind, name, chore, priority) {
         // What a lookahead-only chore chains can be freed with it.
@@ -170,7 +170,7 @@ extension _GameSessionWiring on GameSession {
     runtime.chorePlayed.add((_, inst) {
       for (final sc in [...scenes.active]) {
         if (GameSession._bindsAgent(inst, sc.name.toLowerCase(), 0)) {
-          if (runtime.engine.minecraft2) {
+          if (runtime.engine.rules.cameraLayerAtNextFlush) {
             // Minecraft2.exe runs them at the next callback flush, so a
             // camera idle a change callback plays (Camera.lua's SetCamIdle)
             // is not called back from inside its own play (same section).
@@ -231,9 +231,8 @@ extension _GameSessionWiring on GameSession {
       runtime.world.noteLocation(a.name, info);
     });
     scenes = SceneManager(slice, this);
-    if (season == GameSeason.s2) {
-      scenes.agentPriorityOf = (s) =>
-          season2.agentPriority[s.nameLower] ?? 1000;
+    if (runtime.engine.rules.sceneAgentPriorities) {
+      scenes.agentPriorityOf = (s) => agentPriority[s.nameLower] ?? 1000;
     }
     // Agents are (name, scene): a name resolves to the live
     // agent's own entry first.
@@ -248,21 +247,21 @@ extension _GameSessionWiring on GameSession {
   }
 }
 
-/// S2's reads of a scene ahead of its add.
+/// The T3 material reads of a scene ahead of its add.
 extension GameSessionReadAhead on GameSession {
   /// Reads ahead what the scenes [scene]'s dialogs load at a node's end
-  /// ([s2ScenesLoadedFrom]) will read at their add (their mesh heads and
+  /// ([scenesLoadedFrom]) will read at their add (their mesh heads and
   /// materials, their agents' props, skeletons and base layers, their
   /// preload package's chores), once [scene] is opened,
   /// added or preloaded: Game_PreloadAndAddScene asks one frame before the
-  /// add, too late for its reads (S2MaterialRuntime.readAhead). Only fills
+  /// add, too late for its reads (MaterialRuntimeProps.readAhead). Only fills
   /// caches; the dialogs are read between frames, not in the tick that
   /// adds [scene].
-  void s2ReadAheadFrom(String scene) {
-    final m = s2MaterialRuntime, p = preloader, pool = slice.jobs;
+  void readAheadFrom(String scene) {
+    final m = materialRuntime, p = preloader, pool = slice.jobs;
     if (m == null || p == null || pool == null) return;
     p.defer(() {
-      for (final next in s2ScenesLoadedFrom(slice, dialogs, scene)) {
+      for (final next in scenesLoadedFrom(slice, dialogs, scene)) {
         m.readAhead(next, pool, p.defer);
         // Its agents' props, skeletons and base layers and its preload
         // package's chores, as its ScenePreload asks (else they load in
@@ -281,7 +280,7 @@ extension GameSessionReadAhead on GameSession {
 /// adds its script's scene, Game_PreloadAndAddScene) through the `Script
 /// to Scene Map`. Read from the slice's files, so the game's own property
 /// sets stay as they are.
-List<String> s2ScenesLoadedFrom(
+List<String> scenesLoadedFrom(
   SliceIndex slice,
   DialogLibrary dialogs,
   String scene,
