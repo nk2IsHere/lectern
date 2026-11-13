@@ -74,10 +74,15 @@ class CookCommand extends Command<int> {
       // or an emissive term with (glow_mask.dart).
       sources['MaskFragment'] =
           '$repo/third_party/flutter_scene/shaders/flutter_scene_mask.frag';
+      // and its plain unskinned stage, which the particles' quads draw with
+      // (their materials have no vertex stage of their own).
+      sources['UnskinnedVertex'] =
+          '$repo/third_party/flutter_scene/shaders/flutter_scene_unskinned.vert';
       final stages = <String, String>{
         'FullscreenVertex': 'vert',
         'FlutterSceneResolve': 'frag',
         'MaskFragment': 'frag',
+        'UnskinnedVertex': 'vert',
       };
       for (final f in Directory(look).listSync().whereType<File>()) {
         if (!f.path.endsWith('.shaderbundle.json')) continue;

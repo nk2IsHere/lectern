@@ -2,17 +2,19 @@ import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_particles/mcsm_particles.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:vector_math/vector_math.dart' show Matrix4, Quaternion, Vector3;
 
 import '../lua/objects.dart' show symbolOfLua;
 import '../sim/frame.dart' show sceneDrawOrder;
 import '../util/math3d.dart';
+import 'runtime_particles.dart';
 
 /// S2's frame source over a [Runtime]: the headless session's (checks) and
 /// the player's replica (the realtime player) read alike, so what the
 /// player draws is what the checks compare with the oracle.
-class RuntimeFrameSource implements FrameSource, UiViews {
+class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
   RuntimeFrameSource(
     this.runtime, {
     required this.cameraView,
@@ -26,6 +28,36 @@ class RuntimeFrameSource implements FrameSource, UiViews {
     this.screenQuadsOf,
   });
   final Runtime runtime;
+
+  /// S1's particle emitters, stepped by the session's host; null: none.
+  RuntimeParticles? particleEmitters;
+  final _quads = ParticleQuads();
+
+  @override
+  List<ParticleBucket> particles(ParticleCamera camera) {
+    final p = particleEmitters;
+    if (p == null) return const [];
+    final out = <ParticleBucket>[];
+    for (final e in p.emitters) {
+      if (!p.shown(e)) continue;
+      final q = e.emitter.fill(camera, _quads);
+      if (q.count == 0) continue;
+      final params = e.emitter.params;
+      out.add(
+        ParticleBucket(
+          texture: e.emitter.sprite?.texture,
+          additive: e.emitter.blendMode == 5 || e.emitter.blendMode == 8,
+          softDepth: params.softDepthTest,
+          streak: params.geometry == ParticleGeometry.streak,
+          count: q.count,
+          positions: Float32List.fromList(q.positions.sublist(0, q.count * 18)),
+          uvs: Float32List.fromList(q.uvs.sublist(0, q.count * 12)),
+          colors: Float32List.fromList(q.colors.sublist(0, q.count * 24)),
+        ),
+      );
+    }
+    return out;
+  }
 
   /// An agent's texture swaps (null: none touched it).
   TextureSwaps? Function(String agent)? texturesOf;

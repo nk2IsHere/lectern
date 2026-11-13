@@ -1,0 +1,315 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:mcsm_particles/mcsm_particles.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart';
+import 'package:vector_math/vector_math.dart';
+
+/// The slice's particle emitters (agents with `module_particleemitter.prop`
+/// and VFX groups) driven from the game: each frame's values (runtime, scene
+/// keys, props), the agent's world transform, the emitter update and bucket
+/// simulation on the raw frame dt ([step]). An emitter whose agent isn't
+/// alive (its scene closed) neither spawns nor draws. The player's look
+/// draws them through flutter_scene; the renderer's frame source fills them
+/// toward its camera.
+class RuntimeParticles {
+  RuntimeParticles._(this._runtime, this._live, this.emitters);
+
+  /// Reads every emitter of [agents] (default: the slice's), its curves and
+  /// sprite through [load] (a parse of a slice JSON file; default: read and
+  /// parse here).
+  /// [live]: whether an agent (with its manifest entry) is alive now.
+  static Future<RuntimeParticles> create(
+    Runtime rt,
+    bool Function(String agent, SliceAgent entry) live, {
+    required String slice,
+    void Function(String message)? log,
+    Iterable<SliceAgent>? agents,
+    Future<T> Function<T>(String path, T Function(Map<String, Object?>) parse)?
+    load,
+  }) async {
+    final read = load ?? _read;
+    final emitters = <RuntimeEmitter>[];
+    var vfx = 0;
+    Future<RuntimeEmitter> build(
+      SliceAgent agent,
+      ParticleValues values,
+      EmitterParams params,
+      String name,
+      int seed, [
+      Map<String, Object?>? fx,
+    ]) async {
+      ParticleCurves? curves;
+      if (params.properties case final f?) {
+        final path = '$slice/particles/$f.json';
+        if (File(path).existsSync()) {
+          curves = await (_curves[path] ??= read(
+            path,
+            ParticleCurves.fromJson,
+          ));
+        } else {
+          log?.call('particles: $name: no $f in the slice');
+        }
+      }
+      SpriteDef? sprite;
+      if (params.sprite case final f?) {
+        final path = '$slice/json/sprite/$f.json';
+        if (File(path).existsSync()) {
+          sprite = await (_sprites[path] ??= read(path, SpriteDef.fromJson));
+        } else {
+          log?.call('particles: $name: no $f in the slice');
+        }
+      }
+      final emitter = ParticleEmitter(params, curves, sprite, seed: seed);
+      return RuntimeEmitter._(agent.name, name, agent, values, emitter, fx);
+    }
+
+    // [agents]: one scene's entries (a scene host); default every agent.
+    for (final a in agents ?? rt.slice.agents) {
+      final props = [
+        for (final p in (a.json['props'] as List? ?? const []))
+          '$p'.toLowerCase(),
+      ];
+      if (props.contains('module_particleemitter.prop')) {
+        final values = ParticleValues(rt, a.name, a);
+        emitters.add(
+          await build(
+            a,
+            values,
+            EmitterParams.read(values.record()),
+            a.name,
+            // Stable across runs (captures stay deterministic).
+            int.parse(symbolOf(a.name).substring(8), radix: 16),
+          ),
+        );
+      }
+      if (props.contains('module_vfx_group.prop')) {
+        // The agent's VFX group: one emitter per `VFX Properties` entry,
+        // each reading that prop file's own keys (not the agent's set) and
+        // placed by the agent's node; the group's `Emitters - Enabled` and
+        // `Emitters - Effect Scale` are pushed into every emitter
+        // (formats/telltale/visual/particles.md "VFX groups").
+        final list = ParticleValues(rt, a.name, a)('VFX Properties');
+        var i = 0;
+        for (final h in list is List ? list : const <Object?>[]) {
+          final file = switch (h) {
+            {'file': final String f} when f.isNotEmpty => f,
+            final String f when f.isNotEmpty => f,
+            _ => null,
+          };
+          if (file == null) continue;
+          final fx = rt.slice.prop(file);
+          if (fx == null) {
+            log?.call('particles: ${a.name}: no $file in the slice');
+            continue;
+          }
+          final name = '${a.name}/$file';
+          // Its own record of the two group keys it reads ([moved]).
+          final group = ParticleValues(rt, a.name, a);
+          emitters.add(
+            await build(
+              a,
+              group,
+              vfxParams(fx, group.record()),
+              name,
+              int.parse(symbolOf(name).substring(8), radix: 16) ^ i++,
+              fx,
+            ),
+          );
+          vfx++;
+        }
+      }
+    }
+    log?.call(
+      'particles: ${emitters.length} emitters'
+      '${vfx > 0 ? ' ($vfx from VFX groups)' : ''}',
+    );
+    return RuntimeParticles._(rt, live, emitters)..log = log;
+  }
+
+  static Future<T> _read<T>(
+    String path,
+    T Function(Map<String, Object?>) parse,
+  ) async =>
+      parse(jsonDecode(File(path).readAsStringSync()) as Map<String, Object?>);
+
+  // Each particle and sprite file parsed once per process (they're
+  // immutable; the recap's Ep101 copies and the UI scenes share them).
+  static final _curves = <String, Future<ParticleCurves>>{};
+  static final _sprites = <String, Future<SpriteDef>>{};
+
+  /// A VFX group emitter's params: the prop file's keys (its parents
+  /// merged), with Enabled and Effect Scale the group's. The emitter's own
+  /// callbacks set both from the file when it is made, then the group's,
+  /// registered on the agent after the `VFX Properties` one that made the
+  /// emitters, set them again; nothing writes the file's keys later, so the
+  /// group's values are the ones in force.
+  static EmitterParams vfxParams(
+    Map<String, Object?> fx,
+    Object? Function(String key) group,
+  ) => EmitterParams.read(
+    (key) => switch (key) {
+      'Emitter - Enabled' => group('Emitters - Enabled') ?? true,
+      'Emitter - Effect Scale' => group('Emitters - Effect Scale') ?? 1.0,
+      _ => fx[symbolOf(key)],
+    },
+  );
+
+  final Runtime _runtime;
+  final bool Function(String agent, SliceAgent entry) _live;
+  final List<RuntimeEmitter> emitters;
+  void Function(String message)? log;
+  final _reported = <String>{};
+
+  /// Whether [e]'s agent is alive.
+  bool alive(RuntimeEmitter e) => _live(e.agent, e.entry);
+
+  /// Whether [e] draws this frame: alive and its agent shown (an AgentHide
+  /// takes a VFX group's particles off the screen [ORACLE ep106 swamp
+  /// obj_swordDiamondJesse]).
+  bool shown(RuntimeEmitter e) =>
+      alive(e) && e.values('Runtime: Visible') != false;
+
+  /// The emitter updates and bucket simulations for [dt] seconds.
+  void step(double dt) {
+    final world = _runtime.world;
+    for (final e in emitters) {
+      if (!alive(e)) continue;
+      // The params are re-read only when the agent's properties moved (the
+      // slice's answers never change), and only when a key they read can
+      // have changed (perf: chores key other properties of an emitter agent
+      // every frame).
+      final v = _runtime.agentSet(e.agent, entry: e.entry).deepVersion;
+      if (v != e._paramsVersion) {
+        e._paramsVersion = v;
+        if (e.values.moved()) {
+          final fx = e.fx;
+          e.emitter.params = fx == null
+              ? EmitterParams.read(e.values.record())
+              : vfxParams(fx, e.values.record());
+        }
+      }
+      e.emitter
+        ..update(dt, _emitterWorld(e, world))
+        ..simulate(dt);
+      for (final u in e.emitter.unsupported) {
+        if (_reported.add('${e.agent}: $u')) {
+          log?.call('particles: ${e.agent}: $u not modelled');
+        }
+      }
+    }
+  }
+
+  /// The emitter's world for this frame's update: an agent attached to a
+  /// bone of another one sits where its parent's root is now, but at last
+  /// frame's place relative to that root: the emitter update reads the
+  /// agent node's world before the frame's skeleton poses reach the bone
+  /// nodes (formats/telltale/visual/particles.md "The emitter's world lags
+  /// the bones by one frame"). Particles draw with this world too.
+  static Matrix4 _emitterWorld(RuntimeEmitter e, AgentWorld world) {
+    final now = world.worldOf(e.agent);
+    final li = world.parentOf(e.agent);
+    // Only a bone moves with the pose; a root attachment's place is the
+    // same either way (and stays bit-identical).
+    if (li == null ||
+        !li.attached ||
+        li.node == LocationInfo.rootNode ||
+        li.node == symbolOf(li.agent)) {
+      e._relative = null;
+      return now;
+    }
+    final parent = world.worldOf(li.agent);
+    final relative = Matrix4.inverted(parent)..multiply(now);
+    final last = e._relative;
+    e._relative = relative;
+    return last == null ? now : (parent..multiply(last));
+  }
+}
+
+/// One emitter: its agent, name (the agent's, or `<agent>/<prop file>` for a
+/// VFX group's), values and simulation.
+class RuntimeEmitter {
+  RuntimeEmitter._(
+    this.agent,
+    this.name,
+    this.entry,
+    this.values,
+    this.emitter,
+    this.fx,
+  );
+  final String agent, name;
+
+  /// A VFX group emitter's prop file values (by Symbol, parents merged);
+  /// null for an emitter agent ([values] are then its own keys).
+  final Map<String, Object?>? fx;
+  final SliceAgent entry;
+  final ParticleValues values;
+  final ParticleEmitter emitter;
+
+  // The agent relative to its attachment parent's root last frame; null
+  // unless attached to a bone.
+  Matrix4? _relative;
+
+  // The agent's property version its params were read at.
+  int? _paramsVersion;
+}
+
+/// An agent's property: a chore or direct write, else the scene's value,
+/// else its props' (by name or Symbol). Slice answers never change and are
+/// memoized.
+class ParticleValues {
+  ParticleValues(this._rt, this._agent, this._entry);
+  final Runtime _rt;
+  final String _agent;
+  final SliceAgent _entry;
+  static final _symbols = <String, String>{};
+  final _slice = <String, Object?>{};
+
+  Object? call(String key) {
+    final v = _rt.properties(_agent, entry: _entry);
+    if (v.has(key)) return v[key];
+    final sym = _symbols[key] ??= symbolOf(key);
+    if (v.has(sym)) return v[sym];
+    if (_slice.containsKey(key)) return _slice[key];
+    return _slice[key] = _rt.slice.agentValueOf(_entry, key);
+  }
+
+  // What the last [record]ed reads saw: the agent's set, the store's
+  // structClock and, per key read, both forms' keyClocks. While all of them
+  // stand, every key resolves as it did.
+  PropSet? _set;
+  int _struct = -1;
+  final _keys = <KeyClock>[];
+  final _clocks = <int>[];
+
+  /// Starts a new record for [moved]: [call] that records each key read.
+  Object? Function(String key) record() {
+    final set = _rt.properties(_agent, entry: _entry).set;
+    _keys.clear();
+    _clocks.clear();
+    _set = set;
+    _struct = set.store.structClock;
+    return _recorded;
+  }
+
+  Object? _recorded(String key) {
+    final store = _set!.store;
+    for (final k in [keyOf(key), keyOf(_symbols[key] ??= symbolOf(key))]) {
+      final c = store.keyClockOf(k);
+      _keys.add(c);
+      _clocks.add(c.count);
+    }
+    return call(key);
+  }
+
+  /// Whether a key the last params read can resolve differently now.
+  bool moved() {
+    final set = _rt.properties(_agent, entry: _entry).set;
+    final store = set.store;
+    if (!identical(set, _set) || store.structClock != _struct) return true;
+    for (var i = 0; i < _keys.length; i++) {
+      if (_keys[i].count != _clocks[i]) return true;
+    }
+    return false;
+  }
+}

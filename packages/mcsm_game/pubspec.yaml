@@ -24,6 +24,8 @@ dependencies:
     path: ../mcsm_lua_native
   mcsm_look:
     path: ../mcsm_look
+  mcsm_particles:
+    path: ../mcsm_particles
   mcsm_runtime:
     path: ../mcsm_runtime
   mcsm_snap:

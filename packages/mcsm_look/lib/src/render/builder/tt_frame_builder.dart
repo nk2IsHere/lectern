@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_math/libm.dart' as libm;
+import 'package:mcsm_particles/mcsm_particles.dart' show ParticleCamera;
 import 'package:vector_math/vector_math.dart';
 
 import '../../frame/frames.dart';
@@ -26,8 +27,10 @@ import '../../shadows/occlusion_filter.dart';
 import '../../shadows/shadows.dart';
 import '../frame_plan.dart';
 import '../frame_source.dart';
+import '../texture_file.dart';
 import 'tt_camera.dart';
 
+part 'tt_particle_plan.dart';
 part 'tt_post_plan.dart';
 part 'tt_shadow_plan.dart';
 
@@ -137,6 +140,7 @@ class TtFrameBuilder {
           for (final (_, d)
               in translucent..sort((a, b) => a.$1.compareTo(b.$1)))
             d,
+          ..._particleDraws(source, camera, frameInfo, viewInfo, exposure),
         ],
       ),
       ..._displayPasses(
@@ -170,7 +174,7 @@ class TtFrameBuilder {
     final plain = _objectBlock(
       scale.x == 1 && scale.y == 1 && scale.z == 1
           ? world
-          : Matrix4.diagonal3(scale) * world,
+          : world * Matrix4.diagonal3(scale),
     );
     // The draws, then their objects' bounds (one per light group and
     // family, as LookBinding groups them) and lighting.

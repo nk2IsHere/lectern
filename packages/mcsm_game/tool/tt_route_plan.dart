@@ -23,7 +23,7 @@ String? _opt(List<String> args, String name) {
   return null;
 }
 
-void main(List<String> args) {
+Future<void> main(List<String> args) async {
   final slice = _opt(args, 'slice');
   final at = double.tryParse(_opt(args, 'at') ?? '');
   final out = _opt(args, 'out');
@@ -86,9 +86,20 @@ void main(List<String> args) {
     ),
     _ => null,
   };
+  // S1's particle emitters, stepped on the session's frames as the player's
+  // binding steps them.
+  final particles = await RuntimeParticles.create(
+    g.runtime,
+    (agent, entry) => entry.scene == null
+        ? g.scenes.findAgent(agent)?.alive ?? false
+        : g.scenes.agentOf(entry)?.alive ?? false,
+    slice: slice,
+  );
+  source.particleEmitters = particles;
   while (g.runtime.time < at) {
     script?.beforeTick();
     g.tick(1 / 60);
+    particles.step(1 / 60);
   }
   source.scene = shown();
   // The shown scene's look: its lights, keys and probes.

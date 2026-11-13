@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:mcsm_particles/mcsm_particles.dart' show ParticleCamera;
+
 import 'constant_block.dart';
 
 /// One agent of the frame's scenes as S2's renderer reads it: its keys
@@ -130,6 +132,35 @@ abstract interface class FrameSource {
 }
 
 /// The game's prefs as the renderer reads them.
+/// A frame source that also draws S1's particle emitters.
+abstract interface class ParticleSource {
+  /// This frame's buckets filled toward [camera] (the Telltale frame), in
+  /// emitter order; an emitter that doesn't draw has none.
+  List<ParticleBucket> particles(ParticleCamera camera);
+}
+
+/// One emitter's bucket this frame: its quads (six vertices each, the
+/// Telltale frame) and how it draws: [texture] the atlas file in the slice's
+/// `textures/` (null: white), [additive] (blend modes 5 Add and 8 AlphaAdd),
+/// [softDepth] (`Emitter - Soft Depth Test`), [streak] (drawn after the
+/// sprite buckets).
+class ParticleBucket {
+  ParticleBucket({
+    required this.texture,
+    required this.additive,
+    required this.softDepth,
+    required this.streak,
+    required this.count,
+    required this.positions,
+    required this.uvs,
+    required this.colors,
+  });
+  final String? texture;
+  final bool additive, softDepth, streak;
+  final int count;
+  final Float32List positions, uvs, colors;
+}
+
 abstract interface class GamePrefs {
   /// A number that changes whenever a value may read differently.
   int get version;
