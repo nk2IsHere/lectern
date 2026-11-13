@@ -517,6 +517,9 @@ class AgentStyle {
       return;
     }
     if (what != 'Start Transition' || className.isEmpty) return;
+    // A chore with no "Style Idle" track for the agent starts no idle by its
+    // transitions (formats/s2/chores.md "Transitions").
+    if (t.idles == null) return;
     final to = t.target(className);
     if (cur != null &&
         !cur.controller.finished &&

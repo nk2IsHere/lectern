@@ -52,6 +52,9 @@ The port keeps these behind `ChoreEngine.minecraft2` and the S2 session's style 
   - The idle it starts is that of the agent's next `Style Idle` key when this transition or a later one of the resource names that idle, else the one this transition names; the string's own name can be stale. [ORACLE2 ep201 Treasure Room branches] [INF: the rule fits every transition of the four branches]
     - Olivia's `AngryA:Start Transition` at 10.83 s in cs_Enter_1 comes after her AngryA key (8.996 s) and before her SternA key (17.65 s), which the transition at 17.40 s names, and the exe starts SternA there.
     - Her `SternA:Start Transition` at 5.47 s in `cs_thanksGuys_1`, while SternA plays, starts nothing; her next key, HappyA at 8.72 s, which no transition names, starts at its key.
+  - A transition in a chore with no `Style Idle` track for the agent starts nothing. [ORACLE2 s2g1 cw6] [INF: no other case tells this guard from others that fit]
+    - In Ep201's caves the background miners' idles stop as the first fight starts; on its next loop BeaconMiner1's looping `adv_caveWondersTunnels_beaconMiner1_idleMining.chore` (transitions only, no `Style Idle` key) keys `SternA:Start Transition` at 16.3 s and the exe starts no idle there; his SternA comes back with his base idle at the scene's next idle change.
+    - It is not "Style Idles On": Jesse's stays false through Beacon Town while his cutscenes' transitions, in chores with his `Style Idle` keys, start his mood idles on the exe's frames.
   - Every mood change of the five characters on the four branches, from the intro's start to the scene's end, starts on the exe's frame with these rules and the controller times above.
 - Not traced: the exe code that reads the resource (`StyleIdleTransitionsResInst`'s float and string methods) and how the two curves weight the idles. [INF]
 
