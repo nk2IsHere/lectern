@@ -1,7 +1,7 @@
 # S2 particles: Minecraft2.exe's emitters, buckets and draws
 
 How Minecraft2.exe spawns, simulates and draws its particles, and where that differs from S1's ([particles](../telltale/visual/particles.md)).
-The port is `packages/mcsm_particles/lib/src/s2/` and `packages/mcsm_look/lib/src/s2/frame/particle_state.dart`, `particle_draws.dart` ([s2](../../areas/s2.md) "The look").
+The port is `packages/mcsm_particles/lib/src/s2/` and `packages/mcsm_look/lib/src/render/builder/particle_state.dart`, `particle_draws.dart` ([s2](../../areas/s2.md) "The look").
 Tools: `research/2026-11-10/particles/` (`particle_programs.dart`, `shader_effects.dart`, `particle_maps.dart`).
 
 ## Files [LOCAL particle_maps.dart]

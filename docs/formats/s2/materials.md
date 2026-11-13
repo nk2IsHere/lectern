@@ -53,7 +53,7 @@ This file covers where the class is stored, its wire layout and our typed mirror
 ## Pre-shaders [EXE2 0x1407b9240, 0x1409406e0]
 
 Pre-shaders are small CPU programs that turn a material's inputs into parameter-buffer values before the material is drawn.
-The port is `packages/mcsm_look/lib/src/s2/preshader.dart` (`runPreShaders`).
+The port is `packages/mcsm_look/lib/src/render/materials/preshader.dart` (`runPreShaders`).
 
 ### When and how they run [EXE2 0x1407b9240, 0x14035ea10]
 
@@ -142,7 +142,7 @@ The port is `packages/mcsm_look/lib/src/s2/preshader.dart` (`runPreShaders`).
 
 ## Parameter values [EXE2 0x1407b7dc0, 0x1407bb7b0, 0x1407b9240]
 
-How each parameter of a compiled slot gets its value; the port is `packages/mcsm_look/lib/src/s2/t3_material.dart` (`materialBuffers`).
+How each parameter of a compiled slot gets its value; the port is `packages/mcsm_look/lib/src/render/materials/t3_material.dart` (`materialBuffers`).
 
 ### Where the values come from [EXE2 0x1407b7dc0, 0x14067e480, 0x1401449c0]
 

@@ -64,7 +64,7 @@ Tools: `research/2026-11-03/s2d1/` (`fxpack_s2.py`, `dxbc_disasm.py`, `exe_table
 
 ## How a draw picks its program [EXE2 0x14036a3b0, 0x14040dc20, 0x14040ff60, 0x14012efd0] [ORACLE2 ep201 Treasure Room Intro]
 
-The port is `packages/mcsm_look/lib/src/s2/program_choice.dart`; its rule tables are generated from the oracle's dump of the exe's tables (`research/2026-11-04/s2r/program_tables.py`).
+The port is `packages/mcsm_look/lib/src/render/materials/program_choice.dart`; its rule tables are generated from the oracle's dump of the exe's tables (`research/2026-11-04/s2r/program_tables.py`).
 
 ### Families [LOCAL material_sweep, fxpack_s2.py, program_select.dart]
 
@@ -127,7 +127,7 @@ The port is `packages/mcsm_look/lib/src/s2/program_choice.dart`; its rule tables
 
 ## Per-draw constant buffers [EXE2 0x14052e760, 0x14035ea10] [ORACLE2 ep201 Treasure Room Intro]
 
-The port is `packages/mcsm_look/lib/src/s2/draw_buffers.dart`.
+The port is `packages/mcsm_look/lib/src/render/buffers/draw_buffers.dart`.
 
 ### BufferObject [EXE2 0x14052e760, 0x14035ea10, 0x1401a3980, 0x14035a790]
 
