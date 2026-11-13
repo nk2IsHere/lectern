@@ -8,6 +8,7 @@ import 'package:flutter_scene/scene.dart';
 import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:mcsm_look/mcsm_look.dart' show readRgbaPng;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 

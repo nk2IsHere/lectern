@@ -27,7 +27,8 @@ class _GlowEmissive {
 /// flutter_scene (formats/telltale/visual/post.md "Passes"): the glow (the
 /// mask, CreateBufferRGBM, GlowPrepare, three separable RGBM blurs and the
 /// composite), the depth of field over the opaque prepass's linear depth,
-/// then FX_PostColor.
+/// FX_PostColor, then SMAA. Not ported: S1's FXAA (the level-1 final
+/// pass; the old path stands flutter_scene's in).
 extension _TtPostPlan on TtFrameBuilder {
   /// The set's glow entry as the look's glow update makes it, or null when
   /// it draws only its depth into the mask.
@@ -77,8 +78,31 @@ extension _TtPostPlan on TtFrameBuilder {
     TtCamera camera,
     String cameraAgent,
     double far,
+    GamePrefs? prefs,
   ) {
     final sc = frame.scene;
+    // The frame's final anti-aliasing (the prefs at render quality level 0)
+    // where this scene takes it.
+    final smaa =
+        antiAliasing &&
+        sceneTakesAntiAliasing(
+          hasCamera: true,
+          afterEffectsEnabled: sc.afterEffectsEnabled,
+          fxAntiAliasing: sc.fxAntiAliasing,
+        ) &&
+        finalAntiAliasingFor(
+              prefOn: switch (prefs?.value('FX anti-aliasing')) {
+                final bool b => b,
+                _ => true,
+              },
+              type: switch (prefs?.value('FX anti-aliasing Type')) {
+                final num n => n.toInt(),
+                _ => 0,
+              },
+              level: 0,
+            ) ==
+            FinalAntiAliasing.smaa;
+    final lookups = smaa ? _smaaLookups(slice) : null;
     // The render camera's DOF keys when it has DOF on, else the scene's.
     final dof = dofFor(
       afterEffects: sc.afterEffectsEnabled,
@@ -140,6 +164,7 @@ extension _TtPostPlan on TtFrameBuilder {
             ),
           ];
         },
+      if (lookups != null) (i, o) => _smaaPasses(lookups, i, o, targets),
     ];
     var current = steps.isEmpty ? 'backbuffer' : 'display0';
     final passes = <PassPlan>[
@@ -278,6 +303,106 @@ extension _TtPostPlan on TtFrameBuilder {
     );
     return passes;
   }
+
+  /// S1's SMAA (formats/telltale/visual/post.md "SMAA as the exe sets it
+  /// up"): edge detection and blend weights into full-size RGBA8 targets,
+  /// cleared, then the final blend into the frame.
+  List<PassPlan> _smaaPasses(
+    (TextureRef, TextureRef) lookups,
+    String input,
+    String output,
+    Map<String, TargetSpec> targets,
+  ) {
+    for (final n in ['smaa_edges', 'smaa_blend']) {
+      targets[n] = TargetSpec(width, height, 'R8G8B8A8_UNORM');
+    }
+    final info = Float32List.fromList([
+      1 / width,
+      1 / height,
+      width.toDouble(),
+      height.toDouble(),
+    ]).buffer.asUint8List();
+    RenderPassPlan step(
+      String name,
+      String target,
+      String pixel,
+      Map<String, TextureRef> textures,
+      Map<int, SamplerState> samplers, {
+      bool clear = true,
+    }) => RenderPassPlan(
+      name,
+      [
+        Attachment(target, clear: clear ? const [0, 0, 0, 0] : null),
+      ],
+      null,
+      [
+        _fullscreen(
+          name,
+          pixel,
+          targets[target]!,
+          StageResources(
+            blocks: {'SmaaInfo': info},
+            textures: textures,
+            samplers: samplers,
+          ),
+        ),
+      ],
+    );
+    return [
+      step(
+        'smaa_edges',
+        'smaa_edges',
+        'S1/TtSmaaEdgesFragment.frag',
+        {'input_color': TargetTexture(input)},
+        {0: _linearClamp},
+      ),
+      step(
+        'smaa_blend',
+        'smaa_blend',
+        'S1/TtSmaaWeightsFragment.frag',
+        {
+          'edges_texture': const TargetTexture('smaa_edges'),
+          'area_texture': lookups.$1,
+          'search_texture': lookups.$2,
+        },
+        {0: _linearClamp, 1: _linearClamp, 2: _pointClamp},
+      ),
+      step(
+        'smaa_final',
+        output,
+        'S1/TtSmaaBlendFragment.frag',
+        {
+          'input_color': TargetTexture(input),
+          'blend_weights': const TargetTexture('smaa_blend'),
+        },
+        {0: _linearClamp, 1: _linearClamp},
+        clear: false,
+      ),
+    ];
+  }
+
+  /// The slice's SMAA lookups (the game's smaa_area_lookup and
+  /// smaa_search_lookup) as their exact bytes, once per slice; null when
+  /// the slice doesn't carry them.
+  static (TextureRef, TextureRef)? _smaaLookups(String slice) =>
+      _lookups.putIfAbsent(slice, () {
+        ConstantTexture? read(String stem) {
+          final f = File('$slice/textures/$stem.png');
+          if (!f.existsSync()) return null;
+          final img = readRgbaPng(f.readAsBytesSync());
+          return ConstantTexture(
+            'R8G8B8A8_UNORM',
+            img.rgba,
+            width: img.width,
+            height: img.height,
+          );
+        }
+
+        final area = read('smaa_area_lookup');
+        final search = read('smaa_search_lookup');
+        return area == null || search == null ? null : (area, search);
+      });
+  static final _lookups = <String, (TextureRef, TextureRef)?>{};
 
   /// The opaque prepass's linear depth (view depth along the camera's
   /// forward, cleared to the far plane): the opaque sets through TtMesh's

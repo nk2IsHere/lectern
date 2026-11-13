@@ -1,5 +1,5 @@
 /// `tt_route_plan.dart --slice=DIR --at=T --out=DIR [--window=WxH]
-/// [--input=SCRIPT] [--scene=SET:SCRIPT]`:
+/// [--input=SCRIPT] [--scene=SET:SCRIPT] [--aa=off]`:
 /// S1's frame plan (TtFrameBuilder, the renderer merge's M2) off a headless
 /// session of [slice]'s seed scene (as the D1 capture boots it, with its
 /// input script when given: D1's `d1_pick.json`), or of a scene entered as
@@ -71,7 +71,8 @@ void main(List<String> args) {
   Object? valueOf(String agent, String key) =>
       g.runtime.properties(agent)[key] ??
       g.runtime.slice.agentValue(agent, key);
-  final builder = TtFrameBuilder(slice);
+  final builder = TtFrameBuilder(slice)
+    ..antiAliasing = _opt(args, 'aa') != 'off';
   if (RegExp(r'^(\d+)x(\d+)$').firstMatch(_opt(args, 'window') ?? '')
       case final m?) {
     builder

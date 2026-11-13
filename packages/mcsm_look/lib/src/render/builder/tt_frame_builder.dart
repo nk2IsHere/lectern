@@ -16,9 +16,11 @@ import '../../materials/agent_look.dart';
 import '../../materials/draw_constants.dart';
 import '../../materials/materials.dart';
 import '../../materials/pack.dart';
+import '../../post/anti_aliasing.dart';
 import '../../post/depth_of_field.dart';
 import '../../post/glow.dart';
 import '../../post/post_color.dart';
+import '../../post/rgba_png.dart';
 import '../../shadows/gobo.dart';
 import '../../shadows/occlusion_filter.dart';
 import '../../shadows/shadows.dart';
@@ -40,6 +42,10 @@ class TtFrameBuilder {
   /// The slice directory (meshes and textures).
   final String slice;
   int width, height;
+
+  /// Whether the frame's final anti-aliasing runs as the prefs pick it
+  /// (off: none, for comparisons against captures without it).
+  bool antiAliasing = true;
 
   final _glbs = <String, _Glb?>{};
   final _objects = <String, LookObject>{};
@@ -133,7 +139,15 @@ class TtFrameBuilder {
             d,
         ],
       ),
-      ..._displayPasses(frame, glowSets, targets, camera, cam.agent, cam.far),
+      ..._displayPasses(
+        frame,
+        glowSets,
+        targets,
+        camera,
+        cam.agent,
+        cam.far,
+        source.prefs,
+      ),
     ]);
   }
 
