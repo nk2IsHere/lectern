@@ -26,6 +26,12 @@ for d in "$@"; do
     --exclude 'flutter_scene_generated/**' \
     --exclude /pubspec.yaml --filter 'P /pubspec.yaml' \
     "$repo/$d/" "$work/$d/"
+  # A package that no longer builds through flutter_scene's hook (no
+  # flutter_scene_generated/ in the tree) loses the mirror's: rsync can't
+  # delete a directory whose contents it was told to keep.
+  if [[ ! -d "$repo/$d/flutter_scene_generated" && -d "$work/$d/flutter_scene_generated" ]]; then
+    rm -rf "${work:?}/${d:?}/flutter_scene_generated"
+  fi
   if [[ -f "$repo/$d/pubspec.yaml" ]]; then
     tmp=$(mktemp)
     sed '/^resolution: workspace$/d' "$repo/$d/pubspec.yaml" > "$tmp"
