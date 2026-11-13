@@ -167,6 +167,7 @@ class FrameExtractor {
 
   /// The frame just ticked, for the player: the state it mirrors.
   FrameSnapshot extract({
+    double dt = 0,
     List<(String, double)> phases = const [],
     List<(String, double)> timings = const [],
   }) {
@@ -314,6 +315,7 @@ class FrameExtractor {
       time: rt.time,
       frame: game.frame,
       clock: game.clock,
+      dt: dt,
       props: rt.props.takeDelta(),
       states: changed,
       stateOrder: order,

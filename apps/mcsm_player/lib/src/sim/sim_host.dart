@@ -570,7 +570,7 @@ class SimHost {
     final tickMs = sw.elapsedMicroseconds / 1000;
     sw.reset();
     final timings = _takeTimings();
-    final snap = extractor.extract(phases: phases, timings: timings);
+    final snap = extractor.extract(dt: dt, phases: phases, timings: timings);
     // The game's tick and the snapshot's extraction (the sim's own time).
     timings
       ..add(('sim.tick', tickMs))

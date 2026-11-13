@@ -105,6 +105,10 @@ class GameView {
   void Function(FrameSnapshot f)? onApply;
   void Function(DrawFrame d)? onApplyDraw;
 
+  /// Hear each snapshot once this replica applied it (S1's plan maker steps
+  /// its particle emitters on it).
+  void Function(FrameSnapshot f)? onApplied;
+
   /// Brings the replica to [f]'s frame.
   void apply(FrameSnapshot f) {
     onApply?.call(f);
@@ -165,6 +169,7 @@ class GameView {
     // blocks go back to the sim with the next request (the binding reads
     // this frame's, which stay held).
     onInput?.call(ReleaseOp(f.frame));
+    onApplied?.call(f);
   }
 
   /// Takes the game's answers for drawing this frame.

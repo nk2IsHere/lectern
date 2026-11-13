@@ -99,6 +99,7 @@ final class FrameSnapshot {
     required this.time,
     required this.frame,
     required this.clock,
+    this.dt = 0,
     required this.props,
     required this.states,
     required this.stateOrder,
@@ -130,6 +131,10 @@ final class FrameSnapshot {
   final double time;
   final int frame;
   final double clock;
+
+  /// The tick's own step (0: no tick, the first snapshot): what the player's
+  /// particle emitters step on, paused or not.
+  final double dt;
 
   /// The property store's changes.
   final PropDelta props;
