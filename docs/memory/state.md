@@ -20,7 +20,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 - S2's live slices: the treasure room (`$MCSM_DATA/converted/s2/slices/adv_orderHallTreasureRoom201`, with the UI and logic scenes S2's Lua adds) and the whole episode (`ep201`), both at the latest main with native graphics (glTF meshes and materials, KTX2 textures, GLSL shaders); each one's `RESLICE_COMMAND.txt` names its commit. A slice from a main needs a player from that main.
 - S2c reference for "unchanged" checks: `$MCSM_DATA/reference/s2c/current` → s2c4 (the treasure room's four branches to the scene's end against the S2 oracle).
 - S1's live slices in `$MCSM_DATA/converted/s1/slices/`: ep101–ep104, ep108 and `adv_forestTreehouse` sliced at b1a15a44; ep105 and ep106 at dc4cdce1; ep107 at ff7adb42; each with its renderer programs cooked (`cooked/shaders`, `mcsm cook --programs`, 2026-11-13).
-- D1 reference for "unchanged" checks: `$MCSM_DATA/reference/d1/96cd031d/` (the renderer's, 2026-11-13) (see [testing](../areas/testing.md)).
+- D1 reference for "unchanged" checks: `$MCSM_DATA/reference/d1/2914542a/` (2026-11-13: idles' random starts from the engine's second generator) (see [testing](../areas/testing.md)).
 - Regression corpus baseline: 3b3fbfd6, 32 runs, with snapshots every 15,000 frames.
 - Engine release: `engine-deb287481e3c-mcsm10` (`third_party/flutter_engine/RELEASE`).
 - CI: paused since 2026-10-21; the local gate is the only check.
