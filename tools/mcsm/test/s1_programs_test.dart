@@ -55,7 +55,10 @@ vec4 f() { return texture(diffuse_map, vec2(0.0)); }
     expect(out, contains('#define instance_color s1_object.instance_color'));
     expect(out, isNot(contains('in vec4 model_transform_0;')));
     expect(out, isNot(contains('KeepAlive')));
-    expect(out, contains('0.0 * model_transform_0'));
+    expect(
+      out,
+      contains('(gl_VertexIndex < 0 ? 1.0 : 0.0) * model_transform_0'),
+    );
     expect(out, isNot(contains('Morph')));
     expect(out, contains('#if defined(IMPELLER_TARGET_METAL)'));
     expect(out, contains('float backend = 0.0;'));

@@ -70,9 +70,14 @@ class CookCommand extends Command<int> {
       // display-space scene colour to the back buffer (tone_mapping.dart).
       sources['FlutterSceneResolve'] =
           '$repo/third_party/flutter_scene/shaders/flutter_scene_resolve.frag';
+      // and its flat mask, which the glow mask draws its sets without a glow
+      // or an emissive term with (glow_mask.dart).
+      sources['MaskFragment'] =
+          '$repo/third_party/flutter_scene/shaders/flutter_scene_mask.frag';
       final stages = <String, String>{
         'FullscreenVertex': 'vert',
         'FlutterSceneResolve': 'frag',
+        'MaskFragment': 'frag',
       };
       for (final f in Directory(look).listSync().whereType<File>()) {
         if (!f.path.endsWith('.shaderbundle.json')) continue;

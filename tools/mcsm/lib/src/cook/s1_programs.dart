@@ -12,7 +12,8 @@ import '../slice/shader_bundle_cache.dart';
 /// texture and a sampler paired by `#define <texture>_S s<n>`; vertex inputs
 /// take the indexed form, copied into globals of their old names (also
 /// struct fields'); the instance attributes come from the block `S1Object`;
-/// the keep-alive terms (a zero uniform keeping unread inputs bound) are 0.
+/// the keep-alive terms (a zero uniform keeping unread inputs bound) are a
+/// test that never passes.
 String s1Program(
   String emitted, {
   required List<String> includeDirs,
@@ -150,9 +151,15 @@ String _keepAlive(String text) => text
       RegExp(r'uniform (Vertex|Fragment)KeepAlive \{[^}]*\}\s*\w+;\n?'),
       '',
     )
+    // Never true, but not foldable: the compiler keeps every resource the
+    // source declares, which the shader index reflects.
     .replaceAll(
-      RegExp(r'\b(vertex|fragment)_keep_alive\.keep_alive\.x\b'),
-      '0.0',
+      RegExp(r'\bvertex_keep_alive\.keep_alive\.x\b'),
+      '(gl_VertexIndex < 0 ? 1.0 : 0.0)',
+    )
+    .replaceAll(
+      RegExp(r'\bfragment_keep_alive\.keep_alive\.x\b'),
+      '(gl_FragCoord.x < -1.0 ? 1.0 : 0.0)',
     );
 
 String _vertexInputs(String text) {
