@@ -367,7 +367,7 @@ class PlayerArgs {
     final opts = <String, String>{};
     final renderPrefs = <String, String>{};
     for (final a in argv) {
-      final m = RegExp(r'^--([a-z-]+)=(.*)$').firstMatch(a);
+      final m = RegExp(r'^--([a-z0-9-]+)=(.*)$').firstMatch(a);
       if (m == null) throw UsageError('bad argument "$a"');
       // Repeatable: one S2 render setting each.
       if (m[1] == 'render-pref') {
