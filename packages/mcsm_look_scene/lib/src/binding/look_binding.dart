@@ -419,7 +419,7 @@ class LookBinding {
   /// sMaterialEmissiveIntensity = 2 × the emissive texture instance's
   /// "Light Intensity Emissive" (default 1; formats/telltale/visual/
   /// materials.md "Texture instance draw keys").
-  static const emissiveIntensity = 2.0;
+  static const emissiveIntensity = ttEmissiveIntensity;
 
   /// sRandomLookup, for receivers whose opaque variant loads after attach.
   gpu.Texture? _randomLookup;

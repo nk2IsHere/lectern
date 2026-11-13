@@ -1,0 +1,105 @@
+/// `tt_route_plan.dart --slice=<dir> --at=<t> --out=<dir> [--window=WxH]`:
+/// S1's frame plan (TtFrameBuilder, the renderer merge's M2) off a headless
+/// session of [slice]'s seed scene (as the D1 capture boots it) at time t,
+/// written as `s2_route_plan --out` writes S2's, for the player's
+/// `--s2-replay` with S1's cooked programs.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
+
+String? _opt(List<String> args, String name) {
+  for (final a in args) {
+    if (a.startsWith('--$name=')) return a.substring(name.length + 3);
+  }
+  return null;
+}
+
+void main(List<String> args) {
+  final slice = _opt(args, 'slice');
+  final at = double.tryParse(_opt(args, 'at') ?? '');
+  final out = _opt(args, 'out');
+  if (slice == null || at == null || out == null) {
+    stdout.writeln(
+      'usage: tt_route_plan.dart --slice=<dir> --at=<t> --out=<dir> '
+      '[--window=WxH]',
+    );
+    return;
+  }
+  final g = GameSession(slice, timeSeed: fixedTimeSeed, dt: 1 / 60, log: (_) {})
+    ..boot()
+    ..controls.focused = true;
+  CameraView? view(String name) {
+    final cam = g.scenes.scene(name)?.camera;
+    if (cam == null) return null;
+    final clip = cameraClipPlanes(g, cam);
+    return CameraView(
+      cam.name,
+      cameraFov(g, cam),
+      near: clip.near,
+      far: clip.far,
+    );
+  }
+
+  String? shown() => firstDrawn3dScene(g.runtime.slice, [
+    for (final s in g.scenes.active)
+      (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
+  ]);
+  final source = RuntimeFrameSource(
+    g.runtime,
+    cameraView: () => switch (shown()) {
+      final n? => view(n),
+      null => null,
+    },
+    scene: shown(),
+  );
+  // S1's look keys: the agent's properties, then the slice's static values
+  // (the player's look reads them so).
+  Object? valueOf(String agent, String key) =>
+      g.runtime.properties(agent)[key] ??
+      g.runtime.slice.agentValue(agent, key);
+  final peek = SceneLook.read(g.runtime.slice, valueOf);
+  final frame = LookFrame(
+    g.runtime.slice,
+    valueOf,
+    probes: peek.probeFile == null
+        ? null
+        : ProbeSet.load(slice, peek.probeFile!),
+  );
+  final builder = TtFrameBuilder(slice);
+  if (RegExp(r'^(\d+)x(\d+)$').firstMatch(_opt(args, 'window') ?? '')
+      case final m?) {
+    builder
+      ..width = int.parse(m[1]!)
+      ..height = int.parse(m[2]!);
+  }
+  while (g.runtime.time < at) {
+    g.tick(1 / 60);
+  }
+  source.scene = shown();
+  final plan = builder.build(source, frame);
+  if (plan == null) {
+    stdout.writeln('no camera at ${g.runtime.time}');
+    exitCode = 1;
+    return;
+  }
+  Directory('$out/blob').createSync(recursive: true);
+  var n = 0;
+  String put(Uint8List b) {
+    final name = 'b${n++}';
+    File('$out/blob/$name').writeAsBytesSync(b);
+    return name;
+  }
+
+  File('$out/plan.json').writeAsStringSync(jsonEncode(planToJson(plan, put)));
+  final draws = (plan.passes.first as RenderPassPlan).draws.length;
+  stdout.writeln(
+    't ${g.runtime.time.toStringAsFixed(3)}: ${source.camera?.agent}, '
+    '$draws main draws, ${builder.width}x${builder.height} → $out',
+  );
+}

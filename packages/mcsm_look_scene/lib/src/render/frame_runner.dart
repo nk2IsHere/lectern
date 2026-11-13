@@ -311,6 +311,12 @@ class FrameRunner {
     // A prepare for this frame, if any, runs after this point and sets it.
     lastPrepareMs = 0;
     await assets.loadShaders(shadersOf(plan));
+    await assets.loadPngTextures({
+      for (final p in plan.passes.whereType<RenderPassPlan>())
+        for (final d in p.allDraws)
+          for (final t in d.pixelResources.textures.values)
+            if (t is FileTexture) t.stem,
+    });
     if (pulled case final p?) {
       await p.shaders.loadShaders({
         _pulledCull,

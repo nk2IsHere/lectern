@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_gpu/gpu.dart' as gpu;
 import 'package:mcsm_look/mcsm_look.dart';
 
+import '../draw/shared_targets.dart';
 import 'gpu_state.dart';
 import 'tt_meshes.dart';
 
@@ -79,6 +80,29 @@ class Assets {
       _textures.containsKey('$stem|false') ||
       _textures.containsKey('$stem|true') ||
       File('$slice/textures/$stem.ktx2').existsSync();
+
+  /// S1's textures among [stems] (a PNG and no KTX2: `textures/<stem>.png`)
+  /// loaded as S1's look loads them ([sharedFileTexture]: the shipped mip
+  /// chain when the sidecar lists one), so [texture] finds them.
+  Future<void> loadPngTextures(Iterable<String> stems) async {
+    for (final stem in stems) {
+      final key = '$stem|false';
+      if (_textures.containsKey(key)) continue;
+      if (File('$slice/textures/$stem.ktx2').existsSync()) continue;
+      final png = '$slice/textures/$stem.png';
+      if (!File(png).existsSync()) continue;
+      final sw = Stopwatch()..start();
+      // flutter_scene re-exports flutter_gpu's Texture on native builds
+      // (its gpu.dart), so the look's texture is the runner's type.
+      _textures[key] =
+          (await sharedFileTexture(
+                png,
+                shippedMips: textureMipFiles(slice, stem),
+              ))
+              as gpu.Texture;
+      loadMs += sw.elapsedMicroseconds / 1000;
+    }
+  }
 
   /// Slice texture [stem] as stored, every mip and layer, sRGB when [srgb]
   /// (the exe's view of a gamma texture, formats/s2/shaders.md "Surface
@@ -298,6 +322,8 @@ class GpuMesh {
   static gpu.VertexFormat _vertexFormat(String f) => switch (f) {
     'f32x2' => .float32x2,
     'f32x3' => .float32x3,
+    // S1's colour and tangent (the look's packed vertex, tt_meshes.dart).
+    'f32x4' => .float32x4,
     'sn16x2' => .snorm16x2,
     'un16x2' => .unorm16x2,
     'sn16x4' => .snorm16x4,
@@ -305,6 +331,6 @@ class GpuMesh {
     'u8x4' => .uint8x4,
     'sn8x4' => .snorm8x4,
     'un8x4' => .unorm8x4,
-    _ => throw UnsupportedError('S2 vertex format $f'),
+    _ => throw UnsupportedError('vertex format $f'),
   };
 }

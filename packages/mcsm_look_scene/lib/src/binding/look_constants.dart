@@ -33,38 +33,15 @@ extension _LookConstants on LookBinding {
     heightAddressMode: gpu.SamplerAddressMode.repeat,
   );
 
-  /// The alpha mode [tt] draws with under [look]'s keys now.
-  static int _modeOf(TtMaterial tt, AgentLook look) => drawAlphaMode(
-    tt,
-    instanceMode: look.textureInstance(tt.diffuseTexture).alphaMode,
-    forced: look.alphaForced,
-  );
+  // The draw's alpha mode and blend (mcsm_look's draw_constants.dart,
+  // shared with the renderer's S1 frames).
+  static int _modeOf(TtMaterial tt, AgentLook look) => ttDrawMode(tt, look);
 
   static DrawBlend _blendOf(TtMaterial tt, AgentLook look) =>
-      _kindOf(tt, _modeOf(tt, look), look);
+      ttDrawBlend(tt, ttDrawMode(tt, look), look);
 
-  /// The draw's blend for alpha [mode]. An opaque draw goes on the alpha
-  /// path (alpha 1, the one flutter_scene pass sorted by Render Layer and
-  /// depth, whose blend material writes alpha 1 without VAR_ALPHA) when the
-  /// exe draws it in Main_Alpha ([drawsOnAlphaPath]: a mode other than 0/3
-  /// before the demotion of modes 1–3, or the agent's alpha-path flag
-  /// [AgentLook.alphaPath]), or with `Render Depth Test` false (the pass
-  /// that draws a material with its own depth test). See formats/telltale/
-  /// visual/materials.md "The alpha-path flag" [ORACLE ep102 ui_nextTimeOn;
-  /// ORACLE ep103 cs_thePerfectWitherstorm_10].
-  static DrawBlend _kindOf(TtMaterial tt, int mode, AgentLook look) {
-    final k = drawBlendOf(mode);
-    if (k != DrawBlend.opaque) return k;
-    final alphaPath =
-        !look.renderDepthTest ||
-        drawsOnAlphaPath(
-          tt,
-          instanceMode: look.textureInstance(tt.diffuseTexture).alphaMode,
-          forced: look.alphaForced,
-          agentAlphaPath: look.alphaPath,
-        );
-    return alphaPath ? DrawBlend.blend : k;
-  }
+  static DrawBlend _kindOf(TtMaterial tt, int mode, AgentLook look) =>
+      ttDrawBlend(tt, mode, look);
 
   /// The TtMesh variant for [kind] (the blend path's depth write follows
   /// the agent's effDWA).
@@ -88,14 +65,7 @@ extension _LookConstants on LookBinding {
     return true;
   }
 
-  /// [tt]'s material constants under the agent's [look] and the [scene]'s
-  /// keys this frame.
-  static SpecParams _spec(TtMaterial tt, AgentLook look) => specularParams(
-    materialColor: tt.specularColor,
-    power: tt.specularPower,
-    reflectivity: tt.reflectivity,
-    agent: look,
-  );
+  static SpecParams _spec(TtMaterial tt, AgentLook look) => ttSpec(tt, look);
 
   static Map<String, Vector4> _constants(
     TtMaterial tt,
@@ -129,67 +99,24 @@ extension _LookConstants on LookBinding {
     required int mode,
     required TextureInstanceKeys instance,
     required double emissiveKey,
-  }) {
-    final m = _materialConstants(
-      tt,
-      look,
-      scene,
-      exposure,
-      colorPlane,
-      mode,
-      instance,
-      emissiveKey,
-    );
-    final c = spec.color;
-    // A specular variant lights per pixel, skinned or not; so does
-    // BUMP_TEXTURE (ps 295: the lights take the bumped normal).
-    if (specOn || tt.normalMap != null) m['mode']!.y = 1;
-    m['aux'] = surfaceMapParams(tt);
-    final detail = detailParams(tt, look);
-    m['detail_xform'] = detail.xform;
-    m['detail_move'] = detail.move;
-    m['spec'] = Vector4(spec.a, spec.b, spec.intensity, specOn ? 1 : 0);
-    m['spec_color'] = Vector4(c.x, c.y, c.z, 0);
-    return m;
-  }
+  }) => ttDrawConstants(
+    tt,
+    look,
+    scene,
+    exposure,
+    spec,
+    specOn,
+    colorPlane,
+    mode: mode,
+    instance: instance,
+    emissiveKey: emissiveKey,
+  );
 
-  /// [tt]'s constants for alpha [mode] (drawAlphaMode; default the set's
-  /// under [look]) with its texture [instance] keys and the emissive
-  /// instance's Light Intensity Emissive [emissiveKey].
   static Map<String, Vector4> _materialConstants(
     TtMaterial tt,
     AgentLook look,
     SceneLook scene,
     double exposure, [
     Vector4? colorPlane,
-    int? mode,
-    TextureInstanceKeys? instance,
-    double emissiveKey = 1,
-  ]) {
-    final m = mode ?? _modeOf(tt, look);
-    return materialParams(
-      family: tt.family,
-      alphaTest: modeAlphaTests(m),
-      vertexColor: tt.vertexColor,
-      lightmapScale: tt.lightmapScale,
-      lightmapOnUv1: tt.lightmapUvSet == 1,
-      materialDiffuse: tt.diffuseColor,
-      materialAmbient: tt.ambientColor,
-      agent: look,
-      diffuseTexture: tt.diffuseTexture,
-      sceneFog: (
-        enabled: scene.fogEnabled,
-        near: scene.fogNear,
-        far: scene.fogFar,
-        color: scene.fogColor,
-      ),
-      emissiveIntensity: tt.emissive == null
-          ? 0
-          : LookBinding.emissiveIntensity * emissiveKey,
-      exposure: exposure,
-      colorPlane: colorPlane,
-      varAlpha: modeHasVarAlpha(m),
-      instance: instance ?? look.textureInstance(tt.diffuseTexture),
-    );
-  }
+  ]) => ttMaterialParams(tt, look, scene, exposure, colorPlane);
 }
