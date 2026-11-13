@@ -2,8 +2,8 @@
 
 ## What it is
 
-The port draws through flutter_scene on Flutter GPU (Impeller), on our own patched Flutter engine where one is installed.
-macOS renders with Metal; Windows and Linux render with Vulkan where a device works, else GLES.
+The port draws through our own renderer on Flutter GPU (Impeller), on our own patched Flutter engine where one is installed; flutter_scene holds the scene hosts' nodes.
+macOS renders with Metal; Windows and Linux with Vulkan (a GLES-only device can't play).
 The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Windows (x64, arm64); arm64 Linux and Windows are build-only.
 
 ## Code
@@ -20,7 +20,7 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 
 - Flutter ≥ 3.47 is required; the project uses Flutter 3.47.7 stable (Dart 3.13) from `data/flutter`.
 - Scenes load from the slice's `.fscene` documents and GLB prefabs; the player composes prefab instances itself, rebases texture keys to file paths and re-applies the slice's samplers.
-- Our materials are `.fmat` GLSL materials built by flutter_scene's build hook; `telltale.*` components are kept through registered codecs.
+- The player draws nothing through flutter_scene: its scene hosts load the agents' nodes only (cameras, attachments); the renderer (`mcsm_look_scene`'s runner) draws every frame from the cooked programs. `telltale.*` components are kept through registered codecs.
 - Clips bind joints by node name under the bind root; joint 0 comes from the pose layer, `#root` layers are skipped.
 - Skinned nodes are culled with exact skinned bounds, not the bind pose.
 - Engine changes go into `third_party/flutter_scene` as a new numbered patch with its reason in `PATCHES.md`.
