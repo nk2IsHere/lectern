@@ -1,10 +1,10 @@
 import 'dart:collection';
 import 'dart:io';
 
-import '../s2/buffer_members.dart';
-import '../s2/exe_tables.g.dart';
-import '../s2/program_samplers.dart';
+import 'buffers/buffer_members.dart';
+import 'materials/program_samplers.dart';
 import 'shader_source.dart';
+import 'tables/exe_tables.g.dart';
 
 /// A program's key as Minecraft2.exe files it: effect, static and dynamic
 /// feature bits, material CRC and quality (formats/s2/shaders.md "How a

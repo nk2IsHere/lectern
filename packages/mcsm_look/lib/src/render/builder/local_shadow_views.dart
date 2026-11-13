@@ -1,0 +1,242 @@
+import 'dart:math' as math;
+
+import 'package:mcsm_math/ucrt.dart' as ucrt;
+
+import '../buffers/camera_buffer.dart';
+import '../exe_matrix.dart';
+import '../lighting/light_env_model.dart';
+import 'slice_assets.dart';
+
+double _f(double x) => ucrt.r32(x);
+double _bits(int b) => ucrt.f32FromBits(b);
+
+/// One camera of a local light's shadow map: its world axes and position,
+/// field of view (radians), aspect, clip range, its viewport in the map
+/// (as wide as the light's atlas cell) and up to three world clip planes
+/// through the light.
+class LocalShadowView {
+  LocalShadowView({
+    required this.axes,
+    required this.position,
+    required this.fovY,
+    required this.aspect,
+    required this.near,
+    required this.far,
+    required this.viewport,
+    this.planes = const [],
+    this.perspective = true,
+  });
+
+  /// The camera's x, y and z axes in world space (it looks down −z).
+  final List<List<double>> axes;
+  final List<double> position;
+  final double fovY, aspect, near, far;
+
+  /// x, y, width, height in the map.
+  final List<double> viewport;
+
+  /// Clip planes (n.x, n.y, n.z, d), each keeping n·p + d ≥ 0.
+  final List<List<double>> planes;
+  final bool perspective;
+
+  /// The view matrix: the inverse of the camera's world matrix (axes as
+  /// rows, then the position), with the exe's 4 × 4 inverse.
+  late final List<double> view = matrixInverse([
+    ...axes[0], 0, //
+    ...axes[1], 0,
+    ...axes[2], 0,
+    ...position, 1,
+  ]);
+
+  /// The view as BufferCamera's fill takes it over a [w]×[h] target, its
+  /// viewport the map's or, with [at], a cell of [side] at that pixel; [clip]
+  /// binds the clip planes (the casters' draws do, the blurs do not).
+  CameraBufferView camera(
+    int w,
+    int h, {
+    bool clip = true,
+    List<int>? at,
+    int side = 504,
+    int gameWidth = 1280,
+    int gameHeight = 720,
+  }) => CameraBufferView(
+    rotation: const [0, 0, 0, 1],
+    position: position,
+    fovY: fovY,
+    near: near,
+    far: far,
+    aspect: aspect,
+    width: w,
+    height: h,
+    viewport: at == null
+        ? [
+            viewport[2].toInt(),
+            viewport[3].toInt(),
+            viewport[0].toInt(),
+            viewport[1].toInt(),
+          ]
+        : [side, side, at[0], at[1]],
+    reversedDepth: false,
+    clipPlanes: clip ? planes : const [],
+    view: view,
+    // A shadow camera has no last frame: its previous view is a new
+    // camera's, at the origin unturned. [ORACLE2 ep201 Treasure Room
+    // Intro, eid 671]
+    prevView: _unturned,
+    gameWidth: gameWidth,
+    gameHeight: gameHeight,
+  );
+
+  /// Whether a world sphere reaches inside the view: in front of the near
+  /// plane and short of the far one along −z, inside the field of view's
+  /// four sides, and on the kept side of every clip plane. [INF]
+  bool reaches(BoundingSphere s) {
+    final p = [s.x - position[0], s.y - position[1], s.z - position[2]];
+    double dot(List<double> a) => p[0] * a[0] + p[1] * a[1] + p[2] * a[2];
+    final depth = -dot(axes[2]);
+    if (depth + s.r < near || depth - s.r > far) return false;
+    if (perspective) {
+      final ty = ucrt.tanf(_f(fovY * 0.5)), tx = ty * aspect;
+      for (final (k, t) in [(0, tx), (1, ty)]) {
+        final a = dot(axes[k]);
+        if ((a.abs() - t * depth) / math.sqrt(1 + t * t) > s.r) return false;
+      }
+    }
+    for (final q in planes) {
+      if (q[0] * s.x + q[1] * s.y + q[2] * s.z + q[3] < -s.r) return false;
+    }
+    return true;
+  }
+}
+
+/// The tetrahedral faces' tilt (the axis 27.37° off the horizontal) and
+/// fields of view: 145.98° and 128.05°, the exe's settings.
+/// [formats/s2/lighting.md]
+final _tilt = _f(27.36780516 * 0.017453292519943295);
+final _fovA = _bits(0x4311fa7b), _fovB = _bits(0x43000ce4);
+
+/// The faces' clip-plane normals, as the oracle's capture shows them for
+/// faces 1–3 (face 0's mirror face 1's): each face keeps the tetrahedron's
+/// region between its neighbours. [ORACLE2 ep201 Treasure Room Intro,
+/// passes 4, 9, 10]
+final _normals = [
+  for (final face in const [
+    [
+      [0, 0xbd0e6dec, 0x3f7fd85d],
+      [0xbef3418c, 0xbf34e8ed, 0x3f063796],
+      [0x3ef3418c, 0xbf34e8ed, 0x3f063796],
+    ],
+    [
+      [0, 0xbd0e6dec, 0xbf7fd85d],
+      [0x3ef3418c, 0xbf34e8ed, 0xbf063796],
+      [0xbef3418c, 0xbf34e8ed, 0xbf063796],
+    ],
+    [
+      [0xbf063796, 0x3f34e8ed, 0xbef3418c],
+      [0xbf063796, 0x3f34e8ed, 0x3ef3418c],
+      [0xbf7fd85d, 0x3d0e6dec, 0],
+    ],
+    [
+      [0x3f063796, 0x3f34e8ed, 0xbef3418c],
+      [0x3f7fd85d, 0x3d0e6dec, 0],
+      [0x3f063796, 0x3f34e8ed, 0x3ef3418c],
+    ],
+  ])
+    [
+      for (final n in face) [for (final b in n) _bits(b)],
+    ],
+];
+
+/// The view matrix of a camera at the origin with no rotation.
+final _unturned = viewMatrix(const [0, 0, 0, 1], const [0, 0, 0]);
+
+/// The camera's field of view as the exe stores it (degrees × 4/3, its
+/// units of 3/4°) and its fill turns it into radians (× π/240 in float32).
+/// [formats/s2/lighting.md] [ORACLE2 ep201 Treasure Room Intro, pass 4: the
+/// faces' sTanCameraVFOV]
+double _fov(double degrees) {
+  final units = _f(_f(degrees * 800) * _f(1 / 600));
+  return _f(units * _f(3.141592653589793 / 240));
+}
+
+double _near(EnvLight l) =>
+    l.shadowNearClip - 0.2 >= 0 ? l.shadowNearClip : _f(0.2);
+
+/// A point light's four tetrahedral faces: faces 0 and 1 tilt down and look
+/// along +z and −z with the 128.05° field of view, faces 2 and 3 tilt up
+/// and look along −x and +x with 145.98° (aspects the ratio of the two
+/// half-angle tangents), packed into the map as its bottom and top halves
+/// and right and left halves. [formats/s2/lighting.md] [ORACLE2 ep201
+/// Treasure Room Intro, passes 4, 9, 10 and eid 671]
+List<LocalShadowView> pointShadowViews(EnvLight l, {int side = 504}) {
+  final s = ucrt.sinf(_tilt), c = ucrt.cosf(_tilt);
+  double half(double deg) =>
+      ucrt.tanf(_f(_f(_f(deg * _bits(0x3c8efa35)) * 0.5)));
+  final ta = half(_fovA), tb = half(_fovB);
+  final p = l.position;
+  final axes = [
+    [
+      [-1.0, 0.0, 0.0],
+      [0.0, c, s],
+      [0.0, s, -c],
+    ],
+    [
+      [-1.0, 0.0, 0.0],
+      [0.0, -c, s],
+      [0.0, s, c],
+    ],
+    [
+      [s, c, 0.0],
+      [0.0, 0.0, 1.0],
+      [c, -s, 0.0],
+    ],
+    [
+      [s, -c, 0.0],
+      [0.0, 0.0, 1.0],
+      [-c, -s, 0.0],
+    ],
+  ];
+  // The bottom, top, right and left halves of the map.
+  final m = side.toDouble(), h = m / 2;
+  final viewports = <List<double>>[
+    [0, h, m, h],
+    [0, 0, m, h],
+    [h, 0, h, m],
+    [0, 0, h, m],
+  ];
+  return [
+    for (var i = 0; i < 4; i++)
+      LocalShadowView(
+        axes: axes[i],
+        position: p,
+        fovY: _fov(i < 2 ? _fovB : _fovA),
+        aspect: i < 2 ? _f(ta / tb) : _f(tb / ta),
+        near: _near(l),
+        far: l.radius,
+        viewport: viewports[i],
+        planes: [
+          for (final n in _normals[i])
+            [
+              ...n,
+              -_f(_f(_f(_f(n[0] * p[0]) + _f(n[1] * p[1])) + _f(n[2] * p[2]))),
+            ],
+        ],
+      ),
+  ];
+}
+
+/// A spot light's one view: the light's axes, its outer cone as the field
+/// of view, aspect 1, the whole map. [formats/s2/lighting.md]
+LocalShadowView spotShadowView(EnvLight l, {int side = 504}) => LocalShadowView(
+  axes: [
+    [for (final x in l.axisX) -x],
+    l.axisY,
+    [for (final x in l.axisZ) -x],
+  ],
+  position: l.position,
+  fovY: _fov(_f(l.outerAngle * _bits(0x42652ee0))),
+  aspect: 1,
+  near: _near(l),
+  far: l.radius,
+  viewport: [0, 0, side.toDouble(), side.toDouble()],
+);

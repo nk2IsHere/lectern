@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_look/src/s2/frame/rig_volume.dart';
+import 'package:mcsm_look/src/render/builder/rig_volume.dart';
 import 'package:test/test.dart';
 
 void main() {

@@ -1,6 +1,6 @@
-import '../s2/buffer_members.dart';
-import '../s2/exe_tables.g.dart';
+import 'buffers/buffer_members.dart';
 import 'constant_block.dart';
+import 'tables/exe_tables.g.dart';
 
 /// A shader's record (the fields ShaderRecord reads) from the GLSL the slice kept
 /// for it: each fact is in a declaration. Blocks are named uniform blocks,

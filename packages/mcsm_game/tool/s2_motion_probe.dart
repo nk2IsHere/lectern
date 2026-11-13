@@ -13,7 +13,7 @@ import 'dart:math' as math;
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_look/src/s2/frame/post_rules.dart';
+import 'package:mcsm_look/src/render/builder/post_rules.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
 
 String? _opt(List<String> args, String name) {
