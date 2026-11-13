@@ -116,3 +116,8 @@ M2 to M4 get their own plan once M1 lands, from what M0 and M1 find.
    - Then the shadows (atlas, occlusion, filter), then each post pass turned back on.
    - On D1's treehouse frames and Ep101's route frames, through `--renderer=new` on S1 slices (`s1_route_plan` writes the plans headless, as `s2_route_plan` does).
    - Byte-identical where nothing but the source of constants changed; within tolerance for skinned meshes and anything vertex pulling touches later.
+   - The main opaque pass, first (2026-11-13; `tt_frame_builder.dart`, `mcsm_game/tool/tt_route_plan.dart`, the plan replayed with `--s2-replay` over the slice's meshes and textures and the cooked S1 programs). D1's treehouse at 5.5 s, against the old path's capture with glow and AA off: the same camera (TtCamera is flutter_scene's camera bit for bit, `tt_camera_test.dart`), geometry, materials, textures and lighting.
+     - 53 % of the pixels identical, 84 % within 8 levels; most of the rest are one level, whole texels (float order: the builder places agents from the source's float32 world, the old path from float64 node matrices; the first frame's lights have no fade history).
+     - Not drawn yet: the UI (the subtitle), the shadows' receivers, translucent sets, and the meshes placed by local-transform palettes (the banners: `mLocalTransformPaletteIndex`, LookBinding's LocalTransformEntry).
+     - The back buffer is flutter_scene's own resolve in its display mode (mcsm P16: un-premultiplied, clamped, no sRGB encode), cooked with S1's programs; S1's display decode is the old path's off-by-default alternative.
+     - The old path computes its constants through the moved helpers: D1 identical (frames, events, audio, fingerprint).
