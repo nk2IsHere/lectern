@@ -105,7 +105,7 @@ void main() {
 
 /// A session of [slice] entered at [script] by the debug menu, 90 frames
 /// on, and the shown scene's frame source.
-S2RuntimeFrameSource _entered(String slice, String script) {
+RuntimeFrameSource _entered(String slice, String script) {
   late final GameSession g;
   g = GameSession(
     slice,
@@ -131,7 +131,7 @@ S2RuntimeFrameSource _entered(String slice, String script) {
       (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
   ];
   String? shown() => firstDrawn3dScene(g.runtime.slice, scenes());
-  final source = S2RuntimeFrameSource(
+  final source = RuntimeFrameSource(
     g.runtime,
     cameraView: () =>
         g.runtime.camera.current ??

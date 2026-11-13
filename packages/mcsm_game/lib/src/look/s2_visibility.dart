@@ -13,7 +13,7 @@ import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_snap/mcsm_snap.dart';
 
-import 's2_frame_source.dart';
+import 'runtime_frame_source.dart';
 
 /// The frame's view test and the skeletons it lets mix.
 class S2Visibility {
@@ -28,7 +28,7 @@ class S2Visibility {
        _aspect = aspect ?? (() => 16 / 9),
        _hidden = hidden ?? ((_) => false),
        _scene = scene,
-       _source = S2RuntimeFrameSource(
+       _source = RuntimeFrameSource(
          runtime,
          cameraView: camera ?? () => runtime.camera.current,
        );
@@ -43,7 +43,7 @@ class S2Visibility {
 
   /// Whether the game hid an agent (AgentHide reaches no property).
   final bool Function(String agent) _hidden;
-  final S2RuntimeFrameSource _source;
+  final RuntimeFrameSource _source;
 
   /// Agents (lower-cased) in the shown camera's view at the last render
   /// step, and those whose skeleton mixed there (in view then, or drawn

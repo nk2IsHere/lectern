@@ -12,8 +12,8 @@ import '../util/math3d.dart';
 /// S2's frame source over a [Runtime]: the headless session's (checks) and
 /// the player's replica (the realtime player) read alike, so what the
 /// player draws is what the checks compare with the oracle.
-class S2RuntimeFrameSource implements FrameSource, UiViews {
-  S2RuntimeFrameSource(
+class RuntimeFrameSource implements FrameSource, UiViews {
+  RuntimeFrameSource(
     this.runtime, {
     required this.cameraView,
     this.scene,
@@ -56,7 +56,7 @@ class S2RuntimeFrameSource implements FrameSource, UiViews {
   List<FrameSource> get uiViews => [
     for (final (file, cam)
         in uiScenes?.call() ?? const <(String, CameraView)>[])
-      (_uiSources[file.toLowerCase()] ??= S2RuntimeFrameSource(
+      (_uiSources[file.toLowerCase()] ??= RuntimeFrameSource(
           runtime,
           cameraView: () => null,
           scene: file,
@@ -71,7 +71,7 @@ class S2RuntimeFrameSource implements FrameSource, UiViews {
 
   /// Each UI scene's source, kept from frame to frame so its agent caches
   /// last (a new one each frame walked every slice agent again).
-  final _uiSources = <String, S2RuntimeFrameSource>{};
+  final _uiSources = <String, RuntimeFrameSource>{};
 
   /// The shown camera this frame (the draw answers' in the player).
   CameraView? Function() cameraView;
@@ -498,7 +498,7 @@ class _PlacedLater extends SceneAgent {
     TextureSwaps? Function(String name)? texturesOf,
   }) : _texturesOf = texturesOf,
        super(position: const [], rotation: const [], world: _noWorld);
-  final S2RuntimeFrameSource _source;
+  final RuntimeFrameSource _source;
 
   /// The agent's texture swaps, asked for when a draw first reads them:
   /// most agents of a frame draw nothing, and the lookup is by name.

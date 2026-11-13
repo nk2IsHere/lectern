@@ -97,7 +97,7 @@ Future<void> main(List<String> args) async {
     null => null,
   };
 
-  final source = S2RuntimeFrameSource(
+  final source = RuntimeFrameSource(
     g.runtime,
     cameraView: () => g.runtime.camera.current ?? shown(),
     step: double.parse(_opt(args, 'dt') ?? '0.0333333'),

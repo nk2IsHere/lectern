@@ -51,7 +51,7 @@ void main() {
         (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
     ];
     String? shown() => firstDrawn3dScene(g.runtime.slice, scenes());
-    final source = S2RuntimeFrameSource(
+    final source = RuntimeFrameSource(
       g.runtime,
       cameraView: () => switch (shown()) {
         final n? => view(n),

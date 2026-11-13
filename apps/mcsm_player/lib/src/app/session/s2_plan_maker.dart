@@ -31,7 +31,7 @@ class S2PlanMaker {
         // The pulled passes (pulledDir, as S2LookHost decides them) take
         // their opaque batches as kept rows (the own-renderer design, R0c).
         ..rows = pulledDir(File(index.dir).parent.path) != null,
-      source = S2RuntimeFrameSource(
+      source = RuntimeFrameSource(
         view.runtime,
         // A hidden shown scene (the pause menu's SceneHide) draws no 3D
         // view: the frame is its UI scenes alone.
@@ -71,7 +71,7 @@ class S2PlanMaker {
 
   final GameView view;
   final FrameBuilder builder;
-  final S2RuntimeFrameSource source;
+  final RuntimeFrameSource source;
 
   /// The replica's current frame with a game step of [step] (a skipped
   /// frame's carried in), sized to a [window] of that many pixels when
@@ -128,7 +128,7 @@ class S2PlanMaker {
     final key = scene.toLowerCase();
     var w = _warms[key];
     if (w == null) {
-      final own = S2RuntimeFrameSource(
+      final own = RuntimeFrameSource(
         view.runtime,
         // A hidden shown scene (the pause menu's SceneHide) draws no 3D
         // view: the frame is its UI scenes alone.

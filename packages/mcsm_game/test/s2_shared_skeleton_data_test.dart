@@ -40,7 +40,7 @@ void main() {
     }
     expect(idles(), isTrue, reason: 'BeaconPerson9\'s idle');
     g.tick();
-    final source = S2RuntimeFrameSource(
+    final source = RuntimeFrameSource(
       g.runtime,
       cameraView: () => const CameraView('cam_cutsceneChore', 50),
       scene: 'adv_beaconTown.scene',

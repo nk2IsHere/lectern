@@ -39,7 +39,7 @@ void main(List<String> args) {
     for (final s in g.scenes.active)
       (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
   ]);
-  final source = S2RuntimeFrameSource(
+  final source = RuntimeFrameSource(
     g.runtime,
     cameraView: () =>
         g.runtime.camera.current ??

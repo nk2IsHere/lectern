@@ -99,7 +99,7 @@ void main(List<String> args) {
       (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
   ];
   String? shownName() => firstDrawn3dScene(g.runtime.slice, active());
-  final source = S2RuntimeFrameSource(
+  final source = RuntimeFrameSource(
     g.runtime,
     // The shown scene's camera, as the player's draw answers give it.
     cameraView: () => switch (shownName()) {
