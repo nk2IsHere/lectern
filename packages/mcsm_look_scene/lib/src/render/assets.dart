@@ -5,8 +5,9 @@ import 'package:flutter_gpu/gpu.dart' as gpu;
 import 'package:mcsm_look/mcsm_look.dart';
 
 import 'gpu_state.dart';
+import 'tt_meshes.dart';
 
-/// An S2 slice's GPU assets, loaded on first use and kept: the translated
+/// A slice's GPU assets, loaded on first use and kept: the translated
 /// shaders from the per-backend bundles
 /// (`shaders/bundle/<backend>/<k>.shaderbundle.gz`, formats/port/slice.md
 /// "shaders/"), the textures as
@@ -144,17 +145,34 @@ class Assets {
     return true;
   }
 
-  /// Mesh [stem]'s shipped streams on the GPU.
+  /// Mesh [stem]'s shipped streams on the GPU; `<glb stem>#<k>` names an
+  /// S1 mesh's primitive k as the look packs it ([ttMeshStreams]).
   GpuMesh mesh(String stem) => _meshes[stem] ??= () {
     final sw = Stopwatch()..start();
-    final m = GpuMesh(
-      streams?.call(stem) ??
-          MeshStreams.parse(File('$slice/meshes/$stem.glb').readAsBytesSync()),
-      droppedInputs,
-    );
+    final hash = stem.indexOf('#');
+    final MeshStreams s;
+    if (hash > 0) {
+      final glb = stem.substring(0, hash);
+      final all = _ttMeshes[glb] ??= ttMeshStreams(
+        glb,
+        File('$slice/meshes/$glb.glb').readAsBytesSync(),
+      );
+      final k = int.parse(stem.substring(hash + 1));
+      s =
+          (k < all.length ? all[k] : null) ??
+          (throw StateError('$stem: no 16-bit primitive $k'));
+    } else {
+      s =
+          streams?.call(stem) ??
+          MeshStreams.parse(File('$slice/meshes/$stem.glb').readAsBytesSync());
+    }
+    final m = GpuMesh(s, droppedInputs);
     loadMs += sw.elapsedMicroseconds / 1000;
     return m;
   }();
+
+  /// S1's packed primitives by glb stem, read once per glb.
+  final _ttMeshes = <String, List<MeshStreams?>>{};
 }
 
 /// A mesh's vertex and index buffers as stored, and the vertex layouts its

@@ -42,6 +42,14 @@ class MeshBatch {
 class MeshStreams {
   MeshStreams._(this.header, this._head, this._payload, this._rest);
 
+  /// Streams held in memory: [header] as a glb's (its buffers' offsets into
+  /// [payload]), for meshes the renderer packs itself (S1's glTF meshes, as
+  /// flutter_scene packs them for the look: the merge's M2).
+  MeshStreams.packed(this.header, Uint8List payload)
+    : _head = payload,
+      _payload = 0,
+      _rest = null;
+
   final Map<String, Object?> header;
   final int _payload;
 
