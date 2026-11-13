@@ -37,8 +37,8 @@ class CookCommand extends Command<int> {
   final name = 'cook';
   @override
   final description =
-      "Cook a slice's scenes for the renderer: geometry pools and texture "
-      'arrays.';
+      "Cook a slice for the renderer: an S2 slice's geometry pools and "
+      "texture arrays, and with --programs the slice's programs.";
 
   @override
   Future<int> run() async {
@@ -51,7 +51,8 @@ class CookCommand extends Command<int> {
       for (final f in Directory('$slice/scenes').listSync())
         if (f.path.endsWith('.fscene')) f.uri.pathSegments.last,
     ]..sort();
-    if (argResults!['programs'] == true && _season(slice) == 's1') {
+    final s1 = _season(slice) == 's1';
+    if (argResults!['programs'] == true && s1) {
       final t = Stopwatch()..start();
       final impellerc = findS2Impellerc();
       final repo = _repo();
@@ -132,6 +133,9 @@ class CookCommand extends Command<int> {
         out.writeln('  failed: $f: ${r!.failed[f]}');
       }
     }
+    // S1's renderer draws the slice's glTF meshes and PNG textures as they
+    // are; only S2's pulled renderer reads geometry pools and texture arrays.
+    if (s1) return 0;
     for (final s in scenes) {
       final stem = s.substring(0, s.length - '.fscene'.length);
       if (only != null && stem != only) continue;
