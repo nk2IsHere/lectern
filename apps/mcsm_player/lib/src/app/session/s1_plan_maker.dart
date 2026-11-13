@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 
@@ -8,11 +6,18 @@ import 's2_plan_maker.dart';
 /// S1's frame plan built from a replica [GameView] on this isolate (the
 /// renderer merge's M3): the runtime frame source over the replica with
 /// the slice's particle emitters, the shown scene's look ([LookFrame]: its
-/// lights, keys and probes) and S1's builder (TtFrameBuilder). The 3D frame
-/// only, so far: S1's UI scenes are not in its plans yet.
+/// lights, keys and probes) and S1's builder (TtFrameBuilder): the shown
+/// 3D scene, then the UI scenes and other 3D scenes drawn over it.
 class S1PlanMaker implements PlanMaker {
-  S1PlanMaker._(this.view, this.slice, this.builder, this.source, this._fx)
-    : _fxAt = view.runtime.time;
+  S1PlanMaker._(this.view, this.slice, this.builder, this.source, this._fx) {
+    // The emitters step on every game frame's own dt as this replica takes
+    // it, paused or not, as the look's particle binding steps them (a
+    // capture builds only its shots; the same steps keep the same random
+    // draws).
+    view.onApplied = (f) {
+      if (f.dt > 0) _fx.step(f.dt);
+    };
+  }
 
   static Future<S1PlanMaker> open(
     GameView view,
@@ -58,10 +63,6 @@ class S1PlanMaker implements PlanMaker {
   final RuntimeFrameSource source;
   final RuntimeParticles _fx;
 
-  /// The game time the emitters were last stepped to (from the session's
-  /// start: a capture builds only its shots).
-  double _fxAt;
-
   /// Each shown scene's look, made when it is first shown.
   final _frames = <String?, LookFrame>{};
 
@@ -104,21 +105,28 @@ class S1PlanMaker implements PlanMaker {
         ..width = (720 * aspect).round()
         ..height = 720;
     }
-    // The emitters on the game's frames, as the look's particle binding
-    // steps them: the game time since the last build, a 60 Hz frame at a
-    // time (a skipped build's frames carried in would stretch the streaks).
-    final now = view.runtime.time;
-    var dt = now - _fxAt;
-    _fxAt = now;
-    while (dt > 1e-9) {
-      final s = math.min(dt, 1 / 60);
-      _fx.step(s);
-      dt -= s;
-    }
+    final active = [
+      for (final s in view.active)
+        (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
+    ];
+    // The shown 3D scene as the player picks it, then the UI scenes and the
+    // other 3D scenes over it, each with its draw answer's camera.
+    final shown = firstDrawn3dScene(view.slice, active);
+    final over = s1SceneViews(
+      view.slice,
+      active,
+      shown,
+      (name) => view.cameras[name.toLowerCase()],
+    );
     source
-      ..scene = view.bottomScene
-      ..step = step;
-    return S2Built(builder.build(source, _frame(source.scene)));
+      ..scene = shown
+      ..step = step
+      ..uiScenes = (() => [for (final (n, c, _) in over) (n, c)]);
+    final views = [
+      for (final (i, v) in source.uiViews.indexed)
+        TtView(over[i].$1, v, _frame(over[i].$1), ui: over[i].$3),
+    ];
+    return S2Built(builder.build(source, _frame(shown), views: views));
   }
 
   @override

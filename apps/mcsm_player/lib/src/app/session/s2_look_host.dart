@@ -22,7 +22,8 @@ class S2LookHost {
     this._log,
     this._maker,
     this._remote, {
-    this.drawsUi = true,
+    this.drawsCursor = true,
+    this.everyFrame = true,
   });
 
   /// The S2 renderer for [slice] with its shader [index]: its plans built
@@ -75,15 +76,20 @@ class S2LookHost {
     log,
     maker,
     remote,
-    drawsUi: false,
+    drawsCursor: false,
+    everyFrame: false,
   );
 
   final GameView view;
   final FrameRunner runner;
 
-  /// Whether its frames hold the UI scenes and the cursor (S2's UI views);
-  /// S1's don't yet: the session draws them over it.
-  final bool drawsUi;
+  /// Its frames hold the game's cursor (S2's, as the exe draws it); else
+  /// the session paints it over them (S1's).
+  final bool drawsCursor;
+
+  /// Its plans carry state from frame to frame (S2's kept draws and warm
+  /// scenes), so a capture builds every frame; else only its shots (S1's).
+  final bool everyFrame;
   final void Function(String) _log;
   final PlanMaker? _maker;
   final S2BuildIsolate? _remote;

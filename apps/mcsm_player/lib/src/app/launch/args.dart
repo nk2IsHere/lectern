@@ -210,9 +210,9 @@ class PlayerArgs {
   /// isolate; always with an inline sim, whose texts resolve live).
   final String s2Build;
 
-  /// `--renderer=new`: an S1 slice's 3D frame through the renderer S2 draws
-  /// with (S1's builder, the renderer merge's M3; its UI scenes not yet);
-  /// `old` (default): S1's look on flutter_scene.
+  /// `--renderer=new`: an S1 slice's frame, its UI scenes included,
+  /// through the renderer S2 draws with (S1's builder, the renderer
+  /// merge's M3); `old` (default): S1's look on flutter_scene.
   final bool newRenderer;
 
   /// `--cull`: `on` (default) skips skinned agents wholly outside a pass's

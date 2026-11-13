@@ -78,17 +78,15 @@ extension _TtPostPlan on TtFrameBuilder {
     TtCamera camera,
     String cameraAgent,
     double far,
-    GamePrefs? prefs,
-  ) {
+    GamePrefs? prefs, {
+    required String output,
+    required bool ui,
+    required bool aaRun,
+  }) {
     final sc = frame.scene;
     // The frame's final anti-aliasing (the prefs at render quality level 0)
-    // where this scene takes it.
-    final aa =
-        !sceneTakesAntiAliasing(
-          hasCamera: true,
-          afterEffectsEnabled: sc.afterEffectsEnabled,
-          fxAntiAliasing: sc.fxAntiAliasing,
-        )
+    // where this scene is in its run (tt_views.dart).
+    final aa = !aaRun
         ? FinalAntiAliasing.none
         : antiAliasing ??
               finalAntiAliasingFor(
@@ -104,18 +102,20 @@ extension _TtPostPlan on TtFrameBuilder {
               );
     final lookups = aa == FinalAntiAliasing.smaa ? _smaaLookups(slice) : null;
     // The render camera's DOF keys when it has DOF on, else the scene's.
-    final dof = dofFor(
-      afterEffects: sc.afterEffectsEnabled,
-      camera: DofKeys.camera(frame.valueOf, cameraAgent),
-      scene: sc.dof,
-      vignetteMax: sc.dofVignetteMax,
-      clipFar: switch (frame.valueOf(cameraAgent, 'Clip Plane - Far')) {
-        final num n => n.toDouble(),
-        _ => 600,
-      },
-      width: width,
-      height: height,
-    );
+    final dof = ui
+        ? null
+        : dofFor(
+            afterEffects: sc.afterEffectsEnabled,
+            camera: DofKeys.camera(frame.valueOf, cameraAgent),
+            scene: sc.dof,
+            vignetteMax: sc.dofVignetteMax,
+            clipFar: switch (frame.valueOf(cameraAgent, 'Clip Plane - Far')) {
+              final num n => n.toDouble(),
+              _ => 600,
+            },
+            width: width,
+            height: height,
+          );
     final visible = [
       for (final s in sets)
         if (s.glow > 0 || s.emissive != null) ...[
@@ -123,11 +123,13 @@ extension _TtPostPlan on TtFrameBuilder {
           if ((s.emissive?.scale ?? 0) > 0) 1.0,
         ],
     ];
-    final glow = glowEnabled(
-      sc.afterEffectsEnabled,
-      visible,
-      bloomIntensity: sc.bloomIntensity,
-    );
+    final glow =
+        !ui &&
+        glowEnabled(
+          sc.afterEffectsEnabled,
+          visible,
+          bloomIntensity: sc.bloomIntensity,
+        );
     final post = postColorFor(sc);
     // The glow combine hands FX_PostColor its unclamped colour when both
     // run (S1's RGBM target holds up to 16; PostColor saturates last): the
@@ -195,7 +197,10 @@ extension _TtPostPlan on TtFrameBuilder {
           ),
         ],
     ];
-    var current = steps.isEmpty ? 'backbuffer' : 'display0';
+    // The display targets are named by their format: a scene drawn after
+    // this one in the frame reuses them only so.
+    final f = carry ? 'f' : '';
+    var current = steps.isEmpty ? output : 'display0$f';
     final passes = <PassPlan>[
       RenderPassPlan(
         'resolve',
@@ -207,7 +212,7 @@ extension _TtPostPlan on TtFrameBuilder {
       ),
     ];
     for (final (k, step) in steps.indexed) {
-      final out = k == steps.length - 1 ? 'backbuffer' : 'display${k + 1}';
+      final out = k == steps.length - 1 ? output : 'display${k + 1}$f';
       for (final n in [current, out]) {
         targets[n] ??= TargetSpec(
           width,

@@ -9,12 +9,10 @@ extension _SessionHosts on Session {
       sceneFile,
       episode: episode,
       log: _log,
-      // S2's renderer draws the frame from the game and its own assets:
-      // the host keeps the agents' nodes only, so a scene switch loads no
-      // S1 meshes, textures or look. S1's draws only the shown 3D scene: the
-      // hosts still draw the UI scenes and the other 3D scenes over it, and
-      // a preloaded host may be one of those.
-      drawn: s2 == null || !s2!.drawsUi,
+      // The renderer draws the frame from the game and its own assets, the
+      // UI scenes included: the host keeps the agents' nodes only, so a
+      // scene switch loads no meshes, textures or look.
+      drawn: s2 == null,
     );
     h.look?.onLap = (name, ms) => onTiming?.call(name, ms);
     h.look?.shadows?.onLap = (name, ms) => onTiming?.call(name, ms);

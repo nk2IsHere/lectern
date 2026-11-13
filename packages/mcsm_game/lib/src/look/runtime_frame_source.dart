@@ -7,7 +7,7 @@ import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:vector_math/vector_math.dart' show Matrix4, Quaternion, Vector3;
 
 import '../lua/objects.dart' show symbolOfLua;
-import '../sim/frame.dart' show sceneDrawOrder;
+import '../sim/frame.dart' show isHosted3d, sceneDrawOrder;
 import '../util/math3d.dart';
 import 'runtime_particles.dart';
 
@@ -38,8 +38,12 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
     final p = particleEmitters;
     if (p == null) return const [];
     final out = <ParticleBucket>[];
+    final scene = this.scene?.toLowerCase();
     for (final e in p.emitters) {
       if (!p.shown(e)) continue;
+      // An episode's emitter draws in its own scene's frame only.
+      final own = e.entry.scene?.toLowerCase();
+      if (scene != null && own != null && own != scene) continue;
       final q = e.emitter.fill(camera, _quads);
       if (q.count == 0) continue;
       final params = e.emitter.params;
@@ -98,7 +102,8 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
         ..step = step
         ..textOf = textOf
         ..lineOf = lineOf
-        ..texturesOf = texturesOf,
+        ..texturesOf = texturesOf
+        ..particleEmitters = particleEmitters,
   ];
 
   /// Each UI scene's source, kept from frame to frame so its agent caches
@@ -597,6 +602,32 @@ List<(String, CameraView)> s2UiSceneViews(
     for (final i in sceneDrawOrder(slice, active))
       if (ui(active[i].name))
         if (cameraOf(active[i].name) case final c?) (active[i].name, c),
+  ];
+}
+
+/// S1's scenes drawn over the shown one ([shown]), as the look draws each
+/// as its own layer: the active scenes not hidden that are UI scenes with a
+/// scene file or other hosted 3D scenes, in the exe's scene order
+/// (sceneDrawOrder), each with its camera ([cameraOf]; one without draws
+/// nothing) and whether it is a UI scene.
+List<(String, CameraView, bool)> s1SceneViews(
+  SliceIndex slice,
+  List<({String name, bool hidden, int renderPriority})> active,
+  String? shown,
+  CameraView? Function(String scene) cameraOf,
+) {
+  bool ui(String scene) => slice.sceneList.any(
+    (s) =>
+        s.name.toLowerCase() == scene.toLowerCase() &&
+        s.kind == 'ui' &&
+        s.fscene != null,
+  );
+  return [
+    for (final i in sceneDrawOrder(slice, active))
+      if (active[i].name.toLowerCase() != shown?.toLowerCase())
+        if (ui(active[i].name) || isHosted3d(slice, active[i].name))
+          if (cameraOf(active[i].name) case final c?)
+            (active[i].name, c, ui(active[i].name)),
   ];
 }
 

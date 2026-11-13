@@ -242,14 +242,13 @@ extension _TtShadowPlan on TtFrameBuilder {
       cols++;
     }
     final atlasRows = count <= 9 ? 3 : (count + cols - 1) ~/ cols;
+    // Named by its grid: a scene drawn after this one in the frame (S1's
+    // views) reuses it only at the same size.
+    final atlasName = 'shadow_atlas_${cols}x$atlasRows';
     if (count > 0) {
       targets
-        ..['shadow_atlas'] = TargetSpec(
-          cols * _tile,
-          atlasRows * _tile,
-          'R32_FLOAT',
-        )
-        ..['shadow_atlas_depth'] = TargetSpec(
+        ..[atlasName] = TargetSpec(cols * _tile, atlasRows * _tile, 'R32_FLOAT')
+        ..['${atlasName}_depth'] = TargetSpec(
           cols * _tile,
           atlasRows * _tile,
           'D32_FLOAT_S8X24_UINT',
@@ -343,9 +342,7 @@ extension _TtShadowPlan on TtFrameBuilder {
     final zeroInfo = Uint8List(info.length);
     // The occlusion pass: every opaque TtMesh set; receivers read the maps
     // and the projector's texture.
-    final atlas = count > 0
-        ? const TargetTexture('shadow_atlas')
-        : TtFrameBuilder._white;
+    final atlas = count > 0 ? TargetTexture(atlasName) : TtFrameBuilder._white;
     final gobo = goboTexture == null
         ? TtFrameBuilder._white
         : FileTexture(goboTexture);
@@ -362,13 +359,9 @@ extension _TtShadowPlan on TtFrameBuilder {
         RenderPassPlan(
           'shadow_maps',
           [
-            const Attachment('shadow_atlas', clear: [1, 1, 1, 1]),
+            Attachment(atlasName, clear: const [1, 1, 1, 1]),
           ],
-          const Attachment(
-            'shadow_atlas_depth',
-            clearDepth: 1,
-            clearStencil: 0,
-          ),
+          Attachment('${atlasName}_depth', clearDepth: 1, clearStencil: 0),
           casterDraws,
         ),
       RenderPassPlan(

@@ -43,4 +43,24 @@ extension _TtTextures on TtFrameBuilder {
     }
     return TtFrameBuilder._file(tt.diffuseFile, white: true);
   }
+
+  /// A point sampler wrapping as [path]'s T3Texture says (its sidecar's
+  /// `wrapU`/`wrapV`): the exe sets every slot's address modes from the
+  /// texture's own sampler state (formats/telltale/visual/textures.md
+  /// "Address modes"); wrap without a sidecar.
+  SamplerState _pointSampler(String? path) {
+    final address = path == null
+        ? const ['wrap', 'wrap', 'wrap']
+        : _address.putIfAbsent(_fileStem(path).toLowerCase(), () {
+            final info = sliceTextureInfo(slice, _fileStem(path));
+            String mode(Object? v) => v == 'clamp' ? 'clamp' : 'wrap';
+            return [mode(info?['wrapU']), mode(info?['wrapV']), 'wrap'];
+          });
+    return SamplerState(
+      minLinear: false,
+      magLinear: false,
+      mipLinear: false,
+      address: address,
+    );
+  }
 }

@@ -40,12 +40,14 @@ part 'tt_post_plan.dart';
 part 'tt_shadow_plan.dart';
 part 'tt_text_plan.dart';
 part 'tt_textures.dart';
+part 'tt_views.dart';
 
-/// S1's frame on the renderer (the renderer merge's M2): built from the
-/// frame source as S1's look draws it on flutter_scene, through S1's
-/// programs (`S1/…`, cooked from its `.fmat` materials) and the same
-/// constants (draw_constants.dart). So far the main pass's opaque,
-/// unskinned meshes into the HDR scene target, then the display decode.
+/// S1's frame on the renderer (the renderer merge): built from the frame
+/// source as S1's look draws it on flutter_scene, through S1's programs
+/// (`S1/…`, cooked from its `.fmat` materials) and the same constants
+/// (draw_constants.dart): the shown 3D scene's shadows, main pass and
+/// display chain, then each UI scene and other 3D scene drawn over it as
+/// its own layer (tt_views.dart).
 class TtFrameBuilder {
   TtFrameBuilder(this.slice, {this.width = 1280, this.height = 720});
 
@@ -62,14 +64,42 @@ class TtFrameBuilder {
 
   /// Whether the slice has a texture's PNG, by lower-case name.
   final _inSlice = <String, bool>{};
+
+  /// Each texture's address modes (U, V, W) by lower-case stem.
+  final _address = <String, List<String>>{};
   final _objects = <String, LookObject>{};
 
+  /// The frame's final anti-aliasing run so far (tt_views.dart).
+  bool _aaOpen = true, _aaStarted = false;
+
   /// The plan for [source]'s frame lit by [frame] (S1's look: its lights,
-  /// agents and scene keys over the same runtime), or null without a camera.
-  FramePlan? build(FrameSource source, LookFrame frame) {
+  /// agents and scene keys over the same runtime) with [views] drawn over
+  /// it in order; null when nothing draws (no camera and no view).
+  FramePlan? build(
+    FrameSource source,
+    LookFrame frame, {
+    List<TtView> views = const [],
+  }) => _framePlan(source, frame, views);
+
+  /// [source]'s scene lit by [frame] (S1's look: its lights, agents and
+  /// scene keys over the same runtime) into [output]: its shadows, main
+  /// pass and display chain; null without a camera, or for a [view] (a
+  /// scene drawn over the frame, cleared transparent) that draws nothing.
+  /// A [ui] scene takes the look's simple path: no glow and no depth of
+  /// field.
+  List<PassPlan>? _scenePasses(
+    FrameSource source,
+    LookFrame frame,
+    Map<String, TargetSpec> targets, {
+    required String output,
+    String label = 'main',
+    bool view = false,
+    bool ui = false,
+  }) {
     final cam = source.camera;
     if (cam == null) return null;
     frame.refresh();
+    final aaRun = _aaStep(frame.scene);
     final agents = {for (final a in source.agents) a.name.toLowerCase(): a};
     // The lights take their agents' placement (LookBinding.update).
     for (final l in frame.lights) {
@@ -134,18 +164,32 @@ class TtFrameBuilder {
     translucent.addAll(
       _textDraws(source, camera, frameInfo, viewInfo, exposure),
     );
-    final targets = {
-      'hdr': TargetSpec(width, height, 'R16G16B16A16_FLOAT'),
-      'depth': TargetSpec(width, height, 'D32_FLOAT_S8X24_UINT'),
-      'backbuffer': TargetSpec(width, height, 'R8G8B8A8_UNORM'),
-    };
+    final particles = _particleDraws(
+      source,
+      camera,
+      frameInfo,
+      viewInfo,
+      exposure,
+    );
+    if (view && draws.isEmpty && translucent.isEmpty && particles.isEmpty) {
+      return null;
+    }
+    targets
+      ..['hdr'] ??= TargetSpec(width, height, 'R16G16B16A16_FLOAT')
+      ..['depth'] ??= TargetSpec(width, height, 'D32_FLOAT_S8X24_UINT')
+      ..[output] ??= TargetSpec(width, height, 'R8G8B8A8_UNORM');
     final shadows = _shadowPasses(shadowAgents, frame, camera, targets);
-    return FramePlan(targets, [
+    return [
       ...shadows,
       RenderPassPlan(
-        'main',
+        label,
         [
-          const Attachment('hdr', clear: [0, 0, 0, 1]),
+          // A view keeps what it leaves undrawn transparent: the frame
+          // shows through (premultiplied, as the look's layers composite).
+          Attachment(
+            'hdr',
+            clear: view ? const [0, 0, 0, 0] : const [0, 0, 0, 1],
+          ),
         ],
         const Attachment('depth', clearDepth: 1, clearStencil: 0),
         [
@@ -155,7 +199,7 @@ class TtFrameBuilder {
           for (final (_, d)
               in translucent..sort((a, b) => a.$1.compareTo(b.$1)))
             d,
-          ..._particleDraws(source, camera, frameInfo, viewInfo, exposure),
+          ...particles,
         ],
       ),
       ..._displayPasses(
@@ -166,8 +210,11 @@ class TtFrameBuilder {
         cam.agent,
         cam.far,
         source.prefs,
+        output: output,
+        ui: ui,
+        aaRun: aaRun,
       ),
-    ]);
+    ];
   }
 
   void _agentDraws(
@@ -420,16 +467,8 @@ class TtFrameBuilder {
                 mipLinear: false,
                 address: ['clamp', 'clamp', 'clamp'],
               ),
-              2: const SamplerState(
-                minLinear: false,
-                magLinear: false,
-                mipLinear: false,
-              ),
-              3: const SamplerState(
-                minLinear: false,
-                magLinear: false,
-                mipLinear: false,
-              ),
+              2: _pointSampler(tt.emissive),
+              3: _pointSampler(tt.environment ?? tt.normalMap ?? tt.detail),
               4: const SamplerState(),
             },
           ),
@@ -709,44 +748,6 @@ class TtFrameBuilder {
   /// flutter_scene's resolve in its display mode (mcsm P16: the scene holds
   /// display-space colour; un-premultiplied, × exposure 1, clamped, written
   /// without the sRGB encode).
-  DrawPlan _resolve() => DrawPlan(
-    label: 'resolve',
-    vertex: 'S1/FullscreenVertex.vert',
-    pixel: 'S1/FlutterSceneResolve.frag',
-    // flutter_scene's full-screen quad: two triangles of vec2 positions.
-    geometry: InlineGeometry(_quad, 8, const {0: ('R32G32_FLOAT', 0)}, 6),
-    state: const DrawState(
-      cull: 'none',
-      depthTest: false,
-      depthWrite: false,
-      blends: [Blend()],
-    ),
-    viewport: [0, 0, width.toDouble(), height.toDouble(), 0, 1],
-    vertexResources: StageResources(),
-    pixelResources: StageResources(
-      blocks: {'ResolveInfo': _resolveInfo},
-      textures: {
-        'scene_color': const TargetTexture('hdr'),
-        'bloom_color': _black,
-        // The auto exposure factor's red channel: 1 (no auto exposure).
-        'exposure_factor': _white,
-        'grading_lut': _black,
-      },
-      samplers: {
-        for (var i = 0; i < 4; i++)
-          i: const SamplerState(minLinear: false, magLinear: false),
-      },
-    ),
-  );
-
-  /// ResolveInfo: exposure 1, tone mapping display (5), everything else off.
-  static final _resolveInfo =
-      (Float32List(48)
-            ..[0] = 1
-            ..[1] = 5)
-          .buffer
-          .asUint8List();
-
   static final _quad = Float32List.fromList([
     -1, -1, 1, -1, -1, 1, //
     -1, 1, 1, -1, 1, 1, //

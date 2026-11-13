@@ -543,7 +543,7 @@ class Session {
             ..renderScale = a.renderScale
             ..onTiming = (k, ms) => s.onTiming?.call(k, ms);
       log(
-        'renderer: S1 through the new renderer (3D frame; plans '
+        'renderer: S1 through the new renderer (its UI scenes included; plans '
         '${s2Build == null ? 'on this isolate' : 'on the build isolate'})',
       );
     }
@@ -719,14 +719,15 @@ class Session {
   void drawOverlay(Canvas canvas, Rect rect) {
     // The 3D scene rendered: its view culling ends (LookBinding.afterRender).
     hosts.current?.look?.afterRender();
-    // The UI scenes over the 3D frame, each with its own camera; S2's
+    // The UI scenes over the 3D frame, each with its own camera; the
     // renderer draws them in its own frame (its UI views).
-    if (s2?.drawsUi != true) _drawUiScenes(canvas, rect);
-    // S2's renderer draws the game's cursor in its frame, as the exe does.
+    if (s2 == null) _drawUiScenes(canvas, rect);
+    // S2's renderer draws the game's cursor in its frame, as the exe does;
+    // S1's leaves it to this overlay.
     final drawn =
         showCursor &&
         !view.cursorHidden &&
-        (s2?.drawsUi != true || view.cursorLook == null);
+        (s2?.drawsCursor != true || view.cursorLook == null);
     // With the UI's assets the cursor is S1's own texture; the placeholder
     // ring otherwise.
     final look = uiAssets ? view.cursorLook : null;
@@ -847,9 +848,13 @@ class Session {
     // camera switch is CameraCutDetector.lua's, run by the game).
     if (!view.rendered && presenting) rt.log.add(rt.time, 'held', const {});
     // S2's frame draws its UI scenes alone when the scene is hidden. A
-    // capture of S1's draws only its shots (its plans carry nothing from
-    // frame to frame; the shot builds the frame: S2LookHost.finish).
-    if (s2 case final s? when shown && (s.drawsUi || _args.capture == null)) {
+    // capture of S1's draws only the frames of the second before each shot
+    // (its plans carry nothing from frame to frame; the shot builds the
+    // frame: S2LookHost.finish), so a shot a RenderDelay holds shows the
+    // frame drawn last, as the exe's.
+    if (s2 case final s?
+        when shown &&
+            (s.everyFrame || _args.capture == null || _shotSoon(rt.time))) {
       s.frame(_dt);
     }
     onTiming?.call('look', sw.elapsedMicroseconds / 1000);
@@ -879,4 +884,7 @@ class Session {
   }
 
   static const _preApplyBudget = Duration(microseconds: 800);
+
+  /// Whether a capture's shot is due within a second of [t].
+  bool _shotSoon(double t) => _args.at.any((at) => at >= t && at - t < 1);
 }
