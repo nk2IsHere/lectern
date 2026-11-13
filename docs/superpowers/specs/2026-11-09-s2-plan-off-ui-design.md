@@ -22,7 +22,7 @@ The plan for a given game frame stays byte-identical, captures stay deterministi
 - Rejected: extracting only the frame source's inputs.
   The builder reads keys lazily (any key of any agent, `KeyValue`), so an input list would be a second source of truth for what the plan reads.
 - Inline sim (`--sim=inline`, a capture's default) keeps building on the UI isolate as before: its replica resolves texts live in the sim (`GameView.liveText`), which another isolate can't call.
-  `--s2-build=isolate|inline` chooses; the default is `isolate` with an isolate sim.
+  `--plan-build=isolate|inline` chooses; the default is `isolate` with an isolate sim.
 
 ### The build isolate's replica
 
@@ -45,12 +45,12 @@ The plan for a given game frame stays byte-identical, captures stay deterministi
 
 ### Timing on the UI isolate
 
-- `S2LookHost.frame` keeps its decision point: the frame is skipped, and its step carried, when three frames are in flight; otherwise it asks the build isolate for this frame's plan with the frame's step (carry included) and the window's aspect.
+- `RenderHost.frame` keeps its decision point: the frame is skipped, and its step carried, when three frames are in flight; otherwise it asks the build isolate for this frame's plan with the frame's step (carry included) and the window's aspect.
   A frame is in flight from its build request until the GPU finishes it; a plan that arrives while two frames are on the GPU waits for one to finish, so the runner still never records with more than two on the GPU (its three copies of each frame buffer and presentation texture).
   Two in flight, as on the UI isolate, left a third of the heavy shots' frames unbuilt: the build's time counts against them.
 - The plan arrives as an event; it is decoded, its potential draws prepared and the frame run then.
 - A capture awaits the plan as it awaited the GPU (`settle`, `finish`).
-- Profiles add `s2.build`, `s2.encode` (the build isolate's time a plan), `s2.forward`, `s2.decode`, `count.s2.plans` and `count.s2.planInts`; the builder's pass groups (`s2.<group>`) come from the build isolate.
+- Profiles add `render.build`, `render.encode` (the build isolate's time a plan), `render.forward`, `render.decode`, `count.render.plans` and `count.render.planInts`; the builder's pass groups (`s2.<group>`) come from the build isolate.
 
 ### Found on the way
 
@@ -62,12 +62,12 @@ The plan for a given game frame stays byte-identical, captures stay deterministi
 - `s2_plan_check --codec` builds every frame through a writer and reader kept across frames and writes the decoded plan: `--out` identical with and without it at BeaconTown Enter_7 3.0 s and the treasure room's cs_Enter_1 3.5333 s.
 - Player captures (`--capture --sim=isolate`, 1280×720) on the owner's route byte-identical before and after, including the cuts at 337.2, 354.7 and 383.5 s.
 - Tests: the codec round trip (JSON-equal plans over frames, identity kept for shared objects, a block changed in place sent again, eviction), the build isolate's replica against an inline build.
-- Real-time measurement on the owner's route (290–390 s) before and after through the measure lock: gap p50/p90/max, `look` and `s2.record`.
+- Real-time measurement on the owner's route (290–390 s) before and after through the measure lock: gap p50/p90/max, `look` and `render.record`.
 
 ## Plan
 
 1. The codec and its tests in `mcsm_look`; `s2_plan_check --codec`.
-2. `GameView` forwarding hooks; the build side (`S2PlanMaker`: the frame source and builder over a replica) shared by the inline and isolate paths.
+2. `GameView` forwarding hooks; the build side (`FramePlanMaker`: the frame source and builder over a replica) shared by the inline and isolate paths.
 3. The build isolate and its UI proxy (forwarding, acknowledgements, held releases, touches, build and warm requests, close).
-4. `S2LookHost` on the proxy; `--s2-build`; profile sections.
+4. `RenderHost` on the proxy; `--plan-build`; profile sections.
 5. Measure, compare captures and plans, update `docs/areas/perf.md` and `docs/areas/player.md`.

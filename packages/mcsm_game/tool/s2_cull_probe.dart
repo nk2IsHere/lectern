@@ -1,4 +1,4 @@
-/// Replays a recorded route headless (as s2_route_plan does) and at each
+/// Replays a recorded route headless (as route_plan does) and at each
 /// given game time checks the shown camera's view test for every skinned
 /// mesh against its posed vertices: per mesh, whether the view test
 /// (meshDrawInCameraView's agent box and batch spheres) keeps it, whether any

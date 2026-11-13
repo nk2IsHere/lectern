@@ -58,7 +58,7 @@ void main() {
         null => null,
       },
       step: 0.0333333,
-      uiScenes: () => s2UiSceneViews(g.runtime.slice, scenes(), view),
+      uiScenes: () => uiSceneViews(g.runtime.slice, scenes(), view),
       textOf: (name) => switch (g.scenes.findAgent(name)) {
         final a? => g.textOf(a),
         null => null,

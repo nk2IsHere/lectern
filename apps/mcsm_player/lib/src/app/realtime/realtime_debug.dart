@@ -262,7 +262,7 @@ extension _PlayerDebugActions on _PlayerAppState {
   /// the same instance otherwise, so Flutter skips its build, layout and
   /// (behind its RepaintBoundary) its paint. A full rebuild every frame
   /// halved the frame rate.
-  Widget _panelView(Session s2) {
+  Widget _panelView(Session session) {
     final cached = _panelCache;
     if (cached != null &&
         !_panelDirty &&
@@ -276,10 +276,10 @@ extension _PlayerDebugActions on _PlayerAppState {
       child: DebugPanel(
         state: widget.debug,
         status: DebugStatus(
-          time: s2.runtime.time,
-          frame: s2.view.frame,
-          camera: s2.runtime.camera.current?.agent,
-          bottomScene: s2.view.bottomScene,
+          time: session.runtime.time,
+          frame: session.view.frame,
+          camera: session.runtime.camera.current?.agent,
+          bottomScene: session.view.bottomScene,
           busy: _busyStatus,
           lastDump: _lastDump,
         ),
@@ -299,18 +299,19 @@ extension _PlayerDebugActions on _PlayerAppState {
             : 'frames: ${_frames.frames} in ${_frames.lastDir}',
         onSkip: _skip,
         routes: [if (widget.golden != null) 'golden', 'this run', 'none'],
-        autopilot: s2.autopilotLive,
-        onAutopilot: (on) => _panelSet(() => s2.autopilotLive = on),
-        godMode: s2.godMode,
+        autopilot: session.autopilotLive,
+        onAutopilot: (on) => _panelSet(() => session.autopilotLive = on),
+        godMode: session.godMode,
         onGodMode: (on) => _panelSet(() {
-          s2.godMode = on;
+          session.godMode = on;
           // A failed QTE kills too: the autopilot takes them.
-          if (on) s2.autopilotLive = true;
+          if (on) session.autopilotLive = true;
         }),
-        renderQuality: s2.renderQuality,
-        onRenderQuality: (v) => _panelSet(() => s2.renderQualityPref = v),
-        graphicsPref: s2.s2 == null ? null : s2.graphicsPref,
-        onGraphicsPref: (k, v) => _panelSet(() => s2.setGraphicsPref(k, v)),
+        renderQuality: session.renderQuality,
+        onRenderQuality: (v) => _panelSet(() => session.renderQualityPref = v),
+        graphicsPref: session.renderer == null ? null : session.graphicsPref,
+        onGraphicsPref: (k, v) =>
+            _panelSet(() => session.setGraphicsPref(k, v)),
         onRestart: _restart,
         onLauncher: widget.onLauncher,
         info: _gameInfo(),

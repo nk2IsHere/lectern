@@ -24,11 +24,11 @@ import '../../sim/sim_host.dart';
 import '../debug/fast_forward.dart';
 import '../debug/profiler.dart' show UiWork;
 import '../launch/args.dart';
-import 's1_plan_maker.dart';
-import 's2_build_isolate.dart';
-import 's2_look_host.dart';
+import 'build_isolate.dart';
+import 'render_host.dart';
 import 'scene_host.dart';
 import 'scene_hosts.dart';
+import 'tt_plan_maker.dart';
 
 part 'session_apply.dart';
 part 'session_hosts.dart';
@@ -110,7 +110,7 @@ class Session {
     // A 3D scene added and not shown (the next location, added in the
     // background): S2's renderer makes it ready over the frames before
     // its switch, as the exe loads it then.
-    if (s2 case final s? when _args.prewarm) {
+    if (renderer case final s? when _args.prewarm) {
       s.dropAhead({
         for (final sc in view.active)
           if (_is3d(sc.name)) sc.name.toLowerCase(),
@@ -218,7 +218,7 @@ class Session {
       p[key] = '$value';
     }
     _args.renderPrefs = p;
-    s2?.setPrefs(p);
+    renderer?.setPrefs(p);
     onRenderPrefs?.call(p);
   }
 
@@ -330,9 +330,9 @@ class Session {
                   '--programs)' : 'S2 shaders'}: the renderer cannot draw it',
       );
     }
-    S2BuildIsolate? s2Build;
-    if (!sim.inline && a.s2Build == 'isolate') {
-      final b = s2Build = await S2BuildIsolate.spawn(
+    BuildIsolate? planBuild;
+    if (!sim.inline && a.planBuild == 'isolate') {
+      final b = planBuild = await BuildIsolate.spawn(
         a.slice,
         log: log,
         post: sim.post,
@@ -349,30 +349,30 @@ class Session {
       ..pipelined = !sim.inline && a.capture == null
       .._crashed = () => crashed;
     // Before any host loads, as the hosts draw nothing.
-    s.s2 =
+    s.renderer =
         (s1
-              ? S2LookHost.openWith(
+              ? RenderHost.openWith(
                   view,
                   a.slice,
                   index,
-                  s2Build == null
-                      ? await S1PlanMaker.open(view, a.slice, log: log)
+                  planBuild == null
+                      ? await TtPlanMaker.open(view, a.slice, log: log)
                       : null,
-                  remote: s2Build,
+                  remote: planBuild,
                   log: log,
                 )
-              : S2LookHost.open(
+              : RenderHost.open(
                   view,
                   a.slice,
                   index,
                   log: log,
-                  remote: s2Build,
+                  remote: planBuild,
                   prefs: RenderPrefs.fromPrefs(a.renderPrefs),
                 ))
           ..renderScale = a.renderScale
           ..onTiming = (k, ms) => s.onTiming?.call(k, ms);
     log(
-      'renderer: plans ${s2Build == null ? 'on this isolate' : 'on the build isolate'}',
+      'renderer: plans ${planBuild == null ? 'on this isolate' : 'on the build isolate'}',
     );
     // A single-scene slice's host is built now, before the first tick, as
     // the scene always was; an episode's hosts follow the game's scenes.
@@ -421,7 +421,7 @@ class Session {
   final Runtime runtime;
 
   /// The renderer (S2's look host, either season's plans).
-  S2LookHost? s2;
+  RenderHost? renderer;
 
   /// A game session runs until `--until`, the window closes, or the game
   /// opens a scene the slice lacks (its end).
@@ -519,7 +519,7 @@ class Session {
       // A dead sim: nothing to drain.
     }
     await sim.close();
-    s2?.close();
+    renderer?.close();
     await output?.dispose();
   }
 
@@ -531,7 +531,7 @@ class Session {
     final drawn =
         showCursor &&
         !view.cursorHidden &&
-        (s2?.drawsCursor != true || view.cursorLook == null);
+        (renderer?.drawsCursor != true || view.cursorLook == null);
     // With the UI's assets the cursor is S1's own texture; the placeholder
     // ring otherwise.
     final look = uiAssets ? view.cursorLook : null;
@@ -618,9 +618,9 @@ class Session {
     // S2's frame draws its UI scenes alone when the scene is hidden. A
     // capture of S1's draws only the frames of the second before each shot
     // (its plans carry nothing from frame to frame; the shot builds the
-    // frame: S2LookHost.finish), so a shot a RenderDelay holds shows the
+    // frame: RenderHost.finish), so a shot a RenderDelay holds shows the
     // frame drawn last, as the exe's.
-    if (s2 case final s?
+    if (renderer case final s?
         when shown &&
             (s.everyFrame || _args.capture == null || _shotSoon(rt.time))) {
       s.frame(_dt);

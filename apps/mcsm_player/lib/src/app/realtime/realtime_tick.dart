@@ -130,7 +130,7 @@ extension _PlayerTick on _PlayerAppState {
           window: (_size.width, _size.height),
           // S2's pictures so far, the frames skipped for want of room, and
           // what the next picture waits for.
-          s2: switch (s.s2) {
+          render: switch (s.renderer) {
             final h? => {
               'shown': h.shown,
               'skipped': h.skipped,

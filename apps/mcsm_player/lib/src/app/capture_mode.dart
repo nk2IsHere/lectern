@@ -26,7 +26,7 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
   // S2's back buffer is the window, as the exe's is: FinalResolve
   // letterboxes the 3D view into it, and the shot fills the frame unscaled
   // (1280x720 and 1280x800 give the oracle's 1280 × 720 view).
-  s.s2?.fitWindow(a.width, a.height);
+  s.renderer?.fitWindow(a.width, a.height);
   final out = Directory(a.capture!)..createSync(recursive: true);
   // --start-at: the game's logic headless to the target first (along
   // --route, as in real time); the capture, its audio.wav included, starts
@@ -53,7 +53,7 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
     finished: () => s.finished,
     time: () => s.runtime.time,
     step: () async {
-      await s.s2?.settle();
+      await s.renderer?.settle();
       await s.step(dt);
     },
     apply: () => camera = s.apply(),
@@ -78,7 +78,14 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
         camera = s.apply() ?? cam;
       }
       final vp = screen();
-      final image = await _s2Shot(s, vp, a.width, a.height, dt, held: shotHeld);
+      final image = await _planShot(
+        s,
+        vp,
+        a.width,
+        a.height,
+        dt,
+        held: shotHeld,
+      );
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
       final f = File('${out.path}/frame_${t.toStringAsFixed(2)}.png')
         ..writeAsBytesSync(png!.buffer.asUint8List());
@@ -102,7 +109,7 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
 
 /// S2's picture of this frame in [vp] of a [w]×[h] frame, the UI overlay
 /// over it; with [held], the last frame drawn.
-Future<ui.Image> _s2Shot(
+Future<ui.Image> _planShot(
   Session s,
   ui.Rect vp,
   int w,
@@ -110,7 +117,9 @@ Future<ui.Image> _s2Shot(
   double dt, {
   bool held = false,
 }) async {
-  final shot = held ? await s.s2!.lastDrawn() : await s.s2!.finish(dt);
+  final shot = held
+      ? await s.renderer!.lastDrawn()
+      : await s.renderer!.finish(dt);
   final rec = ui.PictureRecorder();
   final canvas = ui.Canvas(rec)
     ..drawRect(

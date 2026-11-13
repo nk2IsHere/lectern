@@ -4,7 +4,7 @@
 /// the labels holding it; `--passes=<substring>` the passes), and the
 /// frame's warnings, building every frame from a second before each time
 /// on (the last frame's view as in play). `--out=<dir>` writes the last
-/// time's plan (`plan.json`, `blob/`) for s2_plan_check or `--s2-replay`.
+/// time's plan (`plan.json`, `blob/`) for s2_plan_check or `--plan-replay`.
 /// `--build-from=<t>` builds every frame from t on and prints the builds'
 /// CPU time a frame (`--codec`: with the plan codec's encode and decode),
 /// after `--warm=<s>` seconds of frames built untimed (default 10).
@@ -13,7 +13,7 @@
 /// `--clock=<file>` each frame's game time, which profile.dart windows by;
 /// `--window=<w>x<h>` sizes the frame for that window as the player does.
 /// ```
-/// dart run tool/s2_route_plan.dart <route.jsonl> --slice=<dir>
+/// dart run tool/route_plan.dart <route.jsonl> --slice=<dir>
 ///     --at=<t>[,<t>...] [--draws=<text>] [--passes=<text>] [--lua=<chunk>]
 ///     [--out=<dir>] [--window=<w>x<h>] [--rows] [--render-pref=<k>=<v> …]
 ///     [--build-from=<t> [--codec] …]
@@ -36,13 +36,13 @@ String? _opt(List<String> args, String name) {
   return null;
 }
 
-void main(List<String> args) {
+void frameRoutePlan(List<String> args) {
   final pos = args.where((a) => !a.startsWith('--')).toList();
   final slice = _opt(args, 'slice');
   final atOpt = _opt(args, 'at');
   if (pos.isEmpty || slice == null || atOpt == null) {
     stdout.writeln(
-      'usage: s2_route_plan.dart <route.jsonl> --slice=<dir> --at=<t>,… '
+      'usage: route_plan.dart <route.jsonl> --slice=<dir> --at=<t>,… '
       '[--draws=<text>] [--passes=<text>] [--lua=<chunk>]',
     );
     return;
@@ -64,7 +64,7 @@ void main(List<String> args) {
   // The route's start as the player boots it (its drive and idle pins).
   bootStart(g, replay.start!);
   // --rows: the G-buffer's opaque batches as kept rows (the player's form
-  // with MCSM_S2_PULLED; the own-renderer design, R0c).
+  // with MCSM_PULLED; the own-renderer design, R0c).
   // --render-pref=<key>=<value> (repeatable): a "Render - …" setting as
   // the game's prefs would give it (RenderPrefs.fromPrefs).
   final renderPrefs = <String, Object?>{
@@ -106,7 +106,7 @@ void main(List<String> args) {
       final n? => view(n),
       null => null,
     },
-    uiScenes: () => s2UiSceneViews(g.runtime.slice, active(), view),
+    uiScenes: () => uiSceneViews(g.runtime.slice, active(), view),
     textOf: (name) => switch (g.scenes.findAgent(name)) {
       final a? => g.textOf(a),
       null => null,

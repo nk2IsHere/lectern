@@ -1,4 +1,4 @@
-/// `tt_route_plan.dart --slice=DIR --at=T --out=DIR [--window=WxH]
+/// `route_plan.dart --slice=DIR --at=T --out=DIR [--window=WxH]
 /// [--input=SCRIPT] [--scene=SET:SCRIPT] [--route=RECORDING]
 /// [--aa=off|smaa|fxaa]`:
 /// S1's frame plan (TtFrameBuilder, the renderer merge's M2) off a headless
@@ -7,8 +7,8 @@
 /// the debug menu enters it (`--scene=Minecraft101:ForestStage`), or along a
 /// recorded route (its seed, window and start, as the route tools play
 /// it), at time t,
-/// written as `s2_route_plan --out` writes S2's, for the player's
-/// `--s2-replay` with S1's cooked programs.
+/// written as the S2 builder's `--out` writes its plans, for the player's
+/// `--plan-replay` with S1's cooked programs.
 library;
 
 import 'dart:convert';
@@ -26,13 +26,13 @@ String? _opt(List<String> args, String name) {
   return null;
 }
 
-Future<void> main(List<String> args) async {
+Future<void> ttRoutePlan(List<String> args) async {
   final slice = _opt(args, 'slice');
   final at = double.tryParse(_opt(args, 'at') ?? '');
   final out = _opt(args, 'out');
   if (slice == null || at == null || out == null) {
     stdout.writeln(
-      'usage: tt_route_plan.dart --slice=<dir> --at=<t> --out=<dir> '
+      'usage: route_plan.dart --slice=<dir> --at=<t> --out=<dir> '
       '[--window=WxH]',
     );
     return;
@@ -162,7 +162,7 @@ Future<void> main(List<String> args) async {
   }
 
   // The UI scenes and other 3D scenes drawn over the shown one.
-  final over = s1SceneViews(sliceIndex, active(), source.scene, view);
+  final over = layerSceneViews(sliceIndex, active(), source.scene, view);
   source.uiScenes = () => [for (final (n, c, _) in over) (n, c)];
   final plan = builder.build(
     source,

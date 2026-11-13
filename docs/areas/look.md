@@ -19,7 +19,7 @@ The traced facts are in `docs/formats/telltale/visual/` ([shading](../formats/te
 - `packages/mcsm_look_scene/shaders/` — S1's programs as the cook compiles them: `tt_mesh/` (the mesh, outline, particle and text programs in flutter_scene's material form) and the post and shadow passes (`tt_glow*`, `tt_dof*`, `tt_post_color`, `tt_smaa*`, `tt_shadow_*`), listed by the `tt_*.shaderbundle.json` manifests; its `lib/src/render/` is the runner both seasons share.
 - `packages/mcsm_particles` (pure Dart) — emitter parameters, the emitter update, bucket simulation and streak/sprite fill; `mcsm_game`'s `RuntimeParticles` steps S1's emitters on the game's frames.
 - `tools/mcsm` `cook --programs` — S1's programs into a slice's `cooked/shaders` (Metal and Vulkan).
-- `apps/mcsm_player/lib/src/app/session/s1_plan_maker.dart` — S1's plans in the player (on the build isolate), behind the look host S2 shares.
+- `apps/mcsm_player/lib/src/app/session/tt_plan_maker.dart` — S1's plans in the player (on the build isolate), behind the look host S2 shares.
 
 ## How it works
 
@@ -43,7 +43,7 @@ The traced facts are in `docs/formats/telltale/visual/` ([shading](../formats/te
 - The D1 reference (`apps/mcsm_player/tool/d1_check.sh compare`) must stay byte-identical unless a change means to move it ([testing](testing.md)).
 - For heavier changes, capture the corpus routes' frames and compare them frame for frame against the last good build's.
 - Visual fixes are verified in real time with recorded frames (F6, `--record-frames`) and a side-by-side against the Wine oracle at the reported moment; oracle frames need the idle phases aligned first ([oracle](oracle.md)).
-- `mcsm_game`'s `tool/tt_route_plan.dart` writes one frame's plan headless; the player replays it (`--s2-replay`) and dumps every target. `MCSM_GPU_PASS_LOG` times passes.
+- `mcsm_game`'s `tool/route_plan.dart` writes one frame's plan headless; the player replays it (`--plan-replay`) and dumps every target. `MCSM_GPU_PASS_LOG` times passes.
 
 ## Open items
 

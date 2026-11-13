@@ -3,7 +3,7 @@
 /// and compares it with a replay plan made from an oracle capture of the
 /// same frame, pass by pass, draw by draw and member by member
 /// (s2_plan_diff.dart). Writes ours as a plan too, for the player's
-/// --s2-replay.
+/// --plan-replay.
 ///
 /// ```
 /// dart run tool/s2_plan_check.dart <slice> <replay dir, or - for ours only>
@@ -103,7 +103,7 @@ Future<void> main(List<String> args) async {
     step: double.parse(_opt(args, 'dt') ?? '0.0333333'),
     // The UI scenes with their cameras as the draw answers give them, and
     // their texts as the game resolved them this tick.
-    uiScenes: () => s2UiSceneViews(g.runtime.slice, [
+    uiScenes: () => uiSceneViews(g.runtime.slice, [
       for (final s in g.scenes.active)
         (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
     ], view),
@@ -239,7 +239,7 @@ Future<void> main(List<String> args) async {
   for (final w in builder.warnings) {
     stdout.writeln('builder: $w');
   }
-  // `-` for the replay dir: only our plan, for --s2-replay (a moment no
+  // `-` for the replay dir: only our plan, for --plan-replay (a moment no
   // oracle capture has a replay plan of).
   S2PlanDiff? diff;
   if (replay != '-') {

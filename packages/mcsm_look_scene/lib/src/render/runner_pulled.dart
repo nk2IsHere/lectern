@@ -104,14 +104,14 @@ class _PoolGpu {
 
 /// The render passes drawn in pulled form when the runner has cooked data
 /// (the own-renderer design, R0): the opaque geometry's G-buffer pass, and
-/// with `MCSM_S2_PULLED_MAIN=1` its main pass, which doesn't pay until one
+/// with `MCSM_PULLED_MAIN=1` its main pass, which doesn't pay until one
 /// Mesh effect of our own replaces the shipped programs' many variants.
 final _pulledPasses = {
   'gbuffer',
   // The key light's cascades: their rows culled per cascade on the GPU
   // (R0d; the builder makes them rows only with the pulled G-buffer).
   'cascadeShadows',
-  if (Platform.environment['MCSM_S2_PULLED_MAIN'] == '1') 'main',
+  if (Platform.environment['MCSM_PULLED_MAIN'] == '1') 'main',
 };
 
 /// A pulled pass's per-frame scratch and buffers, kept by the runner per
@@ -281,7 +281,7 @@ Object _textureKey(TextureRef ref) => switch (ref) {
     'r:${r.ref.buffer}:${r.ref.offset}:${r.ref.size}:${r.ref.format}',
 };
 
-final _pulledOnly = Platform.environment['MCSM_S2_PULLED_ONLY']?.split(',');
+final _pulledOnly = Platform.environment['MCSM_PULLED_ONLY']?.split(',');
 
 String _samplerKey(SamplerState s) =>
     '${s.minLinear}${s.magLinear}${s.mipLinear}${s.address.join()}'

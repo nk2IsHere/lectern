@@ -586,7 +586,7 @@ final _noWorld = Float32List(16);
 /// The UI scenes drawn over the 3D frame, in the exe's scene order
 /// (sceneDrawOrder: Scene Render Layer, render priority, activation), each
 /// with its camera ([cameraOf]; a UI scene without one draws nothing).
-List<(String, CameraView)> s2UiSceneViews(
+List<(String, CameraView)> uiSceneViews(
   SliceIndex slice,
   List<({String name, bool hidden, int renderPriority})> active,
   CameraView? Function(String scene) cameraOf,
@@ -610,7 +610,7 @@ List<(String, CameraView)> s2UiSceneViews(
 /// scene file or other hosted 3D scenes, in the exe's scene order
 /// (sceneDrawOrder), each with its camera ([cameraOf]; one without draws
 /// nothing) and whether it is a UI scene.
-List<(String, CameraView, bool)> s1SceneViews(
+List<(String, CameraView, bool)> layerSceneViews(
   SliceIndex slice,
   List<({String name, bool hidden, int renderPriority})> active,
   String? shown,

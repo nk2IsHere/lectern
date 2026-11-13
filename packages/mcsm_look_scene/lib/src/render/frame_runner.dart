@@ -64,8 +64,8 @@ class FrameRunner {
   /// Each pulled pass's frame (runner_pulled.dart).
   final _pulledFrames = <String, _PulledFrame>{};
 
-  /// Prints each draw as it is recorded (`MCSM_S2_TRACE=1`).
-  static final trace = Platform.environment['MCSM_S2_TRACE'] == '1';
+  /// Prints each draw as it is recorded (`MCSM_RENDER_TRACE=1`).
+  static final trace = Platform.environment['MCSM_RENDER_TRACE'] == '1';
   final targets = <String, gpu.Texture>{};
   final _specs = <String, TargetSpec>{};
   final _pipelines = <Object, gpu.RenderPipeline>{};
@@ -296,10 +296,10 @@ class FrameRunner {
   double _layoutMs = 0, _failedPipelineMs = 0;
   final _clock = Stopwatch()..start();
 
-  /// MCSM_S2_PASS_LOG: the last frame's GPU work in order, one encoder a
+  /// MCSM_RENDER_PASS_LOG: the last frame's GPU work in order, one encoder a
   /// line (render passes, dispatches, the sRGB copies, the present copy), to
   /// name a Metal System Trace's encoders.
-  static final _passLogPath = Platform.environment['MCSM_S2_PASS_LOG'];
+  static final _passLogPath = Platform.environment['MCSM_RENDER_PASS_LOG'];
   List<String>? _passLog;
 
   /// Records [plan] and submits it; completes when the GPU is done. With

@@ -45,7 +45,7 @@ class RunTrace {
     required double? audible,
     required bool windowFocused,
     required (double, double) window,
-    Map<String, Object?>? s2,
+    Map<String, Object?>? render,
   }) {
     if (_closed) return;
     _sink.writeln(
@@ -66,7 +66,7 @@ class RunTrace {
         'jesse': game['jesse'],
         'camera': game['camera'],
         'cameraPos': game['cameraPos'],
-        's2': ?s2,
+        'render': ?render,
         if (_pending.isNotEmpty) 'events': [..._pending],
       }),
     );

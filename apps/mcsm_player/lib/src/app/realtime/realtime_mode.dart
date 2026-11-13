@@ -397,9 +397,9 @@ class _PlayerAppState extends State<PlayerApp>
     s.traceDraw = _trace != null;
     widget.session.onTiming = _section;
     // S2's plans recorded at most one a frame, the newest
-    // (MCSM_S2_PACE=off: every plan as it lands, as a capture does).
-    if (Platform.environment['MCSM_S2_PACE'] != 'off') {
-      s.s2?.paceToFrames();
+    // (MCSM_RENDER_PACE=off: every plan as it lands, as a capture does).
+    if (Platform.environment['MCSM_RENDER_PACE'] != 'off') {
+      s.renderer?.paceToFrames();
     }
     widget.debug.simInline = s.sim.inline;
     widget.debug.measureLag(_panel);
@@ -613,7 +613,7 @@ class _PlayerAppState extends State<PlayerApp>
     final s = widget.session;
     final scene = _sceneLayer(s);
     final game = _gameArea(s, scene);
-    final s2 = widget.session;
+    final session = widget.session;
     return Focus(
       // F1/F12 also while a panel field has the keyboard.
       onKeyEvent: (_, e) =>
@@ -622,7 +622,7 @@ class _PlayerAppState extends State<PlayerApp>
         children: [
           Expanded(child: _playerStack(game)),
           if (_panel) _panelHandle(context),
-          if (_panel) SizedBox(width: _panelWidth, child: _panelView(s2)),
+          if (_panel) SizedBox(width: _panelWidth, child: _panelView(session)),
         ],
       ),
     );

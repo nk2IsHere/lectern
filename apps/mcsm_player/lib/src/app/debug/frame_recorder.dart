@@ -10,10 +10,10 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter_scene/scene.dart';
 // flutter_gpu itself: the copy (flutter_scene's shim re-exports it on
 // native, but its analyzer stub has no texture-to-texture copy).
 import 'package:flutter_gpu/gpu.dart' as gpu;
+import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:vector_math/vector_math.dart';
 

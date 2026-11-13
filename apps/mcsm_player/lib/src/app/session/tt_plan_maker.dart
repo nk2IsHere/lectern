@@ -1,15 +1,15 @@
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 
-import 's2_plan_maker.dart';
+import 'plan_maker.dart';
 
 /// S1's frame plan built from a replica [GameView] on this isolate (the
 /// renderer merge's M3): the runtime frame source over the replica with
 /// the slice's particle emitters, the shown scene's look ([LookFrame]: its
 /// lights, keys and probes) and S1's builder (TtFrameBuilder): the shown
 /// 3D scene, then the UI scenes and other 3D scenes drawn over it.
-class S1PlanMaker implements PlanMaker {
-  S1PlanMaker._(this.view, this.slice, this.builder, this.source, this._fx) {
+class TtPlanMaker implements PlanMaker {
+  TtPlanMaker._(this.view, this.slice, this.builder, this.source, this._fx) {
     // The emitters step on every game frame's own dt as this replica takes
     // it, paused or not, as the look's particle binding steps them (a
     // capture builds only its shots; the same steps keep the same random
@@ -19,7 +19,7 @@ class S1PlanMaker implements PlanMaker {
     };
   }
 
-  static Future<S1PlanMaker> open(
+  static Future<TtPlanMaker> open(
     GameView view,
     String slice, {
     void Function(String)? log,
@@ -54,7 +54,7 @@ class S1PlanMaker implements PlanMaker {
         null => null,
       },
     )..particleEmitters = particles;
-    return S1PlanMaker._(view, slice, TtFrameBuilder(slice), source, particles);
+    return TtPlanMaker._(view, slice, TtFrameBuilder(slice), source, particles);
   }
 
   final GameView view;
@@ -104,7 +104,7 @@ class S1PlanMaker implements PlanMaker {
   });
 
   @override
-  S2Built make(double step, double? aspect, [(int, int)? window]) {
+  BuiltPlan make(double step, double? aspect, [(int, int)? window]) {
     if (window != null) {
       builder
         ..width = window.$1
@@ -121,7 +121,7 @@ class S1PlanMaker implements PlanMaker {
     // The shown 3D scene as the player picks it, then the UI scenes and the
     // other 3D scenes over it, each with its draw answer's camera.
     final shown = firstDrawn3dScene(view.slice, active);
-    final over = s1SceneViews(
+    final over = layerSceneViews(
       view.slice,
       active,
       shown,
@@ -135,7 +135,7 @@ class S1PlanMaker implements PlanMaker {
       for (final (i, v) in source.uiViews.indexed)
         TtView(over[i].$1, v, _frame(over[i].$1), ui: over[i].$3),
     ];
-    return S2Built(builder.build(source, _frame(shown), views: views));
+    return BuiltPlan(builder.build(source, _frame(shown), views: views));
   }
 
   @override

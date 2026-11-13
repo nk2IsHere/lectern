@@ -6,17 +6,18 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 
-import 's2_build_isolate.dart';
-import 's2_plan_maker.dart';
+import 'build_isolate.dart';
+import 'frame_plan_maker.dart';
+import 'plan_maker.dart';
 
-/// S2's renderer in the player: each applied frame, S2's frame plan built
-/// from the replica (the frame source the checks compare with the oracle)
-/// and run on this GPU; the painter shows the last finished frame's back
-/// buffer, its UI scenes included. The plan is built on the S2 build
-/// isolate ([S2BuildIsolate]) when there is one, else here. The scene's S1
-/// host keeps only the agents' nodes (SceneHost.drawn).
-class S2LookHost {
-  S2LookHost._(
+/// The renderer in the player, for either season: each applied frame, the
+/// frame plan its [PlanMaker] builds from the replica (FramePlanMaker's
+/// exe passes or TtPlanMaker's Telltale effects), run on this GPU; the
+/// painter shows the last finished frame's back buffer, its UI scenes
+/// included. The plan is built on the build isolate ([BuildIsolate]) when
+/// there is one, else here. The scene hosts keep only the agents' nodes.
+class RenderHost {
+  RenderHost._(
     this.view,
     this.runner,
     this._log,
@@ -28,16 +29,16 @@ class S2LookHost {
 
   /// The S2 renderer for [slice] with its shader [index]: its plans built
   /// by [remote] when given, else on this isolate.
-  static S2LookHost open(
+  static RenderHost open(
     GameView view,
     String slice,
     ShaderIndex index, {
     required void Function(String) log,
     RenderPrefs prefs = const RenderPrefs(),
-    S2BuildIsolate? remote,
+    BuildIsolate? remote,
   }) {
     final maker = remote == null
-        ? (S2PlanMaker(view, index, prefs: prefs)..builder.assets.warmRigs())
+        ? (FramePlanMaker(view, index, prefs: prefs)..builder.assets.warmRigs())
         : null;
     final runner =
         FrameRunner(
@@ -48,25 +49,25 @@ class S2LookHost {
           // are never changed once read.
           ..keepBlocks = remote != null;
     // Our renderer's pulled passes (the own-renderer design, R0) over the
-    // slice's fresh cooked cache, or MCSM_S2_PULLED's (`off`: none).
+    // slice's fresh cooked cache, or MCSM_PULLED's (`off`: none).
     if (pulledDir(slice) case final cooked?) {
       runner.pulled = Pulled(cooked);
-      log('s2: pulled passes from $cooked');
+      log('renderer: pulled passes from $cooked');
     }
-    return S2LookHost._(view, runner, log, maker, remote);
+    return RenderHost._(view, runner, log, maker, remote);
   }
 
   /// A renderer for [slice] whose plans [maker] builds on this isolate, or
-  /// [remote] on its own (S1's: s1_plan_maker.dart), over the slice's
+  /// [remote] on its own (S1's: tt_plan_maker.dart), over the slice's
   /// shader [index].
-  static S2LookHost openWith(
+  static RenderHost openWith(
     GameView view,
     String slice,
     ShaderIndex index,
     PlanMaker? maker, {
     required void Function(String) log,
-    S2BuildIsolate? remote,
-  }) => S2LookHost._(
+    BuildIsolate? remote,
+  }) => RenderHost._(
     view,
     FrameRunner(Assets(slice, index))
       ..warn = log
@@ -92,7 +93,7 @@ class S2LookHost {
   final bool everyFrame;
   final void Function(String) _log;
   final PlanMaker? _maker;
-  final S2BuildIsolate? _remote;
+  final BuildIsolate? _remote;
 
   /// The run's own render settings anew (`--render-pref`'s keys, changed by
   /// the F1 panel), over the game's prefs from the next frame built.
@@ -115,7 +116,7 @@ class S2LookHost {
   int _built = -1;
   int skipped = 0;
 
-  /// Pictures painted for the first time so far (the run trace's `s2`).
+  /// Pictures painted for the first time so far (the run trace's `render`).
   int shown = 0;
 
   /// What the next picture waits for now, for the run trace: room on the
@@ -176,7 +177,7 @@ class S2LookHost {
   void frame(double dt) {
     if (_inFlight >= (_remote == null ? 2 : 3)) {
       skipped++;
-      onTiming?.call('count.s2.skipped', 1);
+      onTiming?.call('count.render.skipped', 1);
       _carried += dt;
       _skippedFrame = view.frame;
       return;
@@ -185,11 +186,11 @@ class S2LookHost {
     _carried = 0;
     if (_remote case final r?) {
       _built = view.frame;
-      onTiming?.call('s2.forward', r.forwardMs);
+      onTiming?.call('render.forward', r.forwardMs);
       r.forwardMs = 0;
       if (r.aheadMs > 0) {
         // A background scene's listing and encoding since the last frame.
-        onTiming?.call('s2.aheadList', r.aheadMs);
+        onTiming?.call('render.aheadList', r.aheadMs);
         r.aheadMs = 0;
       }
       _inFlight++;
@@ -199,7 +200,7 @@ class S2LookHost {
         _pending = built
             .then(
               (b) => _runWhenRoom(b, asked),
-              onError: (Object e) => _once('s2 frame build failed: $e'),
+              onError: (Object e) => _once('frame build failed: $e'),
             )
             .whenComplete(() => _inFlight--);
         return;
@@ -209,17 +210,17 @@ class S2LookHost {
       built.then(
         (b) => _arrived(_Waiting(b, asked, done)),
         onError: (Object e) {
-          _once('s2 frame build failed: $e');
+          _once('frame build failed: $e');
           done.complete();
         },
       );
       return;
     }
-    final S2Built built;
+    final BuiltPlan built;
     try {
       built = _maker!.make(step, _aspect, _window);
     } catch (e, st) {
-      _once('s2 frame build failed: $e\n$st');
+      _once('frame build failed: $e\n$st');
       return;
     }
     _built = view.frame;
@@ -291,7 +292,7 @@ class S2LookHost {
     w.arrivedUs = w.asked.elapsedMicroseconds;
     _report(w.built);
     if (_waiting case final old?) {
-      onTiming?.call('count.s2.dropped', 1);
+      onTiming?.call('count.render.dropped', 1);
       _prepare(old.built);
       old.done.complete();
     }
@@ -313,9 +314,9 @@ class S2LookHost {
     _waiting = null;
     // At least a little, so the frame's first record counts.
     _recordedMs += runner.lastRecordMs > 0.01 ? runner.lastRecordMs : 0.01;
-    onTiming?.call('s2.awaitPlan', w.arrivedUs / 1000);
+    onTiming?.call('render.awaitPlan', w.arrivedUs / 1000);
     onTiming?.call(
-      's2.awaitRoom',
+      'render.awaitRoom',
       (w.asked.elapsedMicroseconds - w.arrivedUs) / 1000,
     );
     final run = _record(w.built);
@@ -335,15 +336,15 @@ class S2LookHost {
   /// Runs [b]'s plan once fewer than two frames are on the GPU (plans
   /// arrive in order, and wait in it). [asked] runs from its build
   /// request: profiles split the frame's wait into the plan's
-  /// (`s2.awaitPlan`) and the GPU's room (`s2.awaitRoom`).
-  Future<void> _runWhenRoom(S2Built b, Stopwatch asked) async {
+  /// (`render.awaitPlan`) and the GPU's room (`render.awaitRoom`).
+  Future<void> _runWhenRoom(BuiltPlan b, Stopwatch asked) async {
     final arrived = asked.elapsedMicroseconds;
     while (_onGpu.length >= 2) {
       await _onGpu.first;
     }
-    onTiming?.call('s2.awaitPlan', arrived / 1000);
+    onTiming?.call('render.awaitPlan', arrived / 1000);
     onTiming?.call(
-      's2.awaitRoom',
+      'render.awaitRoom',
       (asked.elapsedMicroseconds - arrived) / 1000,
     );
     final run = _run(b);
@@ -354,20 +355,22 @@ class S2LookHost {
 
   /// Runs [b]'s plan, its potential draws made ready first; null when it
   /// has none.
-  Future<void>? _run(S2Built b) {
+  Future<void>? _run(BuiltPlan b) {
     _report(b);
     return _record(b);
   }
 
   /// [b]'s warnings and build timings.
-  void _report(S2Built b) {
+  void _report(BuiltPlan b) {
     for (final w in b.warnings) {
-      _once('s2: $w');
+      _once('renderer: $w');
     }
     if (onTiming case final t?) {
       for (final MapEntry(:key, :value) in b.timings.entries) {
         t(
-          key.startsWith('count.') ? 'count.s2.${key.substring(6)}' : 's2.$key',
+          key.startsWith('count.')
+              ? 'count.render.${key.substring(6)}'
+              : 'render.$key',
           value,
         );
       }
@@ -376,31 +379,31 @@ class S2LookHost {
 
   /// What agents new to [b]'s frame could draw, made ready, so a cut to
   /// them later does not stall.
-  void _prepare(S2Built b) {
+  void _prepare(BuiltPlan b) {
     if (b.potential.isEmpty) return;
     runner.prepare(b.potential).catchError((Object e) {
-      _once('s2 prepare failed: $e');
+      _once('prepare failed: $e');
     });
   }
 
   /// Records [b]'s plan and submits it, its potential draws made ready
   /// first; null when it has none.
-  Future<void>? _record(S2Built b) {
+  Future<void>? _record(BuiltPlan b) {
     if (onTiming case final t?) {
       // The last finished frame's command recording and GPU time.
-      t('count.s2.records', 1);
-      t('s2.record', runner.lastRecordMs);
-      t('s2.gpu', runner.lastGpuMs);
-      t('s2.gpuOwn', runner.lastGpuOwnMs);
+      t('count.render.records', 1);
+      t('render.record', runner.lastRecordMs);
+      t('render.gpu', runner.lastGpuMs);
+      t('render.gpuOwn', runner.lastGpuOwnMs);
       // Its first-use work: asset loads and pipeline creation.
-      t('s2.recordLoad', runner.lastLoadMs);
-      t('s2.pipelines', runner.lastPipelineMs);
-      t('s2.prepare', runner.lastPrepareMs);
-      t('s2.record.setup', runner.lastSetupMs);
-      t('s2.record.render', runner.lastRenderMs);
-      t('s2.record.compute', runner.lastComputeMs);
-      t('count.s2.draws', runner.lastDraws.toDouble());
-      t('count.s2.dispatches', runner.lastDispatches.toDouble());
+      t('render.recordLoad', runner.lastLoadMs);
+      t('render.pipelines', runner.lastPipelineMs);
+      t('render.prepare', runner.lastPrepareMs);
+      t('render.record.setup', runner.lastSetupMs);
+      t('render.record.render', runner.lastRenderMs);
+      t('render.record.compute', runner.lastComputeMs);
+      t('count.render.draws', runner.lastDraws.toDouble());
+      t('count.render.dispatches', runner.lastDispatches.toDouble());
     }
     final plan = b.plan;
     if (plan == null) return null;
@@ -411,7 +414,7 @@ class S2LookHost {
         .then(
           (_) {},
           onError: (Object e, StackTrace st) {
-            _once('s2 frame failed on the GPU: $e\n$st');
+            _once('frame failed on the GPU: $e\n$st');
           },
         );
   }
@@ -468,7 +471,7 @@ class S2LookHost {
     _aheadListing = _aheadPreparing = false;
     _aheadDraws.clear();
     _log(
-      's2 ahead $scene $how: $_aheadCount draws in '
+      'ahead $scene $how: $_aheadCount draws in '
       '${_aheadClock.elapsedMilliseconds} ms',
     );
     if (_aheadWaiting.isNotEmpty) ahead(_aheadWaiting.removeAt(0));
@@ -493,7 +496,7 @@ class S2LookHost {
             },
             onError: (Object e) {
               _aheadListing = false;
-              _once('s2 background warm-up failed: $e');
+              _once('background warm-up failed: $e');
               if (_ahead == scene) _endAhead(scene, 'failed');
             },
           );
@@ -511,12 +514,15 @@ class S2LookHost {
         .then(
           (n) {
             _aheadPreparing = false;
-            onTiming?.call('s2.aheadPrepare', sw.elapsedMicroseconds / 1000);
+            onTiming?.call(
+              'render.aheadPrepare',
+              sw.elapsedMicroseconds / 1000,
+            );
             if (_ahead == scene) _aheadDraws.removeRange(0, n);
           },
           onError: (Object e) {
             _aheadPreparing = false;
-            _once('s2 background prepare failed: $e');
+            _once('background prepare failed: $e');
           },
         );
   }
@@ -528,7 +534,7 @@ class S2LookHost {
   /// in its blocking scene open, so the scene's later frames (the first
   /// after a RenderDelay, a cut to new agents) don't stall play while the
   /// game's clamped dt loses the wall time (formats/s2/exe.md "The recap
-  /// at the wall clock"). Timed as `load.s2warm`.
+  /// at the wall clock"). Timed as `load.warm`.
   Future<void> warm(String scene) async {
     final sw = Stopwatch()..start();
     // A scene shown once is ready: no background warm-up when it is
@@ -552,7 +558,7 @@ class S2LookHost {
     try {
       draws = [...early, ..._maker!.sceneDraws(scene)];
     } catch (e, st) {
-      _once('s2 scene warm-up failed: $e\n$st');
+      _once('scene warm-up failed: $e\n$st');
       return;
     }
     await _prepareAll(draws, sw, scene, listed: sw.elapsedMicroseconds / 1000);
@@ -563,12 +569,12 @@ class S2LookHost {
   static const _warmChunkMs = 30.0;
 
   /// [warm] with the build isolate: [scene]'s draws listed a chunk at a time
-  /// (S2PlanMaker.warmNext, going on from a background warm-up's place)
+  /// (FramePlanMaker.warmNext, going on from a background warm-up's place)
   /// while the UI makes the chunk before ready, then the agents that
-  /// listing left out (S2PlanMaker.sceneDraws); the same draws as one
+  /// listing left out (FramePlanMaker.sceneDraws); the same draws as one
   /// listing then one making ready, the two isolates' halves overlapped.
   Future<void> _warmInChunks(
-    S2BuildIsolate r,
+    BuildIsolate r,
     String scene,
     List<DrawPlan> early,
     Stopwatch sw,
@@ -583,7 +589,7 @@ class S2LookHost {
         try {
           await runner.prepare(draws);
         } catch (e) {
-          _once('s2 prepare failed: $e');
+          _once('prepare failed: $e');
         }
         loadMs += runner.lastPrepareLoadMs;
         pipelineMs += runner.lastPreparePipelineMs;
@@ -607,14 +613,14 @@ class S2LookHost {
       listed += (sw.elapsedMicroseconds - at) / 1000;
       prepare(rest);
     } catch (e, st) {
-      _once('s2 scene warm-up failed: $e\n$st');
+      _once('scene warm-up failed: $e\n$st');
     }
     await ready;
     final ms = sw.elapsedMicroseconds / 1000;
-    onTiming?.call('load.s2warm', ms);
+    onTiming?.call('load.warm', ms);
     String f(double v) => v.toStringAsFixed(1);
     _log(
-      's2 warm-up $scene: $count draws, ${f(ms)} ms (listing ${f(listed)} '
+      'warm-up $scene: $count draws, ${f(ms)} ms (listing ${f(listed)} '
       'in chunks while the last made ready, loads ${f(loadMs)}, pipelines '
       '${f(pipelineMs)}, textures ${f(textureMs)}, $errors draws left to '
       'their frame)',
@@ -631,13 +637,13 @@ class S2LookHost {
     try {
       await runner.prepare(draws);
     } catch (e) {
-      _once('s2 prepare failed: $e');
+      _once('prepare failed: $e');
     }
     final ms = sw.elapsedMicroseconds / 1000;
-    onTiming?.call('load.s2warm', ms);
+    onTiming?.call('load.warm', ms);
     String f(double v) => v.toStringAsFixed(1);
     _log(
-      's2 warm-up $scene: ${draws.length} draws, ${f(ms)} ms (listing '
+      'warm-up $scene: ${draws.length} draws, ${f(ms)} ms (listing '
       '${f(listed)}, loads ${f(runner.lastPrepareLoadMs)}, pipelines '
       '${f(runner.lastPreparePipelineMs)}, failed pipelines '
       '${f(runner.lastPrepareFailedMs)}, layouts '
@@ -726,7 +732,7 @@ class S2LookHost {
 /// arrival on it, and the completer that ends its frame's flight.
 final class _Waiting {
   _Waiting(this.built, this.asked, this.done);
-  final S2Built built;
+  final BuiltPlan built;
   final Stopwatch asked;
   final Completer<void> done;
   int arrivedUs = 0;

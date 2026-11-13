@@ -11,18 +11,20 @@ import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show SliceIndex;
 
 import '../../sim/isolate_sim.dart' show raiseThreadQos;
-import 's1_plan_maker.dart';
-import 's2_plan_maker.dart';
+import 'frame_plan_maker.dart';
+import 'plan_maker.dart';
+import 'tt_plan_maker.dart';
 
-/// The UI side of the S2 build isolate.
-class S2BuildIsolate {
-  S2BuildIsolate._(this._isolate, this._send, this._ports, this._post);
+/// The UI side of the build isolate (the frame plans built off the UI
+/// isolate, over a replica of the game kept in step with the UI's).
+class BuildIsolate {
+  BuildIsolate._(this._isolate, this._send, this._ports, this._post);
 
   /// Spawns the build isolate over [slice]: its log lines go to [log]; the
   /// ops its replica owes the sim (touches, log lines) and the pose
   /// releases it allows go to [post].
-  /// [s1]: S1's plans (S1PlanMaker), else S2's.
-  static Future<S2BuildIsolate> spawn(
+  /// [s1]: S1's plans (TtPlanMaker), else S2's.
+  static Future<BuildIsolate> spawn(
     String slice, {
     required void Function(String) log,
     required void Function(InputOp op) post,
@@ -34,17 +36,17 @@ class S2BuildIsolate {
       _main,
       (replies.sendPort, slice, prefs, s1),
       onError: errors.sendPort,
-      debugName: 'mcsm s2 build',
+      debugName: 'mcsm plan build',
     );
     final ready = Completer<SendPort>();
-    late final S2BuildIsolate b;
+    late final BuildIsolate b;
     errors.listen((e) {
       final m = e is List ? '${e.first}\n${e.length > 1 ? e[1] : ''}' : '$e';
       if (!ready.isCompleted) {
-        ready.completeError(StateError('s2 build isolate: $m'));
+        ready.completeError(StateError('build isolate: $m'));
         return;
       }
-      b._fail('s2 build isolate: $m');
+      b._fail('build isolate: $m');
     });
     replies.listen((m) {
       switch (m) {
@@ -57,7 +59,7 @@ class S2BuildIsolate {
       }
     });
     final port = await ready.future;
-    return b = S2BuildIsolate._(isolate, port, [replies, errors], post);
+    return b = BuildIsolate._(isolate, port, [replies, errors], post);
   }
 
   final Isolate _isolate;
@@ -66,7 +68,7 @@ class S2BuildIsolate {
   final void Function(InputOp op) _post;
   final _reader = PlanReader();
   int _ids = 0;
-  final _builds = <int, Completer<S2Built>>{};
+  final _builds = <int, Completer<BuiltPlan>>{};
   final _warms = <int, Completer<List<DrawPlan>>>{};
   final _aheads = <int, Completer<(List<DrawPlan>, bool)>>{};
   String? _failed;
@@ -125,7 +127,7 @@ class S2BuildIsolate {
           return;
         }
         c?.complete(
-          S2Built(
+          BuiltPlan(
             read?.$1,
             potential: read?.$2 ?? const [],
             warnings: warnings,
@@ -195,11 +197,11 @@ class S2BuildIsolate {
   }
 
   /// The plan of the frame forwarded last, with a game step of [step],
-  /// sized as S2PlanMaker.make sizes it for [aspect] and [window].
-  Future<S2Built> build(double step, double? aspect, [(int, int)? window]) {
+  /// sized as FramePlanMaker.make sizes it for [aspect] and [window].
+  Future<BuiltPlan> build(double step, double? aspect, [(int, int)? window]) {
     if (_failed case final f?) return Future.error(StateError(f));
     final id = ++_ids;
-    final c = _builds[id] = Completer<S2Built>();
+    final c = _builds[id] = Completer<BuiltPlan>();
     _send.send(('build', id, (step, aspect, window)));
     return c.future;
   }
@@ -215,7 +217,7 @@ class S2BuildIsolate {
 
   /// The next of [scene]'s draws while it is added and not shown, listed
   /// for about [budgetMs] between the frames' builds
-  /// (S2PlanMaker.warmNext), and whether every agent is listed.
+  /// (FramePlanMaker.warmNext), and whether every agent is listed.
   Future<(List<DrawPlan>, bool)> warmNext(String scene, double budgetMs) {
     if (_failed case final f?) return Future.error(StateError(f));
     final id = ++_ids;
@@ -229,7 +231,7 @@ class S2BuildIsolate {
   double aheadMs = 0;
 
   void close() {
-    _fail('the s2 build isolate closed');
+    _fail('the build isolate closed');
     _isolate.kill();
     for (final p in _ports) {
       p.close();
@@ -244,12 +246,12 @@ class S2BuildIsolate {
     final ops = <InputOp>[];
     final view = GameView(SliceIndex(slice))
       ..onInput = (op) {
-        // This replica's releases are the UI's (S2BuildIsolate.release).
+        // This replica's releases are the UI's (BuildIsolate.release).
         if (op is! ReleaseOp) ops.add(op);
       };
     final PlanMaker maker;
     if (s1) {
-      maker = await S1PlanMaker.open(
+      maker = await TtPlanMaker.open(
         view,
         slice,
         log: (line) => reply.send(('log', line)),
@@ -257,11 +259,11 @@ class S2BuildIsolate {
     } else {
       final index = ShaderIndex.load(slice);
       if (index == null) throw StateError('no S2 shaders in $slice');
-      final s2 = S2PlanMaker(view, index, prefs: prefs);
+      final frames = FramePlanMaker(view, index, prefs: prefs);
       // The rigs' material props, read off this isolate before the first
       // scene's warm-up needs them.
-      s2.builder.assets.warmRigs();
-      maker = s2;
+      frames.builder.assets.warmRigs();
+      maker = frames;
     }
     final writer = PlanWriter();
     List<InputOp> takeOps() {

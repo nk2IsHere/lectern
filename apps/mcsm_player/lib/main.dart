@@ -7,7 +7,7 @@ import 'package:mcsm_slice_scene/mcsm_slice_scene.dart'
 
 import 'src/app/capture_mode.dart';
 import 'src/app/debug/gpu_pass_log.dart';
-import 'src/app/debug/s2_replay.dart';
+import 'src/app/debug/plan_replay.dart';
 import 'src/app/launch/args.dart';
 import 'src/app/player_host.dart';
 
@@ -42,9 +42,9 @@ Future<void> main(List<String> argv) async {
   WidgetsFlutterBinding.ensureInitialized();
   // MCSM_GPU_PASS_LOG=<file>: which pass submitted each command buffer
   // (debug/gpu_pass_log.dart), for reading a Metal System Trace.
-  if (_opt(argv, 's2-replay') case final dir?) {
+  if (_opt(argv, 'plan-replay') case final dir?) {
     try {
-      await runS2Replay(dir, _opt(argv, 'slice')!, log: log);
+      await runPlanReplay(dir, _opt(argv, 'slice')!, log: log);
       exit(0);
     } catch (e, st) {
       log('error: $e\n$st');

@@ -26,7 +26,7 @@ extension _PlayerStack on _PlayerAppState {
                 child: CustomPaint(
                   painter: _ScenePainter(
                     s.shownScene,
-                    paintFrame: s.s2!.paint,
+                    paintFrame: s.renderer!.paint,
                     held: !s.presenting,
                     afterRender: s.drawOverlay,
                     viewportOf: _screen,
@@ -36,7 +36,7 @@ extension _PlayerStack on _PlayerAppState {
                         _frames.painted(
                           scene,
                           paced: paced,
-                          source: s.s2?.runner.presented,
+                          source: s.renderer?.runner.presented,
                         );
                       }
                       // A new frame for the review's history: not a repeat
@@ -58,7 +58,7 @@ extension _PlayerStack on _PlayerAppState {
                               )
                             : null,
                         // S2's renderer draws the whole frame itself.
-                        source: s.s2?.runner.presented,
+                        source: s.renderer?.runner.presented,
                       );
                     },
                   ),

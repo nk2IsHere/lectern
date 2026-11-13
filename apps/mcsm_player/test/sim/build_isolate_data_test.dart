@@ -14,8 +14,8 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_player/src/app/launch/args.dart';
-import 'package:mcsm_player/src/app/session/s2_build_isolate.dart';
-import 'package:mcsm_player/src/app/session/s2_plan_maker.dart';
+import 'package:mcsm_player/src/app/session/build_isolate.dart';
+import 'package:mcsm_player/src/app/session/frame_plan_maker.dart';
 import 'package:mcsm_player/src/sim/isolate_sim.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show SliceIndex;
 
@@ -47,7 +47,7 @@ void main() {
       ]);
       final sim = await IsolateSim.spawn(a, log: (_) {});
       addTearDown(sim.close);
-      final build = await S2BuildIsolate.spawn(
+      final build = await BuildIsolate.spawn(
         _slice,
         log: (_) {},
         post: sim.post,
@@ -57,7 +57,7 @@ void main() {
         ..onApply = build.forward
         ..onApplyDraw = build.forwardDraw
         ..onInput = (op) => op is ReleaseOp ? build.release(op) : sim.post(op);
-      final here = S2PlanMaker(view, ShaderIndex.load(_slice)!);
+      final here = FramePlanMaker(view, ShaderIndex.load(_slice)!);
       view.apply(await sim.snapshot());
       sim.startAudio(null);
       var compared = 0;

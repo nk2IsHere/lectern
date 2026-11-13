@@ -4,47 +4,18 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart' show pulledDir;
 
-/// One frame's build: its plan (null when no camera shows), the draws of
-/// agents new to it for the runner to make ready first, the builder's
-/// warnings and CPU time per pass group.
-final class S2Built {
-  const S2Built(
-    this.plan, {
-    this.potential = const [],
-    this.warnings = const [],
-    this.timings = const {},
-  });
-  final FramePlan? plan;
-  final List<DrawPlan> potential;
-  final List<String> warnings;
-  final Map<String, double> timings;
-}
+import 'plan_maker.dart';
 
-/// What a look host builds its plans with: S2's maker, or S1's
-/// (s1_plan_maker.dart) on the same runner.
-abstract interface class PlanMaker {
-  /// The replica's current frame (S2PlanMaker.make).
-  S2Built make(double step, double? aspect, [(int, int)? window]);
-
-  /// What every agent of [scene] could draw (S2PlanMaker.sceneDraws).
-  List<DrawPlan> sceneDraws(String scene);
-
-  /// The next of [scene]'s draws to make ready (S2PlanMaker.warmNext).
-  (List<DrawPlan>, bool) warmNext(String scene, double budgetMs);
-
-  /// The run's own render settings anew.
-  set prefs(RenderPrefs prefs);
-}
-
-/// S2's frame plan built from a replica [GameView]: the frame source the
+/// The exe passes' frame plan (S2's slices) built from a replica
+/// [GameView]: the frame source the
 /// checks compare with the oracle over the replica, and the frame builder
 /// with what it keeps from frame to frame. The player runs it on its UI
 /// isolate (an inline sim) or on the build isolate over a replica kept in
-/// step with the UI's (S2BuildIsolate).
-class S2PlanMaker implements PlanMaker {
-  S2PlanMaker(this.view, ShaderIndex index, {RenderPrefs? prefs})
+/// step with the UI's (BuildIsolate).
+class FramePlanMaker implements PlanMaker {
+  FramePlanMaker(this.view, ShaderIndex index, {RenderPrefs? prefs})
     : builder = FrameBuilder(index, prefs: prefs ?? const RenderPrefs())
-        // The pulled passes (pulledDir, as S2LookHost decides them) take
+        // The pulled passes (pulledDir, as RenderHost decides them) take
         // their opaque batches as kept rows (the own-renderer design, R0c).
         ..rows = pulledDir(File(index.dir).parent.path) != null,
       source = RuntimeFrameSource(
@@ -54,7 +25,7 @@ class S2PlanMaker implements PlanMaker {
         cameraView: () => view.shownHidden ? null : view.shownCamera,
         // The drawn UI scenes with the draw answers' cameras, and their
         // texts as the player lays them out (S2's UI views).
-        uiScenes: () => s2UiSceneViews(view.slice, [
+        uiScenes: () => uiSceneViews(view.slice, [
           for (final s in view.active)
             (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
         ], (name) => view.cameras[name.toLowerCase()]),
@@ -97,7 +68,7 @@ class S2PlanMaker implements PlanMaker {
   /// known (real time), else its back buffer shaped for a window of
   /// [aspect] around the 1280 × 720 view (captures).
   @override
-  S2Built make(double step, double? aspect, [(int, int)? window]) {
+  BuiltPlan make(double step, double? aspect, [(int, int)? window]) {
     if (window != null) {
       builder.fitWindow(window.$1, window.$2);
     } else if (aspect != null) {
@@ -107,7 +78,7 @@ class S2PlanMaker implements PlanMaker {
       ..scene = view.bottomScene
       ..step = step;
     final plan = builder.build(source);
-    return S2Built(
+    return BuiltPlan(
       plan,
       potential: plan == null ? const [] : builder.potentialDraws,
       warnings: builder.warnings,

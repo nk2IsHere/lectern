@@ -5,14 +5,15 @@ import 'dart:typed_data';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 
-/// `--s2-replay=<dir> --slice=<slice>`: runs the S2 frame plan in
+/// `--plan-replay=<dir> --slice=<slice>`: runs a frame plan (either
+/// builder's, from mcsm_game's `route_plan`) in
 /// `<dir>/plan.json` (blobs in `<dir>/blob/`) on this GPU and writes every
 /// target's first mip and layer as stored to `<dir>/ours/<target>.bin`, for
 /// checking the S2 frame's GPU side pass by pass against the exe's targets
 /// (the research tool replay_plan.py builds a plan from an oracle
-/// capture). With `MCSM_S2_PULLED=<cooked dir>` the G-buffer pass is drawn
+/// capture). With `MCSM_PULLED=<cooked dir>` the G-buffer pass is drawn
 /// in pulled form and the targets go to `<dir>/ours_pulled/`.
-Future<void> runS2Replay(
+Future<void> runPlanReplay(
   String dir,
   String slice, {
   required void Function(String) log,
@@ -36,10 +37,10 @@ Future<void> runS2Replay(
     ..keepBlocks = true
     // Its targets are read back after the runs.
     ..keepStores = true;
-  // MCSM_S2_PULLED=<cooked dir>: the G-buffer pass in our renderer's pulled
+  // MCSM_PULLED=<cooked dir>: the G-buffer pass in our renderer's pulled
   // form (the own-renderer design, R0), its targets to `ours_pulled/`
   // (`off`, as the player reads it: the plan's records).
-  final cooked = switch (Platform.environment['MCSM_S2_PULLED']) {
+  final cooked = switch (Platform.environment['MCSM_PULLED']) {
     'off' => null,
     final c => c,
   };
@@ -47,17 +48,15 @@ Future<void> runS2Replay(
   final sw = Stopwatch()..start();
   final ok = await runner.run(plan);
   log(
-    's2 replay: ${plan.passes.length} passes, GPU ${ok ? 'done' : 'FAILED'} '
+    'plan replay: ${plan.passes.length} passes, GPU ${ok ? 'done' : 'FAILED'} '
     'in ${sw.elapsedMilliseconds} ms (record ${_ms(runner.lastRecordMs)}: '
     'pipelines ${_ms(runner.lastPipelineMs)}, '
     'loads ${_ms(runner.lastLoadMs)}; GPU ${_ms(runner.lastGpuMs)})',
   );
-  // MCSM_S2_REPLAY_BENCH=<n>: the plan recorded n times more, each after
+  // MCSM_REPLAY_BENCH=<n>: the plan recorded n times more, each after
   // the last is done on the GPU, and the record's CPU time printed (a
   // still frame's: every draw recorded before).
-  final bench = int.tryParse(
-    Platform.environment['MCSM_S2_REPLAY_BENCH'] ?? '',
-  );
+  final bench = int.tryParse(Platform.environment['MCSM_REPLAY_BENCH'] ?? '');
   if (bench != null && bench > 0) {
     final record = <double>[], render = <double>[], compute = <double>[];
     final gpuOwn = <double>[];
@@ -76,7 +75,7 @@ Future<void> runS2Replay(
     }
 
     log(
-      's2 replay bench: $bench runs, record p10 ${p(record, .1)} p50 '
+      'plan replay bench: $bench runs, record p10 ${p(record, .1)} p50 '
       '${p(record, .5)} p90 ${p(record, .9)} ms (render p50 '
       '${p(render, .5)}, compute p50 ${p(compute, .5)}); GPU p50 '
       '${p(gpuOwn, .5)} p90 ${p(gpuOwn, .9)} ms',
@@ -92,14 +91,14 @@ Future<void> runS2Replay(
       try {
         bytes = await runner.readTarget(name, layer: layer);
       } catch (e) {
-        log('s2 replay: $name not read back: $e');
+        log('plan replay: $name not read back: $e');
         break;
       }
       final suffix = spec.layers > 1 ? '.L$layer' : '';
       File('${out.path}/$name$suffix.bin').writeAsBytesSync(bytes);
     }
   }
-  log('s2 replay: targets in ${out.path}');
+  log('plan replay: targets in ${out.path}');
 }
 
 String _ms(double ms) => '${ms.toStringAsFixed(0)} ms';

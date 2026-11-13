@@ -4,9 +4,9 @@
 # System Trace of it; gpu-intervals.xml and passes.txt in <out dir>.
 B=$1 P=$2 out=$3
 rm -rf "${out:?}"; mkdir -p $out
-export MCSM_DATA=${MCSM_DATA:?set MCSM_DATA} MCSM_BACKGROUND=1 MCSM_S2_REPLAY_BENCH=600 MCSM_S2_PASS_LOG=$out/passes.txt
+export MCSM_DATA=${MCSM_DATA:?set MCSM_DATA} MCSM_BACKGROUND=1 MCSM_REPLAY_BENCH=600 MCSM_RENDER_PASS_LOG=$out/passes.txt
 echo "load $(sysctl -n vm.loadavg)" > $out/load.txt
-$B --s2-replay=$P --slice=${SLICE:-$MCSM_DATA/converted/s2/slices/ep201} --background=on --saves=off > $out/stdout.log 2>&1 &
+$B --plan-replay=$P --slice=${SLICE:-$MCSM_DATA/converted/s2/slices/ep201} --background=on --saves=off > $out/stdout.log 2>&1 &
 pid=$!
 for i in $(seq 1 240); do [[ -s $out/passes.txt ]] && break; kill -0 $pid 2>/dev/null || break; sleep 0.5; done
 sleep 4
