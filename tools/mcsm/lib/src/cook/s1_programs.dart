@@ -4,9 +4,9 @@ import '../slice/shader_bundle.dart';
 import '../slice/shader_bundle_cache.dart';
 
 /// One of S1's programs in the effect form (the renderer merge's design,
-/// M1a): [emitted], the GLSL flutter_scene's build makes from an S1 `.fmat`
-/// (the player's build leaves it in mcsm_look_scene's `build/fmat`), as the
-/// shader index reflects and the runner binds it, its arithmetic unchanged.
+/// M1a): [emitted], a program of mcsm_look_scene's `shaders/tt_mesh` (S1's
+/// materials in flutter_scene's material form), as the shader index
+/// reflects and the runner binds it, its arithmetic unchanged.
 /// Includes are inlined and conditionals resolved but the backend's, so the
 /// index sees exactly what is compiled; a `uniform sampler2D` becomes a
 /// texture and a sampler paired by `#define <texture>_S s<n>`; vertex inputs

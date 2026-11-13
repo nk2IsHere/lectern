@@ -28,8 +28,8 @@ class CookCommand extends Command<int> {
       ..addOption(
         's1-emitted',
         help:
-            "An S1 slice's programs: the GLSL flutter_scene's build emits "
-            "from S1's .fmat materials (default: mcsm_look_scene's build).",
+            "An S1 slice's mesh, outline, particle and text programs "
+            "(default: mcsm_look_scene's shaders/tt_mesh).",
       );
   }
   final StringSink out;
@@ -58,7 +58,7 @@ class CookCommand extends Command<int> {
       final repo = _repo();
       final emitted =
           (argResults!['s1-emitted'] as String?) ??
-          '$repo/packages/mcsm_look_scene/build/fmat/materials';
+          '$repo/packages/mcsm_look_scene/shaders/tt_mesh';
       // S1's own shaders (the look's post, shadows and instancing), by
       // their bundles' manifests, and flutter_scene's full-screen stage
       // its post passes draw with.
