@@ -296,6 +296,26 @@ void main() {
       p.gameLogicAgent = 'Reuben';
       expect(rules.test(rule(conditions: grp(1, [it]))), isFalse);
     });
+
+    // Minecraft2.exe: a GUID-named item is a dialog node's execution count
+    // (formats/telltale/dialog-runtime.md, "Dialog-node items").
+    test('a GUID item reads the node count where the exe has them', () {
+      const guid = '{B7050F99-0E7F-454A-AA18-3383457670CA}';
+      const count = FlowSym(0xe67774d2cf3bc1c6, 'Execution Count');
+      final counts = {symbolOf(guid): 1};
+      final node = RuleEngine(p, nodeExecutions: (id) => counts[id] ?? 0);
+      final atLeastOnce = item(guid, [(count, 'int32', 1, 4, false, null)]);
+      final r = rule(conditions: grp(1, [atLeastOnce]));
+      expect(node.test(r), isTrue);
+      counts.clear();
+      expect(node.test(r), isFalse);
+      // Another key of a node item is missing.
+      final other = item(guid, [(kA, 'int32', 1, 0, true, null)]);
+      expect(node.test(rule(conditions: grp(1, [other]))), isFalse);
+      // GameApp.exe: no such agent, so the key is skipped (false).
+      counts[symbolOf(guid)] = 1;
+      expect(rules.test(r), isFalse);
+    });
   });
 
   group('perform', () {

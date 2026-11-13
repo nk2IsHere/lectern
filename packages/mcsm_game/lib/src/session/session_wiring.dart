@@ -53,13 +53,17 @@ extension _GameSessionWiring on GameSession {
         }
       };
     }
-    dlg = DlgManager(SessionFlowHost(this))
-      ..onNodeEventBegin = (id) {
-        events
-          ..begin()
-          ..add(GameSession._executingDialogNode, LoggedValue.symbol(id));
-      }
-      ..onNodeEventEnd = () => events.end(frame: frame);
+    dlg =
+        DlgManager(
+            SessionFlowHost(this),
+            dialogNodeItems: season.engineRules.dialogNodeItems,
+          )
+          ..onNodeEventBegin = (id) {
+            events
+              ..begin()
+              ..add(GameSession._executingDialogNode, LoggedValue.symbol(id));
+          }
+          ..onNodeEventEnd = () => events.end(frame: frame);
     // Chores' enabled rules (`Chore Resource- Enabled Rule`,
     // `mAgentEnabledRule`) test as the dialog rules do (see
     // formats/telltale/chore.md, "Runtime basics", enabled rules).

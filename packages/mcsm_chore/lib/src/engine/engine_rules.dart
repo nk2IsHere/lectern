@@ -28,6 +28,7 @@ final class EngineRules {
     required this.sceneAgentPriorities,
     required this.aspectSetForces,
     required this.textShrinksToFit,
+    required this.dialogNodeItems,
   });
 
   /// Controllers step their time in float (Controller.advance's
@@ -137,6 +138,10 @@ final class EngineRules {
   /// Text2 shrinks a text to fit its box (formats/telltale/visual/text.md).
   final bool textShrinksToFit;
 
+  /// A rule item named by a braced GUID is a dialog node's execution count
+  /// (formats/telltale/dialog-runtime.md, "Dialog-node items").
+  final bool dialogNodeItems;
+
   /// GameApp.exe's engine (S1).
   static const gameApp = EngineRules._(
     floatControllerClock: false,
@@ -162,6 +167,7 @@ final class EngineRules {
     sceneAgentPriorities: false,
     aspectSetForces: false,
     textShrinksToFit: false,
+    dialogNodeItems: false,
   );
 
   /// Minecraft2.exe's engine (S2).
@@ -190,5 +196,6 @@ final class EngineRules {
     sceneAgentPriorities: true,
     aspectSetForces: true,
     textShrinksToFit: true,
+    dialogNodeItems: true,
   );
 }

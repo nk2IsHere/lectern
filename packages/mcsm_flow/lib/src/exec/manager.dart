@@ -56,17 +56,33 @@ final class DlgStartId extends DlgStart {
 
 /// GameApp.exe's `DlgManager` over a [FlowHost].
 class DlgManager {
-  DlgManager(FlowHost host, {DlgState? state, int Function()? random})
-    : this._(
-        host,
-        state ?? DlgState(),
-        random,
-        random == null ? XorShift128() : null,
-      );
+  /// [dialogNodeItems]: rules read a GUID-named item as a dialog node's
+  /// execution count, as Minecraft2.exe does ([RuleEngine.nodeExecutions]).
+  DlgManager(
+    FlowHost host, {
+    DlgState? state,
+    int Function()? random,
+    bool dialogNodeItems = false,
+  }) : this._(
+         host,
+         state ?? DlgState(),
+         random,
+         random == null ? XorShift128() : null,
+         dialogNodeItems,
+       );
 
-  DlgManager._(this.host, this.state, int Function()? random, this._xor)
-    : random = random ?? _xor!.next {
-    rules = RuleEngine(host.properties, warn: host.warn);
+  DlgManager._(
+    this.host,
+    this.state,
+    int Function()? random,
+    this._xor,
+    bool dialogNodeItems,
+  ) : random = random ?? _xor!.next {
+    rules = RuleEngine(
+      host.properties,
+      warn: host.warn,
+      nodeExecutions: dialogNodeItems ? state.executions : null,
+    );
   }
 
   /// The engine's global generator: a uint32 per

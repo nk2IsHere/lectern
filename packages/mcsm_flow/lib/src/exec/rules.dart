@@ -3,6 +3,7 @@
 import '../model/props.dart';
 import '../model/rule.dart';
 import 'host.dart';
+import 'symbol.dart';
 import 'values.dart';
 
 /// Unsigned 64-bit order of Symbols (the exe's `Set<Symbol>` comparator).
@@ -11,11 +12,31 @@ int _unsigned(int a, int b) =>
 
 /// `Rule::TestConditions` / `PerformActions` / `PerformElse` over [props].
 class RuleEngine {
-  RuleEngine(this.props, {void Function(String)? warn})
+  RuleEngine(this.props, {void Function(String)? warn, this.nodeExecutions})
     : _warn = warn ?? ((_) {});
 
   final PropertyAccess props;
   final void Function(String) _warn;
+
+  /// Minecraft2.exe's dialog-node items: an item whose name is a braced
+  /// GUID needs no agent and reads its `Execution Count` as the dialog
+  /// state's count of the node whose id is Symbol(name); any other key of it
+  /// is missing (see formats/telltale/dialog-runtime.md, "Dialog-node
+  /// items"). Null where the exe has none (GameApp.exe).
+  final int Function(int nodeId)? nodeExecutions;
+
+  static final _executionCount = symbolOf('Execution Count');
+
+  /// The exe's GUID test: 38 characters, braces at the ends and dashes at 9,
+  /// 14, 19 and 24.
+  static bool _isNodeGuid(String s) =>
+      s.length == 38 &&
+      s.codeUnitAt(0) == 0x7b &&
+      s.codeUnitAt(37) == 0x7d &&
+      s.codeUnitAt(9) == 0x2d &&
+      s.codeUnitAt(14) == 0x2d &&
+      s.codeUnitAt(19) == 0x2d &&
+      s.codeUnitAt(24) == 0x2d;
 
   /// Runtime-prop set names whose `"Inactive"` is true: set by an
   /// execute-once rule (flags 0x20) and shared by every rule of that name.
@@ -91,11 +112,17 @@ class RuleEngine {
   /// An item: its own keys in ascending CRC, combined by the group
   /// operator; a key missing on the agent fails the item at once.
   bool _evalItem(LogicItem i, int op) {
-    final (exists, agent) = _agent(i);
+    final counts = nodeExecutions;
+    final node = counts != null && _isNodeGuid(i.name);
+    final (exists, agent) = node ? (true, null) : _agent(i);
     var result = false;
     for (final k in _keys(i)) {
       if (!exists) continue;
-      final a = props.get(agent, k.key.crc);
+      final a = node
+          ? (k.key.crc == _executionCount
+                ? FlowProp(k.key, 'int32', counts(symbolOf(i.name)))
+                : null)
+          : props.get(agent, k.key.crc);
       if (a == null) return false;
       final r = _compare(i, k, a);
       result = r;

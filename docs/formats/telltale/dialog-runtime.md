@@ -447,6 +447,14 @@ A null idle runs `Clear` with the out style and time.
   The agent's type reads the item's value.
 - An item's keys are taken in the `Set<Symbol>` comparator's order, unsigned 64-bit. [EXE 0x4304c0]
 
+### Dialog-node items [EXE2 0x1405c2560, 0x1403234d0, 0x14064c020]
+
+- In Minecraft2.exe an item whose name passes a GUID test is a dialog node's: 38 characters, `{` first, `}` last, `-` at 9, 14, 19 and 24 (0x1403234d0). [EXE2 0x1403234d0]
+- Such an item needs no agent; its key `Execution Count` reads, as an int, the global dialog state's execution count of the node whose DlgObjID is Symbol(name), 0 when it has none (0x14064c020); any other key of it is missing, which fails the item. [EXE2 0x1405c2560, 0x14064c020]
+- The editor names a node by its GUID: Symbol("{b7050f99-0e7f-454a-aa18-3383457670ca}") is the id of Ep201 caves' exchange after the first choice's "It has been awhile.", and Symbol of the GUIDs of the other cases of that choice's later Conditional (`Execution Count` ≥ 1) are the exchanges after "I am NOT rusty." and "I've missed you!". [LOCAL env_caveWondersTunnels.dlog]
+  After that pick the exe takes that GUID's case, the second in file order (`cs_petraIntro_13`, "Look alive- …"), where no agent has that name (`AgentExists` of each GUID is false all through the tunnels). [ORACLE s2g1 cw6, cw22]
+- The item's props are `module_logicGroup_logicItem_dlgNode.prop`'s (one key, `Execution Count`, int 0), made at start-up (0x1405c1240); GameApp.exe has neither string. [EXE2 0x1405c1240]
+
 ### Perform [EXE 0x852b70]
 
 - With items, every item runs, ANDed, with no early exit; otherwise the nested groups.
