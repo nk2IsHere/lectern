@@ -20,7 +20,17 @@ String s1Program(
 }) {
   final lines = <String>[];
   _preprocess(emitted, <String>{}, lines, includeDirs);
-  final text = _keepAlive(_samplers(lines.join('\n')));
+  var text = _keepAlive(_samplers(lines.join('\n')));
+  // A texture's size or texel read without its sampler (the pairs above
+  // split them) needs the samplerless functions, as S2's programs declare.
+  if (RegExp(r'\b(textureSize|texelFetch)\(').hasMatch(text)) {
+    text = text.contains(RegExp(r'^#version', multiLine: true))
+        ? text.replaceFirstMapped(
+            RegExp(r'^(#version[^\n]*\n)', multiLine: true),
+            (m) => '${m[1]}$_samplerless\n',
+          )
+        : '$_samplerless\n$text';
+  }
   return vertex ? _vertexInputs(text) : text;
 }
 
@@ -87,6 +97,9 @@ Future<(int, ShaderBundleReport?)> cookS1Programs(
 
 /// The vertex inputs by name and their semantics (the type is the
 /// declaration's: the fullscreen stage's position is a vec2).
+const _samplerless =
+    '#extension GL_EXT_samplerless_texture_functions : require';
+
 const _attributes = {
   'position': 'POSITION0',
   'normal': 'NORMAL0',

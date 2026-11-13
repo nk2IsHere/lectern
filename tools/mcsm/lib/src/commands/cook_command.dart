@@ -66,7 +66,14 @@ class CookCommand extends Command<int> {
         'FullscreenVertex':
             '$repo/third_party/flutter_scene/shaders/flutter_scene_fullscreen.vert',
       };
-      final stages = <String, String>{'FullscreenVertex': 'vert'};
+      // and flutter_scene's resolve, whose display mode writes S1's
+      // display-space scene colour to the back buffer (tone_mapping.dart).
+      sources['FlutterSceneResolve'] =
+          '$repo/third_party/flutter_scene/shaders/flutter_scene_resolve.frag';
+      final stages = <String, String>{
+        'FullscreenVertex': 'vert',
+        'FlutterSceneResolve': 'frag',
+      };
       for (final f in Directory(look).listSync().whereType<File>()) {
         if (!f.path.endsWith('.shaderbundle.json')) continue;
         final m = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
