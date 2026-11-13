@@ -312,6 +312,7 @@ class RuntimeFrameSource implements FrameSource, UiViews {
         bones: skeleton == null
             ? null
             : (palette) => _skin(posed, skeleton, palette),
+        joints: skeleton == null ? null : (palette) => _joints(posed, palette),
         text: text ? textOf?.call(a.name) : null,
         textLine: text ? lineOf?.call(a.name) : null,
         texturesOf: texturesOf,
@@ -456,6 +457,27 @@ class RuntimeFrameSource implements FrameSource, UiViews {
     return out;
   }
 
+  /// [palette]'s posed joints in [agent]'s root space, three rows a joint
+  /// (identity for a joint the skeleton lacks): [_skin] without the rest
+  /// inverse, for meshes bound by their own inverse bind matrices.
+  Float32List _joints(String agent, List<String> palette) {
+    final out = Float32List(palette.length * 12);
+    final poser = runtime.world.jointPoser(agent);
+    final prefixes = <int, Matrix4>{};
+    for (var k = 0; k < palette.length; k++) {
+      final i = poser?.indexOf(palette[k]);
+      final e = i == null
+          ? Matrix4.identity().storage
+          : poser!.localAt(i, prefixes: prefixes).storage;
+      for (var r = 0; r < 3; r++) {
+        for (var c = 0; c < 4; c++) {
+          out[k * 12 + r * 4 + c] = e[c * 4 + r];
+        }
+      }
+    }
+    return out;
+  }
+
   /// Each agent's joint tables ([_skin]).
   final _skins = <String, _AgentSkin>{};
 }
@@ -491,6 +513,7 @@ class _PlacedLater extends SceneAgent {
     super.visible,
     super.meshes,
     super.bones,
+    super.joints,
     super.text,
     super.textLine,
     super.keysVersion,

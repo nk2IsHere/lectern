@@ -1,6 +1,8 @@
-/// `tt_route_plan.dart --slice=<dir> --at=<t> --out=<dir> [--window=WxH]`:
+/// `tt_route_plan.dart --slice=DIR --at=T --out=DIR [--window=WxH]
+/// [--input=SCRIPT]`:
 /// S1's frame plan (TtFrameBuilder, the renderer merge's M2) off a headless
-/// session of [slice]'s seed scene (as the D1 capture boots it) at time t,
+/// session of [slice]'s seed scene (as the D1 capture boots it, with its
+/// input script when given: D1's `d1_pick.json`) at time t,
 /// written as `s2_route_plan --out` writes S2's, for the player's
 /// `--s2-replay` with S1's cooked programs.
 library;
@@ -78,7 +80,15 @@ void main(List<String> args) {
       ..width = int.parse(m[1]!)
       ..height = int.parse(m[2]!);
   }
+  final script = switch (_opt(args, 'input')) {
+    final String p => InputScriptRunner(
+      g,
+      InputScript.parse(File(p).readAsStringSync()),
+    ),
+    _ => null,
+  };
   while (g.runtime.time < at) {
+    script?.beforeTick();
     g.tick(1 / 60);
   }
   source.scene = shown();

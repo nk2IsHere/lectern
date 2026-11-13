@@ -11,7 +11,7 @@ import 'package:vector_math/vector_math.dart';
 /// and projection (`_matrix4LookAt`, `_matrix4Perspective` without reversed
 /// depth: the same arithmetic, so the same bits).
 class TtCamera {
-  TtCamera._(this.position, this.forward, this.transform);
+  TtCamera._(this.position, this.forward, this.up, this.transform);
 
   /// The camera for the agent's Telltale-frame [world] (column-major), a
   /// vertical field of view of [fovDegrees] × π/240 (S1's), clip planes
@@ -38,6 +38,7 @@ class TtCamera {
     return TtCamera._(
       eye,
       ((eye + forward) - eye).normalized(),
+      up,
       projection * view,
     );
   }
@@ -48,6 +49,9 @@ class TtCamera {
   /// PerspectiveCamera.forward: (target − position) normalised
   /// (`ViewInfo.camera_forward`).
   final Vector3 forward;
+
+  /// PerspectiveCamera.up as telltaleCamera gives it.
+  final Vector3 up;
 
   /// Projection × view (`FrameInfo.camera_transform`).
   final Matrix4 transform;

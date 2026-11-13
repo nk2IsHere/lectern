@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_math/libm.dart' as libm;
@@ -79,9 +80,20 @@ class TtFrameBuilder {
       Vector4(camera.forward.x, camera.forward.y, camera.forward.z, 0),
     ]);
     final draws = <DrawPlan>[];
+    final translucent = <(double, DrawPlan)>[];
     for (final a in source.agents) {
-      if (!a.visible || a.meshes.isEmpty || a.bones != null) continue;
-      _agentDraws(a, frame, exposure, plane, frameInfo, viewInfo, draws);
+      if (!a.visible || a.meshes.isEmpty) continue;
+      _agentDraws(
+        a,
+        frame,
+        exposure,
+        plane,
+        frameInfo,
+        viewInfo,
+        camera,
+        draws,
+        translucent,
+      );
     }
     return FramePlan(
       {
@@ -96,7 +108,14 @@ class TtFrameBuilder {
             const Attachment('hdr', clear: [0, 0, 0, 1]),
           ],
           const Attachment('depth', clearDepth: 1, clearStencil: 0),
-          draws,
+          [
+            ...draws,
+            // Back to front by the look's sort key (Render Layer, then the
+            // agent's view depth, then the set).
+            for (final (_, d)
+                in translucent..sort((a, b) => a.$1.compareTo(b.$1)))
+              d,
+          ],
         ),
         RenderPassPlan(
           'resolve',
@@ -117,36 +136,64 @@ class TtFrameBuilder {
     Vector4 plane,
     Uint8List frameInfo,
     Uint8List viewInfo,
+    TtCamera camera,
     List<DrawPlan> out,
+    List<(double, DrawPlan)> translucent,
   ) {
     final look = frame.agent(a.name);
-    final model = TtCamera.mirrored(a.world);
-    final object = _vec4s([
-      for (var c = 0; c < 4; c++)
-        Vector4(
-          model.storage[c * 4],
-          model.storage[c * 4 + 1],
-          model.storage[c * 4 + 2],
-          model.storage[c * 4 + 3],
-        ),
-      Vector4(1, 1, 1, 1),
-    ]);
+    final world = TtCamera.mirrored(a.world);
+    final scale = renderScale(frame.valueOf, a.name);
+    final plain = _objectBlock(
+      scale.x == 1 && scale.y == 1 && scale.z == 1
+          ? world
+          : Matrix4.diagonal3(scale) * world,
+    );
     // The draws, then their objects' bounds (one per light group and
     // family, as LookBinding groups them) and lighting.
     final sets = <(String, TtMaterial, int, LookObject, _Prim)>[];
     final bounds = <LookObject, (Vector3, double)>{};
-    for (final stem in a.meshes) {
-      final key = stem.toLowerCase();
+    final skinnedObjects = <LookObject>{};
+    // A skinned agent's meshes are its rig's (the manifest's outputs.rig:
+    // one glTF mesh per Telltale mesh, with the rig's skin).
+    final rig = switch (frame.entry(a.name)?.json['outputs']) {
+      {'rig': final String r} when a.bones != null => r,
+      _ => null,
+    };
+    // The meshes shown: each one's `Mesh <stem> - Visible` key when set
+    // (S1's Mouth.lua swaps the mouths with them; chores hide a head), else
+    // as the scene loads it (the manifest's visible flag: a rig's other
+    // mouths and helmets start hidden), as the look's binding applies them.
+    final loaded = {
+      for (final m
+          in ((frame.entry(a.name)?.json['meshes'] as List?) ?? const [])
+              .cast<Map>())
+        if (m['mesh'] case final String file)
+          file.toLowerCase().replaceFirst(RegExp(r'\.d3dmesh$'), ''):
+              m['visible'] != false,
+    };
+    bool shown(String stem) => switch (a.keys('Mesh $stem - Visible')) {
+      final bool v => v,
+      _ => loaded[stem.toLowerCase()] ?? true,
+    };
+    final wanted = {
+      for (final m in a.meshes)
+        if (shown(m)) m.toLowerCase(),
+    };
+    for (final stem in rig == null ? a.meshes : [rig]) {
+      final file = rig == null ? 'meshes/$stem.glb' : stem;
+      final mesh = file.substring(0, file.length - 4);
+      final key = mesh.toLowerCase();
       final glb = _glbs.containsKey(key)
           ? _glbs[key]
-          : _glbs[key] = _Glb.read('$slice/meshes/$stem.glb');
-      if (glb == null || glb.skinned) continue;
+          : _glbs[key] = _Glb.read('$slice/$file');
+      if (glb == null || glb.skinned != (rig != null)) continue;
+      if (rig == null && !wanted.contains(stem.toLowerCase())) continue;
       for (final (k, prim) in glb.primitives.indexed) {
+        if (rig != null && !wanted.contains(prim.mesh)) continue;
         final name = prim.material;
         final tt = name == null ? null : glb.materials[name];
         if (tt == null || name!.endsWith(' hull')) continue;
         final mode = ttDrawMode(tt, look);
-        if (ttDrawBlend(tt, mode, look) != DrawBlend.opaque) continue;
         if (!look.textureVisible(tt.diffuseTexture)) continue;
         final group = look.groupFor(tt.diffuseTexture);
         final lightmapped = tt.family == Family.lightmapped;
@@ -154,28 +201,43 @@ class TtFrameBuilder {
           '${a.name}|$group|$lightmapped',
           () => LookObject(a.name, group, lightmapped: lightmapped),
         );
-        sets.add(('$stem#$k', tt, mode, o, prim));
+        sets.add((rig == null ? '$stem#$k' : '$mesh#$k', tt, mode, o, prim));
         // Its bound (LookBinding._bound): the material's sphere through
         // the agent's world, merged per group.
         final s = tt.sphereCenter;
         final v = _transform(a.world, s);
         final (c, r) = bounds[o] ?? (Vector3.zero(), 0.0);
         bounds[o] = (c, mergeSphere(c, r, v, tt.sphereRadius));
+        if (rig != null) skinnedObjects.add(o);
       }
     }
     final lighting = <LookObject, Map<String, Vector4>>{};
     final solved = <LookObject, ObjectLighting>{};
     for (final MapEntry(key: o, value: (c, r)) in bounds.entries) {
+      // 1.1f for a render object with a skinned mesh (LookBinding._bound,
+      // formats/telltale/visual/shading.md "The 1.1 radius factor").
       o
         ..center = c.clone()
-        ..radius = r;
+        ..radius = skinnedObjects.contains(o) ? _f32(_f32(r) * _f32(1.1)) : r;
       final p = frame.probes == null || !frame.scene.lightEnvEnabled
           ? null
           : Vector3(a.position[0], a.position[1], a.position[2]);
       final l = solved[o] = frame.solve(o, lightEnvPoint: p);
       lighting[o] = packLighting(l);
     }
-    for (final (mesh, tt, mode, o, prim) in sets) {
+    // The agent's view depth for the alpha sort: its bounds' centre (the
+    // look's agent mid point), along the camera's forward, over 0–200.
+    final mid = bounds.values.isEmpty
+        ? Vector3(a.position[0], a.position[1], a.position[2])
+        : bounds.values.first.$1;
+    final depth = (Vector3(mid.x, mid.y, -mid.z) - camera.position)
+        .dot(camera.forward)
+        .clamp(0.0, 200.0);
+    final q = ((1 - depth * 0.005) * 4095).floor();
+    for (final (sub, (mesh, tt, mode, o, prim)) in sets.indexed) {
+      final kind = ttDrawBlend(tt, mode, look);
+      final skinned = prim.palette != null;
+      final (vs, ps) = _programs(kind, look.blendDepthWrite, skinned);
       final spec = ttSpec(tt, look);
       final specOn = specularOn(spec, solved[o]!);
       final params = {
@@ -196,26 +258,44 @@ class TtFrameBuilder {
           ),
         ),
       };
-      out.add(
+      final plan = (
         DrawPlan(
           label: '${a.name}/$mesh',
-          vertex: 'S1/TtMeshUnskinnedVertex.vert',
-          pixel: 'S1/TtMesh.frag',
+          vertex: vs,
+          pixel: ps,
           geometry: DrawMeshGeometry(mesh, 0, 0, prim.indices),
           state: DrawState(
             cull: prim.doubleSided ? 'none' : 'back',
             frontCounterClockwise: true,
-            depthFunc: 'less',
-            blends: const [Blend()],
+            depthTest: look.renderDepthTest,
+            depthWrite:
+                kind == DrawBlend.opaque ||
+                (kind == DrawBlend.blend && look.blendDepthWrite),
+            depthFunc: 'lessEqual',
+            blends: [_blend(kind)],
           ),
           viewport: [0, 0, width.toDouble(), height.toDouble(), 0, 1],
-          vertexResources: StageResources(
-            blocks: {
-              'S1Object': object,
-              'MaterialParams': _vec4s([for (final k in _params) params[k]!]),
-              'FrameInfo': frameInfo,
-            },
-          ),
+          vertexResources: switch (prim.palette) {
+            null => StageResources(
+              blocks: {
+                'S1Object': switch (tt.localTransform) {
+                  final lt? => _objectBlock(
+                    _paletteSet(lt, world, scale, a.name, frame, camera),
+                  ),
+                  null => plain,
+                },
+                'MaterialParams': _vec4s([for (final k in _params) params[k]!]),
+                'FrameInfo': frameInfo,
+              },
+            ),
+            final palette => _skinnedResources(
+              a,
+              palette,
+              prim.inverseBinds,
+              camera,
+              _vec4s([for (final k in _params) params[k]!]),
+            ),
+          },
           pixelResources: StageResources(
             blocks: {
               'ViewInfo': viewInfo,
@@ -258,8 +338,196 @@ class TtFrameBuilder {
           ),
         ),
       );
+      if (kind == DrawBlend.opaque) {
+        out.add(plan.$1);
+      } else {
+        final order =
+            look.renderLayer + 0.4 * (q * 1024 + math.min(sub, 1023)) / 4194304;
+        translucent.add((order, plan.$1));
+      }
     }
   }
+
+  /// The TtMesh programs for a draw of [kind]: opaque, alpha blend (with
+  /// the agent's depth write on its alpha path), or add, as the look picks
+  /// the `.fmat` (ttMeshMaterialAsset).
+  static (String, String) _programs(
+    DrawBlend kind,
+    bool depthWrite,
+    bool skinned,
+  ) {
+    final name = switch (kind) {
+      DrawBlend.opaque => 'TtMesh',
+      DrawBlend.add => 'TtMeshAdd',
+      _ when depthWrite && kind == DrawBlend.blend => 'TtMeshBlendDepth',
+      _ => 'TtMeshBlend',
+    };
+    return (
+      'S1/$name${skinned ? 'Skinned' : 'Unskinned'}Vertex.vert',
+      'S1/$name.frag',
+    );
+  }
+
+  /// The colour blend of a draw of [kind]: none when opaque; flutter_scene's
+  /// premultiplied "over" (mcsm P26) for alpha blend and add (whose shader
+  /// zeroes alpha); the material's own for the multiplies and subtract
+  /// (look_scene's ttBlendEquation).
+  static Blend _blend(DrawBlend kind) => switch (kind) {
+    DrawBlend.opaque => const Blend(),
+    DrawBlend.multiply => const Blend(
+      enabled: true,
+      color: ['dstColor', 'zero', 'add'],
+      alpha: ['zero', 'one', 'add'],
+    ),
+    DrawBlend.invMultiply => const Blend(
+      enabled: true,
+      color: ['zero', 'invSrcColor', 'add'],
+      alpha: ['zero', 'one', 'add'],
+    ),
+    DrawBlend.subtract => const Blend(
+      enabled: true,
+      color: ['one', 'one', 'revSubtract'],
+      alpha: ['zero', 'one', 'add'],
+    ),
+    _ => const Blend(
+      enabled: true,
+      color: ['one', 'invSrcAlpha', 'add'],
+      alpha: ['one', 'invSrcAlpha', 'add'],
+    ),
+  };
+
+  /// A skinned draw's vertex stage (flutter_scene's skinned body): its
+  /// FrameInfo (an identity model matrix: the joints carry the placement),
+  /// and the joint texture, 4 RGBA32F texels a joint in a square, each
+  /// joint the agent's world × its posed joint (root space) × the rig's
+  /// inverse bind, mirrored into flutter_scene's frame: the look's joint
+  /// nodes' `globalTransform × inverseBind`.
+  StageResources _skinnedResources(
+    SceneAgent a,
+    List<String> palette,
+    List<Matrix4>? inverseBinds,
+    TtCamera camera,
+    Uint8List materialParams,
+  ) {
+    final rows = a.joints?.call(palette);
+    // A power of two, as flutter_scene's skin sizes it: a joint's four
+    // texels then never straddle a row (the stage reads them along one).
+    var side = 4;
+    while (side * side < palette.length * 4) {
+      side *= 2;
+    }
+    final texels = Float32List(side * side * 4);
+    final w = Matrix4.fromFloat32List(a.world);
+    for (var k = 0; k < palette.length; k++) {
+      final posed = Matrix4.identity();
+      if (rows != null) {
+        for (var r = 0; r < 3; r++) {
+          for (var c = 0; c < 4; c++) {
+            posed.setEntry(r, c, rows[k * 12 + r * 4 + c]);
+          }
+        }
+      }
+      final bind = inverseBinds != null && k < inverseBinds.length
+          ? inverseBinds[k]
+          : Matrix4.identity();
+      final joint = w * posed * bind as Matrix4;
+      texels.setAll(
+        k * 16,
+        TtCamera.mirrored(Float32List.fromList(joint.storage)).storage,
+      );
+    }
+    final info = Float32List(44)
+      ..setAll(0, Matrix4.identity().storage)
+      ..setAll(16, camera.transform.storage)
+      ..[32] = camera.position.x
+      ..[33] = camera.position.y
+      ..[34] = camera.position.z
+      ..[35] = 1
+      ..[36] = side.toDouble();
+    return StageResources(
+      blocks: {
+        'FrameInfo': info.buffer.asUint8List(),
+        'MaterialParams': materialParams,
+      },
+      textures: {
+        'joints_texture': ConstantTexture(
+          'R32G32B32A32_FLOAT',
+          texels.buffer.asUint8List(),
+          width: side,
+          height: side,
+        ),
+      },
+      samplers: {
+        0: const SamplerState(
+          minLinear: false,
+          magLinear: false,
+          mipLinear: false,
+        ),
+      },
+    );
+  }
+
+  static double _f32(double x) => (Float32List(1)..[0] = x)[0];
+
+  /// A palette set's world matrix (flutter_scene's frame), as the look
+  /// places it each frame (LookBinding._placePaletteSets,
+  /// formats/telltale/visual/meshes.md "How the exe draws a
+  /// local-transform palette set"): type 0 faces the camera at
+  /// p + g·R·t (p, R the agent's world position and rotation, g its Render
+  /// Global Scale, t the entry's translation), scaled by the agent's render
+  /// scale; other types take the entry's transform under the agent's world.
+  static Matrix4 _paletteSet(
+    LocalTransformEntry entry,
+    Matrix4 world,
+    Vector3 scale,
+    String agent,
+    LookFrame frame,
+    TtCamera camera,
+  ) {
+    final p = world.getTranslation();
+    final r = world.getRotation();
+    for (var i = 0; i < 3; i++) {
+      final c = r.getColumn(i);
+      final l = c.length;
+      if (l > 0) r.setColumn(i, c / l);
+    }
+    final g = switch (frame.valueOf(agent, 'Render Global Scale')) {
+      final num v => v.toDouble(),
+      _ => 1.0,
+    };
+    final t = entry.translation;
+    if (entry.cameraFacing == 0) {
+      final f = camera.forward.clone();
+      final right = camera.up.cross(-f)..normalize();
+      final up = (-f).cross(right);
+      final at = p + r.transformed(Vector3(t.x, t.y, -t.z) * g);
+      return Matrix4.identity()
+        ..setTranslation(at)
+        ..setRotation(Matrix3.columns(-right, up, f))
+        ..scaleByVector3(scale);
+    }
+    final q = entry.rotation;
+    final local = Matrix4.compose(
+      Vector3(t.x, t.y, -t.z),
+      Quaternion(-q.x, -q.y, q.z, q.w),
+      Vector3.all(1),
+    );
+    return world.clone()
+      ..scaleByVector3(scale)
+      ..multiply(local);
+  }
+
+  /// S1Object: the model matrix's columns and the instance colour (white).
+  static Uint8List _objectBlock(Matrix4 m) => _vec4s([
+    for (var c = 0; c < 4; c++)
+      Vector4(
+        m.storage[c * 4],
+        m.storage[c * 4 + 1],
+        m.storage[c * 4 + 2],
+        m.storage[c * 4 + 3],
+      ),
+    Vector4(1, 1, 1, 1),
+  ]);
 
   /// The scene target into the back buffer as S1's look resolves it:
   /// flutter_scene's resolve in its display mode (mcsm P16: the scene holds
@@ -360,7 +628,14 @@ class TtFrameBuilder {
 
 /// One glTF primitive as the builder draws it: its material's name, its
 /// index count and whether its material is double-sided.
-typedef _Prim = ({String? material, int indices, bool doubleSided});
+typedef _Prim = ({
+  String? material,
+  int indices,
+  bool doubleSided,
+  String mesh,
+  List<String>? palette,
+  List<Matrix4>? inverseBinds,
+});
 
 /// A mesh GLB as the builder reads it: its primitives in mesh then
 /// primitive order (as tt_meshes.dart names them), the materials, and
@@ -380,11 +655,61 @@ class _Glb {
     }
     final mats = ((g.json['materials'] as List?) ?? const []).cast<Map>();
     final accessors = ((g.json['accessors'] as List?) ?? const []).cast<Map>();
+    final nodes = ((g.json['nodes'] as List?) ?? const []).cast<Map>();
+    final skins = ((g.json['skins'] as List?) ?? const []).cast<Map>();
+    // Each mesh's skin palette: its node's skin's joints by name (16 hex
+    // digits, the skeleton's Symbols).
+    // And its inverse bind matrices (glTF's column-major MAT4s, the
+    // Telltale frame), from the binary chunk.
+    final accessorsAll = accessors;
+    final views = ((g.json['bufferViews'] as List?) ?? const []).cast<Map>();
+    List<Matrix4> binds(int accessor) {
+      final acc = accessorsAll[accessor];
+      final view = views[acc['bufferView'] as int];
+      final bin = 20 + g.jsonLength + 8;
+      final at =
+          bin +
+          ((view['byteOffset'] as int?) ?? 0) +
+          ((acc['byteOffset'] as int?) ?? 0);
+      final f = ByteData.sublistView(g.bytes);
+      return [
+        for (var k = 0; k < (acc['count'] as int); k++)
+          Matrix4.fromList([
+            for (var i = 0; i < 16; i++)
+              f.getFloat32(at + (k * 16 + i) * 4, Endian.little),
+          ]),
+      ];
+    }
+
+    final bindsBySkin = <int, List<Matrix4>>{};
+    final meshBinds = <int, List<Matrix4>>{
+      for (final n in nodes)
+        if (n['mesh'] case final int m)
+          if (n['skin'] case final int sk)
+            if (skins[sk]['inverseBindMatrices'] case final int a)
+              m: bindsBySkin[sk] ??= binds(a),
+    };
+    final palettes = <int, List<String>>{
+      for (final n in nodes)
+        if (n['mesh'] case final int m)
+          if (n['skin'] case final int sk)
+            m: [
+              for (final j in (skins[sk]['joints'] as List).cast<int>())
+                nodes[j]['name'] as String,
+            ],
+    };
+    final meshes = ((g.json['meshes'] as List?) ?? const []).cast<Map>();
     return _Glb(
       [
-        for (final m in ((g.json['meshes'] as List?) ?? const []).cast<Map>())
+        for (final (mi, m) in meshes.indexed)
           for (final p in (m['primitives'] as List).cast<Map>())
             (
+              mesh: (m['name'] as String? ?? '').toLowerCase().replaceFirst(
+                RegExp(r'\.d3dmesh$'),
+                '',
+              ),
+              palette: palettes[mi],
+              inverseBinds: meshBinds[mi],
               material: switch (p['material']) {
                 final int i => mats[i]['name'] as String?,
                 _ => null,

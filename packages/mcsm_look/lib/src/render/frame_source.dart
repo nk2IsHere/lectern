@@ -15,6 +15,7 @@ class SceneAgent {
     this.visible = true,
     this.meshes = const [],
     this.bones,
+    this.joints,
     this.text,
     this.textLine,
     this.keysVersion,
@@ -53,6 +54,12 @@ class SceneAgent {
   /// agent's root space as posed now, as CS_ApplySkinning reads them; null
   /// for an agent without a skeleton.
   final Float32List? Function(List<String> palette)? bones;
+
+  /// The posed joints of [palette] in the agent's root space, as [bones]
+  /// gives them but without the rest pose's inverse (three rows of each 3 ×
+  /// 4): for meshes that carry their own inverse bind matrices (S1's rigs);
+  /// null for an agent without a skeleton.
+  final Float32List? Function(List<String> palette)? joints;
 
   /// A Text2 agent's string as the game resolved it this frame (its dialog
   /// text or `Text String`); null for an agent without text.

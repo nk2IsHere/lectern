@@ -170,16 +170,20 @@ class Assets {
   }
 
   /// Mesh [stem]'s shipped streams on the GPU; `<glb stem>#<k>` names an
-  /// S1 mesh's primitive k as the look packs it ([ttMeshStreams]).
+  /// S1 mesh's primitive k as the look packs it ([ttMeshStreams]), and
+  /// `rigs/<name>#<k>` a rig's.
   GpuMesh mesh(String stem) => _meshes[stem] ??= () {
     final sw = Stopwatch()..start();
     final hash = stem.indexOf('#');
     final MeshStreams s;
     if (hash > 0) {
       final glb = stem.substring(0, hash);
+      // `rigs/<name>` names a rig's GLB, else `meshes/<stem>.glb`.
       final all = _ttMeshes[glb] ??= ttMeshStreams(
         glb,
-        File('$slice/meshes/$glb.glb').readAsBytesSync(),
+        File(
+          glb.contains('/') ? '$slice/$glb.glb' : '$slice/meshes/$glb.glb',
+        ).readAsBytesSync(),
       );
       final k = int.parse(stem.substring(hash + 1));
       s =
