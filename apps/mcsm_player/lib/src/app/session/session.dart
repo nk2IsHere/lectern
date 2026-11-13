@@ -515,13 +515,14 @@ class Session {
     }
     // `--renderer=new`: an S1 slice's 3D frame through the renderer S2 draws
     // with (S1's builder over the replica, on this isolate), over the S1
-    // programs cooked into the slice's shaders/.
+    // programs its cook wrote (`mcsm cook <slice> --programs`: cooked/).
     if (s2Index == null && a.newRenderer) {
-      final index = ShaderIndex.load(a.slice);
+      final index =
+          ShaderIndex.load('${a.slice}/cooked') ?? ShaderIndex.load(a.slice);
       if (index == null) {
         log(
-          'renderer: ${a.slice} has no shaders/ (S1 programs not cooked): '
-          'the old look draws',
+          'renderer: ${a.slice} has no cooked S1 programs '
+          '(mcsm cook --programs): the old look draws',
         );
       } else {
         s.s2 =
