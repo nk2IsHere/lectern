@@ -14,7 +14,7 @@ The plan for a given game frame stays byte-identical, captures stay deterministi
 ### Where the plan is built
 
 - **Chosen:** a dedicated build isolate (`s2 build`) holding its own replica `GameView`, fed by the UI isolate with exactly the snapshots and draw answers the UI's replica applies, in the same order, each forwarded just before the UI applies it.
-  The build isolate runs the same `S2RuntimeFrameSource` and `FrameBuilder` over its replica as the UI did over its own, so its replica reads the same state at each build.
+  The build isolate runs the same `RuntimeFrameSource` and `FrameBuilder` over its replica as the UI did over its own, so its replica reads the same state at each build.
 - Rejected: building on the sim isolate.
   The sim's tick is ~5 ms at p50 and ~14 ms at p95 in BeaconTown; with a 12 ms build after it the sim's frame would no longer fit in 16.7 ms, and the UI waits on the sim.
 - Rejected: the sim sending its snapshots to the build isolate directly.
