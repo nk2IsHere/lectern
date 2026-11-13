@@ -481,13 +481,28 @@ class Session {
     final s2Index = view.slice.season == 's2'
         ? ShaderIndex.load(a.slice)
         : null;
+    // `--renderer=new`: an S1 slice's 3D frame through the renderer S2 draws
+    // with (S1's builder over a replica), over the S1 programs its cook
+    // wrote (`mcsm cook <slice> --programs`: cooked/).
+    final s1Index = s2Index == null && a.newRenderer
+        ? ShaderIndex.load('${a.slice}/cooked') ?? ShaderIndex.load(a.slice)
+        : null;
+    if (s2Index == null && a.newRenderer && s1Index == null) {
+      log(
+        'renderer: ${a.slice} has no cooked S1 programs '
+        '(mcsm cook --programs): the old look draws',
+      );
+    }
     S2BuildIsolate? s2Build;
-    if (s2Index != null && !sim.inline && a.s2Build == 'isolate') {
+    if ((s2Index != null || s1Index != null) &&
+        !sim.inline &&
+        a.s2Build == 'isolate') {
       final b = s2Build = await S2BuildIsolate.spawn(
         a.slice,
         log: log,
         post: sim.post,
         prefs: RenderPrefs.fromPrefs(a.renderPrefs),
+        s1: s1Index != null,
       );
       view
         ..onApply = b.forward
@@ -513,30 +528,24 @@ class Session {
             ..renderScale = a.renderScale
             ..onTiming = (k, ms) => s.onTiming?.call(k, ms);
     }
-    // `--renderer=new`: an S1 slice's 3D frame through the renderer S2 draws
-    // with (S1's builder over the replica, on this isolate), over the S1
-    // programs its cook wrote (`mcsm cook <slice> --programs`: cooked/).
-    if (s2Index == null && a.newRenderer) {
-      final index =
-          ShaderIndex.load('${a.slice}/cooked') ?? ShaderIndex.load(a.slice);
-      if (index == null) {
-        log(
-          'renderer: ${a.slice} has no cooked S1 programs '
-          '(mcsm cook --programs): the old look draws',
-        );
-      } else {
-        s.s2 =
-            S2LookHost.openWith(
-                view,
-                a.slice,
-                index,
-                await S1PlanMaker.open(view, a.slice, log: log),
-                log: log,
-              )
-              ..renderScale = a.renderScale
-              ..onTiming = (k, ms) => s.onTiming?.call(k, ms);
-        log('renderer: S1 through the new renderer (3D frame)');
-      }
+    if (s1Index != null) {
+      s.s2 =
+          S2LookHost.openWith(
+              view,
+              a.slice,
+              s1Index,
+              s2Build == null
+                  ? await S1PlanMaker.open(view, a.slice, log: log)
+                  : null,
+              remote: s2Build,
+              log: log,
+            )
+            ..renderScale = a.renderScale
+            ..onTiming = (k, ms) => s.onTiming?.call(k, ms);
+      log(
+        'renderer: S1 through the new renderer (3D frame; plans '
+        '${s2Build == null ? 'on this isolate' : 'on the build isolate'})',
+      );
     }
     // A single-scene slice's host is built now, before the first tick, as
     // the scene always was; an episode's hosts follow the game's scenes.

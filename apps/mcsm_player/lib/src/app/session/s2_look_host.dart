@@ -55,20 +55,26 @@ class S2LookHost {
     return S2LookHost._(view, runner, log, maker, remote);
   }
 
-  /// A renderer for [slice] whose plans [maker] builds on this isolate
-  /// (S1's: s1_plan_maker.dart), over the slice's shader [index].
+  /// A renderer for [slice] whose plans [maker] builds on this isolate, or
+  /// [remote] on its own (S1's: s1_plan_maker.dart), over the slice's
+  /// shader [index].
   static S2LookHost openWith(
     GameView view,
     String slice,
     ShaderIndex index,
-    PlanMaker maker, {
+    PlanMaker? maker, {
     required void Function(String) log,
+    S2BuildIsolate? remote,
   }) => S2LookHost._(
     view,
-    FrameRunner(Assets(slice, index))..warn = log,
+    FrameRunner(Assets(slice, index))
+      ..warn = log
+      // The build isolate's plans come through the codec: their blocks are
+      // never changed once read.
+      ..keepBlocks = remote != null,
     log,
     maker,
-    null,
+    remote,
     drawsUi: false,
   );
 

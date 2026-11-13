@@ -11,6 +11,7 @@ import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show SliceIndex;
 
 import '../../sim/isolate_sim.dart' show raiseThreadQos;
+import 's1_plan_maker.dart';
 import 's2_plan_maker.dart';
 
 /// The UI side of the S2 build isolate.
@@ -20,16 +21,18 @@ class S2BuildIsolate {
   /// Spawns the build isolate over [slice]: its log lines go to [log]; the
   /// ops its replica owes the sim (touches, log lines) and the pose
   /// releases it allows go to [post].
+  /// [s1]: S1's plans (S1PlanMaker), else S2's.
   static Future<S2BuildIsolate> spawn(
     String slice, {
     required void Function(String) log,
     required void Function(InputOp op) post,
     RenderPrefs prefs = const RenderPrefs(),
+    bool s1 = false,
   }) async {
     final replies = ReceivePort(), errors = ReceivePort();
     final isolate = await Isolate.spawn(
       _main,
-      (replies.sendPort, slice, prefs),
+      (replies.sendPort, slice, prefs, s1),
       onError: errors.sendPort,
       debugName: 'mcsm s2 build',
     );
@@ -236,20 +239,30 @@ class S2BuildIsolate {
     _held.clear();
   }
 
-  static Future<void> _main((SendPort, String, RenderPrefs) args) async {
-    final (reply, slice, prefs) = args;
+  static Future<void> _main((SendPort, String, RenderPrefs, bool) args) async {
+    final (reply, slice, prefs, s1) = args;
     final ops = <InputOp>[];
     final view = GameView(SliceIndex(slice))
       ..onInput = (op) {
         // This replica's releases are the UI's (S2BuildIsolate.release).
         if (op is! ReleaseOp) ops.add(op);
       };
-    final index = ShaderIndex.load(slice);
-    if (index == null) throw StateError('no S2 shaders in $slice');
-    final maker = S2PlanMaker(view, index, prefs: prefs);
-    // The rigs' material props, read off this isolate before the first
-    // scene's warm-up needs them.
-    maker.builder.assets.warmRigs();
+    final PlanMaker maker;
+    if (s1) {
+      maker = await S1PlanMaker.open(
+        view,
+        slice,
+        log: (line) => reply.send(('log', line)),
+      );
+    } else {
+      final index = ShaderIndex.load(slice);
+      if (index == null) throw StateError('no S2 shaders in $slice');
+      final s2 = S2PlanMaker(view, index, prefs: prefs);
+      // The rigs' material props, read off this isolate before the first
+      // scene's warm-up needs them.
+      s2.builder.assets.warmRigs();
+      maker = s2;
+    }
     final writer = PlanWriter();
     List<InputOp> takeOps() {
       final out = [...ops];
@@ -267,7 +280,7 @@ class S2BuildIsolate {
         case ('draw', final DrawFrame d):
           view.applyDraw(d);
         case ('prefs', final Map<String, String> p):
-          maker.builder.prefs = RenderPrefs.fromPrefs(p);
+          maker.prefs = RenderPrefs.fromPrefs(p);
         case (
           'build',
           final int id,
