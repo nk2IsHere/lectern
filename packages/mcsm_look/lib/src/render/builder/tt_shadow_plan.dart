@@ -42,13 +42,15 @@ class _ShadowAgent {
 /// into the occlusion buffer (packed depth and occlusion, plus the centre
 /// depth), FX_OcclusionFilter horizontally then vertically, and the
 /// receivers' shadow constants reading the filtered buffer. A type-9 light
-/// draws its cascades instead, each holding every caster. Not yet:
-/// projectors (gobos) and the screen tiles (the maps then apply wherever
-/// they reach, as `MCSM_SHADOW_TILES=off`).
+/// draws its cascades instead, each holding every caster; a type-5 projector
+/// (Gobo Shadows) its texture into the same buffer. Not yet: the screen
+/// tiles (the maps then apply wherever they reach, as
+/// `MCSM_SHADOW_TILES=off`).
 extension _TtShadowPlan on TtFrameBuilder {
   static const _tile = 1024;
-  static const _maxCasters = 64, _maxLights = 12;
-  static const _cameraRow = _maxCasters, _lightRow = _cameraRow + 1 + 2 * 8;
+  static const _maxCasters = 64, _maxLights = 12, _maxGobos = 8;
+  static const _cameraRow = _maxCasters, _goboRow = _cameraRow + 1;
+  static const _lightRow = _goboRow + 2 * _maxGobos;
 
   // Members of TtMesh's MaterialParams (_params' indices).
   static const _mode = 0, _lm = 1, _uvXform = 7;
@@ -130,8 +132,30 @@ extension _TtShadowPlan on TtFrameBuilder {
       }
     }
     final count = maps.length;
+    // The projectors whose spot texture is in the slice, in the scene's
+    // light order: at most 8, all of one texture (TtShadows.addGobo).
+    final gobos = <(TtLight, bool)>[];
+    String? goboTexture;
+    final shadowAt = frame.lights.indexOf(lead);
+    for (final (i, g) in frame.lights.indexed) {
+      final tex = g.spotTexture;
+      if (g.type != 5 || tex == null || gobos.length == _maxGobos) continue;
+      final stem = tex.replaceAll(
+        RegExp(r'\.d3dtx$', caseSensitive: false),
+        '',
+      );
+      if (!File('$slice/textures/$stem.png').existsSync()) continue;
+      if (goboTexture != null &&
+          goboTexture.toLowerCase() != stem.toLowerCase()) {
+        continue;
+      }
+      goboTexture = stem;
+      gobos.add((g, i > shadowAt));
+    }
+    final drawn = count > 0 || gobos.any((g) => goboDrawn(g.$1));
     // The receivers: Receive Shadows (or Decal) and the light in the set's
-    // group or the receive group (receivesFor), bit k for light k.
+    // group or the receive group (receivesFor), bit k for light k; bit i of
+    // the projectors' mask for projector i the same way.
     final w = width.toDouble(), h = height.toDouble();
     final shadowColor = frame.scene.shadowColor;
     final receiving = Set<_ShadowSet>.identity();
@@ -141,13 +165,17 @@ extension _TtShadowPlan on TtFrameBuilder {
         for (final (k, l) in lights.indexed) {
           if (receivesFor(s.look, l, s.group)) mask |= 1 << k;
         }
+        var goboMask = 0;
+        for (final (i, (g, _)) in gobos.indexed) {
+          if (receivesFor(s.look, g, s.group)) goboMask |= 1 << i;
+        }
         s.params.setAll(_shadowColor * 4, [
           shadowColor.x,
           shadowColor.y,
           shadowColor.z,
           0,
         ]);
-        if (mask == 0) continue;
+        if (mask == 0 && goboMask == 0) continue;
         receiving.add(s);
         final intensity = s.tt.receiveShadowIntensity >= 0
             ? s.tt.receiveShadowIntensity
@@ -155,14 +183,19 @@ extension _TtShadowPlan on TtFrameBuilder {
         final toward = -lead.direction;
         s.params
           ..setAll(_shadow * 4, [
-            count > 0 ? 1 : 0,
-            1,
+            drawn ? 1 : 0,
+            mask != 0 ? 1 : 2,
             lead.intensity,
             s.look.receiveShadowsDoublesided ? 1 : 0,
           ])
           ..setAll(_shadowLight * 4, [toward.x, toward.y, toward.z, intensity])
-          ..setAll(_shadowScreen * 4, [20 / w, 20 / h, 1024, 256.0 * mask]);
-        if (count > 0) {
+          ..setAll(_shadowScreen * 4, [
+            20 / w,
+            20 / h,
+            1024,
+            goboMask + 256.0 * mask,
+          ]);
+        if (drawn) {
           s.draw.pixelResources.textures['tt_occlusion'] = const TargetTexture(
             'occ_c',
           );
@@ -170,24 +203,43 @@ extension _TtShadowPlan on TtFrameBuilder {
         }
       }
     }
-    if (count == 0) return const [];
-    // The atlas: 3 × 3 tiles up to 9 maps, else ⌈√n⌉ columns.
+    if (!drawn) return const [];
+    // The projectors' rows (formats/telltale/visual/shadows.md "Projection").
+    for (final (i, (g, after)) in gobos.indexed) {
+      final r = (_goboRow + 2 * i) * 4;
+      final on = goboDrawn(g);
+      if (on) {
+        for (final (k, v) in goboClipRows(g).take(3).indexed) {
+          rows.setAll((r + k) * 4, v.storage);
+        }
+        final m = goboTextureMatrix(g.spotTextureKeys);
+        rows
+          ..setAll((r + 4) * 4, [m[0], m[1], m[2], m[3]])
+          ..setAll((r + 5) * 4, [m[4], m[5], 0, 0]);
+      }
+      rows.setAll((r + 3) * 4, [g.intensity, on ? 1 : 0, after ? 1 : 0, 0]);
+    }
+    // The atlas: 3 × 3 tiles up to 9 maps, else ⌈√n⌉ columns (none when
+    // only projectors draw).
     var cols = 3;
     while (cols * cols < count) {
       cols++;
     }
     final atlasRows = count <= 9 ? 3 : (count + cols - 1) ~/ cols;
+    if (count > 0) {
+      targets
+        ..['shadow_atlas'] = TargetSpec(
+          cols * _tile,
+          atlasRows * _tile,
+          'R32_FLOAT',
+        )
+        ..['shadow_atlas_depth'] = TargetSpec(
+          cols * _tile,
+          atlasRows * _tile,
+          'D32_FLOAT_S8X24_UINT',
+        );
+    }
     targets
-      ..['shadow_atlas'] = TargetSpec(
-        cols * _tile,
-        atlasRows * _tile,
-        'R32_FLOAT',
-      )
-      ..['shadow_atlas_depth'] = TargetSpec(
-        cols * _tile,
-        atlasRows * _tile,
-        'D32_FLOAT_S8X24_UINT',
-      )
       ..['occ_a'] = TargetSpec(width, height, 'R8G8B8A8_UNORM')
       ..['occ_centre'] = TargetSpec(width, height, 'R32_FLOAT')
       ..['occ_b'] = TargetSpec(width, height, 'R8G8B8A8_UNORM')
@@ -273,23 +325,35 @@ extension _TtShadowPlan on TtFrameBuilder {
       ..setAll(_cameraRow * 16 + 12, [u.x, u.y, u.z, -u.dot(sc.eye)]);
     final info = rows.buffer.asUint8List();
     final zeroInfo = Uint8List(info.length);
-    // The occlusion pass: every opaque TtMesh set; receivers read the maps.
+    // The occlusion pass: every opaque TtMesh set; receivers read the maps
+    // and the projector's texture.
+    final atlas = count > 0
+        ? const TargetTexture('shadow_atlas')
+        : TtFrameBuilder._white;
+    final gobo = goboTexture == null
+        ? TtFrameBuilder._white
+        : FileTexture(goboTexture);
     final occlusion = <DrawPlan>[
       for (final c in agents)
         for (final set in c.sets)
           receiving.contains(set)
-              ? _occlusionDraw(set, true, info)
-              : _occlusionDraw(set, false, zeroInfo),
+              ? _occlusionDraw(set, info, atlas, gobo)
+              : _occlusionDraw(set, zeroInfo, null, null),
     ];
     return [
-      RenderPassPlan(
-        'shadow_maps',
-        [
-          const Attachment('shadow_atlas', clear: [1, 1, 1, 1]),
-        ],
-        const Attachment('shadow_atlas_depth', clearDepth: 1, clearStencil: 0),
-        casterDraws,
-      ),
+      if (count > 0)
+        RenderPassPlan(
+          'shadow_maps',
+          [
+            const Attachment('shadow_atlas', clear: [1, 1, 1, 1]),
+          ],
+          const Attachment(
+            'shadow_atlas_depth',
+            clearDepth: 1,
+            clearStencil: 0,
+          ),
+          casterDraws,
+        ),
       RenderPassPlan(
         'occlusion',
         [
@@ -318,52 +382,53 @@ extension _TtShadowPlan on TtFrameBuilder {
     ];
   }
 
-  DrawPlan _occlusionDraw(_ShadowSet set, bool receives, Uint8List info) =>
-      DrawPlan(
-        label: 'occlusion ${set.draw.label}',
-        vertex: set.draw.vertex,
-        pixel: 'S1/TtShadowOcclusion8Fragment.frag',
-        geometry: set.draw.geometry,
-        state: DrawState(
-          cull: set.doubleSided ? 'none' : 'back',
-          frontCounterClockwise: true,
-          blends: const [Blend(), Blend()],
+  /// [set]'s occlusion draw: a receiver's reads [info], [atlas] and the
+  /// projector map [gobo]; another's (null maps) zero rows and placeholders.
+  DrawPlan _occlusionDraw(
+    _ShadowSet set,
+    Uint8List info,
+    TextureRef? atlas,
+    TextureRef? gobo,
+  ) => DrawPlan(
+    label: 'occlusion ${set.draw.label}',
+    vertex: set.draw.vertex,
+    pixel: 'S1/TtShadowOcclusion8Fragment.frag',
+    geometry: set.draw.geometry,
+    state: DrawState(
+      cull: set.doubleSided ? 'none' : 'back',
+      frontCounterClockwise: true,
+      blends: const [Blend(), Blend()],
+    ),
+    viewport: [0, 0, width.toDouble(), height.toDouble(), 0, 1],
+    vertexResources: set.draw.vertexResources,
+    pixelResources: StageResources(
+      blocks: {'TtDepthParams': _depthParams(set.params), 'TtShadowInfo': info},
+      textures: {
+        'diffuse_map': set.draw.pixelResources.textures['diffuse_map']!,
+        'tt_shadow_atlas': atlas ?? TtFrameBuilder._white,
+        'random_lookup': atlas != null
+            ? const FileTexture('random_lookup')
+            : TtFrameBuilder._black,
+        'tt_gobo_map': gobo ?? TtFrameBuilder._white,
+        'tt_shadow_tiles': TtFrameBuilder._black,
+      },
+      samplers: {
+        0: set.draw.pixelResources.samplers[0]!,
+        1: _nearestClamp,
+        2: const SamplerState(
+          minLinear: false,
+          magLinear: false,
+          mipLinear: false,
         ),
-        viewport: [0, 0, width.toDouble(), height.toDouble(), 0, 1],
-        vertexResources: set.draw.vertexResources,
-        pixelResources: StageResources(
-          blocks: {
-            'TtDepthParams': _depthParams(set.params),
-            'TtShadowInfo': info,
-          },
-          textures: {
-            'diffuse_map': set.draw.pixelResources.textures['diffuse_map']!,
-            'tt_shadow_atlas': receives
-                ? const TargetTexture('shadow_atlas')
-                : TtFrameBuilder._white,
-            'random_lookup': receives
-                ? const FileTexture('random_lookup')
-                : TtFrameBuilder._black,
-            'tt_gobo_map': TtFrameBuilder._white,
-            'tt_shadow_tiles': TtFrameBuilder._black,
-          },
-          samplers: {
-            0: set.draw.pixelResources.samplers[0]!,
-            1: _nearestClamp,
-            2: const SamplerState(
-              minLinear: false,
-              magLinear: false,
-              mipLinear: false,
-            ),
-            3: const SamplerState(mipLinear: false),
-            4: const SamplerState(
-              minLinear: false,
-              magLinear: false,
-              mipLinear: false,
-            ),
-          },
+        3: const SamplerState(mipLinear: false),
+        4: const SamplerState(
+          minLinear: false,
+          magLinear: false,
+          mipLinear: false,
         ),
-      );
+      },
+    ),
+  );
 
   /// One FX_OcclusionFilter pass from [source] into [target] along
   /// ([ax], [ay]), with the centre depth.

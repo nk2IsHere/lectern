@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -15,6 +16,7 @@ import '../../materials/agent_look.dart';
 import '../../materials/draw_constants.dart';
 import '../../materials/materials.dart';
 import '../../materials/pack.dart';
+import '../../shadows/gobo.dart';
 import '../../shadows/occlusion_filter.dart';
 import '../../shadows/shadows.dart';
 import '../frame_plan.dart';
