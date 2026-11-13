@@ -22,7 +22,23 @@ extension _TtTextPlan on TtFrameBuilder {
     for (final a in source.agents) {
       final raw = a.text;
       if (raw == null || !a.visible) continue;
-      final p = Text2Params.read(a.keys);
+      // The params and layouts while the agent's keys hold; null where the
+      // source can't tell (read every frame then).
+      final v = a.keysVersion;
+      var memo = _textMemos[a.name];
+      if (v == null ||
+          memo == null ||
+          memo.version != v ||
+          !identical(memo.keysSet, a.keysSet)) {
+        memo = v == null
+            ? null
+            : _textMemos[a.name] = _TextMemo(
+                v,
+                a.keysSet,
+                Text2Params.read(a.keys),
+              );
+      }
+      final p = memo?.params ?? Text2Params.read(a.keys);
       final fontFile = p.fontFile;
       // Lua strings are bytes: the dialog text is UTF-8.
       final text = utf8.decode(latin1.encode(raw), allowMalformed: true);
@@ -52,7 +68,7 @@ extension _TtTextPlan on TtFrameBuilder {
         line,
       );
       (double, double)? imageSize(String name) {
-        final info = sliceTextureInfo(slice, _stemOf(name));
+        final info = _textureInfo(_stemOf(name));
         return switch (info) {
           {'width': final num w, 'height': final num h} => (
             w.toDouble(),
@@ -62,11 +78,16 @@ extension _TtTextPlan on TtFrameBuilder {
         };
       }
 
-      var layout = p.layout(text, font, imageSize: imageSize);
+      TextLayout layoutAt(int page) => memo == null
+          ? p.layout(text, font, page: page, imageSize: imageSize)
+          : memo.layout(
+              text,
+              page,
+              () => p.layout(text, font, page: page, imageSize: imageSize),
+            );
+      var layout = layoutAt(0);
       final page = textPage(layout.pageQuads, playback, linked: line != null);
-      if (page != layout.page) {
-        layout = p.layout(text, font, page: page, imageSize: imageSize);
-      }
+      if (page != layout.page) layout = layoutAt(page);
       final limit = textQuadLimit(
         layout,
         playback,
@@ -122,6 +143,11 @@ extension _TtTextPlan on TtFrameBuilder {
           samplers: {0: _textSampler},
         ),
       );
+      // The vertices made last frame while the layout, the quads shown and
+      // the model are the same.
+      final made = memo?.verticesFor(layout, limit, model);
+      Float32List cached(Object? key, Float32List Function() make) =>
+          made == null ? make() : made[key] ??= make();
       if (p.background) {
         final box = textBackgroundBox(
           layout,
@@ -133,12 +159,15 @@ extension _TtTextPlan on TtFrameBuilder {
           vAlign: p.vAlign,
         );
         final n = box.indices.length;
-        final v = Float32List(n * 18);
-        for (var k = 0; k < n; k++) {
-          final i = box.indices[k];
-          _vertex(v, k, model, box.vertices[i * 2], box.vertices[i * 2 + 1]);
-          v.fillRange(k * 18 + 10, k * 18 + 14, 1);
-        }
+        final v = cached(null, () {
+          final v = Float32List(n * 18);
+          for (var k = 0; k < n; k++) {
+            final i = box.indices[k];
+            _vertex(v, k, model, box.vertices[i * 2], box.vertices[i * 2 + 1]);
+            v.fillRange(k * 18 + 10, k * 18 + 14, 1);
+          }
+          return v;
+        });
         final bg = p.backgroundColor;
         out.add((
           layer + 0.45,
@@ -170,7 +199,7 @@ extension _TtTextPlan on TtFrameBuilder {
           draw(
             '${a.name} ${shadow ? 'shadows' : 'glyphs'} ${image ?? 'p$pg'}',
             screen ? 'S1/TtTextScreen.frag' : 'S1/TtText.frag',
-            _quadVertices(quads, model),
+            cached((pg, shadow, image), () => _quadVertices(quads, model)),
             quads.length * 6,
             Float32List.fromList([exposure, alphaMul, shadow ? 1 : 0, 0]),
             texture,
@@ -316,5 +345,48 @@ extension _TtTextPlan on TtFrameBuilder {
     final name = file.split(RegExp(r'[/\\]')).last;
     final dot = name.lastIndexOf('.');
     return dot < 0 ? name : name.substring(0, dot);
+  }
+}
+
+/// One text agent's [params] while its keys hold ([version] of [keysSet]),
+/// its layouts by text and page, and the vertices last made (by glyph group,
+/// the box under null) with the layout, quads shown and model they were
+/// made for.
+final class _TextMemo {
+  _TextMemo(this.version, this.keysSet, this.params);
+  final int version;
+  final Object? keysSet;
+  final Text2Params params;
+  final _layouts = <(String, int), TextLayout>{};
+  TextLayout? _layout;
+  int _limit = -1;
+  final _model = Float32List(16);
+  final _vertices = <Object?, Float32List>{};
+
+  TextLayout layout(String text, int page, TextLayout Function() make) {
+    // A subtitle's lines come and go: a few texts' layouts are enough.
+    if (_layouts.length > 8) _layouts.clear();
+    return _layouts[(text, page)] ??= make();
+  }
+
+  /// The vertices made for [layout] up to [limit] through [model]; empty
+  /// (to be filled) when any of them changed.
+  Map<Object?, Float32List> verticesFor(
+    TextLayout layout,
+    int limit,
+    Matrix4 model,
+  ) {
+    final m = model.storage;
+    final same =
+        identical(layout, _layout) &&
+        limit == _limit &&
+        TtFrameBuilder._sameBits(m, _model);
+    if (!same) {
+      _vertices.clear();
+      _layout = layout;
+      _limit = limit;
+      _model.setAll(0, m);
+    }
+    return _vertices;
   }
 }

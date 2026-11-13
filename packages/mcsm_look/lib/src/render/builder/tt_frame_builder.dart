@@ -69,6 +69,15 @@ class TtFrameBuilder {
   /// Whether the slice has a texture's PNG, by lower-case name.
   final _inSlice = <String, bool>{};
 
+  /// Each text agent's params, layouts and vertices (tt_text_plan.dart).
+  final _textMemos = <String, _TextMemo>{};
+
+  /// Each texture's sidecar or KTX2 head (sliceTextureInfo) by stem, read
+  /// once: the slice's files never change while it plays.
+  final _textureInfos = <String, Map<String, Object?>?>{};
+  Map<String, Object?>? _textureInfo(String stem) =>
+      _textureInfos.putIfAbsent(stem, () => sliceTextureInfo(slice, stem));
+
   /// Each texture's address modes (U, V, W) by lower-case stem.
   final _address = <String, List<String>>{};
   final _objects = <String, LookObject>{};
@@ -146,6 +155,18 @@ class TtFrameBuilder {
   /// Each agent's sets, bounds and draws as last made, by agent and look
   /// frame (tt_agent_draws.dart).
   final _agentMemos = <(String, LookFrame), _AgentMemo>{};
+
+  /// Whether [a] and [b] hold the same bits (−0 is not 0 here: what is
+  /// made from them is reused only when it would come out the same).
+  static bool _sameBits(Float32List a, Float32List b) {
+    if (a.length != b.length) return false;
+    final x = Uint32List.view(a.buffer, a.offsetInBytes, a.length);
+    final y = Uint32List.view(b.buffer, b.offsetInBytes, b.length);
+    for (var i = 0; i < x.length; i++) {
+      if (x[i] != y[i]) return false;
+    }
+    return true;
+  }
 
   static bool _sameFloats(Float32List a, Float32List b) {
     if (a.length != b.length) return false;
@@ -385,12 +406,10 @@ class TtFrameBuilder {
     ),
   };
 
-  /// A skinned draw's vertex stage (flutter_scene's skinned body): its
-  /// FrameInfo (an identity model matrix: the joints carry the placement),
-  /// and the joint texture, 4 RGBA32F texels a joint in a square, each
-  /// joint the agent's world × its posed joint (root space) × the rig's
-  /// inverse bind, mirrored into flutter_scene's frame: the look's joint
-  /// nodes' `globalTransform × inverseBind`.
+  /// A skinned draw's vertex stage (tt_skinned_body.glsl): its FrameInfo
+  /// (an identity model matrix: the joints carry the placement) and its
+  /// JointInfo block, a frame role per agent and palette, so the draw keeps
+  /// while its joints move ([_jointBytes]).
   StageResources _skinnedResources(
     SceneAgent a,
     List<String> palette,
@@ -399,16 +418,69 @@ class TtFrameBuilder {
     Uint8List materialParams,
   ) {
     final rows = a.joints?.call(palette);
-    // A power of two, as flutter_scene's skin sizes it: a joint's four
-    // texels then never straddle a row (the stage reads them along one).
-    var side = 4;
-    while (side * side < palette.length * 4) {
-      side *= 2;
+    final ids = _paletteIds[palette] ??= _paletteIds.length;
+    final joints = _role(
+      'S1 JointInfo ${a.name} $ids',
+      _jointBytes(a, palette, rows, inverseBinds),
+    );
+    final info = Float32List(44)
+      ..setAll(0, Matrix4.identity().storage)
+      ..setAll(16, camera.transform.storage)
+      ..[32] = camera.position.x
+      ..[33] = camera.position.y
+      ..[34] = camera.position.z
+      ..[35] = 1;
+    return StageResources(
+      blocks: {
+        'FrameInfo': info.buffer.asUint8List(),
+        'MaterialParams': materialParams,
+        'JointInfo': joints,
+      },
+    );
+  }
+
+  /// A number per palette list, for its joint role's name.
+  final _paletteIds = HashMap<List<String>, int>.identity();
+
+  /// tt_skinned_body.glsl's JointInfo size: the slices' largest palette is
+  /// 143 joints.
+  static const maxJoints = 192;
+
+  static double _f32(double x) => (Float32List(1)..[0] = x)[0];
+
+  /// [a]'s JointInfo bytes for [palette]: per joint its world × posed
+  /// joint (root space) × the rig's inverse bind, mirrored into the shaders'
+  /// frame (the look's joint nodes' `globalTransform × inverseBind`), 16
+  /// floats column by column. Last frame's bytes while the agent's world,
+  /// joint rows and binds are the same.
+  Uint8List _jointBytes(
+    SceneAgent a,
+    List<String> palette,
+    Float32List? rows,
+    List<Matrix4>? inverseBinds,
+  ) {
+    final key = (a.name, palette);
+    final last = _jointBlocks[key];
+    if (last != null &&
+        identical(last.binds, inverseBinds) &&
+        _sameBits(last.world, a.world) &&
+        (rows == null
+            ? last.rows == null
+            : last.rows != null && _sameBits(last.rows!, rows))) {
+      return last.bytes;
     }
-    final texels = Float32List(side * side * 4);
+    if (palette.length > maxJoints) {
+      throw StateError(
+        '${a.name}: a palette of ${palette.length} joints '
+        '(JointInfo holds $maxJoints)',
+      );
+    }
+    final texels = Float32List(maxJoints * 16);
     final w = Matrix4.fromFloat32List(a.world);
+    final posed = Matrix4.zero(), joint = Matrix4.zero();
+    final identity = Matrix4.identity();
     for (var k = 0; k < palette.length; k++) {
-      final posed = Matrix4.identity();
+      posed.setIdentity();
       if (rows != null) {
         for (var r = 0; r < 3; r++) {
           for (var c = 0; c < 4; c++) {
@@ -418,45 +490,41 @@ class TtFrameBuilder {
       }
       final bind = inverseBinds != null && k < inverseBinds.length
           ? inverseBinds[k]
-          : Matrix4.identity();
-      final joint = w * posed * bind as Matrix4;
-      texels.setAll(
-        k * 16,
-        TtCamera.mirrored(Float32List.fromList(joint.storage)).storage,
-      );
+          : identity;
+      // w · posed · bind, multiplied in that order as Matrix4's `*` does.
+      joint
+        ..setFrom(w)
+        ..multiply(posed)
+        ..multiply(bind);
+      // F·M·F (TtCamera.mirrored): row 2 and column 2 negated.
+      final e = joint.storage;
+      for (var i = 0; i < 16; i++) {
+        final r = i % 4, c = i ~/ 4;
+        texels[k * 16 + i] =
+            (r == 2 ? -1.0 : 1.0) * (c == 2 ? -1.0 : 1.0) * e[i];
+      }
     }
-    final info = Float32List(44)
-      ..setAll(0, Matrix4.identity().storage)
-      ..setAll(16, camera.transform.storage)
-      ..[32] = camera.position.x
-      ..[33] = camera.position.y
-      ..[34] = camera.position.z
-      ..[35] = 1
-      ..[36] = side.toDouble();
-    return StageResources(
-      blocks: {
-        'FrameInfo': info.buffer.asUint8List(),
-        'MaterialParams': materialParams,
-      },
-      textures: {
-        'joints_texture': ConstantTexture(
-          'R32G32B32A32_FLOAT',
-          texels.buffer.asUint8List(),
-          width: side,
-          height: side,
-        ),
-      },
-      samplers: {
-        0: const SamplerState(
-          minLinear: false,
-          magLinear: false,
-          mipLinear: false,
-        ),
-      },
+    final bytes = texels.buffer.asUint8List();
+    _jointBlocks[key] = (
+      world: Float32List.fromList(a.world),
+      rows: rows == null ? null : Float32List.fromList(rows),
+      binds: inverseBinds,
+      bytes: bytes,
     );
+    return bytes;
   }
 
-  static double _f32(double x) => (Float32List(1)..[0] = x)[0];
+  /// Each agent's JointInfo bytes by palette, with what made them.
+  final _jointBlocks =
+      <
+        (String, List<String>),
+        ({
+          Float32List world,
+          Float32List? rows,
+          List<Matrix4>? binds,
+          Uint8List bytes,
+        })
+      >{};
 
   /// [a]'s LightEnv point (Telltale frame): its posed `Render LightEnv
   /// Node` joint through its world and render scale; a skeleton without it

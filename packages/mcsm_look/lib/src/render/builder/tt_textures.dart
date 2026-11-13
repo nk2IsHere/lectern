@@ -52,7 +52,7 @@ extension _TtTextures on TtFrameBuilder {
     final address = path == null
         ? const ['wrap', 'wrap', 'wrap']
         : _address.putIfAbsent(_fileStem(path).toLowerCase(), () {
-            final info = sliceTextureInfo(slice, _fileStem(path));
+            final info = _textureInfo(_fileStem(path));
             String mode(Object? v) => v == 'clamp' ? 'clamp' : 'wrap';
             return [mode(info?['wrapU']), mode(info?['wrapV']), 'wrap'];
           });

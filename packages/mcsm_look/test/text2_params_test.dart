@@ -93,7 +93,7 @@ void main() {
     final p = params(keys);
     final font = _font();
     final s1 = p.layout('ab ab ab', font);
-    final s2 = p.layout('ab ab ab', font, s2: true);
+    final s2 = p.layout('ab ab ab', font, minecraft2: true);
     expect(s1.lines.length, 1);
     expect(s1.pageCount, greaterThan(1));
     expect(s2.pageCount, 1);
@@ -102,12 +102,12 @@ void main() {
     expect(right, lessThan(200));
     // Without Max Lines To Display the text is one page: no shrink.
     final unpaged = params({...keys, 'Text Max Lines To Display': 0});
-    expect(unpaged.layout('ab ab ab', font, s2: true).lines.length, 2);
+    expect(unpaged.layout('ab ab ab', font, minecraft2: true).lines.length, 2);
     expect(
       params({
         ...keys,
         'Text Shrink To Fit': false,
-      }).layout('ab ab ab', font, s2: true).pageCount,
+      }).layout('ab ab ab', font, minecraft2: true).pageCount,
       greaterThan(1),
     );
   });

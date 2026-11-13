@@ -79,7 +79,7 @@ extension RunnerResources on FrameRunner {
   gpu.Texture _file(FileTexture f, String type) {
     if (assets.hasTexture(f.stem)) return assets.texture(f.stem, srgb: f.srgb);
     if (_failedDraws.add('texture ${f.stem}')) {
-      warn?.call('s2: no texture ${f.stem} in the slice; it reads zeros');
+      warn?.call('renderer: no texture ${f.stem} in the slice; it reads zeros');
     }
     return _constant(
       type.startsWith('u') ? 'R32G32B32A32_UINT' : 'R8G8B8A8_UNORM',

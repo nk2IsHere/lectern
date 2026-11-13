@@ -54,9 +54,9 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
           softDepth: params.softDepthTest,
           streak: params.geometry == ParticleGeometry.streak,
           count: q.count,
-          positions: Float32List.fromList(q.positions.sublist(0, q.count * 18)),
-          uvs: Float32List.fromList(q.uvs.sublist(0, q.count * 12)),
-          colors: Float32List.fromList(q.colors.sublist(0, q.count * 24)),
+          positions: q.positions.sublist(0, q.count * 18),
+          uvs: q.uvs.sublist(0, q.count * 12),
+          colors: q.colors.sublist(0, q.count * 24),
         ),
       );
     }
@@ -419,15 +419,7 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
     // An agent's meshes share its joints: each joint's rows are made once a
     // frame (the world holds still while a frame is built), kept by joint
     // index in the agent's table, stamped with the frame they were made in.
-    final s = _skins[agent] ??= _AgentSkin();
-    final time = runtime.time;
-    if (s.at != time) {
-      s
-        ..at = time
-        ..frame += 1
-        ..prefixes.clear()
-        ..poser = runtime.world.jointPoser(agent);
-    }
+    final s = _skinAt(agent);
     final poser = s.poser;
     if (poser == null) {
       for (var k = 0; k < palette.length; k++) {
@@ -494,23 +486,63 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
     return out;
   }
 
+  /// [agent]'s joint state for the runtime's time: a new frame (the world
+  /// moved) takes a fresh poser and drops the chain products.
+  _AgentSkin _skinAt(String agent) {
+    final s = _skins[agent] ??= _AgentSkin();
+    final time = runtime.time;
+    if (s.at != time) {
+      s
+        ..at = time
+        ..frame += 1
+        ..prefixes.clear()
+        ..poser = runtime.world.jointPoser(agent);
+    }
+    return s;
+  }
+
   /// [palette]'s posed joints in [agent]'s root space, three rows a joint
   /// (identity for a joint the skeleton lacks): [_skin] without the rest
-  /// inverse, for meshes bound by their own inverse bind matrices.
+  /// inverse, for meshes bound by their own inverse bind matrices. Each
+  /// joint's rows are made once a frame and shared by the agent's meshes,
+  /// as [_skin]'s are.
   Float32List _joints(String agent, List<String> palette) {
     final out = Float32List(palette.length * 12);
-    final poser = runtime.world.jointPoser(agent);
-    final prefixes = <int, Matrix4>{};
+    final s = _skinAt(agent);
+    final poser = s.poser;
+    if (poser != null && !identical(s.posedSkeleton, poser.skeleton)) {
+      final n = poser.jointCount;
+      s
+        ..posedSkeleton = poser.skeleton
+        ..posedIndices.clear()
+        ..posed = Float32List(n * 12)
+        ..posedStamps = Int32List(n);
+    }
+    final idx = poser == null
+        ? null
+        : s.posedIndices[palette] ??= Int32List.fromList([
+            for (final j in palette) poser.indexOf(j) ?? -1,
+          ]);
     for (var k = 0; k < palette.length; k++) {
-      final i = poser?.indexOf(palette[k]);
-      final e = i == null
-          ? Matrix4.identity().storage
-          : poser!.localAt(i, prefixes: prefixes).storage;
-      for (var r = 0; r < 3; r++) {
-        for (var c = 0; c < 4; c++) {
-          out[k * 12 + r * 4 + c] = e[c * 4 + r];
+      final i = idx?[k] ?? -1;
+      if (i < 0) {
+        out
+          ..[k * 12] = 1
+          ..[k * 12 + 5] = 1
+          ..[k * 12 + 10] = 1;
+        continue;
+      }
+      final table = s.posed;
+      if (s.posedStamps[i] != s.frame) {
+        s.posedStamps[i] = s.frame;
+        final e = poser!.localAt(i, prefixes: s.prefixes).storage;
+        for (var r = 0; r < 3; r++) {
+          for (var c = 0; c < 4; c++) {
+            table[i * 12 + r * 4 + c] = e[c * 4 + r];
+          }
         }
       }
+      out.setRange(k * 12, k * 12 + 12, table, i * 12);
     }
     return out;
   }
@@ -536,6 +568,13 @@ final class _AgentSkin {
   Int32List stamps = Int32List(0);
   List<Matrix4?> rests = const [];
   Uint8List restRead = Uint8List(0);
+
+  /// Per joint of its skeleton the posed rows alone ([RuntimeFrameSource
+  /// ._joints]), made in [frame] when its stamp is [frame].
+  Object? posedSkeleton;
+  final posedIndices = HashMap<List<String>, Int32List>.identity();
+  Float32List posed = Float32List(0);
+  Int32List posedStamps = Int32List(0);
 }
 
 /// A frame source's agent, placed when its frame is first asked for: most

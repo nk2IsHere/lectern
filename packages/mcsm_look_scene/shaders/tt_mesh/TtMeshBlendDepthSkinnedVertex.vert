@@ -140,4 +140,4 @@ out vec4 v_tt_view;
     v_tt_view = vec4(normalize(TtFrame(vertex.camera_position - vertex.world_position)), 0.0);
   }
 
-#include <flutter_scene_skinned_body.glsl>
+#include <tt_skinned_body.glsl>

@@ -150,7 +150,7 @@ UiTextDraws? uiTextDraws(BuildFrame u, SceneAgent a, {bool inScene = false}) {
     font,
     imageSize: imageSize,
     fontOf: fontOf,
-    s2: true,
+    minecraft2: true,
   );
   final page = textPage(layout.pageQuads, playback, linked: line != null);
   if (page != layout.page) {
@@ -160,7 +160,7 @@ UiTextDraws? uiTextDraws(BuildFrame u, SceneAgent a, {bool inScene = false}) {
       page: page,
       imageSize: imageSize,
       fontOf: fontOf,
-      s2: true,
+      minecraft2: true,
     );
   }
   final limit = textQuadLimit(

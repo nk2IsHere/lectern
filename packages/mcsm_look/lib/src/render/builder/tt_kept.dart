@@ -7,7 +7,8 @@ part of 'tt_frame_builder.dart';
 /// viewport, textures and samplers) is last frame's in the same place is
 /// last frame's object. The plan codec then names it by id and the runner
 /// keeps its pipeline and vertex sources (frame_runner.dart's setup cache).
-/// A skinned draw's joints are a texture made each frame: it is drawn anew.
+/// A skinned draw's joints are a frame role too (JointInfo), so it keeps
+/// while its agent moves.
 extension _TtKept on TtFrameBuilder {
   void _keepDraws(
     List<PassPlan> passes,

@@ -75,4 +75,4 @@ out float v_tt_fog;
                             up * (ndc.y * d2 / p11) + fwd * d2;
   }
 
-#include <flutter_scene_skinned_body.glsl>
+#include <tt_skinned_body.glsl>

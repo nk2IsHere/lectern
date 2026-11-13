@@ -205,6 +205,8 @@ Future<void> ttRoutePlan(List<String> args) async {
       if (codec) reader.read(writer.write(p, const []));
       continue;
     }
+    // The timed stretch's start, for a --verbose_gc log's window.
+    if (builds == 0) stdout.writeln('build-from: t=${t.toStringAsFixed(3)}');
     buildSw.start();
     var p = build(dt);
     buildSw.stop();

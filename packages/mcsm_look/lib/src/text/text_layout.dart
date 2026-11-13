@@ -241,7 +241,7 @@ TextLayout layoutText(
   int page = 0,
   (double, double)? Function(String texture)? imageSize,
   TextFont? Function(String file)? fontOf,
-  bool s2 = false,
+  bool minecraft2 = false,
 }) {
   final units = _markup(text, style, fontOf);
   // Each glyph takes its metrics and page from its style's font: the
@@ -404,7 +404,7 @@ TextLayout layoutText(
       // single-line texts sit as with Leading 1. [ORACLE2 ep201 Treasure
       // Room Intro, first choice: the dialog buttons, Leading 0.9] [INF
       // several lines]
-      h: (above - below) * (s2 && metrics.isEmpty ? 1 : leading),
+      h: (above - below) * (minecraft2 && metrics.isEmpty ? 1 : leading),
       base: below.abs(),
       d: d,
     ));
@@ -412,7 +412,7 @@ TextLayout layoutText(
   var pageH = 0.0;
   for (final m in metrics) {
     // The page applies Leading a second time (an exe quirk; GameApp.exe's).
-    pageH += s2 ? m.h : m.h * leading;
+    pageH += minecraft2 ? m.h : m.h * leading;
   }
 
   // Placement and the quads.
@@ -422,7 +422,7 @@ TextLayout layoutText(
   // Minecraft2.exe places the quads in float32, step by step (its shadow
   // corners round apart from GameApp.exe's). [ORACLE2 ep201 first choice:
   // the dialog buttons' shadow quads]
-  double f(double v) => s2 ? ucrt.r32(v) : v;
+  double f(double v) => minecraft2 ? ucrt.r32(v) : v;
   var y = vAlign == 2
       ? pageH * 0.5
       : vAlign == 3
@@ -498,8 +498,8 @@ TextLayout layoutText(
         final g = gf.glyph(u.cp);
         if (g == null || g.width <= 0) continue;
         final st = u.style;
-        final hu = s2 ? 0.0 : 0.5 / gf.pageWidth;
-        final hv = s2 ? 0.0 : 0.5 / gf.pageHeight;
+        final hu = minecraft2 ? 0.0 : 0.5 / gf.pageWidth;
+        final hv = minecraft2 ? 0.0 : 0.5 / gf.pageHeight;
         final gs = st.glyphScale;
         if (!u.isSpace) {
           TextQuad quad(double qx, double qy, Vector4 c, bool shadow) {

@@ -98,10 +98,7 @@ extension _TtParticlePlan on TtFrameBuilder {
     final dot = texture?.lastIndexOf('.') ?? -1;
     final info = texture == null
         ? null
-        : sliceTextureInfo(
-            slice,
-            dot < 0 ? texture : texture.substring(0, dot),
-          );
+        : _textureInfo(dot < 0 ? texture : texture.substring(0, dot));
     final linear = info?['filter'] == 'linear';
     final mips = ((info?['mipCount'] as num?) ?? 1) > 1;
     String wrap(String key) =>

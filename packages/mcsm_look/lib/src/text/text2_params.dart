@@ -133,15 +133,16 @@ class Text2Params {
   final bool shrinkToFit;
   final double shrinkMinimumScale;
 
-  /// [text] laid out in [font] with these keys ([shrink]: Shrink To Fit
-  /// applies, S2's layout by default).
+  /// [text] laid out in [font] with these keys ([minecraft2]: that exe's
+  /// layout arithmetic; [shrink]: Shrink To Fit applies, by default with
+  /// [minecraft2]).
   TextLayout layout(
     String text,
     TextFont font, {
     int page = 0,
     (double, double)? Function(String texture)? imageSize,
     TextFont? Function(String file)? fontOf,
-    bool s2 = false,
+    bool minecraft2 = false,
     bool? shrink,
   }) {
     TextLayout at(TextLayoutStyle st, int lines, int pg) => layoutText(
@@ -155,9 +156,11 @@ class Text2Params {
       page: pg,
       imageSize: imageSize,
       fontOf: fontOf,
-      s2: s2,
+      minecraft2: minecraft2,
     );
-    if (!(shrink ?? s2) || !shrinkToFit) return at(style, maxLines, page);
+    if (!(shrink ?? minecraft2) || !shrinkToFit) {
+      return at(style, maxLines, page);
+    }
     // Shrink To Fit: while the text takes more than one page (Max Lines
     // To Display lines each; one page when that is 0) and the scale is
     // above its minimum, lay out again at 0.05 less, the scale

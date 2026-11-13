@@ -26,7 +26,7 @@ class CookCommand extends Command<int> {
         help: "Also generate and compile the slice's programs in pulled form.",
       )
       ..addOption(
-        's1-emitted',
+        'tt-emitted',
         help:
             "An S1 slice's mesh, outline, particle and text programs "
             "(default: mcsm_look_scene's shaders/tt_mesh).",
@@ -57,7 +57,7 @@ class CookCommand extends Command<int> {
       final impellerc = findImpellerc();
       final repo = _repo();
       final emitted =
-          (argResults!['s1-emitted'] as String?) ??
+          (argResults!['tt-emitted'] as String?) ??
           '$repo/packages/mcsm_look_scene/shaders/tt_mesh';
       // S1's own shaders (the look's post, shadows and instancing), by
       // their bundles' manifests, and flutter_scene's full-screen stage
