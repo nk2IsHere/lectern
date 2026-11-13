@@ -249,6 +249,7 @@ class ChoreEngine {
 
   /// Advances every playing chore (loop wrap, end-pause, end → stop).
   void advance(double dt) {
+    removedSincePass.clear();
     // UpdateAll does nothing when dt ≤ 0.
     _pathDt = dt > 0 ? dt : 0;
     if (dt <= 0) return;
@@ -283,6 +284,12 @@ class ChoreEngine {
 
   /// Inside [advance]'s pass over the roots, and the roots played meanwhile.
   bool _advancing = false;
+
+  /// The roots removed since this frame's controller pass (a Lua kill, a
+  /// key callback's): Minecraft2.exe's sound frame ran between the pass and
+  /// them, so it started their due sounds (formats/s2/sound-frame.md,
+  /// "A chore removed after the sound frame").
+  final removedSincePass = <ChoreInst>[];
   final _passAdded = <ChoreInst>[];
 
   /// Updates every chore's resources, emits voice/sound events and mixes each

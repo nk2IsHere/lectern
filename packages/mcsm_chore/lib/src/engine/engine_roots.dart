@@ -9,6 +9,7 @@ extension ChoreEngineRoots on ChoreEngine {
   void Function() _rootRemovedFn(ChoreInst inst) => () {
     if (rules.linesEndWithChore) _endLinesOf(inst);
     if (_roots.remove(inst)) {
+      if (!_advancing) removedSincePass.add(inst);
       _playingVersion++;
       for (final f in [...rootRemoved]) {
         f(inst);

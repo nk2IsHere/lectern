@@ -24,6 +24,13 @@ S1's sound rules are in [sound-runtime](../telltale/sound-runtime.md); the port'
 - Every emitter asks for its setup and play (level 3) when its agent is set up (0x14060caa0 → 0x14060d090), whether its Play is set or not, so the list holds the open scenes' emitters in their setup order; one whose turn comes without Play set plays nothing but uses the turn. [EXE2 0x14060caa0, 0x14060cb41]
 - In the treasure room's debug start the list's turns go, one per frame from the intro chore's first frame: `audio_eventEmitter01`–`03` (no Play), then the audio scene's `audioScene_eventEmitterAmbience` (`amb_TreasureRoom`, whose Event Name the intro chore has set by then) and the nine `audio_mixEvent_*` (MUS, AMBext, AMBint, Walla, SFX, Langs, LANGSalt, LANGSalt2, NV), each played in the sound frame of its start; the banks were loaded by then, so the bank flags held nothing back. [ORACLE2 ep201 Treasure Room Intro]
 
+## A chore removed after the sound frame [EXE2 0x1401271f0] [ORACLE2 s2g1 cw6]
+
+- The sound frame runs between the controllers' update and the scripts, so a chore Lua kills in its scripts is still playing when the frame's sound frame looks at it: its due blocks start in that frame, and the stop for the kill goes out in the next frame's sound frame.
+- Ep201 caves: `env_wilderness_cs_zombieHitJesse_1.chore` (played by Lua as a zombie hits Jesse) is killed by Lua two frames after its play, in the frame where its block at 0 s is first due; the exe still starts `voc_zombie_G_hit_attack` in that frame (twice in the tunnels' fights).
+- A removed controller reads contribution 0, so the port takes such a chore's contribution as its controllers' own contributions before the removal.
+- A chore that ends in the controllers' update itself (its natural end, a fade-out's end) is gone before the sound frame and starts nothing more.
+
 ## Music and ambience [ORACLE2 ep201 Treasure Room Intro, research/2026-11-03/s2c4/bottom-probe.txt]
 
 - S2's music plays from `audio.scene`: in the treasure room's intro the playing track is `audioScene_musicInterfaceaudio`'s (Play true) in `audio.scene`, which is hidden, while `SceneGetBottomScene` is `adv_orderHallTreasureRoom201.scene`.

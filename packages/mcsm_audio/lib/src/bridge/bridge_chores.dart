@@ -43,6 +43,16 @@ extension _BridgeChores on AudioBridge {
     for (final root in rt.engine.playing) {
       walk(root);
     }
+    // Minecraft2.exe's sound frame runs right after the controller pass, so
+    // a chore removed later in the frame (a Lua kill) still starts its due
+    // sounds there; the next frame's pass stops them (formats/s2/
+    // sound-frame.md, "A chore removed after the sound frame").
+    final gone = rt.engine.rules.soundFrame
+        ? rt.engine.removedSincePass
+        : const <ChoreInst>[];
+    for (final root in gone) {
+      walk(root);
+    }
     // Resources whose chore stopped: their controller stopped (rc callback).
     for (final b in [..._watched.keys]) {
       if (!live.containsKey(b)) {
@@ -51,7 +61,7 @@ extension _BridgeChores on AudioBridge {
     }
     for (final MapEntry(key: b, value: inst) in live.entries) {
       final w = _watched.putIfAbsent(b, () => _Watch(b));
-      if (!b.controller.active) {
+      if (!b.controller.active && !gone.contains(inst)) {
         _stopAll(w, now);
         continue;
       }
@@ -79,7 +89,9 @@ extension _BridgeChores on AudioBridge {
       // [ORACLE2 ep201 Treasure Room branches].
       final follow = rt.engine.rules.lineSoundsFollowBlock;
       final line = b.resource.kind == ResourceKind.languageRes;
-      final c = follow && line ? b.contribution : inst.controller.contribution;
+      final cc = follow && line ? b.controller : inst.controller;
+      // A removed chore's controllers read 0; the sound frame saw them live.
+      final c = gone.contains(inst) ? _ownChain(cc) : cc.contribution;
       final strict = follow && !line;
       final paused = inst.controller.paused;
       final snapshot = b.resource.kind == ResourceKind.soundSnapshot;
@@ -102,6 +114,16 @@ extension _BridgeChores on AudioBridge {
         _spatial(ch, b.agentInst.sceneAgent, now);
       }
     }
+  }
+
+  /// [c]'s contribution as it stood while active: its own times its
+  /// parents'.
+  static double _ownChain(Controller c) {
+    var v = 1.0;
+    for (Controller? k = c; k != null; k = k.parent) {
+      v *= k.ownContribution;
+    }
+    return v;
   }
 
   void _stopAll(_Watch w, double now) {
