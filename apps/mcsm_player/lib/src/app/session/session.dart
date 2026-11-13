@@ -172,7 +172,7 @@ class Session {
         final name = names[next++];
         final key = name.toLowerCase();
         if (_ui.containsKey(key)) continue;
-        final h = await (_uiLoading[key] ??= _loadHost(name, ui: true));
+        final h = await (_uiLoading[key] ??= _loadHost(name));
         _uiLoading.remove(key);
         _ui[key] ??= h;
         loaded++;

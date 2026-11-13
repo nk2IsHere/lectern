@@ -2,7 +2,7 @@
 part of 'session.dart';
 
 extension _SessionHosts on Session {
-  Future<SceneHost> _loadHost(String sceneFile, {bool ui = false}) async {
+  Future<SceneHost> _loadHost(String sceneFile) async {
     final h = await SceneHost.load(
       view,
       _args,
@@ -11,9 +11,10 @@ extension _SessionHosts on Session {
       log: _log,
       // S2's renderer draws the frame from the game and its own assets:
       // the host keeps the agents' nodes only, so a scene switch loads no
-      // S1 meshes, textures or look; a UI scene's host draws where the
-      // renderer doesn't draw the UI (S1's).
-      drawn: s2 == null || (ui && !s2!.drawsUi),
+      // S1 meshes, textures or look. S1's draws only the shown 3D scene: the
+      // hosts still draw the UI scenes and the other 3D scenes over it, and
+      // a preloaded host may be one of those.
+      drawn: s2 == null || !s2!.drawsUi,
     );
     h.look?.onLap = (name, ms) => onTiming?.call(name, ms);
     h.look?.shadows?.onLap = (name, ms) => onTiming?.call(name, ms);
@@ -45,10 +46,7 @@ extension _SessionHosts on Session {
     }
     for (final MapEntry(:key, value: name) in want.entries) {
       if (_ui.containsKey(key)) continue;
-      final h = _ui[key] = await (_uiLoading[key] ??= _loadHost(
-        name,
-        ui: true,
-      ));
+      final h = _ui[key] = await (_uiLoading[key] ??= _loadHost(name));
       _uiLoading.remove(key);
       if (_args.prewarm) await _prewarm(h);
     }
