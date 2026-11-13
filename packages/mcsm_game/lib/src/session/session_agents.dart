@@ -99,7 +99,8 @@ extension GameSessionAgents on GameSession {
       return;
     }
     final (lo, hi) = _idleScaleRange(a);
-    final u = rng.next() / 4294967296.0, v = rng.next() / 4294967296.0;
+    final u = engineRng.next() / 4294967296.0;
+    final v = engineRng.next() / 4294967296.0;
     c.timeScale = f32(lo + (hi - lo) * u);
     c.time = f32(v * c.length);
   }

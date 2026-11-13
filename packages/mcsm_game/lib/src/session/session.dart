@@ -197,10 +197,17 @@ class GameSession implements SceneHooks {
   /// [fixedTimeSeed], a recorded route its header's.
   final int? timeSeed;
 
-  /// The engine RNG: `math.random` and `RandomSeed`; it outlives LoadScript's
-  /// Lua states (see formats/telltale/lua-runtime.md, "The engine
-  /// generator").
+  /// The Lua generator: `math.random`, `RandomInt`, `RandomFloat` and
+  /// `RandomSeed`; it outlives LoadScript's Lua states (see
+  /// formats/telltale/lua-runtime.md, "The engine generator").
   final rng = LuaRng();
+
+  /// The engine's second generator: never seeded, advanced by the engine's
+  /// own draws, such as an idle's random start (formats/telltale/
+  /// lua-runtime.md "The engine's second generator"; formats/s2/exe.md
+  /// "Engine generators"), so they leave the Lua generator's draws as the
+  /// exe's.
+  final engineRng = LuaRng();
 
   /// Called with every new Lua state, after the engine bindings and before
   /// any script runs (tests and tools add globals here).
@@ -437,6 +444,12 @@ class GameSession implements SceneHooks {
   /// The oracle's idle phases a comparison run sets (a run start's
   /// `idlePins`); null in play. Not in snapshots: a run's start sets it.
   IdlePins? idlePins;
+
+  /// The seed every `RandomSeed(0)` takes in a comparison run (a run
+  /// start's `pinnedSeed`), as the S2 harness pins the clock in that call
+  /// (tools/oracle/harness/season2/native/src/seed.rs); null in play, where
+  /// it reads [time]. Not in snapshots: a run's start sets it.
+  int? pinnedSeed;
 
   /// A comparison run's drive script (a run start's `drive`); null in play.
   /// Not in snapshots: a run's start sets it.

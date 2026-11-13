@@ -1,0 +1,15 @@
+if not rawget(_G, "S2G1_RND") then
+  S2G1_RND = true
+  local function wrap(name, f)
+    return function(...)
+      local r = f(...)
+      local ok, i = pcall(debug.getinfo, 2, "Sl")
+      local site = ok and i and (tostring(i.short_src) .. ":" .. tostring(i.currentline)) or "?"
+      H.emit({type = "random", fn = name, site = site, args = {...}, r = r})
+      return r
+    end
+  end
+  math.random = wrap("math.random", math.random)
+  if rawget(_G, "RandomInt") then RandomInt = wrap("RandomInt", RandomInt) end
+  if rawget(_G, "RandomFloat") then RandomFloat = wrap("RandomFloat", RandomFloat) end
+end

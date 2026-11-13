@@ -16,6 +16,7 @@ extension GameSessionState on GameSession {
       ..ref(subtitles)
       ..ref(lua)
       ..ref(rng)
+      ..ref(engineRng)
       ..ref(controls.padPoll)
       ..boolean(godMode)
       ..boolean(_godWasOn)
@@ -147,7 +148,8 @@ extension GameSessionState on GameSession {
     same(r.ref<SceneManager>(), scenes, 'the scene manager');
     same(r.ref<SubtitleManager>(), subtitles, 'the subtitles');
     same(r.ref<LuaContext>(), lua, 'the Lua state');
-    same(r.ref<LuaRng>(), rng, 'the engine RNG');
+    same(r.ref<LuaRng>(), rng, 'the Lua generator');
+    same(r.ref<LuaRng>(), engineRng, 'the engine generator');
     same(r.ref<PadPoll>(), controls.padPoll, 'the pad poll');
     godMode = r.boolean();
     _godWasOn = r.boolean();

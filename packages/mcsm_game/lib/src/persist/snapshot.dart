@@ -131,6 +131,7 @@ List<Object> _known(GameSession g, List<Object> extras) => [
   g.scenes,
   g.subtitles,
   g.rng,
+  g.engineRng,
   g.controls.padPoll,
   ...extras,
 ];

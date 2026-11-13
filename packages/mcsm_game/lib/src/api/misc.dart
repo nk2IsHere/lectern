@@ -99,7 +99,7 @@ void bindMiscApi(LuaContext ctx) {
         (v.isFinite && v.abs() < 9223372036854775807.0 ? v.truncate() : 0) &
         0xFFFFFFFF;
     L.setTop(0);
-    s.rng.seed(n == 0 ? s.time() : n);
+    s.rng.seed(n == 0 ? s.pinnedSeed ?? s.time() : n);
     return 0;
   });
   b('GameSetName', (L) {

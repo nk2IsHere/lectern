@@ -16,6 +16,8 @@ void bootStart(GameSession g, Map<String, Object?> start) {
   if (start['idlePins'] case final Object pins) {
     g.idlePins = IdlePins.fromJson(pins)..attach(g);
   }
+  // A comparison run's clock seed for every RandomSeed(0), as the oracle's.
+  if (start['pinnedSeed'] case final int seed) g.pinnedSeed = seed;
   // A comparison run's drive script (input/drive_script.dart).
   if (start['drive'] case final Object steps) {
     g.drive = DriveScript.fromJson(steps);
