@@ -66,11 +66,6 @@ Future<void> main(List<String> args) async {
     },
     scene: shown(),
   );
-  // S1's look keys: the agent's properties, then the slice's static values
-  // (the player's look reads them so).
-  Object? valueOf(String agent, String key) =>
-      g.runtime.properties(agent)[key] ??
-      g.runtime.slice.agentValue(agent, key);
   final builder = TtFrameBuilder(slice)
     ..antiAliasing = _opt(args, 'aa') != 'off';
   if (RegExp(r'^(\d+)x(\d+)$').firstMatch(_opt(args, 'window') ?? '')
@@ -94,6 +89,8 @@ Future<void> main(List<String> args) async {
         ? g.scenes.findAgent(agent)?.alive ?? false
         : g.scenes.agentOf(entry)?.alive ?? false,
     slice: slice,
+    // Every scene's entries (an episode's share names); the live ones draw.
+    agents: g.runtime.slice.allAgents,
   );
   source.particleEmitters = particles;
   while (g.runtime.time < at) {
@@ -102,6 +99,21 @@ Future<void> main(List<String> args) async {
     particles.step(1 / 60);
   }
   source.scene = shown();
+  // S1's look keys in the shown scene: the agent's properties, then its
+  // static values, through its entry there where the slice tags them (the
+  // player's look reads them so).
+  final sliceIndex = g.runtime.slice;
+  Object? valueOf(String agent, String key) {
+    final e = switch (source.scene) {
+      final s? => sliceIndex.agent(agent, scene: s),
+      null => null,
+    };
+    return g.runtime.properties(agent, entry: e)[key] ??
+        (e == null
+            ? sliceIndex.agentValue(agent, key)
+            : sliceIndex.agentValueOf(e, key));
+  }
+
   // The shown scene's look: its lights, keys and probes.
   final peek = SceneLook.read(g.runtime.slice, valueOf, scene: source.scene);
   final frame = LookFrame(

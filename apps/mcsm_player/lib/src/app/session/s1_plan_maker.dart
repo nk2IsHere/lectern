@@ -24,6 +24,8 @@ class S1PlanMaker implements PlanMaker {
           : view.isLive(entry),
       slice: slice,
       log: log,
+      // Every scene's entries (an episode's share names); the live ones draw.
+      agents: view.runtime.slice.allAgents,
     );
     final source = RuntimeFrameSource(
       view.runtime,
@@ -42,17 +44,27 @@ class S1PlanMaker implements PlanMaker {
   /// Each shown scene's look, made when it is first shown.
   final _frames = <String?, LookFrame>{};
 
-  // S1's look keys: the agent's properties, then the slice's static values
-  // (as the player's look reads them).
-  Object? _valueOf(String agent, String key) =>
-      view.runtime.properties(agent)[key] ??
-      view.runtime.slice.agentValue(agent, key);
+  /// S1's look keys in [scene]: the agent's properties, then its static
+  /// values, through its entry in that scene where the slice tags them (an
+  /// episode's agents share names across scenes), as the player's look
+  /// reads them.
+  ValueOf _valuesIn(String? scene) {
+    final slice = view.runtime.slice;
+    return (agent, key) {
+      final e = scene == null ? null : slice.agent(agent, scene: scene);
+      return view.runtime.properties(agent, entry: e)[key] ??
+          (e == null
+              ? slice.agentValue(agent, key)
+              : slice.agentValueOf(e, key));
+    };
+  }
 
   LookFrame _frame(String? scene) => _frames.putIfAbsent(scene, () {
-    final peek = SceneLook.read(view.runtime.slice, _valueOf, scene: scene);
+    final valueOf = _valuesIn(scene);
+    final peek = SceneLook.read(view.runtime.slice, valueOf, scene: scene);
     return LookFrame(
       view.runtime.slice,
-      _valueOf,
+      valueOf,
       sceneName: scene,
       probes: peek.probeFile == null
           ? null
