@@ -84,9 +84,18 @@ class S1PlanMaker implements PlanMaker {
   LookFrame _frame(String? scene) => _frames.putIfAbsent(scene, () {
     final valueOf = _valuesIn(scene);
     final peek = SceneLook.read(view.runtime.slice, valueOf, scene: scene);
+    final index = view.runtime.slice;
     return LookFrame(
-      view.runtime.slice,
+      index,
       valueOf,
+      // An agent's look is re-read only when its property sets moved (the
+      // slice's values are fixed), as the look's hosts re-read it.
+      versionOf: (agent) => view.runtime
+          .agentSet(
+            agent,
+            entry: scene == null ? null : index.agent(agent, scene: scene),
+          )
+          .deepVersion,
       sceneName: scene,
       probes: peek.probeFile == null
           ? null
