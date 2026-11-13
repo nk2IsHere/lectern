@@ -11,9 +11,7 @@ import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show SliceIndex;
 
 import '../../sim/isolate_sim.dart' show raiseThreadQos;
-import 'frame_plan_maker.dart';
 import 'plan_maker.dart';
-import 'tt_plan_maker.dart';
 
 /// The UI side of the build isolate (the frame plans built off the UI
 /// isolate, over a replica of the game kept in step with the UI's).
@@ -23,18 +21,18 @@ class BuildIsolate {
   /// Spawns the build isolate over [slice]: its log lines go to [log]; the
   /// ops its replica owes the sim (touches, log lines) and the pose
   /// releases it allows go to [post].
-  /// [s1]: S1's plans (TtPlanMaker), else S2's.
+  /// [kind]: the builder the slice asks for.
   static Future<BuildIsolate> spawn(
     String slice, {
     required void Function(String) log,
     required void Function(InputOp op) post,
     RenderPrefs prefs = const RenderPrefs(),
-    bool s1 = false,
+    required PlanKind kind,
   }) async {
     final replies = ReceivePort(), errors = ReceivePort();
     final isolate = await Isolate.spawn(
       _main,
-      (replies.sendPort, slice, prefs, s1),
+      (replies.sendPort, slice, prefs, kind),
       onError: errors.sendPort,
       debugName: 'mcsm plan build',
     );
@@ -241,30 +239,22 @@ class BuildIsolate {
     _held.clear();
   }
 
-  static Future<void> _main((SendPort, String, RenderPrefs, bool) args) async {
-    final (reply, slice, prefs, s1) = args;
+  static Future<void> _main(
+    (SendPort, String, RenderPrefs, PlanKind) args,
+  ) async {
+    final (reply, slice, prefs, kind) = args;
     final ops = <InputOp>[];
     final view = GameView(SliceIndex(slice))
       ..onInput = (op) {
         // This replica's releases are the UI's (BuildIsolate.release).
         if (op is! ReleaseOp) ops.add(op);
       };
-    final PlanMaker maker;
-    if (s1) {
-      maker = await TtPlanMaker.open(
-        view,
-        slice,
-        log: (line) => reply.send(('log', line)),
-      );
-    } else {
-      final index = ShaderIndex.load(slice);
-      if (index == null) throw StateError('no S2 shaders in $slice');
-      final frames = FramePlanMaker(view, index, prefs: prefs);
-      // The rigs' material props, read off this isolate before the first
-      // scene's warm-up needs them.
-      frames.builder.assets.warmRigs();
-      maker = frames;
-    }
+    final maker = await kind.open(
+      view,
+      slice,
+      prefs: prefs,
+      log: (line) => reply.send(('log', line)),
+    );
     final writer = PlanWriter();
     List<InputOp> takeOps() {
       final out = [...ops];

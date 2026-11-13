@@ -70,7 +70,7 @@ Map<String, _Distinct> _distinct(GameInstall inst) {
   final vfs = GameVfs.mount(inst);
   final out = <String, _Distinct>{};
   try {
-    for (final n in s2ShaderPacks) {
+    for (final n in shaderPacks) {
       final f = vfs.resolve(n);
       if (f == null) continue;
       final pack = FxPack.open(f.open(), s2ComputeEffects);
@@ -153,7 +153,7 @@ class _Compile extends Command<int> {
   @override
   Future<int> run() async {
     final inst = openInstall(this);
-    final imp = findS2Impellerc(engineRoots: engineRoots(mcsmData()));
+    final imp = findImpellerc(engineRoots: engineRoots(mcsmData()));
     if (imp == null) {
       throw UsageException(
         "no patched engine's impellerc (MCSM_IMPELLERC)",
@@ -209,12 +209,12 @@ class _Compile extends Command<int> {
     Future<String?> build(List<String> sums, int k) async {
       final spec = {
         for (final sm in sums)
-          'g$sm': s2BundleEntry(files[sm]!.$1, files[sm]!.$2),
+          'g$sm': bundleEntry(files[sm]!.$1, files[sm]!.$2),
       };
       final r = await Process.run(imp, [
         '--sl=${tmp.path}/b$k.shaderbundle',
         '--shader-bundle=${jsonEncode(spec)}',
-        ...s2ImpellercArgs,
+        ...impellercArgs,
       ]);
       if (r.exitCode == 0) return null;
       final msg = '${r.stdout}\n${r.stderr}'
@@ -242,7 +242,7 @@ class _Compile extends Command<int> {
         final err = await metal.check(
           msl,
           '${tmp.path}/m$k.metal',
-          metalCompileFlags(s2EntryOptions),
+          metalCompileFlags(bundleEntryOptions),
         );
         final rec = results[e.substring(1)]!;
         if (err != null) {
@@ -289,7 +289,7 @@ class _Compile extends Command<int> {
     File('$dir/compile-$offset.json').writeAsStringSync(
       const JsonEncoder.withIndent(' ').convert({
         'impellerc': imp,
-        'options': s2EntryOptions,
+        'options': bundleEntryOptions,
         'metalChecked': metal != null,
         'distinct': all.length,
         'offset': offset,

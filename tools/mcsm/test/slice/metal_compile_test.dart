@@ -24,7 +24,7 @@ fragment main0_out main0(main0_in in [[stage_in]],
   });
 
   test("S2's entries compile with the engine's run-time options", () {
-    expect(metalCompileFlags(s2EntryOptions), [
+    expect(metalCompileFlags(bundleEntryOptions), [
       '-std=macos-metal2.3',
       '-fpreserve-invariance',
     ]);
@@ -46,7 +46,7 @@ fragment main0_out main0(main0_in in [[stage_in]],
           'fragment float4 f0() { return float4(1.0); }\n',
         ),
       );
-      final flags = metalCompileFlags(s2EntryOptions);
+      final flags = metalCompileFlags(bundleEntryOptions);
       final (a, errA) = await metal!.compile(msl, '${dir.path}/a', flags);
       final (b, errB) = await metal.compile(msl, '${dir.path}/b', flags);
       expect([errA, errB], [null, null]);

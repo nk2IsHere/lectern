@@ -7,7 +7,7 @@ typedef AbsRaw = ({int tx, int ty, int tz, int qx, int qy, int qz});
 typedef DeltaRaw = ({int tx, int ty, int tz, int qx, int qy, int qz});
 
 /// Test-only writer for the S1 CompressedSkeletonPoseKeys layout (docs/formats/visual.md).
-Uint8List encodeCspkS1({
+Uint8List encodeCspk({
   required List<int> bones, // length B, multiple of 4
   required List<double> times, // S
   required List<List<AbsRaw>> absolutes, // V × B

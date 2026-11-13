@@ -81,9 +81,9 @@ Map<String, Object?> _sweep(String dir, String path) {
       if (!e.name.toLowerCase().endsWith('.anm')) continue;
       count('anmFiles');
       final where = '${a.name.split('/').last}:${e.name}';
-      final AnimationS1 anim;
+      final AnimationData anim;
       try {
-        anim = AnimationS1.fromMeta(MetaFile.parse(a.open(e), reg));
+        anim = AnimationData.fromMeta(MetaFile.parse(a.open(e), reg));
       } on TelltaleFormatError catch (err) {
         failures.add('$where: ${err.message}');
         continue;
@@ -161,7 +161,7 @@ void _dump(String dir, String name) {
   final inst = GameInstall.open(dir);
   final vfs = GameVfs.mount(inst, tolerant: true);
   final f = MetaFile.parse(vfs.resolve(name)!.open(), MetaTypeRegistry.s2);
-  final anim = AnimationS1.fromMeta(f);
+  final anim = AnimationData.fromMeta(f);
   for (final v in anim.values) {
     final t = v.tracks;
     if (t == null) continue;

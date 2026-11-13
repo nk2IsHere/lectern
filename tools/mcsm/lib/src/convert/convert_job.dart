@@ -118,21 +118,21 @@ ConvertJobResult runConvertJob({
           case 'd3dmesh':
             final mesh = f.root as MetaObject;
             final glb = mesh.extra.containsKey('meshData')
-                ? convertMeshS2(
-                    MeshS2.fromMeta(f),
+                ? convertT3Mesh(
+                    T3Mesh.fromMeta(f),
                     textures: bind,
                     names: fileSymbolNames(f, syms),
                   )
-                : convertMeshS1(
-                    MeshS1.fromMeta(f),
+                : convertD3dMesh(
+                    D3dMesh.fromMeta(f),
                     textures: bind,
                     names: syms,
                   );
             checkGlb(glb);
             write('meshes/$stem.glb', glb);
           case 'anm':
-            final c = convertAnimationS1(
-              AnimationS1.fromMeta(f),
+            final c = convertAnimation(
+              AnimationData.fromMeta(f),
               skeleton: rig(),
               name: _stem(n),
               skeletonName: skeletonName,

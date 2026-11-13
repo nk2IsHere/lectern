@@ -43,7 +43,7 @@ void _registerAssetsCodecs() {
   );
   postCodecs['D3DMesh'] = PostCodec(
     (r, o) {
-      if (_isMeshS2(o)) return _readMeshS2(r, o);
+      if (_isT3Mesh(o)) return _readT3Mesh(r, o);
       if (o['mVersion'] != 18) {
         r.unsupported('D3DMesh', o['mVersion'], 'S1 v18, S2 v45/v46');
       }
@@ -64,7 +64,7 @@ void _registerAssetsCodecs() {
       ];
     },
     (w, o) {
-      if (_isMeshS2(o)) return _writeMeshS2(w, o);
+      if (_isT3Mesh(o)) return _writeT3Mesh(w, o);
       w
         ..writeClass(o.extra['indexBuffer'] as MetaObject)
         ..bytes(o.extra['indexData'] as Uint8List);
@@ -79,7 +79,7 @@ void _registerAssetsCodecs() {
   );
   postCodecs['T3Texture'] = PostCodec(
     (r, o) {
-      if (o['mVersion'] == 9) return _readTextureS2(r, o);
+      if (o['mVersion'] == 9) return _readTextureV9(r, o);
       if (o['mVersion'] != 5) {
         r.unsupported('T3Texture', o['mVersion'], 'S1 v5, S2 v9');
       }
@@ -92,7 +92,7 @@ void _registerAssetsCodecs() {
       ];
     },
     (w, o) {
-      if (o['mVersion'] == 9) return _writeTextureS2(w, o);
+      if (o['mVersion'] == 9) return _writeTextureV9(w, o);
       final regions = (o.extra['regions'] as List).cast<List>();
       w
         ..i32(regions.length)

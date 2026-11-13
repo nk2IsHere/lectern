@@ -7,14 +7,14 @@ import 'support/meta_fixtures.dart';
 
 void main() {
   test('static mesh: one primitive per set, shared attributes, valid', () {
-    final m = MeshS1.fromMeta(
+    final m = D3dMesh.fromMeta(
       meshFile(
         positions: [0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0],
         indices: [0, 1, 2, 1, 3, 2],
         sets: [(0, 1, -1), (3, 1, -1)],
       ),
     );
-    final p = readGlb(convertMeshS1(m));
+    final p = readGlb(convertD3dMesh(m));
     expect(validateGltf(p.json, p.bin), isEmpty);
     final prims =
         ((p.json['meshes'] as List).single as Map)['primitives'] as List;
@@ -29,7 +29,7 @@ void main() {
     final skl = SkeletonInfo.fromMeta(
       skeletonFile([('root', -1), ('a', 0), ('b', 0)]),
     );
-    final m = MeshS1.fromMeta(
+    final m = D3dMesh.fromMeta(
       meshFile(
         positions: [0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 2, 2, 0, 3, 3, 0],
         indices: [0, 1, 2, 3, 4, 5],
@@ -41,7 +41,7 @@ void main() {
         blend: [0, 0, 0, 0, 0, 3],
       ),
     );
-    final p = readGlb(convertMeshS1(m, skeleton: skl));
+    final p = readGlb(convertD3dMesh(m, skeleton: skl));
     expect(validateGltf(p.json, p.bin), isEmpty);
     expect(jointsOf(p), [
       1,
@@ -62,7 +62,7 @@ void main() {
 
   test('unknown palette bone throws with symbol', () {
     final skl = SkeletonInfo.fromMeta(skeletonFile([('root', -1)]));
-    final m = MeshS1.fromMeta(
+    final m = D3dMesh.fromMeta(
       meshFile(
         positions: [0, 0, 0, 1, 0, 0, 0, 1, 0],
         indices: [0, 1, 2],
@@ -74,7 +74,7 @@ void main() {
       ),
     );
     expect(
-      () => convertMeshS1(m, skeleton: skl),
+      () => convertD3dMesh(m, skeleton: skl),
       throwsA(
         isA<TelltaleFormatError>().having(
           (e) => e.message,
@@ -86,8 +86,8 @@ void main() {
   });
 
   test('empty mesh (no vertices, no sets) becomes a valid node-only glb', () {
-    final m = MeshS1.fromMeta(meshFile(positions: [], indices: [], sets: []));
-    final p = readGlb(convertMeshS1(m));
+    final m = D3dMesh.fromMeta(meshFile(positions: [], indices: [], sets: []));
+    final p = readGlb(convertD3dMesh(m));
     expect(validateGltf(p.json, p.bin), isEmpty);
     expect(p.json['meshes'], isNull);
     expect(((p.json['nodes'] as List).single as Map)['name'], 'synthetic');
@@ -98,7 +98,7 @@ void main() {
     final skl = SkeletonInfo.fromMeta(
       skeletonFile([('root', -1), ('a', 0), ('b', 0)]),
     );
-    final m = MeshS1.fromMeta(
+    final m = D3dMesh.fromMeta(
       meshFile(
         positions: [0, 0, 0, 1, 0, 0, 0, 1, 0],
         indices: [0, 1, 2],
@@ -118,7 +118,7 @@ void main() {
         ],
       ),
     );
-    final p = readGlb(convertMeshS1(m, skeleton: skl));
+    final p = readGlb(convertD3dMesh(m, skeleton: skl));
     final prim =
         ((p.json['meshes'] as List).first as Map)['primitives'] as List;
     final acc =
@@ -138,7 +138,7 @@ void main() {
   test(
     'UV sets are contiguous TEXCOORD_n; source slots recorded in extras',
     () {
-      final m = MeshS1.fromMeta(
+      final m = D3dMesh.fromMeta(
         meshFile(
           positions: [0, 0, 0, 1, 0, 0, 0, 1, 0],
           indices: [0, 1, 2],
@@ -146,7 +146,7 @@ void main() {
           detailUv: true,
         ),
       );
-      final p = readGlb(convertMeshS1(m));
+      final p = readGlb(convertD3dMesh(m));
       expect(validateGltf(p.json, p.bin), isEmpty);
       final prim =
           (((p.json['meshes'] as List).first as Map)['primitives'] as List)
@@ -163,7 +163,7 @@ void main() {
 
   test('mesh extras carry the stored mBoundingBox and every bone-palette '
       'entry\'s bone, sphere and vertex count (the shadow caster bounds)', () {
-    final m = MeshS1.fromMeta(
+    final m = D3dMesh.fromMeta(
       meshFile(
         positions: [0, 0, 0, 1, 0, 0, 0, 1, 0],
         indices: [0, 1, 2],
@@ -173,7 +173,7 @@ void main() {
         ],
       ),
     );
-    final p = readGlb(convertMeshS1(m));
+    final p = readGlb(convertD3dMesh(m));
     final extras = ((p.json['meshes'] as List).first as Map)['extras'] as Map;
     final box = extras['boundingBox'] as Map;
     expect(box.keys, containsAll(['min', 'max']));
@@ -185,7 +185,7 @@ void main() {
   });
 
   test('zero source normals become the face normal (or +Y if degenerate)', () {
-    final m = MeshS1.fromMeta(
+    final m = D3dMesh.fromMeta(
       meshFile(
         // Triangle 0 is a real CCW triangle in the XY plane; triangle 1 is collinear.
         positions: [0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0, 0, 3, 0, 0, 4, 0, 0],
@@ -194,7 +194,7 @@ void main() {
         normals: [0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0],
       ),
     );
-    final p = readGlb(convertMeshS1(m));
+    final p = readGlb(convertD3dMesh(m));
     expect(validateGltf(p.json, p.bin), isEmpty);
     final mesh = (p.json['meshes'] as List).first as Map;
     final prim = ((mesh['primitives'] as List).first as Map);
@@ -218,7 +218,7 @@ void main() {
   test(
     'zero source tangents become a unit tangent orthogonal to the normal',
     () {
-      final m = MeshS1.fromMeta(
+      final m = D3dMesh.fromMeta(
         meshFile(
           positions: [0, 0, 0, 1, 0, 0, 0, 1, 0],
           indices: [0, 1, 2],
@@ -227,7 +227,7 @@ void main() {
           tangents: [1, 0, 0, 1, 0, 0, 0, -1, 1, 0, 0, 1],
         ),
       );
-      final p = readGlb(convertMeshS1(m));
+      final p = readGlb(convertD3dMesh(m));
       expect(validateGltf(p.json, p.bin), isEmpty);
       final mesh = (p.json['meshes'] as List).first as Map;
       final prim = ((mesh['primitives'] as List).first as Map);
@@ -257,7 +257,7 @@ void main() {
       final skl = SkeletonInfo.fromMeta(
         skeletonFile([('root', -1), ('a', 0), ('b', 0)]),
       );
-      final m = MeshS1.fromMeta(
+      final m = D3dMesh.fromMeta(
         meshFile(
           positions: [0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 2, 2, 0, 3, 3, 0],
           indices: [0, 1, 2, 3, 4, 5],
@@ -270,7 +270,7 @@ void main() {
           ranges: [(0, 2), (0, 5)], // set 1's range covers set 0's vertices
         ),
       );
-      final p = readGlb(convertMeshS1(m, skeleton: skl));
+      final p = readGlb(convertD3dMesh(m, skeleton: skl));
       expect(validateGltf(p.json, p.bin), isEmpty);
       expect(jointsOf(p), [1, 1, 1, 2, 2, 0]);
     },
@@ -281,7 +281,7 @@ void main() {
     final skl = SkeletonInfo.fromMeta(
       skeletonFile([('root', -1), ('a', 0), ('b', 0)]),
     );
-    final m = MeshS1.fromMeta(
+    final m = D3dMesh.fromMeta(
       meshFile(
         positions: [0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 2, 2, 0],
         indices: [0, 1, 2, 2, 3, 4],
@@ -294,7 +294,7 @@ void main() {
       ),
     );
     expect(
-      () => convertMeshS1(m, skeleton: skl),
+      () => convertD3dMesh(m, skeleton: skl),
       throwsA(
         isA<TelltaleFormatError>().having(
           (e) => e.message,
@@ -308,7 +308,7 @@ void main() {
   test(
     'source slots without a glTF semantic travel as _SLOT<n> attributes',
     () {
-      final m = MeshS1.fromMeta(
+      final m = D3dMesh.fromMeta(
         meshFile(
           positions: [0, 0, 0, 1, 0, 0, 0, 1, 0],
           indices: [0, 1, 2],
@@ -318,7 +318,7 @@ void main() {
         ),
       );
       final p = readGlb(
-        convertMeshS1(m),
+        convertD3dMesh(m),
       ); // no skeleton: blend indices stay as data
       expect(validateGltf(p.json, p.bin), isEmpty);
       final prim =
@@ -344,13 +344,13 @@ void main() {
   );
 
   group('outline hulls', () {
-    MeshS1 quad(
+    D3dMesh quad(
       List<int> flags, {
       bool toon = true,
       List<int>? alpha,
       List<int>? blend,
       List<List<int>> palettes = const [],
-    }) => MeshS1.fromMeta(
+    }) => D3dMesh.fromMeta(
       meshFile(
         positions: [0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0],
         indices: [0, 1, 2, 1, 3, 2],
@@ -376,7 +376,7 @@ void main() {
       'bits 20 and 21 (0x3001c0): a hull after the set, on its indices and '
       'POSITION, NORMAL := _TOON_NORMAL, its material marked outlineHull',
       () {
-        final p = readGlb(convertMeshS1(quad([0x3001c0])));
+        final p = readGlb(convertD3dMesh(quad([0x3001c0])));
         expect(validateGltf(p.json, p.bin), isEmpty);
         final ps = prims(p);
         expect(ps, hasLength(2));
@@ -402,17 +402,17 @@ void main() {
     );
 
     test('bit 21 alone (0x1001c0) gets no hull', () {
-      expect(prims(readGlb(convertMeshS1(quad([0x1001c0])))), hasLength(1));
+      expect(prims(readGlb(convertD3dMesh(quad([0x1001c0])))), hasLength(1));
     });
 
     test('an alpha-tested set\'s hull keeps TEXCOORD_0', () {
-      final ps = prims(readGlb(convertMeshS1(quad([0x3001c0], alpha: [2]))));
+      final ps = prims(readGlb(convertD3dMesh(quad([0x3001c0], alpha: [2]))));
       expect((ps[1]['attributes'] as Map)['TEXCOORD_0'], isNotNull);
     });
 
     test('an alpha-blended set\'s hull keeps TEXCOORD_0 (VAR_ALPHA reads '
         'the diffuse alpha)', () {
-      final ps = prims(readGlb(convertMeshS1(quad([0x3001c0], alpha: [1]))));
+      final ps = prims(readGlb(convertD3dMesh(quad([0x3001c0], alpha: [1]))));
       final a = ps[0]['attributes'] as Map, h = ps[1]['attributes'] as Map;
       expect(h['TEXCOORD_0'], isNotNull);
       expect(h['TEXCOORD_0'], a['TEXCOORD_0']);
@@ -421,7 +421,7 @@ void main() {
     test('a skinned hull shares JOINTS_0 / WEIGHTS_0', () {
       final skl = SkeletonInfo.fromMeta(skeletonFile([('root', -1)]));
       final p = readGlb(
-        convertMeshS1(
+        convertD3dMesh(
           quad(
             [0x3001c0],
             blend: [0, 0, 0, 0],
@@ -444,7 +444,7 @@ void main() {
 
     test('an outlined set without _TOON_NORMAL gets no hull and a named '
         'warning in the mesh extras', () {
-      final p = readGlb(convertMeshS1(quad([0x3001c0], toon: false)));
+      final p = readGlb(convertD3dMesh(quad([0x3001c0], toon: false)));
       expect(prims(p), hasLength(1));
       final extras =
           ((p.json['meshes'] as List).single as Map)['extras'] as Map;
@@ -455,7 +455,7 @@ void main() {
   group('malformed source meshes raise TelltaleFormatError', () {
     test('an index beyond the vertex count', () {
       expect(
-        () => MeshS1.fromMeta(
+        () => D3dMesh.fromMeta(
           meshFile(
             positions: [0, 0, 0, 1, 0, 0, 0, 1, 0],
             indices: [0, 1, 7],
@@ -474,7 +474,7 @@ void main() {
     });
     test('a triangle set running past the index buffer', () {
       expect(
-        () => MeshS1.fromMeta(
+        () => D3dMesh.fromMeta(
           meshFile(
             positions: [0, 0, 0, 1, 0, 0, 0, 1, 0],
             indices: [0, 1, 2],

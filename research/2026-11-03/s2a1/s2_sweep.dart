@@ -2,7 +2,7 @@
 // archives is read and converted in memory, nothing written. Textures: the
 // T3Texture reader, then every layer and mip decoded to RGBA8 (the PNG
 // encoder is S1's and not repeated over 14 GB); with --png also encoded.
-// Meshes: MeshS2 and the full GLB conversion, checked by our glTF
+// Meshes: T3Mesh and the full GLB conversion, checked by our glTF
 // validator. Prints counts per kind and every failure.
 // dart --packages=<worktree>/.dart_tool/package_config.json s2_sweep.dart <install> [--jobs=N] [--png] [--only=tex|mesh]
 import 'dart:io';
@@ -99,8 +99,8 @@ List<Object> _sweep(
           }
           inc('textures');
         } else {
-          final m = MeshS2.fromMeta(f);
-          final glb = convertMeshS2(m, names: fileSymbolNames(f, syms));
+          final m = T3Mesh.fromMeta(f);
+          final glb = convertT3Mesh(m, names: fileSymbolNames(f, syms));
           final g = readGlb(glb);
           final problems = validateGltf(g.json, g.bin);
           if (problems.isNotEmpty) throw StateError(problems.first);

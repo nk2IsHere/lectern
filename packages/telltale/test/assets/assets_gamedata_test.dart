@@ -24,7 +24,7 @@ void main() {
       isTrue,
       reason: '$grouped',
     );
-    final m = MeshS1.fromMeta(load('skM1_jesseMale_head.d3dmesh'));
+    final m = D3dMesh.fromMeta(load('skM1_jesseMale_head.d3dmesh'));
     final pos = m.attribute(0);
     expect(pos.length, m.vertexCount * 3);
     var minY = double.infinity, maxY = -double.infinity;
@@ -82,7 +82,7 @@ void main() {
             .toList()
           ..sort();
     for (final n in anims.take(150)) {
-      for (final v in AnimationS1.fromMeta(load(n)).values) {
+      for (final v in AnimationData.fromMeta(load(n)).values) {
         final s = v.skeletal;
         if (s == null) continue;
         v.type == 'CompressedSkeletonPoseKeys' ? compressed++ : uncompressed++;

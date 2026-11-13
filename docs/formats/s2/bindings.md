@@ -2,7 +2,7 @@
 
 The 233 engine names S2's scripts call that the port had not bound: 114 that S1's scripts never call and 119 that they do (S1's port never bound them either).
 For each, what the exe's C function does, where S2's scripts call it, how often the treasure room's path calls it, and what it needs.
-The port's S2-only bindings are `packages/mcsm_game/lib/src/api/season2.dart`, `season2_boot.dart` and `season2_scenes.dart`; the order of work is in [s2](../../areas/s2.md).
+The port's bindings traced in Minecraft2.exe live in their domain files under `packages/mcsm_game/lib/src/api/`, marked `tracedIn: GameExe.minecraft2`; the order of work is in [s2](../../areas/s2.md).
 
 ## Method
 
@@ -41,7 +41,7 @@ The port's S2-only bindings are `packages/mcsm_game/lib/src/api/season2.dart`, `
 
 ## The menus [EXE2 0x14024ade0, 0x14024acd0, 0x14024b710, 0x14024b260, 0x140249870] [LOCAL Menu_Main.lua, Menu_Languages.lua]
 
-After the episode's reset to `_boot.lua`, Menu_Main.lua's start asks the localization registry and a few platform names; the port binds them (`season2_localization.dart`).
+After the episode's reset to `_boot.lua`, Menu_Main.lua's start asks the localization registry and a few platform names; the port binds them (`localization.dart`).
 
 - A language's flags (`mFlags`, +0x110 of the language): bit 2 installed, which `LocalizationSetInstalled` sets or clears (0x1404f3810) and `LocalizationGetAllInstalledLanguages` requires besides the resource set (0x14024acd0); bit 3 bidirectional (`LocalizationIsBidirectional`, 0x1404f3790; Arabic's 9). `LocalizationGetFlags` pushes them (0x1404f3880).
 - The data marks English alone installed, but in the exe every language's flags carry the bit after the boot (Arabic 13, the others 4) and all nine are listed; the port starts every language whose set exists installed. [ORACLE2 boot values; ep201 Sea Temple Exterior: `research/2026-11-10/rest2/loc_probe.lua`]
@@ -164,7 +164,7 @@ Names Ep201's scenes after CaveWonders call that the port lacked; an unbound one
 
 - `RenderEnlighten(b)` reads its first argument as a boolean, clears the stack and sets render feature 11's disabled bit to `not b`: the scene's Enlighten update then stops ([enlighten](enlighten.md) "Where it runs").
 - `RenderEnlightenTexture(b)` and `RenderLightmaps(b)` write flags no code reads ([enlighten](enlighten.md) "Shader and Lua side").
-- No shipped script calls them (the debug tools' only); the port binds all three for S2 sessions (`mcsm_game/lib/src/api/season2_enlighten.dart`).
+- No shipped script calls them (the debug tools' only); the port binds all three where Minecraft2.exe's names are (`mcsm_game/lib/src/api/enlighten.dart`).
 
 ## The inventory
 

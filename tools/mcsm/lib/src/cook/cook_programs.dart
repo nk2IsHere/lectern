@@ -120,7 +120,7 @@ Future<CookedPrograms> cookPrograms(
   bundle.createSync(recursive: true);
   final report = impellerc == null
       ? null
-      : await buildS2ShaderBundle(
+      : await buildEffectShaderBundle(
           out,
           impellerc: impellerc,
           effects: {...pulledEffects, 'PulledCull'},

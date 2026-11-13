@@ -1,5 +1,5 @@
 // pose_dump.dart <slice> <script> <chore> <time> <agent|*>…: boots the headless
-// session as s2_plan_check does, runs to the chore time (STEPS=<n> frames more)
+// session as plan_check does, runs to the chore time (STEPS=<n> frames more)
 // and prints, per agent, its world matrix and per mesh its bone palette, the
 // palette's skinning rows as posed then and whether the mesh is hidden.
 import 'dart:convert';

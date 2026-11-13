@@ -1,0 +1,189 @@
+import 'dart:math' as math;
+
+import 'package:vector_math/vector_math.dart';
+
+import 'affector.dart';
+import 'emitter.dart';
+
+/// One S2 particle as a bucket holds it: its emitter (whose keys the
+/// simulation and fill read), place and velocity (world space, or the
+/// emitter's space with Local Space), size, life and age, colour × 0.5,
+/// rotation, its `.particle` animation row and its sprite frame run.
+class Particle {
+  Particle(this.emitter);
+  final Emitter emitter;
+  final position = Vector3.zero(), velocity = Vector3.zero();
+  double sizeX = 0, sizeY = 0, life = 1, age = 0;
+  double rotation = 0, rotationSpeed = 0;
+  double r = 0.5, g = 0.5, b = 0.5, a = 0.5;
+  double animRow = 0.5;
+
+  /// Its bounce (PP Bounce), which a collision's reflected velocity takes.
+  double bounce = 1;
+
+  /// The sprite animation's index, or `~frame` for Type Random's fixed
+  /// frame.
+  int frameIndex = 0;
+  double frameRate = 0;
+
+  /// The 3D rotation path's orientation (NORMAL1).
+  final quaternion = Quaternion.identity();
+
+  /// The larger of the two sizes: the drag's and the depth's radius.
+  double get radius => math.max(sizeX, sizeY);
+}
+
+/// A bucket: the particles of the emitters that share one draw (world-space
+/// emitters of one setup, or one emitter of its own), in the order
+/// AddParticles appended them and the simulation's swap-removes left them
+/// (formats/s2/particles.md "Buckets", "The simulation").
+class Bucket {
+  Bucket(this.key, {required this.localSpace});
+
+  /// What the exe's bucket key compares (a world-space setup, or the
+  /// emitter for a bucket of its own).
+  final Object key;
+  final bool localSpace;
+  final particles = <Particle>[];
+
+  /// The emitters whose particles it holds (each once).
+  final emitters = <Emitter>{};
+
+  /// AddParticles: the update's new particles at the end.
+  void add(Emitter e) {
+    emitters.add(e);
+    particles.addAll(e.spawned);
+    e.live += e.spawned.length;
+  }
+
+  /// The simulation step for a frame of [dt] seconds (the frame step times
+  /// Scene Time Scale), clamped to one second, each particle at its
+  /// emitter's time scale: velocity first, then position, drag, drag by
+  /// speed and rotation; a particle dies at its life.
+  void simulate(double dt) {
+    final jobDt = math.min(dt, 1.0);
+    if (jobDt == 0) return;
+    for (var i = 0; i < particles.length;) {
+      final q = particles[i];
+      final e = q.emitter, k = e.keys;
+      final h = jobDt * e.timeScale;
+      if (e.killPending) q.age = q.life;
+      final lu = k.lifeUpdate;
+      q.age += lu > 0 ? lu * h : h;
+      if (!(q.life > q.age) && (lu > 0 || e.killPending)) {
+        particles[i] = particles.last;
+        particles.removeLast();
+        e.live--;
+        continue;
+      }
+      final v = q.velocity, p = q.position;
+      final planes = e.group?.planes;
+      final hit = planes == null ? _free : _collide(q, planes, h);
+      if (hit == _killed) {
+        particles[i] = particles.last;
+        particles.removeLast();
+        e.live--;
+        continue;
+      }
+      // A particle that collided this step takes no acceleration, and
+      // stops when slower than 0.05.
+      final acc = k.acceleration, f = hit == _hit ? 0.0 : h;
+      v.setValues(acc.x * f + v.x, acc.y * f + v.y, acc.z * f + v.z);
+      if (!localSpace) p.add(e.teleport);
+      if (hit == _hit && v.length < 0.05) v.setZero();
+      final sw = k.speedWeight;
+      p.setValues(
+        sw * (h * v.x) + p.x,
+        sw * (h * v.y) + p.y,
+        sw * (h * v.z) + p.z,
+      );
+      final maxSize = q.radius;
+      final d = ((-1 / maxSize) * k.drag) * h;
+      v.setValues(d * v.x + v.x, d * v.y + v.y, d * v.z + v.z);
+      final s2 = v.length2;
+      final s = s2 < 1e-20 ? 1.0 : math.sqrt(s2);
+      final m = ((s * s * 0.615) * (k.dragBySpeed * 0.47)) * maxSize;
+      if (m < s && s > 0 && s.isFinite && s.abs() < 1e30) {
+        final f = m / s;
+        v.setValues(v.x - v.x * f, v.y - v.y * f, v.z - v.z * f);
+      } else {
+        v.setZero();
+      }
+      q.rotation = h * q.rotationSpeed + q.rotation;
+      i++;
+    }
+    for (final e in emitters) {
+      e.killPending = false;
+    }
+  }
+
+  /// The collision planes' step for [q] (formats/s2/particles.md
+  /// "Affectors"): the first plane it is on the far side of moves it back
+  /// along its direction (1.01 times the way past, plus 0.001) and
+  /// reflects its velocity scaled by the plane's, its own and the
+  /// emitter's bounce; a particle more than 0.1 past along its direction
+  /// dies, as does one the plane's life drain ages past its life.
+  static int _collide(Particle q, List<CollisionPlane> planes, double h) {
+    final p = q.position, v = q.velocity, k = q.emitter.keys;
+    for (final pl in planes) {
+      final n = pl.normal;
+      final s = n.y * p.y + n.x * p.x + n.z * p.z + pl.d;
+      if (s < 0) continue;
+      final s2 = v.length2;
+      final len = s2 - 1e-20 < 0 ? 1.0 : math.sqrt(s2);
+      final dx = v.x / len, dy = v.y / len, dz = v.z / len;
+      var c = n.y * dy + n.x * dx + n.z * dz;
+      if (c - 1e-6 < 0) c = 1e-6;
+      var t = s / c;
+      if (t > 0.1) return _killed;
+      t = t * 1.01 + 0.001;
+      p.setValues(p.x - t * dx, p.y - t * dy, p.z - t * dz);
+      final b = pl.bounce * q.bounce * k.globalBounce;
+      final r = (v.x * n.x + v.y * n.y + v.z * n.z) * -2;
+      v.setValues(
+        (r * n.x + v.x) * b,
+        (r * n.y + v.y) * b,
+        (r * n.z + v.z) * b,
+      );
+      if (k.lifeUpdate > 0) {
+        q.age += q.life * pl.lifeDrain * h;
+        if (q.age > q.life) return _killed;
+      }
+      return _hit;
+    }
+    return _free;
+  }
+
+  static const _free = 0, _hit = 1, _killed = 2;
+
+  /// The box every vertex can reach (min xyz, max xyz in the bucket's
+  /// space): each particle's place widened by its radius, the emitter's
+  /// Render Radius Bias, times Geometry Scale, and by the farthest offset
+  /// its `.particle` curves and camera bias move a vertex; null when empty.
+  /// The exe's simulation makes a narrower box (formats/s2/particles.md
+  /// "Checked against the exe"), but how it culls a bucket by it is not
+  /// traced and it draws a bucket this box culls, so this one errs wide.
+  List<double>? box() {
+    if (particles.isEmpty) return null;
+    final b = [
+      double.infinity,
+      double.infinity,
+      double.infinity,
+      double.negativeInfinity,
+      double.negativeInfinity,
+      double.negativeInfinity,
+    ];
+    for (final q in particles) {
+      final k = q.emitter.keys;
+      final r =
+          (2 * q.radius + k.radiusBias) * k.geometryScale +
+          q.emitter.offsetReach +
+          k.cameraBias.abs();
+      for (var c = 0; c < 3; c++) {
+        b[c] = math.min(b[c], q.position[c] - r);
+        b[c + 3] = math.max(b[c + 3], q.position[c] + r);
+      }
+    }
+    return b;
+  }
+}

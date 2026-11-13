@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:mcsm_particles/mcsm_particles.dart';
+import 'package:mcsm_particles/gameapp.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:vector_math/vector_math.dart';
 

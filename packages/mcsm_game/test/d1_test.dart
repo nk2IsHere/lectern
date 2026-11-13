@@ -5,8 +5,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:test/test.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:test/test.dart';
 
 import 'support/slice.dart';
 

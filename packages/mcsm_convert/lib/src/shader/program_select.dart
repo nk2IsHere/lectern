@@ -4,7 +4,7 @@ import 'package:telltale/telltale.dart';
 class SelectedProgram {
   const SelectedProgram(this.pack, this.index, this.program);
 
-  /// Position of the pack in the list given to [selectS2Programs].
+  /// Position of the pack in the list given to [selectEffectPrograms].
   final int pack;
   final int index;
   final FxProgram program;
@@ -21,7 +21,7 @@ class SelectedProgram {
 /// [ORACLE2 ep201 Treasure Room Intro]. Which static features a mesh draws
 /// with (skinning, lightmap, vertex colour) is traced with the frame (L2);
 /// until then every combination the packs hold is kept.
-List<SelectedProgram> selectS2Programs(
+List<SelectedProgram> selectEffectPrograms(
   List<FxPack> packs,
   Set<int> materialCrcs, {
   int quality = 0,
@@ -31,7 +31,7 @@ List<SelectedProgram> selectS2Programs(
   for (var p = 0; p < packs.length; p++) {
     for (final prog in packs[p].programs) {
       final crc = prog.key.materialCrc;
-      if (crc != s2EngineProgramCrc && materialCrcs.contains(crc)) {
+      if (crc != engineProgramCrc && materialCrcs.contains(crc)) {
         home.putIfAbsent(crc, () => p);
       }
     }
@@ -43,7 +43,7 @@ List<SelectedProgram> selectS2Programs(
       final k = programs[i].key;
       if (k.quality != quality) continue;
       final crc = k.materialCrc;
-      final take = crc == s2EngineProgramCrc ? p == engineHome : home[crc] == p;
+      final take = crc == engineProgramCrc ? p == engineHome : home[crc] == p;
       if (take) out.add(SelectedProgram(p, i, programs[i]));
     }
   }

@@ -78,9 +78,9 @@ void main() {
 
   test('Jesse 201 head: skinned, unit normals, palette indices', () {
     final skl = SkeletonInfo.fromMeta(load(all, 'skM1_jesse201.skl').$1);
-    final m = MeshS2.fromMeta(load(all, 'skM1_jesse201_head.d3dmesh').$1);
+    final m = T3Mesh.fromMeta(load(all, 'skM1_jesse201_head.d3dmesh').$1);
     expect(m.skinned, isTrue);
-    final pos = m.decode(m.attribute(MeshS2Semantic.position)!);
+    final pos = m.decode(m.attribute(T3VertexSemantic.position)!);
     var minY = double.infinity, maxY = -double.infinity;
     for (var i = 1; i < pos.length; i += 3) {
       minY = min(minY, pos[i]);
@@ -89,7 +89,7 @@ void main() {
     // The head's bind pose, as its T3MeshData bounding box says.
     expect(minY, closeTo(1.512, 0.01));
     expect(maxY, closeTo(2.016, 0.01));
-    final n = m.decode(m.attribute(MeshS2Semantic.normal)!);
+    final n = m.decode(m.attribute(T3VertexSemantic.normal)!);
     for (var v = 0; v < m.vertexCount; v++) {
       final l = sqrt(
         n[4 * v] * n[4 * v] +
@@ -98,8 +98,8 @@ void main() {
       );
       expect(l, closeTo(1.0, 0.02));
     }
-    final idx = m.bytes(m.attribute(MeshS2Semantic.blendIndex)!);
-    final w = m.decode(m.attribute(MeshS2Semantic.blendWeight)!);
+    final idx = m.bytes(m.attribute(T3VertexSemantic.blendIndex)!);
+    final w = m.decode(m.attribute(T3VertexSemantic.blendWeight)!);
     for (var v = 0; v < m.vertexCount; v++) {
       for (var k = 0; k < 4; k++) {
         if (w[4 * v + k] > 0) expect(idx[4 * v + k], lessThan(m.bones.length));
@@ -113,12 +113,12 @@ void main() {
   }, skip: skip);
 
   test('the treasure room interior: Ep201 copy, lightmap UVs in [0, 1]', () {
-    final m = MeshS2.fromMeta(
+    final m = T3Mesh.fromMeta(
       load(ep201, 'adv_orderHallTreasureRoom201_meshesAInterior.d3dmesh').$1,
     );
     expect(m.skinned, isFalse);
-    final lm = m.attribute(MeshS2Semantic.texCoord, 5)!;
-    expect(lm.format, MeshS2Format.sn16x2);
+    final lm = m.attribute(T3VertexSemantic.texCoord, 5)!;
+    expect(lm.format, T3VertexFormat.sn16x2);
     expect(m.uvTransform(5), isNull);
     final uv = m.decode(lm);
     expect(uv.reduce(min), greaterThanOrEqualTo(0));

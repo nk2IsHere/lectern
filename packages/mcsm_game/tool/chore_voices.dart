@@ -10,7 +10,7 @@ import 'package:mcsm_chore/mcsm_chore.dart';
 
 void main(List<String> args) {
   final slice = SliceIndex(args.first);
-  for (final name in args.skip(1).where((a) => !a.startsWith("--"))) {
+  for (final name in args.skip(1).where((a) => !a.startsWith('--'))) {
     final file = slice.chore(name);
     if (file == null) {
       stdout.writeln('$name: not in the slice');

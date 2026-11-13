@@ -129,7 +129,7 @@ extension _SliceMaterials on SliceRun {
         for (final p in a.props) input.root(p),
       ],
     ];
-    final crcs = s2LightmappedMeshes(roots);
+    final crcs = lightmappedMeshes(roots);
     return (mesh) => crcs.contains(crc64OfName(mesh));
   }
 
@@ -139,18 +139,18 @@ extension _SliceMaterials on SliceRun {
   void _shaders() {
     if (!SliceSeason.of(inst.profile).shaders) return;
     asset('shaders', 'shaders', () {
-      final s = writeS2Shaders(
-        // MCSM_S2_TRANSLATED_MESH keeps every Mesh shader translated, the
+      final s = writeEffectShaders(
+        // MCSM_TRANSLATED_MESH keeps every Mesh shader translated, the
         // oracle's form, for comparisons.
-        nativeMesh: Platform.environment['MCSM_S2_TRANSLATED_MESH'] == null,
+        nativeMesh: Platform.environment['MCSM_TRANSLATED_MESH'] == null,
         vfs: vfs,
         dir: dir,
         materialCrcs: materialCrcs,
-        drawable: s2DrawablePasses(dir, lightmapped: _lightmapped()),
-        // The player's shaders take the fast form; MCSM_S2_EXACT_SHADERS=1
+        drawable: drawablePasses(dir, lightmapped: _lightmapped()),
+        // The player's shaders take the fast form; MCSM_EXACT_SHADERS=1
         // slices the exact one, for comparisons with the oracle
         // (formats/s2/shaders.md "Backend settings").
-        exact: Platform.environment['MCSM_S2_EXACT_SHADERS'] == '1',
+        exact: Platform.environment['MCSM_EXACT_SHADERS'] == '1',
       );
       for (final MapEntry(key: id, value: why) in s.failed.entries) {
         warnings.add('shader $id not translated: $why');

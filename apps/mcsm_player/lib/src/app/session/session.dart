@@ -10,7 +10,7 @@ import 'package:flutter_scene/scene.dart';
 import 'package:flutter_scene/src/gpu/gpu.dart' as fsgpu;
 import 'package:mcsm_audio_out/mcsm_audio_out.dart';
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_look/mcsm_look.dart' show ShaderIndex, RenderPrefs;
+import 'package:mcsm_look/mcsm_look.dart' show RenderPrefs;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show Log;
 import 'package:vector_math/vector_math.dart' show Vector3;
@@ -25,10 +25,10 @@ import '../debug/fast_forward.dart';
 import '../debug/profiler.dart' show UiWork;
 import '../launch/args.dart';
 import 'build_isolate.dart';
+import 'plan_maker.dart';
 import 'render_host.dart';
 import 'scene_host.dart';
 import 'scene_hosts.dart';
-import 'tt_plan_maker.dart';
 
 part 'session_apply.dart';
 part 'session_hosts.dart';
@@ -315,19 +315,14 @@ class Session {
     final view = GameView(SliceIndex(a.slice), log: sim.sharedLog)
       ..onInput = sim.post;
     if (sim case InlineSim(:final host)) view.liveText = host.liveText;
-    // The renderer draws the frame: S2's slices with S2's own passes over
-    // their shaders, S1's with S1's builder over the programs its cook
-    // wrote (`mcsm cook <slice> --programs`: cooked/). Its plans are built
-    // on the build isolate, whose replica hears every snapshot from the
-    // first.
-    final s1 = view.slice.season != 's2';
-    final index = s1
-        ? ShaderIndex.load('${a.slice}/cooked') ?? ShaderIndex.load(a.slice)
-        : ShaderIndex.load(a.slice);
+    // The renderer draws the frame with the builder the slice's data asks
+    // for ([PlanKind]). Its plans are built on the build isolate, whose
+    // replica hears every snapshot from the first.
+    final kind = PlanKind.of(a.slice);
+    final index = kind.shadersOf(a.slice);
     if (index == null) {
       throw StateError(
-        '${a.slice} has no ${s1 ? 'cooked S1 programs (mcsm cook <slice> '
-                  '--programs)' : 'S2 shaders'}: the renderer cannot draw it',
+        '${a.slice} has no ${kind.missing}: the renderer cannot draw it',
       );
     }
     BuildIsolate? planBuild;
@@ -337,7 +332,7 @@ class Session {
         log: log,
         post: sim.post,
         prefs: RenderPrefs.fromPrefs(a.renderPrefs),
-        s1: s1,
+        kind: kind,
       );
       view
         ..onApply = b.forward
@@ -350,25 +345,15 @@ class Session {
       .._crashed = () => crashed;
     // Before any host loads, as the hosts draw nothing.
     s.renderer =
-        (s1
-              ? RenderHost.openWith(
-                  view,
-                  a.slice,
-                  index,
-                  planBuild == null
-                      ? await TtPlanMaker.open(view, a.slice, log: log)
-                      : null,
-                  remote: planBuild,
-                  log: log,
-                )
-              : RenderHost.open(
-                  view,
-                  a.slice,
-                  index,
-                  log: log,
-                  remote: planBuild,
-                  prefs: RenderPrefs.fromPrefs(a.renderPrefs),
-                ))
+        (await RenderHost.open(
+            view,
+            a.slice,
+            kind,
+            index,
+            log: log,
+            remote: planBuild,
+            prefs: RenderPrefs.fromPrefs(a.renderPrefs),
+          ))
           ..renderScale = a.renderScale
           ..onTiming = (k, ms) => s.onTiming?.call(k, ms);
     log(
@@ -608,7 +593,7 @@ class Session {
     // is shown only once applied. A hidden scene (SceneHide: the pause
     // menu, EndScene's black-out) only isn't drawn:
     // the UI scenes still render over a cleared frame.
-    var shown = view.rendered && (!episode || host.applied);
+    final shown = view.rendered && (!episode || host.applied);
     drawScene = !(episode && view.shownHidden);
     host.applied = true;
     binding.faceCamera(camera is PerspectiveCamera ? camera : null);

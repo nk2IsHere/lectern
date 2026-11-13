@@ -8,7 +8,7 @@ import 'package:telltale/telltale.dart';
 /// tetrahedra, V × 12-byte positions). Probe-lit meshes locate their sample
 /// point in it to weight the Enlighten probe sets' SH (formats/s2/
 /// enlighten.md "Probe consumers"); its vertices are the probe sets' probes.
-({Uint8List bytes, int tetrahedra, int vertices}) probeMeshS2(Uint8List b) {
+({Uint8List bytes, int tetrahedra, int vertices}) probeT3Mesh(Uint8List b) {
   Never bad(String m) => throw TelltaleFormatError('probe: $m');
   if (b.length < 20 || String.fromCharCodes(b.sublist(0, 4)) != '6VSM') {
     bad('not MSV6');

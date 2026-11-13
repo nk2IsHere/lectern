@@ -15,7 +15,7 @@ A third exe (or S1's own trace of a binding S2 traced first) would need every on
 
 1. **Code is named by what it does.** File, class, function and option names say what the code does, not which season first needed it.
 2. **Per-exe behaviour is data, chosen once.** Where the two exes behave differently, the difference is a named rule with its source tag, for example "controllers step their time in float [ORACLE2 …]". Each exe's rule set is picked in one place: the season table (`GameSeason`) and the engine's rule presets. Code reads the rule, never the season.
-3. **A subsystem with two exe models has one host.** Each model is named by what it is: by its file format or by the exe's own class names. Both sit behind one interface that the rest of the code calls. Particles, the frame builders and the format readers are such subsystems.
+3. **A subsystem with two exe models has one host.** Each model is named by what it is: by its file format (a reader of D3DMesh v18 or of T3MeshData), or, where both exes use the same class names for different behaviour, by its exe (`GameExe.gameApp`, `EngineRules.minecraft2`, `mcsm_particles/gameapp.dart`). Both sit behind one interface that the rest of the code calls. Particles, the frame builders and the format readers are such subsystems.
 4. **Season names stay only where the season is the subject.** That means:
    - the install and season tables (`GameProfile`, `GameSeason`, the slicer's `SliceSeason`);
    - tables generated from one exe (`s1_types.g.dart`, `fx_effects_s2.g.dart`, …);
@@ -74,14 +74,10 @@ A third exe (or S1's own trace of a binding S2 traced first) would need every on
 - Today, S1's emitters (`mcsm_particles` `ParticleEmitter`, GameApp.exe's `module_particleemitter.prop` model) are stepped by `mcsm_game`'s `RuntimeParticles` and filled by `TtFrameBuilder`.
 - S2's emitters (`mcsm_particles/src/s2/`, Minecraft2.exe's `.particle` file and key model) are stepped and filled inside `FrameBuilder` (`FrameParticles`, `particle_state.dart`).
   - Both models already step on every game frame, built or not (`TtPlanMaker`'s `onApplied`; `FrameBuilder.advanceParticles`).
+- Both exes use the same classes (ParticleEmitter, ParticleProperties, ParticleSprite) with different behaviour, so the models are named by exe.
 - **Target:**
-  - The two models sit in `mcsm_particles` under names that say what they are:
-    - `prop_emitter/` (`PropEmitter`, `PropParticle`, `ParticleRng`) for the prop model;
-    - `effect_emitter/` (`EffectEmitter`, `EffectParticle`, `Xorshift`, `CollisionPlane`, `EmitterKeys`, `ParticleLayout`) for the effect model;
-    - the shared asset types (`ParticleCurves`, `SpriteDef`) at the top.
-  - One host in `mcsm_look`, `ParticleHost`, reads emitters through `FrameSource` and steps each with its model on the frame's dt.
-  - The player's plan maker calls `advanceParticles(source)` on each applied frame, the same way for both builders.
-  - `RuntimeParticles` shrinks to what only the game knows: liveness and the prop model's keys. `FrameSource` gains those reads for both models.
+  - `mcsm_particles` exports the shared files (`ParticleCurves`, `SpriteDef`, the stable merge sort) and one library per model: `gameapp.dart` and `minecraft2.dart`, each with the exe's own names (`Particle`, `Emitter`, `Bucket`, `Xorshift`, `CollisionPlane`).
+  - One host (N3b): emitter discovery (`module_particleemitter.prop` agents, VFX group entries), liveness, param re-reads on key changes and the emitter's world are written twice today, once over `Runtime` (`RuntimeParticles`) and once over `FrameSource` (`FrameParticles`). They become one host over `FrameSource`, with per-model emitters behind one interface. What stays per model: the step's dt (GameApp.exe's per game frame, Minecraft2.exe's per render step with the frames it skipped carried), the bone-attached emitter's one-frame lag (traced in GameApp.exe), the fill (vertices against maps). Checked by D1 byte-identical and S2's particle data tests.
 
 ### mcsm_look and mcsm_look_scene
 
@@ -123,7 +119,7 @@ Each phase lands through the gate. The checks are the ones that say "unchanged":
 1. **N1, rules and bindings.** `EngineRules` with its two presets replaces every `minecraft2` read and every season test in behaviour. The Lua bindings move to their domain files behind the exe's list and `tracedIn`, with a test that each season's bound-name set equals today's.
 2. **N2, game runtime parts.** Drawn agents, material runtime props, style idles, the new game: renamed and chosen by rule or data.
 3. **N3, particles.** The two models are renamed, `ParticleHost` is built over `FrameSource`, and both builders fill from it. The checks are S2's particle data tests, D1 (its particles), and Ep101 and Ep106 route frames against the last good build.
-4. **N4, pipeline names.** Readers, converters, slicer parts and cook. No slice changes: a reslice of the treasure room and ep101 must be byte-identical to the live ones.
+4. **N4, pipeline names.** Readers, converters, slicer parts and cook, identifiers only: no string a slice or a cooked file holds changes, so the analyzer and the tests check it. Two names live in data and change with the next reslice or recook: the `_S2_<SEMANTIC>` glTF attribute prefix of T3 meshes (slicer and `mesh_streams.dart`), and the `S1Object` uniform block of the cooked Telltale-effects programs (`tt_programs.dart` and the `tt_*` builder).
 5. **N5, tools, look folders and the player's plan-maker choice.** Then the docs (`docs/areas/*` code lists) and a final scan that finds no season names outside rule 4.
 
-The final scan is a lint, `tools/lint/season_names.dart`. It runs in the gate and flags `s1`/`s2`/`season2`/`minecraft2` in code identifiers and paths, except in the allow-list that rule 4 defines.
+The final scan is code_shape's ratcheted `season-name` check, which runs in the gate: `S1`/`S2`/`Season2` parts of code words and `s1`/`s2`/`season2` parts of file paths, counted per package against the baseline, which holds only what rule 4 keeps (and fdlibm's `pS1`/`qS2` constants).

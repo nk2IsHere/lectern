@@ -27,12 +27,12 @@ SkeletonInfo skel({List<double> armScale = const [1, 1, 1]}) =>
       ),
     );
 
-AnimValueS1 pose(
+AnimValue pose(
   List<int> bones,
   List<double> times,
   List<List<(List<double>, List<double>)>> frames, {
   int flags = 0x08000200,
-}) => AnimValueS1(
+}) => AnimValue(
   type: 'SkeletonPoseValue',
   flags: flags,
   name: 0,
@@ -51,8 +51,13 @@ AnimValueS1 pose(
   ),
 );
 
-AnimationS1 anim(List<AnimValueS1> values) =>
-    AnimationS1(name: 0, length: 1, additiveMask: 0, flags: 0, values: values);
+AnimationData anim(List<AnimValue> values) => AnimationData(
+  name: 0,
+  length: 1,
+  additiveMask: 0,
+  flags: 0,
+  values: values,
+);
 
 /// Output floats of channel (node, path) in glTF animation [animName].
 List<double> channel(
@@ -121,7 +126,7 @@ void main() {
     'zero-length bone keeps stored translation; others scale by |P|; Q replaces rest',
     () {
       final p = readGlb(
-        convertAnimationS1(
+        convertAnimation(
           anim([
             pose([arm, eye], [0, 1 / 30], [
               [
@@ -161,7 +166,7 @@ void main() {
     'additive values stay in stored space in <name>#additive; S and R travel in extras',
     () {
       final p = readGlb(
-        convertAnimationS1(
+        convertAnimation(
           anim([
             pose([arm], [0, 0.5], [
               [
@@ -202,9 +207,9 @@ void main() {
       Float32List.fromList([...id, ...id]),
     );
     final p = readGlb(
-      convertAnimationS1(
+      convertAnimation(
         anim([
-          AnimValueS1(
+          AnimValue(
             type: 'KeyframedValue<Transform>',
             flags: 0x09080200,
             name: root,
@@ -225,7 +230,7 @@ void main() {
 
   test('duplicate times collapse to the last key', () {
     final p = readGlb(
-      convertAnimationS1(
+      convertAnimation(
         anim([
           pose([arm], [0, 0.5, 0.5, 1], [
             [
@@ -252,7 +257,7 @@ void main() {
 
   test('rotation keys are hemisphere-continuous', () {
     final p = readGlb(
-      convertAnimationS1(
+      convertAnimation(
         anim([
           pose([arm], [0, 1], [
             [
@@ -274,7 +279,7 @@ void main() {
     'unbound bones are listed, others animate; mover values go to the sidecar',
     () {
       final stray = crc64OfName('stray');
-      final c = convertAnimationS1(
+      final c = convertAnimation(
         anim([
           pose([arm, stray], [0], [
             [
@@ -282,7 +287,7 @@ void main() {
               (id, [1, 0, 0]),
             ],
           ]),
-          AnimValueS1(
+          AnimValue(
             type: 'KeyframedValue<Transform>',
             flags: 0x04080000,
             name: 7,
@@ -312,7 +317,7 @@ void main() {
     'CSPK padding lanes (bone symbol 0) are ignored, not reported unbound',
     () {
       final p = readGlb(
-        convertAnimationS1(
+        convertAnimation(
           anim([
             pose([arm, 0, 0, 0], [0], [
               [
@@ -336,7 +341,7 @@ void main() {
   test(
     'non-homogeneous bones are flagged in every layer; A travels in extras',
     () {
-      AnimValueS1 bone(int flags) => AnimValueS1(
+      AnimValue bone(int flags) => AnimValue(
         type: 'KeyframedValue<Transform>',
         flags: flags,
         name: arm,
@@ -348,7 +353,7 @@ void main() {
         ),
       );
       final p = readGlb(
-        convertAnimationS1(
+        convertAnimation(
           anim([bone(0x03000000), bone(0x03010000)]),
           skeleton: skel(armScale: [1, 1.17, 1]),
           name: 'clip',
@@ -383,14 +388,14 @@ void main() {
       Float32List.fromList(id),
     );
     final p = readGlb(
-      convertAnimationS1(
+      convertAnimation(
         anim([
           pose([arm], [0], [
             [
               (id, [0, 1, 0]),
             ],
           ]),
-          AnimValueS1(
+          AnimValue(
             type: 'KeyframedValue<Transform>',
             flags: 0x03000000,
             name: arm,
@@ -409,14 +414,14 @@ void main() {
   });
 
   test('prop clips (skeleton-less agents): the sidecar alone, the same values '
-      'convertAnimationS1 writes', () {
-    final prop = AnimValueS1(
+      'convertAnimation writes', () {
+    final prop = AnimValue(
       type: 'KeyframedValue<bool>',
       flags: 0x05000000,
       name: crc64OfName('Runtime: Visible'),
       raw: MetaObject('KeyframedValue<bool>', fields: {'mSamples': []}),
     );
-    final mover = AnimValueS1(
+    final mover = AnimValue(
       type: 'KeyframedValue<Transform>',
       flags: 0x04000000,
       name: crc64OfName('absoluteNode'),
@@ -431,8 +436,8 @@ void main() {
       prop,
       mover,
     ]);
-    final full = convertAnimationS1(a, skeleton: skel(), name: 'clip').sidecar;
-    final side = convertPropAnimationS1(a, name: 'clip');
+    final full = convertAnimation(a, skeleton: skel(), name: 'clip').sidecar;
+    final side = convertPropAnimation(a, name: 'clip');
     expect(side, full);
     expect(
       [for (final v in side['values'] as List) (v as Map)['kind']],
@@ -459,9 +464,9 @@ void main() {
       ],
     );
     final p = readGlb(
-      convertAnimationS1(
+      convertAnimation(
         anim([
-          AnimValueS1(
+          AnimValue(
             type: 'CompressedSkeletonPoseKeys2',
             flags: 0x08000200,
             name: 0,

@@ -27,69 +27,54 @@ class RenderHost {
     this.everyFrame = true,
   });
 
-  /// The renderer for [slice] with its shader [index]: its plans built
-  /// by [remote] when given, else on this isolate.
-  static RenderHost open(
+  /// The renderer for [slice] with its shader [index], drawing [kind]'s
+  /// plans: built by [remote] when given, else on this isolate.
+  static Future<RenderHost> open(
     GameView view,
     String slice,
+    PlanKind kind,
     ShaderIndex index, {
     required void Function(String) log,
     RenderPrefs prefs = const RenderPrefs(),
     BuildIsolate? remote,
-  }) {
+  }) async {
     final maker = remote == null
-        ? (FramePlanMaker(view, index, prefs: prefs)..builder.assets.warmRigs())
+        ? await kind.open(view, slice, prefs: prefs, log: log)
         : null;
-    final runner =
-        FrameRunner(
-            Assets(slice, index, streams: maker?.builder.assets.streams),
-          )
-          ..warn = log
-          // The build isolate's plans come through the codec: their blocks
-          // are never changed once read.
-          ..keepBlocks = remote != null;
-    // Our renderer's pulled passes (the own-renderer design, R0) over the
-    // slice's fresh cooked cache, or MCSM_PULLED's (`off`: none).
-    if (pulledDir(slice) case final cooked?) {
-      runner.pulled = Pulled(cooked);
-      log('renderer: pulled passes from $cooked');
-    }
-    return RenderHost._(view, runner, log, maker, remote);
-  }
-
-  /// A renderer for [slice] whose plans [maker] builds on this isolate, or
-  /// [remote] on its own (S1's: tt_plan_maker.dart), over the slice's
-  /// shader [index].
-  static RenderHost openWith(
-    GameView view,
-    String slice,
-    ShaderIndex index,
-    PlanMaker? maker, {
-    required void Function(String) log,
-    BuildIsolate? remote,
-  }) => RenderHost._(
-    view,
-    FrameRunner(Assets(slice, index))
+    final streams = maker is FramePlanMaker
+        ? maker.builder.assets.streams
+        : null;
+    final runner = FrameRunner(Assets(slice, index, streams: streams))
       ..warn = log
       // The build isolate's plans come through the codec: their blocks are
       // never changed once read.
-      ..keepBlocks = remote != null,
-    log,
-    maker,
-    remote,
-    drawsCursor: false,
-    everyFrame: false,
-  );
+      ..keepBlocks = remote != null;
+    // Our renderer's pulled passes (the own-renderer design, R0) over the
+    // slice's fresh cooked cache, or MCSM_PULLED's (`off`: none).
+    if (kind == PlanKind.exePasses) {
+      if (pulledDir(slice) case final cooked?) {
+        runner.pulled = Pulled(cooked);
+        log('renderer: pulled passes from $cooked');
+      }
+    }
+    return RenderHost._(
+      view,
+      runner,
+      log,
+      maker,
+      remote,
+      drawsCursor: kind.drawsCursor,
+      everyFrame: kind.everyFrame,
+    );
+  }
 
   final GameView view;
   final FrameRunner runner;
 
-  /// Its frames hold the game's cursor (S2's, as the exe draws it); else
-  /// the session paints it over them (S1's).
+  /// [PlanKind.drawsCursor].
   final bool drawsCursor;
 
-  /// Its plans carry state from frame to frame (S2's kept draws and warm
-  /// scenes), so a capture builds every frame; else only its shots (S1's).
+  /// [PlanKind.everyFrame].
   final bool everyFrame;
   final void Function(String) _log;
   final PlanMaker? _maker;

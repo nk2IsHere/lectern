@@ -1,4 +1,4 @@
-// S2a probe: decodes every winning S2 mesh's vertex attributes with MeshS2
+// S2a probe: decodes every winning S2 mesh's vertex attributes with T3Mesh
 // (read only) and checks the format reading against the data: normal and
 // tangent lengths and w, texture-coordinate ranges per set and format (after
 // the UV transform), blend weight sums, blend indices against the palette.
@@ -42,7 +42,7 @@ void main(List<String> args) {
       continue;
     }
     try {
-      final m = MeshS2.fromMeta(MetaFile.parse(c.open(), reg));
+      final m = T3Mesh.fromMeta(MetaFile.parse(c.open(), reg));
       meshes++;
       for (final a in m.attributes) {
         final d = m.decode(a);
@@ -50,34 +50,34 @@ void main(List<String> args) {
         final key = '${a.semantic.name}${a.set} ${a.format.name}';
         for (var v = 0; v < m.vertexCount; v++) {
           switch (a.semantic) {
-            case MeshS2Semantic.normal || MeshS2Semantic.tangent:
+            case T3VertexSemantic.normal || T3VertexSemantic.tangent:
               final x = d[v * n], y = d[v * n + 1], z = d[v * n + 2];
               add('$key |xyz|', sqrt(x * x + y * y + z * z));
               add('$key w', d[v * n + 3]);
-            case MeshS2Semantic.texCoord:
+            case T3VertexSemantic.texCoord:
               add('$key u', d[v * 2]);
               add('$key v', d[v * 2 + 1]);
-            case MeshS2Semantic.blendWeight:
+            case T3VertexSemantic.blendWeight:
               add(
                 '$key sum',
                 d[v * 4] + d[v * 4 + 1] + d[v * 4 + 2] + d[v * 4 + 3],
               );
               add('$key w0', d[v * 4]);
-            case MeshS2Semantic.blendIndex:
+            case T3VertexSemantic.blendIndex:
               final mx = [for (var k = 0; k < 4; k++) d[v * 4 + k]].reduce(max);
               add('$key max-index minus palette', mx - m.bones.length);
-            case MeshS2Semantic.color:
+            case T3VertexSemantic.color:
               add('$key a', d[v * 4 + 3]);
-            case MeshS2Semantic.position:
+            case T3VertexSemantic.position:
               break;
           }
         }
-        if (a.semantic == MeshS2Semantic.texCoord) {
+        if (a.semantic == T3VertexSemantic.texCoord) {
           inc('$key transform ${m.uvTransform(a.set) != null}', c.name);
         }
       }
       if (m.skinned) {
-        final w = m.attribute(MeshS2Semantic.blendWeight);
+        final w = m.attribute(T3VertexSemantic.blendWeight);
         inc('skinned weights ${w != null}', c.name);
       }
     } catch (e) {

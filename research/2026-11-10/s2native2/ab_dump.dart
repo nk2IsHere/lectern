@@ -9,14 +9,14 @@ import 'dart:io';
 
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_look/mcsm_look.dart' show effectFolder;
-import 'package:mcsm_tool/src/slice/shader_native_s2.dart';
-import 'package:mcsm_tool/src/slice/slice_shaders.dart' show s2ShaderPacks;
+import 'package:mcsm_tool/src/slice/shader_native.dart';
+import 'package:mcsm_tool/src/slice/slice_shaders.dart' show shaderPacks;
 import 'package:telltale/telltale.dart';
 
 void main(List<String> args) {
   final want = args.skip(2).toSet();
   final vfs = GameVfs.mount(GameInstall.open(args[0]));
-  final f = vfs.resolve(s2ShaderPacks.first)!;
+  final f = vfs.resolve(shaderPacks.first)!;
   final packs = [FxPack.open(f.open(), s2ComputeEffects)];
   final pack = packs.first;
   final native = NativeMesh.load(packs);

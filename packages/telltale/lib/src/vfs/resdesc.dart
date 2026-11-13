@@ -29,12 +29,12 @@ class ArchiveSet {
     Never bad(String what) =>
         throw TelltaleFormatError('resdesc $what', source: descriptor);
     String str(String k, [String? orElse]) => switch (t[k]) {
-      String s => s,
+      final String s => s,
       null when orElse != null => orElse,
       _ => bad('field "$k" missing or not a string'),
     };
     int number(String k, [int? orElse]) => switch (t[k]) {
-      num n => n.toInt(),
+      final num n => n.toInt(),
       null when orElse != null => orElse,
       _ => bad('field "$k" missing or not a number'),
     };

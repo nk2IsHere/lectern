@@ -211,19 +211,19 @@ How each parameter of a compiled slot gets its value; the port is `packages/mcsm
 - 0x14052d8e0 composes, as row-vector float32 4×4 products in this order: translate(−scale origin) · scale(U, V, 1) · translate(scale origin) · shear (row 1 col 0 = Shear U, row 0 col 1 = Shear V, translation −(Shear U · Shear Origin V), −(Shear V · Shear Origin U)) · translate(−rotate origin) · rotation about z (a quaternion from `sinf`/`cosf` of Rotate × π/180 × 0.5, normalised by 0x1400408d0 in float32 with a 1e-20 floor, its matrix by 0x14032a650) · translate(rotate origin); the move is added to the translation row, then an identity product.
 - The six results (m00, m01, m10, m11, m30, m31) go to `mScalarOffset0` (four) and `mScalarOffset1` (two) of the transform's buffer (flag bit 1 as for parameters), and to its pre-shader offsets when ≥ 0.
 
-### Checked [LOCAL s2_draw_check] [ORACLE2 ep201 Treasure Room Intro]
+### Checked [LOCAL draw_check] [ORACLE2 ep201 Treasure Room Intro]
 
-- `packages/mcsm_game/tool/s2_draw_check.dart` rebuilds both buffers for every mesh draw of the oracle's frame dump that binds them (56 BufferMaterialBase, 44 BufferMaterialMain) from a headless session at the dump's chore time.
+- `packages/mcsm_game/tool/draw_check.dart` rebuilds both buffers for every mesh draw of the oracle's frame dump that binds them (56 BufferMaterialBase, 44 BufferMaterialMain) from a headless session at the dump's chore time.
 - Every Main buffer matches bit for bit, pre-shader results included; Base matches except scalar 3 of the banners whose material inherits `material_environment_foliage.prop`: the exe holds 0 where the prop's Vector2 key 633554e9ee5fc2bf gives (1, 1) to the vec2 at Base[2–3]. Why is open.
 
 ## The mirror (`mcsm.material/1`) [LOCAL material_sweep]
 
 - Our converted form is a typed JSON mirror: `{format: "mcsm.material/1", material: <object>}`.
 - An object is `{$type, <member>: value, …, $extra?}` with the exe's member names; Symbols are `{$sym, name?}`, handles `{$handle, file?}`, u64 values `{$u64}`, NaN floats `{$f32bits}`, raw bytes (the pre-shader buffer) `{$base64}`, and the compiled slots `$extra.compiled: [{slot, data}]`.
-- The code is `packages/telltale/lib/src/assets/material_s2.dart` (`materialToJson`, `materialFromJson`, `encodeMaterial`); the reader is the codec in `packages/telltale/lib/src/meta/codecs_material_s2.dart` (the bit sets: `codecs_assets_s2.dart`).
+- The code is `packages/telltale/lib/src/assets/t3_material_data.dart` (`materialToJson`, `materialFromJson`, `encodeMaterial`); the reader is the codec in `packages/telltale/lib/src/meta/codecs_t3_material.dart` (the bit sets: `codecs_t3_assets.dart`).
 - All 49,280 instances re-encode byte for byte from their mirror (bytes → mirror → JSON text → mirror → bytes), and all 289 props that carry one round-trip through `mcsm json s2 --check`.
 
-## In a slice [LOCAL material_record_s2.dart]
+## In a slice [LOCAL material_record.dart]
 
 - A slice stores each material as a record of named values (`materialRecord`), under the `MCSM_telltale_material` extension of the glTF material whose T3MeshMaterial handle matches it, in the mesh's `.glb`; a material prop, or a mesh with no `.glb`, gets a materials-only `materials/<file>.gltf`.
 - A record: `name`, `runtime` (parameter key → the agent key that overrides it), `flags`, and per compiled slot `parameters` (`key`, `property`, `value` type, `flags`, `row`, pre-shader `input`), `textures` (`key`, `file`, `input` index, `property`, `types`), `transforms` (`prefix`, `flags`, `rows`, `inputs`), `preShaders` (`value`, `flags`, `at`, `row`) with `preShaderCode` (the byte code, base64), `passes` (`pass`, `blend`, `crc`), `channels`, `shaderInputs`, `flags`, `rows` (Base and Main sizes) and `inputs`.

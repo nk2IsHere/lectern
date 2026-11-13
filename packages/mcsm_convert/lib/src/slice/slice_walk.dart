@@ -8,7 +8,7 @@ part 'walk_closure.dart';
 part 'walk_lua.dart';
 part 'walk_props.dart';
 part 'walk_scenes.dart';
-part 'walk_s2.dart';
+part 'preload_packages.dart';
 
 /// The WalkAnimator's base-layer keys: their chores play with the agent's
 /// "Idle Agent Remap" (Runtime.walkAnimatorRemap, the WalkAnimator's remap
@@ -83,7 +83,7 @@ class SliceWalk {
   /// own scene. [luaCallbacks] maps a global Lua function to the chores its
   /// script plays, as `default`, on the agents whose props name it.
   /// [animCover] lets agents the Lua picks at run time bind their clips.
-  /// [preloadPackages] and [dialogHomes]: see walk_s2.dart. The rules are
+  /// [preloadPackages] and [dialogHomes]: see preload_packages.dart. The rules are
   /// in docs/areas/pipeline.md "Slicing".
   SliceGraph walk(
     String sceneName, {

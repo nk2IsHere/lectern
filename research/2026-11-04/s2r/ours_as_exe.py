@@ -1,5 +1,5 @@
 """ours_as_exe.py <replay dir>: renames the targets a replay of our own plan wrote (ours/<name>.bin,
-<name>.L<k>.bin) to the exe's resource names (r<res>.bin) by s2_plan_check's targets.json into <replay>/as_exe/ours, so
+<name>.L<k>.bin) to the exe's resource names (r<res>.bin) by plan_check's targets.json into <replay>/as_exe/ours, so
 research/2026-11-03/s2r/compare_targets.py compares our CPU-built frame with the oracle capture's
 targets. A target the exe reuses for several of ours keeps the last of ours in the plan's order."""
 import json, os, sys

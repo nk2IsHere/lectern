@@ -346,7 +346,7 @@ void main() {
 
   group('the agent chain and the C1 property calls', () {
     test(
-      "writes through mProps land in the runtime props; PropertyIsLocal follows the owner",
+      'writes through mProps land in the runtime props; PropertyIsLocal follows the owner',
       () {
         f.run('''
         local h = AgentFind("Hero")

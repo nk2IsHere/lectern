@@ -115,7 +115,7 @@ List<String> deepDiff(
       }
       final x = p.a, y = p.b, path = p.path;
       switch (x) {
-        case TypedData t:
+        case final TypedData t:
           final u = t.buffer.asUint8List(t.offsetInBytes, t.lengthInBytes);
           final t2 = y as TypedData;
           final v = t2.buffer.asUint8List(t2.offsetInBytes, t2.lengthInBytes);
@@ -129,7 +129,7 @@ List<String> deepDiff(
               }
             }
           }
-        case List l:
+        case final List l:
           final l2 = y as List;
           if (l.length != l2.length) {
             report('$path: length ${l.length} vs ${l2.length}');
@@ -138,7 +138,7 @@ List<String> deepDiff(
           for (var i = 0; i < n; i++) {
             pair(l[i], l2[i], '$path[$i]');
           }
-        case Map mm:
+        case final Map mm:
           final m2 = y as Map;
           if (mm.length != m2.length) {
             report('$path: ${mm.length} entries vs ${m2.length}');
@@ -150,7 +150,7 @@ List<String> deepDiff(
             pair(k1[i], k2[i], '$path.key<$ks>');
             pair(mm[k1[i]], m2[k2[i]], '$path{$ks}');
           }
-        case Set s:
+        case final Set s:
           final s1 = s.toList(), s2 = (y as Set).toList();
           if (s1.length != s2.length) {
             report('$path: ${s1.length} elements vs ${s2.length}');
@@ -161,7 +161,7 @@ List<String> deepDiff(
           }
         case Expando _:
           break;
-        case Function f:
+        case final Function f:
           final g = y as Function;
           final fx = _fnName(f), fy = _fnName(g);
           if (fx != fy) report('$path: closure $fx vs $fy');

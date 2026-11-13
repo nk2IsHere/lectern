@@ -348,3 +348,22 @@ List<FunctionSpan> _dartFunctions(List<Tok> code) {
   scan(0, code.length);
   return out;
 }
+
+// A season in a code name: an identifier part `S1`/`S2`/`Season2` (or a
+// leading `s1`/`s2`/`season2` before another part), or a path part `s1`/`s2`/`season2`. Code is
+// named by what it does; only a season table, a table generated from one
+// exe, the oracle's per-exe harness and a data test's slice keep one
+// (docs/superpowers/specs/2026-11-13-season-neutral-code-design.md, rule 4),
+// and those are the baseline's.
+final _seasonWord = RegExp(
+  r'(^|[a-z0-9_])(S1|S2|Season2)(?=[A-Z_0-9]|$)|^_*(s1|s2|season2)(?=[A-Z_])',
+);
+final _seasonPath = RegExp(r'(^|[/_])(s1|s2|season2)(?=[/_.])');
+
+/// The season names in [path] and its code words [toks].
+List<Hit> seasonNameHits(String path, List<Tok> toks) => [
+  if (_seasonPath.hasMatch(path)) Hit('season-name', 'path', 1, path),
+  for (final t in toks)
+    if (t.kind == TokKind.word && _seasonWord.hasMatch(t.text))
+      Hit('season-name', 'word', t.line, t.text),
+];

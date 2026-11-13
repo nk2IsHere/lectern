@@ -5,7 +5,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_math/libm.dart' as libm;
-import 'package:mcsm_particles/mcsm_particles.dart' show ParticleCamera;
+import 'package:mcsm_particles/gameapp.dart' show ParticleCamera;
 import 'package:vector_math/vector_math.dart';
 
 import '../../frame/frames.dart';

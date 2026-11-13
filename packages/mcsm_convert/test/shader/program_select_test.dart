@@ -51,7 +51,7 @@ void main() {
         _pack([(0, 0x110, 7, 0), (0, 0x100, 9, 0), (26, 0x10, 0, 0)]),
         {},
       );
-      final sel = selectS2Programs([mem, ep2], {7, 9});
+      final sel = selectEffectPrograms([mem, ep2], {7, 9});
       expect(
         [for (final s in sel) (s.pack, s.index)],
         [(0, 0), (0, 2), (0, 3), (1, 1)],

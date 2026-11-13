@@ -289,15 +289,15 @@ Map<String, List<String>> _clipsByAgent(Map<String, Object?> manifest) {
 /// become strings: `writeFscene` refuses NaN and infinities.
 PropertyValue? _value(Object? v) => switch (v) {
   null => null,
-  bool b => BoolValue(b),
-  int i => IntValue(i),
-  double d => d.isFinite ? DoubleValue(d) : StringValue('$d'),
-  String s => StringValue(s),
-  List l => ListValue([
+  final bool b => BoolValue(b),
+  final int i => IntValue(i),
+  final double d => d.isFinite ? DoubleValue(d) : StringValue('$d'),
+  final String s => StringValue(s),
+  final List l => ListValue([
     for (final e in l)
       if (_value(e) case final PropertyValue p) p,
   ]),
-  Map m => MapValue({
+  final Map m => MapValue({
     for (final e in m.entries)
       if (_value(e.value) case final PropertyValue p) '${e.key}': p,
   }),

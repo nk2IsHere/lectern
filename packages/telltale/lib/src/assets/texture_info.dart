@@ -5,7 +5,7 @@ import '../errors.dart';
 import '../meta/meta_file.dart';
 import '../meta/value.dart';
 
-part 'texture_s2.dart';
+part 'texture_v9.dart';
 
 class TextureRegion {
   TextureRegion(
@@ -68,7 +68,7 @@ class TextureInfo {
     if (o.type != 'T3Texture') {
       throw TelltaleFormatError('not a T3Texture (${o.type})');
     }
-    if (o['mVersion'] == 9) return _textureS2(o, data);
+    if (o['mVersion'] == 9) return _textureV9(o, data);
     final regions = <TextureRegion>[];
     var off = 0;
     for (final r in (o.extra['regions'] as List).cast<List>()) {

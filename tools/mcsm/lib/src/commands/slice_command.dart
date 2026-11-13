@@ -117,12 +117,12 @@ class SliceCommand extends Command<int> {
     var failed = r.failed;
     if (Directory('${r.dir}/shaders').existsSync() &&
         argResults!['shader-bundle'] as bool) {
-      final imp = findS2Impellerc(engineRoots: engineRoots(mcsmData()));
+      final imp = findImpellerc(engineRoots: engineRoots(mcsmData()));
       if (imp == null) {
         out.writeln("shaders: no patched engine's impellerc (MCSM_IMPELLERC)");
         failed++;
       } else {
-        final b = await buildS2ShaderBundle(
+        final b = await buildEffectShaderBundle(
           r.dir,
           impellerc: imp,
           cacheDir: defaultShaderShardCache(),

@@ -19,7 +19,7 @@ import 'lua_names.dart';
 import 'slice_audio.dart';
 import 'slice_audit.dart';
 import 'slice_choice_logs.dart';
-import 'slice_drawable_s2.dart';
+import 'slice_drawable.dart';
 import 'slice_particles.dart';
 import 'slice_scripts.dart';
 import 'slice_season.dart';
@@ -541,7 +541,7 @@ double _animCover(VfsSliceInput input, String anm, String skl) {
   try {
     final a = input.file(anm), k = input.file(skl);
     if (a == null || k == null) return 0;
-    final anim = AnimationS1.fromMeta(a);
+    final anim = AnimationData.fromMeta(a);
     final sk = SkeletonInfo.fromMeta(k);
     if (sk.joints.isEmpty) return 0;
     final moved = <int>{};

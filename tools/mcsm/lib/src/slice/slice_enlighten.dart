@@ -146,7 +146,7 @@ extension _SliceEnlightenProbes on SliceRun {
     final name = v is MetaHandle ? syms.nameOf(v.crc) : null;
     final bytes = name == null ? null : input.bytesOf(name);
     if (name == null || bytes == null) return null;
-    return (name, probeMeshS2(bytes));
+    return (name, probeT3Mesh(bytes));
   }
 }
 

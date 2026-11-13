@@ -1,7 +1,7 @@
 part of 'slice_job.dart';
 
 /// An S2 mesh: it carries its T3MeshData (meshes.md "D3DMesh, S2").
-bool _isS2Mesh(MetaFile f) =>
+bool _isT3Mesh(MetaFile f) =>
     (f.root as MetaObject).extra.containsKey('meshData');
 
 extension _SliceRigs on SliceRun {
@@ -80,14 +80,14 @@ extension _SliceRigs on SliceRun {
             true;
         final files = [for (final (m, _) in a.meshes) (m, need(m))];
         // S2 meshes carry their T3MeshData (meshes.md "D3DMesh, S2").
-        final glb = files.any((x) => _isS2Mesh(x.$2))
-            ? convertRigS2(
+        final glb = files.any((x) => _isT3Mesh(x.$2))
+            ? convertT3MeshRig(
                 skeleton(a.skeleton!),
                 [
                   for (final (m, f) in files)
-                    RigMeshS2(
+                    T3RigMesh(
                       _stem(m),
-                      MeshS2.fromMeta(f),
+                      T3Mesh.fromMeta(f),
                       visible: visible(m),
                     ),
                 ],
@@ -100,11 +100,11 @@ extension _SliceRigs on SliceRun {
                     MapSymbolNames(f.debugStrings ?? const []),
                 ]),
               )
-            : convertRigS1(
+            : convertD3dMeshRig(
                 skeleton(a.skeleton!),
                 [
                   for (final (m, f) in files)
-                    RigMesh(_stem(m), MeshS1.fromMeta(f), visible: visible(m)),
+                    RigMesh(_stem(m), D3dMesh.fromMeta(f), visible: visible(m)),
                 ],
                 name: key,
                 textures: bind,
@@ -112,7 +112,7 @@ extension _SliceRigs on SliceRun {
               );
         checkGlb(glb);
         write('rigs/$key.glb', glb);
-        return ['rigs/$key.glb', ..._s2Streams(files)];
+        return ['rigs/$key.glb', ..._t3Streams(files)];
       }, extra: {'skeleton': a.skeleton, 'agent': a.name});
     }
   }
@@ -129,20 +129,20 @@ extension _SliceRigs on SliceRun {
       if (rigMeshes.contains(low) && !rigidUse.contains(low)) continue;
       asset(m, 'mesh', () {
         final f = need(m);
-        final glb = _isS2Mesh(f)
-            ? convertMeshS2(
-                MeshS2.fromMeta(f),
+        final glb = _isT3Mesh(f)
+            ? convertT3Mesh(
+                T3Mesh.fromMeta(f),
                 textures: bind,
                 names: fileSymbolNames(f, syms),
                 blendMode: _blendMode,
               )
-            : convertMeshS1(MeshS1.fromMeta(f), textures: bind, names: syms);
+            : convertD3dMesh(D3dMesh.fromMeta(f), textures: bind, names: syms);
         checkGlb(glb);
         final rel = 'meshes/${safeFileName(_stem(m))}.glb';
         write(rel, glb);
         return {
           rel,
-          ..._s2Streams([(m, f)]),
+          ..._t3Streams([(m, f)]),
         }.toList();
       });
     }
@@ -151,9 +151,9 @@ extension _SliceRigs on SliceRun {
   /// S2 meshes' vertex states as shipped, for S2's own shaders, added to
   /// `meshes/<stem>.glb` (mcsm_convert's withMeshStreams), a glb of their
   /// own for a rig's meshes; S1 meshes get none.
-  List<String> _s2Streams(List<(String, MetaFile)> files) => [
+  List<String> _t3Streams(List<(String, MetaFile)> files) => [
     for (final (m, f) in files)
-      if (_isS2Mesh(f))
+      if (_isT3Mesh(f))
         () {
           final rel = 'meshes/${safeFileName(_stem(m))}.glb';
           final glb = File('$dir/$rel');
@@ -161,7 +161,7 @@ extension _SliceRigs on SliceRun {
             rel,
             withMeshStreams(
               glb.existsSync() ? glb.readAsBytesSync() : null,
-              MeshS2.fromMeta(f),
+              T3Mesh.fromMeta(f),
             ),
           );
           return rel;

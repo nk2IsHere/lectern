@@ -1,5 +1,5 @@
 // S2a probe: converts S2 meshes for render checks: with --rig=<name> and
-// --skeleton=<skl> one character rig (convertRigS2, `<out>/rigs/<name>.glb`),
+// --skeleton=<skl> one character rig (convertT3MeshRig, `<out>/rigs/<name>.glb`),
 // otherwise each mesh alone (`<out>/meshes/<stem>.glb`); every texture
 // their materials name, and any .d3dtx given, go to `<out>/textures/` with
 // their layers.
@@ -64,9 +64,9 @@ void main(List<String> args) {
     final skeleton = SkeletonInfo.fromMeta(parse(opt('skeleton')!));
     write(
       'rigs/$name.glb',
-      convertRigS2(
+      convertT3MeshRig(
         skeleton,
-        [for (final m in meshes) RigMeshS2(stem(m), MeshS2.fromMeta(parse(m)))],
+        [for (final m in meshes) T3RigMesh(stem(m), T3Mesh.fromMeta(parse(m)))],
         name: name,
         textures: bind,
         names: syms,
@@ -77,8 +77,8 @@ void main(List<String> args) {
       final f = parse(m);
       write(
         'meshes/${stem(m)}.glb',
-        convertMeshS2(
-          MeshS2.fromMeta(f),
+        convertT3Mesh(
+          T3Mesh.fromMeta(f),
           textures: bind,
           names: fileSymbolNames(f, syms),
         ),

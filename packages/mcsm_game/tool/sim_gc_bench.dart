@@ -15,8 +15,8 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_runtime/mcsm_runtime.dart' show SliceIndex;
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show SliceIndex;
 
 String? _opt(List<String> args, String name) {
   for (final a in args) {

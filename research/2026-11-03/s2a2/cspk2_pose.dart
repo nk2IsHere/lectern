@@ -1,7 +1,7 @@
 // Compares Jesse's bones as Minecraft2.exe posed them (cspk2_oracle.sh's
 // samples) with the pose our CSPK2 decoder and converter give at the same
 // controller times: world position and rotation per bone, from the decoder
-// with the exe's playback (evalTranslationS2 / evalRotationS2) and from the
+// with the exe's playback (evalCspk2Translation / evalCspk2Rotation) and from the
 // converted glTF clip's keys; writes a side-by-side PNG per sample.
 // DEBUGBONES=1 also prints each bone's local rotation as the exe's world
 // rotations give it, against ours.
@@ -27,11 +27,11 @@ void main(List<String> args) {
       MetaFile.parse(vfs.resolve(n)!.open(), MetaTypeRegistry.s2);
   final sk = SkeletonInfo.fromMeta(meta('skM1_jesse201.skl'));
   final clips = [
-    for (final n in [body, face]) AnimationS1.fromMeta(meta(n)),
+    for (final n in [body, face]) AnimationData.fromMeta(meta(n)),
   ];
   final glbs = [
     for (var i = 0; i < 2; i++)
-      _GlbClip(convertAnimationS1(clips[i], skeleton: sk, name: 'c').glb),
+      _GlbClip(convertAnimation(clips[i], skeleton: sk, name: 'c').glb),
   ];
   vfs.close();
   final adj = [for (final j in sk.joints) BoneAdjust.of(j)];
@@ -60,9 +60,9 @@ void main(List<String> args) {
           if (fromGlb) {
             (t, q) = glbs[c].at(sk.indexOf(tr.bones[b])!, times[c]);
           } else {
-            final st = evalTranslationS2(tr.translations[b]!, times[c]);
+            final st = evalCspk2Translation(tr.translations[b]!, times[c]);
             t = adj[j].apply(st[0], st[1], st[2]);
-            q = evalRotationS2(tr.rotations[b]!, times[c]);
+            q = evalCspk2Rotation(tr.rotations[b]!, times[c]);
           }
           if (mirrored && c == 0) {
             // Mirroring negates T.x, Q.y and Q.z in stored space before the
@@ -70,7 +70,7 @@ void main(List<String> args) {
             final src = sk.indexOf(tr.bones[b])!;
             final st = fromGlb
                 ? _unadjust(adj[src], t)
-                : evalTranslationS2(tr.translations[b]!, times[c]);
+                : evalCspk2Translation(tr.translations[b]!, times[c]);
             t = adj[j].apply(-st[0], st[1], st[2]);
             q = [q[0], -q[1], -q[2], q[3]];
           }

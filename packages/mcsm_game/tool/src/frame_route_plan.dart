@@ -4,7 +4,7 @@
 /// the labels holding it; `--passes=<substring>` the passes), and the
 /// frame's warnings, building every frame from a second before each time
 /// on (the last frame's view as in play). `--out=<dir>` writes the last
-/// time's plan (`plan.json`, `blob/`) for s2_plan_check or `--plan-replay`.
+/// time's plan (`plan.json`, `blob/`) for plan_check or `--plan-replay`.
 /// `--build-from=<t>` builds every frame from t on and prints the builds'
 /// CPU time a frame (`--codec`: with the plan codec's encode and decode),
 /// after `--warm=<s>` seconds of frames built untimed (default 10).
@@ -287,7 +287,7 @@ String _texture(TextureRef t) => switch (t) {
   _ => '${t.runtimeType}',
 };
 
-/// [plan] as s2_plan_check's `--out` writes it.
+/// [plan] as plan_check's `--out` writes it.
 void _write(FramePlan plan, String out) {
   Directory('$out/blob').createSync(recursive: true);
   var n = 0;

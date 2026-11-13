@@ -16,37 +16,37 @@ Object? metaToJson(Object? v, {SymbolNames? names}) {
     switch (x) {
       case null || bool() || int() || String():
         return x;
-      case double d:
+      case final double d:
         return _num(d);
-      case MetaSymbol s:
+      case final MetaSymbol s:
         return {
           r'$sym': hex64(s.crc),
           if (names?.nameOf(s.crc) != null) 'name': names!.nameOf(s.crc),
         };
-      case MetaHandle h:
+      case final MetaHandle h:
         return {
           r'$handle': hex64(h.crc),
           if (names?.nameOf(h.crc) != null) 'file': names!.nameOf(h.crc),
         };
-      case MetaHandleBase h:
+      case final MetaHandleBase h:
         return {
           r'$handle': hex64(h.crc),
           if (names?.nameOf(h.crc) != null) 'file': names!.nameOf(h.crc),
           if (h.crc != 0) 'typeCrc': hex64(h.typeCrc),
         };
-      case MetaF32Bits f:
+      case final MetaF32Bits f:
         return {r'$f32bits': f.bits.toRadixString(16).padLeft(8, '0')};
-      case MetaRawString r:
+      case final MetaRawString r:
         return {r'$rawString': latin1.decode(r.bytes)};
-      case MetaU64 u:
+      case final MetaU64 u:
         return {r'$u64': hex64(u.value)};
-      case MetaMap m:
+      case final MetaMap m:
         return {
           r'$map': [
             for (final (k, val) in m.entries) [go(k), go(val)],
           ],
         };
-      case MetaPropertySet p:
+      case final MetaPropertySet p:
         return {
           r'$type': 'PropertySet',
           'version': p.version,
@@ -63,28 +63,28 @@ Object? metaToJson(Object? v, {SymbolNames? names}) {
           ],
           if (p.embedded != null) 'embedded': go(p.embedded),
         };
-      case MetaObject o:
+      case final MetaObject o:
         return {
           r'$type': o.type,
           for (final e in o.fields.entries) e.key: go(e.value),
           if (o.extra.isNotEmpty)
             r'$extra': {for (final e in o.extra.entries) e.key: go(e.value)},
         };
-      case Uint8List b:
+      case final Uint8List b:
         return {r'$bytes': b.length};
-      case EventEntry e:
+      case final EventEntry e:
         return {
           'flags': e.flags,
           'key': go(e.key),
           'values': [for (final v in e.values) go(v)],
         };
-      case EventValue v:
+      case final EventValue v:
         return {'kind': v.kind, 'value': go(v.value), 'level': v.level};
-      case List l:
+      case final List l:
         return [for (final e in l) go(e)];
-      case (Object?, Object?) r:
+      case final (Object?, Object?) r:
         return [go(r.$1), go(r.$2)];
-      case (Object?, Object?, Object?) r:
+      case final (Object?, Object?, Object?) r:
         return [go(r.$1), go(r.$2), go(r.$3)];
       default:
         return x.toString();

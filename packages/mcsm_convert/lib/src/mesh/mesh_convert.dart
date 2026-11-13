@@ -28,11 +28,13 @@ const _slotNames = {
 };
 
 Object? _plain(Object? v) => switch (v) {
-  MetaSymbol s => hex64(s.crc),
-  MetaHandle h => hex64(h.crc),
-  MetaObject o => {for (final e in o.fields.entries) e.key: _plain(e.value)},
-  List l => [for (final e in l) _plain(e)],
-  MetaF32Bits b => 'f32:${b.bits.toRadixString(16)}',
+  final MetaSymbol s => hex64(s.crc),
+  final MetaHandle h => hex64(h.crc),
+  final MetaObject o => {
+    for (final e in o.fields.entries) e.key: _plain(e.value),
+  },
+  final List l => [for (final e in l) _plain(e)],
+  final MetaF32Bits b => 'f32:${b.bits.toRadixString(16)}',
   _ => v,
 };
 
@@ -59,7 +61,7 @@ List<double> _v4(Object? v) => switch (v) {
 /// formats/telltale/visual/meshes.md "How the exe draws a local-transform
 /// palette set"). S1 has three such meshes, all type 0: fx_haloWitherstormStageB,
 /// fx_haloEndermanA (one entry) and fx_witherstormDamageLightBeam (39).
-List<List<Map<String, Object?>>> _localTransformPalettes(MeshS1 mesh) => [
+List<List<Map<String, Object?>>> _localTransformPalettes(D3dMesh mesh) => [
   for (final p
       in ((mesh.raw['mLocalTransformPalettes'] as List?) ?? const [])
           .cast<List>())
@@ -73,7 +75,7 @@ List<List<Map<String, Object?>>> _localTransformPalettes(MeshS1 mesh) => [
     ],
 ];
 
-Map<String, Object?> _bounds(MeshS1 mesh, SymbolNames? names) {
+Map<String, Object?> _bounds(D3dMesh mesh, SymbolNames? names) {
   final box = mesh.raw['mBoundingBox'];
   final sphere = mesh.raw['mBoundingSphere'];
   final palettes = (mesh.raw['mBonePalettes'] as List?) ?? const [];
@@ -110,7 +112,7 @@ Map<String, Object?> _bounds(MeshS1 mesh, SymbolNames? names) {
 
 /// glTF requires unit normals; some source vertices carry (0,0,0) (mostly on degenerate
 /// triangles). Use the area-weighted normal of the triangles using the vertex, else +Y.
-void _repairZeroNormals(MeshS1 mesh, Float32List out, List<int> zero) {
+void _repairZeroNormals(D3dMesh mesh, Float32List out, List<int> zero) {
   final p = mesh.attribute(0);
   final pc = mesh.component(0)!.count;
   final acc = {for (final v in zero) v: Float64List(3)};
@@ -160,14 +162,14 @@ void _repairZeroNormals(MeshS1 mesh, Float32List out, List<int> zero) {
 }
 
 /// S1 D3DMesh → GLB (see formats/telltale/visual/meshes.md "D3DMesh, S1").
-Uint8List convertMeshS1(
-  MeshS1 mesh, {
+Uint8List convertD3dMesh(
+  D3dMesh mesh, {
   SkeletonInfo? skeleton,
   TextureBinding? Function(int textureCrc)? textures,
   SymbolNames? names,
 }) {
   final b = GltfBuilder();
-  final added = addMeshS1(
+  final added = addD3dMesh(
     b,
     mesh,
     skeleton: skeleton,
@@ -184,7 +186,7 @@ Uint8List convertMeshS1(
   final jointNodes = added.skinned
       ? addSkeletonNodes(b, skeleton!, names)
       : const <int>[];
-  final skin = added.skinned ? addSkinS1(b, skeleton!, jointNodes) : null;
+  final skin = added.skinned ? addD3dMeshSkin(b, skeleton!, jointNodes) : null;
   final meshNode = b.addNode({
     'name': mesh.name,
     'mesh': added.mesh,
@@ -196,7 +198,7 @@ Uint8List convertMeshS1(
 
 /// One skin over [jointNodes] (one per skeleton joint, in skeleton order) with inverse bind
 /// matrices from the skeleton's global rest pose; returns the skin index.
-int addSkinS1(GltfBuilder b, SkeletonInfo skeleton, List<int> jointNodes) {
+int addD3dMeshSkin(GltfBuilder b, SkeletonInfo skeleton, List<int> jointNodes) {
   final globals = <Float64List>[];
   for (final j in skeleton.joints) {
     final local = mat4Compose(j.localPos, j.localQuat);
@@ -218,9 +220,9 @@ int addSkinS1(GltfBuilder b, SkeletonInfo skeleton, List<int> jointNodes) {
 /// Adds [mesh]'s attributes, materials and primitives to [b] (no nodes). Returns the glTF
 /// mesh index (null for an empty source mesh) and whether JOINTS_0/WEIGHTS_0 were written:
 /// they index [skeleton]'s joints in order, so the caller's skin must list joints that way.
-({int? mesh, bool skinned}) addMeshS1(
+({int? mesh, bool skinned}) addD3dMesh(
   GltfBuilder b,
-  MeshS1 mesh, {
+  D3dMesh mesh, {
   SkeletonInfo? skeleton,
   TextureBinding? Function(int textureCrc)? textures,
   SymbolNames? names,
@@ -435,7 +437,7 @@ int addSkinS1(GltfBuilder b, SkeletonInfo skeleton, List<int> jointNodes) {
       set.startIndex,
       set.startIndex + 3 * set.numPrimitives,
     );
-    TextureRefS1? ref(int slot) {
+    D3dTextureRef? ref(int slot) {
       final i = set.txIndex[slot];
       return i >= 0 && i < mesh.textures[slot].length
           ? mesh.textures[slot][i]

@@ -10,7 +10,7 @@ void main() {
     final skl = SkeletonInfo.fromMeta(
       skeletonFile([('root', -1), ('a', 0), ('b', 0)]),
     );
-    MeshS1 skinned(int bone) => MeshS1.fromMeta(
+    D3dMesh skinned(int bone) => D3dMesh.fromMeta(
       meshFile(
         positions: [0, 0, 0, 1, 0, 0, 0, 1, 0],
         indices: [0, 1, 2],
@@ -21,7 +21,7 @@ void main() {
         blend: [0, 0, 0],
       ),
     );
-    final hat = MeshS1.fromMeta(
+    final hat = D3dMesh.fromMeta(
       meshFile(
         positions: [0, 0, 0, 1, 0, 0, 0, 1, 0],
         indices: [0, 1, 2],
@@ -29,7 +29,7 @@ void main() {
       ),
     );
     final p = readGlb(
-      convertRigS1(skl, [
+      convertD3dMeshRig(skl, [
         RigMesh('body', skinned(a)),
         RigMesh('arm', skinned(b)),
         RigMesh('hat', hat, visible: false),

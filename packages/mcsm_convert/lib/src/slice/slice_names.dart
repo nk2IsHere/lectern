@@ -10,7 +10,7 @@ Iterable<String> dlogScriptLiterals(Object? root) sync* {
   final texts = <String>[];
   void visit(Object? v) {
     switch (v) {
-      case MetaObject o:
+      case final MetaObject o:
         for (final MapEntry(:key, :value) in o.fields.entries) {
           if ((key == 'mScriptText' || key == 'mScriptVisCond') &&
               value is String) {
@@ -20,9 +20,9 @@ Iterable<String> dlogScriptLiterals(Object? root) sync* {
           }
         }
         o.extra.values.forEach(visit);
-      case List l:
+      case final List l:
         l.forEach(visit);
-      case MetaMap m:
+      case final MetaMap m:
         for (final (k, val) in m.entries) {
           visit(k);
           visit(val);
@@ -50,7 +50,7 @@ Iterable<String> choreScriptLiterals(Object? root) sync* {
   final texts = <String>[];
   void visit(Object? v) {
     switch (v) {
-      case MetaObject o:
+      case final MetaObject o:
         if (o.type == 'KeyframedValue<String>') {
           for (final s in (o['mSamples'] as List? ?? const [])) {
             final text = s is MetaObject ? s['mValue'] : null;
@@ -59,9 +59,9 @@ Iterable<String> choreScriptLiterals(Object? root) sync* {
         }
         o.fields.values.forEach(visit);
         o.extra.values.forEach(visit);
-      case List l:
+      case final List l:
         l.forEach(visit);
-      case MetaMap m:
+      case final MetaMap m:
         for (final (k, val) in m.entries) {
           visit(k);
           visit(val);
@@ -84,7 +84,7 @@ List<(String, MetaPropertySet)> _logicItemProps(MetaObject dlog) {
   final out = <(String, MetaPropertySet)>[];
   void walk(Object? v) {
     switch (v) {
-      case MetaObject o:
+      case final MetaObject o:
         if (o.type == 'LogicGroup' && o['mItems'] is MetaMap) {
           for (final (k, item) in (o['mItems'] as MetaMap).entries) {
             if (k is! String || item is! MetaObject) continue;
@@ -95,9 +95,9 @@ List<(String, MetaPropertySet)> _logicItemProps(MetaObject dlog) {
         }
         o.fields.values.forEach(walk);
         o.extra.values.forEach(walk);
-      case List l:
+      case final List l:
         l.forEach(walk);
-      case MetaMap m:
+      case final MetaMap m:
         for (final (_, x) in m.entries) {
           walk(x);
         }
@@ -114,15 +114,15 @@ Set<int> _animOrChoreKeys(Object? animation) {
   final out = <int>{};
   void walk(Object? v) {
     switch (v) {
-      case MetaObject o:
+      case final MetaObject o:
         if (o.type == 'KeyframedValue<AnimOrChore>') {
           for (final s in (o['mSamples'] as List? ?? const [])) {
             final value = s is MetaObject ? s['mValue'] : null;
             if (value is! MetaObject) continue;
             for (final h in [value['mhAnim'], value['mhChore']]) {
               final crc = switch (h) {
-                MetaHandleBase b => b.crc,
-                MetaHandle b => b.crc,
+                final MetaHandleBase b => b.crc,
+                final MetaHandle b => b.crc,
                 _ => 0,
               };
               if (crc != 0) out.add(crc);
@@ -132,7 +132,7 @@ Set<int> _animOrChoreKeys(Object? animation) {
         }
         o.fields.values.forEach(walk);
         o.extra.values.forEach(walk);
-      case List l:
+      case final List l:
         l.forEach(walk);
     }
   }
@@ -155,7 +155,7 @@ Set<String> styleGuideNames(Object? root) {
   final out = <String>{};
   void walk(Object? v) {
     switch (v) {
-      case MetaObject o:
+      case final MetaObject o:
         if (o.type.startsWith('KeyframedValue<')) {
           final base =
               (o['Baseclass_AnimatedValueInterface<T>']
@@ -170,7 +170,7 @@ Set<String> styleGuideNames(Object? root) {
         }
         o.fields.values.forEach(walk);
         o.extra.values.forEach(walk);
-      case MetaPropertySet p:
+      case final MetaPropertySet p:
         for (final g in p.groups) {
           for (final (k, val) in g.entries) {
             if (_styleGuideKeys.contains(k) &&
@@ -182,9 +182,9 @@ Set<String> styleGuideNames(Object? root) {
           }
         }
         walk(p.embedded);
-      case List l:
+      case final List l:
         l.forEach(walk);
-      case MetaMap m:
+      case final MetaMap m:
         for (final (a, b) in m.entries) {
           walk(a);
           walk(b);
@@ -208,10 +208,10 @@ Set<String> textureOverrideNames(Object? root) {
   final out = <String>{};
   void walk(Object? v) {
     switch (v) {
-      case MetaObject o:
+      case final MetaObject o:
         o.fields.values.forEach(walk);
         o.extra.values.forEach(walk);
-      case MetaPropertySet p:
+      case final MetaPropertySet p:
         for (final g in p.groups) {
           for (final (k, val) in g.entries) {
             if (k == _textureOverridesKey && val is MetaMap) {
@@ -223,9 +223,9 @@ Set<String> textureOverrideNames(Object? root) {
           }
         }
         walk(p.embedded);
-      case List l:
+      case final List l:
         l.forEach(walk);
-      case MetaMap m:
+      case final MetaMap m:
         for (final (a, b) in m.entries) {
           walk(a);
           walk(b);
@@ -247,7 +247,7 @@ Set<String> choreTextureNames(Object? root) {
   final out = <String>{};
   void walk(Object? v) {
     switch (v) {
-      case MetaObject o:
+      case final MetaObject o:
         if (o.type == 'KeyframedValue<String>') {
           final base =
               (o['Baseclass_AnimatedValueInterface<T>']
@@ -266,16 +266,16 @@ Set<String> choreTextureNames(Object? root) {
         }
         o.fields.values.forEach(walk);
         o.extra.values.forEach(walk);
-      case MetaPropertySet p:
+      case final MetaPropertySet p:
         for (final g in p.groups) {
           for (final (_, val) in g.entries) {
             walk(val);
           }
         }
         walk(p.embedded);
-      case List l:
+      case final List l:
         l.forEach(walk);
-      case MetaMap m:
+      case final MetaMap m:
         for (final (a, b) in m.entries) {
           walk(a);
           walk(b);

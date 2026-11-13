@@ -18,7 +18,7 @@ void main() {
   test(
     'CSPK: absolute then delta; T adds, Q composes (Hamilton, prev ⊗ delta)',
     () {
-      final blob = encodeCspkS1(
+      final blob = encodeCspk(
         bones: bones,
         times: [0, 1 / 30],
         absolutes: [
@@ -40,7 +40,7 @@ void main() {
           0,
         ], // delta q.z = 2047 * 0.5 / 2047 = 0.5 → 60° about Z
       );
-      final s = decodeCspkS1(blob, flags: 0x08000200);
+      final s = decodeCspk(blob, flags: 0x08000200);
       expect(s.bones, bones);
       expect(s.boneFlags, List.filled(4, 0x08000200));
       expect(s.sampleCount, 2);
@@ -55,7 +55,7 @@ void main() {
   );
 
   test('CSPK: deltas before the first absolute start from identity', () {
-    final blob = encodeCspkS1(
+    final blob = encodeCspk(
       bones: bones,
       times: [0, 1 / 30],
       absolutes: [
@@ -71,7 +71,7 @@ void main() {
       ],
       runs: [1],
     );
-    final s = decodeCspkS1(blob);
+    final s = decodeCspk(blob);
     expect(s.translations.sublist(0, 3), [1, 2, 3]); // identity + delta
     expect(s.rotations.sublist(0, 4), [0, 0, 0, 1]);
     expect(s.translations.sublist(12, 15), [
@@ -82,7 +82,7 @@ void main() {
   });
 
   test('CSPK: size mismatch throws', () {
-    final blob = encodeCspkS1(
+    final blob = encodeCspk(
       bones: bones,
       times: [0],
       absolutes: [
@@ -92,11 +92,11 @@ void main() {
       runs: [0],
       extraBytes: 4,
     );
-    expect(() => decodeCspkS1(blob), throwsA(isA<TelltaleFormatError>()));
+    expect(() => decodeCspk(blob), throwsA(isA<TelltaleFormatError>()));
   });
 
   test('CSPK: runs + V != S throws', () {
-    final blob = encodeCspkS1(
+    final blob = encodeCspk(
       bones: bones,
       times: [0, 1],
       absolutes: [
@@ -107,13 +107,13 @@ void main() {
       ],
       runs: [0],
     );
-    expect(() => decodeCspkS1(blob), throwsA(isA<TelltaleFormatError>()));
+    expect(() => decodeCspk(blob), throwsA(isA<TelltaleFormatError>()));
   });
 
   test(
-    'AnimationS1 exposes kinds and decodes SPV and KeyframedValue<Transform>',
+    'AnimationData exposes kinds and decodes SPV and KeyframedValue<Transform>',
     () {
-      final a = AnimationS1.fromMeta(
+      final a = AnimationData.fromMeta(
         animFile(
           values: [
             (

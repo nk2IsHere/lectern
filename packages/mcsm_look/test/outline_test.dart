@@ -127,7 +127,7 @@ void main() {
 
   group('T4 PS (V6: red override, fog 0.3625)', () {
     final red = outlineBuffer(a, override: true, color: Vector4(1, 0, 0, 1));
-    Vector3 fog = Vector3(0.1, 0.1, 0.3);
+    final Vector3 fog = Vector3(0.1, 0.1, 0.3);
     void near(Vector4 got, List<double> want) {
       for (var i = 0; i < 4; i++) {
         expect(got[i], closeTo(want[i], 1e-5), reason: 'channel $i');

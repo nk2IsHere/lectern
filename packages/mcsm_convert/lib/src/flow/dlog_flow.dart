@@ -536,7 +536,7 @@ Iterable<String> flowNameCandidates(
   );
   Iterable<String> texts(Object? j) sync* {
     switch (j) {
-      case Map<String, Object?> m:
+      case final Map<String, Object?> m:
         for (final MapEntry(:key, :value) in m.entries) {
           if ((key == 'mScriptText' || key == 'mScriptVisCond') &&
               value is String) {
@@ -545,7 +545,7 @@ Iterable<String> flowNameCandidates(
             yield* texts(value);
           }
         }
-      case List<Object?> l:
+      case final List<Object?> l:
         for (final x in l) {
           yield* texts(x);
         }

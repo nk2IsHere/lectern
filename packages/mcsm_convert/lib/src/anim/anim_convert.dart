@@ -7,7 +7,7 @@ import '../gltf/gltf_builder.dart';
 import '../skeleton_nodes.dart';
 import 'bone_adjust.dart';
 
-part 'anim_tracks_s2.dart';
+part 'cspk2_tracks.dart';
 
 class ConvertedAnimation {
   ConvertedAnimation(this.glb, this.sidecar);
@@ -45,8 +45,8 @@ class _Layer {
 
 /// S1 Animation → glTF clip animating [skeleton]'s joints (see
 /// formats/telltale/visual/animation.md "Animation → bone transforms").
-ConvertedAnimation convertAnimationS1(
-  AnimationS1 anim, {
+ConvertedAnimation convertAnimation(
+  AnimationData anim, {
   required SkeletonInfo skeleton,
   required String name,
   String? skeletonName,
@@ -143,7 +143,7 @@ ConvertedAnimation convertAnimationS1(
         );
       }
     } else if (v.kind == AnimValueKind.skeleton && v.tracks != null) {
-      _tracksS2(v.tracks!, anim.length, layer, (bone, homogeneous) {
+      _cspk2Tracks(v.tracks!, anim.length, layer, (bone, homogeneous) {
         final j = skeleton.indexOf(bone);
         if (j == null) {
           unbound.add(jointName(bone, names));
@@ -274,11 +274,11 @@ ConvertedAnimation convertAnimationS1(
 }
 
 /// A clip for an agent without a skeleton (a prop: the sword, the armour
-/// stand): only the sidecar — the values [convertAnimationS1] writes there
+/// stand): only the sidecar — the values [convertAnimation] writes there
 /// (properties, movers, …); skeletal and bone values need a skeleton (see
 /// formats/port/slice.md "Clips").
-Map<String, Object?> convertPropAnimationS1(
-  AnimationS1 anim, {
+Map<String, Object?> convertPropAnimation(
+  AnimationData anim, {
   required String name,
   SymbolNames? names,
 }) => {
@@ -291,13 +291,13 @@ Map<String, Object?> convertPropAnimationS1(
 };
 
 /// Values the skeleton layers take (everything else goes to the sidecar).
-bool _skeletal(AnimValueS1 v) =>
+bool _skeletal(AnimValue v) =>
     (v.kind == AnimValueKind.skeleton &&
         (v.skeletal != null || v.tracks != null)) ||
     ((v.kind == AnimValueKind.root || v.kind == AnimValueKind.bone) &&
         v.transformKeys != null);
 
-Map<String, Object?> _sidecarEntry(AnimValueS1 v, SymbolNames? names) => {
+Map<String, Object?> _sidecarEntry(AnimValue v, SymbolNames? names) => {
   'name': jointName(v.name, names),
   'kind': v.kind.name,
   'type': v.type,

@@ -22,11 +22,11 @@ void main() {
 
   test('a Jesse 201 rig converts with one skin over the skeleton', () {
     final skl = SkeletonInfo.fromMeta(load('skM1_jesse201.skl'));
-    final glb = convertRigS2(
+    final glb = convertT3MeshRig(
       skl,
       [
         for (final part in ['head', 'body', 'legs', 'armLeftDefault'])
-          RigMeshS2(part, MeshS2.fromMeta(load('skM1_jesse201_$part.d3dmesh'))),
+          T3RigMesh(part, T3Mesh.fromMeta(load('skM1_jesse201_$part.d3dmesh'))),
       ],
       name: 'jesse201',
       names: names,
@@ -49,10 +49,10 @@ void main() {
   test(
     'a lightmapped scene mesh carries its lightmap UVs and shadow batches',
     () {
-      final m = MeshS2.fromMeta(
+      final m = T3Mesh.fromMeta(
         load('adv_orderHallTreasureRoom201_meshesAInterior.d3dmesh'),
       );
-      final p = readGlb(convertMeshS2(m, names: names));
+      final p = readGlb(convertT3Mesh(m, names: names));
       expect(validateGltf(p.json, p.bin), isEmpty);
       final mesh = (p.json['meshes'] as List).first as Map;
       final extras = mesh['extras'] as Map;
@@ -72,7 +72,7 @@ void main() {
     final glb = readGlb(
       withMeshStreams(
         null,
-        MeshS2.fromMeta(load('skM5_reuben201_dragonCostume.d3dmesh')),
+        T3Mesh.fromMeta(load('skM5_reuben201_dragonCostume.d3dmesh')),
       ),
     );
     final streams = (glb.json['meshes'] as List).cast<Map>().firstWhere(
@@ -98,11 +98,11 @@ void main() {
   test('a material\'s blend mode picks its glTF alpha mode, S1\'s mapping', () {
     // The treasure room's armour-stand glow: an alpha-blended material
     // (material_environment_alpha.prop's Material - Blend Mode 1).
-    final m = MeshS2.fromMeta(
+    final m = T3Mesh.fromMeta(
       load('obj_glowArmorStandOrderHallTreasureRoom201.d3dmesh'),
     );
     String? alphaMode(int? Function(MetaPropertySet)? mode) {
-      final p = readGlb(convertMeshS2(m, names: names, blendMode: mode));
+      final p = readGlb(convertT3Mesh(m, names: names, blendMode: mode));
       return ((p.json['materials'] as List).first as Map)['alphaMode']
           as String?;
     }

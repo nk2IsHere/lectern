@@ -1,8 +1,8 @@
 import 'package:mcsm_chore/mcsm_chore.dart' show AgentState, JointValue;
 import 'package:mcsm_chore/testing.dart';
+import 'package:mcsm_game/mcsm_game.dart' show GameSessionBoot;
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart' show Quaternion, Vector3;
-import 'package:mcsm_game/mcsm_game.dart' show GameSessionBoot;
 
 import 'support/session_fixture.dart';
 

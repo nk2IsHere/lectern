@@ -6,12 +6,12 @@ import 'meta_writer.dart';
 import 'value.dart';
 
 part 'codecs_assets.dart';
-part 'codecs_assets_s2.dart';
+part 'codecs_t3_assets.dart';
 part 'codecs_dialog.dart';
 part 'codecs_events.dart';
-part 'codecs_material_s2.dart';
+part 'codecs_t3_material.dart';
 part 'codecs_props.dart';
-part 'codecs_s2_data.dart';
+part 'codecs_t3_data.dart';
 part 'codecs_scene.dart';
 part 'codecs_style.dart';
 
@@ -46,9 +46,9 @@ void registerCoreCodecs() {
   _registerDialogCodecs();
   _registerStyleCodecs();
   _registerAssetsCodecs();
-  _registerAssetsS2Codecs();
-  _registerMaterialS2Codecs();
-  _registerS2DataCodecs();
+  _registerT3AssetCodecs();
+  _registerT3MaterialCodecs();
+  _registerT3DataCodecs();
 }
 
 /// A `Flags` member's value (an int, or its object's `mFlags`).

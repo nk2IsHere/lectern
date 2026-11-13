@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:mcsm_particles/mcsm_particles.dart' show ParticleCamera;
+import 'package:mcsm_particles/gameapp.dart' show ParticleCamera;
 
 import 'constant_block.dart';
 

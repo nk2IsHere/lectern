@@ -33,9 +33,10 @@ class LuaTable {
 }
 
 String _toStr(Object? v, String source) => switch (v) {
-  String s => s,
-  double d when d.isFinite && d == d.truncateToDouble() => d.toInt().toString(),
-  num n => n.toString(),
+  final String s => s,
+  final double d when d.isFinite && d == d.truncateToDouble() =>
+    d.toInt().toString(),
+  final num n => n.toString(),
   _ => throw TelltaleFormatError(
     'attempt to concatenate a ${v.runtimeType}',
     source: source,

@@ -179,7 +179,7 @@ class LightmapEntry {
 /// (scale, offset, w scale), sBatchLightmapIntensity and sAlphaRef. The page
 /// index is the page × 3 (one slice per lightmap basis) and the intensity
 /// 6 in every draw of the oracle capture; their sources in the exe are
-/// open. [ORACLE2 ep201 Treasure Room Intro] [LOCAL s2_draw_check]
+/// open. [ORACLE2 ep201 Treasure Room Intro] [LOCAL draw_check]
 Uint8List bufferInstance(
   Map<String, BufferMember> members,
   MeshStreams mesh, {

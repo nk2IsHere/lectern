@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;
-import 'package:mcsm_particles/mcsm_particles.dart';
+import 'package:mcsm_particles/minecraft2.dart';
 import 'package:vector_math/vector_math.dart';
 
 import '../constant_block.dart';

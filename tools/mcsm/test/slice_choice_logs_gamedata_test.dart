@@ -3,7 +3,6 @@ library;
 
 import 'dart:io';
 
-import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_tool/src/slice/episode_profile.dart';
 import 'package:mcsm_tool/src/slice/slice_choice_logs.dart';
 import 'package:mcsm_tool/src/slice/slice_job.dart' show VfsSliceInput;

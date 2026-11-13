@@ -5,8 +5,8 @@ import 'dart:math' as math;
 
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:vector_math/vector_math.dart' show Quaternion;
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:vector_math/vector_math.dart' show Quaternion;
 
 const _usage = r'''
 Route check: replays a recorded route headless (as route_bench does) and,

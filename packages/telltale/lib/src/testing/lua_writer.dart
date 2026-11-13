@@ -51,17 +51,17 @@ Uint8List buildLua52Chunk({
       switch (k) {
         case null:
           u8(0);
-        case bool v:
+        case final bool v:
           u8(1);
           u8(v ? 1 : 0);
-        case num v:
+        case final num v:
           u8(3);
           final bd = ByteData(numberSize);
           numberSize == 4
               ? bd.setFloat32(0, v.toDouble(), Endian.little)
               : bd.setFloat64(0, v.toDouble(), Endian.little);
           b.add(bd.buffer.asUint8List());
-        case String v:
+        case final String v:
           u8(4);
           str(v);
         default:

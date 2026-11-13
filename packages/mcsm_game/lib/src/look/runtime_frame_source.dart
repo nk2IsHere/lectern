@@ -2,7 +2,7 @@ import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_particles/mcsm_particles.dart';
+import 'package:mcsm_particles/gameapp.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:vector_math/vector_math.dart' show Matrix4, Quaternion, Vector3;
 

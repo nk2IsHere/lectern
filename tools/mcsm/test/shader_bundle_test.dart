@@ -54,7 +54,11 @@ void main() {
           '$slice/shaders/programs/X/two.frag',
         ).writeAsStringSync(_glsl().replaceFirst('psi0.wzyx', 'psi0.yxwz'));
         reports.add(
-          await buildS2ShaderBundle(slice, impellerc: imp!, cacheDir: cache),
+          await buildEffectShaderBundle(
+            slice,
+            impellerc: imp!,
+            cacheDir: cache,
+          ),
         );
         out.add(build(slice));
       }
@@ -88,7 +92,7 @@ void main() {
           'layout(r32ui) uniform uimageBuffer u0;\n'
           'void main() { imageAtomicAdd(u0, 0, cb0.data[0].x); }\n',
         );
-        final r = await buildS2ShaderBundle(dir.path, impellerc: imp!);
+        final r = await buildEffectShaderBundle(dir.path, impellerc: imp!);
         expect(r.failed, isEmpty);
         final vk =
             decodeShaderBundle(

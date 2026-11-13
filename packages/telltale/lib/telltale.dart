@@ -2,17 +2,17 @@
 library;
 
 export 'src/archive/tta4.dart';
-export 'src/assets/animation_s1.dart';
-export 'src/assets/cspk_s1.dart';
-export 'src/assets/cspk_s2.dart';
-export 'src/assets/fx_tables_s2.dart';
-export 'src/assets/fxpack_s2.dart';
+export 'src/assets/animation_data.dart';
+export 'src/assets/cspk.dart';
+export 'src/assets/cspk2.dart';
+export 'src/assets/d3dmesh.dart';
 export 'src/assets/half.dart';
 export 'src/assets/light_probe_data.dart';
-export 'src/assets/material_s2.dart';
-export 'src/assets/mesh_s1.dart';
-export 'src/assets/mesh_s2.dart';
 export 'src/assets/skeleton_info.dart';
+export 'src/assets/t3_fx_tables.dart';
+export 'src/assets/t3_fxpack.dart';
+export 'src/assets/t3_material_data.dart';
+export 'src/assets/t3_mesh.dart';
 export 'src/assets/texture_info.dart';
 export 'src/container/container.dart';
 export 'src/crypto/blowfish.dart';

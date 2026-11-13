@@ -5,22 +5,22 @@ import 'package:telltale/telltale.dart';
 import '../gltf/gltf_builder.dart';
 import '../gltf/gltf_validate.dart';
 import '../mesh/mesh_convert.dart';
-import '../mesh/mesh_convert_s2.dart';
+import '../mesh/t3_mesh_convert.dart';
 import '../skeleton_nodes.dart';
 
 /// One mesh of a character rig, with its default visibility (`Mesh <stem> - Visible`).
 class RigMesh {
   const RigMesh(this.name, this.mesh, {this.visible = true});
   final String name;
-  final MeshS1 mesh;
+  final D3dMesh mesh;
   final bool visible;
 }
 
 /// One S2 mesh of a character rig, with its default visibility.
-class RigMeshS2 {
-  const RigMeshS2(this.name, this.mesh, {this.visible = true});
+class T3RigMesh {
+  const T3RigMesh(this.name, this.mesh, {this.visible = true});
   final String name;
-  final MeshS2 mesh;
+  final T3Mesh mesh;
   final bool visible;
 }
 
@@ -28,7 +28,7 @@ class RigMeshS2 {
 /// one node per mesh as roots (glTF wants skinned mesh nodes at the root). Skinned meshes
 /// share one skin; meshes without a bone palette stay unskinned. Mesh nodes carry
 /// `extras.visible`.
-Uint8List convertRigS1(
+Uint8List convertD3dMeshRig(
   SkeletonInfo skeleton,
   List<RigMesh> meshes, {
   required String name,
@@ -39,7 +39,7 @@ Uint8List convertRigS1(
     (
       m.name,
       m.visible,
-      (GltfBuilder b) => addMeshS1(
+      (GltfBuilder b) => addD3dMesh(
         b,
         m.mesh,
         skeleton: skeleton,
@@ -49,10 +49,10 @@ Uint8List convertRigS1(
     ),
 ], names);
 
-/// [convertRigS1] for S2 meshes: the same rig file.
-Uint8List convertRigS2(
+/// [convertD3dMeshRig] for S2 meshes: the same rig file.
+Uint8List convertT3MeshRig(
   SkeletonInfo skeleton,
-  List<RigMeshS2> meshes, {
+  List<T3RigMesh> meshes, {
   required String name,
   TextureBinding? Function(int textureCrc)? textures,
   SymbolNames? names,
@@ -62,7 +62,7 @@ Uint8List convertRigS2(
     (
       m.name,
       m.visible,
-      (GltfBuilder b) => addMeshS2(
+      (GltfBuilder b) => addT3Mesh(
         b,
         m.mesh,
         skeleton: skeleton,
@@ -82,7 +82,7 @@ Uint8List _convertRig(
 ) {
   final b = GltfBuilder();
   final joints = addSkeletonNodes(b, skeleton, names);
-  final skin = addSkinS1(b, skeleton, joints);
+  final skin = addD3dMeshSkin(b, skeleton, joints);
   final roots = [joints.first];
   for (final (meshName, visible, add) in meshes) {
     final added = add(b);

@@ -43,7 +43,7 @@ void main() {
           if (!_eq(f.toBytes(), src.read(0, c.entry.size))) {
             failures.add('${c.name}: round-trip differs');
           }
-          if (ext == 'anm') AnimationS1.fromMeta(f);
+          if (ext == 'anm') AnimationData.fromMeta(f);
         } on TelltaleFormatError catch (e) {
           failures.add('${c.name}: ${e.message}');
         }

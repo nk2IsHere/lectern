@@ -3,7 +3,7 @@ part of 'codecs.dart';
 
 void _registerSceneCodecs() {
   // Compressed skeletal keys, S1's and S2's: u32 size + opaque blob (decoded
-  // by assets/cspk_s1.dart and assets/cspk_s2.dart).
+  // by assets/cspk.dart and assets/cspk2.dart).
   for (final t in const [
     'CompressedSkeletonPoseKeys',
     'CompressedSkeletonPoseKeys2',

@@ -15,21 +15,21 @@ Map<int, int> handleRefs(Object? value) {
 
   void visit(Object? v) {
     switch (v) {
-      case MetaHandle h:
+      case final MetaHandle h:
         ref(h.crc, 0);
-      case MetaHandleBase h:
+      case final MetaHandleBase h:
         ref(h.crc, h.typeCrc);
-      case MetaObject o:
+      case final MetaObject o:
         o.fields.values.forEach(visit);
         o.extra.values.forEach(visit);
-      case List l:
+      case final List l:
         l.forEach(visit);
-      case MetaMap m:
+      case final MetaMap m:
         for (final (k, val) in m.entries) {
           visit(k);
           visit(val);
         }
-      case MetaPropertySet p:
+      case final MetaPropertySet p:
         for (final c in p.parents) {
           ref(c, 0);
         }

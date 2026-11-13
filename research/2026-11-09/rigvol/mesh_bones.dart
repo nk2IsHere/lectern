@@ -15,7 +15,7 @@ void main(List<String> args) {
       continue;
     }
     final f = MetaFile.parse(r.open(), reg);
-    final m = MeshS2.fromMeta(f);
+    final m = T3Mesh.fromMeta(f);
     final md = m.data;
     Object? j(Object? v) => switch (v) {
       MetaObject o => {for (final e in o.fields.entries) e.key: j(e.value)},

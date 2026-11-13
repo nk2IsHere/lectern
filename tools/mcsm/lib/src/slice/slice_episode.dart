@@ -20,7 +20,7 @@ class EpisodeScenes {
 /// node user props), in stream order.
 void _propStrings(Object? o, int key, List<String> out) {
   switch (o) {
-    case MetaPropertySet p:
+    case final MetaPropertySet p:
       for (final g in p.groups) {
         for (final (k, v) in g.entries) {
           if (k == key && v is String) out.add(v);
@@ -28,18 +28,18 @@ void _propStrings(Object? o, int key, List<String> out) {
         }
       }
       _propStrings(p.embedded, key, out);
-    case MetaObject m:
+    case final MetaObject m:
       for (final v in m.fields.values) {
         _propStrings(v, key, out);
       }
       for (final v in m.extra.values) {
         _propStrings(v, key, out);
       }
-    case List l:
+    case final List l:
       for (final v in l) {
         _propStrings(v, key, out);
       }
-    case MetaMap m:
+    case final MetaMap m:
       for (final (k, v) in m.entries) {
         _propStrings(k, key, out);
         _propStrings(v, key, out);

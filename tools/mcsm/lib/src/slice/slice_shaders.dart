@@ -9,12 +9,12 @@ import 'package:mcsm_look/mcsm_look.dart'
 import 'package:telltale/telltale.dart';
 
 import 'shader_frame_s2.g.dart';
-import 'shader_native_s2.dart';
-import 'slice_programs_s2.dart';
+import 'shader_native.dart';
+import 'slice_programs.dart';
 
 /// The shader packs in the order their programs are looked up: the shared
 /// `_mem` pack first (formats/s2/shaders.md "The packs").
-const s2ShaderPacks = [
+const shaderPacks = [
   'MC2_pc_Shaders_mem.t3fxpack',
   'MC2_pc_Shaders02.t3fxpack',
   'MC2_pc_Shaders03.t3fxpack',
@@ -23,11 +23,11 @@ const s2ShaderPacks = [
 ];
 
 /// The id of the empty pixel shader a slice carries for depth-only draws.
-const s2NullPixelShader = 'mcsm/null.frag';
+const nullPixelShaderPath = 'mcsm/null.frag';
 
 /// The id of the pixel shader a slice carries for the depth-only draws of a
 /// depth-clamped vertex stage (GlslTranslator.clampDepth).
-const s2DepthClampPixelShader = 'mcsm/depth_clamp.frag';
+const depthClampPixelShaderPath = 'mcsm/depth_clamp.frag';
 
 const _nullPixel = '''#version 460 core
 // Stands in for Direct3D's absent pixel shader in depth-only draws.
@@ -38,13 +38,13 @@ void main() {}
 /// a depth target's stencil copied into a uint texture, which Direct3D reads
 /// through a stencil view the engine can't make (the depth reduction reads
 /// the G-buffer's).
-const s2StencilCopyVertexShader = 'mcsm/stencil_copy.vert',
-    s2StencilCopyPixelShader = 'mcsm/stencil_copy.frag';
+const stencilCopyVertexShaderPath = 'mcsm/stencil_copy.vert',
+    stencilCopyPixelShaderPath = 'mcsm/stencil_copy.frag';
 
 /// The stencil copies' vertex stage: a triangle over the whole target, its
 /// clip-space corners given as positions (the engine's shader bundles need a
 /// vertex stage with an input).
-const s2StencilCopyVertexSource = '''#version 460 core
+const stencilCopyVertexSource = '''#version 460 core
 layout(location = 0) in vec2 vsi0_POSITION0;
 void main() { gl_Position = vec4(vsi0_POSITION0, 0.0, 1.0); }
 ''';
@@ -52,7 +52,7 @@ void main() { gl_Position = vec4(vsi0_POSITION0, 0.0, 1.0); }
 /// The stencil copies' pixel stage: each copy draw tests the stencil for
 /// one value and writes it where the stencil holds it, in .y as Direct3D's
 /// stencil view of D32S8 has it.
-const s2StencilCopyPixelSource = '''#version 460 core
+const stencilCopyPixelSource = '''#version 460 core
 uniform StencilCopy {
   uvec4 data[1];
 } cb0;
@@ -67,15 +67,15 @@ const skinBatchShader = 'mcsm/skin_batch.comp';
 /// The programs a slice carries of our own, by shader id (`mcsm/<file>`):
 /// the empty pixel stage Direct3D's depth-only passes lack, the cascades'
 /// depth clamp, the stencil copies and the batched skinning.
-Map<String, String> s2OwnPrograms() => {
-  s2NullPixelShader: _nullPixel,
-  s2DepthClampPixelShader: depthClampPixelShader,
-  s2StencilCopyVertexShader: s2StencilCopyVertexSource,
-  s2StencilCopyPixelShader: s2StencilCopyPixelSource,
+Map<String, String> ownPrograms() => {
+  nullPixelShaderPath: _nullPixel,
+  depthClampPixelShaderPath: depthClampPixelShader,
+  stencilCopyVertexShaderPath: stencilCopyVertexSource,
+  stencilCopyPixelShaderPath: stencilCopyPixelSource,
   skinBatchShader: _effectFile('compute/skin_batch.comp'),
 };
 
-/// What [writeS2Shaders] wrote.
+/// What [writeEffectShaders] wrote.
 class ShaderSliceSummary {
   ShaderSliceSummary(this.programs, this.shaders, this.failed, this.refused);
   final int programs, shaders;
@@ -114,7 +114,7 @@ void collectMaterialCrcs(Object? json, Set<int> out) {
 /// written; an effect the intro never drew was checked on its own A/B and
 /// counts as checked.
 final _introEffects = {for (final (e, _) in s2FrameProgramKeys) e};
-bool s2EffectChecked(int effect, int staticFeatures) =>
+bool effectChecked(int effect, int staticFeatures) =>
     !_introEffects.contains(effect) ||
     s2FrameProgramKeys.contains((effect, staticFeatures));
 
@@ -135,28 +135,28 @@ String _hex(int v, [int digits = 16]) =>
 /// the effects and generated code reach and translated elsewhere, and the
 /// frame buffers' `buffers.glsl`. The bundle is built after, from those files
 /// (shader_bundle.dart), which a renderer then finds by name: no index.
-ShaderSliceSummary writeS2Shaders({
+ShaderSliceSummary writeEffectShaders({
   required GameVfs vfs,
   required String dir,
   required Set<int> materialCrcs,
-  List<S2DrawablePass>? drawable,
+  List<DrawablePass>? drawable,
   bool exact = false,
   bool nativeMesh = false,
 }) {
   final packs = <FxPack>[];
   final names = <String>[];
-  for (final n in s2ShaderPacks) {
+  for (final n in shaderPacks) {
     final f = vfs.resolve(n);
     if (f == null) continue;
     packs.add(FxPack.open(f.open(), s2ComputeEffects));
     names.add(_shortPack(n));
   }
   // [drawable]: only the material programs the slice's meshes can draw
-  // (selectS2DrawablePrograms; a draw that still misses takes its family's
+  // (selectDrawablePrograms; a draw that still misses takes its family's
   // nearest program, chooseProgram), for either HBAO preference.
-  var selected = selectS2Programs(packs, materialCrcs);
+  var selected = selectEffectPrograms(packs, materialCrcs);
   if (drawable != null) {
-    selected = selectS2DrawablePrograms(
+    selected = selectDrawablePrograms(
       selected,
       drawable,
       hbao: const {true, false},
@@ -240,7 +240,7 @@ ShaderSliceSummary writeS2Shaders({
           name,
           program.crcHex,
           features,
-          checked: s2EffectChecked(program.effect, program.staticFeatures),
+          checked: effectChecked(program.effect, program.staticFeatures),
           pass: pass,
           folder: effectFolder(program.effect),
         );
@@ -371,11 +371,11 @@ ShaderSliceSummary writeS2Shaders({
       _write(
         dir,
         'shaders/programs/$effect/$key.$name',
-        utf8.encode(s2BodyOnce(dir, effect, text)),
+        utf8.encode(bodyOnce(dir, effect, text)),
       );
     }
   }
-  for (final MapEntry(:key, :value) in s2OwnPrograms().entries) {
+  for (final MapEntry(:key, :value) in ownPrograms().entries) {
     _write(dir, 'shaders/programs/$key', utf8.encode(value));
   }
   final glsl = Directory('$dir/shaders/glsl');
@@ -403,7 +403,7 @@ ShaderSliceSummary writeS2Shaders({
 /// [text] with its native body (between [bodyBegin] and [bodyEnd]) kept once
 /// as `programs/<effect>/bodies/<hash>.glsl` and included from there, by its
 /// path from the program tree's root (the bundle's include directory).
-String s2BodyOnce(String dir, String effect, String text) {
+String bodyOnce(String dir, String effect, String text) {
   final a = text.indexOf(bodyBegin), b = text.indexOf(bodyEnd);
   if (a < 0 || b < a) return text;
   final body = text.substring(a + bodyBegin.length, b);

@@ -21,11 +21,14 @@ third_party/, runner scaffolding, golden files or generated files):
                 plan/report/memory/research pointers, "the user"
   long-comment  comment blocks over 12 lines (a file header: 20)
   function      functions over 150 lines (warning only)
+  season-name   s1/s2/season2 in code words and file paths (code is named by
+                what it does)
 The rules and their heuristics are in src/rules.dart. The lint's own files
 quote the patterns, so they get the size check only.
 
 The ratchet: files over 1,000 lines may not grow and no new one may
-appear; exe-address, history and long-comment hits are counted per package
+appear; exe-address, history, long-comment and season-name hits are
+counted per package
 and no package's count may grow (per package, so moving code between files
 of a package doesn't trip it). Once a package's counts reach zero its
 entry goes and any new hit fails.
@@ -46,7 +49,7 @@ Exit codes: 0 clean against the baseline, 1 a violation grew or appeared,
 ''';
 
 const baselinePath = 'tools/lint/baseline.json';
-const ratcheted = ['exe-address', 'history', 'long-comment'];
+const ratcheted = ['exe-address', 'history', 'long-comment', 'season-name'];
 
 class FileReport {
   FileReport(this.path, this.package, this.lines);
@@ -107,7 +110,8 @@ void main(List<String> args) {
     if (!commentCheckExempt.any(path.startsWith)) {
       r.hits
         ..addAll(commentHits(toks, lang))
-        ..addAll(longCommentHits(toks));
+        ..addAll(longCommentHits(toks))
+        ..addAll(seasonNameHits(path, toks));
     }
     // A test file's main only registers its tests.
     final isTest =

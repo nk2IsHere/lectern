@@ -23,8 +23,8 @@ void main() {
     final skl = SkeletonInfo.fromMeta(load('skM1_jesse.skl'));
     final names = MapSymbolNames(vfs.allCopies().map((c) => c.first.name));
     for (final part in ['head', 'torso', 'legs', 'armLeft', 'armRight']) {
-      final glb = convertMeshS1(
-        MeshS1.fromMeta(load('skM1_jesseMale_$part.d3dmesh')),
+      final glb = convertD3dMesh(
+        D3dMesh.fromMeta(load('skM1_jesseMale_$part.d3dmesh')),
         skeleton: skl,
         names: names,
       );
@@ -33,8 +33,8 @@ void main() {
       expect((p.json['skins'] as List).length, 1, reason: part);
       File('${out.path}/skM1_jesseMale_$part.glb').writeAsBytesSync(glb);
     }
-    final tree = convertMeshS1(
-      MeshS1.fromMeta(load('adv_forestTreehouse_meshesA.d3dmesh')),
+    final tree = convertD3dMesh(
+      D3dMesh.fromMeta(load('adv_forestTreehouse_meshesA.d3dmesh')),
     );
     final p = readGlb(tree);
     expect(validateGltf(p.json, p.bin), isEmpty);
@@ -53,8 +53,8 @@ void main() {
       n++;
       try {
         final p = readGlb(
-          convertMeshS1(
-            MeshS1.fromMeta(MetaFile.parse(winners[i].open(), reg)),
+          convertD3dMesh(
+            D3dMesh.fromMeta(MetaFile.parse(winners[i].open(), reg)),
           ),
         );
         final problems = validateGltf(p.json, p.bin);

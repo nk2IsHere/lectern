@@ -51,12 +51,12 @@ extension _SliceAudioOut on SliceRun {
     final banks = <String>{};
     void bankNames(Object? v) {
       switch (v) {
-        case MetaSymbol sym:
+        case final MetaSymbol sym:
           final n = syms.nameOf(sym.crc);
           if (n != null && n.toLowerCase().endsWith('.bank')) banks.add(n);
-        case MetaObject o:
+        case final MetaObject o:
           o.fields.values.forEach(bankNames);
-        case List l:
+        case final List l:
           l.forEach(bankNames);
       }
     }

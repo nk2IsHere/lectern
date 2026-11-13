@@ -33,8 +33,8 @@ extension _SliceClips on SliceRun {
       final skl = b.skeleton;
       if (skl == null) {
         asset(b.animation, 'animation', () {
-          final sidecar = convertPropAnimationS1(
-            AnimationS1.fromMeta(need(b.animation)),
+          final sidecar = convertPropAnimation(
+            AnimationData.fromMeta(need(b.animation)),
             name: _stem(b.animation),
             names: syms,
           );
@@ -45,8 +45,8 @@ extension _SliceClips on SliceRun {
       }
       final sklStem = safeFileName(_stem(skl));
       asset(b.animation, 'animation', () {
-        final c = convertAnimationS1(
-          AnimationS1.fromMeta(need(b.animation)),
+        final c = convertAnimation(
+          AnimationData.fromMeta(need(b.animation)),
           skeleton: skeleton(skl),
           name: _stem(b.animation),
           skeletonName: skl,

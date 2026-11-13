@@ -9,11 +9,11 @@ import 'shader_bundle_split.dart';
 
 /// The backends a slice carries, and the directory each goes to: S2 needs
 /// Metal or Vulkan.
-const s2BundleBackends = {'metal_desktop': 'metal', 'vulkan': 'vulkan'};
+const bundleBackends = {'metal_desktop': 'metal', 'vulkan': 'vulkan'};
 
 /// impellerc's arguments for S2: MSL 2.3, for invariant positions and
 /// gl_Layer (the patched engine's impellerc).
-const s2ImpellercArgs = ['--metal-version=2.3'];
+const impellercArgs = ['--metal-version=2.3'];
 
 /// How impellerc compiles each S2 entry. Metal preserves invariant
 /// positions: the exe's main pass tests depth for equality with a depth
@@ -22,7 +22,7 @@ const s2ImpellercArgs = ['--metal-version=2.3'];
 /// on Vulkan nor costs measurable time on either backend, and fast math
 /// moves at most a level on a few pixels (formats/s2/shaders.md "Backend
 /// settings"); spirv-opt also shrinks the SPIR-V by about a third.
-const s2EntryOptions = {
+const bundleEntryOptions = {
   'metal_preserve_invariance': true,
   'metal_safe_math': false,
   'spirv_optimize': true,
@@ -30,15 +30,15 @@ const s2EntryOptions = {
 
 /// One shader-bundle entry for an S2 translation of [stage] (`vert`,
 /// `frag`, `comp`, or `vertex`/`fragment`/`compute`) in [file].
-Map<String, Object> s2BundleEntry(String file, String stage) => {
+Map<String, Object> bundleEntry(String file, String stage) => {
   'type': switch (stage) {
     'vert' || 'vertex' => 'vertex',
     'comp' || 'compute' => 'compute',
     _ => 'fragment',
   },
   'file': file,
-  'targets': s2BundleBackends.keys.toList(),
-  ...s2EntryOptions,
+  'targets': bundleBackends.keys.toList(),
+  ...bundleEntryOptions,
 };
 
 /// [glsl] with each uniform block not in [bound] made a plain struct with a
@@ -50,7 +50,7 @@ String unboundBlocksAsStructs(String glsl, Set<String> bound) =>
       return 'struct ${m[1]}_unbound {${m[2]}};\n${m[1]}_unbound ${m[3]};';
     });
 
-/// Where engine builds live under the data root ([findS2Impellerc]).
+/// Where engine builds live under the data root ([findImpellerc]).
 List<String> engineRoots(String data) => [
   '$data/engine/flutter/engine/src',
   for (final t in [
@@ -69,7 +69,7 @@ List<String> engineRoots(String data) => [
 /// them): `$MCSM_IMPELLERC`, else the newest engine build under
 /// [engineRoots] (`<root>/out/<build>/impellerc`), as tools/toolchain/env.sh
 /// finds it.
-String? findS2Impellerc({List<String> engineRoots = const []}) {
+String? findImpellerc({List<String> engineRoots = const []}) {
   final env = Platform.environment['MCSM_IMPELLERC'];
   if (env != null && File(env).existsSync()) return env;
   File? best;
@@ -92,9 +92,9 @@ String? findS2Impellerc({List<String> engineRoots = const []}) {
 /// shaders, and a scene draws from a few in each (BeaconTown's frame: 116
 /// shaders in 59 shards of 200), so a shard stays small: with their Metal
 /// libraries that frame reads 26 MB at 25, 161 MB at 200.
-const s2ShardEntries = 25;
+const shardEntries = 25;
 
-/// What [buildS2ShaderBundle] built.
+/// What [buildEffectShaderBundle] built.
 class ShaderBundleReport {
   ShaderBundleReport(this.bundled, this.failed, this.bytes, {this.cached = 0});
   final int bundled;
@@ -122,11 +122,11 @@ class ShaderBundleReport {
 /// by entry; entries name their backends ("targets"), so GL is not compiled.
 /// On macOS each Metal entry also carries its source compiled to a library
 /// (`compiled`, patch 0004). What failed goes to `shaders/build.log`.
-Future<ShaderBundleReport> buildS2ShaderBundle(
+Future<ShaderBundleReport> buildEffectShaderBundle(
   String sliceDir, {
   required String impellerc,
   int jobs = 4,
-  int shard = s2ShardEntries,
+  int shard = shardEntries,
   // Only these effects' shards built again, the rest kept.
   Set<String>? effects,
   // Compiled shards kept by their sources (ShaderShardCache): a shard whose
@@ -156,7 +156,7 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
       if (effects.contains(name.substring(0, shardDot))) f.deleteSync();
     }
   }
-  for (final d in s2BundleBackends.values) {
+  for (final d in bundleBackends.values) {
     Directory('${out.path}/$d').createSync(recursive: true);
   }
   final failed = <String, String>{};
@@ -176,13 +176,13 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
 
   Future<String?> build(List<String> ids, String file) async {
     final spec = {
-      for (final e in ids) e: s2BundleEntry(entries[e]!.$1, entries[e]!.$2),
+      for (final e in ids) e: bundleEntry(entries[e]!.$1, entries[e]!.$2),
     };
     final r = await Process.run(impellerc, [
       '--sl=$file',
       '--shader-bundle=${jsonEncode(spec)}',
       '--include=${tree.path}',
-      ...s2ImpellercArgs,
+      ...impellercArgs,
     ]);
     if (r.exitCode == 0) return null;
     final msg = '${r.stdout}\n${r.stderr}'
@@ -202,9 +202,9 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
   final metalErrors = <String, String>{};
   var bundled = 0, cached = 0;
   final cache = ShaderShardCache.open(cacheDir, impellerc, metal?.metal, {
-    'args': s2ImpellercArgs,
-    'options': '$s2EntryOptions',
-    'metalFlags': metalCompileFlags(s2EntryOptions),
+    'args': impellercArgs,
+    'options': '$bundleEntryOptions',
+    'metalFlags': metalCompileFlags(bundleEntryOptions),
     'sdk': metal?.sdk,
   });
 
@@ -250,7 +250,7 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
     // only its source, and the engine's run-time compile reports it.
     final libs = <String, Uint8List>{};
     if (metal != null) {
-      final flags = metalCompileFlags(s2EntryOptions);
+      final flags = metalCompileFlags(bundleEntryOptions);
       for (final MapEntry(key: e, value: msl) in metalSources(bytes).entries) {
         final (lib, err) = await metal.compile(
           msl,
@@ -264,7 +264,7 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
       if (m.existsSync()) m.deleteSync(recursive: true);
     }
     final gz = <String, Uint8List>{};
-    for (final MapEntry(key: backend, value: d) in s2BundleBackends.entries) {
+    for (final MapEntry(key: backend, value: d) in bundleBackends.entries) {
       final one = keepShaderBundleBackends(bytes, {
         backend,
       }, metalCompiled: backend == 'metal_desktop' ? libs : const {});
@@ -294,8 +294,7 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
         ids,
         {
           for (final e in ids)
-            e: {...s2BundleEntry(entries[e]!.$1, entries[e]!.$2)}
-              ..remove('file'),
+            e: {...bundleEntry(entries[e]!.$1, entries[e]!.$2)}..remove('file'),
         },
         {for (final e in ids) e: entries[e]!.$1},
         tree.path,
@@ -343,7 +342,7 @@ Future<ShaderBundleReport> buildS2ShaderBundle(
 
   await Future.wait([for (var j = 0; j < jobs; j++) worker()]);
   final bytes = {
-    for (final d in s2BundleBackends.values)
+    for (final d in bundleBackends.values)
       d: Directory(
         '${out.path}/$d',
       ).listSync().whereType<File>().fold(0, (s, f) => s + f.lengthSync()),

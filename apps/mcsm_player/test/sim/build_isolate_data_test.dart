@@ -16,6 +16,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_player/src/app/launch/args.dart';
 import 'package:mcsm_player/src/app/session/build_isolate.dart';
 import 'package:mcsm_player/src/app/session/frame_plan_maker.dart';
+import 'package:mcsm_player/src/app/session/plan_maker.dart';
 import 'package:mcsm_player/src/sim/isolate_sim.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show SliceIndex;
 
@@ -51,6 +52,7 @@ void main() {
         _slice,
         log: (_) {},
         post: sim.post,
+        kind: PlanKind.exePasses,
       );
       addTearDown(build.close);
       final view = GameView(SliceIndex(_slice))

@@ -1,4 +1,10 @@
+import 'dart:io';
+
+import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
+
+import 'frame_plan_maker.dart';
+import 'tt_plan_maker.dart';
 
 /// One frame's build: its plan (null when no camera shows), the draws of
 /// agents new to it for the runner to make ready first, the builder's
@@ -16,9 +22,8 @@ final class BuiltPlan {
   final Map<String, double> timings;
 }
 
-/// What the render host builds its plans with: the exe passes' builder
-/// (FramePlanMaker, S2's slices) or the Telltale effects' (TtPlanMaker,
-/// S1's), on the same runner.
+/// What the render host builds its plans with ([PlanKind]), on the same
+/// runner.
 abstract interface class PlanMaker {
   /// The replica's current frame (FramePlanMaker.make).
   BuiltPlan make(double step, double? aspect, [(int, int)? window]);
@@ -31,4 +36,56 @@ abstract interface class PlanMaker {
 
   /// The run's own render settings anew.
   set prefs(RenderPrefs prefs);
+}
+
+/// The builder a slice's graphics data asks for, chosen once per slice.
+enum PlanKind {
+  /// The exe's passes over the slice's effect shaders (`shaders/`):
+  /// FramePlanMaker. Its frames hold the game's cursor, as the exe draws it,
+  /// and its plans carry state from frame to frame (kept draws, warm
+  /// scenes), so a capture builds every frame.
+  exePasses(drawsCursor: true, everyFrame: true),
+
+  /// The Telltale effects over the programs the slice's cook wrote
+  /// (`mcsm cook <slice> --programs`: `cooked/`): TtPlanMaker. The session
+  /// paints the cursor over its frames, and a capture builds only its shots.
+  ttEffects(drawsCursor: false, everyFrame: false);
+
+  const PlanKind({required this.drawsCursor, required this.everyFrame});
+  final bool drawsCursor;
+  final bool everyFrame;
+
+  /// [slice]'s builder: the exe passes where it carries effect shaders.
+  static PlanKind of(String slice) =>
+      Directory('$slice/shaders').existsSync() ? exePasses : ttEffects;
+
+  /// The shaders the runner draws [slice] with; null when it has none.
+  ShaderIndex? shadersOf(String slice) => switch (this) {
+    exePasses => ShaderIndex.load(slice),
+    ttEffects => ShaderIndex.load('$slice/cooked') ?? ShaderIndex.load(slice),
+  };
+
+  /// What the slice lacks when [shadersOf] finds nothing.
+  String get missing => switch (this) {
+    exePasses => 'effect shaders',
+    ttEffects => 'cooked programs (mcsm cook <slice> --programs)',
+  };
+
+  /// A plan maker over [view] on this isolate.
+  Future<PlanMaker> open(
+    GameView view,
+    String slice, {
+    RenderPrefs prefs = const RenderPrefs(),
+    void Function(String)? log,
+  }) async => switch (this) {
+    exePasses => () {
+      final index = shadersOf(slice);
+      if (index == null) throw StateError('$slice has no $missing');
+      // The rigs' material props, read ahead: the first scene's warm-up
+      // needs them.
+      return FramePlanMaker(view, index, prefs: prefs)
+        ..builder.assets.warmRigs();
+    }(),
+    ttEffects => await TtPlanMaker.open(view, slice, log: log),
+  };
 }

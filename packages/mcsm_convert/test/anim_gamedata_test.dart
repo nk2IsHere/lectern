@@ -110,8 +110,8 @@ void main() {
       for (final n in names) {
         if (checked == 10) break;
         final stem = n.substring(0, n.length - 4);
-        final c = convertAnimationS1(
-          AnimationS1.fromMeta(load(n)),
+        final c = convertAnimation(
+          AnimationData.fromMeta(load(n)),
           skeleton: skl,
           name: stem,
         );

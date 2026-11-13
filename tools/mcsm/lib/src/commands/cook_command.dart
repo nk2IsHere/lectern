@@ -5,7 +5,7 @@ import 'package:args/command_runner.dart';
 
 import '../cook/cook_programs.dart';
 import '../cook/cook_scene.dart';
-import '../cook/s1_programs.dart';
+import '../cook/tt_programs.dart';
 import '../slice/shader_bundle.dart';
 
 /// `mcsm cook <slice> [--scene=<name>] [--out=<dir>] [--force]`: derives
@@ -54,7 +54,7 @@ class CookCommand extends Command<int> {
     final s1 = _season(slice) == 's1';
     if (argResults!['programs'] == true && s1) {
       final t = Stopwatch()..start();
-      final impellerc = findS2Impellerc();
+      final impellerc = findImpellerc();
       final repo = _repo();
       final emitted =
           (argResults!['s1-emitted'] as String?) ??
@@ -98,7 +98,7 @@ class CookCommand extends Command<int> {
           stages[key] = e['type'] == 'vertex' ? 'vert' : 'frag';
         }
       }
-      final (n, r) = await cookS1Programs(
+      final (n, r) = await cookTtPrograms(
         emitted,
         dest,
         includeDirs: [
@@ -121,7 +121,7 @@ class CookCommand extends Command<int> {
       }
     } else if (argResults!['programs'] == true) {
       final t = Stopwatch()..start();
-      final impellerc = findS2Impellerc();
+      final impellerc = findImpellerc();
       final p = await cookPrograms(slice, dest, impellerc: impellerc);
       final r = p.report;
       out.writeln(

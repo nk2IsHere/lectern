@@ -9,11 +9,11 @@ void main() {
   // breaks the engine's shader bundle reader).
   test('the stencil copy shaders bind a position and one value block', () {
     final vs = ShaderRecord(
-      shaderRecordFromSource(s2StencilCopyVertexSource, 'vertex'),
+      shaderRecordFromSource(stencilCopyVertexSource, 'vertex'),
       null,
     );
     final fs = ShaderRecord(
-      shaderRecordFromSource(s2StencilCopyPixelSource, 'pixel'),
+      shaderRecordFromSource(stencilCopyPixelSource, 'pixel'),
       null,
     );
     expect(

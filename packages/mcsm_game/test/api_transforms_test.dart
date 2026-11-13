@@ -1,5 +1,5 @@
-import 'package:test/test.dart';
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:test/test.dart';
 
 import 'support/session_fixture.dart';
 

@@ -1,0 +1,75 @@
+import 'package:mcsm_convert/mcsm_convert.dart' show SelectedProgram;
+import 'package:mcsm_look/mcsm_look.dart'
+    show normalizeDynamic, normalizeStatic, passEffect, staticRequest;
+import 'package:telltale/telltale.dart' show engineProgramCrc;
+
+/// One material pass a slice's meshes can draw: the pass type, the CRC its
+/// programs are filed under and what the mesh asks of the static features.
+class DrawablePass {
+  const DrawablePass(this.passType, this.crc, this.skinned, this.lightmapped);
+  final int passType;
+
+  /// `mMaterialCrc` as Dart's signed 64-bit int (FxProgramKey's form).
+  final int crc;
+  final bool skinned, lightmapped;
+}
+
+/// The material programs of [selected] a slice can draw (formats/s2/
+/// shaders.md "How a draw picks its program"), with engine programs kept as
+/// they are. A material program stays when some pass of [passes] draws its
+/// (effect, CRC); its static bits are what one of those meshes asks for
+/// once the effect's rules trim it ([hbao]: the HBAO preference values to
+/// cover); and its dynamic bits are a set the exe's lookup can produce,
+/// that is, one the rules leave unchanged. Every request a draw can make
+/// trims to such a set, so the exact program a draw looks up is always
+/// shipped when the packs hold it: nothing a frame asks for can miss.
+List<SelectedProgram> selectDrawablePrograms(
+  List<SelectedProgram> selected,
+  Iterable<DrawablePass> passes, {
+  int quality = 0,
+  Set<bool> hbao = const {true},
+}) {
+  final statics = <(int, int), Set<int>>{};
+  for (final p in passes) {
+    final effect = passEffect(p.passType);
+    if (effect == null) continue;
+    final set = statics[(effect, p.crc)] ??= {};
+    for (final h in hbao) {
+      set.add(
+        normalizeStatic(
+          effect,
+          staticRequest(
+            skinned: p.skinned,
+            lightmapped: p.lightmapped,
+            hbao: h,
+          ),
+          quality: quality,
+        ),
+      );
+    }
+  }
+  return [
+    for (final s in selected)
+      if (s.program.key.materialCrc == engineProgramCrc ||
+          _drawable(s, statics, quality))
+        s,
+  ];
+}
+
+bool _drawable(
+  SelectedProgram s,
+  Map<(int, int), Set<int>> statics,
+  int quality,
+) {
+  final k = s.program.key;
+  if (k.quality != quality) return false;
+  final allowed = statics[(k.effect, k.materialCrc)];
+  if (allowed == null || !allowed.contains(k.staticFeatures)) return false;
+  return normalizeDynamic(
+        k.effect,
+        k.staticFeatures,
+        k.dynamicFeatures,
+        quality: quality,
+      ) ==
+      k.dynamicFeatures;
+}

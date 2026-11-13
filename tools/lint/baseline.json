@@ -1,5 +1,39 @@
 {
   "about": "code_shape ratchet: files over 1,000 lines may not grow; per-package hit counts may not grow. Lower it with `dart tools/lint/code_shape.dart --update-baseline`.",
   "size": {},
-  "packages": {}
+  "packages": {
+    "apps/mcsm_player": {
+      "season-name": 1
+    },
+    "packages/fmod_bank": {
+      "season-name": 2
+    },
+    "packages/mcsm_convert": {
+      "season-name": 4
+    },
+    "packages/mcsm_game": {
+      "season-name": 16
+    },
+    "packages/mcsm_lua_native": {
+      "season-name": 5
+    },
+    "packages/mcsm_math": {
+      "season-name": 8
+    },
+    "packages/telltale": {
+      "season-name": 43
+    },
+    "tools/gpu_smoke": {
+      "season-name": 63
+    },
+    "tools/mcsm": {
+      "season-name": 25
+    },
+    "tools/oracle": {
+      "season-name": 17
+    },
+    "tools/oracle/harness/season2/native": {
+      "season-name": 17
+    }
+  }
 }

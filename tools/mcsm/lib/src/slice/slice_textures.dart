@@ -26,7 +26,7 @@ extension _SliceTextures on SliceRun {
         if (onlyLogic) {
           // S2's description is its KTX2 file; S1's its sidecar.
           if (info.version == 9) {
-            write('textures/$stem.ktx2', textureKtx2S2(info));
+            write('textures/$stem.ktx2', textureKtx2V9(info));
             return ['textures/$stem.ktx2'];
           }
           write(
@@ -101,7 +101,7 @@ extension _SliceTextures on SliceRun {
         if (String.fromCharCodes(bytes.take(4)) == '6VSM') {
           // S2's mesh only (formats/s2/lighting.md "Light probes"); the
           // Enlighten folder carries it for the probe-lit meshes too.
-          final m = probeMeshS2(bytes);
+          final m = probeT3Mesh(bytes);
           write('probes/$stem.bin', m.bytes);
           write(
             'probes/$stem.json',

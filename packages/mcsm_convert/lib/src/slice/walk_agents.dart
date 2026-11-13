@@ -10,8 +10,8 @@ bool _hasAgent(MetaObject chore, String name) =>
 final _lookAtType = crc64OfName('Procedural_LookAt');
 
 int _crc(Object? h) => switch (h) {
-  MetaHandleBase b => b.crc,
-  MetaHandle b => b.crc,
+  final MetaHandleBase b => b.crc,
+  final MetaHandle b => b.crc,
   _ => 0,
 };
 
@@ -83,8 +83,8 @@ extension _WalkHelpers on _Walk {
     final ps = a['mAgentSceneProps'] as MetaPropertySet;
     String? fileOf(Object? v) {
       final crc = switch (v) {
-        MetaHandle h => h.crc,
-        MetaHandleBase h => h.crc,
+        final MetaHandle h => h.crc,
+        final MetaHandleBase h => h.crc,
         _ => 0,
       };
       return crc == 0 ? null : input.nameOf(crc);

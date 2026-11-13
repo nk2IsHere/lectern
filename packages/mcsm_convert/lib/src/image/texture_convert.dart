@@ -7,7 +7,7 @@ import 'bc.dart';
 import 'ktx2.dart';
 import 'png.dart';
 
-part 'texture_convert_s2.dart';
+part 'texture_convert_v9.dart';
 
 class ConvertedTexture {
   ConvertedTexture(
@@ -63,10 +63,10 @@ String _wrap(int w) => switch (w) {
 /// [t]'s sidecar as [convertTexture] writes it without mips; S2's without
 /// decoding a texel (a headless slice keeps only the sidecars).
 Map<String, Object?> textureSidecar(TextureInfo t) =>
-    t.version == 9 ? _sidecarS2(t, 0) : convertTexture(t).sidecar;
+    t.version == 9 ? _sidecarV9(t, 0) : convertTexture(t).sidecar;
 
-/// S2 texture [t] as KTX2 (texelsS2Ktx2), for a slice that writes no PNGs.
-Uint8List textureKtx2S2(TextureInfo t) => _ktx2(t);
+/// S2 texture [t] as KTX2 (texelsV9Ktx2), for a slice that writes no PNGs.
+Uint8List textureKtx2V9(TextureInfo t) => _ktx2(t);
 
 /// T3Texture (S1 v5) → PNG (mip 0) + sidecar describing what PNG can't hold,
 /// and with [mips] the shipped mip levels below it as PNGs: the exe uploads
@@ -74,7 +74,7 @@ Uint8List textureKtx2S2(TextureInfo t) => _ktx2(t);
 /// D3DTEXF_POINT mips) [ORACLE ep101 apitrace]; they aren't a box
 /// filter of the level above.
 ConvertedTexture convertTexture(TextureInfo t, {bool mips = false}) {
-  if (t.version == 9) return _convertTextureS2(t, mips: mips);
+  if (t.version == 9) return _convertTextureV9(t, mips: mips);
   final levels = <Uint8List>[];
   if (mips) {
     for (var k = 1; k < t.mipCount && t.hasMip(k); k++) {
@@ -122,7 +122,7 @@ Uint8List decodeTextureLevel(
 ) {
   return switch (t.format) {
     0x40 => decodeBc1(top, width, height),
-    0x09 || 0x0b || 0x22 => _decodeS2(t.format, top),
+    0x09 || 0x0b || 0x22 => _decodeV9(t.format, top),
     0x42 => decodeBc3(top, width, height),
     0x0a => Uint8List.fromList(top),
     // A4R4G4B4: little-endian words, alpha in the top nibble (font pages).
