@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter_gpu/gpu.dart' as gpu;
 import 'package:mcsm_look/mcsm_look.dart';
 
-import 'shared_targets.dart';
 import 'gpu_state.dart';
+import 'shared_targets.dart';
 import 'tt_meshes.dart';
 
 /// A slice's GPU assets, loaded on first use and kept: the translated
