@@ -263,6 +263,7 @@ class TtFrameBuilder {
       }
     }
     final lighting = <LookObject, Map<String, Vector4>>{};
+    Vector3? lightEnvPoint;
     final solved = <LookObject, ObjectLighting>{};
     for (final MapEntry(key: o, value: (c, r)) in bounds.entries) {
       // 1.1f for a render object with a skinned mesh (LookBinding._bound,
@@ -270,9 +271,13 @@ class TtFrameBuilder {
       o
         ..center = c.clone()
         ..radius = skinnedObjects.contains(o) ? _f32(_f32(r) * _f32(1.1)) : r;
-      final p = frame.probes == null || !frame.scene.lightEnvEnabled
+      // The LightEnv point, only where the solve samples the probes: the
+      // agent's `Render LightEnv Node` joint (default the head), else its
+      // root, as the look reads it (LookBinding's lightEnvNode).
+      final p =
+          frame.probes == null || !frame.scene.lightEnvEnabled || !look.lightEnv
           ? null
-          : Vector3(a.position[0], a.position[1], a.position[2]);
+          : lightEnvPoint ??= _lightEnvPoint(a, look, scale);
       final l = solved[o] = frame.solve(o, lightEnvPoint: p);
       lighting[o] = packLighting(l);
     }
@@ -609,6 +614,18 @@ class TtFrameBuilder {
   }
 
   static double _f32(double x) => (Float32List(1)..[0] = x)[0];
+
+  /// [a]'s LightEnv point (Telltale frame): its posed `Render LightEnv
+  /// Node` joint through its world and render scale; a skeleton without it
+  /// (or none) gives the root.
+  static Vector3 _lightEnvPoint(SceneAgent a, AgentLook look, Vector3 scale) {
+    final w = Matrix4.fromFloat32List(a.world)..scaleByVector3(scale);
+    final rows = a.joints?.call([look.lightEnvNode]);
+    final j = rows == null || rows.length < 12
+        ? Vector3.zero()
+        : Vector3(rows[3], rows[7], rows[11]);
+    return w.transformed3(j);
+  }
 
   /// A palette set's world matrix (flutter_scene's frame), as the look
   /// places it each frame (LookBinding._placePaletteSets,
