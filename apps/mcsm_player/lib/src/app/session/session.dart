@@ -846,8 +846,12 @@ class Session {
     // A RenderDelay hold starts (the light composer's RenderDelay(4) after a
     // camera switch is CameraCutDetector.lua's, run by the game).
     if (!view.rendered && presenting) rt.log.add(rt.time, 'held', const {});
-    // S2's frame draws its UI scenes alone when the scene is hidden.
-    if (s2 case final s? when shown) s.frame(_dt);
+    // S2's frame draws its UI scenes alone when the scene is hidden. A
+    // capture of S1's draws only its shots (its plans carry nothing from
+    // frame to frame; the shot builds the frame: S2LookHost.finish).
+    if (s2 case final s? when shown && (s.drawsUi || _args.capture == null)) {
+      s.frame(_dt);
+    }
     onTiming?.call('look', sw.elapsedMicroseconds / 1000);
     sw.reset();
     if (uiAssets || _over3d.isNotEmpty) _applyUi();
