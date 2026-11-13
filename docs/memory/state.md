@@ -33,9 +33,9 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## Next (in order)
 
-- The isolate group's allocation (~1.8 GB a second in Ep101's real time, ~10 % of wall time in collections; [perf](../areas/perf.md)): the sim's and the builder's shares headless (`sim_gc_bench`, `route_plan --build-from`), then the largest cut.
-- The data names the season-neutral code left for the next reslice and recook (the `_S2_` attribute prefix, the `S1Object` block; [spec](../superpowers/specs/2026-11-13-season-neutral-code-design.md)).
 - Back to the episodes and gameplay: Ep201's remaining known differences ([s2](../areas/s2.md) "Open items"), then CaveWonders' drive and the episode's end against the exe; the dump-23 picture stall if it recurs (the run trace now names the stage).
+- S1's allocation, further ([perf](../areas/perf.md), S1's real-time tail): the per-agent light solve, lighting pack, bounds and role maps rebuilt every frame (2.3 MB of an unchanged frame's 3.2), particles, shadows; Ep101's p95 frame gap is 11.0 ms against the old look's 8.4.
+- The data names the season-neutral code left for the next reslice and recook (the `_S2_` attribute prefix, the `S1Object` block; [spec](../superpowers/specs/2026-11-13-season-neutral-code-design.md)).
 - The renderer's later steps: our own lit-geometry shader for both seasons (R1), HBAO's lower presets (the exe's 1× and 2 × 2 paths), per-pass GPU timestamps for both backends (engine batch).
 - The next engine batch gathers in [engine](../areas/engine.md) "Open items" (stencil views, release encoder labels).
 - After S2 plays: all assets editable (Enlighten's data included).
