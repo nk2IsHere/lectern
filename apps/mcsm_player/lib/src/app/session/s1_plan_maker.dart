@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 
@@ -9,7 +11,8 @@ import 's2_plan_maker.dart';
 /// lights, keys and probes) and S1's builder (TtFrameBuilder). The 3D frame
 /// only, so far: S1's UI scenes are not in its plans yet.
 class S1PlanMaker implements PlanMaker {
-  S1PlanMaker._(this.view, this.slice, this.builder, this.source, this._fx);
+  S1PlanMaker._(this.view, this.slice, this.builder, this.source, this._fx)
+    : _fxAt = view.runtime.time;
 
   static Future<S1PlanMaker> open(
     GameView view,
@@ -40,6 +43,11 @@ class S1PlanMaker implements PlanMaker {
         final a? => view.textLineOf(a),
         null => null,
       },
+      // The Shader* texture calls.
+      texturesOf: (name) => switch (view.findAgent(name)) {
+        final a? => view.textureOverridesOf(a),
+        null => null,
+      },
     )..particleEmitters = particles;
     return S1PlanMaker._(view, slice, TtFrameBuilder(slice), source, particles);
   }
@@ -49,6 +57,10 @@ class S1PlanMaker implements PlanMaker {
   final TtFrameBuilder builder;
   final RuntimeFrameSource source;
   final RuntimeParticles _fx;
+
+  /// The game time the emitters were last stepped to (from the session's
+  /// start: a capture builds only its shots).
+  double _fxAt;
 
   /// Each shown scene's look, made when it is first shown.
   final _frames = <String?, LookFrame>{};
@@ -92,9 +104,17 @@ class S1PlanMaker implements PlanMaker {
         ..width = (720 * aspect).round()
         ..height = 720;
     }
-    // The emitters on the game's step, as the look's particle binding
-    // steps them.
-    _fx.step(step);
+    // The emitters on the game's frames, as the look's particle binding
+    // steps them: the game time since the last build, a 60 Hz frame at a
+    // time (a skipped build's frames carried in would stretch the streaks).
+    final now = view.runtime.time;
+    var dt = now - _fxAt;
+    _fxAt = now;
+    while (dt > 1e-9) {
+      final s = math.min(dt, 1 / 60);
+      _fx.step(s);
+      dt -= s;
+    }
     source
       ..scene = view.bottomScene
       ..step = step;

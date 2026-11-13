@@ -39,6 +39,7 @@ part 'tt_particle_plan.dart';
 part 'tt_post_plan.dart';
 part 'tt_shadow_plan.dart';
 part 'tt_text_plan.dart';
+part 'tt_textures.dart';
 
 /// S1's frame on the renderer (the renderer merge's M2): built from the
 /// frame source as S1's look draws it on flutter_scene, through S1's
@@ -58,6 +59,9 @@ class TtFrameBuilder {
 
   final _glbs = <String, _Glb?>{};
   final _textFonts = <String, TextFont?>{};
+
+  /// Whether the slice has a texture's PNG, by lower-case name.
+  final _inSlice = <String, bool>{};
   final _objects = <String, LookObject>{};
 
   /// The plan for [source]'s frame lit by [frame] (S1's look: its lights,
@@ -255,6 +259,11 @@ class TtFrameBuilder {
         setIndex['${rig == null ? stem : prim.mesh}|$name'] = sets.length;
         final mode = ttDrawMode(tt, look);
         if (!look.textureVisible(tt.diffuseTexture)) continue;
+        // A Shader* call hides the set (its texture by either name).
+        if (a.textures case final sw?
+            when _TtTextures._textureNames(tt).any(sw.hidden)) {
+          continue;
+        }
         final group = look.groupFor(tt.diffuseTexture);
         final lightmapped = tt.family == Family.lightmapped;
         final o = _objects.putIfAbsent(
@@ -390,7 +399,7 @@ class TtFrameBuilder {
           pixelResources: StageResources(
             blocks: {'ViewInfo': viewInfo, 'MaterialParams': paramBytes},
             textures: {
-              'diffuse_map': _file(tt.diffuseFile, white: true),
+              'diffuse_map': _diffuseOf(a, look, tt),
               'light_map': _file(tt.lightmap),
               'emissive_map': _file(tt.emissive),
               'aux_map': _file(tt.environment ?? tt.normalMap ?? tt.detail),
