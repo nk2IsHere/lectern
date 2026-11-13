@@ -42,7 +42,7 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 ### Backends per platform
 
 - macOS: Metal; Impeller's composite buffers are protected by the player's frame limiter (`metal_frames.dart`).
-- Windows and Linux: Vulkan where a device works, GLES (ANGLE on Windows) as fallback, `MCSM_RENDERER=gles` to force it; the engine and the player log which backend runs and its feature bits.
+- Windows and Linux: Vulkan where a device works; the engine still falls back to GLES (ANGLE on Windows, `MCSM_RENDERER=gles` to force it), where the player refuses to play (the renderer needs Metal or Vulkan); the engine and the player log which backend runs and its feature bits.
 - Shader bundles carry SPIR-V next to GLSL ES 3.00 on Windows and Linux.
 - On GLES, `asImage().toByteData()` of a raw Flutter GPU texture gives zeros; captures read back through a Picture instead.
 - The Linux runner gives the Dart UI isolate its own thread (GTK's main thread otherwise ran Dart's frame work late).
