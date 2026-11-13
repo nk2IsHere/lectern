@@ -16,7 +16,14 @@ import 's2_plan_maker.dart';
 /// isolate ([S2BuildIsolate]) when there is one, else here. The scene's S1
 /// host keeps only the agents' nodes (SceneHost.drawn).
 class S2LookHost {
-  S2LookHost._(this.view, this.runner, this._log, this._maker, this._remote);
+  S2LookHost._(
+    this.view,
+    this.runner,
+    this._log,
+    this._maker,
+    this._remote, {
+    this.drawsUi = true,
+  });
 
   /// The S2 renderer for [slice] with its shader [index]: its plans built
   /// by [remote] when given, else on this isolate.
@@ -62,10 +69,15 @@ class S2LookHost {
     log,
     maker,
     null,
+    drawsUi: false,
   );
 
   final GameView view;
   final FrameRunner runner;
+
+  /// Whether its frames hold the UI scenes and the cursor (S2's UI views);
+  /// S1's don't yet: the session draws them over it.
+  final bool drawsUi;
   final void Function(String) _log;
   final PlanMaker? _maker;
   final S2BuildIsolate? _remote;
