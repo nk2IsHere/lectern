@@ -1,9 +1,11 @@
 /// `tt_route_plan.dart --slice=DIR --at=T --out=DIR [--window=WxH]
-/// [--input=SCRIPT] [--scene=SET:SCRIPT] [--aa=off]`:
+/// [--input=SCRIPT] [--scene=SET:SCRIPT] [--route=RECORDING] [--aa=off]`:
 /// S1's frame plan (TtFrameBuilder, the renderer merge's M2) off a headless
 /// session of [slice]'s seed scene (as the D1 capture boots it, with its
 /// input script when given: D1's `d1_pick.json`), or of a scene entered as
-/// the debug menu enters it (`--scene=Minecraft101:ForestStage`), at time t,
+/// the debug menu enters it (`--scene=Minecraft101:ForestStage`), or along a
+/// recorded route (its seed, window and start, as the route tools play
+/// it), at time t,
 /// written as `s2_route_plan --out` writes S2's, for the player's
 /// `--s2-replay` with S1's cooked programs.
 library;
@@ -34,13 +36,30 @@ Future<void> main(List<String> args) async {
     );
     return;
   }
-  final g = GameSession(slice, timeSeed: fixedTimeSeed, dt: 1 / 60, log: (_) {})
-    ..controls.focused = true;
-  switch (_opt(args, 'scene')?.split(':')) {
-    case [final set, final script]:
-      g.bootDebugScene(set, script);
-    default:
-      g.boot();
+  final replay = switch (_opt(args, 'route')) {
+    final String p => InputReplay.file(p),
+    null => null,
+  };
+  late final GameSession g;
+  g = replay == null
+      ? (GameSession(slice, timeSeed: fixedTimeSeed, dt: 1 / 60, log: (_) {})
+          ..controls.focused = true)
+      : GameSession(
+          slice,
+          time: () => replay.seed + g.clock.floor(),
+          dt: 1 / 60,
+          log: (_) {},
+        );
+  if (replay != null) {
+    replay.bootWindow(g);
+    bootStart(g, replay.start!);
+  } else {
+    switch (_opt(args, 'scene')?.split(':')) {
+      case [final set, final script]:
+        g.bootDebugScene(set, script);
+      default:
+        g.boot();
+    }
   }
   CameraView? view(String name) {
     final cam = g.scenes.scene(name)?.camera;
@@ -95,8 +114,9 @@ Future<void> main(List<String> args) async {
   source.particleEmitters = particles;
   while (g.runtime.time < at) {
     script?.beforeTick();
-    g.tick(1 / 60);
-    particles.step(1 / 60);
+    final dt = replay?.beforeTick(g) ?? 1 / 60;
+    g.tick(dt);
+    particles.step(dt);
   }
   source.scene = shown();
   // S1's look keys in the shown scene: the agent's properties, then its
