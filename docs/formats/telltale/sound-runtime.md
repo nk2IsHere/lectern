@@ -168,7 +168,7 @@ The files and event symbols are in [audio.md](audio.md); FMOD's own behaviour is
 - A track let go (a new desired event, its scene gone with Don't Drift, an orphan or adopted track when a new channel starts) gets `PlaybackController::FadeOut(Fade Time, 0)` (0x5fd110; call sites 0x798e41, 0x7990b5, 0x79990a) when its Fade Time (track +0x40, refreshed just before) is > 0, else a Telltale stop.
   The > 0 test reads its constant at 0xc2c7f8. [EXE 0xc2c7f8]
   The scene-gone path is 0x7998cb–0x799955 (its fade at 0x7998fb), and the orphan and adopted tracks are let go at 0x799085–0x7990d8. [EXE 0x7998cb–0x799955, 0x7998fb, 0x799085–0x7990d8]
-- The fade is linear (mode 0 of the fade step 0x5fd520 in the controller update, on the unscaled frame dt): contribution falls from 1 by dt / Fade Time.
+- The fade is linear (mode 0 of the fade step 0x5fd520 in the controller update, on the unscaled frame dt): contribution moves by (target − start) / Fade Time × dt, and the fade is done when it reaches the target, not when the elapsed fade time reaches Fade Time; the controller is removed on the next update. [ORACLE s2g1 cw16]
 - At 0 the controller ends (flag 8) and the channel stops.
 - The channel volume follows the music controller's contribution (0 below 0.01), read from the chore channel's 0x9d69d0. [INF] [EXE 0x9d69d0]
 - The new channel fades in over the same Fade Time when it is > 0: `PlaybackController::FadeIn(Fade Time, 0)` (0x5fd080, called at 0x78ea48 when the track's +0x40 > 0, else `Play` 0x5fc2d0). [EXE 0x5fd080, 0x78ea48, 0x5fc2d0]

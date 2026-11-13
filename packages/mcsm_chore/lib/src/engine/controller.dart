@@ -315,7 +315,7 @@ class Controller {
     time = floatTime
         ? _f32(_f32(_f32(_f32(dt) * timeScale) * sceneScale) + time)
         : time + dt * timeScale * sceneScale;
-    if (_fadeLength > 0) _stepFade(dt);
+    if (_fadeLength > 0) _stepFade(dt, floatTime);
     if (time <= length && time >= 0) return;
     if (looping && length > 0) {
       if (!floatTime) {
@@ -343,20 +343,31 @@ class Controller {
     }
   }
 
-  /// The fade step.
-  void _stepFade(double dt) {
+  /// The fade step: a linear fade (mode 0) moves the contribution by
+  /// (target − start) / length × dt each update and is done when it reaches
+  /// the target (clamped to [0, 1]); in float with [floatTime]
+  /// (formats/telltale/sound-runtime.md "Music"). An eased fade
+  /// follows the curve of the controller's time.
+  void _stepFade(double dt, bool floatTime) {
     _fadeTime += dt;
-    final double k;
+    final bool done;
     if (_fadeEased) {
       final u = ((time - _fadeStart) / _fadeLength).clamp(0.0, 1.0);
-      k = 1.5 * u * u - u * u * u + 0.5 * u;
+      final k = 1.5 * u * u - u * u * u + 0.5 * u;
+      ownContribution = (_fadeFrom + (_fadeTo - _fadeFrom) * k).clamp(0.0, 1.0);
+      done = time - _fadeStart >= _fadeLength;
     } else {
-      k = (_fadeTime / _fadeLength).clamp(0.0, 1.0);
+      final step = floatTime
+          ? _f32(_f32(_f32(_fadeTo - _fadeFrom) / _f32(_fadeLength)) * _f32(dt))
+          : (_fadeTo - _fadeFrom) / _fadeLength * dt;
+      final c = floatTime
+          ? _f32(ownContribution + step)
+          : ownContribution + step;
+      ownContribution = c.clamp(0.0, 1.0);
+      done = step >= 0
+          ? ownContribution >= _fadeTo
+          : ownContribution <= _fadeTo;
     }
-    ownContribution = (_fadeFrom + (_fadeTo - _fadeFrom) * k).clamp(0.0, 1.0);
-    final done = _fadeEased
-        ? time - _fadeStart >= _fadeLength
-        : _fadeTime >= _fadeLength;
     if (!done) return;
     ownContribution = _fadeTo;
     _fadeLength = 0;

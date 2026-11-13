@@ -12,6 +12,18 @@ extension _WalkBinds on _Walk {
     ),
   );
 
+  /// A play on an agent made at run time (a chore's `defaultWeapon` the
+  /// Lua remaps to the weapon it holds): a gap, and its clip converted as a
+  /// prop clip, which a skeleton-less agent plays (the weapon's own moves
+  /// in an attack) and a skinned one never reads. A `default` the Lua picks
+  /// binds to skeletons instead (walk_lua.dart).
+  void _runtimeOnly(String anm, String agentName, String via) {
+    gaps.add(ClipGap(anm, agentName, via, 'not in scene (runtime-only)'));
+    if (agentName.toLowerCase() != 'default') {
+      bindings.add(AnimBinding(anm, null, agentName, via));
+    }
+  }
+
   void bind(String anm, String agentName, String via, String? scene) {
     attempted.add(anm.toLowerCase());
     final low = agentName.toLowerCase();
@@ -21,7 +33,7 @@ extension _WalkBinds on _Walk {
         unresolved.add(
           Unresolved(agentName, 'agent', via, 'not in scene (runtime-only)'),
         );
-        gaps.add(ClipGap(anm, agentName, via, 'not in scene (runtime-only)'));
+        _runtimeOnly(anm, agentName, via);
       } else {
         bindTo(anm, a, via);
       }
@@ -59,7 +71,7 @@ extension _WalkBinds on _Walk {
       unresolved.add(
         Unresolved(agentName, 'agent', via, 'not in scene (runtime-only)'),
       );
-      gaps.add(ClipGap(anm, agentName, via, 'not in scene (runtime-only)'));
+      _runtimeOnly(anm, agentName, via);
       return;
     }
     // The chore's scene is unknown: it may play in any of them.

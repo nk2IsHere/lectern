@@ -159,6 +159,14 @@ void main() {
     expect(gap.agent, 'GenericMaleFair');
     expect(gap.via, 'chore:other.chore#0@GenericMaleFair');
     expect(gap.reason, contains('runtime-only'));
+    // Its clip converts as a prop clip, for a skeleton-less agent the Lua
+    // remaps it to (a chore's defaultWeapon: the weapon's own moves).
+    expect(
+      g.animations
+          .where((b) => b.animation == 'wave.anm')
+          .map((b) => b.skeleton),
+      [null],
+    );
   });
 
   // AgentSetBulkIdles (ChoreUtilities.lua) sets an agent's idle to
