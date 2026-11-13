@@ -20,12 +20,28 @@ final class S2Built {
   final Map<String, double> timings;
 }
 
+/// What a look host builds its plans with: S2's maker, or S1's
+/// (s1_plan_maker.dart) on the same runner.
+abstract interface class PlanMaker {
+  /// The replica's current frame (S2PlanMaker.make).
+  S2Built make(double step, double? aspect, [(int, int)? window]);
+
+  /// What every agent of [scene] could draw (S2PlanMaker.sceneDraws).
+  List<DrawPlan> sceneDraws(String scene);
+
+  /// The next of [scene]'s draws to make ready (S2PlanMaker.warmNext).
+  (List<DrawPlan>, bool) warmNext(String scene, double budgetMs);
+
+  /// The run's own render settings anew.
+  set prefs(RenderPrefs prefs);
+}
+
 /// S2's frame plan built from a replica [GameView]: the frame source the
 /// checks compare with the oracle over the replica, and the frame builder
 /// with what it keeps from frame to frame. The player runs it on its UI
 /// isolate (an inline sim) or on the build isolate over a replica kept in
 /// step with the UI's (S2BuildIsolate).
-class S2PlanMaker {
+class S2PlanMaker implements PlanMaker {
   S2PlanMaker(this.view, ShaderIndex index, {RenderPrefs? prefs})
     : builder = FrameBuilder(index, prefs: prefs ?? const RenderPrefs())
         // The pulled passes (pulledDir, as S2LookHost decides them) take
@@ -73,10 +89,14 @@ class S2PlanMaker {
   final FrameBuilder builder;
   final RuntimeFrameSource source;
 
+  @override
+  set prefs(RenderPrefs prefs) => builder.prefs = prefs;
+
   /// The replica's current frame with a game step of [step] (a skipped
   /// frame's carried in), sized to a [window] of that many pixels when
   /// known (real time), else its back buffer shaped for a window of
   /// [aspect] around the 1280 × 720 view (captures).
+  @override
   S2Built make(double step, double? aspect, [(int, int)? window]) {
     if (window != null) {
       builder.fitWindow(window.$1, window.$2);
@@ -99,6 +119,7 @@ class S2PlanMaker {
   /// (FrameBuilder.sceneDraws): what its background warm-up has not
   /// listed yet, when one began ([warmNext]), then the agents it left out
   /// (made since it began, or found by a name the shown scene held then).
+  @override
   List<DrawPlan> sceneDraws(String scene) {
     final early = <DrawPlan>[];
     var skip = const <String>{};
@@ -124,6 +145,7 @@ class S2PlanMaker {
   /// shown, listed until [budgetMs] has passed (at least one agent's), and
   /// whether every agent is listed. The first call begins the warm-up from
   /// the shown camera; no camera: nothing, done.
+  @override
   (List<DrawPlan>, bool) warmNext(String scene, double budgetMs) {
     final key = scene.toLowerCase();
     var w = _warms[key];

@@ -48,17 +48,33 @@ class S2LookHost {
     return S2LookHost._(view, runner, log, maker, remote);
   }
 
+  /// A renderer for [slice] whose plans [maker] builds on this isolate
+  /// (S1's: s1_plan_maker.dart), over the slice's shader [index].
+  static S2LookHost openWith(
+    GameView view,
+    String slice,
+    ShaderIndex index,
+    PlanMaker maker, {
+    required void Function(String) log,
+  }) => S2LookHost._(
+    view,
+    FrameRunner(Assets(slice, index))..warn = log,
+    log,
+    maker,
+    null,
+  );
+
   final GameView view;
   final FrameRunner runner;
   final void Function(String) _log;
-  final S2PlanMaker? _maker;
+  final PlanMaker? _maker;
   final S2BuildIsolate? _remote;
 
   /// The run's own render settings anew (`--render-pref`'s keys, changed by
   /// the F1 panel), over the game's prefs from the next frame built.
   void setPrefs(Map<String, String> prefs) {
     _remote?.setPrefs(prefs);
-    _maker?.builder.prefs = RenderPrefs.fromPrefs(prefs);
+    _maker?.prefs = RenderPrefs.fromPrefs(prefs);
   }
 
   /// Frames asked for and not yet done on the GPU (a build isolate's from

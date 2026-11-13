@@ -28,6 +28,7 @@ import '../../sim/sim_host.dart';
 import '../debug/fast_forward.dart';
 import '../debug/profiler.dart' show UiWork;
 import '../launch/args.dart';
+import 's1_plan_maker.dart';
 import 's2_build_isolate.dart';
 import 's2_look_host.dart';
 import 'scene_host.dart';
@@ -511,6 +512,30 @@ class Session {
             )
             ..renderScale = a.renderScale
             ..onTiming = (k, ms) => s.onTiming?.call(k, ms);
+    }
+    // `--renderer=new`: an S1 slice's 3D frame through the renderer S2 draws
+    // with (S1's builder over the replica, on this isolate), over the S1
+    // programs cooked into the slice's shaders/.
+    if (s2Index == null && a.newRenderer) {
+      final index = ShaderIndex.load(a.slice);
+      if (index == null) {
+        log(
+          'renderer: ${a.slice} has no shaders/ (S1 programs not cooked): '
+          'the old look draws',
+        );
+      } else {
+        s.s2 =
+            S2LookHost.openWith(
+                view,
+                a.slice,
+                index,
+                await S1PlanMaker.open(view, a.slice, log: log),
+                log: log,
+              )
+              ..renderScale = a.renderScale
+              ..onTiming = (k, ms) => s.onTiming?.call(k, ms);
+        log('renderer: S1 through the new renderer (3D frame)');
+      }
     }
     // A single-scene slice's host is built now, before the first tick, as
     // the scene always was; an episode's hosts follow the game's scenes.
