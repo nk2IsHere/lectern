@@ -61,10 +61,17 @@ typedef _RigView = ({
   double far,
 });
 
+/// [_rigView]'s scratch: the bounds and the members' box corners (x, y, z
+/// per corner).
+final _lo = Float64List(3), _hi = Float64List(3);
+var _corners = Float64List(24 * 8);
+
 _RigView? _rigView(BuildFrame f, CinRig rig, List<MeshDraw> draws) {
-  final lo = [double.infinity, double.infinity, double.infinity];
-  final hi = [-double.infinity, -double.infinity, -double.infinity];
-  final boxes = <List<List<double>>>[];
+  // The bounds and the members' box corners in scratch lists, the same
+  // values in the same order (perf: a list per corner and bound a frame).
+  final lo = _lo..fillRange(0, 3, double.infinity);
+  final hi = _hi..fillRange(0, 3, -double.infinity);
+  var n = 0;
   final box = _box;
   SceneAgent? last;
   for (final d in draws) {
@@ -72,21 +79,31 @@ _RigView? _rigView(BuildFrame f, CinRig rig, List<MeshDraw> draws) {
     if (identical(d.agent, last)) continue;
     last = d.agent;
     if (!rigVolume(f, d.agent, box)) continue;
-    final corners = [
-      for (var k = 0; k < 8; k++)
-        _toWorld(d.agent.world, [
-          box[(k & 1) * 3],
-          box[1 + ((k >> 1) & 1) * 3],
-          box[2 + ((k >> 2) & 1) * 3],
-        ]),
-    ];
-    boxes.add(corners);
-    for (final c in corners) {
-      for (var i = 0; i < 3; i++) {
-        if (_f(lo[i] - c[i]) >= 0) lo[i] = c[i];
-        if (_f(hi[i] - c[i]) < 0) hi[i] = c[i];
+    if (_corners.length < (n + 8) * 3) {
+      _corners = Float64List((n + 8) * 6)..setAll(0, _corners);
+    }
+    final cs = _corners, w = d.agent.world;
+    for (var k = 0; k < 8; k++) {
+      final p0 = box[(k & 1) * 3];
+      final p1 = box[1 + ((k >> 1) & 1) * 3];
+      final p2 = box[2 + ((k >> 2) & 1) * 3];
+      final o = (n + k) * 3;
+      for (var j = 0; j < 3; j++) {
+        cs[o + j] = _f(
+          _f(_f(_f(p0 * w[j]) + _f(p1 * w[4 + j])) + _f(p2 * w[8 + j])) +
+              w[12 + j],
+        );
       }
     }
+    for (var k = 0; k < 8; k++) {
+      final o = (n + k) * 3;
+      for (var i = 0; i < 3; i++) {
+        final c = cs[o + i];
+        if (_f(lo[i] - c) >= 0) lo[i] = c;
+        if (_f(hi[i] - c) < 0) hi[i] = c;
+      }
+    }
+    n += 8;
   }
   if (lo[0] > hi[0]) return null;
   final half = _f(0.5);
@@ -135,16 +152,16 @@ _RigView? _rigView(BuildFrame f, CinRig rig, List<MeshDraw> draws) {
   final v = viewMatrix(q, pos);
   final mn = [double.infinity, double.infinity, double.infinity];
   final mx = [-double.infinity, -double.infinity, -double.infinity];
-  for (final corners in boxes) {
-    for (final c in corners) {
-      for (var j = 0; j < 3; j++) {
-        final x = _f(
-          _f(_f(_f(c[0] * v[j]) + _f(c[1] * v[4 + j])) + _f(c[2] * v[8 + j])) +
-              v[12 + j],
-        );
-        if (_f(mn[j] - x) >= 0) mn[j] = x;
-        if (_f(mx[j] - x) < 0) mx[j] = x;
-      }
+  final cs = _corners;
+  for (var k = 0; k < n; k++) {
+    final c0 = cs[k * 3], c1 = cs[k * 3 + 1], c2 = cs[k * 3 + 2];
+    for (var j = 0; j < 3; j++) {
+      final x = _f(
+        _f(_f(_f(c0 * v[j]) + _f(c1 * v[4 + j])) + _f(c2 * v[8 + j])) +
+            v[12 + j],
+      );
+      if (_f(mn[j] - x) >= 0) mn[j] = x;
+      if (_f(mx[j] - x) < 0) mx[j] = x;
     }
   }
   final near = -mx[2], far = -mn[2];
@@ -193,16 +210,6 @@ List<double> _ortho(
   0, _f(2 / _f(t - b)), 0, 0,
   0, 0, _f(1 / _f(n - f)), 0,
   _f(_f(l + r) / _f(l - r)), _f(_f(t + b) / _f(b - t)), _f(n / _f(n - f)), 1,
-];
-
-/// A point through a world matrix (Matrix4 storage, the exe's row-vector
-/// layout).
-List<double> _toWorld(Float32List w, List<double> p) => [
-  for (var j = 0; j < 3; j++)
-    _f(
-      _f(_f(_f(p[0] * w[j]) + _f(p[1] * w[4 + j])) + _f(p[2] * w[8 + j])) +
-          w[12 + j],
-    ),
 ];
 
 void _rigPasses(
