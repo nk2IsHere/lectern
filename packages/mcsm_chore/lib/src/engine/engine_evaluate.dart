@@ -116,7 +116,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
         final cjs = additive ? add : pose;
         for (var i = 0; i < cjs.length; i++) {
           final cj = cjs[i];
-          f.add(
+          f.addEntry(
             jl,
             cj.joint,
             clip.sampleJointSlot(cj, c.time, additive, f),

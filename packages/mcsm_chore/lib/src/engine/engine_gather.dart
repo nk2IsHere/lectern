@@ -302,7 +302,7 @@ extension _ChoreGather on ChoreEngine {
                 final mw = gm.weights?[j] ?? 1;
                 if (mw <= 0) continue;
                 final ew = w * mw;
-                f.add(
+                f.addEntry(
                   jl,
                   j,
                   ac.sampleJointSlot(cj, fr * ac.length, additive, f),
@@ -364,7 +364,7 @@ extension _ChoreGather on ChoreEngine {
                 final mw = weights?[j] ?? 1;
                 if (mw < 1e-5) continue;
                 final f = _frame;
-                f.add(
+                f.addEntry(
                   layer.joints,
                   j,
                   f.load(ChoreEngine._maskIdentity),
@@ -421,7 +421,7 @@ extension _ChoreGather on ChoreEngine {
                 slot = clip.sampleJointSlot(cj, t, additive, f);
               }
               final ew = w * (weights?[j] ?? 1);
-              f.add(jl, j, slot, pri, ew, am, additive, ew);
+              f.addEntry(jl, j, slot, pri, ew, am, additive, ew);
             }
           }
           // A resource whose `additive` curve is above 0 masks the lower
@@ -438,7 +438,7 @@ extension _ChoreGather on ChoreEngine {
               final mw = weights?[j] ?? 1;
               if (mw <= 0) continue;
               final ew = w * mw;
-              f.add(
+              f.addEntry(
                 jl,
                 j,
                 f.load(ChoreEngine._maskIdentity),
@@ -700,7 +700,7 @@ extension _ChoreGather on ChoreEngine {
               final a = sk.joints[j].animTranslationScale;
               jv = JointValue(q, Vector3(ts.x * a.x, ts.y * a.y, ts.z * a.z));
             }
-            f.add(
+            f.addEntry(
               jl,
               j,
               f.load(jv),

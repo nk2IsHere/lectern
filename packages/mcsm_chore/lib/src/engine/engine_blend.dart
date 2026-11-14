@@ -58,7 +58,7 @@ extension ChoreEngineBlend on ChoreEngine {
       for (var k = 4; k < 7; k++) {
         v[o + k] = acc[k] / sw;
       }
-      f.add(jl, j, s, c.priority, w, 1, false, w);
+      f.addEntry(jl, j, s, c.priority, w, 1, false, w);
     }
     return (layer.parts(), c.priority);
   }

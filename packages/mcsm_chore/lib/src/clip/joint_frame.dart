@@ -131,7 +131,10 @@ final class JointFrame {
   }
 
   /// Appends an entry for joint [j] to [l] ([MixEntry]'s fields).
-  void add(
+  // Named apart from `add`: a method shares its selector's calling
+  // convention, and `add` is called on dynamic receivers elsewhere, which
+  // kept its doubles boxed (a box per entry; perf).
+  void addEntry(
     JointLayer l,
     int j,
     int slot,
@@ -359,10 +362,10 @@ final class JointFrame {
       // fading nested chore masks the additive layers below it only as far
       // as it covers them [maskScale].
       if (hasMain && coverage * m >= 1e-5) {
-        add(to, j, main, priority, coverage * m, am, false, m * maskScale);
+        addEntry(to, j, main, priority, coverage * m, am, false, m * maskScale);
       }
       if (hasAdditive && m >= 1e-5) {
-        add(to, j, additive, priority, m, am, true, m * maskScale);
+        addEntry(to, j, additive, priority, m, am, true, m * maskScale);
       }
     }
   }

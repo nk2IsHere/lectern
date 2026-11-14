@@ -68,7 +68,7 @@ void main() {
             maskWeight: mw,
           ),
         );
-        f.add(layer, 2, f.load(v), pri, w, am, add, mw);
+        f.addEntry(layer, 2, f.load(v), pri, w, am, add, mw);
       }
       final p = mixJointParts(entries, const JointOps());
       f.mix(layer, 2);
@@ -120,7 +120,7 @@ void main() {
       final v = randomValue();
       final w = weight();
       final add = rnd.nextBool();
-      f.add(from, 1, f.load(v), 100, w, 1, add, w);
+      f.addEntry(from, 1, f.load(v), 100, w, 1, add, w);
       final p = mixJointParts([
         MixEntry(v, priority: 100, weight: w, additive: add),
       ], const JointOps());
