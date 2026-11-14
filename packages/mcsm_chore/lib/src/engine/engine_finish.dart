@@ -49,7 +49,9 @@ extension ChoreEngineFinish on ChoreEngine {
     final prev = _last[agent];
     final pose = prev?.pose ?? const <String, JointValue>{};
     final absolute = prev?.absolutePose ?? pose;
-    final props = <String, Object?>{}, transient = <String, Object?>{};
+    // Made on the first value (perf: two maps per agent a frame, most of
+    // them empty).
+    Map<String, Object?>? props, transient;
     final mixed = parts?.props;
     if (mixed != null && mixed.isNotEmpty) {
       // By key: no MapEntry per key, and no closure capturing this call's
@@ -75,16 +77,23 @@ extension ChoreEngineFinish on ChoreEngine {
             0,
             key.length - _transientMark.length,
           );
-          transient[_names[crc] ?? crc] = value.main;
+          (transient ??= {})[_names[crc] ?? crc] = value.main;
         } else {
-          props[_names[key] ?? key] = value.main;
+          (props ??= {})[_names[key] ?? key] = value.main;
         }
       }
     }
     // Registered transient keys with no value this frame (no keys, or no
     // contribution): E keeps R's live value for them ([transientHeldOf]).
-    _noteHeld(agent, parts?.heldSets, transient);
-    return _withMoversOf(pose, props, absolute, transient, agent, parts);
+    _noteHeld(agent, parts?.heldSets, transient ?? const {});
+    return _withMoversOf(
+      pose,
+      props ?? const {},
+      absolute,
+      transient ?? const {},
+      agent,
+      parts,
+    );
   }
 
   /// An agent's pose of the frame ([evaluatePoses]) over its values [v].
