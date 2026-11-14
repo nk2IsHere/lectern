@@ -294,24 +294,45 @@ class PlanReader {
   }
 
   StageResources _resources() {
-    final r = StageResources();
-    for (var n = _int(); n > 0; n--) {
+    // An empty kind shares one constant map (nothing writes a read plan's
+    // resources): most draws bind no storage and few samplers, and four
+    // maps a draw were a frame's garbage (perf).
+    var n = _int();
+    final blocks = n == 0 ? const <String, Uint8List>{} : <String, Uint8List>{};
+    for (; n > 0; n--) {
       final name = _string();
-      r.blocks[name] = _block()!;
+      blocks[name] = _block()!;
     }
-    for (var n = _int(); n > 0; n--) {
+    n = _int();
+    final textures = n == 0
+        ? const <String, TextureRef>{}
+        : <String, TextureRef>{};
+    for (; n > 0; n--) {
       final name = _string();
-      r.textures[name] = _texture();
+      textures[name] = _texture();
     }
-    for (var n = _int(); n > 0; n--) {
+    n = _int();
+    final samplers = n == 0
+        ? const <int, SamplerState>{}
+        : <int, SamplerState>{};
+    for (; n > 0; n--) {
       final slot = _int();
-      r.samplers[slot] = _sampler();
+      samplers[slot] = _sampler();
     }
-    for (var n = _int(); n > 0; n--) {
+    n = _int();
+    final storage = n == 0
+        ? const <String, StorageRef>{}
+        : <String, StorageRef>{};
+    for (; n > 0; n--) {
       final name = _string();
-      r.storage[name] = _storage();
+      storage[name] = _storage();
     }
-    return r;
+    return StageResources(
+      blocks: blocks,
+      textures: textures,
+      samplers: samplers,
+      storage: storage,
+    );
   }
 
   TextureRef _texture() {

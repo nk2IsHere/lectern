@@ -5,6 +5,7 @@ import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../buffers/camera_buffer.dart';
 import '../exe_matrix.dart';
+import '../float_bits.dart';
 import '../frame_source.dart';
 import 'frame_builder.dart';
 import 'mesh_draws.dart';
@@ -244,15 +245,7 @@ _WorldBox _worldBox(
 /// Each agent's meshes' kept world boxes, by agent and mesh.
 final _boxes = Expando<Map<String, Map<String, _WorldBox>>>('s2 world boxes');
 
-bool _sameBits(Float32List a, Float32List b) {
-  if (a.length != b.length) return false;
-  final ia = Int32List.view(a.buffer, a.offsetInBytes, a.length);
-  final ib = Int32List.view(b.buffer, b.offsetInBytes, b.length);
-  for (var i = 0; i < ia.length; i++) {
-    if (ia[i] != ib[i]) return false;
-  }
-  return true;
-}
+bool _sameBits(Float32List a, Float32List b) => sameFloat32Bits(a, b);
 
 bool _sameDoubles(List<double> a, List<double> b) {
   if (a.length != b.length) return false;

@@ -9,6 +9,7 @@ import '../buffers/draw_buffers.dart';
 import '../buffers/light_cin_buffers.dart';
 import '../buffers/light_env_buffers.dart';
 import '../constant_block.dart';
+import '../float_bits.dart';
 import '../frame_plan.dart';
 import '../frame_source.dart';
 import '../lighting/light_env.dart';
@@ -610,16 +611,7 @@ bool _sameStems(List<String> a, List<String> b) {
   return true;
 }
 
-bool _sameBits(Float32List? a, Float32List b) {
-  if (a == null || a.length != b.length) return false;
-  // Equal floats of the same sign hold the same bits; a NaN counts as
-  // changed, which only remakes what it feeds (no views made per call).
-  for (var i = 0; i < a.length; i++) {
-    final x = a[i], y = b[i];
-    if (x != y || x.isNegative != y.isNegative) return false;
-  }
-  return true;
-}
+bool _sameBits(Float32List? a, Float32List b) => sameFloat32Bits(a, b);
 
 /// BufferInstance of [d]'s mesh on its agent: its mesh and lightmap entry
 /// only, so kept with the agent's keys.

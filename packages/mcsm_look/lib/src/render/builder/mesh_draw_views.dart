@@ -2,7 +2,8 @@ part of 'mesh_draws.dart';
 
 /// [s] through the agent's world matrix (Matrix4 storage, the exe's
 /// row-vector layout), its radius by the largest axis scale.
-BoundingSphere worldSphere(BoundingSphere s, Float32List w) {
+BoundingSphere worldSphere(BoundingSphere s, Float32List world) {
+  final w = scratchFloats(world);
   final scale = math.max(_axis(w, 0), math.max(_axis(w, 1), _axis(w, 2)));
   return (
     x: s.x * w[0] + s.y * w[4] + s.z * w[8] + w[12],
@@ -28,7 +29,7 @@ double _axis(Float32List w, int r) => math.sqrt(
 /// [ORACLE2 ep201 Treasure Room Intro] [INF]
 bool meshDrawInView(MeshDraw d, List<double> planes) =>
     boxInView(d.meshBox, d.agent.world, planes) &&
-    sphereInFrustum(planes, [d.sphere.x, d.sphere.y, d.sphere.z], d.sphere.r);
+    sphereInFrustumAt(planes, d.sphere.x, d.sphere.y, d.sphere.z, d.sphere.r);
 
 /// [meshDrawInView] for a camera's view, as the exe tests an agent's
 /// render object: its box is the union of all its meshes' boxes
@@ -43,11 +44,13 @@ bool meshDrawInCameraView(MeshDraw d, List<double> planes) =>
     !d._agent.cull ||
     boxInView(d.viewBox, d.viewWorld, planes) &&
         (d.mesh.flags & 1 != 0 ||
-            sphereInFrustum(planes, [
+            sphereInFrustumAt(
+              planes,
               d.viewSphere.x,
               d.viewSphere.y,
               d.viewSphere.z,
-            ], d.viewSphere.r));
+              d.viewSphere.r,
+            ));
 
 /// The `root` joint (its Symbol).
 const _rootJoint = '632fd7a5765ba466';
@@ -78,7 +81,8 @@ Float32List viewWorldOf(SceneAgent a) {
 /// Whether a box (min, max in its own space) under world matrix [w]
 /// (Matrix4 storage) has, for every one of the six [planes], a corner on
 /// the plane's inner side.
-bool boxInView(List<double> box, Float32List w, List<double> planes) {
+bool boxInView(List<double> box, Float32List world, List<double> planes) {
+  final w = scratchFloats(world);
   final c = _corners;
   for (var k = 0; k < 8; k++) {
     final x = box[k & 1 != 0 ? 3 : 0];

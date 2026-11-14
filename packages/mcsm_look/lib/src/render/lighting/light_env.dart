@@ -292,15 +292,23 @@ int lightSortKey(EnvLight l) {
 
 /// Whether the sphere at [c] of radius [radius] reaches inside all six
 /// [planes] (n·c + d ≥ −radius, in the exe's order of operations).
-bool sphereInFrustum(List<double> planes, List<double> c, double radius) {
+bool sphereInFrustum(List<double> planes, List<double> c, double radius) =>
+    sphereInFrustumAt(planes, c[0], c[1], c[2], radius);
+
+/// [sphereInFrustum] of the centre ([x], [y], [z]): no list per test.
+bool sphereInFrustumAt(
+  List<double> planes,
+  double x,
+  double y,
+  double z,
+  double radius,
+) {
   for (var i = 0; i < 6; i++) {
     final p = i * 4;
     final d = ucrt.r32(
       ucrt.r32(
-            ucrt.r32(
-                  ucrt.r32(c[1] * planes[p + 1]) + ucrt.r32(c[0] * planes[p]),
-                ) +
-                ucrt.r32(c[2] * planes[p + 2]),
+            ucrt.r32(ucrt.r32(y * planes[p + 1]) + ucrt.r32(x * planes[p])) +
+                ucrt.r32(z * planes[p + 2]),
           ) +
           planes[p + 3],
     );

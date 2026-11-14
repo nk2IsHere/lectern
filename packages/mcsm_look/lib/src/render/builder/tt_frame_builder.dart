@@ -30,6 +30,7 @@ import '../../shadows/occlusion_filter.dart';
 import '../../shadows/shadows.dart';
 import '../../text/text2_params.dart';
 import '../../text/text_layout.dart';
+import '../float_bits.dart';
 import '../frame_plan.dart';
 import '../frame_source.dart';
 import '../texture_file.dart';
@@ -158,15 +159,7 @@ class TtFrameBuilder {
 
   /// Whether [a] and [b] hold the same bits (−0 is not 0 here: what is
   /// made from them is reused only when it would come out the same).
-  static bool _sameBits(Float32List a, Float32List b) {
-    if (a.length != b.length) return false;
-    final x = Uint32List.view(a.buffer, a.offsetInBytes, a.length);
-    final y = Uint32List.view(b.buffer, b.offsetInBytes, b.length);
-    for (var i = 0; i < x.length; i++) {
-      if (x[i] != y[i]) return false;
-    }
-    return true;
-  }
+  static bool _sameBits(Float32List a, Float32List b) => sameFloat32Bits(a, b);
 
   static bool _sameFloats(Float32List a, Float32List b) {
     if (a.length != b.length) return false;

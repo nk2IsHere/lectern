@@ -8,6 +8,9 @@ List<TargetTexture> _targetTexturesOf(DrawPlan d) => [
       if (t is TargetTexture) t,
 ];
 
+/// The targets each dispatch reads, by dispatch.
+final _dispatchReads = Expando<List<String>>('dispatch target reads');
+
 /// Which depth attachments a frame need not write back. On Metal's tiles a
 /// stored attachment is written out to memory at the end of each pass; the
 /// scene depth and the back buffer's depth are full-window D32S8 targets
@@ -57,11 +60,17 @@ extension _RunnerStores on FrameRunner {
             if (t != d?.target) firstClears[t] = false;
           }
         case final DispatchPlan c:
-          for (final t in c.resources.textures.values) {
-            if (t is TargetTexture) used.add(t.target);
-          }
-          for (final s in c.resources.storage.values) {
-            if (s is ImageRef) used.add(s.target);
+          // Read once per dispatch (a kept one is the same object from
+          // frame to frame): two map walks per dispatch were a frame's
+          // garbage (perf).
+          final reads = _dispatchReads[c] ??= [
+            for (final t in c.resources.textures.values)
+              if (t is TargetTexture) t.target,
+            for (final s in c.resources.storage.values)
+              if (s is ImageRef) s.target,
+          ];
+          for (var k = 0; k < reads.length; k++) {
+            used.add(reads[k]);
           }
           for (final t in used) {
             firstClears[t] = false;

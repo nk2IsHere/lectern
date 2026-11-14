@@ -6,26 +6,39 @@ part of 'frame_runner.dart';
 /// many draws (the camera, the scene, a light group's blocks), so each is
 /// written to the uniform ring once per frame and its view rebound.
 extension _RunnerSlots on FrameRunner {
-  T _slot<T extends Object>(gpu.Shader s, String key, T Function() make) =>
-      (_slots[s] ??= {}).putIfAbsent(key, make) as T;
+  // One map per kind and shader, looked up by the name itself: a key string
+  // ('u' + name) and a closure per lookup were garbage on every bind.
+  _SlotMaps _slotMapsOf(gpu.Shader s) => _slots[s] ??= _SlotMaps();
 
-  gpu.UniformSlot _uniformSlot(gpu.Shader s, String name) =>
-      _slot(s, 'u$name', () => s.getUniformSlot(name));
+  gpu.UniformSlot _uniformSlot(gpu.Shader s, String name) {
+    final m = _slotMapsOf(s).uniforms;
+    return m[name] ??= s.getUniformSlot(name);
+  }
 
-  gpu.StorageSlot _textureSlot(gpu.Shader s, String name) =>
-      _slot(s, 't$name', () => s.getSeparateTextureSlot(name));
+  gpu.StorageSlot _textureSlot(gpu.Shader s, String name) {
+    final m = _slotMapsOf(s).textures;
+    return m[name] ??= s.getSeparateTextureSlot(name);
+  }
 
-  gpu.StorageSlot _samplerSlot(gpu.Shader s, int slot) =>
-      _slot(s, 's$slot', () => s.getSeparateSamplerSlot('s$slot'));
+  gpu.StorageSlot _samplerSlot(gpu.Shader s, int slot) {
+    final m = _slotMapsOf(s).samplers;
+    return m[slot] ??= s.getSeparateSamplerSlot('s$slot');
+  }
 
-  gpu.StorageSlot _texelSlot(gpu.Shader s, String name) =>
-      _slot(s, 'x$name', () => s.getTexelBufferSlot(name));
+  gpu.StorageSlot _texelSlot(gpu.Shader s, String name) {
+    final m = _slotMapsOf(s).texels;
+    return m[name] ??= s.getTexelBufferSlot(name);
+  }
 
-  gpu.StorageSlot _imageSlot(gpu.Shader s, String name) =>
-      _slot(s, 'i$name', () => s.getStorageImageSlot(name));
+  gpu.StorageSlot _imageSlot(gpu.Shader s, String name) {
+    final m = _slotMapsOf(s).images;
+    return m[name] ??= s.getStorageImageSlot(name);
+  }
 
-  gpu.StorageSlot _bufferSlot(gpu.Shader s, String name) =>
-      _slot(s, 'b$name', () => s.getStorageBufferSlot(name));
+  gpu.StorageSlot _bufferSlot(gpu.Shader s, String name) {
+    final m = _slotMapsOf(s).buffers;
+    return m[name] ??= s.getStorageBufferSlot(name);
+  }
 
   /// [bytes] as a block of [want] bytes (its declared rows; zero-padded when
   /// the plan's block is shorter), written once per frame.
@@ -316,3 +329,13 @@ const defaultSampler = SamplerState();
 const defaultCompareSampler = SamplerState(compare: 'lessEqual');
 
 final _noBlock = Uint8List(0);
+
+/// A shader's binding slots by kind and name ([_RunnerSlots]).
+final class _SlotMaps {
+  final uniforms = <String, gpu.UniformSlot>{};
+  final textures = <String, gpu.StorageSlot>{};
+  final samplers = <int, gpu.StorageSlot>{};
+  final texels = <String, gpu.StorageSlot>{};
+  final images = <String, gpu.StorageSlot>{};
+  final buffers = <String, gpu.StorageSlot>{};
+}

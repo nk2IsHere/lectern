@@ -79,7 +79,7 @@ class FrameRunner {
   /// Each sRGB-viewed target's view, with the texture it was made of
   /// (runner_srgb.dart).
   final _srgbViews = <String, (gpu.Texture, gpu.Texture)>{};
-  final _slots = Expando<Map<String, Object>>('S2 shader slots');
+  final _slots = Expando<_SlotMaps>('S2 shader slots');
   final _fileTextures = Expando<gpu.Texture>('S2 file textures');
   final _packed = Expando<Map<Object, (gpu.VertexLayout, Uint8List)>>(
     'S2 packed inline vertices',
@@ -154,7 +154,8 @@ class FrameRunner {
   }
 
   void _ensureTargets(FramePlan plan) {
-    for (final MapEntry(key: name, value: s) in plan.targets.entries) {
+    for (final name in plan.targets.keys) {
+      final s = plan.targets[name]!;
       final had = _specs[name];
       if (had != null &&
           had.width == s.width &&
@@ -217,7 +218,8 @@ class FrameRunner {
 
   void _ensureBuffers(FramePlan plan) {
     _frame = (_frame + 1) % 3;
-    for (final MapEntry(key: name, value: spec) in plan.buffers.entries) {
+    for (final name in plan.buffers.keys) {
+      final spec = plan.buffers[name]!;
       if (_bufferSizes[name] != spec.size) {
         _bufferGen++;
         _buffers[name] = [

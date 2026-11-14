@@ -293,6 +293,17 @@ String _samplerKey(SamplerState s) =>
 final _storageKeys = <String, String>{};
 final _poolKeys = <String, String>{};
 
+/// The pool's stream whose name, as `pool<name>` lower-cased without
+/// underscores, is [n]: a loop, where a closure per storage binding gave
+/// the stage a context each call.
+gpu.BufferView _poolStream(_PoolGpu pool, String n, String id, String name) {
+  for (final key in pool.streams.keys) {
+    final k = _poolKeys[key] ??= 'pool${key.replaceAll('_', '').toLowerCase()}';
+    if (k == n) return pool.streams[key]!;
+  }
+  throw StateError('$id: no pool stream $name');
+}
+
 extension _RunnerPulled on FrameRunner {
   /// [d] in pulled form, made on its first frame and kept with it.
   _PulledDraw _pulledOf(DrawPlan d) => _pulledForms[d] ??= () {
@@ -867,16 +878,7 @@ extension _RunnerPulled on FrameRunner {
               (d.geometry as DrawMeshGeometry).streams.values.first.$1.buffer,
             ),
           ),
-          _ when n.startsWith('pool') =>
-            pool.streams.entries
-                .firstWhere(
-                  (e) =>
-                      n ==
-                      (_poolKeys[e.key] ??=
-                          'pool${e.key.replaceAll('_', '').toLowerCase()}'),
-                  orElse: () => throw StateError('$id: no pool stream $name'),
-                )
-                .value,
+          _ when n.startsWith('pool') => _poolStream(pool, n, id, name),
           _ => throw StateError('$id: unknown storage $name'),
         };
         pass.bindStorageBuffer(_bufferSlot(shader, name), view);

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../constant_block.dart';
+import '../float_bits.dart';
 import '../frame_plan.dart';
 import '../shader_index.dart';
 import 'frame_builder.dart';
@@ -315,12 +316,4 @@ FrameRole _objectRole(MeshDraw d) =>
 final _objectRoles = <String, FrameRole>{};
 
 /// Whether [a] holds [b]'s floats bit for bit.
-bool _sameBits(Float32List a, Float32List b) {
-  if (a.length != b.length) return false;
-  final ia = Int32List.view(a.buffer, a.offsetInBytes, a.length);
-  final ib = Int32List.view(b.buffer, b.offsetInBytes, b.length);
-  for (var i = 0; i < ia.length; i++) {
-    if (ia[i] != ib[i]) return false;
-  }
-  return true;
-}
+bool _sameBits(Float32List a, Float32List b) => sameFloat32Bits(a, b);
