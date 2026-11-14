@@ -76,8 +76,9 @@ class _Layer {
   }) {
     // The mixers are keyed by flags too (0x180000): transient values mix
     // apart from persistent ones of the same name.
-    if (c.flags & 0x100000 != 0)
+    if (c.flags & 0x100000 != 0) {
       key = _transientKey[key] ??= '$key$_transientMark';
+    }
     final f = c.floats;
     propOps[key] ??= f != null
         ? const _FloatValues()
