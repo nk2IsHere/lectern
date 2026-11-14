@@ -86,6 +86,17 @@ class FrameMemory {
     return _keptBytes[slot] = fresh;
   }
 
+  /// [keepBytes] of bytes in the caller's [scratch], copied only when they
+  /// differ from the kept block (perf: a new block each frame to compare).
+  Uint8List keepScratch(String slot, Uint8List scratch) {
+    final had = _keptBytes[slot];
+    if (had != null && _sameBytes(had, scratch)) return had;
+    return _keptBytes[slot] = Uint8List.fromList(scratch);
+  }
+
+  /// The light environment block's scratch (mesh_draws.dart).
+  Uint32List? envDataScratch;
+
   /// Each agent's last BufferObject with what it was made from: its object
   /// inputs, world and last world (mesh_draws.dart drawObjectBlock).
   final objectBlocks =

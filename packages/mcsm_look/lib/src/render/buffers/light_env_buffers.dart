@@ -70,8 +70,13 @@ Uint8List lightEnvDataHigh(
   Map<String, BufferMember> members,
   LightFrame frame, {
   Map<String, LightShadow> shadows = const {},
+  Uint32List? into,
 }) {
-  final out = Uint32List(blockSize(members));
+  // Into [into] when it fits (zeroed first), the caller's scratch.
+  final n = blockSize(members);
+  final out = into != null && into.length == n
+      ? (into..fillRange(0, n, 0))
+      : Uint32List(n);
   final f = Float32List.view(out.buffer);
   final pos = members['sLightEnvPositionData']!.offset;
   final dir = members['sLightEnvDirectionData']!.offset;
@@ -119,7 +124,7 @@ Uint8List lightEnvDataHigh(
     }
     _shadow(out, vp + s, mat + rec.slot * 8, l, frame, shadows[l.name]);
   }
-  return out.buffer.asUint8List();
+  return out.buffer.asUint8List(0, n * 4);
 }
 
 /// One light's shadow placement word row and, for a shadowed or gobo

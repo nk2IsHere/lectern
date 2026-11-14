@@ -770,11 +770,26 @@ Map<String, Uint8List> _newLightBlocks(BuildFrame f, int group, int variant) {
     'BufferLightAmbient': lightAmbientBuffer(m[19]!, f.lights, group),
     // Made once a frame (it reads no group or variant), and last
     // frame's block again while its bytes hold.
-    'BufferLightEnvData_High': _cachesOf(f).envDataHigh ??= f.memory.keepBytes(
-      'BufferLightEnvData_High',
-      lightEnvDataHigh(m[15]!, f.lights, shadows: f.lightShadows),
-    ),
+    'BufferLightEnvData_High': _cachesOf(f).envDataHigh ??= _envDataHigh(f),
   };
+}
+
+/// The frame's BufferLightEnvData_High, built in the memory's scratch and
+/// copied only when it differs from last frame's.
+Uint8List _envDataHigh(BuildFrame f) {
+  final mem = f.memory;
+  final bytes = lightEnvDataHigh(
+    f.index.members[15]!,
+    f.lights,
+    shadows: f.lightShadows,
+    into: mem.envDataScratch,
+  );
+  // A scratch of the block's size was written into; else the block was
+  // made anew and becomes the scratch.
+  if (mem.envDataScratch?.length != bytes.length ~/ 4) {
+    mem.envDataScratch = Uint32List.view(bytes.buffer);
+  }
+  return mem.keepScratch('BufferLightEnvData_High', bytes);
 }
 
 final _meshBatchBlocks = Expando<Map<int, Uint8List>>('s2 mesh batch blocks');
