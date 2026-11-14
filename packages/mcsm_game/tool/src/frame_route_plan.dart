@@ -12,11 +12,14 @@
 /// frames draw or dispatch, a line each: how many frames, then its id;
 /// `--clock=<file>` each frame's game time, which profile.dart windows by;
 /// `--window=<w>x<h>` sizes the frame for that window as the player does.
+/// `--digests` prints each time's plan as a hash of what `--out` writes
+/// (`digest t=<t> <hex>`): a change that must keep plans byte-identical is
+/// checked at many times in one replay.
 /// ```
 /// dart run tool/route_plan.dart <route.jsonl> --slice=<dir>
 ///     --at=<t>[,<t>...] [--draws=<text>] [--passes=<text>] [--lua=<chunk>]
 ///     [--out=<dir>] [--window=<w>x<h>] [--rows] [--render-pref=<k>=<v> …]
-///     [--build-from=<t> [--codec] …]
+///     [--build-from=<t> [--codec] …] [--digests]
 /// ```
 library;
 
@@ -53,6 +56,7 @@ void frameRoutePlan(List<String> args) {
   final passesLike = _opt(args, 'passes');
   final lua = _opt(args, 'lua');
   final out = _opt(args, 'out');
+  final digests = args.contains('--digests');
   late final GameSession g;
   g = GameSession(
     slice,
@@ -228,6 +232,7 @@ void frameRoutePlan(List<String> args) {
     }
     if (plan == null) continue;
     if (out != null && at == ats.last) _write(plan, out);
+    if (digests) stdout.writeln('digest t=$at ${_digest(plan)}');
     // The shown camera and what decides its depth of field.
     if (source.camera case final c?) {
       final k = c.keys, sk = source.sceneKeys;
@@ -298,4 +303,25 @@ void _write(FramePlan plan, String out) {
   }
 
   File('$out/plan.json').writeAsStringSync(jsonEncode(planToJson(plan, put)));
+}
+
+/// [plan]'s digest (FNV-1a, 64 bits) over what [_write] writes: its JSON
+/// with the blobs' bytes in their order.
+String _digest(FramePlan plan) {
+  var h = 0xcbf29ce484222325;
+  void add(List<int> bytes) {
+    for (final b in bytes) {
+      h = (h ^ b) * 0x100000001b3;
+    }
+  }
+
+  var n = 0;
+  final json = jsonEncode(
+    planToJson(plan, (b) {
+      add(b);
+      return 'b${n++}';
+    }),
+  );
+  add(utf8.encode(json));
+  return h.toUnsigned(64).toRadixString(16).padLeft(16, '0');
 }
