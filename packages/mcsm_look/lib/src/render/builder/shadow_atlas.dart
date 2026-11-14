@@ -39,12 +39,20 @@ class ShadowAtlas {
   /// Starts a frame: owners not alive any more give their cells back.
   void beginFrame(Set<String> alive) {
     _frame++;
-    for (final owner in [...cells.keys]) {
-      if (!alive.contains(owner.split('#').first)) {
-        release(cells.remove(owner)!);
-      }
+    // Each owner's agent found once, and the cells walked without a copy
+    // (perf: a list and a split per cell a frame).
+    final dead = _dead..clear();
+    for (final owner in cells.keys) {
+      final agent = _agentOf[owner] ??= owner.split('#').first;
+      if (!alive.contains(agent)) dead.add(owner);
+    }
+    for (var i = 0; i < dead.length; i++) {
+      release(cells.remove(dead[i])!);
     }
   }
+
+  final _dead = <String>[];
+  final _agentOf = <String, String>{};
 
   AtlasCell cell(String owner) => cells[owner] ??= AtlasCell();
 

@@ -31,9 +31,17 @@ final _frames = Expando<ShadowCells>('s2 shadow cells');
 /// (localShadowResolution). [formats/s2/lighting.md]
 ShadowCells shadowCells(BuildFrame f) => _frames[f] ??= _allocate(f);
 
+/// [_allocate]'s set of the frame's agents, and each key light's cascade
+/// cell names (made once, not per frame).
+final _alive = <String>{};
+final _cascadeNames = <String, List<String>>{};
+
 ShadowCells _allocate(BuildFrame f) {
-  final atlas = shadowAtlas(f)
-    ..beginFrame({for (final a in f.source.agents) a.name});
+  final alive = _alive..clear();
+  for (final a in f.source.agents) {
+    alive.add(a.name);
+  }
+  final atlas = shadowAtlas(f)..beginFrame(alive);
   EnvLight? key;
   List<double>? dir;
   final cascades = <AtlasCell>[];
@@ -45,12 +53,15 @@ ShadowCells _allocate(BuildFrame f) {
     key = l;
     dir = f.lights.keyDirections[i];
     final count = cascadeSets[l.shadowQuality].$1;
+    final names = _cascadeNames[l.name] ??= [
+      for (var c = 0; c < 4; c++) '${l.name}#$c',
+    ];
     for (var c = count; c < 4; c++) {
-      final had = atlas.cells.remove('${l.name}#$c');
+      final had = atlas.cells.remove(names[c]);
       if (had != null) atlas.release(had);
     }
     for (var c = 0; c < count; c++) {
-      final cell = atlas.cell('${l.name}#$c');
+      final cell = atlas.cell(names[c]);
       if (atlas.allocate(cell, 0) == 0) {
         cascades.clear();
         break;
