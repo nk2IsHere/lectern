@@ -138,6 +138,9 @@ void frameRoutePlan(List<String> args) {
   final writer = PlanWriter(), reader = PlanReader();
   final buildSw = Stopwatch(), encodeSw = Stopwatch(), decodeSw = Stopwatch();
   var builds = 0, draws = 0, kept = 0;
+  // --kept-by-pass: per pass (digits dropped from its name), draws a frame
+  // and how many were the last frame's objects (what the builder makes anew).
+  final byPass = args.contains('--kept-by-pass') ? <String, List<int>>{} : null;
   var lastDraws = HashSet<DrawPlan>.identity();
   for (final at in ats) {
     FramePlan? plan;
@@ -186,9 +189,18 @@ void frameRoutePlan(List<String> args) {
         }
         for (final p in plan?.passes ?? const <PassPlan>[]) {
           if (p is! RenderPassPlan) continue;
+          final counts = byPass?[p.name.replaceAll(RegExp(r'\d+'), '#')] ??= [
+            0,
+            0,
+            0,
+          ];
+          counts?[2]++;
           for (final d in p.draws) {
             draws++;
-            if (lastDraws.contains(d)) kept++;
+            final again = lastDraws.contains(d);
+            if (again) kept++;
+            counts?[0]++;
+            if (again) counts?[1]++;
             now.add(d);
           }
         }
@@ -221,6 +233,15 @@ void frameRoutePlan(List<String> args) {
         '${codec ? ', encode ${ms(encodeSw)}, decode ${ms(decodeSw)}' : ''}'
         ', ${draws ~/ builds} draws a frame, ${kept ~/ builds} kept',
       );
+      final rows = [...?byPass?.entries]
+        ..sort((a, b) => (b.value[0] - b.value[1]) - (a.value[0] - a.value[1]));
+      for (final MapEntry(:key, :value) in rows) {
+        stdout.writeln(
+          '  pass $key: ${(value[2] / builds).toStringAsFixed(1)} a frame, '
+          '${(value[0] / builds).toStringAsFixed(1)} draws, '
+          '${((value[0] - value[1]) / builds).toStringAsFixed(1)} made anew',
+        );
+      }
     }
     if (lua != null) {
       for (final x in g.lua.sm.doString(lua)) {
