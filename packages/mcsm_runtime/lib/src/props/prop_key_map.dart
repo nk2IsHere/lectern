@@ -7,8 +7,8 @@ part of 'property_store.dart';
 /// goes last). [keyValue] and the others take the key unboxed: most crc64
 /// values don't fit a small integer, and a lookup in a `Map<int, …>` boxed
 /// the key (perf: the largest allocation left in the sim, a box per set
-/// walked). Their names are their own: AOT passes the arguments of a
-/// method whose name other classes share (`at`, `has`) boxed.
+/// walked). The lookups are inlined: AOT still passed the key to this
+/// class's methods boxed (a Mint per lookup in the release player).
 final class _KeyMap extends MapBase<int, PropValue> {
   /// The entries in insertion order; a removed one keeps its place with a
   /// null value until the next compaction.
@@ -20,18 +20,21 @@ final class _KeyMap extends MapBase<int, PropValue> {
   var _index = Int32List(16);
 
   /// The value of [crc]; null when the set lacks it.
+  @pragma('vm:prefer-inline')
   PropValue? keyValue(int crc) {
     final i = _find(crc);
     return i < 0 ? null : _values[i];
   }
 
   /// Whether the set has [crc].
+  @pragma('vm:prefer-inline')
   bool keyHeld(int crc) {
     final i = _find(crc);
     return i >= 0 && _values[i] != null;
   }
 
   /// [crc]'s entry index (removed entries included), or −1.
+  @pragma('vm:prefer-inline')
   int _find(int crc) {
     final index = _index, keys = _keys;
     final mask = index.length - 1;
@@ -44,6 +47,7 @@ final class _KeyMap extends MapBase<int, PropValue> {
     }
   }
 
+  @pragma('vm:prefer-inline')
   static int _hash(int crc) => (crc ^ (crc >>> 29) ^ (crc >>> 47)) & 0x3fffffff;
 
   void keyPut(int crc, PropValue v) {
