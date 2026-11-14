@@ -435,17 +435,24 @@ void bindDialogApi(LuaContext ctx) {
   // the names keep the bindings above or their stubs.
   final mc2 = ctx.api.tracedIn(GameExe.minecraft2);
   // DlgEvaluateGetNextChore(dlg, node): nil with no node, as the use paths
-  // call it (formats/s2/bindings.md, "Pathing and movers"); the chore an
-  // evaluation from a node answers is not traced yet, so that case logs.
-  var nextChoreLogged = false;
+  // call it; else the chore of the first chore, exchange or idle node
+  // (type ids 3, 4, 6) a mode-2 evaluation from the node reaches, by name
+  // when it loads, or nil (formats/s2/bindings.md, "Pathing and movers").
   mc2('DlgEvaluateGetNextChore', (L) {
-    final node = L.arg(2);
+    final d = dlgOf(L.arg(1));
+    final start = L.arg(2) == null ? null : startOf(L.arg(2));
     L.setTop(0);
-    if (node != null && !nextChoreLogged) {
-      nextChoreLogged = true;
-      s.log('ScriptError: DlgEvaluateGetNextChore with a node not implemented');
-    }
-    L.push(null);
+    final r = d == null || start == null
+        ? null
+        : m.evaluateTypes(d, start, const {3, 4, 6}, update: false);
+    final node = r == null ? null : m.resolve(r.dlg, DlgStartId(r.nodeId)).$1;
+    final h = switch (node) {
+      ExchangeNode(:final chore) || ChoreNode(:final chore) => chore,
+      IdleNode(:final idle) => idle,
+      _ => null,
+    };
+    final file = h == null || h.isNull ? null : h.file;
+    L.push(file != null && s.slice.chore(file) != null ? file : null);
     return 1;
   });
 

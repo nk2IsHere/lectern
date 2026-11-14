@@ -204,10 +204,23 @@ class DlgManager {
     String typeName, {
     required bool update,
   }) {
-    final finder = NodeFinder({nodeTypeId(typeName)});
+    final f = evaluateTypes(dlg, start, {nodeTypeId(typeName)}, update: update);
+    return f == null ? null : DlgEvaluation(f.nodeId, f.dlg, typeName);
+  }
+
+  /// [evaluate] to the first visible object of any of the type ids [types]
+  /// (Minecraft2.exe's `DlgEvaluateGetNextChore` asks for chore, exchange
+  /// and idle nodes).
+  DlgEvaluation? evaluateTypes(
+    FlowDoc dlg,
+    DlgStart start,
+    Set<int> types, {
+    required bool update,
+  }) {
+    final finder = NodeFinder(types);
     if (!_find(dlg, start, finder, update: update)) return null;
     final f = finder.found;
-    return f == null ? null : DlgEvaluation(f.$2, f.$1, typeName);
+    return f == null ? null : DlgEvaluation(f.$2, f.$1, '');
   }
 
   /// `DlgCollectNodesOfType`: the same throw-away run
