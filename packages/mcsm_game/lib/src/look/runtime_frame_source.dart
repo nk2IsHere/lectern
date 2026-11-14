@@ -182,6 +182,51 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
     );
   }
 
+  /// [l]'s placement this frame, as [_placement] makes it: last frame's
+  /// lists again while their values hold (a still agent's placement
+  /// allocates nothing; perf).
+  void _place(_LiveAgent l) {
+    final (p, q) = _frame(l.name, 0);
+    var rx = q.x, ry = q.y, rz = q.z, rw = q.w;
+    Float32List? world;
+    if (l.facing) {
+      if (_facingRotation() case final r?) {
+        (rx, ry, rz, rw) = (r.x, r.y, r.z, r.w);
+        world = Matrix4.compose(
+          Vector3(p.x, p.y, p.z),
+          Quaternion(r.x, r.y, r.z, r.w),
+          Vector3(1, 1, 1),
+        ).storage;
+      }
+    }
+    world ??= runtime.world.worldInto(l.name, _worldScratch).storage;
+    final pos = l._position, rot = l._rotation, w = l._world;
+    if (pos.length != 3 ||
+        !_same(pos[0], p.x) ||
+        !_same(pos[1], p.y) ||
+        !_same(pos[2], p.z)) {
+      l._position = [p.x, p.y, p.z];
+    }
+    if (rot.length != 4 ||
+        !_same(rot[0], rx) ||
+        !_same(rot[1], ry) ||
+        !_same(rot[2], rz) ||
+        !_same(rot[3], rw)) {
+      l._rotation = [rx, ry, rz, rw];
+    }
+    var held = w.length == 16;
+    for (var i = 0; held && i < 16; i++) {
+      held = _same(w[i], world[i]);
+    }
+    if (!held) l._world = Float32List.fromList(world);
+  }
+
+  /// The same double, signs of zero included (NaN never: made again).
+  static bool _same(double a, double b) =>
+      a == b && a.isNegative == b.isNegative;
+
+  final _worldScratch = Matrix4.zero();
+
   /// A `Camera Facing` agent's world rotation (type 0, the only one ep201
   /// uses: the hint dots): the shown camera's world rotation times 180°
   /// about Y, its own rotation dropped, so a quad in its local XY faces the
@@ -256,8 +301,38 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
     final t = runtime.time;
     if (_agents case final a? when _agentsAt == t) return a;
     _agentsAt = t;
-    return _agents = _collect().toList(growable: false);
+    _stamp++;
+    final entries = _liveEntries;
+    var list = _agents;
+    if (list == null || !_sameAgents(list, entries)) {
+      list = [
+        for (final a in entries) _liveAgents[a] ??= _LiveAgent(this, a.name),
+      ];
+    }
+    for (var i = 0; i < entries.length; i++) {
+      _update(list[i] as _LiveAgent, entries[i]);
+    }
+    return _agents = list;
   }
+
+  /// Whether [list] holds [entries]' agents in order (the last frame's list
+  /// is this frame's while the scene's entries hold).
+  bool _sameAgents(List<SceneAgent> list, List<SliceAgent> entries) {
+    if (list.length != entries.length) return false;
+    for (var i = 0; i < entries.length; i++) {
+      if (!identical(_liveAgents[entries[i]], list[i])) return false;
+    }
+    return true;
+  }
+
+  /// Each scene entry's agent, one object from frame to frame ([_update]
+  /// sets what its keys give each frame): a new object per agent and frame
+  /// was a large share of a frame's allocation (perf).
+  final _liveAgents = Map<SliceAgent, _LiveAgent>.identity();
+
+  /// Moves with each frame [agents] makes: an agent's placement and texture
+  /// swaps are read again once per stamp.
+  int _stamp = 0;
 
   /// This view's scene's entries: the slice's entries filtered by scene,
   /// again only when the scene or the entries change (run-time agents are
@@ -309,68 +384,74 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
   /// facing and shared skeleton's agent read then.
   final _keyed = <String, (int, List<String>, bool, bool, String?)>{};
 
-  Iterable<SceneAgent> _collect() sync* {
-    for (final a in _liveEntries) {
-      final view = runtime.properties(a.name);
-      Object? keys(String k) => view[k];
-      final version = view.set.deepVersion;
-      // The meshes and visibility come from the keys: read again only when
-      // they change.
-      var memo = _keyed[a.name];
-      if (memo == null || memo.$1 != version) {
-        memo = _keyed[a.name] = (
-          version,
-          _meshes(keys) ??
-              <String>[
-                for (final m in (a.json['meshes'] as List?) ?? const [])
-                  if (m is Map && m['mesh'] is String)
-                    _stem(m['mesh'] as String),
-              ],
-          keys('Runtime: Visible') != false,
-          keys('Camera Facing') == true,
-          switch (keys('Render Share Skeleton With Agent')) {
-            final String s when s.isNotEmpty => s,
-            _ => null,
-          },
-        );
-      }
-      final (_, meshes, visible, facing, share) = memo;
-      final (posed, skeleton) = _skeletonOf(a, share);
-      final text = _isText(a, view.set);
-      yield _PlacedLater(
-        this,
-        facing: facing,
-        name: a.name,
-        keys: keys,
-        visible: visible,
-        meshes: meshes,
-        keysVersion: version,
-        keysSet: view.set,
-        bones: skeleton == null
-            ? null
-            : (palette) => _skin(posed, skeleton, palette),
-        joints: skeleton == null ? null : (palette) => _joints(posed, palette),
-        text: text ? textOf?.call(a.name) : null,
-        textLine: text ? lineOf?.call(a.name) : null,
-        texturesOf: texturesOf,
+  /// [l]'s frame values from entry [a]'s keys (what a new agent per frame
+  /// was made with).
+  void _update(_LiveAgent l, SliceAgent a) {
+    final view = runtime.properties(a.name);
+    if (!identical(view, l._view)) {
+      l
+        .._view = view
+        .._keys = ((k) => view[k]);
+    }
+    final keys = l._keys;
+    final version = view.set.deepVersion;
+    // The meshes and visibility come from the keys: read again only when
+    // they change.
+    var memo = _keyed[a.name];
+    if (memo == null || memo.$1 != version) {
+      memo = _keyed[a.name] = (
+        version,
+        _meshes(keys) ??
+            <String>[
+              for (final m in (a.json['meshes'] as List?) ?? const [])
+                if (m is Map && m['mesh'] is String) _stem(m['mesh'] as String),
+            ],
+        keys('Runtime: Visible') != false,
+        keys('Camera Facing') == true,
+        switch (keys('Render Share Skeleton With Agent')) {
+          final String s when s.isNotEmpty => s,
+          _ => null,
+        },
       );
     }
-  }
-
-  /// The agent whose pose skins [a]'s meshes, and its skeleton: the agent
-  /// `Render Share Skeleton With Agent` names (found by name, as the game
-  /// finds agents) when it has a skeleton, else [a] itself. The sharer's
-  /// meshes are skinned by the named agent's skeleton instance, bound in
-  /// that skeleton's rest pose, at the sharer's own placement (formats/
-  /// telltale/scene.md "Render Share Skeleton With Agent"): the crowds'
-  /// extras have no chores of their own.
-  (String, String?) _skeletonOf(SliceAgent a, String? share) {
+    final (_, meshes, visible, facing, share) = memo;
+    // The agent whose pose skins [a]'s meshes, and its skeleton: the agent
+    // `Render Share Skeleton With Agent` names (found by name, as the game
+    // finds agents) when it has a skeleton, else [a] itself. The sharer's
+    // meshes are skinned by the named agent's skeleton instance, bound in
+    // that skeleton's rest pose, at the sharer's own placement (formats/
+    // telltale/scene.md "Render Share Skeleton With Agent"): the crowds'
+    // extras have no chores of their own.
+    var posed = a.name;
+    String? skeleton = a.skeleton;
     if (share != null && share.toLowerCase() != a.name.toLowerCase()) {
       if (_slice.agent(share) case final s? when s.skeleton != null) {
-        return (s.name, s.skeleton);
+        posed = s.name;
+        skeleton = s.skeleton;
       }
     }
-    return (a.name, a.skeleton);
+    if (posed != l._posed || skeleton != l._skeleton) {
+      l
+        .._posed = posed
+        .._skeleton = skeleton
+        .._bones = skeleton == null
+            ? null
+            : ((palette) => _skin(posed, skeleton!, palette))
+        .._joints = skeleton == null
+            ? null
+            : ((palette) => _joints(posed, palette));
+    }
+    final text = _isText(a, view.set);
+    l
+      ..facing = facing
+      .._visible = visible
+      .._meshes = meshes
+      .._version = version
+      .._set = view.set
+      .._text = text ? textOf?.call(a.name) : null
+      .._textLine = text ? lineOf?.call(a.name) : null
+      .._texturesOf = texturesOf
+      .._swapsAt = -1;
   }
 
   /// The meshes the agent's render object follows now: `D3D Mesh List` when
@@ -415,7 +496,22 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
   /// space (World.jointLocal; the mesh is bound in its skeleton's rest
   /// pose); identity rows for a joint the skeleton lacks.
   Float32List _skin(String agent, String skeleton, List<String> palette) {
-    final out = Float32List(palette.length * 12);
+    final s = _skinAt(agent);
+    final kept = s.skinRows[palette] ??= _KeptRows();
+    if (kept.frame == s.frame) return kept.rows;
+    return kept.take(
+      s.frame,
+      _skinInto(agent, skeleton, palette, _rowsScratch(palette.length)),
+    );
+  }
+
+  /// [_skin]'s rows written into [out] (zeros).
+  Float32List _skinInto(
+    String agent,
+    String skeleton,
+    List<String> palette,
+    Float32List out,
+  ) {
     // An agent's meshes share its joints: each joint's rows are made once a
     // frame (the world holds still while a frame is built), kept by joint
     // index in the agent's table, stamped with the frame they were made in.
@@ -472,8 +568,9 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
         // posed · rest⁻¹ in place (posed is the world's fresh matrix): the
         // product `*` makes, without its copy and argument dispatch.
         final m = inverse == null
-            ? Matrix4.identity()
-            : (poser.localAt(i, prefixes: s.prefixes)..multiply(inverse));
+            ? (_jointScratch..setIdentity())
+            : (poser.localAt(i, prefixes: s.prefixes, into: _jointScratch)
+                ..multiply(inverse));
         final e = m.storage;
         for (var r = 0; r < 3; r++) {
           for (var c = 0; c < 4; c++) {
@@ -507,7 +604,17 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
   /// joint's rows are made once a frame and shared by the agent's meshes,
   /// as [_skin]'s are.
   Float32List _joints(String agent, List<String> palette) {
-    final out = Float32List(palette.length * 12);
+    final s = _skinAt(agent);
+    final kept = s.jointRows[palette] ??= _KeptRows();
+    if (kept.frame == s.frame) return kept.rows;
+    return kept.take(
+      s.frame,
+      _jointsInto(agent, palette, _rowsScratch(palette.length)),
+    );
+  }
+
+  /// [_joints]' rows written into [out] (zeros).
+  Float32List _jointsInto(String agent, List<String> palette, Float32List out) {
     final s = _skinAt(agent);
     final poser = s.poser;
     if (poser != null && !identical(s.posedSkeleton, poser.skeleton)) {
@@ -535,7 +642,9 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
       final table = s.posed;
       if (s.posedStamps[i] != s.frame) {
         s.posedStamps[i] = s.frame;
-        final e = poser!.localAt(i, prefixes: s.prefixes).storage;
+        final e = poser!
+            .localAt(i, prefixes: s.prefixes, into: _jointScratch)
+            .storage;
         for (var r = 0; r < 3; r++) {
           for (var c = 0; c < 4; c++) {
             table[i * 12 + r * 4 + c] = e[c * 4 + r];
@@ -549,6 +658,15 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
 
   /// Each agent's joint tables ([_skin]).
   final _skins = <String, _AgentSkin>{};
+
+  /// A joint's posed matrix while its rows are copied out.
+  final _jointScratch = Matrix4.zero();
+
+  /// A palette's rows while they are made, zeroed, by joint count.
+  Float32List _rowsScratch(int joints) =>
+      (_rowScratch[joints] ??= Float32List(joints * 12))
+        ..fillRange(0, joints * 12, 0);
+  final _rowScratch = <int, Float32List>{};
 }
 
 /// One agent's joints as of the runtime's time [at] ([_skin]): its joint
@@ -560,7 +678,7 @@ final class _AgentSkin {
   double? at;
   int frame = 0;
   JointPoser? poser;
-  final prefixes = <int, Matrix4>{};
+  final prefixes = JointPrefixes();
   Object? skeleton;
   String? skeletonName;
   final indices = HashMap<List<String>, Int32List>.identity();
@@ -575,11 +693,152 @@ final class _AgentSkin {
   final posedIndices = HashMap<List<String>, Int32List>.identity();
   Float32List posed = Float32List(0);
   Int32List posedStamps = Int32List(0);
+
+  /// Each palette's rows as last given ([RuntimeFrameSource._skin], and
+  /// [RuntimeFrameSource._joints]'s): a frame's meshes and passes ask for
+  /// the same palette several times, and a still agent's rows hold from
+  /// frame to frame.
+  final skinRows = HashMap<List<String>, _KeptRows>.identity();
+  final jointRows = HashMap<List<String>, _KeptRows>.identity();
 }
 
-/// A frame source's agent, placed when its frame is first asked for: most
+/// A palette's rows as last given, and the agent frame they are of: the
+/// same list again while they hold bit for bit (never written in place,
+/// since draws keep it).
+final class _KeptRows {
+  int frame = -1;
+  Float32List rows = Float32List(0);
+
+  Float32List take(int frame, Float32List made) {
+    this.frame = frame;
+    var same = rows.length == made.length;
+    for (var i = 0; same && i < made.length; i++) {
+      final x = rows[i], y = made[i];
+      same = x == y && x.isNegative == y.isNegative;
+    }
+    if (!same) rows = Float32List.fromList(made);
+    return rows;
+  }
+}
+
+/// A scene entry's agent from frame to frame ([RuntimeFrameSource._update]
+/// sets its frame values), placed when its frame is first asked for: most
 /// agents (cameras, chores, triggers) draw nothing and are never asked, and
 /// the world does not move while a frame is built.
+final class _LiveAgent extends SceneAgent {
+  _LiveAgent(this._source, String name)
+    : super(
+        name: name,
+        keys: _noKeys,
+        position: const [],
+        rotation: const [],
+        world: _noWorld,
+      );
+  final RuntimeFrameSource _source;
+
+  /// The view [_keys] reads (made again when the name's view changes).
+  PropertyView? _view;
+  KeyValue _keys = _noKeys;
+
+  /// Drawn camera facing (`Camera Facing`).
+  bool facing = false;
+  bool _visible = true;
+  List<String> _meshes = const [];
+  int? _version;
+  Object? _set;
+
+  /// The agent whose pose skins this one and its skeleton, which
+  /// [_bones] and [_joints] were made for.
+  String? _posed, _skeleton;
+  Float32List? Function(List<String> palette)? _bones, _joints;
+  String? _text;
+  double? _textLine;
+  TextureSwaps? Function(String name)? _texturesOf;
+  TextureSwaps? _swaps;
+  int _swapsAt = -1;
+  int _placedAt = -1;
+  List<double> _position = const [], _rotation = const [];
+  Float32List _world = _noWorld;
+
+  @override
+  KeyValue get keys => _keys;
+  @override
+  bool get visible => _visible;
+  @override
+  List<String> get meshes => _meshes;
+  @override
+  int? get keysVersion => _version;
+  @override
+  Object? get keysSet => _set;
+  @override
+  Float32List? Function(List<String> palette)? get bones => _bones;
+  @override
+  Float32List? Function(List<String> palette)? get joints => _joints;
+  @override
+  String? get text => _text;
+  @override
+  double? get textLine => _textLine;
+
+  /// The agent's texture swaps, asked for when a draw first reads them in
+  /// a frame: most agents of a frame draw nothing, and the lookup is by
+  /// name.
+  @override
+  TextureSwaps? get textures {
+    if (_swapsAt != _source._stamp) {
+      _swapsAt = _source._stamp;
+      _swaps = _texturesOf?.call(name);
+    }
+    return _swaps;
+  }
+
+  void _placed() {
+    if (_placedAt == _source._stamp) return;
+    _placedAt = _source._stamp;
+    _source._place(this);
+  }
+
+  @override
+  List<double> get position {
+    _placed();
+    return _position;
+  }
+
+  @override
+  List<double> get rotation {
+    _placed();
+    return _rotation;
+  }
+
+  @override
+  Float32List get world {
+    _placed();
+    return _world;
+  }
+
+  /// This frame's values in an agent of their own, placed when first asked
+  /// for, as the source made agents before they were kept.
+  @override
+  SceneAgent get frozen => _PlacedLater(
+    _source,
+    facing: facing,
+    name: name,
+    keys: _keys,
+    visible: _visible,
+    meshes: _meshes,
+    bones: _bones,
+    joints: _joints,
+    text: _text,
+    textLine: _textLine,
+    keysVersion: _version,
+    keysSet: _set,
+    texturesOf: _texturesOf,
+  );
+}
+
+Object? _noKeys(String key) => null;
+
+/// A frame's agent kept as it was ([_LiveAgent.frozen]), placed when its
+/// frame is first asked for.
 class _PlacedLater extends SceneAgent {
   _PlacedLater(
     this._source, {

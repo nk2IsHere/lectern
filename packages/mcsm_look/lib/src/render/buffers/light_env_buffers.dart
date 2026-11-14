@@ -78,40 +78,44 @@ Uint8List lightEnvDataHigh(
   final col = members['sLightEnvColorData']!.offset;
   final vp = members['sLightEnvShadowViewportData']!.offset;
   final mat = members['sLightEnvShadowMatrixData']!.offset;
-  final r = ucrt.r32;
   for (final rec in frame.records) {
     final l = rec.light, s = rec.slot * 4;
     final spot = l.type == LightType.spot;
     final sign = spot && frame.mode == 0 ? -1.0 : 1.0;
     f.setAll(pos + s, l.position);
     out[pos + s + 3] =
-        floatToHalf(r(r(1 / l.radius) * sign)) | floatToHalf(l.falloff) << 16;
+        floatToHalf(ucrt.r32(ucrt.r32(1 / l.radius) * sign)) |
+        floatToHalf(l.falloff) << 16;
     final gamma = ucrt.r32(1.1);
     final c = [
       for (var i = 0; i < 3; i++) _byte(ucrt.powf(l.colour[i], gamma)),
     ];
     out[col + s] =
-        c[0] | c[1] << 8 | c[2] << 16 | _byte(r(l.opacity * l.dimmer)) << 24;
+        c[0] |
+        c[1] << 8 |
+        c[2] << 16 |
+        _byte(ucrt.r32(l.opacity * l.dimmer)) << 24;
     out[col + s + 1] =
         _byte(l.nprThresholds[0]) |
         _byte(l.nprThresholds[1]) << 8 |
         _byte(l.nprThresholds[2]) << 16 |
         _byte(l.nprBanding) << 24;
-    final lit = r(l.intensity * l.dimmer);
+    final lit = ucrt.r32(l.intensity * l.dimmer);
     out[col + s + 2] =
-        floatToHalf(r(lit * l.diffuse)) |
-        floatToHalf(r(lit * l.specular)) << 16;
-    final a = r(1 / r(l.wrap + 1));
-    out[col + s + 3] = floatToHalf(a) | floatToHalf(r(a * l.wrap)) << 16;
+        floatToHalf(ucrt.r32(lit * l.diffuse)) |
+        floatToHalf(ucrt.r32(lit * l.specular)) << 16;
+    final a = ucrt.r32(1 / ucrt.r32(l.wrap + 1));
+    out[col + s + 3] = floatToHalf(a) | floatToHalf(ucrt.r32(a * l.wrap)) << 16;
     if (spot) {
       final d = lightDirection(l.axisZ);
       f.setAll(dir + s, d);
-      final cosInner = ucrt.cosf(r(l.innerAngle * 0.5));
-      final cosOuter = ucrt.cosf(r(l.outerAngle * 0.5));
-      var edge = r(cosInner - _epsilon);
-      if (!(r(cosOuter - edge) >= 0)) edge = cosOuter;
+      final cosInner = ucrt.cosf(ucrt.r32(l.innerAngle * 0.5));
+      final cosOuter = ucrt.cosf(ucrt.r32(l.outerAngle * 0.5));
+      var edge = ucrt.r32(cosInner - _epsilon);
+      if (!(ucrt.r32(cosOuter - edge) >= 0)) edge = cosOuter;
       out[dir + s + 3] =
-          floatToHalf(edge) | floatToHalf(r(1 / r(cosInner - edge))) << 16;
+          floatToHalf(edge) |
+          floatToHalf(ucrt.r32(1 / ucrt.r32(cosInner - edge))) << 16;
     }
     _shadow(out, vp + s, mat + rec.slot * 8, l, frame, shadows[l.name]);
   }
@@ -204,7 +208,6 @@ Uint8List lightEnvBuffer(
   KeyShadow? keyShadow,
 }) {
   final b = ConstantBlock(members);
-  final r = ucrt.r32;
   final key = variant == 0 || group >= keyLightGroups
       ? -1
       : frame.keyOf[view][group];
@@ -214,18 +217,18 @@ Uint8List lightEnvBuffer(
     b.set('sLightEnvKeyColor', [
       for (var i = 0; i < 3; i++) ucrt.powf(l.colour[i], gamma),
     ]);
-    final lit = r(l.intensity * l.dimmer);
-    b.set('sLightEnvKeyDiffuseIntensity', [r(lit * l.diffuse)]);
-    b.set('sLightEnvKeySpecularIntensity', [r(lit * l.specular)]);
-    final a = r(1 / r(l.wrap + 1));
-    b.set('sLightEnvKeyWrap', [a, r(a * l.wrap)]);
-    b.set('sLightEnvKeyOpacity', [_unit(r(l.opacity * l.dimmer))]);
+    final lit = ucrt.r32(l.intensity * l.dimmer);
+    b.set('sLightEnvKeyDiffuseIntensity', [ucrt.r32(lit * l.diffuse)]);
+    b.set('sLightEnvKeySpecularIntensity', [ucrt.r32(lit * l.specular)]);
+    final a = ucrt.r32(1 / ucrt.r32(l.wrap + 1));
+    b.set('sLightEnvKeyWrap', [a, ucrt.r32(a * l.wrap)]);
+    b.set('sLightEnvKeyOpacity', [_unit(ucrt.r32(l.opacity * l.dimmer))]);
     b.set('sLightEnvKeyDirection', [
       for (final x in frame.keyDirections[key]) -x,
     ]);
     b.set('sLightEnvKeyShadowModulatedIntensity', [
       lightShadowed(l, false)
-          ? r(
+          ? ucrt.r32(
               (frame.mode - 2 >= 0 && frame.mode - 2 <= 1 ? 2.0 : 10.0) *
                   l.shadowModulated,
             )
@@ -251,13 +254,15 @@ Uint8List lightEnvBuffer(
         ], element: j);
         layers |= (keyShadow.layers[j] & 0xff) << (6 * j);
       }
-      final unit = r(1 / keyShadow.distanceUnit);
-      final fade = r(unit * keyShadow.fadeDistance);
-      final start = r(fade * _fadeStart);
-      final scale = r(1 / r(fade - start));
+      final unit = ucrt.r32(1 / keyShadow.distanceUnit);
+      final fade = ucrt.r32(unit * keyShadow.fadeDistance);
+      final start = ucrt.r32(fade * _fadeStart);
+      final scale = ucrt.r32(1 / ucrt.r32(fade - start));
       b.set('sLightEnvKeyShadowFadeScale', [scale]);
       b.setBits('sLightEnvKeyShadowFadeBias', [_negMul(scale, start)]);
-      b.set('sLightEnvKeyShadowMaxDistance', [r(unit * keyShadow.maxDistance)]);
+      b.set('sLightEnvKeyShadowMaxDistance', [
+        ucrt.r32(unit * keyShadow.maxDistance),
+      ]);
       b.setBits('sLightEnvKeyShadowArrayIndices', [layers | 0x80000000]);
       b.set('sKeyLightHBAOParam', [l.hbao == 1 ? 1.0 : 0.0]);
     } else {
@@ -271,14 +276,14 @@ Uint8List lightEnvBuffer(
       for (var i = 0; i < 3; i++) ucrt.powf(env.fogColour[i], gamma),
     ]);
     b.set('sLightEnvFogStartDistance', [env.fogStart]);
-    b.set('sLightEnvFogMinOpacity', [_unit(r(1 - env.fogMaxOpacity))]);
-    final falloff = r(_percent * env.fogHeightFalloff);
+    b.set('sLightEnvFogMinOpacity', [_unit(ucrt.r32(1 - env.fogMaxOpacity))]);
+    final falloff = ucrt.r32(_percent * env.fogHeightFalloff);
     b.set('sLightEnvFogHeightFalloff', [falloff]);
-    var e = -r(r(cameraY - env.fogHeight) * falloff);
+    var e = -ucrt.r32(ucrt.r32(cameraY - env.fogHeight) * falloff);
     if (!(e - -110 >= 0)) e = -110;
     if (e - 110 >= 0) e = 110;
     b.set('sLightEnvFogDensity', [
-      r(ucrt.powf(2, e) * r(_percent * env.fogDensity)),
+      ucrt.r32(ucrt.powf(2, e) * ucrt.r32(_percent * env.fogDensity)),
     ]);
   } else {
     b.set('sLightEnvFogMinOpacity', [1]);
@@ -289,7 +294,7 @@ Uint8List lightEnvBuffer(
   ]);
   final v = variant == 0 ? 0 : view;
   final tile = ((v * 8 + 8) & 0x78) | group | (variant == 1 ? 0x80 : 0);
-  b.set('sLightGroupTileIndices', [r(tile.toDouble() * _inv255)]);
+  b.set('sLightGroupTileIndices', [ucrt.r32(tile.toDouble() * _inv255)]);
   if (variant != 0 && group < keyLightGroups) {
     final mask = (variant == 1 ? frame.maskAll : frame.maskMoving)[view][group];
     b.setBits('sLightEnvValidLightMask', mask);
@@ -373,20 +378,24 @@ List<double> spotShadowMatrix(EnvLight l) {
 /// residues the exe's have), scaled to the shadow near clip (at least 0.2)
 /// and radius. The exe builds them through its camera code. [INF]
 List<double> pointShadowMatrices(EnvLight l) {
-  final r = ucrt.r32;
   final near = l.shadowNearClip - 0.2 >= 0 ? l.shadowNearClip : 0.2;
   final far = l.radius;
-  final a = r(far / r(far - near)), b = r(-r(near * far) / r(far - near));
-  final tilt = r(27.36780516 * 0.017453292519943295);
+  final a = ucrt.r32(far / ucrt.r32(far - near)),
+      b = ucrt.r32(-ucrt.r32(near * far) / ucrt.r32(far - near));
+  final tilt = ucrt.r32(27.36780516 * 0.017453292519943295);
   final s = ucrt.sinf(tilt), c = ucrt.cosf(tilt);
-  final pi = r(3.141592653589793), halfPi = r(1.5707963267948966);
+  final pi = ucrt.r32(3.141592653589793), halfPi = ucrt.r32(1.5707963267948966);
   final out = <double>[];
   for (final (y, turn) in [(-s, 0.0), (-s, pi), (s, -halfPi), (s, halfPi)]) {
     final sin = ucrt.sinf(turn), cos = ucrt.cosf(turn);
-    final d = [r(r(0 * cos) + r(c * sin)), y, r(r(-0.0 * sin) + r(c * cos))];
+    final d = [
+      ucrt.r32(ucrt.r32(0 * cos) + ucrt.r32(c * sin)),
+      y,
+      ucrt.r32(ucrt.r32(-0.0 * sin) + ucrt.r32(c * cos)),
+    ];
     final m = List<double>.filled(16, 0);
     for (var i = 0; i < 3; i++) {
-      m[i * 4 + 2] = r(a * d[i]);
+      m[i * 4 + 2] = ucrt.r32(a * d[i]);
     }
     m[14] = b;
     out.addAll(m);

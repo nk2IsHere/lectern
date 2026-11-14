@@ -70,6 +70,18 @@ class FrameMemory {
   /// cascades' cull dispatches, the skinning's), one lookup a frame.
   final passMemo = <String, Object>{};
 
+  /// Blocks kept from frame to frame by slot ([keepBytes]).
+  final _keptBytes = <String, Uint8List>{};
+
+  /// [fresh], or the block kept under [slot] when it holds the same bytes:
+  /// a block the same as last frame's stays the same object, which the
+  /// plan codec names by id instead of copying again.
+  Uint8List keepBytes(String slot, Uint8List fresh) {
+    final had = _keptBytes[slot];
+    if (had != null && _sameBytes(had, fresh)) return had;
+    return _keptBytes[slot] = fresh;
+  }
+
   /// Each agent's last BufferObject with what it was made from: its object
   /// inputs, world and last world (mesh_draws.dart drawObjectBlock).
   final objectBlocks =
@@ -77,6 +89,14 @@ class FrameMemory {
 }
 
 typedef _LightMemo = (int, Object?, List<double>, List<double>, bool, EnvLight);
+
+bool _sameBytes(Uint8List a, Uint8List b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
 
 /// Whether two lists hold the same doubles, signs of zero included (a
 /// float buffer keeps them).
@@ -112,6 +132,32 @@ T agentMemoIn<T>(
   memo[a.name] = (v, value, a.keysSet);
   return value;
 }
+
+/// [agentMemoIn]'s kept value for [a] in [memo], or [agentMemoMiss] when it
+/// must be made ([agentMemoPut]): a walk over every agent passes no closure,
+/// which would allocate one (and its context) per agent a frame.
+Object? agentMemoGet(Map<String, (int, Object?, Object?)> memo, SceneAgent a) {
+  final v = a.keysVersion;
+  if (v == null) return agentMemoMiss;
+  final had = memo[a.name];
+  if (had != null && had.$1 == v && identical(had.$3, a.keysSet)) {
+    return had.$2;
+  }
+  return agentMemoMiss;
+}
+
+/// Keeps [value], made for [a] after [agentMemoGet] missed.
+T agentMemoPut<T>(
+  Map<String, (int, Object?, Object?)> memo,
+  SceneAgent a,
+  T value,
+) {
+  if (a.keysVersion case final v?) memo[a.name] = (v, value, a.keysSet);
+  return value;
+}
+
+/// [agentMemoGet]'s answer when nothing is kept.
+const agentMemoMiss = Object();
 
 /// One frame being built: the source, the plan context, the camera view
 /// and blocks every group binds, the render settings and the light
@@ -233,15 +279,15 @@ class BuildFrame {
     final kinds = memory.agentMemo['light kinds'] ??= {};
     for (final a in source.agents) {
       // Which of the light kinds the agent is, from its keys.
-      final (isLight, isEnv, isGroup) = agentMemoIn(
-        kinds,
-        a,
-        () => (
+      var kind = agentMemoGet(kinds, a);
+      if (identical(kind, agentMemoMiss)) {
+        kind = agentMemoPut(kinds, a, (
           a.keys('EnvLight - Type') != null,
           a.keys('Env - Groups') != null,
           a.keys('EnvLightGroup - Groups') != null,
-        ),
-      );
+        ));
+      }
+      final (isLight, isEnv, isGroup) = kind as (bool, bool, bool);
       if (isLight) lights.add(_light(memory.lights, a));
       if (isEnv) {
         envs.add(agentMemo(this, a, 'env', () => Environment.fromKeys(a.keys)));
@@ -561,7 +607,7 @@ class FrameBuilder {
     final f = made.$1..everyAgent = true;
     return SceneWarm._(this, f, [
       for (final a in source.agents)
-        if (a.meshes.isNotEmpty && !skip.contains(a.name)) a,
+        if (a.meshes.isNotEmpty && !skip.contains(a.name)) a.frozen,
     ]);
   }
 

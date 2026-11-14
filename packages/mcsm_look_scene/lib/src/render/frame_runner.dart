@@ -311,11 +311,16 @@ class FrameRunner {
     // A prepare for this frame, if any, runs after this point and sets it.
     lastPrepareMs = 0;
     await assets.loadShaders(shadersOf(plan));
+    // Only draws not recorded before: a recorded draw is the same object
+    // with the same textures, loaded when it was new, and the textures are
+    // never dropped (walking every draw's textures each frame allocated an
+    // iterator per draw; perf).
     await assets.loadPngTextures({
       for (final p in plan.passes.whereType<RenderPassPlan>())
         for (final d in p.allDraws)
-          for (final t in d.pixelResources.textures.values)
-            if (t is FileTexture) t.stem,
+          if (_cacheOf(d).setup == null)
+            for (final t in d.pixelResources.textures.values)
+              if (t is FileTexture) t.stem,
     });
     if (pulled case final p?) {
       await p.shaders.loadShaders({
@@ -324,8 +329,13 @@ class FrameRunner {
         for (final r in plan.passes.whereType<RenderPassPlan>())
           if (_pulledPasses.contains(r.name))
             for (final d in r.allDraws)
-              for (final id in [d.vertex, d.pixel])
-                if (id != null && p.shaders.index.shaders.containsKey(id)) id,
+              if (p.shaders.index.shaders.containsKey(d.vertex)) d.vertex,
+        for (final r in plan.passes.whereType<RenderPassPlan>())
+          if (_pulledPasses.contains(r.name))
+            for (final d in r.allDraws)
+              if (d.pixel case final px?
+                  when p.shaders.index.shaders.containsKey(px))
+                px,
       });
     }
     final record = Stopwatch()..start();

@@ -75,6 +75,11 @@ class SceneAgent {
   /// values); null while none touched it.
   TextureSwaps? get textures => _textures;
   final TextureSwaps? _textures;
+
+  /// This agent as it is now, for a holder across frames (a scene's
+  /// warm-up): a source that keeps its agents from frame to frame and
+  /// changes them in place gives a copy.
+  SceneAgent get frozen => this;
 }
 
 /// One agent's texture instances as the game left them: the texture each

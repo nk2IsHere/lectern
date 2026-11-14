@@ -493,8 +493,8 @@ void bindCombatApi(LuaContext ctx) {
           for (final x in [
             f32(k.time),
             k.tangent.toDouble(),
-            ...pad(v.translation, 3).map(f32),
-            ...pad(v.rotation, 4).map(f32),
+            ...pad(v.translation, 3).map((x) => f32(x)),
+            ...pad(v.rotation, 4).map((x) => f32(x)),
           ]) {
             t.setInt(index++, x);
           }

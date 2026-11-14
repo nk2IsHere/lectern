@@ -558,6 +558,9 @@ class _FrameCaches {
   /// The frame's rigs by the Symbol an agent names (mesh_draw_rigs.dart),
   /// for both collections.
   CinRig? Function(Object?)? rigs;
+
+  /// BufferLightEnvData_High: the same for every light group and variant.
+  Uint8List? envDataHigh;
 }
 
 _FrameCaches _cachesOf(BuildFrame f) =>
@@ -768,11 +771,13 @@ Map<String, Uint8List> drawLightBlocks(BuildFrame f, int group, int variant) =>
           keyShadow: f.keyShadow,
         ),
         'BufferLightAmbient': lightAmbientBuffer(m[19]!, f.lights, group),
-        'BufferLightEnvData_High': lightEnvDataHigh(
-          m[15]!,
-          f.lights,
-          shadows: f.lightShadows,
-        ),
+        // Made once a frame (it reads no group or variant), and last
+        // frame's block again while its bytes hold.
+        'BufferLightEnvData_High': _cachesOf(f).envDataHigh ??= f.memory
+            .keepBytes(
+              'BufferLightEnvData_High',
+              lightEnvDataHigh(m[15]!, f.lights, shadows: f.lightShadows),
+            ),
       };
     }();
 

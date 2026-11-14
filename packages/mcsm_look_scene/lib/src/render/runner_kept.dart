@@ -32,9 +32,9 @@ final class _KeptRows {
     Uint8List? camera,
   ) => _KeptRows._(
     plans,
-    Uint8List.fromList(f.instances.bytes.sublist(0, f.instances.length)),
-    Uint8List.fromList(f.boxes.bytes.sublist(0, f.boxes.length)),
-    Uint8List.fromList(f.materials.bytes.sublist(0, f.materials.length)),
+    f.instances.bytes.sublist(0, f.instances.length),
+    f.boxes.bytes.sublist(0, f.boxes.length),
+    f.materials.bytes.sublist(0, f.materials.length),
     Map.of(f.materialAt),
     List.of(f.objectSources),
     [

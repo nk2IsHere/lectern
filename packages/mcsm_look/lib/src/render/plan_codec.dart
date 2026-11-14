@@ -46,6 +46,12 @@ const tagDispatchKept = 26;
 /// How many messages an object may go unused before both sides drop it.
 const planKeep = 30;
 
+/// The same for a byte block, swept every message: a block no draw names
+/// any more (a moving agent's BufferObject of a frame before) is dropped
+/// before a collection can promote its copies on both sides (perf: they
+/// were most of what each young collection promoted).
+const planKeepBlocks = 4;
+
 /// How many strings both sides' string tables hold before the writer
 /// starts them again (a message says so first).
 const planMaxStrings = 1 << 16;
@@ -168,6 +174,7 @@ class PlanWriter {
     _lastDraws = _nowDraws;
     _nowDraws = last..clear();
     if (_message % planKeep == 0) _sweep();
+    _sweepBlocks();
     final restart = _stringIds.length >= planMaxStrings;
     if (restart) _stringIds.clear();
     _int(restart ? 1 : 0);
@@ -201,6 +208,16 @@ class PlanWriter {
     for (var id = 0; id < _objects.length; id++) {
       final o = _objects[id];
       if (o != null && _lastUse[id] <= before) _drop(id);
+    }
+  }
+
+  /// Drops the byte blocks (the ids with a copy sent) unused in the last
+  /// [planKeepBlocks] messages.
+  void _sweepBlocks() {
+    final before = _message - planKeepBlocks;
+    final sent = _sent, lastUse = _lastUse;
+    for (var id = 0; id < sent.length; id++) {
+      if (sent[id] != null && lastUse[id] <= before) _drop(id);
     }
   }
 

@@ -93,30 +93,33 @@ Uint8List lightCinWithRows(
 /// its lights' keys and rotations give.
 Uint8List lightCinBase(Map<String, BufferMember> members, CinRig rig) {
   final b = ConstantBlock(members);
-  final r = ucrt.r32;
-  final gamma = r(2.2);
+  final gamma = ucrt.r32(2.2);
   final cinIntensity = rig._f('Intensity CinLight', 1);
   for (final (slot, light) in [rig.key, rig.rim, rig.fill].indexed) {
     if (light == null) continue;
     final c = keyVector(light.keys, 'CinLight - Color', const [1, 1, 1, 1]);
-    final lit = r(
-      r(light._f('Intensity', 1) * light._f('Dimmer', 1)) * cinIntensity,
+    final lit = ucrt.r32(
+      ucrt.r32(light._f('Intensity', 1) * light._f('Dimmer', 1)) * cinIntensity,
     );
     b.set('sLightCinColor$slot', [
-      for (var i = 0; i < 3; i++) r(ucrt.powf(r(c[i]), gamma) * lit),
+      for (var i = 0; i < 3; i++)
+        ucrt.r32(ucrt.powf(ucrt.r32(c[i]), gamma) * lit),
     ]);
     b.put('sLightCinDiffuseIntensity$slot', light._f('Intensity Diffuse', 1));
     b.put('sLightCinSpecularIntensity$slot', light._f('Intensity Specular', 1));
     final w = light._f('Wrap', 0);
-    final a = r(1 / r(w + 1));
-    b.set('sLightCinWrap$slot', [a, r(a * w)]);
+    final a = ucrt.r32(1 / ucrt.r32(w + 1));
+    b.set('sLightCinWrap$slot', [a, ucrt.r32(a * w)]);
     b.put('sLightCinShadowIntensity$slot', light._f('Shadow Intensity', 0));
     // Normalised as an EnvLight's direction (lighting.md "The light
     // block").
     final z = lightDirection(
-      quatRotate([for (final x in light.rotation) r(x)], const [0, 0, 1]),
+      quatRotate(
+        [for (final x in light.rotation) ucrt.r32(x)],
+        const [0, 0, 1],
+      ),
     );
-    b.set('sLightCinDirection$slot', [for (final x in z) r(-x)]);
+    b.set('sLightCinDirection$slot', [for (final x in z) ucrt.r32(-x)]);
     final hbao = keyEnum(light.keys, 'CinLight - HBAO Participation Type', 0);
     b.put(
       'sLightCinAmbientOcclusion$slot',
@@ -125,10 +128,10 @@ Uint8List lightCinBase(Map<String, BufferMember> members, CinRig rig) {
   }
   final far = rig._f('Shadow Max Distance', 0);
   if (far > 0) {
-    final near = r(far * r(0.7));
-    final inv = r(1 / r(far - near));
+    final near = ucrt.r32(far * ucrt.r32(0.7));
+    final inv = ucrt.r32(1 / ucrt.r32(far - near));
     b.put('sLightCinShadowInvDeltaDistance', inv);
-    b.put('sLightCinShadowMinDistance', r(-r(inv * near)));
+    b.put('sLightCinShadowMinDistance', ucrt.r32(-ucrt.r32(inv * near)));
   }
   b.put('sLightCinLightEnvIntensity', rig.envIntensity);
   b.put('sLightCinEnlightenIntensity', rig._f('Enlighten Intensity', 1));

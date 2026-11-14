@@ -280,11 +280,11 @@ int lightSortKey(EnvLight l) {
   final hi =
       (p > 0 ? (p < 0xfff ? p : 0xfff) : 0) |
       (l.mobility != LightMobility.static_ ? 0x8000 : 0);
-  final r = ucrt.r32;
-  var lum = r(
-    r(r(l.colour[1] * _lg) + r(l.colour[0] * _lr)) + r(l.colour[2] * _lb),
+  var lum = ucrt.r32(
+    ucrt.r32(ucrt.r32(l.colour[1] * _lg) + ucrt.r32(l.colour[0] * _lr)) +
+        ucrt.r32(l.colour[2] * _lb),
   );
-  lum = r(r(lum * r(l.dimmer * l.intensity)) * 255);
+  lum = ucrt.r32(ucrt.r32(lum * ucrt.r32(l.dimmer * l.intensity)) * 255);
   if (!(lum >= 0)) lum = 0;
   final lo = lum - 65535 >= 0 ? 65535 : lum.toInt();
   return (hi << 16) | lo;
@@ -293,13 +293,14 @@ int lightSortKey(EnvLight l) {
 /// Whether the sphere at [c] of radius [radius] reaches inside all six
 /// [planes] (n·c + d ≥ −radius, in the exe's order of operations).
 bool sphereInFrustum(List<double> planes, List<double> c, double radius) {
-  final r = ucrt.r32;
   for (var i = 0; i < 6; i++) {
     final p = i * 4;
-    final d = r(
-      r(
-            r(r(c[1] * planes[p + 1]) + r(c[0] * planes[p])) +
-                r(c[2] * planes[p + 2]),
+    final d = ucrt.r32(
+      ucrt.r32(
+            ucrt.r32(
+                  ucrt.r32(c[1] * planes[p + 1]) + ucrt.r32(c[0] * planes[p]),
+                ) +
+                ucrt.r32(c[2] * planes[p + 2]),
           ) +
           planes[p + 3],
     );
@@ -339,25 +340,29 @@ double _len(double x, double y, double z) => ucrt.sqrtf(x * x + y * y + z * z);
 /// [v] normalised as the exe normalises a light's direction: the squared
 /// length summed y, x, z; below 1e-20 the vector stays as it is.
 List<double> lightDirection(List<double> v) {
-  final r = ucrt.r32;
-  final l2 = r(r(r(v[1] * v[1]) + r(v[0] * v[0])) + r(v[2] * v[2]));
+  final l2 = ucrt.r32(
+    ucrt.r32(ucrt.r32(v[1] * v[1]) + ucrt.r32(v[0] * v[0])) +
+        ucrt.r32(v[2] * v[2]),
+  );
   final len = l2 - _tiny >= 0 ? ucrt.sqrtf(l2) : 1.0;
-  final inv = r(1 / len);
-  return [r(inv * v[0]), r(inv * v[1]), r(inv * v[2])];
+  final inv = ucrt.r32(1 / len);
+  return [ucrt.r32(inv * v[0]), ucrt.r32(inv * v[1]), ucrt.r32(inv * v[2])];
 }
 
 /// Adds an ambient lobe toward [d] of colour [c] and [wrap] to the first
 /// four coefficients of [sh] (band 0, then y, z, x).
 void _addLobe(Float32List sh, List<double> d, List<double> c, double wrap) {
-  final r = ucrt.r32;
-  final w0 = r(r(wrap * _half) + 1);
-  final w1 = r(_twoThirds - r(wrap * _sixth));
+  final w0 = ucrt.r32(ucrt.r32(wrap * _half) + 1);
+  final w1 = ucrt.r32(_twoThirds - ucrt.r32(wrap * _sixth));
   for (var i = 0; i < 4; i++) {
-    sh[i] = r(r(r(c[i] * _band0) * w0) + sh[i]);
+    sh[i] = ucrt.r32(ucrt.r32(ucrt.r32(c[i] * _band0) * w0) + sh[i]);
   }
   for (final (k, axis) in [(1, 1), (2, 2), (3, 0)]) {
     for (var i = 0; i < 4; i++) {
-      sh[k * 4 + i] = r(r(r(r(c[i] * _band1) * w1) * d[axis]) + sh[k * 4 + i]);
+      sh[k * 4 + i] = ucrt.r32(
+        ucrt.r32(ucrt.r32(ucrt.r32(c[i] * _band1) * w1) * d[axis]) +
+            sh[k * 4 + i],
+      );
     }
   }
 }

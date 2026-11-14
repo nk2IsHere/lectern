@@ -194,7 +194,7 @@ extension PropSetKeys on PropSet {
     return false;
   }
 
-  PropValue? _get(int crc, int epoch) {
+  PropValue? _get(Object crc, int epoch) {
     if (_visit == epoch) return null;
     _visit = epoch;
     final v = _keys[crc];

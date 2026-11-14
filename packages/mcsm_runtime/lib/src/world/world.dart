@@ -632,22 +632,46 @@ class AgentWorld {
     String? joint,
     Map<String, JointValue>? pose,
     int depth = 0,
+  }) =>
+      worldInto(agent, Matrix4.zero(), joint: joint, pose: pose, depth: depth);
+
+  /// [worldOf] written into [out] (returned): the parents' matrices are
+  /// scratch per depth, so a frame's placements allocate none (perf).
+  Matrix4 worldInto(
+    String agent,
+    Matrix4 out, {
+    String? joint,
+    Map<String, JointValue>? pose,
+    int depth = 0,
   }) {
-    var m = _matrix(local(agent));
+    final v = local(agent);
+    out.setFromTranslationRotationScale(v.translation, v.rotation, _one);
     final li = parentOf(agent);
     if (li != null && li.attached && depth < 16) {
       final bone =
           li.node == LocationInfo.rootNode || li.node == symbolOf(li.agent)
           ? null
           : li.node;
-      // `parent * m` in place on the fresh parent matrix (the same floats:
-      // operator * is clone()..multiply).
-      m = worldOf(li.agent, joint: bone, depth: depth + 1)..multiply(m);
+      // `parent * m` (operator * is clone()..multiply: the same floats).
+      while (_parents.length <= depth) {
+        _parents.add(Matrix4.zero());
+      }
+      final parent = worldInto(
+        li.agent,
+        _parents[depth],
+        joint: bone,
+        depth: depth + 1,
+      )..multiply(out);
+      out.setFrom(parent);
     }
-    if (joint == null) return m;
+    if (joint == null) return out;
     final j = jointLocal(agent, joint, pose: pose);
-    return j == null ? m : (m..multiply(j));
+    return j == null ? out : (out..multiply(j));
   }
+
+  /// [worldInto]'s parent matrices by depth.
+  final _parents = <Matrix4>[];
+  static final _one = Vector3(1, 1, 1);
 
   /// [agent]'s skeleton joint [joint] (a name or its Symbol) in the agent's
   /// root space under [pose] (default: the last pose; joints it lacks are
@@ -660,7 +684,7 @@ class AgentWorld {
     String agent,
     String joint, {
     Map<String, JointValue>? pose,
-    Map<int, Matrix4>? prefixes,
+    JointPrefixes? prefixes,
   }) => jointPoser(agent, pose: pose)?.local(joint, prefixes: prefixes);
 
   /// [jointLocal]'s lookups for [agent] (its skeleton and pose), made once
@@ -680,9 +704,6 @@ class AgentWorld {
       packed != null && identical(packed.$1, sk) ? packed.$2 : null,
     );
   }
-
-  static Matrix4 _matrix(JointValue v) =>
-      Matrix4.compose(v.translation, v.rotation, Vector3(1, 1, 1));
 
   /// Lerp translation, shortest-arc slerp rotation (`Quaternion::Slerp`).
   static JointValue blend(JointValue a, JointValue b, double w) {
@@ -729,7 +750,7 @@ final class JointPoser {
 
   /// Joint [joint] (a name or its Symbol) in the agent's root space; null
   /// without such a joint. [prefixes] as AgentWorld.jointLocal takes them.
-  Matrix4? local(String joint, {Map<int, Matrix4>? prefixes}) {
+  Matrix4? local(String joint, {JointPrefixes? prefixes}) {
     final i = indexOf(joint);
     return i == null ? null : localAt(i, prefixes: prefixes);
   }
@@ -743,39 +764,33 @@ final class JointPoser {
   /// Joint [joint]'s (a name or its Symbol) index in the skeleton; null
   /// without such a joint.
   int? indexOf(String joint) {
-    final sk = _sk;
-    int? find(String j) {
-      for (final (i, x) in sk.joints.indexed) {
-        if (x.name == j || symbolOf(x.name) == j || x.name == symbolOf(j)) {
-          return i;
-        }
-      }
-      return null;
-    }
-
     // Per skeleton and name (the look-at input asks every frame; perf).
-    final byName = _jointIndex[sk] ??= {};
+    final byName = _jointIndex[_sk] ??= {};
     return byName.containsKey(joint)
         ? byName[joint]
-        : (byName[joint] = find(joint));
+        : (byName[joint] = _find(_sk, joint));
   }
 
-  /// Joint [i] ([indexOf]) in the agent's root space, as [local].
-  Matrix4 localAt(int i, {Map<int, Matrix4>? prefixes}) {
+  static int? _find(SkeletonData sk, String j) {
+    for (final (i, x) in sk.joints.indexed) {
+      if (x.name == j || symbolOf(x.name) == j || x.name == symbolOf(j)) {
+        return i;
+      }
+    }
+    return null;
+  }
+
+  /// Joint [i] ([indexOf]) in the agent's root space, as [local]; written
+  /// into [into] when given (returned), else into a new matrix.
+  Matrix4 localAt(int i, {JointPrefixes? prefixes, Matrix4? into}) {
     final sk = _sk;
     // The chain from the root joint, per skeleton and joint (perf).
-    final chain = (_chains[sk] ??= List.filled(sk.joints.length, null))[i] ??=
-        () {
-          final up = <int>[];
-          for (var k = i; k >= 0; k = sk.joints[k].parent) {
-            up.add(k);
-          }
-          return Int32List.fromList(up.reversed.toList());
-        }();
+    final chains = _chains[sk] ??= List.filled(sk.joints.length, null);
+    final chain = chains[i] ??= _chain(sk, i);
     final byIndex = _byIndex, p = _pose;
     // `m = m * compose(...)` per joint, in place with one scratch matrix
     // (the same floats).
-    final m = Matrix4.identity();
+    final m = into == null ? Matrix4.identity() : (into..setIdentity());
     final t = _scratch;
     var from = 0;
     if (prefixes != null) {
@@ -793,13 +808,47 @@ final class JointPoser {
       final v = byIndex != null ? byIndex[k] : (p[j.name] ?? j.rest);
       t.setFromTranslationRotationScale(v.translation, v.rotation, _one);
       m.multiply(t);
-      if (prefixes != null) prefixes[k] = m.clone();
+      prefixes?.keep(k, m);
     }
     return m;
+  }
+
+  static Int32List _chain(SkeletonData sk, int i) {
+    final up = <int>[];
+    for (var k = i; k >= 0; k = sk.joints[k].parent) {
+      up.add(k);
+    }
+    return Int32List.fromList(up.reversed.toList());
   }
 
   static final _jointIndex = Expando<Map<String, int?>>('joint index');
   static final _chains = Expando<List<Int32List?>>('joint chains');
   static final _scratch = Matrix4.zero();
   static final _one = Vector3(1, 1, 1);
+}
+
+/// Chain products by joint index for one agent and pose (JointPoser.localAt
+/// continues a joint from its nearest ancestor's): its matrices are kept
+/// from frame to frame, and [clear] only moves the stamp that says which
+/// hold (perf: a palette's joints made a matrix each, every frame).
+final class JointPrefixes {
+  final _matrices = <Matrix4?>[];
+  var _stamps = Int32List(0);
+  int _stamp = 1;
+
+  void clear() => _stamp++;
+
+  Matrix4? operator [](int k) =>
+      k < _stamps.length && _stamps[k] == _stamp ? _matrices[k] : null;
+
+  void keep(int k, Matrix4 m) {
+    if (k >= _stamps.length) {
+      _stamps = Int32List(k + 32)..setAll(0, _stamps);
+      while (_matrices.length < _stamps.length) {
+        _matrices.add(null);
+      }
+    }
+    (_matrices[k] ??= Matrix4.zero()).setFrom(m);
+    _stamps[k] = _stamp;
+  }
 }

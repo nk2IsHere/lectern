@@ -249,18 +249,16 @@ extension _ChoreGather on ChoreEngine {
               final q = solved && la.last != null
                   ? lookAtHostRotation(la.last!)
                   : const [0.0, 0.0, 0.0, 1.0];
-              layer.private
-                  .putIfAbsent(j, () => [])
-                  .add(
-                    jointEntry(
-                      JointValue(
-                        Quaternion(q[0], q[1], q[2], q[3]),
-                        Vector3.zero(),
-                      ),
-                      priority: rc.priority,
-                      weight: w,
-                    ),
-                  );
+              (layer.private[j] ??= []).add(
+                jointEntry(
+                  JointValue(
+                    Quaternion(q[0], q[1], q[2], q[3]),
+                    Vector3.zero(),
+                  ),
+                  priority: rc.priority,
+                  weight: w,
+                ),
+              );
             }
           }
           // Until a first solution the layer stays out (a target-less

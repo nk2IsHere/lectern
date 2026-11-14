@@ -147,24 +147,12 @@ class Runtime {
     } else if (_viewByName[lowerName(agent)] case final v?) {
       return v;
     }
-    final name = a?.name ?? agent;
-    var made = false;
-    final view = _views.putIfAbsent(lowerName(_qualified(agent, a)), () {
-      made = true;
-      final outer = _viewing;
-      _viewing = true;
-      try {
-        return PropertyView(
-          name,
-          agentSet(name, entry: a),
-          _onProperty,
-          transient: agentTransientSet(name, entry: a),
-        );
-      } finally {
-        _viewing = outer;
-      }
-    });
-    if (made) {
+    final key = lowerName(_qualified(agent, a));
+    var view = _views[key];
+    if (view == null) {
+      // Made outside a closure: one capturing a local gives every call a
+      // context, cache hits included (perf).
+      view = _views[key] = _newView(a?.name ?? agent, a);
       propertyAgentList.add(view.agent);
       (_setAgents[view.set] ??= []).add(view.agent);
       onTouch?.call('view', agent, entry);
@@ -175,6 +163,21 @@ class Runtime {
       _viewByName[lowerName(agent)] = view;
     }
     return view;
+  }
+
+  PropertyView _newView(String name, SliceAgent? a) {
+    final outer = _viewing;
+    _viewing = true;
+    try {
+      return PropertyView(
+        name,
+        agentSet(name, entry: a),
+        _onProperty,
+        transient: agentTransientSet(name, entry: a),
+      );
+    } finally {
+      _viewing = outer;
+    }
   }
 
   // Views are never dropped: found once per entry or plain name (perf).

@@ -5,6 +5,7 @@
 // Footsteps2 reads (formats/s2/frame.md "Skeletons mix only for drawn
 // agents"). The same rule runs headless and in the player's sim, from the
 // session's own state, so both agree with each other frame for frame.
+import 'dart:collection';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -56,8 +57,8 @@ class DrawnAgents {
   bool ready = false;
 
   /// Each mesh's stored box and sphere (min, max, centre, radius) by stem;
-  /// null when the slice has no bounds for it.
-  final _bounds = <String, Float64List?>{};
+  /// [_noBox] when the slice has no bounds for it.
+  final _bounds = <String, Float64List>{};
 
   /// Whether [agent]'s skeleton mixed in the last render step.
   bool mixedLast(String agent) => !ready || mixed.contains(agent.toLowerCase());
@@ -103,30 +104,43 @@ class DrawnAgents {
   bool _agentInView(SceneAgent a, List<double> planes) {
     // `Render Cull` off: never culled, so drawn every frame it shows.
     if (a.keys('Render Cull') == false) return true;
-    final box = _unions.putIfAbsent(a.meshes.join('\n'), () {
-      final u = Float64List.fromList([
-        double.infinity,
-        double.infinity,
-        double.infinity,
-        -double.infinity,
-        -double.infinity,
-        -double.infinity,
-      ]);
-      for (final stem in a.meshes) {
-        final b = _bounds.putIfAbsent(stem, () => _readBounds(stem));
-        if (b == null) return null;
-        for (var c = 0; c < 3; c++) {
-          u[c] = math.min(u[c], b[c]);
-          u[3 + c] = math.max(u[3 + c], b[3 + c]);
-        }
-      }
-      return u;
-    });
+    // By the mesh list itself first (a source keeps it while the agent's
+    // keys hold): its stems joined made a string a frame (perf).
+    final kept = _unionOf[a.meshes] ??= _union(a.meshes) ?? _noBox;
+    final box = identical(kept, _noBox) ? null : kept;
     return box == null || boxInView(box, viewWorldOf(a), planes);
+  }
+
+  /// [meshes]' union box (by their stems joined), null when one lacks
+  /// bounds.
+  Float64List? _union(List<String> meshes) {
+    final key = meshes.join('\n');
+    if (_unions.containsKey(key)) return _unions[key];
+    final u = Float64List.fromList([
+      double.infinity,
+      double.infinity,
+      double.infinity,
+      -double.infinity,
+      -double.infinity,
+      -double.infinity,
+    ]);
+    for (final stem in meshes) {
+      final b = _bounds[stem] ??= _readBounds(stem) ?? _noBox;
+      if (identical(b, _noBox)) return _unions[key] = null;
+      for (var c = 0; c < 3; c++) {
+        u[c] = math.min(u[c], b[c]);
+        u[3 + c] = math.max(u[3 + c], b[3 + c]);
+      }
+    }
+    return _unions[key] = u;
   }
 
   /// Each mesh list's union box, by its stems; null when one lacks bounds.
   final _unions = <String, Float64List?>{};
+
+  /// [_unions] by the list object ([_noBox]: no box).
+  final _unionOf = HashMap<List<String>, Float64List>.identity();
+  static final _noBox = Float64List(0);
 
   /// The shown camera's six frustum planes, from the view and projection
   /// the frame's BufferCamera holds.

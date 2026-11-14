@@ -109,11 +109,17 @@ List<MeshDraw> _mainOrder(
       last = d.agent;
       ranks = materials[d.agent.name] ??= HashMap.identity();
     }
+    // Looked up and added without putIfAbsent's closures: two per draw a
+    // frame, and their context (perf).
+    final name = program(d);
+    final p = programs[name] ?? (programs[name] = programs.length);
+    var rank = ranks[d.material];
+    if (rank == null) ranks[d.material] = rank = nMaterials++;
     keys.add(
       (_alphaTestModes.contains(d.blendMode) ? 2 : 0) << 60 |
           _layer(d) << 44 |
-          programs.putIfAbsent(program(d), () => programs.length) << 22 |
-          ranks.putIfAbsent(d.material, () => nMaterials++),
+          p << 22 |
+          rank,
     );
   }
   return _sorted(list, keys);

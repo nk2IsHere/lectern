@@ -125,30 +125,41 @@ class PlanReader {
     return o;
   }
 
-  /// The next value: null, an object read before, or one defined here
-  /// (its tag already read is passed to [define]), kept by id when it is
-  /// of a kind the writer keeps.
-  T? _value<T extends Object>(T Function(int tag) define) {
+  /// The next value's tag: for null ([tagNull]) and an object read before
+  /// ([tagRef]) the value is [_found]; any other tag's value is defined by
+  /// the reader's `…Of(tag)` and passed to [_done]. Without a closure per
+  /// value (each read allocated one and its context; perf).
+  int _tag() {
     final tag = _int();
-    if (tag == tagNull) return null;
-    if (tag == tagRef) return _objects[_int()]! as T;
-    final o = define(tag);
-    return switch (tag) {
-      tagBytes ||
-      tagRole ||
-      tagSampler ||
-      tagFile ||
-      tagConstant ||
-      tagRegisters => _keep(o),
-      _ => o,
-    };
+    _found = tag == tagRef ? _objects[_int()] : null;
+    return tag;
   }
 
-  Uint8List? _block() => _value((tag) {
+  Object? _found;
+
+  /// [o], defined for [tag], kept by id when it is of a kind the writer
+  /// keeps.
+  T _done<T extends Object>(int tag, T o) => switch (tag) {
+    tagBytes ||
+    tagRole ||
+    tagSampler ||
+    tagFile ||
+    tagConstant ||
+    tagRegisters => _keep(o),
+    _ => o,
+  };
+
+  Uint8List? _block() {
+    final tag = _tag();
+    if (tag <= tagRef) return _found as Uint8List?;
+    return _done(tag, _blockOf(tag));
+  }
+
+  Uint8List _blockOf(int tag) {
     if (tag == tagRole) return FrameRole(_string()).block;
     _expect(tag, tagBytes);
     return _m.bytes[_int()];
-  });
+  }
 
   void _expect(int tag, int want) {
     if (tag != want) {
@@ -211,7 +222,13 @@ class PlanReader {
     );
   }
 
-  TargetSpec _targetSpec() => _value((tag) {
+  TargetSpec _targetSpec() {
+    final tag = _tag();
+    if (tag <= tagRef) return _found as TargetSpec;
+    return _done(tag, _targetSpecOf(tag));
+  }
+
+  TargetSpec _targetSpecOf(int tag) {
     _expect(tag, tagTargetSpec);
     final w = _int(), h = _int();
     final format = _string();
@@ -226,9 +243,15 @@ class PlanReader {
       storage: bits & 1 != 0,
       volume: bits & 2 != 0,
     );
-  })!;
+  }
 
-  Attachment? _attachment() => _value((tag) {
+  Attachment? _attachment() {
+    final tag = _tag();
+    if (tag <= tagRef) return _found as Attachment?;
+    return _done(tag, _attachmentOf(tag));
+  }
+
+  Attachment _attachmentOf(int tag) {
     _expect(tag, tagAttachment);
     final target = _string();
     final mip = _int(), layer = _int();
@@ -244,7 +267,7 @@ class PlanReader {
       clearDepth: depth,
       clearStencil: _intOrNull(),
     );
-  });
+  }
 
   DrawPlan _draw() {
     final tag = _int();
@@ -291,49 +314,65 @@ class PlanReader {
     return r;
   }
 
-  TextureRef _texture() => _value<TextureRef>(
-    (tag) => switch (tag) {
-      tagFile => FileTexture(_string(), srgb: _flag()),
-      tagTarget => TargetTexture(
-        _string(),
-        mip: _int(),
-        mips: _int(),
-        layer: _int(),
-        layers: _int(),
-        srgb: _flag(),
-      ),
-      tagBufferTex => BufferTexture(_block()!, _string()),
-      tagConstant => () {
-        final texel = _block()!;
-        final format = _string();
-        final type = _string();
-        final w = _int(), h = _int();
-        return ConstantTexture(
-          format,
-          texel,
-          type: type,
-          width: w == 0 ? null : w,
-          height: h == 0 ? null : h,
-        );
-      }(),
-      tagBufferTexRef => BufferTextureRef(_bufferRef()!),
-      _ => throw StateError('s2 plan message: tag $tag is no texture'),
-    },
-  )!;
+  TextureRef _texture() {
+    final tag = _tag();
+    if (tag <= tagRef) return _found as TextureRef;
+    return _done(tag, _textureOf(tag));
+  }
 
-  StorageRef _storage() => _value<StorageRef>(
-    (tag) => switch (tag) {
-      tagBufferRef => _bufferRefFields(),
-      tagInlineBuffer => InlineBuffer(_block()!, format: _stringOrNull()),
-      tagImage => ImageRef(_string(), mip: _int(), layer: _int()),
-      _ => throw StateError('s2 plan message: tag $tag is no storage'),
-    },
-  )!;
+  TextureRef _textureOf(int tag) => switch (tag) {
+    tagFile => FileTexture(_string(), srgb: _flag()),
+    tagTarget => TargetTexture(
+      _string(),
+      mip: _int(),
+      mips: _int(),
+      layer: _int(),
+      layers: _int(),
+      srgb: _flag(),
+    ),
+    tagBufferTex => BufferTexture(_block()!, _string()),
+    tagConstant => _constantTexture(),
+    tagBufferTexRef => BufferTextureRef(_bufferRef()!),
+    _ => throw StateError('s2 plan message: tag $tag is no texture'),
+  };
 
-  BufferRef? _bufferRef() => _value((tag) {
+  ConstantTexture _constantTexture() {
+    final texel = _block()!;
+    final format = _string();
+    final type = _string();
+    final w = _int(), h = _int();
+    return ConstantTexture(
+      format,
+      texel,
+      type: type,
+      width: w == 0 ? null : w,
+      height: h == 0 ? null : h,
+    );
+  }
+
+  StorageRef _storage() {
+    final tag = _tag();
+    if (tag <= tagRef) return _found as StorageRef;
+    return _done(tag, _storageOf(tag));
+  }
+
+  StorageRef _storageOf(int tag) => switch (tag) {
+    tagBufferRef => _bufferRefFields(),
+    tagInlineBuffer => InlineBuffer(_block()!, format: _stringOrNull()),
+    tagImage => ImageRef(_string(), mip: _int(), layer: _int()),
+    _ => throw StateError('s2 plan message: tag $tag is no storage'),
+  };
+
+  BufferRef? _bufferRef() {
+    final tag = _tag();
+    if (tag <= tagRef) return _found as BufferRef?;
+    return _done(tag, _bufferRefOf(tag));
+  }
+
+  BufferRef _bufferRefOf(int tag) {
     _expect(tag, tagBufferRef);
     return _bufferRefFields();
-  });
+  }
 
   BufferRef _bufferRefFields() {
     final buffer = _string();
@@ -347,7 +386,13 @@ class PlanReader {
     );
   }
 
-  SamplerState _sampler() => _value((tag) {
+  SamplerState _sampler() {
+    final tag = _tag();
+    if (tag <= tagRef) return _found as SamplerState;
+    return _done(tag, _samplerOf(tag));
+  }
+
+  SamplerState _samplerOf(int tag) {
     _expect(tag, tagSampler);
     final bits = _int();
     final address = _stringList();
@@ -366,9 +411,15 @@ class PlanReader {
       lodBias: lodBias,
       border: _string(),
     );
-  })!;
+  }
 
-  DrawState _state() => _value((tag) {
+  DrawState _state() {
+    final tag = _tag();
+    if (tag <= tagRef) return _found as DrawState;
+    return _done(tag, _stateOf(tag));
+  }
+
+  DrawState _stateOf(int tag) {
     _expect(tag, tagState);
     final blends = [for (var n = _int(); n > 0; n--) _blend()];
     final stencil = _stencil();
@@ -389,9 +440,15 @@ class PlanReader {
       topology: _string(),
       stencil: stencil,
     );
-  })!;
+  }
 
-  Blend _blend() => _value((tag) {
+  Blend _blend() {
+    final tag = _tag();
+    if (tag <= tagRef) return _found as Blend;
+    return _done(tag, _blendOf(tag));
+  }
+
+  Blend _blendOf(int tag) {
     _expect(tag, tagBlend);
     final enabled = _flag();
     final color = _stringList(), alpha = _stringList();
@@ -401,9 +458,15 @@ class PlanReader {
       alpha: alpha,
       writeMask: _int(),
     );
-  })!;
+  }
 
-  Stencil? _stencil() => _value((tag) {
+  Stencil? _stencil() {
+    final tag = _tag();
+    if (tag <= tagRef) return _found as Stencil?;
+    return _done(tag, _stencilOf(tag));
+  }
+
+  Stencil _stencilOf(int tag) {
     _expect(tag, tagStencil);
     final func = _string(), passOp = _string();
     return Stencil(
@@ -412,29 +475,35 @@ class PlanReader {
       readMask: _int(),
       writeMask: _int(),
     );
-  });
+  }
 
-  DrawGeometry _geometry() => _value<DrawGeometry>(
-    (tag) => switch (tag) {
-      tagMesh => _mesh(),
-      tagInline => () {
-        final bytes = _block()!;
-        final indices = _block();
-        final registers = _registers();
-        final stride = _int(), count = _int();
-        return InlineGeometry(
-          bytes,
-          stride,
-          registers,
-          count,
-          instances: _int(),
-          indices: indices,
-        );
-      }(),
-      tagScreen => ScreenGeometry(_int(), instances: _int()),
-      _ => throw StateError('s2 plan message: tag $tag is no geometry'),
-    },
-  )!;
+  DrawGeometry _geometry() {
+    final tag = _tag();
+    if (tag <= tagRef) return _found as DrawGeometry;
+    return _done(tag, _geometryOf(tag));
+  }
+
+  DrawGeometry _geometryOf(int tag) => switch (tag) {
+    tagMesh => _mesh(),
+    tagInline => _inlineGeometry(),
+    tagScreen => ScreenGeometry(_int(), instances: _int()),
+    _ => throw StateError('s2 plan message: tag $tag is no geometry'),
+  };
+
+  InlineGeometry _inlineGeometry() {
+    final bytes = _block()!;
+    final indices = _block();
+    final registers = _registers();
+    final stride = _int(), count = _int();
+    return InlineGeometry(
+      bytes,
+      stride,
+      registers,
+      count,
+      instances: _int(),
+      indices: indices,
+    );
+  }
 
   DrawMeshGeometry _mesh() {
     final mesh = _string();
@@ -459,7 +528,13 @@ class PlanReader {
     );
   }
 
-  Map<int, (String, int)> _registers() => _value((tag) {
+  Map<int, (String, int)> _registers() {
+    final tag = _tag();
+    if (tag <= tagRef) return _found as Map<int, (String, int)>;
+    return _done(tag, _registersOf(tag));
+  }
+
+  Map<int, (String, int)> _registersOf(int tag) {
     _expect(tag, tagRegisters);
     final out = <int, (String, int)>{};
     for (var n = _int(); n > 0; n--) {
@@ -468,5 +543,5 @@ class PlanReader {
       out[register] = (format, _int());
     }
     return out;
-  })!;
+  }
 }

@@ -80,28 +80,24 @@ class _Layer {
         : c.type == 'LocationInfo'
         ? const LocationOps()
         : const StepOps<Object?>();
-    props
-        .putIfAbsent(key, () => [])
-        .add(
-          MixEntry<Object?>(
-            f != null
-                ? f.evalFloat(t)
-                : c.isColor
-                ? c.colorAt(t)
-                : _mapped(
-                    engine,
-                    resolveIn,
-                    c.type == 'LocationInfo'
-                        ? c.locationAt(t)
-                        : c.values.step(t),
-                  ),
-            priority: priority,
-            weight: weight,
-            additiveMix: additiveMix,
-            // 0x10000: the value lands in the additive slot (strings never show).
-            additive: c.additive,
-          ),
-        );
+    (props[key] ??= []).add(
+      MixEntry<Object?>(
+        f != null
+            ? f.evalFloat(t)
+            : c.isColor
+            ? c.colorAt(t)
+            : _mapped(
+                engine,
+                resolveIn,
+                c.type == 'LocationInfo' ? c.locationAt(t) : c.values.step(t),
+              ),
+        priority: priority,
+        weight: weight,
+        additiveMix: additiveMix,
+        // 0x10000: the value lands in the additive slot (strings never show).
+        additive: c.additive,
+      ),
+    );
   }
 
   /// A texture-instance value ([_textureMark]): mixed like a property of
@@ -119,17 +115,15 @@ class _Layer {
     propOps[key] ??= f != null
         ? const _FloatValues()
         : const StepOps<Object?>();
-    props
-        .putIfAbsent(key, () => [])
-        .add(
-          MixEntry<Object?>(
-            f != null ? f.evalFloat(t) : c.values.step(t),
-            priority: priority,
-            weight: weight,
-            additiveMix: additiveMix,
-            additive: c.additive,
-          ),
-        );
+    (props[key] ??= []).add(
+      MixEntry<Object?>(
+        f != null ? f.evalFloat(t) : c.values.step(t),
+        priority: priority,
+        weight: weight,
+        additiveMix: additiveMix,
+        additive: c.additive,
+      ),
+    );
     _textureNames[c.crc] = c.name;
   }
 
@@ -258,7 +252,7 @@ class _Layer {
       for (final MapEntry(:key, :value) in p.private.entries) {
         addJointEntriesTo(
           value,
-          private.putIfAbsent(key, () => []),
+          (private[key] ??= []),
           priority: priority,
           additiveMix: additiveMix,
           maskScale: maskScale,

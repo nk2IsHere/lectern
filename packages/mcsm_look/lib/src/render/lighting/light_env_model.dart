@@ -69,19 +69,20 @@ class EnvLight {
   }) {
     double f(String k, double d) => ucrt.r32(_num(key('EnvLight - $k'), d));
     bool b(String k) => key('EnvLight - $k') != false;
-    final r = ucrt.r32;
-    final q = [for (final x in rotation) r(x)];
+    final q = [for (final x in rotation) ucrt.r32(x)];
     final local = key('EnvLight - Local Position');
-    final p = [for (final x in position) r(x)];
+    final p = [for (final x in position) ucrt.r32(x)];
     if (local is List && local.length >= 3) {
-      final o = quatRotate(q, [for (var i = 0; i < 3; i++) r(_d(local[i]))]);
+      final o = quatRotate(q, [
+        for (var i = 0; i < 3; i++) ucrt.r32(_d(local[i])),
+      ]);
       for (var i = 0; i < 3; i++) {
-        p[i] = r(p[i] + o[i]);
+        p[i] = ucrt.r32(p[i] + o[i]);
       }
     }
     final lq = key('EnvLight - Local Rotation');
     final world = lq is List && lq.length >= 4
-        ? _mul(q, [for (var i = 0; i < 4; i++) r(_d(lq[i]))])
+        ? _mul(q, [for (var i = 0; i < 4; i++) ucrt.r32(_d(lq[i]))])
         : q;
     final internal = key('__T3LightEnvInternalData__');
     final layers = [-1, -1, -1];
@@ -114,7 +115,7 @@ class EnvLight {
       specular: f('Intensity Specular', 1),
       nprBanding: f('NPR Banding', 0),
       nprThresholds: nt is List && nt.length >= 3
-          ? [for (var i = 0; i < 3; i++) r(_d(nt[i]))]
+          ? [for (var i = 0; i < 3; i++) ucrt.r32(_d(nt[i]))]
           : const [0.1, 0.3, 0.6],
       wrap: f('Wrap', 0),
       radius: f('Radius', 1),
@@ -293,26 +294,39 @@ List<double> _colour(Object? c) => [
 /// [v] turned by the quaternion [q] (x, y, z, w) in float32, in the exe's
 /// order: t = 2 (q × v), v + w t + q × t.
 List<double> quatRotate(List<double> q, List<double> v) {
-  final r = ucrt.r32;
   final (qx, qy, qz, qw) = (q[0], q[1], q[2], q[3]);
   final two = 2.0;
-  final tx = r(r(r(v[2] * qy) - r(v[1] * qz)) * two);
-  final ty = r(r(r(v[0] * qz) - r(v[2] * qx)) * two);
-  final tz = r(r(r(v[1] * qx) - r(v[0] * qy)) * two);
+  final tx = ucrt.r32(
+    ucrt.r32(ucrt.r32(v[2] * qy) - ucrt.r32(v[1] * qz)) * two,
+  );
+  final ty = ucrt.r32(
+    ucrt.r32(ucrt.r32(v[0] * qz) - ucrt.r32(v[2] * qx)) * two,
+  );
+  final tz = ucrt.r32(
+    ucrt.r32(ucrt.r32(v[1] * qx) - ucrt.r32(v[0] * qy)) * two,
+  );
   return [
-    r(r(r(tz * qy) - r(ty * qz)) + r(r(tx * qw) + v[0])),
-    r(r(r(tx * qz) - r(tz * qx)) + r(r(ty * qw) + v[1])),
-    r(r(r(ty * qx) - r(tx * qy)) + r(r(tz * qw) + v[2])),
+    ucrt.r32(
+      ucrt.r32(ucrt.r32(tz * qy) - ucrt.r32(ty * qz)) +
+          ucrt.r32(ucrt.r32(tx * qw) + v[0]),
+    ),
+    ucrt.r32(
+      ucrt.r32(ucrt.r32(tx * qz) - ucrt.r32(tz * qx)) +
+          ucrt.r32(ucrt.r32(ty * qw) + v[1]),
+    ),
+    ucrt.r32(
+      ucrt.r32(ucrt.r32(ty * qx) - ucrt.r32(tx * qy)) +
+          ucrt.r32(ucrt.r32(tz * qw) + v[2]),
+    ),
   ];
 }
 
 /// The quaternion product a ⊗ b in float32.
 List<double> _mul(List<double> a, List<double> b) {
-  final r = ucrt.r32;
   return [
-    r(a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1]),
-    r(a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0]),
-    r(a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3]),
-    r(a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]),
+    ucrt.r32(a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1]),
+    ucrt.r32(a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0]),
+    ucrt.r32(a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3]),
+    ucrt.r32(a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]),
   ];
 }

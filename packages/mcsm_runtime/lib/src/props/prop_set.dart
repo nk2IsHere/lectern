@@ -300,10 +300,14 @@ class PropSet {
 
   /// The value: own keys, then the parents depth first in list order.
   PropValue? get(int crc) {
-    final v = _keys[crc];
+    // The key boxed once for the whole walk: a crc64 seldom fits a small
+    // integer, and each set's lookup with the unboxed int boxed it again
+    // (perf: most of the sim's boxed integers).
+    final Object key = crc;
+    final v = _keys[key];
     if (v != null || parents.isEmpty) return v;
     _epoch++;
-    return _get(crc, _epoch);
+    return _get(key, _epoch);
   }
 
   bool has(int crc) => get(crc) != null;
