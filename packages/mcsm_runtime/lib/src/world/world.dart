@@ -805,8 +805,22 @@ final class JointPoser {
     for (var c = from; c < chain.length; c++) {
       final k = chain[c];
       final j = sk.joints[k];
-      final v = byIndex != null ? byIndex[k] : (p[j.name] ?? j.rest);
-      t.setFromTranslationRotationScale(v.translation, v.rotation, _one);
+      if (byIndex == null &&
+          p is PoseReader &&
+          (p as PoseReader).readJoint(
+            j.name,
+            _readRotation,
+            _readTranslation,
+          )) {
+        t.setFromTranslationRotationScale(
+          _readTranslation,
+          _readRotation,
+          _one,
+        );
+      } else {
+        final v = byIndex != null ? byIndex[k] : (p[j.name] ?? j.rest);
+        t.setFromTranslationRotationScale(v.translation, v.rotation, _one);
+      }
       m.multiply(t);
       prefixes?.keep(k, m);
     }
@@ -824,6 +838,10 @@ final class JointPoser {
   static final _jointIndex = Expando<Map<String, int?>>('joint index');
   static final _chains = Expando<List<Int32List?>>('joint chains');
   static final _scratch = Matrix4.zero();
+
+  /// A [PoseReader]'s joint as read (no JointValue per joint read).
+  static final _readRotation = Quaternion.identity();
+  static final _readTranslation = Vector3.zero();
   static final _one = Vector3(1, 1, 1);
 }
 
@@ -851,4 +869,13 @@ final class JointPrefixes {
     (_matrices[k] ??= Matrix4.zero()).setFrom(m);
     _stamps[k] = _stamp;
   }
+}
+
+/// A pose whose joints read into the caller's vector_math objects, the
+/// same float32 values its [Map] view gives as a new [JointValue] (perf:
+/// the replica's packed poses made one per joint of every chain walked).
+abstract interface class PoseReader {
+  /// Joint [name]'s rotation and translation into [q] and [t]; false when
+  /// the pose lacks the joint.
+  bool readJoint(String name, Quaternion q, Vector3 t);
 }

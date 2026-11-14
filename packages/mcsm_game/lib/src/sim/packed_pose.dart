@@ -10,6 +10,7 @@ import 'dart:ffi';
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show PoseReader;
 import 'package:vector_math/vector_math.dart';
 
 import 'pose_store.dart';
@@ -26,7 +27,8 @@ final class PoseKeys {
 /// each read makes a new [JointValue] (equal to the engine's, bit for bit).
 /// It crosses the boundary unbound ([skeleton] is the sim's id) and is bound
 /// on the replica ([bind]) before anything reads it.
-final class PackedPose extends MapBase<String, JointValue> {
+final class PackedPose extends MapBase<String, JointValue>
+    implements PoseReader {
   /// A pose over its own list.
   PackedPose(this.skeleton, Float32List data)
     : address = 0,
@@ -89,6 +91,16 @@ final class PackedPose extends MapBase<String, JointValue> {
       Quaternion(d[o], d[o + 1], d[o + 2], d[o + 3]),
       Vector3(d[o + 4], d[o + 5], d[o + 6]),
     );
+  }
+
+  @override
+  bool readJoint(String name, Quaternion q, Vector3 t) {
+    final i = _k._index[name];
+    if (i == null) return false;
+    final o = i * 7, d = data;
+    q.setValues(d[o], d[o + 1], d[o + 2], d[o + 3]);
+    t.setValues(d[o + 4], d[o + 5], d[o + 6]);
+    return true;
   }
 
   @override
