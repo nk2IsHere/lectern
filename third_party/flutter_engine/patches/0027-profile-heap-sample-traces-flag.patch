@@ -1,5 +1,5 @@
 From ee1d67ef0d65202517af0fbfad1fb2a817a5b62c Mon Sep 17 00:00:00 2001
-From: Nik Kozlov <nikkoz893@gmail.com>
+From: mcsm <mcsm@localhost>
 Date: Sat, 14 Nov 2026 13:26:32 +0100
 Subject: [PATCH] shell (mcsm): profile builds accept --heap_sample_traces
  (allocation by call site, weighted by bytes; the Dart patch
