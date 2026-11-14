@@ -25,6 +25,10 @@ final class ViewAgent {
 
 /// What the player reads of the game: [apply] each frame's snapshot.
 class GameView {
+  /// The agents' states map this view made (runtime.states while no one
+  /// else set it), which [apply] changes in place.
+  Map<String, AgentState>? _states;
+
   /// [log]: the sim's own event log (one isolate), else a replica log whose
   /// adds are forwarded to the sim as [LogOp]s.
   GameView(this.slice, {EventLog? log})
@@ -140,9 +144,18 @@ class GameView {
     }
     if (f.stateOrder case final order?) {
       final old = runtime.states;
-      runtime.states = {for (final k in order) k: f.states[k] ?? old[k]!};
+      runtime.states = _states = {
+        for (final k in order) k: f.states[k] ?? old[k]!,
+      };
     } else if (f.states.isNotEmpty) {
-      runtime.states = {...runtime.states, ...f.states};
+      // The view's own map, changed in place: the replica reads it within
+      // the frame and keeps no earlier one (perf: a copy of every agent's
+      // state each frame, on the UI and the build isolate).
+      if (identical(runtime.states, _states)) {
+        runtime.states.addAll(f.states);
+      } else {
+        runtime.states = _states = {...runtime.states, ...f.states};
+      }
     }
     runtime.world.applyDelta(f.world);
     runtime
