@@ -896,6 +896,11 @@ final class _DrawCache {
 
   /// Its state and geometry as the engine binds them (runner_record.dart).
   _DrawFixed? fixed;
+
+  /// As the first draw of a pulled bucket: its setup and fixed state
+  /// (runner_pulled.dart).
+  _DrawSetup? pulled;
+  _DrawFixed? pulledFixed;
 }
 
 /// A recorded draw's shaders, pipeline and vertex sources: functions of

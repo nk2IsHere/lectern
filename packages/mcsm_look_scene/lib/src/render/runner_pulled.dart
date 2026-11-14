@@ -813,28 +813,13 @@ extension _RunnerPulled on FrameRunner {
   ) {
     final p = pulled!;
     final d = b.first;
-    final vs = p.shaders.shader(d.vertex);
-    final fs = d.pixel == null
-        ? assets.shader(_depthOnly(d))
-        : p.shaders.shader(d.pixel!);
-    final pipeline = _pipelines[('pulled', d.vertex, d.pixel)] ??= gpu
-        .gpuContext
-        .createRenderPipeline(
-          vs,
-          fs,
-          // A pulled vertex has no inputs: its place in its cluster is
-          // gl_VertexIndex (pulled_program.dart).
-          vertexLayout: const gpu.VertexLayout(buffers: []),
-        );
+    // Kept with the bucket's first draw (a kept draw is the same object
+    // from frame to frame): its pulled setup was made per bucket a frame.
+    final cache = _cacheOf(d);
+    final setup = cache.pulled ??= _pulledSetup(p, d);
+    final fixed = cache.pulledFixed ??= _DrawFixed(d, setup);
+    final vs = setup.vs, fs = setup.fs!, pipeline = setup.pipeline;
     final pool = b.scene.pool(b.pool);
-    final fixed = _DrawFixed(d, (
-      vs: vs,
-      fs: fs,
-      pipeline: pipeline,
-      mesh: null,
-      slots: const [],
-      inlineVertices: null,
-    ));
     pass
       ..clearBindings()
       ..bindPipeline(pipeline)
@@ -853,88 +838,138 @@ extension _RunnerPulled on FrameRunner {
         pass.setColorBlendEquation(e, colorAttachmentIndex: i);
       }
     }
-    void stage(gpu.Shader shader, String id, StageResources res) {
-      final info = p.shaders.index.shaders[id]!;
-      for (final block in info.blocks) {
-        pass.bindUniform(
-          _uniformSlot(shader, block.name),
-          _uniform(host, res.blocks[block.name], block.rows * 16),
-        );
-      }
-      for (final name in info.storage.keys) {
-        // `Raw<Name>` (pulled_program.dart), as the shader index lists them.
-        final n = _storageKeys[name] ??= name.toLowerCase().replaceFirst(
-          'raw',
-          '',
-        );
-        final view = switch (n) {
-          'pulledclusters' => clusters,
-          'poolindices' => pool.indices,
-          'pulledinstances' => instances,
-          'pulledobjects' => objects,
-          'pulledmaterials' => materials,
-          'skinout' => _bufferView(
-            BufferRef(
-              (d.geometry as DrawMeshGeometry).streams.values.first.$1.buffer,
-            ),
-          ),
-          _ when n.startsWith('pool') => _poolStream(pool, n, id, name),
-          _ => throw StateError('$id: unknown storage $name'),
-        };
-        pass.bindStorageBuffer(_bufferSlot(shader, name), view);
-      }
-      for (final t in info.textures) {
-        if (t.name.startsWith('Sampler_sMaterialInput')) {
-          final tex = b.arrays[t.name];
-          if (tex == null) {
-            throw StateError('$id: no array for ${t.name}');
-          }
-          pass.bindSeparateTexture(_textureSlot(shader, t.name), tex);
-          continue;
-        }
-        // A frame texture or texel buffer, as the draw's own record binds it.
-        final ref = res.textures[t.name];
-        if (t.type.contains('Buffer')) {
-          final (view, format) = switch (ref) {
-            final BufferTexture bt => (
-              _inline(
-                bt.bytes.isEmpty
-                    ? _frameBlocks[bt.bytes] ?? bt.bytes
-                    : bt.bytes,
-              ),
-              bt.format,
-            ),
-            final BufferTextureRef r => (
-              _bufferView(r.ref),
-              r.ref.format ?? 'R32G32B32A32_FLOAT',
-            ),
-            _ => (_inline(_zeroTexel), 'R32G32B32A32_FLOAT'),
-          };
-          pass.bindTexelBuffer(
-            _texelSlot(shader, t.name),
-            view,
-            _formatOf(format),
-          );
-          continue;
-        }
-        pass.bindSeparateTexture(
-          _textureSlot(shader, t.name),
-          _texture(ref, t.type),
-        );
-      }
-      for (final (slot, compare) in info.samplers) {
-        pass.bindSeparateSampler(
-          _samplerSlot(shader, slot),
-          _sampler(
-            res.samplers[slot] ??
-                (compare ? defaultCompareSampler : defaultSampler),
-          ),
-        );
-      }
+    _pulledStage(pass, host, b, pool, d, vs, d.vertex, d.vertexResources, (
+      clusters,
+      instances,
+      objects,
+      materials,
+    ));
+    if (d.pixel != null) {
+      _pulledStage(pass, host, b, pool, d, fs, d.pixel!, d.pixelResources, (
+        clusters,
+        instances,
+        objects,
+        materials,
+      ));
     }
-
-    stage(vs, d.vertex, d.vertexResources);
-    if (d.pixel != null) stage(fs, d.pixel!, d.pixelResources);
     pass.drawIndirect(args);
+  }
+
+  /// A pulled bucket's draw's shaders and pipeline.
+  _DrawSetup _pulledSetup(Pulled p, DrawPlan d) {
+    final vs = p.shaders.shader(d.vertex);
+    final fs = d.pixel == null
+        ? assets.shader(_depthOnly(d))
+        : p.shaders.shader(d.pixel!);
+    final pipeline = _pipelines[('pulled', d.vertex, d.pixel)] ??= gpu
+        .gpuContext
+        .createRenderPipeline(
+          vs,
+          fs,
+          // A pulled vertex has no inputs: its place in its cluster is
+          // gl_VertexIndex (pulled_program.dart).
+          vertexLayout: const gpu.VertexLayout(buffers: []),
+        );
+    return (
+      vs: vs,
+      fs: fs,
+      pipeline: pipeline,
+      mesh: null,
+      slots: const [],
+      inlineVertices: null,
+    );
+  }
+
+  /// Binds stage [id]'s ([shader]'s) inputs of bucket [b]'s draw [d]: a
+  /// method, where a closure capturing the bucket's locals was made per
+  /// bucket a frame.
+  void _pulledStage(
+    gpu.RenderPass pass,
+    UniformRing host,
+    _PulledBucket b,
+    _PoolGpu pool,
+    DrawPlan d,
+    gpu.Shader shader,
+    String id,
+    StageResources res,
+    (gpu.BufferView, gpu.BufferView, gpu.BufferView, gpu.BufferView) views,
+  ) {
+    final p = pulled!;
+    final (clusters, instances, objects, materials) = views;
+    final info = p.shaders.index.shaders[id]!;
+    for (final block in info.blocks) {
+      pass.bindUniform(
+        _uniformSlot(shader, block.name),
+        _uniform(host, res.blocks[block.name], block.rows * 16),
+      );
+    }
+    for (final name in info.storage.keys) {
+      // `Raw<Name>` (pulled_program.dart), as the shader index lists them.
+      final n = _storageKeys[name] ??= name.toLowerCase().replaceFirst(
+        'raw',
+        '',
+      );
+      final view = switch (n) {
+        'pulledclusters' => clusters,
+        'poolindices' => pool.indices,
+        'pulledinstances' => instances,
+        'pulledobjects' => objects,
+        'pulledmaterials' => materials,
+        'skinout' => _bufferView(
+          BufferRef(
+            (d.geometry as DrawMeshGeometry).streams.values.first.$1.buffer,
+          ),
+        ),
+        _ when n.startsWith('pool') => _poolStream(pool, n, id, name),
+        _ => throw StateError('$id: unknown storage $name'),
+      };
+      pass.bindStorageBuffer(_bufferSlot(shader, name), view);
+    }
+    for (final t in info.textures) {
+      if (t.name.startsWith('Sampler_sMaterialInput')) {
+        final tex = b.arrays[t.name];
+        if (tex == null) {
+          throw StateError('$id: no array for ${t.name}');
+        }
+        pass.bindSeparateTexture(_textureSlot(shader, t.name), tex);
+        continue;
+      }
+      // A frame texture or texel buffer, as the draw's own record binds it.
+      final ref = res.textures[t.name];
+      if (t.type.contains('Buffer')) {
+        final (view, format) = switch (ref) {
+          final BufferTexture bt => (
+            _inline(
+              bt.bytes.isEmpty ? _frameBlocks[bt.bytes] ?? bt.bytes : bt.bytes,
+            ),
+            bt.format,
+          ),
+          final BufferTextureRef r => (
+            _bufferView(r.ref),
+            r.ref.format ?? 'R32G32B32A32_FLOAT',
+          ),
+          _ => (_inline(_zeroTexel), 'R32G32B32A32_FLOAT'),
+        };
+        pass.bindTexelBuffer(
+          _texelSlot(shader, t.name),
+          view,
+          _formatOf(format),
+        );
+        continue;
+      }
+      pass.bindSeparateTexture(
+        _textureSlot(shader, t.name),
+        _texture(ref, t.type),
+      );
+    }
+    for (final (slot, compare) in info.samplers) {
+      pass.bindSeparateSampler(
+        _samplerSlot(shader, slot),
+        _sampler(
+          res.samplers[slot] ??
+              (compare ? defaultCompareSampler : defaultSampler),
+        ),
+      );
+    }
   }
 }
