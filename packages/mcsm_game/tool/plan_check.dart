@@ -140,7 +140,7 @@ Future<void> main(List<String> args) async {
     final m = writer.write(p, builder.potentialDraws);
     final (back, _) = reader.read(m);
     codecSw.stop();
-    codecInts += m.ints.length;
+    codecInts += m.intCount;
     for (final b in m.bytes) {
       codecBytes += b.length;
     }
@@ -200,7 +200,7 @@ Future<void> main(List<String> args) async {
         decSw.start();
         reader.read(m);
         decSw.stop();
-        codecInts += m.ints.length;
+        codecInts += m.intCount;
         for (final b in m.bytes) {
           codecBytes += b.length;
         }

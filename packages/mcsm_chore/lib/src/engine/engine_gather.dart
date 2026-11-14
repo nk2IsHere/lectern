@@ -272,14 +272,16 @@ extension _ChoreGather on ChoreEngine {
             final (ci, _) = axis;
             ci.update();
             for (final nai in ci.agents) {
-              layer.addParts(
+              layer.addPartsAt(
                 _gather(nai, sk, frame: frame).parts(),
-                priority: rc.priority,
-                mask: gm,
-                maskScale: w,
-                dropMover: true,
-                dropProps: true,
-                additiveMix: b.additiveMix,
+                rc.priority,
+                gm,
+                true,
+                true,
+                false,
+                b.additiveMix,
+                false,
+                w,
               );
             }
           }
@@ -331,23 +333,24 @@ extension _ChoreGather on ChoreEngine {
                 frame: ChoreEngine._composeOrNull(frame, target),
               ).parts();
               covered?.add(parts.joints);
-              layer.addParts(
+              // The nested mixer's entry masks lower additive layers at its
+              // resource controller's contribution (the mask scale w): a
+              // fading nested chore lets the look-at under it through as it
+              // fades [ORACLE ep102 cs_potionOfSwiftness_3]. The nested
+              // chore's 0x400000 values (clip Location Info) go with its
+              // movers (dropLocation): skM5_action_reubenRidesOnHorseExcited's
+              // attach to "Horse" under the biome montage's mFlags-1 resource.
+              final drops = r.flags & 1 != 0 || agentDrops;
+              layer.addPartsAt(
                 parts,
-                priority: rc.priority,
-                mask: gm,
-                // The nested mixer's entry masks lower additive layers at its
-                // resource controller's contribution: a fading nested chore
-                // lets the look-at under it through as it fades [ORACLE ep102
-                // cs_potionOfSwiftness_3].
-                maskScale: w,
-                dropMover: r.flags & 1 != 0 || agentDrops,
-                dropProps: dropProps,
-                // The nested chore's 0x400000 values (clip Location Info)
-                // go with its movers: skM5_action_reubenRidesOnHorseExcited's
-                // attach to "Horse" under the biome montage's mFlags-1
-                // resource.
-                dropLocation: r.flags & 1 != 0 || agentDrops,
-                additiveMix: b.additiveMix,
+                rc.priority,
+                gm,
+                drops,
+                dropProps,
+                drops,
+                b.additiveMix,
+                false,
+                w,
               );
             }
             // A nested chore whose `additive` curve is above 0 masks the

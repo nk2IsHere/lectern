@@ -9,6 +9,7 @@ import 'package:mcsm_snap/mcsm_snap.dart';
 
 import '../core/runtime.dart' show manifestAgentKeys;
 
+part 'prop_key_map.dart';
 part 'prop_set.dart';
 part 'prop_set_keys.dart';
 part 'prop_set_snap.dart';

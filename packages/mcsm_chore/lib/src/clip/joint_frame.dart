@@ -350,7 +350,17 @@ final class JointFrame {
     List<double>? mask,
     double outerAdditiveMix = 1,
     double maskScale = 1,
-  }) {
+  }) => addMixedAt(from, to, priority, mask, outerAdditiveMix, maskScale);
+
+  /// [addMixed] with positional parameters (AOT passes named ones boxed).
+  void addMixedAt(
+    JointLayer from,
+    JointLayer to,
+    int priority,
+    List<double>? mask,
+    double outerAdditiveMix,
+    double maskScale,
+  ) {
     final touched = from._touched;
     for (var k = 0; k < from._nTouched; k++) {
       final j = touched[k];

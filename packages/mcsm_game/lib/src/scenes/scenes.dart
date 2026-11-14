@@ -116,9 +116,31 @@ class GameAgent {
   /// lower-cased name: positions local to the agent's root (LookHere).
   final additionalNodes = <String, Vec>{};
 
-  Vec get localPos => Vec(position[0], position[1], position[2]);
-  Quat get localQuat =>
-      Quat(rotation[0], rotation[1], rotation[2], rotation[3]);
+  /// [position] and [rotation] as values, made again only when the lists
+  /// are replaced (they are never written in place): the world and the
+  /// scripts ask many times a frame (perf).
+  Vec get localPos {
+    final p = position;
+    if (!identical(p, _posOf)) {
+      _posOf = p;
+      _pos = Vec(p[0], p[1], p[2]);
+    }
+    return _pos;
+  }
+
+  Quat get localQuat {
+    final q = rotation;
+    if (!identical(q, _rotOf)) {
+      _rotOf = q;
+      _rot = Quat(q[0], q[1], q[2], q[3]);
+    }
+    return _rot;
+  }
+
+  List<double>? _posOf, _rotOf;
+  Vec _pos = Vec.zero;
+  Quat _rot = Quat.identity;
+
   set localPos(Vec v) => position = [v.x, v.y, v.z];
   set localQuat(Quat q) => rotation = [q.x, q.y, q.z, q.w];
 

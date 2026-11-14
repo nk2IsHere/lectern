@@ -1,0 +1,159 @@
+// A property set's own keys: a map by crc64 in insertion order, with
+// lookups that never box the key.
+part of 'property_store.dart';
+
+/// [PropSet]'s keys by crc64, in insertion order as a [LinkedHashMap] keeps
+/// them (a key written again keeps its place, one removed and added again
+/// goes last). [at] and [has] take the key unboxed: most crc64 values don't
+/// fit a small integer, and a lookup in a `Map<int, …>` boxed the key
+/// (perf: the largest allocation left in the sim, a box per set walked).
+final class _KeyMap extends MapBase<int, PropValue> {
+  /// The entries in insertion order; a removed one keeps its place with a
+  /// null value until the next compaction.
+  var _keys = Int64List(8);
+  var _values = List<PropValue?>.filled(8, null);
+  int _used = 0, _live = 0;
+
+  /// Open addressing over the entries: entry index + 1, 0 for empty.
+  var _index = Int32List(16);
+
+  /// The value of [crc]; null when the set lacks it.
+  PropValue? at(int crc) {
+    final i = _find(crc);
+    return i < 0 ? null : _values[i];
+  }
+
+  /// Whether the set has [crc].
+  bool has(int crc) {
+    final i = _find(crc);
+    return i >= 0 && _values[i] != null;
+  }
+
+  /// [crc]'s entry index (removed entries included), or −1.
+  int _find(int crc) {
+    final index = _index, keys = _keys;
+    final mask = index.length - 1;
+    var slot = _hash(crc) & mask;
+    while (true) {
+      final e = index[slot];
+      if (e == 0) return -1;
+      if (keys[e - 1] == crc) return e - 1;
+      slot = (slot + 1) & mask;
+    }
+  }
+
+  static int _hash(int crc) => (crc ^ (crc >>> 29) ^ (crc >>> 47)) & 0x3fffffff;
+
+  void put(int crc, PropValue v) {
+    final i = _find(crc);
+    if (i >= 0 && _values[i] != null) {
+      _values[i] = v;
+      return;
+    }
+    if (_used == _keys.length) _grow();
+    final e = _used++;
+    _keys[e] = crc;
+    _values[e] = v;
+    _live++;
+    // A removed entry of the same key gives its index slot to the new one.
+    _place(crc, e, replacing: i);
+  }
+
+  void _place(int crc, int e, {int replacing = -1}) {
+    final index = _index, mask = index.length - 1;
+    var slot = _hash(crc) & mask;
+    while (true) {
+      final at = index[slot];
+      if (at == 0 || at - 1 == replacing) {
+        index[slot] = e + 1;
+        return;
+      }
+      slot = (slot + 1) & mask;
+    }
+  }
+
+  /// Room for one more entry: compacted when removals hold half the
+  /// entries, else twice the size; the index rebuilt either way.
+  void _grow() {
+    final n = _live < _used ~/ 2 ? _keys.length : _keys.length * 2;
+    final keys = Int64List(n), values = List<PropValue?>.filled(n, null);
+    var j = 0;
+    for (var i = 0; i < _used; i++) {
+      final v = _values[i];
+      if (v == null) continue;
+      keys[j] = _keys[i];
+      values[j++] = v;
+    }
+    _keys = keys;
+    _values = values;
+    _used = j;
+    _reindex();
+  }
+
+  void _reindex() {
+    _index = Int32List(_keys.length * 2);
+    for (var i = 0; i < _used; i++) {
+      if (_values[i] != null) _place(_keys[i], i);
+    }
+  }
+
+  PropValue? drop(int crc) {
+    final i = _find(crc);
+    if (i < 0) return null;
+    final v = _values[i];
+    if (v == null) return null;
+    _values[i] = null;
+    _live--;
+    return v;
+  }
+
+  @override
+  PropValue? operator [](Object? key) => key is int ? at(key) : null;
+
+  @override
+  void operator []=(int key, PropValue value) => put(key, value);
+
+  @override
+  bool containsKey(Object? key) => key is int && has(key);
+
+  @override
+  PropValue? remove(Object? key) => key is int ? drop(key) : null;
+
+  @override
+  void clear() {
+    _keys = Int64List(8);
+    _values = List<PropValue?>.filled(8, null);
+    _used = _live = 0;
+    _index = Int32List(16);
+  }
+
+  @override
+  int get length => _live;
+
+  @override
+  bool get isEmpty => _live == 0;
+
+  @override
+  bool get isNotEmpty => _live != 0;
+
+  @override
+  Iterable<int> get keys sync* {
+    for (var i = 0; i < _used; i++) {
+      if (_values[i] != null) yield _keys[i];
+    }
+  }
+
+  @override
+  Iterable<PropValue> get values sync* {
+    for (var i = 0; i < _used; i++) {
+      if (_values[i] case final v?) yield v;
+    }
+  }
+
+  @override
+  void forEach(void Function(int key, PropValue value) action) {
+    for (var i = 0; i < _used; i++) {
+      if (_values[i] case final v?) action(_keys[i], v);
+    }
+  }
+}

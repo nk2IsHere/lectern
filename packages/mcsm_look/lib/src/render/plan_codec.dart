@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'frame_plan.dart';
@@ -6,16 +7,24 @@ import 'frame_plan.dart';
 /// One frame's plan (and draws to make ready) as it crosses to another
 /// isolate: integer, double, string and byte tapes ([PlanWriter] writes
 /// them, [PlanReader] reads them in the same order). Plain typed data and
-/// strings, so a SendPort copies it as a few blocks.
+/// strings, so a SendPort copies it as a few blocks; the integer tape, the
+/// largest, crosses as transferable bytes outside the Dart heap (one copy,
+/// where a list and its send copy were two on the heap a frame).
 final class PlanMessage {
-  const PlanMessage(
-    this.ints,
+  PlanMessage(
+    this._ints,
+    this.intCount,
     this.doubles,
     this.strings,
     this.bytes,
     this.dropped,
   );
-  final Int64List ints;
+  final TransferableTypedData _ints;
+  final int intCount;
+
+  /// The integer tape, taken over on first read (on the reading isolate;
+  /// a message is read once).
+  late final Int64List ints = _ints.materialize().asInt64List(0, intCount);
   final Float64List doubles;
 
   /// The strings new to the reader's string table, in id order.
@@ -192,7 +201,8 @@ class PlanWriter {
       _table.free(id);
     }
     return PlanMessage(
-      _ints.sublist(0, _ni),
+      TransferableTypedData.fromList([Int64List.sublistView(_ints, 0, _ni)]),
+      _ni,
       _doubles.sublist(0, _nd),
       _strings,
       _bytes,

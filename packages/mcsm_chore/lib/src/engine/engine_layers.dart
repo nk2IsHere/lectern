@@ -210,30 +210,56 @@ class _Layer {
     double additiveMix = 1,
     bool mergePath = false,
     double maskScale = 1,
-  }) {
+  }) => addPartsAt(
+    p,
+    priority,
+    mask,
+    dropMover,
+    dropProps,
+    dropLocation,
+    additiveMix,
+    mergePath,
+    maskScale,
+  );
+
+  /// [addParts] with positional parameters, which the hot callers use: AOT
+  /// passes named parameters boxed, a double per call (perf).
+  void addPartsAt(
+    _Parts p,
+    int priority,
+    GroupMask mask,
+    bool dropMover,
+    bool dropProps,
+    bool dropLocation,
+    double additiveMix,
+    bool mergePath,
+    double maskScale,
+  ) {
     if (!mask.drop) {
-      frame.addMixed(
+      frame.addMixedAt(
         p.joints,
         joints,
         priority,
-        mask: mask.weights,
-        outerAdditiveMix: additiveMix,
-        maskScale: maskScale,
+        mask.weights,
+        additiveMix,
+        maskScale,
       );
     }
     if (!dropProps && p.props.isNotEmpty) {
-      // forEach: no MapEntry per key (perf).
+      // By key (no MapEntry per key, no closure capturing this call's
+      // locals, which gave every call a context; perf).
       final ops = propOps, props = this.props;
-      p.props.forEach((key, value) {
-        if (dropLocation && key.startsWith(_locationKey)) return;
+      final from = p.props;
+      for (final key in from.keys) {
+        if (dropLocation && key.startsWith(_locationKey)) continue;
         ops[key] ??= p.propOps[key]!;
-        value.addEntriesTo(
+        from[key]!.addEntriesTo(
           props[key] ??= [],
           priority: priority,
           additiveMix: additiveMix,
           maskScale: maskScale,
         );
-      });
+      }
     }
     if (!dropProps && p.heldSets != null) {
       final to = heldSets ??= [];

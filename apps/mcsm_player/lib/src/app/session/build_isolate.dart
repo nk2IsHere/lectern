@@ -132,7 +132,7 @@ class BuildIsolate {
             timings: {
               ...timings,
               'decode': sw.elapsedMicroseconds / 1000,
-              'count.planInts': (message?.ints.length ?? 0).toDouble(),
+              'count.planInts': (message?.intCount ?? 0).toDouble(),
               // Plans arrive between the UI's frames, so a profile frame
               // may sum two: this counts them.
               'count.plans': 1,

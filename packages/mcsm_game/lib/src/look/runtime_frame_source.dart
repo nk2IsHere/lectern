@@ -389,6 +389,13 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
   static KeyValue _keysOf(PropertyView view) =>
       (k) => view[k];
 
+  /// [posed]'s skinning rows and posed joints as an agent gives them (made
+  /// apart, as [_keysOf]).
+  Float32List? Function(List<String>) _bonesOf(String posed, String sk) =>
+      (palette) => _skin(posed, sk, palette);
+  Float32List? Function(List<String>) _jointsOf(String posed) =>
+      (palette) => _joints(posed, palette);
+
   /// [l]'s frame values from entry [a]'s keys (what a new agent per frame
   /// was made with).
   void _update(_LiveAgent l, SliceAgent a) {
@@ -439,12 +446,8 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
       l
         .._posed = posed
         .._skeleton = skeleton
-        .._bones = skeleton == null
-            ? null
-            : ((palette) => _skin(posed, skeleton!, palette))
-        .._joints = skeleton == null
-            ? null
-            : ((palette) => _joints(posed, palette));
+        .._bones = skeleton == null ? null : _bonesOf(posed, skeleton)
+        .._joints = skeleton == null ? null : _jointsOf(posed);
     }
     final text = _isText(a, view.set);
     l

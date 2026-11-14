@@ -84,10 +84,14 @@ Float32List viewWorldOf(SceneAgent a) {
 bool boxInView(List<double> box, Float32List world, List<double> planes) {
   final w = scratchFloats(world);
   final c = _corners;
+  // The box's six values read once: a typed box behind List<double> reads
+  // through a call that boxes each double.
+  final x0 = box[0], y0 = box[1], z0 = box[2];
+  final x1 = box[3], y1 = box[4], z1 = box[5];
   for (var k = 0; k < 8; k++) {
-    final x = box[k & 1 != 0 ? 3 : 0];
-    final y = box[k & 2 != 0 ? 4 : 1];
-    final z = box[k & 4 != 0 ? 5 : 2];
+    final x = k & 1 != 0 ? x1 : x0;
+    final y = k & 2 != 0 ? y1 : y0;
+    final z = k & 4 != 0 ? z1 : z0;
     c[k * 3] = x * w[0] + y * w[4] + z * w[8] + w[12];
     c[k * 3 + 1] = x * w[1] + y * w[5] + z * w[9] + w[13];
     c[k * 3 + 2] = x * w[2] + y * w[6] + z * w[10] + w[14];
