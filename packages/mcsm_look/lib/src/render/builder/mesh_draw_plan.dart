@@ -328,9 +328,19 @@ DrawPlan _newMeshDrawPlan(
         : resources(pass.pixel!),
     stencilRef: stencilRef,
   );
-  // A draw that warned is made again each frame, so its warnings are.
-  if (kept != null && f.context.warnings.length == warnings) {
-    kept[d.batchIndex] = _Kept(plan, inputs!, object, roles, skinned);
+  // A draw that warned is kept with its warnings, which each frame that
+  // takes it again reports again (a crowd member whose rig draws no shadow
+  // this frame warns of its rig shadow's texture).
+  if (kept != null) {
+    final w = f.context.warnings;
+    kept[d.batchIndex] = _Kept(
+      plan,
+      inputs!,
+      object,
+      roles,
+      skinned,
+      w.length == warnings ? const [] : w.sublist(warnings),
+    );
   }
   return plan;
 }

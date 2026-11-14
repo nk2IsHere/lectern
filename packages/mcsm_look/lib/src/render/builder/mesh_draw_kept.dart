@@ -336,8 +336,18 @@ _AgentFrame _agentFrame(BuildFrame f, MeshDraw d) {
 /// BufferObject (null: its shaders bind none), the roles it binds and
 /// whether it registered its mesh's skinning.
 final class _Kept {
-  _Kept(this.plan, this.inputs, this.object, this.roles, this.skinned);
+  _Kept(
+    this.plan,
+    this.inputs,
+    this.object,
+    this.roles,
+    this.skinned,
+    this.warnings,
+  );
   final DrawPlan plan;
+
+  /// The warnings its making added, reported again with it.
+  final List<String> warnings;
   final _DrawInputs inputs;
   final Uint8List? object;
   final int roles;
@@ -360,6 +370,7 @@ final class _Kept {
     }
     if (roles & _cinRole != 0) _cinRoleOf(f, d);
     if (roles & _objectRole != 0) _objectRoleOf(f, d);
+    if (warnings.isNotEmpty) f.context.warnings.addAll(warnings);
     return plan;
   }
 }
