@@ -214,6 +214,10 @@ class FrameRunner {
   bool _stencilShadersLoaded = false;
 
   void _ensureTargets(FramePlan plan) {
+    // The same map as last run (the codec gives it again while the targets
+    // hold): nothing to make.
+    if (identical(plan.targets, _ensured)) return;
+    _ensured = plan.targets;
     for (final name in plan.targets.keys) {
       final s = plan.targets[name]!;
       final had = _specs[name];
@@ -243,6 +247,8 @@ class FrameRunner {
       _texGen++;
     }
   }
+
+  Map<String, TargetSpec>? _ensured;
 
   gpu.Texture _create(TargetSpec s, gpu.PixelFormat f) =>
       gpu.gpuContext.createTexture(

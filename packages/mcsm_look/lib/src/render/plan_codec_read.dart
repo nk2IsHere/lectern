@@ -175,12 +175,23 @@ class PlanReader {
     }
   }
 
+  /// The last plan's targets (a plan with the same ones names them so).
+  Map<String, TargetSpec>? _lastTargets;
+
   FramePlan _plan() {
-    final targets = <String, TargetSpec>{};
-    for (var n = _int(); n > 0; n--) {
-      final name = _string();
-      targets[name] = _targetSpec();
+    final count = _int();
+    final Map<String, TargetSpec> targets;
+    if (count < 0) {
+      // The writer's last targets again: the same map object.
+      targets = _lastTargets!;
+    } else {
+      targets = <String, TargetSpec>{};
+      for (var n = count; n > 0; n--) {
+        final name = _string();
+        targets[name] = _targetSpec();
+      }
     }
+    _lastTargets = targets;
     final buffers = <String, BufferSpec>{};
     for (var n = _int(); n > 0; n--) {
       final name = _string();

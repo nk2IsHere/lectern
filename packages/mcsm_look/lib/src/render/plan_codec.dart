@@ -415,12 +415,19 @@ class PlanWriter {
   }
 
   void _plan(FramePlan p) {
-    _int(p.targets.length);
-    for (final key in p.targets.keys) {
-      final value = p.targets[key]!;
-      _string(key);
-      _targetSpec(value);
+    // The targets of the last plan again (most frames): −1, and the reader
+    // gives its last map again (perf: a map and a spec per target a frame).
+    if (_sameTargets(p.targets)) {
+      _int(-1);
+    } else {
+      _int(p.targets.length);
+      for (final key in p.targets.keys) {
+        final value = p.targets[key]!;
+        _string(key);
+        _targetSpec(value);
+      }
     }
+    _lastTargets = p.targets;
     _int(p.buffers.length);
     for (final key in p.buffers.keys) {
       final value = p.buffers[key]!;
@@ -456,6 +463,30 @@ class PlanWriter {
           _dispatch(c);
       }
     }
+  }
+
+  /// The last plan's targets.
+  Map<String, TargetSpec>? _lastTargets;
+
+  bool _sameTargets(Map<String, TargetSpec> now) {
+    final last = _lastTargets;
+    if (last == null || last.length != now.length) return false;
+    if (identical(last, now)) return true;
+    for (final key in now.keys) {
+      final a = last[key], b = now[key]!;
+      if (a == null ||
+          a.width != b.width ||
+          a.height != b.height ||
+          a.format != b.format ||
+          a.layers != b.layers ||
+          a.mips != b.mips ||
+          a.samples != b.samples ||
+          a.storage != b.storage ||
+          a.volume != b.volume) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /// Each role's bytes as last sent, by id.
