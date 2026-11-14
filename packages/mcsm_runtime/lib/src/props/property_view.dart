@@ -138,13 +138,16 @@ class PropertyView {
     Set<String> held = const {},
   ]) {
     // By key, not by entry (no MapEntry per key) nor forEach (whose
-    // closures captured locals: a context every call; perf).
-    for (final key in props.keys) {
-      final value = props[key];
-      final crc = keyOf(key);
-      final before = set.get(crc);
-      set.applyChoreValue(crc, value);
-      _notify(key, before, crc);
+    // closures captured locals: a context every call; perf); an empty map
+    // not walked (the walk made two iterator objects).
+    if (props.isNotEmpty) {
+      for (final key in props.keys) {
+        final value = props[key];
+        final crc = keyOf(key);
+        final before = set.get(crc);
+        set.applyChoreValue(crc, value);
+        _notify(key, before, crc);
+      }
     }
     final e = transient;
     if (e == null) {

@@ -285,10 +285,11 @@ extension _ChoreGather on ChoreEngine {
               );
             }
           }
-          for (final (src, fr) in [
-            (la.xSource, la.xFraction),
-            (la.ySource, la.yFraction),
-          ]) {
+          // The two axes by index (a list of two records with boxed
+          // fractions per look-at a frame; perf).
+          for (var axis = 0; axis < 2; axis++) {
+            final src = axis == 0 ? la.xSource : la.ySource;
+            final fr = axis == 0 ? la.xFraction : la.yFraction;
             final anim = src?.anim;
             if (anim == null || stem == null || sk == null || gm.drop) continue;
             final ac = _clip(stem, anim);
