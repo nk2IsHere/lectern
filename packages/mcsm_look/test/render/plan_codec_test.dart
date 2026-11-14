@@ -218,6 +218,25 @@ void main() {
     expect(_json(FramePlan(const {}, [other])), _json(plan([draw, draw])));
   });
 
+  test("a role's bytes made anew but the same read back as one object", () {
+    final w = PlanWriter(), r = PlanReader();
+    final role = FrameRole('test role bytes');
+    Uint8List bytes(int v) => Uint8List.fromList([v, 1, 2, 3, 4, 5, 6, 7, 8]);
+    Uint8List back(Uint8List b) => r
+        .read(
+          w.write(FramePlan(const {}, const [], frameBlocks: {role.block: b})),
+        )
+        .$1!
+        .frameBlocks[role.block]!;
+    final a = back(bytes(0));
+    final again = back(bytes(0));
+    expect(again, same(a));
+    final changed = back(bytes(9));
+    expect(changed, isNot(same(a)));
+    expect(changed[0], 9);
+    expect(back(bytes(9)), same(changed));
+  });
+
   test('a string crosses once and reads back as one object', () {
     final shared = _Shared();
     final w = PlanWriter(), r = PlanReader();

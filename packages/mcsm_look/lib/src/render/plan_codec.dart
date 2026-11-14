@@ -391,9 +391,8 @@ class PlanWriter {
     }
     _int(p.frameBlocks.length);
     for (final key in p.frameBlocks.keys) {
-      final value = p.frameBlocks[key]!;
       _block(key);
-      _block(value);
+      _roleBytes(key, p.frameBlocks[key]!);
     }
     _int(p.passes.length);
     for (var i = 0; i < p.passes.length; i++) {
@@ -416,6 +415,32 @@ class PlanWriter {
           _dispatch(c);
       }
     }
+  }
+
+  /// Each role's bytes as last sent, by id.
+  final _roleSent = HashMap<Uint8List, int>.identity();
+
+  /// Role [role]'s bytes [b] this frame: the bytes last sent for the role
+  /// again when [b] holds the same (the builder makes a role's bytes anew
+  /// each frame, the same while the camera or agent holds still), so the
+  /// reader's role keeps its bytes object; else [b] as a block.
+  void _roleBytes(Uint8List role, Uint8List b) {
+    if (!_ids.containsKey(b)) {
+      final id = _roleSent[role];
+      if (id != null &&
+          id < _objects.length &&
+          _objects[id] != null &&
+          _sentLength[id] == b.length &&
+          _sent[id] == _hash(b)) {
+        _int(tagRef);
+        _int(id);
+        _lastUse[id] = _message;
+        _checked[id] = _message;
+        return;
+      }
+    }
+    _block(b);
+    if (_ids[b] case final id?) _roleSent[role] = id;
   }
 
   /// Last message's render passes by position in the plan, and each one's
