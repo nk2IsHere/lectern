@@ -298,14 +298,9 @@ class FrameRunner {
     }
   }
 
-  gpu.BufferView _bufferView(BufferRef r) {
-    final b = _current[r.buffer] ?? (throw StateError('no buffer ${r.buffer}'));
-    return gpu.BufferView(
-      b,
-      offsetInBytes: r.offset,
-      lengthInBytes: r.size ?? b.sizeInBytes - r.offset,
-    );
-  }
+  /// [_bufferView]'s views by ref (cleared when it grows: refs of draws
+  /// made anew pile up).
+  final _bufferViews = HashMap<BufferRef, gpu.BufferView>.identity();
 
   gpu.VertexLayout _withStreams(
     gpu.VertexLayout base,
@@ -810,19 +805,20 @@ class FrameRunner {
       final t = info.textures[i];
       final ref = c.textures[i];
       if (c.texel[i]) {
-        final (view, format) = switch (ref) {
-          final BufferTexture b => (
-            _inline(
-              b.bytes.isEmpty ? _frameBlocks[b.bytes] ?? b.bytes : b.bytes,
-            ),
-            b.format,
-          ),
-          final BufferTextureRef r => (
-            _bufferView(r.ref),
-            r.ref.format ?? 'R32G32B32A32_FLOAT',
-          ),
-          _ => (_inline(_zeroTexel), 'R32G32B32A32_FLOAT'),
-        };
+        // Two locals, not a record (one per texel bind; perf).
+        final gpu.BufferView view;
+        final String format;
+        if (ref is BufferTexture) {
+          final b = ref.bytes;
+          view = _inline(b.isEmpty ? _frameBlocks[b] ?? b : b);
+          format = ref.format;
+        } else if (ref is BufferTextureRef) {
+          view = _bufferView(ref.ref);
+          format = ref.ref.format ?? 'R32G32B32A32_FLOAT';
+        } else {
+          view = _inline(_zeroTexel);
+          format = 'R32G32B32A32_FLOAT';
+        }
         final had = last[blocks + i];
         if (had is _TexelBound &&
             identical(had.buffer, view.buffer) &&
