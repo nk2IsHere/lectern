@@ -198,7 +198,14 @@ extension ChoreEngineFinish on ChoreEngine {
       pose = p0;
       absolute = a0;
     }
-    final state = ChoreEngine._withPose(v, pose, absolute);
+    // Values made by this evaluation are this state's alone (no frame
+    // before holds them): the pose goes in place. Another (an idle state
+    // kept from frame to frame) is copied.
+    final state = v._made == _evals
+        ? (v
+            .._pose = pose
+            .._absolute = absolute)
+        : ChoreEngine._withPose(v, pose, absolute);
     // An undriven pose over values a chore still drove is no idle state: a
     // chore killed between the two passes (Lua at the frame's script step,
     // after the values mixed) left its values in [v], transient keys
@@ -261,7 +268,7 @@ extension ChoreEngineFinish on ChoreEngine {
       tr != null && tr.hasMain ? tr.main!.kept : null,
       tr != null && tr.hasMain ? tr.coverage : 0,
       tr != null && tr.hasAdditive ? tr.additive!.kept : null,
-    );
+    ).._made = _evals;
   }
 
   /// The transient (0x100000) kind-5 values of [ai]'s resources by key crc:

@@ -3,7 +3,7 @@ part of 'engine.dart';
 /// One agent's evaluated chore output for a frame.
 class AgentState {
   AgentState(
-    this.pose,
+    Map<String, JointValue> pose,
     this.properties,
     this.mover, [
     this.moverWeight = 1,
@@ -15,14 +15,23 @@ class AgentState {
     this.moverTransient,
     this.moverTransientWeight = 0,
     this.moverTransientAdditive,
-  ]) : absolutePose = absolutePose ?? pose;
+  ]) : _pose = pose,
+       _absolute = absolutePose ?? pose;
 
   /// Every joint of the agent's skeleton by name, in local space; joints no
   /// chore drives are at rest.
-  final Map<String, JointValue> pose;
+  Map<String, JointValue> get pose => _pose;
+  Map<String, JointValue> _pose;
 
   /// [pose] without the additive layers (the look-at's stage-0 source).
-  final Map<String, JointValue> absolutePose;
+  Map<String, JointValue> get absolutePose => _absolute;
+  Map<String, JointValue> _absolute;
+
+  /// The evaluation that made this state's values ([ChoreEngine._evals]):
+  /// the poses pass of the same evaluation sets its pose in place instead
+  /// of copying it (perf: an AgentState per agent a frame). Not part of
+  /// its value.
+  int _made = -1;
 
   /// Persistent property values chores write this frame, by name (16 hex
   /// when the name is unknown), e.g. `Speaker - Mouth Shape`: written into

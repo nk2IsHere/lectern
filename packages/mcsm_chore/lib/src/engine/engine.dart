@@ -311,6 +311,7 @@ class ChoreEngine {
   /// lazily, after the Movers"). The states carry each agent's previous
   /// pose until then.
   Map<String, AgentState> evaluateValues() {
+    _evals++;
     _arena.reset();
     _mixPool.reset();
     _frame.reset();
@@ -354,6 +355,9 @@ class ChoreEngine {
   /// layer, its maps and lists per agent a frame): none outlives
   /// [evaluate], and no field keeps one or its parts.
   final _layers = <_Layer>[];
+
+  /// Evaluations so far (AgentState._made).
+  int _evals = 0;
   int _layersUsed = 0;
 
   /// The frame's joint values and mix entries, struct-of-arrays (perf;
