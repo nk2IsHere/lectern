@@ -356,6 +356,11 @@ class ChoreEngine {
   /// [evaluate], and no field keeps one or its parts.
   final _layers = <_Layer>[];
 
+  /// An evaluation pass's layers by agent and its copy of [clipLayers]
+  /// (cleared each pass; perf).
+  final _perAgent = <String, _Layer>{};
+  final _clipsScratch = <ClipLayer>[];
+
   /// Evaluations so far (AgentState._made).
   int _evals = 0;
   int _layersUsed = 0;

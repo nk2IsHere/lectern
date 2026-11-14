@@ -347,6 +347,8 @@ const snapDiffIgnore = [
   'ChoreEngine._layers',
   'ChoreEngine._layersUsed',
   'ChoreEngine._evals',
+  'ChoreEngine._perAgent',
+  'ChoreEngine._clipsScratch',
   'AgentState._made',
   'ChoreEngine._events',
   'ChoreEngine._attachments',

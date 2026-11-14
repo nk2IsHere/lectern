@@ -40,7 +40,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
     _emitEvents();
     _gateRead.clear();
     _gateMoverRotation.clear();
-    final perAgent = <String, _Layer>{};
+    final perAgent = _perAgent..clear();
     for (final r in _roots) {
       for (final ai in r.agents) {
         if (!live(ai.sceneAgent, r.scene)) continue;
@@ -58,7 +58,12 @@ extension ChoreEngineEvaluate on ChoreEngine {
     // forward clip and animation-valued base layers): pose and properties;
     // movers only when linked with the Mover (AddAnimation: the base
     // layers' flags −1 keep bit 0x2, the forward clip's −3 clear it).
-    for (final l in [...clipLayers]) {
+    // A copy (a clip layer may end while the walk runs), kept from frame to
+    // frame.
+    final clips = _clipsScratch
+      ..clear()
+      ..addAll(clipLayers);
+    for (final l in clips) {
       if (!live(l.agent, l.scene)) continue;
       if (_clipLayerParts(l) case (final p, final pri)) {
         (perAgent[l.agent] ??= _layer(
@@ -75,7 +80,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
 
   /// [evaluatePoses]: the agents' pose mixers, in [_evaluate]'s order.
   Map<String, AgentState> _evaluatePoses(Map<String, AgentState> values) {
-    final perAgent = <String, _Layer>{};
+    final perAgent = _perAgent..clear();
     for (final r in _roots) {
       for (final ai in r.agents) {
         if (!live(ai.sceneAgent, r.scene)) continue;
@@ -89,7 +94,12 @@ extension ChoreEngineEvaluate on ChoreEngine {
         )).addParts(parts, priority: r.controller.priority, mergePath: true);
       }
     }
-    for (final l in [...clipLayers]) {
+    // A copy (a clip layer may end while the walk runs), kept from frame to
+    // frame.
+    final clips = _clipsScratch
+      ..clear()
+      ..addAll(clipLayers);
+    for (final l in clips) {
       if (!live(l.agent, l.scene)) continue;
       final sk = _skeleton(l.agent);
       if (sk == null) continue;
