@@ -30,7 +30,21 @@ class _Layer {
   final JointFrame frame;
 
   /// Per joint index, its entries (struct-of-arrays in [frame]; perf).
-  final JointLayer joints;
+  JointLayer joints;
+
+  /// Emptied for a new frame's use over [j] (the engine's pool, _layer):
+  /// its maps and lists kept, cleared.
+  void _reuse(JointLayer j) {
+    joints = j;
+    _props?.clear();
+    _propOps?.clear();
+    _mover?.clear();
+    _relative?.clear();
+    _transient?.clear();
+    _path?.clear();
+    _private?.clear();
+    heldSets = null;
+  }
 
   // The other mixers' entries, made when first written (perf: most layers
   // have none).

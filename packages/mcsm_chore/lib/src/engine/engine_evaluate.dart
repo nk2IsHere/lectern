@@ -18,8 +18,19 @@ extension ChoreEngineEvaluate on ChoreEngine {
     }
   }
 
-  _Layer _layer(SkeletonData? sk) =>
-      _Layer(_frame, _frame.layer(sk?.joints.length ?? 0));
+  /// A layer for an agent of skeleton [sk]: the frame's next pooled one
+  /// (_layers), emptied, over a joint layer of [_frame].
+  _Layer _layer(SkeletonData? sk) {
+    final joints = _frame.layer(sk?.joints.length ?? 0);
+    final pool = _layers;
+    if (_layersUsed < pool.length) {
+      return pool[_layersUsed++].._reuse(joints);
+    }
+    final l = _Layer(_frame, joints);
+    pool.add(l);
+    _layersUsed++;
+    return l;
+  }
 
   Map<String, AgentState> _evaluate() {
     textureValues.clear();

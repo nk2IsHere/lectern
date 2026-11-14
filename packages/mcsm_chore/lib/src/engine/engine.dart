@@ -314,6 +314,7 @@ class ChoreEngine {
     _arena.reset();
     _mixPool.reset();
     _frame.reset();
+    _layersUsed = 0;
     return _inArena(() {
       _pass = _Pass.nonJoints;
       try {
@@ -348,6 +349,12 @@ class ChoreEngine {
   /// outlives [evaluate] (only values do, kept).
   final _mixPool = JointMixPool()
     ..poison = Platform.environment['MCSM_ARENA_POISON'] != null;
+
+  /// The frame's agent and clip layers, recycled with [_frame] (perf: a
+  /// layer, its maps and lists per agent a frame): none outlives
+  /// [evaluate], and no field keeps one or its parts.
+  final _layers = <_Layer>[];
+  int _layersUsed = 0;
 
   /// The frame's joint values and mix entries, struct-of-arrays (perf;
   /// [JointFrame]): recycled at the start of each [evaluate].
