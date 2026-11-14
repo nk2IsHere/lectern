@@ -315,25 +315,41 @@ bool sphereInFrustum(List<double> planes, List<double> c, double radius) {
 /// as S2's BufferCamera holds it). How the exe builds its planes is not
 /// traced; these give the same answers away from the planes. [INF]
 List<double> frustumPlanes(List<double> m) {
-  double col(int j, int i) => m[i * 4 + j];
-  final out = <double>[];
-  void plane(int a, double sa, int b, double sb) {
-    final p = [
-      for (var i = 0; i < 4; i++)
-        (a < 0 ? 0.0 : sa * col(a, i)) + (b < 0 ? 0.0 : sb * col(b, i)),
-    ];
-    final n = _len(p[0], p[1], p[2]);
-    out.addAll([for (final x in p) ucrt.r32(x / n)]);
-  }
-
-  plane(3, 1, 0, 1);
-  plane(3, 1, 0, -1);
-  plane(3, 1, 1, 1);
-  plane(3, 1, 1, -1);
-  plane(3, 1, 2, -1);
-  plane(2, 1, -1, 0);
+  // Written in place: closures and a list per plane were a view's garbage
+  // (perf).
+  final out = List<double>.filled(24, 0, growable: true);
+  _plane(m, out, 0, 3, 1, 0, 1);
+  _plane(m, out, 4, 3, 1, 0, -1);
+  _plane(m, out, 8, 3, 1, 1, 1);
+  _plane(m, out, 12, 3, 1, 1, -1);
+  _plane(m, out, 16, 3, 1, 2, -1);
+  _plane(m, out, 20, 2, 1, -1, 0);
   return out;
 }
+
+/// Plane `sa·column a + sb·column b` of [m] (a column below 0: none),
+/// normalised by its xyz length, at [o] in [out].
+void _plane(
+  List<double> m,
+  List<double> out,
+  int o,
+  int a,
+  double sa,
+  int b,
+  double sb,
+) {
+  final p0 = _planeAt(m, 0, a, sa, b, sb), p1 = _planeAt(m, 1, a, sa, b, sb);
+  final p2 = _planeAt(m, 2, a, sa, b, sb), p3 = _planeAt(m, 3, a, sa, b, sb);
+  final n = _len(p0, p1, p2);
+  out
+    ..[o] = ucrt.r32(p0 / n)
+    ..[o + 1] = ucrt.r32(p1 / n)
+    ..[o + 2] = ucrt.r32(p2 / n)
+    ..[o + 3] = ucrt.r32(p3 / n);
+}
+
+double _planeAt(List<double> m, int i, int a, double sa, int b, double sb) =>
+    (a < 0 ? 0.0 : sa * m[i * 4 + a]) + (b < 0 ? 0.0 : sb * m[i * 4 + b]);
 
 double _len(double x, double y, double z) => ucrt.sqrtf(x * x + y * y + z * z);
 

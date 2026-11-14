@@ -271,9 +271,11 @@ class FrameExtractor {
     // the changed ones as values.
     var world = rt.world.takeDelta(
       visitAnchors: (visit) {
-        for (final a in game.scenes.liveAgents) {
-          final p = a.position, q = a.rotation;
-          visit(a.name, p[0], p[1], p[2], q[0], q[1], q[2], q[3]);
+        for (final named in game.scenes.liveAgentsByName) {
+          for (var i = 0; i < named.length; i++) {
+            final a = named[i], p = a.position, q = a.rotation;
+            visit(a.name, p[0], p[1], p[2], q[0], q[1], q[2], q[3]);
+          }
         }
       },
     );

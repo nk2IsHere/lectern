@@ -7,6 +7,9 @@ double _f(double x) => ucrt.r32(x);
 /// The exe's sRGB-to-linear step on a colour's first three channels:
 /// `powf(c, 2.2f)` each, always taken on PC, where linear lighting is on
 /// (formats/s2/frame.md "Colours").
+/// [gammaToLinear] of one colour channel.
+double gammaToLinearChannel(double c) => ucrt.powf(_f(c), _f(2.2));
+
 List<double> gammaToLinear(List<double> c) => [
   for (var i = 0; i < c.length; i++)
     i < 3 ? ucrt.powf(_f(c[i]), _f(2.2)) : _f(c[i]),

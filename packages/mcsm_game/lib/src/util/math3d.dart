@@ -13,8 +13,11 @@ final double _eps = f32(1e-20);
 const double radToDeg = 57.2957763671875;
 final double degToRad = f32(0.0174532924);
 
+@pragma('vm:prefer-inline')
 double _mul(double a, double b) => f32(a * b);
+@pragma('vm:prefer-inline')
 double _add(double a, double b) => f32(a + b);
+@pragma('vm:prefer-inline')
 double _sub(double a, double b) => f32(a - b);
 
 /// The eps rule: `sqrt(n2)` when `n2 − 1e‑20 ≥ 0`, else 1 (NaN too).

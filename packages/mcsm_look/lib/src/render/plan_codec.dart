@@ -138,8 +138,8 @@ class PlanWriter {
       _draw(rows.plans[i]);
     }
     final gone = [
-      for (final MapEntry(:key, :value) in sent.entries)
-        if (value.$2 != _message) key,
+      for (final key in sent.keys)
+        if (sent[key]!.$2 != _message) key,
     ];
     _int(gone.length);
     for (final id in gone) {
@@ -343,12 +343,14 @@ class PlanWriter {
 
   void _plan(FramePlan p) {
     _int(p.targets.length);
-    for (final MapEntry(:key, :value) in p.targets.entries) {
+    for (final key in p.targets.keys) {
+      final value = p.targets[key]!;
       _string(key);
       _targetSpec(value);
     }
     _int(p.buffers.length);
-    for (final MapEntry(:key, :value) in p.buffers.entries) {
+    for (final key in p.buffers.keys) {
+      final value = p.buffers[key]!;
       _string(key);
       // By value: the runner uploads [BufferSpec.initial] each frame, so
       // its bytes go through the block check.
@@ -356,7 +358,8 @@ class PlanWriter {
       _int(value.size);
     }
     _int(p.frameBlocks.length);
-    for (final MapEntry(:key, :value) in p.frameBlocks.entries) {
+    for (final key in p.frameBlocks.keys) {
+      final value = p.frameBlocks[key]!;
       _block(key);
       _block(value);
     }
@@ -441,22 +444,26 @@ class PlanWriter {
 
   void _resources(StageResources r) {
     _int(r.blocks.length);
-    for (final MapEntry(:key, :value) in r.blocks.entries) {
+    for (final key in r.blocks.keys) {
+      final value = r.blocks[key]!;
       _string(key);
       _block(value);
     }
     _int(r.textures.length);
-    for (final MapEntry(:key, :value) in r.textures.entries) {
+    for (final key in r.textures.keys) {
+      final value = r.textures[key]!;
       _string(key);
       _texture(value);
     }
     _int(r.samplers.length);
-    for (final MapEntry(:key, :value) in r.samplers.entries) {
+    for (final key in r.samplers.keys) {
+      final value = r.samplers[key]!;
       _int(key);
       _sampler(value);
     }
     _int(r.storage.length);
-    for (final MapEntry(:key, :value) in r.storage.entries) {
+    for (final key in r.storage.keys) {
+      final value = r.storage[key]!;
       _string(key);
       _storage(value);
     }

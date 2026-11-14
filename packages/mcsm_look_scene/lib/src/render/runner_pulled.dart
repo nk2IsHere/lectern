@@ -287,6 +287,12 @@ String _samplerKey(SamplerState s) =>
     '${s.minLinear}${s.magLinear}${s.mipLinear}${s.address.join()}'
     '${s.anisotropy}${s.compare}${s.minLod}${s.maxLod}${s.lodBias}${s.border}';
 
+/// Storage names as the pulled stage matches them (`Raw<Name>` lower-cased
+/// without `raw`) and pool streams' names as `pool<name>`: made once, not
+/// for every binding of every frame.
+final _storageKeys = <String, String>{};
+final _poolKeys = <String, String>{};
+
 extension _RunnerPulled on FrameRunner {
   /// [d] in pulled form, made on its first frame and kept with it.
   _PulledDraw _pulledOf(DrawPlan d) => _pulledForms[d] ??= () {
@@ -846,7 +852,10 @@ extension _RunnerPulled on FrameRunner {
       }
       for (final name in info.storage.keys) {
         // `Raw<Name>` (pulled_program.dart), as the shader index lists them.
-        final n = name.toLowerCase().replaceFirst('raw', '');
+        final n = _storageKeys[name] ??= name.toLowerCase().replaceFirst(
+          'raw',
+          '',
+        );
         final view = switch (n) {
           'pulledclusters' => clusters,
           'poolindices' => pool.indices,
@@ -861,7 +870,10 @@ extension _RunnerPulled on FrameRunner {
           _ when n.startsWith('pool') =>
             pool.streams.entries
                 .firstWhere(
-                  (e) => n == 'pool${e.key.replaceAll('_', '').toLowerCase()}',
+                  (e) =>
+                      n ==
+                      (_poolKeys[e.key] ??=
+                          'pool${e.key.replaceAll('_', '').toLowerCase()}'),
                   orElse: () => throw StateError('$id: no pool stream $name'),
                 )
                 .value,

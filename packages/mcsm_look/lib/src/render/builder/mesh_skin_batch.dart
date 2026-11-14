@@ -59,16 +59,25 @@ _SkinPool _pool(BuildFrame f) =>
 /// use, [stride] bytes a vertex.
 int _batchOut(BuildFrame f, MeshDraw d, int stride) {
   final pool = _pool(f);
-  return (pool.outAt[d.agent.name] ??= {})[d.stem] ??= () {
-    final at = pool.outBytes;
-    pool.outBytes += d.mesh.vertexCount * stride;
-    return at;
-  }();
+  return (pool.outAt[d.agent.name] ??= {})[d.stem] ??= _newOut(pool, d, stride);
+}
+
+// The miss path in a function of its own: an inline closure capturing
+// locals gives the caller a context on every call, hits included (perf).
+int _newOut(_SkinPool pool, MeshDraw d, int stride) {
+  final at = pool.outBytes;
+  pool.outBytes += d.mesh.vertexCount * stride;
+  return at;
 }
 
 /// [d]'s mesh's source vertices' place in the batch's sources (bytes),
 /// appended on the mesh's first use.
-int _batchSource(_SkinPool pool, MeshDraw d) => pool.sourceAt[d.mesh] ??= () {
+int _batchSource(_SkinPool pool, MeshDraw d) =>
+    pool.sourceAt[d.mesh] ??= _newSource(pool, d);
+
+// The miss path in a function of its own: an inline closure capturing
+// locals gives the caller a context on every call, hits included (perf).
+int _newSource(_SkinPool pool, MeshDraw d) {
   final (_, src) = d.mesh.vertexBuffer(0);
   final at = pool.sourceBytes;
   final end = at + ((src.length + 3) & ~3);
@@ -83,7 +92,7 @@ int _batchSource(_SkinPool pool, MeshDraw d) => pool.sourceAt[d.mesh] ??= () {
   pool.sourceBytes = end;
   pool.sourceView = Uint8List.sublistView(pool.sources, 0, end);
   return at;
-}();
+}
 
 /// The frame's one skinning dispatch over [all], or null when none poses.
 DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {

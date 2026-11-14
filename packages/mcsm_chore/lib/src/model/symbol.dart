@@ -31,11 +31,15 @@ int symbolKey(String name) => _keyCache[name] ??= _crc(name);
 
 /// [name]'s Symbol as 16 hex digits, the form the slice JSON uses
 /// (memoised).
-String symbolOf(String name) => _hexCache[name] ??= () {
+String symbolOf(String name) => _hexCache[name] ??= _symbolHex(name);
+
+// The miss path in a function of its own: an inline closure capturing
+// locals gives the caller a context on every call, hits included (perf).
+String _symbolHex(String name) {
   final crc = symbolKey(name);
   return (crc >>> 32).toRadixString(16).padLeft(8, '0') +
       (crc & 0xFFFFFFFF).toRadixString(16).padLeft(8, '0');
-}();
+}
 
 final _hex16 = RegExp(r'^[0-9a-f]{16}$');
 

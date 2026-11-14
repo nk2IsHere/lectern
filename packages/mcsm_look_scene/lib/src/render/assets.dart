@@ -35,6 +35,9 @@ class Assets {
   /// profiles: a frame's share shows the loads it waited for.
   double loadMs = 0;
   final _textures = <String, gpu.Texture>{};
+
+  /// The stems [loadPngTextures] has looked at.
+  final _pngChecked = <String>{};
   final _meshes = <String, GpuMesh>{};
 
   /// Loads the bundle shards holding [ids] (shader ids `<effect>/<file>`).
@@ -86,6 +89,10 @@ class Assets {
   /// chain when the sidecar lists one), so [texture] finds them.
   Future<void> loadPngTextures(Iterable<String> stems) async {
     for (final stem in stems) {
+      // A stem looked at once (a KTX2 one, one without a file, one loaded)
+      // is not looked at again: the files don't change while the game
+      // runs, and the checks made strings and file objects every frame.
+      if (!_pngChecked.add(stem)) continue;
       final key = '$stem|false';
       if (_textures.containsKey(key)) continue;
       if (File('$slice/textures/$stem.ktx2').existsSync()) continue;

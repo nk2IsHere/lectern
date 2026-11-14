@@ -401,12 +401,16 @@ class SliceIndex {
   bool isRuntimeAgent(String name) => _runtime.contains(lowerName(name));
 
   SkeletonData? skeleton(String stem) {
-    // A hit without putIfAbsent's capturing closure (perf: read per agent
-    // per pass each frame).
+    // A hit allocates nothing: the loading closure lives in another method
+    // (a closure capturing a local gives its whole function a context on
+    // every call; read per agent per pass each frame).
     final hit = _skeletons[stem];
     if (hit != null || _skeletons.containsKey(stem)) return hit;
-    return _skeletons[stem] = _timed('skeleton', stem, () => _skeleton(stem));
+    return _skeletons[stem] = _loadSkeleton(stem);
   }
+
+  SkeletonData? _loadSkeleton(String stem) =>
+      _timed('skeleton', stem, () => _skeleton(stem));
 
   /// The agents of [scene] (its manifest entries and runtime ones).
   Iterable<SliceAgent> sceneAgents(String scene) =>

@@ -384,6 +384,11 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
   /// facing and shared skeleton's agent read then.
   final _keyed = <String, (int, List<String>, bool, bool, String?)>{};
 
+  /// [view]'s keys as a frame source gives them; made apart, since a
+  /// closure capturing a local gives its function a context every call.
+  static KeyValue _keysOf(PropertyView view) =>
+      (k) => view[k];
+
   /// [l]'s frame values from entry [a]'s keys (what a new agent per frame
   /// was made with).
   void _update(_LiveAgent l, SliceAgent a) {
@@ -391,7 +396,7 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
     if (!identical(view, l._view)) {
       l
         .._view = view
-        .._keys = ((k) => view[k]);
+        .._keys = _keysOf(view);
     }
     final keys = l._keys;
     final version = view.set.deepVersion;

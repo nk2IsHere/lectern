@@ -16,7 +16,11 @@ final double luaNaN = (ByteData(
   8,
 )..setUint64(0, 0xFFF8000000000000)).getFloat64(0);
 
-/// Rounds [x] to the nearest float32 (as storing a C `float`).
+/// Rounds [x] to the nearest float32 (as storing a C `float`). Inlined: a
+/// call takes its argument boxed in the player's AOT build (some call site
+/// keeps the parameter boxed), so each call outside an inline allocated a
+/// double (512 bytes a Quat.rotate; perf).
+@pragma('vm:prefer-inline')
 double f32(double x) {
   _f32[0] = x;
   final r = _f32[0];

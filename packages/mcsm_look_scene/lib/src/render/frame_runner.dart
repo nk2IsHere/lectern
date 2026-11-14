@@ -134,20 +134,24 @@ class FrameRunner {
 
   /// Every shader id [plan] uses that a draw recorded before (its shards
   /// loaded then, and they stay) does not.
-  Set<String> shadersOf(FramePlan plan) => {
-    for (final p in plan.passes)
-      ...switch (p) {
-        final RenderPassPlan r => [
-          for (final d in r.allDraws)
-            if (_cacheOf(d).setup == null) ...[
-              d.vertex,
-              d.pixel ?? _depthOnly(d),
-            ],
-        ],
-        final DispatchPlan c => [c.shader],
-      },
-    ..._stencilCopyShaders,
-  };
+  Set<String> shadersOf(FramePlan plan) {
+    // Added in place: a list per pass and draw made a frame's garbage.
+    final out = <String>{};
+    for (final p in plan.passes) {
+      switch (p) {
+        case final RenderPassPlan r:
+          for (final d in r.allDraws) {
+            if (_cacheOf(d).setup != null) continue;
+            out
+              ..add(d.vertex)
+              ..add(d.pixel ?? _depthOnly(d));
+          }
+        case final DispatchPlan c:
+          out.add(c.shader);
+      }
+    }
+    return out..addAll(_stencilCopyShaders);
+  }
 
   void _ensureTargets(FramePlan plan) {
     for (final MapEntry(key: name, value: s) in plan.targets.entries) {

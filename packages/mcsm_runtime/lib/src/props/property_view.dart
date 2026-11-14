@@ -137,14 +137,14 @@ class PropertyView {
     Map<String, Object?> transientProps = const {},
     Set<String> held = const {},
   ]) {
-    // forEach: no MapEntry per key (perf).
-    if (props.isNotEmpty) {
-      props.forEach((key, value) {
-        final crc = keyOf(key);
-        final before = set.get(crc);
-        set.applyChoreValue(crc, value);
-        _notify(key, before, crc);
-      });
+    // By key, not by entry (no MapEntry per key) nor forEach (whose
+    // closures captured locals: a context every call; perf).
+    for (final key in props.keys) {
+      final value = props[key];
+      final crc = keyOf(key);
+      final before = set.get(crc);
+      set.applyChoreValue(crc, value);
+      _notify(key, before, crc);
     }
     final e = transient;
     if (e == null) {
@@ -153,14 +153,15 @@ class PropertyView {
     }
     if (transientProps.isEmpty && held.isEmpty && _held.isEmpty) return;
     final driven = <int>{};
-    transientProps.forEach((key, value) {
+    for (final key in transientProps.keys) {
+      final value = transientProps[key];
       final crc = keyOf(key);
       driven.add(crc);
       _held[crc] = key;
       final before = set.get(crc);
       e.setLocal(crc, before?.type ?? inferPropType(value), value);
       _notify(key, before, crc);
-    });
+    }
     for (final key in held) {
       final crc = keyOf(key);
       final before = set.get(crc);

@@ -28,15 +28,9 @@ bool propEquals(String type, Object? a, Object? b) {
 }
 
 bool _jsonEquals(Object? a, Object? b) {
-  if (a is Map && b is Map) {
-    bool decorative(Map m, Object? k) =>
-        (k == 'name' && m.containsKey(r'$sym')) ||
-        (k == 'file' && m.containsKey(r'$handle'));
-    final ka = a.keys.where((k) => !decorative(a, k)).toSet();
-    final kb = b.keys.where((k) => !decorative(b, k)).toSet();
-    if (ka.length != kb.length || !ka.containsAll(kb)) return false;
-    return ka.every((k) => _jsonEquals(a[k], b[k]));
-  }
+  // Maps apart: their closures captured a and b, which gave every call (a
+  // number's, a list's) a context (perf).
+  if (a is Map && b is Map) return _mapEquals(a, b);
   if (a is List && b is List) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
@@ -46,6 +40,16 @@ bool _jsonEquals(Object? a, Object? b) {
   }
   if (a is num && b is num) return a == b;
   return a == b;
+}
+
+bool _mapEquals(Map a, Map b) {
+  bool decorative(Map m, Object? k) =>
+      (k == 'name' && m.containsKey(r'$sym')) ||
+      (k == 'file' && m.containsKey(r'$handle'));
+  final ka = a.keys.where((k) => !decorative(a, k)).toSet();
+  final kb = b.keys.where((k) => !decorative(b, k)).toSet();
+  if (ka.length != kb.length || !ka.containsAll(kb)) return false;
+  return ka.every((k) => _jsonEquals(a[k], b[k]));
 }
 
 /// The type a JSON value most likely has (keys whose type the data doesn't

@@ -22,16 +22,20 @@ Map<String, Uint8List> drawLightRoles(BuildFrame f, int group, int variant) =>
 /// agent), made once a frame.
 Uint8List _cinBlock(BuildFrame f, MeshDraw d) {
   final caches = _cachesOf(f);
-  return caches.cin[d.agent.name] ??= () {
-    final rig = d.cinRig!;
-    final rows = f.cinWorldToShadow[d.agent.name] ?? const <double>[];
-    final members = f.index.members[7]!;
-    return caches.cinByRig[(rig, rows)] ??= lightCinWithRows(
-      members,
-      caches.cinBases[rig] ??= _cinBase(f, members, rig),
-      rows,
-    );
-  }();
+  return caches.cin[d.agent.name] ??= _newCinBlock(f, caches, d);
+}
+
+// The miss path in a function of its own: an inline closure capturing
+// locals gives the caller a context on every call, hits included (perf).
+Uint8List _newCinBlock(BuildFrame f, _FrameCaches caches, MeshDraw d) {
+  final rig = d.cinRig!;
+  final rows = f.cinWorldToShadow[d.agent.name] ?? const <double>[];
+  final members = f.index.members[7]!;
+  return caches.cinByRig[(rig, rows)] ??= lightCinWithRows(
+    members,
+    caches.cinBases[rig] ??= _cinBase(f, members, rig),
+    rows,
+  );
 }
 
 /// [rig]'s BufferLightCin without its shadow rows (lightCinBase), kept

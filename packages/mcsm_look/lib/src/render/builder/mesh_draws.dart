@@ -759,27 +759,34 @@ final _choices = Expando<Map<(int, int, int, int, int), ProgramChoice?>>(
 /// The light blocks of group [group], variant [variant]: BufferLightEnv,
 /// BufferLightAmbient and BufferLightEnvData_High (formats/s2/lighting.md).
 Map<String, Uint8List> drawLightBlocks(BuildFrame f, int group, int variant) =>
-    (_cachesOf(f).lights[group] ??= {})[variant] ??= () {
-      final m = f.index.members;
-      return <String, Uint8List>{
-        'BufferLightEnv': lightEnvBuffer(
-          m[6]!,
-          f.lights,
-          group: group,
-          variant: variant,
-          cameraY: f.cameraState.position[1],
-          keyShadow: f.keyShadow,
-        ),
-        'BufferLightAmbient': lightAmbientBuffer(m[19]!, f.lights, group),
-        // Made once a frame (it reads no group or variant), and last
-        // frame's block again while its bytes hold.
-        'BufferLightEnvData_High': _cachesOf(f).envDataHigh ??= f.memory
-            .keepBytes(
-              'BufferLightEnvData_High',
-              lightEnvDataHigh(m[15]!, f.lights, shadows: f.lightShadows),
-            ),
-      };
-    }();
+    (_cachesOf(f).lights[group] ??= {})[variant] ??= _newLightBlocks(
+      f,
+      group,
+      variant,
+    );
+
+// The miss path in a function of its own: an inline closure capturing
+// locals gives the caller a context on every call, hits included (perf).
+Map<String, Uint8List> _newLightBlocks(BuildFrame f, int group, int variant) {
+  final m = f.index.members;
+  return <String, Uint8List>{
+    'BufferLightEnv': lightEnvBuffer(
+      m[6]!,
+      f.lights,
+      group: group,
+      variant: variant,
+      cameraY: f.cameraState.position[1],
+      keyShadow: f.keyShadow,
+    ),
+    'BufferLightAmbient': lightAmbientBuffer(m[19]!, f.lights, group),
+    // Made once a frame (it reads no group or variant), and last
+    // frame's block again while its bytes hold.
+    'BufferLightEnvData_High': _cachesOf(f).envDataHigh ??= f.memory.keepBytes(
+      'BufferLightEnvData_High',
+      lightEnvDataHigh(m[15]!, f.lights, shadows: f.lightShadows),
+    ),
+  };
+}
 
 final _meshBatchBlocks = Expando<Map<int, Uint8List>>('s2 mesh batch blocks');
 
@@ -824,13 +831,21 @@ bool _swapHidden(T3Material m, TextureSwaps swaps) {
 /// A slice texture with the sampler its sampler state asks for, kept: both
 /// come from the slice's texture file only.
 (TextureRef, SamplerState?) _file(BuildFrame f, String stem, int aniso) =>
-    ((_files[f.builder.assets] ??= {})[aniso] ??= {})[stem] ??= () {
-      final info = f.builder.assets.texture(stem);
-      return (
-        FileTexture(stem, srgb: info?.srgb ?? false),
-        textureSampler(info?.samplerState ?? 0x11, anisotropy: aniso),
-      );
-    }();
+    ((_files[f.builder.assets] ??= {})[aniso] ??= {})[stem] ??= _newFile(
+      f,
+      stem,
+      aniso,
+    );
+
+// The miss path in a function of its own: an inline closure capturing
+// locals gives the caller a context on every call, hits included (perf).
+(TextureRef, SamplerState?) _newFile(BuildFrame f, String stem, int aniso) {
+  final info = f.builder.assets.texture(stem);
+  return (
+    FileTexture(stem, srgb: info?.srgb ?? false),
+    textureSampler(info?.samplerState ?? 0x11, anisotropy: aniso),
+  );
+}
 
 final _files = Expando<Map<int, Map<String, (TextureRef, SamplerState?)>>>(
   's2 file textures',

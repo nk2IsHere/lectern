@@ -250,7 +250,11 @@ extension ChoreEngineFinish on ChoreEngine {
   /// the non-skeletal pref; 0x400000 under mFlags & 1) are left out. Fixed
   /// per instance (see formats/telltale/engine-api/properties.md, "Every
   /// transient value of a playing chore holds its E key").
-  Set<String> _transientKeys(ChoreAgentInst ai) => _transientKeysOf[ai] ??= () {
+  Set<String> _transientKeys(ChoreAgentInst ai) =>
+      _transientKeysOf[ai] ??= _newTransientKeys(ai);
+
+  // The miss path apart, as [_newAnimatedJoints].
+  Set<String> _newTransientKeys(ChoreAgentInst ai) {
     final out = <String>{};
     final agentDrops = ai.agent.flags & 1 != 0;
     for (final b in ai.bindings) {
@@ -271,7 +275,7 @@ extension ChoreEngineFinish on ChoreEngine {
       }
     }
     return out;
-  }();
+  }
 
   /// The kind-5 transient (0x100000) keys AddAnimation registers
   /// for [ai] when its chore plays, by name.
@@ -284,13 +288,21 @@ extension ChoreEngineFinish on ChoreEngine {
     SkeletonData sk,
     List<ClipJoint> pose,
     List<ClipJoint> add,
-  ) => (_animatedOf[clip] ??= {})[sk] ??= () {
+  ) => (_animatedOf[clip] ??= {})[sk] ??= _newAnimatedJoints(sk, pose, add);
+
+  // The miss path apart: an inline closure capturing locals gives the
+  // caller a context on every call, hits included (perf).
+  static List<bool> _newAnimatedJoints(
+    SkeletonData sk,
+    List<ClipJoint> pose,
+    List<ClipJoint> add,
+  ) {
     final out = List<bool>.filled(sk.joints.length, false);
     for (final cj in [...pose, ...add]) {
       if (cj.joint >= 0 && cj.joint < out.length) out[cj.joint] = true;
     }
     return out;
-  }();
+  }
 
   /// The agent's registered transient keys with no value this frame, by
   /// name: while a registered key's mixed contribution is 0, the frame's

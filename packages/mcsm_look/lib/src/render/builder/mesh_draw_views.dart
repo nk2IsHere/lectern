@@ -3,12 +3,7 @@ part of 'mesh_draws.dart';
 /// [s] through the agent's world matrix (Matrix4 storage, the exe's
 /// row-vector layout), its radius by the largest axis scale.
 BoundingSphere worldSphere(BoundingSphere s, Float32List w) {
-  double axis(int r) => math.sqrt(
-    w[r * 4] * w[r * 4] +
-        w[r * 4 + 1] * w[r * 4 + 1] +
-        w[r * 4 + 2] * w[r * 4 + 2],
-  );
-  final scale = math.max(axis(0), math.max(axis(1), axis(2)));
+  final scale = math.max(_axis(w, 0), math.max(_axis(w, 1), _axis(w, 2)));
   return (
     x: s.x * w[0] + s.y * w[4] + s.z * w[8] + w[12],
     y: s.x * w[1] + s.y * w[5] + s.z * w[9] + w[13],
@@ -16,6 +11,14 @@ BoundingSphere worldSphere(BoundingSphere s, Float32List w) {
     r: s.r * scale,
   );
 }
+
+/// Row [r]'s length (a function apart: a local closure made one and its
+/// context every call; perf).
+double _axis(Float32List w, int r) => math.sqrt(
+  w[r * 4] * w[r * 4] +
+      w[r * 4 + 1] * w[r * 4 + 1] +
+      w[r * 4 + 2] * w[r * 4 + 2],
+);
 
 /// Whether [d] reaches inside a view's six [planes] (frustumPlanes): its
 /// mesh's box, through the agent's world matrix, has a corner inside each

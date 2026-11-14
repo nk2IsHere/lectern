@@ -289,14 +289,10 @@ class BuildFrame {
       }
       final (isLight, isEnv, isGroup) = kind as (bool, bool, bool);
       if (isLight) lights.add(_light(memory.lights, a));
-      if (isEnv) {
-        envs.add(agentMemo(this, a, 'env', () => Environment.fromKeys(a.keys)));
-      }
-      if (isGroup) {
-        groups.add(
-          agentMemo(this, a, 'light group', () => LightGroup.fromKeys(a.keys)),
-        );
-      }
+      // Through helpers: closures here captured the loop's agent, which
+      // made a context for every agent a frame (perf).
+      if (isEnv) envs.add(_environment(this, a));
+      if (isGroup) groups.add(_lightGroup(this, a));
     }
     final vp = Float32List.sublistView(camera, 0, 64);
     return buildLightFrame(
@@ -307,6 +303,12 @@ class BuildFrame {
     );
   }();
 }
+
+Environment _environment(BuildFrame f, SceneAgent a) =>
+    agentMemo(f, a, 'env', () => Environment.fromKeys(a.keys));
+
+LightGroup _lightGroup(BuildFrame f, SceneAgent a) =>
+    agentMemo(f, a, 'light group', () => LightGroup.fromKeys(a.keys));
 
 final _camera = FrameRole('BufferCamera');
 final _scene = FrameRole('BufferScene');

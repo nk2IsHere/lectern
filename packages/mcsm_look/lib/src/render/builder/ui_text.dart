@@ -8,7 +8,7 @@ import 'package:vector_math/vector_math.dart' show Vector3;
 import '../../text/text2_params.dart';
 import '../../text/text_layout.dart';
 import '../buffers/camera_buffer.dart';
-import '../buffers/scene_buffers.dart' show gammaToLinear;
+import '../buffers/scene_buffers.dart' show gammaToLinearChannel;
 import '../buffers/simple_buffers.dart';
 import '../constant_block.dart';
 import '../frame_plan.dart';
@@ -472,6 +472,8 @@ DrawPlan? _box(
   );
 }
 
+int _byte(double c) => (c.clamp(0.0, 1.0) * 255 + 0.5).floor();
+
 /// [quads]' vertices (corners TL, BL, BR, TR: position, UV, RGBA8 colour)
 /// and how many lead as shadows. The colours go in linear, `powf(c, 2.2)`
 /// as the exe takes every colour on PC (formats/s2/frame.md "Colours"),
@@ -482,22 +484,27 @@ DrawPlan? _box(
 (Uint8List, int) _vertices(List<TextQuad> quads) {
   final b = ByteData(quads.length * 4 * 24);
   var at = 0, shadows = 0;
-  int byte(double c) => (c.clamp(0.0, 1.0) * 255 + 0.5).floor();
-  int linear(double c) => byte(gammaToLinear([c]).first);
   for (final q in quads) {
     if (q.shadow) shadows++;
-    final uv = [(q.u0, q.v0), (q.u0, q.v1), (q.u1, q.v1), (q.u1, q.v0)];
+    // The colour once a quad, and the corners' UVs without a list of
+    // records: per glyph they were a frame's garbage (perf).
+    final r = _byte(gammaToLinearChannel(q.color.x));
+    final g = _byte(gammaToLinearChannel(q.color.y));
+    final bl = _byte(gammaToLinearChannel(q.color.z));
+    final a = _byte(q.color.w);
     for (var k = 0; k < 4; k++) {
+      // Corners TL, BL, BR, TR: (u0, v0), (u0, v1), (u1, v1), (u1, v0).
+      final u = k >= 2 ? q.u1 : q.u0, v = k == 1 || k == 2 ? q.v1 : q.v0;
       b
         ..setFloat32(at, q.corners[k * 2], Endian.little)
         ..setFloat32(at + 4, q.corners[k * 2 + 1], Endian.little)
         ..setFloat32(at + 8, 0, Endian.little)
-        ..setFloat32(at + 12, uv[k].$1, Endian.little)
-        ..setFloat32(at + 16, uv[k].$2, Endian.little)
-        ..setUint8(at + 20, linear(q.color.x))
-        ..setUint8(at + 21, linear(q.color.y))
-        ..setUint8(at + 22, linear(q.color.z))
-        ..setUint8(at + 23, byte(q.color.w));
+        ..setFloat32(at + 12, u, Endian.little)
+        ..setFloat32(at + 16, v, Endian.little)
+        ..setUint8(at + 20, r)
+        ..setUint8(at + 21, g)
+        ..setUint8(at + 22, bl)
+        ..setUint8(at + 23, a);
       at += 24;
     }
   }

@@ -36,7 +36,11 @@ extension _RunnerStores on FrameRunner {
             used.add(c.target);
           }
           for (final d in r.allDraws) {
-            used.addAll(_targetsRead(d));
+            // Element by element: addAll took an iterator per draw.
+            final reads = _targetsRead(d);
+            for (var k = 0; k < reads.length; k++) {
+              used.add(reads[k]);
+            }
           }
           final d = r.depth;
           if (d != null) {

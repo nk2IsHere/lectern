@@ -461,6 +461,10 @@ class SceneManager {
   /// wins).
   Iterable<GameAgent> get liveAgents => _agents.values.expand((l) => l);
 
+  /// [liveAgents] by name, a list each: a per-frame walk indexes them
+  /// (expand made an iterator per name; perf).
+  Iterable<List<GameAgent>> get liveAgentsByName => _agents.values;
+
   GameAgent? findAgent(String name) {
     final l = _agents[lowerName(name)];
     if (l == null || l.isEmpty) return null;
