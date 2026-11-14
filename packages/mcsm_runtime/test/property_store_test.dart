@@ -382,4 +382,48 @@ void main() {
     r.create(kC, 'int32', 2);
     expect(d.get(kC)?.value, 1);
   });
+
+  test('own keys keep their values and order through removals and re-adds', () {
+    // Enough keys, removals and re-adds that the key table compacts while
+    // a removed key comes back (the case a stale index once broke).
+    final s = store.named('churn');
+    final want = <int, int>{};
+    for (var round = 0; round < 6; round++) {
+      for (var i = 0; i < 40; i++) {
+        // Large keys, as crc64 values are, and small ones.
+        final k = i.isEven ? (i << 56) | 0xdead : i + 1;
+        if ((i + round) % 3 == 0 && want.containsKey(k)) {
+          s.removeKey(k);
+          want.remove(k);
+        } else {
+          // A key written again keeps its place; a new one goes last.
+          s.setLocal(k, 'int32', round * 100 + i);
+          want[k] = round * 100 + i;
+        }
+      }
+    }
+    for (final MapEntry(:key, :value) in want.entries) {
+      expect(s.own(key)?.value, value);
+      expect(s.get(key)?.value, value);
+    }
+    expect(s.ownKeys.toList(), want.keys.toList());
+  });
+
+  test('a removed key added again while the table compacts', () {
+    // Eight keys fill the first table; six removed, one of them added again
+    // makes the table compact: the others must still be found.
+    final s = store.named('compact');
+    final keys = [for (var i = 0; i < 8; i++) (i + 1) << 40];
+    for (final k in keys) {
+      s.setLocal(k, 'int32', k >> 40);
+    }
+    for (final k in keys.take(6)) {
+      s.removeKey(k);
+    }
+    s.setLocal(keys[0], 'int32', 100);
+    expect(s.own(keys[6])?.value, 7);
+    expect(s.own(keys[7])?.value, 8);
+    expect(s.own(keys[0])?.value, 100);
+    expect(s.ownKeys.toList(), [keys[6], keys[7], keys[0]]);
+  });
 }

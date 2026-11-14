@@ -15,6 +15,13 @@ class _PoseOrder {
   bool dirty = true;
 }
 
+/// Each key's transient mixer name ([_transientMark] appended), made once
+/// instead of a string per value a frame.
+final _transientKey = <String, String>{};
+
+/// The reverse: a transient mixer name's key.
+final _transientBase = <String, String>{};
+
 class _Layer {
   /// [joints]: the joint entries, in [frame] (sized to the skeleton the
   /// joint indices are of).
@@ -69,7 +76,8 @@ class _Layer {
   }) {
     // The mixers are keyed by flags too (0x180000): transient values mix
     // apart from persistent ones of the same name.
-    if (c.flags & 0x100000 != 0) key = '$key$_transientMark';
+    if (c.flags & 0x100000 != 0)
+      key = _transientKey[key] ??= '$key$_transientMark';
     final f = c.floats;
     propOps[key] ??= f != null
         ? const _FloatValues()

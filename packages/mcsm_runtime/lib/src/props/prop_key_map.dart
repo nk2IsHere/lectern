@@ -45,12 +45,17 @@ final class _KeyMap extends MapBase<int, PropValue> {
   static int _hash(int crc) => (crc ^ (crc >>> 29) ^ (crc >>> 47)) & 0x3fffffff;
 
   void put(int crc, PropValue v) {
-    final i = _find(crc);
+    var i = _find(crc);
     if (i >= 0 && _values[i] != null) {
       _values[i] = v;
       return;
     }
-    if (_used == _keys.length) _grow();
+    if (_used == _keys.length) {
+      _grow();
+      // The rebuilt index has no removed entries; [i] named one, and the
+      // entries moved.
+      i = -1;
+    }
     final e = _used++;
     _keys[e] = crc;
     _values[e] = v;

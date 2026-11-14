@@ -52,9 +52,11 @@ extension ChoreEngineFinish on ChoreEngine {
     final props = <String, Object?>{}, transient = <String, Object?>{};
     final mixed = parts?.props;
     if (mixed != null && mixed.isNotEmpty) {
-      // forEach: no MapEntry per key (perf).
-      mixed.forEach((key, value) {
-        if (!value.hasMain) return;
+      // By key: no MapEntry per key, and no closure capturing this call's
+      // locals, which gave every call a context (perf).
+      for (final key in mixed.keys) {
+        final value = mixed[key]!;
+        if (!value.hasMain) continue;
         if (key.startsWith(_textureMark)) {
           final colon = key.indexOf(':', _textureMark.length);
           final crc = key.substring(colon + 1);
@@ -66,15 +68,18 @@ extension ChoreEngineFinish on ChoreEngine {
               value.coverage,
             ),
           );
-          return;
+          continue;
         }
         if (key.endsWith(_transientMark)) {
-          final crc = key.substring(0, key.length - _transientMark.length);
+          final crc = _transientBase[key] ??= key.substring(
+            0,
+            key.length - _transientMark.length,
+          );
           transient[_names[crc] ?? crc] = value.main;
         } else {
           props[_names[key] ?? key] = value.main;
         }
-      });
+      }
     }
     // Registered transient keys with no value this frame (no keys, or no
     // contribution): E keeps R's live value for them ([transientHeldOf]).
