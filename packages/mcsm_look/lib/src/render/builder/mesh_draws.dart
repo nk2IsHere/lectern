@@ -66,7 +66,6 @@ class MeshDraw {
     this.chain,
     this.lightmap,
     this.lightmapTexture,
-    this.sphere,
     this.meshBox,
     this._batches,
   );
@@ -92,7 +91,7 @@ class MeshDraw {
   final String? lightmapTexture;
 
   /// The batch's bounding sphere in world space.
-  BoundingSphere sphere;
+  final sphere = WorldSphere();
 
   /// The mesh's bounding box in its own space (min, max).
   final List<double> meshBox;
@@ -105,7 +104,8 @@ class MeshDraw {
   /// joint's skinning matrix, else the world and [sphere] (set by
   /// [_collect]).
   late Float32List viewWorld;
-  late BoundingSphere viewSphere;
+  late WorldSphere viewSphere;
+  final _viewSphere = WorldSphere();
 
   /// The box a camera's view test takes for the agent: the union of its
   /// meshes' boxes (SliceAssets.unionBox), else [meshBox].
@@ -496,7 +496,6 @@ List<MeshDraw> meshDrawsOf(
               b.chain!,
               lm,
               lm == null ? null : _atlas(f, lm.page),
-              worldSphere(mb.spheres[b.index], a.world),
               mb.box,
               mb,
             ).._agent = keys);
@@ -507,14 +506,12 @@ List<MeshDraw> meshDrawsOf(
           ..viewBox = union ?? mb.box;
         // The spheres again only when the agent moved since the draw was
         // last placed: most agents stand still.
-        if (d._placedAt != keys._placed) {
-          if (had != null) {
-            d.sphere = worldSphere(mb.spheres[b.index], a.world);
-          }
+        if (d._placedAt != keys._placed || had == null) {
+          placeSphere(d.sphere, mb.spheres[b.index], a.world);
           d
             ..viewSphere = identical(viewWorld, a.world)
                 ? d.sphere
-                : worldSphere(mb.spheres[b.index], viewWorld)
+                : placeSphere(d._viewSphere, mb.spheres[b.index], viewWorld)
             .._placedAt = keys._placed;
         }
         d.viewWorld = viewWorld;

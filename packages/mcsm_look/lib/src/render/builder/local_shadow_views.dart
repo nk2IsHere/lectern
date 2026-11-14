@@ -5,7 +5,7 @@ import 'package:mcsm_math/ucrt.dart' as ucrt;
 import '../buffers/camera_buffer.dart';
 import '../exe_matrix.dart';
 import '../lighting/light_env_model.dart';
-import 'slice_assets.dart';
+import 'mesh_draws.dart' show WorldSphere;
 
 double _f(double x) => ucrt.r32(x);
 double _bits(int b) => ucrt.f32FromBits(b);
@@ -90,15 +90,19 @@ class LocalShadowView {
   /// Whether a world sphere reaches inside the view: in front of the near
   /// plane and short of the far one along −z, inside the field of view's
   /// four sides, and on the kept side of every clip plane. [INF]
-  bool reaches(BoundingSphere s) {
-    final p = [s.x - position[0], s.y - position[1], s.z - position[2]];
-    double dot(List<double> a) => p[0] * a[0] + p[1] * a[1] + p[2] * a[2];
-    final depth = -dot(axes[2]);
+  bool reaches(WorldSphere s) {
+    // In locals, the same arithmetic in the same order (perf: a list, a
+    // closure and two records per draw tested).
+    final px = s.x - position[0], py = s.y - position[1];
+    final pz = s.z - position[2];
+    final z = axes[2];
+    final depth = -(px * z[0] + py * z[1] + pz * z[2]);
     if (depth + s.r < near || depth - s.r > far) return false;
     if (perspective) {
       final ty = ucrt.tanf(_f(fovY * 0.5)), tx = ty * aspect;
-      for (final (k, t) in [(0, tx), (1, ty)]) {
-        final a = dot(axes[k]);
+      for (var k = 0; k < 2; k++) {
+        final t = k == 0 ? tx : ty, ax = axes[k];
+        final a = px * ax[0] + py * ax[1] + pz * ax[2];
         if ((a.abs() - t * depth) / math.sqrt(1 + t * t) > s.r) return false;
       }
     }

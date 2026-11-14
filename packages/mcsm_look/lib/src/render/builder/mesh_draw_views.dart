@@ -3,14 +3,26 @@ part of 'mesh_draws.dart';
 /// [s] through the agent's world matrix (Matrix4 storage, the exe's
 /// row-vector layout), its radius by the largest axis scale.
 BoundingSphere worldSphere(BoundingSphere s, Float32List world) {
+  final o = placeSphere(WorldSphere(), s, world);
+  return (x: o.x, y: o.y, z: o.z, r: o.r);
+}
+
+/// A sphere in world space, set in place ([placeSphere]): a draw keeps its
+/// own (a record of four doubles, boxed in AOT, was made per moved draw a
+/// frame; perf).
+final class WorldSphere {
+  double x = 0, y = 0, z = 0, r = 0;
+}
+
+/// [s] through [world] into [out] (returned).
+WorldSphere placeSphere(WorldSphere out, BoundingSphere s, Float32List world) {
   final w = scratchFloats(world);
   final scale = math.max(_axis(w, 0), math.max(_axis(w, 1), _axis(w, 2)));
-  return (
-    x: s.x * w[0] + s.y * w[4] + s.z * w[8] + w[12],
-    y: s.x * w[1] + s.y * w[5] + s.z * w[9] + w[13],
-    z: s.x * w[2] + s.y * w[6] + s.z * w[10] + w[14],
-    r: s.r * scale,
-  );
+  return out
+    ..x = s.x * w[0] + s.y * w[4] + s.z * w[8] + w[12]
+    ..y = s.x * w[1] + s.y * w[5] + s.z * w[9] + w[13]
+    ..z = s.x * w[2] + s.y * w[6] + s.z * w[10] + w[14]
+    ..r = s.r * scale;
 }
 
 /// Row [r]'s length (a function apart: a local closure made one and its
