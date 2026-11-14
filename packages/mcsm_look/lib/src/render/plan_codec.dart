@@ -17,9 +17,13 @@ final class PlanMessage {
     this.doubles,
     this.strings,
     this.bytes,
-    this.dropped,
-  );
+    this.dropped, [
+    this.index = 0,
+  ]);
   final TransferableTypedData _ints;
+
+  /// The writer's count of messages at this one (PlanWriter.release).
+  final int index;
   final int intCount;
 
   /// The integer tape, taken over on first read (on the reading isolate;
@@ -59,6 +63,27 @@ const tagDispatchKept = 26;
 
 /// A render pass by value that both sides keep by id.
 const tagRenderKept = 27;
+
+/// A block in the writer's [PlanBlockStore]: its address and length.
+const tagNative = 28;
+
+/// Memory outside the Dart heap that a writer puts frame roles' bytes in,
+/// read in place by the reader on another isolate of the process: a role's
+/// bytes are new most frames (palettes, moved agents' objects, the camera),
+/// and as message bytes each was copied by the send (perf: the build
+/// isolate's largest allocation). A block stays until both tables dropped
+/// it and the reader's side ran every plan that could name it ([release]).
+abstract interface class PlanBlockStore {
+  /// A copy of [b]'s bytes: its address.
+  int put(Uint8List b);
+
+  /// The block at [address] is no longer named from message [message] on.
+  void drop(int address, int message);
+
+  /// No plan before message [message] is read any more: blocks dropped by
+  /// then are freed.
+  void release(int message);
+}
 
 /// How many messages an object may go unused before both sides drop it.
 const planKeep = 30;
@@ -100,7 +125,16 @@ class PlanWriter {
   /// without the writer copying them first (perf: a heap copy per block).
   final bool sentThroughPort;
 
-  PlanWriter({this.sentThroughPort = false});
+  PlanWriter({this.sentThroughPort = false, this.store});
+
+  /// Where frame roles' bytes go (null: in the message, copied).
+  final PlanBlockStore? store;
+
+  /// Per id, its block's address in [store] (0: none).
+  final _native = <int>[];
+
+  /// The reader's side ran every plan before message [message] it will run.
+  void release(int message) => store?.release(message);
 
   final _ids = HashMap<Object, int>.identity();
   final _objects = <Object?>[];
@@ -226,6 +260,7 @@ class PlanWriter {
       _strings,
       _bytes,
       Int32List.fromList(_dropped),
+      _message,
     );
   }
 
@@ -251,6 +286,10 @@ class PlanWriter {
   }
 
   void _drop(int id) {
+    if (_native[id] case final a when a != 0) {
+      store!.drop(a, _message);
+      _native[id] = 0;
+    }
     _ids.remove(_objects[id]);
     _objects[id] = null;
     _sent[id] = null;
@@ -331,11 +370,13 @@ class PlanWriter {
       _sent.add(null);
       _sentLength.add(0);
       _checked.add(0);
+      _native.add(0);
     }
     _objects[id] = o;
     _lastUse[id] = _message;
     _sent[id] = hash;
     _sentLength[id] = length;
+    _native[id] = 0;
     _checked[id] = _message;
     _ids[o] = id;
     return id;
@@ -425,6 +466,10 @@ class PlanWriter {
   /// each frame, the same while the camera or agent holds still), so the
   /// reader's role keeps its bytes object; else [b] as a block.
   void _roleBytes(Uint8List role, Uint8List b) {
+    if (store case final st? when b.isNotEmpty) {
+      _roleNative(st, role, b);
+      return;
+    }
     if (!_ids.containsKey(b)) {
       final id = _roleSent[role];
       if (id != null &&
@@ -441,6 +486,43 @@ class PlanWriter {
     }
     _block(b);
     if (_ids[b] case final id?) _roleSent[role] = id;
+  }
+
+  /// [_roleBytes] into [st]: the same bytes as last sent for the role, or
+  /// as this object's, by id; else a copy in [st] (the object's old one
+  /// dropped when it changed in place).
+  void _roleNative(PlanBlockStore st, Uint8List role, Uint8List b) {
+    final h = _hash(b);
+    final known = _ids[b];
+    int? same;
+    if (known != null) {
+      if (_checked[known] == _message ||
+          (_sentLength[known] == b.length && _sent[known] == h)) {
+        same = known;
+      } else {
+        _drop(known);
+      }
+    } else if (_roleSent[role] case final id?
+        when id < _objects.length &&
+            _objects[id] != null &&
+            _sentLength[id] == b.length &&
+            _sent[id] == h) {
+      same = id;
+    }
+    if (same != null) {
+      _int(tagRef);
+      _int(same);
+      _lastUse[same] = _message;
+      _checked[same] = _message;
+      return;
+    }
+    final address = st.put(b);
+    _int(tagNative);
+    _int(address);
+    _int(b.length);
+    final id = _keep(b, h, b.length);
+    _native[id] = address;
+    _roleSent[role] = id;
   }
 
   /// Last message's render passes by position in the plan, and each one's

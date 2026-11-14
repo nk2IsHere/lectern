@@ -15,8 +15,14 @@ final class BuiltPlan {
     this.potential = const [],
     this.warnings = const [],
     this.timings = const {},
+    this.message,
   });
   final FramePlan? plan;
+
+  /// The build isolate's message the plan came in (PlanMessage.index):
+  /// once the UI ran it, its writer may free blocks only earlier plans
+  /// named. Null for a plan made on the UI.
+  final int? message;
   final List<DrawPlan> potential;
   final List<String> warnings;
   final Map<String, double> timings;

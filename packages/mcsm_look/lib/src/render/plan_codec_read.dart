@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:ffi';
 import 'dart:typed_data';
 
 import 'frame_plan.dart';
@@ -141,6 +142,7 @@ class PlanReader {
   /// keeps.
   T _done<T extends Object>(int tag, T o) => switch (tag) {
     tagBytes ||
+    tagNative ||
     tagRole ||
     tagSampler ||
     tagFile ||
@@ -157,6 +159,12 @@ class PlanReader {
 
   Uint8List _blockOf(int tag) {
     if (tag == tagRole) return FrameRole(_string()).block;
+    if (tag == tagNative) {
+      // In the writer's store, read in place (no copy, no finalizer: the
+      // writer frees it once released).
+      final address = _int(), length = _int();
+      return Pointer<Uint8>.fromAddress(address).asTypedList(length);
+    }
     _expect(tag, tagBytes);
     return _m.bytes[_int()];
   }

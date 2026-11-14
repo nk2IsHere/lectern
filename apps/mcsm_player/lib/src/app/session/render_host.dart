@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/scheduler.dart';
@@ -394,6 +395,11 @@ class RenderHost {
     if (plan == null) return null;
     // This frame takes the preparing instead.
     _prepare(b);
+    final message = b.message;
+    if (message != null) {
+      _reading.add(message);
+      if (message > _started) _started = message;
+    }
     return runner
         .run(plan, present: TargetNames.backbuffer)
         .then(
@@ -401,7 +407,26 @@ class RenderHost {
           onError: (Object e, StackTrace st) {
             _once('frame failed on the GPU: $e\n$st');
           },
-        );
+        )
+        .whenComplete(() {
+          if (message != null) _ran(message);
+        });
+  }
+
+  /// The build isolate's messages whose plans are running (a run reads
+  /// its plan's blocks while it records).
+  final _reading = <int>[];
+
+  /// The newest message whose plan started to run: plans start newest
+  /// first, so none before it runs again.
+  int _started = -1;
+
+  /// [message]'s run ended: the build isolate may free the blocks that
+  /// only plans before the oldest plan still running named.
+  void _ran(int message) {
+    _reading.remove(message);
+    final oldest = _reading.isEmpty ? _started + 1 : _reading.reduce(math.min);
+    _remote?.released(oldest);
   }
 
   /// The scene whose draws are made ready in the background ([ahead]), the

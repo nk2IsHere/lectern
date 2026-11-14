@@ -127,6 +127,7 @@ class BuildIsolate {
         c?.complete(
           BuiltPlan(
             read?.$1,
+            message: message?.index,
             potential: read?.$2 ?? const [],
             warnings: warnings,
             timings: {
@@ -173,6 +174,10 @@ class BuildIsolate {
     _send.send(('snap', _slim(f)));
     forwardMs += sw.elapsedMicroseconds / 1000;
   }
+
+  /// The UI no longer reads any plan before message [message] (the render
+  /// host's runs): the builder frees blocks only those named.
+  void released(int message) => _send.send(('released', message));
 
   /// Sends the draw answers [d] (before the UI's replica applies them).
   void forwardDraw(DrawFrame d) {
@@ -255,7 +260,12 @@ class BuildIsolate {
       prefs: prefs,
       log: (line) => reply.send(('log', line)),
     );
-    final writer = PlanWriter(sentThroughPort: true);
+    // Frame roles' bytes in native memory the UI reads in place, freed as
+    // the UI reports its runs ('released'). The isolate is killed at the
+    // session's end, so the blocks still held then (a frame's roles, a few
+    // MB at most) stay until the process ends.
+    final blocks = NativePlanBlocks();
+    final writer = PlanWriter(sentThroughPort: true, store: blocks);
     List<InputOp> takeOps() {
       final out = [...ops];
       ops.clear();
@@ -271,6 +281,8 @@ class BuildIsolate {
           reply.send(('applied', f.frame, takeOps()));
         case ('draw', final DrawFrame d):
           view.applyDraw(d);
+        case ('released', final int message):
+          writer.release(message);
         case ('prefs', final Map<String, String> p):
           maker.prefs = RenderPrefs.fromPrefs(p);
         case (
