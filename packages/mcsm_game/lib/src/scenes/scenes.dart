@@ -3,6 +3,7 @@
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show ChoreHandle;
 import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:vector_math/vector_math.dart' show Quaternion, Vector3;
 
 import '../api/selectable.dart' show PlacedBox;
 import '../util/math3d.dart';
@@ -140,6 +141,26 @@ class GameAgent {
   List<double>? _posOf, _rotOf;
   Vec _pos = Vec.zero;
   Quat _rot = Quat.identity;
+
+  /// [position] and [rotation] as the world's anchor value, made again
+  /// only when the lists are replaced: the world reads anchors many times
+  /// a frame. Kept here, not in an Expando, whose weak entries cost every
+  /// young collection (perf).
+  JointValue get anchorValue {
+    final p = position, q = rotation;
+    if (!identical(p, _anchorPos) || !identical(q, _anchorRot)) {
+      _anchorPos = p;
+      _anchorRot = q;
+      _anchor = JointValue(
+        Quaternion(q[0], q[1], q[2], q[3]),
+        Vector3(p[0], p[1], p[2]),
+      );
+    }
+    return _anchor!;
+  }
+
+  List<double>? _anchorPos, _anchorRot;
+  JointValue? _anchor;
 
   set localPos(Vec v) => position = [v.x, v.y, v.z];
   set localQuat(Quat q) => rotation = [q.x, q.y, q.z, q.w];

@@ -19,7 +19,7 @@ import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_lua_native/mcsm_lua_native.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_snap/mcsm_snap.dart';
-import 'package:vector_math/vector_math.dart' show Quaternion, Vector3;
+import 'package:vector_math/vector_math.dart' show Quaternion;
 
 import '../api/agents.dart';
 import '../api/boot.dart';

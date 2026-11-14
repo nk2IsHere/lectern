@@ -55,25 +55,9 @@ class _SessionNodes implements AgentNodes {
     final a = _live(agent);
     if (a == null) return null;
     // Straight from the node's lists (the same values localPos/localQuat
-    // wrap), one value per agent while they hold: the lists are replaced,
-    // never written in place, and the world reads anchors many times a
-    // frame (perf).
-    final p = a.position, q = a.rotation;
-    final had = _anchors[a];
-    if (had != null && identical(had.$1, p) && identical(had.$2, q)) {
-      return had.$3;
-    }
-    final v = JointValue(
-      Quaternion(q[0], q[1], q[2], q[3]),
-      Vector3(p[0], p[1], p[2]),
-    );
-    _anchors[a] = (p, q, v);
-    return v;
+    // wrap): one value per agent while they hold (GameAgent.anchorValue).
+    return a.anchorValue;
   }
-
-  static final _anchors = Expando<(List<double>, List<double>, JointValue)>(
-    'anchors',
-  );
 
   @override
   void setAnchor(String agent, JointValue v) {

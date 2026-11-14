@@ -84,11 +84,7 @@ extension ChoreEngineFinish on ChoreEngine {
     // Registered transient keys with no value this frame (no keys, or no
     // contribution): E keeps R's live value for them ([transientHeldOf]).
     _noteHeld(agent, parts?.heldSets, transient);
-    return _withMovers(
-      AgentState(pose, props, null, 0, null, absolute, transient),
-      agent,
-      parts,
-    );
+    return _withMoversOf(pose, props, absolute, transient, agent, parts);
   }
 
   /// An agent's pose of the frame ([evaluatePoses]) over its values [v].
@@ -217,7 +213,26 @@ extension ChoreEngineFinish on ChoreEngine {
 
   /// [st] with the movers of [parts] (the Mover's mixers), updating the
   /// agent's mover rotation history.
-  AgentState _withMovers(AgentState st, String agent, _Parts? parts) {
+  AgentState _withMovers(AgentState st, String agent, _Parts? parts) =>
+      _withMoversOf(
+        st.pose,
+        st.properties,
+        st.absolutePose,
+        st.transientProperties,
+        agent,
+        parts,
+      );
+
+  /// [_withMovers] of a state's parts, made once (an intermediate state
+  /// per agent a frame was garbage; perf).
+  AgentState _withMoversOf(
+    Map<String, JointValue> pose,
+    Map<String, Object?> properties,
+    Map<String, JointValue> absolutePose,
+    Map<String, Object?> transientProperties,
+    String agent,
+    _Parts? parts,
+  ) {
     final m = parts?.mover;
     final rel = parts?.relative;
     final tr = parts?.transient;
@@ -234,13 +249,13 @@ extension ChoreEngineFinish on ChoreEngine {
     }
     // Kept out of the frame's arena.
     return AgentState(
-      st.pose,
-      st.properties,
+      pose,
+      properties,
       driven ? m.main!.kept : null,
       driven ? m.coverage : 0,
       m != null && m.hasAdditive ? m.additive!.kept : null,
-      st.absolutePose,
-      st.transientProperties,
+      absolutePose,
+      transientProperties,
       rel != null && rel.hasMain ? rel.main!.kept : null,
       rel != null && rel.hasMain ? rel.coverage : 0,
       tr != null && tr.hasMain ? tr.main!.kept : null,
