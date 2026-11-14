@@ -170,6 +170,21 @@ class _PassState {
   Stencil? _stencil;
   int? stencilRef;
 
+  /// Everything forgotten for a new pass (the runner reuses one state).
+  void reset() {
+    _vs = _fs = null;
+    _vertexSlots = -1;
+    vertex.clear();
+    pixel.clear();
+    depthWrite = null;
+    compare = null;
+    _viewport = null;
+    _blends.clear();
+    _stencil = null;
+    stencilRef = null;
+    forgetVertex();
+  }
+
   /// Whether the draw's shaders and vertex slot count are the last draw's,
   /// so the pass's bindings stand; else they are forgotten (the caller
   /// clears the pass's).
@@ -271,13 +286,18 @@ class _Bound {
 
   void clear() => _info = null;
 
+  /// The slots for [info], all unbound when [info] is new here (the list
+  /// is reused while it is long enough: a pass's shaders change often).
   List<Object?> of(ShaderRecord info) {
     if (identical(info, _info)) return _last;
     _info = info;
-    return _last = List.filled(
-      info.blocks.length + info.textures.length + info.samplers.length,
-      null,
-    );
+    final n = info.blocks.length + info.textures.length + info.samplers.length;
+    if (_last.length >= n) {
+      // (The first list is const: nothing to clear for no slots.)
+      if (n > 0) _last.fillRange(0, n, null);
+      return _last;
+    }
+    return _last = List.filled(n, null);
   }
 }
 

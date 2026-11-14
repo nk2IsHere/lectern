@@ -57,6 +57,9 @@ const tagDraw = 24, tagDrawKept = 25;
 /// A dispatch by value that both sides keep by id.
 const tagDispatchKept = 26;
 
+/// A render pass by value that both sides keep by id.
+const tagRenderKept = 27;
+
 /// How many messages an object may go unused before both sides drop it.
 const planKeep = 30;
 
@@ -102,6 +105,7 @@ class PlanWriter {
   final _ids = HashMap<Object, int>.identity();
   final _objects = <Object?>[];
   final _lastUse = <int>[];
+
   /// Per id of a byte block: a hash of the bytes sent and their length (a
   /// block changed in place is sent again); null for other objects.
   final _sent = <int?>[];
@@ -319,7 +323,7 @@ class PlanWriter {
 
   /// Gives [o], just written (its tag, then its parts), its id: after its
   /// parts', as the reader makes it after reading them.
-  void _keep(Object o, [int? hash, int length = 0]) {
+  int _keep(Object o, [int? hash, int length = 0]) {
     final id = _table.take();
     while (_objects.length <= id) {
       _objects.add(null);
@@ -334,6 +338,7 @@ class PlanWriter {
     _sentLength[id] = length;
     _checked[id] = _message;
     _ids[o] = id;
+    return id;
   }
 
   void _block(Uint8List? b) {
@@ -391,10 +396,10 @@ class PlanWriter {
       _block(value);
     }
     _int(p.passes.length);
-    for (final pass in p.passes) {
-      switch (pass) {
+    for (var i = 0; i < p.passes.length; i++) {
+      switch (p.passes[i]) {
         case final RenderPassPlan r:
-          _int(tagRender);
+          if (_passKept(i, r)) continue;
           _string(r.name);
           _int(r.colors.length);
           r.colors.forEach(_attachment);
@@ -406,10 +411,95 @@ class PlanWriter {
           _int(r.draws.length);
           r.draws.forEach(_draw);
           _rows(r);
+          if (_passIds[i] == -2) _passIds[i] = _keep(r);
         case final DispatchPlan c:
           _dispatch(c);
       }
     }
+  }
+
+  /// Last message's render passes by position in the plan, and each one's
+  /// id once kept (-1: not kept; -2: kept from this message on).
+  final _passes = <RenderPassPlan?>[];
+  final _passIds = <int>[];
+
+  /// Writes [r]'s tag at [at] in the plan, or all of it when it is the pass
+  /// sent there last time (the same name, attachments and draw objects,
+  /// which the builder makes anew each frame): its id, the reader's pass
+  /// being the same object as before. A pass seen the same twice in a row
+  /// is kept on both sides from then on. Passes with rows go by value
+  /// (their rows change apart from the pass).
+  bool _passKept(int at, RenderPassPlan r) {
+    while (_passes.length <= at) {
+      _passes.add(null);
+      _passIds.add(-1);
+    }
+    final last = _passes[at];
+    _passes[at] = r;
+    final same = last != null && r.rows == null && _samePass(last, r);
+    if (!same) {
+      _passIds[at] = -1;
+      _int(tagRender);
+      return false;
+    }
+    final id = _passIds[at];
+    if (id >= 0 && identical(_objects[id], _keptPass[at])) {
+      _int(tagRef);
+      _int(id);
+      _lastUse[id] = _message;
+      // Its draws stay in both tables while it is named: a pass that
+      // changes later still names them by id.
+      for (final d in r.draws) {
+        if (_ids[d] case final k?) _lastUse[k] = _message;
+      }
+      return true;
+    }
+    _passIds[at] = -2;
+    while (_keptPass.length <= at) {
+      _keptPass.add(null);
+    }
+    _keptPass[at] = r;
+    _int(tagRenderKept);
+    return false;
+  }
+
+  /// The pass object each kept id was given for, by position.
+  final _keptPass = <RenderPassPlan?>[];
+
+  static bool _samePass(RenderPassPlan a, RenderPassPlan b) {
+    if (a.name != b.name ||
+        a.colors.length != b.colors.length ||
+        a.draws.length != b.draws.length ||
+        !_sameAttachment(a.depth, b.depth)) {
+      return false;
+    }
+    for (var i = 0; i < a.colors.length; i++) {
+      if (!_sameAttachment(a.colors[i], b.colors[i])) return false;
+    }
+    for (var i = 0; i < a.draws.length; i++) {
+      if (!identical(a.draws[i], b.draws[i])) return false;
+    }
+    return true;
+  }
+
+  static bool _sameAttachment(Attachment? a, Attachment? b) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null) return false;
+    if (a.target != b.target ||
+        a.mip != b.mip ||
+        a.layer != b.layer ||
+        a.srgb != b.srgb ||
+        a.clearDepth != b.clearDepth ||
+        a.clearStencil != b.clearStencil) {
+      return false;
+    }
+    final x = a.clear, y = b.clear;
+    if (x == null || y == null) return x == null && y == null;
+    if (x.length != y.length) return false;
+    for (var i = 0; i < x.length; i++) {
+      if (x[i] != y[i]) return false;
+    }
+    return true;
   }
 
   /// A dispatch as a draw goes: one sent in the last message and this one

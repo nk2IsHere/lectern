@@ -188,17 +188,17 @@ class PlanReader {
     for (var n = _int(); n > 0; n--) {
       final tag = _int();
       if (tag == tagRef) {
-        passes.add(_objects[_int()]! as DispatchPlan);
+        passes.add(_objects[_int()]! as PassPlan);
         continue;
       }
       final name = _string();
-      if (tag == tagRender) {
+      if (tag == tagRender || tag == tagRenderKept) {
         final colors = [for (var k = _int(); k > 0; k--) _attachment()!];
         final depth = _attachment();
         final draws = [for (var k = _int(); k > 0; k--) _draw()];
-        passes.add(
-          RenderPassPlan(name, colors, depth, draws)..rows = _rows(name),
-        );
+        final r = RenderPassPlan(name, colors, depth, draws)
+          ..rows = _rows(name);
+        passes.add(tag == tagRenderKept ? _keep(r) : r);
       } else {
         if (tag != tagDispatchKept) _expect(tag, tagDispatch);
         final shader = _string();

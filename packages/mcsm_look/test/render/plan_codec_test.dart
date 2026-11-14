@@ -181,6 +181,43 @@ void main() {
     expect(_json(back), _json(plan));
   });
 
+  test('a pass made anew over the same draws reads back as one object', () {
+    final w = PlanWriter(), r = PlanReader();
+    final draw = DrawPlan(
+      vertex: 'vs',
+      pixel: 'ps',
+      geometry: const ScreenGeometry(3),
+      state: const DrawState(),
+      viewport: [0, 0, 64, 64, 0, 1],
+      vertexResources: StageResources(),
+      pixelResources: StageResources(),
+    );
+    FramePlan plan(List<DrawPlan> draws) => FramePlan(const {}, [
+      RenderPassPlan(
+        'post',
+        const [
+          Attachment('hdr', clear: [0, 0, 0, 1]),
+        ],
+        null,
+        [...draws],
+      ),
+    ]);
+    RenderPassPlan pass(FramePlan p) => p.passes.single as RenderPassPlan;
+    final backs = [
+      for (var i = 0; i < 4; i++) pass(r.read(w.write(plan([draw]))).$1!),
+    ];
+    // By value twice, then kept: the same object as the second.
+    expect(backs[1], isNot(same(backs[0])));
+    expect(backs[2], same(backs[1]));
+    expect(backs[3], same(backs[1]));
+    expect(backs[3].draws.single, same(backs[1].draws.single));
+    // Another draw list: a pass by value again.
+    final other = pass(r.read(w.write(plan([draw, draw]))).$1!);
+    expect(other, isNot(same(backs[1])));
+    expect(other.draws, hasLength(2));
+    expect(_json(FramePlan(const {}, [other])), _json(plan([draw, draw])));
+  });
+
   test('a string crosses once and reads back as one object', () {
     final shared = _Shared();
     final w = PlanWriter(), r = PlanReader();

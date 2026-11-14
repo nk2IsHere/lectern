@@ -19,6 +19,7 @@ import 'mesh_skinning.dart';
 import 'particle_state.dart';
 import 'post_passes.dart';
 import 'post_rules.dart';
+import 'screen_keep.dart';
 import 'shadow_passes.dart';
 import 'slice_assets.dart';
 
@@ -27,6 +28,9 @@ import 'slice_assets.dart';
 /// and each agent's last world matrix (BufferObject's previous world).
 class FrameMemory {
   List<double>? prevView;
+
+  /// The full-screen draws of this memory's frames (FrameContext.screen).
+  final screens = ScreenDrawKeep();
 
   /// The scene clock (sMaterialSceneTime): the exe adds each frame's step
   /// and wraps at six hours (formats/s2/frame.md "BufferScene").
@@ -534,7 +538,12 @@ class FrameBuilder {
       height: height,
     );
     final (block, _) = buildBufferCamera(index.members[0]!, view);
-    final context = FrameContext(index, width: width, height: height);
+    final context = FrameContext(
+      index,
+      width: width,
+      height: height,
+      screens: memory.screens,
+    );
     TargetNames.declare(context, backWidth: backWidth, backHeight: backHeight);
     final f = BuildFrame(
       this,
@@ -573,7 +582,12 @@ class FrameBuilder {
       prevView: memory.prevView,
     );
     final (block, viewMatrix) = buildBufferCamera(index.members[0]!, view);
-    final context = FrameContext(index, width: width, height: height);
+    final context = FrameContext(
+      index,
+      width: width,
+      height: height,
+      screens: (own ?? memory).screens,
+    );
     TargetNames.declare(context, backWidth: backWidth, backHeight: backHeight);
     return (
       BuildFrame(this, source, context, view, block.bytes, memory: own),

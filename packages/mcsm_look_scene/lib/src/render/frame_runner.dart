@@ -19,6 +19,7 @@ part 'runner_compute.dart';
 part 'runner_kept.dart';
 part 'runner_pulled.dart';
 part 'runner_pulled_parts.dart';
+part 'runner_passes.dart';
 part 'runner_record.dart';
 part 'runner_slots.dart';
 part 'runner_srgb.dart';
@@ -132,26 +133,70 @@ class FrameRunner {
   BlockStore? _store;
   UniformRing? _host;
 
-  /// Every shader id [plan] uses that a draw recorded before (its shards
-  /// loaded then, and they stay) does not.
-  Set<String> shadersOf(FramePlan plan) {
-    // Added in place: a list per pass and draw made a frame's garbage.
-    final out = <String>{};
+  /// The loads [plan] needs that no run made before: the shaders and PNG
+  /// textures of the draws not recorded yet (shards and textures stay
+  /// loaded), in passes this runner hasn't loaded for, and the dispatches'
+  /// shaders; null when there are none (perf: a set over every draw and
+  /// three awaits each frame).
+  Future<void>? _newLoads(FramePlan plan) {
+    final shaders = _loadShaders..clear(), pngs = _loadPngs..clear();
+    final passes = _loadPasses..clear();
     for (final p in plan.passes) {
       switch (p) {
         case final RenderPassPlan r:
+          final c = _passOf(r);
+          if (c.loaded) continue;
+          passes.add(c);
           for (final d in r.allDraws) {
             if (_cacheOf(d).setup != null) continue;
-            out
+            shaders
               ..add(d.vertex)
               ..add(d.pixel ?? _depthOnly(d));
+            for (final t in d.pixelResources.textures.values) {
+              if (t is FileTexture) pngs.add(t.stem);
+            }
           }
         case final DispatchPlan c:
-          out.add(c.shader);
+          if (!_shadersLoaded.contains(c.shader)) shaders.add(c.shader);
       }
     }
-    return out..addAll(_stencilCopyShaders);
+    if (!_stencilShadersLoaded) shaders.addAll(_stencilCopyShaders);
+    if (shaders.isEmpty && pngs.isEmpty) {
+      for (final c in passes) {
+        c.loaded = true;
+      }
+      return null;
+    }
+    return _load({...shaders}, {...pngs}, [...passes]);
   }
+
+  Future<void> _load(
+    Set<String> shaders,
+    Set<String> pngs,
+    List<_PassCache> passes,
+  ) async {
+    await assets.loadShaders(shaders);
+    await assets.loadPngTextures(pngs);
+    _shadersLoaded.addAll(shaders);
+    _stencilShadersLoaded = true;
+    for (final c in passes) {
+      c.loaded = true;
+    }
+  }
+
+  /// _depthUnstored's walk (runner_stores.dart), kept from run to run.
+  final _unstored = HashSet<RenderPassPlan>.identity();
+  final _later = <String>{}, _lastSeen = <String>{}, _used = <String>{};
+  final _lastTarget = <String>[], _usedOrder = <String>[];
+  final _lastPass = <RenderPassPlan>[];
+  final _firstClears = <String, bool>{};
+
+  final _loadShaders = <String>{}, _loadPngs = <String>{};
+  final _loadPasses = <_PassCache>[];
+
+  /// The shaders loaded by a run (the dispatches' are looked up here).
+  final _shadersLoaded = <String>{};
+  bool _stencilShadersLoaded = false;
 
   void _ensureTargets(FramePlan plan) {
     for (final name in plan.targets.keys) {
@@ -316,18 +361,10 @@ class FrameRunner {
     _pipelineMs = 0;
     // A prepare for this frame, if any, runs after this point and sets it.
     lastPrepareMs = 0;
-    await assets.loadShaders(shadersOf(plan));
     // Only draws not recorded before: a recorded draw is the same object
     // with the same textures, loaded when it was new, and the textures are
-    // never dropped (walking every draw's textures each frame allocated an
-    // iterator per draw; perf).
-    await assets.loadPngTextures({
-      for (final p in plan.passes.whereType<RenderPassPlan>())
-        for (final d in p.allDraws)
-          if (_cacheOf(d).setup == null)
-            for (final t in d.pixelResources.textures.values)
-              if (t is FileTexture) t.stem,
-    });
+    // never dropped.
+    if (_newLoads(plan) case final loads?) await loads;
     if (pulled case final p?) {
       await p.shaders.loadShaders({
         _pulledCull,
@@ -553,71 +590,17 @@ class FrameRunner {
     bool store = true,
   }) {
     _passLog?.add('render ${r.name} ${r.allDraws.length}');
-    final colors = [
-      for (final c in r.colors)
-        gpu.ColorAttachment(
-          texture: _colorTexture(c),
-          mipLevel: c.mip,
-          slice: c.layer,
-          loadAction: c.clear != null
-              ? gpu.LoadAction.clear
-              : gpu.LoadAction.load,
-          clearValue: c.clear == null
-              ? null
-              : Vector4(c.clear![0], c.clear![1], c.clear![2], c.clear![3]),
-        ),
-    ];
-    // The exe keeps its depth target bound through passes that never test
-    // it (post passes read it as a texture meanwhile); Metal's tiles make a
-    // texture read while it is also an attachment undefined, so such a pass
-    // gets no depth attachment.
-    // A pass that clears its depth keeps it: a shadow map's face with no
-    // casters is only that clear.
-    final d =
-        r.allDraws.any(
-              (x) =>
-                  x.state.depthTest ||
-                  x.state.depthWrite ||
-                  x.state.stencil != null,
-            ) ||
-            r.depth?.clearDepth != null ||
-            r.depth?.clearStencil != null
-        ? r.depth
-        : null;
+    final p = _passOf(r);
+    final d = p.depth;
     // Nothing to bind (no colour, no depth to clear or test): the engine
     // can't begin such a pass, and it would draw nothing.
-    if (colors.isEmpty && d == null) return;
+    if (r.colors.isEmpty && d == null) return;
     // A pulled pass's rows and culling go before the pass begins.
     final prepared = pulled != null && _pulledPasses.contains(r.name)
         ? _pulledPrepare(cb, r.name, r.allDraws, host, r.rows)
         : null;
-    final pass = cb.createRenderPass(
-      gpu.RenderTarget(
-        colorAttachments: colors,
-        depthStencilAttachment: d == null
-            ? null
-            : gpu.DepthStencilAttachment(
-                texture: targets[d.target]!,
-                mipLevel: d.mip,
-                slice: d.layer,
-                depthLoadAction: d.clearDepth != null
-                    ? gpu.LoadAction.clear
-                    : gpu.LoadAction.load,
-                depthStoreAction: store
-                    ? gpu.StoreAction.store
-                    : gpu.StoreAction.dontCare,
-                depthClearValue: d.clearDepth ?? 0,
-                stencilLoadAction: d.clearStencil != null
-                    ? gpu.LoadAction.clear
-                    : gpu.LoadAction.load,
-                stencilStoreAction: store
-                    ? gpu.StoreAction.store
-                    : gpu.StoreAction.dontCare,
-                stencilClearValue: d.clearStencil ?? 0,
-              ),
-      ),
-    );
-    var state = _PassState();
+    final pass = cb.createRenderPass(_renderTarget(p, r, store));
+    final state = _passState..reset();
     final stencil = d == null ? null : _stencilWrites(d);
     var draws = r.allDraws;
     final pulledPass = prepared != null;
@@ -630,7 +613,7 @@ class FrameRunner {
       draws = prepared.rest;
       // The pulled draws left the pass's bindings and state unknown.
       pass.clearBindings();
-      state = _PassState();
+      state.reset();
     }
     for (final draw in draws) {
       if (!pulledPass) stencil?.write(draw);
@@ -648,6 +631,9 @@ class FrameRunner {
       }
     }
   }
+
+  /// The one pass state, reset for each pass (_PassState).
+  final _passState = _PassState();
 
   /// The pixel stage of depth-only draw [d]: the depth-clamp one when its
   /// vertex stage asks for it and the slice has it, else the empty one.

@@ -49,45 +49,40 @@ void atlasMips(BuildFrame f, int layer, List<AtlasRect> rects) {
     final pass = c.renderPass('atlasMip L$layer M$mip', [
       Attachment(TargetNames.shadowAtlas, mip: mip, layer: layer),
     ]);
-    pass.draws.add(
-      DrawPlan(
-        label: 'atlasMip L$layer M$mip',
-        vertex: prog.passes[0].vertex!,
-        pixel: prog.passes[0].pixel,
-        geometry: InlineGeometry(
-          verts,
-          16,
-          const {0: ('R32G32_FLOAT', 0), 1: ('R32G32_FLOAT', 8)},
-          rects.length * 6,
-          indices: idx,
-        ),
-        state: const DrawState(
-          cull: 'none',
-          depthTest: false,
-          depthWrite: false,
-          depthFunc: 'always',
-          blends: [
-            Blend(
-              color: ['zero', 'zero', 'add'],
-              alpha: ['zero', 'zero', 'add'],
-            ),
-          ],
-        ),
-        viewport: [0, 0, w.toDouble(), h.toDouble(), 0, 1],
-        vertexResources: StageResources(
-          blocks: {'BufferCamera': d.camera(w, h)},
-        ),
-        pixelResources: StageResources(
-          textures: {
-            'Sampler_sPostInput0': TargetTexture(
-              TargetNames.shadowAtlas,
-              mip: mip - 1,
-              layer: layer,
-            ),
-          },
-          samplers: {0: linearClamp},
-        ),
+    final made = DrawPlan(
+      label: 'atlasMip L$layer M$mip',
+      vertex: prog.passes[0].vertex!,
+      pixel: prog.passes[0].pixel,
+      geometry: InlineGeometry(
+        verts,
+        16,
+        const {0: ('R32G32_FLOAT', 0), 1: ('R32G32_FLOAT', 8)},
+        rects.length * 6,
+        indices: idx,
+      ),
+      state: const DrawState(
+        cull: 'none',
+        depthTest: false,
+        depthWrite: false,
+        depthFunc: 'always',
+        blends: [
+          Blend(color: ['zero', 'zero', 'add'], alpha: ['zero', 'zero', 'add']),
+        ],
+      ),
+      viewport: [0, 0, w.toDouble(), h.toDouble(), 0, 1],
+      vertexResources: StageResources(blocks: {'BufferCamera': d.camera(w, h)}),
+      pixelResources: StageResources(
+        textures: {
+          'Sampler_sPostInput0': TargetTexture(
+            TargetNames.shadowAtlas,
+            mip: mip - 1,
+            layer: layer,
+          ),
+        },
+        samplers: {0: linearClamp},
       ),
     );
+    // The same quads and inputs as last frame: last frame's draw.
+    pass.draws.add(c.screens?.kept(pass.name, 0, made, c.frameBlocks) ?? made);
   }
 }

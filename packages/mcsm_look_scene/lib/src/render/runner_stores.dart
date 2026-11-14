@@ -23,40 +23,47 @@ extension _RunnerStores on FrameRunner {
   /// of it clears its depth and stencil (so no next frame of the same
   /// passes reads what this one leaves). Empty with [keepStores].
   Set<RenderPassPlan> _depthUnstored(FramePlan plan) {
-    final dropped = HashSet<RenderPassPlan>.identity();
+    // The walk's sets, lists and maps are the runner's, cleared (perf: five
+    // collections and an iterator per pass each frame).
+    final dropped = _unstored..clear();
     if (keepStores) return dropped;
-    final later = <String>{};
-    final lastUse = <String, RenderPassPlan>{};
+    final later = _later..clear();
+    final lastTarget = _lastTarget..clear(), lastPass = _lastPass..clear();
+    final lastSeen = _lastSeen..clear();
     // Each target's first use in the plan, and whether that use clears it.
-    final firstClears = <String, bool>{};
+    final firstClears = _firstClears..clear();
     final passes = plan.passes;
-    final used = <String>{};
+    final used = _used, order = _usedOrder;
     for (var i = passes.length - 1; i >= 0; i--) {
       used.clear();
+      order.clear();
       switch (passes[i]) {
         case final RenderPassPlan r:
-          for (final c in r.colors) {
-            used.add(c.target);
+          final colors = r.colors;
+          for (var k = 0; k < colors.length; k++) {
+            if (used.add(colors[k].target)) order.add(colors[k].target);
           }
-          for (final d in r.allDraws) {
-            // Element by element: addAll took an iterator per draw.
-            final reads = _targetsRead(d);
+          final draws = r.allDraws;
+          for (var n = 0; n < draws.length; n++) {
+            final reads = _targetsRead(draws[n]);
             for (var k = 0; k < reads.length; k++) {
-              used.add(reads[k]);
+              if (used.add(reads[k])) order.add(reads[k]);
             }
           }
           final d = r.depth;
           if (d != null) {
-            if (!later.contains(d.target) && !lastUse.containsKey(d.target)) {
-              lastUse[d.target] = r;
+            if (!later.contains(d.target) && lastSeen.add(d.target)) {
+              lastTarget.add(d.target);
+              lastPass.add(r);
             }
             firstClears[d.target] =
                 d.clearDepth != null &&
                 d.clearStencil != null &&
                 !used.contains(d.target);
-            used.add(d.target);
+            if (used.add(d.target)) order.add(d.target);
           }
-          for (final t in used) {
+          for (var k = 0; k < order.length; k++) {
+            final t = order[k];
             if (t != d?.target) firstClears[t] = false;
           }
         case final DispatchPlan c:
@@ -70,16 +77,18 @@ extension _RunnerStores on FrameRunner {
               if (s is ImageRef) s.target,
           ];
           for (var k = 0; k < reads.length; k++) {
-            used.add(reads[k]);
+            if (used.add(reads[k])) order.add(reads[k]);
           }
-          for (final t in used) {
-            firstClears[t] = false;
+          for (var k = 0; k < order.length; k++) {
+            firstClears[order[k]] = false;
           }
       }
-      later.addAll(used);
+      for (var k = 0; k < order.length; k++) {
+        later.add(order[k]);
+      }
     }
-    for (final MapEntry(key: t, value: r) in lastUse.entries) {
-      if (firstClears[t] ?? false) dropped.add(r);
+    for (var k = 0; k < lastTarget.length; k++) {
+      if (firstClears[lastTarget[k]] ?? false) dropped.add(lastPass[k]);
     }
     return dropped;
   }

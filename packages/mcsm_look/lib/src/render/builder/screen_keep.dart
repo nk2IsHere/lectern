@@ -1,0 +1,419 @@
+// Full-screen draws kept from frame to frame (perf: the post, HBAO, glow,
+// DOF, SMAA and mip passes made ~90 draws anew every frame, each decoded,
+// bound and cached again on the UI isolate though most were the same).
+import 'dart:collection';
+import 'dart:typed_data';
+
+import '../frame_plan.dart';
+
+/// A frame memory's full-screen draws by pass name and position in the
+/// pass: [FrameContext.screen] gives last frame's draw object again when
+/// everything it would draw is the same (shaders, state, viewport, the
+/// bytes of its blocks, its textures and samplers), so the codec names it
+/// by id and the runner binds it from what it kept.
+///
+/// A kept draw holds its own copy of each block's bytes, never the
+/// caller's list: a caller may fill the same list anew next frame, and a
+/// kept draw's blocks don't cross the codec again. A block whose bytes
+/// change from frame to frame (the camera, the scene clock) is bound by a
+/// frame role of the draw's slot instead, its bytes given with each plan,
+/// so the draw stays the same object.
+final class ScreenDrawKeep {
+  final _byPass = <String, List<DrawPlan?>>{};
+
+  /// The role blocks this keep gave its draws' changing blocks.
+  final _ours = HashSet<Uint8List>.identity();
+
+  /// This keep's part of its roles' names (roles are one per name in an
+  /// isolate; another memory's slot of the same name is another role).
+  final int _id = _keeps++;
+  static int _keeps = 0;
+
+  /// The draw at [at] in pass [pass] last frame when it matches; else null.
+  DrawPlan? match(
+    String pass,
+    int at,
+    String label,
+    String vertex,
+    String? pixel,
+    DrawState state,
+    double x,
+    double y,
+    double w,
+    double h,
+    double minDepth,
+    double maxDepth,
+    Map<String, Uint8List> vsBlocks,
+    Map<String, Uint8List> blocks,
+    Map<String, TextureRef> textures,
+    Map<int, SamplerState> samplers,
+    int stencilRef,
+    Map<Uint8List, Uint8List> frameBlocks,
+  ) {
+    final list = _byPass[pass];
+    if (list == null || at >= list.length) return null;
+    final d = list[at];
+    if (d == null ||
+        d.label != label ||
+        d.vertex != vertex ||
+        d.pixel != pixel ||
+        d.stencilRef != stencilRef ||
+        !_sameState(d.state, state)) {
+      return null;
+    }
+    final v = d.viewport;
+    if (v[0] != x ||
+        v[1] != y ||
+        v[2] != w ||
+        v[3] != h ||
+        v[4] != minDepth ||
+        v[5] != maxDepth) {
+      return null;
+    }
+    final vr = d.vertexResources, pr = d.pixelResources;
+    if (!_sameBlocks(vr.blocks, vsBlocks) ||
+        !_sameBlocks(pr.blocks, blocks) ||
+        !_sameTextures(pr.textures, textures) ||
+        !_sameSamplers(pr.samplers, samplers)) {
+      return null;
+    }
+    _give(vr.blocks, vsBlocks, frameBlocks);
+    _give(pr.blocks, blocks, frameBlocks);
+    return d;
+  }
+
+  /// This frame's bytes for the kept blocks that are this keep's roles.
+  void _give(
+    Map<String, Uint8List> kept,
+    Map<String, Uint8List> now,
+    Map<Uint8List, Uint8List> frameBlocks,
+  ) {
+    for (final key in kept.keys) {
+      final a = kept[key]!;
+      if (_ours.contains(a)) frameBlocks[a] = now[key]!;
+    }
+  }
+
+  /// [now] as the new draw at [at] in pass [pass] holds them (stage [stage]):
+  /// a block that changed since the slot's last draw, or was already a role
+  /// of it, as the slot's role (its bytes given in [frameBlocks]); another
+  /// role as it is; the rest as copies.
+  Map<String, Uint8List> blocks(
+    String pass,
+    int at,
+    String stage,
+    Map<String, Uint8List> now,
+    Map<Uint8List, Uint8List> frameBlocks,
+  ) {
+    final list = _byPass[pass];
+    final last = list == null || at >= list.length ? null : list[at];
+    final had = last == null
+        ? null
+        : stage == 'vs'
+        ? last.vertexResources.blocks
+        : last.pixelResources.blocks;
+    final out = <String, Uint8List>{};
+    for (final key in now.keys) {
+      final b = now[key]!;
+      final a = had?[key];
+      if (FrameRole.of(b) != null) {
+        out[key] = b;
+      } else if (a != null && (_ours.contains(a) || !_sameBytes(a, b))) {
+        final role = FrameRole('screen $_id $pass $at $stage $key');
+        _ours.add(role.block);
+        frameBlocks[role.block] = b;
+        out[key] = role.block;
+      } else {
+        out[key] = Uint8List.fromList(b);
+      }
+    }
+    return out;
+  }
+
+  /// [d] (just made) as the draw at [at] in pass [pass]: the slot's last
+  /// draw when [d] draws the same, else [d]'s own copy kept for the slot
+  /// (its changing blocks bound by the slot's roles, its inline geometry
+  /// copied). For draws made outside [FrameContext.screen].
+  DrawPlan kept(
+    String pass,
+    int at,
+    DrawPlan d,
+    Map<Uint8List, Uint8List> frameBlocks,
+  ) {
+    final g = d.geometry;
+    final v = d.viewport;
+    final list = _byPass[pass];
+    final last = list == null || at >= list.length ? null : list[at];
+    if (last != null &&
+        _sameGeometry(last.geometry, g) &&
+        _sameStorage(last.pixelResources.storage, d.pixelResources.storage) &&
+        _sameStorage(last.vertexResources.storage, d.vertexResources.storage) &&
+        _sameTextures(
+          last.vertexResources.textures,
+          d.vertexResources.textures,
+        ) &&
+        _sameSamplers(
+          last.vertexResources.samplers,
+          d.vertexResources.samplers,
+        ) &&
+        match(
+              pass,
+              at,
+              d.label,
+              d.vertex,
+              d.pixel,
+              d.state,
+              v[0],
+              v[1],
+              v[2],
+              v[3],
+              v[4],
+              v[5],
+              d.vertexResources.blocks,
+              d.pixelResources.blocks,
+              d.pixelResources.textures,
+              d.pixelResources.samplers,
+              d.stencilRef,
+              frameBlocks,
+            ) !=
+            null) {
+      return last;
+    }
+    StageResources stage(StageResources r, String name) => StageResources(
+      blocks: blocks(pass, at, name, r.blocks, frameBlocks),
+      textures: {...r.textures},
+      samplers: {...r.samplers},
+      storage: {...r.storage},
+    );
+    final made = DrawPlan(
+      label: d.label,
+      vertex: d.vertex,
+      pixel: d.pixel,
+      geometry: switch (g) {
+        InlineGeometry() => InlineGeometry(
+          Uint8List.fromList(g.bytes),
+          g.stride,
+          g.registers,
+          g.vertexCount,
+          instances: g.instances,
+          indices: switch (g.indices) {
+            final i? => Uint8List.fromList(i),
+            null => null,
+          },
+        ),
+        _ => g,
+      },
+      state: d.state,
+      viewport: [...v],
+      vertexResources: stage(d.vertexResources, 'vs'),
+      pixelResources: stage(d.pixelResources, 'ps'),
+      stencilRef: d.stencilRef,
+    );
+    keep(pass, at, made);
+    return made;
+  }
+
+  static bool _sameGeometry(DrawGeometry a, DrawGeometry b) {
+    if (identical(a, b)) return true;
+    return switch ((a, b)) {
+      (final InlineGeometry x, final InlineGeometry y) =>
+        x.stride == y.stride &&
+            x.vertexCount == y.vertexCount &&
+            x.instances == y.instances &&
+            _sameRegisters(x.registers, y.registers) &&
+            _sameBytes(x.bytes, y.bytes) &&
+            (x.indices == null
+                ? y.indices == null
+                : y.indices != null && _sameBytes(x.indices!, y.indices!)),
+      (final ScreenGeometry x, final ScreenGeometry y) =>
+        x.vertexCount == y.vertexCount && x.instances == y.instances,
+      // A mesh draw is kept by the mesh passes, not here.
+      _ => false,
+    };
+  }
+
+  static bool _sameRegisters(
+    Map<int, (String, int)> a,
+    Map<int, (String, int)> b,
+  ) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (final key in b.keys) {
+      if (a[key] != b[key]) return false;
+    }
+    return true;
+  }
+
+  static bool _sameStorage(
+    Map<String, StorageRef> a,
+    Map<String, StorageRef> b,
+  ) {
+    if (a.length != b.length) return false;
+    for (final key in b.keys) {
+      final x = a[key], y = b[key]!;
+      if (identical(x, y)) continue;
+      final same = switch ((x, y)) {
+        (final BufferRef p, final BufferRef q) => _sameRef(p, q),
+        (final ImageRef p, final ImageRef q) =>
+          p.target == q.target && p.mip == q.mip && p.layer == q.layer,
+        _ => false,
+      };
+      if (!same) return false;
+    }
+    return true;
+  }
+
+  /// Keeps [d] as the draw at [at] in pass [pass].
+  void keep(String pass, int at, DrawPlan d) {
+    final list = _byPass[pass] ??= [];
+    while (list.length <= at) {
+      list.add(null);
+    }
+    list[at] = d;
+  }
+
+  bool _sameBlocks(Map<String, Uint8List> kept, Map<String, Uint8List> now) {
+    if (kept.length != now.length) return false;
+    for (final key in now.keys) {
+      final a = kept[key];
+      if (a == null) return false;
+      final b = now[key]!;
+      // The slot's role takes any bytes; a role the caller gives doesn't.
+      if (_ours.contains(a) ? FrameRole.of(b) != null : !_sameBytes(a, b)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static bool _sameBytes(Uint8List a, Uint8List b) {
+    if (identical(a, b)) return true;
+    // A role's block is its own object: only the same one matches.
+    if (FrameRole.of(a) != null || FrameRole.of(b) != null) return false;
+    final n = a.length;
+    if (n != b.length) return false;
+    for (var i = 0; i < n; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  static bool _sameTextures(
+    Map<String, TextureRef> kept,
+    Map<String, TextureRef> now,
+  ) {
+    if (kept.length != now.length) return false;
+    for (final key in now.keys) {
+      final a = kept[key];
+      if (a == null || !_sameTexture(a, now[key]!)) return false;
+    }
+    return true;
+  }
+
+  static bool _sameTexture(TextureRef a, TextureRef b) {
+    if (identical(a, b)) return true;
+    return switch ((a, b)) {
+      (final TargetTexture x, final TargetTexture y) =>
+        x.target == y.target &&
+            x.mip == y.mip &&
+            x.mips == y.mips &&
+            x.layer == y.layer &&
+            x.layers == y.layers &&
+            x.srgb == y.srgb,
+      (final FileTexture x, final FileTexture y) =>
+        x.stem == y.stem && x.srgb == y.srgb,
+      (final BufferTexture x, final BufferTexture y) =>
+        x.format == y.format && _sameBytes(x.bytes, y.bytes),
+      (final BufferTextureRef x, final BufferTextureRef y) => _sameRef(
+        x.ref,
+        y.ref,
+      ),
+      // A constant texture is the codec's by identity: only the same one.
+      _ => false,
+    };
+  }
+
+  static bool _sameRef(BufferRef a, BufferRef b) =>
+      identical(a, b) ||
+      (a.buffer == b.buffer &&
+          a.offset == b.offset &&
+          a.size == b.size &&
+          a.format == b.format);
+
+  static bool _sameSamplers(
+    Map<int, SamplerState> kept,
+    Map<int, SamplerState> now,
+  ) {
+    if (kept.length != now.length) return false;
+    for (final key in now.keys) {
+      final a = kept[key];
+      if (a == null || !_sameSampler(a, now[key]!)) return false;
+    }
+    return true;
+  }
+
+  static bool _sameSampler(SamplerState a, SamplerState b) {
+    if (identical(a, b)) return true;
+    if (a.minLinear != b.minLinear ||
+        a.magLinear != b.magLinear ||
+        a.mipLinear != b.mipLinear ||
+        a.anisotropy != b.anisotropy ||
+        a.compare != b.compare ||
+        a.minLod != b.minLod ||
+        a.maxLod != b.maxLod ||
+        a.lodBias != b.lodBias ||
+        a.border != b.border ||
+        a.address.length != b.address.length) {
+      return false;
+    }
+    for (var i = 0; i < a.address.length; i++) {
+      if (a.address[i] != b.address[i]) return false;
+    }
+    return true;
+  }
+
+  static bool _sameState(DrawState a, DrawState b) {
+    if (identical(a, b)) return true;
+    if (a.cull != b.cull ||
+        a.frontCounterClockwise != b.frontCounterClockwise ||
+        a.depthTest != b.depthTest ||
+        a.depthWrite != b.depthWrite ||
+        a.depthFunc != b.depthFunc ||
+        a.depthBias != b.depthBias ||
+        a.slopeScaledDepthBias != b.slopeScaledDepthBias ||
+        a.depthBiasClamp != b.depthBiasClamp ||
+        a.topology != b.topology ||
+        !_sameStencil(a.stencil, b.stencil) ||
+        a.blends.length != b.blends.length) {
+      return false;
+    }
+    for (var i = 0; i < a.blends.length; i++) {
+      if (!_sameBlend(a.blends[i], b.blends[i])) return false;
+    }
+    return true;
+  }
+
+  static bool _sameStencil(Stencil? a, Stencil? b) =>
+      identical(a, b) ||
+      (a != null &&
+          b != null &&
+          a.func == b.func &&
+          a.passOp == b.passOp &&
+          a.readMask == b.readMask &&
+          a.writeMask == b.writeMask);
+
+  static bool _sameBlend(Blend a, Blend b) =>
+      identical(a, b) ||
+      (a.enabled == b.enabled &&
+          a.writeMask == b.writeMask &&
+          _sameStrings(a.color, b.color) &&
+          _sameStrings(a.alpha, b.alpha));
+
+  static bool _sameStrings(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+}

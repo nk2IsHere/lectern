@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../frame_plan.dart';
 import '../shader_index.dart';
+import 'screen_keep.dart';
 
 /// The exe's full-screen quad (position, then UV and corner index):
 /// four vertices drawn as a strip by the post and copy effects.
@@ -42,8 +43,16 @@ const linearClamp = SamplerState(
 /// order Minecraft2.exe records them (formats/s2/frame.md "The frame's
 /// passes"). The pass builders add to it; [plan] is the result.
 class FrameContext {
-  FrameContext(this.index, {this.width = 1280, this.height = 720});
+  FrameContext(
+    this.index, {
+    this.width = 1280,
+    this.height = 720,
+    this.screens,
+  });
   final ShaderIndex index;
+
+  /// Last frame's full-screen draws, given again when the same ([screen]).
+  final ScreenDrawKeep? screens;
 
   /// The 3D view's render size.
   final int width, height;
@@ -143,6 +152,40 @@ class FrameContext {
         ? null
         : targets[target.colors[0].target];
     final mip = target.colors.isEmpty ? 0 : target.colors[0].mip;
+    final double x, y, w, h, minDepth, maxDepth;
+    if (viewport != null) {
+      (x, y, w, h) = (viewport[0], viewport[1], viewport[2], viewport[3]);
+      (minDepth, maxDepth) = (viewport[4], viewport[5]);
+    } else {
+      (x, y, minDepth, maxDepth) = (0, 0, 0, 1);
+      w = ((first?.width ?? width) >> mip).toDouble();
+      h = ((first?.height ?? height) >> mip).toDouble();
+    }
+    final keep = screens, at = target.draws.length;
+    if (keep?.match(
+          target.name,
+          at,
+          name,
+          shaders.vertex!,
+          shaders.pixel,
+          state,
+          x,
+          y,
+          w,
+          h,
+          minDepth,
+          maxDepth,
+          vsBlocks,
+          blocks,
+          textures,
+          samplers,
+          stencilRef,
+          frameBlocks,
+        )
+        case final had?) {
+      target.draws.add(had);
+      return had;
+    }
     final draw = DrawPlan(
       label: name,
       vertex: shaders.vertex!,
@@ -152,24 +195,23 @@ class FrameContext {
         1: ('R32G32B32_FLOAT', 12),
       }, 4),
       state: state,
-      viewport:
-          viewport ??
-          [
-            0,
-            0,
-            ((first?.width ?? width) >> mip).toDouble(),
-            ((first?.height ?? height) >> mip).toDouble(),
-            0,
-            1,
-          ],
-      vertexResources: StageResources(blocks: {...vsBlocks}),
+      // Its own list: a kept draw's viewport doesn't change with a caller's.
+      viewport: [x, y, w, h, minDepth, maxDepth],
+      vertexResources: StageResources(
+        blocks:
+            keep?.blocks(target.name, at, 'vs', vsBlocks, frameBlocks) ??
+            {...vsBlocks},
+      ),
       pixelResources: StageResources(
-        blocks: {...blocks},
+        blocks:
+            keep?.blocks(target.name, at, 'ps', blocks, frameBlocks) ??
+            {...blocks},
         textures: {...textures},
         samplers: {...samplers},
       ),
       stencilRef: stencilRef,
     );
+    keep?.keep(target.name, at, draw);
     target.draws.add(draw);
     return draw;
   }

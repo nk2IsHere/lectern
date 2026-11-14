@@ -153,6 +153,11 @@ class RenderPassPlan extends PassPlan {
   /// culled on the GPU. Null for a pass of [draws] only.
   RowSet? rows;
 
+  /// What a frame runner keeps with this pass (its attachments as the
+  /// engine's objects): the runner's, not part of the plan. A pass the
+  /// codec keeps is the same object from frame to frame.
+  Object? runnerState;
+
   /// Everything the pass draws: its [rows]' draws, then [draws].
   late final List<DrawPlan> allDraws = switch (rows) {
     null => draws,
