@@ -130,6 +130,16 @@ class _PulledFrame {
   _KeptRows? kept;
   final objectAt = <Uint8List, int>{}, materialAt = <Uint8List, int>{};
   final indexCounts = <int>[];
+
+  /// A prepare's state while its draws are added (_pulledAdd), kept from
+  /// frame to frame and cleared (perf: a closure and its context per
+  /// prepare, and three collections).
+  final rest = <DrawPlan>[];
+  final why = <String, int>{};
+  final buckets = <Object, _PulledBucket>{};
+  bool keepable = true;
+  int instanceCount = 0;
+  Uint8List? camera, cameraSource;
   final slots = [
     _PulledFrameBuffers(),
     _PulledFrameBuffers(),
@@ -138,6 +148,9 @@ class _PulledFrame {
 }
 
 final _emptyObject = Uint8List(16);
+
+/// Zeros padding an object row (added by copy, never written).
+final _zero16 = Uint8List(16);
 
 /// One pipeline bucket of a pulled pass: the draws that share programs,
 /// pool, state, arrays and samplers, drawn as one instanced draw of their
@@ -306,7 +319,12 @@ gpu.BufferView _poolStream(_PoolGpu pool, String n, String id, String name) {
 
 extension _RunnerPulled on FrameRunner {
   /// [d] in pulled form, made on its first frame and kept with it.
-  _PulledDraw _pulledOf(DrawPlan d) => _pulledForms[d] ??= () {
+  _PulledDraw _pulledOf(DrawPlan d) =>
+      _pulledForms[d] ?? (_pulledForms[d] = _makePulled(d));
+
+  // The miss path in a method of its own: an inline closure capturing [d]
+  // gave every call a context, hits included (perf).
+  _PulledDraw _makePulled(DrawPlan d) {
     _pulledStats.made++;
     final p = pulled!;
     final g = d.geometry;
@@ -460,7 +478,7 @@ extension _RunnerPulled on FrameRunner {
       layerBytes,
       row.buffer.asUint8List(),
     );
-  }();
+  }
 
   /// Makes [draws]' (one render pass's) pulled frame before the pass
   /// begins: their rows, each bucket's cluster range, and the culling
@@ -498,9 +516,9 @@ extension _RunnerPulled on FrameRunner {
 
     final f = _pulledFrames[pass] ??= _PulledFrame();
     f.boxes.reset();
-    final rest = <DrawPlan>[];
-    final why = <String, int>{};
-    final buckets = <Object, _PulledBucket>{};
+    final rest = f.rest..clear();
+    final why = f.why..clear();
+    final buckets = f.buckets..clear();
     f.instances.reset();
     f.objects.reset();
     f.materials.reset();
@@ -508,111 +526,12 @@ extension _RunnerPulled on FrameRunner {
     f.objectAt.clear();
     f.materialAt.clear();
     f.objectSources.clear();
-    var instanceCount = 0;
     final indexCounts = f.indexCounts..clear();
-    Uint8List? camera, cameraSource;
-    int material(Uint8List? block) {
-      if (block == null) return 0;
-      final bytes = block.isEmpty ? _frameBlocks[block] ?? block : block;
-      return f.materialAt[bytes] ??= () {
-        final at = f.materials.length ~/ 4;
-        f.materials.add(bytes);
-        return at;
-      }();
-    }
-
-    var keepable = true;
-    void add(int i) {
-      final d = draws[i];
-      final c = _pulledOf(d);
-      if (c.reason case final r?) {
-        why[r] = (why[r] ?? 0) + 1;
-        // A cascade row has no record form (no caster cull of its own):
-        // loud, for the cook to take it.
-        if (bounds != null && i < rowCount) {
-          if (_failedDraws.add('${d.label}: cascade row not pulled: $r')) {
-            warn?.call('s2 cascade row not pulled: ${d.label}: $r');
-          }
-          return;
-        }
-        rest.add(d);
-        return;
-      }
-      final bucket = buckets[c.key!] ??= _PulledBucket(
-        d,
-        c.scene!,
-        c.batch!.pool,
-        c.arrays,
-        buckets.length,
-      );
-      if (camera == null) {
-        final cb0 = d.vertexResources.blocks['BufferCamera'];
-        camera = cb0 == null ? null : _frameBlocks[cb0] ?? cb0;
-        cameraSource = cb0;
-      }
-      final objectBlock = d.vertexResources.blocks['BufferObject'];
-      final ob = objectBlock == null
-          ? _emptyObject
-          : objectBlock.isEmpty
-          ? _frameBlocks[objectBlock] ?? objectBlock
-          : objectBlock;
-      final object = f.objectAt[ob] ??= () {
-        f.objectSources.add(objectBlock ?? _emptyObject);
-        final i = f.objects.length ~/ objectRow.stride;
-        f.objects.add(ob, ob.length.clamp(0, objectRow.stride));
-        while (f.objects.length % objectRow.stride != 0) {
-          f.objects.add(Uint8List(16));
-        }
-        return i;
-      }();
-      // A role-bound BufferInstance changes per frame; a kept one is in
-      // the cached row already.
-      final at = f.instances.length;
-      f.instances.add(c.row);
-      if (bounds != null && i < rowCount) _cascadeRow(f, at, bounds, i);
-      final ib = d.vertexResources.blocks['BufferInstance'];
-      if (ib != null && ib.isEmpty) {
-        if (i < rowCount) keepable = false;
-        final bytes = _frameBlocks[ib] ?? ib;
-        // All of BufferInstance but its texcoord transforms (kept at
-        // identity in the cached row).
-        final uv = instanceRow['sTexCoordTransform0'];
-        final past = instanceRow['sMeshPositionScale'];
-        final end = instanceRow['object'];
-        f.instances.bytes
-          ..setRange(at, at + bytes.length.clamp(0, uv), bytes)
-          ..setRange(
-            at + past,
-            at + bytes.length.clamp(past, end),
-            bytes,
-            past,
-          );
-      }
-      Uint8List? block(String name) {
-        final b =
-            d.pixelResources.blocks[name] ?? d.vertexResources.blocks[name];
-        if (b != null && b.isEmpty && i < rowCount) keepable = false;
-        return b;
-      }
-
-      final layerAt = f.materials.length ~/ 4;
-      f.materials.add(c.layers);
-      f.instances
-        ..setUint32(at + instanceRow['object'], object)
-        ..setUint32(
-          at + instanceRow['materialBase'],
-          material(block('BufferMaterialBase')),
-        )
-        ..setUint32(
-          at + instanceRow['materialMain'],
-          material(block('BufferMaterialMain')),
-        )
-        ..setUint32(at + instanceRow['materialTextures'], layerAt)
-        ..setUint32(at + instanceRow['bucket'], bucket.index);
-      bucket.instances.add(instanceCount++);
-      bucket.clusters += (c.batch!.indexCount + 191) ~/ 192;
-      indexCounts.add(c.batch!.indexCount);
-    }
+    f
+      ..keepable = true
+      ..instanceCount = 0
+      ..camera = null
+      ..cameraSource = null;
 
     // The rows' part as last frame made it while the reader's rows are the
     // same draws (the own-renderer design, R0c): only the objects' bytes
@@ -620,29 +539,32 @@ extension _RunnerPulled on FrameRunner {
     final kept = f.kept;
     if (rows != null && kept != null && identical(kept.plans, rows.plans)) {
       kept.restore(f, buckets, rest, why, indexCounts, _frameBlocks);
-      instanceCount = kept.instanceCount;
-      camera = kept.camera == null
-          ? null
-          : _frameBlocks[kept.camera!] ?? kept.camera;
+      f
+        ..instanceCount = kept.instanceCount
+        ..camera = kept.camera == null
+            ? null
+            : _frameBlocks[kept.camera!] ?? kept.camera;
     } else {
       for (var i = 0; i < rowCount; i++) {
-        add(i);
+        _pulledAdd(f, draws, i, bounds, rowCount);
       }
-      f.kept = rows != null && keepable
+      f.kept = rows != null && f.keepable
           ? _KeptRows.of(
               f,
               rows.plans,
               buckets,
               rest,
               why,
-              instanceCount,
-              cameraSource,
+              f.instanceCount,
+              f.cameraSource,
             )
           : null;
     }
     for (var i = rowCount; i < draws.length; i++) {
-      add(i);
+      _pulledAdd(f, draws, i, bounds, rowCount);
     }
+    final instanceCount = f.instanceCount;
+    final camera = f.camera;
     if (buckets.isEmpty || (camera == null && bounds == null)) return null;
     if (FrameRunner.trace) {
       warn?.call(

@@ -80,7 +80,7 @@ final class _KeptRows {
       f.objectSources.add(source);
       f.objects.add(ob, ob.length.clamp(0, objectRow.stride));
       while (f.objects.length % objectRow.stride != 0) {
-        f.objects.add(Uint8List(16));
+        f.objects.add(_zero16);
       }
     }
     // Fresh buckets each frame: their cluster counts are scaled per pass.

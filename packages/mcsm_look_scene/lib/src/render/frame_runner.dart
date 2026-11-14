@@ -141,14 +141,21 @@ class FrameRunner {
   Future<void>? _newLoads(FramePlan plan) {
     final shaders = _loadShaders..clear(), pngs = _loadPngs..clear();
     final passes = _loadPasses..clear();
+    final loaded = _loadDraws..clear();
     for (final p in plan.passes) {
       switch (p) {
         case final RenderPassPlan r:
           final c = _passOf(r);
           if (c.loaded) continue;
           passes.add(c);
-          for (final d in r.allDraws) {
-            if (_cacheOf(d).setup != null) continue;
+          final draws = r.allDraws;
+          for (var i = 0; i < draws.length; i++) {
+            final d = draws[i];
+            final c = _cacheOf(d);
+            // Recorded, or loaded for before (a pulled row is never
+            // recorded: its textures were walked every frame).
+            if (c.setup != null || c.loaded) continue;
+            loaded.add(c);
             shaders
               ..add(d.vertex)
               ..add(d.pixel ?? _depthOnly(d));
@@ -165,21 +172,28 @@ class FrameRunner {
       for (final c in passes) {
         c.loaded = true;
       }
+      for (final c in loaded) {
+        c.loaded = true;
+      }
       return null;
     }
-    return _load({...shaders}, {...pngs}, [...passes]);
+    return _load({...shaders}, {...pngs}, [...passes], [...loaded]);
   }
 
   Future<void> _load(
     Set<String> shaders,
     Set<String> pngs,
     List<_PassCache> passes,
+    List<_DrawCache> draws,
   ) async {
     await assets.loadShaders(shaders);
     await assets.loadPngTextures(pngs);
     _shadersLoaded.addAll(shaders);
     _stencilShadersLoaded = true;
     for (final c in passes) {
+      c.loaded = true;
+    }
+    for (final c in draws) {
       c.loaded = true;
     }
   }
@@ -193,6 +207,7 @@ class FrameRunner {
 
   final _loadShaders = <String>{}, _loadPngs = <String>{};
   final _loadPasses = <_PassCache>[];
+  final _loadDraws = <_DrawCache>[];
 
   /// The shaders loaded by a run (the dispatches' are looked up here).
   final _shadersLoaded = <String>{};
@@ -896,6 +911,9 @@ final class _DrawCache {
 
   /// Its state and geometry as the engine binds them (runner_record.dart).
   _DrawFixed? fixed;
+
+  /// Whether a run loaded its shaders and textures (FrameRunner._newLoads).
+  bool loaded = false;
 
   /// As the first draw of a pulled bucket: its setup and fixed state
   /// (runner_pulled.dart).

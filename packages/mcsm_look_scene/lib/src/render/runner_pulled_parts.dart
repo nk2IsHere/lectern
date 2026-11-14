@@ -85,3 +85,120 @@ class _PulledStats {
 }
 
 final _pulledStats = _PulledStats();
+
+/// A pulled prepare's adding of draws ([_RunnerPulled._pulledPrepareTimed]):
+/// methods over the frame's state, not a closure per prepare.
+extension _RunnerPulledAdd on FrameRunner {
+  /// [block]'s material row in [f] (its role's bytes this frame), added
+  /// when new.
+  int _pulledMaterial(_PulledFrame f, Uint8List? block) {
+    if (block == null) return 0;
+    final bytes = block.isEmpty ? _frameBlocks[block] ?? block : block;
+    final had = f.materialAt[bytes];
+    if (had != null) return had;
+    final at = f.materials.length ~/ 4;
+    f.materials.add(bytes);
+    return f.materialAt[bytes] = at;
+  }
+
+  /// [d]'s [name] block, either stage's; a role's in a row makes the rows
+  /// not keepable.
+  Uint8List? _pulledBlock(_PulledFrame f, DrawPlan d, String name, bool row) {
+    final b = d.pixelResources.blocks[name] ?? d.vertexResources.blocks[name];
+    if (b != null && b.isEmpty && row) f.keepable = false;
+    return b;
+  }
+
+  /// Adds draw [i] of [draws] to [f]'s buckets, or to its rest when it has
+  /// no pulled form ([rowCount]: the rows come first; [bounds]: a cascade
+  /// pass's rows).
+  void _pulledAdd(
+    _PulledFrame f,
+    List<DrawPlan> draws,
+    int i,
+    Float32List? bounds,
+    int rowCount,
+  ) {
+    final d = draws[i];
+    final c = _pulledOf(d);
+    if (c.reason case final r?) {
+      f.why[r] = (f.why[r] ?? 0) + 1;
+      // A cascade row has no record form (no caster cull of its own):
+      // loud, for the cook to take it.
+      if (bounds != null && i < rowCount) {
+        if (_failedDraws.add('${d.label}: cascade row not pulled: $r')) {
+          warn?.call('s2 cascade row not pulled: ${d.label}: $r');
+        }
+        return;
+      }
+      f.rest.add(d);
+      return;
+    }
+    final buckets = f.buckets;
+    final bucket = buckets[c.key!] ??= _PulledBucket(
+      d,
+      c.scene!,
+      c.batch!.pool,
+      c.arrays,
+      buckets.length,
+    );
+    if (f.camera == null) {
+      final cb0 = d.vertexResources.blocks['BufferCamera'];
+      f
+        ..camera = cb0 == null ? null : _frameBlocks[cb0] ?? cb0
+        ..cameraSource = cb0;
+    }
+    final objectBlock = d.vertexResources.blocks['BufferObject'];
+    final ob = objectBlock == null
+        ? _emptyObject
+        : objectBlock.isEmpty
+        ? _frameBlocks[objectBlock] ?? objectBlock
+        : objectBlock;
+    var object = f.objectAt[ob];
+    if (object == null) {
+      f.objectSources.add(objectBlock ?? _emptyObject);
+      object = f.objects.length ~/ objectRow.stride;
+      f.objects.add(ob, ob.length.clamp(0, objectRow.stride));
+      while (f.objects.length % objectRow.stride != 0) {
+        f.objects.add(_zero16);
+      }
+      f.objectAt[ob] = object;
+    }
+    // A role-bound BufferInstance changes per frame; a kept one is in the
+    // cached row already.
+    final at = f.instances.length;
+    f.instances.add(c.row);
+    if (bounds != null && i < rowCount) _cascadeRow(f, at, bounds, i);
+    final ib = d.vertexResources.blocks['BufferInstance'];
+    if (ib != null && ib.isEmpty) {
+      if (i < rowCount) f.keepable = false;
+      final bytes = _frameBlocks[ib] ?? ib;
+      // All of BufferInstance but its texcoord transforms (kept at identity
+      // in the cached row).
+      final uv = instanceRow['sTexCoordTransform0'];
+      final past = instanceRow['sMeshPositionScale'];
+      final end = instanceRow['object'];
+      f.instances.bytes
+        ..setRange(at, at + bytes.length.clamp(0, uv), bytes)
+        ..setRange(at + past, at + bytes.length.clamp(past, end), bytes, past);
+    }
+    final row = i < rowCount;
+    final layerAt = f.materials.length ~/ 4;
+    f.materials.add(c.layers);
+    f.instances
+      ..setUint32(at + instanceRow['object'], object)
+      ..setUint32(
+        at + instanceRow['materialBase'],
+        _pulledMaterial(f, _pulledBlock(f, d, 'BufferMaterialBase', row)),
+      )
+      ..setUint32(
+        at + instanceRow['materialMain'],
+        _pulledMaterial(f, _pulledBlock(f, d, 'BufferMaterialMain', row)),
+      )
+      ..setUint32(at + instanceRow['materialTextures'], layerAt)
+      ..setUint32(at + instanceRow['bucket'], bucket.index);
+    bucket.instances.add(f.instanceCount++);
+    bucket.clusters += (c.batch!.indexCount + 191) ~/ 192;
+    f.indexCounts.add(c.batch!.indexCount);
+  }
+}
