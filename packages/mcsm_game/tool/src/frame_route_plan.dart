@@ -1,20 +1,17 @@
 /// Replays a recorded route headless (as route_lua does) and at each given
 /// game time builds S2's frame plan as the player builds it, then prints
-/// its passes, each with its draws' labels (`--draws=<substring>` keeps
-/// the labels holding it; `--passes=<substring>` the passes), and the
-/// frame's warnings, building every frame from a second before each time
-/// on (the last frame's view as in play). `--out=<dir>` writes the last
-/// time's plan (`plan.json`, `blob/`) for plan_check or `--plan-replay`.
+/// its passes with their draws' labels (`--draws=<substring>`,
+/// `--passes=<substring>` filter) and the frame's warnings, building every
+/// frame from a second before each time on. `--out=<dir>` writes the last
+/// time's plan (`plan.json`, `blob/`) for plan_check or `--plan-replay`;
+/// `--digests` prints each time's plan as a hash of that (`digest t=<t>
+/// <hex>`), a byte-identity check at many times in one replay.
 /// `--build-from=<t>` builds every frame from t on and prints the builds'
 /// CPU time a frame (`--codec`: with the plan codec's encode and decode),
-/// after `--warm=<s>` seconds of frames built untimed (default 10).
-/// `--census=<file>` (with `--build-from`) writes every shader the built
-/// frames draw or dispatch, a line each: how many frames, then its id;
-/// `--clock=<file>` each frame's game time, which profile.dart windows by;
+/// after `--warm=<s>` seconds of frames built untimed (default 10);
+/// `--census=<file>` writes every shader they draw or dispatch, a line
+/// each (how many frames, its id); `--clock=<file>` each frame's game time;
 /// `--window=<w>x<h>` sizes the frame for that window as the player does.
-/// `--digests` prints each time's plan as a hash of what `--out` writes
-/// (`digest t=<t> <hex>`): a change that must keep plans byte-identical is
-/// checked at many times in one replay.
 /// ```
 /// dart run tool/route_plan.dart <route.jsonl> --slice=<dir>
 ///     --at=<t>[,<t>...] [--draws=<text>] [--passes=<text>] [--lua=<chunk>]
