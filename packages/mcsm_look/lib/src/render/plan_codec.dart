@@ -173,7 +173,7 @@ class PlanWriter {
 
   /// Each pass's rows as sent, by pass and row id, with the message they
   /// were last named in ([_rows]).
-  final _sentRows = <String, Map<int, (DrawPlan, int)>>{};
+  final _sentRows = <String, Map<int, _SentRow>>{};
 
   /// [r]'s rows as a change to what the reader has: the rows whose draw is
   /// not the one sent under their id, then the ids gone since; the first
@@ -191,8 +191,16 @@ class PlanWriter {
     for (var i = 0; i < rows.ids.length; i++) {
       final id = rows.ids[i], plan = rows.plans[i];
       final had = sent[id];
-      if (had == null || !identical(had.$1, plan)) changed.add(i);
-      sent[id] = (plan, _message);
+      if (had == null) {
+        changed.add(i);
+        sent[id] = _SentRow(plan, _message);
+        continue;
+      }
+      // In place (perf: a record per row a message).
+      if (!identical(had.plan, plan)) changed.add(i);
+      had
+        ..plan = plan
+        ..message = _message;
     }
     _int(changed.length);
     for (final i in changed) {
@@ -201,7 +209,7 @@ class PlanWriter {
     }
     final gone = [
       for (final key in sent.keys)
-        if (sent[key]!.$2 != _message) key,
+        if (sent[key]!.message != _message) key,
     ];
     _int(gone.length);
     for (final id in gone) {
@@ -916,4 +924,11 @@ int _hash(Uint8List b) {
     h = (h ^ b[i]) * 0x100000001b3;
   }
   return h;
+}
+
+/// A pass's row as last sent: its draw and the message that named it.
+final class _SentRow {
+  _SentRow(this.plan, this.message);
+  DrawPlan plan;
+  int message;
 }
