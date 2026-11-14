@@ -167,20 +167,24 @@ extension _RunnerCompute on FrameRunner {
     for (final t in c.resources.textures.values) {
       switch (t) {
         case TargetTexture(:final target):
-          a.reads.add(target);
+          a.read(target);
         case BufferTextureRef(:final ref):
-          a.reads.add(ref.buffer);
+          a.read(ref.buffer);
         default:
       }
     }
-    if (c.indirect case final args?) a.reads.add(args.buffer);
+    if (c.indirect case final args?) a.read(args.buffer);
     for (final MapEntry(key: name, value: ref) in c.resources.storage.entries) {
       final Object key = switch (ref) {
         ImageRef(:final target) => target,
         InlineBuffer(:final bytes) => bytes,
         BufferRef(:final buffer) => buffer,
       };
-      (info.readonlyStorage.contains(name) ? a.reads : a.writes).add(key);
+      if (info.readonlyStorage.contains(name)) {
+        a.read(key);
+      } else {
+        a.write(key);
+      }
     }
     return a;
   }
@@ -196,26 +200,46 @@ final class _Access {
   final FrameRunner? runner;
   final reads = <Object>{}, writes = <Object>{};
 
+  /// The same in order, walked by index (a set's walk made an iterator per
+  /// dispatch; perf).
+  final _readList = <Object>[], _writeList = <Object>[];
+
+  void read(Object o) {
+    if (reads.add(o)) _readList.add(o);
+  }
+
+  void write(Object o) {
+    if (writes.add(o)) _writeList.add(o);
+  }
+
   void clear() {
     reads.clear();
     writes.clear();
+    _readList.clear();
+    _writeList.clear();
   }
 
   /// Whether [next] must wait for these: it reads or writes what these
   /// wrote, or writes what these read.
   bool conflicts(_Access next) {
-    for (final r in next.reads) {
-      if (writes.contains(r)) return true;
+    final r = next._readList, w = next._writeList;
+    for (var i = 0; i < r.length; i++) {
+      if (writes.contains(r[i])) return true;
     }
-    for (final w in next.writes) {
-      if (writes.contains(w) || reads.contains(w)) return true;
+    for (var i = 0; i < w.length; i++) {
+      if (writes.contains(w[i]) || reads.contains(w[i])) return true;
     }
     return false;
   }
 
   void add(_Access a) {
-    reads.addAll(a.reads);
-    writes.addAll(a.writes);
+    final r = a._readList, w = a._writeList;
+    for (var i = 0; i < r.length; i++) {
+      read(r[i]);
+    }
+    for (var i = 0; i < w.length; i++) {
+      write(w[i]);
+    }
   }
 }
 
