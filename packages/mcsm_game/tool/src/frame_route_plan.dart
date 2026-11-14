@@ -4,8 +4,8 @@
 /// `--passes=<substring>` filter) and the frame's warnings, building every
 /// frame from a second before each time on. `--out=<dir>` writes the last
 /// time's plan (`plan.json`, `blob/`) for plan_check or `--plan-replay`;
-/// `--digests` prints each time's plan as a hash of that (`digest t=<t>
-/// <hex>`), a byte-identity check at many times in one replay.
+/// `--digests` prints a hash of that for each time (a `digest` line), a
+/// byte-identity check at many times in one replay.
 /// `--build-from=<t>` builds every frame from t on and prints the builds'
 /// CPU time a frame (`--codec`: with the plan codec's encode and decode),
 /// after `--warm=<s>` seconds of frames built untimed (default 10);
