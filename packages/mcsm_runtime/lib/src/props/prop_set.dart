@@ -176,7 +176,7 @@ class PropSet {
     if (added is List || added is Map) _adopt(added!, owners);
     for (final (set, crc, top) in owners) {
       _mutated[top] = true;
-      if (identical(set._keys.at(crc)?.value, top)) {
+      if (identical(set._keys.keyValue(crc)?.value, top)) {
         set
           ..snapDirty = true
           ..snapKeysFrom = null
@@ -296,13 +296,13 @@ class PropSet {
   }
 
   Iterable<int> get ownKeys => _keys.keys;
-  PropValue? own(int crc) => _keys.at(crc);
+  PropValue? own(int crc) => _keys.keyValue(crc);
 
   /// The value: own keys, then the parents depth first in list order.
   PropValue? get(int crc) {
     // Unboxed all the way ([_KeyMap.at]): a crc64 seldom fits a small
     // integer, and a map lookup boxed it at every set walked (perf).
-    final v = _keys.at(crc);
+    final v = _keys.keyValue(crc);
     if (v != null || parents.isEmpty) return v;
     _epoch++;
     return _get(crc, _epoch);
@@ -322,7 +322,7 @@ class PropSet {
     final cur = get(crc);
     if (cur == null) return false;
     final t = _target(crc);
-    final own = t._keys.at(crc);
+    final own = t._keys.keyValue(crc);
     if (own != null && propEquals(own.type, own.value, value)) return true;
     t._writeLocal(crc, (own ?? cur).type, value);
     return true;
@@ -334,7 +334,7 @@ class PropSet {
     final t = _target(crc);
     if (t._keys.containsKey(crc)) return;
     t._noteInsert(crc);
-    t._keys.put(crc, PropValue(type, value));
+    t._keys.keyPut(crc, PropValue(type, value));
     t._ownContainer(crc, type, value);
     store._touch(crc, t);
     t._noteKey(crc);
@@ -345,14 +345,14 @@ class PropSet {
   /// (`SetKeyValue<T>(…, create = 1)`); an equal value changes nothing.
   void setLocal(int crc, String type, Object? value) {
     final t = _target(crc);
-    final cur = t._keys.at(crc);
+    final cur = t._keys.keyValue(crc);
     if (cur != null && propEquals(cur.type, cur.value, value)) return;
     t._writeLocal(crc, cur?.type ?? type, value);
   }
 
   /// Loads a key without callbacks (data, scene setup).
   void put(int crc, PropValue v) {
-    _keys.put(crc, v);
+    _keys.keyPut(crc, v);
     _ownContainer(crc, v.type, v.value);
     store._touch(crc, this);
     _noteKey(crc);

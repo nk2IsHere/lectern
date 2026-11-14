@@ -4,9 +4,11 @@ part of 'property_store.dart';
 
 /// [PropSet]'s keys by crc64, in insertion order as a [LinkedHashMap] keeps
 /// them (a key written again keeps its place, one removed and added again
-/// goes last). [at] and [has] take the key unboxed: most crc64 values don't
-/// fit a small integer, and a lookup in a `Map<int, …>` boxed the key
-/// (perf: the largest allocation left in the sim, a box per set walked).
+/// goes last). [keyValue] and the others take the key unboxed: most crc64
+/// values don't fit a small integer, and a lookup in a `Map<int, …>` boxed
+/// the key (perf: the largest allocation left in the sim, a box per set
+/// walked). Their names are their own: AOT passes the arguments of a
+/// method whose name other classes share (`at`, `has`) boxed.
 final class _KeyMap extends MapBase<int, PropValue> {
   /// The entries in insertion order; a removed one keeps its place with a
   /// null value until the next compaction.
@@ -18,13 +20,13 @@ final class _KeyMap extends MapBase<int, PropValue> {
   var _index = Int32List(16);
 
   /// The value of [crc]; null when the set lacks it.
-  PropValue? at(int crc) {
+  PropValue? keyValue(int crc) {
     final i = _find(crc);
     return i < 0 ? null : _values[i];
   }
 
   /// Whether the set has [crc].
-  bool has(int crc) {
+  bool keyHeld(int crc) {
     final i = _find(crc);
     return i >= 0 && _values[i] != null;
   }
@@ -44,7 +46,7 @@ final class _KeyMap extends MapBase<int, PropValue> {
 
   static int _hash(int crc) => (crc ^ (crc >>> 29) ^ (crc >>> 47)) & 0x3fffffff;
 
-  void put(int crc, PropValue v) {
+  void keyPut(int crc, PropValue v) {
     var i = _find(crc);
     if (i >= 0 && _values[i] != null) {
       _values[i] = v;
@@ -102,7 +104,7 @@ final class _KeyMap extends MapBase<int, PropValue> {
     }
   }
 
-  PropValue? drop(int crc) {
+  PropValue? keyDrop(int crc) {
     final i = _find(crc);
     if (i < 0) return null;
     final v = _values[i];
@@ -113,16 +115,16 @@ final class _KeyMap extends MapBase<int, PropValue> {
   }
 
   @override
-  PropValue? operator [](Object? key) => key is int ? at(key) : null;
+  PropValue? operator [](Object? key) => key is int ? keyValue(key) : null;
 
   @override
-  void operator []=(int key, PropValue value) => put(key, value);
+  void operator []=(int key, PropValue value) => keyPut(key, value);
 
   @override
-  bool containsKey(Object? key) => key is int && has(key);
+  bool containsKey(Object? key) => key is int && keyHeld(key);
 
   @override
-  PropValue? remove(Object? key) => key is int ? drop(key) : null;
+  PropValue? remove(Object? key) => key is int ? keyDrop(key) : null;
 
   @override
   void clear() {

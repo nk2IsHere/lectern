@@ -121,7 +121,7 @@ extension PropSetKeys on PropSet {
         parents: parentIds,
         writeTarget: target,
         keys: keys,
-        values: [for (final k in keys) _keys.at(k)],
+        values: [for (final k in keys) _keys.keyValue(k)],
         tail: inserted == null
             ? null
             : keys.length - inserted.where(_keys.containsKey).length,
@@ -139,15 +139,15 @@ extension PropSetKeys on PropSet {
     var s = this;
     for (var guard = 0; guard < 16; guard++) {
       final t = s.writeTarget;
-      if (s._keys.has(crc) || t == null) return s;
+      if (s._keys.keyHeld(crc) || t == null) return s;
       s = t;
     }
     return s;
   }
 
   void _writeLocal(int crc, String type, Object? value) {
-    if (!_keys.has(crc)) _noteInsert(crc);
-    _keys.put(crc, PropValue(type, value));
+    if (!_keys.keyHeld(crc)) _noteInsert(crc);
+    _keys.keyPut(crc, PropValue(type, value));
     _ownContainer(crc, type, value);
     store._touch(crc, this);
     _noteKey(crc);
@@ -175,7 +175,7 @@ extension PropSetKeys on PropSet {
 
   PropSet? _ownerOf(int crc, Set<PropSet> seen) {
     if (!seen.add(this)) return null;
-    if (_keys.has(crc)) return this;
+    if (_keys.keyHeld(crc)) return this;
     for (final p in parents) {
       final o = p._ownerOf(crc, seen);
       if (o != null) return o;
@@ -197,7 +197,7 @@ extension PropSetKeys on PropSet {
   PropValue? _get(int crc, int epoch) {
     if (_visit == epoch) return null;
     _visit = epoch;
-    final v = _keys.at(crc);
+    final v = _keys.keyValue(crc);
     if (v != null) return v;
     for (final p in parents) {
       final pv = p._get(crc, epoch);
@@ -215,7 +215,7 @@ extension PropSetKeys on PropSet {
       store._queue(this);
     }
     for (final c in _children) {
-      if (!c._keys.has(crc)) c._mark(crc);
+      if (!c._keys.keyHeld(crc)) c._mark(crc);
     }
   }
 }
