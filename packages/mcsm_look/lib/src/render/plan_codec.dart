@@ -29,6 +29,11 @@ final class PlanMessage {
 
   /// The strings new to the reader's string table, in id order.
   final List<String> strings;
+
+  /// The byte blocks new to the reader. They stay on the Dart heap: kept
+  /// draws bind a block for many frames, and as transferable (external)
+  /// bytes every block promoted waited for an old-space collection, which
+  /// grew external memory to 240 MB and a 128 ms finalize (perf).
   final List<Uint8List> bytes;
 
   /// Ids freed after this message, in order (both sides reuse them alike).
@@ -87,10 +92,20 @@ final class PlanIds {
 /// its resources cross once. Everything else goes by value: the builder
 /// makes most of it anew each frame.
 class PlanWriter {
+  /// Whether each message goes through a SendPort, whose send copies the
+  /// blocks at once: the builder may then change them in place next frame
+  /// without the writer copying them first (perf: a heap copy per block).
+  final bool sentThroughPort;
+
+  PlanWriter({this.sentThroughPort = false});
+
   final _ids = HashMap<Object, int>.identity();
   final _objects = <Object?>[];
   final _lastUse = <int>[];
-  final _sent = <Uint8List?>[];
+  /// Per id of a byte block: a hash of the bytes sent and their length (a
+  /// block changed in place is sent again); null for other objects.
+  final _sent = <int?>[];
+  final _sentLength = <int>[];
 
   /// Per id, the message in which its block was last sent or found the
   /// same as sent: a plan is whole when it is written, so a block named
@@ -304,17 +319,19 @@ class PlanWriter {
 
   /// Gives [o], just written (its tag, then its parts), its id: after its
   /// parts', as the reader makes it after reading them.
-  void _keep(Object o, [Uint8List? copy]) {
+  void _keep(Object o, [int? hash, int length = 0]) {
     final id = _table.take();
     while (_objects.length <= id) {
       _objects.add(null);
       _lastUse.add(0);
       _sent.add(null);
+      _sentLength.add(0);
       _checked.add(0);
     }
     _objects[id] = o;
     _lastUse[id] = _message;
-    _sent[id] = copy;
+    _sent[id] = hash;
+    _sentLength[id] = length;
     _checked[id] = _message;
     _ids[o] = id;
   }
@@ -333,7 +350,8 @@ class PlanWriter {
     }
     final id = _ids[b];
     if (id != null) {
-      if (_checked[id] == _message || _same(_sent[id]!, b)) {
+      if (_checked[id] == _message ||
+          (_sentLength[id] == b.length && _sent[id] == _hash(b))) {
         _int(tagRef);
         _int(id);
         _lastUse[id] = _message;
@@ -344,11 +362,10 @@ class PlanWriter {
     }
     _int(tagBytes);
     _int(_bytes.length);
-    // The copy goes, not the builder's block: the reader gets the bytes as
-    // they were now, even in one isolate.
-    final copy = Uint8List.fromList(b);
-    _bytes.add(copy);
-    _keep(b, copy);
+    // The reader gets the bytes as they are now: a port's send copies
+    // them, else a copy goes here.
+    _bytes.add(sentThroughPort ? b : Uint8List.fromList(b));
+    _keep(b, _hash(b), b.length);
   }
 
   void _plan(FramePlan p) {
@@ -650,23 +667,25 @@ class PlanWriter {
   }
 }
 
-/// Whether [a] and [b] hold the same bytes (eight at a time where both
-/// views allow it).
-bool _same(Uint8List a, Uint8List b) {
-  final n = a.length;
-  if (n != b.length) return false;
+/// [b]'s bytes hashed (FNV-1a over 64-bit words, then the tail bytes): a
+/// block's change in place is told by its hash and length, where a copy of
+/// every block sent was kept on the heap. Each step is a bijection of the
+/// hash, so one changed word always changes it; several changes cancel
+/// only by a 64-bit collision.
+int _hash(Uint8List b) {
+  var h = 0xcbf29ce484222325;
+  final n = b.length;
   var i = 0;
-  if (a.offsetInBytes % 8 == 0 && b.offsetInBytes % 8 == 0) {
+  if (b.offsetInBytes % 8 == 0) {
     final words = n ~/ 8;
-    final wa = Int64List.view(a.buffer, a.offsetInBytes, words);
-    final wb = Int64List.view(b.buffer, b.offsetInBytes, words);
+    final w = Int64List.view(b.buffer, b.offsetInBytes, words);
     for (var k = 0; k < words; k++) {
-      if (wa[k] != wb[k]) return false;
+      h = (h ^ w[k]) * 0x100000001b3;
     }
     i = words * 8;
   }
   for (; i < n; i++) {
-    if (a[i] != b[i]) return false;
+    h = (h ^ b[i]) * 0x100000001b3;
   }
-  return true;
+  return h;
 }

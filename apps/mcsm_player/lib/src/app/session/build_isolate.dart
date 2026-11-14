@@ -255,7 +255,7 @@ class BuildIsolate {
       prefs: prefs,
       log: (line) => reply.send(('log', line)),
     );
-    final writer = PlanWriter();
+    final writer = PlanWriter(sentThroughPort: true);
     List<InputOp> takeOps() {
       final out = [...ops];
       ops.clear();
