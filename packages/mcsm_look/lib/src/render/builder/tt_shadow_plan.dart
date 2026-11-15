@@ -560,6 +560,8 @@ extension _TtShadowPlan on TtFrameBuilder {
   }
 }
 
+final _casterPalettes = <String, List<String>>{};
+
 /// [a]'s box corners this frame as the look's AgentBounds takes them: for a
 /// skinned agent every bone-palette sphere with vertices through its bone's
 /// skinning (posed root-space joint × inverse bind), hidden meshes
@@ -581,7 +583,11 @@ List<Vector3>? _casterCorners(
         for (final e in m.palettes)
           if (e.verts > 0 && binds.containsKey(e.bone)) e.bone,
     }.toList();
-    final posed = bones.isEmpty ? null : a.joints?.call(bones);
+    // One list per joint set: the frame source keeps rows and joint
+    // indices per palette list, by identity (a new list grew its tables
+    // by an entry per call).
+    final palette = _casterPalettes[bones.join(' ')] ??= bones;
+    final posed = bones.isEmpty ? null : a.joints?.call(palette);
     if (posed != null) {
       final skin = <String, Matrix4>{};
       for (final (k, b) in bones.indexed) {

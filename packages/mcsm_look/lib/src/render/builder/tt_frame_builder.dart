@@ -519,12 +519,19 @@ class TtFrameBuilder {
         })
       >{};
 
+  /// One palette list per node: the frame source keeps rows and joint
+  /// indices per palette list, by identity (a list a call grew its tables
+  /// by an entry per agent a frame).
+  static final _nodePalettes = <String, List<String>>{};
+
   /// [a]'s LightEnv point (Telltale frame): its posed `Render LightEnv
   /// Node` joint through its world and render scale; a skeleton without it
   /// (or none) gives the root.
   static Vector3 _lightEnvPoint(SceneAgent a, AgentLook look, Vector3 scale) {
     final w = Matrix4.fromFloat32List(a.world)..scaleByVector3(scale);
-    final rows = a.joints?.call([look.lightEnvNode]);
+    final rows = a.joints?.call(
+      _nodePalettes[look.lightEnvNode] ??= [look.lightEnvNode],
+    );
     final j = rows == null || rows.length < 12
         ? Vector3.zero()
         : Vector3(rows[3], rows[7], rows[11]);

@@ -741,11 +741,14 @@ final class _AgentSkin {
 }
 
 /// A palette's rows as last given, and the agent frame they are of: the
-/// same list again while they hold bit for bit (never written in place,
-/// since draws keep it).
+/// same list again while they hold bit for bit, else the other of two
+/// lists refilled (perf: a list per changed palette a frame). Rows hold
+/// until the second change after they were given: a reader keeping them
+/// longer copies them (S1's JointInfo; the unbatched skinning).
 final class _KeptRows {
   int frame = -1;
   Float32List rows = Float32List(0);
+  Float32List _spare = Float32List(0);
 
   Float32List take(int frame, Float32List made) {
     this.frame = frame;
@@ -754,8 +757,12 @@ final class _KeptRows {
       final x = rows[i], y = made[i];
       same = x == y && x.isNegative == y.isNegative;
     }
-    if (!same) rows = Float32List.fromList(made);
-    return rows;
+    if (same) return rows;
+    final next = _spare.length == made.length
+        ? (_spare..setAll(0, made))
+        : Float32List.fromList(made);
+    _spare = rows;
+    return rows = next;
   }
 }
 

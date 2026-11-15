@@ -54,7 +54,8 @@ class SceneAgent {
   /// its joints' symbols, 16 hex digits, in the mesh's order): per bone the
   /// three rows of the 3 × 4 matrix taking the mesh's bind pose to the
   /// agent's root space as posed now, as CS_ApplySkinning reads them; null
-  /// for an agent without a skeleton.
+  /// for an agent without a skeleton. The list may be refilled once the
+  /// rows have changed twice: a reader that keeps them copies them.
   final Float32List? Function(List<String> palette)? bones;
 
   /// The posed joints of [palette] in the agent's root space, as [bones]

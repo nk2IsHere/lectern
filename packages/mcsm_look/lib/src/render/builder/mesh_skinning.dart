@@ -164,7 +164,10 @@ void finishSkinning(BuildFrame f) {
           as Map<String, _KeptSkin>;
   for (final s in _lastFirst(all, agentAt)) {
     final d = s.draw;
-    final palette = d.agent.bones?.call(d.mesh.bones);
+    // A copy: the kept dispatch holds its palette from frame to frame, and
+    // the source's rows hold only until they change twice.
+    final rows = d.agent.bones?.call(d.mesh.bones);
+    final palette = rows == null ? null : Float32List.fromList(rows);
     if (palette == null) {
       f.context.warnings.add('${d.agent.name}/${d.stem}: no skeleton pose');
       continue;
