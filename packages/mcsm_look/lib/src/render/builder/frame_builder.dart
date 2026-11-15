@@ -290,22 +290,32 @@ class BuildFrame {
     // Last frame's for this view while its lights, environments, groups
     // and view-projection are the same (perf: a UI view's camera holds
     // still, and its frame was made again each frame).
+    // A few per source: its views (the 3D view, a cinematic rig's shadow
+    // cameras) share it, each with its own camera.
     final vp = Float32List.sublistView(camera, 0, 64);
-    final kept = _keptLightFrames[source];
-    if (kept != null && kept.holds(lights, envs, groups, vp)) return kept.frame;
+    final keptAll = _keptLightFrames[source] ??= [];
+    for (var i = 0; i < keptAll.length; i++) {
+      final kept = keptAll[i];
+      if (kept.holds(lights, envs, groups, vp)) return kept.frame;
+    }
     final frame = buildLightFrame(
       lights: lights,
       environments: envs,
       lightGroups: groups,
       viewPlanes: [frustumPlanes(vp.sublist(0, 16))],
     );
-    _keptLightFrames[source] = _KeptLightFrame(
+    final made = _KeptLightFrame(
       List.of(lights),
       List.of(envs),
       List.of(groups),
       Float32List.fromList(vp),
       frame,
     );
+    if (keptAll.length < 6) {
+      keptAll.add(made);
+    } else {
+      keptAll[_lightFrameNext++ % 6] = made;
+    }
     return frame;
   }();
 }
@@ -339,7 +349,8 @@ final class _KeptLightFrame {
   }
 }
 
-final _keptLightFrames = Expando<_KeptLightFrame>('kept light frames');
+final _keptLightFrames = Expando<List<_KeptLightFrame>>('kept light frames');
+var _lightFrameNext = 0;
 
 Environment _environment(BuildFrame f, SceneAgent a) =>
     agentMemo(f, a, 'env', () => Environment.fromKeys(a.keys));
