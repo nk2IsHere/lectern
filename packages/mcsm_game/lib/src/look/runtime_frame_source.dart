@@ -459,6 +459,14 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
   Float32List? Function(List<String>) _jointsOf(String posed) =>
       (palette) => _joints(posed, palette);
 
+  static bool _sameStems(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   /// [l]'s frame values from entry [a]'s keys (what a new agent per frame
   /// was made with).
   void _update(_LiveAgent l, SliceAgent a) {
@@ -474,13 +482,20 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
     // they change.
     var memo = _keyed[a.name];
     if (memo == null || memo.$1 != version) {
+      final made =
+          _meshes(keys) ??
+          <String>[
+            for (final m in (a.json['meshes'] as List?) ?? const [])
+              if (m is Map && m['mesh'] is String) _stem(m['mesh'] as String),
+          ];
+      // The last list again while it names the same meshes: the agent's
+      // keys change with any value a chore writes (a mouth, every frame
+      // while it talks), and the builder keeps its boxes, rig shapes and
+      // palettes by the list (perf).
+      final had = memo?.$2;
       memo = _keyed[a.name] = (
         version,
-        _meshes(keys) ??
-            <String>[
-              for (final m in (a.json['meshes'] as List?) ?? const [])
-                if (m is Map && m['mesh'] is String) _stem(m['mesh'] as String),
-            ],
+        had != null && _sameStems(had, made) ? had : made,
         keys('Runtime: Visible') != false,
         keys('Camera Facing') == true,
         switch (keys('Render Share Skeleton With Agent')) {

@@ -293,7 +293,9 @@ extension ChoreEngineFinish on ChoreEngine {
   AgentState _stateFor(String agent) {
     final pair = _keptStates[agent] ??= [_blankState(), _blankState()];
     final last = _last[agent], idle = _current[lowerName(agent)]?.idle;
-    for (final s in pair) {
+    // By index (perf: an iterator per agent a frame).
+    for (var i = 0; i < 2; i++) {
+      final s = pair[i];
       if (!identical(s, last) && !identical(s, idle)) return s.._made = _evals;
     }
     return _blankState().._made = _evals;
