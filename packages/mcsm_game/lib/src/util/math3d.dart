@@ -47,6 +47,15 @@ final class Vec {
   double get lengthSq => _add(_add(_mul(x, x), _mul(y, y)), _mul(z, z));
   double get length => f32(math.sqrt(lengthSq));
 
+  /// `(hi + lo).scale(0.5)` (a box's centre) into out[at..at + 2], the
+  /// same float32 steps without the vectors.
+  static void centreInto(Vec lo, Vec hi, Float64List out, int at) {
+    out
+      ..[at] = _mul(_add(lo.x, hi.x), 0.5)
+      ..[at + 1] = _mul(_add(lo.y, hi.y), 0.5)
+      ..[at + 2] = _mul(_add(lo.z, hi.z), 0.5);
+  }
+
   /// [length] of (x, y, z) given as numbers.
   static double lengthOf(double x, double y, double z) =>
       f32(math.sqrt(_add(_add(_mul(x, x), _mul(y, y)), _mul(z, z))));

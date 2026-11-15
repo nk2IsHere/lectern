@@ -153,6 +153,11 @@ void main() {
       final q = Quat(n(), n(), n(), n());
       final p = Vec(n(), n(), n()), v = Vec(n(), n(), n());
       final placed = p + q.rotate(v);
+      final centre = (v + p).scale(0.5);
+      Vec.centreInto(p, v, out, 0);
+      same(out[0], centre.x);
+      same(out[1], centre.y);
+      same(out[2], centre.z);
       final turned = q.conj.rotate(v);
       q.conjRotateInto(v.x, v.y, v.z, out, 0);
       same(out[0], turned.x);

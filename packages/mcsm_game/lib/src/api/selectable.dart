@@ -233,7 +233,12 @@ PlacedBox _place(GameAgent a, (Vec, Vec) box, int? stamp) {
   final p = stamp == null ? PlacedBox() : (cached ?? PlacedBox());
   final w = a.world;
   final (lo, hi) = box;
-  final c = w.$1 + w.$2.rotate(boxCentre(box));
+  // The centre placed in scratch, the vectors' float32 steps (perf: four
+  // vectors per placement; triggers place every Selectable each frame).
+  final c = _centre;
+  Vec.centreInto(lo, hi, c, 0);
+  w.$2.placeInto(w.$1, c[0], c[1], c[2], c, 3);
+  final cx = c[3], cy = c[4], cz = c[5];
   final q = w.$2;
   final x = hi.x - lo.x, y = hi.y - lo.y, z = hi.z - lo.z;
   p
@@ -241,14 +246,14 @@ PlacedBox _place(GameAgent a, (Vec, Vec) box, int? stamp) {
     ..box = box
     ..world = w
     ..obb = null
-    ..cx = c.x
-    ..cy = c.y
-    ..cz = c.z
+    ..cx = cx
+    ..cy = cy
+    ..cz = cz
     ..radius =
         0.5 *
         math.sqrt(x * x + y * y + z * z) *
         math.max(1.0, q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w)
-    ..scale = c.x.abs() + c.y.abs() + c.z.abs();
+    ..scale = cx.abs() + cy.abs() + cz.abs();
   if (stamp != null) a.placedBox = p;
   return p;
 }
@@ -277,7 +282,7 @@ double? rayBox(GameAgent a, (Vec, Vec) box, Vec origin, Vec dir) {
   return t[0];
 }
 
-final _span = Float64List(2), _ray = Float64List(6);
+final _span = Float64List(2), _ray = Float64List(6), _centre = Float64List(6);
 
 /// One axis of [rayBox]'s slab test on the span [t] (t0, t1): false when
 /// the ray misses.
