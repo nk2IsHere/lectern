@@ -48,15 +48,43 @@ class ConstantBlock {
   void set(String name, List<double> v, {int element = 0}) =>
       scalars.setAll(_at(name, element), v);
 
-  /// Writes four floats from the start of [name] (`set` without a list).
-  void put4(String name, double a, double b, double c, double d) {
-    final at = _at(name, 0);
+  /// Writes four floats from the start of [name] (array element
+  /// [element]): `set` without a list.
+  void put4(
+    String name,
+    double a,
+    double b,
+    double c,
+    double d, {
+    int element = 0,
+  }) {
+    final at = _at(name, element);
     scalars
       ..[at] = a
       ..[at + 1] = b
       ..[at + 2] = c
       ..[at + 3] = d;
   }
+
+  /// Writes three floats from the start of [name].
+  void put3(String name, double a, double b, double c) {
+    final at = _at(name, 0);
+    scalars
+      ..[at] = a
+      ..[at + 1] = b
+      ..[at + 2] = c;
+  }
+
+  /// Writes two floats from the start of [name].
+  void put2(String name, double a, double b) {
+    final at = _at(name, 0);
+    scalars
+      ..[at] = a
+      ..[at + 1] = b;
+  }
+
+  /// Writes one unsigned integer (raw bits) at the start of [name].
+  void putBits(String name, int v) => _bits[_at(name, 0)] = v;
 
   /// Writes one float.
   void put(String name, double v, {int element = 0}) =>

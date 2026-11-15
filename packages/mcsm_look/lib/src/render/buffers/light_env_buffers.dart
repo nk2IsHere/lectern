@@ -220,94 +220,110 @@ Uint8List lightEnvBuffer(
   final l = key >= 0 ? frame.keyLights[key] : null;
   if (l != null && l.flags & 7 == 7) {
     final gamma = ucrt.r32(2.2);
-    b.set('sLightEnvKeyColor', [
-      for (var i = 0; i < 3; i++) ucrt.powf(l.colour[i], gamma),
-    ]);
+    b.put3(
+      'sLightEnvKeyColor',
+      ucrt.powf(l.colour[0], gamma),
+      ucrt.powf(l.colour[1], gamma),
+      ucrt.powf(l.colour[2], gamma),
+    );
     final lit = ucrt.r32(l.intensity * l.dimmer);
-    b.set('sLightEnvKeyDiffuseIntensity', [ucrt.r32(lit * l.diffuse)]);
-    b.set('sLightEnvKeySpecularIntensity', [ucrt.r32(lit * l.specular)]);
+    b.put('sLightEnvKeyDiffuseIntensity', ucrt.r32(lit * l.diffuse));
+    b.put('sLightEnvKeySpecularIntensity', ucrt.r32(lit * l.specular));
     final a = ucrt.r32(1 / ucrt.r32(l.wrap + 1));
-    b.set('sLightEnvKeyWrap', [a, ucrt.r32(a * l.wrap)]);
-    b.set('sLightEnvKeyOpacity', [_unit(ucrt.r32(l.opacity * l.dimmer))]);
-    b.set('sLightEnvKeyDirection', [
-      for (final x in frame.keyDirections[key]) -x,
-    ]);
-    b.set('sLightEnvKeyShadowModulatedIntensity', [
+    b.put2('sLightEnvKeyWrap', a, ucrt.r32(a * l.wrap));
+    b.put('sLightEnvKeyOpacity', _unit(ucrt.r32(l.opacity * l.dimmer)));
+    final dir = frame.keyDirections[key];
+    b.put3('sLightEnvKeyDirection', -dir[0], -dir[1], -dir[2]);
+    b.put(
+      'sLightEnvKeyShadowModulatedIntensity',
       lightShadowed(l, false)
           ? ucrt.r32(
               (frame.mode - 2 >= 0 && frame.mode - 2 <= 1 ? 2.0 : 10.0) *
                   l.shadowModulated,
             )
           : 0.0,
-    ]);
+    );
     b.set('sLightEnvKeyNPRBandThresholds', l.nprThresholds);
-    b.set('sLightEnvKeyNPRBanding', [_unit(l.nprBanding)]);
+    b.put('sLightEnvKeyNPRBanding', _unit(l.nprBanding));
     if (keyShadow != null && l.shadowType != 0) {
       var layers = 0;
       for (var j = 0; j < keyShadow.matrices.length; j++) {
         final x = keyShadow.matrices[j];
         for (var c = 0; c < 3; c++) {
-          b.set('sLightEnvKeyShadowMatrices', [
-            for (var i = 0; i < 4; i++) x[i * 4 + c],
-          ], element: j * 3 + c);
+          b.put4(
+            'sLightEnvKeyShadowMatrices',
+            x[c],
+            x[4 + c],
+            x[8 + c],
+            x[12 + c],
+            element: j * 3 + c,
+          );
         }
         final v = keyShadow.viewports[j];
-        b.set('sLightEnvKeyShadowViewports', [
+        b.put4(
+          'sLightEnvKeyShadowViewports',
           v[2],
           v[2],
           v[0],
           v[1],
-        ], element: j);
+          element: j,
+        );
         layers |= (keyShadow.layers[j] & 0xff) << (6 * j);
       }
       final unit = ucrt.r32(1 / keyShadow.distanceUnit);
       final fade = ucrt.r32(unit * keyShadow.fadeDistance);
       final start = ucrt.r32(fade * _fadeStart);
       final scale = ucrt.r32(1 / ucrt.r32(fade - start));
-      b.set('sLightEnvKeyShadowFadeScale', [scale]);
-      b.setBits('sLightEnvKeyShadowFadeBias', [_negMul(scale, start)]);
-      b.set('sLightEnvKeyShadowMaxDistance', [
+      b.put('sLightEnvKeyShadowFadeScale', scale);
+      b.putBits('sLightEnvKeyShadowFadeBias', _negMul(scale, start));
+      b.put(
+        'sLightEnvKeyShadowMaxDistance',
         ucrt.r32(unit * keyShadow.maxDistance),
-      ]);
-      b.setBits('sLightEnvKeyShadowArrayIndices', [layers | 0x80000000]);
-      b.set('sKeyLightHBAOParam', [l.hbao == 1 ? 1.0 : 0.0]);
+      );
+      b.putBits('sLightEnvKeyShadowArrayIndices', layers | 0x80000000);
+      b.put('sKeyLightHBAOParam', l.hbao == 1 ? 1.0 : 0.0);
     } else {
-      b.set('sKeyLightHBAOParam', [l.hbao != 2 ? 1.0 : 0.0]);
+      b.put('sKeyLightHBAOParam', l.hbao != 2 ? 1.0 : 0.0);
     }
   }
   final env = group < lightGroupCount ? frame.environment[group] : null;
   if (env != null && env.flags & 2 != 0) {
     final gamma = ucrt.r32(2.2);
-    b.set('sLightEnvFogColor', [
-      for (var i = 0; i < 3; i++) ucrt.powf(env.fogColour[i], gamma),
-    ]);
-    b.set('sLightEnvFogStartDistance', [env.fogStart]);
-    b.set('sLightEnvFogMinOpacity', [_unit(ucrt.r32(1 - env.fogMaxOpacity))]);
+    b.put3(
+      'sLightEnvFogColor',
+      ucrt.powf(env.fogColour[0], gamma),
+      ucrt.powf(env.fogColour[1], gamma),
+      ucrt.powf(env.fogColour[2], gamma),
+    );
+    b.put('sLightEnvFogStartDistance', env.fogStart);
+    b.put('sLightEnvFogMinOpacity', _unit(ucrt.r32(1 - env.fogMaxOpacity)));
     final falloff = ucrt.r32(_percent * env.fogHeightFalloff);
-    b.set('sLightEnvFogHeightFalloff', [falloff]);
+    b.put('sLightEnvFogHeightFalloff', falloff);
     var e = -ucrt.r32(ucrt.r32(cameraY - env.fogHeight) * falloff);
     if (!(e - -110 >= 0)) e = -110;
     if (e - 110 >= 0) e = 110;
-    b.set('sLightEnvFogDensity', [
+    b.put(
+      'sLightEnvFogDensity',
       ucrt.r32(ucrt.powf(2, e) * ucrt.r32(_percent * env.fogDensity)),
-    ]);
+    );
   } else {
-    b.set('sLightEnvFogMinOpacity', [1]);
-    b.set('sLightEnvFogHeightFalloff', [_noFalloff]);
+    b.put('sLightEnvFogMinOpacity', 1);
+    b.put('sLightEnvFogHeightFalloff', _noFalloff);
   }
-  b.set('sLightEnvEnlightenIntensity', [
+  b.put(
+    'sLightEnvEnlightenIntensity',
     group < lightGroupCount ? frame.lightGroup[group]?.enlighten ?? 1.0 : 1.0,
-  ]);
+  );
   final v = variant == 0 ? 0 : view;
   final tile = ((v * 8 + 8) & 0x78) | group | (variant == 1 ? 0x80 : 0);
-  b.set('sLightGroupTileIndices', [ucrt.r32(tile.toDouble() * _inv255)]);
+  b.put('sLightGroupTileIndices', ucrt.r32(tile.toDouble() * _inv255));
   if (variant != 0 && group < keyLightGroups) {
     final mask = (variant == 1 ? frame.maskAll : frame.maskMoving)[view][group];
     b.setBits('sLightEnvValidLightMask', mask);
   }
-  b.setBits('sLightEnvCount', [frame.records.length]);
-  b.setBits('sLightEnvGridDepthSliceCount', [16]);
-  b.setBits('sLightEnvGridLog2TileSize', [5]);
+  b.putBits('sLightEnvCount', frame.records.length);
+  b.putBits('sLightEnvGridDepthSliceCount', 16);
+  b.putBits('sLightEnvGridLog2TileSize', 5);
   return b.bytes;
 }
 
