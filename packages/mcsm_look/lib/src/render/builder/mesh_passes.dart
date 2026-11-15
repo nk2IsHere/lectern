@@ -27,12 +27,23 @@ final _planes = Expando<List<double>>('s2 camera planes');
 
 /// The opaque batches in the camera's view, culled once a frame for the
 /// G-buffer and the main pass.
-List<MeshDraw> _opaque(BuildFrame f) => _opaques[f] ??= [
-  for (final d in meshDraws(f))
-    if (!d.translucent && meshDrawInCameraView(d, _cameraPlanes(f))) d,
-];
+/// Gathered in scratch and kept per source by value (perf: a list a
+/// frame, mostly the last one's draws).
+List<MeshDraw> _opaque(BuildFrame f) => _opaques[f] ??= _opaqueOf(f);
+
+List<MeshDraw> _opaqueOf(BuildFrame f) {
+  final out = _gathered..clear();
+  final draws = meshDraws(f), planes = _cameraPlanes(f);
+  for (var i = 0; i < draws.length; i++) {
+    final d = draws[i];
+    if (!d.translucent && meshDrawInCameraView(d, planes)) out.add(d);
+  }
+  return _keptOpaque[f.source] = keptCopyOf(_keptOpaque[f.source], out);
+}
 
 final _opaques = Expando<List<MeshDraw>>('s2 opaque draws');
+final _keptOpaque = Expando<List<MeshDraw>>('s2 kept opaque draws');
+final _gathered = KeptList<MeshDraw>();
 
 /// The G-buffer's stencil test: every drawn pixel takes the draw's
 /// reference in its low seven bits. [ORACLE2 ep201 recap, cs_Enter_16
@@ -107,6 +118,8 @@ void addGBuffer(BuildFrame f) {
 }
 
 final _gIds = KeptList<int>();
+final _blended = KeptList<MeshDraw>();
+final _mainColors = <String, List<Attachment>>{};
 final _gRows = KeptList<DrawPlan>();
 final _gRun = KeptList<MeshDraw>();
 
@@ -117,14 +130,21 @@ final _gRun = KeptList<MeshDraw>();
 /// is black wherever no glowing draw wrote, and opaque draws write it with
 /// mask 0, so the exe clears it first. [ORACLE2 ep201 Treasure Room Intro]
 void addMainPass(BuildFrame f) {
-  final pass = f.context.renderPass('main', [
-    const Attachment(TargetNames.hdr, clear: [0, 0, 0, 0]),
-    Attachment(f.glowMask, clear: const [0, 0, 0, 0]),
-  ], depth: const Attachment(TargetNames.depth));
-  final blended = [
-    for (final d in meshDraws(f))
-      if (d.translucent && meshDrawInCameraView(d, _cameraPlanes(f))) d,
-  ];
+  final pass = f.context.renderPass(
+    'main',
+    _mainColors[f.glowMask] ??= List.unmodifiable([
+      const Attachment(TargetNames.hdr, clear: [0, 0, 0, 0]),
+      Attachment(f.glowMask, clear: const [0, 0, 0, 0]),
+    ]),
+    depth: const Attachment(TargetNames.depth),
+  );
+  // In scratch: the sort copies it (perf: a list a frame).
+  final blended = _blended..clear();
+  final all = meshDraws(f), planes = _cameraPlanes(f);
+  for (var i = 0; i < all.length; i++) {
+    final d = all[i];
+    if (d.translucent && meshDrawInCameraView(d, planes)) blended.add(d);
+  }
   final particles = particleDraws(f);
   String program(MeshDraw d) =>
       drawProgram(
