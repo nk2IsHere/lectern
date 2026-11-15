@@ -29,7 +29,7 @@ final class FrameSlots {
   int _frame = -1;
 
   /// Each role's bytes in turn ([roleCopy]), by the role's block.
-  final _rings = HashMap<Uint8List, _RoleRing>.identity();
+  final _rings = HashMap<Uint8List, BlockRing>.identity();
 
   /// [role]'s bytes for this frame, [scratch]'s copied into the role's own
   /// ring of three blocks: last frame's block while the bytes hold, else
@@ -37,7 +37,10 @@ final class FrameSlots {
   /// again only after two more changes, three frames on at the soonest:
   /// the role maps' turn (perf: a block per changing role a frame).
   Uint8List roleCopy(FrameRole role, ConstantBlock scratch) =>
-      (_rings[role.block] ??= _RoleRing()).give(scratch, _frame);
+      (_rings[role.block] ??= BlockRing()).give(scratch, _frame)!;
+
+  /// The frame being built, counted from 0 ([BlockRing.give]'s turns).
+  int get frame => _frame;
 
   /// Render pass slots by name, in their order in the frame, and how many
   /// of each name this frame has used.
@@ -216,29 +219,4 @@ final class FrameSlots {
 final class _PassSlot {
   final draws = KeptList<DrawPlan>();
   RenderPassPlan? scratch, published;
-}
-
-/// One role's three blocks ([FrameSlots.roleCopy]).
-final class _RoleRing {
-  final _blocks = List<ConstantBlock?>.filled(3, null);
-  int _at = 0;
-
-  /// The frame the ring last turned in: a role given twice in a frame
-  /// writes its block of that frame again rather than turning twice.
-  int _turned = -1;
-
-  Uint8List give(ConstantBlock scratch, int frame) {
-    final now = _blocks[_at];
-    if (now != null && now.sameAs(scratch)) return now.bytes;
-    if (_turned != frame) {
-      _at = (_at + 1) % 3;
-      _turned = frame;
-    }
-    var b = _blocks[_at];
-    if (b == null || !identical(b.members, scratch.members)) {
-      b = _blocks[_at] = ConstantBlock(scratch.members);
-    }
-    b.scalars.setAll(0, scratch.scalars);
-    return b.bytes;
-  }
 }

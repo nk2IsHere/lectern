@@ -109,6 +109,93 @@ const _worldTextState = DrawState(
 /// credits: BC3_SRGB views there, BC3_UNORM in the subtitles' UI view]
 UiTextDraws? uiTextDraws(BuildFrame u, SceneAgent a, {bool inScene = false}) {
   if (!a.visible) return null;
+  // Last frame's draws in this view while what they are made of holds
+  // (perf: every draw, its index bytes, resources and blocks, and the
+  // placement's camera block, made each frame for the keep to find them
+  // the same).
+  final keeps = (inScene ? _sceneTextKeeps : _textKeeps)[u.source] ??= {};
+  final keep = keeps[a.name] ??= _TextKeep();
+  if (keep.holds(u, a)) return keep.again(u);
+  final warned = u.context.warnings.length;
+  final made = _textDraws(u, a, inScene);
+  // A text that warned is made again each frame, so it warns each frame.
+  if (u.context.warnings.length == warned) {
+    keep.take(u, a, made);
+  } else {
+    keep.made = false;
+  }
+  return made;
+}
+
+/// A text's draws in a view as last made, with what they were made from:
+/// the agent's keys (by version), text, line, world, the view's camera
+/// block and the render size.
+final class _TextKeep {
+  int? keysVersion;
+  Object? keysSet;
+  String? text;
+  double? line;
+  final world = Float32List(16);
+  Uint8List? camera;
+  int width = 0, height = 0;
+  bool made = false;
+  UiTextDraws? draws;
+
+  bool holds(BuildFrame u, SceneAgent a) {
+    final v = a.keysVersion;
+    if (!made ||
+        v == null ||
+        v != keysVersion ||
+        !identical(a.keysSet, keysSet) ||
+        !identical(u.camera, camera) ||
+        u.builder.width != width ||
+        u.builder.height != height ||
+        a.textLine != line) {
+      return false;
+    }
+    final t = a.text;
+    if (!(identical(t, text) || t == text)) return false;
+    final w = a.world, kw = world;
+    for (var i = 0; i < 16; i++) {
+      if (w[i] != kw[i]) return false;
+    }
+    return true;
+  }
+
+  void take(BuildFrame u, SceneAgent a, UiTextDraws? d) {
+    made = true;
+    keysVersion = a.keysVersion;
+    keysSet = a.keysSet;
+    text = a.text;
+    line = a.textLine;
+    world.setAll(0, a.world);
+    camera = u.camera;
+    width = u.builder.width;
+    height = u.builder.height;
+    draws = d;
+  }
+
+  /// [draws] again, their roles given last frame's bytes.
+  UiTextDraws? again(BuildFrame u) {
+    final d = draws;
+    final screens = u.context.screens;
+    if (d == null || screens == null) return d;
+    final fb = u.context.frameBlocks;
+    if (d.box case final b?) screens.giveAgain(b, fb);
+    for (var i = 0; i < d.shadows.length; i++) {
+      screens.giveAgain(d.shadows[i], fb);
+    }
+    for (var i = 0; i < d.glyphs.length; i++) {
+      screens.giveAgain(d.glyphs[i], fb);
+    }
+    return d;
+  }
+}
+
+final _textKeeps = Expando<Map<String, _TextKeep>>('ui text keeps');
+final _sceneTextKeeps = Expando<Map<String, _TextKeep>>('scene text keeps');
+
+UiTextDraws? _textDraws(BuildFrame u, SceneAgent a, bool inScene) {
   // Its layout keys, read again only when its keys may have changed.
   final made = agentMemo(u, a, 'text params', () => Text2Params.read(a.keys));
   // The agent's last params object while its keys give the same values:

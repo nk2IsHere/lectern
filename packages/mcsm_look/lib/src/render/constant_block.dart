@@ -129,6 +129,39 @@ class ConstantBlock {
       _bits.setAll(_at(name, element), v);
 }
 
+/// Three blocks of one table, taken in turn for bytes that change from
+/// frame to frame: the current block while the bytes hold, else the next
+/// block, written in place. The ring turns at most once a frame, so a
+/// block given out is written again only after two more changes, three
+/// frames on at the soonest: a plan (and its role map) holds until the
+/// third plan after it (perf: a block per change).
+final class BlockRing {
+  final _blocks = List<ConstantBlock?>.filled(3, null);
+  int _at = 0;
+  int _turned = -1;
+
+  /// [scratch]'s bytes in the ring for [frame]. A second change in the
+  /// same frame writes the block of that frame again when [overwrite]
+  /// (a role: only the last bytes count), else gives null (the caller
+  /// keeps a block of its own).
+  Uint8List? give(ConstantBlock scratch, int frame, {bool overwrite = true}) {
+    final now = _blocks[_at];
+    if (now != null && now.sameAs(scratch)) return now.bytes;
+    if (_turned != frame) {
+      _at = (_at + 1) % 3;
+      _turned = frame;
+    } else if (!overwrite) {
+      return null;
+    }
+    var b = _blocks[_at];
+    if (b == null || !identical(b.members, scratch.members)) {
+      b = _blocks[_at] = ConstantBlock(scratch.members);
+    }
+    b.scalars.setAll(0, scratch.scalars);
+    return b.bytes;
+  }
+}
+
 /// Scalars a member of value [type] spans (one element).
 int memberWidth(int type) => switch (type) {
   3 || 8 || 12 => 1,

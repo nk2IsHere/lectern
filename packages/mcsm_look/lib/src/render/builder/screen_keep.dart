@@ -24,6 +24,9 @@ final class ScreenDrawKeep {
   /// The role blocks this keep gave its draws' changing blocks.
   final _ours = HashSet<Uint8List>.identity();
 
+  /// The bytes each of [_ours] was last given ([giveAgain]).
+  final _given = HashMap<Uint8List, Uint8List>.identity();
+
   /// This keep's part of its roles' names (roles are one per name in an
   /// isolate; another memory's slot of the same name is another role).
   final int _id = _keeps++;
@@ -94,8 +97,25 @@ final class ScreenDrawKeep {
   }
 
   void _giveOne(String key, Uint8List a) {
-    if (_ours.contains(a)) _frameBlocks![a] = _withBlocks![key]!;
+    if (_ours.contains(a)) _frameBlocks![a] = _given[a] = _withBlocks![key]!;
   }
+
+  /// Kept draw [d] again in a frame that did not offer it: its roles get
+  /// the bytes they were last given. Only for a caller that knows [d]'s
+  /// blocks are what they were (a text whose inputs held), whose bytes
+  /// nothing writes again.
+  void giveAgain(DrawPlan d, Map<Uint8List, Uint8List> frameBlocks) {
+    _frameBlocks = frameBlocks;
+    d.vertexResources.blocks.forEach(_againOne_);
+    d.pixelResources.blocks.forEach(_againOne_);
+    _frameBlocks = null;
+  }
+
+  void _againOne(String key, Uint8List a) {
+    if (_given[a] case final b?) _frameBlocks![a] = b;
+  }
+
+  late final _againOne_ = _againOne;
 
   // The comparisons walk the kept map by forEach, through tear-offs made
   // once (a key walk made two iterator objects per map, four maps a draw a
@@ -138,7 +158,7 @@ final class ScreenDrawKeep {
       } else if (a != null && (_ours.contains(a) || !_sameBytes(a, b))) {
         final role = FrameRole('screen $_id $pass $at $stage $key');
         _ours.add(role.block);
-        frameBlocks[role.block] = b;
+        frameBlocks[role.block] = _given[role.block] = b;
         out[key] = role.block;
       } else {
         out[key] = Uint8List.fromList(b);

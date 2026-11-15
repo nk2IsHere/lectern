@@ -109,8 +109,16 @@ class PostDraws {
     );
     b.putBits4('sViewportInt', w, h, 0, 0);
     b.put('sSharpDetailFilter', _f(_f(_f(200 * tanH) * iw) * far));
-    final kept = _keptCameras[members] ??= {};
     final key = w << 16 | h;
+    // In a ring per view and size with the frame's slots (BlockRing: the
+    // camera moves most frames, and its blocks were new each time).
+    if (context.slots case final slots?) {
+      final ring = (_cameraRings[frame.source] ??= {})[key] ??= BlockRing();
+      if (ring.give(b, slots.frame, overwrite: false) case final bytes?) {
+        return bytes;
+      }
+    }
+    final kept = _keptCameras[members] ??= {};
     final had = kept[key];
     if (had != null && had.sameAs(b)) return had.bytes;
     final made = ConstantBlock(members);
@@ -120,6 +128,7 @@ class PostDraws {
   }
 
   static final _keptCameras = Expando<Map<int, ConstantBlock>>('post cameras');
+  static final _cameraRings = Expando<Map<int, BlockRing>>('post camera rings');
 
   Map<String, Uint8List> _blocksInto(
     String id,
@@ -238,14 +247,20 @@ class PostDraws {
     final vs = prog.passes[pass].vertex!, ps = prog.passes[pass].pixel;
     final declared = ps == null ? const <String>{} : _declared(ps);
     final bound = _bound..clear();
-    for (final key in textures.keys) {
-      if (declared.contains(key)) bound[key] = textures[key]!;
-    }
+    // By forEach through a static function (perf: a keys view and its
+    // iterator per draw).
+    _declaredNow = declared;
+    _boundNow = bound;
+    textures.forEach(_bindDeclared);
+    _declaredNow = null;
+    _boundNow = null;
     final targets = (into?.colors ?? colors).length;
     return context.screen(
       name,
       prog,
-      state: targets <= 1 ? screenState : _screenState(targets),
+      state: targets <= 1
+          ? screenState
+          : _screenStates[targets] ??= _screenState(targets),
       colors: colors,
       depth: depth,
       into: into,
@@ -260,6 +275,16 @@ class PostDraws {
       pass: pass,
     );
   }
+
+  static Set<String>? _declaredNow;
+  static Map<String, TextureRef>? _boundNow;
+
+  static void _bindDeclared(String key, TextureRef t) {
+    if (_declaredNow!.contains(key)) _boundNow![key] = t;
+  }
+
+  /// [_screenState] by target count, made once.
+  static final _screenStates = <int, DrawState>{};
 
   /// The post state with blending off on each of [n] colour targets.
   static DrawState _screenState(int n) => DrawState(

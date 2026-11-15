@@ -78,6 +78,9 @@ class FrameContext {
   /// lacks), for the checks and the player's log.
   final warnings = <String>[];
 
+  /// The slots the frame is built in, when the memory has them.
+  FrameSlots? get slots => _slots;
+
   /// The frame's plan: with slots, its objects published by comparison
   /// with the last frame's (FrameSlots.publish).
   FramePlan get plan =>
