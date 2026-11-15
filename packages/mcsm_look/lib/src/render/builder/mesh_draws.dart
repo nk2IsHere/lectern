@@ -429,7 +429,8 @@ bool meshHidden(BuildFrame f, SceneAgent a, String stem) =>
 /// [BuildFrame.everyAgent] takes them all.
 List<MeshDraw> meshDraws(BuildFrame f, {bool shadow = false}) =>
     (_draws[f] ??= {})[shadow] ??= _keptDraws(
-      shadow ? 1 : 0,
+      f,
+      (shadow ? 1 : 0) | (f.everyAgent ? 2 : 0),
       _gather(f, f.source.agents, shadow),
     );
 

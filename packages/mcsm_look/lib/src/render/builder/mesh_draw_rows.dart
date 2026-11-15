@@ -164,10 +164,14 @@ final class _KeptRowSet {
   }
 }
 
-/// [gathered] as the list kept from the last frame while it holds the same
-/// draws in the same order (perf: hundreds of draws copied twice a frame;
-/// nothing writes a frame's draw list).
-List<MeshDraw> _keptDraws(int slot, List<MeshDraw> gathered) =>
-    _lastDraws[slot] = keptCopyOf(_lastDraws[slot], gathered);
+/// [gathered] as the list kept from the last frame of [f]'s source while it
+/// holds the same draws in the same order (perf: hundreds of draws copied
+/// twice a frame; nothing writes a frame's draw list). Kept per source and
+/// [slot], so frames of other sources (a warm-up's) don't take turns with
+/// the view's.
+List<MeshDraw> _keptDraws(BuildFrame f, int slot, List<MeshDraw> gathered) {
+  final kept = _lastDraws[f.source] ??= List.filled(4, const <MeshDraw>[]);
+  return kept[slot] = keptCopyOf(kept[slot], gathered);
+}
 
-final _lastDraws = <List<MeshDraw>>[const [], const []];
+final _lastDraws = Expando<List<List<MeshDraw>>>('kept mesh draws');
