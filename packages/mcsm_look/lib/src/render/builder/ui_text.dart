@@ -172,10 +172,10 @@ UiTextDraws? uiTextDraws(BuildFrame u, SceneAgent a, {bool inScene = false}) {
   final object = simpleObject(u.index.members[3]!, world);
   // Text Alpha Multiply in the colour's alpha. [INF: the capture's texts
   // all have 1]
-  final simple = buildBufferSimple(
-    SimpleParams(color: [1, 1, 1, keyFloat(a.keys, 'Text Alpha Multiply', 1)]),
+  final simple = _simpleBlock(
     u.index.members[11]!,
-  ).bytes;
+    keyFloat(a.keys, 'Text Alpha Multiply', 1),
+  );
   final blocks = {
     'BufferCamera': cam,
     'BufferObject': object,
@@ -191,9 +191,29 @@ UiTextDraws? uiTextDraws(BuildFrame u, SceneAgent a, {bool inScene = false}) {
       ..drawn = _pageVertices(layout, limit)
       ..drawnImages = _imageVertices(layout, limit);
   }
-  for (final (pf, pg, bytes, shadowCount, quadCount) in memo.drawn) {
+  // The pages' stems and draw labels made once per drawn pages, font and
+  // agent (perf: three strings per page a frame).
+  final drawn = memo.drawn;
+  if (!identical(memo.labelsOf, drawn) ||
+      memo.labelsFont != fontFile ||
+      memo.labelsAgent != a.name) {
+    memo
+      ..labelsOf = drawn
+      ..labelsFont = fontFile
+      ..labelsAgent = a.name
+      ..labels = [
+        for (final (pf, pg, _, _, _) in drawn) ...[
+          '${_stem(pf ?? fontFile)}_page$pg',
+          '${a.name} shadows ${pf == null ? '' : '${_stem(pf)} '}p$pg',
+          '${a.name} glyphs ${pf == null ? '' : '${_stem(pf)} '}p$pg',
+        ],
+      ];
+  }
+  final labels = memo.labels;
+  for (var di = 0; di < drawn.length; di++) {
+    final (_, _, bytes, shadowCount, quadCount) = drawn[di];
     final glyphCount = quadCount - shadowCount;
-    final stem = '${_stem(pf ?? fontFile)}_page$pg';
+    final stem = labels[di * 3];
     final info = u.builder.assets.texture(stem);
     if (info == null) {
       u.context.warnings.add('${a.name}: no font page texture $stem');
@@ -201,17 +221,17 @@ UiTextDraws? uiTextDraws(BuildFrame u, SceneAgent a, {bool inScene = false}) {
     }
     // Sampled through a UNORM view, whatever the page's gamma flag.
     // [ORACLE2 first choice, eid 3327: BC3_UNORM]
-    final texture = FileTexture(stem, srgb: inScene && info.srgb);
+    final texture = _fileTexture(stem, inScene && info.srgb);
     final sampler = textureSampler(info.samplerState);
-    for (final (shadow, first, count) in [
-      (true, 0, shadowCount),
-      (false, shadowCount, glyphCount),
-    ]) {
+    // Shadows then glyphs, without a list of records (perf).
+    for (var si = 0; si < 2; si++) {
+      final shadow = si == 0;
+      final first = shadow ? 0 : shadowCount;
+      final count = shadow ? shadowCount : glyphCount;
       if (count == 0) continue;
       final draw = _draw(
         u,
-        '${a.name} ${shadow ? 'shadows' : 'glyphs'} '
-        '${pf == null ? '' : '${_stem(pf)} '}p$pg',
+        labels[di * 3 + 1 + si],
         shadow ? 'SceneSimple_Texture_AlphaOnly' : 'SceneSimple_Texture',
         bytes,
         first,
@@ -632,7 +652,43 @@ final class _TextMemo {
   TextLayout? drawnLayout;
   int drawnLimit = -1;
   List<_PageVertices> drawn = const [], drawnImages = const [];
+
+  /// [drawn]'s page stems and shadow and glyph labels, three per page, and
+  /// what they were made for.
+  List<String> labels = const [];
+  Object? labelsOf;
+  String? labelsFont, labelsAgent;
 }
+
+/// A font page's texture, one object per stem and view.
+FileTexture _fileTexture(String stem, bool srgb) =>
+    (srgb ? _pageTexturesSrgb : _pageTextures)[stem] ??= FileTexture(
+      stem,
+      srgb: srgb,
+    );
+
+final _pageTextures = <String, FileTexture>{};
+final _pageTexturesSrgb = <String, FileTexture>{};
+
+/// BufferSimple in white with [alpha]: the last one made while the alpha
+/// holds (perf: a block and its list per text a frame).
+Uint8List _simpleBlock(Map<String, BufferMember> members, double alpha) {
+  final had = _lastSimple;
+  if (had != null &&
+      identical(had.$1, members) &&
+      had.$2 == alpha &&
+      had.$2.isNegative == alpha.isNegative) {
+    return had.$3;
+  }
+  final bytes = buildBufferSimple(
+    SimpleParams(color: [1, 1, 1, alpha]),
+    members,
+  ).bytes;
+  _lastSimple = (members, alpha, bytes);
+  return bytes;
+}
+
+(Map<String, BufferMember>, double, Uint8List)? _lastSimple;
 
 /// A font page's (its markup font, page) or an inline image's (its name)
 /// quads' vertices: bytes, shadow count, quad count.
