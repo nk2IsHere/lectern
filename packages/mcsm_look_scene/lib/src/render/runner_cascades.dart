@@ -53,9 +53,8 @@ extension _RunnerCascades on FrameRunner {
     cull
       ..setUint32(48, instanceCount, Endian.little)
       ..setUint32(52, params[12].toInt(), Endian.little);
-    final boxes = _PulledFrameBuffers.put(
-      () => slot.boxes,
-      (b) => slot.boxes = b,
+    final boxes = slot.put(
+      _PulledFrameBuffers.boxesKind,
       f.boxes.bytes,
       f.boxes.length,
     );

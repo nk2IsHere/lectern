@@ -255,21 +255,40 @@ class _PulledFrameBuffers {
   gpu.DeviceBuffer? instances, objects, materials, clusters, args, bases;
   gpu.DeviceBuffer? boxes;
 
-  /// [bytes] (the first [length]) in [buffer], grown when too small.
-  static gpu.BufferView put(
-    gpu.DeviceBuffer? Function() get,
-    void Function(gpu.DeviceBuffer) set,
-    Uint8List bytes,
-    int length,
-  ) {
-    var b = get();
+  /// The buffers [put] writes, by kind.
+  static const instancesKind = 0, objectsKind = 1, argsKind = 2;
+  static const basesKind = 3, materialsKind = 4, boxesKind = 5;
+
+  gpu.DeviceBuffer? _of(int kind) => switch (kind) {
+    instancesKind => instances,
+    objectsKind => objects,
+    argsKind => args,
+    basesKind => bases,
+    materialsKind => materials,
+    _ => boxes,
+  };
+
+  void _setOf(int kind, gpu.DeviceBuffer b) => switch (kind) {
+    instancesKind => instances = b,
+    objectsKind => objects = b,
+    argsKind => args = b,
+    basesKind => bases = b,
+    materialsKind => materials = b,
+    _ => boxes = b,
+  };
+
+  /// [bytes] (the first [length]) in the buffer of [kind], grown when too
+  /// small (a kind, not a getter and setter pair: two closures a buffer a
+  /// prepare; perf).
+  gpu.BufferView put(int kind, Uint8List bytes, int length) {
+    var b = _of(kind);
     final want = length < 16 ? 16 : length;
     if (b == null || b.sizeInBytes < want) {
       b = gpu.gpuContext.createDeviceBuffer(
         gpu.StorageMode.hostVisible,
         want * 2,
       );
-      set(b);
+      _setOf(kind, b);
     }
     b.overwrite(ByteData.sublistView(bytes, 0, length));
     return gpu.BufferView(b, offsetInBytes: 0, lengthInBytes: want);
@@ -609,36 +628,31 @@ extension _RunnerPulled on FrameRunner {
       next += b.clusters;
     }
     // The bases, a uint each: the pairs above hold one in their first.
-    final baseWords = Uint8List(buckets.length * 4);
+    // The words through the bases' own data view (perf: two views a
+    // bucket).
+    final words = Uint32List(buckets.length), data = bases._data;
     for (var i = 0; i < buckets.length; i++) {
-      baseWords.buffer.asByteData().setUint32(
-        i * 4,
-        bases.bytes.buffer.asByteData().getUint32(i * 8, Endian.little),
-        Endian.little,
-      );
+      words[i] = data.getUint32(i * 8, Endian.little);
     }
+    final baseWords = words.buffer.asUint8List();
     final slot = f.slots[_runs % 3];
-    final instanceView = _PulledFrameBuffers.put(
-      () => slot.instances,
-      (b) => slot.instances = b,
+    final instanceView = slot.put(
+      _PulledFrameBuffers.instancesKind,
       f.instances.bytes,
       f.instances.length,
     );
-    final objectView = _PulledFrameBuffers.put(
-      () => slot.objects,
-      (b) => slot.objects = b,
+    final objectView = slot.put(
+      _PulledFrameBuffers.objectsKind,
       f.objects.bytes,
       f.objects.length,
     );
-    final argsView = _PulledFrameBuffers.put(
-      () => slot.args,
-      (b) => slot.args = b,
+    final argsView = slot.put(
+      _PulledFrameBuffers.argsKind,
       args.bytes,
       args.length,
     );
-    final basesView = _PulledFrameBuffers.put(
-      () => slot.bases,
-      (b) => slot.bases = b,
+    final basesView = slot.put(
+      _PulledFrameBuffers.basesKind,
       baseWords,
       baseWords.length,
     );
@@ -651,9 +665,8 @@ extension _RunnerPulled on FrameRunner {
         clusterBytes * 2 + 256,
       );
     }
-    final materialView = _PulledFrameBuffers.put(
-      () => slot.materials,
-      (b) => slot.materials = b,
+    final materialView = slot.put(
+      _PulledFrameBuffers.materialsKind,
       f.materials.bytes,
       f.materials.length,
     );
