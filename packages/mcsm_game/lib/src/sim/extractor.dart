@@ -61,6 +61,7 @@ class FrameExtractor {
   int _liveVersion = -1, _textureVersion = -1;
   int _propertyAgentsSent = 0, _logSent = 0, _entriesSent = -1;
   List<String> _order = const [];
+
   /// The states as last sent, by agent: the extractor's own map (the
   /// engine changes its states map in place, so last frame's map is this
   /// frame's).
