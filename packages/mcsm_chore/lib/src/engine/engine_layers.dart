@@ -181,6 +181,20 @@ class _Layer {
   /// The texture values' names by crc (the value's own name when resolved).
   static final _textureNames = <String, String>{};
 
+  /// [private]'s entries mixed, into the layer's own map (perf: a map and
+  /// an entry walk per layer a frame).
+  Map<int, MixParts<JointValue>> _mixPrivate(
+    Map<int, List<MixEntry<JointValue>>> private,
+  ) {
+    final out = _mixedPrivate..clear();
+    for (final key in private.keys) {
+      out[key] = mixJointParts(private[key]!, const JointOps());
+    }
+    return out;
+  }
+
+  final _mixedPrivate = KeptMap<int, MixParts<JointValue>>();
+
   /// This use's live slots, each mixed into its [_PropSlot.mixed].
   List<_PropSlot> _mixProps() {
     final live = _live;
@@ -238,12 +252,7 @@ class _Layer {
       _mixed(_path),
       _mixedVelocity(_relative),
       _mixed(_transient),
-      private == null || private.isEmpty
-          ? const {}
-          : {
-              for (final MapEntry(:key, :value) in private.entries)
-                key: mixJointParts(value, const JointOps()),
-            },
+      private == null || private.isEmpty ? const {} : _mixPrivate(private),
       heldSets,
     );
   }
@@ -329,9 +338,10 @@ class _Layer {
       }
     }
     if (!dropProps && p.private.isNotEmpty) {
-      for (final MapEntry(:key, :value) in p.private.entries) {
+      final from = p.private;
+      for (final key in from.keys) {
         addJointEntriesTo(
-          value,
+          from[key]!,
           (private[key] ??= []),
           priority: priority,
           additiveMix: additiveMix,

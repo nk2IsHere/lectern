@@ -424,15 +424,27 @@ class AgentWorld {
     bool movers = true,
   }) {
     if (movers) {
-      for (final MapEntry(key: agent, value: s) in states.entries) {
-        _poses[lowerName(agent)] = s.pose;
-        _absolutePoses[lowerName(agent)] = s.absolutePose;
+      // forEach (perf: a MapEntry per agent a frame).
+      states.forEach((agent, s) {
+        final key = lowerName(agent);
+        _poses[key] = s.pose;
+        _absolutePoses[key] = s.absolutePose;
         if (!moverDisabled(agent)) _move(agent, s, dt);
+      });
+      // A Mover whose agent left the states still drops its transient mix
+      // (the movers copied only when one did: _move changes them).
+      var left = false;
+      for (final m in _movers.values) {
+        if (!states.containsKey(m.agent)) {
+          left = true;
+          break;
+        }
       }
-      // A Mover whose agent left the states still drops its transient mix.
-      for (final m in [..._movers.values]) {
-        if (!states.containsKey(m.agent) && !moverDisabled(m.agent)) {
-          _move(m.agent, null, dt);
+      if (left) {
+        for (final m in [..._movers.values]) {
+          if (!states.containsKey(m.agent) && !moverDisabled(m.agent)) {
+            _move(m.agent, null, dt);
+          }
         }
       }
     }

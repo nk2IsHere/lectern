@@ -15,9 +15,9 @@ extension ChoreEngineFinish on ChoreEngine {
     var held = _privateHeld[key];
     if (posted.isNotEmpty) {
       held ??= _privateHeld[key] = {};
-      for (final MapEntry(key: j, value: mix) in posted.entries) {
+      for (final j in posted.keys) {
         held[j] = finishMix(
-          mix,
+          posted[j]!,
           held[j] ?? JointValue.identity(),
           const JointOps(),
         ).kept;
