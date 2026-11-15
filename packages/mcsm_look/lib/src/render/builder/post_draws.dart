@@ -24,13 +24,37 @@ const _filtered = 0x100;
 
 /// The samplers the post passes bind are clamped with the full mip range
 /// the exe gives every sampler (0 to 15.996).
-SamplerState _sampler(bool linear, {List<String>? address}) => SamplerState(
+SamplerState _sampler(bool linear, {List<String>? address}) {
+  // One object per distinct state (perf: a state and its address list per
+  // post texture a frame; the runner keys its engine samplers by object).
+  var key = linear ? 1 : 0;
+  if (address != null) {
+    for (var i = 0; i < 3; i++) {
+      final a = address[i];
+      if (a == 'clamp') {
+        key |= 2 << i;
+      } else if (a != 'wrap') {
+        return _newSampler(linear, address);
+      }
+    }
+  } else {
+    key |= 14;
+  }
+  return _samplerStates[key] ??= _newSampler(
+    linear,
+    address ?? const ['clamp', 'clamp', 'clamp'],
+  );
+}
+
+SamplerState _newSampler(bool linear, List<String> address) => SamplerState(
   minLinear: linear,
   magLinear: linear,
   mipLinear: linear,
-  address: address ?? const ['clamp', 'clamp', 'clamp'],
+  address: [...address],
   maxLod: 15.99609375,
 );
+
+final _samplerStates = <int, SamplerState>{};
 
 /// Render targets sample filtered unless their format is a 32-bit float or
 /// depth one, which the exe creates unfiltered [ORACLE2 A2 capture: every
@@ -83,12 +107,26 @@ class PostDraws {
   };
 
   /// The sampler register each texture of shader [id] samples with.
-  Map<String, int> _samplerSlots(String id) => {
+  /// Made once per shader (perf: a map from the shader's JSON per draw a
+  /// frame).
+  Map<String, int> _samplerSlots(String id) {
+    final byId = _slotsByIndex[index] ??= {};
+    return byId[id] ?? (byId[id] = _newSamplerSlots(id));
+  }
+
+  Map<String, int> _newSamplerSlots(String id) => {
     for (final b
         in (index.shaders[id]!.json['bindings'] as List? ?? const [])
             .cast<Map>())
       if (b['sampler'] case final int s) b['name'] as String: s,
   };
+
+  /// Shader [id]'s texture names, made once per shader.
+  Set<String> _declared(String id) {
+    final byId = _declaredByIndex[index] ??= {};
+    return byId[id] ??
+        (byId[id] = {for (final t in index.shaders[id]!.textures) t.name});
+  }
 
   int? _parameterOf(String id, String texture) {
     for (final t in index.shaders[id]!.textures) {
@@ -160,9 +198,7 @@ class PostDraws {
   }) {
     if (prog == null) return null;
     final vs = prog.passes[pass].vertex!, ps = prog.passes[pass].pixel;
-    final declared = ps == null
-        ? const <String>{}
-        : {for (final t in index.shaders[ps]!.textures) t.name};
+    final declared = ps == null ? const <String>{} : _declared(ps);
     final bound = {
       for (final MapEntry(:key, :value) in textures.entries)
         if (declared.contains(key)) key: value,
@@ -232,3 +268,10 @@ class PostDraws {
   static TargetTexture tex(String name, {bool srgb = false}) =>
       TargetTexture(name, srgb: srgb);
 }
+
+/// [PostDraws._samplerSlots] and [PostDraws._declared] by shader index and
+/// id (an index is the builder's, kept for its slice).
+final _slotsByIndex = Expando<Map<String, Map<String, int>>>(
+  'post sampler slots',
+);
+final _declaredByIndex = Expando<Map<String, Set<String>>>('post declared');
