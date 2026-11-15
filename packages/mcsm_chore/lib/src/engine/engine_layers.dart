@@ -32,6 +32,9 @@ class _Layer {
   /// Per joint index, its entries (struct-of-arrays in [frame]; perf).
   JointLayer joints;
 
+  _Parts? _own;
+  final _mixedProps = <String, MixParts<Object?>>{};
+
   /// Emptied for a new frame's use over [j] (the engine's pool, _layer):
   /// its maps and lists kept, cleared.
   void _reuse(JointLayer j) {
@@ -166,12 +169,16 @@ class _Layer {
 
   /// [props] mixed by key, in their order (forEach: no MapEntry per key;
   /// perf).
+  /// Into [out] (the layer's own map, cleared): by key, no closure.
   static Map<String, MixParts<Object?>> _mixProps(
     Map<String, List<MixEntry<Object?>>> props,
     Map<String, MixOps<Object?>> ops,
+    Map<String, MixParts<Object?>> out,
   ) {
-    final out = <String, MixParts<Object?>>{};
-    props.forEach((key, value) => out[key] = mixParts(value, ops[key]!));
+    out.clear();
+    for (final key in props.keys) {
+      out[key] = mixParts(props[key]!, ops[key]!);
+    }
     return out;
   }
 
@@ -212,9 +219,14 @@ class _Layer {
     // No maps for the layers without property or private entries (most):
     // the shared empty ones (perf).
     final props = _props, private = _private;
-    return _Parts(
+    // The layer's own parts object and mixed map, refilled: a layer's parts
+    // are taken once a frame and used within it (perf: an object and a
+    // map per layer a frame).
+    return (_own ??= _Parts.blank())..fill(
       joints,
-      props == null || props.isEmpty ? const {} : _mixProps(props, _propOps!),
+      props == null || props.isEmpty
+          ? const {}
+          : _mixProps(props, _propOps!, _mixedProps),
       _propOps ?? const {},
       _mixed(_mover),
       _mixed(_path),
@@ -355,29 +367,42 @@ class _Layer {
 }
 
 class _Parts {
-  _Parts(
-    this.joints,
-    this.props,
-    this.propOps,
-    this.mover,
-    this.path, [
-    this.relative,
-    this.transient,
-    this.private = const {},
-    this.heldSets,
-  ]);
+  /// Empty, for its layer to [fill].
+  _Parts.blank();
+
+  void fill(
+    JointLayer joints,
+    Map<String, MixParts<Object?>> props,
+    Map<String, MixOps<Object?>> propOps,
+    MixParts<JointValue>? mover,
+    MixParts<JointValue>? path, [
+    MixParts<JointValue>? relative,
+    MixParts<JointValue>? transient,
+    Map<int, MixParts<JointValue>> private = const {},
+    List<Set<String>>? heldSets,
+  ]) {
+    this.joints = joints;
+    this.props = props;
+    this.propOps = propOps;
+    this.mover = mover;
+    this.path = path;
+    this.relative = relative;
+    this.transient = transient;
+    this.private = private;
+    this.heldSets = heldSets;
+  }
 
   /// The joint entries, not yet mixed ([JointFrame.mix] per joint).
-  final JointLayer joints;
-  final Map<String, MixParts<Object?>> props;
-  final Map<String, MixOps<Object?>> propOps;
-  final MixParts<JointValue>? mover, path, relative, transient;
+  late JointLayer joints;
+  Map<String, MixParts<Object?>> props = const {};
+  Map<String, MixOps<Object?>> propOps = const {};
+  MixParts<JointValue>? mover, path, relative, transient;
 
   /// [_Layer.private] mixed, by host joint index.
-  final Map<int, MixParts<JointValue>> private;
+  Map<int, MixParts<JointValue>> private = const {};
 
   /// [_Layer.heldSets].
-  final List<Set<String>>? heldSets;
+  List<Set<String>>? heldSets;
 }
 
 /// Float properties through [FloatOps], as Object? values.
