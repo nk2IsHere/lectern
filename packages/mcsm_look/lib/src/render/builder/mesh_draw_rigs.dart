@@ -20,7 +20,8 @@ CinRig? Function(Object?) _rigs(BuildFrame f) {
   final cache = <String, CinRig?>{};
   // A rig's lights, made once a frame per rig (a function made once, not a
   // closure per lookup: putIfAbsent's captured the rig, a context per call).
-  CinRig? make(SceneAgent rig) {
+  // [found]: the light agents it found, by slot.
+  CinRig? make(SceneAgent rig, List<SceneAgent?> found) {
     // The rig's light agents and whether each is on, read again only
     // when the agents' keys change (agentMemo).
     final named = agentMemo(
@@ -32,7 +33,7 @@ CinRig? Function(Object?) _rigs(BuildFrame f) {
     // The rig's and its lights' keys as of now (CinRig.stamp).
     List<Object?>? stamp = [rig.keysSet, rig.keysVersion];
     CinLight? light(int i) {
-      final a = find(named[i]);
+      final a = found[i] = find(named[i]);
       stamp?.addAll([a?.keysSet, a?.keysVersion]);
       if (a == null) return null;
       if (a.keysVersion == null) stamp = null;
@@ -63,13 +64,73 @@ CinRig? Function(Object?) _rigs(BuildFrame f) {
     );
   }
 
+  // Last frame's rig again while the rig and its lights are the same
+  // agents with the same keys (perf: a rig, its lights, their closures and
+  // stamp lists per rig a frame; a light reads its agent's rotation when
+  // used, so a moved light needs no new rig).
+  final kept = _keptRigs[f.memory] ??= {};
+  CinRig? keptOrMake(SceneAgent rig) {
+    final had = kept[rig.name];
+    if (had != null && had.holds(rig, find)) {
+      // The same rig: its lights may have turned since.
+      final r = had.rig;
+      r.key?.reread();
+      r.fill?.reread();
+      r.rim?.reread();
+      return r;
+    }
+    final found = List<SceneAgent?>.filled(3, null);
+    final made = make(rig, found);
+    if (made != null && made.stamp != null) {
+      kept[rig.name] = _KeptRig(rig, made, found);
+    } else {
+      kept.remove(rig.name);
+    }
+    return made;
+  }
+
   return (Object? v) {
     final rig = find(v);
     if (rig == null || !rig.visible) return null;
     final had = cache[rig.name];
     if (had != null || cache.containsKey(rig.name)) return had;
-    return cache[rig.name] = make(rig);
+    return cache[rig.name] = keptOrMake(rig);
   };
+}
+
+/// The rigs as last made, by the frame memory and rig name.
+final _keptRigs = Expando<Map<String, _KeptRig>>('kept cin rigs');
+
+/// A rig as made with a [CinRig.stamp] (the rig's key set and version,
+/// then each light's), from [agent] and the light agents [lights].
+final class _KeptRig {
+  _KeptRig(this.agent, this.rig, this.lights) : stamp = rig.stamp!;
+  final SceneAgent agent;
+  final CinRig rig;
+  final List<SceneAgent?> lights;
+  final List<Object?> stamp;
+
+  /// Whether [now] and the light agents its keys name are the agents this
+  /// was made from, their keys unchanged.
+  bool holds(SceneAgent now, SceneAgent? Function(Object?) find) {
+    if (!identical(now, agent) ||
+        now.keysVersion == null ||
+        !identical(now.keysSet, stamp[0]) ||
+        now.keysVersion != stamp[1]) {
+      return false;
+    }
+    for (var i = 0; i < 3; i++) {
+      final a = find(now.keys(_lightSlots[i]));
+      if (!identical(a, lights[i])) return false;
+      if (a != null &&
+          (a.keysVersion == null ||
+              !identical(a.keysSet, stamp[2 + i * 2]) ||
+              a.keysVersion != stamp[3 + i * 2])) {
+        return false;
+      }
+    }
+    return true;
+  }
 }
 
 const _lightSlots = [

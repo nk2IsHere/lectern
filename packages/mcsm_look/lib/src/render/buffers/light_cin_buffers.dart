@@ -17,8 +17,14 @@ class CinLight {
   final KeyValue keys;
   final List<double> Function() _rotation;
 
-  /// The light agent's world rotation (x, y, z, w).
-  late final List<double> rotation = _rotation();
+  /// The light agent's world rotation (x, y, z, w), read when first asked
+  /// for since [reread].
+  List<double> get rotation => _read ??= _rotation();
+  List<double>? _read;
+
+  /// Forgets the rotation read: a rig kept from frame to frame reads its
+  /// lights' rotations again each frame.
+  void reread() => _read = null;
 
   double _f(String k, double d) => ucrt.r32(keyFloat(keys, 'CinLight - $k', d));
 }
