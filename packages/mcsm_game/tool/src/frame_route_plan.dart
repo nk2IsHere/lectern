@@ -124,6 +124,8 @@ void frameRoutePlan(List<String> args) {
   // over a stretch of the route, headless.
   final from = double.tryParse(_opt(args, 'build-from') ?? '');
   final codec = args.contains('--codec');
+  // What the messages carried: ints, doubles, byte blocks and their bytes.
+  final sent = [0, 0, 0, 0];
   final censusFile = _opt(args, 'census');
   final census = censusFile == null ? null : <String, int>{};
   final clockFile = _opt(args, 'clock');
@@ -135,7 +137,11 @@ void frameRoutePlan(List<String> args) {
   // --slow=<ms>: each built frame that took longer, with its game time (a
   // first-use read that holds the build).
   final slowMs = double.tryParse(_opt(args, 'slow') ?? '');
-  final writer = PlanWriter(), reader = PlanReader();
+  // --native: role bytes through native blocks, as the player's build
+  // isolate sends them (released once the next message is read).
+  final native = args.contains('--native') ? NativePlanBlocks() : null;
+  final writer = PlanWriter(sentThroughPort: native != null, store: native),
+      reader = PlanReader();
   final buildSw = Stopwatch(), encodeSw = Stopwatch(), decodeSw = Stopwatch();
   var builds = 0, draws = 0, kept = 0;
   // --kept-by-pass: per pass (digits dropped from its name), draws a frame
@@ -219,9 +225,16 @@ void frameRoutePlan(List<String> args) {
           encodeSw.start();
           final m = writer.write(plan, builder.potentialDraws);
           encodeSw.stop();
+          sent[0] += m.intCount;
+          sent[1] += m.doubles.length;
+          sent[2] += m.bytes.length;
+          for (final b in m.bytes) {
+            sent[3] += b.length;
+          }
           decodeSw.start();
           plan = reader.read(m).$1;
           decodeSw.stop();
+          if (native != null) writer.release(m.index - 1);
         }
       } else {
         // The particles run every frame, drawn or not.
@@ -243,6 +256,13 @@ void frameRoutePlan(List<String> args) {
         '${codec ? ', encode ${ms(encodeSw)}, decode ${ms(decodeSw)}' : ''}'
         ', ${draws ~/ builds} draws a frame, ${kept ~/ builds} kept',
       );
+      if (codec) {
+        stdout.writeln(
+          'messages a frame: ${sent[0] ~/ builds} ints, '
+          '${sent[1] ~/ builds} doubles, ${sent[2] / builds} byte blocks of '
+          '${sent[3] ~/ builds} bytes',
+        );
+      }
       final rows = [...?byPass?.entries]
         ..sort((a, b) => (b.value[0] - b.value[1]) - (a.value[0] - a.value[1]));
       for (final MapEntry(:key, :value) in rows) {

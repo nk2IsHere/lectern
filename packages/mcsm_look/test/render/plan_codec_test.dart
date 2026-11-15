@@ -363,6 +363,32 @@ void main() {
     expect(backs[4], same(backs[1]));
   });
 
+  // The skin batch: its dispatch kept over many frames names a large
+  // block; a new dispatch over the same block names it by id, as the
+  // kept one's reference kept it from the block sweep.
+  test('a block a kept dispatch names is not swept', () {
+    final sources = Uint8List(1 << 16);
+    DispatchPlan batch(int groups) => DispatchPlan('skin batch', 'cs', [
+      groups,
+      1,
+      1,
+    ], StageResources(storage: {'RawSkinSources': InlineBuffer(sources)}));
+    final w = PlanWriter(), r = PlanReader();
+    PlanMessage send(DispatchPlan d) {
+      final plan = FramePlan(const {}, [d]);
+      final m = w.write(plan);
+      expect(_json(r.read(m).$1), _json(plan));
+      return m;
+    }
+
+    final kept = batch(4);
+    for (var f = 0; f < 3 * planKeepBlocks; f++) {
+      send(kept);
+    }
+    final m = send(batch(5));
+    expect(m.bytes, isEmpty, reason: 'the sources by id');
+  });
+
   test('a pass\'s rows cross when they change, and are kept between', () {
     final shared = _Shared();
     final w = PlanWriter(), r = PlanReader();
