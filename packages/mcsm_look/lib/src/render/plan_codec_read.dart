@@ -90,7 +90,8 @@ class PlanReader {
     }
     return _rowSets[pass] = params == null
         ? had
-        : RowSet(had.ids, had.plans, bounds: had.bounds, params: params);
+        : (RowSet(had.ids, had.plans, bounds: had.bounds, params: params)
+            ..keepDrawsOf(had));
   }
 
   /// Each pass's rows' bounds as sent, by pass and row id.

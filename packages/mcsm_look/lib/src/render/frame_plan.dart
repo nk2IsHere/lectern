@@ -165,7 +165,7 @@ class RenderPassPlan extends PassPlan {
   /// Everything the pass draws: its [rows]' draws, then [draws].
   late final List<DrawPlan> allDraws = switch (rows) {
     null => draws,
-    final r => [...r.plans, ...draws],
+    final r => r.withDraws(draws),
   };
 }
 
@@ -183,6 +183,31 @@ class RowSet {
   /// The pass's culling values this frame (the cascades' light rotation
   /// rows, the view's rectangle, the cascade rows).
   final Float32List? params;
+
+  /// [plans] then [draws] ([RenderPassPlan.allDraws]): the list last made
+  /// again while [draws] holds the same draws (perf: a pass's every draw
+  /// copied each frame its pass is new).
+  List<DrawPlan> withDraws(List<DrawPlan> draws) {
+    final tail = _tail, all = _all;
+    if (tail != null && all != null && tail.length == draws.length) {
+      var same = true;
+      for (var i = 0; i < draws.length && same; i++) {
+        same = identical(tail[i], draws[i]);
+      }
+      if (same) return all;
+    }
+    _tail = List.of(draws, growable: false);
+    return _all = [...plans, ...draws];
+  }
+
+  List<DrawPlan>? _tail, _all;
+
+  /// [had]'s [withDraws] list, for a set over the same rows.
+  void keepDrawsOf(RowSet had) {
+    if (!identical(had.plans, plans)) return;
+    _tail = had._tail;
+    _all = had._all;
+  }
 }
 
 /// A compute dispatch.
