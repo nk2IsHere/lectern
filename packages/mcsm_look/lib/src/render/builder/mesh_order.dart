@@ -20,8 +20,12 @@ import 'mesh_draws.dart';
 /// The draws come with each agent's together (meshDraws' order, kept by
 /// the filters), so the agents' runs are taken last first; a list where an
 /// agent comes back after another is grouped by name.
+///
+/// Into kept scratch, valid until the next call (every caller sorts or
+/// walks it at once; perf: a list per sort a frame).
 List<MeshDraw> _listOrder(List<MeshDraw> draws) {
-  if (draws.isEmpty) return <MeshDraw>[];
+  final out = _listOut..clear();
+  if (draws.isEmpty) return out;
   // The runs found in kept scratch, the list made once at its length
   // (perf: a set, the starts and a list grown by ranges per call).
   final starts = _runStarts..clear();
@@ -34,17 +38,17 @@ List<MeshDraw> _listOrder(List<MeshDraw> draws) {
     starts.add(i);
     last = a;
   }
-  final out = List<MeshDraw>.filled(draws.length, draws[0], growable: true);
-  var end = draws.length, at = 0;
+  var end = draws.length;
   for (var r = starts.length - 1; r >= 0; r--) {
     for (var i = starts[r]; i < end; i++) {
-      out[at++] = draws[i];
+      out.add(draws[i]);
     }
     end = starts[r];
   }
   return out;
 }
 
+final _listOut = KeptList<MeshDraw>();
 final _runStarts = KeptList<int>();
 final _runSeen = KeptSet<SceneAgent>.identity();
 
@@ -53,7 +57,11 @@ List<MeshDraw> _listOrderByName(List<MeshDraw> draws) {
   for (final d in draws) {
     (byAgent[d.agent.name] ??= []).add(d);
   }
-  return [for (final ds in byAgent.values.toList().reversed) ...ds];
+  final out = _listOut..clear();
+  for (final ds in byAgent.values.toList().reversed) {
+    out.addAll(ds);
+  }
+  return out;
 }
 
 /// The draw's view depth: its mesh's bounding-sphere centre along the
@@ -168,8 +176,19 @@ List<MeshDraw> _sortedBy(List<MeshDraw> list, Int64List keys) {
   _byKeys = keys;
   msvcSort(order, _keyLess);
   _byKeys = null;
-  return List<MeshDraw>.generate(n, (k) => list[order[k]], growable: false);
+  final out = _sortedOut..clear();
+  for (var k = 0; k < n; k++) {
+    out.add(list[order[k]]);
+  }
+  return out;
 }
+
+/// The sorts' results, kept scratch valid until the next sort (the passes
+/// walk each at once).
+final _sortedOut = KeptList<MeshDraw>();
+final _sortKeys = KeptList<int>();
+List<int>? _byList;
+bool _listKeyLess(int a, int b) => _byList![a] < _byList![b];
 
 final _order = KeptList<int>();
 Int64List? _byKeys;
@@ -180,15 +199,28 @@ const _alphaTestModes = {2, 3, 4, 10, 11, 12, 13, 14};
 /// [list] sorted by [keys] (one per draw, ascending) with the exe's sort:
 /// its indices sort as the draws would, comparing the same keys.
 List<MeshDraw> _sorted(List<MeshDraw> list, List<int> keys) {
-  final order = List.generate(list.length, (i) => i);
-  msvcSort(order, (a, b) => keys[a] < keys[b]);
-  return [for (final i in order) list[i]];
+  final order = _order..clear();
+  for (var i = 0; i < list.length; i++) {
+    order.add(i);
+  }
+  _byList = keys;
+  msvcSort(order, _listKeyLess);
+  _byList = null;
+  final out = _sortedOut..clear();
+  for (var k = 0; k < order.length; k++) {
+    out.add(list[order[k]]);
+  }
+  return out;
 }
 
 /// The G-buffer's draw order: the opaque depth key over the list.
 List<MeshDraw> sortOpaque(BuildFrame f, List<MeshDraw> draws) {
   final v = _listOrder(draws);
-  return _sorted(v, [for (final d in v) _opaqueKey(_depth(f, d))]);
+  final keys = _sortKeys..clear();
+  for (var i = 0; i < v.length; i++) {
+    keys.add(_opaqueKey(_depth(f, v[i])));
+  }
+  return _sorted(v, keys);
 }
 
 /// The main pass's opaque order (see [_mainOrder]); [program] names a
@@ -201,10 +233,14 @@ List<MeshDraw> sortMain(
 
 /// The main pass's blended draws by the blended key.
 List<MeshDraw> sortTranslucent(BuildFrame f, List<MeshDraw> draws) {
+  // An index sort over the keys in list order: the same comparisons as
+  // sorting the draws by them (perf: a map of the keys per call).
   final v = _listOrder(draws);
-  final key = {for (final d in v) d: _alphaKey(d, _depth(f, d))};
-  msvcSort(v, (a, b) => key[a]! < key[b]!);
-  return v;
+  final keys = _sortKeys..clear();
+  for (var i = 0; i < v.length; i++) {
+    keys.add(_alphaKey(v[i], _depth(f, v[i])));
+  }
+  return _sorted(v, keys);
 }
 
 /// The main pass's blended list with [others] in it (draws of the list
