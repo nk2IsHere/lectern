@@ -13,6 +13,10 @@ typedef AtlasRect = (double, double, double, double);
 /// The whole layer.
 const AtlasRect wholeLayer = (0, 0, 1, 1);
 
+/// [atlasMips]' last rectangles list and its quads.
+List<AtlasRect>? _quadsFor;
+(Uint8List, Uint8List)? _quadsMade;
+
 /// MakeMipLevel_Array's quads: per rectangle four vertices of clip
 /// position and UV (two floats each), drawn as two triangles by U16
 /// indices 0 1 2 2 3 0 (formats/s2/lighting.md "Moment mips").
@@ -42,7 +46,13 @@ void atlasMips(BuildFrame f, int layer, List<AtlasRect> rects) {
   final prog = c.programOrNull('MakeMipLevel_Array');
   if (prog == null) return;
   final atlas = c.targets[TargetNames.shadowAtlas]!;
-  final (verts, idx) = _quads(rects);
+  // The quads of the same rectangles list again (the cascades pass a
+  // const one each frame; perf: two lists and their records a call).
+  if (!identical(_quadsFor, rects)) {
+    _quadsFor = rects;
+    _quadsMade = _quads(rects);
+  }
+  final (verts, idx) = _quadsMade!;
   final d = PostDraws(f);
   for (var mip = 1; mip < atlas.mips; mip++) {
     final w = atlas.width >> mip, h = atlas.height >> mip;
