@@ -97,7 +97,11 @@ ShadowSceneBounds _build(BuildFrame f) {
     if (!identical(d.agent, lastAgent) || d.stem != lastStem) {
       lastAgent = d.agent;
       lastStem = d.stem;
-      final key = (d.agent.name, d.stem);
+      // The key made once per agent and mesh (perf: a record per run).
+      final key = (_keys[d.agent.name] ??= {})[d.stem] ??= (
+        d.agent.name,
+        d.stem,
+      );
       lastReach = reach[key] ??= _overlaps(
         _worldBox(
           boxes[d.agent.name] ??= {},
@@ -123,6 +127,7 @@ ShadowSceneBounds _build(BuildFrame f) {
 final _groups = KeptMap<(String, String), List<MeshDraw>>();
 final _reach = KeptMap<(String, String), bool>();
 final _seen = KeptSet<SceneAgent>.identity();
+final _keys = <String, Map<String, (String, String)>>{};
 var _starts = Int32List(64), _order = Int32List(256);
 
 /// [draws]' indices with their agents in reverse order, each agent's draws
@@ -221,7 +226,7 @@ class _WorldBox {
   final Float32List world;
   final Float64List box;
   List<double>? _rot, _rect;
-  List<double>? _corners;
+  Float64List? _corners;
 
   /// The corners' x, y rectangle through rotation [rot] ([_boxRect]).
   List<double> rect(List<double> rot) {
@@ -241,10 +246,18 @@ _WorldBox _worldBox(
 ) {
   final had = byStem[stem];
   if (had != null && _sameBits(had.world, world)) return had;
-  final m = _WorldBox(Float32List.fromList(world), Float64List(6));
-  final lo = [double.infinity, double.infinity, double.infinity];
-  final hi = [-double.infinity, -double.infinity, -double.infinity];
-  final corners = <double>[];
+  // The moved mesh's box refilled in place (perf: a box, its world copy
+  // and five lists per moved mesh a frame); the corners as the scratch
+  // point gives them, the same values a second transform gave.
+  final m = had != null && had.world.length == world.length
+      ? (had
+          ..world.setAll(0, world)
+          .._rot = null)
+      : _WorldBox(Float32List.fromList(world), Float64List(6));
+  final b = m.box
+    ..fillRange(0, 3, double.infinity)
+    ..fillRange(3, 6, -double.infinity);
+  final corners = m._corners ??= Float64List(24);
   final p = _point;
   for (var k = 0; k < 8; k++) {
     final x = box[(k & 1) * 3];
@@ -252,13 +265,11 @@ _WorldBox _worldBox(
     final z = box[2 + ((k >> 2) & 1) * 3];
     _toWorldInto(world, x, y, z, p);
     for (var i = 0; i < 3; i++) {
-      if (_f(lo[i] - p[i]) >= 0) lo[i] = p[i];
-      if (_f(hi[i] - p[i]) < 0) hi[i] = p[i];
+      if (_f(b[i] - p[i]) >= 0) b[i] = p[i];
+      if (_f(b[3 + i] - p[i]) < 0) b[3 + i] = p[i];
+      corners[k * 3 + i] = p[i];
     }
-    corners.addAll(_toWorld(world, [x, y, z]));
   }
-  m.box.setAll(0, [...lo, ...hi]);
-  m._corners = corners;
   return byStem[stem] = m;
 }
 
@@ -279,7 +290,9 @@ bool _sameDoubles(List<double> a, List<double> b) {
 List<double> _rect4(List<double> xyz, List<double> rot) =>
     _rect([for (var k = 0; k < 8; k++) xyz.sublist(k * 3, k * 3 + 3)], rot);
 
-/// [_toWorld] of (x, y, z) into [out].
+/// The point (x, y, z) through a world matrix (Matrix4 storage, the exe's
+/// row-vector layout), summed x, y, z, then translation, in float32, into
+/// [out].
 void _toWorldInto(
   Float32List w,
   double x,
@@ -296,16 +309,6 @@ void _toWorldInto(
 
 /// [_toWorldInto]'s point, reused: the scene box takes eight per mesh.
 final _point = Float64List(3);
-
-/// A point through a world matrix (Matrix4 storage, the exe's row-vector
-/// layout), summed x, y, z, then translation, in float32.
-List<double> _toWorld(Float32List w, List<double> p) => [
-  for (var j = 0; j < 3; j++)
-    _f(
-      _f(_f(_f(p[0] * w[j]) + _f(p[1] * w[4 + j])) + _f(p[2] * w[8 + j])) +
-          w[12 + j],
-    ),
-];
 
 /// The oracle's frame draws exactly its fourteen casters, in its order, by
 /// this test with the group and order rules above.
