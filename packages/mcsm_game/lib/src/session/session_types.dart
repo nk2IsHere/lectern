@@ -64,9 +64,30 @@ class _SessionNodes implements AgentNodes {
     final a = _live(agent);
     if (a == null) return;
     final t = v.translation, r = v.rotation;
-    a.localPos = Vec(f32(t.x), f32(t.y), f32(t.z));
-    a.localQuat = Quat(f32(r.x), f32(r.y), f32(r.z), f32(r.w));
+    final px = f32(t.x), py = f32(t.y), pz = f32(t.z);
+    final qx = f32(r.x), qy = f32(r.y), qz = f32(r.z), qw = f32(r.w);
+    // The same values as the agent holds: its lists kept (perf: two lists
+    // and their objects per anchored agent a frame, and the anchor's memo
+    // made again since it keys on the lists).
+    final p = a.position, q = a.rotation;
+    if (p.length == 3 &&
+        q.length == 4 &&
+        _same(p[0], px) &&
+        _same(p[1], py) &&
+        _same(p[2], pz) &&
+        _same(q[0], qx) &&
+        _same(q[1], qy) &&
+        _same(q[2], qz) &&
+        _same(q[3], qw)) {
+      return;
+    }
+    a.localPos = Vec(px, py, pz);
+    a.localQuat = Quat(qx, qy, qz, qw);
   }
+
+  /// The same double, signs of zero included.
+  static bool _same(double a, double b) =>
+      a == b && a.isNegative == b.isNegative;
 }
 
 /// How the PC cursor draws (see formats/telltale/engine-api/input.md,
