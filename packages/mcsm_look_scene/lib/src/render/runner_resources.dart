@@ -194,21 +194,22 @@ extension RunnerResources on FrameRunner {
 
   /// A device buffer with [bytes], for a written buffer the plan never
   /// reads back (the host buffer is not for shader writes).
-  gpu.BufferView _inline(Uint8List bytes) {
-    final b = _inlineBuffers[bytes] ??= gpu.gpuContext
-        .createDeviceBufferWithCopy(
+  gpu.BufferView _inline(Uint8List bytes) =>
+      _inlineBuffers[bytes] ??= _whole(
+        gpu.gpuContext.createDeviceBufferWithCopy(
           ByteData.sublistView(bytes.isEmpty ? Uint8List(16) : bytes),
-        );
-    return gpu.BufferView(b, offsetInBytes: 0, lengthInBytes: b.sizeInBytes);
-  }
+        ),
+      );
+
+  static gpu.BufferView _whole(gpu.DeviceBuffer b) =>
+      gpu.BufferView(b, offsetInBytes: 0, lengthInBytes: b.sizeInBytes);
 
   /// A vertex buffer with [bytes], one per bytes object (the repacked
   /// screen quad is the same object every frame).
-  gpu.BufferView _inlineVertex(Uint8List bytes) {
-    final b = _vertexBuffers[bytes] ??= gpu.gpuContext
-        .createDeviceBufferWithCopy(ByteData.sublistView(bytes));
-    return gpu.BufferView(b, offsetInBytes: 0, lengthInBytes: b.sizeInBytes);
-  }
+  gpu.BufferView _inlineVertex(Uint8List bytes) =>
+      _vertexBuffers[bytes] ??= _whole(
+        gpu.gpuContext.createDeviceBufferWithCopy(ByteData.sublistView(bytes)),
+      );
 
   /// [bytes] as a draw's vertices or indices: their own device buffer once
   /// the same object comes again in a later frame (the repacked screen
@@ -248,15 +249,17 @@ extension RunnerResources on FrameRunner {
     at.last = bytes;
     if (identical(last, bytes)) return _inline(bytes);
     final data = bytes.isEmpty ? Uint8List(16) : bytes;
-    var b = at.ring[_frame];
-    if (b == null || b.sizeInBytes != data.length) {
-      b = at.ring[_frame] = gpu.gpuContext.createDeviceBuffer(
-        gpu.StorageMode.hostVisible,
-        data.length,
+    var v = at.ring[_frame];
+    if (v == null || v.lengthInBytes != data.length) {
+      v = at.ring[_frame] = _whole(
+        gpu.gpuContext.createDeviceBuffer(
+          gpu.StorageMode.hostVisible,
+          data.length,
+        ),
       );
     }
-    b.overwrite(ByteData.sublistView(data));
-    return gpu.BufferView(b, offsetInBytes: 0, lengthInBytes: data.length);
+    v.buffer.overwrite(ByteData.sublistView(data));
+    return v;
   }
 
   gpu.Texture _imageView(ImageRef i, {required bool array}) {
@@ -336,5 +339,5 @@ extension RunnerResources on FrameRunner {
 final class _InlineSlot {
   Uint8List? last;
   int usedIn = -1;
-  final ring = List<gpu.DeviceBuffer?>.filled(3, null);
+  final ring = List<gpu.BufferView?>.filled(3, null);
 }

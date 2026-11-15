@@ -4,13 +4,17 @@ part of 'frame_runner.dart';
 
 extension _RunnerPasses on FrameRunner {
   /// Range [r] of its frame buffer, as a view.
+  /// One object per buffer, offset and length (perf: a view per binding
+  /// a frame).
   gpu.BufferView _bufferView(BufferRef r) {
     final b = _current[r.buffer] ?? (throw StateError('no buffer ${r.buffer}'));
-    return gpu.BufferView(
-      b,
-      offsetInBytes: r.offset,
-      lengthInBytes: r.size ?? b.sizeInBytes - r.offset,
-    );
+    if (_viewsGen != _bufferGen) {
+      _bufferViews.clear();
+      _viewsGen = _bufferGen;
+    }
+    final length = r.size ?? b.sizeInBytes - r.offset;
+    return (_bufferViews[b] ??= {})[r.offset * 0x100000000 + length] ??=
+        gpu.BufferView(b, offsetInBytes: r.offset, lengthInBytes: length);
   }
 
   /// What this runner keeps with pass [r] (RenderPassPlan.runnerState).

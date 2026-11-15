@@ -285,6 +285,12 @@ class FrameRunner {
   /// one while earlier frames' GPU work may still read the others.
   final _current = <String, gpu.DeviceBuffer>{};
 
+  /// Views into the frame buffers by buffer, offset and length ([_bufferView];
+  /// immutable), dropped when buffers are made again ([_viewsGen]).
+  final _bufferViews =
+      HashMap<gpu.DeviceBuffer, Map<int, gpu.BufferView>>.identity();
+  int _viewsGen = -1;
+
   void _ensureBuffers(FramePlan plan) {
     _frame = (_frame + 1) % 3;
     for (final name in plan.buffers.keys) {
@@ -909,8 +915,10 @@ class FrameRunner {
     return made;
   }
 
-  final _inlineBuffers = Expando<gpu.DeviceBuffer>('S2 inline buffer');
-  final _vertexBuffers = Expando<gpu.DeviceBuffer>('S2 inline vertices');
+  // Whole-buffer views, each holding its buffer (perf: a view per binding a
+  // frame).
+  final _inlineBuffers = Expando<gpu.BufferView>('S2 inline buffer');
+  final _vertexBuffers = Expando<gpu.BufferView>('S2 inline vertices');
 
   /// The run in which a draw's inline bytes were first bound
   /// (runner_resources.dart _drawBytes).

@@ -171,7 +171,8 @@ class SliceIndex {
 
   /// Whether this is an episode slice (its scenes have kinds, one `.fscene`
   /// per 3D scene).
-  bool get isEpisode => sceneList.any((s) => s.kind == '3d');
+  /// Read once (perf: a walk and a closure per ask, several a frame).
+  late final bool isEpisode = sceneList.any((s) => s.kind == '3d');
 
   /// The main scene and the added ones, with their `Scene Render Priority`
   /// (null when unset): the manifest's `scenes`.

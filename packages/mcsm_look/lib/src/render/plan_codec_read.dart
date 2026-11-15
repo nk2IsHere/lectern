@@ -242,14 +242,20 @@ class PlanReader {
     }
     _lastTargets = targets;
     final buffers = _buffers();
-    final frameBlocks = HashMap<Uint8List, Uint8List>.identity();
+    // Three role maps in turn, as the writer's: a plan's map holds until
+    // the third plan after it (perf: a map and an entry per role a frame).
+    final frameBlocks = _roleMaps[_plans++ % 3]..clear();
     for (var n = _int(); n > 0; n--) {
       final role = _block()!;
       frameBlocks[role] = _block()!;
     }
-    // Exactly sized (perf: a growable list grown through its sizes for a
-    // hundred passes a frame).
-    final passes = List<PassPlan>.generate(_int(), _pass_, growable: false);
+    // Read into scratch; last plan's list again while it holds the same
+    // passes (perf: a list of a hundred passes a frame).
+    final scratch = _passScratch..clear();
+    for (var n = _int(), k = 0; k < n; k++) {
+      scratch.add(_pass(k));
+    }
+    final passes = _lastPasses = keptCopyOf(_lastPasses, scratch);
     return FramePlan(
       targets,
       passes,
@@ -257,6 +263,15 @@ class PlanReader {
       frameBlocks: frameBlocks,
     );
   }
+
+  final _roleMaps = [
+    KeptMap<Uint8List, Uint8List>.identity(),
+    KeptMap<Uint8List, Uint8List>.identity(),
+    KeptMap<Uint8List, Uint8List>.identity(),
+  ];
+  int _plans = 0;
+  final _passScratch = KeptList<PassPlan>();
+  List<PassPlan>? _lastPasses;
 
   PassPlan _pass(int _) {
     final tag = _int();
@@ -312,7 +327,6 @@ class PlanReader {
     return tag == tagDispatchKept ? _keep(c) : c;
   }
 
-  late final _pass_ = _pass;
 
   TargetSpec _targetSpec() {
     final tag = _tag();

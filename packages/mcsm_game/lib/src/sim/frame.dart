@@ -13,7 +13,14 @@ import '../ui/overlay.dart';
 
 /// Whether [scene] is a 3D scene the player hosts (a single-scene slice:
 /// its main scene).
-bool isHosted3d(SliceIndex slice, String scene) {
+bool isHosted3d(SliceIndex slice, String scene) =>
+    (_hosted[slice] ??= {})[scene] ??= _isHosted3d(slice, scene);
+
+/// [isHosted3d] by slice and scene name (perf: a lower-cased name and a
+/// closure per ask, several a frame).
+final _hosted = Expando<Map<String, bool>>('hosted 3d scenes');
+
+bool _isHosted3d(SliceIndex slice, String scene) {
   final lower = scene.toLowerCase();
   if (!slice.isEpisode) return lower == slice.sceneName?.toLowerCase();
   return slice.sceneList.any(

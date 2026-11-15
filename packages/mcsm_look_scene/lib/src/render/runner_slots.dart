@@ -377,12 +377,14 @@ final class _TexelBound {
 final class _StageInputs {
   _StageInputs(this.runner, this.id, this.info, StageResources res)
     : blocks = [for (final b in info.blocks) res.blocks[b.name]],
-      bytes = [for (final b in info.blocks) b.rows * 16],
+      bytes = _bytesOf[info] ??= List.unmodifiable([
+        for (final b in info.blocks) b.rows * 16,
+      ]),
       textures = [for (final t in info.textures) res.textures[t.name]],
-      texel = [
+      texel = _texelOf[info] ??= List.unmodifiable([
         for (final t in info.textures)
           t.type == 'textureBuffer' || t.type == 'utextureBuffer',
-      ],
+      ]),
       samplers = [
         for (final (slot, comparison) in info.samplers)
           runner._sampler(
@@ -393,6 +395,11 @@ final class _StageInputs {
   final FrameRunner runner;
   final String id;
   final ShaderRecord info;
+
+  /// [bytes] and [texel] by shader: they read only it (perf: two lists
+  /// per new draw).
+  static final _bytesOf = Expando<List<int>>('stage block bytes');
+  static final _texelOf = Expando<List<bool>>('stage texel flags');
 
   /// The shader's slots, and its textures as resolved in [gen]
   /// (FrameRunner._texGen).
