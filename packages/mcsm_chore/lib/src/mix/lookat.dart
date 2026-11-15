@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:mcsm_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
@@ -174,6 +175,48 @@ const _deg = 57.2957764;
 /// The look-at's Solve on the animated path: the target direction [d] in
 /// the host node's frame (forward +Z, +X yaw positive, +Y pitch positive) →
 /// the constrained, rate-limited and normalised axis positions.
+/// [_pick]'s result: the constrained angle, the winner's min and max.
+final _picked = Float64List(3);
+
+/// The constraint whose range is nearest [a] wins on [axis] (0 left-right,
+/// 1 up-down); its fixed offset is added. No winner: 0 within ±90. Into
+/// [_picked] (perf: a local function with a closure per accessor and a
+/// record of boxed doubles per look-at a frame).
+void _pick(List<LookAtConstraint> constraints, double a, int axis) {
+  LookAtConstraint? best;
+  var bestDist = double.infinity;
+  var bestValue = 0.0;
+  for (final k in constraints) {
+    final mn = axis == 0 ? k.minLR : k.minUp;
+    final mx = axis == 0 ? k.maxLR : k.maxUp;
+    if (mn == mx) continue;
+    final double dist, value;
+    if (a >= mn && a <= mx) {
+      dist = 0;
+      value = a;
+    } else {
+      dist = a < mn ? mn - a : a - mx;
+      value = a.clamp(mn, mx);
+    }
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = k;
+      bestValue = value;
+    }
+  }
+  if (best == null) {
+    _picked
+      ..[0] = 0
+      ..[1] = -90
+      ..[2] = 90;
+    return;
+  }
+  _picked
+    ..[0] = bestValue + (axis == 0 ? best.lrOffset : best.udOffset)
+    ..[1] = axis == 0 ? best.minLR : best.minUp
+    ..[2] = axis == 0 ? best.maxLR : best.maxUp;
+}
+
 LookAtSolution solveLookAt(
   Vector3 d,
   List<LookAtConstraint> constraints, {
@@ -197,50 +240,13 @@ LookAtSolution solveLookAt(
     yaw -= 360;
   }
 
-  // The constraint whose range is nearest wins, per axis; its fixed offset is
-  // added. No winner: 0 within ±90.
-  (double, double, double) pick(
-    double a,
-    double Function(LookAtConstraint) lo,
-    double Function(LookAtConstraint) hi,
-    double Function(LookAtConstraint) offset,
-  ) {
-    LookAtConstraint? best;
-    var bestDist = double.infinity;
-    var bestValue = 0.0;
-    for (final k in constraints) {
-      final mn = lo(k), mx = hi(k);
-      if (mn == mx) continue;
-      final double dist, value;
-      if (a >= mn && a <= mx) {
-        dist = 0;
-        value = a;
-      } else {
-        dist = a < mn ? mn - a : a - mx;
-        value = a.clamp(mn, mx);
-      }
-      if (dist < bestDist) {
-        bestDist = dist;
-        best = k;
-        bestValue = value;
-      }
-    }
-    if (best == null) return (0, -90, 90);
-    return (bestValue + offset(best), lo(best), hi(best));
-  }
-
-  var (yawC, minLR, maxLR) = pick(
-    yaw,
-    (k) => k.minLR,
-    (k) => k.maxLR,
-    (k) => k.lrOffset,
-  );
-  var (pitchC, minUp, maxUp) = pick(
-    pitch,
-    (k) => k.minUp,
-    (k) => k.maxUp,
-    (k) => k.udOffset,
-  );
+  // Each axis's constraint ([_pick]; read from its scratch at once).
+  _pick(constraints, yaw, 0);
+  var yawC = _picked[0];
+  final minLR = _picked[1], maxLR = _picked[2];
+  _pick(constraints, pitch, 1);
+  var pitchC = _picked[0];
+  final minUp = _picked[1], maxUp = _picked[2];
   if (maxPerSecond != 0 && previous != null) {
     final step = maxPerSecond * dt;
     yawC = yawC.clamp(previous.yawC - step, previous.yawC + step);
