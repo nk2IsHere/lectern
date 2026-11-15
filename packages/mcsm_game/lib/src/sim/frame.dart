@@ -105,7 +105,7 @@ final class FrameSnapshot {
     required this.stateOrder,
     required this.world,
     this.skeletons = const [],
-    required this.scenes,
+    this.scenes,
     this.liveAgents,
     this.runtimeEntries = const [],
     this.propertyAgents = const [],
@@ -154,8 +154,8 @@ final class FrameSnapshot {
   /// and joint names.
   final List<(int, List<String>)> skeletons;
 
-  /// The active scenes in order.
-  final List<SceneFrame> scenes;
+  /// The active scenes in order, when they changed (null: as last frame).
+  final List<SceneFrame>? scenes;
 
   /// Every live agent in [SceneManager.liveAgents] order, when that changed
   /// (null: as before).

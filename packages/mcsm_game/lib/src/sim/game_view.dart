@@ -173,7 +173,7 @@ class GameView {
     renderQuality = f.renderQuality;
     renderQualityPref = f.renderQualityPref;
     antiAliasing = f.antiAliasing;
-    active = f.scenes;
+    if (f.scenes case final scenes?) active = scenes;
     propertyAgents.addAll(f.propertyAgents);
     visibilityChanged.addAll(f.visibilityChanged);
     preloadRequests.addAll(f.preloadRequests);

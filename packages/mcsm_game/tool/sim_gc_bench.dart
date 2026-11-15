@@ -59,7 +59,7 @@ void _measure(FrameSnapshot s) {
     _add('prop keys', c.keys.length);
   }
   _add('log lines', s.logTail?.length ?? 0);
-  _add('scenes', s.scenes.length);
+  _add('scenes', s.scenes?.length ?? 0);
   if (s.stateOrder != null) _add('state order sent', 1);
 }
 

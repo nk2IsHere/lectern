@@ -63,6 +63,33 @@ class FrameExtractor {
   int _propertyAgentsSent = 0, _logSent = 0, _entriesSent = -1;
   List<String> _order = const [];
 
+  /// The active scenes as last sent ([extract]).
+  List<SceneFrame>? _sentScenes;
+
+  /// Whether the active scenes differ from [_sentScenes]: names, hidden,
+  /// render priorities and their run-time agents in order.
+  bool _scenesChanged() {
+    final active = game.scenes.active, sent = _sentScenes;
+    if (sent == null || sent.length != active.length) return true;
+    for (var i = 0; i < active.length; i++) {
+      final s = active[i], f = sent[i];
+      if (f.name != s.name ||
+          f.hidden != s.hidden ||
+          f.renderPriority != s.renderPriority) {
+        return true;
+      }
+      final had = f.runtimeAgents;
+      var k = 0;
+      for (final a in s.agents) {
+        if (!a.alive || !_slice.isRuntimeAgent(a.name)) continue;
+        if (k >= had.length || had[k] != a.data.index) return true;
+        k++;
+      }
+      if (k != had.length) return true;
+    }
+    return false;
+  }
+
   /// The state agents the player was last told a chore moves.
   final _sentMoved = KeptSet<String>();
   final _texts = <int, String>{};
@@ -181,18 +208,23 @@ class FrameExtractor {
       entries.add((e.name, e.json));
     }
     _entriesSent = all.length;
-    final scenes = <SceneFrame>[
-      for (final s in game.scenes.active)
-        SceneFrame(
-          s.name,
-          hidden: s.hidden,
-          renderPriority: s.renderPriority,
-          runtimeAgents: [
-            for (final a in s.agents)
-              if (a.alive && _slice.isRuntimeAgent(a.name)) a.data.index,
-          ],
-        ),
-    ];
+    // The active scenes only when they changed since the last sent (perf:
+    // the list, a frame per scene and its agents' list each frame, copied
+    // to the player and on to the builder).
+    final List<SceneFrame>? scenes = _scenesChanged()
+        ? _sentScenes = [
+            for (final s in game.scenes.active)
+              SceneFrame(
+                s.name,
+                hidden: s.hidden,
+                renderPriority: s.renderPriority,
+                runtimeAgents: [
+                  for (final a in s.agents)
+                    if (a.alive && _slice.isRuntimeAgent(a.name)) a.data.index,
+                ],
+              ),
+          ]
+        : null;
 
     // The states as the player reads them: their agents' order when it
     // changed, and whose movers started or stopped (perf: a packed copy of
