@@ -85,6 +85,12 @@ class PostDraws {
   /// four members the post and compute passes change (formats/s2/frame.md
   /// "Frame constant buffers").
   Uint8List camera(int w, int h) {
+    final key = w << 16 | h;
+    return frame.camerasBySize[key] ??
+        (frame.camerasBySize[key] = _camera(w, h));
+  }
+
+  Uint8List _camera(int w, int h) {
     final members = index.members[0]!;
     final b = ConstantBlock(members);
     b.bytes.setAll(0, frame.camera);
