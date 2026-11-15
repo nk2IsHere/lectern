@@ -324,9 +324,8 @@ bool sphereInFrustumAt(
 /// traced; these give the same answers away from the planes. [INF]
 List<double> frustumPlanes(List<double> m) {
   // Written in place: closures and a list per plane were a view's garbage
-  // (perf). A Float64List holds its doubles unboxed (a growable list kept
-  // a box per value).
-  final out = Float64List(24);
+  // (perf).
+  final out = List<double>.filled(24, 0, growable: true);
   _plane(m, out, 0, 3, 1, 0, 1);
   _plane(m, out, 4, 3, 1, 0, -1);
   _plane(m, out, 8, 3, 1, 1, 1);
@@ -340,7 +339,7 @@ List<double> frustumPlanes(List<double> m) {
 /// normalised by its xyz length, at [o] in [out].
 void _plane(
   List<double> m,
-  Float64List out,
+  List<double> out,
   int o,
   int a,
   double sa,
