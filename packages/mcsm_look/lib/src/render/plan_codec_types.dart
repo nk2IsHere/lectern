@@ -68,6 +68,11 @@ const tagNative = 28;
 /// changed draw's place and the draw.
 const tagRenderEdit = 29;
 
+/// A kept render pass with its draws sent again whole (the same attachments,
+/// another count, or too many changed for an edit): its id, the count, then
+/// each draw, most by id.
+const tagRenderReshape = 30;
+
 /// Memory outside the Dart heap that a writer puts frame roles' bytes in,
 /// read in place by the reader on another isolate of the process: a role's
 /// bytes are new most frames (palettes, moved agents' objects, the camera),

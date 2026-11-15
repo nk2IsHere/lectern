@@ -272,6 +272,24 @@ class PlanReader {
       pass.version++;
       return pass;
     }
+    if (tag == tagRenderReshape) {
+      // The kept pass with its draws whole: written in place (shortened
+      // or grown), its runner caches seeing the new version.
+      final pass = _objects[_int()]! as RenderPassPlan;
+      final draws = pass.draws;
+      final n = _int();
+      if (draws.length > n) draws.length = n;
+      for (var k = 0; k < n; k++) {
+        final d = _draw();
+        if (k < draws.length) {
+          draws[k] = d;
+        } else {
+          draws.add(d);
+        }
+      }
+      pass.version++;
+      return pass;
+    }
     final name = _string();
     if (tag == tagRender || tag == tagRenderKept) {
       final colors = [for (var k = _int(); k > 0; k--) _attachment()!];

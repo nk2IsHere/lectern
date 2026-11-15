@@ -211,9 +211,11 @@ void main() {
     expect(backs[2], same(backs[1]));
     expect(backs[3], same(backs[1]));
     expect(backs[3].draws.single, same(backs[1].draws.single));
-    // Another draw list: a pass by value again.
+    // Another draw list: the kept pass reshaped, the same object.
+    final version = backs[1].version;
     final other = pass(r.read(w.write(plan([draw, draw]))).$1!);
-    expect(other, isNot(same(backs[1])));
+    expect(other, same(backs[1]));
+    expect(other.version, version + 1);
     expect(other.draws, hasLength(2));
     expect(_json(FramePlan(const {}, [other])), _json(plan([draw, draw])));
   });
@@ -263,9 +265,20 @@ void main() {
     expect(edited.draws[3].vertex, 'vs30');
     expect(edited.draws[2], same(kept.draws[2]));
     expect(_json(FramePlan(const {}, [edited])), _json(plan(moved)));
-    // Most draws changed: the pass by value again.
+    // Most draws changed: every draw again into the same pass (a reshape).
     final most = [for (var i = 0; i < 8; i++) draw(100 + i)];
-    expect(pass(r.read(w.write(plan(most))).$1!), isNot(same(kept)));
+    final reshaped = pass(r.read(w.write(plan(most))).$1!);
+    expect(reshaped, same(kept));
+    expect(reshaped.version, version + 2);
+    expect(_json(FramePlan(const {}, [reshaped])), _json(plan(most)));
+    // Fewer draws: shortened in place.
+    final fewer = pass(r.read(w.write(plan(most.sublist(0, 3)))).$1!);
+    expect(fewer, same(kept));
+    expect(fewer.draws, hasLength(3));
+    expect(
+      _json(FramePlan(const {}, [fewer])),
+      _json(plan(most.sublist(0, 3))),
+    );
   });
 
   test('a string crosses once and reads back as one object', () {
