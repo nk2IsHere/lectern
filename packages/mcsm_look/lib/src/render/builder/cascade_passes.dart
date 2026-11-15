@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../buffers/camera_buffer.dart';
@@ -397,63 +398,145 @@ void _blurs(BuildFrame f, List<int> layers, TextureRef cascadesTex) {
       storage: true,
     ),
   );
-  final progs = [
-    for (var k = 1; k <= 4; k++)
-      for (final v in const [false, true])
-        c.programOrNull('CS_EnvLightMakeEVSM_Blur${k}_${v ? 'V' : 'H'}', [
-          if (v) 'POST_TEXTURE_ARRAY',
-          'POST_SHADOW_SDSM',
-        ]),
-  ];
-  for (final (cascade, layer) in layers.indexed) {
+  final progs = _blurProgs[f.index] ??= _newBlurProgs(f);
+  for (var cascade = 0; cascade < layers.length; cascade++) {
+    final layer = layers[cascade];
     // The vertical pass writes the cascade's atlas layer by sIndex; the
     // copy offset is its column of the cascade map. [formats/s2/frame.md]
-    final simple = buildBufferSimple(
-      SimpleParams(index: layer, copyOffset: [cascade * _cascadeSide, 0]),
-      f.index.members[11]!,
-    ).bytes;
-    for (final (j, prog) in progs.indexed) {
+    final simple = _blurSimple(f, cascade, layer);
+    for (var j = 0; j < progs.length; j++) {
+      final prog = progs[j];
       if (prog == null) continue;
-      final vertical = j.isOdd;
+      // With the frame's keep, each dispatch's inputs are kept and only its
+      // blocks refilled (the keep reads them and copies what it keeps;
+      // perf: 32 dispatches' maps, references and names a frame).
+      if (c.screens != null) {
+        final k = _blurKept[cascade * 8 + j];
+        final kept = k != null && k.holds(temp, layer, cascadesTex, prog)
+            ? k
+            : _blurKept[cascade * 8 + j] = _BlurInputs(
+                cascade,
+                j,
+                temp,
+                layer,
+                cascadesTex,
+                prog,
+              );
+        _declaredInto(
+          f.index,
+          prog,
+          f.camera,
+          simple,
+          kept.resources.blocks..clear(),
+        );
+        c.dispatch(
+          kept.name,
+          prog,
+          const [0, 0, 0],
+          kept.resources,
+          indirect: kept.indirect,
+        );
+        continue;
+      }
+      final i = _BlurInputs(cascade, j, temp, layer, cascadesTex, prog);
+      _declaredInto(f.index, prog, f.camera, simple, i.resources.blocks);
       c.dispatch(
-        'cascadeBlur C$cascade ${j ~/ 2 + 1}${vertical ? 'V' : 'H'}',
+        i.name,
         prog,
         const [0, 0, 0],
-        StageResources(
-          blocks: _declared(f.index, prog, {
-            'BufferCamera': f.camera,
-            'BufferSimple': simple,
-          }),
-          textures: {
-            'Sampler_sPostInput0': TargetTexture(
-              vertical ? temp : 'cascadeMap',
-            ),
-            'sBufferShadowCascades': cascadesTex,
-          },
-          storage: {
-            'u0': vertical
-                ? ImageRef(TargetNames.shadowAtlas, layer: layer)
-                : ImageRef(temp),
-          },
-        ),
-        indirect: BufferRef(
-          _blurArgs,
-          offset: (cascade * 24 + j * 3) * 4,
-          size: 12,
-        ),
+        i.resources,
+        indirect: i.indirect,
       );
     }
   }
 }
 
-Map<String, Uint8List> _declared(
+/// The blur programs by index: four widths, horizontal then vertical.
+final _blurProgs = Expando<List<Program?>>('cascade blur programs');
+
+List<Program?> _newBlurProgs(BuildFrame f) => [
+  for (var k = 1; k <= 4; k++)
+    for (final v in const [false, true])
+      f.context.programOrNull('CS_EnvLightMakeEVSM_Blur${k}_${v ? 'V' : 'H'}', [
+        if (v) 'POST_TEXTURE_ARRAY',
+        'POST_SHADOW_SDSM',
+      ]),
+];
+
+/// A cascade's BufferSimple, made once per member table, cascade and layer.
+Uint8List _blurSimple(BuildFrame f, int cascade, int layer) {
+  final members = f.index.members[11]!;
+  return (_simples[members] ??= {})[layer * 16 + cascade] ??= buildBufferSimple(
+    SimpleParams(index: layer, copyOffset: [cascade * _cascadeSide, 0]),
+    members,
+  ).bytes;
+}
+
+final _simples = Expando<Map<int, Uint8List>>('cascade blur simple');
+
+/// One blur dispatch's inputs but its blocks, kept while its target, layer,
+/// cascade texture and program are the same.
+final class _BlurInputs {
+  _BlurInputs(
+    int cascade,
+    int j,
+    this.temp,
+    this.layer,
+    this.cascadesTex,
+    this.prog,
+  ) : name = 'cascadeBlur C$cascade ${j ~/ 2 + 1}${j.isOdd ? 'V' : 'H'}',
+      resources = StageResources(
+        blocks: KeptMap<String, Uint8List>(),
+        textures: {
+          'Sampler_sPostInput0': TargetTexture(j.isOdd ? temp : 'cascadeMap'),
+          'sBufferShadowCascades': cascadesTex,
+        },
+        storage: {
+          'u0': j.isOdd
+              ? ImageRef(TargetNames.shadowAtlas, layer: layer)
+              : ImageRef(temp),
+        },
+      ),
+      indirect = BufferRef(
+        _blurArgs,
+        offset: (cascade * 24 + j * 3) * 4,
+        size: 12,
+      );
+  final String temp;
+  final int layer;
+  final TextureRef cascadesTex;
+  final Program prog;
+  final String name;
+  final StageResources resources;
+  final BufferRef indirect;
+
+  bool holds(String t, int l, TextureRef tex, Program p) =>
+      t == temp &&
+      l == layer &&
+      identical(tex, cascadesTex) &&
+      identical(p, prog);
+}
+
+/// The [camera] and [simple] blocks [prog] declares, into [out].
+void _declaredInto(
   ShaderIndex index,
   Program prog,
-  Map<String, Uint8List> offered,
-) => {
-  for (final b in index.shaders[prog.passes[0].compute!]!.blocks)
-    b.name: ?offered[b.name],
-};
+  Uint8List camera,
+  Uint8List simple,
+  Map<String, Uint8List> out,
+) {
+  final blocks = index.shaders[prog.passes[0].compute!]!.blocks;
+  for (var i = 0; i < blocks.length; i++) {
+    final name = blocks[i].name;
+    if (name == 'BufferCamera') {
+      out[name] = camera;
+    } else if (name == 'BufferSimple') {
+      out[name] = simple;
+    }
+  }
+}
+
+final _blurKept = <int, _BlurInputs>{};
 
 /// A caster set's cull dispatch with what it was made from.
 final class _KeptCull {
