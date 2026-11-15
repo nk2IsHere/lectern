@@ -2,6 +2,7 @@ import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../buffers/buffer_members.dart';
@@ -437,7 +438,10 @@ List<MeshDraw> meshDrawsOf(
   bool shadow,
 ) {
   final assets = f.builder.assets;
-  final out = <MeshDraw>[];
+  // Gathered in a kept list, then copied once at its length: the frame's
+  // draws are its own list (consumers keep it), and a list grown from empty
+  // made every size up to it (perf).
+  final out = _gathered..clear();
   final caches = _cachesOf(f);
   final rigs = caches.rigs ??= _rigs(f);
   final every = f.everyAgent;
@@ -467,14 +471,18 @@ List<MeshDraw> meshDrawsOf(
         .._placedView = _copyOf(keys._placedView, viewWorld)
         .._placed += 1;
     }
-    for (final stem in a.meshes) {
+    final meshes = a.meshes;
+    for (var si = 0; si < meshes.length; si++) {
+      final stem = meshes[si];
       if (keys.hidden(stem) && !every) continue;
       final mb = byStem.containsKey(stem)
           ? byStem[stem]
           : byStem[stem] = _meshBatches(assets, a, keys, stem, shadow);
       if (mb == null) continue;
       final lm = mb.lightmap;
-      for (final b in mb.batches) {
+      final batches = mb.batches;
+      for (var bi = 0; bi < batches.length; bi++) {
+        final b = batches[bi];
         if (b.warning case final w?) {
           f.context.warnings.add(w);
           continue;
@@ -519,8 +527,11 @@ List<MeshDraw> meshDrawsOf(
       }
     }
   }
-  return out;
+  return out.toList();
 }
+
+/// [meshDrawsOf]'s draws while gathered.
+final _gathered = KeptList<MeshDraw>();
 
 /// [now] copied into [into] (made when null or of another length).
 Float32List _copyOf(Float32List? into, Float32List now) =>

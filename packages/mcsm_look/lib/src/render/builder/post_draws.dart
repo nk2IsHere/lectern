@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../constant_block.dart';
@@ -108,9 +109,21 @@ class PostDraws {
     return b.bytes;
   }
 
-  Map<String, Uint8List> _blocks(String id, Map<String, Uint8List> offered) => {
-    for (final blk in index.shaders[id]!.blocks) blk.name: ?offered[blk.name],
-  };
+  Map<String, Uint8List> _blocks(String id, Map<String, Uint8List> offered) =>
+      _blocksInto(id, offered, <String, Uint8List>{});
+
+  Map<String, Uint8List> _blocksInto(
+    String id,
+    Map<String, Uint8List> offered,
+    Map<String, Uint8List> out,
+  ) {
+    final blocks = index.shaders[id]!.blocks;
+    for (var i = 0; i < blocks.length; i++) {
+      final name = blocks[i].name;
+      if (offered[name] case final b?) out[name] = b;
+    }
+    return out;
+  }
 
   /// The sampler register each texture of shader [id] samples with.
   /// Made once per shader (perf: a map from the shader's JSON per draw a
@@ -180,12 +193,22 @@ class PostDraws {
     Map<String, TextureRef> textures,
   ) {
     final slots = _samplerSlots(id);
-    return {
-      for (final MapEntry(key: name, value: t) in textures.entries)
-        if (slots[name] case final int s)
-          s: _stateFor(t, prog, _parameterOf(id, name)),
-    };
+    final out = _samplerScratch..clear();
+    for (final name in textures.keys) {
+      if (slots[name] case final int s) {
+        out[s] = _stateFor(textures[name]!, prog, _parameterOf(id, name));
+      }
+    }
+    return out;
   }
+
+  // [draw]'s maps, refilled per call (static: one builder runs at a time
+  // and a draw doesn't nest): the screen's keep reads them and copies what
+  // it keeps (perf: four maps a draw a frame).
+  static final _bound = KeptMap<String, TextureRef>();
+  static final _vsScratch = KeptMap<String, Uint8List>(),
+      _psScratch = KeptMap<String, Uint8List>();
+  static final _samplerScratch = KeptMap<int, SamplerState>();
 
   /// A full-screen draw of [prog]'s pass [pass] over [colors] (or into
   /// [into]), binding the [blocks] and [textures] its shaders declare (a
@@ -205,10 +228,10 @@ class PostDraws {
     if (prog == null) return null;
     final vs = prog.passes[pass].vertex!, ps = prog.passes[pass].pixel;
     final declared = ps == null ? const <String>{} : _declared(ps);
-    final bound = {
-      for (final MapEntry(:key, :value) in textures.entries)
-        if (declared.contains(key)) key: value,
-    };
+    final bound = _bound..clear();
+    for (final key in textures.keys) {
+      if (declared.contains(key)) bound[key] = textures[key]!;
+    }
     final targets = (into?.colors ?? colors).length;
     return context.screen(
       name,
@@ -217,8 +240,10 @@ class PostDraws {
       colors: colors,
       depth: depth,
       into: into,
-      vsBlocks: _blocks(vs, blocks),
-      blocks: ps == null ? const {} : _blocks(ps, blocks),
+      vsBlocks: _blocksInto(vs, blocks, _vsScratch..clear()),
+      blocks: ps == null
+          ? const {}
+          : _blocksInto(ps, blocks, _psScratch..clear()),
       textures: bound,
       samplers: ps == null ? const {} : _samplers(ps, prog, bound),
       viewport: viewport,
