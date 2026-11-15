@@ -990,13 +990,5 @@ final class _StageInputs {
   final List<gpu.McsmSampler> samplers;
 }
 
-/// A texel buffer a pass bound to a slot: its view and format.
-final class _TexelBound {
-  _TexelBound(this.buffer, this.offset, this.length, this.format);
-  gpu.DeviceBuffer buffer;
-  int offset, length;
-  String format;
-}
-
 /// The texel buffer an input the plan leaves out reads (zeros).
 final _zeroTexel = Uint8List(16);

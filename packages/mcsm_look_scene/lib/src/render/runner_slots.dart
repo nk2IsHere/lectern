@@ -359,3 +359,11 @@ final class _SlotMaps {
   final images = <String, gpu.StorageSlot>{};
   final buffers = <String, gpu.StorageSlot>{};
 }
+
+/// A texel buffer a pass bound to a slot: its view and format.
+final class _TexelBound {
+  _TexelBound(this.buffer, this.offset, this.length, this.format);
+  gpu.DeviceBuffer buffer;
+  int offset, length;
+  String format;
+}
