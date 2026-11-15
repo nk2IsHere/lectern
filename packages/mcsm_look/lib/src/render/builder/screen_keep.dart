@@ -263,25 +263,39 @@ final class ScreenDrawKeep {
     return true;
   }
 
+  // Walked by forEach through a function made once (perf: two iterator
+  // objects per storage map compared).
   static bool _sameStorage(
     Map<String, StorageRef> a,
     Map<String, StorageRef> b,
   ) {
+    if (identical(a, b)) return true;
     if (a.length != b.length) return false;
-    for (final key in b.keys) {
-      final x = a[key], y = b[key]!;
-      if (identical(x, y)) continue;
-      final same = switch ((x, y)) {
-        (final BufferRef p, final BufferRef q) => _sameRef(p, q),
-        (final ImageRef p, final ImageRef q) =>
-          p.target == q.target && p.mip == q.mip && p.layer == q.layer,
-        (final InlineBuffer p, final InlineBuffer q) =>
-          p.format == q.format && _sameBytes(p.bytes, q.bytes),
-        _ => false,
-      };
-      if (!same) return false;
+    _storageWith = a;
+    _storageOk = true;
+    b.forEach(_storageOne);
+    _storageWith = null;
+    return _storageOk;
+  }
+
+  static Map<String, StorageRef>? _storageWith;
+  static var _storageOk = true;
+
+  static void _storageOne(String key, StorageRef y) {
+    if (!_storageOk) return;
+    final x = _storageWith![key];
+    if (identical(x, y)) return;
+    final bool same;
+    if (x is BufferRef && y is BufferRef) {
+      same = _sameRef(x, y);
+    } else if (x is ImageRef && y is ImageRef) {
+      same = x.target == y.target && x.mip == y.mip && x.layer == y.layer;
+    } else if (x is InlineBuffer && y is InlineBuffer) {
+      same = x.format == y.format && _sameBytes(x.bytes, y.bytes);
+    } else {
+      same = false;
     }
-    return true;
+    if (!same) _storageOk = false;
   }
 
   /// Dispatches kept by name and occurrence ([keptDispatch]).

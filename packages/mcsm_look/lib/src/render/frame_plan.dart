@@ -197,7 +197,13 @@ class RowSet {
       if (same) return all;
     }
     _tail = List.of(draws, growable: false);
-    return _all = [...plans, ...draws];
+    // Exactly sized (a spread grows a growable list through its sizes).
+    final n = plans.length;
+    return _all = List<DrawPlan>.generate(
+      n + draws.length,
+      (i) => i < n ? plans[i] : draws[i - n],
+      growable: false,
+    );
   }
 
   List<DrawPlan>? _tail, _all;

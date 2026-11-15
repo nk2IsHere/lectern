@@ -79,10 +79,25 @@ bool _same(Object? snap, Object? now) {
     if (now is! Map<Object?, Object?> || now.length != snap.length) {
       return false;
     }
-    for (final MapEntry(:key, :value) in snap.entries) {
-      if (!now.containsKey(key) || !_same(value, now[key])) return false;
-    }
-    return true;
+    // By forEach through a top-level function (perf: an iterator and an
+    // entry per key otherwise); the walk's map is saved across nesting.
+    final outer = _mapNow;
+    _mapNow = now;
+    _mapOk = true;
+    snap.forEach(_mapOne);
+    final ok = _mapOk;
+    _mapNow = outer;
+    _mapOk = true;
+    return ok;
   }
   return false;
+}
+
+Map<Object?, Object?>? _mapNow;
+var _mapOk = true;
+
+void _mapOne(Object? key, Object? value) {
+  if (!_mapOk) return;
+  final now = _mapNow!;
+  if (!now.containsKey(key) || !_same(value, now[key])) _mapOk = false;
 }

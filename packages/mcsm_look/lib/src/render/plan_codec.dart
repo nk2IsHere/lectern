@@ -691,32 +691,43 @@ class PlanWriter {
     _keepNamed(d, again);
   }
 
+  // The maps walked by forEach through tear-offs made once (perf: two
+  // iterator objects per walk, four walks per stage).
   void _resources(StageResources r) {
     _int(r.blocks.length);
-    for (final key in r.blocks.keys) {
-      final value = r.blocks[key]!;
-      _string(key);
-      _block(value);
-    }
+    r.blocks.forEach(_blockEntry_);
     _int(r.textures.length);
-    for (final key in r.textures.keys) {
-      final value = r.textures[key]!;
-      _string(key);
-      _texture(value);
-    }
+    r.textures.forEach(_textureEntry_);
     _int(r.samplers.length);
-    for (final key in r.samplers.keys) {
-      final value = r.samplers[key]!;
-      _int(key);
-      _sampler(value);
-    }
+    r.samplers.forEach(_samplerEntry_);
     _int(r.storage.length);
-    for (final key in r.storage.keys) {
-      final value = r.storage[key]!;
-      _string(key);
-      _storage(value);
-    }
+    r.storage.forEach(_storageEntry_);
   }
+
+  void _blockEntry(String key, Uint8List value) {
+    _string(key);
+    _block(value);
+  }
+
+  void _textureEntry(String key, TextureRef value) {
+    _string(key);
+    _texture(value);
+  }
+
+  void _samplerEntry(int key, SamplerState value) {
+    _int(key);
+    _sampler(value);
+  }
+
+  void _storageEntry(String key, StorageRef value) {
+    _string(key);
+    _storage(value);
+  }
+
+  late final _blockEntry_ = _blockEntry;
+  late final _textureEntry_ = _textureEntry;
+  late final _samplerEntry_ = _samplerEntry;
+  late final _storageEntry_ = _storageEntry;
 
   void _texture(TextureRef t) {
     switch (t) {

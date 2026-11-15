@@ -398,13 +398,23 @@ bool _sameDoubles(List<double>? a, List<double>? b) {
   return true;
 }
 
+// By forEach through a top-level function (perf: an iterator and an entry
+// per block otherwise).
 bool _sameBlocks(Map<String, Uint8List> a, Map<String, Uint8List> b) {
   if (identical(a, b)) return true;
   if (a.length != b.length) return false;
-  for (final MapEntry(:key, :value) in a.entries) {
-    if (!identical(b[key], value)) return false;
-  }
-  return true;
+  _blocksWith = b;
+  _blocksOk = true;
+  a.forEach(_blockOne);
+  _blocksWith = null;
+  return _blocksOk;
+}
+
+Map<String, Uint8List>? _blocksWith;
+var _blocksOk = true;
+
+void _blockOne(String key, Uint8List value) {
+  if (_blocksOk && !identical(_blocksWith![key], value)) _blocksOk = false;
 }
 
 bool _sameTextures(
