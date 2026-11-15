@@ -110,7 +110,14 @@ const _worldTextState = DrawState(
 UiTextDraws? uiTextDraws(BuildFrame u, SceneAgent a, {bool inScene = false}) {
   if (!a.visible) return null;
   // Its layout keys, read again only when its keys may have changed.
-  final p = agentMemo(u, a, 'text params', () => Text2Params.read(a.keys));
+  final made = agentMemo(u, a, 'text params', () => Text2Params.read(a.keys));
+  // The agent's last params object while its keys give the same values:
+  // the layouts are kept by it, and the keys change with values a text
+  // doesn't read (an alpha fading every frame laid it out again; perf).
+  final last = _params[a.name];
+  final p = last != null && (identical(last, made) || last.same(made))
+      ? last
+      : _params[a.name] = made;
   final text = a.text ?? '';
   if (text.isEmpty && !p.background) return null;
   final fontFile = p.fontFile;
@@ -675,6 +682,9 @@ List<_PageVertices> _imageVertices(TextLayout layout, int limit) {
           (name, -1, bytes, shadowCount, quads.length),
   ];
 }
+
+/// Each text agent's params as [uiTextDraws] keeps them.
+final _params = <String, Text2Params>{};
 
 /// [_TextMemo]s by parameter object (agentMemo's, kept while the agent's
 /// keys hold); emptied when it grows.

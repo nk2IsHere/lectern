@@ -2,6 +2,7 @@
 // extents `TextGetExtents` returns (formats/telltale/visual/text.md "Text2
 // layout"). Shared by the game (Lua's metrics) and the player (drawing).
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 import 'package:vector_math/vector_math.dart';
@@ -132,6 +133,50 @@ class Text2Params {
   /// Text Shrink To Fit and its Minimum Scale (S2's layout, [layout]).
   final bool shrinkToFit;
   final double shrinkMinimumScale;
+
+  /// Whether [o] holds the same values, bit for bit (its style's too): a
+  /// text's params made again for keys that changed elsewhere lay out and
+  /// draw as these.
+  bool same(Text2Params o) {
+    final a = style, b = o.style;
+    return fontFile == o.fontFile &&
+        hAlign == o.hAlign &&
+        vAlign == o.vAlign &&
+        maxLines == o.maxLines &&
+        orientation == o.orientation &&
+        background == o.background &&
+        shrinkToFit == o.shrinkToFit &&
+        _d(width, o.width) &&
+        _d(minWidth, o.minWidth) &&
+        _d(minHeight, o.minHeight) &&
+        _d(extrudeX, o.extrudeX) &&
+        _d(extrudeY, o.extrudeY) &&
+        _d(textScale, o.textScale) &&
+        _d(pixelsPerWorldUnit, o.pixelsPerWorldUnit) &&
+        _d(shrinkMinimumScale, o.shrinkMinimumScale) &&
+        _v(backgroundColor.storage, o.backgroundColor.storage) &&
+        _v(nonProportional.storage, o.nonProportional.storage) &&
+        _v(a.color.storage, b.color.storage) &&
+        _v(a.shadowColor.storage, b.shadowColor.storage) &&
+        _v(a.imageColor.storage, b.imageColor.storage) &&
+        _d(a.kerning, b.kerning) &&
+        _d(a.leading, b.leading) &&
+        _d(a.skew, b.skew) &&
+        _d(a.shadowHeight, b.shadowHeight) &&
+        _d(a.glyphScale, b.glyphScale) &&
+        _d(a.imageScale, b.imageScale) &&
+        identical(a.font, b.font) &&
+        a.fontName == b.fontName;
+  }
+
+  static bool _d(double a, double b) => a == b && a.isNegative == b.isNegative;
+
+  static bool _v(Float32List a, Float32List b) {
+    for (var i = 0; i < a.length; i++) {
+      if (!_d(a[i], b[i])) return false;
+    }
+    return true;
+  }
 
   /// [text] laid out in [font] with these keys ([minecraft2]: that exe's
   /// layout arithmetic; [shrink]: Shrink To Fit applies, by default with
