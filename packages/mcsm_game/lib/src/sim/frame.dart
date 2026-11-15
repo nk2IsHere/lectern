@@ -101,7 +101,7 @@ final class FrameSnapshot {
     required this.clock,
     this.dt = 0,
     required this.props,
-    required this.states,
+    this.moved,
     required this.stateOrder,
     required this.world,
     this.skeletons = const [],
@@ -139,10 +139,13 @@ final class FrameSnapshot {
   /// The property store's changes.
   final PropDelta props;
 
-  /// The agent states that changed (by identity) and, when the key order
-  /// changed, every agent's name in order (null: as last frame).
-  final Map<String, AgentState> states;
+  /// The agents with chore states: every name in order when the order
+  /// changed (null: as last frame), and the agents a chore's mover started
+  /// or stopped moving (true: moved; null: none). The player reads only
+  /// these of the states (its binding places a moved agent from the
+  /// world); poses go with [world], properties with [props].
   final List<String>? stateOrder;
+  final Map<String, bool>? moved;
 
   /// Placement changes (attachments, poses, anchors).
   final WorldDelta world;

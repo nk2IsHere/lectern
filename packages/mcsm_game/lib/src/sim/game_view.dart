@@ -25,9 +25,21 @@ final class ViewAgent {
 
 /// What the player reads of the game: [apply] each frame's snapshot.
 class GameView {
-  /// The agents' states map this view made (runtime.states while no one
-  /// else set it), which [apply] changes in place.
-  Map<String, AgentState>? _states;
+  /// The agents' states as the player reads them: one per agent with a
+  /// chore state, in the sim's order, with a mover mark while a chore moves
+  /// it (no poses: they come with the world's delta). Made again only when
+  /// the order or a mark changes.
+  final _stateOf = <String, AgentState>{};
+  final _moved = <String>{};
+  List<String> _stateOrder = const [];
+  static final _movedMark = JointValue.identity();
+
+  /// [agent]'s state as the player reads it ([_stateOf]).
+  AgentState _stateFor(String agent) => AgentState(
+    const {},
+    const {},
+    _moved.contains(agent) ? _movedMark : null,
+  );
 
   /// [log]: the sim's own event log (one isolate), else a replica log whose
   /// adds are forwarded to the sim as [LogOp]s.
@@ -131,31 +143,21 @@ class GameView {
     }
     runtime.applyPropDelta(f.props);
     if (f.skeletons.isNotEmpty) _poses.addSkeletons(f.skeletons);
-    for (final s in f.states.values) {
-      _poses
-        ..bind(s.pose)
-        ..bind(s.absolutePose);
-    }
     for (final p in f.world.poses.values) {
       _poses.bind(p);
     }
     for (final p in f.world.absolutePoses.values) {
       _poses.bind(p);
     }
-    if (f.stateOrder case final order?) {
-      final old = runtime.states;
-      runtime.states = _states = {
-        for (final k in order) k: f.states[k] ?? old[k]!,
+    if (f.moved != null || f.stateOrder != null) {
+      f.moved?.forEach((agent, m) {
+        m ? _moved.add(agent) : _moved.remove(agent);
+        _stateOf.remove(agent);
+      });
+      if (f.stateOrder case final order?) _stateOrder = order;
+      runtime.states = {
+        for (final k in _stateOrder) k: _stateOf[k] ??= _stateFor(k),
       };
-    } else if (f.states.isNotEmpty) {
-      // The view's own map, changed in place: the replica reads it within
-      // the frame and keeps no earlier one (perf: a copy of every agent's
-      // state each frame, on the UI and the build isolate).
-      if (identical(runtime.states, _states)) {
-        runtime.states.addAll(f.states);
-      } else {
-        runtime.states = _states = {...runtime.states, ...f.states};
-      }
     }
     runtime.world.applyDelta(f.world);
     runtime

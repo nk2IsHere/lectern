@@ -19,25 +19,17 @@ String _pose(Map<String, JointValue> p) => [
     '$key ${_bits(value.rotation.storage)} ${_bits(value.translation.storage)}',
 ].join(';');
 
-String _jvBits(JointValue? v) => v == null
-    ? 'null'
-    : '${_bits(v.rotation.storage)} ${_bits(v.translation.storage)}';
-
-/// The replica's state is the sim's ([b]), or its copy for the player
-/// (PosePacker.state): the same poses bit for bit and the same mover parts,
-/// what the player reads of a state.
+/// The replica's state as the player reads it: whether a chore moves the
+/// agent (its poses are the world's, checked per agent).
 bool _sameState(AgentState? a, AgentState b) {
   if (identical(a, b)) return true;
   if (a == null) return false;
-  return _pose(a.pose) == _pose(b.pose) &&
-      _pose(a.absolutePose) == _pose(b.absolutePose) &&
-      _jvBits(a.mover) == _jvBits(b.mover) &&
-      a.moverWeight == b.moverWeight &&
-      _jvBits(a.moverAdditive) == _jvBits(b.moverAdditive);
+  return (a.mover != null || a.moverAdditive != null) ==
+      (b.mover != null || b.moverAdditive != null);
 }
 
 /// The differences between [v] and [g] (empty: the view mirrors the game):
-/// time, frame, states (by identity, or poses and movers when packed),
+/// time, frame, states (their order, and whether a chore moves each),
 /// property agents, scenes, every live agent's lookup, anchor, local
 /// transform, attachment, pose and world transform, and with [stores] every
 /// named property set's parents and own keys. At most [limit] are listed.
@@ -59,6 +51,13 @@ List<String> mirrorDiff(
   check('$sk' == '$vk', 'state order');
   for (final MapEntry(:key, :value) in rt.states.entries) {
     check(_sameState(vr.states[key], value), 'state $key');
+    for (final absolute in const [false, true]) {
+      check(
+        _pose(vr.world.pose(key, absolute: absolute) ?? const {}) ==
+            _pose(rt.world.pose(key, absolute: absolute) ?? const {}),
+        'state pose $key${absolute ? ' (absolute)' : ''}',
+      );
+    }
   }
   check(
     '${v.propertyAgents}' == '${rt.propertyAgents.toList()}',

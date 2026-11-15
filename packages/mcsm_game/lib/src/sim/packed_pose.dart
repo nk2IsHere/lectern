@@ -191,29 +191,6 @@ final class PosePacker {
     return id;
   }
 
-  /// [s] for the player: its poses packed, its mover's parts, nothing else
-  /// (the player's binding reads the poses and whether a chore moves the
-  /// agent; the properties reach it through the property delta, so a send
-  /// copied every agent's property maps for no reader; perf).
-  AgentState state(AgentState s) {
-    final pose = pack(s.pose);
-    final absolute = pack(s.absolutePose);
-    return AgentState.of(
-      pose,
-      const {},
-      s.mover,
-      s.moverWeight,
-      s.moverAdditive,
-      absolute,
-      const {},
-      null,
-      0,
-      null,
-      0,
-      null,
-    );
-  }
-
   /// Skeletons met since the last call: id and joint names.
   List<(int, List<String>)> takeNewSkeletons() {
     final out = [..._new];

@@ -3,6 +3,7 @@
 // next tick, the player's FrameInput applied in order.
 import 'dart:io' show Platform;
 
+import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import '../api/rest.dart' show cameraClipPlanes, cameraFov;
@@ -62,15 +63,10 @@ class FrameExtractor {
   int _propertyAgentsSent = 0, _logSent = 0, _entriesSent = -1;
   List<String> _order = const [];
 
-  /// The states as last sent, by agent: the extractor's own map (the
-  /// engine changes its states map in place, so last frame's map is this
-  /// frame's).
-  final _sentStates = <String, AgentState>{};
+  /// The state agents the player was last told a chore moves.
+  final _sentMoved = KeptSet<String>();
   final _texts = <int, String>{};
 
-  /// Each agent's pose-store slot names (`s:`, `a:`), made once (not two
-  /// strings per agent per frame).
-  final _slotNames = <String, (String, String)>{};
   final _worldSlotNames = <String, String>{},
       _worldAbsNames = <String, String>{};
 
@@ -198,48 +194,35 @@ class FrameExtractor {
         ),
     ];
 
-    // States: changed by identity; the order when it changed.
-    final changed = <String, AgentState>{};
+    // The states as the player reads them: their agents' order when it
+    // changed, and whose movers started or stopped (perf: a packed copy of
+    // every changed state, sent and copied again, each frame).
     var orderChanged = rt.states.length != _order.length;
     var i = 0;
+    Map<String, bool>? moved;
     // forEach: no MapEntry per agent.
-    final order0 = _order, sent = _sentStates, packer0 = _packer;
+    final order0 = _order, sentMoved = _sentMoved;
     rt.states.forEach((key, value) {
       if (!orderChanged && order0[i] != key) orderChanged = true;
       i++;
-      if (!identical(sent[key], value)) {
-        changed[key] = packer0?.state(value) ?? value;
+      final m = value.mover != null || value.moverAdditive != null;
+      if (m != sentMoved.contains(key)) {
+        (moved ??= {})[key] = m;
+        m ? sentMoved.add(key) : sentMoved.remove(key);
       }
     });
     final order = orderChanged ? [...rt.states.keys] : null;
-    final store = _packer?.store;
-    if (store != null) {
-      // The blocks each state slot of the replica names after this frame.
-      final f = game.frame;
-      changed.forEach((key, value) {
-        final (s, a) = _slotNames[key] ??= ('s:$key', 'a:$key');
-        store
-          ..hold(s, _blockOf(value.pose), f)
-          ..hold(a, _blockOf(value.absolutePose), f);
-      });
-      if (order != null) {
-        final now = order.toSet();
-        for (final k in _order) {
-          if (now.contains(k)) continue;
-          store
-            ..hold('s:$k', 0, f)
-            ..hold('a:$k', 0, f);
-        }
-      }
-    }
     if (order != null) {
       _order = order;
-      // The agents changed: the sent map anew, in the states' order.
-      sent
-        ..clear()
-        ..addAll(rt.states);
-    } else {
-      changed.forEach((key, _) => sent[key] = rt.states[key]!);
+      // An agent gone from the states is no longer moved.
+      if (sentMoved.isNotEmpty) {
+        final now = order.toSet();
+        for (final k in [...sentMoved]) {
+          if (now.contains(k)) continue;
+          sentMoved.remove(k);
+          (moved ??= {})[k] = false;
+        }
+      }
     }
 
     List<LiveAgent>? live;
@@ -330,8 +313,8 @@ class FrameExtractor {
       clock: game.clock,
       dt: dt,
       props: rt.props.takeDelta(),
-      states: changed,
       stateOrder: order,
+      moved: moved,
       world: world,
       skeletons: skeletons,
       scenes: scenes,

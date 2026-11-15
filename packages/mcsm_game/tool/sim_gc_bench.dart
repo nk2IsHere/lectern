@@ -46,15 +46,10 @@ void _add(String k, num v) => _stats[k] = (_stats[k] ?? 0) + v;
 
 void _measure(FrameSnapshot s) {
   _add('frames', 1);
-  _add('states', s.states.length);
+  _add('moved changes', s.moved?.length ?? 0);
   final maps = <Object>{};
-  for (final st in s.states.values) {
-    if (maps.add(st.pose)) _add('pose joints', st.pose.length);
-    if (maps.add(st.absolutePose)) _add('pose joints', st.absolutePose.length);
-    _add('state props', st.properties.length + st.transientProperties.length);
-  }
   for (final m in [...s.world.poses.values, ...s.world.absolutePoses.values]) {
-    if (m != null && maps.add(m)) _add('world-only pose joints', m.length);
+    if (m != null && maps.add(m)) _add('pose joints', m.length);
   }
   _add('world poses', s.world.poses.length + s.world.absolutePoses.length);
   _add('anchors', s.world.anchors.length);
