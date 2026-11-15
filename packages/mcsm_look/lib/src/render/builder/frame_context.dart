@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../frame_plan.dart';
 import '../shader_index.dart';
+import 'frame_slots.dart';
 import 'screen_keep.dart';
 
 /// The exe's full-screen quad (position, then UV and corner index):
@@ -43,12 +44,21 @@ const linearClamp = SamplerState(
 /// order Minecraft2.exe records them (formats/s2/frame.md "The frame's
 /// passes"). The pass builders add to it; [plan] is the result.
 class FrameContext {
+  /// [slots]: the view's kept scratch and published objects (the main
+  /// view's frames); without, the frame's collections are its own.
   FrameContext(
     this.index, {
     this.width = 1280,
     this.height = 720,
     this.screens,
-  });
+    FrameSlots? slots,
+  }) : _slots = slots,
+       frameBlocks = slots?.begin() ?? HashMap.identity(),
+       targets = slots?.targets ?? <String, TargetSpec>{},
+       buffers = slots?.buffers ?? <String, BufferSpec>{},
+       passes = slots?.passes ?? <PassPlan>[];
+
+  final FrameSlots? _slots;
   final ShaderIndex index;
 
   /// Last frame's full-screen draws, given again when the same ([screen]).
@@ -56,18 +66,21 @@ class FrameContext {
 
   /// The 3D view's render size.
   final int width, height;
-  final targets = <String, TargetSpec>{};
-  final buffers = <String, BufferSpec>{};
-  final passes = <PassPlan>[];
+  final Map<String, TargetSpec> targets;
+  final Map<String, BufferSpec> buffers;
+  final List<PassPlan> passes;
 
   /// The frame roles' bytes ([FramePlan.frameBlocks]).
-  final frameBlocks = HashMap<Uint8List, Uint8List>.identity();
+  final Map<Uint8List, Uint8List> frameBlocks;
 
   /// What the frame could not build as the exe does (a program the slice
   /// lacks), for the checks and the player's log.
   final warnings = <String>[];
 
+  /// The frame's plan: with slots, its objects published by comparison
+  /// with the last frame's (FrameSlots.publish).
   FramePlan get plan =>
+      _slots?.publish(frameBlocks) ??
       FramePlan(targets, passes, buffers: buffers, frameBlocks: frameBlocks);
 
   /// [role]'s block, with [bytes] as its bytes this frame.
@@ -132,6 +145,7 @@ class FrameContext {
     List<Attachment> colors, {
     Attachment? depth,
   }) {
+    if (_slots case final s?) return s.pass(name, colors, depth);
     final p = RenderPassPlan(name, colors, depth, []);
     passes.add(p);
     return p;

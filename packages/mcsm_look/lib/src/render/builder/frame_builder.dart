@@ -13,6 +13,7 @@ import '../lighting/light_env.dart';
 import '../lighting/light_env_model.dart';
 import '../shader_index.dart';
 import 'frame_context.dart';
+import 'frame_slots.dart';
 import 'frame_targets.dart';
 import 'mesh_draws.dart';
 import 'mesh_passes.dart';
@@ -32,6 +33,9 @@ class FrameMemory {
 
   /// The full-screen draws of this memory's frames (FrameContext.screen).
   final screens = ScreenDrawKeep();
+
+  /// The drawn view's frame scratch and published objects (FrameSlots).
+  final slots = FrameSlots();
 
   /// The scene clock (sMaterialSceneTime): the exe adds each frame's step
   /// and wraps at six hours (formats/s2/frame.md "BufferScene").
@@ -550,7 +554,7 @@ class FrameBuilder {
     final t = ucrt.r32(memory.sceneTime + ucrt.r32(source.step));
     memory.sceneTime = t >= 21600 ? ucrt.r32(t - 21600) : t;
     advanceParticles(source);
-    final made = _frame(source);
+    final made = _frame(source, slots: memory.slots);
     if (made == null) return _uiOnly(source);
     final (f, viewMatrix) = made;
     final context = f.context;
@@ -622,6 +626,7 @@ class FrameBuilder {
       width: width,
       height: height,
       screens: memory.screens,
+      slots: memory.slots,
     );
     TargetNames.declare(context, backWidth: backWidth, backHeight: backHeight);
     final f = BuildFrame(
@@ -644,7 +649,13 @@ class FrameBuilder {
 
   /// A frame of [source]'s current camera on a context of its own, with
   /// the view matrix the next frame keeps; null when no camera shows.
-  (BuildFrame, List<double>)? _frame(FrameSource source, {FrameMemory? own}) {
+  /// [slots]: the drawn view's (a frame built for its plan); a warm-up's
+  /// frame builds on collections of its own.
+  (BuildFrame, List<double>)? _frame(
+    FrameSource source, {
+    FrameMemory? own,
+    FrameSlots? slots,
+  }) {
     final cam = source.camera;
     if (cam == null) return null;
     final view = CameraBufferView(
@@ -666,6 +677,7 @@ class FrameBuilder {
       width: width,
       height: height,
       screens: (own ?? memory).screens,
+      slots: slots,
     );
     TargetNames.declare(context, backWidth: backWidth, backHeight: backHeight);
     return (
