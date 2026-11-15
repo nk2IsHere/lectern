@@ -83,3 +83,19 @@ final class KeptList<E> extends ListBase<E> {
   @override
   bool get isNotEmpty => _length != 0;
 }
+
+/// [had] while it holds [now]'s elements (the same objects, in order),
+/// else a fixed-length copy of [now]: a list gathered in scratch each frame
+/// and kept from frame to frame while it holds (perf). Nothing may write
+/// the list returned.
+List<E> keptCopyOf<E>(List<E>? had, List<E> now) {
+  final n = now.length;
+  if (had != null && had.length == n) {
+    var same = true;
+    for (var i = 0; i < n && same; i++) {
+      same = identical(had[i], now[i]);
+    }
+    if (same) return had;
+  }
+  return List.of(now, growable: false);
+}

@@ -163,4 +163,16 @@ void main() {
     }
     expect(m.keys.toList(), [0, 1, 2, 3, 4]);
   });
+
+  test('keptCopyOf keeps a list while it holds the same objects', () {
+    final a = Object(), b = Object();
+    final first = keptCopyOf(null, [a, b]);
+    expect(first, [a, b]);
+    expect(() => (first as List<Object>).add(a), throwsUnsupportedError);
+    expect(identical(keptCopyOf(first, [a, b]), first), isTrue);
+    final swapped = keptCopyOf(first, [b, a]);
+    expect(identical(swapped, first), isFalse);
+    expect(swapped, [b, a]);
+    expect(keptCopyOf(swapped, [b]), [b]);
+  });
 }
