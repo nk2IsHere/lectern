@@ -1,6 +1,27 @@
+import 'dart:typed_data';
+
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 double _f(double x) => ucrt.r32(x);
+
+// The list forms' inputs copied in once, each element read once through
+// the list (a typed list read through List<double> boxes per read, and the
+// products read each element four times), and the result copied out.
+final _ma = Float64List(16), _mb = Float64List(16), _mo = Float64List(16);
+
+void _copyIn(List<double> from, Float64List to) {
+  for (var i = 0; i < 16; i++) {
+    to[i] = from[i];
+  }
+}
+
+List<double> _copyOut(Float64List from) {
+  final out = List<double>.filled(16, 0);
+  for (var i = 0; i < 16; i++) {
+    out[i] = from[i];
+  }
+  return out;
+}
 
 /// A 4×4 matrix inverse as Minecraft2.exe computes it (its Matrix4
 /// inverse: cofactors, one reciprocal of the determinant, each step a
@@ -8,7 +29,14 @@ double _f(double x) => ucrt.r32(x);
 /// zero determinant gives the identity (formats/s2/frame.md "Matrices").
 /// Generated from the exe by the research script sse_to_dart.py.
 List<double> matrixInverse(List<double> a) {
-  final out = List<double>.filled(16, 0);
+  _copyIn(a, _ma);
+  matrixInverseInto(_ma, _mo);
+  return _copyOut(_mo);
+}
+
+/// [matrixInverse] of [a] written into [out] (not [a]): typed, so a
+/// read or write boxes no double (perf).
+void matrixInverseInto(Float64List a, Float64List out) {
   final t1 = _f(a[2] * a[5]);
   final t2 = _f(a[0] * a[6]);
   final t3 = _f(a[7] * a[2]);
@@ -55,7 +83,13 @@ List<double> matrixInverse(List<double> a) {
   final t44 = _f(t42 + t40);
   final t45 = _f(t44 - t43);
   if (t45 == 0) {
-    return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    out
+      ..fillRange(0, 16, 0)
+      ..[0] = 1
+      ..[5] = 1
+      ..[10] = 1
+      ..[15] = 1;
+    return;
   }
   final t46 = _f(a[9] * a[6]);
   final t47 = _f(a[10] * a[5]);
@@ -194,13 +228,20 @@ List<double> matrixInverse(List<double> a) {
   out[14] = t166;
   out[13] = t162;
   out[15] = t165;
-  return out;
 }
 
 /// The exe's 4×4 matrix product `a · b` (rows of [a] times columns of
 /// [b], sums left to right), on 16 floats in memory order.
 List<double> matrixMultiply(List<double> a, List<double> b) {
-  final out = List<double>.filled(16, 0);
+  _copyIn(a, _ma);
+  _copyIn(b, _mb);
+  matrixMultiplyInto(_ma, _mb, _mo);
+  return _copyOut(_mo);
+}
+
+/// [matrixMultiply] of [a] and [b] written into [out] (neither of them):
+/// typed, so a read or write boxes no double (perf).
+void matrixMultiplyInto(Float64List a, Float64List b, Float64List out) {
   final t1 = _f(a[1] * b[4]);
   final t2 = _f(a[2] * b[8]);
   final t3 = _f(a[0] * b[0]);
@@ -329,5 +370,4 @@ List<double> matrixMultiply(List<double> a, List<double> b) {
   final t112 = _f(t110 + t108);
   out[14] = t111;
   out[15] = t112;
-  return out;
 }

@@ -109,21 +109,19 @@ Uint8List bufferObject(
   Float32List? prevWorld,
 }) {
   final b = ConstantBlock(members);
-  final scale = Float32List(16)
+  // In scratch, typed (perf: two matrices, two lists of boxed doubles and
+  // six rows per moved agent a frame).
+  final scale = _scale
+    ..fillRange(0, 16, 0)
     ..[0] = ucrt.r32(o.globalScale * o.axisScale[0])
     ..[5] = ucrt.r32(o.globalScale * o.axisScale[1])
     ..[10] = ucrt.r32(o.globalScale * o.axisScale[2])
     ..[15] = 1;
-  final w = _mul(scale, world);
-  final p = prevWorldDelta(world, prevWorld);
+  final w = _mulInto(scale, world, _world);
+  final p = _prevWorldDeltaInto(world, prevWorld ?? world, _delta);
   for (var r = 0; r < 3; r++) {
-    b.set('sWorldMatrix', [w[r], w[4 + r], w[8 + r], w[12 + r]], element: r);
-    b.set('sPrevWorldMatrix', [
-      p[r],
-      p[4 + r],
-      p[8 + r],
-      p[12 + r],
-    ], element: r);
+    b.put4('sWorldMatrix', w[r], w[4 + r], w[8 + r], w[12 + r], element: r);
+    b.put4('sPrevWorldMatrix', p[r], p[4 + r], p[8 + r], p[12 + r], element: r);
   }
   b.put('sObjectAlpha', o.objectAlpha);
   b.put('sObjectMaterialTime', o.materialTime);
@@ -236,6 +234,36 @@ final _gamma = ucrt.f32FromBits(0x400ccccd);
 List<double> prevWorldDelta(List<double> world, List<double>? prevWorld) =>
     matrixMultiply(_rigidInverse(world), prevWorld ?? world);
 
+/// [prevWorldDelta] of float32 matrices into [out], typed throughout.
+Float64List _prevWorldDeltaInto(
+  Float32List world,
+  Float32List prev,
+  Float64List out,
+) {
+  final inv = _inverse;
+  for (var i = 0; i < 3; i++) {
+    for (var j = 0; j < 3; j++) {
+      inv[i * 4 + j] = world[j * 4 + i];
+    }
+    final x = ucrt.r32(world[12] * world[i * 4]);
+    final y = ucrt.r32(world[13] * world[i * 4 + 1]);
+    final z = ucrt.r32(world[14] * world[i * 4 + 2]);
+    inv[12 + i] = -ucrt.r32(ucrt.r32(x + y) + z);
+    inv[i * 4 + 3] = 0;
+  }
+  inv[15] = 1;
+  final b = _prev;
+  for (var i = 0; i < 16; i++) {
+    b[i] = prev[i];
+  }
+  matrixMultiplyInto(inv, b, out);
+  return out;
+}
+
+final _scale = Float32List(16), _world = Float32List(16);
+final _inverse = Float64List(16), _prev = Float64List(16);
+final _delta = Float64List(16);
+
 /// The inverse of a rotation-and-translation [m] in memory order (row
 /// vectors): the rotation's transpose and −(t · Rᵀ), each sum in float32.
 List<double> _rigidInverse(List<double> m) {
@@ -253,8 +281,7 @@ List<double> _rigidInverse(List<double> m) {
   return o;
 }
 
-Float32List _mul(Float32List a, Float32List b) {
-  final o = Float32List(16);
+Float32List _mulInto(Float32List a, Float32List b, Float32List o) {
   for (var i = 0; i < 4; i++) {
     for (var j = 0; j < 4; j++) {
       var s = ucrt.r32(a[i * 4] * b[j]);
