@@ -22,8 +22,48 @@ _AgentKeys _agentKeysIn(
     }
   }
   final k = _AgentKeys(a);
+  if (had != null && identical(had.$3, a.keysSet)) {
+    _inherit(k, had.$2 as _AgentKeys, a);
+  }
   memo[a.name] = (v, k, a.keysSet);
   return k;
+}
+
+/// [d]'s material buffers made with its reads recorded per material, as
+/// well as for the agent (drawMaterial's miss path; the closure only here).
+MaterialBuffers _newMaterial(_AgentKeys k, MeshDraw d) {
+  final reads = k.materialReads[d.material] = <String, Object?>{};
+  Object? read(String key) {
+    final v = k._read(key);
+    if (!reads.containsKey(key)) reads[key] = _snap(v);
+    return v;
+  }
+
+  return materialBuffers(
+    d.material,
+    materialKeys: d.chain,
+    agentKeys: read,
+    draw: MaterialDrawInputs(time: keyFloat(read, 'Render Material Time', 0)),
+  );
+}
+
+/// Into [k] (an agent's keys made anew, a read having changed) the
+/// materials of [old] whose own reads still read the same on [a], their
+/// reads recorded for [k] too (perf: an agent whose alpha, scale or one
+/// material's value animates made every material of its meshes again each
+/// frame).
+void _inherit(_AgentKeys k, _AgentKeys old, SceneAgent a) {
+  old.materialReads.forEach((m, reads) {
+    if (!_readsHold(reads, a)) return;
+    final buffers = old.materials[m];
+    if (buffers == null) return;
+    k.materials[m] = buffers;
+    k.materialReads[m] = reads;
+    if (old.materialTextures[m] case final t?) k.materialTextures[m] = t;
+    reads.forEach((key, value) {
+      if (!k._reads.containsKey(key)) k._reads[key] = value;
+    });
+  });
 }
 
 /// Whether every key in [reads] reads on [a] as it did: walked by forEach
