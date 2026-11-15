@@ -44,6 +44,10 @@ void main(List<String> args) {
       node.add(_frames(stack, keepSdk), bytes / perFrame / 1e6);
     }
   }
+  // The isolates are added under the root directly: its total is theirs.
+  for (final c in root.children.values) {
+    root.total += c.total;
+  }
   final top = root.children.length == 1 ? root.children.values.single : root;
   if (opts.containsKey('tree') || !opts.containsKey('html')) {
     final min = double.tryParse(opts['min'] ?? '') ?? 0.01;
