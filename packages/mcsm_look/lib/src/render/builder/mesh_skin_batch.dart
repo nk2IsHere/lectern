@@ -97,30 +97,40 @@ int _newSource(_SkinPool pool, MeshDraw d) {
 /// The frame's one skinning dispatch over [all], or null when none poses.
 DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {
   final pool = _pool(f);
-  final posed = <(_Skinned, Float32List, Uint8List)>[];
+  // The posed meshes and the tables in kept scratch, the tables copied only
+  // when they differ from the kept ones (perf: a record per mesh, the
+  // tables, a groups list and a view per mesh a frame).
+  final skinned = _posed..clear(), palettes0 = _palettes..clear();
+  final objects = _objects..clear();
   var floats = 0;
-  for (final s in all) {
+  for (var i = 0; i < all.length; i++) {
+    final s = all[i];
     final d = s.draw;
     final palette = d.agent.bones?.call(d.mesh.bones);
     if (palette == null) {
       f.context.warnings.add('${d.agent.name}/${d.stem}: no skeleton pose');
       continue;
     }
-    posed.add((s, palette, drawObjectBlock(f, d)));
+    skinned.add(s);
+    palettes0.add(palette);
+    objects.add(drawObjectBlock(f, d));
     floats += palette.length + 12;
   }
-  if (posed.isEmpty) return null;
-  final keep = pool.kept[posed.first.$1.draw.agent.name] ??= _KeptBatch(
-    posed.first.$1.draw.agent.name,
+  if (skinned.isEmpty) return null;
+  final n0 = skinned.length;
+  final keep = pool.kept[skinned[0].draw.agent.name] ??= _KeptBatch(
+    skinned[0].draw.agent.name,
   );
   // The palettes, then each mesh's object rows: BufferObject's world matrix,
   // its first member (three vec4s).
   if (keep.texels.length < floats) keep.texels = Float32List(floats * 2);
   final texels = keep.texels;
-  final rows = Uint32List(posed.length * 12);
-  final groups = <int>[];
+  if (_rows.length < n0 * 12) _rows = Uint32List(n0 * 24);
+  final rows = _rows..fillRange(0, n0 * 12, 0);
+  var groupCount = 0;
   var at = 0;
-  for (final (i, (s, palette, _)) in posed.indexed) {
+  for (var i = 0; i < n0; i++) {
+    final s = skinned[i], palette = palettes0[i];
     final d = s.draw;
     final n = d.mesh.vertexCount;
     final (srcStride, _) = d.mesh.vertexBuffer(0);
@@ -133,27 +143,37 @@ DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {
       ..[i * 12 + 4] = srcStride
       ..[i * 12 + 5] = s.stride
       ..[i * 12 + 6] = at >> 2
-      ..[i * 12 + 8] = groups.length;
-    for (var g = 0; g < (n + 63) >> 6; g++) {
-      groups.add(i);
+      ..[i * 12 + 8] = groupCount;
+    final g = (n + 63) >> 6;
+    if (_groups.length < groupCount + g) {
+      _groups = Uint32List((groupCount + g) * 2)..setAll(0, _groups);
     }
+    _groups.fillRange(groupCount, groupCount + g, i);
+    groupCount += g;
     at += palette.length;
   }
-  for (final (i, (_, _, object)) in posed.indexed) {
+  final objectFloats = _objectFloats, objectBytes = _objectBytes;
+  for (var i = 0; i < n0; i++) {
+    final object = objects[i];
     rows[i * 12 + 7] = at >> 2;
-    final bytes = ByteData.sublistView(object);
+    final len = object.length < 48 ? object.length : 48;
+    objectBytes.setRange(0, len, object);
     for (var k = 0; k < 12 && k * 4 + 4 <= object.length; k++) {
-      texels[at + k] = bytes.getFloat32(k * 4, Endian.little);
+      texels[at + k] = objectFloats[k];
     }
     at += 12;
   }
   f.context.buffer(skinBatchOut, pool.outBytes);
-  final rowBytes = rows.buffer.asUint8List();
-  final groupBytes = Uint32List.fromList(groups).buffer.asUint8List();
+  final rowBytes = Uint8List.sublistView(rows, 0, n0 * 12);
+  final groupBytes = Uint8List.sublistView(_groups, 0, groupCount);
   // The tables as last frame's objects while they hold byte for byte (most
   // frames keep the same skinned set), so the dispatch is kept too.
-  final meshes = _same(keep.meshes, rowBytes) ? keep.meshes! : rowBytes;
-  final groupTable = _same(keep.groups, groupBytes) ? keep.groups! : groupBytes;
+  final meshes = _same(keep.meshes, rowBytes)
+      ? keep.meshes!
+      : Uint8List.fromList(rowBytes);
+  final groupTable = _same(keep.groups, groupBytes)
+      ? keep.groups!
+      : Uint8List.fromList(groupBytes);
   final palettes = f.context.role(
     keep.role,
     Uint8List.sublistView(texels, 0, floats),
@@ -172,7 +192,7 @@ DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {
   return keep.plan = DispatchPlan(
     'skin batch',
     id,
-    [groups.length, 1, 1],
+    [groupCount, 1, 1],
     StageResources(
       textures: {
         'sSkinningBuffer': BufferTexture(palettes, 'R32G32B32A32_FLOAT'),
@@ -186,6 +206,14 @@ DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {
     ),
   );
 }
+
+/// [_finishBatched]'s scratch, kept from frame to frame.
+final _posed = KeptList<_Skinned>();
+final _palettes = KeptList<Float32List>();
+final _objects = KeptList<Uint8List>();
+var _rows = Uint32List(256), _groups = Uint32List(1024);
+final _objectBytes = Uint8List(48);
+final _objectFloats = Float32List.view(_objectBytes.buffer);
 
 bool _same(Uint8List? a, Uint8List b) {
   if (a == null || a.length != b.length) return false;
