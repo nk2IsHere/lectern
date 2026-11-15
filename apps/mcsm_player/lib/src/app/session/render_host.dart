@@ -351,17 +351,21 @@ class RenderHost {
     for (final w in b.warnings) {
       _once('renderer: $w');
     }
-    if (onTiming case final t?) {
-      for (final MapEntry(:key, :value) in b.timings.entries) {
-        t(
-          key.startsWith('count.')
-              ? 'count.render.${key.substring(6)}'
-              : 'render.$key',
-          value,
-        );
-      }
-    }
+    if (onTiming != null) b.timings.forEach(_timing_);
   }
+
+  // The section names made once per key (perf: two strings per timing a
+  // frame), the map walked by forEach.
+  final _timingNames = <String, String>{};
+
+  void _timing(String key, double value) => onTiming?.call(
+    _timingNames[key] ??= key.startsWith('count.')
+        ? 'count.render.${key.substring(6)}'
+        : 'render.$key',
+    value,
+  );
+
+  late final _timing_ = _timing;
 
   /// What agents new to [b]'s frame could draw, made ready, so a cut to
   /// them later does not stall.
