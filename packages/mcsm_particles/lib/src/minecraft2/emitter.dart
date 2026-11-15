@@ -31,6 +31,12 @@ class Emitter {
   /// node with Local Position and Rotation), and last frame's.
   final world = Matrix4.identity(), _prevWorld = Matrix4.identity();
   final _prevPos = Vector3.zero();
+
+  /// [update]'s scratch.
+  final _m = Matrix4.zero(), _local = Matrix4.zero();
+  final _rot = Matrix3.zero();
+  final _pos = Vector3.zero(), _d = Vector3.zero();
+  static final _one = Vector3.all(1);
   final velocity = Vector3.zero();
 
   /// The jump a world-space bucket adds to its particles this frame.
@@ -95,24 +101,39 @@ class Emitter {
     teleport.setZero();
     // The emitter world: the agent's translation, its rotation when
     // inherited, then Local Position and Rotation.
-    final m = Matrix4.identity()..setTranslation(agentWorld.getTranslation());
-    final rot = agentWorld.getRotation();
+    // In the emitter's scratch, the same operations as the allocating
+    // forms (perf: eight matrices and vectors per emitter a frame).
+    final aw = agentWorld.storage;
+    final m = _m
+      ..setIdentity()
+      ..setTranslationRaw(aw[12], aw[13], aw[14]);
+    agentWorld.copyRotation(_rot);
+    final rot = _rot;
     if (k.inheritRotation) m.setRotation(rot);
     _agentRotation
       ..setFromRotation(rot)
       ..normalize();
-    final local = Matrix4.compose(
-      k.localPosition,
-      k.localRotation,
-      Vector3.all(1),
-    );
-    world.setFrom(m * local as Matrix4);
-    final pos = world.getTranslation();
+    final local = _local
+      ..setFromTranslationRotationScale(
+        k.localPosition,
+        k.localRotation,
+        _one,
+      );
+    world
+      ..setFrom(m)
+      ..multiply(local);
+    final ws = world.storage;
+    final pos = _pos..setValues(ws[12], ws[13], ws[14]);
     velocity.setZero();
     if (_placed && dt > 0) {
-      velocity.setFrom((pos - _prevPos)..scale(1 / dt));
+      velocity
+        ..setFrom(pos)
+        ..sub(_prevPos)
+        ..scale(1 / dt);
       if (k.teleport >= 0 && velocity.length > k.teleport) {
-        teleport.setFrom(pos - _prevPos);
+        teleport
+          ..setFrom(pos)
+          ..sub(_prevPos);
       }
     }
     // The previous matrix follows the emitter while nothing lives (and on
@@ -184,7 +205,8 @@ class Emitter {
     _delay += step;
     if (_delay < k.spawnDelay) return;
     if (k.spawnDistance > 0) {
-      final d = pos - _prevWorld.getTranslation();
+      final pw = _prevWorld.storage;
+      final d = _d..setValues(pos.x - pw[12], pos.y - pw[13], pos.z - pw[14]);
       _acc = d.length2 / k.spawnDistance;
     }
     if (k.burst >= 0) {
