@@ -42,12 +42,11 @@ const _slices = 16;
 /// reversed depth. [ORACLE2 first choice, eids 3285–3367]
 /// A blended draw writes depth only with `Render Depth Write Alpha` (the
 /// dialog timer's masks). [ORACLE2 first choice, eids 3312, 3314]
-DrawState _uiState(DrawState s, MeshDraw d) => DrawState(
+DrawState _uiState(DrawState s, bool depthWrite) => DrawState(
   cull: s.cull,
   frontCounterClockwise: s.frontCounterClockwise,
   depthTest: true,
-  depthWrite:
-      !d.translucent || d.agent.keys('Render Depth Write Alpha') == true,
+  depthWrite: depthWrite,
   depthFunc: 'greaterEqual',
   blends: const [
     Blend(
@@ -150,22 +149,29 @@ void _clustering(BuildFrame u, int k) {
   final grid = c.targets[TargetNames.lightGrid]!;
   final d = PostDraws(u);
   d.dispatch(
-    'uiLightClustering $k ${u.cameraState.agent}',
+    (_clusterNames[k] ??= {})[u.cameraState.agent] ??=
+        'uiLightClustering $k ${u.cameraState.agent}',
     d.program('CS_LightClustering'),
     [(grid.width + 3) ~/ 4, (grid.height + 3) ~/ 4, _slices ~/ 4],
     blocks: {
       'BufferCamera': d.camera(grid.width, grid.height),
       ...drawLightBlocks(u, 0, 0),
     },
-    textures: {
-      'sLightEnvDepthParameters': BufferTexture(
-        _uiDepthParameters,
-        'R32G32B32A32_FLOAT',
-      ),
-    },
-    storage: {'u0': const ImageRef(TargetNames.lightGrid)},
+    textures: _clusterTextures,
+    storage: _clusterStorage,
   );
 }
+
+// Made once (perf: a name, texture and two maps per view a frame; the
+// dispatch copies what it keeps).
+final _clusterNames = <int, Map<String?, String>>{};
+final _clusterTextures = {
+  'sLightEnvDepthParameters': BufferTexture(
+    _uiDepthParameters,
+    'R32G32B32A32_FLOAT',
+  ),
+};
+const _clusterStorage = {'u0': ImageRef(TargetNames.lightGrid)};
 
 /// A text's sub-index in the blended key: past every batch's (its index
 /// plus 2), its glyphs one more.
@@ -207,7 +213,7 @@ void _draws(BuildFrame u, int k, String target) {
     final (key, _) = meshBlendedKey(u, d);
     (lists[_renderList(d.agent.keys)][d.agent.name] ??= []).add((
       key,
-      _restate(draw, _uiState(draw.state, d)),
+      _restated(draw, d),
     ));
   }
   for (final a in u.source.agents) {
@@ -261,6 +267,23 @@ void _draws(BuildFrame u, int k, String target) {
       .draws
       .addAll([for (final i in items) i.$2]);
 }
+
+/// [draw] in the UI state: the one made last for the same draw while its
+/// depth write holds (perf: a draw and its state per UI mesh a frame, which
+/// the codec then sent anew; the kept one goes by id).
+DrawPlan _restated(DrawPlan draw, MeshDraw d) {
+  final depthWrite =
+      !d.translucent || d.agent.keys('Render Depth Write Alpha') == true;
+  final had = _restatedOf[draw];
+  if (had != null && had.depthWrite == depthWrite) return had.plan;
+  final plan = _restate(draw, _uiState(draw.state, depthWrite));
+  _restatedOf[draw] = (depthWrite: depthWrite, plan: plan);
+  return plan;
+}
+
+final _restatedOf = Expando<({bool depthWrite, DrawPlan plan})>(
+  'ui restated draws',
+);
 
 DrawPlan _restate(DrawPlan d, DrawState state) => DrawPlan(
   label: d.label,

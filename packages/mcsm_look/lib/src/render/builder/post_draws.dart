@@ -304,12 +304,25 @@ class PostDraws {
   /// passes, which draw only where edges are, need it [ORACLE2 A2 capture:
   /// their targets read zero elsewhere], and the full-screen passes
   /// overwrite every texel anyway.
+  ///
+  /// One object per target and view (both are immutable; perf: one per
+  /// full-screen draw a frame).
   static Attachment cleared(String target, {bool srgb = false}) =>
-      Attachment(target, clear: const [0, 0, 0, 0], srgb: srgb);
+      (srgb ? _clearedSrgb : _cleared)[target] ??= Attachment(
+        target,
+        clear: const [0, 0, 0, 0],
+        srgb: srgb,
+      );
 
-  /// The target [name] as a whole texture ([srgb]: through an sRGB view).
+  /// The target [name] as a whole texture ([srgb]: through an sRGB view),
+  /// one object per name and view.
   static TargetTexture tex(String name, {bool srgb = false}) =>
-      TargetTexture(name, srgb: srgb);
+      (srgb ? _texSrgb : _tex)[name] ??= TargetTexture(name, srgb: srgb);
+
+  static final _cleared = <String, Attachment>{};
+  static final _clearedSrgb = <String, Attachment>{};
+  static final _tex = <String, TargetTexture>{};
+  static final _texSrgb = <String, TargetTexture>{};
 }
 
 /// [PostDraws._samplerSlots] and [PostDraws._declared] by shader index and
