@@ -91,9 +91,17 @@ class FrameContext {
 
   /// Declares frame buffer [name].
   String buffer(String name, int size, {Uint8List? initial}) {
-    buffers[name] = BufferSpec(size, initial: initial);
+    // The spec as last declared while the same (perf: one per buffer a
+    // frame; the codec and runner see the same object).
+    final had = _bufferSpecs[name];
+    buffers[name] =
+        had != null && had.size == size && identical(had.initial, initial)
+        ? had
+        : _bufferSpecs[name] = BufferSpec(size, initial: initial);
     return name;
   }
+
+  static final _bufferSpecs = <String, BufferSpec>{};
 
   /// The engine program of [effect] with [features] (ShaderIndex.engine).
   Program program(

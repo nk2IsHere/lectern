@@ -86,7 +86,8 @@ final class _DrawFixed {
 /// frame has a few, looked through in turn (a joined key was a string to
 /// build per draw made).
 gpu.Viewport _viewportOf(List<double> v) {
-  for (final (k, viewport) in _viewports) {
+  for (var n = 0; n < _viewports.length; n++) {
+    final (k, viewport) = _viewports[n];
     if (k.length != v.length) continue;
     var same = true;
     for (var i = 0; i < v.length && same; i++) {
@@ -114,7 +115,8 @@ final _viewports = <(List<double>, gpu.Viewport)>[];
 /// factors and operations), so a pass compares the one it set last by
 /// identity; a frame has a few, looked through in turn.
 _FixedBlend _fixedBlend(Blend b) {
-  for (final f in _blendsByValue) {
+  for (var n = 0; n < _blendsByValue.length; n++) {
+    final f = _blendsByValue[n];
     final k = f.blend;
     if (k.enabled == b.enabled &&
         _sameOps(k.color, b.color) &&
@@ -213,7 +215,10 @@ extension _RunnerRecord on FrameRunner {
       }
       var k = views.length;
       if (g.streams.isNotEmpty) {
-        for (final view in fixed.streamViewsFor(this, g)) {
+        // By index (perf: an iterator per draw).
+        final streams = fixed.streamViewsFor(this, g);
+        for (var n = 0; n < streams.length; n++) {
+          final view = streams[n];
           if (state.newVertex(k, view)) pass.bindVertexBuffer(view, slot: k);
           k++;
         }

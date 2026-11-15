@@ -2,6 +2,8 @@ import 'dart:collection';
 import 'dart:ffi';
 import 'dart:typed_data';
 
+import 'package:mcsm_kept/mcsm_kept.dart';
+
 import 'frame_plan.dart';
 import 'plan_codec.dart';
 
@@ -178,6 +180,44 @@ class PlanReader {
   /// The last plan's targets (a plan with the same ones names them so).
   Map<String, TargetSpec>? _lastTargets;
 
+  /// The plan's buffers: last plan's map again while every entry is the
+  /// same (its name, size and initial bytes' object; perf: a map and a
+  /// spec per buffer each frame).
+  Map<String, BufferSpec> _buffers() {
+    final n = _int();
+    final names = _bufferNames..clear(), sizes = _bufferSizes..clear();
+    final initials = _bufferInitials..clear();
+    for (var k = 0; k < n; k++) {
+      names.add(_string());
+      initials.add(_block());
+      sizes.add(_int());
+    }
+    final last = _lastBuffers;
+    if (last != null && last.length == n) {
+      var k = 0, same = true;
+      for (final name in last.keys) {
+        final spec = last[name]!;
+        if (!identical(name, names[k]) ||
+            spec.size != sizes[k] ||
+            !identical(spec.initial, initials[k])) {
+          same = false;
+          break;
+        }
+        k++;
+      }
+      if (same) return last;
+    }
+    final out = <String, BufferSpec>{
+      for (var k = 0; k < n; k++)
+        names[k]: BufferSpec(sizes[k], initial: initials[k]),
+    };
+    return _lastBuffers = out;
+  }
+
+  Map<String, BufferSpec>? _lastBuffers;
+  final _bufferNames = KeptList<String>(), _bufferSizes = KeptList<int>();
+  final _bufferInitials = KeptList<Uint8List?>();
+
   FramePlan _plan() {
     final count = _int();
     final Map<String, TargetSpec> targets;
@@ -192,12 +232,7 @@ class PlanReader {
       }
     }
     _lastTargets = targets;
-    final buffers = <String, BufferSpec>{};
-    for (var n = _int(); n > 0; n--) {
-      final name = _string();
-      final initial = _block();
-      buffers[name] = BufferSpec(_int(), initial: initial);
-    }
+    final buffers = _buffers();
     final frameBlocks = HashMap<Uint8List, Uint8List>.identity();
     for (var n = _int(); n > 0; n--) {
       final role = _block()!;
