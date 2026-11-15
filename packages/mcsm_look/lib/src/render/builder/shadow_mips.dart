@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../frame_plan.dart';
+import '../shader_index.dart' show Program;
 import 'frame_builder.dart';
 import 'frame_context.dart';
 import 'frame_targets.dart';
@@ -56,9 +57,25 @@ void atlasMips(BuildFrame f, int layer, List<AtlasRect> rects) {
   final d = PostDraws(f);
   for (var mip = 1; mip < atlas.mips; mip++) {
     final w = atlas.width >> mip, h = atlas.height >> mip;
-    final pass = c.renderPass('atlasMip L$layer M$mip', [
-      Attachment(TargetNames.shadowAtlas, mip: mip, layer: layer),
-    ]);
+    // The pass's name and attachments, and the draw offered to the keep,
+    // made once per layer and mip while its inputs hold (perf: a draw, its
+    // geometry, resources, lists and names per mip a frame; the keep still
+    // takes it each frame).
+    final memo = (_mips[layer] ??= {})[mip] ??= _MipMemo(layer, mip);
+    final pass = c.renderPass(memo.name, memo.colors);
+    final camera = d.camera(w, h);
+    final again = memo.made;
+    if (again != null &&
+        identical(memo.verts, verts) &&
+        identical(memo.camera, camera) &&
+        identical(memo.prog, prog) &&
+        memo.w == w &&
+        memo.h == h) {
+      pass.draws.add(
+        c.screens?.kept(pass.name, 0, again, c.frameBlocks) ?? again,
+      );
+      continue;
+    }
     final made = DrawPlan(
       label: 'atlasMip L$layer M$mip',
       vertex: prog.passes[0].vertex!,
@@ -80,7 +97,7 @@ void atlasMips(BuildFrame f, int layer, List<AtlasRect> rects) {
         ],
       ),
       viewport: [0, 0, w.toDouble(), h.toDouble(), 0, 1],
-      vertexResources: StageResources(blocks: {'BufferCamera': d.camera(w, h)}),
+      vertexResources: StageResources(blocks: {'BufferCamera': camera}),
       pixelResources: StageResources(
         textures: {
           'Sampler_sPostInput0': TargetTexture(
@@ -92,7 +109,32 @@ void atlasMips(BuildFrame f, int layer, List<AtlasRect> rects) {
         samplers: {0: linearClamp},
       ),
     );
+    memo
+      ..made = made
+      ..verts = verts
+      ..camera = camera
+      ..prog = prog
+      ..w = w
+      ..h = h;
     // The same quads and inputs as last frame: last frame's draw.
     pass.draws.add(c.screens?.kept(pass.name, 0, made, c.frameBlocks) ?? made);
   }
 }
+
+/// One layer's and mip's pass name and attachments, and the draw last
+/// offered to the keep with what it was made from ([atlasMips]).
+final class _MipMemo {
+  _MipMemo(int layer, int mip)
+    : name = 'atlasMip L$layer M$mip',
+      colors = List.unmodifiable([
+        Attachment(TargetNames.shadowAtlas, mip: mip, layer: layer),
+      ]);
+  final String name;
+  final List<Attachment> colors;
+  DrawPlan? made;
+  Uint8List? verts, camera;
+  Program? prog;
+  int w = 0, h = 0;
+}
+
+final _mips = <int, Map<int, _MipMemo>>{};
