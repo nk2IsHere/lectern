@@ -18,6 +18,9 @@ double _f(double x) => ucrt.r32(x);
 class ShadowCaster {
   ShadowCaster(this.draws);
   final List<MeshDraw> draws;
+
+  /// [meshBounds], once per caster (its draws never change).
+  Uint8List? _bounds;
 }
 
 /// The light environment's scene box and the key light's casters
@@ -68,7 +71,7 @@ ShadowSceneBounds _build(BuildFrame f) {
     lo.fillRange(0, 3, 0);
     hi.fillRange(0, 3, 0);
   }
-  final groups = _groups..clear(), reach = _reach..clear();
+  final groups = _groupsNow..clear(), reach = _reach..clear();
   final keyGroups = f.lights.keyLights.isEmpty
       ? 0xff
       : f.lights.keyLights.first.groups;
@@ -111,20 +114,56 @@ ShadowSceneBounds _build(BuildFrame f) {
         ).rect(rect.$1),
         rect.$2,
       );
-      lastGroup = lastReach ? groups[key] ??= [] : null;
+      lastGroup = lastReach ? _groupOf(groups, key).draws : null;
     }
     if (!lastReach) continue;
     lastGroup!.add(d);
   }
-  return ShadowSceneBounds(lo, hi, [
-    for (final g in groups.values) ShadowCaster(g),
-  ]);
+  // Each group's caster kept while it holds the same draws, the list of
+  // them too (perf: a list and a caster per group a frame; meshBounds
+  // memos by caster). Groups not met this frame drop out with the swap.
+  final casters = _casterScratch..clear();
+  for (final key in groups.keys) {
+    final g = groups[key]!, had = g.caster;
+    final draws = keptCopyOf(had?.draws, g.draws);
+    casters.add(
+      g.caster = had != null && identical(had.draws, draws)
+          ? had
+          : ShadowCaster(draws),
+    );
+  }
+  _groupsNow = _groupsLast..clear();
+  _groupsLast = groups;
+  _casters = keptCopyOf(_casters, casters);
+  return ShadowSceneBounds(lo, hi, _casters!);
 }
+
+/// [groups]' group of [key], last frame's (emptied) when it had one.
+_Group _groupOf(
+  KeptMap<(String, String), _Group> groups,
+  (String, String) key,
+) {
+  final had = groups[key];
+  if (had != null) return had;
+  final g = _groupsLast.remove(key) ?? _Group();
+  g.draws.clear();
+  return groups[key] = g;
+}
+
+/// A caster group: its draws gathered this frame and its kept caster.
+final class _Group {
+  final draws = KeptList<MeshDraw>();
+  ShadowCaster? caster;
+}
+
+var _groupsNow = KeptMap<(String, String), _Group>();
+var _groupsLast = KeptMap<(String, String), _Group>();
+final _casterScratch = KeptList<ShadowCaster>();
+List<ShadowCaster>? _casters;
 
 /// [_build]'s scratch, kept from frame to frame (perf: the maps, set and
 /// lists were new each frame): the casters by agent and mesh, whether each
 /// reaches the view, and [_newestFirst]'s agents, run starts and order.
-final _groups = KeptMap<(String, String), List<MeshDraw>>();
 final _reach = KeptMap<(String, String), bool>();
 final _seen = KeptSet<SceneAgent>.identity();
 final _keys = <String, Map<String, (String, String)>>{};
@@ -409,7 +448,9 @@ bool _overlaps(List<double> a, List<double> b) =>
 /// count. [ORACLE2 ep201 Treasure Room Intro, eids 1624–1650]
 /// Kept per mesh and batch list: the runner uploads a buffer once per
 /// object.
-Uint8List meshBounds(ShadowCaster c) {
+Uint8List meshBounds(ShadowCaster c) => c._bounds ??= _boundsOf(c);
+
+Uint8List _boundsOf(ShadowCaster c) {
   final mesh = c.draws.first.mesh;
   final key = [for (final d in c.draws) d.batchIndex].join(',');
   return (_bounds[mesh] ??= {})[key] ??= _meshBounds(c);
