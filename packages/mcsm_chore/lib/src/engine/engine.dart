@@ -714,3 +714,11 @@ enum _Pass { all, nonJoints, joints }
 /// other map. For packing a pose flat (perf: the sim isolate's snapshot).
 (SkeletonData, List<JointValue>)? poseJoints(Map<String, JointValue> pose) =>
     pose is _JointMap ? (pose._sk, pose._values) : null;
+
+/// [poseJoints]' skeleton alone, without the record (perf).
+SkeletonData? poseSkeleton(Map<String, JointValue> pose) =>
+    pose is _JointMap ? pose._sk : null;
+
+/// [poseJoints]' values alone, without the record (perf).
+List<JointValue>? poseValues(Map<String, JointValue> pose) =>
+    pose is _JointMap ? pose._values : null;

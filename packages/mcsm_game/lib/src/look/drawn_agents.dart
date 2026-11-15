@@ -108,7 +108,8 @@ class DrawnAgents {
     // keys hold): its stems joined made a string a frame (perf).
     final kept = _unionOf[a.meshes] ??= _union(a.meshes) ?? _noBox;
     final box = identical(kept, _noBox) ? null : kept;
-    return box == null || boxInView(box, viewWorldOf(a), planes);
+    // The view world into scratch: the test reads it at once (perf).
+    return box == null || boxInView(box, viewWorldOf(a, _viewWorld), planes);
   }
 
   /// [meshes]' union box (by their stems joined), null when one lacks
@@ -198,3 +199,5 @@ class DrawnAgents {
     mixed = {for (final s in r.list(r.str)) s};
   }
 }
+
+final _viewWorld = Float32List(16);

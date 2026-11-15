@@ -268,13 +268,21 @@ extension ChoreEngineFinish on ChoreEngine {
     final driven = m != null && m.hasMain;
     if (driven) {
       final q = m.main!.rotation;
-      final mix = [q.x, q.y, q.z, q.w];
       final key = lowerName(agent);
       final prev = _moverRotation[key];
-      if (_gateRead.containsKey(key)) _gateMoverRotation[key] ??= (prev,);
-      _moverRotation[key] = prev == null || m.coverage >= 0.99999
-          ? mix
-          : qslerp(prev, mix, m.coverage);
+      final gated = _gateRead.containsKey(key);
+      if (gated) _gateMoverRotation[key] ??= (prev,);
+      if (prev == null || m.coverage >= 0.99999) {
+        // Last frame's list again while it holds the same bits: the history
+        // lists are replaced, never written (perf: a list of four boxed
+        // doubles per driven agent a frame). A gated agent's gets a new
+        // one, apart from the gate's (snapshots keep them apart).
+        if (prev == null || gated || !_sameRotation(prev, q)) {
+          _moverRotation[key] = [q.x, q.y, q.z, q.w];
+        }
+      } else {
+        _moverRotation[key] = qslerp(prev, [q.x, q.y, q.z, q.w], m.coverage);
+      }
     }
     // Kept out of the frame's arena, in one of the agent's two kept states.
     return _stateFor(agent)._refill(
@@ -414,3 +422,12 @@ extension ChoreEngineFinish on ChoreEngine {
     }
   }
 }
+
+/// Whether [l] holds [q]'s components bit for bit (a sign of zero counts).
+bool _sameRotation(List<double> l, Quaternion q) =>
+    _sameBits(l[0], q.x) &&
+    _sameBits(l[1], q.y) &&
+    _sameBits(l[2], q.z) &&
+    _sameBits(l[3], q.w);
+
+bool _sameBits(double a, double b) => a == b && a.isNegative == b.isNegative;

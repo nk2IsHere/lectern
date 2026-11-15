@@ -10,6 +10,7 @@ import 'dart:ffi';
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show PoseReader;
 import 'package:vector_math/vector_math.dart';
 
@@ -166,17 +167,24 @@ final class PosePacker {
 
   /// This frame's packed form of each pose map (a state's pose and the
   /// world's are one map: one packed pose).
+  /// Kept: a map's `clear()` drops its tables (perf: grown again from
+  /// empty each frame).
   final _frame =
-      Map<Map<String, JointValue>, Map<String, JointValue>>.identity();
+      KeptMap<Map<String, JointValue>, Map<String, JointValue>>.identity();
 
   /// [pose] for the wire: packed when the engine made it over a skeleton,
   /// a shared empty map when empty, else itself.
   Map<String, JointValue> pack(Map<String, JointValue> pose) =>
-      _frame[pose] ??= switch (poseJoints(pose)) {
-        (final sk, final joints) => _packed(_ids[sk] ??= _register(sk), joints),
-        _ when pose.isEmpty => const <String, JointValue>{},
-        _ => pose,
-      };
+      _frame[pose] ??= _packOf(pose);
+
+  // Without poseJoints' record (perf: one per pose a frame).
+  Map<String, JointValue> _packOf(Map<String, JointValue> pose) {
+    final sk = poseSkeleton(pose);
+    if (sk != null) {
+      return _packed(_ids[sk] ??= _register(sk), poseValues(pose)!);
+    }
+    return pose.isEmpty ? const <String, JointValue>{} : pose;
+  }
 
   PackedPose _packed(int skeleton, List<JointValue> joints) {
     final st = store;

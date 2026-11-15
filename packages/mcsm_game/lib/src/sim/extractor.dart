@@ -58,6 +58,10 @@ class FrameExtractor {
   /// `MCSM_POSE_STORE=off`); null sends the engine's own maps.
   final PosePacker? _packer;
 
+  Map<String, JointValue>? _packOne(String _, Map<String, JointValue>? v) =>
+      v == null ? null : _packer!.pack(v);
+  late final _packOne_ = _packOne;
+
   final _cursorSets = <(double, double)>[];
   int _liveVersion = -1, _textureVersion = -1;
   int _propertyAgentsSent = 0, _logSent = 0, _entriesSent = -1;
@@ -302,7 +306,7 @@ class FrameExtractor {
 
     // Placement: anchors of every live agent (the first of a name), only
     // the changed ones as values.
-    var world = rt.world.takeDelta(
+    final world = rt.world.takeDelta(
       visitAnchors: (visit) {
         for (final named in game.scenes.liveAgentsByName) {
           for (var i = 0; i < named.length; i++) {
@@ -315,24 +319,12 @@ class FrameExtractor {
     final packer = _packer;
     List<(int, List<String>)> skeletons = const [];
     if (packer != null) {
-      Map<String, Map<String, JointValue>?> poses(
-        Map<String, Map<String, JointValue>?> m,
-      ) {
-        if (m.isEmpty) return m;
-        final out = <String, Map<String, JointValue>?>{};
-        m.forEach(
-          (key, value) => out[key] = value == null ? null : packer.pack(value),
-        );
-        return out;
+      // Packed in place: the delta's maps are its own, made this frame
+      // (AgentWorld._diff; perf: a map per delta and a delta a frame).
+      if (world.poses.isNotEmpty) world.poses.updateAll(_packOne_);
+      if (world.absolutePoses.isNotEmpty) {
+        world.absolutePoses.updateAll(_packOne_);
       }
-
-      world = WorldDelta(
-        locations: world.locations,
-        poses: poses(world.poses),
-        absolutePoses: poses(world.absolutePoses),
-        anchors: world.anchors,
-        removedLocations: world.removedLocations,
-      );
       if (packer.store case final store?) {
         final f = game.frame;
         world.poses.forEach((key, value) {

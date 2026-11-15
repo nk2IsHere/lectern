@@ -682,12 +682,15 @@ class AgentWorld {
       out.setFrom(parent);
     }
     if (joint == null) return out;
-    final j = jointLocal(agent, joint, pose: pose);
+    // Into scratch: multiplied in at once, after any parent's recursion
+    // (perf: a matrix per joint world a frame).
+    final j = jointLocal(agent, joint, pose: pose, into: _jointScratch);
     return j == null ? out : (out..multiply(j));
   }
 
-  /// [worldInto]'s parent matrices by depth.
+  /// [worldInto]'s parent matrices by depth, and its joint matrix.
   final _parents = <Matrix4>[];
+  final _jointScratch = Matrix4.zero();
   static final _one = Vector3(1, 1, 1);
 
   /// [agent]'s skeleton joint [joint] (a name or its Symbol) in the agent's
@@ -720,13 +723,21 @@ class AgentWorld {
     final p = pose ?? _poses[lowerName(agent)] ?? const {};
     // The engine's pose over this skeleton: its values by joint index (the
     // same values its name lookup gives).
-    final packed = poseJoints(p);
-    return JointPoser._(
-      sk,
-      p,
-      packed != null && identical(packed.$1, sk) ? packed.$2 : null,
-    );
+    final values = identical(poseSkeleton(p), sk) ? poseValues(p) : null;
+    // The poser holds only these references: the last one made for the
+    // agent again while they are the same objects (perf: a poser and a
+    // record per ask, several asks per agent a frame).
+    final had = _posers[agent];
+    if (had != null &&
+        identical(had._sk, sk) &&
+        identical(had._pose, p) &&
+        identical(had._byIndex, values)) {
+      return had;
+    }
+    return _posers[agent] = JointPoser._(sk, p, values);
   }
+
+  final _posers = <String, JointPoser>{};
 
   /// Lerp translation, shortest-arc slerp rotation (`Quaternion::Slerp`).
   static JointValue blend(JointValue a, JointValue b, double w) {
