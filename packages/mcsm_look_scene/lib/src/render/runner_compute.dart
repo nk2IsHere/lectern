@@ -16,15 +16,17 @@ extension _RunnerCompute on FrameRunner {
   /// [r]'s view in [state]'s [slot], again while its buffer is the one the
   /// view was made over.
   gpu.BufferView _keptView(_DispatchState state, int slot, BufferRef r) {
+    // One per frame in flight: a frame buffer's three copies take turns.
+    final at = slot * 3 + _frame;
     final b = _current[r.buffer];
-    final had = state.views[slot];
-    if (had != null && b != null && identical(state.viewOf[slot], b)) {
+    final had = state.views[at];
+    if (had != null && b != null && identical(state.viewOf[at], b)) {
       return had;
     }
     final view = _bufferView(r);
     state
-      ..views[slot] = view
-      ..viewOf[slot] = view.buffer;
+      ..views[at] = view
+      ..viewOf[at] = view.buffer;
     return view;
   }
 
@@ -297,10 +299,11 @@ final class _DispatchState {
   final List<gpu.McsmSampler> samplers;
   final List<(String, StorageRef)> storage;
 
-  /// Each frame-buffer binding's view and the buffer it is of, by slot:
-  /// the storage bindings, the indirect arguments, then the texel refs.
+  /// Each frame-buffer binding's view and the buffer it is of, by slot
+  /// (the storage bindings, the indirect arguments, then the texel refs)
+  /// and frame in flight.
   late final views = List<gpu.BufferView?>.filled(
-    storage.length + 1 + textures.length,
+    (storage.length + 1 + textures.length) * 3,
     null,
   );
   late final viewOf = List<gpu.DeviceBuffer?>.filled(views.length, null);
