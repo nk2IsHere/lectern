@@ -319,6 +319,11 @@ class PostDraws {
   static TargetTexture tex(String name, {bool srgb = false}) =>
       (srgb ? _texSrgb : _tex)[name] ??= TargetTexture(name, srgb: srgb);
 
+  /// Storage image [target] at [layer], one object per both.
+  static ImageRef image(String target, [int layer = 0]) =>
+      (_images[target] ??= {})[layer] ??= ImageRef(target, layer: layer);
+
+  static final _images = <String, Map<int, ImageRef>>{};
   static final _cleared = <String, Attachment>{};
   static final _clearedSrgb = <String, Attachment>{};
   static final _tex = <String, TargetTexture>{};

@@ -5,7 +5,6 @@ import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../buffers/camera_buffer.dart';
 import '../buffers/light_cin_buffers.dart';
-import '../buffers/shadow_buffers.dart';
 import '../buffers/simple_buffers.dart';
 import '../constant_block.dart';
 import '../exe_matrix.dart';
@@ -13,8 +12,10 @@ import '../frame_plan.dart';
 import '../frame_source.dart';
 import '../lighting/light_env.dart';
 import '../lighting/light_env_model.dart';
+import '../shader_index.dart' show Program;
 import 'frame_builder.dart';
 import 'mesh_draws.dart';
+import 'moment_shadow.dart';
 import 'post_draws.dart';
 import 'rig_volume.dart';
 import 'shadow_atlas.dart';
@@ -56,28 +57,65 @@ void addCinShadows(BuildFrame f) {
   var k = 0;
   for (final rig in rigs.keys) {
     final draws = rigs[rig]!;
-    final view = _rigView(f, rig, draws);
-    if (view == null) continue;
-    _rigPasses(f, rig, draws, view, k++);
+    final slot = _slotAt(k);
+    if (!_rigView(f, rig, draws, slot)) continue;
+    _rigPasses(f, rig, draws, slot);
+    k++;
   }
 }
 
 final _rigs = KeptMap<CinRig, KeptList<MeshDraw>>.identity();
 final _rigLists = <KeptList<MeshDraw>>[];
 
-/// Rig slot [k]'s pass, role and dispatch names, made once.
-final class _RigNames {
-  _RigNames(int k)
+/// Rig slot [k]: its pass, role, target, dispatch names and texture,
+/// made once; its camera, written in place each frame it draws; and the
+/// blur's programs, maps and shadow block, kept while their inputs hold
+/// (perf: lists, maps, blocks and names per rig a frame).
+final class _RigSlot {
+  _RigSlot(int k)
     : role = FrameRole('BufferCamera cinShadow $k'),
       pass = 'cinShadow $k',
       target = 'cinShadow$k',
       blurH = 'cinBlurH $k',
-      blurV = 'cinBlurV $k';
+      blurV = 'cinBlurV $k',
+      texture = TargetTexture('cinShadow$k');
   final FrameRole role;
   final String pass, target, blurH, blurV;
+  final TargetTexture texture;
+  late final Map<String, Uint8List> blocks = {'BufferCamera': role.block};
+
+  /// The rig camera: view, projection and position, near and far.
+  final view = Float64List(16), projection = Float64List(16);
+  final position = Float64List(3);
+  double near = 0, far = 0;
+
+  /// BufferLightCin's world-to-shadow rows, for its members' draws.
+  final rows = Float64List(12);
+
+  /// The key light's direction while its rotation holds.
+  final keyRotation = Float64List(4)..[0] = double.nan;
+  final direction = Float64List(3);
+
+  final blurShadow = KeptMomentShadow();
+  Object? programsOf;
+  int programsBlur = -1;
+  Program? h, v;
+  final hBlocks = <String, Uint8List>{};
+  final vBlocks = <String, Uint8List>{};
+  final hTextures = <String, TextureRef>{};
+  final vTextures = <String, TextureRef>{};
+  final hStorage = <String, StorageRef>{};
+  final vStorage = <String, StorageRef>{};
 }
 
-final _rigNames = <_RigNames>[];
+final _slots = <_RigSlot>[];
+
+_RigSlot _slotAt(int k) {
+  while (_slots.length <= k) {
+    _slots.add(_RigSlot(_slots.length));
+  }
+  return _slots[k];
+}
 
 /// The rig camera's last view: identity, made once.
 final _identityView = viewMatrix(const [0, 0, 0, 1], const [0, 0, 0]);
@@ -85,21 +123,14 @@ final _identityView = viewMatrix(const [0, 0, 0, 1], const [0, 0, 0]);
 /// A member's volume, filled per member (no allocation a frame).
 final _box = Float64List(6);
 
-/// A rig's shadow camera: view, projection, clip range and position.
-typedef _RigView = ({
-  List<double> view,
-  List<double> projection,
-  List<double> position,
-  double near,
-  double far,
-});
-
 /// [_rigView]'s scratch: the bounds and the members' box corners (x, y, z
 /// per corner).
 final _lo = Float64List(3), _hi = Float64List(3);
 var _corners = Float64List(24 * 8);
 
-_RigView? _rigView(BuildFrame f, CinRig rig, List<MeshDraw> draws) {
+/// Whether [rig]'s shadow draws this frame; its camera written into
+/// [slot] when it does.
+bool _rigView(BuildFrame f, CinRig rig, List<MeshDraw> draws, _RigSlot slot) {
   // The bounds and the members' box corners in scratch lists, the same
   // values in the same order (perf: a list per corner and bound a frame).
   final lo = _lo..fillRange(0, 3, double.infinity);
@@ -138,7 +169,7 @@ _RigView? _rigView(BuildFrame f, CinRig rig, List<MeshDraw> draws) {
     }
     n += 8;
   }
-  if (lo[0] > hi[0]) return null;
+  if (lo[0] > hi[0]) return false;
   final half = _f(0.5);
   // In scratch and scalars, the camera's view and planes once a frame
   // (perf: lists of boxed doubles per rig a frame, the planes from a copy
@@ -160,7 +191,7 @@ _RigView? _rigView(BuildFrame f, CinRig rig, List<MeshDraw> draws) {
         planes[p * 4 + 1] * centre[1] +
         planes[p * 4 + 2] * centre[2] +
         planes[p * 4 + 3];
-    if (d < -radius) return null;
+    if (d < -radius) return false;
   }
   final depth = _f(
     _f(
@@ -174,17 +205,28 @@ _RigView? _rigView(BuildFrame f, CinRig rig, List<MeshDraw> draws) {
         ) -
         radius,
   );
-  if (_f(depth - maxDistance) >= 0) return null;
-  final light = rig.key!;
-  final dir = lightDirection(
-    quatRotate([for (final x in light.rotation) _f(x)], const [0, 0, 1]),
-  );
+  if (_f(depth - maxDistance) >= 0) return false;
+  final rotation = rig.key!.rotation;
+  final dir = slot.direction, had = slot.keyRotation;
+  if (!_sameRotation(had, rotation)) {
+    for (var i = 0; i < 4; i++) {
+      had[i] = rotation[i];
+    }
+    dir.setAll(
+      0,
+      lightDirection(
+        quatRotate([for (final x in rotation) _f(x)], const [0, 0, 1]),
+      ),
+    );
+  }
   final two = _f(2);
-  final pos = [
-    for (var i = 0; i < 3; i++) _f(centre[i] - _f(_f(radius * dir[i]) * two)),
-  ];
+  final pos = slot.position;
+  for (var i = 0; i < 3; i++) {
+    pos[i] = _f(centre[i] - _f(_f(radius * dir[i]) * two));
+  }
   final q = _lookRotation(pos, centre);
-  final v = viewMatrix(q, pos);
+  final v = slot.view;
+  viewMatrixOf(q[0], q[1], q[2], q[3], pos[0], pos[1], pos[2], v);
   final mn = _mn..fillRange(0, 3, double.infinity);
   final mx = _mx..fillRange(0, 3, -double.infinity);
   final cs = _corners;
@@ -200,13 +242,19 @@ _RigView? _rigView(BuildFrame f, CinRig rig, List<MeshDraw> draws) {
     }
   }
   final near = -mx[2], far = -mn[2];
-  return (
-    view: v,
-    projection: _ortho(mn[0], mx[0], mn[1], mx[1], near, far),
-    position: pos,
-    near: near,
-    far: far,
-  );
+  _ortho(mn[0], mx[0], mn[1], mx[1], near, far, slot.projection);
+  slot
+    ..near = near
+    ..far = far;
+  return true;
+}
+
+/// The same rotation, bit for bit.
+bool _sameRotation(Float64List a, List<double> b) {
+  for (var i = 0; i < 4; i++) {
+    if (a[i] != b[i] || a[i].isNegative != b[i].isNegative) return false;
+  }
+  return true;
 }
 
 /// [_rigView]'s scratch.
@@ -225,82 +273,90 @@ final _cameraOf = Expando<(List<double>, List<double>)>('cin shadow camera');
 
 /// The camera rotation that looks from [from] at [to]: yaw atan2(x, z),
 /// pitch −asin(y) of the unit direction, no roll, composed in double and
-/// normalised. [formats/s2/lighting.md]
-List<double> _lookRotation(List<double> from, List<double> to) {
-  final d = [for (var i = 0; i < 3; i++) _f(to[i] - from[i])];
-  final len2 = _f(_f(_f(d[0] * d[0]) + _f(d[1] * d[1])) + _f(d[2] * d[2]));
+/// normalised, into scratch. [formats/s2/lighting.md]
+Float64List _lookRotation(Float64List from, Float64List to) {
+  final d0 = _f(to[0] - from[0]),
+      d1 = _f(to[1] - from[1]),
+      d2 = _f(to[2] - from[2]);
+  final len2 = _f(_f(_f(d0 * d0) + _f(d1 * d1)) + _f(d2 * d2));
   final inv = _f(1 / (_f(len2 - 1e-20) >= 0 ? ucrt.sqrtf(len2) : 1.0));
-  final u = [for (final x in d) _f(x * inv)];
-  final yaw = ucrt.atan2f(u[0], u[2]);
-  final pitch = -ucrt.asinf(u[1]);
+  final u0 = _f(d0 * inv), u1 = _f(d1 * inv), u2 = _f(d2 * inv);
+  final yaw = ucrt.atan2f(u0, u2);
+  final pitch = -ucrt.asinf(u1);
   final sb = ucrt.sinf(_f(yaw * 0.5)), cb = ucrt.cosf(_f(yaw * 0.5));
   final sa = ucrt.sinf(_f(pitch * 0.5)), ca = ucrt.cosf(_f(pitch * 0.5));
   // Roll 0; the products in double, as the exe composes yaw (Y), pitch
   // (X) and roll (Z).
-  final q = [_f(cb * sa), _f(sb * ca), _f(-(sb * sa)), _f(cb * ca)];
+  final q0 = _f(cb * sa), q1 = _f(sb * ca), q2 = _f(-(sb * sa));
+  final q3 = _f(cb * ca);
   final n2 = _f(
-    _f(_f(_f(q[0] * q[0]) + _f(q[1] * q[1])) + _f(q[2] * q[2])) +
-        _f(q[3] * q[3]),
+    _f(_f(_f(q0 * q0) + _f(q1 * q1)) + _f(q2 * q2)) + _f(q3 * q3),
   );
   final s = _f(1 / ucrt.sqrtf(n2));
-  return [for (final x in q) _f(x * s)];
+  return _q
+    ..[0] = _f(q0 * s)
+    ..[1] = _f(q1 * s)
+    ..[2] = _f(q2 * s)
+    ..[3] = _f(q3 * s);
 }
 
-/// Direct3D's right-handed off-centre orthographic projection.
-List<double> _ortho(
+final _q = Float64List(4);
+
+/// Direct3D's right-handed off-centre orthographic projection, into [out].
+void _ortho(
   double l,
   double r,
   double b,
   double t,
   double n,
   double f,
-) => [
-  _f(2 / _f(r - l)), 0, 0, 0, //
-  0, _f(2 / _f(t - b)), 0, 0,
-  0, 0, _f(1 / _f(n - f)), 0,
-  _f(_f(l + r) / _f(l - r)), _f(_f(t + b) / _f(b - t)), _f(n / _f(n - f)), 1,
-];
-
-void _rigPasses(
-  BuildFrame f,
-  CinRig rig,
-  List<MeshDraw> draws,
-  _RigView v,
-  int k,
+  Float64List out,
 ) {
+  out
+    ..fillRange(0, 16, 0)
+    ..[0] = _f(2 / _f(r - l))
+    ..[5] = _f(2 / _f(t - b))
+    ..[10] = _f(1 / _f(n - f))
+    ..[12] = _f(_f(l + r) / _f(l - r))
+    ..[13] = _f(_f(t + b) / _f(b - t))
+    ..[14] = _f(n / _f(n - f))
+    ..[15] = 1;
+}
+
+void _rigPasses(BuildFrame f, CinRig rig, List<MeshDraw> draws, _RigSlot s) {
   final c = f.context;
   final members = f.index.members[0]!;
-  while (_rigNames.length <= k) {
-    _rigNames.add(_RigNames(_rigNames.length));
-  }
-  final names = _rigNames[k];
   // A new camera's defaults beyond the projection: field of view −1 unit,
   // the game's aspect, no last frame. [formats/s2/lighting.md] [ORACLE2 A2 pass 3]
-  CameraBufferView camera() => CameraBufferView(
-    rotation: const [0, 0, 0, 1],
-    position: v.position,
-    fovY: _f(-1 * _f(3.141592653589793 / 240)),
-    near: v.near,
-    far: v.far,
-    aspect: _f(16 / 9),
-    width: _side,
-    height: _side,
-    reversedDepth: false,
-    view: v.view,
-    projection: v.projection,
-    prevView: _identityView,
-    gameWidth: c.width,
-    gameHeight: c.height,
+  final camera = ConstantBlock.scratch(members);
+  bufferCameraInto(
+    camera,
+    CameraBufferView(
+      rotation: const [0, 0, 0, 1],
+      position: s.position,
+      fovY: _f(-1 * _f(3.141592653589793 / 240)),
+      near: s.near,
+      far: s.far,
+      aspect: _f(16 / 9),
+      width: _side,
+      height: _side,
+      reversedDepth: false,
+      view: s.view,
+      projection: s.projection,
+      prevView: _identityView,
+      gameWidth: c.width,
+      gameHeight: c.height,
+    ),
   );
-  final camBytes = buildBufferCamera(members, camera()).$1.bytes;
-  // The rig camera by role, so its members' draws can be kept.
-  final blocks = {'BufferCamera': c.role(names.role, camBytes)};
+  // The rig camera by role, so its members' draws can be kept; its bytes
+  // in the role's ring, which the blurs bind too.
+  final camBytes = c.roleFrom(s.role, camera);
   final map = c.target(
     'localShadowMap',
     const TargetSpec(_side, _side, 'D16', samples: 2),
   );
   final pass = c.renderPass(
-    names.pass,
+    s.pass,
     const [],
     depth: Attachment(map, clearDepth: 1, clearStencil: 0),
   );
@@ -310,10 +366,10 @@ void _rigPasses(
       f,
       d,
       passType: 1,
-      blocks: blocks,
+      blocks: s.blocks,
       state: d.doubleSided ? _twoSided : _oneSided,
       viewport: const [0, 0, 504.0, 504.0, 0, 1],
-      keep: names.pass,
+      keep: s.pass,
     );
     if (draw != null) pass.draws.add(draw);
   }
@@ -322,12 +378,12 @@ void _rigPasses(
     const TargetSpec(_side, _side, 'R16G16B16A16_UNORM', storage: true),
   );
   final out = c.target(
-    names.target,
+    s.target,
     const TargetSpec(_side, _side, 'R16G16B16A16_UNORM', storage: true),
   );
   // The blur's radius from the rig's softness over the camera's box.
   // [formats/s2/lighting.md]
-  final width = _f(2 / v.projection[0]), height = _f(2 / v.projection[5]);
+  final width = _f(2 / s.projection[0]), height = _f(2 / s.projection[5]);
   var radius = shadowFilterRadius(
     keyFloat(rig.keys, 'CinRig - Shadow Softness', 0),
     _f(width * height),
@@ -335,72 +391,73 @@ void _rigPasses(
   );
   if (radius > 4.5) radius = 4.5;
   final blur = shadowBlur(radius);
-  final cam = f.view;
-  final shadow = buildBufferShadow(
-    ShadowView.momentBlur(
-      cameraView: viewMatrix(cam.rotation, cam.position),
-      cameraFar: _f(cam.far),
-      filterRadius: radius,
-      resolution: _side,
-    ),
-    f.index.members[9]!,
-  ).bytes;
+  final shadow = s.blurShadow.of(f, radius, _side);
+  if (!identical(s.programsOf, f.index) ||
+      s.programsBlur != blur ||
+      s.h == null ||
+      s.v == null) {
+    s
+      ..programsOf = f.index
+      ..programsBlur = blur
+      ..h = c.programOrNull('CS_EnvLightMakeEVSM_Blur${blur}_H', [
+        'SHADOW_RESOLUTION_MED',
+      ])
+      ..v = c.programOrNull('CS_EnvLightMakeEVSM_Blur${blur}_V', [
+        'SHADOW_RESOLUTION_MED',
+      ]);
+  }
   final d = PostDraws(f)
     ..dispatch(
-      names.blurH,
-      c.programOrNull('CS_EnvLightMakeEVSM_Blur${blur}_H', [
-        'SHADOW_RESOLUTION_MED',
-      ]),
+      s.blurH,
+      s.h,
       const [1, _side, 1],
-      blocks: {
-        'BufferCamera': camBytes,
-        'BufferSimple': sharedBufferSimple(f.index.members[11]!).bytes,
-        'BufferShadow': shadow,
-      },
-      textures: {'Sampler_sPostOutput0': TargetTexture(map)},
-      storage: {'u0': ImageRef(temp)},
+      blocks: s.hBlocks
+        ..['BufferCamera'] = camBytes
+        ..['BufferSimple'] = sharedBufferSimple(f.index.members[11]!).bytes
+        ..['BufferShadow'] = shadow,
+      textures: s.hTextures..['Sampler_sPostOutput0'] = PostDraws.tex(map),
+      storage: s.hStorage..['u0'] = PostDraws.image(temp),
     );
   d.dispatch(
-    names.blurV,
-    c.programOrNull('CS_EnvLightMakeEVSM_Blur${blur}_V', [
-      'SHADOW_RESOLUTION_MED',
-    ]),
+    s.blurV,
+    s.v,
     const [_side, 1, 1],
-    blocks: {'BufferCamera': camBytes, 'BufferShadow': shadow},
-    textures: {'Sampler_sPostOutput0': TargetTexture(temp)},
-    storage: {'u0': ImageRef(out)},
+    blocks: s.vBlocks
+      ..['BufferCamera'] = camBytes
+      ..['BufferShadow'] = shadow,
+    textures: s.vTextures..['Sampler_sPostOutput0'] = PostDraws.tex(temp),
+    storage: s.vStorage..['u0'] = PostDraws.image(out),
   );
-  final w2s = _worldToShadow(matrixMultiply(v.view, v.projection));
+  matrixMultiplyInto(s.view, s.projection, _vp);
+  _worldToShadow(_vp, s.rows);
   // One texture object per rig slot for every frame: the draws that read
   // it can be kept.
-  while (_rigTextures.length <= k) {
-    _rigTextures.add(TargetTexture('cinShadow${_rigTextures.length}'));
-  }
-  final texture = _rigTextures[k];
-  f.cinShadow ??= texture;
+  f.cinShadow ??= s.texture;
   for (final dr in draws) {
-    f.cinWorldToShadow[dr.agent.name] = w2s;
-    f.cinShadows[dr.agent.name] = texture;
+    f.cinWorldToShadow[dr.agent.name] = s.rows;
+    f.cinShadows[dr.agent.name] = s.texture;
   }
 }
 
-final _rigTextures = <TargetTexture>[];
+final _vp = Float64List(16);
 
 /// A rig member's draw state, by `Material - Double Sided`.
 const _twoSided = DrawState(cull: 'none', depthFunc: 'lessEqual');
 const _oneSided = DrawState(depthFunc: 'lessEqual');
 
 /// BufferLightCin's world-to-shadow rows from the rig camera's
-/// view-projection (row vectors): x and y to texture space (half, y
-/// flipped, offset a half), depth as it is.
+/// view-projection [vp] (row vectors) into [out]: x and y to texture space
+/// (half, y flipped, offset a half), depth as it is.
 /// [ORACLE2 ep201 Treasure Room Intro, first choice: sLightCinWorldToShadow]
-List<double> _worldToShadow(List<double> vp) {
+void _worldToShadow(Float64List vp, Float64List out) {
   final h = _f(0.5);
-  return [
-      for (var i = 0; i < 4; i++) _f(vp[i * 4] * h),
-      for (var i = 0; i < 4; i++) _f(-vp[i * 4 + 1] * h),
-      for (var i = 0; i < 4; i++) vp[i * 4 + 2],
-    ]
+  for (var i = 0; i < 4; i++) {
+    out
+      ..[i] = _f(vp[i * 4] * h)
+      ..[4 + i] = _f(-vp[i * 4 + 1] * h)
+      ..[8 + i] = vp[i * 4 + 2];
+  }
+  out
     ..[3] = _f(_f(vp[12] * h) + h)
     ..[7] = _f(_f(-vp[13] * h) + h);
 }

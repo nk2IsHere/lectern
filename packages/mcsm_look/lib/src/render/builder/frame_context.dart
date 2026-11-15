@@ -1,6 +1,7 @@
 import 'dart:collection';
 import 'dart:typed_data';
 
+import '../constant_block.dart';
 import '../frame_plan.dart';
 import '../shader_index.dart';
 import 'frame_slots.dart';
@@ -88,6 +89,14 @@ class FrameContext {
     frameBlocks[role.block] = bytes;
     return role.block;
   }
+
+  /// [role]'s bytes this frame from [scratch]: copied into the role's ring
+  /// (FrameSlots.roleCopy), or a copy of their own without slots; the
+  /// draws bind [FrameRole.block]. [scratch] can be filled again at once.
+  Uint8List roleFrom(FrameRole role, ConstantBlock scratch) =>
+      frameBlocks[role.block] =
+          _slots?.roleCopy(role, scratch) ??
+          Uint8List.fromList(scratch.bytes);
 
   /// Declares target [name] (or checks its earlier declaration matches).
   String target(String name, TargetSpec spec) {

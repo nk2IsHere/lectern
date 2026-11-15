@@ -6,7 +6,8 @@ part of 'runtime_frame_source.dart';
 /// per joint of its skeleton the rows of posed · rest⁻¹ (made in [frame]
 /// when its stamp is [frame]) and its rest inverse, read once.
 final class _AgentSkin {
-  double? at;
+  /// NaN until the first frame (a nullable double boxed each write; perf).
+  double at = double.nan;
   int frame = 0;
   JointPoser? poser;
   final prefixes = JointPrefixes();

@@ -357,7 +357,7 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
   /// groups walk them several times, and each walk would place every agent
   /// again.
   List<SceneAgent>? _agents;
-  double? _agentsAt;
+  double _agentsAt = double.nan;
 
   @override
   Iterable<SceneAgent> get agents {

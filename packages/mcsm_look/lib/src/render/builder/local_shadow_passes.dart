@@ -1,23 +1,24 @@
+import 'dart:typed_data';
+
 import 'package:mcsm_kept/mcsm_kept.dart';
-import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../buffers/camera_buffer.dart';
 import '../buffers/light_env_buffers.dart';
-import '../buffers/shadow_buffers.dart';
 import '../buffers/simple_buffers.dart';
+import '../constant_block.dart';
 import '../frame_plan.dart';
 import '../lighting/light_env_model.dart';
+import '../shader_index.dart' show Program;
 import 'cin_shadow_passes.dart';
 import 'frame_builder.dart';
 import 'frame_targets.dart';
 import 'local_shadow_views.dart';
 import 'mesh_draws.dart';
+import 'moment_shadow.dart';
 import 'post_draws.dart';
 import 'shadow_atlas.dart';
 import 'shadow_cells.dart';
 import 'shadow_mips.dart';
-
-double _f(double x) => ucrt.r32(x);
 
 const _atlasSide = 1024;
 
@@ -50,39 +51,154 @@ void addLocalShadows(BuildFrame f) {
   // The rigs' self-shadows come first. [ORACLE2 A2 and first choice, pass 3]
   addCinShadows(f);
   final alloc = shadowCells(f);
-  final byLayer = <int, List<(EnvLight, AtlasCell)>>{};
+  // The lights by layer in scratch, each layer's later-listed first (perf:
+  // a map, lists and the sorted keys a frame).
+  final byLayer = _byLayer..clear();
+  final layers = _layers..clear();
+  var used = 0;
   for (final (l, cell) in alloc.local) {
-    (byLayer[cell.layer] ??= []).insert(0, (l, cell));
+    var list = byLayer[cell.layer];
+    if (list == null) {
+      if (used == _layerLists.length) _layerLists.add(KeptList());
+      list = byLayer[cell.layer] = _layerLists[used++]..clear();
+      layers.add(cell.layer);
+    }
+    list.insert(0, (l, cell));
   }
-  for (final layer in byLayer.keys.toList()..sort()) {
-    final rects = <AtlasRect>[];
+  layers.sort();
+  final rects = _rects;
+  for (var i = 0; i < layers.length; i++) {
+    final layer = layers[i];
+    rects.clear();
     for (final (l, cell) in byLayer[layer]!) {
-      final x = (cell.offsetX * _atlasSide).round();
-      final y = (cell.offsetY * _atlasSide).round();
-      f.lightShadows[l.name] = LightShadow(
-        layer: layer,
-        scale: cell.scale,
-        offsetX: cell.offsetX,
-        offsetY: cell.offsetY,
-        matrices: l.type == LightType.spot
-            ? spotShadowMatrix(l)
-            : pointShadowMatrices(l),
-      );
-      final side = cell.side(_atlasSide);
-      final views = l.type == LightType.spot
-          ? [spotShadowView(l, side: side)]
-          : pointShadowViews(l, side: side);
-      _lightPasses(f, l, views, localCasters(f, l), layer, x, y, side);
-      rects.add((
-        x / _atlasSide,
-        y / _atlasSide,
-        (x + side) / _atlasSide,
-        (y + side) / _atlasSide,
-      ));
+      final k = _keepOf(f, l, cell);
+      f.lightShadows[l.name] = k.shadow!;
+      _lightPasses(f, l, k, localCasters(f, l), layer);
+      rects.add(k.rect!);
     }
     if (rects.isNotEmpty) atlasMips(f, layer, rects);
   }
 }
+
+final _byLayer = KeptMap<int, KeptList<(EnvLight, AtlasCell)>>();
+final _layerLists = <KeptList<(EnvLight, AtlasCell)>>[];
+final _layers = KeptList<int>();
+final _rects = KeptList<AtlasRect>();
+
+/// A light's shadow as last made, kept by light name: its names, roles
+/// and the blur's blocks and maps, and what its cell and the light give
+/// (its LightShadow, views, rectangle and blur cameras) while the light
+/// and its cell hold (perf: names, maps, lists, views and blocks per
+/// light a frame).
+final class _LocalKeep {
+  _LocalKeep(String name)
+    : pass = 'localShadow $name',
+      blurH = 'localBlurH $name',
+      blurV = 'localBlurV $name';
+  final String pass, blurH, blurV;
+
+  /// Per view: its draws' keep slot, camera role, blocks and viewport.
+  final slots = <String>[];
+  final roles = <FrameRole>[];
+  final blocks = <Map<String, Uint8List>>[];
+  final viewports = <List<double>>[];
+
+  /// What the light and its cell gave, with the shader index's tables.
+  EnvLight? light;
+  Object? index;
+  int layer = -1, level = -1, x = -1, y = -1, side = -1;
+  double scale = 0, offsetX = 0, offsetY = 0;
+  LightShadow? shadow;
+  List<LocalShadowView> views = const [];
+  AtlasRect? rect;
+  Uint8List? camera, cellCamera;
+  double radius = 0;
+
+  /// The blurs' BufferShadow.
+  final blurShadow = KeptMomentShadow();
+
+  /// The blurs' programs, their blocks, textures and storage, refilled.
+  Object? programsOf;
+  int programsBlur = -1, programsSide = -1;
+  Program? h, v;
+  final hBlocks = <String, Uint8List>{};
+  final vBlocks = <String, Uint8List>{};
+  final hTextures = <String, TextureRef>{};
+  final vTextures = <String, TextureRef>{};
+  final hStorage = <String, StorageRef>{};
+  final vStorage = <String, StorageRef>{};
+}
+
+final _localKeeps = <String, _LocalKeep>{};
+
+/// [l]'s keep with what [l] and [cell] give, made again when either (or
+/// the shader index) changed.
+_LocalKeep _keepOf(BuildFrame f, EnvLight l, AtlasCell cell) {
+  final k = _localKeeps[l.name] ??= _LocalKeep(l.name);
+  final x = (cell.offsetX * _atlasSide).round();
+  final y = (cell.offsetY * _atlasSide).round();
+  final side = cell.side(_atlasSide);
+  if (identical(k.light, l) &&
+      identical(k.index, f.index) &&
+      k.layer == cell.layer &&
+      k.level == cell.level &&
+      k.x == x &&
+      k.y == y &&
+      k.side == side &&
+      _same(k.scale, cell.scale) &&
+      _same(k.offsetX, cell.offsetX) &&
+      _same(k.offsetY, cell.offsetY)) {
+    return k;
+  }
+  k
+    ..light = l
+    ..index = f.index
+    ..programsOf = null
+    ..layer = cell.layer
+    ..level = cell.level
+    ..x = x
+    ..y = y
+    ..side = side
+    ..scale = cell.scale
+    ..offsetX = cell.offsetX
+    ..offsetY = cell.offsetY
+    ..shadow = LightShadow(
+      layer: cell.layer,
+      scale: cell.scale,
+      offsetX: cell.offsetX,
+      offsetY: cell.offsetY,
+      matrices: l.type == LightType.spot
+          ? spotShadowMatrix(l)
+          : pointShadowMatrices(l),
+    )
+    ..views = l.type == LightType.spot
+        ? [spotShadowView(l, side: side)]
+        : pointShadowViews(l, side: side)
+    ..rect = (
+      x / _atlasSide,
+      y / _atlasSide,
+      (x + side) / _atlasSide,
+      (y + side) / _atlasSide,
+    )
+    ..camera = null
+    ..cellCamera = null;
+  // The blur's radius from the light's softness over its lit area.
+  // [formats/s2/lighting.md]
+  final radius = shadowFilterRadius(
+    l.shadowSoftness,
+    localShadowArea(
+      spot: l.type == LightType.spot,
+      radius: l.radius,
+      outerAngle: l.outerAngle,
+    ),
+    side.toDouble(),
+  );
+  k.radius = radius > 4.5 ? 4.5 : radius;
+  return k;
+}
+
+/// The same double, bit for bit.
+bool _same(double a, double b) => a == b && a.isNegative == b.isNegative;
 
 /// The casters of light [l]: default batches of visible agents casting env
 /// shadows, in a light group the light lights (lightGroupMask meeting
@@ -139,14 +255,12 @@ bool _reaches(MeshDraw d, List<double> p, double radius) {
 void _lightPasses(
   BuildFrame f,
   EnvLight l,
-  List<LocalShadowView> views,
+  _LocalKeep k,
   List<MeshDraw> casters,
   int layer,
-  int x,
-  int y,
-  int side,
 ) {
   final c = f.context;
+  final side = k.side, views = k.views;
   final map = c.target(
     'localShadowMap$side',
     TargetSpec(side, side, 'D16', samples: 2),
@@ -156,19 +270,32 @@ void _lightPasses(
     TargetSpec(side, side, 'R16G16B16A16_UNORM', storage: true),
   );
   final pass = c.renderPass(
-    'localShadow ${l.name}',
+    k.pass,
     const [],
     depth: Attachment(map, clearDepth: 1, clearStencil: 0),
   );
   final members = f.index.members[0]!;
-  for (final (i, v) in views.indexed) {
-    final camera = buildBufferCamera(members, v.camera(side, side)).$1;
-    // The view's camera by role, so its casters' draws can be kept.
-    final slot = 'localShadow ${l.name} $i';
-    final blocks = {
-      'BufferCamera': c.role(FrameRole('BufferCamera $slot'), camera.bytes),
-    };
-    final viewport = [...v.viewport, 0.0, 1.0];
+  for (var i = 0; i < views.length; i++) {
+    final v = views[i];
+    if (k.slots.length == i) {
+      final slot = '${k.pass} $i';
+      final role = FrameRole('BufferCamera $slot');
+      k.slots.add(slot);
+      k.roles.add(role);
+      k.blocks.add({'BufferCamera': role.block});
+      k.viewports.add(const []);
+    }
+    // The view's camera by role, so its casters' draws can be kept; filled
+    // in scratch and copied into the role's ring only when it changed.
+    final camera = ConstantBlock.scratch(members);
+    bufferCameraInto(camera, v.camera(side, side));
+    c.roleFrom(k.roles[i], camera);
+    var viewport = k.viewports[i];
+    final vp = v.viewport;
+    if (viewport.length != vp.length + 2 || !_sameStart(viewport, vp)) {
+      viewport = k.viewports[i] = List.unmodifiable([...vp, 0.0, 1.0]);
+    }
+    final blocks = k.blocks[i], slot = k.slots[i];
     for (final d in casters) {
       if (!v.reaches(d.sphere)) continue;
       final draw = meshDrawPlan(
@@ -186,72 +313,77 @@ void _lightPasses(
   // The blurs bind the light's first view's camera, the vertical one over
   // the light's atlas cell. [ORACLE2 ep201 Treasure Room Intro, eids 671, 676]
   final first = views.first;
-  final camera = buildBufferCamera(
+  final camera = k.camera ??= buildBufferCamera(
     members,
     first.camera(side, side, clip: false, at: const [0, 0], side: side),
   ).$1.bytes;
-  final cellCamera = buildBufferCamera(
+  final cellCamera = k.cellCamera ??= buildBufferCamera(
     members,
-    first.camera(_atlasSide, _atlasSide, clip: false, at: [x, y], side: side),
+    first.camera(
+      _atlasSide,
+      _atlasSide,
+      clip: false,
+      at: [k.x, k.y],
+      side: side,
+    ),
   ).$1.bytes;
-  // The blur's radius from the light's softness over its lit area.
-  // [formats/s2/lighting.md]
-  var radius = shadowFilterRadius(
-    l.shadowSoftness,
-    localShadowArea(
-      spot: l.type == LightType.spot,
-      radius: l.radius,
-      outerAngle: l.outerAngle,
-    ),
-    side.toDouble(),
-  );
-  if (radius > 4.5) radius = 4.5;
-  final blur = shadowBlur(radius);
-  final cam = f.view;
-  final shadow = buildBufferShadow(
-    ShadowView.momentBlur(
-      cameraView: viewMatrix(cam.rotation, cam.position),
-      cameraFar: _f(cam.far),
-      filterRadius: radius,
-      resolution: side,
-    ),
-    f.index.members[9]!,
-  ).bytes;
+  final radius = k.radius;
+  final shadow = k.blurShadow.of(f, radius, side);
   final simple = sharedBufferSimple(f.index.members[11]!).bytes;
   final d = PostDraws(f);
-  final h = c.programOrNull('CS_EnvLightMakeEVSM_Blur${blur}_H', [
-    'SHADOW_INPUT_2x',
-    ..._resolution(side),
-  ]);
-  final v = c.programOrNull('CS_EnvLightMakeEVSM_Blur${blur}_V', [
-    'POST_TEXTURE_ARRAY',
-    ..._resolution(side),
-  ]);
-  if (h != null) {
+  final blur = shadowBlur(radius);
+  if (!identical(k.programsOf, f.index) ||
+      k.programsBlur != blur ||
+      k.programsSide != side ||
+      k.h == null ||
+      k.v == null) {
+    k
+      ..programsOf = f.index
+      ..programsBlur = blur
+      ..programsSide = side
+      ..h = c.programOrNull('CS_EnvLightMakeEVSM_Blur${blur}_H', [
+        'SHADOW_INPUT_2x',
+        ..._resolution(side),
+      ])
+      ..v = c.programOrNull('CS_EnvLightMakeEVSM_Blur${blur}_V', [
+        'POST_TEXTURE_ARRAY',
+        ..._resolution(side),
+      ]);
+  }
+  if (k.h case final h?) {
     d.dispatch(
-      'localBlurH ${l.name}',
+      k.blurH,
       h,
       [1, side, 1],
-      blocks: {
-        'BufferCamera': camera,
-        'BufferSimple': simple,
-        'BufferShadow': shadow,
-      },
-      textures: {
-        'Sampler_sPostOutput0': TargetTexture(map),
-        'Sampler_sPostInput1': TargetTexture(map),
-      },
-      storage: {'u0': ImageRef(temp)},
+      blocks: k.hBlocks
+        ..['BufferCamera'] = camera
+        ..['BufferSimple'] = simple
+        ..['BufferShadow'] = shadow,
+      textures: k.hTextures
+        ..['Sampler_sPostOutput0'] = PostDraws.tex(map)
+        ..['Sampler_sPostInput1'] = PostDraws.tex(map),
+      storage: k.hStorage..['u0'] = PostDraws.image(temp),
     );
   }
-  if (v != null) {
+  if (k.v case final v?) {
     d.dispatch(
-      'localBlurV ${l.name}',
+      k.blurV,
       v,
       [side, 1, 1],
-      blocks: {'BufferCamera': cellCamera, 'BufferShadow': shadow},
-      textures: {'Sampler_sPostOutput0': TargetTexture(temp)},
-      storage: {'u0': ImageRef(TargetNames.shadowAtlas, layer: layer)},
+      blocks: k.vBlocks
+        ..['BufferCamera'] = cellCamera
+        ..['BufferShadow'] = shadow,
+      textures: k.vTextures..['Sampler_sPostOutput0'] = PostDraws.tex(temp),
+      storage: k.vStorage
+        ..['u0'] = PostDraws.image(TargetNames.shadowAtlas, layer),
     );
   }
+}
+
+/// Whether [a] starts with [b]'s values.
+bool _sameStart(List<double> a, List<double> b) {
+  for (var i = 0; i < b.length; i++) {
+    if (!_same(a[i], b[i])) return false;
+  }
+  return true;
 }

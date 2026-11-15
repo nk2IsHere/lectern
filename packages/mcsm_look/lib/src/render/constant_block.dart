@@ -18,18 +18,17 @@ typedef BufferMember = ({int type, int count, int offset});
 class ConstantBlock {
   ConstantBlock(this.members) : scalars = Float32List(blockSize(members));
 
-  /// Over a scratch of [members]' size, zeroed, kept per member table: its
-  /// bytes hold only until the next scratch block of the same table, so a
+  /// The scratch block of [members], zeroed, one per member table: it
+  /// holds only until the next scratch block of the same table, so a
   /// caller copies what it keeps (perf: a new block to compare with the
-  /// kept one each frame).
-  ConstantBlock.scratch(this.members) : scalars = _scratchOf(members);
-
-  static Float32List _scratchOf(Map<String, BufferMember> members) {
-    final s = _scratch[members] ??= Float32List(blockSize(members));
-    return s..fillRange(0, s.length, 0);
+  /// kept one each frame, and its byte and bit views with it).
+  factory ConstantBlock.scratch(Map<String, BufferMember> members) {
+    final b = _scratch[members] ??= ConstantBlock(members);
+    final s = b.scalars;
+    return b..scalars.fillRange(0, s.length, 0);
   }
 
-  static final _scratch = Expando<Float32List>('constant block scratch');
+  static final _scratch = Expando<ConstantBlock>('constant block scratch');
 
   final Map<String, BufferMember> members;
   final Float32List scalars;

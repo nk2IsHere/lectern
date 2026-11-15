@@ -413,16 +413,19 @@ final _scene = FrameRole('BufferScene');
 
 /// Agent [a]'s EnvLight, made again only when its keys, world frame or
 /// visibility changed.
+// A function of its own: a local closure over the agent made a context
+// per light a frame, hits included (perf).
+EnvLight _makeLight(SceneAgent a) => EnvLight.fromKeys(
+  a.name,
+  a.keys,
+  position: a.position,
+  rotation: a.rotation,
+  visible: a.visible,
+);
+
 EnvLight _light(Map<String, _LightMemo> memos, SceneAgent a) {
-  EnvLight make() => EnvLight.fromKeys(
-    a.name,
-    a.keys,
-    position: a.position,
-    rotation: a.rotation,
-    visible: a.visible,
-  );
   final v = a.keysVersion;
-  if (v == null) return make();
+  if (v == null) return _makeLight(a);
   final had = memos[a.name];
   if (had != null &&
       had.$1 == v &&
@@ -432,7 +435,7 @@ EnvLight _light(Map<String, _LightMemo> memos, SceneAgent a) {
       _same(had.$4, a.rotation)) {
     return had.$6;
   }
-  final light = make();
+  final light = _makeLight(a);
   memos[a.name] = (
     v,
     a.keysSet,

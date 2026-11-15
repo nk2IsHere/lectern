@@ -98,49 +98,81 @@ List<double> orthoProjection(
 /// the inverse of its world matrix turned half a turn about Y, as the exe's
 /// cameras look along their local +Z with view space looking down −Z.
 List<double> viewMatrix(List<double> q, List<double> p) {
-  final x = _f(q[0]), y = _f(q[1]), z = _f(q[2]), w = _f(q[3]);
+  viewMatrixInto(q, p, _vo);
+  return List<double>.of(_vo, growable: false);
+}
+
+/// [viewMatrix] written into [out] (typed: no list or boxed double; perf).
+void viewMatrixInto(List<double> q, List<double> p, Float64List out) =>
+    viewMatrixOf(q[0], q[1], q[2], q[3], p[0], p[1], p[2], out);
+
+/// [viewMatrix] of rotation ([qx], [qy], [qz], [qw]) and position ([px],
+/// [py], [pz]) written into [out]: for callers with typed lists, whose
+/// reads through `List<double>` would box.
+void viewMatrixOf(
+  double qx,
+  double qy,
+  double qz,
+  double qw,
+  double px,
+  double py,
+  double pz,
+  Float64List out,
+) {
+  final x = _f(qx), y = _f(qy), z = _f(qz), w = _f(qw);
   final xx = _f(x * x), yy = _f(y * y), zz = _f(z * z);
   final xy = _f(x * y), xz = _f(x * z), yz = _f(y * z);
   final wx = _f(w * x), wy = _f(w * y), wz = _f(w * z);
-  double two(double a) => _f(a + a);
   // The world matrix's rows are the rotated axes; X and Z flip sign for the
   // half turn.
-  final m = [
-    -_f(1 - two(_f(yy + zz))),
-    -two(_f(xy + wz)),
-    -two(_f(xz - wy)),
-    0.0,
-    two(_f(xy - wz)),
-    _f(1 - two(_f(xx + zz))),
-    two(_f(yz + wx)),
-    0.0,
-    -two(_f(xz + wy)),
-    -two(_f(yz - wx)),
-    -_f(1 - two(_f(xx + yy))),
-    0.0,
-    _f(p[0]),
-    _f(p[1]),
-    _f(p[2]),
-    1.0,
-  ];
-  return matrixInverse(m);
+  _vm
+    ..[0] = -_f(1 - _two(_f(yy + zz)))
+    ..[1] = -_two(_f(xy + wz))
+    ..[2] = -_two(_f(xz - wy))
+    ..[3] = 0.0
+    ..[4] = _two(_f(xy - wz))
+    ..[5] = _f(1 - _two(_f(xx + zz)))
+    ..[6] = _two(_f(yz + wx))
+    ..[7] = 0.0
+    ..[8] = -_two(_f(xz + wy))
+    ..[9] = -_two(_f(yz - wx))
+    ..[10] = -_f(1 - _two(_f(xx + yy)))
+    ..[11] = 0.0
+    ..[12] = _f(px)
+    ..[13] = _f(py)
+    ..[14] = _f(pz)
+    ..[15] = 1.0;
+  matrixInverseInto(_vm, out);
 }
+
+double _two(double a) => _f(a + a);
+
+final _vm = Float64List(16), _vo = Float64List(16);
 
 /// The projection: Direct3D's perspective with the camera's vertical
 /// angle and aspect, depth reversed for the 3D views.
 List<double> projectionMatrix(CameraBufferView v) {
+  projectionMatrixInto(v, _po);
+  return List<double>.of(_po, growable: false);
+}
+
+final _po = Float64List(16);
+
+/// [projectionMatrix] written into [out] (zeros elsewhere).
+void projectionMatrixInto(CameraBufferView v, Float64List out) {
   final t = ucrt.tanf(_f(_f(v.fovY) * 0.5));
   final yScale = _f(1 / t), xScale = _f(yScale / _f(v.aspect));
   final n = _f(v.near), f = _f(v.far);
   final range = _f(f - n);
   final a = v.reversedDepth ? _f(n / range) : _f(f / _f(n - f));
   final b = v.reversedDepth ? _f(_f(f * n) / range) : _f(_f(f * n) / _f(n - f));
-  return [
-    xScale, 0, 0, 0, //
-    0, yScale, 0, 0,
-    0, 0, a, -1,
-    0, 0, b, 0,
-  ];
+  out
+    ..fillRange(0, 16, 0)
+    ..[0] = xScale
+    ..[5] = yScale
+    ..[10] = a
+    ..[11] = -1
+    ..[14] = b;
 }
 
 /// BufferCamera for [v], with [members] its member table
@@ -151,18 +183,31 @@ List<double> projectionMatrix(CameraBufferView v) {
   CameraBufferView v,
 ) {
   final b = ConstantBlock(members);
-  final view = v.view ?? viewMatrix(v.rotation, v.position);
-  final proj = v.projection ?? projectionMatrix(v);
-  final prev = v.prevView ?? view;
-  // The products typed, in scratch (perf: five lists of sixteen boxed
-  // doubles per camera block; several blocks a frame).
-  final cv = _copy16(view, _cv), cp = _copy16(proj, _cp);
-  final cprev = _copy16(prev, _cprev);
+  bufferCameraInto(b, v);
+  return (b, v.view ?? List<double>.of(_cv, growable: false));
+}
+
+/// BufferCamera for [v] written into [b] (zeros where it writes nothing):
+/// in scratch and typed throughout (perf: a block, a record, the view and
+/// projection lists and a list per member each camera).
+void bufferCameraInto(ConstantBlock b, CameraBufferView v) {
+  final cv = _cv, cp = _cp;
+  if (v.view case final view?) {
+    _copy16(view, cv);
+  } else {
+    viewMatrixInto(v.rotation, v.position, cv);
+  }
+  if (v.projection case final proj?) {
+    _copy16(proj, cp);
+  } else {
+    projectionMatrixInto(v, cp);
+  }
+  final cprev = v.prevView == null ? cv : _copy16(v.prevView!, _cprev);
   final viewProj = _cvp, invView = _civ, t = _ct;
   matrixMultiplyInto(cv, cp, viewProj);
   matrixInverseInto(cv, invView);
   b.setFloat64('sViewProjectionMatrix', viewProj);
-  b.set('sTransposeViewZ', [view[2], view[6], view[10], view[14]]);
+  b.put4('sTransposeViewZ', cv[2], cv[6], cv[10], cv[14]);
   final hfov = _f(_f(v.fovY) * _f(v.aspect));
   final tanH = _f(ucrt.tanf(_f(hfov * 0.5)) * 2);
   final tanV = _f(ucrt.tanf(_f(_f(v.fovY) * 0.5)) * 2);
@@ -177,33 +222,36 @@ List<double> projectionMatrix(CameraBufferView v) {
   b.put('sCameraAspectRatio', _f(v.aspect));
   final d = _f(1 / _f(far - near));
   final fd = _f(d * far), nd = _f(d * near);
-  b.set('sUnprojectDepthParam', v.reversedDepth ? [_f(1 - fd), nd] : [fd, -nd]);
+  if (v.reversedDepth) {
+    b.put2('sUnprojectDepthParam', _f(1 - fd), nd);
+  } else {
+    b.put2('sUnprojectDepthParam', fd, -nd);
+  }
   final iw = _f(1 / v.width), ih = _f(1 / v.height);
   final gw = v.gameWidth ?? v.width, gh = v.gameHeight ?? v.height;
-  b.set('sInvGameSize', [_f(1 / gw), _f(1 / gh)]);
-  b.set('sCameraPosition', [
+  b.put2('sInvGameSize', _f(1 / gw), _f(1 / gh));
+  b.put4(
+    'sCameraPosition',
     _f(v.position[0]),
     _f(v.position[1]),
     _f(v.position[2]),
     _f(_f(_f(200 * tanH) * iw) * far),
-  ]);
-  final vp = v.viewport ?? [v.width, v.height, 0, 0];
-  b.set('sViewport', [
-    _f(vp[0] * iw),
-    _f(vp[1] * ih),
-    _f(vp[2] * iw),
-    _f(vp[3] * ih),
-  ]);
-  b.setUint('sViewportInt', vp);
-  b.set('sBackbufferParams', [iw, ih, iw, -ih]);
-  b.set('sHBAOBufferParams', [
+  );
+  final vp = v.viewport;
+  final vw = vp?[0] ?? v.width, vh = vp?[1] ?? v.height;
+  final vx = vp?[2] ?? 0, vy = vp?[3] ?? 0;
+  b.put4('sViewport', _f(vw * iw), _f(vh * ih), _f(vx * iw), _f(vy * ih));
+  b.putBits4('sViewportInt', vw, vh, vx, vy);
+  b.put4('sBackbufferParams', iw, ih, iw, -ih);
+  b.put4(
+    'sHBAOBufferParams',
     _f(gw * v.hbaoScale),
     _f(gh * v.hbaoScale),
     -1,
     -1,
-  ]);
-  b.set('sProjectionMatrix', proj);
-  b.set('sViewMatrix', view);
+  );
+  b.setFloat64('sProjectionMatrix', cp);
+  b.setFloat64('sViewMatrix', cv);
   b.setFloat64('sInvViewMatrix', invView);
   matrixInverseInto(viewProj, t);
   b.setFloat64('sInvViewProjectionMatrix', t);
@@ -212,27 +260,37 @@ List<double> projectionMatrix(CameraBufferView v) {
   matrixMultiplyInto(invView, cprev, t);
   b.setFloat64('sViewToPrevViewMatrix', t);
   final h = _f(_f(tanH * far) * 800), vv = _f(_f(tanV * far) * 800);
-  b.set('sCameraFilterSize', [h > 0 ? _f(1 / h) : 0, vv > 0 ? _f(1 / vv) : 0]);
-  b.set('sRelativePresentationScale', [
+  b.put2('sCameraFilterSize', h > 0 ? _f(1 / h) : 0, vv > 0 ? _f(1 / vv) : 0);
+  b.put2(
+    'sRelativePresentationScale',
     _f(v.width * _f(1 / 1280)),
     _f(v.height * _f(1 / 720)),
-  ]);
+  );
   for (var i = 0; i < 4; i++) {
-    b.set(
-      'sCameraClipPlanes',
-      i < v.clipPlanes.length ? v.clipPlanes[i] : const [0, 0, 0, 1],
-      element: i,
-    );
+    if (i < v.clipPlanes.length) {
+      b.set('sCameraClipPlanes', v.clipPlanes[i], element: i);
+    } else {
+      b.put4('sCameraClipPlanes', 0, 0, 0, 1, element: i);
+    }
   }
-  return (b, view);
 }
 
 final _cv = Float64List(16), _cp = Float64List(16), _cprev = Float64List(16);
 final _cvp = Float64List(16), _civ = Float64List(16), _ct = Float64List(16);
 
+/// [from] into [to]: typed lists read typed (a typed list read through
+/// `List<double>` boxes each element; perf).
 Float64List _copy16(List<double> from, Float64List to) {
-  for (var i = 0; i < 16; i++) {
-    to[i] = from[i];
+  if (from is Float64List) {
+    to.setRange(0, 16, from);
+  } else if (from is Float32List) {
+    for (var i = 0; i < 16; i++) {
+      to[i] = from[i];
+    }
+  } else {
+    for (var i = 0; i < 16; i++) {
+      to[i] = from[i];
+    }
   }
   return to;
 }
