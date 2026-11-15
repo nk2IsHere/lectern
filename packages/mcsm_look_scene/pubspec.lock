@@ -231,6 +231,13 @@ packages:
       relative: true
     source: path
     version: "0.0.0"
+  mcsm_kept:
+    dependency: "direct main"
+    description:
+      path: "../mcsm_kept"
+      relative: true
+    source: path
+    version: "0.0.0"
   mcsm_look:
     dependency: "direct main"
     description:
