@@ -4,17 +4,17 @@ part of 'engine.dart';
 class AgentState {
   AgentState(
     Map<String, JointValue> pose,
-    this.properties,
-    this.mover, [
-    this.moverWeight = 1,
-    this.moverAdditive,
+    this._properties,
+    this._mover, [
+    this._moverWeight = 1,
+    this._moverAdditive,
     Map<String, JointValue>? absolutePose,
-    this.transientProperties = const {},
-    this.relative,
-    this.relativeWeight = 0,
-    this.moverTransient,
-    this.moverTransientWeight = 0,
-    this.moverTransientAdditive,
+    this._transientProperties = const {},
+    this._relative,
+    this._relativeWeight = 0,
+    this._moverTransient,
+    this._moverTransientWeight = 0,
+    this._moverTransientAdditive,
   ]) : _pose = pose,
        _absolute = absolutePose ?? pose;
 
@@ -22,19 +22,50 @@ class AgentState {
   /// boxed, and the engine makes a state per agent a frame (perf).
   AgentState.of(
     Map<String, JointValue> pose,
-    this.properties,
-    this.mover,
-    this.moverWeight,
-    this.moverAdditive,
+    this._properties,
+    this._mover,
+    this._moverWeight,
+    this._moverAdditive,
     Map<String, JointValue> absolutePose,
-    this.transientProperties,
-    this.relative,
-    this.relativeWeight,
-    this.moverTransient,
-    this.moverTransientWeight,
-    this.moverTransientAdditive,
+    this._transientProperties,
+    this._relative,
+    this._relativeWeight,
+    this._moverTransient,
+    this._moverTransientWeight,
+    this._moverTransientAdditive,
   ) : _pose = pose,
       _absolute = absolutePose;
+
+  /// [AgentState.of]'s fields written into this one (the engine's kept
+  /// states, [ChoreEngine._stateFor]).
+  AgentState _refill(
+    Map<String, JointValue> pose,
+    Map<String, Object?> properties,
+    JointValue? mover,
+    double moverWeight,
+    JointValue? moverAdditive,
+    Map<String, JointValue> absolutePose,
+    Map<String, Object?> transientProperties,
+    JointValue? relative,
+    double relativeWeight,
+    JointValue? moverTransient,
+    double moverTransientWeight,
+    JointValue? moverTransientAdditive,
+  ) {
+    _pose = pose;
+    _properties = properties;
+    _mover = mover;
+    _moverWeight = moverWeight;
+    _moverAdditive = moverAdditive;
+    _absolute = absolutePose;
+    _transientProperties = transientProperties;
+    _relative = relative;
+    _relativeWeight = relativeWeight;
+    _moverTransient = moverTransient;
+    _moverTransientWeight = moverTransientWeight;
+    _moverTransientAdditive = moverTransientAdditive;
+    return this;
+  }
 
   /// Every joint of the agent's skeleton by name, in local space; joints no
   /// chore drives are at rest.
@@ -54,50 +85,60 @@ class AgentState {
   /// Persistent property values chores write this frame, by name (16 hex
   /// when the name is unknown), e.g. `Speaker - Mouth Shape`: written into
   /// the agent's runtime props, where they stay.
-  final Map<String, Object?> properties;
+  Map<String, Object?> get properties => _properties;
+  Map<String, Object?> _properties;
 
   /// Transient property values (value flag 0x100000), e.g. most
   /// `Runtime: Visible` and `Active Camera` tracks: written into the
   /// agent's transient props E, whose key goes when no chore drives it any
   /// more. Mixed apart from the persistent values of the same key.
-  final Map<String, Object?> transientProperties;
+  Map<String, Object?> get transientProperties => _transientProperties;
+  Map<String, Object?> _transientProperties;
 
   /// The mover (`absoluteNode` blocking tracks, clip movers), when driven.
-  final JointValue? mover;
+  JointValue? get mover => _mover;
+  JointValue? _mover;
 
   /// How much of [mover] applies this frame. The Mover moves its persistent
   /// anchor that far toward [mover] (see formats/telltale/chore-values.md,
   /// "The Mover").
-  final double moverWeight;
+  double get moverWeight => _moverWeight;
+  double _moverWeight;
 
   /// The mover's additive part (additive `absoluteNode` clip values, composed
   /// in priority order): the Mover composes it onto its anchor after the
   /// absolute lerp, and keeps it there (anchor ∘ additive).
-  final JointValue? moverAdditive;
+  JointValue? get moverAdditive => _moverAdditive;
+  JointValue? _moverAdditive;
 
   /// The Mover's velocity mixer (`relativeNode` values, and every kind-4
   /// value under a relative resource, mFlags & 0x20000): a translation
   /// velocity (m/s) the Mover integrates in the node's frame before the
   /// absolute mix, its rotation dropped. Null when nothing drives it (see
   /// formats/telltale/engine-api/walking.md, "The Mover's relativeNode").
-  final JointValue? relative;
+  JointValue? get relative => _relative;
+  JointValue? _relative;
 
   /// How much of [relative] applies (its translation weight).
-  final double relativeWeight;
+  double get relativeWeight => _relativeWeight;
+  double _relativeWeight;
 
   /// The Mover's transient mixer (`absoluteNode`/`pathDistanceNode` values
   /// with flag 0x100000): mixed on top of the anchor for this frame only,
   /// never persisted; when the chore ends the node returns to the anchor.
   /// Null when nothing drives it (see formats/telltale/chore-values.md,
   /// "Transient movers").
-  final JointValue? moverTransient;
+  JointValue? get moverTransient => _moverTransient;
+  JointValue? _moverTransient;
 
   /// How much of [moverTransient] applies over the anchor.
-  final double moverTransientWeight;
+  double get moverTransientWeight => _moverTransientWeight;
+  double _moverTransientWeight;
 
   /// The transient mixer's additive part (composed onto this frame's
   /// result, not persisted).
-  final JointValue? moverTransientAdditive;
+  JointValue? get moverTransientAdditive => _moverTransientAdditive;
+  JointValue? _moverTransientAdditive;
 }
 
 /// A voice, sound or snapshot resource starting or ending.

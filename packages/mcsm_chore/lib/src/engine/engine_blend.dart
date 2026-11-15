@@ -24,7 +24,7 @@ extension ChoreEngineBlend on ChoreEngine {
       if (ec.contribution < 1e-5 || ew <= 0) continue;
       final clip = _clipFor(l.agent, anm);
       if (clip == null) continue;
-      final (pose, _) = clip.bind(sk, sk.indexOf);
+      final (pose, _) = clip.bind(sk, sk.indexOfFn);
       for (final cj in pose) {
         final s = clip.sampleJointSlot(cj, ec.time, false, f), o = s * 8;
         final acc = sums[cj.joint] ??= List.filled(8, 0);

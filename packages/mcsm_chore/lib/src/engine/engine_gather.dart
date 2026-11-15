@@ -154,7 +154,7 @@ extension _ChoreGather on ChoreEngine {
         return false;
     }
     if (clip == null) return false;
-    final (pose, add) = clip.bind(sk, sk.indexOf);
+    final (pose, add) = clip.bind(sk, sk.indexOfFn);
     return pose.isNotEmpty || add.isNotEmpty;
   }
 
@@ -299,7 +299,7 @@ extension _ChoreGather on ChoreEngine {
               problems.add('no look-at axis clip $anim for $stem');
               continue;
             }
-            final (acPose, acAdd) = ac.bind(sk, sk.indexOf);
+            final (acPose, acAdd) = ac.bind(sk, sk.indexOfFn);
             for (var k = 0; k < 2; k++) {
               final additive = k == 1;
               for (final cj in additive ? acAdd : acPose) {
@@ -397,7 +397,7 @@ extension _ChoreGather on ChoreEngine {
           );
         }
         if (_wantJoints && !gm.drop && sk != null) {
-          final (clipPose, clipAdd) = clip.bind(sk, sk.indexOf);
+          final (clipPose, clipAdd) = clip.bind(sk, sk.indexOfFn);
           final weights = gm.weights;
           final t = b.time, pri = rc.priority, am = b.additiveMix;
           for (var k = 0; k < 2; k++) {

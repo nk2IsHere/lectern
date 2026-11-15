@@ -269,8 +269,8 @@ extension ChoreEngineFinish on ChoreEngine {
           ? mix
           : qslerp(prev, mix, m.coverage);
     }
-    // Kept out of the frame's arena.
-    return AgentState.of(
+    // Kept out of the frame's arena, in one of the agent's two kept states.
+    return _stateFor(agent)._refill(
       pose,
       properties,
       driven ? m.main!.kept : null,
@@ -283,8 +283,36 @@ extension ChoreEngineFinish on ChoreEngine {
       tr != null && tr.hasMain ? tr.main!.kept : null,
       tr != null && tr.hasMain ? tr.coverage : 0,
       tr != null && tr.hasAdditive ? tr.additive!.kept : null,
-    ).._made = _evals;
+    );
   }
+
+  /// One of [agent]'s two kept states to write this evaluation's into: the
+  /// one neither its last state nor its idle state holds (perf: a state
+  /// per agent a frame). Nothing else keeps a state past its frame (the
+  /// player hears movers and order only; snapshots copy).
+  AgentState _stateFor(String agent) {
+    final pair = _keptStates[agent] ??= [_blankState(), _blankState()];
+    final last = _last[agent], idle = _current[lowerName(agent)]?.idle;
+    for (final s in pair) {
+      if (!identical(s, last) && !identical(s, idle)) return s.._made = _evals;
+    }
+    return _blankState().._made = _evals;
+  }
+
+  static AgentState _blankState() => AgentState.of(
+    const {},
+    const {},
+    null,
+    0,
+    null,
+    const {},
+    const {},
+    null,
+    0,
+    null,
+    0,
+    null,
+  );
 
   /// The transient (0x100000) kind-5 values of [ai]'s resources by key crc:
   /// AddAnimation registers each at Play, a value with no keys included,

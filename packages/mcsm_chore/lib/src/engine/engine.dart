@@ -568,6 +568,7 @@ class ChoreEngine {
   void forgetAgent(String agent) {
     _current.remove(lowerName(agent));
     _last.removeWhere((k, _) => lowerName(k) == lowerName(agent));
+    _keptStates.removeWhere((k, _) => lowerName(k) == lowerName(agent));
     _moverRotation.remove(lowerName(agent));
     _privateHeld.remove(lowerName(agent));
   }
@@ -594,6 +595,9 @@ class ChoreEngine {
 
   /// The latest state with a pose, by agent ([_finishPose]).
   final _last = <String, AgentState>{};
+
+  /// Each agent's two states the values pass writes into ([_stateFor]).
+  final _keptStates = <String, List<AgentState>>{};
 
   /// [finishMain] of the frame's last mix over [base]: the slot of the
   /// blended absolute value, or −1 when it is [base] itself (no main).

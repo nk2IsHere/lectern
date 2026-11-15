@@ -72,6 +72,10 @@ class SkeletonData {
   };
   int? indexOf(String joint) => _index[joint];
 
+  /// [indexOf] as a function, made once (a tear-off per call made a
+  /// closure each time: Clip.bind takes one per clip a frame).
+  late final int? Function(String joint) indexOfFn = indexOf;
+
   /// The joint names in order.
   late final List<String> names = [for (final j in joints) j.name];
 

@@ -196,7 +196,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
     final sk = _skeleton(l.agent);
     final layer = _layer(sk);
     if (_wantJoints && sk != null) {
-      final (pose, add) = clip.bind(sk, sk.indexOf);
+      final (pose, add) = clip.bind(sk, sk.indexOfFn);
       final f = _frame, jl = layer.joints;
       for (var k = 0; k < 2; k++) {
         final additive = k == 1;
