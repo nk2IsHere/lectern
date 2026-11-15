@@ -3,6 +3,7 @@
 // selection centre and corners, on-screen, pixel scale, screen distance,
 // box collision and containment, and picking.
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_math/libm.dart' as libm;
@@ -231,23 +232,34 @@ double? rayBox(GameAgent a, (Vec, Vec) box, Vec origin, Vec dir) {
   final o = q.conj.rotate(Vec(origin.x - p.x, origin.y - p.y, origin.z - p.z));
   final d = q.conj.rotate(dir);
   final (lo, hi) = box;
-  var t0 = 0.0, t1 = double.infinity;
-  for (final (oi, di, l, h) in [
-    (o.x, d.x, lo.x, hi.x),
-    (o.y, d.y, lo.y, hi.y),
-    (o.z, d.z, lo.z, hi.z),
-  ]) {
-    if (di.abs() < 1e-12) {
-      if (oi < l || oi > h) return null;
-      continue;
-    }
-    var a0 = (l - oi) / di, a1 = (h - oi) / di;
-    if (a0 > a1) (a0, a1) = (a1, a0);
-    t0 = math.max(t0, a0);
-    t1 = math.min(t1, a1);
-    if (t0 > t1) return null;
+  // Per axis in turn, the span in a kept pair (perf: three records of
+  // boxed doubles and their list per test).
+  final t = _span
+    ..[0] = 0.0
+    ..[1] = double.infinity;
+  if (!_slab(t, o.x, d.x, lo.x, hi.x) ||
+      !_slab(t, o.y, d.y, lo.y, hi.y) ||
+      !_slab(t, o.z, d.z, lo.z, hi.z)) {
+    return null;
   }
-  return t0;
+  return t[0];
+}
+
+final _span = Float64List(2);
+
+/// One axis of [rayBox]'s slab test on the span [t] (t0, t1): false when
+/// the ray misses.
+bool _slab(Float64List t, double oi, double di, double l, double h) {
+  if (di.abs() < 1e-12) return !(oi < l || oi > h);
+  var a0 = (l - oi) / di, a1 = (h - oi) / di;
+  if (a0 > a1) {
+    final x = a0;
+    a0 = a1;
+    a1 = x;
+  }
+  t[0] = math.max(t[0], a0);
+  t[1] = math.min(t[1], a1);
+  return !(t[0] > t[1]);
 }
 
 /// Distance from [p] to the segment [a]–[b] in the screen plane.
