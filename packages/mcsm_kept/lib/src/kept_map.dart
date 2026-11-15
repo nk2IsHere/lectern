@@ -204,11 +204,17 @@ final class KeptMap<K extends Object, V> extends MapBase<K, V> {
     }
   }
 
+  /// The views made once, and an iterator of each given back when its
+  /// walk ends (perf: a view and an iterator per walk; a walk that stops
+  /// early leaves its iterator to the collector).
   @override
-  Iterable<K> get keys => _KeptKeys(this);
+  late final Iterable<K> keys = _KeptKeys(this);
 
   @override
-  Iterable<V> get values => _KeptValues(this);
+  late final Iterable<V> values = _KeptValues(this);
+
+  _KeptIterator<K, V, K>? _freeKeys;
+  _KeptIterator<K, V, V>? _freeValues;
 }
 
 final class _KeptKeys<K extends Object, V> extends Iterable<K> {
@@ -216,7 +222,12 @@ final class _KeptKeys<K extends Object, V> extends Iterable<K> {
   final KeptMap<K, V> _map;
 
   @override
-  Iterator<K> get iterator => _KeptIterator(_map, true);
+  Iterator<K> get iterator {
+    final free = _map._freeKeys;
+    if (free == null) return _KeptIterator<K, V, K>(_map, true);
+    _map._freeKeys = null;
+    return free.._restart();
+  }
 
   @override
   int get length => _map._length;
@@ -230,7 +241,12 @@ final class _KeptValues<K extends Object, V> extends Iterable<V> {
   final KeptMap<K, V> _map;
 
   @override
-  Iterator<V> get iterator => _KeptIterator(_map, false);
+  Iterator<V> get iterator {
+    final free = _map._freeValues;
+    if (free == null) return _KeptIterator<K, V, V>(_map, false);
+    _map._freeValues = null;
+    return free.._restart();
+  }
 
   @override
   int get length => _map._length;
@@ -240,9 +256,15 @@ final class _KeptIterator<K extends Object, V, T> implements Iterator<T> {
   _KeptIterator(this._map, this._keys) : _changes = _map._changes;
   final KeptMap<K, V> _map;
   final bool _keys;
-  final int _changes;
+  int _changes;
   int _at = -1;
   T? _current;
+
+  void _restart() {
+    _changes = _map._changes;
+    _at = -1;
+    _current = null;
+  }
 
   @override
   T get current => _current as T;
@@ -258,6 +280,12 @@ final class _KeptIterator<K extends Object, V, T> implements Iterator<T> {
       return true;
     }
     _current = null;
+    // Done: given back for the next walk.
+    if (_keys) {
+      m._freeKeys = this as _KeptIterator<K, V, K>;
+    } else {
+      m._freeValues = this as _KeptIterator<K, V, V>;
+    }
     return false;
   }
 }

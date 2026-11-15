@@ -140,4 +140,27 @@ void main() {
     final n = KeptList<int?>()..length = 2;
     expect(n, [null, null]);
   });
+
+  test('nested and repeated key walks see every key', () {
+    final m = KeptMap<int, int>();
+    for (var i = 0; i < 5; i++) {
+      m[i] = i * 10;
+    }
+    final pairs = <(int, int)>[];
+    for (var round = 0; round < 3; round++) {
+      pairs.clear();
+      for (final a in m.keys) {
+        for (final b in m.keys) {
+          pairs.add((a, b));
+        }
+      }
+      expect(pairs.length, 25);
+      expect(m.values.toList(), [0, 10, 20, 30, 40]);
+    }
+    // A walk stopped early leaves the next one whole.
+    for (final k in m.keys) {
+      if (k == 1) break;
+    }
+    expect(m.keys.toList(), [0, 1, 2, 3, 4]);
+  });
 }

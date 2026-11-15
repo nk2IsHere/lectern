@@ -16,7 +16,14 @@ class _Record {
   bool dirty = false;
 }
 
-double _f32(double v) => (Float32List(1)..[0] = v)[0];
+/// [v] rounded to float32 through a kept one-element list (perf: a list
+/// per float compare).
+double _f32(double v) {
+  final s = _f32Scratch..[0] = v;
+  return s[0];
+}
+
+final _f32Scratch = Float32List(1);
 
 /// Equivalence (MetaOp 9) on typed-mirror JSON: floats as float32, maps and
 /// lists deeply, Symbol names and handle files ignored.
