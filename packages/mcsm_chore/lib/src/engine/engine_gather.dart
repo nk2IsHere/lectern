@@ -275,9 +275,10 @@ extension _ChoreGather on ChoreEngine {
             if (axis == null) continue;
             final (ci, _) = axis;
             ci.update();
-            for (final nai in ci.agents) {
+            final agents = ci.agents;
+            for (var ni = 0; ni < agents.length; ni++) {
               layer.addPartsAt(
-                _gather(nai, sk, frame: frame).parts(),
+                _gather(agents[ni], sk, frame: frame).parts(),
                 rc.priority,
                 gm,
                 true,
@@ -304,7 +305,10 @@ extension _ChoreGather on ChoreEngine {
             final (acPose, acAdd) = ac.bind(sk, sk.indexOfFn);
             for (var k = 0; k < 2; k++) {
               final additive = k == 1;
-              for (final cj in additive ? acAdd : acPose) {
+              // By index (perf: an iterator per axis and kind a frame).
+              final joints = additive ? acAdd : acPose;
+              for (var ji = 0; ji < joints.length; ji++) {
+                final cj = joints[ji];
                 final j = cj.joint;
                 final mw = gm.weights?[j] ?? 1.0;
                 if (mw <= 0) continue;

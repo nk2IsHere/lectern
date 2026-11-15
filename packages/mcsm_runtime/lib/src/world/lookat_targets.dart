@@ -72,18 +72,24 @@ Vector3? lookAtDirection(
   final node = spec.targetNode.isEmpty || target.skeleton == null
       ? null
       : spec.targetNode;
+  // The matrices and the target point in scratch (worldInto writes every
+  // element; perf: three matrices and a vector per look-at a frame).
   final p = world
-      .worldOf(target.name, joint: node)
-      .transformed3(spec.targetOffset);
+      .worldInto(target.name, _target, joint: node)
+      .transformed3(spec.targetOffset, _point);
   final host = spec.rotateHostNode
-      ? _unrotatedHost(world, agent, spec)
-      : world.worldOf(
+      ? _unrotatedHost(world, agent, spec, _host)
+      : world.worldInto(
           agent,
+          _host,
           joint: spec.hostNode,
           pose: world.pose(agent, absolute: spec.stage != 2),
         );
   return (host..invert()).transformed3(p);
 }
+
+final _target = Matrix4.zero(), _host = Matrix4.zero();
+final _point = Vector3.zero();
 
 /// Rotate Host Node's frame (see formats/telltale/chore-mixing.md, "Rotate
 /// Host Node"): the host node's world from
@@ -92,7 +98,12 @@ Vector3? lookAtDirection(
 /// the private node, at zero translation under the host's parent: the
 /// parent's world. Without it, the parent's world moved by the host's
 /// local translation.
-Matrix4 _unrotatedHost(AgentWorld world, String agent, LookAtSpec spec) {
+Matrix4 _unrotatedHost(
+  AgentWorld world,
+  String agent,
+  LookAtSpec spec,
+  Matrix4 out,
+) {
   final slice = world.slice;
   final stem = slice.agent(agent)?.skeleton;
   final sk = stem == null ? null : slice.skeleton(stem);
@@ -109,12 +120,12 @@ Matrix4 _unrotatedHost(AgentWorld world, String agent, LookAtSpec spec) {
     }
   }
   if (sk == null || host == null) {
-    return world.worldOf(agent, joint: spec.hostNode, pose: pose);
+    return world.worldInto(agent, out, joint: spec.hostNode, pose: pose);
   }
   final parent = sk.joints[host].parent;
   final m = parent < 0
-      ? world.worldOf(agent)
-      : world.worldOf(agent, joint: sk.joints[parent].name, pose: pose);
+      ? world.worldInto(agent, out)
+      : world.worldInto(agent, out, joint: sk.joints[parent].name, pose: pose);
   if (spec.usePrivateNode) return m;
   final h = sk.joints[host];
   final t = (pose?[h.name] ?? h.rest).translation;
