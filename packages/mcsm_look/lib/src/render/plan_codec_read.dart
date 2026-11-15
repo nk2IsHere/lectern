@@ -51,7 +51,7 @@ class PlanReader {
       bounds.clear();
     }
     var changed = mode == 2;
-    final ids = <int>[];
+    final ids = _rowIds..clear();
     for (var n = _int(); n > 0; n--) {
       final id = _int();
       table[id] = _draw();
@@ -66,16 +66,22 @@ class PlanReader {
     }
     final hasBounds = _int() == 1;
     if (hasBounds) {
-      for (final id in ids) {
-        bounds[id] = Float32List.fromList([
-          for (var k = 0; k < 10; k++) _double(),
-        ]);
+      // Filled directly (perf: a list of boxed doubles per row).
+      for (var i = 0; i < ids.length; i++) {
+        final b = bounds[ids[i]] = Float32List(10);
+        for (var k = 0; k < 10; k++) {
+          b[k] = _double();
+        }
       }
     }
     final n = _int();
-    final params = n < 0
-        ? null
-        : Float32List.fromList([for (var k = 0; k < n; k++) _double()]);
+    Float32List? params;
+    if (n >= 0) {
+      params = Float32List(n);
+      for (var k = 0; k < n; k++) {
+        params[k] = _double();
+      }
+    }
     var had = _rowSets[pass];
     if (had == null || changed) {
       final keys = table.keys.toList(growable: false);
@@ -93,6 +99,8 @@ class PlanReader {
         : (RowSet(had.ids, had.plans, bounds: had.bounds, params: params)
             ..keepDrawsOf(had));
   }
+
+  final _rowIds = KeptList<int>();
 
   /// Each pass's rows' bounds as sent, by pass and row id.
   final _rowBounds = <String, Map<int, Float32List>>{};

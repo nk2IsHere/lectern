@@ -2,6 +2,8 @@ import 'dart:collection';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:mcsm_kept/mcsm_kept.dart';
+
 import 'frame_plan.dart';
 import 'plan_codec_types.dart';
 
@@ -82,13 +84,13 @@ class PlanWriter {
   var _lastDraws = LinkedHashSet<Object>.identity();
   var _nowDraws = LinkedHashSet<Object>.identity();
 
-  /// Each pass's rows as sent, by pass and row id, with the message they
-  /// were last named in ([_rows]).
-  final _sentRows = <String, Map<int, _SentRow>>{};
+  /// Each pass's rows as sent ([_rows]).
+  final _sentRows = <String, _SentRows>{};
 
   /// [r]'s rows as a change to what the reader has: the rows whose draw is
   /// not the one sent under their id, then the ids gone since; the first
-  /// time a pass's rows are sent, the reader starts its table afresh.
+  /// time a pass's rows are sent, the reader starts its table afresh. The
+  /// id and plan lists sent last again (keptRowSet) change nothing.
   void _rows(RenderPassPlan r) {
     final rows = r.rows;
     if (rows == null) {
@@ -96,53 +98,72 @@ class PlanWriter {
       return;
     }
     final fresh = !_sentRows.containsKey(r.name);
-    final sent = _sentRows[r.name] ??= {};
+    final sent = _sentRows[r.name] ??= _SentRows();
     _int(fresh ? 2 : 1);
-    final changed = <int>[];
-    for (var i = 0; i < rows.ids.length; i++) {
-      final id = rows.ids[i], plan = rows.plans[i];
-      final had = sent[id];
-      if (had == null) {
-        changed.add(i);
-        sent[id] = _SentRow(plan, _message);
-        continue;
+    final changed = _changedRows..clear();
+    if (!identical(rows.ids, sent.ids) || !identical(rows.plans, sent.plans)) {
+      sent
+        ..ids = rows.ids
+        ..plans = rows.plans;
+      final stamp = ++sent.stamp;
+      final byId = sent.rows;
+      for (var i = 0; i < rows.ids.length; i++) {
+        final id = rows.ids[i], plan = rows.plans[i];
+        final had = byId[id];
+        if (had == null) {
+          changed.add(i);
+          byId[id] = _SentRow(plan, stamp);
+          continue;
+        }
+        // In place (perf: a record per row a message).
+        if (!identical(had.plan, plan)) changed.add(i);
+        had
+          ..plan = plan
+          ..stamp = stamp;
       }
-      // In place (perf: a record per row a message).
-      if (!identical(had.plan, plan)) changed.add(i);
-      had
-        ..plan = plan
-        ..message = _message;
     }
     _int(changed.length);
-    for (final i in changed) {
+    for (var k = 0; k < changed.length; k++) {
+      final i = changed[k];
       _int(rows.ids[i]);
       _draw(rows.plans[i]);
     }
-    final gone = [
-      for (final key in sent.keys)
-        if (sent[key]!.message != _message) key,
-    ];
+    final gone = _goneRows..clear();
+    _goneStamp = sent.stamp;
+    sent.rows.forEach(_goneOne_);
     _int(gone.length);
-    for (final id in gone) {
-      sent.remove(id);
-      _int(id);
+    for (var k = 0; k < gone.length; k++) {
+      sent.rows.remove(gone[k]);
+      _int(gone[k]);
     }
     // A changed row's bounds go with it; the culling values every message.
     final bounds = rows.bounds;
     _int(bounds == null ? 0 : 1);
     if (bounds != null) {
-      for (final i in changed) {
-        for (var k = 0; k < 10; k++) {
-          _double(bounds[i * 10 + k]);
+      for (var k = 0; k < changed.length; k++) {
+        final i = changed[k];
+        for (var j = 0; j < 10; j++) {
+          _double(bounds[i * 10 + j]);
         }
       }
     }
     final params = rows.params;
     _int(params?.length ?? -1);
-    for (final v in params ?? Float32List(0)) {
-      _double(v);
+    if (params != null) {
+      for (var i = 0; i < params.length; i++) {
+        _double(params[i]);
+      }
     }
   }
+
+  final _changedRows = KeptList<int>(), _goneRows = KeptList<int>();
+  int _goneStamp = 0;
+
+  void _goneOne(int id, _SentRow row) {
+    if (row.stamp != _goneStamp) _goneRows.add(id);
+  }
+
+  late final _goneOne_ = _goneOne;
 
   /// [plan] (null: no camera showed) and [draws] as one message.
   PlanMessage write(FramePlan? plan, [List<DrawPlan> draws = const []]) {
@@ -923,9 +944,19 @@ int _hash(Uint8List b) {
   return h;
 }
 
-/// A pass's row as last sent: its draw and the message that named it.
+/// A pass's row as last sent: its draw and the pass's sending that named
+/// it.
 final class _SentRow {
-  _SentRow(this.plan, this.message);
+  _SentRow(this.plan, this.stamp);
   DrawPlan plan;
-  int message;
+  int stamp;
+}
+
+/// A pass's rows as sent: by row id, the id and plan lists sent last, and
+/// the count of sendings that changed them.
+final class _SentRows {
+  final rows = <int, _SentRow>{};
+  List<int>? ids;
+  List<DrawPlan>? plans;
+  int stamp = 0;
 }

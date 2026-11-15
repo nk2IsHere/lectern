@@ -351,7 +351,10 @@ void _cascadeRows(
     }
     flush();
   }
-  final bounds = Float32List(drawn.length * 10);
+  // Into scratch, kept by value (keptRowSet).
+  final n = drawn.length * 10;
+  var bounds = _cBounds;
+  if (bounds.length != n) bounds = _cBounds = Float32List(n);
   for (var i = 0; i < drawn.length; i++) {
     final m = drawn[i].mesh;
     // The exe's caster test takes the mesh's sphere, none as zeros
@@ -360,18 +363,32 @@ void _cascadeRows(
     bounds.setAll(i * 10 + 4, m.boundingBox!);
   }
   final (rot, rect) = casterReach(f);
-  pass.rows = RowSet(
-    ids.toList(),
-    plans.toList(),
-    bounds: bounds,
-    params: Float32List.fromList([
-      rot[0], rot[4], rot[8], 0, //
-      rot[1], rot[5], rot[9], 0,
-      ...rect,
-      (count * 13 + 1).toDouble(), 0, 0, 0,
-    ]),
-  );
+  var params = _cParams;
+  if (params.length != 12 + rect.length) {
+    params = _cParams = Float32List(12 + rect.length);
+  }
+  params
+    ..[0] = rot[0]
+    ..[1] = rot[4]
+    ..[2] = rot[8]
+    ..[3] = 0
+    ..[4] = rot[1]
+    ..[5] = rot[5]
+    ..[6] = rot[9]
+    ..[7] = 0;
+  for (var i = 0; i < rect.length; i++) {
+    params[8 + i] = rect[i];
+  }
+  final r = 8 + rect.length;
+  params
+    ..[r] = (count * 13 + 1).toDouble()
+    ..[r + 1] = 0
+    ..[r + 2] = 0
+    ..[r + 3] = 0;
+  pass.rows = keptRowSet(pass.name, ids, plans, bounds: bounds, params: params);
 }
+
+var _cBounds = Float32List(0), _cParams = Float32List(0);
 
 final _rowTextures = <TextureRef, Map<String, (TextureRef, SamplerState?)>>{};
 

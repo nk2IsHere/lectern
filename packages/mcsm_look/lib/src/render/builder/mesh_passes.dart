@@ -103,7 +103,7 @@ void addGBuffer(BuildFrame f) {
   for (final d in sortOpaque(f, records)) {
     if (plan(d) case final draw?) pass.draws.add(draw);
   }
-  pass.rows = RowSet(ids.toList(), rows.toList());
+  pass.rows = keptRowSet('gbuffer', ids, rows);
 }
 
 final _gIds = KeptList<int>();
