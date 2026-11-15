@@ -1,3 +1,5 @@
+import 'package:mcsm_kept/mcsm_kept.dart';
+
 import '../lighting/light_env_model.dart';
 import 'frame_builder.dart';
 import 'local_shadow_passes.dart';
@@ -33,7 +35,7 @@ ShadowCells shadowCells(BuildFrame f) => _frames[f] ??= _allocate(f);
 
 /// [_allocate]'s set of the frame's agents, and each key light's cascade
 /// cell names (made once, not per frame).
-final _alive = <String>{};
+final _alive = KeptSet<String>();
 final _cascadeNames = <String, List<String>>{};
 
 ShadowCells _allocate(BuildFrame f) {

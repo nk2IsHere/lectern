@@ -1,6 +1,7 @@
 import 'dart:collection';
 import 'dart:typed_data';
 
+import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../buffers/camera_buffer.dart';
@@ -67,8 +68,7 @@ ShadowSceneBounds _build(BuildFrame f) {
     lo.fillRange(0, 3, 0);
     hi.fillRange(0, 3, 0);
   }
-  final groups = <(String, String), List<MeshDraw>>{};
-  final reach = <(String, String), bool>{};
+  final groups = _groups..clear(), reach = _reach..clear();
   final keyGroups = f.lights.keyLights.isEmpty
       ? 0xff
       : f.lights.keyLights.first.groups;
@@ -82,8 +82,9 @@ ShadowSceneBounds _build(BuildFrame f) {
   String? lastStem;
   var lastReach = false;
   List<MeshDraw>? lastGroup;
-  for (final i in _newestFirst(f, draws)) {
-    final d = draws[i];
+  final order = _newestFirst(f, draws);
+  for (var oi = 0; oi < draws.length; oi++) {
+    final d = draws[order[oi]];
     if (!d.castsEnvShadow) continue;
     // A caster's groups must meet those the key light lights (Groups).
     // [formats/s2/lighting.md "Light groups"]
@@ -116,15 +117,25 @@ ShadowSceneBounds _build(BuildFrame f) {
   ]);
 }
 
+/// [_build]'s scratch, kept from frame to frame (perf: the maps, set and
+/// lists were new each frame): the casters by agent and mesh, whether each
+/// reaches the view, and [_newestFirst]'s agents, run starts and order.
+final _groups = KeptMap<(String, String), List<MeshDraw>>();
+final _reach = KeptMap<(String, String), bool>();
+final _seen = KeptSet<SceneAgent>.identity();
+var _starts = Int32List(64), _order = Int32List(256);
+
 /// [draws]' indices with their agents in reverse order, each agent's draws
-/// in their own order. The draws come in agent order (meshDraws), so its
-/// runs are taken last first, without a sort over every draw; a list out
-/// of agent order is sorted.
-List<int> _newestFirst(BuildFrame f, List<MeshDraw> draws) {
+/// in their own order: the first draws.length of the list returned (until
+/// the next call). The draws come in agent order (meshDraws), so its runs
+/// are taken last first, without a sort over every draw; a list out of
+/// agent order is sorted.
+Int32List _newestFirst(BuildFrame f, List<MeshDraw> draws) {
+  if (_order.length < draws.length) _order = Int32List(draws.length * 2);
   // Each agent's draws together (meshDraws' order): its runs, last first,
   // without ranking every draw by name.
-  final starts = <int>[];
-  final seen = LinkedHashSet<SceneAgent>.identity();
+  final seen = _seen..clear();
+  var starts = _starts, n = 0;
   SceneAgent? last;
   var runs = true;
   for (var i = 0; i < draws.length; i++) {
@@ -134,31 +145,40 @@ List<int> _newestFirst(BuildFrame f, List<MeshDraw> draws) {
       runs = false;
       break;
     }
-    starts.add(i);
+    if (n == starts.length) {
+      starts = _starts = Int32List(n * 2)..setAll(0, starts);
+    }
+    starts[n++] = i;
     last = a;
   }
-  if (runs && _inAgentOrder(f, draws, starts)) {
-    final out = <int>[];
-    var end = draws.length;
-    for (var r = starts.length - 1; r >= 0; r--) {
+  if (runs && _inAgentOrder(f, draws, starts, n)) {
+    final out = _order;
+    var end = draws.length, at = 0;
+    for (var r = n - 1; r >= 0; r--) {
       for (var i = starts[r]; i < end; i++) {
-        out.add(i);
+        out[at++] = i;
       }
       end = starts[r];
     }
     return out;
   }
-  return _newestFirstRanked(f, draws);
+  return _order..setAll(0, _newestFirstRanked(f, draws));
 }
 
-/// Whether the runs starting at [starts] come in the frame's agent order.
-bool _inAgentOrder(BuildFrame f, List<MeshDraw> draws, List<int> starts) {
+/// Whether the first [n] runs starting at [starts] come in the frame's agent
+/// order.
+bool _inAgentOrder(
+  BuildFrame f,
+  List<MeshDraw> draws,
+  Int32List starts,
+  int n,
+) {
   var r = 0;
   for (final a in f.source.agents) {
-    if (r == starts.length) return true;
+    if (r == n) return true;
     if (identical(draws[starts[r]].agent, a)) r++;
   }
-  return r == starts.length;
+  return r == n;
 }
 
 List<int> _newestFirstRanked(BuildFrame f, List<MeshDraw> draws) {

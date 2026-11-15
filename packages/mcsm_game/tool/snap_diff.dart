@@ -326,7 +326,7 @@ const snapDiffIgnore = [
   'PropSet._keysVisit', 'PropSet._queued', 'PropSet._sent', 'PropSet._all',
   'PropSet._struct', 'PropSet._dirtyKeys', 'PropertyStore._load',
   'PropertyStore._tracking', 'PropertyStore._dirty', 'PropertyStore._byId',
-  'PropertyStore.onReplicated',
+  'PropertyStore.onReplicated', 'Footsteps2._nodesValue',
   'Runtime._xByExact', 'Runtime._xEpoch', 'Runtime._orderKeys',
   'Runtime._orderRanks', 'Runtime._orderPerm', 'Runtime._applyKeys',
   'Runtime._applyValues', 'Runtime._applyRanks', 'Runtime.chorePlayed',

@@ -7,6 +7,8 @@ resolution: workspace
 dependencies:
   mcsm_math:
     path: ../mcsm_math
+  mcsm_kept:
+    path: ../mcsm_kept
   mcsm_chore:
     path: ../mcsm_chore
   mcsm_snap:

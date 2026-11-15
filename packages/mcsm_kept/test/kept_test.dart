@@ -1,0 +1,118 @@
+import 'dart:math';
+
+import 'package:mcsm_kept/mcsm_kept.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('reads and writes as the default map, in insertion order', () {
+    final rand = Random(7);
+    final kept = KeptMap<String, int>();
+    final ref = <String, int>{};
+    for (var step = 0; step < 20000; step++) {
+      final key = 'k${rand.nextInt(300)}';
+      switch (rand.nextInt(10)) {
+        case 0 || 1:
+          expect(kept.remove(key), ref.remove(key));
+        case 2:
+          if (rand.nextInt(50) == 0) {
+            kept.clear();
+            ref.clear();
+          }
+        default:
+          kept[key] = step;
+          ref[key] = step;
+      }
+      expect(kept.length, ref.length);
+      expect(kept[key], ref[key]);
+      expect(kept.containsKey(key), ref.containsKey(key));
+    }
+    expect(kept.keys.toList(), ref.keys.toList());
+    expect(kept.values.toList(), ref.values.toList());
+    final walked = <String>[];
+    kept.forEach((k, v) {
+      walked.add(k);
+      expect(v, ref[k]);
+    });
+    expect(walked, ref.keys.toList());
+  });
+
+  test('clear keeps the storage', () {
+    final m = KeptMap<int, int>();
+    for (var i = 0; i < 1000; i++) {
+      m[i] = i;
+    }
+    final room = m.capacity;
+    for (var frame = 0; frame < 10; frame++) {
+      m.clear();
+      expect(m, isEmpty);
+      for (var i = 0; i < 1000; i++) {
+        m[i * 7] = i;
+      }
+      expect(m.capacity, room);
+      expect(m[7 * 999], 999);
+    }
+  });
+
+  test('removals are packed instead of growing', () {
+    final m = KeptMap<int, int>();
+    for (var i = 0; i < 3; i++) {
+      m[i] = i;
+    }
+    final room = m.capacity;
+    for (var i = 3; i < 1000; i++) {
+      m.remove(i - 3);
+      m[i] = i;
+    }
+    expect(m.capacity, room);
+    expect(m.keys.toList(), [997, 998, 999]);
+  });
+
+  test('identity maps tell equal keys apart', () {
+    final a = [1], b = [1];
+    final m = KeptMap<List<int>, String>.identity()
+      ..[a] = 'a'
+      ..[b] = 'b';
+    expect(m.length, 2);
+    expect(m[a], 'a');
+    expect(m[b], 'b');
+    expect(m[[1]], isNull);
+  });
+
+  test('a change while walking throws', () {
+    final m = KeptMap<int, int>()
+      ..[1] = 1
+      ..[2] = 2;
+    expect(
+      () => m.forEach((k, _) => m[k + 10] = 0),
+      throwsA(isA<ConcurrentModificationError>()),
+    );
+    expect(() {
+      for (final k in m.keys) {
+        m.remove(k);
+      }
+    }, throwsA(isA<ConcurrentModificationError>()));
+  });
+
+  test('sets add, find and remove as the default set', () {
+    final s = KeptSet<String>();
+    expect(s.add('a'), isTrue);
+    expect(s.add('a'), isFalse);
+    s.addAll(['b', 'c']);
+    expect(s.remove('b'), isTrue);
+    expect(s.remove('b'), isFalse);
+    expect(s.toList(), ['a', 'c']);
+    expect(s.contains('c'), isTrue);
+    expect(s.lookup('a'), 'a');
+    final room = s.capacity;
+    s.clear();
+    expect(s, isEmpty);
+    expect(s.capacity, room);
+    final i = KeptSet<List<int>>.identity();
+    final x = [1];
+    i
+      ..add(x)
+      ..add([1]);
+    expect(i.length, 2);
+    expect(i.contains(x), isTrue);
+  });
+}

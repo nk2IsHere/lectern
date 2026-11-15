@@ -1,6 +1,8 @@
 import 'dart:collection';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
+import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../frame_source.dart';
@@ -94,35 +96,64 @@ List<MeshDraw> _mainOrder(
   List<MeshDraw> list,
   String Function(MeshDraw) program,
 ) {
-  final programs = <String, int>{};
+  final programs = _programs..clear();
   // The material object is the slice's one per mesh and index; ranked per
   // agent (its draws come together, the agent's table found once a run).
-  final materials = <String, LinkedHashMap<Object, int>>{};
+  // The tables are kept by agent name and emptied on their first use in a
+  // call (perf: a map per agent a frame).
+  final call = ++_calls;
   var nMaterials = 0;
   SceneAgent? last;
-  var ranks = LinkedHashMap<Object, int>.identity();
+  _Ranks? ranks;
   // Kind, layer, program and material rank packed high to low (2, 16, 22
-  // and 22 bits): one integer compares as the four in turn.
-  final keys = <int>[];
-  for (final d in list) {
+  // and 22 bits): one integer compares as the four in turn. In a typed
+  // list: a list of objects boxed each (they pass 31 bits).
+  if (_keys.length < list.length) _keys = Int64List(list.length * 2);
+  final keys = _keys;
+  for (var i = 0; i < list.length; i++) {
+    final d = list[i];
     if (!identical(d.agent, last)) {
       last = d.agent;
-      ranks = materials[d.agent.name] ??= LinkedHashMap.identity();
+      ranks = _materials[d.agent.name] ??= _Ranks();
+      if (ranks.call != call) {
+        ranks
+          ..call = call
+          ..of.clear();
+      }
     }
     // Looked up and added without putIfAbsent's closures: two per draw a
     // frame, and their context (perf).
     final name = program(d);
     final p = programs[name] ?? (programs[name] = programs.length);
-    var rank = ranks[d.material];
-    if (rank == null) ranks[d.material] = rank = nMaterials++;
-    keys.add(
-      (_alphaTestModes.contains(d.blendMode) ? 2 : 0) << 60 |
-          _layer(d) << 44 |
-          p << 22 |
-          rank,
-    );
+    final of = ranks!.of;
+    var rank = of[d.material];
+    if (rank == null) of[d.material] = rank = nMaterials++;
+    keys[i] =
+        (_alphaTestModes.contains(d.blendMode) ? 2 : 0) << 60 |
+        _layer(d) << 44 |
+        p << 22 |
+        rank;
   }
-  return _sorted(list, keys);
+  return _sortedBy(list, keys);
+}
+
+/// [_mainOrder]'s tables, kept between calls.
+final _programs = KeptMap<String, int>();
+final _materials = <String, _Ranks>{};
+var _keys = Int64List(256);
+int _calls = 0;
+
+/// An agent's material ranks and the [_mainOrder] call they are of.
+final class _Ranks {
+  final of = KeptMap<Object, int>.identity();
+  int call = -1;
+}
+
+/// [_sorted] over the first list.length of [keys], read unboxed.
+List<MeshDraw> _sortedBy(List<MeshDraw> list, Int64List keys) {
+  final order = List.generate(list.length, (i) => i);
+  msvcSort(order, (a, b) => keys[a] < keys[b]);
+  return [for (final i in order) list[i]];
 }
 
 const _alphaTestModes = {2, 3, 4, 10, 11, 12, 13, 14};

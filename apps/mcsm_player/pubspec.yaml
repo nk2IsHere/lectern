@@ -37,6 +37,8 @@ dependencies:
     path: ../../packages/mcsm_look
   mcsm_math:
     path: ../../packages/mcsm_math
+  mcsm_kept:
+    path: ../../packages/mcsm_kept
   mcsm_look_scene:
     path: ../../packages/mcsm_look_scene
   mcsm_particles:

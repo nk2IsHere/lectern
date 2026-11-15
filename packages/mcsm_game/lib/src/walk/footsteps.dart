@@ -79,6 +79,7 @@ class Footsteps2 {
   void snapRead(SnapReader r) {
     final lazy = session.runtime.engine.rules.skeletonsMixWhenDrawn;
     _nodesKey = r.str();
+    _nodesValue = _unset;
     Vec? vec() => r.boolean() ? Vec(r.f64(), r.f64(), r.f64()) : null;
     r.listInto(_feet, () {
       final f = _Foot(r.str())..down = r.boolean();
@@ -95,6 +96,11 @@ class Footsteps2 {
 
   /// The Foot Nodes value the monitors were built from.
   String _nodesKey = '';
+
+  /// The value object [_nodesKey] was last checked against ([_unset]:
+  /// none since a snapshot was read).
+  Object? _nodesValue = _unset;
+  static final _unset = Object();
   final _feet = <_Foot>[];
 
   Object? _get(int key) => session.propsOf(agent).get(key)?.value;
@@ -179,6 +185,10 @@ class Footsteps2 {
   /// nodes the agent has.
   void _syncFeet() {
     final v = _get(_footNodes);
+    // The same value object as last frame: the same nodes (perf: a list
+    // and a joined key a frame).
+    if (identical(v, _nodesValue)) return;
+    _nodesValue = v;
     final nodes = [for (final e in (v is List ? v : const [])) _sym(e)];
     final key = nodes.join(',');
     if (key == _nodesKey) return;
