@@ -2,7 +2,7 @@ part of 'mesh_draws.dart';
 
 // The frame's own blocks a kept draw binds by role.
 const _cameraRole = 1, _sceneRole = 2, _lightRole = 4, _cinRole = 8;
-const _objectRole = 16;
+const _objectRole = 16, _materialBaseRole = 32, _materialMainRole = 64;
 
 /// The light blocks of group [group], variant [variant] by role
 /// (drawLightBlocks' blocks, named `<block> <group> <variant>`), for the
@@ -117,6 +117,25 @@ Uint8List _objectRoleOf(BuildFrame f, MeshDraw d) =>
     );
 
 final _objectRoles = <String, FrameRole>{};
+
+/// [d]'s material's BufferMaterialBase or BufferMaterialMain by role
+/// (`BufferMaterial… <agent> <material>`), for the kept draws of a
+/// material whose values animate: its draws stay the same objects while
+/// its blocks change ([_AgentKeys.animatedMaterials]).
+Uint8List _materialRoleOf(BuildFrame f, MeshDraw d, {required bool main}) {
+  final roles = (_materialRoles[d.material] ??= {})[d.agent.name] ??= (
+    FrameRole('BufferMaterialBase ${d.agent.name} ${d.label}'),
+    FrameRole('BufferMaterialMain ${d.agent.name} ${d.label}'),
+  );
+  final m = drawMaterial(f, d);
+  return main
+      ? f.context.role(roles.$2, m.mainBytes)
+      : f.context.role(roles.$1, m.baseBytes);
+}
+
+final _materialRoles = Expando<Map<String, (FrameRole, FrameRole)>>(
+  'material roles',
+);
 
 /// Whether [d]'s agent's BufferObject was made anew this frame over one it
 /// had (it moved, or its object inputs changed).
@@ -244,11 +263,12 @@ final class _DrawInputs {
     Map<int, (BufferRef, int, String)> streams,
     Map<String, (TextureRef, SamplerState?)> engine,
     TextureRef? cin,
-    Map<String, (TextureRef, SamplerState?)> material,
-  ) =>
+    Map<String, (TextureRef, SamplerState?)> material, {
+    bool materialByRole = false,
+  }) =>
       identical(this.choice, choice) &&
       identical(agent, d._agent) &&
-      identical(materialBuffers, drawMaterial(f, d)) &&
+      (materialByRole || identical(materialBuffers, drawMaterial(f, d))) &&
       identical(this.engine, engine) &&
       identical(this.cin, cin) &&
       identical(this.state, state) &&
@@ -397,6 +417,8 @@ final class _Kept {
     }
     if (roles & _cinRole != 0) _cinRoleOf(f, d);
     if (roles & _objectRole != 0) _objectRoleOf(f, d);
+    if (roles & _materialBaseRole != 0) _materialRoleOf(f, d, main: false);
+    if (roles & _materialMainRole != 0) _materialRoleOf(f, d, main: true);
     if (warnings.isNotEmpty) f.context.warnings.addAll(warnings);
     return plan;
   }

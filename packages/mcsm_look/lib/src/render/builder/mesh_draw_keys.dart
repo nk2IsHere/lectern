@@ -75,6 +75,7 @@ bool _refresh(_AgentKeys k, SceneAgent a) {
       if (reads.containsKey(changed[i])) {
         k.materials.remove(m);
         k.materialTextures.remove(m);
+        k.animatedMaterials.add(m);
         return true;
       }
     }

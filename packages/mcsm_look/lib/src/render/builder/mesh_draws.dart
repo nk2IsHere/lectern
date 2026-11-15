@@ -327,6 +327,10 @@ class _AgentKeys {
   /// reads hold carries over to the agent's next keys ([_inherit]).
   final materialReads = Map<T3Material, Map<String, Object?>>.identity();
 
+  /// The materials whose values changed in place ([_refresh]): their kept
+  /// draws bind their blocks by role (mesh_draw_kept.dart).
+  final animatedMaterials = KeptSet<T3Material>.identity();
+
   /// [materialTextures] under texture swaps, while the swaps are the same
   /// object at the same version.
   Map<T3Material, Map<String, (TextureRef, SamplerState?)>> swappedTextures(
