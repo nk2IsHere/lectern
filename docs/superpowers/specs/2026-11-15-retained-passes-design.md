@@ -35,6 +35,12 @@ A draw or dispatch whose keep holds is not built: its resources, maps, names and
 **The codec moves kept objects only.**
 A kept pass changes in place on the reader: a few draws (an edit), its whole draw list (a reshape), and now its rows (a rows reshape: `allDraws` follows the pass version instead of a `late final`); a kept dispatch whose resources changed is edited the same way.
 
+**Crossings go through native rings, not copies** (owner, 2026-11-15).
+Isolates share no Dart objects (a send copies its graph), but they share the process's native memory.
+A crossing that repeats every frame (the plan message, the sim's snapshot) writes flat records (numbers, bytes, string ids; no Dart objects) into a slot of a ring in native memory; a message of one integer hands the slot to the reader, who reads it in place and hands it back when done.
+Each slot has one owner at a time: the writer takes the next free slot (waiting only when the reader still holds every other one), so with three or four slots the two sides almost never meet.
+The pose store and the plan's role blocks are rings of this kind already; the plan's tapes and new blocks, then the snapshot (the builder's part written once and read by the builder directly, the UI's slim part beside it), move to them.
+
 **The runner keeps per published object.**
 State per draw, dispatch and pass is made once per published object (stage inputs, access sets, pulled forms); Flutter GPU's per-frame objects (a `RenderPass` per pass, buffer views) come from per-slot pools where the API allows, and the rest is the engine's floor.
 
@@ -47,9 +53,9 @@ Each phase lands on its own, after its checks and a release measurement against 
 
 1. **Frame context and slots.** `FrameContext` owns slots: a pass's draw list is slot scratch, published by comparison; kept targets and buffers; rotating role maps. Passes and dispatches the builder adds go through the slot.
 2. **Pass code onto scratch.** The post chain, UI views and texts, particles, the main, G-buffer, cascade and shadow passes: their lists, keys, items and offered maps become slot scratch; full-screen and compute draws built only when their keep misses.
-3. **Codec.** Rows reshapes and dispatch edits; the frame maps by identity.
+3. **Codec.** Rows reshapes and dispatch edits; the frame maps by identity; the plan's tapes and new blocks in a native ring.
 4. **Runner.** Per-slot pools for buffer views; per-object state only for new published objects.
-5. **Sim.** Mover values owned by states; the snapshot to the builder direct, the UI's slim; the extractor and property apply without per-frame maps.
+5. **Sim.** Mover values owned by states; the snapshot as flat records in a native ring, read by the builder directly and by the UI in its slim part; the extractor and property apply without per-frame maps.
 6. **The UI's old scene binding** posing joints every frame for S2 hosts that draw nothing: retired.
 
 ## Checks
