@@ -236,8 +236,16 @@ class _AgentKeys {
   Object? _read(String k) {
     final v = _a.keys(k);
     if (!_reads.containsKey(k)) _reads[k] = _snap(v);
+    if (_values == 0) _structReads.add(k);
     return v;
   }
+
+  /// The keys read outside a value scope ([_values] zero): what the agent's
+  /// draws, programs and states were made from. A change in any other read
+  /// (a material's value, the object's) refreshes these keys in place
+  /// ([_refresh]) instead of making them anew.
+  final _structReads = <String>{};
+  int _values = 0;
 
   /// Whether agent [a]'s keys read now as every recorded read did.
   bool _holds(SceneAgent a) => _readsHold(_reads, a);
@@ -288,7 +296,21 @@ class _AgentKeys {
   late final bool isStatic = _read('Render Static') == true;
 
   /// BufferObject's key inputs (the world matrices are the frame's).
-  late final ObjectInputs objectInputs = ObjectInputs.fromKeys(_read);
+  /// Its object block's inputs, read in a value scope.
+  ObjectInputs get objectInputs {
+    var o = _objectInputs;
+    if (o == null) {
+      _values++;
+      try {
+        o = _objectInputs = ObjectInputs.fromKeys(_read);
+      } finally {
+        _values--;
+      }
+    }
+    return o;
+  }
+
+  ObjectInputs? _objectInputs;
 
   /// Each mesh's batches of a kind (default, shadow) as [_collect] keeps
   /// them: what they read of the slice and of these keys only.

@@ -15,7 +15,7 @@ _AgentKeys _agentKeysIn(
   if (had != null && identical(had.$3, a.keysSet)) {
     final k = had.$2 as _AgentKeys;
     if (had.$1 == v) return k;
-    if (k._holds(a)) {
+    if (k._holds(a) || _refresh(k, a)) {
       k._a = a;
       memo[a.name] = (v, k, a.keysSet);
       return k;
@@ -39,13 +39,55 @@ MaterialBuffers _newMaterial(_AgentKeys k, MeshDraw d) {
     return v;
   }
 
-  return materialBuffers(
-    d.material,
-    materialKeys: d.chain,
-    agentKeys: read,
-    draw: MaterialDrawInputs(time: keyFloat(read, 'Render Material Time', 0)),
-  );
+  k._values++;
+  try {
+    return materialBuffers(
+      d.material,
+      materialKeys: d.chain,
+      agentKeys: read,
+      draw: MaterialDrawInputs(time: keyFloat(read, 'Render Material Time', 0)),
+    );
+  } finally {
+    k._values--;
+  }
 }
+
+/// [k] refreshed in place for agent [a] when only value reads changed (a
+/// material's or the object's, none its draws, programs or states were
+/// made from): those reads taken again, the materials and object inputs
+/// that read them dropped, the agent's frame state dropped so its kept
+/// draws check their inputs (perf: an agent whose one material value or
+/// scale animated made its keys, draws and plans anew each frame). False,
+/// [k] unchanged, when a structural read changed.
+bool _refresh(_AgentKeys k, SceneAgent a) {
+  final changed = _changed..clear();
+  for (final key in k._reads.keys) {
+    if (!_same(k._reads[key], a.keys(key))) {
+      if (k._structReads.contains(key)) return false;
+      changed.add(key);
+    }
+  }
+  for (var i = 0; i < changed.length; i++) {
+    k._reads[changed[i]] = _snap(a.keys(changed[i]));
+  }
+  k.materialReads.removeWhere((m, reads) {
+    for (var i = 0; i < changed.length; i++) {
+      if (reads.containsKey(changed[i])) {
+        k.materials.remove(m);
+        k.materialTextures.remove(m);
+        return true;
+      }
+    }
+    return false;
+  });
+  k
+    .._objectInputs = null
+    .._swapsOf = null
+    .._frameState = null;
+  return true;
+}
+
+final _changed = KeptList<String>();
 
 /// Into [k] (an agent's keys made anew, a read having changed) the
 /// materials of [old] whose own reads still read the same on [a], their

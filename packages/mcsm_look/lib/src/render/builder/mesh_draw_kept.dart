@@ -151,6 +151,7 @@ final class _DrawInputs {
     this.cin,
     this.material,
   ) : agent = d._agent,
+      materialBuffers = drawMaterial(f, d),
       lightmapTexture = d.lightmapTexture,
       rig = d.cinRig != null,
       width = f.context.width,
@@ -199,6 +200,11 @@ final class _DrawInputs {
       _sameTextures(this.textures, textures);
   final TextureRef? cin;
   final _AgentKeys agent;
+
+  /// The material's buffers the draw was made with: the keys refresh their
+  /// values in place ([_refresh]), so the same keys object no longer means
+  /// the same material blocks.
+  final MaterialBuffers materialBuffers;
   final String? lightmapTexture;
   final bool rig;
 
@@ -242,6 +248,7 @@ final class _DrawInputs {
   ) =>
       identical(this.choice, choice) &&
       identical(agent, d._agent) &&
+      identical(materialBuffers, drawMaterial(f, d)) &&
       identical(this.engine, engine) &&
       identical(this.cin, cin) &&
       identical(this.state, state) &&
