@@ -514,7 +514,10 @@ extension _ChoreGather on ChoreEngine {
                 : layer.mover;
             if (!c.additive) {
               if (c.transformInto(b.time, ChoreEngine._trs)) {
-                var value = ChoreEngine._compose(target, ChoreEngine._jointOf(ChoreEngine._trs));
+                var value = ChoreEngine._compose(
+                  target,
+                  ChoreEngine._jointOf(ChoreEngine._trs),
+                );
                 // Minecraft2.exe mirrors a mirrored resource's (mFlags &
                 // 0x10000) absolute mover too, after its targeted blocking:
                 // the editor bakes T for the mirrored result (formats/s2/
@@ -581,7 +584,11 @@ extension _ChoreGather on ChoreEngine {
             if (c.transformInto(b.time, ChoreEngine._trs)) {
               (ChoreEngine._isTransient(c) ? layer.transient : layer.mover).add(
                 jointEntry(
-                  ChoreEngine._framed(frame, target, ChoreEngine._jointOf(ChoreEngine._trs)),
+                  ChoreEngine._framed(
+                    frame,
+                    target,
+                    ChoreEngine._jointOf(ChoreEngine._trs),
+                  ),
                   priority: rc.priority,
                   weight: w,
                 ),

@@ -653,10 +653,8 @@ class ChoreEngine {
   static final _trs = Float64List(7);
 
   /// [_joint] of [Control.transformInto]'s output ([_trs]).
-  static JointValue _jointOf(Float64List t) => JointValue(
-    Quaternion(t[0], t[1], t[2], t[3]),
-    Vector3(t[4], t[5], t[6]),
-  );
+  static JointValue _jointOf(Float64List t) =>
+      JointValue(Quaternion(t[0], t[1], t[2], t[3]), Vector3(t[4], t[5], t[6]));
 
   static JointValue _joint(Trs t) => JointValue(
     Quaternion(t.rotation[0], t.rotation[1], t.rotation[2], t.rotation[3]),
