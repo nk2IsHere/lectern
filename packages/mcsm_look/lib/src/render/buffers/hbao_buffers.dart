@@ -1,3 +1,4 @@
+import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../constant_block.dart';
@@ -244,14 +245,14 @@ List<HbaoPass> buildBufferHbao(
   final layer = _base(frame, hs, b);
   if (layer == null) return [];
   final (lw, lh) = layer;
-  final out = <HbaoPass>[];
+  final out = _passes..clear();
   for (final effect in [
     'FX_HBAO_DeinterleaveDepth',
     'FX_HBAO_DeinterleaveNormals',
   ]) {
     for (var i = 0; i < 4; i++) {
       _offsets(b, i);
-      out.add((effect: effect, index: i, block: _copy(b)));
+      _add(out, effect, i, b);
     }
   }
   final quality = const [
@@ -273,12 +274,12 @@ List<HbaoPass> buildBufferHbao(
       ucrt.f32FromBits(_jitter[2 * k + 1]),
       0,
     ]);
-    out.add((effect: quality, index: k, block: _copy(b)));
+    _add(out, quality, k, b);
   }
   for (var i = 0; i < 16; i++) {
     final x = (i & 1) + ((i >> 1) & 2), y = ((i >> 2) & ~1) + ((i >> 1) & 1);
     b.set('sLayerOffset', [_f((x * lw).toDouble()), _f((y * lh).toDouble())]);
-    out.add((effect: 'FX_HBAO_Atlas', index: i, block: _copy(b)));
+    _add(out, 'FX_HBAO_Atlas', i, b);
   }
   final blur = switch (hs.blurQuality) {
     1 => 'Narrow',
@@ -291,7 +292,35 @@ List<HbaoPass> buildBufferHbao(
     'FX_HBAOBlurHorizontal$blur',
     'FX_HBAOBlurVertical$blur',
   ]) {
-    out.add((effect: effect, index: 0, block: _copy(b)));
+    _add(out, effect, 0, b);
   }
-  return out;
+  // Last frame's list again while every pass is last frame's.
+  final last = _last;
+  if (last != null && last.length == out.length) {
+    var same = true;
+    for (var i = 0; i < out.length && same; i++) {
+      same = identical(last[i], out[i]);
+    }
+    if (same) return last;
+  }
+  return _last = out.toList(growable: false);
+}
+
+/// The passes as last made, and this call's while it makes them: a pass
+/// whose block holds last frame's bits is last frame's (perf: ~40 blocks
+/// and records a frame, the same while the view's size and settings hold).
+List<HbaoPass>? _last;
+final _passes = KeptList<HbaoPass>();
+
+void _add(List<HbaoPass> out, String effect, int index, ConstantBlock b) {
+  final last = _last;
+  final k = out.length;
+  if (last != null && k < last.length) {
+    final p = last[k];
+    if (p.index == index && p.effect == effect && p.block.sameAs(b)) {
+      out.add(p);
+      return;
+    }
+  }
+  out.add((effect: effect, index: index, block: _copy(b)));
 }

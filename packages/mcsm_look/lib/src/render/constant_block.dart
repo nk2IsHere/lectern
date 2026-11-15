@@ -35,8 +35,19 @@ class ConstantBlock {
   final Float32List scalars;
   late final Uint32List _bits = scalars.buffer.asUint32List();
 
-  /// The block's bytes (a view: later writes show through).
-  Uint8List get bytes => scalars.buffer.asUint8List();
+  /// The block's bytes (a view: later writes show through), made once.
+  late final Uint8List bytes = scalars.buffer.asUint8List();
+
+  /// Whether [o] is over the same members and holds the same bits.
+  bool sameAs(ConstantBlock o) {
+    if (!identical(members, o.members)) return false;
+    final a = _bits, b = o._bits;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 
   int _at(String name, int element) {
     final m = members[name];
