@@ -561,6 +561,28 @@ class _ColorValues extends MixOps<Object?> {
     return out;
   }
 
+  // One and two values directly, [weightedSum]'s arithmetic in its order
+  // (perf: a record list, copies of the values and the sum's growth per
+  // mixed key a frame).
+  @override
+  Object? weighted1(Object? v, double w) => [
+    if (v is List)
+      for (var i = 0; i < v.length; i++) 0.0 + (v[i] as num).toDouble() * w,
+  ];
+
+  @override
+  Object? weighted2(Object? a, double wa, Object? b, double wb) {
+    final la = a is List ? a.length : 0, lb = b is List ? b.length : 0;
+    final out = List<double>.filled(la > lb ? la : lb, 0.0, growable: true);
+    for (var i = 0; i < la; i++) {
+      out[i] += ((a as List)[i] as num).toDouble() * wa;
+    }
+    for (var i = 0; i < lb; i++) {
+      out[i] += ((b as List)[i] as num).toDouble() * wb;
+    }
+    return out;
+  }
+
   @override
   Object? lerp(Object? a, Object? b, double t) =>
       _map(a, b, (x, y) => x + (y - x) * t);
