@@ -210,14 +210,30 @@ class GameAgent {
   (Vec, Quat) nodeFrame(int node) {
     final w = world;
     if (node != 0) {
+      // The last answer while the node, this agent's world and the poses
+      // hold (perf: the node's pose, vectors, quaternions and records per
+      // ask; an attached agent's world asks it many times a frame).
+      final stamp = scene.poseStamp?.call();
+      if (stamp != null &&
+          stamp == _nodeStamp &&
+          node == _node &&
+          identical(w, _nodeWorld)) {
+        return _nodeFrame!;
+      }
       if (scene.nodeOf?.call(this, node) case (final np, final nq)) {
         final (pp, pq) = w;
-        return (pp + pq.rotate(np), pq * nq);
+        _node = node;
+        _nodeStamp = stamp ?? -1;
+        _nodeWorld = stamp == null ? null : w;
+        return _nodeFrame = (pp + pq.rotate(np), pq * nq);
       }
     }
     // The world's own record (perf: a copy per ask).
     return w;
   }
+
+  int _node = 0, _nodeStamp = -1;
+  (Vec, Quat)? _nodeWorld, _nodeFrame;
 
   /// The world frame this agent's local transform is in: its parent's node
   /// when attached to one, else the parent; null without a parent. Every
@@ -349,6 +365,9 @@ class GameScene {
   /// posed now, or null (no skeleton or no such node): the session's.
   (Vec, Quat)? Function(GameAgent agent, int node)? nodeOf;
 
+  /// Moves whenever [nodeOf]'s poses may have changed: the session's.
+  int Function()? poseStamp;
+
   GameAgent? get camera {
     final chore = choreCameraOf?.call(this);
     if (chore != null) return chore;
@@ -387,6 +406,9 @@ abstract interface class SceneHooks {
   /// [a]'s skeleton node [node] (a Symbol) in its root space as posed now
   /// (the chore engine's last pose), or null.
   (Vec, Quat)? posedNode(GameAgent a, int node);
+
+  /// Moves whenever [posedNode]'s answers may have changed.
+  int poseStamp();
 
   /// The full property flush that ends agent setup.
   void setupFlush();
@@ -464,7 +486,8 @@ class SceneManager {
               () => [for (final a in _agentsOf(name, candidates)) a],
             )
             ..choreCameraOf = hooks.choreCamera
-            ..nodeOf = hooks.posedNode;
+            ..nodeOf = hooks.posedNode
+            ..poseStamp = hooks.poseStamp;
     }
   }
 

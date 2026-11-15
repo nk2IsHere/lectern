@@ -660,6 +660,9 @@ class GameSession implements SceneHooks {
   (Vec, Quat)? posedNode(GameAgent a, int node) => _posedNode(a, node);
 
   @override
+  int poseStamp() => runtime.world.poseStamp;
+
+  @override
   GameAgent? choreCamera(GameScene s) => _choreCamera(s);
 
   static final _activeCameraKey = symbolOfLua('Active Camera');

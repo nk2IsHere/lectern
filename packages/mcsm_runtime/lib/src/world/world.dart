@@ -82,6 +82,10 @@ class AgentWorld {
   final AgentNodes nodes;
   final _location = <String, LocationInfo?>{};
   final _poses = <String, Map<String, JointValue>>{};
+
+  /// Moves whenever any agent's pose may have changed (a pose recorded,
+  /// applied or dropped): what is read from the poses holds while it does.
+  int poseStamp = 0;
   final _absolutePoses = <String, Map<String, JointValue>>{};
 
   /// Whether an attachment target exists (default: the slice has it; the
@@ -327,6 +331,7 @@ class AgentWorld {
 
     poses(d.poses, _poses);
     poses(d.absolutePoses, _absolutePoses);
+    poseStamp++;
     final n = nodes;
     if (n is MapAgentNodes) {
       d.anchors.forEach(
@@ -338,6 +343,7 @@ class AgentWorld {
   /// Each agent's pose of the frame (the chore engine's [ChoreEngine.
   /// evaluatePoses], after [update] placed the nodes).
   void recordPoses(Map<String, AgentState> states) {
+    poseStamp++;
     // forEach: no MapEntry per agent (perf).
     states.forEach((agent, s) {
       final key = lowerName(agent);
@@ -354,6 +360,7 @@ class AgentWorld {
     _movers.remove(key);
     _location.remove(key);
     _poses.remove(key);
+    poseStamp++;
     _absolutePoses.remove(key);
   }
 
@@ -425,6 +432,7 @@ class AgentWorld {
     bool movers = true,
   }) {
     if (movers) {
+      poseStamp++;
       // forEach (perf: a MapEntry per agent a frame).
       states.forEach((agent, s) {
         final key = lowerName(agent);
