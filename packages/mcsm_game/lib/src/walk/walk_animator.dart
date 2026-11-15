@@ -4,6 +4,7 @@
 // also makes the agent's LookHere node (see formats/telltale/engine-api/
 // walking.md, "The walk animator").
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show ChoreInst, Controller;
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
@@ -240,8 +241,10 @@ class WalkAnimator {
     final dtS = frameDt * agent.scene.timeScale;
     if (dtS == 0) return;
     final (p, q) = agent.world;
-    final v = q.conj.rotate(p - prevPos).scale(1 / dtS);
-    final speed = v.length;
+    // In scratch, the same steps (Quat.conjRotateDiffScaledInto).
+    final v = _velocity;
+    q.conjRotateDiffScaledInto(p, prevPos, 1 / dtS, v);
+    final speed = Vec.lengthOf(v[0], v[1], v[2]);
     final moving =
         !choreMoved &&
         _bool('Walk Animator - Enabled', true) &&
@@ -261,7 +264,7 @@ class WalkAnimator {
           c = blend ? math.min(f32(c + step), 1.0) : 1.0;
         }
         final clipZ = _clipVelocity()?.z ?? 0;
-        var scale = clipZ == 0 ? double.nan : v.z / clipZ;
+        var scale = clipZ == 0 ? double.nan : v[2] / clipZ;
         final minClamp = _num('Forward Scale Min Clamp', 1);
         if (_bool('Use Forward Scale Min Clamp', false) && minClamp > scale) {
           scale = minClamp;
@@ -306,3 +309,5 @@ class WalkAnimator {
     loco = null;
   }
 }
+
+final _velocity = Float64List(3);

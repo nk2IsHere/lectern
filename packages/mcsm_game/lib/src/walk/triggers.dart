@@ -3,6 +3,7 @@
 // tests its Selectable box against its target's and calls its Enter/Exit
 // callbacks as new threads when the target comes in or goes out (see
 // formats/telltale/engine-api/walking.md, "Triggers").
+import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../api/selectable.dart' show boxesOverlap, selectableBox;
@@ -40,18 +41,40 @@ class Trigger {
     final name = _str(_targetName);
     if (name.isEmpty) {
       // Every Selectable of the trigger's scene but itself, newest first.
-      for (final t in agent.scene.agents.reversed.toList()) {
-        if (t == agent || !t.alive) continue;
-        if (selectableBox(s, t) case final tb?) {
-          _test(box, t, tb, named: false);
+      // Over a copy: a callback's Lua runs nested and may add agents. The
+      // copy in kept scratch, a new one only when a walk nests (perf: the
+      // scene's agents copied into a new list each frame).
+      final nested = _walking;
+      final agents = nested
+          ? agent.scene.agents.toList()
+          : (_copy
+              ..clear()
+              ..addAll(agent.scene.agents));
+      _walking = true;
+      try {
+        for (var i = agents.length - 1; i >= 0; i--) {
+          final t = agents[i];
+          if (t == agent || !t.alive) continue;
+          if (selectableBox(s, t) case final tb?) {
+            _test(box, t, tb, named: false);
+          }
         }
+      } finally {
+        _walking = nested;
       }
       return;
     }
     final lower = name.toLowerCase();
-    final t = agent.scene.agents
-        .where((a) => a.alive && a.nameLower == lower)
-        .firstOrNull;
+    // By index (perf: a closure, a filter and its iterators each frame).
+    final agents = agent.scene.agents;
+    GameAgent? t;
+    for (var i = 0; i < agents.length; i++) {
+      final a = agents[i];
+      if (a.alive && a.nameLower == lower) {
+        t = a;
+        break;
+      }
+    }
     if (t == null) return;
     if (selectableBox(s, t) case final tb?) _test(box, t, tb, named: true);
   }
@@ -98,3 +121,6 @@ class Trigger {
     if (fn is LuaFunction) lua.sm.start(fn, const []);
   }
 }
+
+final _copy = KeptList<GameAgent>();
+var _walking = false;

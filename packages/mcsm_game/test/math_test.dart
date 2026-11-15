@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
@@ -119,5 +120,23 @@ void main() {
         expect(h.out, ['0 0 0 1', '0 0 0 1', '-1', '1', '50', '1', '3']);
       },
     );
+  });
+
+  test('conjRotateDiffScaledInto is conj.rotate(a - b).scale(s), bits', () {
+    final r = math.Random(7);
+    double n() => r.nextInt(5) == 0 ? -0.0 : (r.nextDouble() - 0.5) * 40;
+    final out = Float64List(3);
+    for (var i = 0; i < 2000; i++) {
+      final q = Quat(n(), n(), n(), n());
+      final a = Vec(n(), n(), n()), b = Vec(n(), n(), n());
+      final s = 1 / (r.nextDouble() * 0.05 + 0.001);
+      final v = q.conj.rotate(a - b).scale(s);
+      q.conjRotateDiffScaledInto(a, b, s, out);
+      for (final (k, x) in [v.x, v.y, v.z].indexed) {
+        expect(out[k], x);
+        expect(out[k].isNegative, x.isNegative);
+      }
+      expect(Vec.lengthOf(out[0], out[1], out[2]), v.length);
+    }
   });
 }

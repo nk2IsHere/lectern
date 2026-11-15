@@ -247,8 +247,13 @@ class VectorType {
   final LuaVm vm;
   final meta = LuaTable();
 
-  LuaUserdata push(double x, double y, double z) =>
-      LuaUserdata(Float32List.fromList([x, y, z]))..metatable = meta;
+  // Filled directly (perf: a list of three boxed doubles per vector).
+  LuaUserdata push(double x, double y, double z) => LuaUserdata(
+    Float32List(3)
+      ..[0] = x
+      ..[1] = y
+      ..[2] = z,
+  )..metatable = meta;
 
   /// The components of a Vector3 userdata, or null.
   Float32List? of(Object? v) =>

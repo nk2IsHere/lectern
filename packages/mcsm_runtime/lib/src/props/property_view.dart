@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show symbolKey;
+import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_snap/mcsm_snap.dart';
 
 import 'property_store.dart';
@@ -132,6 +133,8 @@ class PropertyView {
   /// parents, when the mixed contribution is 0), only for keys the agent's
   /// props define (AddAnimation skips the others), so their removal at the
   /// chore's end fires the callbacks.
+  final _driven = KeptSet<int>();
+
   void applyChoreOutput(
     Map<String, Object?> props, [
     Map<String, Object?> transientProps = const {},
@@ -155,7 +158,8 @@ class PropertyView {
       return;
     }
     if (transientProps.isEmpty && held.isEmpty && _held.isEmpty) return;
-    final driven = <int>{};
+    // Kept per view (perf: a set per agent a frame).
+    final driven = _driven..clear();
     for (final key in transientProps.keys) {
       final value = transientProps[key];
       final crc = keyOf(key);

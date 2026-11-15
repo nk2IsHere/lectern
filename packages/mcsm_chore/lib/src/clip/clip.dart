@@ -231,10 +231,13 @@ class Clip {
 
   /// The ops that carry this clip's stored-space additive deltas onto a local
   /// pose at joint [j].
-  JointOps jointOps(int j) => JointOps(
+  /// Made once per joint (immutable; perf: one per mirrored sample).
+  JointOps jointOps(int j) => _jointOps[j] ??= JointOps(
     scale: j < boneScale.length ? boneScale[j] : 1,
     adjust: j < boneRotationAdjust.length ? boneRotationAdjust[j] : null,
   );
+
+  final _jointOps = <int, JointOps>{};
 
   /// Whether a mirrored resource mirrors [joint]'s value in the pose (or
   /// [additive]) layer: skeletal (SPV/CSPK) values do, kind-3 ones don't.
@@ -259,16 +262,23 @@ class Clip {
     if (additive) return mirrorStored(v);
     final i = _index[joint]!, k = _index[to];
     if (k == null) return null;
-    Vector3? a(String name, int j) => nonHomogeneous.contains(name)
-        ? (j < boneAnimScale.length ? boneAnimScale[j] : Vector3(1, 1, 1))
-        : null;
-    final stored = localToStored(v, jointOps(i), nonHomogeneous: a(joint, i));
+    final stored = localToStored(
+      v,
+      jointOps(i),
+      nonHomogeneous: _animScaleOf(joint, i),
+    );
     return storedToLocal(
       mirrorStored(stored),
       jointOps(k),
-      nonHomogeneous: a(to, k),
+      nonHomogeneous: _animScaleOf(to, k),
     );
   }
+
+  // A method, where a closure capturing the sample's locals was made per
+  // mirrored sample (perf).
+  Vector3? _animScaleOf(String name, int j) => nonHomogeneous.contains(name)
+      ? (j < boneAnimScale.length ? boneAnimScale[j] : Vector3(1, 1, 1))
+      : null;
 
   /// [joint]'s value at [t] in the pose (or [additive]) layer; null when the
   /// layer doesn't animate it. A missing path falls back to the rest node.

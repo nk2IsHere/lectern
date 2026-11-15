@@ -2,6 +2,7 @@
 // agents.md, "Transforms and math"): float32 with the exe's operation order,
 // the eps rule, its Euler convention.
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
 import 'package:mcsm_math/libm.dart' as libm;
@@ -45,6 +46,10 @@ final class Vec {
   /// `(x² + y²) + z²`.
   double get lengthSq => _add(_add(_mul(x, x), _mul(y, y)), _mul(z, z));
   double get length => f32(math.sqrt(lengthSq));
+
+  /// [length] of (x, y, z) given as numbers.
+  static double lengthOf(double x, double y, double z) =>
+      f32(math.sqrt(_add(_add(_mul(x, x), _mul(y, y)), _mul(z, z))));
 
   /// `(y² + x²) + z²` (the guard's and VectorDistance's order).
   double get lengthSqYx => _add(_add(_mul(y, y), _mul(x, x)), _mul(z, z));
@@ -160,6 +165,30 @@ final class Quat {
     if (!(_sub(n2, _eps) >= 0)) return identity;
     final inv = f32(1 / f32(math.sqrt(n2)));
     return Quat(_mul(x, inv), _mul(y, inv), _mul(z, inv), _mul(w, inv));
+  }
+
+  /// `conj.rotate(a - b).scale(s)` written into [out] (x, y, z): the same
+  /// float32 steps without the vectors and quaternion between (perf: a
+  /// walker's velocity each frame).
+  void conjRotateDiffScaledInto(Vec a, Vec b, double s, Float64List out) {
+    final vx = _sub(a.x, b.x), vy = _sub(a.y, b.y), vz = _sub(a.z, b.z);
+    final cx = -x, cy = -y, cz = -z;
+    final tx = _mul(_sub(_mul(cy, vz), _mul(cz, vy)), 2);
+    final ty = _mul(_sub(_mul(cz, vx), _mul(cx, vz)), 2);
+    final tz = _mul(_sub(_mul(cx, vy), _mul(cy, vx)), 2);
+    out
+      ..[0] = _mul(
+        _add(_add(vx, _mul(w, tx)), _sub(_mul(cy, tz), _mul(cz, ty))),
+        s,
+      )
+      ..[1] = _mul(
+        _add(_add(vy, _mul(w, ty)), _sub(_mul(cz, tx), _mul(cx, tz))),
+        s,
+      )
+      ..[2] = _mul(
+        _add(_add(vz, _mul(w, tz)), _sub(_mul(cx, ty), _mul(cy, tx))),
+        s,
+      );
   }
 
   /// `rotate(q, v)`: `t = 2·(q.xyz × v)`, `v + q.w·t + q.xyz × t`;
