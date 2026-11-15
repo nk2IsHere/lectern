@@ -696,12 +696,18 @@ class AgentWorld {
   /// for one agent and pose, holds each chain joint's product by joint
   /// index: a later joint continues from its nearest ancestor's instead of
   /// composing from the root again (the same products in the same order).
+  ///
+  /// [into]: written into it (returned) instead of a new matrix.
   Matrix4? jointLocal(
     String agent,
     String joint, {
     Map<String, JointValue>? pose,
     JointPrefixes? prefixes,
-  }) => jointPoser(agent, pose: pose)?.local(joint, prefixes: prefixes);
+    Matrix4? into,
+  }) => jointPoser(
+    agent,
+    pose: pose,
+  )?.local(joint, prefixes: prefixes, into: into);
 
   /// [jointLocal]'s lookups for [agent] (its skeleton and pose), made once
   /// for many joints: a skinning palette poses dozens a frame, and each
@@ -766,9 +772,9 @@ final class JointPoser {
 
   /// Joint [joint] (a name or its Symbol) in the agent's root space; null
   /// without such a joint. [prefixes] as AgentWorld.jointLocal takes them.
-  Matrix4? local(String joint, {JointPrefixes? prefixes}) {
+  Matrix4? local(String joint, {JointPrefixes? prefixes, Matrix4? into}) {
     final i = indexOf(joint);
-    return i == null ? null : localAt(i, prefixes: prefixes);
+    return i == null ? null : localAt(i, prefixes: prefixes, into: into);
   }
 
   /// The skeleton the joints' indices ([indexOf]) are of.

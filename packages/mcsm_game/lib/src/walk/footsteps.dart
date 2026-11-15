@@ -141,11 +141,19 @@ class Footsteps2 {
       // The foot's height in the agent's frame: its world position taken
       // into the agent node's world transform, i.e. the joint's
       // position under the agent root.
-      final m = session.runtime.world.jointLocal(agent.name, f.node);
+      // Into scratch, its translation read from storage, and the step's
+      // world point made only when a step plays (perf: a matrix, vectors
+      // and the agent's world per foot a frame).
+      final m = session.runtime.world.jointLocal(
+        agent.name,
+        f.node,
+        into: _joint,
+      );
       if (m == null) continue;
-      final t = m.getTranslation();
-      var h = t.y;
-      Vec? at;
+      final st = m.storage;
+      final tx = st[12], ty = st[13], tz = st[14];
+      var h = ty;
+      Vec? local;
       if (lazy) {
         if (mixed && f.pendH != null) {
           f
@@ -154,32 +162,27 @@ class Footsteps2 {
         }
         f
           ..pendH = h
-          ..pendT = Vec(t.x, t.y, t.z);
-        final node = f.nodeH, local = f.nodeT;
+          ..pendT = Vec(tx, ty, tz);
+        final node = f.nodeH;
+        local = f.nodeT;
         if (node == null || local == null) continue;
         h = node;
-        // The node hangs under the agent's root node, which this frame's
-        // Movers already placed.
-        final (rp, rq) = agent.world;
-        at = rp + rq.rotate(local);
       }
       if (f.down) {
         if (h > maxH) f.down = false;
       } else if (minH > h) {
         f.down = true;
-        _play(f, at ?? _footWorld(m));
+        // The node hangs under the agent's root node, which this frame's
+        // Movers already placed.
+        final (rp, rq) = agent.world;
+        _play(f, rp + rq.rotate(local ?? Vec(tx, ty, tz)));
       }
     }
     return true;
   }
 
-  /// A foot joint's world position (its agent-local transform [m] under the
-  /// agent node).
-  Vec _footWorld(Matrix4 m) {
-    final t = m.getTranslation();
-    final (rp, rq) = agent.world;
-    return rp + rq.rotate(Vec(t.x, t.y, t.z));
-  }
+  /// A foot joint's agent-local transform, written each frame.
+  static final _joint = Matrix4.zero();
 
   /// Foot Nodes' key callback: the monitors are rebuilt, each down, for the
   /// nodes the agent has.
