@@ -523,9 +523,17 @@ class GameSession implements SceneHooks {
 
   /// `GetAverageFrameTime`: the last 64 positive frame dts.
   final _frameTimes = <double>[];
-  double get averageFrameTime => _frameTimes.isEmpty
-      ? 0
-      : _frameTimes.reduce((a, b) => a + b) / _frameTimes.length;
+  double get averageFrameTime {
+    // A loop in reduce's order (perf: its closure and a boxed sum per frame
+    // time; Lua asks every frame).
+    final t = _frameTimes;
+    if (t.isEmpty) return 0;
+    var sum = t[0];
+    for (var i = 1; i < t.length; i++) {
+      sum += t[i];
+    }
+    return sum / t.length;
+  }
 
   /// `LangSetCurLanguage` (lower-cased).
   String language = 'english';

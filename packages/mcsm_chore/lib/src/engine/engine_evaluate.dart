@@ -109,9 +109,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
     }
     final out = {
       for (final MapEntry(key: a, value: v) in values.entries)
-        a: _skeleton(a) == null
-            ? _poseless(v)
-            : _finishPose(a, perAgent[a], v),
+        a: _skeleton(a) == null ? _poseless(v) : _finishPose(a, perAgent[a], v),
     };
     // Frame scratch: empty between frames (snapshots hold no copy).
     _valuesUndriven.clear();
