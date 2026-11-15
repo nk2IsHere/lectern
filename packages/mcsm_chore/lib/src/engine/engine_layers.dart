@@ -39,13 +39,7 @@ class _Layer {
   /// its maps and lists kept, cleared.
   void _reuse(JointLayer j) {
     joints = j;
-    if (_props case final props?) {
-      // The entry lists kept for this frame's keys, in this frame's order.
-      for (final l in props.values) {
-        _spare.add(l..clear());
-      }
-      props.clear();
-    }
+    _props?.clear();
     _propOps?.clear();
     _mover?.clear();
     _relative?.clear();
@@ -68,11 +62,6 @@ class _Layer {
   List<Set<String>>? heldSets;
 
   Map<String, List<MixEntry<Object?>>> get props => _props ??= {};
-
-  /// Entry lists of earlier frames' keys, emptied (_reuse).
-  final _spare = <List<MixEntry<Object?>>>[];
-  List<MixEntry<Object?>> _list() =>
-      _spare.isEmpty ? <MixEntry<Object?>>[] : _spare.removeLast();
   Map<String, MixOps<Object?>> get propOps => _propOps ??= {};
   List<MixEntry<JointValue>> get mover => _mover ??= [];
 
@@ -117,7 +106,7 @@ class _Layer {
         : c.type == 'LocationInfo'
         ? const LocationOps()
         : const StepOps<Object?>();
-    (props[key] ??= _list()).add(
+    (props[key] ??= []).add(
       MixEntry<Object?>(
         f != null
             ? f.evalFloat(t)
@@ -152,7 +141,7 @@ class _Layer {
     propOps[key] ??= f != null
         ? const _FloatValues()
         : const StepOps<Object?>();
-    (props[key] ??= _list()).add(
+    (props[key] ??= []).add(
       MixEntry<Object?>(
         f != null ? f.evalFloat(t) : c.values.step(t),
         priority: priority,

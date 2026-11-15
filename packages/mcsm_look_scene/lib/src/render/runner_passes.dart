@@ -6,12 +6,7 @@ extension _RunnerPasses on FrameRunner {
   /// Range [r] of its frame buffer, as a view.
   gpu.BufferView _bufferView(BufferRef r) {
     final b = _current[r.buffer] ?? (throw StateError('no buffer ${r.buffer}'));
-    // Per ref object while its buffer is the same (kept draws and
-    // dispatches name the same refs each frame; perf: a view per bind).
-    final had = _bufferViews[r];
-    if (had != null && identical(had.buffer, b)) return had;
-    if (_bufferViews.length > 4096) _bufferViews.clear();
-    return _bufferViews[r] = gpu.BufferView(
+    return gpu.BufferView(
       b,
       offsetInBytes: r.offset,
       lengthInBytes: r.size ?? b.sizeInBytes - r.offset,

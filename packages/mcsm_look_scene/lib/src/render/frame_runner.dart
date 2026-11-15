@@ -304,10 +304,6 @@ class FrameRunner {
     }
   }
 
-  /// [_bufferView]'s views by ref (cleared when it grows: refs of draws
-  /// made anew pile up).
-  final _bufferViews = HashMap<BufferRef, gpu.BufferView>.identity();
-
   gpu.VertexLayout _withStreams(
     gpu.VertexLayout base,
     ShaderRecord shader,
