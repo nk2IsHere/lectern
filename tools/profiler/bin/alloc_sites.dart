@@ -5,10 +5,11 @@
 //
 // dart run tools/profiler/bin/alloc_sites.dart <wsUri> <seconds> [out.json]
 //     [--frames=<n>] [--top=<n>] [--isolate=<name>]
-//     [--clock=<file> --from=<t> --to=<t>]
+//     [--clock=<file> --from=<t> --to=<t>] [--once]
 //
 // Drains each isolate's allocation samples every second for <seconds> (or
-// until the target exits), then prints per isolate the bytes by class, by
+// until the target exits; with --once, read once after the window), then
+// prints per isolate the bytes by class, by
 // allocating site (the first frame outside the Dart SDK, with the class) and
 // by function inclusive. --frames=<n> divides the bytes by n (per frame).
 // --clock names a file whose lines end in the game time (`{"t":…}`: the
@@ -44,6 +45,8 @@ Future<void> main(List<String> args) async {
   final clock = flags['clock'];
   final from = double.tryParse(flags['from'] ?? '');
   final to = double.tryParse(flags['to'] ?? '');
+  final once = flags.containsKey('once');
+  var last = 0;
   // The allocation traces are the profiler's samples: it must be on.
   await vm.setFlag('profiler', 'true');
   if (clock != null && from != null) {
@@ -66,6 +69,12 @@ Future<void> main(List<String> args) async {
       break;
     }
     if (now > end) now = end;
+    // --once: one read over the whole window after it ends (below), so a
+    // sample that lands in the buffer after a read past its time counts.
+    if (once) {
+      last = now;
+      continue;
+    }
     try {
       for (final iso in (await vm.getVM()).isolates ?? const <IsolateRef>[]) {
         if (only != null && iso.name != only) continue;
@@ -91,6 +100,29 @@ Future<void> main(List<String> args) async {
       alive = false;
     }
     origin = now;
+  }
+  if (once) {
+    await Future<void>.delayed(const Duration(seconds: 2));
+    for (final iso in (await vm.getVM()).isolates ?? const <IsolateRef>[]) {
+      if (only != null && iso.name != only) continue;
+      try {
+        final s = await vm.getAllocationTraces(
+          iso.id!,
+          timeOriginMicros: start,
+          timeExtentMicros: last - start,
+        );
+        await _add(
+          vm,
+          iso,
+          s,
+          stats.putIfAbsent(iso.name!, _Isolate.new),
+          classNames.putIfAbsent(iso.id!, () => {}),
+        );
+      } on RPCError {
+        // An isolate that exited since.
+      }
+    }
+    origin = last;
   }
   final wall = (origin - start) / 1e6;
   var perFrame = double.parse(flags['frames'] ?? '1');
