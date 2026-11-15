@@ -199,7 +199,7 @@ class FrameRunner {
   }
 
   /// _depthUnstored's walk (runner_stores.dart), kept from run to run.
-  final _unstored = HashSet<RenderPassPlan>.identity();
+  final _unstored = LinkedHashSet<RenderPassPlan>.identity();
   final _later = <String>{}, _lastSeen = <String>{}, _used = <String>{};
   final _lastTarget = <String>[], _usedOrder = <String>[];
   final _lastPass = <RenderPassPlan>[];

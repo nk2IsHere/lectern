@@ -124,7 +124,7 @@ List<int> _newestFirst(BuildFrame f, List<MeshDraw> draws) {
   // Each agent's draws together (meshDraws' order): its runs, last first,
   // without ranking every draw by name.
   final starts = <int>[];
-  final seen = HashSet<SceneAgent>.identity();
+  final seen = LinkedHashSet<SceneAgent>.identity();
   SceneAgent? last;
   var runs = true;
   for (var i = 0; i < draws.length; i++) {

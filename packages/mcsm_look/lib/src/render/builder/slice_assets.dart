@@ -95,8 +95,15 @@ class SliceAssets {
   /// Mesh [stem]'s stored streams (`meshes/<stem>.glb`), null when the slice
   /// lacks them: a slice cut before glbs carried them has a mesh's look but
   /// not its stored buffers, which its logic doesn't need.
-  MeshStreams? streams(String stem) =>
-      _streams.putIfAbsent(stem, () => _timed(() => _readStreams(stem)));
+  MeshStreams? streams(String stem) {
+    // A lookup first: putIfAbsent's closure captured [stem], a context and
+    // a closure per call, hits included (perf: per mesh a frame).
+    final had = _streams[stem];
+    if (had != null || _streams.containsKey(stem)) return had;
+    return _streams[stem] = _newStreams(stem);
+  }
+
+  MeshStreams? _newStreams(String stem) => _timed(() => _readStreams(stem));
 
   MeshStreams? _readStreams(String stem) {
     final f = File('$dir/meshes/$stem.glb');

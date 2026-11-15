@@ -140,7 +140,7 @@ class PlanWriter {
   /// The reader's side ran every plan before message [message] it will run.
   void release(int message) => store?.release(message);
 
-  final _ids = HashMap<Object, int>.identity();
+  final _ids = LinkedHashMap<Object, int>.identity();
   final _objects = <Object?>[];
   final _lastUse = <int>[];
 
@@ -172,8 +172,8 @@ class PlanWriter {
 
   /// The draws and dispatches sent by value in the last message and in this
   /// one: one seen in both is kept.
-  var _lastDraws = HashSet<Object>.identity();
-  var _nowDraws = HashSet<Object>.identity();
+  var _lastDraws = LinkedHashSet<Object>.identity();
+  var _nowDraws = LinkedHashSet<Object>.identity();
 
   /// Each pass's rows as sent, by pass and row id, with the message they
   /// were last named in ([_rows]).

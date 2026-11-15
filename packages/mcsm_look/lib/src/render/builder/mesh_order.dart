@@ -21,7 +21,7 @@ import 'mesh_draws.dart';
 /// agent comes back after another is grouped by name.
 List<MeshDraw> _listOrder(List<MeshDraw> draws) {
   final starts = <int>[];
-  final seen = HashSet<SceneAgent>.identity();
+  final seen = LinkedHashSet<SceneAgent>.identity();
   SceneAgent? last;
   for (var i = 0; i < draws.length; i++) {
     final a = draws[i].agent;
@@ -97,17 +97,17 @@ List<MeshDraw> _mainOrder(
   final programs = <String, int>{};
   // The material object is the slice's one per mesh and index; ranked per
   // agent (its draws come together, the agent's table found once a run).
-  final materials = <String, HashMap<Object, int>>{};
+  final materials = <String, LinkedHashMap<Object, int>>{};
   var nMaterials = 0;
   SceneAgent? last;
-  var ranks = HashMap<Object, int>.identity();
+  var ranks = LinkedHashMap<Object, int>.identity();
   // Kind, layer, program and material rank packed high to low (2, 16, 22
   // and 22 bits): one integer compares as the four in turn.
   final keys = <int>[];
   for (final d in list) {
     if (!identical(d.agent, last)) {
       last = d.agent;
-      ranks = materials[d.agent.name] ??= HashMap.identity();
+      ranks = materials[d.agent.name] ??= LinkedHashMap.identity();
     }
     // Looked up and added without putIfAbsent's closures: two per draw a
     // frame, and their context (perf).
