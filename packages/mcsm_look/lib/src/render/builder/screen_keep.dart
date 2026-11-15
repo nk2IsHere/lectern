@@ -88,11 +88,30 @@ final class ScreenDrawKeep {
     Map<String, Uint8List> now,
     Map<Uint8List, Uint8List> frameBlocks,
   ) {
-    for (final key in kept.keys) {
-      final a = kept[key]!;
-      if (_ours.contains(a)) frameBlocks[a] = now[key]!;
-    }
+    _withBlocks = now;
+    _frameBlocks = frameBlocks;
+    kept.forEach(_giveOne_);
+    _withBlocks = null;
+    _frameBlocks = null;
   }
+
+  void _giveOne(String key, Uint8List a) {
+    if (_ours.contains(a)) _frameBlocks![a] = _withBlocks![key]!;
+  }
+
+  // The comparisons walk the kept map by forEach, through tear-offs made
+  // once (a key walk made two iterator objects per map, four maps a draw a
+  // frame; perf): with the lengths equal, every kept key found the same
+  // means the maps are. Their other side and result in fields.
+  Map<String, Uint8List>? _withBlocks;
+  Map<Uint8List, Uint8List>? _frameBlocks;
+  Map<String, TextureRef>? _withTextures;
+  Map<int, SamplerState>? _withSamplers;
+  bool _same = true;
+  late final _giveOne_ = _giveOne;
+  late final _blockOne_ = _blockOne;
+  late final _textureOne_ = _textureOne;
+  late final _samplerOne_ = _samplerOne;
 
   /// [now] as the new draw at [at] in pass [pass] holds them (stage [stage]):
   /// a block that changed since the slot's last draw, or was already a role
@@ -357,16 +376,21 @@ final class ScreenDrawKeep {
 
   bool _sameBlocks(Map<String, Uint8List> kept, Map<String, Uint8List> now) {
     if (kept.length != now.length) return false;
-    for (final key in now.keys) {
-      final a = kept[key];
-      if (a == null) return false;
-      final b = now[key]!;
-      // The slot's role takes any bytes; a role the caller gives doesn't.
-      if (_ours.contains(a) ? FrameRole.of(b) != null : !_sameBytes(a, b)) {
-        return false;
-      }
+    _withBlocks = now;
+    _same = true;
+    kept.forEach(_blockOne_);
+    _withBlocks = null;
+    return _same;
+  }
+
+  void _blockOne(String key, Uint8List a) {
+    if (!_same) return;
+    final b = _withBlocks![key];
+    // The slot's role takes any bytes; a role the caller gives doesn't.
+    if (b == null ||
+        (_ours.contains(a) ? FrameRole.of(b) != null : !_sameBytes(a, b))) {
+      _same = false;
     }
-    return true;
   }
 
   static bool _sameBytes(Uint8List a, Uint8List b) {
@@ -381,16 +405,22 @@ final class ScreenDrawKeep {
     return true;
   }
 
-  static bool _sameTextures(
+  bool _sameTextures(
     Map<String, TextureRef> kept,
     Map<String, TextureRef> now,
   ) {
     if (kept.length != now.length) return false;
-    for (final key in now.keys) {
-      final a = kept[key];
-      if (a == null || !_sameTexture(a, now[key]!)) return false;
-    }
-    return true;
+    _withTextures = now;
+    _same = true;
+    kept.forEach(_textureOne_);
+    _withTextures = null;
+    return _same;
+  }
+
+  void _textureOne(String key, TextureRef a) {
+    if (!_same) return;
+    final b = _withTextures![key];
+    if (b == null || !_sameTexture(a, b)) _same = false;
   }
 
   static bool _sameTexture(TextureRef a, TextureRef b) {
@@ -423,16 +453,19 @@ final class ScreenDrawKeep {
           a.size == b.size &&
           a.format == b.format);
 
-  static bool _sameSamplers(
-    Map<int, SamplerState> kept,
-    Map<int, SamplerState> now,
-  ) {
+  bool _sameSamplers(Map<int, SamplerState> kept, Map<int, SamplerState> now) {
     if (kept.length != now.length) return false;
-    for (final key in now.keys) {
-      final a = kept[key];
-      if (a == null || !_sameSampler(a, now[key]!)) return false;
-    }
-    return true;
+    _withSamplers = now;
+    _same = true;
+    kept.forEach(_samplerOne_);
+    _withSamplers = null;
+    return _same;
+  }
+
+  void _samplerOne(int key, SamplerState a) {
+    if (!_same) return;
+    final b = _withSamplers![key];
+    if (b == null || !_sameSampler(a, b)) _same = false;
   }
 
   static bool _sameSampler(SamplerState a, SamplerState b) {
