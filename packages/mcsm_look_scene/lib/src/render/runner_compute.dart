@@ -13,6 +13,21 @@ extension _RunnerCompute on FrameRunner {
   /// run without one between them (a barrier after every dispatch kept the
   /// GPU to one small dispatch at a time). Passes see each other's writes
   /// as the encoders end.
+  /// [r]'s view in [state]'s [slot], again while its buffer is the one the
+  /// view was made over.
+  gpu.BufferView _keptView(_DispatchState state, int slot, BufferRef r) {
+    final b = _current[r.buffer];
+    final had = state.views[slot];
+    if (had != null && b != null && identical(state.viewOf[slot], b)) {
+      return had;
+    }
+    final view = _bufferView(r);
+    state
+      ..views[slot] = view
+      ..viewOf[slot] = view.buffer;
+    return view;
+  }
+
   gpu.ComputePass _dispatch(
     gpu.CommandBuffer cb,
     DispatchPlan c,
@@ -56,22 +71,25 @@ extension _RunnerCompute on FrameRunner {
       final t = info.textures[i];
       final ref = state.textures[i];
       if (setup.texel[i]) {
-        final (view, format) = switch (ref) {
+        // Two locals, not a record (one per texel bind; perf).
+        final gpu.BufferView view;
+        final String format;
+        if (ref is BufferTexture) {
           // A palette bound by role takes this frame's bytes for it.
-          final BufferTexture b => (
-            _frameInline(
-              c.name,
-              t.name,
-              b.bytes.isEmpty ? _frameBlocks[b.bytes] ?? b.bytes : b.bytes,
-            ),
-            b.format,
-          ),
-          final BufferTextureRef r => (
-            _bufferView(r.ref),
-            r.ref.format ?? 'R32G32B32A32_FLOAT',
-          ),
-          _ => (_inline(_zeroTexel), 'R32G32B32A32_FLOAT'),
-        };
+          final b = ref.bytes;
+          view = _frameInline(
+            c.name,
+            t.name,
+            b.isEmpty ? _frameBlocks[b] ?? b : b,
+          );
+          format = ref.format;
+        } else if (ref is BufferTextureRef) {
+          view = _keptView(state, state.storage.length + 1 + i, ref.ref);
+          format = ref.ref.format ?? 'R32G32B32A32_FLOAT';
+        } else {
+          view = _inline(_zeroTexel);
+          format = 'R32G32B32A32_FLOAT';
+        }
         pass.bindTexelBuffer(
           slots.textures[i] ??= _texelSlot(shader, t.name),
           view,
@@ -90,7 +108,10 @@ extension _RunnerCompute on FrameRunner {
         state.samplers[i],
       );
     }
-    for (final (name, ref) in state.storage) {
+    // By index; a frame buffer's view kept with the dispatch while the
+    // buffer is the same (perf: an iterator and a view per binding).
+    for (var si = 0; si < state.storage.length; si++) {
+      final (name, ref) = state.storage[si];
       switch (ref) {
         case final ImageRef i:
           pass.bindStorageImage(
@@ -116,19 +137,19 @@ extension _RunnerCompute on FrameRunner {
         case final BufferRef r when r.format != null:
           pass.bindTexelBuffer(
             slots.texels[name] ??= _texelSlot(shader, name),
-            _bufferView(r),
+            _keptView(state, si, r),
             _formatOf(r.format!),
           );
         case final BufferRef r:
           pass.bindStorageBuffer(
             slots.buffers[name] ??= _bufferSlot(shader, name),
-            _bufferView(r),
+            _keptView(state, si, r),
           );
       }
     }
     try {
       if (c.indirect case final args?) {
-        pass.dispatchIndirect(_bufferView(args));
+        pass.dispatchIndirect(_keptView(state, state.storage.length, args));
       } else {
         pass.dispatch(c.groups[0], c.groups[1], c.groups[2]);
       }
@@ -275,6 +296,14 @@ final class _DispatchState {
   final List<TextureRef?> textures;
   final List<gpu.McsmSampler> samplers;
   final List<(String, StorageRef)> storage;
+
+  /// Each frame-buffer binding's view and the buffer it is of, by slot:
+  /// the storage bindings, the indirect arguments, then the texel refs.
+  late final views = List<gpu.BufferView?>.filled(
+    storage.length + 1 + textures.length,
+    null,
+  );
+  late final viewOf = List<gpu.DeviceBuffer?>.filled(views.length, null);
 }
 
 /// A compute shader's lookups for its dispatches: the shader, its
