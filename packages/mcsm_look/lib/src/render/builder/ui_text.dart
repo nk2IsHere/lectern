@@ -148,34 +148,10 @@ UiTextDraws? uiTextDraws(BuildFrame u, SceneAgent a, {bool inScene = false}) {
     keyFloat(a.keys, 'Text Percent To Display', 1),
     line,
   );
-  // Inline images (`<texture:dy>`, the tutorials' key glyphs) take their
-  // texture's size (formats/telltale/visual/text.md "Inline images").
-  (double, double)? imageSize(String name) {
-    final i = u.builder.assets.texture(_stem(name));
-    return i == null || i.width == 0
-        ? null
-        : (i.width.toDouble(), i.height.toDouble());
-  }
-
-  // `^font:<name>^` markup's fonts (the credits' titles and headings).
-  TextFont? fontOf(String file) => _font(u.builder.assets.dir, file);
-  var layout = memo.pages[0] ??= p.layout(
-    decoded,
-    font,
-    imageSize: imageSize,
-    fontOf: fontOf,
-    minecraft2: true,
-  );
+  var layout = memo.pages[0] ??= _layout(u, p, decoded, font, 0);
   final page = textPage(layout.pageQuads, playback, linked: line != null);
   if (page != layout.page) {
-    layout = memo.pages[page] ??= p.layout(
-      decoded,
-      font,
-      page: page,
-      imageSize: imageSize,
-      fontOf: fontOf,
-      minecraft2: true,
-    );
+    layout = memo.pages[page] ??= _layout(u, p, decoded, font, page);
   }
   final limit = textQuadLimit(
     layout,
@@ -199,25 +175,17 @@ UiTextDraws? uiTextDraws(BuildFrame u, SceneAgent a, {bool inScene = false}) {
     'BufferSimple': simple,
   };
   final shadows = <DrawPlan>[], glyphs = <DrawPlan>[];
-  // A font page per draw pair: the text's own font's pages first, then
-  // each markup font's in the order the text names them. [INF the order]
-  final pages = <(String?, int)>{
-    for (final q in layout.quads)
-      if (q.page != -1 && q.font == null) (null, q.page),
-  }.toList()..sort((a, b) => a.$2.compareTo(b.$2));
-  for (final q in layout.quads) {
-    if (q.page != -1 && q.font != null && !pages.contains((q.font, q.page))) {
-      pages.add((q.font, q.page));
-    }
+  // The pages' and images' vertices, kept with the text while its layout
+  // and quad limit hold (perf: every page's quads and vertex bytes a frame).
+  if (!identical(memo.drawnLayout, layout) || memo.drawnLimit != limit) {
+    memo
+      ..drawnLayout = layout
+      ..drawnLimit = limit
+      ..drawn = _pageVertices(layout, limit)
+      ..drawnImages = _imageVertices(layout, limit);
   }
-  for (final (pf, pg) in pages) {
-    final quads = [
-      for (final q in layout.quads)
-        if (q.page == pg && q.font == pf && q.index < limit) q,
-    ];
-    if (quads.isEmpty) continue;
-    final (bytes, shadowCount) = _vertices(quads);
-    final glyphCount = quads.length - shadowCount;
+  for (final (pf, pg, bytes, shadowCount, quadCount) in memo.drawn) {
+    final glyphCount = quadCount - shadowCount;
     final stem = '${_stem(pf ?? fontFile)}_page$pg';
     final info = u.builder.assets.texture(stem);
     if (info == null) {
@@ -252,23 +220,14 @@ UiTextDraws? uiTextDraws(BuildFrame u, SceneAgent a, {bool inScene = false}) {
   // Each inline image draws as a glyph page of its own texture, after the
   // font pages, its drop shadow with the shadows. [INF: the order among
   // a text's pages and images is not captured]
-  final images = {
-    for (final q in layout.quads)
-      if (q.page == -1 && q.image != null && q.index < limit) q.image!,
-  };
-  for (final name in images) {
-    final quads = [
-      for (final q in layout.quads)
-        if (q.image == name && q.index < limit) q,
-    ];
-    final stem = _stem(name);
+  for (final (name, _, bytes, shadowCount, quadCount) in memo.drawnImages) {
+    final stem = _stem(name!);
     final info = u.builder.assets.texture(stem);
     if (info == null) continue;
-    final (bytes, shadowCount) = _vertices(quads);
     final sampler = textureSampler(info.samplerState);
     for (final (shadow, first, count) in [
       (true, 0, shadowCount),
-      (false, shadowCount, quads.length - shadowCount),
+      (false, shadowCount, quadCount - shadowCount),
     ]) {
       if (count == 0) continue;
       final draw = _draw(
@@ -625,13 +584,96 @@ Uint8List simpleObject(Map<String, BufferMember> members, Float32List w) {
   return b.bytes;
 }
 
+/// [p]'s layout of [decoded] at [page] (the miss path apart: its closures
+/// were made on every call; perf).
+TextLayout _layout(
+  BuildFrame u,
+  Text2Params p,
+  String decoded,
+  TextFont font,
+  int page,
+) {
+  // Inline images (`<texture:dy>`, the tutorials' key glyphs) take their
+  // texture's size (formats/telltale/visual/text.md "Inline images").
+  (double, double)? imageSize(String name) {
+    final i = u.builder.assets.texture(_stem(name));
+    return i == null || i.width == 0
+        ? null
+        : (i.width.toDouble(), i.height.toDouble());
+  }
+
+  // `^font:<name>^` markup's fonts (the credits' titles and headings).
+  TextFont? fontOf(String file) => _font(u.builder.assets.dir, file);
+  return p.layout(
+    decoded,
+    font,
+    page: page,
+    imageSize: imageSize,
+    fontOf: fontOf,
+    minecraft2: true,
+  );
+}
+
 /// A Text2 parameter object's text as last laid out: the raw and decoded
-/// text, the font, and the layouts made so far by page.
+/// text, the font, the layouts made so far by page, and the vertices last
+/// drawn ([drawnLayout] up to [drawnLimit]).
 final class _TextMemo {
   _TextMemo(this.raw, this.text, this.font);
   final String raw, text;
   final TextFont font;
   final pages = <int, TextLayout>{};
+  TextLayout? drawnLayout;
+  int drawnLimit = -1;
+  List<_PageVertices> drawn = const [], drawnImages = const [];
+}
+
+/// A font page's (its markup font, page) or an inline image's (its name)
+/// quads' vertices: bytes, shadow count, quad count.
+typedef _PageVertices = (String?, int, Uint8List, int, int);
+
+/// [layout]'s font pages up to [limit]: the text's own font's pages first,
+/// then each markup font's in the order the text names them. [INF the
+/// order]
+List<_PageVertices> _pageVertices(TextLayout layout, int limit) {
+  final pages = <(String?, int)>{
+    for (final q in layout.quads)
+      if (q.page != -1 && q.font == null) (null, q.page),
+  }.toList()..sort((a, b) => a.$2.compareTo(b.$2));
+  for (final q in layout.quads) {
+    if (q.page != -1 && q.font != null && !pages.contains((q.font, q.page))) {
+      pages.add((q.font, q.page));
+    }
+  }
+  return [
+    for (final (pf, pg) in pages)
+      if (_pageQuads(layout, limit, pf, pg) case final quads
+          when quads.isNotEmpty)
+        if (_vertices(quads) case (final bytes, final shadowCount))
+          (pf, pg, bytes, shadowCount, quads.length),
+  ];
+}
+
+List<TextQuad> _pageQuads(TextLayout l, int limit, String? pf, int pg) => [
+  for (final q in l.quads)
+    if (q.page == pg && q.font == pf && q.index < limit) q,
+];
+
+/// [layout]'s inline images up to [limit], each its own page.
+List<_PageVertices> _imageVertices(TextLayout layout, int limit) {
+  final images = {
+    for (final q in layout.quads)
+      if (q.page == -1 && q.image != null && q.index < limit) q.image!,
+  };
+  return [
+    for (final name in images)
+      if ([
+            for (final q in layout.quads)
+              if (q.image == name && q.index < limit) q,
+          ]
+          case final quads)
+        if (_vertices(quads) case (final bytes, final shadowCount))
+          (name, -1, bytes, shadowCount, quads.length),
+  ];
 }
 
 /// [_TextMemo]s by parameter object (agentMemo's, kept while the agent's
