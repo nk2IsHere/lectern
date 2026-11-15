@@ -205,7 +205,11 @@ class GameView {
   }
 
   /// `Agent::Find`: the first live agent of [name].
-  ViewAgent? findAgent(String name) => _byName[name.toLowerCase()]?.firstOrNull;
+  // Not firstOrNull: it walks by an iterator (perf).
+  ViewAgent? findAgent(String name) {
+    final list = _byName[name.toLowerCase()];
+    return list == null || list.isEmpty ? null : list[0];
+  }
 
   /// The live agent whose entry is [entry].
   ViewAgent? agentOf(SliceAgent entry) => _byEntry[entry.index];
