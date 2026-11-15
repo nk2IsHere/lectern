@@ -26,6 +26,27 @@ _AgentKeys _agentKeysIn(
   return k;
 }
 
+/// Whether every key in [reads] reads on [a] as it did: walked by forEach
+/// through a top-level function (perf: an iterator and an entry per key
+/// each time an agent's keys' version moved).
+bool _readsHold(Map<String, Object?> reads, SceneAgent a) {
+  final outer = _holdAgent;
+  _holdAgent = a;
+  _holdOk = true;
+  reads.forEach(_holdOne);
+  final ok = _holdOk;
+  _holdAgent = outer;
+  _holdOk = true;
+  return ok;
+}
+
+SceneAgent? _holdAgent;
+var _holdOk = true;
+
+void _holdOne(String key, Object? value) {
+  if (_holdOk && !_same(value, _holdAgent!.keys(key))) _holdOk = false;
+}
+
 /// A value a key read gave, as [_same] compares it later: numbers, bools
 /// and strings as they are, lists and maps copied; anything else can't be
 /// compared and counts as changed ([_opaque]).

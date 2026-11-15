@@ -65,16 +65,29 @@ void atlasMips(BuildFrame f, int layer, List<AtlasRect> rects) {
     final pass = c.renderPass(memo.name, memo.colors);
     final camera = d.camera(w, h);
     final again = memo.made;
+    final screens = c.screens;
     if (again != null &&
         identical(memo.verts, verts) &&
-        identical(memo.camera, camera) &&
         identical(memo.prog, prog) &&
         memo.w == w &&
         memo.h == h) {
-      pass.draws.add(
-        c.screens?.kept(pass.name, 0, again, c.frameBlocks) ?? again,
-      );
-      continue;
+      if (identical(memo.camera, camera)) {
+        pass.draws.add(
+          screens?.kept(pass.name, 0, again, c.frameBlocks) ?? again,
+        );
+        continue;
+      }
+      // Only the camera's bytes moved: with a keep, the memo's draw is only
+      // compared and copied (the keep binds the block by its role), so its
+      // camera is set in place (perf: the draw made again per mip a frame
+      // while the camera moves). Without one the draw goes into the plan
+      // and is made anew.
+      if (screens != null) {
+        again.vertexResources.blocks['BufferCamera'] = camera;
+        memo.camera = camera;
+        pass.draws.add(screens.kept(pass.name, 0, again, c.frameBlocks));
+        continue;
+      }
     }
     final made = DrawPlan(
       label: 'atlasMip L$layer M$mip',

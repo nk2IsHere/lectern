@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../buffers/camera_buffer.dart';
@@ -35,19 +36,51 @@ const _side = 504;
 /// which its members' main-pass draws read (Sampler_sEVSMShadow1) through
 /// BufferLightCin's world-to-shadow rows. [formats/s2/lighting.md]
 void addCinShadows(BuildFrame f) {
-  final rigs = <CinRig, List<MeshDraw>>{};
-  for (final d in meshDraws(f)) {
+  // The rigs' members gathered in kept lists, in first-met order (perf: a
+  // map, its entries and a list per rig a frame); nothing keeps them past
+  // the call.
+  final rigs = _rigs..clear();
+  var used = 0;
+  final all = meshDraws(f);
+  for (var i = 0; i < all.length; i++) {
+    final d = all[i];
     final rig = d.cinRig;
     if (rig == null || rig.key == null) continue;
-    (rigs[rig] ??= []).add(d);
+    var list = rigs[rig];
+    if (list == null) {
+      if (used == _rigLists.length) _rigLists.add(KeptList());
+      list = rigs[rig] = _rigLists[used++]..clear();
+    }
+    list.add(d);
   }
   var k = 0;
-  for (final MapEntry(key: rig, value: draws) in rigs.entries) {
+  for (final rig in rigs.keys) {
+    final draws = rigs[rig]!;
     final view = _rigView(f, rig, draws);
     if (view == null) continue;
     _rigPasses(f, rig, draws, view, k++);
   }
 }
+
+final _rigs = KeptMap<CinRig, KeptList<MeshDraw>>.identity();
+final _rigLists = <KeptList<MeshDraw>>[];
+
+/// Rig slot [k]'s pass, role and dispatch names, made once.
+final class _RigNames {
+  _RigNames(int k)
+    : role = FrameRole('BufferCamera cinShadow $k'),
+      pass = 'cinShadow $k',
+      target = 'cinShadow$k',
+      blurH = 'cinBlurH $k',
+      blurV = 'cinBlurV $k';
+  final FrameRole role;
+  final String pass, target, blurH, blurV;
+}
+
+final _rigNames = <_RigNames>[];
+
+/// The rig camera's last view: identity, made once.
+final _identityView = viewMatrix(const [0, 0, 0, 1], const [0, 0, 0]);
 
 /// A member's volume, filled per member (no allocation a frame).
 final _box = Float64List(6);
@@ -237,6 +270,10 @@ void _rigPasses(
 ) {
   final c = f.context;
   final members = f.index.members[0]!;
+  while (_rigNames.length <= k) {
+    _rigNames.add(_RigNames(_rigNames.length));
+  }
+  final names = _rigNames[k];
   // A new camera's defaults beyond the projection: field of view −1 unit,
   // the game's aspect, no last frame. [formats/s2/lighting.md] [ORACLE2 A2 pass 3]
   CameraBufferView camera() => CameraBufferView(
@@ -251,21 +288,19 @@ void _rigPasses(
     reversedDepth: false,
     view: v.view,
     projection: v.projection,
-    prevView: viewMatrix(const [0, 0, 0, 1], const [0, 0, 0]),
+    prevView: _identityView,
     gameWidth: c.width,
     gameHeight: c.height,
   );
   final camBytes = buildBufferCamera(members, camera()).$1.bytes;
   // The rig camera by role, so its members' draws can be kept.
-  final blocks = {
-    'BufferCamera': c.role(FrameRole('BufferCamera cinShadow $k'), camBytes),
-  };
+  final blocks = {'BufferCamera': c.role(names.role, camBytes)};
   final map = c.target(
     'localShadowMap',
     const TargetSpec(_side, _side, 'D16', samples: 2),
   );
   final pass = c.renderPass(
-    'cinShadow $k',
+    names.pass,
     const [],
     depth: Attachment(map, clearDepth: 1, clearStencil: 0),
   );
@@ -278,7 +313,7 @@ void _rigPasses(
       blocks: blocks,
       state: d.doubleSided ? _twoSided : _oneSided,
       viewport: const [0, 0, 504.0, 504.0, 0, 1],
-      keep: 'cinShadow $k',
+      keep: names.pass,
     );
     if (draw != null) pass.draws.add(draw);
   }
@@ -287,7 +322,7 @@ void _rigPasses(
     const TargetSpec(_side, _side, 'R16G16B16A16_UNORM', storage: true),
   );
   final out = c.target(
-    'cinShadow$k',
+    names.target,
     const TargetSpec(_side, _side, 'R16G16B16A16_UNORM', storage: true),
   );
   // The blur's radius from the rig's softness over the camera's box.
@@ -312,7 +347,7 @@ void _rigPasses(
   ).bytes;
   final d = PostDraws(f)
     ..dispatch(
-      'cinBlurH $k',
+      names.blurH,
       c.programOrNull('CS_EnvLightMakeEVSM_Blur${blur}_H', [
         'SHADOW_RESOLUTION_MED',
       ]),
@@ -326,7 +361,7 @@ void _rigPasses(
       storage: {'u0': ImageRef(temp)},
     );
   d.dispatch(
-    'cinBlurV $k',
+    names.blurV,
     c.programOrNull('CS_EnvLightMakeEVSM_Blur${blur}_V', [
       'SHADOW_RESOLUTION_MED',
     ]),

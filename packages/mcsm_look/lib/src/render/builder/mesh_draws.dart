@@ -239,12 +239,7 @@ class _AgentKeys {
   }
 
   /// Whether agent [a]'s keys read now as every recorded read did.
-  bool _holds(SceneAgent a) {
-    for (final MapEntry(:key, :value) in _reads.entries) {
-      if (!_same(value, a.keys(key))) return false;
-    }
-    return true;
-  }
+  bool _holds(SceneAgent a) => _readsHold(_reads, a);
 
   late final Object? rig = _read('Render CinLight Rig');
   late final Map<String, LightmapEntry> lightmaps = _lightmaps(_read);

@@ -102,6 +102,7 @@ class FrameContext {
   }
 
   static final _bufferSpecs = <String, BufferSpec>{};
+  static final _viewport = Float64List(6);
 
   /// The engine program of [effect] with [features] (ShaderIndex.engine).
   Program program(
@@ -177,12 +178,13 @@ class FrameContext {
           shaders.vertex!,
           shaders.pixel,
           state,
-          x,
-          y,
-          w,
-          h,
-          minDepth,
-          maxDepth,
+          _viewport
+            ..[0] = x
+            ..[1] = y
+            ..[2] = w
+            ..[3] = h
+            ..[4] = minDepth
+            ..[5] = maxDepth,
           vsBlocks,
           blocks,
           textures,

@@ -28,6 +28,7 @@ final class ScreenDrawKeep {
   /// isolate; another memory's slot of the same name is another role).
   final int _id = _keeps++;
   static int _keeps = 0;
+  static final _viewport = Float64List(6);
 
   /// The draw at [at] in pass [pass] last frame when it matches; else null.
   DrawPlan? match(
@@ -37,12 +38,9 @@ final class ScreenDrawKeep {
     String vertex,
     String? pixel,
     DrawState state,
-    double x,
-    double y,
-    double w,
-    double h,
-    double minDepth,
-    double maxDepth,
+    // x, y, w, h, min and max depth, typed (perf: six doubles boxed per
+    // call as arguments).
+    Float64List viewport,
     Map<String, Uint8List> vsBlocks,
     Map<String, Uint8List> blocks,
     Map<String, TextureRef> textures,
@@ -61,13 +59,13 @@ final class ScreenDrawKeep {
         !_sameState(d.state, state)) {
       return null;
     }
-    final v = d.viewport;
-    if (v[0] != x ||
-        v[1] != y ||
-        v[2] != w ||
-        v[3] != h ||
-        v[4] != minDepth ||
-        v[5] != maxDepth) {
+    final v = d.viewport, n = viewport;
+    if (v[0] != n[0] ||
+        v[1] != n[1] ||
+        v[2] != n[2] ||
+        v[3] != n[3] ||
+        v[4] != n[4] ||
+        v[5] != n[5]) {
       return null;
     }
     final vr = d.vertexResources, pr = d.pixelResources;
@@ -182,12 +180,13 @@ final class ScreenDrawKeep {
               d.vertex,
               d.pixel,
               d.state,
-              v[0],
-              v[1],
-              v[2],
-              v[3],
-              v[4],
-              v[5],
+              _viewport
+                ..[0] = v[0]
+                ..[1] = v[1]
+                ..[2] = v[2]
+                ..[3] = v[3]
+                ..[4] = v[4]
+                ..[5] = v[5],
               d.vertexResources.blocks,
               d.pixelResources.blocks,
               d.pixelResources.textures,
