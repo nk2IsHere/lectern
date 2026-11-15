@@ -84,21 +84,49 @@ Vec _toCamera(GameAgent cam, Vec p) {
   return cq.conj.rotate(p - cp);
 }
 
-/// Frustum test of the box corners: off screen when every corner is outside
-/// the same plane (behind the eye, or past one screen edge).
-bool boxOnScreen(GameSession s, GameAgent cam, List<Vec> corners) {
+/// Frustum test of [a]'s [box] placed in its world (rotation and
+/// translation, no scale): off screen when every corner is outside the same
+/// plane (behind the eye, or past one screen edge). The corners are placed
+/// and taken into the camera's frame in scratch, with the vectors' float32
+/// steps (perf: 24 vectors, two lists and five closures per ask; scripts ask
+/// per selectable a frame).
+bool boxOnScreenOf(GameSession s, GameAgent cam, GameAgent a, (Vec, Vec) box) {
+  final (p, q) = a.world;
+  final (cp, cq) = cam.world;
+  final (lo, hi) = box;
+  final w = _corners, v = _camCorners;
+  for (var n = 0; n < 8; n++) {
+    q.placeInto(
+      p,
+      n & 1 != 0 ? lo.x : hi.x,
+      n & 2 != 0 ? lo.y : hi.y,
+      n & 4 != 0 ? lo.z : hi.z,
+      w,
+      n * 3,
+    );
+    cq.toLocalInto(cp, w[n * 3], w[n * 3 + 1], w[n * 3 + 2], v, n * 3);
+  }
   final f = screenFocal(s, cam);
   final hw = s.display.renderWidth / 2, hh = s.display.renderHeight / 2;
-  final vs = [for (final c in corners) _toCamera(cam, c)];
-  final planes = <bool Function(Vec)>[
-    (v) => v.z > 0,
-    (v) => v.x * f <= hw * v.z,
-    (v) => -v.x * f <= hw * v.z,
-    (v) => v.y * f <= hh * v.z,
-    (v) => -v.y * f <= hh * v.z,
-  ];
-  return planes.every((inside) => vs.any(inside));
+  // Every plane must have a corner inside.
+  for (var plane = 0; plane < 5; plane++) {
+    var any = false;
+    for (var n = 0; n < 8 && !any; n++) {
+      final x = v[n * 3], y = v[n * 3 + 1], z = v[n * 3 + 2];
+      any = switch (plane) {
+        0 => z > 0,
+        1 => x * f <= hw * z,
+        2 => -x * f <= hw * z,
+        3 => y * f <= hh * z,
+        _ => -y * f <= hh * z,
+      };
+    }
+    if (!any) return false;
+  }
+  return true;
 }
+
+final _corners = Float64List(24), _camCorners = Float64List(24);
 
 /// Oriented boxes in world space: centre, half extents, axes.
 typedef _Obb = (Vec, List<double>, List<Vec>);
@@ -229,23 +257,27 @@ PlacedBox _place(GameAgent a, (Vec, Vec) box, int? stamp) {
 /// origin is inside), or null on a miss.
 double? rayBox(GameAgent a, (Vec, Vec) box, Vec origin, Vec dir) {
   final (p, q) = a.world;
-  final o = q.conj.rotate(Vec(origin.x - p.x, origin.y - p.y, origin.z - p.z));
-  final d = q.conj.rotate(dir);
+  // The ray in the box's frame, in scratch (perf: two quaternions and three
+  // vectors per test; a pick tests every selectable).
+  final r = _ray;
+  q
+    ..conjRotateInto(origin.x - p.x, origin.y - p.y, origin.z - p.z, r, 0)
+    ..conjRotateInto(dir.x, dir.y, dir.z, r, 3);
   final (lo, hi) = box;
   // Per axis in turn, the span in a kept pair (perf: three records of
   // boxed doubles and their list per test).
   final t = _span
     ..[0] = 0.0
     ..[1] = double.infinity;
-  if (!_slab(t, o.x, d.x, lo.x, hi.x) ||
-      !_slab(t, o.y, d.y, lo.y, hi.y) ||
-      !_slab(t, o.z, d.z, lo.z, hi.z)) {
+  if (!_slab(t, r[0], r[3], lo.x, hi.x) ||
+      !_slab(t, r[1], r[4], lo.y, hi.y) ||
+      !_slab(t, r[2], r[5], lo.z, hi.z)) {
     return null;
   }
   return t[0];
 }
 
-final _span = Float64List(2);
+final _span = Float64List(2), _ray = Float64List(6);
 
 /// One axis of [rayBox]'s slab test on the span [t] (t0, t1): false when
 /// the ray misses.
@@ -315,10 +347,7 @@ void bindSelectableApi(LuaContext ctx) {
     final cam = a?.scene.camera;
     final box = a == null ? null : selectableBox(s, a);
     L.push(
-      a != null &&
-          cam != null &&
-          box != null &&
-          boxOnScreen(s, cam, worldCorners(a, box)),
+      a != null && cam != null && box != null && boxOnScreenOf(s, cam, a, box),
     );
     return 1;
   });
@@ -486,9 +515,7 @@ void bindSelectableApi(LuaContext ctx) {
     if (sc == null || cam == null) return pushList(L, const []);
     return pushList(L, [
       for (final a in selectables(sc))
-        if (!a.hidden &&
-            boxOnScreen(s, cam, worldCorners(a, selectableBox(s, a)!)))
-          a,
+        if (!a.hidden && boxOnScreenOf(s, cam, a, selectableBox(s, a)!)) a,
     ]);
   });
   // IsAgentAtLogicalScreenPos(agent, pos): the agent's own hit

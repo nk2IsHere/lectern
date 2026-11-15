@@ -191,6 +191,81 @@ final class Quat {
       );
   }
 
+  /// `p + rotate(Vec(vx, vy, vz))` into out[at], out[at + 1], out[at + 2]:
+  /// the same float32 steps without the vectors (perf: corners and points
+  /// placed each frame).
+  void placeInto(
+    Vec p,
+    double vx,
+    double vy,
+    double vz,
+    Float64List out,
+    int at,
+  ) {
+    final tx = _mul(_sub(_mul(y, vz), _mul(z, vy)), 2);
+    final ty = _mul(_sub(_mul(z, vx), _mul(x, vz)), 2);
+    final tz = _mul(_sub(_mul(x, vy), _mul(y, vx)), 2);
+    out
+      ..[at] = _add(
+        _add(_add(vx, _mul(w, tx)), _sub(_mul(y, tz), _mul(z, ty))),
+        p.x,
+      )
+      ..[at + 1] = _add(
+        _add(_add(vy, _mul(w, ty)), _sub(_mul(z, tx), _mul(x, tz))),
+        p.y,
+      )
+      ..[at + 2] = _add(
+        _add(_add(vz, _mul(w, tz)), _sub(_mul(x, ty), _mul(y, tx))),
+        p.z,
+      );
+  }
+
+  /// `conj.rotate(Vec(vx, vy, vz) - p)` into out[at..at + 2]: a world point
+  /// in this frame (the same float32 steps without the vectors).
+  void toLocalInto(
+    Vec p,
+    double vx,
+    double vy,
+    double vz,
+    Float64List out,
+    int at,
+  ) {
+    final dx = _sub(vx, p.x), dy = _sub(vy, p.y), dz = _sub(vz, p.z);
+    final cx = -x, cy = -y, cz = -z;
+    final tx = _mul(_sub(_mul(cy, dz), _mul(cz, dy)), 2);
+    final ty = _mul(_sub(_mul(cz, dx), _mul(cx, dz)), 2);
+    final tz = _mul(_sub(_mul(cx, dy), _mul(cy, dx)), 2);
+    out
+      ..[at] = _add(_add(dx, _mul(w, tx)), _sub(_mul(cy, tz), _mul(cz, ty)))
+      ..[at + 1] = _add(_add(dy, _mul(w, ty)), _sub(_mul(cz, tx), _mul(cx, tz)))
+      ..[at + 2] = _add(
+        _add(dz, _mul(w, tz)),
+        _sub(_mul(cx, ty), _mul(cy, tx)),
+      );
+  }
+
+  /// `conj.rotate(Vec(vx, vy, vz))` into out[at..at + 2] (the same float32
+  /// steps without the vectors).
+  void conjRotateInto(
+    double vx,
+    double vy,
+    double vz,
+    Float64List out,
+    int at,
+  ) {
+    final cx = -x, cy = -y, cz = -z;
+    final tx = _mul(_sub(_mul(cy, vz), _mul(cz, vy)), 2);
+    final ty = _mul(_sub(_mul(cz, vx), _mul(cx, vz)), 2);
+    final tz = _mul(_sub(_mul(cx, vy), _mul(cy, vx)), 2);
+    out
+      ..[at] = _add(_add(vx, _mul(w, tx)), _sub(_mul(cy, tz), _mul(cz, ty)))
+      ..[at + 1] = _add(_add(vy, _mul(w, ty)), _sub(_mul(cz, tx), _mul(cx, tz)))
+      ..[at + 2] = _add(
+        _add(vz, _mul(w, tz)),
+        _sub(_mul(cx, ty), _mul(cy, tx)),
+      );
+  }
+
   /// `rotate(q, v)`: `t = 2·(q.xyz × v)`, `v + q.w·t + q.xyz × t`;
   /// q isn't normalised.
   Vec rotate(Vec v) {

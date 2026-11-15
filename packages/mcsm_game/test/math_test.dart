@@ -139,4 +139,35 @@ void main() {
       expect(Vec.lengthOf(out[0], out[1], out[2]), v.length);
     }
   });
+
+  test('placeInto and toLocalInto match the object forms, bits', () {
+    final r = math.Random(11);
+    double n() => r.nextInt(5) == 0 ? -0.0 : (r.nextDouble() - 0.5) * 40;
+    final out = Float64List(6);
+    void same(double a, double b) {
+      expect(a, b);
+      expect(a.isNegative, b.isNegative);
+    }
+
+    for (var i = 0; i < 2000; i++) {
+      final q = Quat(n(), n(), n(), n());
+      final p = Vec(n(), n(), n()), v = Vec(n(), n(), n());
+      final placed = p + q.rotate(v);
+      final turned = q.conj.rotate(v);
+      q.conjRotateInto(v.x, v.y, v.z, out, 0);
+      same(out[0], turned.x);
+      same(out[1], turned.y);
+      same(out[2], turned.z);
+      final local = q.conj.rotate(v - p);
+      q
+        ..placeInto(p, v.x, v.y, v.z, out, 0)
+        ..toLocalInto(p, v.x, v.y, v.z, out, 3);
+      same(out[0], placed.x);
+      same(out[1], placed.y);
+      same(out[2], placed.z);
+      same(out[3], local.x);
+      same(out[4], local.y);
+      same(out[5], local.z);
+    }
+  });
 }
