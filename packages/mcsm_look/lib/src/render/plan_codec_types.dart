@@ -73,6 +73,11 @@ const tagRenderEdit = 29;
 /// each draw, most by id.
 const tagRenderReshape = 30;
 
+/// A kept render pass with rows, its draws and rows sent again: its id, the
+/// draw count and each draw (most by id), then its rows as a new pass's
+/// (their changes since last sent).
+const tagRenderRows = 31;
+
 /// Memory outside the Dart heap that a writer puts frame roles' bytes in,
 /// read in place by the reader on another isolate of the process: a role's
 /// bytes are new most frames (palettes, moved agents' objects, the camera),

@@ -264,6 +264,20 @@ class PlanReader {
     );
   }
 
+  /// A kept pass's [draws] read whole in place (shortened or grown).
+  void _reshapeDraws(List<DrawPlan> draws) {
+    final n = _int();
+    if (draws.length > n) draws.length = n;
+    for (var k = 0; k < n; k++) {
+      final d = _draw();
+      if (k < draws.length) {
+        draws[k] = d;
+      } else {
+        draws.add(d);
+      }
+    }
+  }
+
   final _roleMaps = [
     KeptMap<Uint8List, Uint8List>.identity(),
     KeptMap<Uint8List, Uint8List>.identity(),
@@ -287,21 +301,21 @@ class PlanReader {
       pass.version++;
       return pass;
     }
+    if (tag == tagRenderRows) {
+      // The kept pass with its draws whole and its rows' changes, written
+      // in place, its runner caches seeing the new version.
+      final pass = _objects[_int()]! as RenderPassPlan;
+      _reshapeDraws(pass.draws);
+      pass
+        ..rows = _rows(pass.name)
+        ..version += 1;
+      return pass;
+    }
     if (tag == tagRenderReshape) {
       // The kept pass with its draws whole: written in place (shortened
       // or grown), its runner caches seeing the new version.
       final pass = _objects[_int()]! as RenderPassPlan;
-      final draws = pass.draws;
-      final n = _int();
-      if (draws.length > n) draws.length = n;
-      for (var k = 0; k < n; k++) {
-        final d = _draw();
-        if (k < draws.length) {
-          draws[k] = d;
-        } else {
-          draws.add(d);
-        }
-      }
+      _reshapeDraws(pass.draws);
       pass.version++;
       return pass;
     }

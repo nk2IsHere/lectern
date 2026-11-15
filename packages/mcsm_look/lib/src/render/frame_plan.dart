@@ -162,11 +162,23 @@ class RenderPassPlan extends PassPlan {
   /// pass), for what a runner keeps with it.
   int version = 0;
 
-  /// Everything the pass draws: its [rows]' draws, then [draws].
-  late final List<DrawPlan> allDraws = switch (rows) {
-    null => draws,
-    final r => r.withDraws(draws),
-  };
+  /// Everything the pass draws: its [rows]' draws, then [draws]; made
+  /// again when the rows or the [version] changed (a kept pass's codec
+  /// edits).
+  List<DrawPlan> get allDraws {
+    final r = rows;
+    if (r == null) return draws;
+    if (!identical(_allOf, r) || _allAt != version) {
+      _allOf = r;
+      _allAt = version;
+      _all = r.withDraws(draws);
+    }
+    return _all!;
+  }
+
+  RowSet? _allOf;
+  int _allAt = -1;
+  List<DrawPlan>? _all;
 }
 
 /// A pass's rows: each row's draw and its id, which holds while the builder

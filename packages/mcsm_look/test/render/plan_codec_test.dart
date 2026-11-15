@@ -428,4 +428,30 @@ void main() {
     final fresh = rowsOf(r.read(PlanWriter().write(plan([4], [a]))));
     expect(fresh.ids, [4]);
   });
+
+  test('a pass with rows stays one object as its rows change', () {
+    final shared = _Shared();
+    final w = PlanWriter(), r = PlanReader();
+    final base = (_plan(shared, 0).passes[1] as RenderPassPlan).draws;
+    final a = base.first, b = base.last;
+    FramePlan plan(List<int> ids, List<DrawPlan> rows, double p) =>
+        FramePlan(const {}, [
+          RenderPassPlan('cascadeShadows', const [], null, [b])
+            ..rows = RowSet(ids, rows, params: Float32List.fromList([p])),
+        ]);
+    RenderPassPlan passOf((FramePlan?, List<DrawPlan>) m) =>
+        m.$1!.passes.single as RenderPassPlan;
+    final first = passOf(r.read(w.write(plan([1], [a], 1))));
+    final v = first.version;
+    // New culling values each frame: the same pass, a new version.
+    final next = passOf(r.read(w.write(plan([1], [a], 2))));
+    expect(next, same(first));
+    expect(next.version, greaterThan(v));
+    expect(next.rows!.params, [2]);
+    expect(_drawsJson(next.allDraws), _drawsJson([a, b]));
+    // A row added: the same pass, its draws with it.
+    final third = passOf(r.read(w.write(plan([1, 2], [a, b], 2))));
+    expect(third, same(first));
+    expect(_drawsJson(third.allDraws), _drawsJson([a, b, b]));
+  });
 }

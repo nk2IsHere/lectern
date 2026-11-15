@@ -550,8 +550,19 @@ class PlanWriter {
     }
     final last = _passes[at];
     _passes[at] = r;
-    final same = last != null && r.rows == null && _samePass(last, r);
+    // A pass with rows is the same while its rows are the same object too
+    // (a published row set is not written again).
+    final same =
+        last != null &&
+        identical(last.rows, r.rows) &&
+        _samePass(last, r);
     if (!same) {
+      // Its draws and rows into the reader's same pass object (perf: the
+      // cascade pass, whose rows' culling values change each frame, went
+      // as a new pass every frame).
+      if (last != null && r.rows != null && _passRows(at, last, r)) {
+        return true;
+      }
       // A kept pass with a few draws changed (a moved agent's): an edit,
       // the reader's pass the same object (perf: the main and G-buffer
       // passes went by value each frame for one or two draws).
@@ -564,9 +575,14 @@ class PlanWriter {
       if (last != null && r.rows == null && _passReshape(at, last, r)) {
         return true;
       }
-      _passIds[at] = -1;
-      _int(tagRender);
-      return false;
+      // A pass with rows is kept from its first frame, so the frames after
+      // send it as a rows reshape.
+      if (r.rows == null) {
+        _passIds[at] = -1;
+        _int(tagRender);
+        return false;
+      }
+      return _keepNew(at, r);
     }
     final id = _passIds[at];
     if (id >= 0 && identical(_objects[id], _keptPass[at])) {
@@ -580,6 +596,12 @@ class PlanWriter {
       }
       return true;
     }
+    return _keepNew(at, r);
+  }
+
+  /// [r] written whole as the pass kept at [at] (its id given once
+  /// written).
+  bool _keepNew(int at, RenderPassPlan r) {
     _passIds[at] = -2;
     while (_keptPass.length <= at) {
       _keptPass.add(null);
@@ -629,6 +651,28 @@ class PlanWriter {
     for (var i = 0; i < b.length; i++) {
       _draw(b[i]);
     }
+    _lastUse[id] = _message;
+    for (var i = 0; i < b.length; i++) {
+      if (_ids[b[i]] case final k?) _lastUse[k] = _message;
+    }
+    return true;
+  }
+
+  /// Writes [r], a pass with rows, into the kept pass at [at] (the reader's
+  /// pass holds [last]'s attachments): every draw again, most by id, then
+  /// the rows' changes.
+  bool _passRows(int at, RenderPassPlan last, RenderPassPlan r) {
+    final id = _passIds[at];
+    if (id < 0 || !identical(_objects[id], _keptPass[at])) return false;
+    if (!_sameAttachments(last, r)) return false;
+    final b = r.draws;
+    _int(tagRenderRows);
+    _int(id);
+    _int(b.length);
+    for (var i = 0; i < b.length; i++) {
+      _draw(b[i]);
+    }
+    _rows(r);
     _lastUse[id] = _message;
     for (var i = 0; i < b.length; i++) {
       if (_ids[b[i]] case final k?) _lastUse[k] = _message;
