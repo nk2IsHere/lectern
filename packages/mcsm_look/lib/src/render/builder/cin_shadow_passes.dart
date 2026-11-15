@@ -107,18 +107,20 @@ _RigView? _rigView(BuildFrame f, CinRig rig, List<MeshDraw> draws) {
   }
   if (lo[0] > hi[0]) return null;
   final half = _f(0.5);
-  final centre = [for (var i = 0; i < 3; i++) _f(_f(lo[i] + hi[i]) * half)];
-  final e = [for (var i = 0; i < 3; i++) _f(centre[i] - lo[i])];
-  final radius = ucrt.sqrtf(
-    _f(_f(_f(e[1] * e[1]) + _f(e[0] * e[0])) + _f(e[2] * e[2])),
-  );
+  // In scratch and scalars, the camera's view and planes once a frame
+  // (perf: lists of boxed doubles per rig a frame, the planes from a copy
+  // of the camera block).
+  final centre = _centre;
+  for (var i = 0; i < 3; i++) {
+    centre[i] = _f(_f(lo[i] + hi[i]) * half);
+  }
+  final e0 = _f(centre[0] - lo[0]),
+      e1 = _f(centre[1] - lo[1]),
+      e2 = _f(centre[2] - lo[2]);
+  final radius = ucrt.sqrtf(_f(_f(_f(e1 * e1) + _f(e0 * e0)) + _f(e2 * e2)));
   // Only while the rig's sphere is in a view within its max distance.
   final maxDistance = _f(keyFloat(rig.keys, 'CinRig - Shadow Max Distance', 0));
-  final cam = f.view;
-  final view = viewMatrix(cam.rotation, cam.position);
-  final planes = frustumPlanes(
-    Float32List.sublistView(f.camera, 0, 64).toList(),
-  );
+  final (view, planes) = _cameraOf[f] ??= _camera(f);
   for (var p = 0; p < 6; p++) {
     final d =
         planes[p * 4] * centre[0] +
@@ -150,8 +152,8 @@ _RigView? _rigView(BuildFrame f, CinRig rig, List<MeshDraw> draws) {
   ];
   final q = _lookRotation(pos, centre);
   final v = viewMatrix(q, pos);
-  final mn = [double.infinity, double.infinity, double.infinity];
-  final mx = [-double.infinity, -double.infinity, -double.infinity];
+  final mn = _mn..fillRange(0, 3, double.infinity);
+  final mx = _mx..fillRange(0, 3, -double.infinity);
   final cs = _corners;
   for (var k = 0; k < n; k++) {
     final c0 = cs[k * 3], c1 = cs[k * 3 + 1], c2 = cs[k * 3 + 2];
@@ -171,6 +173,20 @@ _RigView? _rigView(BuildFrame f, CinRig rig, List<MeshDraw> draws) {
     position: pos,
     near: near,
     far: far,
+  );
+}
+
+/// [_rigView]'s scratch.
+final _centre = Float64List(3), _mn = Float64List(3), _mx = Float64List(3);
+
+/// The frame camera's view matrix and frustum planes ([_rigView]).
+final _cameraOf = Expando<(List<double>, List<double>)>('cin shadow camera');
+
+(List<double>, List<double>) _camera(BuildFrame f) {
+  final cam = f.view;
+  return (
+    viewMatrix(cam.rotation, cam.position),
+    frustumPlanes(Float32List.sublistView(f.camera, 0, 64).toList()),
   );
 }
 
