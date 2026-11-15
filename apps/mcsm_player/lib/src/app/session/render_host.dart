@@ -348,11 +348,18 @@ class RenderHost {
 
   /// [b]'s warnings and build timings.
   void _report(BuiltPlan b) {
-    for (final w in b.warnings) {
-      _once('renderer: $w');
+    // Formatted only when new (perf: a kept draw's warnings come with every
+    // frame when plans are made on this isolate).
+    final warnings = b.warnings;
+    for (var i = 0; i < warnings.length; i++) {
+      if (_rendererWarned.add(warnings[i])) {
+        _once('renderer: ${warnings[i]}');
+      }
     }
     if (onTiming != null) b.timings.forEach(_timing_);
   }
+
+  final _rendererWarned = <String>{};
 
   // The section names made once per key (perf: two strings per timing a
   // frame), the map walked by forEach.

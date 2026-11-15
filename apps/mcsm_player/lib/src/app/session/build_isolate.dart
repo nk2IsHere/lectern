@@ -272,6 +272,19 @@ class BuildIsolate {
       return out;
     }
 
+    // Warnings go once: the UI logs each once, and a kept draw's come with
+    // every frame (perf: the list and its strings copied, then formatted,
+    // each frame).
+    final sentWarnings = <String>{};
+    List<String> newWarnings(List<String> all) {
+      if (all.isEmpty) return const [];
+      List<String>? out;
+      for (var i = 0; i < all.length; i++) {
+        if (sentWarnings.add(all[i])) (out ??= []).add(all[i]);
+      }
+      return out ?? const [];
+    }
+
     final port = ReceivePort();
     reply.send(('ready', port.sendPort));
     await for (final msg in port) {
@@ -301,7 +314,7 @@ class BuildIsolate {
               'built',
               id,
               m,
-              b.warnings,
+              newWarnings(b.warnings),
               {
                 ...b.timings,
                 'build': buildMs,
