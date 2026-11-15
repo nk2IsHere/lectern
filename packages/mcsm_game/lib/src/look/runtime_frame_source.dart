@@ -186,14 +186,15 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
   /// lists again while their values hold (a still agent's placement
   /// allocates nothing; perf).
   void _place(_LiveAgent l) {
-    final (p, q) = _frame(l.name, 0);
-    var rx = q.x, ry = q.y, rz = q.z, rw = q.w;
+    _frameInto(l.name);
+    final px = _fx, py = _fy, pz = _fz;
+    var rx = _qx, ry = _qy, rz = _qz, rw = _qw;
     Float32List? world;
     if (l.facing) {
       if (_facingRotation() case final r?) {
         (rx, ry, rz, rw) = (r.x, r.y, r.z, r.w);
         world = Matrix4.compose(
-          Vector3(p.x, p.y, p.z),
+          Vector3(px, py, pz),
           Quaternion(r.x, r.y, r.z, r.w),
           Vector3(1, 1, 1),
         ).storage;
@@ -202,10 +203,10 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
     world ??= runtime.world.worldInto(l.name, _worldScratch).storage;
     final pos = l._position, rot = l._rotation, w = l._world;
     if (pos.length != 3 ||
-        !_same(pos[0], p.x) ||
-        !_same(pos[1], p.y) ||
-        !_same(pos[2], p.z)) {
-      l._position = [p.x, p.y, p.z];
+        !_same(pos[0], px) ||
+        !_same(pos[1], py) ||
+        !_same(pos[2], pz)) {
+      l._position = [px, py, pz];
     }
     if (rot.length != 4 ||
         !_same(rot[0], rx) ||
@@ -238,6 +239,35 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
     final (_, cq) = _frame(cam.agent, 0);
     return cq * const Quat(0, 1, 0, 0);
   }
+
+  /// [_frame] of [agent] into [_fx]…[_qw]: an unattached agent's from its
+  /// local transform without the objects [_frame] makes (perf: most agents
+  /// placed a frame are unattached).
+  void _frameInto(String agent) {
+    final li = runtime.world.parentOf(agent);
+    if (li == null || !li.attached) {
+      final j = runtime.world.local(agent);
+      final t = j.translation, r = j.rotation;
+      _fx = t.x;
+      _fy = t.y;
+      _fz = t.z;
+      _qx = r.x;
+      _qy = r.y;
+      _qz = r.z;
+      _qw = r.w;
+      return;
+    }
+    final (p, q) = _frame(agent, 0);
+    _fx = p.x;
+    _fy = p.y;
+    _fz = p.z;
+    _qx = q.x;
+    _qy = q.y;
+    _qz = q.z;
+    _qw = q.w;
+  }
+
+  double _fx = 0, _fy = 0, _fz = 0, _qx = 0, _qy = 0, _qz = 0, _qw = 1;
 
   (Vec, Quat) _frame(String agent, int depth) {
     final j = runtime.world.local(agent);
