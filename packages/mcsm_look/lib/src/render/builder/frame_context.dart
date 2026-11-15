@@ -223,13 +223,30 @@ class FrameContext {
     List<int> groups,
     StageResources resources, {
     BufferRef? indirect,
-  }) => passes.add(
-    DispatchPlan(
+    bool keep = true,
+  }) {
+    final d = DispatchPlan(
       name,
       program.passes[0].compute!,
       groups,
       resources,
       indirect: indirect,
-    ),
-  );
+    );
+    // Last frame's dispatch again while it runs the same (perf: ~45
+    // dispatches a frame were new, each decoded and set up anew). Its
+    // slot: its name and how many of that name came before this frame
+    // (names repeat: a cascade cull per mesh of an agent).
+    // [keep] false: the caller keeps the dispatch itself (and adds it again
+    // with its own blocks).
+    final screens = this.screens;
+    if (screens == null || !keep) {
+      passes.add(d);
+      return;
+    }
+    final n = _dispatchCount[name] = (_dispatchCount[name] ?? -1) + 1;
+    passes.add(screens.keptDispatch(d, n, frameBlocks));
+  }
+
+  /// Dispatches of each name so far this frame.
+  final _dispatchCount = <String, int>{};
 }

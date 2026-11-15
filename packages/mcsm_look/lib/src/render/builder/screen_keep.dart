@@ -256,9 +256,92 @@ final class ScreenDrawKeep {
         (final BufferRef p, final BufferRef q) => _sameRef(p, q),
         (final ImageRef p, final ImageRef q) =>
           p.target == q.target && p.mip == q.mip && p.layer == q.layer,
+        (final InlineBuffer p, final InlineBuffer q) =>
+          p.format == q.format && _sameBytes(p.bytes, q.bytes),
         _ => false,
       };
       if (!same) return false;
+    }
+    return true;
+  }
+
+  /// Dispatches kept by name and occurrence ([keptDispatch]).
+  final _dispatches = <String, List<DispatchPlan?>>{};
+
+  /// [d] (just made): the dispatch of its name last frame when it runs the
+  /// same (shader, groups, indirect arguments, block bytes, textures,
+  /// samplers and storage), else [d]'s own copy kept under its name (its
+  /// changing blocks bound by roles of the name, as a draw slot's).
+  DispatchPlan keptDispatch(
+    DispatchPlan d,
+    int occurrence,
+    Map<Uint8List, Uint8List> frameBlocks,
+  ) {
+    final slot = 'dispatch ${d.name}';
+    final kept = _dispatches[d.name] ??= [];
+    while (kept.length <= occurrence) {
+      kept.add(null);
+    }
+    final last = kept[occurrence];
+    final r = d.resources;
+    if (last != null) {
+      final lr = last.resources;
+      if (last.shader == d.shader &&
+          _sameInts(last.groups, d.groups) &&
+          (last.indirect == null
+              ? d.indirect == null
+              : d.indirect != null && _sameRef(last.indirect!, d.indirect!)) &&
+          _sameBlocks(lr.blocks, r.blocks) &&
+          _sameTextures(lr.textures, r.textures) &&
+          _sameSamplers(lr.samplers, r.samplers) &&
+          _sameStorage(lr.storage, r.storage)) {
+        _give(lr.blocks, r.blocks, frameBlocks);
+        return last;
+      }
+    }
+    // The blocks against the kept dispatch's, under a slot of its own.
+    if (last != null) keep(slot, occurrence, _asDraw(last));
+    final made = DispatchPlan(
+      d.name,
+      d.shader,
+      [...d.groups],
+      StageResources(
+        blocks: blocks(slot, occurrence, 'cs', r.blocks, frameBlocks),
+        textures: {...r.textures},
+        samplers: {...r.samplers},
+        storage: {
+          for (final MapEntry(:key, :value) in r.storage.entries)
+            key: value is InlineBuffer
+                ? InlineBuffer(
+                    Uint8List.fromList(value.bytes),
+                    format: value.format,
+                  )
+                : value,
+        },
+      ),
+      indirect: d.indirect,
+    );
+    kept[occurrence] = made;
+    keep(slot, occurrence, _asDraw(made));
+    return made;
+  }
+
+  /// A dispatch's blocks as a draw slot holds them ([blocks] reads a
+  /// slot's last draw's pixel stage for stage 'cs').
+  static DrawPlan _asDraw(DispatchPlan d) => DrawPlan(
+    vertex: '',
+    pixel: null,
+    geometry: const ScreenGeometry(0),
+    state: const DrawState(),
+    viewport: const [],
+    vertexResources: StageResources(),
+    pixelResources: d.resources,
+  );
+
+  static bool _sameInts(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
     }
     return true;
   }

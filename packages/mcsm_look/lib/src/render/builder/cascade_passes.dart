@@ -154,6 +154,7 @@ void _cascadeSet(
             'u1': BufferRef(start, format: 'R32_UINT'),
           },
         ),
+        keep: false,
       );
     kept[k] = _KeptCull(
       first.agent.name,

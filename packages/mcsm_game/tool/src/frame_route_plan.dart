@@ -141,7 +141,7 @@ void frameRoutePlan(List<String> args) {
   // --kept-by-pass: per pass (digits dropped from its name), draws a frame
   // and how many were the last frame's objects (what the builder makes anew).
   final byPass = args.contains('--kept-by-pass') ? <String, List<int>>{} : null;
-  var lastDraws = HashSet<DrawPlan>.identity();
+  var lastDraws = HashSet<Object>.identity();
   for (final at in ats) {
     FramePlan? plan;
     while (g.clock < at) {
@@ -172,7 +172,7 @@ void frameRoutePlan(List<String> args) {
         }
         builds++;
         // Draws the builder kept from its last frame (the same objects).
-        final now = HashSet<DrawPlan>.identity();
+        final now = HashSet<Object>.identity();
         if (census != null) {
           final used = <String>{
             for (final p in plan?.passes ?? const <PassPlan>[])
@@ -188,6 +188,16 @@ void frameRoutePlan(List<String> args) {
           }
         }
         for (final p in plan?.passes ?? const <PassPlan>[]) {
+          if (p is DispatchPlan) {
+            final counts =
+                byPass?['dispatch ${p.name.replaceAll(RegExp(r'\d+'), '#')}'] ??=
+                    [0, 0, 0];
+            counts?[2]++;
+            counts?[0]++;
+            if (lastDraws.contains(p)) counts?[1]++;
+            now.add(p);
+            continue;
+          }
           if (p is! RenderPassPlan) continue;
           final counts = byPass?[p.name.replaceAll(RegExp(r'\d+'), '#')] ??= [
             0,
