@@ -255,6 +255,9 @@ class _Kinds {
     constMap(const <String, double>{});
     constMap(const <String, int>{});
     constMap(const <int, Object?>{});
+    // Appended (earlier kinds keep their numbers): the chore engine's kept
+    // property maps, read back as the same kind.
+    _addMap(KeptMap<String, Object?>(), () => KeptMap<String, Object?>(), null);
   }
 
   /// A const map's kind (a const literal of [K], [V]): read back as an

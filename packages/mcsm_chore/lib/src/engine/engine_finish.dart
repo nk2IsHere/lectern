@@ -50,8 +50,10 @@ extension ChoreEngineFinish on ChoreEngine {
     final prev = _last[agent];
     final pose = prev?.pose ?? const <String, JointValue>{};
     final absolute = prev?.absolutePose ?? pose;
-    // Made on the first value (perf: two maps per agent a frame, most of
-    // them empty).
+    // The state these values go into ([_withMoversOf] picks the same), its
+    // own maps refilled on the first value (perf: two maps per agent a
+    // frame; nothing keeps a state's maps past its frame).
+    final target = _stateFor(agent);
     Map<String, Object?>? props, transient;
     final mixed = parts?.props;
     if (mixed != null && mixed.isNotEmpty) {
@@ -76,9 +78,13 @@ extension ChoreEngineFinish on ChoreEngine {
             0,
             key.length - _transientMark.length,
           );
-          (transient ??= {})[_names[crc] ?? crc] = value.main;
+          (transient ??= (target._ownTransient ??= KeptMap())
+                ..clear())[_names[crc] ?? crc] =
+              value.main;
         } else {
-          (props ??= {})[_names[key] ?? key] = value.main;
+          (props ??= (target._ownProps ??= KeptMap())
+                ..clear())[_names[key] ?? key] =
+              value.main;
         }
       }
     }

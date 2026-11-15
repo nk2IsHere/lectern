@@ -13,6 +13,8 @@
 import 'dart:collection';
 import 'dart:typed_data';
 
+import 'package:mcsm_kept/mcsm_kept.dart';
+
 part 'snap_kinds.dart';
 part 'snap_reader.dart';
 part 'snap_registry.dart';

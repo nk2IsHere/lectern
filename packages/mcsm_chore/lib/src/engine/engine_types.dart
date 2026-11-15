@@ -36,6 +36,9 @@ class AgentState {
   ) : _pose = pose,
       _absolute = absolutePose;
 
+  /// The maps a kept state's properties are refilled into ([_finish]).
+  KeptMap<String, Object?>? _ownProps, _ownTransient;
+
   /// [AgentState.of]'s fields written into this one (the engine's kept
   /// states, [ChoreEngine._stateFor]).
   AgentState _refill(
