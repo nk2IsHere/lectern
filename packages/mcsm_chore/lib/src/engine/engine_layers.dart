@@ -491,8 +491,17 @@ final class _PropSlot {
 
   void mix() {
     if (_entries.length != used) _entries.length = used;
-    mixed = mixParts(_entries, ops!);
+    // Into the slot's own parts (made once): its readers take them within
+    // the frame.
+    mixPartsInto = _parts ??= MixParts.none();
+    try {
+      mixed = mixParts(_entries, ops!);
+    } finally {
+      mixPartsInto = null;
+    }
   }
+
+  MixParts<Object?>? _parts;
 }
 
 /// Float properties through [FloatOps], as Object? values.

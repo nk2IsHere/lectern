@@ -103,7 +103,7 @@ MixParts<T> mixParts<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
     if (ops.stepped) return _stepParts(entries, ops);
     final mask = math.min(1.0, 1 - (1 - e.additiveMix) * e.maskWeight);
     if (e.additive) {
-      return MixParts._(
+      return _madeParts(
         false,
         null,
         0.0,
@@ -118,7 +118,7 @@ MixParts<T> mixParts<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
     final sum = 0.0 + e.weight;
     final w = math.min(1.0, math.max(0.0, e.weight));
     final coverage = 0.0 + 1.0 * w;
-    return MixParts._(
+    return _madeParts(
       true,
       ops.weighted1Twice(e.value, e.weight / sum, (1.0 * w) / coverage),
       coverage,
@@ -239,7 +239,7 @@ MixParts<T> mixPartsGeneral<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
     mask = math.min(mask, 1 - (1 - e.additiveMix) * e.maskWeight);
   }
   if (n > 0) remA *= mask;
-  return MixParts._(
+  return _madeParts(
     shown.isNotEmpty,
     mixed,
     coverage,
@@ -306,14 +306,49 @@ MixParts<T> _stepParts<T>(List<MixEntry<T>> sorted, MixOps<T> ops) {
   }
   if (n == 0 || maxW <= 0) {
     gv.fillRange(0, n, null);
-    return MixParts.none();
+    return _madeParts<T>(false, null, 0, false, null);
   }
   var pick = gv[n - 1] as T;
   for (var k = n - 2; k >= 0; k--) {
     if (top || gw[k] / math.max(maxW, 1e-6) >= 0.5) pick = gv[k] as T;
   }
   gv.fillRange(0, n, null);
-  return MixParts._(true, pick, maxW, false, null);
+  return _madeParts(true, pick, maxW, false, null);
+}
+
+/// The object the next [mixParts] result is written into (a property
+/// slot's own, for one call; null: a new one): its readers take the result
+/// within the frame (perf: a MixParts per mixed key a frame).
+MixParts<Object?>? mixPartsInto;
+
+/// `MixParts._(...)`, into [mixPartsInto] when one of this type is set.
+MixParts<T> _madeParts<T>(
+  bool hasMain,
+  T? main,
+  double coverage,
+  bool hasAdditive,
+  T? additive, [
+  double additiveMix = 1,
+]) {
+  final into = mixPartsInto;
+  if (into is MixParts<T>) {
+    mixPartsInto = null;
+    return into
+      ..hasMain = hasMain
+      .._main = main
+      ..coverage = coverage
+      ..hasAdditive = hasAdditive
+      .._additive = additive
+      ..additiveMix = additiveMix;
+  }
+  return MixParts<T>._(
+    hasMain,
+    main,
+    coverage,
+    hasAdditive,
+    additive,
+    additiveMix,
+  );
 }
 
 /// [_stepParts]' scratch groups (one isolate runs it at a time; it doesn't
