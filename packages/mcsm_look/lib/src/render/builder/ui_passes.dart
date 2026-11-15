@@ -66,6 +66,13 @@ BuildFrame? viewFrame(BuildFrame f, FrameSource source) {
   final cam = source.camera;
   if (cam == null) return null;
   final b = f.builder;
+  // The view and its camera block kept per view while its camera and the
+  // render size hold (perf: a UI view's camera holds still, and its block
+  // was made again each frame).
+  final kept = _viewCameras[source];
+  if (kept != null && kept.holds(cam, b.width, b.height)) {
+    return BuildFrame(b, source, f.context, kept.view, kept.bytes);
+  }
   final view = CameraBufferView(
     rotation: cam.rotation,
     position: cam.position,
@@ -77,8 +84,46 @@ BuildFrame? viewFrame(BuildFrame f, FrameSource source) {
     height: b.height,
   );
   final (block, _) = buildBufferCamera(f.index.members[0]!, view);
+  _viewCameras[source] = _ViewCamera(cam, b.width, b.height, view, block.bytes);
   return BuildFrame(b, source, f.context, view, block.bytes);
 }
+
+/// A UI view's camera block and what it was made from ([viewFrame]).
+final class _ViewCamera {
+  _ViewCamera(CameraState cam, this.width, this.height, this.view, this.bytes)
+    : rotation = Float64List.fromList(cam.rotation),
+      position = Float64List.fromList(cam.position),
+      fov = cam.fovDegrees,
+      near = cam.near,
+      far = cam.far;
+  final Float64List rotation, position;
+  final double fov, near, far;
+  final int width, height;
+  final CameraBufferView view;
+  final Uint8List bytes;
+
+  bool holds(CameraState c, int w, int h) =>
+      w == width &&
+      h == height &&
+      _same(c.fovDegrees, fov) &&
+      _same(c.near, near) &&
+      _same(c.far, far) &&
+      _sameAll(c.rotation, rotation) &&
+      _sameAll(c.position, position);
+
+  static bool _same(double a, double b) =>
+      a == b && a.isNegative == b.isNegative;
+
+  static bool _sameAll(List<double> a, Float64List b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < b.length; i++) {
+      if (!_same(a[i], b[i])) return false;
+    }
+    return true;
+  }
+}
+
+final _viewCameras = Expando<_ViewCamera>('ui view cameras');
 
 /// Every drawn UI view of [f]'s source over [target] (the post output).
 void addUiViews(BuildFrame f, String target) {
