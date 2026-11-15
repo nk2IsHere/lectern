@@ -262,17 +262,52 @@ class Clip {
     if (additive) return mirrorStored(v);
     final i = _index[joint]!, k = _index[to];
     if (k == null) return null;
-    final stored = localToStored(
-      v,
-      jointOps(i),
-      nonHomogeneous: _animScaleOf(joint, i),
-    );
-    return storedToLocal(
-      mirrorStored(stored),
-      jointOps(k),
-      nonHomogeneous: _animScaleOf(to, k),
-    );
+    // localToStored, mirrorStored, then storedToLocal, with the same
+    // vector_math steps over scratch vectors, the result an arena value
+    // (perf: six values and their vectors per mirrored joint a frame; the
+    // one caller loads it into its frame at once).
+    final vt = v.translation, st = _storedT;
+    final ai = _animScaleOf(joint, i);
+    if (ai != null) {
+      st.setValues(_div(vt.x, ai.x), _div(vt.y, ai.y), _div(vt.z, ai.z));
+    } else {
+      final opsI = jointOps(i), r = opsI.adjust;
+      if (r == null) {
+        st.setFrom(vt);
+      } else {
+        JointOps.rotateInto(
+          st,
+          _conj
+            ..setFrom(r)
+            ..conjugate(),
+          vt,
+        );
+      }
+      st.scale(1 / opsI.scale);
+    }
+    // The reflection: T.x, Q.y and Q.z negated (mirrorStored).
+    final q = v.rotation;
+    final out = freshJoint();
+    out.rotation.setValues(q.x, -q.y, -q.z, q.w);
+    final mt = _mirroredT..setValues(-st.x, st.y, st.z);
+    final ak = _animScaleOf(to, k);
+    if (ak != null) {
+      out.translation.setValues(mt.x * ak.x, mt.y * ak.y, mt.z * ak.z);
+    } else {
+      final opsK = jointOps(k);
+      final scaled = mt..scale(opsK.scale);
+      if (opsK.adjust case final adjust?) {
+        JointOps.rotateInto(out.translation, adjust, scaled);
+      } else {
+        out.translation.setFrom(scaled);
+      }
+    }
+    return out;
   }
+
+  static double _div(double x, double s) => s == 0 ? 0 : x / s;
+  static final _storedT = Vector3.zero(), _mirroredT = Vector3.zero();
+  static final _conj = Quaternion(0, 0, 0, 0);
 
   // A method, where a closure capturing the sample's locals was made per
   // mirrored sample (perf).

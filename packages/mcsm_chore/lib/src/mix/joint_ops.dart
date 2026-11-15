@@ -295,6 +295,9 @@ class JointOps extends MixOps<JointValue> {
       _rotateInto(Vector3.zero(), q, v);
 
   /// [rotate] into [out] ([out] must not be [v]).
+  static Vector3 rotateInto(Vector3 out, Quaternion q, Vector3 v) =>
+      _rotateInto(out, q, v);
+
   static Vector3 _rotateInto(Vector3 out, Quaternion q, Vector3 v) {
     final u = _ru..setValues(q.x, q.y, q.z);
     final t = u.crossInto(v, _rt)..scale(2);
