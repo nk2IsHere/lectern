@@ -33,8 +33,26 @@ class SessionDisplay {
   /// UI scenes draw on, and what `RenderGetScreenResolution`,
   /// `GetDeviceDimensions` and `RenderGetAspectRatio` report. S1's menus
   /// fill the window; its episodes keep 16:9.
-  ({int width, int height}) get screen =>
-      exeScreen(deviceWidth, deviceHeight, renderAspect, forceAspect);
+  ({int width, int height}) get screen {
+    // Again only when its inputs change (perf: Lua asks several times a
+    // frame, a record and conversions each).
+    if (_screen == null ||
+        _screenFor.$1 != deviceWidth ||
+        _screenFor.$2 != deviceHeight ||
+        _screenAspect != renderAspect ||
+        _screenForce != forceAspect) {
+      _screen = exeScreen(deviceWidth, deviceHeight, renderAspect, forceAspect);
+      _screenFor = (deviceWidth, deviceHeight);
+      _screenAspect = renderAspect;
+      _screenForce = forceAspect;
+    }
+    return _screen!;
+  }
+
+  ({int width, int height})? _screen;
+  (int, int) _screenFor = (0, 0);
+  double _screenAspect = 0;
+  bool _screenForce = false;
   int get renderWidth => screen.width;
   int get renderHeight => screen.height;
 
