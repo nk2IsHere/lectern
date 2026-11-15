@@ -167,15 +167,16 @@ extension ChoreEngineFinish on ChoreEngine {
         values[j] = keptMain;
       }
       if (_privateLooks(agent, parts) case final held?) {
-        for (final MapEntry(key: j, value: p) in held.entries) {
+        for (final j in held.keys) {
+          final p = held[j]!;
           if (_turns(p)) posed[j] = ChoreEngine._compose(p, posed[j]);
         }
       }
       current
         ..lastPosed = posed
         ..lastAbsolute = absolutes;
-      pose = _JointMap(sk, posed);
-      absolute = _JointMap(sk, absolutes);
+      pose = current.mapOf(sk, posed);
+      absolute = current.mapOf(sk, absolutes);
     } else {
       // The same by name (a skeleton with repeated joint names).
       final current = (_current.putIfAbsent(

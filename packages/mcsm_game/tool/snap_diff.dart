@@ -328,7 +328,7 @@ const snapDiffIgnore = [
   'PropertyStore._tracking', 'PropertyStore._dirty', 'PropertyStore._byId',
   'PropertyStore.onReplicated', 'Footsteps2._nodesValue',
   'ChoreEngine._keptStates', 'AgentState._ownProps',
-  'AgentState._ownTransient',
+  'AgentState._ownTransient', '_Current._maps',
   'Runtime._xByExact', 'Runtime._xEpoch', 'Runtime._orderKeys',
   'Runtime._orderRanks', 'Runtime._orderPerm', 'Runtime._applyKeys',
   'Runtime._applyValues', 'Runtime._applyRanks', 'Runtime.chorePlayed',

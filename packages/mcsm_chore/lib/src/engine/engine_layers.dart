@@ -638,6 +638,21 @@ class _Current {
     return identical(lastPosed, _poseListA) ? _poseListB : _poseListA;
   }
 
+  /// [list]'s map over skeleton [sk], one per kept list (perf: two maps per
+  /// agent a frame; they share the lists' lifetimes).
+  _JointMap mapOf(SkeletonData sk, List<JointValue> list) {
+    for (var i = 0; i < _maps.length; i++) {
+      final m = _maps[i];
+      if (identical(m._values, list) && identical(m._sk, sk)) return m;
+    }
+    final m = _JointMap(sk, list);
+    if (_maps.length >= 4) _maps.removeAt(0);
+    _maps.add(m);
+    return m;
+  }
+
+  final _maps = <_JointMap>[];
+
   /// [posedList] for the absolute values ([lastAbsolute]).
   List<JointValue> absoluteList(int n) {
     if (_absListA.length != n) {
