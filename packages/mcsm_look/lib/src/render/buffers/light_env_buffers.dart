@@ -46,16 +46,23 @@ class KeyShadow {
   /// Cascades the frame has not fitted: identity matrices, full viewports,
   /// layers 0…n − 1 and no range, as the treasure room's key light has them
   /// under `LightEnv Shadow Max Distance` 0. [ORACLE2]
-  factory KeyShadow.unfitted([int cascades = 4]) => KeyShadow(
-    matrices: [
-      for (var j = 0; j < cascades; j++)
-        [1.0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
-    ],
-    viewports: [
-      for (var j = 0; j < cascades; j++) [0.0, 0, 1],
-    ],
-    layers: [for (var j = 0; j < cascades; j++) j],
-  );
+  /// One per count, unmodifiable (perf: eleven lists per frame).
+  factory KeyShadow.unfitted([int cascades = 4]) =>
+      _unfitted[cascades] ??= KeyShadow(
+        matrices: List.unmodifiable([
+          for (var j = 0; j < cascades; j++)
+            List<double>.unmodifiable(<double>[
+              1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, //
+            ]),
+        ]),
+        viewports: List.unmodifiable([
+          for (var j = 0; j < cascades; j++)
+            List<double>.unmodifiable(<double>[0, 0, 1]),
+        ]),
+        layers: List.unmodifiable([for (var j = 0; j < cascades; j++) j]),
+      );
+
+  static final _unfitted = <int, KeyShadow>{};
 
   final List<List<double>> matrices, viewports;
   final List<int> layers;

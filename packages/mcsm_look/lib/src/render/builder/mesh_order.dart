@@ -158,10 +158,22 @@ final class _Ranks {
 
 /// [_sorted] over the first list.length of [keys], read unboxed.
 List<MeshDraw> _sortedBy(List<MeshDraw> list, Int64List keys) {
-  final order = List.generate(list.length, (i) => i);
-  msvcSort(order, (a, b) => keys[a] < keys[b]);
-  return [for (final i in order) list[i]];
+  // The order in kept scratch, the result exactly sized (perf: two lists
+  // grown through their sizes per sort).
+  final n = list.length;
+  final order = _order..clear();
+  for (var i = 0; i < n; i++) {
+    order.add(i);
+  }
+  _byKeys = keys;
+  msvcSort(order, _keyLess);
+  _byKeys = null;
+  return List<MeshDraw>.generate(n, (k) => list[order[k]], growable: false);
 }
+
+final _order = KeptList<int>();
+Int64List? _byKeys;
+bool _keyLess(int a, int b) => _byKeys![a] < _byKeys![b];
 
 const _alphaTestModes = {2, 3, 4, 10, 11, 12, 13, 14};
 

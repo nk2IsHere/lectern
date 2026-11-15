@@ -45,7 +45,11 @@ void _insertion<T>(List<T> v, int first, int last, bool Function(T, T) less) {
   for (var next = first + 1; next < last; next++) {
     final val = v[next];
     if (less(val, v[first])) {
-      v.setRange(first + 1, next + 1, v.sublist(first, next));
+      // The run moved up one in place, from its end (perf: a sublist per
+      // move; the same order as std::move_backward).
+      for (var i = next; i > first; i--) {
+        v[i] = v[i - 1];
+      }
       v[first] = val;
     } else {
       var hole = next;

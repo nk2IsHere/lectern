@@ -56,14 +56,7 @@ void _cascadeSet(
   final layers = [for (final cell in cells) cell.layer];
   // The main pass's key-light block takes the cascades' atlas layers; the
   // matrices stay unfitted, the GPU fit's buffer holds them.
-  f.keyShadow = KeyShadow(
-    matrices: f.keyShadow.matrices.take(count).toList(),
-    viewports: f.keyShadow.viewports.take(count).toList(),
-    layers: layers,
-    fadeDistance: f.keyShadow.fadeDistance,
-    maxDistance: f.keyShadow.maxDistance,
-    distanceUnit: f.keyShadow.distanceUnit,
-  );
+  f.keyShadow = _keyShadowOf(f.keyShadow, count, layers);
   final scene = shadowScene(f);
   final view = _cascadeView(f, light, dir, scene, count, lambda);
   final camera = f.camera;
@@ -289,6 +282,32 @@ List<double> _viewportOf(int count) => _viewports[count] ??= List.unmodifiable(
 );
 
 final _viewports = <int, List<double>>{};
+
+/// [from] cut to [count] cascades over [layers]: the last one made while
+/// those hold (perf: four lists and a shadow a frame).
+KeyShadow _keyShadowOf(KeyShadow from, int count, List<int> layers) {
+  final had = _lastKeyShadow;
+  if (had != null &&
+      identical(from, _lastKeyShadowFrom) &&
+      had.layers.length == layers.length) {
+    var same = true;
+    for (var i = 0; i < layers.length && same; i++) {
+      same = had.layers[i] == layers[i];
+    }
+    if (same) return had;
+  }
+  _lastKeyShadowFrom = from;
+  return _lastKeyShadow = KeyShadow(
+    matrices: from.matrices.take(count).toList(),
+    viewports: from.viewports.take(count).toList(),
+    layers: layers,
+    fadeDistance: from.fadeDistance,
+    maxDistance: from.maxDistance,
+    distanceUnit: from.distanceUnit,
+  );
+}
+
+KeyShadow? _lastKeyShadow, _lastKeyShadowFrom;
 
 /// Caster [k]'s batch [b]'s indirect arguments, made once.
 BufferRef _casterArgs(int k, int b) {

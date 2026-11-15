@@ -1,4 +1,5 @@
 import '../frame_plan.dart';
+import '../frame_source.dart' show SceneAgent;
 import '../msvc_sort.dart';
 import 'frame_builder.dart';
 import 'mesh_order.dart';
@@ -19,7 +20,12 @@ const _textSub = 0x3fe;
 /// key, as the UI views' do. [INF the order between texts]
 void addWorldTexts(BuildFrame f, RenderPassPlan into) {
   final items = <(int, DrawPlan)>[];
-  for (final a in f.source.agents.toList().reversed) {
+  // Walked backwards by index when the source gives a list (perf: every
+  // agent copied, and a reversed iterator, a frame).
+  final all = f.source.agents;
+  final agents = all is List<SceneAgent> ? all : all.toList();
+  for (var i = agents.length - 1; i >= 0; i--) {
+    final a = agents[i];
     // Only Text2 agents carry a text (the frame source's rule).
     if (a.text == null || !a.visible) continue;
     final t = uiTextDraws(f, a, inScene: true);
