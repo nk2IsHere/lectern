@@ -345,15 +345,17 @@ class BuildIsolate {
 }
 
 /// [f] without what the builder's replica never reads: the event log's
-/// tail, the game's phases and the sim's timings.
+/// tail, the game's phases, the sim's timings and the agents' chore states
+/// (the builder reads poses from the world's delta, properties from the
+/// property delta; perf: the states were most of each forward's copy).
 FrameSnapshot _slim(FrameSnapshot f) => FrameSnapshot(
   time: f.time,
   frame: f.frame,
   clock: f.clock,
   dt: f.dt,
   props: f.props,
-  states: f.states,
-  stateOrder: f.stateOrder,
+  states: const {},
+  stateOrder: null,
   world: f.world,
   skeletons: f.skeletons,
   scenes: f.scenes,
