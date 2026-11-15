@@ -58,6 +58,9 @@ _RigShape _shape(BuildFrame f, SceneAgent a) {
   );
 }
 
+final _rigidShapes = Expando<_RigShape>('rig shape, rigid');
+final _skinnedShapes = Expando<_RigShape>('rig shape, skinned');
+
 /// Agent [a]'s volume in its root space as a cinematic rig fits its
 /// self-shadow to it, into [out] (min x, y, z, max x, y, z); false when it
 /// has none. Every mesh of the agent counts, hidden ones too: each bone
@@ -66,7 +69,12 @@ _RigShape _shape(BuildFrame f, SceneAgent a) {
 /// stored box. (formats/s2/lighting.md "Cinematic rig shadows")
 /// [ORACLE2 ep201 recap, tags shpig, mbgroup, recap16, mbjesse]
 bool rigVolume(BuildFrame f, SceneAgent a, Float64List out) {
-  final s = agentMemo(f, a, 'rig volume', () => _shape(f, a));
+  // By the agent's mesh list (a source keeps it while its meshes hold),
+  // not its keys: the shape reads only its meshes and whether it is
+  // skinned (perf: made again each frame its keys could not be told
+  // unchanged, and a closure per call).
+  final memo = a.bones == null ? _rigidShapes : _skinnedShapes;
+  final s = memo[a.meshes] ??= _shape(f, a);
   var any = false;
   if (s.rest case final r?) {
     for (var i = 0; i < 6; i++) {
