@@ -294,15 +294,23 @@ class BuildFrame {
     // cameras) share it, each with its own camera.
     final vp = Float32List.sublistView(camera, 0, 64);
     final keptAll = _keptLightFrames[source] ??= [];
+    // The view enters the frame only through which lights it sees: a kept
+    // frame whose lights each fall in or out of view as before is the
+    // same frame (perf: the frame made again each frame the camera moved).
+    List<double>? planes;
     for (var i = 0; i < keptAll.length; i++) {
       final kept = keptAll[i];
-      if (kept.holds(lights, envs, groups, vp)) return kept.frame;
+      if (!kept.sameLists(lights, envs, groups)) continue;
+      if (sameFloat32Bits(kept.vp, vp)) return kept.frame;
+      planes ??= frustumPlanes(vp.sublist(0, 16));
+      if (kept.sameInView(planes)) return kept.frame;
     }
+    planes ??= frustumPlanes(vp.sublist(0, 16));
     final frame = buildLightFrame(
       lights: lights,
       environments: envs,
       lightGroups: groups,
-      viewPlanes: [frustumPlanes(vp.sublist(0, 16))],
+      viewPlanes: [planes],
     );
     final made = _KeptLightFrame(
       List.of(lights),
@@ -310,6 +318,7 @@ class BuildFrame {
       List.of(groups),
       Float32List.fromList(vp),
       frame,
+      _inView(lights, planes),
     );
     if (keptAll.length < 6) {
       keptAll.add(made);
@@ -322,23 +331,35 @@ class BuildFrame {
 
 /// A view's light frame and what it was made from ([BuildFrame.lights]).
 final class _KeptLightFrame {
-  _KeptLightFrame(this.lights, this.envs, this.groups, this.vp, this.frame);
+  _KeptLightFrame(
+    this.lights,
+    this.envs,
+    this.groups,
+    this.vp,
+    this.frame,
+    this.inView,
+  );
   final List<EnvLight> lights;
   final List<Environment> envs;
   final List<LightGroup> groups;
   final Float32List vp;
   final LightFrame frame;
 
-  bool holds(
-    List<EnvLight> l,
-    List<Environment> e,
-    List<LightGroup> g,
-    Float32List viewProjection,
-  ) =>
+  /// Per light, whether the view saw it ([_inView]).
+  final Uint8List inView;
+
+  bool sameLists(List<EnvLight> l, List<Environment> e, List<LightGroup> g) =>
       _sameObjects(lights, l) &&
       _sameObjects(envs, e) &&
-      _sameObjects(groups, g) &&
-      sameFloat32Bits(vp, viewProjection);
+      _sameObjects(groups, g);
+
+  /// Whether every light falls in or out of view [planes] as it did.
+  bool sameInView(List<double> planes) {
+    for (var i = 0; i < lights.length; i++) {
+      if ((_sees(lights[i], planes) ? 1 : 0) != inView[i]) return false;
+    }
+    return true;
+  }
 
   static bool _sameObjects(List<Object> a, List<Object> b) {
     if (a.length != b.length) return false;
@@ -350,6 +371,20 @@ final class _KeptLightFrame {
 }
 
 final _keptLightFrames = Expando<List<_KeptLightFrame>>('kept light frames');
+
+/// Whether the view of [planes] sees [l] as buildLightFrame tests it: a
+/// point or spot light's sphere in the frustum (other lights never).
+bool _sees(EnvLight l, List<double> planes) =>
+    l.type <= LightType.spot && sphereInFrustum(planes, l.position, l.radius);
+
+Uint8List _inView(List<EnvLight> lights, List<double> planes) {
+  final out = Uint8List(lights.length);
+  for (var i = 0; i < lights.length; i++) {
+    out[i] = _sees(lights[i], planes) ? 1 : 0;
+  }
+  return out;
+}
+
 var _lightFrameNext = 0;
 
 Environment _environment(BuildFrame f, SceneAgent a) =>
