@@ -5,7 +5,7 @@ import 'package:mcsm_kept/mcsm_kept.dart';
 import '../frame_plan.dart';
 
 /// What a view's frames are built in and published from, kept from frame
-/// to frame (the retained-passes design, 2026-11-15): the pass list,
+/// to frame (the retained-passes design): the pass list,
 /// targets, buffers and role maps as scratch, each render pass built in
 /// its slot's scratch pass, and the plan's objects published by
 /// comparison. A published object is never written after the plan is
