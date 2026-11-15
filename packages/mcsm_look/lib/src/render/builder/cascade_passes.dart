@@ -270,8 +270,8 @@ void _casterPass(
         passType: 2,
         passBits: meshShadowCascade,
         textures: _casterTextures(k, cascadesTex),
-        viewport: [0, 0, (_cascadeSide * count).toDouble(), 1024, 0, 1],
-        indirect: BufferRef('casterArgs$k', offset: b * 20, size: 20),
+        viewport: _viewportOf(count),
+        indirect: _casterArgs(k, b),
         keep: 'cascades',
       );
       if (draw != null) pass.draws.add(draw);
@@ -281,6 +281,27 @@ void _casterPass(
     _cascadeRows(f, pass, count, cascadesTex);
   }
 }
+
+/// The cascade map's viewport for [count] cascades, one list per count
+/// (perf: a list per caster batch a frame; never written).
+List<double> _viewportOf(int count) => _viewports[count] ??= List.unmodifiable(
+  <double>[0, 0, (_cascadeSide * count).toDouble(), 1024, 0, 1],
+);
+
+final _viewports = <int, List<double>>{};
+
+/// Caster [k]'s batch [b]'s indirect arguments, made once.
+BufferRef _casterArgs(int k, int b) {
+  final byBatch = _casterArgRefs[k] ??= [];
+  while (byBatch.length <= b) {
+    byBatch.add(
+      BufferRef('casterArgs$k', offset: byBatch.length * 20, size: 20),
+    );
+  }
+  return byBatch[b];
+}
+
+final _casterArgRefs = <int, List<BufferRef>>{};
 
 /// The unskinned casters as the cascade pass's rows (the own-renderer
 /// design, R0d): every one drawn for every cascade the GPU's culling gives
@@ -297,14 +318,7 @@ void _cascadeRows(
   final textures = _rowTextures[cascadesTex] ??= {
     'sBufferShadowCascades': (cascadesTex, null),
   };
-  final viewport = <double>[
-    0,
-    0,
-    (_cascadeSide * count).toDouble(),
-    1024,
-    0,
-    1,
-  ];
+  final viewport = _viewportOf(count);
   DrawPlan? Function(MeshDraw) plan(String keep) =>
       (d) => meshDrawPlan(
         f,
