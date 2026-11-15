@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:io' show Platform;
 import 'dart:math' as math show sqrt;
+import 'dart:typed_data';
 
 import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_snap/mcsm_snap.dart';
@@ -647,6 +648,15 @@ class ChoreEngine {
     JointValue? target,
     JointValue v,
   ) => _compose(frame, _compose(target, v));
+
+  /// [Control.transformInto]'s output while a value is read.
+  static final _trs = Float64List(7);
+
+  /// [_joint] of [Control.transformInto]'s output ([_trs]).
+  static JointValue _jointOf(Float64List t) => JointValue(
+    Quaternion(t[0], t[1], t[2], t[3]),
+    Vector3(t[4], t[5], t[6]),
+  );
 
   static JointValue _joint(Trs t) => JointValue(
     Quaternion(t.rotation[0], t.rotation[1], t.rotation[2], t.rotation[3]),

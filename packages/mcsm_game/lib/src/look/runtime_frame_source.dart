@@ -257,17 +257,48 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
       _qw = r.w;
       return;
     }
-    final (p, q) = _frame(agent, 0);
-    _fx = p.x;
-    _fy = p.y;
-    _fz = p.z;
-    _qx = q.x;
-    _qy = q.y;
-    _qz = q.z;
-    _qw = q.w;
+    final f = _acc;
+    _frameAt(agent, 0);
+    _fx = f.px;
+    _fy = f.py;
+    _fz = f.pz;
+    _qx = f.qx;
+    _qy = f.qy;
+    _qz = f.qz;
+    _qw = f.qw;
   }
 
   double _fx = 0, _fy = 0, _fz = 0, _qx = 0, _qy = 0, _qz = 0, _qw = 1;
+
+  /// [_frame] of [agent] into [_acc], composed in place (perf: a Vec and a
+  /// Quat per step, and a bone's decomposition objects).
+  void _frameAt(String agent, int depth) {
+    final j = runtime.world.local(agent);
+    final t = j.translation, r = j.rotation;
+    final li = runtime.world.parentOf(agent);
+    final f = _acc;
+    if (li == null || !li.attached || depth >= 16) {
+      f.set(t.x, t.y, t.z, r.x, r.y, r.z, r.w);
+      return;
+    }
+    _frameAt(li.agent, depth + 1);
+    final bone =
+        li.node == LocationInfo.rootNode || li.node == symbolOf(li.agent)
+        ? null
+        : li.node;
+    if (bone != null) {
+      if (runtime.world.jointLocal(li.agent, bone) case final m?) {
+        final bt = _boneT, bq = _boneQ;
+        m.decompose(bt, bq, _boneS);
+        f.compose(bt.x, bt.y, bt.z, bq.x, bq.y, bq.z, bq.w);
+      }
+    }
+    f.compose(t.x, t.y, t.z, r.x, r.y, r.z, r.w);
+  }
+
+  final _acc = FrameAcc();
+  final _boneT = Vector3.zero(), _boneS = Vector3.zero();
+  final _boneQ = Quaternion.identity();
 
   (Vec, Quat) _frame(String agent, int depth) {
     final j = runtime.world.local(agent);

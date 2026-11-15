@@ -58,6 +58,57 @@ final class Vec {
   String toString() => 'Vec($x, $y, $z)';
 }
 
+/// A world frame composed in place, with [Vec] and [Quat]'s operations and
+/// rounding: position ([px], [py], [pz]) and rotation ([qx]…[qw]) (perf:
+/// a Vec and a Quat per step of a parent chain).
+final class FrameAcc {
+  double px = 0, py = 0, pz = 0, qx = 0, qy = 0, qz = 0, qw = 1;
+
+  void set(
+    double px,
+    double py,
+    double pz,
+    double qx,
+    double qy,
+    double qz,
+    double qw,
+  ) {
+    this.px = px;
+    this.py = py;
+    this.pz = pz;
+    this.qx = qx;
+    this.qy = qy;
+    this.qz = qz;
+    this.qw = qw;
+  }
+
+  /// This frame then local (l, b): `(p + q.rotate(l), q * b)`.
+  void compose(
+    double lx,
+    double ly,
+    double lz,
+    double bx,
+    double by,
+    double bz,
+    double bw,
+  ) {
+    final x = qx, y = qy, z = qz, w = qw;
+    final tx = _mul(_sub(_mul(y, lz), _mul(z, ly)), 2);
+    final ty = _mul(_sub(_mul(z, lx), _mul(x, lz)), 2);
+    final tz = _mul(_sub(_mul(x, ly), _mul(y, lx)), 2);
+    final rx = _add(_add(lx, _mul(w, tx)), _sub(_mul(y, tz), _mul(z, ty)));
+    final ry = _add(_add(ly, _mul(w, ty)), _sub(_mul(z, tx), _mul(x, tz)));
+    final rz = _add(_add(lz, _mul(w, tz)), _sub(_mul(x, ty), _mul(y, tx)));
+    px = _add(rx, px);
+    py = _add(ry, py);
+    pz = _add(rz, pz);
+    qx = _sub(_add(_add(_mul(bw, x), _mul(bx, w)), _mul(bz, y)), _mul(by, z));
+    qy = _sub(_add(_add(_mul(bw, y), _mul(by, w)), _mul(z, bx)), _mul(bz, x));
+    qz = _sub(_add(_add(_mul(bw, z), _mul(bz, w)), _mul(by, x)), _mul(y, bx));
+    qw = _sub(_sub(_sub(_mul(bw, w), _mul(bx, x)), _mul(by, y)), _mul(bz, z));
+  }
+}
+
 final class Quat {
   const Quat(this.x, this.y, this.z, this.w);
   static const identity = Quat(0, 0, 0, 1);

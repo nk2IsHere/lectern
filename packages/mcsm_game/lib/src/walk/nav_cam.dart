@@ -5,6 +5,7 @@
 // the pose is damped toward the animation's transform at that time (see
 // formats/telltale/engine-api/walking.md, "NavCams").
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
 import 'package:mcsm_math/libm.dart' as libm;
@@ -178,11 +179,15 @@ class NavCam {
     final c = controller, tr = transform;
     if (c == null || tr == null) return null;
     c.setTime(t);
-    final v = tr.transformAt(c.time);
-    if (v == null) return tr.values.isEmpty ? (Vec.zero, Quat.identity) : null;
-    final r = v.rotation, p = v.translation;
-    return (Vec(p[0], p[1], p[2]), Quat(r[0], r[1], r[2], r[3]));
+    // Into scratch storage (perf: a Trs and its lists per frame).
+    final v = _trs;
+    if (!tr.transformInto(c.time, v)) {
+      return tr.values.isEmpty ? (Vec.zero, Quat.identity) : null;
+    }
+    return (Vec(v[4], v[5], v[6]), Quat(v[0], v[1], v[2], v[3]));
   }
+
+  static final _trs = Float64List(7);
 
   (Vec, Quat) get _parentWorld {
     final p = agent.parent;

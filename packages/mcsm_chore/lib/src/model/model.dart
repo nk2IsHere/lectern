@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import '../clip/quat.dart';
 import '../clip/skeleton_pose.dart';
@@ -189,6 +190,71 @@ class Control {
         : qslerp(rot(lo), rot(hi), 2);
     return Trs(qcatmullRom(p0, rot(lo), rot(hi), p3, u), translation);
   }
+
+  /// [transformAt] into [out] (rotation x, y, z, w, then translation x, y,
+  /// z) with the same arithmetic, on scratch storage; false where it gives
+  /// null (perf: a Trs, its lists and boxed doubles per value a frame).
+  bool transformInto(double t, Float64List out) {
+    final tc = _translation;
+    if (tc == null || values.isEmpty) return false;
+    final keys = values.keys;
+    for (var c = 0; c < 3; c++) {
+      out[4 + c] = tc[c].evalFloat(t);
+    }
+    final lo = values.indexAt(t);
+    if (lo < 0) return _rotInto(keys[0], out, 0);
+    if (lo >= keys.length - 1) return _rotInto(keys[lo], out, 0);
+    final hi = lo + 1;
+    final span = keys[hi].time - keys[lo].time;
+    final u = (span <= keyGapEpsilon ? 0.0 : (t - keys[lo].time) / span).clamp(
+      0.0,
+      1.0,
+    );
+    final lm = keys[lo].tangent, hm = keys[hi].tangent;
+    final a = (keys[lo].value as Trs).rotation;
+    final b = (keys[hi].value as Trs).rotation;
+    if (lm == 2 && (hm == 1 || hm == 2)) {
+      qslerpInto(a, b, u, out, 0);
+      return true;
+    }
+    if (lm == 1) return _rotInto(keys[lo], out, 0);
+    final q = _quatScratch;
+    if (lm == 4) {
+      _copy4(b, q, 0);
+    } else if (lm == 3) {
+      _copy4((keys[lo > 0 ? lo - 1 : lo].value as Trs).rotation, q, 0);
+    } else {
+      qslerpInto(b, a, 2, q, 0);
+    }
+    if (hm == 4) {
+      _copy4(a, q, 4);
+    } else if (hm == 3) {
+      _copy4(
+        (keys[hi + 1 < keys.length ? hi + 1 : hi].value as Trs).rotation,
+        q,
+        4,
+      );
+    } else {
+      qslerpInto(a, b, 2, q, 4);
+    }
+    qcatmullRomInto(q, a, b, u, out);
+    return true;
+  }
+
+  static bool _rotInto(Key<Object?> k, Float64List out, int at) {
+    _copy4((k.value as Trs).rotation, out, at);
+    return true;
+  }
+
+  static void _copy4(List<double> q, Float64List out, int at) {
+    out[at] = q[0];
+    out[at + 1] = q[1];
+    out[at + 2] = q[2];
+    out[at + 3] = q[3];
+  }
+
+  /// [transformInto]'s outer Catmull-Rom knots (p0, then p3).
+  static final _quatScratch = Float64List(8);
 
   final Curve<Object?> values;
 

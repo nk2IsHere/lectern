@@ -494,10 +494,10 @@ extension _ChoreGather on ChoreEngine {
             // controller pushes nothing (see [_pausedChain]).
             if (ChoreEngine._isRelativeNode(c) || r.flags & 0x20000 != 0) {
               if (ChoreEngine._pausedChain(rc)) continue;
-              if (c.transformAt(b.time) case final v?) {
+              if (c.transformInto(b.time, ChoreEngine._trs)) {
                 layer.relative.add(
                   jointEntry(
-                    ChoreEngine._joint(v),
+                    ChoreEngine._jointOf(ChoreEngine._trs),
                     priority: rc.priority,
                     weight: w,
                     additiveMix: b.additiveMix,
@@ -511,8 +511,8 @@ extension _ChoreGather on ChoreEngine {
                 ? layer.transient
                 : layer.mover;
             if (!c.additive) {
-              if (c.transformAt(b.time) case final v?) {
-                var value = ChoreEngine._compose(target, ChoreEngine._joint(v));
+              if (c.transformInto(b.time, ChoreEngine._trs)) {
+                var value = ChoreEngine._compose(target, ChoreEngine._jointOf(ChoreEngine._trs));
                 // Minecraft2.exe mirrors a mirrored resource's (mFlags &
                 // 0x10000) absolute mover too, after its targeted blocking:
                 // the editor bakes T for the mirrored result (formats/s2/
@@ -530,10 +530,10 @@ extension _ChoreGather on ChoreEngine {
               }
               continue;
             }
-            if (c.transformAt(b.time) case final v?) {
+            if (c.transformInto(b.time, ChoreEngine._trs)) {
               to.add(
                 jointEntry(
-                  ChoreEngine._joint(v),
+                  ChoreEngine._jointOf(ChoreEngine._trs),
                   priority: rc.priority,
                   weight: w,
                   additiveMix: b.additiveMix,
@@ -562,10 +562,10 @@ extension _ChoreGather on ChoreEngine {
             // velocity mixer +0x78.
             if (ChoreEngine._isRelativeNode(c) || r.flags & 0x20000 != 0) {
               if (ChoreEngine._pausedChain(rc)) break;
-              if (c.transformAt(b.time) case final v?) {
+              if (c.transformInto(b.time, ChoreEngine._trs)) {
                 layer.relative.add(
                   jointEntry(
-                    ChoreEngine._joint(v),
+                    ChoreEngine._jointOf(ChoreEngine._trs),
                     priority: rc.priority,
                     weight: w,
                     additiveMix: b.additiveMix,
@@ -576,10 +576,10 @@ extension _ChoreGather on ChoreEngine {
               break;
             }
             // Flag 0x100000: the transient mixer +0x74.
-            if (c.transformAt(b.time) case final v?) {
+            if (c.transformInto(b.time, ChoreEngine._trs)) {
               (ChoreEngine._isTransient(c) ? layer.transient : layer.mover).add(
                 jointEntry(
-                  ChoreEngine._framed(frame, target, ChoreEngine._joint(v)),
+                  ChoreEngine._framed(frame, target, ChoreEngine._jointOf(ChoreEngine._trs)),
                   priority: rc.priority,
                   weight: w,
                 ),
