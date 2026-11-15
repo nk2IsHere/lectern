@@ -210,6 +210,18 @@ class PlanReader {
         passes.add(_objects[_int()]! as PassPlan);
         continue;
       }
+      if (tag == tagRenderEdit) {
+        // The kept pass with its changed draws put in place; its runner
+        // caches see the new version.
+        final pass = _objects[_int()]! as RenderPassPlan;
+        for (var k = _int(); k > 0; k--) {
+          final at = _int();
+          pass.draws[at] = _draw();
+        }
+        pass.version++;
+        passes.add(pass);
+        continue;
+      }
       final name = _string();
       if (tag == tagRender || tag == tagRenderKept) {
         final colors = [for (var k = _int(); k > 0; k--) _attachment()!];

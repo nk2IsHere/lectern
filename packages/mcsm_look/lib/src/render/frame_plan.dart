@@ -158,6 +158,10 @@ class RenderPassPlan extends PassPlan {
   /// codec keeps is the same object from frame to frame.
   Object? runnerState;
 
+  /// Changes to [draws] in place so far (the codec's edits of a kept
+  /// pass), for what a runner keeps with it.
+  int version = 0;
+
   /// Everything the pass draws: its [rows]' draws, then [draws].
   late final List<DrawPlan> allDraws = switch (rows) {
     null => draws,

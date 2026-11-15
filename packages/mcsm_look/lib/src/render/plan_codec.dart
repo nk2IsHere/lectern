@@ -67,6 +67,10 @@ const tagRenderKept = 27;
 /// A block in the writer's [PlanBlockStore]: its address and length.
 const tagNative = 28;
 
+/// A kept render pass with some of its draws replaced: its id, then each
+/// changed draw's place and the draw.
+const tagRenderEdit = 29;
+
 /// Memory outside the Dart heap that a writer puts frame roles' bytes in,
 /// read in place by the reader on another isolate of the process: a role's
 /// bytes are new most frames (palettes, moved agents' objects, the camera),
@@ -584,6 +588,12 @@ class PlanWriter {
     _passes[at] = r;
     final same = last != null && r.rows == null && _samePass(last, r);
     if (!same) {
+      // A kept pass with a few draws changed (a moved agent's): an edit,
+      // the reader's pass the same object (perf: the main and G-buffer
+      // passes went by value each frame for one or two draws).
+      if (last != null && r.rows == null && _passEdit(at, last, r)) {
+        return true;
+      }
       _passIds[at] = -1;
       _int(tagRender);
       return false;
@@ -609,10 +619,46 @@ class PlanWriter {
     return false;
   }
 
+  /// Writes the edit of the kept pass at [at] from [last] to [r] when only
+  /// a few of its draws changed (the reader's pass holds [last]'s draws).
+  bool _passEdit(int at, RenderPassPlan last, RenderPassPlan r) {
+    final id = _passIds[at];
+    if (id < 0 || !identical(_objects[id], _keptPass[at])) return false;
+    if (!_sameShape(last, r)) return false;
+    final a = last.draws, b = r.draws;
+    var n = 0;
+    for (var i = 0; i < b.length; i++) {
+      if (!identical(a[i], b[i])) n++;
+    }
+    if (n == 0 || n * 4 > b.length) return false;
+    _int(tagRenderEdit);
+    _int(id);
+    _int(n);
+    for (var i = 0; i < b.length; i++) {
+      if (identical(a[i], b[i])) continue;
+      _int(i);
+      _draw(b[i]);
+    }
+    _lastUse[id] = _message;
+    for (final d in b) {
+      if (_ids[d] case final k?) _lastUse[k] = _message;
+    }
+    return true;
+  }
+
   /// The pass object each kept id was given for, by position.
   final _keptPass = <RenderPassPlan?>[];
 
   static bool _samePass(RenderPassPlan a, RenderPassPlan b) {
+    if (!_sameShape(a, b)) return false;
+    for (var i = 0; i < a.draws.length; i++) {
+      if (!identical(a.draws[i], b.draws[i])) return false;
+    }
+    return true;
+  }
+
+  /// The same name, attachments and draw count.
+  static bool _sameShape(RenderPassPlan a, RenderPassPlan b) {
     if (a.name != b.name ||
         a.colors.length != b.colors.length ||
         a.draws.length != b.draws.length ||
@@ -621,9 +667,6 @@ class PlanWriter {
     }
     for (var i = 0; i < a.colors.length; i++) {
       if (!_sameAttachment(a.colors[i], b.colors[i])) return false;
-    }
-    for (var i = 0; i < a.draws.length; i++) {
-      if (!identical(a.draws[i], b.draws[i])) return false;
     }
     return true;
   }

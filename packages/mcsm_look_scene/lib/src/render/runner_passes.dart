@@ -21,23 +21,41 @@ extension _RunnerPasses on FrameRunner {
   /// What this runner keeps with pass [r] (RenderPassPlan.runnerState).
   _PassCache _passOf(RenderPassPlan r) {
     final c = r.runnerState;
-    if (c is _PassCache && identical(c.runner, this)) return c;
-    // The exe keeps its depth target bound through passes that never test
-    // it (post passes read it as a texture meanwhile); Metal's tiles make a
-    // texture read while it is also an attachment undefined, so such a
-    // pass gets no depth attachment. A pass that clears its depth keeps
-    // it: a shadow map's face with no casters is only that clear. A pass's
-    // draws don't change once read, so this holds for the pass object.
-    var depthUsed =
-        r.depth?.clearDepth != null || r.depth?.clearStencil != null;
-    for (final x in r.allDraws) {
-      if (depthUsed) break;
-      depthUsed =
-          x.state.depthTest || x.state.depthWrite || x.state.stencil != null;
+    if (c is _PassCache && identical(c.runner, this)) {
+      if (c.version != r.version) {
+        // The codec edited its draws: their loads and the depth choice
+        // again (the target only when that changes).
+        c
+          ..version = r.version
+          ..loaded = false;
+        final d = _depthOf(r);
+        if (!identical(d, c.depth)) {
+          c
+            ..depth = d
+            ..target = null;
+        }
+      }
+      return c;
     }
-    final made = _PassCache(this, depthUsed ? r.depth : null);
+    final made = _PassCache(this, _depthOf(r))..version = r.version;
     r.runnerState = made;
     return made;
+  }
+
+  /// The exe keeps its depth target bound through passes that never test
+  /// it (post passes read it as a texture meanwhile); Metal's tiles make a
+  /// texture read while it is also an attachment undefined, so such a
+  /// pass gets no depth attachment. A pass that clears its depth keeps it:
+  /// a shadow map's face with no casters is only that clear.
+  Attachment? _depthOf(RenderPassPlan r) {
+    var depthUsed =
+        r.depth?.clearDepth != null || r.depth?.clearStencil != null;
+    final draws = r.allDraws;
+    for (var i = 0; !depthUsed && i < draws.length; i++) {
+      final s = draws[i].state;
+      depthUsed = s.depthTest || s.depthWrite || s.stencil != null;
+    }
+    return depthUsed ? r.depth : null;
   }
 
   /// [p]'s render target, made again only when a target is made since
@@ -94,7 +112,10 @@ extension _RunnerPasses on FrameRunner {
 final class _PassCache {
   _PassCache(this.runner, this.depth);
   final FrameRunner runner;
-  final Attachment? depth;
+  Attachment? depth;
+
+  /// The pass's version this was made for (RenderPassPlan.version).
+  int version = 0;
   gpu.RenderTarget? target;
   int gen = -1;
   bool store = true;

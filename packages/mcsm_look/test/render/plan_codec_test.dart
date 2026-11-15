@@ -237,6 +237,37 @@ void main() {
     expect(back(bytes(9)), same(changed));
   });
 
+  test('a kept pass with a draw replaced is edited in place', () {
+    final w = PlanWriter(), r = PlanReader();
+    DrawPlan draw(int v) => DrawPlan(
+      vertex: 'vs$v',
+      pixel: 'ps',
+      geometry: const ScreenGeometry(3),
+      state: const DrawState(),
+      viewport: [0, 0, 64, 64, 0, 1],
+      vertexResources: StageResources(),
+      pixelResources: StageResources(),
+    );
+    final draws = [for (var i = 0; i < 8; i++) draw(i)];
+    FramePlan plan(List<DrawPlan> d) => FramePlan(const {}, [
+      RenderPassPlan('main', const [Attachment('hdr')], null, [...d]),
+    ]);
+    RenderPassPlan pass(FramePlan p) => p.passes.single as RenderPassPlan;
+    pass(r.read(w.write(plan(draws))).$1!);
+    final kept = pass(r.read(w.write(plan(draws))).$1!);
+    final version = kept.version;
+    final moved = [...draws]..[3] = draw(30);
+    final edited = pass(r.read(w.write(plan(moved))).$1!);
+    expect(edited, same(kept));
+    expect(edited.version, version + 1);
+    expect(edited.draws[3].vertex, 'vs30');
+    expect(edited.draws[2], same(kept.draws[2]));
+    expect(_json(FramePlan(const {}, [edited])), _json(plan(moved)));
+    // Most draws changed: the pass by value again.
+    final most = [for (var i = 0; i < 8; i++) draw(100 + i)];
+    expect(pass(r.read(w.write(plan(most))).$1!), isNot(same(kept)));
+  });
+
   test('a string crosses once and reads back as one object', () {
     final shared = _Shared();
     final w = PlanWriter(), r = PlanReader();
