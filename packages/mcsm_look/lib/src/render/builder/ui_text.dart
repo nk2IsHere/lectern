@@ -286,15 +286,28 @@ UiTextDraws? uiTextDraws(BuildFrame u, SceneAgent a, {bool inScene = false}) {
       if (draw != null) (shadow ? shadows : glyphs).add(draw);
     }
   }
+  // Each draw last frame's again while it draws the same (its label is
+  // its slot; perf: a text's quads were new bytes, decoded and bound anew,
+  // every frame).
+  for (var i = 0; i < shadows.length; i++) {
+    shadows[i] = _kept(u, shadows[i]);
+  }
+  for (var i = 0; i < glyphs.length; i++) {
+    glyphs[i] = _kept(u, glyphs[i]);
+  }
+  final box = p.background ? _box(u, a, p, layout, blocks) : null;
   return UiTextDraws(
     keyFloat(a.keys, 'Text Render Layer', 0).toInt(),
     // A Screen text sorts at the screen's depth. [INF]
     p.orientation == 0 ? 0 : depth,
-    p.background ? _box(u, a, p, layout, blocks) : null,
+    box == null ? null : _kept(u, box),
     shadows,
     glyphs,
   );
 }
+
+DrawPlan _kept(BuildFrame u, DrawPlan d) =>
+    u.context.screens?.kept(d.label, 0, d, u.context.frameBlocks) ?? d;
 
 /// The text's world matrix (Matrix4 storage), the BufferCamera it draws
 /// through and its anchor's view depth: the anchor is the agent's place
