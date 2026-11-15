@@ -15,8 +15,34 @@ typedef AtlasRect = (double, double, double, double);
 const AtlasRect wholeLayer = (0, 0, 1, 1);
 
 /// [atlasMips]' last rectangles list and its quads.
-List<AtlasRect>? _quadsFor;
-(Uint8List, Uint8List)? _quadsMade;
+/// Each layer's quads and the rectangles they were made of: the cascades'
+/// layer and the local lights' alternate within a frame, so one memo for
+/// both missed twice a frame.
+final _quadsByLayer = <int, (List<AtlasRect>, (Uint8List, Uint8List))>{};
+
+(Uint8List, Uint8List) _quadsOf(int layer, List<AtlasRect> rects) {
+  final had = _quadsByLayer[layer];
+  if (had != null && _sameRects(had.$1, rects)) return had.$2;
+  final made = _quads(rects);
+  _quadsByLayer[layer] = (List.of(rects, growable: false), made);
+  return made;
+}
+
+/// The same rectangles, bit for bit (a sign of zero shows in the quads).
+bool _sameRects(List<AtlasRect> a, List<AtlasRect> b) {
+  if (identical(a, b)) return true;
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    final (x0, y0, w0, h0) = a[i];
+    final (x1, y1, w1, h1) = b[i];
+    if (!_bits(x0, x1) || !_bits(y0, y1) || !_bits(w0, w1) || !_bits(h0, h1)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool _bits(double a, double b) => a == b && a.isNegative == b.isNegative;
 
 /// MakeMipLevel_Array's quads: per rectangle four vertices of clip
 /// position and UV (two floats each), drawn as two triangles by U16
@@ -47,13 +73,9 @@ void atlasMips(BuildFrame f, int layer, List<AtlasRect> rects) {
   final prog = c.programOrNull('MakeMipLevel_Array');
   if (prog == null) return;
   final atlas = c.targets[TargetNames.shadowAtlas]!;
-  // The quads of the same rectangles list again (the cascades pass a
-  // const one each frame; perf: two lists and their records a call).
-  if (!identical(_quadsFor, rects)) {
-    _quadsFor = rects;
-    _quadsMade = _quads(rects);
-  }
-  final (verts, idx) = _quadsMade!;
+  // The layer's quads of the same rectangles again (perf: two lists and
+  // their records a call).
+  final (verts, idx) = _quadsOf(layer, rects);
   final d = PostDraws(f);
   for (var mip = 1; mip < atlas.mips; mip++) {
     final w = atlas.width >> mip, h = atlas.height >> mip;

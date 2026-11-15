@@ -272,7 +272,14 @@ class MeshStreams {
   late final bool hasShadowBatches = batches.any((b) => b.shadow);
 
   /// Vertex buffer [k]: (stride, bytes as stored).
-  (int, Uint8List) vertexBuffer(int k) {
+  /// Made once per buffer (perf: the header read, a record and a view per
+  /// call; skinning asks per mesh each frame).
+  (int, Uint8List) vertexBuffer(int k) =>
+      _vertexBuffers[k] ??= _newVertexBuffer(k);
+
+  final _vertexBuffers = <int, (int, Uint8List)>{};
+
+  (int, Uint8List) _newVertexBuffer(int k) {
     final v = (header['vertexBuffers'] as List)[k] as Map;
     final at = _payload + (v['offset'] as int);
     return (
