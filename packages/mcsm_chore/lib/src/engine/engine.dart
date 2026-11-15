@@ -356,6 +356,18 @@ class ChoreEngine {
   /// [evaluate], and no field keeps one or its parts.
   final _layers = <_Layer>[];
 
+  /// The values pass's states, kept from frame to frame ([_evaluate]): the
+  /// map, its keys in order, the pass's finished states in [_driven]'s
+  /// order, and a count of the map's rebuilds; the poses pass's map and
+  /// the rebuild it was made for. Scratch, like the frame's other pools.
+  final _valuesMap = <String, AgentState>{};
+  final _valueKeys = <String>[];
+  final _valueNames = <String>[];
+  final _valueStates = <AgentState?>[];
+  int _valuesGen = 0;
+  Map<String, AgentState> _posesMap = {};
+  int _posesGen = -1;
+
   /// An evaluation pass's layers by agent and its copy of [clipLayers]
   /// (cleared each pass; perf).
   final _perAgent = <String, _Layer>{};

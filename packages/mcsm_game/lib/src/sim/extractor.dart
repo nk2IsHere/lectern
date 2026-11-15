@@ -61,7 +61,10 @@ class FrameExtractor {
   int _liveVersion = -1, _textureVersion = -1;
   int _propertyAgentsSent = 0, _logSent = 0, _entriesSent = -1;
   List<String> _order = const [];
-  Map<String, AgentState> _sentStates = const {};
+  /// The states as last sent, by agent: the extractor's own map (the
+  /// engine changes its states map in place, so last frame's map is this
+  /// frame's).
+  final _sentStates = <String, AgentState>{};
   final _texts = <int, String>{};
 
   /// Each agent's pose-store slot names (`s:`, `a:`), made once (not two
@@ -228,8 +231,15 @@ class FrameExtractor {
         }
       }
     }
-    if (order != null) _order = order;
-    _sentStates = rt.states;
+    if (order != null) {
+      _order = order;
+      // The agents changed: the sent map anew, in the states' order.
+      sent
+        ..clear()
+        ..addAll(rt.states);
+    } else {
+      changed.forEach((key, _) => sent[key] = rt.states[key]!);
+    }
 
     List<LiveAgent>? live;
     if (game.scenes.liveVersion != _liveVersion) {

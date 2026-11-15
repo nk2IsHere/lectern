@@ -73,7 +73,45 @@ extension ChoreEngineEvaluate on ChoreEngine {
     }
     _driven.addAll(perAgent.keys);
     _valuesUndriven.clear();
-    final states = {for (final a in _driven) a: _finish(a, perAgent[a])};
+    // Finished in [_driven]'s order into the kept map: changed in place
+    // while its keys come in the same order, else made again in this order
+    // (perf: a map of every driven agent each frame).
+    final names = _valueNames, done = _valueStates;
+    var n = 0;
+    for (final a in _driven) {
+      final s = _finish(a, perAgent[a]);
+      if (n < names.length) {
+        names[n] = a;
+        done[n] = s;
+      } else {
+        names.add(a);
+        done.add(s);
+      }
+      n++;
+    }
+    final states = _valuesMap;
+    var same = n == states.length && n == _valueKeys.length;
+    for (var i = 0; same && i < n; i++) {
+      if (!identical(_valueKeys[i], names[i]) && _valueKeys[i] != names[i]) {
+        same = false;
+      }
+    }
+    if (same) {
+      for (var i = 0; i < n; i++) {
+        states[names[i]] = done[i]!;
+      }
+    } else {
+      states.clear();
+      _valueKeys.length = 0;
+      for (var i = 0; i < n; i++) {
+        states[names[i]] = done[i]!;
+        _valueKeys.add(names[i]);
+      }
+      _valuesGen++;
+    }
+    for (var i = 0; i < n; i++) {
+      done[i] = null;
+    }
     if (_gateRead.isNotEmpty) _regate(states);
     return states;
   }
@@ -107,10 +145,31 @@ extension ChoreEngineEvaluate on ChoreEngine {
         (perAgent[l.agent] ??= _layer(sk)).addParts(p, priority: pri);
       }
     }
-    final out = {
-      for (final MapEntry(key: a, value: v) in values.entries)
-        a: _skeleton(a) == null ? _poseless(v) : _finishPose(a, perAgent[a], v),
-    };
+    // The engine's own values map, unchanged in its keys since the poses
+    // last took it: the kept poses map changed in place (perf: a map and
+    // an entry per agent each frame); any other map, a new one.
+    final Map<String, AgentState> out;
+    if (identical(values, _valuesMap) && _posesGen == _valuesGen) {
+      out = _posesMap;
+      final keys = _valueKeys;
+      for (var i = 0; i < keys.length; i++) {
+        final a = keys[i], v = values[a]!;
+        out[a] = _skeleton(a) == null
+            ? _poseless(v)
+            : _finishPose(a, perAgent[a], v);
+      }
+    } else {
+      out = {
+        for (final MapEntry(key: a, value: v) in values.entries)
+          a: _skeleton(a) == null
+              ? _poseless(v)
+              : _finishPose(a, perAgent[a], v),
+      };
+      if (identical(values, _valuesMap)) {
+        _posesMap = out;
+        _posesGen = _valuesGen;
+      }
+    }
     // Frame scratch: empty between frames (snapshots hold no copy).
     _valuesUndriven.clear();
     return out;
