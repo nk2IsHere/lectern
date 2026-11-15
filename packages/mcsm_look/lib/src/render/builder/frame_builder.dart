@@ -674,13 +674,17 @@ class FrameBuilder {
   /// [framePotentialDraws] of the agents [f] draws that no frame drew before,
   /// on a frame of its own, so [f]'s plan is untouched.
   List<DrawPlan> _potential(BuildFrame f) {
-    final fresh = {
-      for (final d in meshDraws(f))
-        if (!_seen.contains(d.agent.name)) d.agent.name,
-      for (final d in meshDraws(f, shadow: true))
-        if (!_seen.contains(d.agent.name)) d.agent.name,
-    };
-    if (fresh.isEmpty) return const [];
+    // The set made only when an agent is new (perf: a set and two
+    // iterators a frame, nearly always empty).
+    Set<String>? fresh;
+    for (var k = 0; k < 2; k++) {
+      final draws = meshDraws(f, shadow: k == 1);
+      for (var i = 0; i < draws.length; i++) {
+        final name = draws[i].agent.name;
+        if (!_seen.contains(name)) (fresh ??= {}).add(name);
+      }
+    }
+    if (fresh == null) return const [];
     _seen.addAll(fresh);
     final context = FrameContext(index, width: width, height: height);
     TargetNames.declare(context, backWidth: backWidth, backHeight: backHeight);
