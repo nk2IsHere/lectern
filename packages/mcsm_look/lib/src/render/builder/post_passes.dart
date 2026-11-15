@@ -49,8 +49,9 @@ void addPost(BuildFrame f) {
   final w = c.width, h = c.height, hw = w ~/ 2, hh = h ~/ 2;
   final choice = f.postChoice;
   _lastCamera[f.memory] = (cam.position, cam.rotation);
-  Uint8List post(int pw, int ph) => buildBufferPost(
-    PostFrame(
+  Object? gathered;
+  Uint8List post(int pw, int ph) {
+    final frame = PostFrame(
       scene: f.source.sceneKeys,
       camera: cam.keys,
       near: cam.near,
@@ -62,9 +63,15 @@ void addPost(BuildFrame f) {
       screenHeight: f.builder.backHeight,
       frameDelta: f.source.step,
       prefs: f.prefs,
-    ),
-    f.index.members[13]!,
-  ).bytes;
+    );
+    // The keys read once for both sizes.
+    return buildBufferPost(
+      frame,
+      f.index.members[13]!,
+      gathered: gathered ??= postGather(frame),
+    ).bytes;
+  }
+
   final postFull = post(w, h), postHalf = post(hw, hh);
   final camFull = f.camera, camHalf = d.camera(hw, hh);
   final sceneDepth = const Attachment(TargetNames.depth);

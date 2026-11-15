@@ -288,12 +288,18 @@ void _dof(PostFrame f, _PostParams p) {
 /// (formats/s2/frame.md "BufferPost"); [members] is the buffer's member
 /// table (ShaderIndex.members[13]). sDofStrength is not written by the
 /// fill and stays zero.
+///
+/// [gathered]: [postGather] of a frame with the same keys, clip range,
+/// field of view and prefs (the full and half size blocks read the keys
+/// once). The block is filled in scratch and kept per member table and size
+/// while its bytes hold (perf: two gathers and two blocks a frame).
 ConstantBlock buildBufferPost(
   PostFrame frame,
-  Map<String, BufferMember> members,
-) {
-  final p = _gather(frame);
-  final b = ConstantBlock(members);
+  Map<String, BufferMember> members, {
+  Object? gathered,
+}) {
+  final p = gathered as _PostParams? ?? _gather(frame);
+  final b = ConstantBlock.scratch(members);
   final tiny = _f(1e-6), small = _f(0.01);
   final rw = _f(1 / _f(frame.width.toDouble()));
   final rh = _f(1 / _f(frame.height.toDouble()));
@@ -419,5 +425,14 @@ ConstantBlock buildBufferPost(
     _f(rw * 8), _f(rh * 8), _f(rw * -4), _f(rh * -4), //
   ]);
   b.set('sFxaaConsole360ConstDir', [1, -1, 0.25, -0.25]);
-  return b;
+  final kept = _keptPost[members] ??= {};
+  final key = frame.width << 16 | frame.height;
+  final had = kept[key];
+  if (had != null && had.sameAs(b)) return had;
+  return kept[key] = ConstantBlock(members)..scalars.setAll(0, b.scalars);
 }
+
+final _keptPost = Expando<Map<int, ConstantBlock>>('kept post blocks');
+
+/// The keys' part of BufferPost for [f] (buildBufferPost's `gathered`).
+Object postGather(PostFrame f) => _gather(f);
