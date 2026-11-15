@@ -267,7 +267,9 @@ extension _ChoreGather on ChoreEngine {
           // The value is a SkeletonPose value: only the axis chores' joints
           // reach the agent, as additive entries at this resource's priority
           // and mask.
-          for (final axis in [la.x, la.y]) {
+          // By index (perf: a list of the two per look-at a frame).
+          for (var ax = 0; ax < 2; ax++) {
+            final axis = ax == 0 ? la.x : la.y;
             if (axis == null) continue;
             final (ci, _) = axis;
             ci.update();
@@ -364,7 +366,7 @@ extension _ChoreGather on ChoreEngine {
               final weights = gm.weights;
               final am = b.additiveMix;
               for (var j = 0; j < sk!.joints.length; j++) {
-                if (covered.any((c) => c.has(j))) continue;
+                if (_covers(covered, j)) continue;
                 final mw = weights?[j] ?? 1.0;
                 if (mw < 1e-5) continue;
                 final f = _frame;
@@ -719,4 +721,13 @@ extension _ChoreGather on ChoreEngine {
       }
     }
   }
+}
+
+/// Whether a layer of [covered] has joint [j] (a loop: a closure per joint
+/// gave each a context; perf).
+bool _covers(List<JointLayer> covered, int j) {
+  for (var i = 0; i < covered.length; i++) {
+    if (covered[i].has(j)) return true;
+  }
+  return false;
 }

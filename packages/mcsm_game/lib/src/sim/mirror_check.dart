@@ -23,30 +23,24 @@ String _jvBits(JointValue? v) => v == null
     ? 'null'
     : '${_bits(v.rotation.storage)} ${_bits(v.translation.storage)}';
 
-/// The replica's state is the sim's ([b]), or its packed copy
-/// ([PackedPose]): the same poses bit for bit and the same other fields.
+/// The replica's state is the sim's ([b]), or its copy for the player
+/// (PosePacker.state): the same poses bit for bit and the same mover parts,
+/// what the player reads of a state.
 bool _sameState(AgentState? a, AgentState b) {
   if (identical(a, b)) return true;
   if (a == null) return false;
   return _pose(a.pose) == _pose(b.pose) &&
       _pose(a.absolutePose) == _pose(b.absolutePose) &&
-      identical(a.properties, b.properties) &&
-      identical(a.transientProperties, b.transientProperties) &&
       _jvBits(a.mover) == _jvBits(b.mover) &&
       a.moverWeight == b.moverWeight &&
-      _jvBits(a.moverAdditive) == _jvBits(b.moverAdditive) &&
-      _jvBits(a.relative) == _jvBits(b.relative) &&
-      a.relativeWeight == b.relativeWeight &&
-      _jvBits(a.moverTransient) == _jvBits(b.moverTransient) &&
-      a.moverTransientWeight == b.moverTransientWeight &&
-      _jvBits(a.moverTransientAdditive) == _jvBits(b.moverTransientAdditive);
+      _jvBits(a.moverAdditive) == _jvBits(b.moverAdditive);
 }
 
 /// The differences between [v] and [g] (empty: the view mirrors the game):
-/// time, frame, states (by identity, or bit for bit when packed), property agents, scenes, every live
-/// agent's lookup, anchor, local transform, attachment, pose and world
-/// transform, and with [stores] every named property set's parents and own
-/// keys. At most [limit] are listed.
+/// time, frame, states (by identity, or poses and movers when packed),
+/// property agents, scenes, every live agent's lookup, anchor, local
+/// transform, attachment, pose and world transform, and with [stores] every
+/// named property set's parents and own keys. At most [limit] are listed.
 List<String> mirrorDiff(
   GameSession g,
   GameView v, {
