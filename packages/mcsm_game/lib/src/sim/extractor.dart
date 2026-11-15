@@ -286,11 +286,18 @@ class FrameExtractor {
     final tail = shareLog ? null : log.sublist(_logSent);
     _logSent = log.length;
 
-    final visibility = [...game.visibilityChanged];
+    // Copied only when not empty (perf: three lists a frame, most empty).
+    final visibility = game.visibilityChanged.isEmpty
+        ? const <String>[]
+        : [...game.visibilityChanged];
     game.visibilityChanged.clear();
-    final preloads = [...game.preloadRequests];
+    final preloads = game.preloadRequests.isEmpty
+        ? const <String>[]
+        : [...game.preloadRequests];
     game.preloadRequests.clear();
-    final cursorSets = [..._cursorSets];
+    final cursorSets = _cursorSets.isEmpty
+        ? const <(double, double)>[]
+        : [..._cursorSets];
     _cursorSets.clear();
 
     // Placement: anchors of every live agent (the first of a name), only

@@ -184,22 +184,23 @@ class AgentWorld {
     Map<String, V> sent,
     bool Function(V a, V b) same,
   ) {
-    final out = <String, V?>{};
+    // Made on the first change (perf: a map per delta a frame, most empty).
+    Map<String, V?>? out;
     // forEach, and the removed keys collected only when there are any
     // (perf: no MapEntry per agent or copy of the keys each frame).
     now.forEach((key, value) {
       if (sent.containsKey(key) && same(sent[key] as V, value)) return;
-      out[key] = value;
+      (out ??= <String, V?>{})[key] = value;
       sent[key] = value;
     });
     if (sent.length != now.length) {
       for (final k in [...sent.keys]) {
         if (now.containsKey(k)) continue;
-        out[k] = null;
+        (out ??= <String, V?>{})[k] = null;
         sent.remove(k);
       }
     }
-    return out;
+    return out ?? <String, V?>{};
   }
 
   /// What changed since the last delta: attachments, poses (by identity:
