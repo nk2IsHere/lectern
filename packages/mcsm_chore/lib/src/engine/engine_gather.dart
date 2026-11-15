@@ -302,7 +302,7 @@ extension _ChoreGather on ChoreEngine {
               final additive = k == 1;
               for (final cj in additive ? acAdd : acPose) {
                 final j = cj.joint;
-                final mw = gm.weights?[j] ?? 1;
+                final mw = gm.weights?[j] ?? 1.0;
                 if (mw <= 0) continue;
                 final ew = w * mw;
                 f.addEntry(
@@ -365,7 +365,7 @@ extension _ChoreGather on ChoreEngine {
               final am = b.additiveMix;
               for (var j = 0; j < sk!.joints.length; j++) {
                 if (covered.any((c) => c.has(j))) continue;
-                final mw = weights?[j] ?? 1;
+                final mw = weights?[j] ?? 1.0;
                 if (mw < 1e-5) continue;
                 final f = _frame;
                 f.addEntry(
@@ -416,15 +416,15 @@ extension _ChoreGather on ChoreEngine {
                   additive: additive,
                 );
                 if (v == null) continue;
-                final mw = weights?[j] ?? 1;
+                final mw = weights?[j] ?? 1.0;
                 if (mw <= 0) continue;
                 slot = f.load(v);
               } else {
-                final mw = weights?[j] ?? 1;
+                final mw = weights?[j] ?? 1.0;
                 if (mw <= 0) continue;
                 slot = clip.sampleJointSlot(cj, t, additive, f);
               }
-              final ew = w * (weights?[j] ?? 1);
+              final ew = w * (weights?[j] ?? 1.0);
               f.addEntry(jl, j, slot, pri, ew, am, additive, ew);
             }
           }
@@ -439,7 +439,7 @@ extension _ChoreGather on ChoreEngine {
             final animated = _animatedJoints(clip, sk, clipPose, clipAdd);
             for (var j = 0; j < sk.joints.length; j++) {
               if (animated[j]) continue;
-              final mw = weights?[j] ?? 1;
+              final mw = weights?[j] ?? 1.0;
               if (mw <= 0) continue;
               final ew = w * mw;
               f.addEntry(
@@ -666,7 +666,7 @@ extension _ChoreGather on ChoreEngine {
                 }
               }
             }
-            final mw = gm.weights?[j] ?? 1;
+            final mw = gm.weights?[j] ?? 1.0;
             if (mw <= 0) continue;
             final v = vals[i];
             var q = Quaternion(

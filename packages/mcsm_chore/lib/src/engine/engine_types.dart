@@ -18,6 +18,24 @@ class AgentState {
   ]) : _pose = pose,
        _absolute = absolutePose ?? pose;
 
+  /// Every field given, positional: AOT passes optional parameters' doubles
+  /// boxed, and the engine makes a state per agent a frame (perf).
+  AgentState.of(
+    Map<String, JointValue> pose,
+    this.properties,
+    this.mover,
+    this.moverWeight,
+    this.moverAdditive,
+    Map<String, JointValue> absolutePose,
+    this.transientProperties,
+    this.relative,
+    this.relativeWeight,
+    this.moverTransient,
+    this.moverTransientWeight,
+    this.moverTransientAdditive,
+  ) : _pose = pose,
+      _absolute = absolutePose;
+
   /// Every joint of the agent's skeleton by name, in local space; joints no
   /// chore drives are at rest.
   Map<String, JointValue> get pose => _pose;

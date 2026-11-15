@@ -195,7 +195,7 @@ final class PosePacker {
   AgentState state(AgentState s) {
     final pose = pack(s.pose);
     final absolute = pack(s.absolutePose);
-    return AgentState(
+    return AgentState.of(
       pose,
       s.properties,
       s.mover,

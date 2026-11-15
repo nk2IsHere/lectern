@@ -110,12 +110,21 @@ extension ChoreEngineEvaluate on ChoreEngine {
     final out = {
       for (final MapEntry(key: a, value: v) in values.entries)
         a: _skeleton(a) == null
-            ? ChoreEngine._withPose(v, const {}, const {})
+            ? _poseless(v)
             : _finishPose(a, perAgent[a], v),
     };
     // Frame scratch: empty between frames (snapshots hold no copy).
     _valuesUndriven.clear();
     return out;
+  }
+
+  /// [v] with no pose: in place when this evaluation made it (most agents
+  /// have no skeleton; perf: a state copied per agent a frame).
+  AgentState _poseless(AgentState v) {
+    if (v._made != _evals) return ChoreEngine._withPose(v, const {}, const {});
+    return v
+      .._pose = const {}
+      .._absolute = const {};
   }
 
   /// A clip layer's parts and priority this frame, or null when it adds

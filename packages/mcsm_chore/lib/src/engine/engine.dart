@@ -562,7 +562,7 @@ class ChoreEngine {
     AgentState v,
     Map<String, JointValue> pose,
     Map<String, JointValue> absolute,
-  ) => AgentState(
+  ) => AgentState.of(
     pose,
     v.properties,
     v.mover,

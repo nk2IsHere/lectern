@@ -264,7 +264,7 @@ extension ChoreEngineFinish on ChoreEngine {
           : qslerp(prev, mix, m.coverage);
     }
     // Kept out of the frame's arena.
-    return AgentState(
+    return AgentState.of(
       pose,
       properties,
       driven ? m.main!.kept : null,
