@@ -163,7 +163,8 @@ class _PassState {
   bool? depthWrite;
   gpu.CompareFunction? compare;
   gpu.Viewport? _viewport;
-  final _blends = <_FixedBlend?>[];
+  // Kept: a growable list gives its store up on clear (perf: one per pass).
+  final _blends = KeptList<_FixedBlend?>();
 
   /// The stencil test set last (none: the engine's default, off) and the
   /// reference set last.

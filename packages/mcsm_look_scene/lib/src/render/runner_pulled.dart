@@ -158,7 +158,17 @@ class _PulledFrame {
     _PulledFrameBuffers(),
     _PulledFrameBuffers(),
   ];
+
+  /// The buckets in cluster order, and their base words (perf: a list and
+  /// a record per bucket, and the words, a frame).
+  final ranges = KeptList<_PulledBucket>();
+  var words = Uint32List(0);
+  var wordBytes = Uint8List(0);
 }
+
+/// A pulled bucket's views for its stages ([_RunnerPulled._pulledStage]):
+/// clusters, instances, objects, materials.
+final _stageViews = List<gpu.BufferView?>.filled(4, null);
 
 final _emptyObject = Uint8List(16);
 
@@ -180,8 +190,9 @@ class _PulledBucket {
   /// Its place in the frame's buckets: its indirect draw's.
   final int index;
 
-  /// This frame's clusters.
-  int clusters = 0;
+  /// This frame's clusters, and the first of them ([_RunnerPulled]'s
+  /// prepare sets it; its record reads it right after).
+  int clusters = 0, start = 0;
 }
 
 /// A pulled pass's frame, made before the pass begins ([_RunnerPulled]).
@@ -199,8 +210,8 @@ class _PulledPrepared {
   /// The draws left to their own records.
   final List<DrawPlan> rest;
 
-  /// Each bucket and its first cluster.
-  final List<(_PulledBucket, int)> ranges;
+  /// The buckets, each with its first cluster ([_PulledBucket.start]).
+  final List<_PulledBucket> ranges;
   final gpu.BufferView instances, objects, materials, args;
   final gpu.DeviceBuffer clusters;
 }
@@ -254,6 +265,9 @@ final _pulledForms = Expando<_PulledDraw>('pulled draws');
 class _PulledFrameBuffers {
   gpu.DeviceBuffer? instances, objects, materials, clusters, args, bases;
   gpu.DeviceBuffer? boxes;
+
+  /// A view of the whole of [clusters].
+  gpu.BufferView? clusterView;
 
   /// The buffers [put] writes, by kind.
   static const instancesKind = 0, objectsKind = 1, argsKind = 2;
@@ -612,13 +626,14 @@ extension _RunnerPulled on FrameRunner {
     // Each bucket's cluster range, on a 256-byte boundary (Metal's offset
     // alignment), as many clusters as its instances have; the bases and the
     // indirect draws' arguments with their counts at zero.
-    final ranges = <(_PulledBucket, int)>[];
+    // Kept per pass (perf: a list and a record per bucket a frame).
+    final ranges = f.ranges..clear();
     final bases = f.bases..reset();
     final args = f.args..reset();
     var next = 0;
     for (final b in buckets.values) {
       next = (next + 31) & ~31;
-      ranges.add((b, next));
+      ranges.add(b..start = next);
       bases.addUint32Pair(next, 0);
       args
         ..addUint32Pair(192, 0)
@@ -630,11 +645,15 @@ extension _RunnerPulled on FrameRunner {
     // The bases, a uint each: the pairs above hold one in their first.
     // The words through the bases' own data view (perf: two views a
     // bucket).
-    final words = Uint32List(buckets.length), data = bases._data;
+    if (f.words.length < buckets.length) {
+      f.words = Uint32List(buckets.length * 2);
+      f.wordBytes = f.words.buffer.asUint8List();
+    }
+    final words = f.words, data = bases._data;
     for (var i = 0; i < buckets.length; i++) {
       words[i] = data.getUint32(i * 8, Endian.little);
     }
-    final baseWords = words.buffer.asUint8List();
+    final baseWords = f.wordBytes;
     final slot = f.slots[_runs % 3];
     final instanceView = slot.put(
       _PulledFrameBuffers.instancesKind,
@@ -654,7 +673,7 @@ extension _RunnerPulled on FrameRunner {
     final basesView = slot.put(
       _PulledFrameBuffers.basesKind,
       baseWords,
-      baseWords.length,
+      buckets.length * 4,
     );
     final clusterBytes = next * 8;
     var clusters = slot.clusters;
@@ -670,11 +689,15 @@ extension _RunnerPulled on FrameRunner {
       f.materials.bytes,
       f.materials.length,
     );
-    final clusterView = gpu.BufferView(
-      clusters,
-      offsetInBytes: 0,
-      lengthInBytes: clusters.sizeInBytes,
-    );
+    // One view per cluster buffer (perf: one per prepare).
+    var clusterView = slot.clusterView;
+    if (clusterView == null || !identical(clusterView.buffer, clusters)) {
+      clusterView = slot.clusterView = gpu.BufferView(
+        clusters,
+        offsetInBytes: 0,
+        lengthInBytes: clusters.sizeInBytes,
+      );
+    }
     if (bounds != null) {
       _cascadeCull(cb, host, f, slot, rows!.params!, instanceCount, (
         objectView,
@@ -728,7 +751,9 @@ extension _RunnerPulled on FrameRunner {
   /// Records [p]'s buckets into [pass]: one indirect draw each, of the
   /// clusters the culling kept.
   void _pulledRecord(gpu.RenderPass pass, _PulledPrepared p, UniformRing host) {
-    for (final (b, start) in p.ranges) {
+    final ranges = p.ranges;
+    for (var i = 0; i < ranges.length; i++) {
+      final b = ranges[i], start = b.start;
       if (b.clusters == 0) continue;
       _pulledBucket(
         pass,
@@ -791,19 +816,15 @@ extension _RunnerPulled on FrameRunner {
         pass.setColorBlendEquation(e, colorAttachmentIndex: i);
       }
     }
-    _pulledStage(pass, host, b, pool, d, vs, d.vertex, d.vertexResources, (
-      clusters,
-      instances,
-      objects,
-      materials,
-    ));
+    // The views through fields (perf: a record per stage).
+    _stageViews
+      ..[0] = clusters
+      ..[1] = instances
+      ..[2] = objects
+      ..[3] = materials;
+    _pulledStage(pass, host, b, pool, d, vs, d.vertex, d.vertexResources);
     if (d.pixel != null) {
-      _pulledStage(pass, host, b, pool, d, fs, d.pixel!, d.pixelResources, (
-        clusters,
-        instances,
-        objects,
-        materials,
-      ));
+      _pulledStage(pass, host, b, pool, d, fs, d.pixel!, d.pixelResources);
     }
     pass.drawIndirect(args);
   }
@@ -845,10 +866,11 @@ extension _RunnerPulled on FrameRunner {
     gpu.Shader shader,
     String id,
     StageResources res,
-    (gpu.BufferView, gpu.BufferView, gpu.BufferView, gpu.BufferView) views,
   ) {
     final p = pulled!;
-    final (clusters, instances, objects, materials) = views;
+    final views = _stageViews;
+    final clusters = views[0]!, instances = views[1]!;
+    final objects = views[2]!, materials = views[3]!;
     final info = p.shaders.index.shaders[id]!;
     // By index, the storage names listed once per stage (perf: an iterator
     // per walk, three walks per bucket a frame).

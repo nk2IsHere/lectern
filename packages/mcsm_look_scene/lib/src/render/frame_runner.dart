@@ -621,8 +621,10 @@ class FrameRunner {
     final pulledPass = prepared != null;
     if (prepared != null) {
       // The stencil copy follows every draw of the pass, pulled or not.
-      for (final draw in draws) {
-        stencil?.write(draw);
+      if (stencil != null) {
+        for (var i = 0; i < draws.length; i++) {
+          stencil.write(draws[i]);
+        }
       }
       _pulledRecord(pass, prepared, host);
       draws = prepared.rest;
@@ -630,7 +632,9 @@ class FrameRunner {
       pass.clearBindings();
       state.reset();
     }
-    for (final draw in draws) {
+    // By index (perf: an iterator per pass).
+    for (var i = 0; i < draws.length; i++) {
+      final draw = draws[i];
       if (!pulledPass) stencil?.write(draw);
       if (trace) {
         warn?.call('s2 draw ${draw.label} ${draw.vertex} ${draw.pixel}');
