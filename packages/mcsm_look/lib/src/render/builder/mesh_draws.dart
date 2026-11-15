@@ -842,8 +842,12 @@ Uint8List _envDataHigh(BuildFrame f) {
   if (mem.envDataScratch?.length != bytes.length ~/ 4) {
     mem.envDataScratch = Uint32List.view(bytes.buffer);
   }
-  return mem.keepScratch('BufferLightEnvData_High', bytes);
+  // Kept per view (its source): the 3D view's and each UI view's differ,
+  // and one slot for all copied every view each frame (perf).
+  return _keptEnvHigh[f.source] = _keptCopy(_keptEnvHigh[f.source], bytes);
 }
+
+final _keptEnvHigh = Expando<Uint8List>('kept env data high');
 
 final _meshBatchBlocks = Expando<Map<int, Uint8List>>('s2 mesh batch blocks');
 

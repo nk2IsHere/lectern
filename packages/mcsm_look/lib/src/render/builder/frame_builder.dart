@@ -6,6 +6,7 @@ import '../buffers/camera_buffer.dart';
 import '../buffers/light_env_buffers.dart';
 import '../buffers/scene_buffers.dart';
 import '../constant_block.dart';
+import '../float_bits.dart';
 import '../frame_plan.dart';
 import '../frame_source.dart';
 import '../lighting/light_env.dart';
@@ -74,26 +75,6 @@ class FrameMemory {
   /// cascades' cull dispatches, the skinning's), one lookup a frame.
   final passMemo = <String, Object>{};
 
-  /// Blocks kept from frame to frame by slot ([keepBytes]).
-  final _keptBytes = <String, Uint8List>{};
-
-  /// [fresh], or the block kept under [slot] when it holds the same bytes:
-  /// a block the same as last frame's stays the same object, which the
-  /// plan codec names by id instead of copying again.
-  Uint8List keepBytes(String slot, Uint8List fresh) {
-    final had = _keptBytes[slot];
-    if (had != null && _sameBytes(had, fresh)) return had;
-    return _keptBytes[slot] = fresh;
-  }
-
-  /// [keepBytes] of bytes in the caller's [scratch], copied only when they
-  /// differ from the kept block (perf: a new block each frame to compare).
-  Uint8List keepScratch(String slot, Uint8List scratch) {
-    final had = _keptBytes[slot];
-    if (had != null && _sameBytes(had, scratch)) return had;
-    return _keptBytes[slot] = Uint8List.fromList(scratch);
-  }
-
   /// The light environment block's scratch (mesh_draws.dart).
   Uint32List? envDataScratch;
 
@@ -104,14 +85,6 @@ class FrameMemory {
 }
 
 typedef _LightMemo = (int, Object?, List<double>, List<double>, bool, EnvLight);
-
-bool _sameBytes(Uint8List a, Uint8List b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
-}
 
 /// Whether two lists hold the same doubles, signs of zero included (a
 /// float buffer keeps them).
@@ -314,15 +287,59 @@ class BuildFrame {
       if (isEnv) envs.add(_environment(this, a));
       if (isGroup) groups.add(_lightGroup(this, a));
     }
+    // Last frame's for this view while its lights, environments, groups
+    // and view-projection are the same (perf: a UI view's camera holds
+    // still, and its frame was made again each frame).
     final vp = Float32List.sublistView(camera, 0, 64);
-    return buildLightFrame(
+    final kept = _keptLightFrames[source];
+    if (kept != null && kept.holds(lights, envs, groups, vp)) return kept.frame;
+    final frame = buildLightFrame(
       lights: lights,
       environments: envs,
       lightGroups: groups,
       viewPlanes: [frustumPlanes(vp.sublist(0, 16))],
     );
+    _keptLightFrames[source] = _KeptLightFrame(
+      List.of(lights),
+      List.of(envs),
+      List.of(groups),
+      Float32List.fromList(vp),
+      frame,
+    );
+    return frame;
   }();
 }
+
+/// A view's light frame and what it was made from ([BuildFrame.lights]).
+final class _KeptLightFrame {
+  _KeptLightFrame(this.lights, this.envs, this.groups, this.vp, this.frame);
+  final List<EnvLight> lights;
+  final List<Environment> envs;
+  final List<LightGroup> groups;
+  final Float32List vp;
+  final LightFrame frame;
+
+  bool holds(
+    List<EnvLight> l,
+    List<Environment> e,
+    List<LightGroup> g,
+    Float32List viewProjection,
+  ) =>
+      _sameObjects(lights, l) &&
+      _sameObjects(envs, e) &&
+      _sameObjects(groups, g) &&
+      sameFloat32Bits(vp, viewProjection);
+
+  static bool _sameObjects(List<Object> a, List<Object> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i], b[i])) return false;
+    }
+    return true;
+  }
+}
+
+final _keptLightFrames = Expando<_KeptLightFrame>('kept light frames');
 
 Environment _environment(BuildFrame f, SceneAgent a) =>
     agentMemo(f, a, 'env', () => Environment.fromKeys(a.keys));
