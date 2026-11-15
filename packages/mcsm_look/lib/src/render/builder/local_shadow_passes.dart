@@ -1,3 +1,4 @@
+import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../buffers/camera_buffer.dart';
@@ -94,14 +95,31 @@ List<MeshDraw> localCasters(BuildFrame f, EnvLight l) =>
     (_lightCasters[f] ??= {})[l] ??= _newLocalCasters(f, l);
 
 // Once per frame and light: the cells ask whether a light has any, its
-// passes draw them (perf: a list per ask).
-List<MeshDraw> _newLocalCasters(BuildFrame f, EnvLight l) => [
-  for (final d in _envCasters[f] ??= [
-    for (final d in meshDraws(f))
-      if (d.castsEnvShadow) d,
-  ])
-    if (d.groupMask & l.groups != 0 && _reaches(d, l.position, l.radius)) d,
-];
+// passes draw them (perf: a list per ask). Gathered in scratch and kept per
+// light name while they hold (perf: a list per light a frame).
+List<MeshDraw> _newLocalCasters(BuildFrame f, EnvLight l) {
+  final env = _envCasters[f] ??= _envOf(f);
+  final out = _gathered..clear();
+  final p = l.position, radius = l.radius;
+  for (var i = 0; i < env.length; i++) {
+    final d = env[i];
+    if (d.groupMask & l.groups != 0 && _reaches(d, p, radius)) out.add(d);
+  }
+  return _keptCasters[l.name] = keptCopyOf(_keptCasters[l.name], out);
+}
+
+List<MeshDraw> _envOf(BuildFrame f) {
+  final out = _gathered..clear();
+  final draws = meshDraws(f);
+  for (var i = 0; i < draws.length; i++) {
+    if (draws[i].castsEnvShadow) out.add(draws[i]);
+  }
+  return _keptEnv = keptCopyOf(_keptEnv, out);
+}
+
+final _gathered = KeptList<MeshDraw>();
+final _keptCasters = <String, List<MeshDraw>>{};
+List<MeshDraw>? _keptEnv;
 
 final _lightCasters = Expando<Map<EnvLight, List<MeshDraw>>>(
   'local casters by light',

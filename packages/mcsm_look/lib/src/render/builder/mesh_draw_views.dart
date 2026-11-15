@@ -68,14 +68,15 @@ bool meshDrawInCameraView(MeshDraw d, List<double> planes) =>
 const _rootJoint = '632fd7a5765ba466';
 
 /// [a]'s world matrix after its root joint's skinning matrix (one 3 × 4
-/// palette entry), or its world when it has no skeleton.
-Float32List viewWorldOf(SceneAgent a) {
+/// palette entry), or its world when it has no skeleton; written into
+/// [into] when given (a caller's scratch).
+Float32List viewWorldOf(SceneAgent a, [Float32List? into]) {
   final bones = a.bones;
   if (bones == null) return a.world;
   final r = bones(const [_rootJoint]);
   if (r == null || r.length < 12) return a.world;
   final w = a.world;
-  final out = Float32List(16);
+  final out = into ?? Float32List(16);
   // out = W · S, S's rows r0..r2 and (0, 0, 0, 1); storage column-major.
   for (var col = 0; col < 4; col++) {
     for (var row = 0; row < 4; row++) {

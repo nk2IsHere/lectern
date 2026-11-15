@@ -428,7 +428,10 @@ bool meshHidden(BuildFrame f, SceneAgent a, String stem) =>
 /// while its `Mesh <stem> - Visible` is not false; a frame of
 /// [BuildFrame.everyAgent] takes them all.
 List<MeshDraw> meshDraws(BuildFrame f, {bool shadow = false}) =>
-    (_draws[f] ??= {})[shadow] ??= meshDrawsOf(f, f.source.agents, shadow);
+    (_draws[f] ??= {})[shadow] ??= _keptDraws(
+      shadow ? 1 : 0,
+      _gather(f, f.source.agents, shadow),
+    );
 
 /// [meshDraws] of [agents] only (a scene's warm-up lists a few agents at
 /// a time).
@@ -436,7 +439,10 @@ List<MeshDraw> meshDrawsOf(
   BuildFrame f,
   Iterable<SceneAgent> agents,
   bool shadow,
-) {
+) => _gather(f, agents, shadow).toList();
+
+/// [meshDrawsOf]'s draws in [_gathered], valid until the next call.
+List<MeshDraw> _gather(BuildFrame f, Iterable<SceneAgent> agents, bool shadow) {
   final assets = f.builder.assets;
   // Gathered in a kept list, then copied once at its length: the frame's
   // draws are its own list (consumers keep it), and a list grown from empty
@@ -452,7 +458,8 @@ List<MeshDraw> meshDrawsOf(
     keys.materialCasts ??= _materialCasts(assets, a, keys);
     final rig = rigs(keys.rig);
     final byStem = keys._batches[shadow ? 1 : 0];
-    final viewWorld = viewWorldOf(a);
+    // Into scratch: the draws take the agent's kept copy below.
+    final viewWorld = viewWorldOf(a, _viewScratch);
     // The union of its meshes' boxes, kept while its mesh list holds.
     final stems = a.meshes;
     final List<double>? union;
@@ -522,13 +529,17 @@ List<MeshDraw> meshDrawsOf(
                 : placeSphere(d._viewSphere, mb.spheres[b.index], viewWorld)
             .._placedAt = keys._placed;
         }
-        d.viewWorld = viewWorld;
+        d.viewWorld = identical(viewWorld, a.world)
+            ? viewWorld
+            : keys._placedView!;
         out.add(d);
       }
     }
   }
-  return out.toList();
+  return out;
 }
+
+final _viewScratch = Float32List(16);
 
 /// [meshDrawsOf]'s draws while gathered.
 final _gathered = KeptList<MeshDraw>();
