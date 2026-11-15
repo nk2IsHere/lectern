@@ -22,17 +22,40 @@ typedef _Skinned = ({
   int normals,
 });
 
-/// The frame's skinned meshes by agent then mesh, in the order the passes
-/// first asked for them, and that order.
+/// The frames' skinned meshes, kept per builder memory: a slot per agent
+/// and mesh holding its last entry (the same record again while it holds),
+/// and this frame's entries in the order the passes first asked (perf:
+/// the maps, records and list were new each frame).
 final class _SkinnedMeshes {
-  final byAgent = <String, Map<String, _Skinned>>{};
-  final order = <_Skinned>[];
+  final slots = <String, Map<String, _SkinSlot>>{};
+  final order = KeptList<_Skinned>();
+  Object? _frame;
+  int _epoch = 0;
 
   /// Whether the frame skins in one dispatch (mesh_skin_batch.dart).
   bool? batched;
+
+  /// This for frame [f]: emptied when [f] is a new frame.
+  _SkinnedMeshes begin(Object f) {
+    if (!identical(_frame, f)) {
+      _frame = f;
+      _epoch++;
+      order.clear();
+      batched = null;
+    }
+    return this;
+  }
+}
+
+/// An agent's mesh's entry and the frame (epoch) it was made in.
+final class _SkinSlot {
+  _Skinned? entry;
+  int epoch = -1;
 }
 
 final _skinAt = Expando<int>('s2 skinning pass index');
+
+final _skinnedOf = Expando<Map<Object, _SkinnedMeshes>>('s2 skinned meshes');
 
 /// Each mesh's first vertex buffer as CS_ApplySkinning reads it, one copy
 /// kept for every frame: the runner uploads a buffer once per object.
@@ -97,34 +120,58 @@ _Skinned _register(BuildFrame f, MeshDraw d) {
   // from frame to frame); else by agent and mesh name (strings the frame
   // keeps, their hashes cached).
   if (identical(d.skinFrame, f)) return d.skinEntry! as _Skinned;
-  final all = (f.skinnedMeshes ??= _SkinnedMeshes()) as _SkinnedMeshes;
-  final meshes = all.byAgent[d.agent.name] ??= {};
-  final s = meshes[d.stem] ??= _newSkinned(f, all, d);
+  // Kept per frame source (the 3D view's, each UI view's: a view builds a
+  // frame of its own inside the 3D one's) and memory (a warm-up's own).
+  final all =
+      (f.skinnedMeshes ??=
+              ((_skinnedOf[f.source] ??= {})[f.memory] ??= _SkinnedMeshes())
+                  .begin(f))
+          as _SkinnedMeshes;
+  final slot = (all.slots[d.agent.name] ??= {})[d.stem] ??= _SkinSlot();
+  final _Skinned s;
+  if (slot.epoch == all._epoch) {
+    s = slot.entry!;
+  } else {
+    s = slot.entry = _newSkinned(f, all, d, slot.entry);
+    slot.epoch = all._epoch;
+  }
   d
     ..skinFrame = f
     ..skinEntry = s;
   return s;
 }
 
-_Skinned _newSkinned(BuildFrame f, _SkinnedMeshes all, MeshDraw d) {
+/// [d]'s entry this frame: [had] again while it holds the same values.
+_Skinned _newSkinned(
+  BuildFrame f,
+  _SkinnedMeshes all,
+  MeshDraw d,
+  _Skinned? had,
+) {
   final (bufferName, _) = _names(d);
   // Normal, tangent and the second normal follow the blend indices at
   // fixed source offsets 24, 28 and 32; each present adds 4 bytes out.
   var normals = 0;
-  for (final a in d.mesh.attributes) {
+  final attributes = d.mesh.attributes;
+  for (var i = 0; i < attributes.length; i++) {
+    final a = attributes[i];
     if (a.buffer == 0 && a.offset >= 24 && a.offset <= 32) normals++;
   }
   final stride = 12 + 4 * normals;
   final batched = all.batched ??= _batched(f);
-  final s = (
-    draw: d,
-    buffer: batched
-        ? skinBatchOut
-        : f.context.buffer(bufferName, d.mesh.vertexCount * stride),
-    base: batched ? _batchOut(f, d, stride) : 0,
-    stride: stride,
-    normals: normals,
-  );
+  final buffer = batched
+      ? skinBatchOut
+      : f.context.buffer(bufferName, d.mesh.vertexCount * stride);
+  final base = batched ? _batchOut(f, d, stride) : 0;
+  final s =
+      had != null &&
+          identical(had.draw, d) &&
+          had.buffer == buffer &&
+          had.base == base &&
+          had.stride == stride &&
+          had.normals == normals
+      ? had
+      : (draw: d, buffer: buffer, base: base, stride: stride, normals: normals);
   all.order.add(s);
   return s;
 }
