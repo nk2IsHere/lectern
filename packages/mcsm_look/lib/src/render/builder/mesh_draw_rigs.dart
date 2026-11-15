@@ -18,51 +18,57 @@ CinRig? Function(Object?) _rigs(BuildFrame f) {
     _ => null,
   };
   final cache = <String, CinRig?>{};
+  // A rig's lights, made once a frame per rig (a function made once, not a
+  // closure per lookup: putIfAbsent's captured the rig, a context per call).
+  CinRig? make(SceneAgent rig) {
+    // The rig's light agents and whether each is on, read again only
+    // when the agents' keys change (agentMemo).
+    final named = agentMemo(
+      f,
+      rig,
+      'cin rig lights',
+      () => [for (final slot in _lightSlots) rig.keys(slot)],
+    );
+    // The rig's and its lights' keys as of now (CinRig.stamp).
+    List<Object?>? stamp = [rig.keysSet, rig.keysVersion];
+    CinLight? light(int i) {
+      final a = find(named[i]);
+      stamp?.addAll([a?.keysSet, a?.keysVersion]);
+      if (a == null) return null;
+      if (a.keysVersion == null) stamp = null;
+      final on = agentMemo(
+        f,
+        a,
+        'cin light on',
+        () => a.keys('CinLight - Enabled') != false,
+      );
+      return on ? CinLight.placed(a.keys, () => a.rotation) : null;
+    }
+
+    final key = light(0), fill = light(1), rim = light(2);
+    if (rig.keysVersion == null) stamp = null;
+    return CinRig(
+      rig.keys,
+      key,
+      fill,
+      rim,
+      stamp: stamp,
+      // Read again only when the rig's keys change.
+      envIntensity: agentMemo(
+        f,
+        rig,
+        'cin rig env',
+        () => ucrt.r32(keyFloat(rig.keys, 'CinRig - Intensity EnvLight', 0)),
+      ),
+    );
+  }
+
   return (Object? v) {
     final rig = find(v);
     if (rig == null || !rig.visible) return null;
-    return cache.putIfAbsent(rig.name, () {
-      // The rig's light agents and whether each is on, read again only
-      // when the agents' keys change (agentMemo).
-      final named = agentMemo(
-        f,
-        rig,
-        'cin rig lights',
-        () => [for (final slot in _lightSlots) rig.keys(slot)],
-      );
-      // The rig's and its lights' keys as of now (CinRig.stamp).
-      List<Object?>? stamp = [rig.keysSet, rig.keysVersion];
-      CinLight? light(int i) {
-        final a = find(named[i]);
-        stamp?.addAll([a?.keysSet, a?.keysVersion]);
-        if (a == null) return null;
-        if (a.keysVersion == null) stamp = null;
-        final on = agentMemo(
-          f,
-          a,
-          'cin light on',
-          () => a.keys('CinLight - Enabled') != false,
-        );
-        return on ? CinLight.placed(a.keys, () => a.rotation) : null;
-      }
-
-      final key = light(0), fill = light(1), rim = light(2);
-      if (rig.keysVersion == null) stamp = null;
-      return CinRig(
-        rig.keys,
-        key,
-        fill,
-        rim,
-        stamp: stamp,
-        // Read again only when the rig's keys change.
-        envIntensity: agentMemo(
-          f,
-          rig,
-          'cin rig env',
-          () => ucrt.r32(keyFloat(rig.keys, 'CinRig - Intensity EnvLight', 0)),
-        ),
-      );
-    });
+    final had = cache[rig.name];
+    if (had != null || cache.containsKey(rig.name)) return had;
+    return cache[rig.name] = make(rig);
   };
 }
 
