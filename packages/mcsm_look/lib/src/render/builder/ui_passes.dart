@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_kept/mcsm_kept.dart';
+
 import '../buffers/camera_buffer.dart';
 import '../constant_block.dart';
 import '../frame_plan.dart';
@@ -202,59 +204,90 @@ int _renderList(KeyValue keys) =>
 /// its box). [ORACLE2 first choice: the dialog's draw order] [ORACLE2
 /// ep201 new game: the tutorial notification] [INF the texts' key]
 void _draws(BuildFrame u, int k, String target) {
-  final planes = frustumPlanes(
+  // The view's planes once per camera block (a UI view's holds still).
+  final planes = _planesOf[u.camera] ??= frustumPlanes(
     Float32List.sublistView(u.camera, 0, 64).toList(),
   );
-  final lists = [for (var i = 0; i < 3; i++) <String, List<(int, DrawPlan)>>{}];
+  // Each agent's items per render list in kept slots, stamped with this
+  // call (perf: three maps, a list and a record per item, the name and
+  // sorted lists and the items list, per view a frame).
+  final stamp = ++_uiStamp;
   for (final d in meshDraws(u)) {
     if (!meshDrawInCameraView(d, planes)) continue;
     final draw = meshDrawPlan(u, d, passType: 0);
     if (draw == null) continue;
     final (key, _) = meshBlendedKey(u, d);
-    (lists[_renderList(d.agent.keys)][d.agent.name] ??= []).add((
-      key,
-      _restated(draw, d),
-    ));
+    _itemsOf(_renderList(d.agent.keys), d.agent.name, stamp)
+      ..keys.add(key)
+      ..draws.add(_restated(draw, d));
   }
-  for (final a in u.source.agents) {
+  final all = u.source.agents;
+  final agents = all is List<SceneAgent> ? all : all.toList();
+  for (var ai = 0; ai < agents.length; ai++) {
+    final a = agents[ai];
     final t = uiTextDraws(u, a);
     if (t == null) continue;
     // A text goes to the blended list, or with `Text Render After
     // Post-Effects` to list 7, After Anti-Aliasing's (the pause menu's
     // button labels, over their buttons in After Post-Effects' list).
     // [formats/s2/frame.md "UI scene views"]
-    final byAgent =
-        lists[keyBool(a.keys, 'Text Render After Post-Effects', false) ? 2 : 0];
-    final list = byAgent[a.name] ??= [];
+    final items = _itemsOf(
+      keyBool(a.keys, 'Text Render After Post-Effects', false) ? 2 : 0,
+      a.name,
+      stamp,
+    );
     // The box at the shadows' key, ahead of them in the list: the exe draws
     // box, shadows, glyphs. [ORACLE2 ep201 recap, eids 3685–3699] [INF its
     // key]
+    final under = blendedKey(t.layer, t.depth, _textSub);
     if (t.box case final b?) {
-      list.add((blendedKey(t.layer, t.depth, _textSub), b));
+      items
+        ..keys.add(under)
+        ..draws.add(b);
     }
-    for (final s in t.shadows) {
-      list.add((blendedKey(t.layer, t.depth, _textSub), s));
+    for (var i = 0; i < t.shadows.length; i++) {
+      items
+        ..keys.add(under)
+        ..draws.add(t.shadows[i]);
     }
-    for (final g in t.glyphs) {
-      list.add((blendedKey(t.layer, t.depth, _textSub + 1), g));
+    final over = blendedKey(t.layer, t.depth, _textSub + 1);
+    for (var i = 0; i < t.glyphs.length; i++) {
+      items
+        ..keys.add(over)
+        ..draws.add(t.glyphs[i]);
     }
   }
-  final items = <(int, DrawPlan)>[];
-  for (final list in lists) {
-    // Agents in scene order, then the list's: last first.
-    final names = [
-      for (final a in u.source.agents)
-        if (list.containsKey(a.name)) a.name,
-    ];
-    final sorted = [for (final n in names.reversed) ...list[n]!];
-    msvcSort(sorted, (a, b) => a.$1 < b.$1);
-    items.addAll(sorted);
+  // Per list: the agents last first (scene order reversed), each one's
+  // items in order, sorted by key as std::sort sorts them (an index list
+  // compared by the same keys: the same order).
+  final keys = _flatKeys..clear(), draws = _flatDraws..clear();
+  final out = _uiOut..clear();
+  for (var l = 0; l < 3; l++) {
+    final slots = _uiItems[l];
+    final start = keys.length;
+    for (var ai = agents.length - 1; ai >= 0; ai--) {
+      final items = slots[agents[ai].name];
+      if (items == null || items.stamp != stamp) continue;
+      keys.addAll(items.keys);
+      draws.addAll(items.draws);
+    }
+    final order = _order..clear();
+    for (var i = start; i < keys.length; i++) {
+      order.add(i);
+    }
+    msvcSort(order, _keyLess);
+    for (var i = 0; i < order.length; i++) {
+      out.add(draws[order[i]]);
+    }
   }
-  if (items.isEmpty) return;
+  if (out.isEmpty) return;
+  final agent = u.cameraState.agent;
   u.context
       .renderPass(
-        'ui $k ${u.cameraState.agent}',
-        [Attachment(target, srgb: true)],
+        (_uiPassNames[k] ??= {})[agent] ??= 'ui $k $agent',
+        _uiColors[target] ??= List.unmodifiable([
+          Attachment(target, srgb: true),
+        ]),
         // Each view starts from a cleared (reversed) depth: its draws test
         // GreaterEqual and its masks write it, which against the 3D view's
         // depth would hide every UI mesh behind the scene. [INF]
@@ -265,8 +298,40 @@ void _draws(BuildFrame u, int k, String target) {
         ),
       )
       .draws
-      .addAll([for (final i in items) i.$2]);
+      .addAll(out);
 }
+
+/// One agent's items in one render list, and the call they were made in.
+final class _UiItems {
+  final keys = KeptList<int>();
+  final draws = KeptList<DrawPlan>();
+  int stamp = -1;
+}
+
+final _uiItems = [
+  <String, _UiItems>{},
+  <String, _UiItems>{},
+  <String, _UiItems>{},
+];
+int _uiStamp = 0;
+
+_UiItems _itemsOf(int list, String agent, int stamp) {
+  final items = _uiItems[list][agent] ??= _UiItems();
+  if (items.stamp != stamp) {
+    items
+      ..stamp = stamp
+      ..keys.clear()
+      ..draws.clear();
+  }
+  return items;
+}
+
+final _flatKeys = KeptList<int>(), _order = KeptList<int>();
+final _flatDraws = KeptList<DrawPlan>(), _uiOut = KeptList<DrawPlan>();
+bool _keyLess(int a, int b) => _flatKeys[a] < _flatKeys[b];
+final _planesOf = Expando<List<double>>('ui view planes');
+final _uiPassNames = <int, Map<String?, String>>{};
+final _uiColors = <String, List<Attachment>>{};
 
 /// [draw] in the UI state: the one made last for the same draw while its
 /// depth write holds (perf: a draw and its state per UI mesh a frame, which
