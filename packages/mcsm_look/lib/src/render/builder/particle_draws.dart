@@ -6,6 +6,7 @@ import 'package:vector_math/vector_math.dart';
 
 import '../constant_block.dart';
 import '../frame_plan.dart';
+import '../shader_index.dart' show Program;
 import '../lighting/light_env.dart';
 import '../materials/program_choice.dart';
 import 'frame_builder.dart';
@@ -81,30 +82,35 @@ ParticleBucketDraw? _draw(
   final file = k.properties == null ? null : ps.file(k.properties!);
   final mode = k.alphaMode == -1 ? (e.sprite?.blendMode ?? 1) : k.alphaMode;
   final alphaTest = const {2, 3, 4, 11, 12, 13, 14}.contains(mode);
-  final features = [
-    'PARTICLE_VERTEX_TEXTURE',
-    if (k.geometry == 3 || k.geometry == 5)
-      'PARTICLE_FACING_3D'
-    else if (k.rotation3d) ...[
-      'PARTICLE_ROTATION_3D',
-      if ((file?.maps.length ?? 0) > 3) 'PARTICLE_ROTATION_3D_TEXTURE',
-    ] else if (k.faceDirection)
-      'PARTICLE_FACING',
-    if (k.smooth) 'PARTICLE_SMOOTH_ANIMATION',
-    if (k.softDepth || k.lowResolution) 'SOFT_DEPTH_TEST',
-    if (k.geometry == 4 || k.geometry == 5) 'PARTICLE_TEXCOORD',
-    if (lit) 'ENV_LIGHTING',
-    if (alphaTest) 'ALPHA_TEST',
-  ];
-  final prog = f.context.programOrNull('Particle', features);
-  if (prog == null) return null;
+  // The program, its registers and the state while the emitter's keys,
+  // property file, mode and lighting are the same (perf: the features,
+  // registers and state per bucket a frame).
+  final memo = _memos[b] ??= _BucketMemo();
+  if (!identical(memo.keys, k) ||
+      !identical(memo.file, file) ||
+      memo.mode != mode ||
+      memo.lit != lit ||
+      memo.prog == null) {
+    final prog = _program(f, k, file, alphaTest, lit);
+    if (prog == null) return null;
+    final vs = f.index.shaders[prog.passes.first.vertex!]!;
+    final attrs = layout.attributes;
+    memo
+      ..keys = k
+      ..file = file
+      ..mode = mode
+      ..lit = lit
+      ..prog = prog
+      ..registers = <int, (String, int)>{
+        for (final a in vs.attributes)
+          a.register: ?attrs[(a.semantic, a.index)],
+      }
+      ..state = _state(mode, k.depthTest, alphaTest);
+  }
+  final prog = memo.prog!;
   final pass = prog.passes.first;
-  final vs = f.index.shaders[pass.vertex!]!;
-  final attrs = layout.attributes;
-  final registers = <int, (String, int)>{
-    for (final a in vs.attributes) a.register: ?attrs[(a.semantic, a.index)],
-  };
-  final blocks = _blocks(f, k, e, lit, b.localSpace);
+  final registers = memo.registers!;
+  final blocks = _blocks(f, k, e, lit, b.localSpace, memo);
   final textures = _textures(f, ps, k, e, file, prog.samplers);
   StageResources res(String? id) {
     final r = StageResources();
@@ -141,7 +147,7 @@ ParticleBucketDraw? _draw(
       count * 6,
       indices: _indices(count),
     ),
-    state: _state(mode, k.depthTest, alphaTest),
+    state: memo.state!,
     viewport: [
       0,
       0,
@@ -165,6 +171,8 @@ Uint8List _indices(int count) {
   }
   return Uint8List.sublistView(_quads, 0, count * 12);
 }
+
+final _identity = Matrix4.identity().storage;
 
 int _quadCount = 0;
 Uint8List _quads = Uint8List(0);
@@ -194,39 +202,91 @@ DrawState _state(int mode, bool depthTest, bool alphaTest) => DrawState(
   ],
 );
 
+/// The bucket's program for its emitter's keys (the features its geometry,
+/// rotation, facing, animation, depth, lighting and alpha test choose).
+Program? _program(
+  BuildFrame f,
+  EmitterKeys k,
+  ParticleFile? file,
+  bool alphaTest,
+  bool lit,
+) => f.context.programOrNull('Particle', [
+  'PARTICLE_VERTEX_TEXTURE',
+  if (k.geometry == 3 || k.geometry == 5)
+    'PARTICLE_FACING_3D'
+  else if (k.rotation3d) ...[
+    'PARTICLE_ROTATION_3D',
+    if ((file?.maps.length ?? 0) > 3) 'PARTICLE_ROTATION_3D_TEXTURE',
+  ] else if (k.faceDirection)
+    'PARTICLE_FACING',
+  if (k.smooth) 'PARTICLE_SMOOTH_ANIMATION',
+  if (k.softDepth || k.lowResolution) 'SOFT_DEPTH_TEST',
+  if (k.geometry == 4 || k.geometry == 5) 'PARTICLE_TEXCOORD',
+  if (lit) 'ENV_LIGHTING',
+  if (alphaTest) 'ALPHA_TEST',
+]);
+
+/// What a bucket's draw is made of that holds from frame to frame: its
+/// program, registers and state for its keys, and its three own blocks
+/// while their values hold.
+final class _BucketMemo {
+  Object? keys, file;
+  int mode = -1;
+  bool lit = false;
+  Program? prog;
+  Map<int, (String, int)>? registers;
+  DrawState? state;
+  ConstantBlock? particle, object, instance;
+}
+
+final _memos = Expando<_BucketMemo>('particle bucket memos');
+
+/// [made] (a scratch block just filled) as [had] when it holds the same
+/// bits, else a block of its own (perf: three blocks per bucket a frame).
+ConstantBlock _keptBlock(ConstantBlock? had, ConstantBlock made) {
+  if (had != null && had.sameAs(made)) return had;
+  return ConstantBlock(made.members)..scalars.setAll(0, made.scalars);
+}
+
 Map<String, Uint8List> _blocks(
   BuildFrame f,
   EmitterKeys k,
   Emitter e,
   bool lit,
   bool local,
+  _BucketMemo memo,
 ) {
   final m = f.index.members;
-  final particle = ConstantBlock(m[10]!)
-    ..set('sTextureSheetParams', [
-      (e.sprite?.columns ?? 1).toDouble(),
-      (e.sprite?.rows ?? 1).toDouble(),
-    ])
-    ..set('sParticlePivotParams', [k.pivotX, k.pivotY])
-    ..set('sParticleLinearDepthAlphaScaleBias', [
-      k.linearDepthAlphaScale,
-      k.linearDepthAlphaBias,
-    ]);
-  final object = ConstantBlock(m[3]!);
-  final w = local ? e.world.storage : Matrix4.identity().storage;
-  final rows = [
-    for (var r = 0; r < 3; r++)
-      for (var c = 0; c < 4; c++) w[c * 4 + r],
-  ];
+  final particle = memo.particle = _keptBlock(
+    memo.particle,
+    ConstantBlock.scratch(m[10]!)
+      ..put2(
+        'sTextureSheetParams',
+        (e.sprite?.columns ?? 1).toDouble(),
+        (e.sprite?.rows ?? 1).toDouble(),
+      )
+      ..put2('sParticlePivotParams', k.pivotX, k.pivotY)
+      ..put2(
+        'sParticleLinearDepthAlphaScaleBias',
+        k.linearDepthAlphaScale,
+        k.linearDepthAlphaBias,
+      ),
+  );
+  final scratch = ConstantBlock.scratch(m[3]!);
+  final w = local ? e.world.storage : _identity;
   for (var r = 0; r < 3; r++) {
-    final row = rows.sublist(r * 4, r * 4 + 4);
-    object
-      ..set('sWorldMatrix', row, element: r)
-      ..set('sPrevWorldMatrix', row, element: r);
+    final a = w[r], b = w[4 + r], c = w[8 + r], d = w[12 + r];
+    scratch
+      ..put4('sWorldMatrix', a, b, c, d, element: r)
+      ..put4('sPrevWorldMatrix', a, b, c, d, element: r);
   }
-  final instance = ConstantBlock(m[4]!)
-    ..set('sLightmapTransform', [0, 0, 1, 1])
-    ..put('sAlphaRef', k.alphaRef);
+  final object = memo.object = _keptBlock(memo.object, scratch);
+  final instance = memo.instance = _keptBlock(
+    memo.instance,
+    ConstantBlock.scratch(m[4]!)
+      ..put4('sLightmapTransform', 0, 0, 1, 1)
+      ..put('sAlphaRef', k.alphaRef),
+  );
   return {
     'BufferCamera': f.camera,
     'BufferScene': f.scene,
