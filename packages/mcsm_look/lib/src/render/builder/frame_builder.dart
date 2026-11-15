@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:mcsm_kept/mcsm_kept.dart';
+
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../buffers/camera_buffer.dart';
@@ -270,9 +272,11 @@ class BuildFrame {
   /// light list"): EnvLights, Environments and EnvLightGroups of the
   /// scene's agents in scene order, against the view's frustum.
   late final LightFrame lights = () {
-    final lights = <EnvLight>[];
-    final envs = <Environment>[];
-    final groups = <LightGroup>[];
+    // Gathered in scratch (a frame's lights are made once, the kept frame's
+    // lists copied on a miss; perf: three lists per view a frame).
+    final lights = _lightScratch..clear();
+    final envs = _envScratch..clear();
+    final groups = _groupScratch..clear();
     final kinds = memory.agentMemo['light kinds'] ??= {};
     for (final a in source.agents) {
       // Which of the light kinds the agent is, from its keys.
@@ -310,19 +314,22 @@ class BuildFrame {
       if (kept.sameInView(planes)) return kept.frame;
     }
     planes ??= frustumPlanes(vp.sublist(0, 16));
+    final keptLights = List.of(lights, growable: false);
+    final keptEnvs = List.of(envs, growable: false);
+    final keptGroups = List.of(groups, growable: false);
     final frame = buildLightFrame(
-      lights: lights,
-      environments: envs,
-      lightGroups: groups,
+      lights: keptLights,
+      environments: keptEnvs,
+      lightGroups: keptGroups,
       viewPlanes: [planes],
     );
     final made = _KeptLightFrame(
-      List.of(lights),
-      List.of(envs),
-      List.of(groups),
+      keptLights,
+      keptEnvs,
+      keptGroups,
       Float32List.fromList(vp),
       frame,
-      _inView(lights, planes),
+      _inView(keptLights, planes),
     );
     if (keptAll.length < 6) {
       keptAll.add(made);
@@ -375,6 +382,10 @@ final class _KeptLightFrame {
 }
 
 final _keptLightFrames = Expando<List<_KeptLightFrame>>('kept light frames');
+
+final _lightScratch = KeptList<EnvLight>();
+final _envScratch = KeptList<Environment>();
+final _groupScratch = KeptList<LightGroup>();
 
 /// Whether the view of [planes] sees [l] as buildLightFrame tests it: a
 /// point or spot light's sphere in the frustum (other lights never).
