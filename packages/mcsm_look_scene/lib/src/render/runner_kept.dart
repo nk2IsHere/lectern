@@ -3,26 +3,25 @@ part of 'frame_runner.dart';
 /// A pulled pass's rows' part as one frame made it (the own-renderer design,
 /// R0c: the runner keeps its tables while the rows hold): the instance,
 /// box and material bytes, each object row's block as bound, the buckets
-/// with their instances and clusters, the rows left to records and why, and
-/// the camera block. Made again when the reader's rows change.
+/// with their clusters, the rows left to records and why, and the camera
+/// block. Taken again when the reader's rows change, into the same
+/// storage (perf: copies of every table each time the rows changed).
 final class _KeptRows {
-  _KeptRows._(
-    this.plans,
-    this.instances,
-    this.boxes,
-    this.materials,
-    this.materialAt,
-    this.objectSources,
-    this.buckets,
-    this.rest,
-    this.why,
-    this.indexCounts,
-    this.instanceCount,
-    this.camera,
-  );
+  List<DrawPlan> plans = const [];
+  final _instances = _Bytes(), _boxes = _Bytes(), _materials = _Bytes();
+  final _materialAt = KeptMap<Uint8List, int>.identity();
+  final _objectSources = KeptList<Uint8List>();
+  final _bucketKeys = KeptList<Object>();
+  final _buckets = KeptList<_PulledBucket>();
+  final _clusters = KeptList<int>();
+  final _rest = KeptList<DrawPlan>();
+  final _why = KeptMap<String, int>();
+  final _indexCounts = KeptList<int>();
+  int instanceCount = 0;
+  Uint8List? camera;
 
-  /// [f]'s state after the rows of [plans] were added.
-  factory _KeptRows.of(
+  /// [f]'s state after the rows of [plans] were added, as this.
+  _KeptRows take(
     _PulledFrame f,
     List<DrawPlan> plans,
     Map<Object, _PulledBucket> buckets,
@@ -30,34 +29,45 @@ final class _KeptRows {
     Map<String, int> why,
     int instanceCount,
     Uint8List? camera,
-  ) => _KeptRows._(
-    plans,
-    f.instances.bytes.sublist(0, f.instances.length),
-    f.boxes.bytes.sublist(0, f.boxes.length),
-    f.materials.bytes.sublist(0, f.materials.length),
-    Map.of(f.materialAt),
-    List.of(f.objectSources),
-    [
-      for (final MapEntry(:key, value: b) in buckets.entries)
-        (key, b, List.of(b.instances), b.clusters),
-    ],
-    List.of(rest),
-    Map.of(why),
-    List.of(f.indexCounts),
-    instanceCount,
-    camera,
-  );
+  ) {
+    this.plans = plans;
+    _copy(_instances, f.instances);
+    _copy(_boxes, f.boxes);
+    _copy(_materials, f.materials);
+    _materialAt
+      ..clear()
+      ..addAll(f.materialAt);
+    _objectSources
+      ..clear()
+      ..addAll(f.objectSources);
+    _bucketKeys.clear();
+    _buckets.clear();
+    _clusters.clear();
+    buckets.forEach((key, b) {
+      _bucketKeys.add(key);
+      _buckets.add(b);
+      _clusters.add(b.clusters);
+    });
+    _rest
+      ..clear()
+      ..addAll(rest);
+    _why
+      ..clear()
+      ..addAll(why);
+    _indexCounts
+      ..clear()
+      ..addAll(f.indexCounts);
+    this.instanceCount = instanceCount;
+    this.camera = camera;
+    return this;
+  }
 
-  final List<DrawPlan> plans;
-  final Uint8List instances, boxes, materials;
-  final Map<Uint8List, int> materialAt;
-  final List<Uint8List> objectSources;
-  final List<(Object, _PulledBucket, List<int>, int)> buckets;
-  final List<DrawPlan> rest;
-  final Map<String, int> why;
-  final List<int> indexCounts;
-  final int instanceCount;
-  final Uint8List? camera;
+  static void _copy(_Bytes to, _Bytes from) {
+    to.reset();
+    to._room(from.length);
+    to.bytes.setRange(0, from.length, from.bytes);
+    to.length = from.length;
+  }
 
   /// Puts the kept part into [f] and the frame's lists, the objects' bytes
   /// read again ([frameBlocks]: this frame's roles).
@@ -69,11 +79,12 @@ final class _KeptRows {
     List<int> indexCountsInto,
     Map<Uint8List, Uint8List> frameBlocks,
   ) {
-    f.instances.add(instances);
-    if (boxes.isNotEmpty) f.boxes.add(boxes);
-    f.materials.add(materials);
-    f.materialAt.addAll(materialAt);
-    for (final source in objectSources) {
+    f.instances.add(_instances.bytes, _instances.length);
+    if (_boxes.length > 0) f.boxes.add(_boxes.bytes, _boxes.length);
+    f.materials.add(_materials.bytes, _materials.length);
+    f.materialAt.addAll(_materialAt);
+    for (var k = 0; k < _objectSources.length; k++) {
+      final source = _objectSources[k];
       final ob = source.isEmpty ? frameBlocks[source] ?? source : source;
       final i = f.objects.length ~/ objectRow.stride;
       f.objectAt[ob] ??= i;
@@ -84,13 +95,18 @@ final class _KeptRows {
       }
     }
     // Fresh buckets each frame: their cluster counts are scaled per pass.
-    for (final (key, b, instances, clusters) in buckets) {
-      into[key] = _PulledBucket(b.first, b.scene, b.pool, b.arrays, b.index)
-        ..instances.addAll(instances)
-        ..clusters = clusters;
+    for (var k = 0; k < _buckets.length; k++) {
+      final b = _buckets[k];
+      into[_bucketKeys[k]] = _PulledBucket(
+        b.first,
+        b.scene,
+        b.pool,
+        b.arrays,
+        b.index,
+      )..clusters = _clusters[k];
     }
-    restInto.addAll(rest);
-    whyInto.addAll(why);
-    indexCountsInto.addAll(indexCounts);
+    restInto.addAll(_rest);
+    whyInto.addAll(_why);
+    indexCountsInto.addAll(_indexCounts);
   }
 }

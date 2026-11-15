@@ -197,7 +197,7 @@ extension _RunnerPulledAdd on FrameRunner {
       )
       ..setUint32(at + instanceRow['materialTextures'], layerAt)
       ..setUint32(at + instanceRow['bucket'], bucket.index);
-    bucket.instances.add(f.instanceCount++);
+    f.instanceCount++;
     bucket.clusters += (c.batch!.indexCount + 191) ~/ 192;
     f.indexCounts.add(c.batch!.indexCount);
   }

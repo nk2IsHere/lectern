@@ -837,12 +837,21 @@ class FrameRunner {
           view,
           _formatOf(format),
         );
-        last[blocks + i] = _TexelBound(
-          view.buffer,
-          view.offsetInBytes,
-          view.lengthInBytes,
-          format,
-        );
+        // The slot's own record changed in place (perf: one per bind).
+        if (had is _TexelBound) {
+          had
+            ..buffer = view.buffer
+            ..offset = view.offsetInBytes
+            ..length = view.lengthInBytes
+            ..format = format;
+        } else {
+          last[blocks + i] = _TexelBound(
+            view.buffer,
+            view.offsetInBytes,
+            view.lengthInBytes,
+            format,
+          );
+        }
         continue;
       }
       final texture = fresh
@@ -984,9 +993,9 @@ final class _StageInputs {
 /// A texel buffer a pass bound to a slot: its view and format.
 final class _TexelBound {
   _TexelBound(this.buffer, this.offset, this.length, this.format);
-  final gpu.DeviceBuffer buffer;
-  final int offset, length;
-  final String format;
+  gpu.DeviceBuffer buffer;
+  int offset, length;
+  String format;
 }
 
 /// The texel buffer an input the plan leaves out reads (zeros).

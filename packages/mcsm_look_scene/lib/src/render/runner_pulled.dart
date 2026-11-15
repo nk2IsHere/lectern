@@ -104,6 +104,9 @@ class _PoolGpu {
 
   /// By stream name (`POSITION`, `UV5`, `_COLOR_1`, …).
   final Map<String, gpu.BufferView> streams;
+
+  /// [_poolStream]'s answers by storage name.
+  final byStorage = <String, gpu.BufferView>{};
 }
 
 /// The render passes drawn in pulled form when the runner has cooked data
@@ -130,17 +133,23 @@ class _PulledFrame {
 
   /// Each object row's block as the draws bind it (a role's is read again
   /// each frame), and the rows' part as last made ([_KeptRows]).
-  final objectSources = <Uint8List>[];
+  final objectSources = KeptList<Uint8List>();
   _KeptRows? kept;
-  final objectAt = <Uint8List, int>{}, materialAt = <Uint8List, int>{};
-  final indexCounts = <int>[];
+
+  /// [kept]'s storage, refilled when the rows change (also while [kept] is
+  /// null).
+  final keptStore = _KeptRows();
+  final objectAt = KeptMap<Uint8List, int>.identity(),
+      materialAt = KeptMap<Uint8List, int>.identity();
+  final indexCounts = KeptList<int>();
 
   /// A prepare's state while its draws are added (_pulledAdd), kept from
-  /// frame to frame and cleared (perf: a closure and its context per
-  /// prepare, and three collections).
-  final rest = <DrawPlan>[];
-  final why = <String, int>{};
-  final buckets = <Object, _PulledBucket>{};
+  /// frame to frame and cleared, storage kept (perf: a closure and its
+  /// context per prepare, and collections that grew from empty each
+  /// frame).
+  final rest = KeptList<DrawPlan>();
+  final why = KeptMap<String, int>();
+  final buckets = KeptMap<Object, _PulledBucket>();
   bool keepable = true;
   int instanceCount = 0;
   Uint8List? camera, cameraSource;
@@ -171,8 +180,7 @@ class _PulledBucket {
   /// Its place in the frame's buckets: its indirect draw's.
   final int index;
 
-  /// This frame's instances (row indices) and their clusters.
-  final instances = <int>[];
+  /// This frame's clusters.
   int clusters = 0;
 }
 
@@ -310,10 +318,16 @@ String _samplerKey(SamplerState s) =>
 final _storageKeys = <String, String>{};
 final _poolKeys = <String, String>{};
 
+/// Each stage's storage names in order ([_RunnerPulled._pulledStage]).
+final _storageNames = Expando<List<String>>('pulled storage names');
+
 /// The pool's stream whose name, as `pool<name>` lower-cased without
 /// underscores, is [n]: a loop, where a closure per storage binding gave
 /// the stage a context each call.
-gpu.BufferView _poolStream(_PoolGpu pool, String n, String id, String name) {
+gpu.BufferView _poolStream(_PoolGpu pool, String n, String id, String name) =>
+    pool.byStorage[n] ?? (pool.byStorage[n] = _findStream(pool, n, id, name));
+
+gpu.BufferView _findStream(_PoolGpu pool, String n, String id, String name) {
   for (final key in pool.streams.keys) {
     final k = _poolKeys[key] ??= 'pool${key.replaceAll('_', '').toLowerCase()}';
     if (k == n) return pool.streams[key]!;
@@ -553,7 +567,7 @@ extension _RunnerPulled on FrameRunner {
         _pulledAdd(f, draws, i, bounds, rowCount);
       }
       f.kept = rows != null && f.keepable
-          ? _KeptRows.of(
+          ? f.keptStore.take(
               f,
               rows.plans,
               buckets,
@@ -823,13 +837,21 @@ extension _RunnerPulled on FrameRunner {
     final p = pulled!;
     final (clusters, instances, objects, materials) = views;
     final info = p.shaders.index.shaders[id]!;
-    for (final block in info.blocks) {
+    // By index, the storage names listed once per stage (perf: an iterator
+    // per walk, three walks per bucket a frame).
+    final blocks = info.blocks;
+    for (var k = 0; k < blocks.length; k++) {
+      final block = blocks[k];
       pass.bindUniform(
         _uniformSlot(shader, block.name),
         _uniform(host, res.blocks[block.name], block.rows * 16),
       );
     }
-    for (final name in info.storage.keys) {
+    final names = _storageNames[info] ??= info.storage.keys.toList(
+      growable: false,
+    );
+    for (var k = 0; k < names.length; k++) {
+      final name = names[k];
       // `Raw<Name>` (pulled_program.dart), as the shader index lists them.
       final n = _storageKeys[name] ??= name.toLowerCase().replaceFirst(
         'raw',
@@ -851,7 +873,9 @@ extension _RunnerPulled on FrameRunner {
       };
       pass.bindStorageBuffer(_bufferSlot(shader, name), view);
     }
-    for (final t in info.textures) {
+    final textures = info.textures;
+    for (var k = 0; k < textures.length; k++) {
+      final t = textures[k];
       if (t.name.startsWith('Sampler_sMaterialInput')) {
         final tex = b.arrays[t.name];
         if (tex == null) {

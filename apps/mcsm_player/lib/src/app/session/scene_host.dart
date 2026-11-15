@@ -1,5 +1,6 @@
 import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
 
@@ -104,19 +105,29 @@ class SceneHost {
   /// leaks and no write lands on them.
   void _tearDownDead(GameView game, SceneFrame? scene) {
     if (_realized.isEmpty) return;
-    final live = <SliceAgent>{
-      if (scene != null)
-        for (final i in scene.runtimeAgents) game.slice.agentAt(i),
-    };
-    for (final e in [..._realized.entries]) {
-      if (live.contains(e.key)) continue;
-      final (name, node) = e.value;
+    // The live set kept, the dead found before any copy (perf: a set and a
+    // copy of every realized entry each frame).
+    final live = _live..clear();
+    if (scene != null) {
+      final agents = scene.runtimeAgents;
+      for (var k = 0; k < agents.length; k++) {
+        live.add(game.slice.agentAt(agents[k]));
+      }
+    }
+    List<SliceAgent>? dead;
+    for (final a in _realized.keys) {
+      if (!live.contains(a)) (dead ??= []).add(a);
+    }
+    if (dead == null) return;
+    for (final a in dead) {
+      final (name, node) = _realized.remove(a)!;
       node.parent?.remove(node);
       binding.removeAgent(name, node);
-      _realized.remove(e.key);
-      _runtimeAgents.remove(e.key);
+      _runtimeAgents.remove(a);
     }
   }
+
+  final _live = KeptSet<SliceAgent>.identity();
 
   /// The scene's file (`adv_forestStage.scene`).
   final String sceneFile;
