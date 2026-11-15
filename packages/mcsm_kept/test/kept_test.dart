@@ -115,4 +115,29 @@ void main() {
     expect(i.length, 2);
     expect(i.contains(x), isTrue);
   });
+
+  test('lists add, read and cut as the default list, storage kept', () {
+    final l = KeptList<int>();
+    final ref = <int>[];
+    for (var i = 0; i < 100; i++) {
+      l.add(i);
+      ref.add(i);
+    }
+    expect(l, ref);
+    final room = l.capacity;
+    l.clear();
+    expect(l, isEmpty);
+    expect(l.capacity, room);
+    l.addAll([3, 1, 2]);
+    l.sort();
+    expect(l, [1, 2, 3]);
+    l[0] = 9;
+    expect(l.toList(), [9, 2, 3]);
+    l.length = 1;
+    expect(l, [9]);
+    expect(() => l[1], throwsRangeError);
+    expect(() => l.length = 5, throwsUnsupportedError);
+    final n = KeptList<int?>()..length = 2;
+    expect(n, [null, null]);
+  });
 }

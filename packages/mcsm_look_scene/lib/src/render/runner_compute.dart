@@ -198,11 +198,13 @@ final class _Access {
 
   /// The runner whose dispatch this is (null: a pass's own).
   final FrameRunner? runner;
-  final reads = <Object>{}, writes = <Object>{};
+  // Kept collections: cleared per barrier and dispatch (perf: the default
+  // ones gave their storage up on each clear).
+  final reads = KeptSet<Object>(), writes = KeptSet<Object>();
 
   /// The same in order, walked by index (a set's walk made an iterator per
   /// dispatch; perf).
-  final _readList = <Object>[], _writeList = <Object>[];
+  final _readList = KeptList<Object>(), _writeList = KeptList<Object>();
 
   void read(Object o) {
     if (reads.add(o)) _readList.add(o);

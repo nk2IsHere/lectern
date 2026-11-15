@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter_gpu/gpu.dart' as gpu;
+import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_render/mcsm_render.dart';
 import 'package:vector_math/vector_math.dart';
@@ -199,11 +200,13 @@ class FrameRunner {
   }
 
   /// _depthUnstored's walk (runner_stores.dart), kept from run to run.
-  final _unstored = LinkedHashSet<RenderPassPlan>.identity();
-  final _later = <String>{}, _lastSeen = <String>{}, _used = <String>{};
-  final _lastTarget = <String>[], _usedOrder = <String>[];
-  final _lastPass = <RenderPassPlan>[];
-  final _firstClears = <String, bool>{};
+  final _unstored = KeptSet<RenderPassPlan>.identity();
+  final _later = KeptSet<String>(),
+      _lastSeen = KeptSet<String>(),
+      _used = KeptSet<String>();
+  final _lastTarget = KeptList<String>(), _usedOrder = KeptList<String>();
+  final _lastPass = KeptList<RenderPassPlan>();
+  final _firstClears = KeptMap<String, bool>();
 
   final _loadShaders = <String>{}, _loadPngs = <String>{};
   final _loadPasses = <_PassCache>[];
