@@ -367,3 +367,51 @@ final class _TexelBound {
   int offset, length;
   String format;
 }
+
+/// A draw stage's inputs in its shader's interface order: its blocks with
+/// the bytes each binds, its textures (and which are texel buffers) and
+/// its sampler objects, found once by name. A plan's resources are not
+/// changed once made, and the runner's sampler for a state is always the
+/// same object, so a kept draw binds from these without a name lookup.
+final class _StageInputs {
+  _StageInputs(this.runner, this.id, this.info, StageResources res)
+    : blocks = [for (final b in info.blocks) res.blocks[b.name]],
+      bytes = [for (final b in info.blocks) b.rows * 16],
+      textures = [for (final t in info.textures) res.textures[t.name]],
+      texel = [
+        for (final t in info.textures)
+          t.type == 'textureBuffer' || t.type == 'utextureBuffer',
+      ],
+      samplers = [
+        for (final (slot, comparison) in info.samplers)
+          runner._sampler(
+            res.samplers[slot] ??
+                (comparison ? defaultCompareSampler : defaultSampler),
+          ),
+      ];
+  final FrameRunner runner;
+  final String id;
+  final ShaderRecord info;
+
+  /// The shader's slots, and its textures as resolved in [gen]
+  /// (FrameRunner._texGen).
+  _ShaderSlots? slots;
+  late final resolved = List<gpu.Texture?>.filled(textures.length, null);
+  int gen = -1;
+  final List<Uint8List?> blocks;
+  final List<int> bytes;
+
+  /// Each block's entry among the runner's views (runner_slots.dart
+  /// _stageUniform), for blocks of bytes; and its role's view, for frame
+  /// roles.
+  late final entries = List<_UniformView?>.filled(blocks.length, null);
+  late final roles = [
+    for (final b in blocks)
+      b != null && FrameRole.of(b) != null
+          ? runner._roleViews[b] ??= _RoleView()
+          : null,
+  ];
+  final List<TextureRef?> textures;
+  final List<bool> texel;
+  final List<gpu.McsmSampler> samplers;
+}

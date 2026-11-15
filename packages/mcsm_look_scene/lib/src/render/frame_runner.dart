@@ -818,8 +818,21 @@ class FrameRunner {
           view = _inline(b.isEmpty ? _frameBlocks[b] ?? b : b);
           format = ref.format;
         } else if (ref is BufferTextureRef) {
-          view = _bufferView(ref.ref);
-          format = ref.ref.format ?? 'R32G32B32A32_FLOAT';
+          // The slot's record checked before a view is made (perf: a view
+          // per texel bind a frame, most binding what they bound).
+          final r = ref.ref;
+          format = r.format ?? 'R32G32B32A32_FLOAT';
+          final had = last[blocks + i];
+          final buf = _current[r.buffer];
+          if (had is _TexelBound &&
+              buf != null &&
+              identical(had.buffer, buf) &&
+              had.offset == r.offset &&
+              had.length == (r.size ?? buf.sizeInBytes - r.offset) &&
+              had.format == format) {
+            continue;
+          }
+          view = _bufferView(r);
         } else {
           view = _inline(_zeroTexel);
           format = 'R32G32B32A32_FLOAT';
@@ -941,54 +954,6 @@ typedef _DrawSetup = ({
   List<gpu.DeviceBuffer> slots,
   Uint8List? inlineVertices,
 });
-
-/// A draw stage's inputs in its shader's interface order: its blocks with
-/// the bytes each binds, its textures (and which are texel buffers) and
-/// its sampler objects, found once by name. A plan's resources are not
-/// changed once made, and the runner's sampler for a state is always the
-/// same object, so a kept draw binds from these without a name lookup.
-final class _StageInputs {
-  _StageInputs(this.runner, this.id, this.info, StageResources res)
-    : blocks = [for (final b in info.blocks) res.blocks[b.name]],
-      bytes = [for (final b in info.blocks) b.rows * 16],
-      textures = [for (final t in info.textures) res.textures[t.name]],
-      texel = [
-        for (final t in info.textures)
-          t.type == 'textureBuffer' || t.type == 'utextureBuffer',
-      ],
-      samplers = [
-        for (final (slot, comparison) in info.samplers)
-          runner._sampler(
-            res.samplers[slot] ??
-                (comparison ? defaultCompareSampler : defaultSampler),
-          ),
-      ];
-  final FrameRunner runner;
-  final String id;
-  final ShaderRecord info;
-
-  /// The shader's slots, and its textures as resolved in [gen]
-  /// (FrameRunner._texGen).
-  _ShaderSlots? slots;
-  late final resolved = List<gpu.Texture?>.filled(textures.length, null);
-  int gen = -1;
-  final List<Uint8List?> blocks;
-  final List<int> bytes;
-
-  /// Each block's entry among the runner's views (runner_slots.dart
-  /// _stageUniform), for blocks of bytes; and its role's view, for frame
-  /// roles.
-  late final entries = List<_UniformView?>.filled(blocks.length, null);
-  late final roles = [
-    for (final b in blocks)
-      b != null && FrameRole.of(b) != null
-          ? runner._roleViews[b] ??= _RoleView()
-          : null,
-  ];
-  final List<TextureRef?> textures;
-  final List<bool> texel;
-  final List<gpu.McsmSampler> samplers;
-}
 
 /// The texel buffer an input the plan leaves out reads (zeros).
 final _zeroTexel = Uint8List(16);
