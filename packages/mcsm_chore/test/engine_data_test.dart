@@ -169,7 +169,8 @@ void main() {
       }
       for (final m in [1.0, 10.5]) {
         if (!cams.containsKey(m) && c.time >= m) {
-          cams[m] = s['cam_cutsceneChore']!.mover!.translation;
+          // A copy: a state's values are refilled frames later.
+          cams[m] = Vector3.copy(s['cam_cutsceneChore']!.mover!.translation);
         }
       }
     }

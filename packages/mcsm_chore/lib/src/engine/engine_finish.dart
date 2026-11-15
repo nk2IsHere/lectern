@@ -284,20 +284,33 @@ extension ChoreEngineFinish on ChoreEngine {
         _moverRotation[key] = qslerp(prev, [q.x, q.y, q.z, q.w], m.coverage);
       }
     }
-    // Kept out of the frame's arena, in one of the agent's two kept states.
-    return _stateFor(agent)._refill(
+    // Copied out of the frame's arena into one of the agent's two kept
+    // states' own values.
+    final s = _stateFor(agent);
+    return s._refill(
       pose,
       properties,
-      driven ? m.main!.kept : null,
+      driven ? s._ownMover = _into(s._ownMover, m.main!) : null,
       driven ? m.coverage : 0,
-      m != null && m.hasAdditive ? m.additive!.kept : null,
+      m != null && m.hasAdditive
+          ? s._ownMoverAdditive = _into(s._ownMoverAdditive, m.additive!)
+          : null,
       absolutePose,
       transientProperties,
-      rel != null && rel.hasMain ? rel.main!.kept : null,
+      rel != null && rel.hasMain
+          ? s._ownRelative = _into(s._ownRelative, rel.main!)
+          : null,
       rel != null && rel.hasMain ? rel.coverage : 0,
-      tr != null && tr.hasMain ? tr.main!.kept : null,
+      tr != null && tr.hasMain
+          ? s._ownTransientMover = _into(s._ownTransientMover, tr.main!)
+          : null,
       tr != null && tr.hasMain ? tr.coverage : 0,
-      tr != null && tr.hasAdditive ? tr.additive!.kept : null,
+      tr != null && tr.hasAdditive
+          ? s._ownTransientAdditive = _into(
+              s._ownTransientAdditive,
+              tr.additive!,
+            )
+          : null,
     );
   }
 
@@ -431,3 +444,11 @@ bool _sameRotation(List<double> l, Quaternion q) =>
     _sameBits(l[3], q.w);
 
 bool _sameBits(double a, double b) => a == b && a.isNegative == b.isNegative;
+
+/// [v]'s values in [own] (made the first time): a kept state's own copy.
+JointValue _into(JointValue? own, JointValue v) {
+  final o = own ?? JointValue(Quaternion(0, 0, 0, 0), Vector3.zero());
+  o.rotation.setFrom(v.rotation);
+  o.translation.setFrom(v.translation);
+  return o;
+}

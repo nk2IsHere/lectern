@@ -628,10 +628,27 @@ class AgentWorld {
     if (identical(out, next)) {
       _movers.remove(key);
     } else {
-      // As the node holds it (the session's nodes round to f32).
-      _movers[key] = _MoverState(agent, next, nodes.anchor(agent) ?? out);
+      // As the node holds it (the session's nodes round to f32). A value of
+      // the state's own is copied: the chore engine refills its states'
+      // values in place two frames on.
+      _movers[key] = _MoverState(
+        agent,
+        _kept(next, s),
+        _kept(nodes.anchor(agent) ?? out, s),
+      );
     }
   }
+
+  /// [v], or a copy when it is one of [s]'s mover values.
+  static JointValue _kept(JointValue v, AgentState? s) =>
+      s != null &&
+          (identical(v, s.mover) ||
+              identical(v, s.moverAdditive) ||
+              identical(v, s.relative) ||
+              identical(v, s.moverTransient) ||
+              identical(v, s.moverTransientAdditive))
+      ? JointValue(Quaternion.copy(v.rotation), Vector3.copy(v.translation))
+      : v;
 
   /// Mover+0x10 against the node (the Mover's step 2): rotations exactly,
   /// translations within |Δt|² < 1e-8.

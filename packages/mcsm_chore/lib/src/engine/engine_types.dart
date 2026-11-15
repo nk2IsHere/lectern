@@ -39,6 +39,13 @@ class AgentState {
   /// The maps a kept state's properties are refilled into ([_finish]).
   KeptMap<String, Object?>? _ownProps, _ownTransient;
 
+  /// The values a kept state's movers are copied into (_withMoversOf; the
+  /// arena's go at the frame's end, and a copy per mover a frame was
+  /// garbage). Nothing keeps a state's mover past the state (the world
+  /// copies the one it keeps: AgentWorld._move).
+  JointValue? _ownMover, _ownMoverAdditive, _ownRelative;
+  JointValue? _ownTransientMover, _ownTransientAdditive;
+
   /// [AgentState.of]'s fields written into this one (the engine's kept
   /// states, [ChoreEngine._stateFor]).
   AgentState _refill(
