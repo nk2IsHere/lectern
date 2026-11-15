@@ -211,8 +211,9 @@ Uint8List lightEnvBuffer(
   int variant = 1,
   required double cameraY,
   KeyShadow? keyShadow,
+  bool scratch = false,
 }) {
-  final b = ConstantBlock(members);
+  final b = scratch ? ConstantBlock.scratch(members) : ConstantBlock(members);
   final key = variant == 0 || group >= keyLightGroups
       ? -1
       : frame.keyOf[view][group];
@@ -312,22 +313,26 @@ Uint8List lightEnvBuffer(
 
 /// BufferLightAmbient for light group [group]: its ambient light's first
 /// four coefficients per colour channel, band 0 then x, y, z.
+/// [scratch]: into [ConstantBlock.scratch].
 Uint8List lightAmbientBuffer(
   Map<String, BufferMember> members,
   LightFrame frame,
-  int group,
-) {
-  final b = ConstantBlock(members);
+  int group, {
+  bool scratch = false,
+}) {
+  final b = scratch ? ConstantBlock.scratch(members) : ConstantBlock(members);
   final sh = frame.ambient[group];
-  for (final (i, name) in [
-    (0, 'sLightAmbientSHR'),
-    (1, 'sLightAmbientSHG'),
-    (2, 'sLightAmbientSHB'),
-  ]) {
-    b.set(name, [sh[i], sh[12 + i], sh[4 + i], sh[8 + i]]);
+  for (var i = 0; i < 3; i++) {
+    b.put4(_ambientNames[i], sh[i], sh[12 + i], sh[4 + i], sh[8 + i]);
   }
   return b.bytes;
 }
+
+const _ambientNames = [
+  'sLightAmbientSHR',
+  'sLightAmbientSHG',
+  'sLightAmbientSHB',
+];
 
 /// The f32 → f16 conversion the exe packs its halves with: round to
 /// nearest even, overflow to infinity, NaN to 0x7fff, and the hardware's

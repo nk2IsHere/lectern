@@ -18,6 +18,19 @@ typedef BufferMember = ({int type, int count, int offset});
 class ConstantBlock {
   ConstantBlock(this.members) : scalars = Float32List(blockSize(members));
 
+  /// Over a scratch of [members]' size, zeroed, kept per member table: its
+  /// bytes hold only until the next scratch block of the same table, so a
+  /// caller copies what it keeps (perf: a new block to compare with the
+  /// kept one each frame).
+  ConstantBlock.scratch(this.members) : scalars = _scratchOf(members);
+
+  static Float32List _scratchOf(Map<String, BufferMember> members) {
+    final s = _scratch[members] ??= Float32List(blockSize(members));
+    return s..fillRange(0, s.length, 0);
+  }
+
+  static final _scratch = Expando<Float32List>('constant block scratch');
+
   final Map<String, BufferMember> members;
   final Float32List scalars;
   late final Uint32List _bits = scalars.buffer.asUint32List();
@@ -34,6 +47,16 @@ class ConstantBlock {
   /// Writes [v] from the start of [name] (array element [element]).
   void set(String name, List<double> v, {int element = 0}) =>
       scalars.setAll(_at(name, element), v);
+
+  /// Writes four floats from the start of [name] (`set` without a list).
+  void put4(String name, double a, double b, double c, double d) {
+    final at = _at(name, 0);
+    scalars
+      ..[at] = a
+      ..[at + 1] = b
+      ..[at + 2] = c
+      ..[at + 3] = d;
+  }
 
   /// Writes one float.
   void put(String name, double v, {int element = 0}) =>
