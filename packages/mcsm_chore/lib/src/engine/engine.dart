@@ -657,8 +657,16 @@ class ChoreEngine {
   static final _trs = Float64List(7);
 
   /// [_joint] of [Control.transformInto]'s output ([_trs]).
-  static JointValue _jointOf(Float64List t) =>
-      JointValue(Quaternion(t[0], t[1], t[2], t[3]), Vector3(t[4], t[5], t[6]));
+  ///
+  /// In the frame's arena while one is active: a mover value lives within
+  /// its evaluation (copied out by [JointValue.kept] where it outlives it;
+  /// perf: a value, a quaternion and a vector per mover value a frame).
+  static JointValue _jointOf(Float64List t) {
+    final v = freshJoint();
+    v.rotation.setValues(t[0], t[1], t[2], t[3]);
+    v.translation.setValues(t[4], t[5], t[6]);
+    return v;
+  }
 
   static JointValue _joint(Trs t) => JointValue(
     Quaternion(t.rotation[0], t.rotation[1], t.rotation[2], t.rotation[3]),
