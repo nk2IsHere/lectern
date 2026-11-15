@@ -121,9 +121,6 @@ class PostDraws {
 
   static final _keptCameras = Expando<Map<int, ConstantBlock>>('post cameras');
 
-  Map<String, Uint8List> _blocks(String id, Map<String, Uint8List> offered) =>
-      _blocksInto(id, offered, <String, Uint8List>{});
-
   Map<String, Uint8List> _blocksInto(
     String id,
     Map<String, Uint8List> offered,
@@ -284,17 +281,18 @@ class PostDraws {
     Map<String, StorageRef> storage = const {},
   }) {
     if (prog == null) return;
-    context.dispatch(
+    // The shader's blocks in scratch: read, not kept (dispatchFrom).
+    context.dispatchFrom(
       name,
       prog,
       groups,
-      StageResources(
-        blocks: _blocks(prog.passes[0].compute!, blocks),
-        textures: {...textures},
-        storage: {...storage},
-      ),
+      blocks: _blocksInto(prog.passes[0].compute!, blocks, _offered..clear()),
+      textures: textures,
+      storage: storage,
     );
   }
+
+  static final _offered = <String, Uint8List>{};
 
   /// Declares a private target of the post chain.
   String target(String name, int w, int h, String format) =>

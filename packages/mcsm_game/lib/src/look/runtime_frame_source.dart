@@ -360,7 +360,7 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
   double _agentsAt = double.nan;
 
   @override
-  Iterable<SceneAgent> get agents {
+  List<SceneAgent> get agents {
     final t = runtime.time;
     if (_agents case final a? when _agentsAt == t) return a;
     _agentsAt = t;

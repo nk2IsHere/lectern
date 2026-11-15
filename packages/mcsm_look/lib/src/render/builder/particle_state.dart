@@ -135,14 +135,17 @@ class FrameParticles {
     final dt = source.step;
     final group = source.propKeys('module_vfx_group.prop');
     _groups.clear();
-    for (final a in source.agents) {
+    final agents = source.agents;
+    for (var i = 0; i < agents.length; i++) {
+      final a = agents[i];
       if (!_kinds(a).$3) continue;
       final world = Matrix4.fromFloat32List(Float32List.fromList(a.world));
       for (final g in affectorGroups(a.keys)) {
         addAffector(_groups.putIfAbsent(g, ParticleGroup.new), a.keys, world);
       }
     }
-    for (final a in source.agents) {
+    for (var i = 0; i < agents.length; i++) {
+      final a = agents[i];
       final (emitter, list, _, nested) = _kinds(a);
       if (emitter) _update(a.name, a, a.keys, dt);
       if (group == null) continue;

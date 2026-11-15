@@ -316,21 +316,19 @@ final class ScreenDrawKeep {
     }
     final last = kept[occurrence];
     final r = d.resources;
-    if (last != null) {
-      final lr = last.resources;
-      if (last.shader == d.shader &&
-          _sameInts(last.groups, d.groups) &&
-          (last.indirect == null
-              ? d.indirect == null
-              : d.indirect != null && _sameRef(last.indirect!, d.indirect!)) &&
-          _sameBlocks(lr.blocks, r.blocks) &&
-          _sameTextures(lr.textures, r.textures) &&
-          _sameSamplers(lr.samplers, r.samplers) &&
-          _sameStorage(lr.storage, r.storage)) {
-        _give(lr.blocks, r.blocks, frameBlocks);
-        return last;
-      }
-    }
+    final hit = matchDispatch(
+      d.name,
+      occurrence,
+      d.shader,
+      d.groups,
+      d.indirect,
+      r.blocks,
+      r.textures,
+      r.samplers,
+      r.storage,
+      frameBlocks,
+    );
+    if (hit != null) return hit;
     // The blocks against the kept dispatch's, under a slot of its own.
     if (last != null) keep(slot, occurrence, _asDraw(last));
     final made = DispatchPlan(
@@ -356,6 +354,42 @@ final class ScreenDrawKeep {
     kept[occurrence] = made;
     keep(slot, occurrence, _asDraw(made));
     return made;
+  }
+
+  /// The dispatch of [name] at [occurrence] last frame when one made of
+  /// these would run the same ([keptDispatch]'s comparison, without the
+  /// dispatch made: FrameContext.dispatchFrom), its role blocks given this
+  /// frame's bytes; else null.
+  DispatchPlan? matchDispatch(
+    String name,
+    int occurrence,
+    String shader,
+    List<int> groups,
+    BufferRef? indirect,
+    Map<String, Uint8List> blocks,
+    Map<String, TextureRef> textures,
+    Map<int, SamplerState> samplers,
+    Map<String, StorageRef> storage,
+    Map<Uint8List, Uint8List> frameBlocks,
+  ) {
+    final kept = _dispatches[name];
+    if (kept == null || occurrence >= kept.length) return null;
+    final last = kept[occurrence];
+    if (last == null) return null;
+    final lr = last.resources;
+    if (last.shader == shader &&
+        _sameInts(last.groups, groups) &&
+        (last.indirect == null
+            ? indirect == null
+            : indirect != null && _sameRef(last.indirect!, indirect)) &&
+        _sameBlocks(lr.blocks, blocks) &&
+        _sameTextures(lr.textures, textures) &&
+        _sameSamplers(lr.samplers, samplers) &&
+        _sameStorage(lr.storage, storage)) {
+      _give(lr.blocks, blocks, frameBlocks);
+      return last;
+    }
+    return null;
   }
 
   /// A dispatch's blocks as a draw slot holds them ([blocks] reads a

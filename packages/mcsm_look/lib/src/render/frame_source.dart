@@ -127,7 +127,7 @@ abstract interface class FrameSource {
 
   /// The scene agent's keys (fog, post, HBAO and glow settings).
   KeyValue get sceneKeys;
-  Iterable<SceneAgent> get agents;
+  List<SceneAgent> get agents;
 
   /// The frame's game-time step in seconds (scaled by the time scale).
   double get step;

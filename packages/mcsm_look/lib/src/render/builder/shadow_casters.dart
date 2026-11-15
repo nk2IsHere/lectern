@@ -45,13 +45,17 @@ ShadowSceneBounds _build(BuildFrame f) {
   final lo = [double.infinity, double.infinity, double.infinity];
   final hi = [-double.infinity, -double.infinity, -double.infinity];
   final boxes = _boxes[f.memory] ??= {};
-  for (final a in f.source.agents) {
+  final agents = f.source.agents;
+  for (var ai = 0; ai < agents.length; ai++) {
+    final a = agents[ai];
     // Only the light environment's objects make the box: BeaconTown's sky
     // dome (its shadow cast off) and beacon beams (their materials' cast
     // off) stay out, and the exe's box there is the town's. [ORACLE2 ep201
     // BeaconTown, tag walk2-struggle: BufferShadow's scene box]
     if (!a.visible || !castsEnvShadow(f, a)) continue;
-    for (final stem in a.meshes) {
+    final meshes = a.meshes;
+    for (var mi = 0; mi < meshes.length; mi++) {
+      final stem = meshes[mi];
       if (meshHidden(f, a, stem)) continue;
       final mesh = f.builder.assets.streams(stem);
       final box = mesh?.boundingBox;
@@ -218,9 +222,10 @@ bool _inAgentOrder(
   int n,
 ) {
   var r = 0;
-  for (final a in f.source.agents) {
+  final agents = f.source.agents;
+  for (var i = 0; i < agents.length; i++) {
     if (r == n) return true;
-    if (identical(draws[starts[r]].agent, a)) r++;
+    if (identical(draws[starts[r]].agent, agents[i])) r++;
   }
   return r == n;
 }

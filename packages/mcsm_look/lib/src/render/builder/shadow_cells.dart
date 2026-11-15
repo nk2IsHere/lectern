@@ -40,8 +40,9 @@ final _cascadeNames = <String, List<String>>{};
 
 ShadowCells _allocate(BuildFrame f) {
   final alive = _alive..clear();
-  for (final a in f.source.agents) {
-    alive.add(a.name);
+  final agents = f.source.agents;
+  for (var i = 0; i < agents.length; i++) {
+    alive.add(agents[i].name);
   }
   final atlas = shadowAtlas(f)..beginFrame(alive);
   EnvLight? key;

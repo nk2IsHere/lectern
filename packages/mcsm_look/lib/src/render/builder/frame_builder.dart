@@ -278,7 +278,9 @@ class BuildFrame {
     final envs = _envScratch..clear();
     final groups = _groupScratch..clear();
     final kinds = memory.agentMemo['light kinds'] ??= {};
-    for (final a in source.agents) {
+    final agents = source.agents;
+    for (var i = 0; i < agents.length; i++) {
+      final a = agents[i];
       // Which of the light kinds the agent is, from its keys.
       var kind = agentMemoGet(kinds, a);
       if (identical(kind, agentMemoMiss)) {

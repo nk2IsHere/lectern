@@ -221,8 +221,7 @@ void _draws(BuildFrame u, int k, String target) {
       ..keys.add(key)
       ..draws.add(_restated(draw, d));
   }
-  final all = u.source.agents;
-  final agents = all is List<SceneAgent> ? all : all.toList();
+  final agents = u.source.agents;
   for (var ai = 0; ai < agents.length; ai++) {
     final a = agents[ai];
     final t = uiTextDraws(u, a);

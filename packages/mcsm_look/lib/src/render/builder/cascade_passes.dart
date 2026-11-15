@@ -53,7 +53,10 @@ void _cascadeSet(
   final c = f.context;
   final count = cells.length;
   final lambda = cascadeSets[light.shadowQuality].$2;
-  final layers = [for (final cell in cells) cell.layer];
+  final layers = _layers..clear();
+  for (final cell in cells) {
+    layers.add(cell.layer);
+  }
   // The main pass's key-light block takes the cascades' atlas layers; the
   // matrices stay unfitted, the GPU fit's buffer holds them.
   f.keyShadow = _keyShadowOf(f.keyShadow, count, layers);
@@ -81,23 +84,17 @@ void _cascadeSet(
     auto ? 'CS_ShadowCascades_Auto' : 'CS_ShadowCascades_Manual',
   );
   if (fit == null) return;
-  c.dispatch(
+  // From kept maps, made into a dispatch only when it changed
+  // (dispatchFrom).
+  c.dispatchFrom(
     'cascadeFit',
     fit,
-    [count, 1, 1],
-    StageResources(
-      blocks: {'BufferCamera': camera, 'BufferShadow': view},
-      textures: {
-        if (auto)
-          'sBufferDepthRange': BufferTextureRef(
-            BufferRef(TargetNames.depthRange, format: 'R32G32B32A32_FLOAT'),
-          ),
-      },
-      storage: {
-        'u0': const BufferRef(_cascades, format: 'R32G32B32A32_FLOAT'),
-        'u1': const BufferRef(_blurArgs, format: 'R32_UINT'),
-      },
-    ),
+    _fitGroups..[0] = count,
+    blocks: _fitBlocks
+      ..['BufferCamera'] = camera
+      ..['BufferShadow'] = view,
+    textures: auto ? _fitAuto : const {},
+    storage: _fitStorage,
   );
   // With rows the unskinned casters are rows of the cascade pass
   // (_cascadeRows) and only the skinned ones are culled and dispatched for
@@ -167,6 +164,19 @@ void _cascadeSet(
   }
 }
 
+final _layers = KeptList<int>();
+final _fitGroups = [0, 1, 1];
+final _fitBlocks = <String, Uint8List>{};
+const _fitAuto = <String, TextureRef>{
+  'sBufferDepthRange': BufferTextureRef(
+    BufferRef(TargetNames.depthRange, format: 'R32G32B32A32_FLOAT'),
+  ),
+};
+const _fitStorage = <String, StorageRef>{
+  'u0': BufferRef(_cascades, format: 'R32G32B32A32_FLOAT'),
+  'u1': BufferRef(_blurArgs, format: 'R32_UINT'),
+};
+
 /// The cascade view's BufferShadow: the frame's camera, the light's view
 /// from a camera at the scene's centre moved back along the light by 0.7 of
 /// the scene box's diagonal, the scene box, the light's softness, the set's
@@ -181,6 +191,77 @@ Uint8List _cascadeView(
   double lambda,
 ) {
   final lo = scene.min, hi = scene.max;
+  final cam = f.view;
+  final near = _f(cam.near), far = _f(cam.far);
+  final (minDepth, maxDepth) = _depthRange(f, near, far);
+  // Last frame's block while what it is made of holds (perf: the lists,
+  // two view matrices, a shadow view and a block a frame).
+  final now = _viewNow;
+  for (var j = 0; j < 3; j++) {
+    now
+      ..[j] = lo[j]
+      ..[3 + j] = hi[j]
+      ..[6 + j] = dir[j]
+      ..[9 + j] = cam.position[j];
+  }
+  for (var j = 0; j < 4; j++) {
+    now
+      ..[12 + j] = light.rotation[j]
+      ..[16 + j] = cam.rotation[j];
+  }
+  now
+    ..[20] = far
+    ..[21] = minDepth
+    ..[22] = maxDepth
+    ..[23] = light.shadowSoftness
+    ..[24] = lambda
+    ..[25] = count.toDouble();
+  final same =
+      _viewBytes != null &&
+      identical(_viewIndex, f.index) &&
+      _sameBits(_viewAt, now);
+  if (same) return _viewBytes!;
+  _viewAt.setAll(0, now);
+  _viewIndex = f.index;
+  return _viewBytes = _newCascadeView(
+    f,
+    light,
+    dir,
+    scene,
+    count,
+    lambda,
+    far,
+    minDepth,
+    maxDepth,
+  );
+}
+
+final _viewAt = Float64List(26), _viewNow = Float64List(26);
+
+/// The same values, bit for bit.
+bool _sameBits(Float64List a, Float64List b) {
+  for (var i = 0; i < a.length; i++) {
+    final x = a[i], y = b[i];
+    if (x != y || x.isNegative != y.isNegative) return false;
+  }
+  return true;
+}
+Uint8List? _viewBytes;
+Object? _viewIndex;
+
+Uint8List _newCascadeView(
+  BuildFrame f,
+  EnvLight light,
+  List<double> dir,
+  ShadowSceneBounds scene,
+  int count,
+  double lambda,
+  double far,
+  double minDepth,
+  double maxDepth,
+) {
+  final lo = scene.min, hi = scene.max;
+  final cam = f.view;
   final half = _f(0.5);
   final centre = [for (var i = 0; i < 3; i++) _f(_f(lo[i] + hi[i]) * half)];
   final d = [for (var i = 0; i < 3; i++) _f(hi[i] - lo[i])];
@@ -191,9 +272,6 @@ Uint8List _cascadeView(
   final pos = [
     for (var i = 0; i < 3; i++) _f(centre[i] - _f(_f(diag * dir[i]) * back)),
   ];
-  final cam = f.view;
-  final near = _f(cam.near), far = _f(cam.far);
-  final (minDepth, maxDepth) = _depthRange(f, near, far);
   return buildBufferShadow(
     ShadowView.cascades(
       cameraView: viewMatrix(cam.rotation, cam.position),
@@ -300,7 +378,7 @@ KeyShadow _keyShadowOf(KeyShadow from, int count, List<int> layers) {
   return _lastKeyShadow = KeyShadow(
     matrices: from.matrices.take(count).toList(),
     viewports: from.viewports.take(count).toList(),
-    layers: layers,
+    layers: List.of(layers, growable: false),
     fadeDistance: from.fadeDistance,
     maxDistance: from.maxDistance,
     distanceUnit: from.distanceUnit,
@@ -464,8 +542,9 @@ void _blurs(BuildFrame f, List<int> layers, TextureRef cascadesTex) {
       final prog = progs[j];
       if (prog == null) continue;
       // With the frame's keep, each dispatch's inputs are kept and only its
-      // blocks refilled (the keep reads them and copies what it keeps;
-      // perf: 32 dispatches' maps, references and names a frame).
+      // blocks refilled, and a dispatch made only when it changed
+      // (dispatchFrom reads them; perf: 32 dispatches' maps, references,
+      // names and plans a frame).
       if (c.screens != null) {
         final k = _blurKept[cascade * 8 + j];
         final kept = k != null && k.holds(temp, layer, cascadesTex, prog)
@@ -485,11 +564,14 @@ void _blurs(BuildFrame f, List<int> layers, TextureRef cascadesTex) {
           simple,
           kept.resources.blocks..clear(),
         );
-        c.dispatch(
+        final r = kept.resources;
+        c.dispatchFrom(
           kept.name,
           prog,
           const [0, 0, 0],
-          kept.resources,
+          blocks: r.blocks,
+          textures: r.textures,
+          storage: r.storage,
           indirect: kept.indirect,
         );
         continue;

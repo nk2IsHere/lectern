@@ -280,6 +280,56 @@ class FrameContext {
     passes.add(screens.keptDispatch(d, n, frameBlocks));
   }
 
+  /// A dispatch of [program] over [groups] binding the caller's maps, which
+  /// are read, never kept: last frame's dispatch of the slot again when it
+  /// runs the same, without a dispatch or its resources made (perf: the
+  /// blurs, fits and post computes made both each frame to find them
+  /// unchanged); else [dispatch] with copies of the maps.
+  void dispatchFrom(
+    String name,
+    Program program,
+    List<int> groups, {
+    Map<String, Uint8List> blocks = const {},
+    Map<String, TextureRef> textures = const {},
+    Map<int, SamplerState> samplers = const {},
+    Map<String, StorageRef> storage = const {},
+    BufferRef? indirect,
+  }) {
+    final screens = this.screens;
+    if (screens != null) {
+      final n = (_dispatchCount[name] ?? -1) + 1;
+      final hit = screens.matchDispatch(
+        name,
+        n,
+        program.passes[0].compute!,
+        groups,
+        indirect,
+        blocks,
+        textures,
+        samplers,
+        storage,
+        frameBlocks,
+      );
+      if (hit != null) {
+        _dispatchCount[name] = n;
+        passes.add(hit);
+        return;
+      }
+    }
+    dispatch(
+      name,
+      program,
+      [...groups],
+      StageResources(
+        blocks: {...blocks},
+        textures: {...textures},
+        samplers: {...samplers},
+        storage: {...storage},
+      ),
+      indirect: indirect,
+    );
+  }
+
   /// Dispatches of each name so far this frame.
   final _dispatchCount = <String, int>{};
 }
