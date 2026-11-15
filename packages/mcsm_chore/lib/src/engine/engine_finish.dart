@@ -1,15 +1,15 @@
 part of 'engine.dart';
 
 extension ChoreEngineFinish on ChoreEngine {
-  /// The private look-at nodes of [agent] onto its [posed] joints: node
+  /// The private look-at nodes of [agent] onto its posed joints: node
   /// `<host>:procedural look` sits between the host and its parent with a
   /// zero translation, so the host's local becomes (P·Q, P·T). The absolute
   /// pose (the look-at's stage-0 source, bones only) doesn't see it.
-  void _applyPrivateLooks(
-    String agent,
-    _Parts? parts,
-    void Function(int joint, JointValue Function(JointValue) f) update,
-  ) {
+  ///
+  /// Returns the looks held after [parts] (null: none), which the caller
+  /// composes onto its pose in their order: a callback capturing the pose
+  /// gave every agent a context each frame (perf).
+  Map<int, JointValue>? _privateLooks(String agent, _Parts? parts) {
     final key = lowerName(agent);
     final posted = parts?.private ?? const {};
     var held = _privateHeld[key];
@@ -23,12 +23,13 @@ extension ChoreEngineFinish on ChoreEngine {
         ).kept;
       }
     }
-    if (held == null) return;
-    for (final MapEntry(key: j, value: p) in held.entries) {
-      final r = p.rotation;
-      if (r.x == 0 && r.y == 0 && r.z == 0) continue;
-      update(j, (v) => ChoreEngine._compose(p, v));
-    }
+    return held;
+  }
+
+  /// Whether private look [p] turns its host (a zero rotation leaves it).
+  static bool _turns(JointValue p) {
+    final r = p.rotation;
+    return !(r.x == 0 && r.y == 0 && r.z == 0);
   }
 
   /// An agent's values of the frame ([evaluateValues]): its properties
@@ -161,7 +162,11 @@ extension ChoreEngineFinish on ChoreEngine {
         absolutes[j] = keptMain;
         values[j] = keptMain;
       }
-      _applyPrivateLooks(agent, parts, (j, f) => posed[j] = f(posed[j]));
+      if (_privateLooks(agent, parts) case final held?) {
+        for (final MapEntry(key: j, value: p) in held.entries) {
+          if (_turns(p)) posed[j] = ChoreEngine._compose(p, posed[j]);
+        }
+      }
       current
         ..lastPosed = posed
         ..lastAbsolute = absolutes;
@@ -200,10 +205,13 @@ extension ChoreEngineFinish on ChoreEngine {
         }
         a0[joint.name] = current[joint.name] = keptMain;
       }
-      _applyPrivateLooks(agent, parts, (j, f) {
-        final name = sk.joints[j].name;
-        if (p0[name] case final v?) p0[name] = f(v);
-      });
+      if (_privateLooks(agent, parts) case final held?) {
+        for (final MapEntry(key: j, value: p) in held.entries) {
+          if (!_turns(p)) continue;
+          final name = sk.joints[j].name;
+          if (p0[name] case final v?) p0[name] = ChoreEngine._compose(p, v);
+        }
+      }
       pose = p0;
       absolute = a0;
     }

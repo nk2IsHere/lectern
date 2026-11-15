@@ -296,7 +296,7 @@ class ChoreEngine {
   /// agent. Agents driven once stay in the result (at rest when released).
   /// The frame's intermediate joint values (perf; [JointArena]): recycled
   /// at the start of each [evaluate]. What outlives the frame is kept
-  /// (copied) in [_finish], [_applyPrivateLooks] and [_withMovers].
+  /// (copied) in [_finish], [_privateLooks] and [_withMovers].
   final _arena = JointArena()
     ..poison = Platform.environment['MCSM_ARENA_POISON'] != null;
 
