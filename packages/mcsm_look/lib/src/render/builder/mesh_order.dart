@@ -1,4 +1,3 @@
-import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -22,8 +21,11 @@ import 'mesh_draws.dart';
 /// the filters), so the agents' runs are taken last first; a list where an
 /// agent comes back after another is grouped by name.
 List<MeshDraw> _listOrder(List<MeshDraw> draws) {
-  final starts = <int>[];
-  final seen = LinkedHashSet<SceneAgent>.identity();
+  if (draws.isEmpty) return <MeshDraw>[];
+  // The runs found in kept scratch, the list made once at its length
+  // (perf: a set, the starts and a list grown by ranges per call).
+  final starts = _runStarts..clear();
+  final seen = _runSeen..clear();
   SceneAgent? last;
   for (var i = 0; i < draws.length; i++) {
     final a = draws[i].agent;
@@ -32,14 +34,19 @@ List<MeshDraw> _listOrder(List<MeshDraw> draws) {
     starts.add(i);
     last = a;
   }
-  final out = <MeshDraw>[];
-  var end = draws.length;
+  final out = List<MeshDraw>.filled(draws.length, draws[0], growable: true);
+  var end = draws.length, at = 0;
   for (var r = starts.length - 1; r >= 0; r--) {
-    out.addAll(draws.getRange(starts[r], end));
+    for (var i = starts[r]; i < end; i++) {
+      out[at++] = draws[i];
+    }
     end = starts[r];
   }
   return out;
 }
+
+final _runStarts = KeptList<int>();
+final _runSeen = KeptSet<SceneAgent>.identity();
 
 List<MeshDraw> _listOrderByName(List<MeshDraw> draws) {
   final byAgent = <String, List<MeshDraw>>{};

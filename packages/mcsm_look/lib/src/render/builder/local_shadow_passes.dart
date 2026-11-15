@@ -90,13 +90,22 @@ void addLocalShadows(BuildFrame f) {
 /// draws the moving ones (not `Render Static`), its cached map the static
 /// ones. [ORACLE2 ep201 Treasure Room Intro, passes 4, 9, 10: one pedestal
 /// object each] [INF]
-List<MeshDraw> localCasters(BuildFrame f, EnvLight l) => [
+List<MeshDraw> localCasters(BuildFrame f, EnvLight l) =>
+    (_lightCasters[f] ??= {})[l] ??= _newLocalCasters(f, l);
+
+// Once per frame and light: the cells ask whether a light has any, its
+// passes draw them (perf: a list per ask).
+List<MeshDraw> _newLocalCasters(BuildFrame f, EnvLight l) => [
   for (final d in _envCasters[f] ??= [
     for (final d in meshDraws(f))
       if (d.castsEnvShadow) d,
   ])
     if (d.groupMask & l.groups != 0 && _reaches(d, l.position, l.radius)) d,
 ];
+
+final _lightCasters = Expando<Map<EnvLight, List<MeshDraw>>>(
+  'local casters by light',
+);
 
 /// The frame's draws that cast env-light shadows, in frame order: every
 /// light's casters come from them (a scan of every draw per light was).
