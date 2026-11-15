@@ -412,6 +412,15 @@ class _FloatValues extends MixOps<Object?> {
   @override
   Object? weightedSum(List<(Object?, double)> items) =>
       _f.weightedSum([for (final (v, w) in items) ((v as num).toDouble(), w)]);
+
+  // One and two values directly, the fold's arithmetic in its order (perf:
+  // a list of records, its copy and a closure per mixed key a frame).
+  @override
+  Object? weighted1(Object? v, double w) =>
+      _f.weighted1((v as num).toDouble(), w);
+  @override
+  Object? weighted2(Object? a, double wa, Object? b, double wb) =>
+      _f.weighted2((a as num).toDouble(), wa, (b as num).toDouble(), wb);
   @override
   Object? lerp(Object? a, Object? b, double t) =>
       _f.lerp((a as num).toDouble(), (b as num).toDouble(), t);
