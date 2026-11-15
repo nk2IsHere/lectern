@@ -6,9 +6,9 @@ import 'package:vector_math/vector_math.dart';
 
 import '../constant_block.dart';
 import '../frame_plan.dart';
-import '../shader_index.dart' show Program;
 import '../lighting/light_env.dart';
 import '../materials/program_choice.dart';
+import '../shader_index.dart' show Program;
 import 'frame_builder.dart';
 import 'mesh_draws.dart';
 import 'mesh_resources.dart';
