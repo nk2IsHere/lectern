@@ -170,23 +170,53 @@ class GameAgent {
   /// re-parents the node under the bone (see formats/telltale/ scene.md, "One
   /// attach channel"), so it follows the bone's current pose (the scene's
   /// [GameScene.nodeOf]; the parent's root without one).
+  ///
+  /// The last result again while its inputs are the same objects (the
+  /// values are immutable; perf: a record, a vector and a quaternion per
+  /// ask, many asks per agent a frame).
   (Vec, Quat) get world {
     final f = parentFrame;
-    if (f == null) return (localPos, localQuat);
+    final lp = localPos, lq = localQuat;
+    final had = _world;
+    if (f == null) {
+      if (had != null &&
+          _worldParent == null &&
+          identical(had.$1, lp) &&
+          identical(had.$2, lq)) {
+        return had;
+      }
+      _worldParent = null;
+      return _world = (lp, lq);
+    }
+    if (had != null &&
+        identical(_worldParent, f) &&
+        identical(_worldPos, lp) &&
+        identical(_worldRot, lq)) {
+      return had;
+    }
+    _worldParent = f;
+    _worldPos = lp;
+    _worldRot = lq;
     final (pp, pq) = f;
-    return (pp + pq.rotate(localPos), pq * localQuat);
+    return _world = (pp + pq.rotate(lp), pq * lq);
   }
+
+  (Vec, Quat)? _world, _worldParent;
+  Vec? _worldPos;
+  Quat? _worldRot;
 
   /// The world transform of this agent's node [node] (a bone, posed; 0 for
   /// the agent's own root): the frame an agent attached there sits in.
   (Vec, Quat) nodeFrame(int node) {
-    final (pp, pq) = world;
+    final w = world;
     if (node != 0) {
       if (scene.nodeOf?.call(this, node) case (final np, final nq)) {
+        final (pp, pq) = w;
         return (pp + pq.rotate(np), pq * nq);
       }
     }
-    return (pp, pq);
+    // The world's own record (perf: a copy per ask).
+    return w;
   }
 
   /// The world frame this agent's local transform is in: its parent's node
@@ -479,10 +509,17 @@ class SceneManager {
   Iterable<GameScene> get scenes => _scenes.values;
 
   /// The live agent whose manifest entry is [entry], else null.
-  GameAgent? agentOf(SliceAgent entry) =>
-      (_agents[lowerName(entry.name)] ?? const [])
-          .where((a) => a.alive && identical(a.data, entry))
-          .firstOrNull;
+  GameAgent? agentOf(SliceAgent entry) {
+    // By index (perf: a closure, a filter and its iterators per ask; the
+    // extractor asks per text agent a frame).
+    final named = _agents[lowerName(entry.name)];
+    if (named == null) return null;
+    for (var i = 0; i < named.length; i++) {
+      final a = named[i];
+      if (a.alive && identical(a.data, entry)) return a;
+    }
+    return null;
+  }
 
   /// Whether [entry] is a live agent's own manifest entry (its scene open):
   /// same-named entries of other scenes are not.

@@ -340,6 +340,8 @@ const snapDiffIgnore = [
   'AgentWorld._anchorScratch', 'AgentWorld._parents',
   'GameAgent._posOf', 'GameAgent._rotOf', 'GameAgent._pos', 'GameAgent._rot',
   'GameAgent._anchorPos', 'GameAgent._anchorRot', 'GameAgent._anchor',
+  'GameAgent._world', 'GameAgent._worldParent', 'GameAgent._worldPos',
+  'GameAgent._worldRot',
   'AgentWorld._sceneLocations',
   'AgentWorld.agentExists', 'AgentWorld.timeScaleOf', 'AgentWorld.nodes',
   'ChoreEngine._hosts', 'ChoreEngine._groupMasks', 'ChoreEngine._clips',
