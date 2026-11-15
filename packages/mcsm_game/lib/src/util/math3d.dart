@@ -107,6 +107,21 @@ final class FrameAcc {
     qz = _sub(_add(_add(_mul(bw, z), _mul(bz, w)), _mul(by, x)), _mul(y, bx));
     qw = _sub(_sub(_sub(_mul(bw, w), _mul(bx, x)), _mul(by, y)), _mul(bz, z));
   }
+
+  /// [toLocal]'s output.
+  double lx = 0, ly = 0, lz = 0;
+
+  /// World point t in this frame's axes: `q.conj.rotate(t - p)`.
+  void toLocal(double tx, double ty, double tz) {
+    final vx = _sub(tx, px), vy = _sub(ty, py), vz = _sub(tz, pz);
+    final x = -qx, y = -qy, z = -qz, w = qw;
+    final ax = _mul(_sub(_mul(y, vz), _mul(z, vy)), 2);
+    final ay = _mul(_sub(_mul(z, vx), _mul(x, vz)), 2);
+    final az = _mul(_sub(_mul(x, vy), _mul(y, vx)), 2);
+    lx = _add(_add(vx, _mul(w, ax)), _sub(_mul(y, az), _mul(z, ay)));
+    ly = _add(_add(vy, _mul(w, ay)), _sub(_mul(z, ax), _mul(x, az)));
+    lz = _add(_add(vz, _mul(w, az)), _sub(_mul(x, ay), _mul(y, ax)));
+  }
 }
 
 final class Quat {

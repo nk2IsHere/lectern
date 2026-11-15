@@ -188,6 +188,22 @@ class NavCam {
   }
 
   static final _trs = Float64List(7);
+  static final _cam = FrameAcc();
+
+  /// [_poseAt] into [_trs] (rotation, then translation): false where it
+  /// gives null.
+  bool _poseInto(double t) {
+    final c = controller, tr = transform;
+    if (c == null || tr == null) return false;
+    c.setTime(t);
+    final v = _trs;
+    if (tr.transformInto(c.time, v)) return true;
+    if (!tr.values.isEmpty) return false;
+    v
+      ..fillRange(0, 7, 0)
+      ..[3] = 1;
+    return true;
+  }
 
   (Vec, Quat) get _parentWorld {
     final p = agent.parent;
@@ -300,23 +316,30 @@ class NavCam {
     var tIn = none, bestIn = none, tAny = none, bestAny = none;
     final (pp, pq) = _parentWorld;
     var start = 0.0, end = len, step = 0.1;
+    // Each sample's camera composed in place, the same operations as the
+    // Vec and Quat forms (perf: eight objects a sample, ~40 samples a
+    // solve).
+    final cam = _cam, v = _trs;
+    final tx = target.x, ty = target.y, tz = target.z;
     while (true) {
       for (var t = start; end > t; t = f32(t + step)) {
-        final pose = _poseAt(t);
-        if (pose == null) return clamp(0, lo, hi);
-        final camP = pp + pq.rotate(pose.$1), camQ = pq * pose.$2;
-        final l = camQ.conj.rotate(target - camP);
-        final z = l.z > 0 ? 0.0 : -1000000.0;
-        final dist = f32(math.sqrt(l.x * l.x + l.y * l.y + z * z));
+        if (!_poseInto(t)) return clamp(0, lo, hi);
+        cam
+          ..set(pp.x, pp.y, pp.z, pq.x, pq.y, pq.z, pq.w)
+          ..compose(v[4], v[5], v[6], v[0], v[1], v[2], v[3])
+          ..toLocal(tx, ty, tz);
+        final lx = cam.lx, ly = cam.ly, lz = cam.lz;
+        final z = lz > 0 ? 0.0 : -1000000.0;
+        final dist = f32(math.sqrt(lx * lx + ly * ly + z * z));
         if (bestAny > dist) {
           tAny = t;
           bestAny = dist;
         }
         final inside =
-            l.z - near >= 0 &&
-            far - l.z >= 0 &&
-            l.z * sh - l.x.abs() * ch >= 0 &&
-            l.z * sv - l.y.abs() * cv >= 0;
+            lz - near >= 0 &&
+            far - lz >= 0 &&
+            lz * sh - lx.abs() * ch >= 0 &&
+            lz * sv - ly.abs() * cv >= 0;
         if (inside && bestIn > dist) {
           tIn = t;
           bestIn = dist;
