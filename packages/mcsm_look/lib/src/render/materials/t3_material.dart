@@ -333,12 +333,16 @@ class T3Material {
 
 /// A 64-bit symbol or CRC as 16 lowercase hex digits; older slices wrote
 /// values above 2^63 as signed hex (`-23115c…`), which this reads too.
-String symbolHex(String h) => _hex64[h] ??= () {
+String symbolHex(String h) => _hex64[h] ?? (_hex64[h] = _symbolHex(h));
+
+// The miss path apart: an inline closure capturing the key gave every
+// call a context, hits included (perf).
+String _symbolHex(String h) {
   final neg = h.startsWith('-');
   var v = BigInt.parse(neg ? h.substring(1) : h, radix: 16);
   if (neg) v = (BigInt.one << 64) - v;
   return v.toRadixString(16).padLeft(16, '0');
-}();
+}
 
 /// [symbolHex] and [symbolConcat] memoised: the frame asks the same
 /// symbols every frame, and BigInt parsing cost more than the frame's draws.

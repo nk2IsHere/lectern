@@ -72,7 +72,11 @@ class _CookedSceneGpu {
   final Assets textures;
   final _pools = <int, _PoolGpu>{};
 
-  _PoolGpu pool(int i) => _pools[i] ??= () {
+  _PoolGpu pool(int i) => _pools[i] ?? (_pools[i] = _makePool(i));
+
+  // The miss path apart: an inline closure capturing the key gave every
+  // call a context, hits included (perf).
+  _PoolGpu _makePool(int i) {
     final parts = cookedPoolParts(
       File('$dir/${scene.pools[i].file}').readAsBytesSync(),
     );
@@ -91,7 +95,7 @@ class _CookedSceneGpu {
       for (final MapEntry(:key, :value) in parts.streams.entries)
         key: view(value),
     });
-  }();
+  }
 }
 
 class _PoolGpu {

@@ -69,11 +69,16 @@ class Assets {
   }
 
   /// Shader [id] (its shard loaded by [loadShaders]).
-  gpu.Shader shader(String id) => _shaders[id] ??= () {
+  gpu.Shader shader(String id) =>
+      _shaders[id] ?? (_shaders[id] = _makeShader(id));
+
+  // The miss path apart: an inline closure capturing the key gave every
+  // call a context, hits included (perf).
+  gpu.Shader _makeShader(String id) {
     final s = index.shaders[id] ?? (throw StateError('no S2 shader $id'));
     final lib = _shards[s.shard] ?? (throw StateError('$id: shard not loaded'));
     return lib[s.entry!] ?? (throw StateError('$id: no entry ${s.entry}'));
-  }();
+  }
 
   /// [shader]'s answers (a shard, once loaded, stays).
   final _shaders = <String, gpu.Shader>{};
@@ -179,7 +184,12 @@ class Assets {
   /// Mesh [stem]'s shipped streams on the GPU; `<glb stem>#<k>` names an
   /// S1 mesh's primitive k as the look packs it ([ttMeshStreams]), and
   /// `rigs/<name>#<k>` a rig's.
-  GpuMesh mesh(String stem) => _meshes[stem] ??= () {
+  GpuMesh mesh(String stem) =>
+      _meshes[stem] ?? (_meshes[stem] = _makeMesh(stem));
+
+  // The miss path apart: an inline closure capturing the key gave every
+  // call a context, hits included (perf).
+  GpuMesh _makeMesh(String stem) {
     final sw = Stopwatch()..start();
     final hash = stem.indexOf('#');
     final MeshStreams s;
@@ -204,7 +214,7 @@ class Assets {
     final m = GpuMesh(s, droppedInputs);
     loadMs += sw.elapsedMicroseconds / 1000;
     return m;
-  }();
+  }
 
   /// S1's packed primitives by glb stem, read once per glb.
   final _ttMeshes = <String, List<MeshStreams?>>{};
