@@ -118,6 +118,10 @@ class TextureOverrides implements TextureSwaps {
   String? _all;
   final _hidden = <String>{};
 
+  @override
+  int get version => _version;
+  int _version = 0;
+
   void snapWrite(SnapWriter w) {
     w
       ..map(_by, w.str, w.str)
@@ -129,6 +133,7 @@ class TextureOverrides implements TextureSwaps {
     r.mapInto(_by, r.str, r.str);
     _all = r.strOrNull();
     r.setInto(_hidden, r.str);
+    _version++;
   }
 
   static String stemOf(String texture) {
@@ -146,25 +151,30 @@ class TextureOverrides implements TextureSwaps {
   bool hidden(String stem) => _hidden.contains(stemOf(stem).toLowerCase());
 
   /// `ShaderOverrideTexture(a, old, new)`.
-  void overrideTexture(String old, String texture) =>
-      _by[stemOf(old).toLowerCase()] = stemOf(texture);
+  void overrideTexture(String old, String texture) {
+    _by[stemOf(old).toLowerCase()] = stemOf(texture);
+    _version++;
+  }
 
   /// `ShaderOverrideAllTextures(a, new)`: every instance.
   void overrideAll(String texture) {
     _by.clear();
     _all = stemOf(texture);
+    _version++;
   }
 
   /// `ShaderRestoreAllTextures(a)`: every instance back to its own.
   void restoreAll() {
     _by.clear();
     _all = null;
+    _version++;
   }
 
   /// `ShaderHideTexture(a, tex, hide)`.
   void hide(String texture, bool hide) {
     final k = stemOf(texture).toLowerCase();
     hide ? _hidden.add(k) : _hidden.remove(k);
+    _version++;
   }
 }
 

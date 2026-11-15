@@ -95,6 +95,10 @@ abstract interface class TextureSwaps {
 
   /// Whether the batches drawn with [stem] are hidden.
   bool hidden(String stem);
+
+  /// Counts the changes to these swaps: the same object at the same version
+  /// swaps the same (a draw made under them is kept).
+  int get version;
 }
 
 /// The camera the frame shows: its agent and keys, world placement, field

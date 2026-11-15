@@ -300,6 +300,24 @@ class _AgentKeys {
   final materialTextures =
       Map<T3Material, Map<String, (TextureRef, SamplerState?)>>.identity();
 
+  /// [materialTextures] under texture swaps, while the swaps are the same
+  /// object at the same version.
+  Map<T3Material, Map<String, (TextureRef, SamplerState?)>> swappedTextures(
+    TextureSwaps s,
+  ) {
+    if (!identical(s, _swapsOf) || s.version != _swapsVersion) {
+      _swapsOf = s;
+      _swapsVersion = s.version;
+      _swapped.clear();
+    }
+    return _swapped;
+  }
+
+  final _swapped =
+      Map<T3Material, Map<String, (TextureRef, SamplerState?)>>.identity();
+  TextureSwaps? _swapsOf;
+  int _swapsVersion = -1;
+
   /// BufferInstance per mesh stem.
   final instances = <String, Uint8List>{};
 

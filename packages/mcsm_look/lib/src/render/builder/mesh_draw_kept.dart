@@ -357,11 +357,27 @@ final class _Kept {
   final int roles;
   final bool skinned;
 
-  /// The agent's frame and the pass bits the draw was last made or
-  /// checked under ([_agentFrame]; null for an agent with texture swaps,
-  /// which are checked each frame).
+  /// The agent's frame, texture swaps (and their version) and the pass
+  /// bits the draw was last made or checked under ([_agentFrame]).
   _AgentFrame? agentFrame;
+  TextureSwaps? swaps;
+  int swapsVersion = -1;
   int passBits = 0;
+
+  /// Records [f]'s frame of [d]'s agent, its swaps and [bits] (perf: an
+  /// agent with texture swaps, a character's, took the full check for every
+  /// draw each frame).
+  void checked(BuildFrame f, MeshDraw d, int bits) {
+    final s = d.agent.textures;
+    agentFrame = _agentFrame(f, d);
+    swaps = s;
+    swapsVersion = s?.version ?? -1;
+    passBits = bits;
+  }
+
+  /// Whether [s] swaps as the swaps this draw was made under.
+  bool sameSwaps(TextureSwaps? s) =>
+      identical(s, swaps) && (s == null || s.version == swapsVersion);
 
   /// [plan] in frame [f], which takes what the draw's making would have
   /// added to it: the roles' bytes and the mesh's skinning.

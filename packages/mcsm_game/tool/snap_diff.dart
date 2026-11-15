@@ -380,7 +380,7 @@ const snapDiffIgnore = [
   'SliceAgent._json',
   'ProblemSet.onAdd', 'EventLog._listeners', 'EventLog.forward',
   'IdleManager._play', 'CameraDirector._rt', 'PropertyView._onChange',
-  'PropertyView._driven',
+  'PropertyView._driven', 'TextureOverrides._version',
   'PropertyView._changes', 'ChoreHandle._scheduler', 'ChoreHandle._done',
   'GameAgent.selectableBoxCache', 'GameAgent.placedBox',
   'GameScene.choreCameraOf', 'GameScene.nodeOf', 'GameScene._init',

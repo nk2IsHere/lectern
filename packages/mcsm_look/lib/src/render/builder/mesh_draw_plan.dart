@@ -36,7 +36,7 @@ DrawPlan? meshDrawPlan(
   // whose pass asks as before is this frame's draw: none of its inputs is
   // read again.
   if (had != null &&
-      d.agent.textures == null &&
+      had.sameSwaps(d.agent.textures) &&
       had.passBits == passBits &&
       had.agentFrame != null &&
       identical(had.agentFrame, _agentFrame(f, d)) &&
@@ -77,7 +77,11 @@ DrawPlan? meshDrawPlan(
   final swaps = d.agent.textures;
   final material = swaps == null
       ? d._agent.materialTextures[d.material] ??= _materialTextures(f, d)
-      : _materialTextures(f, d, swaps);
+      : d._agent.swappedTextures(swaps)[d.material] ??= _materialTextures(
+          f,
+          d,
+          swaps,
+        );
   // A kept draw made from the same inputs again: checked against them
   // without making a new set.
   if (had != null &&
@@ -101,9 +105,7 @@ DrawPlan? meshDrawPlan(
         material,
       ) &&
       (had.object == null || identical(had.object, drawObjectBlock(f, d)))) {
-    had
-      ..agentFrame = swaps == null ? _agentFrame(f, d) : null
-      ..passBits = passBits;
+    had.checked(f, d, passBits);
     return had.again(f, d);
   }
   final inputs = kept == null
@@ -150,11 +152,7 @@ DrawPlan? meshDrawPlan(
     inputs,
   );
   final k = kept?[d.batchIndex];
-  if (k != null && identical(k.plan, made)) {
-    k
-      ..agentFrame = swaps == null ? _agentFrame(f, d) : null
-      ..passBits = passBits;
-  }
+  if (k != null && identical(k.plan, made)) k.checked(f, d, passBits);
   return made;
 }
 
