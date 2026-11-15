@@ -55,10 +55,8 @@ extension ChoreEngineFinish on ChoreEngine {
     Map<String, Object?>? props, transient;
     final mixed = parts?.props;
     if (mixed != null && mixed.isNotEmpty) {
-      // By key: no MapEntry per key, and no closure capturing this call's
-      // locals, which gave every call a context (perf).
-      for (final key in mixed.keys) {
-        final value = mixed[key]!;
+      for (var i = 0; i < mixed.length; i++) {
+        final key = mixed[i].key, value = mixed[i].mixed;
         if (!value.hasMain) continue;
         if (key.startsWith(_textureMark)) {
           final colon = key.indexOf(':', _textureMark.length);

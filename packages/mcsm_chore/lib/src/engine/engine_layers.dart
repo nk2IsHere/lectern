@@ -33,14 +33,14 @@ class _Layer {
   JointLayer joints;
 
   _Parts? _own;
-  final _mixedProps = <String, MixParts<Object?>>{};
 
   /// Emptied for a new frame's use over [j] (the engine's pool, _layer):
-  /// its maps and lists kept, cleared.
+  /// its maps and lists kept, cleared; its property slots kept for the
+  /// next use's same keys.
   void _reuse(JointLayer j) {
     joints = j;
-    _props?.clear();
-    _propOps?.clear();
+    _use++;
+    _liveN = 0;
     _mover?.clear();
     _relative?.clear();
     _transient?.clear();
@@ -49,10 +49,39 @@ class _Layer {
     heldSets = null;
   }
 
+  /// The property mixers by key, kept across the layer's uses (perf: a map
+  /// cleared each frame dropped its storage, and each key had a new list).
+  Map<String, _PropSlot>? _slots;
+
+  /// This use's live slots in their first write's order (the order a map
+  /// made per frame had), the first [_liveN] of them.
+  final _live = <_PropSlot>[];
+  int _liveN = 0;
+
+  /// The layer's use count ([_PropSlot.use]).
+  int _use = 0;
+
+  /// [key]'s slot, opened for this use: emptied on its first write.
+  _PropSlot _slot(String key) {
+    final slots = _slots ??= {};
+    final s = slots[key] ??= _PropSlot(key);
+    if (s.use != _use) {
+      s
+        ..use = _use
+        ..used = 0
+        ..ops = null;
+      if (_liveN < _live.length) {
+        _live[_liveN] = s;
+      } else {
+        _live.add(s);
+      }
+      _liveN++;
+    }
+    return s;
+  }
+
   // The other mixers' entries, made when first written (perf: most layers
   // have none).
-  Map<String, List<MixEntry<Object?>>>? _props;
-  Map<String, MixOps<Object?>>? _propOps;
   List<MixEntry<JointValue>>? _mover, _relative, _transient, _path;
   Map<int, List<MixEntry<JointValue>>>? _private;
 
@@ -61,8 +90,6 @@ class _Layer {
   /// the instances' cached sets, not copied.
   List<Set<String>>? heldSets;
 
-  Map<String, List<MixEntry<Object?>>> get props => _props ??= {};
-  Map<String, MixOps<Object?>> get propOps => _propOps ??= {};
   List<MixEntry<JointValue>> get mover => _mover ??= [];
 
   /// The `relativeNode` mixer's entries (the Mover's velocity mixer +0x78).
@@ -97,7 +124,8 @@ class _Layer {
       key = _transientKey[key] ??= '$key$_transientMark';
     }
     final f = c.floats;
-    propOps[key] ??= f != null
+    final s = _slot(key);
+    s.ops ??= f != null
         ? const _FloatValues()
         : c.isColor
         ? const _ColorValues()
@@ -106,23 +134,22 @@ class _Layer {
         : c.type == 'LocationInfo'
         ? const LocationOps()
         : const StepOps<Object?>();
-    (props[key] ??= []).add(
-      MixEntry<Object?>(
-        f != null
-            ? f.evalFloat(t)
-            : c.isColor
-            ? c.colorAt(t)
-            : _mapped(
-                engine,
-                resolveIn,
-                c.type == 'LocationInfo' ? c.locationAt(t) : c.values.step(t),
-              ),
-        priority: priority,
-        weight: weight,
-        additiveMix: additiveMix,
-        // 0x10000: the value lands in the additive slot (strings never show).
-        additive: c.additive,
-      ),
+    s.add(
+      f != null
+          ? f.evalFloat(t)
+          : c.isColor
+          ? c.colorAt(t)
+          : _mapped(
+              engine,
+              resolveIn,
+              c.type == 'LocationInfo' ? c.locationAt(t) : c.values.step(t),
+            ),
+      priority,
+      weight,
+      additiveMix,
+      // 0x10000: the value lands in the additive slot (strings never show).
+      c.additive,
+      weight,
     );
   }
 
@@ -138,17 +165,15 @@ class _Layer {
   ) {
     final key = '$_textureMark${c.kind}:${c.crc}';
     final f = c.floats;
-    propOps[key] ??= f != null
-        ? const _FloatValues()
-        : const StepOps<Object?>();
-    (props[key] ??= []).add(
-      MixEntry<Object?>(
-        f != null ? f.evalFloat(t) : c.values.step(t),
-        priority: priority,
-        weight: weight,
-        additiveMix: additiveMix,
-        additive: c.additive,
-      ),
+    final s = _slot(key);
+    s.ops ??= f != null ? const _FloatValues() : const StepOps<Object?>();
+    s.add(
+      f != null ? f.evalFloat(t) : c.values.step(t),
+      priority,
+      weight,
+      additiveMix,
+      c.additive,
+      weight,
     );
     _textureNames[c.crc] = c.name;
   }
@@ -156,19 +181,14 @@ class _Layer {
   /// The texture values' names by crc (the value's own name when resolved).
   static final _textureNames = <String, String>{};
 
-  /// [props] mixed by key, in their order (forEach: no MapEntry per key;
-  /// perf).
-  /// Into [out] (the layer's own map, cleared): by key, no closure.
-  static Map<String, MixParts<Object?>> _mixProps(
-    Map<String, List<MixEntry<Object?>>> props,
-    Map<String, MixOps<Object?>> ops,
-    Map<String, MixParts<Object?>> out,
-  ) {
-    out.clear();
-    for (final key in props.keys) {
-      out[key] = mixParts(props[key]!, ops[key]!);
+  /// This use's live slots, each mixed into its [_PropSlot.mixed].
+  List<_PropSlot> _mixProps() {
+    final live = _live;
+    if (live.length != _liveN) live.length = _liveN;
+    for (var i = 0; i < live.length; i++) {
+      live[i].mix();
     }
-    return out;
+    return live;
   }
 
   /// A stepped value, its LocationInfo agent resolved up [ai]'s remap
@@ -207,16 +227,13 @@ class _Layer {
   _Parts parts() {
     // No maps for the layers without property or private entries (most):
     // the shared empty ones (perf).
-    final props = _props, private = _private;
-    // The layer's own parts object and mixed map, refilled: a layer's parts
+    final private = _private;
+    // The layer's own parts object and slots, refilled: a layer's parts
     // are taken once a frame and used within it (perf: an object and a
     // map per layer a frame).
     return (_own ??= _Parts.blank())..fill(
       joints,
-      props == null || props.isEmpty
-          ? const {}
-          : _mixProps(props, _propOps!, _mixedProps),
-      _propOps ?? const {},
+      _liveN == 0 ? const [] : _mixProps(),
       _mixed(_mover),
       _mixed(_path),
       _mixedVelocity(_relative),
@@ -281,19 +298,21 @@ class _Layer {
       );
     }
     if (!dropProps && p.props.isNotEmpty) {
-      // By key (no MapEntry per key, no closure capturing this call's
-      // locals, which gave every call a context; perf).
-      final ops = propOps, props = this.props;
       final from = p.props;
-      for (final key in from.keys) {
-        if (dropLocation && key.startsWith(_locationKey)) continue;
-        ops[key] ??= p.propOps[key]!;
-        from[key]!.addEntriesTo(
-          props[key] ??= [],
-          priority: priority,
-          additiveMix: additiveMix,
-          maskScale: maskScale,
-        );
+      for (var i = 0; i < from.length; i++) {
+        final f = from[i];
+        if (dropLocation && f.key.startsWith(_locationKey)) continue;
+        final to = _slot(f.key);
+        to.ops ??= f.ops;
+        // MixParts.addEntriesTo at mask 1, into the slot's kept entries.
+        final m = f.mixed;
+        final mix = additiveMix * m.additiveMix;
+        if (m.hasMain && m.coverage >= 1e-5) {
+          to.add(m.main, priority, m.coverage, mix, false, maskScale);
+        }
+        if (m.hasAdditive) {
+          to.add(m.additive, priority, 1.0, mix, true, maskScale);
+        }
       }
     }
     if (!dropProps && p.heldSets != null) {
@@ -361,8 +380,7 @@ class _Parts {
 
   void fill(
     JointLayer joints,
-    Map<String, MixParts<Object?>> props,
-    Map<String, MixOps<Object?>> propOps,
+    List<_PropSlot> props,
     MixParts<JointValue>? mover,
     MixParts<JointValue>? path, [
     MixParts<JointValue>? relative,
@@ -372,7 +390,6 @@ class _Parts {
   ]) {
     this.joints = joints;
     this.props = props;
-    this.propOps = propOps;
     this.mover = mover;
     this.path = path;
     this.relative = relative;
@@ -383,8 +400,10 @@ class _Parts {
 
   /// The joint entries, not yet mixed ([JointFrame.mix] per joint).
   late JointLayer joints;
-  Map<String, MixParts<Object?>> props = const {};
-  Map<String, MixOps<Object?>> propOps = const {};
+
+  /// The mixed properties, in their first write's order (the layer's live
+  /// slots: read their [_PropSlot.mixed] within the frame).
+  List<_PropSlot> props = const [];
   MixParts<JointValue>? mover, path, relative, transient;
 
   /// [_Layer.private] mixed, by host joint index.
@@ -392,6 +411,62 @@ class _Parts {
 
   /// [_Layer.heldSets].
   List<Set<String>>? heldSets;
+}
+
+/// One property key's mixer in a [_Layer], kept across its uses: its
+/// entries' objects refilled by index (perf).
+final class _PropSlot {
+  _PropSlot(this.key);
+  final String key;
+
+  /// The first write's ops this use (as a per-frame map's `??=`).
+  MixOps<Object?>? ops;
+
+  /// The [_Layer._use] it was last opened in.
+  int use = -1;
+
+  /// Its entries; the first [used] are this use's.
+  final _entries = <MixEntry<Object?>>[];
+  int used = 0;
+
+  /// [mix]'s output.
+  MixParts<Object?> mixed = MixParts.none();
+
+  void add(
+    Object? value,
+    int priority,
+    double weight,
+    double additiveMix,
+    bool additive,
+    double maskWeight,
+  ) {
+    if (used < _entries.length) {
+      _entries[used++]
+        ..value = value
+        ..priority = priority
+        ..weight = weight
+        ..additiveMix = additiveMix
+        ..additive = additive
+        ..maskWeight = maskWeight;
+      return;
+    }
+    _entries.add(
+      MixEntry<Object?>(
+        value,
+        priority: priority,
+        weight: weight,
+        additiveMix: additiveMix,
+        additive: additive,
+        maskWeight: maskWeight,
+      ),
+    );
+    used++;
+  }
+
+  void mix() {
+    if (_entries.length != used) _entries.length = used;
+    mixed = mixParts(_entries, ops!);
+  }
 }
 
 /// Float properties through [FloatOps], as Object? values.
