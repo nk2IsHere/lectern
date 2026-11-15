@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:mcsm_runtime/d1.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:test/test.dart';
+import 'package:vector_math/vector_math.dart' show Quaternion, Vector3;
 
 import 'support/slice.dart';
 
@@ -33,10 +34,10 @@ void main() {
           .firstOrNull;
       if (sevenAt case final s?) {
         if (olivia == null && rt.time >= s + 7.267 + 1 / 60) {
-          olivia = rt.states['Olivia']!.mover;
+          olivia = _copy(rt.states['Olivia']!.mover!);
         }
         if (jesse == null && rt.time >= s + 19.267 + 1 / 60) {
-          jesse = rt.states['Jesse']!.mover;
+          jesse = _copy(rt.states['Jesse']!.mover!);
         }
       }
     }
@@ -262,3 +263,7 @@ void main() {
     expect(two['t'] as double, greaterThanOrEqualTo(pick['t'] as double));
   }, skip: skip);
 }
+
+/// A state's mover is refilled in place each frame: the sample copied.
+JointValue _copy(JointValue v) =>
+    JointValue(Quaternion.copy(v.rotation), Vector3.copy(v.translation));

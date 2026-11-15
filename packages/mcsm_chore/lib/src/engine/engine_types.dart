@@ -106,6 +106,7 @@ class AgentState {
   Map<String, Object?> _transientProperties;
 
   /// The mover (`absoluteNode` blocking tracks, clip movers), when driven.
+  /// Owned by the state and refilled with it: copy what outlives the frame.
   JointValue? get mover => _mover;
   JointValue? _mover;
 
