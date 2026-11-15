@@ -114,11 +114,7 @@ class Emitter {
       ..setFromRotation(rot)
       ..normalize();
     final local = _local
-      ..setFromTranslationRotationScale(
-        k.localPosition,
-        k.localRotation,
-        _one,
-      );
+      ..setFromTranslationRotationScale(k.localPosition, k.localRotation, _one);
     world
       ..setFrom(m)
       ..multiply(local);
