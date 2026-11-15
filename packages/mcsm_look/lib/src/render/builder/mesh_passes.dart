@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:mcsm_kept/mcsm_kept.dart';
+
 import '../frame_plan.dart';
 import '../frame_source.dart';
 import '../lighting/light_env.dart';
@@ -74,15 +76,18 @@ void addGBuffer(BuildFrame f) {
   // Rows: every unskinned opaque batch, unculled and in collection order;
   // the skinned ones (their streams the frame's skinning output) and those
   // of agents that turn culling off stay culled and ordered draws.
-  final ids = <int>[], rows = <DrawPlan>[];
+  // Gathered in kept lists, the pass's copied once at their length
+  // (agentRows copies a run it keeps; perf: a list per agent run and the
+  // row lists grown from empty each frame).
+  final ids = _gIds..clear(), rows = _gRows..clear();
   final records = <MeshDraw>[];
   // Each agent's row draws together (meshDraws comes in agent runs), for
   // agentRows to keep as a whole.
-  var run = <MeshDraw>[];
+  final run = _gRun..clear();
   void flush() {
     if (run.isEmpty) return;
     agentRows(f, run, 'gbuffer', plan, ids, rows);
-    run = [];
+    run.clear();
   }
 
   for (final d in meshDraws(f)) {
@@ -98,8 +103,12 @@ void addGBuffer(BuildFrame f) {
   for (final d in sortOpaque(f, records)) {
     if (plan(d) case final draw?) pass.draws.add(draw);
   }
-  pass.rows = RowSet(ids, rows);
+  pass.rows = RowSet(ids.toList(), rows.toList());
 }
+
+final _gIds = KeptList<int>();
+final _gRows = KeptList<DrawPlan>();
+final _gRun = KeptList<MeshDraw>();
 
 /// The main pass (Mesh programs, material pass type 0): the opaque batches
 /// lit with an equal depth test against the G-buffer's depth, then the

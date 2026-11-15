@@ -315,18 +315,20 @@ void _cascadeRows(
         viewport: viewport,
         keep: keep,
       );
-  final ids = <int>[], plans = <DrawPlan>[], drawn = <MeshDraw>[];
+  // Gathered in kept lists, the pass's copied once at their length.
+  final ids = _cIds..clear(), plans = _cPlans..clear();
+  final drawn = _cDrawn..clear();
   // Each agent's casters together, kept per agent (agentRows). The
   // skinned casters stay the exe's per-caster form: as rows their maps
   // differed from it (Jesse's close-up at 410 s of the playtest route, 13 %
   // of the picture), not yet traced.
   for (final (keep, draws) in [('cascadeRows', cascadeRowDraws(f))]) {
     final made = plan(keep);
-    var run = <MeshDraw>[];
+    final run = _cRun..clear();
     void flush() {
       if (run.isEmpty) return;
       agentRows(f, run, keep, made, ids, plans, drawn);
-      run = [];
+      run.clear();
     }
 
     for (final d in draws) {
@@ -345,8 +347,8 @@ void _cascadeRows(
   }
   final (rot, rect) = casterReach(f);
   pass.rows = RowSet(
-    ids,
-    plans,
+    ids.toList(),
+    plans.toList(),
     bounds: bounds,
     params: Float32List.fromList([
       rot[0], rot[4], rot[8], 0, //
@@ -358,6 +360,10 @@ void _cascadeRows(
 }
 
 final _rowTextures = <TextureRef, Map<String, (TextureRef, SamplerState?)>>{};
+
+final _cIds = KeptList<int>();
+final _cPlans = KeptList<DrawPlan>();
+final _cDrawn = KeptList<MeshDraw>(), _cRun = KeptList<MeshDraw>();
 
 /// Caster set [k]'s textures: the cascades and its start instances, one
 /// map per set for every frame, so its draws can be kept.

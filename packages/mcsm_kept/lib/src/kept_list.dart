@@ -59,6 +59,15 @@ final class KeptList<E> extends ListBase<E> {
 
   @override
   void addAll(Iterable<E> iterable) {
+    // A list by index (no iterator).
+    if (iterable is List<E>) {
+      final n = iterable.length;
+      if (_length + n > _items.length) _reserve(_length + n);
+      for (var i = 0; i < n; i++) {
+        _items[_length++] = iterable[i];
+      }
+      return;
+    }
     for (final e in iterable) {
       add(e);
     }
