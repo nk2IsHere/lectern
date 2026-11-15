@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -119,8 +120,21 @@ UiTextDraws? uiTextDraws(BuildFrame u, SceneAgent a, {bool inScene = false}) {
     u.context.warnings.add('${a.name}: no font $fontFile');
     return null;
   }
-  // Lua strings are bytes: the dialog text is UTF-8.
-  final decoded = utf8.decode(latin1.encode(text), allowMalformed: true);
+  // The layouts of this parameter object's text, by page, while the text
+  // and font hold (perf: a text laid out, and decoded, every frame).
+  var memo = _layouts[p];
+  if (memo == null ||
+      !identical(memo.font, font) ||
+      !(identical(memo.raw, text) || memo.raw == text)) {
+    if (_layouts.length > 256) _layouts.clear();
+    // Lua strings are bytes: the dialog text is UTF-8.
+    memo = _layouts[p] = _TextMemo(
+      text,
+      utf8.decode(latin1.encode(text), allowMalformed: true),
+      font,
+    );
+  }
+  final decoded = memo.text;
   // Drawn while its colour's alpha (times Text Alpha Multiply) shows or it
   // has a background, as Text2's draw does (formats/telltale/visual/
   // text.md "Draw state").
@@ -145,7 +159,7 @@ UiTextDraws? uiTextDraws(BuildFrame u, SceneAgent a, {bool inScene = false}) {
 
   // `^font:<name>^` markup's fonts (the credits' titles and headings).
   TextFont? fontOf(String file) => _font(u.builder.assets.dir, file);
-  var layout = p.layout(
+  var layout = memo.pages[0] ??= p.layout(
     decoded,
     font,
     imageSize: imageSize,
@@ -154,7 +168,7 @@ UiTextDraws? uiTextDraws(BuildFrame u, SceneAgent a, {bool inScene = false}) {
   );
   final page = textPage(layout.pageQuads, playback, linked: line != null);
   if (page != layout.page) {
-    layout = p.layout(
+    layout = memo.pages[page] ??= p.layout(
       decoded,
       font,
       page: page,
@@ -597,3 +611,16 @@ Uint8List simpleObject(Map<String, BufferMember> members, Float32List w) {
     ..set('sReflectionMatrix2', const [0, 0, 1, 0]);
   return b.bytes;
 }
+
+/// A Text2 parameter object's text as last laid out: the raw and decoded
+/// text, the font, and the layouts made so far by page.
+final class _TextMemo {
+  _TextMemo(this.raw, this.text, this.font);
+  final String raw, text;
+  final TextFont font;
+  final pages = <int, TextLayout>{};
+}
+
+/// [_TextMemo]s by parameter object (agentMemo's, kept while the agent's
+/// keys hold); emptied when it grows.
+final _layouts = HashMap<Text2Params, _TextMemo>.identity();
