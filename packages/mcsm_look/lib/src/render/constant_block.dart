@@ -94,6 +94,16 @@ class ConstantBlock {
       ..[at + 1] = b;
   }
 
+  /// Writes four unsigned integers (raw bits) from the start of [name].
+  void putBits4(String name, int a, int b, int c, int d) {
+    final at = _at(name, 0);
+    _bits
+      ..[at] = a
+      ..[at + 1] = b
+      ..[at + 2] = c
+      ..[at + 3] = d;
+  }
+
   /// Writes one unsigned integer (raw bits) at the start of [name].
   void putBits(String name, int v) => _bits[_at(name, 0)] = v;
 

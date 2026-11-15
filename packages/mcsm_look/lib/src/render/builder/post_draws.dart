@@ -91,23 +91,35 @@ class PostDraws {
         (frame.camerasBySize[key] = _camera(w, h));
   }
 
+  // Filled in scratch and kept per size by value (perf: a block and its
+  // views per size a frame, mostly the same bytes as the last frame's).
   Uint8List _camera(int w, int h) {
     final members = index.members[0]!;
-    final b = ConstantBlock(members);
+    final b = ConstantBlock.scratch(members);
     b.bytes.setAll(0, frame.camera);
     final s = b.scalars;
     final tanH = s[members['sTanCameraHFOV']!.offset];
     final far = s[members['sCameraFar']!.offset];
     final iw = _f(1 / w), ih = _f(1 / h);
-    b.set('sBackbufferParams', [iw, ih, iw, -ih]);
-    b.set('sRelativePresentationScale', [
+    b.put4('sBackbufferParams', iw, ih, iw, -ih);
+    b.put2(
+      'sRelativePresentationScale',
       _f(w * _f(1 / 1280)),
       _f(h * _f(1 / 720)),
-    ]);
-    b.setUint('sViewportInt', [w, h, 0, 0]);
+    );
+    b.putBits4('sViewportInt', w, h, 0, 0);
     b.put('sSharpDetailFilter', _f(_f(_f(200 * tanH) * iw) * far));
-    return b.bytes;
+    final kept = _keptCameras[members] ??= {};
+    final key = w << 16 | h;
+    final had = kept[key];
+    if (had != null && had.sameAs(b)) return had.bytes;
+    final made = ConstantBlock(members);
+    made.scalars.setAll(0, b.scalars);
+    kept[key] = made;
+    return made.bytes;
   }
+
+  static final _keptCameras = Expando<Map<int, ConstantBlock>>('post cameras');
 
   Map<String, Uint8List> _blocks(String id, Map<String, Uint8List> offered) =>
       _blocksInto(id, offered, <String, Uint8List>{});

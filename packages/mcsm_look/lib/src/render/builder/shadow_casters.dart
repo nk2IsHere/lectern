@@ -286,9 +286,25 @@ bool _sameDoubles(List<double> a, List<double> b) {
   return true;
 }
 
-/// [_rect] of eight points given as x, y, z triples.
-List<double> _rect4(List<double> xyz, List<double> rot) =>
-    _rect([for (var k = 0; k < 8; k++) xyz.sublist(k * 3, k * 3 + 3)], rot);
+/// [_rect] of eight points given as x, y, z triples, its sums and
+/// comparisons in its order over locals (perf: eight point lists, two more
+/// and a boxed double per bound written, per moved box a frame).
+List<double> _rect4(Float64List xyz, List<double> rot) {
+  var x0 = double.infinity, y0 = double.infinity;
+  var x1 = -double.infinity, y1 = -double.infinity;
+  final r0 = rot[0], r4 = rot[4], r8 = rot[8];
+  final r1 = rot[1], r5 = rot[5], r9 = rot[9];
+  for (var k = 0; k < 8; k++) {
+    final px = xyz[k * 3], py = xyz[k * 3 + 1], pz = xyz[k * 3 + 2];
+    final vx = px * r0 + py * r4 + pz * r8;
+    if (vx < x0) x0 = vx;
+    if (vx > x1) x1 = vx;
+    final vy = px * r1 + py * r5 + pz * r9;
+    if (vy < y0) y0 = vy;
+    if (vy > y1) y1 = vy;
+  }
+  return [x0, y0, x1, y1];
+}
 
 /// The point (x, y, z) through a world matrix (Matrix4 storage, the exe's
 /// row-vector layout), summed x, y, z, then translation, in float32, into

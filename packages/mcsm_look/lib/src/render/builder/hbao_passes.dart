@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../buffers/hbao_buffers.dart';
 import '../constant_block.dart';
 import '../frame_plan.dart';
+import '../shader_index.dart' show Program;
 import 'frame_builder.dart';
 import 'frame_targets.dart';
 import 'post_draws.dart';
@@ -35,115 +36,224 @@ void addHbao(BuildFrame f) {
   }
   if (blocks.isEmpty) return;
   final d = PostDraws(f);
-  final n = settings.layersPerSide;
   final w = c.width, h = c.height;
-  // The layers cover the size padded to a multiple of the layer count.
-  final pw = w + (w % n == 0 ? 0 : n - w % n);
-  final ph = h + (h % n == 0 ? 0 : n - h % n);
-  final lw = pw ~/ n, lh = ph ~/ n;
-  final down = settings.blurDownsampled ? 2 : 1;
-  final bw = w ~/ settings.resolutionDivisor ~/ down;
-  final bh = h ~/ settings.resolutionDivisor ~/ down;
-  final deinterleave = switch (settings.deinterleaving) {
-    1 => 'HBAO_DEINTERLEAVED_2X',
-    _ => 'HBAO_DEINTERLEAVED_4X',
-  };
-  final normals = [if (settings.normals != 0) 'HBAO_RECONSTRUCT_NORMALS'];
-  final layers = n * n;
-  String layer(String kind, int k, String format) =>
-      d.target('hbao$kind$k', lw, lh, format);
-  final depth = [
-    for (var k = 0; k < layers; k++) layer('Depth', k, 'R32_FLOAT'),
-  ];
-  final normal = [
-    for (var k = 0; k < layers; k++) layer('Normal', k, 'R8G8B8A8_UNORM'),
-  ];
-  final ao = [
-    for (var k = 0; k < layers; k++) layer('Ao', k, 'R8G8B8A8_UNORM'),
-  ];
-  final atlas = d.target('hbaoAtlas', pw, ph, 'R8G8B8A8_UNORM');
-  final full = d.target('hbaoFull', w, h, 'R8G8B8A8_UNORM');
-  final blurH = d.target('hbaoBlurH', bw, bh, 'R8G8B8A8_UNORM');
+  final k = _HbaoKey(f.index, settings, w, h);
+  final shape = _shape != null && _shape!.key.same(k)
+      ? _shape!
+      : (_shape = _HbaoShape(k));
+  for (var t = 0; t < shape.targets.length; t++) {
+    final (name, spec) = shape.targets[t];
+    c.target(name, spec);
+  }
   // The result's size follows the preset's resolution and blur.
-  c.targets[TargetNames.hbao] = TargetSpec(bw, bh, 'R8G8B8A8_UNORM');
+  c.targets[TargetNames.hbao] = shape.result;
   var i = 0;
-  Map<String, Uint8List> next() => {'BufferHBAO': blocks[i++].block.bytes};
-  final group = layers ~/ 4;
+  // One map refilled per draw: a draw copies what it keeps.
+  Map<String, Uint8List> next() =>
+      _blocks..['BufferHBAO'] = blocks[i++].block.bytes;
+  final layers = shape.layers, group = layers ~/ 4;
   for (var p = 0; p < group; p++) {
     d.draw(
-      'hbaoDeinterleaveDepth$p',
-      d.program('FX_HBAO_DeinterleaveDepth', [deinterleave]),
-      colors: [for (var k = 0; k < 4; k++) PostDraws.cleared(depth[p * 4 + k])],
+      shape.depthNames[p],
+      shape.program(d, 0, 'FX_HBAO_DeinterleaveDepth', shape.deinterleave),
+      colors: shape.depthColors[p],
       blocks: next(),
-      textures: {
-        'Sampler_sLinearDepthMap': PostDraws.tex(TargetNames.linearDepth),
-      },
+      textures: _linearDepth,
     );
   }
   for (var p = 0; p < group; p++) {
     d.draw(
-      'hbaoDeinterleaveNormals$p',
-      d.program('FX_HBAO_DeinterleaveNormals', [deinterleave]),
-      colors: [
-        for (var k = 0; k < 4; k++) PostDraws.cleared(normal[p * 4 + k]),
-      ],
+      shape.normalNames[p],
+      shape.program(d, 1, 'FX_HBAO_DeinterleaveNormals', shape.deinterleave),
+      colors: shape.normalColors[p],
       blocks: next(),
-      textures: {'Sampler_sPostInput0': PostDraws.tex(TargetNames.gbuffer)},
+      textures: _gbuffer,
     );
   }
-  final aoProgram = d.program(blocks[i].effect, [
-    ...normals,
-    'HBAO_DEINTERLEAVED',
-  ]);
+  final aoProgram = shape.byEffect(d, blocks[i].effect, shape.aoFeatures);
   for (var k = 0; k < layers; k++) {
     d.draw(
-      'hbaoLayer$k',
+      shape.layerNames[k],
       aoProgram,
-      colors: [PostDraws.cleared(ao[k])],
+      colors: shape.aoColors[k],
       blocks: next(),
-      textures: {
-        'Sampler_sPostInput0': PostDraws.tex(depth[k]),
-        'Sampler_sPostInput1': PostDraws.tex(normal[k]),
-      },
+      textures: shape.layerTextures[k],
     );
   }
   // Every layer draws into its place in the atlas from its own block.
-  final atlasProgram = d.program('FX_HBAO_Atlas', [...normals, deinterleave]);
+  final atlasProgram = shape.program(d, 2, 'FX_HBAO_Atlas', shape.withNormals);
   final pass = atlasProgram == null
       ? null
-      : c.renderPass('hbaoAtlas', [PostDraws.cleared(atlas)]);
+      : c.renderPass('hbaoAtlas', shape.atlasColors);
   for (var k = 0; k < layers; k++) {
     final b = next();
     if (pass == null) continue;
     d.draw(
-      'hbaoAtlas$k',
+      shape.atlasNames[k],
       atlasProgram,
       into: pass,
       blocks: b,
-      textures: {'Sampler_sPostInput0': PostDraws.tex(ao[k])},
+      textures: shape.atlasTextures[k],
     );
   }
   d.draw(
     'hbaoReinterleave',
-    d.program('FX_HBAO_Reinterleave', [...normals, deinterleave]),
-    colors: [PostDraws.cleared(full)],
+    shape.program(d, 3, 'FX_HBAO_Reinterleave', shape.withNormals),
+    colors: shape.fullColors,
     blocks: next(),
-    textures: {'Sampler_sPostInput0': PostDraws.tex(atlas)},
+    textures: shape.fullInput,
   );
   d.draw(
     'hbaoBlurH',
-    d.program(blocks[i].effect),
-    colors: [PostDraws.cleared(blurH)],
+    shape.byEffect(d, blocks[i].effect, const []),
+    colors: shape.blurHColors,
     blocks: next(),
-    textures: {'Sampler_sPostInput0': PostDraws.tex(full)},
+    textures: shape.blurHInput,
   );
   d.draw(
     'hbaoBlurV',
-    d.program(blocks[i].effect),
-    colors: [PostDraws.cleared(TargetNames.hbao)],
+    shape.byEffect(d, blocks[i].effect, const []),
+    colors: shape.resultColors,
     blocks: next(),
-    textures: {'Sampler_sPostInput0': PostDraws.tex(blurH)},
+    textures: shape.blurVInput,
   );
+}
+
+final _blocks = <String, Uint8List>{};
+final _linearDepth = {
+  'Sampler_sLinearDepthMap': PostDraws.tex(TargetNames.linearDepth),
+};
+final _gbuffer = {'Sampler_sPostInput0': PostDraws.tex(TargetNames.gbuffer)};
+
+/// What HBAO's passes are made of for one slice, settings and size.
+final class _HbaoKey {
+  _HbaoKey(this.index, this.settings, this.w, this.h);
+  final Object index;
+  final HbaoSettings settings;
+  final int w, h;
+
+  bool same(_HbaoKey o) =>
+      identical(index, o.index) &&
+      w == o.w &&
+      h == o.h &&
+      settings.layersPerSide == o.settings.layersPerSide &&
+      settings.blurDownsampled == o.settings.blurDownsampled &&
+      settings.resolutionDivisor == o.settings.resolutionDivisor &&
+      settings.deinterleaving == o.settings.deinterleaving &&
+      settings.normals == o.settings.normals;
+}
+
+_HbaoShape? _shape;
+
+/// HBAO's names, targets, attachments, texture maps and programs, made
+/// once per [_HbaoKey] (perf: some 200 strings, lists and maps a frame,
+/// the same each frame). Nothing here is written after it is made.
+final class _HbaoShape {
+  _HbaoShape(this.key) {
+    final settings = key.settings, w = key.w, h = key.h;
+    final n = settings.layersPerSide;
+    // The layers cover the size padded to a multiple of the layer count.
+    final pw = w + (w % n == 0 ? 0 : n - w % n);
+    final ph = h + (h % n == 0 ? 0 : n - h % n);
+    final lw = pw ~/ n, lh = ph ~/ n;
+    final down = settings.blurDownsampled ? 2 : 1;
+    final bw = w ~/ settings.resolutionDivisor ~/ down;
+    final bh = h ~/ settings.resolutionDivisor ~/ down;
+    final deinterleave = switch (settings.deinterleaving) {
+      1 => 'HBAO_DEINTERLEAVED_2X',
+      _ => 'HBAO_DEINTERLEAVED_4X',
+    };
+    final normals = [if (settings.normals != 0) 'HBAO_RECONSTRUCT_NORMALS'];
+    layers = n * n;
+    String layer(String kind, int k, String format) =>
+        _target('hbao$kind$k', lw, lh, format);
+    final depth = [
+      for (var k = 0; k < layers; k++) layer('Depth', k, 'R32_FLOAT'),
+    ];
+    final normal = [
+      for (var k = 0; k < layers; k++) layer('Normal', k, 'R8G8B8A8_UNORM'),
+    ];
+    final ao = [
+      for (var k = 0; k < layers; k++) layer('Ao', k, 'R8G8B8A8_UNORM'),
+    ];
+    final atlas = _target('hbaoAtlas', pw, ph, 'R8G8B8A8_UNORM');
+    final full = _target('hbaoFull', w, h, 'R8G8B8A8_UNORM');
+    final blurH = _target('hbaoBlurH', bw, bh, 'R8G8B8A8_UNORM');
+    result = TargetSpec(bw, bh, 'R8G8B8A8_UNORM');
+    final group = layers ~/ 4;
+    depthNames = [for (var p = 0; p < group; p++) 'hbaoDeinterleaveDepth$p'];
+    normalNames = [for (var p = 0; p < group; p++) 'hbaoDeinterleaveNormals$p'];
+    layerNames = [for (var k = 0; k < layers; k++) 'hbaoLayer$k'];
+    atlasNames = [for (var k = 0; k < layers; k++) 'hbaoAtlas$k'];
+    List<Attachment> four(List<String> of, int p) => List.unmodifiable([
+      for (var k = 0; k < 4; k++) PostDraws.cleared(of[p * 4 + k]),
+    ]);
+    depthColors = [for (var p = 0; p < group; p++) four(depth, p)];
+    normalColors = [for (var p = 0; p < group; p++) four(normal, p)];
+    aoColors = [
+      for (var k = 0; k < layers; k++)
+        List.unmodifiable([PostDraws.cleared(ao[k])]),
+    ];
+    layerTextures = [
+      for (var k = 0; k < layers; k++)
+        {
+          'Sampler_sPostInput0': PostDraws.tex(depth[k]),
+          'Sampler_sPostInput1': PostDraws.tex(normal[k]),
+        },
+    ];
+    atlasTextures = [
+      for (var k = 0; k < layers; k++)
+        {'Sampler_sPostInput0': PostDraws.tex(ao[k])},
+    ];
+    atlasColors = List.unmodifiable([PostDraws.cleared(atlas)]);
+    fullColors = List.unmodifiable([PostDraws.cleared(full)]);
+    blurHColors = List.unmodifiable([PostDraws.cleared(blurH)]);
+    resultColors = List.unmodifiable([PostDraws.cleared(TargetNames.hbao)]);
+    fullInput = {'Sampler_sPostInput0': PostDraws.tex(atlas)};
+    blurHInput = {'Sampler_sPostInput0': PostDraws.tex(full)};
+    blurVInput = {'Sampler_sPostInput0': PostDraws.tex(blurH)};
+    this.deinterleave = List.unmodifiable([deinterleave]);
+    withNormals = List.unmodifiable([...normals, deinterleave]);
+    aoFeatures = List.unmodifiable([...normals, 'HBAO_DEINTERLEAVED']);
+  }
+
+  final _HbaoKey key;
+  late final int layers;
+  final targets = <(String, TargetSpec)>[];
+  late final TargetSpec result;
+  late final List<String> depthNames, normalNames, layerNames, atlasNames;
+  late final List<List<Attachment>> depthColors, normalColors, aoColors;
+  late final List<Attachment> atlasColors, fullColors, blurHColors;
+  late final List<Attachment> resultColors;
+  late final List<Map<String, TextureRef>> layerTextures, atlasTextures;
+  late final Map<String, TextureRef> fullInput, blurHInput, blurVInput;
+  late final List<String> deinterleave, withNormals, aoFeatures;
+
+  String _target(String name, int w, int h, String format) {
+    targets.add((name, TargetSpec(w, h, format)));
+    return name;
+  }
+
+  /// The programs, by slot (the fixed ones) or effect (the buffers'
+  /// choice) and features. Only a found program is kept: a missing one
+  /// warns each frame, as it did.
+  final _programs = List<Program?>.filled(4, null);
+  final _byEffect = <List<String>, Map<String, Program>>{};
+
+  Program? program(
+    PostDraws d,
+    int slot,
+    String effect,
+    List<String> features,
+  ) => _programs[slot] ??= d.program(effect, features);
+
+  Program? byEffect(PostDraws d, String effect, List<String> features) {
+    final of = _byEffect[features] ??= {};
+    if (of[effect] case final p?) return p;
+    final p = d.program(effect, features);
+    if (p != null) of[effect] = p;
+    return p;
+  }
 }
 
 /// Whether the main pass reads HBAO's result this frame: the scene's
