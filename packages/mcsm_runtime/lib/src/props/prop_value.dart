@@ -42,14 +42,24 @@ bool _jsonEquals(Object? a, Object? b) {
   return a == b;
 }
 
+bool _decorative(Map m, Object? k) =>
+    (k == 'name' && m.containsKey(r'$sym')) ||
+    (k == 'file' && m.containsKey(r'$handle'));
+
+/// The same non-decorative keys with equal values (counted, not as two
+/// sets: per map-valued property compared each frame; perf).
 bool _mapEquals(Map a, Map b) {
-  bool decorative(Map m, Object? k) =>
-      (k == 'name' && m.containsKey(r'$sym')) ||
-      (k == 'file' && m.containsKey(r'$handle'));
-  final ka = a.keys.where((k) => !decorative(a, k)).toSet();
-  final kb = b.keys.where((k) => !decorative(b, k)).toSet();
-  if (ka.length != kb.length || !ka.containsAll(kb)) return false;
-  return ka.every((k) => _jsonEquals(a[k], b[k]));
+  var n = 0;
+  for (final k in a.keys) {
+    if (_decorative(a, k)) continue;
+    n++;
+    if (!b.containsKey(k) || _decorative(b, k)) return false;
+    if (!_jsonEquals(a[k], b[k])) return false;
+  }
+  for (final k in b.keys) {
+    if (!_decorative(b, k)) n--;
+  }
+  return n == 0;
 }
 
 /// The type a JSON value most likely has (keys whose type the data doesn't

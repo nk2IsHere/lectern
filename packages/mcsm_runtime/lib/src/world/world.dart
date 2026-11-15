@@ -214,21 +214,25 @@ class AgentWorld {
     Map<String, JointValue?> anchors = const {},
     void Function(AnchorVisit visit)? visitAnchors,
   }) {
+    // forEach, and the removed keys looked for only when there are any
+    // (perf: a MapEntry per attachment and a copy of the keys each frame).
     final locs = <String, LocationInfo?>{};
-    for (final MapEntry(:key, :value) in _location.entries) {
-      if (_sentLocation.containsKey(key) && _sentLocation[key] == value) {
-        continue;
-      }
+    final sentLocation = _sentLocation;
+    _location.forEach((key, value) {
+      if (sentLocation.containsKey(key) && sentLocation[key] == value) return;
       locs[key] = value;
-      _sentLocation[key] = value;
-    }
+      sentLocation[key] = value;
+    });
     // A forgotten attachment: the replica drops it too (the scene's answer
-    // is recomputed there).
+    // is recomputed there). Every attachment is in the sent map now, so it
+    // holds more only when one was forgotten.
     final removed = <String>[];
-    for (final k in [..._sentLocation.keys]) {
-      if (_location.containsKey(k)) continue;
-      _sentLocation.remove(k);
-      removed.add(k);
+    if (sentLocation.length != _location.length) {
+      for (final k in [...sentLocation.keys]) {
+        if (_location.containsKey(k)) continue;
+        sentLocation.remove(k);
+        removed.add(k);
+      }
     }
     final Map<String, JointValue?> anchorDelta;
     if (visitAnchors != null) {

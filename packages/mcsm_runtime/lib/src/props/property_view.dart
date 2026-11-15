@@ -176,6 +176,9 @@ class PropertyView {
       e.setLocal(crc, base.type, base.value);
       _notify(key, before, crc);
     }
+    // Every driven key is held: only more held than driven leaves a key
+    // to remove (perf: a copy of the held keys each frame).
+    if (_held.length == driven.length) return;
     for (final crc in [..._held.keys]) {
       if (driven.contains(crc)) continue;
       final key = _held.remove(crc)!;

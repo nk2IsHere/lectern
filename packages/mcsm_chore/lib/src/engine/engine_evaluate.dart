@@ -256,10 +256,17 @@ extension ChoreEngineEvaluate on ChoreEngine {
   /// reading the new attachment; else the clip would play unwrapped for a
   /// frame, at its parent's origin.
   void _regate(Map<String, AgentState> states) {
-    for (final MapEntry(key: agent, value: st) in [...states.entries]) {
+    // The gated agents first, in the states' order (perf: a copy of every
+    // state entry each frame; the loop below writes states).
+    final gated = <String>[];
+    final gateRead = _gateRead;
+    states.forEach((agent, _) {
+      if (gateRead.containsKey(lowerName(agent))) gated.add(agent);
+    });
+    for (final agent in gated) {
+      final st = states[agent]!;
       final key = lowerName(agent);
-      final seen = _gateRead[key];
-      if (seen == null) continue;
+      final seen = _gateRead[key]!;
       final li = LocationInfo.parse(
         st.transientProperties[ChoreEngine._locationInfo] ??
             st.properties[ChoreEngine._locationInfo],

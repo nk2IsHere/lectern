@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'dart:io' show Platform;
 import 'dart:math' as math show sqrt;
 
+import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_snap/mcsm_snap.dart';
 import 'package:vector_math/vector_math.dart';
 
@@ -75,11 +76,12 @@ class ChoreEngine {
   /// The frame's texture-instance values ([TextureValue]) by agent, from
   /// the last [evaluateValues]: the render objects' mixers' output, which
   /// the game applies to the agents' texture instances.
-  final textureValues = <String, List<TextureValue>>{};
+  final Map<String, List<TextureValue>> textureValues =
+      KeptMap<String, List<TextureValue>>();
 
   /// The agents this frame's values pass ([_evaluate]) found undriven: only
   /// their pose pass may keep its state as the agent's idle state.
-  final _valuesUndriven = <String>{};
+  final _valuesUndriven = KeptSet<String>();
   final _active = <ResourceBinding, (ChoreInst, double)>{};
 
   /// Data problems, each reported once (missing clips, unsupported features).
@@ -369,8 +371,8 @@ class ChoreEngine {
   int _posesGen = -1;
 
   /// An evaluation pass's layers by agent and its copy of [clipLayers]
-  /// (cleared each pass; perf).
-  final _perAgent = <String, _Layer>{};
+  /// (cleared each pass, their storage kept; perf).
+  final _perAgent = KeptMap<String, _Layer>();
   final _clipsScratch = <ClipLayer>[];
 
   /// Evaluations so far (AgentState._made).
@@ -406,14 +408,14 @@ class ChoreEngine {
 
   /// The parent symbols the targeted-blocking gate read this evaluation,
   /// by gate agent (lower-cased); see [_regate].
-  final _gateRead = <String, String>{};
+  final _gateRead = KeptMap<String, String>();
 
   /// This frame's chore-written attachment of a gate agent, read by the
   /// gate in place of the live one while [_regate] re-mixes its movers.
   final _gateOverride = <String, LocationInfo>{};
 
   /// `_moverRotation` of gated agents before this evaluation's [_finish].
-  final _gateMoverRotation = <String, (List<double>?,)>{};
+  final _gateMoverRotation = KeptMap<String, (List<double>?,)>();
 
   /// T ∘ v: (T.q·v.q, T.q·v.t + T.t), Hamilton product (the BlockingValue's
   /// composition).
