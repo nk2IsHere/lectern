@@ -59,6 +59,16 @@ class ConstantBlock {
   void set(String name, List<double> v, {int element = 0}) =>
       scalars.setAll(_at(name, element), v);
 
+  /// Writes [v] from the start of [name], read typed (`set` reads a list
+  /// through `List<double>`, a box per element of a typed list).
+  void setFloat64(String name, Float64List v) {
+    final at = _at(name, 0);
+    final s = scalars;
+    for (var i = 0; i < v.length; i++) {
+      s[at + i] = v[i];
+    }
+  }
+
   /// Writes four floats from the start of [name] (array element
   /// [element]): `set` without a list.
   void put4(
@@ -131,7 +141,13 @@ int memberWidth(int type) => switch (type) {
 
 /// A buffer's size in scalars: past its last member, rounded up to a
 /// register of four (the exe's parameter sizes, e.g. BufferScene 100).
-int blockSize(Map<String, BufferMember> members) {
+/// Once per member table (perf: a walk of the table per block made).
+int blockSize(Map<String, BufferMember> members) =>
+    _blockSizes[members] ??= _blockSizeOf(members);
+
+final _blockSizes = Expando<int>('constant block sizes');
+
+int _blockSizeOf(Map<String, BufferMember> members) {
   var end = 0;
   for (final m in members.values) {
     final span = m.count > 0

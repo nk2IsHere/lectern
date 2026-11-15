@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../constant_block.dart';
@@ -152,9 +154,14 @@ List<double> projectionMatrix(CameraBufferView v) {
   final view = v.view ?? viewMatrix(v.rotation, v.position);
   final proj = v.projection ?? projectionMatrix(v);
   final prev = v.prevView ?? view;
-  final viewProj = matrixMultiply(view, proj);
-  final invView = matrixInverse(view);
-  b.set('sViewProjectionMatrix', viewProj);
+  // The products typed, in scratch (perf: five lists of sixteen boxed
+  // doubles per camera block; several blocks a frame).
+  final cv = _copy16(view, _cv), cp = _copy16(proj, _cp);
+  final cprev = _copy16(prev, _cprev);
+  final viewProj = _cvp, invView = _civ, t = _ct;
+  matrixMultiplyInto(cv, cp, viewProj);
+  matrixInverseInto(cv, invView);
+  b.setFloat64('sViewProjectionMatrix', viewProj);
   b.set('sTransposeViewZ', [view[2], view[6], view[10], view[14]]);
   final hfov = _f(_f(v.fovY) * _f(v.aspect));
   final tanH = _f(ucrt.tanf(_f(hfov * 0.5)) * 2);
@@ -197,10 +204,13 @@ List<double> projectionMatrix(CameraBufferView v) {
   ]);
   b.set('sProjectionMatrix', proj);
   b.set('sViewMatrix', view);
-  b.set('sInvViewMatrix', invView);
-  b.set('sInvViewProjectionMatrix', matrixInverse(viewProj));
-  b.set('sPrevViewProjectionMatrix', matrixMultiply(prev, proj));
-  b.set('sViewToPrevViewMatrix', matrixMultiply(invView, prev));
+  b.setFloat64('sInvViewMatrix', invView);
+  matrixInverseInto(viewProj, t);
+  b.setFloat64('sInvViewProjectionMatrix', t);
+  matrixMultiplyInto(cprev, cp, t);
+  b.setFloat64('sPrevViewProjectionMatrix', t);
+  matrixMultiplyInto(invView, cprev, t);
+  b.setFloat64('sViewToPrevViewMatrix', t);
   final h = _f(_f(tanH * far) * 800), vv = _f(_f(tanV * far) * 800);
   b.set('sCameraFilterSize', [h > 0 ? _f(1 / h) : 0, vv > 0 ? _f(1 / vv) : 0]);
   b.set('sRelativePresentationScale', [
@@ -215,4 +225,14 @@ List<double> projectionMatrix(CameraBufferView v) {
     );
   }
   return (b, view);
+}
+
+final _cv = Float64List(16), _cp = Float64List(16), _cprev = Float64List(16);
+final _cvp = Float64List(16), _civ = Float64List(16), _ct = Float64List(16);
+
+Float64List _copy16(List<double> from, Float64List to) {
+  for (var i = 0; i < 16; i++) {
+    to[i] = from[i];
+  }
+  return to;
 }

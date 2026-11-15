@@ -931,10 +931,14 @@ int _hash(Uint8List b) {
   final n = b.length;
   var i = 0;
   if (b.offsetInBytes % 8 == 0) {
+    // Each little-endian word from its bytes: the bits an Int64 view reads,
+    // without the buffer object and view per hash (perf).
     final words = n ~/ 8;
-    final w = Int64List.view(b.buffer, b.offsetInBytes, words);
     for (var k = 0; k < words; k++) {
-      h = (h ^ w[k]) * 0x100000001b3;
+      final o = k * 8;
+      final lo = b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24;
+      final hi = b[o + 4] | b[o + 5] << 8 | b[o + 6] << 16 | b[o + 7] << 24;
+      h = (h ^ (lo | hi << 32)) * 0x100000001b3;
     }
     i = words * 8;
   }

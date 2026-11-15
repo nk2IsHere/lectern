@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../constant_block.dart';
@@ -123,11 +125,46 @@ ConstantBlock buildBufferShadow(
   final m = v.cameraView;
   var depthScale = _f(1 / _f(v.cameraFar));
   b.set('sShadowViewMatrix', v.lightView);
-  final inv = v.matricesInWorld ? null : matrixInverse(m);
-  for (var i = 0; i < 4; i++) {
-    final s = inv == null ? v.matrices[i] : matrixMultiply(inv, v.matrices[i]);
-    for (var r = 0; r < 4; r++) {
-      b.set('sShadowMatrix$i', s.sublist(r * 4, r * 4 + 4), element: r);
+  // The products typed, in scratch, and the rows written in place (perf:
+  // two lists of sixteen boxed doubles, a name and four rows per matrix).
+  if (v.matricesInWorld) {
+    for (var i = 0; i < 4; i++) {
+      final s = v.matrices[i];
+      for (var r = 0; r < 4; r++) {
+        final o = r * 4;
+        b.put4(
+          _shadowMatrix[i],
+          s[o],
+          s[o + 1],
+          s[o + 2],
+          s[o + 3],
+          element: r,
+        );
+      }
+    }
+  } else {
+    for (var k = 0; k < 16; k++) {
+      _sm[k] = m[k];
+    }
+    matrixInverseInto(_sm, _sInv);
+    for (var i = 0; i < 4; i++) {
+      final mi = v.matrices[i];
+      for (var k = 0; k < 16; k++) {
+        _sm[k] = mi[k];
+      }
+      final s = _sOut;
+      matrixMultiplyInto(_sInv, _sm, s);
+      for (var r = 0; r < 4; r++) {
+        final o = r * 4;
+        b.put4(
+          _shadowMatrix[i],
+          s[o],
+          s[o + 1],
+          s[o + 2],
+          s[o + 3],
+          element: r,
+        );
+      }
     }
   }
   b.set('sShadowViewport', v.viewport);
@@ -209,3 +246,11 @@ ConstantBlock buildBufferShadow(
   b.set('sShadowPCFKernel', [0, 0, 0, 0], element: 3);
   return b;
 }
+
+const _shadowMatrix = [
+  'sShadowMatrix0',
+  'sShadowMatrix1',
+  'sShadowMatrix2',
+  'sShadowMatrix3',
+];
+final _sm = Float64List(16), _sInv = Float64List(16), _sOut = Float64List(16);
