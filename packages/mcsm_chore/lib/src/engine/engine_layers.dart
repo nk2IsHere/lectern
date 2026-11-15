@@ -82,31 +82,47 @@ class _Layer {
 
   // The other mixers' entries, made when first written (perf: most layers
   // have none).
-  List<MixEntry<JointValue>>? _mover, _relative, _transient, _path;
-  Map<int, List<MixEntry<JointValue>>>? _private;
+  // Kept collections (perf: cleared with each reuse, the default ones gave
+  // their storage up and grew again every frame).
+  KeptList<MixEntry<JointValue>>? _mover, _relative, _transient, _path;
+  KeptMap<int, List<MixEntry<JointValue>>>? _private;
+
+  /// [private]'s lists by host joint, kept across uses.
+  final _privateLists = <int, KeptList<MixEntry<JointValue>>>{};
 
   /// The transient (0x100000) property keys registered by the chore agents
   /// gathered into this layer (AddAnimation's map +0x44 nodes), by key crc:
   /// the instances' cached sets, not copied.
   List<Set<String>>? heldSets;
 
-  List<MixEntry<JointValue>> get mover => _mover ??= [];
+  List<MixEntry<JointValue>> get mover => _mover ??= KeptList();
 
   /// The `relativeNode` mixer's entries (the Mover's velocity mixer +0x78).
-  List<MixEntry<JointValue>> get relative => _relative ??= [];
+  List<MixEntry<JointValue>> get relative => _relative ??= KeptList();
 
   /// Transient kind-4 entries (flag 0x100000; the Mover's mixer +0x74).
-  List<MixEntry<JointValue>> get transient => _transient ??= [];
+  List<MixEntry<JointValue>> get transient => _transient ??= KeptList();
 
   /// The `pathDistanceNode` mixer's entries (walk paths): mixed apart from
   /// [mover] through nesting, merged into the agent's mover at the top.
-  List<MixEntry<JointValue>> get path => _path ??= [];
+  List<MixEntry<JointValue>> get path => _path ??= KeptList();
 
   /// Rotate Host Node values (Use Private Node) by host joint index: the
   /// private node `<host>:procedural look`, inserted between the host and
   /// its parent, is a plain node with its own mixer, so its entries nest
   /// like the other non-skeletal values.
-  Map<int, List<MixEntry<JointValue>>> get private => _private ??= {};
+  Map<int, List<MixEntry<JointValue>>> get private => _private ??= KeptMap();
+
+  /// Host joint [j]'s private entries this use: its kept list, emptied on
+  /// its first use.
+  List<MixEntry<JointValue>> privateAt(int j) {
+    final p = private;
+    final had = p[j];
+    if (had != null) return had;
+    final l = (_privateLists[j] ??= KeptList())..clear();
+    p[j] = l;
+    return l;
+  }
 
   void prop(
     String key,
@@ -342,7 +358,7 @@ class _Layer {
       for (final key in from.keys) {
         addJointEntriesTo(
           from[key]!,
-          (private[key] ??= []),
+          privateAt(key),
           priority: priority,
           additiveMix: additiveMix,
           maskScale: maskScale,
