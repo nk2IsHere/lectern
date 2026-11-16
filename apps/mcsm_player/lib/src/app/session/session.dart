@@ -594,6 +594,15 @@ class Session {
 
   /// Writes the latest chore output into the scene and returns the camera to
   /// render with (null before any camera is active).
+  final _changedAgents = KeptList<String>();
+  late final _propertyOf_ = _propertyOf;
+  late final _versionOf_ = _versionOf;
+
+  Object? _propertyOf(String agent, String key) =>
+      runtime.properties(agent)[key];
+
+  int _versionOf(String agent) => propertyVersion(runtime, agent);
+
   Camera? apply() {
     final rt = runtime;
     final host = hosts.current;
@@ -605,16 +614,19 @@ class Session {
     final sw = Stopwatch()..start();
     // Agents whose visibility the game changed (AgentHide reaches no runtime
     // property view) are re-applied too.
-    final changed = [
-      ...view.visibilityChanged,
-      if (episode && !host.applied) ...binding.agentNames,
-    ];
+    // In kept scratch, through tear-offs made once (perf: a list and two
+    // closures with their context per frame).
+    final changed = _changedAgents..clear();
+    if (view.visibilityChanged.isNotEmpty) {
+      changed.addAll(view.visibilityChanged);
+    }
+    if (episode && !host.applied) changed.addAll(binding.agentNames);
     binding.apply(
       rt.states,
-      (agent, key) => rt.properties(agent)[key],
+      _propertyOf_,
       viewAgents: view.propertyAgents,
       propertyAgents: changed,
-      versionOf: (agent) => propertyVersion(rt, agent),
+      versionOf: _versionOf_,
     );
     host.syncRuntimeAgents(view, _args.slice);
     onTiming?.call('binding', sw.elapsedMicroseconds / 1000);
