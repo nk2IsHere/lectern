@@ -97,14 +97,31 @@ class FrameExtractor {
 
   late final _onPose_ = _onPose;
 
+  // [extract]'s walk over the states: whether their order changed and whose
+  // movers started or stopped.
+  bool _orderChanged = false;
+  int _orderAt = 0;
+  Map<String, bool>? _moved;
+  late final _stateOne_ = _stateOne;
+
+  void _stateOne(String key, AgentState value) {
+    if (!_orderChanged && _order[_orderAt] != key) _orderChanged = true;
+    _orderAt++;
+    final m = value.mover != null || value.moverAdditive != null;
+    if (m != _sentMoved.contains(key)) {
+      (_moved ??= {})[key] = m;
+      m ? _sentMoved.add(key) : _sentMoved.remove(key);
+    }
+  }
+
   // A tear-off made once (perf: a closure a frame).
   late final _visitAnchors_ = _visitAnchors;
 
-  void _visitAnchors(AnchorVisit visit) {
+  void _visitAnchors(AnchorWriter w) {
     for (final named in game.scenes.liveAgentsByName) {
       for (var i = 0; i < named.length; i++) {
-        final a = named[i], p = a.position, q = a.rotation;
-        visit(a.name, p[0], p[1], p[2], q[0], q[1], q[2], q[3]);
+        final a = named[i];
+        w.visitValues(a.name, a.localTransform);
       }
     }
   }
@@ -257,10 +274,13 @@ class FrameExtractor {
     // Run-time entries first: the replica's slice resolves them by name.
     final all = _slice.allAgents;
     if (_entriesSent < 0) _entriesSent = _slice.manifestCount;
-    final entries = <(String, Map<String, Object?>)>[];
-    for (var i = _entriesSent; i < all.length; i++) {
-      final e = _slice.agentAt(i);
-      entries.add((e.name, e.json));
+    // Made only when an entry is new (perf: an empty list a frame).
+    var entries = const <(String, Map<String, Object?>)>[];
+    if (_entriesSent < all.length) {
+      entries = [
+        for (var i = _entriesSent; i < all.length; i++)
+          (_slice.agentAt(i).name, _slice.agentAt(i).json),
+      ];
     }
     _entriesSent = all.length;
     // The active scenes only when they changed since the last sent (perf:
@@ -284,20 +304,16 @@ class FrameExtractor {
     // The states as the player reads them: their agents' order when it
     // changed, and whose movers started or stopped (perf: a packed copy of
     // every changed state, sent and copied again, each frame).
-    var orderChanged = rt.states.length != _order.length;
-    var i = 0;
-    Map<String, bool>? moved;
-    // forEach: no MapEntry per agent.
-    final order0 = _order, sentMoved = _sentMoved;
-    rt.states.forEach((key, value) {
-      if (!orderChanged && order0[i] != key) orderChanged = true;
-      i++;
-      final m = value.mover != null || value.moverAdditive != null;
-      if (m != sentMoved.contains(key)) {
-        (moved ??= {})[key] = m;
-        m ? sentMoved.add(key) : sentMoved.remove(key);
-      }
-    });
+    // Walked through a tear-off made once, the walk's state in fields
+    // (perf: a closure and its context a frame).
+    _orderChanged = rt.states.length != _order.length;
+    _orderAt = 0;
+    _moved = null;
+    rt.states.forEach(_stateOne_);
+    final orderChanged = _orderChanged;
+    var moved = _moved;
+    _moved = null;
+    final sentMoved = _sentMoved;
     final order = orderChanged ? [...rt.states.keys] : null;
     if (order != null) {
       _order = order;
@@ -338,7 +354,11 @@ class FrameExtractor {
     _propertyAgentsSent = views.length;
 
     final log = rt.log.lines;
-    final tail = shareLog ? null : log.sublist(_logSent);
+    final tail = shareLog
+        ? null
+        : _logSent == log.length
+        ? const <Map<String, Object?>>[]
+        : log.sublist(_logSent);
     _logSent = log.length;
 
     // Copied only when not empty (perf: three lists a frame, most empty).
@@ -367,7 +387,7 @@ class FrameExtractor {
       _otherPoses = _otherAbsolute = null;
     }
     var world = rt.world.takeDelta(
-      visitAnchors: _visitAnchors_,
+      anchorsInto: _visitAnchors_,
       onPose: store != null ? _onPose_ : null,
     );
     List<(int, List<String>)> skeletons = const [];

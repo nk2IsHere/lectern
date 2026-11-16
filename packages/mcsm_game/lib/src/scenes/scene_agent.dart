@@ -97,6 +97,11 @@ class GameAgent {
   late final List<double> _posView = Float64List.sublistView(_tr, 0, 3);
   late final List<double> _rotView = Float64List.sublistView(_tr, 3, 7);
 
+  /// The seven numbers themselves (position x, y, z, rotation x, y, z, w),
+  /// to read typed: a read through [position] or [rotation] boxes each
+  /// number (perf: seven per agent a frame in the anchors' walk).
+  Float64List get localTransform => _tr;
+
   List<double> get position => _posView;
   List<double> get rotation => _rotView;
 

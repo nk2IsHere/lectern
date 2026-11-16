@@ -69,14 +69,15 @@ class _SessionNodes implements AgentNodes {
     // The same values as the agent holds: its lists kept (perf: two lists
     // and their objects per anchored agent a frame, and the anchor's memo
     // made again since it keys on the lists).
-    final p = a.position, q = a.rotation;
-    if (_same(p[0], px) &&
-        _same(p[1], py) &&
-        _same(p[2], pz) &&
-        _same(q[0], qx) &&
-        _same(q[1], qy) &&
-        _same(q[2], qz) &&
-        _same(q[3], qw)) {
+    // Read typed (the position and rotation views box each read).
+    final at = a.localTransform;
+    if (_same(at[0], px) &&
+        _same(at[1], py) &&
+        _same(at[2], pz) &&
+        _same(at[3], qx) &&
+        _same(at[4], qy) &&
+        _same(at[5], qz) &&
+        _same(at[6], qw)) {
       return;
     }
     a.setLocal(px, py, pz, qx, qy, qz, qw);

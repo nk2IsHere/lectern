@@ -247,6 +247,7 @@ class AgentWorld {
   WorldDelta takeDelta({
     Map<String, JointValue?> anchors = const {},
     void Function(AnchorVisit visit)? visitAnchors,
+    void Function(AnchorWriter writer)? anchorsInto,
     void Function(String agent, Map<String, JointValue>? pose, bool absolute)?
     onPose,
   }) {
@@ -273,10 +274,13 @@ class AgentWorld {
     }
     var anchorDelta = const <String, JointValue?>{};
     AnchorRecords? anchorRecords;
-    if (visitAnchors != null) {
-      // As records (world_anchors.dart).
+    if (anchorsInto != null || visitAnchors != null) {
+      // As records (world_anchors.dart); with [anchorsInto] the writer is
+      // handed over (a visit through a function of seven doubles boxed
+      // each; perf).
       _anchorWriter.begin();
-      visitAnchors(_anchorWriter.visit);
+      anchorsInto?.call(_anchorWriter);
+      visitAnchors?.call(_anchorWriter.visit);
       anchorRecords = _anchorWriter.take();
     } else {
       final now = <String, JointValue>{

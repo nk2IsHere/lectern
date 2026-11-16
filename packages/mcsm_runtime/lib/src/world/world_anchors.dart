@@ -91,6 +91,11 @@ final class AnchorWriter {
     _n++;
   }
 
+  /// [visit] of the seven numbers at [t] (translation x, y, z, rotation x,
+  /// y, z, w), read typed.
+  void visitValues(String name, Float64List t) =>
+      visit(name, t[0], t[1], t[2], t[3], t[4], t[5], t[6]);
+
   int _newSlot() {
     if (_free.isNotEmpty) return _free.removeLast();
     final at = _slot.length * 7;
