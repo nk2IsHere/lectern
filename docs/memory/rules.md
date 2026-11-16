@@ -88,6 +88,7 @@ Machine-specific values (hosts, paths, lock scripts) are in the private brief, n
 - New native code is Rust, built by the package's own build hook through `mcsm_cargo`; vendored third-party C stays C behind a thin Rust wrapper; no C or C++ of ours.
 - `unsafe` Rust only at the FFI edge, each block with a `// SAFETY:` comment; clippy denies undocumented unsafe blocks; Miri runs over the crates' unit tests.
 - No allocator of our own; real-time code allocates nothing by design and uses established lock-free queues.
+- Code a frame runs does not allocate (the owner, 2026-11-15). `tools/lint/alloc.dart` lists every place the frame's entry points reach that does, and its per-package counts only fall: a place that must allocate carries `// alloc: <reason>` in words, a function a steady frame does not run `// alloc-cold: <reason>`. New per-frame code keeps its storage (`mcsm_kept`, typed lists, values set in place); a count that grew fails the landing gate.
 - General infrastructure (audio I/O, queues, codecs, compression, hashing, platform glue) comes from established, maintained libraries; our own code is for the game's formats and traced behaviour.
 - A library on a fidelity path (decoders, maths) must be proven bit-identical, or it stays out.
 - Community reverse-engineering work is reference only: read it, cite it, never vendor or translate its code; keys and constants are facts and may be used.
