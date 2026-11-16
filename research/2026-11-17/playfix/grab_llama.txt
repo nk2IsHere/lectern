@@ -1,0 +1,23 @@
+# Cave Wonders' cs_amazingCave_1 around 1.2 s, frame by frame in the exe: its
+# embedded grab-the-llama chore ends Jesse's and Petra's walk at 1.176 s,
+# where the chaos-grab chore keys their places. The Cave Wonders debug start
+# under the cave drive (as debug_frames.txt), seek the chore to 1.10 at
+# 1/30 s, then frames at 1/120 s, each saved with its chore time and
+# Jesse's, Petra's and Lluna's places.
+#   DRIVE=<cw.json> SCRIPT=../../2026-11-17/playfix/grab_llama.txt run_debug.sh <worktree> <out> <name> "Cave Wonders" 0 1
+restart
+fmod on=true
+dt 0.033333335
+lua 'H.keep("drive step", 0) return true'
+every code='local on = #H.choices() > 0 and H.imap_active("Dialog") if on then S2CW_R = (rawget(_G, "S2CW_R") or 0) + 1 if S2CW_R == 2 then H.click("ui_dialog_mouse1") H.emit({type = "click", pick = 1}) end else S2CW_R = 0 end ${DRIVE_LUA}'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+debug-start Minecraft201 "${BUTTON}"
+wait "(H.controller_time('Jesse', 'amazingCave_1') or 0) > 0.7" 1800
+pause
+seek "H.controller_time('Jesse', 'amazingCave_1')" 1.10 0.033333335
+capture C:/mcsm/oracle/harness/${VMD}/f 1 40 "return GetFrameNumber(), H.controller_time('Jesse', 'amazingCave_1'), AgentGetWorldPos('Jesse'), AgentGetWorldPos('Petra'), AgentGetWorldPos('Lluna'), RenderIsRendering()"
+step 24 0.008333334
+capture-stop
+capture-flush
+events.log
+every
