@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-120 entries.
+121 entries.
 
 ## ep101
 
@@ -183,6 +183,7 @@ Residual differences found only by frame comparison go to [known-differences](..
 
 | Id | Kind | Where | What |
 |---|---|---|---|
+| [Q-render-camera-cut-holds](Q-render-camera-cut-holds.md) | faithful | S2, every camera cut of a cutscene or dialog exchange (CameraCutDetector.lua); S1 holds frames the same way | The picture is held for a few frames at every camera cut |
 | [Q-render-outline-one-sided](Q-render-outline-one-sided.md) | faithful | Ep107 adv_badlandsTownExcavated, env_badlandsTownExcavated_cs_zombieReveal_13 at 16.82 s (every outlined agent) | The toon selection outline shows on one side only under steep cameras |
 | [Q-render-sdr-output](Q-render-sdr-output.md) | enhancement | Renderer, all episodes | The game renders and outputs in SDR (8-bit) |
 
