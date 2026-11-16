@@ -445,7 +445,7 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
 
   /// Per agent: its keys' version and the meshes, visibility, camera
   /// facing and shared skeleton's agent read then.
-  final _keyed = <String, (int, List<String>, bool, bool, String?)>{};
+  final _keyed = <String, _Keyed>{};
 
   /// [view]'s keys as a frame source gives them; made apart, since a
   /// closure capturing a local gives its function a context every call.
@@ -480,31 +480,44 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
     final version = view.set.deepVersion;
     // The meshes and visibility come from the keys: read again only when
     // they change.
-    var memo = _keyed[a.name];
-    if (memo == null || memo.$1 != version) {
-      final made =
-          _meshes(keys) ??
-          <String>[
-            for (final m in (a.json['meshes'] as List?) ?? const [])
-              if (m is Map && m['mesh'] is String) _stem(m['mesh'] as String),
-          ];
-      // The last list again while it names the same meshes: the agent's
-      // keys change with any value a chore writes (a mouth, every frame
-      // while it talks), and the builder keeps its boxes, rig shapes and
-      // palettes by the list (perf).
-      final had = memo?.$2;
-      memo = _keyed[a.name] = (
-        version,
-        had != null && _sameStems(had, made) ? had : made,
-        keys('Runtime: Visible') != false,
-        keys('Camera Facing') == true,
-        switch (keys('Render Share Skeleton With Agent')) {
+    // Kept per agent and refilled in place (perf: a record per agent each
+    // time its keys moved).
+    final memo = _keyed[a.name] ??= _Keyed();
+    if (!memo.read || memo.version != version) {
+      // The mesh keys' values as the same objects: the last list again
+      // without reading them into a new one (perf: a chore keying any
+      // value moves the version every frame).
+      final list = keys('D3D Mesh List'), one = keys('D3D Mesh');
+      if (!memo.read ||
+          !identical(list, memo.listKey) ||
+          !identical(one, memo.oneKey)) {
+        final made =
+            _meshes(keys) ??
+            <String>[
+              for (final m in (a.json['meshes'] as List?) ?? const [])
+                if (m is Map && m['mesh'] is String)
+                  _stem(m['mesh'] as String),
+            ];
+        // The last list again while it names the same meshes: the builder
+        // keeps its boxes, rig shapes and palettes by the list (perf).
+        final had = memo.meshes;
+        memo.meshes = had != null && _sameStems(had, made) ? had : made;
+        memo
+          ..listKey = list
+          ..oneKey = one;
+      }
+      memo
+        ..read = true
+        ..version = version
+        ..visible = keys('Runtime: Visible') != false
+        ..facing = keys('Camera Facing') == true
+        ..share = switch (keys('Render Share Skeleton With Agent')) {
           final String s when s.isNotEmpty => s,
           _ => null,
-        },
-      );
+        };
     }
-    final (_, meshes, visible, facing, share) = memo;
+    final meshes = memo.meshes!, visible = memo.visible;
+    final facing = memo.facing, share = memo.share;
     // The agent whose pose skins [a]'s meshes, and its skeleton: the agent
     // `Render Share Skeleton With Agent` names (found by name, as the game
     // finds agents) when it has a skeleton, else [a] itself. The sharer's
@@ -977,4 +990,16 @@ final class _RuntimePrefs implements GamePrefs {
     final crc = symbolOfLua(key);
     return (own ? set.own(crc) : set.get(crc))?.value;
   }
+}
+
+/// What an agent's keys give its frame values, as of its keys' version:
+/// its meshes (and the mesh keys' values they were read from), visibility,
+/// camera facing and the agent it shares a skeleton with.
+final class _Keyed {
+  bool read = false;
+  int version = 0;
+  Object? listKey, oneKey;
+  List<String>? meshes;
+  bool visible = true, facing = false;
+  String? share;
 }
