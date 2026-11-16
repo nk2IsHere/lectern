@@ -258,6 +258,82 @@ class GameAgent {
     return p == null || !p.alive ? null : p.nodeFrame(parentNode);
   }
 
+  /// [world] into out[at..at + 6] (position x, y, z, rotation x, y, z, w):
+  /// the same float32 steps through the parent chain without the vectors,
+  /// quaternions and records (perf: an agent under an animated parent made
+  /// them each ask, several asks a frame).
+  void worldInto(Float64List out, int at) {
+    final p = parent;
+    final lp = position, lq = rotation;
+    if (p == null || !p.alive) {
+      out
+        ..[at] = lp[0]
+        ..[at + 1] = lp[1]
+        ..[at + 2] = lp[2]
+        ..[at + 3] = lq[0]
+        ..[at + 4] = lq[1]
+        ..[at + 5] = lq[2]
+        ..[at + 6] = lq[3];
+      return;
+    }
+    final f = _frameStack, b = _frameDepth;
+    if (b + 7 > f.length) throw StateError('attachment chain too deep');
+    _frameDepth = b + 7;
+    try {
+      p.nodeFrameInto(parentNode, f, b);
+      _composeInto(
+        f,
+        b,
+        lp[0],
+        lp[1],
+        lp[2],
+        lq[0],
+        lq[1],
+        lq[2],
+        lq[3],
+        out,
+        at,
+      );
+    } finally {
+      _frameDepth = b;
+    }
+  }
+
+  /// [nodeFrame] into out[at..at + 6], as [worldInto].
+  void nodeFrameInto(int node, Float64List out, int at) {
+    worldInto(out, at);
+    if (node == 0) return;
+    final v = _nodeScratch;
+    if (!(scene.nodeInto?.call(this, node, v) ?? false)) return;
+    _composeInto(out, at, v[0], v[1], v[2], v[3], v[4], v[5], v[6], out, at);
+  }
+
+  /// Parent frame [f] (at [b]) composed with a local position and rotation:
+  /// `P.pos + rotate(P.quat, local)`, `P.quat ⊗ local`, into [out] (which
+  /// may be [f] at the same place: every input is read first).
+  static void _composeInto(
+    Float64List f,
+    int b,
+    double vx,
+    double vy,
+    double vz,
+    double qx,
+    double qy,
+    double qz,
+    double qw,
+    Float64List out,
+    int at,
+  ) {
+    final px = f[b], py = f[b + 1], pz = f[b + 2];
+    final x = f[b + 3], y = f[b + 4], z = f[b + 5], w = f[b + 6];
+    Quat.placeOf(x, y, z, w, px, py, pz, vx, vy, vz, out, at);
+    Quat.productOf(x, y, z, w, qx, qy, qz, qw, out, at + 3);
+  }
+
+  /// The frames [worldInto] composes through, by depth.
+  static final _frameStack = Float64List(7 * 64);
+  static int _frameDepth = 0;
+
   /// `Node::AttachTo`: out of the old parent's list, at the head of the new
   /// one's.
   void attachTo(GameAgent? p, {int node = 0}) {

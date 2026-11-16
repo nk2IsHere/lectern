@@ -200,6 +200,39 @@ final class Quat {
       );
   }
 
+  /// [conjRotateDiffScaledInto] of Quat(x, y, z, w) with a = (ax, ay, az).
+  static void conjRotateDiffScaledOf(
+    double x,
+    double y,
+    double z,
+    double w,
+    double ax,
+    double ay,
+    double az,
+    Vec b,
+    double s,
+    Float64List out,
+  ) {
+    final vx = _sub(ax, b.x), vy = _sub(ay, b.y), vz = _sub(az, b.z);
+    final cx = -x, cy = -y, cz = -z;
+    final tx = _mul(_sub(_mul(cy, vz), _mul(cz, vy)), 2);
+    final ty = _mul(_sub(_mul(cz, vx), _mul(cx, vz)), 2);
+    final tz = _mul(_sub(_mul(cx, vy), _mul(cy, vx)), 2);
+    out
+      ..[0] = _mul(
+        _add(_add(vx, _mul(w, tx)), _sub(_mul(cy, tz), _mul(cz, ty))),
+        s,
+      )
+      ..[1] = _mul(
+        _add(_add(vy, _mul(w, ty)), _sub(_mul(cz, tx), _mul(cx, tz))),
+        s,
+      )
+      ..[2] = _mul(
+        _add(_add(vz, _mul(w, tz)), _sub(_mul(cx, ty), _mul(cy, tx))),
+        s,
+      );
+  }
+
   /// `p + rotate(Vec(vx, vy, vz))` into out[at], out[at + 1], out[at + 2]:
   /// the same float32 steps without the vectors (perf: corners and points
   /// placed each frame).
@@ -272,6 +305,125 @@ final class Quat {
       ..[at + 2] = _add(
         _add(vz, _mul(w, tz)),
         _sub(_mul(cx, ty), _mul(cy, tx)),
+      );
+  }
+
+  /// `p + Quat(x, y, z, w).rotate(Vec(vx, vy, vz))` into out[at..at + 2]
+  /// from numbers ([placeInto]'s steps).
+  static void placeOf(
+    double x,
+    double y,
+    double z,
+    double w,
+    double px,
+    double py,
+    double pz,
+    double vx,
+    double vy,
+    double vz,
+    Float64List out,
+    int at,
+  ) {
+    final tx = _mul(_sub(_mul(y, vz), _mul(z, vy)), 2);
+    final ty = _mul(_sub(_mul(z, vx), _mul(x, vz)), 2);
+    final tz = _mul(_sub(_mul(x, vy), _mul(y, vx)), 2);
+    out
+      ..[at] = _add(
+        _add(_add(vx, _mul(w, tx)), _sub(_mul(y, tz), _mul(z, ty))),
+        px,
+      )
+      ..[at + 1] = _add(
+        _add(_add(vy, _mul(w, ty)), _sub(_mul(z, tx), _mul(x, tz))),
+        py,
+      )
+      ..[at + 2] = _add(
+        _add(_add(vz, _mul(w, tz)), _sub(_mul(x, ty), _mul(y, tx))),
+        pz,
+      );
+  }
+
+  /// `Quat(x, y, z, w).rotate(Vec(vx, vy, vz))` into out[at..at + 2] from
+  /// numbers ([rotate]'s steps).
+  static void rotateOf(
+    double x,
+    double y,
+    double z,
+    double w,
+    double vx,
+    double vy,
+    double vz,
+    Float64List out,
+    int at,
+  ) {
+    final tx = _mul(_sub(_mul(y, vz), _mul(z, vy)), 2);
+    final ty = _mul(_sub(_mul(z, vx), _mul(x, vz)), 2);
+    final tz = _mul(_sub(_mul(x, vy), _mul(y, vx)), 2);
+    out
+      ..[at] = _add(_add(vx, _mul(w, tx)), _sub(_mul(y, tz), _mul(z, ty)))
+      ..[at + 1] = _add(_add(vy, _mul(w, ty)), _sub(_mul(z, tx), _mul(x, tz)))
+      ..[at + 2] = _add(_add(vz, _mul(w, tz)), _sub(_mul(x, ty), _mul(y, tx)));
+  }
+
+  /// `Quat(x, y, z, w).conj.rotate(Vec(vx, vy, vz) - p)` into
+  /// out[at..at + 2] from numbers ([toLocalInto]'s steps).
+  static void toLocalOf(
+    double x,
+    double y,
+    double z,
+    double w,
+    double px,
+    double py,
+    double pz,
+    double vx,
+    double vy,
+    double vz,
+    Float64List out,
+    int at,
+  ) {
+    final dx = _sub(vx, px), dy = _sub(vy, py), dz = _sub(vz, pz);
+    final cx = -x, cy = -y, cz = -z;
+    final tx = _mul(_sub(_mul(cy, dz), _mul(cz, dy)), 2);
+    final ty = _mul(_sub(_mul(cz, dx), _mul(cx, dz)), 2);
+    final tz = _mul(_sub(_mul(cx, dy), _mul(cy, dx)), 2);
+    out
+      ..[at] = _add(_add(dx, _mul(w, tx)), _sub(_mul(cy, tz), _mul(cz, ty)))
+      ..[at + 1] = _add(_add(dy, _mul(w, ty)), _sub(_mul(cz, tx), _mul(cx, tz)))
+      ..[at + 2] = _add(
+        _add(dz, _mul(w, tz)),
+        _sub(_mul(cx, ty), _mul(cy, tx)),
+      );
+  }
+
+  /// `Quat(ax, ay, az, aw) * Quat(bx, by, bz, bw)` into out[at..at + 3]
+  /// from numbers ([operator *]'s steps).
+  static void productOf(
+    double ax,
+    double ay,
+    double az,
+    double aw,
+    double bx,
+    double by,
+    double bz,
+    double bw,
+    Float64List out,
+    int at,
+  ) {
+    out
+      ..[at] = _sub(
+        _add(_add(_mul(bw, ax), _mul(bx, aw)), _mul(bz, ay)),
+        _mul(by, az),
+      )
+      ..[at + 1] = _sub(
+        _add(_add(_mul(bw, ay), _mul(by, aw)), _mul(az, bx)),
+        _mul(bz, ax),
+      )
+      ..[at + 2] = _sub(
+        _add(_add(_mul(bw, az), _mul(bz, aw)), _mul(by, ax)),
+        _mul(ay, bx),
+      )
+      ..[at + 3] = _sub(
+        _sub(_sub(_mul(bw, aw), _mul(bx, ax)), _mul(by, ay)),
+        _mul(bz, az),
       );
   }
 

@@ -91,20 +91,40 @@ Vec _toCamera(GameAgent cam, Vec p) {
 /// steps (perf: 24 vectors, two lists and five closures per ask; scripts ask
 /// per selectable a frame).
 bool boxOnScreenOf(GameSession s, GameAgent cam, GameAgent a, (Vec, Vec) box) {
-  final (p, q) = a.world;
-  final (cp, cq) = cam.world;
+  final aw = _onScreenWorlds, cw = _onScreenWorlds;
+  a.worldInto(aw, 0);
+  cam.worldInto(cw, 7);
   final (lo, hi) = box;
   final w = _corners, v = _camCorners;
   for (var n = 0; n < 8; n++) {
-    q.placeInto(
-      p,
+    Quat.placeOf(
+      aw[3],
+      aw[4],
+      aw[5],
+      aw[6],
+      aw[0],
+      aw[1],
+      aw[2],
       n & 1 != 0 ? lo.x : hi.x,
       n & 2 != 0 ? lo.y : hi.y,
       n & 4 != 0 ? lo.z : hi.z,
       w,
       n * 3,
     );
-    cq.toLocalInto(cp, w[n * 3], w[n * 3 + 1], w[n * 3 + 2], v, n * 3);
+    Quat.toLocalOf(
+      cw[10],
+      cw[11],
+      cw[12],
+      cw[13],
+      cw[7],
+      cw[8],
+      cw[9],
+      w[n * 3],
+      w[n * 3 + 1],
+      w[n * 3 + 2],
+      v,
+      n * 3,
+    );
   }
   final f = screenFocal(s, cam);
   final hw = s.display.renderWidth / 2, hh = s.display.renderHeight / 2;
@@ -128,54 +148,87 @@ bool boxOnScreenOf(GameSession s, GameAgent cam, GameAgent a, (Vec, Vec) box) {
 
 final _corners = Float64List(24), _camCorners = Float64List(24);
 
-/// Oriented boxes in world space: centre, half extents, axes.
-typedef _Obb = (Vec, List<double>, List<Vec>);
+/// [boxOnScreenOf]'s agent's world (0..6) and camera's (7..13).
+final _onScreenWorlds = Float64List(14);
 
-_Obb _obb((Vec, Quat) world, (Vec, Vec) box) {
-  final (p, q) = world;
+/// [p]'s oriented box in world space into [PlacedBox.obb]: centre (its
+/// placed centre), half extents, axes (the rotated unit axes), in kept
+/// doubles (perf: a record, vectors and a list per placement).
+void _obbInto(PlacedBox p, (Vec, Vec) box) {
   final (lo, hi) = box;
-  return (
-    p + q.rotate(boxCentre(box)),
-    [(hi.x - lo.x) / 2, (hi.y - lo.y) / 2, (hi.z - lo.z) / 2],
-    [
-      q.rotate(const Vec(1, 0, 0)),
-      q.rotate(const Vec(0, 1, 0)),
-      q.rotate(const Vec(0, 0, 1)),
-    ],
-  );
+  final o = p.obb, w = p.world;
+  final x = w[3], y = w[4], z = w[5], qw = w[6];
+  o
+    ..[0] = p.cx
+    ..[1] = p.cy
+    ..[2] = p.cz
+    ..[3] = (hi.x - lo.x) / 2
+    ..[4] = (hi.y - lo.y) / 2
+    ..[5] = (hi.z - lo.z) / 2;
+  Quat.rotateOf(x, y, z, qw, 1, 0, 0, o, 6);
+  Quat.rotateOf(x, y, z, qw, 0, 1, 0, o, 9);
+  Quat.rotateOf(x, y, z, qw, 0, 0, 1, o, 12);
+  p.obbMade = true;
 }
 
-double _dot(Vec a, Vec b) => a.x * b.x + a.y * b.y + a.z * b.z;
-
-Vec _cross(Vec a, Vec b) =>
-    Vec(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
-
 /// Separating-axis test of two oriented boxes (face axes of both, then the
-/// nine edge cross products).
-bool _obbOverlap(_Obb a, _Obb b) {
-  final d = Vec(b.$1.x - a.$1.x, b.$1.y - a.$1.y, b.$1.z - a.$1.z);
-  bool separates(Vec axis) {
-    if (_dot(axis, axis) < 1e-12) return false;
-    double radius(_Obb o) {
-      var r = 0.0;
-      for (var i = 0; i < 3; i++) {
-        r += o.$2[i].abs() * _dot(o.$3[i], axis).abs();
+/// nine edge cross products), over their kept doubles.
+bool _obbOverlap(Float64List a, Float64List b) {
+  final dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+  for (var i = 0; i < 3; i++) {
+    final k = 6 + i * 3;
+    if (_separates(a, b, dx, dy, dz, a[k], a[k + 1], a[k + 2])) return false;
+  }
+  for (var i = 0; i < 3; i++) {
+    final k = 6 + i * 3;
+    if (_separates(a, b, dx, dy, dz, b[k], b[k + 1], b[k + 2])) return false;
+  }
+  for (var i = 0; i < 3; i++) {
+    final u = 6 + i * 3;
+    final ux = a[u], uy = a[u + 1], uz = a[u + 2];
+    for (var j = 0; j < 3; j++) {
+      final v = 6 + j * 3;
+      final vx = b[v], vy = b[v + 1], vz = b[v + 2];
+      if (_separates(
+        a,
+        b,
+        dx,
+        dy,
+        dz,
+        uy * vz - uz * vy,
+        uz * vx - ux * vz,
+        ux * vy - uy * vx,
+      )) {
+        return false;
       }
-      return r;
-    }
-
-    return _dot(d, axis).abs() > radius(a) + radius(b);
-  }
-
-  for (final axis in [...a.$3, ...b.$3]) {
-    if (separates(axis)) return false;
-  }
-  for (final u in a.$3) {
-    for (final v in b.$3) {
-      if (separates(_cross(u, v))) return false;
     }
   }
   return true;
+}
+
+/// Whether axis (x, y, z) separates [a] and [b], [d] apart.
+bool _separates(
+  Float64List a,
+  Float64List b,
+  double dx,
+  double dy,
+  double dz,
+  double x,
+  double y,
+  double z,
+) {
+  if (x * x + y * y + z * z < 1e-12) return false;
+  return (dx * x + dy * y + dz * z).abs() >
+      _obbRadius(a, x, y, z) + _obbRadius(b, x, y, z);
+}
+
+double _obbRadius(Float64List o, double x, double y, double z) {
+  var r = 0.0;
+  for (var i = 0; i < 3; i++) {
+    final k = 6 + i * 3;
+    r += o[3 + i].abs() * (o[k] * x + o[k + 1] * y + o[k + 2] * z).abs();
+  }
+  return r;
 }
 
 /// Whether [a]'s box [ba] and [c]'s box [bc] overlap in their world
@@ -190,7 +243,7 @@ bool boxesOverlap(
   (Vec, Vec) bc, {
   int? stamp,
 }) {
-  final pa = _place(a, ba, stamp), pc = _place(c, bc, stamp);
+  final pa = _place(a, ba, stamp, _looseA), pc = _place(c, bc, stamp, _looseB);
   // The sphere reject (perf: the triggers test every Selectable of their
   // scene each frame): only pairs apart by more than a margin over the
   // float rounding of the separating-axis test are rejected, so the answer
@@ -202,10 +255,9 @@ bool boxesOverlap(
   // Each placed box's oriented box made once per stamp: a trigger tests
   // every Selectable of its scene each frame, and a recap has several
   // scenes' agents.
-  return _obbOverlap(
-    pa.obb ??= _obb(pa.world, ba),
-    pc.obb ??= _obb(pc.world, bc),
-  );
+  if (!pa.obbMade) _obbInto(pa, ba);
+  if (!pc.obbMade) _obbInto(pc, bc);
+  return _obbOverlap(pa.obb, pc.obb);
 }
 
 /// An agent's Selectable box placed in the world: its transform, and the
@@ -214,15 +266,22 @@ bool boxesOverlap(
 final class PlacedBox {
   int stamp = -1;
   (Vec, Vec)? box;
-  (Vec, Quat) world = (Vec.zero, Quat.identity);
+
+  /// The agent's world (GameAgent.worldInto) at placement.
+  final world = Float64List(7);
   double cx = 0, cy = 0, cz = 0, radius = 0, scale = 0;
 
   /// [box] at [world] as an oriented box ([boxesOverlap]; made when first
-  /// needed after each placement).
-  _Obb? obb;
+  /// needed after each placement, [obbMade]).
+  final obb = Float64List(15);
+  bool obbMade = false;
 }
 
-PlacedBox _place(GameAgent a, (Vec, Vec) box, int? stamp) {
+/// [boxesOverlap]'s placements without a stamp, kept (they are used only
+/// within the call).
+final _looseA = PlacedBox(), _looseB = PlacedBox();
+
+PlacedBox _place(GameAgent a, (Vec, Vec) box, int? stamp, PlacedBox loose) {
   final cached = a.placedBox;
   if (stamp != null &&
       cached != null &&
@@ -230,29 +289,42 @@ PlacedBox _place(GameAgent a, (Vec, Vec) box, int? stamp) {
       identical(cached.box, box)) {
     return cached;
   }
-  final p = stamp == null ? PlacedBox() : (cached ?? PlacedBox());
-  final w = a.world;
+  final p = stamp == null ? loose : (cached ?? PlacedBox());
+  final w = p.world;
+  a.worldInto(w, 0);
   final (lo, hi) = box;
   // The centre placed in scratch, the vectors' float32 steps (perf: four
   // vectors per placement; triggers place every Selectable each frame).
   final c = _centre;
   Vec.centreInto(lo, hi, c, 0);
-  w.$2.placeInto(w.$1, c[0], c[1], c[2], c, 3);
+  Quat.placeOf(
+    w[3],
+    w[4],
+    w[5],
+    w[6],
+    w[0],
+    w[1],
+    w[2],
+    c[0],
+    c[1],
+    c[2],
+    c,
+    3,
+  );
   final cx = c[3], cy = c[4], cz = c[5];
-  final q = w.$2;
+  final qx = w[3], qy = w[4], qz = w[5], qw = w[6];
   final x = hi.x - lo.x, y = hi.y - lo.y, z = hi.z - lo.z;
   p
     ..stamp = stamp ?? -1
     ..box = box
-    ..world = w
-    ..obb = null
+    ..obbMade = false
     ..cx = cx
     ..cy = cy
     ..cz = cz
     ..radius =
         0.5 *
         math.sqrt(x * x + y * y + z * z) *
-        math.max(1.0, q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w)
+        math.max(1.0, qx * qx + qy * qy + qz * qz + qw * qw)
     ..scale = cx.abs() + cy.abs() + cz.abs();
   if (stamp != null) a.placedBox = p;
   return p;

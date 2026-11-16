@@ -83,6 +83,9 @@ class WalkAnimator {
   ChoreInst? _forwardInst;
   Vec prevPos;
 
+  /// The agent's world this frame (worldInto), kept with the animator.
+  final _world = Float64List(7);
+
   /// Set when a chore drove the agent's absoluteNode this frame.
   bool choreMoved = false;
 
@@ -233,17 +236,32 @@ class WalkAnimator {
       if (l.active) {
         _fadeForwardOut(frameDt);
         choreMoved = false;
-        prevPos = agent.world.$1;
+        agent.worldInto(_world, 0);
+        _keepPrev();
         return;
       }
       l.fadeOutInactive(frameDt);
     }
     final dtS = frameDt * agent.scene.timeScale;
     if (dtS == 0) return;
-    final (p, q) = agent.world;
-    // In scratch, the same steps (Quat.conjRotateDiffScaledInto).
+    // The world and the velocity in scratch, the same steps
+    // (Quat.conjRotateDiffScaledInto; perf: the world's vectors, quaternion
+    // and record each frame an agent moves).
+    final w = _world;
+    agent.worldInto(w, 0);
     final v = _velocity;
-    q.conjRotateDiffScaledInto(p, prevPos, 1 / dtS, v);
+    Quat.conjRotateDiffScaledOf(
+      w[3],
+      w[4],
+      w[5],
+      w[6],
+      w[0],
+      w[1],
+      w[2],
+      prevPos,
+      1 / dtS,
+      v,
+    );
     final speed = Vec.lengthOf(v[0], v[1], v[2]);
     final moving =
         !choreMoved &&
@@ -289,7 +307,20 @@ class WalkAnimator {
       }
     }
     choreMoved = false;
-    prevPos = p;
+    _keepPrev();
+  }
+
+  /// [prevPos] from the world in [_world]: the same object while it holds.
+  void _keepPrev() {
+    final w = _world, p = prevPos;
+    if (p.x != w[0] ||
+        p.y != w[1] ||
+        p.z != w[2] ||
+        p.x.isNegative != w[0].isNegative ||
+        p.y.isNegative != w[1].isNegative ||
+        p.z.isNegative != w[2].isNegative) {
+      prevPos = Vec(w[0], w[1], w[2]);
+    }
   }
 
   void _fadeForwardOut(double dt) {

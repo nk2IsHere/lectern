@@ -614,24 +614,30 @@ void bindRestApi(LuaContext ctx) {
     return 1;
   }
 
+  // An agent's screen position in scratch (perf: its world's and the
+  // camera's vectors, quaternions and records, and the answer, per ask).
+  final agentScreen = Float64List(3);
+  int pushAgentScreen(LuaThread L, GameAgent? a, GameAgent? cam) {
+    if (a == null) {
+      L.push(null);
+      return 1;
+    }
+    final r = agentScreen;
+    if (!agentToScreenInto(s, cam, a, r)) r.fillRange(0, 3, 0);
+    L.push(o.vectors.push(r[0], r[1], r[2]));
+    return 1;
+  }
+
   b('AgentGetScreenPos', (L) {
     final a = ctx.toAgent(L.arg(1));
     L.setTop(0);
-    return pushScreen(
-      L,
-      a,
-      a == null ? null : worldToScreen(s, a.scene.camera, a.world.$1),
-    );
+    return pushAgentScreen(L, a, a?.scene.camera);
   });
   b('AgentGetLogicalScreenPos', (L) {
     final a = ctx.toAgent(L.arg(1));
     final cam = L.getTop() >= 2 ? ctx.toAgent(L.arg(2)) : a?.scene.camera;
     L.setTop(0);
-    return pushScreen(
-      L,
-      a,
-      a == null ? null : worldToScreen(s, cam, a.world.$1),
-    );
+    return pushAgentScreen(L, a, cam);
   });
   // ScreenToViewport: the window point to render-area coordinates,
   // through whole pixels; our coordinates already are the render area.
@@ -807,23 +813,52 @@ double cameraFov(GameSession s, GameAgent cam) {
 /// Camera::WorldToScreen: (sx, sy, z), normalized render-area
 /// coordinates and view depth; null without a camera.
 Vec? worldToScreen(GameSession s, GameAgent? cam, Vec p) {
-  if (cam == null || !cam.isCamera) return null;
-  final (cp, cq) = cam.world;
-  // In scratch (perf: a quaternion and two vectors per ask).
+  final o = _screen;
+  if (!worldToScreenInto(s, cam, p.x, p.y, p.z, o)) return null;
+  return Vec(o[0], o[1], o[2]);
+}
+
+/// [worldToScreen] of (x, y, z) into out[0..2]; false without a camera.
+/// The camera's world and the point's view in scratch (perf: the camera's
+/// world vectors, quaternion and record, and the answer, per ask).
+bool worldToScreenInto(
+  GameSession s,
+  GameAgent? cam,
+  double x,
+  double y,
+  double z,
+  Float64List out,
+) {
+  if (cam == null || !cam.isCamera) return false;
+  final c = _camWorld;
+  cam.worldInto(c, 0);
   final v = _local;
-  cq.toLocalInto(cp, p.x, p.y, p.z, v, 0);
-  final z = v[2] == 0 ? -1e-6 : v[2];
+  Quat.toLocalOf(c[3], c[4], c[5], c[6], c[0], c[1], c[2], x, y, z, v, 0);
+  final vz = v[2] == 0 ? -1e-6 : v[2];
   final w = s.display.renderWidth.toDouble(),
       h = s.display.renderHeight.toDouble();
   final f = screenFocal(s, cam);
-  return Vec(
-    f32((w / 2 - v[0] * f / z) / w),
-    f32((h / 2 - v[1] * f / z) / h),
-    f32(z),
-  );
+  out
+    ..[0] = f32((w / 2 - v[0] * f / vz) / w)
+    ..[1] = f32((h / 2 - v[1] * f / vz) / h)
+    ..[2] = f32(vz);
+  return true;
 }
 
-final _local = Float64List(3);
+/// [a]'s world position's [worldToScreenInto] through [cam].
+bool agentToScreenInto(
+  GameSession s,
+  GameAgent? cam,
+  GameAgent a,
+  Float64List out,
+) {
+  final w = _agentWorld;
+  a.worldInto(w, 0);
+  return worldToScreenInto(s, cam, w[0], w[1], w[2], out);
+}
+
+final _local = Float64List(3), _screen = Float64List(3);
+final _camWorld = Float64List(7), _agentWorld = Float64List(7);
 
 /// The projection's focal length in pixels: `(H/2) / tan(½ · FOV · 0.75π/180)`.
 double screenFocal(GameSession s, GameAgent cam) =>
