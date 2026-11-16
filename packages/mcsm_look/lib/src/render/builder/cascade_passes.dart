@@ -114,18 +114,24 @@ void _cascadeSet(
     // same place as last frame dispatches the same: its dispatch is kept,
     // so the plan codec and the runner take it as before.
     final had = kept[k];
-    if (had != null &&
-        identical(had.object, object) &&
+    final same =
+        had != null &&
         identical(had.bounds, bounds) &&
         identical(had.plan.shader, shader) &&
         had.count == cs.draws.length &&
-        had.agent == first.agent.name) {
+        had.agent == first.agent.name;
+    // A set whose BufferObject moved binds it by its slot's role from then
+    // on, so its dispatch stays the same object while the agent moves
+    // (perf: a moving agent's casters' culls were new each frame).
+    if (same && (had.roles || identical(had.object, object))) {
+      if (had.roles) c.role(_cullRole(k), object);
       c
         ..buffer(had.args, had.count * 20)
         ..buffer(had.start, had.count * 4)
         ..passes.add(had.plan);
       continue;
     }
+    final roles = same;
     final args = 'casterArgs$k', start = 'casterStart$k';
     c
       ..buffer(args, cs.draws.length * 20)
@@ -135,7 +141,9 @@ void _cascadeSet(
         cull,
         [cs.draws.length, 1, 1],
         StageResources(
-          blocks: {'BufferObject': object},
+          blocks: {
+            'BufferObject': roles ? c.role(_cullRole(k), object) : object,
+          },
           textures: {
             'sBufferIndirectArgs': cascadesTex,
             'sBufferMeshBounds': BufferTexture(bounds, 'R32G32B32A32_UINT'),
@@ -155,6 +163,7 @@ void _cascadeSet(
       args,
       start,
       c.passes.last as DispatchPlan,
+      roles: roles,
     );
   }
   _casterPass(f, casters, count, cascadesTex);
@@ -686,11 +695,25 @@ final class _KeptCull {
     this.count,
     this.args,
     this.start,
-    this.plan,
-  );
+    this.plan, {
+    this.roles = false,
+  });
   final String agent;
   final Uint8List object, bounds;
   final int count;
   final String args, start;
   final DispatchPlan plan;
+
+  /// Whether [plan] binds BufferObject by its slot's role.
+  final bool roles;
 }
+
+/// Cull slot [k]'s BufferObject role, made once.
+FrameRole _cullRole(int k) {
+  while (_cullRoles.length <= k) {
+    _cullRoles.add(FrameRole('BufferObject cascadeCull ${_cullRoles.length}'));
+  }
+  return _cullRoles[k];
+}
+
+final _cullRoles = <FrameRole>[];

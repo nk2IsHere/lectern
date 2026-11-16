@@ -128,7 +128,8 @@ void main() {
     final w = PlanWriter(), r = PlanReader();
     List<DrawPlan> draws(FramePlan p) => (p.passes[1] as RenderPassPlan).draws;
     final a = draws(r.read(w.write(_plan(shared, 0))).$1!).first;
-    final bs = draws(r.read(w.write(_plan(shared, 1))).$1!);
+    // A copy: the kept pass's list is edited in place by the next read.
+    final bs = [...draws(r.read(w.write(_plan(shared, 1))).$1!)];
     final b = bs.first;
     final quad = bs.last.geometry as InlineGeometry;
     expect(
@@ -206,11 +207,10 @@ void main() {
     final backs = [
       for (var i = 0; i < 4; i++) pass(r.read(w.write(plan([draw]))).$1!),
     ];
-    // By value twice, then kept: the same object as the second.
-    expect(backs[1], isNot(same(backs[0])));
-    expect(backs[2], same(backs[1]));
-    expect(backs[3], same(backs[1]));
-    expect(backs[3].draws.single, same(backs[1].draws.single));
+    // Kept from the first frame: the same object every frame.
+    expect(backs[1], same(backs[0]));
+    expect(backs[3], same(backs[0]));
+    expect(backs[3].draws.single, same(backs[0].draws.single));
     // Another draw list: the kept pass reshaped, the same object.
     final version = backs[1].version;
     final other = pass(r.read(w.write(plan([draw, draw]))).$1!);
@@ -371,9 +371,9 @@ void main() {
       backs.add(draw);
       if (f >= 2) expect(m.ints.length, lessThan(40), reason: 'sent by id');
     }
-    expect(backs[1], isNot(same(backs[0])));
-    expect(backs[2], same(backs[1]));
-    expect(backs[4], same(backs[1]));
+    // Its pass kept from the first frame, the draw is the same object.
+    expect(backs[1], same(backs[0]));
+    expect(backs[4], same(backs[0]));
   });
 
   // The skin batch: its dispatch kept over many frames names a large

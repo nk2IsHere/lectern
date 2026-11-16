@@ -573,13 +573,10 @@ class PlanWriter {
       if (last != null && r.rows == null && _passReshape(at, last, r)) {
         return true;
       }
-      // A pass with rows is kept from its first frame, so the frames after
-      // send it as a rows reshape.
-      if (r.rows == null) {
-        _passIds[at] = -1;
-        _int(tagRender);
-        return false;
-      }
+      // Kept from its first frame, so the frames after send it as an edit
+      // or a reshape (a pass with rows as a rows reshape; perf: a pass that
+      // changed every frame, the main pass in a walk, was never kept and
+      // went whole every frame).
       return _keepNew(at, r);
     }
     final id = _passIds[at];
