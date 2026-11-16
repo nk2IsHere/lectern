@@ -265,12 +265,30 @@ extension GameSessionChores on GameSession {
     });
   }
 
-  (Vec, Quat)? _posedNode(GameAgent a, int node) {
-    final m = runtime.world.jointLocal(a.name, hex64(node));
-    if (m == null) return null;
-    final t = m.getTranslation();
-    final q = Quaternion.fromRotation(m.getRotation())..normalize();
-    return (Vec(t.x, t.y, t.z), Quat(q.x, q.y, q.z, q.w));
+  bool _posedNodeInto(GameAgent a, int node, Float64List out) {
+    // Through kept scratch, the same float32 steps as a translation and a
+    // normalised rotation made from the matrix (perf: a matrix, its parts,
+    // a name and the values per ask).
+    final m = runtime.world.jointLocal(
+      a.name,
+      _nodeNames[node] ??= hex64(node),
+      into: _nodeMatrix,
+    );
+    if (m == null) return false;
+    final s = m.storage;
+    m.copyRotation(_nodeRotation);
+    final q = _nodeQuat
+      ..setFromRotation(_nodeRotation)
+      ..normalize();
+    out
+      ..[0] = s[12]
+      ..[1] = s[13]
+      ..[2] = s[14]
+      ..[3] = q.x
+      ..[4] = q.y
+      ..[5] = q.z
+      ..[6] = q.w;
+    return true;
   }
 
   /// The "Chore" layer's camera: what the scene agent's "Active Camera"
@@ -326,3 +344,9 @@ extension GameSessionChores on GameSession {
     return camera;
   }
 }
+
+/// [GameSessionChores._posedNodeInto]'s scratch and joint names.
+final _nodeNames = <int, String>{};
+final _nodeMatrix = Matrix4.zero();
+final _nodeRotation = Matrix3.zero();
+final _nodeQuat = Quaternion.identity();

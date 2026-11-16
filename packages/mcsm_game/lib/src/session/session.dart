@@ -20,7 +20,7 @@ import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_lua_native/mcsm_lua_native.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_snap/mcsm_snap.dart';
-import 'package:vector_math/vector_math.dart' show Quaternion;
+import 'package:vector_math/vector_math.dart' show Matrix3, Matrix4, Quaternion;
 
 import '../api/agents.dart';
 import '../api/boot.dart';
@@ -658,10 +658,8 @@ class GameSession implements SceneHooks {
   );
 
   @override
-  (Vec, Quat)? posedNode(GameAgent a, int node) => _posedNode(a, node);
-
-  @override
-  int poseStamp() => runtime.world.poseStamp;
+  bool posedNodeInto(GameAgent a, int node, Float64List out) =>
+      _posedNodeInto(a, node, out);
 
   @override
   GameAgent? choreCamera(GameScene s) => _choreCamera(s);
