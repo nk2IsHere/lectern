@@ -1,0 +1,92 @@
+{
+  "about": "alloc ratchet: per-package counts of allocation places in per-frame code may not grow. Lower it with `dart tools/lint/alloc.dart --update-baseline`.",
+  "packages": {
+    "packages/mcsm_chore": {
+      "new": 240,
+      "literal": 209,
+      "string": 107,
+      "closure": 97,
+      "box": 84,
+      "iterate": 119,
+      "async": 3,
+      "sdk": 62
+    },
+    "packages/mcsm_flow": {
+      "new": 157,
+      "literal": 79,
+      "string": 30,
+      "closure": 37,
+      "box": 5,
+      "iterate": 41,
+      "async": 1,
+      "sdk": 10
+    },
+    "packages/mcsm_game": {
+      "new": 494,
+      "literal": 615,
+      "string": 418,
+      "closure": 541,
+      "box": 184,
+      "iterate": 272,
+      "async": 7,
+      "dynamic": 4,
+      "sdk": 165
+    },
+    "packages/mcsm_jobs": {
+      "new": 8,
+      "closure": 3,
+      "iterate": 1,
+      "async": 1,
+      "sdk": 7
+    },
+    "packages/mcsm_look": {
+      "new": 689,
+      "literal": 664,
+      "string": 151,
+      "closure": 153,
+      "box": 63,
+      "iterate": 166,
+      "sdk": 66
+    },
+    "packages/mcsm_lua": {
+      "new": 154,
+      "literal": 226,
+      "string": 237,
+      "closure": 102,
+      "box": 110,
+      "iterate": 8,
+      "sdk": 19
+    },
+    "packages/mcsm_lua_native": {
+      "new": 5,
+      "literal": 1,
+      "sdk": 10
+    },
+    "packages/mcsm_particles": {
+      "new": 60,
+      "literal": 50,
+      "string": 5,
+      "closure": 8,
+      "box": 25,
+      "iterate": 8
+    },
+    "packages/mcsm_runtime": {
+      "new": 78,
+      "literal": 74,
+      "string": 22,
+      "closure": 35,
+      "box": 14,
+      "iterate": 65,
+      "async": 7,
+      "sdk": 3
+    },
+    "packages/mcsm_snap": {
+      "new": 18,
+      "literal": 11,
+      "string": 9,
+      "closure": 6,
+      "box": 1,
+      "iterate": 2
+    }
+  }
+}

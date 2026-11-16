@@ -1,0 +1,12 @@
+# The frame's entry points: what a steady frame calls from outside the code
+# the lint can follow (an isolate's message loop, the Lua VM's call tables).
+# <file>[#<Member>]  <who calls it>
+packages/mcsm_game/lib/src/session/session_frame.dart#GameSessionFrame.tick  the sim isolate, once a frame
+packages/mcsm_game/lib/src/sim/extractor.dart#FrameExtractor.extract  the sim isolate, after the tick
+packages/mcsm_game/lib/src/sim/extractor.dart#FrameExtractor.extractDraw  the sim isolate, after the tick
+packages/mcsm_game/lib/src/api/*.dart  the game's Lua scripts, through the API table
+packages/mcsm_look/lib/src/render/builder/frame_builder.dart#FrameBuilder.build  the build isolate, once a plan
+packages/mcsm_look/lib/src/render/builder/frame_builder.dart#FrameBuilder.advanceParticles  the build isolate
+packages/mcsm_look/lib/src/render/builder/frame_builder.dart#FrameBuilder.sceneDraws  the build isolate
+packages/mcsm_look/lib/src/render/plan_codec.dart#PlanWriter.write  the build isolate, the plan's message
+packages/mcsm_look/lib/src/render/plan_codec_read.dart#PlanReader  the UI isolate, the plan's message
