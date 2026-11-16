@@ -592,17 +592,9 @@ class Session {
   /// Draw the session cursor (real time; the OS pointer is hidden).
   bool showCursor = false;
 
-  /// Writes the latest chore output into the scene and returns the camera to
-  /// render with (null before any camera is active).
-  final _changedAgents = KeptList<String>();
-  late final _propertyOf_ = _propertyOf;
-  late final _versionOf_ = _versionOf;
-
-  Object? _propertyOf(String agent, String key) =>
-      runtime.properties(agent)[key];
-
-  int _versionOf(String agent) => propertyVersion(runtime, agent);
-
+  /// Presents the frame applied last (the renderer draws it from the
+  /// replica) and returns the camera it is drawn with (null before any
+  /// camera is active).
   Camera? apply() {
     final rt = runtime;
     final host = hosts.current;
@@ -610,33 +602,18 @@ class Session {
       presenting = false;
       return null;
     }
-    final binding = host.binding;
     final sw = Stopwatch()..start();
-    // Agents whose visibility the game changed (AgentHide reaches no runtime
-    // property view) are re-applied too.
-    // In kept scratch, through tear-offs made once (perf: a list and two
-    // closures with their context per frame).
-    final changed = _changedAgents..clear();
-    if (view.visibilityChanged.isNotEmpty) {
-      changed.addAll(view.visibilityChanged);
-    }
-    if (episode && !host.applied) changed.addAll(binding.agentNames);
-    binding.apply(
-      rt.states,
-      _propertyOf_,
-      viewAgents: view.propertyAgents,
-      propertyAgents: changed,
-      versionOf: _versionOf_,
-    );
-    host.syncRuntimeAgents(view, _args.slice);
-    onTiming?.call('binding', sw.elapsedMicroseconds / 1000);
+    // The renderer draws from the replica and the host's nodes are never
+    // rendered, so they are not posed (the retained-passes design, phase
+    // 6: every agent's joints written each frame for nothing, and its
+    // run-time agents' nodes loaded).
     _draw();
-    sw.reset();
     // The game scene's camera (a chore's Active Camera, else the Lua layer
-    // top) with its FOV × FOV scale, which CameraLens.lua keeps current.
+    // top) with its FOV × FOV scale, which CameraLens.lua keeps current:
+    // the drawn camera's facts for the review and the recorder.
     final camView = view.shownCamera;
     final camera =
-        debugCamera ?? (camView == null ? null : sceneCamera(binding, camView));
+        debugCamera ?? (camView == null ? null : worldCamera(rt, camView));
     // The game's own render skip (RenderDelay, a popped "Chore" camera
     // layer) keeps the previous frame; a host
     // is shown only once applied. A hidden scene (SceneHide: the pause
@@ -645,7 +622,6 @@ class Session {
     final shown = view.rendered && (!episode || host.applied);
     drawScene = !(episode && view.shownHidden);
     host.applied = true;
-    binding.faceCamera(camera is PerspectiveCamera ? camera : null);
     // A RenderDelay hold starts (the light composer's RenderDelay(4) after a
     // camera switch is CameraCutDetector.lua's, run by the game).
     if (!view.rendered && presenting) rt.log.add(rt.time, 'held', const {});

@@ -55,4 +55,26 @@ void main() {
       expect(c.fovRadiansY * 180 / math.pi, closeTo(v, 1e-3));
     }
   });
+
+  test(
+    'mirrorWorld is the matrix of the mirrored translation and rotation',
+    () {
+      final r = math.Random(3);
+      for (var k = 0; k < 50; k++) {
+        double n() => r.nextDouble() * 2 - 1;
+        final t = Vector3(n() * 30, n() * 30, n() * 30);
+        final q = Quaternion(n(), n(), n(), n())..normalize();
+        final got = Matrix4.compose(t, q, Vector3.all(1));
+        mirrorWorld(got);
+        final want = Matrix4.compose(
+          Vector3(t.x, t.y, -t.z),
+          Quaternion(-q.x, -q.y, q.z, q.w),
+          Vector3.all(1),
+        );
+        for (var i = 0; i < 16; i++) {
+          expect(got.storage[i], closeTo(want.storage[i], 1e-5), reason: '$i');
+        }
+      }
+    },
+  );
 }
