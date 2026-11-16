@@ -168,16 +168,18 @@ const _jitter = [
   {
     final fpw = _f(pw.toDouble()), fph = _f(ph.toDouble());
     final sx = _f(fpw / fw), sy = _f(fph / fh);
-    b.set('sFullRes_TexelSize', [_f(1 / fpw), _f(1 / fph), fpw, fph]);
-    b.set('sLayerRes_TexelSize', [
-      _f(1 / _f(lw.toDouble())),
-      _f(1 / _f(lh.toDouble())),
-      _f(lw.toDouble()),
-      _f(lh.toDouble()),
-    ]);
-    b.set('sTargetScale', [sx, sy, _f(1 / sx), _f(1 / sy)]);
+    b
+      ..put4('sFullRes_TexelSize', _f(1 / fpw), _f(1 / fph), fpw, fph)
+      ..put4(
+        'sLayerRes_TexelSize',
+        _f(1 / _f(lw.toDouble())),
+        _f(1 / _f(lh.toDouble())),
+        _f(lw.toDouble()),
+        _f(lh.toDouble()),
+      )
+      ..put4('sTargetScale', sx, sy, _f(1 / sx), _f(1 / sy));
   }
-  b.set('sUVToView', [_f(tanX * 2), _f(tanY * -2), _f(tanX * -1), tanY]);
+  b.put4('sUVToView', _f(tanX * 2), _f(tanY * -2), _f(tanX * -1), tanY);
   final perPixel = _f(fh / _f(tan * 2));
   final inv = _f(1 / _f(n.toDouble()));
   final r = _f(keyFloat(s, 'HBAO Radius', 1));
@@ -202,17 +204,17 @@ const _jitter = [
   b.put('sAlbedoMultiplier', 1);
   final near = _f(f.near), far = _f(f.far);
   b.put('sHBAODepthRange', _f(far - near));
-  b.set('sProjectionParams', [1, near, far, _f(1 / far)]);
+  b.put4('sProjectionParams', 1, near, far, _f(1 / far));
   final d = hs.resolutionDivisor, down = hs.blurDownsampled ? 2 : 1;
   final aw = w ~/ d, ah = h ~/ d;
-  List<double> screen(int x, int y) {
-    final fx = _f(x.toDouble()), fy = _f(y.toDouble());
-    return [fx, fy, _f(_f(1 / fx) + 1), _f(_f(1 / fy) + 1)];
-  }
-
-  b.set('sHBAOScreenParams', screen(aw, ah));
-  b.set('sBlurScreenParams', screen(aw ~/ down, ah ~/ down));
+  _screen(b, 'sHBAOScreenParams', aw, ah);
+  _screen(b, 'sBlurScreenParams', aw ~/ down, ah ~/ down);
   return (lw, lh);
+}
+
+void _screen(ConstantBlock b, String name, int x, int y) {
+  final fx = _f(x.toDouble()), fy = _f(y.toDouble());
+  b.put4(name, fx, fy, _f(_f(1 / fx) + 1), _f(_f(1 / fy) + 1));
 }
 
 ConstantBlock _copy(ConstantBlock from) =>
@@ -222,10 +224,11 @@ ConstantBlock _copy(ConstantBlock from) =>
 /// Offset01 into Offset11 too (its copy reads the same field twice).
 void _offsets(ConstantBlock b, int i) {
   final x = ((i & 1) * 2).toDouble(), y = (i & ~1).toDouble();
-  b.set('sDeinterleaving_Offset00', [x, y]);
-  b.set('sDeinterleaving_Offset10', [x + 1, y]);
-  b.set('sDeinterleaving_Offset01', [x, y + 1]);
-  b.set('sDeinterleaving_Offset11', [x, y + 1]);
+  b
+    ..put2('sDeinterleaving_Offset00', x, y)
+    ..put2('sDeinterleaving_Offset10', x + 1, y)
+    ..put2('sDeinterleaving_Offset01', x, y + 1)
+    ..put2('sDeinterleaving_Offset11', x, y + 1);
 }
 
 /// BufferHBAO for each HBAO pass of the frame in draw order, as the exe's
@@ -240,13 +243,14 @@ List<HbaoPass> buildBufferHbao(
 ) {
   final hs = HbaoSettings.of(frame.prefs);
   if (hs == null || !keyBool(frame.scene, 'HBAO Enabled', false)) return [];
-  final b = ConstantBlock(members);
+  // In scratch: the passes copy what they keep (_add).
+  final b = ConstantBlock.scratch(members);
   b.scalars.fillRange(0, b.scalars.length, -1);
   final layer = _base(frame, hs, b);
   if (layer == null) return [];
   final (lw, lh) = layer;
   final out = _passes..clear();
-  for (final effect in [
+  for (final effect in const [
     'FX_HBAO_DeinterleaveDepth',
     'FX_HBAO_DeinterleaveNormals',
   ]) {
@@ -268,32 +272,30 @@ List<HbaoPass> buildBufferHbao(
       _f(ucrt.f32FromBits(_jitter[2 * k]) * ucrt.f32FromBits(0x40c90fdb)) *
           step,
     );
-    b.set('sJitter', [
+    b.put4(
+      'sJitter',
       ucrt.cosf(a),
       ucrt.sinf(a),
       ucrt.f32FromBits(_jitter[2 * k + 1]),
       0,
-    ]);
+    );
     _add(out, quality, k, b);
   }
   for (var i = 0; i < 16; i++) {
     final x = (i & 1) + ((i >> 1) & 2), y = ((i >> 2) & ~1) + ((i >> 1) & 1);
-    b.set('sLayerOffset', [_f((x * lw).toDouble()), _f((y * lh).toDouble())]);
+    b.put2('sLayerOffset', _f((x * lw).toDouble()), _f((y * lh).toDouble()));
     _add(out, 'FX_HBAO_Atlas', i, b);
   }
+  // The blur's pair by quality, names made once.
   final blur = switch (hs.blurQuality) {
-    1 => 'Narrow',
-    3 => 'Wide',
-    4 => 'ExtraWide',
-    _ => 'Medium',
+    1 => 0,
+    3 => 2,
+    4 => 3,
+    _ => 1,
   };
-  for (final effect in [
-    'FX_HBAO_Reinterleave',
-    'FX_HBAOBlurHorizontal$blur',
-    'FX_HBAOBlurVertical$blur',
-  ]) {
-    _add(out, effect, 0, b);
-  }
+  _add(out, 'FX_HBAO_Reinterleave', 0, b);
+  _add(out, _blurH[blur], 0, b);
+  _add(out, _blurV[blur], 0, b);
   // Last frame's list again while every pass is last frame's.
   final last = _last;
   if (last != null && last.length == out.length) {
@@ -311,6 +313,19 @@ List<HbaoPass> buildBufferHbao(
 /// and records a frame, the same while the view's size and settings hold).
 List<HbaoPass>? _last;
 final _passes = KeptList<HbaoPass>();
+
+const _blurH = [
+  'FX_HBAOBlurHorizontalNarrow',
+  'FX_HBAOBlurHorizontalMedium',
+  'FX_HBAOBlurHorizontalWide',
+  'FX_HBAOBlurHorizontalExtraWide',
+];
+const _blurV = [
+  'FX_HBAOBlurVerticalNarrow',
+  'FX_HBAOBlurVerticalMedium',
+  'FX_HBAOBlurVerticalWide',
+  'FX_HBAOBlurVerticalExtraWide',
+];
 
 void _add(List<HbaoPass> out, String effect, int index, ConstantBlock b) {
   final last = _last;
