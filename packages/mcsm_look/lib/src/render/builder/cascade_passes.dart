@@ -461,21 +461,21 @@ void _cascadeRows(
   // skinned casters stay the exe's per-caster form: as rows their maps
   // differed from it (Jesse's close-up at 410 s of the playtest route, 13 %
   // of the picture), not yet traced.
-  for (final (keep, draws) in [('cascadeRows', cascadeRowDraws(f))]) {
-    final made = plan(keep);
-    final run = _cRun..clear();
-    void flush() {
-      if (run.isEmpty) return;
+  const keep = 'cascadeRows';
+  final draws = cascadeRowDraws(f);
+  final made = plan(keep);
+  final run = _cRun..clear();
+  // By index, each agent's run flushed in place (perf: a list and a record
+  // per frame, an iterator and a closure).
+  for (var i = 0; i < draws.length; i++) {
+    final d = draws[i];
+    if (run.isNotEmpty && !identical(run.first.agent, d.agent)) {
       agentRows(f, run, keep, made, ids, plans, drawn);
       run.clear();
     }
-
-    for (final d in draws) {
-      if (run.isNotEmpty && !identical(run.first.agent, d.agent)) flush();
-      run.add(d);
-    }
-    flush();
+    run.add(d);
   }
+  if (run.isNotEmpty) agentRows(f, run, keep, made, ids, plans, drawn);
   // Into scratch, kept by value (keptRowSet).
   final n = drawn.length * 10;
   var bounds = _cBounds;

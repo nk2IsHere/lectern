@@ -1,6 +1,8 @@
 import 'dart:collection';
 import 'dart:typed_data';
 
+import 'package:mcsm_kept/mcsm_kept.dart';
+
 import '../constant_block.dart';
 import '../frame_plan.dart';
 import '../shader_index.dart';
@@ -57,7 +59,12 @@ class FrameContext {
        frameBlocks = slots?.begin() ?? HashMap.identity(),
        targets = slots?.targets ?? <String, TargetSpec>{},
        buffers = slots?.buffers ?? <String, BufferSpec>{},
-       passes = slots?.passes ?? <PassPlan>[];
+       passes = slots?.passes ?? <PassPlan>[],
+       _dispatchCount = slots?.dispatchCounts ?? KeptMap<String, int>(),
+       // The slots' kept list: a frame's warnings are read once it is built
+       // (perf: a kept draw's warnings came again into a list grown from
+       // empty each frame).
+       warnings = slots?.warnings ?? <String>[];
 
   final FrameSlots? _slots;
   final ShaderIndex index;
@@ -76,7 +83,7 @@ class FrameContext {
 
   /// What the frame could not build as the exe does (a program the slice
   /// lacks), for the checks and the player's log.
-  final warnings = <String>[];
+  final List<String> warnings;
 
   /// The slots the frame is built in, when the memory has them.
   FrameSlots? get slots => _slots;
@@ -186,12 +193,21 @@ class FrameContext {
         ? null
         : targets[target.colors[0].target];
     final mip = target.colors.isEmpty ? 0 : target.colors[0].mip;
+    // Plain assignments, no record patterns (perf: the sizes were boxed,
+    // two doubles per screen draw).
     final double x, y, w, h, minDepth, maxDepth;
     if (viewport != null) {
-      (x, y, w, h) = (viewport[0], viewport[1], viewport[2], viewport[3]);
-      (minDepth, maxDepth) = (viewport[4], viewport[5]);
+      x = viewport[0];
+      y = viewport[1];
+      w = viewport[2];
+      h = viewport[3];
+      minDepth = viewport[4];
+      maxDepth = viewport[5];
     } else {
-      (x, y, minDepth, maxDepth) = (0, 0, 0, 1);
+      x = 0;
+      y = 0;
+      minDepth = 0;
+      maxDepth = 1;
       w = ((first?.width ?? width) >> mip).toDouble();
       h = ((first?.height ?? height) >> mip).toDouble();
     }
@@ -332,6 +348,6 @@ class FrameContext {
     );
   }
 
-  /// Dispatches of each name so far this frame.
-  final _dispatchCount = <String, int>{};
+  /// Dispatches of each name so far this frame (the slots' kept map).
+  final KeptMap<String, int> _dispatchCount;
 }

@@ -58,7 +58,7 @@ final class KeptMomentShadow {
     buildBufferShadowInto(
       block,
       ShadowView.momentBlur(
-        cameraView: viewMatrix(r, p),
+        cameraView: _viewInto(r, p),
         cameraFar: ucrt.r32(cam.far),
         filterRadius: radius,
         resolution: side,
@@ -68,6 +68,14 @@ final class KeptMomentShadow {
   }
 
   ConstantBlock? _block;
+  final _view = Float64List(16);
+
+  /// The camera's view matrix in the kept list (perf: a list per blur a
+  /// frame).
+  Float64List _viewInto(List<double> r, List<double> p) {
+    viewMatrixInto(r, p, _view);
+    return _view;
+  }
 
   static bool _same(double a, double b) =>
       a == b && a.isNegative == b.isNegative;

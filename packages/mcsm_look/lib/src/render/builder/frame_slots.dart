@@ -17,6 +17,13 @@ final class FrameSlots {
   /// The frame's passes as built (scratch passes and the dispatches).
   final passes = KeptList<PassPlan>();
   final targets = KeptMap<String, TargetSpec>();
+
+  /// FrameContext's dispatch counts by name, kept and cleared each frame.
+  final dispatchCounts = KeptMap<String, int>();
+
+  /// FrameContext's warnings, kept and cleared each frame (read once the
+  /// frame is built).
+  final warnings = KeptList<String>();
   final buffers = KeptMap<String, BufferSpec>();
 
   /// The role maps, three in turn: a plan's map holds until the third plan
@@ -58,6 +65,8 @@ final class FrameSlots {
     targets.clear();
     buffers.clear();
     _used.clear();
+    dispatchCounts.clear();
+    warnings.clear();
     _frame++;
     return _roles[_frame % 3]..clear();
   }
@@ -137,7 +146,11 @@ final class FrameSlots {
     throw StateError('pass ${p.name} is not a slot pass');
   }
 
-  final _passLists = [<PassPlan>[], <PassPlan>[], <PassPlan>[]];
+  final _passLists = [
+    KeptList<PassPlan>(),
+    KeptList<PassPlan>(),
+    KeptList<PassPlan>(),
+  ];
   int _passTurn = 0;
 
   static bool _samePasses(List<PassPlan> a, List<PassPlan> b) {
@@ -245,6 +258,10 @@ final class _PassSlot {
   /// list is written again two publishes later, when no reader holds it
   /// (the plan codec compares a pass only with last message's; perf: a
   /// copy of a changed pass's draws each frame).
-  final lists = [<DrawPlan>[], <DrawPlan>[], <DrawPlan>[]];
+  final lists = [
+    KeptList<DrawPlan>(),
+    KeptList<DrawPlan>(),
+    KeptList<DrawPlan>(),
+  ];
   int turn = 0;
 }

@@ -404,6 +404,22 @@ class PlanWriter {
   /// Blocks from this size go through the native store ([store]).
   static const _nativeBlock = 4096;
 
+  late final _bufferOne_ = _bufferOne;
+  late final _roleOne_ = _roleOne;
+
+  void _bufferOne(String key, BufferSpec value) {
+    _string(key);
+    // By value: the runner uploads [BufferSpec.initial] each frame, so its
+    // bytes go through the block check.
+    _block(value.initial);
+    _int(value.size);
+  }
+
+  void _roleOne(Uint8List key, Uint8List bytes) {
+    _block(key);
+    _roleBytes(key, bytes);
+  }
+
   void _plan(FramePlan p) {
     // The targets of the last plan again (most frames): −1, and the reader
     // gives its last map again (perf: a map and a spec per target a frame).
@@ -418,20 +434,12 @@ class PlanWriter {
       }
     }
     _lastTargets = p.targets;
+    // By forEach through kept tear-offs (perf: an iterator per map a
+    // frame).
     _int(p.buffers.length);
-    for (final key in p.buffers.keys) {
-      final value = p.buffers[key]!;
-      _string(key);
-      // By value: the runner uploads [BufferSpec.initial] each frame, so
-      // its bytes go through the block check.
-      _block(value.initial);
-      _int(value.size);
-    }
+    p.buffers.forEach(_bufferOne_);
     _int(p.frameBlocks.length);
-    for (final key in p.frameBlocks.keys) {
-      _block(key);
-      _roleBytes(key, p.frameBlocks[key]!);
-    }
+    p.frameBlocks.forEach(_roleOne_);
     _int(p.passes.length);
     for (var i = 0; i < p.passes.length; i++) {
       switch (p.passes[i]) {
@@ -608,8 +616,9 @@ class PlanWriter {
       _lastUse[id] = _message;
       // Its draws stay in both tables while it is named: a pass that
       // changes later still names them by id.
-      for (final d in r.draws) {
-        if (_ids[d] case final k?) _lastUse[k] = _message;
+      final draws = r.draws;
+      for (var i = 0; i < draws.length; i++) {
+        if (_ids[draws[i]] case final k?) _lastUse[k] = _message;
       }
       return true;
     }

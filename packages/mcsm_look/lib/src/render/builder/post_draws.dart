@@ -317,7 +317,7 @@ class PostDraws {
     );
   }
 
-  static final _offered = <String, Uint8List>{};
+  static final _offered = KeptMap<String, Uint8List>();
 
   /// Declares a private target of the post chain.
   String target(String name, int w, int h, String format) =>

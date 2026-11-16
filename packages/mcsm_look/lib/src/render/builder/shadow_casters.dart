@@ -294,14 +294,22 @@ class _WorldBox {
   _WorldBox(this.world, this.box);
   final Float32List world;
   final Float64List box;
-  List<double>? _rot, _rect;
+  Float64List? _rot;
+  final _rect = Float64List(4);
   Float64List? _corners;
 
-  /// The corners' x, y rectangle through rotation [rot] ([_boxRect]).
+  /// The corners' x, y rectangle through rotation [rot] ([_boxRect]),
+  /// written in place: callers read it at once (perf: a copy of the
+  /// rotation and the rectangle per moved box a frame).
   List<double> rect(List<double> rot) {
-    if (_rot case final r? when _sameDoubles(r, rot)) return _rect!;
-    _rot = List.of(rot);
-    return _rect = _rect4(_corners!, rot);
+    final had = _rot;
+    if (had != null && _sameDoubles(had, rot)) return _rect;
+    final r = had != null && had.length == rot.length
+        ? had
+        : _rot = Float64List(rot.length);
+    r.setAll(0, rot);
+    _rect4Into(_corners!, rot, _rect);
+    return _rect;
   }
 }
 
@@ -358,7 +366,7 @@ bool _sameDoubles(List<double> a, List<double> b) {
 /// [_rect] of eight points given as x, y, z triples, its sums and
 /// comparisons in its order over locals (perf: eight point lists, two more
 /// and a boxed double per bound written, per moved box a frame).
-List<double> _rect4(Float64List xyz, List<double> rot) {
+void _rect4Into(Float64List xyz, List<double> rot, Float64List out) {
   var x0 = double.infinity, y0 = double.infinity;
   var x1 = -double.infinity, y1 = -double.infinity;
   final r0 = rot[0], r4 = rot[4], r8 = rot[8];
@@ -372,7 +380,11 @@ List<double> _rect4(Float64List xyz, List<double> rot) {
     if (vy < y0) y0 = vy;
     if (vy > y1) y1 = vy;
   }
-  return [x0, y0, x1, y1];
+  out
+    ..[0] = x0
+    ..[1] = y0
+    ..[2] = x1
+    ..[3] = y1;
 }
 
 /// The point (x, y, z) through a world matrix (Matrix4 storage, the exe's
@@ -419,15 +431,22 @@ List<MeshDraw> cascadeRowDraws(BuildFrame f) {
   final keyGroups = f.lights.keyLights.isEmpty
       ? 0xff
       : f.lights.keyLights.first.groups;
-  return [
-    for (final d in meshDraws(f, shadow: true))
-      if (!d.skinned &&
-          d.castsEnvShadow &&
-          d.groupMask & keyGroups != 0 &&
-          d.mesh.boundingBox != null)
-        d,
-  ];
+  // In kept scratch, by index (perf: a list grown from empty a frame).
+  final out = _rowDraws..clear();
+  final all = meshDraws(f, shadow: true);
+  for (var i = 0; i < all.length; i++) {
+    final d = all[i];
+    if (!d.skinned &&
+        d.castsEnvShadow &&
+        d.groupMask & keyGroups != 0 &&
+        d.mesh.boundingBox != null) {
+      out.add(d);
+    }
+  }
+  return out;
 }
+
+final _rowDraws = KeptList<MeshDraw>();
 
 (List<double>, List<double>) _viewRectOf(BuildFrame f) {
   final light = f.lights.keyLights.isEmpty ? null : f.lights.keyLights.first;

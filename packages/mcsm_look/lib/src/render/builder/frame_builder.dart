@@ -234,7 +234,7 @@ class BuildFrame {
   /// BufferCamera for other target sizes this frame, by width << 16 |
   /// height (PostDraws.camera; the atlas mips, glow and depth of field ask
   /// the same sizes many times a frame).
-  final camerasBySize = <int, Uint8List>{};
+  late final camerasBySize = <int, Uint8List>{};
 
   Uint8List? _cameraRole, _sceneRole;
 

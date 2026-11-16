@@ -68,8 +68,8 @@ extension _PassEdits on PlanWriter {
       _draw(b[i]);
     }
     _lastUse[id] = _message;
-    for (final d in b) {
-      if (_ids[d] case final k?) _lastUse[k] = _message;
+    for (var i = 0; i < b.length; i++) {
+      if (_ids[b[i]] case final k?) _lastUse[k] = _message;
     }
     return true;
   }
