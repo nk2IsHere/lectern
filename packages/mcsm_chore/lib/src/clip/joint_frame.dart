@@ -96,6 +96,22 @@ final class JointFrame {
     return s;
   }
 
+  /// A slot holding rotation [q] and translation [t] ([load] without the
+  /// value).
+  int loadParts(Quaternion q, Vector3 t) {
+    final s = slot();
+    final v = this.v, o = s * 8;
+    final qs = q.storage, ts = t.storage;
+    v[o] = qs[0];
+    v[o + 1] = qs[1];
+    v[o + 2] = qs[2];
+    v[o + 3] = qs[3];
+    v[o + 4] = ts[0];
+    v[o + 5] = ts[1];
+    v[o + 6] = ts[2];
+    return s;
+  }
+
   /// Copies slot [s] into [out] (exact); returns [out].
   JointValue store(int s, JointValue out) {
     final v = this.v, o = s * 8;

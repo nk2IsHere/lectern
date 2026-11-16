@@ -15,12 +15,25 @@ extension ChoreEngineFinish on ChoreEngine {
     var held = _privateHeld[key];
     if (posted.isNotEmpty) {
       held ??= _privateHeld[key] = {};
+      // Each held value is the map's own, written in place once made
+      // (perf: a value, a quaternion and a vector per look a frame).
       for (final j in posted.keys) {
-        held[j] = finishMix(
-          posted[j]!,
-          held[j] ?? JointValue.identity(),
+        final entries = posted[j]!;
+        final had = held[j];
+        final m = finishMix(
+          entries,
+          had ?? JointValue.identity(),
           const JointOps(),
-        ).kept;
+        );
+        if (had == null) {
+          held[j] = JointValue(
+            Quaternion.copy(m.rotation),
+            Vector3.copy(m.translation),
+          );
+        } else if (!identical(had, m)) {
+          had.rotation.setFrom(m.rotation);
+          had.translation.setFrom(m.translation);
+        }
       }
     }
     return held;

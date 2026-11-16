@@ -695,45 +695,46 @@ extension _ChoreGather on ChoreEngine {
             final mw = gm.weights?[j] ?? 1.0;
             if (mw <= 0) continue;
             final v = vals[i];
-            var q = Quaternion(
-              v.rotation[0],
-              v.rotation[1],
-              v.rotation[2],
-              v.rotation[3],
-            );
-            var ts = Vector3(
-              v.translation[0],
-              v.translation[1],
-              v.translation[2],
-            );
+            // In kept scratch, loaded into the frame's slot (perf: a
+            // quaternion, vectors and a value per bone a frame).
+            var q = _poseQ
+              ..setValues(
+                v.rotation[0],
+                v.rotation[1],
+                v.rotation[2],
+                v.rotation[3],
+              );
+            var ts = _poseT
+              ..setValues(v.translation[0], v.translation[1], v.translation[2]);
             if (mirror != null) {
               final m = mirrorStored(JointValue(q, ts));
               q = m.rotation;
               ts = m.translation;
             }
-            final JointValue jv;
+            final Vector3 t;
             if (p.additive) {
               // Stored-space delta: JointOps scales and applies it.
-              jv = JointValue(q, ts);
+              t = ts;
             } else if (homogeneous) {
               // localT = R·(S·Ts), localQ = Qs (see
               // formats/telltale/visual/animation.md, "Homogeneous values").
               final ops = sk.jointOps[j];
-              final t = ts * ops.scale;
-              jv = JointValue(
-                q,
-                ops.adjust == null ? t : JointOps.rotate(ops.adjust!, t),
-              );
+              final scaled = _poseS
+                ..setFrom(ts)
+                ..scale(ops.scale);
+              t = ops.adjust == null
+                  ? scaled
+                  : JointOps.rotateInto(_poseR, ops.adjust!, scaled);
             } else {
               // Non-homogeneous: T = A ⊙ Ts; no S1 chore bone uses it
               // (337/337 carry 0x200).
               final a = sk.joints[j].animTranslationScale;
-              jv = JointValue(q, Vector3(ts.x * a.x, ts.y * a.y, ts.z * a.z));
+              t = _poseS..setValues(ts.x * a.x, ts.y * a.y, ts.z * a.z);
             }
             f.addEntry(
               jl,
               j,
-              f.load(jv),
+              f.loadParts(q, t),
               rc.priority,
               w * mw,
               b.additiveMix,
@@ -755,3 +756,7 @@ bool _covers(List<JointLayer> covered, int j) {
   }
   return false;
 }
+
+/// The skeleton pose values' scratch ([_ChoreGather._gatherLoop]).
+final _poseQ = Quaternion(0, 0, 0, 1);
+final _poseT = Vector3.zero(), _poseS = Vector3.zero(), _poseR = Vector3.zero();
