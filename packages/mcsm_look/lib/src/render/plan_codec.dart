@@ -381,6 +381,18 @@ class PlanWriter {
       }
       _drop(id);
     }
+    // A large block (a particle bucket's vertices) into the native store,
+    // read in place: a port's send copied it into the reader's heap each
+    // time it was new (perf).
+    if (store case final st? when b.length >= _nativeBlock) {
+      final h = _hash(b);
+      final address = st.put(b);
+      _int(tagNative);
+      _int(address);
+      _int(b.length);
+      _native[_keep(b, h, b.length)] = address;
+      return;
+    }
     _int(tagBytes);
     _int(_bytes.length);
     // The reader gets the bytes as they are now: a port's send copies
@@ -388,6 +400,9 @@ class PlanWriter {
     _bytes.add(sentThroughPort ? b : Uint8List.fromList(b));
     _keep(b, _hash(b), b.length);
   }
+
+  /// Blocks from this size go through the native store ([store]).
+  static const _nativeBlock = 4096;
 
   void _plan(FramePlan p) {
     // The targets of the last plan again (most frames): −1, and the reader
