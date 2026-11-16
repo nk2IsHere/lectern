@@ -253,27 +253,44 @@ class _AgentKeys {
   late final Object? rig = _read('Render CinLight Rig');
   late final Map<String, LightmapEntry> lightmaps = _lightmaps(_read);
 
-  /// Keys whose draws read only a class of their value (the constant
-  /// alpha: unset, below 1, or not), with the class as read: a change that
-  /// keeps the class refreshes these keys in place ([_refresh]; perf: a
-  /// fading UI mesh's draws were all made anew each frame).
-  final _classReads = <String, int>{};
+  /// Keys the draws read only a class of (the constant alpha: unset, below
+  /// 1, or not; the scale's sign: mirrored or not): a change in one that
+  /// keeps every class read refreshes these keys in place ([_refresh],
+  /// [_classesHold]; perf: a fading or pulsing mesh's draws were all made
+  /// anew each frame).
+  final _classKeys = <String>{};
+  bool _alphaRead = false, _mirroredRead = false;
 
-  late final int _alphaClass = _classRead('Render Constant Alpha');
-
-  int _classRead(String k) {
+  late final int _alphaClass = () {
+    _alphaRead = true;
+    _classKeys.add('Render Constant Alpha');
     _values++;
-    final v = _read(k);
+    final c = _alphaClassOf(_read('Render Constant Alpha'));
     _values--;
-    return _classReads[k] = _alphaClassOf(v);
-  }
+    return c;
+  }();
+
+  /// Whether every class read holds on [a]'s keys.
+  bool _classesHold(SceneAgent a) =>
+      (!_alphaRead ||
+          _alphaClassOf(a.keys('Render Constant Alpha')) == _alphaClass) &&
+      (!_mirroredRead || _mirrored(a.keys) == mirrored);
 
   late final bool constantAlpha = _alphaClass != 0;
   late final bool forceAlpha = keyBool(_read, 'Render Force As Alpha', false);
   late final bool castsEnvShadow =
       _read('Render EnvLight Shadow Cast Enable') != false;
   late final bool depthTest = _read('Render Depth Test') != false;
-  late final bool mirrored = _mirrored(_read);
+  late final bool mirrored = () {
+    _mirroredRead = true;
+    _classKeys
+      ..add('Render Global Scale')
+      ..add('Render Axis Scale');
+    _values++;
+    final m = _mirrored(_read);
+    _values--;
+    return m;
+  }();
 
   /// `Render Cull`: off, a camera's view keeps every batch (the title
   /// shot's logo turns it off with its 1.8 scale).

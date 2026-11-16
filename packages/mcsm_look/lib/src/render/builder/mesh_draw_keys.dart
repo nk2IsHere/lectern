@@ -68,6 +68,12 @@ bool _refresh(_AgentKeys k, SceneAgent a) {
     }
   }
   for (var i = 0; i < changed.length; i++) {
+    if (k._classKeys.contains(changed[i])) {
+      if (!k._classesHold(a)) return false;
+      break;
+    }
+  }
+  for (var i = 0; i < changed.length; i++) {
     k._reads[changed[i]] = _snap(a.keys(changed[i]));
   }
   k.materialReads.removeWhere((m, reads) {
