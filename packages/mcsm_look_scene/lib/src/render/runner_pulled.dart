@@ -30,7 +30,11 @@ class Pulled {
       final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
       if (j['version'] != cookVersion) continue;
       for (final stem in (j['meshes']! as Map).keys) {
-        out.putIfAbsent(stem as String, () => d.path.split('/').last);
+        // By the URI's segments: Windows lists with backslashes.
+        out.putIfAbsent(
+          stem as String,
+          () => d.uri.pathSegments.lastWhere((s) => s.isNotEmpty),
+        );
       }
     }
     return out;

@@ -60,6 +60,7 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 
 - A Linux workstation with an NVIDIA RTX GPU and Docker runs Linux builds (container `mcsm-linux-player` from `apps/mcsm_player/tool/linux/Dockerfile`), real-GPU Linux runs under a headless compositor, the Wine oracles and the corpus; scripts reach it through `MCSM_WS_HOST` and `MCSM_WS_ROOT`.
 - A Windows VM on the workstation builds the Windows player; a Windows laptop with an Intel UHD 620 (`MCSM_TABLET_HOST`) runs real-GPU Windows checks, unattended, treated like a VM.
+- S2 on Windows ran first on 2026-11-16, on that laptop's Vulkan (mcsm11): the plan replay of ep201's free walk draws its 565 passes, and its back buffer is the RTX 4060 Ti's within rounding (a fifth of the bytes a level off, the frame the same to the eye). At the plan's 3600 × 2074 the UHD 620 takes ~196 ms of GPU time a frame and the record ~18 ms. Until then the shader index found no shader on Windows (it split listed paths on `/`).
 - Exact commands, paths and accounts for these machines are in the private repo (`private/machines/`); scripts read the settings from the environment or `private/config/` via `tools/toolchain/private_env.sh` or `tools/oracle/machine_config.dart`.
 
 ## How to check it

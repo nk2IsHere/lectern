@@ -206,7 +206,8 @@ class ShaderIndex {
       r'^([0-9a-f]{16})\.q(\d+)\.s([0-9a-f]+)\.d([0-9a-f]+)\.p(\d+)\.(\w+)$',
     );
     for (final f in tree.listSync(recursive: true).whereType<File>()) {
-      final parts = f.path.substring(tree.path.length + 1).split('/');
+      // Either separator: Windows lists with backslashes.
+      final parts = f.path.substring(tree.path.length + 1).split(_separator);
       if (parts.length != 3 || parts[1] == 'bodies') continue;
       final [effect, shard, file] = parts;
       final id = '$effect/$file';
@@ -391,3 +392,5 @@ int? effectFolderId(String folder) {
   }
   return null;
 }
+
+final _separator = RegExp(r'[/\\]');
