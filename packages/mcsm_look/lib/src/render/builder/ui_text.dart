@@ -455,7 +455,12 @@ DrawPlan _kept(BuildFrame u, DrawPlan d) =>
     return (m, u.cameraRole(), cw);
   }
   if (cw <= 1e-6) return null;
-  final (rw, rh) = _referenceSize(a);
+  // The reference screen's height holds; its width follows the view's
+  // aspect, so a 4:3 reference (module_text2's 800 x 600, the crafting
+  // table's Create) draws its glyphs unstretched. [ORACLE2 ep201 Cave Wonders
+  // crafting table: the Create label 0.75 the width of an 800-wide screen's]
+  final rh = _referenceHeight(a);
+  final rw = rh * u.builder.width / u.builder.height;
   final tx = (cx / cw + 1) / 2 * rw, ty = (cy / cw + 1) / 2 * rh;
   final s = p.textScale;
   final m = Float32List(16)
@@ -480,15 +485,12 @@ double _viewDepth(BuildFrame u, double ax, double ay, double az) {
 var _placedWorld = false;
 final _anchor = Float64List(3);
 
-/// `Text Reference Screen Size`, S2's default 1920 × 1080. [ORACLE2 first
+/// `Text Reference Screen Size`'s height, S2's default 1080. [ORACLE2 first
 /// choice: the button labels' ortho camera] [INF the default]
-(double, double) _referenceSize(SceneAgent a) =>
+double _referenceHeight(SceneAgent a) =>
     switch (a.keys('Text Reference Screen Size')) {
-      [final num x, final num y, ...] when x > 0 && y > 0 => (
-        x.toDouble(),
-        y.toDouble(),
-      ),
-      _ => (1920, 1080),
+      [final num x, final num y, ...] when x > 0 && y > 0 => y.toDouble(),
+      _ => 1080,
     };
 
 Vector3 _vec3(Object? v) => switch (v) {
