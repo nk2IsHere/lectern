@@ -187,6 +187,13 @@ void projectionMatrixInto(CameraBufferView v, Float64List out) {
   return (b, v.view ?? List<double>.of(_cv, growable: false));
 }
 
+/// The view matrix the last [bufferCameraInto] wrote, into [out].
+void lastCameraViewInto(List<double> out) {
+  for (var i = 0; i < 16; i++) {
+    out[i] = _cv[i];
+  }
+}
+
 /// BufferCamera for [v] written into [b] (zeros where it writes nothing):
 /// in scratch and typed throughout (perf: a block, a record, the view and
 /// projection lists and a list per member each camera).

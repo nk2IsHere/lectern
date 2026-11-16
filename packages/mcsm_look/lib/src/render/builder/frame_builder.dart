@@ -88,6 +88,15 @@ class FrameMemory {
   /// Each view's BufferScene ring (BuildFrame.scene).
   final sceneRings = HashMap<FrameSource, BlockRing>.identity();
 
+  /// Each source's BufferCamera in a ring, its version, and the view
+  /// matrices: this frame's and the last ([prevView]), two kept lists in
+  /// turn (perf: a block, a view list and a record a frame).
+  final cameraRings = HashMap<FrameSource, BlockRing>.identity();
+  final cameraGiven = HashMap<FrameSource, Uint8List>.identity();
+  final cameraVersions = HashMap<FrameSource, int>.identity();
+  final viewMatrices = [Float64List(16), Float64List(16)];
+  int viewTurn = 0;
+
   /// Each agent's BufferObject state, refilled in place (mesh_draws.dart
   /// drawObjectBlock).
   final objectStates = <String, AgentObjectState>{};
@@ -206,8 +215,14 @@ class BuildFrame {
     this.camera, {
     FrameMemory? memory,
     CameraState? cameraState,
+    this.cameraVersion = -1,
   }) : _memory = memory,
        _cameraState = cameraState;
+
+  /// [camera]'s version among its source's frames when it comes from a
+  /// ring of blocks (moved with each change; keeps compare it, as a ring's
+  /// block comes back), else -1 (the block's identity tells).
+  final int cameraVersion;
   final FrameBuilder builder;
   final FrameSource source;
   final FrameContext context;
@@ -758,7 +773,6 @@ class FrameBuilder {
       height: height,
       prevView: memory.prevView,
     );
-    final (block, viewMatrix) = buildBufferCamera(index.members[0]!, view);
     final context = FrameContext(
       index,
       width: width,
@@ -767,8 +781,32 @@ class FrameBuilder {
       slots: slots,
     );
     TargetNames.declare(context, backWidth: backWidth, backHeight: backHeight);
+    final frame = context.slots?.frame;
+    if (own != null || frame == null) {
+      final (block, viewMatrix) = buildBufferCamera(index.members[0]!, view);
+      return (
+        BuildFrame(this, source, context, view, block.bytes, memory: own),
+        viewMatrix,
+      );
+    }
+    // In scratch, into the source's ring; the view matrix into the kept
+    // list not holding last frame's.
+    final scratch = ConstantBlock.scratch(index.members[0]!);
+    bufferCameraInto(scratch, view);
+    final m = memory;
+    final viewMatrix = m.viewMatrices[m.viewTurn = 1 - m.viewTurn];
+    lastCameraViewInto(viewMatrix);
+    final ring = m.cameraRings[source] ??= BlockRing();
+    final bytes =
+        ring.give(scratch, frame, overwrite: false) ??
+        Uint8List.fromList(scratch.bytes);
+    var version = m.cameraVersions[source] ?? 0;
+    if (!identical(m.cameraGiven[source], bytes)) {
+      m.cameraGiven[source] = bytes;
+      m.cameraVersions[source] = ++version;
+    }
     return (
-      BuildFrame(this, source, context, view, block.bytes, memory: own),
+      BuildFrame(this, source, context, view, bytes, cameraVersion: version),
       viewMatrix,
     );
   }

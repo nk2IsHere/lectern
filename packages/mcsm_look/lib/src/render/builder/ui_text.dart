@@ -139,6 +139,7 @@ final class _TextKeep {
   double? line;
   final world = Float32List(16);
   Uint8List? camera;
+  int cameraVersion = -1;
   int width = 0, height = 0;
   bool made = false;
   UiTextDraws? draws;
@@ -155,7 +156,10 @@ final class _TextKeep {
         v == null ||
         v != keysVersion ||
         !identical(a.keysSet, keysSet) ||
-        (!inWorld && !identical(u.camera, camera)) ||
+        (!inWorld &&
+            (u.cameraVersion >= 0
+                ? u.cameraVersion != cameraVersion
+                : !identical(u.camera, camera))) ||
         u.builder.width != width ||
         u.builder.height != height ||
         a.textLine != line) {
@@ -178,6 +182,7 @@ final class _TextKeep {
     line = a.textLine;
     world.setAll(0, a.world);
     camera = u.camera;
+    cameraVersion = u.cameraVersion;
     width = u.builder.width;
     height = u.builder.height;
     draws = d;
