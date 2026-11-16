@@ -1,0 +1,25 @@
+# Cave Wonders' cs_stalkTheBeast_1 camera cut, frame by frame in the exe: the
+# camera's position cut is keyed at 1.6852 s and its Lens - Current Lens at
+# 1.6883 s, so a frame that lands between them shows the new place through
+# the old lens. The Cave Wonders debug start under the cave drive (as
+# debug_frames.txt), seek the chore to 1.66 at 1/30 s, then one step of
+# STEP1 s (into the window) and frames at 1/120 s, each saved with its chore
+# time, field of view and RenderIsRendering.
+#   DRIVE=<cw.json> SCRIPT=../../2026-11-17/playfix/lens_cut.txt STEP1=<s> run_debug.sh <worktree> <out> <name> "Cave Wonders" 0 1
+restart
+fmod on=true
+dt 0.033333335
+lua 'H.keep("drive step", 0) return true'
+every code='local on = #H.choices() > 0 and H.imap_active("Dialog") if on then S2CW_R = (rawget(_G, "S2CW_R") or 0) + 1 if S2CW_R == 2 then H.click("ui_dialog_mouse1") H.emit({type = "click", pick = 1}) end else S2CW_R = 0 end ${DRIVE_LUA}'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+debug-start Minecraft201 "${BUTTON}"
+wait "(H.controller_time('cam_cutsceneChore', 'stalkTheBeast_1') or 0) > 1.2" 900
+pause
+seek "H.controller_time('cam_cutsceneChore', 'stalkTheBeast_1')" 1.66 0.033333335
+capture C:/mcsm/oracle/harness/${VMD}/f 1 40 "return GetFrameNumber(), H.controller_time('cam_cutsceneChore', 'stalkTheBeast_1'), CameraGetFOV('cam_cutsceneChore'), RenderIsRendering(), AgentGetWorldPos('cam_cutsceneChore')"
+step 1 ${STEP1}
+step 14 0.008333334
+capture-stop
+capture-flush
+events.log
+every
