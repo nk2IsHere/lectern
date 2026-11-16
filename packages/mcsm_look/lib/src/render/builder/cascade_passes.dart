@@ -357,7 +357,10 @@ void _casterPass(
         textures: _casterTextures(k, cascadesTex),
         viewport: _viewportOf(count),
         indirect: _casterArgs(k, b),
-        keep: 'cascades',
+        // Kept per place in the set: a mesh listed twice (a mouth) is one
+        // draw at two places, which took one keep in turns (perf: two new
+        // draws a frame).
+        keep: _keepAt(b),
       );
       if (draw != null) pass.draws.add(draw);
     }
@@ -374,6 +377,16 @@ List<double> _viewportOf(int count) => _viewports[count] ??= List.unmodifiable(
 );
 
 final _viewports = <int, List<double>>{};
+
+/// The cascade draws' keep name for place [b] in a caster set, made once.
+String _keepAt(int b) {
+  while (_keeps.length <= b) {
+    _keeps.add(_keeps.isEmpty ? 'cascades' : 'cascades ${_keeps.length}');
+  }
+  return _keeps[b];
+}
+
+final _keeps = <String>[];
 
 /// [from] cut to [count] cascades over [layers]: the last one made while
 /// those hold (perf: four lists and a shadow a frame).
