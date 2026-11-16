@@ -3,25 +3,80 @@ part of 'mesh_draws.dart';
 /// The frame's cinematic rigs by the Symbol `Render CinLight Rig` holds:
 /// the rig agent's keys and its key, fill and rim light agents (each named
 /// by a `CinRig - Light Agent …` Symbol). (formats/s2/lighting.md
-/// "Cinematic light rigs")
-CinRig? Function(Object?) _rigs(BuildFrame f) {
-  // Made on the first rig asked for (most agents name none), by the agents
-  // list: a source that keeps its agents gives the same list while its
-  // scene's entries hold, and the map with it (perf).
-  Map<String, SceneAgent> bySymbol() =>
-      _bySymbol[f] ??= _byList[f.source.agents] ??= {
-        for (final a in f.source.agents) _symbolOf(a.name): a,
-      };
+/// "Cinematic light rigs") One finder per view's caches, begun each frame
+/// (perf: a set of closures and a map per view a frame).
+final class _RigFinder {
+  /// The frame it finds for ([begin]) and its rigs by name.
+  BuildFrame? _f;
+  final _cache = KeptMap<String, CinRig?>();
+
+  /// The agents by Symbol, made again when the source's list is another (a
+  /// source that keeps its agents gives the same list while its scene's
+  /// entries hold).
+  List<SceneAgent>? _listOf;
+  final _bySymbol = <String, SceneAgent>{};
+
+  void begin(BuildFrame f) {
+    _f = f;
+    _cache.clear();
+  }
+
+  Map<String, SceneAgent> _agents() {
+    final list = _f!.source.agents;
+    if (!identical(list, _listOf)) {
+      _listOf = list;
+      _bySymbol.clear();
+      for (var i = 0; i < list.length; i++) {
+        _bySymbol[_symbolOf(list[i].name)] = list[i];
+      }
+    }
+    return _bySymbol;
+  }
+
   SceneAgent? find(Object? v) => switch (v) {
-    {r'$sym': final String h} => bySymbol()[symbolHex(h)],
-    final String n => bySymbol()[_symbolOf(n)],
+    {r'$sym': final String h} => _agents()[symbolHex(h)],
+    final String n => _agents()[_symbolOf(n)],
     _ => null,
   };
-  final cache = <String, CinRig?>{};
-  // A rig's lights, made once a frame per rig (a function made once, not a
-  // closure per lookup: putIfAbsent's captured the rig, a context per call).
-  // [found]: the light agents it found, by slot.
-  CinRig? make(SceneAgent rig, List<SceneAgent?> found) {
+
+  /// The rig the Symbol [v] names, made or kept once a frame per rig.
+  CinRig? rigOf(Object? v) {
+    final rig = find(v);
+    if (rig == null || !rig.visible) return null;
+    final had = _cache[rig.name];
+    if (had != null || _cache.containsKey(rig.name)) return had;
+    return _cache[rig.name] = _keptOrMake(rig);
+  }
+
+  // Last frame's rig again while the rig and its lights are the same
+  // agents with the same keys (perf: a rig, its lights, their closures and
+  // stamp lists per rig a frame; a light reads its agent's rotation when
+  // used, so a moved light needs no new rig).
+  CinRig? _keptOrMake(SceneAgent rig) {
+    final f = _f!;
+    final kept = _keptRigs[f.memory] ??= {};
+    final had = kept[rig.name];
+    if (had != null && had.holds(rig, this)) {
+      // The same rig: its lights may have turned since.
+      final r = had.rig;
+      r.key?.reread();
+      r.fill?.reread();
+      r.rim?.reread();
+      return r;
+    }
+    final found = List<SceneAgent?>.filled(3, null);
+    final made = _make(f, rig, found);
+    if (made != null && made.stamp != null) {
+      kept[rig.name] = _KeptRig(rig, made, found);
+    } else {
+      kept.remove(rig.name);
+    }
+    return made;
+  }
+
+  // A rig's lights (the miss path). [found]: the light agents it found, by
+  // slot.
+  CinRig? _make(BuildFrame f, SceneAgent rig, List<SceneAgent?> found) {
     // The rig's light agents and whether each is on, read again only
     // when the agents' keys change (agentMemo).
     final named = agentMemo(
@@ -63,39 +118,6 @@ CinRig? Function(Object?) _rigs(BuildFrame f) {
       ),
     );
   }
-
-  // Last frame's rig again while the rig and its lights are the same
-  // agents with the same keys (perf: a rig, its lights, their closures and
-  // stamp lists per rig a frame; a light reads its agent's rotation when
-  // used, so a moved light needs no new rig).
-  final kept = _keptRigs[f.memory] ??= {};
-  CinRig? keptOrMake(SceneAgent rig) {
-    final had = kept[rig.name];
-    if (had != null && had.holds(rig, find)) {
-      // The same rig: its lights may have turned since.
-      final r = had.rig;
-      r.key?.reread();
-      r.fill?.reread();
-      r.rim?.reread();
-      return r;
-    }
-    final found = List<SceneAgent?>.filled(3, null);
-    final made = make(rig, found);
-    if (made != null && made.stamp != null) {
-      kept[rig.name] = _KeptRig(rig, made, found);
-    } else {
-      kept.remove(rig.name);
-    }
-    return made;
-  }
-
-  return (Object? v) {
-    final rig = find(v);
-    if (rig == null || !rig.visible) return null;
-    final had = cache[rig.name];
-    if (had != null || cache.containsKey(rig.name)) return had;
-    return cache[rig.name] = keptOrMake(rig);
-  };
 }
 
 /// The rigs as last made, by the frame memory and rig name.
@@ -112,7 +134,7 @@ final class _KeptRig {
 
   /// Whether [now] and the light agents its keys name are the agents this
   /// was made from, their keys unchanged.
-  bool holds(SceneAgent now, SceneAgent? Function(Object?) find) {
+  bool holds(SceneAgent now, _RigFinder finder) {
     if (!identical(now, agent) ||
         now.keysVersion == null ||
         !identical(now.keysSet, stamp[0]) ||
@@ -120,7 +142,7 @@ final class _KeptRig {
       return false;
     }
     for (var i = 0; i < 3; i++) {
-      final a = find(now.keys(_lightSlots[i]));
+      final a = finder.find(now.keys(_lightSlots[i]));
       if (!identical(a, lights[i])) return false;
       if (a != null &&
           (a.keysVersion == null ||
@@ -138,9 +160,6 @@ const _lightSlots = [
   'CinRig - Light Agent Fill',
   'CinRig - Light Agent Rim',
 ];
-
-final _bySymbol = Expando<Map<String, SceneAgent>>('s2 agents by symbol');
-final _byList = Expando<Map<String, SceneAgent>>('s2 agents by symbol, list');
 
 /// An agent name's Symbol, hashed once per name.
 String _symbolOf(String name) => _symbols[name] ??= symbolConcat(_zero16, name);

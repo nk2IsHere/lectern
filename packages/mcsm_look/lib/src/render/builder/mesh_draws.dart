@@ -534,14 +534,15 @@ List<MeshDraw> _gather(BuildFrame f, Iterable<SceneAgent> agents, bool shadow) {
   // made every size up to it (perf).
   final out = _gathered..clear();
   final caches = _cachesOf(f);
-  final rigs = caches.rigs ??= _rigs(f);
+  final rigs = caches.rigs;
+  if (!identical(rigs._f, f)) rigs.begin(f);
   final every = f.everyAgent;
   final memo = f.memory.agentMemo[_meshDrawsSlot] ??= {};
   for (final a in agents) {
     if ((!a.visible && !every) || a.meshes.isEmpty) continue;
     final keys = _agentKeysIn(memo, a);
     keys.materialCasts ??= _materialCasts(assets, a, keys);
-    final rig = rigs(keys.rig);
+    final rig = rigs.rigOf(keys.rig);
     final byStem = keys._batches[shadow ? 1 : 0];
     // Into scratch: the draws take the agent's kept copy below.
     final viewWorld = viewWorldOf(a, _viewScratch);
@@ -674,14 +675,13 @@ class _FrameCaches {
 
   /// The frame's rigs by the Symbol an agent names (mesh_draw_rigs.dart),
   /// for both collections.
-  CinRig? Function(Object?)? rigs;
+  final rigs = _RigFinder();
 
   /// BufferLightEnvData_High: the same for every light group and variant.
   Uint8List? envDataHigh;
 
-  KeptMap<List<double>, Uint8List> cinRowsOf(CinRig rig) =>
-      cinByRig[rig] ??= (_cinRows[rig] ??=
-          KeptMap<List<double>, Uint8List>.identity())..clear();
+  KeptMap<List<double>, Uint8List> cinRowsOf(CinRig rig) => cinByRig[rig] ??=
+      (_cinRows[rig] ??= KeptMap<List<double>, Uint8List>.identity())..clear();
 
   void reset() {
     objects.clear();
@@ -693,8 +693,8 @@ class _FrameCaches {
     cinBases.clear();
     cinRoles.clear();
     lightRolesGiven.clear();
-    rigs = null;
     envDataHigh = null;
+    rigs._f = null;
   }
 }
 
