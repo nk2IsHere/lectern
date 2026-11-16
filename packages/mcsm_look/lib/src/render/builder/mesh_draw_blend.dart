@@ -26,3 +26,11 @@ int _passBlendMode(_AgentKeys keys, MaterialSlot slot, int blendMode) {
 /// A constant alpha [a] (−1 unset) forces the agent's materials to alpha
 /// while in [0, 1). [formats/s2/materials.md "Blend classes"]
 bool _alphaForced(double a) => a >= 0 && ucrt.r32(a) < 1;
+
+/// The class of constant alpha value [v]: 0 unset (or negative), 1 set and
+/// forcing alpha ([_alphaForced]), 2 set from 1 up.
+int _alphaClassOf(Object? v) {
+  final a = v is num ? v.toDouble() : -1.0;
+  if (a < 0) return 0;
+  return _alphaForced(a) ? 1 : 2;
+}

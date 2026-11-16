@@ -214,7 +214,9 @@ void _draws(BuildFrame u, int k, String target) {
   final stamp = ++_uiStamp;
   for (final d in meshDraws(u)) {
     if (!meshDrawInCameraView(d, planes)) continue;
-    final draw = meshDrawPlan(u, d, passType: 0);
+    // Kept per batch (its BufferObject by role once it moves; perf: a UI
+    // mesh that moves, scales or fades was a new draw each frame).
+    final draw = meshDrawPlan(u, d, passType: 0, keep: 'ui');
     if (draw == null) continue;
     final (key, _) = meshBlendedKey(u, d);
     _itemsOf(_renderList(d.agent.keys), d.agent.name, stamp)

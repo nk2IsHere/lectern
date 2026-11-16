@@ -14,7 +14,7 @@ Map<String, Uint8List> drawLightRoles(BuildFrame f, int group, int variant) =>
         group,
         variant,
       ).entries)
-        key: f.context.role(FrameRole('$key $group $variant'), value),
+        key: f.context.role(f.viewRole('$key $group $variant'), value),
     };
 
 /// BufferLightCin of [d]'s agent under its rig: one block for the rig's

@@ -190,10 +190,26 @@ class BuildFrame {
 
   /// [camera] by role (FrameRole), as the mesh passes' kept draws bind it
   /// (meshDrawPlan's `keep`).
-  Uint8List cameraRole() => _cameraRole ??= context.role(_camera, camera);
+  Uint8List cameraRole() =>
+      _cameraRole ??= context.role(viewRole('BufferCamera'), camera);
 
   /// [scene] by role, as the kept draws bind it.
-  Uint8List sceneRole() => _sceneRole ??= context.role(_scene, scene);
+  Uint8List sceneRole() =>
+      _sceneRole ??= context.role(viewRole('BufferScene'), scene);
+
+  /// This view's number among the sources built, in the order first built
+  /// (0: the first, the 3D view's).
+  late final int viewNumber = _viewNumbers[source] ??= _nextView++;
+
+  /// The frame role [name] of this view: the views of a frame (the 3D view
+  /// and the UI views) each bind their own camera, scene and lights by
+  /// role, so each has roles of its own.
+  FrameRole viewRole(String name) {
+    final n = viewNumber;
+    return n == 0
+        ? FrameRole(name)
+        : (_viewRoles[n] ??= {})[name] ??= FrameRole('$name @$n');
+  }
 
   /// Whether the mesh draws take every agent with meshes, hidden ones and
   /// hidden meshes too (FrameBuilder.sceneDraws); never for a drawn frame.
@@ -410,8 +426,9 @@ Environment _environment(BuildFrame f, SceneAgent a) =>
 LightGroup _lightGroup(BuildFrame f, SceneAgent a) =>
     agentMemo(f, a, 'light group', () => LightGroup.fromKeys(a.keys));
 
-final _camera = FrameRole('BufferCamera');
-final _scene = FrameRole('BufferScene');
+final _viewNumbers = Expando<int>('frame source numbers');
+var _nextView = 0;
+final _viewRoles = <int, Map<String, FrameRole>>{};
 
 /// Agent [a]'s EnvLight, made again only when its keys, world frame or
 /// visibility changed.

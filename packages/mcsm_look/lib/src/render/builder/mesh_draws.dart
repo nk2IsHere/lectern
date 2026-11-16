@@ -252,8 +252,23 @@ class _AgentKeys {
 
   late final Object? rig = _read('Render CinLight Rig');
   late final Map<String, LightmapEntry> lightmaps = _lightmaps(_read);
-  late final bool constantAlpha =
-      keyFloat(_read, 'Render Constant Alpha', -1) >= 0;
+
+  /// Keys whose draws read only a class of their value (the constant
+  /// alpha: unset, below 1, or not), with the class as read: a change that
+  /// keeps the class refreshes these keys in place ([_refresh]; perf: a
+  /// fading UI mesh's draws were all made anew each frame).
+  final _classReads = <String, int>{};
+
+  late final int _alphaClass = _classRead('Render Constant Alpha');
+
+  int _classRead(String k) {
+    _values++;
+    final v = _read(k);
+    _values--;
+    return _classReads[k] = _alphaClassOf(v);
+  }
+
+  late final bool constantAlpha = _alphaClass != 0;
   late final bool forceAlpha = keyBool(_read, 'Render Force As Alpha', false);
   late final bool castsEnvShadow =
       _read('Render EnvLight Shadow Cast Enable') != false;
@@ -267,9 +282,7 @@ class _AgentKeys {
   /// The render object's materials are forced to alpha: its constant alpha
   /// is set and below 1 (times a second factor the port takes as 1).
   /// [formats/s2/materials.md "Blend classes"] [INF the second factor]
-  late final bool alphaForced = _alphaForced(
-    keyFloat(_read, 'Render Constant Alpha', -1),
-  );
+  late final bool alphaForced = _alphaClass == 1;
   late final int? group = lightGroup(
     keyEnum(_read, 'Render EnvLight Group', 0),
   );
