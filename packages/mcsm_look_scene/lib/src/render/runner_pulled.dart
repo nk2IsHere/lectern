@@ -193,6 +193,23 @@ class _PulledBucket {
   /// This frame's clusters, and the first of them ([_RunnerPulled]'s
   /// prepare sets it; its record reads it right after).
   int clusters = 0, start = 0;
+
+  /// Its record's views as last made, again while they hold ([view]).
+  gpu.BufferView? clustersView, argsView;
+
+  /// A view of [buffer] from [offset] for [length]: [had] when it is that
+  /// one (perf: two views per bucket a frame).
+  static gpu.BufferView view(
+    gpu.BufferView? had,
+    gpu.DeviceBuffer buffer,
+    int offset,
+    int length,
+  ) => had != null &&
+          identical(had.buffer, buffer) &&
+          had.offsetInBytes == offset &&
+          had.lengthInBytes == length
+      ? had
+      : gpu.BufferView(buffer, offsetInBytes: offset, lengthInBytes: length);
 }
 
 /// A pulled pass's frame, made before the pass begins ([_RunnerPulled]).
@@ -759,18 +776,20 @@ extension _RunnerPulled on FrameRunner {
         pass,
         b,
         host,
-        gpu.BufferView(
+        b.clustersView = _PulledBucket.view(
+          b.clustersView,
           p.clusters,
-          offsetInBytes: start * 8,
-          lengthInBytes: ((b.clusters * 8 + 255) & ~255).clamp(
+          start * 8,
+          ((b.clusters * 8 + 255) & ~255).clamp(
             8,
             p.clusters.sizeInBytes - start * 8,
           ),
         ),
-        gpu.BufferView(
+        b.argsView = _PulledBucket.view(
+          b.argsView,
           p.args.buffer,
-          offsetInBytes: b.index * 16,
-          lengthInBytes: 16,
+          b.index * 16,
+          16,
         ),
         p.instances,
         p.objects,

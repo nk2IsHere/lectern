@@ -14,6 +14,10 @@ final class _KeptRows {
   final _bucketKeys = KeptList<Object>();
   final _buckets = KeptList<_PulledBucket>();
   final _clusters = KeptList<int>();
+
+  /// The buckets each frame restores into, one per kept bucket, their
+  /// counts reset (perf: a bucket per kept bucket a frame).
+  final _live = KeptList<_PulledBucket>();
   final _rest = KeptList<DrawPlan>();
   final _why = KeptMap<String, int>();
   final _indexCounts = KeptList<int>();
@@ -48,6 +52,11 @@ final class _KeptRows {
       _buckets.add(b);
       _clusters.add(b.clusters);
     });
+    _live.clear();
+    for (var k = 0; k < _buckets.length; k++) {
+      final b = _buckets[k];
+      _live.add(_PulledBucket(b.first, b.scene, b.pool, b.arrays, b.index));
+    }
     _rest
       ..clear()
       ..addAll(rest);
@@ -94,16 +103,12 @@ final class _KeptRows {
         f.objects.add(_zero16);
       }
     }
-    // Fresh buckets each frame: their cluster counts are scaled per pass.
-    for (var k = 0; k < _buckets.length; k++) {
-      final b = _buckets[k];
-      into[_bucketKeys[k]] = _PulledBucket(
-        b.first,
-        b.scene,
-        b.pool,
-        b.arrays,
-        b.index,
-      )..clusters = _clusters[k];
+    // The live buckets, not the kept ones: their cluster counts are
+    // scaled per pass.
+    for (var k = 0; k < _live.length; k++) {
+      into[_bucketKeys[k]] = _live[k]
+        ..clusters = _clusters[k]
+        ..start = 0;
     }
     restInto.addAll(_rest);
     whyInto.addAll(_why);
