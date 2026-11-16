@@ -1,0 +1,74 @@
+// GC pacing's idle point: when it lets the VM collect and the time it gives.
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_player/src/app/gc_pacing.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('the frame end is an idle point unless a picture is on its way; '
+      'the record end always is', () {
+    final calls = <(int, int, int)>[];
+    var busy = false;
+    final gc = GcPacing(
+      enabled: true,
+      collect: (budget, lo, hi) {
+        calls.add((budget, lo, hi));
+        return 0;
+      },
+      busy: () => busy,
+      frameMicros: 1000000,
+      idleMinBytes: 8,
+      idleMaxBytes: 32,
+    );
+    gc.beginFrame();
+    gc.endFrame();
+    expect(calls, hasLength(1));
+    // The time left of the frame's interval, the bounds as given.
+    expect(calls.single.$1, inInclusiveRange(900000, 1000000));
+    expect((calls.single.$2, calls.single.$3), (8, 32));
+
+    busy = true;
+    gc.beginFrame();
+    gc.endFrame();
+    expect(calls, hasLength(1));
+    gc.idlePoint();
+    expect(calls, hasLength(2));
+    gc.stop();
+  });
+
+  test('a frame past its interval gives no time; a collection is reported '
+      'with its time and budget', () {
+    final reported = <(int, double)>[];
+    final budgets = <int>[];
+    final gc = GcPacing(
+      enabled: true,
+      collect: (budget, lo, hi) {
+        budgets.add(budget);
+        return 1;
+      },
+      frameMicros: 0,
+      onIdle: (ran, ms, budgetMs) => reported.add((ran, budgetMs)),
+    );
+    gc.beginFrame();
+    gc.idlePoint();
+    expect(budgets, [0]);
+    expect(reported, [(1, 0.0)]);
+    expect(gc.idleCollections, 1);
+  });
+
+  test('nothing is asked on an engine without the call, or when off', () {
+    var asked = 0;
+    GcPacing(enabled: true).idlePoint();
+    GcPacing(
+        enabled: false,
+        collect: (_, _, _) {
+          asked++;
+          return 0;
+        },
+      )
+      ..beginFrame()
+      ..endFrame()
+      ..idlePoint();
+    expect(asked, 0);
+  });
+}

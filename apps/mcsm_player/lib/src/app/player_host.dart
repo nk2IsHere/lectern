@@ -313,6 +313,7 @@ class _PlayerHostState extends State<PlayerHost> {
               pads: _pads,
               inputDevice: widget.args.inputDevice,
               gcPaced: widget.args.gcPaced,
+              gcIdle: widget.args.gcIdle,
               log: _log,
               debug: debug,
               golden: _golden,

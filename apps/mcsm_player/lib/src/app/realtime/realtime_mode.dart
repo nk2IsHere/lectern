@@ -8,7 +8,8 @@ import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_gpu/gpu.dart' show GpuMemory;
+import 'package:flutter_gpu/gpu.dart'
+    show GpuMemory, mcsmGcIdle, mcsmGcIdleSupported;
 import 'package:flutter_scene/scene.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/frame_transients.dart'
@@ -72,11 +73,16 @@ class PlayerApp extends StatefulWidget {
     this.pads,
     this.inputDevice = InputDevice.auto,
     this.gcPaced = false,
+    this.gcIdle,
   });
   final Session session;
 
   /// `--gc=paced`: no idle-time collections ([GcPacing]).
   final bool gcPaced;
+
+  /// `--gc-idle`: the idle point's young collection, from and at most this
+  /// much new space in use (MB); null: none.
+  final (int, int)? gcIdle;
 
   /// The host's game pads (`--pad=on`), read once a frame.
   final HostPads? pads;
@@ -147,7 +153,24 @@ class _PlayerAppState extends State<PlayerApp>
   late final _gc = GcPacing(
     enabled: widget.gcPaced,
     pressure: () => GpuMemory.totalBytes,
+    collect: widget.gcIdle != null && mcsmGcIdleSupported ? mcsmGcIdle : null,
+    busy: () => widget.session.renderer?.awaitingRecord ?? false,
+    frameMicros: _frameMicros(),
+    idleMinBytes: (widget.gcIdle?.$1 ?? 0) << 20,
+    idleMaxBytes: (widget.gcIdle?.$2 ?? 0) << 20,
+    onIdle: (ran, ms, budgetMs) {
+      _section('gc.idle', ms);
+      _section('gc.idleBudget', budgetMs);
+      if (ran & 4 != 0) _section('count.gc.finalize', 1);
+    },
   );
+
+  /// The display's frame interval (60 Hz where it isn't known).
+  static int _frameMicros() {
+    final views = ui.PlatformDispatcher.instance.views;
+    final hz = views.isEmpty ? 0.0 : views.first.display.refreshRate;
+    return hz >= 24 ? (1e6 / hz).round() : 16667;
+  }
 
   /// The frame dt is real elapsed time (the exe's QPC), not the Ticker's
   /// frame timestamps, which fall behind real time when frames are slow.
@@ -406,6 +429,7 @@ class _PlayerAppState extends State<PlayerApp>
     if (Platform.environment['MCSM_RENDER_PACE'] != 'off') {
       s.renderer?.paceToFrames();
     }
+    s.renderer?.onRecorded = _gc.idlePoint;
     widget.debug.simInline = s.sim.inline;
     widget.debug.measureLag(_panel);
     if (_trace case final t?) {

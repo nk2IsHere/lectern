@@ -317,7 +317,15 @@ class RenderHost {
         w.done.complete();
       }),
     );
+    onRecorded?.call();
   }
+
+  /// After a plan is recorded and submitted: the frame's idle point (the
+  /// player's GC pacing collects there).
+  void Function()? onRecorded;
+
+  /// Whether a plan is asked for or waits to be recorded.
+  bool get awaitingRecord => _inFlight > _onGpu.length;
 
   /// Runs [b]'s plan once fewer than two frames are on the GPU (plans
   /// arrive in order, and wait in it). [asked] runs from its build
