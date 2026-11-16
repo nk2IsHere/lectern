@@ -8,6 +8,7 @@ import '../ui/subtitles.dart';
 
 /// The `SubtitleSet*Callback` setters (each replaces its slot with the
 /// global resolved now) and the getters.
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindSubtitleApi(LuaContext ctx) {
   final subs = ctx.session.subtitles;
   final b = ctx.api.bind;

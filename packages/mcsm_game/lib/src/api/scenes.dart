@@ -12,6 +12,7 @@ import '../session/session.dart';
 /// `SceneOpen`, `SceneAdd`, `SceneRemove`, the scene queries,
 /// `SceneAddOnCameraChangeCallback`, `EngineAddOnAgentSetupCallback`,
 /// `LoadScript`, `AgentFind`, `AgentGetName`, `ResourceGetName`.
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindSceneApi(LuaContext ctx) {
   final s = ctx.session;
   final b = ctx.api.bind;

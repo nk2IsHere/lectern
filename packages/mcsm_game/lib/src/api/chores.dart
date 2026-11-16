@@ -27,6 +27,7 @@ String? choreFileOf(LuaContext ctx, Object? v) {
 
 /// `ChorePlay`, `ChorePlayAndWait`, `ChoreGetAgents` and the `Controller*`
 /// bindings, `ControllerWait`.
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindChoreApi(LuaContext ctx) {
   final s = ctx.session;
   final b = ctx.api.bind;

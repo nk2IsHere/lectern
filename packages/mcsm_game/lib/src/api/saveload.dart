@@ -385,6 +385,7 @@ void applySavedLocations(GameSession s) {
   }
 }
 
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindSaveLoadApi(LuaContext ctx) {
   final s = ctx.session;
   final o = ctx.objects;

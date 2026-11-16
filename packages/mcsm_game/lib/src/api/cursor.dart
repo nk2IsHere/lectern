@@ -14,6 +14,7 @@ import 'selectable.dart' show selectableBox;
 
 final _gameSelectable = symbolOfLua('Game Selectable');
 
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindCursorApi(LuaContext ctx) {
   final s = ctx.session;
   // CursorGetPointOnAgent(agent): the world point where the ray from the

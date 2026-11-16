@@ -40,6 +40,7 @@ final _location = symbolOfLua('Scene: Location Info');
 Vec? nodeOffset(GameSession s, GameAgent a, String name) =>
     _findNode(s, a, name)?.$1 ?? a.additionalNodes[name.toLowerCase()];
 
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindTransformApi(LuaContext ctx) {
   final s = ctx.session;
   final o = ctx.objects;

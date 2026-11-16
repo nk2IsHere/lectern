@@ -4,6 +4,7 @@ import '../session/session.dart';
 
 /// `GetFrameNumber`/`EngineGetFrameNumber`, `GetTotalTime`,
 /// `SetDoPostUpdateScriptCall`.
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindFrameApi(LuaContext ctx) {
   final s = ctx.session;
   final b = ctx.api.bind;

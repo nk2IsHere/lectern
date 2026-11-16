@@ -20,6 +20,7 @@ import '../walk/nav_cam.dart' show navCamModes;
 import 'chores.dart' show choreFileOf;
 import 'math.dart' show luaToVec;
 
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindRestApi(LuaContext ctx) {
   final s = ctx.session;
   final o = ctx.objects;

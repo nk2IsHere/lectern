@@ -14,6 +14,7 @@ String setExtension(String name, String ext) {
 
 /// `Create`, `Load`, `Save`, `ResourceExists`, `FileStripExtension`,
 /// `FileSetExtension`.
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindResourceApi(LuaContext ctx) {
   final s = ctx.session;
   final b = ctx.api.bind;

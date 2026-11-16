@@ -7,6 +7,7 @@ import 'package:mcsm_lua/mcsm_lua.dart';
 import '../persist/event_log.dart';
 import '../session/session.dart';
 
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindEventLogApi(LuaContext ctx) {
   final s = ctx.session;
   final o = ctx.objects;

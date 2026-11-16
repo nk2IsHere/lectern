@@ -19,6 +19,7 @@ import 'selectable.dart' show selectableBox;
 String wboxFileOf(String name) =>
     name.split('/').last.contains('.') ? name : '$name.wbox';
 
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindPathingApi(LuaContext ctx) {
   final s = ctx.session;
   final o = ctx.objects;

@@ -58,6 +58,7 @@ LuaTable quatTable(Quat q) => LuaTable()
 
 /// `Vector`, `Vector*`, `Quaternion`, `Quaternion*`, `MathRotateAroundAxis`.
 /// [bind] defaults to setting globals (an EngineApi passes its binder).
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindMathApi(
   LuaVm vm,
   LuaObjects o, {
@@ -256,6 +257,7 @@ double _tonumber(Object? v) => switch (v) {
 
 /// The vector names Minecraft2.exe computes in float (formats/s2/bindings.md
 /// "Vector deltas"), over [bindMathApi]'s on that exe; bound after it.
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindFloatVectorApi(LuaContext ctx) {
   final o = ctx.objects;
   final mc2 = ctx.api.tracedIn(GameExe.minecraft2);

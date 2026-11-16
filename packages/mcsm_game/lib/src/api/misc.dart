@@ -10,6 +10,7 @@ import '../lua/objects.dart' show symbolOfLua;
 import '../scenes/season.dart' show GameExe;
 import '../session/session.dart';
 
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindMiscApi(LuaContext ctx) {
   final s = ctx.session;
   final b = ctx.api.bind;

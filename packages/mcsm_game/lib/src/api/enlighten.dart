@@ -7,6 +7,7 @@ import '../enlighten/enlighten_update.dart';
 import '../scenes/season.dart' show GameExe;
 import '../session/session.dart';
 
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindEnlightenApi(LuaContext ctx) {
   final s = ctx.session;
   final b = ctx.api.tracedIn(GameExe.minecraft2);

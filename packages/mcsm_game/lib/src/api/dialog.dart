@@ -34,6 +34,7 @@ String _className(FlowDoc d, int id) {
 }
 
 /// The Dlg* bindings, `GameLogicGet`/`GameLogicSetAgent`, `RulesExecute`.
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindDialogApi(LuaContext ctx) {
   final s = ctx.session;
   final m = s.dlg;

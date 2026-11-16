@@ -17,6 +17,7 @@ String? _eventGuid(Object? v) => switch (v) {
 };
 
 /// Binds the S2 playback names into [ctx] (S2 sessions only).
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindPlaybackApi(LuaContext ctx) {
   final s = ctx.session;
   final b = ctx.api.tracedIn(GameExe.minecraft2);

@@ -7,6 +7,7 @@ import '../scenes/scenes.dart';
 import '../session/session.dart';
 import '../util/math3d.dart';
 
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindLifecycleApi(LuaContext ctx) {
   final s = ctx.session;
   final o = ctx.objects;

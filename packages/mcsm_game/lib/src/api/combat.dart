@@ -271,6 +271,7 @@ class PhysicsWorld {
 PhysicsWorld physicsOf(GameSession s) =>
     (s.physicsWorld ??= PhysicsWorld._(s)) as PhysicsWorld;
 
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindCombatApi(LuaContext ctx) {
   final s = ctx.session;
   final o = ctx.objects;

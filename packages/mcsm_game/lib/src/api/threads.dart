@@ -12,6 +12,7 @@ void _set(LuaVm vm, String name, LuaCFunction fn) =>
 /// `ThreadWake`, `ThreadSleepAll`/`ThreadWakeAll` (no-ops), as globals.
 /// [bind] defaults to setting the global directly (an [EngineApi] passes its
 /// counting binder).
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindThreadApi(
   LuaVm vm,
   ScriptManager sm, {

@@ -12,6 +12,7 @@ final _selectable = symbolOfLua('Game Selectable');
 
 /// The agent bindings: existence, position, properties, visibility,
 /// restore, selection; the scene camera layer.
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindAgentApi(LuaContext ctx) {
   final s = ctx.session;
   final b = ctx.api.bind;

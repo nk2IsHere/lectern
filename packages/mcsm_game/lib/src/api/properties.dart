@@ -49,6 +49,7 @@ String? canonicalPropType(String name) {
 /// `PropertyGet/Set/Exists/Create/Remove`, `PropertyAddGlobal`,
 /// `PropertyHasGlobal`, `PropertyGetGlobals`, the key callbacks, the
 /// containers.
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindPropertyApi(LuaContext ctx) {
   final b = ctx.api.bind;
   int key(LuaThread L, int i) => ctx.objects.symbols.luaToSymbol(L.arg(i));

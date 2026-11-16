@@ -20,6 +20,7 @@ int? idleSlotOfName(String name) {
 
 /// `IdleGetSlotDefaults` (a table aliasing the value in place),
 /// `IdleSetSlotDefaultsTransitionStyle`, `IdleSetSlotDefaultsBasePriority`.
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindIdleApi(LuaContext ctx) {
   final idle = ctx.session.runtime.idle;
   final b = ctx.api.bind;

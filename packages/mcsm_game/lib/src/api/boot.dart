@@ -17,6 +17,7 @@ RegExp fileMask(String mask) => RegExp(
   caseSensitive: false,
 );
 
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindBootApi(LuaContext ctx) {
   final s = ctx.session;
   final sets = s.resourceSets;

@@ -416,6 +416,7 @@ double _segmentDistance(Vec p, Vec a, Vec b) {
   return math.sqrt(dx * dx + dy * dy);
 }
 
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindSelectableApi(LuaContext ctx) {
   final s = ctx.session;
   final o = ctx.objects;

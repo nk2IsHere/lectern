@@ -43,6 +43,7 @@ const renderFeatureNames = [
 /// [s]'s `RenderSetFeatureEnabled` settings (feature → enabled).
 Map<String, bool> renderFeatures(GameSession s) => s.display.renderFeatureMap;
 
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindEngineMiscApi(LuaContext ctx) {
   final s = ctx.session;
   final o = ctx.objects;

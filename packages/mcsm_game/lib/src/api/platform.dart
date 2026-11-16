@@ -4,6 +4,7 @@
 import '../scenes/season.dart' show GameExe;
 import '../session/session.dart';
 
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindPlatformApi(LuaContext ctx) {
   final b = ctx.api.tracedIn(GameExe.minecraft2);
 

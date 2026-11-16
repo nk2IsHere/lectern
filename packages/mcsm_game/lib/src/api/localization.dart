@@ -98,6 +98,7 @@ class Localization {
   final states = <int, PropSet>{};
 }
 
+// alloc-setup: binds once; its closures are what the scripts call.
 void bindLocalizationApi(LuaContext ctx) {
   final s = ctx.session;
   final b = ctx.api.tracedIn(GameExe.minecraft2);
