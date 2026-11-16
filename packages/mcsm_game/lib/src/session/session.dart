@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_flow/mcsm_flow.dart' hide f32, hex64;
 import 'package:mcsm_jobs/mcsm_jobs.dart';
+import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_look/mcsm_look.dart'
     show
         FinalAntiAliasing,

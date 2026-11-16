@@ -103,10 +103,18 @@ extension GameSessionFrame on GameSession {
     _step('controllers');
     runtime.advanceControllers(dt);
     if (dt > 0) {
-      for (final c in [...animations]) {
+      // Over a copy in kept scratch: a finished one leaves the list (perf: a
+      // copy a frame).
+      final anims = _animsScratch..clear();
+      for (var i = 0; i < animations.length; i++) {
+        anims.add(animations[i]);
+      }
+      for (var i = 0; i < anims.length; i++) {
+        final c = anims[i];
         c.advance(dt, runtime.engine.rules.floatControllerClock);
         if (c.finished) animations.remove(c);
       }
+      anims.clear();
       lua.reapControllers();
     }
     if (dt <= 0) {
@@ -172,22 +180,27 @@ extension GameSessionFrame on GameSession {
       // The walk animators' pre-pass (the blend-graph walker steers and drives its
       // blend graphs), then the Movers: its root motion moves the player
       // (formats/s2/walk-animator.md "The frame").
-      final walkers = [
-        for (final wa in walkAnimators.values)
-          if (wa.agent.alive) wa..syncLoco(),
-      ];
+      // In kept scratch (perf: two lists and a closure a frame).
+      final walkers = _walkersScratch..clear();
+      walkAnimators.forEach(_addWalker);
       // The pre-pass and the Movers take the frame time in float, times
       // the scene's time scale.
-      double sdt(WalkAnimator wa) => f32(f32(dt) * wa.agent.scene.timeScale);
-      for (final wa in walkers) {
-        wa.loco?.prePass(sdt(wa));
+      final fdt = f32(dt);
+      for (var i = 0; i < walkers.length; i++) {
+        final wa = walkers[i];
+        wa.loco?.prePass(f32(fdt * wa.agent.scene.timeScale));
       }
-      for (final pm in [...pathMovers.values]) {
-        pm.place();
+      final movers = _moversScratch..clear();
+      pathMovers.forEach(_addMover);
+      for (var i = 0; i < movers.length; i++) {
+        movers[i].place();
       }
-      for (final wa in walkers) {
-        wa.loco?.move(sdt(wa));
+      movers.clear();
+      for (var i = 0; i < walkers.length; i++) {
+        final wa = walkers[i];
+        wa.loco?.move(f32(fdt * wa.agent.scene.timeScale));
       }
+      walkers.clear();
     }
     runtime.updateMovers(dt: dt);
     // The skeleton poses (and the look-ats in them) as the exe's lazy
@@ -313,3 +326,15 @@ extension GameSessionFrame on GameSession {
     ]);
   }
 }
+
+/// [GameSessionFrame.tick]'s scratch, one tick at a time (a library's, as
+/// an extension's tear-off would make a closure per use).
+final _animsScratch = KeptList<Controller>();
+final _walkersScratch = KeptList<WalkAnimator>();
+final _moversScratch = KeptList<PathMover>();
+
+void _addWalker(GameAgent _, WalkAnimator wa) {
+  if (wa.agent.alive) _walkersScratch.add(wa..syncLoco());
+}
+
+void _addMover(GameAgent _, PathMover pm) => _moversScratch.add(pm);
