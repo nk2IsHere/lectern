@@ -105,11 +105,14 @@ void _cascadeSet(
   final shader = cull.passes[0].compute!;
   final kept = f.memory.passMemo['cascadeCull'] ??= <_KeptCull?>[];
   kept as List<_KeptCull?>;
-  for (final (k, cs) in casters.indexed) {
+  for (var ci = 0; ci < casters.length; ci++) {
+    final cs = casters[ci], k = cs.slot;
     final first = cs.draws.first;
     final object = drawObjectBlock(f, first);
     final bounds = meshBounds(cs);
-    if (kept.length <= k) kept.add(null);
+    while (kept.length <= k) {
+      kept.add(null);
+    }
     // A caster set of the same agent, mesh batches and BufferObject in the
     // same place as last frame dispatches the same: its dispatch is kept,
     // so the plan codec and the runner take it as before.
@@ -342,7 +345,8 @@ void _casterPass(
     const [],
     depth: Attachment(map, clearDepth: 1, clearStencil: 0),
   );
-  for (final (k, cs) in casters.indexed) {
+  for (var ci = 0; ci < casters.length; ci++) {
+    final cs = casters[ci], k = cs.slot;
     for (var b = cs.draws.length - 1; b >= 0; b--) {
       final d = cs.draws[b];
       final draw = meshDrawPlan(

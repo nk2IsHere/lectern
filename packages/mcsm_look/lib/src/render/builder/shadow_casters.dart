@@ -16,8 +16,13 @@ double _f(double x) => ucrt.r32(x);
 /// One mesh of an agent casting the key light's shadow: its shadow batches
 /// in the mesh's order.
 class ShadowCaster {
-  ShadowCaster(this.draws);
+  ShadowCaster(this.draws, [this.slot = 0]);
   final List<MeshDraw> draws;
+
+  /// Its group's slot, held while the group is met frame after frame: the
+  /// cascade pass names its cull's buffers by it, so a group's dispatch
+  /// and draws stay the same objects as others come and go.
+  final int slot;
 
   /// [meshBounds], once per caster (its draws never change).
   Uint8List? _bounds;
@@ -127,13 +132,30 @@ ShadowSceneBounds _build(BuildFrame f) {
   // them too (perf: a list and a caster per group a frame; meshBounds
   // memos by caster). Groups not met this frame drop out with the swap.
   final casters = _casterScratch..clear();
+  // The slots of groups met last frame stay theirs; a new group takes the
+  // lowest one free (on a first frame, the slots in order; perf: by
+  // position, a mouth coming into view renamed every later group's buffers,
+  // so their culls and draws were new).
+  final taken = _slotsTaken..clear();
+  for (final key in groups.keys) {
+    final s = groups[key]!.slot;
+    if (s >= 0) taken.add(s);
+  }
+  var free = 0;
   for (final key in groups.keys) {
     final g = groups[key]!, had = g.caster;
+    if (g.slot < 0) {
+      while (taken.contains(free)) {
+        free++;
+      }
+      taken.add(g.slot = free);
+    }
     final draws = keptCopyOf(had?.draws, g.draws);
     casters.add(
-      g.caster = had != null && identical(had.draws, draws)
+      g.caster =
+          had != null && identical(had.draws, draws) && had.slot == g.slot
           ? had
-          : ShadowCaster(draws),
+          : ShadowCaster(draws, g.slot),
     );
   }
   _groupsNow = _groupsLast..clear();
@@ -158,7 +180,10 @@ _Group _groupOf(
 final class _Group {
   final draws = KeptList<MeshDraw>();
   ShadowCaster? caster;
+  int slot = -1;
 }
+
+final _slotsTaken = KeptSet<int>();
 
 var _groupsNow = KeptMap<(String, String), _Group>();
 var _groupsLast = KeptMap<(String, String), _Group>();
