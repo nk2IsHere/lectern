@@ -5,6 +5,7 @@ import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:mcsm_kept/mcsm_kept.dart';
 
 import 'profiler.dart';
 
@@ -126,7 +127,8 @@ FrameGroup groupOf(String phase) => switch (phase) {
 /// One frame's time per group (ms), its raster time, its wall gap to the
 /// next frame and the timed sections it was made of (the graph's hover).
 class FrameSample {
-  final ms = <FrameGroup, double>{};
+  /// Per group, by [FrameGroup.index] (0: none).
+  final ms = Float64List(FrameGroup.values.length);
   double raster = 0;
   double dt = 0;
 
@@ -136,12 +138,24 @@ class FrameSample {
   /// The UI tick's wall time (ms).
   double tick = 0;
 
-  /// Every section as reported (name, ms), in order.
-  final sections = <(String, double)>[];
+  /// Every section as reported, in order: its name and ms at the same
+  /// place, [sectionCount] of them (perf: a record per section a frame).
+  final sectionNames = KeptList<String>();
+  var sectionMs = Float64List(64);
+  int get sectionCount => sectionNames.length;
 
   double _uiTimed = 0, _pipePending = 0;
 
-  void _put(FrameGroup g, double v) => ms[g] = (ms[g] ?? 0) + v;
+  /// The sample for another frame (DebugState reuses the one its history
+  /// drops).
+  void reset() {
+    ms.fillRange(0, ms.length, 0);
+    raster = dt = gap = tick = 0;
+    sectionNames.clear();
+    _uiTimed = _pipePending = 0;
+  }
+
+  void _put(FrameGroup g, double v) => ms[g.index] += v;
 
   /// A paint pass or warm-up that may hold pipeline builds: those already
   /// went to [FrameGroup.pipelines].
@@ -152,7 +166,12 @@ class FrameSample {
   }
 
   void add(String section, double v) {
-    sections.add((section, v));
+    final n = sectionNames.length;
+    if (n == sectionMs.length) {
+      sectionMs = Float64List(n * 2)..setRange(0, n, sectionMs);
+    }
+    sectionMs[n] = v;
+    sectionNames.add(section);
     switch (section) {
       case 'sim.wait':
         _put(FrameGroup.simWait, v);
@@ -223,7 +242,7 @@ class FrameSample {
     var timed = _uiTimed;
     if (inline) {
       for (final g in FrameGroup.values) {
-        if (g.index <= FrameGroup.load.index) timed += ms[g] ?? 0;
+        if (g.index <= FrameGroup.load.index) timed += ms[g.index];
       }
     }
     if (tick > timed) _put(FrameGroup.uiOther, tick - timed);
@@ -231,7 +250,13 @@ class FrameSample {
     if (u > 0) _put(FrameGroup.unaccounted, u);
   }
 
-  double get total => ms.values.fold(0.0, (a, b) => a + b) + raster;
+  double get total {
+    var sum = 0.0;
+    for (var i = 0; i < ms.length; i++) {
+      sum += ms[i];
+    }
+    return sum + raster;
+  }
 }
 
 class TraceLine {
@@ -275,7 +300,7 @@ class DebugState {
   /// Whether the game runs on the UI isolate (`--sim=inline`).
   bool simInline = false;
 
-  FrameSample? _open;
+  FrameSample? _open, _spare;
   int _openUs = 0;
   final _wall = Stopwatch()..start();
 
@@ -291,7 +316,13 @@ class DebugState {
       _push(f);
     }
     _openUs = now;
-    return _open = FrameSample();
+    // The sample the history dropped again, while the panel is hidden (it
+    // may hold a hovered one; perf: a sample and its lists per frame).
+    final spare = _spare;
+    _spare = null;
+    return _open = spare == null || _loop != null
+        ? FrameSample()
+        : (spare..reset());
   }
 
   /// The frame's tick ended: it closes now, or with [keepOpen] (real time)
@@ -310,7 +341,7 @@ class DebugState {
   void _push(FrameSample f) {
     frames.addLast(f);
     while (frames.length > _frames) {
-      frames.removeFirst();
+      _spare = frames.removeFirst();
     }
     graph.value++;
   }

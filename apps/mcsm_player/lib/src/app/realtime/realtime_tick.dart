@@ -127,17 +127,12 @@ extension _PlayerTick on _PlayerAppState {
           dt: dt,
           audible: audible,
           windowFocused: _windowFocused,
-          window: (_size.width, _size.height),
-          // S2's pictures so far, the frames skipped for want of room, and
-          // what the next picture waits for.
-          render: switch (s.renderer) {
-            final h? => {
-              'shown': h.shown,
-              'skipped': h.skipped,
-              'waiting': h.waitingOn,
-            },
-            null => null,
-          },
+          windowWidth: _size.width,
+          windowHeight: _size.height,
+          rendering: s.renderer != null,
+          renderShown: s.renderer?.shown ?? 0,
+          renderSkipped: s.renderer?.skipped ?? 0,
+          renderWaiting: s.renderer?.waitingOn,
         );
       }
       t.maybeWriteEvents(s.runtime.time, s.runtime.log.lines);

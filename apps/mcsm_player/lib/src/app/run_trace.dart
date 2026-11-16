@@ -4,13 +4,15 @@ import 'dart:io';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
+import 'debug/line_writer.dart';
+
 /// A real-time run's record for diagnosis: one JSON line per tick (times,
 /// focus, keys, cursor and warps, the player agent, the camera, S2's
 /// pictures) in `trace.jsonl`, and the event log in `events.jsonl`
 /// (rewritten every 10 s), under `<root>/<yyyymmdd-hhmmss>/`. Off when
 /// [root] is missing.
 class RunTrace {
-  RunTrace._(this.dir, this._sink);
+  RunTrace._(this.dir, this._line);
 
   static RunTrace? open({String? root, void Function(String)? log}) {
     // Default: <MCSM_DATA>/runs (package:mcsm_paths).
@@ -22,11 +24,11 @@ class RunTrace {
         '${n.year}${two(n.month)}${two(n.day)}-${two(n.hour)}${two(n.minute)}${two(n.second)}';
     final dir = Directory('$root/$stamp')..createSync(recursive: true);
     log?.call('run trace: ${dir.path}');
-    return RunTrace._(dir, File('${dir.path}/trace.jsonl').openWrite());
+    return RunTrace._(dir, JsonLineWriter('${dir.path}/trace.jsonl'));
   }
 
   final Directory dir;
-  final IOSink _sink;
+  final JsonLineWriter _line;
   double _lastEvents = 0;
   bool _closed = false;
 
@@ -36,7 +38,11 @@ class RunTrace {
   void note(Object? event) => _pending.add(event);
 
   /// One tick's line: the player's fields and the game's ([traceFields],
-  /// read on the sim after its step).
+  /// read on the sim after its step). [renderShown], [renderSkipped] and
+  /// [renderWaiting]: S2's pictures so far, the frames skipped for want of
+  /// room and what the next picture waits for (with [rendering]). Written
+  /// into kept bytes and to the file at once (perf: a map, lists, parsed
+  /// numbers and a JSON string per tick).
   void tick({
     required double t,
     required Map<String, Object?> game,
@@ -44,33 +50,71 @@ class RunTrace {
     required double dt,
     required double? audible,
     required bool windowFocused,
-    required (double, double) window,
-    Map<String, Object?>? render,
+    required double windowWidth,
+    required double windowHeight,
+    bool rendering = false,
+    int renderShown = 0,
+    int renderSkipped = 0,
+    String? renderWaiting,
   }) {
     if (_closed) return;
-    _sink.writeln(
-      jsonEncode({
-        't': double.parse(t.toStringAsFixed(4)),
-        'wall': double.parse(wall.toStringAsFixed(4)),
-        'dt': double.parse(dt.toStringAsFixed(4)),
-        'audible': audible == null
-            ? null
-            : double.parse(audible.toStringAsFixed(4)),
-        'focus': windowFocused,
-        'gate': game['gate'],
-        'window': [window.$1, window.$2],
-        'keys': game['keys'],
-        'host': game['host'],
-        'cursor': game['cursor'],
-        'cursorHidden': game['cursorHidden'],
-        'jesse': game['jesse'],
-        'camera': game['camera'],
-        'cameraPos': game['cameraPos'],
-        'render': ?render,
-        if (_pending.isNotEmpty) 'events': [..._pending],
-      }),
-    );
-    _pending.clear();
+    final w = _line
+      ..begin()
+      ..key('t')
+      ..number(t, 4)
+      ..key('wall')
+      ..number(wall, 4)
+      ..key('dt')
+      ..number(dt, 4)
+      ..key('audible');
+    if (audible == null) {
+      w.nil();
+    } else {
+      w.number(audible, 4);
+    }
+    w
+      ..key('focus')
+      ..boolean(windowFocused)
+      ..key('gate')
+      ..value(game['gate'])
+      ..key('window')
+      ..beginList()
+      ..number(windowWidth)
+      ..number(windowHeight)
+      ..endList()
+      ..key('keys')
+      ..value(game['keys'])
+      ..key('host')
+      ..value(game['host'])
+      ..key('cursor')
+      ..value(game['cursor'])
+      ..key('cursorHidden')
+      ..value(game['cursorHidden'])
+      ..key('jesse')
+      ..value(game['jesse'])
+      ..key('camera')
+      ..value(game['camera'])
+      ..key('cameraPos')
+      ..value(game['cameraPos']);
+    if (rendering) {
+      w
+        ..key('render')
+        ..beginObject()
+        ..key('shown')
+        ..integer(renderShown)
+        ..key('skipped')
+        ..integer(renderSkipped)
+        ..key('waiting')
+        ..value(renderWaiting)
+        ..endObject();
+    }
+    if (_pending.isNotEmpty) {
+      w
+        ..key('events')
+        ..value(_pending);
+      _pending.clear();
+    }
+    w.end();
   }
 
   /// `events.jsonl` brought up to date every 10 s of game time ([t]) from
@@ -101,8 +145,7 @@ class RunTrace {
     _closed = true;
     await _events?.close();
     File('${dir.path}/events.jsonl').writeAsStringSync(events);
-    await _sink.flush();
-    await _sink.close();
+    _line.close();
   }
 }
 

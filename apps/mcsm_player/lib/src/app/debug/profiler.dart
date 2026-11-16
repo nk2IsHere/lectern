@@ -6,12 +6,15 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' show FrameTiming;
 
 import 'package:flutter_gpu/gpu.dart' show GpuMemory;
 
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/pipeline_stalls.dart';
+
+import 'line_writer.dart';
 
 /// The acceptance stretches (spec "Budgets").
 const profileWindows = [
@@ -23,8 +26,8 @@ const profileWindows = [
 
 class FrameProfiler {
   FrameProfiler(this.dir)
-    : _frames = File('${_made(dir)}/frames.jsonl').openWrite(),
-      _timings = File('$dir/timings.jsonl').openWrite(),
+    : _frames = JsonLineWriter('${_made(dir)}/frames.jsonl', buffer: 1 << 15),
+      _timings = JsonLineWriter('$dir/timings.jsonl', buffer: 1 << 13),
       _stalls = File('$dir/stalls.jsonl').openWrite() {
     // First-use pipeline compiles (flutter_scene P5): `load.pipe.build`
     // (shaders registered) and `load.pipe.draw` (a first draw with a new
@@ -35,7 +38,7 @@ class FrameProfiler {
       if (_closed) return;
       _stalls.writeln(
         jsonEncode({
-          't': _cur?['t'],
+          't': _open ? _t : null,
           'what': what,
           'ms': us / 1000,
           'origin': origin,
@@ -54,68 +57,169 @@ class FrameProfiler {
   }
 
   final String dir;
-  final IOSink _frames, _timings, _stalls;
+  final JsonLineWriter _frames, _timings;
+  final IOSink _stalls;
 
   /// The render isolate's audio trace (blocks, loads; output.dart).
   String get audioTrace => '$dir/audio.jsonl';
-  final _all = <Map<String, Object?>>[];
-  Map<String, Object?>? _cur;
+
+  // A frame is a row of numbers by column (a section's name, numbered at
+  // its first use), written as a JSON line from kept bytes; every row is
+  // kept as (column, value) pairs in typed lists for the summary (perf: a
+  // map, its boxed numbers and a JSON string per frame, the maps kept for
+  // the run).
+  final _cols = <String, int>{};
+  final _names = <String>[];
+  var _row = Float64List(64);
+  var _has = Uint8List(64);
+
+  /// The columns set this frame, in the order first set (the line's).
+  var _touched = Int32List(64);
+  int _nTouched = 0;
+  bool _open = false;
+  double _t = 0;
   int _n = 0;
   bool _closed = false;
+
+  var _allCols = Int32List(1 << 14);
+  var _allVals = Float64List(1 << 14);
+  int _allN = 0;
+  var _ends = Int32List(1 << 10);
+  int _nFrames = 0;
+
+  late final int _cT = _col('t'), _cDt = _col('dt');
+  late final int _cLag = _col('loop.lag'), _cUntimed = _col('loop.untimed');
+  late final int _cWall = _col('wall'), _cRss = _col('rss');
+  late final int _cFootprint = _col('mem.footprint');
+  final _gpuCols = <String, int>{};
+
+  int _col(String name) => _cols[name] ?? _newCol(name);
+
+  int _newCol(String name) {
+    final c = _names.length;
+    _names.add(name);
+    _cols[name] = c;
+    if (c == _row.length) {
+      _row = Float64List(c * 2)..setRange(0, c, _row);
+      _has = Uint8List(c * 2)..setRange(0, c, _has);
+      _touched = Int32List(c * 2)..setRange(0, _nTouched, _touched);
+    }
+    return c;
+  }
+
+  void _put(int c, double v) {
+    if (_has[c] == 0) {
+      _has[c] = 1;
+      _touched[_nTouched++] = c;
+      _row[c] = v;
+    } else {
+      _row[c] = v;
+    }
+  }
 
   /// Starts a frame (the previous one is written).
   void beginFrame({required double t, required double dt}) {
     _flush();
     final (lag, untimed) = _loop.take();
-    _cur = {
-      't': t,
-      'dt': dt,
-      'loop.lag': lag,
-      'loop.untimed': untimed,
-      'wall': DateTime.now().microsecondsSinceEpoch,
-    };
+    _open = true;
+    _t = t;
+    _put(_cT, t);
+    _put(_cDt, dt);
+    _put(_cLag, lag);
+    _put(_cUntimed, untimed);
+    _put(_cWall, DateTime.now().microsecondsSinceEpoch.toDouble());
     if (_n++ % 30 == 0) {
-      final c = _cur!;
-      c['rss'] = ProcessInfo.currentRss;
+      _put(_cRss, ProcessInfo.currentRss.toDouble());
       // What Activity Monitor shows (compressed and swapped pages and the
       // GPU's allocations included), and the GPU memory made through
       // Flutter GPU by kind (MB).
-      if (physFootprint() case final f?) c['mem.footprint'] = f / 1048576;
-      for (final MapEntry(:key, :value) in GpuMemory.bytes.entries) {
-        c['mem.gpu.$key'] = value / 1048576;
-      }
+      if (physFootprint() case final f?) _put(_cFootprint, f / 1048576);
+      GpuMemory.bytes.forEach(_gpu_);
     }
   }
 
+  late final _gpu_ = _gpu;
+
+  void _gpu(String kind, int bytes) =>
+      _put(_gpuCols[kind] ??= _col('mem.gpu.$kind'), bytes / 1048576);
+
   /// Adds [ms] to this frame's [section] (sections repeat within a frame).
   void add(String section, double ms) {
-    final c = _cur;
-    if (c == null) return;
-    c[section] = ((c[section] as num?) ?? 0) + ms;
+    if (!_open) return;
+    final c = _col(section);
+    if (_has[c] == 0) {
+      _put(c, ms);
+    } else {
+      _row[c] += ms;
+    }
   }
 
-  void set(String key, Object? value) => _cur?[key] = value;
+  /// Sets this frame's [key].
+  void set(String key, double value) {
+    if (_open) _put(_col(key), value);
+  }
 
   void timings(List<FrameTiming> ts) {
     if (_closed) return;
-    for (final t in ts) {
-      _timings.writeln(
-        jsonEncode({
-          'n': t.frameNumber,
-          'build': t.buildDuration.inMicroseconds / 1000,
-          'raster': t.rasterDuration.inMicroseconds / 1000,
-          'total': t.totalSpan.inMicroseconds / 1000,
-        }),
-      );
+    for (var i = 0; i < ts.length; i++) {
+      final t = ts[i];
+      _timings
+        ..begin()
+        ..key('n')
+        ..integer(t.frameNumber)
+        ..key('build')
+        ..number(t.buildDuration.inMicroseconds / 1000, 3)
+        ..key('raster')
+        ..number(t.rasterDuration.inMicroseconds / 1000, 3)
+        ..key('total')
+        ..number(t.totalSpan.inMicroseconds / 1000, 3)
+        ..end();
     }
   }
 
   void _flush() {
-    final c = _cur;
-    if (c == null || _closed) return;
-    _frames.writeln(jsonEncode(c));
-    _all.add(c);
-    _cur = null;
+    if (!_open || _closed) return;
+    final w = _frames..begin();
+    if (_allN + _nTouched > _allCols.length) {
+      final size = _allCols.length * 2;
+      _allCols = Int32List(size)..setRange(0, _allN, _allCols);
+      _allVals = Float64List(size)..setRange(0, _allN, _allVals);
+    }
+    for (var i = 0; i < _nTouched; i++) {
+      final c = _touched[i];
+      final v = _row[c];
+      w.key(_names[c]);
+      // Whole numbers of the clock and the memory as integers.
+      if (c == _cWall || c == _cRss) {
+        w.integer(v.toInt());
+      } else {
+        w.number(v);
+      }
+      _allCols[_allN] = c;
+      _allVals[_allN++] = v;
+      _has[c] = 0;
+    }
+    w.end();
+    if (_nFrames == _ends.length) {
+      _ends = Int32List(_nFrames * 2)..setRange(0, _nFrames, _ends);
+    }
+    _ends[_nFrames++] = _allN;
+    _nTouched = 0;
+    _open = false;
+  }
+
+  /// Every frame as a map, for [summarize] (made once, at the end).
+  List<Map<String, Object?>> _maps() {
+    final out = <Map<String, Object?>>[];
+    var at = 0;
+    for (var f = 0; f < _nFrames; f++) {
+      final m = <String, Object?>{};
+      for (; at < _ends[f]; at++) {
+        m[_names[_allCols[at]]] = _allVals[at];
+      }
+      out.add(m);
+    }
+    return out;
   }
 
   Future<void> close() async {
@@ -124,8 +228,12 @@ class FrameProfiler {
     _closed = true;
     _loop.cancel();
     PipelineStalls.onStall = null;
-    await Future.wait([_frames.close(), _timings.close(), _stalls.close()]);
-    File('$dir/summary.txt').writeAsStringSync(summarize(_all, profileWindows));
+    _frames.close();
+    _timings.close();
+    await _stalls.close();
+    File(
+      '$dir/summary.txt',
+    ).writeAsStringSync(summarize(_maps(), profileWindows));
   }
 }
 

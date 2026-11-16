@@ -676,7 +676,7 @@ class _DebugPanelState extends State<DebugPanel> {
     final f = d.frames.toList();
     final last = f.skip(math.max(0, f.length - 60));
     if (last.isEmpty) return 0;
-    return last.map((s) => s.ms[g] ?? 0).reduce((a, b) => a + b) / last.length;
+    return last.map((s) => s.ms[g.index]).reduce((a, b) => a + b) / last.length;
   }
 
   static double _avgRaster(DebugState d) {
@@ -781,11 +781,12 @@ class _FrameGraphState extends State<FrameGraph> {
 String _hoverText(FrameSample f) {
   String n(double v) => v.toStringAsFixed(v >= 10 ? 1 : 2);
   final groups = [
-    for (final MapEntry(:key, :value) in f.ms.entries)
-      if (value.abs() >= 0.005) (key, value),
+    for (final g in FrameGroup.values)
+      if (f.ms[g.index].abs() >= 0.005) (g, f.ms[g.index]),
   ]..sort((a, b) => b.$2.compareTo(a.$2));
   final sections = <String, double>{};
-  for (final (k, v) in f.sections) {
+  for (var i = 0; i < f.sectionCount; i++) {
+    final k = f.sectionNames[i], v = f.sectionMs[i];
     if (k.startsWith('draws.') || k.startsWith('count.')) continue;
     sections[k] = (sections[k] ?? 0) + v;
   }
@@ -837,7 +838,7 @@ class _GraphPainter extends CustomPainter {
       }
       var acc = 0.0;
       for (final g in FrameGroup.values) {
-        final ms = f.ms[g] ?? 0;
+        final ms = f.ms[g.index];
         if (ms <= 0) continue;
         paths[g.index].addRect(Rect.fromLTRB(x, y(acc + ms), x + w, y(acc)));
         acc += ms;

@@ -188,6 +188,8 @@ class _PlayerAppState extends State<PlayerApp>
   /// totals): the frame graph takes each paint pass's share out of it.
   int _pipeUs = PipelineStalls.buildMicros + PipelineStalls.slowDrawStallMicros;
 
+  final _gameNames = <String, String>{}, _profNames = <String, String>{};
+
   /// A timed section into the profiler and the frame graph's open frame
   /// (the tick's and then its paint's).
   void _section(String section, double ms) {
@@ -389,9 +391,12 @@ class _PlayerAppState extends State<PlayerApp>
     // The frame graph's game phases (timed on the sim), and the run's own
     // recording.
     s.onPhases = (phases) {
-      for (final (p, ms) in phases) {
-        widget.debug.openFrame?.add('game:$p', ms);
-        widget.debug.profiler?.add('g.$p', ms);
+      // The sections' names made once per phase (perf: two strings per
+      // phase a frame).
+      for (var i = 0; i < phases.length; i++) {
+        final (p, ms) = phases[i];
+        widget.debug.openFrame?.add(_gameNames[p] ??= 'game:$p', ms);
+        widget.debug.profiler?.add(_profNames[p] ??= 'g.$p', ms);
       }
     };
     s.traceDraw = _trace != null;

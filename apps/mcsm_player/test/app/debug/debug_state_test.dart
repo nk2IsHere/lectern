@@ -30,9 +30,9 @@ void main() {
     f.add('bridge', 2);
     d.endFrame(f, raster: 4);
     final s = d.frames.last;
-    expect(s.ms[FrameGroup.input], 2.0);
-    expect(s.ms[FrameGroup.scripts], 3);
-    expect(s.ms[FrameGroup.audio], 2);
+    expect(s.ms[FrameGroup.input.index], 2.0);
+    expect(s.ms[FrameGroup.scripts.index], 3);
+    expect(s.ms[FrameGroup.audio.index], 2);
     expect(s.raster, 4);
     expect(s.total, 11);
   });
@@ -49,8 +49,8 @@ void main() {
       ..add('phase.loads.chores', 2)
       ..add('sim.tick', 4);
     expect(f.total, 9);
-    expect(f.ms[FrameGroup.chores], 2);
-    expect(f.ms[FrameGroup.load], 2);
+    expect(f.ms[FrameGroup.chores.index], 2);
+    expect(f.ms[FrameGroup.load.index], 2);
   });
 
   test('the paint passes, glow and pipeline builds split "other"', () {
@@ -68,16 +68,19 @@ void main() {
       ..add('paint.overlay', 1)
       ..tick = 12;
     f.finish(gap: 40, untimed: 8.5);
-    expect(f.ms[FrameGroup.simWait], 3);
-    expect(f.ms[FrameGroup.pipelines], 10); // 6 warm-up + 4 in the shadows
-    expect(f.ms[FrameGroup.shadows], 6);
-    expect(f.ms[FrameGroup.sceneRender], 5);
-    expect(f.ms[FrameGroup.glow], 3);
-    expect(f.ms[FrameGroup.overlay], 1);
-    expect(f.ms[FrameGroup.uiOther], 1); // 12 − (3 + 2 + 6)
+    expect(f.ms[FrameGroup.simWait.index], 3);
+    expect(
+      f.ms[FrameGroup.pipelines.index],
+      10,
+    ); // 6 warm-up + 4 in the shadows
+    expect(f.ms[FrameGroup.shadows.index], 6);
+    expect(f.ms[FrameGroup.sceneRender.index], 5);
+    expect(f.ms[FrameGroup.glow.index], 3);
+    expect(f.ms[FrameGroup.overlay.index], 1);
+    expect(f.ms[FrameGroup.uiOther.index], 1); // 12 − (3 + 2 + 6)
     // The event loop held outside our timed work (LoopMonitor's untimed
     // time), at most the gap.
-    expect(f.ms[FrameGroup.unaccounted], 8.5);
+    expect(f.ms[FrameGroup.unaccounted.index], 8.5);
     expect(f.total, closeTo(12 + 19.5 + 8.5, 1e-9));
   });
 
@@ -90,7 +93,7 @@ void main() {
     var bumps = 0;
     d.graph.addListener(() => bumps++);
     d.beginFrame();
-    expect(d.frames.single.ms[FrameGroup.shadows], 2);
+    expect(d.frames.single.ms[FrameGroup.shadows.index], 2);
     expect(d.frames.single.gap, greaterThanOrEqualTo(0));
     expect(bumps, 1);
   });
@@ -101,7 +104,7 @@ void main() {
       d.endFrame(d.beginFrame()..add('look', i.toDouble()));
     }
     expect(d.frames, hasLength(240));
-    expect(d.frames.first.ms[FrameGroup.look], 60);
+    expect(d.frames.first.ms[FrameGroup.look.index], 60);
   });
 
   test(
