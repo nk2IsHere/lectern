@@ -110,7 +110,8 @@ DrawPlan? meshDrawPlan(
             had.roles & (_materialBaseRole | _materialMainRole) != 0 ||
             had.roles & _bindsMaterial == 0,
       ) &&
-      (had.object == null || identical(had.object, drawObjectBlock(f, d)))) {
+      (had.objectVersion < 0 ||
+          had.objectVersion == drawObjectVersion(f, d))) {
     had.checked(f, d, passBits);
     return had.again(f, d);
   }
@@ -194,7 +195,7 @@ DrawPlan _newMeshDrawPlan(
   // The frame's own blocks the draw binds by role, as _Kept.again binds
   // them again.
   var roles = 0;
-  Uint8List? object;
+  var objectVersion = -1;
   Uint8List? block(String name) =>
       blocks[name] ??
       switch (name) {
@@ -214,7 +215,11 @@ DrawPlan _newMeshDrawPlan(
           roles |= _objectRole;
           return _objectRoleOf(f, d);
         }(),
-        'BufferObject' => object = drawObjectBlock(f, d),
+        'BufferObject' => () {
+          final b = drawObjectBlock(f, d);
+          objectVersion = drawObjectVersion(f, d);
+          return b;
+        }(),
         'BufferInstance' => drawInstanceBlock(f, d),
         // Per batch and place, kept: one object for every pass and frame.
         'BufferMeshBatch' =>
@@ -362,7 +367,7 @@ DrawPlan _newMeshDrawPlan(
     kept[d.batchIndex] = _Kept(
       plan,
       inputs!,
-      object,
+      objectVersion,
       roles,
       skinned,
       w.length == warnings ? const [] : w.sublist(warnings),

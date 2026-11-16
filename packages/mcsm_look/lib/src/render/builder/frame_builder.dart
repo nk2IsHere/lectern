@@ -84,10 +84,23 @@ class FrameMemory {
   /// The light environment block's scratch (mesh_draws.dart).
   Uint32List? envDataScratch;
 
-  /// Each agent's last BufferObject with what it was made from: its object
-  /// inputs, world and last world (mesh_draws.dart drawObjectBlock).
-  final objectBlocks =
-      <String, (Object, Float32List, Float32List?, Uint8List)>{};
+  /// Each agent's BufferObject state, refilled in place (mesh_draws.dart
+  /// drawObjectBlock).
+  final objectStates = <String, AgentObjectState>{};
+}
+
+/// An agent's BufferObject as last made, with what it was made from (its
+/// object inputs, world and last world): its bytes in a ring of three
+/// blocks, [version] moved with each change, which keeps compare instead
+/// of the bytes' identity (a ring's block comes back; perf: a block, two
+/// matrix copies and a record per moved agent a frame).
+final class AgentObjectState {
+  Object? inputs;
+  final world = Float32List(16), prev = Float32List(16);
+  bool hasPrev = false;
+  Uint8List? bytes;
+  int version = 0;
+  final ring = BlockRing();
 }
 
 typedef _LightMemo = (int, Object?, List<double>, List<double>, bool, EnvLight);

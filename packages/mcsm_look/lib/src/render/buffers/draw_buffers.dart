@@ -109,6 +109,18 @@ Uint8List bufferObject(
   Float32List? prevWorld,
 }) {
   final b = ConstantBlock(members);
+  bufferObjectInto(b, world, o, prevWorld: prevWorld);
+  return b.bytes;
+}
+
+/// [bufferObject] written into [b] (zeroed), without a list or a record
+/// (perf: per moved agent a frame).
+void bufferObjectInto(
+  ConstantBlock b,
+  Float32List world,
+  ObjectInputs o, {
+  Float32List? prevWorld,
+}) {
   // In scratch, typed (perf: two matrices, two lists of boxed doubles and
   // six rows per moved agent a frame).
   final scale = _scale
@@ -137,9 +149,13 @@ Uint8List bufferObject(
   if (bs - 0.5 >= 0) bs = 0.5;
   b.put('sObjectBrushScale', ucrt.r32(bs + (o.brushForceEnable ? 0.5 : 0)));
   b.put('sObjectBrushScaleByVertex', o.brushScaleByVertex ? 0 : 1);
-  b.set('sObjectDiffuseColor', [
-    for (var i = 0; i < 3; i++) ucrt.powf(ucrt.r32(o.diffuseColor[i]), _gamma),
-  ]);
+  final dc = o.diffuseColor;
+  b.put3(
+    'sObjectDiffuseColor',
+    ucrt.powf(ucrt.r32(dc[0]), _gamma),
+    ucrt.powf(ucrt.r32(dc[1]), _gamma),
+    ucrt.powf(ucrt.r32(dc[2]), _gamma),
+  );
   b.put('sObjectRimBumpDepth', o.rimBumpScale);
   b.set('sObjectReflectionColor', const [0, 0, 0]);
   b.put('sObjectReflectionMipCount', 1);
@@ -147,10 +163,10 @@ Uint8List bufferObject(
   b.set('sReflectionMatrix0', const [1, 0, 0]);
   b.set('sReflectionMatrix1', const [0, 1, 0]);
   b.set('sReflectionMatrix2', const [0, 0, 1]);
-  final (ref, mask) = meshStencil(o.maskWrite, o.maskTest);
-  b.setUint('sStencilRef', [ref]);
-  b.setUint('sStencilMask', [mask]);
-  return b.bytes;
+  final masked = o.maskWrite == 1 && o.maskTest != 1;
+  b
+    ..putBits('sStencilRef', masked && o.maskTest == 2 ? 0x80 : 0)
+    ..putBits('sStencilMask', masked ? 0x80 : 0xffffffff);
 }
 
 /// The stencil reference and mask a mesh draws with: 0x80 masked when it

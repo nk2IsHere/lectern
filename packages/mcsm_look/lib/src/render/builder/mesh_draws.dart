@@ -683,27 +683,38 @@ Uint8List _objectBlock(BuildFrame f, MeshDraw d) {
   final a = d.agent;
   final inputs = d._agent.objectInputs;
   final prev = f.memory.lastWorld(a);
-  final kept = f.memory.objectBlocks[a.name];
-  if (kept != null &&
-      identical(kept.$1, inputs) &&
-      _sameBits(kept.$2, a.world) &&
-      (prev == null ? kept.$3 == null : _sameBits(kept.$3, prev))) {
-    return kept.$4;
+  final st = f.memory.objectStates[a.name] ??= AgentObjectState();
+  final had = st.bytes;
+  if (had != null &&
+      identical(st.inputs, inputs) &&
+      _sameBits(st.world, a.world) &&
+      (prev == null ? !st.hasPrev : st.hasPrev && _sameBits(st.prev, prev))) {
+    return had;
   }
-  final bytes = bufferObject(
-    f.index.members[3]!,
-    a.world,
-    inputs,
-    prevWorld: prev,
-  );
-  if (kept != null) _cachesOf(f).moved.add(a.name);
-  f.memory.objectBlocks[a.name] = (
-    inputs,
-    Float32List.fromList(a.world),
-    prev == null ? null : Float32List.fromList(prev),
-    bytes,
-  );
+  // Filled in scratch, into the agent's ring (a block of its own when a
+  // second change comes in one frame, or without slots).
+  final scratch = ConstantBlock.scratch(f.index.members[3]!);
+  bufferObjectInto(scratch, a.world, inputs, prevWorld: prev);
+  final frame = f.context.slots?.frame;
+  final bytes =
+      (frame == null ? null : st.ring.give(scratch, frame, overwrite: false)) ??
+      Uint8List.fromList(scratch.bytes);
+  if (had != null) _cachesOf(f).moved.add(a.name);
+  st
+    ..inputs = inputs
+    ..hasPrev = prev != null
+    ..bytes = bytes
+    ..version += 1;
+  st.world.setAll(0, a.world);
+  if (prev != null) st.prev.setAll(0, prev);
   return bytes;
+}
+
+/// [drawObjectBlock]'s version for [d]'s agent: moves with every change of
+/// its bytes (compare it, not the bytes' identity).
+int drawObjectVersion(BuildFrame f, MeshDraw d) {
+  drawObjectBlock(f, d);
+  return f.memory.objectStates[d.agent.name]!.version;
 }
 
 /// Whether [a] holds [b]'s floats bit for bit (signs of zero included).

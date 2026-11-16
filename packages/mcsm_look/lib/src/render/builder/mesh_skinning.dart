@@ -227,6 +227,7 @@ void finishSkinning(BuildFrame f) {
     // by role (FrameRole) from then on, so its dispatch stays the same
     // object while its bytes change each frame; a role, once taken, stays.
     final object = drawObjectBlock(f, d);
+    final objectVersion = drawObjectVersion(f, d);
     final name = _names(d).$2;
     final had = kept[name];
     final same =
@@ -246,7 +247,7 @@ void finishSkinning(BuildFrame f) {
       dispatches.add(had.plan);
       continue;
     }
-    if (still && identical(had.object, object)) {
+    if (still && had.objectVersion == objectVersion) {
       dispatches.add(had.plan);
       continue;
     }
@@ -288,7 +289,14 @@ void finishSkinning(BuildFrame f) {
       ),
     );
     dispatches.add(plan);
-    kept[name] = _KeptSkin(object, s.buffer, palette, bytes, plan, roles);
+    kept[name] = _KeptSkin(
+      objectVersion,
+      s.buffer,
+      palette,
+      bytes,
+      plan,
+      roles,
+    );
   }
   f.context.passes.insertAll(at, dispatches);
 }
@@ -342,14 +350,15 @@ List<_Skinned> _sorted(List<_Skinned> all, List<int> ranks) => [
 /// and whether it binds the palette and BufferObject by role.
 final class _KeptSkin {
   _KeptSkin(
-    this.object,
+    this.objectVersion,
     this.buffer,
     this.palette,
     this.bytes,
     this.plan,
     this.roles,
   );
-  final Uint8List object;
+  /// Its BufferObject's version ([drawObjectVersion]).
+  final int objectVersion;
   final String buffer;
   Float32List palette;
   Uint8List bytes;

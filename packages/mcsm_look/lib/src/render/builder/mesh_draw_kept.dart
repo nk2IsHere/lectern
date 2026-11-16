@@ -374,7 +374,7 @@ final class _Kept {
   _Kept(
     this.plan,
     this.inputs,
-    this.object,
+    this.objectVersion,
     this.roles,
     this.skinned,
     this.warnings,
@@ -384,7 +384,9 @@ final class _Kept {
   /// The warnings its making added, reported again with it.
   final List<String> warnings;
   final _DrawInputs inputs;
-  final Uint8List? object;
+
+  /// Its BufferObject's version ([drawObjectVersion]); −1: it binds none.
+  final int objectVersion;
   final int roles;
   final bool skinned;
 

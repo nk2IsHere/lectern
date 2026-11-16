@@ -109,6 +109,7 @@ void _cascadeSet(
     final cs = casters[ci], k = cs.slot;
     final first = cs.draws.first;
     final object = drawObjectBlock(f, first);
+    final objectVersion = drawObjectVersion(f, first);
     final bounds = meshBounds(cs);
     while (kept.length <= k) {
       kept.add(null);
@@ -126,7 +127,7 @@ void _cascadeSet(
     // A set whose BufferObject moved binds it by its slot's role from then
     // on, so its dispatch stays the same object while the agent moves
     // (perf: a moving agent's casters' culls were new each frame).
-    if (same && (had.roles || identical(had.object, object))) {
+    if (same && (had.roles || had.objectVersion == objectVersion)) {
       if (had.roles) c.role(_cullRole(k), object);
       c
         ..buffer(had.args, had.count * 20)
@@ -160,7 +161,7 @@ void _cascadeSet(
       );
     kept[k] = _KeptCull(
       first.agent.name,
-      object,
+      objectVersion,
       bounds,
       cs.draws.length,
       args,
@@ -707,7 +708,7 @@ final _blurKept = <int, _BlurInputs>{};
 final class _KeptCull {
   _KeptCull(
     this.agent,
-    this.object,
+    this.objectVersion,
     this.bounds,
     this.count,
     this.args,
@@ -716,7 +717,10 @@ final class _KeptCull {
     this.roles = false,
   });
   final String agent;
-  final Uint8List object, bounds;
+
+  /// Its BufferObject's version ([drawObjectVersion]).
+  final int objectVersion;
+  final Uint8List bounds;
   final int count;
   final String args, start;
   final DispatchPlan plan;
