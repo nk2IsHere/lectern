@@ -265,9 +265,7 @@ class AgentWorld {
     }
     return WorldDelta(
       locations: locs ?? const {},
-      poses: onPose != null
-          ? const {}
-          : _diff(_poses, _sentPoses, identical),
+      poses: onPose != null ? const {} : _diff(_poses, _sentPoses, identical),
       absolutePoses: onPose != null
           ? const {}
           : _diff(_absolutePoses, _sentAbsolute, identical),
