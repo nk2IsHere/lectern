@@ -56,7 +56,7 @@ Each phase lands on its own, after its checks and a release measurement against 
 3. **Codec.** Rows reshapes and dispatch edits; the frame maps by identity; the plan's tapes and new blocks in a native ring.
 4. **Runner.** Per-slot pools for buffer views; per-object state only for new published objects.
 5. **Sim.** Mover values owned by states; the snapshot as flat records in a native ring, read by the builder directly and by the UI in its slim part; the extractor and property apply without per-frame maps. The poses first: the world delta's poses as records (agent, skeleton, block address, floats) in one typed list, each reader keeping one packed pose per agent and moving its address and a version in place; every reader that keys a cache on a pose object (the joint poser, the packed pose's own view, the UI binding's shared poses, the frame source's skinning) checks the version too, or an animated agent freezes.
-6. **The UI's old scene binding** posing joints every frame for S2 hosts that draw nothing: retired.
+6. **The UI's old scene binding** posing joints every frame for hosts that draw nothing: no longer applied (`Session.apply`); the drawn camera's facts for the review and the recorder come from the replica's world (`worldCamera`). The hosts and their `.fscene` loads remain (the scene list, run-time agents' nodes), to retire with the host sync.
 
 ## Checks
 
