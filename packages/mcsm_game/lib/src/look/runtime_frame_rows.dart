@@ -59,3 +59,15 @@ final class _KeptRows {
     return rows = next;
   }
 }
+
+/// What an agent's keys give its frame values, as of its keys' version:
+/// its meshes (and the mesh keys' values they were read from), visibility,
+/// camera facing and the agent it shares a skeleton with.
+final class _Keyed {
+  bool read = false;
+  int version = 0;
+  Object? listKey, oneKey;
+  List<String>? meshes;
+  bool visible = true, facing = false;
+  String? share;
+}

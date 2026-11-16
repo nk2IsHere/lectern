@@ -495,8 +495,7 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
             _meshes(keys) ??
             <String>[
               for (final m in (a.json['meshes'] as List?) ?? const [])
-                if (m is Map && m['mesh'] is String)
-                  _stem(m['mesh'] as String),
+                if (m is Map && m['mesh'] is String) _stem(m['mesh'] as String),
             ];
         // The last list again while it names the same meshes: the builder
         // keeps its boxes, rig shapes and palettes by the list (perf).
@@ -990,16 +989,4 @@ final class _RuntimePrefs implements GamePrefs {
     final crc = symbolOfLua(key);
     return (own ? set.own(crc) : set.get(crc))?.value;
   }
-}
-
-/// What an agent's keys give its frame values, as of its keys' version:
-/// its meshes (and the mesh keys' values they were read from), visibility,
-/// camera facing and the agent it shares a skeleton with.
-final class _Keyed {
-  bool read = false;
-  int version = 0;
-  Object? listKey, oneKey;
-  List<String>? meshes;
-  bool visible = true, facing = false;
-  String? share;
 }
