@@ -310,7 +310,7 @@ class _AgentKeys {
     final num n => n.toInt(),
     _ => 0,
   });
-  final _hidden = <String, bool>{};
+  final _hidden = KeptMap<String, bool>();
 
   /// Whether a material of the agent's meshes casts ([_materialCasts]),
   /// set by the first frame that reads it.
@@ -325,7 +325,7 @@ class _AgentKeys {
 
   bool _readHidden(String stem) {
     _values++;
-    final v = _read('Mesh $stem - Visible') == false;
+    final v = _read(_visibleKey[stem] ??= 'Mesh $stem - Visible') == false;
     _values--;
     return v;
   }
@@ -1034,3 +1034,7 @@ void addCasterDraws(
     k++;
   }
 }
+
+/// `Mesh <stem> - Visible` by stem, made once (perf: a string per hidden
+/// read after a refresh).
+final _visibleKey = <String, String>{};

@@ -357,6 +357,7 @@ final class _KeptSkin {
     this.plan,
     this.roles,
   );
+
   /// Its BufferObject's version ([drawObjectVersion]).
   final int objectVersion;
   final String buffer;

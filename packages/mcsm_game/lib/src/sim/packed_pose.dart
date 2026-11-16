@@ -82,9 +82,11 @@ final class PackedPose extends MapBase<String, JointValue>
   int version = 0;
 
   /// The floats: the owned list, or a view of the block (made where it is
-  /// read; a view isn't made on the sim before the pose is sent).
-  Float32List get data =>
-      _view ??= Pointer<Float>.fromAddress(address).asTypedList(floats);
+  /// read; a view isn't made on the sim before the pose is sent). A block's
+  /// view is over its whole capacity and kept per address in the isolate
+  /// that reads it, so a pose that moves blocks makes none (perf: a pointer
+  /// and a view per moved pose a frame); [floats] says how much is the pose.
+  Float32List get data => _view ??= _blockView(address, floats);
   Float32List? _view;
 
   /// Whether the floats live in a [PoseStore] block.
@@ -333,4 +335,17 @@ final class PoseRecordReader {
       out[agent] = p;
     }
   }
+}
+
+/// Each pose block's view by address, over the block's capacity
+/// ([PoseStore]'s rounding): blocks are pooled, so the set stays small.
+final _blockViews = <int, Float32List>{};
+
+Float32List _blockView(int address, int floats) {
+  final cap = poseBlockCapacity(floats);
+  final had = _blockViews[address];
+  if (had != null && had.length == cap) return had;
+  return _blockViews[address] = Pointer<Float>.fromAddress(
+    address,
+  ).asTypedList(cap);
 }

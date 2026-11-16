@@ -20,7 +20,7 @@ void main() {
     final s = PoseStore(poison: false);
     final p = _pose(s, 0.5);
     expect(p.native, isTrue);
-    expect(p.data.length, 21);
+    expect(p.floats, 21);
     expect(p.data.sublist(0, 7), [0.5, 0, 0, 1, 0, 0.5, 0]);
     expect(p.address % 128, 0);
     s.dispose();

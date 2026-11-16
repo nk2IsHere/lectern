@@ -60,7 +60,7 @@ extension _BindingJoints on SceneBinding {
     }
     final d = pose.data;
     final nodes = a.packedNodes, writes = a.packedWrites;
-    final count = d.length ~/ 7;
+    final count = pose.floats ~/ 7;
     for (var i = 0, o = 0; i < count; i++, o += 7) {
       final n = nodes[i];
       if (n == null) {

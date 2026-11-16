@@ -110,8 +110,7 @@ DrawPlan? meshDrawPlan(
             had.roles & (_materialBaseRole | _materialMainRole) != 0 ||
             had.roles & _bindsMaterial == 0,
       ) &&
-      (had.objectVersion < 0 ||
-          had.objectVersion == drawObjectVersion(f, d))) {
+      (had.objectVersion < 0 || had.objectVersion == drawObjectVersion(f, d))) {
     had.checked(f, d, passBits);
     return had.again(f, d);
   }

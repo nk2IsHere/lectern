@@ -68,7 +68,7 @@ class FrameMemory {
 
   /// Values read from an agent's keys, kept from frame to frame while its
   /// keys' version holds (agentMemo), by slot and agent.
-  final agentMemo = <String, Map<String, (int, Object?, Object?)>>{};
+  final agentMemo = <String, Map<String, AgentMemoEntry>>{};
 
   /// Each light agent's EnvLight, kept while its keys' version, world
   /// frame and visibility hold.
@@ -129,42 +129,66 @@ T agentMemo<T>(BuildFrame f, SceneAgent a, String slot, T Function() make) =>
 /// [agentMemo] in a slot's [memo] (FrameMemory.agentMemo), looked up
 /// once for a walk over every agent.
 T agentMemoIn<T>(
-  Map<String, (int, Object?, Object?)> memo,
+  Map<String, AgentMemoEntry> memo,
   SceneAgent a,
   T Function() make,
 ) {
   final v = a.keysVersion;
   if (v == null) return make();
   final had = memo[a.name];
-  if (had != null && had.$1 == v && identical(had.$3, a.keysSet)) {
-    return had.$2 as T;
+  if (had != null && had.version == v && identical(had.keysSet, a.keysSet)) {
+    return had.value as T;
   }
   final value = make();
-  memo[a.name] = (v, value, a.keysSet);
+  agentMemoSet(memo, a, v, value);
   return value;
 }
 
 /// [agentMemoIn]'s kept value for [a] in [memo], or [agentMemoMiss] when it
 /// must be made ([agentMemoPut]): a walk over every agent passes no closure,
 /// which would allocate one (and its context) per agent a frame.
-Object? agentMemoGet(Map<String, (int, Object?, Object?)> memo, SceneAgent a) {
+Object? agentMemoGet(Map<String, AgentMemoEntry> memo, SceneAgent a) {
   final v = a.keysVersion;
   if (v == null) return agentMemoMiss;
   final had = memo[a.name];
-  if (had != null && had.$1 == v && identical(had.$3, a.keysSet)) {
-    return had.$2;
+  if (had != null && had.version == v && identical(had.keysSet, a.keysSet)) {
+    return had.value;
   }
   return agentMemoMiss;
 }
 
 /// Keeps [value], made for [a] after [agentMemoGet] missed.
-T agentMemoPut<T>(
-  Map<String, (int, Object?, Object?)> memo,
-  SceneAgent a,
-  T value,
-) {
-  if (a.keysVersion case final v?) memo[a.name] = (v, value, a.keysSet);
+T agentMemoPut<T>(Map<String, AgentMemoEntry> memo, SceneAgent a, T value) {
+  if (a.keysVersion case final v?) agentMemoSet(memo, a, v, value);
   return value;
+}
+
+/// An agent memo's value for an agent and the keys' version and set it
+/// was made under, changed in place when it is made again (perf: a record
+/// per animated agent and slot a frame).
+final class AgentMemoEntry {
+  AgentMemoEntry(this.version, this.value, this.keysSet);
+  int version;
+  Object? value;
+  Object? keysSet;
+}
+
+/// Keeps [value] for [a] in [memo] under keys' version [v].
+void agentMemoSet(
+  Map<String, AgentMemoEntry> memo,
+  SceneAgent a,
+  int v,
+  Object? value,
+) {
+  final had = memo[a.name];
+  if (had == null) {
+    memo[a.name] = AgentMemoEntry(v, value, a.keysSet);
+  } else {
+    had
+      ..version = v
+      ..value = value
+      ..keysSet = a.keysSet;
+  }
 }
 
 /// [agentMemoGet]'s answer when nothing is kept.

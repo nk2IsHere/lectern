@@ -5,27 +5,24 @@ part of 'mesh_draws.dart';
 /// read reads the same ([_AgentKeys._holds]): a chore keying a property no
 /// draw reads (most of a beam's or a character's keys each frame) leaves
 /// the agent's draws, materials and kept plans as they were.
-_AgentKeys _agentKeysIn(
-  Map<String, (int, Object?, Object?)> memo,
-  SceneAgent a,
-) {
+_AgentKeys _agentKeysIn(Map<String, AgentMemoEntry> memo, SceneAgent a) {
   final v = a.keysVersion;
   if (v == null) return _AgentKeys(a);
   final had = memo[a.name];
-  if (had != null && identical(had.$3, a.keysSet)) {
-    final k = had.$2 as _AgentKeys;
-    if (had.$1 == v) return k;
+  if (had != null && identical(had.keysSet, a.keysSet)) {
+    final k = had.value as _AgentKeys;
+    if (had.version == v) return k;
     if (k._holds(a) || _refresh(k, a)) {
       k._a = a;
-      memo[a.name] = (v, k, a.keysSet);
+      had.version = v;
       return k;
     }
   }
   final k = _AgentKeys(a);
-  if (had != null && identical(had.$3, a.keysSet)) {
-    _inherit(k, had.$2 as _AgentKeys, a);
+  if (had != null && identical(had.keysSet, a.keysSet)) {
+    _inherit(k, had.value as _AgentKeys, a);
   }
-  memo[a.name] = (v, k, a.keysSet);
+  agentMemoSet(memo, a, v, k);
   return k;
 }
 
@@ -61,12 +58,14 @@ MaterialBuffers _newMaterial(_AgentKeys k, MeshDraw d) {
 /// [k] unchanged, when a structural read changed.
 bool _refresh(_AgentKeys k, SceneAgent a) {
   final changed = _changed..clear();
-  for (final key in k._reads.keys) {
-    if (!_same(k._reads[key], a.keys(key))) {
-      if (k._structReads.contains(key)) return false;
-      changed.add(key);
-    }
-  }
+  // By forEach through a top-level function (perf: an iterator per refresh).
+  _refreshKeys = k;
+  _refreshAgent = a;
+  _refreshOk = true;
+  k._reads.forEach(_refreshOne);
+  _refreshKeys = null;
+  _refreshAgent = null;
+  if (!_refreshOk) return false;
   for (var i = 0; i < changed.length; i++) {
     if (k._classKeys.contains(changed[i])) {
       if (!k._classesHold(a)) return false;
@@ -76,17 +75,18 @@ bool _refresh(_AgentKeys k, SceneAgent a) {
   for (var i = 0; i < changed.length; i++) {
     k._reads[changed[i]] = _snap(a.keys(changed[i]));
   }
-  k.materialReads.removeWhere((m, reads) {
-    for (var i = 0; i < changed.length; i++) {
-      if (reads.containsKey(changed[i])) {
-        k.materials.remove(m);
-        k.materialTextures.remove(m);
-        k.animatedMaterials.add(m);
-        return true;
-      }
-    }
-    return false;
-  });
+  // The materials that read a changed key, in kept scratch (perf: a
+  // removeWhere closure and its context per refresh).
+  final dropped = _droppedMaterials..clear();
+  k.materialReads.forEach(_dropIfRead);
+  for (var i = 0; i < dropped.length; i++) {
+    final m = dropped[i];
+    k.materialReads.remove(m);
+    k.materials.remove(m);
+    k.materialTextures.remove(m);
+    k.animatedMaterials.add(m);
+  }
+  dropped.clear();
   k
     .._objectInputs = null
     .._swapsOf = null
@@ -95,6 +95,30 @@ bool _refresh(_AgentKeys k, SceneAgent a) {
   return true;
 }
 
+_AgentKeys? _refreshKeys;
+SceneAgent? _refreshAgent;
+var _refreshOk = true;
+
+void _refreshOne(String key, Object? snap) {
+  if (!_refreshOk) return;
+  if (_same(snap, _refreshAgent!.keys(key))) return;
+  if (_refreshKeys!._structReads.contains(key)) {
+    _refreshOk = false;
+  } else {
+    _changed.add(key);
+  }
+}
+
+void _dropIfRead(T3Material m, Map<String, Object?> reads) {
+  for (var i = 0; i < _changed.length; i++) {
+    if (reads.containsKey(_changed[i])) {
+      _droppedMaterials.add(m);
+      return;
+    }
+  }
+}
+
+final _droppedMaterials = KeptList<T3Material>();
 final _changed = KeptList<String>();
 
 /// Into [k] (an agent's keys made anew, a read having changed) the

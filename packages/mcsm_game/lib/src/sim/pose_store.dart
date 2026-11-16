@@ -18,6 +18,10 @@ const poseFloatsPerJoint = 7;
 // x86: 128 covers both) and start on one, so two blocks never share a line.
 const _line = 128;
 
+/// A block's capacity in floats for a pose of [floats]: whole cache lines.
+int poseBlockCapacity(int floats) =>
+    ((floats * 4 + _line - 1) ~/ _line) * _line ~/ 4;
+
 final class _Block {
   _Block(this.raw, this.address, this.capacity);
 
@@ -95,7 +99,7 @@ final class PoseStore {
 
   _Block _take(int floats) {
     // Capacity in whole cache lines.
-    final cap = ((floats * 4 + _line - 1) ~/ _line) * _line ~/ 4;
+    final cap = poseBlockCapacity(floats);
     final pool = _free[cap];
     if (pool != null && pool.isNotEmpty) return pool.removeLast();
     final raw = malloc<Uint8>(cap * 4 + _line);
