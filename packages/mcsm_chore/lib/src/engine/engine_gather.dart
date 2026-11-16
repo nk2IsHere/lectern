@@ -335,7 +335,9 @@ extension _ChoreGather on ChoreEngine {
                 !gm.drop &&
                 b.additiveMix < 1 - 1e-6;
             final covered = masks ? <JointLayer>[] : null;
-            for (final nai in n.agents) {
+            final nAgents = n.agents;
+            for (var nk = 0; nk < nAgents.length; nk++) {
+              final nai = nAgents[nk];
               final parts = _gather(
                 nai,
                 sk,
@@ -495,7 +497,9 @@ extension _ChoreGather on ChoreEngine {
         // the resource's targeted-blocking T when it applies (T ∘ clip,
         // the BlockingValue), with the clip's weight.
         if (_wantValues && r.flags & 1 == 0 && !agentDrops) {
-          for (final c in clip.movers) {
+          final clipMovers = clip.movers;
+          for (var ck = 0; ck < clipMovers.length; ck++) {
+            final c = clipMovers[ck];
             if (c.disabled || c.kind != _kindMover) continue;
             // relativeNode (or any kind-4 value of a relative resource) is
             // the Mover's velocity, never absolute. A paused
@@ -633,7 +637,9 @@ extension _ChoreGather on ChoreEngine {
       // never wrapped by targeted blocking (it wraps absoluteNode only).
       // Parked when disabled.
       if (_wantValues && r.flags & 1 == 0 && !agentDrops) {
-        for (final p in r.paths) {
+        final rPaths = r.paths;
+        for (var pk = 0; pk < rPaths.length; pk++) {
+          final p = rPaths[pk];
           if (p.disabled || p.isEmpty) continue;
           final v = _path(ai, b, p);
           if (v == null) continue;
@@ -652,7 +658,9 @@ extension _ChoreGather on ChoreEngine {
       // bone to its mMirrorBoneIndex joint and reflects the stored value
       // (see formats/telltale/chore-values.md, "Chore `SkeletonPoseValue`").
       if (_wantJoints && sk != null && !gm.drop) {
-        for (final p in r.poses) {
+        final rPoses = r.poses;
+        for (var qk = 0; qk < rPoses.length; qk++) {
+          final p = rPoses[qk];
           if (p.disabled) continue;
           final mirror = r.flags & 0x10000 != 0 ? sk.mirror : null;
           if (r.flags & 0x10000 != 0 && mirror == null) {
@@ -662,7 +670,9 @@ extension _ChoreGather on ChoreEngine {
           }
           final vals = p.sample(b.time);
           if (vals == null) continue;
-          for (final (i, bone) in p.bones.indexed) {
+          final pBones = p.bones;
+          for (var i = 0; i < pBones.length; i++) {
+            final bone = pBones[i];
             var j = sk.indexOfSymbol(bone.crc);
             if (j == null) continue;
             var homogeneous = bone.homogeneous;
@@ -674,7 +684,8 @@ extension _ChoreGather on ChoreEngine {
               // with a closure: one capturing [sk] made every call of this
               // method allocate a context; perf.)
               homogeneous = true;
-              for (final o in p.bones) {
+              for (var bk = 0; bk < pBones.length; bk++) {
+                final o = pBones[bk];
                 if (!o.homogeneous && sk.indexOfSymbol(o.crc) == j) {
                   homogeneous = false;
                   break;
