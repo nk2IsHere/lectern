@@ -71,4 +71,9 @@ ConstantBlock buildBufferSimple(
 /// shared one, not written by their pass (its writer is not traced); the
 /// treasure-room frame shows a black opaque colour and zeros elsewhere.
 ConstantBlock sharedBufferSimple(Map<String, BufferMember> members) =>
-    ConstantBlock(members)..set('sSimpleColor', const [0, 0, 0, 1]);
+    _shared[members] ??= ConstantBlock(members)
+      ..set('sSimpleColor', const [0, 0, 0, 1]);
+
+/// [sharedBufferSimple] per member table: never written once made (perf: a
+/// block per blur a frame).
+final _shared = Expando<ConstantBlock>('shared BufferSimple');
