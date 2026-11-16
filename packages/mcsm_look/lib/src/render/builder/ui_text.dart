@@ -32,9 +32,10 @@ import 'mesh_resources.dart';
 class UiTextDraws {
   UiTextDraws(this.layer, this.depth, this.box, this.shadows, this.glyphs);
 
-  /// `Text Render Layer` and the anchor's view depth.
+  /// `Text Render Layer` and the anchor's view depth (a kept world text's
+  /// set again each frame from the camera; its users read it at once).
   final int layer;
-  final double depth;
+  double depth;
 
   /// The Text Background box, drawn before the shadows.
   final DrawPlan? box;
@@ -117,6 +118,7 @@ UiTextDraws? uiTextDraws(BuildFrame u, SceneAgent a, {bool inScene = false}) {
   final keep = keeps[a.name] ??= _TextKeep();
   if (keep.holds(u, a)) return keep.again(u);
   final warned = u.context.warnings.length;
+  _placedWorld = false;
   final made = _textDraws(u, a, inScene);
   // A text that warned is made again each frame, so it warns each frame.
   if (u.context.warnings.length == warned) {
@@ -141,13 +143,19 @@ final class _TextKeep {
   bool made = false;
   UiTextDraws? draws;
 
+  /// Placed in the world (a WorldXYZ text): it binds the camera by role
+  /// and only its depth follows the camera, from its [anchor] (perf: a
+  /// scene's signs were made again each frame the camera moved).
+  bool inWorld = false;
+  final anchor = Float64List(3);
+
   bool holds(BuildFrame u, SceneAgent a) {
     final v = a.keysVersion;
     if (!made ||
         v == null ||
         v != keysVersion ||
         !identical(a.keysSet, keysSet) ||
-        !identical(u.camera, camera) ||
+        (!inWorld && !identical(u.camera, camera)) ||
         u.builder.width != width ||
         u.builder.height != height ||
         a.textLine != line) {
@@ -173,11 +181,17 @@ final class _TextKeep {
     width = u.builder.width;
     height = u.builder.height;
     draws = d;
+    inWorld = _placedWorld;
+    anchor.setAll(0, _anchor);
   }
 
   /// [draws] again, their roles given last frame's bytes.
   UiTextDraws? again(BuildFrame u) {
     final d = draws;
+    if (d != null && inWorld) {
+      u.cameraRole();
+      d.depth = _viewDepth(u, anchor[0], anchor[1], anchor[2]);
+    }
     final screens = u.context.screens;
     if (d == null || screens == null) return d;
     final fb = u.context.frameBlocks;
@@ -411,9 +425,14 @@ DrawPlan _kept(BuildFrame u, DrawPlan d) =>
   // Row vectors: clip = (x, y, z, 1) · viewProj.
   final cx = ax * vp[0] + ay * vp[4] + az * vp[8] + vp[12];
   final cy = ax * vp[1] + ay * vp[5] + az * vp[9] + vp[13];
-  final cw = ax * vp[3] + ay * vp[7] + az * vp[11] + vp[15];
+  final cw = _viewDepth(u, ax, ay, az);
   final np = p.nonProportional;
   if (p.orientation != 0) {
+    _placedWorld = true;
+    _anchor
+      ..[0] = ax
+      ..[1] = ay
+      ..[2] = az;
     final s =
         p.textScale / (p.pixelsPerWorldUnit == 0 ? 100 : p.pixelsPerWorldUnit);
     final m = Float32List(16);
@@ -428,7 +447,7 @@ DrawPlan _kept(BuildFrame u, DrawPlan d) =>
       ..[13] = ay
       ..[14] = az
       ..[15] = 1;
-    return (m, u.camera, cw);
+    return (m, u.cameraRole(), cw);
   }
   if (cw <= 1e-6) return null;
   final (rw, rh) = _referenceSize(a);
@@ -443,6 +462,18 @@ DrawPlan _kept(BuildFrame u, DrawPlan d) =>
     ..[15] = 1;
   return (m, _screenCamera(u, rw, rh), cw);
 }
+
+/// The anchor (ax, ay, az)'s clip w through [u]'s camera: its view depth.
+double _viewDepth(BuildFrame u, double ax, double ay, double az) {
+  final c = u.camera;
+  final vp = Float32List.sublistView(c, 0, 64);
+  return ax * vp[3] + ay * vp[7] + az * vp[11] + vp[15];
+}
+
+/// The last [_placement]'s anchor and whether it placed a world text
+/// ([_TextKeep.take] reads them after the text's draws are made).
+var _placedWorld = false;
+final _anchor = Float64List(3);
 
 /// `Text Reference Screen Size`, S2's default 1920 × 1080. [ORACLE2 first
 /// choice: the button labels' ortho camera] [INF the default]
