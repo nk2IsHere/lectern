@@ -79,7 +79,7 @@ void main() {
       Vector3(1, 0, 1),
       [lim(60, 50)],
       maxPerSecond: 300,
-      previous: const LookAtSolution(0, 0, 0, 0, 0, 0),
+      previous: LookAtSolution(0, 0, 0, 0, 0, 0),
       dt: 1 / 30,
     );
     expect(s.yawC, closeTo(10, 1e-6));

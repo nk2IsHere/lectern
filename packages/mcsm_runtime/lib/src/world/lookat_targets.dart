@@ -85,11 +85,12 @@ Vector3? lookAtDirection(
           joint: spec.hostNode,
           pose: world.pose(agent, absolute: spec.stage != 2),
         );
-  return (host..invert()).transformed3(p);
+  // In scratch: the solver reads it at once (ChoreEngine's look-at).
+  return (host..invert()).transformed3(p, _dir);
 }
 
 final _target = Matrix4.zero(), _host = Matrix4.zero();
-final _point = Vector3.zero();
+final _point = Vector3.zero(), _dir = Vector3.zero();
 
 /// Rotate Host Node's frame (see formats/telltale/chore-mixing.md, "Rotate
 /// Host Node"): the host node's world from

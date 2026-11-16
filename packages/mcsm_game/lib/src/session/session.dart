@@ -75,7 +75,6 @@ import '../ui/screen_overlays.dart';
 import '../ui/style.dart';
 import '../ui/subtitles.dart';
 import '../ui/text2.dart';
-import '../util/math3d.dart' show Quat, Vec;
 import '../walk/footsteps.dart';
 import '../walk/idle_pins.dart';
 import '../walk/nav_cam.dart';

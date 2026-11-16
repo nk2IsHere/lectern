@@ -48,15 +48,20 @@ extension ChoreEngineLocation on ChoreEngine {
       }
       return false;
     }
-    final sol = solveLookAt(
+    // Into the look-at's own solution (its last one is the rate limit's
+    // start).
+    final had = la.last;
+    final sol = had ?? LookAtSolution(0, 0, 0, 0, 0, 0);
+    solveLookAtInto(
+      sol,
       d,
       spec.constraints,
-      maxPerSecond: spec.maxPerSecond,
-      previous: la.last,
-      dt: _dt,
+      spec.maxPerSecond,
+      had != null,
+      _dt,
     );
     la.last = sol;
-    lookAtSolutions.putIfAbsent(ai.sceneAgent, () => {})[spec.stage] = sol;
+    (lookAtSolutions[ai.sceneAgent] ??= {})[spec.stage] = sol;
     if (la.x case (_, final c)?) c.setTime(axisTime(sol.x, c.length));
     if (la.y case (_, final c)?) c.setTime(axisTime(sol.y, c.length));
     la.xFraction = (sol.x + 1) / 2;

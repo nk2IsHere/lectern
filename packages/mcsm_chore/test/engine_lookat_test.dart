@@ -245,10 +245,10 @@ void main() {
     });
 
     test('the private rotation is qY(yaw)·qX(−pitch) (SetEuler)', () {
-      final q = lookAtHostRotation(const LookAtSolution(0, 0, 90, 0, 1, 0));
+      final q = lookAtHostRotation(LookAtSolution(0, 0, 90, 0, 1, 0));
       expect(q[1], closeTo(math.sqrt1_2, 1e-7));
       expect(q[3], closeTo(math.sqrt1_2, 1e-7));
-      final up = lookAtHostRotation(const LookAtSolution(0, 0, 0, 90, 0, 1));
+      final up = lookAtHostRotation(LookAtSolution(0, 0, 0, 90, 0, 1));
       // Pitching up turns +Z toward +Y: a rotation about −X.
       expect(up[0], closeTo(-math.sqrt1_2, 1e-7));
     });

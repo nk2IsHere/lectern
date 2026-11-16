@@ -13,9 +13,10 @@ import '../util/math3d.dart';
 /// A live agent: created by its scene's activation, destroyed by its close.
 class GameAgent {
   GameAgent(this.data, this.scene)
-    : position = _vec(data.json['translation'], const [0, 0, 0]),
-      rotation = _vec(data.json['rotation'], const [0, 0, 0, 1]),
-      hidden = data.json['startVisible'] == false;
+    : hidden = data.json['startVisible'] == false {
+    position = _vec(data.json['translation'], const [0, 0, 0]);
+    rotation = _vec(data.json['rotation'], const [0, 0, 0, 1]);
+  }
 
   final SliceAgent data;
   final GameScene scene;
@@ -95,9 +96,59 @@ class GameAgent {
   bool hidden;
 
   /// The node's local translation and rotation (node +0x2c, +0x1c;
-  /// `AgentGetPos`).
-  List<double> position;
-  List<double> rotation;
+  /// `AgentGetPos`), kept in place: position x, y, z, then rotation x, y,
+  /// z, w (perf: two lists of boxed numbers, a vector, a quaternion and an
+  /// anchor value per moved agent a frame). [position] and [rotation] are
+  /// views of them (read at once, or copied to keep).
+  final _tr = Float64List(7);
+  late final List<double> _posView = Float64List.sublistView(_tr, 0, 3);
+  late final List<double> _rotView = Float64List.sublistView(_tr, 3, 7);
+
+  List<double> get position => _posView;
+  List<double> get rotation => _rotView;
+
+  set position(List<double> v) {
+    final t = _tr;
+    t[0] = v[0];
+    t[1] = v[1];
+    t[2] = v[2];
+    _pos = null;
+    _anchor = null;
+  }
+
+  set rotation(List<double> v) {
+    final t = _tr;
+    t[3] = v[0];
+    t[4] = v[1];
+    t[5] = v[2];
+    t[6] = v[3];
+    _rot = null;
+    _anchor = null;
+  }
+
+  /// Sets both from numbers ([localPos] and [localQuat] are made when
+  /// asked).
+  void setLocal(
+    double px,
+    double py,
+    double pz,
+    double qx,
+    double qy,
+    double qz,
+    double qw,
+  ) {
+    _tr
+      ..[0] = px
+      ..[1] = py
+      ..[2] = pz
+      ..[3] = qx
+      ..[4] = qy
+      ..[5] = qz
+      ..[6] = qw;
+    _pos = null;
+    _rot = null;
+    _anchor = null;
+  }
 
   /// The node it is attached to: [parent]'s root, or its node [parentNode]
   /// (a Symbol; 0 = the root). Children are newest-first.
@@ -119,53 +170,45 @@ class GameAgent {
   /// lower-cased name: positions local to the agent's root (LookHere).
   final additionalNodes = <String, Vec>{};
 
-  /// [position] and [rotation] as values, made again only when the lists
-  /// are replaced (they are never written in place): the world and the
-  /// scripts ask many times a frame (perf).
-  Vec get localPos {
-    final p = position;
-    if (!identical(p, _posOf)) {
-      _posOf = p;
-      _pos = Vec(p[0], p[1], p[2]);
-    }
-    return _pos;
-  }
+  /// [position] and [rotation] as values, made when asked after a change
+  /// (a value set through [localPos] or [localQuat] is the one given): the
+  /// world and the scripts ask many times a frame (perf).
+  Vec get localPos => _pos ??= Vec(_tr[0], _tr[1], _tr[2]);
+  Quat get localQuat => _rot ??= Quat(_tr[3], _tr[4], _tr[5], _tr[6]);
 
-  Quat get localQuat {
-    final q = rotation;
-    if (!identical(q, _rotOf)) {
-      _rotOf = q;
-      _rot = Quat(q[0], q[1], q[2], q[3]);
-    }
-    return _rot;
-  }
-
-  List<double>? _posOf, _rotOf;
-  Vec _pos = Vec.zero;
-  Quat _rot = Quat.identity;
+  Vec? _pos;
+  Quat? _rot;
 
   /// [position] and [rotation] as the world's anchor value, made again
-  /// only when the lists are replaced: the world reads anchors many times
-  /// a frame. Kept here, not in an Expando, whose weak entries cost every
+  /// only after a change (a new object: the world keeps one across frames
+  /// as the Mover's last write): the world reads anchors many times a
+  /// frame. Kept here, not in an Expando, whose weak entries cost every
   /// young collection (perf).
-  JointValue get anchorValue {
-    final p = position, q = rotation;
-    if (!identical(p, _anchorPos) || !identical(q, _anchorRot)) {
-      _anchorPos = p;
-      _anchorRot = q;
-      _anchor = JointValue(
-        Quaternion(q[0], q[1], q[2], q[3]),
-        Vector3(p[0], p[1], p[2]),
-      );
-    }
-    return _anchor!;
-  }
+  JointValue get anchorValue => _anchor ??= JointValue(
+    Quaternion(_tr[3], _tr[4], _tr[5], _tr[6]),
+    Vector3(_tr[0], _tr[1], _tr[2]),
+  );
 
-  List<double>? _anchorPos, _anchorRot;
   JointValue? _anchor;
 
-  set localPos(Vec v) => position = [v.x, v.y, v.z];
-  set localQuat(Quat q) => rotation = [q.x, q.y, q.z, q.w];
+  set localPos(Vec v) {
+    _tr
+      ..[0] = v.x
+      ..[1] = v.y
+      ..[2] = v.z;
+    _pos = v;
+    _anchor = null;
+  }
+
+  set localQuat(Quat q) {
+    _tr
+      ..[3] = q.x
+      ..[4] = q.y
+      ..[5] = q.z
+      ..[6] = q.w;
+    _rot = q;
+    _anchor = null;
+  }
 
   /// The world transform: `P.pos + rotate(P.quat, local)`, `P.quat ⊗ local`.
   /// Under a node of the parent (a bone) P is that node: the attachment
@@ -173,73 +216,58 @@ class GameAgent {
   /// attach channel"), so it follows the bone's current pose (the scene's
   /// [GameScene.nodeOf]; the parent's root without one).
   ///
-  /// The last result again while its inputs are the same objects (the
-  /// values are immutable; perf: a record, a vector and a quaternion per
-  /// ask, many asks per agent a frame).
+  /// Computed in kept doubles ([worldInto]) and given as the last record
+  /// while the values hold: a record, a vector and a quaternion only when
+  /// the agent moved (perf: every level of an attachment chain made its
+  /// own per ask while a parent's bone moved).
   (Vec, Quat) get world {
-    final f = parentFrame;
-    final lp = localPos, lq = localQuat;
+    final p = parent;
     final had = _world;
-    if (f == null) {
+    if (p == null || !p.alive) {
+      final lp = localPos, lq = localQuat;
       if (had != null &&
-          _worldParent == null &&
+          !_worldValued &&
           identical(had.$1, lp) &&
           identical(had.$2, lq)) {
         return had;
       }
-      _worldParent = null;
+      _worldValued = false;
       return _world = (lp, lq);
     }
-    if (had != null &&
-        identical(_worldParent, f) &&
-        identical(_worldPos, lp) &&
-        identical(_worldRot, lq)) {
-      return had;
-    }
-    _worldParent = f;
-    _worldPos = lp;
-    _worldRot = lq;
-    final (pp, pq) = f;
-    return _world = (pp + pq.rotate(lp), pq * lq);
+    final w = _worldOut;
+    worldInto(w, 0);
+    final at = _worldAt ??= Float64List(7);
+    if (had != null && _worldValued && _same7(at, w)) return had;
+    at.setAll(0, w);
+    _worldValued = true;
+    return _world = (Vec(w[0], w[1], w[2]), Quat(w[3], w[4], w[5], w[6]));
   }
 
-  (Vec, Quat)? _world, _worldParent;
-  Vec? _worldPos;
-  Quat? _worldRot;
+  (Vec, Quat)? _world;
+  Float64List? _worldAt;
+  bool _worldValued = false;
+  static final _worldOut = Float64List(7);
 
   /// The world transform of this agent's node [node] (a bone, posed; 0 for
   /// the agent's own root): the frame an agent attached there sits in.
+  /// Kept by value as [world] is.
   (Vec, Quat) nodeFrame(int node) {
-    final w = world;
-    if (node != 0) {
-      final v = _nodeScratch;
-      if (scene.nodeInto?.call(this, node, v) ?? false) {
-        // The last answer while the node, this agent's world and the posed
-        // node's values hold (perf: vectors, quaternions and a record per
-        // ask; an attached agent's world asks it many times a frame).
-        final at = _nodeAt ??= Float64List(7);
-        if (_nodeFrame case final had?
-            when node == _node && identical(w, _nodeWorld) && _same7(at, v)) {
-          return had;
-        }
-        at.setAll(0, v);
-        _node = node;
-        _nodeWorld = w;
-        final (pp, pq) = w;
-        return _nodeFrame = (
-          pp + pq.rotate(Vec(v[0], v[1], v[2])),
-          pq * Quat(v[3], v[4], v[5], v[6]),
-        );
-      }
+    if (node == 0) return world;
+    final w = _nodeOut;
+    if (!nodeFrameInto(node, w, 0)) return world;
+    final at = _nodeAt ??= Float64List(7);
+    if (_nodeFrame case final had? when node == _node && _same7(at, w)) {
+      return had;
     }
-    // The world's own record (perf: a copy per ask).
-    return w;
+    at.setAll(0, w);
+    _node = node;
+    return _nodeFrame = (Vec(w[0], w[1], w[2]), Quat(w[3], w[4], w[5], w[6]));
   }
 
   int _node = 0;
   Float64List? _nodeAt;
-  (Vec, Quat)? _nodeWorld, _nodeFrame;
-  static final _nodeScratch = Float64List(7);
+  (Vec, Quat)? _nodeFrame;
+  static final _nodeScratch = Float64List(7), _nodeOut = Float64List(7);
 
   static bool _same7(Float64List a, Float64List b) {
     for (var i = 0; i < 7; i++) {
@@ -264,16 +292,11 @@ class GameAgent {
   /// them each ask, several asks a frame).
   void worldInto(Float64List out, int at) {
     final p = parent;
-    final lp = position, lq = rotation;
+    final t = _tr;
     if (p == null || !p.alive) {
-      out
-        ..[at] = lp[0]
-        ..[at + 1] = lp[1]
-        ..[at + 2] = lp[2]
-        ..[at + 3] = lq[0]
-        ..[at + 4] = lq[1]
-        ..[at + 5] = lq[2]
-        ..[at + 6] = lq[3];
+      for (var i = 0; i < 7; i++) {
+        out[at + i] = t[i];
+      }
       return;
     }
     final f = _frameStack, b = _frameDepth;
@@ -281,31 +304,21 @@ class GameAgent {
     _frameDepth = b + 7;
     try {
       p.nodeFrameInto(parentNode, f, b);
-      _composeInto(
-        f,
-        b,
-        lp[0],
-        lp[1],
-        lp[2],
-        lq[0],
-        lq[1],
-        lq[2],
-        lq[3],
-        out,
-        at,
-      );
+      _composeInto(f, b, t[0], t[1], t[2], t[3], t[4], t[5], t[6], out, at);
     } finally {
       _frameDepth = b;
     }
   }
 
-  /// [nodeFrame] into out[at..at + 6], as [worldInto].
-  void nodeFrameInto(int node, Float64List out, int at) {
+  /// [nodeFrame] into out[at..at + 6], as [worldInto]; false when it is
+  /// the agent's own world (no such posed node).
+  bool nodeFrameInto(int node, Float64List out, int at) {
     worldInto(out, at);
-    if (node == 0) return;
+    if (node == 0) return false;
     final v = _nodeScratch;
-    if (!(scene.nodeInto?.call(this, node, v) ?? false)) return;
+    if (!(scene.nodeInto?.call(this, node, v) ?? false)) return false;
     _composeInto(out, at, v[0], v[1], v[2], v[3], v[4], v[5], v[6], out, at);
+    return true;
   }
 
   /// Parent frame [f] (at [b]) composed with a local position and rotation:

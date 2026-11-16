@@ -46,7 +46,7 @@ void bindAgentApi(LuaContext ctx) {
     final a = ctx.toAgent(L.arg(1));
     if (a != null) {
       final v = luaToVec(ctx.objects, L.arg(2)) ?? Vec.zero;
-      a.position = [v.x, v.y, v.z];
+      a.localPos = v;
     }
     return 0;
   });

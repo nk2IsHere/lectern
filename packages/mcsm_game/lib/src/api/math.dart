@@ -1,6 +1,7 @@
 // Vector and quaternion bindings (see formats/telltale/engine-api/agents.md,
 // "Transforms and math").
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_math/libm.dart' as libm;
@@ -88,20 +89,70 @@ void bindMathApi(
       _ => Vec(num(L, 1), num(L, 2), num(L, 3)),
     });
   });
-  b('VectorAdd', (L) => pushV(L, vec(L, 1) + vec(L, 2)));
-  b('VectorSubtract', (L) => pushV(L, vec(L, 1) - vec(L, 2)));
-  b('VectorScale', (L) => pushV(L, vec(L, 1).scale(num(L, 2))));
-  b('VectorLength', (L) => pushN(L, vec(L, 1).length));
+  // The common ones over components in scratch, with Vec's float32 steps
+  // in its order (perf: two or three vectors per call; the scripts call
+  // these every frame).
+  final c = Float64List(6);
+  void comps(LuaThread L, int i, int at) {
+    final arg = L.arg(i);
+    final u = o.vectors.of(arg);
+    if (u != null) {
+      c[at] = u[0];
+      c[at + 1] = u[1];
+      c[at + 2] = u[2];
+    } else {
+      final v = luaToVec(o, arg) ?? Vec.zero;
+      c[at] = v.x;
+      c[at + 1] = v.y;
+      c[at + 2] = v.z;
+    }
+  }
+
+  int pushC(LuaThread L, double x, double y, double z) {
+    L.setTop(0);
+    L.push(o.vectors.push(x, y, z));
+    return 1;
+  }
+
+  b('VectorAdd', (L) {
+    comps(L, 1, 0);
+    comps(L, 2, 3);
+    return pushC(L, f32(c[3] + c[0]), f32(c[4] + c[1]), f32(c[5] + c[2]));
+  });
+  b('VectorSubtract', (L) {
+    comps(L, 1, 0);
+    comps(L, 2, 3);
+    return pushC(L, f32(c[0] - c[3]), f32(c[1] - c[4]), f32(c[2] - c[5]));
+  });
+  b('VectorScale', (L) {
+    comps(L, 1, 0);
+    final s = num(L, 2);
+    return pushC(L, f32(c[0] * s), f32(c[1] * s), f32(c[2] * s));
+  });
+  b('VectorLength', (L) {
+    comps(L, 1, 0);
+    return pushN(L, Vec.lengthOf(c[0], c[1], c[2]));
+  });
   b('VectorLengthSq', (L) => pushN(L, vec(L, 1).lengthSq));
-  b('VectorDistance', (L) {
-    final d = vec(L, 1) - vec(L, 2);
-    return pushN(L, math.sqrt(d.lengthSqYx));
+  // `(dy² + dx²) + dz²` of the difference (Vec.lengthSqYx).
+  double distanceSq(LuaThread L) {
+    comps(L, 1, 0);
+    comps(L, 2, 3);
+    final dx = f32(c[0] - c[3]), dy = f32(c[1] - c[4]), dz = f32(c[2] - c[5]);
+    return f32(f32(f32(dy * dy) + f32(dx * dx)) + f32(dz * dz));
+  }
+
+  b('VectorDistance', (L) => pushN(L, math.sqrt(distanceSq(L))));
+  b('VectorDistanceSq', (L) => pushN(L, distanceSq(L)));
+  b('VectorDot', (L) {
+    comps(L, 1, 0);
+    comps(L, 2, 3);
+    // `(a.y·b.y + a.x·b.x) + a.z·b.z` (Vec.dot).
+    return pushN(
+      L,
+      f32(f32(f32(c[1] * c[4]) + f32(c[0] * c[3])) + f32(c[2] * c[5])),
+    );
   });
-  b('VectorDistanceSq', (L) {
-    final d = vec(L, 1) - vec(L, 2);
-    return pushN(L, d.lengthSqYx);
-  });
-  b('VectorDot', (L) => pushN(L, vec(L, 1).dot(vec(L, 2))));
   b('VectorCross', (L) => pushV(L, vec(L, 1).cross(vec(L, 2))));
   b('VectorNormalize', (L) {
     final target = L.getTop() >= 2 ? num(L, 2) : 1.0;

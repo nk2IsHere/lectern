@@ -70,9 +70,7 @@ class _SessionNodes implements AgentNodes {
     // and their objects per anchored agent a frame, and the anchor's memo
     // made again since it keys on the lists).
     final p = a.position, q = a.rotation;
-    if (p.length == 3 &&
-        q.length == 4 &&
-        _same(p[0], px) &&
+    if (_same(p[0], px) &&
         _same(p[1], py) &&
         _same(p[2], pz) &&
         _same(q[0], qx) &&
@@ -81,8 +79,7 @@ class _SessionNodes implements AgentNodes {
         _same(q[3], qw)) {
       return;
     }
-    a.localPos = Vec(px, py, pz);
-    a.localQuat = Quat(qx, qy, qz, qw);
+    a.setLocal(px, py, pz, qx, qy, qz, qw);
   }
 
   /// The same double, signs of zero included.

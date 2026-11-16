@@ -35,16 +35,11 @@ class LookAtConstraint {
 
 /// The solver's output: the raw angles, the constrained angles (degrees) and
 /// the normalised axis positions x, y in [−1, 1].
+/// A look-at keeps one and solves into it each frame ([solveLookAtInto];
+/// perf: a solution per look-at a frame).
 class LookAtSolution {
-  const LookAtSolution(
-    this.yaw,
-    this.pitch,
-    this.yawC,
-    this.pitchC,
-    this.x,
-    this.y,
-  );
-  final double yaw, pitch, yawC, pitchC, x, y;
+  LookAtSolution(this.yaw, this.pitch, this.yawC, this.pitchC, this.x, this.y);
+  double yaw, pitch, yawC, pitchC, x, y;
 }
 
 /// An axis source: a chore or an animation file (AnimOrChore).
@@ -196,7 +191,7 @@ void _pick(List<LookAtConstraint> constraints, double a, int axis) {
       value = a;
     } else {
       dist = a < mn ? mn - a : a - mx;
-      value = a.clamp(mn, mx);
+      value = _clamp(a, mn, mx);
     }
     if (dist < bestDist) {
       bestDist = dist;
@@ -224,15 +219,38 @@ LookAtSolution solveLookAt(
   LookAtSolution? previous,
   double dt = 0,
 }) {
+  final out = LookAtSolution(
+    0,
+    0,
+    previous?.yawC ?? 0,
+    previous?.pitchC ?? 0,
+    0,
+    0,
+  );
+  solveLookAtInto(out, d, constraints, maxPerSecond, previous != null, dt);
+  return out;
+}
+
+/// [solveLookAt] into [out], which holds the previous solution when
+/// [hasPrevious] (its constrained angles are the rate limit's start).
+/// Positional and without closures or `clamp` (perf: each boxed doubles).
+void solveLookAtInto(
+  LookAtSolution out,
+  Vector3 d,
+  List<LookAtConstraint> constraints,
+  double maxPerSecond,
+  bool hasPrevious,
+  double dt,
+) {
   var h = math.sqrt(d.x * d.x + d.z * d.z);
   if (h * h - 1e-20 < 0) h = 1;
   var c = d.z / h;
   if (1 - c < 0) c = 1;
   final sign = d.x > 0 ? 1.0 : (d.x < 0 ? -1.0 : 0.0);
-  var yaw = sign * libm.acos(c.clamp(-1.0, 1.0)) * _deg;
+  var yaw = sign * libm.acos(_clamp(c, -1.0, 1.0)) * _deg;
   var l = d.length;
   if (l * l - 1e-20 < 0) l = 1;
-  final pitch = libm.asin((d.y / l).clamp(-1.0, 1.0)) * _deg;
+  final pitch = libm.asin(_clamp(d.y / l, -1.0, 1.0)) * _deg;
   while (yaw < -180) {
     yaw += 360;
   }
@@ -247,26 +265,30 @@ LookAtSolution solveLookAt(
   _pick(constraints, pitch, 1);
   var pitchC = _picked[0];
   final minUp = _picked[1], maxUp = _picked[2];
-  if (maxPerSecond != 0 && previous != null) {
+  if (maxPerSecond != 0 && hasPrevious) {
     final step = maxPerSecond * dt;
-    yawC = yawC.clamp(previous.yawC - step, previous.yawC + step);
-    pitchC = pitchC.clamp(previous.pitchC - step, previous.pitchC + step);
+    yawC = _clamp(yawC, out.yawC - step, out.yawC + step);
+    pitchC = _clamp(pitchC, out.pitchC - step, out.pitchC + step);
   }
-  double norm(double a, double mn, double mx) {
-    final v = a < 0
-        ? (mn == 0 ? 0.0 : (a - mn) / (-mn) - 1)
-        : (mx == 0 ? 1.0 : a / mx);
-    return v.clamp(-1.0, 1.0);
-  }
+  out
+    ..yaw = yaw
+    ..pitch = pitch
+    ..yawC = yawC
+    ..pitchC = pitchC
+    ..x = _norm(yawC, minLR, maxLR)
+    ..y = _norm(pitchC, minUp, maxUp);
+}
 
-  return LookAtSolution(
-    yaw,
-    pitch,
-    yawC,
-    pitchC,
-    norm(yawC, minLR, maxLR),
-    norm(pitchC, minUp, maxUp),
-  );
+/// `v.clamp(lo, hi)` on doubles, unboxed.
+@pragma('vm:prefer-inline')
+double _clamp(double v, double lo, double hi) =>
+    v < lo ? lo : (v > hi ? hi : v);
+
+double _norm(double a, double mn, double mx) {
+  final v = a < 0
+      ? (mn == 0 ? 0.0 : (a - mn) / (-mn) - 1)
+      : (mx == 0 ? 1.0 : a / mx);
+  return _clamp(v, -1.0, 1.0);
 }
 
 /// The Rotate Host Node value's rotation: `Quaternion::SetEuler` of
