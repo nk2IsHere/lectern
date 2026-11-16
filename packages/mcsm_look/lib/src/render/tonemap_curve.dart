@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 double _f(double x) => ucrt.r32(x);
@@ -33,47 +35,75 @@ class TonemapCurve {
 /// 0.001 above it, toe and shoulder strengths clamped to [0, 0.99], and one
 /// of two piecewise rational forms picked by the sign.
 TonemapCurve solveTonemap(TonemapKeys k) {
+  final out = Float64List(9);
+  solveTonemapInto(
+    k.black,
+    k.white,
+    k.pivot,
+    k.shoulder,
+    k.toe,
+    k.negative,
+    out,
+  );
+  return TonemapCurve(
+    List.of(Float64List.sublistView(out, 0, 4)),
+    List.of(Float64List.sublistView(out, 4, 8)),
+    out[8],
+  );
+}
+
+/// [solveTonemap] of the keys given one by one, into [out]: the toe vector
+/// at 0–3, the shoulder vector at 4–7, the cutoff at 8 (perf: two lists and
+/// a curve per solve, eight solves a frame).
+void solveTonemapInto(
+  double black,
+  double white,
+  double pivot,
+  double shoulder,
+  double toe,
+  bool negative,
+  Float64List out,
+) {
   final eps = _f(0.001);
-  final b = k.black >= 0 ? _f(k.black) : 0.0;
-  var p = _f(k.pivot);
+  final b = black >= 0 ? _f(black) : 0.0;
+  var p = _f(pivot);
   if (_f(p - _f(b + eps)) < 0) p = _f(b + eps);
-  var w = _f(k.white);
+  var w = _f(white);
   if (_f(w - _f(p + eps)) < 0) w = _f(p + eps);
   final lim = _f(0.99);
-  var t = _f(1 - _f(k.toe));
+  var t = _f(1 - _f(toe));
   if (t < 0) t = 0;
   if (_f(t - lim) >= 0) t = lim;
-  var s = k.shoulder >= 0 ? _f(k.shoulder) : 0.0;
+  var s = shoulder >= 0 ? _f(shoulder) : 0.0;
   s = _f(s - lim) >= 0 ? lim : s;
   final wp = _f(w - p);
-  if (!k.negative) {
+  out[8] = p;
+  if (!negative) {
     final omt = _f(1 - t), oms = _f(1 - s);
     final a = _f(_f(p - b) * omt);
     final kk = _f(a / _f(_f(wp * oms) + a));
-    final toe = [
-      _f(omt * kk),
-      _f(_f(kk * b) * _f(t - 1)),
-      -t,
-      _f(p - _f(omt * b)),
-    ];
-    final shoulder = [
-      _f(_f(kk * s) + _f(1 - kk)),
-      _f(_f(_f(_f(kk * w) * oms) + _f(_f(kk - 1) * p)) - _f(kk * p)),
-      s,
-      _f(_f(oms * w) - p),
-    ];
-    return TonemapCurve(toe, shoulder, p);
+    out
+      ..[0] = _f(omt * kk)
+      ..[1] = _f(_f(kk * b) * _f(t - 1))
+      ..[2] = -t
+      ..[3] = _f(p - _f(omt * b))
+      ..[4] = _f(_f(kk * s) + _f(1 - kk))
+      ..[5] = _f(_f(_f(_f(kk * w) * oms) + _f(_f(kk - 1) * p)) - _f(kk * p))
+      ..[6] = s
+      ..[7] = _f(_f(oms * w) - p);
+    return;
   }
   final omt = _f(1 - t), oms = _f(1 - s);
   final a = _f(_f(p - b) * oms);
   final kk = _f(a / _f(_f(wp * omt) + a));
   final omk = _f(1 - kk);
-  final toe = [kk, -_f(kk * b), t, _f(_f(omt * p) - b)];
-  final shoulder = [
-    _f(_f(omk * oms) - _f(kk * s)),
-    _f(_f(_f(kk * w) - _f(_f(kk * p) * oms)) - _f(_f(omk * p) * oms)),
-    -s,
-    _f(w - _f(oms * p)),
-  ];
-  return TonemapCurve(toe, shoulder, p);
+  out
+    ..[0] = kk
+    ..[1] = -_f(kk * b)
+    ..[2] = t
+    ..[3] = _f(_f(omt * p) - b)
+    ..[4] = _f(_f(omk * oms) - _f(kk * s))
+    ..[5] = _f(_f(_f(kk * w) - _f(_f(kk * p) * oms)) - _f(_f(omk * p) * oms))
+    ..[6] = -s
+    ..[7] = _f(w - _f(oms * p));
 }

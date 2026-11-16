@@ -69,7 +69,8 @@ void addPost(BuildFrame f) {
       frame,
       f.index.members[13]!,
       gathered: gathered ??= postGather(frame),
-    ).bytes;
+      ring: f.context.slots?.frame,
+    );
   }
 
   final postFull = post(w, h), postHalf = post(hw, hh);

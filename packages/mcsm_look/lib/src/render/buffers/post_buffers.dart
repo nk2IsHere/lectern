@@ -1,8 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../constant_block.dart';
 import '../tonemap_curve.dart';
-import 'scene_buffers.dart' show gammaToLinear;
 
 double _f(double x) => ucrt.r32(x);
 double _max0(double v) => v >= 0 ? v : 0;
@@ -58,11 +59,17 @@ class PostFrame {
 
 /// The post parameters the view builds before the fill, in the exe's
 /// defaults where a key does not reach them (formats/s2/frame.md
-/// "BufferPost").
+/// "BufferPost"). One object, refilled by each gather ([reset] first).
 class _PostParams {
   double levelWhite = 0, levelBlack = 0, levelIntensity = 0, tonemap = 0;
-  late TonemapKeys near, far;
-  late List<TonemapKeys> rgbNear, rgbFar;
+
+  /// The near and far curves' keys: black, white, pivot, shoulder, toe and
+  /// 1 for a negative sign; per channel (r, g, b) the RGB curves', six each.
+  final near = Float64List(6), far = Float64List(6);
+  final rgbNear = Float64List(18), rgbFar = Float64List(18);
+
+  /// The fill's tonemap solves (solveTonemapInto), nine values each.
+  final solved = Float64List(27);
   double bloomThreshold = 0, bloomIntensity = 0;
   double dofNear = 0, dofFar = 0, focusNear = 0, focusFar = 0;
   double nearFalloff = 0, farFalloff = 0, nearMax = 0, farMax = 0;
@@ -73,44 +80,126 @@ class _PostParams {
   double bokehBrightness = 0.25, bokehDelta = 0.075, bokehBlur = 0.25;
   double bokehMin = 0.005, bokehMax = 0.025;
   double vignetteMax = 0, resolution = 0, farResolution = 0;
-  List<double> vignetteTint = [0, 0, 0, 1];
+  final vignetteTint = Float64List(4);
   double vignetteFalloff = 0, vignetteCenter = 0, vignetteCorners = 0;
-  List<double> radialTint = [0, 0, 0, 1];
+  final radialTint = Float64List(4);
   double radialIn = 0, radialOut = 0, radialIntensity = 0, radialScale = 0;
   double far188 = 0, focal = 0, motion = 0, coverage = 0, farBlur = 0;
   bool fovAdjust = false;
   double linearDepthOffset = 0;
+
+  /// Back to a new object's values.
+  void reset() {
+    levelWhite = levelBlack = levelIntensity = tonemap = 0;
+    bloomThreshold = bloomIntensity = 0;
+    dofNear = dofFar = focusNear = focusFar = 0;
+    nearFalloff = farFalloff = nearMax = farMax = 0;
+    nearBlur = invNearBlur = maxCoc = farRescale = 0;
+    debug = zRange = zNear = 0;
+    nearBlurryZ = nearSharpZ = farSharpZ = farBlurryZ = 0;
+    nearScale = farScale = 0;
+    bokehBrightness = 0.25;
+    bokehDelta = 0.075;
+    bokehBlur = 0.25;
+    bokehMin = 0.005;
+    bokehMax = 0.025;
+    vignetteMax = resolution = farResolution = 0;
+    vignetteFalloff = vignetteCenter = vignetteCorners = 0;
+    radialIn = radialOut = radialIntensity = radialScale = 0;
+    far188 = focal = motion = coverage = farBlur = 0;
+    fovAdjust = false;
+    linearDepthOffset = 0;
+  }
 }
 
-TonemapKeys _curve(KeyValue s, String pre, List<double> d) => TonemapKeys(
-  _max0(_f(keyFloat(s, 'FX Tonemap ${pre}Black Point', d[0]))),
-  _max1e6(_f(keyFloat(s, 'FX Tonemap ${pre}White Point', d[1]))),
-  _f(keyFloat(s, 'FX Tonemap ${pre}Filmic Pivot', d[2])),
-  _f(keyFloat(s, 'FX Tonemap ${pre}Filmic Shoulder Intensity', d[3])),
-  _f(keyFloat(s, 'FX Tonemap ${pre}Filmic Toe Intensity', d[4])),
-  negative: keyFloat(s, 'FX Tonemap ${pre}Filmic Sign', 1) < 0,
-);
+/// The one gather's parameters (a frame's post fills use them at once).
+final _params = _PostParams();
+
+/// The curves' key names: near then far (the black and white points,
+/// pivot, shoulder and toe intensities, sign), made once.
+const _curveKeys = [
+  [
+    'FX Tonemap Black Point',
+    'FX Tonemap White Point',
+    'FX Tonemap Filmic Pivot',
+    'FX Tonemap Filmic Shoulder Intensity',
+    'FX Tonemap Filmic Toe Intensity',
+    'FX Tonemap Filmic Sign',
+  ],
+  [
+    'FX Tonemap Far Black Point',
+    'FX Tonemap Far White Point',
+    'FX Tonemap Far Filmic Pivot',
+    'FX Tonemap Far Filmic Shoulder Intensity',
+    'FX Tonemap Far Filmic Toe Intensity',
+    'FX Tonemap Far Filmic Sign',
+  ],
+];
+
+/// The RGB curves' key names, near then far, and each key's default.
+const _rgbKeys = [
+  [
+    'FX Tonemap RGB Black Points',
+    'FX Tonemap RGB White Points',
+    'FX Tonemap RGB Pivots',
+    'FX Tonemap RGB Shoulder Intensities',
+    'FX Tonemap RGB Toe Intensities',
+    'FX Tonemap RGB Signs',
+  ],
+  [
+    'FX Tonemap RGB Far Black Points',
+    'FX Tonemap RGB Far White Points',
+    'FX Tonemap RGB Far Pivots',
+    'FX Tonemap RGB Far Shoulder Intensities',
+    'FX Tonemap RGB Far Toe Intensities',
+    'FX Tonemap RGB Far Signs',
+  ],
+];
+const _rgbDefaults = [0.0, 1.0, 0.5, 0.0, 0.0, 1.0];
+
+/// One curve's keys into [out] (black 0, white 1, pivot 0.5, shoulder and
+/// toe 0 by default).
+void _curveInto(KeyValue s, List<String> n, Float64List out) {
+  out
+    ..[0] = _max0(_f(keyFloat(s, n[0], 0)))
+    ..[1] = _max1e6(_f(keyFloat(s, n[1], 1)))
+    ..[2] = _f(keyFloat(s, n[2], 0.5))
+    ..[3] = _f(keyFloat(s, n[3], 0))
+    ..[4] = _f(keyFloat(s, n[4], 0))
+    ..[5] = keyFloat(s, n[5], 1) < 0 ? 1 : 0;
+}
 
 double _max1e6(double v) => _f(v - _f(1e-6)) >= 0 ? v : _f(1e-6);
 
-List<TonemapKeys> _rgb(KeyValue s, String pre) {
-  List<double> v(String k, double d) => [
-    for (final x in keyVector(s, 'FX Tonemap RGB $pre$k', [d, d, d])) _f(x),
-  ];
-  final b = v('Black Points', 0), w = v('White Points', 1);
-  final p = v('Pivots', 0.5), sh = v('Shoulder Intensities', 0);
-  final t = v('Toe Intensities', 0), sg = v('Signs', 1);
-  return [
-    for (var i = 0; i < 3; i++)
-      TonemapKeys(
-        _max0(b[i]),
-        _max0(w[i]),
-        _max0(p[i]),
-        _max0(sh[i]),
-        _max0(t[i]),
-        negative: sg[i] < 0,
-      ),
-  ];
+/// Element [i] of key value [v] as keyVector reads it, else [d].
+double _at(Object? v, int i, double d) =>
+    v is List && i < v.length && v[i] is num ? (v[i] as num).toDouble() : d;
+
+/// The three RGB curves' keys into [out], six per channel.
+void _rgbInto(KeyValue s, List<String> n, Float64List out) {
+  for (var k = 0; k < 6; k++) {
+    final v = s(n[k]), d = _rgbDefaults[k];
+    for (var i = 0; i < 3; i++) {
+      final x = _f(_at(v, i, d));
+      out[i * 6 + k] = k == 5 ? (x < 0 ? 1 : 0) : _max0(x);
+    }
+  }
+}
+
+/// A tint key (four values, [d] by default) into [out], each to float32.
+void _tintInto(KeyValue keys, String key, List<double> d, Float64List out) {
+  final v = keys(key);
+  for (var i = 0; i < 4; i++) {
+    out[i] = _f(_at(v, i, d[i]));
+  }
+}
+
+/// [gammaToLinear] in place.
+void _toLinear(Float64List c) {
+  for (var i = 0; i < 3; i++) {
+    c[i] = ucrt.powf(_f(c[i]), _f(2.2));
+  }
+  c[3] = _f(c[3]);
 }
 
 /// "Render - … DoF Blur Radius" clamp of a blur radius in pixels.
@@ -138,34 +227,29 @@ double _clampBlur(double r, RenderPrefs prefs) {
 
 _PostParams _gather(PostFrame f) {
   final s = f.scene, c = f.camera;
-  final p = _PostParams();
+  final p = _params..reset();
   p.levelWhite = _f(keyFloat(s, 'FX Levels White Point', 1));
   p.levelBlack = _f(keyFloat(s, 'FX Levels Black Point', 0));
   p.levelIntensity = _f(keyFloat(s, 'FX Levels Intensity', 1));
   final tonemap = _f(keyFloat(s, 'FX Tonemap Intensity', 0));
   p.tonemap = -tonemap >= 0 ? 0.0 : tonemap;
-  p.near = _curve(s, '', const [0, 1, 0.5, 0, 0]);
-  p.far = _curve(s, 'Far ', const [0, 1, 0.5, 0, 0]);
-  p.rgbNear = _rgb(s, '');
-  p.rgbFar = _rgb(s, 'Far ');
+  _curveInto(s, _curveKeys[0], p.near);
+  _curveInto(s, _curveKeys[1], p.far);
+  _rgbInto(s, _rgbKeys[0], p.rgbNear);
+  _rgbInto(s, _rgbKeys[1], p.rgbFar);
   p.bloomThreshold = _f(keyFloat(s, 'FX Bloom Threshold', 1));
   p.bloomIntensity = _f(keyFloat(s, 'FX Bloom Intensity', 0));
-  p.radialTint = [
-    for (final v in keyVector(c, 'FX Radial Blur Tint', const [1, 1, 1, 1]))
-      _f(v),
-  ];
-  double clamp(double v, double hi) {
-    final x = v >= 0 ? v : 0.0;
-    return _f(x - hi) >= 0 ? hi : x;
-  }
-
-  p.radialTint[3] = clamp(
+  _tintInto(c, 'FX Radial Blur Tint', const [1, 1, 1, 1], p.radialTint);
+  p.radialTint[3] = _clampTo(
     _f(keyFloat(c, 'FX Radial Blur Tint Intensity', 1)),
     2,
   );
-  p.radialIn = clamp(_f(keyFloat(c, 'FX Radial Blur In Radius', 0)), 1);
-  p.radialOut = clamp(_f(keyFloat(c, 'FX Radial Blur Out Radius', 1)), 1);
-  p.radialIntensity = clamp(_f(keyFloat(c, 'FX Radial Blur Intensity', 1)), 2);
+  p.radialIn = _clampTo(_f(keyFloat(c, 'FX Radial Blur In Radius', 0)), 1);
+  p.radialOut = _clampTo(_f(keyFloat(c, 'FX Radial Blur Out Radius', 1)), 1);
+  p.radialIntensity = _clampTo(
+    _f(keyFloat(c, 'FX Radial Blur Intensity', 1)),
+    2,
+  );
   p.radialScale = _max0(_f(keyFloat(c, 'FX Radial Blur Scale', 0)));
   p.motion = _f(keyFloat(c, 'FX Motion Blur Intensity', 1));
   p.far188 = _f(f.far);
@@ -176,15 +260,19 @@ _PostParams _gather(PostFrame f) {
   p.focal = _f(1 / _f(ucrt.tanf(_f(fov * 0.5)) * 2));
   p.linearDepthOffset = _f(keyFloat(s, 'FX Force Linear Depth Offset', 0));
   _dof(f, p);
-  p.vignetteTint = [
-    for (final v in keyVector(s, 'FX Vignette Tint', const [0, 0, 0, 1])) _f(v),
-  ];
+  _tintInto(s, 'FX Vignette Tint', const [0, 0, 0, 1], p.vignetteTint);
   p.vignetteFalloff = _f(keyFloat(s, 'FX Vignette Falloff', 0));
   p.vignetteCenter = _f(keyFloat(s, 'FX Vignette Center', 0));
   p.vignetteCorners = _f(keyFloat(s, 'FX Vignette Corners', 0));
-  p.radialTint = gammaToLinear(p.radialTint);
-  p.vignetteTint = gammaToLinear(p.vignetteTint);
+  _toLinear(p.radialTint);
+  _toLinear(p.vignetteTint);
   return p;
+}
+
+/// [v] from 0 up to [hi].
+double _clampTo(double v, double hi) {
+  final x = v >= 0 ? v : 0.0;
+  return _f(x - hi) >= 0 ? hi : x;
 }
 
 /// The depth-of-field block: the camera's keys when its "Depth Of Field
@@ -293,10 +381,11 @@ void _dof(PostFrame f, _PostParams p) {
 /// field of view and prefs (the full and half size blocks read the keys
 /// once). The block is filled in scratch and kept per member table and size
 /// while its bytes hold (perf: two gathers and two blocks a frame).
-ConstantBlock buildBufferPost(
+Uint8List buildBufferPost(
   PostFrame frame,
   Map<String, BufferMember> members, {
   Object? gathered,
+  int? ring,
 }) {
   final p = gathered as _PostParams? ?? _gather(frame);
   final b = ConstantBlock.scratch(members);
@@ -307,44 +396,49 @@ ConstantBlock buildBufferPost(
   final invFar = _f(1 / farClip);
   final levelScalar = _f(1 / _f(p.levelWhite - p.levelBlack));
   final levelAdder = -_f(levelScalar * p.levelBlack);
-  final black = p.near.black, white = p.near.white;
+  final black = p.near[0], white = p.near[1];
   if (p.tonemap > small) {
     final t = _f(1 / (_f(p.tonemap - small) >= 0 ? p.tonemap : small));
     final x = _f(t + white);
     final a = _f(x / _f(white - black));
-    b.set('sTonemapParams', [a, _f(x - _f(a * white)), 0, t]);
+    b.put4('sTonemapParams', a, _f(x - _f(a * white)), 0, t);
   } else {
     final t = _f(1 / _f(white - black));
     final o = -_f(t * black);
-    b.set('sTonemapParams', [o, o, o, t]);
+    b.put4('sTonemapParams', o, o, o, t);
   }
-  final near = solveTonemap(p.near), far = solveTonemap(p.far);
-  List<double> less(List<double> x, List<double> y) => [
-    for (var i = 0; i < 4; i++) _f(x[i] - y[i]),
-  ];
-  b.set('sTonemapToeCoeff', near.toe);
-  b.put('sTonemapCutoff', near.cutoff);
-  b.set('sTonemapShoulderCoeff', less(near.shoulder, near.toe));
-  b.set('sTonemapFarToeCoeff', far.toe);
-  b.put('sTonemapFarCutoff', far.cutoff);
-  b.set('sTonemapFarShoulderCoeff', less(far.shoulder, far.toe));
-  b.set('sTonemapRGBWhitePoint', [white, white, white]);
-  b.put('sTonemapWhitePoint', white);
-  final farWhite = p.far.white;
-  b.set('sTonemapRGBFarWhitePoint', [farWhite, farWhite, farWhite]);
-  b.put('sTonemapFarWhitePoint', farWhite);
-  for (final (keys, pre) in [(p.rgbNear, ''), (p.rgbFar, 'Far')]) {
-    final c = [for (final k in keys) solveTonemap(k)];
-    for (var j = 0; j < 4; j++) {
-      b.set('sTonemapRGB${pre}ToeCoeffs', [
-        for (final x in c) x.toe[j],
-      ], element: j);
-      b.set('sTonemapRGB${pre}ShoulderCoeffs', [
-        for (final x in c) _f(x.shoulder[j] - x.toe[j]),
-      ], element: j);
-    }
-    b.set('sTonemapRGB${pre}Cutoffs', [for (final x in c) x.cutoff]);
-  }
+  final c = p.solved;
+  _solve(p.near, 0, c);
+  b
+    ..put4('sTonemapToeCoeff', c[0], c[1], c[2], c[3])
+    ..put('sTonemapCutoff', c[8])
+    ..put4(
+      'sTonemapShoulderCoeff',
+      _f(c[4] - c[0]),
+      _f(c[5] - c[1]),
+      _f(c[6] - c[2]),
+      _f(c[7] - c[3]),
+    );
+  _solve(p.far, 0, c);
+  b
+    ..put4('sTonemapFarToeCoeff', c[0], c[1], c[2], c[3])
+    ..put('sTonemapFarCutoff', c[8])
+    ..put4(
+      'sTonemapFarShoulderCoeff',
+      _f(c[4] - c[0]),
+      _f(c[5] - c[1]),
+      _f(c[6] - c[2]),
+      _f(c[7] - c[3]),
+    );
+  b
+    ..put3('sTonemapRGBWhitePoint', white, white, white)
+    ..put('sTonemapWhitePoint', white);
+  final farWhite = p.far[1];
+  b
+    ..put3('sTonemapRGBFarWhitePoint', farWhite, farWhite, farWhite)
+    ..put('sTonemapFarWhitePoint', farWhite);
+  _rgbCurves(b, p.rgbNear, c, _rgbNames[0]);
+  _rgbCurves(b, p.rgbFar, c, _rgbNames[1]);
   b.put('sLevelScalar', levelScalar);
   b.put('sLevelAdder', levelAdder);
   final intensity = _f(p.levelIntensity - small) >= 0
@@ -398,8 +492,10 @@ ConstantBlock buildBufferPost(
   b.put('sVignetteFalloff', p.vignetteFalloff);
   b.put('sVignetteStart', p.vignetteCenter);
   b.put('sVignetteRange', _max0(_f(p.vignetteCorners - p.vignetteCenter)));
-  b.set('sVignetteTint', p.vignetteTint);
-  b.set('sRadialBlurTint', p.radialTint);
+  final vt = p.vignetteTint, rt = p.radialTint;
+  b
+    ..put4('sVignetteTint', vt[0], vt[1], vt[2], vt[3])
+    ..put4('sRadialBlurTint', rt[0], rt[1], rt[2], rt[3]);
   b.put('sRadialBlurInRadius', p.radialIn);
   final delta = _f(p.radialOut - p.radialIn);
   b.put(
@@ -415,24 +511,103 @@ ConstantBlock buildBufferPost(
   var motion = _f(p.motion / step);
   if (!(motion >= 0)) motion = 0;
   b.put('sMotionBlurIntensity', _f(motion - 1) >= 0 ? 1 : motion);
-  b.set('sFxaaConsoleRcpFrameOpt', [
-    _f(rw * -0.5), _f(rh * -0.5), _f(rw * 0.5), _f(rh * 0.5), //
-  ]);
-  b.set('sFxaaConsoleRcpFrameOpt2', [
-    _f(rw * -2), _f(rh * -2), _f(rw * 2), _f(rh * 2), //
-  ]);
-  b.set('sFxaaConsole360RcpFrameOpt2', [
-    _f(rw * 8), _f(rh * 8), _f(rw * -4), _f(rh * -4), //
-  ]);
-  b.set('sFxaaConsole360ConstDir', [1, -1, 0.25, -0.25]);
-  final kept = _keptPost[members] ??= {};
+  b
+    ..put4(
+      'sFxaaConsoleRcpFrameOpt',
+      _f(rw * -0.5),
+      _f(rh * -0.5),
+      _f(rw * 0.5),
+      _f(rh * 0.5),
+    )
+    ..put4(
+      'sFxaaConsoleRcpFrameOpt2',
+      _f(rw * -2),
+      _f(rh * -2),
+      _f(rw * 2),
+      _f(rh * 2),
+    )
+    ..put4(
+      'sFxaaConsole360RcpFrameOpt2',
+      _f(rw * 8),
+      _f(rh * 8),
+      _f(rw * -4),
+      _f(rh * -4),
+    )
+    ..put4('sFxaaConsole360ConstDir', 1, -1, 0.25, -0.25);
   final key = frame.width << 16 | frame.height;
+  // In a ring per member table and size for the frame [ring] (its blocks
+  // are bound by the full-screen keep, which compares and copies them).
+  if (ring != null) {
+    final r = (_rings[members] ??= {})[key] ??= BlockRing();
+    if (r.give(b, ring, overwrite: false) case final bytes?) return bytes;
+  }
+  final kept = _keptPost[members] ??= {};
   final had = kept[key];
-  if (had != null && had.sameAs(b)) return had;
-  return kept[key] = ConstantBlock(members)..scalars.setAll(0, b.scalars);
+  if (had != null && had.sameAs(b)) return had.bytes;
+  return (kept[key] = ConstantBlock(
+    members,
+  )..scalars.setAll(0, b.scalars)).bytes;
 }
 
 final _keptPost = Expando<Map<int, ConstantBlock>>('kept post blocks');
+final _rings = Expando<Map<int, BlockRing>>('post block rings');
+
+/// Curve keys [k] (from [at]) solved into [out].
+void _solve(Float64List k, int at, Float64List out) => solveTonemapInto(
+  k[at],
+  k[at + 1],
+  k[at + 2],
+  k[at + 3],
+  k[at + 4],
+  k[at + 5] != 0,
+  out,
+);
+
+/// The RGB curves of [keys] (three, six keys each) into their members
+/// [names] (toe coefficients, shoulder coefficients, cutoffs), solved in
+/// [c] (27 values).
+void _rgbCurves(
+  ConstantBlock b,
+  Float64List keys,
+  Float64List c,
+  List<String> names,
+) {
+  for (var i = 0; i < 3; i++) {
+    solveTonemapInto(
+      keys[i * 6],
+      keys[i * 6 + 1],
+      keys[i * 6 + 2],
+      keys[i * 6 + 3],
+      keys[i * 6 + 4],
+      keys[i * 6 + 5] != 0,
+      _rgbSolved[i],
+    );
+  }
+  final r = _rgbSolved[0], g = _rgbSolved[1], bl = _rgbSolved[2];
+  for (var j = 0; j < 4; j++) {
+    b
+      ..put3(names[0], r[j], g[j], bl[j], element: j)
+      ..put3(
+        names[1],
+        _f(r[4 + j] - r[j]),
+        _f(g[4 + j] - g[j]),
+        _f(bl[4 + j] - bl[j]),
+        element: j,
+      );
+  }
+  b.put3(names[2], r[8], g[8], bl[8]);
+}
+
+final _rgbSolved = [Float64List(9), Float64List(9), Float64List(9)];
+
+const _rgbNames = [
+  ['sTonemapRGBToeCoeffs', 'sTonemapRGBShoulderCoeffs', 'sTonemapRGBCutoffs'],
+  [
+    'sTonemapRGBFarToeCoeffs',
+    'sTonemapRGBFarShoulderCoeffs',
+    'sTonemapRGBFarCutoffs',
+  ],
+];
 
 /// The keys' part of BufferPost for [f] (buildBufferPost's `gathered`).
 Object postGather(PostFrame f) => _gather(f);

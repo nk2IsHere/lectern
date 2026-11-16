@@ -87,8 +87,8 @@ class ConstantBlock {
   }
 
   /// Writes three floats from the start of [name].
-  void put3(String name, double a, double b, double c) {
-    final at = _at(name, 0);
+  void put3(String name, double a, double b, double c, {int element = 0}) {
+    final at = _at(name, element);
     scalars
       ..[at] = a
       ..[at + 1] = b
