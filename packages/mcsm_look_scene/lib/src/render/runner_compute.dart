@@ -128,13 +128,13 @@ extension _RunnerCompute on FrameRunner {
         case final InlineBuffer b when b.format != null:
           pass.bindTexelBuffer(
             slots.texels[name] ??= _texelSlot(shader, name),
-            _inline(b.bytes),
+            _storageInline(c.name, name, b.bytes),
             _formatOf(b.format!),
           );
         case final InlineBuffer b:
           pass.bindStorageBuffer(
             slots.buffers[name] ??= _bufferSlot(shader, name),
-            _inline(b.bytes),
+            _storageInline(c.name, name, b.bytes),
           );
         case final BufferRef r when r.format != null:
           pass.bindTexelBuffer(
@@ -162,6 +162,13 @@ extension _RunnerCompute on FrameRunner {
     _sinceBarrier.add(access);
     return pass;
   }
+
+  /// An inline storage buffer's view: bound by role ([FrameRole]; the
+  /// skin batch's tables), this frame's bytes for it.
+  gpu.BufferView _storageInline(String dispatch, String name, Uint8List b) =>
+      b.isEmpty && _frameBlocks[b] != null
+      ? _frameInline(dispatch, name, _frameBlocks[b]!)
+      : _inline(b);
 
   /// [shader]'s lookups for its dispatches, made on its first (a closure
   /// at the call made a context for every dispatch).

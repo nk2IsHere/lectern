@@ -70,7 +70,7 @@ Map<String, Object?> planToJson(
       for (final MapEntry(:key, :value) in r.storage.entries)
         key: switch (value) {
           InlineBuffer(:final bytes, :final format) => {
-            'inline': putBlob(bytes),
+            'inline': putBlob(p.block(bytes)),
             'format': ?format,
           },
           ImageRef(:final target, :final mip, :final layer) => {

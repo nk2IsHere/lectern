@@ -38,14 +38,24 @@ final class _SkinPool {
 }
 
 final class _KeptBatch {
-  _KeptBatch(String key) : role = FrameRole('skin batch $key');
+  _KeptBatch(String key)
+    : role = FrameRole('skin batch $key'),
+      meshRole = FrameRole('skin batch meshes $key'),
+      groupRole = FrameRole('skin batch groups $key');
   final FrameRole role;
+
+  /// The mesh and group tables, bound by role from this batch's own
+  /// scratch, so a skinned set that changes (a mouth mesh toggling with
+  /// lip sync) leaves the dispatch as it was and copies no table (perf:
+  /// both tables copied on a quarter of the frames).
+  final FrameRole meshRole, groupRole;
+  Uint32List rows = Uint32List(256), groups = Uint32List(1024);
+  int groupCount = -1;
 
   /// The palettes and object rows, written in place each frame (a plan's
   /// role bytes are copied when it is sent, before the next frame is
   /// built): a new buffer a frame was megabytes of garbage a second.
   Float32List texels = Float32List(0);
-  Uint8List? meshes, groups;
   DispatchPlan? plan;
 
   /// The sources view [plan] binds.
@@ -125,8 +135,8 @@ DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {
   // its first member (three vec4s).
   if (keep.texels.length < floats) keep.texels = Float32List(floats * 2);
   final texels = keep.texels;
-  if (_rows.length < n0 * 12) _rows = Uint32List(n0 * 24);
-  final rows = _rows..fillRange(0, n0 * 12, 0);
+  if (keep.rows.length < n0 * 12) keep.rows = Uint32List(n0 * 24);
+  final rows = keep.rows..fillRange(0, n0 * 12, 0);
   var groupCount = 0;
   var at = 0;
   for (var i = 0; i < n0; i++) {
@@ -145,10 +155,10 @@ DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {
       ..[i * 12 + 6] = at >> 2
       ..[i * 12 + 8] = groupCount;
     final g = (n + 63) >> 6;
-    if (_groups.length < groupCount + g) {
-      _groups = Uint32List((groupCount + g) * 2)..setAll(0, _groups);
+    if (keep.groups.length < groupCount + g) {
+      keep.groups = Uint32List((groupCount + g) * 2)..setAll(0, keep.groups);
     }
-    _groups.fillRange(groupCount, groupCount + g, i);
+    keep.groups.fillRange(groupCount, groupCount + g, i);
     groupCount += g;
     at += palette.length;
   }
@@ -164,30 +174,26 @@ DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {
     at += 12;
   }
   f.context.buffer(skinBatchOut, pool.outBytes);
-  final rowBytes = Uint8List.sublistView(rows, 0, n0 * 12);
-  final groupBytes = Uint8List.sublistView(_groups, 0, groupCount);
-  // The tables as last frame's objects while they hold byte for byte (most
-  // frames keep the same skinned set), so the dispatch is kept too.
-  final meshes = _same(keep.meshes, rowBytes)
-      ? keep.meshes!
-      : Uint8List.fromList(rowBytes);
-  final groupTable = _same(keep.groups, groupBytes)
-      ? keep.groups!
-      : Uint8List.fromList(groupBytes);
+  final meshes = f.context.role(
+    keep.meshRole,
+    Uint8List.sublistView(rows, 0, n0 * 12),
+  );
+  final groupTable = f.context.role(
+    keep.groupRole,
+    Uint8List.sublistView(keep.groups, 0, groupCount),
+  );
   final palettes = f.context.role(
     keep.role,
     Uint8List.sublistView(texels, 0, floats),
   );
   final had = keep.plan;
   if (had != null &&
-      identical(meshes, keep.meshes) &&
-      identical(groupTable, keep.groups) &&
+      keep.groupCount == groupCount &&
       identical(keep.planSources, pool.sourceView)) {
     return had;
   }
   keep
-    ..meshes = meshes
-    ..groups = groupTable
+    ..groupCount = groupCount
     ..planSources = pool.sourceView;
   return keep.plan = DispatchPlan(
     'skin batch',
@@ -211,14 +217,5 @@ DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {
 final _posed = KeptList<_Skinned>();
 final _palettes = KeptList<Float32List>();
 final _objects = KeptList<Uint8List>();
-var _rows = Uint32List(256), _groups = Uint32List(1024);
 final _objectBytes = Uint8List(48);
 final _objectFloats = Float32List.view(_objectBytes.buffer);
-
-bool _same(Uint8List? a, Uint8List b) {
-  if (a == null || a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
-}
