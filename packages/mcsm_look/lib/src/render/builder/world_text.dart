@@ -1,3 +1,5 @@
+import 'package:mcsm_kept/mcsm_kept.dart';
+
 import '../frame_plan.dart';
 import '../msvc_sort.dart';
 import 'frame_builder.dart';
@@ -18,7 +20,9 @@ const _textSub = 0x3fe;
 /// 2876–2886 the texts] Several texts sort as a render list by the blended
 /// key, as the UI views' do. [INF the order between texts]
 void addWorldTexts(BuildFrame f, RenderPassPlan into) {
-  final items = <(int, DrawPlan)>[];
+  // Keys and draws in kept lists, sorted by index (perf: a record per
+  // draw, their list, its copy and a closure a frame).
+  final keys = _keys..clear(), draws = _draws..clear();
   // Walked backwards by index (perf: a reversed iterator a frame).
   final agents = f.source.agents;
   for (var i = agents.length - 1; i >= 0; i--) {
@@ -28,16 +32,31 @@ void addWorldTexts(BuildFrame f, RenderPassPlan into) {
     final t = uiTextDraws(f, a, inScene: true);
     if (t == null) continue;
     if (t.box case final b?) {
-      items.add((blendedKey(t.layer, t.depth, _textSub), b));
+      keys.add(blendedKey(t.layer, t.depth, _textSub));
+      draws.add(b);
     }
-    for (final s in t.shadows) {
-      items.add((blendedKey(t.layer, t.depth, _textSub), s));
+    for (var k = 0; k < t.shadows.length; k++) {
+      keys.add(blendedKey(t.layer, t.depth, _textSub));
+      draws.add(t.shadows[k]);
     }
-    for (final g in t.glyphs) {
-      items.add((blendedKey(t.layer, t.depth, _textSub + 1), g));
+    for (var k = 0; k < t.glyphs.length; k++) {
+      keys.add(blendedKey(t.layer, t.depth, _textSub + 1));
+      draws.add(t.glyphs[k]);
     }
   }
-  if (items.isEmpty) return;
-  msvcSort(items, (a, b) => a.$1 < b.$1);
-  into.draws.addAll([for (final i in items) i.$2]);
+  if (keys.isEmpty) return;
+  final order = _order..clear();
+  for (var i = 0; i < keys.length; i++) {
+    order.add(i);
+  }
+  msvcSort(order, _keyLess);
+  for (var i = 0; i < order.length; i++) {
+    into.draws.add(draws[order[i]]);
+  }
 }
+
+final _keys = KeptList<int>(), _order = KeptList<int>();
+final _draws = KeptList<DrawPlan>();
+
+// The same comparisons as the items' by key, over indices.
+bool _keyLess(int a, int b) => _keys[a] < _keys[b];
