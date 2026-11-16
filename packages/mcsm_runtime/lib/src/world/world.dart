@@ -808,7 +808,16 @@ class AgentWorld {
         identical(had._byIndex, values)) {
       return had;
     }
-    return _posers[agent] = JointPoser._(sk, p, values);
+    // The world's pose of the agent moved: its poser refilled (perf: a
+    // poser per animated agent a frame); a pose given by the caller gets
+    // one of its own, so a held world poser never takes it.
+    if (pose == null && had != null && had._world) {
+      return had
+        .._sk = sk
+        .._pose = p
+        .._byIndex = values;
+    }
+    return _posers[agent] = JointPoser._(sk, p, values).._world = pose == null;
   }
 
   final _posers = <String, JointPoser>{};
@@ -852,9 +861,12 @@ class _MoverState {
 /// (AgentWorld.jointLocal).
 final class JointPoser {
   JointPoser._(this._sk, this._pose, this._byIndex);
-  final SkeletonData _sk;
-  final Map<String, JointValue> _pose;
-  final List<JointValue>? _byIndex;
+  SkeletonData _sk;
+  Map<String, JointValue> _pose;
+  List<JointValue>? _byIndex;
+
+  /// Made for the world's pose of its agent (refilled as it moves).
+  bool _world = false;
 
   /// Joint [joint] (a name or its Symbol) in the agent's root space; null
   /// without such a joint. [prefixes] as AgentWorld.jointLocal takes them.

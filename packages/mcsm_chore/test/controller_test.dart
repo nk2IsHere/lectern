@@ -372,7 +372,7 @@ void main() {
     test("a scene's time scale multiplies the advance", () {
       final c = Controller(length: 10)..play();
       c
-        ..sceneTimeScale = (() => 0.5)
+        ..sceneClock = _Clock(0.5)
         ..advance(0.1)
         ..advance(0.2);
       expect(c.time, closeTo(0.1, 1e-12));
@@ -383,7 +383,7 @@ void main() {
     test('a child follows its root\'s scene scale; at 0 it holds', () {
       final root = Controller(length: 10)..play();
       final child = Controller(length: 10, parent: root)..play();
-      root.sceneTimeScale = () => 0;
+      root.sceneClock = _Clock(0);
       for (final c in [root, child]) {
         c
           ..advance(0.1)
@@ -406,4 +406,11 @@ void main() {
     final late = Controller(length: 1, manualTime: true, parent: rc)..play();
     expect((rc.soundVolume, late.soundVolume), (0.25, 0.25));
   });
+}
+
+/// A scene clock at a fixed scale.
+final class _Clock implements SceneClock {
+  _Clock(this.timeScale);
+  @override
+  final double timeScale;
 }

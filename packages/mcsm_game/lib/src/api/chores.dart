@@ -158,7 +158,7 @@ void bindChoreApi(LuaContext ctx) {
     while (root.parent != null) {
       root = root.parent!;
     }
-    root.sceneTimeScale = GameSession.sceneScaleOf(scene);
+    root.sceneClock = scene;
   });
   setter('ControllerSetTime', (L, c) => c.setTime(L.toNumber(2) ?? 0));
   setter(

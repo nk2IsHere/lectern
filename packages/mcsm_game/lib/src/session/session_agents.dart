@@ -35,7 +35,7 @@ extension GameSessionAgents on GameSession {
     if (h == null) return;
     a.baseLayers[key] = h;
     if (file != null && file == Runtime.baseLayerAnim(value)) {
-      h.controller.sceneTimeScale ??= GameSession.sceneScaleOf(a.scene);
+      h.controller.sceneClock ??= a.scene;
     }
     if (key == 'Walk Animation - Idle') _randomiseIdle(a, h.controller);
   }

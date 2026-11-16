@@ -53,7 +53,7 @@ const realTimeLogLines = {'hitch', 'held', 'host', 'warning'};
 }
 
 /// The format version of a snapshot body.
-const gameSnapshotVersion = 11;
+const gameSnapshotVersion = 12;
 
 /// How many of the event log's last lines a snapshot keeps (a restored
 /// session's log starts with them, so a dump's log tail compares).
@@ -947,7 +947,6 @@ void _registerGame(SnapRegistry reg) {
         a[3]! as int,
       ),
     )
-    ..fn('game.sceneScale', (a) => GameSession.sceneScaleOf(a[0]! as GameScene))
     ..fn('game.footsteps', (a) {
       final f = a[0]! as Footsteps2;
       return snapFn(f.update, 'game.footsteps', [f]);

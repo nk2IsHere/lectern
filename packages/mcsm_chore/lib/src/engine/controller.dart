@@ -54,7 +54,7 @@ class Controller {
       ..values(onRemoved)
       ..values(onFinished)
       ..values(onFadeDone)
-      ..value(sceneTimeScale)
+      ..value(sceneClock)
       ..boolean(_active)
       ..boolean(_fresh)
       ..boolean(_ended)
@@ -88,7 +88,7 @@ class Controller {
     r.listInto(onRemoved, r.ref<void Function()>);
     r.listInto(onFinished, r.ref<void Function()>);
     r.listInto(onFadeDone, r.ref<void Function()>);
-    sceneTimeScale = r.ref<double Function()?>();
+    sceneClock = r.ref<SceneClock?>();
     _active = r.boolean();
     _fresh = r.boolean();
     _ended = r.boolean();
@@ -153,9 +153,11 @@ class Controller {
   /// A fade completed.
   final onFadeDone = <void Function()>[];
 
-  /// This controller's bound scene's time scale (`ControllerSetScene`,
-  /// `Chore::Play`'s first agent) — read through the root.
-  double Function()? sceneTimeScale;
+  /// This controller's bound scene (`ControllerSetScene`, `Chore::Play`'s
+  /// first agent), whose time scale it reads through the root: an object,
+  /// not a closure (a closure's double result was boxed per controller a
+  /// frame; perf).
+  SceneClock? sceneClock;
 
   Controller get root {
     var c = this;
@@ -166,7 +168,7 @@ class Controller {
   }
 
   /// S: the root's bound scene's time scale, 1 when unbound.
-  double get sceneScale => root.sceneTimeScale?.call() ?? 1;
+  double get sceneScale => root.sceneClock?.timeScale ?? 1;
 
   bool _active = false, _fresh = false, _ended = false, _finished = false;
   double _fadeFrom = 1, _fadeTo = 1, _fadeLength = 0, _fadeTime = 0;
@@ -466,4 +468,9 @@ class Controller {
       c._deactivate();
     }
   }
+}
+
+/// A scene's time scale as controllers read it (the game's scene).
+abstract interface class SceneClock {
+  double get timeScale;
 }

@@ -24,7 +24,17 @@ extension ChoreEngineLocation on ChoreEngine {
     final target = spec.targetAgent.isEmpty
         ? ''
         : ai.inst.resolveAgent(spec.targetAgent);
-    if (target != spec.targetAgent) spec = spec.withTarget(target);
+    if (target != spec.targetAgent) {
+      final had = la.remapped;
+      if (had != null &&
+          identical(la.remapOf, spec) &&
+          had.targetAgent == target) {
+        spec = had;
+      } else {
+        la.remapOf = spec;
+        spec = la.remapped = spec.withTarget(target);
+      }
+    }
     final input = lookAtInput;
     final d = input?.call(ai.sceneAgent, spec);
     if (d == null) {

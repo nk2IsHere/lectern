@@ -371,7 +371,7 @@ class GameAgent {
 
 /// A scene the slice has (`<name>.scene`), active or not. The hidden flag
 /// persists across close and activation (it lives on the cached Scene).
-class GameScene {
+class GameScene implements SceneClock {
   GameScene(this.name, this.renderPriority, List<SliceAgent> agentData)
     : _agentData = agentData;
 
@@ -398,6 +398,7 @@ class GameScene {
 
   /// `dt × time scale` accumulated while active.
   double time = 0;
+  @override
   double timeScale = 1;
   final agents = <GameAgent>[];
 
@@ -609,7 +610,13 @@ class SceneManager {
 
   /// The scene [name] (`.scene` added if missing), active or not; null when
   /// the slice doesn't have it.
-  GameScene? scene(String name) => _scenes[sceneFileName(name).toLowerCase()];
+  GameScene? scene(String name) =>
+      _scenes[_sceneKeys[name] ??= sceneFileName(name).toLowerCase()];
+
+  /// Each name's scene key (its file name, lower-cased), made once (perf:
+  /// two strings and an interpolation list per lookup; scripts look scenes
+  /// up by name many times a frame).
+  final _sceneKeys = <String, String>{};
 
   /// The scene whose file is exactly [file] (case-insensitive).
   GameScene? sceneExact(String file) => _scenes[file.toLowerCase()];

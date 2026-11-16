@@ -10,6 +10,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_snap/mcsm_snap.dart';
@@ -49,8 +50,15 @@ class DrawnAgents {
   /// Agents (lower-cased) in the shown camera's view at the last render
   /// step, and those whose skeleton mixed there (in view then, or drawn
   /// the frame before).
-  var inView = <String>{};
-  var mixed = <String>{};
+  /// Kept sets, two for [inView] in turn (perf: two sets grown from empty
+  /// and a lower-cased name per agent, a frame).
+  KeptSet<String> inView = KeptSet<String>();
+  KeptSet<String> _other = KeptSet<String>();
+  final mixed = KeptSet<String>();
+
+  /// Names lower-cased, once each.
+  final _lower = <String, String>{};
+  String _low(String name) => _lower[name] ??= name.toLowerCase();
 
   /// Whether a render step ran yet; before it every skeleton counts as
   /// mixed (the scene's first frame draws what it shows).
@@ -61,11 +69,10 @@ class DrawnAgents {
   final _bounds = <String, Float64List>{};
 
   /// Whether [agent]'s skeleton mixed in the last render step.
-  bool mixedLast(String agent) => !ready || mixed.contains(agent.toLowerCase());
+  bool mixedLast(String agent) => !ready || mixed.contains(_low(agent));
 
   /// Whether the renderer drew [agent] in the last render step (in view).
-  bool drawnLast(String agent) =>
-      !ready || inView.contains(agent.toLowerCase());
+  bool drawnLast(String agent) => !ready || inView.contains(_low(agent));
 
   /// The render step's view test: every shown agent whose render object's
   /// box, the union of its meshes' stored boxes, reaches into the camera's
@@ -76,18 +83,24 @@ class DrawnAgents {
   void update() {
     if (_scene case final s?) _source.scene = s();
     final cam = _source.camera;
-    final now = <String>{};
+    final now = _other..clear();
     if (cam != null) {
       final planes = _planes(cam);
-      for (final a in _source.agents) {
+      final agents = _source.agents;
+      for (var i = 0; i < agents.length; i++) {
+        final a = agents[i];
         if (!a.visible || a.meshes.isEmpty || _hidden(a.name)) continue;
-        if (_agentInView(a, planes)) now.add(a.name.toLowerCase());
+        if (_agentInView(a, planes)) now.add(_low(a.name));
       }
     }
     // The first pass mixes what drew last frame, the second what this
     // frame's test passes (formats/s2/frame.md "Skeletons mix only for
     // drawn agents").
-    mixed = {...now, ...inView};
+    mixed
+      ..clear()
+      ..addAll(now)
+      ..addAll(inView);
+    _other = inView;
     inView = now;
     ready = true;
   }
@@ -97,7 +110,7 @@ class DrawnAgents {
   /// and nothing draws; what drew in the last drawn frame stays marked for
   /// the next step's first pass.
   void skip() {
-    mixed = {};
+    mixed.clear();
     ready = true;
   }
 
@@ -195,8 +208,12 @@ class DrawnAgents {
 
   void snapRead(SnapReader r) {
     ready = r.boolean();
-    inView = {for (final s in r.list(r.str)) s};
-    mixed = {for (final s in r.list(r.str)) s};
+    inView
+      ..clear()
+      ..addAll(r.list(r.str));
+    mixed
+      ..clear()
+      ..addAll(r.list(r.str));
   }
 }
 

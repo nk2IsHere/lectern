@@ -490,4 +490,9 @@ class LookAtAxes {
   /// The target named no agent when the chore was instanced: the look-at
   /// never solves ([ChoreInst._lookAtTargetMissing]).
   bool targetMissing = false;
+
+  /// The spec with its target through the chore's remap, kept while the
+  /// spec and the remapped target hold (perf: a spec per look-at a frame;
+  /// not snapshotted, made again on a miss).
+  LookAtSpec? remapOf, remapped;
 }

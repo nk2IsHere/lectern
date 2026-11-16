@@ -728,11 +728,6 @@ class GameSession implements SceneHooks {
     'Project Generates Procedural Look At Targets',
   );
 
-  /// [scene]'s time scale, as a controller's root reads it
-  /// (`ControllerSetScene`; a snapshot's recipe).
-  static double Function() sceneScaleOf(GameScene scene) =>
-      snapFn(() => scene.timeScale, 'game.sceneScale', [scene]);
-
   @override
   void setUpAgent(GameAgent a) => _setUpAgent(a);
 

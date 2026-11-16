@@ -192,11 +192,11 @@ extension _GameSessionWiring on GameSession {
     // the template scene's (the pause menu's list buttons).
     runtime.chorePlayed.add((_, inst) {
       final root = inst.controller.root;
-      if (root.sceneTimeScale != null) return;
+      if (root.sceneClock != null) return;
       for (final ai in inst.agents) {
         final a = scenes.findAgent(ai.sceneAgent);
         if (a == null || !a.alive) continue;
-        root.sceneTimeScale = GameSession.sceneScaleOf(a.scene);
+        root.sceneClock = a.scene;
         return;
       }
     });
