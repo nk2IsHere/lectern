@@ -276,14 +276,20 @@ class ShaderIndex {
     int quality = 0,
   ]) {
     // Asked for by every engine pass a frame: each answer is kept by the
-    // names as asked (the programs never change).
+    // names as asked (the programs never change), and by the features
+    // object for a const list (perf: a record and a joined string per ask).
+    final byFeatures = (_engineBy[name] ??= {})[quality] ??=
+        HashMap<Iterable<String>, Program>.identity();
+    final hit = byFeatures[features];
+    if (hit != null) return hit;
     final key = (name, quality, features.join('\u0000'));
-    final had = _engineFound[key];
-    if (had != null) return had;
-    return _engineFound[key] = _engineOf(name, features, quality);
+    final p = _engineFound[key] ??= _engineOf(name, features, quality);
+    if (byFeatures.length < 64) byFeatures[features] = p;
+    return p;
   }
 
   final _engineFound = <(String, int, String), Program>{};
+  final _engineBy = <String, Map<int, Map<Iterable<String>, Program>>>{};
 
   Program _engineOf(String name, Iterable<String> features, int quality) {
     final want = features.toSet();

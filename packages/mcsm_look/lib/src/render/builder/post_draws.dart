@@ -320,8 +320,14 @@ class PostDraws {
   static final _offered = KeptMap<String, Uint8List>();
 
   /// Declares a private target of the post chain.
-  String target(String name, int w, int h, String format) =>
-      context.target(name, TargetSpec(w, h, format));
+  String target(String name, int w, int h, String format) => context.target(
+    name,
+    (_specs[format] ??= {})[w << 16 | h] ??= TargetSpec(w, h, format),
+  );
+
+  /// Target specs by format and size, made once (they are immutable; perf:
+  /// one per post target a frame).
+  static final _specs = <String, Map<int, TargetSpec>>{};
 
   /// A new target's attachment, cleared to transparent black: the SMAA
   /// passes, which draw only where edges are, need it [ORACLE2 A2 capture:
