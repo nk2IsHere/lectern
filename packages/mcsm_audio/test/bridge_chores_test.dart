@@ -38,17 +38,17 @@ void main() {
         ),
       );
       final (rt, b, r) = setup();
-      var scale = 0.0;
-      rt.playChore('c.chore').controller.sceneTimeScale = () => scale;
+      final scale = _Clock();
+      rt.playChore('c.chore').controller.sceneClock = scale;
       await run(rt, b, 1);
       expect(r.of<StartEvent>(), isEmpty);
-      scale = 1;
+      scale.timeScale = 1;
       await run(rt, b, 0.6);
       expect(r.of<StartEvent>(), hasLength(1));
-      scale = 0;
+      scale.timeScale = 0;
       await run(rt, b, 0.5);
       expect(r.of<SetPaused>().map((p) => p.paused), [true]);
-      scale = 1;
+      scale.timeScale = 1;
       await run(rt, b, 0.1);
       expect(r.of<SetPaused>().map((p) => p.paused), [true, false]);
     },
@@ -320,4 +320,10 @@ void main() {
       hasLength(1),
     );
   });
+}
+
+/// A scene clock a test moves.
+final class _Clock implements SceneClock {
+  @override
+  double timeScale = 0;
 }

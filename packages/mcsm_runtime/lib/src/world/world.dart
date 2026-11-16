@@ -808,9 +808,8 @@ class AgentWorld {
         identical(had._byIndex, values)) {
       return had;
     }
-    // The world's pose of the agent moved: its poser refilled (perf: a
-    // poser per animated agent a frame); a pose given by the caller gets
-    // one of its own, so a held world poser never takes it.
+    // The world's pose moved: its poser refilled (perf: one per animated
+    // agent a frame); a caller's pose gets its own, never a world poser.
     if (pose == null && had != null && had._world) {
       return had
         .._sk = sk
