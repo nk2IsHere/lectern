@@ -218,28 +218,35 @@ class AgentWorld {
   /// agent's name and anchor values (translation x, y, z; rotation x, y, z,
   /// w), and only changed anchors become values (perf: the same delta
   /// without a JointValue and two map entries per agent per frame).
+  ///
+  /// [onPose]: each changed pose (null: dropped) given to it instead of the
+  /// delta's maps (perf: the game's packer writes them as records; the maps
+  /// were made each frame only to be emptied).
   WorldDelta takeDelta({
     Map<String, JointValue?> anchors = const {},
     void Function(AnchorVisit visit)? visitAnchors,
+    void Function(String agent, Map<String, JointValue>? pose, bool absolute)?
+    onPose,
   }) {
     // forEach, and the removed keys looked for only when there are any
-    // (perf: a MapEntry per attachment and a copy of the keys each frame).
-    final locs = <String, LocationInfo?>{};
+    // (perf: a MapEntry per attachment and a copy of the keys each frame);
+    // the map and list made on the first entry (most frames have none).
+    Map<String, LocationInfo?>? locs;
     final sentLocation = _sentLocation;
     _location.forEach((key, value) {
       if (sentLocation.containsKey(key) && sentLocation[key] == value) return;
-      locs[key] = value;
+      (locs ??= <String, LocationInfo?>{})[key] = value;
       sentLocation[key] = value;
     });
     // A forgotten attachment: the replica drops it too (the scene's answer
     // is recomputed there). Every attachment is in the sent map now, so it
     // holds more only when one was forgotten.
-    final removed = <String>[];
+    List<String>? removed;
     if (sentLocation.length != _location.length) {
       for (final k in [...sentLocation.keys]) {
         if (_location.containsKey(k)) continue;
         sentLocation.remove(k);
-        removed.add(k);
+        (removed ??= <String>[]).add(k);
       }
     }
     final Map<String, JointValue?> anchorDelta;
@@ -252,13 +259,42 @@ class AgentWorld {
       };
       anchorDelta = _diff(now, _sentAnchors, _sameValue);
     }
+    if (onPose != null) {
+      _posesTo(_poses, _sentPoses, false, onPose);
+      _posesTo(_absolutePoses, _sentAbsolute, true, onPose);
+    }
     return WorldDelta(
-      locations: locs,
-      poses: _diff(_poses, _sentPoses, identical),
-      absolutePoses: _diff(_absolutePoses, _sentAbsolute, identical),
+      locations: locs ?? const {},
+      poses: onPose != null
+          ? const {}
+          : _diff(_poses, _sentPoses, identical),
+      absolutePoses: onPose != null
+          ? const {}
+          : _diff(_absolutePoses, _sentAbsolute, identical),
       anchors: anchorDelta,
-      removedLocations: removed,
+      removedLocations: removed ?? const [],
     );
+  }
+
+  /// [_diff] of poses by identity, each change given to [onPose].
+  static void _posesTo(
+    Map<String, Map<String, JointValue>> now,
+    Map<String, Map<String, JointValue>> sent,
+    bool absolute,
+    void Function(String, Map<String, JointValue>?, bool) onPose,
+  ) {
+    now.forEach((key, value) {
+      if (identical(sent[key], value)) return;
+      onPose(key, value, absolute);
+      sent[key] = value;
+    });
+    if (sent.length != now.length) {
+      for (final k in [...sent.keys]) {
+        if (now.containsKey(k)) continue;
+        onPose(k, null, absolute);
+        sent.remove(k);
+      }
+    }
   }
 
   // [_anchorDelta]'s visit stamps per lower-cased name, and a scratch value

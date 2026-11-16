@@ -62,6 +62,41 @@ class FrameExtractor {
       v == null ? null : _packer!.pack(v);
   late final _packOne_ = _packOne;
 
+  /// A changed pose from the world ([AgentWorld.takeDelta]'s onPose): into
+  /// the store, its slot holding the block for this frame, and into the
+  /// records; a pose not over a skeleton into this frame's other poses.
+  void _onPose(String key, Map<String, JointValue>? value, bool absolute) {
+    final packer = _packer!, store = packer.store!, f = game.frame;
+    final slot = absolute
+        ? _worldAbsNames[key] ??= 'wa:$key'
+        : _worldSlotNames[key] ??= 'w:$key';
+    if (value == null) {
+      store.hold(slot, 0, f);
+      _records.add(key, -1, 0, 0, absolute);
+      return;
+    }
+    final skeleton = packer.packToStore(value);
+    if (skeleton < 0) {
+      store.hold(slot, 0, f);
+      final other = absolute
+          ? _otherAbsolute ??= <String, Map<String, JointValue>?>{}
+          : _otherPoses ??= <String, Map<String, JointValue>?>{};
+      other[key] = packer.pack(value);
+      return;
+    }
+    store.hold(slot, packer.lastAddress, f);
+    _records.add(
+      key,
+      skeleton,
+      packer.lastAddress,
+      packer.lastFloats,
+      absolute,
+    );
+  }
+
+  late final _onPose_ = _onPose;
+  Map<String, Map<String, JointValue>?>? _otherPoses, _otherAbsolute;
+
   final _cursorSets = <(double, double)>[];
   int _liveVersion = -1, _textureVersion = -1;
   int _propertyAgentsSent = 0, _logSent = 0, _entriesSent = -1;
@@ -306,6 +341,15 @@ class FrameExtractor {
 
     // Placement: anchors of every live agent (the first of a name), only
     // the changed ones as values.
+    final packer = _packer;
+    final store = packer?.store;
+    // With the store, poses go into it and out as records as the world
+    // finds them changed (perf: per animated agent a pose object, a record
+    // and map entries, copied by every send on the way to the builder).
+    if (store != null) {
+      _records.begin();
+      _otherPoses = _otherAbsolute = null;
+    }
     var world = rt.world.takeDelta(
       visitAnchors: (visit) {
         for (final named in game.scenes.liveAgentsByName) {
@@ -315,31 +359,17 @@ class FrameExtractor {
           }
         }
       },
+      onPose: store != null ? _onPose_ : null,
     );
-    final packer = _packer;
     List<(int, List<String>)> skeletons = const [];
     if (packer != null) {
-      if (packer.store case final store?) {
-        // Into the store and out as records, the rest left in the maps
-        // (perf: per animated agent a pose object, a record and a map
-        // entry, copied by every send on the way to the builder).
-        final f = game.frame;
-        final w = _records..begin();
-        _recordsOf(world.poses, false, w, packer, store, f, _worldSlotNames);
-        _recordsOf(
-          world.absolutePoses,
-          true,
-          w,
-          packer,
-          store,
-          f,
-          _worldAbsNames,
-        );
-        if (w.take() case final records?) {
+      if (store != null) {
+        final records = _records.take();
+        if (records != null || _otherPoses != null || _otherAbsolute != null) {
           world = WorldDelta(
             locations: world.locations,
-            poses: world.poses,
-            absolutePoses: world.absolutePoses,
+            poses: _otherPoses ?? const {},
+            absolutePoses: _otherAbsolute ?? const {},
             anchors: world.anchors,
             removedLocations: world.removedLocations,
             poseRecords: records,
@@ -492,44 +522,4 @@ Map<String, bool> applyInput(GameSession game, Iterable<InputOp> ops) {
 }
 
 /// The [PoseStore] block [pose] names (0: none).
-/// [poses] into [store] and [w] as records, each slot ([slots]: its name
-/// by agent) holding its block for frame [frame]; a pose not over a
-/// skeleton stays in [poses], packed as before.
-void _recordsOf(
-  Map<String, Map<String, JointValue>?> poses,
-  bool absolute,
-  PoseRecordWriter w,
-  PosePacker packer,
-  PoseStore store,
-  int frame,
-  Map<String, String> slots,
-) {
-  if (poses.isEmpty) return;
-  final moved = _moved..clear(), kept = _keptPoses..clear();
-  poses.forEach((key, value) {
-    final slot = slots[key] ??= absolute ? 'wa:$key' : 'w:$key';
-    if (value == null) {
-      store.hold(slot, 0, frame);
-      w.add(key, -1, 0, 0, absolute);
-      moved.add(key);
-      return;
-    }
-    final skeleton = packer.packToStore(value);
-    if (skeleton < 0) {
-      store.hold(slot, 0, frame);
-      kept[key] = packer.pack(value);
-      return;
-    }
-    store.hold(slot, packer.lastAddress, frame);
-    w.add(key, skeleton, packer.lastAddress, packer.lastFloats, absolute);
-    moved.add(key);
-  });
-  for (var i = 0; i < moved.length; i++) {
-    poses.remove(moved[i]);
-  }
-  kept.forEach((k, v) => poses[k] = v);
-}
-
 final _records = PoseRecordWriter();
-final _moved = KeptList<String>();
-final _keptPoses = KeptMap<String, Map<String, JointValue>>();
