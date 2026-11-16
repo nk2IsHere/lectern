@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_game/mcsm_game.dart' show WindowOp;
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
 
@@ -46,7 +45,6 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
   // frames, for side-by-sides at its frame rate).
   final dt =
       double.tryParse(Platform.environment['MCSM_CAPTURE_DT'] ?? '') ?? 1 / 60;
-  Camera? camera;
   await captureLoop(
     at: a.at,
     end: a.until ?? double.infinity,
@@ -56,9 +54,8 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
       await s.renderer?.settle();
       await s.step(dt);
     },
-    apply: () => camera = s.apply(),
+    apply: s.apply,
     shoot: (t) async {
-      final cam = camera;
       // A frame RenderDelay holds isn't drawn: the exe shows the last one
       // drawn, and so does a shot (the exe's captures of a camera cut's
       // hold repeat the frame before the cut, CameraCutDetector.lua's
@@ -71,12 +68,6 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
       }
       final shotHeld =
           held && Platform.environment['MCSM_CAPTURE_HELD'] != 'state';
-      // Agents the game created since the last shot are realized and bound
-      // (their nodes: a capture's frames give the loads no time between
-      // shots, where real time has them a frame later).
-      for (var i = 0; i < 8 && await s.settleRuntimeAgents(); i++) {
-        camera = s.apply() ?? cam;
-      }
       final vp = screen();
       final image = await _planShot(
         s,
