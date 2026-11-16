@@ -76,7 +76,7 @@ Use it only when the question is what the shipped game does and our data and cod
 - WARP-exact pixels (DXVK rasterises differently).
 - The first wall-clock seconds after a scene start (fades and async loads follow the wall clock): hold a few seconds before comparing.
 - Audio positions (no sound device; FMOD follows the wall clock, so fixed-dt positions drift); measure with `dt 0`.
-- Windows-only behaviour; for these, and for WARP pixels, a paused Windows VM (VM 3; VM 2 is the build VM, VM 1 is out of service) is the tie-breaker, and the report says why it was needed.
+- Windows-only behaviour; for these, and for WARP pixels, a Windows VM is the tie-breaker, and the report says why it was needed. None is set up now (VM 1 and VM 3 are deleted; VM 2 is the build VM): such a question needs a copy of VM 2's install first.
 
 ## How to check it
 
