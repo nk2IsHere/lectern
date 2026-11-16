@@ -10,7 +10,7 @@ extension _ChoreGather on ChoreEngine {
     final agentDrops = ai.agent.flags & 1 != 0;
     if (_wantValues) {
       final hk = _transientKeys(ai);
-      if (hk.isNotEmpty) (layer.heldSets ??= []).add(hk);
+      if (hk.isNotEmpty) layer.addHeld(hk);
     }
     // The pose mixer's entries go in its own list order (_PoseOrder), the
     // other values in resource order: both halves at once take two loops.

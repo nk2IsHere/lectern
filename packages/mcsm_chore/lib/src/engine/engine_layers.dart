@@ -46,7 +46,7 @@ class _Layer {
     _transient?.clear();
     _path?.clear();
     _private?.clear();
-    heldSets = null;
+    _held.clear();
   }
 
   /// The property mixers by key, kept across the layer's uses (perf: a map
@@ -93,7 +93,12 @@ class _Layer {
   /// The transient (0x100000) property keys registered by the chore agents
   /// gathered into this layer (AddAnimation's map +0x44 nodes), by key crc:
   /// the instances' cached sets, not copied.
-  List<Set<String>>? heldSets;
+  /// The transient-held key sets of the layer's chores, in a kept list
+  /// (null when none; perf: a list per layer a frame).
+  List<Set<String>>? get heldSets => _held.isEmpty ? null : _held;
+  final _held = KeptList<Set<String>>();
+
+  void addHeld(Set<String> keys) => _held.add(keys);
 
   List<MixEntry<JointValue>> get mover => _mover ??= KeptList();
 
@@ -341,7 +346,7 @@ class _Layer {
       }
     }
     if (!dropProps && p.heldSets != null) {
-      final to = heldSets ??= [];
+      final to = _held;
       for (final set in p.heldSets!) {
         to.add(
           dropLocation && set.any((k) => k.startsWith(_locationKey))

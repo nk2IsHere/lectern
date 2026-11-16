@@ -615,6 +615,11 @@ class ChoreEngine {
 
   final _heldByAgent = <String, Set<String>>{};
 
+  /// Each agent's held-keys set, kept ([_noteHeld]), and each held-key
+  /// set's keys as a list by the set (the sets are kept per chore agent).
+  final _heldPool = <String, KeptSet<String>>{};
+  final _heldLists = HashMap<Set<String>, List<String>>.identity();
+
   final _indexOrders = <List<int>?>[];
 
   /// A pose order's state for a snapshot ([ChoreAgentInst.poseOrder]).

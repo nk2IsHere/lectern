@@ -43,6 +43,11 @@ final class _Block {
   /// In [PoseStore._dropped].
   bool waiting = false;
 
+  /// The block as ints ([PoseStore.writeRecords]).
+  late final Int64List ints = Pointer<Int64>.fromAddress(
+    address,
+  ).asTypedList(capacity ~/ 2);
+
   Float32List? _view;
   Float32List get view =>
       _view ??= Pointer<Float>.fromAddress(address).asTypedList(capacity);
@@ -133,6 +138,19 @@ final class PoseStore {
     if (b.refs++ == 0) b.droppedAt = -1;
   }
 
+  /// The first [n] of [ints] in a block of their own, held by the records
+  /// slot for [frame] (the last frame's records dropped by it): a frame's
+  /// pose records cross as an address (perf: the records copied, then
+  /// copied again by the send, each frame).
+  int writeRecords(Int64List ints, int n, int frame) {
+    final b = _take(n * 2);
+    b.ints.setRange(0, n, ints);
+    hold(_recordsSlot, b.address, frame);
+    return b.address;
+  }
+
+  static const _recordsSlot = '#pose records';
+
   /// A block written this frame that no slot took (a pose packed but not
   /// sent): back to the pool at once.
   void discardUnheld(int address) {
@@ -179,3 +197,16 @@ final class PoseStore {
     _dropped.clear();
   }
 }
+
+/// Pose records' ints at [address] ([PoseStore.writeRecords]) as a view
+/// over the block's capacity, kept per address in the reading isolate.
+Int64List poseRecordInts(int address, int n) {
+  final cap = poseBlockCapacity(n * 2) ~/ 2;
+  final had = _recordViews[address];
+  if (had != null && had.length == cap) return had;
+  return _recordViews[address] = Pointer<Int64>.fromAddress(
+    address,
+  ).asTypedList(cap);
+}
+
+final _recordViews = <int, Int64List>{};

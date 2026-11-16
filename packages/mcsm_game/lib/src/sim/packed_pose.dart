@@ -265,9 +265,15 @@ final class PoseBinder {
 /// skeleton (−1: the pose dropped), block address, floats, and whether it
 /// is the agent's absolute pose.
 final class PoseRecords {
-  PoseRecords(this.agents, this.ints);
+  PoseRecords(this.agents, this.address);
   final List<String> agents;
-  final Int64List ints;
+
+  /// The ints' [PoseStore] block ([PoseStore.writeRecords]).
+  final int address;
+
+  /// The ints, read where the records arrive (valid until the UI releases
+  /// the frame that replaced them).
+  Int64List get ints => poseRecordInts(address, agents.length * 4);
 }
 
 /// The sim side: a frame's records gathered in scratch, copied once.
@@ -288,14 +294,13 @@ final class PoseRecordWriter {
     _agents.add(agent);
   }
 
-  /// This frame's records, or null when none.
-  PoseRecords? take() => _agents.isEmpty
+  /// This frame's records ([frame]'s), their ints into [store], or null
+  /// when none.
+  PoseRecords? take(PoseStore store, int frame) => _agents.isEmpty
       ? null
       : PoseRecords(
           List.of(_agents, growable: false),
-          Int64List.fromList(
-            Int64List.sublistView(_ints, 0, _agents.length * 4),
-          ),
+          store.writeRecords(_ints, _agents.length * 4, frame),
         );
 }
 

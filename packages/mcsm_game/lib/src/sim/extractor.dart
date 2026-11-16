@@ -364,7 +364,7 @@ class FrameExtractor {
     List<(int, List<String>)> skeletons = const [];
     if (packer != null) {
       if (store != null) {
-        final records = _records.take();
+        final records = _records.take(store, game.frame);
         if (records != null || _otherPoses != null || _otherAbsolute != null) {
           world = WorldDelta(
             locations: world.locations,

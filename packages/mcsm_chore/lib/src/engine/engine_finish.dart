@@ -180,10 +180,11 @@ extension ChoreEngineFinish on ChoreEngine {
         values[j] = keptMain;
       }
       if (_privateLooks(agent, parts) case final held?) {
-        for (final j in held.keys) {
-          final p = held[j]!;
-          if (_turns(p)) posed[j] = ChoreEngine._compose(p, posed[j]);
-        }
+        // By forEach through a top-level function (perf: an iterator per
+        // agent a frame).
+        _lookPosed = posed;
+        held.forEach(_turnPosed);
+        _lookPosed = null;
       }
       current
         ..lastPosed = posed
@@ -430,16 +431,23 @@ extension ChoreEngineFinish on ChoreEngine {
     List<Set<String>>? sets,
     Map<String, Object?> transient,
   ) {
+    // By index over each set's kept list, into the agent's kept set
+    // (perf: two iterators per set and a set grown from empty, per agent a
+    // frame).
     Set<String>? held;
     if (sets != null) {
-      for (final set in sets) {
-        for (final crc in set) {
+      for (var i = 0; i < sets.length; i++) {
+        final set = sets[i];
+        final keys = _heldLists[set] ??= set.toList(growable: false);
+        for (var k = 0; k < keys.length; k++) {
+          final crc = keys[k];
           final name = _names[crc] ?? crc;
           if (transient.containsKey(name)) continue;
-          held ??= (_heldByAgent[agent]?..clear()) ?? {};
+          held ??= (_heldPool[agent] ??= KeptSet<String>())..clear();
           held.add(name);
         }
       }
+      if (_heldLists.length > 4096) _heldLists.clear();
     }
     if (held == null) {
       _heldByAgent.remove(agent);
@@ -464,4 +472,15 @@ JointValue _into(JointValue? own, JointValue v) {
   o.rotation.setFrom(v.rotation);
   o.translation.setFrom(v.translation);
   return o;
+}
+
+/// [ChoreEngineFinish._finishPose]'s pose list while its held looks turn
+/// it.
+List<JointValue>? _lookPosed;
+
+void _turnPosed(int j, JointValue p) {
+  final posed = _lookPosed!;
+  if (ChoreEngineFinish._turns(p)) {
+    posed[j] = ChoreEngine._compose(p, posed[j]);
+  }
 }

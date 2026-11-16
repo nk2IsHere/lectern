@@ -68,7 +68,7 @@ extension ChoreEngineSnap on ChoreEngine {
     r.listInto(clipLayers, r.ref<ClipLayer>);
     r.mapInto(_current, r.str, r.ref<_Current>);
     r.mapInto(_last, r.str, r.ref<AgentState>);
-    r.mapInto(_heldByAgent, r.str, () => r.strs().toSet());
+    r.mapInto(_heldByAgent, r.str, () => KeptSet<String>()..addAll(r.strs()));
     r.mapInto(_triggered, r.ref<ResourceBinding>, () => r.ints().toSet());
     _seen.clear();
     _ended.clear();
