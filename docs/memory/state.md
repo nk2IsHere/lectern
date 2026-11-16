@@ -22,7 +22,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 - S1's live slices in `$MCSM_DATA/converted/s1/slices/`: ep101–ep104, ep108 and `adv_forestTreehouse` sliced at b1a15a44; ep105 and ep106 at dc4cdce1; ep107 at ff7adb42; each with its renderer programs cooked (`cooked/shaders`, `mcsm cook --programs`, 2026-11-13).
 - D1 reference for "unchanged" checks: `$MCSM_DATA/reference/d1/a25b5f78/` (2026-11-13: linear controller fades end on the exe's frame, so faded-out idles end a frame earlier; frames and audio unchanged) (see [testing](../areas/testing.md)).
 - Regression corpus baseline: a25b5f78 (2026-11-13, after linear fades end on the exe's frame), 32 runs, with snapshots every 15,000 frames.
-- Engine release: `engine-deb287481e3c-mcsm10` (`third_party/flutter_engine/RELEASE`).
+- Engine release: `engine-deb287481e3c-mcsm10` (`third_party/flutter_engine/RELEASE`). mcsm11 (patch 0028 and the Dart patch 0002: passes released at submit, collections at the player's idle point) is built on the Mac only (`data/engine/flutter`, `MCSM_LOCAL_ENGINE`); Linux and Windows builds and the release are to do, and until then the fetched engine keeps the old behaviour.
 - CI: paused since 2026-10-21; the local gate is the only check.
 
 ## In flight
