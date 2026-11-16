@@ -69,6 +69,8 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 - On Vulkan, the validation layer must stay clean (gpu_smoke, treehouse real time, Ep101 routes).
 - Windows and Linux builds and the cross-arch checksums are not checked by CI while it is paused; check changes on those paths on the workstation or the Windows VM by hand.
 
+- Intel's UHD 620 Vulkan driver (the tablet, 31.0.101.2140) keeps NaN and Inf in shaders and drops the addition of a literal +0 (−0 + 0 stays −0), with or without `SignedZeroInfNanPreserve` and the float-controls extension; spirv-opt does the same fold in the shipped bundles on every GPU, so gpu_smoke's IEEE check fails only on NaN or Inf and reports the −0 case.
+
 ## Open items
 
 - Vulkan's per-command-buffer and per-pass CPU cost is higher than GLES on the UHD 620.
@@ -77,7 +79,7 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 - Our renderer's pulled passes still work around what mcsm10 fixed: pulled vertex stages keep a float input of 0–191 and pulled pixel stages read their material from a 64 KB uniform block; both can go now.
 - S2's sRGB twins can go with mcsm10's sRGB views: S2 draws and samples several targets through sRGB views, so each such target has a twin the runner copies bytes to and from through a buffer (`runner_srgb.dart`); at the owner's 3600 × 2074 window those copies are 0.47 and 0.83–0.92 ms of GPU time a frame on the reference Mac (dump 5's shot) and the twins and their staging buffer hold ~120 MB, and FinalResolve could draw straight into the presentation texture ([perf](perf.md) "Open items").
 - Vulkan's 8-bit colour render targets are mutable-format since mcsm10 (for sRGB views); whether that costs a driver its compression (the UHD 620's) is unmeasured.
-- On the tablet's UHD 620 the Vulkan driver folds IEEE arithmetic in shaders (gpu_smoke's mcsm9 check fails there on mcsm10 and mcsm11: NaN, Inf and −0 give `[255, 0, 0, 255]`); what S2's shaders that rely on it show there is unchecked.
+- For the next engine batch: Impeller's Vulkan device enables `VK_KHR_shader_float_controls` when it has it (two lines in `capabilities_vk`: an optional device extension). A module that declares `SPV_KHR_float_controls` needs it enabled on a Vulkan 1.1 context; tried on the tablet, it changes nothing there (below).
 - The workstation keeps its engine objects now (both Linux out dirs, 1.7 GB), so the next Linux build is incremental; the Windows build VM's are kept too. The VM's clock jumped back eight hours during the mcsm11 build without harm (no build file changed).
 - For the next engine batch: stencil texture views (Metal's X32_S8 view of D32S8, Vulkan's stencil-aspect view), so S2's depth reduction reads the stencil from the depth target and the `stencilCopy` pass made only for it goes (0.2 ms at the owner's window, [perf](perf.md) "Open items"); encoder labels in release builds (Impeller sets them under IMPELLER_DEBUG only), so a GPU trace names S2's passes without the pass log; GPU timestamps per pass in Flutter GPU (Metal's counter sample buffers, Vulkan's `vkCmdWriteTimestamp`), so the renderer times its passes on both backends itself: on the workstation Nsight Systems doesn't start the player (it stops before the engine names its renderer, with or without Vulkan tracing), and Vulkan's completion callbacks arrive in batches, so command buffers per pass don't time passes there.
 - Neither Linux nor Windows has been played by hand.
