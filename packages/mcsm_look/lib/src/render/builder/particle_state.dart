@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;
+import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_particles/minecraft2.dart';
 import 'package:vector_math/vector_math.dart';
 
@@ -170,12 +171,14 @@ class FrameParticles {
         );
       }
     }
-    // Emitters whose agent left the frame's scenes go with their particles.
-    final gone = [
-      for (final s in slots.values)
-        if (s.seen != _frame) s,
-    ];
-    for (final s in gone) {
+    // Emitters whose agent left the frame's scenes go with their particles
+    // (gathered in scratch).
+    final gone = _gone..clear();
+    for (final s in slots.values) {
+      if (s.seen != _frame) gone.add(s);
+    }
+    for (var i = 0; i < gone.length; i++) {
+      final s = gone[i];
       slots.remove(s.name);
       s.bucket.particles.removeWhere((q) => identical(q.emitter, s.emitter));
       s.bucket.emitters.remove(s.emitter);
@@ -201,8 +204,12 @@ class FrameParticles {
     double dt,
   ) {
     if (list is! List) return;
-    for (final (i, file) in _handles(list).indexed) {
-      final id = '$name#$i/$file';
+    // The entries' ids and files, made again only when the list is another
+    // (perf: a list, an iterator, a record and an id string per entry a
+    // frame).
+    final ids = _idsOf(name, list);
+    for (var i = 0; i < ids.length; i += 2) {
+      final id = ids[i], file = ids[i + 1];
       // The entry's keys under the group read again only when the agent's
       // keys may have changed: the entry and the module defaults are the
       // slice's props, and the group's keys are the agent's (or, nested,
@@ -224,6 +231,21 @@ class FrameParticles {
       _update(id, a, groupKeys, dt);
     }
   }
+
+  /// [name]'s entries of [list]: id, file, id, file…, kept while the list
+  /// is the same object.
+  List<String> _idsOf(String name, List<Object?> list) {
+    final had = _entryIds[name];
+    if (had != null && identical(had.$1, list)) return had.$2;
+    final handles = _handles(list);
+    final ids = <String>[
+      for (final (i, file) in handles.indexed) ...['$name#$i/$file', file],
+    ];
+    _entryIds[name] = (list, ids);
+    return ids;
+  }
+
+  final _entryIds = <String, (List<Object?>, List<String>)>{};
 
   /// Each group entry's keys ([groupKeysOf]) with the keys version and set
   /// of the agent they were read under.
@@ -262,6 +284,8 @@ class FrameParticles {
     a.keys('Affector - Type') != null,
     a.keys('VFX Group Properties'),
   );
+
+  final _gone = KeptList<EmitterSlot>();
 
   /// This frame's particle groups by symbol, with their affectors.
   final _groups = <String, ParticleGroup>{};
@@ -310,8 +334,13 @@ class FrameParticles {
     };
     e.visible = a.visible || !e.keys.useAgentVisibility;
     e.agentVisible = a.visible;
-    e.update(dt, Matrix4.fromFloat32List(Float32List.fromList(a.world)));
+    // In scratch: the update reads it only during the call (perf: a copy
+    // and a matrix per emitter a frame).
+    _world.storage.setAll(0, a.world);
+    e.update(dt, _world);
   }
+
+  static final _world = Matrix4.zero();
 
   /// What a world-space bucket's key compares (formats/s2/particles.md
   /// "Buckets").
