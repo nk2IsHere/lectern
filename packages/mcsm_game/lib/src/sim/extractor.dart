@@ -319,26 +319,22 @@ class FrameExtractor {
     final packer = _packer;
     List<(int, List<String>)> skeletons = const [];
     if (packer != null) {
-      // Packed in place: the delta's maps are its own, made this frame
-      // (AgentWorld._diff; perf: a map per delta and a delta a frame).
-      if (world.poses.isNotEmpty) world.poses.updateAll(_packOne_);
-      if (world.absolutePoses.isNotEmpty) {
-        world.absolutePoses.updateAll(_packOne_);
-      }
       if (packer.store case final store?) {
+        // Into the store and out as records, the rest left in the maps
+        // (perf: per animated agent a pose object, a record and a map
+        // entry, copied by every send on the way to the builder).
         final f = game.frame;
-        world.poses.forEach((key, value) {
-          store.hold(_worldSlotNames[key] ??= 'w:$key', _blockOf(value), f);
-        });
-        world.absolutePoses.forEach((key, value) {
-          store.hold(_worldAbsNames[key] ??= 'wa:$key', _blockOf(value), f);
-        });
-        // The packed poses (and dropped ones) as records, the rest left in
-        // the maps (perf: a map entry and a pose object per animated agent,
-        // copied by every send on the way to the builder).
         final w = _records..begin();
-        _toRecords(world.poses, false, w);
-        _toRecords(world.absolutePoses, true, w);
+        _recordsOf(world.poses, false, w, packer, store, f, _worldSlotNames);
+        _recordsOf(
+          world.absolutePoses,
+          true,
+          w,
+          packer,
+          store,
+          f,
+          _worldAbsNames,
+        );
         if (w.take() case final records?) {
           world = WorldDelta(
             locations: world.locations,
@@ -348,6 +344,13 @@ class FrameExtractor {
             removedLocations: world.removedLocations,
             poseRecords: records,
           );
+        }
+      } else {
+        // Packed in place: the delta's maps are its own, made this frame
+        // (AgentWorld._diff; perf: a map per delta and a delta a frame).
+        if (world.poses.isNotEmpty) world.poses.updateAll(_packOne_);
+        if (world.absolutePoses.isNotEmpty) {
+          world.absolutePoses.updateAll(_packOne_);
         }
       }
       skeletons = packer.takeNewSkeletons();
@@ -489,31 +492,44 @@ Map<String, bool> applyInput(GameSession game, Iterable<InputOp> ops) {
 }
 
 /// The [PoseStore] block [pose] names (0: none).
-final _records = PoseRecordWriter();
-final _moved = <String>[];
-
-/// [poses]' native packed poses and dropped ones into [w], taken out of
-/// [poses] (which keeps any other).
-void _toRecords(
+/// [poses] into [store] and [w] as records, each slot ([slots]: its name
+/// by agent) holding its block for frame [frame]; a pose not over a
+/// skeleton stays in [poses], packed as before.
+void _recordsOf(
   Map<String, Map<String, JointValue>?> poses,
   bool absolute,
   PoseRecordWriter w,
+  PosePacker packer,
+  PoseStore store,
+  int frame,
+  Map<String, String> slots,
 ) {
   if (poses.isEmpty) return;
-  final moved = _moved..clear();
+  final moved = _moved..clear(), kept = _keptPoses..clear();
   poses.forEach((key, value) {
+    final slot = slots[key] ??= absolute ? 'wa:$key' : 'w:$key';
     if (value == null) {
+      store.hold(slot, 0, frame);
       w.add(key, -1, 0, 0, absolute);
       moved.add(key);
-    } else if (value is PackedPose && value.native) {
-      w.add(key, value.skeleton, value.address, value.floats, absolute);
-      moved.add(key);
+      return;
     }
+    final skeleton = packer.packToStore(value);
+    if (skeleton < 0) {
+      store.hold(slot, 0, frame);
+      kept[key] = packer.pack(value);
+      return;
+    }
+    store.hold(slot, packer.lastAddress, frame);
+    w.add(key, skeleton, packer.lastAddress, packer.lastFloats, absolute);
+    moved.add(key);
   });
   for (var i = 0; i < moved.length; i++) {
     poses.remove(moved[i]);
   }
+  kept.forEach((k, v) => poses[k] = v);
 }
 
-int _blockOf(Map<String, JointValue>? pose) =>
-    pose is PackedPose && pose.native ? pose.address : 0;
+final _records = PoseRecordWriter();
+final _moved = KeptList<String>();
+final _keptPoses = KeptMap<String, Map<String, JointValue>>();

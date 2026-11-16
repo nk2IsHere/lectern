@@ -71,7 +71,11 @@ final class PoseStore {
   int get freeBlocks => _free.values.fold(0, (n, l) => n + l.length);
 
   /// [joints]' values in a block of their own: its address and float count.
-  (int address, int floats) write(List<JointValue> joints) {
+  (int address, int floats) write(List<JointValue> joints) =>
+      (writeAddress(joints), joints.length * poseFloatsPerJoint);
+
+  /// [write]'s block address alone (perf: a record per pose a frame).
+  int writeAddress(List<JointValue> joints) {
     final n = joints.length * poseFloatsPerJoint;
     final b = _take(n);
     final d = b.view;
@@ -86,7 +90,7 @@ final class PoseStore {
         ..[o + 5] = t[1]
         ..[o + 6] = t[2];
     }
-    return (b.address, n);
+    return b.address;
   }
 
   _Block _take(int floats) {

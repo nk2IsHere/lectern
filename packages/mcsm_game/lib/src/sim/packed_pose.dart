@@ -208,6 +208,21 @@ final class PosePacker {
     return PackedPose.at(skeleton, address, floats);
   }
 
+  /// [pose] into [store]'s blocks for a record ([PoseRecords]): its
+  /// skeleton's id, its block's address and floats in [lastAddress] and
+  /// [lastFloats]; −1 when it is not over a skeleton (perf: a pose object
+  /// and a record per pose a frame).
+  int packToStore(Map<String, JointValue> pose) {
+    final sk = poseSkeleton(pose);
+    if (sk == null) return -1;
+    final values = poseValues(pose)!;
+    lastAddress = store!.writeAddress(values);
+    lastFloats = values.length * poseFloatsPerJoint;
+    return _ids[sk] ??= _register(sk);
+  }
+
+  int lastAddress = 0, lastFloats = 0;
+
   int _register(SkeletonData sk) {
     final id = _ids.length;
     _new.add((id, sk.names));
