@@ -326,19 +326,22 @@ List<double> frustumPlanes(List<double> m) {
   // Written in place: closures and a list per plane were a view's garbage
   // (perf).
   final out = List<double>.filled(24, 0, growable: true);
-  _plane(m, out, 0, 3, 1, 0, 1);
-  _plane(m, out, 4, 3, 1, 0, -1);
-  _plane(m, out, 8, 3, 1, 1, 1);
-  _plane(m, out, 12, 3, 1, 1, -1);
-  _plane(m, out, 16, 3, 1, 2, -1);
-  _plane(m, out, 20, 2, 1, -1, 0);
+  // The matrix copied into kept doubles first: reads through the list's
+  // interface boxed each value (perf: dozens of doubles per view).
+  final k = _matrix..setRange(0, 16, m);
+  _plane(k, out, 0, 3, 1, 0, 1);
+  _plane(k, out, 4, 3, 1, 0, -1);
+  _plane(k, out, 8, 3, 1, 1, 1);
+  _plane(k, out, 12, 3, 1, 1, -1);
+  _plane(k, out, 16, 3, 1, 2, -1);
+  _plane(k, out, 20, 2, 1, -1, 0);
   return out;
 }
 
 /// Plane `sa·column a + sb·column b` of [m] (a column below 0: none),
 /// normalised by its xyz length, at [o] in [out].
 void _plane(
-  List<double> m,
+  Float64List m,
   List<double> out,
   int o,
   int a,
@@ -356,7 +359,10 @@ void _plane(
     ..[o + 3] = ucrt.r32(p3 / n);
 }
 
-double _planeAt(List<double> m, int i, int a, double sa, int b, double sb) =>
+final _matrix = Float64List(16);
+
+@pragma('vm:prefer-inline')
+double _planeAt(Float64List m, int i, int a, double sa, int b, double sb) =>
     (a < 0 ? 0.0 : sa * m[i * 4 + a]) + (b < 0 ? 0.0 : sb * m[i * 4 + b]);
 
 double _len(double x, double y, double z) => ucrt.sqrtf(x * x + y * y + z * z);

@@ -54,7 +54,9 @@ DrawPlan? meshDrawPlan(
       )) {
     return had.again(f, d);
   }
-  final (staticRequest, dynamicRequest, blendMode) = _requests(f, d, passBits);
+  final staticRequest = _staticRequest(f, d);
+  final dynamicRequest = _dynamicRequest(f, d, passBits);
+  final blendMode = d.passBlendMode;
   // A kept draw's program again without its lookups: the same requests
   // of the same batch under the same keys.
   final choice =

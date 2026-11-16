@@ -4,6 +4,7 @@ import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../buffers/camera_buffer.dart';
 import '../buffers/shadow_buffers.dart';
+import '../constant_block.dart';
 import 'frame_builder.dart';
 
 /// A moment blur's BufferShadow (ShadowView.momentBlur: the main camera's
@@ -46,16 +47,27 @@ final class KeptMomentShadow {
       ..[6] = p[2]
       ..[7] = cam.far
       ..[8] = radius;
-    return _bytes = buildBufferShadow(
+    // Refilled in place: its users bind it through dispatchFrom, which
+    // compares the bytes and copies what it keeps (perf: a block per blur
+    // each frame the camera moved).
+    final members = f.index.members[9]!;
+    var block = _block;
+    if (block == null || !identical(block.members, members)) {
+      block = _block = ConstantBlock(members);
+    }
+    buildBufferShadowInto(
+      block,
       ShadowView.momentBlur(
         cameraView: viewMatrix(r, p),
         cameraFar: ucrt.r32(cam.far),
         filterRadius: radius,
         resolution: side,
       ),
-      f.index.members[9]!,
-    ).bytes;
+    );
+    return _bytes = block.bytes;
   }
+
+  ConstantBlock? _block;
 
   static bool _same(double a, double b) =>
       a == b && a.isNegative == b.isNegative;

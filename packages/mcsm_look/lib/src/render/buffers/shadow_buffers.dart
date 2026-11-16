@@ -120,8 +120,11 @@ class ShadowView {
 ConstantBlock buildBufferShadow(
   ShadowView v,
   Map<String, BufferMember> members,
-) {
-  final b = ConstantBlock(members);
+) => buildBufferShadowInto(ConstantBlock(members), v);
+
+/// [buildBufferShadow] into [b] (zeroed first): a kept block refilled.
+ConstantBlock buildBufferShadowInto(ConstantBlock b, ShadowView v) {
+  b.scalars.fillRange(0, b.scalars.length, 0);
   final m = v.cameraView;
   var depthScale = _f(1 / _f(v.cameraFar));
   b.set('sShadowViewMatrix', v.lightView);

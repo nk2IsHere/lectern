@@ -99,18 +99,23 @@ class LocalShadowView {
     final depth = -(px * z[0] + py * z[1] + pz * z[2]);
     if (depth + s.r < near || depth - s.r > far) return false;
     if (perspective) {
-      final ty = ucrt.tanf(_f(fovY * 0.5)), tx = ty * aspect;
+      final ty = _tanHalf, tx = ty * aspect;
       for (var k = 0; k < 2; k++) {
         final t = k == 0 ? tx : ty, ax = axes[k];
         final a = px * ax[0] + py * ax[1] + pz * ax[2];
         if ((a.abs() - t * depth) / math.sqrt(1 + t * t) > s.r) return false;
       }
     }
-    for (final q in planes) {
+    for (var i = 0; i < planes.length; i++) {
+      final q = planes[i];
       if (q[0] * s.x + q[1] * s.y + q[2] * s.z + q[3] < -s.r) return false;
     }
     return true;
   }
+
+  /// The half field of view's tangent, once per view (perf: a boxed double
+  /// per draw tested).
+  late final double _tanHalf = ucrt.tanf(_f(fovY * 0.5));
 }
 
 /// The tetrahedral faces' tilt (the axis 27.37° off the horizontal) and

@@ -91,7 +91,7 @@ void addGBuffer(BuildFrame f) {
   // (agentRows copies a run it keeps; perf: a list per agent run and the
   // row lists grown from empty each frame).
   final ids = _gIds..clear(), rows = _gRows..clear();
-  final records = <MeshDraw>[];
+  final records = _gRecords..clear();
   // Each agent's row draws together (meshDraws comes in agent runs), for
   // agentRows to keep as a whole.
   final run = _gRun..clear();
@@ -121,7 +121,7 @@ final _gIds = KeptList<int>();
 final _blended = KeptList<MeshDraw>();
 final _mainColors = <String, List<Attachment>>{};
 final _gRows = KeptList<DrawPlan>();
-final _gRun = KeptList<MeshDraw>();
+final _gRun = KeptList<MeshDraw>(), _gRecords = KeptList<MeshDraw>();
 
 /// The main pass (Mesh programs, material pass type 0): the opaque batches
 /// lit with an equal depth test against the G-buffer's depth, then the

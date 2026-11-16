@@ -648,7 +648,9 @@ ProgramChoice? drawProgram(
       identical(had.agentFrame, _agentFrame(f, d))) {
     return had.inputs.choice;
   }
-  final (staticRequest, dynamicRequest, blendMode) = _requests(f, d, passBits);
+  final staticRequest = _staticRequest(f, d);
+  final dynamicRequest = _dynamicRequest(f, d, passBits);
+  final blendMode = d.passBlendMode;
   if (keep != null) {
     if (had != null &&
         had.inputs.asks(
@@ -664,23 +666,23 @@ ProgramChoice? drawProgram(
   return _program(f, d, passType, staticRequest, dynamicRequest, blendMode);
 }
 
-/// [d]'s static and dynamic program requests and the blend mode its view
-/// takes the program by.
-(int, int, int) _requests(BuildFrame f, MeshDraw d, int passBits) => (
+/// [d]'s static program request. Apart from [_dynamicRequest] and the
+/// blend mode (MeshDraw.passBlendMode), not as a record (perf: one per
+/// draw plan asked).
+int _staticRequest(BuildFrame f, MeshDraw d) => staticRequest(
+  skinned: d.skinned,
+  lightmapped: d.lightmap != null,
   // Without the HBAO passes nothing writes their target, so meshes ask for
   // no HBAO. [INF]
-  staticRequest(
-    skinned: d.skinned,
-    lightmapped: d.lightmap != null,
-    hbao: hbaoOn(f),
-  ),
-  dynamicRequest(
-    lightBits: drawLightBits(f, d.group, rig: d.cinRig),
-    passBits: passBits,
-    blendMode: d.blendMode,
-    translucent: d.translucent,
-  ),
-  d.passBlendMode,
+  hbao: hbaoOn(f),
+);
+
+/// [d]'s dynamic program request in a pass of [passBits].
+int _dynamicRequest(BuildFrame f, MeshDraw d, int passBits) => dynamicRequest(
+  lightBits: drawLightBits(f, d.group, rig: d.cinRig),
+  passBits: passBits,
+  blendMode: d.blendMode,
+  translucent: d.translucent,
 );
 
 ProgramChoice? _program(

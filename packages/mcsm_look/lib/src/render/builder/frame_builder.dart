@@ -382,10 +382,10 @@ class BuildFrame {
       final kept = keptAll[i];
       if (!kept.sameLists(lights, envs, groups)) continue;
       if (sameFloat32Bits(kept.vp, vp)) return kept.frame;
-      planes ??= frustumPlanes(vp.sublist(0, 16));
+      planes ??= frustumPlanes(vp);
       if (kept.sameInView(planes)) return kept.frame;
     }
-    planes ??= frustumPlanes(vp.sublist(0, 16));
+    planes ??= frustumPlanes(vp);
     final keptLights = List.of(lights, growable: false);
     final keptEnvs = List.of(envs, growable: false);
     final keptGroups = List.of(groups, growable: false);
