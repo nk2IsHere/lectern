@@ -298,7 +298,7 @@ class SliceIndex {
     try {
       return Clip.sidecarOnly(
         name,
-        jsonDecode(File(path).readAsStringSync()) as Map<String, Object?>,
+        jsonFromBytes(File(path).readAsBytesSync()) as Map<String, Object?>,
       );
     } on Object catch (e) {
       throw FormatException('$path: bad prop clip ($e)');

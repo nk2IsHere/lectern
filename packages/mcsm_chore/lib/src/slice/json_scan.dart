@@ -254,5 +254,12 @@ final class JsonScan {
   /// The value at [start, end), decoded as `jsonDecode` of the file's text
   /// would (the same UTF-8 decode, then the same string parser).
   Object? decode(int start, int end) =>
-      jsonDecode(utf8.decode(Uint8List.sublistView(bytes, start, end)));
+      jsonFromBytes(Uint8List.sublistView(bytes, start, end));
 }
+
+/// [bytes] (UTF-8) decoded as `jsonDecode` of their text, by the fused
+/// decoder: the same values without the text between (perf: a string the
+/// size of the file per load).
+Object? jsonFromBytes(Uint8List bytes) => _utf8Json.convert(bytes);
+
+final _utf8Json = const Utf8Decoder().fuse(const JsonDecoder());

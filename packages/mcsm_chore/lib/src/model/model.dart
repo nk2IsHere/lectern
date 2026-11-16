@@ -1,10 +1,10 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import '../clip/quat.dart';
 import '../clip/skeleton_pose.dart';
 import '../mix/path_blocking.dart';
+import '../slice/json_scan.dart';
 import 'curve.dart';
 import 'symbol.dart';
 
@@ -690,7 +690,7 @@ class ChoreData {
     if (!f.existsSync()) throw FormatException('$path: missing chore JSON');
     try {
       return ChoreData.fromJson(
-        jsonDecode(f.readAsStringSync()) as Map<String, Object?>,
+        jsonFromBytes(f.readAsBytesSync()) as Map<String, Object?>,
       );
     } on FormatException catch (e) {
       throw FormatException('$path: ${e.message}');

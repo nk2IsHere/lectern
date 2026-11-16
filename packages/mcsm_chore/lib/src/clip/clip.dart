@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -426,7 +425,7 @@ class Clip {
         File(path).readAsBytesSync(),
         name: base.substring(0, base.length - 4),
         sidecar: side.existsSync()
-            ? jsonDecode(side.readAsStringSync()) as Map<String, Object?>
+            ? jsonFromBytes(side.readAsBytesSync()) as Map<String, Object?>
             : null,
       );
     } on Object catch (e) {
