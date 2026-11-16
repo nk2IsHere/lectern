@@ -25,10 +25,12 @@ for d in "$@"; do
     --include 'flutter_scene_generated/**/' --include 'flutter_scene_generated/**/.gitignore' \
     --exclude 'flutter_scene_generated/**' \
     --exclude /pubspec.yaml --filter 'P /pubspec.yaml' \
-    "$repo/$d/" "$work/$d/"
+    "$repo/$d/" "$work/$d/" >&2
   # A package that no longer builds through flutter_scene's hook (no
   # flutter_scene_generated/ in the tree) loses the mirror's: rsync can't
-  # delete a directory whose contents it was told to keep.
+  # delete a directory whose contents it was told to keep. It says so on
+  # stdout (macOS's rsync), which is why its output goes to stderr above:
+  # callers read this script's stdout as the mirror's path.
   if [[ ! -d "$repo/$d/flutter_scene_generated" && -d "$work/$d/flutter_scene_generated" ]]; then
     rm -rf "${work:?}/${d:?}/flutter_scene_generated"
   fi
