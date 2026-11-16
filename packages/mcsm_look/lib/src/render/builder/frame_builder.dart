@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:mcsm_kept/mcsm_kept.dart';
@@ -83,6 +84,9 @@ class FrameMemory {
 
   /// The light environment block's scratch (mesh_draws.dart).
   Uint32List? envDataScratch;
+
+  /// Each view's BufferScene ring (BuildFrame.scene).
+  final sceneRings = HashMap<FrameSource, BlockRing>.identity();
 
   /// Each agent's BufferObject state, refilled in place (mesh_draws.dart
   /// drawObjectBlock).
@@ -287,15 +291,28 @@ class BuildFrame {
 
   /// BufferScene for the frame (the G-buffer, shadow, main and final
   /// resolve passes bind it; formats/s2/frame.md "BufferScene").
-  late final Uint8List scene = buildBufferScene(
-    SceneBufferFrame(
-      scene: source.sceneKeys,
-      camera: cameraState.keys,
-      sceneTime: memory.sceneTime,
-      prefs: prefs,
-    ),
-    index.members[1]!,
-  ).bytes;
+  late final Uint8List scene = _sceneBlock();
+
+  // Filled in scratch, into the view's ring (its scene time moves each
+  // frame; perf: a block, its gather and lists per view a frame).
+  Uint8List _sceneBlock() {
+    final b = ConstantBlock.scratch(index.members[1]!);
+    buildBufferSceneInto(
+      b,
+      source.sceneKeys,
+      cameraState.keys,
+      memory.sceneTime,
+      prefs,
+    );
+    final frame = context.slots?.frame;
+    if (frame != null) {
+      final ring = memory.sceneRings[source] ??= BlockRing();
+      if (ring.give(b, frame, overwrite: false) case final bytes?) {
+        return bytes;
+      }
+    }
+    return Uint8List.fromList(b.bytes);
+  }
 
   /// The frame's light environment (formats/s2/lighting.md "The frame's
   /// light list"): EnvLights, Environments and EnvLightGroups of the

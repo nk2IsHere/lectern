@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../constant_block.dart';
@@ -44,8 +46,9 @@ class SceneBufferFrame {
 
 /// The view's 3D scene parameters before the fill (its order: fog colour,
 /// colour plane, shadow colour, shadow biases, atlas, NPR, levels, time).
+/// One object, refilled by each gather.
 class _SceneParams {
-  List<double> fog = [0, 0, 0, 0], plane = [0, 0, 0, 0], shadow = [0, 0, 0];
+  final fog = Float64List(4), plane = Float64List(4), shadow = Float64List(3);
   double fogNear = 0, fogFar = 0;
   double momentBias = 0, depthBias = 0, bleed = 0;
   double cinMomentBias = 0, cinDepthBias = 0, cinBleed = 0;
@@ -55,17 +58,46 @@ class _SceneParams {
   double levelWhite = 1, levelBlack = 0, levelIntensity = 1, time = 0;
 }
 
-_SceneParams _gather(SceneBufferFrame f) {
-  final s = f.scene, c = f.camera;
-  final p = _SceneParams();
+final _params = _SceneParams();
+
+/// Element [i] of key value [v] as keyVector reads it, else [d].
+double _at(Object? v, int i, double d) =>
+    v is List && i < v.length && v[i] is num ? (v[i] as num).toDouble() : d;
+
+/// [gammaToLinear] of a colour's first three channels into [out].
+void _linear3(Object? v, double d, Float64List out) {
+  for (var i = 0; i < 3; i++) {
+    out[i] = ucrt.powf(_f(_at(v, i, d)), _f(2.2));
+  }
+}
+
+_SceneParams _gather(SceneBufferFrame f) => _gatherOf(
+  f.scene,
+  f.camera,
+  f.sceneTime,
+  f.prefs,
+  f.shadowAtlasResolution,
+  f.hdrTargets,
+);
+
+// Into the one kept object, without lists (perf: a gather, its colours and
+// key vectors per view a frame).
+_SceneParams _gatherOf(
+  KeyValue s,
+  KeyValue c,
+  double sceneTime,
+  RenderPrefs prefs,
+  int atlas,
+  bool hdrTargets,
+) {
+  final p = _params;
+  p.fog.fillRange(0, 4, 0);
+  p.plane.fillRange(0, 4, 0);
+  p.fogNear = p.fogFar = 0;
   if (keyBool(s, 'Fog Enabled', false)) {
-    final col = keyVector(s, 'Fog Color', const [1, 1, 1, 1]);
-    p.fog = gammaToLinear([
-      col[0],
-      col[1],
-      col[2],
-      _f(_f(keyFloat(s, 'Fog Alpha', 1)) * _f(col[3])),
-    ]);
+    final col = s('Fog Color');
+    _linear3(col, 1, p.fog);
+    p.fog[3] = _f(_f(keyFloat(s, 'Fog Alpha', 1)) * _f(_at(col, 3, 1)));
     p.fogNear = _f(keyFloat(s, 'Fog Near Plane', 0));
     p.fogFar = _f(keyFloat(s, 'Fog Far Plane', 0));
   }
@@ -74,31 +106,26 @@ _SceneParams _gather(SceneBufferFrame f) {
   final camColor = keyBool(c, 'FX Color Enabled', false);
   if (camColor || keyBool(s, 'FX Color Enabled', false)) {
     final from = camColor ? c : s;
-    final tint = keyVector(from, 'FX Color Tint', const [1, 1, 1, 1]);
-    p.plane = gammaToLinear([
-      tint[0],
-      tint[1],
-      tint[2],
-      keyFloat(from, 'FX Color Opacity', 0),
-    ]);
+    _linear3(from('FX Color Tint'), 1, p.plane);
+    p.plane[3] = _f(keyFloat(from, 'FX Color Opacity', 0));
   }
-  p.shadow = gammaToLinear(keyVector(s, 'Shadow Color', const [0, 0, 0], n: 3));
+  _linear3(s('Shadow Color'), 0, p.shadow);
   p.momentBias = _f(keyFloat(s, 'LightEnv Shadow Moment Bias', 0));
   p.depthBias = _f(keyFloat(s, 'LightEnv Shadow Depth Bias', 0));
   p.bleed = _f(keyFloat(s, 'LightEnv Shadow Light Bleed Reduction', 0));
   p.cinMomentBias = _f(keyFloat(s, 'LightCin Shadow Moment Bias', 0));
   p.cinDepthBias = _f(keyFloat(s, 'LightCin Shadow Depth Bias', 0));
   p.cinBleed = _f(keyFloat(s, 'LightCin Shadow Light Bleed Reduction', 0));
-  p.atlas = f.shadowAtlasResolution;
-  p.hdr = f.hdrTargets && keyBool(s, 'After Effects Enabled', true);
+  p.atlas = atlas;
+  p.hdr = hdrTargets && keyBool(s, 'After Effects Enabled', true);
   p.nprFalloff = _f(keyFloat(s, 'NPR Lines Falloff', 0));
   p.nprBias = _f(keyFloat(s, 'NPR Lines Bias', 0));
   p.nprAlphaFalloff = _f(keyFloat(s, 'NPR Lines Alpha Falloff', 0));
   p.nprAlphaBias = _f(keyFloat(s, 'NPR Lines Alpha Bias', 0));
-  p.levelWhite = _f(f.prefs.levelWhite);
-  p.levelBlack = _f(f.prefs.levelBlack);
-  p.levelIntensity = _f(f.prefs.levelIntensity);
-  p.time = _f(f.sceneTime);
+  p.levelWhite = _f(prefs.levelWhite);
+  p.levelBlack = _f(prefs.levelBlack);
+  p.levelIntensity = _f(prefs.levelIntensity);
+  p.time = _f(sceneTime);
   return p;
 }
 
@@ -131,8 +158,21 @@ ConstantBlock buildBufferScene(
   SceneBufferFrame frame,
   Map<String, BufferMember> members,
 ) {
-  final p = _gather(frame);
   final b = ConstantBlock(members);
+  _fill(_gather(frame), b);
+  return b;
+}
+
+/// [buildBufferScene] of the frame's parts, written into [b] (zeroed).
+void buildBufferSceneInto(
+  ConstantBlock b,
+  KeyValue scene,
+  KeyValue camera,
+  double sceneTime,
+  RenderPrefs prefs,
+) => _fill(_gatherOf(scene, camera, sceneTime, prefs, 1024, true), b);
+
+void _fill(_SceneParams p, ConstantBlock b) {
   final scalar = _f(1 / _f(p.levelWhite - p.levelBlack));
   b.put('sGlobalLevelScalar', scalar);
   b.put('sGlobalLevelAdder', -_f(p.levelBlack * scalar));
@@ -141,27 +181,33 @@ ConstantBlock buildBufferScene(
       : _f(0.01);
   b.put('sGlobalLevelIntensity', _f(1 / _f(intensity)));
   final span = _f(p.fogFar - p.fogNear);
-  b.set('sFogParams', [
+  b.put2(
+    'sFogParams',
     p.fogNear,
     _f(1 / (_f(1e-6) - span >= 0 ? _f(1e-6) : span)),
-  ]);
-  b.set('sColorPlaneColor', p.plane);
-  b.set('sFogColor', p.fog);
-  b.put('sHDRRange', p.hdr ? 6 : 1);
-  b.set('sShadowColor', p.shadow.sublist(0, 3));
-  b.set('sNPRLineFalloff', [p.nprFalloff]);
-  b.set('sNPRLineBias', [p.nprBias]);
-  b.set('sNPRLineAlphaFalloff', [p.nprAlphaFalloff]);
-  b.set('sNPRLineAlphaBias', [p.nprAlphaBias]);
+  );
+  final pl = p.plane, fog = p.fog, sh = p.shadow;
+  b
+    ..put4('sColorPlaneColor', pl[0], pl[1], pl[2], pl[3])
+    ..put4('sFogColor', fog[0], fog[1], fog[2], fog[3])
+    ..put('sHDRRange', p.hdr ? 6 : 1)
+    ..put3('sShadowColor', sh[0], sh[1], sh[2])
+    ..put('sNPRLineFalloff', p.nprFalloff)
+    ..put('sNPRLineBias', p.nprBias)
+    ..put('sNPRLineAlphaFalloff', p.nprAlphaFalloff)
+    ..put('sNPRLineAlphaBias', p.nprAlphaBias);
   final milli = _f(0.001);
-  b.set('sShadowMomentDepthBias', [
-    _f(p.momentBias * milli),
-    _f(p.depthBias * milli),
-  ]);
-  b.set('sShadowCinMomentDepthBias', [
-    _f(p.cinMomentBias * milli),
-    _f(p.cinDepthBias * milli),
-  ]);
+  b
+    ..put2(
+      'sShadowMomentDepthBias',
+      _f(p.momentBias * milli),
+      _f(p.depthBias * milli),
+    )
+    ..put2(
+      'sShadowCinMomentDepthBias',
+      _f(p.cinMomentBias * milli),
+      _f(p.cinDepthBias * milli),
+    );
   b.put('sShadowLightBleedReduction', p.bleed);
   b.put('sShadowCinLightBleedReduction', p.cinBleed);
   final atlas = _f(p.atlas.toDouble());
@@ -171,5 +217,4 @@ ConstantBlock buildBufferScene(
   b.setBits('sLineSamplingOffsets', _lineOffsets);
   b.put('sBrushMipBias', -1);
   b.setBits('sTetrahedralMatrices', _tetrahedral);
-  return b;
 }
