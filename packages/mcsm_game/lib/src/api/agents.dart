@@ -38,8 +38,9 @@ void bindAgentApi(LuaContext ctx) {
       L.push(t == null ? null : ctx.objects.vectors.push(t.x, t.y, t.z));
       return 1;
     }
-    final p = a.position;
-    L.push(ctx.objects.vectors.push(p[0], p[1], p[2]));
+    // Read typed (the position view boxes each read).
+    final t = a.localTransform;
+    L.push(ctx.objects.vectors.push(t[0], t[1], t[2]));
     return 1;
   });
   b('AgentSetPos', (L) {
