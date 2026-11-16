@@ -4,6 +4,10 @@ part of 'mesh_draws.dart';
 const _cameraRole = 1, _sceneRole = 2, _lightRole = 4, _cinRole = 8;
 const _objectRole = 16, _materialBaseRole = 32, _materialMainRole = 64;
 
+/// Not a role: the draw binds a material block (by role or by bytes), so
+/// its kept form holds only with the same material buffers.
+const _bindsMaterial = 128;
+
 /// The light blocks of group [group], variant [variant] by role
 /// (drawLightBlocks' blocks, named `<block> <group> <variant>`), for the
 /// kept draws.

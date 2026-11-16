@@ -103,8 +103,12 @@ DrawPlan? meshDrawPlan(
         engine,
         cin,
         material,
+        // By role, or no material block bound (a G-buffer draw's shaders
+        // read none): the material's buffers changing leave it as it is
+        // (perf: an animated beam's G-buffer draws were new each frame).
         materialByRole:
-            had.roles & (_materialBaseRole | _materialMainRole) != 0,
+            had.roles & (_materialBaseRole | _materialMainRole) != 0 ||
+            had.roles & _bindsMaterial == 0,
       ) &&
       (had.object == null || identical(had.object, drawObjectBlock(f, d)))) {
     had.checked(f, d, passBits);
@@ -235,8 +239,14 @@ DrawPlan _newMeshDrawPlan(
             roles |= _materialMainRole;
             return _materialRoleOf(f, d, main: true);
           }(),
-        'BufferMaterialBase' => drawMaterial(f, d).baseBytes,
-        'BufferMaterialMain' => drawMaterial(f, d).mainBytes,
+        'BufferMaterialBase' => () {
+          roles |= _bindsMaterial;
+          return drawMaterial(f, d).baseBytes;
+        }(),
+        'BufferMaterialMain' => () {
+          roles |= _bindsMaterial;
+          return drawMaterial(f, d).mainBytes;
+        }(),
         'BufferLightCin' when d.cinRig != null && keep != null => () {
           roles |= _cinRole;
           return _cinRoleOf(f, d);
