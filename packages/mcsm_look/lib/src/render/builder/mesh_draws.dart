@@ -300,8 +300,18 @@ class _AgentKeys {
   bool? materialCasts;
 
   /// `Mesh <stem> - Visible` is off.
-  bool hidden(String stem) =>
-      _hidden[stem] ??= _read('Mesh $stem - Visible') == false;
+  /// Read as a value: it only picks which meshes' draws the agent gives,
+  /// so a change refreshes the keys in place, dropping these answers
+  /// ([_refresh]; perf: a lip-synced mouth toggling made every draw of
+  /// the character anew).
+  bool hidden(String stem) => _hidden[stem] ??= _readHidden(stem);
+
+  bool _readHidden(String stem) {
+    _values++;
+    final v = _read('Mesh $stem - Visible') == false;
+    _values--;
+    return v;
+  }
 
   late final int layer =
       keyFloat(_read, 'Render Layer', 0).toInt().clamp(-0x8000, 0x7fff) +

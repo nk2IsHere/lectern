@@ -84,7 +84,8 @@ bool _refresh(_AgentKeys k, SceneAgent a) {
   k
     .._objectInputs = null
     .._swapsOf = null
-    .._frameState = null;
+    .._frameState = null
+    .._hidden.clear();
   return true;
 }
 
