@@ -9,7 +9,6 @@ import 'package:flutter_scene/scene.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/gpu/gpu.dart' as fsgpu;
 import 'package:mcsm_audio_out/mcsm_audio_out.dart';
-import 'package:mcsm_chore/mcsm_chore.dart' show lowerName;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_look/mcsm_look.dart' show RenderPrefs;

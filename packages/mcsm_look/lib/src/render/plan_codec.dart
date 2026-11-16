@@ -45,7 +45,10 @@ class PlanWriter {
 
   /// Per id of a byte block: a hash of the bytes sent and their length (a
   /// block changed in place is sent again); null for other objects.
-  final _sent = <int?>[];
+  // A block's hash and length as sent (length -1: not a block with a copy
+  // sent); the hashes in a typed list (perf: a boxed 64-bit hash per block
+  // kept).
+  var _sent = Int64List(1024);
   final _sentLength = <int>[];
 
   /// Per id, the message in which its block was last sent or found the
@@ -221,9 +224,9 @@ class PlanWriter {
   /// [planKeepBlocks] messages.
   void _sweepBlocks() {
     final before = _message - planKeepBlocks;
-    final sent = _sent, lastUse = _lastUse;
-    for (var id = 0; id < sent.length; id++) {
-      if (sent[id] != null && lastUse[id] <= before) _drop(id);
+    final lengths = _sentLength, lastUse = _lastUse;
+    for (var id = 0; id < lengths.length; id++) {
+      if (lengths[id] >= 0 && lastUse[id] <= before) _drop(id);
     }
   }
 
@@ -234,7 +237,7 @@ class PlanWriter {
     }
     _ids.remove(_objects[id]);
     _objects[id] = null;
-    _sent[id] = null;
+    _sentLength[id] = -1;
     _kids[id] = null;
     _dropped.add(id);
   }
@@ -333,13 +336,18 @@ class PlanWriter {
 
   /// Gives [o], just written (its tag, then its parts), its id: after its
   /// parts', as the reader makes it after reading them.
-  int _keep(Object o, [int? hash, int length = 0]) {
+  int _keep(Object o) => _keepBlock(o, 0, -1);
+
+  /// [_keep] of a block sent by value: its [hash] and [length].
+  int _keepBlock(Object o, int hash, int length) {
     final id = _table.take();
+    if (id >= _sent.length) {
+      _sent = Int64List(id * 2)..setRange(0, _sent.length, _sent);
+    }
     while (_objects.length <= id) {
       _objects.add(null);
       _lastUse.add(0);
-      _sent.add(null);
-      _sentLength.add(0);
+      _sentLength.add(-1);
       _checked.add(0);
       _native.add(0);
       _kids.add(null);
@@ -390,7 +398,7 @@ class PlanWriter {
       _int(tagNative);
       _int(address);
       _int(b.length);
-      _native[_keep(b, h, b.length)] = address;
+      _native[_keepBlock(b, h, b.length)] = address;
       return;
     }
     _int(tagBytes);
@@ -398,7 +406,7 @@ class PlanWriter {
     // The reader gets the bytes as they are now: a port's send copies
     // them, else a copy goes here.
     _bytes.add(sentThroughPort ? b : Uint8List.fromList(b));
-    _keep(b, _hash(b), b.length);
+    _keepBlock(b, _hash(b), b.length);
   }
 
   /// Blocks from this size go through the native store ([store]).
@@ -550,7 +558,7 @@ class PlanWriter {
     _int(tagNative);
     _int(address);
     _int(b.length);
-    final id = _keep(b, h, b.length);
+    final id = _keepBlock(b, h, b.length);
     _native[id] = address;
     _roleSent[role] = id;
   }

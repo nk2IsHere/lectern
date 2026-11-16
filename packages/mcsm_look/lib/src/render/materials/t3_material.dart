@@ -469,28 +469,43 @@ MaterialBuffers materialBuffers(
       );
     }
   }
-  for (final t in s.transforms) {
-    final parts = Float32List(13);
+  final transforms = s.transforms;
+  for (var ti = 0; ti < transforms.length; ti++) {
+    final t = transforms[ti];
+    // The parts read into scratch, the transform made again only when they
+    // changed from the ones it was last made from (perf: thirteen key
+    // strings, a dozen matrices and four lists per transform per material
+    // made; most transforms never change).
+    final parts = _uvParts;
     var any = false;
     for (var k = 0; k < 13; k++) {
-      final v = value(symbolConcat(t.prefix, ' ${uvTransformParts[k]}'));
+      final v = value(symbolConcat(t.prefix, _uvSuffixes[k]));
       if (v is num) {
         parts[k] = v.toDouble();
         any = true;
+      } else {
+        parts[k] = 0;
       }
     }
     // The transform is built only once one of its keys has a value; until
     // then the slot keeps what it held. [formats/s2/materials.md]
     if (!any || (t.scalarOffset0 < 0 && t.scalarOffset1 < 0)) continue;
-    final m = uvTransform(parts);
+    final kept = _uvKept[t] ??= _UvKept();
+    if (!kept.made || !_sameParts(kept.parts, parts)) {
+      kept
+        ..made = true
+        ..parts.setAll(0, parts)
+        ..out.setAll(0, uvTransform(parts));
+    }
+    final m = kept.out;
     final b = buffers[t.buffer];
-    b.setAll(t.scalarOffset0, m.sublist(0, 4));
-    b.setAll(t.scalarOffset1, m.sublist(4, 6));
+    _put(b, t.scalarOffset0, m, 0, 4);
+    _put(b, t.scalarOffset1, m, 4, 2);
     if (t.preShaderScalarOffset0 >= 0) {
-      inputs.setAll(t.preShaderScalarOffset0, m.sublist(0, 4));
+      _put(inputs, t.preShaderScalarOffset0, m, 0, 4);
     }
     if (t.preShaderScalarOffset1 >= 0) {
-      inputs.setAll(t.preShaderScalarOffset1, m.sublist(4, 6));
+      _put(inputs, t.preShaderScalarOffset1, m, 4, 2);
     }
   }
   runPreShaders(s.preShaderCode, s.preShaders, inputs, draw.time, buffers);
@@ -601,3 +616,28 @@ int alphaBlendMode(int mode) => switch (mode) {
   5 => 8,
   _ => mode,
 };
+
+/// [uvTransformParts] as key suffixes, made once.
+final _uvSuffixes = [for (final p in uvTransformParts) ' $p'];
+final _uvParts = Float32List(13);
+
+/// A transform as last made: its parts and six scalars.
+final class _UvKept {
+  bool made = false;
+  final parts = Float32List(13), out = Float32List(6);
+}
+
+final _uvKept = Map<Object, _UvKept>.identity();
+
+bool _sameParts(Float32List a, Float32List b) {
+  for (var i = 0; i < 13; i++) {
+    if (a[i] != b[i] || a[i].isNegative != b[i].isNegative) return false;
+  }
+  return true;
+}
+
+void _put(Float32List to, int at, Float32List from, int start, int n) {
+  for (var i = 0; i < n; i++) {
+    to[at + i] = from[start + i];
+  }
+}

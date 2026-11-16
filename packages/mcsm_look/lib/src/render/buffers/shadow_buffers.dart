@@ -194,36 +194,32 @@ ConstantBlock buildBufferShadowInto(ConstantBlock b, ShadowView v) {
   final bias = prod.isNaN && !scale.isNaN && !near.isNaN
       ? 0xffc00000
       : ucrt.f32Bits(_f(prod));
-  b.setBits('sShadowDistanceBias', [bias ^ 0x80000000]);
+  b.putBits('sShadowDistanceBias', bias ^ 0x80000000);
   b.set('sShadowLightColor', v.lightColor);
   b.put('sShadowLightIntensity', _f(v.intensity));
   b.set('sShadowGutterColor', v.gutterColor);
-  b.setUint('sShadowMapResolution', [v.resolution]);
-  b.setUint('sShadowArrayIndex', [v.arrayIndex]);
+  b.putBits('sShadowMapResolution', v.resolution);
+  b.putBits('sShadowArrayIndex', v.arrayIndex);
   b.put('sShadowLightGroupMask', _f(v.groupMask.toDouble()));
   b.put('sShadowLightTileIndex', _f((v.tileIndex + 1).toDouble()));
   final p = v.position, d = v.direction;
   if (v.inWorld) {
     b.set('sShadowPosition', p);
-    b.set('sShadowDirection', [for (final x in d) -_f(x)]);
+    b.put3('sShadowDirection', -_f(d[0]), -_f(d[1]), -_f(d[2]));
   } else {
-    double row(List<double> q, int c, bool point) {
-      final s = _f(
-        _f(_f(q[1] * m[4 + c]) + _f(q[0] * m[c])) + _f(q[2] * m[8 + c]),
-      );
-      return point ? _f(s + m[12 + c]) : s;
-    }
-
-    b.set('sShadowPosition', [
-      row(p, 0, true),
-      row(p, 1, true),
-      row(p, 2, true),
-    ]);
-    b.set('sShadowDirection', [
-      -row(d, 0, false),
-      -row(d, 1, false),
-      -row(d, 2, false),
-    ]);
+    // Without a closure or lists (perf: both per block filled).
+    b.put3(
+      'sShadowPosition',
+      _viewRow(m, p, 0, true),
+      _viewRow(m, p, 1, true),
+      _viewRow(m, p, 2, true),
+    );
+    b.put3(
+      'sShadowDirection',
+      -_viewRow(m, d, 0, false),
+      -_viewRow(m, d, 1, false),
+      -_viewRow(m, d, 2, false),
+    );
   }
   b.set('sShadowSceneMin', v.sceneMin);
   b.set('sShadowSceneMax', v.sceneMax);
@@ -243,10 +239,10 @@ ConstantBlock buildBufferShadowInto(ConstantBlock b, ShadowView v) {
     final y1 = _f(_f(ucrt.cosf(a) * r) * pos);
     a = _f(a + quarter);
     r = _f(r + step);
-    b.set('sShadowPCFKernel', [x0, y0, x1, y1], element: k);
+    b.put4('sShadowPCFKernel', x0, y0, x1, y1, element: k);
   }
-  b.set('sShadowPCFKernel', [0, 0, 0, 0], element: 2);
-  b.set('sShadowPCFKernel', [0, 0, 0, 0], element: 3);
+  b.put4('sShadowPCFKernel', 0, 0, 0, 0, element: 2);
+  b.put4('sShadowPCFKernel', 0, 0, 0, 0, element: 3);
   return b;
 }
 
@@ -257,3 +253,10 @@ const _shadowMatrix = [
   'sShadowMatrix3',
 ];
 final _sm = Float64List(16), _sInv = Float64List(16), _sOut = Float64List(16);
+
+/// Column [c] of [q] through the view matrix [m] (a point adds the
+/// translation), summed y, x, z in float32.
+double _viewRow(List<double> m, List<double> q, int c, bool point) {
+  final s = _f(_f(_f(q[1] * m[4 + c]) + _f(q[0] * m[c])) + _f(q[2] * m[8 + c]));
+  return point ? _f(s + m[12 + c]) : s;
+}
