@@ -56,17 +56,40 @@ bool _decorative(Map m, Object? k) =>
 /// The same non-decorative keys with equal values (counted, not as two
 /// sets: per map-valued property compared each frame; perf).
 bool _mapEquals(Map a, Map b) {
-  var n = 0;
-  for (final k in a.keys) {
-    if (_decorative(a, k)) continue;
-    n++;
-    if (!b.containsKey(k) || _decorative(b, k)) return false;
-    if (!_jsonEquals(a[k], b[k])) return false;
+  // By forEach through top-level functions, the walk's state in fields
+  // saved across nested maps (perf: two key iterators per map compared).
+  final oa = _eqA, ob = _eqB, on = _eqN, ook = _eqOk;
+  _eqA = a;
+  _eqB = b;
+  _eqN = 0;
+  _eqOk = true;
+  a.forEach(_eqOne);
+  final ok = _eqOk;
+  if (ok) b.forEach(_eqCount);
+  final n = _eqN;
+  _eqA = oa;
+  _eqB = ob;
+  _eqN = on;
+  _eqOk = ook;
+  return ok && n == 0;
+}
+
+Map? _eqA, _eqB;
+var _eqN = 0;
+var _eqOk = true;
+
+void _eqOne(Object? k, Object? v) {
+  if (!_eqOk) return;
+  final a = _eqA!, b = _eqB!;
+  if (_decorative(a, k)) return;
+  _eqN++;
+  if (!b.containsKey(k) || _decorative(b, k) || !_jsonEquals(v, b[k])) {
+    _eqOk = false;
   }
-  for (final k in b.keys) {
-    if (!_decorative(b, k)) n--;
-  }
-  return n == 0;
+}
+
+void _eqCount(Object? k, Object? v) {
+  if (!_decorative(_eqB!, k)) _eqN--;
 }
 
 /// The type a JSON value most likely has (keys whose type the data doesn't

@@ -55,7 +55,25 @@ extension PropSetKeys on PropSet {
 
   void _noteKey(int crc) {
     if (!store._tracking || _all) return;
-    (_dirtyKeys ??= {}).add(crc);
+    // In the set's own typed list, each key once (perf: a set and a boxed
+    // key per write of a tracked set a frame).
+    var list = _dirtyList;
+    final n = _dirtyN;
+    if (list == null) {
+      list = _dirtyList = Int64List(4);
+    } else {
+      for (var i = 0; i < n; i++) {
+        if (list[i] == crc) {
+          _enqueue();
+          return;
+        }
+      }
+      if (n == list.length) {
+        list = _dirtyList = Int64List(n * 2)..setRange(0, n, list);
+      }
+    }
+    list[n] = crc;
+    _dirtyN = n + 1;
     _enqueue();
   }
 
@@ -73,7 +91,7 @@ extension PropSetKeys on PropSet {
   void _noteAll() {
     _all = true;
     _struct = true;
-    _dirtyKeys = null;
+    _dirtyN = 0;
     _enqueue();
   }
 
@@ -99,19 +117,28 @@ extension PropSetKeys on PropSet {
         values: [..._keys.values],
       );
     } else {
-      final dirty = _dirtyKeys ?? const <int>{};
+      final dirtyN = _dirtyN;
+      final dirty = _dirtyList ?? _noKeys;
       final inserted = _insertedKeys;
       // The keys inserted since the last delta and still here go last, in
       // the set's order: the replica moves them to its end, so a key added
       // again after a removal keeps the game's position.
-      final keys = inserted == null
-          ? [...dirty]
-          : [
-              for (final k in dirty)
-                if (!inserted.contains(k) || !_keys.containsKey(k)) k,
-              for (final k in _keys.keys)
-                if (inserted.contains(k)) k,
-            ];
+      final List<int> keys;
+      if (inserted == null) {
+        keys = Int64List(dirtyN)..setRange(0, dirtyN, dirty);
+      } else {
+        keys = [
+          for (var i = 0; i < dirtyN; i++)
+            if (!inserted.contains(dirty[i]) || !_keys.containsKey(dirty[i]))
+              dirty[i],
+          for (final k in _keys.keys)
+            if (inserted.contains(k)) k,
+        ];
+      }
+      final values = List<PropValue?>.filled(keys.length, null);
+      for (var i = 0; i < keys.length; i++) {
+        values[i] = _keys.keyValue(keys[i]);
+      }
       c = PropSetChange(
         id,
         storeKey,
@@ -121,7 +148,7 @@ extension PropSetKeys on PropSet {
         parents: parentIds,
         writeTarget: target,
         keys: keys,
-        values: [for (final k in keys) _keys.keyValue(k)],
+        values: values,
         tail: inserted == null
             ? null
             : keys.length - inserted.where(_keys.containsKey).length,
@@ -129,7 +156,8 @@ extension PropSetKeys on PropSet {
     }
     _sent = true;
     _queued = _all = _struct = false;
-    _dirtyKeys = _insertedKeys = null;
+    _dirtyN = 0;
+    _insertedKeys = null;
     return c;
   }
 
@@ -219,3 +247,5 @@ extension PropSetKeys on PropSet {
     }
   }
 }
+
+final _noKeys = Int64List(0);

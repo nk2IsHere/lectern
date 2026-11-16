@@ -527,6 +527,15 @@ class _FloatValues extends MixOps<Object?> {
   @override
   Object? weighted1Twice(Object? v, double w1, double w2) =>
       _f.weighted1(_f.weighted1((v as num).toDouble(), w1), w2);
+
+  // 0.0 + (0.0 + v · 1) · 1 is v for every double but −0.0 (it gives 0.0)
+  // and a NaN: the value's own object then (perf: a boxed double per mixed
+  // key a frame).
+  @override
+  Object? weightedWhole(Object? v) =>
+      v is double && v == v && !(v == 0 && v.isNegative)
+      ? v
+      : weighted1Twice(v, 1.0, 1.0);
   @override
   Object? weighted2(Object? a, double wa, Object? b, double wb) =>
       _f.weighted2((a as num).toDouble(), wa, (b as num).toDouble(), wb);

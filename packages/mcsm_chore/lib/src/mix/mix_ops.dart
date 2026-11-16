@@ -51,6 +51,10 @@ abstract class MixOps<T> {
   /// result (perf: without the intermediate value).
   T weighted1Twice(T v, double w1, double w2) =>
       weighted1(weighted1(v, w1), w2);
+
+  /// `weighted1Twice(v, 1, 1)`: a mixer's one live entry at full weight
+  /// ([mixParts]); an ops gives [v] itself where that is the same value.
+  T weightedWhole(T v) => weighted1Twice(v, 1.0, 1.0);
   T lerp(T a, T b, double t);
   T get additiveIdentity;
   T scaleAdditive(T delta, double w);

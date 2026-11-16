@@ -197,23 +197,36 @@ class _PulledBucket {
   /// prepare sets it; its record reads it right after).
   int clusters = 0, start = 0;
 
-  /// Its record's views as last made, again while they hold ([view]).
-  gpu.BufferView? clustersView, argsView;
+  /// Its record's views as made of late, a few of each (the frames' buffers
+  /// come in turn, so one view a kind was new every frame), taken again
+  /// while they hold ([view]).
+  final clusterViews = List<gpu.BufferView?>.filled(4, null);
+  final argViews = List<gpu.BufferView?>.filled(4, null);
+  int _viewTurn = 0;
 
-  /// A view of [buffer] from [offset] for [length]: [had] when it is that
-  /// one (perf: two views per bucket a frame).
-  static gpu.BufferView view(
-    gpu.BufferView? had,
+  /// A view of [buffer] from [offset] for [length]: one of [kept] when it
+  /// is that (perf: two views per bucket a frame).
+  gpu.BufferView view(
+    List<gpu.BufferView?> kept,
     gpu.DeviceBuffer buffer,
     int offset,
     int length,
-  ) =>
-      had != null &&
+  ) {
+    for (var i = 0; i < kept.length; i++) {
+      final had = kept[i];
+      if (had != null &&
           identical(had.buffer, buffer) &&
           had.offsetInBytes == offset &&
-          had.lengthInBytes == length
-      ? had
-      : gpu.BufferView(buffer, offsetInBytes: offset, lengthInBytes: length);
+          had.lengthInBytes == length) {
+        return had;
+      }
+    }
+    return kept[_viewTurn++ & 3] = gpu.BufferView(
+      buffer,
+      offsetInBytes: offset,
+      lengthInBytes: length,
+    );
+  }
 }
 
 /// A pulled pass's frame, made before the pass begins ([_RunnerPulled]).
@@ -780,8 +793,8 @@ extension _RunnerPulled on FrameRunner {
         pass,
         b,
         host,
-        b.clustersView = _PulledBucket.view(
-          b.clustersView,
+        b.view(
+          b.clusterViews,
           p.clusters,
           start * 8,
           ((b.clusters * 8 + 255) & ~255).clamp(
@@ -789,12 +802,7 @@ extension _RunnerPulled on FrameRunner {
             p.clusters.sizeInBytes - start * 8,
           ),
         ),
-        b.argsView = _PulledBucket.view(
-          b.argsView,
-          p.args.buffer,
-          b.index * 16,
-          16,
-        ),
+        b.view(b.argViews, p.args.buffer, b.index * 16, 16),
         p.instances,
         p.objects,
         p.materials,

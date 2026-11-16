@@ -85,6 +85,24 @@ class SkeletonPoseControl {
   List<({List<double> rotation, List<double> translation})>? sample(double t) {
     final s = samples;
     if (s.isEmpty) return null;
+    // The last answer again for the same place (before the first sample,
+    // past the last, or the same time: a held pose asks every frame; perf:
+    // its lists and records per ask). The values are not written.
+    final place = s.first.time > t || s.length == 1
+        ? double.negativeInfinity
+        : t >= s.last.time
+        ? double.infinity
+        : t;
+    if (_sampled case final had? when place == _sampledAt) return had;
+    _sampledAt = place;
+    return _sampled = _sample(t);
+  }
+
+  double _sampledAt = double.nan;
+  List<({List<double> rotation, List<double> translation})>? _sampled;
+
+  List<({List<double> rotation, List<double> translation})> _sample(double t) {
+    final s = samples;
     List<({List<double> rotation, List<double> translation})> raw;
     if (s.first.time > t || s.length == 1) {
       raw = s.first.values;

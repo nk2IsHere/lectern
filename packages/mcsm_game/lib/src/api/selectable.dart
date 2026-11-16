@@ -30,32 +30,67 @@ final _extentsMax = symbolOfLua('Extents Max');
   // each frame, and most have no Selectable (perf: Ep102's recap loads
   // whole Ep101 scenes, 10+ ms a frame of misses walking the chains).
   final version = p.deepVersion;
-  if (a.selectableBoxCache case (
-    final set,
-    final v,
-    final box,
-  ) when identical(set, p) && v == version) {
-    return box;
+  if (identical(a.selectableSet, p)) {
+    if (a.selectableVersion == version) return a.selectableBoxKept;
+    // The chain changed (a key a chore drives, each frame): the box read
+    // again in scratch, the kept one again while it reads the same (perf:
+    // a memo record, two vectors and closures per animated agent a frame).
+    final v = _boxScratch;
+    final has = _readBoxInto(p, v);
+    final had = a.selectableBoxKept;
+    a.selectableVersion = version;
+    if (!has) return a.selectableBoxKept = null;
+    if (had != null && _sameBox(had, v)) return had;
+    return a.selectableBoxKept = (Vec(v[0], v[1], v[2]), Vec(v[3], v[4], v[5]));
   }
-  final box = _readBox(p);
-  a.selectableBoxCache = (p, version, box);
+  final v = _boxScratch;
+  final box = _readBoxInto(p, v)
+      ? (Vec(v[0], v[1], v[2]), Vec(v[3], v[4], v[5]))
+      : null;
+  a
+    ..selectableSet = p
+    ..selectableVersion = version
+    ..selectableBoxKept = box;
   return box;
 }
 
-(Vec, Vec)? _readBox(PropSet p) {
-  Vec? key(int k) {
-    final v = p.get(k)?.value;
-    if (v is! List || v.length < 3) return null;
-    double c(int i) => f32((v[i] as num).toDouble());
-    return Vec(c(0), c(1), c(2));
-  }
+final _boxScratch = Float64List(6);
 
-  final lo0 = key(_extentsMin), hi0 = key(_extentsMax);
-  if (lo0 == null && hi0 == null) return null;
-  final lo = lo0 ?? Vec.zero, h = hi0 ?? Vec.zero;
+bool _sameBox((Vec, Vec) b, Float64List v) {
+  final (lo, hi) = b;
+  return _sameD(lo.x, v[0]) &&
+      _sameD(lo.y, v[1]) &&
+      _sameD(lo.z, v[2]) &&
+      _sameD(hi.x, v[3]) &&
+      _sameD(hi.y, v[4]) &&
+      _sameD(hi.z, v[5]);
+}
+
+bool _sameD(double a, double b) =>
+    (a == b && a.isNegative == b.isNegative) || (a.isNaN && b.isNaN);
+
+/// The box's min and max into [out] (0..2, 3..5); false without either
+/// key (no Selectable).
+bool _readBoxInto(PropSet p, Float64List out) {
+  final lo = _readKeyInto(p, _extentsMin, out, 0);
+  final hi = _readKeyInto(p, _extentsMax, out, 3);
+  if (!lo && !hi) return false;
+  if (!lo) out.fillRange(0, 3, 0);
+  if (!hi) out.fillRange(3, 6, 0);
   // Setup keeps the box non-flat: max = max(max, min + 0.001) per axis.
-  double up(double mx, double mn) => math.max(mx, f32(mn + 0.001));
-  return (lo, Vec(up(h.x, lo.x), up(h.y, lo.y), up(h.z, lo.z)));
+  for (var i = 0; i < 3; i++) {
+    out[3 + i] = math.max(out[3 + i], f32(out[i] + 0.001));
+  }
+  return true;
+}
+
+bool _readKeyInto(PropSet p, int k, Float64List out, int at) {
+  final v = p.get(k)?.value;
+  if (v is! List || v.length < 3) return false;
+  for (var i = 0; i < 3; i++) {
+    out[at + i] = f32((v[i] as num).toDouble());
+  }
+  return true;
 }
 
 /// Corner [n] of a box: bit 0 picks min.x (else max.x), bit 1 y, bit 2 z.

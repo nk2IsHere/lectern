@@ -135,6 +135,38 @@ class PropertyView {
   /// chore's end fires the callbacks.
   final _driven = KeptSet<int>();
 
+  late final _applyOne_ = _applyOne;
+  late final _transientOne_ = _transientOne;
+  late final _heldOne_ = _heldOne;
+
+  void _applyOne(String key, Object? value) {
+    final crc = keyOf(key);
+    final before = set.get(crc);
+    set.applyChoreValue(crc, value);
+    _notify(key, before, crc);
+  }
+
+  void _transientOne(String key, Object? value) {
+    final crc = keyOf(key);
+    _driven.add(crc);
+    _held[crc] = key;
+    final before = set.get(crc);
+    transient!.setLocal(crc, before?.type ?? inferPropType(value), value);
+    _notify(key, before, crc);
+  }
+
+  void _heldOne(String key) {
+    final crc = keyOf(key);
+    final before = set.get(crc);
+    if (before == null) return;
+    final base = set.endTarget.get(crc);
+    if (base == null) return;
+    _driven.add(crc);
+    _held[crc] = key;
+    transient!.setLocal(crc, base.type, base.value);
+    _notify(key, before, crc);
+  }
+
   void applyChoreOutput(
     Map<String, Object?> props, [
     Map<String, Object?> transientProps = const {},
@@ -143,15 +175,9 @@ class PropertyView {
     // By key, not by entry (no MapEntry per key) nor forEach (whose
     // closures captured locals: a context every call; perf); an empty map
     // not walked (the walk made two iterator objects).
-    if (props.isNotEmpty) {
-      for (final key in props.keys) {
-        final value = props[key];
-        final crc = keyOf(key);
-        final before = set.get(crc);
-        set.applyChoreValue(crc, value);
-        _notify(key, before, crc);
-      }
-    }
+    // By forEach through tear-offs made once (perf: a key iterator per
+    // map walked).
+    if (props.isNotEmpty) props.forEach(_applyOne_);
     final e = transient;
     if (e == null) {
       if (transientProps.isNotEmpty) applyChoreOutput(transientProps);
@@ -160,26 +186,8 @@ class PropertyView {
     if (transientProps.isEmpty && held.isEmpty && _held.isEmpty) return;
     // Kept per view (perf: a set per agent a frame).
     final driven = _driven..clear();
-    for (final key in transientProps.keys) {
-      final value = transientProps[key];
-      final crc = keyOf(key);
-      driven.add(crc);
-      _held[crc] = key;
-      final before = set.get(crc);
-      e.setLocal(crc, before?.type ?? inferPropType(value), value);
-      _notify(key, before, crc);
-    }
-    for (final key in held) {
-      final crc = keyOf(key);
-      final before = set.get(crc);
-      if (before == null) continue;
-      final base = set.endTarget.get(crc);
-      if (base == null) continue;
-      driven.add(crc);
-      _held[crc] = key;
-      e.setLocal(crc, base.type, base.value);
-      _notify(key, before, crc);
-    }
+    if (transientProps.isNotEmpty) transientProps.forEach(_transientOne_);
+    if (held.isNotEmpty) held.forEach(_heldOne_);
     // Every driven key is held: only more held than driven leaves a key
     // to remove (perf: a copy of the held keys each frame).
     if (_held.length == driven.length) return;

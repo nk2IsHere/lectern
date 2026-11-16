@@ -179,20 +179,26 @@ class DlgManager {
 
   /// A start argument's node, else its child.
   (FlowNode?, FlowChild?) resolve(FlowDoc dlg, DlgStart start) {
-    final (FlowNode? node, FlowChild? child) = switch (start) {
-      DlgStartName(:final crc) => (
-        dlg.nodesNamed(crc).firstOrNull,
-        _children(dlg).where((c) => c.name.crc == crc && crc != 0).firstOrNull,
-      ),
-      DlgStartId(:final id) => (
-        id == nullDlgObjId ? null : dlg.node(id),
-        _children(
-          dlg,
-        ).where((c) => c.id == id && id != nullDlgObjId).firstOrNull,
-      ),
-    };
-    return node != null ? (node, null) : (null, child);
+    // The node, else the first child of the name or id, from the doc's
+    // index of its children (perf: every child walked through a generator
+    // per ask, also when the node was found; scripts ask every frame).
+    switch (start) {
+      case DlgStartName(:final crc):
+        final node = dlg.nodesNamed(crc).firstOrNull;
+        if (node != null) return (node, null);
+        return (null, crc == 0 ? null : _childIndex(dlg).byName[crc]);
+      case DlgStartId(:final id):
+        if (id == nullDlgObjId) return (null, null);
+        final node = dlg.node(id);
+        if (node != null) return (node, null);
+        return (null, _childIndex(dlg).byId[id]);
+    }
   }
+
+  static final _childIndexes = HashMap<FlowDoc, _ChildIndex>.identity();
+
+  static _ChildIndex _childIndex(FlowDoc dlg) =>
+      _childIndexes[dlg] ??= _ChildIndex(_children(dlg));
 
   /// `DlgEvaluateToNode`: a throw-away run in mode 2
   /// (3 with [update]) from [start] to the first visible object of class
@@ -648,3 +654,15 @@ List<FlowChild> nodeChildren(FlowNode n) => switch (n) {
   ParallelNode() => n.elements,
   _ => const [],
 };
+
+/// A doc's children by id and by name, the first of each (the order
+/// [DlgManager._children] walks them in).
+final class _ChildIndex {
+  _ChildIndex(Iterable<FlowChild> children) {
+    for (final c in children) {
+      byId.putIfAbsent(c.id, () => c);
+      byName.putIfAbsent(c.name.crc, () => c);
+    }
+  }
+  final byId = <int, FlowChild>{}, byName = <int, FlowChild>{};
+}

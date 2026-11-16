@@ -200,13 +200,15 @@ int _type(LuaThread L) {
 int _next(LuaThread L) {
   L.checkType(1, 'table');
   L.setTop(2);
-  final r = (L.arg(1) as LuaTable).next(L.arg(2));
-  if (r == null) {
+  if (!(L.arg(1) as LuaTable).nextInto(L.arg(2))) {
     L.push(null);
     return 1;
   }
-  L.push(r.$1);
-  L.push(r.$2);
+  // Out of the statics at once; cleared so they hold no value alive.
+  final k = LuaTable.nextKey, v = LuaTable.nextValue;
+  LuaTable.nextKey = LuaTable.nextValue = null;
+  L.push(k);
+  L.push(v);
   return 2;
 }
 

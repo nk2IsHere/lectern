@@ -102,7 +102,8 @@ class PropSet {
   // --- Replication: a tracked store's changes since the last delta,
   // coalesced per set and key. ----------------------------------------------
   bool _queued = false, _sent = false, _all = false, _struct = false;
-  Set<int>? _dirtyKeys;
+  Int64List? _dirtyList;
+  int _dirtyN = 0;
 
   /// Keys inserted since the last delta (new, or added again after a
   /// removal): they sit at the end of the key order in insertion order, and

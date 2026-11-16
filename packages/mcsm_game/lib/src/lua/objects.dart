@@ -281,12 +281,15 @@ class ObjectCache {
     Object obj, {
     Map<String, Object?> fields = const {},
     LuaTable? meta,
-  }) => _tables.putIfAbsent(obj, () {
+  }) => _tables[obj] ?? _newTable(obj, fields, meta);
+
+  // The miss apart (perf: a closure and its context per push, hits too).
+  LuaTable _newTable(Object obj, Map<String, Object?> fields, LuaTable? meta) {
     final t = LuaTable()..set('__ScriptObject', LuaUserdata(obj));
     fields.forEach(t.set);
     t.metatable = meta;
-    return t;
-  });
+    return _tables[obj] = t;
+  }
 
   /// `LuaToScriptObject`: a table's `__ScriptObject` (rawget).
   Object? objectOf(Object? v) {
@@ -641,6 +644,23 @@ class LuaObjects {
     }
   }
 
+  /// An AnimOrChore half's handle when its object loads, else null.
+  HandleRef? _loadedHandle(Object? h) {
+    final (crc, file) = switch (h) {
+      {r'$handle': final String x, 'file': final String f} => (
+        _parseHex64(x),
+        f.isEmpty ? null : f,
+      ),
+      {'file': final String f} when f.isNotEmpty => (symbolOfLua(f), f),
+      {r'$handle': final String x} => (_parseHex64(x), null),
+      final String f when f.isNotEmpty => (symbolOfLua(f), f),
+      _ => (0, null),
+    };
+    if (crc == 0) return null;
+    if (file != null && !(resourceLoads?.call(file) ?? true)) return null;
+    return handleRef(crc, file);
+  }
+
   Object? _pushTyped(String type, Object? json) {
     if (json == null) return null;
     // AnimOrChore (formats/telltale/engine-api/frame.md, "AnimOrChore"): the
@@ -649,23 +669,9 @@ class LuaObjects {
     // empty "Player - Run Anim" write is then a no-op) and a widget's
     // "Widget - Chore Show" reaches ChorePlay as the chore.
     if (type == 'AnimOrChore' && json is Map) {
-      HandleRef? loaded(Object? h) {
-        final (crc, file) = switch (h) {
-          {r'$handle': final String x, 'file': final String f} => (
-            _parseHex64(x),
-            f.isEmpty ? null : f,
-          ),
-          {'file': final String f} when f.isNotEmpty => (symbolOfLua(f), f),
-          {r'$handle': final String x} => (_parseHex64(x), null),
-          final String f when f.isNotEmpty => (symbolOfLua(f), f),
-          _ => (0, null),
-        };
-        if (crc == 0) return null;
-        if (file != null && !(resourceLoads?.call(file) ?? true)) return null;
-        return handleRef(crc, file);
-      }
-
-      final h = loaded(json['mhChore']) ?? loaded(json['mhAnim']);
+      // Through a method: a local closure here gave every typed push a
+      // context (perf).
+      final h = _loadedHandle(json['mhChore']) ?? _loadedHandle(json['mhAnim']);
       return h == null ? null : handleTable(h);
     }
     switch (type) {

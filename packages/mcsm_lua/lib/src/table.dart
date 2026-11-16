@@ -120,6 +120,12 @@ class LuaTable extends LuaObject {
     _nk = List<Object?>.of(r.values(), growable: false);
     _nv = List<Object?>.of(r.values(), growable: false);
     _nn = Int32List.fromList(r.ints());
+    // An empty table shares the dummy node again.
+    if (_dummy) {
+      _nk = _dummyKeys;
+      _nv = _dummyValues;
+      _nn = _dummyNext;
+    }
   }
 
   int get _sizeNode => 1 << _lsize;
@@ -281,9 +287,12 @@ class LuaTable extends LuaObject {
 
   void _setNodeVector(int size) {
     if (size == 0) {
-      _nk = List<Object?>.filled(1, null);
-      _nv = List<Object?>.filled(1, null);
-      _nn = Int32List(1)..[0] = -1;
+      // The shared dummy node, as Lua's `dummynode`: never written (a new
+      // key finds no free position and rehashes; perf: three lists per
+      // empty table).
+      _nk = _dummyKeys;
+      _nv = _dummyValues;
+      _nn = _dummyNext;
       _lsize = 0;
       _dummy = true;
       _lastFree = 0;
@@ -392,8 +401,15 @@ class LuaTable extends LuaObject {
     return (n, na);
   }
 
+  static final _dummyKeys = List<Object?>.filled(1, null);
+  static final _dummyValues = List<Object?>.filled(1, null);
+  static final _dummyNext = Int32List(1)..[0] = -1;
+
+  /// [_rehash]'s counts per size class, kept (perf: a list per rehash).
+  static final _nums = List<int>.filled(_maxBits + 1, 0);
+
   void _rehash(Object? ek) {
-    final nums = List<int>.filled(_maxBits + 1, 0);
+    final nums = _nums..fillRange(0, _maxBits + 1, 0);
     var nasize = _numUseArray(nums);
     var totaluse = nasize;
     final (hTotal, hInt) = _numUseHash(nums);
@@ -462,6 +478,32 @@ class LuaTable extends LuaObject {
       if (n < 0) throw LuaTableKeyError("invalid key to 'next'");
     }
   }
+
+  /// [next] with the pair in [nextKey] and [nextValue] (read at once);
+  /// false at the end (perf: a record per step of every `pairs` loop).
+  bool nextInto(Object? key) {
+    var i = _findIndex(key);
+    for (i++; i < _sizeArray; i++) {
+      final v = _arr[i];
+      if (v != null) {
+        nextKey = (i + 1).toDouble();
+        nextValue = v;
+        return true;
+      }
+    }
+    final size = _sizeNode;
+    for (i -= _sizeArray; i < size; i++) {
+      final v = _nv[i];
+      if (v != null) {
+        nextKey = _nk[i];
+        nextValue = v;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  static Object? nextKey, nextValue;
 
   /// `luaH_next`: the pair after [key] (null = first), or null at the end.
   (Object?, Object?)? next(Object? key) {

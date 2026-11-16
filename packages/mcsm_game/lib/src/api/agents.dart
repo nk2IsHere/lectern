@@ -201,9 +201,7 @@ void bindAgentApi(LuaContext ctx) {
     if (mask & 1 != 0) {
       final info = s.slice.agentValue(a.name, 'Scene: Location Info');
       if (info != null) rt.setLocal(_location, 'LocationInfo', info);
-      a
-        ..position = GameAgent(a.data, a.scene).position
-        ..rotation = GameAgent(a.data, a.scene).rotation;
+      a.restoreLocal();
       s.runtime.props.flushTree(rt, s.runKeyCallback);
     }
     if (mask & 2 != 0) {

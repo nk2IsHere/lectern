@@ -58,6 +58,7 @@ int runTimeSeed(PlayerArgs a, InputReplay? replay, {DateTime? now}) =>
 /// The game side of a player session.
 
 final _everyLua = Platform.environment['MCSM_EVERY_LUA'];
+final _jobLog = Platform.environment['MCSM_JOB_LOG'] == '1';
 
 class SimHost {
   SimHost._(this.game, this.args, this.extractor, this._log);
@@ -307,6 +308,15 @@ class SimHost {
     game.onJobStats = (st) {
       s._time('job.wait.${st.priority.name}', st.waitMs);
       s._time('job.run', st.runMs);
+      // `MCSM_JOB_LOG=1`: each worker job by name (a job's parse is the
+      // allocation no site profile sees: its isolate is gone by the read).
+      if (_jobLog) {
+        log(
+          'job ${st.priority.name} ${st.label}: '
+          '${st.runMs.toStringAsFixed(1)} ms at '
+          '${runtime.time.toStringAsFixed(2)} s',
+        );
+      }
     };
     // A frame that waited on a load the preloader didn't cover (only when
     // preloading: captures load synchronously and log nothing extra).

@@ -283,11 +283,16 @@ void concat(LuaThread L, int total) {
         i++;
       }
       n = i;
-      final sb = StringBuffer();
-      for (var j = i; j > 0; j--) {
-        sb.write(s[top - j] as String);
+      if (i == 2) {
+        // Two strings: one concatenation (perf: a buffer and its parts).
+        s[top - 2] = (s[top - 2] as String) + (s[top - 1] as String);
+      } else {
+        final sb = StringBuffer();
+        for (var j = i; j > 0; j--) {
+          sb.write(s[top - j] as String);
+        }
+        s[top - n] = sb.toString();
       }
-      s[top - n] = sb.toString();
     }
     total -= n - 1;
     L.top -= n - 1;

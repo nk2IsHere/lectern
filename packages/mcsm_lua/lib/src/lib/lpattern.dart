@@ -1,6 +1,8 @@
 // Ported from Lua 5.2.3 lstrlib.c (pattern matching) (MIT; see LICENSE-lua).
 // Strings are byte strings; positions past the end read as NUL, as C does.
 
+import 'dart:typed_data';
+
 import '../state.dart';
 
 const _maxCaptures = 32;
@@ -32,8 +34,10 @@ class MatchState {
   final String pat;
   int matchDepth = _maxCCalls;
   int level = 0;
-  final capInit = List<int>.filled(_maxCaptures, 0);
-  final capLen = List<int>.filled(_maxCaptures, 0);
+  // Made when a pattern first opens a capture, as typed lists (perf: two
+  // lists of 32 per match; most patterns the scripts run have none).
+  late final List<int> capInit = Int32List(_maxCaptures);
+  late final List<int> capLen = Int32List(_maxCaptures);
 
   int get srcEnd => src.length;
   int get pEnd => pat.length;

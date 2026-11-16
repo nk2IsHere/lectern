@@ -118,9 +118,15 @@ MixParts<T> mixParts<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
     final sum = 0.0 + e.weight;
     final w = math.min(1.0, math.max(0.0, e.weight));
     final coverage = 0.0 + 1.0 * w;
+    // Both weights are 1 for a live entry (x / x): the value itself where
+    // the ops can give it (perf: a boxed weight pair and a new value per
+    // mixed key a frame).
+    final w1 = e.weight / sum, w2 = (1.0 * w) / coverage;
     return _madeParts(
       true,
-      ops.weighted1Twice(e.value, e.weight / sum, (1.0 * w) / coverage),
+      w1 == 1.0 && w2 == 1.0
+          ? ops.weightedWhole(e.value)
+          : ops.weighted1Twice(e.value, w1, w2),
       coverage,
       false,
       null,
@@ -146,8 +152,14 @@ List<MixEntry<T>> _sortedLive<T>(List<MixEntry<T>> entries) {
   if (ordered) return entries;
   // A stable insertion sort (an entry moves only past lower priorities):
   // the one order (priority, then index) the reference's sort gives.
-  final out = <MixEntry<T>>[];
-  for (final e in entries) {
+  // In kept scratch for the property mixers (their T is Object?; read
+  // within the mix; perf: a list per mixed key with several entries).
+  final Object scratch = _sortScratch;
+  final List<MixEntry<T>> out = scratch is List<MixEntry<T>>
+      ? (scratch..clear())
+      : <MixEntry<T>>[];
+  for (var k = 0; k < entries.length; k++) {
+    final e = entries[k];
     if (!(e.weight >= 1e-5)) continue;
     var i = out.length;
     out.add(e);
@@ -159,6 +171,13 @@ List<MixEntry<T>> _sortedLive<T>(List<MixEntry<T>> entries) {
   }
   return out;
 }
+
+final _sortScratch = KeptList<MixEntry<Object?>>();
+
+/// [mixPartsGeneral]'s shown groups: each one's value and weight (perf: a
+/// list of records per mixed key).
+final _mixShownValues = KeptList<Object?>();
+var _mixShownWeights = Float64List(16);
 
 /// [mixParts] for any entries (the reference its fast path matches).
 MixParts<T> mixPartsGeneral<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
@@ -172,7 +191,8 @@ MixParts<T> mixPartsGeneral<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
   // The groups, highest first, until the running maximum weight is full
   // (the AnimationMixer's stop test); each a normalised weighted sum at its
   // largest weight (blendGroup).
-  final shown = <(T, double)>[];
+  final shownV = _mixShownValues..clear();
+  var shownW = _mixShownWeights;
   var maxW = 0.0;
   for (var start = 0, end = 0; start < n; start = end) {
     final p = sorted[start].priority;
@@ -193,7 +213,12 @@ MixParts<T> mixPartsGeneral<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
     }
     if (count == 0) continue;
     final w = math.min(1.0, top);
-    shown.add((
+    if (shownV.length == shownW.length) {
+      shownW = _mixShownWeights = Float64List(shownW.length * 2)
+        ..setAll(0, shownW);
+    }
+    shownW[shownV.length] = w;
+    shownV.add(
       count == 1
           ? ops.weighted1(only!.value, only.weight / sum)
           : ops.weightedSum([
@@ -201,22 +226,23 @@ MixParts<T> mixPartsGeneral<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
                 if (!sorted[i].additive)
                   (sorted[i].value, sorted[i].weight / sum),
             ]),
-      w,
-    ));
+    );
     maxW = math.max(maxW, w);
     if (maxW > 0.99999) break;
   }
   // combine: the lowest group is the base; each higher group
   // lerps in by its weight / the maximum; the output weight is the maximum.
   T? mixed;
-  if (shown.isNotEmpty) {
-    var out = ops.weighted1(shown.last.$1, 1.0);
-    for (var k = shown.length - 2; k >= 0; k--) {
-      final a = shown[k].$2 / math.max(maxW, 1e-6);
-      out = ops.weighted2(out, 1 - a, shown[k].$1, a);
+  final shownN = shownV.length;
+  if (shownN != 0) {
+    var out = ops.weighted1(shownV[shownN - 1] as T, 1.0);
+    for (var k = shownN - 2; k >= 0; k--) {
+      final a = shownW[k] / math.max(maxW, 1e-6);
+      out = ops.weighted2(out, 1 - a, shownV[k] as T, a);
     }
     mixed = out;
   }
+  shownV.clear();
   final coverage = maxW;
   var acc = ops.additiveIdentity;
   var any = false;
@@ -239,14 +265,7 @@ MixParts<T> mixPartsGeneral<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
     mask = math.min(mask, 1 - (1 - e.additiveMix) * e.maskWeight);
   }
   if (n > 0) remA *= mask;
-  return _madeParts(
-    shown.isNotEmpty,
-    mixed,
-    coverage,
-    any,
-    any ? acc : null,
-    remA,
-  );
+  return _madeParts(shownN != 0, mixed, coverage, any, any ? acc : null, remA);
 }
 
 /// The String/bool mixer: per priority group the last
@@ -306,14 +325,14 @@ MixParts<T> _stepParts<T>(List<MixEntry<T>> sorted, MixOps<T> ops) {
   }
   if (n == 0 || maxW <= 0) {
     gv.fillRange(0, n, null);
-    return _madeParts<T>(false, null, 0, false, null);
+    return _madeParts<T>(false, null, 0, false, null, 1);
   }
   var pick = gv[n - 1] as T;
   for (var k = n - 2; k >= 0; k--) {
     if (top || gw[k] / math.max(maxW, 1e-6) >= 0.5) pick = gv[k] as T;
   }
   gv.fillRange(0, n, null);
-  return _madeParts(true, pick, maxW, false, null);
+  return _madeParts(true, pick, maxW, false, null, 1);
 }
 
 /// The object the next [mixParts] result is written into (a property
@@ -327,9 +346,9 @@ MixParts<T> _madeParts<T>(
   T? main,
   double coverage,
   bool hasAdditive,
-  T? additive, [
-  double additiveMix = 1,
-]) {
+  T? additive,
+  double additiveMix,
+) {
   final into = mixPartsInto;
   if (into is MixParts<T>) {
     mixPartsInto = null;

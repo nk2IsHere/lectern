@@ -66,7 +66,8 @@ class GameAgent {
     r.mapInto(additionalNodes, r.str, r.ref<Vec>);
     r.mapInto(baseLayers, r.str, r.ref<ChoreHandle>);
     textLine = r.ref<ResourceBinding?>();
-    selectableBoxCache = null;
+    selectableSet = null;
+    selectableBoxKept = null;
     placedBox = null;
   }
 
@@ -86,7 +87,9 @@ class GameAgent {
 
   /// [selectableBox]'s last answer: the props set, its deep version then,
   /// and the box.
-  (Object, int, (Vec, Vec)?)? selectableBoxCache;
+  Object? selectableSet;
+  int selectableVersion = -1;
+  (Vec, Vec)? selectableBoxKept;
 
   /// Its Selectable box placed in the world for the triggers' current
   /// stamp (boxesOverlap).
@@ -376,6 +379,32 @@ class GameAgent {
         (int.parse(n.substring(0, 8), radix: 16) << 32) |
         int.parse(n.substring(8), radix: 16);
     return v == symbolKey(to) ? 0 : v;
+  }
+
+  /// The local transform as the scene's data has it (`Scene::RestoreAgent`;
+  /// read in place: a script restores an agent every frame, and a whole
+  /// agent was made to read it; perf).
+  void restoreLocal() {
+    _readInto(data.json['translation'], 0, 3, 0);
+    _readInto(data.json['rotation'], 3, 4, 1);
+    _pos = null;
+    _rot = null;
+    _anchor = null;
+  }
+
+  // [n] numbers of [v] into [_tr] at [at]; without a list, zeros and [last]
+  // (the constructor's defaults).
+  void _readInto(Object? v, int at, int n, double last) {
+    final t = _tr;
+    if (v is List) {
+      for (var i = 0; i < n; i++) {
+        t[at + i] = (v[i] as num).toDouble();
+      }
+    } else {
+      for (var i = 0; i < n; i++) {
+        t[at + i] = i == n - 1 && n == 4 ? last : 0;
+      }
+    }
   }
 
   static List<double> _vec(Object? v, List<double> d) =>
