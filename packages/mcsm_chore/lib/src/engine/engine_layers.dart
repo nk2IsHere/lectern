@@ -522,6 +522,11 @@ class _FloatValues extends MixOps<Object?> {
   @override
   Object? weighted1(Object? v, double w) =>
       _f.weighted1((v as num).toDouble(), w);
+
+  // Both steps unboxed, one value made (perf: the step between boxed).
+  @override
+  Object? weighted1Twice(Object? v, double w1, double w2) =>
+      _f.weighted1(_f.weighted1((v as num).toDouble(), w1), w2);
   @override
   Object? weighted2(Object? a, double wa, Object? b, double wb) =>
       _f.weighted2((a as num).toDouble(), wa, (b as num).toDouble(), wb);
@@ -582,6 +587,14 @@ class _ColorValues extends MixOps<Object?> {
   Object? weighted1(Object? v, double w) => [
     if (v is List)
       for (var i = 0; i < v.length; i++) 0.0 + (v[i] as num).toDouble() * w,
+  ];
+
+  // Both steps per channel, one list made (perf: the step's list between).
+  @override
+  Object? weighted1Twice(Object? v, double w1, double w2) => [
+    if (v is List)
+      for (var i = 0; i < v.length; i++)
+        0.0 + (0.0 + (v[i] as num).toDouble() * w1) * w2,
   ];
 
   @override
