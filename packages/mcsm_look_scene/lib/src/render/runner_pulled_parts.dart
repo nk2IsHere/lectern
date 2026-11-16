@@ -31,6 +31,23 @@ class _Bytes {
 
   void setUint32(int at, int v) => _data.setUint32(at, v, Endian.little);
 
+  /// Appends [n] floats of [src] from [from], then zeros up to [total]
+  /// floats and a 16-byte boundary ([add] of a list of them, without it).
+  void addFloats(Float32List src, int from, int n, int total) {
+    _room(total * 4 + 16);
+    final d = _data;
+    for (var j = 0; j < n; j++) {
+      d.setFloat32(length + j * 4, src[from + j], Endian.little);
+    }
+    for (var j = n; j < total; j++) {
+      d.setFloat32(length + j * 4, 0, Endian.little);
+    }
+    length += total * 4;
+    while (length % 16 != 0) {
+      bytes[length++] = 0;
+    }
+  }
+
   void addUint32Pair(int a, int b) {
     _room(8);
     _data
@@ -135,13 +152,34 @@ extension _RunnerPulledAdd on FrameRunner {
       return;
     }
     final buckets = f.buckets;
-    final bucket = buckets[c.key!] ??= _PulledBucket(
-      d,
-      c.scene!,
-      c.batch!.pool,
-      c.arrays,
-      buckets.length,
-    );
+    final key = c.key!;
+    var bucket = buckets[key];
+    if (bucket == null) {
+      // Last frame's bucket of the key while it is made of the same, its
+      // views kept with it (perf: a bucket and its two views per bucket a
+      // frame).
+      final had = f.bucketPool[key];
+      if (had != null &&
+          identical(had.first, d) &&
+          identical(had.scene, c.scene) &&
+          had.pool == c.batch!.pool &&
+          identical(had.arrays, c.arrays) &&
+          had.index == buckets.length) {
+        bucket = had
+          ..clusters = 0
+          ..start = 0;
+      } else {
+        if (f.bucketPool.length > 4096) f.bucketPool.clear();
+        bucket = f.bucketPool[key] = _PulledBucket(
+          d,
+          c.scene!,
+          c.batch!.pool,
+          c.arrays,
+          buckets.length,
+        );
+      }
+      buckets[key] = bucket;
+    }
     if (f.camera == null) {
       final cb0 = d.vertexResources.blocks['BufferCamera'];
       f

@@ -16,13 +16,18 @@ const _cascadeCount = 4;
 /// box into [f]'s boxes, 8 floats an instance.
 void _cascadeRow(_PulledFrame f, int at, Float32List bounds, int i) {
   final sphere = instanceRow['sphere'];
-  final data = ByteData.sublistView(f.instances.bytes);
+  // Through the kept views (perf: a view per row, and a box list with its
+  // buffer and view).
+  final data = f.instances._data;
   for (var k = 0; k < 4; k++) {
     data.setFloat32(at + sphere + k * 4, bounds[i * 10 + k], Endian.little);
   }
-  final box = Float32List(8)..setRange(0, 6, bounds, i * 10 + 4);
-  f.boxes.add(box.buffer.asUint8List());
+  f.boxes.addFloats(bounds, i * 10 + 4, 6, 8);
 }
+
+/// The cascade cull's uniform block, kept: emplaced (copied) each call.
+final _cull = ByteData(64);
+final _cullBytes = _cull.buffer.asUint8List();
 
 extension _RunnerCascades on FrameRunner {
   /// The cascade culling dispatch into [cb]: [params] are the light's
@@ -46,7 +51,7 @@ extension _RunnerCascades on FrameRunner {
     views,
   ) {
     final (objects, instances, args, clusters, bases) = views;
-    final cull = ByteData(64);
+    final cull = _cull;
     for (var k = 0; k < 12; k++) {
       cull.setFloat32(k * 4, params[k], Endian.little);
     }
@@ -65,7 +70,9 @@ extension _RunnerCascades on FrameRunner {
       ..bindPipeline(pipeline)
       ..bindUniform(
         _uniformSlot(shader, 'BufferPulledCascadeCull'),
-        _uniform(host, cull.buffer.asUint8List(), 64),
+        // Copied into this frame's ring, never cached by the block (it is
+        // written again each call).
+        host.emplace(_cullBytes),
       )
       ..bindStorageBuffer(_bufferSlot(shader, 'RawPulledObjects'), objects)
       ..bindStorageBuffer(_bufferSlot(shader, 'RawPulledInstances'), instances)

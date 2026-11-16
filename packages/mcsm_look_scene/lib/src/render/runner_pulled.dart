@@ -150,6 +150,9 @@ class _PulledFrame {
   final rest = KeptList<DrawPlan>();
   final why = KeptMap<String, int>();
   final buckets = KeptMap<Object, _PulledBucket>();
+
+  /// The last bucket made per key, taken again while it holds.
+  final bucketPool = KeptMap<Object, _PulledBucket>();
   bool keepable = true;
   int instanceCount = 0;
   Uint8List? camera, cameraSource;
@@ -942,19 +945,20 @@ extension _RunnerPulled on FrameRunner {
       // A frame texture or texel buffer, as the draw's own record binds it.
       final ref = res.textures[t.name];
       if (t.type.contains('Buffer')) {
-        final (view, format) = switch (ref) {
-          final BufferTexture bt => (
-            _inline(
-              bt.bytes.isEmpty ? _frameBlocks[bt.bytes] ?? bt.bytes : bt.bytes,
-            ),
-            bt.format,
-          ),
-          final BufferTextureRef r => (
-            _bufferView(r.ref),
-            r.ref.format ?? 'R32G32B32A32_FLOAT',
-          ),
-          _ => (_inline(_zeroTexel), 'R32G32B32A32_FLOAT'),
-        };
+        // Two locals, not a record (perf: one per texel bind).
+        final gpu.BufferView view;
+        final String format;
+        if (ref is BufferTexture) {
+          final bytes = ref.bytes;
+          view = _inline(bytes.isEmpty ? _frameBlocks[bytes] ?? bytes : bytes);
+          format = ref.format;
+        } else if (ref is BufferTextureRef) {
+          view = _bufferView(ref.ref);
+          format = ref.ref.format ?? 'R32G32B32A32_FLOAT';
+        } else {
+          view = _inline(_zeroTexel);
+          format = 'R32G32B32A32_FLOAT';
+        }
         pass.bindTexelBuffer(
           _texelSlot(shader, t.name),
           view,
@@ -967,7 +971,9 @@ extension _RunnerPulled on FrameRunner {
         _texture(ref, t.type),
       );
     }
-    for (final (slot, compare) in info.samplers) {
+    final samplers = info.samplers;
+    for (var k = 0; k < samplers.length; k++) {
+      final (slot, compare) = samplers[k];
       pass.bindSeparateSampler(
         _samplerSlot(shader, slot),
         _sampler(
