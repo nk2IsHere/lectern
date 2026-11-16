@@ -331,17 +331,80 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
   CameraState? get camera {
     final v = cameraView();
     if (v == null) return null;
-    final (p, q, _) = _placement(v.agent);
-    return CameraState(
-      agent: v.agent,
-      keys: _keys(v.agent),
-      position: p,
-      rotation: q,
+    final agent = v.agent;
+    // Its placement as _placement gives it (a camera without a parent read
+    // straight from its node), the last state again while it holds (perf:
+    // a state, its lists, a world matrix and a key closure per ask, many
+    // asks per view a frame).
+    final li = runtime.world.parentOf(agent);
+    final at = _cameraAt;
+    if (li == null || !li.attached) {
+      final j = runtime.world.local(agent);
+      final t = j.translation, r = j.rotation;
+      at
+        ..[0] = t.x
+        ..[1] = t.y
+        ..[2] = t.z
+        ..[3] = r.x
+        ..[4] = r.y
+        ..[5] = r.z
+        ..[6] = r.w;
+    } else {
+      final (p, q) = _frame(agent, 0);
+      at
+        ..[0] = p.x
+        ..[1] = p.y
+        ..[2] = p.z
+        ..[3] = q.x
+        ..[4] = q.y
+        ..[5] = q.z
+        ..[6] = q.w;
+    }
+    final keys = _agentKeys(agent);
+    final had = _camera;
+    if (had != null &&
+        had.agent == agent &&
+        identical(had.keys, keys) &&
+        _sameD(had.fovDegrees, v.fovDegrees) &&
+        _sameD(had.near, v.near) &&
+        _sameD(had.far, v.far) &&
+        _sameD(had.position[0], at[0]) &&
+        _sameD(had.position[1], at[1]) &&
+        _sameD(had.position[2], at[2]) &&
+        _sameD(had.rotation[0], at[3]) &&
+        _sameD(had.rotation[1], at[4]) &&
+        _sameD(had.rotation[2], at[5]) &&
+        _sameD(had.rotation[3], at[6])) {
+      return had;
+    }
+    return _camera = CameraState(
+      agent: agent,
+      keys: keys,
+      position: [at[0], at[1], at[2]],
+      rotation: [at[3], at[4], at[5], at[6]],
       fovDegrees: v.fovDegrees,
       near: v.near,
       far: v.far,
     );
   }
+
+  CameraState? _camera;
+  final _cameraAt = Float64List(7);
+
+  static bool _sameD(double a, double b) =>
+      a == b && a.isNegative == b.isNegative;
+
+  /// [_keys] of [agent], one closure while its property view is the same.
+  KeyValue _agentKeys(String agent) {
+    final view = runtime.properties(agent);
+    final had = _keyFns[agent];
+    if (had != null && identical(had.$1, view)) return had.$2;
+    final fn = _keys(agent);
+    _keyFns[agent] = (view, fn);
+    return fn;
+  }
+
+  final _keyFns = <String, (Object, KeyValue)>{};
 
   /// Whether [a] belongs to this view's scene: the shown scene's entries
   /// (a single-scene slice's main scene has no tag), or a UI view's own.
@@ -589,170 +652,6 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
   static String _stem(String file) => file.endsWith('.d3dmesh')
       ? file.substring(0, file.length - '.d3dmesh'.length)
       : file;
-
-  /// Per palette joint the rows of posed · rest⁻¹, both in the agent's root
-  /// space (World.jointLocal; the mesh is bound in its skeleton's rest
-  /// pose); identity rows for a joint the skeleton lacks.
-  Float32List _skin(String agent, String skeleton, List<String> palette) {
-    final s = _skinAt(agent);
-    final kept = s.skinRows[palette] ??= _KeptRows();
-    if (kept.frame == s.frame) return kept.rows;
-    return kept.take(
-      s.frame,
-      _skinInto(agent, skeleton, palette, _rowsScratch(palette.length)),
-    );
-  }
-
-  /// [_skin]'s rows written into [out] (zeros).
-  Float32List _skinInto(
-    String agent,
-    String skeleton,
-    List<String> palette,
-    Float32List out,
-  ) {
-    // An agent's meshes share its joints: each joint's rows are made once a
-    // frame (the world holds still while a frame is built), kept by joint
-    // index in the agent's table, stamped with the frame they were made in.
-    final s = _skinAt(agent);
-    final poser = s.poser;
-    if (poser == null) {
-      for (var k = 0; k < palette.length; k++) {
-        out
-          ..[k * 12] = 1
-          ..[k * 12 + 5] = 1
-          ..[k * 12 + 10] = 1;
-      }
-      return out;
-    }
-    if (!identical(s.skeleton, poser.skeleton) || s.skeletonName != skeleton) {
-      final n = poser.jointCount;
-      s
-        ..skeleton = poser.skeleton
-        ..skeletonName = skeleton
-        ..indices.clear()
-        ..table = Float32List(n * 12)
-        ..stamps = Int32List(n)
-        ..rests = List.filled(n, null)
-        ..restRead = Uint8List(n);
-    }
-    // Each palette's joint indices, found once (its names may be Symbols).
-    final idx = s.indices[palette] ??= Int32List.fromList([
-      for (final j in palette) poser.indexOf(j) ?? -1,
-    ]);
-    final table = s.table, stamps = s.stamps;
-    for (var k = 0; k < idx.length; k++) {
-      final i = idx[k];
-      if (i < 0) {
-        out
-          ..[k * 12] = 1
-          ..[k * 12 + 5] = 1
-          ..[k * 12 + 10] = 1;
-        continue;
-      }
-      if (stamps[i] != s.frame) {
-        stamps[i] = s.frame;
-        if (s.restRead[i] == 0) {
-          s.restRead[i] = 1;
-          s.rests[i] = switch (runtime.world.jointLocal(
-            agent,
-            palette[k],
-            pose: const {},
-          )) {
-            final rest? => Matrix4.inverted(rest),
-            null => null,
-          };
-        }
-        final inverse = s.rests[i];
-        // posed · rest⁻¹ in place (posed is the world's fresh matrix): the
-        // product `*` makes, without its copy and argument dispatch.
-        final m = inverse == null
-            ? (_jointScratch..setIdentity())
-            : (poser.localAt(i, prefixes: s.prefixes, into: _jointScratch)
-                ..multiply(inverse));
-        final e = m.storage;
-        for (var r = 0; r < 3; r++) {
-          for (var c = 0; c < 4; c++) {
-            table[i * 12 + r * 4 + c] = e[c * 4 + r];
-          }
-        }
-      }
-      out.setRange(k * 12, k * 12 + 12, table, i * 12);
-    }
-    return out;
-  }
-
-  /// [agent]'s joint state for the runtime's time: a new frame (the world
-  /// moved) takes a fresh poser and drops the chain products.
-  _AgentSkin _skinAt(String agent) {
-    final s = _skins[agent] ??= _AgentSkin();
-    final time = runtime.time;
-    if (s.at != time) {
-      s
-        ..at = time
-        ..frame += 1
-        ..prefixes.clear()
-        ..poser = runtime.world.jointPoser(agent);
-    }
-    return s;
-  }
-
-  /// [palette]'s posed joints in [agent]'s root space, three rows a joint
-  /// (identity for a joint the skeleton lacks): [_skin] without the rest
-  /// inverse, for meshes bound by their own inverse bind matrices. Each
-  /// joint's rows are made once a frame and shared by the agent's meshes,
-  /// as [_skin]'s are.
-  Float32List _joints(String agent, List<String> palette) {
-    final s = _skinAt(agent);
-    final kept = s.jointRows[palette] ??= _KeptRows();
-    if (kept.frame == s.frame) return kept.rows;
-    return kept.take(
-      s.frame,
-      _jointsInto(agent, palette, _rowsScratch(palette.length)),
-    );
-  }
-
-  /// [_joints]' rows written into [out] (zeros).
-  Float32List _jointsInto(String agent, List<String> palette, Float32List out) {
-    final s = _skinAt(agent);
-    final poser = s.poser;
-    if (poser != null && !identical(s.posedSkeleton, poser.skeleton)) {
-      final n = poser.jointCount;
-      s
-        ..posedSkeleton = poser.skeleton
-        ..posedIndices.clear()
-        ..posed = Float32List(n * 12)
-        ..posedStamps = Int32List(n);
-    }
-    final idx = poser == null
-        ? null
-        : s.posedIndices[palette] ??= Int32List.fromList([
-            for (final j in palette) poser.indexOf(j) ?? -1,
-          ]);
-    for (var k = 0; k < palette.length; k++) {
-      final i = idx?[k] ?? -1;
-      if (i < 0) {
-        out
-          ..[k * 12] = 1
-          ..[k * 12 + 5] = 1
-          ..[k * 12 + 10] = 1;
-        continue;
-      }
-      final table = s.posed;
-      if (s.posedStamps[i] != s.frame) {
-        s.posedStamps[i] = s.frame;
-        final e = poser!
-            .localAt(i, prefixes: s.prefixes, into: _jointScratch)
-            .storage;
-        for (var r = 0; r < 3; r++) {
-          for (var c = 0; c < 4; c++) {
-            table[i * 12 + r * 4 + c] = e[c * 4 + r];
-          }
-        }
-      }
-      out.setRange(k * 12, k * 12 + 12, table, i * 12);
-    }
-    return out;
-  }
 
   /// Each agent's joint tables ([_skin]).
   final _skins = <String, _AgentSkin>{};
