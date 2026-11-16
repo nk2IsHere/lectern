@@ -470,7 +470,9 @@ class Controller {
   }
 }
 
-/// A scene's time scale as controllers read it (the game's scene).
-abstract interface class SceneClock {
-  double get timeScale;
+/// A scene's time scale as controllers read it (the game's scene extends
+/// it): a field of this class, read without a call (an interface getter's
+/// double came boxed, one per controller a frame; perf).
+class SceneClock {
+  double timeScale = 1;
 }

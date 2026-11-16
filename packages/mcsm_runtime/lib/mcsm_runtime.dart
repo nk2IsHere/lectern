@@ -15,3 +15,4 @@ export 'src/props/property_store.dart';
 export 'src/props/property_view.dart';
 export 'src/world/camera_director.dart';
 export 'src/world/world.dart';
+export 'src/world/world_anchors.dart';

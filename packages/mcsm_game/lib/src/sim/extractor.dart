@@ -10,6 +10,7 @@ import '../api/rest.dart' show cameraClipPlanes, cameraFov;
 import '../lua/objects.dart' show symbolOfLua;
 import '../scenes/scenes.dart';
 import '../session/session.dart';
+import '../ui/overlay.dart' show OverlayModel;
 import '../ui/text2.dart' show textLineProgress;
 import 'frame.dart';
 import 'packed_pose.dart';
@@ -95,6 +96,19 @@ class FrameExtractor {
   }
 
   late final _onPose_ = _onPose;
+
+  // A tear-off made once (perf: a closure a frame).
+  late final _visitAnchors_ = _visitAnchors;
+
+  void _visitAnchors(AnchorVisit visit) {
+    for (final named in game.scenes.liveAgentsByName) {
+      for (var i = 0; i < named.length; i++) {
+        final a = named[i], p = a.position, q = a.rotation;
+        visit(a.name, p[0], p[1], p[2], q[0], q[1], q[2], q[3]);
+      }
+    }
+  }
+
   Map<String, Map<String, JointValue>?>? _otherPoses, _otherAbsolute;
 
   final _cursorSets = <(double, double)>[];
@@ -154,10 +168,12 @@ class FrameExtractor {
   /// sync).
   bool switchesShown(DrawRequest req) {
     if (!req.predictShown) return false;
-    final target = _target?.toLowerCase();
-    if (target != req.shown?.toLowerCase()) return true;
+    final t = _target;
+    final target = t == null ? null : lowerName(t);
+    if (target != (req.shown == null ? null : lowerName(req.shown!)))
+      return true;
     for (final s in game.scenes.active) {
-      final key = s.name.toLowerCase();
+      final key = lowerName(s.name);
       if (s.hidden || key == target || req.hosts.contains(key)) continue;
       if (isHosted3d(_slice, s.name)) return true;
     }
@@ -351,14 +367,7 @@ class FrameExtractor {
       _otherPoses = _otherAbsolute = null;
     }
     var world = rt.world.takeDelta(
-      visitAnchors: (visit) {
-        for (final named in game.scenes.liveAgentsByName) {
-          for (var i = 0; i < named.length; i++) {
-            final a = named[i], p = a.position, q = a.rotation;
-            visit(a.name, p[0], p[1], p[2], q[0], q[1], q[2], q[3]);
-          }
-        }
-      },
+      visitAnchors: _visitAnchors_,
       onPose: store != null ? _onPose_ : null,
     );
     List<(int, List<String>)> skeletons = const [];
@@ -373,6 +382,7 @@ class FrameExtractor {
             anchors: world.anchors,
             removedLocations: world.removedLocations,
             poseRecords: records,
+            anchorRecords: world.anchorRecords,
           );
         }
       } else {
@@ -435,9 +445,9 @@ class FrameExtractor {
     final shownCamera = _view(shown?.camera);
     final cameras = <String, CameraView?>{};
     final drawn = <String>[];
-    final shownKey = shownName?.toLowerCase();
+    final shownKey = (shownName == null ? null : lowerName(shownName));
     for (final s in game.scenes.active) {
-      final key = s.name.toLowerCase();
+      final key = lowerName(s.name);
       if (s.hidden || key == shownKey || !req.hosts.contains(key)) continue;
       final cam = s.camera;
       cameras[key] = _view(cam);
@@ -446,10 +456,10 @@ class FrameExtractor {
     final texts = <int, String>{};
     if (req.texts) {
       for (final name in drawn) {
-        _textsOf(name, name.toLowerCase().startsWith('ui_'), texts);
+        _textsOf(name, lowerName(name).startsWith('ui_'), texts);
       }
       if (shownName case final sh?) {
-        _textsOf(sh, sh.toLowerCase().startsWith('ui_'), texts);
+        _textsOf(sh, lowerName(sh).startsWith('ui_'), texts);
       }
     }
     // Texts linked to a subtitle line pace their playback by its time.
@@ -470,7 +480,7 @@ class FrameExtractor {
       cursorHidden: game.controls.cursorHidden,
       cursorLook: game.controls.cursorLook,
       screenQuads: game.screenOverlays.quads,
-      overlay: game.overlay(),
+      overlay: req.overlay ? game.overlay() : _noOverlay,
       timings: timings,
       aspect: game.display.renderAspect,
       forceAspect: game.display.forceAspect,
@@ -523,3 +533,6 @@ Map<String, bool> applyInput(GameSession game, Iterable<InputOp> ops) {
 
 /// The [PoseStore] block [pose] names (0: none).
 final _records = PoseRecordWriter();
+
+/// The overlay model of a draw that asked for none.
+final _noOverlay = OverlayModel(const []);

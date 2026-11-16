@@ -259,9 +259,16 @@ class ChoreEngine {
     _dt = dt;
     final f = rules.floatControllerClock;
     _advancing = true;
-    for (final r in [..._roots]) {
-      r.controller.advance(dt, f);
+    // Over a kept copy (a callback may play or remove a chore; perf: a
+    // list per pass).
+    final roots = _rootsPass..clear();
+    for (var i = 0; i < _roots.length; i++) {
+      roots.add(_roots[i]);
     }
+    for (var i = 0; i < roots.length; i++) {
+      roots[i].controller.advance(dt, f);
+    }
+    roots.clear();
     // Minecraft2.exe's pass walks the controller list as it grows: a chore
     // played from an end callback in this pass (a resumed ChorePlayAndWait
     // thread's ChorePlay) is appended and visited in the same pass, which
@@ -277,10 +284,19 @@ class ChoreEngine {
     }
     _advancing = false;
     _passAdded.clear();
-    for (final l in [...clipLayers]) {
+    final layers = _layersPass..clear();
+    for (var i = 0; i < clipLayers.length; i++) {
+      layers.add(clipLayers[i]);
+    }
+    for (var i = 0; i < layers.length; i++) {
+      final l = layers[i];
       if (l.owned) l.controller.advance(dt, f);
     }
+    layers.clear();
   }
+
+  final _rootsPass = KeptList<ChoreInst>();
+  final _layersPass = KeptList<ClipLayer>();
 
   /// The exe's engine rules this engine and its session follow.
   EngineRules rules = EngineRules.gameApp;

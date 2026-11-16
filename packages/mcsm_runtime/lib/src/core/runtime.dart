@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_snap/mcsm_snap.dart';
 
 import '../props/property_store.dart';
@@ -442,10 +443,19 @@ class Runtime {
   }
 
   void _stepHandles(double dt) {
-    for (final h in [..._handles]) {
-      h.step(dt);
+    // Over a kept copy (a step may add or drop a handle; perf: a list a
+    // frame).
+    final pass = _handlesPass..clear();
+    for (var i = 0; i < _handles.length; i++) {
+      pass.add(_handles[i]);
     }
+    for (var i = 0; i < pass.length; i++) {
+      pass[i].step(dt);
+    }
+    pass.clear();
   }
+
+  final _handlesPass = KeptList<ChoreHandle>();
 
   /// Frame step 2 (`PlaybackController::UpdateAll`): the controllers
   /// advance; end callbacks fire.

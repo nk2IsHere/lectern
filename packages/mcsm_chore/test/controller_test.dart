@@ -409,8 +409,8 @@ void main() {
 }
 
 /// A scene clock at a fixed scale.
-final class _Clock implements SceneClock {
-  _Clock(this.timeScale);
-  @override
-  final double timeScale;
+final class _Clock extends SceneClock {
+  _Clock(double scale) {
+    timeScale = scale;
+  }
 }

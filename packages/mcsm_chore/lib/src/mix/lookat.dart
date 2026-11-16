@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_math/clamp.dart';
 import 'package:mcsm_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
@@ -191,7 +192,7 @@ void _pick(List<LookAtConstraint> constraints, double a, int axis) {
       value = a;
     } else {
       dist = a < mn ? mn - a : a - mx;
-      value = _clamp(a, mn, mx);
+      value = clampDouble(a, mn, mx);
     }
     if (dist < bestDist) {
       bestDist = dist;
@@ -247,10 +248,10 @@ void solveLookAtInto(
   var c = d.z / h;
   if (1 - c < 0) c = 1;
   final sign = d.x > 0 ? 1.0 : (d.x < 0 ? -1.0 : 0.0);
-  var yaw = sign * libm.acos(_clamp(c, -1.0, 1.0)) * _deg;
+  var yaw = sign * libm.acos(clampDouble(c, -1.0, 1.0)) * _deg;
   var l = d.length;
   if (l * l - 1e-20 < 0) l = 1;
-  final pitch = libm.asin(_clamp(d.y / l, -1.0, 1.0)) * _deg;
+  final pitch = libm.asin(clampDouble(d.y / l, -1.0, 1.0)) * _deg;
   while (yaw < -180) {
     yaw += 360;
   }
@@ -267,8 +268,8 @@ void solveLookAtInto(
   final minUp = _picked[1], maxUp = _picked[2];
   if (maxPerSecond != 0 && hasPrevious) {
     final step = maxPerSecond * dt;
-    yawC = _clamp(yawC, out.yawC - step, out.yawC + step);
-    pitchC = _clamp(pitchC, out.pitchC - step, out.pitchC + step);
+    yawC = clampDouble(yawC, out.yawC - step, out.yawC + step);
+    pitchC = clampDouble(pitchC, out.pitchC - step, out.pitchC + step);
   }
   out
     ..yaw = yaw
@@ -279,16 +280,11 @@ void solveLookAtInto(
     ..y = _norm(pitchC, minUp, maxUp);
 }
 
-/// `v.clamp(lo, hi)` on doubles, unboxed.
-@pragma('vm:prefer-inline')
-double _clamp(double v, double lo, double hi) =>
-    v < lo ? lo : (v > hi ? hi : v);
-
 double _norm(double a, double mn, double mx) {
   final v = a < 0
       ? (mn == 0 ? 0.0 : (a - mn) / (-mn) - 1)
       : (mx == 0 ? 1.0 : a / mx);
-  return _clamp(v, -1.0, 1.0);
+  return clampDouble(v, -1.0, 1.0);
 }
 
 /// The Rotate Host Node value's rotation: `Quaternion::SetEuler` of

@@ -9,7 +9,9 @@ import 'package:flutter_scene/scene.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/gpu/gpu.dart' as fsgpu;
 import 'package:mcsm_audio_out/mcsm_audio_out.dart';
+import 'package:mcsm_chore/mcsm_chore.dart' show lowerName;
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_look/mcsm_look.dart' show RenderPrefs;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show Log;
@@ -477,18 +479,54 @@ class Session {
   /// What the player draws: the shown host's scene, and the other 3D
   /// scenes (drawn over it or preloaded) and the active UI scenes, whose
   /// cameras and texts the renderer reads from the draw answers.
-  DrawRequest get drawRequest => DrawRequest(
-    hosts.current?.sceneFile,
-    {
-      for (final sc in view.active)
-        if ((uiAssets && _isUi(sc.name)) || (!sc.hidden && _is3d(sc.name)))
-          sc.name.toLowerCase(),
-      for (final k in hosts.keys) k,
-    }..remove(hosts.current?.sceneFile.toLowerCase()),
-    texts: view.liveText == null,
+  DrawRequest get drawRequest {
+    // The same request while what it is made of holds (perf: a set, its
+    // lower-cased names and a request per frame, copied to the sim): the
+    // names gathered in kept scratch and compared with the last ones.
+    final shown = hosts.current?.sceneFile;
+    final shownKey = shown == null ? null : lowerName(shown);
+    final names = _requestNames..clear();
+    final active = view.active;
+    for (var i = 0; i < active.length; i++) {
+      final sc = active[i];
+      if ((uiAssets && _isUi(sc.name)) || (!sc.hidden && _is3d(sc.name))) {
+        names.add(lowerName(sc.name));
+      }
+    }
+    hosts.keys.forEach(names.add);
+    final texts = view.liveText == null;
     // A frame asked for ahead shows the host its own scene list picks.
-    predictShown: pipelined && episode,
-  );
+    final predictShown = pipelined && episode;
+    final had = _request;
+    if (had != null &&
+        had.shown == shown &&
+        had.texts == texts &&
+        had.predictShown == predictShown &&
+        _sameNames(names, _requestMade)) {
+      return had;
+    }
+    _requestMade
+      ..clear()
+      ..addAll(names);
+    return _request = DrawRequest(
+      shown,
+      {...names}..remove(shownKey),
+      texts: texts,
+      predictShown: predictShown,
+      overlay: !uiAssets,
+    );
+  }
+
+  DrawRequest? _request;
+  final _requestNames = KeptList<String>(), _requestMade = KeptList<String>();
+
+  static bool _sameNames(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 
   /// Whether each step reads the run trace's game fields (real time).
   bool traceDraw = false;

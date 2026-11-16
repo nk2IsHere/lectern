@@ -323,7 +323,8 @@ void main() {
 }
 
 /// A scene clock a test moves.
-final class _Clock implements SceneClock {
-  @override
-  double timeScale = 0;
+final class _Clock extends SceneClock {
+  _Clock() {
+    timeScale = 0;
+  }
 }

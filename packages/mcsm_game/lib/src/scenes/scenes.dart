@@ -384,7 +384,7 @@ class GameAgent {
 
 /// A scene the slice has (`<name>.scene`), active or not. The hidden flag
 /// persists across close and activation (it lives on the cached Scene).
-class GameScene implements SceneClock {
+class GameScene extends SceneClock {
   GameScene(this.name, this.renderPriority, List<SliceAgent> agentData)
     : _agentData = agentData;
 
@@ -411,8 +411,6 @@ class GameScene implements SceneClock {
 
   /// `dt × time scale` accumulated while active.
   double time = 0;
-  @override
-  double timeScale = 1;
   final agents = <GameAgent>[];
 
   /// Camera-change callback names (`SceneAddOnCameraChangeCallback`).

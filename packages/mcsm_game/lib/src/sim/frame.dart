@@ -219,6 +219,7 @@ final class DrawRequest {
     this.hosts, {
     this.texts = true,
     this.predictShown = false,
+    this.overlay = true,
   });
 
   /// The shown 3D host's scene file (null: none).
@@ -232,6 +233,12 @@ final class DrawRequest {
   /// host sync — [firstDrawn3dScene] — not [shown] (a frame asked for
   /// ahead, before that sync).
   final bool predictShown;
+
+  /// Whether the player reads the overlay model (texts, marks, prompts, the
+  /// timer and fade: drawn by the player only without the UI scenes' own
+  /// assets). Without it the model is not made (perf: its reads, strings
+  /// and objects each draw, copied across isolates).
+  final bool overlay;
 
   /// Resolve and send the hosts' world texts (across isolates). One isolate
   /// resolves each as the player lays it out ([GameView.liveText]).

@@ -278,7 +278,7 @@ final class PoseRecords {
 
 /// The sim side: a frame's records gathered in scratch, copied once.
 final class PoseRecordWriter {
-  final _agents = <String>[];
+  final _agents = KeptList<String>();
   var _ints = Int64List(64);
 
   void begin() => _agents.clear();

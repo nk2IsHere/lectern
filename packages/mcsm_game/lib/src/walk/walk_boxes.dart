@@ -4,7 +4,9 @@
 // and SampleAtDist (see formats/telltale/engine-api/walking.md, "Walk-box
 // queries"). Positions are world space.
 import 'dart:math' as math;
+import 'dart:typed_data';
 
+import 'package:mcsm_math/clamp.dart';
 import 'package:mcsm_snap/mcsm_snap.dart';
 
 import '../util/math3d.dart' show Quat, Vec;
@@ -19,13 +21,6 @@ Vec _mul(Vec a, double s) => Vec(a.x * s, a.y * s, a.z * s);
 Vec _cross(Vec a, Vec b) =>
     Vec(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
 double _len(Vec a) => math.sqrt(_dot(a, a));
-
-Vec _segClosest(Vec a, Vec b, Vec p) {
-  final d = _sub(b, a), dd = _dot(d, d);
-  if (dd == 0) return a;
-  final t = (_dot(_sub(p, a), d) / dd).clamp(0.0, 1.0);
-  return _add(a, _mul(d, t));
-}
 
 /// The point on [a0, a1] closest to the segment [b0, b1].
 Vec _segSegClosestOnFirst(Vec a0, Vec a1, Vec b0, Vec b1) {
@@ -199,31 +194,89 @@ class WalkBoxes {
 
   /// The closest point in a tri: (inside or found, the point).
   (bool, Vec?) closestInTri(int i, Vec p, double r, {bool insideOnly = false}) {
-    final t = _t[i];
-    if (t.flags & 0x40 != 0) return (false, null);
-    final n = t.n, v0 = _v[t.v[0]];
-    final pp = _sub(p, _mul(n, _dot(n, p) - _dot(n, v0)));
-    final c = [
-      for (var k = 0; k < 3; k++)
-        _add(_v[t.v[k]], _mul(t.off[k], r * t.scale[k])),
-    ];
-    final cands = <Vec>[];
-    for (final (a, b) in const [(0, 1), (1, 2), (2, 0)]) {
-      if (_dot(n, _cross(_sub(c[b], c[a]), _sub(pp, c[a]))) < -_epsIn) {
-        cands.add(_segClosest(c[a], c[b], pp));
-      }
-    }
-    if (insideOnly) return (cands.isEmpty, pp);
-    if (cands.isEmpty) return (true, pp);
-    var best = cands.first;
-    for (final x in cands.skip(1)) {
-      if (_dot(_sub(x, pp), _sub(x, pp)) <
-          _dot(_sub(best, pp), _sub(best, pp))) {
-        best = x;
-      }
-    }
-    return (true, best);
+    final k = _closestInto(i, p.x, p.y, p.z, r, insideOnly);
+    if (k == 0) return (false, null);
+    return (k == 1, Vec(_cp[0], _cp[1], _cp[2]));
   }
+
+  /// [closestInTri] of (px, py, pz) over numbers, the point into [_cp]:
+  /// 0 for a degenerate tri (no point), 1 inside or found, 2 not inside
+  /// ([insideOnly]). The vectors' arithmetic in its order (perf: some
+  /// twenty vectors, two lists and their iterators per tri; the down ray
+  /// asks every tri each frame a character walks).
+  int _closestInto(
+    int i,
+    double px,
+    double py,
+    double pz,
+    double r,
+    bool insideOnly,
+  ) {
+    final t = _t[i];
+    if (t.flags & 0x40 != 0) return 0;
+    final n = t.n, v0 = _v[t.v[0]];
+    final nx = n.x, ny = n.y, nz = n.z;
+    final k =
+        (nx * px + ny * py + nz * pz) - (nx * v0.x + ny * v0.y + nz * v0.z);
+    final ppx = px - nx * k, ppy = py - ny * k, ppz = pz - nz * k;
+    final c = _corners;
+    for (var j = 0; j < 3; j++) {
+      final v = _v[t.v[j]], off = t.off[j];
+      final s = r * t.scale[j];
+      c[j * 3] = v.x + off.x * s;
+      c[j * 3 + 1] = v.y + off.y * s;
+      c[j * 3 + 2] = v.z + off.z * s;
+    }
+    var found = 0;
+    var bx = 0.0, by = 0.0, bz = 0.0, bestD = 0.0;
+    for (var e = 0; e < 3; e++) {
+      final a = e * 3, b = (e == 2 ? 0 : e + 1) * 3;
+      final ax = c[a], ay = c[a + 1], az = c[a + 2];
+      final dx = c[b] - ax, dy = c[b + 1] - ay, dz = c[b + 2] - az;
+      final wx = ppx - ax, wy = ppy - ay, wz = ppz - az;
+      final cx = dy * wz - dz * wy;
+      final cy = dz * wx - dx * wz;
+      final cz = dx * wy - dy * wx;
+      if (!(nx * cx + ny * cy + nz * cz < -_epsIn)) continue;
+      if (insideOnly) {
+        found = 1;
+        break;
+      }
+      // The edge's closest point to the projection (_segClosest).
+      final dd = dx * dx + dy * dy + dz * dz;
+      var qx = ax, qy = ay, qz = az;
+      if (dd != 0) {
+        final u = clampDouble((wx * dx + wy * dy + wz * dz) / dd, 0.0, 1.0);
+        qx = ax + dx * u;
+        qy = ay + dy * u;
+        qz = az + dz * u;
+      }
+      final ex = qx - ppx, ey = qy - ppy, ez = qz - ppz;
+      final dist = ex * ex + ey * ey + ez * ez;
+      if (found == 0 || dist < bestD) {
+        bx = qx;
+        by = qy;
+        bz = qz;
+        bestD = dist;
+      }
+      found++;
+    }
+    final out = _cp;
+    if (insideOnly || found == 0) {
+      out
+        ..[0] = ppx
+        ..[1] = ppy
+        ..[2] = ppz;
+      return insideOnly && found != 0 ? 2 : 1;
+    }
+    out
+      ..[0] = bx
+      ..[1] = by
+      ..[2] = bz;
+    return 1;
+  }
+
+  static final _corners = Float64List(9), _cp = Float64List(3);
 
   /// FindTri: the tri containing [p] (disabled ones included),
   /// the nearest by projection distance; −1 for none.
@@ -267,35 +320,53 @@ class WalkBoxes {
   /// The down-ray from `p + (0, h, 0)` (radius 0): (exact, point).
   /// Tri 0 seeds the best without the disabled check.
   (bool, Vec) downRay(Vec p, double h, {bool includeDisabled = false}) {
-    final o = Vec(p.x, p.y + h, p.z);
-    Vec hitOf(int i) {
-      final t = _t[i], n = t.n, v0 = _v[t.v[0]];
-      if (n.y == 0) return Vec.zero;
-      final d = (_dot(n, o) - _dot(n, v0)) / n.y;
-      return Vec(o.x, o.y - d, o.z);
-    }
-
-    double xz(Vec a, Vec b) =>
-        math.sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z));
-    var hit = hitOf(0);
-    final (ok0, c0) = closestInTri(0, hit, 0);
-    var best = ok0 ? c0! : Vec.zero;
+    final ox = p.x, oy = p.y + h, oz = p.z;
+    final cp = _cp;
+    // Each tri's hit below the origin (its y; x and z are the origin's, or
+    // all zero when the tri is vertical) and its clamp, over numbers.
+    var hx = 0.0, hy = 0.0, hz = 0.0;
+    var bx = 0.0, by = 0.0, bz = 0.0;
     var bd = 3.4028234663852886e38;
-    if (h >= (p.y - hit.y).abs()) bd = xz(best, hit);
-    for (var i = 1; i < _t.length; i++) {
-      if (!includeDisabled && !_usable(i)) continue;
-      hit = hitOf(i);
-      final (ok, c) = closestInTri(i, hit, 0);
-      final cc = ok ? c! : Vec.zero;
-      if (h < (p.y - hit.y).abs()) continue;
-      final d = xz(cc, hit);
-      if (d < _epsIn) return (true, cc);
+    for (var i = 0; i < _t.length; i++) {
+      if (i != 0 && !includeDisabled && !_usable(i)) continue;
+      final t = _t[i], n = t.n, v0 = _v[t.v[0]];
+      if (n.y == 0) {
+        hx = hy = hz = 0;
+      } else {
+        final d =
+            ((n.x * ox + n.y * oy + n.z * oz) -
+                (n.x * v0.x + n.y * v0.y + n.z * v0.z)) /
+            n.y;
+        hx = ox;
+        hy = oy - d;
+        hz = oz;
+      }
+      var cx = 0.0, cy = 0.0, cz = 0.0;
+      if (_closestInto(i, hx, hy, hz, 0, false) == 1) {
+        cx = cp[0];
+        cy = cp[1];
+        cz = cp[2];
+      }
+      if (i == 0) {
+        bx = cx;
+        by = cy;
+        bz = cz;
+        if (h >= (p.y - hy).abs()) {
+          bd = math.sqrt((bx - hx) * (bx - hx) + (bz - hz) * (bz - hz));
+        }
+        continue;
+      }
+      if (h < (p.y - hy).abs()) continue;
+      final d = math.sqrt((cx - hx) * (cx - hx) + (cz - hz) * (cz - hz));
+      if (d < _epsIn) return (true, Vec(cx, cy, cz));
       if (bd > d) {
         bd = d;
-        best = cc;
+        bx = cx;
+        by = cy;
+        bz = cz;
       }
     }
-    return (false, best);
+    return (false, Vec(bx, by, bz));
   }
 
   /// The down-ray in general: a ray from [o] along [dir] (radius [r]). Each tri's

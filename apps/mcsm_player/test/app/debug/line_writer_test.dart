@@ -7,7 +7,7 @@ import 'package:mcsm_player/src/app/debug/line_writer.dart';
 void main() {
   test('lines read back as the JSON they were written from', () {
     final dir = Directory.systemTemp.createTempSync('lines');
-    final w = JsonLineWriter('${dir.path}/a.jsonl')
+    JsonLineWriter('${dir.path}/a.jsonl')
       ..begin()
       ..key('t')
       ..number(0.97294, 4)

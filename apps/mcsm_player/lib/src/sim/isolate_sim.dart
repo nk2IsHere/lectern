@@ -128,10 +128,20 @@ class IsolateSim implements SimClient {
 
   /// The ops queued since the last request (they go with it).
   List<InputOp> _takeOps() {
+    if (_ops.isEmpty) return const [];
     final ops = [..._ops];
     _ops.clear();
     return ops;
   }
+
+  /// [req] for a message: null when it is the request sent last (the sim
+  /// keeps it; perf: the request and its set copied each frame).
+  DrawRequest? _changed(DrawRequest req) {
+    if (identical(req, _sentRequest)) return null;
+    return _sentRequest = req;
+  }
+
+  DrawRequest? _sentRequest;
 
   @override
   bool get inline => false;
@@ -150,7 +160,7 @@ class IsolateSim implements SimClient {
   /// first, then the tick, the bridge ([trace]: the run trace's fields) and
   /// the draw answers for [req].
   Future<SimFrame> frame(double dt, DrawRequest req, {bool trace = false}) =>
-      _call<SimFrame>('frame', (dt, _takeOps(), req, trace));
+      _call<SimFrame>('frame', (dt, _takeOps(), _changed(req), trace));
 
   /// A held frame's rest ([SimFrame]), once the player synced its hosts:
   /// the bridge ([trace]: the run trace's fields), then the draw answers
@@ -158,7 +168,7 @@ class IsolateSim implements SimClient {
   Future<(AfterFrame, DrawFrame)> present(
     DrawRequest req, {
     bool trace = false,
-  }) => _call<(AfterFrame, DrawFrame)>('present', (req, trace));
+  }) => _call<(AfterFrame, DrawFrame)>('present', (_changed(req), trace));
 
   @override
   FutureOr<FrameSnapshot> tick(double dt) =>
@@ -170,7 +180,7 @@ class IsolateSim implements SimClient {
 
   @override
   FutureOr<DrawFrame> draw(DrawRequest req) =>
-      _call<DrawFrame>('draw', (_takeOps(), req));
+      _call<DrawFrame>('draw', (_takeOps(), _changed(req)));
 
   @override
   void startAudio(AudioSink? output) => _send.send((
@@ -255,6 +265,8 @@ class IsolateSim implements SimClient {
       shareLog: false,
     );
     RemoteAudioSink? sink;
+    // The draw request sent last: a message without one means it again.
+    DrawRequest? lastRequest;
     final port = ReceivePort();
     reply.send(('ready', port.sendPort, host.script != null));
     await for (final msg in port) {
@@ -270,8 +282,9 @@ class IsolateSim implements SimClient {
             // set per frame). At the default QoS a busy machine can put it on
             // the efficiency cores.
             raiseThreadQos();
-            final (dt, ops, req, trace) =
-                arg! as (double, List<InputOp>, DrawRequest, bool);
+            final (dt, ops, sent, trace) =
+                arg! as (double, List<InputOp>, DrawRequest?, bool);
+            final req = lastRequest = sent ?? lastRequest!;
             host.input(ops);
             // A scene add waits for its scene's reads on the workers (the
             // exe's loading thread's), so its tick reads none of them.
@@ -296,7 +309,8 @@ class IsolateSim implements SimClient {
             // next request doesn't wait for it.
             if (!held) afterReply = host.updateBridge;
           case 'present':
-            final (req, trace) = arg! as (DrawRequest, bool);
+            final (sent, trace) = arg! as (DrawRequest?, bool);
+            final req = lastRequest = sent ?? lastRequest!;
             final after = host.after(trace: trace, deferBridge: true);
             value = (after, host.draw(req));
             afterReply = host.updateBridge;
@@ -304,7 +318,8 @@ class IsolateSim implements SimClient {
             host.input(arg! as List<InputOp>);
             value = host.snapshot();
           case 'draw':
-            final (ops, req) = arg! as (List<InputOp>, DrawRequest);
+            final (ops, sent) = arg! as (List<InputOp>, DrawRequest?);
+            final req = lastRequest = sent ?? lastRequest!;
             host.input(ops);
             value = host.draw(req);
           case 'crash':

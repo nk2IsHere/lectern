@@ -5,6 +5,8 @@ import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_snap/mcsm_snap.dart';
 import 'package:vector_math/vector_math.dart';
 
+import 'world_anchors.dart';
+
 /// Each agent's node, holding its anchor (the Mover's local transform);
 /// null for an agent no mover or attachment has placed.
 abstract interface class AgentNodes {
@@ -20,6 +22,21 @@ class MapAgentNodes implements AgentNodes {
   @override
   void setAnchor(String agent, JointValue value) =>
       _anchors[lowerName(agent)] = value;
+
+  /// [key]'s anchor from seven floats of [v] at [at] ([AnchorRecords]),
+  /// its value written in place once made.
+  void setAnchorAt(String key, Float32List v, int at) {
+    final had = _anchors[key];
+    if (had == null) {
+      _anchors[key] = JointValue(
+        Quaternion(v[at + 3], v[at + 4], v[at + 5], v[at + 6]),
+        Vector3(v[at], v[at + 1], v[at + 2]),
+      );
+    } else {
+      had.translation.setValues(v[at], v[at + 1], v[at + 2]);
+      had.rotation.setValues(v[at + 3], v[at + 4], v[at + 5], v[at + 6]);
+    }
+  }
 
   /// The agent has no anchor any more (a replica's agent left).
   void removeAnchor(String agent) => _anchors.remove(lowerName(agent));
@@ -49,6 +66,7 @@ final class WorldDelta {
     this.anchors = const {},
     this.removedLocations = const [],
     this.poseRecords,
+    this.anchorRecords,
   });
   final Map<String, LocationInfo?> locations;
 
@@ -62,8 +80,12 @@ final class WorldDelta {
   /// crosses where a map and an object per pose did); null when none.
   final Object? poseRecords;
 
+  /// The anchors as flat records ([anchors] is empty then).
+  final AnchorRecords? anchorRecords;
+
   bool get isEmpty =>
       poseRecords == null &&
+      anchorRecords == null &&
       locations.isEmpty &&
       poses.isEmpty &&
       absolutePoses.isEmpty &&
@@ -149,7 +171,7 @@ class AgentWorld {
     _sentPoses.clear();
     _sentAbsolute.clear();
     _sentAnchors.clear();
-    _anchorStamp.clear();
+    _anchorWriter.reset();
   }
 
   /// The agent's last pose, or its last absolute pose (without additive
@@ -249,9 +271,13 @@ class AgentWorld {
         (removed ??= <String>[]).add(k);
       }
     }
-    final Map<String, JointValue?> anchorDelta;
+    var anchorDelta = const <String, JointValue?>{};
+    AnchorRecords? anchorRecords;
     if (visitAnchors != null) {
-      anchorDelta = _anchorDelta(visitAnchors);
+      // As records (world_anchors.dart).
+      _anchorWriter.begin();
+      visitAnchors(_anchorWriter.visit);
+      anchorRecords = _anchorWriter.take();
     } else {
       final now = <String, JointValue>{
         for (final MapEntry(:key, :value) in anchors.entries)
@@ -271,6 +297,7 @@ class AgentWorld {
           : _diff(_absolutePoses, _sentAbsolute, identical),
       anchors: anchorDelta,
       removedLocations: removed ?? const [],
+      anchorRecords: anchorRecords,
     );
   }
 
@@ -295,52 +322,7 @@ class AgentWorld {
     }
   }
 
-  // [_anchorDelta]'s visit stamps per lower-cased name, and a scratch value
-  // in float32 storage as a sent anchor holds it.
-  final _anchorStamp = <String, int>{};
-  int _anchorGen = 0;
-  final _anchorScratch = JointValue(Quaternion(0, 0, 0, 1), Vector3.zero());
-
-  /// `_diff` of every visited anchor (by lower-cased name; the first visit of
-  /// a name counts) against the last sent ones, as [takeDelta]'s map form
-  /// gives it: changed or new anchors in visit order, then the names not
-  /// visited (null) in the sent map's order.
-  Map<String, JointValue?> _anchorDelta(
-    void Function(AnchorVisit visit) visitAnchors,
-  ) {
-    final out = <String, JointValue?>{};
-    final gen = ++_anchorGen;
-    final stamp = _anchorStamp, sent = _sentAnchors, v = _anchorScratch;
-    final vq = v.rotation, vt = v.translation;
-    visitAnchors((name, tx, ty, tz, qx, qy, qz, qw) {
-      final key = lowerName(name);
-      if (stamp[key] == gen) return;
-      stamp[key] = gen;
-      // Through float32 storage, as the JointValue the map form built.
-      vq.setValues(qx, qy, qz, qw);
-      vt.setValues(tx, ty, tz);
-      final old = sent[key];
-      if (old != null && _sameValue(old, v)) return;
-      final copy = JointValue(
-        Quaternion(vq.x, vq.y, vq.z, vq.w),
-        Vector3(vt.x, vt.y, vt.z),
-      );
-      out[key] = copy;
-      sent[key] = copy;
-    });
-    List<String>? gone;
-    for (final k in sent.keys) {
-      if (stamp[k] != gen) (gone ??= []).add(k);
-    }
-    if (gone != null) {
-      for (final k in gone) {
-        out[k] = null;
-        sent.remove(k);
-        stamp.remove(k);
-      }
-    }
-    return out;
-  }
+  final _anchorWriter = AnchorWriter();
 
   static bool _sameValue(JointValue a, JointValue b) =>
       a.translation.x == b.translation.x &&
@@ -373,6 +355,14 @@ class AgentWorld {
       d.anchors.forEach(
         (k, v) => v == null ? n.removeAnchor(k) : n.setAnchor(k, v),
       );
+      if (d.anchorRecords case final r?) {
+        for (var i = 0; i < r.keys.length; i++) {
+          n.setAnchorAt(r.keys[i], r.values, i * 7);
+        }
+        for (final k in r.removed) {
+          n.removeAnchor(k);
+        }
+      }
     }
   }
 
