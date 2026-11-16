@@ -42,8 +42,8 @@ ParticleBucketDraw? _draw(
   List<double> planes,
 ) {
   final e = b.emitters.first, k = e.keys;
-  final box = b.box();
-  if (box == null) return null;
+  final box = _box;
+  if (!b.boxInto(box)) return null;
   final world = b.localSpace ? e.world : Matrix4.identity();
   if (!boxInView(box, world.storage, planes)) return null;
   // The camera in the bucket's space.
@@ -74,9 +74,10 @@ ParticleBucketDraw? _draw(
     b,
     layout,
     FillView(pos, fwd),
+    // start × 65536 + count (fillBucket).
     run: (p) => p.frameIndex < runs.length
-        ? (runs[p.frameIndex].start, runs[p.frameIndex].count)
-        : (0, 1),
+        ? runs[p.frameIndex].start * 65536 + runs[p.frameIndex].count
+        : 1,
   );
   if (count == 0) return null;
   final file = k.properties == null ? null : ps.file(k.properties!);
@@ -173,6 +174,8 @@ Uint8List _indices(int count) {
 }
 
 final _identity = Matrix4.identity().storage;
+
+final _box = Float64List(6);
 
 int _quadCount = 0;
 Uint8List _quads = Uint8List(0);

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:vector_math/vector_math.dart';
 
@@ -164,16 +165,19 @@ class Bucket {
   /// "Checked against the exe"), but how it culls a bucket by it is not
   /// traced and it draws a bucket this box culls, so this one errs wide.
   List<double>? box() {
-    if (particles.isEmpty) return null;
-    final b = [
-      double.infinity,
-      double.infinity,
-      double.infinity,
-      double.negativeInfinity,
-      double.negativeInfinity,
-      double.negativeInfinity,
-    ];
-    for (final q in particles) {
+    final b = Float64List(6);
+    return boxInto(b) ? List.of(b) : null;
+  }
+
+  /// [box] into [b] (min xyz, max xyz); false when empty (perf: six boxed
+  /// doubles per particle a frame in a list).
+  bool boxInto(Float64List b) {
+    if (particles.isEmpty) return false;
+    b
+      ..fillRange(0, 3, double.infinity)
+      ..fillRange(3, 6, double.negativeInfinity);
+    for (var i = 0; i < particles.length; i++) {
+      final q = particles[i];
       final k = q.emitter.keys;
       final r =
           (2 * q.radius + k.radiusBias) * k.geometryScale +
@@ -184,6 +188,6 @@ class Bucket {
         b[c + 3] = math.max(b[c + 3], q.position[c] + r);
       }
     }
-    return b;
+    return true;
   }
 }

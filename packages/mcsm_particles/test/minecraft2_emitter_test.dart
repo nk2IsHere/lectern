@@ -134,7 +134,7 @@ void main() {
       b,
       layout,
       FillView(Vector3.zero(), Vector3(0, 0, 1)),
-      run: (_) => (2, 3),
+      run: (_) => 2 * 65536 + 3,
     );
     expect(n, 1);
     final f = ByteData.sublistView(bytes);
