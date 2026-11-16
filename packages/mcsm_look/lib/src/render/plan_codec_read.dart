@@ -341,7 +341,6 @@ class PlanReader {
     return tag == tagDispatchKept ? _keep(c) : c;
   }
 
-
   TargetSpec _targetSpec() {
     final tag = _tag();
     if (tag <= tagRef) return _found as TargetSpec;

@@ -553,9 +553,7 @@ class PlanWriter {
     // A pass with rows is the same while its rows are the same object too
     // (a published row set is not written again).
     final same =
-        last != null &&
-        identical(last.rows, r.rows) &&
-        _samePass(last, r);
+        last != null && identical(last.rows, r.rows) && _samePass(last, r);
     if (!same) {
       // Its draws and rows into the reader's same pass object (perf: the
       // cascade pass, whose rows' culling values change each frame, went

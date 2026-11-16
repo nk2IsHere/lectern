@@ -246,6 +246,7 @@ bool _sameBits(Float64List a, Float64List b) {
   }
   return true;
 }
+
 Uint8List? _viewBytes;
 Object? _viewIndex;
 

@@ -289,9 +289,7 @@ Float64List _lookRotation(Float64List from, Float64List to) {
   // (X) and roll (Z).
   final q0 = _f(cb * sa), q1 = _f(sb * ca), q2 = _f(-(sb * sa));
   final q3 = _f(cb * ca);
-  final n2 = _f(
-    _f(_f(_f(q0 * q0) + _f(q1 * q1)) + _f(q2 * q2)) + _f(q3 * q3),
-  );
+  final n2 = _f(_f(_f(_f(q0 * q0) + _f(q1 * q1)) + _f(q2 * q2)) + _f(q3 * q3));
   final s = _f(1 / ucrt.sqrtf(n2));
   return _q
     ..[0] = _f(q0 * s)

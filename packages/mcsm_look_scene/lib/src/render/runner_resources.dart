@@ -194,12 +194,11 @@ extension RunnerResources on FrameRunner {
 
   /// A device buffer with [bytes], for a written buffer the plan never
   /// reads back (the host buffer is not for shader writes).
-  gpu.BufferView _inline(Uint8List bytes) =>
-      _inlineBuffers[bytes] ??= _whole(
-        gpu.gpuContext.createDeviceBufferWithCopy(
-          ByteData.sublistView(bytes.isEmpty ? Uint8List(16) : bytes),
-        ),
-      );
+  gpu.BufferView _inline(Uint8List bytes) => _inlineBuffers[bytes] ??= _whole(
+    gpu.gpuContext.createDeviceBufferWithCopy(
+      ByteData.sublistView(bytes.isEmpty ? Uint8List(16) : bytes),
+    ),
+  );
 
   static gpu.BufferView _whole(gpu.DeviceBuffer b) =>
       gpu.BufferView(b, offsetInBytes: 0, lengthInBytes: b.sizeInBytes);

@@ -98,8 +98,7 @@ class FrameContext {
   /// draws bind [FrameRole.block]. [scratch] can be filled again at once.
   Uint8List roleFrom(FrameRole role, ConstantBlock scratch) =>
       frameBlocks[role.block] =
-          _slots?.roleCopy(role, scratch) ??
-          Uint8List.fromList(scratch.bytes);
+          _slots?.roleCopy(role, scratch) ?? Uint8List.fromList(scratch.bytes);
 
   /// Declares target [name] (or checks its earlier declaration matches).
   String target(String name, TargetSpec spec) {
