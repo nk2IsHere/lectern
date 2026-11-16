@@ -32,14 +32,14 @@ final class PackedPose extends MapBase<String, JointValue>
     implements PoseReader {
   /// A pose over its own list.
   PackedPose(this.skeleton, Float32List data)
-    : address = 0,
-      floats = data.length,
+    : _address = 0,
+      _floats = data.length,
       _view = data;
 
   /// A pose in a [PoseStore] block: [address] and [floats] cross the
   /// boundary as ints; [data] is a view of the block, valid until the UI
   /// releases the frame that replaced this pose.
-  PackedPose.at(this.skeleton, this.address, this.floats);
+  PackedPose.at(this.skeleton, this._address, this._floats);
 
   /// Packs [joints] (an engine pose's values) for skeleton [skeleton].
   factory PackedPose.of(int skeleton, List<JointValue> joints) {
@@ -61,10 +61,25 @@ final class PackedPose extends MapBase<String, JointValue>
   final int skeleton;
 
   /// The [PoseStore] block's address (0: the pose owns its list).
-  final int address;
+  int get address => _address;
+  int _address;
 
   /// Floats in the pose (7 a joint).
-  final int floats;
+  int get floats => _floats;
+  int _floats;
+
+  /// Moves a reader's kept pose to this frame's block ([PoseRecordReader]):
+  /// its view made again, [version] moved.
+  void moveTo(int address, int floats) {
+    _address = address;
+    _floats = floats;
+    _view = null;
+    version++;
+  }
+
+  /// Moves whenever [moveTo] does: a reader that keeps something per pose
+  /// object checks it.
+  int version = 0;
 
   /// The floats: the owned list, or a view of the block (made where it is
   /// read; a view isn't made on the sim before the pose is sent).
@@ -225,5 +240,82 @@ final class PoseBinder {
 
   void bind(Map<String, JointValue>? pose) {
     if (pose is PackedPose && !pose.bound) pose.bind(_keys[pose.skeleton]!);
+  }
+}
+
+/// A frame's packed poses as they cross ([WorldDelta.poseRecords]): per
+/// pose its agent (lower-cased) in [agents] and four ints in [ints]:
+/// skeleton (−1: the pose dropped), block address, floats, and whether it
+/// is the agent's absolute pose.
+final class PoseRecords {
+  PoseRecords(this.agents, this.ints);
+  final List<String> agents;
+  final Int64List ints;
+}
+
+/// The sim side: a frame's records gathered in scratch, copied once.
+final class PoseRecordWriter {
+  final _agents = <String>[];
+  var _ints = Int64List(64);
+
+  void begin() => _agents.clear();
+
+  void add(String agent, int skeleton, int address, int floats, bool absolute) {
+    final n = _agents.length * 4;
+    if (n + 4 > _ints.length) _ints = Int64List(n * 2 + 4)..setAll(0, _ints);
+    _ints
+      ..[n] = skeleton
+      ..[n + 1] = address
+      ..[n + 2] = floats
+      ..[n + 3] = absolute ? 1 : 0;
+    _agents.add(agent);
+  }
+
+  /// This frame's records, or null when none.
+  PoseRecords? take() => _agents.isEmpty
+      ? null
+      : PoseRecords(
+          List.of(_agents, growable: false),
+          Int64List.fromList(
+            Int64List.sublistView(_ints, 0, _agents.length * 4),
+          ),
+        );
+}
+
+/// The replica side: one packed pose per agent and kind, moved in place by
+/// each frame's records, bound to its skeleton's names once.
+final class PoseRecordReader {
+  final _kept = <String, PackedPose>{}, _keptAbsolute = <String, PackedPose>{};
+
+  /// The last read's poses and absolute poses (null: dropped), for
+  /// [AgentWorld.applyPoses].
+  final poses = KeptMap<String, Map<String, JointValue>?>();
+  final absolutePoses = KeptMap<String, Map<String, JointValue>?>();
+
+  void read(PoseRecords r, PoseBinder binder) {
+    poses.clear();
+    absolutePoses.clear();
+    final ints = r.ints, agents = r.agents;
+    for (var i = 0; i < agents.length; i++) {
+      final agent = agents[i];
+      final skeleton = ints[i * 4];
+      final absolute = ints[i * 4 + 3] != 0;
+      final kept = absolute ? _keptAbsolute : _kept;
+      final out = absolute ? absolutePoses : poses;
+      if (skeleton < 0) {
+        kept.remove(agent);
+        out[agent] = null;
+        continue;
+      }
+      final address = ints[i * 4 + 1], floats = ints[i * 4 + 2];
+      var p = kept[agent];
+      if (p == null || p.skeleton != skeleton) {
+        p = kept[agent] = PackedPose.at(skeleton, address, floats);
+        binder.bind(p);
+      } else {
+        p.moveTo(address, floats);
+      }
+      out[agent] = p;
+    }
   }
 }

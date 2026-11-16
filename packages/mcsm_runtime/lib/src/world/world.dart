@@ -48,6 +48,7 @@ final class WorldDelta {
     this.absolutePoses = const {},
     this.anchors = const {},
     this.removedLocations = const [],
+    this.poseRecords,
   });
   final Map<String, LocationInfo?> locations;
 
@@ -56,7 +57,13 @@ final class WorldDelta {
   final Map<String, Map<String, JointValue>?> poses, absolutePoses;
   final Map<String, JointValue?> anchors;
 
+  /// Poses in a flat form a reader turns into its own kept pose objects
+  /// before [AgentWorld.applyPoses] (the game's packed poses: one list
+  /// crosses where a map and an object per pose did); null when none.
+  final Object? poseRecords;
+
   bool get isEmpty =>
+      poseRecords == null &&
       locations.isEmpty &&
       poses.isEmpty &&
       absolutePoses.isEmpty &&
@@ -334,6 +341,22 @@ class AgentWorld {
       );
     }
   }
+
+  /// Poses and absolute poses by (lower-cased) agent, null for a dropped
+  /// one: [WorldDelta.poseRecords] as a reader turned them into its poses.
+  void applyPoses(
+    Map<String, Map<String, JointValue>?> poses,
+    Map<String, Map<String, JointValue>?> absolutePoses,
+  ) {
+    poses.forEach(_setPose);
+    absolutePoses.forEach(_setAbsolute);
+  }
+
+  void _setPose(String k, Map<String, JointValue>? v) =>
+      v == null ? _poses.remove(k) : _poses[k] = v;
+
+  void _setAbsolute(String k, Map<String, JointValue>? v) =>
+      v == null ? _absolutePoses.remove(k) : _absolutePoses[k] = v;
 
   /// Each agent's pose of the frame (the chore engine's [ChoreEngine.
   /// evaluatePoses], after [update] placed the nodes).

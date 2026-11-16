@@ -306,7 +306,7 @@ class FrameExtractor {
 
     // Placement: anchors of every live agent (the first of a name), only
     // the changed ones as values.
-    final world = rt.world.takeDelta(
+    var world = rt.world.takeDelta(
       visitAnchors: (visit) {
         for (final named in game.scenes.liveAgentsByName) {
           for (var i = 0; i < named.length; i++) {
@@ -333,6 +333,22 @@ class FrameExtractor {
         world.absolutePoses.forEach((key, value) {
           store.hold(_worldAbsNames[key] ??= 'wa:$key', _blockOf(value), f);
         });
+        // The packed poses (and dropped ones) as records, the rest left in
+        // the maps (perf: a map entry and a pose object per animated agent,
+        // copied by every send on the way to the builder).
+        final w = _records..begin();
+        _toRecords(world.poses, false, w);
+        _toRecords(world.absolutePoses, true, w);
+        if (w.take() case final records?) {
+          world = WorldDelta(
+            locations: world.locations,
+            poses: world.poses,
+            absolutePoses: world.absolutePoses,
+            anchors: world.anchors,
+            removedLocations: world.removedLocations,
+            poseRecords: records,
+          );
+        }
       }
       skeletons = packer.takeNewSkeletons();
       packer.endFrame();
@@ -473,5 +489,31 @@ Map<String, bool> applyInput(GameSession game, Iterable<InputOp> ops) {
 }
 
 /// The [PoseStore] block [pose] names (0: none).
+final _records = PoseRecordWriter();
+final _moved = <String>[];
+
+/// [poses]' native packed poses and dropped ones into [w], taken out of
+/// [poses] (which keeps any other).
+void _toRecords(
+  Map<String, Map<String, JointValue>?> poses,
+  bool absolute,
+  PoseRecordWriter w,
+) {
+  if (poses.isEmpty) return;
+  final moved = _moved..clear();
+  poses.forEach((key, value) {
+    if (value == null) {
+      w.add(key, -1, 0, 0, absolute);
+      moved.add(key);
+    } else if (value is PackedPose && value.native) {
+      w.add(key, value.skeleton, value.address, value.floats, absolute);
+      moved.add(key);
+    }
+  });
+  for (var i = 0; i < moved.length; i++) {
+    poses.remove(moved[i]);
+  }
+}
+
 int _blockOf(Map<String, JointValue>? pose) =>
     pose is PackedPose && pose.native ? pose.address : 0;

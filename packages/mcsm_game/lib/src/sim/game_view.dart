@@ -30,6 +30,7 @@ class GameView {
   /// it (no poses: they come with the world's delta). Made again only when
   /// the order or a mark changes.
   final _stateOf = <String, AgentState>{};
+  final _records = PoseRecordReader();
   final _moved = <String>{};
   List<String> _stateOrder = const [];
   static final _movedMark = JointValue.identity();
@@ -148,6 +149,11 @@ class GameView {
     }
     for (final p in f.world.absolutePoses.values) {
       _poses.bind(p);
+    }
+    // The packed poses as records: this replica's kept pose objects moved.
+    if (f.world.poseRecords case final PoseRecords r) {
+      _records.read(r, _poses);
+      runtime.world.applyPoses(_records.poses, _records.absolutePoses);
     }
     if (f.moved != null || f.stateOrder != null) {
       f.moved?.forEach((agent, m) {
