@@ -3,7 +3,7 @@ part of 'mesh_draws.dart';
 /// The light blocks of group [group], variant [variant]: BufferLightEnv,
 /// BufferLightAmbient and BufferLightEnvData_High (formats/s2/lighting.md).
 Map<String, Uint8List> drawLightBlocks(BuildFrame f, int group, int variant) =>
-    (_cachesOf(f).lights[group] ??= {})[variant] ??= _newLightBlocks(
+    _cachesOf(f).lights[group * 8 + variant] ??= _newLightBlocks(
       f,
       group,
       variant,

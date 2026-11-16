@@ -636,29 +636,41 @@ Float32List _copyOf(Float32List? into, Float32List now) =>
 
 /// What a frame computes once per agent, mesh or light group and shares
 /// among its draws.
+/// What the mesh passes keep for one view's frame, kept per memory and
+/// view and emptied when a frame starts with it (perf: a set of maps per
+/// view a frame, a record per cinematic-light lookup and a role map per
+/// light group).
 class _FrameCaches {
-  final objects = <String, Uint8List>{};
+  /// The frame object and memory frame these hold for.
+  BuildFrame? owner;
+  int frame = -1;
+
+  final objects = KeptMap<String, Uint8List>();
 
   /// The agents whose BufferObject was made anew this frame over one they
   /// had, and their blocks by role (mesh_draw_kept.dart).
-  final moved = <String>{};
-  final objectRoles = <String, Uint8List>{};
-  final cin = <String, Uint8List>{};
+  final moved = KeptSet<String>();
+  final objectRoles = KeptMap<String, Uint8List>();
+  final cin = KeptMap<String, Uint8List>();
 
-  /// BufferLightCin by rig and shadow rows (identity): the rig's members'.
-  final cinByRig = HashMap<(CinRig, List<double>), Uint8List>(
-    equals: (a, b) => identical(a.$1, b.$1) && identical(a.$2, b.$2),
-    hashCode: (k) =>
-        Object.hash(identityHashCode(k.$1), identityHashCode(k.$2)),
-  );
-  final lights = <int, Map<int, Map<String, Uint8List>>>{};
+  /// BufferLightCin by rig, then shadow rows (both by identity): the rig's
+  /// members'. The inner maps kept per rig.
+  final cinByRig = KeptMap<CinRig, KeptMap<List<double>, Uint8List>>.identity();
+  final _cinRows = KeptMap<CinRig, KeptMap<List<double>, Uint8List>>.identity();
+
+  /// Light blocks by group × 8 + variant.
+  final lights = KeptMap<int, Map<String, Uint8List>>();
 
   /// Each rig's BufferLightCin without its shadow rows, by rig.
-  final cinBases = HashMap<CinRig, Uint8List>.identity();
+  final cinBases = KeptMap<CinRig, Uint8List>.identity();
 
   /// The same blocks by role, for the kept draws (mesh_draw_kept.dart).
-  final cinRoles = <String, Uint8List>{};
-  final lightRoles = <int, Map<int, Map<String, Uint8List>>>{};
+  final cinRoles = KeptMap<String, Uint8List>();
+
+  /// The light blocks' roles by group × 8 + variant: given this frame's
+  /// bytes once a frame ([lightRolesGiven]), the role map kept.
+  final lightRoles = <int, _LightRoles>{};
+  final lightRolesGiven = KeptSet<int>();
 
   /// The frame's rigs by the Symbol an agent names (mesh_draw_rigs.dart),
   /// for both collections.
@@ -666,10 +678,58 @@ class _FrameCaches {
 
   /// BufferLightEnvData_High: the same for every light group and variant.
   Uint8List? envDataHigh;
+
+  KeptMap<List<double>, Uint8List> cinRowsOf(CinRig rig) =>
+      cinByRig[rig] ??= (_cinRows[rig] ??=
+          KeptMap<List<double>, Uint8List>.identity())..clear();
+
+  void reset() {
+    objects.clear();
+    moved.clear();
+    objectRoles.clear();
+    cin.clear();
+    cinByRig.clear();
+    lights.clear();
+    cinBases.clear();
+    cinRoles.clear();
+    lightRolesGiven.clear();
+    rigs = null;
+    envDataHigh = null;
+  }
+}
+
+/// A view's light-block roles of one group and variant: the roles and the
+/// map of their blocks the kept draws bind, made once.
+final class _LightRoles {
+  final roles = <String, FrameRole>{};
+  final blocks = <String, Uint8List>{};
 }
 
 _FrameCaches _cachesOf(BuildFrame f) =>
-    (f.meshCaches ??= _FrameCaches()) as _FrameCaches;
+    (f.meshCaches ??= _keptCaches(f)) as _FrameCaches;
+
+// The miss path apart: once per view a frame.
+_FrameCaches _keptCaches(BuildFrame f) {
+  final bySource = _keptByMemory[f.memory] ??=
+      HashMap<FrameSource, _FrameCaches>.identity();
+  final c = bySource[f.source];
+  // Another frame object of the view in the same frame (a warm-up's, a
+  // potential draws' frame) takes caches of its own.
+  if (c != null && c.frame == f.memory.frame && !identical(c.owner, f)) {
+    return _FrameCaches()
+      ..owner = f
+      ..frame = f.memory.frame;
+  }
+  final k = c ?? (bySource[f.source] = _FrameCaches());
+  return k
+    ..reset()
+    ..owner = f
+    ..frame = f.memory.frame;
+}
+
+final _keptByMemory = Expando<Map<FrameSource, _FrameCaches>>(
+  'mesh frame caches',
+);
 
 /// BufferObject of [d]'s agent (formats/s2/shaders.md "BufferObject").
 Uint8List drawObjectBlock(BuildFrame f, MeshDraw d) =>

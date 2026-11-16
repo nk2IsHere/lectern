@@ -11,15 +11,31 @@ const _bindsMaterial = 128;
 /// The light blocks of group [group], variant [variant] by role
 /// (drawLightBlocks' blocks, named `<block> <group> <variant>`), for the
 /// kept draws.
-Map<String, Uint8List> drawLightRoles(BuildFrame f, int group, int variant) =>
-    (_cachesOf(f).lightRoles[group] ??= {})[variant] ??= {
-      for (final MapEntry(:key, :value) in drawLightBlocks(
-        f,
-        group,
-        variant,
-      ).entries)
-        key: f.context.role(f.viewRole('$key $group $variant'), value),
-    };
+Map<String, Uint8List> drawLightRoles(BuildFrame f, int group, int variant) {
+  final caches = _cachesOf(f);
+  final key = group * 8 + variant;
+  final kept = caches.lightRoles[key] ??= _LightRoles();
+  if (caches.lightRolesGiven.add(key)) {
+    // This frame's bytes to the view's roles, the map of role blocks kept
+    // (perf: a map and a name per block a frame).
+    final blocks = drawLightBlocks(f, group, variant);
+    for (var i = 0; i < _lightBlockNames.length; i++) {
+      final name = _lightBlockNames[i];
+      final bytes = blocks[name];
+      if (bytes == null) continue;
+      final role = kept.roles[name] ??= f.viewRole('$name $group $variant');
+      kept.blocks[name] = f.context.role(role, bytes);
+    }
+  }
+  return kept.blocks;
+}
+
+/// The blocks [drawLightBlocks] gives, in its order.
+const _lightBlockNames = [
+  'BufferLightEnv',
+  'BufferLightAmbient',
+  'BufferLightEnvData_High',
+];
 
 /// BufferLightCin of [d]'s agent under its rig: one block for the rig's
 /// members that share its shadow rows (the block reads nothing else of the
@@ -35,7 +51,7 @@ Uint8List _newCinBlock(BuildFrame f, _FrameCaches caches, MeshDraw d) {
   final rig = d.cinRig!;
   final rows = f.cinWorldToShadow[d.agent.name] ?? const <double>[];
   final members = f.index.members[7]!;
-  return caches.cinByRig[(rig, rows)] ??= lightCinWithRows(
+  return caches.cinRowsOf(rig)[rows] ??= lightCinWithRows(
     members,
     caches.cinBases[rig] ??= _cinBase(f, members, rig),
     rows,
