@@ -31,8 +31,9 @@ MixParts<Object?> _locationParts(List<MixEntry<Object?>> entries) {
     }
     sorted[i] = e;
   }
-  if (sorted.isEmpty)
+  if (sorted.isEmpty) {
     return _madeParts<Object?>(false, null, 0, false, null, 1);
+  }
   Object? value, full;
   var hasFull = false;
   var weight = 0.0, maxW = 0.0, remA = 1.0;

@@ -170,8 +170,8 @@ class FrameExtractor {
     if (!req.predictShown) return false;
     final t = _target;
     final target = t == null ? null : lowerName(t);
-    if (target != (req.shown == null ? null : lowerName(req.shown!)))
-      return true;
+    final shown = req.shown;
+    if (target != (shown == null ? null : lowerName(shown))) return true;
     for (final s in game.scenes.active) {
       final key = lowerName(s.name);
       if (s.hidden || key == target || req.hosts.contains(key)) continue;

@@ -104,7 +104,7 @@ final class AnchorWriter {
   AnchorRecords? take() {
     // The names sent before and not visited now, in the sent order.
     List<String>? gone;
-    if (_stamp.length != 0) {
+    if (_stamp.isNotEmpty) {
       _goneKeys = null;
       _stamp.forEach(_goneOne_);
       gone = _goneKeys;
