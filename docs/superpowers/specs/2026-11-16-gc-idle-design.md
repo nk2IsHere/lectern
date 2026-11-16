@@ -55,7 +55,7 @@ With the destructors gone and collections small, measure again (the same samplin
 ## State (2026-11-16)
 
 Parts 1–3 are in (flutter_gpu G15, engine patch 0028, Dart patch `dart/0002`, `GcPacing.idlePoint`) and measured on the Mac's own engine build ([perf](../../areas/perf.md) "Collections and the frame graph"): the route's 40–140 ms collection gaps are gone, idle-point collections take ~1.5 ms at 16:64, captures are byte-identical on mcsm10 and on the new build.
-To do: the engine release for Linux and Windows; part 4 (a collection's fixed ~0.8 ms: remembered objects and cards).
+The engine is released as mcsm11 for six targets. To do: part 4 (a collection's fixed ~0.8 ms: remembered objects and cards).
 
 ## Later
 
