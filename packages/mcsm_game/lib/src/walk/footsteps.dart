@@ -3,6 +3,8 @@
 // Made at agent setup for agents whose props inherit module_footsteps2.prop
 // (AgentModules_Setup, just before the WalkAnimator); a Periodic, so it
 // updates in the frame's Periodic step, newest first.
+import 'dart:typed_data';
+
 import 'package:mcsm_runtime/mcsm_runtime.dart' show FootstepSound;
 import 'package:mcsm_snap/mcsm_snap.dart';
 import 'package:vector_math/vector_math.dart' show Matrix4;
@@ -25,14 +27,18 @@ class _Foot {
 
   /// With [EngineRules.skeletonsMixWhenDrawn]: the foot node as it stands, its height and position in the
   /// agent's frame, which Minecraft2.exe's monitor reads: the pose of the
-  /// last frame whose render step mixed the skeleton (null before one).
-  double? nodeH;
-  Vec? nodeT;
+  /// last frame whose render step mixed the skeleton (none before one).
+  /// Plain doubles, written in place (perf: a vector and boxed heights per
+  /// foot a frame).
+  bool hasNode = false;
+  double nodeH = 0;
+  final nodeT = Float64List(3);
 
   /// With [EngineRules.skeletonsMixWhenDrawn]: this frame's pose of the foot, which reaches the node if the
   /// render step mixes the skeleton.
-  double? pendH;
-  Vec? pendT;
+  bool hasPend = false;
+  double pendH = 0;
+  final pendT = Float64List(3);
 }
 
 /// One agent's Footsteps2 (an object of 0x90 bytes).
@@ -54,13 +60,15 @@ class Footsteps2 {
   void snapWrite(SnapWriter w) {
     final lazy = session.runtime.engine.rules.skeletonsMixWhenDrawn;
     w.str(_nodesKey);
-    void vec(Vec? p) {
-      w.boolean(p != null);
-      if (p != null) {
+    void put(bool has, double h, Float64List t) {
+      w
+        ..f64OrNull(has ? h : null)
+        ..boolean(has);
+      if (has) {
         w
-          ..f64(p.x)
-          ..f64(p.y)
-          ..f64(p.z);
+          ..f64(t[0])
+          ..f64(t[1])
+          ..f64(t[2]);
       }
     }
 
@@ -68,10 +76,8 @@ class Footsteps2 {
       w.str(f.node);
       w.boolean(f.down);
       if (lazy) {
-        w.f64OrNull(f.nodeH);
-        vec(f.nodeT);
-        w.f64OrNull(f.pendH);
-        vec(f.pendT);
+        put(f.hasNode, f.nodeH, f.nodeT);
+        put(f.hasPend, f.pendH, f.pendT);
       }
     });
   }
@@ -80,15 +86,25 @@ class Footsteps2 {
     final lazy = session.runtime.engine.rules.skeletonsMixWhenDrawn;
     _nodesKey = r.str();
     _nodesValue = _unset;
-    Vec? vec() => r.boolean() ? Vec(r.f64(), r.f64(), r.f64()) : null;
+    // Height, then position: both or neither (update writes them together).
+    bool take(void Function(double h) height, Float64List t) {
+      final h = r.f64OrNull();
+      final has = r.boolean();
+      if (has) {
+        t
+          ..[0] = r.f64()
+          ..[1] = r.f64()
+          ..[2] = r.f64();
+      }
+      if (h != null) height(h);
+      return has && h != null;
+    }
+
     r.listInto(_feet, () {
       final f = _Foot(r.str())..down = r.boolean();
       if (lazy) {
-        f
-          ..nodeH = r.f64OrNull()
-          ..nodeT = vec()
-          ..pendH = r.f64OrNull()
-          ..pendT = vec();
+        f.hasNode = take((h) => f.nodeH = h, f.nodeT);
+        f.hasPend = take((h) => f.pendH = h, f.pendT);
       }
       return f;
     });
@@ -153,20 +169,27 @@ class Footsteps2 {
       final st = m.storage;
       final tx = st[12], ty = st[13], tz = st[14];
       var h = ty;
-      Vec? local;
+      var lx = tx, ly = ty, lz = tz;
       if (lazy) {
-        if (mixed && f.pendH != null) {
+        if (mixed && f.hasPend) {
           f
+            ..hasNode = true
             ..nodeH = f.pendH
-            ..nodeT = f.pendT;
+            ..nodeT.setAll(0, f.pendT);
         }
         f
-          ..pendH = h
-          ..pendT = Vec(tx, ty, tz);
-        final node = f.nodeH;
-        local = f.nodeT;
-        if (node == null || local == null) continue;
-        h = node;
+          ..hasPend = true
+          ..pendH = h;
+        f.pendT
+          ..[0] = tx
+          ..[1] = ty
+          ..[2] = tz;
+        if (!f.hasNode) continue;
+        h = f.nodeH;
+        final t = f.nodeT;
+        lx = t[0];
+        ly = t[1];
+        lz = t[2];
       }
       if (f.down) {
         if (h > maxH) f.down = false;
@@ -175,7 +198,7 @@ class Footsteps2 {
         // The node hangs under the agent's root node, which this frame's
         // Movers already placed.
         final (rp, rq) = agent.world;
-        _play(f, rp + rq.rotate(local ?? Vec(tx, ty, tz)));
+        _play(f, rp + rq.rotate(Vec(lx, ly, lz)));
       }
     }
     return true;

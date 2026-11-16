@@ -196,36 +196,46 @@ class RowSet {
   /// rows, the view's rectangle, the cascade rows).
   final Float32List? params;
 
-  /// [plans] then [draws] ([RenderPassPlan.allDraws]): the list last made
-  /// again while [draws] holds the same draws (perf: a pass's every draw
-  /// copied each frame its pass is new).
+  /// [plans] then [draws] ([RenderPassPlan.allDraws]): a view over both,
+  /// the same object while [draws] is (perf: a pass's every draw copied
+  /// each frame its draws changed). A reader's kept pass changes [draws]
+  /// in place and moves its version, which its runner follows.
   List<DrawPlan> withDraws(List<DrawPlan> draws) {
-    final tail = _tail, all = _all;
-    if (tail != null && all != null && tail.length == draws.length) {
-      var same = true;
-      for (var i = 0; i < draws.length && same; i++) {
-        same = identical(tail[i], draws[i]);
-      }
-      if (same) return all;
-    }
-    _tail = List.of(draws, growable: false);
-    // Exactly sized (a spread grows a growable list through its sizes).
-    final n = plans.length;
-    return _all = List<DrawPlan>.generate(
-      n + draws.length,
-      (i) => i < n ? plans[i] : draws[i - n],
-      growable: false,
-    );
+    final had = _all;
+    if (had != null && identical(had._b, draws)) return had;
+    return _all = _Joined(plans, draws);
   }
 
-  List<DrawPlan>? _tail, _all;
+  _Joined? _all;
 
-  /// [had]'s [withDraws] list, for a set over the same rows.
+  /// [had]'s view when it is over the same plans (a set made anew for
+  /// new culling values).
   void keepDrawsOf(RowSet had) {
     if (!identical(had.plans, plans)) return;
-    _tail = had._tail;
     _all = had._all;
   }
+}
+
+/// Two lists read as one, unmodifiable.
+final class _Joined extends ListBase<DrawPlan> {
+  _Joined(this._a, this._b);
+  final List<DrawPlan> _a, _b;
+
+  @override
+  int get length => _a.length + _b.length;
+
+  @override
+  set length(int n) => throw UnsupportedError('a joined list');
+
+  @override
+  DrawPlan operator [](int i) {
+    final n = _a.length;
+    return i < n ? _a[i] : _b[i - n];
+  }
+
+  @override
+  void operator []=(int i, DrawPlan d) =>
+      throw UnsupportedError('a joined list');
 }
 
 /// A compute dispatch.

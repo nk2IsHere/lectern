@@ -3,6 +3,7 @@
 // helpers, chore lengths, dialog helpers, pathing without walk boxes, and the
 // PC platform's fixed answers.
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:mcsm_flow/mcsm_flow.dart'
     show ExchangeNode, TextNode, u64Decimal;
@@ -808,17 +809,21 @@ double cameraFov(GameSession s, GameAgent cam) {
 Vec? worldToScreen(GameSession s, GameAgent? cam, Vec p) {
   if (cam == null || !cam.isCamera) return null;
   final (cp, cq) = cam.world;
-  final v = cq.conj.rotate(p - cp);
-  final z = v.z == 0 ? -1e-6 : v.z;
+  // In scratch (perf: a quaternion and two vectors per ask).
+  final v = _local;
+  cq.toLocalInto(cp, p.x, p.y, p.z, v, 0);
+  final z = v[2] == 0 ? -1e-6 : v[2];
   final w = s.display.renderWidth.toDouble(),
       h = s.display.renderHeight.toDouble();
   final f = screenFocal(s, cam);
   return Vec(
-    f32((w / 2 - v.x * f / z) / w),
-    f32((h / 2 - v.y * f / z) / h),
+    f32((w / 2 - v[0] * f / z) / w),
+    f32((h / 2 - v[1] * f / z) / h),
     f32(z),
   );
 }
+
+final _local = Float64List(3);
 
 /// The projection's focal length in pixels: `(H/2) / tan(½ · FOV · 0.75π/180)`.
 double screenFocal(GameSession s, GameAgent cam) =>
