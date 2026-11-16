@@ -396,9 +396,19 @@ class BuildFrame {
     for (var i = 0; i < keptAll.length; i++) {
       final kept = keptAll[i];
       if (!kept.sameLists(lights, envs, groups)) continue;
-      if (sameFloat32Bits(kept.vp, vp)) return kept.frame;
+      // A point or spot light moved in place since: the frame holds while
+      // every light falls in or out of view as before; another kind moved
+      // (a key light's direction, a lobe's) makes it again.
+      final moved = kept.moved();
+      if (moved == _movedOther) continue;
+      if (moved == _movedNone && sameFloat32Bits(kept.vp, vp)) {
+        return kept.frame;
+      }
       planes ??= frustumPlanes(vp);
-      if (kept.sameInView(planes)) return kept.frame;
+      if (kept.sameInView(planes)) {
+        kept.takeVersions();
+        return kept.frame;
+      }
     }
     planes ??= frustumPlanes(vp);
     final keptLights = List.of(lights, growable: false);
@@ -436,12 +446,34 @@ final class _KeptLightFrame {
     this.vp,
     this.frame,
     this.inView,
-  );
+  ) : versions = Int32List.fromList([for (final l in lights) l.version]);
   final List<EnvLight> lights;
   final List<Environment> envs;
   final List<LightGroup> groups;
   final Float32List vp;
   final LightFrame frame;
+
+  /// Each light's version as the frame was made or last held.
+  final Int32List versions;
+
+  /// Whether a light moved since ([EnvLight.version]): none, only point or
+  /// spot lights, or another kind.
+  int moved() {
+    var out = _movedNone;
+    for (var i = 0; i < lights.length; i++) {
+      final l = lights[i];
+      if (l.version == versions[i]) continue;
+      if (l.type > LightType.spot) return _movedOther;
+      out = _movedPoints;
+    }
+    return out;
+  }
+
+  void takeVersions() {
+    for (var i = 0; i < lights.length; i++) {
+      versions[i] = lights[i].version;
+    }
+  }
 
   /// Per light, whether the view saw it ([_inView]).
   final Uint8List inView;
@@ -489,6 +521,8 @@ Uint8List _inView(List<EnvLight> lights, List<double> planes) {
 
 var _lightFrameNext = 0;
 
+const _movedNone = 0, _movedPoints = 1, _movedOther = 2;
+
 Environment _environment(BuildFrame f, SceneAgent a) =>
     agentMemo(f, a, 'env', () => Environment.fromKeys(a.keys));
 
@@ -521,6 +555,20 @@ EnvLight _light(Map<String, _LightMemo> memos, SceneAgent a) {
       had.$5 == a.visible &&
       _same(had.$3, a.position) &&
       _same(had.$4, a.rotation)) {
+    return had.$6;
+  }
+  // Moved only (its keys and visibility hold): the light moved in place,
+  // its version with it (perf: a light, its lists and the light frame per
+  // moving light a frame).
+  if (had != null &&
+      had.$1 == v &&
+      identical(had.$2, a.keysSet) &&
+      had.$5 == a.visible &&
+      had.$3.length == a.position.length &&
+      had.$4.length == a.rotation.length) {
+    had.$6.moveTo(a.keys, a.position, a.rotation);
+    had.$3.setAll(0, a.position);
+    had.$4.setAll(0, a.rotation);
     return had.$6;
   }
   final light = _makeLight(a);

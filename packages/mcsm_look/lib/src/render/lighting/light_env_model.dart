@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../constant_block.dart';
@@ -55,6 +57,48 @@ class EnvLight {
     this.shadowLayers = const [-1, -1, -1],
     this.internalFlags = const [0, 0, 0],
   });
+
+  /// Moves with each [moveTo]: a keep that holds a light compares it, the
+  /// light being the same object before and after.
+  int version = 0;
+
+  /// [fromKeys]' placement again for a light made by it whose keys hold
+  /// ([key] the same values): its position, rotation and axes refilled in
+  /// place, [version] moved (perf: a light, its lists and boxed doubles
+  /// per moving light a frame).
+  void moveTo(KeyValue key, List<double> position, List<double> rotation) {
+    final q = _moveQ;
+    for (var i = 0; i < 4; i++) {
+      q[i] = ucrt.r32(rotation[i]);
+    }
+    final p = this.position;
+    for (var i = 0; i < 3; i++) {
+      p[i] = ucrt.r32(position[i]);
+    }
+    final local = key('EnvLight - Local Position');
+    if (local is List && local.length >= 3) {
+      final o = quatRotate(q, [
+        for (var i = 0; i < 3; i++) ucrt.r32(_d(local[i])),
+      ]);
+      for (var i = 0; i < 3; i++) {
+        p[i] = ucrt.r32(p[i] + o[i]);
+      }
+    }
+    final lq = key('EnvLight - Local Rotation');
+    final world = lq is List && lq.length >= 4
+        ? _mul(q, [for (var i = 0; i < 4; i++) ucrt.r32(_d(lq[i]))])
+        : q;
+    final r = this.rotation;
+    for (var i = 0; i < 4; i++) {
+      r[i] = world[i];
+    }
+    quatRotateInto(world, 1, 0, 0, axisX);
+    quatRotateInto(world, 0, 1, 0, axisY);
+    quatRotateInto(world, 0, 0, 1, axisZ);
+    version++;
+  }
+
+  static final _moveQ = Float64List(4);
 
   /// The light from its agent's keys and world frame ([position], and
   /// [rotation] as a quaternion x, y, z, w, the agent node's, as floats);
@@ -319,6 +363,34 @@ List<double> quatRotate(List<double> q, List<double> v) {
           ucrt.r32(ucrt.r32(tz * qw) + v[2]),
     ),
   ];
+}
+
+/// [quatRotate] of (vx, vy, vz) into [out], without the lists.
+void quatRotateInto(
+  List<double> q,
+  double vx,
+  double vy,
+  double vz,
+  List<double> out,
+) {
+  final qx = q[0], qy = q[1], qz = q[2], qw = q[3];
+  const two = 2.0;
+  final tx = ucrt.r32(ucrt.r32(ucrt.r32(vz * qy) - ucrt.r32(vy * qz)) * two);
+  final ty = ucrt.r32(ucrt.r32(ucrt.r32(vx * qz) - ucrt.r32(vz * qx)) * two);
+  final tz = ucrt.r32(ucrt.r32(ucrt.r32(vy * qx) - ucrt.r32(vx * qy)) * two);
+  out
+    ..[0] = ucrt.r32(
+      ucrt.r32(ucrt.r32(tz * qy) - ucrt.r32(ty * qz)) +
+          ucrt.r32(ucrt.r32(tx * qw) + vx),
+    )
+    ..[1] = ucrt.r32(
+      ucrt.r32(ucrt.r32(tx * qz) - ucrt.r32(tz * qx)) +
+          ucrt.r32(ucrt.r32(ty * qw) + vy),
+    )
+    ..[2] = ucrt.r32(
+      ucrt.r32(ucrt.r32(ty * qx) - ucrt.r32(tx * qy)) +
+          ucrt.r32(ucrt.r32(tz * qw) + vz),
+    );
 }
 
 /// The quaternion product a ⊗ b in float32.

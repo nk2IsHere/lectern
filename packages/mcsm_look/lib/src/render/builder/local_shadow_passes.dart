@@ -105,6 +105,7 @@ final class _LocalKeep {
 
   /// What the light and its cell gave, with the shader index's tables.
   EnvLight? light;
+  int lightVersion = -1;
   Object? index;
   int layer = -1, level = -1, x = -1, y = -1, side = -1;
   double scale = 0, offsetX = 0, offsetY = 0;
@@ -139,6 +140,7 @@ _LocalKeep _keepOf(BuildFrame f, EnvLight l, AtlasCell cell) {
   final y = (cell.offsetY * _atlasSide).round();
   final side = cell.side(_atlasSide);
   if (identical(k.light, l) &&
+      k.lightVersion == l.version &&
       identical(k.index, f.index) &&
       k.layer == cell.layer &&
       k.level == cell.level &&
@@ -152,6 +154,7 @@ _LocalKeep _keepOf(BuildFrame f, EnvLight l, AtlasCell cell) {
   }
   k
     ..light = l
+    ..lightVersion = l.version
     ..index = f.index
     ..programsOf = null
     ..layer = cell.layer
