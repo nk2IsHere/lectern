@@ -178,7 +178,10 @@ Future<void> main(List<String> args) async {
       ),
       index.members[13]!,
     );
-    bad += _compare('BufferPost ${w}x$h', block, _blob(blobs, hash), {
+    // The bytes in a block of the members' layout, for the member names.
+    final named = ConstantBlock(index.members[13]!);
+    named.bytes.setRange(0, block.length, block);
+    bad += _compare('BufferPost ${w}x$h', named, _blob(blobs, hash), {
       'sDofStrength',
     });
   }

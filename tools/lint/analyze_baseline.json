@@ -42,7 +42,6 @@
       "dart:directives_ordering": 4
     },
     "packages/mcsm_game": {
-      "dart:library_private_types_in_public_api": 1,
       "dart:unintended_html_in_doc_comment": 1
     },
     "packages/mcsm_look": {
