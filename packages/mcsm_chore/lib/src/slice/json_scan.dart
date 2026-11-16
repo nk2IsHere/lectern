@@ -109,6 +109,112 @@ final class JsonScan {
     }
   }
 
+  /// [members] without decoding the keys: each key's extent (with its
+  /// quotes; [keyIs] tells which) and its value's.
+  int membersRaw(
+    int i,
+    void Function(int keyStart, int keyEnd, int start, int end) member,
+  ) {
+    final b = bytes;
+    i = skipWs(i);
+    if (b[i] != _lbrace) throw FormatException('expected an object', null, i);
+    i = skipWs(i + 1);
+    if (b[i] == _rbrace) return i + 1;
+    while (true) {
+      final ke = skipString(i);
+      final ks = i;
+      i = skipWs(ke);
+      if (b[i] != _colon) throw FormatException('expected ":"', null, i);
+      final vs = skipWs(i + 1);
+      final ve = skipValue(vs);
+      member(ks, ke, vs, ve);
+      i = skipWs(ve);
+      if (b[i] == _comma) {
+        i = skipWs(i + 1);
+        continue;
+      }
+      if (b[i] == _rbrace) return i + 1;
+      throw FormatException('expected "," or "}"', null, i);
+    }
+  }
+
+  /// Whether the key at [start, end) (with its quotes) is [name] (ASCII,
+  /// nothing to escape).
+  bool keyIs(int start, int end, String name) {
+    if (end - start - 2 != name.length) return false;
+    final b = bytes;
+    for (var k = 0; k < name.length; k++) {
+      if (b[start + 1 + k] != name.codeUnitAt(k)) return false;
+    }
+    return true;
+  }
+
+  /// Whether the value at [start] is `null`.
+  bool isNull(int start) => bytes[start] == 0x6e;
+
+  /// The number at [start, end) as `jsonDecode` gives it converted to a
+  /// double. An integer literal goes through its integer; a decimal of at
+  /// most fifteen digits and a power of ten up to 22 is one exact product or
+  /// quotient (both operands exact, so the result is the correctly rounded
+  /// value, as the parser's); anything else through `double.parse`.
+  double number(int start, int end) {
+    final b = bytes;
+    var i = start;
+    final negative = b[i] == 0x2d;
+    if (negative) i++;
+    var mantissa = 0, digits = 0, scale = 0;
+    var decimal = false, simple = true;
+    for (; i < end; i++) {
+      final c = b[i];
+      if (c >= 0x30 && c <= 0x39) {
+        if (digits != 0 || c != 0x30) digits++;
+        if (digits > 18) {
+          simple = false;
+          break;
+        }
+        mantissa = mantissa * 10 + (c - 0x30);
+        if (decimal) scale++;
+      } else if (c == 0x2e && !decimal) {
+        decimal = true;
+      } else {
+        // An exponent (or not a number).
+        simple = false;
+        break;
+      }
+    }
+    if (simple && !decimal) {
+      return (negative ? -mantissa : mantissa).toDouble();
+    }
+    if (simple && digits <= 15 && scale <= 22) {
+      final v = mantissa.toDouble() / _pow10[scale];
+      return negative ? -v : v;
+    }
+    return double.parse(String.fromCharCodes(b, start, end));
+  }
+
+  static const _pow10 = <double>[
+    1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, //
+    1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22,
+  ];
+
+  /// The numbers of the array at [i] into [out] from [at], [count] of them
+  /// (fewer or more is a [FormatException]).
+  void numbers(int i, Float64List out, int at, int count) {
+    final b = bytes;
+    i = skipWs(i);
+    if (b[i] != _lbracket) throw FormatException('expected an array', null, i);
+    i = skipWs(i + 1);
+    var n = 0;
+    while (b[i] != _rbracket) {
+      final e = skipValue(i);
+      if (n < count) out[at + n] = number(i, e);
+      n++;
+      i = skipWs(e);
+      if (b[i] == _comma) i = skipWs(i + 1);
+    }
+    if (n < count) throw FormatException('expected $count numbers', null, i);
+  }
+
   /// Calls [element] with each element's extent of the array starting at
   /// [i]. Returns the array's end.
   int elements(int i, void Function(int start, int end) element) {

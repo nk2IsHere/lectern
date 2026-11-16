@@ -7,6 +7,7 @@ import 'package:vector_math/vector_math.dart';
 
 import '../mix/mixer.dart';
 import '../model/model.dart';
+import '../slice/json_scan.dart';
 import 'joint_frame.dart';
 import 'mirror.dart';
 
@@ -194,6 +195,9 @@ class Clip {
   /// Joint names in node order (the skeleton's order).
   final List<String> joints;
   final List<JointValue> _rest;
+
+  /// The nodes' rest values, in [joints]' order.
+  List<JointValue> get rest => _rest;
   final Map<String, int> _index;
 
   /// The pose layer (local space) and the additive layer (stored space).
@@ -476,9 +480,29 @@ class Clip {
       throw FormatException('not a GLB', name);
     }
     final jsonLen = d.getUint32(12, Endian.little);
-    final json =
-        jsonDecode(utf8.decode(glb.sublist(20, 20 + jsonLen)))
-            as Map<String, Object?>;
+    // The document walked in place: a clip's JSON is its skeleton's nodes
+    // and bone tables (the same in every clip of the skeleton, 99 % of the
+    // file) around a few accessors and channels, so the nodes and tables
+    // are read straight from the bytes and only the small members are
+    // decoded (perf: the whole object graph per clip, some twenty times the
+    // file; the preload pool loads hundreds of clips ahead of a dialog).
+    final scan = JsonScan(Uint8List.sublistView(glb, 20, 20 + jsonLen));
+    var nodesAt = -1, extrasAt = -1;
+    Object? viewsJson, accessorsJson, animationsJson;
+    scan.members(0, (key, start, end) {
+      switch (key) {
+        case 'nodes':
+          nodesAt = start;
+        case 'extras':
+          extrasAt = start;
+        case 'bufferViews':
+          viewsJson = scan.decode(start, end);
+        case 'accessors':
+          accessorsJson = scan.decode(start, end);
+        case 'animations':
+          animationsJson = scan.decode(start, end);
+      }
+    });
     final binAt = 20 + jsonLen;
     final bin = binAt + 8 <= glb.length
         ? Uint8List.sublistView(
@@ -487,8 +511,8 @@ class Clip {
             binAt + 8 + d.getUint32(binAt, Endian.little),
           )
         : Uint8List(0);
-    final views = (json['bufferViews'] as List? ?? const []).cast<Map>();
-    final accessors = (json['accessors'] as List? ?? const []).cast<Map>();
+    final views = (viewsJson as List? ?? const []).cast<Map>();
+    final accessors = (accessorsJson as List? ?? const []).cast<Map>();
     Float32List floats(int a) {
       final acc = accessors[a];
       if (acc['componentType'] != 5126) {
@@ -508,25 +532,13 @@ class Clip {
       );
     }
 
-    final nodes = (json['nodes'] as List? ?? const []).cast<Map>();
-    final joints = [for (final n in nodes) n['name'] as String];
-    List<double> nums(Object? v, List<double> or) =>
-        v == null ? or : [for (final x in v as List) (x as num).toDouble()];
-    final rest = [
-      for (final n in nodes)
-        () {
-          final r = nums(n['rotation'], const [0, 0, 0, 1]);
-          final t = nums(n['translation'], const [0, 0, 0]);
-          return JointValue(
-            Quaternion(r[0], r[1], r[2], r[3]),
-            Vector3(t[0], t[1], t[2]),
-          );
-        }(),
-    ];
+    final joints = <String>[];
+    final rest = <JointValue>[];
+    if (nodesAt >= 0) _readNodes(scan, nodesAt, joints, rest);
     final pose = <String, JointTrack>{}, additive = <String, JointTrack>{};
     final nonHomogeneous = <String>{};
     final boneValues = <String>{}, additiveBoneValues = <String>{};
-    for (final a in (json['animations'] as List? ?? const []).cast<Map>()) {
+    for (final a in (animationsJson as List? ?? const []).cast<Map>()) {
       final ex = (a['extras'] as Map?) ?? const {};
       if (ex['layer'] != 'pose') continue;
       final into = ex['additive'] == true ? additive : pose;
@@ -565,40 +577,107 @@ class Clip {
         into[joints[n]] = JointTrack._(t[n], r[n]);
       }
     }
-    final ex = (json['extras'] as Map?) ?? const {};
+    final ex = _ClipExtras();
+    if (extrasAt >= 0) ex.read(scan, extrasAt);
     final (properties, movers) = _sidecarValues(sidecar);
     return Clip._(
       name,
-      (ex['length'] as num?)?.toDouble() ??
-          (sidecar?['length'] as num?)?.toDouble() ??
-          0,
+      ex.length ?? (sidecar?['length'] as num?)?.toDouble() ?? 0,
       joints,
       rest,
       pose,
       additive,
       properties,
       movers,
-      [
-        for (final x in ex['boneScale'] as List? ?? const [])
-          (x as num).toDouble(),
-      ],
-      [
-        for (final q in ex['boneRotationAdjust'] as List? ?? const [])
-          () {
-            final v = nums(q, const [0, 0, 0, 1]);
-            return Quaternion(v[0], v[1], v[2], v[3]);
-          }(),
-      ],
-      boneAnimScale: [
-        for (final x in ex['boneAnimScale'] as List? ?? const [])
-          () {
-            final v = nums(x, const [1, 1, 1]);
-            return Vector3(v[0], v[1], v[2]);
-          }(),
-      ],
+      ex.boneScale,
+      ex.boneRotationAdjust,
+      boneAnimScale: ex.boneAnimScale,
       nonHomogeneous: nonHomogeneous,
       boneValues: boneValues,
       additiveBoneValues: additiveBoneValues,
     );
+  }
+
+  /// The document's nodes at [at]: each one's name into [joints] and its
+  /// rest rotation and translation (the identity and the origin when it has
+  /// none) into [rest].
+  static void _readNodes(
+    JsonScan scan,
+    int at,
+    List<String> joints,
+    List<JointValue> rest,
+  ) {
+    final v = Float64List(7);
+    String? nodeName;
+    void member(int ks, int ke, int start, int end) {
+      if (scan.keyIs(ks, ke, 'name')) {
+        nodeName = scan.string(start, end);
+      } else if (scan.keyIs(ks, ke, 'rotation')) {
+        if (!scan.isNull(start)) scan.numbers(start, v, 0, 4);
+      } else if (scan.keyIs(ks, ke, 'translation')) {
+        if (!scan.isNull(start)) scan.numbers(start, v, 4, 3);
+      }
+    }
+
+    scan.elements(at, (start, end) {
+      nodeName = null;
+      v
+        ..fillRange(0, 7, 0)
+        ..[3] = 1;
+      scan.membersRaw(start, member);
+      final n = nodeName;
+      if (n == null) throw const FormatException('a node without a name');
+      joints.add(n);
+      rest.add(
+        JointValue(
+          Quaternion(v[0], v[1], v[2], v[3]),
+          Vector3(v[4], v[5], v[6]),
+        ),
+      );
+    });
+  }
+}
+
+/// A clip document's `extras`, read from its bytes: the length and the
+/// per-bone tables.
+final class _ClipExtras {
+  double? length;
+  List<double> boneScale = const [];
+  List<Quaternion> boneRotationAdjust = const [];
+  List<Vector3> boneAnimScale = const [];
+
+  void read(JsonScan scan, int at) {
+    final v = Float64List(4);
+    scan.membersRaw(at, (ks, ke, start, end) {
+      if (scan.keyIs(ks, ke, 'length')) {
+        if (!scan.isNull(start)) length = scan.number(start, end);
+      } else if (scan.keyIs(ks, ke, 'boneScale')) {
+        if (scan.isNull(start)) return;
+        final out = boneScale = <double>[];
+        scan.elements(start, (s, e) => out.add(scan.number(s, e)));
+      } else if (scan.keyIs(ks, ke, 'boneRotationAdjust')) {
+        if (scan.isNull(start)) return;
+        final out = boneRotationAdjust = <Quaternion>[];
+        scan.elements(start, (s, e) {
+          if (scan.isNull(s)) {
+            out.add(Quaternion(0, 0, 0, 1));
+          } else {
+            scan.numbers(s, v, 0, 4);
+            out.add(Quaternion(v[0], v[1], v[2], v[3]));
+          }
+        });
+      } else if (scan.keyIs(ks, ke, 'boneAnimScale')) {
+        if (scan.isNull(start)) return;
+        final out = boneAnimScale = <Vector3>[];
+        scan.elements(start, (s, e) {
+          if (scan.isNull(s)) {
+            out.add(Vector3(1, 1, 1));
+          } else {
+            scan.numbers(s, v, 0, 3);
+            out.add(Vector3(v[0], v[1], v[2]));
+          }
+        });
+      }
+    });
   }
 }
