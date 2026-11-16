@@ -552,6 +552,11 @@ class PlanWriter {
   final _passes = <RenderPassPlan?>[];
   final _passIds = <int>[];
 
+  /// The message each of [_passes] was seen in: only last message's pass is
+  /// compared (a builder writes a published pass's draw list again two
+  /// publishes later, FrameSlots).
+  final _passSeen = <int>[];
+
   /// Writes [r]'s tag at [at] in the plan, or all of it when it is the pass
   /// sent there last time (the same name, attachments and draw objects,
   /// which the builder makes anew each frame): its id, the reader's pass
@@ -562,9 +567,11 @@ class PlanWriter {
     while (_passes.length <= at) {
       _passes.add(null);
       _passIds.add(-1);
+      _passSeen.add(-1);
     }
-    final last = _passes[at];
+    final last = _passSeen[at] == _message - 1 ? _passes[at] : null;
     _passes[at] = r;
+    _passSeen[at] = _message;
     // A pass with rows is the same while its rows are the same object too
     // (a published row set is not written again).
     final same =

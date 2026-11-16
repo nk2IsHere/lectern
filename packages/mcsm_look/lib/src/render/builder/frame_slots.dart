@@ -93,7 +93,18 @@ final class FrameSlots {
       final p = passes[i];
       out.add(p is RenderPassPlan ? _publish(p) : p);
     }
-    final list = _lastPasses = keptCopyOf(_lastPasses, out);
+    // Last frame's list while the same, else the next of three in turn
+    // (perf: a copy of the pass list each frame a pass changed).
+    final had = _lastPasses;
+    final List<PassPlan> list;
+    if (had != null && _samePasses(had, out)) {
+      list = had;
+    } else {
+      list = _passLists[_passTurn = (_passTurn + 1) % 3]
+        ..clear()
+        ..addAll(out);
+      _lastPasses = list;
+    }
     final t = _lastTargets = _sameTargets(_lastTargets, targets)
         ? _lastTargets!
         : Map.of(targets);
@@ -111,12 +122,11 @@ final class FrameSlots {
         _sameDraws(had.draws, p.draws)) {
       return had;
     }
-    return slot.published = RenderPassPlan(
-      p.name,
-      p.colors,
-      p.depth,
-      List.of(p.draws, growable: false),
-    )..rows = p.rows;
+    final list = slot.lists[slot.turn = (slot.turn + 1) % 3]
+      ..clear()
+      ..addAll(p.draws);
+    return slot.published = RenderPassPlan(p.name, p.colors, p.depth, list)
+      ..rows = p.rows;
   }
 
   _PassSlot _slotOf(RenderPassPlan p) {
@@ -125,6 +135,17 @@ final class FrameSlots {
       if (identical(slots[i].scratch, p)) return slots[i];
     }
     throw StateError('pass ${p.name} is not a slot pass');
+  }
+
+  final _passLists = [<PassPlan>[], <PassPlan>[], <PassPlan>[]];
+  int _passTurn = 0;
+
+  static bool _samePasses(List<PassPlan> a, List<PassPlan> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i], b[i])) return false;
+    }
+    return true;
   }
 
   static bool _sameDraws(List<DrawPlan> a, List<DrawPlan> b) {
@@ -219,4 +240,11 @@ final class FrameSlots {
 final class _PassSlot {
   final draws = KeptList<DrawPlan>();
   RenderPassPlan? scratch, published;
+
+  /// The published passes' draw lists, three in turn: a published pass's
+  /// list is written again two publishes later, when no reader holds it
+  /// (the plan codec compares a pass only with last message's; perf: a
+  /// copy of a changed pass's draws each frame).
+  final lists = [<DrawPlan>[], <DrawPlan>[], <DrawPlan>[]];
+  int turn = 0;
 }
