@@ -204,7 +204,8 @@ class _PulledBucket {
     gpu.DeviceBuffer buffer,
     int offset,
     int length,
-  ) => had != null &&
+  ) =>
+      had != null &&
           identical(had.buffer, buffer) &&
           had.offsetInBytes == offset &&
           had.lengthInBytes == length
