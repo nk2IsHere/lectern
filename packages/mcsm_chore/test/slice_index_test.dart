@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_jobs/mcsm_jobs.dart';
+import 'package:mcsm_snap/mcsm_snap.dart';
 import 'package:test/test.dart';
 
 import 'package:mcsm_chore/testing.dart';
@@ -171,6 +172,22 @@ void main() {
     expect(s.isRuntimeAgent('obj_lookatolivia'), isTrue);
     expect(s.isRuntimeAgent('Olivia'), isFalse);
     expect(s.agents.map((x) => x.name), contains('obj_lookAtOlivia'));
+  });
+
+  test('a runtime agent takes its skeleton from its entry, through a '
+      'snapshot too (the in-world QTE arrows are skinned)', () {
+    slice();
+    final s = SliceIndex(dir.path);
+    s.addRuntimeAgent('ui_arrow', {
+      'kind': 'other',
+      'skeleton': 'ui_quicktimeEvent_arrow.skl',
+    });
+    expect(s.agent('ui_arrow')!.skeleton, 'ui_quicktimeEvent_arrow');
+    final w = SnapWriter(SnapRegistry());
+    s.snapWrite(w);
+    final again = SliceIndex(dir.path)
+      ..snapRead(SnapReader(SnapRegistry(), w.takeBytes()));
+    expect(again.agent('ui_arrow')!.skeleton, 'ui_quicktimeEvent_arrow');
   });
 
   // Agent names are unique per scene only: ui_header.scene and

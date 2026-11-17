@@ -373,13 +373,19 @@ class SliceIndex {
 
   /// An agent the game creates at run time (Lua `AgentCreate`, e.g. the
   /// look-at targets): [json] has the manifest entry's shape (`kind`,
-  /// `attachAgent`, `translation`, `rotation`, `props`). It resolves like a
-  /// scene agent from now on, so chores keep its tracks.
+  /// `attachAgent`, `translation`, `rotation`, `props`, `skeleton`: the
+  /// stem of its prop's `Skeleton File`). It resolves like a scene agent
+  /// from now on, so chores keep its tracks.
   SliceAgent addRuntimeAgent(String name, Map<String, Object?> json) {
-    final a = SliceAgent(name, json['kind'] as String? ?? '', null, {
-      ...json,
-      'name': name,
-    });
+    final a = SliceAgent(
+      name,
+      json['kind'] as String? ?? '',
+      switch (json['skeleton']) {
+        final String f => _stem(f),
+        _ => null,
+      },
+      {...json, 'name': name},
+    );
     _agents[lowerName(name)] = a;
     (_byScene[lowerName(a.scene ?? '')] ??= {})[lowerName(name)] = a;
     _manifestCount ??= _all.length;

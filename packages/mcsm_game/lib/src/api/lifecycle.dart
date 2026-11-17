@@ -119,7 +119,15 @@ void bindLifecycleApi(LuaContext ctx) {
               : isLight
               ? 'light'
               : 'other',
-          'skeleton': null,
+          // The prop's skeleton poses its skinned meshes: the in-world QTE
+          // arrows (ui_quicktimeEvent_arrowCurved.prop, QuickTimeEvent_UI
+          // .lua's QTE_UI_Init) are bent by clips on it and drew nothing
+          // without one.
+          'skeleton': switch (prop.get(symbolOfLua('Skeleton File'))?.value) {
+            {'file': final String f} => f,
+            final String f when f.isNotEmpty => f,
+            _ => null,
+          },
           // Its creating scene keys its property sets (`<agent>:<scene>`);
           // a single-scene slice's main scene leaves agents untagged.
           'scene':

@@ -76,6 +76,7 @@ The Lua `ChorePlay` names below come from the resolved handle's symbol, read at 
 - `ui_dotLight.prop` is a Local Ambient Light (type 2, white, intensity 1) in group `1515bedf65ff1223`, the group that `ui_dot.prop` maps `ui_dot.d3dtx` and `ui_dot_touch.d3dtx` to. [LOCAL ui_dotLight.prop]
   So the hint dots (black outline, white ring and centre) draw lit at full white whatever the scene's lighting.
 - The light and rig creates in LightComposerCharacter.lua and LightComposerCommon.lua run only in tool builds. [LOCAL]
+- A prop with a `Skeleton File` gives the created agent that skeleton, so its skinned meshes are posed and its clips play: S2's in-world QTE arrows (QuickTimeEvent_UI.lua's `QTE_UI_Init` makes `ui_quicktimeEventInWorld_arrow*` from `ui_quicktimeEvent_arrowCurved.prop`, skinned to `ui_quicktimeEvent_arrow.skl` and bent by `ui_quicktimeEvent_arrowCurvedX/Z.anm`) draw over Jesse's arm at the night treasure room's armour QTEs. [ORACLE2 ep201 Order Hall Treasure Room, env_orderHallTreasureRoom_amb_putOnArmor_1: `$MCSM_DATA/evidence/rest/oracle/oh` f008595, f008640] A port snapshot keeps the agent's skeleton with its entry; snapshots written before that restore it without one.
 
 ### AgentDestroy and destroy callbacks
 

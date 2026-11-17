@@ -41,7 +41,15 @@ extension SliceIndexSnap on SliceIndex {
     for (var i = 0; i < n; i++) {
       final name = r.str();
       final json = r.value()! as Map<String, Object?>;
-      final a = SliceAgent(name, json['kind'] as String? ?? '', null, json);
+      final a = SliceAgent(
+        name,
+        json['kind'] as String? ?? '',
+        switch (json['skeleton']) {
+          final String f => SliceIndex._stem(f),
+          _ => null,
+        },
+        json,
+      );
       _agents[lowerName(name)] = a;
       (_byScene[lowerName(a.scene ?? '')] ??= {})[lowerName(name)] = a;
       _manifestCount ??= _all.length;
