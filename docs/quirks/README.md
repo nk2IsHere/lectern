@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-124 entries.
+126 entries.
 
 ## ep101
 
@@ -145,10 +145,12 @@ Residual differences found only by frame comparison go to [known-differences](..
 | [Q-ep201-crafting-sounds](Q-ep201-crafting-sounds.md) | enhancement | Ep201 adv_beaconTown crafting (and every crafting table) | Crafting plays only a cloth rustle and a placement click per slot, a press per pick and one sound for the result |
 | [Q-ep201-dog-bone-use-end-snap](Q-ep201-dog-bone-use-end-snap.md) | faithful | Ep201 adv_beaconTown free walk, the dog's station (env_beaconTown_use_dog_1, cam_station_dogBone) | Giving the puppy its bone, Jesse snaps from the petting pose to his idle at the chore's end, on the station camera |
 | [Q-ep201-freewalk-music-loud](Q-ep201-freewalk-music-loud.md) | enhancement | Ep201 adv_beaconTown, env_beaconTown_cs_beginFreewalk_3 into the free walk | BeaconTown's free-walk music comes in loud after the credits cue |
+| [Q-ep201-gauntlet-swap-onto-hand](Q-ep201-gauntlet-swap-onto-hand.md) | faithful | Ep201 adv_caveWonders, env_caveWonders_amb_takeTheGlove_1 at 8.5–8.62 s ("Ah-!") | The Prismarine gauntlet hangs in the air as Jesse jerks his hand back, then appears on his raised hand |
 | [Q-ep201-grab-llama-jump](Q-ep201-grab-llama-jump.md) | faithful | Ep201 adv_caveWonders, env_caveWonders_cs_amazingCave_1 at 1.176 s (its embedded bg_caveWonders_amb_grabLlama_embedded) | Lluna, with Jesse holding her, jumps about 14 cm in one frame as the grab-the-llama shot settles |
 | [Q-ep201-leaves-split-faces](Q-ep201-leaves-split-faces.md) | faithful | Ep201 adv_beaconTown, the opening credits (env_beaconTown_cs_radarTalk_1 about 24.7 s) and every leaf block | The leaf blocks' faces stand apart at their corners |
 | [Q-ep201-pan-camera-first-entry-pitch](Q-ep201-pan-camera-first-entry-pitch.md) | faithful | Ep201 adv_beaconTown free walk, cam_nav_180 (from cam_nav_approachingGate), and any pan camera entered while another is active | The first walk into a pan camera's area looks up or down by the launch's string-hash seed |
 | [Q-ep201-pan-camera-reentry-swing](Q-ep201-pan-camera-reentry-swing.md) | faithful | Ep201 adv_beaconTown free walk, cam_nav_180 (from cam_nav_approachingGate) | Walking back into a pan camera's area shows its old aim and swings round to Jesse |
+| [Q-ep201-pyramid-jump-scare-sounds](Q-ep201-pyramid-jump-scare-sounds.md) | faithful | Ep201 adv_caveWonders, env_caveWonders_amb_fallingSand_1 into env_caveWonders_amb_grabLip_1 (the E prompt as Jesse jumps) | Jumping off the pyramid, the falling-sand sounds stop at once and the riser stinger comes in full mid-build |
 | [Q-ep201-spider-leap-knockback-snap](Q-ep201-spider-leap-knockback-snap.md) | faithful | Ep201 adv_caveWondersTunnels, the spider fight (skM0_action_spiderAttack, skM0_spiderReadytoJump_knockBackSuccess) | A leaping spider that lands its hit snaps to the ground, and a swing past its damage window passes through it |
 | [Q-ep201-stalk-beast-lens-cut-frame](Q-ep201-stalk-beast-lens-cut-frame.md) | faithful | Ep201 adv_caveWonders, env_caveWonders_cs_stalkTheBeast_1 at 1.685–1.689 s (before "Here I come, mystery monster...") | At the cut to Jesse's over-the-shoulder shot the new place can show through the old wide lens for a held frame, then the 70 mm lens zooms in |
 

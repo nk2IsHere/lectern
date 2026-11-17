@@ -41,6 +41,13 @@ S1's sound rules are in [sound-runtime](../telltale/sound-runtime.md); the port'
 - Each emitter instance gets its volume and every float of its agent named as one of the event's parameters before its start; the mix events' `Snap Volume` is one of them (an agent float, not the module's Volume, which stays the instance's volume, 1).
 - From the intro chore's start to 9 s after the choice the volumes and parameters the bridge sends equal the exe's to within 1e-4 relative on the same frames (`research/2026-11-03/s2c3/compare_values.py`).
 
+## Stops and start positions [ORACLE2 ep201 Cave Wonders debug start, grabLip]
+
+- Every FMOD stop Minecraft2.exe makes is `stop(FMOD_STUDIO_STOP_IMMEDIATE)` (mode 1): all 2,729 stops in the S2 harness logs under `data/evidence` (treasure room, BeaconTown, the caves, CaveWonders, the rest of Ep201), chore ends and kills, emitters and music alike; S1's GameApp.exe stops with mode 0 ([sound-runtime](../telltale/sound-runtime.md) "Chore end or kill").
+- At a chore's end or kill the exe sets no `Stop Trigger` before that stop: CaveWonders' `mus_riserStinger_Big01` (which has the parameter) gets only the stop when `env_caveWonders_amb_grabLip_1` ends; `Stop Trigger` values it sends come from curves and the music module.
+- A one-shot with under 0.5 s left gets no FMOD stop at all, as in S1.
+- A chore sound's start position is S1's rule: `env_caveWonders_amb_grabLip_1`'s riser (block from −1.516 s) gets `setTimelinePosition(1516)` just before its start, the frame after the chore starts.
+
 ## Footsteps [EXE2 0x1405d7b10, 0x1405d7bc0] [ORACLE2 ep201 Treasure Room Intro]
 
 - Footsteps2 (vtable 0x140ce3010, update 0x1405d7b10) is S1's: each foot monitor (0x1405d7bc0) takes the foot node's world position into the agent node's frame and plays a step through the sound system's play when the foot falls below Min Height after rising above Max Height. [EXE2 0x140ce3010]
