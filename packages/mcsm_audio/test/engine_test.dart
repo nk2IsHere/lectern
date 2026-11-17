@@ -237,6 +237,25 @@ void main() {
       expect(e.instance(1)!.isDone, isFalse);
     });
 
+    test('an immediate stop ends an event at once, never through Stop '
+        'Trigger, and still lets a one-shot with < 0.5 s left ring out '
+        '(Minecraft2.exe)', () {
+      final e = teng([
+        oneShot('event:/m', 480000, parameters: [parameter('Stop Trigger')]),
+        oneShot('event:/a', 48000),
+      ]);
+      e
+        ..apply(const StartEvent(1, 'event:/m'))
+        ..apply(const StartEvent(2, 'event:/a'));
+      e.render(48000 - 12000);
+      e
+        ..apply(const StopChannel(1, immediate: true))
+        ..apply(const StopChannel(2, immediate: true));
+      e.render(1024);
+      expect(e.instance(1), isNull);
+      expect(e.instance(2), isNotNull);
+    });
+
     test('a voice (dialog channel) measures time left on its sound, not the '
         'timeline: > 0.5 s left stops it, < 0.5 s rings out '
         '(EventDialogChannel overrides length/position)', () {

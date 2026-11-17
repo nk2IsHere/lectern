@@ -595,7 +595,9 @@ class AudioBridge {
   void _stop(_Channel? ch, double now) {
     if (ch == null) return;
     sink.command(
-      ch.snapshot ? StopSnapshot(ch.id) : StopChannel(ch.id),
+      ch.snapshot
+          ? StopSnapshot(ch.id)
+          : StopChannel(ch.id, immediate: rt.engine.rules.immediateStops),
       at: now,
     );
   }

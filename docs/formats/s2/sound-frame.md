@@ -46,6 +46,7 @@ S1's sound rules are in [sound-runtime](../telltale/sound-runtime.md); the port'
 - Every FMOD stop Minecraft2.exe makes is `stop(FMOD_STUDIO_STOP_IMMEDIATE)` (mode 1): all 2,729 stops in the S2 harness logs under `data/evidence` (treasure room, BeaconTown, the caves, CaveWonders, the rest of Ep201), chore ends and kills, emitters and music alike; S1's GameApp.exe stops with mode 0 ([sound-runtime](../telltale/sound-runtime.md) "Chore end or kill").
 - At a chore's end or kill the exe sets no `Stop Trigger` before that stop: CaveWonders' `mus_riserStinger_Big01` (which has the parameter) gets only the stop when `env_caveWonders_amb_grabLip_1` ends; `Stop Trigger` values it sends come from curves and the music module.
 - A one-shot with under 0.5 s left gets no FMOD stop at all, as in S1.
+- The port's bridge sends these stops as immediate under `EngineRules.minecraft2` (`immediateStops`); the engine and the native mixer then stop the instance at once.
 - A chore sound's start position is S1's rule: `env_caveWonders_amb_grabLip_1`'s riser (block from −1.516 s) gets `setTimelinePosition(1516)` just before its start, the frame after the chore starts.
 
 ## Footsteps [EXE2 0x1405d7b10, 0x1405d7bc0] [ORACLE2 ep201 Treasure Room Intro]

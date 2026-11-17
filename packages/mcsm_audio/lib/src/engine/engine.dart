@@ -52,8 +52,12 @@ class SetVolume extends AudioCommand {
 /// Telltale's `StopChannel` (see formats/telltale/sound-runtime.md, "Chore end
 /// or kill"): a one-shot with less than 0.5 s left rings out; else `Stop
 /// Trigger` = 1 when the event has it (no stop); else stop with fade-out.
+/// [immediate] stops it at once instead, never through `Stop Trigger`, as
+/// Minecraft2.exe does (formats/s2/sound-frame.md "Stops and start
+/// positions").
 class StopChannel extends AudioCommand {
-  const StopChannel(super.id);
+  const StopChannel(super.id, {this.immediate = false});
+  final bool immediate;
 }
 
 /// FMOD's `EventInstance::setPaused`: a paused event is silent and doesn't
@@ -231,11 +235,15 @@ class AudioEngine implements AudioRenderer {
           return;
         }
         i.volume = volume;
-      case StopChannel(:final id):
+      case StopChannel(:final id, :final immediate):
         final i = _events[id];
         if (i == null || i.isDone) return;
         if (i.def.isOneshot && _left(i) < 0.5) return;
-        if (!i.setParameter('Stop Trigger', 1)) i.stop();
+        if (immediate) {
+          i.stop(fade: false);
+        } else if (!i.setParameter('Stop Trigger', 1)) {
+          i.stop();
+        }
       case SetSpatial(:final id, :final azimuth, :final distance, :final cone):
         _event(id)?.setSpatial(azimuth, distance, cone);
       case SetPaused(:final id, :final paused):

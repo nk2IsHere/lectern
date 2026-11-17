@@ -114,7 +114,41 @@ void main() {
     final params = {for (final p in r.of<SetParameter>()) p.name: p.value};
     expect(params, {'Pan': 0.25, 'logic_genderSFX': 1.0});
     expect(r.of<StopChannel>(), hasLength(1));
+    expect(r.of<StopChannel>().single.immediate, isFalse);
     expect(r.of<StopEvent>(), isEmpty);
+  });
+
+  test('with Minecraft2.exe\'s rules the chore\'s end stops its channel '
+      'immediately (formats/s2/sound-frame.md "Stops and start '
+      'positions")', () async {
+    manifest(const []);
+    fx.chore(
+      'c.chore',
+      chore(
+        'c.chore',
+        3,
+        [
+          resource(
+            resName: 'aaaa000000000001',
+            typeCrc: TypeCrc.soundEvent,
+            resLength: 1,
+            blocks: [(1.0, 2.0)],
+            values: [
+              kv('float', 'Time', [sample(1, 0), sample(2, 1)]),
+            ],
+          ),
+        ],
+        [
+          ('sfx', [0]),
+        ],
+      ),
+    );
+    final (rt, b, r) = setup();
+    rt.engine.rules = EngineRules.minecraft2;
+    rt.playChore('c.chore');
+    await run(rt, b, 4);
+    expect(r.of<StartEvent>(), hasLength(1));
+    expect(r.of<StopChannel>().single.immediate, isTrue);
   });
 
   test('a voice line plays the speaker\'s Dialog Event with its file; '

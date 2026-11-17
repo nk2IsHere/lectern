@@ -29,7 +29,11 @@ Map<String, Object?> commandToJson(AudioCommand c) => switch (c) {
     'id': id,
     'value': volume,
   },
-  StopChannel(:final id) => {'op': 'stopChannel', 'id': id},
+  StopChannel(:final id, :final immediate) => {
+    'op': 'stopChannel',
+    'id': id,
+    if (immediate) 'immediate': true,
+  },
   SetPaused(:final id, :final paused) => {
     'op': 'paused',
     'id': id,
@@ -71,7 +75,7 @@ AudioCommand commandFromJson(Map<String, Object?> j) {
     ),
     'param' => SetParameter(id, j['name']! as String, d('value')),
     'volume' => SetVolume(id, d('value')),
-    'stopChannel' => StopChannel(id),
+    'stopChannel' => StopChannel(id, immediate: j['immediate'] == true),
     'paused' => SetPaused(id, j['value']! as bool),
     'stop' => StopEvent(id, fade: j['fade']! as bool),
     'spatial' => SetSpatial(id, d('azimuth'), d('distance'), d('cone')),

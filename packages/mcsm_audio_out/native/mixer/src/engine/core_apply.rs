@@ -38,7 +38,11 @@ impl Core {
                     if e.def.oneshot && e.left() < 0.5 {
                         return;
                     }
-                    if !e.set_param(st, 1.0) {
+                    // The flag: stop at once, never through Stop Trigger
+                    // (engine.dart StopChannel.immediate).
+                    if c.flag {
+                        e.stop(false);
+                    } else if !e.set_param(st, 1.0) {
                         e.stop(true);
                     }
                 }

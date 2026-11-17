@@ -175,7 +175,9 @@ void main(List<String> args) {
     }
     script.add((
       t + 72000,
-      k.isEven ? StopChannel(k) : StopEvent(k, fade: rnd.nextBool()),
+      k.isEven
+          ? StopChannel(k, immediate: k % 4 == 0)
+          : StopEvent(k, fade: rnd.nextBool()),
     ));
   }
   var sid = 1000000, st = 0;
@@ -335,7 +337,7 @@ String _line(int at, AudioCommand c, String voiceDir) {
       name: name.toLowerCase(),
     ),
     SetVolume(:final volume) => row(3, value: volume),
-    StopChannel() => row(4),
+    StopChannel(:final immediate) => row(4, flag: immediate),
     SetPaused(:final paused) => row(5, flag: paused),
     StopEvent(:final fade) => row(6, flag: fade),
     StartSnapshot(:final path) => row(7, name: path),

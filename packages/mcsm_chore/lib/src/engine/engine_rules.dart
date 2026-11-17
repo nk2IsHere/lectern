@@ -29,6 +29,7 @@ final class EngineRules {
     required this.aspectSetForces,
     required this.textShrinksToFit,
     required this.dialogNodeItems,
+    required this.immediateStops,
   });
 
   /// Controllers step their time in float (Controller.advance's
@@ -142,6 +143,11 @@ final class EngineRules {
   /// (formats/telltale/dialog-runtime.md, "Dialog-node items").
   final bool dialogNodeItems;
 
+  /// A channel's stop is FMOD's immediate stop, never through `Stop
+  /// Trigger` (a one-shot with under 0.5 s left still rings out;
+  /// formats/s2/sound-frame.md "Stops and start positions").
+  final bool immediateStops;
+
   /// GameApp.exe's engine (S1).
   static const gameApp = EngineRules._(
     floatControllerClock: false,
@@ -168,6 +174,7 @@ final class EngineRules {
     aspectSetForces: false,
     textShrinksToFit: false,
     dialogNodeItems: false,
+    immediateStops: false,
   );
 
   /// Minecraft2.exe's engine (S2).
@@ -197,5 +204,6 @@ final class EngineRules {
     aspectSetForces: true,
     textShrinksToFit: true,
     dialogNodeItems: true,
+    immediateStops: true,
   );
 }

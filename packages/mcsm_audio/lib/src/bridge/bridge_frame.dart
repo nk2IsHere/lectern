@@ -98,8 +98,8 @@ void _writeCommand(SnapWriter w, AudioCommand c) {
       w
         ..uint(2)
         ..f64(volume);
-    case StopChannel():
-      w.uint(3);
+    case StopChannel(:final immediate):
+      w.uint(immediate ? 10 : 3);
     case SetPaused(:final paused):
       w
         ..uint(4)
@@ -147,6 +147,7 @@ AudioCommand _readCommand(SnapReader r) {
     7 => StartSnapshot(id, r.str()),
     8 => SetSnapshotParameter(id, r.str(), r.f64()),
     9 => StopSnapshot(id),
+    10 => StopChannel(id, immediate: true),
     final k => throw SnapError('audio command kind $k'),
   };
 }

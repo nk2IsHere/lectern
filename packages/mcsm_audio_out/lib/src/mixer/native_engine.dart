@@ -58,7 +58,7 @@ class NativeMixerPort {
         name: name.toLowerCase(),
       ),
       SetVolume(:final volume) => send(3, value: volume),
-      StopChannel() => send(4),
+      StopChannel(:final immediate) => send(4, flag: immediate),
       SetPaused(:final paused) => send(5, flag: paused),
       StopEvent(:final fade) => send(6, flag: fade),
       StartSnapshot(:final path) => send(7, name: path),
