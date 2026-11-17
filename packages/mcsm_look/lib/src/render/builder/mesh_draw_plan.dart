@@ -66,9 +66,15 @@ DrawPlan? meshDrawPlan(
       : _program(f, d, passType, staticRequest, dynamicRequest, blendMode);
   final pass = choice?.program?.passes.first;
   if (pass == null || pass.vertex == null) {
-    f.context.warnings.add(
-      '${d.label}: no program for pass $passType (${choice?.key})',
-    );
+    // A material without the pass draws nothing in it (the exe walks the
+    // material's own passes [INF]: two of Rival Town's building and
+    // terrain batches have no shadow map pass, and a mine light reaches
+    // them); a pass the slice has no program for is a gap and says so.
+    if (choice != null || passEffect(passType) == null) {
+      f.context.warnings.add(
+        '${d.label}: no program for pass $passType (${choice?.key})',
+      );
+    }
     return null;
   }
   final engine = meshEngineTextures(f);
@@ -306,7 +312,9 @@ DrawPlan _newMeshDrawPlan(
     for (final (name, sampler) in textureBindings(shader)) {
       final t = available(name);
       if (t == null) {
-        f.context.warnings.add('$label $id: no texture $name');
+        // A draw listed ahead has no pass yet to give it the pass's
+        // textures (the cascades' start instances).
+        if (!needs) f.context.warnings.add('$label $id: no texture $name');
         continue;
       }
       r.textures[name] = t.$1;
