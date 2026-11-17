@@ -494,6 +494,7 @@ class AgentStyle {
     h.controller.onFadeDone.add(snapFadeDone(h, st));
   }
 
+  // alloc-cold: once per idle change, at a style key or transition
   /// A style idle looping at [priority]: a chore with `default` remapped to
   /// the agent, or an animation (an AnimOrChore's anim, LLUNA-BODY's) on the
   /// agent itself as an animation base layer plays [INF: the exe's play of
@@ -506,9 +507,10 @@ class AgentStyle {
         file,
         priority: priority,
         scene: agent.scene.name,
+        mover: !s.runtime.engine.rules.idlesMoveNothing,
       );
     }
-    return s.runtime.playChore(
+    final h = s.runtime.playChore(
       file,
       priority: priority,
       loop: true,
@@ -519,6 +521,13 @@ class AgentStyle {
       },
       scene: agent.scene.name,
     );
+    final engine = s.runtime.engine;
+    // Minecraft2.exe's style idles move nothing (EngineRules.
+    // idlesMoveNothing).
+    if (engine.rules.idlesMoveNothing) {
+      engine.playing.last.dropsMovers = true;
+    }
+    return h;
   }
 
   /// A StyleIdleTransitionsRes value: `<class>:Start Transition` starts

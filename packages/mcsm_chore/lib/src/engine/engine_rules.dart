@@ -24,6 +24,7 @@ final class EngineRules {
     required this.skeletonsMixWhenDrawn,
     required this.mapperNotesPressed,
     required this.styleIdleGuides,
+    required this.idlesMoveNothing,
     required this.preloadEndCallbacks,
     required this.sceneAgentPriorities,
     required this.aspectSetForces,
@@ -124,6 +125,16 @@ final class EngineRules {
   /// "Style idles") [ORACLE2 ep201 Treasure Room Intro].
   final bool styleIdleGuides;
 
+  /// Idles move no agent: a style idle's movers (ChoreInst.dropsMovers) and
+  /// an animation base layer's (`Walk Animation - Idle` as an `.anm`) never
+  /// reach the Mover, so an idle clip's `absoluteNode` key at the origin
+  /// (Jack's ArmsOut, Nurm's ArmsTogether) doesn't place its agent where a
+  /// cutscene drives nothing (formats/s2/chores.md "Idles move nothing")
+  /// [ORACLE2 ep201 Map Shop, cs_hiJack_10]; GameApp.exe's base layers'
+  /// movers reach the Mover (formats/telltale/chore.md "Animations owned
+  /// by props").
+  final bool idlesMoveNothing;
+
   /// ScenePreload's end callback runs at the end of the call's frame
   /// (formats/s2/bindings.md "Scene swaps").
   final bool preloadEndCallbacks;
@@ -169,6 +180,7 @@ final class EngineRules {
     skeletonsMixWhenDrawn: false,
     mapperNotesPressed: false,
     styleIdleGuides: false,
+    idlesMoveNothing: false,
     preloadEndCallbacks: false,
     sceneAgentPriorities: false,
     aspectSetForces: false,
@@ -199,6 +211,7 @@ final class EngineRules {
     skeletonsMixWhenDrawn: true,
     mapperNotesPressed: true,
     styleIdleGuides: true,
+    idlesMoveNothing: true,
     preloadEndCallbacks: true,
     sceneAgentPriorities: true,
     aspectSetForces: true,

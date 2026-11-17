@@ -32,7 +32,7 @@ extension ChoreEngineClips on ChoreEngine {
     }
 
     final out = <MixEntry<JointValue>>[];
-    final agentDrops = ai.agent.flags & 1 != 0;
+    final agentDrops = ai.agent.flags & 1 != 0 || ai.inst.dropsMovers;
     final stem = slice.agent(ai.sceneAgent)?.skeleton;
     for (final b in ai.bindings) {
       final r = b.resource;

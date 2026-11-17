@@ -244,4 +244,45 @@ void main() {
       expect(e.problems.where((p) => p.contains('lunge')), isEmpty);
     });
   });
+
+  // A chore that moves no agent (ChoreInst.dropsMovers: Minecraft2.exe's
+  // style idles) drops its kind-4 values as mFlags & 1 does, so an idle's
+  // absoluteNode at the origin never places the agent (formats/s2/chores.md
+  // "Idles move nothing").
+  test('a moverless chore\'s absoluteNode moves nothing', () {
+    final origin = {
+      r'$type': 'Transform',
+      'mRot': [0.0, 0.0, 0.0, 1.0],
+      'mTrans': [0.0, 0.0, 0.0],
+    };
+    fx.chore(
+      'idle.chore',
+      chore(
+        'idle.chore',
+        4,
+        [
+          resource(
+            resName: '4444444444444444',
+            agentResource: true,
+            flags: 0x10,
+            priority: 100000,
+            values: [
+              kv('Transform', 'absoluteNode', [sample(0, origin)]),
+            ],
+          ),
+        ],
+        [
+          ('Jesse', [0]),
+        ],
+      ),
+    );
+    final moved = playTo(engine(), 'idle.chore', 0.5)['Jesse'];
+    expect(moved!.mover!.translation.storage, [0.0, 0.0, 0.0]);
+    final e = engine()..play('idle.chore', priority: -600);
+    e.playing.last.dropsMovers = true;
+    e.advance(1 / 30);
+    e.evaluate();
+    e.advance(1 / 30);
+    expect(e.evaluate()['Jesse']?.mover, isNull);
+  });
 }

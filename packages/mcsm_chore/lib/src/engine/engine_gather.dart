@@ -8,6 +8,9 @@ extension _ChoreGather on ChoreEngine {
     // mFlags & 1 of the resource or of the receiving chore agent (see
     // formats/telltale/chore-values.md, "Clip movers and targeted blocking").
     final agentDrops = ai.agent.flags & 1 != 0;
+    // A chore that moves no agent (ChoreInst.dropsMovers: S2's style idles)
+    // drops its kind-4 values as mFlags & 1 does, not its Location Info.
+    final moverDrops = agentDrops || ai.inst.dropsMovers;
     if (_wantValues) {
       final hk = _transientKeys(ai);
       if (hk.isNotEmpty) layer.addHeld(hk);
@@ -23,10 +26,20 @@ extension _ChoreGather on ChoreEngine {
           layer,
           stem,
           agentDrops,
+          moverDrops,
           _poseOrder(ai, sk, stem),
         );
       case _Pass.nonJoints:
-        _gatherLoop(ai, sk, frame, layer, stem, agentDrops, _indexOrder(ai));
+        _gatherLoop(
+          ai,
+          sk,
+          frame,
+          layer,
+          stem,
+          agentDrops,
+          moverDrops,
+          _indexOrder(ai),
+        );
       case _Pass.all:
         try {
           _pass = _Pass.joints;
@@ -37,10 +50,20 @@ extension _ChoreGather on ChoreEngine {
             layer,
             stem,
             agentDrops,
+            moverDrops,
             _poseOrder(ai, sk, stem),
           );
           _pass = _Pass.nonJoints;
-          _gatherLoop(ai, sk, frame, layer, stem, agentDrops, _indexOrder(ai));
+          _gatherLoop(
+            ai,
+            sk,
+            frame,
+            layer,
+            stem,
+            agentDrops,
+            moverDrops,
+            _indexOrder(ai),
+          );
         } finally {
           _pass = _Pass.all;
         }
@@ -167,6 +190,7 @@ extension _ChoreGather on ChoreEngine {
     _Layer layer,
     String? stem,
     bool agentDrops,
+    bool moverDrops,
     List<int> order,
   ) {
     final f = _frame, jl = layer.joints;
@@ -356,7 +380,7 @@ extension _ChoreGather on ChoreEngine {
                 parts,
                 rc.priority,
                 gm,
-                drops,
+                drops || moverDrops,
                 dropProps,
                 drops,
                 b.additiveMix,
@@ -496,7 +520,7 @@ extension _ChoreGather on ChoreEngine {
         // non-additive ones are absolute in the parent's space, wrapped by
         // the resource's targeted-blocking T when it applies (T ∘ clip,
         // the BlockingValue), with the clip's weight.
-        if (_wantValues && r.flags & 1 == 0 && !agentDrops) {
+        if (_wantValues && r.flags & 1 == 0 && !moverDrops) {
           final clipMovers = clip.movers;
           for (var ck = 0; ck < clipMovers.length; ck++) {
             final c = clipMovers[ck];
@@ -571,7 +595,7 @@ extension _ChoreGather on ChoreEngine {
         switch (c.kind) {
           case _kindMover:
             // Resource or chore-agent mFlags & 1 drops kind 4.
-            if (agentDrops || r.flags & 1 != 0) break;
+            if (moverDrops || r.flags & 1 != 0) break;
             // A relative resource's kind-4 values (controller 0x10000000,
             // from mFlags & 0x20000) and relativeNode go to the Mover's
             // velocity mixer +0x78.
@@ -636,7 +660,7 @@ extension _ChoreGather on ChoreEngine {
       // with the other kind-4 values on resource or chore-agent mFlags & 1;
       // never wrapped by targeted blocking (it wraps absoluteNode only).
       // Parked when disabled.
-      if (_wantValues && r.flags & 1 == 0 && !agentDrops) {
+      if (_wantValues && r.flags & 1 == 0 && !moverDrops) {
         final rPaths = r.paths;
         for (var pk = 0; pk < rPaths.length; pk++) {
           final p = rPaths[pk];

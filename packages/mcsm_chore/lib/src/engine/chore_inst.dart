@@ -214,7 +214,9 @@ class ChoreInst {
     w.list(agents, w.ref);
     if (parent == null) {
       w.strs(problems);
-      w.strOrNull(_scene);
+      w
+        ..strOrNull(_scene)
+        ..boolean(_dropsMovers);
     }
   }
 
@@ -224,6 +226,7 @@ class ChoreInst {
     if (parent == null) {
       r.listInto(problems, r.str);
       _scene = r.strOrNull();
+      _dropsMovers = r.boolean();
     }
   }
 
@@ -236,6 +239,17 @@ class ChoreInst {
   /// (cutscenes, dialogs). Nested chores take their root's.
   String? get scene => parent?.scene ?? _scene;
   String? _scene;
+
+  /// The chore moves no agent: none of its kind-4 values (`absoluteNode`,
+  /// `relativeNode`, walk paths, clip movers) reach the Mover, as resource
+  /// or chore-agent `mFlags & 1` drops them. Minecraft2.exe's style idles
+  /// play so: Jack's ArmsOut body idle keys an `absoluteNode` at the origin,
+  /// and under its style play he keeps his place where his cutscene drives
+  /// nothing, where the same chore played by `ChorePlay` takes him there
+  /// (formats/s2/chores.md "Style idles"). Nested chores take their root's.
+  bool get dropsMovers => parent?.dropsMovers ?? _dropsMovers;
+  set dropsMovers(bool v) => _dropsMovers = v;
+  bool _dropsMovers = false;
 
   int get snapDepth => _depth;
 

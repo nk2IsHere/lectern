@@ -60,6 +60,8 @@ extension RuntimeBaseLayers on Runtime {
           f,
           priority: priority ?? Runtime.baseLayerAnimPriority(key),
           scene: scene,
+          // Minecraft2.exe's animation idles move nothing.
+          mover: !engine.rules.idlesMoveNothing,
         );
       case {'mhChore': {'file': final String f}} when f.isNotEmpty:
         if (slice.chore(f) == null) {
@@ -92,13 +94,15 @@ extension RuntimeBaseLayers on Runtime {
   /// AnimationManager with flags −1 (linked with the Mover; no remap) and
   /// played (see formats/telltale/chore.md, "Animations owned by props").
   /// The engine advances it. Null, with a warning, when the slice has no
-  /// clip of [anm] for [agent].
+  /// clip of [anm] for [agent]. [mover] false keeps its movers from the
+  /// Mover (a Minecraft2.exe style idle's).
   ChoreHandle? startBaseClip(
     String agent,
     String key,
     String anm, {
     required int priority,
     String? scene,
+    bool mover = true,
   }) {
     final clip = engine.clipFor(agent, anm);
     if (clip == null) {
@@ -107,7 +111,7 @@ extension RuntimeBaseLayers on Runtime {
     }
     final c = Controller(length: clip.length, priority: priority, looping: true)
       ..play();
-    engine.playClip(agent, anm, c, mover: true, owned: true, scene: scene);
+    engine.playClip(agent, anm, c, mover: mover, owned: true, scene: scene);
     final h = ChoreHandle(anm, c, loop: true, scheduler: scheduler);
     _handles.add(h);
     c.onStopped.add(snapFn(handleGone(h), 'rt.handleGone', [this, h]));

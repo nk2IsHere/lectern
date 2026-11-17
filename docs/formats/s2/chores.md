@@ -61,6 +61,15 @@ The port keeps these behind `ChoreEngine.minecraft2` and the S2 session's style 
   - Every mood change of the five characters on the four branches, from the intro's start to the scene's end, starts on the exe's frame with these rules and the controller times above.
 - Not traced: the exe code that reads the resource (`StyleIdleTransitionsResInst`'s float and string methods) and how the two curves weight the idles. [INF]
 
+## Idles move nothing [ORACLE2 ep201 Map Shop, cs_hiJack_10] [LOCAL Ep201 clips]
+
+- A style idle (a guide's chore or animation) and an animation base layer (`Walk Animation - Idle` as an `.anm`) never place their agent: their clips' `absoluteNode` doesn't reach the Mover, unlike GameApp.exe's base layers ([chore](../telltale/chore.md) "Animations owned by props").
+- Jack's `skM1_idle_jackArmsOut` and Nurm's `skM1_idle_nurmArmsTogether` (his style idle chores and the `.anm` walk-animator idles of `skM1_jack.prop` and `skM1_nurm.prop`) key a single `absoluteNode` at the origin; so do 11 of the 116 clips Ep201's style guides name and 8 of its 20 animation base layers (all constant but `obj_objectGM_idle`, the floating trophies' bob and turn). [LOCAL]
+- In `cs_hiJack_10` nothing of the cutscene drives Jack's Mover from his turn's end (`skM1_minecraftGM_turnL180`, contribution 0 from 20.2202 s) to his blocking's return (20.5044 s; `pointsToSelf` between has `mFlags` 1).
+  Played alone after the Map Shop debug start and sought to 19.9 s, the exe keeps him at (8.979, 0.029, −9.136) through 20.23–20.50 at 1/30 s with his style idles (ArmsOut at −600, NormalA, AngryA) playing, shown or hidden, the walk animator's ArmsOut `.anm` at −1000 included (`data/evidence/jacknurm/oracle/b`, `b2`).
+  The same chore played with `ChorePlay` at −600 instead takes him to (0, 0, 0) in that window (`oracle/a`), so the difference is how the Style and the walk animator play idles; which flag keeps their movers out is not traced. [INF]
+- The port drops the movers of a chore the Style plays (`ChoreInst.dropsMovers`, as resource `mFlags & 1` drops kind-4 values) and plays animation idles without movers (`EngineRules.idlesMoveNothing`); a mover that moved would come in as a velocity under the other reading, and no Ep201 idle but the trophies' has one. [INF]
+
 ## A line ends with its chore [EXE2 0x14040b900, 0x14040bab0, 0x14040bcb0, 0x140124de0, 0x140124cb0, 0x140124570]
 
 - The Subtitle periodic (0x14040b900) opens and closes a line on its controller's contribution edges, as S1's does.
