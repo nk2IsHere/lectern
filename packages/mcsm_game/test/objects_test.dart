@@ -190,6 +190,11 @@ void main() {
         expect(tt('bool', 'yes'), [true, false]);
         expect(tt('bool', 1.0), [false, null]);
         expect(tt('String', 12.5), [true, '12.5']);
+        // An enum takes a number (the prefs' render settings).
+        expect(tt('EnumHBAOPreset', 7.0), [
+          true,
+          {r'$type': 'EnumHBAOPreset', 'mVal': 7, 'Baseclass_EnumBase': null},
+        ]);
         expect(tt('String', 'ab'), [true, 'ab']);
         expect(tt('Symbol', 'Key'), [
           true,

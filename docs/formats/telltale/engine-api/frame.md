@@ -138,6 +138,7 @@ The Lua VM itself (numbers, stdlib patches, the RNG, `require`) is in [lua-runti
 
 - Engine → Lua goes by the value's type: ints and floats → numbers, LanguageResProxy → its text, containers → a new table over the value in place, an embedded PropertySet → its set's handle, ScriptEnum → its string, handles → their tables, anything else → a generic table.
 - Lua → engine converts to the key's existing type (atoi/atof for strings, `true 1 True TRUE t T` for bools); a failure writes nothing.
+- An enum key (EnumBase, read as its number) takes a number as its value: `PropertySet(GetPreferences(), "Render - HBAO Platform Preset", 7)` on the prefs' EnumHBAOPreset key (inherited at 0, the prefs' "HBAO Resolution" still 1) switches the next frames' AO to preset 7's, then 3 turns it off and 5 brings it back, as S2's Options menu toggles write them. [ORACLE2 ep201 Beacon Town Outskirts: `data/evidence/leafao/oracle3`]
 - A ScriptEnum key takes any Lua string as its value, one its enum lists or not: BeaconTown's "Scene - Blending Type", made by BlendCamera.lua with `PropertyCreate(…, "ScriptEnum:BlendTypes", "Ease In and Out")`, reads back "Ease In and Out", and a key so made takes "Linear" and "Nonsense" from `PropertySet`. [ORACLE2 ep201 Beacon Town - Freewalk: `research/2026-11-10/navcam/scriptenum.txt`]
 - A PropertySet handle copied into a typed value carries the set's own keys and its resource parents. [EXE 0x519e18]
 - `LuaToVector2` reads a Vector's x and y, or a table's `x` and `y` fields (a string field as its number), else (0, 0). [EXE 0x517fd0]

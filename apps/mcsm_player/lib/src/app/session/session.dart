@@ -201,6 +201,8 @@ class Session {
     final prefs = view.runtime.props.byStoreKey('prefs.prop');
     return switch (prefs?.own(symbolOfLua(key))?.value) {
       final num v => v.toInt(),
+      // The prefs' render settings are enums (EnumHBAOPreset, …).
+      {'mVal': final num v} => v.toInt(),
       _ => null,
     };
   }
