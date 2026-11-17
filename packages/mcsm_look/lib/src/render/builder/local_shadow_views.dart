@@ -1,9 +1,11 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../buffers/camera_buffer.dart';
 import '../exe_matrix.dart';
+import '../float_bits.dart' show scratchFloats;
 import '../lighting/light_env_model.dart';
 import 'mesh_draws.dart' show WorldSphere;
 
@@ -113,10 +115,70 @@ class LocalShadowView {
     return true;
   }
 
+  /// Whether a box (min, max) through [world] (column-major) reaches inside
+  /// the view as the camera views test a render object's box: some corner
+  /// on the inner side of each of the near and far planes, the field of
+  /// view's four sides and every clip plane. [formats/s2/frame.md "Which
+  /// batches draw"] [INF that a shadow face tests so]
+  bool reachesBox(List<double> box, Float32List world) {
+    final w = scratchFloats(world);
+    final c = _boxCorners;
+    final x0 = box[0], y0 = box[1], z0 = box[2];
+    final x1 = box[3], y1 = box[4], z1 = box[5];
+    final px = position[0], py = position[1], pz = position[2];
+    // Each corner in the view's frame: x, y along the axes, depth along -z.
+    for (var k = 0; k < 8; k++) {
+      final x = k & 1 != 0 ? x1 : x0;
+      final y = k & 2 != 0 ? y1 : y0;
+      final z = k & 4 != 0 ? z1 : z0;
+      final wx = x * w[0] + y * w[4] + z * w[8] + w[12];
+      final wy = x * w[1] + y * w[5] + z * w[9] + w[13];
+      final wz = x * w[2] + y * w[6] + z * w[10] + w[14];
+      c[k * 6] = wx;
+      c[k * 6 + 1] = wy;
+      c[k * 6 + 2] = wz;
+      final dx = wx - px, dy = wy - py, dz = wz - pz;
+      for (var a = 0; a < 3; a++) {
+        final ax = axes[a];
+        c[k * 6 + 3 + a] = dx * ax[0] + dy * ax[1] + dz * ax[2];
+      }
+    }
+    final ty = _tanHalf, tx = ty * aspect;
+    // Sides: 0 near, 1 far, 2–5 the field of view's (±x, ±y).
+    for (var side = 0; side < (perspective ? 6 : 2); side++) {
+      var inside = false;
+      for (var k = 0; k < 48 && !inside; k += 6) {
+        final depth = -c[k + 5];
+        inside = switch (side) {
+          0 => depth >= near,
+          1 => depth <= far,
+          2 => c[k + 3] <= tx * depth,
+          3 => -c[k + 3] <= tx * depth,
+          4 => c[k + 4] <= ty * depth,
+          _ => -c[k + 4] <= ty * depth,
+        };
+      }
+      if (!inside) return false;
+    }
+    for (var i = 0; i < planes.length; i++) {
+      final q = planes[i];
+      var inside = false;
+      for (var k = 0; k < 48 && !inside; k += 6) {
+        inside = q[0] * c[k] + q[1] * c[k + 1] + q[2] * c[k + 2] + q[3] >= 0;
+      }
+      if (!inside) return false;
+    }
+    return true;
+  }
+
   /// The half field of view's tangent, once per view (perf: a boxed double
   /// per draw tested).
   late final double _tanHalf = ucrt.tanf(_f(fovY * 0.5));
 }
+
+/// [LocalShadowView.reachesBox]'s corners: world x, y, z, then view x, y, z
+/// (perf: kept, not a list per test).
+final _boxCorners = Float64List(48);
 
 /// The tetrahedral faces' tilt (the axis 27.37° off the horizontal) and
 /// fields of view: 145.98° and 128.05°, the exe's settings.

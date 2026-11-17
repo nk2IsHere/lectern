@@ -205,7 +205,8 @@ bool _same(double a, double b) => a == b && a.isNegative == b.isNegative;
 
 /// The casters of light [l]: default batches of visible agents casting env
 /// shadows, in a light group the light lights (lightGroupMask meeting
-/// its Groups), whose bounding spheres reach the light's sphere;
+/// its Groups), whose bounding spheres as posed (meshDrawPosedSphere) reach
+/// the light's sphere;
 /// translucent ones too (the glass block casts). The exe's dynamic map
 /// draws the moving ones (not `Render Static`), its cached map the static
 /// ones. [ORACLE2 ep201 Treasure Room Intro, passes 4, 9, 10: one pedestal
@@ -249,7 +250,7 @@ final _lightCasters = Expando<Map<EnvLight, List<MeshDraw>>>(
 final _envCasters = Expando<List<MeshDraw>>('s2 env-shadow casters');
 
 bool _reaches(MeshDraw d, List<double> p, double radius) {
-  final s = d.sphere;
+  final s = meshDrawPosedSphere(d);
   final dx = s.x - p[0], dy = s.y - p[1], dz = s.z - p[2];
   final r = s.r + radius;
   return dx * dx + dy * dy + dz * dz <= r * r;
@@ -300,7 +301,7 @@ void _lightPasses(
     }
     final blocks = k.blocks[i], slot = k.slots[i];
     for (final d in casters) {
-      if (!v.reaches(d.sphere)) continue;
+      if (!meshDrawInShadowFace(d, v)) continue;
       final draw = meshDrawPlan(
         f,
         d,

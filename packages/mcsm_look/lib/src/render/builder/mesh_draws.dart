@@ -20,6 +20,7 @@ import '../materials/t3_material.dart';
 import '../shader_index.dart';
 import 'frame_builder.dart';
 import 'hbao_passes.dart';
+import 'local_shadow_views.dart';
 import 'mesh_resources.dart';
 import 'mesh_skinning.dart';
 import 'slice_assets.dart';

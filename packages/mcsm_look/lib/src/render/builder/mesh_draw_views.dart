@@ -64,6 +64,46 @@ bool meshDrawInCameraView(MeshDraw d, List<double> planes) =>
               d.viewSphere.r,
             ));
 
+/// [meshDrawInCameraView] for a local light's shadow face [v]: the agent's
+/// render object, its posed box, as a camera's view tests it. A batch's
+/// rest sphere misplaces a posed body: a head drawn only into the face its
+/// rest sphere falls in is cut off by that face's clip planes, and its
+/// shadow is lost. [formats/s2/lighting.md "Local lights' shadows"]
+/// [ORACLE2 ep201 Cave Wonders, cs_backToTheSurface_8 4.6–5.2 s] [INF]
+bool meshDrawInShadowFace(MeshDraw d, LocalShadowView v) =>
+    !d._agent.cull ||
+    v.reachesBox(d.viewBox, d.viewWorld) &&
+        (d.mesh.flags & 1 != 0 || v.reaches(d.viewSphere));
+
+/// Where [d] can be as posed: a deformable mesh's the sphere around its
+/// agent's posed box ([MeshDraw.viewBox] through [MeshDraw.viewWorld]),
+/// else its batch's sphere as the camera's view places it. Written into a
+/// scratch sphere the next call reuses.
+WorldSphere meshDrawPosedSphere(MeshDraw d) {
+  if (d.mesh.flags & 1 == 0) return d.viewSphere;
+  final b = d.viewBox;
+  final dx = b[3] - b[0], dy = b[4] - b[1], dz = b[5] - b[2];
+  _posedBox
+    ..x = (b[0] + b[3]) * 0.5
+    ..y = (b[1] + b[4]) * 0.5
+    ..z = (b[2] + b[5]) * 0.5
+    ..r = 0.5 * ucrt.sqrtf(dx * dx + dy * dy + dz * dz);
+  return _placeWorld(_posedSphere, _posedBox, d.viewWorld);
+}
+
+final _posedBox = WorldSphere(), _posedSphere = WorldSphere();
+
+/// [placeSphere] from a [WorldSphere] (perf: no record per call).
+WorldSphere _placeWorld(WorldSphere out, WorldSphere s, Float32List world) {
+  final w = scratchFloats(world);
+  final scale = math.max(_axis(w, 0), math.max(_axis(w, 1), _axis(w, 2)));
+  return out
+    ..x = s.x * w[0] + s.y * w[4] + s.z * w[8] + w[12]
+    ..y = s.x * w[1] + s.y * w[5] + s.z * w[9] + w[13]
+    ..z = s.x * w[2] + s.y * w[6] + s.z * w[10] + w[14]
+    ..r = s.r * scale;
+}
+
 /// The `root` joint (its Symbol).
 const _rootJoint = '632fd7a5765ba466';
 
