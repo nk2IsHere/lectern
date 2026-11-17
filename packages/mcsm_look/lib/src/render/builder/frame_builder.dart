@@ -6,6 +6,7 @@ import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../buffers/camera_buffer.dart';
+import '../buffers/hbao_buffers.dart';
 import '../buffers/light_env_buffers.dart';
 import '../buffers/scene_buffers.dart';
 import '../constant_block.dart';
@@ -628,18 +629,25 @@ class FrameBuilder {
   RenderPrefs prefsFor(FrameSource source) {
     final game = source.prefs;
     if (game == null) return prefs;
-    final key = (game, game.version, prefs);
-    if (_prefsKey case final k?
-        when identical(k.$1, key.$1) &&
-            k.$2 == key.$2 &&
-            identical(k.$3, key.$3)) {
+    if (identical(game, _prefsGame) &&
+        game.version == _prefsVersion &&
+        identical(prefs, _prefsRun)) {
       return _prefsMade!;
     }
-    _prefsKey = key;
+    return _remakePrefs(game);
+  }
+
+  // alloc-cold: only when the game's prefs or the run's choices change
+  RenderPrefs _remakePrefs(GamePrefs game) {
+    _prefsGame = game;
+    _prefsVersion = game.version;
+    _prefsRun = prefs;
     return _prefsMade = prefs.overGame(game);
   }
 
-  (GamePrefs, int, RenderPrefs)? _prefsKey;
+  GamePrefs? _prefsGame;
+  int _prefsVersion = 0;
+  RenderPrefs? _prefsRun;
   RenderPrefs? _prefsMade;
 
   /// Rows (the own-renderer design, R0c): the G-buffer's unskinned opaque
@@ -820,6 +828,9 @@ class FrameBuilder {
       width: width,
       height: height,
       prevView: memory.prevView,
+      // The preset's AO resolution, so a preset changed while running
+      // moves the main pass's AO lookup with its result's size.
+      hbaoScale: HbaoSettings.scaleOf(prefsFor(source)),
     );
     final context = FrameContext(
       index,

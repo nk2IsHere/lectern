@@ -55,8 +55,8 @@ class CameraBufferView {
   /// Depth from 1 at the near plane to 0 at the far one (the 3D views).
   final bool reversedDepth;
 
-  /// The HBAO buffers' scale of the render size (the HBAO Resolution
-  /// setting: 0.5 at the oracle's).
+  /// The HBAO buffers' scale of the render size (HbaoSettings.scaleOf:
+  /// 0.5 at the oracle's preset 5).
   final double hbaoScale;
 
   /// Up to four user clip planes (a, b, c, d each).

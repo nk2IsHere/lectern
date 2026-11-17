@@ -83,6 +83,24 @@ class HbaoSettings {
     ),
   };
 
+  /// BufferCamera's sHBAOBufferParams scale of the render size, by which
+  /// the main pass finds its texel in the AO result: the inverse of the
+  /// AO resolution's divisor [prefs] run with (full size at preset 7, half
+  /// at 5 and 6, as the exe's main pass reads it; 0.5 with HBAO off, the
+  /// cleared target's half size). Reads the preset's resolution without
+  /// making settings (per frame). (formats/s2/frame.md "HBAO")
+  static double scaleOf(RenderPrefs prefs) =>
+      switch (switch (prefs.hbaoPreset) {
+        3 || 1 || 2 || 5 || 6 => 1,
+        4 => 2,
+        7 => 0,
+        _ => prefs.hbaoResolution,
+      }) {
+        1 => 0.5,
+        2 => 0.25,
+        _ => 1.0,
+      };
+
   /// The divisor of the AO target's size.
   int get resolutionDivisor => switch (resolution) {
     1 => 2,

@@ -144,6 +144,7 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
   @override
   GamePrefs? get prefs => switch (runtime.props.byStoreKey('prefs.prop')) {
     null => null,
+    // alloc: once per prefs set (the session makes one)
     final p => _prefs?.set == p ? _prefs : _prefs = _RuntimePrefs(p),
   };
   _RuntimePrefs? _prefs;
