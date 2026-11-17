@@ -3,12 +3,47 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
 import 'package:test/test.dart';
+
+/// [plan] as JSON without the places the batched skinning gives its meshes
+/// (mesh_skin_batch.dart): a builder appends a mesh's source vertices and
+/// its output range on the mesh's first use, so a warmed builder, which has
+/// listed every agent, keeps the same meshes at other places in larger
+/// buffers than one that has only drawn the frame. Left out: the output
+/// buffer's size, the sources, each mesh row's source and output bases
+/// (its first two words of twelve) and the draws' offsets into the output.
+String _withoutSkinPlaces(FramePlan plan) {
+  const out = 'skin:batch';
+  final json = planToJson(plan, (bytes) => base64.encode(bytes));
+  (json['buffers']! as Map).remove(out);
+  void walk(Object? o) {
+    if (o is List) {
+      o.forEach(walk);
+    } else if (o is Map) {
+      if (o['buffer'] == out) o['offset'] = 0;
+      if (o['RawSkinMeshes'] case {'inline': final String rows}) {
+        final words = Uint32List.sublistView(base64.decode(rows));
+        for (var row = 0; row + 12 <= words.length; row += 12) {
+          words[row] = words[row + 1] = 0;
+        }
+        o['RawSkinMeshes'] = {
+          'inline': base64.encode(Uint8List.sublistView(words)),
+        };
+        o.remove('RawSkinSources');
+      }
+      o.values.forEach(walk);
+    }
+  }
+
+  walk(json);
+  return jsonEncode(json);
+}
 
 /// The scene warm-up the player runs when a scene comes on screen
 /// (FrameBuilder.sceneDraws): it lists the draws of every agent with
@@ -46,11 +81,13 @@ void main() {
     final drawsHidden = hidden.intersection(agents);
     expect(drawsHidden, isNotEmpty, reason: 'hidden agents warm: $hidden');
 
-    String json(FramePlan p) =>
-        jsonEncode(planToJson(p, (bytes) => base64.encode(bytes)));
     final a = warmed.build(source)!;
     final b = plain.build(source)!;
-    expect(json(a), json(b), reason: 'the warm-up leaves the frame alone');
+    expect(
+      _withoutSkinPlaces(a),
+      _withoutSkinPlaces(b),
+      reason: 'the warm-up leaves the frame alone',
+    );
     expect(warmed.potentialDraws, isEmpty, reason: 'nothing left to prepare');
     expect(plain.potentialDraws, isNotEmpty);
   }, skip: skip);
