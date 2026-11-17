@@ -459,6 +459,7 @@ class FrameExtractor {
   DrawFrame extractDraw(
     DrawRequest req, {
     List<(String, double)> timings = const [],
+    bool replaying = false,
   }) {
     final shownName = req.predictShown ? _target : req.shown;
     final shown = shownName == null ? null : game.scenes.scene(shownName);
@@ -504,6 +505,8 @@ class FrameExtractor {
       timings: timings,
       aspect: game.display.renderAspect,
       forceAspect: game.display.forceAspect,
+      routeScreenWidth: replaying ? game.display.renderWidth : 0,
+      routeScreenHeight: replaying ? game.display.renderHeight : 0,
     );
   }
 }

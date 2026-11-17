@@ -56,6 +56,7 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 - Every run writes `runs/<stamp>/route.jsonl`: per frame the dt, focus, cursor, keys, posted events, pad state and the host's changes (touches, Render Quality); the header holds the seed and the start (with a store snapshot); the format is in [route](../formats/port/route.md).
 - A route replays exactly, headless or in the player, on the build and slice that recorded it; a game-logic fix or reslice forks it where it first acts.
 - `--route=<route.jsonl> --start-at=t:<s>|chore:<name>|line:<id>|scene:<name>` fast-forwards (about 8× real time, from the latest snapshot when there is one), then plays the route's own frames until it ends and the window's input takes over.
+- While a route replays in real time, the game's device is the route's recorded window and the renderer draws at that window's screen (the draw answer's `routeScreenWidth`/`Height`), scaled into whatever window the replay runs in: a replay goes through the recorded run's render-size changes (the F1 panel docking and undocking, window resizes) at their frames, as a bug that needs a resize needs. Captures keep their `--size`.
 - `--dump-at=<t>` writes an F12-like dump at the frame that reaches t; `--until=<s>` stops.
 
 ### Debug tools

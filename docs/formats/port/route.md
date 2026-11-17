@@ -58,6 +58,7 @@ Each line is the frame's input, applied before that frame's tick.
 | `probe` | the probe's calls before this frame (below) | probe routes only |
 
 - A replay sets focus, god mode, cursor and keys from each line (absent means off or none).
+- A replay sets the game's device from `window`, and the player renders at that window's screen while the route lasts ([player](../../areas/player.md) "Recordings and replays").
 - A frame line without `pad` leaves the pad as it was.
 
 ### events

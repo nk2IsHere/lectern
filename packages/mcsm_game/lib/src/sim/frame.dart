@@ -261,6 +261,8 @@ final class DrawFrame {
     this.timings = const [],
     this.aspect = 16 / 9,
     this.forceAspect = false,
+    this.routeScreenWidth = 0,
+    this.routeScreenHeight = 0,
   });
 
   /// The shown scene's camera view and hidden flag.
@@ -295,6 +297,12 @@ final class DrawFrame {
   /// the window with [exeScreen].
   final double aspect;
   final bool forceAspect;
+
+  /// While a route replays, the screen of the window it recorded, in device
+  /// pixels ([GameSession.display]'s render size; 0 when live): the player
+  /// renders at that size, so a replay goes through the recorded run's
+  /// render-size changes whatever its own window is.
+  final int routeScreenWidth, routeScreenHeight;
 }
 
 /// One player input, applied before the next game tick in order.

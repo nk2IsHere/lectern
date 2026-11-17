@@ -58,6 +58,11 @@ void frameRoutePlan(List<String> args) {
   g = GameSession(
     slice,
     time: () => replay.seed + g.clock.floor(),
+    // A route that booted on the owner's store (a Continue) reopens its
+    // snapshot, as the player's replay does.
+    store: replay.start!['store'] is String
+        ? UserStore(replay.start!['store']! as String, writable: false)
+        : null,
     dt: 1 / 60,
     log: (_) {},
   );

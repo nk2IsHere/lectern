@@ -83,6 +83,10 @@ class GameView {
   /// The screen's aspect and force flag (DrawFrame).
   double aspect = 16 / 9;
   bool forceAspect = false;
+
+  /// A replaying route's recorded screen in device pixels, 0 when live
+  /// (DrawFrame.routeScreenWidth).
+  int routeScreenWidth = 0, routeScreenHeight = 0;
   CursorLook? cursorLook;
 
   /// The screen overlays' quads this frame.
@@ -208,6 +212,8 @@ class GameView {
     overlayModel = d.overlay;
     aspect = d.aspect;
     forceAspect = d.forceAspect;
+    routeScreenWidth = d.routeScreenWidth;
+    routeScreenHeight = d.routeScreenHeight;
   }
 
   /// `Agent::Find`: the first live agent of [name].

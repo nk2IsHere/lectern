@@ -698,9 +698,10 @@ class SimHost {
     return game.textOf(g);
   }
 
-  /// What the player draws now, for the hosts it has.
+  /// What the player draws now, for the hosts it has; while a route
+  /// replays, at the size of the window it recorded.
   DrawFrame draw(DrawRequest req) =>
-      extractor.extractDraw(req, timings: _takeTimings());
+      extractor.extractDraw(req, timings: _takeTimings(), replaying: replaying);
 
   /// Fast-forwards the game's logic to [target] along [route] or the
   /// script; the audio bridge resumes from the state it reaches.

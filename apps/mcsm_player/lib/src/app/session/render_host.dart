@@ -713,18 +713,39 @@ class RenderHost {
     if (_warned.add(m)) _log(m);
   }
 
+  /// Keeps [_window] while its size holds (a new record only on a change).
+  void _setWindow(int width, int height) {
+    final w = _window;
+    if (w != null && w.$1 == width && w.$2 == height) return;
+    // alloc: once per render-size change
+    _window = (width, height);
+  }
+
   /// Draws the last finished frame into [viewport]: true when it is a new
   /// one, false when it repeats the last painted, null before the first
   /// (the review's history keeps each frame once).
   bool? paint(ui.Canvas canvas, ui.Rect viewport) {
     // The next frames' back buffer takes the window's shape, as the exe's
-    // does, so FinalResolve letterboxes and nothing stretches.
-    if (viewport.height > 0) _aspect = viewport.width / viewport.height;
-    if (!_captured && viewport.height > 0) {
-      final r =
-          ui.PlatformDispatcher.instance.views.first.devicePixelRatio *
-          renderScale;
-      _window = ((viewport.width * r).round(), (viewport.height * r).round());
+    // does, so FinalResolve letterboxes and nothing stretches. A replaying
+    // route's frames take the recorded window's screen instead, so the
+    // renderer goes through the recorded run's size changes (the F1
+    // panel's docking) whatever this window is; the picture is scaled
+    // into the viewport.
+    final routeW = view.routeScreenWidth, routeH = view.routeScreenHeight;
+    if (!_captured && routeW > 0 && routeH > 0) {
+      _aspect = routeW / routeH;
+      _setWindow(
+        (routeW * renderScale).round(),
+        (routeH * renderScale).round(),
+      );
+    } else if (viewport.height > 0) {
+      _aspect = viewport.width / viewport.height;
+      if (!_captured) {
+        final r =
+            ui.PlatformDispatcher.instance.views.first.devicePixelRatio *
+            renderScale;
+        _setWindow((viewport.width * r).round(), (viewport.height * r).round());
+      }
     }
     final t = runner.presented;
     if (t == null) return null;
