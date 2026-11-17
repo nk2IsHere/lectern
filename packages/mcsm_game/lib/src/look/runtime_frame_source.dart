@@ -616,24 +616,26 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
       .._swapsAt = -1;
   }
 
-  /// The meshes the agent's render object follows now: `D3D Mesh List` when
-  /// it names any, else `D3D Mesh` (Lua swaps them with AgentSetProperty,
+  /// The meshes the agent's render object follows now: its `D3D Mesh`, then
+  /// each of its `D3D Mesh List` (Lua swaps them with AgentSetProperty,
   /// whose handles carry their file; a chore's keyframed handle is the file
-  /// name itself); null when it has neither key.
+  /// name itself); null when it has neither key. The armour stand of Tim's
+  /// armour sets both (the armour as its mesh, a side piece as its list),
+  /// and the exe draws both. [ORACLE2 ep201 Order Hall Treasure Room
+  /// Night, the armour station: formats/s2/frame.md "Which batches draw"]
   static List<String>? _meshes(KeyValue keys) {
     String? file(Object? v) => switch (v) {
       {'file': final String f} => _stem(f),
       final String f when f.contains('.') => _stem(f),
       _ => null,
     };
-    final list = keys('D3D Mesh List');
-    if (list is List) {
-      final out = [for (final v in list) ?file(v)];
-      if (out.isNotEmpty) return out;
-    }
-    final one = keys('D3D Mesh');
+    final list = keys('D3D Mesh List'), one = keys('D3D Mesh');
     if (one == null && list == null) return null;
-    return [?file(one)];
+    return [
+      ?file(one),
+      if (list is List)
+        for (final v in list) ?file(v),
+    ];
   }
 
   /// Whether [a] is a Text2 agent: its manifest's prop list names
