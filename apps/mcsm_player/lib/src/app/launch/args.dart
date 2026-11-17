@@ -12,7 +12,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--catch=on|off] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--sim=inline|isolate] [--plan-build=isolate|inline] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--window=WxH] [--render-quality=<1-9>] [--gc=paced|vm] [--gc-idle=<min MB>:<max MB>|off] [--snapshots=on|off|read|write] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--catch=on|off] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--sim=inline|isolate] [--plan-build=isolate|inline] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--window=WxH] [--render-quality=<1-9>] [--gc=paced|vm] [--gc-idle=<min MB>:<max MB>|off] [--pace=auto|display|<2-4>] [--snapshots=on|off|read|write] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -51,6 +51,7 @@ class PlayerArgs {
     this.prewarm = false,
     this.gcPaced = true,
     this.gcIdle = (16, 64),
+    this.pace,
     this.renderScale = 1,
     this.audioMuted = false,
     this.mixer = 'native',
@@ -129,6 +130,12 @@ class PlayerArgs {
   /// once new space holds MIN and the VM expects it to fit the time left,
   /// or holds MAX (gc_pacing.dart). Null: none.
   final (int, int)? gcIdle;
+
+  /// `--pace=auto|display|<2-4>`: the game steps on every display frame
+  /// (`display`, 1), on every n-th, or (`auto`, the default, null) at the
+  /// fastest of those rates the scene holds evenly (frame_pace.dart). A
+  /// route's replay steps every display frame unless a number is given.
+  final int? pace;
 
   /// The 3D scenes' render resolution as a fraction of the window's pixels
   /// (`--render-scale=<0.25-1>`, default 1: the window's pixels, as the exe
@@ -345,6 +352,7 @@ class PlayerArgs {
         'prewarm',
         'gc',
         'gc-idle',
+        'pace',
         'render-scale',
         'render-quality',
         // Read by MainFlutterWindow.swift (an unattended window's size).
@@ -581,6 +589,7 @@ class PlayerArgs {
         final v => throw UsageError('--gc wants paced or vm, got "$v"'),
       },
       gcIdle: _gcIdle(opts['gc-idle']),
+      pace: _pace(opts['pace']),
       autopilotPad: opts['autopilot'] == 'pad',
       inputDeviceGiven: opts['input-device'] != null,
       inputDevice: switch (InputDevice.parse(opts['input-device'] ?? 'auto')) {
@@ -701,6 +710,15 @@ String _snapshots(Map<String, String> opts) =>
         '--snapshots wants on, off, read or write, got "$v"',
       ),
     };
+
+int? _pace(String? v) => switch (v) {
+  null || 'auto' => null,
+  'display' => 1,
+  '2' => 2,
+  '3' => 3,
+  '4' => 4,
+  _ => throw UsageError('--pace wants auto, display or 2 to 4, got "$v"'),
+};
 
 (int, int)? _gcIdle(String? v) {
   if (v == null) return (16, 64);

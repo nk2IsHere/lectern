@@ -34,6 +34,7 @@ import '../debug/profiler.dart' show FrameProfiler, UiWork;
 import '../debug/review_view.dart';
 import '../debug/saves.dart' show DebugSave, debugSaves;
 import '../debug/window_surface.dart';
+import '../frame_pace.dart';
 import '../gc_pacing.dart';
 import '../launch/args.dart' show InputDevice;
 import '../platform/input_map.dart';
@@ -74,6 +75,7 @@ class PlayerApp extends StatefulWidget {
     this.inputDevice = InputDevice.auto,
     this.gcPaced = false,
     this.gcIdle,
+    this.pace,
   });
   final Session session;
 
@@ -83,6 +85,10 @@ class PlayerApp extends StatefulWidget {
   /// `--gc-idle`: the idle point's young collection, from and at most this
   /// much new space in use (MB); null: none.
   final (int, int)? gcIdle;
+
+  /// `--pace`: null picks the rate (FramePace), 1 steps every display
+  /// frame, 2 to 4 every n-th.
+  final int? pace;
 
   /// The host's game pads (`--pad=on`), read once a frame.
   final HostPads? pads;
@@ -164,6 +170,13 @@ class _PlayerAppState extends State<PlayerApp>
       if (ran & 4 != 0) _section('count.gc.finalize', 1);
     },
   );
+
+  /// The game's steps against the display's frames. A route's replay
+  /// steps its recorded frames, one a tick, so only a given number paces
+  /// it ([_paced]).
+  late final _pace = FramePace(enabled: widget.pace != 1, fixed: widget.pace);
+  int _paceTicks = 0;
+  double _simMs = 0;
 
   /// The display's frame interval (60 Hz where it isn't known).
   static int _frameMicros() {
@@ -416,8 +429,10 @@ class _PlayerAppState extends State<PlayerApp>
     s.onPhases = (phases) {
       // The sections' names made once per phase (perf: two strings per
       // phase a frame).
+      _simMs = 0;
       for (var i = 0; i < phases.length; i++) {
         final (p, ms) = phases[i];
+        _simMs += ms;
         widget.debug.openFrame?.add(_gameNames[p] ??= 'game:$p', ms);
         widget.debug.profiler?.add(_profNames[p] ??= 'g.$p', ms);
       }
@@ -540,18 +555,34 @@ class _PlayerAppState extends State<PlayerApp>
     if (widget.keepTicking && !SchedulerBinding.instance.framesEnabled) {
       SchedulerBinding.instance.scheduleForcedFrame();
     }
+    // The display frame's own time, before the limiter's wait: steps a
+    // whole number of display frames apart get even game steps.
+    final us = _clock.elapsedMicroseconds;
     // Before the frame builds anything: the GPU at most two frames behind.
     _limiter?.beginFrame();
     // --catch: the picture the window shows now (before _busy: it counts
     // the window's frames, not the game's).
     _windowReader?.take();
-    if (_busy) return;
     final s = widget.session;
-    final us = _clock.elapsedMicroseconds;
+    // At a slower pace a finished picture shows on the first display frame
+    // after it, whichever tick that is.
+    if (_pace.divisor > 1 &&
+        s.presenting &&
+        mounted &&
+        (s.renderer?.fresh ?? false)) {
+      setState(() {});
+    }
+    if (_busy) return;
+    if (_paceTicks++ & 127 == 0) _pace.intervalUs = _frameMicros();
+    final paced =
+        _pace.enabled && (widget.pace != null || s.view.routeScreenWidth == 0);
     final last = _lastUs;
+    // A paced step is whole display frames long; else the wall clock's gap.
+    final stepUs = paced ? _pace.begin(us) : (last == null ? 0 : us - last);
+    if (stepUs < 0) return;
     _lastUs = us;
     if (last != null) _gaps.add((us - last) / 1000);
-    final wall = frameDt(last == null ? 0 : (us - last) / 1e6);
+    final wall = frameDt(stepUs / 1e6);
     // The exe's frame dt from the wall clock; the audio follows the game,
     // never the other way round.
     final audible = s.audioTime;
@@ -564,6 +595,7 @@ class _PlayerAppState extends State<PlayerApp>
     _busy = true;
     // The frame runs balanced, the time after it latency (no idle-time
     // collections; GcPacing).
+    _gc.frameMicros = _pace.intervalUs * _pace.divisor;
     _gc.beginFrame();
     SchedulerBinding.instance.addPostFrameCallback((_) => _gc.endFrame());
     final prof = widget.debug.profiler;
@@ -604,6 +636,24 @@ class _PlayerAppState extends State<PlayerApp>
     // (a paint that ran meanwhile counted itself).
     UiWork.add(tickMs - s.awaitedMs);
     prof?.add('tick.total', tickMs);
+    final r = s.renderer;
+    if (paced &&
+        _pace.end(
+          _clock.elapsedMicroseconds,
+          // A paused frame or one without a renderer owes no picture.
+          presented: s.presenting && gameDt > 0 && r != null,
+          shown: r?.shown ?? 0,
+          simMs: _simMs,
+          uiMs: tickMs - s.awaitedMs + (r?.lastRecordMs ?? 0),
+          buildMs: r?.lastBuildMs ?? 0,
+          gpuMs: r?.lastGpuOwnMs ?? 0,
+        )) {
+      widget.log?.call(
+        'frame pacing: every ${_pace.divisor}. display frame from '
+        '${s.runtime.time.toStringAsFixed(2)} s',
+      );
+    }
+    prof?.set('pace', _pace.divisor.toDouble());
     sample.tick = tickMs;
     // Open until the next tick: the paint's sections land in it too.
     widget.debug.endFrame(sample, raster: _raster, keepOpen: true);

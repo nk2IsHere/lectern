@@ -43,6 +43,7 @@ extension _PlayerTick on _PlayerAppState {
       if (_gc.enabled) {
         widget.log?.call('gc pacing: ${_gc.reliefs} reliefs');
       }
+      widget.log?.call(_pace.summary);
       if (_catcher case final c?) widget.log?.call(c.summary);
       widget.log?.call(
         _limiter?.summary ??

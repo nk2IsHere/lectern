@@ -364,7 +364,21 @@ class RenderHost {
         _once('renderer: ${warnings[i]}');
       }
     }
+    lastBuildMs = (b.timings['build'] ?? 0) + (b.timings['encode'] ?? 0);
     if (onTiming != null) b.timings.forEach(_timing_);
+  }
+
+  /// The last arrived plan's build and encode, the last record and the
+  /// last finished frame's own time on the GPU, in ms (the frame pacing's
+  /// stage times).
+  double lastBuildMs = 0;
+  double get lastRecordMs => runner.lastRecordMs;
+  double get lastGpuOwnMs => runner.lastGpuOwnMs;
+
+  /// Whether a finished picture waits for its first paint.
+  bool get fresh {
+    final t = runner.presented;
+    return t != null && !identical(t, _shown);
   }
 
   final _rendererWarned = <String>{};
