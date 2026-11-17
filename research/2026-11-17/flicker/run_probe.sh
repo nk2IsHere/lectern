@@ -1,6 +1,7 @@
 #!/bin/zsh
-# Runs SCRIPT (default rig_probe.txt) in the S2 oracle with this tree's harness swapped in
-#   DRIVE=<drive.json> run_window.sh <worktree> <out dir> <name> <debug button> <start> <count>
+# Runs SCRIPT (rig_probe.txt by default) in the S2 oracle with this tree's
+# harness swapped in for the run. Under winelock.sh --s2:
+#   [SCRIPT=<file>] DRIVE=<drive.json> run_probe.sh <worktree> <out dir> <name> <debug button> <start>
 set -u
 W=$1; OUT=$2; NAME=$3; BUTTON=$4
 cd $W
