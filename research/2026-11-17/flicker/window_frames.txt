@@ -1,0 +1,20 @@
+# A debug start (BUTTON of Minecraft201) with every idle at 0 at speed 1,
+# driven by DRIVE_LUA (rest/debug_frames.txt's setup), the back buffer of
+# every frame from START frames after the start for COUNT frames, each
+# frame's meta its frame number and the drive's step.
+#   OUT=<local dir> VMD=<new VM dir> BUTTON=<debug button> START=<n> COUNT=<n> DRIVE_LUA=<code> harness.dart --season=2 run window_frames.txt
+restart
+dt 0.033333335
+lua 'H.keep("drive step", 0) return true'
+every code='if not rawget(_G, "S2R_FI") then S2R_FI = true PropertySet("module_walk_animator.prop", "Idle Force Start", 0) end ${DRIVE_LUA}'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+lua 'PropertySet("module_walk_animator.prop", "Idle Force Start", 0) return true'
+debug-start Minecraft201 "${BUTTON}"
+waitframes ${START} 3000
+capture C:/mcsm/oracle/harness/${VMD}/f 1 ${COUNT} "return GetFrameNumber(), H.kept('drive step') or 0"
+waitframes ${COUNT} 3000
+capture-stop
+capture-flush
+pause
+events.log
+every
