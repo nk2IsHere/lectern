@@ -11,7 +11,7 @@ CI is paused, so the local gate on macOS is the only automatic check.
 - `apps/mcsm_player/tool/d1_check.sh` — the D1 reference: `make <dir> [<player>] [<source tree>]` and `compare <ref> <new>`.
 - `packages/mcsm_game/tool/` — `route_check.dart`, `route_bench.dart`, `route_audio.dart`, `corpus.dart` (+ `corpus.json`, `corpus_ws.sh`; libraries in `tool/corpus/`: fingerprint, compare, replay, diff, runner, check, chunks, io), `episode_check.dart` (+ `episode_check_hints.json`; `EpisodeCheck` and one part per step in `tool/episode_check/`), `episode_probe.dart` (`ProbeRun` and its frame phases in `tool/episode_probe/`), `cut_probe.dart`, `snap_check.dart`; every tool prints its usage with `--help`.
 - `tools/lint/` (package `mcsm_lint`) — the repository's own checks: `privacy_check.dart`, `check_links.dart`, `docs_index.dart`, `code_shape.dart`, `same_code.dart`, `analyze.dart`; shared analysis options in `tools/lint/analysis/`; the ratchet baselines `baseline.json` and `analyze_baseline.json`.
-- The gate scripts are the coordinator's: `land-gate.sh` and `land-gate-corpus.sh` run from the coordinator's directory under `data/work/`, with versioned copies in the private repo (`private/gate/`) that will replace them.
+- The gate scripts are the coordinator's: `land-gate.sh`, `land-gate-corpus.sh` and `corpus-same.sh` run from the coordinator's directory under `data/work/`, copies of the versioned ones in the private repo (`private/gate/`).
 
 ## How it works
 
@@ -72,9 +72,9 @@ CI is paused, so the local gate on macOS is the only automatic check.
 ### The landing gate
 
 - The coordinator cherry-picks the branch onto `main` in the landing worktree and runs the gate with an idle mirror's name.
-- `land-gate.sh` refuses a tree with nothing beyond `main`, then runs the Dart suites (default mcsm_audio, mcsm_chore, mcsm_runtime, mcsm_look, mcsm_game; `GATE_DART` replaces the list), the mixer crate's `cargo test`, `mcsm_audio_out`'s tests, `flutter analyze`, the player's tests, a release build, the real-time isolate integration test and `mcsm_look_scene`'s tests; it prints `GATE OK` only at the end.
-- Branches that touch the game also pass the corpus gate with their expected note; docs-only landings skip the corpus with a stated reason.
-- The code checks below join the gate once the coordinator installs the phase-3 gate patch.
+- The gate (`land-gate-corpus.sh <mirror name>`, for every landing) refuses a tree with nothing beyond `main`, runs the code checks below (under a minute; the first failure ends the gate), then three chains side by side: the Dart suites (default mcsm_audio, mcsm_chore, mcsm_runtime, mcsm_look, mcsm_game; `GATE_DART` replaces the list); the regression corpus on the workstation; and the app chain (clippy, the mixer crate's `cargo test`, the build mirror's sync, `mcsm_audio_out`'s tests, the Flutter packages' analysis, the player's tests, a release build, the real-time isolate integration test, `mcsm_look_scene`'s tests). A chain stops at its first failure and the others start no new step; the chains' logs follow one another in the output, and `GATE OK` comes only when all three passed (about 7 minutes without the corpus, about 20 with it; 15 and 28 when the steps ran one after another).
+- The corpus runs unless the landing provably cannot change it (`corpus-same.sh`): the corpus tool compiled at `main` and at the landing's head gives the same tree-shaken AOT kernel (the compiler keeps exactly the code the tool can reach, deterministically; both commits compile at one path, in 3 s each), and no changed file is one the compiler does not see (native code the sim loads, pubspecs, build hooks, scripts). A renderer-only or player-only landing is skipped with that proof in the log; `CORPUS=always` runs it regardless. `land-gate.sh` alone runs no corpus and warns when the proof fails.
+- A branch whose corpus run diverges on purpose lists it in its expected note.
 
 ### Code checks
 
