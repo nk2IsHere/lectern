@@ -361,8 +361,7 @@ DrawPlan _newMeshDrawPlan(
     stencilRef: stencilRef,
   );
   // A draw that warned is kept with its warnings, which each frame that
-  // takes it again reports again (a crowd member whose rig draws no shadow
-  // this frame warns of its rig shadow's texture).
+  // takes it again reports again.
   if (kept != null) {
     final w = f.context.warnings;
     kept[d.batchIndex] = _Kept(

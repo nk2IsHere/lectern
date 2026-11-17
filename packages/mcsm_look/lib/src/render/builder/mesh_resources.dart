@@ -95,6 +95,11 @@ final _lineDepth = ConstantTexture(
   Uint8List(4),
   type: 'texture2D',
 );
+final _noRigShadow = ConstantTexture(
+  'R8G8B8A8_UNORM',
+  Uint8List(4),
+  type: 'texture2D',
+);
 
 Map<String, (TextureRef, SamplerState?)> _engineTextures(BuildFrame f) => {
   'Sampler_sLightGrid': (
@@ -118,15 +123,20 @@ Map<String, (TextureRef, SamplerState?)> _engineTextures(BuildFrame f) => {
     ),
   ),
   'Sampler_HBAO': (const TargetTexture(TargetNames.hbao), null),
-  if (f.cinShadow case final t?)
-    'Sampler_sEVSMShadow1': (
-      t,
-      const SamplerState(
-        address: ['clamp', 'clamp', 'clamp'],
-        anisotropy: 16,
-        maxLod: maxLod,
-      ),
+  // A frame where no rig draws its self-shadow still draws programs that
+  // name the texture (BeaconTown's crowd beyond `CinRig - Shadow Max
+  // Distance`): every pixel of such a rig is past the fade's end, where
+  // cinShadow gives the sample no weight (mesh.glsl), so what is bound
+  // does not reach the picture; zeros, as an unbound Direct3D 11 view
+  // reads. [formats/s2/lighting.md "Cinematic rig shadows"] [INF]
+  'Sampler_sEVSMShadow1': (
+    f.cinShadow ?? _noRigShadow,
+    const SamplerState(
+      address: ['clamp', 'clamp', 'clamp'],
+      anisotropy: 16,
+      maxLod: maxLod,
     ),
+  ),
   'Sampler_sAlphaMeshLinearDepth': (
     _lineDepth,
     const SamplerState(
