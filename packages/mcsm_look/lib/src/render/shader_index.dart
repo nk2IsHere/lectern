@@ -69,6 +69,15 @@ class Program {
   final List<List<int>> samplers;
 }
 
+/// The ids of our own depth of field passes in a slice (the slicer's
+/// `ownPrograms`): the reach map's three passes and the blurs that read it,
+/// pixel stages drawn with the game's blur's vertex stage.
+const dofNear4Shader = 'mcsm/dof_near4.frag',
+    dofNear16Shader = 'mcsm/dof_near16.frag',
+    dofReachShader = 'mcsm/dof_reach.frag',
+    dofBlurHShader = 'mcsm/dof_blur_h.frag',
+    dofBlurVShader = 'mcsm/dof_blur_v.frag';
+
 /// A constant buffer a shader declares: its uniform block name (the exe's
 /// parameter name), parameter id, `cb#` register and size in 16-byte rows.
 class ShaderBlock {

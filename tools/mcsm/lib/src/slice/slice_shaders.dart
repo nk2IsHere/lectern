@@ -5,7 +5,15 @@ import 'dart:isolate';
 import 'package:crypto/crypto.dart';
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_look/mcsm_look.dart'
-    show SliceMaterials, effectFolder, programSamplers;
+    show
+        SliceMaterials,
+        dofBlurHShader,
+        dofBlurVShader,
+        dofNear4Shader,
+        dofNear16Shader,
+        dofReachShader,
+        effectFolder,
+        programSamplers;
 import 'package:telltale/telltale.dart';
 
 import 'shader_frame_s2.g.dart';
@@ -64,15 +72,58 @@ void main() { o0 = uvec4(0u, cb0.data[0].x, 0u, 0u); }
 /// frame in one dispatch, effects/compute/skin_batch.comp).
 const skinBatchShader = 'mcsm/skin_batch.comp';
 
+/// An effect file of our own with its `// Buffer…` lines as the frame
+/// buffers' blocks (effects/buffers.glsl), which the renderer fills.
+String _ownEffect(String path) {
+  final buffers = EffectBuffers.parse(_effectFile('buffers.glsl'));
+  return _effectFile(path).replaceAllMapped(
+    RegExp(r'^// (Buffer\w+)$', multiLine: true),
+    (m) => buffers.declarations[m[1]] ?? m[0]!,
+  );
+}
+
+/// Our own depth of field blur along one axis: the game's effect file as
+/// the body of dof_blur_own.frag, with its textures (each with the sampler
+/// register the game's program gives it) and the reach map's lane.
+String _ownDofBlur(String body, List<String> textures, String lane) {
+  final declared = [
+    for (final (i, t) in textures.indexed) ...[
+      'uniform texture2D $t; // t$i',
+      'uniform sampler s$i;',
+      '#define ${t}_S s$i',
+    ],
+  ];
+  return _ownEffect('post/dof_blur_own.frag')
+      .replaceFirst('// TEXTURES', declared.join('\n'))
+      .replaceFirst('DOF_REACH_LANE', lane)
+      .replaceFirst('// COMMON', _effectFile('common.glsl'))
+      .replaceFirst('// BODY', _effectFile(body));
+}
+
 /// The programs a slice carries of our own, by shader id (`mcsm/<file>`):
 /// the empty pixel stage Direct3D's depth-only passes lack, the cascades'
-/// depth clamp, the stencil copies and the batched skinning.
+/// depth clamp, the stencil copies, the batched skinning and the depth of
+/// field's reach map and blurs (effects/post/dof_near.frag, dof_reach.frag,
+/// dof_blur_own.frag; their ids are the renderer's).
 Map<String, String> ownPrograms() => {
   nullPixelShaderPath: _nullPixel,
   depthClampPixelShaderPath: depthClampPixelShader,
   stencilCopyVertexShaderPath: stencilCopyVertexSource,
   stencilCopyPixelShaderPath: stencilCopyPixelSource,
   skinBatchShader: _effectFile('compute/skin_batch.comp'),
+  dofNear4Shader: _effectFile('post/dof_near.frag'),
+  dofNear16Shader: _effectFile('post/dof_near.frag').replaceFirst(
+    'precision highp float;',
+    '#define DOF_NEAR_OF_NEAR\nprecision highp float;',
+  ),
+  dofReachShader: _ownEffect('post/dof_reach.frag'),
+  dofBlurHShader: _ownDofBlur('post/dof_blur.glsl', const [
+    'Sampler_NewDepthOfFieldHalf',
+  ], 'r'),
+  dofBlurVShader: _ownDofBlur('post/dof_blur_v.glsl', const [
+    'Sampler_NewDofNearH',
+    'Sampler_NewDofFarH1x',
+  ], 'g'),
 };
 
 /// What [writeEffectShaders] wrote.

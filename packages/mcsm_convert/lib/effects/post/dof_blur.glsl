@@ -1,5 +1,22 @@
 // Depth of field's horizontal blur: far field into o1, kept to what is at least
 // as blurred as this pixel; near field premultiplied into o0.
+//
+// DOF_TAPS: the taps of -radius, -radius + 1, … radius the loop takes. The
+// game's program takes them all. Ours (DOF_REACH: whether a near pixel
+// lies within the near radius of this one, from the reach map) leaves out
+// those that add exactly zero: with no far weight of its own a pixel's far
+// taps count only inside the far radius, and none at all in focus; the near
+// taps count only where a near pixel is in reach.
+#ifdef DOF_REACH
+#define DOF_TAPS(own, confusion, radius, farRadius, nearRadius) \
+  bool nearInReach = DOF_REACH; \
+  float span = min(radius, own > 0.0 ? radius : max(confusion != 0.0 ? farRadius : 0.0, nearInReach ? nearRadius : 0.0)); \
+  float first = -radius + ceil(radius - span), last = span;
+#else
+#define DOF_TAPS(own, confusion, radius, farRadius, nearRadius) \
+  const bool nearInReach = true; \
+  float first = -radius, last = radius;
+#endif
 void shaderMain() {
   vec2 uv = IN_TEXCOORD0.xy;
   float stored = SAMPLE(Sampler_NewDepthOfFieldHalf, uv).w;
@@ -15,7 +32,8 @@ void shaderMain() {
   vec4 nearSum = vec4(0.0);
   vec3 farSum = vec3(0.0);
   float farWeight = 0.0;
-  for (float i = -radius; i <= radius; i += 1.0) {
+  DOF_TAPS(own, confusion, radius, farRadius, nearRadius)
+  for (float i = first; i <= last; i += 1.0) {
     vec4 tap = SAMPLE_LOD(Sampler_NewDepthOfFieldHalf, vec2(texel * i, 0.0) + uv);
     float theirs = tap.w * 2.0 - 1.0;
     float scaled = theirs * radius;

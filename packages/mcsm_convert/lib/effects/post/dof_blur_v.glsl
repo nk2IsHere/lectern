@@ -1,4 +1,16 @@
 // Depth of field's vertical blur, over the horizontal pass's two results.
+// DOF_TAPS as in the horizontal blur (dof_blur.glsl); the near field is read
+// only where the horizontal pass can have written it.
+#ifdef DOF_REACH
+#define DOF_TAPS(own, confusion, radius, farRadius, nearRadius) \
+  bool nearInReach = DOF_REACH; \
+  float span = min(radius, own > 0.0 ? radius : max(confusion != 0.0 ? farRadius : 0.0, nearInReach ? nearRadius : 0.0)); \
+  float first = -radius + ceil(radius - span), last = span;
+#else
+#define DOF_TAPS(own, confusion, radius, farRadius, nearRadius) \
+  const bool nearInReach = true; \
+  float first = -radius, last = radius;
+#endif
 void shaderMain() {
   vec2 uv = IN_TEXCOORD0.xy;
   float stored = SAMPLE(Sampler_NewDofFarH1x, uv).w;
@@ -14,7 +26,8 @@ void shaderMain() {
   vec4 nearSum = vec4(0.0);
   vec3 farSum = vec3(0.0);
   float farWeight = 0.0;
-  for (float i = -radius; i <= radius; i += 1.0) {
+  DOF_TAPS(own, confusion, radius, farRadius, nearRadius)
+  for (float i = first; i <= last; i += 1.0) {
     vec2 at = uv + vec2(0.0, texel * i);
     vec4 tap = SAMPLE_LOD(Sampler_NewDofFarH1x, at);
     float theirs = tap.w * 2.0 - 1.0;
@@ -27,7 +40,7 @@ void shaderMain() {
     farSum += tap.rgb * w;
 
     float nearW = nearGauss * exp2(-d2 / (nearRadius + nearRadius) * 1.442695);
-    nearSum += SAMPLE_LOD(Sampler_NewDofNearH, at) * (abs(i) < nearRadius ? nearW : 0.0);
+    if (nearInReach) nearSum += SAMPLE_LOD(Sampler_NewDofNearH, at) * (abs(i) < nearRadius ? nearW : 0.0);
   }
   OUT(o0, nearSum);
   OUT(o1, vec4(farSum / max(farWeight, 0.0001), stored));

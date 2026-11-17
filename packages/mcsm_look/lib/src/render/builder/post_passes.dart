@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../buffers/post_buffers.dart';
 import '../frame_plan.dart';
+import '../shader_index.dart';
 import 'frame_builder.dart';
 import 'frame_targets.dart';
 import 'post_draws.dart';
@@ -198,9 +199,103 @@ double _distance(List<double> a, List<double> b) => math.sqrt(
       math.pow(a[2] - b[2], 2),
 );
 
+/// Our own depth of field passes: each pixel stage as a program with the
+/// vertex stage and sampler records of the game's blur it stands for, and
+/// the reach map's draws with what they bind, the same every frame.
+class _OwnDof {
+  _OwnDof._(Program h, Program v)
+    : _near4 = _with(h, dofNear4Shader),
+      _near16 = _with(h, dofNear16Shader),
+      _reach = _with(h, dofReachShader),
+      blurH = _with(h, dofBlurHShader),
+      blurV = _with(v, dofBlurVShader);
+  final Program _near4, _near16, _reach, blurH, blurV;
+
+  static Program _with(Program p, String pixel) => Program(
+    p.key,
+    [ProgramPass(p.passes[0].vertex, pixel, null, const [])],
+    p.samplers,
+    effectName: pixel,
+  );
+
+  static const _near4Target = 'dofNear4',
+      _near16Target = 'dofNear16',
+      reachTarget = 'dofReach';
+  final _near4Colors = [PostDraws.cleared(_near4Target)];
+  final _near16Colors = [PostDraws.cleared(_near16Target)];
+  final _reachColors = [PostDraws.cleared(reachTarget)];
+  final _near4Textures = <String, TextureRef>{};
+  final _near16Textures = <String, TextureRef>{
+    'Mcsm_DofSource': PostDraws.tex(_near4Target),
+  };
+  final _reachTextures = <String, TextureRef>{
+    'Mcsm_DofNear': PostDraws.tex(_near16Target),
+  };
+
+  /// The reach map of the blurs' input [half] ([fw] x [fh]) into
+  /// [reachTarget]: near pixels by blocks of 4 x 4 texels, then by tiles
+  /// of 16 x 16, then each tile's reach ([blocks]: the blurs' BufferPost).
+  void reachMap(
+    PostDraws d,
+    TargetTexture half,
+    int fw,
+    int fh,
+    Map<String, Uint8List> blocks,
+  ) {
+    const format = 'R8G8B8A8_UNORM';
+    final qw = (fw + 3) >> 2, qh = (fh + 3) >> 2;
+    final tw = (qw + 3) >> 2, th = (qh + 3) >> 2;
+    d.target(_near4Target, qw, qh, format);
+    d.draw(
+      _near4Target,
+      _near4,
+      colors: _near4Colors,
+      textures: _near4Textures..['Mcsm_DofSource'] = half,
+    );
+    d.target(_near16Target, tw, th, format);
+    d.draw(
+      _near16Target,
+      _near16,
+      colors: _near16Colors,
+      textures: _near16Textures,
+    );
+    d.target(reachTarget, tw, th, format);
+    d.draw(
+      reachTarget,
+      _reach,
+      colors: _reachColors,
+      blocks: blocks,
+      textures: _reachTextures,
+    );
+  }
+
+  /// A slice's, made once; null for a slice from before these passes,
+  /// which draws the game's blurs.
+  static _OwnDof? of(ShaderIndex index, Program h, Program v) {
+    final had = _made[index];
+    if (had != null) return had is _OwnDof ? had : null;
+    final own = index.shaders.containsKey(dofBlurHShader) ? _make(h, v) : null;
+    _made[index] = own ?? false;
+    return own;
+  }
+
+  // alloc-cold: once per slice
+  static _OwnDof _make(Program h, Program v) => _OwnDof._(h, v);
+
+  static final _made = Expando<Object>('own depth of field');
+}
+
 /// FX_NewDepthOfFieldPrepareAndMerge at full size, the half-size copy, and
 /// the near and far blurs together (the MRT path); fills [textures] with
 /// what FX_PostColor reads.
+///
+/// The blurs are ours where the slice has them: the game's arithmetic over
+/// the taps that can count. The game's program takes every tap of the
+/// largest blur's width at every pixel (61 texels a pixel and pass on a
+/// 3600-wide view, 3.5 ms of GPU in a shot with 4 % of it out of focus);
+/// most add exactly zero. A reach map (16 x 16 texel tiles: is a near
+/// pixel within the near radius) and the pixel's own circle of confusion
+/// tell which.
 void _depthOfField(
   BuildFrame f,
   PostDraws d,
@@ -241,23 +336,39 @@ void _depthOfField(
   final nearH = d.target('dofNearH', fw, fh, 'R16G16B16A16_FLOAT');
   final farH = d.target('dofFarH', fw, fh, 'R16G16B16A16_FLOAT');
   final halfBlocks = {'BufferCamera': camHalf, 'BufferPost': postHalf};
+  final blurH = d.program('FX_DepthOfFieldBlurH1x');
+  final blurV = d.program('FX_DepthOfFieldBlurV1x');
+  final own = blurH == null || blurV == null
+      ? null
+      : _OwnDof.of(f.index, blurH, blurV);
+  // The reach map is bound only by our blurs, which declare it.
+  var reachMap = _black as TextureRef;
+  if (own != null) {
+    final halfTexture = PostDraws.tex(half);
+    own.reachMap(d, halfTexture, fw, fh, halfBlocks);
+    reachMap = PostDraws.tex(_OwnDof.reachTarget);
+  }
   d.draw(
     'dofBlurH',
-    d.program('FX_DepthOfFieldBlurH1x'),
+    own?.blurH ?? blurH,
     colors: [PostDraws.cleared(nearH), PostDraws.cleared(farH)],
     blocks: halfBlocks,
-    textures: {'Sampler_NewDepthOfFieldHalf': PostDraws.tex(half)},
+    textures: {
+      'Sampler_NewDepthOfFieldHalf': PostDraws.tex(half),
+      'Mcsm_DofReach': reachMap,
+    },
   );
   final nearV = d.target('dofNearV', fw, fh, 'R16G16B16A16_FLOAT');
   final farV = d.target('dofFarV', fw, fh, 'R16G16B16A16_FLOAT');
   d.draw(
     'dofBlurV',
-    d.program('FX_DepthOfFieldBlurV1x'),
+    own?.blurV ?? blurV,
     colors: [PostDraws.cleared(nearV), PostDraws.cleared(farV)],
     blocks: halfBlocks,
     textures: {
       'Sampler_NewDofNearH': PostDraws.tex(nearH),
       'Sampler_NewDofFarH1x': PostDraws.tex(farH),
+      'Mcsm_DofReach': reachMap,
     },
   );
   textures
