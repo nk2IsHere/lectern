@@ -53,7 +53,8 @@ void main() {
       RenderPrefs.auto,
       reason: 'a size default holds until the player sets it',
     );
-    expect(none.atHeight(2074).dofQuality, 1);
+    expect(none.atHeight(2074).dofQuality, 2);
+    expect(none.atHeight(720).dofQuality, 2);
     final run = RenderPrefs.fromPrefs({
       'Render - Bokeh Quality': '3',
       'Render - HBAO Platform Preset': '3',

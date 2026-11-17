@@ -4,13 +4,12 @@
 import 'package:flutter/material.dart';
 
 /// One graphics option: its pref key, its label and its choices (value,
-/// label); a null value is the option's default: the render size's for
-/// [auto] options, else the game's prefs.
+/// label); a null value is the option's default (the game's prefs, else
+/// the exe's).
 class GraphicsOption {
-  const GraphicsOption(this.key, this.label, this.choices, {this.auto = false});
+  const GraphicsOption(this.key, this.label, this.choices);
   final String key, label;
   final List<(int?, String)> choices;
-  final bool auto;
 }
 
 /// S2's options. Ambient occlusion's Low (preset 4: quarter size, 2 × 2
@@ -24,12 +23,12 @@ const graphicsOptions = [
     (7, 'Ultra'),
   ]),
   GraphicsOption('Render - DOF Quality', 'Depth of field', [
-    (null, 'Auto'),
+    (null, 'Default'),
     (0, 'Off'),
     (1, 'Low'),
     (2, 'Medium'),
     (3, 'High'),
-  ], auto: true),
+  ]),
   GraphicsOption('Render - Bokeh Quality', 'Bokeh', [
     (null, 'Default'),
     (0, 'Off'),

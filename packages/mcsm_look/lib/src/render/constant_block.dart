@@ -280,20 +280,17 @@ class RenderPrefs {
   /// A setting the player leaves to the render size ([atHeight]).
   static const auto = -1;
 
-  /// The render height from which the size defaults turn to high-resolution
-  /// values ([atHeight]).
-  static const highHeight = 1440;
-
   /// These prefs at a render [height] (the 3D view's): a setting left
   /// [auto] takes its default for that size (decisions: quality settings
-  /// tuned for high resolutions). At the exe's own sizes the defaults are
-  /// its desktop values; from [highHeight] the depth of field runs at low
-  /// quality, its quarter-size blur as wide in pixels as the exe's
-  /// half-size one at 1080p (and 1.7 ms less GPU work at 3600 x 2074).
+  /// tuned for high resolutions). The depth of field keeps the exe's
+  /// desktop default (medium, a half-size blur) at every size: its low
+  /// quality's quarter-size blur, scaled up over a 3600 × 2025 view, drew
+  /// out-of-focus leaves as coarse blocks with stepped edges, where the
+  /// exe's medium blurs them smoothly.
   RenderPrefs atHeight(int height) => dofQuality != auto
       ? this
       : RenderPrefs(
-          dofQuality: height >= highHeight ? 1 : 2,
+          dofQuality: 2,
           bokehQuality: bokehQuality,
           bokehOcclusion: bokehOcclusion,
           glowQuality: glowQuality,
