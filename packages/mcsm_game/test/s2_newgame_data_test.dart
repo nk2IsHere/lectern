@@ -48,11 +48,15 @@ void main() {
             .cast<String, String>()
       : const <String, String>{};
 
+  // Every reference's replay starts with the first test, side by side.
+  late final replays = replayRoutes(slice, [
+    for (final d in branches) '$d/route.jsonl',
+  ]);
   for (final dir in branches.isEmpty ? [''] : branches) {
     final name = dir.split('/').last;
     test('$name: each scene on the exe\'s frames, and the slot\'s event '
-        'log', () {
-      final run = replayRoute(slice, '$dir/route.jsonl');
+        'log', () async {
+      final run = await replays['$dir/route.jsonl']!;
       final oracleLines = readJsonLines('$dir/oracle_events.jsonl');
       final residuals = File('$dir/residuals.txt').existsSync()
           ? {
