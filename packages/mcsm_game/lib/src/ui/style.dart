@@ -11,7 +11,8 @@ import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart'
     show ChoreAgentInst, ChoreInst, Controller, FloatCurve;
-import 'package:mcsm_runtime/mcsm_runtime.dart' show ChoreHandle, PropSet;
+import 'package:mcsm_runtime/mcsm_runtime.dart'
+    show ChoreHandle, PropSet, RuntimeBaseLayers;
 import 'package:mcsm_snap/mcsm_snap.dart';
 
 import '../lua/objects.dart' show symbolOfLua;
@@ -420,7 +421,7 @@ class AgentStyle {
     } else if (idle.isNotEmpty && s.runtime.engine.rules.styleIdleGuides) {
       className = idle;
       final entry = guideIdleEntry(s, guideName, idle);
-      file = entry == null ? null : guideIdleChore(entry);
+      file = entry == null ? null : guideIdleFile(entry);
       guideFade = entry == null ? null : guideTransitionTime(entry);
     } else if (idle.isNotEmpty) {
       final m = RegExp(r'^(.*)\((.*)\)$').firstMatch(idle);
@@ -454,18 +455,12 @@ class AgentStyle {
     if (live && i == 1 && !s.runtime.engine.rules.styleIdleGuides) {
       priority = prev.controller.priority + 1;
     }
+    final h = _play(file, priority);
+    if (h == null) {
+      _stop(i);
+      return;
+    }
     if (live && i == 2) prev.controller.priority = -601;
-    final h = s.runtime.playChore(
-      file,
-      priority: priority,
-      loop: true,
-      remap: {
-        'default': agent.name,
-        'Default': agent.name,
-        'DEFAULT': agent.name,
-      },
-      scene: agent.scene.name,
-    );
     if (!live) {
       // A finished top leaves nothing to fade out.
       prev?.killBelow();
@@ -499,6 +494,33 @@ class AgentStyle {
     h.controller.onFadeDone.add(snapFadeDone(h, st));
   }
 
+  /// A style idle looping at [priority]: a chore with `default` remapped to
+  /// the agent, or an animation (an AnimOrChore's anim, LLUNA-BODY's) on the
+  /// agent itself as an animation base layer plays [INF: the exe's play of
+  /// an anim idle is untraced]; null when the slice lacks its clip.
+  ChoreHandle? _play(String file, int priority) {
+    if (file.toLowerCase().endsWith('.anm')) {
+      return s.runtime.startBaseClip(
+        agent.name,
+        'Style Idle',
+        file,
+        priority: priority,
+        scene: agent.scene.name,
+      );
+    }
+    return s.runtime.playChore(
+      file,
+      priority: priority,
+      loop: true,
+      remap: {
+        'default': agent.name,
+        'Default': agent.name,
+        'DEFAULT': agent.name,
+      },
+      scene: agent.scene.name,
+    );
+  }
+
   /// A StyleIdleTransitionsRes value: `<class>:Start Transition` starts
   /// that mood idle in slot 1 over the playing one, which keeps playing
   /// under it; `…:End Transition` kills the ones under it.
@@ -528,19 +550,9 @@ class AgentStyle {
     }
     final guideName = _str(_guideKey(1));
     final entry = guideIdleEntry(s, guideName, to);
-    final file = entry == null ? null : guideIdleChore(entry);
-    if (file == null) return;
-    final h = s.runtime.playChore(
-      file,
-      priority: _basePriority,
-      loop: true,
-      remap: {
-        'default': agent.name,
-        'Default': agent.name,
-        'DEFAULT': agent.name,
-      },
-      scene: agent.scene.name,
-    );
+    final file = entry == null ? null : guideIdleFile(entry);
+    final h = file == null ? null : _play(file, _basePriority);
+    if (h == null) return;
     final live = cur != null && !cur.controller.finished;
     if (live) h.controller.setTime(cur.controller.time);
     _slots[0] = _Status(to, null, h, [

@@ -34,9 +34,11 @@ PropSet? guideIdleEntry(GameSession s, String guide, String idle) {
   return _entries[v] = e;
 }
 
-/// The entry's idle chore file (`Style Idle- Mood Idle`), or null.
-String? guideIdleChore(PropSet entry) => switch (entry.get(_idleKey)?.value) {
+/// The entry's idle (`Style Idle- Mood Idle`, an AnimOrChore): its chore
+/// file, else its animation (LLUNA-BODY's are all `.anm`), or null.
+String? guideIdleFile(PropSet entry) => switch (entry.get(_idleKey)?.value) {
   {'mhChore': {'file': final String f}} when f.isNotEmpty => f,
+  {'mhAnim': {'file': final String f}} when f.isNotEmpty => f,
   _ => null,
 };
 
