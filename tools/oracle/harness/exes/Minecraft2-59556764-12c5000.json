@@ -41,6 +41,7 @@
     "iat_get_parameter_by_index": "0x140c0a080",
     "iat_param_get_description": "0x140c0a0b8",
     "iat_param_set_value": "0x140c0a0c0",
+    "iat_set_timeline_position": "0x140c0a058",
     "renderer": "0x1410e2cf0",
     "lua_rng": "0x1410bcc28",
     "engine_rng": "0x141028928",

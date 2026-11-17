@@ -1,7 +1,7 @@
 //! What the exe sets on its FMOD event instances, beside the starts and
 //! stops of events.rs: the volume, the 3D attributes, the parameter values
 //! (named through getParameter, or getParameterByIndex and the parameter's
-//! description) and the listener, through the same import slots
+//! description), the timeline position (ms) and the listener, through the same import slots
 //! (formats/s2/exe.md "FMOD Studio 1.09 imports"). Each is an `fmod` event
 //! with its op, so the bridge's commands can be checked value by value.
 
@@ -19,6 +19,7 @@ static ORIG_LISTENER: AtomicUsize = AtomicUsize::new(0);
 static ORIG_GET_PARAM: AtomicUsize = AtomicUsize::new(0);
 static ORIG_GET_PARAM_INDEX: AtomicUsize = AtomicUsize::new(0);
 static ORIG_SET_VALUE: AtomicUsize = AtomicUsize::new(0);
+static ORIG_TIMELINE: AtomicUsize = AtomicUsize::new(0);
 
 /// ParameterInstance → (its event instance, its name).
 fn params() -> MutexGuard<'static, HashMap<usize, (usize, String)>> {
@@ -58,6 +59,15 @@ unsafe extern "system" fn set_volume(inst: usize, v: f32) -> i32 {
         unsafe { std::mem::transmute(ORIG_VOLUME.load(Ordering::SeqCst)) };
     // SAFETY: the caller's arguments, unchanged.
     unsafe { f(inst, v) }
+}
+
+unsafe extern "system" fn set_timeline(inst: usize, ms: i32) -> i32 {
+    emit("timeline", inst, json!({"value": ms}));
+    // SAFETY: the stored original import has this signature.
+    let f: unsafe extern "system" fn(usize, i32) -> i32 =
+        unsafe { std::mem::transmute(ORIG_TIMELINE.load(Ordering::SeqCst)) };
+    // SAFETY: the caller's arguments, unchanged.
+    unsafe { f(inst, ms) }
 }
 
 unsafe extern "system" fn set_3d(inst: usize, attrs: usize) -> i32 {
@@ -153,7 +163,7 @@ unsafe extern "system" fn set_value(param: usize, v: f32) -> i32 {
 
 /// The slots, their wrappers and where the originals are kept, for
 /// events::fmod.
-pub fn slots() -> [(usize, usize, &'static AtomicUsize); 6] {
+pub fn slots() -> [(usize, usize, &'static AtomicUsize); 7] {
     let a = exe::a();
     [
         (a.iat_set_volume, set_volume as usize, &ORIG_VOLUME),
@@ -170,5 +180,10 @@ pub fn slots() -> [(usize, usize, &'static AtomicUsize); 6] {
             &ORIG_GET_PARAM_INDEX,
         ),
         (a.iat_param_set_value, set_value as usize, &ORIG_SET_VALUE),
+        (
+            a.iat_set_timeline_position,
+            set_timeline as usize,
+            &ORIG_TIMELINE,
+        ),
     ]
 }
