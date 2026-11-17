@@ -44,48 +44,92 @@ void main() {
     expect(store.liveBlocks, 0);
   });
 
-  test('a large block crosses in a native block, freed once released', () {
+  test('a large block crosses in a native block the reader owns', () {
     final store = NativePlanBlocks(poison: true);
     final w = PlanWriter(sentThroughPort: true, store: store);
     final r = PlanReader();
     Uint8List big(int v) => Uint8List(8192)..fillRange(0, 8192, v);
-    DrawPlan draw(Uint8List bytes) => DrawPlan(
-      vertex: 'vs',
-      pixel: 'ps',
-      geometry: InlineGeometry(bytes, 16, const {}, 3),
-      state: const DrawState(),
-      viewport: const [0, 0, 1, 1, 0, 1],
-      vertexResources: StageResources(),
-      pixelResources: StageResources(),
-    );
     var sentBytes = 0;
-    (Uint8List, int) send(Uint8List b) {
+    Uint8List send(Uint8List b) {
       final m = w.write(
         FramePlan(const {}, [
-          RenderPassPlan('p', const [], null, [draw(b)]),
+          RenderPassPlan('p', const [], null, [_draw(geometry: b)]),
         ]),
       );
       sentBytes = m.bytes.length;
       final pass = r.read(m).$1!.passes.single as RenderPassPlan;
-      return ((pass.draws.single.geometry as InlineGeometry).bytes, m.index);
+      return (pass.draws.single.geometry as InlineGeometry).bytes;
     }
 
-    final (a, ia) = send(big(1));
+    final a = send(big(1));
     expect(a, big(1));
     expect(sentBytes, 0, reason: 'no bytes in the message');
-    expect(store.liveBlocks, 1);
-    // Another block, the same object each frame: by id after the first.
+    // Not the writer's to free: a kept draw holds its block on the reader
+    // for as long as it lives there.
+    expect(store.liveBlocks, 0);
     final two = big(2);
-    var last = ia;
     for (var i = 0; i < 6; i++) {
-      final (b, at) = send(two);
-      expect(b, big(2));
-      last = at;
+      expect(send(two), big(2));
     }
-    expect(store.liveBlocks, 2);
-    // The first, unnamed since, dropped: freed once released.
+    store.release(1 << 30);
+    expect(a, big(1), reason: 'the first draw\'s view still reads its bytes');
+    store.dispose();
+  });
+
+  test("a draw naming a role's bytes object keeps its own block", () {
+    // A kept pass's draw that binds the very object a role's bytes are
+    // (an agent's BufferObject) read the role's block in place; the role's
+    // block was freed while the reader kept the draw (ep201's caves: kept
+    // rows drawn with freed bytes after a resize).
+    final store = NativePlanBlocks(poison: true);
+    final w = PlanWriter(sentThroughPort: true, store: store);
+    final r = PlanReader();
+    final role = FrameRole('test aliased role');
+    final object = Uint8List.fromList([9, 8, 7, 6, 5, 4, 3, 2]);
+    final draw = _draw(object: object);
+    Uint8List? drawn;
+    for (var i = 0; i < 3; i++) {
+      final m = w.write(
+        FramePlan(
+          const {},
+          [
+            RenderPassPlan('p', const [], null, [draw]),
+          ],
+          frameBlocks: {role.block: object},
+        ),
+      );
+      final pass = r.read(m).$1!.passes.single as RenderPassPlan;
+      drawn = pass.draws.single.vertexResources.blocks['BufferObject'];
+    }
+    // The role moves on: its block is dropped, then released and poisoned.
+    var last = 0;
+    for (var i = 0; i < 8; i++) {
+      final m = w.write(
+        FramePlan(
+          const {},
+          [
+            RenderPassPlan('p', const [], null, [draw]),
+          ],
+          frameBlocks: {
+            role.block: Uint8List.fromList([i, 0, 0, 0]),
+          },
+        ),
+      );
+      r.read(m);
+      last = m.index;
+    }
     store.release(last + 1);
-    expect(store.liveBlocks, 1);
+    expect(drawn, [9, 8, 7, 6, 5, 4, 3, 2]);
     store.dispose();
   });
 }
+
+DrawPlan _draw({Uint8List? geometry, Uint8List? object}) => DrawPlan(
+  vertex: 'vs',
+  pixel: 'ps',
+  geometry: InlineGeometry(geometry ?? Uint8List(48), 16, const {}, 3),
+  state: const DrawState(),
+  viewport: const [0, 0, 1, 1, 0, 1],
+  vertexResources: StageResources(blocks: {'BufferObject': ?object}),
+  pixelResources: StageResources(),
+);

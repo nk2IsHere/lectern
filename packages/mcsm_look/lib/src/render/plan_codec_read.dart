@@ -154,6 +154,7 @@ class PlanReader {
   T _done<T extends Object>(int tag, T o) => switch (tag) {
     tagBytes ||
     tagNative ||
+    tagNativeOwned ||
     tagRole ||
     tagSampler ||
     tagFile ||
@@ -176,9 +177,31 @@ class PlanReader {
       final address = _int(), length = _int();
       return Pointer<Uint8>.fromAddress(address).asTypedList(length);
     }
+    if (tag == tagNativeOwned) {
+      // Read in place and freed with its view: kept draws hold it for as
+      // long as they live here.
+      final address = _int(), length = _int();
+      // alloc: the block's view, as a tagNative block's, with its finalizer.
+      return Pointer<Uint8>.fromAddress(
+        address,
+      ).asTypedList(length, finalizer: _free(_m.nativeFree));
+    }
     _expect(tag, tagBytes);
     return _m.bytes[_int()];
   }
+
+  /// The writer's free function as a pointer, made once per address.
+  Pointer<NativeFinalizerFunction> _free(int address) =>
+      address == _freeAddress ? _freePointer! : _newFree(address);
+
+  // alloc-cold: once per writer.
+  Pointer<NativeFinalizerFunction> _newFree(int address) {
+    _freeAddress = address;
+    return _freePointer = Pointer.fromAddress(address);
+  }
+
+  Pointer<NativeFinalizerFunction>? _freePointer;
+  int _freeAddress = 0;
 
   void _expect(int tag, int want) {
     if (tag != want) {

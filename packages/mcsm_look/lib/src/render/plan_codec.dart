@@ -30,11 +30,20 @@ class PlanWriter {
 
   PlanWriter({this.sentThroughPort = false, this.store});
 
-  /// Where frame roles' bytes go (null: in the message, copied).
+  /// Where frame roles' bytes and large blocks go (null: in the message,
+  /// copied).
   final PlanBlockStore? store;
 
-  /// Per id, its block's address in [store] (0: none).
+  /// Per id, the address of its role block in [store], which the writer
+  /// frees (0: none).
   final _native = <int>[];
+
+  /// The role blocks in [store] by the builder's bytes object, apart from
+  /// [_ids]: a draw that names the same object directly gets a block of its
+  /// own, since a kept draw holds its block for as long as the reader
+  /// keeps it, past any plan, and a role block is freed once no plan
+  /// running names it.
+  final _roleIds = HashMap<Uint8List, int>.identity();
 
   /// The reader's side ran every plan before message [message] it will run.
   void release(int message) => store?.release(message);
@@ -206,11 +215,12 @@ class PlanWriter {
       _bytes,
       Int32List.fromList(_dropped),
       _message,
+      store?.nativeFree ?? 0,
     );
   }
 
   /// Objects in the table now (tests, profiles).
-  int get tableSize => _ids.length;
+  int get tableSize => _ids.length + _roleIds.length;
 
   void _sweep() {
     final before = _message - planKeep;
@@ -234,8 +244,11 @@ class PlanWriter {
     if (_native[id] case final a when a != 0) {
       store!.drop(a, _message);
       _native[id] = 0;
+      final o = _objects[id];
+      if (o is Uint8List && _roleIds[o] == id) _roleIds.remove(o);
+    } else {
+      _ids.remove(_objects[id]);
     }
-    _ids.remove(_objects[id]);
     _objects[id] = null;
     _sentLength[id] = -1;
     _kids[id] = null;
@@ -340,6 +353,13 @@ class PlanWriter {
 
   /// [_keep] of a block sent by value: its [hash] and [length].
   int _keepBlock(Object o, int hash, int length) {
+    final id = _newId(o, hash, length);
+    _ids[o] = id;
+    return id;
+  }
+
+  /// A table id for [o] (a block: its [hash] and [length]), named.
+  int _newId(Object o, int hash, int length) {
     final id = _table.take();
     if (id >= _sent.length) {
       _sent = Int64List(id * 2)..setRange(0, _sent.length, _sent);
@@ -359,7 +379,6 @@ class PlanWriter {
     _native[id] = 0;
     _checked[id] = _message;
     _kids[id] = null;
-    _ids[o] = id;
     _name(id);
     return id;
   }
@@ -391,14 +410,16 @@ class PlanWriter {
     }
     // A large block (a particle bucket's vertices) into the native store,
     // read in place: a port's send copied it into the reader's heap each
-    // time it was new (perf).
+    // time it was new (perf). The reader owns it (its view frees it when
+    // collected): kept draws and passes hold their blocks on the reader for
+    // as long as they live there, which no message count bounds.
     if (store case final st? when b.length >= _nativeBlock) {
       final h = _hash(b);
-      final address = st.put(b);
-      _int(tagNative);
+      final address = st.putOwned(b);
+      _int(tagNativeOwned);
       _int(address);
       _int(b.length);
-      _native[_keepBlock(b, h, b.length)] = address;
+      _keepBlock(b, h, b.length);
       return;
     }
     _int(tagBytes);
@@ -531,7 +552,7 @@ class PlanWriter {
   /// dropped when it changed in place).
   void _roleNative(PlanBlockStore st, Uint8List role, Uint8List b) {
     final h = _hash(b);
-    final known = _ids[b];
+    final known = _roleIds[b];
     int? same;
     if (known != null) {
       if (_checked[known] == _message ||
@@ -558,7 +579,8 @@ class PlanWriter {
     _int(tagNative);
     _int(address);
     _int(b.length);
-    final id = _keepBlock(b, h, b.length);
+    final id = _newId(b, h, b.length);
+    _roleIds[b] = id;
     _native[id] = address;
     _roleSent[role] = id;
   }

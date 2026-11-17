@@ -1,6 +1,7 @@
-// The plan codec's frame-role bytes outside the Dart heap (PlanBlockStore):
-// the build isolate writes them, the UI isolate reads them in place, and
-// they are freed once the UI has run every plan that could name them.
+// The plan codec's frame-role bytes and large blocks outside the Dart heap
+// (PlanBlockStore): the build isolate writes them and the UI isolate reads
+// them in place. A role's block is freed once the UI has run every plan that
+// could name it; a large block belongs to the UI's view of it.
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
@@ -31,16 +32,28 @@ final class NativePlanBlocks implements PlanBlockStore {
 
   @override
   int put(Uint8List b) {
-    final p = malloc<Uint8>(b.length);
-    p.asTypedList(b.length).setAll(0, b);
+    final address = putOwned(b);
     if (_nLive == _live.length) {
       _live = Int64List(_nLive * 2)..setAll(0, _live);
       _liveSize = Int64List(_nLive * 2)..setAll(0, _liveSize);
     }
-    _live[_nLive] = p.address;
+    _live[_nLive] = address;
     _liveSize[_nLive++] = b.length;
+    return address;
+  }
+
+  @override
+  int putOwned(Uint8List b) {
+    final p = malloc<Uint8>(b.length);
+    p.asTypedList(b.length).setAll(0, b);
     return p.address;
   }
+
+  @override
+  int get nativeFree => _nativeFree;
+
+  // alloc: once per process, the allocator's free for the reader's views.
+  static final _nativeFree = malloc.nativeFree.address;
 
   @override
   void drop(int address, int message) {
