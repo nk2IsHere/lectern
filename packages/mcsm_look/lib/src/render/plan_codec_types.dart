@@ -16,7 +16,6 @@ final class PlanMessage {
     this.bytes,
     this.dropped, [
     this.index = 0,
-    this.nativeFree = 0,
   ]);
   final TransferableTypedData _ints;
 
@@ -40,10 +39,6 @@ final class PlanMessage {
 
   /// Ids freed after this message, in order (both sides reuse them alike).
   final Int32List dropped;
-
-  /// The address of the native function that frees the blocks the reader
-  /// owns ([tagNativeOwned]; 0: the writer has no store).
-  final int nativeFree;
 }
 
 // What the integer tape holds before each value: no value, an object sent
@@ -83,31 +78,16 @@ const tagRenderReshape = 30;
 /// (their changes since last sent).
 const tagRenderRows = 31;
 
-/// A block in the writer's [PlanBlockStore] that the reader owns: its
-/// address and length; the reader's view frees it when collected
-/// ([PlanMessage.nativeFree]).
-const tagNativeOwned = 32;
-
-/// Memory outside the Dart heap that a writer puts frame roles' bytes and
-/// large blocks in, read in place by the reader on another isolate of the
-/// process: a role's bytes are new most frames (palettes, moved agents'
-/// objects, the camera), and as message bytes each was copied by the send
-/// (perf: the build isolate's largest allocation). Only plans name a
-/// role's block, so it stays until both tables dropped it and the reader's
-/// side ran every plan that could name it ([release]). A large block a
-/// draw names ([putOwned]) lives as long as the reader keeps that draw
-/// (kept passes, rows and dispatches hold theirs past any plan), so the
-/// reader owns it.
+/// Memory outside the Dart heap that a writer puts frame roles' bytes in,
+/// read in place by the reader on another isolate of the process: a role's
+/// bytes are new most frames (palettes, moved agents' objects, the camera),
+/// and as message bytes each was copied by the send (perf: the build
+/// isolate's largest allocation). Only plans name a role's block, so it
+/// stays until both tables dropped it and the reader's side ran every plan
+/// that could name it ([release]).
 abstract interface class PlanBlockStore {
-  /// A copy of [b]'s bytes: its address. Freed by [release] once dropped.
+  /// A copy of [b]'s bytes: its address.
   int put(Uint8List b);
-
-  /// A copy of [b]'s bytes the reader owns: its address. Never freed here:
-  /// the reader's view frees it through [nativeFree].
-  int putOwned(Uint8List b);
-
-  /// The address of the native function that frees a [putOwned] block.
-  int get nativeFree;
 
   /// The block at [address] is no longer named from message [message] on.
   void drop(int address, int message);

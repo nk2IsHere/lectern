@@ -44,35 +44,22 @@ void main() {
     expect(store.liveBlocks, 0);
   });
 
-  test('a large block crosses in a native block the reader owns', () {
+  test("a draw's block crosses in the message, whatever its size", () {
+    // A kept draw holds its block on the reader for as long as the reader
+    // keeps it, which no message count bounds: not the store's to free.
     final store = NativePlanBlocks(poison: true);
     final w = PlanWriter(sentThroughPort: true, store: store);
     final r = PlanReader();
-    Uint8List big(int v) => Uint8List(8192)..fillRange(0, 8192, v);
-    var sentBytes = 0;
-    Uint8List send(Uint8List b) {
-      final m = w.write(
-        FramePlan(const {}, [
-          RenderPassPlan('p', const [], null, [_draw(geometry: b)]),
-        ]),
-      );
-      sentBytes = m.bytes.length;
-      final pass = r.read(m).$1!.passes.single as RenderPassPlan;
-      return (pass.draws.single.geometry as InlineGeometry).bytes;
-    }
-
-    final a = send(big(1));
-    expect(a, big(1));
-    expect(sentBytes, 0, reason: 'no bytes in the message');
-    // Not the writer's to free: a kept draw holds its block on the reader
-    // for as long as it lives there.
+    final big = Uint8List(8192)..fillRange(0, 8192, 1);
+    final m = w.write(
+      FramePlan(const {}, [
+        RenderPassPlan('p', const [], null, [_draw(geometry: big)]),
+      ]),
+    );
+    expect(m.bytes, hasLength(1));
+    final pass = r.read(m).$1!.passes.single as RenderPassPlan;
+    expect((pass.draws.single.geometry as InlineGeometry).bytes, big);
     expect(store.liveBlocks, 0);
-    final two = big(2);
-    for (var i = 0; i < 6; i++) {
-      expect(send(two), big(2));
-    }
-    store.release(1 << 30);
-    expect(a, big(1), reason: 'the first draw\'s view still reads its bytes');
     store.dispose();
   });
 

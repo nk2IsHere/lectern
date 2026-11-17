@@ -30,8 +30,10 @@ class PlanWriter {
 
   PlanWriter({this.sentThroughPort = false, this.store});
 
-  /// Where frame roles' bytes and large blocks go (null: in the message,
-  /// copied).
+  /// Where frame roles' bytes go (null: in the message, copied). A draw's
+  /// own blocks go in the message: kept draws, passes and rows hold theirs
+  /// on the reader for as long as they live there, which no message count
+  /// bounds, and the store frees a block by message.
   final PlanBlockStore? store;
 
   /// Per id, the address of its role block in [store], which the writer
@@ -215,7 +217,6 @@ class PlanWriter {
       _bytes,
       Int32List.fromList(_dropped),
       _message,
-      store?.nativeFree ?? 0,
     );
   }
 
@@ -408,20 +409,6 @@ class PlanWriter {
       }
       _drop(id);
     }
-    // A large block (a particle bucket's vertices) into the native store,
-    // read in place: a port's send copied it into the reader's heap each
-    // time it was new (perf). The reader owns it (its view frees it when
-    // collected): kept draws and passes hold their blocks on the reader for
-    // as long as they live there, which no message count bounds.
-    if (store case final st? when b.length >= _nativeBlock) {
-      final h = _hash(b);
-      final address = st.putOwned(b);
-      _int(tagNativeOwned);
-      _int(address);
-      _int(b.length);
-      _keepBlock(b, h, b.length);
-      return;
-    }
     _int(tagBytes);
     _int(_bytes.length);
     // The reader gets the bytes as they are now: a port's send copies
@@ -429,9 +416,6 @@ class PlanWriter {
     _bytes.add(sentThroughPort ? b : Uint8List.fromList(b));
     _keepBlock(b, _hash(b), b.length);
   }
-
-  /// Blocks from this size go through the native store ([store]).
-  static const _nativeBlock = 4096;
 
   late final _bufferOne_ = _bufferOne;
   late final _roleOne_ = _roleOne;
