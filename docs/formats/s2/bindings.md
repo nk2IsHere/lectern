@@ -129,6 +129,7 @@ S2's Game.lua moves between locations by adding the next scene in the background
 - `ScriptManagerSetCurrentScriptName(name)` stores the name `ScriptManagerGetCurrentScriptName` answers; `Game_SwapScene` sets the next scene's script, so a swap changes the current script without a LoadScript.
 - `RenderEffectPreloadRecordScene(scene)` returns false unless the effect preload recorder is on (development only).
 - `SceneRemoveOnCameraChangeCallback(scene, name)` erases the first camera-change callback of exactly that name and returns whether it found one.
+- A scene closed and opened again keeps its agents' props (the reopened camera's `AgentGetProperties` is the same set), but the key callbacks Lua put on them (`PropertyAddKeyCallback`) go with the agents: a counting callback added on the recap camera's lens keys in its first visit runs 8 times there and never after the reopen, while the reopened scene's own CameraLens.lua callbacks run; an agent table kept from the first visit reads an empty name and nil keys after the close, in the exe as in the port. [ORACLE2 ep202 the recap's debug start, `data/evidence/ep202/oracle/keycb_count.txt`, `old_agent.txt`]
 
 ## Playback: buttons' sounds and choice icons [EXE2 0x1404aca70, 0x1404ac500, 0x1404accb0, 0x1404b2cc0]
 
