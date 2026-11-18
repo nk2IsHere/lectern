@@ -116,6 +116,16 @@ ThreadStart(function()
       end
     end
   end
+  -- S2's table makes the item on its confirm button (Crafting_CheckRecipe)
+  -- once the placements have played.
+  if rawget(_G, "Crafting_IsPlayingPlacementChore") then
+    local n = 0
+    while Crafting_IsPlayingPlacementChore() and n < 300 do
+      WaitForNextFrame()
+      n = n + 1
+    end
+    if Crafting_IsItemBuilt(recipe) then Crafting_CheckRecipe() end
+  end
 end)
 for r = 1, 3 do
   for c = 1, 3 do
