@@ -318,6 +318,21 @@ class SceneManager {
     return best;
   }
 
+  /// Whether an attachment's target is looked for in the attached agent's
+  /// own scene first ([EngineRules.attachesInOwnScene]).
+  bool attachInOwnScene = false;
+
+  /// The agent [name] that [a]'s attachment names: its own scene's when
+  /// [attachInOwnScene] and that scene has one, else [findAgent]'s.
+  GameAgent? attachTarget(GameAgent a, String name) {
+    if (attachInOwnScene) {
+      for (final b in _agents[lowerName(name)] ?? const <GameAgent>[]) {
+        if (identical(b.scene, a.scene)) return b;
+      }
+    }
+    return findAgent(name);
+  }
+
   /// The live agent [name] of the scene [scene] (a chore that carries its
   /// scene binds there, ChoreInst.scene); null [scene]: [findAgent].
   GameAgent? findAgentIn(String name, String? scene) {
@@ -583,7 +598,7 @@ class SceneManager {
           hooks.setUpAgent(a);
           final to = a.attachedTo;
           if (a.alive && to != null && to.isNotEmpty) {
-            final p = findAgent(to);
+            final p = attachTarget(a, to);
             if (p != null && !identical(p, a)) {
               a.attachTo(p, node: a.attachedNode);
             }

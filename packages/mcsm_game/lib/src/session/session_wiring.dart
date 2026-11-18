@@ -238,6 +238,7 @@ extension _GameSessionWiring on GameSession {
     if (runtime.engine.rules.sceneAgentPriorities) {
       scenes.agentPriorityOf = (s) => agentPriority[s.nameLower] ?? 1000;
     }
+    scenes.attachInOwnScene = runtime.engine.rules.attachesInOwnScene;
     // Agents are (name, scene): a name resolves to the live
     // agent's own entry first.
     slice.liveAgent = (n) => scenes.findAgent(n)?.data;

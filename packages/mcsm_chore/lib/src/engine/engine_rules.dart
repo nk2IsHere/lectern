@@ -31,6 +31,7 @@ final class EngineRules {
     required this.textShrinksToFit,
     required this.dialogNodeItems,
     required this.immediateStops,
+    required this.attachesInOwnScene,
   });
 
   /// Controllers step their time in float (Controller.advance's
@@ -159,6 +160,14 @@ final class EngineRules {
   /// formats/s2/sound-frame.md "Stops and start positions").
   final bool immediateStops;
 
+  /// An agent's `Scene: Location Info` finds its parent among its own
+  /// scene's agents first: a scene added beside another with agents of the
+  /// same names hangs its props on its own characters (the sea temple
+  /// centre's soldiers' swords while the interior is open;
+  /// formats/s2/bindings.md "Scene swaps") [ORACLE2 ep201 Sea Temple
+  /// Interior, the centre's add]. GameApp.exe's lookup is not traced.
+  final bool attachesInOwnScene;
+
   /// GameApp.exe's engine (S1).
   static const gameApp = EngineRules._(
     floatControllerClock: false,
@@ -187,6 +196,7 @@ final class EngineRules {
     textShrinksToFit: false,
     dialogNodeItems: false,
     immediateStops: false,
+    attachesInOwnScene: false,
   );
 
   /// Minecraft2.exe's engine (S2).
@@ -218,5 +228,6 @@ final class EngineRules {
     textShrinksToFit: true,
     dialogNodeItems: true,
     immediateStops: true,
+    attachesInOwnScene: true,
   );
 }

@@ -259,7 +259,7 @@ extension GameSessionAgents on GameSession {
     final v = set.get(key)?.value;
     if (v is! Map) return;
     final to = v['mAttachmentAgent'] as String? ?? '';
-    final p = to.isEmpty ? null : scenes.findAgent(to);
+    final p = to.isEmpty ? null : scenes.attachTarget(a, to);
     // A target no scene has (an unresolved chore name such as "default")
     // is a data or remap problem worth seeing headless too.
     if (p == null && to.isNotEmpty && _missingAttach.add('${a.name}>$to')) {
