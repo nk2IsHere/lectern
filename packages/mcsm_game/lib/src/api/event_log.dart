@@ -179,6 +179,23 @@ void bindEventLogApi(LuaContext ctx) {
 
   // ForceEventLogFlushPage(name): writes the log's open page to
   // disk; the stores here are whole, so nothing changes.
+  // EventLogIsPaused(name), EventLogSetPaused(name, b): a named log's
+  // pause (SaveLoad.lua's skip to an episode pauses the menu's session
+  // log, which no episode session creates); an unknown log is not paused.
+  b('EventLogIsPaused', (L) {
+    final log = logs.logs[(L.toStr(1) ?? '').toLowerCase()];
+    L.setTop(0);
+    L.push(log?.paused ?? false);
+    return 1;
+  });
+  b('EventLogSetPaused', (L) {
+    final log = logs.logs[(L.toStr(1) ?? '').toLowerCase()];
+    final paused = _truthy(L.arg(2));
+    L.setTop(0);
+    log?.paused = paused;
+    return 0;
+  });
+
   b('ForceEventLogFlushPage', (L) {
     L.setTop(0);
     return 0;

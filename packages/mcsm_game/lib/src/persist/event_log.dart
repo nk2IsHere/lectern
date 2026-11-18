@@ -163,6 +163,11 @@ class NamedEventLog {
   final String name;
   final EventStore store;
   final Set<int> tags;
+
+  /// `EventLogSetPaused`: a paused log takes no events [INF]. Only
+  /// SaveLoad.lua's skip to an episode pauses one (the menu's session log),
+  /// and resumes it in the same call, so a snapshot never holds it.
+  bool paused = false;
 }
 
 /// An event between its begin and end.
@@ -313,6 +318,7 @@ class EventLogger {
     e.data.add((frameKey, [LoggedValue.integer(frame)]));
     final ids = _number(e);
     for (final log in logs.values) {
+      if (log.paused) continue;
       final kept = [
         for (final (k, vs) in e.data)
           if (log.tags.contains(k)) (k, [...vs]),

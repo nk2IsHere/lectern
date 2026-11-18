@@ -12,18 +12,35 @@ extension GameSessionSaveCreator on GameSession {
   /// `Start <n>` (its log command, SetEpisode, EventLog_Start, "Begin
   /// Episode", EventLog_Save). The menus' UI steps are left out.
   ///
-  /// [choices] `<nn>` copies `exampleGameSave<nn>.estore` as the creator's
-  /// questions end in it (their own events left out); anything else is
-  /// Start Now's save. Returns `startnow` or the number, for a replay.
+  /// A later episode than the slot's is Menu_Episodes_Start's skipped
+  /// case: its "randomize choices" popup confirmed, "Randomized Choices"
+  /// and `SaveLoad_SkipToEpisode` copy each skipped episode's
+  /// `generatedLog<nnn>A/B` choices into the slot (Menu_Episodes.lua,
+  /// SaveLoad.lua).
+  ///
+  /// [choices] is `[<nn>|startnow][A|B]`: `<nn>` copies
+  /// `exampleGameSave<nn>.estore` as the creator's questions end in it
+  /// (their own events left out), else Start Now's save; `A` or `B` sets
+  /// the slot's Generated Choices ID for the skipped episodes, else
+  /// SkipToEpisode draws it. Returns what was used in the same form, for
+  /// a replay.
   String _saveCreatorStart(String episodeSet, String choices) {
     final n = episodeNumber(episodeSet);
     final startNow = season.need(season.newGameSave, 'the new game save');
-    final picked = int.tryParse(choices);
+    final m = RegExp(
+      r'^(startnow|\d+)?([ab])?$',
+    ).firstMatch(choices.toLowerCase());
+    final picked = int.tryParse(m?[1] ?? '');
+    final playset = switch (m?[2]) {
+      'a' => 1,
+      'b' => 2,
+      _ => 0,
+    };
     final number = picked ?? startNow;
     final save = 'exampleGameSave${number.toString().padLeft(2, '0')}.estore';
     _init(system: true, engine: true, loaded: false);
     _titleContentUpdate();
-    lua.sm.doString('''
+    final r = lua.sm.doString('''
       require("SaveLoad.lua")
       require("PlayerChoice.lua")
       require("SaveFileImporter.lua")
@@ -42,6 +59,31 @@ extension GameSessionSaveCreator on GameSession {
         CreateEventLogEvent("Save File Creator Success", "Customize", true)
       end
       CreateEventLogEvent("Episodes Menu Player Command", "Start " .. n, true)
+      -- Menu_Episodes_Start(n, true): CheckSkipped, then the popup's
+      -- confirm, Menu_Episodes_Start(n, false, true). The menu runs
+      -- SkipToEpisode in a thread; its frame waits change nothing here.
+      local skipped = false
+      if n > 1 then
+        local saveEp = SaveLoad_GetEpisode()
+        if saveEp then
+          local last = SaveLoad_LastEpisodeFinished()
+          if last then
+            skipped = n > last + 1
+          else
+            skipped = n > saveEp
+          end
+        end
+      end
+      if skipped then
+        if $playset > 0 then
+          SaveLoad_SetSlotValue("Generated Choices ID", $playset)
+        end
+        CreateEventLogEvent("Randomized Choices", n, true)
+        local wait = WaitForNextFrame
+        WaitForNextFrame = function() end
+        SaveLoad_SkipToEpisode(n)
+        WaitForNextFrame = wait
+      end
       if IsLicensed() then
         SaveLoad_SetEpisode(n)
       end
@@ -50,9 +92,19 @@ extension GameSessionSaveCreator on GameSession {
       EventLog_SetNonPurgable(slot, true)
       CreateEventLogEvent("Begin Episode", n, true)
       EventLog_Save()
+      return skipped and tostring(SaveLoad_GetSlotValue("Generated Choices ID")) or ""
     ''');
-    log('episode start: $episodeSet, previous season from $save');
-    return picked == null ? 'startnow' : '$number';
+    final id = double.tryParse(r.isEmpty ? '' : r[0])?.toInt() ?? 0;
+    final set = id == 1
+        ? 'A'
+        : id == 2
+        ? 'B'
+        : '';
+    log(
+      'episode start: $episodeSet, previous season from $save'
+      '${set.isEmpty ? '' : ', skipped episodes from set $set'}',
+    );
+    return '${picked == null ? 'startnow' : '$number'}$set';
   }
 
   /// A debug start's previous season (docs/formats/s2/new-game.md "A debug

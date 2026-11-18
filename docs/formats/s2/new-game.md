@@ -17,6 +17,13 @@ The port runs the steps that write state (`session_save_creator.dart`); the area
 - The project switch runs `Minecraft201.prop`'s "Episode - First Script", which names the script with its extension (`PreviouslyOnMC201.lua`; S1's configs name it bare).
 - With exampleGameSave39 the recap's `PersistentLogic_SetGameLogic` sets "Episode 103 - Chose Magnus" true.
 
+## A later episode from a new slot [LOCAL Menu_Episodes.lua, SaveLoad.lua, metadata_slot.prop]
+
+- Episode Select's Start `n` is `Menu_Episodes_Start(n, true)`; it checks the slot's "Episode in Progress" (`SaveLoad_GetEpisode`, `metadata_slot.prop`'s default 1 in a new slot) and "Last Episode Finished": with none finished and `n` past the episode in progress, it asks "randomize choices" (`UI_Confirm`, `popup_randomize_choice_*`), whose OK runs `Menu_Episodes_Start(n, false, true)`.
+- That logs "Randomized Choices" `n` and runs `SaveLoad_SkipToEpisode(n)`: the slot's "Generated Choices ID" (1 or 2, `math.random(1, 2)` when unset) picks `generatedLog<nnn>A` or `B` for each episode before `n` the slot has not finished, and `SaveLoad_CopyGeneratedSave` copies its "Executing Dialog Node" events between "Begin Episode" and "End Episode" into the slot's log, framed by "Begin Episode" and "End Episode" of that number.
+- Then `SaveLoad_SetEpisode(n)` and `Menu_StartEpisode(n)` as for Episode 1, so a new game of Ep202 starts with Start Now's S1 choices and one of Ep201's two generated logs (`generatedLog201A`, `201B` ship in the archives).
+- The port's new game (`--choices=[<nn>|startnow][A|B]`) runs these steps; `A` or `B` sets the Generated Choices ID first, as a pick of the set.
+
 ## The recap and the treasure room [ORACLE2 ep201 new game] [LOCAL PreviouslyOnMC201.lua, Game.lua]
 
 - `PreviouslyOnMC201.lua` opens `adv_previouslyOnMC201.scene` and its entry function adds `adv_orderHallTreasureRoom201.scene` with a blocking add (`Game_AddScene(…, true)`), so the treasure room's agents are set up two frames after the recap opens, its scene hidden (`Game_OnSceneAdded`).
