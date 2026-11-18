@@ -88,7 +88,15 @@ while true do
   i = i + 1
 end
 if not recipes then return "" end
+-- The recipe the table shows (S2 hides the others' cards: Ep202's Ride C
+-- shows only the pickaxe), else the first.
 local recipe = recipes[1].recipe
+for _, r in ipairs(recipes) do
+  if not r.bHideRecipe then
+    recipe = r.recipe
+    break
+  end
+end
 local prefixes = {
   {"BottomLeft", "Bottom", "BottomRight"},
   {"MiddleLeft", "Middle", "MiddleRight"},

@@ -53,9 +53,13 @@ second after it opens (Build_OnComplete).
 InventorySelection (a station that asks for an inventory item): Down
 selects the next item, a click presents it.
 Crafting (Crafting.lua, eModeCrafting): the open recipe (the first one
-Crafting_AddRecipe gave, read from Crafting.lua's upvalue) is laid out
+Crafting_AddRecipe gave whose card shows, read from Crafting.lua's
+upvalue) is laid out
 as the cursor does it, Crafting_CursorSelect grabbing a matching
-inventory button's item and placing it in each slot the recipe fills.
+inventory button's item and placing it in each slot the recipe fills;
+S2's table is then confirmed (Crafting_CheckRecipe).
+S2's station (Station.lua, eModeStation) is free play: its logical
+objects are used as a free walk's.
 Death (Death.lua): Enter on the death screen (Death_OnButtonPress →
 SaveLoad_AutoLoad, the last checkpoint), and the attempt goes on with
 the uses and choices it has tried least: a timed choice round taken

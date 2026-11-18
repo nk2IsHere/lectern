@@ -312,9 +312,13 @@ class ProbeRun {
   // Free walk only: a timed beat (a QTE timer's exchanges, a struggle)
   // runs with play mode off, and a pick there would cut it short; nor
   // while Jesse still walks to the last pick (a new pick stops the path).
+  /// Free play: a play mode, or S2's station (Station.lua's eModeStation,
+  /// whose logical objects are used as in a free walk), and no path.
   bool playMode() {
     final r = lua(
-      'return tostring(Game_IsPlayMode() and not Navigate_IsPathing())',
+      'return tostring((Game_IsPlayMode() or (rawget(_G, "eModeStation") '
+      '~= nil and Game_GetMode() == eModeStation)) '
+      'and not Navigate_IsPathing())',
     );
     return r.isNotEmpty && r.first == 'true';
   }
