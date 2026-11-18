@@ -7,6 +7,10 @@ part of 'realtime_mode.dart';
 /// cursor's hiding over the game area ([OsCursorHider]).
 const _cursorChannel = MethodChannel('mcsm/cursor');
 
+/// The macOS runner's key window: it sends `key(bool)` on each change and
+/// answers `isKey` (MainFlutterWindow.swift).
+const _windowChannel = MethodChannel('mcsm/window');
+
 extension _PlayerInput on _PlayerAppState {
   /// F1 (panel), F5 (debug save), F6 (frame recorder) and F12 (dump)
   /// belong to the player.
@@ -122,7 +126,9 @@ extension _PlayerInput on _PlayerAppState {
         e is! PointerPanZoomStartEvent &&
         e is! PointerPanZoomUpdateEvent &&
         e is! PointerPanZoomEndEvent;
-    if (placed) _travel.event(p.dx, p.dy, e.timeStamp.inMicroseconds);
+    if (placed) {
+      _travel.event(p.dx, p.dy, e.timeStamp.inMicroseconds, back: _outside);
+    }
     if (renderAreaPoint(p, _screen(_size)) == null) {
       _outside = true;
       return null;

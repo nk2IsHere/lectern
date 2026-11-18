@@ -147,7 +147,31 @@ class MainFlutterWindow: NSWindow {
       self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
     }
 
+    // "mcsm/window": the key window, which the game's focus follows (the
+    // exe's input gate and the pointer warps). A panel of another process
+    // (Spotlight, a screenshot's overlay) takes the key window while the app
+    // stays active, which Flutter's lifecycle doesn't report. key(bool) on
+    // each change, isKey answered; unattended runs never become key and
+    // report nothing (the player keeps them focused).
+    let windowChannel = FlutterMethodChannel(
+      name: "mcsm/window", binaryMessenger: flutterViewController.engine.binaryMessenger)
+    windowChannel.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "isKey", !unattended, let window = self else {
+        result(nil)
+        return
+      }
+      result(window.isKeyWindow)
+    }
     let center = NotificationCenter.default
+    if !unattended {
+      for (name, key) in [
+        (NSWindow.didBecomeKeyNotification, true), (NSWindow.didResignKeyNotification, false),
+      ] {
+        center.addObserver(forName: name, object: self, queue: .main) { _ in
+          windowChannel.invokeMethod("key", arguments: key)
+        }
+      }
+    }
     center.addObserver(
       forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
     ) { _ in hider.active = false }

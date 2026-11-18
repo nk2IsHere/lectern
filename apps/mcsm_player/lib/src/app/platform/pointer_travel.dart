@@ -32,6 +32,9 @@ class PointerTravel {
   /// Known timed warps a later-arriving event may still predate.
   final _warps = <({int time, double dx, double dy})>[];
 
+  /// The latest timed warp's time.
+  int _lastWarp = 0;
+
   TravelPoint? _last;
   TravelPoint? _sampled;
   bool _moved = false;
@@ -53,8 +56,17 @@ class PointerTravel {
   TravelPoint? get last => _last;
 
   /// A pointer event at ([x], [y]) in view points, made at [time] µs.
-  void event(double x, double y, int time) {
+  /// [back]: the pointer's first event after it was away (out of the view
+  /// or the window not key), where it is now whatever its stamp: macOS's
+  /// first events back can carry stamps from before warps made while the
+  /// player heard nothing, and shifting them by those warps moved the
+  /// cursor by all of them at once.
+  void event(double x, double y, int time, {bool back = false}) {
     var px = x, py = y;
+    if (back) {
+      _warps.clear();
+      if (time < _lastWarp) time = _lastWarp;
+    }
     for (final w in _warps) {
       if (time < w.time) {
         px += w.dx;
@@ -122,6 +134,7 @@ class PointerTravel {
       }
       return;
     }
+    if (time > _lastWarp) _lastWarp = time;
     final dx = tx - fromX, dy = ty - fromY;
     TravelPoint? shift(TravelPoint? p) => p == null || p.time >= time
         ? p

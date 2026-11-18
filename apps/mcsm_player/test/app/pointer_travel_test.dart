@@ -147,6 +147,34 @@ void main() {
     expect(at(t), (0.98, 0.6));
   });
 
+  test('back in the render area after warps the player heard no events '
+      "for, the pointer's first events count from where they are, whatever "
+      'their stamps', () {
+    // The owner's Ep201 run at 304.6-305.6 s: the window lost the key
+    // window, the pointer left the view, the reticle's warps went on (60
+    // points of jumps here, 276 there), and the first events back carried
+    // stamps from before those warps; the next fresh event moved the
+    // reticle by all of them at once.
+    final t = PointerTravel()..event(100, 50, 1000);
+    t.sample();
+    var id = t.set(0.5, 0.5);
+    t.warped(id, tx: 100, ty: 50, time: 2000, fromX: 140, fromY: 50);
+    id = t.set(0.5, 0.5);
+    t.warped(id, tx: 100, ty: 50, time: 3000, fromX: 120, fromY: 50);
+    // Back: two events at the centre stamped before those warps.
+    t.event(100, 50, 1500, back: true);
+    t.reenter((0.5, 0.5));
+    t.event(101, 50, 1600);
+    expect(at(t), (0.505, 0.5));
+    // A fresh event 2 points further on: 3 points from the re-entry.
+    t.event(103, 50, 4000);
+    expect(at(t), (0.515, 0.5));
+    // A warp answered now, asked before the pointer came back, moves
+    // nothing the re-entry placed.
+    t.warped(id, tx: 100, ty: 50, time: 2500, fromX: 130, fromY: 50);
+    expect(at(t), (0.515, 0.5));
+  });
+
   test('before any event there is no cursor', () {
     expect(PointerTravel().cursor(area, 1), isNull);
   });

@@ -42,6 +42,7 @@ import '../platform/metal_frames.dart';
 import '../platform/os_cursor.dart';
 import '../platform/pointer_travel.dart';
 import '../platform/viewport.dart';
+import '../platform/window_focus.dart';
 import '../run_trace.dart';
 import '../session/session.dart';
 
@@ -452,8 +453,21 @@ class _PlayerAppState extends State<PlayerApp>
     }
     widget.session.output?.setPaused(widget.debug.paused);
     widget.session.showCursor = true;
-    final state = WidgetsBinding.instance.lifecycleState;
-    _windowFocused = state == null || state == AppLifecycleState.resumed;
+    _focus.lifecycle(WidgetsBinding.instance.lifecycleState);
+    _windowChannel.setMethodCallHandler((call) async {
+      if (call.method == 'key' && call.arguments is bool) {
+        _keyWindow(call.arguments as bool);
+      }
+      return null;
+    });
+    // The runner's answer is null where it reports no key window (other
+    // platforms, unattended runs, which never become key).
+    _windowChannel
+        .invokeMethod<bool>('isKey')
+        .then((k) {
+          if (k != null && mounted) _keyWindow(k);
+        })
+        .catchError((_) {});
     // A scripted run plays as a focused window whatever the desktop's focus
     // (as capture runs do): the input gate would drop its events.
     s.sim.post(FocusOp(_windowFocused || s.sim.scripted));
@@ -462,15 +476,34 @@ class _PlayerAppState extends State<PlayerApp>
   /// The input gate follows the window's focus.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _windowFocused = state == AppLifecycleState.resumed;
+    if (_focus.lifecycle(state)) _focusChanged();
+  }
+
+  /// Windows' engine reports its view's focus (the key window on macOS is
+  /// the runner's "mcsm/window").
+  @override
+  void didChangeViewFocus(ui.ViewFocusEvent event) {
+    _keyWindow(event.state == ui.ViewFocusState.focused);
+  }
+
+  void _keyWindow(bool key) {
+    if (_focus.keyWindow(key)) _focusChanged();
+  }
+
+  void _focusChanged() {
     widget.session.sim.post(
       FocusOp(_windowFocused || widget.session.sim.scripted),
     );
+    // Back in focus, the pointer is wherever the user left it: the next
+    // event in the render area re-bases the drawn cursor, as a re-entry does
+    // (PointerTravel.reenter: a hidden cursor keeps its place).
+    if (_windowFocused) _outside = true;
   }
 
   /// The window has focus (the pointer warp needs it; scripted runs pass
   /// the input gate regardless).
-  bool _windowFocused = true;
+  bool get _windowFocused => _focus.focused;
+  final _focus = WindowFocus();
 
   // --- Input: Flutter events → the exe's engine events ---
   Size _size = Size.zero;
@@ -679,6 +712,7 @@ class _PlayerAppState extends State<PlayerApp>
     widget.session.onPhases = null;
     widget.session.onTiming = null;
     _gameFocus.dispose();
+    _windowChannel.setMethodCallHandler(null);
     WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
     _gc.stop();
