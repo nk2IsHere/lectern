@@ -436,9 +436,11 @@ class SliceRun {
       // and with or without the extension.
       for (final f in fileNames)
         if (f.toLowerCase().endsWith('.imap')) f,
-      // Files the season loads by names no constant holds (SliceSeason).
+      // Files the season loads by names no constant holds (SliceSeason),
+      // from the episode's boot or the main menu's (the episode select's
+      // pictures).
       for (final n in SliceSeason.of(inst.profile).extraRoots())
-        ?syms.nameOf(crc64OfName(n)),
+        ?input.nameOf(crc64OfName(n)),
     }.toList()..sort();
     final sliceName = ep == null ? _stem(main) : episodeSliceName(episode!);
     final dir = '$outRoot/slices/${safeFileName(sliceName)}';

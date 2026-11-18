@@ -81,6 +81,21 @@ class SliceSeason {
       'skM1_jesse201${clothes}_clothes.d3dtx',
     for (final suffix in ['A', 'B', 'C', 'D', 'E', 'F'])
       'skM1_jesse201_clothes${suffix}IronChestplate.d3dtx',
+    // The episode select names each episode's tile and panel pictures by
+    // concatenation, "ui_carouselElementEpisode_image" or
+    // "ui_carouselDisplay_image" .. "Episode" .. n, with "_jesse" ..
+    // PlayerChoice_Get() where that file exists (Menu_Episodes.lua
+    // addEpisodeElement, UI_CarouselElementEpisode.lua GetDisplayImage; n
+    // up to ui_episode_info.prop's Episode Count, 5).
+    for (final picture in [
+      'ui_carouselElementEpisode_image',
+      'ui_carouselDisplay_image',
+    ])
+      for (var n = 1; n <= 5; n++) ...[
+        '${picture}Episode$n.d3dtx',
+        for (var jesse = 1; jesse <= 12; jesse++)
+          '${picture}Episode${n}_jesse$jesse.d3dtx',
+      ],
   ];
 
   /// kJesseOutfits' clothes names besides the iron chestplate

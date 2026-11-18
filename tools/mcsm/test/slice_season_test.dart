@@ -56,6 +56,10 @@ void main() {
     // The recap's armour (PlayerChoice_SetArmor) and the iron chestplate.
     expect(roots, contains('skM1_jesse201MagnusArmor_clothes.d3dtx'));
     expect(roots, contains('skM1_jesse201_clothesAIronChestplate.d3dtx'));
-    expect(roots.where((r) => r.endsWith('.d3dtx')), hasLength(36));
+    // The episode select's tile and panel pictures, plain and per Jesse.
+    expect(roots, contains('ui_carouselElementEpisode_imageEpisode2.d3dtx'));
+    expect(roots, contains('ui_carouselDisplay_imageEpisode1_jesse12.d3dtx'));
+    expect(roots.where((r) => r.contains('_carousel')), hasLength(130));
+    expect(roots.where((r) => r.endsWith('.d3dtx')), hasLength(36 + 130));
   });
 }

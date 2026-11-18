@@ -148,10 +148,19 @@ MenuFiles? menuFiles(
     vfs.close();
     return null;
   }
-  final g = SliceWalk(
-    VfsSliceInput(vfs, names, registry: MetaTypeRegistry.of(inst.profile)),
-    language: language,
-  ).walk(scenes.first, addedScenes: scenes.skip(1).toList());
+  final g =
+      SliceWalk(
+        VfsSliceInput(vfs, names, registry: MetaTypeRegistry.of(inst.profile)),
+        language: language,
+      ).walk(
+        scenes.first,
+        addedScenes: scenes.skip(1).toList(),
+        // What the menu's Lua names by concatenation (SliceSeason.extraRoots).
+        extraRoots: [
+          for (final n in SliceSeason.of(inst.profile).extraRoots())
+            if (vfs.resolve(n) != null) n,
+        ],
+      );
   final sets = <String, String>{};
   for (final files in g.files.values) {
     for (final f in files) {
