@@ -748,10 +748,27 @@ Map<String, (TextureRef, SamplerState?)> _materialTextures(
     if (file != null)
       'Sampler_sMaterialInput$i': _file(
         f,
-        swaps?.textureFor(_stem(file)) ?? _stem(file),
+        swaps == null ? _stem(file) : _swapped(swaps, d.material, i, file),
         16,
       ),
 };
+
+/// The texture [swaps] draw for input [i] of [m], whose keys give it
+/// [file]. A swap names the material's own texture whatever the agent's
+/// keys put in its place: the episode select's panel picture is keyed to
+/// Episode 1's in its scene, and Lua's ShaderOverrideTexture of the mesh's
+/// own `ui_carouselDisplay_imageFrontHolder` shows each episode's
+/// [ORACLE2 ep201 menu, the episode select at Episode 5].
+String _swapped(TextureSwaps swaps, T3Material m, int i, String file) {
+  for (final t in m.slots[0]?.textures ?? const <MaterialTexture>[]) {
+    final own = t.file;
+    if (t.index != i || own == null) continue;
+    final stem = _stem(own);
+    final to = swaps.textureFor(stem);
+    if (!identical(to, stem)) return to;
+  }
+  return swaps.textureFor(_stem(file));
+}
 
 /// Whether [swaps] hide a batch of material [m]: one of its inputs' own
 /// textures is hidden (ShaderHideTexture, a chore's texture visibility).
