@@ -97,13 +97,16 @@ extension _WalkLua on _Walk {
         for (final a in agents) ?a.skeleton,
         for (final b in bindings) ?b.skeleton,
       };
-      // An animation a chore already binds to a skeleton is played there;
-      // only one with no skeleton binding at all waits for an agent the Lua
-      // picks.
-      final boundToSkeleton = {
-        for (final b in bindings)
-          if (b.skeleton != null) b.animation.toLowerCase(),
-      };
+      // An animation a chore already binds to a skeleton is played there
+      // (no search); the player's skeletons still get it below, as the Lua
+      // plays its `default` chores on the player too (Crafting.lua's
+      // placements, which Ep202's Jack and Vos also play in scene chores).
+      final boundTo = <String, List<String>>{};
+      for (final b in bindings) {
+        if (b.skeleton case final skl?) {
+          (boundTo[b.animation.toLowerCase()] ??= []).add(skl);
+        }
+      }
       final wanted = <String>{
         for (final x in gaps)
           if (x.reason.contains('runtime-only') &&
@@ -111,14 +114,13 @@ extension _WalkLua on _Walk {
             x.animation,
         for (final r in extraRoots)
           if (_ext(r) == 'anm') r,
-      }..removeWhere((a) => boundToSkeleton.contains(a.toLowerCase()));
+      };
       final have = {
         for (final b in bindings)
           if (b.skeleton != null)
             '${b.animation.toLowerCase()}|${b.skeleton!.toLowerCase()}',
       };
-      int shared(String a, String b) {
-        final x = _stem(a).toLowerCase(), y = _stem(b).toLowerCase();
+      int prefix(String x, String y) {
         var n = 0;
         while (n < x.length && n < y.length && x[n] == y[n]) {
           n++;
@@ -126,12 +128,33 @@ extension _WalkLua on _Walk {
         return n;
       }
 
+      // The rig's name also counts after a lower-case kind word following
+      // the rig prefix: skM1_action_zombieAttacksReuben is the zombie's
+      // (skM1_zombie201), not skM1_admin's by "skM1_a".
+      final kindWord = RegExp(r'^([A-Za-z0-9]+_)[a-z]+_(.+)$');
+      int shared(String a, String b) {
+        final x = _stem(a), y = _stem(b).toLowerCase();
+        final whole = prefix(x.toLowerCase(), y);
+        final m = kindWord.firstMatch(x);
+        if (m == null) return whole;
+        final rest = prefix('${m[1]}${m[2]}'.toLowerCase(), y);
+        return rest > whole ? rest : whole;
+      }
+
       final sorted = skeletons.toList()..sort();
       final players = _playerSkeletons().toList()..sort();
       for (final anm in wanted.toList()..sort()) {
         var best = (0, 0.0);
         var at = <String>[];
-        for (final skl in sorted) {
+        final bound = boundTo[anm.toLowerCase()];
+        if (bound != null) {
+          // The players measure against the chores' skeletons.
+          for (final skl in bound) {
+            final c = animCover(anm, skl);
+            if (c > best.$2) best = (0, c);
+          }
+        }
+        for (final skl in bound == null ? sorted : const <String>[]) {
           final c = animCover(anm, skl);
           if (c <= 0) continue;
           final score = (shared(anm, skl), c);

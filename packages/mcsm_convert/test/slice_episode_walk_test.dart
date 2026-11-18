@@ -424,4 +424,35 @@ void main() {
       ]),
     );
   });
+
+  test("an agent of a scene's chore that no scene holds is made at run "
+      'time: its clip is a prop clip, not a gap of that scene', () {
+    final g =
+        SliceWalk(
+          MemSource(
+            twoScenes(
+              files: {
+                'a.dlog': dlog([]),
+                'b.dlog': dlog(['x.chore']),
+                'x.chore': chore(
+                  agents: [
+                    ('defaultWeapon', [0]),
+                  ],
+                  resources: [('p.anm', null)],
+                ),
+              },
+            ),
+            extraNames: extra,
+          ),
+        ).walk(
+          'a.scene',
+          sceneSet: ['a.scene', 'b.scene'],
+          dialogScenes: {'b.dlog': 'b.scene'},
+        );
+    expect(
+      [for (final b in g.animations) (b.animation, b.skeleton, b.agent)],
+      [('p.anm', null, 'defaultWeapon')],
+    );
+    expect([for (final x in g.gaps) x.reason], ['not in scene (runtime-only)']);
+  });
 }

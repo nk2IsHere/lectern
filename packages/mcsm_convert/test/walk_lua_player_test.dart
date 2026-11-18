@@ -54,4 +54,87 @@ void main() {
   test('without a player only the name match binds it', () {
     expect(skeletons(walk(player: false)), {'skM1_mineRival.skl'});
   });
+
+  // Ep202: Jack and Vos play some placements in scene chores, which bound
+  // those clips to their rigs; Crafting.lua still plays them on Jesse.
+  test('a default clip a scene chore binds elsewhere binds to the player '
+      'too', () {
+    final g =
+        SliceWalk(
+          MemSource(
+            {
+              'a.scene': scene([
+                agent(
+                  'a.scene',
+                  ps([], {'Scene - Player': ('String', 'Jesse')}),
+                ),
+                agent('Jesse', ps(['skM1_jesse.prop'], {})),
+                agent('Jack', ps(['skM1_jack.prop'], {})),
+              ]),
+              'skM1_jesse.prop': character('skM1_jesse.skl', ['j.d3dmesh']),
+              'skM1_jack.prop': character('skM1_jack.skl', ['k.d3dmesh']),
+              'craft.chore': chore(
+                agents: [
+                  ('default', [0]),
+                ],
+                resources: [('skM1_mineCraftPlace.anm', null)],
+              ),
+              'jackCrafts.chore': chore(
+                agents: [
+                  ('Jack', [0]),
+                ],
+                resources: [('skM1_mineCraftPlace.anm', null)],
+              ),
+            },
+            extraNames: [
+              'skM1_jesse.skl',
+              'skM1_jack.skl',
+              'j.d3dmesh',
+              'k.d3dmesh',
+              'skM1_mineCraftPlace.anm',
+            ],
+          ),
+        ).walk(
+          'a.scene',
+          extraRoots: ['craft.chore', 'jackCrafts.chore'],
+          animCover: (anm, skl) => 1.0,
+        );
+    expect(skeletons(g), {'skM1_jack.skl', 'skM1_jesse.skl'});
+  });
+
+  test('the rig name counts after a kind word (action, idle)', () {
+    final g = SliceWalk(
+      MemSource(
+        {
+          'a.scene': scene([
+            agent('a.scene', ps([], {})),
+            agent('Admin', ps(['skM1_admin.prop'], {})),
+            agent('Zombie', ps(['skM1_zombie.prop'], {})),
+          ]),
+          'skM1_admin.prop': character('skM1_admin.skl', ['a.d3dmesh']),
+          'skM1_zombie.prop': character('skM1_zombie.skl', ['z.d3dmesh']),
+          'bite.chore': chore(
+            agents: [
+              ('default', [0]),
+            ],
+            resources: [('skM1_action_zombieBites.anm', null)],
+          ),
+        },
+        extraNames: [
+          'skM1_admin.skl',
+          'skM1_zombie.skl',
+          'a.d3dmesh',
+          'z.d3dmesh',
+          'skM1_action_zombieBites.anm',
+        ],
+      ),
+    ).walk('a.scene', extraRoots: ['bite.chore'], animCover: (anm, skl) => 1.0);
+    expect(
+      {
+        for (final b in g.animations)
+          if (b.animation == 'skM1_action_zombieBites.anm') b.skeleton,
+      },
+      {'skM1_zombie.skl'},
+    );
+  });
 }

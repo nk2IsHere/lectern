@@ -57,21 +57,26 @@ extension _WalkBinds on _Walk {
         if (!threeDKeys.contains(key)) ?value[low],
     ];
     if (global.isNotEmpty) return bindTo(anm, global.last, via);
-    if (scene != null) {
-      unresolved.add(
-        Unresolved(agentName, 'agent', via, 'not in scene $scene'),
-      );
-      gaps.add(ClipGap(anm, agentName, via, 'not in scene $scene'));
-      return;
-    }
     final candidates = [
       for (final sc in threeD) ?byScene[sc.toLowerCase()]?[low],
     ];
+    // An agent no scene of the slice holds is made at run time, whatever
+    // scene the chore plays in: a combat chore's `default` and
+    // `defaultWeapon`, which the combat Lua's ChorePlay remaps to the
+    // fighter and the weapon it holds, and `obj_snowball201A`…, which
+    // CombatSnowGolemAI.lua remaps to the golem's projectiles. [LOCAL]
     if (candidates.isEmpty) {
       unresolved.add(
         Unresolved(agentName, 'agent', via, 'not in scene (runtime-only)'),
       );
       _runtimeOnly(anm, agentName, via);
+      return;
+    }
+    if (scene != null) {
+      unresolved.add(
+        Unresolved(agentName, 'agent', via, 'not in scene $scene'),
+      );
+      gaps.add(ClipGap(anm, agentName, via, 'not in scene $scene'));
       return;
     }
     // The chore's scene is unknown: it may play in any of them.
