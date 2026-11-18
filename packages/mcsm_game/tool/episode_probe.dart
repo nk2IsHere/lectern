@@ -32,13 +32,15 @@ every math.random the same), so 0 is refused.
 carry on with the route script and the autopilot. --god: the debug god
 mode. --patient: the autopilot as the player's live one plays (late QTE
 answers, struggles at a player's pace). --combat: while ui_combat is up, a 1.5 s left-button hold every
-2 s (a bow shot or a sword swing), and a right click (weapon switch)
-every 20 s of the same fight.
+2 s (a bow shot or a sword swing), a right click (weapon switch)
+every 20 s of the same fight, and each second, an S2 combat target
+over 2.2 m away (ranged enemies) a path towards it.
 --freewalk[=s]: when nothing has progressed for s seconds (default 8),
 select the next untried registered choice of a running dialog directly
 (DlgSelectChoice, as Reticle_OnChoicesAvailable does after the walk-to
 and use, or walks into the least-tried enabled dialog trigger; an
-untimed dialog choice on screen takes the least-tried option):
+untimed dialog choice on screen takes the least-tried option, by the
+shown buttons' indices, which S2 maps from the bottom):
 free-walk hubs and untimed choices advance without a route.
 Chored movement: W, D, S or A held in turn until the chore advances.
 Peek (Peek.lua, eModePeek): the least-tried shown direction is tapped
@@ -46,6 +48,8 @@ Peek (Peek.lua, eModePeek): the least-tried shown direction is tapped
 such as the maze's "Quickly, Jesse!") is no progress, and an ambient
 exchange (an `_amb_` chore: a timed beat the player acts in, e.g. the
 lab's douse-a-friend reticle) doesn't hold the driver back.
+S2's free build (Build.lua, eModeFreeBuild): completed as it stands a
+second after it opens (Build_OnComplete).
 InventorySelection (a station that asks for an inventory item): Down
 selects the next item, a click presents it.
 Crafting (Crafting.lua, eModeCrafting): the open recipe (the first one
