@@ -302,6 +302,24 @@ void bindBootApi(LuaContext ctx) {
     return 0;
   });
 
+  // Whether the resource system can load the named file: a file of the
+  // slice (the episode select picks each episode's pictures for the
+  // player's Jesse by it). A path (the home directory's files) answers
+  // false, as the store keeps none of them (formats/s2/bindings.md "The
+  // boot").
+  mc2('FileExists', (L) {
+    final n = L.toStr(1);
+    L.setTop(0);
+    L.push(
+      n != null &&
+          !n.contains('/') &&
+          !n.contains(r'\') &&
+          !n.contains(':') &&
+          s.resourceName(n) != null,
+    );
+    return 1;
+  });
+
   // ResourceSetReconfigure({set = true|false|priority, ...}): every existing
   // set asked on that is off, with a number for its priority, and every
   // one asked off that is on, applied together.

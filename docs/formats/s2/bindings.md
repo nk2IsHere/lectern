@@ -37,6 +37,8 @@ The port's bindings traced in Minecraft2.exe live in their domain files under `p
 - `ResourceSetGetAll(name, dynamic, bootable, sticky)` lists the sets with the asked flags (bit 2 dynamic, 3 bootable, 4 sticky, as `ResourceSetIsDynamic`, `IsBootable`, `IsSticky` test them), as Symbols in Symbol order; with a name it lists none. [EXE2 0x1404d1c80, 0x1404d1420, 0x1404d1370, 0x1404d14d0]
 - `PlatformGetGPUQuality` (2, 3 or 4 by an adapter score) and `PlatformGetGPUMemoryQuality` answer 4 and 4 on the oracle's card, which the port gives every player as a ruling; `PlatformGetGPUMemory` there is 4096. [EXE2 0x1404f22a0, 0x1404f2380]
 - `ResourceEnableLowQualityPreload(on)` sets the preload packages' low-quality flag. [EXE2 0x1404d0170]
+- `FileExists(name)` is whether the resource system can load the file: true for the episode select's pictures (`ui_carouselElementEpisode_imageEpisode1.d3dtx`, its `_jesse1` form, `ui_carouselDisplay_imageEpisode1_jesse7.d3dtx`), `ui_menu.dlog` and a file of an enabled episode set, false for a file only a set that is off holds (Ep205's `adv_beaconTownTwisted.scene` with Minecraft205 off), a name without its extension or one no archive has; case does not matter. [ORACLE2 boot values, the menu after a run]
+  The port answers true for a file the slice holds and false for a path (the home directory's files, which the store keeps none of); S1's sessions keep their constant false.
 - With these, S2's boot scripts run through and the treasure room's scene script opens its scene.
 
 ## The menus [EXE2 0x14024ade0, 0x14024acd0, 0x14024b710, 0x14024b260, 0x140249870] [LOCAL Menu_Main.lua, Menu_Languages.lua]
