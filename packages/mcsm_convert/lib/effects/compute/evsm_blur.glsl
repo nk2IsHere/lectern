@@ -48,6 +48,8 @@ void store(ivec2 id, vec4 v) {
 // Blur0: the moments as they are.
 void shaderMain() {
   ivec2 id = ivec2(gl_GlobalInvocationID.xy);
+  // The last group along x overhangs a 504 or 244 map.
+  if (id.x > LAST) return;
   ivec2 at = id + ivec2(Simple.sCopyOffset);
   vec4 a = moments(depthSample(at, 1)) * 0.5;
   store(id, fma(moments(depthSample(at, 0)), vec4(0.5), a));

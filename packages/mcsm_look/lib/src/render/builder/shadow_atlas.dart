@@ -205,6 +205,18 @@ double shadowFilterRadius(double softness, double area, double side) =>
     _f(_f(_f(_f(softness) * 0.5) * _f(side)) / ucrt.sqrtf(_f(area)));
 
 /// The moment blur a filter radius draws with: Blur1–Blur4, the radius
-/// rounded up and kept to 4. [ORACLE2 ep201 Treasure Room Intro: radius 4.5
-/// draws Blur4, first choice: 2.67 Blur3] [INF]
-int shadowBlur(double radius) => radius.ceil().clamp(1, 4);
+/// rounded up and kept to 4 [ORACLE2 ep201 Treasure Room Intro: radius 4.5
+/// draws Blur4, first choice: 2.67 Blur3] [INF]; 0 for no radius (Shadow
+/// Softness 0: the sea temple's box lights and craft light), which is
+/// CS_EnvLightMakeEVSM_Blur0, the moments as they are in one dispatch.
+/// Blur1–4's weights divide by twice the radius: at 0 they are NaN and
+/// the map comes out empty, the light's whole reach in shadow. [INF]
+int shadowBlur(double radius) => radius > 0 ? radius.ceil().clamp(1, 4) : 0;
+
+/// CS_EnvLightMakeEVSM_Blur0's groups for a map [side] wide: a texel a
+/// thread, 256 threads a group along x.
+List<int> unblurredGroups(int side) => switch (side) {
+  1024 => const [4, 1024, 1],
+  504 => const [2, 504, 1],
+  _ => const [1, 244, 1],
+};

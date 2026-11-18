@@ -340,19 +340,47 @@ void _lightPasses(
       k.programsBlur != blur ||
       k.programsSide != side ||
       k.h == null ||
-      k.v == null) {
+      (k.v == null && blur != 0)) {
     k
       ..programsOf = f.index
       ..programsBlur = blur
       ..programsSide = side
-      ..h = c.programOrNull('CS_EnvLightMakeEVSM_Blur${blur}_H', [
-        'SHADOW_INPUT_2x',
-        ..._resolution(side),
-      ])
-      ..v = c.programOrNull('CS_EnvLightMakeEVSM_Blur${blur}_V', [
-        'POST_TEXTURE_ARRAY',
-        ..._resolution(side),
-      ]);
+      ..h = c.programOrNull(
+        blur == 0
+            ? 'CS_EnvLightMakeEVSM_Blur0'
+            : 'CS_EnvLightMakeEVSM_Blur${blur}_H',
+        [
+          'SHADOW_INPUT_2x',
+          if (blur == 0) 'POST_TEXTURE_ARRAY',
+          ..._resolution(side),
+        ],
+      )
+      ..v = blur == 0
+          ? null
+          : c.programOrNull('CS_EnvLightMakeEVSM_Blur${blur}_V', [
+              'POST_TEXTURE_ARRAY',
+              ..._resolution(side),
+            ]);
+  }
+  if (blur == 0) {
+    // No blur: the map's moments straight into the light's atlas cell.
+    if (k.h case final h?) {
+      d.dispatch(
+        k.blurH,
+        h,
+        unblurredGroups(side),
+        blocks: k.hBlocks
+          ..['BufferCamera'] = cellCamera
+          ..['BufferSimple'] = simple
+          ..['BufferShadow'] = shadow,
+        textures: k.hTextures
+          ..['Sampler_sPostOutput0'] = PostDraws.tex(map)
+          ..['Sampler_sPostInput1'] = PostDraws.tex(map),
+        storage: k.hStorage
+          ..['u0'] = PostDraws.image(TargetNames.shadowAtlas, layer),
+      );
+    }
+    return;
   }
   if (k.h case final h?) {
     d.dispatch(

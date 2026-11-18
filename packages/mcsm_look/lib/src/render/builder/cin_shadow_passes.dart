@@ -409,29 +409,49 @@ void _rigPasses(BuildFrame f, CinRig rig, List<MeshDraw> draws, _RigSlot s) {
   if (!identical(s.programsOf, f.index) ||
       s.programsBlur != blur ||
       s.h == null ||
-      s.v == null) {
+      (s.v == null && blur != 0)) {
     s
       ..programsOf = f.index
       ..programsBlur = blur
-      ..h = c.programOrNull('CS_EnvLightMakeEVSM_Blur${blur}_H', [
-        'SHADOW_RESOLUTION_MED',
-      ])
-      ..v = c.programOrNull('CS_EnvLightMakeEVSM_Blur${blur}_V', [
-        'SHADOW_RESOLUTION_MED',
-      ]);
+      ..h = c.programOrNull(
+        blur == 0
+            ? 'CS_EnvLightMakeEVSM_Blur0'
+            : 'CS_EnvLightMakeEVSM_Blur${blur}_H',
+        ['SHADOW_RESOLUTION_MED'],
+      )
+      ..v = blur == 0
+          ? null
+          : c.programOrNull('CS_EnvLightMakeEVSM_Blur${blur}_V', [
+              'SHADOW_RESOLUTION_MED',
+            ]);
   }
-  final d = PostDraws(f)
-    ..dispatch(
+  final d = PostDraws(f);
+  if (blur == 0) {
+    // No blur (CinRig - Shadow Softness 0): the map's moments as they are.
+    d.dispatch(
       s.blurH,
       s.h,
-      const [1, _side, 1],
+      unblurredGroups(_side),
       blocks: s.hBlocks
         ..['BufferCamera'] = camBytes
         ..['BufferSimple'] = sharedBufferSimple(f.index.members[11]!).bytes
         ..['BufferShadow'] = shadow,
       textures: s.hTextures..['Sampler_sPostOutput0'] = PostDraws.tex(map),
-      storage: s.hStorage..['u0'] = PostDraws.image(temp),
+      storage: s.hStorage..['u0'] = PostDraws.image(out),
     );
+    return;
+  }
+  d.dispatch(
+    s.blurH,
+    s.h,
+    const [1, _side, 1],
+    blocks: s.hBlocks
+      ..['BufferCamera'] = camBytes
+      ..['BufferSimple'] = sharedBufferSimple(f.index.members[11]!).bytes
+      ..['BufferShadow'] = shadow,
+    textures: s.hTextures..['Sampler_sPostOutput0'] = PostDraws.tex(map),
+    storage: s.hStorage..['u0'] = PostDraws.image(temp),
+  );
   d.dispatch(
     s.blurV,
     s.v,
