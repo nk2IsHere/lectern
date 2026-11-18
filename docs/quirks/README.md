@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-149 entries.
+150 entries.
 
 ## ep101
 
@@ -157,6 +157,7 @@ Residual differences found only by frame comparison go to [known-differences](..
 | [Q-ep201-nurm-folded-hand](Q-ep201-nurm-folded-hand.md) | faithful | Ep201 adv_seaTempleInteriorCenter, env_seaTempleInterior_center_cs_powerfulArtifact_1 about 18.1–18.5 s (Nurm's line before Jack reads the runes) | Nurm's hand shows through his folded arms in the close shot of the powerful artifact talk |
 | [Q-ep201-pan-camera-first-entry-pitch](Q-ep201-pan-camera-first-entry-pitch.md) | faithful | Ep201 adv_beaconTown free walk, cam_nav_180 (from cam_nav_approachingGate), and any pan camera entered while another is active | The first walk into a pan camera's area looks up or down by the launch's string-hash seed |
 | [Q-ep201-pan-camera-reentry-swing](Q-ep201-pan-camera-reentry-swing.md) | faithful | Ep201 adv_beaconTown free walk, cam_nav_180 (from cam_nav_approachingGate) | Walking back into a pan camera's area shows its old aim and swings round to Jesse |
+| [Q-ep201-prismarine-soldier-noisy-skin](Q-ep201-prismarine-soldier-noisy-skin.md) | faithful | Ep201 adv_seaTempleInterior, the `Prismarine Soldiers` statues (e.g. the zoomed shot of env_seaTempleInterior_cs_EXIT_1 after the door puzzle) | The sea temple's prismarine soldiers have a speckled, noisy-looking skin up close |
 | [Q-ep201-prismarine-taunt-line-cut](Q-ep201-prismarine-taunt-line-cut.md) | faithful | Ep201 adv_seaTempleInteriorCenter, env_seaTempleInterior_escape_cs_prismarineCombat_1 at 29.51–33.69 s (line 386064407) | Jesse's "Proud of how tall you are?" taunt is cut a second before its end |
 | [Q-ep201-pyramid-jump-scare-sounds](Q-ep201-pyramid-jump-scare-sounds.md) | faithful | Ep201 adv_caveWonders, env_caveWonders_amb_fallingSand_1 into env_caveWonders_amb_grabLip_1 (the E prompt as Jesse jumps) | Jumping off the pyramid, the falling-sand sounds stop at once and the riser stinger comes in full mid-build |
 | [Q-ep201-rival-town-near-clip-jesse](Q-ep201-rival-town-near-clip-jesse.md) | faithful | Ep201 adv_rivalTown, env_rivalTown_cs_Enter_20 (Petra's "Wow, this is super impressive"), from about 2 s | Arriving in Rival Town, the over-the-shoulder shot cuts into the back of Jesse's head |
