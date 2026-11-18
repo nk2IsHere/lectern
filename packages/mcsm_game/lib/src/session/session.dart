@@ -156,16 +156,28 @@ class GameSession implements SceneHooks {
   /// replays).
   final UserStore? store;
 
-  /// A debug god mode (the player's toggle, not the exe's): S1's own
-  /// switches, set each frame before the scripts run — the "Enable God
-  /// Mode" pref (Struggle.lua mashes for the player) and every combat
-  /// player's post-hit invincibility window held open (Combat.lua skips
-  /// hits on an agent with `bCombatPostHitInvincibility` until "Post Hit
-  /// Invincibility Time" after its `combatHitTime`). Recorded per frame.
+  /// A debug god mode (the player's toggle, not the exe's): the game's own
+  /// switches, set each frame before the scripts run and recorded per frame.
+  /// - The "Enable God Mode" pref: Struggle.lua and StruggleQTE.lua mash
+  ///   for the player; S2's CombatPlayer_Damaged splashes without damage.
+  /// - S1: every combat player's post-hit invincibility window held open
+  ///   (Combat.lua skips hits on `bCombatPostHitInvincibility` until "Post
+  ///   Hit Invincibility Time" after `combatHitTime`).
+  /// - S2: every combat player's stamina held full (a dodge drains it),
+  ///   and "Combat Character - Is Invincible" (the dodge's switch) held on
+  ///   while a scene has set the player's "Combat Character - Damaged
+  ///   Function" to its own, which takes health without asking the pref.
   bool godMode = false;
   bool _godWasOn = false;
   LuaContext? _godLua;
-  Object? _godFn;
+  Object? _godFn, _godFn2, _godOff2;
+
+  /// With [godMode] on, the "Enable God Mode" pref stays off: the pref makes
+  /// Struggle.lua (S2: StruggleQTE.lua) mash every frame and end the
+  /// struggle at 95 % without its finishing prompt, so whoever plays a
+  /// struggle to be watched (the patient [Autopilot]) sets this while it
+  /// lasts. Recorded per frame.
+  bool godNoMash = false;
 
   /// The input gate, cursor 0, the rollover, held keys and the pad.
   final controls = SessionInput();

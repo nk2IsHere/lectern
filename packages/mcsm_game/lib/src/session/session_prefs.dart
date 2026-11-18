@@ -5,42 +5,85 @@ part of 'session.dart';
 extension GameSessionPrefs on GameSession {
   void _applyGodMode() {
     final crc = symbolOfLua('Enable God Mode');
+    final pref = godMode && !godNoMash;
     if (prefs.has(crc)) {
-      lua.writeProp(prefs, crc, godMode);
+      lua.writeProp(prefs, crc, pref);
     } else {
-      prefs.setLocal(crc, 'bool', godMode);
+      prefs.setLocal(crc, 'bool', pref);
     }
+    final wasOn = _godWasOn;
     _godWasOn = godMode;
-    if (!godMode) return;
+    if (!godMode && !wasOn) return;
     if (!identical(_godLua, lua)) {
       _godLua = lua;
-      _godFn = lua.sm
-          .pcallMain(
-            lua.vm.load(
-              utf8.encode('''
-                return function(name)
-                  local a = AgentFind(name)
-                  if a then
-                    a.bCombatPostHitInvincibility = true
-                    a.combatHitTime = GetTotalTime()
-                  end
-                end
-              '''),
-              '=godmode',
-            ),
-            const [],
-          )
-          .firstOrNull;
+      final fns = lua.sm.pcallMain(
+        lua.vm.load(utf8.encode(_godChunk), '=godmode'),
+        const [],
+      );
+      _godFn = fns.firstOrNull;
+      _godFn2 = fns.length > 1 ? fns[1] : null;
+      _godOff2 = fns.length > 2 ? fns[2] : null;
     }
-    final player = symbolOfLua('Combat Player - Hurt Box Agent');
     for (final scene in scenes.active) {
       for (final a in scene.agents) {
-        if (a.alive && propsOf(a).has(player)) {
-          lua.sm.pcallMain(_godFn, [a.name]);
-        }
+        if (!a.alive) continue;
+        final props = propsOf(a);
+        final fn = props.has(_godPlayer)
+            ? (godMode ? _godFn : null)
+            : props.has(_godPlayer2)
+            ? (godMode ? _godFn2 : _godOff2)
+            : null;
+        if (fn != null) lua.sm.pcallMain(fn, [a.name]);
       }
     }
   }
+
+  /// A combat player: S1's combat_player.prop, S2's combatPlayer.prop.
+  static final _godPlayer = symbolOfLua('Combat Player - Hurt Box Agent');
+  static final _godPlayer2 = symbolOfLua('Combat Player - Stamina Max');
+
+  /// God mode's own writes on a combat player, by name: S1's, S2's, and
+  /// S2's undone when god mode goes off. Its own invincibility ends with
+  /// the scene's damaged function (back to false, the key's default in
+  /// CombatCharacter.lua, as a cancelled dodge sets it).
+  static const _godChunk = '''
+    local kStamina = "Combat Player - Current Stamina"
+    local kInvincible = "Combat Character - Is Invincible"
+    local own = function(a)
+      return AgentGetProperty(a, "Combat Character - Damaged Function")
+        ~= "CombatPlayer_Damaged"
+    end
+    local release = function(a)
+      if a.bGodInvincible then
+        a.bGodInvincible = nil
+        AgentSetProperty(a, kInvincible, false)
+      end
+    end
+    return function(name)
+      local a = AgentFind(name)
+      if a then
+        a.bCombatPostHitInvincibility = true
+        a.combatHitTime = GetTotalTime()
+      end
+    end, function(name)
+      local a = AgentFind(name)
+      if not a then return end
+      local max = AgentGetProperty(a, "Combat Player - Stamina Max")
+      local now = AgentGetProperty(a, kStamina)
+      if max and now and now < max then AgentSetProperty(a, kStamina, max) end
+      if own(a) then
+        if not AgentGetProperty(a, kInvincible) then
+          AgentSetProperty(a, kInvincible, true)
+          a.bGodInvincible = true
+        end
+      else
+        release(a)
+      end
+    end, function(name)
+      local a = AgentFind(name)
+      if a then release(a) end
+    end
+  ''';
 
   /// The prefs key S1 keeps the setting in.
   static final renderQualityKey = symbolOfLua('Render Quality');

@@ -54,7 +54,18 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 - Input follows the exe: queue and platform remap, the focus gate, dispatch at step 6, one Lua thread per mapping; the pad poll runs at the start of the dispatch ([player](player.md)).
 - Free walk uses walk boxes, `PathTo`/`PathMover`, the WalkAnimator with base layers (idle, face, eyes at −1000) for every agent whose props inherit `module_walk_animator.prop`, nav cams, triggers and the reticle.
 - The slice ends at the first `SceneOpen` of a scene the slice lacks.
-- The autopilot reads S1's own struggle and QTE state and presses the prompts after a 0.1 s reaction; it runs in fast-forwards, from the F1 panel and with `--autopilot=on`.
+- The autopilot reads the game's own struggle and QTE state (Struggle.lua and ButtonMash.lua, S2's StruggleQTE.lua, QuickTimeEvent.lua) and presses what a player would; it runs in fast-forwards, from the F1 panel and with `--autopilot=on`.
+  - Quick (fast-forwards, tools, tests): a prompt is answered 0.1 s after it shows and a struggle mashed every 0.1 s.
+  - Patient (the player's live one, `Autopilot.patient`; the probe's `--patient`): a QTE prompt is answered 0.25 s before its window closes, by QuickTimeEvent.lua's own table of the chore's prompt keys (a success jumps the cutscene to its marker, so an early answer cuts the lead-in short); a struggle starts 0.5 s after its prompt and fills over about 4 s (its chore is scrubbed by the percentage), and its finishing prompt is taken 0.5 s after it shows.
+    A prompt whose window the script keeps no times for is answered after 0.1 s as in quick play; one whose time stands still, after 0.75 s.
+    Of S2's struggles only the button kind is played (circle and waggle take a pointer).
+- God mode (the F1 panel's toggle, ours, not the exe's) sets the game's own switches each frame before the scripts run, and is recorded in the route.
+  - The "Enable God Mode" pref: Struggle.lua and StruggleQTE.lua mash every frame and end the struggle at 95 % without its finishing prompt; S2's CombatPlayer_Damaged shows the damage splash without the damage.
+    While the patient autopilot plays a struggle the pref stays off (`GameSession.godNoMash`, the route's `godNoMash`), so the struggle is seen whole.
+  - S1: the combat player's post-hit invincibility window held open.
+  - S2: the combat player's stamina held at its maximum; and while a scene has given the player its own damaged function, which takes health without asking the pref (CaveWondersTunnels' free-run spiders), "Combat Character - Is Invincible" held on.
+  - Not held: health a cutscene sets, and the panic meter (a timer its chore keys).
+  - Checked on Ep201's debug starts with the episode probe (`--god`, `--watch`): the zombie fight (health 10 → 7 without, 10 with; stamina drained by 30 a second back at 100), the tunnels' free run (9 without, 10 with).
 
 ### Saves and choices across episodes
 

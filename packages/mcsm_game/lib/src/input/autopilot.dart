@@ -4,6 +4,8 @@
 // properties) and posts the presses a player would — mashing, the finishing
 // move, each prompted QTE key or agent. A debugging aid for fast-forward and
 // tests; the game logic it drives is the shipped Lua.
+import 'dart:convert';
+
 import 'package:mcsm_lua/mcsm_lua.dart' show LuaFunction;
 
 import '../lua/objects.dart' show symbolOfLua;
@@ -27,7 +29,33 @@ class Autopilot {
     this.qteInterval = 0.25,
     this.reaction = 0.1,
     this.pad = false,
+    this.patient = false,
   });
+
+  /// Plays for someone watching (the player's live autopilot), not as fast
+  /// as the prompts allow, so what a prompt interrupts is seen whole.
+  /// - A QTE prompt is answered [lateMargin] before its window closes (a
+  ///   success jumps the cutscene on, QTE_JumpToNextMarker); one whose
+  ///   window's time stands still, [stalledWait] after it showed; one the
+  ///   game's Lua keeps no times for, after [reaction] as ever.
+  /// - A struggle starts [struggleLeadIn] after its prompt and fills over
+  ///   [struggleTime] (its chore is scrubbed by the percentage): a press
+  ///   whenever the percentage is under that ramp, and every [keepAlive]
+  ///   seconds at the least. Its finishing prompt is taken [finishWait]
+  ///   after it shows. Under god mode `godNoMash` keeps the game's own
+  ///   mashing out of it.
+  bool patient;
+
+  /// [patient]'s times in seconds. The finishing prompt stays up for 2 s
+  /// (Struggle.lua's and StruggleQTE.lua's kDeathBlowDefaultTime), a
+  /// struggle left unmashed is lost after 1.5 s at zero, and one not mashed
+  /// for 0.6 s falls back to its start ("Struggle - Max Time Between
+  /// Mashes"; S2's kMaxTimeBetweenMashes). [stalledWait] is the tool
+  /// build's own god mode's (QuickTimeEvent.lua: Sleep(0.75), then
+  /// ExecuteAction).
+  static const lateMargin = 0.25, stalledWait = 0.75;
+  static const struggleLeadIn = 0.5, struggleTime = 4.0, keepAlive = 0.45;
+  static const finishWait = 0.5;
 
   /// Play with the game pad instead of the keyboard: A mashes, the finishing
   /// move takes the face button its prompt shows, QTE directions take the
@@ -55,7 +83,7 @@ class Autopilot {
   final _seen = <String, (String, double)>{};
 
   /// When each QTE agent last showed a prompt.
-  final _shown = <String, double>{};
+  final _shownAt = <String, double>{};
 
   /// Presses posted so far (diagnostics, tests).
   int mashes = 0, qtePresses = 0, finishes = 0;
@@ -63,12 +91,123 @@ class Autopilot {
   final _release = <InputEvent>[];
   double _lastMash = -1e9, _lastQte = -1e9, _lastFinish = -1e9;
 
+  /// When the running struggle and its finishing prompt were first seen
+  /// (negative: none).
+  double _struggleSince = -1, _finishSince = -1;
+
+  /// The struggle's percentage when it was first seen ([patient]'s ramp
+  /// starts there).
+  double _struggleFrom = 0;
+
+  /// Each QTE agent's window time left at the last look ([patient]).
+  final _left = <String, double>{};
+
   late final _mashEnabled = symbolOfLua('Button Mash - Enabled');
+  late final _percent = symbolOfLua('Button Mash - Current Percentage');
   late final _complete = symbolOfLua('Struggle - Complete');
   late final _showing = symbolOfLua('QTE - Showing Next Prompt');
   late final _index = symbolOfLua('QTE Prompt - Current Index (Read Only)');
   late final _alt = symbolOfLua('QTE - UI Enable Alt Keyboard Keys');
   late final _visible = symbolOfLua('Runtime: Visible');
+
+  // S2's StruggleQTE.lua.
+  late final _struggle2 = symbolOfLua('Struggle - Enabled');
+  late final _paused2 = symbolOfLua('Struggle - Paused');
+  late final _type2 = symbolOfLua('Struggle - Type');
+  late final _percent2 = symbolOfLua('Struggle - Current Percentage');
+  late final _mesh = symbolOfLua('D3D Mesh');
+
+  /// A ScriptEnum:StruggleType value of "Button" (the default).
+  static bool _isButton(Object? type) => switch (type) {
+    {'mCurValue': final String kind} => kind == 'Button',
+    final String kind => kind == 'Button',
+    _ => true,
+  };
+
+  bool _shown(GameAgent? a) =>
+      a != null && a.alive && !a.hidden && _value(a, _visible) != false;
+
+  /// S2's finishing prompt (StruggleQTE.lua's SetDeathBlowPrompt restores
+  /// it, on screen or in the world).
+  GameAgent? _finish2() {
+    for (final n in const [
+      'ui_quicktimeEvent_struggleMashFinish',
+      'ui_quicktimeEventInworld_struggleMashFinish',
+    ]) {
+      final a = session.scenes.findAgent(n);
+      if (_shown(a)) return a;
+    }
+    return null;
+  }
+
+  /// The pad button S2's finishing prompt shows (GetPromptMesh's meshes).
+  int _padFinish2(GameAgent finish) {
+    final mesh = '${_value(finish, _mesh)}'.toLowerCase();
+    return mesh.contains('facebuttonright')
+        ? PadState.buttonB
+        : mesh.contains('facebuttonleft')
+        ? PadState.buttonX
+        : mesh.contains('facebuttonup')
+        ? PadState.buttonY
+        : PadState.buttonA;
+  }
+
+  LuaContext? _lua;
+  Object? _leftFn;
+
+  /// The time left in [a]'s prompt window, from the QTE script's own table
+  /// of its chore's "QTE - Showing Next Prompt" keys (`agent.promptKeys`,
+  /// read on `agent.actionController`'s time as its timed buttons read
+  /// it); null when the script keeps none for this prompt.
+  double? _windowLeft(GameAgent a) {
+    final lua = session.lua;
+    if (!identical(_lua, lua)) {
+      _lua = lua;
+      _leftFn = lua.sm
+          .pcallMain(
+            lua.vm.load(utf8.encode(_leftChunk), '=autopilot'),
+            const [],
+          )
+          .firstOrNull;
+    }
+    return switch (lua.sm.pcallMain(_leftFn, [a.name]).firstOrNull) {
+      final num n => n.toDouble(),
+      _ => null,
+    };
+  }
+
+  static const _leftChunk = '''
+    return function(name)
+      local a = AgentFind(name)
+      local c = a and a.actionController
+      if not c or not a.promptKeys then return end
+      local now = ControllerGetTime(c)
+      for _, key in ipairs(a.promptKeys) do
+        if key[3] == false and key[2] > now then return key[2] - now end
+      end
+      return ControllerGetLength(c) - now
+    end
+  ''';
+
+  /// [patient]: whether the struggle at [percent] takes no press now.
+  bool _held(double t, double? percent) {
+    final since = t - _struggleSince - struggleLeadIn;
+    if (since < 0) return true;
+    if (percent == null || t - _lastMash >= keepAlive) return false;
+    final ramp = _struggleFrom + since * (1 - _struggleFrom) / struggleTime;
+    return percent >= ramp;
+  }
+
+  /// [patient]: whether [a]'s prompt, shown for [waited] seconds, is left
+  /// up a while longer.
+  bool _early(GameAgent a, double waited) {
+    final left = _windowLeft(a);
+    if (left == null) return false;
+    final last = _left[a.name];
+    _left[a.name] = left;
+    final runs = last == null || left < last - 1e-6;
+    return runs ? left > lateMargin : waited < stalledWait;
+  }
 
   Object? _value(GameAgent a, int key) => session.propsOf(a).get(key)?.value;
 
@@ -168,43 +307,73 @@ class Autopilot {
     }
     _placed = null;
     final t = s.runtime.time;
-    var struggling = false;
+    // A struggle in progress: S1's (Struggle_Enter … Finish/Exit), S2's
+    // (StruggleQTE_Enter … Finish; only its button kind takes keys).
+    var struggling = false, struggling2 = false, full2 = false;
+    double? percent;
     for (final a in _agents) {
-      // A struggle in progress (Struggle_Enter … Finish/Exit).
       if (_value(a, _mashEnabled) == true && _value(a, _complete) != true) {
         struggling = true;
+        if (_value(a, _percent) case final num n) percent = n.toDouble();
+      }
+      if (_value(a, _struggle2) == true &&
+          _value(a, _paused2) != true &&
+          _isButton(_value(a, _type2))) {
+        struggling2 = true;
+        // DoTheMash sets it to 1.01 past 90 %.
+        if (_value(a, _percent2) case final num n) {
+          percent = n.toDouble();
+          full2 = n >= 1;
+        }
       }
     }
+    if (struggling || struggling2) {
+      if (_struggleSince < 0) {
+        _struggleSince = t;
+        _struggleFrom = percent ?? 0;
+      }
+    } else {
+      _struggleSince = _finishSince = -1;
+    }
+    s.godNoMash = patient && (struggling || struggling2);
     // The finishing move's prompt (ui_struggle_mashFinish*: buttonFinishX/Y/B
     // shown) takes E (Struggle_OnDeathBlowB; any death-blow key with the
     // cursor).
     final finish = s.scenes.findAgent('ui_struggle_buttonFinishX');
+    final finish2 = struggling2 && full2 ? _finish2() : null;
     final finishShown =
-        finish != null &&
-        finish.alive &&
-        !finish.hidden &&
-        _value(finish, _visible) != false;
+        (struggling2 ? false : _shown(finish)) || finish2 != null;
     // In pad mode the prompt is a random one of B, X, Y.
-    final padFinish = pad
-        ? [
+    final padFinish = !pad
+        ? const <int>[]
+        : finish2 != null
+        ? [_padFinish2(finish2)]
+        : [
             for (final (b, n) in [
               ('B', PadState.buttonB),
               ('X', PadState.buttonX),
               ('Y', PadState.buttonY),
             ])
-              if (s.scenes.findAgent('ui_struggle_buttonFinish$b') case final f?
-                  when f.alive && !f.hidden && _value(f, _visible) != false)
-                n,
-          ]
-        : const <int>[];
-    if ((finishShown || padFinish.isNotEmpty) &&
-        t - _lastFinish >= qteInterval) {
+              if (_shown(s.scenes.findAgent('ui_struggle_buttonFinish$b'))) n,
+          ];
+    final finishing = finishShown || padFinish.isNotEmpty;
+    if (!finishing) {
+      _finishSince = -1;
+    } else if (_finishSince < 0) {
+      _finishSince = t;
+    }
+    if (finishing &&
+        t - _lastFinish >= qteInterval &&
+        !(patient && t - _finishSince < finishWait)) {
       _lastFinish = t;
       finishes++;
       pad ? _padPress(padFinish.first) : _press(_vkE);
       return;
     }
-    if (struggling && !finishShown && t - _lastMash >= mashInterval) {
+    if ((struggling || struggling2) &&
+        !finishShown &&
+        t - _lastMash >= mashInterval &&
+        !(patient && _held(t, percent))) {
       _lastMash = t;
       mashes++;
       _press(_vkQ);
@@ -212,10 +381,11 @@ class Autopilot {
     if (t - _lastQte < qteInterval) return;
     for (final a in _agents) {
       if (_value(a, _showing) != true) {
-        if (t - (_shown[a.name] ?? -1e9) > 1) _seen.remove(a.name);
+        if (t - (_shownAt[a.name] ?? -1e9) > 1) _seen.remove(a.name);
+        _left.remove(a.name);
         continue;
       }
-      _shown[a.name] = t;
+      _shownAt[a.name] = t;
       final i = switch (_value(a, _index)) {
         final num n when n >= 1 => n.toInt(),
         _ => 1,
@@ -245,8 +415,10 @@ class Autopilot {
         }
         return;
       }
+      if (patient && _early(a, t - first.$2)) continue;
       _lastQte = t;
       _seen.remove(a.name);
+      _left.remove(a.name);
       qtePresses++;
       final padButton = pad ? _padButtonFor(action.toLowerCase()) : null;
       if (padButton != null) {

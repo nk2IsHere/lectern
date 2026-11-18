@@ -14,7 +14,8 @@ unimplemented calls and engine problems.
 dart run tool/episode_probe.dart <slice> <route.json> <outDir> [maxSeconds]
     [--scene=<Script> [--logic=<key>=<value>,...]] [--lines]
     [--watch=<Lua returning a value> [--watch-from=s] [--watch-every=s]]
-    [--choices=random|A|B|save] [--route=<route.jsonl>] [--god] [--combat]
+    [--choices=random|A|B|save] [--route=<route.jsonl>] [--god] [--patient]
+    [--combat]
     [--freewalk[=s]] [--prefer=<agent>[:<verb>],…] [--all-events]
     [--record=<route.jsonl[.gz]>] [--seed=<n>]
 
@@ -29,7 +30,8 @@ every math.random the same), so 0 is refused.
 `probe`).
 --route: replay a recorded run (its start, store and frames) first, then
 carry on with the route script and the autopilot. --god: the debug god
-mode. --combat: while ui_combat is up, a 1.5 s left-button hold every
+mode. --patient: the autopilot as the player's live one plays (late QTE
+answers, struggles at a player's pace). --combat: while ui_combat is up, a 1.5 s left-button hold every
 2 s (a bow shot or a sword swing), and a right click (weapon switch)
 every 20 s of the same fight.
 --freewalk[=s]: when nothing has progressed for s seconds (default 8),

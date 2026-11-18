@@ -175,7 +175,7 @@ class ProbeRun {
       s,
       InputScript.parse(File(positional[1]).readAsStringSync()),
     );
-    final pilot = Autopilot(s);
+    final pilot = Autopilot(s, patient: args.contains('--patient'));
     // The last progress or new dialog chore (stall detection only).
     final sw = Stopwatch()..start();
     // --watch=<Lua chunk returning a value>: sampled every --watch-every

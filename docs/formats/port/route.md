@@ -50,6 +50,7 @@ Each line is the frame's input, applied before that frame's tick.
 | `window` | `[width, height]`: the device size, changed since the last frame | on a resize |
 | `focus` | true: the game takes input this frame (the input gate) | while focused |
 | `god` | true: god mode | while on |
+| `godNoMash` | true: god mode leaves its "Enable God Mode" pref off this frame (a struggle played by the patient autopilot, [runtime](../../areas/runtime.md)) | while on |
 | `cursor` | `[x, y]`: the host cursor in normalised render-area coordinates, top-left origin | while the host has one |
 | `keys` | the held keys as Windows virtual-key codes, sorted | while any key is held |
 | `pad` | the pad state (below) | once the host has reported a pad |
@@ -57,7 +58,7 @@ Each line is the frame's input, applied before that frame's tick.
 | `host` | the host's changes to the game since the last frame (below) | when any |
 | `probe` | the probe's calls before this frame (below) | probe routes only |
 
-- A replay sets focus, god mode, cursor and keys from each line (absent means off or none).
+- A replay sets focus, god mode, `godNoMash`, cursor and keys from each line (absent means off or none).
 - A replay sets the game's device from `window`, and the player renders at that window's screen while the route lasts ([player](../../areas/player.md) "Recordings and replays").
 - A frame line without `pad` leaves the pad as it was.
 

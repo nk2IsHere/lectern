@@ -85,7 +85,8 @@ class DebugPanel extends StatefulWidget {
   final bool autopilot;
   final void Function(bool on)? onAutopilot;
 
-  /// God mode (GameSession.godMode): no combat damage, struggles mashed.
+  /// God mode (GameSession.godMode): no combat damage, stamina kept, and
+  /// the autopilot on (struggles mashed by the game without it).
   final bool godMode;
   final void Function(bool on)? onGodMode;
 
@@ -496,8 +497,8 @@ class _DebugPanelState extends State<DebugPanel> {
                     ),
                     Expanded(
                       child: Text(
-                        'god mode: no combat damage, struggles mashed, '
-                        'QTEs by the autopilot',
+                        'god mode: no combat damage or stamina loss; '
+                        'struggles and QTEs by the autopilot',
                         style: small,
                       ),
                     ),

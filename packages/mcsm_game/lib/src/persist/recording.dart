@@ -179,6 +179,7 @@ class InputRecorder {
       if (resized) 'window': [w.$1, w.$2],
       if (s.controls.focused) 'focus': true,
       if (s.godMode) 'god': true,
+      if (s.godMode && s.godNoMash) 'godNoMash': true,
       if (c != null) 'cursor': [c.x, c.y],
       if (s.controls.keysDown.isNotEmpty)
         'keys': (s.controls.keysDown.toList()..sort()),
@@ -426,6 +427,7 @@ class InputReplay {
     _clock += (f['dt'] as num).toDouble();
     session.controls.focused = f['focus'] == true;
     session.godMode = f['god'] == true;
+    session.godNoMash = f['godNoMash'] == true;
     session.controls.hostCursor = switch (f['cursor']) {
       [final num x, final num y] => (x: x.toDouble(), y: y.toDouble()),
       _ => null,

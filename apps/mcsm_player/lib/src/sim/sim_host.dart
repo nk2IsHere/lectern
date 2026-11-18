@@ -77,8 +77,9 @@ class SimHost {
   InputReplay? route;
   InputRecorder? recorder;
 
-  /// Answers struggles and QTEs (fast-forward always; real time when the
-  /// panel's toggle is on).
+  /// Answers struggles and QTEs: in a fast-forward always and as fast as
+  /// the prompts allow; in real time when the panel's toggle is on, and
+  /// then for someone watching ([Autopilot.patient]).
   late final autopilot = Autopilot(game, pad: args.autopilotPad);
 
   /// The launcher's input device kind, posted at the first focused frame of
@@ -533,7 +534,13 @@ class SimHost {
         }
       }
       script?.beforeTick();
-      if (autopilotLive) autopilot.beforeTick();
+      if (autopilotLive) {
+        autopilot
+          ..patient = true
+          ..beforeTick();
+      } else {
+        game.godNoMash = false;
+      }
     }
     lastDt = dt;
     // --profile: the tick's thread CPU, clock and IPC.
@@ -723,6 +730,7 @@ class SimHost {
     final b = bridge;
     final out = b?.sink;
     if (b != null) b.sink = const _DropSink();
+    autopilot.patient = false;
     final f = fastForwardGame(
       game,
       target,
