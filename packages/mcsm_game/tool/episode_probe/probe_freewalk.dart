@@ -209,9 +209,19 @@ extension _ProbeFreeWalk on ProbeRun {
             local a = AgentFind("$name")
             ReticleVerbs_BuildVerbData(a)
             local v = ReticleVerbs_GetAvailableVerbs()[$k]
+            -- As Reticle.lua's verb use does: the verb's choice
+            -- pre-selected and its target node used (without them a verb
+            -- runs the agent's use node, whose reticle choices can all be
+            -- hidden: Ep202's item frames' Look At waits for ever, in the
+            -- exe as well).
             if v then
               ReticleVerbs_SetActiveVerb(v)
-              ThreadStart(function() Navigate_PathToAndUseAgent(a) end)
+              if v["Choices Node ID"] then
+                Dialog_PreSelectChoice(v["Choices Node ID"], v["Target Node"])
+              end
+              ThreadStart(function()
+                Navigate_PathToAndUseAgent(a, v["Target Node"])
+              end)
             end
           ''');
           }
