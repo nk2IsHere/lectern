@@ -124,6 +124,10 @@ extension _ProbeFreeWalk on ProbeRun {
               table.insert(out, d)
             end
           end
+          -- The view's own dialog (Peek_OnSelect's RunSelectedDialog): the
+          -- way out of a peek with no usable agent in it (S2's hub).
+          local sel = AgentGetProperty("logic_peek", "Peek - Selected Dialog")
+          if sel and sel ~= "" then table.insert(out, "Select") end
           return table.concat(out, ",")
         ''');
         for (final d in (pk.isEmpty ? '' : pk.first.toString()).split(',')) {
@@ -183,6 +187,8 @@ extension _ProbeFreeWalk on ProbeRun {
             releaseAt.add((t + 0.2, InputEvent(40, 1)));
             releaseAt.add((t + 0.6, InputEvent(0x1080, 0, x: 0.5, y: 0.5)));
             releaseAt.add((t + 0.8, InputEvent(0x1080, 1, x: 0.5, y: 0.5)));
+          } else if (name == 'peek' && k == 'Select') {
+            lua('ThreadStart(function() Peek_OnSelect({}) end)');
           } else if (name == 'peek') {
             // Peek.imap: the arrow key's begin starts the peek chore.
             final key = const {
