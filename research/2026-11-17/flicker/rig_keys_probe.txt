@@ -1,0 +1,24 @@
+# The map shop rig keys probe: a debug start (BUTTON) driven by DRIVE_LUA, then
+# from START frames after the start, at three frames, the cinematic rigs' shadow
+# keys (Shadow Enable, LOD Active, Shadow Max Distance, the composer's Enabled)
+# and the characters' Render EnvLight Shadow Cast Enable, then six frames saved.
+#   OUT=<local dir> VMD=<new VM dir> BUTTON=<debug button> START=<n> DRIVE_LUA=<code> harness.dart --season=2 run rig_keys_probe.txt
+restart
+dt 0.033333335
+lua 'H.keep("drive step", 0) return true'
+every code='if not rawget(_G, "S2R_FI") then S2R_FI = true PropertySet("module_walk_animator.prop", "Idle Force Start", 0) end ${DRIVE_LUA}'
+lua 'PropertySet("module_walk_animator.prop", "Idle Force Start", 0) return true'
+debug-start Minecraft201 "${BUTTON}"
+waitframes ${START} 3000
+pause
+lua 'local out = {} local function v(x)   if type(x) == "number" then return string.format("%.3f", x) end   if type(x) == "table" or type(x) == "userdata" then     local ok, f = pcall(function() return x.mFlags end)     return "obj(" .. tostring(ok and f) .. ")"   end   return tostring(x) end for _, n in ipairs({"lightrig_CC_nurm", "lightrig_CC_jesse", "lightrig_CC_petra", "lightrig_CC_jack"}) do   local r = AgentFind(n)   if r then     table.insert(out, n .. " SE=" .. v(AgentGetProperty(r, "CinRig - Shadow Enable")) .. " LOD=" .. v(AgentGetProperty(r, "CinRig - LOD Active")) .. " MaxD=" .. v(AgentGetProperty(r, "CinRig - Shadow Max Distance")) .. " CLE=" .. v(AgentGetProperty(r, "CharLightComposer - Enabled")) .. " ICL=" .. v(AgentGetProperty(r, "CinRig - Intensity CinLight")))   end end for _, n in ipairs({"Nurm", "Jesse", "Petra", "Jack"}) do   local a = AgentFind(n)   if a then     table.insert(out, n .. " SC=" .. v(AgentGetProperty(a, "Render EnvLight Shadow Cast Enable")) .. " vis=" .. tostring(not AgentIsHidden(a)))   end end return GetFrameNumber() .. " " .. table.concat(out, " | ") '
+step 4 0.033333335
+lua 'local out = {} local function v(x)   if type(x) == "number" then return string.format("%.3f", x) end   if type(x) == "table" or type(x) == "userdata" then     local ok, f = pcall(function() return x.mFlags end)     return "obj(" .. tostring(ok and f) .. ")"   end   return tostring(x) end for _, n in ipairs({"lightrig_CC_nurm", "lightrig_CC_jesse", "lightrig_CC_petra", "lightrig_CC_jack"}) do   local r = AgentFind(n)   if r then     table.insert(out, n .. " SE=" .. v(AgentGetProperty(r, "CinRig - Shadow Enable")) .. " LOD=" .. v(AgentGetProperty(r, "CinRig - LOD Active")) .. " MaxD=" .. v(AgentGetProperty(r, "CinRig - Shadow Max Distance")) .. " CLE=" .. v(AgentGetProperty(r, "CharLightComposer - Enabled")) .. " ICL=" .. v(AgentGetProperty(r, "CinRig - Intensity CinLight")))   end end for _, n in ipairs({"Nurm", "Jesse", "Petra", "Jack"}) do   local a = AgentFind(n)   if a then     table.insert(out, n .. " SC=" .. v(AgentGetProperty(a, "Render EnvLight Shadow Cast Enable")) .. " vis=" .. tostring(not AgentIsHidden(a)))   end end return GetFrameNumber() .. " " .. table.concat(out, " | ") '
+step 4 0.033333335
+lua 'local out = {} local function v(x)   if type(x) == "number" then return string.format("%.3f", x) end   if type(x) == "table" or type(x) == "userdata" then     local ok, f = pcall(function() return x.mFlags end)     return "obj(" .. tostring(ok and f) .. ")"   end   return tostring(x) end for _, n in ipairs({"lightrig_CC_nurm", "lightrig_CC_jesse", "lightrig_CC_petra", "lightrig_CC_jack"}) do   local r = AgentFind(n)   if r then     table.insert(out, n .. " SE=" .. v(AgentGetProperty(r, "CinRig - Shadow Enable")) .. " LOD=" .. v(AgentGetProperty(r, "CinRig - LOD Active")) .. " MaxD=" .. v(AgentGetProperty(r, "CinRig - Shadow Max Distance")) .. " CLE=" .. v(AgentGetProperty(r, "CharLightComposer - Enabled")) .. " ICL=" .. v(AgentGetProperty(r, "CinRig - Intensity CinLight")))   end end for _, n in ipairs({"Nurm", "Jesse", "Petra", "Jack"}) do   local a = AgentFind(n)   if a then     table.insert(out, n .. " SC=" .. v(AgentGetProperty(a, "Render EnvLight Shadow Cast Enable")) .. " vis=" .. tostring(not AgentIsHidden(a)))   end end return GetFrameNumber() .. " " .. table.concat(out, " | ") '
+step 4 0.033333335
+capture C:/mcsm/oracle/harness/${VMD}/f 1 6 "return GetFrameNumber()"
+step 6 0.033333335
+capture-stop
+capture-flush
+every

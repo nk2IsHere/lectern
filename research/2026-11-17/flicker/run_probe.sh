@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Runs SCRIPT (rig_probe.txt by default) in the S2 oracle with this tree's
 # harness swapped in for the run. Under winelock.sh --s2:
-#   [SCRIPT=<file>] DRIVE=<drive.json> run_probe.sh <worktree> <out dir> <name> <debug button> <start>
+#   [SCRIPT=<file>] [FETCH=1: fetch its frames] DRIVE=<drive.json> run_probe.sh <worktree> <out dir> <name> <debug button> <start>
 set -u
 W=$1; OUT=$2; NAME=$3; BUTTON=$4
 cd $W
@@ -17,3 +17,4 @@ export DRIVE_LUA
 T=${TIMEOUT:-3600}
 H=(timeout $T dart tools/oracle/harness.dart --season=2 --timeout=$((T - 100)))
 START=$5 OUT=$OUT VMD=$NAME BUTTON=$BUTTON $H run research/2026-11-17/flicker/${SCRIPT:-rig_probe.txt}
+[[ -n ${FETCH:-} ]] && $H fetch "C:/mcsm/oracle/harness/$NAME" $OUT/vm
