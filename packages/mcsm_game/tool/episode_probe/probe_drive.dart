@@ -16,6 +16,7 @@ extension _ProbeDrive on ProbeRun {
     _deathPress();
     _popup();
     _steer();
+    _freeBuild();
     return dt;
   }
 
@@ -162,6 +163,27 @@ extension _ProbeDrive on ProbeRun {
       }
     }
     this.popupSince = popupSince;
+  }
+
+  void _freeBuild() {
+    // A free build (S2's Build.lua, eModeFreeBuild): completed as it stands
+    // a second after it opens, as the player's done button does
+    // (Build_OnComplete runs the build's completion node).
+    if (freewalk == null || replaying) return;
+    final t = s.runtime.time;
+    final r = lua(
+      'return tostring(eModeFreeBuild ~= nil and Game_ModeIsOnStack ~= nil '
+      'and Game_ModeIsOnStack(eModeFreeBuild))',
+    );
+    if (r.isEmpty || r.first != 'true') {
+      buildSince = null;
+      return;
+    }
+    final since = buildSince ??= t;
+    if (t - since < 1) return;
+    buildSince = t + 9;
+    marks.add('${t.toStringAsFixed(1)} free build: complete');
+    lua('ThreadStart(Build_OnComplete)');
   }
 
   void _steer() {

@@ -35,6 +35,21 @@ extension _ProbeFreeWalk on ProbeRun {
           lastChoices.isNotEmpty &&
           inDialog.isNotEmpty &&
           inDialog.first == 'true') {
+        // S2's DialogChoices.lua maps the shown buttons, not the choices,
+        // to indices (mMappedChoices): a two-choice list shows
+        // ui_dialog_mouse2 and 3, so take the shown buttons' indices.
+        final shown = lua(
+          'local t = {} for i = 1, 4 do local b = AgentFind("ui_dialog_mouse" .. i) '
+          'if b and not AgentIsHidden(b) then t[#t + 1] = tostring(i) end end '
+          'return table.concat(t, ",")',
+        );
+        final buttons = [
+          for (final b in (shown.isEmpty ? '' : '${shown.first}').split(','))
+            ?int.tryParse(b),
+        ];
+        final indices = buttons.length == lastChoices.length
+            ? buttons
+            : [for (var i = 1; i <= lastChoices.length; i++) i];
         var k = 0, n = 1 << 30;
         for (var i = 0; i < lastChoices.length; i++) {
           final c = tried['choice:${lastChoices[i]}'] ?? 0;
@@ -46,7 +61,7 @@ extension _ProbeFreeWalk on ProbeRun {
         tried['choice:${lastChoices[k]}'] = n + 1;
         lastPick = t;
         marks.add('${t.toStringAsFixed(1)} choice ${k + 1} ${lastChoices[k]}');
-        lua('Dialog_ActivateChoice(${k + 1})');
+        lua('Dialog_ActivateChoice(${indices[k]})');
         return true;
       }
       // The least-tried registered choice of any running dialog.
