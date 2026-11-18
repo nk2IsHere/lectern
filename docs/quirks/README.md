@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-144 entries.
+146 entries.
 
 ## ep101
 
@@ -171,6 +171,13 @@ Residual differences found only by frame comparison go to [known-differences](..
 | [Q-ep201-temple-door-sounds-cut](Q-ep201-temple-door-sounds-cut.md) | faithful | Ep201 adv_seaTempleExterior, env_seaTempleExterior_cs_EXIT_1's end (the cut into adv_seaTempleInterior) | The sea temple's door-closing sounds stop at once as the exit cutscene ends |
 | [Q-ep201-treasure-talk-nurm-origin](Q-ep201-treasure-talk-nurm-origin.md) | faithful | Ep201 adv_orderHallTreasureRoomNight201, env_orderHallTreasureRoom_cs_treasureTalk_1 from 8.6 s (or 11.6 s) to its end | Nurm walks at the world origin, out of the shots, through the end of the night treasure room's treasure talk |
 | [Q-ep201-who-runs-petra-slide](Q-ep201-who-runs-petra-slide.md) | faithful | Ep201 adv_seaTempleInterior, env_seaTempleInterior_cs_whoRuns_2 at 2.13–2.61 s | Petra slides back to her place while she turns to hide, in the sea temple's "who runs" talk |
+
+## ep202
+
+| Id | Kind | Where | What |
+|---|---|---|---|
+| [Q-ep202-fail-station3-jesse-far](Q-ep202-fail-station3-jesse-far.md) | faithful | Ep202 adv_beaconTownDamaged, env_beaconTownDamaged_fight_cs_failStation3_1 from about 6 s (the death beat) | Jesse ends 320 m from the Colossus in the third station's failure |
+| [Q-ep202-statue-blocks-after-reload](Q-ep202-statue-blocks-after-reload.md) | faithful | Ep202 adv_beaconTownDamaged, any checkpoint reload (the colossus's stations' deaths) to the scene's end | The town statue's free-build blocks show under the hidden statue after a checkpoint reload |
 
 ## anim
 
