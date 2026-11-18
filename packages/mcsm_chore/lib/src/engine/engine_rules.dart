@@ -32,6 +32,7 @@ final class EngineRules {
     required this.dialogNodeItems,
     required this.immediateStops,
     required this.attachesInOwnScene,
+    required this.keyCallbacksDieWithAgent,
   });
 
   /// Controllers step their time in float (Controller.advance's
@@ -168,6 +169,16 @@ final class EngineRules {
   /// Interior, the centre's add]. GameApp.exe's lookup is not traced.
   final bool attachesInOwnScene;
 
+  /// The key callbacks Lua put on an agent's props (`PropertyAddKeyCallback`
+  /// on `agent.mProps`) go when the agent is destroyed, though the props
+  /// outlive it: a reopened scene's agent runs only its new callbacks, not
+  /// those its first visit's scripts left (CameraLens.lua's, whose context
+  /// still holds the dead camera) [ORACLE2 ep202 Previously On debug start:
+  /// a counting callback on the recap camera's lens keys stops at the
+  /// scene's close and never runs after its reopen]. GameApp.exe is not
+  /// traced.
+  final bool keyCallbacksDieWithAgent;
+
   /// GameApp.exe's engine (S1).
   static const gameApp = EngineRules._(
     floatControllerClock: false,
@@ -197,6 +208,7 @@ final class EngineRules {
     dialogNodeItems: false,
     immediateStops: false,
     attachesInOwnScene: false,
+    keyCallbacksDieWithAgent: false,
   );
 
   /// Minecraft2.exe's engine (S2).
@@ -229,5 +241,6 @@ final class EngineRules {
     dialogNodeItems: true,
     immediateStops: true,
     attachesInOwnScene: true,
+    keyCallbacksDieWithAgent: true,
   );
 }
