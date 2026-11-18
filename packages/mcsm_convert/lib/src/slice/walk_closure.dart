@@ -41,10 +41,13 @@ extension _WalkClosure on _Walk {
       if (ext == 'd3dmesh' && r is MetaObject) _meshResources(name, r);
       if (ext.startsWith('preloadpackage')) _preloadResources(name, r);
       _addPreloadPackages(name, ext);
-      // The Style component plays idles from the guides these name.
+      // The Style component plays idles from the guides these name (S2's
+      // guides are `<guide>-IDLES.prop`).
       for (final g in styleGuideNames(r)) {
-        final n = input.nameOf(crc64OfName('$g.style'));
-        if (n != null) add(n, name);
+        for (final file in ['$g.style', '$g-IDLES.prop']) {
+          final n = input.nameOf(crc64OfName(file));
+          if (n != null) add(n, name);
+        }
       }
       // Replacement textures named by string (Render Texture Overrides).
       for (final t in textureOverrideNames(r)) {

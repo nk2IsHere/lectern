@@ -22,9 +22,17 @@ extension _WalkProps on _Walk {
         '${scene?.toLowerCase()}';
     if (!styled.add(key)) return;
     final n = input.nameOf(crc64OfName('$guide.style'));
-    final r = n == null ? null : roots[n.toLowerCase()];
-    if (r == null) return;
-    for (final crc in handleRefs(r).keys) {
+    // S2's guides are `<guide>-IDLES.prop` (its moods' idle chores, which
+    // the style system starts on the agent from a chore's transitions or
+    // StyleGuideSetMoodGroupIdle without any chore naming them; see
+    // formats/s2/chores.md "Style idles").
+    final idles = loadProp(crc64OfName('$guide-IDLES.prop'));
+    final style = n == null ? null : roots[n.toLowerCase()];
+    final refs = {
+      if (style != null) ...handleRefs(style).keys,
+      if (idles != null) ...handleRefs(idles).keys,
+    };
+    for (final crc in refs) {
       final f = input.nameOf(crc);
       if (f == null) continue;
       switch (_ext(f)) {

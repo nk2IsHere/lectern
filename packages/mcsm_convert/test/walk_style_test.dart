@@ -11,7 +11,50 @@ void main() {
   // announcer; the Style component then plays that guide's idle chores on
   // it with default/Default/DEFAULT remapped (see formats/telltale/
   // engine-api/walking.md "Style idles").
-  test('a style guide\'s idle chores play on the agent it is set on', () {
+  styledAgentTest(
+    'a style guide\'s idle chores play on the agent it is set on',
+    'GENERICJESSE.style',
+    MetaObject(
+      'StyleGuide',
+      fields: {
+        'mIdle': MetaObject(
+          'AnimOrChore',
+          fields: {
+            'mhAnim': const MetaHandle(0),
+            'mhChore': h('idle_angry.chore'),
+          },
+        ),
+      },
+    ),
+  );
+  // S2's guide is `<guide>-IDLES.prop`: an embedded set per mood, which
+  // the style system starts without a chore naming it (the colossus's
+  // moods in Ep202's BeaconTownDamaged).
+  styledAgentTest(
+    'an S2 guide\'s mood idles play on the agent it is set on',
+    'GENERICJESSE-IDLES.prop',
+    ps([], {
+      'AngryA': (
+        'PropertySet',
+        ps([], {
+          'Style Idle- Mood Idle': (
+            'AnimOrChore',
+            MetaObject(
+              'AnimOrChore',
+              fields: {
+                'mhAnim': const MetaHandle(0),
+                'mhChore': h('idle_angry.chore'),
+              },
+            ),
+          ),
+        }),
+      ),
+    }),
+  );
+}
+
+void styledAgentTest(String name, String guideFile, Object guide) {
+  test(name, () {
     MetaObject guideTrack(String guide) => MetaObject(
       'KeyframedValue<String>',
       fields: {
@@ -65,18 +108,7 @@ void main() {
             'skM1_announcerB.prop': character('skM1_announcerB.skl', [
               'an.d3dmesh',
             ]),
-            'GENERICJESSE.style': MetaObject(
-              'StyleGuide',
-              fields: {
-                'mIdle': MetaObject(
-                  'AnimOrChore',
-                  fields: {
-                    'mhAnim': const MetaHandle(0),
-                    'mhChore': h('idle_angry.chore'),
-                  },
-                ),
-              },
-            ),
+            guideFile: guide,
             'idle_angry.chore': chore(
               agents: [
                 ('default', [0]),
