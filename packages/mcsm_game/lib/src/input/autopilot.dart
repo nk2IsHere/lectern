@@ -114,6 +114,7 @@ class Autopilot {
   late final _index = symbolOfLua('QTE Prompt - Current Index (Read Only)');
   late final _alt = symbolOfLua('QTE - UI Enable Alt Keyboard Keys');
   late final _onSuccess = symbolOfLua('QTE - On Success Execute Script');
+  late final _selectable = symbolOfLua('Game Selectable');
   late final _visible = symbolOfLua('Runtime: Visible');
 
   // S2's StruggleQTE.lua.
@@ -477,6 +478,10 @@ class Autopilot {
       final action = prompt.split(RegExp(r'[|,;]')).first.trim();
       final key = _keyFor(action.toLowerCase(), alt);
       final target = key == null ? s.scenes.findAgent(action) : null;
+      // A target the reticle can't select (the shooting gallery's downed
+      // targets, whose prompts stay up) is not aimed at: the next prompt's
+      // is.
+      if (target != null && _value(target, _selectable) == false) continue;
       if (target != null && !identical(_reticleSelected(), target)) {
         // An agent prompt (QTE_Trigger acts on the reticle's selection):
         // the mouse onto the agent first, as a player aims, until the
