@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-146 entries.
+147 entries.
 
 ## ep101
 
@@ -171,6 +171,7 @@ Residual differences found only by frame comparison go to [known-differences](..
 | [Q-ep201-temple-door-sounds-cut](Q-ep201-temple-door-sounds-cut.md) | faithful | Ep201 adv_seaTempleExterior, env_seaTempleExterior_cs_EXIT_1's end (the cut into adv_seaTempleInterior) | The sea temple's door-closing sounds stop at once as the exit cutscene ends |
 | [Q-ep201-treasure-talk-nurm-origin](Q-ep201-treasure-talk-nurm-origin.md) | faithful | Ep201 adv_orderHallTreasureRoomNight201, env_orderHallTreasureRoom_cs_treasureTalk_1 from 8.6 s (or 11.6 s) to its end | Nurm walks at the world origin, out of the shots, through the end of the night treasure room's treasure talk |
 | [Q-ep201-who-runs-petra-slide](Q-ep201-who-runs-petra-slide.md) | faithful | Ep201 adv_seaTempleInterior, env_seaTempleInterior_cs_whoRuns_2 at 2.13–2.61 s | Petra slides back to her place while she turns to hide, in the sea temple's "who runs" talk |
+| [Q-ep201-who-runs-rig-light-turn](Q-ep201-who-runs-rig-light-turn.md) | faithful | Ep201 adv_seaTempleInterior, env_seaTempleInterior.dlog cs_whoRuns, the frame env_seaTempleInterior_cs_whoRuns_6 starts (the answer "Petra, I know you can do this") | Jesse's light jumps as his answer starts after the "who runs" choice in the sea temple |
 
 ## ep202
 

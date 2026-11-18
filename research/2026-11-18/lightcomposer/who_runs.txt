@@ -1,0 +1,22 @@
+# The sea temple's cs_whoRuns choice in Minecraft2.exe (dump 1 of run
+# 20261118-135501: Jesse's rig light turning as his answer starts): frames
+# from five seconds into the choice through the second answer's first
+# second, with Jesse's light rig's rotation each frame.
+#   OUT=<local dir> VMD=<new VM dir> dart tools/oracle/harness.dart --season=2 --timeout=1800 run research/2026-11-18/lightcomposer/who_runs.txt
+#   (under winelock.sh --s2), then `harness.dart --season=2 fetch 'C:/mcsm/oracle/coord1118/d1' <dir>`
+restart
+dt 0.033333335
+debug-start Minecraft201 "Sea Temple Interior"
+wait "AgentFind('Jesse') ~= nil" 900
+waitframes 90 60
+thread 'Dialog_Run("env_seaTempleInterior.dlog", "cs_whoRuns")'
+wait "ControllerFind('env_seaTempleInterior_cs_whoRuns_8.chore') ~= nil" 1500
+waitframes 150 60
+pause
+choices
+capture C:/mcsm/oracle/coord1118/d1 1 45 "local function r(n) if not AgentExists(n) then return n .. '=none' end local v = AgentGetWorldRot(n) return n .. '=' .. string.format('%.1f,%.1f,%.1f', v.x, v.y, v.z) end local c6 = ControllerFind('env_seaTempleInterior_cs_whoRuns_6.chore') return GetFrameNumber(), c6 and ControllerGetTime(c6) or -1, r('lightrig_CC_jesse'), r('lightrig_CC_petra'), tostring(AgentGetName(SceneGetCamera(AgentGetScene(AgentFind('Jesse')))))"
+step 5 0.033333335
+click ui_dialog_mouse4
+step 40 0.033333335
+capture-stop
+capture-flush
