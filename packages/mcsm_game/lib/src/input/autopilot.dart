@@ -295,6 +295,12 @@ class Autopilot {
   /// the input script's aim).
   ({double x, double y})? _placed;
 
+  /// Whether QuickTimeEvent.lua has locked [a]'s actions (a won prompt).
+  bool _locked(GameAgent a) {
+    final t = session.lua.agentTable(a);
+    return t.get('bActionLocked') == true;
+  }
+
   /// The agent the game's reticle has selected (Reticle.lua's
   /// `Reticle_GetSelectedAgent`, which QTE_Trigger reads).
   GameAgent? _reticleSelected() {
@@ -447,6 +453,10 @@ class Autopilot {
           when run.contains('_Failure(')) {
         continue;
       }
+      // A prompt already won locks its agent's actions until the next one
+      // (QuickTimeEvent.lua's bActionLocked), while the prompt stays up:
+      // the next agent's (the shooting gallery's other targets) is taken.
+      if (_locked(a)) continue;
       final i = switch (_value(a, _index)) {
         final num n when n >= 1 => n.toInt(),
         _ => 1,
