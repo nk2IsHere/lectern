@@ -175,7 +175,11 @@ class MixerGraph implements StripSink {
 
   /// Snapshots over the stored value, lowest priority first, each pulling the
   /// value toward its entry by its intensity: volumes and dB effect
-  /// parameters in linear gain (O), other properties linearly [I].
+  /// parameters in linear gain (O), other properties linearly [I]. With no
+  /// snapshot on it the stored value comes back, so an effect parameter a
+  /// stopped snapshot moved returns [O: FMOD 1.09, `Underwater_com`'s
+  /// three-EQ on `bus:/Voice/Langs`, formats/telltale/fmod-runtime.md
+  /// "Snapshots"].
   double? _prop(String owner, int index) =>
       _resolved.putIfAbsent((owner, index), () {
         double? v;
@@ -195,7 +199,7 @@ class MixerGraph implements StripSink {
             }
           }
         }
-        return v;
+        return v ?? _base[(owner, index)];
       });
 
   @override

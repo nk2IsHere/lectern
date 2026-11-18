@@ -345,8 +345,13 @@ void main() {
         }
 
         final open = level(16);
-        g.startSnapshot('snapshot:/Eq')!.setParameter('Intensity', 50);
+        final eq = g.startSnapshot('snapshot:/Eq')!
+          ..setParameter('Intensity', 50);
         expect(level(16) - open, closeTo(-6.02, 0.3));
+        // Stopped, the band goes back to its stored gain (O: FMOD 1.09,
+        // Underwater_com's three-EQ on bus:/Voice/Langs).
+        eq.stop();
+        expect(level(16) - open, closeTo(0, 0.01));
       },
     );
 

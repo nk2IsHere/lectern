@@ -83,6 +83,8 @@ impl Sink for GraphSink<'_, '_> {
                 }
             }
         }
+        // With no snapshot on it the stored value comes back (graph.dart).
+        let v = v.or(ps.base);
         ps.block = self.block;
         ps.value = v;
         v

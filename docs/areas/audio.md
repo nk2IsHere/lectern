@@ -32,6 +32,7 @@ Format and behaviour facts are in [audio](../formats/telltale/audio.md), [sound-
 
 - Events resolve to timelines, parameter sheets, instruments and samples; automation, modulators, transitions, scatterers, nested events and timelocked boxes (repeated to fill the box) play as 1.06 does.
 - Polyphony limits fail or steal as FMOD's behaviour modes say; snapshots blend volumes in linear gain, each entry at its automated value where it has automation (S2's mix events drive their nested snapshots so).
+- A bus property no active snapshot touches takes its stored value again, so an effect parameter goes back when the snapshot that moved it stops.
 - The EventInstance volume is the master track's fader gain, so post-fader sends follow it.
 - The DSPs (lowpass, three-EQ, pan, limiter, tremolo, compressor, reverb, echo, sidechains) were rebuilt from oracle measurements; a sidechain tap feeding several keyless compressors is bug-compatible on purpose.
 - Real time hears each command FMOD's default ring (4096 frames) after its game time, as the original does.

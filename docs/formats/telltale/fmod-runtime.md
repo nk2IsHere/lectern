@@ -236,6 +236,7 @@ The defaults are mix 100, rate 0.8, depth 3. [ORACLE fmod]
 - dB effect parameters do too: three-EQ gains measure −6.0 / −7.24 dB on the high band at Intensity 50 / 56.7 of `SFX Mix EQ High` (a −78 dB entry; `super_wither_lp_1`, 12–20 kHz). [ORACLE fmod]
 - By the same rule the limiter ceiling and maximizer, the compressor threshold and make-up and the SFX reverb low-shelf, wet and dry levels blend in linear gain. [INF]
 - Other parameters interpolate linearly. [INF]
+- When a snapshot stops, every property it moved returns to the stored value (or the next active snapshot's): `Underwater_com` pulls `bus:/Voice/Langs`' three-EQ to −15.5 / 0 / −16 dB while a line plays, and a line after its stop renders as one with no snapshot before it (−17.8 against −17.8 dBFS in its first second) [ORACLE fmod109 data/evidence/mix201/eq].
 - A snapshot without automation on its intensity property ignores its `Intensity` parameter: `jesseTreehouse` renders bit-identically at 30 and 100. [ORACLE fmod]
 - The intensity property (index 3) is a curve on its `Intensity` parameter (0..100), times the snapshot's own intensity %. [LOCAL]
 - Only non-treehouse snapshots carry an AHDSR on it (1 ms). [LOCAL]
