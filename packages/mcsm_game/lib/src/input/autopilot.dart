@@ -113,6 +113,7 @@ class Autopilot {
   late final _showing = symbolOfLua('QTE - Showing Next Prompt');
   late final _index = symbolOfLua('QTE Prompt - Current Index (Read Only)');
   late final _alt = symbolOfLua('QTE - UI Enable Alt Keyboard Keys');
+  late final _onSuccess = symbolOfLua('QTE - On Success Execute Script');
   late final _visible = symbolOfLua('Runtime: Visible');
 
   // S2's StruggleQTE.lua.
@@ -439,6 +440,13 @@ class Autopilot {
         continue;
       }
       _shownAt[a.name] = t;
+      // A prompt whose success is the player's failure (S2's shooting
+      // gallery: a friendly target's QTE runs ShootingGallery_Failure) is
+      // one a player leaves alone.
+      if (_value(a, _onSuccess) case final String run
+          when run.contains('_Failure(')) {
+        continue;
+      }
       final i = switch (_value(a, _index)) {
         final num n when n >= 1 => n.toInt(),
         _ => 1,
