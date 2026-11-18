@@ -105,13 +105,20 @@ int _alphaKey(MeshDraw d, double depth) {
 
 /// The main pass's opaque key: kind (2 for the alpha-test blend modes, else
 /// 0), Render Layer, then the program and the material instance. The exe
-/// takes bits 8–25 of their addresses there; the port ranks them by first
-/// use in list order instead. [formats/s2/frame.md] [INF]
+/// takes bits 8–25 of their addresses there. Programs rank by their key
+/// (CRC, static, then dynamic features, the order of the packs' program
+/// tables), as the exe makes its program objects in table order when it
+/// loads the packs [INF]: at the sea temple's door the slot's glowOn mesh
+/// (CRC 9f5e…) draws over the coincident glowOff (6d31…), whose colour
+/// would otherwise take the glow's place (formats/s2/frame.md "Which
+/// batches draw"). Material instances rank by first use in list order.
+/// [ORACLE2 ep201 Sea Temple Exterior, use_slot_1 1.83 s]
 List<MeshDraw> _mainOrder(
   List<MeshDraw> list,
   String Function(MeshDraw) program,
 ) {
   final programs = _programs..clear();
+  _programNames.clear();
   // The material object is the slice's one per mesh and index; ranked per
   // agent (its draws come together, the agent's table found once a run).
   // The tables are kept by agent name and emptied on their first use in a
@@ -139,7 +146,11 @@ List<MeshDraw> _mainOrder(
     // Looked up and added without putIfAbsent's closures: two per draw a
     // frame, and their context (perf).
     final name = program(d);
-    final p = programs[name] ?? (programs[name] = programs.length);
+    var p = programs[name];
+    if (p == null) {
+      programs[name] = p = programs.length;
+      _programNames.add(name);
+    }
     final of = ranks!.of;
     var rank = of[d.material];
     if (rank == null) of[d.material] = rank = nMaterials++;
@@ -149,11 +160,35 @@ List<MeshDraw> _mainOrder(
         p << 22 |
         rank;
   }
+  // The programs' ranks by key: their names are the key in fixed-width
+  // hex (`Mesh/<crc>.q<quality>.s<static>.d<dynamic>…`), so they sort as
+  // the tables do.
+  final byKey = _programsByKey
+    ..clear()
+    ..addAll(_programNames);
+  byKey.sort();
+  final rankOf = _programRank..clear();
+  for (var j = 0; j < byKey.length; j++) {
+    rankOf.add(0);
+  }
+  for (var j = 0; j < byKey.length; j++) {
+    rankOf[programs[byKey[j]]!] = j;
+  }
+  const programMask = (1 << 22) - 1;
+  for (var i = 0; i < list.length; i++) {
+    final k = keys[i];
+    final p = k >> 22 & programMask;
+    keys[i] = k & ~(programMask << 22) | rankOf[p] << 22;
+  }
+  _programNames.clear();
   return _sortedBy(list, keys);
 }
 
 /// [_mainOrder]'s tables, kept between calls.
 final _programs = KeptMap<String, int>();
+final _programNames = KeptList<String>();
+final _programsByKey = KeptList<String>();
+final _programRank = KeptList<int>();
 final _materials = <String, _Ranks>{};
 var _keys = Int64List(256);
 int _calls = 0;
