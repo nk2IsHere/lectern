@@ -28,6 +28,16 @@ void main() {
     expect(store.events.last.data, hasLength(1));
   });
 
+  test('a paused log takes no events', () {
+    final l = slotLog();
+    final store = l.store('_saveslot1_id.estore')!;
+    l.logs['_saveslot1_id']!.paused = true;
+    l.event(edn, const LoggedValue.symbol(7), frame: 1);
+    l.logs['_saveslot1_id']!.paused = false;
+    l.event(edn, const LoggedValue.symbol(8), frame: 2);
+    expect([for (final e in store.events) e.data.single.$2.single.value], [8]);
+  });
+
   test('the open event is numbered before one that ends inside it', () {
     final l = slotLog();
     final store = l.store('_saveslot1_id.estore')!;
