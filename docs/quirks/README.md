@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-151 entries.
+152 entries.
 
 ## ep101
 
@@ -178,6 +178,7 @@ Residual differences found only by frame comparison go to [known-differences](..
 
 | Id | Kind | Where | What |
 |---|---|---|---|
+| [Q-ep202-brick-near-origin-jackandvos](Q-ep202-brick-near-origin-jackandvos.md) | faithful | Ep202 adv_beaconTownRebuilt, env_beaconTownRebuilt_cs_jackAndVos_8 at about 22.4 s (obj_blockPrismarineBricksA02) | A prismarine brick shows near the world origin for five frames as Vos sets it down |
 | [Q-ep202-fail-station3-jesse-far](Q-ep202-fail-station3-jesse-far.md) | faithful | Ep202 adv_beaconTownDamaged, env_beaconTownDamaged_fight_cs_failStation3_1 from about 6 s (the death beat) | Jesse ends 320 m from the Colossus in the third station's failure |
 | [Q-ep202-item-frame-look-softlock](Q-ep202-item-frame-look-softlock.md) | faithful | Ep202 adv_wonderlandRideA, obj_logicalItemFrame1–5 used in the free walk with neither item in the inventory | Looking at a Ride A item frame before holding a diamond or a spider eye leaves the game in a cutscene for good |
 | [Q-ep202-shulkers-at-origin](Q-ep202-shulkers-at-origin.md) | faithful | Ep202 adv_wonderlandRideC, skM0_shulkerSnow04 and 05 from the end of env_wonderlandRideC_action_cs_shulkerRoom_4/5, skM0_shulkerSnow03 from the end of cs_pressurePlate_1, to the scene's end | Three of Ride C's shulkers stand at the world origin after their chores |
