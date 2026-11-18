@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/logo.png" alt="mcsm" width="150"></p>
+<p align="center"><img src="docs/logo.png" alt="mcsm" width="128"></p>
 
 # mcsm — Minecraft: Story Mode, playable again
 

@@ -24,7 +24,7 @@ import struct
 import sys
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(HERE)
@@ -42,6 +42,8 @@ STONE = [(18, 54, 58), (30, 80, 80), (48, 112, 106), (74, 146, 132),
          (112, 184, 164), (156, 216, 194)]
 EYE_EDGE, EYE, EYE_CORE = (24, 204, 112), (70, 255, 158), (206, 255, 226)
 GLOW = (46, 255, 150)
+# The tile behind the head: one flat dark green.
+BACK = (9, 43, 33)
 
 
 def stone(rng, level):
@@ -121,10 +123,12 @@ SKIN_GLOW = 'textures/skM1_prismarineSoldier_skin_glowMask.png'
 PARTS = ['tentacleBack', 'head', 'mouthNone', 'faceAdditions', 'tentacle']
 MESH = 'meshes/skM1_prismarineSoldier_%s.glb'
 LIFT = 1.35
-# The view: metres across and up (the head is a 1 m cube of 16 texels from
-# 3.02 up; the tentacles hang to 2.52), and pixels a metre.
-VIEW = (-0.5625, 0.5625, 2.4375, 4.125)
-PER_METRE = 64
+# The view, one pixel a texel: the head is a cube of 16 texels of 0.063 m
+# from 3.024 up, the brow's crest one texel above it, the tentacles eight
+# below.
+TEXEL = 0.063
+VIEW = (-8 * TEXEL, 8 * TEXEL, 3.024 - 8 * TEXEL, 4.032 + TEXEL)
+PER_METRE = 1 / TEXEL
 
 _TYPES = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16,
           5125: np.uint32, 5126: np.float32}
@@ -207,7 +211,7 @@ def skin_art(slice_dir):
             eyes[ly:hy, lx:hx][hit] = mask[ty, tx] > 127
     # What stands proud of the face (the brow, the tentacles) shades the
     # texels just under and beside it.
-    reach = PER_METRE // 16
+    reach = 1
     shaded = np.zeros((h, w), bool)
     shaded[reach:, reach:] = (depth[:-reach, :-reach] >
                               depth[reach:, reach:] + 0.03)
@@ -218,116 +222,81 @@ def skin_art(slice_dir):
         (eyes * 255).astype(np.uint8), 'L')
 
 
+def drawn_art():
+    """The stand-in drawing as a picture, one pixel a cell, and its eyes."""
+    art, eyes = draw_art()
+    colour = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    lit = Image.new('L', (W, H), 0)
+    for y in range(H):
+        for x in range(W):
+            if art[y][x] is not None:
+                colour.putpixel((x, y), art[y][x] + (255,))
+            if (x, y) in eyes:
+                lit.putpixel((x, y), 255)
+    return colour, lit
+
+
+def figure(slice_dir, cell, rows=None):
+    """The head (its top [rows] rows) with each texel [cell] pixels square,
+    never filtered. The eyes' light falls on the texels round them, worked
+    out a texel at a time so every edge stays hard."""
+    art, eyes = drawn_art() if slice_dir is None else skin_art(slice_dir)
+    lit = np.asarray(eyes, np.float32) / 255
+    near = np.zeros_like(lit)
+    for dy, dx, gain in ((0, 1, 0.34), (0, -1, 0.34), (1, 0, 0.3),
+                         (-1, 0, 0.3), (1, 1, 0.14), (1, -1, 0.14),
+                         (-1, 1, 0.14), (-1, -1, 0.14), (0, 2, 0.1),
+                         (0, -2, 0.1), (2, 0, 0.08), (-2, 0, 0.08)):
+        moved = np.roll(lit, (dy, dx), (0, 1))
+        near = np.maximum(near, moved * gain)
+    near = near * (1 - lit)
+    px = np.asarray(art, np.float32).copy()
+    px[..., :3] += (np.array(GLOW, np.float32) - px[..., :3]) * near[..., None]
+    art = Image.fromarray(np.clip(px, 0, 255).astype(np.uint8), 'RGBA')
+    if rows is not None:
+        art = art.crop((0, 0, art.width, rows))
+    return art.resize((art.width * cell, art.height * cell), Image.NEAREST)
+
+
 def squircle_mask(size, box, radius):
-    mask = Image.new('L', (size, size), 0)
-    ImageDraw.Draw(mask).rounded_rectangle(box, radius=radius, fill=255)
-    return mask
+    """The tile's shape, its edge smoothed (the edge alone; the art is not)."""
+    k = 4
+    mask = Image.new('L', (size * k, size * k), 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        [v * k for v in box], radius=radius * k, fill=255)
+    return mask.resize((size, size), Image.BOX)
 
 
 def render(size=1024, slice_dir=None):
-    s = size / 1024
-    # The tile: Apple's grid leaves a margin of 100 in 1024.
-    box = (round(100 * s), round(100 * s), round(924 * s), round(924 * s))
+    """The icon at [size], drawn for that size: every texel a whole number
+    of pixels on one flat dark green, so nothing is resampled. From 128 up
+    the head stands on a tile inside Apple's margin; under that the tile
+    fills the icon, and at 16 the face alone does."""
+    real = slice_dir is not None
+    if size <= 16 and real:
+        # The face is 16 texels square under the crest's row.
+        return figure(slice_dir, 1, rows=17).crop((0, 1, 16, 17))
+    margin = round(100 * size / 1024) if size >= 128 else 0
+    box = (margin, margin, size - margin, size - margin)
     side = box[2] - box[0]
-    mask = squircle_mask(size, box, round(186 * s))
 
-    # The sea behind: dark at the top, a little light low behind the head.
-    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32) / size
-    top, low = np.array([6, 20, 30]), np.array([14, 58, 66])
-    back = top + (low - top) * yy[..., None]
-    halo = np.clip(1 - np.hypot(xx - 0.5, yy - 0.47) / 0.42, 0, 1) ** 2
-    back = back + halo[..., None] * np.array([10, 46, 44])
-
-    figure = Image.new('RGBA', (size, size), (0, 0, 0, 0))
-    glow = Image.new('RGB', (size, size), (0, 0, 0))
-    if slice_dir is None:
-        # The drawing, each cell a square; the shoulders run off the tile.
-        art, eyes = draw_art()
-        cell = side * 0.0305
-        ox = size / 2 - W * cell / 2
-        oy = box[1] + side * 0.085
-        fd, gd = ImageDraw.Draw(figure), ImageDraw.Draw(glow)
-        for y in range(H):
-            for x in range(W):
-                c = art[y][x]
-                if c is None:
-                    continue
-                r = (round(ox + x * cell), round(oy + y * cell),
-                     round(ox + (x + 1) * cell), round(oy + (y + 1) * cell))
-                fd.rectangle(r, fill=c + (255,))
-                if (x, y) in eyes:
-                    gd.rectangle(r, fill=GLOW)
-    else:
-        # The real head and its beard, as tall as the tile allows.
-        art, eyes = skin_art(slice_dir)
-        tall = round(side * 0.86)
-        wide = round(tall * art.width / art.height)
-        at = ((size - wide) // 2, box[1] + (side - tall) // 2)
-        figure.paste(art.resize((wide, tall), Image.NEAREST), at)
-        lit = Image.new('RGB', (wide, tall), GLOW)
-        glow.paste(lit, at, eyes.resize((wide, tall), Image.NEAREST))
-    # A shadow under the figure, so it stands off the sea.
-    shadow = figure.split()[3].filter(ImageFilter.GaussianBlur(18 * s))
-    shade = np.asarray(shadow, np.float32)[..., None] / 255
-    back = back * (1 - 0.55 * shade)
-
-    img = Image.fromarray(np.clip(back, 0, 255).astype(np.uint8), 'RGB')
-    img.paste(figure, (0, 0), figure)
-    # The eyes' light: a tight bloom and a wide one, added.
-    out = np.asarray(img, np.float32)
-    for blur, gain in ((14, 0.9), (60, 0.75)):
-        g = np.asarray(glow.filter(ImageFilter.GaussianBlur(blur * s)),
-                       np.float32)
-        out = out + g * gain
-    img = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), 'RGB')
-
-    # A thin pale rim on the tile, then the tile's shape.
-    rim = Image.new('RGBA', (size, size), (0, 0, 0, 0))
-    ImageDraw.Draw(rim).rounded_rectangle(
-        box, radius=round(186 * s), outline=(150, 230, 210, 70),
-        width=max(1, round(5 * s)))
-    img = img.convert('RGBA')
-    img.alpha_composite(rim)
-    img.putalpha(mask)
+    # The head as tall as the tile allows in whole pixels a texel; the
+    # drawing's shoulders run off the tile's foot.
+    rows, cols = (25, 16) if real else (H, W)
+    cell = max(1, int(side * (0.86 if real else 0.84) / rows))
+    art = figure(slice_dir, cell)
+    at = ((size - cols * cell) // 2,
+          box[1] + ((side - rows * cell) // 2 if real else round(side * 0.085)))
+    img = Image.new('RGBA', (size, size), BACK + (255,))
+    img.alpha_composite(art, at)
+    img.putalpha(squircle_mask(size, box, round(side * 0.2257)))
     return img
 
 
-def logo(slice_dir=None, tall=640):
-    """The head alone on nothing, for a page: the same figure and eye light
-    without the tile and the sea."""
-    if slice_dir is None:
-        art, eyes = draw_art()
-        cell = tall // H
-        figure = Image.new('RGBA', (W * cell, H * cell), (0, 0, 0, 0))
-        lit = Image.new('L', figure.size, 0)
-        fd, ld = ImageDraw.Draw(figure), ImageDraw.Draw(lit)
-        for y in range(H):
-            for x in range(W):
-                if art[y][x] is not None:
-                    r = (x * cell, y * cell, (x + 1) * cell - 1,
-                         (y + 1) * cell - 1)
-                    fd.rectangle(r, fill=art[y][x] + (255,))
-                    if (x, y) in eyes:
-                        ld.rectangle(r, fill=255)
-    else:
-        art, eyes = skin_art(slice_dir)
-        size = (round(tall * art.width / art.height), tall)
-        figure = art.resize(size, Image.NEAREST)
-        lit = eyes.resize(size, Image.NEAREST)
-    # Room around for the eyes' light, which is laid over as its own colour.
-    pad = tall // 8
-    out = Image.new('RGBA', (figure.width + 2 * pad, figure.height + 2 * pad),
-                    (0, 0, 0, 0))
-    out.alpha_composite(figure, (pad, pad))
-    spread = Image.new('L', out.size, 0)
-    spread.paste(lit, (pad, pad))
-    for blur, gain in ((tall / 70, 0.85), (tall / 16, 0.6)):
-        halo = spread.filter(ImageFilter.GaussianBlur(blur)).point(
-            lambda v, g=gain: int(min(255, v * g)))
-        out.alpha_composite(Image.merge('RGBA', (
-            Image.new('L', out.size, GLOW[0]), Image.new('L', out.size, GLOW[1]),
-            Image.new('L', out.size, GLOW[2]), halo)))
-    return out
+def logo(slice_dir=None, cell=16):
+    """The head alone on nothing, for a page: each texel [cell] pixels
+    square."""
+    return figure(slice_dir, cell)
 
 
 def option(name):
@@ -338,22 +307,22 @@ def option(name):
 
 
 def main():
+    where = option('slice')
     if option('logo'):
-        logo(option('slice')).save(option('logo'))
+        logo(where).save(option('logo'))
         return
-    master = render(1024, option('slice'))
     if option('preview'):
-        master.save(option('preview'))
+        render(1024, where).save(option('preview'))
         return
+    # Every size drawn for itself.
+    icons = {n: render(n, where) for n in (16, 32, 48, 64, 128, 256, 512, 1024)}
     for n in (16, 32, 64, 128, 256, 512, 1024):
-        icon = master if n == 1024 else master.resize((n, n), Image.LANCZOS)
-        icon.save(os.path.join(MAC, f'app_icon_{n}.png'))
-    master.save(WIN, sizes=[(n, n) for n in (16, 32, 48, 64, 128, 256)])
+        icons[n].save(os.path.join(MAC, f'app_icon_{n}.png'))
+    ico = [icons[n] for n in (256, 128, 64, 48, 32, 16)]
+    ico[0].save(WIN, sizes=[i.size for i in ico], append_images=ico[1:])
     os.makedirs(os.path.dirname(LINUX), exist_ok=True)
-    master.resize((256, 256), Image.LANCZOS).save(LINUX)
-    mark = logo(option('slice'))
-    mark.resize((round(mark.width * 400 / mark.height), 400),
-                Image.LANCZOS).save(LOGO)
+    icons[256].save(LINUX)
+    logo(where).save(LOGO)
     print('wrote the icons and', LOGO)
 
 if __name__ == '__main__':
