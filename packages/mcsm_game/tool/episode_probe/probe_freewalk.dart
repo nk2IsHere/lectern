@@ -156,13 +156,24 @@ extension _ProbeFreeWalk on ProbeRun {
           }
         }
         String? pick;
-        // --prefer: the next "agent:Verb" in the queue when it is on offer.
+        // --prefer: the next "agent:Verb" in the queue when it is on offer
+        // (a peek's "peek:Right" names its direction; "agent@scene" only
+        // while that scene is open).
         if (prefer.isNotEmpty) {
-          final (agent, verb) = prefer.first;
-          for (final c in cands) {
+          var (agent, verb) = prefer.first;
+          final at = agent.indexOf('@');
+          var here = true;
+          if (at >= 0) {
+            final scene = agent.substring(at + 1);
+            final open = lua('return tostring(SceneIsActive("$scene.scene"))');
+            here = open.isNotEmpty && open.first == 'true';
+            agent = agent.substring(0, at);
+          }
+          for (final c in here ? cands : const <String>[]) {
             if (c.startsWith('$agent#') &&
                 (verb == null ||
-                    verbs[c]?.toLowerCase() == verb.toLowerCase())) {
+                    verbs[c]?.toLowerCase() == verb.toLowerCase() ||
+                    (verbs[c] == null && c == '$agent#$verb'))) {
               pick = c;
               bestN = tried[c] ?? 0;
               prefer.removeAt(0);

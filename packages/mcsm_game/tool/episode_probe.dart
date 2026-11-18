@@ -16,7 +16,7 @@ dart run tool/episode_probe.dart <slice> <route.json> <outDir> [maxSeconds]
     [--watch=<Lua returning a value> [--watch-from=s] [--watch-every=s]]
     [--choices=random|A|B|save] [--route=<route.jsonl>] [--god] [--patient]
     [--combat]
-    [--freewalk[=s]] [--prefer=<agent>[:<verb>],…] [--avoid=<agent>[:<item>…],…]
+    [--freewalk[=s]] [--prefer=<agent>[@<scene>][:<verb>],…] [--avoid=<agent>[:<item>…],…]
     [--all-events]
     [--record=<route.jsonl[.gz]>] [--seed=<n>]
 
@@ -83,8 +83,11 @@ after the credits).
 not until the inventory holds one of the items (Ep202's item frames:
 --avoid=obj_logicalItemFrame1:Inventory - Spider Eye|Inventory - Diamond,
 …, whose Look At soft-locks the game without them).
---prefer=<agent>[:<verb>],…: in a free walk, use these first, in order,
-each when it is on offer (the verb by its reticle text, e.g. Use).
+--prefer=<agent>[@<scene>][:<verb>],…: in a free walk, use these first,
+in order, each when it is on offer (the verb by its reticle text, e.g.
+Use; a peek as peek:<direction>), with @<scene> only while that scene is
+open (Ep202's ride choice: peek@adv_wonderlandHub:Right,
+peek@adv_wonderlandHub:Select picks Petra).
 --all-events: also write the whole runtime event log (events.jsonl) and
 the log in order with game times (log_timed.txt).
 

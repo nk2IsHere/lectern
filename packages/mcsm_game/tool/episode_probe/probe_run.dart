@@ -113,9 +113,11 @@ class ProbeRun {
       // os.time as a replay of the route gives it: the seed (the route's,
       // else --seed) plus the game clock's whole seconds.
       time: () => (replay?.seed ?? seed) + s.clock.floor(),
-      store: replay == null
-          ? null
-          : UserStore(replay.start!['store']! as String, writable: false),
+      // A new game's route holds no store (it starts from none).
+      store: switch (replay?.start?['store']) {
+        final String st => UserStore(st, writable: false),
+        _ => null,
+      },
     );
     final scene = opt('scene');
     final set = s.bootEpisodeSet;
@@ -197,7 +199,7 @@ class ProbeRun {
       '--freewalk' => 8.0,
       final a => double.parse(a.substring(11)),
     };
-    // --prefer=<agent>[:<verb>],…: free-walk uses to make first, in order
+    // --prefer=<agent>[@<scene>][:<verb>],…: free-walk uses to make first, in order
     // (a puzzle's sequence: Ep105's levers East, North, East, West).
     final prefer = <(String, String?)>[
       for (final p
