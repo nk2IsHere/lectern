@@ -171,12 +171,11 @@ final class EngineRules {
 
   /// The key callbacks Lua put on an agent's props (`PropertyAddKeyCallback`
   /// on `agent.mProps`) go when the agent is destroyed, though the props
-  /// outlive it: a reopened scene's agent runs only its new callbacks, not
-  /// those its first visit's scripts left (CameraLens.lua's, whose context
-  /// still holds the dead camera) [ORACLE2 ep202 Previously On debug start:
-  /// a counting callback on the recap camera's lens keys stops at the
-  /// scene's close and never runs after its reopen]. GameApp.exe is not
-  /// traced.
+  /// outlive it: a reopened scene's agent runs only the callbacks its new
+  /// setup adds, none of CameraLens.lua's earlier ones, whose context holds
+  /// the destroyed camera (formats/s2/bindings.md "Scene swaps")
+  /// [ORACLE2 ep202 the recap's debug start, a counting callback on the
+  /// recap camera's lens keys]. GameApp.exe is not traced.
   final bool keyCallbacksDieWithAgent;
 
   /// GameApp.exe's engine (S1).
