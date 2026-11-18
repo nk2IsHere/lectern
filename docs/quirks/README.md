@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-127 entries.
+130 entries.
 
 ## ep101
 
@@ -148,18 +148,21 @@ Residual differences found only by frame comparison go to [known-differences](..
 | [Q-ep201-gauntlet-swap-onto-hand](Q-ep201-gauntlet-swap-onto-hand.md) | faithful | Ep201 adv_caveWonders, env_caveWonders_amb_takeTheGlove_1 at 8.5–8.62 s ("Ah-!") | The Prismarine gauntlet hangs in the air as Jesse jerks his hand back, then appears on his raised hand |
 | [Q-ep201-grab-llama-jump](Q-ep201-grab-llama-jump.md) | faithful | Ep201 adv_caveWonders, env_caveWonders_cs_amazingCave_1 at 1.176 s (its embedded bg_caveWonders_amb_grabLlama_embedded) | Lluna, with Jesse holding her, jumps about 14 cm in one frame as the grab-the-llama shot settles |
 | [Q-ep201-leaves-split-faces](Q-ep201-leaves-split-faces.md) | faithful | Ep201 adv_beaconTown, the opening credits (env_beaconTown_cs_radarTalk_1 about 24.7 s) and every leaf block | The leaf blocks' faces stand apart at their corners |
+| [Q-ep201-llama-use-end-off-walkboxes](Q-ep201-llama-use-end-off-walkboxes.md) | faithful | Ep201 adv_rivalTown, env_rivalTown_use_petraAndLluna_1 then free walk | Jesse steps a metre sideways on the first step after talking to Petra and Lluna in Rival Town |
 | [Q-ep201-pan-camera-first-entry-pitch](Q-ep201-pan-camera-first-entry-pitch.md) | faithful | Ep201 adv_beaconTown free walk, cam_nav_180 (from cam_nav_approachingGate), and any pan camera entered while another is active | The first walk into a pan camera's area looks up or down by the launch's string-hash seed |
 | [Q-ep201-pan-camera-reentry-swing](Q-ep201-pan-camera-reentry-swing.md) | faithful | Ep201 adv_beaconTown free walk, cam_nav_180 (from cam_nav_approachingGate) | Walking back into a pan camera's area shows its old aim and swings round to Jesse |
 | [Q-ep201-pyramid-jump-scare-sounds](Q-ep201-pyramid-jump-scare-sounds.md) | faithful | Ep201 adv_caveWonders, env_caveWonders_amb_fallingSand_1 into env_caveWonders_amb_grabLip_1 (the E prompt as Jesse jumps) | Jumping off the pyramid, the falling-sand sounds stop at once and the riser stinger comes in full mid-build |
 | [Q-ep201-rival-town-near-clip-jesse](Q-ep201-rival-town-near-clip-jesse.md) | faithful | Ep201 adv_rivalTown, env_rivalTown_cs_Enter_20 (Petra's "Wow, this is super impressive"), from about 2 s | Arriving in Rival Town, the over-the-shoulder shot cuts into the back of Jesse's head |
+| [Q-ep201-rival-town-walkbox-rescue-snap](Q-ep201-rival-town-walkbox-rescue-snap.md) | faithful | Ep201 adv_rivalTown, free walk after env_rivalTown_use_distantCityscape_1 | Jesse jumps 2.5 m sideways in Rival Town's courtyard when Lluna walks past |
 | [Q-ep201-spider-leap-knockback-snap](Q-ep201-spider-leap-knockback-snap.md) | faithful | Ep201 adv_caveWondersTunnels, the spider fight (skM0_action_spiderAttack, skM0_spiderReadytoJump_knockBackSuccess) | A leaping spider that lands its hit snaps to the ground, and a swing past its damage window passes through it |
 | [Q-ep201-stalk-beast-lens-cut-frame](Q-ep201-stalk-beast-lens-cut-frame.md) | faithful | Ep201 adv_caveWonders, env_caveWonders_cs_stalkTheBeast_1 at 1.685–1.689 s (before "Here I come, mystery monster...") | At the cut to Jesse's over-the-shoulder shot the new place can show through the old wide lens for a held frame, then the 70 mm lens zooms in |
+| [Q-ep201-statue-walk-start-snap](Q-ep201-statue-walk-start-snap.md) | faithful | Ep201 adv_rivalTown, env_rivalTown_use_llamaStatue_1 into env_rivalTown_amb_petraWalkFromStatue_1 | Petra and Lluna jump 0.8 m along their walk when the walk away from the llama statue starts |
 
 ## anim
 
 | Id | Kind | Where | What |
 |---|---|---|---|
-| [Q-anim-blocking-gap-pops](Q-anim-blocking-gap-pops.md) | faithful | Ep105 adv_skylandTown cs_skyCity_13 (Lukas) and adv_skylandThroneRoomNight use_tree_1 (Milo) | One-frame pops where a character's blocking contribution is zero for a few milliseconds |
+| [Q-anim-blocking-gap-pops](Q-anim-blocking-gap-pops.md) | faithful | Ep105 adv_skylandTown cs_skyCity_13 (Lukas), adv_skylandThroneRoomNight use_tree_1 (Milo); Ep201 adv_orderHallTreasureRoomNight201 cs_armorIntro_4 (Radar) | One-frame pops where a character's movers hand over within a few milliseconds |
 | [Q-anim-exchange-pose-snap](Q-anim-exchange-pose-snap.md) | faithful | Ep105 adv_jungleFortressNight, use_Olivia_1 → use_Olivia_4 and the end of use_Axel_2 | Consecutive exchanges snap from one end pose to the next start pose with no blend |
 | [Q-anim-hidden-agent-attachments-drawn](Q-anim-hidden-agent-attachments-drawn.md) | faithful | Ep107 adv_badlandsTownConstruct, env_badlandsTownConstruct_amb_baitChippedFriend_1 at 20.5 s (any hidden agent with attachments) | Hiding an agent leaves its attached props drawn (a floating sword) |
 
