@@ -178,6 +178,7 @@ Residual differences found only by frame comparison go to [known-differences](..
 | Id | Kind | Where | What |
 |---|---|---|---|
 | [Q-ep202-fail-station3-jesse-far](Q-ep202-fail-station3-jesse-far.md) | faithful | Ep202 adv_beaconTownDamaged, env_beaconTownDamaged_fight_cs_failStation3_1 from about 6 s (the death beat) | Jesse ends 320 m from the Colossus in the third station's failure |
+| [Q-ep202-item-frame-look-softlock](Q-ep202-item-frame-look-softlock.md) | faithful | Ep202 adv_wonderlandRideA, obj_logicalItemFrame1–5 used in the free walk with neither item in the inventory | Looking at a Ride A item frame before holding a diamond or a spider eye leaves the game in a cutscene for good |
 | [Q-ep202-statue-blocks-after-reload](Q-ep202-statue-blocks-after-reload.md) | faithful | Ep202 adv_beaconTownDamaged, any checkpoint reload (the colossus's stations' deaths) to the scene's end | The town statue's free-build blocks show under the hidden statue after a checkpoint reload |
 
 ## anim
