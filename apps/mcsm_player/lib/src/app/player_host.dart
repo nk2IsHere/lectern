@@ -18,6 +18,7 @@ import 'debug/saves.dart';
 import 'launch/args.dart';
 import 'launch/launcher.dart';
 import 'launch/launcher_settings.dart';
+import 'launch/season_store.dart';
 import 'realtime/realtime_mode.dart';
 import 'session/session.dart';
 
@@ -76,7 +77,10 @@ class _PlayerHostState extends State<PlayerHost> {
     });
     Future<void>.delayed(const Duration(milliseconds: 50), () {
       if (!mounted || !_launcher) return;
-      final d = launcherData(widget.args.slice, widget.args.saves);
+      final d = launcherData(
+        widget.args.slice,
+        seasonStore(widget.args.saves, widget.args.slice),
+      );
       if (!mounted) return;
       setState(() {
         _gameSaves = d.saves;

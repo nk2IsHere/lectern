@@ -18,6 +18,7 @@ import '../app/debug/fast_forward.dart';
 import '../app/debug/game_info.dart';
 import '../app/debug/saves.dart';
 import '../app/launch/args.dart';
+import '../app/launch/season_store.dart';
 import '../app/run_trace.dart' show traceFields;
 import 'audio_preload.dart';
 import 'isolate_sim.dart' show threadCounts, threadCpuNanos, threadQos;
@@ -157,7 +158,7 @@ class SimHost {
     } else if (replay != null && start?.start == null) {
       store = null;
     } else {
-      final live = a.saves;
+      final live = seasonStore(a.saves, a.slice);
       store = live == null ? null : UserStore(live);
       runStart = {
         // The chosen start's fields (a save, a debug button's script and
