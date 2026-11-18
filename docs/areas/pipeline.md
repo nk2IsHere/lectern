@@ -81,7 +81,7 @@ Its main product is a **slice**: one scene's or one whole episode's closure of c
 ### Season handling
 
 - Season-specific install facts go in `GameProfile`, slicer tables in `SliceSeason`, runtime facts in `GameSeason` ([runtime](runtime.md)).
-- `SliceSeason` holds the male-Jesse voice sets (S1 `JesseMale`, `JesseMale<n>`, `JesseMaleChores<n>`; S2 the first two, as S2 registers no `JesseMaleChores<n>`), the shipped choice logs' prefix (`generatedLog10`, `generatedLog20`), the files a season loads by names no Lua constant holds (S2: `dialog_system_settings.dss`, `LanguageLookup.llm` and Jesse's look textures `skM1_jesse201_{skin,hair,clothes}{A..F}.d3dtx`, which `PlayerChoice.lua` builds by concatenation) and whether the walk follows preload packages (S2 only).
+- `SliceSeason` holds the male-Jesse voice sets (S1 `JesseMale`, `JesseMale<n>`, `JesseMaleChores<n>`; S2 the first two, as S2 registers no `JesseMaleChores<n>`), the shipped choice logs' prefix (`generatedLog10`, `generatedLog20`), the files a season loads by names no Lua constant holds (S2: `dialog_system_settings.dss`, `LanguageLookup.llm` and Jesse's look textures `skM1_jesse201_{skin,hair,clothes}{A..F}.d3dtx`, which `PlayerChoice.lua` builds by concatenation, and the episode select's tile and panel pictures `ui_carouselElementEpisode_image` / `ui_carouselDisplay_image` .. `Episode<n>` with their `_jesse<k>` forms, which the menu's Lua builds so and which resolve through the main menu's boot) and whether the walk follows preload packages (S2 only).
 - New code that needs a slice path uses `convertedSlice(...)`, never `converted/s1/...`.
 
 ## How to check it
