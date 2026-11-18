@@ -9,7 +9,7 @@ CI is paused, so the local gate on macOS is the only automatic check.
 
 - Package tests: `dart test` (pure Dart) or `flutter test` (Flutter packages and the player) in each package; tags `gamedata` (needs `MCSM_S1`/`MCSM_S2`), `slicedata` (needs live slices, `$MCSM_EP10<n>_SLICE`), `oracle` (needs the reference Lua build).
 - `apps/mcsm_player/tool/d1_check.sh` — the D1 reference: `make <dir> [<player>] [<source tree>]` and `compare <ref> <new>`.
-- `packages/mcsm_game/tool/` — `route_check.dart`, `route_bench.dart`, `route_audio.dart`, `corpus.dart` (+ `corpus.json`, `corpus_ws.sh`; libraries in `tool/corpus/`: fingerprint, compare, replay, diff, runner, check, chunks, io), `episode_check.dart` (+ `episode_check_hints.json`; `EpisodeCheck` and one part per step in `tool/episode_check/`), `episode_probe.dart` (`ProbeRun` and its frame phases in `tool/episode_probe/`), `cut_probe.dart`, `snap_check.dart`; every tool prints its usage with `--help`.
+- `packages/mcsm_game/tool/` — `route_check.dart`, `route_bench.dart`, `route_audio.dart`, `corpus.dart` (+ `corpus.json`, `corpus_ws.sh`; libraries in `tool/corpus/`: fingerprint, compare, replay, diff, runner, check, chunks, io), `episode_check.dart` (+ `episode_check_hints.json`; `EpisodeCheck` and one part per step in `tool/episode_check/`), `episode_probe.dart` (`ProbeRun` and its frame phases in `tool/episode_probe/`), `cut_probe.dart`, `snap_check.dart`, `placement_sweep.dart` (its checks in `tool/placement_sweep/`); every tool prints its usage with `--help`.
 - `tools/lint/` (package `mcsm_lint`) — the repository's own checks: `privacy_check.dart`, `check_links.dart`, `docs_index.dart`, `code_shape.dart`, `same_code.dart`, `analyze.dart`; shared analysis options in `tools/lint/analysis/`; the ratchet baselines `baseline.json` and `analyze_baseline.json`.
 - The gate scripts are the coordinator's: `land-gate.sh`, `land-gate-corpus.sh` and `corpus-same.sh` run from the coordinator's directory under `data/work/`, copies of the versioned ones in the private repo (`private/gate/`).
 
@@ -30,6 +30,13 @@ CI is paused, so the local gate on macOS is the only automatic check.
 - To see a reported moment as the reporter saw it, replay on the run's commit (`git worktree add --detach <dir> <commit>`); to see where today's code forks, use `--compare-events`.
 - All three tools start at the latest snapshot before their target; `--snapshots=off` replays in full (needed when a fix acts before the snapshot).
 - Episode-end and main-menu bugs usually come from `Menu_EndEpisode` → Credits → `Game_EndEpisode`; start there.
+
+### The placement sweep
+
+- `placement_sweep.dart <route>` replays a route headless (any episode, from a run's snapshots or `--snapshots=off`) and, after each drawn frame (RenderDelay's held frames show nothing new), looks at the agents the render step's view test sees (`DrawnAgents`): unattached agents at the world origin away from their scene entry, characters within 2.5 m of it with their entry and the camera over 10 m away, agents at their parent's origin, moves and turns between two drawn frames faster than a walk or chore carries an agent with no camera cut or scene change between (a prop held on a bone only when its parent changes), props held on a bone over 5 m from their parent, agents whose node hangs elsewhere than their Location Info says, and props drawn on a hidden parent.
+- Findings are grouped by kind and the chore placing the agent, one line a cause with the agents it holds and its worst frame; `--track=<agent>` prints an agent's place, view and chore each frame, `--lua=<chunk>` a Lua probe's results, `--all=<file>` every finding.
+- A debug start is swept from a route whose start is `{"kind": "debug", "script": …}` with fixed-dt frames and a `drive` that plays the chore in question (`data/evidence/origin/routes/` holds the ones behind Ep201's dumps); the oracle plays the same chore from the same debug start, so the two places compare frame by frame.
+- On Ep201's three play routes (to the end of the episode) about 3 minutes of replay per 10 minutes of game.
 
 ### Idle phases
 

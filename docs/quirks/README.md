@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-131 entries.
+140 entries.
 
 ## ep101
 
@@ -139,14 +139,19 @@ Residual differences found only by frame comparison go to [known-differences](..
 
 | Id | Kind | Where | What |
 |---|---|---|---|
+| [Q-ep201-blocking-gap-origin](Q-ep201-blocking-gap-origin.md) | faithful | Ep201 adv_seaTempleInteriorCenter env_seaTempleInterior_center_use_runes_1 at 29.57–29.85 s (Nurm); adv_rivalTownTreasureRoom env_rivalTownTreasureRoom_amb_fightBranch_1 from 4.27 s (BodyguardB) and cs_lastTalk_1 (BodyguardC) | Characters drop toward the world origin, out of the shot, where a chore's blocking stops and nothing else places them |
 | [Q-ep201-cave-ambience-twice](Q-ep201-cave-ambience-twice.md) | enhancement | Ep201 adv_caveWonders from env_caveWonders_cs_waitALlama_1 | The Cave of Wonders plays its creaky ambience twice once Lluna waits |
 | [Q-ep201-cave-entry-held-walk-pose](Q-ep201-cave-entry-held-walk-pose.md) | faithful | Ep201 adv_caveWonders, env_caveWonders_cs_Enter_1 from about 1 s on | Entering the Cave of Wonders, Jesse holds a mid-stride pose until the player walks |
 | [Q-ep201-climb-effort-same-grunt](Q-ep201-climb-effort-same-grunt.md) | faithful | Ep201 adv_caveWonders, env_caveWonders_choredMovement_keepClimbing_1 (the climb after Colossus's whisper) | Male Jesse's climbing grunt is the same recording at each of the four climbs |
 | [Q-ep201-crafting-sounds](Q-ep201-crafting-sounds.md) | enhancement | Ep201 adv_beaconTown crafting (and every crafting table) | Crafting plays only a cloth rustle and a placement click per slot, a press per pick and one sound for the result |
 | [Q-ep201-dog-bone-use-end-snap](Q-ep201-dog-bone-use-end-snap.md) | faithful | Ep201 adv_beaconTown free walk, the dog's station (env_beaconTown_use_dog_1, cam_station_dogBone) | Giving the puppy its bone, Jesse snaps from the petting pose to his idle at the chore's end, on the station camera |
+| [Q-ep201-escape-hidden-soldier-sword](Q-ep201-escape-hidden-soldier-sword.md) | faithful | Ep201 adv_seaTempleInteriorCenter, env_seaTempleInterior_escape_bg_gangFightsSoldiers_1 (the escape's prismarine fight) | A prismarine soldier's sword hangs in the air beside the combat soldier during the escape's fight |
+| [Q-ep201-escape-jack-run-in-pop](Q-ep201-escape-jack-run-in-pop.md) | faithful | Ep201 adv_seaTempleInteriorCenter, env_seaTempleInterior_escape_cs_Enter_1 at 16.32 s ("Perhaps... they went away?") | Jack appears at the right edge of the shot instead of running into it as the escape starts |
+| [Q-ep201-escape-kill-camera-outside](Q-ep201-escape-kill-camera-outside.md) | faithful | Ep201 adv_seaTempleInteriorCenter, the escape's prismarine fight, env_seaTempleInterior_escape_amb_jesseKillsSoldierFirst_2 0–0.88 s | The camera shows the dark outside of the sea temple for most of a second when Jesse's first soldier kill starts |
 | [Q-ep201-freewalk-music-loud](Q-ep201-freewalk-music-loud.md) | enhancement | Ep201 adv_beaconTown, env_beaconTown_cs_beginFreewalk_3 into the free walk | BeaconTown's free-walk music comes in loud after the credits cue |
 | [Q-ep201-gauntlet-swap-onto-hand](Q-ep201-gauntlet-swap-onto-hand.md) | faithful | Ep201 adv_caveWonders, env_caveWonders_amb_takeTheGlove_1 at 8.5–8.62 s ("Ah-!") | The Prismarine gauntlet hangs in the air as Jesse jerks his hand back, then appears on his raised hand |
 | [Q-ep201-grab-llama-jump](Q-ep201-grab-llama-jump.md) | faithful | Ep201 adv_caveWonders, env_caveWonders_cs_amazingCave_1 at 1.176 s (its embedded bg_caveWonders_amb_grabLlama_embedded) | Lluna, with Jesse holding her, jumps about 14 cm in one frame as the grab-the-llama shot settles |
+| [Q-ep201-great-hall-helmet-vanish](Q-ep201-great-hall-helmet-vanish.md) | faithful | Ep201 adv_seaTempleInterior, env_seaTempleInterior_cs_enterGreatHall_1 at 3.30 s (Nurm's nested skM1_action_jesseRemovesDivingHelmet.chore) | Nurm's diving helmet vanishes from his hand in the shot as he lowers it, entering the great hall |
 | [Q-ep201-leaves-split-faces](Q-ep201-leaves-split-faces.md) | faithful | Ep201 adv_beaconTown, the opening credits (env_beaconTown_cs_radarTalk_1 about 24.7 s) and every leaf block | The leaf blocks' faces stand apart at their corners |
 | [Q-ep201-llama-use-end-off-walkboxes](Q-ep201-llama-use-end-off-walkboxes.md) | faithful | Ep201 adv_rivalTown, env_rivalTown_use_petraAndLluna_1 then free walk | Jesse steps a metre sideways on the first step after talking to Petra and Lluna in Rival Town |
 | [Q-ep201-pan-camera-first-entry-pitch](Q-ep201-pan-camera-first-entry-pitch.md) | faithful | Ep201 adv_beaconTown free walk, cam_nav_180 (from cam_nav_approachingGate), and any pan camera entered while another is active | The first walk into a pan camera's area looks up or down by the launch's string-hash seed |
@@ -155,9 +160,13 @@ Residual differences found only by frame comparison go to [known-differences](..
 | [Q-ep201-rival-town-near-clip-jesse](Q-ep201-rival-town-near-clip-jesse.md) | faithful | Ep201 adv_rivalTown, env_rivalTown_cs_Enter_20 (Petra's "Wow, this is super impressive"), from about 2 s | Arriving in Rival Town, the over-the-shoulder shot cuts into the back of Jesse's head |
 | [Q-ep201-rival-town-peek-labels-stay](Q-ep201-rival-town-peek-labels-stay.md) | faithful | Ep201 adv_rivalTown, env_rivalTown.dlog cs_petraChoice, from the choice to the scene's end | After the sneak-or-fight choice in Rival Town, the two options' labels stay up in the world |
 | [Q-ep201-rival-town-walkbox-rescue-snap](Q-ep201-rival-town-walkbox-rescue-snap.md) | faithful | Ep201 adv_rivalTown, free walk after env_rivalTown_use_distantCityscape_1 | Jesse jumps 2.5 m sideways in Rival Town's courtyard when Lluna walks past |
+| [Q-ep201-sea-floor-landing-pose-snap](Q-ep201-sea-floor-landing-pose-snap.md) | faithful | Ep201 adv_seaTempleExterior, env_seaTempleExterior_cs_seaTemple_1 at 4.167 s (skM1_action_jesseGangLandOnOceanFloor.chore) | Jesse's pose snaps as the gang's landing on the sea floor ends |
 | [Q-ep201-spider-leap-knockback-snap](Q-ep201-spider-leap-knockback-snap.md) | faithful | Ep201 adv_caveWondersTunnels, the spider fight (skM0_action_spiderAttack, skM0_spiderReadytoJump_knockBackSuccess) | A leaping spider that lands its hit snaps to the ground, and a swing past its damage window passes through it |
 | [Q-ep201-stalk-beast-lens-cut-frame](Q-ep201-stalk-beast-lens-cut-frame.md) | faithful | Ep201 adv_caveWonders, env_caveWonders_cs_stalkTheBeast_1 at 1.685–1.689 s (before "Here I come, mystery monster...") | At the cut to Jesse's over-the-shoulder shot the new place can show through the old wide lens for a held frame, then the 70 mm lens zooms in |
 | [Q-ep201-statue-walk-start-snap](Q-ep201-statue-walk-start-snap.md) | faithful | Ep201 adv_rivalTown, env_rivalTown_use_llamaStatue_1 into env_rivalTown_amb_petraWalkFromStatue_1 | Petra and Lluna jump 0.8 m along their walk when the walk away from the llama statue starts |
+| [Q-ep201-structure-block-scale](Q-ep201-structure-block-scale.md) | faithful | Ep201 adv_seaTempleInteriorCenter, env_seaTempleInterior_escape_cs_enterColossus_1 end (19.9 s) into env_seaTempleInterior_escape_amb_useStructureBlock_1 | The structure block in Jesse's hands is about half size at the end of the colossus entrance, and grows as the next scene takes over |
+| [Q-ep201-treasure-talk-nurm-origin](Q-ep201-treasure-talk-nurm-origin.md) | faithful | Ep201 adv_orderHallTreasureRoomNight201, env_orderHallTreasureRoom_cs_treasureTalk_1 from 8.6 s (or 11.6 s) to its end | Nurm walks at the world origin, out of the shots, through the end of the night treasure room's treasure talk |
+| [Q-ep201-who-runs-petra-slide](Q-ep201-who-runs-petra-slide.md) | faithful | Ep201 adv_seaTempleInterior, env_seaTempleInterior_cs_whoRuns_2 at 2.13–2.61 s | Petra slides back to her place while she turns to hide, in the sea temple's "who runs" talk |
 
 ## anim
 
