@@ -53,7 +53,7 @@ const realTimeLogLines = {'hitch', 'held', 'host', 'warning'};
 }
 
 /// The format version of a snapshot body.
-const gameSnapshotVersion = 13;
+const gameSnapshotVersion = 12;
 
 /// How many of the event log's last lines a snapshot keeps (a restored
 /// session's log starts with them, so a dump's log tail compares).
@@ -326,6 +326,8 @@ extension GameSessionSnapshots on GameSession {
     r.finish();
     snapReadWeak(r);
     r.finish();
+    // The Style's idle chores move nothing again (not a snapshot field).
+    style.markMoverless();
     runtime.log.base = r.uint();
     runtime.log.baseKept = r.uint();
     runtime.log.lines

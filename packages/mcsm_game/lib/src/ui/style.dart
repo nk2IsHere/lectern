@@ -40,6 +40,22 @@ class StyleSystem {
   StyleSystem(this.s);
   final GameSession s;
 
+  /// After a snapshot's restore: the playing chores of every slot (and the
+  /// ones still fading out under it) move nothing again, with
+  /// [EngineRules.idlesMoveNothing] (ChoreInst.dropsMovers isn't a snapshot
+  /// field, so S1's snapshot bytes stay as they were).
+  void markMoverless() {
+    final engine = s.runtime.engine;
+    if (!engine.rules.idlesMoveNothing) return;
+    final mine = <Controller>{
+      for (final st in agents.values) ...st._slotControllers(),
+    };
+    if (mine.isEmpty) return;
+    for (final inst in engine.playing) {
+      if (mine.contains(inst.controller)) inst.dropsMovers = true;
+    }
+  }
+
   /// The guides' transitions follow, with [EngineRules.styleIdleGuides].
   void snapWrite(SnapWriter w) {
     w
@@ -329,6 +345,15 @@ class AgentStyle {
   List<Controller?> get idleOwners => List.unmodifiable(_idleOwner);
   final _guideOwner = List<Controller?>.filled(5, null);
   final _slots = List<_Status?>.filled(5, null);
+
+  /// Every slot's controllers: the playing idle and the ones under it.
+  Iterable<Controller> _slotControllers() sync* {
+    for (final st in _slots) {
+      if (st == null) continue;
+      yield st.controller;
+      yield* st.below;
+    }
+  }
 
   Object? _value(String key) => s.propsOf(agent).get(symbolOfLua(key))?.value;
   String _str(String key) => switch (_value(key)) {

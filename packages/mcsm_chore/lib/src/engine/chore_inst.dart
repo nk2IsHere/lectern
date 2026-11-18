@@ -214,9 +214,7 @@ class ChoreInst {
     w.list(agents, w.ref);
     if (parent == null) {
       w.strs(problems);
-      w
-        ..strOrNull(_scene)
-        ..boolean(_dropsMovers);
+      w.strOrNull(_scene);
     }
   }
 
@@ -226,7 +224,6 @@ class ChoreInst {
     if (parent == null) {
       r.listInto(problems, r.str);
       _scene = r.strOrNull();
-      _dropsMovers = r.boolean();
     }
   }
 
@@ -246,7 +243,9 @@ class ChoreInst {
   /// play so: Jack's ArmsOut body idle keys an `absoluteNode` at the origin,
   /// and under its style play he keeps his place where his cutscene drives
   /// nothing, where the same chore played by `ChorePlay` takes him there
-  /// (formats/s2/chores.md "Style idles"). Nested chores take their root's.
+  /// (formats/s2/chores.md "Idles move nothing"). Nested chores take their
+  /// root's. Not in snapshots: whoever plays such a chore marks it again
+  /// after a restore (the Style, from its slots).
   bool get dropsMovers => parent?.dropsMovers ?? _dropsMovers;
   set dropsMovers(bool v) => _dropsMovers = v;
   bool _dropsMovers = false;
