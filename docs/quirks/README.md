@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-143 entries.
+144 entries.
 
 ## ep101
 
@@ -154,6 +154,7 @@ Residual differences found only by frame comparison go to [known-differences](..
 | [Q-ep201-great-hall-helmet-vanish](Q-ep201-great-hall-helmet-vanish.md) | faithful | Ep201 adv_seaTempleInterior, env_seaTempleInterior_cs_enterGreatHall_1 at 3.30 s (Nurm's nested skM1_action_jesseRemovesDivingHelmet.chore) | Nurm's diving helmet vanishes from his hand in the shot as he lowers it, entering the great hall |
 | [Q-ep201-leaves-split-faces](Q-ep201-leaves-split-faces.md) | faithful | Ep201 adv_beaconTown, the opening credits (env_beaconTown_cs_radarTalk_1 about 24.7 s) and every leaf block | The leaf blocks' faces stand apart at their corners |
 | [Q-ep201-llama-use-end-off-walkboxes](Q-ep201-llama-use-end-off-walkboxes.md) | faithful | Ep201 adv_rivalTown, env_rivalTown_use_petraAndLluna_1 then free walk | Jesse steps a metre sideways on the first step after talking to Petra and Lluna in Rival Town |
+| [Q-ep201-nurm-folded-hand](Q-ep201-nurm-folded-hand.md) | faithful | Ep201 adv_seaTempleInteriorCenter, env_seaTempleInterior_center_cs_powerfulArtifact_1 about 18.1–18.5 s (Nurm's line before Jack reads the runes) | Nurm's hand shows through his folded arms in the close shot of the powerful artifact talk |
 | [Q-ep201-pan-camera-first-entry-pitch](Q-ep201-pan-camera-first-entry-pitch.md) | faithful | Ep201 adv_beaconTown free walk, cam_nav_180 (from cam_nav_approachingGate), and any pan camera entered while another is active | The first walk into a pan camera's area looks up or down by the launch's string-hash seed |
 | [Q-ep201-pan-camera-reentry-swing](Q-ep201-pan-camera-reentry-swing.md) | faithful | Ep201 adv_beaconTown free walk, cam_nav_180 (from cam_nav_approachingGate) | Walking back into a pan camera's area shows its old aim and swings round to Jesse |
 | [Q-ep201-prismarine-taunt-line-cut](Q-ep201-prismarine-taunt-line-cut.md) | faithful | Ep201 adv_seaTempleInteriorCenter, env_seaTempleInterior_escape_cs_prismarineCombat_1 at 29.51–33.69 s (line 386064407) | Jesse's "Proud of how tall you are?" taunt is cut a second before its end |
