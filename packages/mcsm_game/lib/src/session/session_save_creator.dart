@@ -6,24 +6,15 @@ part of 'session.dart';
 /// Select's Start begins the episode.
 extension GameSessionSaveCreator on GameSession {
   /// The menu's steps between Play and the episode's reset, in a system
-  /// script state as the menu's: the save file creator's Start Now (its
-  /// button, `Menu_CharacterSelect_Complete` with the season's Player
-  /// Choice, `Menu_SaveFileCreator_StartNow`), then Episode Select's
-  /// `Start <n>` (its log command, SetEpisode, EventLog_Start, "Begin
-  /// Episode", EventLog_Save). The menus' UI steps are left out.
-  ///
-  /// A later episode than the slot's is Menu_Episodes_Start's skipped
-  /// case: its "randomize choices" popup confirmed, "Randomized Choices"
-  /// and `SaveLoad_SkipToEpisode` copy each skipped episode's
-  /// `generatedLog<nnn>A/B` choices into the slot (Menu_Episodes.lua,
-  /// SaveLoad.lua).
+  /// script state (docs/formats/s2/new-game.md): Start Now with the
+  /// season's Player Choice, then Episode Select's `Start <n>`, whose
+  /// skipped-episode case copies `generatedLog<nnn>A/B` into the slot.
+  /// The menus' UI steps are left out.
   ///
   /// [choices] is `[<nn>|startnow][A|B]`: `<nn>` copies
-  /// `exampleGameSave<nn>.estore` as the creator's questions end in it
-  /// (their own events left out), else Start Now's save; `A` or `B` sets
-  /// the slot's Generated Choices ID for the skipped episodes, else
-  /// SkipToEpisode draws it. Returns what was used in the same form, for
-  /// a replay.
+  /// `exampleGameSave<nn>.estore` (the creator's questions' outcome), else
+  /// Start Now's save; `A` or `B` sets the Generated Choices ID, else
+  /// SkipToEpisode draws it. Returns what was used, in the same form.
   String _saveCreatorStart(String episodeSet, String choices) {
     final n = episodeNumber(episodeSet);
     final startNow = season.need(season.newGameSave, 'the new game save');
