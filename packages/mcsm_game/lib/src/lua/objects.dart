@@ -157,6 +157,18 @@ class VectorType {
       return v;
     }
 
+    // `+` and `-` take what [coerce] makes a vector of (Minecraft2.exe's
+    // LuaToVector3: Vector(1, 2, 3) + 0.5 is (1.5, 2.5, 3.5)); nil and
+    // booleans still raise.
+    Float32List operand(LuaThread L, int i) {
+      final a = L.arg(i);
+      final v = of(a) ?? (a == null || a is bool ? null : coerce?.call(a));
+      if (v == null) {
+        L.argError(i, 'Vector3 expected, got ${luaTypeName(a)}');
+      }
+      return v;
+    }
+
     meta
       ..set(
         '__index',
@@ -182,7 +194,7 @@ class VectorType {
       ..set(
         '__add',
         LuaNative((L) {
-          final a = vec(L, 1), b = vec(L, 2);
+          final a = operand(L, 1), b = operand(L, 2);
           L.push(push(a[0] + b[0], a[1] + b[1], a[2] + b[2]));
           return 1;
         }, '__add'),
@@ -190,7 +202,7 @@ class VectorType {
       ..set(
         '__sub',
         LuaNative((L) {
-          final a = vec(L, 1), b = vec(L, 2);
+          final a = operand(L, 1), b = operand(L, 2);
           L.push(push(a[0] - b[0], a[1] - b[1], a[2] - b[2]));
           return 1;
         }, '__sub'),
@@ -246,6 +258,10 @@ class VectorType {
 
   final LuaVm vm;
   final meta = LuaTable();
+
+  /// A non-vector operand of `+` and `-` as a vector, or null (it raises);
+  /// set where the exe converts one (the math bindings).
+  Float32List? Function(Object? v)? coerce;
 
   // Filled directly (perf: a list of three boxed doubles per vector).
   LuaUserdata push(double x, double y, double z) => LuaUserdata(

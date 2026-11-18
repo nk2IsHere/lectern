@@ -14,10 +14,15 @@ import '../util/math3d.dart';
 
 /// `LuaToVector3`: a Vector3 userdata; a string or
 /// number parsed as "x,y,z"; a table's x, y, z (missing → 0); anything else
-/// null (callers use the origin).
+/// null (callers use the origin). Minecraft2.exe makes a number n the
+/// vector (n, n, n) (formats/s2/bindings.md "Numbers as vectors").
 Vec? luaToVec(LuaObjects o, Object? v) {
   final u = o.vectors.of(v);
   if (u != null) return Vec(u[0], u[1], u[2]);
+  if (v is double && o.vm.profile == LuaProfile.minecraft2) {
+    final n = f32(v);
+    return Vec(n, n, n);
+  }
   final text = v is double ? numberToString(v, o.vm.profile) : v;
   if (text is String) {
     final p = text.split(',');
@@ -67,6 +72,18 @@ void bindMathApi(
   final b =
       bind ?? (String n, LuaCFunction f) => vm.globals.set(n, LuaNative(f, n));
   Vec vec(LuaThread L, int i) => luaToVec(o, L.arg(i)) ?? Vec.zero;
+  // Minecraft2.exe's Vector3 `+` and `-` take a number, a string or a table
+  // as LuaToVector3 reads it (formats/s2/bindings.md "Numbers as vectors").
+  if (vm.profile == LuaProfile.minecraft2) {
+    o.vectors.coerce = (v) => switch (luaToVec(o, v)) {
+      final x? =>
+        Float32List(3)
+          ..[0] = x.x
+          ..[1] = x.y
+          ..[2] = x.z,
+      null => null,
+    };
+  }
   double num(LuaThread L, int i) => f32(L.toNumber(i) ?? 0);
   int pushV(LuaThread L, Vec v) {
     L.setTop(0);

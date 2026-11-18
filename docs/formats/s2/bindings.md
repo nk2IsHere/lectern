@@ -166,6 +166,12 @@ Names Ep201's scenes after CaveWonders call that the port lacked; an unbound one
 - 308 cases, edge cases included, give the exe's bits in the port. [ORACLE2 probe vector deltas]
 - S1's port computes the yaw delta in double; S2 sessions get this float routine instead.
 
+## Numbers as vectors [ORACLE2 boot]
+
+- Minecraft2.exe's LuaToVector3 makes a number n the vector (n, n, n): `Vector(0.5)` is (0.5, 0.5, 0.5), `VectorScale(0.5, 2)` is (1, 1, 1), `VectorLength(2)` is 3.4641; a string is still read as "x,y,z", a table's x, y, z (missing ones 0), and nil as no vector (`VectorScale(nil, 2)` is the origin). S1's reading of a number as "x,y,z" ([agents](../telltale/engine-api/agents.md) "Transforms and math") is GameApp.exe's.
+- A Vector3's `+` and `-` take any operand LuaToVector3 reads, on either side: `Vector(1, 2, 3) + 0.5` is (1.5, 2.5, 3.5), `0.5 - Vector(1, 2, 3)` is (−0.5, −1.5, −2.5), `+ "1,2,3"` adds (1, 2, 3); nil and booleans raise "bad argument #2 to '__add' (Vector3 expected, got nil)". `*` with a number scales, two vectors give their dot product, and `/` is no metamethod. (`data/evidence/ep202/oracle/vector_number.txt`, `vector_number2.txt`)
+- The snow golem's first stage meets it: CombatSnowGolemAI.lua sets a fired snowball's `projectileVelocity = 0.5` (a number) when its upward speed is over 0.5, and WeaponRanged.lua's flight thread goes on with `VectorScale(velocity, dt)` and `AgentGetWorldPos(projectile) + velocity`; in the exe the snowball flies on at (0.5, 0.5, 0.5) m/s plus gravity. [LOCAL CombatSnowGolemAI.lua, WeaponRanged.lua]
+
 ## Enlighten [EXE2 0x1404e0f50, 0x140174290]
 
 - `RenderEnlighten(b)` reads its first argument as a boolean, clears the stack and sets render feature 11's disabled bit to `not b`: the scene's Enlighten update then stops ([enlighten](enlighten.md) "Where it runs").

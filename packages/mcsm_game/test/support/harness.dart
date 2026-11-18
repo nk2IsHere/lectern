@@ -1,4 +1,4 @@
-// A ScriptManager over a real VM (gameApp profile, the native compiler) with
+// A ScriptManager over a real VM (gameApp profile unless given, the native compiler) with
 // the thread API bound and a `rec(...)` global that records its arguments.
 import 'dart:convert';
 import 'dart:typed_data';
@@ -8,11 +8,8 @@ import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_lua_native/mcsm_lua_native.dart';
 
 class Harness {
-  Harness() {
-    vm = LuaVm(
-      profile: LuaProfile.gameApp,
-      compiler: const NativeLuaCompiler(),
-    );
+  Harness({LuaProfile profile = LuaProfile.gameApp}) {
+    vm = LuaVm(profile: profile, compiler: const NativeLuaCompiler());
     sm = ScriptManager(
       vm,
       frameNumber: () => frame,

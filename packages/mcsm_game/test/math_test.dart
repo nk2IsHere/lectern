@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_lua/mcsm_lua.dart' show LuaProfile;
 import 'package:test/test.dart';
 
 import 'support/harness.dart';
@@ -93,6 +94,29 @@ void main() {
         ]);
       },
     );
+
+    // Minecraft2.exe: a number n is the vector (n, n, n), and `+` and `-`
+    // take what LuaToVector3 reads [ORACLE2 boot vector_number(2).txt].
+    test('on Minecraft2.exe a number stands for (n, n, n)', () {
+      final s2 = Harness(profile: LuaProfile.minecraft2);
+      bindMathApi(s2.vm, LuaObjects(s2.vm));
+      s2.run('''
+        local function v(x) return x.x .. "," .. x.y .. "," .. x.z end
+        local V = Vector(1, 2, 3)
+        rec(v(V + 0.5), v(0.5 + V), v(V - 0.5), v(0.5 - V))
+        rec(v(V + "1,2,3"), v(V + {x = 1, y = 2}), v(VectorScale(0.5, 2)))
+        rec(v(Vector(0.5)), VectorLength(2) > 3.46, v(VectorAdd(V, 0.5)))
+        rec(pcall(function() return V + nil end))
+        rec(pcall(function() return V + true end))
+      ''');
+      expect(s2.out, [
+        '1.5,2.5,3.5 1.5,2.5,3.5 0.5,1.5,2.5 -0.5,-1.5,-2.5',
+        '2,4,6 2,4,3 1,1,1',
+        '0.5,0.5,0.5 true 1.5,2.5,3.5',
+        "false test:6: bad argument #2 to '__add' (Vector3 expected, got nil)",
+        "false test:7: bad argument #2 to '__add' (Vector3 expected, got boolean)",
+      ]);
+    });
 
     test('in-place forms change only Vector3 userdata', () {
       h.run('''
