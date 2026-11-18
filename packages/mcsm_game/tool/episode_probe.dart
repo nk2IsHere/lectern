@@ -66,6 +66,8 @@ the uses and choices it has tried least: a timed choice round taken
 since the last scene open before a death is answered from then on with
 its least-tried option (one second in) instead of waiting for its
 default.
+S2's end of the episode: the stats screen's continue two seconds after
+the closing credits end (Menu_Stats_EndEpisodeContinue).
 The episode's end (Menu_EndEpisode): a click on a splash popup's first
 button (the offline stats notice) once it has shown 1.5 s; the probe
 ends when the main menu opens (Game_EndEpisode("Menu", "Menu_Main")

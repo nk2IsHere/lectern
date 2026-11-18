@@ -17,6 +17,7 @@ extension _ProbeDrive on ProbeRun {
     _popup();
     _steer();
     _freeBuild();
+    _statsContinue();
     return dt;
   }
 
@@ -170,6 +171,28 @@ extension _ProbeDrive on ProbeRun {
       }
     }
     this.popupSince = popupSince;
+  }
+
+  void _statsContinue() {
+    // S2's end of the episode: the stats screen's continue once the closing
+    // credits have ended (Menu_Stats_EndEpisodeContinue, its button's
+    // command), two seconds on.
+    if (freewalk == null || replaying) return;
+    final t = s.runtime.time;
+    final r = lua(
+      'return tostring(rawget(_G, "Menu_Stats_EndEpisodeContinue") ~= nil '
+      'and rawget(_G, "Credits_IsPlaying") ~= nil and not Credits_IsPlaying() '
+      'and AgentExists("ui_stats_reference"))',
+    );
+    if (r.isEmpty || r.first != 'true') {
+      statsSince = null;
+      return;
+    }
+    final since = statsSince ??= t;
+    if (t - since < 2) return;
+    statsSince = t + 30;
+    marks.add('${t.toStringAsFixed(1)} stats: continue');
+    lua('ThreadStart(Menu_Stats_EndEpisodeContinue)');
   }
 
   void _freeBuild() {

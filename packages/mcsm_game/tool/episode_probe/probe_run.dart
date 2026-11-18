@@ -69,7 +69,7 @@ class ProbeRun {
   int? steerKey;
   var lastSteer = -1e9;
   double? popupSince;
-  double? buildSince;
+  double? buildSince, statsSince;
   var lastApproach = -1e9;
   var mainMenu = false;
 
