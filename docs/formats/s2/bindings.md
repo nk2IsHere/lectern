@@ -195,7 +195,7 @@ scenes (S2's scene options and agent priorities), walk (S2's locomotion state, w
 | `BeginUpdateEpisodes` | S1 | constant false, 14 ins. [EXE2 0x1405072a0] | 1: Menu_Main |  | done |
 | `CheckEDATKey` | S1 | real, 39 ins. [EXE2 0x1405072e0] | 1: DLCStatus |  | offline |
 | `ChoreGetAgentAttachment` | S1 | real, 206 ins. [EXE2 0x1404af9c0] | 1: Tools |  | tools |
-| `ChoreGetAgentNames` | S2 | real, 138 ins. [EXE2 0x1404af5d0] | 15: Camera, LightComposerCharacter, ProductionReport +1 |  | chores |
+| `ChoreGetAgentNames` | S2 | real, 138 ins. [EXE2 0x1404af5d0] | 15: Camera, LightComposerCharacter, ProductionReport +1 | the chore's agent names as an array from 1 (`ChoreGetAgents`' from 0), by handle or file name; nil for a missing chore and for nil [ORACLE2 ep201 Sea Temple Interior, `research/2026-11-18/lightcomposer/agent_names.txt`] | done |
 | `ChoreGoToPauseAndKill` | S2 | real, 308 ins. [EXE2 0x1404b2cc0] | 24: DialogChoices, Menu_CrowdPlayMessaging, Reticle +2 |  | done |
 | `ChoreResourceRemoveAnimatedValue` | S1 | real, 109 ins. [EXE2 0x1404b1bd0] | 1: Tools |  | tools |
 | `ChoreSetAttachmentAgent` | S1 | real, 171 ins. [EXE2 0x1404b07b0] | 1: Tools |  | tools |

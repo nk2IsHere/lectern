@@ -1,0 +1,11 @@
+# ChoreGetAgentNames in Minecraft2.exe: what it returns (the table's shape
+# against ChoreGetAgents'), for a chore handle and for a file name, and the
+# character light composer's cache setting.
+#   OUT=<local dir> VMD=<new VM dir> dart tools/oracle/harness.dart --season=2 --timeout=1800 run research/2026-11-18/lightcomposer/agent_names.txt (under winelock.sh --s2)
+restart
+dt 0.033333335
+debug-start Minecraft201 "Sea Temple Interior"
+wait "SceneIsActive('adv_seaTempleInterior.scene')" 900
+waitframes 120 120
+lua 'local function shape(t) if type(t) ~= "table" then return type(t) end local n, keys = 0, {} for k, v in pairs(t) do n = n + 1 if n <= 6 then table.insert(keys, tostring(k) .. "=" .. tostring(v)) end end return "table #" .. #t .. " pairs " .. n .. " [0]=" .. tostring(t[0]) .. " [1]=" .. tostring(t[1]) .. " {" .. table.concat(keys, ", ") .. "}" end local c = DlgGetCurPlaybackController(Dialog_GetCurrentID()) local ch = c and ControllerGetChore(c) return "handle: names " .. shape(ch and ChoreGetAgentNames(ch)), "agents " .. shape(ch and ChoreGetAgents(ch)), "by name: " .. shape(ChoreGetAgentNames("skM1_idle_jesse.chore")), "missing: " .. shape(ChoreGetAgentNames("no_such_chore.chore")), "nil: " .. shape(ChoreGetAgentNames(nil))'
+lua 'local s = LightComposer_GetSettings() local out = {} for k, v in pairs(s) do table.insert(out, tostring(k) .. "=" .. tostring(v)) end return table.concat(out, "; ")'

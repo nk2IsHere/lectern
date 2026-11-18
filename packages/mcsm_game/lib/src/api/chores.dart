@@ -94,6 +94,29 @@ void bindChoreApi(LuaContext ctx) {
     L.push(t);
     return 1;
   });
+  // ChoreGetAgentNames(chore): ChoreGetAgents' names as an array from 1
+  // (that one counts from 0); nil for no chore. LightComposerCharacter.lua
+  // caches its rigs' zone blockings through it and asks whether a dialog's
+  // chore holds a character. [ORACLE2 ep201 Sea Temple Interior: the
+  // dialog chore's 50 names from [1] = Jesse, ChoreGetAgents' from [0];
+  // {Jesse} for "skM1_idle_jesse.chore"; nil for a missing file and nil]
+  // alloc: the binding, made once when the bindings are
+  b('ChoreGetAgentNames', (L) {
+    final file = choreFileOf(ctx, L.arg(1));
+    final d = file == null ? null : s.slice.chore(file);
+    if (d == null) {
+      L.push(null);
+      return 1;
+    }
+    // alloc: the table the call hands to Lua
+    final t = LuaTable();
+    for (var i = 0; i < d.agents.length; i++) {
+      // alloc: the table the call hands to Lua, its keys boxed
+      t.set((i + 1).toDouble(), luaString(d.agents[i].name));
+    }
+    L.push(t);
+    return 1;
+  });
   b('ControllerWait', (L) {
     final c = ctx.toController(L.arg(1));
     L.setTop(0);
