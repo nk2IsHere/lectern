@@ -76,6 +76,41 @@ void main() {
     expect(f.session.godNoMash, isFalse);
   });
 
+  test('patient: after a struggle that was not won, flat out until one is', () {
+    final f = struggle();
+    final pilot = Autopilot(f.session, patient: true);
+    void end({required bool won}) {
+      f.run('''
+        local p = AgentGetProperties("Hero")
+        if not PropertyExists(p, "Struggle - Won") then
+          PropertyCreate(p, "Struggle - Won", "bool", false)
+        end
+        PropertySet(p, "Struggle - Won", $won)
+        PropertySet(p, "Struggle - Enabled", false)
+      ''');
+      pilot.beforeTick();
+      f.session.tick(dt);
+      f.run('''
+        local p = AgentGetProperties("Hero")
+        PropertySet(p, "Struggle - Current Percentage", 0.25)
+        PropertySet(p, "Struggle - Enabled", true)
+      ''');
+    }
+
+    // Lost (the escape's swim struggle drowned Jesse at the ramp's pace):
+    // the retry is mashed from its first frame, with god mode's own
+    // mashing let in.
+    pilot.beforeTick();
+    end(won: false);
+    final retry = play(f, pilot, noMash: false);
+    expect(retry.first, 0);
+    expect(retry.last, lessThan(1.2));
+    // Won: the next one is paced again.
+    end(won: true);
+    final next = play(f, pilot, noMash: true);
+    expect(next.first, closeTo(Autopilot.struggleLeadIn, 2 * dt));
+  });
+
   test('quick: every mash interval from the first frame', () {
     final f = struggle();
     final at = play(f, Autopilot(f.session), noMash: false);

@@ -39,11 +39,10 @@ class Autopilot {
   ///   window's time stands still, [stalledWait] after it showed; one the
   ///   game's Lua keeps no times for, after [reaction] as ever.
   /// - A struggle starts [struggleLeadIn] after its prompt and fills over
-  ///   [struggleTime] (its chore is scrubbed by the percentage): a press
-  ///   whenever the percentage is under that ramp, and every [keepAlive]
-  ///   seconds at the least. Its finishing prompt is taken [finishWait]
-  ///   after it shows. Under god mode `godNoMash` keeps the game's own
-  ///   mashing out of it.
+  ///   [struggleTime] (see [_held]); its finishing prompt is taken
+  ///   [finishWait] after it shows. Under god mode `godNoMash` keeps the
+  ///   game's own mashing out of it. One inside a dialog's chore, or after
+  ///   one that was not won, is played as fast as the keys go ([_limit]).
   bool patient;
 
   /// [patient]'s times in seconds. The finishing prompt stays up for 2 s
@@ -99,12 +98,18 @@ class Autopilot {
   /// starts there).
   double _struggleFrom = 0;
 
+  /// The struggling agent; whether its struggle runs in a timed chore, and
+  /// whether the last struggle was not won.
+  GameAgent? _struggler;
+  bool _timed = false, _lost = false;
+
   /// Each QTE agent's window time left at the last look ([patient]).
   final _left = <String, double>{};
 
   late final _mashEnabled = symbolOfLua('Button Mash - Enabled');
   late final _percent = symbolOfLua('Button Mash - Current Percentage');
   late final _complete = symbolOfLua('Struggle - Complete');
+  late final _won = symbolOfLua('Struggle - Won');
   late final _showing = symbolOfLua('QTE - Showing Next Prompt');
   late final _index = symbolOfLua('QTE Prompt - Current Index (Read Only)');
   late final _alt = symbolOfLua('QTE - UI Enable Alt Keyboard Keys');
@@ -153,30 +158,48 @@ class Autopilot {
   }
 
   LuaContext? _lua;
-  Object? _leftFn;
+  Object? _leftFn, _limitFn;
+
+  void _load() {
+    final lua = session.lua;
+    if (identical(_lua, lua)) return;
+    _lua = lua;
+    final fns = lua.sm.pcallMain(
+      lua.vm.load(utf8.encode(_chunk), '=autopilot'),
+      const [],
+    );
+    _leftFn = fns.firstOrNull;
+    _limitFn = fns.length > 1 ? fns[1] : null;
+  }
+
+  /// The time left in the dialog chore a struggle of [age] seconds runs in:
+  /// a playing chore of the current, ambient or a background dialog that
+  /// started with the struggle; null without one. The escape's swim
+  /// struggle is lost when its 5 s `…_struggle_swimUpAndAway` ends, and its
+  /// scrubbed chore needs over 2 s after the percentage is full. (A looped
+  /// chore reads as one too, Lua can't ask: that struggle is only played
+  /// faster than it had to be.)
+  double? _limit(double age) {
+    _load();
+    return switch (session.lua.sm.pcallMain(_limitFn, [age]).firstOrNull) {
+      final num n => n.toDouble(),
+      _ => null,
+    };
+  }
 
   /// The time left in [a]'s prompt window, from the QTE script's own table
   /// of its chore's "QTE - Showing Next Prompt" keys (`agent.promptKeys`,
   /// read on `agent.actionController`'s time as its timed buttons read
   /// it); null when the script keeps none for this prompt.
   double? _windowLeft(GameAgent a) {
-    final lua = session.lua;
-    if (!identical(_lua, lua)) {
-      _lua = lua;
-      _leftFn = lua.sm
-          .pcallMain(
-            lua.vm.load(utf8.encode(_leftChunk), '=autopilot'),
-            const [],
-          )
-          .firstOrNull;
-    }
-    return switch (lua.sm.pcallMain(_leftFn, [a.name]).firstOrNull) {
+    _load();
+    return switch (session.lua.sm.pcallMain(_leftFn, [a.name]).firstOrNull) {
       final num n => n.toDouble(),
       _ => null,
     };
   }
 
-  static const _leftChunk = '''
+  static const _chunk = '''
     return function(name)
       local a = AgentFind(name)
       local c = a and a.actionController
@@ -186,10 +209,28 @@ class Autopilot {
         if key[3] == false and key[2] > now then return key[2] - now end
       end
       return ControllerGetLength(c) - now
+    end, function(age)
+      local left
+      local look = function(id)
+        local c = id and DlgGetCurPlaybackController(id)
+        if not c or not ControllerIsPlaying(c) then return end
+        local t = ControllerGetTime(c)
+        if t <= age + 0.5 then
+          local l = ControllerGetLength(c) - t
+          if not left or l < left then left = l end
+        end
+      end
+      look(Dialog_GetCurrentID())
+      look(Dialog_GetAmbient())
+      for _, id in ipairs(Dialog_GetBackground() or {}) do look(id) end
+      return left
     end
   ''';
 
-  /// [patient]: whether the struggle at [percent] takes no press now.
+  /// [patient]: whether the struggle at [percent] takes no press now. Its
+  /// chore is scrubbed by the percentage, so mashed flat out it races by:
+  /// a press whenever the percentage is under a ramp of [struggleTime],
+  /// and one every [keepAlive] seconds at the least.
   bool _held(double t, double? percent) {
     final since = t - _struggleSince - struggleLeadIn;
     if (since < 0) return true;
@@ -311,15 +352,18 @@ class Autopilot {
     // (StruggleQTE_Enter … Finish; only its button kind takes keys).
     var struggling = false, struggling2 = false, full2 = false;
     double? percent;
+    GameAgent? struggler;
     for (final a in _agents) {
       if (_value(a, _mashEnabled) == true && _value(a, _complete) != true) {
         struggling = true;
+        struggler = a;
         if (_value(a, _percent) case final num n) percent = n.toDouble();
       }
       if (_value(a, _struggle2) == true &&
           _value(a, _paused2) != true &&
           _isButton(_value(a, _type2))) {
         struggling2 = true;
+        struggler = a;
         // DoTheMash sets it to 1.01 past 90 %.
         if (_value(a, _percent2) case final num n) {
           percent = n.toDouble();
@@ -331,11 +375,20 @@ class Autopilot {
       if (_struggleSince < 0) {
         _struggleSince = t;
         _struggleFrom = percent ?? 0;
+        _timed = false;
+      }
+      _struggler = struggler;
+      // The chore that times it starts with it (a frame's slack).
+      if (patient && !_timed && t - _struggleSince <= 0.3) {
+        _timed = _limit(t - _struggleSince) != null;
       }
     } else {
+      if (_struggler case final a?) _lost = _value(a, _won) != true;
+      _struggler = null;
       _struggleSince = _finishSince = -1;
     }
-    s.godNoMash = patient && (struggling || struggling2);
+    final paced = patient && (struggling || struggling2) && !_timed && !_lost;
+    s.godNoMash = paced;
     // The finishing move's prompt (ui_struggle_mashFinish*: buttonFinishX/Y/B
     // shown) takes E (Struggle_OnDeathBlowB; any death-blow key with the
     // cursor).
@@ -364,7 +417,7 @@ class Autopilot {
     }
     if (finishing &&
         t - _lastFinish >= qteInterval &&
-        !(patient && t - _finishSince < finishWait)) {
+        !(paced && t - _finishSince < finishWait)) {
       _lastFinish = t;
       finishes++;
       pad ? _padPress(padFinish.first) : _press(_vkE);
@@ -373,7 +426,7 @@ class Autopilot {
     if ((struggling || struggling2) &&
         !finishShown &&
         t - _lastMash >= mashInterval &&
-        !(patient && _held(t, percent))) {
+        !(paced && _held(t, percent))) {
       _lastMash = t;
       mashes++;
       _press(_vkQ);
