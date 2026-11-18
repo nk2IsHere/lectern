@@ -494,7 +494,7 @@ class _PlayerAppState extends State<PlayerApp>
     widget.session.sim.post(
       FocusOp(_windowFocused || widget.session.sim.scripted),
     );
-    // Back in focus, the pointer is wherever the user left it: the next
+    // Back in focus, the pointer is wherever it was left: the next
     // event in the render area re-bases the drawn cursor, as a re-entry does
     // (PointerTravel.reenter: a hidden cursor keeps its place).
     if (_windowFocused) _outside = true;
