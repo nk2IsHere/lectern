@@ -90,6 +90,13 @@ extension _ProbeDrive on ProbeRun {
           nextClick++;
           s.post(InputEvent(0x1080, type, x: 0.5, y: 0.5));
         }
+        // S2's ranged enemies (Ep202's strays) keep their distance: out of a
+        // sword's reach of the active target, path towards it each second,
+        // as a player closes in.
+        if (t - lastApproach >= 1) {
+          lastApproach = t;
+          lua(approachLua);
+        }
         if (t - combatSince > 20 && t - lastSwitch > 20) {
           lastSwitch = t;
           s.post(InputEvent(0x1081, 0, x: 0.5, y: 0.5));
@@ -217,3 +224,14 @@ extension _ProbeDrive on ProbeRun {
     }
   }
 }
+
+/// S2's combat: the player's active target ("Combat Character - Active
+/// Target"), when over 2.2 m away, a path towards it.
+const approachLua =
+    'local j = Game_GetPlayer() '
+    'if j and AgentHasProperty(j, "Combat Character - Active Target") '
+    'and not Game_ModeIsOnStack(eModeQTE) then '
+    'local n = AgentGetProperty(j, "Combat Character - Active Target") '
+    'local a = n and n ~= "" and AgentFind(n) '
+    'if a and VectorDistance(AgentGetWorldPos(j), AgentGetWorldPos(a)) > 2.2 '
+    'then PathAgentTo(j, AgentGetWorldPos(a)) end end';

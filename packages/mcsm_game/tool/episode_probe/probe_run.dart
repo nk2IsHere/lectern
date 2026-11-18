@@ -70,6 +70,7 @@ class ProbeRun {
   var lastSteer = -1e9;
   double? popupSince;
   double? buildSince;
+  var lastApproach = -1e9;
   var mainMenu = false;
 
   /// The game time of the frame just ticked.
