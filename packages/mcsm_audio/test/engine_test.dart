@@ -63,6 +63,28 @@ void main() {
       expect(e.render(1000)[0], closeTo(0.5, 1e-6));
     });
 
+    // FMOD 1.09 ends a paused instance on an immediate stop (its nested
+    // snapshots let go in that update); a fade-out stop waits for the
+    // resume (docs/formats/telltale/fmod-runtime.md "Paused instances").
+    test('an immediate stop ends a paused instance; a fade-out stop waits '
+        'for the resume', () {
+      final e = engine()
+        ..apply(const StartEvent(1, 'event:/a'))
+        ..apply(const StartEvent(2, 'event:/a'));
+      e.render(1000);
+      e
+        ..apply(const SetPaused(1, true))
+        ..apply(const SetPaused(2, true))
+        ..apply(const StopEvent(1, fade: false))
+        ..apply(const StopEvent(2));
+      e.render(1024);
+      expect(e.instance(1), isNull);
+      expect(e.instance(2), isNotNull);
+      e.apply(const SetPaused(2, false));
+      e.render(1024);
+      expect(e.instance(2), isNull);
+    });
+
     test('a command for a frame already rendered applies at the head', () {
       final e = engine();
       e.render(1024);

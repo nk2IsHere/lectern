@@ -302,7 +302,15 @@ impl Inst {
 
     pub(crate) fn render(&mut self, cx: &mut Cx, out: &mut [f32], frames: i64) {
         self.send_out.clear();
-        if self.done || self.paused {
+        if self.done {
+            return;
+        }
+        if self.paused {
+            // FMOD's immediate stop ends a paused instance at once, its
+            // nested snapshots with it (Dart `render`).
+            if self.cut {
+                self.finish();
+            }
             return;
         }
         if frames as usize > self.outer {

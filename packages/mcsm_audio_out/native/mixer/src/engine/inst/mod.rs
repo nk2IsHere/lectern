@@ -296,6 +296,8 @@ pub struct Inst {
     pub(crate) serial: i64,
     pub(crate) paused: bool,
     stopping: bool,
+    /// Stopped with FMOD's immediate mode (Dart `_immediate`).
+    cut: bool,
     pub(crate) done: bool,
     /// Cut by its event's polyphony.
     pub(crate) stolen: bool,

@@ -139,6 +139,7 @@ impl Inst {
             serial: 0,
             paused: false,
             stopping: false,
+            cut: false,
             done: false,
             stolen: false,
             releasing: false,
@@ -196,6 +197,7 @@ impl Inst {
         self.serial = 0;
         self.paused = false;
         self.stopping = false;
+        self.cut = false;
         self.done = false;
         self.stolen = false;
         self.releasing = false;

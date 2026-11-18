@@ -150,6 +150,7 @@ impl Inst {
             }
         }
         self.stopping = true;
+        self.cut = !fade;
         self.stop_at = 0;
     }
 

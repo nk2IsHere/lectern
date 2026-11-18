@@ -211,6 +211,13 @@ The defaults are mix 100, rate 0.8, depth 3. [ORACLE fmod]
 
 - An event plays on after its timeline and sounds end while its tracks' effects ring out: the Echo return of `sfx_bigGhast_moan` repeats for 4 s after its sound. [ORACLE fmod]
 
+### Paused instances [ORACLE fmod109 data/evidence/mix201/pausestop]
+
+- A paused instance still holds its nested snapshots: `MIXEvent_MUS` at `Snap Volume` −30, paused, keeps the music bus 30 dB down.
+- `stop(IMMEDIATE)` ends a paused instance at once and its snapshots let go in that update: the music comes back to full in the next second.
+- `stop(ALLOWFADEOUT)` on a paused instance waits: the snapshot holds until the instance is resumed.
+- Minecraft2.exe stops every channel immediately, the ones a pause (a scene time scale under 0.01) holds included, so a checkpoint reload from the death screen ends the old scene's mix events though they are paused.
+
 ### Mixer
 
 - A bus's input layout (2 mono, 3 stereo) sets its format; a mono signal into a stereo bus upmixes at 0.7071 per side, which the voice chain confirms. [ORACLE fmod]

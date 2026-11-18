@@ -173,6 +173,9 @@ class EventInstance implements StripSink {
   int cursor;
   bool _stopping = false, _done = false, _stolen = false;
 
+  /// Stopped with FMOD's immediate mode (not a fade-out or a steal).
+  bool _immediate = false;
+
   /// Frames into the declick (negative: frames before it starts).
   int _stopAt = 0;
 
@@ -330,6 +333,7 @@ class EventInstance implements StripSink {
       return;
     }
     _stopping = true;
+    _immediate = !fade;
     _stopAt = 0;
   }
 
@@ -383,7 +387,15 @@ class EventInstance implements StripSink {
   /// it are resampled too].
   void render(Float32List out, int frames) {
     sendOutputs.clear();
-    if (_done || paused) return;
+    if (_done) return;
+    if (paused) {
+      // FMOD's immediate stop ends a paused instance at once, its nested
+      // snapshots with it; a fade-out waits for the resume [O: FMOD 1.09,
+      // a paused MIXEvent_MUS stopped with mode 1 lets the music bus up in
+      // that update, with mode 0 not].
+      if (_immediate) _finish();
+      return;
+    }
     if (_pitch == 0 && _pitched == null) {
       _renderRaw(out, frames);
       return;
