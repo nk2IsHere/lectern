@@ -59,6 +59,22 @@ void addCinShadows(BuildFrame f) {
     final draws = rigs[rig]!;
     final slot = _slotAt(k);
     if (!_rigView(f, rig, draws, slot)) continue;
+    // The members' shadow texture and rows, before any draw of theirs is
+    // planned: a draw's kept state takes the agent's rig shadow when the
+    // agent is first asked for in a frame, which is in this rig's own pass.
+    // Read before they were set, it never changed, and the main pass kept
+    // a member's draw with the slot's texture of the frame it was made in:
+    // a rig coming into view moves the later rigs a slot on, and such a
+    // draw then read another rig's map through its own rows (Nurm under
+    // Jesse's shadow map once Jack walked into the map shop's shot).
+    matrixMultiplyInto(slot.view, slot.projection, _vp);
+    _worldToShadow(_vp, slot.rows);
+    f.cinShadow ??= slot.texture;
+    for (var i = 0; i < draws.length; i++) {
+      final name = draws[i].agent.name;
+      f.cinWorldToShadow[name] = slot.rows;
+      f.cinShadows[name] = slot.texture;
+    }
     _rigPasses(f, rig, draws, slot);
     k++;
   }
@@ -426,15 +442,6 @@ void _rigPasses(BuildFrame f, CinRig rig, List<MeshDraw> draws, _RigSlot s) {
     textures: s.vTextures..['Sampler_sPostOutput0'] = PostDraws.tex(temp),
     storage: s.vStorage..['u0'] = PostDraws.image(out),
   );
-  matrixMultiplyInto(s.view, s.projection, _vp);
-  _worldToShadow(_vp, s.rows);
-  // One texture object per rig slot for every frame: the draws that read
-  // it can be kept.
-  f.cinShadow ??= s.texture;
-  for (final dr in draws) {
-    f.cinWorldToShadow[dr.agent.name] = s.rows;
-    f.cinShadows[dr.agent.name] = s.texture;
-  }
 }
 
 final _vp = Float64List(16);
