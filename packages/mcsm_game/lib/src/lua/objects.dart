@@ -160,10 +160,12 @@ class VectorType {
     // `+` and `-` take what [coerce] makes a vector of (Minecraft2.exe's
     // LuaToVector3: Vector(1, 2, 3) + 0.5 is (1.5, 2.5, 3.5)); nil and
     // booleans still raise.
+    // alloc: a local function of the constructor, made once
     Float32List operand(LuaThread L, int i) {
       final a = L.arg(i);
       final v = of(a) ?? (a == null || a is bool ? null : coerce?.call(a));
       if (v == null) {
+        // alloc: the error's message
         L.argError(i, 'Vector3 expected, got ${luaTypeName(a)}');
       }
       return v;

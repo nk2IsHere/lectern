@@ -21,6 +21,7 @@ Vec? luaToVec(LuaObjects o, Object? v) {
   if (u != null) return Vec(u[0], u[1], u[2]);
   if (v is double && o.vm.profile == LuaProfile.minecraft2) {
     final n = f32(v);
+    // alloc: the answer, as for a string or a table
     return Vec(n, n, n);
   }
   final text = v is double ? numberToString(v, o.vm.profile) : v;
@@ -75,13 +76,15 @@ void bindMathApi(
   // Minecraft2.exe's Vector3 `+` and `-` take a number, a string or a table
   // as LuaToVector3 reads it (formats/s2/bindings.md "Numbers as vectors").
   if (vm.profile == LuaProfile.minecraft2) {
-    o.vectors.coerce = (v) => switch (luaToVec(o, v)) {
-      final x? =>
-        Float32List(3)
-          ..[0] = x.x
-          ..[1] = x.y
-          ..[2] = x.z,
-      null => null,
+    // alloc: the binding, made once when the bindings are
+    o.vectors.coerce = (v) {
+      final x = luaToVec(o, v);
+      if (x == null) return null;
+      // alloc: the operand, only when a script adds a non-vector
+      return Float32List(3)
+        ..[0] = x.x
+        ..[1] = x.y
+        ..[2] = x.z;
     };
   }
   double num(LuaThread L, int i) => f32(L.toNumber(i) ?? 0);
