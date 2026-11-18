@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-140 entries.
+143 entries.
 
 ## ep101
 
@@ -156,6 +156,7 @@ Residual differences found only by frame comparison go to [known-differences](..
 | [Q-ep201-llama-use-end-off-walkboxes](Q-ep201-llama-use-end-off-walkboxes.md) | faithful | Ep201 adv_rivalTown, env_rivalTown_use_petraAndLluna_1 then free walk | Jesse steps a metre sideways on the first step after talking to Petra and Lluna in Rival Town |
 | [Q-ep201-pan-camera-first-entry-pitch](Q-ep201-pan-camera-first-entry-pitch.md) | faithful | Ep201 adv_beaconTown free walk, cam_nav_180 (from cam_nav_approachingGate), and any pan camera entered while another is active | The first walk into a pan camera's area looks up or down by the launch's string-hash seed |
 | [Q-ep201-pan-camera-reentry-swing](Q-ep201-pan-camera-reentry-swing.md) | faithful | Ep201 adv_beaconTown free walk, cam_nav_180 (from cam_nav_approachingGate) | Walking back into a pan camera's area shows its old aim and swings round to Jesse |
+| [Q-ep201-prismarine-taunt-line-cut](Q-ep201-prismarine-taunt-line-cut.md) | faithful | Ep201 adv_seaTempleInteriorCenter, env_seaTempleInterior_escape_cs_prismarineCombat_1 at 29.51–33.69 s (line 386064407) | Jesse's "Proud of how tall you are?" taunt is cut a second before its end |
 | [Q-ep201-pyramid-jump-scare-sounds](Q-ep201-pyramid-jump-scare-sounds.md) | faithful | Ep201 adv_caveWonders, env_caveWonders_amb_fallingSand_1 into env_caveWonders_amb_grabLip_1 (the E prompt as Jesse jumps) | Jumping off the pyramid, the falling-sand sounds stop at once and the riser stinger comes in full mid-build |
 | [Q-ep201-rival-town-near-clip-jesse](Q-ep201-rival-town-near-clip-jesse.md) | faithful | Ep201 adv_rivalTown, env_rivalTown_cs_Enter_20 (Petra's "Wow, this is super impressive"), from about 2 s | Arriving in Rival Town, the over-the-shoulder shot cuts into the back of Jesse's head |
 | [Q-ep201-rival-town-peek-labels-stay](Q-ep201-rival-town-peek-labels-stay.md) | faithful | Ep201 adv_rivalTown, env_rivalTown.dlog cs_petraChoice, from the choice to the scene's end | After the sneak-or-fight choice in Rival Town, the two options' labels stay up in the world |
@@ -163,8 +164,10 @@ Residual differences found only by frame comparison go to [known-differences](..
 | [Q-ep201-sea-floor-landing-pose-snap](Q-ep201-sea-floor-landing-pose-snap.md) | faithful | Ep201 adv_seaTempleExterior, env_seaTempleExterior_cs_seaTemple_1 at 4.167 s (skM1_action_jesseGangLandOnOceanFloor.chore) | Jesse's pose snaps as the gang's landing on the sea floor ends |
 | [Q-ep201-spider-leap-knockback-snap](Q-ep201-spider-leap-knockback-snap.md) | faithful | Ep201 adv_caveWondersTunnels, the spider fight (skM0_action_spiderAttack, skM0_spiderReadytoJump_knockBackSuccess) | A leaping spider that lands its hit snaps to the ground, and a swing past its damage window passes through it |
 | [Q-ep201-stalk-beast-lens-cut-frame](Q-ep201-stalk-beast-lens-cut-frame.md) | faithful | Ep201 adv_caveWonders, env_caveWonders_cs_stalkTheBeast_1 at 1.685–1.689 s (before "Here I come, mystery monster...") | At the cut to Jesse's over-the-shoulder shot the new place can show through the old wide lens for a held frame, then the 70 mm lens zooms in |
+| [Q-ep201-statue-walk-line-dry](Q-ep201-statue-walk-line-dry.md) | faithful | Ep201 adv_seaTempleInterior, env_seaTempleInterior_amb_statueWalk_1 (Jack's 386024118) against use_colossus (Jesse's 386024522) | Jack's "Pretty impressive" walk line plays dry and in full over Jesse's look-at line |
 | [Q-ep201-statue-walk-start-snap](Q-ep201-statue-walk-start-snap.md) | faithful | Ep201 adv_rivalTown, env_rivalTown_use_llamaStatue_1 into env_rivalTown_amb_petraWalkFromStatue_1 | Petra and Lluna jump 0.8 m along their walk when the walk away from the llama statue starts |
 | [Q-ep201-structure-block-scale](Q-ep201-structure-block-scale.md) | faithful | Ep201 adv_seaTempleInteriorCenter, env_seaTempleInterior_escape_cs_enterColossus_1 end (19.9 s) into env_seaTempleInterior_escape_amb_useStructureBlock_1 | The structure block in Jesse's hands is about half size at the end of the colossus entrance, and grows as the next scene takes over |
+| [Q-ep201-temple-door-sounds-cut](Q-ep201-temple-door-sounds-cut.md) | faithful | Ep201 adv_seaTempleExterior, env_seaTempleExterior_cs_EXIT_1's end (the cut into adv_seaTempleInterior) | The sea temple's door-closing sounds stop at once as the exit cutscene ends |
 | [Q-ep201-treasure-talk-nurm-origin](Q-ep201-treasure-talk-nurm-origin.md) | faithful | Ep201 adv_orderHallTreasureRoomNight201, env_orderHallTreasureRoom_cs_treasureTalk_1 from 8.6 s (or 11.6 s) to its end | Nurm walks at the world origin, out of the shots, through the end of the night treasure room's treasure talk |
 | [Q-ep201-who-runs-petra-slide](Q-ep201-who-runs-petra-slide.md) | faithful | Ep201 adv_seaTempleInterior, env_seaTempleInterior_cs_whoRuns_2 at 2.13–2.61 s | Petra slides back to her place while she turns to hide, in the sea temple's "who runs" talk |
 
