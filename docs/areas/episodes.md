@@ -53,6 +53,7 @@ This page holds the live table and the per-episode facts that are not format fac
 ### Season 2
 
 - Ep201 is being brought up scene by scene ([s2](s2.md) "Episode 201"): a new game starts from the save file creator's Start Now (`exampleGameSave39`'s S1 choices) or a numbered outcome (`--choices=<nn>`), the recap's `PersistentLogic_SetGameLogic` sets the S1 logic from the slot's log, and scenes follow each other by swaps in one Lua state.
+- Ep202 has a logic slice and is being brought up headless the same way ([s2](s2.md) "Episode 202"); its new game takes Ep201's choices from `generatedLog201A` or `B`, as Episode Select's randomize does for a skipped episode (`--choices=[<nn>|startnow][A|B]`).
 
 ## How to check it
 
