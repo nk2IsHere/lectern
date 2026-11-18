@@ -44,6 +44,7 @@ Machine-specific values (hosts, paths, lock scripts) are in the private brief, n
 - The owner stages their own edits in the main checkout: never sweep them into a commit; if one slips in after a push, revert it in a new commit and restore their state.
 - Never rewrite pushed history.
 - Game data never enters git: not `s1/`, `s2/`, nor anything extracted, decrypted, converted, captured or recorded from them.
+  The one exception is the logo (the owner, 2026-11-18): the app's icon and `docs/logo.png`, a prismarine warrior's head rendered from the game's meshes and skin by `apps/mcsm_player/tool/make_icon.py`. Nothing else follows from it.
 - `data/` (or `$MCSM_DATA`) is gitignored; footage, oracle captures and evidence stay there.
 - Personal and machine material (hosts, accounts, paths, the owner's own words and wishes) lives in the private repo at `private/`; `dart tools/lint/privacy_check.dart` must pass for the public tree.
 

@@ -61,6 +61,7 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 
 ### Debug tools
 
+- The app's icon (macOS icon set, Windows `.ico`, the Linux window's icon) and the README's `docs/logo.png` are a prismarine warrior's head with glowing eyes: `apps/mcsm_player/tool/make_icon.py --slice=<slice>` renders it from the slice's head, brow and tentacle meshes with the warrior's skin, the eyes from the skin's glow mask. It is the one piece of game art in git ([rules](../memory/rules.md)); without a slice the script draws a stand-in.
 - F1 panel: pause (P), step ([), speed 1–8 (only while the panel is open), skip, restart at, god mode (no combat damage or stamina loss; turns the autopilot on), autopilot (QTEs and struggles, played to be watched: [runtime](runtime.md)), Render Quality, S2's graphics options, the frame graph and the tracer, game state (scenes, chores, agents, Lua threads, dialogs, choices, facts).
 - F12 dump: `screenshot.png`, `state.json`, `route.jsonl`, a README with the reproduce command, and the window's last eight frames.
 - F5 debug save: a route and the moment's game save; a load replays the route and falls back to the game save.

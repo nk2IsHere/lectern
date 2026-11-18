@@ -26,7 +26,7 @@ Fidelity to the shipped exe beats convenience.
 - `data/` (or `$MCSM_DATA`) — converted data, live slices, runs, evidence; gitignored. `private/` — the private repo (machine setup, gate scripts, wishlist); gitignored.
 
 ## Hard rules
-- `s1/`, `s2/` and anything extracted or converted from them never go into git.
+- `s1/`, `s2/` and anything extracted or converted from them never go into git; the one exception is the logo (the app's icon and `docs/logo.png`).
 - Commit by pathspec only; commits carry no Co-Authored-By or Claude trailer.
 - Never kill processes by name; never write into live slices or another worktree; one player at a time on the Mac.
 - Our code files stay under 1,000 lines; comments say why, cite sources as tags, carry no history.

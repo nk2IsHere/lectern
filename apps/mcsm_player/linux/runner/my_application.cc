@@ -119,6 +119,17 @@ static void my_application_activate(GApplication* application) {
     gtk_window_set_title(window, "mcsm");
   }
 
+  // The window's icon: app_icon.png in the bundle's data folder, beside the
+  // executable (CMakeLists.txt installs it); a missing file leaves the
+  // desktop's default.
+  g_autofree gchar* exe = g_file_read_link("/proc/self/exe", nullptr);
+  if (exe != nullptr) {
+    g_autofree gchar* dir = g_path_get_dirname(exe);
+    g_autofree gchar* icon =
+        g_build_filename(dir, "data", "app_icon.png", nullptr);
+    gtk_window_set_icon_from_file(window, icon, nullptr);
+  }
+
   const bool background = is_background(self->dart_entrypoint_arguments);
   g_unattended = background;
   if (background) {
