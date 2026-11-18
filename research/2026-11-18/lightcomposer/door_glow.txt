@@ -1,0 +1,19 @@
+# The sea temple's door as the gauntlet goes into its slot in Minecraft2.exe
+# (dump 3 of run 20261118-093908: "this is supposed to be lit up"): frames of
+# env_seaTempleExterior_use_slot_1 from 1.5 to 3 s, with the door's three
+# mesh visibility keys each frame. The chore is played on its own
+# (ChorePlay): the dialog's use_slot node does not start from the debug start.
+#   OUT=<local dir> VMD=<new VM dir> dart tools/oracle/harness.dart --season=2 --timeout=1800 run research/2026-11-18/lightcomposer/door_glow.txt
+#   (under winelock.sh --s2), then `harness.dart --season=2 fetch 'C:/mcsm/oracle/coord1118/door' <dir>`
+restart
+dt 0.033333335
+debug-start Minecraft201 "Sea Temple Exterior"
+wait "AgentFind('Jesse') ~= nil" 900
+waitframes 90 60
+lua 'OR_C = ChorePlay("env_seaTempleExterior_use_slot_1.chore") return OR_C ~= nil'
+pause
+seek 'ControllerGetTime(OR_C)' 1.5 0.033333335
+capture C:/mcsm/oracle/coord1118/door 3 16 "local a = 'obj_doorSeaTempleExterior' local function v(s) return s .. '=' .. tostring(AgentGetProperty(a, 'Mesh obj_doorSeaTempleExterior_' .. s .. ' - Visible')) end return GetFrameNumber(), ControllerGetTime(OR_C), v('glowOn'), v('glowOff'), v('default')"
+step 48 0.033333335
+capture-stop
+capture-flush
