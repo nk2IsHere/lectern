@@ -1,0 +1,32 @@
+# Rival Town's sneak-or-fight peek in Minecraft2.exe: the world labels'
+# Runtime: Visible before the choice, during it and for eight seconds after
+# the fight option is taken (the look key held, the left button to confirm).
+#   OUT=<local dir> MCSM_SEASON=2 dart tools/oracle/harness.dart --timeout=1800 run research/2026-11-17/peek/peek_labels.txt
+dt 0.033333335
+h switch '"Minecraft201"'
+wait "SubProject_GetCurrent() == 'Minecraft201' and H.debug_count() > 0" 180
+h debug_press '"Rival Town"'
+wait "SceneIsActive('adv_rivalTown.scene')" 300
+waitframes 300 120
+lua 'local function v(n) if not AgentExists(n) then return n .. "=none" end return n .. "=" .. tostring(AgentGetProperty(n, "Runtime: Visible")) end return GetTotalTime(), SceneIsActive("ui_peek.scene"), v("ui_peek_megaChoiceSneak"), v("ui_peek_megaChoiceFight"), v("ui_peek_megaChoiceTextLegend"), v("obj_logicalFight"), v("obj_logicalSneak"), H.dialog()' > ${OUT}/1-settled.json
+thread 'Dialog_Run("env_rivalTown.dlog", "cs_petraChoice")'
+waitframes 150 60
+lua 'local function v(n) if not AgentExists(n) then return n .. "=none" end return n .. "=" .. tostring(AgentGetProperty(n, "Runtime: Visible")) end return GetTotalTime(), SceneIsActive("ui_peek.scene"), v("ui_peek_megaChoiceSneak"), v("ui_peek_megaChoiceFight"), v("ui_peek_megaChoiceTextLegend"), v("obj_logicalFight"), v("obj_logicalSneak"), H.dialog()' > ${OUT}/2-jumped5s.json
+wait "SceneIsActive('ui_peek.scene')" 700
+waitframes 45 60
+lua 'local function v(n) if not AgentExists(n) then return n .. "=none" end return n .. "=" .. tostring(AgentGetProperty(n, "Runtime: Visible")) end return GetTotalTime(), SceneIsActive("ui_peek.scene"), v("ui_peek_megaChoiceSneak"), v("ui_peek_megaChoiceFight"), v("ui_peek_megaChoiceTextLegend"), v("obj_logicalFight"), v("obj_logicalSneak"), H.dialog()' > ${OUT}/3-peek.json
+input d down
+waitframes 45 60
+lua 'local function v(n) if not AgentExists(n) then return n .. "=none" end return n .. "=" .. tostring(AgentGetProperty(n, "Runtime: Visible")) end return GetTotalTime(), SceneIsActive("ui_peek.scene"), v("ui_peek_megaChoiceSneak"), v("ui_peek_megaChoiceFight"), v("ui_peek_megaChoiceTextLegend"), v("obj_logicalFight"), v("obj_logicalSneak"), H.dialog()' > ${OUT}/4-right.json
+input mouse press
+waitframes 6 30
+input d up
+waitframes 30 60
+lua 'local function v(n) if not AgentExists(n) then return n .. "=none" end return n .. "=" .. tostring(AgentGetProperty(n, "Runtime: Visible")) end return GetTotalTime(), SceneIsActive("ui_peek.scene"), v("ui_peek_megaChoiceSneak"), v("ui_peek_megaChoiceFight"), v("ui_peek_megaChoiceTextLegend"), v("obj_logicalFight"), v("obj_logicalSneak"), H.dialog()' > ${OUT}/5-after-e-1s.json
+waitframes 90 60
+lua 'local function v(n) if not AgentExists(n) then return n .. "=none" end return n .. "=" .. tostring(AgentGetProperty(n, "Runtime: Visible")) end return GetTotalTime(), SceneIsActive("ui_peek.scene"), v("ui_peek_megaChoiceSneak"), v("ui_peek_megaChoiceFight"), v("ui_peek_megaChoiceTextLegend"), v("obj_logicalFight"), v("obj_logicalSneak"), H.dialog()' > ${OUT}/6-after4s.json
+waitframes 60 60
+lua 'local function v(n) if not AgentExists(n) then return n .. "=none" end return n .. "=" .. tostring(AgentGetProperty(n, "Runtime: Visible")) end return GetTotalTime(), SceneIsActive("ui_peek.scene"), v("ui_peek_megaChoiceSneak"), v("ui_peek_megaChoiceFight"), v("ui_peek_megaChoiceTextLegend"), v("obj_logicalFight"), v("obj_logicalSneak"), H.dialog()' > ${OUT}/7-after6s.json
+waitframes 60 60
+lua 'local function v(n) if not AgentExists(n) then return n .. "=none" end return n .. "=" .. tostring(AgentGetProperty(n, "Runtime: Visible")) end return GetTotalTime(), SceneIsActive("ui_peek.scene"), v("ui_peek_megaChoiceSneak"), v("ui_peek_megaChoiceFight"), v("ui_peek_megaChoiceTextLegend"), v("obj_logicalFight"), v("obj_logicalSneak"), H.dialog()' > ${OUT}/8-after8s.json
+pause
