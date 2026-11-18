@@ -144,6 +144,7 @@ extension _ProbeFreeWalk on ProbeRun {
         for (final c in (r.isEmpty ? '' : r.first.toString()).split(',')) {
           final i = c.lastIndexOf('=');
           if (i < 0) continue;
+          if (_avoided(c.substring(0, i))) continue;
           final v = c.substring(i + 1);
           // A dialog trigger (=0): walk into it.
           if (v == '0') cands.add('${c.substring(0, i)}#0');
@@ -229,5 +230,18 @@ extension _ProbeFreeWalk on ProbeRun {
       }
     }
     return false;
+  }
+
+  /// --avoid: [agent] is not to be used (yet).
+  bool _avoided(String agent) {
+    final items = avoid[agent];
+    if (items == null) return false;
+    if (items.isEmpty) return true;
+    final r = lua(
+      'local n = 0 for _, k in ipairs({${items.map((k) => '"$k"').join(', ')}}) do '
+      'local it = Inventory_GetItemFromName(k) n = n + (it and it.propValue or 0) end '
+      'return tostring(n)',
+    );
+    return (double.tryParse(r.isEmpty ? '' : '${r.first}') ?? 0) <= 0;
   }
 }

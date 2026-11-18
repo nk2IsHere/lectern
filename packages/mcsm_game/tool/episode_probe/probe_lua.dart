@@ -142,3 +142,157 @@ for r = 1, 3 do
 end
 return table.concat(placed, ",")
 ''';
+
+/// S2's free build laid out to its design ("Free Build - Completed Data"),
+/// as a mouse player does it through Build.lua: a wrong block aimed at with
+/// the remove tool and clicked, then, when the inventory holds every item
+/// the design needs, each missing one's item picked from the inventory and a
+/// face next to its place aimed at (Build_OnCursorMove puts the preview
+/// there) and clicked (Build_OnSelect); MCSM_DB ends `done`, `skip` (items
+/// short) or `fail: …`.
+const designBuildLua = r'''
+local function up(f, name)
+  local i = 1
+  while true do
+    local n, v = debug.getupvalue(f, i)
+    if not n then return nil end
+    if n == name then return v end
+    i = i + 1
+  end
+end
+local onSelect = up(Build_OnSelect, "OnSelect")
+local build = up(Build_OnCursorMove, "mBuildAgent")
+if not build or not onSelect then MCSM_DB = "fail: no build" return end
+local data = ContainerToTable(PropertyGet(build.mProps, "Free Build - Completed Data")) or {}
+local want, need = {}, {}
+for _, e in ipairs(data) do
+  local b = PropertyGet(e, "Block")
+  local item = b and PropertyGet(b, "Item") or ""
+  local c = b and PropertyGet(b, "Coordinate")
+  if c and item ~= "" then
+    want[c.x .. "," .. c.y .. "," .. c.z] = item
+    need[item] = (need[item] or 0) + 1
+  end
+end
+if next(want) == nil then MCSM_DB = "skip" return end
+local blocks = {}
+for _, ch in ipairs(AgentGetChildren(build) or {}) do
+  if ch.coord and AgentGetProperty(ch, "Game Selectable") then
+    blocks[ch.coord.x .. "," .. ch.coord.y .. "," .. ch.coord.z] = ch
+  end
+end
+local cam = SceneGetCamera(AgentGetScene(build))
+local tried = {}
+local function aim(world)
+  local p = CameraGetScreenPosFromWorldPos(cam, world)
+  CursorSetPos(Vector(p.x, p.y, 0))
+  WaitForNextFrame()
+  local a = CursorGetAgent()
+  table.insert(tried, string.format("%.2f,%.2f:%s", p.x, p.y, tostring(a and AgentGetName(a))))
+end
+local function pick(key)
+  for n = 1, 16 do
+    local b = AgentFind("ui_inventory_icon" .. n)
+    local it = b and Inventory_GetItemFromButton(b)
+    if it and it.key == key then
+      b:Select(true)
+      WaitForNextFrame()
+      return true
+    end
+  end
+  return false
+end
+MCSM_DB = "running"
+local function body()
+  -- Wrong blocks first: the remove tool, the block's top aimed at.
+  for k, b in pairs(blocks) do
+    local key = b.inventoryItem and b.inventoryItem.key
+    if b.coord.y > 0 and key ~= want[k] then
+      if not pick("Inventory - Remove Block") then MCSM_DB = "fail: no remove tool" return end
+      aim(AgentGetWorldPos(b) + Vector(0, 0.45, 0))
+      if CursorGetAgent() ~= b then MCSM_DB = "fail: aim at " .. k return end
+      Build_OnCursorMove()
+      onSelect({})
+      blocks[k] = nil
+      WaitForNextFrame()
+      WaitForNextFrame()
+    end
+  end
+  -- Then each missing block, when the inventory holds them all (else the
+  -- items are got first: Ride A's trade with Petra wants the eleven lime
+  -- clay the wrong blocks give back): the face of a placed neighbour that
+  -- faces it.
+  local have = {}
+  for k, n in pairs(need) do
+    local it = Inventory_GetItemFromName(k)
+    have[k] = it and it.propValue or 0
+  end
+  for k, b in pairs(blocks) do
+    local key = b.inventoryItem and b.inventoryItem.key
+    if key and want[k] == key and have[key] then have[key] = have[key] + 1 end
+  end
+  for k, n in pairs(need) do
+    if (have[k] or 0) < n then
+      MCSM_DB = "skip"
+      MCSM_DB_WHY = k .. " " .. tostring(have[k]) .. "/" .. n
+      return
+    end
+  end
+  local dirs = {{0, -1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}}
+  -- Far blocks first, as a player fills the back before the front: a near
+  -- block would hide the faces the far ones are placed on.
+  local cp = AgentGetWorldPos(cam)
+  local order = {}
+  for k, item in pairs(want) do
+    if not blocks[k] then
+      local x, y, z = string.match(k, "([^,]+),([^,]+),([^,]+)")
+      local base = blocks[x .. "," .. (tonumber(y) - 1) .. "," .. z]
+      local d = base and VectorDistance(AgentGetWorldPos(base), cp) or 0
+      table.insert(order, {k = k, d = d})
+    end
+  end
+  table.sort(order, function(a, b) return a.d > b.d end)
+  for _, o in ipairs(order) do
+    local k, item = o.k, want[o.k]
+    if not blocks[k] then
+      if not pick(item) then MCSM_DB = "fail: no " .. item return end
+      local x, y, z = string.match(k, "([^,]+),([^,]+),([^,]+)")
+      x, y, z = tonumber(x), tonumber(y), tonumber(z)
+      local placed = false
+      for _, d in ipairs(dirs) do
+        local nb = blocks[(x + d[1]) .. "," .. (y + d[2]) .. "," .. (z + d[3])]
+        if nb then
+          local wp, lp = AgentGetWorldPos(nb), AgentGetPos(nb)
+          table.insert(tried, string.format("%s w=%.2f,%.2f,%.2f l=%.2f,%.2f,%.2f", AgentGetName(nb), wp.x, wp.y, wp.z, lp.x, lp.y, lp.z))
+          aim(AgentGetWorldPos(nb) + Vector(-d[1] * 0.45, -d[2] * 0.45, -d[3] * 0.45))
+          Build_OnCursorMove()
+          local pv = build.previewBlock
+          if pv and not AgentIsHidden(pv) and pv.coord and pv.coord.x == x and pv.coord.y == y and pv.coord.z == z then
+            onSelect({})
+            WaitForNextFrame()
+            WaitForNextFrame()
+            for _, ch in ipairs(AgentGetChildren(build) or {}) do
+              if ch.coord and ch.coord.x == x and ch.coord.y == y and ch.coord.z == z and AgentGetProperty(ch, "Game Selectable") then
+                blocks[k] = ch
+              end
+            end
+            placed = blocks[k] ~= nil
+            if placed then break end
+          end
+        end
+      end
+      if not placed then
+        local cp = AgentGetWorldPos(cam)
+        local bp = AgentGetWorldPos(build)
+        MCSM_DB = "fail: place " .. k .. " cam=" .. tostring(AgentGetName(cam))
+          .. string.format(" %.1f,%.1f,%.1f build=%.2f,%.2f,%.2f ", cp.x, cp.y, cp.z, bp.x, bp.y, bp.z)
+          .. table.concat(tried, " ")
+        return
+      end
+      tried = {}
+    end
+  end
+  MCSM_DB = "done"
+end
+ThreadStart(body)
+''';

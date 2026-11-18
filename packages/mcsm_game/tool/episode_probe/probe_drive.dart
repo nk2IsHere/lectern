@@ -196,9 +196,10 @@ extension _ProbeDrive on ProbeRun {
   }
 
   void _freeBuild() {
-    // A free build (S2's Build.lua, eModeFreeBuild): completed as it stands
-    // a second after it opens, as the player's done button does
-    // (Build_OnComplete runs the build's completion node).
+    // A free build (S2's Build.lua, eModeFreeBuild): laid out to its design
+    // a second after it opens when the inventory allows (designBuildLua),
+    // else, or once built, completed as it stands, as the player's done
+    // button does (Build_OnComplete runs the build's completion node).
     if (freewalk == null || replaying) return;
     final t = s.runtime.time;
     final r = lua(
@@ -206,10 +207,31 @@ extension _ProbeDrive on ProbeRun {
       'and Game_ModeIsOnStack(eModeFreeBuild))',
     );
     if (r.isEmpty || r.first != 'true') {
+      if (buildSince != null) lua('MCSM_DB = nil');
       buildSince = null;
       return;
     }
     final since = buildSince ??= t;
+    if (t - since < 1) return;
+    final state = lua('return tostring(MCSM_DB)');
+    final db = state.isEmpty ? 'nil' : '${state.first}';
+    if (db == 'nil') {
+      lua(designBuildLua);
+      final now = lua(
+        'return tostring(MCSM_DB) .. " " .. tostring(MCSM_DB_WHY)',
+      );
+      marks.add(
+        '${t.toStringAsFixed(1)} free build: design ${now.firstOrNull}',
+      );
+      buildSince = t;
+      return;
+    }
+    // A builder thread that errored stays `running`: given up after 60 s.
+    if (db == 'running' && t - since < 60) return;
+    if (db != 'skip' && db != 'reported') {
+      marks.add('${t.toStringAsFixed(1)} free build: $db');
+      lua('MCSM_DB = "reported"');
+    }
     if (t - since < 1) return;
     buildSince = t + 9;
     marks.add('${t.toStringAsFixed(1)} free build: complete');

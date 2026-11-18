@@ -16,7 +16,8 @@ dart run tool/episode_probe.dart <slice> <route.json> <outDir> [maxSeconds]
     [--watch=<Lua returning a value> [--watch-from=s] [--watch-every=s]]
     [--choices=random|A|B|save] [--route=<route.jsonl>] [--god] [--patient]
     [--combat]
-    [--freewalk[=s]] [--prefer=<agent>[:<verb>],…] [--all-events]
+    [--freewalk[=s]] [--prefer=<agent>[:<verb>],…] [--avoid=<agent>[:<item>…],…]
+    [--all-events]
     [--record=<route.jsonl[.gz]>] [--seed=<n>]
 
 --seed: the run's time() seed (default fixedTimeSeed, 1793318400): os.time and RandomSeed(0) (Project.lua's, every
@@ -48,8 +49,14 @@ Peek (Peek.lua, eModePeek): the least-tried shown direction is tapped
 such as the maze's "Quickly, Jesse!") is no progress, and an ambient
 exchange (an `_amb_` chore: a timed beat the player acts in, e.g. the
 lab's douse-a-friend reticle) doesn't hold the driver back.
-S2's free build (Build.lua, eModeFreeBuild): completed as it stands a
-second after it opens (Build_OnComplete).
+S2's free build (Build.lua, eModeFreeBuild): a second after it opens,
+laid out to its design ("Free Build - Completed Data") as a mouse player
+does it (wrong blocks removed with the remove tool, then, when the
+inventory holds the design's items, each missing block's item picked and
+a visible neighbour face aimed at and clicked, far blocks first), else
+completed as it stands (Build_OnComplete).
+An ambient beat (an `_amb_` exchange) whose chore plays a QTE agent holds
+the free walk back as a QTE run does.
 InventorySelection (a station that asks for an inventory item): Down
 selects the next item, a click presents it.
 Crafting (Crafting.lua, eModeCrafting): the open recipe (the first one
@@ -72,6 +79,10 @@ The episode's end (Menu_EndEpisode): a click on a splash popup's first
 button (the offline stats notice) once it has shown 1.5 s; the probe
 ends when the main menu opens (Game_EndEpisode("Menu", "Menu_Main")
 after the credits).
+--avoid=<agent>[:<item>|<item>…],…: in a free walk, never use these, or
+not until the inventory holds one of the items (Ep202's item frames:
+--avoid=obj_logicalItemFrame1:Inventory - Spider Eye|Inventory - Diamond,
+…, whose Look At soft-locks the game without them).
 --prefer=<agent>[:<verb>],…: in a free walk, use these first, in order,
 each when it is on offer (the verb by its reticle text, e.g. Use).
 --all-events: also write the whole runtime event log (events.jsonl) and
