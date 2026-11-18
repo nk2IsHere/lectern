@@ -48,6 +48,7 @@ class ProbeRun {
   late final double? freewalk;
   final tried = <String, int>{};
   late final List<(String, String?)> prefer;
+  late final Map<String, List<String>> avoid;
   int? heldKey;
   var moveKey = 0;
   var heldSince = 0.0, heldAt = 0.0;
@@ -205,6 +206,16 @@ class ProbeRun {
             ? (p.substring(0, p.indexOf(':')), p.substring(p.indexOf(':') + 1))
             : (p, null),
     ];
+    // --avoid=<agent>[:<item>|<item>…],…: free-walk uses not to make, or
+    // not until the inventory holds one of the items (Ep202's item frames,
+    // whose Look At soft-locks the game without a diamond or a spider eye).
+    avoid = {
+      for (final p
+          in (opt('avoid') ?? '').split(',').where((x) => x.isNotEmpty))
+        p.contains(':') ? p.substring(0, p.indexOf(':')) : p: p.contains(':')
+            ? p.substring(p.indexOf(':') + 1).split('|')
+            : const <String>[],
+    };
     // Choice rounds taken since the last scene open: (round, option), the
     // option's text or "default"; the rounds a death followed.
     // Keys to release at a game time (a held tap: a key's begin and end in
@@ -298,13 +309,28 @@ class ProbeRun {
     return false;
   }
 
+  final ambQte = <String, bool>{};
+
+  bool _choreHasQteAgent(String file) {
+    final r = lua(
+      'if rawget(_G, "ChoreGetAgentNames") == nil then return "false" end '
+      'for _, n in ipairs(ChoreGetAgentNames("$file") or {}) do '
+      'if AgentExists(n) and AgentHasProperty(n, "QTE - Showing Next Prompt") '
+      'then return "true" end end return "false"',
+    );
+    return r.isNotEmpty && r.first == 'true';
+  }
+
   bool exchangePlaying() {
     for (final (id, _) in [...s.dlg.instances]) {
       final n = s.dlg.currentNode(id);
       if (n is! ExchangeNode) continue;
-      if (!'${n.chore.file}'.contains('_amb_') || t - lastQteSeen < 10) {
-        return true;
-      }
+      final file = '${n.chore.file}';
+      if (!file.contains('_amb_') || t - lastQteSeen < 10) return true;
+      // An ambient beat whose chore plays a QTE agent (Ep202's leap of
+      // faith: its prompt comes late in the chore) is one too: a use's
+      // dialog would stop it before the prompt shows.
+      if (ambQte[file] ??= _choreHasQteAgent(file)) return true;
     }
     return false;
   }
