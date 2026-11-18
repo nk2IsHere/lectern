@@ -183,12 +183,14 @@ void bindEventLogApi(LuaContext ctx) {
   // pause (SaveLoad.lua's skip to an episode pauses the menu's session
   // log, which no episode session creates); an unknown log is not paused.
   b('EventLogIsPaused', (L) {
+    // alloc: a menu's call (the skip to an episode), no frame's
     final log = logs.logs[(L.toStr(1) ?? '').toLowerCase()];
     L.setTop(0);
     L.push(log?.paused ?? false);
     return 1;
   });
   b('EventLogSetPaused', (L) {
+    // alloc: a menu's call (the skip to an episode), no frame's
     final log = logs.logs[(L.toStr(1) ?? '').toLowerCase()];
     final paused = _truthy(L.arg(2));
     L.setTop(0);
