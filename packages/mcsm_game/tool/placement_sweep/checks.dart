@@ -206,6 +206,10 @@ class PlacementSweep {
 
   final _scratch = Float64List(7);
 
+  /// Whether the shown camera stands more than [SweepLimits.farEntry] from
+  /// the origin this frame.
+  bool _camFar = false;
+
   /// Checks the frame that just ended; call after every tick.
   void afterFrame() {
     final drawn = g.drawnAgents;
@@ -229,6 +233,8 @@ class PlacementSweep {
     _camera = cam?.agent;
     _camPos = cam == null ? null : [...cam.position];
     _camRot = cam == null ? null : [...cam.rotation];
+    _camFar =
+        cam != null && _dist(cam.position, const [0, 0, 0]) > limits.farEntry;
     final top = topChores();
     final now = <String, _Seen>{};
     final agents = _source.agents;
@@ -301,9 +307,12 @@ class PlacementSweep {
         );
       } else if (sa.bones != null &&
           r < limits.nearOrigin &&
-          initR > limits.farEntry) {
-        // A character a metre or two from the origin, its entry far away:
-        // an in-place clip deciding its Mover with nothing under it.
+          initR > limits.farEntry &&
+          _camFar) {
+        // A character a metre or two from the origin, its entry far away,
+        // in a shot away from the origin (a scene laid out around the
+        // origin stands its characters there): an in-place clip deciding
+        // its Mover with nothing under it.
         _add(
           Finding(
             'near-origin',

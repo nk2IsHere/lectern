@@ -15,8 +15,9 @@ looks at the agents the shown camera sees (the render step's view test,
 DrawnAgents) and flags:
 
   origin           unattached, at the world origin, its entry away from it
-  near-origin      a character within 2.5 m of the origin, its entry over
-                   10 m away (an in-place clip with nothing under it)
+  near-origin      a character within 2.5 m of the origin, its entry and
+                   the camera over 10 m away (an in-place clip with nothing
+                   under it)
   parent-origin    at its parent's origin while its scene entry stands away
   jump, turn       moved or turned further between two drawn frames than a
                    walk or chore carries an agent, with no camera cut or
