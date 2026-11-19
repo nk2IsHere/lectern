@@ -329,6 +329,8 @@ Map<String, (TextureRef, SamplerState?)> _textures(
   List<List<int>> records,
 ) {
   final out = <String, (TextureRef, SamplerState?)>{...meshEngineTextures(f)};
+  // Without the meshes' mark for a texture left unbound on purpose.
+  if (identical(out[_cascades]?.$1, textureNotRead.$1)) out.remove(_cascades);
   if (e.sprite?.texture case final png?) {
     final stem = png.substring(0, png.length - '.png'.length);
     final info = f.builder.assets.texture(stem);
@@ -357,6 +359,7 @@ Map<String, (TextureRef, SamplerState?)> _textures(
 /// the first texture parameter's (44), as a sampler record names it; the
 /// other maps follow it.
 const _firstMapRecord = 75;
+const _cascades = 'sBufferShadowCascades';
 
 /// Whether a program's sampler records filter parameter record [r].
 bool _filtered(List<List<int>> records, int r) => records.any(

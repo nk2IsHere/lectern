@@ -1,8 +1,9 @@
 part of 'mesh_draws.dart';
 
-/// A texture a pass gives its draws as left unbound on purpose: the form
-/// of their programs the runner draws does not read it (a cascade row's
-/// start instance, cascade_passes.dart _cascadeRows).
+/// A texture a pass or the frame gives its draws as left unbound on
+/// purpose: the form of their programs the runner draws does not read it
+/// (a cascade row's start instance, cascade_passes.dart _cascadeRows; the
+/// cascades in a frame without any, mesh_resources.dart).
 const textureNotRead = (BufferTextureRef(BufferRef('')), null);
 
 /// The draw of [d] in a material pass of [passType]: its program's shaders
@@ -315,8 +316,9 @@ DrawPlan _newMeshDrawPlan(
       }
     }
     for (final (name, sampler) in textureBindings(shader)) {
-      if (identical(textures[name], textureNotRead)) continue;
       final t = available(name);
+      // Left unbound on purpose, by the pass or the frame.
+      if (t != null && identical(t.$1, textureNotRead.$1)) continue;
       if (t == null) {
         // A draw listed ahead has no pass yet to give it the pass's
         // textures (the cascades' start instances).

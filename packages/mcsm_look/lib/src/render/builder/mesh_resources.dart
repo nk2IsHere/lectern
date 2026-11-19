@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../frame_plan.dart';
 import 'frame_builder.dart';
 import 'frame_targets.dart';
+import 'mesh_draws.dart' show textureNotRead;
 
 /// The largest LOD every sampler the exe makes allows (its 8.8 fixed-point
 /// maximum, 0xfff / 256). [ORACLE2 ep201 Treasure Room Intro]
@@ -164,5 +165,12 @@ Map<String, (TextureRef, SamplerState?)> _engineTextures(BuildFrame f) => {
   ),
   if (f.lightDepthParameters case final t?)
     'sLightEnvDepthParameters': (t, null),
-  if (f.shadowCascades case final t?) 'sBufferShadowCascades': (t, null),
+  // Without cascades in the frame no key light has shadow layers, and the
+  // programs' cascade loop runs only for one that has (formats/s2/
+  // lighting.md): the buffer is declared and never read (the cave recap's
+  // clouds under their own unshadowed key light).
+  'sBufferShadowCascades': switch (f.shadowCascades) {
+    final t? => (t, null),
+    null => textureNotRead,
+  },
 };
