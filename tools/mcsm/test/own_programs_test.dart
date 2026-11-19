@@ -30,6 +30,19 @@ void main() {
     }
   });
 
+  test('our own depth reduction steps declare what the builder binds', () {
+    for (final id in [depthReduce4Shader, depthReduce16Shader]) {
+      expect(named(id, 'textures'), {'Mcsm_DepthSource', 'Mcsm_DepthStencil'});
+      expect(named(id, 'blocks'), {'BufferCamera'});
+      expect(own[id], isNot(contains('// Buffer')));
+    }
+    expect(
+      own[depthReduce4Shader],
+      isNot(contains('#define DEPTH_REDUCE_NEXT')),
+    );
+    expect(own[depthReduce16Shader], contains('#define DEPTH_REDUCE_NEXT'));
+  });
+
   test('the blurs of our own are the game\'s effect files with the reach '
       'map, each along its lane, with nothing left to fill in', () {
     final h = own[dofBlurHShader]!, v = own[dofBlurVShader]!;

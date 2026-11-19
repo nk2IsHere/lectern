@@ -249,6 +249,12 @@ class PlanReader {
       final role = _block()!;
       frameBlocks[role] = _block()!;
     }
+    // The stamps in the role maps' turn.
+    final retained = _retainMaps[(_plans - 1) % 3]..clear();
+    for (var n = _int(); n > 0; n--) {
+      final pass = _string();
+      retained[pass] = _int();
+    }
     // Read into scratch; last plan's list again while it holds the same
     // passes (perf: a list of a hundred passes a frame).
     final scratch = _passScratch..clear();
@@ -261,6 +267,7 @@ class PlanReader {
       passes,
       buffers: buffers,
       frameBlocks: frameBlocks,
+      retained: retained,
     );
   }
 
@@ -282,6 +289,15 @@ class PlanReader {
     KeptMap<Uint8List, Uint8List>.identity(),
     KeptMap<Uint8List, Uint8List>.identity(),
     KeptMap<Uint8List, Uint8List>.identity(),
+  ];
+  // alloc: once per reader, as its three maps
+  final _retainMaps = [
+    // alloc: once per reader
+    KeptMap<String, int>(),
+    // alloc: once per reader
+    KeptMap<String, int>(),
+    // alloc: once per reader
+    KeptMap<String, int>(),
   ];
   int _plans = 0;
   final _passScratch = KeptList<PassPlan>();

@@ -110,6 +110,23 @@ class _Shared {
 }
 
 void main() {
+  test('retained passes cross with their stamps', () {
+    final shared = _Shared();
+    final w = PlanWriter(), r = PlanReader();
+    final plan = _plan(shared, 0);
+    final first = FramePlan(
+      plan.targets,
+      plan.passes,
+      buffers: plan.buffers,
+      frameBlocks: plan.frameBlocks,
+      retained: {plan.passes[0].name: 41, plan.passes[1].name: 0},
+    );
+    expect(r.read(w.write(first, const [])).$1!.retained, first.retained);
+    // A plan without any reads back without.
+    expect(r.read(w.write(plan, const [])).$1!.retained, isEmpty);
+    expect(r.read(w.write(first, const [])).$1!.retained, first.retained);
+  });
+
   test('plans read back equal, frame after frame', () {
     final shared = _Shared();
     final w = PlanWriter(), r = PlanReader();

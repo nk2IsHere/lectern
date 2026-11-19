@@ -68,7 +68,14 @@ bool _bits(double a, double b) => a == b && a.isNegative == b.isNegative;
 /// capture reports mip 1 for every pass after the first, a stale view in
 /// RenderDoc's reading). [formats/s2/lighting.md] [ORACLE2 ep201 Treasure Room
 /// Intro, passes 5–14 and 49–64]
-void atlasMips(BuildFrame f, int layer, List<AtlasRect> rects) {
+///
+/// [stamp]: of what the layer's rectangles hold (FramePlan.retained), or 0.
+void atlasMips(
+  BuildFrame f,
+  int layer,
+  List<AtlasRect> rects, {
+  int stamp = 0,
+}) {
   final c = f.context;
   final prog = c.programOrNull('MakeMipLevel_Array');
   if (prog == null) return;
@@ -85,6 +92,7 @@ void atlasMips(BuildFrame f, int layer, List<AtlasRect> rects) {
     // takes it each frame).
     final memo = (_mips[layer] ??= {})[mip] ??= _MipMemo(layer, mip);
     final pass = c.renderPass(memo.name, memo.colors);
+    if (stamp != 0) c.retain(memo.name, stamp);
     final camera = d.camera(w, h);
     final again = memo.made;
     final screens = c.screens;

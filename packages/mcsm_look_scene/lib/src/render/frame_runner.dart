@@ -27,6 +27,7 @@ part 'runner_srgb.dart';
 part 'runner_stencil.dart';
 part 'runner_stores.dart';
 part 'runner_resources.dart';
+part 'runner_retained.dart';
 
 /// The slice's empty pixel shader, for depth-only draws (Direct3D's draws
 /// without a pixel shader; tools/mcsm slice_shaders.dart).
@@ -97,6 +98,15 @@ class FrameRunner {
   final _stencilCopies = <String, gpu.Texture>{};
   final _stencilValues = <String, StencilValues>{};
   final _stencilDraws = <int, DrawPlan>{};
+
+  /// The retained passes' stamps as run (runner_retained.dart) and how
+  /// many passes the last run left out.
+  final _retained = _Retained();
+  int get lastRetained => _retained.left;
+
+  /// Per pixel shader id, the uint textures it declares (the stencil views
+  /// a one-draw pass may read, runner_stencil.dart).
+  final _stencilReaders = <String, List<String>>{};
 
   /// The constant textures standing in for an unreadable or missing input,
   /// by kind and shader type.
@@ -423,7 +433,9 @@ class FrameRunner {
     gpu.ComputePass? compute;
     var draws = 0, dispatches = 0;
     final unstored = _depthUnstored(plan);
+    final retained = _retained..begin(plan, _texGen);
     for (final p in plan.passes) {
+      if (retained.leaves(p)) continue;
       switch (p) {
         case final RenderPassPlan r:
           compute = null;
@@ -620,6 +632,7 @@ class FrameRunner {
     final prepared = pulled != null && _pulledPasses.contains(r.name)
         ? _pulledPrepare(cb, r.name, r.allDraws, host, r.rows)
         : null;
+    if (r.allDraws.length == 1) _stencilDraw(cb, r.allDraws[0], host);
     final pass = cb.createRenderPass(_renderTarget(p, r, store));
     final state = _passState..reset();
     final stencil = d == null ? null : _stencilWrites(d);

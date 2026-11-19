@@ -57,6 +57,7 @@ class FrameContext {
     FrameSlots? slots,
   }) : _slots = slots,
        frameBlocks = slots?.begin() ?? HashMap.identity(),
+       retained = slots?.retained ?? const {},
        targets = slots?.targets ?? <String, TargetSpec>{},
        buffers = slots?.buffers ?? <String, BufferSpec>{},
        passes = slots?.passes ?? <PassPlan>[],
@@ -81,6 +82,18 @@ class FrameContext {
   /// The frame roles' bytes ([FramePlan.frameBlocks]).
   final Map<Uint8List, Uint8List> frameBlocks;
 
+  /// The frame's stamps ([FramePlan.retained]); with slots only: a stamp
+  /// holds from one frame of the same slots to the next ([retain]).
+  final Map<String, int> retained;
+
+  /// Gives pass [name] the [stamp] of what it makes this frame. A second
+  /// pass of the name in one frame leaves both without (a runner keys what
+  /// it ran by name).
+  void retain(String name, int stamp) {
+    if (_slots == null) return;
+    retained[name] = retained.containsKey(name) ? 0 : stamp;
+  }
+
   /// What the frame could not build as the exe does (a program the slice
   /// lacks), for the checks and the player's log.
   final List<String> warnings;
@@ -92,7 +105,13 @@ class FrameContext {
   /// with the last frame's (FrameSlots.publish).
   FramePlan get plan =>
       _slots?.publish(frameBlocks) ??
-      FramePlan(targets, passes, buffers: buffers, frameBlocks: frameBlocks);
+      FramePlan(
+        targets,
+        passes,
+        buffers: buffers,
+        frameBlocks: frameBlocks,
+        retained: retained,
+      );
 
   /// [role]'s block, with [bytes] as its bytes this frame.
   Uint8List role(FrameRole role, Uint8List bytes) {

@@ -419,6 +419,12 @@ class PlanWriter {
 
   late final _bufferOne_ = _bufferOne;
   late final _roleOne_ = _roleOne;
+  late final _retainedOne_ = _retainedOne;
+
+  void _retainedOne(String pass, int stamp) {
+    _string(pass);
+    _int(stamp);
+  }
 
   void _bufferOne(String key, BufferSpec value) {
     _string(key);
@@ -453,6 +459,8 @@ class PlanWriter {
     p.buffers.forEach(_bufferOne_);
     _int(p.frameBlocks.length);
     p.frameBlocks.forEach(_roleOne_);
+    _int(p.retained.length);
+    p.retained.forEach(_retainedOne_);
     _int(p.passes.length);
     for (var i = 0; i < p.passes.length; i++) {
       switch (p.passes[i]) {

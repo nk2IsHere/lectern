@@ -78,6 +78,11 @@ const dofNear4Shader = 'mcsm/dof_near4.frag',
     dofBlurHShader = 'mcsm/dof_blur_h.frag',
     dofBlurVShader = 'mcsm/dof_blur_v.frag';
 
+/// The ids of our own first steps of the depth reduction in a slice: the
+/// view's depth by 4 x 4 texels, then those by 4 x 4.
+const depthReduce4Shader = 'mcsm/depth_reduce4.frag',
+    depthReduce16Shader = 'mcsm/depth_reduce16.frag';
+
 /// A constant buffer a shader declares: its uniform block name (the exe's
 /// parameter name), parameter id, `cb#` register and size in 16-byte rows.
 class ShaderBlock {

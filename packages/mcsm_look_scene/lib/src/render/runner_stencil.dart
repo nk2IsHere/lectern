@@ -31,6 +31,33 @@ extension _RunnerStencil on FrameRunner {
     return v;
   }
 
+  /// Before a pass of one draw [c] (a full-screen pass of ours: the depth
+  /// reduction's first step): the stencil copies of the depth targets its
+  /// pixel stage reads through a uint view, when their stencil changed
+  /// since the last copy. The answer per shader is kept: most read none.
+  void _stencilDraw(gpu.CommandBuffer cb, DrawPlan c, UniformRing host) {
+    final shader = c.pixel;
+    if (shader == null) return;
+    var reads = _stencilReaders[shader];
+    if (reads == null) {
+      reads = const [];
+      final info = assets.index.shaders[shader];
+      if (info != null) {
+        for (final t in info.textures) {
+          if (t.type.startsWith('utexture2D')) reads = [...reads!, t.name];
+        }
+      }
+      _stencilReaders[shader] = reads!;
+    }
+    for (var i = 0; i < reads.length; i++) {
+      final ref = c.pixelResources.textures[reads[i]];
+      if (ref is! TargetTexture) continue;
+      final values = _stencilValues[ref.target];
+      if (values == null || !values.stale) continue;
+      _stencilCopy(cb, ref.target, values, host);
+    }
+  }
+
   /// Before dispatch [c]: the stencil copies of the depth targets it reads
   /// through a uint view, when their stencil changed since the last copy.
   void _stencilCompute(gpu.CommandBuffer cb, DispatchPlan c, UniformRing host) {

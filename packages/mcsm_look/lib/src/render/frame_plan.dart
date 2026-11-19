@@ -13,6 +13,7 @@ class FramePlan {
     this.passes, {
     Map<String, BufferSpec>? buffers,
     Map<Uint8List, Uint8List>? frameBlocks,
+    this.retained = const {},
   }) : buffers = buffers ?? {},
        frameBlocks = frameBlocks ?? HashMap.identity();
 
@@ -27,6 +28,15 @@ class FramePlan {
   /// The bytes of each frame role the draws bind this frame, by the role's
   /// block ([FrameRole.block]).
   final Map<Uint8List, Uint8List> frameBlocks;
+
+  /// Passes whose work a runner may leave out, by pass name: a stamp of
+  /// what the pass makes (0: none). A pass with the stamp it last ran
+  /// with, on targets not made again since, would write what its targets
+  /// already hold: a local light's shadow while nothing it sees changes
+  /// (perf: the sea temple's ten lights' maps, blurs and mips were 3.2 of
+  /// a frame's 14.9 ms of GPU). The plan is whole either way; a runner
+  /// that has not run a stamp runs the pass.
+  final Map<String, int> retained;
 
   /// Constant block [b] of a draw as this frame binds it: a role's bytes
   /// for the frame, any other block as it is.

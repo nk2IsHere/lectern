@@ -7,6 +7,8 @@ import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_look/mcsm_look.dart'
     show
         SliceMaterials,
+        depthReduce16Shader,
+        depthReduce4Shader,
         dofBlurHShader,
         dofBlurVShader,
         dofNear4Shader,
@@ -102,9 +104,10 @@ String _ownDofBlur(String body, List<String> textures, String lane) {
 
 /// The programs a slice carries of our own, by shader id (`mcsm/<file>`):
 /// the empty pixel stage Direct3D's depth-only passes lack, the cascades'
-/// depth clamp, the stencil copies, the batched skinning and the depth of
+/// depth clamp, the stencil copies, the batched skinning, the depth of
 /// field's reach map and blurs (effects/post/dof_near.frag, dof_reach.frag,
-/// dof_blur_own.frag; their ids are the renderer's).
+/// dof_blur_own.frag) and the depth reduction's first steps
+/// (depth_reduce.frag); their ids are the renderer's.
 Map<String, String> ownPrograms() => {
   nullPixelShaderPath: _nullPixel,
   depthClampPixelShaderPath: depthClampPixelShader,
@@ -117,6 +120,11 @@ Map<String, String> ownPrograms() => {
     '#define DOF_NEAR_OF_NEAR\nprecision highp float;',
   ),
   dofReachShader: _ownEffect('post/dof_reach.frag'),
+  depthReduce4Shader: _ownEffect('post/depth_reduce.frag'),
+  depthReduce16Shader: _ownEffect('post/depth_reduce.frag').replaceFirst(
+    'precision highp float;',
+    '#define DEPTH_REDUCE_NEXT\nprecision highp float;',
+  ),
   dofBlurHShader: _ownDofBlur('post/dof_blur.glsl', const [
     'Sampler_NewDepthOfFieldHalf',
   ], 'r'),

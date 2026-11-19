@@ -35,6 +35,18 @@ final class FrameSlots {
   ];
   int _frame = -1;
 
+  /// The frame's stamps (FramePlan.retained), in the role maps' turn.
+  // alloc: once per slots, as its three maps
+  final _retained = [
+    // alloc: once per slots
+    KeptMap<String, int>(),
+    // alloc: once per slots
+    KeptMap<String, int>(),
+    // alloc: once per slots
+    KeptMap<String, int>(),
+  ];
+  Map<String, int> get retained => _retained[_frame % 3];
+
   /// Each role's bytes in turn ([roleCopy]), by the role's block.
   final _rings = HashMap<Uint8List, BlockRing>.identity();
 
@@ -68,6 +80,7 @@ final class FrameSlots {
     dispatchCounts.clear();
     warnings.clear();
     _frame++;
+    _retained[_frame % 3].clear();
     return _roles[_frame % 3]..clear();
   }
 
@@ -120,7 +133,13 @@ final class FrameSlots {
     final b = _lastBuffers = _sameBuffers(_lastBuffers, buffers)
         ? _lastBuffers!
         : Map.of(buffers);
-    return FramePlan(t, list, buffers: b, frameBlocks: roles);
+    return FramePlan(
+      t,
+      list,
+      buffers: b,
+      frameBlocks: roles,
+      retained: retained,
+    );
   }
 
   RenderPassPlan _publish(RenderPassPlan p) {

@@ -423,6 +423,7 @@ class RenderHost {
       t('render.record.compute', runner.lastComputeMs);
       t('count.render.draws', runner.lastDraws.toDouble());
       t('count.render.dispatches', runner.lastDispatches.toDouble());
+      t('count.render.retained', runner.lastRetained.toDouble());
     }
     final plan = b.plan;
     if (plan == null) return null;

@@ -70,15 +70,36 @@ void addLocalShadows(BuildFrame f) {
   for (var i = 0; i < layers.length; i++) {
     final layer = layers[i];
     rects.clear();
+    // The layer's mips hold while each of its lights' maps does.
+    // alloc: once per atlas layer
+    final of = _layerSeen[layer] ??= _Seen();
+    of.begin();
+    // A light without a stamp draws anew each frame, and the mips with it.
+    var every = false;
     for (final (l, cell) in byLayer[layer]!) {
       final k = _keepOf(f, l, cell);
       f.lightShadows[l.name] = k.shadow!;
-      _lightPasses(f, l, k, localCasters(f, l), layer);
+      final stamp = _lightPasses(f, l, k, localCasters(f, l), layer);
+      if (stamp == 0) every = true;
+      of.add(stamp);
       rects.add(k.rect!);
     }
-    if (rects.isNotEmpty) atlasMips(f, layer, rects);
+    if (!of.end()) _layerStamps[layer] = ++_stamps;
+    if (rects.isNotEmpty) {
+      atlasMips(
+        f,
+        layer,
+        rects,
+        stamp: every ? 0 : _layerStamps[layer] ?? 0,
+      );
+    }
   }
 }
+
+/// Per atlas layer, its lights' stamps as last seen and the stamp of the
+/// mips made of them.
+final _layerSeen = <int, _Seen>{};
+final _layerStamps = <int, int>{};
 
 final _byLayer = KeptMap<int, KeptList<(EnvLight, AtlasCell)>>();
 final _layerLists = <KeptList<(EnvLight, AtlasCell)>>[];
@@ -128,6 +149,71 @@ final class _LocalKeep {
   final vTextures = <String, TextureRef>{};
   final hStorage = <String, StorageRef>{};
   final vStorage = <String, StorageRef>{};
+
+  /// How often the light's and its cell's values above were made again.
+  int made = 0;
+
+  /// What the light's passes last made: their stamp (FramePlan.retained),
+  /// the slots and frame it was given in, [made] then, and what the map's
+  /// draws were and bound ([_Seen]).
+  int stamp = 0, heldFrame = -2, heldMade = -1;
+  Object? heldIn;
+  // alloc: once per light
+  final seen = _Seen();
+}
+
+/// What a light's shadow passes were made of last frame, in order: the
+/// map's draws, the bytes of each frame role they bind and the blurs'
+/// blocks, by identity. A draw kept from frame to frame is the same object
+/// and a role's bytes are while they hold (a ring's next block otherwise),
+/// so the same objects in the same order make the same map.
+final class _Seen {
+  // alloc: once per light or atlas layer
+  final _of = KeptList<Object?>();
+  int _at = 0;
+  bool _differs = false;
+
+  void begin() {
+    _at = 0;
+    _differs = false;
+  }
+
+  void add(Object? o) {
+    final of = _of;
+    if (_at < of.length) {
+      if (!identical(of[_at], o)) {
+        of[_at] = o;
+        _differs = true;
+      }
+    } else {
+      of.add(o);
+      _differs = true;
+    }
+    _at++;
+  }
+
+  /// Whether this frame's were last frame's.
+  bool end() {
+    if (_at != _of.length) {
+      _of.length = _at;
+      _differs = true;
+    }
+    return !_differs;
+  }
+}
+
+/// Stamps so far. They start at the clock so that a builder started again
+/// (another isolate) gives none a runner has run; they are not part of
+/// what a plan draws.
+int _stamps = DateTime.now().microsecondsSinceEpoch & 0x3fffffffffff;
+
+/// The walk's state while a draw's blocks are seen ([_seeBlock]: a kept
+/// function for Map.forEach; perf: an iterator per draw's map a frame).
+_Seen? _seeing;
+Map<Uint8List, Uint8List>? _seeingRoles;
+
+void _seeBlock(String _, Uint8List block) {
+  if (block.isEmpty) _seeing!.add(_seeingRoles![block]);
 }
 
 final _localKeeps = <String, _LocalKeep>{};
@@ -184,7 +270,8 @@ _LocalKeep _keepOf(BuildFrame f, EnvLight l, AtlasCell cell) {
       (y + side) / _atlasSide,
     )
     ..camera = null
-    ..cellCamera = null;
+    ..cellCamera = null
+    ..made += 1;
   // The blur's radius from the light's softness over its lit area.
   // [formats/s2/lighting.md]
   final radius = shadowFilterRadius(
@@ -256,7 +343,9 @@ bool _reaches(MeshDraw d, List<double> p, double radius) {
   return dx * dx + dy * dy + dz * dz <= r * r;
 }
 
-void _lightPasses(
+/// The light's passes; returns the stamp of what they make, a new one
+/// unless everything they are made of is last frame's (0 without slots).
+int _lightPasses(
   BuildFrame f,
   EnvLight l,
   _LocalKeep k,
@@ -279,6 +368,7 @@ void _lightPasses(
     depth: Attachment(map, clearDepth: 1, clearStencil: 0),
   );
   final members = f.index.members[0]!;
+  var skinned = false;
   for (var i = 0; i < views.length; i++) {
     final v = views[i];
     if (k.slots.length == i) {
@@ -302,6 +392,8 @@ void _lightPasses(
     final blocks = k.blocks[i], slot = k.slots[i];
     for (final d in casters) {
       if (!meshDrawInShadowFace(d, v)) continue;
+      // A skinned caster's vertices are the frame's, whatever its draw.
+      if (d.skinned) skinned = true;
       final draw = meshDrawPlan(
         f,
         d,
@@ -362,6 +454,43 @@ void _lightPasses(
               ..._resolution(side),
             ]);
   }
+  // The stamp: last frame's while the light, its cell, the map's draws,
+  // what they bind and the blurs' blocks are last frame's, in these slots.
+  final slots = c.slots;
+  final seen = k.seen..begin();
+  final draws = pass.draws;
+  _seeing = seen;
+  _seeingRoles = c.frameBlocks;
+  for (var i = 0; i < draws.length; i++) {
+    final d = draws[i];
+    seen.add(d);
+    d.vertexResources.blocks.forEach(_seeBlock);
+    d.pixelResources.blocks.forEach(_seeBlock);
+  }
+  _seeing = null;
+  _seeingRoles = null;
+  seen
+    ..add(shadow)
+    ..add(simple)
+    ..add(k.h)
+    ..add(k.v);
+  final held =
+      seen.end() &&
+      !skinned &&
+      slots != null &&
+      identical(k.heldIn, slots) &&
+      k.heldFrame == slots.frame - 1 &&
+      k.heldMade == k.made;
+  if (!held) k.stamp = ++_stamps;
+  k
+    ..heldIn = slots
+    ..heldFrame = slots?.frame ?? -2
+    ..heldMade = k.made;
+  final stamp = slots == null || skinned ? 0 : k.stamp;
+  c
+    ..retain(k.pass, stamp)
+    ..retain(k.blurH, stamp);
+  if (blur != 0) c.retain(k.blurV, stamp);
   if (blur == 0) {
     // No blur: the map's moments straight into the light's atlas cell.
     if (k.h case final h?) {
@@ -380,7 +509,7 @@ void _lightPasses(
           ..['u0'] = PostDraws.image(TargetNames.shadowAtlas, layer),
       );
     }
-    return;
+    return stamp;
   }
   if (k.h case final h?) {
     d.dispatch(
@@ -410,6 +539,7 @@ void _lightPasses(
         ..['u0'] = PostDraws.image(TargetNames.shadowAtlas, layer),
     );
   }
+  return stamp;
 }
 
 /// Whether [a] starts with [b]'s values.
