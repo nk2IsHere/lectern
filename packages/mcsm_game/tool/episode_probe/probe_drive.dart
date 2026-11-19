@@ -26,7 +26,8 @@ extension _ProbeDrive on ProbeRun {
     if (god) s.godMode = true;
     s.controls.focused = true;
     script.beforeTick();
-    pilot.beforeTick();
+    // The pause menu's round trip is under way: no other presses.
+    if (pause.step == 0) pilot.beforeTick();
     release.forEach(s.post);
     release.clear();
     releaseAt.removeWhere((r) {

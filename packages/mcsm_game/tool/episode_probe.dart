@@ -19,6 +19,26 @@ dart run tool/episode_probe.dart <slice> <route.json> <outDir> [maxSeconds]
     [--freewalk[=s]] [--prefer=<agent>[@<scene>][:<verb>],…] [--avoid=<agent>[:<item>…],…]
     [--all-events]
     [--record=<route.jsonl[.gz]>] [--seed=<n>]
+    [--human] [--pause] [--watchdog] [--saves=<dir>] [--continue=<store>]
+    [--until-opens=<n>]
+
+--human: play as a person does: the autopilot answers a struggle or QTE
+only while its prompt is drawn (ui_quicktimeEvent* agents), 0.4 s after
+it shows, mashing about seven times a second; a choice on screen, timed or not, is
+clicked on its button (ui_dialog_mouse<n>) 1.5 s after it shows, its
+least-tried option. --pause: the pause menu opened with Escape and closed
+with Escape once in every game scene and once in each kind of moment (a
+drawn prompt, a choice, a free walk, a cutscene). --watchdog (on with
+--human or --pause): stalls.txt lists where a player would be left
+waiting (nothing for 6 s outside a free walk, station, choice, drawn
+prompt or the pause menu), the shown camera within a metre of the origin,
+script errors, a dialog that ended with nothing after it, a pause menu
+that did not open or close, a choice click that took nothing.
+--saves=<dir>: the game saves into <dir>/live, copied to
+<dir>/<nn>-<time>-<scene> at each new save. --continue=<store>: Continue
+from a copy of that store, as the main menu's Continue does (the route's
+start keeps an untouched copy, start_store). --until-opens=<n>: end after
+n game scene opens.
 
 --seed: the run's time() seed (default fixedTimeSeed, 1793318400): os.time and RandomSeed(0) (Project.lua's, every
 boot) read it plus the game clock's whole seconds, as a replay of a route

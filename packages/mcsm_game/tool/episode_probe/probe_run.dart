@@ -6,8 +6,10 @@ import 'probe_lua.dart';
 
 part 'probe_drive.dart';
 part 'probe_freewalk.dart';
+part 'probe_human.dart';
 part 'probe_log.dart';
 part 'probe_out.dart';
+part 'probe_watch.dart';
 
 /// One probe run: the options, the game and what the driver keeps between
 /// frames (held keys, tries, choice rounds, stall and watch state).
@@ -73,6 +75,17 @@ class ProbeRun {
   double? buildSince, statsSince;
   var lastApproach = -1e9;
   var mainMenu = false;
+  final watchdog = _Watchdog();
+  final pause = _Pause();
+  final human = _Human();
+  var lastPauseLook = -1e9;
+
+  /// Choice rounds shown so far (a new round can follow a taken one in
+  /// the same frame).
+  var choiceRound = 0;
+  late final bool watchdogOn, pauseOn, humanOn;
+  late final String? savesDir;
+  late final int? untilOpens;
 
   /// The game time of the frame just ticked.
   double t = 0;
@@ -103,6 +116,24 @@ class ProbeRun {
       stderr.writeln('--seed=0 leaves the engine RNG stuck at 0 (see --seed)');
       exit(2);
     }
+    // --saves=<dir>: the game's saves go to <dir>/live, copied at each new
+    // save (probe_human.dart). --continue=<store>: Continue from a copy of
+    // that store (the route's start keeps an untouched copy).
+    final continueFrom = opt('continue');
+    savesDir = opt('saves');
+    if (continueFrom != null) {
+      _copyDir(Directory(continueFrom), Directory('$out/start_store'));
+      _copyDir(Directory(continueFrom), Directory('$out/store'));
+    }
+    final writableStore = continueFrom != null
+        ? '$out/store'
+        : savesDir != null
+        ? '$savesDir/live'
+        : null;
+    if (savesDir != null && continueFrom != null) {
+      stderr.writeln('--saves and --continue: one store at a time');
+      exit(2);
+    }
     late final GameSession s;
     s = GameSession(
       slice,
@@ -113,10 +144,14 @@ class ProbeRun {
       // os.time as a replay of the route gives it: the seed (the route's,
       // else --seed) plus the game clock's whole seconds.
       time: () => (replay?.seed ?? seed) + s.clock.floor(),
-      // A new game's route holds no store (it starts from none).
+      // A new game's route holds no store (it starts from none); --saves
+      // and --continue give the game one to save into.
       store: switch (replay?.start?['store']) {
         final String st => UserStore(st, writable: false),
-        _ => null,
+        _ => switch (writableStore) {
+          final String st => UserStore(st),
+          null => null,
+        },
       },
     );
     final scene = opt('scene');
@@ -136,6 +171,8 @@ class ProbeRun {
         default:
           s.bootEpisode(set, choices: start['choices'] as String? ?? 'random');
       }
+    } else if (continueFrom != null) {
+      s.bootContinue(set);
     } else if (scene == null) {
       // --choices: the earlier episodes' choices a later episode reads
       // (GameSession.bootEpisode).
@@ -171,7 +208,9 @@ class ProbeRun {
             s,
             seed: seed,
             slice: slice,
-            start: scene == null
+            start: continueFrom != null
+                ? {'kind': 'continue', 'store': '$out/start_store'}
+                : scene == null
                 ? {'kind': 'episode', 'choices': opt('choices') ?? 'random'}
                 : {'kind': 'debug', 'script': scene, 'command': opt('command')},
           );
@@ -180,7 +219,24 @@ class ProbeRun {
       s,
       InputScript.parse(File(positional[1]).readAsStringSync()),
     );
-    final pilot = Autopilot(s, patient: args.contains('--patient'));
+    // --human: the autopilot at a player's pace, answering only prompts it
+    // can see, and choices clicked (probe_human.dart).
+    humanOn = args.contains('--human');
+    pauseOn = args.contains('--pause');
+    watchdogOn = humanOn || pauseOn || args.contains('--watchdog');
+    untilOpens = int.tryParse(opt('until-opens') ?? '');
+    final pilot = humanOn
+        ? Autopilot(
+            s,
+            // Prompt answered at a reaction time, not late in its window
+            // (the patient autopilot's late answers lose the shooting
+            // gallery's overlapping targets).
+            shownOnly: true,
+            reaction: 0.4,
+            mashInterval: 0.15,
+            qteInterval: 0.4,
+          )
+        : Autopilot(s, patient: args.contains('--patient'));
     // The last progress or new dialog chore (stall detection only).
     final sw = Stopwatch()..start();
     // --watch=<Lua chunk returning a value>: sampled every --watch-every
@@ -268,7 +324,18 @@ class ProbeRun {
         lastQteCheck = t;
         if (qteShowing()) lastQteSeen = t;
       }
+      _watchdogStep();
+      if (untilOpens case final n? when human.opens > n) {
+        marks.add('${t.toStringAsFixed(1)} END after $n scene opens');
+        break;
+      }
+      if (!replaying) {
+        if (pauseOn) _pauseStep();
+        if (humanOn && pause.step == 0) _humanChoice();
+        _saveCopies();
+      }
       _retryChoice();
+      if (pause.step > 0) continue;
       _craft();
       if (_freeWalk()) continue;
       if (_stall()) break;

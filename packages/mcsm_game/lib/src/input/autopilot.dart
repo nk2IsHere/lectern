@@ -30,7 +30,15 @@ class Autopilot {
     this.reaction = 0.1,
     this.pad = false,
     this.patient = false,
+    this.shownOnly = false,
   });
+
+  /// Answers only what a player sees: a struggle while its mash prompt is
+  /// drawn, a QTE prompt while a QTE prompt agent is (QuickTimeEvent_UI.lua's
+  /// `ui_quicktimeEvent*` agents, on screen or in the world). A beat whose
+  /// state asks for presses with nothing drawn is left alone, as a player
+  /// would leave it (a stall the episode probe's watchdog reports).
+  final bool shownOnly;
 
   /// Plays for someone watching (the player's live autopilot), not as fast
   /// as the prompts allow, so what a prompt interrupts is seen whole.
@@ -254,6 +262,26 @@ class Autopilot {
 
   Object? _value(GameAgent a, int key) => session.propsOf(a).get(key)?.value;
 
+  /// Whether a QTE or struggle prompt is drawn now.
+  bool get promptDrawn => _promptDrawn('');
+
+  /// Whether a shown agent of a shown scene whose lower-case name starts
+  /// with `ui_quicktimeevent` and holds [part] is drawn ([shownOnly]).
+  bool _promptDrawn(String part) {
+    for (final sc in session.scenes.active) {
+      if (sc.hidden) continue;
+      for (final a in sc.agents) {
+        final n = a.name.toLowerCase();
+        if (n.startsWith('ui_quicktimeevent') &&
+            n.contains(part) &&
+            _shown(a)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   Iterable<GameAgent> get _agents sync* {
     for (final sc in session.scenes.active) {
       for (final a in sc.agents) {
@@ -379,6 +407,10 @@ class Autopilot {
         }
       }
     }
+    if (struggling2 && shownOnly && !_promptDrawn('struggle')) {
+      struggling2 = false;
+      if (!struggling) struggler = null;
+    }
     if (struggling || struggling2) {
       if (_struggleSince < 0) {
         _struggleSince = t;
@@ -482,6 +514,7 @@ class Autopilot {
       // targets, whose prompts stay up) is not aimed at: the next prompt's
       // is.
       if (target != null && _value(target, _selectable) == false) continue;
+      if (key != null && shownOnly && !_promptDrawn('')) continue;
       if (target != null && !identical(_reticleSelected(), target)) {
         // An agent prompt (QTE_Trigger acts on the reticle's selection):
         // the mouse onto the agent first, as a player aims, until the

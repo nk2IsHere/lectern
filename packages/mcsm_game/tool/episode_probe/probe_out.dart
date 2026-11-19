@@ -13,6 +13,7 @@ extension _ProbeOut on ProbeRun {
     ]..sort();
     Directory(out).createSync(recursive: true);
     File('$out/marks.txt').writeAsStringSync(marks.join('\n'));
+    if (watchdogOn) _writeWatchdog();
     File('$out/unbound.txt').writeAsStringSync(unbound.join('\n'));
     File(
       '$out/problems.txt',

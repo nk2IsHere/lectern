@@ -15,6 +15,7 @@ extension _ProbeLog on ProbeRun {
       // An untimed choice on screen (choices shown, none taken yet).
       if (type == 'choices') {
         choicesUp = true;
+        choiceRound++;
         lastChoices = [
           for (final c in (l['choices'] as List? ?? const []))
             '${(c as Map)['text']}',
