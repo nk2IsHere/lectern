@@ -258,7 +258,7 @@ extension GameSessionReadAhead on GameSession {
   /// Reads ahead what the scenes [scene]'s dialogs load at a node's end
   /// ([scenesLoadedFrom]) will read at their add (their mesh heads and
   /// materials, their agents' props, skeletons and base layers, their
-  /// preload package's chores, their entry dialog), once [scene] is opened,
+  /// preload package's chores), once [scene] is opened,
   /// added or preloaded: Game_PreloadAndAddScene asks one frame before the
   /// add, too late for its reads (MaterialRuntimeProps.readAhead). The
   /// scenes [scene]'s own scripts lead to ([scriptScenesOf]: the menu,
@@ -295,8 +295,8 @@ extension GameSessionReadAhead on GameSession {
         if (!_readAhead.add(next.toLowerCase())) continue;
         m.readAhead(next, pool, p.defer);
         readBoundsAhead(next);
-        // Its agents' props, skeletons and base layers, its preload
-        // package's chores and its entry dialog's, as its ScenePreload asks
+        // Its agents' props, skeletons and base layers and its preload
+        // package's chores, as its ScenePreload asks
         // (else they load in the add's tick, which no longer waits for the
         // heads), once the reads an add waits for are done: on the
         // preload workers they would hold up the scene being added.
@@ -304,7 +304,6 @@ extension GameSessionReadAhead on GameSession {
           p
             ..scene(next)
             ..scenePackage(next);
-          _preloadEntryDialog(next, p);
         }
 
         if (m.loading case final busy?) {
@@ -339,26 +338,6 @@ extension GameSessionReadAhead on GameSession {
     for (final f in later) {
       f();
     }
-  }
-
-  /// [scene]'s entry dialog (`Scene - Dialog`, `Scene - Dialog Node`) to
-  /// the preloader's lookahead, as its ScenePreload gives it: the first
-  /// cutscene's chores and clips are read before the open, not in the
-  /// ticks after it.
-  void _preloadEntryDialog(String scene, Preloader p) {
-    final entry = slice.agent(scene, scene: scene);
-    if (entry == null) return;
-    final dlg = slice.agentValueOf(entry, 'Scene - Dialog');
-    final node = slice.agentValueOf(entry, 'Scene - Dialog Node');
-    final file = dlg is Map ? dlg['file'] : dlg;
-    if (file is! String || node is! String || file.isEmpty) return;
-    final d = dialogs.byName(
-      file.toLowerCase().endsWith('.dlog') ? file : '$file.dlog',
-    );
-    final start = DlgStart.parse(node);
-    if (d == null || start == null) return;
-    final (n, child) = this.dlg.resolve(d, start);
-    p.dialog(d, n, child);
   }
 
   // alloc-cold: once per scene preloaded or about to open
