@@ -474,10 +474,20 @@ class RenderHost {
   final _aheadClock = Stopwatch();
   var _aheadCount = 0;
 
+  /// Since the last switch ([warm]), and how long the background warm-ups
+  /// wait after one.
+  final _switchedAt = Stopwatch();
+  static const _quietMs = 1500;
+
   /// The build isolate's listing of a background scene, and the UI's
   /// making ready, each frame (ms): a 60 Hz frame has room for little more
   /// next to a heavy shot's build and record.
   static const _aheadListMs = 2.0, _aheadPrepareMs = 2.0;
+
+  /// Those budgets' scale: three times while the shown scene is hidden (the
+  /// pause menu's SceneHide: the frames draw its UI alone, and the menu
+  /// scene predicted then is ~17,000 draws).
+  double get _aheadScale => view.shownHidden ? 3 : 1;
 
   /// Makes [scene]'s draws ready over the frames while it is added and
   /// not shown (real time, with the build isolate), a little each frame:
@@ -524,6 +534,13 @@ class RenderHost {
       _predictReady = <String>{},
       _switched = <String>{};
 
+  /// Predicted scenes with loads of their own (Assets.tag), and how long
+  /// each has been made ready; one not opened within [_forgetMs] of that
+  /// gives its loads back (Assets.forget), as its prediction lapsed.
+  final _tagged = <String>{};
+  final _readyAt = <String, Stopwatch>{};
+  static const _forgetMs = 60000;
+
   /// The 3D scenes the game has open (lower-case), as the last [dropAhead]
   /// gave them.
   var _open = const <String>{};
@@ -532,6 +549,24 @@ class RenderHost {
   /// [predict]ed one the game has yet to open).
   void dropAhead(Set<String> active) {
     _open = active;
+    // A predicted scene the game opened keeps what was loaded for it; one
+    // made ready and not opened for [_forgetMs] gives it back.
+    if (_tagged.isNotEmpty) {
+      for (final k in [..._tagged]) {
+        if (active.contains(k)) {
+          runner.assets.keep(k);
+          _tagged.remove(k);
+          _readyAt.remove(k);
+        } else if (_readyAt[k] case final at?
+            when at.elapsedMilliseconds > _forgetMs) {
+          final n = runner.assets.forget(k);
+          _tagged.remove(k);
+          _readyAt.remove(k);
+          _predictReady.remove(k);
+          _log('ahead $k not opened: $n textures and meshes given back');
+        }
+      }
+    }
     _predicted.removeWhere(active.contains);
     bool gone(String s) => !active.contains(s) && !_predicted.contains(s);
     _aheadWaiting.removeWhere(gone);
@@ -546,7 +581,10 @@ class RenderHost {
     // warm-up, and its own warm-up runs after it ([warm]).
     if (_predicted.contains(key) && !_open.contains(key)) {
       _predicted.remove(key);
-      if (how == 'ready') _predictReady.add(key);
+      if (how == 'ready') {
+        _predictReady.add(key);
+        _readyAt[key] = Stopwatch()..start();
+      }
     } else {
       _aheadDone.add(key);
     }
@@ -565,10 +603,16 @@ class RenderHost {
   void _aheadStep() {
     final scene = _ahead, r = _remote;
     if (scene == null || r == null) return;
+    // A switch's first frames make their own new draws ready; listing and
+    // reading ahead meanwhile only lengthens them (and the group's
+    // collections).
+    if (_switchedAt.isRunning && _switchedAt.elapsedMilliseconds < _quietMs) {
+      return;
+    }
     if (!_aheadListed && !_aheadListing && _aheadDraws.length < 64) {
       _aheadListing = true;
       r
-          .warmNext(scene, _aheadListMs)
+          .warmNext(scene, _aheadListMs * _aheadScale)
           .then(
             (got) {
               _aheadListing = false;
@@ -592,8 +636,15 @@ class RenderHost {
     _aheadPreparing = true;
     final sw = Stopwatch()..start();
     // A copy: the list changes while the prepare awaits its shaders.
+    final key = scene.toLowerCase();
+    final predicted = _predicted.contains(key) && !_open.contains(key);
+    if (predicted) _tagged.add(key);
     runner
-        .prepareSome(_aheadDraws.take(64).toList(), _aheadPrepareMs)
+        .prepareSome(
+          _aheadDraws.take(64).toList(),
+          _aheadPrepareMs * _aheadScale,
+          tag: predicted ? key : null,
+        )
         .then(
           (n) {
             _aheadPreparing = false;
@@ -620,6 +671,9 @@ class RenderHost {
   /// at the wall clock"). Timed as `load.warm`.
   Future<void> warm(String scene) async {
     final sw = Stopwatch()..start();
+    _switchedAt
+      ..reset()
+      ..start();
     final key = scene.toLowerCase();
     // Made ready whole before its open ([predict]), or shown before (a
     // recap's scene again): what its agents as the game set them up draw

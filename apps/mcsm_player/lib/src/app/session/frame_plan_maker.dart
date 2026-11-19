@@ -118,8 +118,10 @@ class FramePlanMaker implements PlanMaker {
   /// shown, after its switch) its agents as the game has them, from the
   /// shown camera, or the slice's camera while none shows; while the game
   /// has not opened it yet (a scene it is about to open), its agents as the
-  /// slice gives them (SliceFrameSource), which the frames and the warm-up
-  /// after its open still count as new.
+  /// slice gives them (SliceFrameSource); its agents count as seen, so the
+  /// scene's first frames list no draws of theirs (a draw the game's setup
+  /// changed is made ready by the warm-up after the open, or loads at its
+  /// record).
   @override
   (List<DrawPlan>, bool) warmNext(String scene, double budgetMs) {
     final key = scene.toLowerCase();
@@ -129,7 +131,6 @@ class FramePlanMaker implements PlanMaker {
           builder.warmScene(
             SliceFrameSource(view.slice, scene, prefs: () => source.prefs),
             own: true,
-            seen: false,
           );
       if (w == null) return (const [], true);
       _ahead[key] = w;

@@ -122,7 +122,11 @@ class Assets {
   gpu.Texture texture(String stem, {bool srgb = false}) {
     final key = '$stem|$srgb';
     final have = _textures[key];
-    if (have != null) return have;
+    if (have != null) {
+      if (_textureTag.isNotEmpty) _used(_textureTag, key);
+      return have;
+    }
+    if (tag case final t?) _loaded(_textureTag, key, t);
     final sw = Stopwatch()..start();
     final file =
         Ktx2.open(slice, stem) ?? (throw StateError('no texture $stem'));
@@ -184,8 +188,58 @@ class Assets {
   /// Mesh [stem]'s shipped streams on the GPU; `<glb stem>#<k>` names an
   /// S1 mesh's primitive k as the look packs it ([ttMeshStreams]), and
   /// `rigs/<name>#<k>` a rig's.
-  GpuMesh mesh(String stem) =>
-      _meshes[stem] ?? (_meshes[stem] = _makeMesh(stem));
+  GpuMesh mesh(String stem) {
+    final have = _meshes[stem];
+    if (have != null) {
+      if (_meshTag.isNotEmpty) _used(_meshTag, stem);
+      return have;
+    }
+    if (tag case final t?) _loaded(_meshTag, stem, t);
+    return _meshes[stem] = _makeMesh(stem);
+  }
+
+  /// The scene the game has not opened yet whose draws are being made ready
+  /// (RenderHost.predict), set around each such draw: the textures and
+  /// meshes loaded meanwhile are that scene's until anything else uses
+  /// them, so they can go again if the scene is never opened ([forget]).
+  String? tag;
+
+  /// Textures (by key) and meshes (by stem) loaded under a [tag] and used
+  /// by nothing else since, with their scene.
+  final _textureTag = <String, String>{}, _meshTag = <String, String>{};
+
+  void _loaded(Map<String, String> tags, String key, String scene) =>
+      tags[key] = scene;
+
+  /// A use of [key] outside its scene's [tag] makes it everyone's.
+  void _used(Map<String, String> tags, String key) {
+    final t = tags[key];
+    if (t != null && t != tag) tags.remove(key);
+  }
+
+  /// [scene] opened: what was loaded for it is in use.
+  void keep(String scene) {
+    _textureTag.removeWhere((_, s) => s == scene);
+    _meshTag.removeWhere((_, s) => s == scene);
+  }
+
+  /// [scene] was never opened: the textures and meshes loaded for it alone
+  /// are dropped (Flutter GPU frees them once no draw holds them); a later
+  /// use loads them again. Returns how many.
+  int forget(String scene) {
+    var n = 0;
+    _textureTag.removeWhere((k, s) {
+      if (s != scene) return false;
+      if (_textures.remove(k) != null) n++;
+      return true;
+    });
+    _meshTag.removeWhere((k, s) {
+      if (s != scene) return false;
+      if (_meshes.remove(k) != null) n++;
+      return true;
+    });
+    return n;
+  }
 
   // The miss path apart: an inline closure capturing the key gave every
   // call a context, hits included (perf).

@@ -580,7 +580,13 @@ class FrameRunner {
   /// [prepare] of the first of [draws] until [budgetMs] has passed (at
   /// least one): a scene added in the background is made ready a little
   /// each frame. Returns how many it took.
-  Future<int> prepareSome(List<DrawPlan> draws, double budgetMs) async {
+  /// [tag]: the scene the game has not opened yet that [draws] are for
+  /// (Assets.tag), whose loads alone can be forgotten.
+  Future<int> prepareSome(
+    List<DrawPlan> draws,
+    double budgetMs, {
+    String? tag,
+  }) async {
     final sw = Stopwatch()..start();
     var n = 0;
     while (n < draws.length) {
@@ -588,7 +594,14 @@ class FrameRunner {
       if (_bundled(d)) {
         await assets.loadShaders([d.vertex, d.pixel ?? _depthOnly(d)]);
       }
-      _prepareOne(d, sw);
+      // Set around the synchronous part only: a frame's record runs
+      // between the awaits.
+      assets.tag = tag;
+      try {
+        _prepareOne(d, sw);
+      } finally {
+        assets.tag = null;
+      }
       if (sw.elapsedMicroseconds >= budgetMs * 1000) break;
     }
     return n;
