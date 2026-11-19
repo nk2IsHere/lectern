@@ -87,3 +87,19 @@ What was added: the scenes a scene's own scripts lead to (the pause menu's scrip
 | Ep101 wilderness (941.74 s) | — | 67 / 135 | < 60 / 139 |
 
 The holds left are the game's own work in the open's tick, the first frame's build and record of every new draw, and the boot; see perf.md "Open items".
+
+## Stage 2's regressions cured (`s3-*`, `s5-202f`)
+
+The boot had gone 2.0 → 3.0 s: the episode's first scene's add waited 1.6 s for its mesh heads (`load.adds` 271 → 1,575 ms) while the reads ahead of the scenes its dialogs and scripts lead to took the workers and the CPU from the first frames. Now nothing is read or predicted ahead before the first scene shown is up: 1,871 ms (its add's wait 0.5 s, the warm-up ~1 s).
+The footprint had grown by the menu's key art scene (17,201 draws) predicted after a snapshot's restore from a menu scene open but hidden, and by every predicted scene kept: Ep201's interior window 5.0 → 6.7 GB. Now one predicted scene is held, the menu only while the pause menu shows, and a prediction gives its loads back once its source goes: 4.7 GB.
+
+| Window | Before | Stage 1 | Stage 2 | Now |
+|---|---|---|---|---|
+| Ep202 boot's first recap scene | 2,023 ms | 2,367 | 2,974 | 1,871 |
+| Ep202 recap cave / sea temple / BeaconTown again | 520 / 583 / 183 | 225 / < 90 / 100 | 101 / < 90 / 91–108 | < 90 / < 90 / 108 |
+| `adv_beaconTownDamaged` | 1,100 | 292 | 267–300 | 242 |
+| the menu from the pause menu | 3,077 | 2,741 | 242–258 | 183 |
+| Ep201 interior's add / switch | 205 / < 90 | < 90 / < 90 | 102 / < 90 | 96 / < 90 |
+| peak footprint, Ep202 0–90 s | 6.1 GB | 6.7 | 6.7 | 6.5 |
+| peak footprint, Ep202 before the pause menu (167 s) / at the menu | — | — | 7.8 / 8.6 | 7.5 / 8.2 |
+| peak footprint, Ep201 interior window | 4.7 | 5.0 | 6.7 | 4.7 |
