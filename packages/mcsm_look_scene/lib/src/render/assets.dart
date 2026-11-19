@@ -224,7 +224,33 @@ class Assets {
   /// (RenderHost.predict), set around each such draw: the textures and
   /// meshes loaded meanwhile are that scene's until anything else uses
   /// them, so they can go again if the scene is never opened ([forget]).
-  String? tag;
+  String? get tag => _tag;
+  set tag(String? t) {
+    _tag = t;
+    _applyOwners();
+  }
+
+  String? _tag;
+
+  /// The scenes asking now, a bit each ([sceneBits]): the open 3D scenes
+  /// (RenderHost); a [tag]ged draw's loads are its scene's too, so what a
+  /// scene asked for stays while it is open or predicted ([release]).
+  set owners(int m) {
+    _owners = m;
+    _applyOwners();
+  }
+
+  int _owners = 0;
+
+  /// Each scene's bit (lower-case file), given by RenderHost.
+  final sceneBits = <String, int>{};
+
+  void _applyOwners() {
+    final t = _tag;
+    final m = _owners | (t == null ? 0 : sceneBits[t] ?? 0);
+    _textures.owners = m;
+    _meshes.owners = m;
+  }
 
   /// Textures (by key) and meshes (by stem) loaded under a [tag] and used
   /// by nothing else since, with their scene.
@@ -271,12 +297,20 @@ class Assets {
   }
 
   /// Lets go of the textures and meshes nothing asked for since the close
-  /// [closed] returned [since], but those loaded for the predicted [held]
-  /// scene alone: a live draw keeps its own (the same object if asked for
+  /// [closed] returned [since], but those a scene in [keepOwners] asked
+  /// for and those loaded for the predicted [held] scene alone: a live draw keeps its own (the same object if asked for
   /// again), the rest go with the collector. How many were let go.
-  int release(int since, {String? held}) =>
-      _textures.loosen(since, keep: (k) => _textureTag[k] == held) +
-      _meshes.loosen(since, keep: (k) => _meshTag[k] == held);
+  int release(int since, {String? held, int keepOwners = 0}) =>
+      _textures.loosen(
+        since,
+        keepOwners: keepOwners,
+        keep: (k) => _textureTag[k] == held,
+      ) +
+      _meshes.loosen(
+        since,
+        keepOwners: keepOwners,
+        keep: (k) => _meshTag[k] == held,
+      );
 
   /// The textures and meshes held (diagnostics).
   int get heldCount => _textures.length + _meshes.length;

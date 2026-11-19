@@ -12,13 +12,14 @@ extension RunnerRelease on FrameRunner {
   }
 
   /// Lets go of the textures, meshes and cooked scenes nothing asked for
-  /// since the close [closed] returned [since] (but the predicted [held]
-  /// scene's loads), and the targets no plan named since then; a live
-  /// draw keeps what it holds. A line for the log.
+  /// since the close [closed] returned [since] (but what a scene in
+  /// [keepOwners] asked for, and the predicted [held] scene's loads), and
+  /// the targets no plan named since then; a live draw keeps what it
+  /// holds. A line for the log.
   // alloc-cold: once per scene close.
-  String release(int since, {String? held}) {
-    final loads = assets.release(since, held: held);
-    final cooked = pulled?.release(since) ?? 0;
+  String release(int since, {String? held, int keepOwners = 0}) {
+    final loads = assets.release(since, held: held, keepOwners: keepOwners);
+    final cooked = pulled?.release(since, keepOwners) ?? 0;
     final named = _ensured;
     var dropped = 0, bytes = 0;
     for (final name in [...targets.keys]) {
@@ -38,6 +39,12 @@ extension RunnerRelease on FrameRunner {
         'targets (${bytes >> 20} MB)';
   }
 
+  /// The scenes asking now, a bit each (Assets.owners).
+  set owners(int m) {
+    assets.owners = m;
+    pulled?._scenes.owners = m;
+  }
+
   /// The render targets held and their bytes (diagnostics).
   (int, int) get targetsHeld {
     var bytes = 0;
@@ -52,8 +59,10 @@ extension on Pulled {
   /// A scene closed (RunnerRelease.closed).
   void closed() => _scenes.epoch++;
 
-  /// Lets go of the cooked scenes nothing asked for since [since].
-  int release(int since) => _scenes.loosen(since);
+  /// Lets go of the cooked scenes nothing asked for since [since] and no
+  /// scene in [keepOwners] asked for.
+  int release(int since, int keepOwners) =>
+      _scenes.loosen(since, keepOwners: keepOwners);
 }
 
 /// [s]'s bytes as allocated, near enough (the driver's padding not

@@ -23,6 +23,8 @@ extension _Ahead on RenderHost {
 
   void _take(Prediction p) {
     _slot = p;
+    // Its draws' loads are its own (Assets.tag).
+    _bit(p.key);
     onPredicted?.call(p.scene);
     _queue(p.scene);
   }
@@ -143,10 +145,41 @@ extension _Ahead on RenderHost {
       ..stop()
       ..reset();
     final sw = Stopwatch()..start();
-    final line = runner.release(since, held: _slot?.key);
+    final line = runner.release(
+      since,
+      held: _slot?.key,
+      keepOwners: _keptScenes(),
+    );
     _log(
       'released after a close: $line in '
       '${(sw.elapsedMicroseconds / 1000).toStringAsFixed(1)} ms',
     );
+  }
+
+  /// The scenes whose loads a release keeps, a bit each: the open ones, the
+  /// held and waiting predictions, and every scene [predict] named whose
+  /// reason holds (its source still open, or a source-less one named
+  /// within [RenderHost._forgetMs]): a scene the open ones lead to again,
+  /// as the recap's second Beacon Town, finds what it had.
+  // alloc-cold: once per release.
+  int _keptScenes() {
+    var m = 1 << RenderHost._sharedBit;
+    for (final s in _open) {
+      m |= _bit(s);
+    }
+    if (_slot case final p?) m |= _bit(p.key);
+    for (final w in _wanted) {
+      m |= _bit(w.key);
+    }
+    final now = _clock.elapsedMilliseconds;
+    _named.removeWhere((scene, n) {
+      final (source, at) = n;
+      final holds = source == null
+          ? now - at < RenderHost._forgetMs
+          : view.active.any((a) => a.name.toLowerCase() == source);
+      if (holds) m |= _bit(scene);
+      return !holds;
+    });
+    return m;
   }
 }

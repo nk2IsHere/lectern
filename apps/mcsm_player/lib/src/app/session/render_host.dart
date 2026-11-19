@@ -522,6 +522,16 @@ class RenderHost {
   static const _graceMs = 5000, _graceMaxMs = 20000;
   static final _free = Platform.environment['MCSM_FREE'] != 'off';
 
+  /// Each scene [predict] named, with its source and when (on [_clock]).
+  final _named = <String, (String?, int)>{};
+  final _clock = Stopwatch()..start();
+
+  /// [scene]'s bit among the scenes that ask for assets (Assets.owners);
+  /// past 62 scenes, one shared bit every release keeps.
+  int _bit(String scene) => runner.assets.sceneBits[scene] ??=
+      1 << math.min(runner.assets.sceneBits.length, RenderHost._sharedBit);
+  static const _sharedBit = 62;
+
   /// The build isolate's listing of a background scene, and the UI's
   /// making ready, each frame (ms): a 60 Hz frame has room for little more
   /// next to a heavy shot's build and record.
@@ -590,7 +600,11 @@ class RenderHost {
     bool shown = false,
   }) {
     final key = scene.toLowerCase();
-    if (!_paced || _remote == null || _aheadDone.contains(key)) return;
+    if (!_paced || _remote == null) return;
+    // Named, whether or not it is made ready again (one seen before lists
+    // no draws): its loads stay through releases while its reason holds.
+    _named[key] = (source?.toLowerCase(), _clock.elapsedMilliseconds);
+    if (_aheadDone.contains(key)) return;
     if (_open.contains(key) || _slot?.key == key) return;
     _wanted.removeWhere((w) => w.key == key);
     final p = Prediction(scene, rank, source?.toLowerCase(), shown: shown);
@@ -651,6 +665,13 @@ class RenderHost {
           ..start();
         break;
       }
+    }
+    if (_free && !identical(active, _open)) {
+      var m = 0;
+      for (final s in active) {
+        m |= _bit(s);
+      }
+      runner.owners = m;
     }
     _open = active;
     if (_slot case final p?) {
