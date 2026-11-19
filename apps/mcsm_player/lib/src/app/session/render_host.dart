@@ -536,10 +536,14 @@ class RenderHost {
 
   /// Predicted scenes with loads of their own (Assets.tag), and how long
   /// each has been made ready; one not opened within [_forgetMs] of that
-  /// gives its loads back (Assets.forget), as its prediction lapsed.
+  /// gives its loads back (Assets.forget), as its prediction lapsed (the
+  /// menu predicted while the pause menu was open, then closed).
   final _tagged = <String>{};
   final _readyAt = <String, Stopwatch>{};
-  static const _forgetMs = 60000;
+
+  /// Two minutes: Ep202's recap makes `adv_beaconTownDamaged` ready ~45 s
+  /// before the recap's end opens it.
+  static const _forgetMs = 120000;
 
   /// The 3D scenes the game has open (lower-case), as the last [dropAhead]
   /// gave them.

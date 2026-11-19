@@ -288,13 +288,24 @@ extension GameSessionReadAhead on GameSession {
         if (!upcoming.contains(next)) upcoming.add(next);
         m.readAhead(next, pool, p.defer);
         readBoundsAhead(next);
-        // Its agents' props, skeletons and base layers and its preload
-        // package's chores, as its ScenePreload asks (else they load in
-        // the add's tick, which no longer waits for the heads).
-        p
-          ..scene(next)
-          ..scenePackage(next);
-        _preloadEntryDialog(next, p);
+        // Its agents' props, skeletons and base layers, its preload
+        // package's chores and its entry dialog's, as its ScenePreload asks
+        // (else they load in the add's tick, which no longer waits for the
+        // heads), once the reads an add waits for are done: on the
+        // preload workers they would hold up the scene being added (the
+        // episode's first scene).
+        void ahead() {
+          p
+            ..scene(next)
+            ..scenePackage(next);
+          _preloadEntryDialog(next, p);
+        }
+
+        if (m.loading case final busy?) {
+          busy.then((_) => p.defer(ahead));
+        } else {
+          ahead();
+        }
       }
     });
   }
