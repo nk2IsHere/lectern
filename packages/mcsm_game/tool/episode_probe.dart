@@ -38,7 +38,8 @@ that did not open or close, a choice click that took nothing.
 <dir>/<nn>-<time>-<scene> at each new save. --continue=<store>: Continue
 from a copy of that store, as the main menu's Continue does (the route's
 start keeps an untouched copy, start_store). --until-opens=<n>: end after
-n game scene opens.
+n game scene opens (a checkpoint reload's reopen of the same scene not
+counted).
 
 --seed: the run's time() seed (default fixedTimeSeed, 1793318400): os.time and RandomSeed(0) (Project.lua's, every
 boot) read it plus the game clock's whole seconds, as a replay of a route

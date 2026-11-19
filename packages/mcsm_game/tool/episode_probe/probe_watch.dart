@@ -42,7 +42,10 @@ extension _ProbeWatch on ProbeRun {
     for (var i = w.seen; i < lines.length; i++) {
       switch (lines[i]['type']) {
         case 'scene_open' when '${lines[i]['scene']}'.startsWith('adv_'):
-          human.opens++;
+          // A checkpoint reload opens the same scene again: not a new one.
+          final name = '${lines[i]['scene']}';
+          if (name != human.lastOpen) human.opens++;
+          human.lastOpen = name;
           w.activity = t;
         case 'chore_start' ||
             'chore_end' ||

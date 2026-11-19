@@ -23,6 +23,7 @@ class _Human {
   var lastSave = 0;
   var snaps = 0, lastSaveLook = -1e9;
   var opens = 0;
+  String? lastOpen;
 }
 
 const _escape = 27;
