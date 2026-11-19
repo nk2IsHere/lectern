@@ -14,6 +14,7 @@ import 'package:vector_math/vector_math.dart';
 
 import 'assets.dart';
 import 'gpu_state.dart';
+import 'loose_map.dart';
 import 'uniform_ring.dart';
 
 part 'runner_cascades.dart';
@@ -24,6 +25,7 @@ part 'runner_pulled_parts.dart';
 part 'runner_passes.dart';
 part 'runner_prepare.dart';
 part 'runner_record.dart';
+part 'runner_release.dart';
 part 'runner_slots.dart';
 part 'runner_srgb.dart';
 part 'runner_stencil.dart';
@@ -235,6 +237,7 @@ class FrameRunner {
     _ensured = plan.targets;
     for (final name in plan.targets.keys) {
       final s = plan.targets[name]!;
+      if (_namedAt[name] != _targetEpoch) _namedAt[name] = _targetEpoch;
       final had = _specs[name];
       if (had != null &&
           had.width == s.width &&
@@ -264,6 +267,11 @@ class FrameRunner {
   }
 
   Map<String, TargetSpec>? _ensured;
+
+  /// The scene-close epoch (RunnerRelease.closed) in which a plan last
+  /// named each target.
+  final _namedAt = <String, int>{};
+  int _targetEpoch = 0;
 
   gpu.Texture _create(TargetSpec s, gpu.PixelFormat f) =>
       gpu.gpuContext.createTexture(

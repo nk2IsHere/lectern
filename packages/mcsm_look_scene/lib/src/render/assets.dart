@@ -5,6 +5,7 @@ import 'package:flutter_gpu/gpu.dart' as gpu;
 import 'package:mcsm_look/mcsm_look.dart';
 
 import 'gpu_state.dart';
+import 'loose_map.dart';
 import 'shared_targets.dart';
 import 'tt_meshes.dart';
 
@@ -34,11 +35,11 @@ class Assets {
   /// CPU time spent loading shards, textures and meshes so far (ms), for
   /// profiles: a frame's share shows the loads it waited for.
   double loadMs = 0;
-  final _textures = <String, gpu.Texture>{};
+  final _textures = LooseMap<String, gpu.Texture>();
 
   /// The stems [loadPngTextures] has looked at.
   final _pngChecked = <String>{};
-  final _meshes = <String, GpuMesh>{};
+  final _meshes = LooseMap<String, GpuMesh>();
 
   /// Loads the bundle shards holding [ids] (shader ids `<effect>/<file>`).
   Future<void> loadShaders(Iterable<String> ids) async {
@@ -202,9 +203,7 @@ class Assets {
   /// Records [name] as missing from [shaderId]'s stage; false if known.
   bool dropInput(String shaderId, String name) {
     if (!(droppedInputs[shaderId] ??= {}).add(name)) return false;
-    for (final m in _meshes.values) {
-      m._layouts.remove(shaderId);
-    }
+    _meshes.forEachAlive((m) => m._layouts.remove(shaderId));
     return true;
   }
 
@@ -264,6 +263,24 @@ class Assets {
     return n;
   }
 
+  /// A scene closed: what is asked for from now on is the open scenes'
+  /// ([release]); the value to give [release] for loads before it.
+  int closed() {
+    _meshes.epoch = ++_textures.epoch;
+    return _textures.epoch;
+  }
+
+  /// Lets go of the textures and meshes nothing asked for since the close
+  /// [closed] returned [since], but those loaded for the predicted [held]
+  /// scene alone: a live draw keeps its own (the same object if asked for
+  /// again), the rest go with the collector. How many were let go.
+  int release(int since, {String? held}) =>
+      _textures.loosen(since, keep: (k) => _textureTag[k] == held) +
+      _meshes.loosen(since, keep: (k) => _meshTag[k] == held);
+
+  /// The textures and meshes held (diagnostics).
+  int get heldCount => _textures.length + _meshes.length;
+
   // The miss path apart: an inline closure capturing the key gave every
   // call a context, hits included (perf).
   GpuMesh _makeMesh(String stem) {
@@ -284,9 +301,20 @@ class Assets {
           (k < all.length ? all[k] : null) ??
           (throw StateError('$stem: no 16-bit primitive $k'));
     } else {
-      s =
-          streams?.call(stem) ??
-          MeshStreams.parse(File('$slice/meshes/$stem.glb').readAsBytesSync());
+      final shared = streams?.call(stem);
+      if (shared != null) {
+        s = shared;
+      } else {
+        final f = File('$slice/meshes/$stem.glb');
+        s = MeshStreams.parse(f.readAsBytesSync());
+        final m = GpuMesh(s, droppedInputs);
+        // The GPU holds the streams now: the bytes read here go, and a
+        // padded stream (GpuMesh._pad) reads the file again.
+        if (_dropMeshBytes) s.dropBytes(f.readAsBytesSync);
+        loadMs += sw.elapsedMicroseconds / 1000;
+        _slow('mesh $stem', sw, 0);
+        return m;
+      }
     }
     final m = GpuMesh(s, droppedInputs);
     loadMs += sw.elapsedMicroseconds / 1000;
@@ -296,6 +324,10 @@ class Assets {
 
   /// S1's packed primitives by glb stem, read once per glb.
   final _ttMeshes = <String, List<MeshStreams?>>{};
+
+  /// MCSM_FREE=off keeps every mesh's bytes too (the before of the
+  /// scene-swap memory stage).
+  static final _dropMeshBytes = Platform.environment['MCSM_FREE'] != 'off';
 }
 
 /// A mesh's vertex and index buffers as stored, and the vertex layouts its
@@ -370,7 +402,7 @@ class GpuMesh {
         continue;
       }
       buffers[m.buffer] = vertexBuffers[m.buffer];
-      strides[m.buffer] = streams.vertexBuffer(m.buffer).$1;
+      strides[m.buffer] = streams.vertexStride(m.buffer);
       (perBuffer[m.buffer] ??= []).add(
         gpu.VertexAttribute(
           name: a.name,
@@ -415,6 +447,7 @@ class GpuMesh {
       }
       out[v * 4 + 3] = 1;
     }
+    streams.dropBytes();
     return gpu.gpuContext.createDeviceBufferWithCopy(ByteData.sublistView(out));
   }
 

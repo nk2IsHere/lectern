@@ -127,4 +127,26 @@ extension _Ahead on RenderHost {
           },
         );
   }
+
+  /// What closed scenes alone held let go ([RunnerRelease.release]) once
+  /// [RenderHost._graceMs] passed since the latest close and the open
+  /// scenes' warm-ups are done (or [RenderHost._graceMaxMs] passed).
+  void _releaseStep() {
+    final since = _releaseSince;
+    if (since == null) return;
+    final ms = _closedAt.elapsedMilliseconds;
+    if (ms < RenderHost._graceMs) return;
+    final warming = _ahead != null || _aheadWaiting.isNotEmpty;
+    if (warming && ms < RenderHost._graceMaxMs) return;
+    _releaseSince = null;
+    _closedAt
+      ..stop()
+      ..reset();
+    final sw = Stopwatch()..start();
+    final line = runner.release(since, held: _slot?.key);
+    _log(
+      'released after a close: $line in '
+      '${(sw.elapsedMicroseconds / 1000).toStringAsFixed(1)} ms',
+    );
+  }
 }

@@ -57,6 +57,22 @@ class MeshStreams {
   /// whole file at the first buffer asked for.
   Uint8List _head;
   Uint8List Function()? _rest;
+
+  /// Reads the glb again once [dropBytes] let its bytes go.
+  Uint8List Function()? _reread;
+
+  /// Lets the bytes go (a copy on the GPU holds the streams): a buffer
+  /// asked for later is read again with [reread]; [dropBytes] again after
+  /// such a read lets them go once more.
+  void dropBytes([Uint8List Function()? reread]) {
+    final r = reread ?? _reread;
+    if (r == null) return;
+    _reread = r;
+    _rest = r;
+    _head = Uint8List(0);
+    _vertexBuffers.clear();
+  }
+
   Uint8List get _bytes {
     if (_rest case final rest?) {
       _rest = null;
@@ -289,6 +305,10 @@ class MeshStreams {
   }
 
   int get vertexBufferCount => (header['vertexBuffers'] as List).length;
+
+  /// Vertex buffer [k]'s stride (its bytes not read).
+  int vertexStride(int k) =>
+      ((header['vertexBuffers'] as List)[k] as Map)['stride'] as int;
 
   /// Index buffer [k] (0 default batches, 1 shadow batches) as stored U16.
   Uint8List indexBuffer(int k) {

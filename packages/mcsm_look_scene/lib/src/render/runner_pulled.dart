@@ -17,8 +17,9 @@ class Pulled {
   /// The pulled programs (`<root>/shaders`).
   final Assets shaders;
 
-  /// Cooked scene by directory name, read on first use.
-  final _scenes = <String, _CookedSceneGpu>{};
+  /// Cooked scene by directory name, read on first use; let go once no
+  /// open scene asked for it since a close and no draw holds it.
+  final _scenes = LooseMap<String, _CookedSceneGpu>();
 
   /// Each mesh stem's cooked scene (any one: a mesh cooked into two scenes
   /// is the same bytes in both).

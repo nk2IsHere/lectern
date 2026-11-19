@@ -289,6 +289,7 @@ class RenderHost {
     if (_closed) return;
     _recordedMs = 0;
     _aheadStep();
+    _releaseStep();
     if (_waiting == null) return;
     // After the messages already queued: a newer plan among them replaces
     // the waiting one first.
@@ -511,6 +512,16 @@ class RenderHost {
   final _switchedAt = Stopwatch();
   static const _quietMs = 1500;
 
+  /// The first scene close not released yet (RunnerRelease.closed's
+  /// epoch), the time since the latest, and how long a closed scene's loads
+  /// wait for the scene to come back (the recap shows Beacon Town twice)
+  /// and the open scenes' warm-ups to ask for theirs, at most.
+  /// MCSM_FREE=off keeps everything (the before).
+  int? _releaseSince;
+  final _closedAt = Stopwatch();
+  static const _graceMs = 5000, _graceMaxMs = 20000;
+  static final _free = Platform.environment['MCSM_FREE'] != 'off';
+
   /// The build isolate's listing of a background scene, and the UI's
   /// making ready, each frame (ms): a 60 Hz frame has room for little more
   /// next to a heavy shot's build and record.
@@ -630,6 +641,17 @@ class RenderHost {
   /// [predict]ed one the game has yet to open); the held prediction kept
   /// once its scene opened, given back once its reason went.
   void dropAhead(Set<String> active) {
+    if (_free) {
+      for (final s in _open) {
+        if (active.contains(s)) continue;
+        final e = runner.closed();
+        _releaseSince ??= e;
+        _closedAt
+          ..reset()
+          ..start();
+        break;
+      }
+    }
     _open = active;
     if (_slot case final p?) {
       if (active.contains(p.key)) {
