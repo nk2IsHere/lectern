@@ -44,6 +44,9 @@ extension _GameSessionWiring on GameSession {
       // S1's own preload signals cover what play needs (measured: far fewer
       // gaps over 33 ms). The warm is for a future loading screen.
       final p = preloader = Preloader(slice, () => dialogs.all, budgetBytes: 0);
+      slice.jobs!
+          .run(scriptNamesJob(slice.root), label: 'script names')
+          .then((n) => scriptNames = n, onError: (Object _) {});
       materialRuntime?.warmRigs();
       // Children keep their parent's priority: a warm stays background.
       slice.onPrefetched = (kind, name, chore, priority) {
@@ -254,6 +257,7 @@ extension _GameSessionWiring on GameSession {
 
 /// The T3 material reads of a scene ahead of its add.
 extension GameSessionReadAhead on GameSession {
+  // alloc-cold: once per scene open, add or preload
   /// Reads ahead what the scenes [scene]'s dialogs load at a node's end
   /// ([scenesLoadedFrom]) will read at their add (their mesh heads and
   /// materials, their agents' props, skeletons and base layers, their
@@ -266,7 +270,21 @@ extension GameSessionReadAhead on GameSession {
     final m = materialRuntime, p = preloader, pool = slice.jobs;
     if (m == null || p == null || pool == null) return;
     p.defer(() {
-      for (final next in scenesLoadedFrom(slice, dialogs, scene)) {
+      final names = scriptNames;
+      final scriptScenes = names == null
+          ? const <String>[]
+          : scriptScenesOf(slice, names, scene);
+      // The chores the scripts opening them play (the menu's key art
+      // chore): read while the scene is coming, not in its open's tick.
+      if (names != null && scriptScenes.isNotEmpty) {
+        for (final c in scriptChoresOf(names, scriptScenes)) {
+          p.choreFile(c);
+        }
+      }
+      for (final next in {
+        ...scenesLoadedFrom(slice, dialogs, scene),
+        ...scriptScenes,
+      }) {
         if (!upcoming.contains(next)) upcoming.add(next);
         m.readAhead(next, pool, p.defer);
         readBoundsAhead(next);
@@ -276,8 +294,29 @@ extension GameSessionReadAhead on GameSession {
         p
           ..scene(next)
           ..scenePackage(next);
+        _preloadEntryDialog(next, p);
       }
     });
+  }
+
+  /// [scene]'s entry dialog (`Scene - Dialog`, `Scene - Dialog Node`) to
+  /// the preloader's lookahead, as its ScenePreload gives it: the first
+  /// cutscene's chores and clips are read before the open, not in the
+  /// ticks after it.
+  void _preloadEntryDialog(String scene, Preloader p) {
+    final entry = slice.agent(scene, scene: scene);
+    if (entry == null) return;
+    final dlg = slice.agentValueOf(entry, 'Scene - Dialog');
+    final node = slice.agentValueOf(entry, 'Scene - Dialog Node');
+    final file = dlg is Map ? dlg['file'] : dlg;
+    if (file is! String || node is! String || file.isEmpty) return;
+    final d = dialogs.byName(
+      file.toLowerCase().endsWith('.dlog') ? file : '$file.dlog',
+    );
+    final start = DlgStart.parse(node);
+    if (d == null || start == null) return;
+    final (n, child) = this.dlg.resolve(d, start);
+    p.dialog(d, n, child);
   }
 
   // alloc-cold: once per scene preloaded or about to open

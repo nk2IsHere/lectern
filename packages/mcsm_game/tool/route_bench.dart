@@ -17,7 +17,7 @@ for the golden route.
 
   dart run tool/route_bench.dart <route.jsonl> [--from=<s>] [--until=<s>]
       [--fingerprint=<file>] [--slice=<dir>] [--preload] [--all-props]
-      [--realtime] [--snapshot=<file>]
+      [--realtime] [--snapshot=<file>] [--clock=<file>]
 
 --realtime paces the frames to game time on the wall clock and lets the
 event loop run between them, as the player does: with --preload, the
@@ -252,6 +252,12 @@ Future<void> main(List<String> args) async {
   var nextPlace = snap == null ? 0.0 : ((g.runtime.time / 5).floor() + 1) * 5.0;
   final wall = Stopwatch()..start();
   final realtime = args.contains('--realtime');
+  // --clock=<file>: each tick's game time, a line each (a profile's window,
+  // tools/profiler/bin/profile.dart).
+  final clock = switch (_opt(args, 'clock')) {
+    final f? => File(f).openSync(mode: FileMode.append),
+    null => null,
+  };
   double? paceFrom;
   var n = 0;
   while (g.sliceEnded == null && g.runtime.time < until) {
@@ -279,6 +285,9 @@ Future<void> main(List<String> args) async {
     phase = null;
     g.tick(dt);
     close();
+    clock
+      ?..writeStringSync('{"t":${g.runtime.time}}\n')
+      ..flushSync();
     cur['game.total'] = (sw.elapsedMicroseconds - t0) / 1000;
     if (view != null) {
       final m0 = sw.elapsedMicroseconds;

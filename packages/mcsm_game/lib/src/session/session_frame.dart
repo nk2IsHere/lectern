@@ -129,7 +129,15 @@ extension GameSessionFrame on GameSession {
     _step('flush2');
     flush();
     _step('scenes');
+    final shown = scenes.bottomScene;
     scenes.process(dt);
+    // Another scene shown (opened, or added over the last): its first
+    // frames go before any background read (the reads ahead its open began
+    // included), whose garbage would stop them at the group's collections.
+    // When the reads run, not what they read.
+    if (!identical(scenes.bottomScene, shown)) {
+      slice.jobs?.holdBackground(const Duration(milliseconds: 1500));
+    }
     _step('agentSetup');
     // Step 9's agent setup: agents still queued, i.e. made while the last
     // queued agent of an activation's pass was set up; returns at once on an

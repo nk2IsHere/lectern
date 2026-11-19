@@ -52,4 +52,24 @@ void main() {
     },
     skip: File('$ep202/manifest.json').existsSync() ? false : 'no Ep202 slice',
   );
+
+  // The pause menu's script (Menu_Pause.lua owns ui_menuPause.scene) names
+  // Menu_Main.lua, which opens the menu's key art scene; the inventory,
+  // open all episode, leads nowhere.
+  test(
+    'a menu scene names the scene its scripts open',
+    () {
+      final g = GameSession(ep202, timeSeed: 5);
+      final names = readScriptNames(ep202);
+      expect(scriptScenesOf(g.slice, names, 'ui_menuPause.scene'), [
+        'adv_keyArt201.scene',
+      ]);
+      expect(scriptScenesOf(g.slice, names, 'ui_inventory.scene'), isEmpty);
+      expect(
+        scriptChoresOf(names, ['adv_keyArt201.scene']),
+        contains('ui_keyArt.chore'),
+      );
+    },
+    skip: File('$ep202/manifest.json').existsSync() ? false : 'no Ep202 slice',
+  );
 }

@@ -68,6 +68,7 @@ import '../scenes/dialogs.dart';
 import '../scenes/preloader.dart';
 import '../scenes/resource_sets.dart';
 import '../scenes/scenes.dart';
+import '../scenes/script_scenes.dart';
 import '../scenes/season.dart';
 import '../ui/overlay.dart';
 import '../ui/render_area.dart';
@@ -596,6 +597,10 @@ class GameSession implements SceneHooks {
   /// draws ahead too. Not game state: no snapshot holds it, and nothing in
   /// the game reads it.
   final upcoming = <String>[];
+
+  /// The scenes and scripts the slice's scripts name (readScriptNames),
+  /// read on a worker when preloading begins; null until then.
+  ScriptNames? scriptNames;
 
   /// Scenes whose music drifts across the scene change
   /// (`SoundStartMusicDriftForSceneChange`, the music track's +0x3c): a

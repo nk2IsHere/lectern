@@ -43,6 +43,7 @@ export 'src/scenes/boot_start.dart';
 export 'src/scenes/dialogs.dart';
 export 'src/scenes/preloader.dart';
 export 'src/scenes/scenes.dart';
+export 'src/scenes/script_scenes.dart';
 export 'src/scenes/season.dart';
 export 'src/session/session.dart';
 export 'src/session/session_flow_host.dart';

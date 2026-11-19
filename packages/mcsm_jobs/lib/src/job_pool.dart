@@ -138,6 +138,7 @@ class JobPool {
   /// running jobs finish.
   void close() {
     _closed = true;
+    _holdTimer?.cancel();
     cancelAll();
   }
 
@@ -162,13 +163,35 @@ class JobPool {
     } while (_queue.isNotEmpty || _running > 0);
   }
 
+  // alloc-cold: once per scene switch
+  /// Starts no background job for [d] from now (a scene switch's first
+  /// frames: a warm-up's parse garbage stops every isolate of the group at
+  /// its collections); queued ones start after it.
+  void holdBackground(Duration d) {
+    final until = DateTime.now().add(d);
+    if (_heldUntil case final h? when h.isAfter(until)) return;
+    _heldUntil = until;
+    _holdTimer?.cancel();
+    _holdTimer = Timer(d, () {
+      _heldUntil = null;
+      _holdTimer = null;
+      _pump();
+    });
+  }
+
+  DateTime? _heldUntil;
+  Timer? _holdTimer;
+
   void _pump() {
     while (_running < workers && _queue.isNotEmpty) {
       final j = _queue.first;
       final bg = j.priority == JobPriority.background;
-      // Background jobs queue last: when they are at their limit, so is
-      // everything left.
-      if (bg && _runningBackground >= backgroundWorkers) break;
+      // Background jobs queue last: when they are at their limit or held,
+      // so is everything left.
+      if (bg &&
+          (_runningBackground >= backgroundWorkers || _heldUntil != null)) {
+        break;
+      }
       _queue.remove(j);
       if (j.token?.cancelled ?? false) {
         j.fail(JobCancelled(j.label));
