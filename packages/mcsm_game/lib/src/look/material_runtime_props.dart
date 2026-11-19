@@ -50,12 +50,46 @@ class MaterialRuntimeProps {
   /// background (formats/s2/exe.md "Background loads").
   void prefetch(SliceAgent entry) {
     for (final stem in _stems(entry)) {
-      final handles = _assets.materialHandles(stem);
-      if (handles == null) continue;
-      for (var i = 0; i < handles.length; i++) {
-        _assets.materialOf(stem, handles, i);
-      }
+      _runtimeOf(stem);
     }
+  }
+
+  /// Each mesh's materials as [attach] needs them, by stem: per material
+  /// its name and its runtime keys at their values in its chain, in the
+  /// material's order (null: none read); taken once, after which the
+  /// mesh's material reads (its head's material records and embedded
+  /// props, the compiled materials and their chains) go from [_assets]:
+  /// a scene's read-ahead takes every mesh of every scene its dialogs may
+  /// load, and their chains held the decoded material props (~400 MB by
+  /// Ep202's menu).
+  // alloc: the cache itself, made once with the session.
+  final _meshes = <String, List<_MaterialRuntime?>?>{};
+
+  // alloc-cold: a mesh's first ask.
+  List<_MaterialRuntime?>? _runtimeOf(String stem) {
+    if (_meshes.containsKey(stem)) return _meshes[stem];
+    final handles = _assets.materialHandles(stem);
+    if (handles == null) return _meshes[stem] = null;
+    final out = <_MaterialRuntime?>[];
+    for (var i = 0; i < handles.length; i++) {
+      final found = _assets.materialOf(stem, handles, i);
+      if (found == null) {
+        out.add(null);
+        continue;
+      }
+      final (m, chain) = found;
+      out.add((
+        name: m.name,
+        values: [
+          for (final MapEntry(key: name, value: runtimeName)
+              in m.runtime.entries)
+            if (chain(name) case final v?) (runtimeName, v),
+        ],
+        hasRuntime: m.runtime.isNotEmpty,
+      ));
+    }
+    _assets.forgetMaterials(stem, handles.length);
+    return _meshes[stem] = out;
   }
 
   /// Reads [entries]' meshes' glb heads on [pool]'s workers, a few dozen
@@ -208,16 +242,11 @@ class MaterialRuntimeProps {
   /// material order. [formats/s2/materials.md]
   void attach(SliceAgent entry, PropSet props) {
     for (final stem in _stems(entry)) {
-      final handles = _assets.materialHandles(stem);
-      if (handles == null) continue;
-      for (var i = 0; i < handles.length; i++) {
-        final found = _assets.materialOf(stem, handles, i);
-        if (found == null) continue;
-        final (material, chain) = found;
-        final set = _sets.putIfAbsent(
-          material.name,
-          () => _build(material, chain),
-        );
+      final materials = _runtimeOf(stem);
+      if (materials == null) continue;
+      for (final m in materials) {
+        if (m == null) continue;
+        final set = _sets.putIfAbsent(m.name, () => _build(m));
         if (set != null) props.addParent(set);
       }
     }
@@ -225,12 +254,10 @@ class MaterialRuntimeProps {
 
   /// Material [m]'s runtime set: each runtime key at the value its
   /// parameter has in the material's chain; null without runtime keys.
-  PropSet? _build(T3Material m, KeyValue chain) {
-    if (m.runtime.isEmpty) return null;
+  PropSet? _build(_MaterialRuntime m) {
+    if (!m.hasRuntime) return null;
     final set = runtime.props.named('material-runtime:${m.name}');
-    for (final MapEntry(key: name, value: runtimeName) in m.runtime.entries) {
-      final v = chain(name);
-      if (v == null) continue;
+    for (final (runtimeName, v) in m.values) {
       set.put(
         PropertyStore.parseKey(runtimeName),
         PropValue(inferPropType(v), v),
@@ -239,3 +266,11 @@ class MaterialRuntimeProps {
     return set;
   }
 }
+
+/// A mesh material's name and its runtime keys at their values
+/// (MaterialRuntimeProps._runtimeOf); [hasRuntime]: whether it names any.
+typedef _MaterialRuntime = ({
+  String name,
+  List<(String, Object)> values,
+  bool hasRuntime,
+});

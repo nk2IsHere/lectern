@@ -288,10 +288,31 @@ class SliceAssets {
     String stem,
     List<String> handles,
     int index,
-  ) => _materials.putIfAbsent(
-    '$stem#$index',
-    () => _timed(() => _material(stem, handles[index])),
-  );
+  ) {
+    final key = '$stem#$index';
+    final had = _materials[key];
+    if (had != null || _materials.containsKey(key)) return had;
+    return _newMaterial(stem, handles, index, key);
+  }
+
+  // alloc-cold: a mesh material's first read.
+  (T3Material, KeyValue)? _newMaterial(
+    String stem,
+    List<String> handles,
+    int index,
+    String key,
+  ) {
+    final m = _materials[key] = _timed(() => _material(stem, handles[index]));
+    // Every material of the mesh read: its head's material records and
+    // embedded props are needed no more (a material asked for again after
+    // a [forgetMaterials] reads them again).
+    for (var k = 0; k < handles.length; k++) {
+      if (!_materials.containsKey('$stem#$k')) return m;
+    }
+    _ownMaterials.remove(stem);
+    _ownEmbedded.remove(stem);
+    return m;
+  }
 
   /// Mesh [stem]'s material handles (MeshStreams.materialHandles) from
   /// its glb's head without the streams' header, which the game's
@@ -314,6 +335,20 @@ class SliceAssets {
         }();
 
   final _handles = <String, List<String>?>{};
+
+  // alloc-cold: once per mesh, when the game's material runtime took it.
+  /// Lets go of mesh [stem]'s [count] materials as read (the compiled
+  /// materials, their chains, the head's material records and embedded
+  /// props), for a reader that took what it needs (the game's material
+  /// runtime); a later read reads them again, the same.
+  void forgetMaterials(String stem, int count) {
+    for (var i = 0; i < count; i++) {
+      _materials.remove('$stem#$i');
+    }
+    _ownMaterials.remove(stem);
+    _ownEmbedded.remove(stem);
+    if (_lastHead?.$1 == stem) _lastHead = null;
+  }
 
   (T3Material, KeyValue)? _material(String stem, String raw) {
     // Older slices padded a negative handle's signed hex with zeros in
