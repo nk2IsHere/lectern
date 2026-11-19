@@ -252,7 +252,7 @@ class RenderHost {
       !_oneRecord && _recordedMs + runner.lastRecordMs <= _recordBudgetMs;
 
   /// Experiments: MCSM_ONE_RECORD=1 records at most one plan a UI frame;
-  /// MCSM_GPU_FRAMES=<n> keeps at most n frames on the GPU (2).
+  /// `MCSM_GPU_FRAMES=<n>` keeps at most n frames on the GPU (2).
   static final _oneRecord = Platform.environment['MCSM_ONE_RECORD'] == '1';
   static final _gpuFrames =
       int.tryParse(Platform.environment['MCSM_GPU_FRAMES'] ?? '') ?? 2;
