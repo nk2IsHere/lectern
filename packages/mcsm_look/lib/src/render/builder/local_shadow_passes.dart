@@ -86,12 +86,7 @@ void addLocalShadows(BuildFrame f) {
     }
     if (!of.end()) _layerStamps[layer] = ++_stamps;
     if (rects.isNotEmpty) {
-      atlasMips(
-        f,
-        layer,
-        rects,
-        stamp: every ? 0 : _layerStamps[layer] ?? 0,
-      );
+      atlasMips(f, layer, rects, stamp: every ? 0 : _layerStamps[layer] ?? 0);
     }
   }
 }
