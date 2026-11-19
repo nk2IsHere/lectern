@@ -2,6 +2,10 @@
 // one, whether its reason holds, and the order of the background warm-ups.
 part of 'render_host.dart';
 
+/// How many listed draws may wait to be made ready before a background
+/// warm-up lists more (_Ahead._aheadStep).
+const _aheadListedMax = 1024;
+
 extension _Ahead on RenderHost {
   /// The held prediction waiting behind a background warm-up of an open
   /// scene (the menu's own 17,209 draws listed again after its switch)
@@ -32,7 +36,12 @@ extension _Ahead on RenderHost {
   /// [p]'s loads given back (Assets.forget) and its warm-up stopped.
   void _giveBack(Prediction p, String why) {
     final key = p.key;
+    var where = '';
     if (_ahead?.toLowerCase() == key) {
+      where =
+          ' after ${_aheadClock.elapsedMilliseconds} ms, $_aheadCount draws '
+          'listed${_aheadListed ? ' whole' : ''}, ${_aheadDraws.length} not '
+          'made ready';
       _ahead = null;
       _aheadListing = _aheadPreparing = false;
       _aheadDraws.clear();
@@ -43,7 +52,7 @@ extension _Ahead on RenderHost {
     final n = runner.assets.forget(key);
     runner.forgetStates();
     if (identical(_slot, p)) _slot = null;
-    _log('ahead ${p.scene} given back ($why): $n textures and meshes');
+    _log('ahead ${p.scene} given back ($why$where): $n textures and meshes');
     if (_ahead == null && _aheadWaiting.isNotEmpty) {
       _queue(_aheadWaiting.removeAt(0));
     }
@@ -81,7 +90,13 @@ extension _Ahead on RenderHost {
         _switchedAt.elapsedMilliseconds < RenderHost._quietMs) {
       return;
     }
-    if (!_aheadListed && !_aheadListing && _aheadDraws.length < 64) {
+    // The build isolate lists the next chunk while the UI makes the last
+    // ones ready, until a few frames' worth wait: one after the other they
+    // took twice as long (the menu's 17,209 draws, ~6 s while the pause
+    // menu shows, too late for its switch on a loaded machine).
+    if (!_aheadListed &&
+        !_aheadListing &&
+        _aheadDraws.length < _aheadListedMax) {
       _aheadListing = true;
       r
           .warmNext(scene, RenderHost._aheadListMs * _aheadScale)
@@ -92,6 +107,7 @@ extension _Ahead on RenderHost {
               _aheadDraws.addAll(got.$1);
               _aheadCount += got.$1.length;
               _aheadListed = got.$2;
+              runner.computesAhead(got.$3);
             },
             onError: (Object e) {
               _aheadListing = false;

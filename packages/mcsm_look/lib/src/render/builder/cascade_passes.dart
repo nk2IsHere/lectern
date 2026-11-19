@@ -44,6 +44,27 @@ void addCascades(BuildFrame f) {
   _cascadeSet(f, key, cells.keyDirection!, cells.cascades);
 }
 
+/// The scene's `LightEnv Shadow Auto Depth Bounds` picks the fit: on, the
+/// depth reduction's range (CS_ShadowCascades_Auto); off, the camera's and
+/// the view's bounds alone (CS_ShadowCascades_Manual), so the cascades hold
+/// still as the view moves. [formats/s2/lighting.md "The key light's
+/// cascades"]
+bool _autoFit(BuildFrame f) =>
+    keyBool(f.source.sceneKeys, 'LightEnv Shadow Auto Depth Bounds', true);
+
+String _fitEffect(bool auto) =>
+    auto ? 'CS_ShadowCascades_Auto' : 'CS_ShadowCascades_Manual';
+
+/// The compute shaders [f]'s scene picks by its own keys for its frames'
+/// dispatches (the cascades' fit), for the runner to make ready before its
+/// first frame (SceneWarm): every other compute program a frame dispatches
+/// is the same in every scene, and made by the first frames shown.
+// alloc-cold: once per scene listing.
+List<String> sceneComputes(BuildFrame f) {
+  final fit = f.context.programOrNull(_fitEffect(_autoFit(f)));
+  return [?fit?.passes[0].compute];
+}
+
 void _cascadeSet(
   BuildFrame f,
   EnvLight light,
@@ -70,19 +91,8 @@ void _cascadeSet(
     BufferRef(_cascades, format: 'R32G32B32A32_FLOAT'),
   );
   f.shadowCascades = cascadesTex;
-  // The scene's `LightEnv Shadow Auto Depth Bounds` picks the fit: on, the
-  // depth reduction's range (CS_ShadowCascades_Auto); off, the camera's and
-  // the view's bounds alone (CS_ShadowCascades_Manual), so the cascades hold
-  // still as the view moves. [formats/s2/lighting.md "The key light's
-  // cascades"]
-  final auto = keyBool(
-    f.source.sceneKeys,
-    'LightEnv Shadow Auto Depth Bounds',
-    true,
-  );
-  final fit = c.programOrNull(
-    auto ? 'CS_ShadowCascades_Auto' : 'CS_ShadowCascades_Manual',
-  );
+  final auto = _autoFit(f);
+  final fit = c.programOrNull(_fitEffect(auto));
   if (fit == null) return;
   // From kept maps, made into a dispatch only when it changed
   // (dispatchFrom).

@@ -68,7 +68,7 @@ class BuildIsolate {
   int _ids = 0;
   final _builds = <int, Completer<BuiltPlan>>{};
   final _warms = <int, Completer<List<DrawPlan>>>{};
-  final _aheads = <int, Completer<(List<DrawPlan>, bool)>>{};
+  final _aheads = <int, Completer<AheadChunk>>{};
   String? _failed;
 
   /// The UI replica's pose releases, held until this replica applied the
@@ -153,6 +153,7 @@ class BuildIsolate {
         final int id,
         final PlanMessage? m,
         final bool done,
+        final List<String> computes,
         final double ms,
         final String? e,
       ):
@@ -162,7 +163,7 @@ class BuildIsolate {
         if (e != null) {
           c?.completeError(StateError(e));
         } else {
-          c?.complete((draws ?? const [], done));
+          c?.complete((draws ?? const [], done, computes));
         }
     }
   }
@@ -225,10 +226,10 @@ class BuildIsolate {
   /// The next of [scene]'s draws while it is added and not shown, listed
   /// for about [budgetMs] between the frames' builds
   /// (FramePlanMaker.warmNext), and whether every agent is listed.
-  Future<(List<DrawPlan>, bool)> warmNext(String scene, double budgetMs) {
+  Future<AheadChunk> warmNext(String scene, double budgetMs) {
     if (_failed case final f?) return Future.error(StateError(f));
     final id = ++_ids;
-    final c = _aheads[id] = Completer<(List<DrawPlan>, bool)>();
+    final c = _aheads[id] = Completer<AheadChunk>();
     _send.send(('ahead', id, scene, budgetMs));
     return c.future;
   }
@@ -342,12 +343,20 @@ class BuildIsolate {
         case ('ahead', final int id, final String scene, final double budget):
           final sw = Stopwatch()..start();
           try {
-            final (draws, done) = maker.warmNext(scene, budget);
+            final (draws, done, computes) = maker.warmNext(scene, budget);
             final m = writer.write(null, draws);
             final ms = sw.elapsedMicroseconds / 1000;
-            reply.send(('ahead', id, m, done, ms, null));
+            reply.send(('ahead', id, m, done, computes, ms, null));
           } catch (e, st) {
-            reply.send(('ahead', id, null, true, 0.0, '$e\n$st'));
+            reply.send((
+              'ahead',
+              id,
+              null,
+              true,
+              const <String>[],
+              0.0,
+              '$e\n$st',
+            ));
           }
           if (ops.isNotEmpty) reply.send(('applied', view.frame, takeOps()));
         case ('warm', final int id, final String scene):

@@ -142,8 +142,8 @@ class TtPlanMaker implements PlanMaker {
   List<DrawPlan> sceneDraws(String scene) => const [];
 
   @override
-  (List<DrawPlan>, bool) warmNext(String scene, double budgetMs) =>
-      (const [], true);
+  AheadChunk warmNext(String scene, double budgetMs) =>
+      (const [], true, const []);
 
   @override
   void forgetAhead(String scene) {}

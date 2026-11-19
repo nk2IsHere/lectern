@@ -608,12 +608,14 @@ class RenderHost {
     _wanted.removeWhere((w) => w.key == key);
     final p = Prediction(scene, rank, source?.toLowerCase(), shown: shown);
     final held = _slot;
-    // The held one stays when it ranks higher, or as high and is made
-    // ready already (the menu, ready while the pause menu showed, stays
-    // through the frames its own open's script predicts a new game).
+    // The held one stays when it ranks higher, as high and made ready
+    // already, or when the new one follows from it (a new game's first
+    // scenes from the menu, which its preload names while the menu is still
+    // being made ready: they open after it).
     if (held != null &&
         (held.rank > rank ||
-            held.rank == rank && _predictReady.contains(held.key))) {
+            held.rank == rank && _predictReady.contains(held.key) ||
+            p.source == held.key)) {
       _wanted
         ..add(p)
         ..sort((a, b) => b.rank.compareTo(a.rank));
@@ -839,9 +841,11 @@ class RenderHost {
       prepare(early);
       for (var done = false; !done;) {
         final at = sw.elapsedMicroseconds;
-        final (draws, finished) = await r.warmNext(scene, _warmChunkMs);
+        final (draws, finished, cs) = await r.warmNext(scene, _warmChunkMs);
         listed += (sw.elapsedMicroseconds - at) / 1000;
         prepare(draws);
+        // In the hold: the scene's first frame would make them.
+        ready = ready.then((_) => runner.readyComputes(cs));
         done = finished;
       }
       final at = sw.elapsedMicroseconds;

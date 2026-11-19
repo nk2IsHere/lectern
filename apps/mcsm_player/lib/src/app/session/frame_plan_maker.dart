@@ -125,7 +125,7 @@ class FramePlanMaker implements PlanMaker {
   /// changed is made ready by the warm-up after the open, or loads at its
   /// record).
   @override
-  (List<DrawPlan>, bool) warmNext(String scene, double budgetMs) {
+  AheadChunk warmNext(String scene, double budgetMs) {
     final key = scene.toLowerCase();
     if (!view.active.any((s) => s.name.toLowerCase() == key)) {
       final w =
@@ -135,12 +135,12 @@ class FramePlanMaker implements PlanMaker {
             own: true,
             post: _firstFrame,
           );
-      if (w == null) return (const [], true);
+      if (w == null) return (const [], true, const []);
       _ahead[key] = w;
       final draws = w.next(budgetMs: budgetMs);
       // Listed whole: its keys and memos go.
       if (w.done) _ahead.remove(key);
-      return (draws, w.done);
+      return (draws, w.done, w.takeComputes());
     }
     // Opened since: its own warm-up begins.
     _ahead.remove(key);
@@ -155,11 +155,11 @@ class FramePlanMaker implements PlanMaker {
         step: 0,
       );
       final made = builder.warmScene(own, own: true, post: _firstFrame);
-      if (made == null) return (const [], true);
+      if (made == null) return (const [], true, const []);
       _warms[key] = w = made;
     }
     final draws = w.next(budgetMs: budgetMs);
-    return (draws, w.done);
+    return (draws, w.done, w.takeComputes());
   }
 
   /// Each listing of a scene the game has not opened yet ([warmNext]), by

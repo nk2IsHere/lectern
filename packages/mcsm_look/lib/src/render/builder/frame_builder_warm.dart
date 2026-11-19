@@ -94,6 +94,24 @@ class SceneWarm {
     return out;
   }
 
+  /// The compute shaders the scene's frames pick by its keys
+  /// (sceneComputes), once every agent is listed and only then: the
+  /// runner makes them ready before the scene's first frame dispatches
+  /// them.
+  // alloc-cold: once per scene listing.
+  List<String> takeComputes() {
+    if (!done || _computesTaken) return const [];
+    _computesTaken = true;
+    try {
+      return sceneComputes(_frame);
+    } on Object catch (e) {
+      _frame.context.warnings.add('compute programs not warmed: $e');
+      return const [];
+    }
+  }
+
+  bool _computesTaken = false;
+
   // alloc-cold: once per scene listing.
   /// The scene's FX_PostColor draws, at the listing's end.
   void _addPostColor(List<DrawPlan> out) {

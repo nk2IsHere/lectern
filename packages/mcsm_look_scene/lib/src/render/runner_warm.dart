@@ -61,6 +61,10 @@ final class _Warm {
   final ready = Queue<_WarmItem>();
   bool busy = false;
 
+  /// The compute shaders coming scenes' frames will dispatch
+  /// (SceneWarm.takeComputes), made ready first.
+  final computes = Queue<String>();
+
   /// The cooked scenes read ahead whole (RunnerWarm.cookedAhead), and
   /// whether a step runs.
   final _cooked = <String>{};
@@ -97,6 +101,29 @@ final class _Warm {
 
   Set<_PassShape>? shapesOf(String vertex, {required bool pulled}) =>
       (pulled ? _pulledShapes : _shapes)[effectOf(vertex)];
+
+  /// MCSM_FRAME_LOG runs: by a draw's shaders, the pass shapes and states
+  /// made for them ahead.
+  final _madeFor = <String, Set<String>>{};
+
+  // alloc-cold: MCSM_FRAME_LOG runs, a draw that made a pipeline state.
+  /// Why the states made ahead missed [d]'s, recorded in the pass being
+  /// recorded: `unlisted` (none made for its shaders, none waiting),
+  /// `waiting` (its listing's not made yet), `shape` (none in this pass's
+  /// shape), `state` (others in this shape), `same` (this one: the engine's
+  /// key held what the draw's state does not, as factors left on the pass).
+  String missOf(DrawPlan d) {
+    final made = _madeFor['${d.vertex}|${d.pixel}'];
+    if (made == null) {
+      bool mine(DrawPlan o) => o.vertex == d.vertex && o.pixel == d.pixel;
+      return queue.any((e) => mine(e.$1)) || ready.any((e) => mine(e.$1))
+          ? 'waiting'
+          : 'unlisted';
+    }
+    final at = '${shape?.key}|';
+    if (made.contains('$at${_stateKey(d.state)}')) return 'same';
+    return made.any((m) => m.startsWith(at)) ? 'state' : 'shape';
+  }
 }
 
 extension RunnerWarm on FrameRunner {
@@ -113,7 +140,32 @@ extension RunnerWarm on FrameRunner {
   }
 
   /// How many draws wait for their first-frame work ([warmSome]).
-  int get statesWaiting => _warm.queue.length + _warm.ready.length;
+  int get statesWaiting =>
+      _warm.queue.length + _warm.ready.length + _warm.computes.length;
+
+  /// Compute shaders a coming scene's frames will dispatch: made ready by
+  /// [warmSome], ahead of the frame that dispatches one first.
+  void computesAhead(List<String> ids) {
+    if (_Warm.on) _warm.computes.addAll(ids);
+  }
+
+  /// [ids]' shards loaded and compute pipelines made now (a switch's hold:
+  /// its first frame would make them); the ones made before are skipped.
+  Future<void> readyComputes(Iterable<String> ids) async {
+    if (!_Warm.on) return;
+    final want = [
+      for (final id in ids)
+        if (!_computeSetups.containsKey(id) &&
+            assets.index.shaders.containsKey(id))
+          id,
+    ];
+    if (want.isEmpty) return;
+    await assets.loadShaders(want);
+    _shadersLoaded.addAll(want);
+    for (final id in want) {
+      if (!_computeSetups.containsKey(id)) _computeSetupOf(id);
+    }
+  }
 
   /// The pipeline states made ahead so far and their time (a log line).
   String get statesLine =>
@@ -157,6 +209,16 @@ extension RunnerWarm on FrameRunner {
   Future<void> warmSome(double budgetMs) async {
     final w = _warm;
     if (w.busy) return;
+    if (w.computes.isNotEmpty) {
+      // One a step: a shard's load and a compute pipeline are a few ms.
+      w.busy = true;
+      try {
+        await readyComputes([w.computes.removeFirst()]);
+      } finally {
+        w.busy = false;
+      }
+      return;
+    }
     if (w.ready.isNotEmpty || !_Warm.pulledOn) {
       _warmStates(budgetMs);
       return;
@@ -249,6 +311,12 @@ extension RunnerWarm on FrameRunner {
           try {
             _warmDraw(pass, d, setup, pulledForm);
             w.states++;
+            if (FrameRunner.firstUses) {
+              // alloc: MCSM_FRAME_LOG runs only.
+              (w._madeFor['${d.vertex}|${d.pixel}'] ??= {}).add(
+                '${shape.key}|${_stateKey(d.state)}',
+              );
+            }
           } on Exception catch (e) {
             // The engine could not make that state (a pass shape this draw
             // never draws in): its first frame makes what it uses.

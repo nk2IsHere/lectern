@@ -146,10 +146,21 @@ final class _FixedBlend {
               destinationAlphaBlendFactor: blendFactor(blend.alpha[1]),
               alphaBlendOperation: blendOp(blend.alpha[2]),
             )
+          : _Warm.on
+          ? _unblended
           : null;
   final Blend blend;
   final gpu.ColorBlendEquation? equation;
 }
+
+/// A blend that is off sets these factors all the same: the engine keys a
+/// pipeline state on an attachment's factors whether or not it blends, and
+/// a pass keeps the factors the last draw set, so without them a draw's
+/// state would follow the draws before it in its pass, and the states made
+/// ahead on passes of their own (runner_warm.dart) would miss. The GPU
+/// reads no factor of a blend that is off. MCSM_FIRST_FRAME=off leaves
+/// them unset (the before).
+final _unblended = gpu.ColorBlendEquation();
 
 extension _RunnerRecord on FrameRunner {
   /// Records [d] into [pass] with its [setup].
@@ -252,6 +263,11 @@ extension _RunnerRecord on FrameRunner {
     } else if (g is ScreenGeometry) {
       pass.draw(g.vertexCount, instanceCount: g.instances);
     }
-    if (newState >= 0) _uses!.stateUs += _clock.elapsedMicroseconds - newState;
+    if (newState >= 0) {
+      final us = _clock.elapsedMicroseconds - newState;
+      _uses!.stateUs += us;
+      // Long enough to have made a pipeline state: why none was made ahead.
+      if (us > _FirstUses.stateMadeUs) _uses.missed(_warm.missOf(d), d, us);
+    }
   }
 }

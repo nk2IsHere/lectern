@@ -28,6 +28,11 @@ final class BuiltPlan {
   final Map<String, double> timings;
 }
 
+/// A listing's next draws to make ready, whether the scene is listed whole,
+/// and, once it is, the compute shaders its frames pick by its keys
+/// (SceneWarm.takeComputes).
+typedef AheadChunk = (List<DrawPlan>, bool, List<String>);
+
 /// What the render host builds its plans with ([PlanKind]), on the same
 /// runner.
 abstract interface class PlanMaker {
@@ -38,7 +43,7 @@ abstract interface class PlanMaker {
   List<DrawPlan> sceneDraws(String scene);
 
   /// The next of [scene]'s draws to make ready (FramePlanMaker.warmNext).
-  (List<DrawPlan>, bool) warmNext(String scene, double budgetMs);
+  AheadChunk warmNext(String scene, double budgetMs);
 
   /// Drops [scene]'s listing ahead of its open (FramePlanMaker.forgetAhead).
   void forgetAhead(String scene);

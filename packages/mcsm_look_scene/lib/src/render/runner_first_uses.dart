@@ -57,6 +57,26 @@ final class _FirstUses {
 
   void pass(String name, int us) => _passes.add((name, us));
 
+  /// A first-recorded draw this long in the engine made a pipeline state
+  /// (µs): a lookup of one made before takes a few.
+  static const stateMadeUs = 300;
+
+  /// The run's draws that made a pipeline state, by why the states made
+  /// ahead missed it (_Warm.missOf), and a few of each.
+  final _missed = <String, (int, int)>{};
+  final _missedSome = <String>[];
+
+  void missed(String why, DrawPlan d, int us) {
+    final (n, total) = _missed[why] ?? (0, 0);
+    _missed[why] = (n + 1, total + us);
+    if (_missedSome.length < 16) {
+      _missedSome.add(
+        '$why $passName ${(us / 1000).toStringAsFixed(1)} ms ${d.vertex} '
+        '${d.pixel} ${_stateKey(d.state)}',
+      );
+    }
+  }
+
   /// The run's lines: its first uses, and its slowest passes when its
   /// record took over [_slowUs].
   void ran(void Function(String)? warn, int recordUs) {
@@ -70,6 +90,16 @@ final class _FirstUses {
         '${(stateUs / 1000).toStringAsFixed(1)} ms in the engine draws '
         'with new state',
       );
+    }
+    if (_missed.isNotEmpty) {
+      warn?.call(
+        'states missed $now: ${[for (final MapEntry(:key, value: (n, us)) in _missed.entries) '$key $n (${(us / 1000).toStringAsFixed(1)} ms)'].join(', ')}',
+      );
+      for (final m in _missedSome) {
+        warn?.call('state missed $now $m');
+      }
+      _missed.clear();
+      _missedSome.clear();
     }
     if (recordUs > _slowUs) {
       _passes.sort((a, b) => b.$2.compareTo(a.$2));
