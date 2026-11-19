@@ -149,10 +149,13 @@ class SliceAssets {
   /// Each batch's bounding sphere, in [MeshStreams.batches] order.
   List<BoundingSphere> spheres(String stem, MeshStreams mesh) =>
       _spheres.putIfAbsent(stem, () {
+        // Late: a stored sphere needs no vertices, and reading them would
+        // keep the whole glb on this isolate for every mesh a listing or a
+        // frame drew.
         final pos = mesh.attribute('POSITION', 0)!;
-        final (stride, bytes) = mesh.vertexBuffer(pos.buffer);
-        final bd = ByteData.sublistView(bytes);
-        final ib = [
+        late final vb = mesh.vertexBuffer(pos.buffer);
+        late final bd = ByteData.sublistView(vb.$2);
+        late final ib = [
           for (var k = 0; k < 2; k++)
             k < (mesh.header['indexBuffers'] as List).length
                 ? Uint16List.sublistView(mesh.indexBuffer(k))
@@ -161,7 +164,7 @@ class SliceAssets {
         return [
           for (final b in mesh.batches)
             _stored(b.json['sphere']) ??
-                _sphere(ib[b.shadow ? 1 : 0], b, bd, stride, pos.offset),
+                _sphere(ib[b.shadow ? 1 : 0], b, bd, vb.$1, pos.offset),
         ];
       });
 

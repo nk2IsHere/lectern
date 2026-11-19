@@ -82,6 +82,7 @@ class MeshStreams {
   }
 
   static const _glb = 0x46546c67;
+  static final _spent = Uint8List(0);
 
   /// The streams in [bytes], a glb or just its head (then [rest] reads the
   /// whole glb when a buffer is first asked for). [json]: the head's JSON
@@ -100,7 +101,14 @@ class MeshStreams {
         json ??
         jsonDecode(utf8.decode(Uint8List.sublistView(bytes, 20, 20 + n)))
             as Map<String, Object?>;
-    return MeshStreams._(_header(head), bytes, 28 + n, rest);
+    // A head is spent once decoded: the first buffer asked for reads the
+    // whole glb, and most meshes' never are (their bounds are stored).
+    return MeshStreams._(
+      _header(head),
+      rest == null ? bytes : _spent,
+      28 + n,
+      rest,
+    );
   }
 
   static const _semantics = {
