@@ -68,3 +68,22 @@ A background warm-up with no camera shown uses the listing's own camera instead 
 | Ep201 to the interior (331.78 s) | < 90 ms | < 90 ms | |
 
 Next: the menu (predicted when the pause menu opens: Menu_Pause names `Menu_Main.lua`, whose `kKeyArtScene` is the menu's scene) and the episode's first scene (from the menu's New Game); the open's tick (what its setup reads and builds that can be made ahead); the sim's first render step; the renderer's first frame of a scene (every draw new to it built and recorded at once); freeing a predicted scene's GPU assets when it is not taken.
+
+## Stage 2 (`data/evidence/swap1/runs/s2-*`, `s2d-202f`: Ep202 from the start to the menu in one run)
+
+What was added: the scenes a scene's own scripts lead to (the pause menu's script names Menu_Main.lua, which opens the menu's key art scene), read ahead with the chores those scripts name and the coming scene's entry dialog; a predicted scene's agents counted as seen by its listing (its first frames list nothing again); background warm-ups and the sim's background jobs held 1.5 s after a switch; three times the warm-up budget while the pause menu hides the scene; a predicted scene's own textures and meshes given back when it is not opened within two minutes of being made ready.
+
+| Switch | Before | Stage 1 | Stage 2 |
+|---|---|---|---|
+| Ep202 first recap scene, from boot (0.12 s) | 2,023 | 2,367 | 2,974 (the add waits 1.6 s for its heads) |
+| recap cave (15.91 s) | 520 | 225 | 101 / < 90 |
+| recap sea temple (24.62 s) | 583 | < 90 | < 90 |
+| recap BeaconTown again (62.41 s) | 183 | 100 | 91–108 |
+| `adv_beaconTownDamaged` (81.19 s) | 1,100 (+674) | 292 (+167) | 267–300 (+111–152) |
+| menu from the pause menu (173.41 s) | 3,077 | 2,741 | 242–258 (+150–236 around it) |
+| Ep201 exterior (176.52 s) | 640 | < 90 | not re-measured |
+| Ep201 interior's add (295.0 s) | 205 | < 90 | 102 |
+| Ep101 treehouse (114.37 s) | — | 61 / 100 | 100 / 158 (clip loads; noise between runs) |
+| Ep101 wilderness (941.74 s) | — | 67 / 135 | < 60 / 139 |
+
+The holds left are the game's own work in the open's tick, the first frame's build and record of every new draw, and the boot; see perf.md "Open items".
