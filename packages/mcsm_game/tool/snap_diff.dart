@@ -321,6 +321,10 @@ const snapDiffIgnore = [
   'GameSession._choreLayers', 'GameSession._choreCameraMemo',
   'GameSession._lookedAt', 'GameSession.agentMap', 'GameSession.preloader',
   'GameSession.apiBound',
+  // The loads ahead of coming scenes: when they run, not game state.
+  'GameSession.upcoming', 'GameSession.scriptNames',
+  'GameSession.aheadOpensAt', 'GameSession._aheadLater',
+  'GameSession._aheadOpened', 'GameSession._readAhead',
   'SliceIndex.*', 'DialogLibrary.*', 'SliceLuaHost.*', 'UserStore.*',
   'PropSet._visit', 'PropSet._keysMemo', 'PropSet._keysAt',
   'PropSet._keysVisit', 'PropSet._queued', 'PropSet._sent', 'PropSet._all',
