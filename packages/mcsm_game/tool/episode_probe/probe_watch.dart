@@ -163,11 +163,13 @@ extension _ProbeWatch on ProbeRun {
     }
     w.dialogs = now;
     if (w.endedAt case final at?) {
-      // A death's checkpoint reload ends the dialog it struck in.
+      // A death's checkpoint reload ends the dialog it struck in (its
+      // screen is a dialog box).
       if (now.isNotEmpty ||
           playMode() ||
           w.activity > at ||
-          t - lastDeathPress < 5) {
+          t - lastDeathPress < 5 ||
+          _isTrue(lua('return tostring(Game_GetMode() == eModeDialogBox)'))) {
         w.endedAt = null;
       } else if (t - at > 2) {
         _note('DIALOG ${w.ended} ended with nothing after it: ${_stateLine()}');
