@@ -78,32 +78,28 @@ void addHbao(BuildFrame f) {
       textures: _gbuffer,
     );
   }
+  // Each layer's AO straight into its cell of the atlas, in one pass: the
+  // exe draws a layer into a target of its own and FX_HBAO_Atlas copies it
+  // to that cell texel for texel, 32 passes for the same atlas (perf: a
+  // pass's own cost was a third of a layer's 0.07 ms at 3600 x 2025).
   final aoProgram = shape.byEffect(d, blocks[i].effect, shape.aoFeatures);
-  for (var k = 0; k < layers; k++) {
-    d.draw(
-      shape.layerNames[k],
-      aoProgram,
-      colors: shape.aoColors[k],
-      blocks: next(),
-      textures: shape.layerTextures[k],
-    );
-  }
-  // Every layer draws into its place in the atlas from its own block.
-  final atlasProgram = shape.program(d, 2, 'FX_HBAO_Atlas', shape.withNormals);
-  final pass = atlasProgram == null
+  final atlas = aoProgram == null
       ? null
       : c.renderPass('hbaoAtlas', shape.atlasColors);
   for (var k = 0; k < layers; k++) {
     final b = next();
-    if (pass == null) continue;
+    if (atlas == null) continue;
     d.draw(
-      shape.atlasNames[k],
-      atlasProgram,
-      into: pass,
+      shape.layerNames[k],
+      aoProgram,
+      into: atlas,
+      viewport: shape.layerViewports[k],
       blocks: b,
-      textures: shape.atlasTextures[k],
+      textures: shape.layerTextures[k],
     );
   }
+  // The copies' blocks go unused.
+  i += layers;
   d.draw(
     'hbaoReinterleave',
     shape.program(d, 3, 'FX_HBAO_Reinterleave', shape.withNormals),
@@ -181,9 +177,6 @@ final class _HbaoShape {
     final normal = [
       for (var k = 0; k < layers; k++) layer('Normal', k, 'R8G8B8A8_UNORM'),
     ];
-    final ao = [
-      for (var k = 0; k < layers; k++) layer('Ao', k, 'R8G8B8A8_UNORM'),
-    ];
     final atlas = _target('hbaoAtlas', pw, ph, 'R8G8B8A8_UNORM');
     final full = _target('hbaoFull', w, h, 'R8G8B8A8_UNORM');
     final blurH = _target('hbaoBlurH', bw, bh, 'R8G8B8A8_UNORM');
@@ -192,15 +185,23 @@ final class _HbaoShape {
     depthNames = [for (var p = 0; p < group; p++) 'hbaoDeinterleaveDepth$p'];
     normalNames = [for (var p = 0; p < group; p++) 'hbaoDeinterleaveNormals$p'];
     layerNames = [for (var k = 0; k < layers; k++) 'hbaoLayer$k'];
-    atlasNames = [for (var k = 0; k < layers; k++) 'hbaoAtlas$k'];
     List<Attachment> four(List<String> of, int p) => List.unmodifiable([
       for (var k = 0; k < 4; k++) PostDraws.cleared(of[p * 4 + k]),
     ]);
     depthColors = [for (var p = 0; p < group; p++) four(depth, p)];
     normalColors = [for (var p = 0; p < group; p++) four(normal, p)];
-    aoColors = [
+    // Layer k's cell of the atlas, as the exe's copy places it
+    // (hbao_buffers.dart sLayerOffset).
+    layerViewports = [
       for (var k = 0; k < layers; k++)
-        List.unmodifiable([PostDraws.cleared(ao[k])]),
+        List.unmodifiable([
+          (((k & 1) + ((k >> 1) & 2)) * lw).toDouble(),
+          ((((k >> 2) & ~1) + ((k >> 1) & 1)) * lh).toDouble(),
+          lw.toDouble(),
+          lh.toDouble(),
+          0.0,
+          1.0,
+        ]),
     ];
     layerTextures = [
       for (var k = 0; k < layers; k++)
@@ -208,10 +209,6 @@ final class _HbaoShape {
           'Sampler_sPostInput0': PostDraws.tex(depth[k]),
           'Sampler_sPostInput1': PostDraws.tex(normal[k]),
         },
-    ];
-    atlasTextures = [
-      for (var k = 0; k < layers; k++)
-        {'Sampler_sPostInput0': PostDraws.tex(ao[k])},
     ];
     atlasColors = List.unmodifiable([PostDraws.cleared(atlas)]);
     fullColors = List.unmodifiable([PostDraws.cleared(full)]);
@@ -229,11 +226,12 @@ final class _HbaoShape {
   late final int layers;
   final targets = <(String, TargetSpec)>[];
   late final TargetSpec result;
-  late final List<String> depthNames, normalNames, layerNames, atlasNames;
-  late final List<List<Attachment>> depthColors, normalColors, aoColors;
+  late final List<String> depthNames, normalNames, layerNames;
+  late final List<List<Attachment>> depthColors, normalColors;
+  late final List<List<double>> layerViewports;
   late final List<Attachment> atlasColors, fullColors, blurHColors;
   late final List<Attachment> resultColors;
-  late final List<Map<String, TextureRef>> layerTextures, atlasTextures;
+  late final List<Map<String, TextureRef>> layerTextures;
   late final Map<String, TextureRef> fullInput, blurHInput, blurVInput;
   late final List<String> deinterleave, withNormals, aoFeatures;
 
