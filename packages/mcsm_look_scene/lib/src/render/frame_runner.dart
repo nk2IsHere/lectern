@@ -261,6 +261,12 @@ class FrameRunner {
         );
       }
       _specs[name] = s;
+      if (firstUses) {
+        warn?.call(
+          'target made ${Timeline.now} $name ${s.width}x${s.height} '
+          '${s.format} ${s.layers} layers ${s.mips} mips ${s.samples} samples',
+        );
+      }
       _views.removeWhere((k, _) => k.startsWith('$name|'));
       _texGen++;
     }
@@ -468,6 +474,19 @@ class FrameRunner {
       }
     }
     lastDraws = draws;
+    if (firstUses) {
+      lastFirstUses =
+          '$_newDraws draws first recorded: $_newPipelines pipelines in a '
+          'pass ($_newVariants with new state), $_newMeshes meshes, '
+          '$_newTextures textures '
+          '(${_newTextureBytes >> 20} Mtexels) first used';
+      if (_newDraws > 0) {
+        warn?.call('first uses ${Timeline.now} $lastFirstUses');
+      }
+      _newDraws = _newPipelines = _newMeshes = _newTextures = 0;
+      _newVariants = 0;
+      _newTextureBytes = 0;
+    }
     lastDispatches = dispatches;
     lastSetupMs = setup / 1000;
     lastTargetsMs = targetsUs / 1000;
@@ -554,6 +573,7 @@ class FrameRunner {
     bool store = true,
   }) {
     _passLog?.add('render ${r.name} ${r.allDraws.length}');
+    if (firstUses) _passName = r.name;
     final p = _passOf(r);
     final d = p.depth;
     // Nothing to bind (no colour, no depth to clear or test): the engine
@@ -824,6 +844,7 @@ class FrameRunner {
       final texture = fresh
           ? resolved[i]!
           : resolved[i] = _texture(ref, t.type);
+      if (!fresh && firstUses) _firstUse(texture);
       if (identical(last[blocks + i], texture)) continue;
       pass.bindSeparateTexture(
         slots.textures[i] ??= _textureSlot(shader, t.name),
@@ -872,6 +893,29 @@ class FrameRunner {
   /// recorded so far (which run bound one last).
   final _inlineSlots = <String, Map<String, _InlineSlot>>{};
   int _runs = 0;
+
+  /// MCSM_FRAME_LOG runs: what this run's draws used for the first time in
+  /// any run (textures, meshes, pipelines in a pass), as a line for the
+  /// log ([lastFirstUses]); the run's first-recorded draws' only.
+  static final firstUses = Platform.environment['MCSM_FRAME_LOG'] != null;
+  final _usedOnce = Set<Object>.identity();
+  final _usedIn = <(Object, String)>{};
+  final _variants = <String>{};
+  int _newVariants = 0;
+  int _newTextures = 0, _newMeshes = 0, _newPipelines = 0, _newDraws = 0;
+  int _newTextureBytes = 0;
+  String _passName = '';
+  String lastFirstUses = '';
+
+  void _firstUse(Object o) {
+    if (!_usedOnce.add(o)) return;
+    if (o is gpu.Texture) {
+      _newTextures++;
+      _newTextureBytes += o.width * o.height;
+    } else {
+      _newMeshes++;
+    }
+  }
 
   /// Copies recorded so far (runner_stencil.dart): a dispatch after one
   /// opens a compute pass of its own.
