@@ -12,6 +12,8 @@ import 'frame_plan_maker.dart';
 import 'plan_maker.dart';
 import 'prediction.dart';
 
+part 'render_host_ahead.dart';
+
 /// The renderer in the player, for either season: each applied frame, the
 /// frame plan its [PlanMaker] builds from the replica (FramePlanMaker's
 /// exe passes or TtPlanMaker's Telltale effects), run on this GPU; the
@@ -487,8 +489,9 @@ class RenderHost {
 
   /// Those budgets' scale: three times while the shown scene is hidden (the
   /// pause menu's SceneHide: the frames draw its UI alone, and the menu
-  /// scene predicted then is ~17,000 draws).
-  double get _aheadScale => view.shownHidden ? 3 : 1;
+  /// scene predicted then is ~17,000 draws) or a menu's prediction is held
+  /// (the menu shows: a new game's first scene).
+  double get _aheadScale => view.shownHidden || (_slot?.rank ?? 0) >= 4 ? 3 : 1;
 
   /// Makes [scene]'s draws ready over the frames while it is added and
   /// not shown (real time, with the build isolate), a little each frame:
@@ -512,10 +515,21 @@ class RenderHost {
     _aheadDraws.clear();
     _aheadListed = false;
     _aheadCount = 0;
+    // Set aside for a prediction ([_letPredictionFirst]): it goes on.
+    if (_setAside.remove(key) case (final draws, final listed, final count)) {
+      _aheadDraws.addAll(draws);
+      _aheadListed = listed;
+      _aheadCount = count;
+    }
     _aheadClock
       ..reset()
       ..start();
   }
+
+  /// Background warm-ups set aside for a prediction: the draws they listed
+  /// and had not made ready, whether they were listed whole, and their
+  /// count (the build isolate keeps its own place in the listing).
+  final _setAside = <String, (List<DrawPlan>, bool, int)>{};
 
   /// A scene the game is about to open ([scene]: its ScenePreload, or a
   /// scene an open scene's dialogs or scripts open next, [source]): its
@@ -523,13 +537,15 @@ class RenderHost {
   /// its agents as the slice gives them until it opens
   /// (FramePlanMaker.warmNext), so its switch holds no warm-up ([warm]).
   /// One predicted scene is held at a time beyond the open ones (its
-  /// textures and meshes given back when it lapses); [rank] 2 (the game's
-  /// own preload, or a scene's scripts while it shows: [shown]) replaces a
-  /// held rank 1 (a scene some dialog loads), which waits to be made ready
-  /// again after it.
+  /// textures and meshes given back when it lapses); a higher [rank] (4: a
+  /// scene's scripts while it shows, [shown]: the menu while the pause
+  /// menu is up; 3: the game's own preload; 1: a scene some dialog loads)
+  /// replaces the held one, which
+  /// waits to be made ready again after it, as does an equal one not made
+  /// ready yet.
   void predict(
     String scene, {
-    int rank = 2,
+    int rank = 3,
     String? source,
     bool shown = false,
   }) {
@@ -539,7 +555,12 @@ class RenderHost {
     _wanted.removeWhere((w) => w.key == key);
     final p = Prediction(scene, rank, source?.toLowerCase(), shown: shown);
     final held = _slot;
-    if (held != null && held.rank > rank) {
+    // The held one stays when it ranks higher, or as high and is made
+    // ready already (the menu, ready while the pause menu showed, stays
+    // through the frames its own open's script predicts a new game).
+    if (held != null &&
+        (held.rank > rank ||
+            held.rank == rank && _predictReady.contains(held.key))) {
       _wanted
         ..add(p)
         ..sort((a, b) => b.rank.compareTo(a.rank));
@@ -552,52 +573,12 @@ class RenderHost {
     _take(p);
   }
 
+  /// The predicted scene held (its host is kept for it), if any.
+  String? get heldScene => _slot?.scene;
+
   /// Called with a scene as it starts being made ready ahead of its open
   /// (the session preloads its host then).
   void Function(String scene)? onPredicted;
-
-  void _take(Prediction p) {
-    _slot = p;
-    onPredicted?.call(p.scene);
-    _queue(p.scene);
-  }
-
-  /// [p]'s loads given back (Assets.forget) and its warm-up stopped.
-  void _giveBack(Prediction p, String why) {
-    final key = p.key;
-    if (_ahead?.toLowerCase() == key) {
-      _ahead = null;
-      _aheadListing = _aheadPreparing = false;
-      _aheadDraws.clear();
-    }
-    _aheadWaiting.remove(key);
-    _predictReady.remove(key);
-    _remote?.forgetAhead(key);
-    final n = runner.assets.forget(key);
-    if (identical(_slot, p)) _slot = null;
-    _log('ahead ${p.scene} given back ($why): $n textures and meshes');
-    if (_ahead == null && _aheadWaiting.isNotEmpty) {
-      _queue(_aheadWaiting.removeAt(0));
-    }
-  }
-
-  /// The next wanted prediction whose reason holds, into the empty slot.
-  void _next() {
-    while (_slot == null && _wanted.isNotEmpty) {
-      final p = _wanted.removeAt(0);
-      if (_holds(p) && !_open.contains(p.key)) _take(p);
-    }
-  }
-
-  /// Whether [p]'s source is still open (and shown, for a script's).
-  bool _holds(Prediction p) {
-    final src = p.source;
-    if (src == null) return true;
-    for (final s in view.active) {
-      if (s.name.toLowerCase() == src) return !p.shown || !s.hidden;
-    }
-    return false;
-  }
 
   /// The predicted scene held, and those waiting for the slot, best first;
   /// scenes [predict]ed and listed and made ready whole, and the scenes
@@ -637,7 +618,18 @@ class RenderHost {
         p.gone = null;
       }
     }
-    _wanted.removeWhere((w) => active.contains(w.key) || !_holds(w));
+    // A waiting prediction goes once its scene opened, or its source has
+    // been gone [_sourceGoneMs] (a menu's script predicts a new game the
+    // frame before the menu's scene opens).
+    _wanted.removeWhere((w) {
+      if (active.contains(w.key)) return true;
+      if (_holds(w)) {
+        w.gone = null;
+        return false;
+      }
+      final gone = w.gone ??= Stopwatch()..start();
+      return gone.elapsedMilliseconds > RenderHost._sourceGoneMs;
+    });
     _next();
     bool gone(String s) => !active.contains(s) && _slot?.key != s;
     _aheadWaiting.removeWhere(gone);
@@ -654,6 +646,9 @@ class RenderHost {
       if (how == 'ready') {
         _predictReady.add(key);
         p.readyAt = Stopwatch()..start();
+        // Nothing to draw (the recap's own scene): it holds nothing, so
+        // the next one waiting takes the slot.
+        if (_aheadCount == 0) _slot = null;
       }
     } else {
       _aheadDone.add(key);
@@ -671,6 +666,7 @@ class RenderHost {
   /// One frame's background warm-up: the next agents listed on the build
   /// isolate when few draws wait, and some of the waiting draws made ready.
   void _aheadStep() {
+    _letPredictionFirst();
     final scene = _ahead, r = _remote;
     if (scene == null || r == null) return;
     // A switch's first frames make their own new draws ready; listing and

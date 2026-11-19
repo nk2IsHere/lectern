@@ -283,10 +283,17 @@ extension GameSessionReadAhead on GameSession {
         for (final next in led) {
           upcoming.addAll([next, scene, 'script']);
           // Its mesh heads and bounds (its open's tick waits for heads its
-          // own late ScenePreload asks for).
+          // own late ScenePreload asks for) and its agents' props,
+          // skeletons and base layers (the menu's characters' idle clips
+          // loaded in its open's ticks).
           if (_readAhead.add(next.toLowerCase())) {
             m.readAhead(next, pool, p.defer);
             readBoundsAhead(next);
+            if (m.loading case final busy?) {
+              busy.then((_) => p.defer(() => p.scene(next)));
+            } else {
+              p.scene(next);
+            }
           }
         }
       }

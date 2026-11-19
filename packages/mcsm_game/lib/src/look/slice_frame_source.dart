@@ -3,8 +3,6 @@ import 'dart:typed_data';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
-import 'runtime_frame_source.dart' show RuntimeFrameSource;
-
 /// A scene the game has not opened yet, as the slice gives it: every agent
 /// of its manifest entries with the keys its scene file and class props
 /// give it, unplaced, and a camera of its own. The renderer lists what the
@@ -61,15 +59,23 @@ class SliceFrameSource implements FrameSource {
 
   // alloc-cold: a scene's listing ahead of its open, not a steady frame
   SceneAgent _agentOf(SliceAgent a) {
-    final keys = _keysOf(a);
+    // Its keys made at their first read (most agents of a scene draw
+    // nothing, and the listing reads an agent's keys only as it lists
+    // it); its meshes its entry's (the slicer resolves its `D3D Mesh`).
+    KeyValue? made;
+    Object? keys(String k) => (made ??= _keysOf(a))(k);
+    final listed = [
+      for (final m in (a.json['meshes'] as List?) ?? const [])
+        if (m case {'mesh': final String f})
+          f.endsWith('.d3dmesh') ? f.substring(0, f.length - 8) : f,
+    ];
     return SceneAgent(
       name: a.name,
       keys: keys,
       position: const [0, 0, 0],
       rotation: const [0, 0, 0, 1],
       world: _identity,
-      visible: keys('Runtime: Visible') != false,
-      meshes: RuntimeFrameSource.meshStems(keys, a),
+      meshes: listed,
     );
   }
 

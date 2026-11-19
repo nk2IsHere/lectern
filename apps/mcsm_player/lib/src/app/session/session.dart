@@ -94,8 +94,9 @@ class Session {
       // all synchronous (workers, paced turns), and its event log lines
       // would land a few frames later, as the capture loop ran on.
       if (_args.capture != null) await f;
-      // Its draws made ready before its open (real time).
-      if (_args.prewarm) renderer?.predict(r);
+      // Its draws made ready before its open (real time), held while the
+      // scene shown from this frame (which asked) is open.
+      if (_args.prewarm) renderer?.predict(r, source: _target());
     }
     view.preloadRequests.clear();
     // Scenes the game is about to open (GameView.upcoming: scene, source,
@@ -107,7 +108,7 @@ class Session {
       final script = up[i + 2] == 'script';
       renderer?.predict(
         up[i],
-        rank: script ? 2 : 1,
+        rank: script ? 4 : 1,
         source: up[i + 1],
         shown: script,
       );
@@ -133,6 +134,9 @@ class Session {
     hosts.retain({
       for (final s in view.active)
         if (_is3d(s.name)) s.name,
+      // The predicted scene's host, loaded with its draws, stays for its
+      // open however many scenes show before it.
+      ?renderer?.heldScene,
     });
     // A 3D scene added and not shown (the next location, added in the
     // background): S2's renderer makes it ready over the frames before
