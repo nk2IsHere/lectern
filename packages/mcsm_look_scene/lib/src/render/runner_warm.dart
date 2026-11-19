@@ -74,7 +74,7 @@ final class _Warm {
 
   /// States made, those the engine could not make, and the time making
   /// them (ms; the log's line).
-  int states = 0, failed = 0, _logged = 0;
+  int states = 0, failed = 0;
   double ms = 0;
 
   // alloc: once per shader id.
@@ -115,15 +115,10 @@ extension RunnerWarm on FrameRunner {
   /// How many draws wait for their first-frame work ([warmSome]).
   int get statesWaiting => _warm.queue.length + _warm.ready.length;
 
-  /// The pipeline states made ahead so far and their time, when more were
-  /// made since the last line (a log line).
-  String? takeStatesLine() {
-    final w = _warm;
-    if (w.states + w.failed == w._logged) return null;
-    w._logged = w.states + w.failed;
-    return '${w.states} made (${w.failed} could not be) in '
-        '${w.ms.toStringAsFixed(1)} ms';
-  }
+  /// The pipeline states made ahead so far and their time (a log line).
+  String get statesLine =>
+      '${_warm.states} made (${_warm.failed} could not be) in '
+      '${_warm.ms.toStringAsFixed(1)} ms';
 
   /// The draws waiting for their first-frame work dropped (a prediction
   /// given back: they hold its meshes).

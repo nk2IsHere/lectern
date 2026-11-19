@@ -149,12 +149,7 @@ extension _Ahead on RenderHost {
     runner
         .warmSome(warming ? budget / 2 : budget)
         .then(
-          (_) {
-            if (runner.statesWaiting > 0) return;
-            if (runner.takeStatesLine() case final line?) {
-              _log('first-frame work ahead: pipeline states $line');
-            }
-          },
+          (_) {},
           onError: (Object e) {
             _once('first-frame work ahead failed: $e');
             runner.forgetStates();

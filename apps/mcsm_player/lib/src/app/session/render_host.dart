@@ -731,7 +731,8 @@ class RenderHost {
     _aheadDraws.clear();
     _log(
       'ahead $scene $how: $_aheadCount draws in '
-      '${_aheadClock.elapsedMilliseconds} ms',
+      '${_aheadClock.elapsedMilliseconds} ms; pipeline states so far '
+      '${runner.statesLine}',
     );
     if (_aheadWaiting.isNotEmpty) _queue(_aheadWaiting.removeAt(0));
   }
