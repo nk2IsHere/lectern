@@ -16,9 +16,10 @@ walk from the roots finds to it, after the root's child it hangs under
 (which isolate's roots, or the group's). Also prints the largest classes.
 
   dart run tools/profiler/bin/heap_owners.dart <ws> <frames.jsonl> <t>…
-      [--top=<n>] [--depth=<k>] [--fields]
+      [--top=<n>] [--depth=<k>] [--fields] [--roots]
 
---fields names the field of ours that holds SDK objects (a map, a list).
+--fields names the field of ours that holds SDK objects (a map, a list);
+--roots names the SDK classes on the first hops under an isolate's roots.
 ''';
 
 String? _opt(List<String> args, String name) {
@@ -40,13 +41,14 @@ Future<void> main(List<String> args) async {
   final top = int.tryParse(_opt(args, 'top') ?? '') ?? 40;
   final depth = int.tryParse(_opt(args, 'depth') ?? '') ?? 2;
   final fields = args.contains('--fields');
+  final roots = args.contains('--roots');
   final vm = await vmServiceConnectUri(pos[0]);
   try {
     for (final t in pos.skip(2).map(double.parse)) {
       while ((lastT(pos[1]) ?? -1) < t) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
-      await _report(vm, pos[1], top, depth, fields);
+      await _report(vm, pos[1], top, depth, fields, roots);
     }
   } finally {
     await vm.dispose();
@@ -59,6 +61,7 @@ Future<void> _report(
   int top,
   int depth,
   bool fields,
+  bool roots,
 ) async {
   final isolates = (await vm.getVM()).isolates ?? const <IsolateRef>[];
   final iso = isolates.first;
@@ -85,6 +88,7 @@ Future<void> _report(
   }
 
   final owner = List<int>.filled(objs.length, -1);
+  final hops = List<int>.filled(objs.length, 0);
   final bytes = <int, int>{};
   final queue = <int>[];
   final rootRefs = objs[1].references;
@@ -114,7 +118,12 @@ Future<void> _report(
           if (x.index == j) f = x.name;
         }
         l = labelId('${labels[lo]}.$f', ourCount[lo]);
+      } else if (!ours[c] && roots && ourCount[lo] == 0 && hops[o] < 3) {
+        // Under an isolate's roots before any class of ours: the SDK
+        // classes on the way (statics, message queues, the codec's tables).
+        l = labelId('${labels[lo]} / ${cls[c].name}', 0);
       }
+      hops[r] = hops[o] + 1;
       owner[r] = l;
       queue.add(r);
     }
