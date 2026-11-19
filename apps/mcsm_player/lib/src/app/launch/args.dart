@@ -52,7 +52,6 @@ class PlayerArgs {
     this.gcPaced = true,
     this.gcIdle = (16, 64),
     this.pace,
-    this.renderScale = 1,
     this.audioMuted = false,
     this.mixer = 'native',
     this.renderQuality,
@@ -101,7 +100,9 @@ class PlayerArgs {
   /// `--render-pref=<key>=<value>` (repeatable): S2's render settings as the
   /// game's prefs name them ("Render - DOF Quality" …; RenderPrefs
   /// .fromPrefs), the launcher's graphics options when not given; a setting
-  /// left out follows the render size.
+  /// left out follows the render size. `--render-scale=<0.25-1>` is short
+  /// for the "Render - Scale" pref (the 3D view worked out at that fraction
+  /// of its size; the UI scenes stay at the window's pixels).
   Map<String, String> renderPrefs;
 
   /// `--render-pref` was on the command line (it beats the launcher's).
@@ -136,11 +137,6 @@ class PlayerArgs {
   /// fastest of those rates the scene holds evenly (frame_pace.dart). A
   /// route's replay steps every display frame unless a number is given.
   final int? pace;
-
-  /// The 3D scenes' render resolution as a fraction of the window's pixels
-  /// (`--render-scale=<0.25-1>`, default 1: the window's pixels, as the exe
-  /// renders at its back buffer's). The UI scenes stay at the window's.
-  final double renderScale;
 
   /// `--audio=mute`: real-time audio rendered and paced as `on`, at volume 0
   /// (measuring the audio path in an unattended run without sound).
@@ -365,6 +361,18 @@ class PlayerArgs {
       }
       opts[m[1]!] = m[2]!;
     }
+    // A `--render-pref` of the same key wins.
+    if (opts['render-scale'] case final v?) {
+      final scale = double.tryParse(v);
+      if (scale == null || scale < 0.25 || scale > 1) {
+        throw UsageError('--render-scale wants 0.25 to 1');
+      }
+      // RenderPrefs.renderScaleKey, in percent.
+      renderPrefs.putIfAbsent(
+        'Render - Scale',
+        () => '${(scale * 100).round()}',
+      );
+    }
     // Windows: paths with forward slashes. Dart's file APIs take them, and the
     // player and the game join and split paths on '/' (a backslash path
     // passed as --slice became the scene name whole).
@@ -578,10 +586,6 @@ class PlayerArgs {
           final n? when n >= 1 && n <= 9 => n,
           _ => throw UsageError('--render-quality wants 1 to 9, got "$v"'),
         },
-      },
-      renderScale: switch (double.tryParse(opts['render-scale'] ?? '1')) {
-        final v? when v >= 0.25 && v <= 1 => v,
-        _ => throw UsageError('--render-scale wants 0.25 to 1'),
       },
       gcPaced: switch (opts['gc'] ?? 'paced') {
         'paced' => true,

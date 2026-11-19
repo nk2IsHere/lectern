@@ -160,8 +160,8 @@ final class _TextKeep {
             (u.cameraVersion >= 0
                 ? u.cameraVersion != cameraVersion
                 : !identical(u.camera, camera))) ||
-        u.builder.width != width ||
-        u.builder.height != height ||
+        u.view.width != width ||
+        u.view.height != height ||
         a.textLine != line) {
       return false;
     }
@@ -183,8 +183,8 @@ final class _TextKeep {
     world.setAll(0, a.world);
     camera = u.camera;
     cameraVersion = u.cameraVersion;
-    width = u.builder.width;
-    height = u.builder.height;
+    width = u.view.width;
+    height = u.view.height;
     draws = d;
     inWorld = _placedWorld;
     anchor.setAll(0, _anchor);
@@ -513,7 +513,9 @@ Vector3 _vec3(Object? v) => switch (v) {
 /// values (clip planes −1, a field of view of 1 game unit, last view the
 /// default camera's). [ORACLE2 first choice, eid 3327]
 Uint8List _screenCamera(BuildFrame u, double w, double h) {
-  final b = u.builder;
+  // The size of the target the text's view draws into: the UI views' is
+  // the view's, a 3D scene's own texts' the size it is worked out at.
+  final b = u.view;
   final (block, _) = buildBufferCamera(
     u.index.members[0]!,
     CameraBufferView(
@@ -524,7 +526,7 @@ Uint8List _screenCamera(BuildFrame u, double w, double h) {
       fovY: -math.pi / 240,
       near: -1,
       far: -1,
-      aspect: b.width / b.height,
+      aspect: u.builder.width / u.builder.height,
       width: b.width,
       height: b.height,
       view: _identity,
@@ -597,14 +599,7 @@ DrawPlan? _box(
       indices: idx.buffer.asUint8List(),
     ),
     state: _textState,
-    viewport: [
-      0,
-      0,
-      u.context.width.toDouble(),
-      u.context.height.toDouble(),
-      0,
-      1,
-    ],
+    viewport: [0, 0, u.view.width.toDouble(), u.view.height.toDouble(), 0, 1],
     vertexResources: res(pass.vertex!),
     pixelResources: pass.pixel == null ? StageResources() : res(pass.pixel!),
   );
@@ -702,14 +697,7 @@ DrawPlan? _draw(
       indices: idx.buffer.asUint8List(),
     ),
     state: state,
-    viewport: [
-      0,
-      0,
-      u.context.width.toDouble(),
-      u.context.height.toDouble(),
-      0,
-      1,
-    ],
+    viewport: [0, 0, u.view.width.toDouble(), u.view.height.toDouble(), 0, 1],
     vertexResources: res(pass.vertex!),
     pixelResources: pass.pixel == null ? StageResources() : res(pass.pixel!),
   );

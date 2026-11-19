@@ -246,6 +246,7 @@ class RenderPrefs {
     this.hbaoBlurDownsampled = 0,
     this.hbaoIntensityScale = 1,
     this.hbaoWork = auto,
+    this.renderScale = 100,
     this.dofNearGauss = const [0.1, 0.05, 0.025],
     this.dofFarGauss = const [0.1, 0.05, 0.025],
     this.dofMaxBlur = const [24, 32, 48],
@@ -273,6 +274,22 @@ class RenderPrefs {
   /// [auto].
   final int hbaoWork;
 
+  /// "Render - Scale", the player's own setting: the size the 3D view is
+  /// worked out at, in percent of the view's ([scaled]); the UI scenes and
+  /// the back buffer keep the window's pixels.
+  final int renderScale;
+
+  /// The least and the full [renderScale].
+  static const renderScaleLeast = 25, renderScaleFull = 100;
+
+  /// [size] (a view's width or height) at [renderScale], never under 16.
+  int scaled(int size) {
+    final s = renderScale.clamp(renderScaleLeast, renderScaleFull);
+    if (s == renderScaleFull) return size;
+    final n = (size * s + 50) ~/ 100;
+    return n < 16 ? (size < 16 ? size : 16) : n;
+  }
+
   /// "Render - DOF Near/Far Gauss Width LQ, MQ, HQ" and "Render - Max New
   /// DoF Blur Radius Low, Medium, High", by quality 1–3.
   final List<double> dofNearGauss, dofFarGauss, dofMaxBlur;
@@ -285,6 +302,9 @@ class RenderPrefs {
 
   /// A setting the player leaves to the render size ([atHeight]).
   static const auto = -1;
+
+  /// [renderScale]'s pref.
+  static const renderScaleKey = 'Render - Scale';
 
   /// These prefs at a render [height] (the 3D view's): a setting left
   /// [auto] takes its default for that size (decisions: quality settings
@@ -329,6 +349,7 @@ class RenderPrefs {
         : height >= hbaoHalfFrom
         ? 2
         : 1,
+    renderScale: renderScale,
     dofNearGauss: dofNearGauss,
     dofFarGauss: dofFarGauss,
     dofMaxBlur: dofMaxBlur,
@@ -390,6 +411,7 @@ class RenderPrefs {
       hbaoBlurDownsampled: i('Render - HBAO Blur Downsampled', 0),
       hbaoIntensityScale: f('HBAO Intensity Scale', 1),
       hbaoWork: i('Render - HBAO Work Size', auto),
+      renderScale: i(renderScaleKey, renderScaleFull),
       dofNearGauss: [
         f('Render - DOF Near Gauss Width LQ', 0.1),
         f('Render - DOF Near Gauss Width MQ', 0.05),

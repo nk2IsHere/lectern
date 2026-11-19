@@ -43,6 +43,16 @@ void main() {
     expect(own[depthReduce16Shader], contains('#define DEPTH_REDUCE_NEXT'));
   });
 
+  test('our own scaling passes declare what the builder binds', () {
+    for (final id in [upscaleRowsShader, upscaleColumnsShader]) {
+      expect(named(id, 'textures'), {'Mcsm_UpscaleSource'});
+      expect(named(id, 'blocks'), {'BufferCamera'});
+      expect(own[id], isNot(contains('// Buffer')));
+    }
+    expect(own[upscaleRowsShader], isNot(contains('#define UPSCALE_COLUMNS')));
+    expect(own[upscaleColumnsShader], contains('#define UPSCALE_COLUMNS'));
+  });
+
   test('the blurs of our own are the game\'s effect files with the reach '
       'map, each along its lane, with nothing left to fill in', () {
     final h = own[dofBlurHShader]!, v = own[dofBlurVShader]!;

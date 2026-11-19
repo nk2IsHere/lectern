@@ -83,6 +83,12 @@ const dofNear4Shader = 'mcsm/dof_near4.frag',
 const depthReduce4Shader = 'mcsm/depth_reduce4.frag',
     depthReduce16Shader = 'mcsm/depth_reduce16.frag';
 
+/// The ids of our own scaling passes in a slice: the 3D view's picture at
+/// a render scale under 100 %, scaled up to the view along its rows, then
+/// along its columns.
+const upscaleRowsShader = 'mcsm/upscale_rows.frag',
+    upscaleColumnsShader = 'mcsm/upscale_columns.frag';
+
 /// A constant buffer a shader declares: its uniform block name (the exe's
 /// parameter name), parameter id, `cb#` register and size in 16-byte rows.
 class ShaderBlock {

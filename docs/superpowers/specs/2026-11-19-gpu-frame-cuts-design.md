@@ -54,4 +54,4 @@ The picture is what must match, not the exe's passes ([decisions](../../memory/d
 - The atlas mips as one dispatch (24 passes of ~0.03 ms each, most of it the passes' own cost).
 - A still skinned caster (a posed character standing still) holding its light's shadow.
 - The cascades: their fit follows the camera, so they change in most frames.
-- A render scale for the 3D view.
+- A render scale for the 3D view ([its own design](2026-11-19-render-scale-design.md)).

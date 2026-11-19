@@ -25,8 +25,11 @@ const _depthParameters = 'lightDepthParameters';
 void addLightGrid(BuildFrame f) {
   final c = f.context;
   final d = PostDraws(f);
-  final grid = c.targets[TargetNames.lightGrid]!;
-  final camera = d.camera(grid.width, grid.height);
+  // The tiles of the size the 3D view is worked out at: the grid's own
+  // size is the view's, for the UI views (FrameBuilder's render scale).
+  final gw = (c.width + _tile - 1) ~/ _tile;
+  final gh = (c.height + _tile - 1) ~/ _tile;
+  final camera = d.camera(gw, gh);
   final light = drawLightBlocks(f, 0, 0);
   final blocks = {'BufferCamera': camera, ...light};
   c.buffer(_depthParameters, 16);
@@ -43,10 +46,10 @@ void addLightGrid(BuildFrame f) {
     ..dispatch(
       'lightClustering',
       d.program('CS_LightClustering'),
-      [(grid.width + 3) ~/ 4, (grid.height + 3) ~/ 4, _slices ~/ 4],
+      [(gw + 3) ~/ 4, (gh + 3) ~/ 4, _slices ~/ 4],
       blocks: blocks,
       textures: {'sLightEnvDepthParameters': const BufferTextureRef(params)},
       storage: {'u0': const ImageRef(TargetNames.lightGrid)},
     );
-  assert(grid.width == (c.width + _tile - 1) ~/ _tile);
+  assert(c.targets[TargetNames.lightGrid]!.width >= gw);
 }

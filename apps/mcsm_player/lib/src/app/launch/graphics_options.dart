@@ -29,6 +29,15 @@ const graphicsOptions = [
     (1, 'Full size'),
     (2, 'Half size'),
   ]),
+  // The player's own setting (RenderPrefs.renderScale): the 3D view worked
+  // out at a share of its size and scaled up under the UI.
+  GraphicsOption('Render - Scale', 'Render scale', [
+    (null, '100 %'),
+    (85, '85 %'),
+    (75, '75 %'),
+    (67, '67 %'),
+    (50, '50 %'),
+  ]),
   GraphicsOption('Render - DOF Quality', 'Depth of field', [
     (null, 'Default'),
     (0, 'Off'),

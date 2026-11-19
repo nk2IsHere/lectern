@@ -37,8 +37,8 @@ void addScreenOverlays(BuildFrame f) {
   final quads = (src as UiViews).screenQuads;
   if (quads.isEmpty) return;
   final b = f.builder, c = f.context;
-  final x0 = (b.backWidth - c.width - 1) ~/ 2;
-  final y0 = (b.backHeight - c.height - 1) ~/ 2;
+  final x0 = (b.backWidth - b.width - 1) ~/ 2;
+  final y0 = (b.backHeight - b.height - 1) ~/ 2;
   final pass = c.renderPass('screenOverlays', [
     const Attachment(TargetNames.backbuffer, srgb: true),
   ]);
@@ -48,10 +48,10 @@ void addScreenOverlays(BuildFrame f) {
       f,
       'overlay $i ${q.texture ?? 'fill'}',
       [
-        x0 + r[0] * c.width,
-        y0 + r[1] * c.height,
-        r[2] * c.width,
-        r[3] * c.height,
+        x0 + r[0] * b.width,
+        y0 + r[1] * b.height,
+        r[2] * b.width,
+        r[3] * b.height,
       ],
       texture: q.texture,
       uv: q.uv,

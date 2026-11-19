@@ -38,13 +38,18 @@ abstract final class TargetNames {
   /// The back buffer FinalResolve presents (the window's size).
   static const backbuffer = 'backbuffer';
 
-  /// Declares the shared targets for [c] at its render size.
+  /// Declares the shared targets for [c] at its render size; the light
+  /// grid for a view of [viewWidth] x [viewHeight] (the render size when
+  /// not given), the larger of the sizes clustered into it.
   static void declare(
     FrameContext c, {
     int backWidth = 1280,
     int backHeight = 800,
+    int? viewWidth,
+    int? viewHeight,
   }) {
     final w = c.width, h = c.height;
+    final gw = viewWidth ?? w, gh = viewHeight ?? h;
     c
       ..target(depth, TargetSpec(w, h, 'D32S8'))
       ..target(gbuffer, TargetSpec(w, h, 'R8G8B8A8_UNORM'))
@@ -64,8 +69,8 @@ abstract final class TargetNames {
       ..target(
         lightGrid,
         TargetSpec(
-          (w + 31) ~/ 32,
-          (h + 31) ~/ 32,
+          (gw + 31) ~/ 32,
+          (gh + 31) ~/ 32,
           'R32G32B32A32_UINT',
           layers: 16,
           storage: true,

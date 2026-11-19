@@ -126,8 +126,13 @@ final class _ViewCamera {
 
 final _viewCameras = Expando<_ViewCamera>('ui view cameras');
 
-/// Every drawn UI view of [f]'s source over [target] (the post output).
-void addUiViews(BuildFrame f, String target) {
+/// Every drawn UI view of [f]'s source over [target] (the post output, of
+/// the view's size), tested against [depth] of the same size.
+void addUiViews(
+  BuildFrame f,
+  String target, {
+  String depth = TargetNames.depth,
+}) {
   final src = f.source;
   if (src is! UiViews) return;
   for (final (k, view) in (src as UiViews).uiViews.indexed) {
@@ -138,7 +143,7 @@ void addUiViews(BuildFrame f, String target) {
     // room's tutorial notification] [INF where the exe skins them]
     markSkinning(u);
     _clustering(u, k);
-    _draws(u, k, target);
+    _draws(u, k, target, depth);
     finishSkinning(u);
   }
 }
@@ -203,7 +208,7 @@ int _renderList(KeyValue keys) =>
 /// that depth, its sub-indexes past theirs (the notification's text over
 /// its box). [ORACLE2 first choice: the dialog's draw order] [ORACLE2
 /// ep201 new game: the tutorial notification] [INF the texts' key]
-void _draws(BuildFrame u, int k, String target) {
+void _draws(BuildFrame u, int k, String target, String depth) {
   // The view's planes once per camera block (a UI view's holds still).
   final planes = _planesOf[u.camera] ??= frustumPlanes(
     Float32List.sublistView(u.camera, 0, 64).toList(),
@@ -292,8 +297,9 @@ void _draws(BuildFrame u, int k, String target) {
         // Each view starts from a cleared (reversed) depth: its draws test
         // GreaterEqual and its masks write it, which against the 3D view's
         // depth would hide every UI mesh behind the scene. [INF]
-        depth: const Attachment(
-          TargetNames.depth,
+        // alloc: once per depth target
+        depth: _uiDepths[depth] ??= Attachment(
+          depth,
           clearDepth: 0,
           clearStencil: 0,
         ),
@@ -333,6 +339,7 @@ bool _keyLess(int a, int b) => _flatKeys[a] < _flatKeys[b];
 final _planesOf = Expando<List<double>>('ui view planes');
 final _uiPassNames = <int, Map<String?, String>>{};
 final _uiColors = <String, List<Attachment>>{};
+final _uiDepths = <String, Attachment>{};
 
 /// [draw] in the UI state: the one made last for the same draw while its
 /// depth write holds (perf: a draw and its state per UI mesh a frame, which

@@ -146,14 +146,10 @@ class RenderHost {
   double? _aspect;
 
   /// The window in pixels: in real time the painted viewport's physical
-  /// pixels (times the render scale), so the frame is drawn at the screen's
-  /// resolution as the exe draws at its window's (FrameBuilder.fitWindow);
-  /// a capture's `--size`.
+  /// pixels, so the frame is drawn at the screen's resolution as the exe
+  /// draws at its window's (FrameBuilder.fitWindow; the 3D view's own work
+  /// size follows the "Render - Scale" pref there); a capture's `--size`.
   (int, int)? _window;
-
-  /// The 3D view's scale against the screen's pixels (`--render-scale`, a
-  /// debug tool).
-  double renderScale = 1;
 
   /// Sizes the frame for a window of [width] x [height] pixels (a
   /// capture's, which shoots the back buffer whole instead of painting it).
@@ -944,16 +940,11 @@ class RenderHost {
     final routeW = view.routeScreenWidth, routeH = view.routeScreenHeight;
     if (!_captured && routeW > 0 && routeH > 0) {
       _aspect = routeW / routeH;
-      _setWindow(
-        (routeW * renderScale).round(),
-        (routeH * renderScale).round(),
-      );
+      _setWindow(routeW, routeH);
     } else if (viewport.height > 0) {
       _aspect = viewport.width / viewport.height;
       if (!_captured) {
-        final r =
-            ui.PlatformDispatcher.instance.views.first.devicePixelRatio *
-            renderScale;
+        final r = ui.PlatformDispatcher.instance.views.first.devicePixelRatio;
         _setWindow((viewport.width * r).round(), (viewport.height * r).round());
       }
     }

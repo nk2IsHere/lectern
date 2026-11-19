@@ -15,7 +15,9 @@ import 'package:mcsm_look/mcsm_look.dart'
         dofNear16Shader,
         dofReachShader,
         effectFolder,
-        programSamplers;
+        programSamplers,
+        upscaleColumnsShader,
+        upscaleRowsShader;
 import 'package:telltale/telltale.dart';
 
 import 'shader_frame_s2.g.dart';
@@ -106,8 +108,9 @@ String _ownDofBlur(String body, List<String> textures, String lane) {
 /// the empty pixel stage Direct3D's depth-only passes lack, the cascades'
 /// depth clamp, the stencil copies, the batched skinning, the depth of
 /// field's reach map and blurs (effects/post/dof_near.frag, dof_reach.frag,
-/// dof_blur_own.frag) and the depth reduction's first steps
-/// (depth_reduce.frag); their ids are the renderer's.
+/// dof_blur_own.frag), the depth reduction's first steps
+/// (depth_reduce.frag) and the render scale's scaling passes (upscale.frag);
+/// their ids are the renderer's.
 Map<String, String> ownPrograms() => {
   nullPixelShaderPath: _nullPixel,
   depthClampPixelShaderPath: depthClampPixelShader,
@@ -124,6 +127,11 @@ Map<String, String> ownPrograms() => {
   depthReduce16Shader: _ownEffect('post/depth_reduce.frag').replaceFirst(
     'precision highp float;',
     '#define DEPTH_REDUCE_NEXT\nprecision highp float;',
+  ),
+  upscaleRowsShader: _ownEffect('post/upscale.frag'),
+  upscaleColumnsShader: _ownEffect('post/upscale.frag').replaceFirst(
+    'precision highp float;',
+    '#define UPSCALE_COLUMNS\nprecision highp float;',
   ),
   dofBlurHShader: _ownDofBlur('post/dof_blur.glsl', const [
     'Sampler_NewDepthOfFieldHalf',

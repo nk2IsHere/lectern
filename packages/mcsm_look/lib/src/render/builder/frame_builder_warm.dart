@@ -1,0 +1,85 @@
+part of 'frame_builder.dart';
+
+/// The back buffer for a window of [aspect] (width over height) around a
+/// [width] x [height] 3D view: the view grown along the window's longer
+/// side; null for no usable aspect.
+(int, int)? backBufferFor(int width, int height, double aspect) {
+  if (!(aspect > 0) || !aspect.isFinite) return null;
+  if (aspect >= width / height) return ((height * aspect).round(), height);
+  return (width, (width / aspect).round());
+}
+
+/// The 3D view for a window of [width] x [height] pixels: the widest 16:9
+/// that fits it, as Minecraft2.exe's 1280 × 800 window draws a 1280 × 720
+/// view (formats/s2/frame.md "How the post passes bind"); null for an
+/// empty window. [INF the rule beyond that one window]
+(int, int)? viewFor(int width, int height) {
+  if (width < 16 || height < 9) return null;
+  final w = width * 9 <= height * 16 ? width : (height * 16) ~/ 9;
+  return (w, (w * 9) ~/ 16);
+}
+
+/// A scene's draws for the runner to make ready (FrameBuilder.warmScene),
+/// listed agent by agent over one frame of the scene: its agents as they
+/// were when it began, its light environment as then.
+class SceneWarm {
+  SceneWarm._(this._builder, this._frame, this._agents, {required bool seen})
+    : _seen = seen;
+  final FrameBuilder _builder;
+  final BuildFrame _frame;
+  final List<SceneAgent> _agents;
+
+  /// Whether listed agents count as seen (FrameBuilder.warmScene's [seen]).
+  final bool _seen;
+  int _next = 0;
+
+  /// The next agent's meshes read so far: an agent's meshes are read one
+  /// at a time before its draws are listed, so one with dozens of meshes
+  /// does not hold a frame's build up (BeaconTown's terrain).
+  int _read = 0;
+
+  /// Whether every agent is listed.
+  bool get done => _next >= _agents.length;
+
+  /// The agents listed so far, by name.
+  final listed = <String>{};
+
+  /// The next agents' draws: until [budgetMs] has passed (at least one
+  /// agent's), or every agent left. Listed agents count as seen, so no
+  /// later frame lists them again (FrameBuilder.potentialDraws).
+  List<DrawPlan> next({double? budgetMs}) {
+    final out = <DrawPlan>[];
+    final sw = Stopwatch()..start();
+    final f = _frame;
+    bool spent() =>
+        budgetMs != null && sw.elapsedMicroseconds >= budgetMs * 1000;
+    while (!done) {
+      final next = _agents[_next];
+      while (_read < next.meshes.length) {
+        try {
+          _builder.assets.read(next.meshes[_read++]);
+        } on Object {
+          // Left to the listing, which names the problem.
+        }
+        if (spent()) return out;
+      }
+      _read = 0;
+      final a = _agents[_next++];
+      listed.add(a.name);
+      try {
+        final draws = meshDrawsOf(f, [a], false);
+        final shadows = meshDrawsOf(f, [a], true);
+        if (draws.isNotEmpty || shadows.isNotEmpty) {
+          if (_seen) _builder._seen.add(a.name);
+          out.addAll(potentialDrawsOf(f, draws, shadows));
+        }
+      } on Object catch (e) {
+        // An agent gone since the warm-up began, or one the slice can't
+        // feed: its first frame makes it ready instead.
+        f.context.warnings.add('${a.name}: not warmed: $e');
+      }
+      if (spent()) break;
+    }
+    return out;
+  }
+}

@@ -101,7 +101,7 @@ Machine-specific values (hosts, paths, lock scripts) are in the private brief, n
 - Dart code is kept `dart format`ted and Rust `cargo fmt`ed, and new code adds no analyzer, clippy, size or comment findings: `dart tools/lint/code_shape.dart` and `dart tools/lint/analyze.dart` pass before hand-in.
 - Performance work targets the heavy (crowd and mesh) scenes, makes structural changes first and keeps frames byte-identical; no chasing microseconds once those land.
 - Whatever can be instanced is instanced where it measures faster, with frames byte-identical.
-- 3D renders at native resolution; `--render-scale` is a debug tool only.
+- 3D renders at native resolution by default; the render scale is the player's own option (decisions, 2026-11-19), never a default under 100 % without the owner's word.
 - New settings go in the F1 panel, stored the way the game stores its prefs, not in S1's own menus.
 - Keep formats editable and round-trippable (typed JSON, flow, glTF, Lua source or bytecode with a decompiled view).
 

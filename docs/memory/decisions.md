@@ -38,6 +38,8 @@ Specs live in `docs/superpowers/specs/`.
   Our own formats stay where no standard exists (flows, chores, routes, snapshots).
   Around graphics, no custom data stays (owner, 2026-11-07): geometry and materials in glTF, shaders and parameter layouts in GLSL, a glTF extension only for values no standard has a field for.
 - **Quality settings exposed and tuned for high resolutions (2026-11-12, owner).** The exe's render settings (HBAO resolution and quality, depth of field and bokeh quality, glow, shadow resolution, …) are the player's graphics options, and their defaults follow the render size: at the exe's own sizes they are the exe's desktop values (the look the captures match), at high resolutions lower notches where the measured GPU cost buys little visible difference. The exact-picture checks run at the exe's defaults.
+  The ambient occlusion worked out at half the view's size from 1,800 lines up stays the default (the owner, 2026-11-19).
+  A render scale is one of the options (the owner, 2026-11-19, [design](../superpowers/specs/2026-11-19-render-scale-design.md)): the 3D view worked out at a share of its size and scaled up under the UI, which keeps the window's pixels; its default is 100 %.
 - **Anti-aliasing is standard SMAA 1x (2026-10-19).** Picked by the game's `FX anti-aliasing` pref and Render Quality, after tone mapping and glow, before UI; not frame-matched to the exe.
   This covers anti-aliasing only.
 - **Render Quality stays a hidden pref (2026-10-18).** S1 has no menu entry for it; the F1 panel and `--render-quality` set it, it persists with the game's prefs, and only its DOF switches are applied; the level-1 frame is not ported.

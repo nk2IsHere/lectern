@@ -11,6 +11,7 @@ import 'post_rules.dart';
 import 'ui_cursor.dart';
 import 'ui_passes.dart';
 import 'ui_screen_overlays.dart';
+import 'upscale_pass.dart';
 import 'world_text.dart';
 
 export 'depth_passes.dart';
@@ -51,6 +52,17 @@ void addPost(BuildFrame f) {
   final choice = f.postChoice;
   _lastCamera[f.memory] = (cam.position, cam.rotation);
   Object? gathered;
+  // The back buffer as a window of the work size would have it: the exe
+  // sizes the depth of field's blur radii by it, and at a render scale the
+  // 3D view is that smaller window's frame.
+  final b = f.builder;
+  final scaled = w != b.width || h != b.height;
+  final screenWidth = scaled
+      ? (b.backWidth * w / b.width).round()
+      : b.backWidth;
+  final screenHeight = scaled
+      ? (b.backHeight * h / b.height).round()
+      : b.backHeight;
   Uint8List post(int pw, int ph) {
     final frame = PostFrame(
       scene: f.source.sceneKeys,
@@ -60,8 +72,8 @@ void addPost(BuildFrame f) {
       fovDegrees: cam.fovDegrees,
       width: pw,
       height: ph,
-      screenWidth: f.builder.backWidth,
-      screenHeight: f.builder.backHeight,
+      screenWidth: screenWidth,
+      screenHeight: screenHeight,
       frameDelta: f.source.step,
       prefs: f.prefs,
     );
@@ -167,8 +179,18 @@ void addPost(BuildFrame f) {
     textures: {...dofTextures, 'Sampler_sPostInput0': PostDraws.tex(colour)},
   );
   if (postColor != null) addWorldTexts(f, c.passes.last as RenderPassPlan);
-  final resolved = _smaa(d, graded, camFull, sceneDepth);
-  addUiViews(f, resolved);
+  var resolved = _smaa(d, graded, camFull, sceneDepth);
+  // At a render scale under 100 % the picture is scaled up to the view
+  // here, after its anti-aliasing: the UI scenes draw at the view's own
+  // pixels, over a depth of that size.
+  if (scaled) {
+    OwnUpscale.of(
+      f.index,
+      d.program('FX_FinalResolve'),
+    )!.draw(d, resolved, h, b.width, b.height);
+    resolved = OwnUpscale.target;
+  }
+  addUiViews(f, resolved, depth: scaled ? OwnUpscale.depth : TargetNames.depth);
   _finalResolve(f, d, resolved);
   addScreenOverlays(f);
   addCursor(f);
@@ -436,7 +458,10 @@ String _smaa(
 void _finalResolve(BuildFrame f, PostDraws d, String resolved) {
   final c = f.context;
   final bw = f.builder.backWidth, bh = f.builder.backHeight;
-  final x = (bw - c.width - 1) ~/ 2, y = (bh - c.height - 1) ~/ 2;
+  // The view's size, which the 3D view's work size is under at a render
+  // scale ([resolved] is the view's either way).
+  final vw = f.builder.width, vh = f.builder.height;
+  final x = (bw - vw - 1) ~/ 2, y = (bh - vh - 1) ~/ 2;
   final depth = c.target('backbufferDepth', TargetSpec(bw, bh, 'D24S8'));
   d.draw(
     'finalResolve',
@@ -445,13 +470,6 @@ void _finalResolve(BuildFrame f, PostDraws d, String resolved) {
     depth: Attachment(depth, clearDepth: 1, clearStencil: 0),
     blocks: {'BufferScene': f.scene},
     textures: {'Sampler_sPostInput0': PostDraws.tex(resolved, srgb: true)},
-    viewport: [
-      x.toDouble(),
-      y.toDouble(),
-      c.width.toDouble(),
-      c.height.toDouble(),
-      0,
-      1,
-    ],
+    viewport: [x.toDouble(), y.toDouble(), vw.toDouble(), vh.toDouble(), 0, 1],
   );
 }

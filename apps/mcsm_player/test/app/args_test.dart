@@ -283,4 +283,25 @@ void main() {
       throwsA(isA<UsageError>()),
     );
   });
+
+  test('--render-scale is the "Render - Scale" pref in percent; a '
+      '--render-pref of it wins', () {
+    final a = PlayerArgs.parse(['--slice=/s', '--render-scale=0.75']);
+    expect(a.renderPrefs, {'Render - Scale': '75'});
+    expect(a.renderPrefsGiven, isTrue);
+    final b = PlayerArgs.parse([
+      '--slice=/s',
+      '--render-scale=0.5',
+      '--render-pref=Render - Scale=85',
+    ]);
+    expect(b.renderPrefs, {'Render - Scale': '85'});
+    expect(PlayerArgs.parse(['--slice=/s']).renderPrefs, isEmpty);
+    for (final v in ['0.1', '1.5', 'half']) {
+      expect(
+        () => PlayerArgs.parse(['--slice=/s', '--render-scale=$v']),
+        throwsA(isA<UsageError>()),
+        reason: v,
+      );
+    }
+  });
 }

@@ -383,7 +383,6 @@ class Session {
             remote: planBuild,
             prefs: RenderPrefs.fromPrefs(a.renderPrefs),
           ))
-          ..renderScale = a.renderScale
           // A predicted scene's host loads as its draws are made ready.
           ..onPredicted = (scene) {
             if (s._is3d(scene)) s.hosts.preload(scene).ignore();

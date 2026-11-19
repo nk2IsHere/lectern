@@ -79,4 +79,19 @@ void main() {
     // The same answer object while the prefs and the size hold.
     expect(identical(none.atHeight(2025), none.atHeight(2025)), isTrue);
   });
+
+  test('the render scale is a share of the view, kept through the size '
+      'defaults', () {
+    const none = RenderPrefs();
+    expect(none.renderScale, 100);
+    expect(none.scaled(2025), 2025);
+    final three = RenderPrefs.fromPrefs({'Render - Scale': '75'});
+    expect(three.scaled(3600), 2700);
+    expect(three.scaled(2025), 1519);
+    expect(three.atHeight(1519).renderScale, 75);
+    // Out of range: the nearest end; never under 16 texels.
+    expect(RenderPrefs.fromPrefs({'Render - Scale': '5'}).scaled(1000), 250);
+    expect(RenderPrefs.fromPrefs({'Render - Scale': '300'}).scaled(1000), 1000);
+    expect(RenderPrefs.fromPrefs({'Render - Scale': '25'}).scaled(40), 16);
+  });
 }

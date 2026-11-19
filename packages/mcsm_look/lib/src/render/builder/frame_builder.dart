@@ -29,6 +29,8 @@ import 'screen_keep.dart';
 import 'shadow_passes.dart';
 import 'slice_assets.dart';
 
+part 'frame_builder_warm.dart';
+
 /// What S2's frame keeps from one frame to the next: the last view matrix
 /// (motion vectors, the previous view-projection), the scene's own clock
 /// and each agent's last world matrix (BufferObject's previous world).
@@ -274,8 +276,10 @@ class BuildFrame {
 
   ShaderIndex get index => builder.index;
 
-  /// The builder's prefs at this frame's render size (RenderPrefs
-  /// .atHeight: settings left to the size take its defaults).
+  /// The builder's prefs at the view's size (RenderPrefs.atHeight:
+  /// settings left to the size take its defaults; the view's, not the size
+  /// a render scale works it out at, or a lower scale would bring the
+  /// costlier settings back).
   late final RenderPrefs prefs = builder
       .prefsFor(source)
       .atHeight(builder.height);
@@ -584,25 +588,6 @@ EnvLight _light(Map<String, _LightMemo> memos, SceneAgent a) {
   return light;
 }
 
-/// The back buffer for a window of [aspect] (width over height) around a
-/// [width] x [height] 3D view: the view grown along the window's longer
-/// side; null for no usable aspect.
-(int, int)? backBufferFor(int width, int height, double aspect) {
-  if (!(aspect > 0) || !aspect.isFinite) return null;
-  if (aspect >= width / height) return ((height * aspect).round(), height);
-  return (width, (width / aspect).round());
-}
-
-/// The 3D view for a window of [width] x [height] pixels: the widest 16:9
-/// that fits it, as Minecraft2.exe's 1280 × 800 window draws a 1280 × 720
-/// view (formats/s2/frame.md "How the post passes bind"); null for an
-/// empty window. [INF the rule beyond that one window]
-(int, int)? viewFor(int width, int height) {
-  if (width < 16 || height < 9) return null;
-  final w = width * 9 <= height * 16 ? width : (height * 16) ~/ 9;
-  return (w, (w * 9) ~/ 16);
-}
-
 /// Builds S2's frame plan from a frame source each frame, pass group by
 /// pass group in Minecraft2.exe's order (formats/s2/frame.md "The frame's
 /// passes"): skinning, local-light shadows, the G-buffer, linear depth and
@@ -655,8 +640,37 @@ class FrameBuilder {
   /// ordered here, for a runner that draws them in pulled form.
   bool rows = false;
 
-  /// The 3D view's render size.
+  /// The 3D view's size in the back buffer; its passes up to SMAA work at
+  /// [workSize] of it.
   int width, height;
+
+  /// The size the 3D view of a frame with [prefs] is worked out at: the
+  /// view's at the prefs' render scale, which our own pass then scales up
+  /// to the view (post_passes.dart); the view's own in a slice cut before
+  /// that pass.
+  (int, int) workSize(RenderPrefs prefs) {
+    if (prefs.renderScale >= RenderPrefs.renderScaleFull ||
+        !index.shaders.containsKey(upscaleRowsShader) ||
+        !index.shaders.containsKey(upscaleColumnsShader)) {
+      return _viewSize(width, height);
+    }
+    return _workSize(prefs.scaled(width), prefs.scaled(height));
+  }
+
+  // Kept while they hold (perf: a record a frame).
+  (int, int) _viewSize(int w, int h) {
+    final v = _view;
+    // alloc: once per view size
+    return v != null && v.$1 == w && v.$2 == h ? v : _view = (w, h);
+  }
+
+  (int, int) _workSize(int w, int h) {
+    final v = _work;
+    // alloc: once per work size
+    return v != null && v.$1 == w && v.$2 == h ? v : _work = (w, h);
+  }
+
+  (int, int)? _view, _work;
 
   /// The back buffer's size: the window's in the exe, which FinalResolve
   /// letterboxes the 3D view into ([fitBackBuffer]).
@@ -786,7 +800,7 @@ class FrameBuilder {
       screens: memory.screens,
       slots: memory.slots,
     );
-    TargetNames.declare(context, backWidth: backWidth, backHeight: backHeight);
+    _declare(context);
     final f = BuildFrame(
       this,
       source,
@@ -805,6 +819,17 @@ class FrameBuilder {
     return context.plan;
   }
 
+  /// The shared targets of a frame on [context]: the light grid sized for
+  /// the view, which the UI views cluster into at the view's size while
+  /// the 3D view fills the tiles of its work size.
+  void _declare(FrameContext context) => TargetNames.declare(
+    context,
+    backWidth: backWidth,
+    backHeight: backHeight,
+    viewWidth: width,
+    viewHeight: height,
+  );
+
   /// A frame of [source]'s current camera on a context of its own, with
   /// the view matrix the next frame keeps; null when no camera shows.
   /// [slots]: the drawn view's (a frame built for its plan); a warm-up's
@@ -816,6 +841,8 @@ class FrameBuilder {
   }) {
     final cam = source.camera;
     if (cam == null) return null;
+    final prefs = prefsFor(source);
+    final (workWidth, workHeight) = workSize(prefs);
     final view = CameraBufferView(
       rotation: cam.rotation,
       position: cam.position,
@@ -824,22 +851,24 @@ class FrameBuilder {
       fovY: cam.fovDegrees * 3.141592653589793 / 240,
       near: cam.near,
       far: cam.far,
+      // The view's shape, whatever the work size rounds to: the picture
+      // scaled up is the view's.
       aspect: width / height,
-      width: width,
-      height: height,
+      width: workWidth,
+      height: workHeight,
       prevView: memory.prevView,
       // The preset's AO resolution, so a preset changed while running
       // moves the main pass's AO lookup with its result's size.
-      hbaoScale: HbaoSettings.scaleOf(prefsFor(source).atHeight(height)),
+      hbaoScale: HbaoSettings.scaleOf(prefs.atHeight(height)),
     );
     final context = FrameContext(
       index,
-      width: width,
-      height: height,
+      width: workWidth,
+      height: workHeight,
       screens: (own ?? memory).screens,
       slots: slots,
     );
-    TargetNames.declare(context, backWidth: backWidth, backHeight: backHeight);
+    _declare(context);
     final frame = context.slots?.frame;
     if (own != null || frame == null) {
       final (block, viewMatrix) = buildBufferCamera(index.members[0]!, view);
@@ -920,74 +949,13 @@ class FrameBuilder {
     }
     if (fresh == null) return const [];
     _seen.addAll(fresh);
-    final context = FrameContext(index, width: width, height: height);
-    TargetNames.declare(context, backWidth: backWidth, backHeight: backHeight);
+    final context = FrameContext(
+      index,
+      width: f.context.width,
+      height: f.context.height,
+    );
+    _declare(context);
     final warm = BuildFrame(this, f.source, context, f.view, f.camera);
     return framePotentialDraws(warm, fresh);
-  }
-}
-
-/// A scene's draws for the runner to make ready (FrameBuilder.warmScene),
-/// listed agent by agent over one frame of the scene: its agents as they
-/// were when it began, its light environment as then.
-class SceneWarm {
-  SceneWarm._(this._builder, this._frame, this._agents, {required bool seen})
-    : _seen = seen;
-  final FrameBuilder _builder;
-  final BuildFrame _frame;
-  final List<SceneAgent> _agents;
-
-  /// Whether listed agents count as seen (FrameBuilder.warmScene's [seen]).
-  final bool _seen;
-  int _next = 0;
-
-  /// The next agent's meshes read so far: an agent's meshes are read one
-  /// at a time before its draws are listed, so one with dozens of meshes
-  /// does not hold a frame's build up (BeaconTown's terrain).
-  int _read = 0;
-
-  /// Whether every agent is listed.
-  bool get done => _next >= _agents.length;
-
-  /// The agents listed so far, by name.
-  final listed = <String>{};
-
-  /// The next agents' draws: until [budgetMs] has passed (at least one
-  /// agent's), or every agent left. Listed agents count as seen, so no
-  /// later frame lists them again (FrameBuilder.potentialDraws).
-  List<DrawPlan> next({double? budgetMs}) {
-    final out = <DrawPlan>[];
-    final sw = Stopwatch()..start();
-    final f = _frame;
-    bool spent() =>
-        budgetMs != null && sw.elapsedMicroseconds >= budgetMs * 1000;
-    while (!done) {
-      final next = _agents[_next];
-      while (_read < next.meshes.length) {
-        try {
-          _builder.assets.read(next.meshes[_read++]);
-        } on Object {
-          // Left to the listing, which names the problem.
-        }
-        if (spent()) return out;
-      }
-      _read = 0;
-      final a = _agents[_next++];
-      listed.add(a.name);
-      try {
-        final draws = meshDrawsOf(f, [a], false);
-        final shadows = meshDrawsOf(f, [a], true);
-        if (draws.isNotEmpty || shadows.isNotEmpty) {
-          if (_seen) _builder._seen.add(a.name);
-          out.addAll(potentialDrawsOf(f, draws, shadows));
-        }
-      } on Object catch (e) {
-        // An agent gone since the warm-up began, or one the slice can't
-        // feed: its first frame makes it ready instead.
-        f.context.warnings.add('${a.name}: not warmed: $e');
-      }
-      if (spent()) break;
-    }
-    return out;
   }
 }
