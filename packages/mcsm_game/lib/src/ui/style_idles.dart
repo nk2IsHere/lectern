@@ -6,7 +6,7 @@
 // ahead of its Style Idle key and cross-fade it by their Incoming and
 // Outgoing curves (formats/s2/chores.md "Style idles").
 import 'package:mcsm_chore/mcsm_chore.dart'
-    show ChoreInst, Curve, ResourceBinding;
+    show ChoreAgentInst, ChoreInst, Curve, ResourceBinding;
 import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet;
 import 'package:mcsm_snap/mcsm_snap.dart';
 
@@ -157,7 +157,13 @@ void registerStyleTransitionSnap(SnapRegistry reg) =>
       },
     );
 
-/// The StyleIdleTransitionsRes bindings of [inst]'s agents with a Style.
+/// The StyleIdleTransitionsRes bindings of [inst]'s agents with a Style,
+/// and through each nested chore's one agent, its own: a nested chore's
+/// transitions start the idle as the chore's do, on the nested chore's
+/// time (the recap's `bg_beaconTown_cs_finishedFreebuild_4` in
+/// `env_previouslyOn_cs_beaconTown_4`: Nell's HappyDefault starts at its
+/// `HappyDefault:Start Transition`, 0.53 s before its key) [ORACLE2 ep202
+/// Previously On debug start].
 Iterable<StyleTransition> styleTransitionsOf(
   GameSession s,
   ChoreInst inst,
@@ -166,10 +172,17 @@ Iterable<StyleTransition> styleTransitionsOf(
   for (final ai in inst.agents) {
     final a = s.scenes.findAgent(ai.sceneAgent);
     if (a == null || !styled(a)) continue;
-    for (final b in ai.bindings) {
-      if (b.resource.typeCrc == styleIdleTransitionsType) {
-        yield StyleTransition(a, b);
-      }
+    yield* _transitionsOf(a, ai);
+  }
+}
+
+Iterable<StyleTransition> _transitionsOf(GameAgent a, ChoreAgentInst ai) sync* {
+  for (final b in ai.bindings) {
+    if (b.resource.typeCrc == styleIdleTransitionsType) {
+      yield StyleTransition(a, b);
+    }
+    for (final n in b.nested?.agents ?? const <ChoreAgentInst>[]) {
+      yield* _transitionsOf(a, n);
     }
   }
 }
