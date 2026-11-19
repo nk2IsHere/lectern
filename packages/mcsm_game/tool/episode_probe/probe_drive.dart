@@ -183,7 +183,11 @@ extension _ProbeDrive on ProbeRun {
     final r = lua(
       'return tostring(rawget(_G, "Menu_Stats_EndEpisodeContinue") ~= nil '
       'and rawget(_G, "Credits_IsPlaying") ~= nil and not Credits_IsPlaying() '
-      'and AgentExists("ui_stats_reference"))',
+      'and AgentExists("ui_stats_reference") '
+      // Only while a menu is up: Menu_Pop with none raises in Menu_Hide
+      // with mbPopping left set, which locks the menu stack for good (the
+      // upsell's wait after the next-time trailer then never ends).
+      'and Menu_GetCurrentMenu() ~= nil and not Menu_StackMemberLocked())',
     );
     if (r.isEmpty || r.first != 'true') {
       statsSince = null;
