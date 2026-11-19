@@ -5,6 +5,8 @@ import 'package:mcsm_jobs/mcsm_jobs.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
+import '../lua/objects.dart' show symbolOfLua;
+
 /// The runtime property sets an agent's T3 meshes give it: each material
 /// instance's `<material name>_runtime.prop` (the T3MaterialData's
 /// `mRuntimePropertiesName`) holds its runtime keys (`mRuntimeName`, the
@@ -43,6 +45,25 @@ class MaterialRuntimeProps {
   }
 
   static final _d3dmesh = RegExp(r'\.d3dmesh$', caseSensitive: false);
+
+  static final _meshKey = symbolOfLua('D3D Mesh');
+  static final _meshListKey = symbolOfLua('D3D Mesh List');
+
+  /// The mesh stems [props] name: `D3D Mesh`, then each of `D3D Mesh List`
+  /// (handles with their file, or the file name itself).
+  static Iterable<String> _propStems(PropSet props) sync* {
+    String? stem(Object? v) => switch (v) {
+      {'file': final String f} => f.replaceFirst(_d3dmesh, ''),
+      final String f when f.contains('.') => f.replaceFirst(_d3dmesh, ''),
+      _ => null,
+    };
+    if (stem(props.get(_meshKey)?.value) case final s?) yield s;
+    if (props.get(_meshListKey)?.value case final List<Object?> list) {
+      for (final v in list) {
+        if (stem(v) case final s?) yield s;
+      }
+    }
+  }
 
   /// Reads [entry]'s meshes and materials as [attach] will, and makes no
   /// set: a scene's preload reads them between frames, so its add finds
@@ -239,9 +260,15 @@ class MaterialRuntimeProps {
       ];
 
   /// Adds the runtime sets of [entry]'s meshes to [props], in mesh then
-  /// material order. [formats/s2/materials.md]
+  /// material order. An agent the game makes at run time (AgentCreate: the
+  /// menus' legend buttons) has no manifest mesh list; its meshes are its
+  /// properties' `D3D Mesh`, then `D3D Mesh List`, as its render object's
+  /// setup reads them, so its keys are there for its setup Lua too
+  /// (LegendButton.lua's `material_ui_base - Move Mesh`).
+  /// [formats/s2/materials.md]
   void attach(SliceAgent entry, PropSet props) {
-    for (final stem in _stems(entry)) {
+    final listed = _stems(entry);
+    for (final stem in listed.isEmpty ? _propStems(props) : listed) {
       final materials = _runtimeOf(stem);
       if (materials == null) continue;
       for (final m in materials) {
