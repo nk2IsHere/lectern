@@ -887,11 +887,14 @@ class FrameBuilder {
   /// (formats/s2/exe.md "Background loads"). [own]: the warm-up keeps its
   /// memos apart from the drawn frames' (a hidden scene's agents share
   /// names with the shown scene's). Null when no camera shows.
-  /// [skip]: agents listed already (by name), left out.
+  /// [skip]: agents listed already (by name), left out. [seen] false: a
+  /// listing ahead of the scene's open (its agents as the slice gives them),
+  /// whose agents still count as new to the scene's frames and own warm-up.
   SceneWarm? warmScene(
     FrameSource source, {
     bool own = false,
     Set<String> skip = const {},
+    bool seen = true,
   }) {
     final made = _frame(source, own: own ? FrameMemory() : null);
     if (made == null) return null;
@@ -899,7 +902,7 @@ class FrameBuilder {
     return SceneWarm._(this, f, [
       for (final a in source.agents)
         if (a.meshes.isNotEmpty && !skip.contains(a.name)) a.frozen,
-    ]);
+    ], seen: seen);
   }
 
   /// [framePotentialDraws] of the agents [f] draws that no frame drew before,
@@ -928,10 +931,14 @@ class FrameBuilder {
 /// listed agent by agent over one frame of the scene: its agents as they
 /// were when it began, its light environment as then.
 class SceneWarm {
-  SceneWarm._(this._builder, this._frame, this._agents);
+  SceneWarm._(this._builder, this._frame, this._agents, {required bool seen})
+    : _seen = seen;
   final FrameBuilder _builder;
   final BuildFrame _frame;
   final List<SceneAgent> _agents;
+
+  /// Whether listed agents count as seen (FrameBuilder.warmScene's [seen]).
+  final bool _seen;
   int _next = 0;
 
   /// The next agent's meshes read so far: an agent's meshes are read one
@@ -971,7 +978,7 @@ class SceneWarm {
         final draws = meshDrawsOf(f, [a], false);
         final shadows = meshDrawsOf(f, [a], true);
         if (draws.isNotEmpty || shadows.isNotEmpty) {
-          _builder._seen.add(a.name);
+          if (_seen) _builder._seen.add(a.name);
           out.addAll(potentialDrawsOf(f, draws, shadows));
         }
       } on Object catch (e) {

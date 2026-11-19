@@ -25,6 +25,7 @@ export 'src/input/qte_probe.dart';
 export 'src/look/material_runtime_props.dart';
 export 'src/look/runtime_frame_source.dart';
 export 'src/look/runtime_particles.dart';
+export 'src/look/slice_frame_source.dart';
 export 'src/lua/containers.dart';
 export 'src/lua/objects.dart';
 export 'src/lua/script_manager.dart';

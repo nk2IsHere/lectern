@@ -555,12 +555,7 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
       if (!memo.read ||
           !identical(list, memo.listKey) ||
           !identical(one, memo.oneKey)) {
-        final made =
-            _meshes(keys) ??
-            <String>[
-              for (final m in (a.json['meshes'] as List?) ?? const [])
-                if (m is Map && m['mesh'] is String) _stem(m['mesh'] as String),
-            ];
+        final made = meshStems(keys, a);
         // The last list again while it names the same meshes: the builder
         // keeps its boxes, rig shapes and palettes by the list (perf).
         final had = memo.meshes;
@@ -615,6 +610,15 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
       .._texturesOf = texturesOf
       .._swapsAt = -1;
   }
+
+  /// The meshes agent [a] draws with [keys]: [_meshes], else its manifest
+  /// entry's.
+  static List<String> meshStems(KeyValue keys, SliceAgent a) =>
+      _meshes(keys) ??
+      <String>[
+        for (final m in (a.json['meshes'] as List?) ?? const [])
+          if (m is Map && m['mesh'] is String) _stem(m['mesh'] as String),
+      ];
 
   /// The meshes the agent's render object follows now: its `D3D Mesh`, then
   /// each of its `D3D Mesh List` (Lua swaps them with AgentSetProperty,
