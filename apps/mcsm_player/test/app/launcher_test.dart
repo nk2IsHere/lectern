@@ -60,6 +60,10 @@ void main() {
   testWidgets('a later episode offers the earlier episodes\' choices', (
     tester,
   ) async {
+    // Tall enough for the whole list: a tap on a row scrolled out misses.
+    tester.view.physicalSize = const Size(900, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final picked = <String?>[];
     await tester.pumpWidget(
       MaterialApp(
