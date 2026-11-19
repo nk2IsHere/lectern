@@ -1,0 +1,45 @@
+// MCSM_FRAME_LOG=<file>: a line per display frame's tick (the monotonic
+// time it was entered, the frame's vsync time, the game time, and whether
+// it returned at once) and per engine frame timing (vsync start, build
+// start and finish, raster start and finish), all on the engine's
+// monotonic clock, to tell which thread held a long gap: a late vsync or a
+// long raster names the raster thread, ticks missing with timings present
+// the UI isolate, both missing the platform thread.
+import 'dart:developer' show Timeline;
+import 'dart:io';
+import 'dart:ui' show FramePhase, FrameTiming;
+
+class FrameLog {
+  FrameLog._(this._out);
+
+  /// The log, when MCSM_FRAME_LOG names a file; null otherwise.
+  static FrameLog? open() => switch (Platform.environment['MCSM_FRAME_LOG']) {
+    final String path when path.isNotEmpty => FrameLog._(
+      File(path).openSync(mode: FileMode.write),
+    ),
+    _ => null,
+  };
+
+  final RandomAccessFile _out;
+
+  // alloc-cold: a diagnostic run's log only
+  void tick(Duration vsync, double gameTime, String how) =>
+      _out.writeStringSync(
+        'tick ${Timeline.now} ${vsync.inMicroseconds} '
+        '${gameTime.toStringAsFixed(4)} $how\n',
+      );
+
+  // alloc-cold: a diagnostic run's log only
+  void timings(List<FrameTiming> ts) {
+    for (final t in ts) {
+      _out.writeStringSync(
+        'timing ${t.timestampInMicroseconds(FramePhase.vsyncStart)} '
+        '${t.timestampInMicroseconds(FramePhase.buildStart)} '
+        '${t.timestampInMicroseconds(FramePhase.buildFinish)} '
+        '${t.timestampInMicroseconds(FramePhase.rasterStart)} '
+        '${t.timestampInMicroseconds(FramePhase.rasterFinish)} '
+        '${t.frameNumber}\n',
+      );
+    }
+  }
+}

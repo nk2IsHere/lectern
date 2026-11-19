@@ -45,6 +45,7 @@ import '../platform/viewport.dart';
 import '../platform/window_focus.dart';
 import '../run_trace.dart';
 import '../session/session.dart';
+import 'frame_log.dart';
 
 part 'log_overlay.dart';
 part 'panel_dock.dart';
@@ -260,6 +261,7 @@ class _PlayerAppState extends State<PlayerApp>
   final _sceneKey = GlobalKey();
 
   void _timings(List<FrameTiming> ts) {
+    _frameLog?.timings(ts);
     if (ts.isNotEmpty) _raster = ts.last.rasterDuration.inMicroseconds / 1000;
     widget.debug.profiler?.timings(ts);
   }
@@ -581,6 +583,9 @@ class _PlayerAppState extends State<PlayerApp>
   /// Wall-clock gaps between ticks (ms): the UI isolate's frame times.
   final _gaps = <double>[];
 
+  /// MCSM_FRAME_LOG's ticks and engine frame timings (frame_log.dart).
+  final _frameLog = FrameLog.open();
+
   Future<void> _tick(Duration now) async {
     // Should the OS call an unattended app hidden (its window covered, off
     // its Space), Flutter stops scheduling frames: each frame then asks for
@@ -605,6 +610,7 @@ class _PlayerAppState extends State<PlayerApp>
         (s.renderer?.fresh ?? false)) {
       setState(() {});
     }
+    _frameLog?.tick(now, s.runtime.time, _busy ? 'busy' : 'run');
     if (_busy) return;
     if (_paceTicks++ & 127 == 0) _pace.intervalUs = _frameMicros();
     final paced =
