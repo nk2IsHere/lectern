@@ -115,3 +115,15 @@ What is left over 100 ms, and how much of it is the game's own work on its frame
 | the menu from the pause menu | 190 ms | 68 ms of setup | 28 ms of clip loads, ~45 ms of snapshot, 21 ms of apply |
 | the recap's BeaconTown again | 108 ms | the open's tick (~90 ms) | |
 | the boot's first scene | 1.9–2.1 s | 0.2 s of setup | the first load of its meshes and textures (warm-up 1.25 s), the add's wait for its heads (0.27 s) |
+
+## Stage 4 (`s11-*`; `routes/menu-newgame.jsonl`: run 20261119-010750's route to the menu at 178 s, then `Menu_StartEpisode(2)` from a probe chunk at 180 s)
+
+The snapshot of a big open was not the wait it seemed: `tool/snap_size.dart` gives `adv_beaconTownDamaged`'s open frame 5,370 property-set changes (32,000 keys), 760 of them sets still exactly their manifest entry (8,800 keys), and a copy to another isolate of 10–26 ms; in a profiled run the UI waited 12 ms beyond the sim's tick (the 65 of an earlier run was that run's), and applied it in 13–41 ms. Sending the manifest sets by entry would save a few milliseconds, so it was not done.
+The menu's predictions now come first: a pause menu's or a menu's prediction ranks over the game's own preloads and over a scene some dialog loads, goes before the shown scene's own re-listing (set aside and resumed), takes three times the warm-up budget, and keeps its host; a prediction with nothing to draw (the recap's own scene) holds no slot; the game's preloads are held while the scene shown when they came is open; the menu's characters' props and base layers are read ahead; the slice listing makes an agent's keys at their first read.
+
+| Switch | Before stage 1 | Stage 3 | Now |
+|---|---|---|---|
+| the menu from the pause menu | 3,077 | 183–192 | 141–158 |
+| a new game's first scene from the menu | — | 433 (+211 its first frame) | 100 (+235 its first frame) |
+
+Not done: the first frame of a predicted scene (its record of every new draw, 180–200 ms after a new game) and the long frames inside a scene (`render.record` held outside its passes, `sim.extract` after an idle collection, `g.flush1`).
