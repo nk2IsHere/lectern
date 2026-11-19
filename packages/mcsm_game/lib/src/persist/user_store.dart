@@ -94,7 +94,8 @@ class UserStore {
       _write('$dir/bundles/${_file(lower)}.json', {
         'name': lower,
         'entries': {
-          for (final e in entries.entries) e.key: propSetJson(e.value),
+          for (final e in entries.entries)
+            e.key: propSetJson(e.value, embedded: (m) => s.embeddedSets[m]),
         },
         if (s.resources.saveGames[lower] case final save?)
           'save': _saveJson(save),
@@ -104,7 +105,11 @@ class UserStore {
           ? s.prefs
           : s.runtime.props.resource(lower);
       if (set == null) return false;
-      final json = propSetJson(set, parents: false);
+      final json = propSetJson(
+        set,
+        parents: false,
+        embedded: (m) => s.embeddedSets[m],
+      );
       if (identical(set, s.prefs) && s.godMode) {
         // The debug god mode's own "Enable God Mode" write stays out.
         final god = hex64(symbolOfLua('Enable God Mode'));
@@ -191,20 +196,62 @@ class UserStore {
 
 /// [set]'s own keys in the slice's `.prop.json` shape; with [parents], its
 /// resource parents by file (a live runtime parent isn't a resource: a
-/// loaded save restores own keys only).
-Map<String, Object?> propSetJson(PropSet set, {bool parents = true}) => {
+/// loaded save restores own keys only). A PropertySet value (a key's, or a
+/// container element's) is written from its live set when Lua reached it
+/// ([embedded]: the session's embedded sets): Lua edits that set in place,
+/// as the exe edits the embedded set itself, so its JSON alone is stale
+/// (Build.lua's SaveData fills the slot value "Free Build - User Data"
+/// through `SaveLoad_GetSlotValue`'s set) [LOCAL Build.lua, SaveLoad.lua].
+Map<String, Object?> propSetJson(
+  PropSet set, {
+  bool parents = true,
+  PropSet? Function(Map<Object?, Object?>)? embedded,
+}) => {
   'flags': set.flags,
   'parents': [
     if (parents)
       for (final p in set.parents)
         if (!p.name.contains(':')) {'file': p.name},
   ],
-  'props': [
-    for (final k in set.ownKeys)
-      {
-        'type': set.own(k)!.type,
-        'key': {r'$sym': hex64(k)},
-        'value': set.own(k)!.value,
-      },
-  ],
+  'props': _propsJson(set, embedded),
 };
+
+List<Object?> _propsJson(
+  PropSet set,
+  PropSet? Function(Map<Object?, Object?>)? embedded,
+) => [
+  for (final k in set.ownKeys)
+    {
+      'type': set.own(k)!.type,
+      'key': {r'$sym': hex64(k)},
+      'value': _valueJson(
+        set.own(k)!.value,
+        embedded,
+        set: set.own(k)!.type == 'PropertySet',
+      ),
+    },
+];
+
+/// [v] with every PropertySet in it ([set]: [v] is one) taken from its
+/// live set, if any.
+Object? _valueJson(
+  Object? v,
+  PropSet? Function(Map<Object?, Object?>)? embedded, {
+  bool set = false,
+}) {
+  if (embedded == null) return v;
+  if (v is Map<Object?, Object?>) {
+    if (set || v[r'$type'] == 'PropertySet') {
+      if (embedded(v) case final live?) {
+        return {
+          for (final e in v.entries)
+            if (e.key != 'props') e.key: e.value,
+          'props': _propsJson(live, embedded),
+        };
+      }
+    }
+    return {for (final e in v.entries) e.key: _valueJson(e.value, embedded)};
+  }
+  if (v is List<Object?>) return [for (final e in v) _valueJson(e, embedded)];
+  return v;
+}

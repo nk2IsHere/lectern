@@ -387,6 +387,47 @@ void main() {
     expect(s.scenes.findAgent('Other')!.hidden, isTrue);
   });
 
+  test('a slot value that is a PropertySet keeps what Lua made in it '
+      '(Build.lua\'s SaveData: an element inserted without a value, filled '
+      'through the sets PropertyGet returns) through Save and a new '
+      'session', () {
+    final dir = Directory.systemTemp.createTempSync('mcsm_store');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final a = SessionFixture(prepare: prepare, store: UserStore(dir.path));
+    addTearDown(a.close);
+    a.session.loadScript('level.lua');
+    a.tick(2);
+    a.run('''
+      local name = "logical:<User>/saveslot1.bundle"
+      Create(name, true)
+      local b = Load(name)
+      local meta = BundleCreateResource(b, "metadata_slot.prop")
+      PropertyCreate(meta, "obj_freebuild_statue", "PropertySet")
+      local prop = PropertyGet(meta, "obj_freebuild_statue")
+      PropertyCreate(prop, "Free Build - User Data", "DCArray<PropertySet>")
+      local data = PropertyGet(prop, "Free Build - User Data")
+      ContainerInsertElement(data)
+      local e = ContainerGetElement(data, ContainerGetNumElements(data) - 1)
+      PropertyCreate(e, "Block", "PropertySet")
+      PropertyCreate(PropertyGet(e, "Block"), "Item", "String", "stone")
+      PropertySet(meta, "obj_freebuild_statue", prop)
+      rec(ContainerGetNumElements(data), Save(b))
+    ''');
+    expect(a.out.last, '1 true');
+    final b = SessionFixture(prepare: prepare, store: UserStore(dir.path));
+    addTearDown(b.close);
+    b.out.clear();
+    b.run('''
+      local b = Load("logical:<User>/saveslot1.bundle")
+      local meta = BundleGetResource(b, "metadata_slot.prop")
+      local prop = PropertyGet(meta, "obj_freebuild_statue")
+      local data = PropertyGet(prop, "Free Build - User Data")
+      local e = ContainerGetElement(data, 0)
+      rec(ContainerGetNumElements(data), PropertyGet(PropertyGet(e, "Block"), "Item"))
+    ''');
+    expect(b.out, ['1 stone']);
+  });
+
   test('without Save() nothing reaches the disk; a missing store dir is '
       'an empty store', () {
     final dir = Directory.systemTemp.createTempSync('mcsm_store');
