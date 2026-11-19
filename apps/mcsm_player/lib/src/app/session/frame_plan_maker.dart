@@ -112,16 +112,37 @@ class FramePlanMaker implements PlanMaker {
   /// scene's.
   final _warms = <String, SceneWarm>{};
 
-  /// The next of [scene]'s draws to make ready while it is added and not
-  /// shown, listed until [budgetMs] has passed (at least one agent's), and
-  /// whether every agent is listed. The first call begins the warm-up from
-  /// the shown camera; no camera: nothing, done.
+  /// The next of [scene]'s draws to make ready before it shows, listed
+  /// until [budgetMs] has passed (at least one agent's), and whether every
+  /// agent is listed: while the game has it open (added and not shown, or
+  /// shown, after its switch) its agents as the game has them, from the
+  /// shown camera, or the slice's camera while none shows; while the game
+  /// has not opened it yet (a scene it is about to open), its agents as the
+  /// slice gives them (SliceFrameSource), which the frames and the warm-up
+  /// after its open still count as new.
   @override
   (List<DrawPlan>, bool) warmNext(String scene, double budgetMs) {
     final key = scene.toLowerCase();
+    if (!view.active.any((s) => s.name.toLowerCase() == key)) {
+      final w =
+          _ahead[key] ??
+          builder.warmScene(
+            SliceFrameSource(view.slice, scene, prefs: () => source.prefs),
+            own: true,
+            seen: false,
+          );
+      if (w == null) return (const [], true);
+      _ahead[key] = w;
+      final draws = w.next(budgetMs: budgetMs);
+      // Listed whole: its keys and memos go.
+      if (w.done) _ahead.remove(key);
+      return (draws, w.done);
+    }
+    // Opened since: its own warm-up begins.
+    _ahead.remove(key);
     var w = _warms[key];
     if (w == null) {
-      final own = RuntimeFrameSource(
+      final own = _OpenWarmSource(
         view.runtime,
         // A hidden shown scene (the pause menu's SceneHide) draws no 3D
         // view: the frame is its UI scenes alone.
@@ -129,11 +150,30 @@ class FramePlanMaker implements PlanMaker {
         scene: scene,
         step: 0,
       );
-      w = builder.warmScene(own, own: true);
-      if (w == null) return (const [], true);
-      _warms[key] = w;
+      final made = builder.warmScene(own, own: true);
+      if (made == null) return (const [], true);
+      _warms[key] = w = made;
     }
     final draws = w.next(budgetMs: budgetMs);
     return (draws, w.done);
   }
+
+  /// Each listing of a scene the game has not opened yet ([warmNext]), by
+  /// lower-case file, until it is listed whole or opens.
+  final _ahead = <String, SceneWarm>{};
+}
+
+/// An open scene's warm-up source: the shown camera, or the slice's camera
+/// while none shows (a scene added under a menu or a black-out), so a
+/// warm-up never ends with nothing listed for want of a camera.
+class _OpenWarmSource extends RuntimeFrameSource {
+  _OpenWarmSource(
+    super.runtime, {
+    required super.cameraView,
+    super.scene,
+    super.step,
+  });
+
+  @override
+  CameraState? get camera => super.camera ?? SliceFrameSource.camera0;
 }

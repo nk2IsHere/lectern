@@ -486,9 +486,14 @@ class RenderHost {
   void ahead(String scene) {
     final key = scene.toLowerCase();
     if (!_paced || _remote == null || _aheadDone.contains(key)) return;
+    _queue(scene);
+  }
+
+  void _queue(String scene, {bool first = false}) {
+    final key = scene.toLowerCase();
     if (_ahead?.toLowerCase() == key || _aheadWaiting.contains(key)) return;
     if (_ahead != null) {
-      _aheadWaiting.add(key);
+      first ? _aheadWaiting.insert(0, key) : _aheadWaiting.add(key);
       return;
     }
     _ahead = scene;
@@ -500,16 +505,50 @@ class RenderHost {
       ..start();
   }
 
-  /// A scene no longer added: its background warm-up stops.
+  /// A scene the game is about to open ([scene]: its ScenePreload, or a
+  /// scene its dialogs or scripts open next): its draws made ready over the
+  /// frames as [ahead] makes an added scene's, its agents as the slice
+  /// gives them until it opens (FramePlanMaker.warmNext), so its switch
+  /// holds no warm-up ([warm]). Each once, after the added scenes waiting.
+  void predict(String scene) {
+    final key = scene.toLowerCase();
+    if (!_paced || _remote == null || _aheadDone.contains(key)) return;
+    if (_predictReady.contains(key) || !_predicted.add(key)) return;
+    _queue(scene);
+  }
+
+  /// Scenes [predict]ed and not opened since, those of them listed and made
+  /// ready whole, and the scenes [warm] made ready at a switch (lower-case).
+  final _predicted = <String>{},
+      _predictReady = <String>{},
+      _switched = <String>{};
+
+  /// The 3D scenes the game has open (lower-case), as the last [dropAhead]
+  /// gave them.
+  var _open = const <String>{};
+
+  /// A scene no longer added: its background warm-up stops (not a
+  /// [predict]ed one the game has yet to open).
   void dropAhead(Set<String> active) {
-    _aheadWaiting.removeWhere((s) => !active.contains(s));
-    if (_ahead case final a? when !active.contains(a.toLowerCase())) {
+    _open = active;
+    _predicted.removeWhere(active.contains);
+    bool gone(String s) => !active.contains(s) && !_predicted.contains(s);
+    _aheadWaiting.removeWhere(gone);
+    if (_ahead case final a? when gone(a.toLowerCase())) {
       _endAhead(a, 'dropped');
     }
   }
 
   void _endAhead(String scene, String how) {
-    _aheadDone.add(scene.toLowerCase());
+    final key = scene.toLowerCase();
+    // A predicted scene listed whole before its open: its switch holds no
+    // warm-up, and its own warm-up runs after it ([warm]).
+    if (_predicted.contains(key) && !_open.contains(key)) {
+      _predicted.remove(key);
+      if (how == 'ready') _predictReady.add(key);
+    } else {
+      _aheadDone.add(key);
+    }
     _ahead = null;
     _aheadListing = _aheadPreparing = false;
     _aheadDraws.clear();
@@ -517,7 +556,7 @@ class RenderHost {
       'ahead $scene $how: $_aheadCount draws in '
       '${_aheadClock.elapsedMilliseconds} ms',
     );
-    if (_aheadWaiting.isNotEmpty) ahead(_aheadWaiting.removeAt(0));
+    if (_aheadWaiting.isNotEmpty) _queue(_aheadWaiting.removeAt(0));
   }
 
   /// One frame's background warm-up: the next agents listed on the build
@@ -580,9 +619,24 @@ class RenderHost {
   /// at the wall clock"). Timed as `load.warm`.
   Future<void> warm(String scene) async {
     final sw = Stopwatch()..start();
+    final key = scene.toLowerCase();
+    // Made ready whole before its open ([predict]), or shown before (a
+    // recap's scene again): what its agents as the game set them up draw
+    // beyond that is made ready after the switch, in the background, and
+    // by each frame for the agents it draws first, as at a cut.
+    final ready = _predictReady.remove(key), again = !_switched.add(key);
+    if (_ahead?.toLowerCase() != key && (ready || again)) {
+      _queue(scene, first: true);
+      onTiming?.call('load.warm', sw.elapsedMicroseconds / 1000);
+      _log(
+        'warm-up $scene: made ready before its '
+        '${ready ? 'open' : 'last switch'}; the rest after it',
+      );
+      return;
+    }
     // A scene shown once is ready: no background warm-up when it is
     // added again or hidden behind the next one.
-    _aheadDone.add(scene.toLowerCase());
+    _aheadDone.add(key);
     // A background warm-up of the scene: what it listed and did not make
     // ready yet goes first; the listing goes on from where it was.
     final early = <DrawPlan>[];

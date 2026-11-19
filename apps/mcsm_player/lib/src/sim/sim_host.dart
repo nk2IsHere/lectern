@@ -219,6 +219,13 @@ class SimHost {
         }
       }
     }
+    // The open scenes' reads ahead (and the player's loads ahead of the
+    // scenes they lead to) began at their opens, before the snapshot.
+    if (restored != null) {
+      for (final sc in game.scenes.active) {
+        game.readAheadFrom(sc.name);
+      }
+    }
     game.onFrameTime = qteProbe(game, (m) => log('qte: $m'));
     // --render-quality pins what Project.lua passes (RenderSetCurQualityLevel)
     // (a restored game has its pin and level from the snapshot).

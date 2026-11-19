@@ -85,8 +85,18 @@ class Session {
       // all synchronous (workers, paced turns), and its event log lines
       // would land a few frames later, as the capture loop ran on.
       if (_args.capture != null) await f;
+      // Its draws made ready before its open (real time).
+      if (_args.prewarm) renderer?.predict(r);
     }
     view.preloadRequests.clear();
+    // Scenes the game is about to open (GameView.upcoming): their hosts
+    // and draws ahead, in real time only.
+    for (final r in view.upcoming) {
+      if (_args.capture != null || !_is3d(r)) continue;
+      hosts.preload(r).ignore();
+      if (_args.prewarm) renderer?.predict(r);
+    }
+    view.upcoming.clear();
     final target = _target();
     final shown = hosts.current;
     final sw = Stopwatch()..start();
