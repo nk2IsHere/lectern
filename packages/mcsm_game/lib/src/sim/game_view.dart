@@ -110,6 +110,10 @@ class GameView {
   final visibilityChanged = <String>{};
   final preloadRequests = <String>[];
 
+  /// Scenes the game is about to open (FrameSnapshot.upcoming), since the
+  /// player last drained them.
+  final upcoming = <String>[];
+
   /// Lua's cursor moves of the last frame.
   List<(double, double)> cursorSets = const [];
 
@@ -187,6 +191,7 @@ class GameView {
     propertyAgents.addAll(f.propertyAgents);
     visibilityChanged.addAll(f.visibilityChanged);
     preloadRequests.addAll(f.preloadRequests);
+    upcoming.addAll(f.upcoming);
     cursorSets = f.cursorSets;
     textureOverrideVersion = f.textureVersion;
     if (f.textures case final t?) _textures = t;

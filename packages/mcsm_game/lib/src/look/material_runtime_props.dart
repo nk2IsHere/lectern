@@ -32,6 +32,9 @@ class MaterialRuntimeProps {
   void warmRigs() => _assets.warmRigs();
 
   /// [entry]'s meshes' stems, in its mesh order.
+  /// [entry]'s mesh stems as its manifest lists them.
+  static Iterable<String> stemsOf(SliceAgent entry) => _stems(entry);
+
   static Iterable<String> _stems(SliceAgent entry) sync* {
     for (final m in (entry.json['meshes'] as List?) ?? const []) {
       if (m is! Map || m['mesh'] is! String) continue;

@@ -10,6 +10,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_jobs/mcsm_jobs.dart';
 import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
@@ -176,10 +177,48 @@ class DrawnAgents {
     return frustumPlanes(vp);
   }
 
+  /// Reads [stems]' bounds on [pool]'s background workers for the view
+  /// tests to come (a scene about to open: the first render step after its
+  /// open read ~0.15 s of heads for `adv_beaconTownDamaged`). Fills the
+  /// cache only: the bounds are the file's either way.
+  // alloc-cold: once per scene about to open
+  void readAhead(Iterable<String> stems, JobPool pool) {
+    final want = [
+      for (final s in stems.toSet())
+        if (!_bounds.containsKey(s) && _readingAhead.add(s)) s,
+    ];
+    for (var at = 0; at < want.length; at += 64) {
+      final part = want.sublist(at, math.min(at + 64, want.length));
+      pool
+          .run(
+            _boundsJob(_meshDir, part),
+            priority: JobPriority.background,
+            label: 'mesh bounds',
+          )
+          .then((boxes) {
+            for (var i = 0; i < part.length; i++) {
+              _bounds[part[i]] ??= boxes[i] ?? _noBox;
+            }
+          }, onError: (Object _) {})
+          .whenComplete(() => _readingAhead.removeAll(part));
+    }
+  }
+
+  final _readingAhead = <String>{};
+
+  /// The worker's half of [readAhead] (static: it must not capture this).
+  static List<Float64List?> Function() _boundsJob(
+    String dir,
+    List<String> stems,
+  ) =>
+      () => [for (final s in stems) _boundsOf(dir, s)];
+
+  Float64List? _readBounds(String stem) => _boundsOf(_meshDir, stem);
+
   /// A mesh's stored bounds from its glb's head (the binary chunk is not
   /// read).
-  Float64List? _readBounds(String stem) {
-    final f = File('$_meshDir/$stem.glb');
+  static Float64List? _boundsOf(String meshDir, String stem) {
+    final f = File('$meshDir/$stem.glb');
     if (!f.existsSync()) return null;
     final raf = f.openSync();
     try {

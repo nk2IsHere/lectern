@@ -370,6 +370,10 @@ class FrameExtractor {
         ? const <String>[]
         : [...game.preloadRequests];
     game.preloadRequests.clear();
+    final upcoming = game.upcoming.isEmpty
+        ? const <String>[]
+        : [...game.upcoming];
+    game.upcoming.clear();
     final cursorSets = _cursorSets.isEmpty
         ? const <(double, double)>[]
         : [..._cursorSets];
@@ -433,6 +437,7 @@ class FrameExtractor {
       propertyAgents: newViews,
       visibilityChanged: visibility,
       preloadRequests: preloads,
+      upcoming: upcoming,
       cameraCurrent: rt.camera.current,
       rendered: game.render.drawn,
       sliceEnded: game.sliceEnded,

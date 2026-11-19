@@ -63,7 +63,9 @@ void bindSceneApi(LuaContext ctx) {
     if (s.slice.jobs case final pool? when p != null) {
       s.materialRuntime?.preloadScene(scene.name, pool, p.defer);
     }
-    s.readAheadFrom(scene.name);
+    s
+      ..readAheadFrom(scene.name)
+      ..readBoundsAhead(scene.name);
     final entry = s.slice.agent(scene.name, scene: scene.name);
     if (p == null || entry == null) return 0;
     final dlg = s.slice.agentValueOf(entry, 'Scene - Dialog');

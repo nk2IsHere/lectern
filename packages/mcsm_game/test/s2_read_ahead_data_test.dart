@@ -36,4 +36,20 @@ void main() {
     );
     expect(from('ui_notification.scene'), isEmpty);
   }, skip: skip);
+
+  // Ep202's recap ends in a script node that runs Game_EndScene(
+  // "BeaconTownDamaged"): the scene that script opens is read ahead too.
+  final ep202 =
+      Platform.environment['MCSM_S2_EP202_SLICE'] ??
+      mcsmPath('converted/s2/slices/ep202');
+  test(
+    'a dialog script node names the next scene',
+    () {
+      final g = GameSession(ep202, timeSeed: 5);
+      expect(scenesLoadedFrom(g.slice, g.dialogs, 'adv_previouslyOn.scene'), [
+        'adv_beaconTownDamaged.scene',
+      ]);
+    },
+    skip: File('$ep202/manifest.json').existsSync() ? false : 'no Ep202 slice',
+  );
 }

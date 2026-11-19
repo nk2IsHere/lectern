@@ -118,6 +118,7 @@ final class FrameSnapshot {
     this.propertyAgents = const [],
     this.visibilityChanged = const [],
     this.preloadRequests = const [],
+    this.upcoming = const [],
     this.cameraCurrent,
     this.rendered = true,
     this.sliceEnded,
@@ -178,6 +179,10 @@ final class FrameSnapshot {
   /// Agents whose visibility the game changed; scenes `ScenePreload` asked
   /// for.
   final List<String> visibilityChanged, preloadRequests;
+
+  /// Scenes the game is about to open (GameSession.upcoming): the player
+  /// loads them ahead. Not game state.
+  final List<String> upcoming;
 
   final CameraView? cameraCurrent;
   final bool rendered;

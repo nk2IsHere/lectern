@@ -267,7 +267,9 @@ extension GameSessionReadAhead on GameSession {
     if (m == null || p == null || pool == null) return;
     p.defer(() {
       for (final next in scenesLoadedFrom(slice, dialogs, scene)) {
+        if (!upcoming.contains(next)) upcoming.add(next);
         m.readAhead(next, pool, p.defer);
+        readBoundsAhead(next);
         // Its agents' props, skeletons and base layers and its preload
         // package's chores, as its ScenePreload asks (else they load in
         // the add's tick, which no longer waits for the heads).
@@ -277,14 +279,35 @@ extension GameSessionReadAhead on GameSession {
       }
     });
   }
+
+  // alloc-cold: once per scene preloaded or about to open
+  /// [scene]'s meshes' bounds read ahead on the background workers for
+  /// the view tests after its open (DrawnAgents.readAhead), once its
+  /// entries are decoded: a scene about to open or preloaded.
+  void readBoundsAhead(String scene) {
+    final d = drawnAgents, pool = slice.jobs;
+    if (d == null || pool == null) return;
+    final agents = [...slice.sceneAgents(scene)];
+    slice
+        .prefetchAgentJson(agents, priority: JobPriority.background)
+        .then(
+          (_) => d.readAhead([
+            for (final a in agents) ...MaterialRuntimeProps.stemsOf(a),
+          ], pool),
+          onError: (Object _) {},
+        );
+  }
 }
 
+// alloc-cold: once per scene open, add or preload
 /// The scenes [scene]'s dialogs (its `Dialog to Scene Map` entries in
 /// `logic_game_locations.prop`) load when one of their nodes ends: each
 /// node's `Game - Load Script On End` (Game.lua's OnStartNode preloads or
 /// adds its script's scene, Game_PreloadAndAddScene) through the `Script
-/// to Scene Map`. Read from the slice's files, so the game's own property
-/// sets stay as they are.
+/// to Scene Map`, and the scripts their script nodes name (the recap's
+/// last node runs `Game_EndScene( "BeaconTownDamaged" )`, which loads that
+/// script and opens its scene). Read from the slice's files, so the game's
+/// own property sets stay as they are.
 List<String> scenesLoadedFrom(
   SliceIndex slice,
   DialogLibrary dialogs,
@@ -307,6 +330,7 @@ List<String> scenesLoadedFrom(
       continue;
     }
     for (final n in dialogs.byName(e[0] as String)?.nodes ?? const []) {
+      if (n is ScriptNode) _scenesNamedIn(n.script, scenes, name, out);
       final script = n.props.user?[_loadScriptKey]?.value;
       if (script is! String || script.isEmpty) continue;
       final stem = script.replaceFirst(
@@ -320,3 +344,26 @@ List<String> scenesLoadedFrom(
 }
 
 final _loadScriptKey = symbolOfLua('Game - Load Script On End');
+
+// alloc-cold: once per scene open, add or preload
+/// The scenes [script]'s string literals name as scripts ([scenes]: the
+/// `Script to Scene Map`) into [out], but [self] (a retry's reload of the
+/// scene, open already).
+void _scenesNamedIn(
+  String script,
+  Map<Object?, Object?> scenes,
+  String self,
+  Set<String> out,
+) {
+  for (final m in _quoted.allMatches(script)) {
+    final stem = m[1]!.replaceFirst(_luaExtension, '');
+    if (scenes[stem] case final String next when next.toLowerCase() != self) {
+      out.add(next);
+    }
+  }
+}
+
+final _luaExtension = RegExp(r'\.lua$', caseSensitive: false);
+
+/// A Lua string literal in double quotes.
+final _quoted = RegExp(r'"([^"\\]+)"');

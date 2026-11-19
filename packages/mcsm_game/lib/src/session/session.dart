@@ -591,6 +591,12 @@ class GameSession implements SceneHooks {
   /// player drains them to build each scene's host ahead of its open.
   final preloadRequests = <String>[];
 
+  /// Scenes the game is about to open, as their reads ahead begin
+  /// (GameSessionReadAhead.readAheadFrom): the player loads their hosts and
+  /// draws ahead too. Not game state: no snapshot holds it, and nothing in
+  /// the game reads it.
+  final upcoming = <String>[];
+
   /// Scenes whose music drifts across the scene change
   /// (`SoundStartMusicDriftForSceneChange`, the music track's +0x3c): a
   /// non-bottom track keeps playing instead of pausing. Cleared when the

@@ -22,14 +22,14 @@
       "sdk": 10
     },
     "packages/mcsm_game": {
-      "new": 494,
-      "literal": 615,
-      "string": 418,
-      "closure": 541,
+      "new": 493,
+      "literal": 610,
+      "string": 414,
+      "closure": 540,
       "box": 184,
-      "iterate": 272,
+      "iterate": 271,
       "async": 7,
-      "dynamic": 4,
+      "dynamic": 2,
       "sdk": 165
     },
     "packages/mcsm_jobs": {
