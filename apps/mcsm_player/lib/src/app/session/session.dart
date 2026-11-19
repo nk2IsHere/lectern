@@ -78,6 +78,15 @@ class Session {
   /// current one (loading it now when no preload covered it: the game's
   /// own black-out hides the wait), and drops the hosts of closed scenes.
   Future<void> syncHosts() async {
+    // The scenes open now first: a predicted scene opened this frame is
+    // kept before this frame's predictions (the next recap scene's preload
+    // comes with the current one's open) could replace it.
+    if (renderer case final s? when _args.prewarm) {
+      s.dropAhead({
+        for (final sc in view.active)
+          if (_is3d(sc.name)) sc.name.toLowerCase(),
+      });
+    }
     for (final r in view.preloadRequests) {
       if (!_is3d(r)) continue;
       final f = hosts.preload(r);
@@ -129,10 +138,6 @@ class Session {
     // background): S2's renderer makes it ready over the frames before
     // its switch, as the exe loads it then.
     if (renderer case final s? when _args.prewarm) {
-      s.dropAhead({
-        for (final sc in view.active)
-          if (_is3d(sc.name)) sc.name.toLowerCase(),
-      });
       for (final sc in view.active) {
         if (!_is3d(sc.name) || sc.name.toLowerCase() == target?.toLowerCase()) {
           continue;

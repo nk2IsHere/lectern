@@ -262,8 +262,8 @@ extension GameSessionReadAhead on GameSession {
   /// added or preloaded: Game_PreloadAndAddScene asks one frame before the
   /// add, too late for its reads (MaterialRuntimeProps.readAhead). The
   /// scenes [scene]'s own scripts lead to ([scriptScenesOf]: the menu,
-  /// while the pause menu shows) go to the player alone, with their
-  /// scripts' chores. Only fills caches; the dialogs are read between
+  /// while the pause menu shows) have their mesh heads, bounds and their
+  /// scripts' chores read. Only fills caches; the dialogs are read between
   /// frames, not in the tick that adds [scene], and nothing is read ahead
   /// before [aheadOpensAt] (the first scene shown is up first).
   void readAheadFrom(String scene) {
@@ -282,6 +282,12 @@ extension GameSessionReadAhead on GameSession {
         if (led.isNotEmpty) scriptChoresOf(names, led).forEach(p.choreFile);
         for (final next in led) {
           upcoming.addAll([next, scene, 'script']);
+          // Its mesh heads and bounds (its open's tick waits for heads its
+          // own late ScenePreload asks for).
+          if (_readAhead.add(next.toLowerCase())) {
+            m.readAhead(next, pool, p.defer);
+            readBoundsAhead(next);
+          }
         }
       }
       for (final next in scenesLoadedFrom(slice, dialogs, scene)) {
