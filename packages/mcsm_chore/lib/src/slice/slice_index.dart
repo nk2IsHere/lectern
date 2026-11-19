@@ -13,6 +13,7 @@ import '../mix/mixer.dart';
 import '../model/model.dart';
 import '../model/symbol.dart';
 import 'json_scan.dart';
+import 'mapped_file.dart';
 
 part 'slice_cache.dart';
 part 'slice_records.dart';
@@ -32,7 +33,9 @@ class SliceIndex {
     // other member decodes as before.
     final m = <String, Object?>{};
     try {
-      final scan = JsonScan(f.readAsBytesSync());
+      // Mapped, not read: the agents' entries stay bytes until read, and
+      // the three isolates that index the slice share the file's pages.
+      final scan = JsonScan(mappedFile(f));
       scan.members(0, (key, start, end) {
         if (key != 'agents') {
           m[key] = scan.decode(start, end);
