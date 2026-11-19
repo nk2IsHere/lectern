@@ -14,8 +14,7 @@ class _Watchdog {
   var seen = 0, errorsSeen = 0;
   var activity = 0.0;
   double? stallSince;
-  var lastCamCheck = -1e9, lastLook = -1e9;
-  String? camReported;
+  var lastLook = -1e9, camFrames = 0;
   var promptShown = false;
 
   /// The running dialog chores' times at the last look.
@@ -59,6 +58,7 @@ extension _ProbeWatch on ProbeRun {
     w.seen = lines.length;
     if (!watchdogOn) return;
     _scriptErrors();
+    _cameraCheck();
     // The Lua reads go into the route (ProbeRun.lua), so they are made four
     // times a second, not every frame.
     if (t - w.lastLook < 0.25) return;
@@ -87,7 +87,6 @@ extension _ProbeWatch on ProbeRun {
       _note('stall over after ${(t - since).toStringAsFixed(1)} s');
       w.stallSince = null;
     }
-    _cameraCheck();
     _dialogEnds();
   }
 
@@ -125,22 +124,26 @@ extension _ProbeWatch on ProbeRun {
     w.errorsSeen = log.length;
   }
 
-  /// The shown scene's camera within a metre of the origin (each camera
-  /// once, until it leaves).
+  /// The shown scene's camera within a metre of the origin in a drawn
+  /// frame (RenderDelay's held frames show nothing): reported at its first
+  /// frame, and how many drawn frames it lasted.
   void _cameraCheck() {
     final w = watchdog;
-    if (t - w.lastCamCheck < 0.25) return;
-    w.lastCamCheck = t;
+    if (!s.render.drawn) return;
     final sc = s.scenes.bottomScene;
     final cam = sc?.camera;
-    if (sc == null || cam == null || !sc.name.startsWith('adv_')) return;
-    final near = cam.world.$1.length < _Watchdog.originRadius;
-    final key = '${sc.name}/${cam.name}';
-    if (near && w.camReported != key) {
-      w.camReported = key;
-      _note('CAMERA near the origin: ${_stateLine()}');
-    } else if (!near && w.camReported == key) {
-      w.camReported = null;
+    final near =
+        sc != null &&
+        cam != null &&
+        sc.name.startsWith('adv_') &&
+        cam.world.$1.length < _Watchdog.originRadius;
+    if (near) {
+      if (w.camFrames++ == 0) {
+        _note('CAMERA near the origin: ${_stateLine()}');
+      }
+    } else if (w.camFrames > 0) {
+      _note('camera away from the origin after ${w.camFrames} drawn frames');
+      w.camFrames = 0;
     }
   }
 
