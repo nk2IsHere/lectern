@@ -16,7 +16,7 @@ walk from the roots finds to it, after the root's child it hangs under
 (which isolate's roots, or the group's). Also prints the largest classes.
 
   dart run tools/profiler/bin/heap_owners.dart <ws> <frames.jsonl> <t>…
-      [--top=<n>] [--depth=<k>] [--fields] [--roots]
+      [--top=<n>] [--depth=<k>] [--fields] [--roots] [--classes-in=<text>]
 
 --fields names the field of ours that holds SDK objects (a map, a list);
 --roots names the SDK classes on the first hops under an isolate's roots.
@@ -42,13 +42,14 @@ Future<void> main(List<String> args) async {
   final depth = int.tryParse(_opt(args, 'depth') ?? '') ?? 2;
   final fields = args.contains('--fields');
   final roots = args.contains('--roots');
+  final classesIn = _opt(args, 'classes-in');
   final vm = await vmServiceConnectUri(pos[0]);
   try {
     for (final t in pos.skip(2).map(double.parse)) {
       while ((lastT(pos[1]) ?? -1) < t) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
-      await _report(vm, pos[1], top, depth, fields, roots);
+      await _report(vm, pos[1], top, depth, fields, roots, classesIn);
     }
   } finally {
     await vm.dispose();
@@ -62,6 +63,7 @@ Future<void> _report(
   int depth,
   bool fields,
   bool roots,
+  String? classesIn,
 ) async {
   final isolates = (await vm.getVM()).isolates ?? const <IsolateRef>[];
   final iso = isolates.first;
@@ -89,6 +91,7 @@ Future<void> _report(
 
   final owner = List<int>.filled(objs.length, -1);
   final hops = List<int>.filled(objs.length, 0);
+  final parentOf = List<int>.filled(objs.length, -1);
   final bytes = <int, int>{};
   final queue = <int>[];
   final rootRefs = objs[1].references;
@@ -124,6 +127,7 @@ Future<void> _report(
         l = labelId('${labels[lo]} / ${cls[c].name}', 0);
       }
       hops[r] = hops[o] + 1;
+      parentOf[r] = o;
       owner[r] = l;
       queue.add(r);
     }
@@ -142,6 +146,25 @@ Future<void> _report(
     print(
       '${(bytes[k]! / 1e6).toStringAsFixed(1).padLeft(8)} MB  ${labels[k]}',
     );
+  }
+  // --classes-in=<text>: the largest classes, with the class of the object
+  // that first reached each, under the owners whose label holds <text>.
+  if (classesIn != null) {
+    final by = <String, int>{};
+    for (var i = 1; i < objs.length; i++) {
+      final l = owner[i];
+      if (l < 0 || !labels[l].endsWith(classesIn)) continue;
+      final p = parentOf[i];
+      final k =
+          '${cls[objs[i].classId].name} <- '
+          '${p < 0 ? '?' : cls[objs[p].classId].name}';
+      by[k] = (by[k] ?? 0) + objs[i].shallowSize;
+    }
+    final ks = by.keys.toList()..sort((a, b) => by[b]! - by[a]!);
+    print('-- classes under "$classesIn"');
+    for (final k in ks.take(25)) {
+      print('${(by[k]! / 1e6).toStringAsFixed(1).padLeft(8)} MB  $k');
+    }
   }
   // The largest classes over the whole group.
   final byClass = <int, int>{};
