@@ -103,3 +103,15 @@ The footprint had grown by the menu's key art scene (17,201 draws) predicted aft
 | peak footprint, Ep202 0–90 s | 6.1 GB | 6.7 | 6.7 | 6.5 |
 | peak footprint, Ep202 before the pause menu (167 s) / at the menu | — | — | 7.8 / 8.6 | 7.5 / 8.2 |
 | peak footprint, Ep201 interior window | 4.7 | 5.0 | 6.7 | 4.7 |
+
+## Stage 3 (`s6-202f`)
+
+A new game's first scenes are predicted while a menu shows: a 3D scene opened with no location of the episode open leads to the episode's first script's scene and the first scene its SceneLoader shows (`episodeOpening`), held while the menu shows.
+What is left over 100 ms, and how much of it is the game's own work on its frame:
+
+| Switch | Hold | The game's own work (floor) | Ours |
+|---|---|---|---|
+| `adv_beaconTownDamaged` | 267 ms (+120 its first frame) | the open's tick, 162 ms of setup | ~65 ms waiting for the frame's snapshot (the new agents' property sets crossing whole), 13 ms of apply; the first frame's record of every new draw (~100 ms) |
+| the menu from the pause menu | 190 ms | 68 ms of setup | 28 ms of clip loads, ~45 ms of snapshot, 21 ms of apply |
+| the recap's BeaconTown again | 108 ms | the open's tick (~90 ms) | |
+| the boot's first scene | 1.9–2.1 s | 0.2 s of setup | the first load of its meshes and textures (warm-up 1.25 s), the add's wait for its heads (0.27 s) |
