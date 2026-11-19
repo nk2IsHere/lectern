@@ -1,0 +1,70 @@
+# Scene swaps under 100 ms
+
+## Goal
+
+No scene switch on S2 holds the picture or the game for 100 ms or more in the real-time release player at the owner's window (1800 × 1035 logical, 3600 × 2070 pixels): the longest frame gap around a switch (the tick that opens, adds or switches, the host's load, the renderer's warm-up, pipeline compiles, the first frames after) stays under 100 ms.
+S1 must not get worse.
+The player may load the next scenes' assets as early and as aggressively as it likes once it can see they will be loaded; what it loads and does not use is freed or costs memory, and the cost is measured.
+Loads ahead change when work happens, never what a tick does: routes, event logs and captures stay byte-identical.
+
+## Where it stood (main a50ecd66, measure lock, route replays at the owner's window)
+
+The frame gap at each switch, and what it was made of (`frames.jsonl`'s sections and the log's warm-up lines; `data/evidence/swap1/runs/base-*`):
+
+| Route, time | Switch | Hold | Made of |
+|---|---|---|---|
+| Ep202 `20261119-010750`, 0.12 s | the recap's first scene, opened at once from the boot | 2,023 ms | warm-up 1,178 ms (9,252 draws: loads 683, textures 264), the open's tick 407 (scene setup 330, waiting 271 for its mesh heads) |
+| same, 15.91 s | the recap's cave scene | 520 ms | warm-up 443 (2,610 draws) |
+| same, 24.62 s | the recap's sea temple scene | 583 ms | warm-up 518 (3,043 draws) |
+| same, 62.41 s | the recap's BeaconTown again | 183 ms | warm-up 91 (all made ready before: the listing alone), the open's tick 91 |
+| same, 81.19 s | `adv_beaconTownDamaged`, every scene replaced | 1,100 ms | the open's tick 609 (500 ms of CPU: the scene's setup), the host's load 386; then 674 ms at 83.57 s, its first camera's frame (its warm-up had found no camera: 0 draws; the frame read 361 ms of meshes and made 675 ms of draws ready) |
+| same, 173.41 s | the main menu (`adv_keyArt201`) from the pause menu | 3,077 ms | warm-up 2,020 ms (17,209 draws, loads 1,020) |
+| Ep201 `20261118-093908`, 176.52 s | the sea temple's exterior, added in the background | 640 ms | warm-up 444 (its background warm-up had found no camera: 0 draws), host 182 |
+| same, 295.0 s | the interior's add | 205 ms | the add's tick: waiting 80 ms for its mesh heads, the setup 71 |
+| same, 331.78 s | to the interior, added at 295 s | < 90 ms | made ready in the background (3,104 draws in 2.7 s) |
+| Ep201 `20261118-135501`, 856.6 s | the centre's add | 201 ms | the add's tick: waiting 93 ms for heads, the setup 69 |
+| same, 901.56 s | to the centre | < 90 ms | made ready in the background |
+
+The causes:
+1. A scene the game opens at once (the recap's scenes, `adv_beaconTownDamaged`, the menu) is warmed whole in its switch's hold: the renderer listed and made ready only scenes the game had added, and a scene's agents exist only once it is open.
+   The game itself says what it opens next well before: the recap's SceneLoader calls `Preload_Scene` (ScenePreload) on the next recap scene when the current one starts, ~10 s ahead; a dialog's node names the next location's script (`scenesLoadedFrom`).
+2. A warm-up that begins with no camera shown (a scene added under a black-out or a menu, or right after a snapshot's restore) ends at once with nothing listed, so the switch warms it whole, or its first frames do.
+3. A snapshot's restore (the replays' `--start-at`) does not begin the reads ahead that the open scenes' opens began.
+4. The tick that opens or adds a scene does the scene's setup: ~70 ms for the sea temple's rooms, ~330 for the recap's first scene, ~500 for `adv_beaconTownDamaged` (CPU), plus waits for mesh heads not read yet.
+5. The host of a scene opened at once loads in the switch's hold (~0.2–0.4 s).
+
+## Design
+
+**Seeing a scene coming.** The scenes the game is about to open, as early as it says so:
+- the game's `ScenePreload` (already sent to the player as `preloadRequests`, which preloaded only the host);
+- the scenes a scene's dialogs load at a node's end (`scenesLoadedFrom`, whose sim-side reads ahead exist): the sim now also sends them to the player (`FrameSnapshot.upcoming`, `GameSession.upcoming`), which is not game state (no snapshot holds it, no tick reads it);
+- after a snapshot's restore, the reads ahead of every open scene begin again.
+
+**Loading it ahead in the player.** For each such scene the player preloads its host and the renderer makes its draws ready before the open (`RenderHost.predict`), with the background warm-up's machinery (a little each frame on the build isolate and the UI).
+Until the game opens the scene its agents do not exist in the replica, so the build isolate lists the scene's agents as the slice gives them (`SliceFrameSource`: every manifest entry with the keys its scene file and class props give, in a property store of its own, since the replica's store names its sets by number and must not grow; a camera of its own).
+That listing does not count its agents as seen, so the scene's frames and its own warm-up after the open still list what the game's setup changed (material runtime sets, Lua writes); those find their shaders, meshes, textures and most pipelines ready.
+`tool/warm_check.dart` measures what the listing ahead covers of the warm-up over the opened scene.
+
+**The switch.** A scene made ready whole before its open is not warmed in its switch's hold: its own warm-up (over the game's agents) runs after the switch in the background, first in the queue, and each frame makes its new agents' draws ready before recording them, as for a cut.
+A scene not made ready ahead is warmed in the hold as before.
+A background warm-up with no camera shown uses the listing's own camera instead of ending empty.
+
+**The open's tick** (cause 4) is the game's state and stays in its tick; it is the next stage: what the setup reads and computes that can be made ahead (agent property sets, material runtime sets, skeletons, chores' preloads) without changing what the tick does.
+
+**Memory.** GPU meshes and textures made ready stay for the session, as every scene's do today; a scene predicted and never opened costs its share. Measured: the footprint at the heaviest point before and after.
+
+## Stage 1 measured (`data/evidence/swap1/runs/s1-*`, the same windows)
+
+| Switch | Before | After | Left |
+|---|---|---|---|
+| Ep202 recap, cave (15.91 s) | 520 ms | 225 ms | the open's tick 209 (Lua 120, setup 40); then 266 (a clip load 97 in the movers), 208 (the sim's first render step 195) |
+| Ep202 recap, sea temple (24.62 s) | 583 ms | < 90 ms | |
+| Ep202 recap, BeaconTown again (62.41 s) | 183 ms | 100 ms | the open's tick |
+| `adv_beaconTownDamaged` (81.19 s) | 1,100 ms | 292 ms | the open's tick 238 (setup 221); its first camera's frame 167 (674 before) |
+| the menu from the pause menu (173.41 s) | 3,077 ms | 2,741 ms | not predicted: ScenePreload ~1 s ahead |
+| the episode's first scene (0.12 s) | 2,023 ms | 2,367 ms | not predicted: the boot |
+| Ep201 sea temple exterior (176.52 s) | 640 ms | < 90 ms | |
+| Ep201 interior's add (295.0 s) | 205 ms | < 90 ms | |
+| Ep201 to the interior (331.78 s) | < 90 ms | < 90 ms | |
+
+Next: the menu (predicted when the pause menu opens: Menu_Pause names `Menu_Main.lua`, whose `kKeyArtScene` is the menu's scene) and the episode's first scene (from the menu's New Game); the open's tick (what its setup reads and builds that can be made ahead); the sim's first render step; the renderer's first frame of a scene (every draw new to it built and recorded at once); freeing a predicted scene's GPU assets when it is not taken.
