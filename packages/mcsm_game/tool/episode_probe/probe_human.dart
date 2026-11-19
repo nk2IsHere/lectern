@@ -113,73 +113,71 @@ extension _ProbeHuman on ProbeRun {
   }
 
   /// --human: a choice on screen (timed or not) is clicked as a mouse
-  /// player clicks it, its least-tried option 1.5 s after it shows.
+  /// player clicks it: 1.5 s after it shows, the shown button
+  /// (`ui_dialog_mouse<n>`) whose text has been taken least.
   void _humanChoice() {
     final h = human;
-    // The options with a text are the shown ones (one without, such as a
-    // timer's silent default, has no button), in the buttons' order.
-    final options = [for (final o in roundOptions) o.$2];
-    if (!choicesUp || options.isEmpty || h.round != choiceRound) {
+    if (!choicesUp || h.round != choiceRound) {
       h.round = choiceRound;
       h.choicesAt = null;
       h.clicks = 0;
-      if (!choicesUp || options.isEmpty) return;
+      if (!choicesUp) return;
     }
     final since = h.choicesAt ??= t;
     if (t - since < 1.5 || t - h.lastClick < 1.0) return;
     if (!_isTrue(lua('return tostring(Game_GetMode() == eModeDialog)'))) {
       return;
     }
+    // Each shown button and its text (DialogChoices.lua's SetChoices puts
+    // the mapped choice's text, or "..." for a timer's silent default, on
+    // the button's kText).
     final shown = lua(
       'local t = {} for i = 1, 4 do local b = AgentFind("ui_dialog_mouse" .. i) '
-      'if b and not AgentIsHidden(b) then t[#t + 1] = tostring(i) end end '
-      'return table.concat(t, ",")',
+      'if b and not AgentIsHidden(b) then '
+      't[#t + 1] = i .. "=" .. string.gsub(tostring(AgentGetProperty(b, kText)), "[|=]", " ") '
+      'end end return table.concat(t, "|")',
     );
-    final buttons = [
-      for (final b in (shown.isEmpty ? '' : '${shown.first}').split(','))
-        ?int.tryParse(b),
+    final buttons = <(int, String)>[
+      for (final b in (shown.isEmpty ? '' : '${shown.first}').split('|'))
+        if (b.indexOf('=') case final i when i > 0)
+          if (int.tryParse(b.substring(0, i)) case final n?)
+            (n, b.substring(i + 1)),
     ];
-    var k = 0, n = 1 << 30;
-    for (var i = 0; i < options.length; i++) {
-      final c = tried['choice:${options[i]}'] ?? 0;
-      if (c < n) {
-        n = c;
-        k = i;
-      }
-    }
-    if (buttons.length != options.length) {
-      // The buttons are not (yet) up as the round lists them.
+    if (buttons.isEmpty) {
       if (t - since > 5) {
-        _note(
-          'CHOICE shows buttons $buttons for options $options: '
-          '${_stateLine()}',
-        );
+        _note('CHOICE round with no button shown: ${_stateLine()}');
         h.choicesAt = t + 1e9;
       }
       return;
     }
-    final index = buttons[k];
+    var pick = buttons.first;
+    var n = 1 << 30;
+    for (final b in buttons) {
+      final c = tried['choice:${b.$2}'] ?? 0;
+      if (c < n) {
+        n = c;
+        pick = b;
+      }
+    }
+    final (index, text) = pick;
     if (h.clicks >= 3) {
       _note(
-        'CHOICE click took nothing after 3 clicks: '
-        '${options[k]} (buttons $buttons): ${_stateLine()}',
+        'CHOICE click took nothing after 3 clicks: $text '
+        '(button $index of ${[for (final b in buttons) b.$1]}): '
+        '${_stateLine()}',
       );
-      tried['choice:${options[k]}'] = n + 1;
+      tried['choice:$text'] = n + 1;
       lua('Dialog_ActivateChoice($index)');
       h.lastClick = t;
       h.clicks = 0;
       return;
     }
     final p = agentScreenPos(s, 'ui_dialog_mouse$index');
-    if (p == null) {
-      h.clicks++;
-      h.lastClick = t;
-      return;
-    }
-    if (h.clicks == 0) tried['choice:${options[k]}'] = n + 1;
     h.clicks++;
     h.lastClick = t;
-    marks.add('${t.toStringAsFixed(1)} choice click ${k + 1} ${options[k]}');
+    if (p == null) return;
+    if (h.clicks == 1) tried['choice:$text'] = n + 1;
+    marks.add('${t.toStringAsFixed(1)} choice click $index $text');
     s.controls.hostCursor = (x: p.$1, y: p.$2);
     final at = s.pick(p.$1, p.$2);
     s.post(InputEvent(0x1080, 0, x: p.$1, y: p.$2, agent: at));
