@@ -63,4 +63,68 @@ extension _Ahead on RenderHost {
     }
     return false;
   }
+
+  /// One frame's background warm-up: the next agents listed on the build
+  /// isolate when few draws wait, and some of the waiting draws made ready.
+  void _aheadStep() {
+    _letPredictionFirst();
+    final scene = _ahead, r = _remote;
+    if (scene == null || r == null) return;
+    // A switch's first frames make their own new draws ready; listing and
+    // reading ahead meanwhile only lengthens them (and the group's
+    // collections).
+    if (!_switchedAt.isRunning ||
+        _switchedAt.elapsedMilliseconds < RenderHost._quietMs) {
+      return;
+    }
+    if (!_aheadListed && !_aheadListing && _aheadDraws.length < 64) {
+      _aheadListing = true;
+      r
+          .warmNext(scene, RenderHost._aheadListMs * _aheadScale)
+          .then(
+            (got) {
+              _aheadListing = false;
+              if (_ahead != scene) return;
+              _aheadDraws.addAll(got.$1);
+              _aheadCount += got.$1.length;
+              _aheadListed = got.$2;
+            },
+            onError: (Object e) {
+              _aheadListing = false;
+              _once('background warm-up failed: $e');
+              if (_ahead == scene) _endAhead(scene, 'failed');
+            },
+          );
+    }
+    if (_aheadPreparing) return;
+    if (_aheadDraws.isEmpty) {
+      if (_aheadListed && !_aheadListing) _endAhead(scene, 'ready');
+      return;
+    }
+    _aheadPreparing = true;
+    final sw = Stopwatch()..start();
+    // A copy: the list changes while the prepare awaits its shaders.
+    final key = scene.toLowerCase();
+    final predicted = _slot?.key == key && !_open.contains(key);
+    runner
+        .prepareSome(
+          _aheadDraws.take(64).toList(),
+          RenderHost._aheadPrepareMs * _aheadScale,
+          tag: predicted ? key : null,
+        )
+        .then(
+          (n) {
+            _aheadPreparing = false;
+            onTiming?.call(
+              'render.aheadPrepare',
+              sw.elapsedMicroseconds / 1000,
+            );
+            if (_ahead == scene) _aheadDraws.removeRange(0, n);
+          },
+          onError: (Object e) {
+            _aheadPreparing = false;
+            _once('background prepare failed: $e');
+          },
+        );
+  }
 }

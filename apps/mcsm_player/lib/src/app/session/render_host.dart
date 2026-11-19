@@ -121,7 +121,7 @@ class RenderHost {
   /// GPU (two runs on it), a recording (a plan arrived), the plan (asked of
   /// the builder), or null when no frame is on its way. A trace whose
   /// pictures stop while its ticks go on names the stage that held them.
-  String? get waitingOn => _awaitingRoom || _onGpu.length >= 2
+  String? get waitingOn => _awaitingRoom || _onGpu.length >= _gpuFrames
       ? 'gpu'
       : _waiting != null
       ? 'record'
@@ -248,7 +248,18 @@ class RenderHost {
   /// record, records as plans land; the title shot's ~20 ms records one a
   /// frame).
   bool get _mayRecord =>
-      _recordedMs == 0 || _recordedMs + runner.lastRecordMs <= _recordBudgetMs;
+      _recordedMs == 0 ||
+      !_oneRecord && _recordedMs + runner.lastRecordMs <= _recordBudgetMs;
+
+  /// Experiments: MCSM_ONE_RECORD=1 records at most one plan a UI frame;
+  /// MCSM_GPU_FRAMES=<n> keeps at most n frames on the GPU (2).
+  static final _oneRecord = Platform.environment['MCSM_ONE_RECORD'] == '1';
+  static final _gpuFrames =
+      int.tryParse(Platform.environment['MCSM_GPU_FRAMES'] ?? '') ?? 2;
+
+  /// MCSM_FRAME_LOG runs: each plan's record and completion and each first
+  /// paint of a presentation copy, on the frame log's clock.
+  static final _trace = Platform.environment['MCSM_FRAME_LOG'] != null;
 
   /// Whether a record waits for room on the GPU (it takes the newest plan
   /// when room comes).
@@ -300,9 +311,9 @@ class RenderHost {
 
   Future<void> _recordWaiting() async {
     if (_awaitingRoom || _closed) return;
-    if (_onGpu.length >= 2) {
+    if (_onGpu.length >= _gpuFrames) {
       _awaitingRoom = true;
-      while (_onGpu.length >= 2) {
+      while (_onGpu.length >= _gpuFrames) {
         await _onGpu.first;
       }
       _awaitingRoom = false;
@@ -345,7 +356,7 @@ class RenderHost {
   /// (`render.awaitPlan`) and the GPU's room (`render.awaitRoom`).
   Future<void> _runWhenRoom(BuiltPlan b, Stopwatch asked) async {
     final arrived = asked.elapsedMicroseconds;
-    while (_onGpu.length >= 2) {
+    while (_onGpu.length >= _gpuFrames) {
       await _onGpu.first;
     }
     onTiming?.call('render.awaitPlan', arrived / 1000);
@@ -448,6 +459,7 @@ class RenderHost {
       _reading.add(message);
       if (message > _started) _started = message;
     }
+    final asked = _trace ? Timeline.now : 0;
     return runner
         .run(plan, present: TargetNames.backbuffer)
         .then(
@@ -458,6 +470,12 @@ class RenderHost {
         )
         .whenComplete(() {
           if (message != null) _ran(message);
+          if (_trace) {
+            _log(
+              'plan $message asked $asked submit ${runner.lastSubmitAt} done '
+              '${Timeline.now} copy ${identityHashCode(runner.presented)}',
+            );
+          }
         });
   }
 
@@ -672,69 +690,6 @@ class RenderHost {
       '${_aheadClock.elapsedMilliseconds} ms',
     );
     if (_aheadWaiting.isNotEmpty) _queue(_aheadWaiting.removeAt(0));
-  }
-
-  /// One frame's background warm-up: the next agents listed on the build
-  /// isolate when few draws wait, and some of the waiting draws made ready.
-  void _aheadStep() {
-    _letPredictionFirst();
-    final scene = _ahead, r = _remote;
-    if (scene == null || r == null) return;
-    // A switch's first frames make their own new draws ready; listing and
-    // reading ahead meanwhile only lengthens them (and the group's
-    // collections).
-    if (!_switchedAt.isRunning || _switchedAt.elapsedMilliseconds < _quietMs) {
-      return;
-    }
-    if (!_aheadListed && !_aheadListing && _aheadDraws.length < 64) {
-      _aheadListing = true;
-      r
-          .warmNext(scene, _aheadListMs * _aheadScale)
-          .then(
-            (got) {
-              _aheadListing = false;
-              if (_ahead != scene) return;
-              _aheadDraws.addAll(got.$1);
-              _aheadCount += got.$1.length;
-              _aheadListed = got.$2;
-            },
-            onError: (Object e) {
-              _aheadListing = false;
-              _once('background warm-up failed: $e');
-              if (_ahead == scene) _endAhead(scene, 'failed');
-            },
-          );
-    }
-    if (_aheadPreparing) return;
-    if (_aheadDraws.isEmpty) {
-      if (_aheadListed && !_aheadListing) _endAhead(scene, 'ready');
-      return;
-    }
-    _aheadPreparing = true;
-    final sw = Stopwatch()..start();
-    // A copy: the list changes while the prepare awaits its shaders.
-    final key = scene.toLowerCase();
-    final predicted = _slot?.key == key && !_open.contains(key);
-    runner
-        .prepareSome(
-          _aheadDraws.take(64).toList(),
-          _aheadPrepareMs * _aheadScale,
-          tag: predicted ? key : null,
-        )
-        .then(
-          (n) {
-            _aheadPreparing = false;
-            onTiming?.call(
-              'render.aheadPrepare',
-              sw.elapsedMicroseconds / 1000,
-            );
-            if (_ahead == scene) _aheadDraws.removeRange(0, n);
-          },
-          onError: (Object e) {
-            _aheadPreparing = false;
-            _once('background prepare failed: $e');
-          },
-        );
   }
 
   /// Makes ready what every agent of [scene] could draw, shown or hidden
@@ -958,6 +913,7 @@ class RenderHost {
     if (t == null) return null;
     final fresh = !identical(t, _shown);
     if (fresh) {
+      if (_trace) _log('paint ${Timeline.now} copy ${identityHashCode(t)}');
       shown++;
       _image?.dispose();
       _image = t.asImage();

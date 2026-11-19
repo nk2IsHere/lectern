@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:developer' show Timeline;
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -371,6 +372,9 @@ class FrameRunner {
   /// The last frame's record split: targets and buffers (of it, targets
   /// made anew, buffers made or written), render passes, dispatches (ms).
   double lastSetupMs = 0, lastRenderMs = 0, lastComputeMs = 0;
+
+  /// The last run's submit, on the timeline clock (diagnostics).
+  int lastSubmitAt = 0;
   double lastTargetsMs = 0, lastBuffersMs = 0;
   int lastDraws = 0, lastDispatches = 0;
   double _pipelineMs = 0;
@@ -483,6 +487,7 @@ class FrameRunner {
     host.flush();
     _store?.flush();
     final submitted = _gpuClock.elapsedMicroseconds;
+    lastSubmitAt = Timeline.now;
     cb.submit(
       completionCallback: (ok) {
         final now = _gpuClock.elapsedMicroseconds;
