@@ -593,10 +593,21 @@ class GameSession implements SceneHooks {
   final preloadRequests = <String>[];
 
   /// Scenes the game is about to open, as their reads ahead begin
-  /// (GameSessionReadAhead.readAheadFrom): the player loads their hosts and
+  /// (GameSessionReadAhead.readAheadFrom), three strings each: the scene,
+  /// the open scene that leads to it (the prediction holds while that one
+  /// is open) and how (`dialog`: its dialogs load it; `script`: its own
+  /// scripts open it, while it shows). The player loads their hosts and
   /// draws ahead too. Not game state: no snapshot holds it, and nothing in
   /// the game reads it.
   final upcoming = <String>[];
+
+  /// The game clock before which nothing is read ahead (a boot's or a
+  /// restore's first scene is shown first), the reads held until then,
+  /// whether they were let go once, and the scenes read ahead so far.
+  double aheadOpensAt = 2;
+  final _aheadLater = <void Function()>[];
+  bool _aheadOpened = false;
+  final _readAhead = <String>{};
 
   /// The scenes and scripts the slice's scripts name (readScriptNames),
   /// read on a worker when preloading begins; null until then.

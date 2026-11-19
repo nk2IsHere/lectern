@@ -44,9 +44,6 @@ extension _GameSessionWiring on GameSession {
       // S1's own preload signals cover what play needs (measured: far fewer
       // gaps over 33 ms). The warm is for a future loading screen.
       final p = preloader = Preloader(slice, () => dialogs.all, budgetBytes: 0);
-      slice.jobs!
-          .run(scriptNamesJob(slice.root), label: 'script names')
-          .then((n) => scriptNames = n, onError: (Object _) {});
       materialRuntime?.warmRigs();
       // Children keep their parent's priority: a warm stays background.
       slice.onPrefetched = (kind, name, chore, priority) {
@@ -261,39 +258,42 @@ extension GameSessionReadAhead on GameSession {
   /// Reads ahead what the scenes [scene]'s dialogs load at a node's end
   /// ([scenesLoadedFrom]) will read at their add (their mesh heads and
   /// materials, their agents' props, skeletons and base layers, their
-  /// preload package's chores), once [scene] is opened,
+  /// preload package's chores, their entry dialog), once [scene] is opened,
   /// added or preloaded: Game_PreloadAndAddScene asks one frame before the
-  /// add, too late for its reads (MaterialRuntimeProps.readAhead). Only fills
-  /// caches; the dialogs are read between frames, not in the tick that
-  /// adds [scene].
+  /// add, too late for its reads (MaterialRuntimeProps.readAhead). The
+  /// scenes [scene]'s own scripts lead to ([scriptScenesOf]: the menu,
+  /// while the pause menu shows) go to the player alone, with their
+  /// scripts' chores. Only fills caches; the dialogs are read between
+  /// frames, not in the tick that adds [scene], and nothing is read ahead
+  /// before [aheadOpensAt] (the first scene shown is up first).
   void readAheadFrom(String scene) {
+    if (clock < aheadOpensAt) {
+      _aheadLater.add(() => readAheadFrom(scene));
+      return;
+    }
     final m = materialRuntime, p = preloader, pool = slice.jobs;
     if (m == null || p == null || pool == null) return;
     p.defer(() {
       final names = scriptNames;
-      final scriptScenes = names == null
-          ? const <String>[]
-          : scriptScenesOf(slice, names, scene);
-      // The chores the scripts opening them play (the menu's key art
-      // chore): read while the scene is coming, not in its open's tick.
-      if (names != null && scriptScenes.isNotEmpty) {
-        for (final c in scriptChoresOf(names, scriptScenes)) {
-          p.choreFile(c);
+      if (names != null) {
+        final led = scriptScenesOf(slice, names, scene);
+        // The chores the scripts opening them play (the menu's key art
+        // chore): read while the scene is coming, not in its open's tick.
+        if (led.isNotEmpty) scriptChoresOf(names, led).forEach(p.choreFile);
+        for (final next in led) {
+          upcoming.addAll([next, scene, 'script']);
         }
       }
-      for (final next in {
-        ...scenesLoadedFrom(slice, dialogs, scene),
-        ...scriptScenes,
-      }) {
-        if (!upcoming.contains(next)) upcoming.add(next);
+      for (final next in scenesLoadedFrom(slice, dialogs, scene)) {
+        upcoming.addAll([next, scene, 'dialog']);
+        if (!_readAhead.add(next.toLowerCase())) continue;
         m.readAhead(next, pool, p.defer);
         readBoundsAhead(next);
         // Its agents' props, skeletons and base layers, its preload
         // package's chores and its entry dialog's, as its ScenePreload asks
         // (else they load in the add's tick, which no longer waits for the
         // heads), once the reads an add waits for are done: on the
-        // preload workers they would hold up the scene being added (the
-        // episode's first scene).
+        // preload workers they would hold up the scene being added.
         void ahead() {
           p
             ..scene(next)
@@ -308,6 +308,31 @@ extension GameSessionReadAhead on GameSession {
         }
       }
     });
+  }
+
+  /// The reads ahead held back until [aheadOpensAt], run once the clock
+  /// passes it (GameSessionFrame.tick); the slice's script names are read
+  /// then too.
+  void openAhead() {
+    if (clock < aheadOpensAt || _aheadOpened && _aheadLater.isEmpty) return;
+    _openAheadNow();
+  }
+
+  // alloc-cold: once a boot or restore, and when reads were held back
+  void _openAheadNow() {
+    if (!_aheadOpened) {
+      _aheadOpened = true;
+      if (slice.jobs case final pool? when preloader != null) {
+        pool
+            .run(scriptNamesJob(slice.root), label: 'script names')
+            .then((n) => scriptNames = n, onError: (Object _) {});
+      }
+    }
+    final later = [..._aheadLater];
+    _aheadLater.clear();
+    for (final f in later) {
+      f();
+    }
   }
 
   /// [scene]'s entry dialog (`Scene - Dialog`, `Scene - Dialog Node`) to
@@ -335,6 +360,10 @@ extension GameSessionReadAhead on GameSession {
   /// the view tests after its open (DrawnAgents.readAhead), once its
   /// entries are decoded: a scene about to open or preloaded.
   void readBoundsAhead(String scene) {
+    if (clock < aheadOpensAt) {
+      _aheadLater.add(() => readBoundsAhead(scene));
+      return;
+    }
     final d = drawnAgents, pool = slice.jobs;
     if (d == null || pool == null) return;
     final agents = [...slice.sceneAgents(scene)];

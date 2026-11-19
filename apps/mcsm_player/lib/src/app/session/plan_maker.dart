@@ -40,6 +40,9 @@ abstract interface class PlanMaker {
   /// The next of [scene]'s draws to make ready (FramePlanMaker.warmNext).
   (List<DrawPlan>, bool) warmNext(String scene, double budgetMs);
 
+  /// Drops [scene]'s listing ahead of its open (FramePlanMaker.forgetAhead).
+  void forgetAhead(String scene);
+
   /// The run's own render settings anew.
   set prefs(RenderPrefs prefs);
 }

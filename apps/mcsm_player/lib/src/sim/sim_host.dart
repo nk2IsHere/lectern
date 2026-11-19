@@ -222,6 +222,8 @@ class SimHost {
     // The open scenes' reads ahead (and the player's loads ahead of the
     // scenes they lead to) began at their opens, before the snapshot.
     if (restored != null) {
+      // Once the restored scene is shown, as at a boot.
+      game.aheadOpensAt = game.clock + 2;
       for (final sc in game.scenes.active) {
         game.readAheadFrom(sc.name);
       }

@@ -89,14 +89,21 @@ class Session {
       if (_args.prewarm) renderer?.predict(r);
     }
     view.preloadRequests.clear();
-    // Scenes the game is about to open (GameView.upcoming): their hosts
-    // and draws ahead, in real time only.
-    for (final r in view.upcoming) {
-      if (_args.capture != null || !_is3d(r)) continue;
-      hosts.preload(r).ignore();
-      if (_args.prewarm) renderer?.predict(r);
+    // Scenes the game is about to open (GameView.upcoming: scene, source,
+    // how): their draws ahead in real time, and their hosts as the
+    // renderer takes them (RenderHost.onPredicted).
+    final up = view.upcoming;
+    for (var i = 0; i + 2 < up.length; i += 3) {
+      if (_args.capture != null || !_args.prewarm || !_is3d(up[i])) continue;
+      final script = up[i + 2] == 'script';
+      renderer?.predict(
+        up[i],
+        rank: script ? 2 : 1,
+        source: up[i + 1],
+        shown: script,
+      );
     }
-    view.upcoming.clear();
+    up.clear();
     final target = _target();
     final shown = hosts.current;
     final sw = Stopwatch()..start();
@@ -368,6 +375,10 @@ class Session {
             prefs: RenderPrefs.fromPrefs(a.renderPrefs),
           ))
           ..renderScale = a.renderScale
+          // A predicted scene's host loads as its draws are made ready.
+          ..onPredicted = (scene) {
+            if (s._is3d(scene)) s.hosts.preload(scene).ignore();
+          }
           ..onTiming = (k, ms) => s.onTiming?.call(k, ms);
     log(
       'renderer: plans ${planBuild == null ? 'on this isolate' : 'on the build isolate'}',

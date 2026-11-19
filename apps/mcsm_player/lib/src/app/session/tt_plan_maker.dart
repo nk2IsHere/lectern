@@ -146,5 +146,8 @@ class TtPlanMaker implements PlanMaker {
       (const [], true);
 
   @override
+  void forgetAhead(String scene) {}
+
+  @override
   set prefs(RenderPrefs prefs) {}
 }

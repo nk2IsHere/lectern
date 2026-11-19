@@ -138,6 +138,7 @@ extension GameSessionFrame on GameSession {
     if (!identical(scenes.bottomScene, shown)) {
       slice.jobs?.holdBackground(const Duration(milliseconds: 1500));
     }
+    openAhead();
     _step('agentSetup');
     // Step 9's agent setup: agents still queued, i.e. made while the last
     // queued agent of an activation's pass was set up; returns at once on an

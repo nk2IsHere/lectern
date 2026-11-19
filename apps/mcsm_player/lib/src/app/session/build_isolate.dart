@@ -190,6 +190,10 @@ class BuildIsolate {
   /// them over the game's prefs from its next frame).
   void setPrefs(Map<String, String> prefs) => _send.send(('prefs', prefs));
 
+  /// Drops [scene]'s listing ahead of its open (FramePlanMaker.forgetAhead):
+  /// its loads were given back, so a later prediction lists it anew.
+  void forgetAhead(String scene) => _send.send(('forgetAhead', scene));
+
   /// Holds the UI replica's [op] until this replica applied its frame.
   void release(ReleaseOp op) {
     if (op.frame <= applied) {
@@ -298,6 +302,8 @@ class BuildIsolate {
           writer.release(message);
         case ('prefs', final Map<String, String> p):
           maker.prefs = RenderPrefs.fromPrefs(p);
+        case ('forgetAhead', final String scene):
+          maker.forgetAhead(scene);
         case (
           'build',
           final int id,

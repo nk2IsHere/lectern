@@ -162,6 +162,11 @@ class FramePlanMaker implements PlanMaker {
   /// Each listing of a scene the game has not opened yet ([warmNext]), by
   /// lower-case file, until it is listed whole or opens.
   final _ahead = <String, SceneWarm>{};
+
+  /// A prediction given back: its listing, if any, goes, so a later one
+  /// lists the scene anew.
+  @override
+  void forgetAhead(String scene) => _ahead.remove(scene.toLowerCase());
 }
 
 /// An open scene's warm-up source: the shown camera, or the slice's camera
