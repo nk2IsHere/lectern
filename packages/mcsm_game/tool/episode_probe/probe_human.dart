@@ -116,11 +116,14 @@ extension _ProbeHuman on ProbeRun {
   /// player clicks it, its least-tried option 1.5 s after it shows.
   void _humanChoice() {
     final h = human;
-    if (!choicesUp || lastChoices.isEmpty || h.round != choiceRound) {
+    // The options with a text are the shown ones (one without, such as a
+    // timer's silent default, has no button), in the buttons' order.
+    final options = [for (final o in roundOptions) o.$2];
+    if (!choicesUp || options.isEmpty || h.round != choiceRound) {
       h.round = choiceRound;
       h.choicesAt = null;
       h.clicks = 0;
-      if (!choicesUp || lastChoices.isEmpty) return;
+      if (!choicesUp || options.isEmpty) return;
     }
     final since = h.choicesAt ??= t;
     if (t - since < 1.5 || t - h.lastClick < 1.0) return;
@@ -137,20 +140,31 @@ extension _ProbeHuman on ProbeRun {
         ?int.tryParse(b),
     ];
     var k = 0, n = 1 << 30;
-    for (var i = 0; i < lastChoices.length; i++) {
-      final c = tried['choice:${lastChoices[i]}'] ?? 0;
+    for (var i = 0; i < options.length; i++) {
+      final c = tried['choice:${options[i]}'] ?? 0;
       if (c < n) {
         n = c;
         k = i;
       }
     }
-    final index = buttons.length == lastChoices.length ? buttons[k] : k + 1;
+    if (buttons.length != options.length) {
+      // The buttons are not (yet) up as the round lists them.
+      if (t - since > 5) {
+        _note(
+          'CHOICE shows buttons $buttons for options $options: '
+          '${_stateLine()}',
+        );
+        h.choicesAt = t + 1e9;
+      }
+      return;
+    }
+    final index = buttons[k];
     if (h.clicks >= 3) {
       _note(
         'CHOICE click took nothing after 3 clicks: '
-        '${lastChoices[k]} (buttons $buttons): ${_stateLine()}',
+        '${options[k]} (buttons $buttons): ${_stateLine()}',
       );
-      tried['choice:${lastChoices[k]}'] = n + 1;
+      tried['choice:${options[k]}'] = n + 1;
       lua('Dialog_ActivateChoice($index)');
       h.lastClick = t;
       h.clicks = 0;
@@ -162,12 +176,10 @@ extension _ProbeHuman on ProbeRun {
       h.lastClick = t;
       return;
     }
-    if (h.clicks == 0) tried['choice:${lastChoices[k]}'] = n + 1;
+    if (h.clicks == 0) tried['choice:${options[k]}'] = n + 1;
     h.clicks++;
     h.lastClick = t;
-    marks.add(
-      '${t.toStringAsFixed(1)} choice click ${k + 1} ${lastChoices[k]}',
-    );
+    marks.add('${t.toStringAsFixed(1)} choice click ${k + 1} ${options[k]}');
     s.controls.hostCursor = (x: p.$1, y: p.$2);
     final at = s.pick(p.$1, p.$2);
     s.post(InputEvent(0x1080, 0, x: p.$1, y: p.$2, agent: at));
